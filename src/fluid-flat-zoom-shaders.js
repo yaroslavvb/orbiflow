@@ -334,7 +334,7 @@ void main() {${splatPlaceGLSL('vec4(0.0)')}
   for (int i = 0; i < 16; i++) {
     if (i >= uSplatCount) break;
     vec4 sr = uSplatUVR[i], colH = uSplatColH[i];
-    float isHard = colH.w >= 0.5 ? 1.0 : 0.0, rEff = max(sr.w, minR), r2Inv = 1.0 / max(1e-6, rEff * rEff), wSum = 0.0;
+    float isHard = colH.w >= 0.5 ? 1.0 : 0.0, rEff = max(sr.w, minR), r2Inv = 1.0 / max(1e-9, rEff * rEff), wSum = 0.0;
     if (colH.w < -0.6) {
       vec3 acc = vec3(0.0), dom = vec3(0.0);
       vec2 mid = vec2(0.5);

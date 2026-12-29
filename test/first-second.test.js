@@ -120,7 +120,7 @@ test('another print out of the running Jets comes at once and by its own painter
     // (what a painter makes between two pictures for the first turn of a hand is none of it: drainSlack, loop.js)
     assert.deepEqual(visit.told.filter((x) => x.what === 'draw' && !x.isAhead && !x.by.includes('drainSlack') && isFirst(x)).map((x) => `${x.on}, ${x.size} signs, by ${x.by.slice(0, 9).join(' < ')}`), [], `${name}: what its first pictures draw with for the first time`);
     // (a look of the page's meter comes in a rhythm of its own, and beside a program that is being linked it waits: at a press at 3.1 s it did so on 28 Dec 2026, and since the Jets' programs are some signs longer at this one)
-    assert.deepEqual(asked({ waits: visit.waits.filter((w) => isFirst(w) && w.asked !== 'getBufferSubData') }), [], `${name}: what the page stands for in them`);
+    assert.deepEqual(asked({ waits: visit.waits.filter((w) => isFirst(w) && !(w.asked === 'getBufferSubData' && w.ms < 2 * PICTURE)) }), [], `${name}: what the page stands for in them`);
   }
 });
 

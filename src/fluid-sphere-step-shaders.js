@@ -243,7 +243,7 @@ uniform vec3 uPktColor[8];`,
     int iStart = int(pr.x + 0.5);
     int iEnd = int(pr.y + 0.5);
     float rEff = max(pr.z, minR);
-    float r2Inv = 1.0 / max(1e-6, rEff * rEff);
+    float r2Inv = 1.0 / max(1e-9, rEff * rEff);
     float hard = pr.w, times = inkTimes(hard, pr.z, rEff);
     float wSum = 0.0;
     for (int j = iStart; j < iEnd && j < 64; j++) {

@@ -50,6 +50,16 @@ export function createFluidStep({ loop, ask, settings, solve, feed, fluidGL, req
     loop.seedRemaining = SEED_STEPS;
     solve.follow();
   }
+  /**
+   * What was set shows in the ink that comes from now on, and a stopped print gets none. So it grows on for a moment, and ends at the one at which it stood. Where time runs backwards it goes on once round its period, and the film is all of the new
+   * ink then: with a clock that goes back a film would begin anew (fluid-turn-gl.js, setClock). A solve that is still to come lays all of its ink itself.
+   */
+  function growOn() {
+    if (!isPrintPaused() || !isJetsOn()) return;
+    if (!turnWanted()) { loop.needsSeed = true; return; }
+    const round = Math.round(SEED_RATE * loop.fluidDomain.tc.turn.period);
+    if (!solve.isDue() && loop.seedRemaining < round) loop.seedRemaining += round;   // (whole rounds: under a slider one change follows another)
+  }
   function growStopped(solving, solveSteps, stepOpts) {
     const syncSeed = !!(stepOpts && stepOpts.syncSeed);
     const seedDt = 1 / SEED_RATE;
@@ -164,7 +174,7 @@ export function createFluidStep({ loop, ask, settings, solve, feed, fluidGL, req
   }
 
   return {
-    run, jetsStep, jetsTurn,
+    run, jetsStep, jetsTurn, growOn,
     /** The reading of the frame that was drawn last, for the page's meters; null where it is no reading (a shot, a seed, a failed step). */
     clock: () => renderedClock,
     noClock() { renderedClock = null; },

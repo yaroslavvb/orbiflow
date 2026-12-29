@@ -194,7 +194,7 @@ export const CUSP_SPLAT_DYE_FS = buildCuspMirrorFS(false,
     if (p >= uPktCount) break;
     vec4 pr = uPktRange[p];
     int iStart = int(pr.x + 0.5), iEnd = int(pr.y + 0.5);
-    float rEff = max(pr.z, minR), r2Inv = 1.0 / max(1e-6, rEff * rEff);
+    float rEff = max(pr.z, minR), r2Inv = 1.0 / max(1e-9, rEff * rEff);
     float isHard = pr.w > 0.5 ? 1.0 : 0.0, cut = isHard > 0.5 ? 1.0 : 14.0, wSum = 0.0, times = inkTimes(pr.w, pr.z, rEff);
     for (int i = iStart; i < iEnd && i < 32; i++) {
       float xs = uSplatXS[i].x, ss = uSplatXS[i].y, dyTerm = 2.0 * max(0.0, cosh(s - ss) - 1.0);

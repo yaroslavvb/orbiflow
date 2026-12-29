@@ -114,7 +114,7 @@ export function createPageLoop(deps) {
   // None where the figure is not to be read off pictures from nearer by (subject). The Ripples' rings are so many px wide in every picture, whatever that shows, and would all be half as wide at a stroke. And a finer window of the ink
   // lies over one copy of the pattern alone, with streams of a shape of its own: read off other copies as well the print of o∞, stopped after eight seconds, had saw-toothed tears across it, and a tenth of it another color.
   let ran = 0;
-  const flowWord = () => (fluid.isWaves?.() || fluid.getFidelityMetrics?.()?.childActive ? '' : [fluid.getJetsLook?.(), jetStyleToken(fluid.getJetStyle?.()), fluid.getNozzle?.(), tcUid(), fluid.gl?.getInkEpoch?.(), ran].join('|'));
+  const flowWord = () => (fluid.isWaves?.() || fluid.getFidelityMetrics?.()?.childActive ? '' : [fluid.getJetsLook?.(), jetStyleToken(fluid.getJetStyle?.()), tcUid(), fluid.gl?.getInkEpoch?.(), ran].join('|'));
   const { keepPlayExposure, easePlayExposure } = createPagePlayExposure({ page, still, shown2, disc, playCtrl, activeChart, fstate, last });
   let animatedScrollFallback = false;
   // (the generator that is lit over the pattern: the motion its shutter goes by, and whether it stands exposed in the last picture)

@@ -627,7 +627,7 @@ export function createFluidLoop(deps) {
     hasActiveBrush: paint.isDown, inkLaid: () => glCall('inkLaid', 0),
     setHold: (k) => fluidGL.setHold(k), holdStats: () => fluidGL.holdStats(),
     getMode: () => inkMode(), setMode: setFluidMode,
-    getJetsLook: settings.getJetsLook, setJetsLook: settings.setJetsLook, getViscosity: settings.getViscosity, setViscosity: settings.setViscosity, getNozzle: settings.getNozzle, setNozzle: settings.setNozzle, getMultiscale: settings.getMultiscale, setMultiscale: settings.setMultiscale,
+    getJetsLook: settings.getJetsLook, setJetsLook: settings.setJetsLook, getViscosity: settings.getViscosity, setViscosity: settings.setViscosity, getNozzle: settings.getNozzle, setNozzle(v) { const was = loop.jetsNozzle, now = settings.setNozzle(v); if (now !== was) step.growOn(); return now; }, getMultiscale: settings.getMultiscale, setMultiscale: settings.setMultiscale,
     getJetStyle: settings.getJetStyle, setJetStyle: settings.setJetStyle,
     onThemeChange: () => { if (styledJets() && loop.fluidDomain) settings.applyEngineTuning('theme'); },
     getJetWells: settings.getJetWells, setJetWells: settings.setJetWells, loopProblem: settings.loopProblem, wellOverride: settings.wellOverride,

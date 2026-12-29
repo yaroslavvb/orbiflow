@@ -87,7 +87,7 @@ float splatW(float x) { return splatW(x, uSplatHard); }
 void main() {
   vec2 uv = gl_FragCoord.xy / float(uRes);
   vec4 cur = texture(uTarget, uv);` + SPLAT_TEXSIZE_GLSL + `
-  float rEff = max(uSplatRadius, 0.85 * texSize), r2Inv = 1.0 / max(1e-6, rEff * rEff), wSum = 0.0, times = inkTimes(uSplatHard, uSplatRadius, rEff);
+  float rEff = max(uSplatRadius, 0.85 * texSize), r2Inv = 1.0 / max(1e-9, rEff * rEff), wSum = 0.0, times = inkTimes(uSplatHard, uSplatRadius, rEff);
   vec2 way = inkWay(uv);
   if (uMode == 1) {` + splatSymLoopGLSL('wSum += times > 1.0 ? spotOnWay(dot(d, d), dot(d, way), dot(way, way), r2Inv) : splatW(dot(d, d) * r2Inv);') + `
     wSum = min(1.2, wSum);
@@ -178,7 +178,7 @@ void main() {
 const JET_OF_BATCH_GLSL = `      if (j >= uJetCount) break;
       vec4 jr = uJetRange[j];
       int iStart = int(jr.x + 0.5), iEnd = int(jr.y + 0.5);
-      float r2Inv = 1.0 / max(1e-6, max(jr.w, minR) * max(jr.w, minR)), isHard = uJetColor[j].w, times = inkTimes(isHard, jr.w, max(jr.w, minR));`;
+      float r2Inv = 1.0 / max(1e-9, max(jr.w, minR) * max(jr.w, minR)), isHard = uJetColor[j].w, times = inkTimes(isHard, jr.w, max(jr.w, minR));`;
 
 // (BATCH_SPLAT_DYE_FS on the plane, where every copy of a jet has its place in the cell)
 const BATCH_INK_PLANE_GLSL = `  if (uMode == 1) {

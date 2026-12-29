@@ -96,7 +96,7 @@ void placeCorner(vec2 lo, vec2 hi, bool all) {
 // (`late`: how many times further a window lists a stream's copy when its lay comes late, STREAM_INK.late)
 const hypReach = (late) => `
     float widest = max(uInkHow[0].y, minR);
-    float reach2 = 14.1 * ${late ? `${late} * ${late} * ` : ''}max(1e-6, widest * widest);`;
+    float reach2 = 14.1 * ${late ? `${late} * ${late} * ` : ''}max(1e-9, widest * widest);`;
 const hypDistance = `
       float d2 = 2.0 * max(0.0, q.z * at.z - q.x * at.x - q.y * at.y - 1.0);
       if (d2 > reach2) continue;`;
@@ -126,7 +126,7 @@ ${lay}
         ink = of;
         wSum = 0.0;
         float r = max(uInkHow[of].x, ${radius});
-        r2Inv = 1.0 / max(1e-6, r * r);
+        r2Inv = 1.0 / max(1e-9, r * r);
         times = inkTimes(uInkCol[of].w, uInkHow[of].x, r);
         hard = uInkCol[of].w >= 0.5;${stream ? `\n        swept = uInkHow[of].z > 0.5;\n        if (swept) { ${stream.open} }` : ''}
       }${stream ? `\n      if (swept) { ${stream.copy} wSum = 1.0; continue; }` : ''}${narrow ? `\n      if (times > 1.0) { ${narrow} continue; }` : ''}

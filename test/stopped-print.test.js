@@ -81,7 +81,7 @@ test('it stays sharp as Unfold opens it, and is painted anew when it has run or 
     ['the end of Unfold', [run('o.unfold.open(0)'), ...rest(20), run('o.unfold.to(1)'), ...rest(60), run(GO), ...rest(30), run(STOP), ...rest(20), run('o.unfold.to(0.3)'), ...looks(4), run('o.unfold.close()'), ...looks(130)]],
     // (their style with every number of its own, which is then the same in either look. Last, for as they run in it 3333 has a finer window of the ink: below)
     ['another style', [run("o.jetStyle('kick')"), ...looks(until)]], ['another look', [run("o.setJetsLook('fill')"), ...looks(until)]],
-    // (where time runs backwards the ink is laid at that size in every picture, whether the flow runs or not: jet-packets.js, inkAt)
+    // (a stopped print grows on for a moment with the ink of another size: fluid-step.js, growOn)
     ['other nozzles', [run('o.fluid.nozzle(0.2)'), ...looks(until)]],
     ['colours', [run("o.tc('c2.1')"), ...looks(20)]], ['no colours', [run("o.tc('')"), ...looks(until)]],
   ]);

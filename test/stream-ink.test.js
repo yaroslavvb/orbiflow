@@ -125,12 +125,12 @@ test('a lay that comes late follows the fluid as far as it went, and a window li
   // The tiles: a corner lists a stream's copy that many times as far, and a texel does not turn it away sooner.
   const { HYP_ZOOM_INK_VS, HYP_ZOOM_INK_FS } = HYP_ZOOM_INK_SHADERS, { ZOOM_INK_VS } = ZOOM_INK_SHADERS;
   assert.ok(HYP_ZOOM_INK_VS.includes('uniform float uInkLate;') && HYP_ZOOM_INK_VS.includes('(uInkHow[of].z > 0.5 ? 7.0 * uInkLate * uInkLate : 7.0)'));
-  assert.ok(HYP_ZOOM_INK_FS.includes('float reach2 = 14.1 * uInkLate * uInkLate * max(1e-6, widest * widest);'));
+  assert.ok(HYP_ZOOM_INK_FS.includes('float reach2 = 14.1 * uInkLate * uInkLate * max(1e-9, widest * widest);'));
   assert.ok(ZOOM_INK_VS.includes('uniform float uInkLate;') && ZOOM_INK_VS.includes('uDomainType == 0, uInkLate);'));
   assert.ok(ZOOM_INK_VS.includes('(uInkHow[of].z > 0.5 ? 3.7417 * late : 3.7417)'));
   // (the piece's own picture lays soft spots, and lists them as far as it did)
   for (const [name, src] of Object.entries({ INK_H_VS, INK_H_FS, INK_E_VS, INK_E_FS })) assert.ok(!src.includes('uInkLate'), name);
-  assert.ok(INK_H_FS.includes('float reach2 = 14.1 * max(1e-6, widest * widest);'));
+  assert.ok(INK_H_FS.includes('float reach2 = 14.1 * max(1e-9, widest * widest);'));
   assert.ok(INK_E_VS.includes('nameNearE(uv, circle, minR, e1, e2, wrapX, wrapY, 1.0);'));
 
   // What is kept of the queue for the tiles: a copy as far from the piece as its ink goes (reachSinh, a sinh).
