@@ -919,10 +919,11 @@ export function attachPatternGestures(
       return;
     }
     if (ownBall()) {
-      // (on: is it on the ball there, and holds a place of it? Over the rim it goes in two parts, the one so and the other as beside the ball: a hand that comes back as it went finds the ball as it was)
+      // (on: is it on the ball there, and holds a place of it? Over the rim it goes in two parts, the one so and the other as beside the ball; and where it has hold is asked for the middle of the step. So a step out and the same step in undo each other, and a hand that
+      // comes back as it went finds the ball as it was: to a degree, where it was three off)
       const [was, is] = [D.toPoint(oldX, oldY), D.toPoint(newX, newY)].map(Boolean), edge = on === null && was !== is ? edgePoint(oldX, oldY, newX, newY, was) : null;
       if (edge) { applySoftScreenStep(oldX, oldY, edge.x, edge.y, source, was); applySoftScreenStep(edge.x, edge.y, newX, newY, source, is); return; }
-      const [x, y] = holdAt(oldX, oldY, on ?? was); newX += x - oldX; newY += y - oldY; oldX = x; oldY = y;
+      const mx = (oldX + newX) / 2, my = (oldY + newY) / 2, [x, y] = holdAt(mx, my, on ?? was); oldX += x - mx; oldY += y - my; newX += x - mx; newY += y - my;
     }
     let a = D.toPoint(oldX, oldY), b = D.toPoint(newX, newY);
     let fx = oldX, fy = oldY, tx = newX, ty = newY;
