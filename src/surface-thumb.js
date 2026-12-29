@@ -16,7 +16,7 @@ import { CORD, LINE, RAIL, SEAM, lineCol } from './drawing-lines.js';
  */
 export function thumbOf(shape, size, inks, { over = 3, rough = size > 160 ? 1 : ROUGH, cords = !!shape.ends } = {}) {
   const mesh = meshOf(shape, rough), red = redOf(inks), rims = cords && mesh.left ? [] : edgesOn(shape, rough), runsOn = (rim) => cords || rim.cord;
-  const lines = [...linesOf(shape, rough).map(({ points, closed }) => ({ points, closed, r: LINE, col: lineCol(inks) })), ...rims.map((rim) => ({ points: rim.points, closed: rim.closed, r: runsOn(rim) ? CORD : RAIL, col: runsOn(rim) ? inks.cord || inks.front : red })), ...seamsOf(shape, rough).map(({ points, closed }) => ({ points, closed, r: SEAM, col: red }))];
+  const lines = [...linesOf(shape, rough).map(({ points, closed }) => ({ points, closed, r: LINE, col: lineCol(inks), fine: true })), ...rims.map((rim) => ({ points: rim.points, closed: rim.closed, r: runsOn(rim) ? CORD : RAIL, col: runsOn(rim) ? inks.cord || inks.front : red })), ...seamsOf(shape, rough).map(({ points, closed }) => ({ points, closed, r: SEAM, col: red }))];
   return pictureOf({ ...mesh, two: shape.sides === 2 && (!shape.closed || shape.both) }, lines, size, inks, over);
 }
 export const redOf = (inks) => inks.mirror || [0.85, 0.23, 0.2];
@@ -67,9 +67,11 @@ export function pictureOf({ pos, nrm, tri, left = null, two = false, byLight = f
       }
     }
   }
-  // the rims and the lines where it passes through itself: red, where the sheet does not hide them
-  for (const { points: pts, closed, r: rad, col } of lines) {
-    const R = Math.max(0.75 * over, rad * s), m = pts.length;
+  // the rims and the lines where it passes through itself: red, where the sheet does not hide them. (fine: a line on the sheet. It is drawn as wide as an eye can see, and as much lighter: close together, as on Macbeath's
+  // surface, they made it black, and closed its holes. And it stays on the sheet)
+  const sheet = lines.some((l) => l.fine) ? rgb.slice() : rgb;
+  for (const { points: pts, closed, r: rad, col, fine } of lines) {
+    const R = Math.max(0.75 * over, rad * s), m = pts.length, ink = fine ? Math.min(1, (1.5 * rad * s) / R) : 1;
     for (let j = 0; j < (closed ? m : m - 1); j++) {
       const p = pts[j], q = pts[(j + 1) % m];
       const steps = Math.max(1, Math.ceil((s * Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2])) / Math.max(1, R * 0.7)));
@@ -80,10 +82,10 @@ export function pictureOf({ pos, nrm, tri, left = null, two = false, byLight = f
           const dx = x + 0.5 - cx, dy = y + 0.5 - cy, d2 = dx * dx + dy * dy;
           if (d2 > R * R) continue;
           const k = y * W + x, z = cz - rad * (d2 / (R * R));
-          if (z <= depth[k]) continue;
-          depth[k] = z; hit[k] = 1;
+          if (z <= depth[k] || (fine && !hit[k])) continue;
+          depth[k] = z; if (!fine) hit[k] = 1;
           const lit = 0.78 + 0.3 * (1 - d2 / (R * R));
-          rgb[3 * k] = col[0] * lit; rgb[3 * k + 1] = col[1] * lit; rgb[3 * k + 2] = col[2] * lit;
+          for (let i = 0; i < 3; i++) rgb[3 * k + i] = lerp(sheet[3 * k + i], col[i] * lit, ink);
         }
       }
     }

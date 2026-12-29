@@ -74,7 +74,8 @@ export function sweep(part, of) {
       }
       for (const q of [0, px - 1, px * (px - 1), px * px - 1]) assert.equal(pic[4 * q + 3], 0, `${id}: clear in the corners`);
       assert.ok(n.on > 0.06 * px * px && n.on < 0.9 * px * px, `${id}: ${n.on} of ${px * px}`);
-      assert.ok(n.front > 0.3 * n.on, `${id}: the outside's ink, ${JSON.stringify(n)}`);
+      // (a vault is seen from below)
+      assert.ok(n.front > (id === 'saint_gilles' ? 0.15 : 0.3) * n.on, `${id}: the outside's ink, ${JSON.stringify(n)}`);
       if (shape.closed || shape.ends) { if (!seamsOf(shape).length) assert.equal(n.red, 0, `${id}: red, ${JSON.stringify(n)}`); } else assert.ok(n.red > 0, `${id}: no red rim, ${JSON.stringify(n)}`);
       // (two inks only where a sheet has two sides and a rim to see the other one past)
       if ((shape.closed && !shape.both) || shape.sides === 1) assert.ok(n.back <= 0.01 * n.on, `${id}: one ink, ${JSON.stringify(n)}`);
