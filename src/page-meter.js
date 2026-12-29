@@ -789,8 +789,8 @@ export function createPageMeter(deps) {
       try { q = governor.snapshot(); } catch { /* (the governor is made further down: not yet) */ }
     }
     if (!q || !qualityName(q)) return '';
-    const who = q.mode === 'manual' ? 'held there by the address (tier=)' : q.mode === 'locked' && q.tier === 0 ? 'this device draws everything in full' : 'the page lowers the detail by itself while frames come late, and raises it again';
-    const softer = q.size < 1 ? ` The graphics card was late, so a picture has ${Math.round(100 * q.size)} % of its width for now.` : '';      // (plan-late.js, SOFTER)
+    const isSofter = q.size < 1, softer = isSofter ? ` The graphics card was late, so a picture has ${Math.round(100 * q.size)} % of its width for now.` : '';      // (plan-late.js, SOFTER)
+    const who = q.mode === 'manual' ? 'held there by the address (tier=)' : q.mode === 'locked' && q.tier === 0 && !isSofter ? 'this device draws everything in full' : 'the page lowers the detail by itself while frames come late, and raises it again';
     return ` Quality: ${qualityName(q)} (level ${q.tier + 1} of ${Math.max(3, q.tier + 1)}; ${who}).${softer}`;
   }
 

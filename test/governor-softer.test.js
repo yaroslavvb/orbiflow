@@ -183,19 +183,23 @@ test('a level that the card\'s lateness had cost comes back first, and then the 
   running.gov.dispose(); m.gov.dispose();
 });
 
-test('where as many are late at the last step as before the first it was not the pixels: all of it comes back, and nobody tries again for two minutes', () => {
+test('where as many are late at the last step as before the steps it was not the pixels: all of it comes back, and the next try waits longer each time', () => {
   // (a tiling of 7.7 million corners, say: his star 842 in the quotient)
-  const m = looking('ipad', { late: () => 4 });
-  const { steps, levels } = m.run(110);
-  assert.deepEqual([stepsOf(steps), levels], [[1, 2, 3, 4, 3, 2, 1, 0], []], JSON.stringify(steps));
+  const m = looking('ipad', { late: () => 4 }), there = [1, 2, 3, 4, 3, 2, 1, 0];
+  const { steps, levels } = m.run(160);
+  assert.deepEqual([stepsOf(steps), levels], [[...there, ...there, ...there], []], JSON.stringify(steps));
   assert.ok(steps[4][0] - steps[3][0] >= 4 && steps[7][0] - steps[4][0] <= 2, JSON.stringify(steps));
-  const again = m.run(60).steps;
-  assert.deepEqual(stepsOf(again), [1, 2, 3, 4, 3, 2, 1, 0]);
-  assert.ok(again[0][0] - steps[7][0] >= 120, JSON.stringify(again));
+  assert.deepEqual([steps[8][0] - steps[7][0], steps[16][0] - steps[15][0]].map(Math.round), [20, 40]);
+  assert.deepEqual(steps.slice(0, 8).map((x) => x[2]), [...Array(4).fill('card-late'), ...Array(4).fill('no-better')]);
   m.gov.dispose();
+  // a device that goes on getting warmer loses more at the last step than it did whole, and keeps it: less than as the steps were taken
+  const warming = looking('ipad', { late: () => 4, lost: (i, step) => Math.ceil(i / (step < 4 ? 2 : 6)) });
+  warming.run(9);
+  assert.deepEqual([stepsOf(warming.steps), warming.gov.snapshot().softer], [[1, 2, 3, 4], 4], JSON.stringify(warming.steps));
+  warming.gov.dispose();
   // (and meanwhile the level goes by the runs of late frames, as it did before there were steps)
   const runs = looking('ipad', { late: () => 4, runs: () => 6 });
-  runs.run(40);
+  runs.run(24);
   assert.deepEqual([stepsOf(runs.steps), runs.levels.map((x) => x.slice(1))], [[1, 2, 3, 4, 3, 2, 1, 0], [[1, 'handover-skips'], [2, 'gpu-skips-extreme']]], JSON.stringify([runs.steps, runs.levels]));
   assert.ok(runs.levels[0][0] > runs.steps[7][0]);
   runs.gov.dispose();

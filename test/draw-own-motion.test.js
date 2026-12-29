@@ -118,9 +118,9 @@ test('a picture that the pane makes while Draw goes on by itself is a frame of D
   }
 });
 
-test('and one that it makes while the Clocks go on by themselves is told to the page\'s meters once', (t) => {
+test('and one that it makes while the Clocks go on by themselves is told to the page\'s meters once, and each that they make to the governor of the quality', (t) => {
   for (const [order, moves] of DRAWS) {
-    const b = browser(t), told = { frames: [], idles: 0, counted: 0 }, { m, base } = lay('2222'), nothing = new Proxy({}, { get: () => () => null });
+    const b = browser(t), told = { frames: [], looks: [], idles: 0, counted: 0 }, { m, base } = lay('2222'), nothing = new Proxy({}, { get: () => () => null });
     const canvas = { hidden: true, width: 0, height: 0, style: {}, getContext: () => ctx }, disc = { ...plain, draw() {}, moving: () => false, prepareGL() {}, prepareAhead() {}, getChainGL: () => null };
     const { clocksView } = createPageCopies({
       page: { print: { kind: 'clocks' }, view: { m }, pane: {}, hand: {}, choice: { sel: [] }, layout: {} }, ask: { paintingTorus: () => false },
@@ -130,7 +130,7 @@ test('and one that it makes while the Clocks go on by themselves is told to the 
         timeColor: { scrollBase: () => base, clocksPlan: () => null }, loop: { asSeen: (draw) => draw(), noteOwnFrame() {} },
         meters: {
           recordFrame: (pane, at) => { assert.equal(pane, 'pattern'); told.frames.push(at); }, endStreak: () => { told.idles++; }, getLastActiveAt: () => told.counted,
-          governor: { tier: 0 }, meter: { noteGpuMetrics() {} }, sampleGovernor() {}, fidelity: nothing, getSkipLog: () => null,
+          governor: { tier: 0 }, meter: { noteGpuMetrics() {} }, sampleGovernor: (at, print) => { told.looks.push(at); assert.deepEqual(print, { isFluid: false }); }, fidelity: nothing, getSkipLog: () => null,
         },
       }, dom: { $: (id) => (id === 'clocks' ? canvas : null), stage2: null },
     });
@@ -138,6 +138,9 @@ test('and one that it makes while the Clocks go on by themselves is told to the 
     const want = frames(b, told, clocksView, order, moves, () => clocksView.sync({ kind: 'E', rest: !moves }));
     assert.deepEqual([...new Set(told.frames)], want, `the page's loop ${order}, the pattern ${moves ? 'moves' : 'at rest'}`);
     if (order === 'first') assert.equal(told.frames.length, want.length, 'and none of them twice');
+    // (at rest these are the only pictures there are: until Mon 28 Dec 2026 a card that was late with them alone was late unseen)
+    const looks = told.looks.filter((at) => at >= told.frames[0]);      // (`frames` counts anew once it runs)
+    assert.ok(looks.length > 9 && looks.every((at) => told.frames.includes(at)), JSON.stringify([looks, told.frames]));
     assert.equal(told.idles, 0);
     clocksView.setOn(false);
   }

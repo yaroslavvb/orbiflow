@@ -358,6 +358,7 @@ export const FILES = [
   'ui/no-address-is-written-while-a-picture-moves.mjs',
   'unfold/the-press-of-unfold-and-zip-waits-for-nothing.mjs',
   'quality/a-small-card-that-stays-late-moves-a-smaller-picture.mjs',
+  'quality/a-step-of-a-late-cards-picture-is-not-seen.mjs',
   'sphere3d/in-webkit-the-figure-takes-the-jets-as-bytes-a-picture-late.mjs',
   'unfold/one-picture-of-the-sheet-is-one-drawing-of-it.mjs',
   'fluid/a-stroke-across-the-band-keeps-its-blur.mjs',

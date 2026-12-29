@@ -220,11 +220,11 @@ export function motionCeiling(dev, s) {
  * the page calls hard is given level 1 (or the hint's) under the ceiling, on a phone, a touch device or an integrated
  * card; and what the governor learned of the view, where that is deeper. `out` gets both names.
  *
- * Not on an iPad since Mon 28 Dec 2026. Its level 1 takes nothing off that its card would feel: in a drag of the Jets of
- * ∗642 10.9 ms and 10.1 in the half-plane, 10.1 and 10.2 on the band, and no pixel less in any other print. What
- * it does have is half the moments to an exposure, and that he saw: fourteen of his episodes one morning went by at
- * it after one quick drag of the Scrolls (docs/reports/fixes-that-wait/quality-controllers.md, qc-2). A card of its
- * kind that is late gets a softer picture (src/plan-late.js).
+ * Not on an iPad since Mon 28 Dec 2026. Its level 1 takes next to nothing off its card there: in a drag of the Jets of
+ * ∗642 10.1 ms for 10.9 in the half-plane, 10.2 for 10.1 on the band, and no pixel in a print that is no flow. What it
+ * does have is half the moments to an exposure, and he had it for long: fourteen of his episodes one morning went by at
+ * it after one quick drag of the Scrolls (docs/reports/fixes-that-wait/quality-controllers.md, qc-2). A card of its kind
+ * that is late gets a softer picture (src/plan-late.js).
  */
 export function anticipatedTier(dev, s, out) {
   const { isPhone, gpuClass } = dev, effectiveIsTouch = dev.isTouch;

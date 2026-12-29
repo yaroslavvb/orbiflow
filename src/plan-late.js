@@ -27,12 +27,12 @@
 // A strong card is another case, and so are his own. An M4 in an iPad is through with a picture of the Jets over the whole screen in
 // less than the time that there is, until it is warm. "I'm looking at, 2222 on my iPad, and I see significant jitteriness" (Mon 28 Dec
 // 2026, 15:13): sixty pictures a second for a minute, and then forty-eight to fifty-one for four and a half more, with nothing touched.
-// The levels had no answer. Level 1 was given, and asks for no less at rest, under Play or in a zoom, of a fluid (`node
-// tools/perf/budget.mjs --view '…&tier=1'`), and in no other print at any time. Level 2 has a third of the pixels, but the specks and
-// the sparks go with it, and it was never given: it goes by runs of late frames, whose share hardly passes a sixth. He was asked on
-// Fri 25 Dec 2026, "May the iPad go softer when its graphics card can't keep up?", and answered "yes to all". Softer is fewer pixels,
-// then ink on a coarser grid, and no step that one sees ("drop gradually", Fri 11 Dec; "sharp transitions", above). And when the card
-// has had time to spare for a while the picture is a step sharper again. When: governor-softer.js.
+// The levels had no answer. Level 1 was given: at rest it takes a twelfth of the pixels off such a view, under Play and in a zoom none,
+// and off a print that is no flow none at any time (`node tools/perf/budget.mjs --view '…&tier=1'`). Level 2 asks for less than half, but
+// the specks and the sparks go with it, and it was never given: it goes by runs of late frames, whose share hardly passes a sixth. He
+// was asked on Fri 25 Dec 2026, "May the iPad go softer when its graphics card can't keep up?", and answered "yes to all". Softer is
+// fewer pixels, then ink on a coarser grid, and no step that one sees ("drop gradually", Fri 11 Dec; "sharp transitions", above). And
+// when the card has had time to spare for a while the picture is a step sharper again. When: governor-softer.js.
 //
 // This file imports nothing, and touches no canvas, no GL, no DOM and no clock.
 
@@ -75,12 +75,13 @@ export function arrears({ gpuClass }, { dFrames, dLost, cardMs, canTell = false 
  *
  * On a desk something else holds pictures up more often than its card. Where the browser can tell, the card has to have been at work
  * with the picture before as most of the pictures of the look were begun (dAtWork): a strong one that something else held up is
- * through with it by then. Where it cannot (-1: WebKit, which begins none before), and on a phone, whose card may be at work for all
- * of a picture's time and in time with each, one late time in each look is let go: what comes round twice a second is no card's
- * doing (an extension of his browser stopped the page so until 23 Dec 2026).
+ * through with it by then. And one that tells its time (cardMs) has to take 10 ms for a picture, as above. Where nobody can say (-1:
+ * WebKit, which begins no picture before the card is through), and on a phone, whose card may be at work for all of a picture's time
+ * and in time with each, one late time in each look is let go: what comes round twice a second is no card's doing (an extension of his
+ * browser stopped the page so until 23 Dec 2026).
  */
-export function lateness({ isPhone, isTouch }, { dFrames, dCardLate, dAtWork = -1 }, softer = 0) {
-  const isTablet = isTouch && !isPhone, wasIdle = !isTablet && dAtWork >= 0 && dAtWork <= dFrames / 2;
+export function lateness({ isPhone, isTouch }, { dFrames, dCardLate, dAtWork = -1, cardMs = 0 }, softer = 0) {
+  const isTablet = isTouch && !isPhone, wasIdle = (cardMs > 0 && cardMs < 10) || (!isTablet && dAtWork >= 0 && dAtWork <= dFrames / 2);
   const letGo = isPhone || (!isTablet && dAtWork < 0) ? 1 : 0, times = wasIdle ? 0 : Math.max(0, dCardLate - letGo);
   return Math.min(0.5, times / 4) - (0.05 + 0.005 * softer);
 }

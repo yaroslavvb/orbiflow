@@ -24,13 +24,14 @@ export function createSofter(C) {
   // step back (`wait`); when the one was given that is on trial (Infinity: none is); and whether a step was taken since the look
   // before.
   let behind = 0, onTime = 0, wait = C.SHARPER_LOOKS, backAt = Infinity, isSettling = false;
-  // Whether the steps were of any use: what was lost for every picture drawn before the first of them, and the looks since the last
-  // one. Where they were not, that all of it is given back; from when on it is tried again, and that it is not time yet.
+  // Whether the steps were of any use: the most that was lost for every picture drawn as one of them was taken, and the looks since
+  // the last one. Where they were not, that all of it is given back; from when on it is tried again, and that it is not time yet.
   let lostBefore = 0, looksSince = 0, isInVain = false, timesInVain = 0, againFrom = -Infinity, isPutOff = false;
 
   const ladder = {
     steps: 0,                                        // how many steps softer the picture is
     levels: 0,                                       // how many levels the card's lateness has cost beside them
+    why: '',                                         // the last word's reason: 'card-late', 'card-on-time', or 'no-better' where all was in vain
     isLate: () => behind > 0,
     /** The card is late, and the picture has not been tried yet with all the steps there are. */
     isTrying: (canSoften) => behind > 0 && !isPutOff && (canSoften || (ladder.steps > 0 && looksSince <= C.TRIAL_LOOKS)),
@@ -71,36 +72,44 @@ export function createSofter(C) {
     return onTime >= wait ? goUp(ts) : '';
   }
 
-  /** A step down. The next comes when the card is late twice more, a second later at the soonest. One that was given back a moment ago was too much. */
+  /**
+   * A step down. The next comes when the card is late twice more, a second later at the soonest. Where a step back is on trial it was
+   * too much.
+   */
   function goDown(ts, word, share = 0) {
     wait = Math.max(C.SHARPER_LOOKS, backAt < Infinity ? Math.min(C.SHARPER_MOST, 2 * wait) : wait);
     backAt = Infinity;
-    if (word === 'lower') ladder.levels++; else if (!ladder.steps++) lostBefore = share;
-    return settle(word);
+    if (word === 'lower') ladder.levels++; else { lostBefore = ladder.steps++ ? Math.max(lostBefore, share) : share; }
+    return settle(word, 'card-late');
   }
   /** A step up: what was taken last comes back first. It is on trial then, as after a step down: late twice more, and it is taken back. */
   function goUp(ts) {
     if (!ladder.steps && !ladder.levels) return '';
     backAt = ts;
-    return settle(takeBack());
+    return settle(takeBack(), 'card-on-time');
   }
   function takeBack() {
     if (ladder.levels) { ladder.levels--; return 'higher'; }
     ladder.steps--;
     return 'sharper';
   }
-  function settle(word) {
+  function settle(word, why) {
     behind = C.STEP_LEFT; onTime = 0; looksSince = 0; isSettling = true;
+    ladder.why = why;
     return word;
   }
 
-  /** As many pictures are lost as before the first step: they are late for something else than their pixels (their corners, say). */
+  /**
+   * As many pictures are lost as before the steps: they are late for something else than their pixels (their corners, say). (Before
+   * any of them, not the first alone: a device that goes on getting warmer loses more at the last step than it did when whole.)
+   */
   const isNoBetter = (lost, drawn) => lostBefore > 0 && lost > C.TRIAL_LEFT * lostBefore * drawn;
-  // All of it comes back then, a step a look, and nobody tries again for minutes, for more of them each time.
+  // All of it comes back then, a step a look, and nobody tries again for a while, for a longer one each time.
   function giveAllBack(ts) {
     isInVain = ladder.steps + ladder.levels > 1;
     behind = onTime = 0;
-    if (!isInVain) againFrom = ts + Math.min(C.SHARPER_MOST * C.SAMPLE_INTERVAL_MS, C.RESTED_MS * 2 ** timesInVain++);
+    ladder.why = 'no-better';
+    if (!isInVain) againFrom = ts + Math.min(C.SHARPER_MOST * C.SAMPLE_INTERVAL_MS, C.LATE_WAIT_MS * 2 ** timesInVain++);
     return takeBack();
   }
 

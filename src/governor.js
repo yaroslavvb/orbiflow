@@ -198,7 +198,7 @@ export function createGovernor(opts = {}) {
     return showTier();
   }
 
-  // The level the device starts at (`autoReason`: why it is asked for again), with the whole of its picture.
+  // The level the device starts at (`autoReason`: why it is asked for again).
   function startTier(autoReason = null) {
     if (flag('perf.governor') !== true) {
       tier = 0; mode = 'locked'; reason = 'flag-disabled';
@@ -305,8 +305,7 @@ export function createGovernor(opts = {}) {
   /**
    * The look on a card whose picture gets softer before its level is touched. The level goes by the runs of late frames as before,
    * but it waits while it is the card that is late, for the picture to have been tried; and where the browser says that the card
-   * was in time with every picture (WebKit, by its fences) it stays: it has nothing for a script or a clock that is late. On an iPad
-   * level 1 takes no pixel off, at rest, under Play or in a zoom, and he had it for four and a half minutes (Mon 28 Dec 2026, 15:14).
+   * was in time with every picture (WebKit, by its fences) it stays: it has nothing for a script or a clock that is late.
    */
   function sampleSoft(ts, inSight) {
     if (ts - lookedAt >= C.RESTED_MS) rested();
@@ -326,11 +325,10 @@ export function createGovernor(opts = {}) {
   /** The ladder's word, done. */
   function climb(word, ts) {
     if (word === 'settling') { win.reset(); return false; }
-    const why = word === 'softer' || word === 'lower' ? 'card-late' : 'card-on-time';
-    if (word === 'lower' || word === 'higher') return moveTo(tier + (word === 'lower' ? 1 : -1), why, ts);
+    if (word === 'lower' || word === 'higher') return moveTo(tier + (word === 'lower' ? 1 : -1), ladder.why, ts);
     win.reset();
-    reason = why;
-    showSofter(why);
+    reason = ladder.why;
+    showSofter(reason);
     return false;
   }
   /** Nobody has drawn for some minutes: what was too much then may do now, and a level that was latched is let go. */

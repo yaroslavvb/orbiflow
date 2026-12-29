@@ -74,10 +74,10 @@ test('a card that has cooled has its picture back a step at a time, and one that
   assert.ok(slept.steps.at(-1)[0] < 1240, JSON.stringify(slept.steps));
 });
 
-test('a card that no softer picture helps has the whole of it back, and is let alone for minutes', () => {
+test('a card that no softer picture helps has the whole of it back, and is let alone for a while', () => {
   // (as late whatever it draws: corners and not pixels)
   for (const [who, way] of EVERYWHERE.filter(([, w]) => w.device !== PHONE && w.hz === 120)) {
-    const v = visit({ ...way, seconds: 40, card: () => 24 });
+    const v = visit({ ...way, seconds: 28, card: () => 24 });
     assert.equal(v.step, 0, `${who}: ${said(v)}`);
     assert.equal(v.steps.filter((x) => x[1] === 1 && x[2] === 'card-late').length, 1, `${who}: ${said(v)}`);
   }
