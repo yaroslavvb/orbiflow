@@ -9,6 +9,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { createFluidLoop } from '../src/fluid-loop.js';
 import { FLUID_SHADERS } from '../src/fluid-gl.js';
 import { TURN_PROGRAMS } from '../src/fluid-turn-shaders.js';
@@ -29,6 +30,9 @@ import { cancelFrame, onClock, requestFrame } from '../src/ahead.js';
 import { tierPreset } from '../src/plan-governor.js';
 import { createMockGl, mountCanvas, wholeText } from './_gl-mock.js';
 import './_links-beside.js';
+import { wordOf } from '../tools/films.mjs';
+import { SHIPPED } from '../src/film-list.js';
+import { TURN_WALKS, TURN_WARM } from '../src/tc-turn.js';
 import { watchFirstDraws } from '../tools/lib/first-draws.mjs';
 
 const W = 1180, H = 860;
@@ -655,6 +659,37 @@ test('a solve begins when the card has made what the film is drawn with, and at 
       } finally { v.restore(); }
     }
   }
+});
+
+// (his ask of Mon 28 Dec 2026: "is it possible to add some caching so that commonly opened examples take less time?" The page's parts put together: the solve of this loop, the word that the piece goes by, and the film beside the page)
+test('the loop looks for the film of the piece that is up, a film that comes cuts its solve short, and one that comes when the view is another is not taken', async () => {
+  const was = globalThis.fetch, view = 'k=*442&tc=c2.1.0.0_t2.r0.0.0', word = wordOf(view), pause = (ms) => new Promise((done) => setTimeout(done, ms));
+  assert.ok(SHIPPED.has(word));
+  try {
+    for (const leaves of [false, true]) {
+      const asked = [], v = visit();
+      let send;
+      v.gl.blitFramebuffer = () => {};
+      (globalThis.document ||= {}).baseURI = 'https://films.test/page/';
+      globalThis.fetch = (at) => { asked.push(at); return new Promise((done) => { send = () => done({ ok: true, arrayBuffer: async () => new Uint8Array(fs.readFileSync(new URL(`../docs/films/${word}.bin`, import.meta.url))).buffer }); }); };
+      try {
+        await v.open('*442', 'plane', { tc: 'c2.1.0.0_t2.r0.0.0', load: true });
+        assert.equal(v.loop.apiSlice().jetsFilm.key(), word, 'the word is the one that the tool gives it');
+        await pause(50);
+        assert.deepEqual(asked, [`https://films.test/page/films/${word}.bin`]);
+        const begin = async () => { v.frames(1); await pause(400); for (let i = 0; i < 40 && !v.loop.jetsTurn().solve.left; i++) v.frames(1); v.frames(4); };
+        await begin();
+        if (leaves) { await v.open('*442', 'plane', { tc: 'c2.0.1.0_t2.0.r0.0' }); await begin(); }
+        const { left, total } = v.loop.jetsTurn().solve, short = TURN_WALKS + TURN_WARM;
+        assert.ok(left > short && left < total, `the solve is under way: ${left} of ${total}`);
+        send();
+        for (let i = 0; i < 100; i++) { await pause(20); if (i % 20 === 19) v.frames(1); if (v.loop.jetsTurn().solve.left <= short) break; }
+        assert.equal(v.loop.jetsTurn().solve.left <= short, !leaves, leaves ? 'the other view goes on by itself' : 'what is known is left out');
+        assert.equal(asked.length, 1);
+        if (!leaves) { await solveOut(v); const { ready, misses } = v.loop.jetsTurn(); assert.deepEqual([ready, misses], [true, 0]); }
+      } finally { v.restore(); }
+    }
+  } finally { globalThis.fetch = was; }
 });
 
 test('where the card refuses one of the film\'s programs, a print that stands has its first picture all the same, and no solve', async () => {

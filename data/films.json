@@ -57,7 +57,7 @@
       "src/fluid-cusp-shaders.js": "c1baf534db",
       "src/fluid-cusp-splats.js": "cb936f7a5e",
       "src/fluid-cusp-step.js": "93721e9a22",
-      "src/fluid-turn-gl.js": "311130a48b",
+      "src/fluid-turn-gl.js": "ec70ba8ab1",
       "src/fluid-turn-shaders.js": "170d650851",
       "src/fluid-feed.js": "c938fb854e",
       "src/fluid-domain-copies.js": "5b084c5036",
@@ -68,259 +68,258 @@
     "films": {
       "k=*442&tc=c2.1.0.0_t2.r0.0.0": {
         "word": "e11zzbbs6jx62",
-        "kB": 70.9,
-        "off": 0.0209,
+        "kB": 56.4,
+        "off": 0.02,
         "solves": 4,
-        "change": 0.1339
+        "change": 0.0492
       },
       "k=*442&tc=c2.0.0.1_t2.0.0.r0": {
         "word": "e107jal4x4hx0",
-        "kB": 83.8,
-        "off": 0.02,
-        "solves": 4,
-        "change": 0.0242
+        "kB": 84.4,
+        "off": 0.0199,
+        "solves": 2,
+        "change": 0.0124
       },
       "k=*442&tc=c2.1.0.0_t2.r1.0.0": {
         "word": "e11zzpowr4ykt",
-        "kB": 45.9,
-        "off": 0.0206,
+        "kB": 49.3,
+        "off": 0.02,
         "solves": 4,
-        "change": 0.063
+        "change": 0.0337
       },
       "k=*642&tc=c2.0.0.1_t2.0.0.r1": {
         "word": "h11s7ccb7uogf",
-        "kB": 69.9,
-        "off": 0.0201,
-        "solves": 3,
-        "change": 0.0295
+        "kB": 69.3,
+        "off": 0.02,
+        "solves": 2,
+        "change": 0.0131
       },
       "k=*642&tc=c2.0.0.1_t2.0.0.r0": {
         "word": "h127lkjtwc7ps",
-        "kB": 70.7,
-        "off": 0.0201,
-        "solves": 3,
-        "change": 0.0266
+        "kB": 68.5,
+        "off": 0.02,
+        "solves": 2,
+        "change": 0.0118
       },
       "k=*642&tc=c2.0.0.1_t2.r0.0.1": {
         "word": "h100clwjcuzke",
-        "kB": 113.2,
-        "off": 0.0301,
-        "solves": 4,
-        "change": 0.0378
+        "kB": 126.2,
+        "off": 0.0249,
+        "solves": 3,
+        "change": 0.019
       },
       "k=*642&tc=t4.r1.0.r2": {
         "word": "h10uuyc67ezzw",
-        "kB": 129.3,
-        "off": 0.0301,
-        "solves": 4,
-        "change": 0.0266
+        "kB": 124.8,
+        "off": 0.0298,
+        "solves": 3,
+        "change": 0.0286
       },
       "k=2*i&tc=t2.r0.0": {
         "word": "e114jocd2papu",
-        "kB": 91.8,
-        "off": 0.022,
+        "kB": 94.9,
+        "off": 0.0199,
         "solves": 4,
-        "change": 0.2408
+        "change": 0.129
       },
       "k=442&tc=t2.r0.0": {
         "word": "e10rvxc0rhl3q",
-        "kB": 100,
-        "off": 0.0202,
-        "solves": 4,
-        "change": 0.0524
+        "kB": 100.6,
+        "off": 0.0199,
+        "solves": 3,
+        "change": 0.0075
       },
       "k=442&tc=t2.0.r0": {
         "word": "e1163sftzh4cn",
-        "kB": 111.2,
-        "off": 0.0205,
-        "solves": 4,
-        "change": 0.0452
+        "kB": 101.2,
+        "off": 0.0199,
+        "solves": 3,
+        "change": 0.0209
       },
       "k=*x&tc=c2.0.1_t2.0.r0": {
         "word": "e11m54vtnq92m",
-        "kB": 67.3,
-        "off": 0.0207,
-        "solves": 4,
-        "change": 0.0519
+        "kB": 62.3,
+        "off": 0.02,
+        "solves": 2,
+        "change": 0.0277
       },
       "k=o&tc=t2.0.r0": {
         "word": "e101secixnzxz",
-        "kB": 68.7,
-        "off": 0.0212,
-        "solves": 4,
-        "change": 0.0942
+        "kB": 59,
+        "off": 0.02,
+        "solves": 3,
+        "change": 0.0212
       },
       "k=4*3&tc=c2.1.1_t2.0.r0": {
         "word": "h11z460uj7k6o",
-        "kB": 118.8,
-        "off": 0.0253,
-        "solves": 4,
-        "change": 0.0374
+        "kB": 124,
+        "off": 0.0199,
+        "solves": 2,
+        "change": 0.0059
       },
       "k=3*4&tc=c2.1.0_t2.r0.0": {
         "word": "h10jvvgweh6k2",
-        "kB": 124.4,
-        "off": 0.0289,
+        "kB": 111.1,
+        "off": 0.0199,
         "solves": 4,
-        "change": 0.1461
+        "change": 0.149
       },
       "k=4*2&tc=c2.1.0_t2.r0.0": {
         "word": "e12ah4536eua4",
-        "kB": 124.1,
-        "off": 0.0206,
+        "kB": 104.1,
+        "off": 0.0199,
         "solves": 4,
-        "change": 0.0701
+        "change": 0.0493
       },
       "k=*2222&tc=c2.1.0.0.0_t2.r0.0.0.0": {
         "word": "e10hvj4rm1xz5",
-        "kB": 52.3,
-        "off": 0.0208,
-        "solves": 4,
-        "change": 0.0665
+        "kB": 42.9,
+        "off": 0.02,
+        "solves": 2,
+        "change": 0.0155
       },
       "k=*632&tc=g1_c2.0.1_t2.0.r0": {
         "word": "e11jx7yus2qlv",
-        "kB": 120.8,
-        "off": 0.0352,
+        "kB": 120.1,
+        "off": 0.0349,
         "solves": 4,
-        "change": 0.0615
+        "change": 0.1294
       },
       "k=*632&tc=g1_c2.1.0_t2.r0.0": {
         "word": "e11r0w09cvfno",
-        "kB": 116.6,
-        "off": 0.0304,
+        "kB": 118,
+        "off": 0.0299,
         "solves": 4,
-        "change": 0.1635
+        "change": 0.1622
       },
       "k=*2223&tc=c2.0.0.0.1_t2.0.r0.0.1": {
         "word": "h105x1a7osewi",
-        "kB": 117.4,
-        "off": 0.0201,
-        "solves": 4,
-        "change": 0.0231
+        "kB": 113,
+        "off": 0.02,
+        "solves": 3,
+        "change": 0.0213
       },
       "k=*2223&tc=c2.0.0.0.1_t2.0.0.0.r1": {
         "word": "h10ukxd7ao2lv",
-        "kB": 101.2,
-        "off": 0.0207,
-        "solves": 4,
-        "change": 0.0601
+        "kB": 90.6,
+        "off": 0.0199,
+        "solves": 2,
+        "change": 0.0127
       },
       "k=3*3&tc=t2.r0.0": {
         "word": "e1207v8nevo63",
-        "kB": 113.2,
-        "off": 0.0354,
+        "kB": 123.3,
+        "off": 0.0299,
         "solves": 4,
-        "change": 0.0763
+        "change": 0.0412
       },
       "k=ii&tc=t2.r0": {
         "word": "e12ae5wk9gcws",
-        "kB": 116,
-        "off": 0.0204,
-        "solves": 4,
-        "change": 0.0469
+        "kB": 110.2,
+        "off": 0.02,
+        "solves": 3,
+        "change": 0.0058
       },
       "k=*ii&tc=t2.r0.r0": {
         "word": "e11kat8e9hu46",
-        "kB": 113,
-        "off": 0.0214,
-        "solves": 4,
-        "change": 0.0658
+        "kB": 79.1,
+        "off": 0.0199,
+        "solves": 2,
+        "change": 0.0237
       },
       "k=*22i&tc=c2.0.0.1_t2.0.0.r0": {
         "word": "e113bskzqt8ba",
-        "kB": 52.8,
-        "off": 0.021,
-        "solves": 4,
-        "change": 0.0833
+        "kB": 45.8,
+        "off": 0.02,
+        "solves": 3,
+        "change": 0.0253
       },
       "k=444&tc=c2.1.0_t2.r0.0": {
         "word": "h10awscouthrp",
-        "kB": 108.6,
-        "off": 0.0261,
-        "solves": 4,
-        "change": 0.0859
+        "kB": 119.9,
+        "off": 0.02,
+        "solves": 2,
+        "change": 0.0246
       },
       "k=*333&tc=c2.1.1.1_t2.r0.r0.r0": {
         "word": "e11pu3v4aqic9",
-        "kB": 115,
-        "off": 0.0252,
+        "kB": 111.6,
+        "off": 0.0249,
         "solves": 4,
-        "change": 0.0477
+        "change": 0.0805
       },
       "k=*.&tc=c2.1_t2.r0": {
         "word": "e1234sk81a5wy",
-        "kB": 62.5,
-        "off": 0.0202,
+        "kB": 60.8,
+        "off": 0.0199,
         "solves": 4,
-        "change": 0.052
+        "change": 0.0245
       },
       "k=2222&tc=t2.1.r0.0": {
         "word": "e10wo75crl1vr",
-        "kB": 93.7,
-        "off": 0.0202,
+        "kB": 83.8,
+        "off": 0.0199,
         "solves": 4,
-        "change": 0.0571
+        "change": 0.0114
       },
       "k=2222&tc=c2.0.0.1_t2.0.0.r0": {
         "word": "e11bd7tps6ift",
-        "kB": 67.5,
-        "off": 0.0211,
-        "solves": 4,
-        "change": 0.0634
+        "kB": 62.3,
+        "off": 0.02,
+        "solves": 3,
+        "change": 0.0181
       },
       "k=2*22&tc=t2.0.0.r0": {
         "word": "e10kndb00erw0",
-        "kB": 43.8,
-        "off": 0.0211,
-        "solves": 4,
-        "change": 0.0899
+        "kB": 38.4,
+        "off": 0.0199,
+        "solves": 2,
+        "change": 0.0125
       },
       "k=4*22&tc=c2.1.0.0_t2.r0.0.0": {
         "word": "h12d506y4nsa1",
         "here": "h10nq5wvqn6ur",
-        "kB": 124,
-        "off": 0.0206,
-        "solves": 4,
-        "change": 0.0476
+        "kB": 112.6,
+        "off": 0.02,
+        "solves": 2,
+        "change": 0.0068
       },
       "k=22222&tc=c2.1.0.1.0_t2.r0.0.r0.0": {
         "word": "h126jls241u5n",
         "here": "h129cgk6ymh4m",
-        "kB": 117,
-        "off": 0.0351,
-        "solves": 4,
-        "change": 0.0308
+        "kB": 117.8,
+        "off": 0.0349,
+        "solves": 2,
+        "change": 0.0104
       },
       "k=*2233&tc=t2.0.r1.0.0": {
         "word": "h11e7r06o7rfq",
-        "kB": 101.8,
-        "off": 0.0211,
-        "solves": 4,
-        "change": 0.0728
+        "kB": 85.1,
+        "off": 0.02,
+        "solves": 2,
+        "change": 0.0183
       },
       "k=632&tc=t2.r0.0": {
         "word": "e11iok279zc1f",
-        "kB": 128.6,
-        "off": 0.0254,
-        "solves": 4,
-        "change": 0.0493
+        "kB": 123.1,
+        "off": 0.0249,
+        "solves": 2,
+        "change": 0.0115
       },
       "k=o&tc=c2.1.1_t2.r0.r1": {
         "word": "e10srbs086r8a",
-        "kB": 91.8,
-        "off": 0.0202,
+        "kB": 92.2,
+        "off": 0.02,
         "solves": 4,
-        "change": 0.0525
+        "change": 0.0343
       },
       "k=xx&tc=t2.r0.0": {
         "word": "e11vtehuxkesm",
-        "kB": 94.3,
-        "off": 0.0206,
+        "kB": 86.8,
+        "off": 0.02,
         "solves": 4,
-        "change": 0.0735
+        "change": 0.0301
       }
-    },
-    "same": "Of the solver at 0e0c851e1 other lines were there when the films were made: how many periods a solve takes, and how a stroke of the pencil comes into the ink of the film. The flow that it settles to goes by neither."
+    }
   }
 }
