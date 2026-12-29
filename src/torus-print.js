@@ -731,6 +731,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   /** Where a place of the open picture is in the Pattern, in the hyperbolic plane and on a ball: past what is left of the eye's own way;  and the other way round, where a place of the Pattern is seen as yet. */
   function inPattern(p) { const left = leftOver(); return left ? brought(PLANES[shown.kappa].inv(left), p) : p; }
   function fromPattern(p) { const left = leftOver(); return left ? brought(left, p) : p; }
+  /** The place of the tile's own plane that a place of the Pattern is, as that stands now; null: the tile is no place of the pattern (donut). (On the plane the open tile is drawn larger as yet than its pattern will be) */
+  const onTile = (p) => { const goes = shown?.goes; return goes ? apply(PLANES[shown.kappa ?? 0].inv(mul(hand?.by ?? I3, goes)), p) : null; };
   const brought = (M, p) => { const q = apply(M, p); return shown.kappa > 0 ? [q[0], q[1], Math.hypot(1, q[0], q[1])] : q; };
   /** That way as a motion of what is seen: in the hyperbolic plane it comes after the hand (printed-unfold.js, eyeLeft), and on a ball before it. */
   function leftOver() {
@@ -1150,7 +1152,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     ends() { const { zoom, off } = endOf(); return { zoom, off }; },
     /** How far the middle of the tile lies from that of the picture, in the hyperbolic plane: so far the whole pattern slides at the end. */
     toGo() { const open = shape?.kappa > 0 && opening(); return open ? Math.acosh(Math.max(1, open.goes[8])) : 0; },
-    get flat() { return flat(); }, get isLaidOpen() { return !!laidOpen(); }, get hand() { return hand; }, movedBy, carriedBy, wentBefore, standsAt, inPattern, fromPattern, eyeNow, stoodAnew, layAnew, letGo, rested,
+    get flat() { return flat(); }, get isLaidOpen() { return !!laidOpen(); }, get hand() { return hand; }, movedBy, carriedBy, wentBefore, standsAt, inPattern, fromPattern, onTile, eyeNow, stoodAnew, layAnew, letGo, rested,
     get steady() { return steady(); },
     /** Does the shape stand as the Pattern does now, and by the same name? */
     get told() { return seen === page.view.m.st.view; },

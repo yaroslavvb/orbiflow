@@ -1,7 +1,7 @@
 // sphere-cube-faces.js — a ribbon, a disc, a polygon and a mark of the round scene, laid on the six faces of the
 // cube map (as paths of a 2D canvas) or on the ball itself (as triangles, for the finer patch of a zoom).
 
-import { markShape, markBadge, marked, isRingOrder, MARK_FADE, MARK_BADGE_R } from './marks.js';
+import { markShape, markBadge, markGrown, marked, isRingOrder, MARK_FILL, MARK_BADGE_R } from './marks.js';
 import { apply3, cross3, dot3, mix3, norm3 } from './gl-math.js';
 import { earClip2D, signedArea2 } from './chain-gl-geom.js';
 import { halve } from './smooth.js';
@@ -606,9 +606,9 @@ function markAxes(c) {
 
 /**
  * Draw a cone/corner mark at canonical S^2 point `p` with frame `T` onto a cubemap face using
- * the exact local 2x2 gnomonic Jacobian so marks stay 100% conformal across cube edges & corners.
+ * the exact local 2x2 gnomonic Jacobian so marks stay 100% conformal across cube edges & corners. Under it the line round it, `rim` = { ink, by }: so much wider than the mark, in parts of its radius.
  */
-export function drawFaceMark(ctx, c, ord, angRad, ink, ground, face, S, alpha = MARK_FADE, colors = null, dot = false) {
+export function drawFaceMark(ctx, c, ord, angRad, ink, ground, face, S, { alpha = MARK_FILL, colors = null, dot = false, rim = null } = {}) {
   const p = c.p;
   if (!p) return;
   const F = face.F, R = face.R, D = face.D;
@@ -619,7 +619,9 @@ export function drawFaceMark(ctx, c, ord, angRad, ink, ground, face, S, alpha = 
   const pD = p[0] * D[0] + p[1] * D[1] + p[2] * D[2];
   const u = pR * invZ;
   const v = pD * invZ;
-  if (Math.abs(u) > 1.18 || Math.abs(v) > 1.18) return;
+  // (a mark whose middle lies beyond the face may still come into it: in the face's corner it is three times as long there as in the middle)
+  const far = 1 + Math.max(0.18, 4.5 * angRad);
+  if (Math.abs(u) > far || Math.abs(v) > far) return;
 
   const halfS = 0.5 * S;
   const cx = halfS * (1 + u);
@@ -645,12 +647,13 @@ export function drawFaceMark(ctx, c, ord, angRad, ink, ground, face, S, alpha = 
     const bCol = (colors && colors[c.f]) ? colors[c.f] : ink;
     markBadge(ctx, ord, 0, 0, UNIT_R, bCol, ground);
   } else {
-    ctx.beginPath();
-    if (marked(ord) && !dot) markShape(ctx, ord, 0, 0, UNIT_R, 0);
-    else ctx.arc(0, 0, UNIT_R, 0, TAU);
-    ctx.fillStyle = ink;
-    ctx.globalAlpha = alpha;
-    ctx.fill();
+    const n = dot ? 0 : ord, lay = (fill, strong) => {
+      ctx.beginPath();
+      if (marked(n)) markShape(ctx, n, 0, 0, UNIT_R, 0); else ctx.arc(0, 0, UNIT_R, 0, TAU);
+      ctx.fillStyle = fill; ctx.globalAlpha = strong; ctx.fill();
+    };
+    if (rim) { const [kx, ky] = markGrown(n, rim.by); ctx.save(); ctx.scale(kx, ky); lay(rim.ink, alpha / MARK_FILL); ctx.restore(); }
+    lay(ink, alpha);
   }
   ctx.restore();
 }
@@ -763,7 +766,8 @@ export function emitSpherePolyTris(arr, pts, M, col4) {
   }
 }
 
-export function emitConeMarkTris(arr, c, ord, angRad, inkCol4, groundCol4) {
+/** (`rim` = { col4, by }: the line round the mark, laid before it, so much wider than it in parts of its radius) */
+export function emitConeMarkTris(arr, c, ord, angRad, inkCol4, groundCol4, rim = null) {
   const p = c.p;
   if (!p) return;
   const [e1, e2] = markAxes(c);
@@ -778,7 +782,8 @@ export function emitConeMarkTris(arr, c, ord, angRad, inkCol4, groundCol4) {
     return;
   }
   if (!marked(ord)) {
-    emitSphereDiscTris(arr, p[0], p[1], p[2], angRad, inkCol4, 14);
+    if (rim) emitSphereDiscTris(arr, p[0], p[1], p[2], angRad * (1 + rim.by), rim.col4, 24);
+    emitSphereDiscTris(arr, p[0], p[1], p[2], angRad, inkCol4, 24);
     return;
   }
   const pts2d = [];
@@ -787,8 +792,8 @@ export function emitConeMarkTris(arr, c, ord, angRad, inkCol4, groundCol4) {
     lineTo(x, y) { pts2d.push([x, y]); },
     quadraticCurveTo(qx, qy, x, y) {
       const a = pts2d.length ? pts2d[pts2d.length - 1] : [x, y];
-      for (let s = 1; s <= 4; s++) {
-        const t = s / 4, it = 1 - t;
+      for (let s = 1; s <= 8; s++) {
+        const t = s / 8, it = 1 - t;
         pts2d.push([it * it * a[0] + 2 * it * t * qx + t * t * x, it * it * a[1] + 2 * it * t * qy + t * t * y]);
       }
     },
@@ -806,6 +811,6 @@ export function emitConeMarkTris(arr, c, ord, angRad, inkCol4, groundCol4) {
     emitSphereDiscTris(arr, p[0], p[1], p[2], angRad, inkCol4, 14);
     return;
   }
-  const pts3 = pts2d.map(([u, v]) => mapTan(u, v));
-  emitSpherePolyTris(arr, pts3, null, inkCol4);
+  if (rim) { const [ku, kv] = markGrown(ord, rim.by); emitSpherePolyTris(arr, pts2d.map(([u, v]) => mapTan(ku * u, kv * v)), null, rim.col4); }
+  emitSpherePolyTris(arr, pts2d.map(([u, v]) => mapTan(u, v)), null, inkCol4);
 }

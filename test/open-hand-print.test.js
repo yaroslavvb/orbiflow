@@ -502,8 +502,9 @@ test('past a funnel\'s waist, where the sheet comes up over its copies, each of 
   // (the sheet did by the last copy's: the same print, read at another place of it that is as good, and softer. 23f in the Scrolls, two strokes one way, found Fri 25 Dec 2026)
   let both = 0, other = 0;
   for (const [sig, tile] of [['of', 0.86]]) for (let n = 0; n < 8; n++) {
-    // (far from the tile, where the copies that have come to rest are drawn each by itself. The picture before had its middle a unit and a half from there, on each side in turn)
-    const S = sheet(sig, tile, { size: [1200, 800] }); notches(S, 8, [560, 440]); for (let s = 0; s < 5; s++) { drag(S, [420, 160], [860, 800])(); S.frames(40); } const { cell, shape } = S.told, d = 1.5, a = (n * Math.PI) / 4, view = mul(PLANES[1].toOrigin([Math.sinh(d) * Math.cos(a), Math.sinh(d) * Math.sin(a), Math.cosh(d)]), shape.view), parts = [{ at: [0.5, 0.5], k: 2, turn: 0, room: [1, 1], mid: [0.5, 0.5], by: [2, 0, 0, 2] }];
+    // (far from the tile, where the copies that have come to rest are drawn each by itself. The picture before had its middle a unit and a half from there, on each side in turn. Farther on yet, where two strokes more bring it since Mon 28 Dec
+    // 2026, the last copy lies where the sheet does)
+    const S = sheet(sig, tile, { size: [1200, 800] }); notches(S, 8, [560, 440]); for (let s = 0; s < 3; s++) { drag(S, [420, 160], [860, 800])(); S.frames(40); } const { cell, shape } = S.told, d = 1.5, a = (n * Math.PI) / 4, view = mul(PLANES[1].toOrigin([Math.sinh(d) * Math.cos(a), Math.sinh(d) * Math.sin(a), Math.cosh(d)]), shape.view), parts = [{ at: [0.5, 0.5], k: 2, turn: 0, room: [1, 1], mid: [0.5, 0.5], by: [2, 0, 0, 2] }];
     const draws = drawsOf({ ...S.told, parts, partsIn: { cell, view, size: 2048 } }, PANE, { places: packed(parts, 2048) }, 2048), at = draws.findIndex((q) => q.sheet), want = mul(view, inv(shape.view)), off = ({ uniforms: { uPartsFrom: M } }) => Math.max(...M.map((v, i) => Math.abs(v - want[i]))); if (at < 1) continue;
     both++; other += off(draws[at - 1]) > 0.01; assert.ok(off(draws[at]) < 1e-9, `${sig} at ${tile}, ${n}: the sheet reads its parts by ${draws[at].uniforms.uPartsFrom.map((v) => v.toFixed(2))}, and lies by ${want.map((v) => v.toFixed(2))}`);
   }

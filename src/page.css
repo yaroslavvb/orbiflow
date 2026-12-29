@@ -356,6 +356,8 @@ html.no-topline .fps-row { display: none; }
 .slot { position: relative; min-width: 0; }
 .slot > .stage { position: absolute; left: 0; top: 0; width: 100%; height: 100%; aspect-ratio: auto; max-height: none; }
 .slot-main { width: 100%; aspect-ratio: 1 / 1; max-height: clamp(320px, 64vh, 640px); isolation: isolate; }
+/* A filter that changes nothing: with it Chrome on a Mac has every picture on the screen three refreshes after its frame, never two, and loses fewer (third-refresh.js). */
+[data-third] .slot-main > .stage { filter: brightness(1); }
 .slot-main > .stage > canvas { border-radius: 7px 7px 0 0; }
 .side { min-width: 0; display: flex; flex-direction: column; }
 .slot-small { position: absolute; left: -200vw; top: 0; width: 340px; height: 320px; visibility: hidden; pointer-events: none; }
@@ -1360,7 +1362,7 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
 /* The one chip a generator is drawn as (gen-chip.js): in Play's list, in Reload's, in a row of Time + Color. The mark
    in the feature's colour, the name as the cut cards say a feature's (.feat): bold, in that colour. */
 .gen-chip { display: inline-flex; align-items: center; gap: 5px; min-width: 0; white-space: nowrap; }
-.gen-ico { flex: none; display: block; width: 16px; height: 16px; color: var(--muted); }
+.gen-ico { flex: none; display: block; width: 16px; height: 16px; overflow: visible; color: var(--muted); }
 .gen-name { min-width: 0; font-weight: 700; letter-spacing: 0.01em; }
 
 /* Special-points menu on Reload (#reset2, centre-pop.js) */

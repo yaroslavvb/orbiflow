@@ -65,10 +65,13 @@ test('at the end it is the Pattern itself, wherever a hand has slid and turned i
 });
 
 test('on the whole way it is the picture without the hand, moved as that has gone: about the same px of the pane, wherever on the way. On the hyperbolic plane it is the Pattern as it stands, through what is left of the way', () => {
+  let drawn = 0;
   for (const [sig, chart] of SURFACES) for (let k = 0; k < 4; k++) {
     const { kind } = makeModel(parseSignature(sig)), was = placed(sig, kind), now = placed(sig, kind), { m, hand, says, from, to } = under(sig, chart, { was, now }), disc = patternOf(m, { size, openW, chart, zoom: was.zoom }), fits = fitted(disc);
     for (const tile of [1e-9, 0.2, 0.5, 0.8, 0.9, 1]) {
       const f = frameOf({ ...from, ...fits }, tile), left = kind === 'H' ? mul(f.camera, PLANES[1].inv(from.shape.goes)) : null, g = frameOf({ ...to, ...fits }, tile), mid = [(W * (1 + f.shift[0])) / 2, (H * (1 - f.shift[1])) / 2], r = (f.x * W) / 2, nearer = now.zoom / was.zoom;
+      // (a ball that is larger than the pane draws back as a hand turns it: open-ball-back.test.js)
+      if (g.own) { drawn++; continue; }
       // (a disc and the globe are moved in their own measure, as large as they are drawn; and on the plane a px is a px. `one`: so much of the Pattern's radius the middle's way is told in)
       const own = disc.RpxBase(), one = kind === 'E' ? 1 : r / (own * was.zoom), middle = mid.map((v, i) => v + one * own * (now.off[i] - was.off[i])), unit = disc.scaleE;
       for (const p of placesOf(m)) {
@@ -79,6 +82,7 @@ test('on the whole way it is the picture without the hand, moved as that has gon
       }
     }
   }
+  assert.ok(drawn > 0 && drawn < 40, `${drawn} of balls that have drawn back`);
 });
 
 test('what is left of the way goes as it does without a hand, however far that has gone', () => {

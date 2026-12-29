@@ -72,7 +72,7 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
     canvas: $('tc-over'), getModel: () => page.view.m, getDisc: () => disc, getTheta: () => parts.figures.figureTheta(), ground: () => groundUnder(print.kind, parts.theme.isDark()), picToDom: picToDomMatrix,
     getDomain: (row) => { const b = row ? tcListed() : null; return b && b !== tcCardBase() ? b : tcFluidDomain() || (fluidy() ? null : tcCardBase()); },
     getGroup: (row) => { const b = row ? tcListed() : tcCardBase(); return b ? tcGroup(b) : null; },
-    getPlan: () => { const b = usesScrollLayout(print.kind) ? scrollBase() : null; return b ? clocksPlan(page.view.m, b)?.tc : null; }, still: () => !runsOn(print.kind),
+    getPlan: () => { const b = usesScrollLayout(print.kind) ? scrollBase() : null; return b ? clocksPlan(page.view.m, b)?.tc : null; }, planNow: () => planNow(), still: () => !runsOn(print.kind),
     defer: (fn) => later('tc-over', fn), soon: (fn) => soon('tc-look', fn),
     // (a frame that is only asked for draws nothing: frame-state.js, gate)
     again: () => { page.pane.dirty2 = true; request('tc-over'); },

@@ -249,11 +249,11 @@ section('his notes of Thu 10 Dec 2026, 17:28 to 17:31, and of Fri 11 Dec, 10:15 
   await P.hover('.tc-gen[data-gen="0"] .tc-name'); await waitFrames(P, 6);
   const g2 = await drawn();
   // (his notes of Fri 11 Dec 2026, 15:37 and 18:26, replaced the dot in a ring by the crystallographic mark of the
-  // turn's order with tails that say which way it turns: 37 px across with its halo on 333, where the dot in its ring
-  // was within 34. What this check asks is what he asked on the 10th and still wants: the centres alone, its own and
-  // since the 12th its copies', nothing drawn across the picture. The mark's shape and the way its tails point are
-  // checked in the section of those notes.)
-  ok(g2.on && g2.type === 'turn' && g2.n > 100 && g2.copies && g2.copies.marks >= 4 && g2.boxes.length === 1 + g2.copies.marks && g2.boxes.every((q) => q[0] <= 44 && q[1] <= 44), 'on 333 a rotation under the pointer is drawn as its centre and its copies\' centres alone: the mark of its order with its tails, each of them within 44 px', `(${g2.boxes.length} marks, the largest ${Math.round(Math.max(...g2.boxes.flat()))} px across; ${g2.copies ? g2.copies.marks : '-'} copies)`);
+  // turn's order: with tails until Mon 28 Dec, 37 px across with its halo on 333, where the dot in its ring was within
+  // 34, and since then with nothing on without. What this check asks is what he asked on the 10th and still wants: the
+  // centres alone, its own and since the 12th its copies', nothing drawn across the picture. The mark's shape and its
+  // tails in colors are checked in the section of those notes.)
+  ok(g2.on && g2.type === 'turn' && g2.n > 100 && g2.copies && g2.copies.marks >= 4 && g2.boxes.length === 1 + g2.copies.marks && g2.boxes.every((q) => q[0] <= 44 && q[1] <= 44), 'on 333 a rotation under the pointer is drawn as its centre and its copies\' centres alone: the mark of its order, each of them within 44 px', `(${g2.boxes.length} marks, the largest ${Math.round(Math.max(...g2.boxes.flat()))} px across; ${g2.copies ? g2.copies.marks : '-'} copies)`);
   ok(errors.length === err0, 'no error on the page through all of it', errors.slice(err0, err0 + 4).join(' | '));
   await xc.close();
 }, 16);

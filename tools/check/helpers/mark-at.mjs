@@ -17,8 +17,9 @@ export const markAt = async (page, f) => { const q = (await marksAt(page)).find(
 /**
  * Where two stills of the picture (harness.mjs, snap) differ: at how many of the points in sight (within `near` px of one), and how many pixels
  * of it differ that stand by no point. With the marks and without them the first is the marks that are drawn, whoever draws them.
+ * (16 px: a lens reaches 13 from its point on a phone, with the line round it. It was 9 while a mark was half as large, until Mon 28 Dec 2026)
  */
-export const markedIn = async (page, a, b, near = 9) => {
+export const markedIn = async (page, a, b, near = 16) => {
   const at = await marksAt(page);
   return page.evaluate(([a, b, at, near]) => {
     const A = window['__' + a], B = window['__' + b], r = document.getElementById('c2').getBoundingClientRect(), W = window.__sw, k = W / r.width, seen = new Set();

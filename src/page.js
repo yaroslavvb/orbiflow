@@ -11,6 +11,7 @@ import './frame-clock.js'; // first: full-rate requestAnimationFrame inside spac
 import { loop, request, later } from './loop.js';
 import { perf } from './perf.js';
 import { getFlags, onFlagsChange } from './flags.js';
+import { installThirdRefresh } from './third-refresh.js';
 import { getKnobs, onKnobsChange } from './knobs.js';
 import { COLORS } from './model.js';
 import { setSceneDefer } from './pattern.js';
@@ -89,6 +90,7 @@ const ask = createPageAsk(page, { fluidHasPiece: () => !!(parts.fluid && parts.f
 const all = { page, ask, parts, dom };
 
 const { $, still, rootEl, p2El, stage2, activeTouchPtrs } = dom;
+installThirdRefresh(rootEl);
 const print = page.print;
 const { fluidy, strandy, woven, styleOf, marksDefault, marksOn, activeSphereChart, activeEuclidChart, renderChart, renderFlatChart, renderSphereChart, renderMarks } = ask;
 

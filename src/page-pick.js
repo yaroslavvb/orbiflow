@@ -10,7 +10,7 @@
 import { encode } from './model.js';
 import { playableNearH, pick } from './pattern.js';
 import { dist, unitPt, horoDist, ORIGIN } from './hyp.js';
-import { marked } from './marks.js';
+import { markMost, marked } from './marks.js';
 import { featuresBy, cornerNo, mirrorCorners, ringOrderOf } from './scene-by-feature.js';
 import { PLAY } from './play-numbers.js';
 import { mirrorUnder, placeUnder, sceneNear } from './place-target.js';
@@ -28,7 +28,9 @@ const AS_IT_IS = { inPattern: (p) => p, fromPattern: (p) => p };
 export function createPagePick({ page, ask, parts, dom: { still } }) {
   const { activeSphereChart, marksOn } = ask;
 
-  const hitAt = (p, unit) => { parts.scene.ensureScene(); const scNow = activeSphereChart(); const h = page.pane.sc ? pick(page.view.m, { ...page.pane.sc, lines: page.pane.sc.lines.filter((l) => l.mirror) }, p, Math.min(1.3, Math.max(0.42, 15 * unit)), Math.max(0.1, 7 * unit), page.view.m.kind === 'S' && scNow !== 'globe' && scNow !== 'projdisc') : null; return h && h.f !== undefined ? (h.f < page.view.feats.length ? page.view.feats[h.f].end : (page.view.feats.find((x) => x.kind === 'crown' && x.corners.includes(h.f - page.view.feats.length)) || {}).end || null) : h; };
+  /** How near a point a tap has to be to choose it, px: on its mark it is, whose tip lies 18 px from it in a large picture (marks.js, markMost). */
+  const nearPx = () => { const box = parts.disc?.rect?.(); return Math.max(15, 1.3 * markMost(box?.width, box?.height)); };
+  const hitAt = (p, unit) => { parts.scene.ensureScene(); const scNow = activeSphereChart(); const h = page.pane.sc ? pick(page.view.m, { ...page.pane.sc, lines: page.pane.sc.lines.filter((l) => l.mirror) }, p, Math.min(1.3, Math.max(0.42, nearPx() * unit)), Math.max(0.1, 7 * unit), page.view.m.kind === 'S' && scNow !== 'globe' && scNow !== 'projdisc') : null; return h && h.f !== undefined ? (h.f < page.view.feats.length ? page.view.feats[h.f].end : (page.view.feats.find((x) => x.kind === 'crown' && x.corners.includes(h.f - page.view.feats.length)) || {}).end || null) : h; };
 
   /** How near a mark a press has to be, in the plane's own measure. */
   const reachOf = (unit) => Math.min(PLAY.REACH_MAX, Math.max(PLAY.REACH_MIN, PLAY.REACH_PX * unit));
@@ -135,7 +137,13 @@ export function createPagePick({ page, ask, parts, dom: { still } }) {
   }
   /** Where what stands upright at a stop is in the picture, once that has turned by `a` about (x, y) since the stops were asked for: { rings, rows }, px (turn-stops.js, signOf). */
   function turnSign(of, a, x, y) {
-    const pic = turnable(page.view.m, x, y);
+    const { disc } = parts, m = page.view.m, pic = turnable(m, x, y);
+    if (pic && disc.isElsewhere()) {
+      // (what Unfold has laid open is not yet as large as its pattern on the plane, nor where that is: each place is shown where the tile has it there)
+      const seen = parts.stage.lyingAt(), { onTile } = parts.loop.torusPrint; pic.on = (p) => { const at = onTile(p); return at && seen(at); };
+      // (and on a ball the rest of the eye's own way comes before the hand (torus-print.js, leftOver), and so before the turn: what is seen in the middle is what that goes about)
+      if (m.kind === 'S') pic.c = disc.toPoint(x, y).p;
+    }
     return pic && signOf({ ...pic, sees: (s) => inPane(s, 40) }, of, a);
   }
 

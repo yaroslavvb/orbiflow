@@ -230,7 +230,8 @@ section('his notes of Fri 4 Dec and Tue 8 Dec 2026: the marks of the group, show
   // ---- a phone: no key there either. With a keyboard attached the letter does the same, while the pattern is in sight
   {
     const { ctx, page: P } = await open(phone, 'k=3333&print=chain', true, true);
-    await rest(P);
+    // (and with every program made: `rest` waits ten seconds for them, and where the machine takes longer another painter's picture still stands in for the first still, with other edges all over)
+    await P.waitForFunction(() => !window.orbiflow.shaders().active, null, { timeout: 60000 }); await rest(P);
     const a = await key(P);
     await snap(P, 'pa');
     await press(P);

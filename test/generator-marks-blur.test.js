@@ -9,7 +9,8 @@ import { euclidChartGeom } from '../src/euclid-chart.js';
 import { createEuclidDrawer } from '../src/euclid-draw.js';
 import { createSpherePainter } from '../src/disc-paint-sphere.js';
 import { FLOW_ECHART_FS } from '../src/chain-gl-shaders.js';
-import { COPY_LIFT_BY_NIGHT } from '../src/clocks-shutter-gl.js';
+import { copyLift } from '../src/clocks-shutter-gl.js';
+import { markMost } from '../src/marks.js';
 import { createSphereCubemapPass } from '../src/sphere-gl.js';
 import { SPHERE_CHARTS } from '../src/sphere-chart.js';
 import { PRINTS, usesScrollLayout } from '../src/print-kinds.js';
@@ -75,6 +76,7 @@ function make2DRecorder() {
     fillRect: () => {},
     setTransform: () => {},
     transform: () => {},
+    scale: () => {},
     resetTransform: () => ops.push('wiped'),                                   // (print-canvas.js, wipe: the marks have gone through the print's shutter)
     setLineDash: () => {},
     drawImage: () => ops.push('drawImage'),
@@ -245,7 +247,7 @@ test('a print that lays its own copies keeps the marks of a ball that turns on #
       assert.equal(f.card, false, `${at}: the card's canvas is down`);
       assert.deepEqual(f.told, ['sharp'], `${at}: painted sharp, for the print's shutter to take`);
       assert.deepEqual(f.ops, [...marks, ...(f.shut ? ['wiped'] : []), ...rim], `${at}: the strokes of the rest, off #c2 again where the shutter has them, and the rim as it was`);
-      if (f.shut) { shut++; assert.equal(f.lift, COPY_LIFT_BY_NIGHT, `${at}: the shutter has been told that it is night`); }
+      if (f.shut) { shut++; assert.equal(f.lift, copyLift(markMost(800, 600)), `${at}: the shutter has been told that it is night, and how wide the lines are`); }
     }
     assert.deepEqual([turn(0, false).ops, turn(3, false).ops], [rim, []], `${print} on ${chart}, the marks off: the rim alone, and it is left as it is while the ball turns`);
     if (chart === 'lambert') { turn.wear('jets'); turn(0, false); turn.wear(print); assert.deepEqual(turn(0, false).ops, rim, `${print} on ${chart}: its rim is there after the Jets, which have none on this chart`); }
