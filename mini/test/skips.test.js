@@ -407,7 +407,7 @@ test('the screen has a word too, for as long as something moves', () => {
   assert.deepEqual(hear(60, [1.5, 1.95], moves), [2, 2, screen]);
 });
 
-test('the page listens to the screen that it is on, once it may', async () => {
+test('the page listens to the screen that it is on, once it is asked to', () => {
   let time = 1000;
   const sources = [];
   const heard = [];
@@ -421,26 +421,24 @@ test('the page listens to the screen that it is on, once it may', async () => {
     }
   }
   const say = (message) => sources.at(-1).onmessage({ data: JSON.stringify(message) });
-  function visit(href, state) {
-    const permissions = { query: async () => (state ? { state } : Promise.reject(TypeError())) };
-    const env = { performance: { now: () => time }, location: { href }, document: {}, EventSource };
-    Object.assign(env, { navigator: { permissions }, screenX: 700, screenY: 1744, outerWidth: 900 });
-    env.outerHeight = 800;
-    return { env, screen: witness((...at) => heard.push(at), env) };
+  function visit(href) {
+    const env = {
+      performance: { now: () => time },
+      location: { href },
+      document: new EventTarget(),
+      EventSource,
+    };
+    Object.assign(env, { navigator: {}, screenX: 700, screenY: 1744, outerWidth: 900, outerHeight: 800 });
+    return { env, watched: witness((...at) => heard.push(at), env) };
   }
   const page = 'https://example.org/#k=642';
-  for (const state of ['prompt', 'denied', undefined]) visit(page, state);
-  await null;
-  await new Promise(setImmediate);
+  assert.equal(visit(page).watched({ beat: {} }), false);
   assert.equal(sources.length, 0);
-  visit(page, 'granted');
-  await new Promise(setImmediate);
-  assert.equal(sources.length, 1);
 
-  const { env, screen } = visit(page + '&sync=screen', 'prompt');
-  await new Promise(setImmediate);
+  const { env, watched } = visit(page + '&sync=screen');
+  const seen = () => watched({ beat: { div: 1 } });
   assert.equal(sources.at(-1).address, 'http://127.0.0.1:8949/events');
-  assert.equal(screen.watched(), false);
+  assert.equal(seen(), false);
   const displays = [
     { id: 3, x: 0, y: 0, w: 3008, h: 1692 },
     { id: 1, x: 618, y: 1692, w: 1728, h: 1117 },
@@ -449,30 +447,30 @@ test('the page listens to the screen that it is on, once it may', async () => {
   // The other clock is 500 ahead, and a message takes 2 ms or more.
   for (const delay of [9, 2, 4]) say({ t: 'beat', display: 1, nowMs: time + 500 - delay, of: 2 });
   // Its own windows are not this page. Only who looks at our picture sees all.
-  assert.equal(screen.watched(1), false);
+  assert.equal(seen(), false);
   say({ t: 'beat', by: 'picture', display: 1, nowMs: time + 498, of: 1 });
-  assert.equal(screen.watched(1), true);
+  assert.equal(seen(), true);
   say({ t: 'skip', display: 1, atMs: 1400, n: 1, seen: 2, of: 2 });
   say({ t: 'skip', display: 1, atMs: 1410, n: 1, seen: 1, of: 2 });
   say({ t: 'skip', display: 3, atMs: 1420, n: 1, seen: 2, of: 2 });
   assert.deepEqual(heard, [[902, 1, false]]);
   // On the other screen nobody watches, and here not without a beat.
   env.screenY = 300;
-  assert.equal(screen.watched(), false);
+  assert.equal(seen(), false);
   env.screenY = 1744;
   time += 2500;
-  assert.equal(screen.watched(), false);
+  assert.equal(seen(), false);
   // A hidden page lets go, and asks again when it is seen.
   env.document.hidden = true;
-  await screen.listen();
+  env.document.dispatchEvent(new Event('visibilitychange'));
   assert.equal(sources.at(-1).open, false);
   env.document.hidden = false;
   const before = sources.length;
-  await screen.listen();
+  env.document.dispatchEvent(new Event('visibilitychange'));
   assert.equal(sources.length, before + 1);
 });
 
-test('his Macs listen untold, and sync=noscreen is kept', async () => {
+test('his Macs listen untold, and sync=noscreen is kept', () => {
   const opened = [];
   class EventSource {
     constructor(address) {
@@ -483,19 +481,13 @@ test('his Macs listen untold, and sync=noscreen is kept', async () => {
   const userAgent = 'Macintosh AppleWebKit Chrome/159.0';
   const kept = new Map([['fn.skipLog.deviceId', own[0]]]);
   const localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };
-  async function visit(more = '') {
-    const permissions = { query: async () => ({ state: 'granted' }) };
+  function visit(more = '') {
     const location = { href: 'https://example.org/#k=642' + more };
-    const env = { location, localStorage, EventSource, document: {}, performance };
-    witness(() => {}, { ...env, navigator: { userAgent, permissions } });
-    await new Promise(setImmediate);
+    const env = { location, localStorage, EventSource, document: new EventTarget(), performance };
+    witness(() => {}, { ...env, navigator: { userAgent } });
     return opened.splice(0).length;
   }
-  assert.equal(await visit(), 1);
-  assert.equal(await visit('&sync=noscreen'), 0);
-  assert.equal(await visit(), 0);
-  assert.equal(await visit('&sync=screen'), 1);
-  assert.equal(await visit(), 1);
+  assert.deepEqual(['', '&sync=noscreen', '', '&sync=screen', ''].map(visit), [1, 0, 0, 1, 1]);
 });
 
 // The refreshes from each picture to the next in his recording of 28 December 2026, 2*2 under a scroll. The line said 0 more skips.
@@ -535,7 +527,7 @@ test('who looks at our own picture tells of all that he saw, and what we knew is
   assert.ok(visit(true) < 1.6 * missing, 'a delay that the card told of too is one delay');
 });
 
-test('the program is told where our picture is, and again when the window has moved', async () => {
+test('the program is told where our picture is, and again when the window has moved', () => {
   const opened = [];
   class EventSource {
     constructor(address) {
@@ -547,11 +539,11 @@ test('the program is told where our picture is, and again when the window has mo
   const env = {
     performance,
     location: { href: 'https://example.org/#sync=screen' },
-    document: {},
+    document: new EventTarget(),
     EventSource,
   };
   Object.assign(env, {
-    navigator: { permissions: {} },
+    navigator: {},
     screenX: 100,
     screenY: 50,
     outerWidth: 1000,
@@ -560,13 +552,11 @@ test('the program is told where our picture is, and again when the window has mo
   Object.assign(env, { innerWidth: 1000, innerHeight: 800 });
   env.top = env;
   witness(() => {}, env);
-  await new Promise(setImmediate);
   assert.match(opened[0].address, /events\?x=440&y=450&w=320&h=200&every=1$/);
   const beat = { data: JSON.stringify({ t: 'beat', by: 'picture', display: 1, nowMs: 5, of: 1 }) };
   opened[0].onmessage(beat);
   assert.equal(opened.length, 1);
   env.screenX = 300;
   opened[0].onmessage(beat);
-  await new Promise(setImmediate);
   assert.match(opened[1].address, /x=640&/);
 });

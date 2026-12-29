@@ -7,14 +7,12 @@ import { charts } from '../charts.js';
 import { homeOf } from '../fold.js';
 import { input } from '../input.js';
 import { TAU, apply, compose, dot, inv, mul, placeOf, range } from '../math.js';
-import { account } from '../meter/skips.js';
-import { telemetry } from '../meter/telemetry.js';
+import { meter } from '../meter.js';
 import { COLORS } from '../palette.js';
 import { player } from '../play.js';
 import { inkGLSL } from '../prints/jets/ink.js';
 import { streamGLSL } from '../prints/jets/stream.js';
 import { walkGLSL } from '../prints/jets/walk.js';
-import { tolerance } from '../timing.js';
 import { decode } from '../viewer/link.js';
 import { update } from '../viewer/state.js';
 
@@ -270,22 +268,18 @@ export function record(id, now, hz = 60) {
 }
 
 // A visit on a wire in memory.
-export function visit(
-  url,
-  { webdriver = false, userAgent, process, disabled = false, status = () => 200 } = {},
-) {
+export function visit(url, { webdriver = false, userAgent, process, disabled = false } = {}) {
   const wire = [];
+  const sendBeacon = (_, body) => wire.push(body) > 0;
   const env = Object.assign(new EventTarget(), {
     process,
-    fetch: async (_, { body }) => (wire.push(body), { status: status(wire.length) }),
+    performance,
     location: new URL(url),
-    navigator: { webdriver, userAgent },
+    navigator: { webdriver, userAgent, sendBeacon },
   });
   if (disabled) env.localStorage = { getItem: (key) => (key === 'orbiflow.skipLog.disabled' ? '1' : null) };
-  const log = telemetry('12345678', env);
-  // The account judges each picture and passes it on, as on the page. The
-  // graphics card answers for one when the next is drawn.
-  const { drawn, handed, rest } = account(false, log.record, tolerance);
+  const { drawn, handed, leave: close, episodes } = meter('12345678', () => {}, env);
+  // The graphics card answers for a picture when the next one is drawn.
   let last;
   function take(picture, ms = 0.5) {
     if (last) last.work.answered = true;
@@ -293,6 +287,5 @@ export function visit(
     handed(picture.beat, ms);
     return picture;
   }
-  const close = (reason) => (rest(), log.close(reason));
-  return { ...log, record: take, close, wire, env };
+  return { record: take, close, episodes, wire, env };
 }

@@ -4,30 +4,16 @@
 import { destination, randomId } from './delivery.js';
 import { total } from '../math.js';
 
-const systems = { iOS: /iPhone/, Android: /Android/, macOS: /Mac/, Windows: /Windows/, Linux: /Linux/ };
-const browsers = {
-  App: /OrbiflowMini/,
-  Edge: /Edg/,
-  Firefox: /Firefox|FxiOS/,
-  Chrome: /Chrome|CriOS/,
-  Safari: /Safari/,
-};
 const motions = ['drag', 'pinch', 'wheel', 'zoom', 'turn', 'play'];
 
-function deviceInfo(env) {
-  const { navigator: nav, screen } = env;
-  const ua = (nav.userAgent ?? '').slice(0, 220);
-  const named = (list) => Object.keys(list).find((name) => list[name].test(ua)) ?? '';
-  const touch = !!(nav.maxTouchPoints || env.matchMedia?.('(pointer:coarse)').matches);
-  // An iPad calls itself a Macintosh, but no Mac has a touch screen.
-  const ipad = /iPad/.test(ua) || (touch && /Macintosh/.test(ua));
-  const phone = /iPhone|Mobile/.test(ua) || (touch && Math.min(screen.width, screen.height) < 600);
-  const os = ipad ? 'iPadOS' : named(systems);
-  const browser = named(browsers);
-  const model = ipad ? 'iPad' : (ua.match(/Pixel [^;)]+?(?= Build|[;)])/)?.[0] ?? '');
-  const gpuClass = ipad ? 'tablet' : phone ? 'phone' : touch ? 'tablet' : 'desktop';
-  const autoName = [model || os, browser].filter(Boolean).join(' · ');
-  return { ua, touch, os, browser, model, gpuClass, autoName };
+// The collector finds the system and the browser in the name that the browser gives itself. It
+// does not know our app by it, nor a phone from a tablet.
+function deviceInfo({ navigator: nav, screen, innerWidth, innerHeight, devicePixelRatio: dpr }) {
+  const { userAgent: ua, maxTouchPoints } = nav;
+  const touch = maxTouchPoints > 0;
+  const gpuClass = !touch ? 'desktop' : Math.min(screen.width, screen.height) < 600 ? 'phone' : 'tablet';
+  const browser = /OrbiflowMini/.test(ua) ? 'App' : undefined;
+  return { ua, touch, gpuClass, browser, vp: innerWidth + 'x' + innerHeight, dpr };
 }
 
 // Each key gets the value that its part of all measurements does not exceed. A minute has
@@ -50,7 +36,6 @@ function summary(pictures) {
   const lostPictures = total(lost.map((p) => p.lost));
   const ms = total(pictures.map((p) => Math.min(p.ms, 1000))); // as a stop counts
   const due = 1000 / beat.drawHz;
-  const far = count((p) => p.step >= 3);
   const zooms = pictures.map((p) => p.view.zoom);
   const actions = [...new Set(pictures.map((p) => p.action))].filter((a) => a !== 'ambient').slice(0, 16);
   const causes = { clock: 0 };
@@ -105,20 +90,16 @@ function summary(pictures) {
     ...of((p) => p.step, { ghostStepPx: 1 }),
     ...of((p) => p.blur, { mprtBlurPx: 1 }),
     ...of((p) => (1000 * p.step) / p.ms, { scrollVelPx: 1 }),
-    ghostSamples: pictures.length,
-    ghostMovingFrames: far,
-    ghostShutterFrames: far, // each is blurred, and the collector wants both
     gpuMetrics: {
       ...last.gpu,
       source: 'mini',
-      timerSupported: pictures.some((p) => p.work.ms > 0),
       gpuTimerSamples: count((p) => p.work.ms > 0),
       ...of((p) => p.work.ms, { gpuMsP50: 0.5, gpuMsP95: 0.95, gpuMsMax: 1 }),
       shutTaps: 1, // instants in a picture. The collector takes a number that is missing for a zero
     },
     diagnostics: {
       skipBreakdown: { gpuBackpressure: causes.gpu ?? 0, displayExternal: causes.screen ?? 0 },
-      ui: { pageTimingOnly: !last.watched, screenHz: beat.hz },
+      ui: { pageTimingOnly: !last.watched },
       zoomRange: { start: zooms[0], min: Math.min(...zooms), max: Math.max(...zooms), end: view.zoom },
     },
   };
@@ -129,8 +110,7 @@ function summary(pictures) {
 const subject = ({ view, gpu, fineness }) => [view.sig, view.chart, view.print, gpu.simRes, fineness].join();
 
 export function telemetry(buildId, env = globalThis) {
-  const dest = destination(env);
-  const device = deviceInfo(env);
+  const { page, send } = destination(env);
   const sessionId = randomId();
   const history = [];
   let episode; // a list of pictures, and when it began
@@ -140,7 +120,7 @@ export function telemetry(buildId, env = globalThis) {
     const { start, pictures } = episode;
     const durationMs = Math.round(pictures.at(-1).now - pictures[0].now);
     const entry = {
-      ...dest.page,
+      ...page,
       buildId,
       sessionId,
       sealId: sessionId + '_' + pictures[0].id,
@@ -148,12 +128,12 @@ export function telemetry(buildId, env = globalThis) {
       ts: start + durationMs,
       durationMs,
       reason,
-      device: { ...device, vp: env.innerWidth + 'x' + env.innerHeight, dpr: env.devicePixelRatio ?? 1 },
+      device: deviceInfo(env),
       ...summary(pictures),
     };
     episode = null;
     if (history.push(entry) > 40) history.shift();
-    dest.send?.(entry);
+    send?.(entry);
   }
 
   // Take a picture that the account has judged. At rest there is nothing to
@@ -170,9 +150,5 @@ export function telemetry(buildId, env = globalThis) {
     if (picture.now - episode.pictures[0].now >= 60000) seal('periodic');
   }
 
-  function close(reason) {
-    seal(reason);
-    dest.flush?.();
-  }
-  return { record, close, episodes: () => history.slice() };
+  return { record, close: seal, episodes: () => history.slice() };
 }

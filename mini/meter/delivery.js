@@ -14,43 +14,6 @@ const machines = /HeadlessChrome|Lighthouse|\bClaude\/|\bcompatible;|\+https?:/;
 export const randomId = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(12)), (x) => x.toString(16).padStart(2, '0')).join('');
 
-// Episodes that end within a second and a half go out together. One that does not
-// arrive is kept and sent again, each time later but within a minute.
-function transport(env, allowed) {
-  let queue = [];
-  let timer;
-  let delay = 1500;
-  function schedule() {
-    timer ??= setTimeout(flush, delay);
-  }
-  function flush(leaving) {
-    clearTimeout(timer);
-    timer = undefined;
-    if (!allowed()) queue = [];
-    while (queue.length) {
-      const episodes = queue.splice(0, 4);
-      const body = JSON.stringify({ episodes });
-      if (!leaving || !env.navigator.sendBeacon?.(endpoint, body))
-        env
-          .fetch(endpoint, { method: 'POST', body, credentials: 'omit', keepalive: true })
-          .then(({ status }) => {
-            if (status >= 500 || status === 429) throw Error('Busy');
-            delay = 1500;
-          })
-          .catch(() => {
-            queue = [...episodes, ...queue].slice(-32);
-            delay = Math.min(60000, delay * 2);
-            schedule();
-          });
-    }
-  }
-  function send(entry) {
-    queue.push(entry);
-    schedule();
-  }
-  return { send, flush: () => flush(true) };
-}
-
 export function destination(env) {
   const { location: loc, navigator: nav } = env;
   let allowed = true;
@@ -70,10 +33,11 @@ export function destination(env) {
     if (storage.getItem('orbiflow.skipLog.disabled') === '1') return { page };
     page.deviceId = storage.getItem('fn.skipLog.deviceId') || page.deviceId;
     storage.setItem('fn.skipLog.deviceId', page.deviceId);
-    page.deviceName = storage.getItem('fn.skipLog.deviceName') || undefined;
   } catch {
     /* blocked storage keeps an ephemeral id */
   }
   env.addEventListener('hashchange', check);
-  return { page, ...transport(env, check) };
+  // A beacon also arrives when the page is gone.
+  const send = (episode) => check() && nav.sendBeacon(endpoint, JSON.stringify({ episodes: [episode] }));
+  return { page, send };
 }

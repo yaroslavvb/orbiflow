@@ -13,24 +13,18 @@ const display = renderer(canvas, account.rest);
 const app = viewer(canvas, display, () => page.sync(''));
 
 const complaint = app.open();
-const page = ui(app, recount);
+const page = ui(app, account.recount);
 page.fit();
 page.sync(complaint);
 window.addEventListener('hashchange', () => page.sync(app.open()));
 function leave(reason) {
   app.save();
-  account.close(reason);
-}
-// Count the skips from zero, in an episode of its own.
-function recount() {
-  leave('reset');
-  account.clear();
+  account.leave(reason);
 }
 window.addEventListener('pagehide', () => leave('pagehide'));
 document.addEventListener('visibilitychange', () => {
   pacer.rest();
   app.hand.stop(true);
-  account.listen();
   leave('hidden');
 });
 new ResizeObserver(page.fit).observe(canvas);

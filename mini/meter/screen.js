@@ -16,26 +16,27 @@ export const own = `
   dev_917677e46a194b1f dev_4979a2998dd14bc6 dev_237a763591744822 dev_15a5141c7c6a4848
   dev_1918daf1024f403c dev_7b892b797c7b4252 dev_b798d284fb4a43ce dev_9552f207cb6c4875`.match(/\w+/g);
 
-// What the address or an earlier visit said, or else whether this is his Mac.
-// Safari does not let a secure page reach the program.
+// Whether to listen: what the address or an earlier visit said, or else whether this is his Mac.
+// The browser asks the user before a page may reach another program, so nobody else is troubled.
+// Safari does not let a secure page reach it at all.
 function wanted(env) {
   const [asked] = env.location.href.match(/\bsync=(no)?screen\b/) ?? [];
   const said = asked && (asked === 'sync=screen' ? '1' : '0');
   try {
     if (said) env.localStorage.setItem(key, said);
-    const kept = said ?? env.localStorage.getItem(key);
-    if (kept) return kept === '1';
     const { userAgent, maxTouchPoints } = env.navigator;
     const mac = /Macintosh.*Chrome\//.test(userAgent) && !(maxTouchPoints > 1);
-    return (mac && own.includes(env.localStorage.getItem('fn.skipLog.deviceId'))) || undefined;
+    const his = mac && own.includes(env.localStorage.getItem('fn.skipLog.deviceId'));
+    return (said ?? env.localStorage.getItem(key) ?? (his ? '1' : '0')) === '1';
   } catch {
-    return said && said === '1'; // nothing may be kept
+    return said === '1'; // nothing may be kept
   }
 }
 
+// Tell of every refresh that the screen missed. The answer tells of a picture that is drawn
+// whether somebody sees what becomes of it.
 export function witness(missed, env = globalThis) {
   const now = () => env.performance.now();
-  const wish = wanted(env); // undefined: nothing said either way
   const heard = {}; // when each screen was last said to be watched
   let screens = [];
   let clocks = []; // how far our clock is ahead of the program's, by its last messages
@@ -75,26 +76,23 @@ export function witness(missed, env = globalThis) {
     if (t === 'skip' && sawIt >= of && display === here())
       for (const i of range(n)) missed(atMs + Math.min(...clocks) + i * refresh(), 1, by === 'picture');
   }
-
-  // The browser asks the user before a page may reach another program. So try
-  // only when that is wished, or when it has been allowed before.
-  const query = async () => (await env.navigator.permissions.query({ name: 'loopback-network' })).state;
-  async function listen() {
+  function listen() {
     source?.close();
-    if (env.document.hidden || wish === false) return;
-    if (!wish && (await query().catch(() => '')) !== 'granted') return;
+    if (env.document.hidden) return;
     place = patch();
     source = new env.EventSource(address + place);
     source.onmessage = hear;
     source.onerror = () => source.close(); // nobody is there
   }
-  listen();
-  // Whether somebody sees our own picture, which has so many refreshes. If ours has moved for a
-  // while and theirs has not, as in the black middle of one, they do not.
-  function watched(div, active) {
-    every = div;
+  if (wanted(env)) {
+    listen();
+    env.document.addEventListener('visibilitychange', listen);
+  }
+  // Somebody who looks at our own picture. If ours has moved for a while and theirs has not, as in
+  // the black middle of one, they do not see it.
+  return ({ beat, active }) => {
+    every = beat.div;
     if (moves || !active) seen = now();
     return now() - heard[here()] < 2000 && now() - seen < 1500;
-  }
-  return { listen, watched };
+  };
 }

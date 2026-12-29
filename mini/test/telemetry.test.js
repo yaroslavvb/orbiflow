@@ -132,34 +132,12 @@ test('another grid or fineness seals the old episode, and each reports its sizes
         drsScale,
         g.simRes,
         g.dyeRes,
-        g.shutTaps,
-        g.timerSupported,
+        g.gpuTimerSamples,
       ]),
     [
-      [2, 1, 160, 640, 1, true],
-      [1, 1, 226, 904, 1, false],
-      [1, 0.7, 226, 904, 1, true],
+      [2, 1, 160, 640, 1],
+      [1, 1, 226, 904, 0],
+      [1, 0.7, 226, 904, 1],
     ],
   );
-});
-
-test('a report that cannot be delivered is sent again, later each time', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-  const answered = () => new Promise(setImmediate);
-  const log = visit(github, { status: (n) => (n < 3 ? 503 : 200) });
-  log.record(record(1, 0));
-  log.close();
-  for (const [wait, sent] of [
-    [0, 1],
-    [2999, 1],
-    [1, 2],
-    [5999, 2],
-    [1, 3],
-    [60000, 3],
-  ]) {
-    t.mock.timers.tick(wait);
-    await answered();
-    assert.equal(log.wire.length, sent);
-  }
-  assert.deepEqual(new Set(log.wire).size, 1);
 });
