@@ -217,7 +217,7 @@ In Chrome and in the iPad app a picture is drawn right after the browser has tak
 
 **The keyboard has four keys.** Space pauses, R goes to the middle, G shows the generators on the picture, and Esc brings the toolbar back.
 
-**Play goes on under the hand.** It gathers its pace in a third of a second, and a flick gives it a new direction. A motion that is chosen in its card starts it at once.
+**Play goes on under the hand.** It gathers its pace in a third of a second, and a flick gives it a new direction. On Riemann’s sphere a flick only rolls the ball, and Play keeps its line on it. A motion that is chosen in its card starts it at once.
 
 **Play goes from center to center.** The dial in its card has a light dot for each way from the center in the middle of the view to the next ones of its kind. At pace 1 each takes one period, and so does a mirror, from its highest corner to the next one. So a dot that is pressed as a flower opens leads from one open flower to another. Where the clock of the next copy is late, the way there takes just as long, or a period more where that is less than a half. When another dot is pressed on the way, Play leads the view over to the new line within a second and keeps the time. Behind a center of odd order, such as ∗7 in ∗237, a line does not go on in the same steps. There only the first of the next centers comes on time.
 
@@ -253,7 +253,7 @@ The full app has all of this.
 - **Surfaces.** Cuts, twists and flat metrics of one’s own, and mirrors that half a funnel interrupts, which it writes with a |. A surface with funnels opens like any other here, and not along a closed line.
 - **Time + Color.** A second set of generators, and permutations of the colors that are no shift.
 - **Charts.** Klein’s disc, the equidistant, the equal-area and the soft one, the upper half-plane, the inverted plane, and for a ball Lee’s map and the equal-area disc. The log-radial disc reaches as far as suits the surface, and no slider changes that. No card has a slider for the zoom and a dial for the turn. The hand does both, a press on View has all charts, and Centre held down has the places.
-- **Play.** On its dial the closed lines that pass near the middle, so that a surface without centers has the compass alone. The pace has seven keys and no slider, and a link takes any other.
+- **Play.** On Riemann’s sphere it rolls the ball itself, where here the plane goes over a ball that stands. On its dial the closed lines that pass near the middle, so that a surface without centers has the compass alone. The pace has seven keys and no slider, and a link takes any other.
 - **Prints.** Of its Jets the soft rims and the glow, the swirl that it adds to the fluid, the sparks, the fluid of its own inside a cusp, the second grid under a deep zoom and the brighter rim. In Pebbles the bands along a handle, a crosscap, a plain mirror or a funnel, where single stones lie here. In Quotient the ends of the strips on a tube, which run to the rim.
 - **Links.** The history of the fluid, the deep zoom and the extra Peirce offsets.
 

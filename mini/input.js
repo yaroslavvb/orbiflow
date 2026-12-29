@@ -48,7 +48,7 @@ export function input(canvas, state, eye, { reset, aim }) {
     const { along, edge, slide, pans, centered, level, ball, inset = 0.002 } = chart;
     // What the hand moves is the model, or the ball that it lies on.
     const { G, toModel } = ball ?? { G: scene.G, toModel: chart.toModel };
-    const { center, radius, zoom: scale, ball: turned } = eye.view();
+    const { center, radius, zoom: scale } = eye.view();
     const through = ([x, y]) => [(x - center[0]) / radius, (center[1] - y) / radius];
     // Two fingers turn a ring or a rosette by their twist, and by their slide the more the farther they are
     // from its middle. Both together are the turn of a hand that holds it. Within 28 px of it a finger slips.
@@ -102,12 +102,9 @@ export function input(canvas, state, eye, { reset, aim }) {
         else if (allowed(b) && over) move(upTo(b, a), b);
         over ||= !runs && (allowed(a) || allowed(b));
       }
-      // A flick turns Play. Some pictures only go along or round. In the others Play takes the way of the model in
-      // the middle, and how the ball under it was turned decides which that is.
-      const [x, y] = minus(...[by, [0, 0]].map((z) => chart.toModel(z, turned)));
-      const way = times(Math.hypot(dx, dy) / Math.hypot(x, y), [x, -y]);
-      const [ahead, up] = along ? [lever * along(place, sum(place, by), slip), 0] : way;
-      if (runs && state.playing && (along || !slide)) steer(ahead, up);
+      // A flick turns Play, but for one that only rolls a ball. Some pictures only go along or round.
+      const [ahead, up] = along ? [lever * along(place, sum(place, by), slip), 0] : [dx, dy];
+      if (runs && state.playing && !ball && (along || !slide)) steer(ahead, up);
     }
     // Positive screen angle is clockwise. A model's y axis points up. A picture that pans
     // has the same point of the chart under the fingers as before.

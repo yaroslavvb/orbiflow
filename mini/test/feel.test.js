@@ -533,13 +533,14 @@ test('two fingers slide the middle, and pinch and twist about the place between 
       );
       eye.reset();
     }
-    // A pinch about a place keeps the point there, and a ball or a band stays where it is.
+    // A pinch with a twist about a place keeps the point there, and a ball or a band stays where it is.
     const at = [120, -80];
     const held = under(at);
     const stood = lens();
     const zoom = eye.view().zoom;
     const half = (t) => 100 + 50 * Math.min(1, t / 300);
-    const pinched = fingers(pinch(half, at), 500).filter(([, type]) => type !== 'up');
+    const twist = (t) => Math.min(0.4, t / 700);
+    const pinched = fingers(pinch(half, at, twist), 500).filter(([, type]) => type !== 'up');
     play(pinched, 300);
     close(eye.view().zoom / zoom, 1.5, chart.id, 0.01);
     if (ball(chart) || chart.level) close(lens().slice(0, 2), stood.slice(0, 2), chart.id);
@@ -690,7 +691,7 @@ test('a finger that is down holds the picture again, whatever else happens to th
 });
 
 test('a flick aims Play the way that it went', () => {
-  for (const chart of shaped.filter(({ slide, kind }) => !slide && kind !== 'rosette'))
+  for (const chart of shaped.filter(({ slide, ball }) => !slide && !ball))
     for (const angle of [20, 110, 250]) {
       const { step, play, app } = playing(chart);
       step(60);
@@ -699,10 +700,8 @@ test('a flick aims Play the way that it went', () => {
       const went = step(30).filter(({ to }) => to !== null);
       const said = `${chart.id}: a flick to ${angle}°, and Play goes to ${went.map(({ to }) => to.toFixed(0))}`;
       assert.equal(app.state.path.bearing != null, true, said);
-      // A ball still rolls on a little after its flick has aimed for the last time, and Play turns with it.
-      const most = chart.ball ? 10 : 2;
       assert.ok(
-        went.every(({ to }) => Math.abs(shortest(to - angle)) < most),
+        went.every(({ to }) => Math.abs(shortest(to - angle)) < 2),
         said,
       );
     }
@@ -710,7 +709,7 @@ test('a flick aims Play the way that it went', () => {
 
 test('a flick turns the Play of a strip or a rosette round, by the way that it takes round the middle', () => {
   const [strip, ring] = strips;
-  const [rosette, ball] = shaped.filter((c) => c.kind === 'rosette');
+  const rosette = shaped.find((c) => c.kind === 'rosette');
   for (const [chart, y, across, dir] of [
     [strip, 0, 1, 'cw'],
     [strip, 300, -1, 'ccw'],
@@ -720,22 +719,40 @@ test('a flick turns the Play of a strip or a rosette round, by the way that it t
     [rosette, -220, 1, 'cw'],
     [rosette, 220, -1, 'cw'],
     [rosette, 220, 1, 'ccw'],
-    [ball, 0, 1, 'ccw'], // there a flick only rolls the ball, as in the full app
   ]) {
     const { step, play, app } = playing(chart);
     step(60);
     const said = `${chart.kind} ${chart.id}: a flick by ${across} at ${y}`;
     assert.equal(app.state.path.id, 'ccw', said);
     // The other way first, or a flick along would change nothing.
-    if (dir === 'ccw' && chart !== ball) app.change({ dir: 'cw' });
+    if (dir === 'ccw') app.change({ dir: 'cw' });
     play(fingers(line(way(1.5), [0, y], [across, 0]), 120), 4000);
     assert.equal(app.state.path.id, dir, said);
-    if (chart === ball) continue;
     const { matrix } = app.eye.pose();
     step(10);
     const went = mul(app.state.scene.G.inverse(app.eye.pose().matrix), matrix);
     assert.ok((chart === rosette ? -went[3] : went[2]) * (dir === 'ccw' ? -1 : 1) > 0, said);
   }
+});
+
+// As in the full app, by his word: Play spins the ball about an axis of its own, and a hand only shifts that.
+test('a flick rolls a ball, and Play goes on along the ball as it went', () => {
+  for (const chart of balls)
+    for (const link of ['&play=1', '&play=1&dir=60']) {
+      const [app, alone] = [0, 1].map(() => {
+        const { step, play, app } = playing(chart, link);
+        step(60);
+        return { ...app, play };
+      });
+      const { path } = app.state;
+      const { ball } = app.eye.pose();
+      app.play(fingers(line(way(1.5), [0, 0], [0.6, -0.8]), 120), 3000);
+      alone.play([[120, 'none', 1, 0, 0]], 3000);
+      const said = `${chart.kind} ${link}`;
+      assert.equal(app.state.path, path, said);
+      assert.ok(!same(app.eye.pose().ball, ball, 0.5), said);
+      close(app.eye.pose().matrix, alone.eye.pose().matrix, said, 1e-6);
+    }
 });
 
 test('two fingers on a trackpad move what is under the pointer, and a pinch and a twist run on', () => {
