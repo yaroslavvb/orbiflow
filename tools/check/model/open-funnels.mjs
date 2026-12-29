@@ -67,7 +67,7 @@ section('open funnels', async () => {
       const at = await funnelAt(1.3), bare = await tintAt(at);
       await F.mouse.click(at.x, at.y); await F.waitForFunction(() => window.orbiflow.state().sel.join() === 'c1', null, { timeout: 5000 }).catch(() => null); await waitFrames(F, 2);
       seen.push({ theme, f: at.f, bare, lit: await tintAt(at), sel: (await state(F)).sel.join(), pressed: await F.locator('.feat[data-key="c1"]').getAttribute('aria-pressed') });
-      if (theme === 'light') { await F.evaluate(() => window.orbiflow.choose(null)); await waitFrames(F, 2); }
+      if (theme === 'light') { await F.evaluate(() => window.orbiflow.choose(null)); await waitFrames(F, 2); await F.waitForTimeout(600); }       // (two clicks on one place within half a second are a zoom: src/two-taps.js)
     }
     const said = (what) => `(${seen.map((q) => `${q.theme}: rgb ${q[what].px.join(' ')}, ${(100 * q[what].much).toFixed(0)} % of the colour`).join('; ')})`;
     ok(seen.every(({ f, bare }) => f === 2 && bare.much > 0.06 && bare.much < 0.25 && bare.off < 4), 'beyond the cuff the disc is tinted in the funnel\'s colour, and the pattern does not go there', said('bare'));
