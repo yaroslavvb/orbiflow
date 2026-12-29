@@ -1,6 +1,6 @@
 // One record becomes one picture on the canvas. Run the simulation, draw the instant in the
 // middle of the exposure, and spread its light over the way of the view.
-import { chartGLSL } from './charts.js';
+import { chartGLSL, plane } from './charts.js';
 import { pictureHz } from './clock.js';
 import { lensGLSL } from './lens.js';
 import { I3, apply, compose, mul, placeOf, transpose } from './math.js';
@@ -9,7 +9,7 @@ import { gpu } from './render/gpu.js';
 import marks from './render/marks.js';
 import smearGLSL, { seenElsewhere } from './render/smear.js';
 import { stopwatch } from './render/stopwatch.js';
-import { farGLSL, lay, layout, swatchGLSL } from './render/swatch.js';
+import { farGLSL, latticeOf, lay, layout, swatchGLSL } from './render/swatch.js';
 
 // From 3000 pixels a second on, on a dense screen, the passes before the last one draw half as
 // many pixels, or a flick would take longer than there is time. The blur is then far longer than
@@ -107,18 +107,21 @@ export function renderer(canvas, rebuilt) {
     if (!restart && chart.id === current.chart) return;
     const owner = gpu(canvas, programs);
     const looking = (chart) => scene.glsl + chartGLSL(chart) + lookGLSL;
-    const values = { ...scene.uniforms(tc), ...print.uniforms?.(scene, tc), ...marks.uniforms(scene) };
+    const lattice = chart.far && latticeOf(scene, tc);
+    const known = { ...scene.uniforms(tc), ...chart.uniforms, ...lattice };
+    const values = { ...known, ...print.uniforms?.(scene, tc), ...marks.uniforms(scene) };
     const painting = sampleGLSL + print.glsl + marks.glsl(scene);
-    const pass = (chart) => owner.pass(looking(chart) + painting + pictureGLSL(chart), values);
+    const pass = (chart, swatch) =>
+      owner.pass(looking(chart) + painting + pictureGLSL({ far: lattice, swatch }), values);
     try {
       const next = {
         scene,
         print,
         tc,
         chart: chart.id,
-        pass: pass(chart),
-        swatch: chart.swatch && { ...chart.swatch, pass: pass(chart.swatch.chart) },
-        smear: owner.pass(looking(chart) + smearGLSL),
+        pass: pass(chart, lattice),
+        swatch: lattice && { repeat: lattice.repeat, pass: pass(plane) },
+        smear: owner.pass(looking(chart) + smearGLSL, known),
         simulation: restart ? print.create?.(owner, scene, tc) : current.simulation,
         memory: restart ? owner : current.memory, // which has the fields of the simulation
         before: [], // the last pictures of this view, of which more is known later
@@ -193,7 +196,7 @@ export function renderer(canvas, rebuilt) {
     const plain = { show: 0, highlight: 0, dpr: 1, fine: 1, more: 1 };
     pass(sheet, { ...values, ...halfway(current.scene, ground), ...plain, ...lens });
     mipmap(sheet);
-    return { swatch: sheet, repeat, onto: mul(current.scene.G.inverse(ground), pose.matrix) };
+    return { swatch: sheet, onto: mul(current.scene.G.inverse(ground), pose.matrix) };
   }
   // A card builds a pass for each kind of target when it first draws there, which can take
   // a tenth of a second. Do that with the first picture and not under the first touch. One

@@ -6,7 +6,7 @@ import { charts } from '../charts.js';
 import { I3, minus, mul, placeOf, spaces, times, total } from '../math.js';
 import { prints } from '../prints.js';
 import { renderer } from '../render.js';
-import { lay, layout } from '../render/swatch.js';
+import { latticeOf, lay, layout } from '../render/swatch.js';
 import { update } from '../viewer/state.js';
 import { close, load, sampleFor, stand } from './kit.js';
 import { picture, screen } from './webgl.js';
@@ -77,8 +77,8 @@ test('where copies get as small as you like a picture has a swatch, which keeps 
     display.draw(picture(state));
     const before = drawn();
     display.draw({ ...picture(state), smear: () => [] });
-    assert.equal(drawn() - before, state.chart.swatch ? 2 : 1, chart.id);
-    assert.equal(!!state.chart.swatch, chart.kind === 'E' && chart.id !== 'plane', chart.id);
+    assert.equal(drawn() - before, state.chart.far ? 2 : 1, chart.id);
+    assert.equal(!!state.chart.far, chart.kind === 'E' && chart.id !== 'plane', chart.id);
   }
   for (const [repeat, inradius] of [
     [[4, 4], 0.586],
@@ -105,7 +105,7 @@ test('a swatch lies still on the pattern while the view goes home over walls', (
   ]) {
     const state = load(`#k=${sig}&tc=${tc}&chart=proj&play=1`);
     const { eye, step } = stand(state);
-    const { repeat } = state.chart.swatch;
+    const { repeat } = latticeOf(state.scene, state.tc);
     let [ground, last, crossed] = [I3, null, 0];
     for (let i = 0; i < 400; i++) {
       eye.transform((t) => E.slide(0.05 * t, i / 60), 'drag');

@@ -3,7 +3,19 @@
 // a point first goes home by whole steps of the lattice, and what is small is read from a swatch. That is a
 // picture of the plane, one repeat of the pattern, kept as light and in all sizes. So what is small has the mean
 // light of what is there, and around the farthest point all is even.
-import { flip, mul, placeOf, spaces, times } from '../math.js';
+import { copyAfter, meeting } from '../fold.js';
+import { TAU, flip, mul, placeOf, spaces, times } from '../math.js';
+
+const { E } = spaces;
+// One repeat of the pattern with all its inks and clocks. And some steps of the lattice, with what each does to the ink
+// and to the clock. Two at once never turn time round, so any number of them only adds to that.
+export function latticeOf(scene, tc) {
+  const along = (d, i) => E.slide(d, (i * TAU) / 4);
+  const repeat = scene.repeat.map((d, i) => d * meeting(scene, tc, along(d, i)));
+  const steps = times(2, scene.repeat);
+  const drift = steps.flatMap((d, i) => copyAfter(scene, tc, along(d, i)).slice(0, 2));
+  return { repeat, steps, drift };
+}
 
 // The lens and the size of a swatch, which has two dozen texels or more to the inradius of a cell. Many inks
 // and clocks make a repeat long, so no side has more than 1024. Sides that halve to the end keep the mean.
@@ -15,7 +27,6 @@ export function layout(repeat, inradius) {
 
 // Where a swatch lies, as the cell of the view has it. The view goes `home` over a wall, and the swatch stays where it
 // was on the pattern, or all that is small would leap there. Whole repeats bring it back to the cell.
-const { E } = spaces;
 export function lay(ground, repeat, { copy }, home) {
   const stays = mul(home, ground);
   const here = E.hand(stays) === copy[3] ? stays : flip(1, copy[3]); // for that is another view
