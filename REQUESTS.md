@@ -34138,3 +34138,11 @@ By principle:
 5. The size stands in the link (`nozzle=0.5`) where it is not the usual one, and "Full" takes it along.
 
 `mini/prints/jets/stream.js`, `mouth()`, is the whole rule in four lines. Mini has 8,967 lines, 64 more.
+
+**How it was checked.**
+
+- *In Chrome on the mini*: the key held by a mouse, the slider under it, the arrows on it and the link; no row under another print; on the opening view, which runs partly backwards, on `2223` and at the size of his phone. The light of small nozzles, of balls and of small ones again on three views, two of them on film: the last is the first to a part in fifteen. Then the exposure, the hand on all charts, the prints, reversed time on 15 views and the shutter, as before each release of Mini, and the light at 120 pictures a second.
+- *The shader's own text* run as JavaScript: a small nozzle keeps its size, and at a thin jet too; a ball swells, is shut for 42 % of a round and has a point at both ends; what comes under a mouth that is shut loses its ink; from one end of the slider to the other a nozzle only grows. And the film: after a change every sheet is laid anew once, in even steps and while the pattern goes on, and no sheet is left over.
+- *The cost while the slider moves* on the opening view: about three times a picture at rest, 13 ms for 5 on the mini's card among other work. Elsewhere nothing.
+- *Looked at*: 36 surfaces of every kind at sizes 0.35 to 1, and the old balls beside them on ten.
+- Mini's unit tests, 203 of 203, the Motion Blur Lab's 87 of 87, and 45 of 46 beside the full app and the collector, where one skips itself.
