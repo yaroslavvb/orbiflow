@@ -87,14 +87,15 @@ export function rimOf(cap, moment, n = 240) {
 
 /**
  * Where the sheet passes through itself, from the rim inward, as a line; null: nowhere yet. Its two halves are mirror images, a and -a, so they meet where y is
- * 0 beside the middle line, at cos a = -far / (2 round). That begins at the rim, across from a = 0, as soon as the hole is narrower than its oval.
+ * 0 beside the middle line, at cos a = -far / (2 round). That begins at the rim, across from a = 0, as soon as the hole is narrower than its oval. Once the oval
+ * has shut they touch along the whole seam, and that is the line: from its highest point to its lowest, as it comes to lie in the moments before.
  */
 export function crossingOf(cap, moment, parts = 24) {
-  const beyond = (t) => { const g = ringOf(cap, t, moment); return g.far - 2 * g.round; };
-  if (!(beyond(0) < 0)) return null;
-  let end = 0, past = 1;
+  const beyond = (t) => { const g = ringOf(cap, t, moment); return g.far - 2 * g.round; }, shut = moment.folded === 1 && moment.drawn === 1;
+  if (!shut && !(beyond(0) < 0)) return null;
+  let end = 0, past = shut ? 0 : 1;
   for (let k = 0; k < 30; k++) { const mid = (end + past) / 2; if (beyond(mid) < 0) end = mid; else past = mid; }
   const line = new Float32Array(3 * (parts + 1));
-  for (let i = 0; i <= parts; i++) { const g = ringOf(cap, (end * i) / parts, moment), c = Math.max(-1, -g.far / (2 * g.round)); put(cap, g, c, Math.sqrt(1 - c * c), high(c), line, 3 * i); }
+  for (let i = 0; i <= parts; i++) { const g = ringOf(cap, (end * i) / parts, moment), c = shut ? -i / parts : Math.max(-1, -g.far / (2 * g.round)); put(cap, g, c, Math.sqrt(1 - c * c), high(c), line, 3 * i); }
   return line;
 }

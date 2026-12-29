@@ -8,7 +8,7 @@ import { createStage } from './vendor/zipper/stage.js';
 import { THEME, setDark } from './vendor/zipper/theme.js';
 import { Scene } from './vendor/zipper/geo/scene.js';
 import { angleOf, flatSite } from './vendor/zipper/geo/sites.js';
-import { add, norm, smooth } from './vendor/zipper/geo/vec.js';
+import { add, norm, scale, smooth } from './vendor/zipper/geo/vec.js';
 import { addCornerPoly } from './vendor/zipper/zipper/parts.js';
 import { wordLines } from './vendor/zipper/zipper/draw.js';
 import { sayStart, sayZip, sayDone, whatOf } from './zipword.js';
@@ -60,9 +60,10 @@ function zipsOf(patch) {
 /**
  * All the steps of a patch, worked out at once (pure bookkeeping, no drawing):
  *   hist[k]   { state, looks } after k zips
- *   steps[k]  what takes hist[k] to hist[k + 1]: { id, before, looks0, after, looksAfter, info, next, stand }
+ *   steps[k]  what takes hist[k] to hist[k + 1]: { id, before, looks0, after, looksAfter, info, next, stand, points }
  *             next: the pair zipped after it, or null; stand: where the cone point that it makes stands then, round the site that the patch's rim is at:
- *             { a, far }, the direction and how far, as an angle of the ball; null if it makes none
+ *             { a, far }, the direction and how far, as an angle of the ball; null if it makes none; points(site): the tips of all the cone points
+ *             there are then, on a ball whose site 0 is that one, in its radii from its middle
  */
 export function stepsOf(patch) {
   const { list, tooBig } = zipsOf(patch), state0 = fromWords(patch.words), ring = coneRing(patch);
@@ -75,9 +76,10 @@ export function stepsOf(patch) {
   const steps = list.map((z, k) => {
     // (where each thing sits next, and then how what is left over lies there once it has come: lie.js)
     const looks0 = hist[k].looks, stand = standOf(patch.zips.get(z.id), looks0[0], z.before.comps[0]), next = list[k + 1]?.id ?? null;
-    const looksAfter = [arrived({ ...z, looks0, looksAfter: nextLooks(looks0, z.before, z.info, z.after), next, stand })];
+    const made = list.slice(0, k + 1).map(({ id }) => patch.zips.get(id)).filter((q) => q.kind === 'cone' || q.kind === 'cusp'), points = (site) => made.map((q) => scale(coneDir(site, ring, q.index, q.of), 1 + spikeDims(q.kind === 'cusp' ? Infinity : q.order, 1, ring.k).h));
+    const step = { ...z, looks0, looksAfter: nextLooks(looks0, z.before, z.info, z.after), next, stand, points }, looksAfter = [arrived(step)];
     hist.push({ state: z.after, looks: looksAfter });
-    return { ...z, looks0, looksAfter, next, stand };
+    return { ...step, looksAfter };
   });
   turnMirrors(patch, hist, ring);
   const last = hist[hist.length - 1].state;

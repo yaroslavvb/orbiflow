@@ -5,7 +5,7 @@
 //   { kind: 'poly' }
 //   { kind: 'ball', rims: Map(wordKey -> site), turns: Map(wordKey -> where its word begins, in turns round the site),
 //     tubes: [{ a, b }], caps: [site], axes: Map(site -> the direction in which that crosscap's seam is highest),
-//     aim: the sites that the ball is turned to beside those it uses (ballOf); tip: how it is tipped then, or null (geo/layouts.js, ball) }
+//     aim: the sites that the ball is turned to beside those it uses (ballOf); tips: how it is turned then, one turn after another (geo/layouts.js, ball) }
 // nextLooks() carries the looks across a zip (and lie.js, arrived, how what is left over lies in them); buildScene()
 // turns a state and its looks into a Scene.
 //
@@ -39,8 +39,8 @@ export function slots(k) {
 
 // ---- looks
 export const polyLook = () => ({ kind: 'poly' });
-const bareBall = () => ({ kind: 'ball', rims: new Map(), turns: new Map(), tubes: [], caps: [], axes: new Map(), aim: [], tip: null });
-export const cloneLook = (l) => ({ kind: 'ball', rims: new Map(l.rims), turns: new Map(l.turns), tubes: l.tubes.map((t) => ({ ...t })), caps: l.caps.slice(), axes: new Map(l.axes), aim: l.aim, tip: l.tip });
+const bareBall = () => ({ kind: 'ball', rims: new Map(), turns: new Map(), tubes: [], caps: [], axes: new Map(), aim: [], tips: [] });
+export const cloneLook = (l) => ({ kind: 'ball', rims: new Map(l.rims), turns: new Map(l.turns), tubes: l.tubes.map((t) => ({ ...t })), caps: l.caps.slice(), axes: new Map(l.axes), aim: l.aim, tips: l.tips });
 /** The look of the ball that a zip of `comp` begins on: a flat patch has been blown up by then, its rim about site 0. */
 export const ballLook = (look, comp) => (look.kind === 'ball' ? look : { ...bareBall(), rims: new Map([[rimKeys(comp)[0], 0]]) });
 /** The twelve sites as they lie to one another, for what does not ask how the ball is turned: which are neighbours, and in what directions. */
@@ -113,7 +113,7 @@ export const holeRadius = (len) => Math.min(0.42, 0.21 + 0.03 * Math.min(len, 7)
 /** Samples round every rim of a ball (geo/layouts.js). */
 export const SAMPLES = 40;
 /** The ball of a component, turned so that the sites its look uses face the viewer, and those of its aim before all: every tidy picture shows its pieces. */
-export const ballOf = (slot, n, look) => ball({ R: slot.R, center: slot.center, n, aim: [...look.aim, ...[...usedSites(look)].sort((a, b) => a - b)], tip: look.tip });
+export const ballOf = (slot, n, look) => ball({ R: slot.R, center: slot.center, n, aim: [...look.aim, ...[...usedSites(look)].sort((a, b) => a - b)], tips: look.tips });
 
 /** The colour an edge is drawn in: its pair's, or ink where it is never zipped. */
 export const inkOf = (colorOf) => (e) => (e.s ? colorOf(e.id) : THEME.ink);

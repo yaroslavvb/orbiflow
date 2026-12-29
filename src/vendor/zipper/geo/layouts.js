@@ -41,9 +41,9 @@ function turnedOnto(V, from, to) {
  * one that points at the eye of the renderer's default view, sites 1-5 ring it in counter-clockwise order, 6-10 ring
  * the far side, 11 is opposite. Then the whole is turned: with the middle of the sites `aim` lists to the viewer, and
  * a little below the centre of the view, so that what stands on them is seen from slightly above (a handle shows its
- * arch); with none listed, with the middle of sites 0, 1 and 2. And then by `tip`, { axis, angle }, if there is one.
+ * arch); with none listed, with the middle of sites 0, 1 and 2. And then by each of `tips`, { axis, angle }.
  */
-export function ball({ R = 1, center = [0, 0, 0], n, aim = [], tip = null }) {
+export function ball({ R = 1, center = [0, 0, 0], n, aim = [], tips = [] }) {
   const K = n / 5, f = EYE;
   let V = [];
   for (const a of [-1, 1]) for (const b of [-1, 1]) { V.push([0, a, b * PHI]); V.push([a, b * PHI, 0]); V.push([b * PHI, 0, a]); }
@@ -63,7 +63,7 @@ export function ball({ R = 1, center = [0, 0, 0], n, aim = [], tip = null }) {
     const tilt = 0.14;
     V = turnedOnto(V, l > 0.3 ? scale(m, 1 / l) : V[aim[0]], norm(sub(scale(f, Math.cos(tilt)), scale(UP, Math.sin(tilt)))));
   } else V = turnedOnto(V, norm(add(add(V[0], V[1]), V[2])), f);
-  if (tip) V = V.map((v) => rotate(v, tip.axis, tip.angle));
+  for (const { axis, angle } of tips) V = V.map((v) => rotate(v, axis, angle));
   const adj = (a, b) => Math.abs(dot(V[a], V[b]) - 1 / Math.sqrt(5)) < 1e-6;
   const sites = [];
   for (let v = 0; v < 12; v++) {
