@@ -42,13 +42,14 @@ These objects go from module to module.
 | Object | What it holds | Made in |
 | --- | --- | --- |
 | `scene` | One surface. Its geometry `G`, the center, walls and corners of a cell, its features, generators, places, paths, marks and tiles, and the shader code that folds a point into the cell | [surface.js](surface.js) |
-| wall | One side of the cell. Its `normal` and `distance`, the motion `outward` to the neighbor, its inverse `inward`, and `what` kind of motion that is, or that it is the rim of a strip | [cell.js](surface/cell.js) |
+| wall | One side of the cell. Its `normal` and `distance`, the motion `outward` to the neighbor, its inverse `inward`, `what` kind of motion that is, or that it is the rim of a strip, and the `word` that spells it in generators | [cell.js](surface/cell.js) |
 | feature | A cone, corner, mirror, crosscap, port or funnel, or the end of a strip or a rosette. The matrix `frame` stands at its point, and `home` is the same folded into the cell | The table of its geometry |
-| generator | A named motion with its `matrix`, `what` it is and the `wall` that it crosses | [presentation.js](surface/presentation.js) |
+| generator | A motion with its `matrix`, the `name` that every control shows, `what` it is and the `wall` that it crosses | [presentation.js](surface/presentation.js) |
+| path | A way that Play can go. The `frame` where it begins and its `motion` there, after so many seconds | [paths.js](surface/paths.js) |
 | `tc` | An assignment of Time + Color, by generator for the link and by wall for the shaders | [time-color.js](time-color.js) |
 | copy | Four numbers of a tile: the shift of its inks, the delay and the direction of its clock, and its hand | [copies.js](copies.js) |
-| `state` | Every choice as the thing itself: a print, a chart, a path or a place | [state.js](viewer/state.js) |
-| pose | Where the viewer stands. The `matrix` into the tile, the `copy` there, `zoom` and `pan`, and the turn of a `ball` that the tile lies on. For Play the `course`, its place on the path, and the `way` along it | [camera.js](camera.js) |
+| `state` | Every choice as the thing itself: a print, a chart, a path or a place. Only the viewer writes it | [state.js](viewer/state.js) |
+| pose | Where the viewer stands. The `matrix` into the tile, the `copy` there, `zoom` and `pan`, and the turn of a `ball` that the tile lies on. For Play the `course`, the same view from its path, and whether a hand has moved it since, `loose` | [camera.js](camera.js) |
 | picture | The record of one picture. The head of its module lists who writes which field, and `mini.frame()` in the console gives the last one | [picture.js](viewer/picture.js) |
 
 Points are columns, matrices are row-major, and a line is the covector that vanishes on it. This holds on the unit sphere, on the plane z = 1 and on the hyperboloid, so most code never asks which geometry it is in.
@@ -62,11 +63,13 @@ A folder holds the private parts of the module that it is named after: only `sur
 | Symbols and their cells | [signature.js](surface/signature.js), then the table of a geometry: [sphere.js](surface/sphere.js), [flat.js](surface/flat.js) or, for the cuts of a hyperbolic surface, [plan.js](surface/hyperbolic/plan.js) |
 | Metrics and isometries | [math.js](math.js), and [motions.js](motions.js) to recognize one |
 | The fold into the cell | [fold.js](fold.js) for the camera and the shaders, [shader.js](surface/shader.js) for the rest of what a shader knows of a surface |
+| From the screen to the model and back | [lens.js](lens.js), then [charts.js](charts.js), which says all that a chart can say, and the charts of each geometry in [charts/](charts/) |
 | Generators, relations and names | [presentation.js](surface/presentation.js), [names.js](names.js) |
 | Time + Color | [time-color.js](time-color.js), and [its sheet](ui/time-color.js) |
-| Where to look and what to follow | [places.js](surface/places.js), [paths.js](surface/paths.js), [camera.js](camera.js), with [course.js](play/course.js) for the way that Play goes and [ways.js](play/ways.js) for the dots of its dial |
-| How the hand moves the picture | [input.js](input.js), with the [contacts](input/contacts.js), the [wheel](input/wheel.js), the [trail](input/trail.js) that both read and how a hand [lets go](input/release.js). [gestures.js](test/gestures.js) says where the full app takes a view under seventeen gestures |
-| How a picture shows motion | [timing.js](timing.js) for its moment, [shutter.js](shutter.js) for its exposure, [smear.js](render/smear.js) for the passes after the first |
+| Where to look | [places.js](surface/places.js) for the places of a surface, [camera.js](camera.js) for the view |
+| Play | [paths.js](surface/paths.js) for the ways of a surface, [play.js](play.js) for the steps, [course.js](play/course.js) for the copy of a path that the view is on, [pace.js](play/pace.js) for how softly it sets out and bends, [ways.js](play/ways.js) for the dots of the dial |
+| How the hand moves the picture | [input.js](input.js), with the [contacts](input/contacts.js), the [wheel](input/wheel.js), the [trail](input/trail.js) that both read, how a [drag](input/drag.js) takes the model along and how a hand [lets go](input/release.js). [gestures.js](test/gestures.js) says where the full app takes a view under seventeen gestures |
+| How a picture shows motion | [timing.js](timing.js) for its moment, [travel.js](camera/travel.js) for how far the picture goes, [shutter.js](shutter.js) for its exposure, [smear.js](render/smear.js) for the passes after the first |
 | How fine a picture is on a slow graphics card | [fineness.js](render/fineness.js) |
 | What is small in a flat pattern on a ball | [swatch.js](render/swatch.js) |
 | What is painted | [prints/](prints/), [palette.js](palette.js), [render.js](render.js) |
@@ -82,7 +85,7 @@ A folder holds the private parts of the module that it is named after: only `sur
 | | Touch | What fails when a step is missing |
 | --- | --- | --- |
 | A print | A module in [prints/](prints/), and the list in [prints.js](prints.js) | `build.test.js` finds a module that is not in the list. `render.test.js` finds a name that no shader declares and asks for a value of each uniform, in every chart and on every surface of the catalog. In a browser `node test/mini-prints.browser.mjs` in the repository holds the pixels of Pebbles and Quotient to their rules, and the marks over every print. The M key of the full app has a list of these prints, and `test/mini-link.test.js` fails until a new one stands there |
-| A chart | An entry in [charts.js](charts.js), and an icon with the same id in [icons.js](ui/icons.js). A surface opens in the first chart of its kind | `ui.test.js` asks for the icon, `charts.test.js` for the inverse, `camera.test.js` for the blur and `input.test.js` for the gestures. `test/mini-full.test.js` in the repository holds the charts and their order against the menu of the full app |
+| A chart | An entry in the file of its geometry in [charts/](charts/), and an icon with the same id in [icons.js](ui/icons.js). A surface opens in the first chart of its kind | `ui.test.js` asks for the icon, `charts.test.js` for the inverse, `camera.test.js` for the blur and `input.test.js` for the gestures. `test/mini-full.test.js` in the repository holds the charts and their order against the menu of the full app |
 | A setting in the link | `usual`, `decode` and `encode` in [link.js](viewer/link.js), and `fullLink` if the full app does not know it | `viewer.test.js` sends every setting through a link |
 | A symbol | A tray in [catalog.js](catalog.js), then `WRITE=1 node --test test/catalog.test.js` | `test/mini-full.test.js` in the repository holds the trays against those of the full app. Most tests go through the whole catalog. [catalog.txt](test/catalog.txt) has a line for each surface, with its generators, relations, places and paths, so a change of any of them shows up as a difference to read |
 | A number in the report | `summary` in [telemetry.js](meter/telemetry.js), and the collector, which drops a name that it does not know | `test/mini-full.test.js` in the repository reads a report as the collector does, and finds a name that it drops |
@@ -107,7 +110,7 @@ export default {
 
 `s.xy` is the point in the tangent plane at the center of the cell, in inradii, `s.phase` the clock of its copy modulo one, `open` how far that clock goes in an exposure, to soften what moves by itself, and `s.pixel` how much a pixel covers, in inradii. `Sample` in [render.js](render.js) has the rest, and [prints.js](prints.js) lists what else a print can say. What it has to know of a surface goes into its `uniforms`, for a number in the text would give every surface a program of its own. [Clocks](prints/clocks.js) is a short one with inks, [Jets](prints/jets.js) one with a memory.
 
-**A chart.** This flat one doubles the apparent size.
+**A chart.** This one, in [flat.js](charts/flat.js), doubles the apparent size.
 
 ```js
 {
@@ -130,7 +133,7 @@ The camera uses `toModel` to keep a finger on its point and `fromModel` to measu
 
 **A finer flow** under the Jets is a larger number in `flowSize` of [flow.js](prints/jets/flow.js). That is a thinner fluid, for it is smoothed by the texel. Its plumes reach farther and are more ragged.
 
-**A patch from the console** says things in the words of `decode` in [link.js](viewer/link.js), so `sig` for `k` and `playing` for `play`. A chart that the surface does not have gives way to its first. Anything else that does not work throws, and leaves the view as it was.
+**A patch from the console** says things in the words of `decode` in [link.js](viewer/link.js), so `sig` for `k` and `playing` for `play`. A chart that the surface does not have gives way to its first. So does a print, to the first of the list. Anything else that does not work throws, and leaves the view as it was.
 
 ```js
 mini.change({ sig: '3333', print: 'quotient' });
@@ -152,7 +155,7 @@ Toward that pole the copies get smaller than a pixel, and too many walls lie on 
 
 **The plane of a rosette.** The dot in 5• says that the pattern goes round one point and never repeats, out to infinity. A plane is a ball that lacks one point, seen from there. So 5• has the cell and the group of the ball 55, and its flat plane is the stereographic picture of that ball, where the second pole is infinitely far. That pole is no cone but an end. No jet and no clock stands there, and its jets blow in off a ring around the flower. Riemann’s sphere shows the ball itself, and a hand can roll it until the end is in front.
 
-**What goes only two ways.** A strip slides, and a rosette turns on its plane, and that is all they do. A scene of one says so in its `figure`, which picks its charts and gives Play a way to the left and one to the right. Such a chart tells how far a drag goes `along` and how the model has to `go` for that, and its `slide` follows from the two.
+**What goes only two ways.** A strip slides, and a rosette turns on its plane, and that is all they do. A scene of one says so in its `figure`, which picks its charts and gives Play a way to the left and one to the right. A picture that goes round says in `turns` how the model moves for an angle of the hand, and the level strip has a `slide` of its own.
 
 **The pieces in Quotient.** This print paints the surface and not its cell, so a piece goes on across every wall. A hyperbolic surface is sewn from pairs of pants, and each of them is two hexagons back to back. A shader starts in the hexagon that holds the middle of the cell and crosses one side after another, until it stands in the one of its pixel. Up a cusp hundreds can lie between, and it leaps over them at once. The hexagon has a hue, and rays from its middle that part light from deep. On a surface without cuts the pieces are the triangles of a bigger group, and on a strip they are columns.
 
@@ -203,7 +206,7 @@ In Chrome and in the iPad app a picture is drawn right after the browser has tak
 
 **The keyboard has four keys.** Space pauses, R goes to the middle, G shows the generators on the picture, and Esc brings the toolbar back.
 
-**Play goes on under the hand.** It gathers its pace in a third of a second, and a flick gives it a new direction. An angle, on the dial and in a link, tells where the picture goes, and a path with a name takes it the same way as in the full app. When nobody has picked one, a plane slides along its shortest line, and the other surfaces go along a glide or round their highest cone. On Riemann’s sphere a flick only rolls the ball, and Play keeps its axis on it. A motion that is chosen in its card starts it at once.
+**Play goes on under the hand.** It gathers its pace in a third of a second, and a flick gives it a new direction. An angle, on the dial and in a link, tells where the picture goes, and a path with a name takes it the same way as in the full app. When nobody has picked one, a plane slides to the left along its shortest line, and the other surfaces go along a glide or round their highest cone. On Riemann’s sphere a flick only rolls the ball, and Play keeps its axis on it. A motion that is chosen in its card starts it at once.
 
 **Play goes from center to center.** The dial in its card has a light dot for each way from the center in the middle of the view to the next ones of its kind. At pace 1 each takes one period, and so does a mirror, from its highest corner to the next one, or once round a rim without a corner. So a dot that is pressed as a flower opens leads from one open flower to another. Where the clock of the next copy is late, the way there takes just as long, or a period more where that is less than a half. When another dot is pressed on the way, Play leads the view over to the new line within a second and keeps the time. Behind a center of odd order, such as ∗7 in ∗237, a line does not go on in the same steps. There only the first of the next centers comes on time.
 
@@ -223,7 +226,7 @@ Only the two published pages and the iPad app report, under `orbiflow-mini`, and
 | --- | --- | --- |
 | `k` | Conway symbol, such as `*642` | the landing |
 | `tc` | Time + Color, spelled as at the head of [token.js](time-color/token.js) | none |
-| `print`, `chart` | By id. A chart that the surface does not have gives way to the first | `jets`, the first of its kind |
+| `print`, `chart` | By id. One that is not there gives way to the first | `jets`, the first of its kind |
 | `dir` | A path by id, or a bearing in degrees | |
 | `play`, `paused`, `marks` | `1` for on | `0` |
 | `rate` | Pace | `1` |

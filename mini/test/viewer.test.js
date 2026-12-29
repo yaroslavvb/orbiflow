@@ -154,7 +154,8 @@ test('a change moves the link and the address, and one that fails moves nothing'
   step(300);
   assert.equal(location.hash, link);
   assert.match(link, /k=3333.*chart=log/);
-  const bad = [{ sig: '23' }, { dir: 'orbit.9' }, { tc: 'garbled' }];
+  // The ball is a word of the camera.
+  const bad = [{ sig: '23' }, { dir: 'orbit.9' }, { tc: 'garbled' }, { ball: [1, 0, 0, 0, 1, 0, 0, 0, 1] }];
   for (const patch of bad) {
     assert.throws(() => app.change(patch));
     assert.equal(app.link(), link);

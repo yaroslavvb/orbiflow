@@ -26,6 +26,8 @@ export function update(old, patch) {
     chart: old.chart?.id,
     ...patch,
   };
+  const stray = Object.keys(settings).find((word) => old.scene && !(word in old));
+  if (stray) throw Error(`Nothing in a view is called ${stray}.`);
   const fresh = sig != null && offers(surface(sig));
   const next = { ...old, ...fresh, ...settings, preview: -1 };
   next.dir ||= null;
