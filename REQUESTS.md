@@ -34561,3 +34561,31 @@ Four parts, each built by one and read by another who had built none of it, join
 **Not tried**: his laptop itself, an iPad and a phone.
 
 **Waiting for his look** · the laptop: [his view at 0.2](https://yaroslavvb.github.io/orbiflow/#k=*442&print=jets&tc=t4.r1.0.r2&v=-0.9779736_-3.19163_0&z=3&nozzle=0.2).
+
+## Mon 28 Dec 2026, about 22:15, typed · p-920d8254-1228-2215 · "Surfaces in Orbiflow": the 207 models on a page of their own, each a way into the app · Hub #626
+
+*"make the 207 surfaces grid a standalone page which is clickable, something like "Surfaces in Orbiflow""*
+
+He had been sent one picture of all 207 models of that evening's release (the entry above), name and symbol under each.
+
+**Class.** A page beside the app that leads into it, as Historical surfaces and the table of hyperbolic orbifolds do. So every model, every surface that a model is or is made of copies of, his screens, both themes, both hosts.
+
+**Built.** [`docs/surfaces/`](docs/surfaces/), on [GitHub Pages](https://yaroslavvb.github.io/orbiflow/surfaces/) and [Spacesheep](https://spacesheep.dev/@yaroslavvb/surfaces-in-orbiflow).
+
+1. **One wall** of all 207 models, dark unless light was chosen in the app (the two share one key). Some fifty stand in the laptop's first window, eleven in a phone's. The names of its seven parts are tiles of the wall.
+2. **A press on a picture or a name opens the model in Orbiflow.** Each symbol under the name opens it on that surface; there are 411 such ways in.
+3. **The year opens the story**, in a band under the row: two to four sentences, the people, the sources, and every surface that the model is, or whose copies make it up. Nothing leaves its place.
+4. **A field finds** by name, person, year or symbol. `oo` or `*642` brings the models of exactly that surface, each with that symbol under it. The address keeps what was asked (`#find=*642`, `#story=boy`), so that it can be sent.
+5. Without a script it is the same wall with its links; in Spacesheep's frame the links open a new tab.
+
+**The tools.** `tools/build-surfaces-page.mjs` writes the page out of the app's own lists (`src/surface-views.js`, `cards/models-*.json`), so a new model or another name needs that one command; `test/surfaces-page.test.js` fails until it has been given. `tools/surface-pictures.mjs` takes the pictures from the app's stage, cut out on nothing, for a dark and for a light page. `tools/check-surfaces-page.mjs` goes through the page at every screen and opens each of its links in the app.
+
+**On the way, in the app.** The sweep of the links measured how far each model stands from the edges of its pane. The tallest touched the foot: on the laptop the gyroid had 137 px above it and half a pixel below, on a phone it was cut. The models are 2.7 % smaller now and stand a little higher (`BESIDE`, `ABOVE` in `src/gl3-model.js`): at least 27 px on the laptop, 23 on the iPad, 10 on the Pixel 10. The page's own shapes stand as before.
+
+**Checks.** `test/surfaces-page.test.js` holds the page to the lists: every model once, with both pictures; every link on a surface that has the model, with the scissors away where the app would open with them on; and for every surface that has models the field finds just those that the app has. `node tools/check-surfaces-page.mjs`: 201 checks at his five devices, at the sizes of Spacesheep's frame and at 320 px, in both themes. All 411 links opened in the app at the laptop's, the iPad's and the Pixel 10's size. For the framing: surface-views 23, and the eight browser sections of the drawings and the card, 132 of 133 checks (the last fails on clean main too, one time in four). All in Chromium on lab machines.
+
+**The principles.** 1: every model and every surface of the app's lists, held by a test. 4: looked at and measured at his five devices; the first window has models at once. 5: the theme is the app's and is kept; the address keeps what was asked for and which story is open. 6: every key answers at once and is 44 px high for a finger. 7: nothing moves by itself, and a story opens with its tile staying under the finger. 8: the pictures come as they are scrolled to. 9: a name, a symbol and a year; the paragraph waits behind the year. 11: below.
+
+**Not tried.** His devices and Safari itself. Printing.
+
+**Waiting for his look** · the laptop in Chrome, and a phone: [Surfaces in Orbiflow](https://yaroslavvb.github.io/orbiflow/surfaces/).
