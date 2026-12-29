@@ -3,7 +3,7 @@
 // tile beside it: by day the mirrors of ∗642 were fainter than before the note, and the dashes of a ball looked like teeth in the tiles' edges.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MIRROR_INK, markMost, mirrorPen, themeOf } from '../src/marks.js';
+import { MIRROR_INK, markMost, mirrorPen, themeOf, transInk } from '../src/marks.js';
 import { QUOTIENT_PALETTE } from '../src/quotient-palette.js';
 import { edgeInk } from '../src/paint-2d.js';
 import { parseHexRgb } from '../src/gl-math.js';
@@ -28,5 +28,16 @@ test('by night and by day a mirror on the Quotient stands out from the tiles on 
   for (const [theme, dark] of [['night', true], ['day', false]]) for (const { id, viewport: v } of DEVICES) {
     const now = least(dark, MIRROR_INK[theme], mirrorPen(false, markMost(v.width, v.height))), before = least(dark, was[theme], 1.3);
     assert.ok(now >= 2 * before && now > 6, `${theme}, ${id}: ${now.toFixed(1)} of 255 from the tile beside it that it is most like, where it was ${before.toFixed(1)}`);
+  }
+});
+
+test('by day the line of a shift is no nearer in color to the tiles beside it than it was, where it had been all but lost on the deep teal ones of oo, and it is found by night as well', () => {
+  // (by its color, for it has one: how far apart two are, each part by how light it is)
+  const over = (c, [r, g, b, a], part) => rgbOf(c).map((v, i) => (1 - part * a) * v + part * a * [r, g, b][i]), apart = (a, b) => Math.sqrt([0.3, 0.59, 0.11].reduce((s, w, i) => s + w * (a[i] - b[i]) ** 2, 0));
+  const least = (pair, dark, ink, wide) => { const sides = pair.map((tile) => over(edgeInk(tile, themeOf(dark).edge), ink, Math.min(1, wide / EDGE))), line = sides[0].map((v, i) => (v + sides[1][i]) / 2); return Math.min(...pair.map((tile) => apart(line, rgbOf(tile)))); };
+  const was = { true: [128, 214, 210, 0.74], false: [20, 114, 118, 0.72] }, inkOf = (dark) => transInk(dark).match(/[\d.]+/g).map(Number);
+  for (const dark of [false, true]) for (const pair of QUOTIENT_PALETTE.slice(0, 2)) for (const { id, viewport: v } of DEVICES) {
+    const now = least(pair, dark, inkOf(dark), mirrorPen(false, markMost(v.width, v.height))), before = least(pair, dark, was[dark], 1.3);
+    assert.ok((dark || now > before) && now > 15, `${dark ? 'night' : 'day'}, on ${pair[1]}, ${id}: ${now.toFixed(1)} of 255 from the tile that it is most like, where it was ${before.toFixed(1)}`);
   }
 });

@@ -447,7 +447,8 @@ export const MIRROR_INK = {
 // Translation-generator RGBA inks (cool teal/cyan, distinct from neutral mirrors and warm dashed glides).
 const TRANS_INK = {
   night: [128, 214, 210, 0.74],
-  day: [20, 114, 118, 0.72],
+  // (darker since the lines are so wide, as the mirrors': in 20 114 118 those of oo were all but lost by day on the Quotient's deep teal)
+  day: [10, 84, 88, 0.8],
   nightFluid: [148, 228, 224, 0.68],
   dayFluid: [16, 102, 108, 0.66],
 };
