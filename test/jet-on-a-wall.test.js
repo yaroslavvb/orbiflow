@@ -4,7 +4,7 @@
 // was told by the inks of this one, and so each side showed its half in an ink of its own. The class (principle 0): every surface whose piece carries the colors or the times on its walls, each of its generators given a color, or a part of the period, by itself.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeModel } from '../src/model.js';
+import { makeModel, setLen } from '../src/model.js';
 import { baseFluidDomain, buildFluidDomain, foldPoint, tcSetRetryMs, tcSigOf } from '../src/fluid-domain.js';
 import { tcClear, tcInfo, tcParse, tcSet } from '../src/tc-store.js';
 import { tcGens } from '../src/tc-kernel.js';
@@ -71,5 +71,24 @@ test('and it has the first color in the copy that it blows into: of ff in three 
     assert.ok(on.length, `${sig}: none stands on such a wall any more`);
     assert.ok(jets.every(({ tccNow }) => tccNow === 0), `${sig}: ${jets.map(({ tccNow }) => tccNow)}`);
     for (const { q, ahead } of on) assert.ok(q[0] * ahead[0] < 0, `${sig}: a jet at ${q[0].toFixed(2)} blows out of the piece, ${ahead}`);
+  }
+});
+
+// (short tubes have a piece of as many copies as there are colors, and from a Length of 2.28 on, in three, its walls carry them. The rule held on the walls alone at first, and as the slider went by that Length one ball in each of ff's funnels went from blue to green)
+test('and so it is at every Length, whether the piece has copies for the colors or carries them on its walls: under a slider no ball of ff changes its color or its time', () => {
+  const along = ({ q }) => Math.asinh(q[0] / Math.hypot(1, q[1])), main = (rgb) => 'rgb'[rgb.indexOf(Math.max(...rgb))];
+  for (const law of ['c2.1', 'c3.1', 't2.1']) {
+    tcClear();
+    const m = makeModel('ff'), kinds = new Set(), seen = new Set(); tcSet({ ...tcParse(law), sig: tcSigOf(m) });
+    for (let len = 0.8; len < 3.4; len += 0.0471) {
+      setLen(m, Number(Object.keys(m.st.cuts)[0]), len);
+      const d = buildFluidDomain(m), { jets } = buildJets(m, d); assert.ok(d.tc && !tcInfo().problem, `${law} at ${len}: ${tcInfo().problem}`); kinds.add(!!d.times);
+      /** What the ball of the funnel `fi` that stands at `x` along the line shows there. */
+      const shown = (fi, x) => { for (const j of jets) if (j.kind === 'funnel' && j.fi === fi) for (const c of j.copies) if (Math.abs(along(c) - x) < 2e-3) return law[0] === 't' ? j.tph : main(d.times ? turnInk(d.colorSym, j.hue.a, inkOfCode(d.colorSym, c.c)) : j.hue.a); return null; };
+      // (the one where the middle repeat ends on the left blows on to the left: into the repeat that has the other funnel's ball at its middle, a Length away)
+      const ball = shown(1, -len / 2), next = shown(0, -len); seen.add(ball);
+      assert.ok(ball !== null && ball === next && ball !== shown(0, 0), `ff ${law} at a Length of ${len.toFixed(3)}: it shows ${ball}, and the repeat that it blows into ${next}`);
+    }
+    assert.equal(seen.size, 1, `${law}: ${[...seen]}`); if (law === 'c3.1') assert.equal(kinds.size, 2);
   }
 });
