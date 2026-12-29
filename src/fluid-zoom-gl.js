@@ -137,7 +137,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
   let span = 0;
   let suppressedByMotion = false;
   let sinceInk = 0;   // (for how long the dye was carried since ink was last laid into it: a stream's ink asks, zStreamCut)
-  const splatUvrBuf = new Float32Array(MAX_SPLATS * 4);
+  const splatUvrBuf = new Float32Array(MAX_SPLATS * 4), splatInkBuf = new Float32Array(MAX_SPLATS * 4);  // (where each blows, and where its ink is laid)
   const splatVelBuf = new Float32Array(MAX_SPLATS * 2);
   const splatColHBuf = new Float32Array(MAX_SPLATS * 4);
   let inkRate = 1;    // (how many times as fast the streams of the queue at hand are laid: streamInkRate)
@@ -219,6 +219,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
     const o2 = slot * 2;
     splatUvrBuf[o4] = uv[0]; splatUvrBuf[o4 + 1] = uv[1];
     splatUvrBuf[o4 + 2] = r; splatUvrBuf[o4 + 3] = pkt.dyeRadius || r;
+    splatInkBuf.set(pkt.inkUv || uv, o4); splatInkBuf[o4 + 2] = r; splatInkBuf[o4 + 3] = pkt.dyeRadius || r;
     splatVelBuf[o2] = push ? v[0] : 0; splatVelBuf[o2 + 1] = push ? v[1] : 0;
     splatColHBuf[o4] = col[0]; splatColHBuf[o4 + 1] = col[1]; splatColHBuf[o4 + 2] = col[2];
     splatColHBuf[o4 + 3] = encodeSplatGain(pkt, push);
@@ -226,14 +227,14 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
   }
 
   /** The splats packed so far, laid into one picture of the window: its flow or its ink, as `bindOwn` tells the program. */
-  function laySplats({ prog, u }, target, size, count, bindOwn) {
+  function laySplats({ prog, u }, target, size, count, places, bindOwn) {
     gl.useProgram(prog);
     gl.uniform1i(u.uTarget, target.read.attach(0));
     rt.setUniform2i(u.uSize, size, size);
     bindWindow(u);
     cell.bindWithSyms(u);
     gl.uniform1i(u.uSplatCount, count);
-    gl.uniform4fv(u.uSplatUVR, splatUvrBuf);
+    gl.uniform4fv(u.uSplatUVR, places);
     bindOwn(u);
     rt.blit(target.write.fbo, size);
     target.swap();
@@ -295,8 +296,8 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
       let count = 0;
       let hasPush = false;
       const flushChunk = () => {
-        if (hasPush && st.multiscale) laySplats(splatVelP, vel, SIM_RES, count, bindSplatFlow);
-        if (withInk) laySplats(splatDyeP, dye, DYE_RES, count, bindSplatInk);
+        if (hasPush && st.multiscale) laySplats(splatVelP, vel, SIM_RES, count, splatUvrBuf, bindSplatFlow);
+        if (withInk) laySplats(splatDyeP, dye, DYE_RES, count, splatInkBuf, bindSplatInk);
         didAny = true;
         count = 0;
         hasPush = false;

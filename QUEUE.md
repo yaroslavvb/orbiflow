@@ -1299,6 +1299,22 @@ Met while the generators were made larger (`REQUESTS.md`, n-1228-121802), and ol
 
 **Done when** each is mended, or tried and found right.
 
+### 73. What nozzles of 0.8 left (29 December)
+
+Found while the Jets were given nozzles of 0.8 to open with (`REQUESTS.md`, p-7b38f420-1229-1106). The first five come with a slimmer stream, the others are older.
+
+- **Two grey eyes beside each mouth in the dark half of the beat.** A slimmer stream leaves ink of the beat before bare at its sides. The opening view has them close up on the laptop, `∗442` as grey-green commas, and `∗2222` as blue strips along the yellow stem. (By day the beat has no dark half.) One way that nobody tried: the dark part of the beat laid as wide as at the full size, for black on black does not widen a stream.
+- **The ring about the dot of `∗5•` turns from blue to black as one comes nearer**, with ragged ends at 4 times. At 1 it stays blue.
+- **The end of a dark eye beside a stem of `∗2223` has teeth**, at 8 times on the laptop: seven or eight, 2 to 3 px deep, 1.1 s into the round and not at 2.2 or 3.4 s. The stems themselves are smooth. It looks like one tooth to a step of the fluid where the stream widens (`zStreamBent`, `src/stream-ink.js`).
+- **The middle nozzle of `∗∗`** stands 1.64 of its radii from a mirror, and its image and it part a little at 0.8 where at 1 they touch. It goes by the shape of the surface, so a rule by its distance would switch on and off under a slider (`plumeWith`, `src/jet-nozzles.js`).
+- **In the window of a zoom thin arms of `∗442` and the hearts of `23∞` are thinner and darker** than without a window.
+- **With time running backwards a stopped picture keeps half of the old size** after a move of the slider: it grows on by one round (`growOn`, `src/fluid-step.js`) and wants two. By the code, not tried on the page.
+- **The window on a ball lays soft spots alone**, so a dark line runs down the plumes of `∗432` and `∗532` at 4 times, at 1 as at 0.8. The windows on the plane and the disc draw a stream with sides there.
+- **In Orbiflow Mini a ball of `ooooooo` is cut straight near a wall** at large sizes.
+- **Orbiflow Mini draws two fine lines beside a mirror at its small sizes**, and a hairline on the mirror at 0.8, since its jets have one set of places for every size (Hub #637). The full app lays the ink of such a jet nearer to the mirror (`nearMirror`, `src/nozzle.js`; `inkPlaces`, `src/jet-packets.js`) and leaves the push where it is. In Mini the same would go into `lay()` of `mini/prints/jets/stream.js`, if he wants it.
+
+**Done when** each is mended, or tried and found right.
+
 ## Waits on his word
 
 - **Targets** (the report's decision 1). His latest words set zero skips and pops except in the Jets, on the

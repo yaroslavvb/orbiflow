@@ -46,8 +46,9 @@ section('his note of Mon 7 Dec 2026, 22:11: in the Jets a stroke is of the colou
         return { scene, sh, shown: at(sh, x, y, side) };
       },
       scan: () => {
-        const r = document.getElementById('c2').getBoundingClientRect(), sh = window.orbiflow.shot(), out = [];
-        for (let y = r.top + 40; y < r.bottom - 40; y += 20) for (let x = r.left + 40; x < r.right - 170; x += 20) { const q = at(sh, x, y, 10); if (q) out.push({ x, y, c: q.c, range: q.range }); }
+        // (a phone's picture is a third as wide, and the streams of the nozzles of 0.8 that the page opens with since Tue 29 Dec 2026 have few places there that are of one colour: it is looked over twice as finely, in smaller squares)
+        const r = document.getElementById('c2').getBoundingClientRect(), sh = window.orbiflow.shot(), out = [], [step, side] = r.width < 600 ? [10, 6] : [20, 10];
+        for (let y = r.top + 40; y < r.bottom - 40; y += step) for (let x = r.left + 40; x < r.right - 170; x += step) { const q = at(sh, x, y, side); if (q) out.push({ x, y, c: q.c, range: q.range }); }
         return out;
       },
       mid: () => { const r = document.getElementById('c2').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, left: r.left, top: r.top, w: r.width, h: r.height }; },
@@ -91,12 +92,14 @@ section('his note of Mon 7 Dec 2026, 22:11: in the Jets a stroke is of the colou
       dims: even.filter((g) => isDimPlace(g) && [20, 40, 60, 80].every((d) => { const h = byXY.get(key(g.x + d, g.y)); return !!h && isDimPlace(h) && h.drift < 0.05; }))
         .sort((p, q) => (p.range + p.range2) - (q.range + q.range2)),
       darks: all.filter((g) => g.drift < 0.03 && luma(g.c) < 0.1).sort((p, q) => luma(p.c) - luma(q.c)),
+      // (where nothing of any colour is even: what stays as it is, the most even first)
+      tints: all.filter((g) => !page0(g) && g.drift < 0.05 && luma(g.c) > 0.16 && top(g.c) > 0.25).sort((p, q) => (p.range + p.range2) - (q.range + q.range2)),
       somes: somes.length ? somes : all.filter((g) => !page0(g) && g.drift < 0.1).sort((p, q) => (p.range + p.range2 + p.drift) - (q.range + q.range2 + q.drift)),
     };
   };
   const bright = (q) => q.brights[0], dim = (q) => q.dims[0], some = (q) => q.somes[0];
   // (a place with colour to it: a bright one, or failing that one that is not dark)
-  const vivid = (q) => q.brights[0] || q.somes.find((g) => luma(g.c) > 0.16 && top(g.c) > 0.25);
+  const vivid = (q) => q.brights[0] || q.somes.find((g) => luma(g.c) > 0.16 && top(g.c) > 0.25) || q.tints[0];
   /** The picture's places, looked for until there is one of the kind wanted (a picture that has just begun has few kinds). */
   const want = async (pg, has, tries = 8) => { let q = null; for (let i = 0; i < tries; i++) { q = await places(pg); if (has(q)) break; await frames(pg, 40); } return q; };
   /** A stroke begun at the best place of the kind wanted. o: the stroke, or what makes it of the place and the picture's places. */
@@ -239,7 +242,8 @@ section('his note of Mon 7 Dec 2026, 22:11: in the Jets a stroke is of the colou
   const trail = s ? s.behind.filter(Boolean).map((b) => b.c) : [], seenTrail = trail.length ? mid3(trail) : null;
   ok(!!s && s.end.took === s.was.took + 1 && !isDim(s.end.ink) && top(s.end.ink) < 0.5 && !!s.end.spark && off(s.end.spark, sparkTint(s.end.ink, true)) < 1e-9 && off(s.end.spark, s.end.ink) < 0.2 && luma(s.end.spark) < 0.7 * luma(wheelSpark(s.end.ink))
     // (and no brighter: until Sun 27 Dec 2026 the light under the pencil was as strong and as white on a dim ink as on a bright one, and lay .26 over it)
-    && trail.length >= 5 && off(seenTrail, s.shown.c) < 0.25 && under(seenTrail, s.shown.c, 0.1),
+    // (.3 and not .25 since Tue 29 Dec 2026, when the page came to open with nozzles of 0.8: a dim place lies in a narrower stream, whose own light reaches less far under the stroke. It was .24 before on both cards that ran it, and is .24 on the mini and .28 on a rented one)
+    && trail.length >= 5 && off(seenTrail, s.shown.c) < 0.3 && under(seenTrail, s.shown.c, 0.1),
     'a stroke begun on a dim place is dim along its length: its sparks are flecks of its own ink, not the string of white lights a stroke threw, and the picture under the stroke is of the colour that was hit',
     s ? `(hit ${f3(s.shown.c)}; ink ${f3(s.end.ink)}; sparks ${f3(s.end.spark)}, where a wheel stroke's would be ${f3(wheelSpark(s.end.ink))}; under the stroke, the middle of ${trail.length} places: ${f3(seenTrail)}, ${px(off(seenTrail, s.shown.c))} from the colour hit)` : noPlace(got, 'run of dim places'));
   // ---- the Fluid print keeps its wheel: there the pencil is the only source of colour

@@ -216,7 +216,7 @@ uniform vec4 uPktRange[8];`,
 ` + clampVel3GLSL('vel'),
 };
 
-// The spots of ink of a batch of splats. uInkFlow, uInkWay: the flow that carries the ink, and for how long it does from one lay to the next (seconds), which only a nozzle narrower than the page's own asks (NARROW_INK_GLSL).
+// The spots of ink of a batch of splats. uInkFlow, uInkWay: the flow that carries the ink, and for how long it does from one lay to the next (seconds), which only a nozzle narrower than the full size asks (NARROW_INK_GLSL).
 // uBeside: how far beside the piece the pass that carries this ink reads it, as the sine of it (readBeside of fluid-sphere-step.js); 2, where all of it is read. Farther beyond the wall between the piece and the copy that a texel is of none is laid, for the
 // texel's own ink comes from home in that pass. (The last texel of the group's texture in a row is where its element takes the middle of the piece, so the line between two of them stands on their wall.)
 export const SPLAT_DYE_SPEC = {
