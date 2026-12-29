@@ -35644,6 +35644,8 @@ By principle: 0, the class; 2, one Play in both apps; 3, the ball's roll goes th
 
 **The price.** A link to Mini from before, with an angle of Play in it, goes the other way now.
 
+**Still to match.** A way with a name, as a turn about a point or a slide round a handle, still goes the other way in Mini than in the full app, on every surface: there it takes the picture along, and in Mini the view. Found while the released page was tried; a branch has it (`claude/mini-ways`), for the next release.
+
 **His to say.** On the plane and in the hyperbolic plane each app still has its own way when nobody picked one. The full app slides along the shortest closed line. Mini goes along a glide, or turns about the highest cone (`DESIGN_PRINCIPLES.md`).
 
 **Not tried.** His devices, a pencil, real fingers. The iPad app keeps the Mini that it was built from.
