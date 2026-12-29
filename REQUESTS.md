@@ -34127,17 +34127,17 @@ By principle:
 
 **The parameter** is how wide a nozzle is. At 1 a jet is a large ball of ink, the old view, and at 0.2 it comes from a very small nozzle, the new one. The slider goes from 0.1 to 1. The flow does not know of it: only the ink changes.
 
-**Where.** Hold the key of the prints (Layers). The list opens with **Nozzle** under it. A right click and the arrow down do the same, as for every key with something behind it.
+**Where.** Hold the key of the prints (Layers). The list opens with **Nozzle** under it. A right click and the arrow down do the same, as for every key with something behind it. Two fingers on a trackpad move the slider with no press first, as every slider of the full app since his note of 12 December, 19:50. In a low window, a phone on its side, the prints scroll and the slider stays in sight.
 
 ### Orbiflow Mini
 
 1. **The size alone did not bring the old view back.** With large nozzles that never pause the whole picture filled up with ink. The balls of before had laid black ink for half of each round. So a nozzle shuts now, the longer the larger it is, not at all at 0.2 and for almost half of a round from 0.7 on, and wipes away what comes under it. It shuts and opens slowly, and a stream ends in a point. A ball also swells with the flash, as it did. (The first release of this, at 18:03, still judged a bit of fluid anew at each step that it spent under a nozzle. Close up the ends had a rib for each step then. It is judged once now, when it is nearest to the middle, and keeps what it got.)
-2. **Where time turns round the ink is on film**, and a change would have shown only in a view that is opened anew. All of that ink is laid anew now, two sheets at each picture, while the pattern goes on: 54 pictures, nine tenths of a second. So the picture follows the hand on the slider there too.
+2. **Where time turns round the ink is on film**, and a change would have shown only in a view that is opened anew. All of that ink is laid anew now, two sheets at each picture, while the pattern goes on: 54 pictures, nine tenths of a second, and longer for a clock of many ticks. (In the first two releases of this the picture stood still for a third of a second under a moving hand and then leapt. A reader who tried the slider with a hand found that. Each picture lies over the last one by a fifth now, and the largest step from one to the next went from 5.6 levels of 255 in the mean to 1.6.)
 3. **It opens as it did**, at 0.2. At that size nobody can tell the picture from that of before: over five views, drawn by both versions on one graphics chip, a number differs by .02 of 255 in the mean and by 9 at the most.
 4. **At 1 it is the old view where nothing has moved since**: about cones and on plain lines (`2223`, `2222`, `3333`) the pictures of this morning and of now can hardly be told apart. About the corners of a mirror surface (`∗642`, `∗632`) the jets stood in pairs on either side of the mirror this morning and stand on it since noon, one with its image. So the ball there is half as large again as elsewhere, and its stream still runs narrower than the pair's did.
-5. The size stands in the link (`nozzle=0.5`) where it is not the usual one, and "Full" takes it along.
+5. The size stands in the link (`nozzle=0.5`) where it is not the usual one. "Full" always takes it along, for the full app opens with large nozzles.
 
-`mini/prints/jets/stream.js`, `mouth()`, is the whole rule in four lines. Mini has 8,968 lines, 65 more.
+`mini/prints/jets/stream.js`, `mouth()`, is the whole rule in four lines. Mini has 8,996 lines, 93 more.
 
 **How it was checked.**
 

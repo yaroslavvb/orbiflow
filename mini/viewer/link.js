@@ -86,6 +86,8 @@ export const fullApp = ({ href, hostname, pathname }) =>
 export function fullLink(state, pose, here) {
   const link = new URLSearchParams(encode(state).slice(1));
   const v = state.scene.viewOf(pose.matrix);
+  // Each app has a usual size of its own.
+  if (state.print.id === 'jets') link.set('nozzle', state.nozzle);
   if (v) {
     link.set('v', words(v.numbers) + (v.turned ? '_f' : ''));
     if (Math.abs(pose.zoom - 1) > 5e-4) link.set('z', +pose.zoom.toFixed(3));
