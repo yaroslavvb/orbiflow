@@ -13,17 +13,11 @@ import { streamGLSL } from './jets/stream.js';
 // alone, there are all eight to take.
 const colored = (tc) => tc.shifts.some(([shift]) => shift);
 const inksOf = (tc) => (colored(tc) ? palette(tc.n) : INKS);
-const tonesOf = (tc) => ({ tones: inksOf(tc).flatMap(({ deep, light }) => [...deep, ...light]) });
-// A jet mixes the two tones of its ink with white. A single atlas page
-// holds the mixture. With a page for each ink, the display mixes them.
-const tonesGLSL = `
-  uniform vec3 tones[${2 * INKS.length}];
-  mat3 tonesOf(int ink) { return mat3(tones[2*ink],tones[2*ink+1],vec3(1.)); }`;
 
 // Each jet blows from a place of its own, where a nozzle gives its ink, on a clock of its own.
 // A round starts with a flash, in which it blows harder.
 const jetsGLSL = (jets, copies) => `
-  ${tonesGLSL}
+  uniform vec3 tones[${2 * INKS.length}]; // the two of each ink
   // A jet has a radius, a push, a sway and a slower sway. Its slot is the place of its ink in the
   // palette, and its rhythm the number that sets its clock. A copy of it has a place with a direction,
   // the four numbers of copies.js and the jet that owns it.
@@ -96,15 +90,17 @@ const jetsGLSL = (jets, copies) => `
 
 // All of it as GLSL and its uniforms.
 function sourceOf(scene, tc) {
+  const inks = inksOf(tc);
   const jets = nozzles(scene, tc);
   const copies = jets.flatMap((jet, owner) => imagesOf(scene, tc, jet).map((copy) => ({ ...copy, owner })));
   const uniforms = {
-    ...tonesOf(tc),
+    tones: inks.flatMap(({ deep, light }) => [...deep, ...light]),
+    paletteSize: inks.length, // eight without a symmetry, where a palette would have one
     planes: colored(tc) ? tc.n : 1,
     jets: jets.flatMap(({ radius, push, sway, wander }) => [radius, push, sway, wander]),
     rhythms: jets.map((jet) => jet.rhythm),
     usual: jets[0].usual,
-    slots: jets.map(({ feature, own }) => (scene.features.indexOf(feature) + own) % inksOf(tc).length),
+    slots: jets.map(({ feature, own }) => (scene.features.indexOf(feature) + own) % inks.length),
     places: copies.flatMap((c) => c.place),
     copies: copies.flatMap((c) => c.copy),
     owners: copies.map((c) => c.owner),
@@ -118,10 +114,8 @@ export default {
   name: 'Jets',
   animated: true,
   create: (gpu, scene, tc) => fluid(gpu, scene, tc, sourceOf(scene, tc), flowOf(scene, tc)),
-  uniforms: (scene, tc) => tonesOf(tc),
   glsl: `
     ${atlasGLSL}
-    ${tonesGLSL}
     uniform sampler2D dye;
     vec3 paint(Sample s) {
       // The far side of a bare sphere is not on the page. The ink fades before it.
@@ -133,15 +127,10 @@ export default {
       vec2 texels = vec2(textureSize(dye,0))/(side*span);
       float lod = log2(max(1.,width*sqrt(texels.x*texels.y)));
       lod += min(.25,lod);
-      // Every page holds the same amount. Add their colors and keep one amount.
-      vec4 sum = vec4(0.);
-      for (int i = 0; i < planes; i++) {
-        mat4 pigment = planes==1 ? mat4(1.) : mat4(tonesOf(shifted(i,s.shift)));
-        sum = vec4(sum.rgb,0.) + pigment*textureLod(dye,address(s.uv,s.clock,i),lod);
-      }
+      vec4 ink = textureLod(dye,address(s.uv,s.clock,shifted(0,s.shift)),lod);
       // Ink over black, a bright one a little brighter. It is cut at one only
       // after that, or an ink would change its hue as it fades.
-      float bright = dot(sum.rgb,vec3(.30,.59,.11))/max(sum.a,.001);
-      return seen*min(vec3(1.),sum.rgb*(1.+.3*smoothstep(.15,.75,bright)));
+      float bright = dot(ink.rgb,vec3(.30,.59,.11))/max(ink.a,.001);
+      return seen*min(vec3(1.),ink.rgb*(1.+.3*smoothstep(.15,.75,bright)));
     }`,
 };

@@ -224,7 +224,7 @@ export function painter(canvas) {
   function show(scene, tc) {
     const [memory, passes] = [gpu(canvas), gpu(canvas)];
     try {
-      const constants = { ...scene.uniforms(tc), ...jets.uniforms(scene, tc), wallCount: scene.walls.length };
+      const constants = { ...scene.uniforms(tc), wallCount: scene.walls.length };
       const looking = scene.glsl + lensGLSL;
       const next = {
         ...{ scene, memory, passes },

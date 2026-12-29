@@ -325,7 +325,7 @@ test('the steps of a walk end at the same parts of a stretch, however much of it
     ...{ past, seconds: 0, listAt: () => [1, 0, 0, 0], lay: (...step) => (steps.push(step[5]), nothing()) },
     ...{ swift: () => size === 1 / 240, drift: () => [size < 1 / 59 ? 2 : 0, 0], textureSize: () => [1, 1] },
     ...{ over: nothing, pressed: nothing, pageAt: nothing, flowUV: nothing, read: nothing },
-    ...{ home: () => true, ball: () => 0, inkAt: () => 0, lookup: 0 },
+    ...{ home: () => true, ball: () => 0, shiftAt: () => 0, lookup: 0 },
   });
   for (const m of [1, 7, 8, 11]) {
     const stretches = stretchesOf(m);

@@ -52,7 +52,7 @@ const walk = (name, way, sheet, lengths) => `
         v = turn*v;
       }
     }
-    return over(ink,faded*pressed(${sheet},pageAt(p,clock,way,inkAt(p)),trip));
+    return over(ink,faded*pressed(${sheet},pageAt(p,clock,way,shiftAt(p)),trip));
   }`;
 
 export const walkGLSL = `

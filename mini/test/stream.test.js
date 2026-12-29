@@ -140,18 +140,22 @@ test('a dark nozzle wipes what passes, a ball swallows the ink of the other kind
   assert.ok(glow > 0.05 && glow < 0.15, `${glow}`);
 });
 
-test('an ink stands on its own page alone, white at first and then in bands of its two tones', () => {
-  const jet = { slots: [1], copies: [1, 0, 1, 1], planes: 2 };
-  // Its own page is that of ink 0, for this copy shifts the inks by one.
-  const [own, other] = [0, 1].map((page) => {
-    const pages = { shifted: (ink, by) => (ink + by) % 2, inkAt: () => page };
-    const { inkOf } = shader({ ...jet, ...pages });
+test('a page shows an ink as the copies with its shift do, white at first and then in bands of two tones', () => {
+  // The two tones of ink 0 are red and green, and those of ink 1 green and red. White has some blue.
+  const [red, green] = [
+    [1, 0, 0],
+    [0, 1, 0],
+  ];
+  const look = { tones: [red, green, green, red].flat(), shifted: (ink, by) => (ink + by) % 2 };
+  const [here, shifted] = [0, 1].map((shift) => {
+    const { inkOf } = shader({ ...look, slots: [1], copies: [1, 0, 1, 1], planes: 2, shiftAt: () => shift });
     return range(400).map((i) => inkOf(0, 0, i / 400));
   });
-  assert.ok(!other.flat().some(Boolean), 'an ink on the page of another');
-  const most = [0, 1, 2].map((k) => Math.max(...own.map((color) => color[k])));
+  // This copy shifts ink 1 on to ink 0, and on the page of the next shift it shows as ink 1 again.
+  shifted.forEach(([x, y, z], i) => close(here[i], [y, x, z]));
+  const most = [0, 1, 2].map((k) => Math.max(...here.map((color) => color[k])));
   assert.ok(most[0] > 0.95 && most[1] > 0.95 && most[2] > 0.5, `the tones and the white reach ${most}`);
-  for (const [deep, light, white] of own) close(deep + light + white, 1);
+  for (const [deep, light, white] of here) close(deep + light - white, 1);
 });
 
 test('a picture leaves out the thin ink of small nozzles, a kept sheet does not, and fresh ink is stronger', () => {

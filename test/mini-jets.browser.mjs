@@ -3,17 +3,18 @@
 //   node test/mini-jets.browser.mjs [page.html]
 import assert from 'node:assert/strict';
 import { apply, inv, range } from '../mini/math.js';
+import { palette } from '../mini/palette.js';
 import { load } from '../mini/test/kit.js';
 import { hz, probe } from './mini-probe.mjs';
 
 const hash =
   '#k=*642&print=jets&chart=disc&tc=c2.0.0.1_t2.0.0.1&camera=2.8591752329_0.040728981_-0.1001976661_-0.4456228028_0.8995354891_0.0879987419_-0.947823826_-0.4398922402_0.3031092017_-0.3113674477_-0.0516650677_1.048627182_0_0_1_1';
 
-// A dark wall would pass any continuity check. Lay a smooth bright spot
-// over the wall, swapping the two ink slots in the second time phase.
-// The fluid should carry it as one uninterrupted plume. Six times a second a sheet
-// of ink is kept, from which the next pictures are drawn. The pass of the ink reads it.
-function sample({ uv, points, tall, hz }) {
+// A dark wall would pass any continuity check. Lay a smooth bright spot over the
+// wall, of the first ink in one time phase and of the second in the other. The fluid
+// should carry it as one uninterrupted plume. Six times a second a sheet of ink is kept,
+// from which the next pictures are drawn. The pass of the ink reads it.
+function sample({ uv, points, tall, tones, hz }) {
   const gl = document.querySelector('canvas').getContext('webgl2');
   let kept;
   gl.drawArrays = (...how) => {
@@ -40,12 +41,11 @@ function sample({ uv, points, tall, hz }) {
     for (let x = 0; x < side; x++) {
       const r2 = ((x + 0.5) / side - uv[0]) ** 2 + ((y + 0.5) / high - uv[1]) ** 2;
       const v = 0.67 * Math.exp(-50 * r2);
-      // One ink has the color in each phase, and all have its amount.
-      for (const ink of [0, 1])
+      // The second row of pages shows each ink as a copy does that shifts it.
+      for (const shift of [0, 1])
         for (const phase of [0, 1]) {
-          const i = 4 * ((y + high * ink) * w + x + side * phase);
-          data[i] = ink === phase ? v : 0;
-          data[i + 3] = v;
+          const ink = tones[(phase + shift) % 2];
+          data.set([...ink.map((c) => c * v), v], 4 * ((y + high * shift) * w + x + side * phase));
         }
     }
   gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, 2 * high, gl.RGBA, gl.FLOAT, data);
@@ -112,7 +112,8 @@ await probe(async (open) => {
   const uv = scene.project(G.mix(from, to, 0.5)).map((v, i) => (v - low[i]) / span[i]);
   const points = range(400).map((i) => apply(back, G.mix(from, to, (i + 0.5) / 400)));
   const page = await open(hash),
-    stats = await page.evaluate(sample, { uv, points, tall: span[1] / span[0], hz });
+    tones = palette(2).map(({ deep }) => deep),
+    stats = await page.evaluate(sample, { uv, points, tall: span[1] / span[0], tones, hz });
   await page.close();
   console.log('Jets mirror, 400 pixel pairs', stats);
   assert.equal(stats.error, 0);

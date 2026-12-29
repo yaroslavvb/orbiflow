@@ -7,7 +7,7 @@
 // The source is GLSL with functions and the uniforms that they read. nearby(p) lists the jets that
 // reach a texel and listAt(p) reads them, push(p,v) gives the flow after their push, lay(list,p,…) the
 // ink that they lay, and swift(list,v) says where a walk has to look closely. One uniform, planes,
-// is the number of pages of ink for each clock, one for all inks or one each.
+// is the number of pages of ink for each clock, one for each shift of the inks.
 // The flow of the landing is solved already, and comes as an image.
 import { PERIOD, pictureHz } from '../../clock.js';
 import { atlas, clocksOf } from './atlas.js';
