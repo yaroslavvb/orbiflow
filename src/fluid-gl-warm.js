@@ -4,7 +4,7 @@
 // The ways stand beside a program's sources, by the names below: `into: 'shutter shown'` (fluid-gl-compile.js, SPECS; the hand's,
 // the film's, the sparks', the bloom's and the zoom windows' beside their own). A program with a new target has its name written there.
 
-import { drawFirst, nameOfTexts } from './first-draw.js';
+import { drawFirst, nameOfTexts, turnsOf } from './first-draw.js';
 import { bindInkBlock } from './fluid-gl-ink.js';
 
 const bytes = (gl, internal = gl.RGBA8) => ({ internal, format: gl.RGBA, type: gl.UNSIGNED_BYTE });
@@ -42,7 +42,7 @@ const WAYS = {
 
 /**
  * The first draws of a batch of programs, for compileBatchAsync (its `firstDraws`). specs: what the batch was begun with. piece:
- * the piece of surface they are for. running: a picture moves meanwhile (first-draw.js, turnsOf). ways: 'into', or 'moved'.
+ * the piece of surface they are for. running: a picture moves meanwhile (first-draw.js, turnsOf). ways: 'into', or a part of it, or 'moved' (fluid-gl-compile.js, SPECS).
  */
 export const firstDrawsOf = (ctx, specs, { piece = null, running = false, ways = 'into' } = {}) => (idx, made) => {
   const [vs, fs, opts] = specs[idx], out = [];
@@ -56,3 +56,8 @@ export const firstDrawsOf = (ctx, specs, { piece = null, running = false, ways =
   }
   return out;
 };
+/** Whether the card has made all that comes of one of them on an earlier visit. */
+export function isMetWith(ctx, spec, piece, ways = 'into') {
+  const turns = turnsOf(ctx.gl), draws = firstDrawsOf(ctx, [spec], { piece, ways })(0, null);
+  return draws.length > 0 && draws.every(({ key }) => turns.isMet(key));
+}

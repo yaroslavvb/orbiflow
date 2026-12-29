@@ -21,8 +21,13 @@ import { TORUS } from './torus-shape.js';
 import { extrudeCurve, mirrorCol, roundOff } from './gl3-mesh.js';
 import { CORD, LINE, RAIL, SEAM, SEAM_BEAD, cordCol, lineCol } from './drawing-lines.js';
 
-/** The room the stage leaves round a drawing: its frame is this much wider than the drawing reaches. And how far above the drawing's middle the eye looks, as a share of its reach: the page's key lies over the top of the stage, and hid the point of all that was tall. */
-export const ROOM = 1.1, ABOVE = 0.11;
+/** The room that the stage leaves round the page's own shape: its frame is this much wider than the shape reaches. */
+export const ROOM = 1.1;
+/**
+ * And round another drawing (BESIDE), with how far above its middle the eye looks, as a share of its reach (ABOVE). The page's keys lie over the top of the stage, and hid the point of all that was tall; and it has to stand clear of the
+ * stage's foot. (1.1 and 0.11 on the evening of Mon 28 Dec 2026: the gyroid touched the window's foot on the laptop, and was cut on a phone, with 140 px of room above it.)
+ */
+export const BESIDE = 1.13, ABOVE = 0.085;
 
 const _p = [0, 0, 0], _n = [0, 0, 0];
 
@@ -32,7 +37,7 @@ export function modelPose(id, made = id === 'torus' ? meshOf(TORUS) : null, cord
   if (!made) return posedAs(id, [0, 0, 0], ROOM);
   // (the donut opens under Unfold and is cut where it stands: it keeps to the middle)
   const { up } = homeEye(), above = id === 'torus' ? 0 : ABOVE * made.radius;
-  return posedAs(id, made.centre.map((c, i) => c + above * up[i]), made.radius * ROOM, { made, cords });
+  return posedAs(id, made.centre.map((c, i) => c + above * up[i]), made.radius * (id === 'torus' ? ROOM : BESIDE), { made, cords });
 }
 /** A pose of one piece that is the drawing `id`, framed by a ball. */
 export function posedAs(id, centre, radius, more = null) {

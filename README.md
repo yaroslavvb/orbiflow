@@ -12,6 +12,7 @@ Explore surfaces using Conway's Orbifold notation.
 
 - **[Orbiflow Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/)** is a small viewer of its own, a playground for simple code in under 10,000 lines. It has Jets, Clocks, Pebbles and Quotient. [Read the extension guide](mini/README.md), [study the original ∗642 example](docs/orbiflow-mini/README.md) or [compare the optimized version](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal).
 
+- **Surfaces in Orbiflow** on [GitHub Pages](https://yaroslavvb.github.io/orbiflow/surfaces/) and [Spacesheep](https://spacesheep.dev/@yaroslavvb/surfaces-in-orbiflow) is a wall of all the famous models that the app has of its surfaces, each with its story and a link that opens it there.
 - **Historical surfaces** on [GitHub Pages](https://yaroslavvb.github.io/orbiflow/historical-surfaces/) and [Spacesheep](https://spacesheep.dev/@yaroslavvb/historical-surfaces) traces twelve milestones from Euclid to Costa, with illustrated orbifold symbols and links into the app.
 - **Tutorial:** [One fluid, two directions of time](https://yaroslavvb.github.io/orbiflow/reports/one-fluid/) takes the Jets of `∗∞∞` apart: how jets that blow and jets that catch share one Navier–Stokes fluid, and which rule acts on what, with a small fluid that is solved in the page. The sources are in [`docs/reports/one-fluid/code/`](docs/reports/one-fluid/code/README.md).
 - **Tutorial:** [How to run time backwards in a symmetric animation](https://yaroslavvb.github.io/orbiflow/reports/time-reversal/) works through the time reversal of Time + Color at the level of the equations (the law, how the solver picks the reversals and the offsets, the Clocks, and the Jets' film, solve and seam), with nine live figures and the scripts that check it against the code (Mon 21 Dec 2026).
@@ -72,6 +73,7 @@ orbiflow/
 └── docs/                     # Canonical built output served by GitHub Pages
     ├── index.html
     ├── orbiflow-coi-sw.js
+    ├── surfaces/             # Surfaces in Orbiflow: every model of a surface, each a link into the app (node tools/build-surfaces-page.mjs)
     ├── historical-surfaces/  # Illustrated timeline with links to Orbiflow models
     ├── tenet/                # The tutorial and the app of tenet/ (node tenet/build.mjs)
     ├── motion-blur-lab/      # The page of blur-lab/ (node blur-lab/build.mjs)
@@ -106,6 +108,12 @@ node tools/perf/budget.mjs --against <commit>
 
 # Check the standalone timeline at every screen size and open each hash in the local app
 node tools/check-historical-surfaces.mjs
+
+# "Surfaces in Orbiflow": write it anew after a change of a model, its name or its story; take the picture of a new one; go through it at every screen, and open its links
+node tools/build-surfaces-page.mjs
+node tools/surface-pictures.mjs
+node tools/check-surfaces-page.mjs
+node tools/check-surfaces-page.mjs --links --part 0/8
 
 # 120 Hz smoothness, layout-thrash, and CriOS COOP audit
 npm run test:120hz

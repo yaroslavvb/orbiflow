@@ -34241,6 +34241,12 @@ It answers what stood under "His to decide" in the entry on why Chrome drops the
 
 **Not tried.** The laptop's screen: he was at work on it, and no test window opened there. So neither the lost pictures nor the delay were measured on this build, and with the Surface in front the filter was never measured at all.
 
+**His word again**, Tue 29 Dec 2026, about 00:35, typed, to the session of Hub #609, which had asked the same: "Yes, smoother". It was live by then.
+
+**Read from his own visits** (29 Dec, the collector's last 500 episodes, the laptop in Chrome, only parts with the meter on). Nothing is proven yet, for his laptop's panel changed at the same time: the builds before (e87b220, 2ac4534) ran at 60 refreshes a second, those after (5a9ce64, eda24b5, 3c4bf4a) at 120. After: 403 pictures that the screen kept too long in 679 s, .59 a second; of the 367 with their times, four in five stood 8 ms too long and one in five 16 ms or more, about one in 9 s. Before: 710 in 2,233 s, .32 a second, each of 16 ms or more. With a hand on the page: .78 a second after (one in five of a whole picture), .13 before. Every number of the afternoon that led to this change (2 and 3 refreshes, 17 ms, 3 lost a second) is of 60 refreshes, and nobody has measured what the filter does at 120.
+
+**Not tried:** the filter on and off by turns on the panel at 120. A trial at 00:43 found his windows over the test window and recorded nothing; it took no focus.
+
 **His to say:** whether the picture now hangs behind his hand.
 
 **Waiting for his look** · the laptop in Chrome, a scroll and a drag: [with it](https://yaroslavvb.github.io/orbiflow/#k=2*2&chart=stereo&print=jets), and [without](https://yaroslavvb.github.io/orbiflow/?opt=mac.third:0#k=2*2&chart=stereo&print=jets).
@@ -34539,3 +34545,77 @@ Four parts, each built by one and read by another who had built none of it, join
 **Left.** The drawings stand in the figure's plain ink: a print on a coffee mug needs the mug's map to the plane (`QUEUE.md`, item 30, with what else is left).
 
 **Waiting for his look** · the laptop in Chrome: [the key on `oo`, and Lawson's surface for the pretzel](https://yaroslavvb.github.io/orbiflow/#k=oo&tab=surface&sv=lawson) · [its card](https://yaroslavvb.github.io/orbiflow/#k=oo&tab=surface&info=1) · [the donut's board](https://yaroslavvb.github.io/orbiflow/#k=o&tab=surface) · [Klein's surface on `237`](https://yaroslavvb.github.io/orbiflow/#k=237&tab=surface&sv=eightfold_way) · [Petersen's thirty-gon on `2,3,30`](https://yaroslavvb.github.io/orbiflow/#k=2,3,30&tab=surface&sv=petersen) · [Costa's surface](https://yaroslavvb.github.io/orbiflow/#k=oiii&tab=surface&sv=costa) · [Dyck's surface](https://yaroslavvb.github.io/orbiflow/#k=xxx&tab=surface&dec=0&sv=lawson_dyck).
+
+## Mon 28 Dec 2026, 21:05, spoken · n-1228-210511 · The slider of the nozzle in the full app too · Hub #616
+
+> Feedback for OrbiFlow, the nozzle thing that I have for [Orbi|OrbiFold|Orbiflow Tinea,] Mini, I also want this control on the [Orbi|OrbiFold Fool.|Orbiflow Pool.]
+
+**Read as.** The full app is to have the slider that Orbiflow Mini has.
+
+**Class.** The same setting in the other app. The entry of 16:54 that day (`p-7b38f420-1228-1654`) has both halves, how it works and how it was checked.
+
+**Telemetry**, 21:01 to 21:09 (52 episodes). On the laptop in Chrome, the full app at build `5a9ce64` on GitHub Pages, 60 pictures a second: `∗442` in the Jets at three times (12 episodes), `∗∞∞` (22), `3333`, `ff`, where he opened the list of the prints, and `∞∞`. Nearest to the note: episode 45397, ended 21:05:08, `∗442` in the plane under `t4.r1.0.r2`, 3 skips in 328 frames. [His view](https://yaroslavvb.github.io/orbiflow/#k=*442&print=jets&tc=t4.r1.0.r2&v=-0.9779736_-3.19163_0&z=3). Replay: `node tools/repro-episode.mjs 45397`.
+
+**Built.** It was in its last tests as he spoke, and went live at 22:13 in build `eda24b5`. Hold Layers: it is the first slider under the prints, with the mark of a nozzle, and it stands at 1.00.
+
+**His view at 0.2.** Half of its copies run backwards, and no view that was looked at before the release was as near as this one. So it was drawn afterwards, at his laptop's size, by the page in Chrome on a clock without a late picture, and by the engine alone on the lab machines.
+
+- The streams are thin, whole and clean. With one step in six late by one to three pictures they stay so.
+- On a machine so busy that it draws ten to twenty pictures a second, unevenly, thin streams have torn rims there. At 1 the soft balls hide that. Nothing was changed for it.
+- Under a magnifier the rim of a slow, wide stream has teeth, two pixels deep, as fine as the film keeps its ink. Asking at twice and at four times as many places on the way past a nozzle left them as they were, so that was not taken over.
+
+**Not tried**: his laptop itself, an iPad and a phone.
+
+**Waiting for his look** · the laptop: [his view at 0.2](https://yaroslavvb.github.io/orbiflow/#k=*442&print=jets&tc=t4.r1.0.r2&v=-0.9779736_-3.19163_0&z=3&nozzle=0.2).
+
+## Mon 28 Dec 2026, typed: a link that he shares is slow to open · Hub #623
+
+> I found a good view, but found that it's slow to open. . also this one is kind of taking long time on the phone first time I boot it up (compiling kernels, and then solving for equations), is it possible to add some caching so that commonly opened examples take less time? `#k=*442&chart=inverted&print=jets&tc=c2.1.0.0_t2.r0.0.0&…`
+
+**Class.** Every opening: what a page does before its first whole picture, on a first visit and on a later one.
+
+**Found.** With a time reversal the flow of a period is solved, at every visit, and was kept nowhere: 6 to 24 s of the opening on the mini, by its load. Then the programs that the card links in its line, as a phone's does. And some links far in froze for over a minute, on the picture that the 2D canvas paints until the card's painter is there.
+
+**Built.**
+
+- *The flows of 36 views come with the page* (`docs/films/`, 72 files of 40 to 130 kB, one for a phone's grid and one for a finer; a visit asks for one). They are the views with a reversal that were opened most, this one among them. A flow goes by the surface, the assignment and the jets, and not by chart, zoom or place, so a file serves all of these.
+- *What a browser has solved it keeps*, the last 24 (`src/film-store.js`).
+- *Every other solve takes a third to a half of the time*: once the flow is known the ink is found by 48 walks, where it took 720 steps of the whole fluid.
+- *The first picture waits for the programs that it is drawn with*, and for none that only a motion needs.
+- *The stand-in picture is bounded*, on every chart.
+
+**Numbers**, a phone-sized page in Chromium on the busy mini, from the address to the whole picture: this link 15.6 s before and 1.3 to 1.7 s now, on a first visit and on later ones; a view with no film 6 s before, 3.3 on a first visit and 1.3 to 1.7 after that. On a stand-in card that links in its line, as his phone's, the first picture of this link comes after 2.0 s (4.3) and the page's own opening after 2.3 (3.9). The Quotient of `22*` far in: over 100 s before, 1 s now.
+
+**Known.** Balls still solve at each visit. As a solve ends the whole picture is there at once, where it came in over .6 s. The very first drag of a first visit can stutter for a second or two, for its programs are made after the picture now. A solve of one's own is kept some 4 s after it ends.
+
+**Not tried.** His phone, any iPad, Safari.
+
+**Waiting for his look** · [the link](https://yaroslavvb.github.io/orbiflow/#k=*442&chart=inverted&print=jets&tc=c2.1.0.0_t2.r0.0.0&v=-2_0_0&ball=0.999999_0.0000028_-0.0013702_0.0001575&z=1.751&pan=-0.2133567_-0.0049849&at=k2) · his phone, a first visit.
+
+## Mon 28 Dec 2026, about 22:15, typed · p-920d8254-1228-2215 · "Surfaces in Orbiflow": the 207 models on a page of their own, each a way into the app · Hub #626
+
+*"make the 207 surfaces grid a standalone page which is clickable, something like "Surfaces in Orbiflow""*
+
+He had been sent one picture of all 207 models of that evening's release (the entry above), name and symbol under each.
+
+**Class.** A page beside the app that leads into it, as Historical surfaces and the table of hyperbolic orbifolds do. So every model, every surface that a model is or is made of copies of, his screens, both themes, both hosts.
+
+**Built.** [`docs/surfaces/`](docs/surfaces/), on [GitHub Pages](https://yaroslavvb.github.io/orbiflow/surfaces/) and [Spacesheep](https://spacesheep.dev/@yaroslavvb/surfaces-in-orbiflow).
+
+1. **One wall** of all 207 models, dark unless light was chosen in the app (the two share one key). Some fifty stand in the laptop's first window, eleven in a phone's. The names of its seven parts are tiles of the wall.
+2. **A press on a picture or a name opens the model in Orbiflow.** Each symbol under the name opens it on that surface; there are 411 such ways in.
+3. **The small arrow opens the story**, in a band under the row: its year and people, two to four sentences, the sources, and every surface that the model is, or whose copies make it up. Nothing leaves its place. The wall itself shows no years: Boy's surface is of 1901, and its story here is of 1990.
+4. **A field finds** by name, person, year or symbol (Möbius, Mobius and Moebius are one). `oo` or `*642` brings the models of exactly that surface, each with that symbol under it. The address keeps what was asked (`#find=*642`, `#story=boy`), so that it can be sent.
+5. Without a script it is the same wall with its links; in Spacesheep's frame the links open a new tab.
+
+**The tools.** `tools/build-surfaces-page.mjs` writes the page out of the app's own lists (`src/surface-views.js`, `cards/models-*.json`), so a new model or another name needs that one command; `test/surfaces-page.test.js` fails until it has been given. `tools/surface-pictures.mjs` takes the pictures from the app's stage, cut out on nothing, for a dark and for a light page. `tools/check-surfaces-page.mjs` goes through the page at every screen and opens each of its links in the app.
+
+**On the way, in the app.** The sweep of the links measured how far each model stands from the edges of its pane. The tallest touched the foot: on the laptop the gyroid had 137 px above it and half a pixel below, on a phone it was cut. The models are 2.7 % smaller now and stand a little higher (`BESIDE`, `ABOVE` in `src/gl3-model.js`): at least 27 px on the laptop, 23 on the iPad, 10 on the Pixel 10. The page's own shapes stand as before.
+
+**Checks.** `test/surfaces-page.test.js` holds the page to the lists: every model once, with both pictures; every link on a surface that has the model, with the scissors away where the app would open with them on; and for every surface that has models the field finds just those that the app has. `node tools/check-surfaces-page.mjs`: 201 checks at his five devices, at the sizes of Spacesheep's frame and at 320 px, in both themes. All 411 links opened in the app at the laptop's, the iPad's and the Pixel 10's size. For the framing: surface-views 23, and the eight browser sections of the drawings and the card, 132 of 133 checks (the last fails on clean main too, one time in four). All in Chromium on lab machines.
+
+**The principles.** 1: every model and every surface of the app's lists, held by a test. 4: looked at and measured at his five devices; the first window has models at once. 5: the theme is the app's and is kept; the address keeps what was asked for and which story is open. 6: every key answers at once and is 44 px high for a finger. 7: nothing moves by itself, and a story opens with its tile staying under the finger. 8: the pictures come as they are scrolled to. 9: a name and its symbols; the paragraph waits behind the arrow. 11: below.
+
+**Not tried.** His devices and Safari itself. Printing.
+
+**Waiting for his look** · the laptop in Chrome, and a phone: [Surfaces in Orbiflow](https://yaroslavvb.github.io/orbiflow/surfaces/).

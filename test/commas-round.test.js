@@ -35,8 +35,9 @@ function curve(pts, keep) {
     },
     closePath() { closed++; },
   }, xs, ys, keep.length);
-  assert.equal(closed, 1, 'the curve is closed once');
-  // (it ends where it began: that point is there twice, and so is any piece that is a point)
+  assert.equal(closed, 0, 'thousands of them lie in one path, and none is closed by closePath()');
+  assert.deepEqual(at, out[0], 'the curve ends where it began');
+  // (that point is there twice, and so is any piece that is a point)
   return { pts: out.filter((p, i) => i === 0 || Math.hypot(p[0] - out[i - 1][0], p[1] - out[i - 1][1]) > 1e-9).slice(0, -1), pieces };
 }
 /**
@@ -118,5 +119,5 @@ test('below the size at which a copy is drawn as a curve its straight sides are 
 test('an outline of fewer than three points is drawn as it is', () => {
   const calls = [];
   roundOutline({ moveTo: (x, y) => calls.push(['M', x, y]), lineTo: (x, y) => calls.push(['L', x, y]), quadraticCurveTo: () => calls.push(['Q']), closePath: () => calls.push(['Z']) }, [1, 5], [2, 6], 2);
-  assert.deepEqual(calls, [['M', 1, 2], ['L', 5, 6], ['Z']]);
+  assert.deepEqual(calls, [['M', 1, 2], ['L', 5, 6], ['L', 1, 2]]);
 });

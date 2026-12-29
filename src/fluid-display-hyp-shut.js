@@ -476,7 +476,7 @@ function exposeHypOnce(ctx, frame, F, f) {
  * the hand that slides, it came 0.7 s into the drag: until then the streams stood sharp beside one another, and then everything stood for a third of a second (15,000 times, on the tests' card, Mon 28 Dec 2026).
  */
 export function prepareDeepSlide(ctx, { shut, useFastShutter, G, W, H }) {
-  if (G.deep && !shut && useFastShutter && !ctx.programs?.['moments.H'] && !deepAsChart(G, W, H)) ctx.momentsProgram('H', 'flowFluidHP');
+  if (G.deep && !shut && useFastShutter && !ctx.programs?.['moments.H'] && !deepAsChart(G, W, H)) ctx.momentsProgram('H', ctx.isOwed?.('flowFluidHP') ? null : 'flowFluidHP');
 }
 
 /** The picture as it stands or as it moves, into F.mainOutFbo (F: fluid-display-hyp.js). */
