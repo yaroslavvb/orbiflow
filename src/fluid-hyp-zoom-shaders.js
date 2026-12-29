@@ -60,7 +60,8 @@ vec3 e2Uhp(vec2 u) {
 }
 float acrossBand(vec2 b) { return max(1e-3, cos(b.y)); }
 vec3 fromBand(vec2 b) { return vec3(sinh(b.x), sin(b.y), cosh(b.x)) / acrossBand(b); }
-vec2 toBand(vec3 p) { return vec2(asinh(p.x / sqrt(1.0 + p.y * p.y)), atan(p.y)); }
+// (the logarithm by the number's size, as radial-chart.js's arsinh has it: a card's own asinh has no digit left far to the left)
+vec2 toBand(vec3 p) { float x = p.x / sqrt(1.0 + p.y * p.y), a = abs(x); return vec2(sign(x) * log(a + sqrt(a * a + 1.0)), atan(p.y)); }
 vec3 e1Band(vec2 b) { return vec3(cosh(b.x), 0.0, sinh(b.x)); }
 vec3 e2Band(vec2 b) { return vec3(sinh(b.x) * sin(b.y), 1.0, cosh(b.x) * sin(b.y)) / acrossBand(b); }
 float mdot(vec3 a, vec3 b) { return a.x * b.x + a.y * b.y - a.z * b.z; }

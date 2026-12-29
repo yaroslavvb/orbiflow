@@ -137,7 +137,7 @@ function askHypWindow(ctx, frame, M, hypPlan, parentGridH, lowTierH, hypWasActiv
   const sWant = hypChildEnterS;
   sWant.hypWasActive = hypWasActive; sWant.shut = shut; sWant.activePlayOrPaintH = !!(frame.playing || frame.painting); sWant.zoom = zoom; sWant.highCuspTabletUhp = highCuspTabletUhp;
   sWant.isUhpH = isUhpH; sWant.enterPptH = enterPptH; sWant.stayPptH = stayPptH; sWant.lowTierH = lowTierH; sWant.hypFlagOn = hypFlagOn; sWant.parentGridH = gridOfWhole(ctx, parentGridH);
-  sWant.winGain = hypFlagOn && !lowTierH ? gainOf(ctx, frame, M, hypPlan, wantHalfR, winResAtOne(G, W, H, wantHalfR, wholeDpr), isUhpH) : 1;
+  sWant.winGain = hypFlagOn && !lowTierH ? gainOf(ctx, frame, M, hypPlan, wantHalfR, winResAtOne(G, W, H, wantHalfR, wholeDpr, hypPlan.round), isUhpH) : 1;
   plan.hypChildEnter(ctx.dev, sWant, hypChildEnterOut);
   return wantHalfR;
 }
@@ -193,7 +193,7 @@ export function syncHyperbolicChild(ctx, frame, M, lowTierH) {
       winHalf: halvesOf(hypPlan, wantHalfR),
       feather: hypPlan.feather || 0.085,
       unitPx: projectInto(G, [hypPlan.C[2], hypPlan.C[5], hypPlan.C[8]], middle)[2],
-      wantRes: winResAtOne(G, W, H, wantHalfR, frame.wholeDpr),
+      wantRes: winResAtOne(G, W, H, wantHalfR, frame.wholeDpr, hypPlan.round),
       perm: frame.picToDom?.colorPerm || null,
       round: hypPlan.round || 0,
     };

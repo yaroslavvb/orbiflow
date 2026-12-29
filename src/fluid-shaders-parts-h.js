@@ -346,7 +346,12 @@ vec2 hypToLocalUhpH(vec3 q) {
   den = max(1e-6, den);
   return vec2(q.x / den, 1.0 / den);
 }
-vec2 hypToLocalBandH(vec3 q) { return vec2(asinh(q.x / sqrt(1.0 + q.y * q.y)), atan(q.y)); }
+vec2 hypToLocalBandH(vec3 q) { return vec2(arsinh(q.x / sqrt(1.0 + q.y * q.y)), atan(q.y)); }
+// (a place of the window's chart in its picture, which comes again and again along a tube's waist)
+vec2 childRoundUv(vec2 at) {
+  if (uHypChildRound.y > 0.0) at.x -= uHypChildRound.y * round((at.x - uHypChildCenter.x) / uHypChildRound.y);
+  return (at - uHypChildCenter) * uHypChildInv2Half + 0.5;
+}
 vec4 applyHypChild(vec4 baseDye, vec2 pos, float mag) {
   if (uHypChildParams.y > 0.001 && uHypChildParams.x > 0.0 && uHypChildDyeRes > 1.0) {
     // Yield to cusp shader ink inside cusps so parent-fed zoom window stays invisible above cusp blend seam.
@@ -359,10 +364,9 @@ vec4 applyHypChild(vec4 baseDye, vec2 pos, float mag) {
     if (isRing()) {
       // (the window lies on the band, and a pixel is on that by how far round it is and how far out: from no place of the plane, which has no digits twenty units on)
       vec2 k = vec2(pos.x - uCenter.x, uCenter.y - pos.y) / uRpx, at = vec2(uRadial.y * atan(k.x, k.y + 1e-12) + uHypChildRound.x, 1.57079633 + uRadial.y * log(max(length(k), 1e-9)));
-      if (uHypChildRound.y > 0.0) at.x -= uHypChildRound.y * round((at.x - uHypChildCenter.x) / uHypChildRound.y);
-      cUv = (at - uHypChildCenter) * uHypChildInv2Half + 0.5;
+      cUv = childRoundUv(at);
     } else if (uHypChildMode != 0) {
-      cUv = ((uHypChildMode == 1 ? hypToLocalUhpH(qChild) : hypToLocalBandH(qChild)) - uHypChildCenter) * uHypChildInv2Half + 0.5;
+      cUv = childRoundUv(uHypChildMode == 1 ? hypToLocalUhpH(qChild) : hypToLocalBandH(qChild));
     } else {
       vec2 zChild = qChild.xy / max(1.0, 1.0 + qChild.z);
       vec2 inv2H = uHypChildInv2Half.x > 0.0 ? uHypChildInv2Half : vec2(uHypChildParams.x);

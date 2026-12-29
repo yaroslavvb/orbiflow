@@ -1,0 +1,114 @@
+// strip-round.test.js — the fluid's fine window on the geodesic strip (src/strip-chart.js): over one round of its picture along the waist, which the strip shows again and again (src/fluid-child-plan.js, stripWindow; src/fluid-ring-round.js, windowRound).
+//
+// He had ff's Jets on the strip for eight minutes on Tue 29 Dec 2026, from 08:59. The page's own measure called them blurry: out in the two funnels a texel of the window was 4.7 px tall there, under a middle that was crisp. The window went from side to side of the pane, over the
+// same picture two and a half times. The class (principle 0): every surface that has this view, at his screens' sizes, near and far, with the line in the middle and aside of it, at every Length, in every assignment of colors and times that the tests of the ring have.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { chartGeom, unproject } from '../src/chart.js';
+import { bindRadialUniform } from '../src/radial-chart.js';
+import { setRingRound } from '../src/ring-chart.js';
+import { bandHeight, stripAt } from '../src/strip-chart.js';
+import { windowRound } from '../src/fluid-ring-round.js';
+import { repeatsUnder } from '../src/ring-copies.js';
+import { ringCopies } from '../src/euclid-chart.js';
+import { standOnBand, waistLength } from '../src/band-line.js';
+import { makeModel, setLen, shift } from '../src/model.js';
+import { buildFluidDomain, foldPoint, picToDomMatrix, picToPieceRaw, tcSetRetryMs, tcSigOf } from '../src/fluid-domain.js';
+import { tcClear, tcInfo, tcParse, tcSet } from '../src/tc-store.js';
+import { inkHome } from '../src/color-sym.js';
+import { MAX_FLUID_WALLS } from '../src/domain-capacity.js';
+import { packHypWallBuf } from '../src/fluid-gl-programs.js';
+import { DISPLAY_CACHED_H_FS } from '../src/fluid-shaders-display-h.js';
+import { computeHypChildPlan, winResAtOne } from '../src/fluid-child-plan.js';
+import { WIN_BAND, freshWindow } from '../src/fluid-hyp-window.js';
+import { computeViewportPptGrid } from '../src/fluid-ppt.js';
+import { bandPoint, tx } from '../src/hyp.js';
+import { I3 } from '../src/gl-math.js';
+import { shader } from './_glsl-card.js';
+
+tcSetRetryMs(0);
+const TUBES = ['ff', 'fx', 'f*', '22f'], LAPTOP = [1717, 908], TABLET = [1194, 760], PHONE = [412, 730];
+/** A pane, a zoom, how far the middle of the pane is from the line, in the plane's unit, and the Length. */
+const LOOKS = [[LAPTOP, 1, 0, 2.4], [LAPTOP, 1, -1.9, 2.4], [LAPTOP, 0.5, 0, 2.4], [LAPTOP, 1, 0.4, 0.8], [LAPTOP, 1, 0, 5], [LAPTOP, 1, 0, 7], [LAPTOP, 3, 1.2, 2.4], [LAPTOP, 8, 0, 5], [TABLET, 1, 0, 2.4], [PHONE, 1, 0, 2.4], [PHONE, 1, 1, 0.8], [PHONE, 2.5, 0, 5]];
+/** Colors, times, both, and time that turns back, as an address has them. */
+const LAWS = { ff: ['c2.1', 'c3.1', 't3.1', 'c2.1_t2.1'], fx: ['c2.1', 'c3.1', 't2.1'], 'f*': ['c2.1.0', 't2.1.0', 'c2.1.1_t2.1.0'], '22f': ['c2.1.0', 'c2.1.1', 't2.1.1', 'c2.0.1_t2.1.1'] };
+const tosses = (seed) => { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; };
+const cols = (M) => [0, 1, 2].map((c) => [M[c], M[3 + c], M[6 + c]]), mulv = (M, p) => [0, 1, 2].map((r) => M[3 * r] * p[0] + M[3 * r + 1] * p[1] + M[3 * r + 2] * p[2]);
+const farH = (a, b) => { const e = [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; return 2 * Math.asinh(0.5 * Math.sqrt(Math.max(0, e[0] * e[0] + e[1] * e[1] - e[2] * e[2]))); };
+const byWall = (d, q, by = 2e-3) => d.walls.some(({ w }) => Math.abs(q[2] * w[2] - q[0] * w[0] - q[1] * w[1] - q[2]) < by * q[2]);
+/** The strip in a pane, its line `off` units aside of the middle. */
+function strip([W, H], zoom, off) { const { S } = chartGeom('geodesic', W, H, 0, zoom); return chartGeom('geodesic', W, H, 0, zoom, W, W < H ? off * S : 0, W < H ? 0 : off * S); }
+/** A surface that is all funnel, of that Length, under that law, slid by some way along its waist: its piece, and the picture to that; null where it has none. */
+function pieceOf(sig, len, law) {
+  const m = makeModel(sig); tcClear();
+  setLen(m, Object.keys(m.st.cuts)[0], len); standOnBand(m); shift(m, tx(0.37 * len));
+  if (law) tcSet({ ...tcParse(law), sig: tcSigOf(m) });
+  const d = buildFluidDomain(m);
+  if (law && (!d.tc || tcInfo().problem)) return null;
+  setRingRound(waistLength(m), ringCopies(repeatsUnder(d.tc, picToPieceRaw(m, d.tc ? d.tc.base : d), waistLength(m))));
+  return { d, P: picToDomMatrix(m, d) };
+}
+const eachCase = (go) => { for (const sig of TUBES) for (const [size, zoom, off, len] of LOOKS) for (const law of [null, ...LAWS[sig]]) { const is = pieceOf(sig, len, law); if (is) go({ ...is, len, G: strip(size, zoom, off), what: `${sig}${law ? ` ${law}` : ''} at a Length of ${len}, ${size.join(' by ')} at ${zoom}, ${off} off the line` }); } };
+const planOf = (G, round = 0) => computeHypChildPlan('geodesic', { W: G.W, H: G.H, zoom: G.zoom, G, round });
+
+test('the window lies over one round of the picture where the pane shows that much of it, and over what the pane shows where that is less, as it did', () => {
+  let once = 0, part = 0;
+  eachCase(({ d, P, len, G, what }) => {
+    const round = windowRound(d, P.M, G), plan = planOf(G, round), old = planOf(G), half = Math.max(G.W, G.H) / (2 * G.S);
+    // (a whole number of the surface's own repeats)
+    assert.ok(round > 0 && Math.abs(round / len - Math.round(round / len)) < 1e-9, `${what}: ${round}`);
+    if (half > 0.45 * round) {
+      assert.ok(plan.winMode === WIN_BAND && plan.round === round && plan.winHalf[0] > round / 2 && plan.winHalf[0] < 0.6 * round, `${what}: ${plan.winHalf}, for a round of ${round}`);
+      // (its picture is whole to .912 of the way out, and so all of the round is)
+      assert.ok(0.912 * plan.winHalf[0] > round / 2, what);
+      if (old.visible !== false) assert.deepEqual([plan.winCenter, plan.winHalf[1]], [old.winCenter, old.winHalf[1]], `${what}: across the line it is what it was`);
+      once++;
+    } else { assert.deepEqual([plan.winCenter, plan.winHalf, plan.C], [old.winCenter, old.winHalf, old.C], what); part++; }
+  });
+  assert.ok(once > 90 && part > 15, `${once} over a round, ${part} over less`);
+});
+
+test('a pixel of the strip reads the window where its own place of the surface is, in its own inks, however far along the line it stands; and none of them in its soft border', () => {
+  const toss = tosses(77), sh = shader(DISPLAY_CACHED_H_FS); let n = 0, far = 0, inked = 0;
+  eachCase(({ d, P, G, what }) => {
+    const round = windowRound(d, P.M, G), plan = planOf(G, round);
+    if (plan.visible === false) return;
+    const buf = new Float32Array(16 * MAX_FLUID_WALLS), w4 = 4 * MAX_FLUID_WALLS, four = (at) => Array.from({ length: MAX_FLUID_WALLS }, (_, i) => Array.from(buf.subarray(at + 4 * i, at + 4 * i + 4))), { count, inradiusCosh } = packHypWallBuf(d.walls, MAX_FLUID_WALLS, w4, buf), u = {};
+    bindRadialUniform({ uniform4f: (loc, ...v) => { u[loc] = v; } }, { uRadial: 'uRadial' }, G);
+    // (the window's picture says where each of its texels lies on it, in the first two colors)
+    sh.set({
+      ...u, uChart: G.chartId, uUhp: [G.y0, G.S, 1, 0], uCenter: [G.cx, G.cy], uRpx: G.Rpx, uSize: [G.W, G.H], uDpr: 2, uInvPxScale: [0.5, 0.5], uDeepAxis: [0, 0, 0, 0], uPicToDom: cols(P.M), uColorPerm0: P.colorPerm || inkHome(d.colorSym),
+      uWallW: four(0), uWallInv0: four(w4), uWallInv1: four(2 * w4), uWallInv2: four(3 * w4), uWallCount: count, uMaxFoldSteps: 24, uInradiusCosh: inradiusCosh, uColorSym: d.colorSym?.mode || 0, uSheets: d.colorSym?.sheets || 0, uUhpPeriod: 0, uRingStep: [0, 0, 0, 0],
+      uDomCenter: d.domCenter, uDomHalf: d.domHalf, uDyeRes: 1024, uCuspCount: 0, uHypSparkGain: 0, uSimTime: 0,
+      uHypChildDye: Object.assign(([a, b]) => [a, b, 0, 1], { size: [512, 512] }), uFilter: 1, uHypChildParams: [1, 1], uHypChildDyeRes: 512, uHypChildInvC: cols(I3), uHypChildMode: plan.winMode, uHypChildCenter: plan.winCenter, uHypChildInv2Half: plan.winHalf.map((h) => 0.5 / h),
+      uHypChildFeather: plan.feather, uHypChildDyeSize: [512, 512], uHypChildRound: [0, plan.round || 0],
+    });
+    for (let i = 0; i < 9; i++) {
+      const x = toss() * G.W, y = toss() * G.H, { p } = unproject(G, x, y), [s, off] = stripAt(p), h = bandHeight(off), k = Math.round(s / round);
+      if (Math.abs(h) > 1.4 || Math.abs(Math.abs(s / round - k) - 0.5) < 1e-3) continue;
+      const want = [(s - k * round) / (2 * plan.winHalf[0]) + 0.5, (h - plan.winCenter[1]) / (2 * plan.winHalf[1]) + 0.5], got = sh.call('applyHypChild', [0, 0, 0, 0], [x, y], 0);
+      n++; far += k !== 0;
+      assert.ok(got[3] > 0.999 && Math.abs(got[0] - want[0]) < 2e-3 && Math.abs(got[1] - want[1]) < 2e-3, `${what}: ${x.toFixed(0)}, ${y.toFixed(0)}, ${s.toFixed(2)} along, is read at ${got}, for ${want}`);
+      // (and there the surface has the same place, in the same inks and at the same time)
+      const here = foldPoint(d, mulv(P.M, p), 400, P.colorPerm), there = foldPoint(d, mulv(P.M, bandPoint(s - k * round, h)), 400, P.colorPerm);
+      if (byWall(d, here.q) || Math.abs(s) > 11) continue;
+      assert.ok(farH(here.q, there.q) < (round > 6 ? 0.06 : 1e-3), `${what}: ${s.toFixed(2)} along is ${here.q}, and a round nearer ${there.q}`);
+      if (d.colorSym) { inked++; assert.deepEqual([...here.colorPerm], [...there.colorPerm], `${what}: its inks ${k} rounds on`); }
+    }
+  });
+  assert.ok(n > 700 && far > 250 && inked > 300, `${n} pixels, ${far} of them in another round, ${inked} with inks to compare`);
+});
+
+test('it asks for no more texels than the window of the whole pane had, and out in the funnels they are half as tall as they were', () => {
+  for (const sig of TUBES) for (const [size, dpr] of [[LAPTOP, 2], [TABLET, 2], [PHONE, 2.625]]) for (const len of [0.8, 2.4, 5, 7]) {
+    const { d, P } = pieceOf(sig, len, null), G = strip(size, 1, 0), round = windowRound(d, P.M, G), what = `${sig} at a Length of ${len}, ${size.join(' by ')}`;
+    const was = winResAtOne(G, G.W, G.H, 0.9, dpr), now = winResAtOne(G, G.W, G.H, 0.9, dpr, round);
+    assert.ok(now <= was && now > 256, `${what}: ${now} texels a side, and it had ${was}`);
+    if (len !== 2.4) continue;
+    const worst = [planOf(G), planOf(G, round)].map((plan, i) => {
+      const win = freshWindow(plan.winMode, plan.winHalf, true, [was, now][i], 4096);
+      return computeViewportPptGrid(d, 'geodesic', { W: G.W, H: G.H, zoom: 1, G, dpr, dyeRes: 1024, M: P.M, maxFoldSteps: 24, hypChild: { active: true, blendWeight: 1, halfR: plan.wantHalfR, dyeRes: Math.max(win.dyeW, win.dyeH), mode: plan.winMode, invC: plan.Cinv, center: plan.winCenter, feather: plan.feather, round: plan.round || 0, ...win } }).worstPpt;
+    });
+    assert.ok(worst[1] < 0.65 * worst[0], `${what}: ${worst[1].toFixed(2)} px to a texel at the worst, and it had ${worst[0].toFixed(2)}`);
+  }
+});
