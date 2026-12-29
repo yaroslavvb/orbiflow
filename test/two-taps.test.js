@@ -9,9 +9,11 @@ import { RADIAL_CHARTS } from '../src/radial-chart.js';
 import { SPHERE_CENTRO_CHARTS, SPHERE_NONCENTRO_CHARTS } from '../src/sphere-chart.js';
 import { EUCLID_FRIEZE_CHARTS, EUCLID_ROSETTE_CHARTS, EUCLID_WALLPAPER_CHARTS } from '../src/euclid-chart.js';
 import { DEEP_ENTER_LOG_Z } from '../src/hyp-deep-zoom.js';
-import { createApproach, createTaps, GIVES, NEARER, WAY_MS } from '../src/two-taps.js';
+import { createApproach, createTaps, GIVES, NEARER, TWICE_SAYS, WAY_MS } from '../src/two-taps.js';
 import { apply, inv } from '../src/hyp.js';
+import { createFluidUi } from '../src/fluid-ui.js';
 import { createPageCuts } from '../src/page-cuts.js';
+import { PRINTS } from '../src/print-kinds.js';
 import { along, apart, clock, line, patternUnder } from './_pattern-hand.js';
 import { openSheet, reader, twoFingers } from './_open-hand-helpers.js';
 
@@ -257,6 +259,20 @@ test('a flick that runs on is stopped by the first tap as ever, and the two of t
   }
 });
 
+test('a hand that takes hold of the picture while it still comes nearer has the place under it, and keeps that', () => {
+  const said = [];
+  for (const [sig, chart] of [['*642', 'disc'], ['*642', 'klein'], ['3333', 'band'], ['442', 'plane'], ['442', 'inverted'], ['2222', 'riemann'], ['*532', 'globe'], ['332', 'stereo']]) for (const type of HANDS) for (const after of [1, 6, 12]) {
+    const S = patternUnder(sig, { chart }), at = [680, 330], from = [520, 450], name = `${sig} on ${chart}, ${type}, ${after} pictures after them`; twice(S, at, { type }); S.frames(after);
+    S.say('pointerdown', 1, from, { pointerType: type }); const P = held(S, from); let most = 0; S.frames(); most = Math.max(most, apart(P(), from));
+    const to = (i) => [from[0] + 5 * i, from[1] - 3 * i]; for (let i = 1; i <= 14; i++) { S.say('pointermove', 1, to(i), { pointerType: type }); S.frames(); }
+    S.frames(30); const off = apart(P(), to(14)); S.say('pointerup', 1, to(14), { pointerType: type });
+    // (a ball is turned by the way of the hand and zoomed about it in turns, and by its curve a px or two of that are left)
+    if (!(most < 0.05 && off < (S.m.kind === 'S' || chart === 'riemann' || chart === 'inverted' ? 4 : 0.5))) said.push(`${name}: ${most.toFixed(2)} px aside as it stands there, ${off.toFixed(2)} px after its way`);
+    if (chart !== 'ring' && !(Math.abs(zoomOf(S) - 2) < 1e-9)) said.push(`${name}: ${zoomOf(S)} times`);
+  }
+  assert.deepEqual(said, []);
+});
+
 test('Play goes on through it, about the middle of the picture, as under a wheel and a pinch', () => {
   for (const [sig, chart] of [['*642', 'disc'], ['*642', 'klein'], ['3333', 'band'], ['2222', 'plane'], ['2222', 'riemann'], ['*532', 'globe']]) for (const type of HANDS) {
     const S = patternUnder(sig, { chart, plays: true }), { play } = S.parts; play.goOn(true); S.frames(60); const q = play.getPlay(), z = zoomOf(S), was = q.done, mid = [S.disc.cx(), S.disc.cy()];
@@ -266,23 +282,54 @@ test('Play goes on through it, about the middle of the picture, as under a wheel
   }
 });
 
-test('a mark that is tapped twice turns the pattern once about it, all the way, while that comes nearer: no turn is left in the middle, however often it is tapped', () => {
-  // (the second tap began another turn from where the first had come to, and the pattern stood turned by the part between them)
+test('a mark that is tapped twice is brought nearer and turns nothing: what the first tap has begun goes back. However often it is tapped, no turn is left in the middle', () => {
+  // (the second tap began another turn from where the first had come to, and the pattern stood turned by the part between them. Gone on with, one turn took four times as long as the zoom, and under the prints that show their marks a
+  // third of the picture lies on one)
   for (const [sig, chart] of [['2222', 'plane'], ['442', 'plane'], ['*532', 'globe'], ['*532', 'stereo'], ['*642', 'disc'], ['*642', 'klein'], ['3333', 'uhp'], ['3333', 'band'], ['2222', 'riemann']]) for (const taps of [1, 2, 3, 4, 6]) {
     const at = [690, 350], S = patternUnder(sig, { chart, plays: true, playable: (S) => ({ kind: 'turn', p: S.mark(), total: Math.PI, swing: 0.5 }) }); S.page.view.zoomAxis = null;
     // (the mark is a place of the pattern: where that stands now)
     const M = held(S, at); S.mark = () => { const q = S.disc.toPoint(...M()); return S.m.kind === 'E' ? q.z.slice(0, 2) : q.p.slice(); };
-    const E = held(S, [at[0] + 3, at[1]]), z = logOf(S), finger = [at[0] + 6, at[1] + 5];
+    const E = held(S, [at[0] + 3, at[1]]), z = logOf(S), finger = [at[0] + 6, at[1] + 5], F = held(S, finger);
     for (let i = 0; i < taps; i++) { tap(S, finger, { rest: 90 }); S.frames(1 + (i % 2)); }
     assert.ok(S.parts.play.getPlay(), `${sig} on ${chart}: it turns`); S.frames(300); assert.equal(S.parts.play.getPlay(), null);
-    const m = M(), e = E(), turned = Math.atan2(m[1] - e[1], e[0] - m[0]), begun = Math.ceil(taps / 2), want = begun % 2 ? Math.PI : 0, off = Math.abs(Math.atan2(Math.sin(turned - want), Math.cos(turned - want)));
+    const m = M(), e = E(), turned = Math.atan2(m[1] - e[1], e[0] - m[0]), begun = taps % 2, want = begun * Math.PI, off = Math.abs(Math.atan2(Math.sin(turned - want), Math.cos(turned - want)));
     // (the angle is read over some px of a chart that bends lines)
     assert.ok(off < 0.05, `${sig} on ${chart}, ${taps} taps: ${begun} half turns, and it stands ${((off * 180) / Math.PI).toFixed(1)} degrees beside that`);
+    // (and the place that was tapped is under the finger again. A ball is turned to keep it there, step by step, and by its curve there is a px left of that)
+    if (!begun && S.m.kind !== 'S') assert.ok(apart(F(), finger) < 0.1, `${sig} on ${chart}, ${taps} taps: the place under the finger stands ${apart(F(), finger).toFixed(2)} px aside`);
+    else if (!begun) assert.ok(apart(F(), finger) < 0.05 * 2 ** Math.floor(taps / 2) * apart(at, finger) * taps, `${sig} on ${chart}, ${taps} taps: ${apart(F(), finger).toFixed(2)} px aside`);
     // (the plane ends at 8 times, softly)
     if (chart !== 'uhp' && taps < 6) assert.ok(Math.abs(logOf(S) - z - Math.floor(taps / 2) * Math.LN2) < 1e-6, `${sig} on ${chart}, ${taps} taps: nearer by ${logOf(S) - z}`);
     // (and the mark goes from the hand as the zoom has it, on a ball less, and no farther)
     const far = apart(m, finger) / apart(at, finger), most = 2 ** Math.floor(taps / 2); if (taps < 6) assert.ok(far > 0.5 * most && far < 1.3 * most, `${sig} on ${chart}, ${taps} taps: the mark is ${far.toFixed(2)} times as far from the finger, for ${most}`);
   }
+});
+
+test('the way back of a tapped turn is soft: it slows down, turns round and rests with no leap, from a fifth of the turn at the most, and is over with the zoom', () => {
+  for (const [sig, chart] of [['2222', 'plane'], ['*532', 'globe'], ['*642', 'disc']]) for (const rest of [60, 110, 200]) {
+    const at = [690, 350], S = patternUnder(sig, { chart, plays: true, playable: (S) => ({ kind: 'turn', p: S.mark(), total: Math.PI, swing: 0.5 }) }), M = held(S, at); S.mark = () => { const q = S.disc.toPoint(...M()); return S.m.kind === 'E' ? q.z.slice(0, 2) : q.p.slice(); };
+    const done = [0], went = () => { S.frames(); const q = S.parts.play.getPlay(); done.push(q ? q.done : 0); return q; };
+    S.say('pointerdown', 1, at); wait(50); S.say('pointerup', 1, at); for (let i = 0; i < Math.round(rest / FRAME); i++) went(); S.say('pointerdown', 1, at); for (let i = 0; i < 3; i++) went(); S.say('pointerup', 1, at); const begun = done.length; let n = 0; while (went()) n++;
+    const steps = done.slice(1).map((v, i) => v - done[i]), turns = steps.slice(1).map((v, i) => Math.abs(v - steps[i])), name = `${sig} on ${chart}, ${rest} ms between them`;
+    assert.ok(n <= 20 && Math.max(...done) < 0.2 * Math.PI && Math.abs(done.at(-1)) < 1e-9, `${name}: it is over ${n} pictures after the second, and went as far as ${((Math.max(...done) * 180) / Math.PI).toFixed(1)} degrees`);
+    // (from one picture to the next its pace changes by no more than a turn's own does as it sets out and lands, and a third)
+    assert.ok(Math.max(...turns) < 0.03, `${name}: ${steps.slice(begun - 3).map((s) => ((s * 180) / Math.PI).toFixed(2)).join(' ')} degrees a picture`);
+  }
+  // (a mark whose turn is under way: two taps on it take back their own, and that one goes on to its end)
+  const at = [690, 350], S = patternUnder('2222', { chart: 'plane', plays: true, playable: (S) => ({ kind: 'turn', p: S.mark(), total: Math.PI, swing: 0.5 }) }), M = S.hold(at), E = S.hold([at[0] + 30, at[1]]); S.mark = () => S.disc.toPoint(...M()).z.slice(0, 2);
+  tap(S, at); S.frames(27); tap(S, at); S.frames(3); tap(S, at); S.frames(200); const m = M(), e = E(), turned = Math.atan2(m[1] - e[1], e[0] - m[0]);
+  assert.ok(Math.abs(Math.abs(turned) - Math.PI) < 1e-6 && Math.abs(zoomOf(S) - 2) < 1e-9, `one half turn in all, and it stands at ${((turned * 180) / Math.PI).toFixed(1)} degrees, ${zoomOf(S)} times`);
+});
+
+test('a reader of the screen hears of it under every print, but where a drag draws and two taps are two dabs', () => {
+  const said = (printKind, mode, { isWaves = false, has = true } = {}) => {
+    let words = ''; const isEngine = ['jets', 'fluid'].includes(printKind), isClocks = printKind === 'clocks';
+    createFluidUi({ deps: { getPrintKind: () => printKind, stage2: null, fluidBarEl: null, canvas: { setAttribute: (_, v) => { words = v; } } }, loop: { fluidDomain: has ? {} : null, jetsMode: mode, clocksMode: mode, fluidMode: mode }, ask: { inkMode: () => mode, isWaves: () => isWaves, pencilHere: () => !isWaves, isFluidPrint: () => isEngine, isClocksOverlay: () => isClocks && !isWaves, usesFluidLayer: () => isEngine || isClocks } }).sync();
+    return words.includes(TWICE_SAYS);
+  };
+  // (the Fluid's own way, to draw, stands while any other print is on)
+  for (const kind of PRINTS) { const paints = ['jets', 'fluid', 'clocks'].includes(kind); assert.deepEqual([said(kind, 'pan'), said(kind, 'draw')], kind === 'draw' ? [false, false] : [true, !paints], kind); }
+  assert.ok(said('jets', 'draw', { isWaves: true }), 'the Ripples take no ink');
 });
 
 test('on what Unfold has laid open it is the same: the place stays under the hand, and nothing is taken back', () => {

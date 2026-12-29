@@ -408,19 +408,20 @@ export function attachPatternGestures(
   /** A mouse has the picture go from one place to another: played out by stepHardDrag. */
   const dragBy = (step) => { pend = step; dragFresh = true; dragMissed = 0; onMotion(); };
   const flush = () => { if (!pend) { resetHardDrag(); return false; } const p = pend; pend = null; resetHardDrag(); wayEnds(); onPan(p.from, p.to); return true; };
-  // On another stage (disc.js, seenAs) the picture grows, or goes, by itself while a mouse holds it, as the copies of an open tile come. So what the mouse has still to go is kept there in px of the pane, `px`,
-  // and told in the picture as it is now: told in the one before, a mouse that hardly moved took the plane along with it, up to 10 px a picture.
+  // On another stage (disc.js, seenAs) the picture grows, or goes, by itself while a mouse holds it, as the copies of an open tile come; and so it does anywhere for as long as two taps bring it nearer. So what the mouse has still to go is
+  // kept there in px of the pane, `px`, and told in the picture as it is now: told in the one before, a mouse that hardly moved took the plane along with it, up to 10 px a picture.
+  const growsAlone = () => isElsewhere() || zTap.isOn();
   const placeNow = ([x, y]) => { const at = D.toPoint(x, y); return at && coordAt(at, x, y); };
   const retell = (way = pend) => {
-    if (!way?.px || !isElsewhere()) return;
+    if (!way?.px || !growsAlone()) return;
     const from = placeNow(way.px[0]), to = placeNow(way.px[1]);
     if (from && to) Object.assign(way, { from, to: D.lockY ? [to[0], from[1]] : to });
   };
   /** The picture goes a part f of the way that a mouse has it go (pend, or what was left of that as it let go). */
   const makePart = (way, f) => {
     const { from } = way, mid = way.from = lerpCoord(from, way.to, f);
-    // (in Klein's disc a part of the way is not that part of its px)
-    if (way.px) { const [a, b] = way.px; way.px = [(D.kind === 'H' && D.toScreen(fromDisc(...mid))) || a.map((v, i) => v + f * (b[i] - v)), b]; }
+    // (in Klein's disc a part of the way is not that part of its px. A half-plane and the band are told by px of their own)
+    if (way.px) { const [a, b] = way.px; way.px = [(D.kind === 'H' && !straightRim(D.chart) && D.toScreen(fromDisc(...mid))) || a.map((v, i) => v + f * (b[i] - v)), b]; }
     wayEnds();
     onPan(from, mid, false, false, 'drag');
   };
@@ -618,8 +619,8 @@ export function attachPatternGestures(
       return;
     }
     const [x, y] = local(ev), at = D.toPoint(x, y), now = at ? { z: coordAt(at, x, y), p: at.p, x, y } : null, t = performance.now();
-    // (the picture is another stage's, and grows there, or goes, by itself: the pointer's last px is another place of it by now, and what a mouse held slips under it as under a finger, and does not leap back)
-    const here = !!last && isElsewhere();
+    // (the picture grows, or goes, by itself: the pointer's last px is another place of it by now, and what a mouse held slips under it as under a finger, and does not leap back)
+    const here = !!last && growsAlone();
     if (here) { last.z = placeNow([last.x, last.y]) ?? last.z; retell(); }
     // (the moves of one frame are made as one, in D.step: a pointer that exits/re-enters across a chart rim
     // clips symmetrically to the boundary so round trips keep 0 px slip, while starting outside does not jump)
@@ -1802,6 +1803,9 @@ export function attachPatternGestures(
       const m = zRem * a; zRem -= m; zLead += m;
       const s = zLead * a; zLead -= s; step += s;
     }
+    // (a hand that comes down on the way nearer after two taps holds its own place, and the rest of the way is about that, wherever the picture has brought it by now. It was about the tapped one: what a finger took hold of a tenth of a second
+    // after them went 110 px from it)
+    if (zTap.isOn() && handNow()) { const { x, y } = D.hand(); zAnchor = pend?.px?.[0] ?? [x, y]; }
     step = zNotch.play(dt, step) + zTap.step(dt);
     const moreMouse = zNotch.on() || zTap.isOn();
     if (!moreMouse && zPrevLog > 0) {

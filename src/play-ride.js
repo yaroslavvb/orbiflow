@@ -109,6 +109,7 @@ export const newTurn = (hit, m, dur) => ({
   p: hit.p,
   X: hit.X,
   total: hit.total,
+  left: hit.left || 0,                     // (what of that is another turn's about the same mark, which was under way as this one was tapped)
   done: 0,
   ms: 0,
   dur,

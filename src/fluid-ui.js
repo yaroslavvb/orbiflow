@@ -56,7 +56,9 @@ export function createFluidUi({ deps, loop, ask }) {
       b.title = `${says} Tap to ${curMode === 'draw' ? 'slide the picture instead' : 'paint with it instead'}.`;
       b.setAttribute('aria-label', `${says} Press to ${curMode === 'draw' ? 'slide the picture instead' : 'paint with it instead'}.`);
     }
-    if (canvas) canvas.setAttribute('aria-label', `${patternLabel({ printKind, isFluid, isClocks, isJets, isWaves: isWaves() }, loop)} ${PLACE_SAYS}${curMode === 'draw' || printKind === 'draw' ? '' : ` ${TWICE_SAYS}`}`);
+    // (where a drag draws two taps are two dabs. The Fluid's own way, to draw, stands under every print that has no fluid)
+    const draws = printKind === 'draw' || ((isFluid || isClocks) && !isWaves() && curMode === 'draw');
+    if (canvas) canvas.setAttribute('aria-label', `${patternLabel({ printKind, isFluid, isClocks, isJets, isWaves: isWaves() }, loop)} ${PLACE_SAYS}${draws ? '' : ` ${TWICE_SAYS}`}`);
     deps.onUiSync?.();
   }
 

@@ -1,7 +1,7 @@
 // play-start.js — Play sets out.
 //
 //   goOn(on, until, speed)    a slide is started, or stopped: along the line of the last stop, the path's, or the page's own
-//   playAt(p, unit)           one turn about the point at p, or once round the cusp there, if there is one to take
+//   playAt(p, unit)           one turn about the point at p, or once round the cusp there, if there is one to take. → was there one?
 
 import { isHalfPlane } from './plan-pattern.js';
 import { PLAY } from './play-numbers.js';
@@ -90,16 +90,16 @@ export function createPlayStart({ deps, state, view, cusps, meters, isOn, canPla
     } else if (sl) sl.recordAction('play');
   }
 
-  /** What is left of the turn that is under way, where that is about the very mark of `hit`: tapped again it is made with the next one, for the pattern would end turned by a part of a turn. */
+  /** What is left of the turn that is under way, or of its way back, where that is about the very mark of `hit`: tapped again it is made with the next one, for the pattern would end turned by a part of a turn. */
   function leftOf(hit) {
     const q = state.play, at = (h) => (h.kind === 'round' ? h.X : h.p);
-    return q && q.kind === hit.kind && !q.back && at(q).every((v, i) => Math.abs(v - at(hit)[i]) < 1e-4 * Math.max(1, Math.abs(v))) ? q.total - q.done : 0;
+    return q && q.kind === hit.kind && at(q).every((v, i) => Math.abs(v - at(hit)[i]) < 1e-4 * Math.max(1, Math.abs(v))) ? (q.back ? q.back.to : q.total) - q.done : 0;
   }
 
   function playAt(p, unit) {
     const found = deps.playable(p, unit);
     if (!found) return false;
-    const hit = { ...found, total: found.total + leftOf(found) };
+    const left = leftOf(found), hit = { ...found, total: found.total + left, left };
     const sl = deps.getSkipLog();
     sl?.recordAction('play-gen');
     sl?.recordPlayControl?.();

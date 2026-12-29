@@ -16,8 +16,14 @@ export function createPageDisc({ page, parts, dom: { $ } }) {
     onShadersReady: () => { parts.fluid?.setOverlayDirty(true); if (parts.loop) { parts.loop.draw2In.warmedKey = ''; parts.loop.torusPrint.painterCame(); } page.pane.dirty2 = true; request(); },
     onAway: () => { parts.fluid?.setOverlayDirty(true); page.pane.dirty2 = true; request(); },
     // (at the end of Unfold a tap starts no Play: the figure's tab has no key that would stop it)
-    // (→ what takes the choice back: two taps on one place are a zoom, and choose nothing. A turn about a mark, which the first of the two begins, goes on to its end)
-    onTap: (p, unit) => { if (parts.openHand.has()) return null; if (!page.layout.decomposing) { if (!page.hand.goCaught) parts.play.playAt(p, unit); return null; } const hit = parts.pick.hitAt(p, unit); return parts.cuts.choose(hit ? parts.cuts.promote(hit) : null); },
+    // (→ what takes back what the tap has done: two taps on one place are a zoom, and choose nothing and turn nothing)
+    onTap: (p, unit) => {
+      if (parts.openHand.has()) return null;
+      if (page.layout.decomposing) { const hit = parts.pick.hitAt(p, unit); return parts.cuts.choose(hit ? parts.cuts.promote(hit) : null); }
+      if (page.hand.goCaught || !parts.play.playAt(p, unit)) return null;
+      const turn = parts.play.getPlay();
+      return () => parts.play.takeBack(turn);
+    },
     onPan: (from, to, batch = false, anew = false, source = 'drag') => {
       parts.meters.getSkipLog()?.recordAction(source);
       page.hand.glide = null; parts.play.handOnPlay(); parts.cuts.unslide();
