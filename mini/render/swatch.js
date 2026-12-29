@@ -5,10 +5,10 @@
 // of what is there, and around the farthest point all is even.
 import { times } from '../math.js';
 
-// The size of a swatch, and the lens for its picture. It has two dozen texels to the inradius of a cell or more,
-// but not where many inks and clocks make a repeat long. Sides that halve to the end keep the mean of all.
+// The lens and the size of a swatch, which has two dozen texels or more to the inradius of a cell. Many inks
+// and clocks make a repeat long, so no side has more than 1024. Sides that halve to the end keep the mean.
 export function layout(repeat, inradius) {
-  const [width, height] = repeat.map((d) => 2 ** Math.min(11, Math.ceil(Math.log2((24 * d) / inradius))));
+  const [width, height] = repeat.map((d) => 2 ** Math.min(10, Math.ceil(Math.log2((24 * d) / inradius))));
   const fine = height / repeat[1]; // texels to a unit
   return { width, height, size: times(fine, repeat), lens: [0, height, fine] };
 }

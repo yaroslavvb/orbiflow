@@ -195,7 +195,8 @@ await probe(async (open) => {
     await compare({ ...view, print: 'pebbles', around: 4 }, pebblesOf);
 
   // Around the farthest point of a plane on Riemann's ball many cells lie in a pixel. There every print is
-  // even, in the mean light of what is farther out.
+  // even, in the mean light of what is farther out. Where many inks and clocks make a repeat long its swatch is
+  // coarse, and thin ink a little darker.
   const lightOf = (color) => color.map((v) => (v < 11 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4));
   const half = [1, 0, 0, 0, -1, 0, 0, 0, -1];
   const turn = ([patch, count]) => (mini.change(patch), draw(count).pose);
@@ -219,7 +220,8 @@ await probe(async (open) => {
       const uneven = Math.max(...spot.map((color) => off(color, spot[0])));
       assert.ok(uneven < 6, `${where} is ${uneven} levels uneven`);
       const [here, there] = [spot, await ring(0.2, 0.7)].map((colors) => mean(colors.map(lightOf)));
-      assert.ok(off(here, there) < 0.1 * Math.max(...there), `${where} has the light ${here}, and ${there} farther out`);
+      const most = (tc ? 0.2 : 0.1) * Math.max(...there);
+      assert.ok(off(here, there) < most, `${where} has the light ${here}, and ${there} farther out`);
     }
 
   // The mark of a point is light with a dark line around it over every print, on a phone too.

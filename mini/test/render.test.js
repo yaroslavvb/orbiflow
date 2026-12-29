@@ -90,8 +90,8 @@ test('where copies get as small as you like a picture has a swatch, which keeps 
     const { width, height, size, lens } = layout(repeat, inradius);
     // Its sides halve to one, and a picture of it shows one repeat of the plane from corner to corner.
     for (const side of [width, height]) assert.equal(2 ** Math.round(Math.log2(side)), side);
-    const fine = [width, height].every((n, i) => n === 2048 || n * inradius >= 24 * repeat[i]);
-    assert.ok(fine && Math.max(width, height) <= 2048, `${width} ${height}`);
+    const fine = [width, height].every((n, i) => n === 1024 || n * inradius >= 24 * repeat[i]);
+    assert.ok(fine && Math.max(width, height) <= 1024, `${width} ${height}`);
     close(times(1 / lens[2], size), repeat);
   }
 });
