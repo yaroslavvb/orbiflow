@@ -45,7 +45,7 @@ import { createClocksPaint, kindsAt } from './clocks-paint.js';
 import { nearestScroll, nearestOnBall } from './clocks-nearest.js';
 import { createFrontExposure } from './clocks-exposure.js';
 import { clockMesh, drawClockMesh, warmClockMesh, CLOCK_DOT_BATCH } from './clocks-mesh-gl.js';
-import { isRingOrder } from './marks.js';
+import { isRingOrder, lineRoom } from './marks.js';
 import { createClocksShutter } from './clocks-shutter-gl.js';
 import { createBallPainter } from './clocks-ball-gl.js';
 import { canFold, createFoldStage, drawFold, foldPainter, foldPicture } from './clocks-fold-gl.js';
@@ -285,7 +285,7 @@ export function createClocksView(deps) {
     if (!G || !canFold(set, G)) return null;
     const t = still ? CLOCK_PERIOD / 2 : time(), dark = isDark(), most = set.r * (G.originScale || G.Rpx);
     const expo = clocksExposure(size.W, size.H, most), cls = kindsAt(set, still, t, false, expo);
-    const pic = foldPicture({ set, G, T: at.F.toPieceM, W: size.W, H: size.H, dark, bg: groundRgb(dark), still, cls, expo, closed: at.closed, mirrors: mirrorsHere, finer: at.disc.finer });
+    const pic = foldPicture({ set, G, T: at.F.toPieceM, W: size.W, H: size.H, dark, bg: groundRgb(dark), still, cls, expo, closed: at.closed, mirrors: mirrorsHere, lineRoom: lineRoom(deps.getModel()), finer: at.disc.finer });
     return pic && { pic, cls, t, t1 };
   }
   /** The frame that was drawn from it is the last one. `lent`: into the pane's own shutter. */

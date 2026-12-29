@@ -5,6 +5,7 @@ import { EUCLID_WALLPAPERS } from '../src/euclid-rosette.js';
 import { makeModel, featuresOf } from '../src/model.js';
 import { modelOfEuclid } from '../src/euclid-model.js';
 import { fixedEuclidFigures } from '../src/commas.js';
+import { markRimInk } from '../src/marks.js';
 import { scene } from '../src/pattern.js';
 import { createEuclidDrawer } from '../src/euclid-draw.js';
 import { lineCurve, traceCurve, flatCopies } from '../src/tc-copies.js';
@@ -167,9 +168,9 @@ test('far in on the ball the canvas\'s painter lays each line where it is, and n
       const tl = Math.hypot(l0.t[0], l0.t[1]), u = [l0.t[0] / tl, l0.t[1] / tl], along = (0.8 * far - l0.p[0]) * u[0] + (0.6 * far - l0.p[1]) * u[1], at = projectEuclid(one, [l0.p[0] + along * u[0], l0.p[1] + along * u[1], 1]);
       const G = euclidChartGeom('riemann', W, H, { ...opts, panX: W / 2 - at[0], panY: H / 2 - at[1] }), sc = listed(G), lines = linesOf(sc), byF = feats.map((_, i) => sc.cones.filter((c) => c.f === i)), stats = { round: 0, plain: 0, sizes: [] };
       const draw = (more) => { const ctx = makeFakeCtx(); drawE(ctx, { euclidGeom: G, W, H, cx: G.cx, cy: G.cy, Rpx: G.Rpx, scaleE: G.scaleE, zoom, dark: true, ground: '#111', edge: '#000', ink: '#e8e8ed', colors: feats.map(() => '#56B4E9'), n, orders: feats.map(() => 0), byF, names: [], scene: sc, ...more }); return ctx.ops; };
-      // -- the marks over a fluid
+      // -- the lines over a fluid (and not the ones round the points' marks)
       const laid = [];
-      for (const { ops } of draw({ isFluid: true }).filter((e) => e.kind === 'S')) for (let i = 1; i < ops.length; i++) if (ops[i][0] === 'L') laid.push([ops[i - 1][1], ops[i - 1][2], ops[i][1], ops[i][2]]);
+      for (const { ops } of draw({ isFluid: true }).filter((e) => e.kind === 'S' && e.style !== markRimInk(true))) for (let i = 1; i < ops.length; i++) if (ops[i][0] === 'L') laid.push([ops[i - 1][1], ops[i - 1][2], ops[i][1], ops[i][2]]);
       const beside = laid.filter(([x0, y0, x1, y1]) => Math.max(x0, x1) < -slack || Math.min(x0, x1) > W + slack || Math.max(y0, y1) < -slack || Math.min(y0, y1) > H + slack).length;
       let worst = 0, mid = Infinity;
       laid.forEach(([x0, y0, x1, y1], i) => {

@@ -203,7 +203,8 @@ const drawing = (type = 'mouse') => [
 ];
 const flow = () => [
   mark('flow'), ...run('o.setPrint("jets")', 10), ...run('o.fluid.viscosity(0.4)', 4), ...hold('#print-pick'),
-  ...range('#visc-range', [0.2, 0.6]), ...range('#wells-range', [0.4, 0.8]), ...click('#jet-style-toggle', 0, 4),
+  ...range('#nozzle-range', [0.6, 0.1]), ...range('#visc-range', [0.2, 0.6]), ...range('#wells-range', [0.4, 0.8]),
+  ...click('#jet-style-toggle', 0, 4),
   ...['curl', 'speed', 'kick', 'trail'].flatMap((name) => range(`#jet-${name}`, [0.3, 0.7])),
   ...click('#jet-fresh', 0, 4), ...click('#jet-style-kick', 0, 6), ...click('#jet-style-reset', 0, 6),
   ...key('Escape', 4), ...run('o.setJetsLook("ink")', 6), ...run('return o.jetStyle({ curl: 0.3 })', 4),
@@ -255,7 +256,8 @@ const NAMES = `const out = [], met = new Set(), look = (x, at, deep) => {
 /** Its calls, each once, right and wrong: what it answers is a line. */
 const CALLS = `perf.summary(3)|perf.config()|perf.stages()|perf.tier()|perf.tier("auto")|flags.defs()|knobs.defs()
   |knobs.setOne("gl3.meshLod", "low")|knobs.force({ "gl3.meshLod": "high" })|knobs.clearForced()|loop.stages()
-  |loop.request("me")|fluid.viscosity()|fluid.viscosity(NaN)|fluid.multiscale()|fluid.multiscale(false)
+  |loop.request("me")|fluid.nozzle()|fluid.nozzle(0.2)|fluid.nozzle(null)
+  |fluid.viscosity()|fluid.viscosity(NaN)|fluid.multiscale()|fluid.multiscale(false)
   |fluid.multiscale(null)|fluid.hold()|fluid.hold(0.5)|fluid.hold(null)|jetStyle()|jetWells()|waveInks()|domainGL()
   |geoWorker()|lodStill(0.5, 1)|lodStill()|kagome()|kagomePile()|kagomeStatus()|weaveParts()|about.go("cost")|about.token()
   |about.close()|famous.where()|famous.step(1)|famous.go("wallpaper")|famous.back()|famous.tree()|famous.close()|zip.open(1)
@@ -311,7 +313,7 @@ const READ = `#k=2223&print=chain&at=a|#k=333&at=f0&print=commas|#k=532&at=f1|#k
   |#k=3333&tc=c2.0.0.1_t2.0.0.1&print=clocks&time=1.5&paused=1|#k=237&f=famous&book=1|#k=*532&coat=jets&tab=surface&sv=1
   |#k=3333&info=cost&tab=surface|#k=iii&z=8&dr=0.3&da=1&chart=uhp|?theme=light&debug=1#k=f22&print=pants&pc=2
   |?opt=slider.worker:0,pen.ink:0#k=33333&dec=1|#k=x&print=waves&inks=kind&visc=0.2|#k=2*22&print=draw|#k=*i&print=scrolls
-  |#k=7.&print=jets&wells=5&jets=ink`.split(/\s*\|/);
+  |#k=7.&print=jets&wells=5&jets=ink&nozzle=0.2`.split(/\s*\|/);
 const readAndReturn = () => [
   ...drag(0.05, 0.05, 4), ...run('return o.state()', 6), { act: 'keep' }, { act: 'address', hash: 'k=333' }, ...rest(8),
   { act: 'back' }, ...rest(12), ...click('#reset2', 0, 8),

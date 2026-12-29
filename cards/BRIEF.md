@@ -157,6 +157,24 @@ check them. `tag`: at most 40 characters, what they were and where, lower case e
 "sculptor and mathematician", "crystallographer, St Petersburg". If a seed entry is wrong, correct it in your file
 under the same id and note it in the checks file.
 
+### The models (since 28 Dec 2026)
+
+His ask that day: "maybe the information card should also include this extra information. I want to find interesting
+homeomorphic examples of surfaces which are famous or have literature covering it." Under a surface's own story its card has a
+gallery: every other drawing that the Surface has of it (`src/surface-views.js`), each a small picture with its name, and under
+a press its story. One story serves every card that the drawing stands on, so it is told of the shape and not of the surface.
+They stand in `cards/models-*.json`, by the drawing's id:
+
+```json
+{ "models": { "costa": { "y": 1984, "when": "…", "who": ["hoffman", "costa"], "text": "…", "sources": [{ "t": "…", "u": "https://…" }] } }, "people": {} }
+```
+
+- `text`: 180 to 320 characters, two to four sentences: who made it, when and why; what one sees in it, or why it is this
+  surface at all; the human or surprising detail that a source gives. The year stands before it already, and the name above it.
+- `y`: a whole number, or left out where nothing has a year. `when`: only where a number will not do, at most 16 characters.
+- `who`: at most four people. `sources`: one to three pages that a reader can open, the best first.
+- Where a drawing is a cover, the card says of how many copies of the surface it is made. The story need not.
+
 ### The kinds and the two accounts
 
 If your assignment lists `kind-…` cards (or `pants`, `orbifold`), write them in the same shape, with `"family": null`:

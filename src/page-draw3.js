@@ -12,7 +12,7 @@ import { cross3, dot3, norm3 } from './gl-math.js';
 const NOOP_GPU = () => {};
 
 export function createPageDraw3({
-  page, stage, still, RGB, spans, ensureLayoutFresh, viewOf, cutNo, getDrawing, shown3, touch, landed = () => {}, pageFidelity,
+  page, stage, still, RGB, spans, ensureLayoutFresh, viewOf, cutNo, getDrawing, isDrawingComing = () => false, shown3, touch, landed = () => {}, pageFidelity,
 }) {
   const { spanGl3Pose } = spans;
   const spanGl3Draw = perf.registerStage('gl3.draw');
@@ -87,8 +87,8 @@ export function createPageDraw3({
     if (!page.view.m || !shown3()) return;
     // (under Unfold's opaque sheet the figure is not worked out anew, and waits, stale, until it is seen again; the
     // stage has its turn all the same, for the eye: a hand on the sheet turns the stage's camera. So too while the next
-    // surface's figure is being made: the stage has the one before; where that was never drawn, the canvas keeps its picture)
-    const coming = page.print.torusMode === 'coming', veiled3 = !!page.figure.guestOpaque3 || coming;
+    // surface's figure is being made, or another drawing of this one: the stage has the one before; where that was never drawn, the canvas keeps its picture)
+    const coming = page.print.torusMode === 'coming' || isDrawingComing(), veiled3 = !!page.figure.guestOpaque3 || coming;
     // (whether this turn made a picture is the stage's to say, and it says so of each one that it draws: page-stage.js, onChange.
     // Until Wed 23 Dec 2026 every turn was told as one here. Under a hand that holds the figure still nothing is drawn, and the look
     // that the meter then took found the canvas empty, for its last picture had gone to the screen, where it still stood)

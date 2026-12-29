@@ -415,6 +415,7 @@ Offsets in time have a sheet of the fluid's pictures each where their copies do 
 - **Time turned round** where two copies are too large: 39 of 187 settings with one generator turned (`ooo`, `oooo`, seven handles; `oii`, `oiii`, `o∗∞`, `ffff`, `oof`, `off`). The film that holds the last period (`src/fluid-turn-gl.js`) is one of a single grid, and would have to be cut in squares as the fluid's pictures are, with the hand-over between the two directions told by the sheet. `canHaveSheets` (`src/tc-inks.js`) is where it is let in.
 - **Colors and offsets at the end of a Length** on eight surfaces with a cusp or a funnel (`oof`, `oiii`, `333∗∞`, `off`, `∞∞∞∞`, `o∞∞`, `o∗∞`, `ffff`): 95 of 2,141 settings in colors, 87 of 1,174 in time. There a cusp needs a grid of its own (`cusps` of the domain, which `carried` leaves empty), whose turn round the cusp carries colors and sheets as a wall does.
 - **"Any permutation"** of four colors and more that is no turn and no flip, where the copies are too large.
+- **Large surfaces in many times are dear.** The pushes of all the sheets are laid 80 images to a pass (`MAX_BATCH_COPIES`, `src/fluid-shaders-splat.js`): 14 passes a step on `oooo` in eighths, 27 on seven handles, where a picture takes 19.5 ms at the laptop's size on the mini and 7.1 without the offset. A longer block for pieces with sheets alone would leave every other view as it is.
 - As before: 115 of 821 small typed signatures with two cone points or more beside a mirror with two or more corners at infinity (`23∗∞∞∞`) have a plain piece with a stretch of the rim open: `openKernelPiece` (`src/fluid-domain-kernel.js`) finds such walls and could make the plain piece too.
 
 **Done when** `test/tc-inks.test.js` finds no reversal refused on `ooo`, and `test/tc-cusp.test.js` no offset at either end of a Length.
@@ -567,24 +568,26 @@ that entry's check asks of the scrolls, and no copy comes or goes while the sphe
 ### 30. More drawings of a surface
 
 His words, Sun 13 Dec 2026, 08:44: "the design request on the upper left is to have, additional surface views and then
-keep filling them out." The key and its board are there since Mon 14 Dec (`REQUESTS.md`, "Other drawings of the same
-surface"), with six drawings on five surfaces: `×` (Boy's surface, the Roman surface), `××` (the Klein bottle), `o`,
-`o∗∗` and `∗∗×` (the two strange surfaces of *The Symmetries of Things*, pp. 104 and 106). To fill out:
+keep filling them out." And Mon 28 Dec: "add more choices of surfaces ... find other interesting choices for the surfaces in
+the catalog". Since that day every surface of the catalogue has at least one (`REQUESTS.md`, "More choices of
+surfaces"). To go on:
 
-- **Marks on a drawing** for what lies on the surface: a cone point, a corner on a rim, an open end. A drawing is
-  offered on the bare surface alone until then, so `2×`, `o2` and `∗∗2` have the figure only.
-- **More drawings**: the cross-cap for `×`; the figure-8 immersion of the Klein bottle and its picture as two Möbius
-  bands for `××`; a pretzel for `oo` and the three-holed one for `ooo`; Dyck's surface for `×××`; a pair of
-  trousers for the sphere with three mirrors.
-- **A picture of the page's own figure on its tile** as the stage draws it: the tile shows a sign of it (a ball with
-  a mark for each handle, cross-cap and mirror).
+- **The print on a drawing.** A torus that is a coffee mug, or Klein's surface as Ferguson carved it, stands in the figure's
+  plain ink: only the page's own shapes wear the print. A drawing would need its map to the plane, that is, which place of
+  the pattern each of its points shows. For the charts of a round torus that is written down already (`torus-print.js`).
+- **Marks on a drawing** for what lies on the surface: a cone point, a corner on a rim. The paper cone of `4∗2` has both and
+  shows neither.
+- **The famous plaster itself.** Clebsch's cubic as the institutes had it has another plane at infinity than the one drawn: it
+  is a surface with three handles and one end (`oooi`), with all 27 lines in sight.
+- **Close lines in a small picture.** A line on the sheet is never thinner than 1.5 px there, so a close pattern goes dark
+  (Macbeath's surface, the hyperboloid).
+- **Their physics.** The Gömböc could come back to its feet, and the kaleidocycle turn.
 
-To add one: its charts in `src/surface-shapes.js`, a line in `src/surface-views.js`, a name.
-`test/surface-views.test.js` counts its handles, cross-caps and rims on its mesh, and refuses it under a surface it
-is not.
+To add one: its shape in the file of its family (`src/surface-shapes-*.js`), a line and a name in `src/surface-views.js`, its
+story in `cards/models-*.json`. `test/_surface-models.js` counts its handles, cross-caps and rims on its mesh, and refuses it
+under a surface it is not; `src/surface-level.js` makes it from an equation, `surface-solid.js` from flat faces.
 
-**Done when** every surface of the catalogue that has a drawing of its own in the books offers it, with the features
-that lie on it marked.
+**Done when** a drawing wears the print and has the features that lie on the surface marked.
 
 ### 31. Zip it up plays the unfolding's motion wherever the two views make the same thing
 
@@ -1039,12 +1042,11 @@ Met while "Slide it" was read (`REQUESTS.md`, Hub #572), and older than it:
 - **The first picture of the Jets at the very end of Unfold is sharp while all of it still moves**, under a hand and with Play
   alike (`3333`, `xxx`): `measureHypFlow` (`src/fluid-display-hyp-shut.js`) blurs only where it has the camera of the picture before,
   and the pass that paints the open tile leaves it none. Read off the code by the meters' reader, and counted as a ghost by the page.
-- **In a disc that is larger than the pane the wall stands early** (Sun 27 Dec 2026). On the plane a slide on the trackpad goes 476 to 2,800 px before what lies open is held, and by then 1 to 71 % of it is left in sight. In the
-  disc, where the tile is small and its disc is larger than the pane (`∗237`, `∗642`, `23∞` at the flat tile), 70 to 98 % of what was in sight still is when the wall holds it: `∗237` stops after 462 px with 98 %. There the wall
-  knows only the shorter side of the pane (`src/open-wall.js`, `sightOf`), and on the plane it knows both. Done when no tile is held while more than half of it is in the pane.
-- **What is seen of an open ball from within has no finer parts at rest, and the shutter smears it by the way of the near half** (`src/open-picture.js`, `sightOf`; `src/gl3.js`, `exposeSlide`: a pixel has one way, and is not
-  asked which half it shows). Done when a frame of a drag at the rim of a half-open ball is the mean of its way within as it is without.
-- **What stands upright at the stop of a turn with Shift is lit on the Pattern alone** (`src/turn-sign.js` draws on the Pattern's own canvas). On what lies open the turn comes to rest, and nothing says by what.
+- **In the disc each joint of a border's line has a pale pixel**, and in motion a thin dark thread comes from it (`src/open-edges.js`, `full`). On balls and on the plane a line is drawn over itself there; in the disc the lines are pale themselves by the rim, and a pixel drawn twice would be a dot. Done when a still of `∗237` at `unf=0.8` has none at two pixels to one.
+- **With Time + Color some of the inside of an open ball stays a little soft**: 6 to 17 of a hundred of its pixels have more than 1.6 of the screen's to one, for six finer parts are the most (`src/open-picture.js`, `both`).
+- **Some of what lies open is still held with over half of it in the pane**, all of it in the hyperbolic plane on the way to all the copies: 63 of 5,664 slides, `∗∞∞∞` at `unf=0.75` with up to 87 %, `ooo` and `237∞` in Klein's disc at 0.88 with 76 and 77 (`src/open-wall.js`, `HALF`: among some hundred copies each is reckoned as one round piece, and that knows nothing of a cusp's needle). A wider `NEEDLE` is no way: it leaves a ninth of a full disc.
+- **A copy on its way through the inside of an open ball is smeared as if it lay on the globe**, as it always was. It turns over a mirror to its place, and goes below the globe for that (`src/globe-shutter.js`, `goesOn`, takes each place of the screen to be on the globe). In a drag of `∗332` at `unf=0.85` a dark line stands beside its place. Done when a frame of that drag has it where the mean of the sharp pictures has it.
+
 
 And met while the open tile's picture was made as fine as the screen and the curves round (the same day):
 
@@ -1174,12 +1176,12 @@ Found while every moving layer was joined to the one shutter (`REQUESTS.md`, n-1
 
 ### 65. Small ones of 27 December
 
-- **The scissors with another drawing in front.** With the Knotted or the Clifford torus of `o`, Bolza's of `oo`, or any other drawing of the board in front, the scissors cut nothing that one sees, and their key to the board is away. Until 20 Dec 2026 the page's own shape came in front (`33925c10` changed it by the way: `keepPrintOnDec`, `src/page-surface-views.js`). It could again, as it does for Unfold (`foremost`), and the drawing come back once the rims have closed. **To mind:** the stage closes the rims of the shape that it draws, so that one has to stay in front until they have.
 - **The lines of a print are bolder on a flat shape under the scissors.** Voronoi's band on `o` doubles in width as they come and halves as they go. `penOf` (`src/torus-print.js`) holds the lines of the hyperbolic shapes to one width with the scissors on and off, and says nothing for the flat ones (`shape.kappa !== 1`), which read the picture of the small pane as it is.
 - **The number of a cut in a quick turn.** `numbersOn` (`src/body-cut.js`) puts it where the cut is nearest the eye, and the shutter smears it from where it stood in the picture before. Beside the light of sixteen sharp pictures along the same way it stands some 30 px off on `2222`, at 39 px a picture and the phone's size (`tools/check/sphere3d/what-turns-in-space-is-exposed-by-the-pages-one-rule.mjs` has the cut donut in its list, slowly).
 
 - **The Jets, what is left of his note on black surfaces** (`n-1227-150116`): `∗2223`, `∗2323` and `22∗22` are still emptier than `3333` at the far ends of their Lengths; the flare of `ff`, `22f` and `23f` past its second ring of jets; and sparks that are in the air take another jet's tint as one comes in between others (`src/jet-packets.js` numbers them by a jet's place in the list, and `index` would hold).
-- **A pencil's stroke comes round every six seconds** where the colors are shown without the times (`strokePeriod`), and a spark keeps its number for a second as a slider brings another piece (found by the reader of the colors of large pieces).
+- **A spark keeps its number for a second** as a slider brings another piece (found by the reader of the colors of large pieces).
+- **The Pattern stays on 512 cells of ink a side after an Unfold of `oo` in the Jets has been closed**, with the finer window over it, where it had 1024 before, and its streams are soft; a drag or a zoom there and back does not bring it back. Older than the offsets of 28 December.
 - **Dots of the dial that lead to no center.** The dial marks lines that run up to 0.85 units beside the middle, and Play follows one within 0.15, or one from a center to the next like it. 67 of 977 dots with a center in the middle lead straight on and never come back; they go by the pixels.
 - **The glide of `4∗2` is shown twice too long** by Reload's list and by the generator that is lit: `glideNear` (`src/play-way-near.js`) gives a flat glide's `step` as the distance between two of its axes where the surface's group names no glide (`4∗2`, `22∗`), and `glideAt` (`src/play-way-matrix.js`) goes by it. Play's own pace does not any more.
 - **The finer window under Play.** Two seconds in twenty a picture of `∗642` costs half as much again, most of it the window's ink carried on twice at 1536 a side. Carried once, it left ribbed lines in two of fourteen views (Sat 19 Dec). Open: whether a window that is only to be had for two seconds is worth opening under Play at all.
@@ -1229,7 +1231,7 @@ Found on Mon 28 Dec 2026, when 330 built rows were read before they left the lis
 
 **Done when** each is mended, or tried and found right.
 
-### 67. The budgets' hands
+### 69. The budgets' hands
 
 The tool that holds what a picture asks for to a budget (`tools/perf/budget.mjs`, `data/budgets.json`; `REQUESTS.md`, Mon 28 Dec 2026, the board's r9) has some 540 cells of 6,447 that hold something else than their name says, and none of them says so of itself: a hand that moves nothing passes.
 
@@ -1243,7 +1245,7 @@ The tool that holds what a picture asks for to a budget (`tools/perf/budget.mjs`
 
 **Done when** the tool fails on a cell in which nothing moves, no cell of the list does, and the whole list has been counted anew on the live build.
 
-### 68. What the budgets found dear
+### 70. What the budgets found dear
 
 By the first count of all 1,332 views (Mon 28 Dec 2026, `data/budgets.json`), on the mini. The opening view takes 1.5 ms of script and 9 of the card under Play.
 
@@ -1255,6 +1257,21 @@ By the first count of all 1,332 views (Mon 28 Dec 2026, `data/budgets.json`), on
 - **A zoom allots what it may not need**: 690 MB in 24 pictures on Klein's disc in the Jets (`createRectDoubleFbo`, `src/fluid-zoom-runtime.js`), some 280 MB on the balls in the Clocks, the Scrolls and Draw (`layOverlay`, `src/clocks-shutter-gl.js`).
 
 **Done when** no view of Draw takes more than 8 ms of script on the mini, the maps' dashes are under a tenth of their calls, and each of the others is mended or has a line here that says why not.
+
+### 71. Small ones of 28 December
+
+Met while the generators were made larger (`REQUESTS.md`, n-1228-121802), and older than that:
+
+- **By day the foot of the half-plane goes darker as a hand comes down.** The strands' painter (`src/chain-gl-sheets.js`) draws the print of the smallest copies darker than the folding painter: with the marks off, `642` by 25 of a hundred in its worst row and `237` by 39. Done when the browser's check of the foot, in "the keys' row, the whole screen, the lines, the funnels", holds `∗642` to 8 without setting it beside `642`.
+- **The Clocks of `2222`, taken from the plane to the projective disc under Play, link a program in a picture** ("no picture makes what it is drawn with", one of its 13 first uses): twice of twice on a busy mini, not on a quiet one.
+- **A lit turn in a dense group leaves holes at the points of its kind**: on `∗642` in the Quotient, with `∗6` pointed at in Play's list, the plain marks of all the sixfold points are taken away, and their lit copies are not drawn where they would stand too close. It was so before; since every other mark is twice as large, the bare points show. Done when a point whose lit copy is not drawn keeps its plain mark, in every painter.
+- **As Unfold ends the generators come up at once**, with the Pattern's own canvas: the copies that the stage lays have none. They always did, and since they are twice as large it is seen, 5.9 in a thousand places of the box on `2∗∞` in the Quotient (`tools/check/unfold/unfold-aligns-with-the-default-strip-sat-12-dec-18-11.mjs` looks with them hidden). Done when they come up over some pictures there.
+- **Until the card has its programs a chosen mark has no glow** in the first picture of a visit in the Quotient.
+- **With `∗532` and `∗5` chosen on a ball in the Quotient nothing in the pattern shows the choice** but its name.
+- **On the projective disc the first picture has the marks round, and the card lays them pressed**, so that their shape changes once as a visit opens. As before, only larger.
+- **The glides on Riemann's sphere and the projective disc keep one width on the 2D canvas** (`src/euclid-draw.js`, `crosses`), where the card narrows them. Seen in the first picture of a visit alone. Their dashes would begin anew at every step of the width.
+
+**Done when** each is mended, or tried and found right.
 
 ## Waits on his word
 

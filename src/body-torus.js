@@ -22,7 +22,7 @@
 
 import { AREA } from './flat.js';
 import { modelOfEuclid } from './euclid-model.js';
-import { SHAPES, TORUS_R as R, TORUS_r as r } from './surface-shapes.js';
+import { TORUS, TORUS_R as R, TORUS_r as r } from './torus-shape.js';
 import { MODEL_R, meshOf } from './surface-mesh.js';
 import { CUFF, GAP, hitOn, numbersOn } from './body-cut.js';
 import { coarse } from './body-draw.js';
@@ -49,7 +49,7 @@ export function alongWaist({ v1, v2 }, [a, b]) {
 
 const TAU = 2 * Math.PI, smooth = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
 /** The grid of the stage's own drawing: so many steps round the ring, and so many round the tube. */
-const [LONG, SHORT] = SHAPES.torus.charts()[0].n;
+const [LONG, SHORT] = TORUS.charts()[0].n;
 /** So many of its steps round the ring the cut stands from where the grid begins: a step or two aside from facing the home eye, so that one looks a little into the one end, as into a handle's. */
 const AT = 87;
 /** To either side of the cut so many steps round the ring are told anew, for a row of points to lie along the edge of the cuff: so many rows on the cuff, and so many from there to the first of the grid's own. */
@@ -65,7 +65,7 @@ let still = null;
 /** How the stage has the donut at rest: its axes in the stage's world, the first to the middle of the cut, the second along the ring there and the third up from it; and how many times larger than its own measure. */
 function atRest() {
   if (still) return still;
-  const c = Math.cos((TAU * AT) / LONG), s = Math.sin((TAU * AT) / LONG), axes = [[c, s, 0], [-s, c, 0], [0, 0, 1]].map(meshOf(SHAPES.torus).place), scale = Math.hypot(...axes[0]);
+  const c = Math.cos((TAU * AT) / LONG), s = Math.sin((TAU * AT) / LONG), axes = [[c, s, 0], [-s, c, 0], [0, 0, 1]].map(meshOf(TORUS).place), scale = Math.hypot(...axes[0]);
   return (still = { scale, start: fromAxes(...axes.map((a) => a.map((v) => v / scale))) });
 }
 /** How far a place goes along the ring's way at the cut as the ends draw apart. ring: how far round it lies, from the one rim (0) to the other (1), in turns. */

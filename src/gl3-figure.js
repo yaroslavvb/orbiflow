@@ -18,7 +18,8 @@
 import { mirrorCol, chosen, sectorTable, emitCrosscap, emitCrown, emitCornerBeads, emitPlate, emitTube, BELL_IN, ballFootScale, ballFootOver, extrudeCurve, RAIL } from './gl3-mesh.js';
 import { sub3 as sub, dot3 as dot, cross3 as cross, norm3 as norm, mix3, smoothstep } from './gl-math.js';
 import { CUSP_FADE, cuspHalf, cuspLeft, cuspTint } from './open-end.js';
-import { emitModel, SEAM } from './gl3-model.js';
+import { emitModel } from './gl3-model.js';
+import { SEAM } from './drawing-lines.js';
 import { emitPrintedHull, standing } from './gl3-printed.js';
 import { leftAt } from './rim.js';
 import { layBare } from './body-tints.js';

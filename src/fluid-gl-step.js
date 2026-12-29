@@ -95,6 +95,8 @@ function readFrame(ctx, dt, stepOpts) {
   ctx.surrogate2DAccumDt = 0;
   S.childDt = ctx.surrogateChildStepped ? dt : S.dt2D;                       // (a window that stepped alone has no time to make up)
   ctx.surrogateChildStepped = false;
+  // (all of a frame that is taken in parts: its ink is laid once)
+  ctx.inkFor = Number.isFinite(stepOpts?.holdDt) ? stepOpts.holdDt : S.dt2D;
 
   const defs = knobDefs();
   S.kdIters2D = defs['fluid.pressureIters'];
@@ -214,9 +216,9 @@ function laySplats(ctx) {
     }
     if (S.cuspsOn) {
       if (S.batchSplat && typeof cuspGL.applySplatBatch === 'function') {
-        cuspGL.applySplatBatch(splatQueue, { useFuse: S.fuse, pacing: S.cuspPacing });
+        cuspGL.applySplatBatch(splatQueue, { useFuse: S.fuse, pacing: S.cuspPacing, inkFor: S.dt2D });
       } else {
-        for (let i = 0; i < splatQueue.length; i++) cuspGL.applySplatPacket(splatQueue[i], { useFuse: S.fuse });
+        for (let i = 0; i < splatQueue.length; i++) cuspGL.applySplatPacket(splatQueue[i], { useFuse: S.fuse, inkFor: S.dt2D });
       }
       ctx.setPassState();
       ctx.setVp(0, 0);

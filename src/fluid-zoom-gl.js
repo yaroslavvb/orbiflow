@@ -12,6 +12,7 @@ import { createZoomRuntime, createZoomFilm, bindFilm, setUniform1fIf } from './f
 import {
   zoomPasses, bindZoomShiftExtras, bindStreamInk, prepareZoomStep, finishZoomReproject, runZoomPdeStep,
 } from './fluid-zoom-step.js';
+import { streamInkRate } from './stream-ink.js';
 import { ZOOM_PASSES, ZOOM_SPLAT_VEL_FS, ZOOM_SPLAT_DYE_FS, ZOOM_INK, ZOOM_TURN_SHOW_FS } from './fluid-flat-zoom-shaders.js';
 export { ZOOM_SHADERS, ZOOM_SPLAT_SHADERS, ZOOM_INK_SHADERS } from './fluid-flat-zoom-shaders.js';
 
@@ -139,6 +140,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
   const splatUvrBuf = new Float32Array(MAX_SPLATS * 4);
   const splatVelBuf = new Float32Array(MAX_SPLATS * 2);
   const splatColHBuf = new Float32Array(MAX_SPLATS * 4);
+  let inkRate = 1;    // (how many times as fast the streams of the queue at hand are laid: streamInkRate)
   const anchorRateNow = () => (st.multiscale ? ANCHOR_RATE : ONE_SCALE.anchorRate);
   const parentCrispNow = () => (st.multiscale ? PARENT_CRISP : ONE_SCALE.parentCrisp);
 
@@ -154,7 +156,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
   function setInkWindow(u) {
     bindWindow(u);
     cell.bind(u);
-    bindStreamInk(gl, u, rt.getFbos().vel.read, 0, sinceInk);
+    bindStreamInk(gl, u, rt.getFbos().vel.read, 0, sinceInk, inkRate);
   }
 
   // What a filling starts from: the window's own picture, so many texels of the flow's grid on; or, `fresh`, the piece's, and
@@ -239,7 +241,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
   const bindSplatFlow = (u) => gl.uniform2fv(u.uSplatVel, splatVelBuf);
   const bindSplatInk = (u) => {
     gl.uniform4fv(u.uSplatColH, splatColHBuf);
-    bindStreamInk(gl, u, rt.getFbos().vel.read, 1, sinceInk);
+    bindStreamInk(gl, u, rt.getFbos().vel.read, 1, sinceInk, inkRate);
   };
 
   const baseMethods = methods(() => { span = 0; suppressedByMotion = false; sinceInk = 0; film.off(); });
@@ -275,6 +277,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
 
     applySplatBatch(queue, opts = null) {
       if (!stands() || !Array.isArray(queue) || queue.length === 0) return false;
+      inkRate = streamInkRate(queue);
       const tiles = opts && opts.ink && !st.multiscale ? splats.tiles() : false;
       if (tiles === null) return false;
       if (tiles) {

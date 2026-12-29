@@ -131,9 +131,11 @@ html.no-topline .fps-row { display: none; }
 .win-bar #info-btn[aria-expanded="true"], .win-bar #info-btn[aria-expanded="true"]:hover { color: var(--muted); background: transparent; box-shadow: none; }
 
 /* Print popover menu. It has two forms (page-print-menu.js): a press opens the short one, and a hold, a right click or an
-   arrow key the long one, data-all, with every print and the settings under them. */
+   arrow key the long one, data-all, with every print and the settings under them. It may be as tall as that one is under
+   the Jets, which have the most to set: 542 px on a tablet. A list that scrolls does not make way for the picture under a
+   hand on a slider (setPrintTuning). */
 .print-opt[data-away="1"] { display: none; }
-.print-menu { position: absolute; right: 6px; bottom: calc(100% + 6px); z-index: 6; min-width: 224px; max-width: calc(100% - 12px); max-height: min(524px, calc(100dvh - 84px)); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 2px; padding: 5px; border: 1px solid var(--hairline); border-radius: 10px; background: var(--ground); color: var(--ink); box-shadow: 0 8px 28px rgba(0,0,0,0.16); }
+.print-menu { position: absolute; right: 6px; bottom: calc(100% + 6px); z-index: 6; min-width: 224px; max-width: calc(100% - 12px); max-height: min(560px, calc(100dvh - 84px)); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 2px; padding: 5px; border: 1px solid var(--hairline); border-radius: 10px; background: var(--ground); color: var(--ink); box-shadow: 0 8px 28px rgba(0,0,0,0.16); }
 .print-menu > * { flex-shrink: 0; }
 .print-opt { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--ink); font-size: 14.5px; line-height: 1.25; font-weight: 500; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .print-pair { display: flex; align-items: stretch; gap: 0; flex: none; width: 100%; min-width: 0; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--hairline); overflow: hidden; }
@@ -412,8 +414,13 @@ html.no-topline .fps-row { display: none; }
     html:not(.toy) .app .win-foot .print-menu { position: fixed; top: 8px; right: calc(var(--side-w) + var(--pad) + 14px); max-width: 260px; max-height: calc(100vh - 16px - var(--host-foot, 0px)); }
     @supports (height: 100dvh) { html:not(.toy) .app .win-foot .print-menu { max-height: calc(100dvh - 16px - var(--host-foot, 0px)); } }
     @media (max-height: 440px) and (pointer: coarse) {
-      html:not(.toy) .app .win-foot .print-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 4px; max-width: 320px; }
+      /* (two names to a row, and the last three of the long list in one, as on a phone upright; its settings stand close
+         together. So all of it is 352 px tall under the Jets, and has room on a phone on its side) */
+      html:not(.toy) .app .win-foot .print-menu { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0 4px; max-width: 320px; }
+      html:not(.toy) .app .win-foot .print-menu .print-opt { grid-column: span 3; }
       html:not(.toy) .app .win-foot .print-menu .print-pair { grid-column: 1 / -1; }
+      html:not(.toy) .app .win-foot .print-menu[data-all="1"]:not(:has(> [data-print="pants"][hidden])) > :is([data-print="quotient"], [data-print="pants"], [data-print="draw"]) { grid-column: span 2; padding: 6px; gap: 6px; }
+      html:not(.toy) .app .win-foot .print-menu .print-visc { margin-top: 0; padding-top: 0; padding-bottom: 0; }
     }
     html:not(.toy) .work[data-dec="1"] .slot-small { position: absolute; left: -200vw; top: 0; width: 340px; height: 320px; visibility: hidden; pointer-events: none; border: 0; margin: 0; }
     /* (out of sight, the pattern still paints the surface: a hidden canvas is not read) */
@@ -705,7 +712,7 @@ html.unf-open #cut, html.unf-open .bench, html.unf-open .cards { display: none; 
 .btn-sv::after { content: ""; position: absolute; inset: -6px; }
 @media (hover: hover) { .btn-sv:hover { box-shadow: inset 0 0 0 1.5px var(--faint); } }
 .btn-sv[aria-expanded="true"] { background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--ground); box-shadow: inset 0 0 0 1.5px var(--accent); }
-.sv-board { position: absolute; left: 8px; top: 50px; z-index: 6; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 4px; max-width: calc(100% - 16px); padding: 5px; border: 1px solid var(--hairline); border-radius: 10px; background: var(--ground); color: var(--ink); box-shadow: 0 8px 28px rgba(0,0,0,0.16); transform-origin: 18px -24px; animation: sv-pop 140ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+.sv-board { position: absolute; left: 8px; top: 50px; z-index: 6; box-sizing: border-box; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 4px; max-width: min(378px, calc(100% - 16px)); max-height: calc(100% - 58px); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 5px; border: 1px solid var(--hairline); border-radius: 10px; background: var(--ground); color: var(--ink); box-shadow: 0 8px 28px rgba(0,0,0,0.16); transform-origin: 18px -24px; animation: sv-pop 140ms cubic-bezier(0.2, 0.7, 0.2, 1); }
 @keyframes sv-pop { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: none; } }
 .btn-sv[hidden], .sv-board[hidden], .work[data-dec="1"] .btn-sv, .work[data-dec="1"] .sv-board, #stage3[data-guest] > .btn-sv, #stage3[data-guest] > .sv-board, html.full .slot-main .btn-sv, html.full .slot-main .sv-board { display: none; }
 .sv-tile { display: flex; flex-direction: column; align-items: center; gap: 3px; box-sizing: border-box; width: 88px; min-height: 44px; padding: 6px 4px 5px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform 90ms ease-out; }
@@ -1035,6 +1042,8 @@ html.full:not([data-full-seen="1"]) .fps-meter { pointer-events: none; }
 .ab-y { justify-self: end; padding-top: 2px; color: var(--a-ink); font-size: 13px; font-weight: 750; line-height: 1.25; text-align: right; font-variant-numeric: tabular-nums; }
 .ab-dot { position: relative; z-index: 1; justify-self: center; width: 10px; height: 10px; margin-top: 6px; border-radius: 50%; background: var(--a-top); box-shadow: 0 0 0 2.5px var(--a-dot); }
 .ab-row[aria-expanded="true"] .ab-dot { background: var(--a-dot); }
+.ab-row-still { margin: 0; cursor: default; }
+.ab-of { padding: 2px 2px 0 10px; font-size: 12px; opacity: 0.75; }
 .ab-head { padding-right: 6px; font-size: 15px; font-weight: 600; line-height: 1.32; }
 .ab-ev > .ab-row > .ab-chev { margin-top: 4px; }
 .ab-ev > .ab-more { margin: -2px 0 8px calc(var(--yw) + 24px); }
@@ -1042,6 +1051,19 @@ html.full:not([data-full-seen="1"]) .fps-meter { pointer-events: none; }
 .ab-who .ab-chip { min-height: 40px; }
 .ab-who .ab-face { width: 30px; height: 30px; font-size: 11.5px; }
 .ab-kindstory { opacity: 0.96; }
+/* (a story takes a whole row of its own, right under its picture's: the pictures after it fill that row up first) */
+.ab-mods { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); grid-auto-flow: row dense; gap: 6px; }
+.ab-mods > li:not(.ab-modtold) { display: grid; }
+.ab-modkey { display: grid; align-content: start; justify-items: center; gap: 4px; min-height: 92px; padding: 7px 4px 8px; border: 0; border-radius: 14px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline); color: var(--ink); text-align: center; cursor: pointer; }
+.ab-modkey b { max-width: 100%; font-size: 12px; font-weight: 600; line-height: 1.2; text-wrap: balance; overflow-wrap: anywhere; }
+.ab-modkey[aria-expanded="true"] { background: var(--a-soft); box-shadow: inset 0 0 0 1.5px var(--a-dot); }
+.ab-modpic { display: block; width: 56px; height: 56px; background: center / contain no-repeat; pointer-events: none; }
+.ab-modtold { grid-column: 1 / -1; margin: 2px 0 4px; padding: 11px 14px 6px; border-radius: 16px; background: var(--a-soft); }
+.ab-modwhen { margin-right: 3px; color: var(--a-ink); font-weight: 750; font-variant-numeric: tabular-nums; }
+.ab-more > .ab-modcopies { margin-top: -3px !important; color: var(--a-ink); font-size: 13.5px; font-weight: 600; }
+.ab-modend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ab-modend .ab-quiet { padding: 4px 6px; font-weight: 550; }
+.ab-show-s { min-height: 38px; margin-right: 6px; padding: 0 15px; border-radius: 19px; font-size: 13.5px; }
 .ab-links { display: grid; gap: 8px; }
 .ab-link { border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline); }
 .ab-link > .ab-row { grid-template-columns: auto minmax(0, 1fr) auto; gap: 11px; align-items: center; padding: 8px 11px 8px 8px; }
@@ -1078,12 +1100,12 @@ html.full:not([data-full-seen="1"]) .fps-meter { pointer-events: none; }
 .ab-sources a { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; color: var(--a-ink); font-size: 13.5px; text-decoration: underline; text-decoration-color: var(--a-line); text-underline-offset: 3px; }
 @media (pointer: coarse) { .ab-quiet, .ab-sources a { min-height: 40px; } .ab-pill-btn { height: 30px; border-radius: 15px; } }
 @media (hover: hover) {
-  .ab-chip:hover, .ab-kinkey:hover, .ab-link:hover { box-shadow: inset 0 0 0 1.5px var(--a-line); }
+  .ab-chip:hover, .ab-kinkey:hover, .ab-link:hover, .ab-modkey:hover { box-shadow: inset 0 0 0 1.5px var(--a-line); }
   .ab-ev > .ab-row:hover .ab-head, .ab-quiet:hover { color: var(--a-ink); }
   .ab-quiet:hover { background: var(--a-soft); }
   .ab-tile:hover { background: var(--a-soft2); }
 }
-.ab-chip:active, .ab-kinkey:active, .ab-tile:active { transform: translateY(1px); }
+.ab-chip:active, .ab-kinkey:active, .ab-tile:active, .ab-modkey:active { transform: translateY(1px); }
 @media (max-width: 380px) { .ab-key { width: 88px; height: 88px; border-radius: 22px; } .ab-sig { font-size: 27px; } .ab-key[data-w="4"] .ab-sig { font-size: 22.5px; } .ab-key[data-w="5"] .ab-sig { font-size: 18.5px; } .ab-key[data-w="6"] .ab-sig { font-size: 15.5px; } .ab-key[data-w="7"] .ab-sig { font-size: 13.5px; } .ab-key[data-w="8"] .ab-sig { font-size: 12px; } .ab-sign svg { height: 28px; } .ab-sign svg[viewBox="-24 -8 48 16"] { width: 72px; } .ab-name { font-size: 19px; } .ab-face-big { width: 88px; height: 88px; font-size: 32px; } }
 @media (min-width: 900px) and (min-height: 560px) {
   .about[data-wide="1"] .about-sheet { max-width: 960px; }
@@ -1362,7 +1384,7 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
 /* The one chip a generator is drawn as (gen-chip.js): in Play's list, in Reload's, in a row of Time + Color. The mark
    in the feature's colour, the name as the cut cards say a feature's (.feat): bold, in that colour. */
 .gen-chip { display: inline-flex; align-items: center; gap: 5px; min-width: 0; white-space: nowrap; }
-.gen-ico { flex: none; display: block; width: 16px; height: 16px; color: var(--muted); }
+.gen-ico { flex: none; display: block; width: 16px; height: 16px; overflow: visible; color: var(--muted); }
 .gen-name { min-width: 0; font-weight: 700; letter-spacing: 0.01em; }
 
 /* Special-points menu on Reload (#reset2, centre-pop.js) */
@@ -1536,7 +1558,7 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
   html.bleed:not(.toy) .app .slot-main > .stage > .stage-tools { right: 8px; bottom: calc(8px + var(--lift)); }
   html.bleed:not(.toy) .zip-name { left: calc(26px + env(safe-area-inset-left, 0px)); top: calc(16px + env(safe-area-inset-top, 0px)); }
   html.bleed:not(.toy) .app .slot-main > .stage > .btn-sv { left: calc(8px + env(safe-area-inset-left, 0px)); top: calc(8px + env(safe-area-inset-top, 0px)); }
-  html.bleed:not(.toy) .app .slot-main > .stage > .sv-board { left: calc(8px + env(safe-area-inset-left, 0px)); top: calc(50px + env(safe-area-inset-top, 0px)); max-width: calc(100% - var(--side-w, 0px) - 24px); }
+  html.bleed:not(.toy) .app .slot-main > .stage > .sv-board { left: calc(8px + env(safe-area-inset-left, 0px)); top: calc(50px + env(safe-area-inset-top, 0px)); max-width: min(378px, calc(100% - var(--side-w, 0px) - 24px)); }
   /* (with Draw's bar on the picture's lower left corner, the Cut key and the line of help stand above it: --draw-lift
      is the bar's height, draw-ui.js) */
   html.bleed:not(.toy) .app .slot-main > .stage > #cut, html.bleed:not(.toy) .app .slot-main > .stage > .hint { bottom: calc(10px + var(--lift) + var(--draw-lift, 0px)); }
@@ -1554,8 +1576,9 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
   /* (why a name was refused: beside the field, over the picture. In the column it pushed down the keys he types on, with
      every letter that made the name whole or broke it) */
   html.bleed:not(.toy) .app .custom-pop { position: absolute; left: auto; right: calc(100% + 16px); top: 0; width: max-content; max-width: 340px; margin: 0; padding: 8px 12px; border: 1px solid var(--hairline); border-radius: 10px; background: var(--ground); box-shadow: 0 6px 20px rgba(0,0,0,0.14); }
-  html.bleed:not(.toy) .app .win-foot .print-menu, html.bleed:not(.toy) .app .win-foot .views-note { top: calc(100% + 14px); bottom: auto; left: auto; right: -8px; max-height: min(560px, calc(100vh - 240px - var(--host-foot, 0px))); }
-  @supports (height: 100dvh) { html.bleed:not(.toy) .app .win-foot .print-menu, html.bleed:not(.toy) .app .win-foot .views-note { max-height: min(560px, calc(100dvh - 240px - var(--host-foot, 0px))); } }
+  /* (room for the Jets' long list with Turbulence unrolled, in two columns, on the laptop: 591 px; and no list so tall that it lies on the keys at the picture's foot) */
+  html.bleed:not(.toy) .app .win-foot .print-menu, html.bleed:not(.toy) .app .win-foot .views-note { top: calc(100% + 14px); bottom: auto; left: auto; right: -8px; max-height: min(600px, calc(100vh - 250px - var(--host-foot, 0px))); }
+  @supports (height: 100dvh) { html.bleed:not(.toy) .app .win-foot .print-menu, html.bleed:not(.toy) .app .win-foot .views-note { max-height: min(600px, calc(100dvh - 250px - var(--host-foot, 0px))); } }
   html.bleed:not(.toy) .app .win-foot .views-note { --views-flip: none; width: min(240px, 100%); }
   html.bleed:not(.toy) .app .win-foot .print-menu[data-compact="1"] { left: auto; right: -8px; width: calc(100% + 16px); min-width: 0; max-width: none; display: grid; grid-template-columns: 1fr 1fr; gap: 1px 4px; }
   html.bleed:not(.toy) .app .win-foot .print-menu[data-compact="1"] .print-opt { padding: 6px 8px; gap: 6px; }

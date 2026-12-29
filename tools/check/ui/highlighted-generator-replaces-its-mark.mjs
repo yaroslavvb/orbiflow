@@ -78,7 +78,7 @@ section('his note of Sun 13 Dec 2026, 11:01 (n-1213-110152: "when I\'m highlight
     await waitFrames(P, 8);
     const h3Raw = await snapState(P);
     const spot3 = h3Raw.nearestSpot;
-    ok(!!spot3, '23i Jets hovering 3-fold draws yellow pinwheel on #tc-over', `spot3=${spot3}`);
+    ok(!!spot3, '23i Jets hovering 3-fold draws a yellow mark on #tc-over', `spot3=${spot3}`);
     const h3 = await snapState(P, spot3);
     ok(h3.tcOn && h3.overSpotInk > 20 && (h3.n['3'] || 0) === 0 && (h3.n['2'] || 0) === base.n['2'] && h3.c2SpotInk === 0,
       '23i Jets hovering 3-fold omits all base 3-fold marks (0px on #c2 at yellow spot) while keeping 2-fold marks',

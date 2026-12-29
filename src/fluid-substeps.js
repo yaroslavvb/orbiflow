@@ -22,7 +22,8 @@ export function fluidSubstepsForQueue(queue, domain, dt = 1 / 60) {
     // Wide jets (e.g. 336, 23∞, 3333) and starter/stroke splats stay single-step;
     // only narrow high-order jets (r <= 0.015: *248, *238) need substepping.
     if (r > 0.015) continue;
-    const dyeR = pkt.dyeRadius || r;
+    // (by the ink's width at the page's own size of nozzle: the flow is the same at any other)
+    const dyeR = (pkt.dyeRadius || r) * (pkt.inkRate || 1);
     let pushMag = 0;
     if (pkt.kind === 'E') {
       if (pkt.v) pushMag = Math.hypot(pkt.v[0], pkt.v[1]);

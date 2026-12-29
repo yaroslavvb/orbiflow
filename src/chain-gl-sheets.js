@@ -262,10 +262,10 @@ export function meanInk(sheets, kPx, { ribbon, zWmax, edgeRgb }, ribbonWmax) {
 }
 
 /** The same where the group's mirrors are shown over them, and lie as close: each stretch once, between a tile and its image (chain-gl-lines.js, layHypSegs). */
-function underMirrors(rgb, sheets, { model, collar, mirrorInk, dark }) {
+function underMirrors(rgb, sheets, { model, collar, mirrorInk, dark, most, lineRoom }) {
   const long = getSceneMeta(model.geo, model.st).reduce((sum, { collarSegs }) => sum + (collarSegs || []).reduce((s, { a, b }) => s + dist(a, b), 0), 0);
   const area = (collar.byPar ? 1 : 2) * sheets.reduce((sum, sheet) => sum + (sheet ? sheet.pieces.reduce((s, p) => s + p.area, 0) : 0), 0);
-  const ink = parseCssColor(mirrorInk, mirrorInk4(dark)), seen = 1 - Math.exp((-ink[3] * long * mirrorPen(false)) / (area * MEAN_PX));
+  const ink = parseCssColor(mirrorInk, mirrorInk4(dark)), seen = 1 - Math.exp((-ink[3] * long * Math.min(lineRoom, mirrorPen(false, most) / MEAN_PX)) / area);
   return rgb.map((v, i) => v + (ink[i] - v) * seen);
 }
 
@@ -473,7 +473,7 @@ export function createTileSheets() {
     const { collar, model, isUhp, isBand, sharpLinear } = frame;
     if (!collar || !collar.byTile || !(isUhp || isBand || collar.some((e) => e?.cusps?.length)) || !ctx.sheetFillP || !model || model.st.elementary || model.geo.open) return null;
     let made = means.get(collar);
-    const lines = frame.drawLines && frame.segs && frame.segs.length ? frame.mirrorInk || 'plain' : '', key = `${frame.ribbon}|${frame.zWmax}|${frame.edgeRgb}|${lines}`;
+    const lines = frame.drawLines && frame.segs && frame.segs.length ? `${frame.mirrorInk || 'plain'} ${frame.most}` : '', key = `${frame.ribbon}|${frame.zWmax}|${frame.edgeRgb}|${lines}`;
     if (!made || made.key !== key) {
       const sheets = Array.from(collar, sheetOf), rgb = meanInk(sheets, MEAN_PX, frame, ctx.ribbonWmax);
       means.set(collar, (made = { key, rgb: rgb && lines ? underMirrors(rgb, sheets, frame) : rgb }));

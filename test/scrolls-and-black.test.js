@@ -17,6 +17,7 @@ import { resolveEuclidTargetScale } from '../src/domain-bake.js';
 import { resetFlags } from '../src/flags.js';
 import { createDisc } from '../src/disc.js';
 import { createFidelityTracker } from '../src/fidelity.js';
+import { MARK_MAX, mirrorPen } from '../src/marks.js';
 import { defaultState, geometry } from '../src/tree.js';
 import { scene } from '../src/pattern.js';
 import { figuresFor } from '../src/commas.js';
@@ -134,7 +135,7 @@ test('disc suppresses ff waist rungs on scrolls and marks=false while keeping th
     };
 
     const D = createDisc(makeCanvas(), {});
-    const isRungStroke = (s) => s.lineWidth === 1.1 && (s.strokeStyle === 'rgba(210,222,232,0.52)' || s.strokeStyle === 'rgba(60,74,90,0.48)');
+    const isRungStroke = (s) => s.lineWidth === mirrorPen(true, MARK_MAX) && (s.strokeStyle === 'rgba(210,222,232,0.52)' || s.strokeStyle === 'rgba(60,74,90,0.48)');
 
     for (const chart of ['uhp', 'disc']) {
       strokes.length = 0;
