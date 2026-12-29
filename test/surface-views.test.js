@@ -10,7 +10,7 @@ import { SHAPES } from '../src/surface-shapes.js';
 import { edgesOn, homeEye, rounder, meshOf, kindOf, madeOf, crossingsOf, seamsOf, MODEL_R, ROUGH } from '../src/surface-mesh.js';
 import { surfaceOf, surfaceKey, orbifoldKey, drawingsOf, listed, lines, copiesIn, figureName, brokenName, DRAWING_NAMES, RENAMED } from '../src/surface-views.js';
 import { thumbOf } from '../src/surface-thumb.js';
-import { modelPose, emitModel, ABOVE, ROOM } from '../src/gl3-model.js';
+import { modelPose, emitModel, ABOVE, BESIDE, ROOM } from '../src/gl3-model.js';
 import { extrudeCurve, roundOff } from '../src/gl3-mesh.js';
 import { TORUS } from '../src/torus-shape.js';
 import { SEAM_BEAD } from '../src/drawing-lines.js';
@@ -225,7 +225,7 @@ test('the stage is handed a drawing as one piece of a pose, and lays its sheet, 
   assert.equal(modelPose('nothing'), null);
   const P = modelPose('boy', madeOf(SHAPES.boy));
   assert.equal(P.pieces.length, 1);
-  assert.deepEqual([P.pieces[0].shape, P.pieces[0].model, P.pieces[0].ends, P.radius, P.model], ['model', 'boy', [], MODEL_R * ROOM, 'boy']);
+  assert.deepEqual([P.pieces[0].shape, P.pieces[0].model, P.pieces[0].ends, P.radius, P.model], ['model', 'boy', [], MODEL_R * BESIDE, 'boy']);
   // (it stands a little below the middle of the picture, for the key over it; the donut, which Unfold opens where it stands, does not)
   const { e, r, up } = homeEye(), along = (a) => P.centre.reduce((sum, c, i) => sum + c * a[i], 0);
   assert.ok(Math.abs(along(up) - ABOVE * MODEL_R) < 1e-9 && Math.abs(along(e)) < 1e-9 && Math.abs(along(r)) < 1e-9, `it stands at ${P.centre}`);
