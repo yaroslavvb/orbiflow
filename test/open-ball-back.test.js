@@ -215,6 +215,22 @@ test('a ball that is turned over has its outline however far he draws it back; a
   assert.ok(all > 0.99);
 });
 
+test('a turn and a pinch about a place beside the ball’s middle leave that place under the hand to the px, however the ball’s size goes by it', () => {
+  // (as it draws back its middle goes up a little, clear of the strip of keys, and a turn did not count that: the place between two fingers went 12 px aside. And where a pinch brought the ball to where it has no need to draw back, 4)
+  const HANDS = {
+    'two fingers that turn': (S, [x, y]) => { const at = (s) => [1, -1].map((e) => [x + 90 * e * Math.cos(0.3 + 2.1 * s), y + 90 * e * Math.sin(0.3 + 2.1 * s)]); twoFingersAlong(S, at, 40); },
+    'two fingers that come together': (S, [x, y]) => twoFingersAlong(S, (s) => [1, -1].map((e) => [x + (126 * e) / (1 + 0.8 * s), y + (36 * e) / (1 + 0.8 * s)]), 40),
+    'a slide with Shift': (S, at) => { for (let i = 0; i < 30; i++) { S.say('wheel', 0, at, { deltaX: 9, deltaY: 0, deltaMode: 0, shiftKey: true }); S.frames(); } S.frames(40); },
+    'a pinch on a trackpad': (S, at) => { for (let i = 0; i < 30; i++) { S.say('wheel', 0, at, { deltaX: 0, deltaY: 2, deltaMode: 0, ctrlKey: true }); S.frames(); } S.frames(40); },
+  };
+  let most = 0;
+  for (const [name, hand] of Object.entries(HANDS)) for (const [sig, tile] of [['*532', 0], ['*332', 0], ['*332', 0.22], ['432', 0]]) for (const deg of [0, 25, 60, 120]) for (const [dx, dy] of [[160, -90], [-200, 60]]) {
+    const S = ballAt(sig, { tile, by: deg ? over(0.7, deg) : null }), { x, y, r } = S.parts.stage.sheetSeen(), at = [x + dx, y + dy], p = S.under(at); hand(S, at); const off = apart(S.at(p), at), now = S.parts.stage.sheetSeen(); most = Math.max(most, Math.abs(Math.log(now.r / r)));
+    assert.ok(off < 0.2, `${name}, ${sig} at ${tile}, turned ${deg}, ${dx}, ${dy} from the middle: the place is ${off.toFixed(1)} px beside it, on a ball that went from ${r.toFixed(0)} to ${now.r.toFixed(0)} px`);
+  }
+  assert.ok(most > 0.4, `by ${most} at the most`);
+});
+
 test('the shutter has the ball as large as it was at each moment of a picture: a step ago as in the picture before, and on the way there between the two', () => {
   for (const sig of ['*532', '432']) for (const [a, b] of [[20, 26], [60, 71], [100, 80]]) {
     const S = ballAt(sig), [W, H] = S.pane.size, frame = (deg) => ({ ...S.told, tile: 1e-9, zoom: 1, off: [0, 0], hand: { by: over(0.5, deg), zoom: 1, off: [0, 0], goes: I3 } }), was = frame(a), now = frame(b), moves = between(was, now, -1), size = (x) => printFrame({ ...now, ...moves(x) }, W, H, W).x;

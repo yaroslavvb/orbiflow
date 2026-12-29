@@ -184,7 +184,7 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   let high = 0;
   /** How large it is and how high it stands, turned by M more. */
   const ballNow = (M = I3) => { const had = print().hand ?? { ...(before ?? standsNow()), by: I3 }; return stage.ballSeen({ hand: { ...had, by: mul(M, had.by) }, zoom: page.view.patZoom }); };
-  function resized() { const now = kappaOf() < 0 && disc.isElsewhere() ? ballNow() : null; if (now?.own) { disc.ballIs({ ...now, up: now.up - high }); high = now.up; } }
+  function resized() { const now = kappaOf() < 0 && disc.isElsewhere() ? ballNow() : null; if (now?.own || (now && disc.ownBall())) { disc.ballIs({ ...now, up: now.up - high }); high = now.up; } }
   function lands(p, q) {
     const { r, up } = ballNow();
     return heldAt(liftToS2(p), [q[0] * r, q[1] * r], (M) => { const then = ballNow(M); return { r: then.r, up: then.up - up }; }, { r, own: disc.ownBall() });
