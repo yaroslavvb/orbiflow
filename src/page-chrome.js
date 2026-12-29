@@ -2,6 +2,7 @@
 
 import { request } from './loop.js';
 import { focusQuiet } from './pop-card.js';
+import { fullOf, withoutFull } from './page-address.js';
 
 const FULL_SEEN_MS = 2600;
 
@@ -105,8 +106,8 @@ export function createPageChrome({ page, parts, dom: { $, rootEl, slotMain } }) 
     fullDown = null;
     if (on) {
       seen.show();
-      focusQuiet(fullExit);
-      if (screen) display.take();
+      // (a page that opens so from a link has had no press: the browser would show its key as reached by Tab, and that stays over the picture)
+      if (screen) { focusQuiet(fullExit); display.take(); }
     } else {
       display.giveBack();
       focusQuiet(fullBtn);
@@ -115,7 +116,12 @@ export function createPageChrome({ page, parts, dom: { $, rootEl, slotMain } }) 
     fluid.markDirty();
     page.pane.dirty2 = true; page.pane.dirty3 = true; request();
     if (!on) parts.layout.fitMain();
+    // (an address says it, so that a copied one opens as the picture stands; and a search that asked for it is done with once a hand brings the page back)
+    try { if (!on && fullOf('', location.search)) history.replaceState(null, '', location.pathname + withoutFull(location.search) + location.hash); } catch { /* ignore */ }
+    if (page.view.m) parts.url.address();
   }
+  /** As the address says, where it says so: over the whole window, for the browser gives its own screen to a press alone. */
+  function fullAsAsked(hash, search = '') { const asked = fullOf(hash, search); if (asked !== null) setFull(asked, { screen: false }); }
 
   fullBtn.addEventListener('click', () => setFull(!full));
   fullExit.addEventListener('click', () => setFull(false));
@@ -139,6 +145,7 @@ export function createPageChrome({ page, parts, dom: { $, rootEl, slotMain } }) 
   return {
     hostFoot,
     setFull,
+    fullAsAsked,
     isFull: () => full,
     /** The page is scrolled by what of `el` hangs below the window, the picture staying in sight. */
     reveal: (el) => {

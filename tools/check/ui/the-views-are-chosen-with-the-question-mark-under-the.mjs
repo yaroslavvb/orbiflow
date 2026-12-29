@@ -14,7 +14,7 @@ section('his note of Mon 7 Dec 2026, 11:29: the views are chosen with the questi
   //  Drop the description". The key is called by the view in front, and the list has the views' names alone)
   for (const [name, view, sig, ids, names, fieldMin] of [
     // (on a desk the row is the card's, over the picture's corner, since his notes of Fri 11 Dec 2026, 16:38 and 18:24)
-    ['a desk', { viewport: { width: 1280, height: 860 } }, '333', 'plane,proj,riemann', ['Flat plane', 'Projective disc', 'Riemann sphere'], 170],
+    ['a desk', { viewport: { width: 1280, height: 860 } }, '333', 'plane,proj,riemann,inverted', ['Flat plane', 'Projective disc', 'Riemann sphere', 'Inverted plane'], 170],
     ['a phone of 390 by 844', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, '3333', 'disc,log,band', ['Poincaré disc', 'Log-radial disc', 'Band'], 210],
     ['a phone of 320 by 720', { viewport: { width: 320, height: 720 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, '532', 'globe,stereo,peirce,mercator', ['3D globe', 'Stereographic', 'Peirce quincuncial', 'Mercator'], 140],
   ]) {

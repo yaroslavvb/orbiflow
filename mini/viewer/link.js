@@ -4,7 +4,7 @@ import { charts, zoomRange } from '../charts.js';
 import { landing } from '../landing.js';
 import { quaternionOf, turnOf } from '../math.js';
 
-const usual = { tc: '', dir: null, play: 0, paused: 0, marks: 0, rate: 1 };
+const usual = { tc: '', dir: null, play: 0, paused: 0, marks: 0, rate: 1, nozzle: 0.2 };
 
 // The first value of a repeated key counts.
 const read = (text) => Object.fromEntries([...new URLSearchParams(text.replace(/^#/, ''))].reverse());
@@ -33,7 +33,7 @@ const ballOf = ({ chart }, pose) => chart.ball && words(quaternionOf(pose.ball))
 
 export function decode(hash) {
   const link = { ...usual, ...read(hash) };
-  const { k, tc, chart, dir, rate, z } = link;
+  const { k, tc, chart, dir, rate, nozzle, z } = link;
   const pan = numbers(link.pan);
   const pose = readCamera(link.camera);
   // How far the picture was panned says nothing without the chart that it was panned in.
@@ -48,6 +48,7 @@ export function decode(hash) {
     paused: link.paused === '1',
     marks: link.marks === '1',
     rate,
+    nozzle,
     v: readView(link.v),
     zoom: within(z, zoomRange) ? +z : undefined,
     pan: pan.length === 2 && pan.every((x) => within(x, [-256, 256])) ? pan : undefined,
@@ -57,7 +58,7 @@ export function decode(hash) {
 }
 
 export function encode(state, pose) {
-  const { scene, print, chart, tc, dir, playing, paused, marks, rate } = state;
+  const { scene, print, chart, tc, dir, playing, paused, marks, rate, nozzle } = state;
   const link = {
     k: scene.sig,
     print: print.id,
@@ -68,6 +69,7 @@ export function encode(state, pose) {
     paused: +paused,
     marks: +marks,
     rate,
+    nozzle,
     camera: pose && words([pose.zoom, ...pose.pan, ...pose.matrix, ...pose.copy]),
     ball: pose && ballOf(state, pose),
   };
@@ -88,6 +90,8 @@ export const fullApp = ({ href, hostname, pathname }) =>
 export function fullLink(state, pose, here) {
   const link = new URLSearchParams(encode(state).slice(1));
   const v = state.scene.viewOf(pose.matrix);
+  // Each app has a usual size of its own.
+  if (state.print.id === 'jets') link.set('nozzle', state.nozzle);
   if (v) {
     link.set('v', words(v.numbers) + (v.turned ? '_f' : ''));
     if (Math.abs(pose.zoom - 1) > 5e-4) link.set('z', +pose.zoom.toFixed(3));

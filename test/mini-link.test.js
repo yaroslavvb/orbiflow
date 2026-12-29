@@ -31,7 +31,8 @@ test('what the address leaves out is said: every chart of every geometry, the pl
     assert.deepEqual([said.chart, said.print, said.marks, said.zoom], [chart, 'jets', false, 1]);
     assert.ok(said.v.numbers.every(Number.isFinite), sig);
     const shown = update({}, said).chart.id;                                    // (Mini has those of the menu. Any other opens there in the first)
-    assert.ok([chart, 'strip', 'disc', 'globe'].includes(shown), `${sig} ${chart}: ${shown}`);
+    // (Mini has no inverted plane: that view came to the full app on Mon 28 Dec 2026, and what comes over to Mini is his to choose (AGENTS.md, "Orbiflow Mini"). A link to it opens the flat plane there)
+    assert.ok((chart === 'inverted' ? ['plane'] : [chart, 'strip', 'disc', 'globe']).includes(shown), `${sig} ${chart}: ${shown}`);
   }
   for (const { id } of prints) assert.equal(read(miniLink(`k=642&print=${id}`)).print, id);
 });
@@ -49,6 +50,12 @@ test('Riemann’s ball stands in Mini as it does here, however near it is, and a
   }
   assert.ok(off(read(miniLink('k=5.&print=jets', { chart: 'riemann' })).ball, transpose(defaultRiemannView('rosette'))) < 1e-6);
   for (const [k, chart] of [['5.', 'plane'], ['632', 'riemann']]) assert.equal(read(miniLink(`k=${k}&print=jets`, { chart })).ball, undefined);
+  // (the inverted plane tells its place by the same words. Mini has it not and opens the flat plane, where they say nothing)
+  const over = [1, 0, 0, 0, -1, 0, 0, 0, -1], inverted = at.replace('riemann', 'inverted');
+  for (const lens of [['ball=0.7_0.7_0.1_0.1', 'z=3', 'pan=0.4_-1.2'], ballWords(m, { zoom: 40, off: [12, -8], ball: over, chart: 'inverted' })]) {
+    const { zoom, pan, ball: turned } = read(miniLink([inverted, ...lens].join('&'), { chart: 'inverted' }));
+    assert.deepEqual([zoom, pan, turned], [1, undefined, undefined], lens.join('&'));
+  }
 });
 
 // (the words on the right are those of Mini's own code of 28 Dec 2026, which knew both sets until that day)

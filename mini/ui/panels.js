@@ -46,8 +46,10 @@ export function hold(key, open) {
 // One panel is open at a time, in the sheet under the toolbar. It is filled when it opens and
 // emptied when it shuts.
 export function panels({ state, preview }, clearNotice) {
-  const sheet = el('section#sheet', { hidden: true, live: expire });
-  let open, scene, press; // the key of what is open, its surface, and a press beside it
+  const onfocusin = ({ target }) => (typed = target.matches(':focus-visible'));
+  const sheet = el('section#sheet', { hidden: true, live: expire, onfocusin });
+  let typed; // whether the keyboard has brought the focus there, and not the mouse
+  let open, shown, scene, press; // the key of what is open, what fills it, its surface, and a press beside it
 
   // Put away whatever is open, and the notice with it.
   function dismiss() {
@@ -64,7 +66,7 @@ export function panels({ state, preview }, clearNotice) {
     dismiss();
     if (isOpen) return;
     press = null;
-    open = key;
+    [open, shown] = [key, fill];
     scene = state.scene;
     sheet.replaceChildren(...fill(el('button#close', icon('close', 16), { label: 'Close', onclick: leave })));
     Object.assign(sheet, { ariaLabel: title, hidden: false, scrollTop: 0 });
@@ -75,23 +77,27 @@ export function panels({ state, preview }, clearNotice) {
   // Leaving from the inside hands the focus back to the key.
   function leave() {
     const key = open;
-    const inside = sheet.contains(document.activeElement);
+    const inside = typed && sheet.contains(document.activeElement);
     dismiss();
     if (inside) key.focus({ preventScroll: true });
   }
 
-  // A key that opens a panel when it is pressed, or held.
-  function menu(id, content, title, fill, props = {}) {
+  // A key that opens a panel when it is pressed, and when it is held one that can have more in it.
+  function menu(id, content, title, fill, props = {}, more = fill) {
     const onclick = ({ detail }) => toggle(key, title, fill, !detail);
     const key = el('button#' + id, content, { label: title, onclick }, props);
-    behind(key, title, fill);
+    behind(key, title, more);
     return key;
   }
-  // The panel that a key keeps for when it is held. If that has nothing to offer, holding
-  // the key is pressing it.
+  // The panel that a key keeps for when it is held. It takes the place of another one of that key. If it
+  // has nothing to offer, holding the key is pressing it.
   function behind(key, title, fill, ready = () => true) {
     key.ariaExpanded = false;
-    hold(key, (keyboard) => (ready() ? toggle(key, title, fill, keyboard) : key.click()));
+    hold(key, (keyboard) => {
+      if (!ready()) return key.click();
+      if (open === key && shown !== fill) dismiss();
+      toggle(key, title, fill, keyboard);
+    });
   }
 
   // A tap elsewhere shuts it. A drag of the picture does not, and the panel shows what

@@ -5,6 +5,7 @@ import { catalog } from '../catalog.js';
 import { AGE, PERIOD, young } from '../clock.js';
 import { compute } from '../compute.js';
 import { apply, dot, mod, placeOf, range, total } from '../math.js';
+import { clocksOf } from '../prints/jets/atlas.js';
 import { stretchesOf } from '../prints/jets/film.js';
 import { flowGLSL } from '../prints/jets/flow.js';
 import { copiesOf, nozzles } from '../prints/jets/nozzles.js';
@@ -55,20 +56,6 @@ test('a plume runs on a mirror, where it is its own image, and a split one keeps
       // Six radii, or a little less where a thin jet was widened.
       assert.ok(gap(plain, jet) > 5.4 && gap(plain, jet) < 6.1);
     }
-  }
-});
-
-test('all nozzles of a surface are very small and equally wide, but for jets that the fluid needs wider', () => {
-  for (const sig of ['*642', '*8.', '632', 'o', '*532']) {
-    const s = surface(sig);
-    const jets = nozzles(s, assign(s)).filter(({ push }) => push);
-    const wide = jets.map(({ nozzle, radius }) => nozzle * radius);
-    const usual = Math.min(...wide);
-    assert.ok(
-      jets.every(({ nozzle }) => nozzle > 0.26 && nozzle < 0.61),
-      sig,
-    );
-    jets.forEach(({ nozzle }, i) => assert.ok(nozzle < 0.271 || wide[i] < 1.001 * usual, sig));
   }
 });
 
@@ -229,7 +216,7 @@ test('a picture of another size comes from the same sheet of ink', () => {
   const { kept } = draws.at(-1).inputs;
   const { dye } = draw({ pixels: 900 });
   const { target, inputs } = draws.at(-1);
-  assert.deepEqual([target.own, inputs.kept], [dye.own, kept]);
+  assert.deepEqual([target.texture, inputs.kept], [dye.texture, kept]);
   assert.ok(kept.width < dye.width);
 });
 
@@ -244,6 +231,7 @@ function clockwork(hash) {
   const times = []; // of the pictures in a view where time turns round
   const reel = []; // of the sheets on film
   const cut = new Set(); // the pictures, which leave out thin ink
+  const weights = []; // of the pictures, over the ones before
   let longest = 0;
   // The pull grows until the end of the film leads to its start. In the first tick there is none.
   const grows = () =>
@@ -282,7 +270,10 @@ function clockwork(hash) {
     const { kept, later, past, future, clocks = [0, 0] } = inputs;
     agree(at(kept) + PERIOD * clocks[0], seconds - total(past), 'the ink that is laid');
     if (later) agree(at(later) + seconds + total(future), PERIOD * clocks[1], 'the ink that is caught');
-    if (later && inputs.show) times.push(seconds);
+    if (later && inputs.show) {
+      times.push(seconds);
+      weights.push(inputs.weight);
+    }
     assert.ok(!cut.has(kept) && !cut.has(later), 'ink flows on without its thin part');
     cut[inputs.show ? 'add' : 'delete'](target);
     assert.ok(seconds < 0.17 || moment.has(kept), 'a walk leads to an empty sheet');
@@ -304,7 +295,7 @@ function clockwork(hash) {
     assert.ok(cut.has(shot.dye), 'a picture has its thin ink');
     return shot;
   }
-  return { ...rest, draw: picture, count, grows, times, reel, period, longest: () => longest };
+  return { ...rest, draw: picture, count, grows, times, weights, reel, period, longest: () => longest };
 }
 
 test('the steps of a walk end at the same parts of a stretch, however much of it has gone by', () => {
@@ -339,7 +330,7 @@ test('where time turns round, two moments of the ink and of the flow add up to a
   const most = range(11).map((i) => `**&tc=t${i + 2}.r0.r1.0`);
   const few = ['t2.0.0.r0', 't2.0.0.r1', 't4.r1.0.r2', 't12.r5.r5.r5'].map((tc) => '*642&tc=' + tc);
   for (const hash of [...most, ...few]) {
-    const { draw, count, grows, times, reel, period, longest, live } = clockwork('#k=' + hash);
+    const { draw, count, grows, times, weights, reel, period, longest, live, tc } = clockwork('#k=' + hash);
     draw();
     const fields = live();
     let pictures = 0;
@@ -363,14 +354,33 @@ test('where time turns round, two moments of the ink and of the flow add up to a
     assert.equal(count['finish(meet(p))'] - before['finish(meet(p))'], 3000);
     assert.ok(count['blown(p)+caught(p)'] - before['blown(p)+caught(p)'] < 900);
     assert.ok(longest() < 0.172, `${hash} walks for ${longest()} s`);
-    assert.equal(live(), fields - 2, 'the sheets of the flowing ink go when it is on film');
+    // After a change of the nozzles all of the ink on film is laid anew, two sheets at a picture or
+    // fewer larger ones, while the pattern goes on and each picture lies thinly over the last one.
+    // Then all is as before, with no sheet more.
+    const old = { ...count, sheets: reel.length };
+    const pause = reel.at(-1) - reel.at(-2);
+    const sheets = Math.round((3 * PERIOD) / pause);
+    const takes = Math.ceil((sheets * clocksOf(tc).divisions) / 2);
+    range(takes).forEach(() => assert.ok(draw({ nozzle: 1 }).wet, hash));
+    range(60).forEach(() => assert.ok(!draw({ nozzle: 1 }).wet, hash));
+    const laid = [...range(takes).fill(0.2), ...range(60).fill(1)];
+    assert.deepEqual(weights.slice(-takes - 61), [1, ...laid]);
+    const anew = reel.slice(old.sheets - 1);
+    anew.slice(1).forEach((time, i) => close(time - anew[i], pause, hash));
+    close(anew.at(-1) - anew[0], 3 * PERIOD, hash);
+    assert.equal(count['finish(meet(p))'] - old['finish(meet(p))'], 2 * (takes + 60));
+    assert.equal(live(), fields);
   }
   // A paused launch is solved too, and the picture then follows the zoom.
-  const { draw } = clockwork('#k=*642&tc=t2.0.0.r0');
+  const { draw, weights } = clockwork('#k=*642&tc=t2.0.0.r0');
   let pictures = 0;
   while (draw({ delta: 0, paused: true }).solved < 1) assert.ok(pictures++ < 100);
   const width = (pixels) => draw({ delta: 0, paused: true, pixels }).dye.width;
   assert.deepEqual([width(300), width(900), width(300)], [1024, 2048, 1024]);
+  // One of another size has nothing to lie over.
+  weights.length = 0;
+  for (const pixels of [900, 900, 300, 300]) draw({ delta: 0, nozzle: 1, pixels });
+  assert.deepEqual(weights, [1, 0.2, 1, 0.2]);
 });
 
 test('a flow with a clock comes round after three periods, and is not solved any more', () => {

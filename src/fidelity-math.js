@@ -6,17 +6,17 @@ import { middleOf } from './disc-rim-gap.js';
 import { chartGeom, projectInto, scalesAt, unproject } from './chart.js';
 import { bandMaxTravelPx, discMaxTravelPx } from './chain-gl-geom.js';
 import { sphereChartGeom, isSheetChart, sheetStep, projectSphereInto, unprojectSphere } from './sphere-chart.js';
-import { euclidChartGeom, projectEuclidInto, riemannTurnPx, unprojectEuclid } from './euclid-chart.js';
+import { euclidChartGeom, FLAT_BALL, projectEuclidInto, riemannTurnPx, unprojectEuclid } from './euclid-chart.js';
 import { onBall } from './chart-common.js';
 import { wentAt } from './exposure.js';
 import { apply } from './hyp.js';
 import { deepStepPx } from './hyp-deep-zoom.js';
 import { smooth, turnAngle } from './gl-math.js';
-import { genLog, psuMaxTravel, eLog, eMaxTravelPx, eApply } from './vendor/motion/motion-60hz.js';
+import { genLog, psuMaxTravel, eLog, eMaxTravelPx, eApply, eIsId } from './vendor/motion/motion-60hz.js';
 import { GAP_SEEN_PX, exposureGhost, ringSpinMotion } from './ghost-model.js';
 import { ghostGradeOf } from './meter-words.js';
 import { UHP_ID, BAND_ID, RADIAL_ID, GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
-import { roundRim } from './chart-kinds.js';
+import { roundRim, asBall } from './chart-kinds.js';
 
 export const QUAD_VS = `#version 300 es
 precision highp float;
@@ -787,10 +787,10 @@ const asideFor = (width, height, aside) => (aside?.[0] || aside?.[1] ? [aside[0]
  * beside one another: from a million times on a smooth zoom was a pop, or two, and from a hundred million on nothing was one, a leap neither, for a card had no digits left for the window itself. Such a picture is told by the window's middle,
  * as one past 16 times on the hyperbolic plane is.
  */
-export const isVastBall = (kind, chart, Rpx, W, H) => kind === 'E' && chart === 'riemann' && Rpx > 500 * Math.max(W, H);
+export const isVastBall = (kind, chart, Rpx, W, H) => kind === 'E' && asBall(chart) && Rpx > 500 * Math.max(W, H);
 /** That disc on this chart, or null where the picture ends at none. Its edge is softer where the picture is a sphere's. */
 export const chartDiscMask = (kind, chart, radius, width, height, fitW, aside) => (roundRim(kind, chart)
-  ? discMaskFor(radius, width, height, kind === 'S' || chart === 'riemann' ? 0.5 : 1, fitW, aside) : null);
+  ? discMaskFor(radius, width, height, kind === 'S' || asBall(chart) ? 0.5 : 1, fitW, aside) : null);
 /** … and of a picture that ends at none: where it stands, and how far it reaches from there (0: it goes on for ever). */
 const placeMask = (width, height, aside, reach) => (aside?.[0] || aside?.[1] ? [0, 0, 0, 0.5, ...asideFor(width, height, aside), reach / width, reach / height] : [0, 0, 0]);
 /** … and of a figure on the Surface's stage (gl3.js, aside), which a hand can take to the edge of its pane as well. null: it stands in its usual place. */
@@ -799,6 +799,18 @@ export const figureMask = (aside) => aside && [0, 0, 0, aside.middle[0] / aside.
 export function asideIn(disc) {
   const middle = disc?.cx && (disc.paneMiddle?.() ?? null);
   return middle ? [disc.cx() - middle[0], disc.cy() - middle[1]] : null;
+}
+
+/**
+ * How far a step E of the plane itself takes the picture of the inverted plane G: Play goes on the plane there, and the ball that all else on that chart turns stands (play-view.js, onInverted). { dx, dy: what stands in the pane's middle, px; rot: by
+ * how much it turns there; far: the way of the place that goes farthest, among the pane's middle, sides and corners }. The middle is told by two places a px to its left and right, for infinity itself, which may stand there, is no place of the plane.
+ */
+function planeStepOn(G, E, W, H) {
+  const out = [0, 0, 0], goes = (x, y) => { const at = unprojectEuclid(G, x, y); if (!at?.z) return null; projectEuclidInto(G, eApply(E, at.z), out); const to = [out[0] - x, out[1] - y]; return to.every(Number.isFinite) ? to : null; };
+  const a = goes(0.5 * W - 1, 0.5 * H), b = goes(0.5 * W + 1, 0.5 * H), step = { dx: 0, dy: 0, rot: 0, far: 0 };
+  if (a && b) { step.dx = 0.5 * (a[0] + b[0]); step.dy = 0.5 * (a[1] + b[1]); const r = Math.atan2(a[1] - b[1], 2 + b[0] - a[0]); step.rot = Math.abs(r) < 1e-5 ? 0 : r; }
+  for (const u of [0, 0.5, 1]) for (const v of [0, 0.5, 1]) { const to = u === 0.5 && v === 0.5 ? [step.dx, step.dy] : goes(u * W, v * H); if (to) step.far = Math.max(step.far, Math.hypot(...to)); }
+  return step;
 }
 
 /**
@@ -862,7 +874,7 @@ export function computeCameraFidelityMotion({
     }
   } else if (kind === 'E') {
     const Ge = euclidChartGeom(chart, safeW, safeH, { subtype: euclidSubtype, zoom: safeZoom, scaleE, cellScale, riemannView, fitW });
-    if (chart === 'riemann') {
+    if (asBall(chart)) {
       if (riemannView && prevRiemannView) {
         // (the ball's middle, `ballAt`, is far outside a picture that was zoomed in a thousand times about a pointer: what counts is what is in the picture)
         const ball = ballAt ? { ...Ge, cx: ballAt[0], cy: ballAt[1] } : Ge;
@@ -876,6 +888,10 @@ export function computeCameraFidelityMotion({
         if (euclidSubtype === 'rosette' && frameAccE && flowPx < 0.01) {
           turnPx = Math.atan2(frameAccE[1], frameAccE[0]) * Ge.Rpx;
         }
+      }
+      if (chart === 'inverted' && frameAccE && !eIsId(frameAccE)) {
+        const step = planeStepOn(ballAt ? { ...Ge, cx: ballAt[0], cy: ballAt[1] } : Ge, frameAccE, safeW, safeH);
+        dx += step.dx; dy += step.dy; rotRad += step.rot; flowPx += step.far;
       }
     } else if (chart === 'ring') {
       const spin = ringSpinMotion({
@@ -919,7 +935,8 @@ export function computeCameraFidelityMotion({
   }
 
   const zoomPx = Math.abs(Math.log(Math.max(0.25, zoomRatio))) * Math.max(400, zoomReach);
-  const slidePx = hadSlide ? Math.max(10, Math.max(0, slideDelta) * Math.max(200, effRpx)) : 0;
+  // (a slider's step goes by the picture's radius, which is not that of the inverted plane's ball)
+  const slidePx = hadSlide ? Math.max(10, Math.max(0, slideDelta) * Math.max(200, kind === 'E' && chart === 'inverted' ? effRpx / FLAT_BALL : effRpx)) : 0;
   // A centred spin has no heading at the centre. Retain the sign of
   // travel along the rim. Do not infer a spin from a mixed pan.
   if (!turnPx && rotRad && dx * dx + dy * dy < 1e-4) turnPx = Math.sign(rotRad) * flowPx;

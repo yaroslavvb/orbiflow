@@ -34,7 +34,7 @@ test('every surface of the catalog can be linked, revisited and seen in every pr
 
 test('every setting of a view survives its link', () => {
   const unusual = { print: 'clocks', chart: 'log', tc: 'c2.0.0.1', dir: 'mirror.1' };
-  Object.assign(unusual, { playing: true, paused: true, marks: true, rate: 4 });
+  Object.assign(unusual, { playing: true, paused: true, marks: true, rate: 4, nozzle: 0.55 });
   const words = encode(update(load('#k=*642'), unusual));
   assert.match(words, plain);
   const link = decode(words);
@@ -62,6 +62,10 @@ test('a camera and an assignment go round through the same link, and a usual val
   const { zoom, pan, pose } = decode('#k=o&z=1e9&pan=1_x&camera=1_2');
   assert.deepEqual([zoom, pan, pose], [undefined, undefined, undefined]);
   assert.equal(load('#k=o&rate=99').rate, 16);
+  assert.deepEqual(
+    ['', '&nozzle=0', '&nozzle=7', '&nozzle=0.33', '&nozzle=x'].map((n) => load('#k=o' + n).nozzle),
+    [0.2, 0.1, 1, 0.35, 0.2],
+  );
 });
 
 test('a link holds how a ball is turned, and one from before opens with the usual lean', () => {
@@ -109,6 +113,10 @@ test('the full app gets the same view, in its own words, wherever this page stan
   const github = at('https://yaroslavvb.github.io/orbiflow/orbiflow-mini/');
   assert.match(github, /^https:\/\/yaroslavvb\.github\.io\/orbiflow\/#k=.*&v=.*&z=2&pan=0\.1_0$/);
   assert.doesNotMatch(github, /camera/);
+  // Its usual nozzle is a large one, so ours goes along for the print that has any.
+  assert.match(github, /&nozzle=0\.2&/);
+  const clocks = update(state, { print: 'clocks' });
+  assert.doesNotMatch(fullLink(clocks, pose, new URL('http://localhost/')), /nozzle/);
   assert.match(at('https://some.spacesheep.app/'), /^https:\/\/spacesheep\.dev\/@yaroslavvb\/orbiflow#/);
   assert.match(at('http://localhost:8000/dist/'), /^https:\/\/yaroslavvb\.github\.io\/orbiflow\/#/);
 });

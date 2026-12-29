@@ -160,11 +160,11 @@ export function renderer(canvas, run, rebuilt) {
     small = ratio > 1 && picture.step > (small ? 0.7 : 1) * swift;
     const fine = small ? coarse : 1;
     const scale = dpr * picture.scale;
-    const { grid, solved, anew, ...uniforms } = simulation?.({ ...picture, scale }) ?? {};
+    const { grid, solved, anew, wet, ...uniforms } = simulation?.({ ...picture, scale }) ?? {};
     const [width, height] = size.map((n) => Math.round(n * dpr));
     if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
     const { drawingBufferWidth: renderW, drawingBufferHeight: renderH } = gl;
-    Object.assign(picture, { solved, fineness, gpu: { ...grid, renderW, renderH } });
+    Object.assign(picture, { solved, wet, fineness, gpu: { ...grid, renderW, renderH } });
     // At rest the picture that is on the screen stays there, and the card can rest too. But draw
     // it once a second, for a browser may lose it while the page is out of sight.
     const second = Math.floor(picture.now / 1000);

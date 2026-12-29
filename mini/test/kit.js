@@ -197,8 +197,9 @@ export function jets(hash, { seen = () => {}, made = () => {}, run = compute() }
     field(width, height, options, old) {
       if (old?.width === width && old.height === height) return old;
       old?.release();
-      const own = { live: true }; // a copy of the field shares it
-      return (live++, { width, height, ...options, own, release: () => (live--, (own.live = false)) });
+      const texture = { live: true }; // a copy of the field shares it
+      const release = () => (live--, (texture.live = false));
+      return (live++, { width, height, ...options, texture, release });
     },
     load: ({ width, height }) => gpu.field(width, height),
     mipmap: ({ mipmaps }) => assert.ok(mipmaps, 'only a field with mip levels can be shown'),
@@ -207,17 +208,18 @@ export function jets(hash, { seen = () => {}, made = () => {}, run = compute() }
       const [, name = ''] = code.match(/pack\((.*),turn\)/) ?? [];
       made(name, code);
       return (target, inputs) => {
-        for (const { own } of [target, ...Object.values(inputs)].filter(Boolean))
-          assert.ok(own?.live ?? true, name);
+        for (const { texture } of [target, ...Object.values(inputs)].filter(Boolean))
+          assert.ok(texture?.live ?? true, name);
         seen(target, inputs, name);
       };
     },
   };
   const advance = print.create(gpu, scene, run, tc);
   // One picture, with the cell so many pixels long.
-  const draw = ({ delta = 1 / 60, paused = false, pixels = 300, step } = {}) => {
-    const shot = advance({ delta, step, view: { paused }, scale: pixels / Math.max(...scene.span) });
-    assert.ok(shot.dye.own.live, 'the picture is gone');
+  const draw = ({ delta = 1 / 60, paused = false, nozzle = 0.2, pixels = 300, step } = {}) => {
+    const scale = pixels / Math.max(...scene.span);
+    const shot = advance({ delta, step, view: { paused }, nozzle, scale });
+    assert.ok(shot.dye.texture.live, 'the picture is gone');
     return shot;
   };
   return { draw, scene, tc, uniforms, live: () => live };
@@ -228,7 +230,7 @@ export function jets(hash, { seen = () => {}, made = () => {}, run = compute() }
 export function fluidMark() {
   let code;
   const { uniforms } = jets('', { made: (name, text) => name.startsWith('vec3(push') && (code = text) });
-  const { tones, lists, ...numbers } = uniforms;
+  const { tones, lists, usual, ...numbers } = uniforms;
   const shaders = [streamGLSL, walkGLSL, inkGLSL].reduce((text, ink) => text.replace(ink, ''), code);
   const round = (_, v) => (typeof v === 'number' ? +v.toFixed(5) : v);
   const text = shaders.replace(/\/\/.*|\s/g, '') + JSON.stringify(numbers, round);

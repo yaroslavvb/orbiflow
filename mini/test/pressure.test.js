@@ -116,7 +116,7 @@ test('no wave gets more than its share of the far pressure, and the long ones ge
 });
 
 test('the flow spreads by one length each way, however fast it goes and however long the page is', () => {
-  const [, spread, share] = flowGLSL.match(/SPREAD = ([\d.]+);[^]* s = (.*);\n/);
+  const [, spread, share] = flowGLSL(false).match(/SPREAD = ([\d.]+);[^]* s = (.*);\n/);
   const body = share.replace('span.yx/span', 'long');
   const code = `const dt = 1/120, SPREAD = ${spread}; return ${body}`;
   const shareOf = Function('clamp', 'f', 'long', code).bind(null, clamp);

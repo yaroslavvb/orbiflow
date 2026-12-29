@@ -62,7 +62,10 @@ const asWallpaper = (domain) => (domain?.frieze ? { ...domain, frieze: false } :
 // (and a piece whose walls carry the colours of an assignment, `times`, has the grids of the surface without them: his ask of the same day for oo in two colours)
 const bare = (domain) => (domain?.times ? { ...domain, colorSym: undefined } : domain);
 const simResUpdated = (cell) => legacy.simRes({ ...cell, domain: asWallpaper(bare(cell.domain)) });
-const dyeGridUpdated = (cell) => legacy.dyeGrid(cell.opts.isPhone ? { ...cell, domain: asWallpaper(cell.domain) } : cell);
+// (the inverted plane, of Mon 28 Dec 2026, is Riemann's sphere from over infinity: it takes the ball's grids)
+const onTheBall = (cell) => (cell.chart === 'inverted' ? { ...cell, chart: 'riemann' } : cell);
+const simGridUpdated = (cell) => legacy.simGrid(onTheBall(cell));
+const dyeGridUpdated = (cell) => legacy.dyeGrid(onTheBall(cell.opts.isPhone ? { ...cell, domain: asWallpaper(cell.domain) } : cell));
 
 // dyeRes intentionally diverged from df5c945 for n-1216-144741: tablet_high (>= 950 px short side, tier <= 1)
 // upgrades hyperbolic charts to >= 1024 dyeRes regardless of domHalf so *2223 tc (maxH=0.44) and peers match desktop sharpness;
@@ -164,7 +167,7 @@ test('a card that tells no time of its own is cool again a second after its last
 
 proveLevers(test, {
   plan,
-  legacy: { ...legacy, simRes: simResUpdated, dyeGrid: dyeGridUpdated, dyeRes: dyeResUpdated, movingLeastNext: movingLeastNextUpdated, gpuHotNext: gpuHotNextUpdated },
+  legacy: { ...legacy, simGrid: simGridUpdated, simRes: simResUpdated, dyeGrid: dyeGridUpdated, dyeRes: dyeResUpdated, movingLeastNext: movingLeastNextUpdated, gpuHotNext: gpuHotNextUpdated },
   planFile: new URL('../src/plan-fluid.js', import.meta.url),
   legacyFile: new URL('./legacy/plan-fluid.mjs', import.meta.url),
   free: {
@@ -207,7 +210,7 @@ proveLevers(test, {
     // The helpers the old lines call are their own old lines, as the engine had them (each proven as a lever too).
     simRes: (dev, s) => ({
       ...freeOf(dev, s),
-      wantAdaptiveSimResCfg: (domain, chart, opts) => legacy.simGrid({ domain, chart, opts }),
+      wantAdaptiveSimResCfg: (domain, chart, opts) => simGridUpdated({ domain, chart, opts }),
       fullGrids: (tier) => legacy.fullGrids({ gpuClass: dev.gpuClass, tier }),
       lastRenderTier: s.tier,
       isWideEuclidPlane: (domain) => legacy.isWideEuclidPlane({ domain, lastCanvasW: s.lastCanvasW, lastCanvasH: s.lastCanvasH }),

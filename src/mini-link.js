@@ -10,14 +10,17 @@ import { decode } from './model.js';
 import { turnToken } from './sphere.js';
 
 const PRINTS = ['jets', 'clocks', 'pebbles', 'quotient'];                    // (what Mini draws; any other print opens there in the Jets)
-const TAKES = ['k', 'p', 'print', 'chart', 'tc', 'dir', 'rate', 'play', 'paused', 'marks', 'v', 'z', 'pan', 'ball'];
+const TAKES = ['k', 'p', 'print', 'chart', 'tc', 'dir', 'rate', 'play', 'paused', 'marks', 'v'], LENS = ['z', 'pan', 'ball'];
 const NEAREST = 128;                                                         // (Mini's largest zoom)
 
-/** How Riemann's ball stands where the address does not say it in Mini's words: past 8 times it has words of its own (ball-words.js), and a rosette opens on a ball that leans back, which stands upright in Mini. */
-function ballIn(said, words, chart) {
+/** How near the picture is, how far aside, and how its ball stands. Past 8 times Riemann's ball has words of its own for that (ball-words.js), and a rosette opens here on a ball that leans back, which stands upright in Mini. The inverted
+ *  plane is a ball too, seen from over infinity: Mini has it not and opens the flat plane, where none of this says anything. */
+function lensOf(said, words, chart) {
+  if (chart === 'inverted') return {};
   const far = said.has('bz') && ballFrom(said, decode(words)), part = far && Math.min(1, NEAREST / far.zoom);
-  if (far) return { ball: turnToken(far.ball), z: far.zoom * part, pan: far.off.map((v) => v * part).join('_') };
-  return !said.has('ball') && chart === 'riemann' && /\.$/.test(said.get('k')) ? { ball: turnToken(defaultRiemannView('rosette')) } : {};
+  if (far) return { z: far.zoom * part, pan: far.off.map((v) => v * part).join('_'), ball: turnToken(far.ball) };
+  const lens = Object.fromEntries(LENS.filter((key) => said.has(key)).map((key) => [key, said.get(key)]));
+  return chart === 'riemann' && /\.$/.test(said.get('k')) ? { ball: turnToken(defaultRiemannView('rosette')), ...lens } : lens;
 }
 
 /** Mini's address beside this page's own: a folder of it on GitHub Pages and at home, a space of its own on Spacesheep. */
@@ -32,7 +35,7 @@ export function miniLink(words, { chart = '', v = '', marks = false, tc = '' } =
   for (const key of TAKES) if (said.has(key)) link.set(key, said.get(key));
   if (!PRINTS.includes(link.get('print'))) link.set('print', 'jets');
   if (chart) link.set('chart', chart);
-  for (const [key, value] of Object.entries(ballIn(said, words, chart))) link.set(key, value);
+  for (const [key, value] of Object.entries(lensOf(said, words, chart))) link.set(key, value);
   if (tc && link.has('tc')) link.set('tc', tc);
   if (v && !link.has('v')) link.set('v', v);
   if (!link.has('z')) link.set('z', '1');      // (Mini opens a wallpaper farther away, and this page says a zoom of one with no word)

@@ -10,20 +10,30 @@ import { chartMeant, chartNamed, clampZoom, farCorner, onBall, ZOOM_MAX } from '
 import { PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
 import { ballOf, placeAt, screenAt, angleAt, onTheBall, turnFrom } from './ball-near.js';
 
-export const EUCLID_WALLPAPER_CHARTS = ['plane', 'proj', 'riemann'];
+export const EUCLID_WALLPAPER_CHARTS = ['plane', 'proj', 'riemann', 'inverted'];
 // Friezes open in their flat strip, with the conformal ring as the second view: his note of Fri 11 Dec 2026, 11:41,
 // "for the frieze patterns, make the flat strip the default view". (From Sun 6 Dec, at his word of that day, the
 // ring was the first: "make this original circular one the default, and the strip should be the second view".)
 export const EUCLID_FRIEZE_CHARTS = ['plane', 'ring'];
 export const EUCLID_ROSETTE_CHARTS = ['plane', 'riemann'];
-export const EUCLID_CHARTS = ['plane', 'proj', 'riemann', 'ring'];
+export const EUCLID_CHARTS = ['plane', 'proj', 'riemann', 'ring', 'inverted'];   // (the first four in the order of their numbers, EUCLID_CHART_IDS)
 
 export const EUCLID_CHART_IDS = {
   plane: PLANE_ID,
   proj: PROJ_ID,
   riemann: RIEMANN_ID,
+  inverted: RIEMANN_ID,
   ring: RING_ID,
 };
+
+/**
+ * The inverted plane, w = c / z: the plane's infinity in the middle, and every line of the pattern a circle through it (his typed ask of Mon 28 Dec 2026, by Simone Conradi's
+ * picture of the Engel map). It is Riemann's sphere seen from over infinity, so many times larger than the ball at the same zoom that what is in the pane is flat to a thirtieth of
+ * a px, over the plane so many times smaller. So all that knows the ball draws it, and a hand that turns the ball slides the picture.
+ */
+export const FLAT_BALL = 128;
+/** How far from the plane's origin the place is that lies on it as far from infinity as the ball's edge would be: the size of a cell of the square torus. */
+const INVERTED_R = 1;
 
 export const EUCLID_RING_COPIES = 8;
 
@@ -122,6 +132,7 @@ export function euclidChartName(chart, subtype = 'wallpaper') {
   if (c === 'plane') return subtype === 'frieze' ? 'Flat strip' : 'Flat plane';
   if (c === 'proj') return 'Projective disc';
   if (c === 'riemann') return 'Riemann sphere';
+  if (c === 'inverted') return 'Inverted plane';
   return 'Conformal ring';
 }
 
@@ -133,6 +144,7 @@ export function euclidChartNext(chart, subtype = 'wallpaper') {
   if (c === 'plane') return subtype === 'frieze' ? 'flat strip' : 'flat plane';
   if (c === 'proj') return 'projective disc';
   if (c === 'riemann') return 'Riemann sphere';
+  if (c === 'inverted') return 'inverted plane';
   return 'conformal ring';
 }
 
@@ -167,9 +179,10 @@ function liftToS2(v) {
 
 /**
  * Default SO(3) view rotation for the Riemann sphere chart, matching sphere.js rotX(-a) convention:
- * tilts the stereographic North Pole (0, 0, 1) toward +y and +z by subtype-specific angle.
+ * tilts the stereographic North Pole (0, 0, 1) toward +y and +z by subtype-specific angle. The inverted plane has infinity right in front.
  */
-export function defaultRiemannView(subtype = 'wallpaper') {
+export function defaultRiemannView(subtype = 'wallpaper', chart = 'riemann') {
+  if (normEuclidChart(chart, subtype) === 'inverted') return [1, 0, 0, 0, -1, 0, 0, 0, -1];
   const deg = subtype === 'rosette' ? 22 : subtype === 'frieze' ? 35 : 32;
   const a = deg * DEG;
   const c = Math.cos(a);
@@ -242,15 +255,15 @@ export function euclidChartGeom(chart, W, H, opts = {}) {
   const cy = H / 2 + (Number.isFinite(o.panY) ? o.panY : 0);
   const RpxBase = Math.max(10, 0.47 * Math.min(fw, H));
   const z = clampZoom(o.zoom);
-  const Rpx = RpxBase * z;
+  const flat = c === 'inverted' ? FLAT_BALL : 1, Rpx = RpxBase * z * flat;
   const cs = Number.isFinite(o.cellScale) && o.cellScale > 0 ? Math.max(0.25, Math.min(1, o.cellScale)) : 1;
   const scaleE = Number.isFinite(o.scaleE) && o.scaleE > 0 ? o.scaleE : (RpxBase / 2.35) * cs * z;
 
   const projR = 2.6 / cs;
-  const stereoR = subtype === 'rosette' ? 1.65 : subtype === 'frieze' ? 1.8 : 2.1 / cs;
+  const stereoR = subtype === 'rosette' ? 1.65 : subtype === 'frieze' ? 1.8 : (flat > 1 ? (0.5 * INVERTED_R) / flat : 2.1) / cs;
   const riemannView = o.riemannView && Array.isArray(o.riemannView) && o.riemannView.length === 9
     ? fixSO3(o.riemannView)
-    : defaultRiemannView(subtype);
+    : defaultRiemannView(subtype, c);
   const copies = Number.isFinite(o.ringCopies) && o.ringCopies >= 1
     ? Math.round(o.ringCopies)
     : ringCopies(o.ringPeriod);
@@ -280,6 +293,7 @@ export function euclidChartGeom(chart, W, H, opts = {}) {
     originScale,
     projR,
     stereoR,
+    homeR: flat > 1 ? 2.1 / cs : stereoR,        // (how far out the plane is worth looking at: on the ball the half of it that faces its origin)
     riemannView,
     ringCopies: copies,
     ringHalf,
@@ -290,6 +304,15 @@ export function euclidChartGeom(chart, W, H, opts = {}) {
 
 /** The radius (px) at which the conformal ring draws the height y of a frieze's strip. */
 export const ringRadius = (G, y) => G.ringMid * Math.exp(Math.max(-6, Math.min(6, y / G.ringKappa)));
+
+export const isInverted = (G) => !!G && G.chart === 'inverted';
+/** How far infinity is from the picture's farthest corner on the inverted plane, and where it stands: { x, y, past: that way, px, k: the px that the place at |w| = 1 is from it, unit: how many px a unit of the plane has at the ring a cell from its origin }. */
+export function invertedAt(G) {
+  const { cx, cy, Rpx, stereoR, riemannView: M, W, H } = G, x = cx - Rpx * M[2], y = cy + Rpx * M[5];
+  return { x, y, k: 2 * Rpx * stereoR, unit: 2 * Rpx * stereoR * (G.cellScale || 1) ** 2, past: Math.hypot(Math.max(Math.abs(x), Math.abs(W - x)), Math.max(Math.abs(y), Math.abs(H - y))) };
+}
+/** The inverted plane shows a disc of the plane, r about a place `far` from the plane's origin, as a disc too: by how much its middle stands farther from infinity than the place itself does, and its radius, px. With the origin in it, it is all that lies outside of a circle (both less than 0). */
+export function invertedDisc(k, far, r) { const l = far * far - r * r || 1e-12; return { out: (far * far) / l, r: (k * r) / l }; }
 
 const _from = [0, 0], _seen = { x: 0, y: 0, up: 0, px: 0 };
 /**
@@ -407,7 +430,7 @@ export function euclidScaleAt(G, p) {
  * the ball stands at first: a hand meets that end at infinity itself alone, where there is nothing to be seen. More than 8
  * is a wallpaper's alone, whose pieces grow small without end: a rosette's one goes from the middle to infinity.
  */
-const ZOOM_ENDS = { ring: 3.2, riemann: 1e10 };
+const ZOOM_ENDS = { ring: 3.2, riemann: 1e10, inverted: 1e10 / FLAT_BALL };
 export const euclidZoomMax = (chart, subtype = 'wallpaper') => Math.min(ZOOM_ENDS[chart] ?? ZOOM_MAX, subtype === 'wallpaper' ? Infinity : ZOOM_MAX);
 
 /**
@@ -464,7 +487,7 @@ export function euclidMarkAngle(G, p, dir) {
 export function euclidViewRadius(G) {
   const id = G.chartId;
   if (id === 1) return Math.min(18, G.projR * 4.5);
-  if (id === 2) return Math.min(18, G.stereoR * 4.5);
+  if (id === 2) return Math.min(18, (G.homeR || G.stereoR) * 4.5);
   if (id === 3) return (G.ringHalf || EUCLID_RING_COPIES) + 0.5;
   return farCorner(G) / G.scaleE + 0.5;
 }
