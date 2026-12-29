@@ -5,14 +5,11 @@
 //   roto          both, a glide around the equator of its center
 //   limit         an ideal point, called at
 // An axis is a covector, like the normal of a wall, and vanishes on its line.
-import { ORIGIN, TAU, apply, dot, near, unit } from './math.js';
+import { ORIGIN, TAU, apply, dot, isWhole, near, unit } from './math.js';
 
 // A rotation through 2πa/b has order b, even when a > 1.
 function orderOf(angle) {
-  for (let n = 1; n <= 1024; n++) {
-    const d = (n * angle) / TAU;
-    if (Math.abs(d - Math.round(d)) < 1e-6) return n;
-  }
+  for (let n = 1; n <= 1024; n++) if (isWhole((n * angle) / TAU)) return n;
 }
 
 // The four numbers of a motion tell what stays, in all three spaces alike. Those of a turn of the sphere

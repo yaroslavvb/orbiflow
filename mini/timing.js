@@ -1,6 +1,6 @@
 // Which frames of the browser get a picture, and when in them it is drawn.
 import { pictureHz } from './clock.js';
-import { leastBy, total } from './math.js';
+import { leastBy, quantile, total } from './math.js';
 
 // A screen refreshes at one of these rates, and a browser that saves power calls us only 30 times a second.
 // A page that is held back by its own work beats slower than its screen too. So a rate under 60 is only
@@ -37,8 +37,8 @@ export function pacing() {
     // A page that asks for 120 may be on a screen of 60. Its first waits tell at once.
     if (!guess && waits.length === 4 && total(waits) > 5500 / hz) hz = 60;
     if (waits.length < 31) return;
-    const sorted = waits.toSorted((a, b) => a - b);
-    const single = sorted[7] < 0.6 * sorted[15] ? sorted[7] : sorted[15];
+    const [short, usual] = [0.25, 0.5].map((part) => quantile(waits, part));
+    const single = short < 0.6 * usual ? short : usual;
     const next = closest((1000 * total(waits.map((x) => Math.round(x / single)))) / total(waits), lowest);
     const off = (x) => Math.abs(x - Math.round(x));
     const misfit = (rate) => total(waits.map((x) => off((x * rate) / 1000)));

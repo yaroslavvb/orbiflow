@@ -5,7 +5,7 @@ import { room } from '../math.js';
 import { INKS, palette } from '../palette.js';
 import { atlasGLSL } from './jets/atlas.js';
 import { fluid } from './jets/fluid.js';
-import { copiesOf, nozzles } from './jets/nozzles.js';
+import { imagesOf, nozzles } from './jets/nozzles.js';
 import { streamGLSL } from './jets/stream.js';
 
 // The features take the inks in turn, in the order of their list. A symmetry shifts
@@ -98,7 +98,7 @@ const jetsGLSL = (jets, copies) => `
 function blowing(scene, tc, large) {
   const jets = nozzles(scene, tc, large);
   const flow = large && scene.features.some(({ kind }) => kind === 'corner');
-  const copies = jets.flatMap((jet, owner) => copiesOf(scene, tc, jet).map((copy) => ({ ...copy, owner })));
+  const copies = jets.flatMap((jet, owner) => imagesOf(scene, tc, jet).map((copy) => ({ ...copy, owner })));
   return {
     flow,
     jets: jets.flatMap(({ radius, push, sway, wander }) => [radius, push, sway, wander]),

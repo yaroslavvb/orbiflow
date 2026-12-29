@@ -3,7 +3,7 @@
 // take over from its last position. The picture should feel the same as in the full app,
 // so the numbers here are those of its src/pattern-gestures.js.
 import { minus, mix, sum } from '../math.js';
-import { glide, throwOf, wayOf, whole } from './release.js';
+import { pull, throwOf, wayOf, whole } from './release.js';
 import { follower, none, pixels, trail } from './trail.js';
 
 export const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -34,6 +34,8 @@ export function contacts(canvas, emit) {
     const pen = all.find((p) => p.type === 'pen');
     return pen ? [pen] : all;
   }
+  // Two that a trackpad made up, see wheel.js.
+  const madeUp = () => fingers()[0]?.type === 'trackpad';
   function grip() {
     const [a = { at: [0, 0] }, b = a] = fingers();
     return [...a.at, ...b.at];
@@ -49,7 +51,7 @@ export function contacts(canvas, emit) {
   function hold(place) {
     const [x, y, half] = whole(place);
     // A trackpad turns all, wherever the pointer is.
-    grasp = { at: minus([x, y], soft.left()), half: points.has(-1) ? 1e6 : half };
+    grasp = { at: minus([x, y], soft.left()), half: madeUp() ? 1e6 : half };
     taps &&= !half; // a tap is of one finger
     next = null;
   }
@@ -71,8 +73,8 @@ export function contacts(canvas, emit) {
 
   function down(e) {
     if (e.button > 0) return;
-    // A press takes over from the two that a trackpad made up, see wheel.js.
-    if (points.has(-1)) stop();
+    // A real one takes over from those.
+    if (madeUp() && e.pointerType !== 'trackpad') stop();
     // A third finger does not count, and none does beside a pen.
     if (points.size > 1 && e.pointerType !== 'pen') return;
     const others = fingers();
@@ -137,21 +139,19 @@ export function contacts(canvas, emit) {
       if (grasp.about) thrown = grasp;
       hold(from);
     }
-    const { way: further, rest } = glide(grasp.velocity, ms - took);
-    soft.take(sum(wayOf(from, to), further));
-    grasp.velocity = rest;
+    grasp.velocity = pull(soft, [from, to, took], grasp.velocity, ms);
     const runs = !points.size || !!next;
     if (!runs) slow = mix(slow, steady(), -Math.expm1(-ms / 80));
     const shown = soft.step(ms, slow);
     const way = grasp.about ? [0, 0, ...shown.slice(2)] : shown;
     if (pixels(shown)) emit({ source: grasp.half ? 'pinch' : 'drag', ...grasp, end: whole(to), way, runs });
     if (!runs) grasp.at = sum(grasp.at, shown);
-    return points.size > 0 || !!rest || !soft.rests();
+    return points.size > 0 || !!grasp.velocity || !soft.rests();
   }
 
   // Those that are down take hold again. A page that is hidden does not hear them lift.
   function stop(hidden) {
-    for (const id of points.keys()) if (hidden || id < 0) points.delete(id);
+    for (const [id, { type }] of points) if (hidden || type === 'trackpad') points.delete(id);
     begin(true);
   }
   path.start(0, none);

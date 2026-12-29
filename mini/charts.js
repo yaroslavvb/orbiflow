@@ -48,6 +48,10 @@ export const chartGLSL = ({ kind, edgeGLSL, glsl, backGLSL, ball }) => `
   const bool onBall = ${!!ball};
   // A card can lose the asinh of a large negative number.
   float arsinh(float x) { return sign(x)*asinh(abs(x)); }
+  // The half of a ball that faces us, and all of one from the stereographic plane.
+  vec3 onGlobe(vec2 z) { return vec3(z,sqrt(max(0.,1.-dot(z,z)))); }
+  vec2 facing(vec3 p) { return p.z > 0. ? p.xy : vec2(2.); }
+  vec3 raised(vec2 z) { float k = 2./(1.+dot(z,z)); return vec3(k*z,k-1.); }
   float chartEdge(vec2 z) { return ${edgeGLSL}; }
   vec3 toModel(vec2 z, mat3 ball) { ${glsl} }
   vec2 fromModel(vec3 p, vec2 z, vec3 q) { ${backGLSL} }`;

@@ -6,6 +6,9 @@ export const mod = (x, n) => ((x % n) + n) % n;
 export const gcd = (a, b) => (b ? gcd(b, a % b) : Math.abs(a));
 export const range = (n) => Array.from({ length: n }, (_, i) => i);
 export const total = (list) => list.reduce((a, b) => a + b, 0);
+// The one that so large a part of some numbers does not reach, such as the middle one for a half.
+export const quantile = (list, part) => list.toSorted((a, b) => a - b)[Math.floor(part * list.length)];
+export const isWhole = (x) => Math.abs(x - Math.round(x)) < 1e-6;
 // The item with the least of some number. Of those that differ by no more than the slack, the first.
 export const leastBy = (list, of, slack = 0) =>
   list.reduce((a, b) => (of(b) < of(a) - slack ? b : a), list[0]);

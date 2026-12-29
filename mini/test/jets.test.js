@@ -7,7 +7,7 @@ import { apply, dot, mod, placeOf, range, total } from '../math.js';
 import { clocksOf } from '../prints/jets/atlas.js';
 import { stretchesOf } from '../prints/jets/film.js';
 import {} from '../prints/jets/flow.js';
-import { copiesOf, nozzles } from '../prints/jets/nozzles.js';
+import { imagesOf, nozzles } from '../prints/jets/nozzles.js';
 import { walkGLSL } from '../prints/jets/walk.js';
 import { surface } from '../surface.js';
 import { assign } from '../time-color.js';
@@ -20,7 +20,7 @@ test('every feature of the catalog has a jet, and each jet stands in the tile', 
     const jets = nozzles(s, tc);
     assert.deepEqual(new Set(jets.map((j) => j.feature)), new Set(s.features), sig);
     for (const jet of jets) {
-      const copies = copiesOf(s, tc, jet);
+      const copies = imagesOf(s, tc, jet);
       assert.ok(copies.flatMap((c) => [...c.place, ...c.copy]).every(Number.isFinite), sig);
       const [x, y, u, v] = copies[0].place;
       const f = 1 / (1 + (s.G.curvature * (x * x + y * y)) / 4);
@@ -42,7 +42,7 @@ test('a plume runs on a mirror, where it is its own image, and a split one keeps
   const s = surface('*642');
   // The copies of a jet nearest to it, over its distance to them in radii.
   const gap = (tc, jet) => {
-    const [[x, y], ...others] = copiesOf(s, tc, jet).map((c) => c.place);
+    const [[x, y], ...others] = imagesOf(s, tc, jet).map((c) => c.place);
     const scale = 1 / (1 - (x * x + y * y) / 4);
     return Math.min(...others.map(([u, v]) => Math.hypot(u - x, v - y) * scale)) / jet.radius;
   };
@@ -90,7 +90,7 @@ test('no more than four copies of jets reach one place, as many as the list of a
     const scale = (x, y) => 1 / Math.max(1e-4, 1 + (s.G.curvature * (x * x + y * y)) / 4);
     const [small, large] = [false, true].map((size) =>
       nozzles(s, tc, size).flatMap((jet) =>
-        copiesOf(s, tc, jet).map(({ place: [x, y] }) => ({ x, y, reach: 2.7 * jet.radius })),
+        imagesOf(s, tc, jet).map(({ place: [x, y] }) => ({ x, y, reach: 2.7 * jet.radius })),
       ),
     );
     const side = range(64).map((i) => (i + 0.5) / 64);

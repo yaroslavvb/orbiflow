@@ -9,7 +9,7 @@ import { gpu } from './render/gpu.js';
 import marks from './render/marks.js';
 import smearGLSL, { seenElsewhere } from './render/smear.js';
 import { stopwatch } from './render/stopwatch.js';
-import { farGLSL, latticeOf, lay, layout, swatchGLSL } from './render/swatch.js';
+import { homeGLSL, latticeOf, lay, layout, swatchGLSL } from './render/swatch.js';
 
 // From 3000 pixels a second on, on a dense screen, the passes before the last one draw half as
 // many pixels, or a flick would take longer than there is time. The blur is then far longer than
@@ -54,7 +54,7 @@ const pictureGLSL = ({ far, swatch }) => `
   uniform vec4 camera, tile;
   uniform float time;
   uniform float fine; // the size of this pass beside that of the canvas
-  ${far ? farGLSL : ''} ${swatch ? swatchGLSL : ''}
+  ${far ? homeGLSL : ''} ${swatch ? swatchGLSL : ''}
   void main() {
     vec2 z = through();
     vec3 q = toModel(z,ball);

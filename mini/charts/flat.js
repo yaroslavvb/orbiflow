@@ -53,11 +53,7 @@ export default [
       fromModel: ([x, y], ball = lean) => turning.fromModel(stereographic.toModel([x / k, y / k]), ball),
       under: (p) => stereographic.toModel(times(1 / k, p)),
     })),
-    glsl: `vec3 p = ball*vec3(z,sqrt(max(0.,1.-dot(z,z))));
-      return vec3(setting*p.xy/above(p),1.);`,
-    backGLSL: `vec2 u = p.xy/setting;
-      float k = 2./(1.+dot(u,u));
-      vec3 seen = vec3(k*u,k-1.)*ball;
-      return seen.z > 0. ? seen.xy : vec2(2.);`,
+    glsl: 'vec3 p = ball*onGlobe(z); return vec3(setting*p.xy/above(p),1.);',
+    backGLSL: 'return facing(raised(p.xy/setting)*ball);',
   },
 ];

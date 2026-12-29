@@ -35,7 +35,7 @@ export function lay(ground, repeat, { copy }, home) {
 }
 
 // Bring a frame home by whole steps of the lattice, and tell the copy that it came from.
-export const farGLSL = `
+export const homeGLSL = `
   uniform vec2 steps; // across and up
   uniform vec4 drift; // what a step of each does to the ink and to the clock
   void comeHome(inout vec4 frame, inout vec4 copy) {

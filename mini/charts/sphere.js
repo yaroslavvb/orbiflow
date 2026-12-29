@@ -10,7 +10,7 @@ export const stereographic = {
     return [k * x, k * y, k - 1];
   },
   fromModel: ([x, y, t]) => times(1 / Math.max(1e-12, 1 + t), [x, y]),
-  glsl: 'float k = 2./(1.+dot(z,z)); return vec3(k*z,k-1.);',
+  glsl: 'return raised(z);',
   backGLSL: 'return p.xy/(1.+p.z);',
 };
 // The half of a ball that faces us.
@@ -19,8 +19,8 @@ const globe = {
   ...discEdge,
   toModel: (z) => [...z, Math.sqrt(Math.max(0, 1 - length(z) ** 2))],
   fromModel: (p) => p.slice(0, 2),
-  glsl: 'return vec3(z,sqrt(max(0.,1.-dot(z,z))));',
-  backGLSL: 'return p.z > 0. ? p.xy : vec2(2.);',
+  glsl: 'return onGlobe(z);',
+  backGLSL: 'return facing(p);',
 };
 
 // A ball that a hand turns. Like the matrix of a view its turn leads from the picture to the ball.
@@ -31,8 +31,8 @@ export const turning = {
   ball: { G: spaces.S, toModel: globe.toModel },
   toModel: (z, ball = I3) => apply(ball, globe.toModel(z)),
   fromModel: (p, ball = I3) => globe.fromModel(apply(transpose(ball), p)),
-  glsl: 'return ball*vec3(z,sqrt(max(0.,1.-dot(z,z))));',
-  backGLSL: 'p = p*ball; return p.z > 0. ? p.xy : vec2(2.);',
+  glsl: 'return ball*onGlobe(z);',
+  backGLSL: 'return facing(p*ball);',
 };
 // That of a plane leans back by 32° at the start, so that its pole of far points is behind.
 const [c, s] = [Math.cos, Math.sin].map((f) => f((32 * Math.PI) / 180));

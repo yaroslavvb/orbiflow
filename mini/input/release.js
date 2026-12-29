@@ -1,6 +1,6 @@
 // What a hand lets go of, and how that runs on. The picture should feel the same as in the full app, so
 // the numbers here are those of its src/release.js.
-import { TAU, apply, clamp, dot, inv, minus, range, sum, times, total } from '../math.js';
+import { TAU, apply, clamp, dot, inv, minus, quantile, range, sum, times, total } from '../math.js';
 import { none, pixels } from './trail.js';
 
 const least = 0.08; // the speed of a throw, in px a millisecond
@@ -59,7 +59,7 @@ export function throwOf(path, t, pen) {
     // that seems to have stopped but went on the same way, for the news of its lift comes late.
     const late = speedOf(lately(35));
     const gaps = stroke.slice(1).map((mark, i) => mark.t - stroke[i].t);
-    const report = clamp(gaps.sort((a, b) => a - b)[gaps.length >> 1], pen ? 12 : 4, 20);
+    const report = clamp(quantile(gaps, 0.5), pen ? 12 : 4, 20);
     const stood = clamp((1.25 * report + 30 - rest) / 30, 0, 1);
     const share = stood * clamp(slopeAtEnd(stroke) / 0.85, 0, 1);
     const whips = pixels(late) > Math.max(1, 1.25 * pixels(usual));
@@ -85,7 +85,7 @@ export function throwOf(path, t, pen) {
 }
 // Let a velocity go on for some milliseconds: the way that it takes, and what is left of it.
 // It fades away, and a little friction brings it to an end.
-export function glide(velocity, ms) {
+function glide(velocity, ms) {
   if (!velocity || ms <= 0) return { way: none, rest: velocity };
   const rub = friction / pixels(velocity);
   const time = decay.map((d) => Math.min(ms, d * Math.log(1 + 1 / rub))); // until it stands
@@ -93,4 +93,12 @@ export function glide(velocity, ms) {
   const rest = velocity.map((v, i) => v * left[i]);
   const way = velocity.map((v, i) => decay[i] * (v - rest[i]) - time[i] * rub * v);
   return { way, rest: pixels(rest) < 1e-6 ? null : rest };
+}
+
+// The picture is to go the way that a hand went, and for the rest of the time on by what that has let go of. Tell what
+// is left of this.
+export function pull(soft, [from, to, took], velocity, ms) {
+  const { way, rest } = glide(velocity, ms - took);
+  soft.take(sum(wayOf(from, to), way));
+  return rest;
 }

@@ -126,7 +126,7 @@ export function nozzles(scene, tc, large) {
 
 // Every copy of a jet within reach of the cell, with a place and a direction in the
 // disc. No two stand in one place, for of those of a light one is enough.
-export function copiesOf(scene, tc, { frame, radius }) {
+export function imagesOf(scene, tc, { frame, radius }) {
   const { G, walls, project } = scene;
   const reach = G.sine(4.5 * radius); // as far as a texel or a walk over the wall looks
   const copies = [homeOf(scene, frame)];

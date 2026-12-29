@@ -1,7 +1,7 @@
 // Fold a point into the cell, wall by wall. The camera does it in doubles and every
 // pixel in the floats of a shader.
 import { act, identity } from './copies.js';
-import { ORIGIN, apply, dot, mul, near, placeOf, range } from './math.js';
+import { ORIGIN, apply, dot, isWhole, mul, near, placeOf, range } from './math.js';
 
 // Each fold crosses the most violated wall, breaking ties by index. Round a corner of
 // order 99 that can take 99 of them.
@@ -28,8 +28,7 @@ export const copyAfter = (scene, tc, step) =>
   fold(scene, tc, { matrix: mul(step, scene.world), copy: identity }).copy;
 export function meeting(scene, tc, step) {
   const [shift, delay, way] = copyAfter(scene, tc, step);
-  const whole = (x) => Math.abs(x - Math.round(x)) < 1e-6;
-  return range(100).find((n) => n && whole(n * shift) && whole(way > 0 ? n * delay : n / 2));
+  return range(100).find((n) => n && isWhole(n * shift) && isWhole(way > 0 ? n * delay : n / 2));
 }
 // How far beyond the corners of its cell a view stands, up a cusp or out in a funnel. Only
 // the hyperbolic plane has these.

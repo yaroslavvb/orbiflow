@@ -23,7 +23,7 @@ const roll = (p, M) => ({ ...p, ball: mul(p.ball, M) });
 // that the model lies on, in a chart with one. Zoom and pan belong to the lens.
 // The course is the view from the copy of the path that Play follows, and loose says that a hand has moved it
 // since Play found that one.
-export function camera(canvas, state, changed) {
+export function camera(canvas, state, tell) {
   const blur = shutter();
   let pose; // that of the last picture
   let move; // how it goes on to the next one: at(t) for t from 0 to 1, its end, and the action that began it
@@ -93,7 +93,7 @@ export function camera(canvas, state, changed) {
     };
     stand(within(p, p.zoom));
     resize();
-    changed('reset');
+    tell('reset');
   }
 
   // A move is how the pose goes from one picture to the next, as t runs from 0 to 1.
@@ -144,7 +144,7 @@ export function camera(canvas, state, changed) {
     const home = crossed ? mul(matrix, G.inverse(at(1).matrix)) : I3;
     blur.record({ at, pixels: step }, crossed && ((p) => ({ ...p, matrix: mul(home, p.matrix), copy })));
     if (action) {
-      changed(action);
+      tell(action);
       stand(end);
     }
     const { middle, pixels, passes } = blur.expose(pose, Math.min(...size));

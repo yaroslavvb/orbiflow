@@ -20,7 +20,7 @@ const sameLine = (a, b) => near(a, b) || near(a, times(-1, b));
 const spacing = { S: 0.25, E: 0.5, H: 0.5 };
 const glow = 0.05;
 const pieces = 10;
-function strandsOf(scene, frame, length) {
+function runsOf(scene, frame, length) {
   const { G, kind } = scene;
   const count = Math.max(1, Math.round(length / spacing[kind]));
   const every = length / count;
@@ -73,7 +73,7 @@ export function marksOf(scene) {
   );
   // A slide that runs along a mirror has its number with a minus, and shows when it is lit.
   function draw(frame, length, number = 0, flip = false) {
-    for (const { along, across, every } of strandsOf(scene, frame, length)) {
+    for (const { along, across, every } of runsOf(scene, frame, length)) {
       const there = lines.find((line) => sameLine(line.across, across));
       if (there && (there.every || !number)) continue;
       lines.push({ along, across, every: flip ? -every : every, number: there ? -number : number });

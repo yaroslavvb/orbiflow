@@ -14,7 +14,7 @@ const onMirror = (w, p) => w.what.type === 'mirror' && Math.abs(dot(w.normal, p)
 // Places all over the cell: its corners, the feet of its walls and a spiral, folded home. A stone there
 // has some room of its own, up to its copies. It can lie on a mirror, but a rim would cut it, and a cone
 // has one already. The depth of a place is how far the nearest middle of a stone is.
-function placesOf(scene, radius) {
+function samplesOf(scene, radius) {
   const { G, center, world, walls, vertices } = scene;
   const corners = vertices.filter((v) => !v.ideal);
   const feet = walls.map((w) => G.mix(center, apply(w.outward, center), 0.5));
@@ -33,8 +33,8 @@ function stonesOf(scene) {
   const ball = kind === 'S';
   const open = !ball && walls.some((w) => !w.to);
   const far = ball ? Math.PI : Math.max(reach, inradius);
-  const inner = placesOf(scene, far);
-  const places = open ? [...inner, ...placesOf(scene, far + 1.5)] : inner; // up its funnels too
+  const inner = samplesOf(scene, far);
+  const places = open ? [...inner, ...samplesOf(scene, far + 1.5)] : inner; // up its funnels too
   const widest = () => Math.max(...inner.map((place) => place.depth));
   const kinds = []; // the copies of each stone
 

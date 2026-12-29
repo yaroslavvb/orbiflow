@@ -3,7 +3,7 @@
 // does after a finger.
 import { clamp, minus, sum, times } from '../math.js';
 import { locate, reducedMotion } from './contacts.js';
-import { glide, throwOf, wayOf } from './release.js';
+import { pull, throwOf } from './release.js';
 import { follower, none, pixels, trail } from './trail.js';
 
 const turnPerPixel = Math.PI / 520;
@@ -118,7 +118,9 @@ export function wheel(canvas, emit, touch, midpoint) {
     for (const side of [-1, 1]) {
       const x = pinch.x + side * pinch.half * Math.cos(pinch.turn);
       const y = pinch.y + side * pinch.half * Math.sin(pinch.turn);
-      touch[act]({ type: 'pointer' + act, pointerId: side - 2, clientX: x, clientY: y, timeStamp });
+      // No real pointer has a number below zero.
+      const finger = { type: 'pointer' + act, pointerType: 'trackpad', pointerId: side - 2, timeStamp };
+      touch[act]({ ...finger, clientX: x, clientY: y });
     }
     if (act === 'up') {
       pinch = null;
@@ -128,14 +130,11 @@ export function wheel(canvas, emit, touch, midpoint) {
 
   function step(now, dt) {
     const ms = 1000 * dt;
-    const [from, to, took] = slide.read(now);
-    const { way: further, rest } = glide(coast, ms - took);
-    soft.take(sum(wayOf(from, to), further));
-    coast = rest;
+    coast = pull(soft, slide.read(now), coast, ms);
     const slow = reducedMotion() ? 0 : 1;
     const shown = sum(soft.step(ms, 24 * slow), even.step(ms, 52 * slow));
     if (pixels(shown)) emit({ source: 'wheel', at: pivot, end: pivot, way: shown, runs: true });
-    return !!rest || !soft.rests() || !even.rests();
+    return !!coast || !soft.rests() || !even.rests();
   }
 
   canvas.addEventListener('wheel', scroll, { passive: false });

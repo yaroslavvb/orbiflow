@@ -16,7 +16,7 @@ const KEEP = 0.9995;
 // A sum over texels near p is a map from the way to each of them to its weight, where a
 // step up counts as 32 across. Add such sums, each with a weight of its own and moved.
 const UP = 32;
-function mix(...terms) {
+function combine(...terms) {
   const all = new Map();
   for (const [weight, sum, by = 0] of terms)
     for (const [way, w] of sum) all.set(way + by, (all.get(way + by) ?? 0) + weight * w);
@@ -31,16 +31,16 @@ export function pressureOf(span) {
   const [x, y] = span.map((width) => total(span) / 2 / width); // how close the texels are each way
   const w = 2 * (x * x + y * y);
   const sweep = (p) =>
-    mix([(x * x) / w, p, 1], [(x * x) / w, p, -1], [(y * y) / w, p, UP], [(y * y) / w, p, -UP]);
-  const across = (p) => mix([x / 2, p, 1], [-x / 2, p, -1]);
-  const up = (p) => mix([y / 2, p, UP], [-y / 2, p, -UP]);
+    combine([(x * x) / w, p, 1], [(x * x) / w, p, -1], [(y * y) / w, p, UP], [(y * y) / w, p, -UP]);
+  const across = (p) => combine([x / 2, p, 1], [-x / 2, p, -1]);
+  const up = (p) => combine([y / 2, p, UP], [-y / 2, p, -UP]);
   const here = new Map([[0, 1]]);
   const uniforms = {};
   const functions = Object.entries(PASSES).map(([name, { shares, slopes }]) => {
-    const Q = shares.reduceRight((all, n) => mix([n, here], [1, sweep(all)]), new Map());
-    const P = mix([KEEP, here], [-KEEP, Q], [KEEP, sweep(Q)]);
-    const parts = [mix([-1 / w, across(Q)]), mix([-1 / w, up(Q)]), P];
-    const columns = parts.flatMap((p) => [mix([slopes, across(p)]), mix([slopes, up(p)]), p]);
+    const Q = shares.reduceRight((all, n) => combine([n, here], [1, sweep(all)]), new Map());
+    const P = combine([KEEP, here], [-KEEP, Q], [KEEP, sweep(Q)]);
+    const parts = [combine([-1 / w, across(Q)]), combine([-1 / w, up(Q)]), P];
+    const columns = parts.flatMap((p) => [combine([slopes, across(p)]), combine([slopes, up(p)]), p]);
     const ways = [...new Set(columns.flatMap((p) => [...p.keys()].filter((way) => p.get(way))))];
     uniforms[name + 'Weights'] = ways.flatMap((way) => columns.map((p) => p.get(way) ?? 0));
     const lines = ways.map((way, i) => {
