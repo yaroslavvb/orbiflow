@@ -68,7 +68,7 @@ function pageOf(sig, fluid = {}) {
   const parts = {
     disc: { setChart() {}, takeBack() {}, stop() {}, letGo() {} }, fluid, guests: { unfNow: () => null, guestKinds: { sync() {} } }, cuts: { ensureGeoFresh() {} }, meters: { fidelity: { suppress() {} }, getSkipLog: () => null, viewChanged() {} }, url: { address() {} },
     timeColor: { tcDialog: { close() {}, sync() {} } }, copies: { clocksSync() {} }, charts: { syncRingCopies() {} }, play: { syncAnimPause() {} },
-    surfaceViews: { front: () => printedShape(page.view.m) || 'figure' }, body: { take: () => false, toCome: () => null, makeAhead: () => { did.push('the scissors\' figure is begun'); } },
+    surfaceViews: { front: () => printedShape(page.view.m) || 'figure', coming: () => false }, body: { take: () => false, toCome: () => null, makeAhead: () => { did.push('the scissors\' figure is begun'); } },
     loop: { torusPrint: { tiled: false, reset: (mode) => { did.push(`${mode} on ${printedShape(page.view.m)}`); } } },
     layout: { both: () => false, roomy: () => false, invalidateLayouts() {}, redrawAll() { page.pane.dirty3 = true; } },
     printMenu: { syncPrintUI() {}, closePrintMenu() {}, applyPrint: (kind) => { page.print.kind = kind; return true; } },

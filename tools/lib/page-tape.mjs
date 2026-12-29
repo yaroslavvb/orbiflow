@@ -1016,8 +1016,8 @@ function makeStage(run, { model, figure, motion, psu, tree, vnowOf, line, hush, 
     // (the page's pacer, its rule a model and its quicker witness the page's: createPacerStandIn)
     const motionPacer = part('pacer', createPacerStandIn(() => self.hz, typeof motion.pictureEvery === 'function' ? motion.pictureEvery : undefined));
     const stage2 = part('stage2', { getBoundingClientRect: () => viewport, querySelectorAll: () => self.canvases || [] });
-    // (the drawings of the surface, page-surface-views.js: in every run the page's own figure is in front)
-    const surfaceViews = part('surfaceViews', { drawing: () => null });
+    // (the drawings of the surface, page-surface-views.js: in every run the page's own figure is in front, and none is being made)
+    const surfaceViews = part('surfaceViews', { drawing: () => null, coming: () => false });
     self.disc = disc;
     const tcOverlay = part('tcOverlay', { omitFilter: () => null, frame: () => {} });
     return { disc, fluid, playCtrl, stage, pane, paneBridge, sceneCtrl, pageFidelity, motionPacer, stage2, surfaceViews, tcOverlay };

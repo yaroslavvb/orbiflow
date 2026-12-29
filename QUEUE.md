@@ -568,24 +568,26 @@ that entry's check asks of the scrolls, and no copy comes or goes while the sphe
 ### 30. More drawings of a surface
 
 His words, Sun 13 Dec 2026, 08:44: "the design request on the upper left is to have, additional surface views and then
-keep filling them out." The key and its board are there since Mon 14 Dec (`REQUESTS.md`, "Other drawings of the same
-surface"), with six drawings on five surfaces: `×` (Boy's surface, the Roman surface), `××` (the Klein bottle), `o`,
-`o∗∗` and `∗∗×` (the two strange surfaces of *The Symmetries of Things*, pp. 104 and 106). To fill out:
+keep filling them out." And Mon 28 Dec: "add more choices of surfaces ... find other interesting choices for the surfaces in
+the catalog". Since that day every surface of the catalogue has at least one (`REQUESTS.md`, "More choices of
+surfaces"). To go on:
 
-- **Marks on a drawing** for what lies on the surface: a cone point, a corner on a rim, an open end. A drawing is
-  offered on the bare surface alone until then, so `2×`, `o2` and `∗∗2` have the figure only.
-- **More drawings**: the cross-cap for `×`; the figure-8 immersion of the Klein bottle and its picture as two Möbius
-  bands for `××`; a pretzel for `oo` and the three-holed one for `ooo`; Dyck's surface for `×××`; a pair of
-  trousers for the sphere with three mirrors.
-- **A picture of the page's own figure on its tile** as the stage draws it: the tile shows a sign of it (a ball with
-  a mark for each handle, cross-cap and mirror).
+- **The print on a drawing.** A torus that is a coffee mug, or Klein's surface as Ferguson carved it, stands in the figure's
+  plain ink: only the page's own shapes wear the print. A drawing would need its map to the plane, that is, which place of
+  the pattern each of its points shows. For the charts of a round torus that is written down already (`torus-print.js`).
+- **Marks on a drawing** for what lies on the surface: a cone point, a corner on a rim. The paper cone of `4∗2` has both and
+  shows neither.
+- **The famous plaster itself.** Clebsch's cubic as the institutes had it has another plane at infinity than the one drawn: it
+  is a surface with three handles and one end (`oooi`), with all 27 lines in sight.
+- **Close lines in a small picture.** A line on the sheet is never thinner than 1.5 px there, so a close pattern goes dark
+  (Macbeath's surface, the hyperboloid).
+- **Their physics.** The Gömböc could come back to its feet, and the kaleidocycle turn.
 
-To add one: its charts in `src/surface-shapes.js`, a line in `src/surface-views.js`, a name.
-`test/surface-views.test.js` counts its handles, cross-caps and rims on its mesh, and refuses it under a surface it
-is not.
+To add one: its shape in the file of its family (`src/surface-shapes-*.js`), a line and a name in `src/surface-views.js`, its
+story in `cards/models-*.json`. `test/_surface-models.js` counts its handles, cross-caps and rims on its mesh, and refuses it
+under a surface it is not; `src/surface-level.js` makes it from an equation, `surface-solid.js` from flat faces.
 
-**Done when** every surface of the catalogue that has a drawing of its own in the books offers it, with the features
-that lie on it marked.
+**Done when** a drawing wears the print and has the features that lie on the surface marked.
 
 ### 31. Zip it up plays the unfolding's motion wherever the two views make the same thing
 
@@ -1174,7 +1176,6 @@ Found while every moving layer was joined to the one shutter (`REQUESTS.md`, n-1
 
 ### 65. Small ones of 27 December
 
-- **The scissors with another drawing in front.** With the Knotted or the Clifford torus of `o`, Bolza's of `oo`, or any other drawing of the board in front, the scissors cut nothing that one sees, and their key to the board is away. Until 20 Dec 2026 the page's own shape came in front (`33925c10` changed it by the way: `keepPrintOnDec`, `src/page-surface-views.js`). It could again, as it does for Unfold (`foremost`), and the drawing come back once the rims have closed. **To mind:** the stage closes the rims of the shape that it draws, so that one has to stay in front until they have.
 - **The lines of a print are bolder on a flat shape under the scissors.** Voronoi's band on `o` doubles in width as they come and halves as they go. `penOf` (`src/torus-print.js`) holds the lines of the hyperbolic shapes to one width with the scissors on and off, and says nothing for the flat ones (`shape.kappa !== 1`), which read the picture of the small pane as it is.
 - **The number of a cut in a quick turn.** `numbersOn` (`src/body-cut.js`) puts it where the cut is nearest the eye, and the shutter smears it from where it stood in the picture before. Beside the light of sixteen sharp pictures along the same way it stands some 30 px off on `2222`, at 39 px a picture and the phone's size (`tools/check/sphere3d/what-turns-in-space-is-exposed-by-the-pages-one-rule.mjs` has the cut donut in its list, slowly).
 

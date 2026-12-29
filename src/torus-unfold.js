@@ -13,7 +13,7 @@
 //        side          2, the open tile shows the eye the donut's inside (1: where the page looks at the pattern from behind)
 //        uv            where its points lie in the plane, the tile's middle at 0, as the picture has it;   view, home: from there to the repeat, and to the pattern's home
 
-import { SHAPES, TORUS_R, TORUS_r } from './surface-shapes.js';
+import { TORUS, TORUS_R, TORUS_r } from './torus-shape.js';
 import { meshOf } from './surface-mesh.js';
 import { fromAxes } from './turn.js';
 import { lerp, smooth } from './gl-math.js';
@@ -26,7 +26,7 @@ import { pictureOf, trimOf } from './open-unfold.js';
 import { inversePlane } from './printed-unfold.js';
 import { whole } from './in-steps.js';
 
-const TAU = 2 * Math.PI, [LONG, SHORT] = SHAPES.torus.charts()[0].n;
+const TAU = 2 * Math.PI, [LONG, SHORT] = TORUS.charts()[0].n;
 const N = (LONG + 1) * (SHORT + 1), pointAt = (short, long) => short * (LONG + 1) + long;
 /** The stage frames the closed donut so that half the picture's height is so many times its radius (gl3.js). */
 const HALF = 0.99;
@@ -44,7 +44,7 @@ let still = null;
 /** The donut's own axes as the stage has it at rest, and how large it is there. */
 function atRest() {
   if (still) return still;
-  const { place } = meshOf(SHAPES.torus), axes = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(place), scale = Math.hypot(...axes[0]);
+  const { place } = meshOf(TORUS), axes = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(place), scale = Math.hypot(...axes[0]);
   return (still = { scale, axes: axes.map((a) => a.map((v) => v / scale)) });
 }
 

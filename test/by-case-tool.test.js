@@ -497,7 +497,7 @@ test('the command on a small tree: the first baseline, the table, a place added,
   assert.match(plain.stdout, /^the baseline allows +1 +2 +1 +4$/m);
   assert.match(plain.stdout, /^src\/plan-frame\.js +1 +2 +1 +4$/m);
   assert.match(plain.stdout, /^the plan's share: 5 of 9 places \(56%\)$/m);
-  assert.match(plain.stdout, /^not read: src\/vendor, and the files the build writes itself \(cards-data\.js, famous-data\.js, geo-worker-data\.js, play-cache-data\.js\)$/m);
+  assert.match(plain.stdout, /^not read: src\/vendor, and the files the build writes itself \(cards-data\.js, famous-data\.js, geo-worker-data\.js, play-cache-data\.js, surface-worker-data\.js\)$/m);
   assert.match(plain.stdout, /^by-case: 4 places in 2 files of src\/ ask which print, chart or device it is: as many as test\/by-case-baseline\.json allows$/m);
 
   // a place is added. This folder is no repository, so which line is new cannot be told: each is listed

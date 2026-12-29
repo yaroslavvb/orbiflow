@@ -69,7 +69,7 @@ section('his note of Sat 5 Dec 2026, 16:31: the page opens in the Jets, the Jets
     let ab = { sig: '', print: '' }, abj = false;
     if (await kin.count()) {
       await kin.first().click(); await waitFrames(P, 2); await aboutRest(P);
-      await P.click('#about .ab-show'); await P.waitForFunction(() => window.orbiflow.state().sig !== 'o', null, { timeout: 15000 }).catch(() => null); await rest(P); await aboutRest(P);
+      await P.click('#about .ab-show[data-show]'); await P.waitForFunction(() => window.orbiflow.state().sig !== 'o', null, { timeout: 15000 }).catch(() => null); await rest(P); await aboutRest(P);
       ab = await state(P); abj = await jetsUp(P);
     }
     await P.keyboard.press('Escape'); await P.waitForFunction(() => window.orbiflow.state().info !== true, null, { timeout: 5000 }).catch(() => null); await aboutRest(P);
