@@ -36,6 +36,8 @@ export function createMet({ storage = () => localStorage, browser = globalThis.n
   const kept = () => { try { const it = JSON.parse(storage().getItem(KEPT)); return it?.browser === browser && Array.isArray(it.met) ? it.met : []; } catch { return []; } };
   return {
     has: (key) => !!key && (before ??= new Set(kept())).has(key),
+    /** Was anything made here before, by this browser and whatever build of the page? Who comes back will move what they see (fluid-gl-compile.js, bringOwed). */
+    isReturning: () => (before ??= new Set(kept())).size > 0,
     add(keys) {
       const now = new Set(keys), met = [...kept().filter((key) => !now.has(key)), ...now].slice(-MOST_MET);
       try { storage().setItem(KEPT, JSON.stringify({ browser, met })); } catch { /* a page that may keep nothing has them a few at a time each time */ }

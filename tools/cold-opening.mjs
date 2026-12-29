@@ -12,6 +12,7 @@
 //     --press '<selector>@<ms>'   a finger's tap, so long after the first picture (--hover: a mouse that comes to it; --go '#k=…@<ms>': another address); each as often as wanted
 //     --drag <ms>        a finger that goes over the picture for half a second, so long after the first picture
 //     --visits 2         and once more, by the same browser on the same card
+//     --back             somebody who was here before, with another build of the page: the browser knows of an earlier visit, and every text is new to the card
 //     --json             the whole account, for a test or another tool
 //
 // Its use: before and after a change to what the page makes ahead (src/card-programs.js, first-draw.js, fluid-gl-compile.js, gl3.js, page-boot.js).
@@ -27,10 +28,11 @@ const given = {}, files = [], acts = [], ACTS = { press: 'tap', hover: 'over', g
 for (let i = 0; i < argv.length; i++) {
   const name = argv[i].replace(/^--/, '');
   if (argv[i] === '--json') given.json = true;
+  else if (argv[i] === '--back') given.back = true;
   else if (argv[i].startsWith('--') && name in ACTS) { const [, on, after] = /^(.*)@(\d+)$/.exec(argv[++i]); acts.push({ act: ACTS[name], on, hash: on, after: Number(after) }); }
   else if (name === 'drag') { const from = Number(argv[++i]); for (let k = 0; k <= 30; k++) acts.push({ act: !k ? 'down' : k < 30 ? 'move' : 'up', after: from + 17 * k, x: 0.42 + 0.008 * k, y: 0.5 + 0.004 * k, type: 'touch' }); }
   else if (argv[i].startsWith('--') && KNOWN.includes(name)) given[name] = argv[++i];
-  else if (argv[i].startsWith('--')) { console.error(`cold-opening: what is ${argv[i]}? (${[...KNOWN, ...Object.keys(ACTS), 'drag'].map((k) => `--${k}`).join(', ')}, --json)`); process.exit(2); }
+  else if (argv[i].startsWith('--')) { console.error(`cold-opening: what is ${argv[i]}? (${[...KNOWN, ...Object.keys(ACTS), 'drag', 'back'].map((k) => `--${k}`).join(', ')}, --json)`); process.exit(2); }
   else files.push(argv[i]);
 }
 /** This tree's page, readable. */
@@ -46,8 +48,13 @@ const html = files.length ? fs.readFileSync(files[0], 'utf8') : build();
 const visit = {
   device: given.device, address: given.address, links: given.links, linkMs: Number(given.link ?? 6), drawMs: Number(given.draw ?? 6), seconds: Number(given.seconds ?? 3), acts,
 };
+/** What the browser of --back has kept: a visit's own record, with the names of another build's texts in it. */
+async function beenHere() {
+  const { kept } = (await openOnCard(html, { ...visit, acts: [], seconds: 0.5 })).left, card = JSON.parse(kept.local['orbiflow.card'] ?? '{}');
+  return { kept: { ...kept, local: { ...kept.local, 'orbiflow.card': JSON.stringify({ ...card, met: ['of another build'] }) } } };
+}
 const visits = [];
-for (let n = 0, before = null; n < Number(given.visits ?? 1); n++) { const got = await openOnCard(html, { ...visit, before }); before = got.left; visits.push(got); }
+for (let n = 0, before = given.back ? await beenHere() : null; n < Number(given.visits ?? 1); n++) { const got = await openOnCard(html, { ...visit, before }); before = got.left; visits.push(got); }
 
 const f = (x) => (Number.isFinite(x) ? x.toFixed(0) : '-'), sum = (list) => list.reduce((n, { ms }) => n + ms, 0);
 /** What one program is called here: the first name of its own that its fragments declare last. */

@@ -5,7 +5,7 @@ import { asBall } from './chart-kinds.js';
 import { flag } from './flags.js';
 import * as fluidPlan from './plan-fluid.js';
 import { turnsOf, forgetTurns } from './first-draw.js';
-import { theLinks } from './card-programs.js';
+import { metBefore, theLinks } from './card-programs.js';
 import { QUAD_VS, stageProgramSpec, stageProgramSpecs, finalizeStagedProgram, cleanupStagedPrograms, compileProgramBatch, deletePrograms, isLinked, withFacts } from './gl-utils.js';
 import { atOneScale } from './fluid-shaders-common.js';
 import {
@@ -131,6 +131,8 @@ function alsoFor(d, chart, far) {
   ];
 }
 
+/** After so many pictures of a visit they come unasked, for whom they do (bringOwed). */
+const UNASKED_AFTER = 60;
 const BY_HAND = ['remapP', 'syncDyeP', 'macCormackDyeP'], SHEET = ['chart.bake', 'chart.read', 'chart.span', 'chart.sum'], ONLY_OF = { displayHFastP: 'H', flowFluidHP: 'H', flowPlaneFastP: 'E' };
 /**
  * What the first picture of a visit is not drawn with as it stands, in the order in which it is wanted then: the shutter of its chart, and what a cut or a slider moves the piece by. Half of what a card had to
@@ -237,15 +239,18 @@ export function installPrograms(ctx) {
   /** One that somebody would draw with, for the picture moves: what there is of it. It comes from now on, and what a cut or a slider needs after it. */
   function askOwed(key) { for (const one of [key, ...BY_HAND]) wanted.add(one); return programs[key] || null; }
   /**
-   * The next of them, a step in a frame. Each long one holds all pictures, at its first draw and on a card that links in its line at its link too, so they come once a picture has moved, or the scissors are on, and not under the hand
+   * The next of them, a step in a frame. Each long one holds all pictures, at its first draw and on a card that links in its line at its link too, so a stranger has them once a picture has moved, or the scissors are on, and not under the hand
    * (finishTwoDRender): the visit of one who only looks has none of it. A card that links beside its line has them linked till then. And while a time reversal is being solved the card has that to do. False: there is none to make now.
+   * Who comes back has them after a second of pictures, unasked, and so has everybody whose card links beside its line, where they cost a first draw each: after every release that changes a text the first drag of a visit had no shutter for as
+   * long as it went on, and the page counted its ghosts (from the evening of Mon 28 Dec 2026 to the morning after).
    */
   function bringOwed({ args, playing }) {
     if (gone() || !(owed.size || owedDraws.length)) return false;
     const kind = ctx.currentDomain?.kind;
     if (args?.seeding || (ctx.renderCount < 90 && ctx.turnWanted?.() && !ctx.filmSettled())) return true;
     // (the sheet's as the picture stands, for its targets are made then: fluid-riemann-sheet-gl.js, refitRiemannSheets)
-    const own = [...owed].filter((key) => (ONLY_OF[key] ?? kind) === kind && !(playing && SHEET.includes(key))), keys = own.filter((key) => wanted.has(key) || (BY_HAND.includes(key) && ctx.handNear('sliders')));
+    const unasked = ctx.renderCount >= UNASKED_AFTER && (theLinks.isBeside() || metBefore.isReturning());
+    const own = [...owed].filter((key) => (ONLY_OF[key] ?? kind) === kind && !(playing && SHEET.includes(key))), keys = own.filter((key) => unasked || wanted.has(key) || (BY_HAND.includes(key) && ctx.handNear('sliders')));
     const next = ctx.hasParallelCompile && theLinks.isBeside() ? own.find((key) => !programs[key] && !lazyPending.some((it) => it.key === key)) : null;
     if (next && mayBegin()) lazyPending.push({ key: next, st: stage(next), made: null });
     if (owedDraws.length && kind === 'E' && (keys[0] === 'flowPlaneFastP' || !owed.has('flowPlaneFastP'))) {
