@@ -1027,12 +1027,13 @@ export function createEuclidDrawer(labelTracker) {
     const mInkE = o.mirrorInk || mirrorInk(dark, isFluid);
     const tInkE = transInk(dark, isFluid);
     const cInkE = isFluid ? glideInk(dark, true) : planeGlideInk(dark);
-    const most = markMost(W, H), mW = mirrorPen(isFluid, most);
-    p.arrows = { spec: euclidArrowSpec(G.scaleE / Math.max(1e-6, o.zoom || 1), 85), opts: markArrowOpts('E', G, G.scaleE, most), view: o.model?.st?.view || null };
+    // (unitPx: how many px the plane's unit has on the flat plane at zoom 1)
+    const most = markMost(W, H), mW = mirrorPen(isFluid, most), unitPx = G.scaleE / Math.max(1e-6, o.zoom || G.zoom || 1);
+    p.arrows = { spec: euclidArrowSpec(unitPx, 85), opts: markArrowOpts('E', G, G.scaleE, most), view: o.model?.st?.view || null };
     // (apart: how far apart the lines of a kind stand on the whole. They go out as they crowd, and by the step of each family alone the mirrors of ∗632 were a gray ring round infinity, with a hole in it)
     const round = p.chartId === RIEMANN_ID || p.chartId === PROJ_ID, [all, glides] = [linesShown, glidesShown].map((l) => (l || NONE).filter((l) => l && l.p && l.t)), apart = (of) => (round ? 0.6 * apartOf(of) : Infinity);
     // (they narrow with the copies, as the card has them there: domain-cell.js, packMarks. Not the dashed ones, whose dashes would begin anew at every step)
-    const by = round ? { pen: mW, room: flatLineRoom(mW, G.scaleE / Math.max(1e-6, o.zoom || 1), isFluid) } : null;
+    const by = round ? { pen: mW, room: flatLineRoom(mW, unitPx, isFluid) } : null;
     const mirrors = { paths: fourPaths(G, by), heads: null, mask: 0, apart: apart(all.filter((l) => l.mirror)) };
     const crosses = { paths: fourPaths(G), heads: new Path2D(), mask: 0, apart: apart([...all.filter((l) => !l.mirror && l.cross), ...glides]) };
     const slides = { paths: fourPaths(G, by), heads: new Path2D(), mask: 0, apart: apart(all.filter((l) => !l.mirror && !l.cross && l.trans)) };
