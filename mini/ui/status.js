@@ -3,7 +3,7 @@
 import { el } from './elements.js';
 
 export function status(recount) {
-  const title = '* A browser can still lose pictures that came in time. Click to reset.';
+  const title = 'A star says that the browser may have lost more. Click to reset.';
   const line = el('button#meter', { title, onclick: recount });
   const task = 'Solving the time reversal…';
   const bar = el('div#solve.floating', { hidden: true, role: 'progressbar', ariaLabel: task }, task);

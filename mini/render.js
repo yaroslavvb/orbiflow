@@ -107,7 +107,10 @@ export function renderer(canvas, run, rebuilt) {
     const values = { ...scene.uniforms(tc), ...print.uniforms?.(scene, tc), ...marks.uniforms(scene) };
     try {
       const next = {
-        ...{ scene, print, tc, chart: chart.id },
+        scene,
+        print,
+        tc,
+        chart: chart.id,
         pass: owner.pass(looking + sampleGLSL + print.glsl + marks.glsl(scene) + pictureGLSL, values),
         smear: owner.pass(looking + smearGLSL),
         simulation: restart ? print.create?.(owner, scene, run, tc) : current.simulation,

@@ -18,7 +18,7 @@ import { skinInk, skinPrint } from '../src/skin-print.js';
 import { QUOTIENT_PALETTE } from '../src/quotient-palette.js';
 import { radialStart, resetRadialParams, setRadialParam } from '../src/radial-chart.js';
 import { COLORS, FRIEZE_INFO, WALLPAPER_INFO, parseSignature as fullSignature, sigTokenOf } from '../src/signature.js';
-import { SKIP_LOG_DISABLED_KEY, SKIP_LOG_MAX_ENTRIES } from '../src/skip-log-format.js';
+import { OWNER_DEVICE_IDS, SKIP_LOG_DISABLED_KEY, SKIP_LOG_MAX_ENTRIES } from '../src/skip-log-format.js';
 import {
   PEIRCE_K,
   peirceToS2,
@@ -45,6 +45,7 @@ import { PERIOD } from '../mini/clock.js';
 import { identity } from '../mini/copies.js';
 import { fold, homeOf } from '../mini/fold.js';
 import { I3, ORIGIN, TAU, apply, compose, dot, inv, matDiff, mod, mul, placeOf, range, sum, total } from '../mini/math.js';
+import { own } from '../mini/meter/screen.js';
 import clocks from '../mini/prints/clocks.js';
 import pebbles from '../mini/prints/pebbles.js';
 import quotient from '../mini/prints/quotient.js';
@@ -88,6 +89,7 @@ test('the two apps have the same screens, period and symbols', () => {
   );
   assert.equal(PERIOD, TC_PERIOD);
   assert.deepEqual([SKIP_LOG_MAX_ENTRIES, SKIP_LOG_DISABLED_KEY], [40, 'orbiflow.skipLog.disabled']);
+  assert.deepEqual(own, OWNER_DEVICE_IDS); // the Macs that listen to their screen
   for (const sig of catalog) {
     const { frieze, rosette } = fullSignature(sig);
     assert.equal(surface(sig).figure, frieze ? 'strip' : rosette ? 'rosette' : undefined, sig);
@@ -605,6 +607,10 @@ test('the collector opens Orbiflow Mini for its tag and keeps the other viewer a
     assert.ok(result.ok, result.error);
     const ep = rowToEpisode({ ...result.items[0].episode, id: 7 });
     assert.deepEqual([ep.page, ep.host, ep.skips, ep.frames], [app, host, 1, 60]);
+    // It drops a name that it does not know, without a word.
+    const [sent] = JSON.parse(log.wire[0]).episodes;
+    const kept = { ...ep.diagnostics, ...ep };
+    assert.deepEqual(Object.keys(sent).filter((name) => !(name in kept)), []);
     const { simRes, dyeRes, renderW, renderH, shutTaps } = ep.gpuMetrics;
     assert.deepEqual([simRes, dyeRes, renderW, renderH, shutTaps], [160, 640, 800, 600, 1]);
     // The collector keeps a zero for whatever is missing, or a one for the size, and a reader

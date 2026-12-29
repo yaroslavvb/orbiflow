@@ -37,6 +37,7 @@ function travel(G, old, view, { edge, toModel, fromModel, middle }, [width, heig
     // Peirce repeats its square, and fromModel only gives points of the middle one.
     const point = toModel(z);
     const [now, then] = [point, apply(back, point)].map(fromModel);
+    if (edge(then) < 0) return []; // it comes in again on the other side of a ball
     const [u, v] = sum(z, minus(then, now));
     return Math.hypot(old.center[0] + old.radius * u - x, old.center[1] - old.radius * v - y);
   }
@@ -151,7 +152,7 @@ export function camera(canvas, state, changed) {
     const { at: before, end: from, action = what } = move;
     const at = (t) => step(before(t), t);
     const end = fold(scene, tc, at(1));
-    if (![...end.matrix, ...end.pan].every(Number.isFinite)) return false;
+    if (![...end.matrix, ...end.pan].every((x) => Math.abs(x) <= 1e4)) return false; // too far to come back
     if (depthOf(scene, end.matrix) > Math.max(furthest, depthOf(scene, from.matrix))) return false;
     move = { at, end, action };
     return true;
@@ -270,9 +271,9 @@ export function camera(canvas, state, changed) {
     const seconds = (Math.sign(x) * G.dist(ORIGIN, placeOf(course))) / speed;
     const lasts = (path) => lapse({ ...state, path }, pose.way);
     lead = playing && speed && Math.abs(y) < 1e-2 ? (seconds * lasts(path)) / lasts(way) : 0;
-    [state.path, pose.course, joined, carried] = [way, course, 0, false];
+    [pose.course, joined, carried] = [course, 0, false];
   }
-  // Take up the way of a link. The view stands on it already.
+  // Take up the way of a link, the only choice that is made here. The view stands on it already.
   function resume() {
     const way = wayAt(state, pose);
     if (way) [state.path, pose.course] = [way, seenFrom(state.scene.G, way.frame, pose.matrix)];

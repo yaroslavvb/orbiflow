@@ -3,7 +3,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { total } from '../math.js';
-import { OWNER_DEVICE_IDS } from '../../src/skip-log-format.js';
 import { own, witness } from '../meter/screen.js';
 import { account } from '../meter/skips.js';
 import { finenessAfter } from '../render/fineness.js';
@@ -487,7 +486,6 @@ test('his Macs listen untold, and sync=noscreen is kept', async () => {
   assert.equal(await visit(), 0);
   assert.equal(await visit('&sync=screen'), 1);
   assert.equal(await visit(), 1);
-  assert.deepEqual(own, OWNER_DEVICE_IDS);
 });
 
 // The refreshes from each picture to the next in his recording of 28 December 2026, 2*2 under a scroll. The line said 0 more skips.

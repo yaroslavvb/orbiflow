@@ -19,7 +19,7 @@ export function miniLink(words, { chart = '', v = '', marks = false, tc = '' } =
   for (const key of TAKES) if (said.has(key)) link.set(key, said.get(key));
   if (!PRINTS.includes(link.get('print'))) link.set('print', 'jets');
   if (chart) link.set('chart', chart);
-  if (tc) link.set('tc', tc);
+  if (tc && link.has('tc')) link.set('tc', tc);
   if (v && !link.has('v')) link.set('v', v);
   if (!link.has('z')) link.set('z', '1');      // (Mini opens a wallpaper farther away, and this page says a zoom of one with no word)
   link.set('marks', marks ? '1' : '0');

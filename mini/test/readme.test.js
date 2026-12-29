@@ -31,6 +31,7 @@ test('its patches change a view from the console', () => {
 });
 
 test('its print is drawn beside the others', async (t) => {
+  assert.match(rings, /^\/\/ [A-Z]/); // as build.test.js asks of a module
   const { default: print } = await import('data:text/javascript,' + encodeURIComponent(rings));
   prints.push(print);
   t.after(() => prints.pop());

@@ -80,10 +80,11 @@ export function panels({ state, preview }, clearNotice) {
     if (inside) key.focus({ preventScroll: true });
   }
 
-  // A key that opens a panel when it is pressed.
+  // A key that opens a panel when it is pressed, or held.
   function menu(id, content, title, fill, props = {}) {
     const onclick = ({ detail }) => toggle(key, title, fill, !detail);
-    const key = el('button#' + id, content, { label: title, ariaExpanded: false, onclick }, props);
+    const key = el('button#' + id, content, { label: title, onclick }, props);
+    behind(key, title, fill);
     return key;
   }
   // The panel that a key keeps for when it is held. If that has nothing to offer, holding

@@ -39,6 +39,7 @@ test('colours and times told by the smaller set of generators arrive by the usua
     assert.equal(said, usual, `${sig} ${tc}`);
     assert.equal(update({}, read(miniLink(`k=${sig}&print=jets&tc=${tc}`, { tc: said }))).tc.token, usual);
   }
+  assert.equal(read(miniLink('k=*632&print=waves', { tc: 't2.r0.r0.r0' })).tc, '', 'a print that takes none has none in its address');
 });
 
 test('where Mini is: beside the page, wherever that is served, and a space of its own on Spacesheep', () => {

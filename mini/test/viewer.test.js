@@ -26,7 +26,7 @@ test('every surface of the catalog can be linked, revisited and seen in every pr
       const next = update(state, { print: print.id });
       assert.equal(next.print.id, print.id, sig);
       assert.equal(next.scene, scene);
-      const uniforms = Object.values(print.uniforms(scene, next.tc)).flat(Infinity);
+      const uniforms = Object.values(print.uniforms?.(scene, next.tc) ?? {}).flat(Infinity);
       assert.ok(uniforms.every(Number.isFinite), sig + ' ' + print.id);
     }
   }
@@ -108,7 +108,7 @@ test('a change moves the link and the address, and one that fails moves nothing'
   assert.match(location.hash, /k=\*442.*print=pebbles/);
   app.change({ sig: '3333', chart: 'log' });
   const link = app.link();
-  // Once the picture rests, for a slider makes a change for every picture.
+  // Once the picture rests, for a hand on the dial can make a change for every picture.
   step(10);
   assert.notEqual(location.hash, link);
   step(300);
@@ -149,6 +149,20 @@ test('an address that cannot be opened stays until something else is chosen', ()
   assert.equal(location.hash, app.link());
   // A symbol that is none leads to the landing.
   assert.match(open('#k=23').complaint, /constant-curvature.*Showing \*642/);
+});
+
+test('a link that only the full app can open keeps the rest of its view here, and Full leads to it', () => {
+  // Lee's map went, and what was panned in it says nothing of the globe.
+  const lee = open('#k=332&chart=lee&camera=1_5.2_1.5_1_0_0_0_1_0_0_0_1_0_0_1_1');
+  assert.equal(lee.complaint, '');
+  assert.deepEqual([lee.app.state.chart.id, lee.app.eye.pose().pan], ['globe', [0, 0]]);
+  const { app, complaint } = open('#k=*632&chart=proj&print=clocks&play=1&tc=g1_t2.r0.0');
+  assert.match(complaint, /only in the full Orbiflow.*Showing \*632/);
+  const { chart, print, playing, tc } = app.state;
+  assert.deepEqual([chart.id, print.id, playing, tc.token], ['proj', 'clocks', true, '']);
+  assert.match(app.fullAddress(), /orbiflow\/#k=\*632&chart=proj&print=clocks&play=1&tc=g1_t2\.r0\.0$/);
+  app.change({ marks: true });
+  assert.match(app.fullAddress(), /orbiflow\/#k=\*632&print=clocks&chart=proj&play=1&marks=1&v=/);
 });
 
 test('the clock of the pattern goes round without a jump, and the globe finds the middle of Peirce', () => {

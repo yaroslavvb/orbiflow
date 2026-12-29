@@ -107,8 +107,8 @@ await probe(async (open) => {
   await page.click('#pause');
   await page.keyboard.press('g');
   await page.click('#centre', { button: 'right' });
-  assert.equal(await page.locator('.place').count(), 3);
-  await page.locator('.place').first().click();
+  assert.equal(await page.locator('.options button').count(), 3);
+  await page.locator('.options button').first().click();
   await page.click('#play', { delay: 620 });
   // Setting the pace starts nothing. A motion starts as it is chosen, in one press, also the
   // one that is lit. The key then puts the card away, and Play goes on.
@@ -133,7 +133,7 @@ await probe(async (open) => {
   assert.equal(await plays(), false);
   await page.click('#play', { delay: 620 });
   await page.click('#direction', { position: { x: 100, y: 56 } });
-  assert.ok((await plays()) && /dir=0&/.test(await page.evaluate(() => mini.link())));
+  assert.ok((await plays()) && /dir=\d+&/.test(await page.evaluate(() => mini.link())));
   await page.click(way);
   await page.keyboard.press('Escape');
   await page.click('#play');

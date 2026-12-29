@@ -25712,7 +25712,7 @@ Over the 110 surfaces where it can be measured the middle is .9, nine in ten are
 
 **Not tried.** His devices and Safari itself.
 
-**Waiting for his look** · in Chrome on the M5: [*442](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*442&tc=c2.0.0.1_t2.0.0.r0&print=jets) · [*642](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&tc=c2.0.0.1_t2.r0.0.1&print=jets) · [*632](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*632&tc=g1_c2.0.0_t2.r0.0&print=jets) · [**](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=**&tc=t2.0.r0.0&print=jets) · [o](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=o&tc=t2.0.r0&print=jets), and the Time tab of Time + Color.
+**Waiting for his look** · in Chrome on the M5: [*442](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*442&tc=c2.0.0.1_t2.0.0.r0&print=jets) · [*642](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&tc=c2.0.0.1_t2.r0.0.1&print=jets) · [*632](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*632&tc=t2.r0.r0.r0&print=jets) · [**](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=**&tc=t2.0.r0.0&print=jets) · [o](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=o&tc=t2.0.r0&print=jets), and the Time tab of Time + Color.
 
 ## Tue 22 Dec 2026 · n-1222-121639-1 · Orbiflow Mini: the skips of a Mac with two screens · Hub #512
 

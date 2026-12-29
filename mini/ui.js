@@ -44,7 +44,7 @@ export function ui(viewer, recount) {
     onfocus: address,
     onclick: address,
   });
-  const lines = 'Source lines including dependencies, rounded to the nearest thousand';
+  const lines = 'Source lines, rounded to the nearest thousand';
   const title = el('h1', 'Orbiflow Mini', el('small.muted', { title: lines }, ' · __SOURCE_SIZE__'), fullApp);
 
   const cost = el(
@@ -75,12 +75,8 @@ export function ui(viewer, recount) {
     onclick: () => pictureOnly(true),
   });
   const layers = menu('layers', icon('layers'), 'Layers', () => [printMenu(viewer, choose)]);
-  const view = menu(
-    'view',
-    () => icon(state.chart.id),
-    'View',
-    () => [chartMenu(viewer, choose)],
-  );
+  const charts = () => [chartMenu(viewer, choose)];
+  const view = menu('view', () => icon(state.chart.id), 'View', charts);
   const time = menu('tc', icon('time'), 'Time + Color', (close) => [timeColorSheet(viewer, close)], {
     hidden: () => !state.print.animated || !openSizes(state.scene).length,
   });

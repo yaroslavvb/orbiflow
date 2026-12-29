@@ -5,6 +5,7 @@
   position: relative;
   align-self: end;
   width: 100%;
+  max-width: 100%;
   padding: 10px 12px;
   overflow: auto;
   overscroll-behavior: contain;

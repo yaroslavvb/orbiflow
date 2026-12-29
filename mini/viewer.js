@@ -4,7 +4,7 @@ import { camera } from './camera.js';
 import { PERIOD } from './clock.js';
 import { input } from './input.js';
 import { degrees, shortest } from './math.js';
-import { decode, encode, fullLink } from './viewer/link.js';
+import { decode, encode, fullApp, fullLink } from './viewer/link.js';
 import { pictureOf } from './viewer/picture.js';
 import { update } from './viewer/state.js';
 
@@ -15,9 +15,11 @@ export function viewer(canvas, display, changed) {
   const eye = camera(canvas, state, (what) => (action = what));
   const hand = input(canvas, state, eye, { reset, aim });
   const link = () => encode(state, eye.pose());
-  const fullAddress = () => fullLink(state, eye.pose(), location);
+  // The full app may have what is missing here, so it gets a link that was refused as it is.
+  const fullAddress = () =>
+    complaint ? fullApp(location) + location.hash : fullLink(state, eye.pose(), location);
 
-  // The address follows once the view has come to rest, after a hand as after a slider. The
+  // The address follows once the view has come to rest, after a hand as after a choice. The
   // browser redraws its own bar for each new address, which would show in a moving picture. An
   // address that could not be opened stays for the user to correct, until they
   // choose something else.
@@ -50,8 +52,8 @@ export function viewer(canvas, display, changed) {
     // The telemetry calls the action by the first key of the patch.
     action = Object.keys(patch)[0];
   }
-  // Open the address, or keep the last view and tell what was wrong. A first visit
-  // tries the same surface without the finer settings, then the landing.
+  // Open the address, or at least its surface, and tell what was wrong. A symbol that is none
+  // leaves the last view, or on a first visit the landing.
   function open() {
     const requested = decode(location.hash);
     complaint = '';
@@ -59,12 +61,11 @@ export function viewer(canvas, display, changed) {
       adopt(requested);
       eye.resume();
     } catch ({ message }) {
-      if (!state.scene)
-        try {
-          adopt({ ...requested, tc: '', dir: null, chart: null, pose: null, playing: false });
-        } catch {
-          adopt(decode(''));
-        }
+      try {
+        adopt({ ...requested, tc: '', dir: null });
+      } catch {
+        if (!state.scene) adopt(decode(''));
+      }
       complaint = `${message} Showing ${state.scene.sig} with its current settings. The incoming link is unchanged.`;
     }
     return complaint;

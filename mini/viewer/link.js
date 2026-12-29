@@ -1,6 +1,6 @@
 // A link says what is on the screen. It names the print, the chart and the path by id,
 // and leaves out usual settings. A chosen place is not in it, only where the camera is.
-import { zoomRange } from '../charts.js';
+import { charts, zoomRange } from '../charts.js';
 import { landing } from '../landing.js';
 
 const usual = { tc: '', dir: null, play: 0, paused: 0, marks: 0, rate: 1 };
@@ -33,6 +33,9 @@ export function decode(hash) {
   // The full app can turn Riemann's ball. Its z and pan are about another place then than here.
   const { k, tc, chart, dir, rate, z, ball } = link;
   const pan = numbers(link.pan);
+  const pose = readCamera(link.camera);
+  // How far the picture was panned says nothing without the chart that it was panned in.
+  if (pose && chart && !charts.some((c) => c.id === chart)) pose.pan = [0, 0];
   return {
     // A link names a surface, or opens the landing.
     ...(k == null ? { sig: landing.sig, tc: landing.tc } : { sig: k, tc }),
@@ -46,7 +49,7 @@ export function decode(hash) {
     v: readView(link.v),
     zoom: !ball && within(z, zoomRange) ? +z : undefined,
     pan: !ball && pan.length === 2 && pan.every((x) => within(x, [-256, 256])) ? pan : undefined,
-    pose: readCamera(link.camera),
+    pose,
   };
 }
 
@@ -71,7 +74,7 @@ export function encode(state, pose) {
 
 // The full app stands one folder up on GitHub Pages, and has a space of its own
 // beside this one on Spacesheep.
-const fullApp = ({ href, hostname, pathname }) =>
+export const fullApp = ({ href, hostname, pathname }) =>
   /\/orbiflow-mini\//.test(pathname)
     ? new URL('../', href).href
     : /spacesheep\./.test(hostname)

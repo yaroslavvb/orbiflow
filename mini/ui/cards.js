@@ -19,20 +19,22 @@ export function chartMenu({ state }, choose) {
 
 // A named place or motion, whose id can be that choice of the state. Its wall in the picture
 // lights up with it, and a press on the one that is chosen lets it go.
-function chip({ state, preview }, choice, name, { id, generator = -1 }, choose, props) {
+function chip({ state, preview }, choice, name, { id, generator = -1 }, choose, props = {}) {
   const chosen = () => state[choice] === id;
   const onclick = () => choose(chosen() ? null : id);
   return el('button', nameTag(name), lit(preview, generator), { ariaPressed: chosen, onclick }, props);
 }
 
-// The paces that Play offers. A link can ask for any other.
+// The paces that Play offers, and the one of a link that asks for another.
 function paceRow({ state, change }) {
   function key(rate) {
-    const text = { 0.33: '⅓', 0.5: '½' }[rate] ?? String(rate);
+    const text = { 0.25: '¼', 0.33: '⅓', 0.5: '½' }[rate] ?? String(rate);
     const isOn = () => rate === state.rate;
-    return option('rate', rate, isOn, change, text, { label: 'Pace ' + text });
+    return option('rate', rate, isOn, change, text, { label: 'Pace ' + text, className: 'grow' });
   }
-  return el('div.line', el('span.muted', 'Pace'), el('div.keys', ...[0.33, 0.5, 1, 2, 4, 8, 16].map(key)));
+  const rates = new Set([0.33, 0.5, 1, 2, 4, 8, 16, state.rate]);
+  const keys = [...rates].sort((a, b) => a - b).map(key);
+  return el('div.line', el('span.muted', 'Pace'), el('div.keys', ...keys));
 }
 
 // The named motions to follow. Only a sphere spins as a whole. A press on the one that is
@@ -60,7 +62,6 @@ export function playCard(viewer) {
 }
 
 export function placeList(viewer, choose) {
-  const key = (place) =>
-    chip(viewer, 'placeId', placeName(place), place, choose, { className: 'place', label: place.label });
+  const key = (place) => chip(viewer, 'placeId', placeName(place), place, choose);
   return el('div.keys.options', ...viewer.state.scene.places.map(key));
 }

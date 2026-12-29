@@ -19,7 +19,7 @@ const parts = {
 };
 export function decode(token) {
   if (/(^|_)[gp]\d/.test(token))
-    throw Error('Other generators and permutations of the colors are available in the full Orbiflow.');
+    throw Error('The colors and times of this link are only in the full Orbiflow.');
   const a = {};
   for (const [head, ...list] of token.split('_').map((part) => part.split('.')))
     Object.assign(a, parts[head[0]]?.(Number(head.slice(1)), list));

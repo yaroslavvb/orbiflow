@@ -35,7 +35,7 @@ flowchart LR
   smear --> meter[Skips and report]
 ```
 
-Read [main.js](main.js) first, then [viewer.js](viewer.js). Every link and every choice is a patch. `update` in [state.js](viewer/state.js) makes the next state of it, and the viewer takes that up only after the surface, the assignment and the shader have all worked. So a mistake never disturbs the picture on the screen. Centre, Zoom and Turn go straight to the camera. At every beat of the screen `step` in [viewer.js](viewer.js) moves the camera on and makes the record of one picture, [render.js](render.js) draws it, and [meter.js](meter.js) finds out what became of it.
+Read [main.js](main.js) first, then [viewer.js](viewer.js). Every link and every choice is a patch. `update` in [state.js](viewer/state.js) makes the next state of it, and the viewer takes that up only after the surface, the assignment and the shader have all worked. So a mistake never disturbs the picture on the screen. Centre and the hand go straight to the camera. At every beat of the screen `step` in [viewer.js](viewer.js) moves the camera on and makes the record of one picture, [render.js](render.js) draws it, and [meter.js](meter.js) finds out what became of it.
 
 These objects go from module to module.
 
@@ -80,16 +80,17 @@ A folder holds the private parts of the module that it is named after: only `sur
 
 | | Touch | What fails when a step is missing |
 | --- | --- | --- |
-| A print | A module in [prints/](prints/), and the list in [prints.js](prints.js) | `build.test.js` finds a module that is not in the list. `render.test.js` finds a name that no shader declares and asks for a value of each uniform, in every chart and on every surface of the catalog. In a browser `node test/mini-prints.browser.mjs` in the repository holds the pixels of Pebbles and Quotient to their rules, and the marks over every print |
-| A chart | An entry in [charts.js](charts.js), and an icon with the same id in [icons.js](ui/icons.js). A surface opens in the first chart of its kind | `ui.test.js` asks for the icon, `charts.test.js` for the inverse, `camera.test.js` for the blur and `input.test.js` for the gestures |
+| A print | A module in [prints/](prints/), and the list in [prints.js](prints.js) | `build.test.js` finds a module that is not in the list. `render.test.js` finds a name that no shader declares and asks for a value of each uniform, in every chart and on every surface of the catalog. In a browser `node test/mini-prints.browser.mjs` in the repository holds the pixels of Pebbles and Quotient to their rules, and the marks over every print. The M key of the full app has a list of these prints, and `test/mini-link.test.js` fails until a new one stands there |
+| A chart | An entry in [charts.js](charts.js), and an icon with the same id in [icons.js](ui/icons.js). A surface opens in the first chart of its kind | `ui.test.js` asks for the icon, `charts.test.js` for the inverse, `camera.test.js` for the blur and `input.test.js` for the gestures. `test/mini-full.test.js` in the repository holds the charts and their order against the menu of the full app |
 | A setting in the link | `usual`, `decode` and `encode` in [link.js](viewer/link.js), and `fullLink` if the full app does not know it | `viewer.test.js` sends every setting through a link |
 | A symbol | A tray in [catalog.js](catalog.js), then `WRITE=1 node --test test/catalog.test.js` | `test/mini-full.test.js` in the repository holds the trays against those of the full app. Most tests go through the whole catalog. [catalog.txt](test/catalog.txt) has a line for each surface, with its generators, relations, places and paths, so a change of any of them shows up as a difference to read |
-| A number in the report | `summary` in [telemetry.js](meter/telemetry.js), and the collector, which drops a name that it does not know | `test/mini-full.test.js` in the repository reads a report as the collector does |
+| A number in the report | `summary` in [telemetry.js](meter/telemetry.js), and the collector, which drops a name that it does not know | `test/mini-full.test.js` in the repository reads a report as the collector does, and finds a name that it drops |
 | A control | A key in [ui.js](ui.js) or a row in [cards.js](ui/cards.js), its icon in [icons.js](ui/icons.js) | Only a browser sees it: `node test/mini-view.browser.mjs` in the repository |
 
 **A print.** This one is complete.
 
 ```js
+// Rings that open from the middle of every cell.
 export default {
   id: 'rings',
   name: 'Rings',
@@ -142,7 +143,7 @@ const run = compute({
 
 The first estimate that fits wins, and the standard runs when none does. A plain `*642` gets a flow of 320 texels here, where the standard has 160. The landing pattern has two pages and keeps its 226.
 
-**A patch from the console** says things in the words of `decode` in [link.js](viewer/link.js), so `sig` for `k` and `playing` for `play`. One that does not work throws and leaves the view as it was.
+**A patch from the console** says things in the words of `decode` in [link.js](viewer/link.js), so `sig` for `k` and `playing` for `play`. A chart that the surface does not have gives way to its first. Anything else that does not work throws, and leaves the view as it was.
 
 ```js
 mini.change({ sig: '3333', print: 'quotient' });
@@ -219,7 +220,7 @@ In Chrome and in the iPad app a picture is drawn right after the browser has tak
 
 The star marks what a page cannot know. A browser can lose a picture that came in time, on the M5 up to fifteen in a second, and nothing in the page tells of it. A [small program](https://github.com/yaroslavvb/orbiflow/tree/main/tools/frame-truth) on the same Mac can look at the middle of the picture (`--picture`) and tell us. Then the star goes, and the line counts those too. Without that word it keeps two squares of its own on the screen, which see only some of them, and the star stays. Your own Macs listen in Chrome without being asked, and any other browser after one visit with `#sync=screen`. `#sync=noscreen` stops it. Click the line to count from zero.
 
-Only the two published pages and the iPad app report, under `orbiflow-mini`, and never a driven browser. A report has the numbers of the pictures that moved, never a pose or a texture.
+Only the two published pages and the iPad app report, under `orbiflow-mini`, and never a driven browser. A report has the numbers of the pictures that moved and the link of the view, which says where the camera stood. It never has a picture.
 
 ## Links
 

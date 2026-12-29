@@ -108,7 +108,7 @@ test('typed notation goes through the parser, including groups outside the menu'
 // cost gives it from the symbol. A flat cell has area 2. A period of a strip has area 4, and holds
 // as many cells as there are ways to turn it.
 test('every cell has the area that its symbol predicts', () => {
-  const closed = catalog.filter((sig) => !/[f_]/.test(sig));
+  const closed = catalog.filter((sig) => !sig.includes('f'));
   for (const sig of [...closed, '99.99', '*99.99', '2.2.99', '2.3.99', '*2.3.99']) {
     const { G, rims, walls, vertices } = surface(sig);
     const { cost } = surface(ballOf(sig));
@@ -174,6 +174,9 @@ test('names open with a cell of the right size or say what is wrong with them', 
     ['fi', /from a cusp to a funnel/],
     ['*26ii*99755', /too large/],
     ['*3i494*38728', /too far out/],
+    ['*_*_*', /interrupted mirrors/],
+    ['*2|*3', /interrupted mirrors/],
+    ['*238c', /Special colorings/],
   ])
     assert.throws(() => surface(sig), words, sig);
 });

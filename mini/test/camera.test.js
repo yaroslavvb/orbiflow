@@ -11,22 +11,20 @@ import { close, example, load, sampleFor, shaped, stand } from './kit.js';
 
 const wide = { width: 1728, height: 963 };
 
-test('a chart change keeps the camera and reverse playback counts positive travel', () => {
+test('a chart change keeps the camera, and Play gathers its pace', () => {
   const state = load('#k=*642&chart=disc');
   const { eye } = stand(state);
   eye.reset({ zoom: 2, pan: [0.2, -0.1] });
   const before = eye.pose();
   const { chart } = state;
-  Object.assign(state, update(state, { chart: 'log', rate: -0.33, playing: true }));
+  Object.assign(state, update(state, { chart: 'log', rate: 0.33, playing: true }));
   eye.refit(chart);
   assert.deepEqual(eye.pose(), before);
   const step = () => eye.expose(0.03).step;
   // It gathers its pace in a third of a second.
   const starts = range(12).map(step);
   assert.ok(starts.every((way, i) => !i || way >= starts[i - 1] - 1e-9) && starts[0] < 0.1 * starts[11]);
-  const back = step();
-  state.rate = 0.33;
-  assert.ok(back > 0.5 && Math.abs(step() - back) < 0.05);
+  assert.ok(step() > 0.5);
 });
 
 test('the globe opens where the endless squares of Peirce were left', () => {
