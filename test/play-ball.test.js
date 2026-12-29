@@ -60,7 +60,7 @@ test('Sun 27 Dec 2026, 20:23, on a ball: with a center in the middle the dial ha
         dots++;
       }
       const small = dialOf(rig).filter(({ line }) => !line).map(({ deg }) => deg);
-      assert.deepEqual(small, [0, 45, 90, 135, 180, 225, 270, 315].filter((deg) => lines.every(({ angle }) => apart(angle, deg) > 9)), what);
+      assert.deepEqual(small, [0, 45, 90, 135, 180, 225, 270, 315].filter((at) => lines.every(({ deg }) => apart(deg, at) > 9)), what);
       assert.deepEqual([ctrl.pathTicks(), ctrl.pathLineTicks()], [dialOf(rig).map(({ deg }) => deg), lines.map(({ deg }) => deg)], what);
       assert.deepEqual(m.st.view, V, 'and nothing has moved for it');
       if (!lines.length) none++;

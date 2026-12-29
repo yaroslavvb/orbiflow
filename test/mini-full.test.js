@@ -391,8 +391,12 @@ test('on a ball the dial of Play has the same dots in both apps, whichever way i
       const { eye } = stand(load(link));
       eye.reset(decode(link));
       const mine = eye.ways().map(({ angle }) => angle);
-      const full = ctrl.pathDial().tickPoints.filter(({ line }) => line);
+      const { ticks, tickPoints } = ctrl.pathDial();
+      const full = tickPoints.filter(({ line }) => line);
       assert.equal(full.length, mine.length, `${said}: ${mine} here, ${full.map(({ deg }) => deg)} there`);
+      // And the compass beside them, where Mini has room for it (mini/ui/dial.js).
+      const free = range(8).map((i) => 45 * i).filter((tick) => mine.every((way) => Math.abs(shortest(way - tick)) > 9));
+      assert.deepEqual(ticks, [...mine, ...free].sort((a, b) => a - b), said);
       // Mini tells them in whole degrees.
       for (const { angle } of full) assert.ok(mine.some((x) => Math.abs(shortest(x - angle)) < 0.501), `${said}: ${angle}, ${mine}`);
       dots += full.length;

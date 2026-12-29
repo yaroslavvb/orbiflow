@@ -69,7 +69,7 @@ export function createPlayDial({ deps, state, view, weaves, goLine, lineNow }) {
     const sheet = view.onMap() ? sheetOf(deps.getSphereChart()) : null, own = pathStop(), dot = (angle, line) => ({ deg: Math.round(angle) % 360, angle, line });
     if (sheet) { const ways = sheet.ways.map((deg) => dot(deg, true)); return stopsOfPoints(own && ways.every(({ angle }) => apart(angle, own.angle) > 0.5) ? [...ways, own] : ways); }
     const others = waysHere(m, kinOf(m, goingSlide(state))).filter(({ axis }) => !own || dot3(axis, own.axis) < 1 - 1e-6), all = [...others.map(({ angle }) => dot(angle, true)), ...(own ? [own] : [])];
-    return stopsOfPoints([...all, ...CANONICAL_8.filter((deg) => all.every(({ angle }) => apart(angle, deg) > ROOM)).map((deg) => dot(deg, false))]);
+    return stopsOfPoints([...all, ...CANONICAL_8.filter((at) => all.every(({ deg }) => apart(deg, at) > ROOM)).map((at) => dot(at, false))]);
   }
 
   /** The path's own number as Play goes by it now, or would: a larger dot where it leads from center to center. Null: the path has none. */
