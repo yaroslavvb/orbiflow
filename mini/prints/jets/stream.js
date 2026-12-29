@@ -27,8 +27,8 @@ export const streamGLSL = `
   }
 
   // The ink that the jets of one kind give to what came from q to p in dt seconds. What passes under a
-  // nozzle takes ink along, of the moment when it was nearest to the middle. What comes under the mouth and
-  // gets none is wiped, and so much is left of what lies there already.
+  // nozzle takes ink along, of the moment when it is nearest to the middle, and keeps it from then on. What
+  // passes under the mouth without getting any is wiped, and so much is left of what lies there already.
   vec4 lay(vec4 list, vec2 p, vec2 q, float way, float seconds, float dt, inout float left) {
     // A place belongs to the nearest jet.
     vec2 clock = clockAt(p), a = vec2(99.);
@@ -41,14 +41,15 @@ export const streamGLSL = `
       i = j;
     }
     if (i < 0) return vec4(0.);
+    // The part of this step that has gone by since it was nearest. Where that was before q, another step of
+    // the walk tells of it.
     vec2 b = a-wayTo(spotFrom(p,q),i);
-    // How many such steps ago it was nearest. That can be before q too, and the color goes by it, or it
-    // would change in steps.
-    float ago = max(0.,dot(a,b)/max(dot(b,b),1e-9)), soft = grain(p,i);
-    float time = timeOf(copies[i],clock,seconds)-min(.2,ago*dt)/PERIOD;
-    float off = length(a-min(1.,ago)*b);
+    float ago = max(0.,dot(a,b)/max(dot(b,b),1e-9)), off = length(a-ago*b), soft = grain(p,i);
+    if (ago > 1.) return vec4(0.);
+    float time = timeOf(copies[i],clock,seconds)-ago*dt/PERIOD;
     vec2 wide = mouth(owners[i],time);
-    float inked = 1.-smoothstep(wide.x-soft,wide.x+soft,off), under = 1.-smoothstep(wide.y-soft,wide.y+soft,off);
+    float under = 1.-smoothstep(wide.y-soft,wide.y+soft,off);
+    float inked = wide.x > 1e-3 ? 1.-smoothstep(wide.x-soft,wide.x+soft,off) : 0.;
     vec4 ink = left*inked*vec4(inkOf(p,i,time),1.);
     left *= 1.-under+inked;
     return ink;
