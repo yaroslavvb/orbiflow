@@ -9,7 +9,7 @@
 //
 // Colour, body and place in the pile each go by the strand and by nothing else, so every motion of the group takes the picture onto itself, and it agrees across every side where the tile is glued to itself, mirrors too. That is why a
 // strand is painted as one body, all of its edges under all of it: where three of its bands meet at a point, or two cross on a mirror, a motion that keeps the place gives them to one another, and none of them can be the one on top.
-// The colours are its own bands' in the Pattern, and strands that have the same ones to choose from have different ones. Which of them it is goes by the tile that opens out of the shape: as Unfold passes the middle of the fold the Pattern's
+// The colours are its own bands' in the Pattern, and strands that have the same ones to choose from have different ones, where there are enough (∗2222 has two blue ones). Which of them it is goes by the tile that opens out of the shape: as Unfold passes the middle of the fold the Pattern's
 // colours come (torus-print.js), and as little of the sheet as can be is to take another one there. (Dealt out by the lines' numbers they had the two diagonals of ∗2222 trade theirs, on a shape that needed no change at all)
 
 import { motionsOf } from './fluid-domain-flat.js';

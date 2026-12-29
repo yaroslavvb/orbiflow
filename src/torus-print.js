@@ -663,7 +663,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     // (a slider that is drawn slowly makes a new drawing in every second or third frame: what the card has for its picture stays)
     dropLate(!bare && isFlow(printKind));
     plainly = true;
-    if (bare) { stage.setTorusTile?.(null); tile = ctx = null; } else if (isAwaited()) wearGround(); else waits = wearing && !!tile && !needsNone();
+    if (bare) { stage.setTorusTile?.(null); tile = ctx = null; } else if (isAwaited()) wearGround(); else waits = wearing && !!tile && !fluidCell() && !needsNone();
     // (the picture is laid for the stage as large as it is: until Thu 24 Dec 2026 it was measured after, and the lines were of another width till the first press of Unfold laid it anew)
     fill(true);
     if (cell && painted) {
@@ -1061,10 +1061,11 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     // the one frame in between, as Unfold put the scissors away)
     if (swapped() || stale()) {
       // (with the picture that it wears, until there is one of the repeat as that lies now: told of the new repeat first, a shape beside the scissors had its print torn for as long as a hand slid the small pane. What it works out for itself
-      // reads no picture, and is on it at once)
-      reset(page.print.torusMode, zoom, swapped() || !scrolls);
+      // reads no picture, and is on it at once. And another print, or another Length, is painted for it there and then, where the small pane still goes on from a flick: until Tue 29 Dec 2026 the old one lay torn on it till that stood still)
+      const isOther = !!laid && besidePane(laid) && (!tile || lookOf(laid) !== look);
+      reset(page.print.torusMode, zoom, swapped() || !(scrolls || isOther));
       onCellChange?.();
-      return;
+      if (!isOther || !laid || isAwaited()) return;
     }
     // (an assignment has come, or gone, and another copy of the tile lies open by it. Until Fri 25 Dec 2026 a hand's part went on from the one before: that leapt by 270 px on 442 as it came home, and a link had it there)
     const by = alike(page.view.m);
