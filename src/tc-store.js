@@ -14,11 +14,17 @@
 //            Wu, arXiv:1703.03388), of which a plain offset is the half that keeps time's direction. His ask, typed Sat
 //            19 Dec 2026: "also support generic space-time crystal. It's not only that I have offsets, but I also can
 //            do negation of time". While any generator turns time round the period is cut in two parts at the least.
+//   step     by how many colours all of the picture is on a beat later (Coupled, the card's third tab; 0: time moves none). A beat is
+//            what a period was until then (TC_PERIOD): the flow comes round with each, and each blow of a jet is of the next colour.
+//            The period, after which the colours are back too, is as many beats as that takes (tcBeats), and `time` counts its parts:
+//            with two colours half a period is a beat. His ask, spoken Mon 28 Dec 2026, 18:27: "the third tab, which allows me to do
+//            [coupled] specifications. For instance, an example could be: advancing by half a period, also rotates the colors. Restrict
+//            attention to cyclic color permutations only". Ask tcStep and never the field: it says 0 where the step cannot hold
 
-import { mod, permId, permIsId, permShift, valIsId } from './tc-group.js';
+import { gcd, mod, permId, permIsId, permShift, valIsId } from './tc-group.js';
 
 /** An assignment of nothing. */
-export const tcFresh = () => ({ sig: '', set: 0, n: 1, generic: false, col: [], perms: [], m: 1, time: [], rev: [] });
+export const tcFresh = () => ({ sig: '', set: 0, n: 1, generic: false, col: [], perms: [], step: 0, m: 1, time: [], rev: [] });
 let state = tcFresh(), uid = 1;
 const listeners = new Set();
 
@@ -34,6 +40,7 @@ const tidyCounts = () => {
   state.m = Math.max(1, Math.min(12, Math.round(state.m) || 1));
   if (!Array.isArray(state.rev)) state.rev = [];
   if (state.rev.some(Boolean)) state.m = Math.max(2, state.m);
+  state.step = mod(Math.round(state.step) || 0, state.n);
 };
 /** Change it: the fields given replace the old ones. */
 export function tcSet(patch) {
@@ -70,6 +77,16 @@ const revOf = (a) => (Array.isArray(a.rev) ? a.rev : []);
 /** Whether some generator of the assignment turns time round. */
 export const tcTurns = (a = state) => revOf(a).some(Boolean);
 
+/** Can time move n colours on by `step` where a generator turns time round (`turned`)? There it moves them back, so such a step has to be its own way back. */
+export const stepHolds = (n, step, turned) => !step || !turned || (2 * step) % n === 0;
+/** By how many colours all of the picture is on a beat later: 0 too where what else is on leaves no room for a step, permutations of the colours or a reversal (stepHolds). */
+export function tcStep(a = state) {
+  const step = a.n > 1 && !a.generic ? mod(a.step || 0, a.n) : 0;
+  return stepHolds(a.n, step, tcTurns(a)) ? step : 0;
+}
+/** How many beats the period has: as many as it takes until every colour is back. */
+export function tcBeats(a = state) { const step = tcStep(a); return step ? a.n / gcd(a.n, step) : 1; }
+
 /**
  * What each generator does, as { p, t }: a permutation of the n colours and an offset in Z/m; and `r: 1` where it turns
  * time round (tc-group.js, the values). `k`: how many generators.
@@ -86,8 +103,9 @@ export function tcImages(a = state, k = Math.max(a.col.length, a.time.length, a.
   return out;
 }
 
-/** Whether the assignment changes nothing: every generator keeps every colour and costs no time. */
+/** Whether the assignment changes nothing: every generator keeps every colour and costs no time, and time moves no colour. */
 export function tcIsPlain(a = state) {
+  if (tcStep(a)) return false;
   if (a.n <= 1 && a.m <= 1 && !tcTurns(a)) return true;
   return tcImages(a).every(valIsId);
 }
@@ -101,13 +119,13 @@ export function tcIsPlain(a = state) {
  * The store itself keeps both counts: they are what the card shows.
  */
 export function tcEffective(a = state) {
-  const im = tcImages(a), colored = a.n > 1 && im.some((v) => !permIsId(v.p));
+  const im = tcImages(a), step = tcStep(a), colored = step > 0 || (a.n > 1 && im.some((v) => !permIsId(v.p)));
   // (a generator that turns time round is a timing, whatever the offsets: the period is then cut in two at the least,
   //  so that "is there a timing" stays one question, `m > 1`)
-  const turned = im.some((v) => v.r), timed = turned || (a.m > 1 && im.some((v) => v.t !== 0));
-  if ((colored || a.n <= 1) && (timed ? a.m > 1 : a.m <= 1)) return a;
+  const turned = im.some((v) => v.r), timed = turned || (a.m > 1 && im.some((v) => v.t !== 0)), holds = (a.step || 0) === step;
+  if (holds && (colored || a.n <= 1) && (timed ? a.m > 1 : a.m <= 1)) return a;
   return {
-    ...a, ...(colored ? null : { n: 1, generic: false, col: a.col.map(() => 0), perms: [] }),
+    ...a, ...(holds ? null : { step }), ...(colored ? null : { n: 1, generic: false, col: a.col.map(() => 0), perms: [] }),
     ...(timed ? (a.m > 1 ? null : { m: 2, time: a.time.map(() => 0) }) : { m: 1, time: a.time.map(() => 0) }),
   };
 }
@@ -116,17 +134,19 @@ export function tcEffective(a = state) {
  * The assignment as a short text, for keys and for the address: "" if nothing is on. A half that changes nothing
  * (colours that no generator moves, a period that no generator shifts or turns round) is left out. A generator that
  * turns time round has an r before its offset: "t4.1.r2.0" is quarters of the period, the second generator t ↦ −t + 2/4.
+ * A step is said behind the set of the generators, "g0.1_c2" of two colours, and the count of the colours then always. (A page of before
+ * reads the set and leaves the rest of that part out, and Orbiflow Mini says of any set that it is only in the full Orbiflow.)
  * (Letters, digits, dots and underscores alone: the address and the collector's record of a trace take no others.)
  */
 export function tcText(a = state) {
   if (tcIsPlain(a)) return '';
-  const im = tcImages(a), k = im.length;
+  const im = tcImages(a), k = im.length, step = tcStep(a);
   const parts = [];
-  if (a.set) parts.push('g' + a.set);
+  if (a.set || step) parts.push(`g${a.set || 0}${step ? '.' + step : ''}`);
   if (a.n > 1 && im.some((v) => !permIsId(v.p))) {
     if (a.generic) parts.push('p' + a.n + '.' + Array.from({ length: k }, (_, i) => (Array.isArray(a.perms[i]) && a.perms[i].length === a.n ? a.perms[i] : permId(a.n)).join('')).join('.'));
     else parts.push('c' + a.n + '.' + Array.from({ length: k }, (_, i) => mod(a.col[i] || 0, a.n)).join('.'));
-  }
+  } else if (step) parts.push('c' + a.n);
   if (im.some((v) => v.t || v.r)) { const m = Math.max(2, a.m); parts.push('t' + m + '.' + im.map((v) => (v.r ? 'r' : '') + v.t).join('.')); }
   return parts.join('_');
 }
@@ -134,10 +154,10 @@ export function tcText(a = state) {
 /** Read tcText back: the fields of an assignment (without `sig`), or null if the text is not one. */
 export function tcParse(text) {
   if (typeof text !== 'string' || !text) return null;
-  const out = { set: 0, n: 1, generic: false, col: [], perms: [], m: 1, time: [], rev: [] };
+  const out = { set: 0, n: 1, generic: false, col: [], perms: [], step: 0, m: 1, time: [], rev: [] };
   for (const part of text.split('_')) {
     const kind = part[0], rest = part.slice(1).split('.');
-    if (kind === 'g') { out.set = Math.max(0, Math.min(3, parseInt(rest[0], 10) || 0)); continue; }
+    if (kind === 'g') { out.set = Math.max(0, Math.min(3, parseInt(rest[0], 10) || 0)); out.step = Math.max(0, parseInt(rest[1], 10) || 0); continue; }
     const size = parseInt(rest[0], 10);
     if (!(size >= 2 && size <= 12)) return null;
     const vals = rest.slice(1);
@@ -154,10 +174,11 @@ export function tcParse(text) {
       if (!out.rev.some(Boolean)) out.rev = [];
     } else return null;
   }
+  out.step = tcStep(out);
   return out;
 }
 
-/** The period of the jets while a timing or a colouring is on (seconds): every part of it is a whole number of sixtieths. */
+/** A beat: the period of the jets while a timing or a colouring is on (seconds). Every part of it is a whole number of sixtieths. The period of all of the picture is tcBeats of them. */
 export const TC_PERIOD = 6;
 
 // ---------------------------------------------------------------------------------------------------------------
