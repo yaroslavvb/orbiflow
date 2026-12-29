@@ -20,7 +20,7 @@ import { paneShare } from './plan-late.js';
 import { densityShare, setDensityShare } from './browser.js';
 
 const DRS_REST_MS = 120;
-const SHARE_REST_MS = 700;
+const SHARE_REST_MS = 700, SHARE_SOON_MS = 100;
 const DRS_DWELL_MS = 260;
 export const NAME_REST = 180;
 /** How long from now the picture has rested enough to be drawn whole, in ms, and a little over. */
@@ -39,6 +39,7 @@ export function createPageLod({ page, fluid, disc, playCtrl, governor, fluidy, a
   let govRestTimer = 0;
   let shareTimer = 0;
   let strokeShare = 0, sharedAt = 0;         // the share that a finger's stroke began with, 0 where there is no finger; and when a frame last asked for one
+  let isSoon = false;                        // what moves the picture is a finger or Play, which end at one stroke, and the card is no small one: it is whole as soon as it stands
   let ownFrameAt = -Infinity;                // when a print went on by itself while the picture stood
 
   const lodGov = {
@@ -87,10 +88,12 @@ export function createPageLod({ page, fluid, disc, playCtrl, governor, fluidy, a
     govRestTimer = 0;
     tellRest();
     // (a hand stands still on the picture: again, for no motion may come after it)
-    if (!govRestTimer && !playCtrl.getPlay() && disc.holding()) scheduleGovRest();
+    if (!govRestTimer && !playCtrl.getPlay() && isHandDown()) scheduleGovRest();
   }
+  /** A hand is on the picture. (The disc takes one that has stood still for 80 ms for gone: pattern-gestures.js, HOLD_MS. A finger is there until it is up.) */
+  const isHandDown = () => disc.holding() || !!governor.snapshot().touchActive;
   function tellRest() {
-    if (!page.view.m || page.figure.phases.length > 0 || !!page.hand.glide || !!playCtrl.getPlay() || disc.moving() || disc.holding()) return;
+    if (!page.view.m || page.figure.phases.length > 0 || !!page.hand.glide || !!playCtrl.getPlay() || disc.moving() || isHandDown()) return;
     const now = performance.now(), runs = fluidy() || now - ownFrameAt < 500;
     if (governor.noteRest(now, { runs })) return;
     const due = governor.restDueIn(now, { runs });
@@ -99,24 +102,40 @@ export function createPageLod({ page, fluid, disc, playCtrl, governor, fluidy, a
 
   // The part of the screen's pixels that the pane's canvases have while a print moves (plan-late.js, paneShare). A change of it makes them
   // and the painter's targets anew, which can cost the small card that it is for a picture. So they are whole again not as soon as
-  // the picture stands, but when it has stood for longer than a hand takes between two strokes.
+  // the picture stands, but when it has stood for longer than a hand takes between two strokes. A card that is no small one, whose
+  // picture was made softer because it was late (plan-late.js, SOFTER), has it whole in the first picture that stands, where the smear
+  // goes too (noteStill), or a tenth of a second after the last that moved: the Weave of ∗642 stood on an iPad with half of its fine
+  // detail for 0.7 s after each stroke, and then leapt to the whole of it. Nothing of it changes under a finger, one that stands still
+  // on the picture too. (A wheel's motion has gaps, and there it waits as long.)
   function setShare(k) {
     if (k === densityShare()) return;
     setDensityShare(k);
     disc.invalidateSize();
     page.pane.dirty2 = true;
   }
-  function moveWithShare({ tier, isTouch, size }) {
+  const isUnderFinger = () => strokeShare > 0 && isHandDown(), goesByItself = () => disc.moving() || !!page.hand.glide || !!playCtrl.getPlay();
+  function moveWithShare({ tier, isTouch, size, touchActive = false }, isOwn = false) {
     // (what comes under a finger waits for its next stroke: plan-late.js, paneShare)
     const now = performance.now(), want = paneShare(tier, { isTouch, isFluid: fluidy(), size }), goesOn = strokeShare > 0 && now - sharedAt < SHARE_REST_MS / 3;
     sharedAt = now;
-    const k = isTouch && disc.holding() && goesOn ? strokeShare : want;
-    strokeShare = isTouch && disc.holding() ? k : 0;
+    const isHeld = isTouch && (touchActive || disc.holding()), k = isHeld && goesOn ? strokeShare : want;
+    strokeShare = isHeld ? k : 0;
+    isSoon = !isOwn && tier < 3 && (isTouch || !!playCtrl.getPlay());
     setShare(k);
     clearTimeout(shareTimer);
-    if (k < 1) shareTimer = setTimeout(() => { setShare(1); lodGov.justRestored = true; drawAgain(false); }, SHARE_REST_MS);
+    if (k < 1 || isHeld) shareTimer = setTimeout(restShare, isSoon ? SHARE_SOON_MS : SHARE_REST_MS);
   }
-  const noteOwnFrame = () => { ownFrameAt = performance.now(); moveWithShare(governor.snapshot()); };
+  function restShare() {
+    if (isUnderFinger() || (isSoon && goesByItself())) { sharedAt = performance.now(); shareTimer = setTimeout(restShare, SHARE_SOON_MS); return; }
+    if (wholeAgain()) drawAgain(false);
+  }
+  function wholeAgain() {
+    clearTimeout(shareTimer);
+    if (densityShare() === 1) return false;
+    setShare(1);
+    return (lodGov.justRestored = true);
+  }
+  const noteOwnFrame = () => { ownFrameAt = performance.now(); moveWithShare(governor.snapshot(), true); };
 
   function resetLodGov({ redraw = false } = {}) {
     const needRedraw = lodGov.drsTier > 0 || lodGov.lod > 0;
@@ -238,6 +257,7 @@ export function createPageLod({ page, fluid, disc, playCtrl, governor, fluidy, a
 
   function noteStill(t) {
     if ((lodGov.drsTier > 0 || lodGov.lod > 0 || lodGov.jsEma > 0) && t - lodGov.lastMotionAt >= DRS_REST_MS) resetLodGov();
+    if (isSoon && densityShare() < 1 && !isUnderFinger() && !goesByItself()) wholeAgain();
   }
 
   return { lodGov, scheduleRestRedraw, finishRestTimer, resetLodGov, noteMotion, noteOwnFrame, noteStill };

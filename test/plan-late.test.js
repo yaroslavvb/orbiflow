@@ -182,12 +182,13 @@ test('the page moves such a print with .7 of the screen\'s pixels each way at le
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const asked = globalThis.requestAnimationFrame;
   globalThis.requestAnimationFrame = () => 1;
-  let tier = 3, isTouch = false, isFluid = false, resized = 0, now = 1000, size, isHeld = false;
+  // (the disc says for 80 ms after a hand has moved that it holds the picture, and the governor that a finger is down for as long as it is)
+  let tier = 3, isTouch = false, isFluid = false, resized = 0, now = 1000, size, isHeld = false, isGoing = false, isDown = false;
   const page = { pane: { dirty2: false }, view: { m: { kind: 'E', st: { orders: [6, 3, 2] } }, chartKind: 'plane', movedAt: 0 }, print: { kind: 'chain' }, figure: { phases: [] }, hand: {} };
   const lod = createPageLod({
     page, fluid: { setOverlayDirty() {} }, playCtrl: { getPlay: () => null }, camAcc: { frame: { E: [1, 0, 3, 0] } },
-    disc: { invalidateSize: () => { resized++; }, moving: () => false, holding: () => isHeld, scaleE: 100, Rpx: () => 300, renderPath: () => 'chain-gl' },
-    governor: { snapshot: () => ({ tier, isTouch, gpuClass: 'desktop_igpu', mode: 'auto', size }), noteMotion() {}, noteRest: () => false, restDueIn: () => Infinity },
+    disc: { invalidateSize: () => { resized++; }, moving: () => isGoing, holding: () => isHeld, scaleE: 100, Rpx: () => 300, renderPath: () => 'chain-gl' },
+    governor: { snapshot: () => ({ tier, isTouch, gpuClass: 'desktop_igpu', mode: 'auto', size, touchActive: isDown }), noteMotion() {}, noteRest: () => false, restDueIn: () => Infinity },
     fluidy: () => isFluid, activeChart: () => 'plane',
   });
   const moves = (frames) => { for (let i = 0; i < frames; i++) { lod.noteMotion(now += 16, { stepSec: 1 / 60 }, page.view.m, null); t.mock.timers.tick(16); } };
@@ -235,6 +236,23 @@ test('the page moves such a print with .7 of the screen\'s pixels each way at le
     isHeld = true; moves(3); size = 0.7; moves(3); assert.deepEqual([density(), resized], [0.8, 12]);
     isHeld = false; moves(1); assert.deepEqual([density(), resized], [0.7, 13]);
     isHeld = true; size = 0.8; moves(3); assert.deepEqual([density(), resized], [0.8, 14]);
+    // Nothing changes under a finger that stands still on the picture, however long, and what a step has done meanwhile waits as well. Once it is up the picture is whole in the first that stands: it stood soft for 0.7 s and then leapt
+    const stands = (ms) => { for (let i = 0; i < ms; i += 20) { now += 20; t.mock.timers.tick(20); } }, real = t.mock.method(performance, 'now', () => now);
+    isDown = true; size = 0.7; stands(80); isHeld = false; lod.noteStill(now += 16); stands(3000); assert.deepEqual([density(), resized], [0.8, 14], 'the finger stands still');
+    isHeld = true; moves(3); assert.deepEqual([density(), resized], [0.8, 14], 'and goes on');
+    isHeld = isDown = false; lod.lodGov.justRestored = false; lod.noteStill(now += 16); assert.deepEqual([density(), resized, lod.lodGov.justRestored], [1, 15, true]);
+    stands(2000); assert.equal(resized, 15, 'and that is all');
+    // (or a tenth of a second after the last picture that moved, where none that stands is drawn)
+    isHeld = isDown = true; moves(3); stands(1000); isHeld = isDown = false; assert.deepEqual([density(), resized], [0.7, 16]); page.pane.dirty2 = false; stands(120); assert.deepEqual([density(), resized, page.pane.dirty2], [1, 17, true]);
+    // a coast goes on by itself, however late its next picture is
+    moves(3); isGoing = true; lod.noteStill(now += 16); stands(400); assert.deepEqual([density(), resized], [0.7, 18], 'a coast');
+    isGoing = false; lod.noteStill(now += 16); assert.deepEqual([density(), resized], [1, 19]);
+    // a wheel's motion has gaps, and a print's own frames may be far apart: there it waits as long as before; so does the small card
+    isTouch = false; moves(3); lod.noteStill(now += 16); stands(600); assert.deepEqual([density(), resized], [0.7, 20], 'a wheel');
+    stands(200); assert.deepEqual([density(), resized], [1, 21]);
+    isTouch = true; moves(1); lod.noteOwnFrame(); lod.noteStill(now += 16); stands(600); assert.deepEqual([density(), resized], [0.7, 22], 'a frame of its own'); stands(200);
+    [tier, size, isTouch] = [3, 1, false]; moves(3); lod.noteStill(now += 16); stands(600); assert.deepEqual([density(), resized], [0.7, 24], 'the small card');
+    real.mock.restore();
   } finally {
     globalThis.requestAnimationFrame = asked;
   }
