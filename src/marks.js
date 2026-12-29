@@ -1326,7 +1326,8 @@ export function euclidCurveArrowPlacements(G, W, H, eView, l, sLo, sHi, arrowSpe
     const t = sSurf - s0;
     const wx = l.p[0] + tux * t, wy = l.p[1] + tuy * t;
     projectEuclidInto(G, [wx, wy, 1], pOut);
-    if (!Number.isFinite(pOut[0] + pOut[1])) continue;
+    // (nor one that stands on the far half of the ball: those about the plane's infinity were all laid over the front, a fan of them in the first picture of 22× there, and since they are twice as large a solid wedge. Found Mon 28 Dec 2026)
+    if (!Number.isFinite(pOut[0] + pOut[1]) || !(pOut[2] > 0)) continue;
     if (pOut[0] < -20 || pOut[0] > W + 20 || pOut[1] < -20 || pOut[1] > H + 20) continue;
     if ((G.chartId === PROJ_ID || G.chartId === RIEMANN_ID) && Math.hypot(pOut[0] - G.cx, pOut[1] - G.cy) > G.Rpx) continue;
     if (G.chartId === RIEMANN_ID) {

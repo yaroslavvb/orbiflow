@@ -1,6 +1,7 @@
 // plane-arrows.test.js — the arrowheads of the glides and the shifts on the flat plane, as the card's strands lay them over a print and over a fluid: each that the painter lists is seen, wherever in the picture it stands.
 // Until Mon 28 Dec 2026 the program that draws them was told of the plane as of a disc one unit wide, over every print: of the 120 heads and more that 22× has in a window of 1000 by 760 Chrome showed the four in the middle, and
 // those that stood on the disc's edge were cut off. Twice as large as they are since then, bits of a wing stood by themselves beside the lines (22× at 3 times), where nobody had seen them before.
+// And on Riemann's sphere the canvas, which draws the first picture of a visit, laid those of the far half over the near one: about the plane's infinity there are as many as there are lines, and twice as large they were a solid wedge in the middle of 22×.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { glsl, listener } from './_glsl-lines.js';
@@ -9,6 +10,7 @@ import { CONE_FLOATS } from '../src/chain-gl-insts.js';
 import { CONE_FS } from '../src/chain-gl-shaders.js';
 import { framesOf } from '../src/commas.js';
 import { euclidChartGeom } from '../src/euclid-chart.js';
+import { euclidArrowSpec, euclidCurveArrowPlacements, markArrowOpts, markMost } from '../src/marks.js';
 import { featuresOf, makeModel, parseSignature } from '../src/model.js';
 import { scene } from '../src/pattern.js';
 import { ordersWith } from '../src/scene-by-feature.js';
@@ -48,4 +50,21 @@ test('every arrowhead of a glide or a shift on the plane is seen, over a print a
     assert.equal(gone.length, 0, `${said}: ${gone.length} of the ${all.length} heads are not drawn, so the one at ${gone[0]?.x.toFixed(0)}, ${gone[0]?.y.toFixed(0)}`);
   }
   assert.ok(n > 900, `${n} heads`);
+});
+
+test('on Riemann\'s sphere an arrowhead stands on its own line, on the half of the ball that is turned to the eye, however the ball is turned', () => {
+  let n = 0;
+  for (const sig of ['22x', '22*', 'xx', 'o']) for (const tilt of [0, 0.5, 1.2, 2.2, 3.1]) {
+    const [c, s] = [Math.cos(tilt), Math.sin(tilt)], R = [1, 0, 0, 0, c, -s, 0, s, c], m = makeModel(parseSignature(sig)), sc = scene(m, 12, { cache: false }), G = euclidChartGeom('riemann', W, H, { subtype: 'wallpaper', riemannView: R });
+    const spec = euclidArrowSpec(G.scaleE, 85), opts = markArrowOpts('E', G, G.scaleE, markMost(W, H)), span = 24 * G.stereoR, off = []; let own = 0;
+    for (const l of [...(sc.glides || []), ...(sc.lines || []).filter((x) => x.trans)]) for (const a of euclidCurveArrowPlacements(G, W, H, m.st.view, l, -span, span, spec, opts)) {
+      // (the place of the plane that the near half of the ball shows there)
+      const x = (a.x - G.cx) / G.Rpx, y = (G.cy - a.y) / G.Rpx, z = Math.sqrt(Math.max(0, 1 - x * x - y * y)), q = [0, 1, 2].map((i) => R[i] * x + R[3 + i] * y + R[6 + i] * z), by = G.stereoR / (1 + q[2]), long = Math.hypot(...l.t);
+      const beside = Math.abs((by * q[0] - l.p[0]) * l.t[1] - (by * q[1] - l.p[1]) * l.t[0]) / long, px = (G.Rpx / G.stereoR) * (1 + q[2]);
+      own++; if (!(beside * px < 1)) off.push(a);
+    }
+    n += own;
+    assert.equal(off.length, 0, `${sig}, the ball turned by ${tilt}: ${off.length} of ${own} arrowheads stand off their lines, so the one at ${off[0]?.x.toFixed(0)}, ${off[0]?.y.toFixed(0)}, ${off[0]?.size.toFixed(1)} px`);
+  }
+  assert.ok(n > 300, `${n} heads`);
 });
