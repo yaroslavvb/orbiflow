@@ -39,7 +39,7 @@ function opensTheSame(it, says) {
 
 test('a slider that comes back to its number under the Clocks finds every place as it was, in however many steps and wherever the view goes meanwhile; and so does the Jets\' own piece, which was made there', (t) => {
   let turned = 0;
-  for (const [sig, law, cut] of [['o3', 'c3.1.0'], ['3333', 'c3.0.1.2', true], ['*3232', 'c2.1.1.0.0'], ['222∞', 'c2.1.0.1', true]]) for (const [away, back, moved] of [[8, 8, false], [3, 3, true], [12, 1, false], [1, 12, true]]) {
+  for (const [sig, law, cut] of [['o3', 'c3.1.0'], ['3333', 'c3.0.1.2', true], ['*3232', 'c2.1.1.0.0'], ['222∞', 'g0.1_c2.1.0.1', true]]) for (const [away, back, moved] of [[8, 8, false], [3, 3, true], [12, 1, false], [1, 12, true]]) {
     const it = pageOf(t, sig, law, cut), says = `${sig} under ${law}, ${away} steps away and ${back} back${moved ? ', and slid between' : ''}`, [{ len }] = cutsOf(it.m), { tc: held } = it.fluid.getDomain();
     for (let n = 0; n < 3; n++) {
       it.go(1.5 + 2.5 * it.lot()); let right = it.look(); const first = it.says();
@@ -125,7 +125,7 @@ test('cuts and sliders under a print without colours: the next print that has so
 
 // ---- 2222: flat, and yet it can be cut. Told from the first two of its points as it opens, and from the two that a cut went round after that (flat.js); an assignment went by the two, and any other cut put out all its colours and
 // times. A reader of the pass over the page told of it, Fri 25 Dec 2026.
-const PILLOW_LAWS = ['c2.1.0.0_t2.0.0.1', 'c2.0.1.1', 'p3.102.021.102', 't2.r0.1.r0', 'c4.2.0.2_t4.2.2.0'], ENDS = [0, 1, 2, 3].flatMap((a) => [0, 1, 2, 3].filter((b) => b !== a).map((b) => [a, b]));
+const PILLOW_LAWS = ['c2.1.0.0_t2.0.0.1', 'c2.0.1.1', 'p3.102.021.102', 't2.r0.1.r0', 'c4.2.0.2_t4.2.2.0', 'g0.1_c4.2.0.2_t2.1.1.0'], ENDS = [0, 1, 2, 3].flatMap((a) => [0, 1, 2, 3].filter((b) => b !== a).map((b) => [a, b]));
 /** The jets of 2222 near the middle of the picture, by their place, their heading and their point: the colour of each, its part of the period, and whether its round runs backwards. */
 function jetsSeen(m, d) {
   const V = m.st.view, out = new Map(), round = (v) => (Math.round(v * 40) / 40 + 0).toFixed(2);
@@ -156,7 +156,7 @@ test('2222: a cut about any two of its points leaves every scroll its colour and
       const cut = it.look(); it.join(); assert.equal(it.look(), cut, `${says}: and joined`);
     }
   }
-  assert.equal(made, 120);
+  assert.equal(made, 2 * PILLOW_LAWS.length * ENDS.length);
 });
 
 test('2222: the slides that a moving picture is wrapped by leave each scroll its colour and its time after a cut too', (t) => {

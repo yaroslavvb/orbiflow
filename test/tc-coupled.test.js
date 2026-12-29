@@ -12,9 +12,9 @@
 // the part of it that falls to it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeModel } from '../src/model.js';
+import { cutsOf, makeModel, piecesOf } from '../src/model.js';
 import { buildFluidDomain, foldPoint, strokeEchoes, strokeSplats, tcSetRetryMs } from '../src/fluid-domain.js';
-import { TC_PERIOD, tcBeats, tcClear, tcGet, tcParse, tcStep } from '../src/tc-store.js';
+import { TC_PERIOD, tcBeats, tcClear, tcGet, tcParse, tcSet, tcStep } from '../src/tc-store.js';
 import { tcLocate } from '../src/tc-kernel.js';
 import { apply3, flowOf, flowValue, mod, permShift } from '../src/tc-group.js';
 import { buildJets, jetLook, setJetLook, tcInk, tcRecolour } from '../src/jets.js';
@@ -36,6 +36,7 @@ import { createPageTact } from '../src/page-tact.js';
 import { apply, mul } from '../src/hyp.js';
 import { apart, besides, carriedOnto, gives, holdJets, holdScrolls, inInks, jetsUnder, putOn, scrollsUnder, surfaces } from './_tc-beat.js';
 import { framesOf } from './_tc-piece.js';
+import { apart as apartJets, pageOf } from './_tc-page.js';
 
 tcSetRetryMs(0);
 const SWEEP = { timeout: 120000 }, MOMENTS = [0.37, 4.45, 8.71], I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
@@ -381,6 +382,22 @@ test('the table that the card reads of the Swirls has the empty band\'s ink too,
   // the Scrolls stand still: they have their offsets' own colours, whatever time does
   for (const k of kindsAt(set, true, 0)) assert.deepEqual([k.colour, k.emptyColour, k.ph], [0, 0, 0.5]);
   tcClear();
+});
+
+test('a press on Advance leaves each jet the colour and the time that a cut left it, and so does the one that takes it off again; a slider, a Join and the next cut leave the rule on', (t) => {
+  let jets = 0, cuts = 0;
+  for (const [sig, law] of [['3333', 'c3.0.1.2_t3.0.2.1'], ['22222', 'c2.0.1.1.0_t2.1.0.0.1'], ['2222', 'c4.2.0.2_t4.2.2.0']]) for (const pair of piecesOf(makeModel(sig)).filter((p) => p.ends.length > 3).flatMap(({ ends }) => ends.slice(1, 4).map((y) => [ends[0], y]))) {
+    const it = pageOf(t, sig, law), says = `${sig} under ${law}, cut about ${JSON.stringify(pair)}`, kind = sig === '2222' ? 'E' : 'H'; it.take('jets'); it.cutRound(...pair); cuts++;
+    const { n } = tcGet(), was = it.jets(), said0 = it.says(), wear = (step) => { tcSet({ step }); it.take('jets'); it.look(); assert.ok(it.fluid.getDomain().tc, says); return it.jets(); };
+    // (its offsets told within a beat: the part of the period that it is behind is some whole beats, each a colour back, and a part of one)
+    const now = wear(1), told = was.map((j) => { const late = n * j.t, whole = Math.floor(late + 1e-9); return { ...j, t: late - whole, c: mod(j.c - whole, n) }; }), on = apartJets(told, now, kind);
+    assert.deepEqual([on.other, on.gone, it.says()], [0, 0, `g0.1_${said0}`], `${says}: with it on ${on.other} of ${on.n} have another colour or time`); jets += on.n;
+    const off = apartJets(was, wear(0), kind); assert.deepEqual([off.other, off.gone, it.says()], [0, 0, said0], `${says}: and off again ${off.other}`);
+    wear(1); const [{ len }] = cutsOf(it.m), right = it.look(), first = it.says();
+    if (kind === 'H') { it.slider(len + 0.4, 4); it.slider(len, 4); assert.deepEqual([it.look(), it.says()], [right, first], `${says}: a slider and back`); }
+    it.join(); it.cutRound(...pair); assert.ok(it.says().startsWith('g0.1_') && tcStep() === 1, `${says}: ${it.says()} after a Join and the same cut`);
+  }
+  assert.ok(cuts > 6 && jets > 80, `${cuts} cuts, ${jets} jets`);
 });
 
 test('with no step nothing is told of a beat: a plan has its offsets\' own values for a copy\'s, a jet one ink, the hand no entry of its own, a scroll one colour', () => {
