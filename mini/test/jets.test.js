@@ -116,8 +116,8 @@ test('the features take the inks in the order of the symbol, wherever the polygo
     assert.deepEqual(numbers, sorted, sig);
   }
   const inks = (hash) => jets(hash).uniforms;
-  // Four corners, each with a jet.
-  assert.deepEqual(inks('#k=*2222').slots, [0, 1, 2, 3]);
+  // Four corners, each with a jet and the light in the middle of its flower.
+  assert.deepEqual(inks('#k=*2222').slots, [0, 1, 2, 3, 0, 1, 2, 3]);
   // A single crosscap has three jets, in an ink each.
   assert.deepEqual(inks('#k=x').slots, [0, 1, 2]);
   // A symmetry of two colors shifts two inks, also with a delay. A timing alone
@@ -419,8 +419,8 @@ test('where time turns round, two moments of the ink and of the flow add up to a
     const pause = reel.at(-1) - reel.at(-2);
     const sheets = Math.round((3 * PERIOD) / pause);
     const takes = Math.ceil((sheets * clocksOf(tc).divisions) / 2);
-    range(takes).forEach(() => assert.ok(draw({ nozzle: 0.5 }).wet, hash));
-    range(60).forEach(() => assert.ok(!draw({ nozzle: 0.5 }).wet, hash));
+    range(takes).forEach(() => assert.ok(draw({ nozzle: 1 }).wet, hash));
+    range(60).forEach(() => assert.ok(!draw({ nozzle: 1 }).wet, hash));
     const laid = [...range(takes).fill(0.2), ...range(60).fill(1)];
     assert.deepEqual(weights.slice(-takes - 61), [1, ...laid]);
     const anew = reel.slice(old.sheets - 1);
@@ -437,7 +437,7 @@ test('where time turns round, two moments of the ink and of the flow add up to a
   assert.deepEqual([width(300), width(900), width(300)], [1024, 2048, 1024]);
   // One of another size has nothing to lie over.
   weights.length = 0;
-  for (const pixels of [900, 900, 300, 300]) draw({ delta: 0, nozzle: 0.5, pixels });
+  for (const pixels of [900, 900, 300, 300]) draw({ delta: 0, nozzle: 0.9, pixels });
   assert.deepEqual(weights, [1, 0.2, 1, 0.2]);
 });
 
@@ -453,7 +453,8 @@ test('large nozzles in the corners make another flow, for which a film is solved
       if (!turned) while (count['freed(p)'] < solved + 3 * 4 * 180) draw({ nozzle });
       // The last picture stood all the while. The pattern goes on from there, and comes up by degrees.
       else assert.ok(pictures > 50 && period(times.at(-1) - stood) < 1e-9);
-      const wet = range(400).map(() => +!!draw({ nozzle }).wet);
+      // With delays alone no ink is on film, and none is laid anew, however long it goes on.
+      const wet = range(turned ? 400 : 2000).map(() => +!!draw({ nozzle }).wet);
       assert.equal(1 + total(wet), turned ? 18 * divisions : 1);
       // From then on nothing is solved any more, and no ink is left to lay.
       assert.ok(grows() && !wet.at(-1), 'pulls');
@@ -462,11 +463,15 @@ test('large nozzles in the corners make another flow, for which a film is solved
     draw();
     const fields = live();
     range(1200).forEach(() => draw());
-    solve(1);
-    range(77).forEach(() => draw({ nozzle: 0.9 }));
     solve(0.6);
+    range(77).forEach(() => draw({ nozzle: 0.5 }));
+    solve(1);
     assert.equal(live(), fields);
   }
+  // A view that opens with small ones is solved for these at once, and leaves no other flow.
+  const small = clockwork('#k=*642&tc=t2.0.0.r0');
+  while (small.draw({ nozzle: 0.2 }).solved < 1);
+  assert.ok(range(400).every(() => !small.draw({ nozzle: 0.2 }).wet));
   // The jets of a cone stay where they are, and only the ink on film is laid anew.
   const { draw } = clockwork('#k=432&tc=t2.r0.0');
   while (draw().solved < 1);

@@ -14,7 +14,7 @@ import { mod, range } from '../../math.js';
 // a flow stand apart there, each with all its shots one above the other and the first once more, for a
 // file gets small when neighbors are alike. The two numbers of a flow stand side by side. Each is the root
 // of its share of the fastest one, for most of a flow is slow.
-export const image = { shots: 15, fastest: 1.2 };
+export const image = { shots: 30, fastest: 1.2 };
 
 export const filmGLSL = (turned) => `
   uniform sampler2D shot, mirrored; // what the jets that blow do now and at the mirrored moment
@@ -34,15 +34,9 @@ export const filmGLSL = (turned) => `
     vec2 root = 2.*vec2(read(image,p).x,read(image,p+vec2(.5,0.)).x)-1.;
     return ${image.fastest}*root*abs(root);
   }
-  vec2 between(vec2 p) {
+  vec2 developed(vec2 p) {
     float y = p.y*float(textureSize(image,0).y/${image.shots + 1})-.5, row = floor(y);
     return mix(shown(p.x,row),shown(p.x,row+1.),y-row);
-  }
-  // An image has 256 grays, and thin streams would get knots from what they leave out. The mean of four
-  // places is smooth.
-  vec2 developed(vec2 p) {
-    vec2 a = .5*(dx+dy), b = .5*(dx-dy);
-    return .25*(between(p+a)+between(p-a)+between(p+b)+between(p-b));
   }`;
 
 // A period is so many stretches of time of about a thirtieth of a second, each with one wind. A

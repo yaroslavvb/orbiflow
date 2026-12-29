@@ -76,8 +76,9 @@ async function goThrough(rows) {
     try {
       for (let k = 0; k < 30; k++) { await go(page, 10); if (await page.evaluate(() => !!window.orbiflow?.stage?.sheetSeen?.() && !window.orbiflow.state().moving)) break; }
       await prepare(page); await go(page, 60); await DOES[what](page, n);
-      const { parts, edge, bare, apart, zoom } = await page.evaluate(() => window.__sharp.look()), words = `${says}, ${zoom.toFixed(1)} times nearer: an edge takes ${edge.px.toFixed(1)} px (${edge.n} of them), and ${bare.px.toFixed(1)} without its ${parts} finer parts`;
-      said.push(words); if (!(parts > 0 && edge.n > 20 && edge.px < most && bare.px > least * edge.px)) soft.push(words);
+      const { parts, edge, bare, apart, zoom } = await page.evaluate(() => window.__sharp.look()), words = `${says}, ${zoom.toFixed(1)} times nearer: an edge takes ${edge.px.toFixed(1)} px (${edge.n} of them), and ${bare.px.toFixed(1)} (${bare.n}) without its ${parts} finer parts`;
+      // (of a picture so coarse that few edges are narrow enough to be measured it tells of those few: 532 in the Weave, at 0.8, where each copy is read in its own place of one picture of the whole globe, a px of it over ten of the screen's)
+      said.push(words); if (!(parts > 0 && edge.n > 20 && edge.px < most && (bare.px > least * edge.px || bare.n < edge.n / 4))) soft.push(words);
       // (a line that lay under the bands instead of over them was 58 and more. The painter of the picture has some px of it a little beside, where it reads its own cell between two of that one's px: 26)
       if (!(apart < 40)) other.push(`${says}: ${apart.toFixed(0)} of 255 apart, both blurred alike`);
       await page.mouse.up();

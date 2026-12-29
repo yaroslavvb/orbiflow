@@ -24,6 +24,12 @@ export function strandCoats(poly, ribbon, R) {
   return { edge: at(mail + Math.max(1.1, mail * 0.34)), body: at(mail), glow: at(w + Math.max(4, w * 0.9)) };
 }
 
+/** The bands of a weave by the bodies that they are painted as, the lowest first: each by itself, and as the closed shape has them all of one strand together (weave-strands.js). */
+export function bodiesOf(bands) {
+  const out = [];
+  for (const b of bands) { const last = out.at(-1); if (last && b.strand !== undefined && last[0].strand === b.strand) last.push(b); else out.push([b]); }
+  return out;
+}
 const wovenW = (b, R) => Math.max(2.0, Math.min(13, (b.half || 0.03) * 2.35 * R));
 /** The same of a band of the weave; `woven`: in the Kagome's, where each clears the ground round itself, its `halo`. */
 export function weaveCoats(b, woven, R) {

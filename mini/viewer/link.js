@@ -4,7 +4,7 @@ import { charts, zoomRange } from '../charts.js';
 import { landing } from '../landing.js';
 import { quaternionOf, turnOf } from '../math.js';
 
-const usual = { tc: '', dir: null, play: 0, paused: 0, marks: 0, rate: 1, nozzle: 0.2 };
+export const usual = { tc: '', dir: null, play: 0, paused: 0, marks: 0, rate: 1, nozzle: 0.8 };
 
 // The first value of a repeated key counts.
 const read = (text) => Object.fromEntries([...new URLSearchParams(text.replace(/^#/, ''))].reverse());
@@ -92,7 +92,7 @@ export const fullApp = ({ href, hostname, pathname }) =>
 export function fullLink(state, pose, here) {
   const link = new URLSearchParams(encode(state).slice(1));
   const v = state.scene.viewOf(pose.matrix);
-  // Each app has a usual size of its own.
+  // What is usual there may change before it does here.
   if (state.print.id === 'jets') link.set('nozzle', state.nozzle);
   if (v) {
     link.set('v', words(v.numbers) + (v.turned ? '_f' : ''));

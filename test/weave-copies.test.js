@@ -1,4 +1,4 @@
-// The Kagome from copy to copy of a surface's tile (src/weave-copies.js), and the opening that goes by it. His ask of Wed 23 Dec 2026: "patterns are consistent". Until Thu 24 Dec all the copies that a flat
+// A weave from copy to copy of a surface's tile (src/weave-copies.js), and the opening that goes by it. His ask of Wed 23 Dec 2026: "patterns are consistent". Until Thu 24 Dec all the copies that a flat
 // or a round tile sends out wore the tile's own colours, broken strands where they met, and the whole was coloured anew at one stroke as they had come.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -55,16 +55,20 @@ test('a motion keeps the Kagome where the pattern has the same colours before it
   assert.ok(kept > 60 && not > 60, `${kept} that keep it and ${not} that do not were tried`);
 });
 
-test('where a copy of the tile has the Kagome in other colours the opening says so, and the tile goes to a copy that has its own', () => {
+test('where a copy of the tile has the weave in other colours the opening says so, and the tile goes to the copy that has least to go, whatever that has', () => {
   for (const [sig, one] of [['442', false], ['xx', false], ['3∗3', false], ['532', false], ['x', true], ['2∗2', false], ['22x', true], ['22∞', true], ['∗237', true], ['oo', true]]) {
     const model = modelOf(sig), keeps = weaveKeeps(model);
     assert.equal(keeps === null, model.kind === 'H', sig);
     for (const a of [0, 1.1, 2.3]) {
       // (as he may have turned the pattern: another copy lies nearest then)
       const c = Math.cos(a), s = Math.sin(a), turned = { ...model, st: { ...model.st, view: mul([c, -s, 0, s, c, 0, 0, 0, 1], model.st.view) } };
-      const shape = shapeOf(turned, 1, keeps ?? true), plane = PLANES[shape.kappa], onto = mul(mul(plane.inv(turned.st.view), shape.near), plane.inv(shape.home));
+      const shape = shapeOf(turned, 1, keeps ?? true), plane = PLANES[shape.kappa], onto = mul(plane.inv(turned.st.view), shape.near);
       assert.equal(shape.alike(), one, sig);
-      if (keeps) assert.ok(keeps(onto), `${sig}: turned by ${a}, the tile lies where the pattern has other colours`);
+      if (!keeps) continue;
+      // (it goes no way round for its colours: they have gone over to the Pattern's by then, and it has those of the place that it comes to: torus-print.js)
+      const free = shapeOf(turned, 1, true);
+      assert.ok(shape.near.every((v, i) => Math.abs(v - free.near[i]) < 1e-9), `${sig}: turned by ${a}, the tile goes farther than it would with a print that is the same everywhere`);
+      if (!one) assert.ok(shape.home.every((v, i) => Math.abs(v - onto[i]) < 1e-9), `${sig}: turned by ${a}, it is told as another copy than the one that it comes to lie on`);
     }
   }
 });

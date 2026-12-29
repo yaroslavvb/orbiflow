@@ -1,6 +1,7 @@
-// weave-copies.js — is the Kagome the same in every copy of a surface's tile?
+// weave-copies.js — is a weave the same in every copy of a surface's tile?
 //
 //   weaveKeeps(model)   null: it is, whatever carries one copy to another. Else a question, asked of a motion of the pattern (3x3, in the pattern's own places, before any view): does the weave look the same after it?
+//   wovenOn(model)      the weave of a round or a flat surface, as its Pattern has it; null on any other
 //
 // On a hyperbolic surface a band is a closed line of the surface, and has one colour in every copy. In the plane its colour goes by the way that it runs, and on the globe by its place in the list of great
 // circles: three colours for the three ways of a basket, though a third of a turn carries each of them onto the next. So the copies of a tile have the same bands in other colours, and a mirror may lay
@@ -40,10 +41,14 @@ function keepsRound(W) {
 }
 
 /** The last one asked for: it is asked in every picture of an opening, and is another one only as a slider changes the surface. */
-let last = { word: '', keeps: null };
-export function weaveKeeps({ kind, euclid, st }) {
+let last = { word: '', W: null, keeps: null };
+export function wovenOn({ kind, euclid, st }) {
   if (kind !== 'S' && !(kind === 'E' && euclid)) return null;
   const word = [kind, st.key, st.len, st.tw].join();
-  if (last.word !== word) last = { word, keeps: kind === 'S' ? keepsRound(weaveSphere(st)) : keepsFlat(weaveEuclid(st, WEAVE)) };
-  return last.keeps;
+  if (last.word !== word) last = { word, W: kind === 'S' ? weaveSphere(st) : weaveEuclid(st, WEAVE), keeps: null };
+  return last.W;
+}
+export function weaveKeeps(model) {
+  const W = wovenOn(model);
+  return W && (last.keeps ??= model.kind === 'S' ? keepsRound(W) : keepsFlat(W));
 }

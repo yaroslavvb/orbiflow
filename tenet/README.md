@@ -31,8 +31,9 @@ mouth and will go into a backward one is claimed by both. It belongs to the one 
 | `stage/pace.js` | how finely the ink is drawn, so that every picture comes in time |
 | `stage/solver.js`, `worker.js`, `make-worker.js` | films solved away from the page's own thread |
 | `app/` | the app; `app/mine.js` says what waits under "My jets"; `app/try.mjs` tries it as a visitor would |
-| `tutorial/` | the tutorial: its text (`index.src.html`), live figures, the particles, the chart; `posters.mjs` makes `posters/`, and `try.mjs` tries the page as a reader would |
+| `tutorial/` | the tutorial: its text (`index.src.html`), live figures, the balls (`bounce.js` is their law, `particles.js` their start and their figure), the chart; `posters.mjs` makes `posters/`, and `try.mjs` tries the page as a reader would |
 | `lab/measure.mjs` | every number the tutorial quotes, kept in `lab/numbers.json`; `lab/spectral.mjs` is the grid solver it compares with |
+| `lab/bounce-search.mjs` | finds a start from which hard balls make the film of the tutorial's box: some minutes on one core for ten of each colour, seconds for six |
 | `test/` | the tests: the engine, the solver's queue, the links, the beat, the glide, the pace, the particles, what waits under "My jets", the made pictures' names and shapes, and that the tutorial's sentences say what `lab/numbers.json` says |
 | `build.mjs` | the two pages, each in one file |
 

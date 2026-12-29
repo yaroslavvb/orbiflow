@@ -6,18 +6,20 @@ import { groupsOf, kagomeOf } from './weaving.js';
 export const WEAVE = { W0: 0.055 };
 
 // euclid-prints.js gives the lines in the classes' drawing order, top first.
-export function euclidGroupsOf(W, lines, lit) {
+// strands: as the closed shape has it, a group is a strand and not a way (weave-strands.js). They are told in their own order, for the first line of the list is of one strand here and of another there.
+export function euclidGroupsOf(W, lines, lit, strands = null) {
   const byK = new Map();
   for (const l of lines) {
-    let g = byK.get(l.k);
+    const k = strands ? strands.of(l.k, l.j) : l.k;
+    let g = byK.get(k);
     if (!g) {
       const cls = W.classes[l.k] || {};
-      g = { color: l.color || cls.color || COLORS[l.k % COLORS.length], lines: [], on: lit(cls), over: [] };
-      byK.set(l.k, g);
+      g = { color: strands?.colours[k] || l.color || cls.color || COLORS[l.k % COLORS.length], lines: [], on: lit(cls), over: [] };
+      byK.set(k, g);
     }
     g.lines.push({ p: l.p, t: l.t, half: l.half, a: l.a, b: l.b });
   }
-  return [...byK.values()].reverse();
+  return (strands ? [...byK].sort(([a], [b]) => a - b).map(([, g]) => g) : [...byK.values()]).reverse();
 }
 
 /** The lines a flat Kagome is painted along: midway between the rows of cone points, where linesOf's own run through them. */

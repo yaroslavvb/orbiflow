@@ -143,7 +143,7 @@ await probe(async (open) => {
   // large nozzles, whose flow is solved first while the picture stands.
   const landing = await open('');
   await landing.evaluate(() => draw(1200));
-  for (const nozzle of [0.7, 1, 0.2]) {
+  for (const nozzle of [1, 0.7, 0.2]) {
     const step = await landing.evaluate(largestStep, { nozzle, pictures: 120 });
     console.log('the first view, to a nozzle of', nozzle, 'in steps up to', step);
     assert.ok(step < 4, 'the ink on film leaps');

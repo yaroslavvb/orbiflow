@@ -8,7 +8,7 @@
 // reach a texel and listAt(p) reads them, push(p,v) gives the flow after their push, lay(list,p,…) the
 // ink that they lay, and swift(list,v) says where a walk has to look closely. One uniform, planes,
 // is the number of pages of ink for each clock, one for all inks or one each.
-// The flow of the landing is solved already, and comes as an image.
+// The flow of the landing is solved already, for large nozzles, and comes as an image.
 import { PERIOD, pictureHz } from '../../clock.js';
 import { atlas, clocksOf } from './atlas.js';
 import { farGLSL } from './far.js';
@@ -31,7 +31,7 @@ export function fluid(gpu, scene, run, tc, source, image) {
   const { turned, phases } = clocks;
   const { planes } = source.uniforms;
   const pressure = pressureOf(scene.span);
-  let jets = source.jets(0); // those that blow
+  let jets = source.jets(1); // those that blow, unless the nozzles are small
   const constants = { ...scene.uniforms(tc), ...source.uniforms, ...jets, ...pressure.uniforms };
   const code =
     flowGLSL(turned) + pressure.glsl + farGLSL + filmGLSL(turned) + source.glsl + walkGLSL + inkGLSL;
@@ -81,7 +81,7 @@ export function fluid(gpu, scene, run, tc, source, image) {
   // From now on others blow. If they make another flow, a film has to be made of it. Some of the ink is laid
   // once more after that, and so the new picture comes up by degrees.
   function blow(next) {
-    if (film && next.flow !== jets.flow) {
+    if (film && steps && next.flow !== jets.flow) {
       film.again(Math.ceil(quarters / 4));
       behind = momentOf(steps) - quarters / 4;
       until = steps + long;
@@ -118,7 +118,7 @@ export function fluid(gpu, scene, run, tc, source, image) {
     const count = Math.round(owed);
     owed -= count;
     for (let i = 0; i < count; i++) step();
-    const wet = steps >= until && laid < due;
+    const wet = turned && steps >= until && laid < due;
     ready = wet ? ready + 120 / pictureHz : 0;
     for (; ready >= clocks.divisions; ready -= clocks.divisions) lay();
     // At 120 steps a second every other one is enough while the picture moves.

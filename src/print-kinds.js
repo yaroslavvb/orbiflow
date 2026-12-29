@@ -88,9 +88,9 @@ export const takesStep = (kind) => !!COUPLED[kind];
 
 /**
  * What a print has in the copies of a surface's tile that is not in the tile. The Pebbles have inks for them: four on the plain torus, by row and column, and another one where two of them that touch over a mirror
- * would have the same. The Kagome has the same bands in other colours, where a turn of the pattern carries those of one way onto those of another (weave-copies.js).
+ * would have the same. A weave has the same bands in other colours, where a turn of the pattern carries those of one way onto those of another (weave-copies.js; and on the closed shape one colour to a strand, weave-strands.js).
  */
-const COPIES = { pebbles: 'inks', kagome: 'bands' };
+const COPIES = { pebbles: 'inks', kagome: 'bands', weave: 'bands' };
 export const inksCopies = (kind) => COPIES[kind] === 'inks';
 export const turnsBands = (kind) => COPIES[kind] === 'bands';
 

@@ -443,6 +443,8 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
 - **A clean merge can make a program that no card builds, and nothing says so** (Mon 28 Dec 2026). One lane gave a shared part of the strands' shaders a call of `proj`, another had taken that part into a program without it. Git saw no clash, no error was logged,
   and every print of the joined page was painted on the 2D canvas. `test/painter-texts.test.js` reads all the texts now. After a join look at `orbiflow.disc.renderPath()` before you look at a picture.
 - **Rehearse a join with git's memory off**: `git -c rerere.enabled=false merge`. The worktrees share one `.git`, so what a rehearsal settles in haste is laid into everybody's next merge without a word.
+- **What is dealt out by a number in a list is a coin toss for the eye.** The strands of the Weave had their colors by the numbers of their lines, and three surfaces were looked at on the way through Unfold. On `∗2222`, which had been right before, the
+  two diagonals had traded theirs for nothing, and 99 % of the ink of `532` took another color in the fold where 39 % do now. Ask of every surface how much changes, and beside it how little could (`test/weave-strands.test.js`; Tue 29 Dec 2026).
 
 ## 3. Measuring motion
 
@@ -696,6 +698,11 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
 - **A slide on an iPad's trackpad ends without momentum, and no page hears of its end.** WebKit's code for iPads always gives the momentum phase as none, and keeps an event back that goes nowhere. In an app a pan recognizer for scrolls (`allowedScrollTypesMask`) tells of the end. It says `.changed` for every frame, also while the fingers stand, so take the time that they stood from the page's own `wheel` events.
 - **What waits for time left over after a picture may wait for ever.** The page's queue of small work ran only in a beat without a picture. On a screen of 120 Hz a print that comes late leaves no such beat, and a figure, a painter's programs and a card's row never came while anything moved. Three lanes met it, each by itself (Thu 24 Dec 2026). Give the work a turn of its own after a bounded wait (`soon` in `src/loop.js`: 50 ms).
 - **A picture read back from a canvas that the card draws waits for all the card has in hand.** `toDataURL` on the key's 26 px picture held a letter for 2 to 6 ms, and once for 64 under the Jets. A small picture that is read back belongs in the page's own memory (`willReadFrequently`).
+- **A picture that fades over one that moves is seen beside it.** The stage can lay its last picture over the next ones, and that is right for a figure that stands. As the Weave changed its colors in the middle of the fold it was used on a sheet that goes on
+  under the thumb: the two outlines stood 30 to 90 px apart for a fifth of a second, and a hand that turned the figure put an end to the fade, so that all colors changed at a stroke. The builder had looked at the places before and after, at rest. Now the two
+  pictures are mixed on the sheet itself (`recolour`, `src/gl3.js`). What tells it by the pixels is the same way in a print that does not change: seen twice, the sheet fills more of the picture (Tue 29 Dec 2026).
+  And that mend had the next faults: a quick thumb was among the copies within the fifth of a second, a press leaped there at once, another print came, and each found the old picture at places not its own. What takes time has to say what
+  it does with all that can happen in that time. Two walks in one page, the new part put off in the second, show such ink with no other page beside.
 - **A draw of one pixel on a canvas in sight wipes the picture that stands there.** The browser shows what was drawn since the last picture, and that was the one pixel: at the first rest of a visit the pattern was gone for 40 to 135 ms, in 11 of 12 runs. Warm a program up on a target of its own.
 - **Mending one question to the card only moves the wait to the next one.** After the first draws of twenty programs were sent, the page stood for a second in whatever it asked next: `LINK_STATUS`, then a limit, then a uniform block's index. Cut the row of draws, and list every question asked meanwhile. `tools/page-twin.mjs` with a card that keeps count of its work lists them in plain Node.
 - **Ask for what a press will need in the first picture at rest, not in a timer after it.** A probe of first uses must also give each load shaders that the card has never met: the system keeps what it built, and a second load says nothing.
@@ -1329,15 +1336,17 @@ Principle 1 says what a new print must pass. These bit each time one was added.
 - What worked under four pushes in forty minutes (8 Dec): a local commit without the built files, a rebase onto
   `origin/main`, the built files made again (never merged by hand), the affected sections and the unit suite,
   then the push at once.
-- **On a busy machine the suite does not end, and his laptop is not the way out.** On 12 Dec, with three swarms on the mini
+- **On a busy machine the suite does not end, and his laptop is a way out only while nobody uses it.** On 12 Dec, with three swarms on the mini
   (a load of 140), the units took 75 minutes and the browser checks over two hours. Two sessions took the same runs to his
-  laptop, which stood idle, and this file told the next to do so. That is against a rule of his own of Sun 1 Nov 2026: tests
-  left behind there had once filled its memory and hung it, and a guard refuses such a call now. It sees the `ssh` of a
-  command and not the one inside a script of yours, so the rule is yours to keep. Run on the mini under a limit of memory
+  laptop, which stood idle, and this file told the next to do so. That was against a rule of his own of Sun 1 Nov 2026: tests
+  left behind there had once filled its memory and hung it. Since Tue 29 Dec 2026 it takes such runs while nobody uses it, at
+  his word (*"overnight is fine"*), by one door: `~/git0/flush-util/run_remote --host m5` (`AGENTS.md`, the verification
+  commands). It asks the laptop, counts the browsers into the limit, and ends the run when he is back. Fourteen runners that
+  sessions had written for themselves were counted that night. Three of them ended a run when he came back, by a signal
+  that left the job running, and none counted the browser. Do not write another. Otherwise run on the mini under a limit of memory
   and of time (`AGENTS.md`, the verification commands, has the line), in parts where the whole does not end, and at a
   quiet hour: at a load of 6 to 20 the browser checks took half an hour with four workers, and the units four minutes.
-  Since Mon 14 Dec 2026 tests may go to the M5 while the mini is overloaded, at his word of that day (the same line of
-  `AGENTS.md` has how): two gates on the mini at once had put it at a load of 40 to 55.
+  Two gates on the mini at once put it at a load of 40 to 55 (14 Dec).
 - **A paused branch's checks are split by the tool, not by hand.** The browser checks became a file each while Draw was
   paused. Its five sections, filed by hand, used two helpers they did not import, an error only where the line runs,
   and stood at the end of the list where the old file had them before `dark`: `node tools/check-split.mjs --verify`
@@ -1375,7 +1384,7 @@ Principle 1 says what a new print must pass. These bit each time one was added.
   2026). Squash the work in progress before the rebase, so each conflict is met once; apply your change again
   on the other session's structure and never the other way round; then run your own unit files before
   anything else, for they held the old structure too.
-- The mini went down on Tue 22 Dec 2026, 20:34, with about five of our headless browsers on it and its memory full: the window system had not answered for 129 s. A queue of three heavy jobs was too many beside other sessions. Its limit is two, and Chrome goes elsewhere (his word that evening): the M5 ran the whole unit suite in 105 s. A browser there can make his screen skip, so one job at a time, and the wide runs while nobody is at it.
+- The mini went down on Tue 22 Dec 2026, 20:34, with about five of our headless browsers on it and its memory full: the window system had not answered for 129 s. A queue of three heavy jobs was too many beside other sessions. Its limit is two, and Chrome goes elsewhere (his word that evening): the M5 ran the whole unit suite in 105 s. A browser there can make his screen skip, so since 29 Dec such runs go there only while nobody is at it.
 
 ## 7. What stayed in the old repository
 

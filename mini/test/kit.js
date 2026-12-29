@@ -216,7 +216,7 @@ export function jets(hash, { seen = () => {}, made = () => {}, run = compute() }
   };
   const advance = print.create(gpu, scene, run, tc);
   // One picture, with the cell so many pixels long.
-  const draw = ({ delta = 1 / 60, paused = false, nozzle = 0.2, pixels = 300, step } = {}) => {
+  const draw = ({ delta = 1 / 60, paused = false, nozzle = 0.8, pixels = 300, step } = {}) => {
     const scale = pixels / Math.max(...scene.span);
     const shot = advance({ delta, step, view: { paused }, nozzle, scale });
     assert.ok(shot.dye.texture.live, 'the picture is gone');

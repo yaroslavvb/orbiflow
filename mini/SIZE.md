@@ -1,21 +1,21 @@
 # The size of Orbiflow Mini
 
-The whole viewer has **9,230 lines in 97 files** on 29 December 2026, about 1,500 of them comments. Every runtime input is under this directory, and the browser loads one HTML file of about 412,000 characters, 218,000 of them the picture that the landing plays from.
+The whole viewer has **9,255 lines in 97 files** on 29 December 2026, about 1,500 of them comments. Every runtime input is under this directory, and the browser loads one HTML file of about 320,000 characters, 126,000 of them the picture that the landing plays from.
 
 | Modules, each with its folder | Files | Lines |
 | --- | ---: | ---: |
-| A symbol, its cell and its group: `surface`, `catalog` | 20 | 1,695 |
+| A symbol, its cell and its group: `surface`, `catalog` | 20 | 1,700 |
 | Geometry and names: `math`, `motions`, `fold`, `copies`, `names` | 5 | 443 |
 | Time + Color: `time-color` | 5 | 234 |
 | Camera, charts, hand, exposure and timing: `camera`, `charts`, `input`, `shutter`, `timing`, `clock` | 14 | 1,848 |
-| Prints and inks: `prints`, `palette`, `compute` | 17 | 1,543 |
+| Prints and inks: `prints`, `palette`, `compute` | 17 | 1,537 |
 | Renderer: `render` | 7 | 634 |
 | Account of the skips, and the report: `meter` | 5 | 527 |
-| State, links and start: `main`, `viewer`, `landing`, `page.html` | 7 | 422 |
-| Controls and styles: `ui` | 17 | 1,884 |
-| **Viewer** | **97** | **9,230** |
+| State, links and start: `main`, `viewer`, `landing`, `page.html` | 7 | 425 |
+| Controls and styles: `ui` | 17 | 1,907 |
+| **Viewer** | **97** | **9,255** |
 
-The build script adds 53 lines and `test/` about 6,100. Package metadata, documentation and generated output are not counted. esbuild and Prettier are development tools. No third-party code ships in the page.
+The build script adds 53 lines and `test/` about 6,200. Package metadata, documentation and generated output are not counted. esbuild and Prettier are development tools. No third-party code ships in the page.
 
 `npm run build` prints the count of today. [build.mjs](build.mjs) reads the complete files in the bundle graph before tree shaking and adds the HTML template once. This includes comments, blank lines, GLSL, CSS and the local SVG definitions. The title of the page rounds the number to the nearest thousand. The code keeps the style of Prettier at a width of 110 characters, so a line means the same in every row below.
 
@@ -78,5 +78,7 @@ The build script adds 53 lines and `test/` about 6,100. Package metadata, docume
 | 29 Dec 2026 | 9,234 | | A path with a name takes the picture the way the full app does, where it had taken the view. How far a turn goes in a period is no longer measured, for its order says it |
 | 29 Dec 2026 | 9,237 | | A rim without a corner takes Play round once in a period, from its jet to the next, and not twice |
 | 29 Dec 2026 | 9,237 | | When nobody picked a way Play slides a plane along its shortest line, as in the full app. The ball over a plane had that rule, so it holds for both now, and the choice between them is gone |
+| 29 Dec 2026 | 9,232 | | The Jets open with nozzles of 0.8 and not of 0.2. That is one number, and the state takes it from the usual settings of a link where it had one of its own. The picture that the landing plays from has another flow, that of large nozzles. They forgive the small errors of a lighter picture, so it has thirty shots and not fifteen and weighs less, and the whole page is 93,000 characters lighter. The mean of four places, which made its grays smooth, is gone |
+| 29 Dec 2026 | 9,255 | | The pace of Play has its slider again, for he missed it the day after it went. One function makes the row of a slider for that and for the nozzles, and the keys for the exact paces stay under it |
 
 The limit is 10,000 lines since 22 December 2026, when Minimal Slow became Orbiflow Mini, a playground for simple code that takes a feature from the full Orbiflow now and then. `npm test` fails above it. The [audit and design budget](https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/minimal/SIZE.md#earlier-audit-and-design-budget) of the rewrite, which aimed at 15,000, are in the history of this file.

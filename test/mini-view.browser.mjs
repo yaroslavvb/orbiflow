@@ -172,6 +172,15 @@ await probe(async (open) => {
     assert.match(await page.evaluate(() => mini.link()), said);
     assert.equal(await page.locator('[data-rate][aria-pressed=true]').getAttribute('data-rate'), pace);
   }
+  // Its slider goes on from there. Half of its unit doubles the pace, so no key is lit between two of them.
+  const pace = page.locator('#play-card input');
+  await pace.press('ArrowRight');
+  assert.match(await page.evaluate(() => mini.link()), /&rate=1\.07&/);
+  assert.equal(await page.locator('[data-rate][aria-pressed=true]').count(), 0);
+  for (let i = 1; i < 10; i++) await pace.press('ArrowRight');
+  assert.equal(await page.locator('[data-rate][aria-pressed=true]').getAttribute('data-rate'), '2');
+  assert.equal(await page.innerText('#play-card output'), '2');
+  await page.click('[data-rate="1"]');
   await page.keyboard.press('Escape');
   await page.click('#view');
   await page.click('[data-chart="band"]');
@@ -346,7 +355,7 @@ await probe(async (open) => {
   assert.equal(await desk.locator('[data-print]').count(), prints.length);
   assert.ok(await desk.isHidden('#nozzle'));
   await desk.evaluate(() => mini.change({ print: 'jets' }));
-  assert.equal(await desk.inputValue('#nozzle input'), '0.2');
+  assert.equal(await desk.inputValue('#nozzle input'), '0.8');
   await desk.fill('#nozzle input', '1');
   await has(() => /nozzle=1(&|$)/.test(mini.link()));
   assert.equal(await desk.innerText('#nozzle output'), '1.00');
@@ -357,7 +366,7 @@ await probe(async (open) => {
   const slider = await desk.locator('#nozzle input').boundingBox();
   await desk.mouse.move(slider.x + slider.width / 2, slider.y + slider.height / 2);
   await desk.mouse.wheel(0, 200);
-  for (let i = 0; i < 10; i++) await desk.mouse.wheel(slider.width / 20, 0);
+  for (let i = 0; i < 10; i++) await desk.mouse.wheel(slider.width / 19.5, 0); // a little over nine steps
   await has(() => /nozzle=0\.5(&|$)/.test(mini.link()));
   // A low window shows it too, and scrolls the prints behind it.
   await desk.setViewportSize({ width: across, height: 300 });
@@ -365,7 +374,7 @@ await probe(async (open) => {
   const sheet = await desk.locator('#sheet').boundingBox();
   assert.ok(low.height > 24 && low.y + low.height <= sheet.y + sheet.height, 'the slider is out of sight');
   await desk.setViewportSize({ width: across, height: down });
-  await desk.evaluate(() => mini.change({ print: 'clocks', nozzle: 0.2 }));
+  await desk.evaluate(() => mini.change({ print: 'clocks', nozzle: 0.8 }));
   assert.ok(!/nozzle/.test(await desk.evaluate(() => mini.link())));
   // Held once more the key shuts what it had opened. After a slide by the mouse the keyboard is with the
   // picture, and with the key if that had opened the list.
@@ -382,7 +391,7 @@ await probe(async (open) => {
   await desk.focus('#nozzle input');
   await desk.keyboard.press('Escape');
   assert.equal(await desk.evaluate(() => document.activeElement.id), 'layers');
-  await desk.evaluate(() => (document.activeElement.blur(), mini.change({ print: 'clocks', nozzle: 0.2 })));
+  await desk.evaluate(() => (document.activeElement.blur(), mini.change({ print: 'clocks', nozzle: 0.8 })));
   await desk.keyboard.press('g');
   await has(() => /marks=1/.test(mini.link()));
   await desk.keyboard.press('Space');

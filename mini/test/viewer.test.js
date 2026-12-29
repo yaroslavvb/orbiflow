@@ -64,7 +64,7 @@ test('a camera and an assignment go round through the same link, and a usual val
   assert.equal(load('#k=o&rate=99').rate, 16);
   assert.deepEqual(
     ['', '&nozzle=0', '&nozzle=7', '&nozzle=0.33', '&nozzle=x'].map((n) => load('#k=o' + n).nozzle),
-    [0.2, 0.1, 1, 0.35, 0.2],
+    [0.8, 0.1, 1, 0.35, 0.8],
   );
 });
 
@@ -121,8 +121,8 @@ test('the full app gets the same view, in its own words, wherever this page stan
   const github = at('https://yaroslavvb.github.io/orbiflow/orbiflow-mini/');
   assert.match(github, /^https:\/\/yaroslavvb\.github\.io\/orbiflow\/#k=.*&v=.*&z=2&pan=0\.1_0$/);
   assert.doesNotMatch(github, /camera/);
-  // Its usual nozzle is a large one, so ours goes along for the print that has any.
-  assert.match(github, /&nozzle=0\.2&/);
+  // The size of the nozzles goes along for the print that has any, also the usual one.
+  assert.match(github, /&nozzle=0\.8&/);
   const clocks = update(state, { print: 'clocks' });
   assert.doesNotMatch(fullLink(clocks, pose, new URL('http://localhost/')), /nozzle/);
   assert.match(at('https://some.spacesheep.app/'), /^https:\/\/spacesheep\.dev\/@yaroslavvb\/orbiflow#/);
