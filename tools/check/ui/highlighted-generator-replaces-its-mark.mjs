@@ -242,7 +242,8 @@ section('his note of Sun 13 Dec 2026, 11:01 (n-1213-110152: "when I\'m highlight
     const away = await P.evaluate(() => { const c = document.getElementById('tc-over'), k = c.width / c.clientWidth, box = c.getBoundingClientRect(), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, at = []; for (let y = 0; y < c.height; y += 4) for (let x = 0; x < c.width; x += 4) if (d[4 * (y * c.width + x) + 3] > 60 && !at.some((q) => Math.hypot(q[0] - box.left - x / k, q[1] - box.top - y / k) < 20)) at.push([box.left + x / k, box.top + y / k]); return at; });
     const seen = await look(away); await P.mouse.move(4, 4); await waitFrames(P, 12); await rest(P);
     const bare = await look(away), lost = bare.own - seen.own;
-    ok(away.length > 0 && away.length < 40 && lost > 60 && seen.yellow > 0.6 * lost && seen.yellow < 1.5 * lost, `${what}: the marks that go out of the picture's own ink are there in the yellow`, `(${lost} px less of the one, ${seen.yellow} of the other, with the yellow of the overlay left out of the count)`);
+    // (the marks have .56 of the area that they had for the day after 28 Dec 2026: on the sphere at half the size 35 px of them are to be seen)
+    ok(away.length > 0 && away.length < 40 && lost > 30 && seen.yellow > 0.6 * lost && seen.yellow < 1.5 * lost, `${what}: the marks that go out of the picture's own ink are there in the yellow`, `(${lost} px less of the one, ${seen.yellow} of the other, with the yellow of the overlay left out of the count)`);
     await ctx.close();
   }
 

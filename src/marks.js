@@ -14,19 +14,20 @@ import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, PLANE_ID, PROJ_ID, RIEMA
 
 const TAU = 2 * Math.PI;
 /** The largest that a mark is, its radius in px, on a small screen. */
-export const MARK_MAX = 10;
+export const MARK_MAX = 7.5;
 /**
- * … and in a picture W by H px: a hundredth of its shorter side where that is more. All that is drawn of the group in a picture is so many parts of this one number: its marks, how wide its lines are and how large their arrows, the cusps' dots.
+ * … and in a picture W by H px: three quarters of a hundredth of its shorter side where that is more. All that is drawn of the group in a picture is so many parts of this one number: its marks, how wide its lines are and how large their arrows, the cusps' dots.
  * His note of Mon 28 Dec 2026, 12:18, of 222 on a globe of 1354 px: "the generators are nearly invisible. Generators should be more prominent, so make them, make them at least two times larger". Until then a mark was 5 px on every screen, by his word of 3 Dec
- * ("crystallographic generator symbols right now are too prominent, maybe make them a little smaller or faded", said of 6.5 px in the ink's full strength), and a line 1.3.
+ * ("crystallographic generator symbols right now are too prominent, maybe make them a little smaller or faded", said of 6.5 px in the ink's full strength), and a line 1.3. For a day it was 10 px, and a hundredth of a large picture's side. Then he said, Tue 29 Dec 2026,
+ * 11:07, on the laptop's own screen: "the double the size for generator was too much; maybe do the extra 50% rather than double". So it is half as large again as it was there, and in the window of the first note, whose picture is 1387 px high, still twice.
  */
-export const markMost = (W, H) => Math.round(10 * Math.max(MARK_MAX, Math.min(W, H) / 100 || 0)) / 10;
+export const markMost = (W, H) => Math.round(10 * Math.max(MARK_MAX, (0.75 * Math.min(W, H)) / 100 || 0)) / 10;
 /** How strong a mark's ink is, on every print. */
 export const MARK_FILL = 0.85;
-/** A mark's radius on the surface is at most this (0.16 of a unit of length), and at least MARK_UNIT_MIN. */
-export const MARK_UNIT = 0.16, MARK_UNIT_MIN = 0.05;
+/** A mark's radius on the surface is at most this (0.12 of a unit of length), and at least MARK_UNIT_MIN. */
+export const MARK_UNIT = 0.12, MARK_UNIT_MIN = 0.0375;
 /** Of the way from a point to the nearest wall of its cell, a mark's radius takes this share at most. */
-export const MARK_ROOM = 0.5;
+export const MARK_ROOM = 0.375;
 /** Minimum screen radius (px) to draw a crystallographic shape instead of a dot; and how large a mark of a high order is, as a part of the picture's largest, from which on it is a ring with its number (badgeOf). */
 export const MARK_SHAPE_MIN = 1.6, MARK_BADGE_MIN = 0.5;
 /** Clean sub-pixel radius floor (px); and how small a mark is, as a part of the picture's largest, where it begins to fade and where it is gone: far out they are specks side by side, a veil over the print. */
@@ -119,7 +120,7 @@ export const plainMarkSize = (k, kRef, unit, beside, most, pen = 1) => markLocal
 export const MARK_REACH = 2.7;
 /**
  * How wide the glow round a chosen mark of radius r is, px, both sides together, to the next half: so much of the picture's largest mark at the most, and no more than so many times the mark's own radius. So it shrinks with the mark, and
- * no glow lies over the next one's, for a mark has at most a quarter of the way to its neighbour (MARK_ROOM). (As wide everywhere, twice as wide as until Mon 28 Dec 2026, those of a chosen P2 of 237 were one yellow ring on a phone.)
+ * no glow lies over the next one's, for a mark has at most a fifth of the way to its neighbour (MARK_ROOM). (As wide everywhere, twice as wide as until Mon 28 Dec 2026, those of a chosen P2 of 237 were one yellow ring on a phone.)
  */
 const GLOW_MOST = 0.92, GLOW_OF = 1.8;
 export const markGlow = (r, most) => Math.round(2 * Math.min(GLOW_MOST * most, GLOW_OF * r)) / 2;
@@ -131,7 +132,7 @@ export const CHOSEN_LEAST = 0.2, CHOSEN_FROM = 0.14;
  * there may be no larger one in the picture; a cusp has its dot too, and rings only as far out as one sees them. (Until Mon 28 Dec 2026 there was one as large as that however far out, and a cusp's too: twice as large they were a yellow band on the rim.)
  */
 export function chosenRing(k, most, isCusp) {
-  const own = Math.min(1.3 * most, (isCusp ? 0.085 : 0.15) * k), r = isCusp ? own : Math.max(0.3 * most, own);
+  const own = Math.min(1.3 * most, (isCusp ? 0.064 : 0.1125) * k), r = isCusp ? own : Math.max(0.3 * most, own);
   return r >= CHOSEN_FROM * most ? { r, glow: Math.max(0.5, Math.round(1.08 * r) / 2) } : null;
 }
 /** The line round a mark of radius r drawn large (px); and the one round a plain mark, dark by night and light by day, half of which is seen, outside of the mark: by it a mark stands out from a ground that is as light as its own ink. */
@@ -204,8 +205,8 @@ export function markArrowOpts(kind, G, scaleE, most, pen = 1) {
  * half the way to the nearest other marked point of the picture's list (a copy of another cone point or of itself, a
  * mirror's corner), and MARK_UNIT at most. (A cusp and a handle's waist are listed by one place a turn, where their
  * commas stand: places of no meaning to a neighbour, so they are not counted. On 23∞ the cusp's stood 0.15 from the
- * point of order 3 and shrank its triangle to a speck.) On 3333 every point has room and its mark is 0.16 of a
- * unit; on 237, whose points of orders 2 and 3 are 0.28 apart, theirs are 0.07.
+ * point of order 3 and shrank its triangle to a speck.) On 3333 every point has room and its mark is 0.12 of a
+ * unit; on 237, whose points of orders 2 and 3 are 0.28 apart, theirs are 0.053.
  * Read off the copy of each point nearest the picture's middle; every copy has the same answer, and it moves smoothly
  * with every Length and Twist, so no mark changes size at a stroke.
  *   cones   the picture's list [{ f, p, port?, corner? }] (p: a point of the hyperboloid, or of the plane)
@@ -676,7 +677,7 @@ export function cuspsSeenTo(G) {
   return hi;
 }
 /** The radius (px) of a cusp's dot; rad: its horocycle's own on the screen (projectIdeal, chart.js); most: the picture's largest mark. */
-export const cuspDot = (rad, most) => Math.max(0.26 * most, Math.min(0.72 * most, 0.4 * rad));
+export const cuspDot = (rad, most) => Math.max(0.26 * most, Math.min(0.72 * most, 0.3 * rad));
 /**
  * How strong its two parts are by that size, the dot and the arc with its arrow: they come in from nothing as a zoom or a hand brings a cusp nearer. By the rim there are cusps by the hundred, and with each part there at one stroke the
  * rim of ∗23∞ had a string of white dots, and under a zoom of a hundredth one or another went on or off in every picture.

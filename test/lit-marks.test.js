@@ -249,8 +249,8 @@ test('on the round charts of the plane a copy of a mirror is as wide as the patt
       // (packMarks, domain-cell.js, and the shader: as wide as the pen at zoom 1 where all is as large as it is on the plane then, and as much wider as it is larger, up to the zoom)
       const own = o.a > 0.99, at = r.map(([x, y]) => P.D.toPoint(x, y)?.p).filter(Boolean).map((p) => pen * Math.min(1 / P.D.unitAt(p) / first, Math.max(1, zoom))), said = `${sig}, ${chart}, ${zoom} times`; if (at.length < 2) continue;
       const mean = at.reduce((sum, v) => sum + v, 0) / at.length, top = Math.max(...at); rows++; if (o.line > least + 1) wider++;
-      // (the projective disc presses a line's length more than its width: there the pattern's mirror may be as much wider as the dark line round the copy covers)
-      assert.ok(o.line > 0.95 * mean || (chart === 'proj' && o.line + 2 > 0.98 * mean), `${said}: ${o.line.toFixed(1)} px over a mirror that is ${mean.toFixed(1)}`);
+      // (the projective disc presses a line's length more than its width: there the pattern's mirror may be as much wider as the dark line round the copy covers. Elsewhere a fifth of a px, for a copy goes by its middle, and to the next half px)
+      assert.ok(o.line > 0.95 * mean - 0.2 || (chart === 'proj' && o.line + 2 > 0.98 * mean), `${said}: ${o.line.toFixed(1)} px over a mirror that is ${mean.toFixed(1)}`);
       assert.ok(o.line < Math.max(own ? 0.7 * most : least, (own ? 1.25 : 1) * 1.15 * top) + 0.6, `${said}: ${o.line.toFixed(1)} px, where the mirror is ${top.toFixed(1)} at the most`);
     }
   }

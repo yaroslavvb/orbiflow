@@ -1,4 +1,4 @@
-// marks-chosen.test.js — the glow of what the scissors have chosen, among the marks that are twice as large since his note of Mon 28 Dec 2026, 12:18 (marks.js, markGlow): it goes with the mark toward the rim, and none lies over the next one's.
+// marks-chosen.test.js — the glow of what the scissors have chosen, among the marks that are larger since his note of Mon 28 Dec 2026, 12:18 (marks.js, markGlow): it goes with the mark toward the rim, and none lies over the next one's.
 // (It was as wide round every mark: 9.2 px on a phone, where the outer ones are 3 px from their middle and 10 px from one another. A chosen P2 of 237 was one yellow ring there. And the rings that say where a chosen handle or cusp has its
 // commas were no smaller than 16 px across however far out: a band on the rim of o22, and clumps about each point of order 3 of 23∞.)
 import test from 'node:test';
@@ -63,7 +63,7 @@ test('no glow of a chosen feature lies over another copy\'s, in any chart and at
           assert.ok(near > (a.width + b.width) / 2 - (chart === 'klein' ? 3 : 0.6), `${said}: two glows ${a.width} and ${b.width} px wide lie ${near.toFixed(1)} px from one another at ${a.mid.map(Math.round)}`);
         }
         const widest = Math.max(...list.map((g) => g.width));
-        assert.ok(widest <= 0.92 * most + 0.25 && widest >= (feats[f] && !Number.isFinite(feats[f].order) ? 0.15 : 0.55) * most, `${said}: the widest is ${widest} px`);
+        assert.ok(widest <= 0.92 * most + 0.25 && widest >= (feats[f] && !Number.isFinite(feats[f].order) ? 0.15 * most - 0.25 : 0.55 * most), `${said}: the widest is ${widest} px`);
       }
     }
     end();

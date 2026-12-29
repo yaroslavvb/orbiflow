@@ -13,7 +13,7 @@ export function cuspBelow(sig, deep) {
 }
 
 /**
- * What the page shows about that place, by its light (white is 1). The mark of a cusp reaches 27 px from it, its dot 8 (13 and 4 until Mon 28 Dec 2026).
+ * What the page shows about that place, by its light (white is 1). The mark of a cusp reaches 20 px from it, its dot 6 (13 and 4 until Mon 28 Dec 2026, and 27 and 8 for the day after).
  *   mark    how many css px of a white dot lie there on the picture's side of the rim, and how many beyond it (by night)
  *   light   the mean light inside the rim from 14 to 34 px from the place, and from 40 to 80
  *   tone    how much of the first of these two is of one tone

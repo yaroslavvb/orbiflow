@@ -35679,3 +35679,33 @@ By principle: 0, the class; 6, no press does nothing; 7, the shape that is cut i
 **Not tried.** His devices, Safari itself.
 
 **Waiting for his look** · any device: [`××`](https://yaroslavvb.github.io/orbiflow/#k=xx&tab=surface), then the key at the upper left and Klein bottle · [`∗2222`](https://yaroslavvb.github.io/orbiflow/#k=*2222&tab=surface).
+
+## Tue 29 Dec 2026, 11:07, spoken · n-1229-110743 · The generators are half as large again as they were, not twice · after n-1228-121802
+
+> Feedback for OrbiFlow: the double the size for generator was too much; maybe do the extra 50% rather than double.
+
+**Telemetry.** Chrome on the laptop, build `e46931b`: `2223` in the Jets on the disc, in a window of 1717 by 908, episode 46153. [His view](https://yaroslavvb.github.io/orbiflow/#k=2223&p=01a.a23&c=1.31696_0_0&print=jets&tc=c2.0.1.0_t2.0.1.0&v=1_-2.6844834941_0.5801622583_1.0524419237&copy=1.0_1). Replay: `node tools/repro-episode.mjs 46153`.
+
+**The two notes together.** The larger size was his word of the day before, of `222` in a window of 2560 by 1440: *"the generators are nearly invisible … make them at least two times larger"*. This one is from the laptop's own screen, where they had come out exactly twice as large. So all of it is three quarters of what it was for that day: half as large again as before on the laptop, the iPad and the phone, and in the large window of the first note still a little over twice.
+
+**Class.** All that is drawn of the group, in every painter, chart and print, as in the entry of n-1228-121802: the points, the mirrors, the glides and the shifts with their arrows and dashes, a cusp's dot and arc, and what is lit or chosen, which is so many times as large as those.
+
+**Built.** One number has said how large all of it is since that entry (`markMost`, `src/marks.js`), so that one is three quarters of itself, and with it the three that go by the surface: a mark's size where the picture is small, its share of the way to its cell's wall, and the rings about a chosen handle or cusp. How strong the ink is, and the line round each mark, is as it was.
+
+| CSS px | Until 28 Dec | For a day | Now, his laptop | Now, the large window |
+| --- | ---: | ---: | ---: | ---: |
+| A mark at the most, from its middle | 5 | 10 | 7.5 | 10.4 |
+| The lens of a half-turn, from tip to tip | 12.5 | 25 | 18.8 | 26 |
+| A mirror or a shift on a print, how wide at the most | 1.3 | 2.6 | 2 | 2.7 |
+| An arrowhead | 6.2 | 12.4 | 9.3 | 12.9 |
+| A cusp's dot, from its middle | 3.6 | 7.2 | 5.4 | 7.5 |
+
+**Checks.** The whole suite of unit tests; the thirteen in seven files that knew the sizes ask for the new ones (`test/marks-large.test.js`: every mark at least half as large again as until 28 Dec, in each painter, at each of his screens). Twelve views beside the page of the day before and the one before that, his own among them, looked at, and four at whole pixels by night and by day. The browser's sections that look at marks: in the commit.
+
+By principle: 0, all that G shows; 4, a part of the picture's size, as before; 7, nothing else changes; 9, no word on the page; 11, below.
+
+**Known.** By night the line of a shift on the Quotient, blurred with the dark hairs at its sides, is nearer the deep tile's tone than the thinner and the wider one were. It is plain to see as a line.
+
+**Not tried.** His laptop's own screens, his iPads, his phones, Safari. Orbiflow Mini has its own marks, which were never doubled.
+
+**Waiting for his look** · the laptop: [`2223` as he had it](https://yaroslavvb.github.io/orbiflow/#k=2223&p=01a.a23&c=1.31696_0_0&print=jets&tc=c2.0.1.0_t2.0.1.0&v=1_-2.6844834941_0.5801622583_1.0524419237&copy=1.0_1&marks=1) · [`∗642` in the Quotient](https://yaroslavvb.github.io/orbiflow/#k=*642&print=quotient&marks=1).
