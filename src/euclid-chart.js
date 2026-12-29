@@ -482,6 +482,28 @@ export function euclidMarkAngle(G, p, dir) {
 }
 
 /**
+ * How far the inverted plane may run on by itself (a throw, or two fingers' slide on a trackpad): so far that infinity, round which all of the pattern lies, stays as near to the pane's middle as leaves that more than one
+ * piece. For r px from infinity a piece is some r² / (Rpx's own size at that zoom) px wide, and the picture was one color after a few strong throws. (His word of Mon 28 Dec 2026, about 20:00: "yes, feel free to limit the
+ * flings in this way". What a hand has hold of goes with it wherever it likes.)  → { room(x, y): so many px of that way, down the screen y, as open-wall.js has it; most: that far in all; at: where infinity is, px from the
+ * pane's middle }; null on every other chart
+ */
+export function throwWall(G) {
+  if (!isInverted(G)) return null;
+  const { cx, cy, Rpx, RpxBase, zoom, W, H, riemannView: M } = G, side = Math.min(W, H), most = Math.sqrt(RpxBase * zoom * side), x0 = cx - Rpx * M[2] - W / 2, y0 = cy + Rpx * M[5] - H / 2;
+  return {
+    most, at: [x0, y0],
+    room(x, y) {
+      const far = Math.hypot(x, y);
+      if (!(far > 0)) return Infinity;
+      // (along that way to where it leaves the circle; from outside of it, only what comes nearer)
+      const along = (x0 * x + y0 * y) / far, aside = most * most - x0 * x0 - y0 * y0, d = along * along + aside;
+      if (aside < 0 && along >= 0) return 0;
+      return d > 0 ? Math.max(0, Math.sqrt(d) - along) : -along;
+    },
+  };
+}
+
+/**
  * World-space scene radius needed to cover the chart viewport.
  */
 export function euclidViewRadius(G) {

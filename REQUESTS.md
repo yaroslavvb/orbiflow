@@ -34122,9 +34122,9 @@ By principle:
 
 **How the second was checked.** 92 browser checks in nine sections, the new one of this view among them; the whole unit suite on three lab boxes, where what fails fails on main too, or for want of git, a newer Node or the reports on the box; the four that the first release had broken pass. Not tried: WebKit, his devices, the rest of the browser suite.
 
-**Known.** His picture's colors turn once round the middle, which no print has. A frieze and a rosette have no such view. Orbiflow Mini has it not. On a tablet or a phone the largest Jets, at the pane's edge, are soft (up to 4.7 px to a texel). A stroke of Draw across infinity is dear. A few flings can take infinity out of the pane, and Home brings it back.
+**Known.** His picture's colors turn once round the middle, which no print has. A frieze and a rosette have no such view. Orbiflow Mini has it not. On a tablet or a phone the largest Jets, at the pane's edge, are soft (up to 4.7 px to a texel). A stroke of Draw across infinity is dear. 
 
-**His to decide.** Whether something should hold infinity near the pane under a fling.
+**Flings have an end** (his word, about 20:00: *"yes, feel free to limit the flings in this way"*). A throw slows down before infinity is so far aside that one piece would fill the pane, 0.69 of the pane's shorter side from its middle at zoom 1 and farther the nearer the picture is; one that has gone past by its own stroke comes back there, or to where the hand had put it before. A trackpad's slide ends there as well, for its own run cannot be told from the fingers. What a finger or a mouse drags and holds goes as far as it likes (`throwWall`, `src/euclid-chart.js`; `test/inverted-throw.test.js`).
 
 **Waiting for his look** · [`442`, Pebbles](https://yaroslavvb.github.io/orbiflow/#k=442&chart=inverted&print=pebbles) · the laptop in Chrome.
 
