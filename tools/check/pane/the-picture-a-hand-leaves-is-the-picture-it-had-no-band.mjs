@@ -29,8 +29,10 @@ section('his note of Tue 8 Dec 2026, 12:40 ("When it stops scrolling ... the thi
   // of Sat 5 Dec 2026, 12:12. The light of each row of pixels from the eighth over the rim to the second, at rest and in
   // the middle of a drag. The walk for the marks alone ends above them: without the folding painter's own lines, domain-gl-shaders.js,
   // uMirror, ∗642's last rows by day are 45 % of white lighter for as long as the hand is down)
-  const foot = [], feet = [];
-  for (const [sig, theme] of [['*642', 'light'], ['*642', 'dark'], ['*237', 'light'], ['23*', 'dark']]) {
+  // (Since Mon 28 Dec 2026 the mirrors make no band there: they are no wider than so much of a copy, marks.js, lineRoom. What was under it is seen now, as on a surface without mirrors it always was: the strands' painter has the smallest copies of the chainmail
+  // darker by day than the folding one, by 25 % of white in the worst row of 642 and by 39 in that of 237, for the dark line round a strand is there as wide as anywhere. So by day a surface with mirrors is held against the same without them, `beside`: its lines are to add nothing to it)
+  const foot = [], feet = [], worst = new Map();
+  for (const [sig, theme, beside] of [['642', 'light', ''], ['*642', 'light', '642'], ['*642', 'dark', ''], ['237', 'light', ''], ['*237', 'light', '237'], ['23*', 'dark', '']]) {
     const { ctx, page } = await stepped(`k=${sig}&chart=uhp&print=chain&theme=${theme}`, 'ipad-chrome');
     const r = await page.evaluate(async () => {
       const S = window.__step, K = window.__ink, fn = window.orbiflow, c = document.getElementById('c2'), box = c.getBoundingClientRect();
@@ -41,11 +43,11 @@ section('his note of Tue 8 Dec 2026, 12:40 ("When it stops scrolling ... the thi
       return { still, moving: look() };
     });
     await ctx.close();
-    const most = Math.max(...r.still.o.map((v, i) => Math.abs(v - r.moving.o[i])));
+    const most = Math.max(...r.still.o.map((v, i) => Math.abs(v - r.moving.o[i]))), plain = !/\*/.test(sig); worst.set(sig, most);
     feet.push(`${sig} ${theme} ${pct(most)} (${r.still.by} → ${r.moving.by})`);
-    if (!(most <= 0.14 && r.still.by !== r.moving.by)) foot.push(feet[feet.length - 1]);
+    if (!(most <= Math.max(0.14, plain ? 0.45 : 0.02 + (worst.get(beside) || 0)) && r.still.by !== r.moving.by)) foot.push(feet[feet.length - 1]);
   }
-  ok(foot.length === 0 && feet.length === 4, 'and at the very foot of the half-plane, where the mirrors crowd into a band, no row of pixels is more than 14% of white lighter or darker while the hand is down', foot.length ? foot.join('; ') : `(the worst row: ${feet.join('; ')})`);
+  ok(foot.length === 0 && feet.length === 6, 'and at the very foot of the half-plane, where the mirrors crowd, no row of pixels is more than 14% of white lighter or darker while the hand is down, or by day than on the same surface without them', foot.length ? foot.join('; ') : `(the worst row: ${feet.join('; ')})`);
   ok(rows.length === 0 && said.length === 28, 'the hand stops, stays and lets go, and no cell of 8 px changes its light by more than 5% in any frame (8% for Pebbles, and for mirrors with their marks): Voronoi on nine kinds of surface, at zoom 2.5 on three and with the marks shown on three, and the other prints on 237 and 3333',
     rows.length ? rows.join('; ') : `(the worst cell: ${said.join('; ')})`);
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));

@@ -936,6 +936,30 @@ export const valDir = (v) => (v && v.r ? -1 : 1);
  */
 export const valTime = (v, m, x) => (v && v.r ? -1 : 1) * (x - (m > 0 ? (v ? v.t : 0) / m : 0));
 
+/**
+ * How far round the permutation p takes the colours, as a share of their round: a shift by d of n colours, d / n. One
+ * that is no shift has as many steps as it has to be made for every colour to be back, and it goes the way that the
+ * first of its cycles goes that has one, of three colours or more: on, where the colour after its lowest is nearer to
+ * that than the one before it.
+ */
+function shareOf(p) {
+  if (p.every((x, c) => x === (c + p[0]) % p.length)) return p[0] / p.length;
+  const cycles = permCycleGroups(p), long = cycles.find((c) => c.length > 2), steps = cycles.reduce((l, c) => (l * c.length) / gcd(l, c.length), 1);
+  return long && long[1] > long[long.length - 1] ? 1 - 1 / steps : 1 / steps;
+}
+/**
+ * The rise of a turn of order n under its value: the m of the crystallographers' screw n over m (marks.js, turnTails),
+ * for a turn by an n-th of a round that takes the colours m n-ths of theirs on. His word, Mon 28 Dec 2026, 12:39:
+ * "catalog screw is fine with no coloring. However, when adding cyclic coloring, make the generator reflected with the
+ * screw". So the colours come first, and a turn that moves none rises by its offset in time, of `parts` a period
+ * (`still`: the print has no times). 0: no rise. One that turns time round has none in time: made twice, it is back
+ * where it was.
+ */
+export function riseOf(n, { p, t, r }, parts = 1, still = false) {
+  const rise = n * (shareOf(p) || (still || r ? 0 : t / parts)), whole = Math.round(rise);
+  return Math.abs(rise - whole) < 1e-9 * n ? whole % n : 0;
+}
+
 /** Every value the generators' values give by products (the image of the map), the identity first; null if more than `cap`. */
 export function imageOf(images, m = 1, cap = 96) {
   const n = images.length ? images[0].p.length : 1, id = { p: permId(n), t: 0 };

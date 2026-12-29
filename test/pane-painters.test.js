@@ -164,7 +164,7 @@ test('the globe omits the highlighted generator in GL and on refusal in 2D, then
     omit: { kind: 'S', hasCentre: true, hasPoint: (p) => p[2] > 0.999 },
     fromMat: [0.8, 0, -0.6, 0, 1, 0, 0.6, 0, 0.8],
   };
-  // With no collars or names, only the cone outlines close a path on the overlay.
+  // With no collars or names, only the cone outlines close a path on the overlay: two for each mark, the line round it and its own.
   let outlines = 0;
   Object.defineProperties(D.canvas.getContext('2d'), {
     createRadialGradient: { value: () => ({ addColorStop() {} }) },
@@ -180,7 +180,7 @@ test('the globe omits the highlighted generator in GL and on refusal in 2D, then
       assert.equal(D.renderPath(), accepts ? 'sphere-gl' : '2d', label);
       assert.equal(D.marksShown().cones, highlighted ? 1 : 2, label);
       assert.deepEqual(D.marks().n, highlighted ? { 3: 1 } : { 3: 1, 5: 1 }, label);
-      assert.equal(outlines, highlighted ? 1 : 2, label);
+      assert.equal(outlines, highlighted ? 2 : 4, label);
     }
     assert.equal(tries, 2, label);
   }

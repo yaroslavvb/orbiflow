@@ -117,8 +117,8 @@ test('what lies open is as sharp as it is seen: brought nearer a texel covers as
         const got = read(of(zoom, to(part)), W, H).ppt, want = byTriangles(of(zoom, to(part)), W, H);
         assert.ok(want > 0 && Math.abs(got / want - 1) < 0.08, `${what}, ${zoom} times nearer, its triangle ${part} in the middle: ${got}, and by its triangles ${want}`);
       }
-      // (where a copy stands there it has the tile's own ink, as sharp as in the tile's middle; and where a coloring tells the copies apart, that of its own place in the picture)
-      const far = plane.lift(k > 0 ? 0.8 : 0.6, 0.1), gone = k ? plane.toOrigin(far) : I, away = read(of(8, gone), W, H).ppt / (8 * one), apart = read({ ...of(8, gone), frame: { shape: { ...shape, alike: () => false }, cell } }, W, H).ppt / (8 * one);
+      // (where a copy stands there it has the tile's own ink, as sharp as in the tile's middle; and where a coloring tells the copies apart, that of its own place in the picture. A ball that is turned away draws back, and is by so much sharper: open-ball.js)
+      const far = plane.lift(k > 0 ? 0.8 : 0.6, 0.1), gone = k ? plane.toOrigin(far) : I, large = (8 * one * lie(shape, 8, gone).x) / lie(shape, 8).x, away = read(of(8, gone), W, H).ppt / large, apart = read({ ...of(8, gone), frame: { shape: { ...shape, alike: () => false }, cell } }, W, H).ppt / large;
       assert.ok(Math.abs(away - 1) < 0.02, `${what}, slid away: ${away}`);
       const dense = (q) => { const [a, b] = plane.flat(apply(shape.view, q)); return 1 - k * (a * a + b * b); }, less = dense([0, 0, 1]) / dense(apply(plane.inv(own), far));
       if (cell.lens > 1 && !cell.even) assert.ok(Math.abs(apart / less - 1) < 0.01 && Math.abs(less - 1) > 0.15, `${what}, each in its own colours: ${apart} of ${less}`);

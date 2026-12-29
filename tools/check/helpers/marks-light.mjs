@@ -54,7 +54,7 @@ export const marksLight = (page, hash, hand, { strip = false } = {}) => page.eva
 /**
  * Whether the marks stay as the picture moves: about as much light as at rest in every frame that was read, and nothing counted.
  * (The views that ask here have 0.8 of it at the least. Where the shutter takes the marks from a smaller copy, and does not lift them
- * by night, clocks-shutter-gl.js's COPY_LIFT_BY_NIGHT, most of them have 0.58 to 0.69.)
+ * by night, clocks-shutter-gl.js's copyLift, most of them had 0.58 to 0.69 with lines of 1.1 px.)
  */
 export const marksStay = (r) => Math.abs(r.rest) > 0.1 && r.moving >= 12 && r.apart === 0 && r.low >= 0.75 && r.high <= 1.4 && r.pops.length === 0 && r.vanished === 0 && r.hidden === 0;
 /** What a line of the check says of it. */

@@ -253,17 +253,18 @@ const NONE = Object.freeze({ much: 0, k: 0, one: 0 });
 /**
  * What is read at a place of the pane (gx, gy), which is told from its middle (-1..1, up) -> { s, worn, soft, wide, turn, seen }: the place in the picture as it is painted, and the same in it as it is worn; how many of the screen's px
  * one of the picture's covers; how much of its side a px of the screen has; which way a row of the screen goes there; and how many of the screen's px one px of what is seen there covers, with the finer parts. (copy, one: which copy
- * lies there, if that is read off the tile's ink, and 0 for all those that are read where they lie; and which of the parts has all of it: partsAt. was: how many of the screen's px one covers there of the picture before, where the parts are of that) null: nothing of the picture is seen there. lies: how the sheet lies, where that is known;  size, high: the picture's sides, px, which differ in a flow on the plane alone
+ * lies there, if that is read off the tile's ink, and 0 for all those that are read where they lie; and which of the parts has all of it: partsAt. was: how many of the screen's px one covers there of the picture before, where the parts are of that.
+ * within: of a ball, nothing lies there on the near half, and the far one is seen, from within) null: nothing of the picture is seen there. lies: how the sheet lies, where that is known;  size, high: the picture's sides, px, which differ in a flow on the plane alone
  */
 export function sightOf(frame, { width, height, openW, density, lies = null }, size, high = size) {
   const { shape, cell, tile, parts, partsIn, partsMuch = 1 } = frame, f = lies ?? printFrame({ ...frame, tile: tile || 1e-9 }, width, height, openW), { kappa, pole } = f, plane = PLANES[kappa], made = f.disc ? Math.min(1, tile / LANDS[kappa]) : tile;
   // (as the card has them: gl3-printed.js, tiles. In the disc the copies that have come to rest are read where they lie; of those on their way, where all are alike, each off one and the same)
   const { copies } = shape, rest = cell.own || meshOff(f.camera, (f.x * width * density) / 2) ? 0 : shape.landed?.at(made).count ?? 0, on = f.full ? null : copyAt(shape, kappa, made), back = plane.inv(f.camera);
   const inked = !!shape.alike?.();
-  /** The place of the tile's own plane that lies there. */
-  const placeAt = (gx, gy) => {
+  /** The place of the tile's own plane that lies there; side -1: on the far half of a ball. */
+  const placeAt = (gx, gy, side = 1) => {
     const u = (gx - f.shift[0]) / f.x, v = (gy - f.shift[1]) / f.y, s = u * u + v * v;
-    return kappa && s >= 0.9999 ? null : apply(back, kappa > 0 ? plane.lift(...(pole ? [u, v] : ((k) => [u * k, v * k])(1 / (1 + Math.sqrt(1 - s))))) : kappa ? [u, v, Math.sqrt(1 - s)] : [u, v, 1]);
+    return kappa && s >= 0.9999 ? null : apply(back, kappa > 0 ? plane.lift(...(pole ? [u, v] : ((k) => [u * k, v * k])(1 / (1 + Math.sqrt(1 - s))))) : kappa ? [u, v, side * Math.sqrt(1 - s)] : [u, v, 1]);
   };
   /** Where such a place is read in a picture, as its cell has it, and what the three beside it say of its px there. view: how the tile's own places are seen in it */
   function pictured(cell, view, size, high) {
@@ -287,14 +288,17 @@ export function sightOf(frame, { width, height, openW, density, lies = null }, s
     };
   }
   const own = pictured(cell, shape.view, size, high), other = parts && partsIn ? pictured(partsIn.cell, partsIn.view, partsIn.size, partsIn.size) : null, px = 2 / (width * density), py = 2 / (height * density);
+  /** The copy that lies there, its place, and the three places beside that; null: none does. */
+  const lyingAt = (gx, gy, side) => { const y = placeAt(gx, gy, side), at = y && on ? on(y) : null; return y && (!on || at) ? [at, y, placeAt(gx + px, gy, side), placeAt(gx, gy + py, side), placeAt(gx, gy - py, side)] : null; };
   return (gx, gy) => {
-    const y = placeAt(gx, gy), at = y && on ? on(y) : null;
-    if (!y || (on && !at)) return null;
-    const beside = [at, y, placeAt(gx + px, gy), placeAt(gx, gy + py), placeAt(gx, gy - py)], p = own(...beside), q = parts && p && (other ? other(...beside) : p);
+    // (what is open on the far half of a ball is seen from within, through where nothing lies on the near one. Until Mon 28 Dec 2026 nobody asked for it here, and it was never made finer: 1.7 to 3 px of his laptop's screen had one of the
+    // picture there with Time + Color on, where the outside had one to one)
+    const near = lyingAt(gx, gy, 1), beside = near ?? (kappa < 0 && on ? lyingAt(gx, gy, -1) : null), p = beside && own(...beside), q = parts && p && (other ? other(...beside) : p);
     if (!p) return null;
+    const [at] = beside;
     // (on the plane every picture has the same px everywhere)
     const { much, k, one } = q ? partsAt(parts, (partsIn ?? frame).cell, q.worn, q.soft, other && kappa ? p.soft / q.soft : 0) : NONE;
-    return { ...p, ...(other && q && { was: q.soft }), one, copy: at && at.i >= rest && inked ? 1 + at.i : 0, seen: much > 0 ? 1 / ((partsMuch * k) / q.soft + (1 - partsMuch * much) / p.soft) : p.soft };
+    return { ...p, ...(other && q && { was: q.soft }), one, within: !near, copy: at && at.i >= rest && inked ? 1 + at.i : 0, seen: much > 0 ? 1 / ((partsMuch * k) / q.soft + (1 - partsMuch * much) / p.soft) : p.soft };
   };
 }
 
@@ -330,7 +334,7 @@ export function* finerPartsInSteps(frame, pane, { size, now = null, ends = null 
   const last = (ends ?? frame.parts?.[0]?.ends)?.[0], does = (p) => !p || p.seen < 1.001 * MOST || isPast(p, last) || p.soft <= SOFT || p.soft >= steep;
   function strips(i, j) {
     const a = asked[i * (ny + 1) + j], corners = [a, ...[[1, 0], [0, 1], [1, 1]].map(([x, y]) => asked[(i + x) * (ny + 1) + j + y])];
-    if (a && corners.every((p) => p && p.copy === a.copy && (a.one ? p.one === a.one : p.soft <= SOFT && a.soft <= SOFT))) return false;
+    if (a && corners.every((p) => p && p.copy === a.copy && p.within === a.within && (a.one ? p.one === a.one : p.soft <= SOFT && a.soft <= SOFT))) return false;
     for (let x = 0; x <= 3; x++) for (let y = 0; y <= 3; y++) if (!does(look(-1 + (2 * (i + x / 3)) / nx, -1 + (2 * (j + y / 3)) / ny))) return true;
     return false;
   }
@@ -382,12 +386,12 @@ export function* finerPartsInSteps(frame, pane, { size, now = null, ends = null 
     return null;
   }
   /**
-   * Parts for all of these places, `many` at the most: { parts, left: those that none is for }. most: so many of the screen's px to one of theirs at any place, and no more than it has now, if that is not fewer than `least`. Where the pane's own pieces do not do, as with a tile that every copy wears, whose places are seen at several of the pane: of the parts that the
+   * Parts for all the places of `list`, `many` at the most: { parts, left: those that none is for }. most: so many of the screen's px to one of theirs at any place, and no more than it has now, if that is not fewer than `least`. Where the pane's own pieces do not do, as with a tile that every copy wears, whose places are seen at several of the pane: of the parts that the
    * place that needs most and a few others ask for, the one with the most in it, again and again.
    */
-  function* planned(most, least, many) {
+  function* planned(list, most, least, many) {
     const parts = [];
-    let left = places.map((p) => ({ ...p, needs: p.soft / Math.max(least, Math.min(most, p.had)) }));
+    let left = list.map((p) => ({ ...p, needs: p.soft / Math.max(least, Math.min(most, p.had)) }));
     for (const grid of PIECES) { yield* rest(); const all = grid[0] * grid[1] <= many && abreast(left, grid); if (all) return { parts: all, left: [] }; }
     while (left.length && parts.length < many) {
       left.sort((a, b) => b.needs - a.needs);
@@ -398,10 +402,36 @@ export function* finerPartsInSteps(frame, pane, { size, now = null, ends = null 
     }
     return { parts, left };
   }
-  let plan = yield* planned(FINE, 1, Math.min(PARTS, Math.floor(SEVERAL * (LARGEST / size) ** 2)));
-  for (const least of [1, FINE, SOFT, MOST]) if (plan.left.length) plan = yield* planned(MOST, least, PARTS);
+  /** As fine as may be, where so many parts do for that. */
+  function* finest(list, room) {
+    let plan = yield* planned(list, FINE, 1, Math.min(room, Math.floor(SEVERAL * (LARGEST / size) ** 2)));
+    for (const least of [1, FINE, SOFT, MOST]) if (plan.left.length) plan = yield* planned(list, MOST, least, room);
+    return plan;
+  }
+  /**
+   * A ball that is turned shows two sheets, the near half of it and, through where nothing lies there, the far one from within. Each is a picture of its own in the pane, and they lie apart in the picture that both are read off. So the outside
+   * has its parts as if it were alone, and the inside what is left of those, for what they have not. (Of copies that are all alike they have most of it: the two sheets are read off one tile then.) Where too few are left for that, as with a
+   * ball that is brought near, the outside makes do with so many of them that the fewest places of the pane have none.
+   */
+  function* both(room) {
+    const [front, back] = [false, true].map((within) => places.filter((p) => p.within === within)), out = yield* finest(front, room);
+    if (!back.length) return out.parts;
+    const beyond = ({ parts }) => { const has = parts.map(holds); return back.filter((p) => !has.some((h) => h({ ...p, needs: p.soft / Math.min(MOST, Math.max(1, p.had)) }))); };
+    let within = yield* finest(beyond(out), room - out.parts.length), least = 0.8 * (out.left.length + within.left.length), few = 0;
+    // (with fewer parts the outside leaves out more: once that alone is as much as the best way leaves out in all, no other one is thought out. It is done a few ms in each turn of the page, and until the plan stands all of the ball is soft)
+    for (let n = out.parts.length - 1; within.left.length && n > 0; n--) {
+      const less = yield* planned(front, MOST, MOST, n);
+      if (less.left.length >= least) break;
+      const left = less.left.length + (yield* planned(beyond(less), MOST, MOST, room - less.parts.length)).left.length;
+      if (left < least) { least = left; few = n; }
+    }
+    if (!few) return [...out.parts, ...within.parts];
+    const less = yield* finest(front, few);
+    return [...less.parts, ...(yield* finest(beyond(less), room - less.parts.length)).parts];
+  }
+  const chosen = yield* both(PARTS);
   // (one part has all of what is painted for it. Of several each keeps what is asked of it, and a border: until Fri 25 Dec 2026 they were all as large as the largest, and square, a third of it for nothing)
-  const parts = plan.parts.sort((a, b) => b.k - a.k), laid = unsheared(cell) || [1, 0, 0, 1], [a, b, c, d] = laid;
+  const parts = chosen.sort((a, b) => b.k - a.k), laid = unsheared(cell) || [1, 0, 0, 1], [a, b, c, d] = laid;
   return parts.map(({ at, k, turn, sides }) => { const as = turned([0, 0], turn), room = bordered(sides).map((v) => (parts.length > 1 ? Math.ceil(size * Math.min(1, Math.max(LEAST, (v * k) / WORN[0]))) / size : 1)); return { at, k, turn, room, mid: unlaid(laid, at), by: [...as([a, b]), ...as([c, d])].map((v, i) => (v * k) / room[i % 2]), ...(ends && { ends }) }; });
 }
 

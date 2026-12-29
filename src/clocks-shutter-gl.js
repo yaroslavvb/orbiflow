@@ -28,6 +28,7 @@
 import { warmClockMesh } from './clocks-mesh-gl.js';
 import { createGpuFenceTracker, fenceMetrics } from './gpu-monitor.js';
 import { GLSL_HEAD, QUAD_VS, SHUTTER_LIGHT_GLSL, SRGB_GLSL, setTexParams, attachTex2D, clearTarget, sizeCanvas } from './gl-utils.js';
+import { markMost, mirrorPen } from './marks.js';
 import { askBack, noteUse, openContext } from './rooms.js';
 import { onSmallPicture, programsAhead } from './programs-ahead.js';
 import { RING_BAND_HALF, SOFT_SPAN_PX, ringOuterRadius, softEnd } from './exposure.js';
@@ -57,7 +58,7 @@ uniform int uPass;       // 0 direct, 1 short exposure, 2 collect the short expo
 uniform vec2 uPixels;    // native backing pixels
 uniform float uSoft;     // the exposure's soft end, in steps (0: the even step); a short exposure has none
 uniform float uLit;      // 1: the picture that is read is kept as light, 0: as the screen has it (WebGL1)
-uniform float uLift;     // the marks' layer: what shows through it is taken to this power (COPY_LIFT_BY_NIGHT)
+uniform float uLift;     // the marks' layer: what shows through it is taken to this power (copyLift)
 varying vec2 vUv;
 // the exposure's light at u steps back from the frame's own moment: it rises over uSoft, holds to 1, falls to 1 + uSoft
 float shutW(float u) { return uSoft > 1e-4 ? clamp(min(u, 1.0 + uSoft - u) / uSoft, 0.0, 1.0) : 1.0; }
@@ -362,13 +363,15 @@ export function overlayUploadBounds(mode, W, H, w, h, geom) {
 }
 
 /**
- * A mirror's line is 1.1 px wide. In a copy of the marks at a pixel to a CSS pixel a pixel of it has a part of the line's ink,
- * and over a dark ground a part of the stored value is less than that part of the light: the marks of a ball that turned had
- * 0.65 to 0.8 of the light that they have at rest. With what shows through the copy taken to this power they have 0.9 to 1 of
- * it, and 1.1 on Peirce's square, whose marks stand on #c2 as a tile that was brought down once already. Over a light ground
- * the two are alike.
+ * In a copy of the marks at a pixel to a CSS pixel the pixels at a line's edge have a part of its ink, and over a dark ground a
+ * part of the stored value is less than that part of the light: the marks of a ball that turned had 0.65 to 0.8 of the light
+ * that they have at rest, their lines 1.1 px wide. So what shows through the copy is taken to this power by night, the less the
+ * wider the lines are of a picture whose largest mark is `most` px (marks.js, mirrorPen): 1.3 for those, 1.15 to 1.1 since they
+ * are twice as wide and more, Mon 28 Dec 2026, for by 1.3 they had a quarter more light in motion than at rest. On Peirce's
+ * square the marks have a tenth more than elsewhere: they stand on #c2 as a tile that was brought down once already. Over a
+ * light ground the two are alike.
  */
-export const COPY_LIFT_BY_NIGHT = 1.3;
+export const copyLift = (most) => 1 + 0.33 / mirrorPen(true, most);
 
 /**
  * `under`: the Clocks' own canvas; the shutter's canvas is laid right over it, and shown only while a blurred
@@ -566,7 +569,7 @@ export function createClocksShutter(under, ready = null) {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.uniform1i(loc.uTex, 0);
     gl.uniform1i(loc.uMode, -1);
-    gl.uniform1f(loc.uLift, o.dark && ovW < vw ? COPY_LIFT_BY_NIGHT : 1);
+    gl.uniform1f(loc.uLift, o.dark && ovW < vw ? copyLift(markMost(o.W, o.H)) : 1);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.disable(gl.BLEND);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);

@@ -115,8 +115,9 @@ test('where all copies are alike and a hand has slid them, one on its way is rea
     assert.ok(shape.alike() && shape.view[8] > 6, `${says}: the tile lies ${Math.acosh(shape.view[8]).toFixed(1)} from the picture's middle`);
     out.read = high;
     draw(told, { VP: new Float32Array(16), eye: [0, 0, 5], q: [0, 0, 0, 1] }, 1200, 800, () => {}, 1200, { theme: null, px: 2 });
-    // (where the middle of each copy that is drawn by itself is read, by how high it lies over the picture's middle; the mesh of those at rest and the tile's own come first)
-    const ways = high.filter(({ place }) => Math.abs(det(place)) > 0.5 && place.some((v, i) => Math.abs(v - f.camera[i]) > 1e-6)).map(({ place, source }) => applyTo(mul(source, place), [0, 0, 1])[2]), most = Math.max(...ways);
+    // (where the middle of each copy that is drawn by itself is read, by how high it lies over the picture's middle; the mesh of those at rest and the tile's own come first. Of those that can be seen: nine units out one has a tenth of a px, and at
+    // eleven the card's numbers do not say any more where it is read. A hand comes so far since Mon 28 Dec 2026: open-wall.js)
+    const ways = high.filter(({ place }) => place[8] < Math.cosh(9) && Math.abs(det(place)) > 0.5 && place.some((v, i) => Math.abs(v - f.camera[i]) > 1e-6)).map(({ place, source }) => applyTo(mul(source, place), [0, 0, 1])[2]), most = Math.max(...ways);
     assert.ok(ways.length > 5, `${says}: ${ways.length} copies are drawn by themselves`);
     assert.ok(most < 3.8, `${says}: one is read ${Math.acosh(most).toFixed(1)} from the picture's middle, where the tile lies ${Math.acosh(shape.view[8]).toFixed(1)}; the pane's middle ${Math.acosh(f.camera[8]).toFixed(1)} from the tile`);
   }

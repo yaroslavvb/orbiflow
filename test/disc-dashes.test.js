@@ -8,7 +8,7 @@ import { euclidChartGeom } from '../src/euclid-chart.js';
 import { apply, inv, mul, mdot, rot, tx, unitPt, fromDisc } from '../src/hyp.js';
 import {
   hypDashBucket, hypBasePx, hypDashSpec, hypArrowSpec, euclidDashBucket, euclidDashSpec, euclidArrowSpec, euclidLineCoord,
-  getHypLineAnchors, hypLinePhase, traceHypDashedLine, hypLineArrowPlacements, euclidLineArrowPlacements, euclidCurveArrowPlacements, markArrowOpts,
+  getHypLineAnchors, hypLinePhase, traceHypDashedLine, hypLineArrowPlacements, euclidLineArrowPlacements, euclidCurveArrowPlacements, markArrowOpts, MARK_MAX,
 } from '../src/marks.js';
 import { lineRecords } from './_line-records.js';
 
@@ -215,7 +215,7 @@ test('a line\'s arrows are looked for where one is large enough to be drawn and 
     assert.ok(lines.length > 15, `${sig}: ${lines.length} lines with arrows`);
     for (const chart of ['disc', 'uhp', 'klein', 'band', 'equi', 'log', 'area', 'soft']) for (const zoom of [0.8, 1, 3]) {
       const G = chartGeom(chart, 1376, 894, 0, zoom), flags = { W: 1376, H: 894, cx: G.cx, cy: G.cy, Rpx: G.Rpx, isUhp: chart === 'uhp', isBand: chart === 'band', isKlein: chart === 'klein' };
-      const opts = markArrowOpts('H', G, 0, 6.2, 1.1), all = { ...opts, leastScale: 0 };
+      const opts = markArrowOpts('H', G, 0, MARK_MAX), all = { ...opts, leastScale: 0 };
       let placed = 0, tried = 0, before = 0;
       for (const l of lines) {
         const { q, stepL } = anchors.get(l), spec = hypArrowSpec(hypBasePx(G), stepL, 85), { s0 } = hypLinePhase(l.n, q, spec.periodH), at = [G, flags, l.n, l.orient || 1, spec, s0];
@@ -240,7 +240,7 @@ test('a line\'s arrows are looked for where one is large enough to be drawn and 
     const { q, stepL } = anchors.get(l) || {};
     if (!q) continue;
     const spec = hypArrowSpec(hypBasePx(G), stepL, 85), at = [G, { W: 1376, H: 894, cx: G.cx, cy: G.cy, Rpx: G.Rpx, isBand: true }, l.n, l.orient || 1, spec, hypLinePhase(l.n, q, spec.periodH).s0];
-    const opts = markArrowOpts('H', G, 0, 6.2, 1.1), all = hypLineArrowPlacements(...at, { ...opts, leastScale: 0 });
+    const opts = markArrowOpts('H', G, 0, MARK_MAX), all = hypLineArrowPlacements(...at, { ...opts, leastScale: 0 });
     assert.deepEqual(hypLineArrowPlacements(...at, opts), all, 'xxx, band, zoom 17');
     placed += all.length;
   }
@@ -297,14 +297,14 @@ test('getHypLineAnchors and hypLineArrowPlacements pin arrows to surface feature
     assert.equal(aSpec.periodH, hypArrowSpec(hypBasePx(G1), meta0.stepL, 85).periodH, `${chart}: zoom-invariant arrow period`);
     const s0 = hypLinePhase(line0.n, meta0.q, aSpec.periodH).s0;
     const s1 = hypLinePhase(line1.n, meta1.q, aSpec.periodH).s0;
-    const arr0 = hypLineArrowPlacements(G0, flags(G0), line0.n, line0.orient || 1, aSpec, s0, { size: 6.2 });
-    const arrZ = hypLineArrowPlacements(G1, flags(G1), line0.n, line0.orient || 1, aSpec, s0, { size: 6.2 });
-    const arrM = hypLineArrowPlacements(G0, flags(G0), line1.n, line1.orient || 1, aSpec, s1, { size: 6.2 });
+    const arr0 = hypLineArrowPlacements(G0, flags(G0), line0.n, line0.orient || 1, aSpec, s0, { size: 12.4 });
+    const arrZ = hypLineArrowPlacements(G1, flags(G1), line0.n, line0.orient || 1, aSpec, s0, { size: 12.4 });
+    const arrM = hypLineArrowPlacements(G0, flags(G0), line1.n, line1.orient || 1, aSpec, s1, { size: 12.4 });
     assert.ok(arr0.length >= 1, `${chart}: emitted arrows at z=1`);
     assert.ok(arrZ.length >= 1, `${chart}: emitted arrows at z=1.5`);
     assert.ok(arrM.length >= 1, `${chart}: emitted arrows after shift`);
     // Every full-size arrow at z=1 whose H^2 point stays inside z=1.5 / shifted viewport must appear at the exact same H^2 point!
-    const full0 = arr0.filter((a) => a.size >= 5.0);
+    const full0 = arr0.filter((a) => a.size >= 10);
     const world0 = full0.map((a) => unproject(G0, a.x, a.y)?.p).filter(Boolean);
     const worldZ = arrZ.map((a) => unproject(G1, a.x, a.y)?.p).filter(Boolean);
     const worldM = arrM.map((a) => unproject(G0, a.x, a.y)?.p).filter(Boolean);
