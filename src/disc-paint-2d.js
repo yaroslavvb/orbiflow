@@ -997,7 +997,7 @@ export function createDiscPaint2D() {
       if (!(rRes.alpha > 0)) return;
       const R2 = rRes.r, ord = ords ? ords[c.f] : 0;
       const lit = showHi && selC.has(c.f), one = [{ c, n: ord, r: R2, x: px, y: py, alpha: rRes.alpha }];
-      if (isRingOrder(ord) && R2 >= MARK_BADGE_MIN) { paintBadges(one, o.colors[c.f]); return; }
+      if (isRingOrder(ord) && R2 >= MARK_BADGE_MIN * most) { paintBadges(one, o.colors[c.f]); return; }
       if (lit && shutterOn(ctx)) smearRings(ctx, one, glow, shapeOf);
       if (!standing(one, { pen: markPen(R2), halo: ink, core: o.colors[c.f] }).length) return;
       const bp = pathOf(one);
@@ -1018,7 +1018,7 @@ export function createDiscPaint2D() {
         const rRes = plainMarkSize(_proj[2], kRef, unitOf(c), big, most);
         if (!(rRes.alpha > 0)) continue;
         const rr = rRes.r, ord = ords ? ords[c.f] : 0;
-        if (isRingOrder(ord) && rr >= MARK_BADGE_MIN) {
+        if (isRingOrder(ord) && rr >= MARK_BADGE_MIN * most) {
           ringBadges.push({ c, n: ord, x: px, y: py, r: rr, alpha: rRes.alpha });
           recordMarkStat(markStats, ord, px, py, rr, 0, c.corner);
           continue;
@@ -1046,7 +1046,7 @@ export function createDiscPaint2D() {
           const ord = ords ? ords[c.f] : 0;
           if (!isRingOrder(ord) || !projC(c.p)) continue;
           const rRes = markLocalRadius(_proj[2], kRef, unitOf(c), { most });
-          if (rRes.alpha > 0 && rRes.r >= MARK_BADGE_MIN) badges.push({ c, n: ord, x: _proj[0], y: _proj[1], r: rRes.r, alpha: rRes.alpha });
+          if (rRes.alpha > 0 && rRes.r >= MARK_BADGE_MIN * most) badges.push({ c, n: ord, x: _proj[0], y: _proj[1], r: rRes.r, alpha: rRes.alpha });
         }
         paintBadges(badges, ink);
       }

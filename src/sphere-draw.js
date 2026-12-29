@@ -246,13 +246,13 @@ export function forEachSphereKagomePatch(bands, crossings, viewS, { bothHemisphe
 }
 
 /**
- * Count a mark of the sphere, and note it for laySphereMarks in `list`; each only where it is given. (`area`: the area the chart leaves of a unit there)
+ * Count a mark of the sphere, and note it for laySphereMarks in `list`; each only where it is given. (most: the picture's largest mark; `area`: the area the chart leaves of a unit there)
  */
-export function recordSphereMark(markStats, list, c, ord, px, py, r, axes, area = 1, alpha = 1) {
+export function recordSphereMark(markStats, list, most, c, ord, px, py, r, axes, area = 1, alpha = 1) {
   const ang = axes ? Math.atan2(axes[1], axes[0]) : 0;
   // The largest visible mark is the one with the greatest projected
   // area. Use its equal-area radius for the meter and the tap probes.
-  const isBadge = isRingOrder(ord) && r >= MARK_BADGE_MIN;
+  const isBadge = isRingOrder(ord) && r >= MARK_BADGE_MIN * most;
   if (markStats && (isBadge || (marked(ord) && r >= MARK_SHAPE_MIN))) recordMarkStat(markStats, ord, px, py, r * Math.sqrt(area), ang, c.corner);
   else if (markStats) markStats.dots++;
   if (list) list.push({ n: ord, x: px, y: py, r, f: c.f, axes, alpha, isBadge });
@@ -688,7 +688,7 @@ function paintStereoMarks(ctx, { G, o, ground, ink, dark, markStats, zCut }, sc)
     if (px < -out || px > W + out || py < -out || py > H + out) continue;
     const rRes = chartMarkSize(k, kRef, most);
     if (!(rRes.alpha > 0)) continue;
-    recordSphereMark(markStats, list, c, o.orders ? o.orders[c.f] : (c.order || 0), px, py, Math.min(rRes.r, room[c.f] * k), sphereMarkAxes(G, c.T, c.p), 1, rRes.alpha);
+    recordSphereMark(markStats, list, most, c, o.orders ? o.orders[c.f] : (c.order || 0), px, py, Math.min(rRes.r, room[c.f] * k), sphereMarkAxes(G, c.T, c.p), 1, rRes.alpha);
   }
   laySphereMarks(ctx, list, { ink, ground, dark, most, colors: o.colors });
   return list.length > 0;
@@ -1080,7 +1080,7 @@ function paintPeirceCones(ctx, { G, o, ground, ink, dark, markStats }, cones, ti
       if (px < -pad || px > tG.W + pad || py < -pad || py > tG.H + pad) continue;
       const rRes = chartMarkSize(S * c.kScale, kRef, most);
       if (!(rRes.alpha > 0)) continue;
-      recordSphereMark(own ? markStats : null, list, c, o.orders ? o.orders[c.f] : c.order, px, py, Math.min(rRes.r, room[c.f] * S * c.kScale), rotatedAxes(s > 0 ? c.ang : c.ang + Math.PI), 1, rRes.alpha);
+      recordSphereMark(own ? markStats : null, list, most, c, o.orders ? o.orders[c.f] : c.order, px, py, Math.min(rRes.r, room[c.f] * S * c.kScale), rotatedAxes(s > 0 ? c.ang : c.ang + Math.PI), 1, rRes.alpha);
     }
   }
   if (ctx) laySphereMarks(ctx, list, { ink, ground, dark, most, colors: o.colors });

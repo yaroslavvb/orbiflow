@@ -393,7 +393,7 @@ export function computeMarkStatsFromArgs(a) {
     const rRes = isBig ? largeMarkSize(k, kRef, unitOf(c), most) : plainMarkSize(k, kRef, unitOf(c), big, most);
     if (!(rRes.alpha > 0)) continue;
     const rr = rRes.r;
-    const ring = isRingOrder(ord) && rr >= MARK_BADGE_MIN;
+    const ring = isRingOrder(ord) && rr >= MARK_BADGE_MIN * most;
     if (!marked(ord) || rr < MARK_SHAPE_MIN || (!c.T && !ring)) { out.dots++; continue; }
     recordMarkStat(out, ord, px, py, rr, ring ? 0 : markTurn(c, markFrames, hypK, chart, uhpAngle, G), c.corner);
   }

@@ -210,7 +210,7 @@ export function createSpherePainter(labelTracker) {
       if (p[2] <= 0) continue;
       const T = view && c.T ? mul3(view, c.T) : c.T;
       const ord = orders ? orders[c.f] : (c.order || 0);
-      recordSphereMark(stats, list, c, ord, cx + Rpx * p[0], cy - Rpx * p[1], Math.min(full, room[c.f] * Rpx), sphereMarkAxes(null, T, p), p[2]);
+      recordSphereMark(stats, list, most, c, ord, cx + Rpx * p[0], cy - Rpx * p[1], Math.min(full, room[c.f] * Rpx), sphereMarkAxes(null, T, p), p[2]);
     }
     return list;
   }
@@ -237,7 +237,7 @@ export function createSpherePainter(labelTracker) {
         const rRes = chartMarkSize(k, kRefS, most);
         if (!(rRes.alpha > 0)) continue;
         const T = c.T && useViewOnRef ? mul3(viewS, c.T) : c.T;
-        recordSphereMark(markStats, null, c, ord, px, py, Math.min(rRes.r, room[c.f] * k), sphereMarkAxes(G, T, p), 1, rRes.alpha);
+        recordSphereMark(markStats, null, most, c, ord, px, py, Math.min(rRes.r, room[c.f] * k), sphereMarkAxes(G, T, p), 1, rRes.alpha);
       }
     } else {
       // (a sheet: Peirce's square, Lee's triangle, Mercator's strip. A mark stands at every copy of the ball in sight)
@@ -260,7 +260,7 @@ export function createSpherePainter(labelTracker) {
           const s = tile.s;
           const px = G.cx + G.S * (tile.u + s * u0 + G.ox), py = G.cy - G.S * (tile.v + s * v0 + G.oy);
           if (px < -out || px > W + out || py < -out || py > H + out) continue;
-          recordSphereMark(markStats, null, c, ord, px, py, r, null, 1, rRes.alpha);
+          recordSphereMark(markStats, null, most, c, ord, px, py, r, null, 1, rRes.alpha);
         }
       }
     }

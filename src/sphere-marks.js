@@ -30,6 +30,7 @@ export function roomOnBall(list) {
     for (const b of all) { const c = dot3(at(a), at(b)); if (c < 1 - 1e-9 && c > near) near = c; }
     room[a.f] = BALL_ROOM * Math.acos(near);
   }
+  for (const c of list) room[c.f] ??= Infinity;
   rooms.set(list, room);
   return room;
 }

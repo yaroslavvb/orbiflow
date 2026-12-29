@@ -1192,6 +1192,9 @@ float unitHere() {
 }
 // How much of a pixel a line covers that is so far from it and half so wide, px of the screen: one that is finer than a pixel no more than its own width.
 float lineCov(float off, float wide) { return clamp(min(0.5, wide - off) + min(0.5, wide + off), 0.0, 1.0); }
+// … and how much of it lies between the two ends of a stretch, so far on from the one and so far before the other. (The stretches of the smallest copies are a px long and less. With the round ends of the wide ones each was half as long again, and a third darker at the foot of the half-plane than the lines
+// of the folding painter, which takes the picture over as a hand comes down: ∗642 and ∗237 by day, Mon 28 Dec 2026)
+float endsCov(float from, float to) { return clamp(min(0.5, from) + min(0.5, to), 0.0, 1.0); }
 // (asinh, by a card that takes the logarithm of x + sqrt(x x + 1): far into a zoom x is a millionth, and nothing of it is left there)
 float asinhOf(float x) { return abs(x) < 1e-3 ? x : asinh(x); }
 void main() {
@@ -1200,7 +1203,8 @@ void main() {
 
   // (surfDash: the dashes are painted on the surface, sSurf along the line in the plane's own units, kPx css px to the unit there. The
   // lines of a frieze's ring alone are dashed along the screen, by sPx)
-  float dPerp, sPx = 0.0, sSurf = 0.0, kPx = 0.0, aside = 0.0;
+  // (beside: how far it is from the line itself, however far that goes; ends: how much of the pixel lies between the ends of a stretch)
+  float dPerp, beside = 1e6, ends = 1.0, sPx = 0.0, sSurf = 0.0, kPx = 0.0, aside = 0.0;
   bool surfDash = vDash.x > 0.0 && vTip0.x > 0.0;
   // (past 16 times: the place as the deep camera has it, 1 over how high it lies in the camera's half-plane, and how much of a line is left there by the rim)
   vec3 q = vec3(0.0, 0.0, 1.0);
@@ -1216,8 +1220,8 @@ void main() {
     float off = uDeepAxis.z > 1.5 && uDeepAxis.z < 2.5 ? dot(vP0.xy, q.xy) - vP0.z * q.z : vP0.x * q.x - 0.5 * (vEndA.z * (q.z + q.y) + vEndA.w * w);
     sSurf = asinhOf((vP0.y * q.x - vP0.x * q.y) / (length(vP0.xy) * sqrt(1.0 + off * off)));
     kPx = deepPxPerUnitAt(vCssPos, uSize);
-    dPerp = abs(asinhOf(off)) * kPx;
-    if (vDash.z > 0.5) dPerp = length(vec2(dPerp, kPx * max(0.0, max(vEndA.x - sSurf, sSurf - vEndA.y))));
+    dPerp = beside = abs(asinhOf(off)) * kPx;
+    if (vDash.z > 0.5) { ends = endsCov(kPx * (sSurf - vEndA.x) * uDpr, kPx * (vEndA.y - sSurf) * uDpr); dPerp = length(vec2(dPerp, kPx * max(0.0, max(vEndA.x - sSurf, sSurf - vEndA.y)))); }
   } else if (uChart == 2 || uChart == 3) {
     if (uChart == 3 && vP0.z > 0.0) {
       vec2 dpC = vCssPos - vP0.xy;
@@ -1236,6 +1240,7 @@ void main() {
       vec2 pa = vCssPos - vEndA.xy, ba = vEndA.zw - vEndA.xy;
       float ba2 = max(1e-8, dot(ba, ba)), projT = dot(pa, ba);
       dPerp = length(pa - ba * clamp(projT / ba2, 0.0, 1.0));
+      if (uChart == 2 && vDash.z > 0.5) { float l = sqrt(ba2); beside = abs(pa.x * ba.y - pa.y * ba.x) / l; ends = endsCov(projT / l * uDpr, (l - projT / l) * uDpr); } else beside = dPerp;
       if (surfDash) {
         if (uChart == 3) {
           kPx = max(1e-5, vTip0.w);
@@ -1261,7 +1266,7 @@ void main() {
   } else {
     vec2 uv = uChart == 4 ? bandW(vCssPos) : vUv;
     float scalePx = pxOfUv(uv);
-    dPerp = abs(funnelDist(uv, vP0.xyz, 0.0)) * scalePx;
+    dPerp = beside = abs(funnelDist(uv, vP0.xyz, 0.0)) * scalePx;
     if (uChart == 5) {
       // (how far along the line the place is, and the px of a unit there; a stretch ends round, as a pen's stroke does)
       vec3 q = radialToQ(uv);
@@ -1269,10 +1274,12 @@ void main() {
       float off = dot(vP0.xy, q.xy) - vP0.z * q.z;
       sSurf = asinh((vP0.y * q.x - vP0.x * q.y) / (length(vP0.xy) * sqrt(1.0 + off * off)));
       kPx = uRpx * length(vec2(way.w * way.x, way.z * way.y)); aside = uRpx / length(way.zw / way.xy);
-      if (vDash.z > 0.5) dPerp = length(vec2(dPerp, kPx * max(0.0, max(vEndA.x - sSurf, sSurf - vEndA.y))));
+      if (vDash.z > 0.5) { ends = endsCov(kPx * (sSurf - vEndA.x) * uDpr, kPx * (vEndA.y - sSurf) * uDpr); dPerp = length(vec2(dPerp, kPx * max(0.0, max(vEndA.x - sSurf, sSurf - vEndA.y)))); }
     } else if (vDash.z > 0.5) {
       vec2 pa = vCssPos - vEndA.xy, pb = vCssPos - vEndA.zw;
-      if (dot(pa, vEndDir.xy) < 0.0 || dot(pb, vEndDir.zw) < 0.0) dPerp = min(length(pa), length(pb));
+      float in0 = dot(pa, vEndDir.xy), in1 = dot(pb, vEndDir.zw);
+      ends = endsCov(in0 * uDpr, in1 * uDpr);
+      if (in0 < 0.0 || in1 < 0.0) dPerp = min(length(pa), length(pb));
     }
     if (surfDash && uChart != 5) {
       if (uChart == 4) {
@@ -1309,7 +1316,7 @@ void main() {
     cov = across * mix(dash / per, along, smoothstep(1.9, 2.5, kPx * per));
   } else {
     float off = vDash.x > 0.0 ? length(vec2(max(0.0, abs(mod(sPx - 0.5 * vDash.x + 0.5 * (vDash.x + vDash.y), vDash.x + vDash.y) - 0.5 * (vDash.x + vDash.y)) - 0.5 * vDash.x), dPerp)) : dPerp;
-    cov = lineCov(off * uDpr, wide * uDpr);
+    cov = vDash.z > 0.5 && wide * uDpr < 0.5 ? lineCov(beside * uDpr, wide * uDpr) * ends : lineCov(off * uDpr, wide * uDpr);
   }
   float fade = 1.0;
   if (vDash.x <= 0.0) {

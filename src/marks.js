@@ -26,8 +26,8 @@ export const MARK_FILL = 0.85;
 export const MARK_UNIT = 0.16, MARK_UNIT_MIN = 0.05;
 /** Of the way from a point to the nearest wall of its cell, a mark's radius takes this share at most. */
 export const MARK_ROOM = 0.5;
-/** Minimum screen radius (px) to draw a crystallographic shape instead of a dot, and badge threshold. */
-export const MARK_SHAPE_MIN = 1.6, MARK_BADGE_MIN = 2.5;
+/** Minimum screen radius (px) to draw a crystallographic shape instead of a dot; and how large a mark of a high order is, as a part of the picture's largest, from which on it is a ring with its number (badgeOf). */
+export const MARK_SHAPE_MIN = 1.6, MARK_BADGE_MIN = 0.5;
 /** Clean sub-pixel radius floor (px); and how small a mark is, as a part of the picture's largest, where it begins to fade and where it is gone: far out they are specks side by side, a veil over the print. */
 export const MARK_FLOOR = 0.55, MARK_FADE_LO = 0.05, MARK_FADE_HI = 0.21;
 /** Alpha multipliers for 2D canvas fade buckets (weak, mid, full). */
