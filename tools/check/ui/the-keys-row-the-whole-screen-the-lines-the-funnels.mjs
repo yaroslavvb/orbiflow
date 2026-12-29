@@ -114,6 +114,8 @@ section('his notes of Sat 5 Dec 2026: the keys\' row, the whole screen, the line
     await wc8.close();
   }
   {
+    // (since Mon 28 Dec 2026 the key writes full=1 into the address, by which a link opens over the whole window: his ask of that day. All else of it is as it was)
+    const but = (address) => address.replace(/[?&]full=1/, ''), says = (address) => /[?&#]full=1/.test(address);
     // (a phone, whose browser does not give a page the screen)
     const { ctx, page: P } = await open(phone(390, 650), 'k=3333', true, false);
     await rest(P);
@@ -123,8 +125,8 @@ section('his notes of Sat 5 Dec 2026: the keys\' row, the whole screen, the line
     const before = await seeFull(P);
     await P.tap('#full-btn'); await P.waitForTimeout(420);
     const f1 = await seeFull(P), ink1 = await inked(P, 'c2');
-    ok(covers(f1) && f1.pressed === 'true' && f1.fs.asked === 1 && f1.address === before.address && ink1 > 12 && !before.full && before.reach.length >= 8 && before.scrollY === 0 && f1.scrollY === 0,
-      'a phone: the key at the end of the field\'s row lays the pattern over the whole window, drawn anew at that shape; the browser is asked for the screen once, and where it refuses, as an iPhone does, the picture has the window; the address is as it was', `(${f1.pic.join(' ')} of ${f1.win.join(' ')}; ${before.reach.length} keys could be reached before; the page scrolled by ${before.scrollY}, then ${f1.scrollY}; asked ${f1.fs.asked}; ${ink1} colours; shape ${f1.shape.toFixed(3)})`);
+    ok(covers(f1) && f1.pressed === 'true' && f1.fs.asked === 1 && but(f1.address) === but(before.address) && says(f1.address) && !says(before.address) && ink1 > 12 && !before.full && before.reach.length >= 8 && before.scrollY === 0 && f1.scrollY === 0,
+      'a phone: the key at the end of the field\'s row lays the pattern over the whole window, drawn anew at that shape; the browser is asked for the screen once, and where it refuses, as an iPhone does, the picture has the window; the address says so with full=1, and is as it was but for that', `(${f1.pic.join(' ')} of ${f1.win.join(' ')}; ${before.reach.length} keys could be reached before; the page scrolled by ${before.scrollY}, then ${f1.scrollY}; asked ${f1.fs.asked}; ${ink1} colours; shape ${f1.shape.toFixed(3)})`);
     ok(f1.exit && f1.exit.op === 1 && f1.seen === '1' && f1.reach.includes('full-exit') && f1.reach.every((id) => id === 'full-exit' || id === 'fps-meter') && f1.focus === 'full-exit' && f1.exit.at[0] + f1.exit.at[2] <= f1.win[2] - 8 && f1.exit.at[1] >= 8 && f1.exit.at[2] >= 44 && before.reach.includes('dec'),
       'as it comes up the way back is in sight at its top right, a key of 44 px with the keyboard on it, and the line of the rate with it; no other key of the page can be reached, the scissors\' Cut no more than the rest', `(${f1.reach.join(' ')})`);
     await keyGone(P);
@@ -144,7 +146,7 @@ section('his notes of Sat 5 Dec 2026: the keys\' row, the whole screen, the line
     ok(f4.seen === '1' && f4.exit && f4.exit.op === 1 && f4.reach.includes('full-exit') && f4.address === f3.address, 'a tap on the picture brings the way back, and moves nothing');
     await P.tap('#full-exit'); await waitFrames(P, 3);
     const f5 = await seeFull(P);
-    ok(!f5.full && !f5.cls && f5.exit === null && same4(f5.slot, before.slot) && same4(f5.pic, before.pic) && f5.focus === 'full-btn' && f5.pressed === 'false' && f5.scrollY === before.scrollY && f5.reach.join() === before.reach.join() && f5.address === f3.address && f5.fs.left === 0,
+    ok(!f5.full && !f5.cls && f5.exit === null && same4(f5.slot, before.slot) && same4(f5.pic, before.pic) && f5.focus === 'full-btn' && f5.pressed === 'false' && f5.scrollY === before.scrollY && f5.reach.join() === before.reach.join() && f5.address === but(f3.address) && f5.fs.left === 0,
       'the key brings the page back as it was: the picture in its place at its size, every key where it stood, the keyboard on the key it came from; the pattern stays where it was slid to', `(${f5.pic.join(' ')})`);
     // (Spacesheep's viewer lays a band over the foot of a framed page: the picture ends above it)
     await P.evaluate(() => { const d = document.createElement('div'); d.setAttribute('data-ss-chrome', '1'); d.setAttribute('data-ss-colophon', ''); d.style.cssText = 'position:sticky;bottom:0;z-index:2147483000;pointer-events:none;height:50px;line-height:50px;text-align:center;font-size:13px'; d.textContent = 'Made by asking an agent'; document.body.appendChild(d); });
