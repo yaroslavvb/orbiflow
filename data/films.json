@@ -44,13 +44,13 @@
       "src/fluid-shaders-sim.js": "5d97d1dfe9",
       "src/fluid-shaders-common.js": "e8f0cf0a15",
       "src/fluid-shaders-fold.js": "1f90cb57e4",
-      "src/fluid-shaders-parts-h.js": "330076188b",
-      "src/fluid-shaders-flow-h.js": "a41a5ca6f7",
+      "src/fluid-shaders-parts-h.js": "cd1b723f32",
+      "src/fluid-shaders-flow-h.js": "b2e3a6d587",
       "src/fluid-shaders-splat.js": "fa04a4ff97",
       "src/fluid-far-gl.js": "b8d949bbdd",
       "src/fluid-far-shaders.js": "3e0977df33",
       "src/fluid-gl-far.js": "1c49ffd3a6",
-      "src/fluid-gl-step.js": "557be84736",
+      "src/fluid-gl-step.js": "f8270ac90e",
       "src/fluid-substeps.js": "ecee8d4ed8",
       "src/fluid-quality.js": "7a9e86e845",
       "src/fluid-cusp-gl.js": "89815ce19a",
@@ -60,15 +60,15 @@
       "src/fluid-gl-splats.js": "8565558ca2",
       "src/fluid-hold-gl.js": "9cb6da0c24",
       "src/fluid-hold-shaders.js": "8d08f68d36",
-      "src/plan-fluid-step.js": "286ec0ed11",
+      "src/plan-fluid-step.js": "f6df345040",
       "src/fluid-turn-film.js": "c995d78077",
-      "src/fluid-turn-gl.js": "fc10df98a5",
-      "src/fluid-turn-shaders.js": "170d650851",
+      "src/fluid-turn-gl.js": "7db37650b2",
+      "src/fluid-turn-shaders.js": "63fcf06865",
       "src/fluid-feed.js": "c938fb854e",
       "src/fluid-domain-copies.js": "5b084c5036",
-      "src/jet-packets.js": "683bfe51ce",
+      "src/jet-packets.js": "7e10d3dfaa",
       "src/jet-look.js": "d0a297907a",
-      "src/tc-turn.js": "22916375b8"
+      "src/tc-turn.js": "8a9841bef6"
     },
     "films": {
       "k=*442&tc=c2.1.0.0_t2.r0.0.0": {
@@ -580,6 +580,6 @@
         "change": 0.0177
       }
     },
-    "same": "the size of the nozzles is new (#616): at the size that the page opens with a jet pushes the fluid as before, and only its ink is laid otherwise, before the push of the same step"
+    "same": "The release of the night of 28 December changed eight of the solver's files for a softer picture, the geodesic strip, the pace of a ball under a window and the colors that time moves, and none of them for these flows. Four views were solved again on both grids by that page and by main's on one card: 1.8 to 3.9 % from each other, and main's own 1.5 to 7.3 % from the films that are kept (packing alone makes 2)"
   }
 }
