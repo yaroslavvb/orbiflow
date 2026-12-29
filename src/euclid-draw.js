@@ -237,10 +237,10 @@ export function traceS2Fill(path, wCCW, G, commaStats = null) {
  * round it, and between them where it goes through the picture, until no chord is a quarter of a pixel off it. (At a
  * thousand times a 72nd of the circle is thirty pictures long, and its chord 120 px off.)
  */
-function sampleBallCircle(G, at, N) {
+function sampleBallCircle(G, at, N, fades = false) {
   const pts = [at(-Math.PI)];
   // (a line fades where its neighbours come near, by the scale at the ends of a stretch. The inverted plane has infinity in the pane, and such a stretch may be all of the way there: it is no longer than a third of what it is from that)
-  const far = isInverted(G) ? invertedAt(G) : null, px = (p, x, y) => Math.hypot(G.cx + G.Rpx * p[0] - x, G.cy - G.Rpx * p[1] - y);
+  const far = fades && isInverted(G) ? invertedAt(G) : null, px = (p, x, y) => Math.hypot(G.cx + G.Rpx * p[0] - x, G.cy - G.Rpx * p[1] - y);
   const toInfinity = (a, m, b) => !!far && px(a, G.cx + G.Rpx * b[0], G.cy - G.Rpx * b[1]) > Math.max(4, px(m, far.x, far.y) / 3);
   const lay = (u0, a, u1, b) => {
     const u = 0.5 * (u0 + u1), m = at(u), bend = G.Rpx * Math.hypot(m[0] - 0.5 * (a[0] + b[0]), m[1] - 0.5 * (a[1] + b[1]));
@@ -261,7 +261,7 @@ function sampleLineRiemannS2(p, t, G, N = 72) {
   const px0 = p[0] - dot * ux, py0 = p[1] - dot * uy;
   const r0 = Math.hypot(px0, py0) / G.stereoR;
   const sScale = G.stereoR * Math.sqrt(1 + r0 * r0);
-  return sampleBallCircle(G, (u) => { const s = sScale * Math.tan(0.5 * u); return euclidToS2View(G, px0 + s * ux, py0 + s * uy); }, N);
+  return sampleBallCircle(G, (u) => { const s = sScale * Math.tan(0.5 * u); return euclidToS2View(G, px0 + s * ux, py0 + s * uy); }, N, true);
 }
 
 /**

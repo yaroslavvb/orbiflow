@@ -94,3 +94,17 @@ test('a shutter follows every place on its way: under a hand that slides the pic
     assert.ok(Math.abs(chartTravelPx(ech, { k: 0, br: 0, bi: 0 }, omega, 1) / most - 1) < 0.05);
   }
 });
+
+test('a mirror that goes straight through infinity fades there with its neighbours, and is no whole line across the crowd', (t) => {
+  const was = globalThis.Path2D; globalThis.Path2D = Path; t.after(() => { globalThis.Path2D = was; });
+  for (const G of views().slice(0, 4)) {
+    const strokes = [], noop = () => {}, ctx = new Proxy({ stroke(path) { if (path) strokes.push({ path, alpha: this.globalAlpha }); } }, { get: (o, k) => o[k] ?? noop, set: (o, k, v) => { o[k] = v; return true; } });
+    createEuclidDrawer(null)(ctx, { euclidGeom: G, dark: true, skipShade: true, names: null, scene: { cones: [], lines: [{ p: [0, 0, 1], t: [1, 1], mirror: true, step: 1 }] } });
+    const x = G.cx - G.Rpx * G.riemannView[2], y = G.cy + G.Rpx * G.riemannView[5], full = strokes.filter((s) => s.alpha === 1).flatMap((s) => s.path.rows);
+    let near = Infinity, long = 0;
+    for (const r of full) for (let i = 1; i < r.length; i++) { const [ax, ay] = r[i - 1], [dx, dy] = [r[i][0] - ax, r[i][1] - ay], s = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); near = Math.min(near, Math.hypot(ax + s * dx - x, ay + s * dy - y)); long += Math.hypot(dx, dy); }
+    // (where the step to the next is 6 px)
+    const from = Math.sqrt(6 * 0.47 * H * G.zoom);
+    assert.ok(long > 100 && near > 0.7 * from && near < 1.5 * from, `at ${G.zoom} times it is whole from ${near.toFixed(1)} px on, and should be from ${from.toFixed(1)}`);
+  }
+});
