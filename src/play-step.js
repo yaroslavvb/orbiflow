@@ -35,7 +35,7 @@ export function riemannAxisStep(axis, by) {
 const across = (t, d, ring, rk) => (ring ? [(t[0] * d) / rk, 0] : [t[0] * d, t[1] * d]);
 
 export function createPlayStep({ deps, state, view, ownStep, syncPaneRebase }) {
-  const { inRing, ringKappaNow } = view;
+  const { inRing, ringKappaNow, onInverted } = view;
 
   function playStep(q, by) {
     const m = deps.page.view.m;
@@ -60,7 +60,9 @@ export function createPlayStep({ deps, state, view, ownStep, syncPaneRebase }) {
     } else if (q.spin) {
       deps.turnPattern(rosetteMiddle(m.st.view), sense * by, true, false, ready?.rotation);
     } else {
-      deps.movePattern([0, 0], ready?.to || across(q.t, by, ring, rk), true);
+      const to = ready?.to || across(q.t, by, ring, rk);
+      // (a hand slides the inverted plane in its pane, and Play the pattern on the plane)
+      if (onInverted()) deps.movePlane(...to); else deps.movePattern([0, 0], to, true);
     }
   }
 
