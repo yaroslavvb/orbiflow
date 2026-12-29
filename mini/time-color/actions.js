@@ -2,21 +2,28 @@
 // and moves a clock of m ticks, (ink, tick) → (ink + shift, time ± tick). One that
 // reverses time negates every later offset. An assignment has a column of entries for each
 // of the three, with one for every generator.
-import { mod } from '../math.js';
+import { mod, total } from '../math.js';
 
-export function action({ n, m, col, time, rev }) {
-  // What another letter adds. The inverse of a reversal has the same offset.
-  function add(done, letter) {
+// How often each entry counts in a word. All of it is linear once reversals are fixed. The inverse of a
+// reversal has the same offset.
+export function rowOf(word, rev) {
+  const row = rev.map(() => 0);
+  let way = 1;
+  for (const letter of word) {
     const i = Math.abs(letter) - 1;
-    const sign = Math.sign(letter);
-    const offset = rev[i] ? time[i] : sign * time[i];
-    return {
-      shift: mod(done.shift + sign * col[i], n),
-      time: mod(done.time + (done.reverse ? -offset : offset), m),
-      reverse: done.reverse ^ rev[i],
-    };
+    row[i] += rev[i] ? way : way * Math.sign(letter);
+    if (rev[i]) way = -way;
   }
-  return (word) => word.reduce(add, { shift: 0, time: 0, reverse: 0 });
+  return row;
+}
+export function action({ n, m, col, time, rev }) {
+  const none = rev.map(() => 0);
+  const add = (row, entries, size) => mod(total(row.map((v, i) => v * entries[i])), size);
+  return (word) => ({
+    shift: add(rowOf(word, none), col, n),
+    time: add(rowOf(word, rev), time, m),
+    reverse: add(rowOf(word, none), rev, 2),
+  });
 }
 export function verify({ generators, relations }, act) {
   for (const word of relations) {

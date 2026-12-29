@@ -1,6 +1,5 @@
 // Start here. Join the parts, and draw 60 pictures a second, or 120 in the iPad app.
 import { compute } from './compute.js';
-import { landing } from './landing.js';
 import { meter } from './meter.js';
 import { renderer } from './render.js';
 import { handover, pacing } from './timing.js';
@@ -14,11 +13,6 @@ const account = meter(__BUILD__, (picture) => page.report(picture));
 // New shaders take a while to build, and that is no skip.
 const display = renderer(canvas, run, account.rest);
 const app = viewer(canvas, display, () => page.sync(''));
-
-// The page brings the flow of its landing along. Without it that is solved, like any other view.
-const flow = document.querySelector('#flow');
-if (!flow.complete) await new Promise((done) => (flow.onload = flow.onerror = done));
-if (flow.naturalWidth) landing.flow = flow;
 
 const complaint = app.open();
 const page = ui(app, recount);

@@ -42,7 +42,7 @@ export function views(plan, pieces, poses, at) {
   const opening = at(root, defaultCamera(plan, pieces, root));
 
   // A border or a crosscap can turn a view over.
-  const twoSided = !(plan.funnels + plan.mirrors + plan.cross);
+  const twoSided = !(plan.funnels + plan.mirrors.length + plan.cross);
 
   // A saved view is the number of a piece with an angle, a distance and an angle.
   function savedView([index, a, d, b, ...rest], turned) {

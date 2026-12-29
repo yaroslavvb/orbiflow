@@ -14,11 +14,11 @@ import { ballOf } from './kit.js';
 // variable exactly if p divides its order. Mirrors contribute one translation per
 // boundary. The global relation sums those, the cone shifts and twice every crosscap
 // shift. At p=2 there is also one flip per chain of mirrors linked by odd corners.
-function dimension({ orders, segments, mirrors, handles, cross, funnels }, p) {
+function dimension({ orders, mirrors, handles, cross, funnels }, p) {
   const count = (list) => list.filter((n) => n === Infinity || n % p === 0).length;
-  const free = count(orders) + funnels + mirrors;
+  const free = count(orders) + funnels + mirrors.length;
   const relation = free || (cross && p !== 2) ? 1 : 0;
-  const chains = segments.map((m) => Math.max(1, count(m)));
+  const chains = mirrors.map((m) => Math.max(1, count(m)));
   return 2 * handles + cross + free - relation + (p === 2 ? total(chains) : 0);
 }
 

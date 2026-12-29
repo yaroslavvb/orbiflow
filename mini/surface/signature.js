@@ -39,19 +39,18 @@ export function parseSignature(text) {
   const [, body, dot] = s.match(/^(.*?)(\.?)$/);
   const [prefix, ...chunks] = body.replace(/[ox]/g, '').split('*');
   const orders = ordersOf(s === '1' ? '' : prefix.replaceAll('f', ''));
-  const segments = chunks.map(ordersOf); // the corners of each mirror
-  const corners = segments.flat();
-  const mirrors = segments.length;
+  const mirrors = chunks.map(ordersOf); // the corners of each
+  const corners = mirrors.flat();
   const spell = (word) =>
     'o'.repeat(handles) +
       word(orders) +
       'f'.repeat(funnels) +
-      segments.map((m) => '*' + word(m)).join('') +
+      mirrors.map((m) => '*' + word(m)).join('') +
       'x'.repeat(cross) +
       dot || '1';
   const sig = spell(token);
   const type = spell((ns) => 'n'.repeat(ns.length));
-  const cost = 2 * handles + cross + funnels + mirrors + defect(orders) + defect(corners) / 2;
+  const cost = 2 * handles + cross + funnels + mirrors.length + defect(orders) + defect(corners) / 2;
   const kind = !funnels && Math.abs(cost - 2) < 1e-10 ? 'E' : cost < 2 ? 'S' : 'H';
   if (kind !== 'H' && funnels) throw Error('Funnels require a hyperbolic surface.');
   if (sig === 'if') throw Error('A tube from a cusp to a funnel is not available.');
@@ -60,5 +59,5 @@ export function parseSignature(text) {
   if (dot && !/^\*?(\.\d)?\d?\.$/.test(sig)) throw Error('Only symbols like 5• and ∗5• end in a dot.');
   if (kind === 'S' && /^\*?nn?$/.test(type) && points[0] !== points[1])
     throw Error('This orbifold has no constant-curvature tiling.');
-  return { sig, type, kind, cost, orders, corners, segments, mirrors, handles, cross, funnels };
+  return { sig, type, kind, cost, orders, corners, mirrors, handles, cross, funnels };
 }

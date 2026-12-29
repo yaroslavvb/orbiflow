@@ -55,15 +55,15 @@ function workshop() {
 }
 
 export function planFor(signature) {
-  const { orders, corners, segments, mirrors, handles, cross, funnels } = signature;
-  const units = orders.length + mirrors + handles + cross + funnels;
+  const { orders, corners, mirrors, handles, cross, funnels } = signature;
+  const units = orders.length + mirrors.length + handles + cross + funnels;
   // One polygon, or a crown around one other end, is half of its double.
   const doubled = corners.length > 0 && units + handles < 3;
   const { parts, cuts, cut, join, partition } = workshop();
   const cones = pointsOf('cone', orders);
   const turns = pointsOf('corner', corners);
   // The corners along each funnel, which has none, and each mirror.
-  const rims = [...Array(funnels).fill([]), ...segments].map((cs) => turns.splice(0, cs.length));
+  const rims = [...Array(funnels).fill([]), ...mirrors].map((cs) => turns.splice(0, cs.length));
   // A rim without corners is the cut of a funnel or of a plain mirror.
   const names = rims.map((rim, i) => (rim.length ? '' : (i < funnels ? 'funnel' : 'mirror') + i));
   const points = [...cones, ...rims.flat()];

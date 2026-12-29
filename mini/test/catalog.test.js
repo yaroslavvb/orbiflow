@@ -10,7 +10,6 @@ import { catalog } from '../catalog.js';
 import { I3, azimuth, matDiff, placeOf } from '../math.js';
 import { motionTitle, namesOf } from '../names.js';
 import { surface } from '../surface.js';
-import { letterName } from '../words.js';
 import { along } from './kit.js';
 
 // Funnels alone, high orders, cells that reach far, are thin or have walls that all but
@@ -23,6 +22,7 @@ const file = new URL('catalog.txt', import.meta.url);
 const short = (x) => String(+(Math.abs(x) < 1e4 ? x.toFixed(4) : x.toPrecision(3)));
 
 // The word a·b·a·b as (ab)2, and an inverse as a capital.
+const letterName = (i) => String.fromCharCode(97 + i);
 function spell(word) {
   const letters = word.map((l) => (l > 0 ? letterName(l - 1) : letterName(-l - 1).toUpperCase())).join('');
   const [, root] = letters.match(/^(.+?)\1*$/);

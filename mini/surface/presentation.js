@@ -3,7 +3,6 @@
 // products of simpler motions.
 import { TAU, matDiff, minus, mod } from '../math.js';
 import { tooLarge } from './signature.js';
-import { letterName, reverse, substitute } from '../words.js';
 
 // The same preference order is used for names and links in every geometry.
 // A mirror sorts before a turn, a higher order before a lower one, and a
@@ -22,6 +21,14 @@ function preference(a, b) {
     (Math.abs(distance) > 1e-9 ? distance : round(a) - round(b))
   );
 }
+
+// A word is a list of letters counted from one. A negative letter is an inverse, so [1, -2] is a·b⁻¹.
+const reverse = (word) => word.map((l) => -l).reverse();
+// Spell every letter of a word in others. Neighboring inverses cancel.
+const substitute = (word, spellings) =>
+  word
+    .flatMap((l) => (l > 0 ? spellings[l - 1] : reverse(spellings[-l - 1])))
+    .reduce((spelled, l) => (spelled.at(-1) === -l ? spelled.slice(0, -1) : [...spelled, l]), []);
 
 // The mate of a side is the one that leads back. Name one of the two, turning
 // counterclockwise or moving to the right, and give both a signed letter.
@@ -125,7 +132,7 @@ export function presentation({ walls }, { sig }) {
   const keep = /^o+$/.test(sig) ? cuffs(own, all) : [];
   const { gens, relations, wallWords } = eliminate(own, all, words, keep);
   const generators = gens.map(({ wall, outward, what }, i) => ({
-    name: letterName(i),
+    name: String.fromCharCode(97 + i),
     wall,
     matrix: outward,
     what,
