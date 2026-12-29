@@ -94,9 +94,10 @@ export function emitModel(G, p, deco, th, beads) {
     for (const q of ends) if (bead) beads.push({ c: q, r: bead, col }); else roundOff(G, q, r, col, sides);
   };
   const red = mirrorCol(th), cords = p.cords ?? made.ends, runsOn = (rim) => cords || rim.cord;
+  // (twelve sides: with eight, a rim that turns back seen edge on showed the corners of its section)
   if (!(cords && left)) {
-    draw(made.rims.filter((rim) => !runsOn(rim)), RAIL, red, 8);
-    draw(made.rims.filter(runsOn), CORD, cordCol(th), 8);
+    draw(made.rims.filter((rim) => !runsOn(rim)), RAIL, red, 12);
+    draw(made.rims.filter(runsOn), CORD, cordCol(th), 12);
   }
   draw(made.lines, LINE, lineCol(th), 6);
   // (a bead at a pinch, or where three sheets meet. A polyhedron's lines run from edge to edge, up to eighty of them: beads made matches of them)

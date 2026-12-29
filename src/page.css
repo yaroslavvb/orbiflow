@@ -1050,8 +1050,8 @@ html.full:not([data-full-seen="1"]) .fps-meter { pointer-events: none; }
 .ab-modtold { grid-column: 1 / -1; margin: 2px 0 4px; padding: 11px 14px 6px; border-radius: 16px; background: var(--a-soft); }
 .ab-modwhen { margin-right: 3px; color: var(--a-ink); font-weight: 750; font-variant-numeric: tabular-nums; }
 .ab-more > .ab-modcopies { margin-top: -3px !important; color: var(--a-ink); font-size: 13.5px; font-weight: 600; }
-.ab-modend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
-.ab-modend .ab-quiet { padding: 0 6px; font-weight: 550; }
+.ab-modend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ab-modend .ab-quiet { padding: 4px 6px; font-weight: 550; }
 .ab-show-s { min-height: 38px; margin-right: 6px; padding: 0 15px; border-radius: 19px; font-size: 13.5px; }
 .ab-links { display: grid; gap: 8px; }
 .ab-link { border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline); }
