@@ -17,13 +17,17 @@
 // A fluid that never quite repeats makes the film jump where the lag comes round; the first TURN_FADE of lag after it the
 // film of one period before is shown too, less and less of it.
 //
+// Where time by itself moves the colours as well (tc-store.js, `step`), that period is a beat, and the film is as long: the flow comes round with each. The colours do not. The mirrored
+// moment lies a whole number of beats from the film's, and as many steps of the colours, of which only the odd one counts, for such a step is its own way back (turnOdd). As the lag comes
+// round that number goes up by one just as the film's time falls back by a beat, and so the picture goes on.
+//
 // The ink is of two kinds too: what the jets that blow have laid, and what will be caught, which is the film's ink at the mirrored moment. They
 // are two dyes in one fluid, and a place shows their mixture, nearly all of it the stronger one, which is nearer in time to its own jet (fluid-shaders-common.js, TURN_MEET_GLSL). Until Fri
 // 25 Dec 2026 the fluid ran forwards everywhere and knew nothing of the film, which was laid over it in the copies that run backwards, with
 // a soft seam between the two.
 
 import { apply3, combine3, add3, sub3, scale3, len3, dot3, cross3, norm3, transpose3, wrapTurn, smooth, clamp01 } from './gl-math.js';
-import { squareTo } from './tc-group.js';
+import { permId, permMul, permShift, squareTo } from './tc-group.js';
 
 /** How many walls of the surface's own piece the walk of a turn may have (fluid-turn-gl.js keeps them in a shader's arrays). */
 export const TURN_MAX_WALLS = 40;
@@ -53,6 +57,9 @@ export function turnLag(clock, tau, period) {
   const x = (2 * clock - tau) % period;
   return x < 0 ? x + period : x;
 }
+
+/** Whether the film's time for the clock `s` lies an odd number of periods from the mirrored moment τ − s (1), or an even one (0). Of the film a period before, which is shown while that comes round, it is the other. */
+export const turnOdd = (clock, tau, period) => Math.abs(Math.round((2 * clock - tau - turnLag(clock, tau, period)) / period)) % 2;
 
 /**
  * What a copy that runs backwards shows at the clock's time: the film at `at`, and by `w2` of it the film one period
@@ -112,6 +119,12 @@ export function turnHues(n, perm, inkOf) {
     out.push([hues[c], shift]);
   }
   return out.some((h) => h[1] !== 0) ? out : null;
+}
+/** The turn `turn` (tc-kernel.js, tcTurnOf) told how it changes an ink: `hues`, and where time moves the colours too `huesOn`, the same a beat on. Once for each. */
+export function tellHues(turn, inkOf) {
+  const { n, p, step } = turn;
+  if (p && turn.hues === undefined) turn.hues = turnHues(n, p, inkOf);
+  if (step && turn.huesOn === undefined) turn.huesOn = turnHues(n, permMul(permShift(n, step), p || permId(n)), inkOf);
 }
 
 /**

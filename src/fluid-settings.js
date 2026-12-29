@@ -7,7 +7,7 @@ import { defaultJetStyle, jetOverrides, jetDyeFade } from './jet-style.js';
 import { buildJets, carryJets, setJetLook, tcInk, TUNE as JET_TUNE, JET_ENGINE } from './jets.js';
 import { turnedVelFade } from './jet-look.js';
 import { jetWellPresets } from './jet-wells.js';
-import { turnFor, turnHues } from './tc-turn.js';
+import { turnFor, tellHues } from './tc-turn.js';
 import { tcInfo, tcTurns, tcUid } from './tc-store.js';
 import { sigToken } from './model.js';
 import { copiesOn } from './tc-inks.js';
@@ -202,7 +202,7 @@ export function createFluidSettings({ deps, loop, ask, strokeRound, fluidGL, dev
     if (turn) {
       const vals = loop.fluidDomain.tc.vals;
       loop.turnBack = loop.jetSet.jets.map((j) => (vals[j.tcv] && vals[j.tcv].r ? 1 : 0));
-      if (turn.p && turn.hues === undefined) turn.hues = turnHues(loop.fluidDomain.tc.n, turn.p, tcInk);
+      tellHues(turn, tcInk);
     }
     statusUid = tcUid();
     scheduleProblem = scheduleStatus(m, loop.jetSet);
