@@ -163,6 +163,8 @@ async function walk(browser, device, url) {
       const c = await ask(() => Try.chart()), { mouse } = me.page; await ask(() => addEventListener('pointerup', () => setTimeout(() => { Try.then = Try.time('particles'); }, 120), { once: true }));
       await mouse.move(c.cx, c.y + c.h / 2); await mouse.down(); await mouse.move(c.x + c.w + 12, c.y + c.h + 30, { steps: 3 }); const end = await ask(() => Try.time('particles')); await mouse.up(); await wait(() => Try.then !== undefined); const then = await ask(() => Try.then);
       ok('drawn to their end from beside it, and let go, they stand there a moment', end === 6 && then === 6, [end, then]); }
+    const nudge = () => ask(() => { const b = document.querySelector('[data-fig="particles"] .fig-under > .chip'), was = Try.time('particles'); b.click(); return [b.getAttribute('aria-pressed'), Try.time('particles'), document.querySelector('.grains-says-b').textContent, was]; });
+    const off = await nudge(), goes = await me.runs('particles'), on = await nudge(); ok('the nudge shows its film from the start and says that blue should have ended tidy, and a second press brings the first film back', off[0] === 'true' && off[1] === 0 && /^should end/.test(off[2]) && goes && on[0] === 'false' && on[1] === 0 && /^ends/.test(on[2]), [off, goes, on]);
     await ask(() => document.querySelector('[data-fig="particles"] .grains-box').click()); ok('a press holds the discs', !await me.runs('particles', 1500));
   });
   await me.step('the curves of the discs', async () => { // the discs stand here
