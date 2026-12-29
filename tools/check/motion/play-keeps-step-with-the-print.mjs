@@ -1,4 +1,4 @@
-import { section, ok } from '../harness.mjs';
+import { section, ok, openBare, rest, waitFrames } from '../harness.mjs';
 import { stepped } from '../helpers/stepped.mjs';
 
 // His note of Sun 27 Dec 2026, 20:27, of ∗642's Jets with half a period of delay: "If I go at speed one and I select the dot to go to the next six center, the time to get to it at speed one should be exactly one
@@ -42,5 +42,36 @@ section('his note of Sun 27 Dec 2026, 20:27: at speed 1 Play goes from one cente
     ok(later.length >= 3 && gaps.every((g) => Math.abs(g - every) < 0.06), 'and that is how far apart they come, from the third on', `(${gaps.map((g) => g.toFixed(2)).join(' ')} s)`);
     ok(later.length >= 3 && later.every(({ light }) => light > 0.3 * most), 'each is in bloom as it comes to the middle', `(the light there as each comes, of the most that there is: ${told})`);
     ok(uneven < 1e-3, 'and the pace is even by then', `(by ${uneven.toExponential(1)})`);
+  }
+});
+
+// His note of Mon 28 Dec 2026, 13:42: "I just clicked on the list of surfaces for, for one bare sphere. yeah, and it's very slow". By the presses that the page kept he had set speed 4, gone from Spin to a dot of the dial, and spoke five seconds later:
+// Spin turned the ball 240 degrees a second, and the dot 54. Over every ball, chart and device: test/play-legs.test.js. Here the picture itself, in the page as he had it, and the press.
+section('his note of Mon 28 Dec 2026, 13:42: a dot of Play\'s dial turns a bare sphere as fast as Spin does at the same speed, and once round the picture is itself', async () => {
+  const { ctx, page } = await stepped('k=1&print=pebbles&v=0.0831345_-0.1693523_0.9818871_0.0174979&rate=4&dir=0&play=1', 'laptop');
+  try {
+    const r = await page.evaluate(async () => {
+      const S = window.__step, K = window.__ink, grab = () => K.grab(0.25), seen = [grab()];
+      for (let i = 0; i < 2; i++) { await S.frames(45); seen.push(grab()); }
+      const off = (A, B) => K.apart(A, B);
+      return { half: off(seen[0], seen[1]), whole: off(seen[0], seen[2]), v: window.orbiflow.play()?.v ?? 0 };
+    });
+    ok(r.half.max > 30 && r.half.over > 200 && r.whole.max < 12 && r.whole.over < r.half.over / 20, 'his view: after 90 pictures, a second and a half, the ball has gone once round and is the same picture; half way it is another',
+      `(places more than 4 apart to the eye: ${r.whole.over} once round, ${r.half.over} half way; the worst ${r.whole.max.toFixed(1)} and ${r.half.max.toFixed(1)}; ${((r.v * 180) / Math.PI).toFixed(1)} degrees a second)`);
+  } finally { await ctx.close(); }
+
+  for (const [name, hash] of [['one bare sphere', 'k=1&print=pebbles'], ['∗', 'k=*&print=pebbles'], ['33', 'k=33&print=pebbles']]) {
+    const { ctx: xc, page: P } = await openBare({ viewport: { width: 1331, height: 900 } }, hash);
+    try {
+      await rest(P);
+      await P.evaluate(() => { window.orbiflow.path.set({ rate: 4 }); window.orbiflow.path.open(); });
+      await waitFrames(P, 3);
+      const pace = () => P.evaluate(() => ({ dir: window.orbiflow.path.get().dir, v: window.orbiflow.play()?.v ?? 0 }));
+      await P.locator('#path-ways button[data-way="spin"]').click(); await waitFrames(P, 40);
+      const spin = await pace(), box = await P.locator('#path-dial').boundingBox();
+      await P.mouse.click(box.x + box.width * 0.85, box.y + box.height / 2); await waitFrames(P, 40);
+      const dot = await pace();
+      ok(spin.dir === 'spin' && dot.dir === 0 && spin.v > 4.1 && Math.abs(dot.v / spin.v - 1) < 1e-3, `${name}: a press on the dot at the right of the dial, while Spin goes, keeps the speed`, `(${spin.v.toFixed(3)} and ${dot.v.toFixed(3)} radians a second; ${spin.dir}, ${dot.dir})`);
+    } finally { await xc.close(); }
   }
 });
