@@ -15,13 +15,14 @@ export function createViewsStand({ note, key, still, isOpen, measureFoot }) {
   const stopSlide = () => { clearTimeout(slideTimer); slideTimer = 0; };
 
   const names = () => [...note.querySelectorAll('.views-name')];
-  /** The views stand in `n` columns, down the one and then down the next (page.css), and by their names alone in three, and in two where a name would be cut beside its drawing. → is every name whole there? */
+  /** The views stand in `n` columns, down the one and then down the next (page.css), by their names alone where beside its drawing one would be cut or more than one would break. → is every name whole there? */
   function inColumns(n) {
-    const all = names(), isWhole = () => all.every((x) => x.scrollWidth <= x.clientWidth);
+    const all = names(), isWhole = () => all.every((x) => x.scrollWidth <= x.clientWidth), breaks = (x) => x.offsetHeight > 1.5 * parseFloat(getComputedStyle(x).lineHeight);
     if (n > 1) note.dataset.cols = String(n); else note.removeAttribute('data-cols');
     note.style.setProperty('--rows', String(Math.ceil(all.length / n)));
     note.removeAttribute('data-bare');
-    if (n > 2 || (n === 2 && !isWhole())) note.dataset.bare = '1';
+    if (n < 2 || (isWhole() && all.filter(breaks).length < 2)) return true;                         // (one column is not measured: as many layouts as this has readings are made while the list opens)
+    note.dataset.bare = '1';
     return isWhole();
   }
 

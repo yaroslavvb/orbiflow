@@ -263,8 +263,8 @@ html.no-topline .fps-row { display: none; }
 .views-note :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 @media (pointer: coarse) { .views-name { font-size: 15px; } }
 .views-now-name { display: none; margin: 0; }
-/* (in two columns or three, down the one and then down the next, where one has no room or would slide the key from under the finger: views-stand.js. The row in front is told by its ground and its drawing's rim, as it is in one. Three are
-   narrow, and have the names alone: with their drawings beside them four of seven stood in two lines. So have two on a phone on its side, where "Peirce quincuncial" had no room beside its drawing) */
+/* (in two columns or three, down the one and then down the next, where one has no room or would slide the key from under the finger: views-stand.js. The row in front is told by its ground and its drawing's rim, as it is in one. By the names alone
+   where these have no room beside the drawings: in three columns on a phone, and in two on one that lies on its side, four of the seven of a hyperbolic surface stood in two lines beside them, and "Peirce quincuncial" was cut) */
 .views-note[data-cols] .views-rows { display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--rows), auto); grid-auto-columns: minmax(0, 1fr); gap: 2px 4px; }
 .views-note[data-cols] .views-row { padding: 5px 6px; gap: 8px; }
 .views-note[data-bare] .views-row { padding: 3px 9px; }

@@ -28,11 +28,11 @@ const standing = (P) => P.evaluate(() => {
   }
   return { ...n, rows, over, below, key: box(document.getElementById('views-key')), page: scrollY, scrolls: note.scrollHeight - note.clientHeight, controls: note.querySelectorAll('input, output, select, a, svg[role]').length + document.querySelectorAll('#view-pop').length, W: document.documentElement.clientWidth, H: innerHeight, sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth };
 });
-/** What is wrong with it: a line out of the window (its last 3 px may be), or too low for a finger; a name cut or in more than two lines; lines out of their order; a key under it, where it does not lie over what is under the bar; a control in it. */
+/** What is wrong with it: a line out of the window (its last 3 px may be), or too low for a finger; a name cut or in more than two lines, or more than one in two; lines out of their order; a key under it, where it does not lie over what is under the bar; a control in it. */
 const wrongIn = (g, low, lies) => [
   g.rows.some((r) => !(r.l >= g.l - 0.5 && r.r <= g.r + 0.5 && r.t >= Math.max(0, g.t) - 0.5 && r.b <= Math.min(g.H, g.b) + 3)) && 'a line is out of sight',
   g.rows.some((r) => r.b - r.t < low) && `a line of ${Math.min(...g.rows.map((r) => r.b - r.t)).toFixed(0)} px`,
-  g.rows.some((r) => !r.read || r.lines > 2) && `cut: ${g.rows.filter((r) => !r.read || r.lines > 2).map((r) => r.view)}`,
+  g.rows.some((r) => !r.read || r.lines > 2) && `cut: ${g.rows.filter((r) => !r.read || r.lines > 2).map((r) => r.view)}`, g.rows.filter((r) => r.lines > 1).length > 1 && `in two lines: ${g.rows.filter((r) => r.lines > 1).map((r) => r.view)}`,
   g.rows.some((r, i) => i && !(r.t >= g.rows[i - 1].b - 0.5 && Math.abs(r.l - g.rows[i - 1].l) < 1) && !(r.l >= g.rows[i - 1].r - 0.5 && Math.abs(r.t - g.rows[0].t) < 1)) && 'the lines do not go down one column and then the next',
   g.over.length && `it lies over ${g.over}`, g.below.length && !lies && `it lies over ${g.below}, under the bar`, g.controls && `${g.controls} controls in it`, g.scrolls > 8 && `${g.scrolls} px to scroll`, g.sideways > 0 && 'the page is wider than the window',
 ].filter(Boolean);
