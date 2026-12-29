@@ -18,7 +18,7 @@ import { ROSETTE_VIEW, ROSETTE_WHOLE, rosetteLocked, rosetteWhole } from './eucl
 import { patchOf } from './zipword.js';
 import { stepCountOf } from './zipview.js';
 import { tcSigOf } from './fluid-domain.js';
-import { tcGet, tcSet, tcClear, tcParse } from './tc-store.js';
+import { tcGet, tcSet, tcClear, tcFresh, tcParse, tcStep } from './tc-store.js';
 import { tcEachAsked, tcStandOn } from './tc-kernel.js';
 import { AIM } from './page-views.js';
 import { setRadialParam, startRadialParams } from './radial-chart.js';
@@ -197,13 +197,21 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     else if (page.layout.tabForBad && m.kind !== 'B') parts.layout.setMain('pattern', true);
   }
 
+  /**
+   * "Time + Color" on another surface, opened with no address: the offsets were for the generators of the one before and are put down. What time does by itself asks nothing of a generator, so that stays, with its colours (principle 5: only he
+   * changes it). On a surface that cannot show it, a bad orbifold between two letters of a name or one with colours of its own, it waits and is no surface's.
+   */
+  function takeStepOn(m) {
+    const { sig, n } = tcGet(), step = tcStep();
+    if (step) tcSet({ ...tcFresh(), sig: m.st?.colorSym ? '' : tcSigOf(m), n, step }); else if (sig) tcClear();
+  }
   /** What the prints that move are set to: the Jets' viscosity and look, the Ripples' inks, "Time + Color". */
   function takeFluid(look) {
     if (look) parts.printMenu.setViscosity(look.visc !== null && look.visc !== undefined ? look.visc : JETS_VISCOSITY, { syncAddr: false });
     else if (fluid && typeof fluid.setViscosity === 'function') fluid.setViscosity(parts.printMenu.getViscosity());
-    // ("Time + Color": an address's assignment is this surface's; without an address, one made on another surface is put down)
-    if (look) { const a = look.tc ? tcParse(look.tc) : null; if (a) { tcSet({ ...a, sig: tcSigOf(page.view.m) }); if (!copyStands) tcStandOn(page.view.m.st, look.copy); tcEachAsked(look.each); parts.body.under(); } else if (tcGet().sig) tcClear(); }
-    else if (tcGet().sig && tcGet().sig !== tcSigOf(page.view.m)) tcClear();
+    // ("Time + Color": an address's assignment is this surface's, and all there is; without an address, one made on another surface is put down)
+    if (look) { const a = look.tc ? tcParse(look.tc) : null; if (a) { tcSet({ ...a, sig: tcSigOf(page.view.m) }); if (!copyStands) tcStandOn(page.view.m.st, look.copy); tcEachAsked(look.each); parts.body.under(); } else if (tcGet().sig || tcStep()) tcClear(); }
+    else if (tcGet().sig !== tcSigOf(page.view.m)) takeStepOn(page.view.m);
     // (after a Cut the Scrolls, the Clocks and Draw stand on a piece of their own, and the offsets are said for its generators: it is laid
     //  before the fluid's is, below. Until Fri 25 Dec 2026 that one took them for its own and handed them on, and a link made in the Clocks
     //  after a Cut opened in other colours)

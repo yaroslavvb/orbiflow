@@ -1,58 +1,74 @@
 // tc-stand.js — where Time + Color's card (tc-ui.js) stands: directly under the bar of keys, or, on a narrow screen, as a
-// sheet at its foot, as tall as the taller of its two tabs.
+// sheet at its foot, as tall as the tallest of its tabs.
 
 import { placeUnderBar, putAt } from './float-place.js';
+import { noColoring, stepsOpen } from './tc-open.js';
 
-/** Does the word for what a generator is lack room beside its keys: is it cut short, or on three lines? */
-const cramped = (w) => w.scrollWidth > w.clientWidth || w.offsetHeight > 2.5 * parseFloat(getComputedStyle(w).lineHeight);
+/** Does the word for what a generator is lack room beside its keys: is it cut short, or on three lines? Or, where it stands under the name (page.css, .tc-gen-stack), are the keys wider than what that leaves? */
+const cramped = (w) => w.scrollWidth > w.clientWidth || w.offsetHeight > 2.5 * parseFloat(getComputedStyle(w).lineHeight) || (w.parentElement.classList.contains('tc-gen-stack') && w.parentElement.scrollWidth > w.parentElement.clientWidth);
 /**
  * Where a word is cramped, three offsets of a row or four take a line of their own under it, as more of them do; and two as
  * well, on a phone narrower than his, where a word is cramped still (page.css).
  */
 function giveWordsRoom(box) {
-  const rows = box.querySelector('.tc-gens-time');
+  const rows = box.querySelector('.tc-gens-time, .tc-gens-pair');
   if (!rows) return;
   for (const more of ['tc-gens-tight', 'tc-gens-apart']) if ([...rows.querySelectorAll('.tc-what')].some(cramped)) rows.classList.add(more);
 }
 
-/** How much taller `panel` would be with `html` in it, laid out unseen in its width. */
-function tallerWith(panel, html) {
-  const probe = document.createElement('div');
-  probe.style.cssText = 'position:absolute;left:0;right:0;visibility:hidden;pointer-events:none;';
-  probe.innerHTML = html;
+/** How tall each of the `rows` of some tabs, HTML, stands in `panel`: laid out unseen in its width, all of them at once. */
+function heightsIn(panel, rows) {
+  const probes = rows.map((html) => {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;left:0;right:0;visibility:hidden;pointer-events:none;';
+    probe.innerHTML = html;
+    return probe;
+  });
   panel.style.position = 'relative';
-  panel.append(probe);
-  giveWordsRoom(probe);
-  const delta = probe.getBoundingClientRect().height - panel.getBoundingClientRect().height;
-  probe.remove();
+  panel.append(...probes);
+  probes.forEach(giveWordsRoom);
+  const heights = probes.map((probe) => probe.getBoundingClientRect().height);
+  for (const probe of probes) probe.remove();
   panel.style.position = '';
-  return delta;
+  return heights;
 }
 
-/** pop: the card; isOpen(): it is up; view(): what it shows (tc-look.js); still(): it has one tab; otherTab(): the HTML of the tab that is not in front. */
-export function createTcStand({ pop, isOpen, view, still, otherTab }) {
-  let sheetKey = '', sheetSurfKey = '';   // (the bottom sheet's height, held so that the Color and Time tabs never jump vertically)
+/** What the height of a tab's rows goes by, on one surface and in one window: the counts, the ways that time runs, whether there are any where nothing can be set (tc-open.js, plainHalf), and whether Advance has one chip more, for a step that only an address says. */
+const GOES_BY = {
+  color: (v) => [v.n, !!v.a.generic, !v.turn && noColoring(v.a)],
+  time: (v) => [v.m, v.pat, !v.part && !v.a.time.some((x) => x % v.a.m)],
+  coupled: (v) => [v.n, !!v.a.generic, v.pat, stepsOpen(v.n).includes(v.step)],
+};
+
+/** pop: the card; isOpen(): it is up; view(): what it shows (tc-look.js); tabs(): the tabs it has, front(): the one in front, and html(tab): what one has in it, Coupled with a chip more in every row. */
+export function createTcStand({ pop, isOpen, view, tabs, front, html }) {
+  let sheetKey = '', sheetSurfKey = '';   // (the bottom sheet's height, held so that the tabs never jump vertically)
+  const heights = new Map();              // (and how tall each tab's rows are, by what that goes by: a press changes those of one tab or two, and what it changes back is known)
 
   /** The card is as tall as what is in it. */
   function free() { pop.style.minHeight = ''; sheetKey = ''; sheetSurfKey = ''; }
 
   /**
-   * On narrow screens (<= 700 px) where the card is a bottom sheet, match its height to the taller of Color and Time
-   * so switching between the two tabs leaves the tabs completely still vertically (his note of Mon 14 Dec 2026, 20:36).
+   * On narrow screens (<= 700 px) where the card is a bottom sheet, match its height to the tallest of its tabs
+   * so switching between them leaves the tabs completely still vertically (his note of Mon 14 Dec 2026, 20:36).
    * Asked for each time the card has been written: its words are given their room first, which its height goes by.
    */
   function lockSheetHeight() {
     giveWordsRoom(pop);
     if (window.innerWidth > 700) { free(); return; }
-    const v = view(), noTime = still();
-    const surfKey = `${v.sig}|${v.set || 0}|${noTime ? 1 : 0}|${window.innerWidth}x${window.innerHeight}`;
-    const key = `${surfKey}|${v.a.generic ? 1 : 0}|${v.n}|${v.m}|${v.pat}|${!!v.off}|${!!v.wait}`;
+    const v = view(), keyOf = (tab) => [tab, !!v.off, !!v.wait, ...GOES_BY[tab](v)].join(), keys = tabs().map(keyOf);
+    const surfKey = `${v.sig}|${v.set || 0}|${keys.length}|${window.innerWidth}x${window.innerHeight}`;
+    const key = [surfKey, ...keys].join('|');
     if (key === sheetKey && pop.style.minHeight) return;
     const prev = surfKey === sheetSurfKey ? parseFloat(pop.style.minHeight) || 0 : 0;
+    if (surfKey !== sheetSurfKey) heights.clear();
     pop.style.minHeight = '';
-    let tall = pop.getBoundingClientRect().height;
-    const more = noTime ? 0 : tallerWith(pop.querySelector('#tc-panel'), otherTab());
-    if (more > 0) tall += more;
+    const panel = pop.querySelector('#tc-panel'), own = panel.getBoundingClientRect().height;
+    // (Coupled is never told from the card itself: a row gets a chip more there by a press under Color or Time, and the sheet went up under the finger for it, 21 px on 333)
+    if (front() !== 'coupled') heights.set(keyOf(front()), own);
+    const unknown = tabs().filter((tab) => !heights.has(keyOf(tab)));
+    heightsIn(panel, unknown.map(html)).forEach((h, i) => heights.set(keyOf(unknown[i]), h));
+    let tall = pop.getBoundingClientRect().height + Math.max(own, ...keys.map((k) => heights.get(k))) - own;
     const maxH = parseFloat(getComputedStyle(pop).maxHeight);
     if (Number.isFinite(maxH) && maxH > 0) tall = Math.min(tall, maxH);
     if (prev > tall) tall = prev;

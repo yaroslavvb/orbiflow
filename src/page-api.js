@@ -119,9 +119,9 @@ const timeColorApi = ({ page, parts: { fluid, timeColor: { tcDialog, tcOverlay, 
   // (where the generator that is drawn over the picture carries points of the picture's canvas, in css pixels:
   // tools/tc-period.mjs measures the film's symmetry with it. tc-over.js)
   tcCarry: (pts, reach) => tcOverlay.carry(pts, reach),
-  // (the card itself: `tcCard('time')`, `tcCard('color')` open it at that tab, `tcCard(false)` closes it)
+  // (the card itself: `tcCard('time')`, `tcCard('color')`, `tcCard('coupled')` open it at that tab, `tcCard(false)` closes it)
   tcCard: (tab) => {
-    if (tab === false) tcDialog.close(false); else if (tab !== undefined) tcDialog.open(tab === 'color' ? 'color' : 'time');
+    if (tab === false) tcDialog.close(false); else if (tab !== undefined) tcDialog.open(tab === 'color' || tab === 'coupled' ? tab : 'time');
     return tcDialog.state();
   },
 });
