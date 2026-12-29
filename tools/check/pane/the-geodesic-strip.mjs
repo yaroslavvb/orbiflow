@@ -55,7 +55,7 @@ section(`${NOTE}: it is in the list under the picture, in the round of the key a
 
 // (each of the four, on his laptop and his iPad, where the strip lies, and on his phone in full screen, where it stands. A hand's step moves every place as far, so from frame to frame nothing changes but the place: what a frame has beyond that
 // is the painter's own, a copy that comes or goes, a line that jumps)
-for (const [device, sigs] of [['laptop', ['ff']], ['ipad-chrome', ['fx', '22f']], ['pixel-10', ['f*', 'ff']]]) section(`${NOTE}, ${sigs.join(' and ')} on the ${device}: every print is drawn on it from side to side; a hand moves the whole picture with it, along the line and up and down the ends, and nothing else changes as it goes, stops and lets go; and by the length of its line the picture is itself again`, async () => {
+for (const [device, sigs] of [['laptop', ['ff']], ['ipad-chrome', ['fx']], ['ipad-chrome', ['22f']], ['pixel-10', ['f*']], ['pixel-10', ['ff']]]) section(`${NOTE}, ${sigs.join(' and ')} on the ${device}: every print is drawn on it from side to side; a hand moves the whole picture with it, along the line and up and down the ends, and nothing else changes as it goes, stops and lets go; and by the length of its line the picture is itself again`, async () => {
   const err0 = errors.length, rows = [], told = [];
   for (const sig of sigs) {
     const { ctx, page } = await stepped(`k=${sig}&chart=geodesic&print=chain&marks=1&dec=0`, device), prints = await page.evaluate(async (full) => { if (full) { window.orbiflow.setFull(true); await window.__step.frames(30); } return window.orbiflow.state().prints; }, device === 'pixel-10');
@@ -111,7 +111,7 @@ for (const [device, sigs] of [['laptop', ['ff']], ['ipad-chrome', ['fx', '22f']]
   ok(rows.length === 0 && told.length >= sigs.length * 14, `every print on ${sigs.join(' and ')}${device === 'pixel-10' ? ', on a phone in full screen, where the strip stands upright' : ` on the ${device}`}: the pattern is there from side to side; under a finger along the line, off it and aslant no cell of 8 px changes its light by more than 4% beyond the slide, and by 1.5% where the hand stops and lets go; by the length of its line it is itself again; and a pinch grows it and nothing else`,
     rows.length ? `${rows.length}: ${rows.slice(0, 9).join('; ')}` : `(${told.length} pictures; beyond a slide ${most((r) => Math.max(r.along.go.max, r.aside.go.max, r.aslant.go.max))}; after a stop ${most((r) => Math.max(r.along.stop.max, r.aside.stop.max, r.aslant.stop.max))}; by the whole length ${most((r) => r.whole.max)}; in a pinch ${most((r) => r.zoom.max)})`);
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
-}, 40);
+}, 30);
 
 section(`${NOTE}: a hand on it, its address, Centre, another view and back, and Play`, async () => {
   const err0 = errors.length, rows = [], told = [];
