@@ -199,7 +199,7 @@ export function createPlayView({ deps, state, getTcBase = () => ({}) }) {
 
   /**
    * A way that the path names or aims at goes by the print's period (play-legs.js): at 1 from one place to the next one like it, whatever the zoom (his notes of 16, 17 and 27 Dec 2026). One that has no next place: a named one its generator
-   * in TC_PERIOD, an angle by the pixels, as the page's own line does.
+   * in TC_PERIOD, an angle by the pixels, as the page's own line does, but on a ball no slower than the period has it (leastOf): zoomed in it goes as many pixels a second as it does at 1.
    */
   const goSpeed = (line = null) => {
     const m = deps.page.view.m, ref = line || goingSlide(state), { dir } = state.path;
@@ -208,8 +208,9 @@ export function createPlayView({ deps, state, getTcBase = () => ({}) }) {
       if (own > 0) return rateNow() * own * shareDeep(ref);
       if (typeof dir === 'string' && genLen > 0 && Number.isFinite(genLen)) return ((rateNow() * genLen) / TC_PERIOD) * shareDeep(ref);
     }
-    const pxPer = playPxPerUnit(m, ref);
-    return pxPer > 0 ? (rateNow() * PLAY.PX_PER_SEC) / pxPer : rateNow() * PLAY.V * (inRing() ? ringKappaNow() * PLAY.RING : 1) * chartPace(m);
+    const pxPer = playPxPerUnit(m, ref), byPixels = pxPer > 0 ? (rateNow() * PLAY.PX_PER_SEC) / pxPer : rateNow() * PLAY.V * (inRing() ? ringKappaNow() * PLAY.RING : 1) * chartPace(m);
+    const least = dir !== null && ref ? legs.leastOf(ref) : 0;
+    return least > 0 ? Math.max(byPixels, (rateNow() * least) / Math.max(1, deps.getDisc()?.paintView?.()?.zoom || 1)) : byPixels;
   };
 
   /** The pace of the slide q in a frame of `dt` ms. free: no hand is at the picture, and the slide is on its line. */
