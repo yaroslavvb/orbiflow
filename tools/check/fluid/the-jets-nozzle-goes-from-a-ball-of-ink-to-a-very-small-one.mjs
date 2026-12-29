@@ -28,6 +28,12 @@ section('The Jets\' nozzle goes from a large ball of ink to a very small one: th
     await page.evaluate(() => window.__step.frames(240)); r.small = await look(page);
     await page.evaluate(async () => { window.orbiflow.fluid.nozzle(1); await window.__step.frames(480); }); r.ball = await look(page);
     await page.evaluate(async () => { window.orbiflow.fluid.nozzle(0.2); await window.__step.frames(480); }); r.again = await look(page);
+    // (a page that is stopped, told of balls: it is grown on for a moment, and ends at the moment at which it stood)
+    if (name === '2222') r.stopped = await page.evaluate(async () => {
+      const o = window.orbiflow, S = window.__step, lit = () => { const { data } = o.shot(); let on = 0; for (let i = 0; i < data.length; i += 4) on += Math.max(data[i], data[i + 1], data[i + 2]) > 70; return on / data.length; };
+      o.setPrintPaused(true); await S.frames(10); const was = lit(), at = o.jetsTurn().clock;
+      o.fluid.nozzle(1); await S.frames(90); return { times: lit() / was, off: Math.abs(o.jetsTurn().clock - at) };
+    });
     r.film = await page.evaluate(() => { const t = window.orbiflow.jetsTurn(); return !!t?.ready && t.shown >= 1; });
     await ctx.close(); return r;
   }));
@@ -35,6 +41,7 @@ section('The Jets\' nozzle goes from a large ball of ink to a very small one: th
   ok(rows.every((r) => r.small.lit > 0.004 && r.small.lit < 0.7 * r.ball.lit), 'at 0.2 far less of the picture is inked than at 1', rows.map(say).join(' | '));
   ok(rows.every((r) => r.small.peak > 0.6 * r.ball.peak), 'and what is inked is bright', rows.map(say).join(' | '));
   ok(rows.every((r) => Math.abs(r.again.lit / r.small.lit - 1) < 0.35 && Math.abs(r.again.peak / r.small.peak - 1) < 0.25), 'a page that is told of balls and of the small nozzle again while it runs has the picture of that one', rows.map(say).join(' | '));
+  ok(rows[0].stopped.times > 1.5 && rows[0].stopped.off < 0.02, 'a page that is stopped has balls too once it is told, and stands at the same moment', `${rows[0].stopped.times.toFixed(1)} times as much ink, the clock ${rows[0].stopped.off.toFixed(3)} s off`);
   ok(rows.at(-1).film && !rows[0].film, 'the last of the views has its film', String(rows.at(-1).film));
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 60);

@@ -135,12 +135,18 @@ export function createFluidSettings({ deps, loop, ask, strokeRound, fluidGL, dev
     return loop.jetsViscosity;
   }
 
-  /** Set how large the Jets' nozzles are (nozzle.js). The flow goes on as it was, and the ink of the new size comes with the next step. */
+  /**
+   * Set how large the Jets' nozzles are (nozzle.js). The flow goes on as it was, and the ink of the new size comes with the next step. A print that is stopped takes none: it is grown on for a moment, and ends at the one at which it
+   * stood (fluid-step.js, beginStopped). Where time runs backwards the ink is laid in each picture anyway, at the size of now.
+   */
   function setNozzle(v) {
     const next = nozzleOf(v);
     if (next === loop.jetsNozzle && JET_TUNE.ink === next) return next;
     loop.jetsNozzle = JET_TUNE.ink = next;
-    if (deps.getPrintKind() === 'jets') { loop.fluidNeedsRender = true; reqFrame('jets-nozzle'); }
+    if (deps.getPrintKind() !== 'jets') return next;
+    if (deps.isPrintPaused?.() && !turnWanted()) loop.needsSeed = true;
+    loop.fluidNeedsRender = true;
+    reqFrame('jets-nozzle');
     return next;
   }
 

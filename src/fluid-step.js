@@ -46,8 +46,8 @@ export function createFluidStep({ loop, ask, settings, solve, feed, fluidGL, req
   const goBack = (steps) => { loop.jetClock = Math.max(0, loop.jetClock - steps / SEED_RATE); };
   function beginStopped() {
     loop.needsSeed = false;
+    goBack(SEED_STEPS - loop.seedRemaining);   // (for the steps that were still to come the clock has gone back already: under a slider one follows another)
     loop.seedRemaining = SEED_STEPS;
-    goBack(SEED_STEPS);
     solve.follow();
   }
   function growStopped(solving, solveSteps, stepOpts) {

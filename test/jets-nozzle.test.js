@@ -8,6 +8,7 @@
 // Held here: at the page's own size nothing is another; at any other the jets' ink alone is laid so, by every program there is for it, each run by its own text with the numbers that
 // the engine handed it; and a stream has the same ink in it at any size. What a zoom window makes of it is in stream-ink.test.js too, and the film of time that runs backwards in
 // fluid-walk.test.js.
+import { createFluidStep } from '../src/fluid-step.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel, parseSignature } from '../src/model.js';
@@ -345,4 +346,22 @@ test('a tile names a narrow nozzle wherever the fluid brings its ink in a step: 
     }
     assert.ok(named > 0 && left > 0 && most > 0.4, `${name} at ${size}: ${named} tiles name it, ${left} do not, ${most.toFixed(2)} of its ink at the most`);
   }
+});
+
+test('a print that is stopped is grown on for a moment at each new size, and ends at the moment at which it stood', () => {
+  const loop = { needsSeed: false, seedRemaining: 0, jetClock: 20, brushPending: false, fluidNeedsRender: false }, none = () => {}, no = () => false, yes = () => true; let steps = 0;
+  const { run } = createFluidStep({
+    loop, reqFrame: none, ensureFluidDomain: none, sideAt: none, isPrintPaused: yes, settings: { checkFeedback: none },
+    ask: { isJetsOn: yes, isWaves: no, isClocksOverlay: no, engineLive: yes, turnWanted: no }, feed: { run(dt) { loop.jetClock += dt; } },
+    solve: { follow: none, canBegin: no, left: () => 0, flowOnly: no, drive: none, told: none, took: none, frameSteps: () => 0 },
+    fluidGL: { isShadersReady: yes, isFarAwaited: no, setHoldClock: none, step: () => { steps++; return true; } },
+  });
+  // (under a slider a change comes in every picture, long before the one before it is through)
+  for (let k = 0; k < 9; k++) { loop.needsSeed = true; run(1 / 60, {}); }
+  const under = steps;
+  for (let k = 0; k < 400 && loop.seedRemaining > 0; k++) run(1 / 60, {});
+  assert.ok(under >= 9 && steps - under >= 70 && steps - under <= 72, `${under} steps under the slider and ${steps - under} after it`);
+  assert.ok(Math.abs(loop.jetClock - 20) < 1e-9, `the clock ends at ${loop.jetClock}`);
+  run(1 / 60, {});
+  assert.equal(steps - under <= 72 && loop.jetClock.toFixed(6), '20.000000', 'and then it stands');
 });
