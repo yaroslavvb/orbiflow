@@ -17,6 +17,12 @@
  "set": [
   {
    "at": "2026-12-29",
+   "build": "3abf3f1",
+   "views": 1,
+   "why": "under its window of finer ink a ball takes a step in every picture on a phone too, as it does on a desk: at level 1, where the Pixel 10 begins, it took every second one, and the picture stood and leapt beside the window. The step has a pass less than it had, so the pixels are as many as before (2.9 million a frame at rest), and the passes 23 for 18"
+  },
+  {
+   "at": "2026-12-29",
    "build": "5151ccd",
    "views": 6,
    "why": "where time runs backwards both inks are found by a walk from one film: the list of the mouths is written to the card at every step (15 kB a frame), a zoom gives the shown picture another size in steps (38 MB on a laptop), and a phone makes the program of the finer window when the zoom comes to where the film is soft, and no longer as the page opens"
@@ -492,7 +498,7 @@
   "phone far/*532/20/chain": {"opens":["",0,0,0,0,0,12400000,0,43,126000000,0,0,0],"rest":["sphere-gl",0,0,0,0,0,0,0,0,0,7.75,0,0],"drag":["sphere-gl on .chain-gl",4.75,6120000,150000,108,271,327,0.125,0,0,136000,8,24],"zoom":["sphere-gl on .chain-gl",4.5,3710000,97500,78,2780,387000,0.208,0,10600000,296000,48,24],"play":["sphere-gl on .chain-gl",2,492000,30,50.2,0,180,0.0833,0,0,70900,8,24]},
   "phone far/*532/20/clocks": {"opens":["",0,0,0,0,0,121000,0,14,31700000,0,0,0],"rest":["2d on #clocks",0,2130000,0,0,12300,0,0,0,0,182000,0,0],"drag":["2d-blur, 2d from 8, 2d-blur from 8 on .clocks-gl",2.92,5500000,8.38,58.7,31000,2720000,0.0833,0,65200000,610000,60,24],"zoom":["2d, 2d-blur from 7.72 on .clocks-gl",2.04,4630000,5.38,42.8,21300,1770000,0.0833,0,42500000,455000,96,24],"play":["2d-blur on a canvas that nobody sees",2.13,4980000,6,46.8,11100,2840000,0.0417,0,68100000,245000,6,24]},
   "phone far/*532/20/draw": {"opens":["",0,0,0,0,0,128000,0,16,31200000,0,0,0],"rest":["2d on #drawing",0,1420000,0,1,7720,0,0,0,0,456000,0,0],"drag":["2d-blur, 2d from 8, 2d-blur from 8 on .clocks-gl",19,4390000,2160,273,6950,2730000,0.0833,0,180000,1040000,60,24],"zoom":["2d, 2d-blur from 7.72 on .clocks-gl",13.7,3550000,6830,195,9400,1800000,0.0833,0,573000,836000,96,24],"play":["2d-blur on .clocks-gl",23.1,4380000,60900,318,1880,2660000,0.0417,0,5110000,828000,6,24]},
-  "phone far/*532/20/jets": {"opens":["",0,0,0,0,0,424000,0,46,37000000,0,0,0],"rest":["2d on .fluid-gl",18.2,2920000,81.6,405,1,4100,0,0,0,20900,0,24],"drag":["2d on .fluid-gl",18,2300000,81,356,1,4110,0.125,0,0,50800,15,24],"zoom":["2d on .fluid-gl",21,2510000,90,411,284,4010,0.0833,0,0,58200,24,24],"play":["2d on .fluid-gl",23.6,1920000,97.8,433,0,3290,0.167,0,0,21900,4,24]},
+  "phone far/*532/20/jets": {"opens":["",0,0,0,0,0,426000,0,46,37000000,0,0,0],"rest":["2d on .fluid-gl",23.2,2900000,96.6,469,1,4100,0,0,0,23100,0,24],"drag":["2d on .fluid-gl",17,2230000,78,345,1,4110,0.125,0,0,52500,15,24],"zoom":["2d on .fluid-gl",21.9,2420000,92.8,425,283,4010,0.0833,0,0,60500,24,24],"play":["2d on .fluid-gl",21.6,1790000,91.8,409,0,3290,0.167,0,0,23900,4,24]},
   "phone far/*532/20/pebbles": {"opens":["",0,0,0,0,0,11500000,0,43,125000000,0,0,0],"rest":["sphere-gl",0,0,0,0,0,0,0,0,0,7.75,0,0],"drag":["sphere-gl on .chain-gl",5,6560000,128000,108,271,327,0.0833,0,0,48500,8,24],"zoom":["sphere-gl on .chain-gl",5.21,3710000,83200,80,2780,387000,0.208,0,10600000,205000,48,24],"play":["sphere-gl on .chain-gl",2.33,492000,30,51.2,0,180,0.0833,0,0,24800,8,24]},
   "phone far/*532/20/quotient": {"opens":["",0,0,0,0,0,13300000,0,43,127000000,0,0,0],"rest":["sphere-gl",0,0,0,0,0,0,0,0,0,7.75,0,0],"drag":["sphere-gl on .chain-gl",5,7350000,174000,108,271,327,0.0833,0,0,48200,8,24],"zoom":["sphere-gl on .chain-gl",5.21,4120000,113000,80,2780,387000,0.208,0,10600000,205000,48,24],"play":["sphere-gl on .chain-gl",2.33,492000,30,51.2,0,180,0.0833,0,0,24600,8,24]},
   "phone far/*532/20/scrolls": {"opens":["",0,0,0,0,0,123000,0,43,32700000,0,0,0],"rest":["2d on .chain-gl",0.708,0.708,2.13,39,0,114,0,0,4590,341,0,0],"drag":["2d-blur, 2d from 8, 2d-blur from 8 on .clocks-gl",2.92,5500000,8.38,58.7,30600,2720000,0.0833,0,65200000,574000,60,24],"zoom":["2d, 2d-blur from 7.72 on .clocks-gl",2.04,4100000,5.38,42.8,23800,1770000,0.0833,0,42500000,461000,96,24],"play":["2d-blur on a canvas that nobody sees",2.13,4980000,6,46.8,13800,2840000,0.0417,0,68100000,259000,6,24]},
