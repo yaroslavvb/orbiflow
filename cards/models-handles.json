@@ -258,6 +258,15 @@
         { "t": "S. Hyde and G. Schröder-Turk, Alan Hugh Schoen (Physics Today, 2024)", "u": "https://physicstoday.aip.org/obituaries/alan-hugh-schoen" },
         { "t": "The Gyroid (EPINET, Canberra)", "u": "https://epinet.anu.edu.au/page/epinet2_mathematics_g_surface" }
       ]
+    },
+    "petersen": {
+      "y": 1898,
+      "who": ["petersen", "bavard"],
+      "text": "Julius Petersen’s network has ten corners and fifteen lines. Laid like this it leaves one piece: a disc with thirty sides, joined in pairs. As a regular hyperbolic thirty-gon with 120° corners it holds the largest circle that a closed hyperbolic surface with three handles has room for, shows Christophe Bavard in 1996.",
+      "sources": [
+        { "t": "C. Bavard, Disques extrémaux et surfaces modulaires (1996)", "u": "https://www.numdam.org/item/AFST_1996_6_5_2_191_0/" },
+        { "t": "A. Brouwer, Petersen graph", "u": "https://aeb.win.tue.nl/graphs/Petersen.html" }
+      ]
     }
   },
   "people": {
@@ -297,6 +306,7 @@
     "schoen-a": { "name": "Alan Schoen", "born": 1924, "died": 2023, "tag": "physicist, NASA and Carbondale, Illinois" },
     "nitsche": { "name": "Johannes Nitsche", "born": 1925, "died": 2006, "tag": "analyst of minimal surfaces, Minnesota" },
     "grosse-brauckmann": { "name": "Karsten Große-Brauckmann", "born": null, "died": null, "tag": "geometer, Germany" },
-    "wohlgemuth": { "name": "Meinhard Wohlgemuth", "born": null, "died": null, "tag": "geometer, Germany" }
+    "wohlgemuth": { "name": "Meinhard Wohlgemuth", "born": null, "died": null, "tag": "geometer, Germany" },
+    "bavard": { "name": "Christophe Bavard", "born": null, "died": null, "tag": "geometer, Bordeaux" }
   }
 }

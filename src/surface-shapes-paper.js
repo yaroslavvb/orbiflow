@@ -17,18 +17,24 @@ const TAU = 2 * PI, NO_SEAMS = () => [];
 
 // The kaleidocycle (Paul Schatz turned such a ring through itself in 1929; Doris Schattschneider and Wallace Walker, M. C. Escher
 // Kaleidocycles, 1977): six tetrahedra in a ring, each hinged to the next along an edge. Its paper has twelve corners, with six faces
-// and 360 degrees round each: a flat torus. s says how far it is turned: 0 half way, and at ln 2 / 2 and its negative the hole closes.
-// With hinges 2 / sqrt 3 long, 1 apart and each at right angles to the next, the threefold symmetry leaves one pose for every s.
-function kaleidocycle(s) {
-  const d = sqrt(2 / 3), even = d * exp(s), odd = d * exp(-s), w = sqrt(5 / 3 - even * even - odd * odd), out = [];
-  const hinge = (i) => {
+// and 360 degrees round each: a flat torus. TURNED says how far it is turned: 0 half way, and at ln 2 / 2 and its negative the hole closes.
+// With hinges 2 / sqrt 3 long, 1 apart and each at right angles to the next, the threefold symmetry leaves one pose for every such number.
+// (The pose is worked out here, not taken from a book: the hinges' middles lie `even` and `odd` from the axis by turns, and even times odd is 2 / 3.)
+const TURNED = 0.06;
+function hinges() {
+  const d = sqrt(2 / 3), even = d * exp(TURNED), odd = d * exp(-TURNED), w = sqrt(5 / 3 - even * even - odd * odd);
+  return [0, 1, 2, 3, 4, 5].map((i) => {
     const o = i % 2, r = o ? odd : even, lean = o ? atan2(even / 2 - odd, w) : atan2(even - odd / 2, w), a = (i * PI) / 3;
     return [-1, 1].map((e) => { const t = e / sqrt(3), x = r + t * cos(lean); return [x * cos(a), x * sin(a), (o ? w : -w) / 2 + t * sin(lean)]; });
-  };
+  });
+}
+function kaleidocycle() {
+  const H = hinges(), out = [];
   for (let i = 0; i < 6; i++) {
-    const A = hinge(i), B = hinge((i + 1) % 6), m = mul(add(add(A[0], A[1]), add(B[0], B[1])), 1 / 4);
+    const A = H[i], B = H[(i + 1) % 6], m = mul(add(add(A[0], A[1]), add(B[0], B[1])), 1 / 4);
     // (along a hinge the paper has two edges in one place, one on either side, and solidMesh would find four faces at one edge there. So the hinge is
-    // cut in two, on the one side a little before its middle and on the other a little after it: then each piece has its own two faces)
+    // cut in two, on the one side a little before its middle and on the other a little after it: then each piece has its own two faces. At the cuts the mesh
+    // folds over and passes through itself, out of sight inside the hinge: without NO_SEAMS there would be red ticks on it)
     for (const [E, O] of [[A, B], [B, A]]) for (const e of [0, 1]) {
       const ring = [E[0], mix(E[0], E[1], 0.4 + 0.2 * e), E[1], O[e]];
       out.push(dot(cross(sub(E[1], E[0]), sub(O[e], E[0])), sub(E[0], m)) > 0 ? ring : ring.reverse());
@@ -36,13 +42,16 @@ function kaleidocycle(s) {
   }
   return out;
 }
+/** The six hinges as lines. On top of a hinge two faces meet at 157 degrees and in nearly one tone: without a line two tetrahedra would look like one plate. */
+const hinged = () => hinges().map(([p, q]) => ({ closed: false, points: [mix(p, q, 0.05), mix(p, q, 0.95)] }));
 
 // The Tetra Pak (Erik Wallenberg, 1944): a tube of paper pressed shut at both ends, the second time crosswise. The paper is flat across
-// a pressed end but for the end's two corners, where half a turn is left: 2222, with the tube's girth and length free. Here the tube is as long
-// between its ends as it is wide when it is pressed. The ends are drawn as the thin double strip that they are, `thin` for half its thickness.
-const PACK = { seal: 0.085, thin: 0.01, high: sqrt(3) / 2 };
-function carton({ seal, thin, high } = PACK) {
-  const low = (z) => [[-0.5, -thin, z], [0.5, -thin, z], [0.5, thin, z], [-0.5, thin, z]], top = (z) => [[-thin, -0.5, z], [thin, -0.5, z], [thin, 0.5, z], [-thin, 0.5, z]];
+// a pressed end but for the end's two corners, where half a turn is left: 2222, with the tube's girth and length free. The patent (Ruben
+// Rausing, US 2,741,079, applied for in 1945) asks for "approximately regular tetrahedrons", and so the ends, 1 wide, are 1 / sqrt 2 apart here.
+// They are drawn as the thin double strip that they are, `thin` for half its thickness.
+const PACK = { seal: 0.085, thin: 0.01, high: 1 / SQRT2 };
+function carton() {
+  const { seal, thin, high } = PACK, low = (z) => [[-0.5, -thin, z], [0.5, -thin, z], [0.5, thin, z], [-0.5, thin, z]], top = (z) => [[-thin, -0.5, z], [thin, -0.5, z], [thin, 0.5, z], [-thin, 0.5, z]];
   const rings = [low(-seal), low(0), top(high), top(high + seal)], out = [rings[0].slice().reverse(), rings[3]];
   for (let i = 0; i < 3; i++) for (let k = 0; k < 4; k++) { const A = rings[i], B = rings[i + 1], j = (k + 1) % 4; out.push([A[k], A[j], B[j], B[k]]); }
   return out;
@@ -84,16 +93,18 @@ function teaBag() {
   for (let k = 0; k < 4; k++) side.forEach((p, i) => out.push([p, side[(i + 1) % 4], [TIP, 0, 0]].map((q) => quarters(k, q))));
   return out;
 }
-const sealed = () => [0, 1, 2, 3].map((k) => ({ closed: false, points: [[TIP - 0.05, 0.05 * tan(PI / 8), 0], [BAG, BAG, 0], [0.05 * tan(PI / 8), TIP - 0.05, 0]].map((p) => quarters(k, p)) }));
+const sealed = () => { const x = TIP - 0.05, y = (0.05 * BAG) / (TIP - BAG); return [0, 1, 2, 3].map((k) => ({ closed: false, points: [[x, y, 0], [BAG, BAG, 0], [y, x, 0]].map((p) => quarters(k, p)) })); };
 
-// The recycling symbol (Gary Anderson, for the first Earth Day, 1970): a strip of paper, 1 wide, folded over twice and under once and joined, a Möbius band.
-// It lies in three layers, h apart, flat but for the folds: there it goes round half a cylinder whose axis is at 60 degrees to the strip, and leaves in the
-// direction turned by 120. long: how much of a side is straight. (As short as it can be it is a triangle, and no paper band is shorter: Richard Schwartz, 2023.)
-function chasingBand({ long = 3, h = 0.3 } = {}) {
-  const Q = sqrt(3), rad = [h / 2, h / 2, h], up = [1, 1, -1], way = [-1, 0, 1].map((i) => [cos((TAU * i) / 3), sin((TAU * i) / 3), 0]), charts = [];
+// The recycling symbol (Gary Anderson, for the first Earth Day, 1970): a strip of paper, 1 wide, folded over, over and under as its arrows run, and joined: a
+// Möbius band. The arrows run clockwise, up on the left, so that the side along the bottom lies in front at both its ends; folded the other way it is the symbol's
+// mirror image. It lies in three layers, h apart, flat but for the folds: there it goes round half a cylinder whose axis is at 60 degrees to the strip, and leaves in
+// the direction turned by 120. long: how much of a side would be straight if the folds were sharp; a round one lengthens the side across from it by pi r / sqrt 3.
+// (As short as it can be the band is a triangle, and no paper band is shorter: Richard Schwartz, 2023.)
+function chasingBand() {
+  const long = 3, h = 0.3, Q = sqrt(3), rad = [h / 2, h / 2, h], up = [1, 1, -1], way = [1, -1, -3].map((i) => [cos((PI * i) / 3), sin((PI * i) / 3), 0]), charts = [];
   let from = [0, 0, 0], side = 1;                                             // (side: which way the strip's width runs. It turns over at each fold)
   for (let i = 0; i < 3; i++) {
-    const o = from, s = side, d = way[i], wide = [-d[1] * s, d[0] * s, 0], axis = add(d, way[(i + 1) % 3]), out = norm(sub(d, mul(axis, dot(d, axis)))), r = rad[i], z = up[i], l = long + (PI * rad[(i + 1) % 3]) / Q;
+    const o = from, s = side, d = way[i], wide = [d[1] * s, -d[0] * s, 0], axis = add(d, way[(i + 1) % 3]), out = norm(sub(d, mul(axis, dot(d, axis)))), r = rad[i], z = up[i], l = long + (PI * rad[(i + 1) % 3]) / Q;
     const flat = (t, y) => add(o, add(mul(d, (-s * y) / Q + t * (l + (2 * s * y) / Q)), mul(wide, y)));
     const fold = (t, y) => add(add(flat(1, y), mul(axis, (t * PI * r) / Q)), add(mul(out, r * sin(PI * t)), [0, 0, z * r * (1 - cos(PI * t))]));
     charts.push({ name: 'side', f: flat, u: [0, 1], v: [-0.5, 0.5], n: [16, 10] }, { name: 'fold', f: fold, u: [0, 1], v: [-0.5, 0.5], n: [20, 10] });
@@ -102,7 +113,8 @@ function chasingBand({ long = 3, h = 0.3 } = {}) {
   return charts;
 }
 
-// Paper cones (Vi Hart, OrbiFold and cut, Bridges 2013, makes them of wallpaper: roll it up until equal points lie on each other). A regular polygon
+// Paper cones (Linda Green, Orbifolds, notes for Math 53 at Chapel Hill: roll a wallpaper up at its turning points until equal points lie on each other, and it
+// may look "like a cone with a corner"; Vi Hart, OrbiFold and Cut, Bridges 2013, curls paper so for the turns about one point). A regular polygon
 // is rolled up round its own middle, `times` over, until it lies on itself. The middle is the tip; its edge is the rim, a mirror, with the corners that
 // are left: a square four times round has one of 90 degrees (4∗2), a triangle three times round one of 60 (3∗3), a square twice round two of 90 (2∗22). This last
 // is how a square of filter paper, folded in four and opened, stands in a funnel.
@@ -129,7 +141,7 @@ const straight = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => norm(mix(a
 /** A line of points taken again, in n steps: even ones where it is straight, and closer together where it bends. */
 function even(P, n) {
   const at = [0], way = (i) => norm(sub(P[i], P[i - 1]));
-  for (let i = 1; i < P.length; i++) at.push(at[i - 1] + len(sub(P[i], P[i - 1])) + (i > 1 ? 0.15 * len(sub(way(i), way(i - 1))) : 0));
+  for (let i = 1; i < P.length; i++) at.push(at[i - 1] + len(sub(P[i], P[i - 1])) + (i > 1 ? 0.25 * len(sub(way(i), way(i - 1))) : 0));
   let q = 0;
   return Array.from({ length: n + 1 }, (_, i) => { const s = (at[P.length - 1] * i) / n; while (q < P.length - 2 && at[q + 1] < s) q++; return norm(mix(P[q], P[q + 1], (s - at[q]) / (at[q + 1] - at[q]))); });
 }
@@ -150,9 +162,10 @@ const TETRA = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]].map(norm), CUBE
  * Either side of a seam is a strip of rows at fixed distances from it, so that the groove is even wherever the seam goes. The rest is a round mesh, cut off just short of the strips and joined to them.
  */
 function grooved(seams, { wide, deep }, k) {
-  const pos = [], nrm = [], tri = [], weld = [], J = round(8 * k), W = J + 1, REACH = wide + 0.02;
+  const pos = [], nrm = [], tri = [], weld = [], J = round(6 * k), W = J + 1, REACH = wide + 0.02;
   const put = (x, y, z, r, a, b, c) => { pos.push(r * x, r * y, r * z); nrm.push(a, b, c); return weld.push(weld.length) - 1; };
-  const rows = Array.from({ length: W }, (_, j) => { const a = (PI * j) / 2 / J, d = wide * (1 - cos(a)), u = wide * sin(a), v = deep * cos(a), h = hypot(u, v); return { c: cos(d), s: sin(d), r: 1 - deep * (1 - sin(a)), up: u / h, lean: v / h }; });
+  // (one step up the wall for what lies under the thread, and the rest of them for the shoulder: it is seen from the side where a groove crosses the ball's outline)
+  const rows = Array.from({ length: W }, (_, j) => { const a = j && (PI / 2) * (0.28 + (0.72 * (j - 1)) / (J - 1)), d = wide * (1 - cos(a)), u = wide * sin(a), v = deep * cos(a), h = hypot(u, v); return { c: cos(d), s: sin(d), r: 1 - deep * (1 - sin(a)), up: u / h, lean: v / h }; });
   // each seam twice, once each way: the panel to the left of it is its own
   const all = seams.flatMap((L) => [L, L.slice().reverse()]).map((L) => {
     const n = L.length - 1, loop = dot(L[0], L[n]) > 1 - 1e-12, way = L.map((p, i) => { const a = i ? L[i - 1] : loop ? L[n - 1] : p, b = i < n ? L[i + 1] : loop ? L[1] : p, t = sub(b, a); return norm(sub(t, mul(p, dot(t, p)))); });
@@ -206,7 +219,7 @@ function grooved(seams, { wide, deep }, k) {
     }
     if (!h.loop) for (let g = h.twin.next; g !== h; g = g.twin.next) weld[h.base] = min(weld[h.base], g.base);
   }
-  // the round mesh: an icosahedron, each face in four, four times over; what is left of it is what lies farther than REACH from every seam
+  // the round mesh: an icosahedron, each face in four, five times over (after four the ball's outline had corners on a large screen); what is left of it is what lies farther than REACH from every seam
   const G = (1 + sqrt(5)) / 2, U = [], over = [], S = Float64Array.from(seams.flat(2)), key = (a, b) => (a < b ? a * 1e5 + b : b * 1e5 + a), u = (v) => [U[3 * v], U[3 * v + 1], U[3 * v + 2]];
   const point = (x, y, z) => {
     const l = 1 / sqrt(x * x + y * y + z * z); let c = -1;
@@ -217,7 +230,7 @@ function grooved(seams, { wide, deep }, k) {
   for (const a of [1, -1]) for (const b of [G, -G]) { point(0, a, b); point(a, b, 0); point(b, 0, a); }
   let T = [];
   for (let a = 0; a < 12; a++) for (let b = a + 1; b < 12; b++) for (let c = b + 1; c < 12; c++) if (min(dot(u(a), u(b)), dot(u(b), u(c)), dot(u(c), u(a))) > 0.4) T.push(a, ...(dot(cross(u(a), u(b)), u(c)) > 0 ? [b, c] : [c, b]));
-  for (let r = 0; r < 4; r++) {
+  for (let r = 0; r < (k < 1 ? 4 : 5); r++) {
     const mid = new Map(), out = [], half = (a, b) => { const q = key(a, b); let v = mid.get(q); if (v === undefined) mid.set(q, v = point(U[3 * a] + U[3 * b], U[3 * a + 1] + U[3 * b + 1], U[3 * a + 2] + U[3 * b + 2])); return v; };
     for (let i = 0; i < T.length; i += 3) { const a = T[i], b = T[i + 1], c = T[i + 2], x = half(a, b), y = half(b, c), z = half(c, a); out.push(a, x, z, x, b, y, z, y, c, x, y, z); }
     T = out;
@@ -267,8 +280,9 @@ function soccerSeams() {
   return out;
 }
 
-// The volleyball: a cube blown up, each face cut into three strips 30 degrees wide, which run crosswise from one face to the next (Paul Bourke, Geometry of
-// sports balls). That spoils the cube's quarter turns and its slanting mirrors; three mirrors at right angles are left, and eight threefold points: 3∗2.
+// The volleyball: a cube blown up, each face cut into three strips, which run crosswise from one face to the next (Paul Bourke, Geometry of sports balls. He
+// cuts the flat face in thirds; here the cuts are at equal angles, so that all 18 strips are 30 degrees wide). That spoils the cube's quarter turns and its
+// slanting mirrors; three mirrors at right angles are left, and eight threefold points: 3∗2.
 function volleySeams() {
   const out = [], q = tan(PI / 12), at = [-1, -q, q, 1];
   for (let k = 0; k < 3; k++) for (const s of [1, -1]) {
@@ -281,28 +295,28 @@ function volleySeams() {
 
 // The tennis ball: the curve x = a cos t + b cos 3t, y = a sin t - b sin 3t, z = 2 sqrt(ab) sin 2t with a = 3b (Robert Ferréol, mathcurve.com: near to
 // the real one). It bends the other way four times, as every curve that halves the ball must at the least: Arnold's tennis ball theorem, 1994. 2∗2.
-const tennisSeams = () => [even(Array.from({ length: 721 }, (_, i) => { const t = (TAU * i) / 720; return [0.75 * cos(t) + 0.25 * cos(3 * t), 0.75 * sin(t) - 0.25 * sin(3 * t), sqrt(0.75) * sin(2 * t)]; }), 180)];
+const tennisSeams = () => [even(Array.from({ length: 721 }, (_, i) => { const t = (TAU * i) / 720; return [0.75 * cos(t) + 0.25 * cos(3 * t), 0.75 * sin(t) - 0.25 * sin(3 * t), sqrt(0.75) * sin(2 * t)]; }), 200)];
 
 // The balls of two World Cups: a tetrahedron (the Trionda, 2026) and a cube (the Brazuca, 2014), each edge a wave that a half turn about its middle carries to itself. The mirrors are
 // gone and the turns are left: 332 and 432. We found no drawing of the seams by their maker. The numbers are fitted to photographs, two of each ball (Wikimedia Commons), and miss the seams in them
 // by 0.01 to 0.02 of a radian in the mean. The Brazuca's then come to 3.37 m on a ball of 69 cm round, and Hong and Asai measured 3.32 (Scientific Reports 4, 5068, 2014).
-const triondaSeams = () => bent(TETRA, -1 / 3, 80, (t) => [acos(sqrt(1 / 3)) * t - 0.51 * sin(PI * t) - 0.108 * sin(TAU * t), -0.589 * sin(PI * t) + 0.163 * sin(TAU * t)]);
-const brazucaSeams = () => bent(CUBE, 1 / 3, 72, (t) => [acos(sqrt(2 / 3)) * t - 0.044 * sin(TAU * t), -0.516 * sin(PI * t) - 0.088 * sin(TAU * t)]);
+const triondaSeams = () => bent(TETRA, -1 / 3, 104, (t) => [acos(sqrt(1 / 3)) * t - 0.51 * sin(PI * t) - 0.108 * sin(TAU * t), -0.589 * sin(PI * t) + 0.163 * sin(TAU * t)]);
+const brazucaSeams = () => bent(CUBE, 1 / 3, 64, (t) => [acos(sqrt(2 / 3)) * t - 0.044 * sin(TAU * t), -0.516 * sin(PI * t) - 0.088 * sin(TAU * t)]);
 
 // ---------------------------------------------------------------------------------------------------------------
 
 export const PAPER = {
-  kaleidocycle: { id: 'kaleidocycle', closed: true, sides: 2, mesh: () => solidMesh(kaleidocycle(0.06), { round: 0.03 }), front: 1, eye: { az: 45, el: 60 }, seams: NO_SEAMS },
-  tetra_pak: { id: 'tetra_pak', closed: true, sides: 2, mesh: () => solidMesh(carton(), { round: 0.008 }), front: 1, eye: { az: -18, el: 38 }, seams: NO_SEAMS, lines: () => presses(2) },
+  kaleidocycle: { id: 'kaleidocycle', closed: true, sides: 2, mesh: () => solidMesh(kaleidocycle(), { round: 0.016 }), front: 1, eye: { az: 45, el: 68 }, seams: NO_SEAMS, lines: hinged },
+  tetra_pak: { id: 'tetra_pak', closed: true, sides: 2, mesh: () => solidMesh(carton(), { round: 0.008 }), front: 1, eye: { az: -25, el: 26 }, seams: NO_SEAMS, lines: () => presses(2) },
   tea_bag: { id: 'tea_bag', closed: true, sides: 2, mesh: () => solidMesh(teaBag(), { round: 0.014 }), front: 1, eye: { az: -14, el: 42 }, seams: NO_SEAMS, lines: sealed },
-  recycling_symbol: { id: 'recycling_symbol', closed: false, sides: 1, charts: () => chasingBand(), front: 1, eye: { az: 0, el: 60 } },
+  recycling_symbol: { id: 'recycling_symbol', closed: false, sides: 1, charts: chasingBand, front: 1, eye: { az: 0, el: 60 } },
   cone_442: { id: 'cone_442', closed: false, sides: 2, mesh: (k) => rolled(4, 4, k), front: 1, eye: { az: 55, el: 18 } },
   cone_333: { id: 'cone_333', closed: false, sides: 2, mesh: (k) => rolled(3, 3, k), front: 1, eye: { az: 40, el: 8 } },
   cone_2222: { id: 'cone_2222', closed: false, sides: 2, mesh: (k) => rolled(4, 2, k), front: 1, eye: { az: 105, el: 14 } },
   open_carton: { id: 'open_carton', closed: false, sides: 2, mesh: openCarton, front: 1, eye: { az: -30, el: 26 }, lines: () => presses(1) },
   soccer_ball: { id: 'soccer_ball', ...sewn(soccerSeams, { wide: 0.075, deep: 0.045 }), eye: { az: 24, el: 50 } },
   volleyball: { id: 'volleyball', ...sewn(volleySeams, { wide: 0.075, deep: 0.045 }), eye: { az: 30, el: 26 } },
-  tennis_ball: { id: 'tennis_ball', ...sewn(tennisSeams, { wide: 0.09, deep: 0.05 }), eye: { az: 10, el: 75 } },
+  tennis_ball: { id: 'tennis_ball', ...sewn(tennisSeams, { wide: 0.09, deep: 0.05 }), eye: { az: 24, el: 86 } },
   trionda: { id: 'trionda', ...sewn(triondaSeams, { wide: 0.075, deep: 0.045 }), eye: { az: -45, el: 35 } },
   brazuca: { id: 'brazuca', ...sewn(brazucaSeams, { wide: 0.06, deep: 0.04 }), eye: { az: 14, el: 16 } },
 };

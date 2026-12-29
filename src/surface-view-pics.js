@@ -63,10 +63,12 @@ function drawFigure(g, px, surface, inks) {
 }
 
 /** stage: its theme's inks are the pictures'; sigNow(): the signature on the page; surfaceKey(): its surface's key; recordOf(id): the page's own shape as the stage has it, '' its figure, where it is made (figureThumb), or null. maker: of the drawings. */
-export function createSurfacePics({ stage, isDark, sigNow, surfaceKey, maker, recordOf = () => null }) {
+export function createSurfacePics({ stage, sigNow, surfaceKey, maker, recordOf = () => null }) {
   const pics = new Map();
   let scratch = null;
   const inks = () => { const th = stage.theme || {}; return { front: th.front || [0.5, 0.79, 0.75], back: th.back || [0.93, 0.85, 0.63], mirror: mirrorCol(th), cord: cordCol(th) }; };
+  /** The inks as a name. (A picture was kept under 'dark' or 'light', the page's word. The page opens its first view before it gives the stage its colours: on a dark one the key's picture stood in the light inks, and for good.) */
+  const inkName = () => Object.values(inks()).flat().map((v) => v.toFixed(2)).join();
   const ratio = () => clamp((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 1, 3);
 
   /** A picture px pixels across as an address: that of the page's own shape (`id` '': its figure), or (bytes) one that has come from the worker. null where there is none. */
@@ -89,7 +91,7 @@ export function createSurfacePics({ stage, isDark, sigNow, surfaceKey, maker, re
    * (The page's own by the handles and the cross-caps that were typed: o× and ××× are one surface, and two figures.) cords: how its rims are drawn (surface-views.js). of: whose it is, the 'key', the 'board' or the 'card' (surface-maker.js, picture).
    */
   function paint(el, id, css, cords, of) {
-    const own = !id || !!movingShapes[id], record = own ? recordOf(id) : null, px = Math.round(css * ratio()), at = `${id}|${px}|${isDark() ? 'd' : 'l'}|${own ? `${surfaceKey()}|${sigNow()?.handles || 0}o${sigNow()?.cross || 0}x${record ? '|made' : ''}` : cords ? 'cords' : ''}`;
+    const own = !id || !!movingShapes[id], record = own ? recordOf(id) : null, px = Math.round(css * ratio()), at = `${id}|${px}|${inkName()}|${own ? `${surfaceKey()}|${sigNow()?.handles || 0}o${sigNow()?.cross || 0}x${record ? '|made' : ''}` : cords ? 'cords' : ''}`;
     // (it has it: what it waits for has been overtaken, and would be put over the right one)
     if (el.dataset.pic === at) { delete el.dataset.wants; return; }
     const show = () => { if (el.dataset.wants !== at) return; delete el.dataset.wants; el.style.backgroundImage = `url("${pics.get(at)}")`; el.dataset.pic = at; };
@@ -98,5 +100,5 @@ export function createSurfacePics({ stage, isDark, sigNow, surfaceKey, maker, re
     el.dataset.wants = at;
     if (pics.has(at)) show(); else if (own) keep(draw(id, px, record)); else maker.picture({ id, px, inks: inks(), cords, of }, (bytes) => keep(pics.get(at) || draw(id, px, null, bytes)));
   }
-  return { paint };
+  return { paint, inkName };
 }

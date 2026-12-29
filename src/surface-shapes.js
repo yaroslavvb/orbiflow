@@ -50,6 +50,9 @@ import { FILMS } from './surface-shapes-films.js';
 import { ENDS } from './surface-shapes-ends.js';
 import { TUNNELS } from './surface-shapes-tunnels.js';
 import { PERIODIC } from './surface-shapes-periodic.js';
+import { SHELF } from './surface-shapes-shelf.js';
+import { LAWSON } from './surface-shapes-lawson.js';
+import { BUILT } from './surface-shapes-built.js';
 
 const TAU = 2 * Math.PI, DEG = Math.PI / 180;
 /** 0 to 1 with no speed and no turn at either end (a strip's half twist begins and ends flat). */
@@ -280,4 +283,7 @@ export const SHAPES = {
   ...ENDS,       // minimal surfaces and horns that run on for ever
   ...TUNNELS,    // the same with tunnels
   ...PERIODIC,   // three that fill space
+  ...SHELF,      // given by an equation, as in the glass cases of the institutes
+  ...LAWSON,     // thickened graphs of the 3-sphere
+  ...BUILT,      // of stone, concrete and paper
 };

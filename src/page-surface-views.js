@@ -50,7 +50,7 @@ const BEAD_ROOM = 0.02;
 const homeOf = (m) => figureOf(m)?.home ?? m;
 
 export function createSurfaceViews(deps) {
-  const { key, board, stage, getModel, figureOnly, inSight = () => true, foremost = () => '', isDark, redraw, changed, asCut = (pose) => pose, worked = () => false, bare = () => false, closes = () => {}, swapped = () => {}, record = () => {}, closeOthers = () => {}, maker = createMaker({ onMade: (id, fine) => cameIn(id, fine) }) } = deps;
+  const { key, board, stage, getModel, figureOnly, inSight = () => true, foremost = () => '', redraw, changed, asCut = (pose) => pose, worked = () => false, bare = () => false, closes = () => {}, swapped = () => {}, record = () => {}, closeOthers = () => {}, maker = createMaker({ onMade: (id, fine) => cameIn(id, fine) }) } = deps;
   const chosen = new Map();                 // the drawing chosen for each surface (its key: surface-views.js); none: the figure
   const poses = new Map();
   let open = false, shown = '', shownCoat = '', selected = '', keyFor = '', boardFor = '', work = 0;
@@ -133,7 +133,7 @@ export function createSurfaceViews(deps) {
     } catch { making.of.set(id, null); }
     return false;
   }
-  const { paint } = createSurfacePics({ stage, isDark, sigNow, surfaceKey, recordOf, maker });
+  const { paint, inkName } = createSurfacePics({ stage, sigNow, surfaceKey, recordOf, maker });
 
   /** What is still to be drawn or worked out is done a piece at a time, after the press has been answered. */
   function later(jobs) {
@@ -147,7 +147,7 @@ export function createSurfaceViews(deps) {
     if (!key) return;
     const all = list();
     if (!all.length) { keyFor = ''; key.hidden = true; close(false); return; }
-    const id = now(), want = `${surfaceKey()}|${id}|${isDark() ? 'd' : 'l'}`;
+    const id = now(), want = `${surfaceKey()}|${id}|${inkName()}`;
     key.hidden = false;
     if (want === keyFor) { ownFace(id, want); return; }
     keyFor = want;
@@ -187,7 +187,7 @@ export function createSurfaceViews(deps) {
   }
   function syncBoard() {
     if (!open) return;
-    const all = list(), id = now(), want = `${surfaceKey()}|${figureName(sigNow())}|${isDark() ? 'd' : 'l'}|${all.map((d) => d.id).join()}`;
+    const all = list(), id = now(), want = `${surfaceKey()}|${figureName(sigNow())}|${inkName()}|${all.map((d) => d.id).join()}`;
     if (want !== boardFor) {
       boardFor = want;
       const had = board.contains(document.activeElement);
@@ -389,7 +389,7 @@ export function createPageSurfaceViews({ page, parts, dom: { $ } }) {
     return beaded.get(p);
   }
   return createSurfaceViews({
-    key: $('sv-key'), board: $('sv-board'), stage: parts.stage, inSight: () => parts.layout.shown3(), getModel: () => page.view.m, isDark: parts.theme.isDark, asCut: (p) => besideBeads(parts.body.pose(p)),
+    key: $('sv-key'), board: $('sv-board'), stage: parts.stage, inSight: () => parts.layout.shown3(), getModel: () => page.view.m, asCut: (p) => besideBeads(parts.body.pose(p)),
     figureOnly: () => (page.layout.decomposing && !keepPrintOnDec()) || !!page.figure.guestFrame || !!page.figure.guestFigure || !!guests.zipNow()?.shows() || !!(guests.unfNow() && !guests.unfNow().onTorus()),
     // (what Unfold opens on the stage is the page's own shape, whichever drawing was in front when the key was pressed. That one comes back after. Until Thu 24 Dec 2026 the strip played to its end over it,
     // and nothing opened)

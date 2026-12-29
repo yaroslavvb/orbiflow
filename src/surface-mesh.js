@@ -330,6 +330,8 @@ export function rounder({ closed, points, ...more }, near = 0.03) {
       Q.push(P[i]);
       const j = (i + 1) % n, q = at(i + 1);
       if (!q || Math.min(bends[i], bends[j]) < CORNER || Math.min(bends[i], bends[j]) > SHOWS) continue;
+      // (a straight step beside a much shorter one that bends: an edge that runs into a fold. It stays straight)
+      if (Math.max(bends[i], bends[j]) > 0.9998 && len(sub(q, P[i])) > 3 * len(bends[i] < bends[j] ? sub(P[i], at(i - 1)) : sub(at(i + 2), q))) continue;
       const by = len(sub(q, P[i])) / 8;
       Q.push([0, 1, 2].map((k) => (P[i][k] + q[k]) / 2 + by * (ways[i][k] - ways[j][k])));
     }

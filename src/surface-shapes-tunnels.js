@@ -1,10 +1,11 @@
 // surface-shapes-tunnels.js: minimal surfaces with tunnels, whose ends run on for ever (pure: no page, no GL).
 //
-// Costa's surface and its two sisters, Chen and Gackstatter's two, the genus-one helicoid, a torus of Weber's, and the oldest of the kind, Riemann's staircase.
-// Each is given by its Weierstrass data as they were published: a function g and a form eta over the plane of z = x + iy. The sheet is
+// Costa's surface and its two sisters, Chen and Gackstatter's two, the genus-one helicoid, a torus of Weber's, and Riemann's staircase, which has no tunnel itself and rolls
+// up into a torus. Each is given by its Weierstrass data, a function g and a form eta: over the plane of z = x + iy, as they were published, or over a torus, rewritten
+// here. The sheet is
 //   X = Re of the integral of ((1 - g^2) eta, i (1 + g^2) eta, 2 g eta),
-// and g is the way its light leads, seen on the ball. Only the smallest piece that its symmetries leave is integrated, in one to four bricks: along the first row of a
-// brick and then out along every column, so that each point costs one short step more. The mirrors of the sheet, and the straight lines in it, lay the rest. How far
+// and its light leads to the point of the ball opposite to g. Only the smallest piece that its symmetries leave is integrated, in one to four bricks: along the first row
+// of a brick and then out along every column, so that each point costs one short step more. The mirrors of the sheet, and the straight lines in it, lay the rest. How far
 // out an end is cut off is ours to choose.
 
 const { PI, abs, atan2, ceil, cos, exp, hypot, log, max, min, sin, sinh, sqrt, tanh } = Math;
@@ -163,8 +164,8 @@ const product = (list) => (x, y, o) => {
 };
 
 // ---------------------------------------------------------------------------------------------------------------
-// Costa's surface (Celso Costa, 1982) and its sisters with two, three and any number of tunnels round the axis (David Hoffman and William Meeks, 1985 and 1990):
-// a flat sheet between the two mouths of a catenoid. For m - 1 tunnels, as Shoichi Fujimori's gallery has them (Hiroshima):
+// Costa's surface (Celso Costa, 1982) and its sisters with two, three and any number of handles (David Hoffman and William Meeks, 1985 and 1990): a flat sheet between
+// the two mouths of a catenoid. For m - 1 handles (m tunnels stand round the axis above the sheet, and m below), as Shoichi Fujimori's gallery has them (Hiroshima):
 //   w^m = z^(m-1) (z^2 - 1),  g = c/w,  eta = w dz/(z^2 - 1),
 // with the mouths at z = 1 and -1 and the sheet at infinity. The periods close for c^2 = B(1 - 1/2m, 1/m)/|B(1/2m, -1/m)|. m straight lines cross in the middle.
 // mouth: they are cut off on a level, c times as high. flat: the sheet is cut off at |z| = flat^m.
@@ -237,7 +238,7 @@ const catenoidEnneper = ({ mouth, end, ...fine }) => (k) => {
 // each joined to the next by one slanting neck; at the height of a sheet the circle is a straight line. This is the square one of the family:
 //   g = P/P(1/2),  eta = 2 sqrt(P(1/2)) dt/g.
 // A step up is t -> t + (1 + i)/2 and turns the sheet's other side up, so that two of them are the translation that rolls the staircase up into a torus with two ends.
-// hole: the radius on the torus at which a sheet is cut off. The lines drawn on it are its circles, an eighth of that translation apart.
+// hole: the radius on the torus at which a sheet is cut off. (None of the circles is drawn: round a neck, a line looks like one more cut.)
 const STEP_UP = [(2 * PI) / sqrt(E1), 0, 2 * sqrt(E1)];
 const riemannStairs = ({ floors, hole, ...fine }) => (k) => {
   const c = 2 * sqrt(E1), p = [0, 0];
@@ -245,36 +246,34 @@ const riemannStairs = ({ floors, hole, ...fine }) => (k) => {
   const quarter = toEnd(0, hole, [[0, 0.5], [0.25, 0.5], [0.25, 0]], { forms, k, ...fine }, [0, 0, 0]);
   return [[quarter], floors.flatMap((n) => group(mirror(0), halfTurn(PI / 2)).map(({ m, side }) => ({ m, side: n & 1 ? -side : side, off: STEP_UP.map((x) => n * x) })))];
 };
-/** Its circles at the heights x of the list, in periods: a point for every y, by the zeta function, which is pi (theta'/theta + t). */
-const levels = (list) => () => list.map((x) => ({ closed: true, points: Array.from({ length: 90 }, (_, i) => {
-  theta(SQUARE, PI * x, (PI * i) / 90, _t); theta(SQUARE, PI * (x + 0.5), PI * (i / 90 + 0.5), _u);
-  return [STEP_UP[0] * (re(_t) + re(_u) + 2 * x), STEP_UP[0] * (im(_t) - im(_u) - 1), 2 * STEP_UP[2] * x];
-}) }));
 
 // The genus-one helicoid (David Hoffman, Fusheng Wei and Hermann Karcher, 1993): a helicoid with one tunnel beside its axis, the first complete embedded minimal surface
-// of finite topology and infinite total curvature to be found since the helicoid itself, in the eighteenth century. Alexander Bobenko's formulas (Math. Z. 229, 1998),
-// written here in theta functions, on the torus of a rhombus with the end at t = 0:
-//   g = E theta_2(v - b)/theta_2(v + b),  eta = i (K theta_2(v + b)/theta_1(v))^2 dt/E,  E = exp(s theta_1'(v)/theta_1(v)),  v = s t.
-// The two periods close for this rhombus; here are the halves of its diagonals. (He gives five digits, 2 x 0.61529 and 2 x 0.53298.)
-// wide, high: in the plane of 1/t = x + iy, where the end is the helicoid of sinh x and y, it is cut off along a rectangle.
-const RHOMBUS = [1.230575670166, 1.065958723116];
+// of finite topology and infinite total curvature to be found since the helicoid itself, in the eighteenth century. (That one need not cross itself was proved by Matthias
+// Weber, David Hoffman and Michael Wolf, 2004.) Alexander Bobenko's formulas (Math. Z. 229, 1998), written here in theta functions, on the torus of a rhombus with the end
+// at t = 0:
+//   g = E theta_2(v - b)/theta_2(v + b),  eta = -i (K theta_2(v + b)/theta_1(v))^2 dt/E,  E = exp(s theta_1'(v)/theta_1(v)),  v = s t,
+// where s = pi/(2a), b = s/2 and K = s theta_1'(0)/theta_2(b), with a and h the halves of the rhombus's diagonals: for these the two periods close. (He gives five digits,
+// 2 x 0.61529 and 2 x 0.53298.) It is left-handed, as his picture is. With i for -i it would be its mirror image, which no turn brings back.
+// wide, high: in the plane of 1/t = x + iy, where the end is the helicoid of sinh x and y, it is cut off along a rectangle. Beside the tunnel the rectangle bows out, and
+// the rim stands as far from the axis there as it does above and below.
+const RHOMBUS = [1.230575670166, 1.065958723116], bow = (y) => 1 + 0.1 * exp(-((y / 1.5) ** 2));
 const genusOneHelicoid = ({ wide, high, ...fine }) => (k) => {
-  const [a, b] = RHOMBUS, q = -exp((-PI * b) / a), s = PI / (2 * a), c = PI / (4 * a), u = [0, 0], v = [0, 0], w = [0, 0];
-  theta(q, 0, 0, _t); theta(q, PI / 2 + c, 0, _u);
+  const [a, h] = RHOMBUS, q = -exp((-PI * h) / a), s = PI / (2 * a), b = s / 2, u = [0, 0], v = [0, 0], w = [0, 0];
+  theta(q, 0, 0, _t); theta(q, PI / 2 + b, 0, _u);
   const K = (s * _t[2]) / _u[0];
   const forms = (x, y, f) => {
     const d = x * x + y * y, tx = x / d, ty = -y / d;
-    theta(q, s * tx, s * ty, _t); theta(q, s * tx + PI / 2 - c, s * ty, _u); theta(q, s * tx + PI / 2 + c, s * ty, _v);
-    const h = K / (_t[0] * _t[0] + _t[1] * _t[1]), r = exp(s * re(_t)), o = s * im(_t), C = cos(o), D = sin(o);
-    put(w, 0, tx, ty, h * _t[0], -h * _t[1]); put(u, 0, _u[0], _u[1], w[0], w[1]); put(v, 0, _v[0], _v[1], w[0], w[1]);    // (dt = -t^2 d(1/t): a factor t to each)
-    put(f, 0, v[0] * v[0] - v[1] * v[1], 2 * v[0] * v[1], -D / r, -C / r); put(f, 2, u[0] * u[0] - u[1] * u[1], 2 * u[0] * u[1], r * D, -r * C); put(f, 4, u[0], u[1], 2 * v[1], -2 * v[0]);
+    theta(q, s * tx, s * ty, _t); theta(q, s * tx + PI / 2 - b, s * ty, _u); theta(q, s * tx + PI / 2 + b, s * ty, _v);
+    const c = K / (_t[0] * _t[0] + _t[1] * _t[1]), r = exp(s * re(_t)), o = s * im(_t), C = cos(o), D = sin(o);
+    put(w, 0, tx, ty, c * _t[0], -c * _t[1]); put(u, 0, _u[0], _u[1], w[0], w[1]); put(v, 0, _v[0], _v[1], w[0], w[1]);    // (dt = -t^2 d(1/t): a factor t to each)
+    put(f, 0, v[0] * v[0] - v[1] * v[1], 2 * v[0] * v[1], D / r, C / r); put(f, 2, u[0] * u[0] - u[1] * u[1], 2 * u[0] * u[1], -r * D, r * C); put(f, 4, u[0], u[1], -2 * v[1], 2 * v[0]);
   };
   // one brick with the tunnel, from a side of the rhombus out to a rectangle, and one from there on up
-  const S = { forms, k, ...fine }, on = 1.6, box = edge([[wide, 0], [wide, on], [0, on]], S), n = box.length - 1, foot = edge([[0, on], [wide, on]], S), l = foot.length - 1;
-  const tunnel = brick(n + 1, (i, t, z) => { const x = a * (1 - i / n), y = (b * i) / n, d = x * x + y * y; z[0] = (x / d) * (1 - t) + box[i][0] * t; z[1] = (y / d) * (1 - t) + box[i][1] * t; }, S, [0, 0, 0]);
+  const S = { forms, k, ...fine }, on = 1.6, box = edge([[wide, 0], [wide, on], [0, on]], S).map(([x, y]) => [x * bow(y), y]), n = box.length - 1, foot = edge([[0, on], [wide, on]], S), l = foot.length - 1;
+  const tunnel = brick(n + 1, (i, t, z) => { const x = a * (1 - i / n), y = (h * i) / n, d = x * x + y * y; z[0] = (x / d) * (1 - t) + box[i][0] * t; z[1] = (y / d) * (1 - t) + box[i][1] * t; }, S, [0, 0, 0]);
   // (the last few columns round the rectangle's corner off: the cord along the rim would pinch at a sharp one)
   const r = 0.13, few = ceil(6 * k), top = foot.map((_, i) => { const a = ((i - l + few) / few) * (PI / 2); return a < 0 ? [((wide - r) * i) / (l - few), high] : [wide - r + r * sin(a), high - r + r * cos(a)]; });
-  return [[tunnel, brick(l + 1, (i, t, z) => { z[0] = foot[i][0] * (1 - t) + top[i][0] * t; z[1] = on * (1 - t) + top[i][1] * t; }, S, tunnel.last)], group(halfTurn(0, 1), halfTurn(PI / 2))];
+  return [[tunnel, brick(l + 1, (i, t, z) => { z[1] = on * (1 - t) + top[i][1] * t; z[0] = (foot[i][0] * (1 - t) + top[i][0] * t) * bow(z[1]); }, S, tunnel.last)], group(halfTurn(0, 1), halfTurn(PI / 2))];
 };
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -285,7 +284,7 @@ export const TUNNELS = {
   hoffman_meeks_3: shape('hoffman_meeks_3', costaLike(4, { mouth: 3.6, flat: 1.8, step: 0.68, turn: 0.116 }), { az: 52, el: 34 }),
   chen_gackstatter: shape('chen_gackstatter', chenGackstatter([1], 1.2078740594, { mids: [0.5, 1.6], up: 0.8, end: 2.15, step: 0.4, turn: 0.09 }), { az: 22, el: 20 }, { front: -1 }),
   chen_gack_2: shape('chen_gack_2', chenGackstatter([1, 1.712682422], 0.7579975372, { mids: [0.52, 1.35, 2.3], up: 1.1, end: 3.3, step: 0.45, turn: 0.1 }), { az: 22, el: 20 }),
-  genus_one_helicoid: shape('genus_one_helicoid', genusOneHelicoid({ wide: 2.05, high: 1.5 * PI, step: 0.45, turn: 0.11 }), { az: 176, el: 28 }),
-  catenoid_enneper: shape('catenoid_enneper', catenoidEnneper({ mouth: 0.075, end: 0.19, step: 0.3, turn: 0.1 }), { az: 22, el: 20 }),
-  riemann_stairs: shape('riemann_stairs', riemannStairs({ floors: [-2, -1, 0, 1], hole: 0.112, step: 0.95, turn: 0.14 }), { az: -28, el: 16 }, { lines: levels([-9, -7, -6, -5, -3, -2, -1, 1, 2, 3, 5].map((n) => n / 8)) }),
+  genus_one_helicoid: shape('genus_one_helicoid', genusOneHelicoid({ wide: 2.05, high: 1.5 * PI, step: 0.45, turn: 0.11 }), { az: 184, el: 28 }, { front: -1 }),
+  catenoid_enneper: shape('catenoid_enneper', catenoidEnneper({ mouth: 0.075, end: 0.19, step: 0.3, turn: 0.1 }), { az: 30, el: 20 }),
+  riemann_stairs: shape('riemann_stairs', riemannStairs({ floors: [-2, -1, 0, 1], hole: 0.09, step: 1.18, turn: 0.14 }), { az: 25, el: 12 }, { front: -1 }),
 };

@@ -141,6 +141,26 @@
         { "t": "J. Gemmer and S. Venkataramani, Shape selection in non-Euclidean plates (arXiv, 2010)", "u": "https://arxiv.org/pdf/1005.4442" },
         { "t": "Daina Taimiņa (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Daina_Taimi%C5%86a" }
       ]
+    },
+    "long_trefoil": {
+      "y": 1958,
+      "who": ["gardner", "fox", "conway"],
+      "text": "Fold the arms, take both ends of a string, unfold: it has this knot. No one has proved, says Martin Gardner, that its mirror image, tied next, cannot undo it. But “this is not so”, writes Ralph Fox in 1961: a two-sided sheet edged by the string needs a handle for each. John Conway had rediscovered a proof at school.",
+      "sources": [
+        { "t": "R. H. Fox, A quick trip through knot theory, pages 140 to 142 (University of Georgia, 1961)", "u": "https://webhomes.maths.ed.ac.uk/~v1ranick/papers/quickfox.pdf" },
+        { "t": "M. Gardner, Left or right?, pages 167 and 168 of his first book of columns, from Scientific American, March 1958 (Internet Archive, to borrow)", "u": "https://archive.org/details/scientificameric00gard/page/167/mode/1up" },
+        { "t": "M. Gardner, Knotted Doughnuts, pages 60 to 62, with Conway’s proof (Internet Archive, to borrow)", "u": "https://archive.org/details/knotteddoughnuts00mart/page/60/mode/1up" }
+      ]
+    },
+    "sextic_page": {
+      "y": 1974,
+      "who": ["arnold", "varchenko", "brieskorn"],
+      "text": "Vladimir Arnold cannot leave the Soviet Union. His talk on critical points can: Alexander Varchenko smuggles it out, Egbert Brieskorn gives it in Vancouver. Simple ones come singly; where three curves touch, with these rings round the point, there is one for each shape of torus. Three discs, twelve bands: four handles.",
+      "sources": [
+        { "t": "V. I. Arnold, Critical points of smooth functions, delivered by E. Brieskorn (Proceedings of the congress in Vancouver, 1974, pages 19 to 39)", "u": "https://web.archive.org/web/20131228045844/http://www.mathunion.org/ICM/ICM1974.1/Main/icm1974.1.0019.0040.ocr.pdf" },
+        { "t": "A. Givental, As a matter of thought, in memory of Arnold (Berkeley, 2010)", "u": "https://math.berkeley.edu/~giventh/arnold_en.pdf" },
+        { "t": "K. Saito, Einfach-elliptische Singularitäten, page 295, on the three curves and their torus (Inventiones mathematicae, 1974, in German)", "u": "https://gdz.sub.uni-goettingen.de/download/pdf/PPN356556735_0023/LOG_0024.pdf#page=8" }
+      ]
     }
   },
   "people": {
@@ -163,6 +183,7 @@
     "richey": { "name": "Lauren Richey", "born": null, "died": null, "tag": "student of physics, Utah" },
     "genocchi": { "name": "Angelo Genocchi", "born": 1817, "died": 1889, "tag": "mathematician, Turin" },
     "peano": { "name": "Giuseppe Peano", "born": 1858, "died": 1932, "tag": "mathematician and logician, Turin" },
-    "henderson-d": { "name": "David Henderson", "born": 1939, "died": 2018, "tag": "geometer, Cornell" }
+    "henderson-d": { "name": "David Henderson", "born": 1939, "died": 2018, "tag": "geometer, Cornell" },
+    "varchenko": { "name": "Alexander Varchenko", "born": 1949, "died": null, "tag": "mathematician, Moscow and Chapel Hill" }
   }
 }

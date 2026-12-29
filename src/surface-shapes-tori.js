@@ -5,7 +5,7 @@
 
 import { mod, add3 as add, sub3 as sub, scale3 as mul, dot3 as dot, len3 as len, norm3 as norm, cross3 as cross } from './gl-math.js';
 
-const { PI, sin, cos, tan, asin, atan2, sinh, cosh, sqrt, exp, hypot, floor } = Math, TAU = 2 * PI, NO_SEAMS = () => [];
+const { PI, sin, cos, tan, asin, atan, atan2, sinh, cosh, sqrt, exp, hypot, floor } = Math, TAU = 2 * PI, NO_SEAMS = () => [];
 /** One chart that closes both ways, u from 0 to `u` and v from 0 to `v`. */
 const ring = (f, u, v, n) => () => [{ name: 'torus', f, u: [0, u], v: [0, v], n, wrapU: true, wrapV: true }];
 /** A closed line of n points. */
@@ -22,7 +22,8 @@ const loop = (n, at) => ({ closed: true, points: Array.from({ length: n }, (_, i
 //
 // What is missing of the square of a length is a sum of squares of dx, dx + 2 dy and dx - 2 dy, and a layer takes up `first`, or `second`, of
 // one of them. The first leaves a surface of revolution. So the second is a few points turned about the axis, and the mesh can go with both:
-// each wave has its points at the same places as the next, two of them to either side of its crest, or the light on them would beat.
+// each fine wave has its four points at the same places as the next, or the light on them would beat, and three of them are on its crest,
+// which is what one sees. (One mesh serves the stage and the small picture: with the first layer alone it is a ringed bun.)
 const FLAT = { R: 1 / (4 * PI), r: 1 / (10 * PI), waves: 9, fine: 34, first: 0.25, second: 0.5 };
 
 /** Bessel's J_n(x), for x under 3. */
@@ -34,8 +35,8 @@ function wave(y, s) {
   for (let n = 1; n < 10; n++) { const w = ((n & 2 ? -1 : 1) * bessel(n, a) * sin(TAU * n * s)) / (PI * n); if (n & 1) up += w; else along += w; }
   return [along, up];
 }
-function flatTorus(k) {
-  const { R, r, waves: N, fine: M, first, second } = FLAT, two = k === 1, m = two ? 12 : 8, per = two ? 4 : 1, rows = N * m, cols = 2 * M * per;     // (small, it has the first layer alone)
+function flatTorus() {
+  const { R, r, waves: N, fine: M, first, second } = FLAT, m = 12, per = 4, rows = N * m, cols = 2 * M * per;
   // (squares of lengths, that should all be 1: the round torus has E0 round its section, and `wide` round its axis)
   const E0 = (TAU * r) ** 2, wide = (x) => (TAU * (R + r * cos(TAU * x))) ** 2;
   /** The section of the first layer, x of the way round: [out, up]. */
@@ -46,16 +47,19 @@ function flatTorus(k) {
   /** The point (x, y) of the square, x round the section and y round the axis. */
   const point = (x, y) => {
     const h = 1e-5, [d, z] = section(x), [d1, z1] = section(x + h), [d0, z0] = section(x - h), p = (d1 - d0) / 2 / h, q = (z1 - z0) / 2 / h, c = cos(TAU * y), s = sin(TAU * y);
-    if (!two) return [d * c, d * s, z];
     const e = hypot(p, q), g = TAU * d, f = hypot(g, 2 * e), was = (e * g) / f, l = sqrt(was * was + (wide(x) + second * (1 - wide(x)) - g * g) / 8), [a, b] = wave(was / l, M * (x + 2 * y) + 0.25);
     const out = d + ((l / M) * ((a * g * p) / f + b * q)) / e, aside = ((l / M) * 2 * a * e) / f;
     return [out * c - aside * s, out * s + aside * c, z + ((l / M) * ((a * g * q) / f - b * p)) / e];
   };
   // (closer rows on the crests of the first layer, where it turns fastest)
   const row = (j) => { const t = ((j % m) + 0.5) / m; return (floor(j / m) + t + (0.2 * sin(2 * TAU * t) + 0.2 * cos(TAU * t) - 0.2) / TAU - 0.25) / N; };
+  /** How far through the fine waves the point i of a row is: three stand on a crest and one in its groove. */
+  const through = (i) => floor(i / per) + [0.08, 0.25, 0.42, 0.75][i % per];
+  /** The y at which the row x is so far through them. */
+  const level = (x, s) => ((s - 0.25) / M - x) / 2;
   const pos = new Float64Array(3 * rows * cols), nrm = new Float64Array(3 * rows * cols), tri = [];
   for (let j = 0; j < rows; j++) for (let i = 0; i < per; i++) {
-    const x = row(j), y = (((i + 0.5) / per - 0.25) / M - x) / 2, h = 1e-5, p = point(x, y), a = point(x + h, y), b = point(x - h, y), c = point(x, y + h), d = point(x, y - h);
+    const x = row(j), y = level(x, through(i)), h = 1e-5, p = point(x, y), a = point(x + h, y), b = point(x - h, y), c = point(x, y + h), d = point(x, y - h);
     const n = norm(cross([c[0] - d[0], c[1] - d[1], c[2] - d[2]], [a[0] - b[0], a[1] - b[1], a[2] - b[2]]));
     for (let t = 0; t < 2 * M; t++) {
       const w = cos((PI * t) / M), v = sin((PI * t) / M), o = 3 * (j * cols + t * per + i);
@@ -64,10 +68,15 @@ function flatTorus(k) {
     }
   }
   // (a fine crest that has gone once round the section comes home half way round the axis)
-  const id = (j, i) => (j < rows ? j * cols + (i % cols) : (i + cols / 2) % cols), far = (a, b) => (pos[3 * a] - pos[3 * b]) ** 2 + (pos[3 * a + 1] - pos[3 * b + 1]) ** 2 + (pos[3 * a + 2] - pos[3 * b + 2]) ** 2;
-  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-    const a = id(j, i), b = id(j, i + 1), c = id(j + 1, i + 1), d = id(j + 1, i);
-    if (far(a, c) < far(b, d)) tri.push(a, b, c, a, c, d); else tri.push(a, b, d, b, c, d);
+  const id = (j, i) => (j < rows ? j * cols + (i % cols) : (i + cols / 2) % cols);
+  // (four points are cut in two along the diagonal that lies nearer to the sheet, the same one in every fine wave)
+  for (let j = 0; j < rows; j++) for (let i = 0; i < per; i++) {
+    const x = (row(j) + row(j + 1)) / 2, mid = point(x, level(x, (through(i) + through(i + 1)) / 2));
+    const off = (a, b) => hypot(...mid.map((c, k) => c - (pos[3 * a + k] + pos[3 * b + k]) / 2)), up = off(id(j, i), id(j + 1, i + 1)) < off(id(j, i + 1), id(j + 1, i));
+    for (let t = i; t < cols; t += per) {
+      const a = id(j, t), b = id(j, t + 1), c = id(j + 1, t + 1), d = id(j + 1, t);
+      if (up) tri.push(a, b, c, a, c, d); else tri.push(a, b, d, b, c, d);
+    }
   }
   return { pos, nrm, tri };
 }
@@ -76,7 +85,8 @@ function flatTorus(k) {
 // The umbilic torus: a triangle with curved sides, the deltoid, goes round a ring and makes a third of a turn on the way. So its three
 // edges are one, which goes round three times, and its three faces are one too. Christopher Zeeman named it the umbilic bracelet (1976):
 // up to scale it is the set of the cubic forms in two variables that have a repeated root. Helaman Ferguson cast it in bronze, and one
-// 24 feet across has stood at Stony Brook since 2012.
+// 24 feet across has stood at Stony Brook since 2012. The equations, with a ring of 7 and a deltoid that reaches 3 from its middle, are the
+// usual ones (Wikipedia, Umbilic torus).
 //
 // The mesh is the one face, three times round, from the edge to the edge again. The way across it has the angle u / 3 - v / 2 in the section, on the
 // edge too, where the section comes to a stop: so each side of the edge has a light of its own, and it is sharp.
@@ -122,7 +132,7 @@ function wenteAt(u, t) {
 }
 /**
  * A bubble is small on the chart and large in space: rows and columns draw together at the middle of each, (0, 0), (PI, PI) and (2 PI, 0). And (3 PI, PI) is (0, 0) again:
- * the chart leans by that much, so that it closes straight.
+ * the chart leans by that much, so that it closes straight. (The number of its lines goes by three either way: so the three bubbles are cut alike.)
  */
 function wente(s, q) {
   const t = q + s / 3;
@@ -142,12 +152,14 @@ function wenteSeams() {
 // ---------------------------------------------------------------------------------------------------------------
 // One of a pair. Do its lengths and its mean curvature tell a surface? Pierre Ossian Bonnet asked it in 1867. Alexander Bobenko, Tim
 // Hoffmann and Andrew Sageman-Furnas found two tori that have both the same, point for point, and are two shapes (Compact Bonnet pairs:
-// isometric tori with the same curvatures, 2025). This is the first of their Figure 1; bonnet(-1) is the other.
+// isometric tori with the same curvatures, 2025): bonnet(1) is the first of their Figure 1, and bonnet(-1) the other. Of the four bubbles of
+// each, the two small ones show the other side of the sheet, and so they are in both inks.
 //
 // It is written in the theta function of the rhombic lattice 1/2 + i T, h(z) = sum of Q_n cos((2 n + 1) z): only quotients of it occur, so
 // what its terms have in common falls out. Each row of points has a depth w, a frame of three vectors, which never turns about the first
 // of them, and a shift; the last two are carried on from v to v by Runge and Kutta's rule. A large bubble is 46 times as wide in
-// space as on the chart, and a tube hardly wider at all: so rows and columns draw together at the bubbles, by a law that was fitted.
+// space as on the chart, and a tube hardly wider at all: so rows and columns draw together at the bubbles, by a law that was fitted to make
+// its outline as round as it can be from all sides.
 const BONNET = { T: 0.3205128205, W: 0.3890180475872, A: 1.44531765156, B: 1.33527652772, C: 1.05005399924, axis: [-0.848185, 0.132755, -0.512795] };
 const Q = [1, -1, -1, 1, 1].map((sign, n) => sign * exp(-PI * BONNET.T * (n + 0.5) ** 2));
 /** The terms of h at the height y: Q cosh and Q sinh of (2 n + 1) y, by turns. */
@@ -177,7 +189,7 @@ function bonnet(side) {
   // (it stands with its axis upright: half a turn about that carries it to itself)
   const e = norm(cross(axis, [0, 0, 1])), f = cross(axis, e), H = TAU / 256, frames = [[e[0], f[0], axis[0], e[1], f[1], axis[1], e[2], f[2], axis[2], 0, 0, 0]], rows = new Map();
   for (let i = 0; i < 530; i++) frames.push(step(frames[i], i * H, H));
-  const rowAt = (t0) => { const t = mod(t0, 2 * TAU), v = t - 0.636 * sin(t - 2.474) - 0.192 * sin(2 * t - 3.395) + 0.082 * sin(3 * t - 5.75), i = floor(v / H); return { Y: step(frames[i], i * H, v - i * H), y: depth(v) / 2, E: terms(depth(v) / 2), k: exp(-0.45 - 1.38 * cos(t - 2.063)) }; };
+  const rowAt = (t0) => { const t = mod(t0, 2 * TAU), v = t - 0.62 * sin(t - 2.564) - 0.243 * sin(2 * t - 3.35) + 0.106 * sin(3 * t - 5.68), i = floor(v / H); return { Y: step(frames[i], i * H, v - i * H), y: depth(v) / 2, E: terms(depth(v) / 2), k: exp(-0.488 - 1.568 * cos(t - 1.935)) }; };
   return (s, t) => {
     let row = rows.get(t);
     if (!row) rows.set(t, (row = rowAt(t)));
@@ -189,7 +201,7 @@ function bonnet(side) {
 /**
  * The one line along which it passes through itself, from two places a and b of the chart that lie together in space: a step along both sheets at once, then onto where
  * their tangent planes meet, and so on to the point where half a turn about the axis (TAU more of t) takes the first. The rest is this half, turned. (To find the line
- * on the mesh takes four times as long. For the other torus of the pair, side -1, it starts from [0.88, 12.281] and [4.147, 0.428].)
+ * on the mesh takes four times as long.)
  */
 function bonnetSeams(side, a, b) {
   const f = bonnet(side), h = 0.4, half = [], rest = [];
@@ -211,11 +223,13 @@ function bonnetSeams(side, a, b) {
 // Ulrich Pinkall's hexagonal torus (Hopf tori in S^3, Inventiones mathematicae, 1985). Every flat torus can be laid in space with all
 // its angles right: draw a closed curve on a sphere, take the circles of Hopf's fibration that stand over it, and project them from the
 // 3-sphere. The curve's length and the area within it say which torus comes out: half the sphere and 2 sqrt(3) PI make the one of the
-// lattice of triangles. His curve is cut out by a cubic cone, and this one waves about the equator as a sine does, three times as well.
-// The circle over a point at the angle 2 a from the pole is a round one in space too: its radius is 1 / sin a, its middle lies cot a from
-// the axis, and its plane makes the angle a with that.
+// lattice of triangles. In his Figure 4 the curve is where a cubic cone cuts the sphere. He does not write the cone down; the one that fits
+// is z (x^2 + y^2) = CONE Im (x + i y)^3. Its curve waves three times about the equator, as far up as down, and so halves the sphere, and
+// CONE gives it that length. The circle over a point at the angle 2 a from the pole is a round one in space too: its radius is 1 / sin a,
+// its middle lies cot a from the axis, and its plane makes the angle a with that.
+const CONE = 0.936151902668;
 function hopf(t, x) {
-  const p = x - 0.25 * cos(3 * x), a = PI / 4 + 0.381719004481 * sin(3 * p), r = (cos(a) + cos(t)) / sin(a), s = sin(t), c = cos(p), d = sin(p);
+  const p = x - 0.25 * cos(3 * x), a = PI / 4 + atan(CONE * sin(3 * p)) / 2, r = (cos(a) + cos(t)) / sin(a), s = sin(t), c = cos(p), d = sin(p);
   return [r * c + s * d, s * c - r * d, s / tan(a)];
 }
 /** Twelve of the circles that it is made of. */
@@ -236,16 +250,17 @@ function plasma(ph, th) {
 // Stephen Smale's solenoid (Differentiable dynamical systems, 1967). A ring of rubber is drawn out to twice its length and laid twice
 // round within itself, and again, and again: here after three times, when it runs round eight times in pairs of pairs, and is still
 // one torus. What is left of the ring after all of them is the solenoid. A strand is THIN as thick as the one that it lies in, less a
-// hair, so that the two of a pair do not touch.
+// hair, so that the two of a pair do not touch. (The rows draw together where the strands run far out, or their long bends show corners.)
 const THIN = 0.45;
-function solenoid(t, v) {
-  const a = 0.5, b = a * THIN, c = b * THIN, w = 1.9 * c * THIN, r = 1.3 + a * cos(t / 2) + b * cos(t / 4) + c * cos(t / 8) + w * cos(v);
+function solenoid(s, v) {
+  const t = s - 0.7 * sin(s / 2), a = 0.5, b = a * THIN, c = b * THIN, w = 1.9 * c * THIN, r = 1.3 + a * cos(t / 2) + b * cos(t / 4) + c * cos(t / 8) + w * cos(v);
   return [r * cos(t), r * sin(t), a * sin(t / 2) + b * sin(t / 4) + c * sin(t / 8) + w * sin(v)];
 }
 
 // The other torus. Let a surface pass through itself, but never crease it: then every torus can be worked into the round one or into
 // this one, and never the one into the other (Joel Hass and John Hughes counted the kinds, 1985; Carlo Séquin drew them, Tori Story, 2011).
-// Its section is a figure eight, which makes one whole turn on its way round, and it passes through itself along one circle.
+// Its section is a figure eight, which makes one whole turn on its way round, and it passes through itself along one circle. One lobe of
+// the eight has the outside of the sheet out and the other the inside, and so it is in both inks: they change at that circle.
 const EIGHT = 2.1;
 function eightTorus(u, w) {
   const x = sin(w), y = 0.58 * sin(2 * w), c = cos(u), s = sin(u), r = EIGHT + x * c - y * s;
@@ -262,6 +277,8 @@ function blum(u, v) {
   const a = BLUM[0], b = BLUM[1], c = BLUM[2], p = a * cos(u) ** 2 + b * sin(u) ** 2, m = asin(sqrt((p - 1) / (p - c))) * sin(v), q = p * cos(m) ** 2 + c * sin(m) ** 2, e = sqrt(Math.max(0, q * q - 1)), r = sqrt(q + (cos(v) < 0 ? -e : e));
   return [r * cos(m) * cos(u), r * cos(m) * sin(u), r * sin(m)];
 }
+/** The same with its rows drawn together on the outside: there they lay up to five times as far apart as in the hole. */
+const blumSheet = (u, t) => blum(u, t - sin(t) / 2);
 /**
  * The six circles through the point (u, v). With X = (r^2 - 1) / 2 and Y = (r^2 + 1) / 2 a sphere or a plane is a linear equation in x, y, z, X and Y. The cyclide is
  * a x^2 + b y^2 + c z^2 = X^2 + Y^2, and x^2 + y^2 + z^2 + X^2 = Y^2 everywhere: take that l times from it, and the five squares have the weights w. For l = b, c and 1 one
@@ -285,13 +302,13 @@ function blumCircles(u, v) {
 export const TORI = {
   flat_torus: { id: 'flat_torus', closed: true, sides: 2, mesh: flatTorus, front: 1, eye: { az: 20, el: 40 }, seams: NO_SEAMS },
   umbilic_torus: { id: 'umbilic_torus', closed: true, sides: 2, mesh: umbilicTorus, front: 1, eye: { az: 0, el: 60 }, seams: NO_SEAMS },
-  wente_torus: { id: 'wente_torus', closed: true, sides: 2, charts: ring(wente, 3 * PI, TAU, [108, 96]), front: 1, eye: { az: 20, el: 50 }, seams: wenteSeams },
+  wente_torus: { id: 'wente_torus', closed: true, sides: 2, charts: ring(wente, 3 * PI, TAU, [114, 108]), front: 1, eye: { az: 20, el: 50 }, seams: wenteSeams },
+  bonnet_torus: { id: 'bonnet_torus', closed: true, both: true, sides: 2, charts: () => ring(bonnet(1), TAU, 2 * TAU, [64, 194])(), front: 1, eye: { az: 120, el: 60 }, seams: () => bonnetSeams(1, [2.524, 9.373], [3.142, 6.741]) },
   // (the pair: the same lengths on it, and the same mean curvature at every point, and yet another shape)
-  bonnet_mate: { id: 'bonnet_mate', closed: true, sides: 2, charts: () => ring(bonnet(-1), TAU, 2 * TAU, [50, 176])(), front: 1, eye: { az: 60, el: 80 }, seams: () => bonnetSeams(-1, [0.88, 12.281], [4.147, 0.428]) },
-  bonnet_torus: { id: 'bonnet_torus', closed: true, sides: 2, charts: () => ring(bonnet(1), TAU, 2 * TAU, [50, 176])(), front: 1, eye: { az: 120, el: 60 }, seams: () => bonnetSeams(1, [2.513, 9.425], [3.142, 6.754]) },
-  hopf_torus: { id: 'hopf_torus', closed: true, sides: 2, charts: ring(hopf, TAU, TAU, [72, 144]), front: 1, eye: { az: 10, el: 72 }, seams: NO_SEAMS, lines: hopfCircles },
+  bonnet_mate: { id: 'bonnet_mate', closed: true, both: true, sides: 2, charts: () => ring(bonnet(-1), TAU, 2 * TAU, [64, 194])(), front: 1, eye: { az: 60, el: 80 }, seams: () => bonnetSeams(-1, [0.966, 12.32], [3.98, 0.418]) },
+  hopf_torus: { id: 'hopf_torus', closed: true, sides: 2, charts: ring(hopf, TAU, TAU, [80, 144]), front: 1, eye: { az: 10, el: 72 }, seams: NO_SEAMS, lines: hopfCircles },
   stellarator: { id: 'stellarator', closed: true, sides: 2, charts: ring(plasma, TAU, TAU, [200, 56]), front: 1, eye: { az: 54, el: 52 }, seams: NO_SEAMS },
-  solenoid: { id: 'solenoid', closed: true, sides: 2, charts: ring(solenoid, 8 * TAU, TAU, [640, 14]), front: 1, eye: { az: 80, el: 55 }, seams: NO_SEAMS },
-  eight_torus: { id: 'eight_torus', closed: true, sides: 2, charts: ring(eightTorus, TAU, TAU, [144, 80]), front: 1, eye: { az: 20, el: 48 }, seams: eightSeams },
-  blum_cyclide: { id: 'blum_cyclide', closed: true, sides: 2, charts: ring(blum, TAU, TAU, [128, 64]), front: 1, eye: { az: 30, el: 48 }, seams: NO_SEAMS, lines: () => blumCircles(-1.1, 0.8) },
+  solenoid: { id: 'solenoid', closed: true, sides: 2, charts: ring(solenoid, 8 * TAU, TAU, [704, 16]), front: 1, eye: { az: 80, el: 55 }, seams: NO_SEAMS },
+  eight_torus: { id: 'eight_torus', closed: true, both: true, sides: 2, charts: ring(eightTorus, TAU, TAU, [144, 80]), front: 1, eye: { az: 20, el: 48 }, seams: eightSeams },
+  blum_cyclide: { id: 'blum_cyclide', closed: true, sides: 2, charts: ring(blumSheet, TAU, TAU, [128, 64]), front: 1, eye: { az: 30, el: 48 }, seams: NO_SEAMS, lines: () => blumCircles(-1.1, 0.8) },
 };

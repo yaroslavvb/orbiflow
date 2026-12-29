@@ -125,14 +125,15 @@ const kleinSnub = (t = 1.839286755214161, s = 1 / t) => spread(O24, [[[1, s, t],
 // each two opposite ones joined by a straight tunnel (from the same paper).
 const gordan = () => [...levels(OCTA, TRUNC_OCTA), ...spread(O24, [[[0, 1, 2], [1, 0, 2], [-1, -2, 0], [-2, -1, 0]], [[1, 0, 2], [2, 0, 1], [0, -2, -1], [-1, -2, 0]]])];
 // Dyck's map of 1880: 32 triangles, eight at a corner, on the three handles of x^4 + y^4 + z^4 = 0. Two octahedra, one in the other, keep
-// four faces each; from every hole of the outer one a tunnel runs to the hole on the far side of the inner one (Schulte and Wills, 1986).
+// four faces each; from every hole of the outer one a tunnel runs to the hole on the far side of the inner one (Schulte and Wills, Geometric
+// realizations for Dyck's regular map on a surface of genus 3, Discrete Comput. Geom. 1, 1986). How much larger the outer one is, a, is free.
 const dyck = (a = 2.5) => spread(T12, [[[a, 0, 0], [0, a, 0], [0, 0, a]], [[-1, 0, 0], [0, 0, -1], [0, -1, 0]], [[-a, 0, 0], [0, 0, 1], [0, -a, 0]], [[1, 0, 0], [0, 1, 0], [0, 0, -a]]]);
 // Grünbaum's: two shells of 32 triangles on the corners of a snub cube, sewn together round its six windows, eight at a corner, on five
 // handles, and no crossing (1999; the numbers: Gévay, Schulte and Wills, The regular Grünbaum polyhedron of genus 5, arXiv 1212.6588).
 const grunbaum = () => spread(O24, [[[1, 2, 6], [6, 1, 2], [2, 6, 1]], [[1, 2, 6], [2, 6, 1], [-2, 1, 6]], [[2, -1, 6], [-1, 6, 2], [6, 2, -1]], [[2, -1, 6], [-2, 6, -1], [-1, 6, 2]]]);
 // The next surface after Klein's with as many symmetries as its handles allow, 84 turns for each but one (Hurwitz, 1893): seven handles, 168
 // triangles, seven at each of 72 corners. Bokowski and Cuntz folded it first (2018); this one keeps the six turns of a prism (table A7 of the
-// paper of 2025).
+// paper of 2025). Its edges are drawn: from most sides many of its triangles are lit alike.
 const hurwitz = () => spelt(D3, {
   a: [15.4001, -7.0629, 2.8252], b: [-2.1462, 13.3247, 0.1947], c: [9.3387, -11.6614, 4.7984], d: [9.3217, -18.216, 16.2271], e: [22.632, -3.3891, -9.9525], f: [-1.3639, -24.8139, 20.7038],
   g: [18.2595, 2.4738, 3.7805], h: [5.9085, -20.877, 9.5477], i: [-22.6922, -15.0609, 17.038], j: [10.9074, -23.5009, 20.4158], k: [32.9561, 6.3004, 1.2867], l: [14.4952, -11.1575, 14.2691],
@@ -154,10 +155,10 @@ function booleStott(near = 0.6) {
 // Tori and more, with holes that one can look through.
 
 // Seven hexagons, every two of them neighbours: the map on the torus that needs seven colours (Szilassi, 1977). 14 - 21 + 7 = 0. His own
-// numbers: Regular toroids, Structural Topology 13 (1986), table 2.
+// numbers: Regular toroids, Structural Topology 13 (1986), table 2. It is stood upside down against his figure 4, on its long edge.
 const szilassi = () => spelt(C2, { a: [-12, 0, 12], b: [-2, 5, -8], c: [0, 12.6, -12], d: [3.75, 3.75, -3], e: [7, 2.5, 2], f: [7, 0, 2], g: [4.5, -2.5, 2] }, 'aa1eg1db abcc1f1e1 dg1f1c1b1d1 efge1f1g1');
 // Seven corners, every two of them joined by an edge: a torus without diagonals, and none has fewer corners (Császár, 1949). 7 - 21 + 14 = 0.
-// The roomier of the two in table 1 of the same paper.
+// Variant C2 of the three in table 1 of the same paper: Császár's own, made a little roomier.
 const csaszar = () => spelt(C2, { a: [4 * sqrt(15), 0, 0], b: [0, 8, 4], c: [-1, 2, 11], d: [0, 0, 20] }, 'aa1b abc1 bb1c1 ac1c adb1 b1dc1 c1da1');
 // A diplotorus: two rings of triangles between the same two polygons, twisted differently. The angles at each of its sixteen corners make 360
 // degrees, whatever n, d, a and h are: a flat torus, folded from a sheet of paper (Brehm, 1978; Lazarus and Tallerie, A universal triangulation
@@ -178,9 +179,10 @@ function dodecaRing() {
   }
   return outside(out);
 }
-// Two of Stewart's toroids (Adventures among the toroids, 1970), every face regular. A truncated octahedron is an octahedron, eight cupolas round it and six
-// pyramids; without the octahedron and three of the cupolas three tunnels meet in its middle: two handles. A truncated cuboctahedron is a
-// rhombicuboctahedron wrapped in six square cupolas, eight three-sided ones and twelve cubes; without it and the eight there are eight tunnels: seven.
+// Two toroids after Stewart (Adventures among the toroids, 1970), every face regular. A truncated octahedron is an octahedron, eight cupolas round it and six
+// pyramids; without the octahedron and three of the cupolas three tunnels meet in its middle: two handles. (Those listed as his keep six of the cupolas, or
+// four. This one stands between them and keeps his rules, but no list that we opened has it.) A truncated cuboctahedron is a rhombicuboctahedron wrapped in six
+// square cupolas, eight three-sided ones and twelve cubes; without it and the eight there are eight tunnels: seven handles, and one of his.
 const stewart2 = () => outside([...[...ANTI, TETRA[3]].flatMap((g) => piece(g, TRUNC_OCTA, 6, OCTA, 3)), ...OCTA.flatMap((a) => piece(a, TRUNC_OCTA, 4, OCTA, 1))]);
 const stewart7 = () => outside([...OCTA.flatMap((a) => piece(a, TRUNC_CUBOCTA, 8, RHOMBICUBOCTA, 4)), ...CUBOCTA.flatMap((e) => piece(e, TRUNC_CUBOCTA, 4, RHOMBICUBOCTA, 4))]);
 // The mazzocchio, the ring in a Florentine hat, on which painters proved their perspective. "The given torculo, having eight circles that hold its
@@ -206,11 +208,11 @@ const boy9 = () => spelt(C3, { a: [-2, 0, 0], b: [-1, 2, 1], c: [-1, 1, 0] }, 'a
 const cervone = () => spelt([(p) => p], {
   a: [-2, 0, 0], b: [0, 0, 0], c: [1, 0, 0], d: [0, 1, 0], e: [-2, -1, 2], f: [1, -1, 2], g: [1, 1, 2], h: [0, 3, 2], i: [-3 / 8, 0, 1 / 2], j: [1 / 2, 1 / 4, 1], k: [-1 / 4, 7 / 12, 7 / 6], l: [0, 3 / 4, 7 / 6], m: [1 / 4, 0, 1 / 2],
 }, 'abk bgk bgj bij gfj adl akl cdl flm clm hij ehi bci cim fim efi hkl hjl fjl ghk abe bef bcf cfg cgh cdh adh aeh');
-// Jessen's icosahedron (1967): its faces meet at right angles alone. It cannot move, and yet a model of it gives; six struts and some string along its edges make a
-// well-known tensegrity. Its symmetries are those of 3∗2 and no more.
+// Jessen's icosahedron (Orthogonal icosahedra, Nordisk Mat. Tidskr. 15, 1967): its faces meet at right angles alone. It cannot move, and yet a model of it gives; six
+// struts and some string along its edges make a well-known tensegrity. Its symmetries are those of 3∗2 and no more.
 const jessen = () => spread(T12, [[[2, 1, 0], [0, 2, 1], [1, 0, 2]], [[-2, 1, 0], [-1, 0, 2], [0, 2, 1]], [[-2, 1, 0], [0, 2, 1], [2, 1, 0]]]);
-// Schönhardt's polyhedron (1928): a three-sided prism with its top turned by 30 degrees and its walls folded inwards. It is the smallest solid that cannot be cut into
-// tetrahedra without a new corner. Its symmetries are the six turns of 223.
+// Schönhardt's polyhedron (Über die Zerlegung von Dreieckspolyedern in Tetraeder, Math. Ann. 98, 1928): a three-sided prism with its top turned by 30 degrees and its
+// walls folded inwards. It is the smallest solid that cannot be cut into tetrahedra without a new corner. Its symmetries are the six turns of 223. The height is free.
 function schoenhardt(turn = PI / 6, h = 1.4) {
   const at = (i, up) => { const w = (TAU * i) / 3 + up * turn; return [cos(w), sin(w), up * h]; };
   return [[at(2, 0), at(1, 0), at(0, 0)], [at(0, 1), at(1, 1), at(2, 1)], ...[0, 1, 2].flatMap((i) => [[at(i, 0), at(i + 1, 0), at(i + 1, 1)], [at(i, 0), at(i + 1, 1), at(i, 1)]])];
@@ -291,42 +293,64 @@ function stood(n, faces) {
   const e = norm(n), a = norm(cross(abs(e[2]) < 0.999 ? [0, 0, 1] : [1, 0, 0], e)), b = cross(e, a);
   return faces.map((ring) => ring.map((p) => [dot(p, a), dot(p, b), dot(p, e)]));
 }
-/** How far a drawing reaches from the middle of its box: what the stage makes alike for all (surface-mesh.js, framed). */
+/** How far a drawing reaches from the middle of its box. */
 const reach = (P) => { const mid = [0, 1, 2].map((k) => (min(...P.map((p) => p[k])) + max(...P.map((p) => p[k]))) / 2); return max(...P.map((p) => len(sub(p, mid)))); };
+const near = (p, q) => abs(p[0] - q[0]) < 2e-3 && abs(p[1] - q[1]) < 2e-3 && abs(p[2] - q[2]) < 2e-3;
+/** The faces round a corner, each by the ways along which its two edges leave there. None where p is no corner. */
+const fan = (F, p) => F.flatMap((f) => { const i = f.findIndex((q) => near(p, q)); return i < 0 ? [] : [[f[(i + 1) % f.length], f.at(i - 1)].map((x) => norm(sub(x, p)))]; });
+/** How far the way d leads off one of them, for every step along it: off the face, with a minus behind it, or off the nearer edge. */
+function off([a, b], d) {
+  const n = norm(cross(a, b)), h = dot(d, n), y = sub(d, mul(n, h)), beside = (e) => len(sub(d, mul(e, max(0, dot(d, e)))));
+  return dot(cross(a, y), n) > 0 && dot(cross(y, b), n) > 0 ? h : min(beside(a), beside(b));
+}
 /**
- * Where the faces pass through each other. What goes on over an edge, onto the next face, is one line with a bend, turned round there as the edges are; and a line that
- * ends by itself, at a corner or where two edges cross, stops `short` of it: with the edges rounded it would stand out like a pin.
+ * Where the faces pass through each other. What goes on over an edge, onto the next face, is one line with a bend, turned round there as the edges are (r). At a corner a line ends where it has just
+ * room, as thick as it is drawn, between the other faces and the other lines there, and a rounding farther in: nearer it would stand out on their far side. Where two edges cross it ends half a rounding
+ * short, for there the sheets fall away under it.
  */
-function crossings(F, short) {
-  const L = crossingsOfFaces(F, short).map((l) => l.points), ends = L.flat(), near = (p, q) => len(sub(p, q)) < 2e-3, many = (p) => ends.filter((q) => near(p, q)).length, out = [];
-  const toward = (p, q, most) => mix(p, q, min(most, short / len(sub(q, p))));
+function crossings(F, r, thick) {
+  const L = crossingsOfFaces(F).map((l) => l.points), ends = L.flatMap(([p, q]) => [[p, q], [q, p]]), at = (p) => ends.filter(([q]) => near(p, q)), out = [];
+  const short = (p, q) => {
+    const d = norm(sub(q, p)), faces = fan(F, p), room = [...faces.map((f) => abs(off(f, d))), ...at(p).map(([, x]) => len(sub(d, norm(sub(x, p)))) / 2)];
+    return thick / min(1, ...room.filter((x) => x > 1e-4)) + (faces.length ? r : r / 2);
+  };
+  const toward = (p, q, by, most) => mix(p, q, min(most, by / len(sub(q, p)))), goesOn = (p) => at(p).length === 2 && !fan(F, p).length;
   while (L.length) {
     const line = L.pop();
-    for (let side = 0; side < 2; side++, line.reverse()) for (let i; many(line.at(-1)) === 2 && (i = L.findIndex((l) => l.some((p) => near(p, line.at(-1))))) >= 0;) {
+    for (let side = 0; side < 2; side++, line.reverse()) for (let i; goesOn(line.at(-1)) && (i = L.findIndex((l) => l.some((p) => near(p, line.at(-1))))) >= 0;) {
       const [l] = L.splice(i, 1);
       line.push(near(l[0], line.at(-1)) ? l[1] : l[0]);
     }
     const closed = near(line[0], line.at(-1)), n = line.length - closed;
     out.push({ closed, points: line.slice(0, n).flatMap((p, i) => {
       const a = line[(i + n - 1) % n], b = line[(i + 1) % n];
-      if (!closed && (i === 0 || i === n - 1)) return [many(p) < 2 ? toward(p, i ? a : b, 0.4) : p];
-      const x = toward(p, a, 0.45), y = toward(p, b, 0.45);
+      if (!closed && (i === 0 || i === n - 1)) return [at(p).length < 3 || fan(F, p).length ? toward(p, i ? a : b, short(p, i ? a : b), 0.4) : p];
+      const x = toward(p, a, r, 0.45), y = toward(p, b, r, 0.45);
       return [0, 0.25, 0.5, 0.75, 1].map((u) => mix(mix(x, p, u), mix(p, y, u), u));
     }) });
   }
   return out;
 }
+/** The edges as lines, from corner to corner. But one that leaves a corner close behind another face begins only where that face hides it: as thick as it is drawn it would show through. */
+function edgesOf(F, thick) {
+  const from = (p, q) => { const l = len(sub(q, p)), d = mul(sub(q, p), 1 / l); return mix(p, q, min(0.4, max(0, ...fan(F, p).map((f) => off(f, d)).filter((h) => h < -1e-3).map((h) => -thick / h)) / l)); };
+  return [...new Map(F.flatMap((f) => f.map((p, i) => [p, f[(i + 1) % f.length]])).map((e) => [keyOf(e), e])).values()].map(([p, q]) => ({ closed: false, points: [from(p, q), from(q, p)] }));
+}
 /**
  * A drawing of flat faces.
  *   up       what of its own axes stands up
- *   round    how far from an edge a face begins to bend, as a share of the drawing's reach: less where a part is thin
- *   crosses  it passes through itself, and its red lines stop so many roundings short of its corners
+ *   round    how far from an edge a face begins to bend, as a share of the drawing's reach: less where a part is thin, or where edges that go in and edges that stand out meet in
+ *            one corner, which the maker leaves a little creased
+ *   crosses  it passes through itself
+ *   edged    its edges are drawn as lines: where the faces are many and hard to tell apart
  */
-function solid(id, faces, eye, { up = null, round = 0.035, crosses = 0, ...more } = {}) {
+function solid(id, faces, eye, { up = null, round = 0.035, crosses = false, edged = false, ...more } = {}) {
   let own = null;
-  const made = () => own || (own = { F: up ? stood(up, faces()) : faces() }, own.r = round * reach(own.F.flat()), own);
-  return [id, { id, closed: true, sides: 2, front: 1, mesh: () => solidMesh(made().F, { round: made().r }), seams: crosses ? () => (made().lines ??= crossings(made().F, crosses * made().r)) : NO_SEAMS, eye, ...more }];
+  const made = () => own || (own = { F: up ? stood(up, faces()) : faces() }, own.far = reach(own.F.flat()), own.r = round * own.far, own);
+  const seams = crosses ? () => (made().red ??= crossings(made().F, made().r, RED * made().far)) : NO_SEAMS, lines = edged && { lines: () => edgesOf(made().F, LINE * made().far) };
+  return [id, { id, closed: true, sides: 2, front: 1, mesh: () => solidMesh(made().F, { round: made().r }), seams, ...lines, eye, ...more }];
 }
+const RED = 0.021 / 1.3, LINE = 0.0125 / 1.3;                                // (half as thick as the page draws a red line and a line on the sheet, as shares of the reach: SEAM, LINE and MODEL_R)
 const FIVE = [0, 1, PHI];                                                    // (a way of five-fold symmetry of the icosahedron and all its kin)
 
 export const POLYHEDRA = Object.fromEntries([
@@ -336,24 +360,24 @@ export const POLYHEDRA = Object.fromEntries([
   solid('dodecahedron', dodecahedron, { az: -172, el: 20 }),
   solid('icosahedron', icosahedron, { az: -80, el: 40 }),
   solid('trunc_tetra', truncTetra, { az: 74, el: 14 }),
-  solid('stellated_dodeca', stellatedDodeca, { az: 12, el: 14 }, { up: FIVE, crosses: 1 }),
-  solid('great_dodecahedron', greatDodeca, { az: -10, el: -10 }, { crosses: 1 }),
-  solid('great_icosahedron', greatIcosa, { az: -22, el: 24 }, { round: 0.02, crosses: 2.5 }),
-  solid('great_stellated', greatStellated, { az: -70, el: -50 }, { up: FIVE, round: 0.02, crosses: 1 }),
-  solid('dodecadodeca', dodecadodeca, { az: -90, el: 10 }, { crosses: 1 }),
-  solid('ditrigonal', ditrigonal, { az: -80, el: 20 }, { crosses: 1 }),
-  solid('heptahedron', heptahedron, { az: 110, el: -10 }, { sides: 1, crosses: 1 }),
-  solid('octahemioctahedron', octahemi, { az: -22, el: 24 }, { crosses: 1 }),
-  solid('cubohemioctahedron', cubohemi, { az: -30, el: -50 }, { sides: 1, crosses: 1 }),
-  solid('cubicuboctahedron', cubicubocta, { az: -160, el: -10 }, { crosses: 1 }),
+  solid('stellated_dodeca', stellatedDodeca, { az: 12, el: 14 }, { up: FIVE, crosses: true }),
+  solid('great_dodecahedron', greatDodeca, { az: -10, el: -10 }, { crosses: true }),
+  solid('great_icosahedron', greatIcosa, { az: -22, el: 24 }, { round: 0.02, crosses: true }),
+  solid('great_stellated', greatStellated, { az: -70, el: -50 }, { up: FIVE, round: 0.02, crosses: true }),
+  solid('dodecadodeca', dodecadodeca, { az: -90, el: 10 }, { crosses: true }),
+  solid('ditrigonal', ditrigonal, { az: -80, el: 20 }, { crosses: true }),
+  solid('heptahedron', heptahedron, { az: 110, el: -10 }, { sides: 1, round: 0.02, crosses: true }),
+  solid('octahemioctahedron', octahemi, { az: -22, el: 24 }, { round: 0.02, crosses: true }),
+  solid('cubohemioctahedron', cubohemi, { az: -30, el: -50 }, { sides: 1, round: 0.02, crosses: true }),
+  solid('cubicuboctahedron', cubicubocta, { az: -160, el: -10 }, { round: 0.02, crosses: true }),
   solid('klein_tetra', kleinTetra, { az: 60, el: 70 }, { round: 0.025 }),
-  solid('klein_snub', kleinSnub, { az: 20, el: 18 }, { crosses: 1 }),
-  solid('gordan_tunnels', gordan, { az: -110, el: 10 }, { crosses: 1 }),
-  solid('dyck_octahedra', dyck, { az: 70, el: -10 }, { crosses: 1 }),
+  solid('klein_snub', kleinSnub, { az: 20, el: 18 }, { crosses: true }),
+  solid('gordan_tunnels', gordan, { az: -110, el: 10 }, { round: 0.02, crosses: true }),
+  solid('dyck_octahedra', dyck, { az: 28, el: 18 }, { round: 0.02, crosses: true }),
   solid('grunbaum_g5', grunbaum, { az: -130, el: -80 }),
-  solid('hurwitz_g7', hurwitz, { az: 84, el: 38 }, { round: 0.02 }),
-  solid('boole_stott', booleStott, { az: -120, el: 60 }),
-  solid('szilassi', szilassi, { az: -66, el: -11 }, { up: [0, 0, -1] }),
+  solid('hurwitz_g7', hurwitz, { az: 61, el: 43 }, { round: 0.01, edged: true }),
+  solid('boole_stott', booleStott, { az: 28, el: 10 }, { up: [-1, -1, -1] }),
+  solid('szilassi', szilassi, { az: -66, el: -11 }, { up: [0, 0, -1], round: 0.02 }),
   solid('csaszar', csaszar, { az: -10, el: -8 }),
   solid('diplotorus', diplotorus, { az: -50, el: -56 }),
   solid('dodeca_ring', dodecaRing, { az: 110, el: 20 }, { round: 0.02 }),
@@ -361,10 +385,10 @@ export const POLYHEDRA = Object.fromEntries([
   solid('stewart_g7', stewart7, { az: 38, el: 31 }),
   solid('torculo', torculo, { az: 10, el: 30 }, { round: 0.02 }),
   solid('origami_genus2', origami, { az: -178, el: 44 }),
-  solid('boy9', boy9, { az: 118, el: 40 }, { sides: 1, crosses: 1 }),
-  solid('cervone', cervone, { az: -24, el: 72 }, { sides: 1, round: 0.02, crosses: 1 }),
+  solid('boy9', boy9, { az: 118, el: 40 }, { sides: 1, crosses: true }),
+  solid('cervone', cervone, { az: -24, el: 72 }, { sides: 1, round: 0.02, crosses: true }),
   solid('jessen', jessen, { az: 150, el: 20 }),
-  solid('schoenhardt', schoenhardt, { az: -80, el: 46 }),
+  solid('schoenhardt', schoenhardt, { az: -5, el: 35 }),
   // The pillow 2222, as it stands in space: three angles of 60 degrees make half a turn at each corner, and everywhere else a tetrahedron is flat, on its edges too.
   // However it is cut open, the piece tiles the plane (Akiyama, Tile-makers and semi-tile-makers, 2007). Seen so that all four corners are in sight.
   solid('pillow_tetra', tetrahedron, { az: -80, el: -10 }),

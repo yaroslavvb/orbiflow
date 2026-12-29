@@ -6,6 +6,7 @@
 // has the link for its binding, each a formula, and soap films on a wire, which are solved on the spot.
 
 import { add3 as add, sub3 as sub, scale3 as mul, mix3 as mix, cross3 as cross, norm3 as norm } from './gl-math.js';
+import { levelMesh } from './surface-level.js';
 
 const { PI, SQRT2, SQRT1_2, abs, atan2, cos, floor, hypot, max, min, round, sign, sin, sqrt } = Math, TAU = 2 * PI;
 
@@ -40,11 +41,12 @@ const closer = (u, at, by) => u - (by / TAU) * sin(TAU * (u - at));
 // torus link of p and q, and the rest falls into pages, one for each direction of z^p + w^q. This is the page where it is real and
 // positive. Saul Schleimer and Henry Segerman printed such pages (Seifert surfaces for torus knots and links, 2012). 2 and 2 make Heinz
 // Hopf's link, and the page is half of William Clifford's flat torus; 2 and 3 the trefoil, 2 and 4 Solomon's knot, 2 and 5 the cinquefoil,
-// 2 and 6 the link of the interlaced hexagram, 3 and 3 three rings, every two of them linked.
+// 2 and 6 the link of the interlaced hexagram, 3 and 3 three rings, every two of them linked, 3 and 6 three rings, every two of them linked twice.
 //
 // z^p = T (c + i s n)² and w^q = T (n - i s c)², c and n the cosine and sine of h, add up to T (1 - s²). So s = ±1 is the rim, and p q
 // patches, s from -1 to 1 and h from 0 to a quarter turn, make up the page: q of them meet where w = 0, and p where z = 0. T brings the
-// point onto the sphere. It is seen from the middle of the opposite page: so the page is p discs, one above the other, joined by q bands.
+// point onto the sphere. It is seen from the middle of the opposite page: so the page is p discs, one above the other, each joined to the
+// next by q bands.
 /** The point s, h of a patch of disc j: how far z is from 0 and in which direction, and the same of w. */
 function pageAt(p, q, j, s, h) {
   const c = cos(h), n = sin(h), A = (c * c + s * s * n * n) ** (2 / p), B = (n * n + s * s * c * c) ** (2 / q), e = q / p;
@@ -75,6 +77,19 @@ function torusPage(p, q, k, n, m) {
   }
   return { pos, nrm, tri };
 }
+
+// The trefoil's page once more, seen from a point of the knot itself. That point goes to infinity: the knot becomes a line that runs on for ever both ways with a trefoil tied in it, a long knot, and the page a half plane with a
+// handle at its edge. So it has one mirror, whose one corner lies at infinity: o∗∞. The drawing ends on a ball. A half turn about the upright axis carries the line onto itself, and changes the sides of the sheet.
+//
+// Where |w| = r, r³ + r² = 1, lies the point (i a, r) of the knot, from which it is seen. t, the way of the knot there, goes along x; z is the axis.
+const LONG = 2.6, R3 = 0.7548776662466927, A3 = sqrt(1 - R3 * R3), T0 = (-3 * A3) / hypot(3 * A3, 2 * R3), T3 = (2 * R3) / hypot(3 * A3, 2 * R3);
+let knotRe = 0, knotIm = 0;
+/** z² + w³ at a point of space, in the measure of space: its real part (0 on the knot) and its imaginary one (0 on its page, and on the page across from it). */
+function fromKnot(x, y, z) {
+  const s = x * x + y * y + z * z, d = 1 + s, u = 2 * (x * T0 + y * T3), v = 2 * z * R3 + (s - 1) * A3, p = (s - 1) * R3 - 2 * z * A3, q = 2 * (x * T3 - y * T0);
+  knotRe = ((p * p - 3 * q * q) * p / d + u * u - v * v) / d; knotIm = ((3 * p * p - q * q) * q / d + 2 * u * v) / d;
+}
+const longPage = (k) => levelMesh({ f: (x, y, z) => { fromKnot(x, y, z); return knotIm; }, box: [[-LONG - 0.3, -LONG - 0.3, -LONG - 0.3], [LONG + 0.3, LONG + 0.3, LONG + 0.3]], cells: round(64 * k), keep: (x, y, z) => { fromKnot(x, y, z); return min(knotRe, LONG - hypot(x, y, z)); } });
 
 // A Möbius band with three half twists in place of one: its one rim is a trefoil knot. It is a strip of a ruled minimal surface of the
 // 3-sphere (Blaine Lawson, Complete minimal surfaces in S³, 1970: his τ(3, 2)), z = i sin(a) e^(3it) and w = cos(a) e^(2it), just so wide
@@ -136,13 +151,16 @@ function tighten(sheet, held, rounds) {
     for (const enough = 0.01 * left; left > enough;) { pull(w, ends, p, q); left = step(pos, r, p, q, D, left); }
   }
 }
-/** The light of a sheet: at each point that of the faces round it, the larger ones more. */
+/**
+ * The light of a sheet: at each point that of the faces round it, each by the sine of its angle there over the lengths of its two sides (Nelson Max, Weights for computing vertex normals from facet
+ * normals, 1999). By their areas alone the long thin ones round a point where a wire goes through say too much, and show as streaks.
+ */
 function lightOf({ pos, tri }) {
   const nrm = new Float64Array(pos.length);
-  for (let t = 0; t < tri.length; t += 3) {
-    const a = 3 * tri[t], b = 3 * tri[t + 1], c = 3 * tri[t + 2], ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
-    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
-    for (let k = 0, v = a; k < 3; k++, v = k === 1 ? b : c) { nrm[v] += x; nrm[v + 1] += y; nrm[v + 2] += z; }
+  for (let q = 0; q < tri.length; q++) {
+    const k = q % 3, a = 3 * tri[q], b = 3 * tri[k === 2 ? q - 2 : q + 1], c = 3 * tri[k === 0 ? q + 2 : q - 1];
+    const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2], w = 1 / ((ux * ux + uy * uy + uz * uz) * (vx * vx + vy * vy + vz * vz));
+    nrm[a] += w * (uy * vz - uz * vy); nrm[a + 1] += w * (uz * vx - ux * vz); nrm[a + 2] += w * (ux * vy - uy * vx);
   }
   for (let v = 0; v < nrm.length; v += 3) { const l = hypot(nrm[v], nrm[v + 1], nrm[v + 2]) || 1; nrm[v] /= l; nrm[v + 1] /= l; nrm[v + 2] /= l; }
   return nrm;
@@ -170,9 +188,9 @@ function quartered(sheet) {
  *   group    these, each [p -> its image, 1 where the sheet comes out of it the other side up]; the first leaves everything in place
  *   sheets   one piece of the film, laid out roughly, as grids of n[0] by n[1] steps: [{ n, wire(u), spine(u) }], the row of points on the wire and the row farthest from it, u from 0
  *            to 1. All rows run along the wire. The piece and its images are sewn together where their borders lie in one place
- *   halves   how often the triangles are cut in four
+ *   times    how often the triangles are cut in four
  */
-function film({ group, sheets }, halves) {
+function film({ group, sheets }, times) {
   const { pos, tri, lay } = quilt(), held = [], sides = new Map(), ends = [], of = [], laid = [];
   for (const [g, over] of group) for (const { n: [N, M], wire, spine } of sheets) laid.push([lay(N, M, (i, j) => g(mix(wire(i / N), spine(i / N), j / M)), over), N, (u) => g(wire(u))]);
   const side = (a, b) => { const key = `${min(a, b)},${max(a, b)}`; if (!sides.has(key)) { sides.set(key, ends.length / 2); ends.push(3 * a, 3 * b); } return sides.get(key); };
@@ -181,7 +199,7 @@ function film({ group, sheets }, halves) {
   let rim = laid.flatMap(([id, N, wire]) => Array.from({ length: N }, (_, i) => { const e = side(id[i], id[i + 1]), u = i / N, v = (i + 1) / N; held[id[i]] = held[id[i + 1]] = true; return ends[2 * e] === 3 * id[i] ? [e, wire, u, v] : [e, wire, v, u]; }));
   let sheet = { pos: Float64Array.from(pos), tri: Int32Array.from(tri), ends: Int32Array.from(ends), of: Int32Array.from(of) };
   tighten(sheet, held, 16);
-  for (let half = 0; half < halves; half++) {
+  for (let half = 0; half < times; half++) {
     const n = sheet.pos.length / 3;
     sheet = quartered(sheet);
     // (a new point of the rim is put on the wire itself)
@@ -207,35 +225,39 @@ const stay = (p) => p, minus = ([x, y, z]) => [-x, -y, -z];
 // kenbrakke.com) this is the only one with two sides. A third of a turn about (1, 1, 1) carries it onto itself, and so does the reflection
 // in its middle; the piece is what hangs in half a ring. Six times a wire goes through the sheet, which turns about it there by half a turn
 // within a short way: the points of the wire lie closer.
-function borromean(halves) {
+function borromean(times) {
   const next = ([x, y, z]) => [z, x, y], back = ([x, y, z]) => [y, z, x], group = [stay, next, back].flatMap((g) => [[g, 0], [(p) => minus(g(p)), 0]]);
   const wire = (u) => { const t = PI * (closer(u, 0.755, 0.5) - 0.25); return [1.6 * cos(t), sin(t), 0]; };
-  return film({ group, sheets: [{ n: [18, 4], wire, spine: folded(along([0.52, 0.52, 0.52], [0, 1.15, 0], [0, 0, 0]), back) }] }, halves);
+  return film({ group, sheets: [{ n: [18, 4], wire, spine: folded(along([0.52, 0.52, 0.52], [0, 1.15, 0], [0, 0, 0]), back) }] }, times);
 }
 
-// The figure-eight knot, and the film with two sides on it. The wire is Ken Brakke's (Soap films on knots, his file fig8full.fe). A quarter
-// turn with a reflection carries it onto itself; the piece is what hangs in a quarter of it.
-function figureEight(halves) {
+// The figure-eight knot, and the film with two sides on it. The wire is Ken Brakke's (Soap films on knots, kenbrakke.com, his file
+// fig8rect.fe) with its second and third coordinates exchanged: its mirror image, which is the same knot. A quarter turn with a reflection
+// carries it onto itself; the piece is what hangs in a quarter of it.
+function figureEight(times) {
   const quarter = ([x, y, z]) => [y, -x, -z], half = ([x, y, z]) => [-x, -y, z], group = [stay, quarter, half, (p) => quarter(half(p))].map((g) => [g, 0]);
   const wire = (u) => { const t = PI * (0.2167 + 0.5 * closer(u, 0.09, 0.6)); return [0.2 * cos(t) + 0.5 * sin(t) + 0.8 * cos(3 * t) - 0.5 * sin(3 * t), 0.5 * cos(t) - 0.2 * sin(t) + 0.5 * cos(3 * t) + 0.8 * sin(3 * t), cos(2 * t) + (0.2 * SQRT2 - SQRT1_2) * sin(2 * t)]; };
-  return film({ group, sheets: [{ n: [24, 4], wire, spine: folded(along([0, 0, -0.75], [0.35, -0.26, -0.66], [0.5, -0.35, -0.42], [0, 0, 0]), half) }] }, halves);
+  return film({ group, sheets: [{ n: [24, 4], wire, spine: folded(along([0, 0, -0.75], [0.35, -0.26, -0.66], [0.5, -0.35, -0.42], [0, 0, 0]), half) }] }, times);
 }
 
-// Three round rings in a row, the middle one flat and through both the others, and the film with two sides on them: a pair of pants. A half
-// turn about the row carries it onto itself, the other side up, and so does the reflection that changes the outer rings. Two pieces, on the
-// upper half of the left ring and on a quarter of the middle one, meet along a line from the plane between the outer rings to the row.
-function ringChain(halves) {
+// Three round rings in a row, the middle one flat and through both the others, and the film with two sides on them: a pair of pants. The
+// chain is two of Hopf's links joined, the simplest link that binds a book with pairs of pants for its pages (Carson Rogers, The genus zero,
+// 3-component fibered links in S³, 2020, arXiv 2006.01341). The measures of the rings are ours. A half turn about the row carries the film
+// onto itself, the other side up, and so does the reflection that changes the outer rings. Two pieces, on the upper half of the left ring
+// and on a quarter of the middle one, meet along a line from the plane between the outer rings to the row.
+function ringChain(times) {
   const half = ([x, y, z]) => [x, -y, -z], other = ([x, y, z]) => [-x, y, z], line = along([0, -0.32, 0.06], [-0.75, -0.22, 0.2], [-1.45, 0, 0]);
   const left = { n: [12, 3], wire: (u) => [-1.15 + 0.85 * cos(PI * u), 0, 0.85 * sin(PI * u)], spine: (u) => (u < 1 / 3 ? mul(line(0), 3 * u) : line(1.5 * u - 0.5)) };
   const flat = { n: [8, 3], wire: (u) => [-cos((PI / 2) * u), -sin((PI / 2) * u), 0], spine: (u) => line(1 - u) };
-  return film({ group: [[stay, 0], [half, 1], [other, 1], [minus, 0]], sheets: [left, flat] }, halves);
+  return film({ group: [[stay, 0], [half, 1], [other, 1], [minus, 0]], sheets: [left, flat] }, times);
 }
 
-// Hermann Amandus Schwarz, 1865: the film in four edges of a regular tetrahedron. A straight edge is an axis of a half turn of the film
-// beyond it, and those half turns spread it over all of space, as his surface D. On the film each of them is a mirror, and the corners have
-// 60°. Six edges of a cube, with corners of 90°, hold another piece of D. Straight lines run through the middle of each from side to side,
-// and plane ones from corner to corner: eight triangles of ∗642 make up the one, and twelve the other.
-/** A wire with the corners P, bent there over the width of a rail (a tube laid round a sharp corner is pinched), with more of its points near them. */
+// Hermann Amandus Schwarz, 1865 (Gesammelte Mathematische Abhandlungen I, 1890, pp. 1-5): the film in four edges of a regular tetrahedron.
+// A straight edge is an axis of a half turn of the film beyond it, and those half turns spread it over all of space, as his surface D. On
+// the film each of them is a mirror, and the corners have 60°. Six edges of a cube, with corners of 90°, hold another piece of D. Straight
+// lines run through the middle of each from side to side, and plane ones from corner to corner: eight triangles of ∗642 make up the one,
+// and twelve the other.
+/** A wire with the corners P, bent there over the width of a rail as a real one is (a tube that turns at a point is pinched), with more of its points near them. */
 function frame(P) {
   const n = P.length, BEND = 0.09;
   return (u) => {
@@ -243,22 +265,23 @@ function frame(P) {
     return on < w ? add(at, add(mul(arm(-1), w * (1 - t) * (1 - t)), mul(arm(1), w * t * t))) : add(at, mul(arm(sign(v)), on));
   };
 }
-const discIn = (P, n) => (halves) => film({ group: [[stay, 0]], sheets: [{ n: [n * P.length, 5], wire: frame(P), spine: () => mul(P.reduce(add), 1 / P.length) }] }, halves);
-const tetraFilm = discIn([[1, 1, 1], [-1, -1, 1], [-1, 1, -1], [1, -1, -1]], 8), cubeFilm = discIn([[1, 1, -1], [-1, 1, -1], [-1, 1, 1], [-1, -1, 1], [1, -1, 1], [1, -1, -1]], 6);
+const discIn = (P, n) => (times) => film({ group: [[stay, 0]], sheets: [{ n: [n * P.length, 5], wire: frame(P), spine: () => mul(P.reduce(add), 1 / P.length) }] }, times);
+const tetraFilm = discIn([[1, 1, 1], [-1, 1, -1], [-1, -1, 1], [1, -1, -1]], 8), cubeFilm = discIn([[1, 1, -1], [-1, 1, -1], [-1, 1, 1], [-1, -1, 1], [1, -1, 1], [1, -1, -1]], 6);
 /** A line through the middle of a sheet, f(s) for s from -to to `to`. */
 const run = (f, n = 8, to = 1) => ({ closed: false, points: Array.from({ length: n + 1 }, (_, i) => f(to * ((2 * i) / n - 1))) });
 /** The plane line, the same on both: its height over the way from the middle of the first to a corner. Schwarz's formula gives it as elliptic integrals; these four numbers are within 0.0001 of that. */
 const bow = (s) => s * s * (0.8444 + s * s * (0.1796 + s * s * (0.1116 - 0.1356 * s * s)));
 const SHY = 0.975;                                                           // (it ends a hair before the corner, where the wire is bent)
-const tetraLines = () => [run((s) => [s, 0, 0]), run((s) => [0, 0, s]), run((s) => [s, bow(s), s], 32, SHY), run((s) => [s, -bow(s), -s], 32, SHY)];
+const tetraLines = () => [run((s) => [s, 0, 0]), run((s) => [0, s, 0]), run((s) => [s, s, bow(s)], 32, SHY), run((s) => [s, -s, -bow(s)], 32, SHY)];
 const cubeLines = () => [stay, ([x, y, z]) => [z, x, y], ([x, y, z]) => [y, z, x]].flatMap((g) => [run((s) => g([0, s, -s])), run((s) => g([s, s, sign(s) * (bow(1 - abs(s)) - 1)]), 32, SHY)]);
 
 // ---------------------------------------------------------------------------------------------------------------
 // Two sheets that are flat, or bent alike everywhere, and say so to the last digit.
 
-// Schwarz's lantern (about 1880): m rings of 2n flat triangles with their corners on a cylinder. Make them small, with rings enough, and
-// they close in on the cylinder while their area grows without end. Round every corner the angles add up to a full turn: it is folded from
-// a flat strip of paper, in the pattern of Yoshimaru Yoshimura.
+// Schwarz's lantern (1880; Sur une définition erronée de l'aire d'une surface courbe, in his Abhandlungen II, 1890, pp. 309-311): m rings
+// of 2n flat triangles with their corners on a cylinder. Make them small, with rings enough, and they close in on the cylinder while their
+// area grows without end. Round every corner the angles add up to a full turn: it is folded from a flat strip of paper, in the pattern of
+// Yoshimaru Yoshimura. (Each triangle is cut in sixteen. One would draw the same, but the tests ask for 24 points on a rim.)
 function lantern(n = 6, m = 8, H = 2.4, parts = 4) {
   const pos = [], nrm = [], tri = [], weld = [], seen = new Map(), at = (i, k) => { const a = (TAU * (k + (i % 2) / 2)) / n; return [cos(a), sin(a), (H * i) / m - H / 2]; };
   const face = (A, B, C) => {
@@ -293,7 +316,7 @@ function ahead(S, out) {
   }
 }
 function hyperbolicDisc(k) {
-  const a = PI / WAVES, cols = 36 * k, rows = 24 * k, fine = 6 / k, h = REACH / (rows * fine), half = [];
+  const a = PI / WAVES, cols = round(36 * k), rows = round(24 * k), fine = max(1, round(6 / k)), h = REACH / (rows * fine), half = [];
   for (let i = 0; i <= cols; i++) {
     const psi = a * closer(i / cols, 0, 0.35), S = [0, 0, psi, a, sin(a), 0, 0, 0, cos(psi), sin(psi), 0, 0, 0, 1], T = S.slice(), K = [0, 1, 2, 3].map(() => S.slice());
     for (let j = 0; j <= rows * fine; j++) {
@@ -335,15 +358,17 @@ export const FILMS = {
   borromean_film: { id: 'borromean_film', closed: false, sides: 2, mesh: (k) => borromean(halves(k)), front: 1, eye: { az: -133, el: 35 } },
   trefoil_page: { id: 'trefoil_page', closed: false, sides: 2, mesh: (k) => torusPage(2, 3, k, 32, 22), front: 1, eye: { az: 30, el: 40 } },
   figure_eight_film: { id: 'figure_eight_film', closed: false, sides: 2, mesh: (k) => figureEight(halves(k)), front: 1, eye: { az: -150, el: 6 } },
+  long_trefoil: { id: 'long_trefoil', closed: false, sides: 2, mesh: (k) => longPage(k), cut: (p) => { fromKnot(p[0], p[1], p[2]); return knotRe > 0.04; }, front: -1, eye: { az: -42, el: 22 } },
   solomon_page: { id: 'solomon_page', closed: false, sides: 2, mesh: (k) => torusPage(2, 4, k, 30, 20), front: 1, eye: { az: 22, el: 42 } },
   cinquefoil_page: { id: 'cinquefoil_page', closed: false, sides: 2, mesh: (k) => torusPage(2, 5, k, 28, 20), front: 1, eye: { az: 36, el: 42 } },
   hexafoil_page: { id: 'hexafoil_page', closed: false, sides: 2, mesh: (k) => torusPage(2, 6, k, 26, 18), front: 1, eye: { az: 15, el: 42 } },
+  sextic_page: { id: 'sextic_page', closed: false, sides: 2, mesh: (k) => torusPage(3, 6, k, 22, 16), front: 1, eye: { az: 30, el: 15 } },
   triple_page: { id: 'triple_page', closed: false, sides: 2, mesh: (k) => torusPage(3, 3, k, 30, 20), front: 1, eye: { az: 30, el: 15 } },
   hopf_band: { id: 'hopf_band', closed: false, sides: 2, mesh: (k) => torusPage(2, 2, k, 36, 28), front: 1, eye: { az: 24, el: 24 } },
   trefoil_moebius: { id: 'trefoil_moebius', closed: false, sides: 1, charts: trefoilBand, front: 1, eye: { az: 30, el: 58 } },
   ring_chain: { id: 'ring_chain', closed: false, sides: 2, mesh: (k) => ringChain(halves(k)), front: 1, eye: { az: 38, el: -40 } },
-  schwarz_film: { id: 'schwarz_film', closed: false, sides: 2, mesh: (k) => tetraFilm(halves(k)), lines: tetraLines, front: -1, eye: { az: -151, el: -49 } },
-  hexagon_film: { id: 'hexagon_film', closed: false, sides: 2, mesh: (k) => cubeFilm(halves(k)), lines: cubeLines, front: 1, eye: { az: -141, el: 38 } },
+  schwarz_film: { id: 'schwarz_film', closed: false, sides: 2, mesh: (k) => tetraFilm(halves(k)), lines: tetraLines, front: 1, eye: { az: 20, el: 8 } },
+  hexagon_film: { id: 'hexagon_film', closed: false, sides: 2, mesh: (k) => cubeFilm(halves(k)), lines: cubeLines, front: 1, eye: { az: -32, el: 63 } },
   schwarz_lantern: { id: 'schwarz_lantern', closed: false, sides: 2, mesh: () => lantern(), front: 1, eye: { az: 12, el: 20 } },
-  hyperbolic_disc: { id: 'hyperbolic_disc', closed: false, sides: 2, mesh: (k) => hyperbolicDisc(k), lines: discLines, front: 1, eye: { az: 18, el: 38 } },
+  hyperbolic_disc: { id: 'hyperbolic_disc', closed: false, sides: 2, mesh: (k) => hyperbolicDisc(k), lines: discLines, front: 1, eye: { az: 30, el: 37 } },
 };

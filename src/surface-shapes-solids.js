@@ -73,16 +73,19 @@ function durer() {
 // hexagon has (Ceballos, Santos, Ziegler, Many non-equivalent realizations of the associahedron, arXiv 1109.5544): each corner of
 // the hexagon counts the area of the triangles that meet in it, and the six counts fill no more than three dimensions.
 const associahedron = () => hull(orbit([[0, 0, sqrt(6)], [0, 2, 0], [sqrt(3), 0, sqrt(1.5)]], [turn(3), overY, overZ]));
-/** What each face stands for: a hexagon with the one diagonal that all the cuttings at its corners share, a short one on a pentagon and a long one on a rhombus. */
+/**
+ * What each face stands for: a hexagon with the one diagonal that all the cuttings at its corners share, a short one on a pentagon and a long one on a rhombus. (The hexagon has a point on either side of each corner:
+ * the stage bends its tube between them, and does not make it thinner all along the sides.)
+ */
 const diagonalOnEach = (F) => F.flatMap((f) => {
   const five = f.length === 5, m = mul(f.reduce(add), 1 / f.length), e = norm(sub(f.find((p) => abs(p[2]) > (five ? 2 : 1)), m)), w = cross(norm(cross(sub(f[1], f[0]), sub(f[2], f[0]))), e);
-  const H = range(6, (k) => add(m, add(mul(e, 0.55 * cos((k * PI) / 3)), mul(w, 0.55 * sin((k * PI) / 3)))));
-  return [{ closed: true, points: H }, { closed: false, points: five ? [H[1], H[5]] : [H[0], H[3]] }];
+  const H = range(6, (k) => { const a = ((five ? k + 1 : k) * PI) / 3; return add(m, add(mul(e, 0.55 * cos(a)), mul(w, 0.55 * sin(a)))); });
+  return [{ closed: true, points: H.flatMap((p, k) => { const q = H[(k + 1) % 6]; return [p, mix(p, q, 0.05), mix(p, q, 0.95)]; }) }, { closed: false, points: [H[0], H[five ? 4 : 3]] }];
 });
 
 // The two snub solids of Archimedes, as Johannes Kepler named them (Harmonices Mundi, 1619): the faces of a cube, or of a dodecahedron,
-// moved apart and each turned a little the same way, and the gaps filled with triangles. TRI is the root of t^3 = t^2 + t + 1, and x
-// that of x^3 + 2 x^2 = PHI^2.
+// moved apart and each turned a little the same way, and the gaps filled with triangles. The corners are Wikipedia's (Snub cube, Snub
+// dodecahedron): TRI is the root of t^3 = t^2 + t + 1, x that of x^3 + 2 x^2 = PHI^2, and `fifth` a fifth of a turn about (0, 1, PHI).
 const TRI = (1 + cbrt(19 - 3 * sqrt(33)) + cbrt(19 + 3 * sqrt(33))) / 3;
 const snubCube = () => hull(orbit([[1, 1 / TRI, TRI]], [quarter, round3]));
 function snubDodecahedron() {
@@ -103,7 +106,9 @@ function weairePhelan() {
 
 // Two crystals with twelve equal pentagons. Pyrite's {210}: on each face of a cube a roof, a quarter as high as the cube (h in halves
 // of it); the fourth bubble of Weaire and Phelan's foam is the same solid. And the tetartoid, a form of cobaltite: for nearly any
-// 0 <= a <= b <= c it has the turns of a tetrahedron and no mirror, and here it is as lopsided as is still handsome.
+// 0 <= a <= b <= c it has the turns of a tetrahedron and no mirror, and here it is as lopsided as is still handsome. One of its faces has
+// the corners (a, b, c), (-a, -b, c), (-p, -p, p), (-c, -a, b) and (-q, q, q), and p and q are such that it is flat (Wikipedia,
+// Dodecahedron, section Tetartoid).
 const pyritohedron = (h = 0.5) => hull(orbit([[1, 1, 1], [0, 1 + h, 1 - h * h]], [overX, round3]));
 function tetartoid(a = 0.5, b = 1, c = 2) {
   const n = c * (a * a - b * c), p = n / (a * a - a * b + b * b + a * c - 2 * b * c), q = n / (a * a + a * b + b * b - a * c - 2 * b * c);
@@ -153,8 +158,9 @@ const sidesOf = (F) => F.flatMap((f) => f.map((p, i) => [p, f[(i + 1) % f.length
 const wholeLines = (F) => [...sidesOf(F), ...F.flatMap(([a, b, c, d]) => [[a, c], [b, d]]).map((points) => ({ closed: false, points }))];
 
 // The noperthedron (Jakob Steininger and Sergey Yurkevich, A convex polyhedron without Rupert's property, 2025, arXiv 2508.18475): the
-// first convex solid that is known not to pass through a hole in its own twin. Its 90 corners are three points, turned by fifteenths of
-// a turn and put through the middle. Neighbours among its 150 triangles are bent by so little that only their edges tell them apart.
+// first convex polyhedron that is known not to pass through a hole in its own twin. Its 90 corners are three points, turned by
+// fifteenths of a turn and put through the middle. Neighbours among its 150 triangles are bent by so little that only their edges tell
+// them apart.
 const noperthedron = () => hull(orbit([[152024884 / 259375205, 0, 210152163 / 259375205], [0.6632738028, 0.6106948881, 0.3980949609], [0.8193990033, 0.5298215096, 0.1230614493]], [turn(15), through]));
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -162,7 +168,8 @@ const noperthedron = () => hull(orbit([[152024884 / 259375205, 0, 210152163 / 25
 
 // Klaus Steffen's polyhedron (1978): fourteen stiff triangles, and yet it bends. This is the middle of its motion, the one position
 // that has a half turn. Its edges are 17, 12, 11, 10 and 5 long, its corners those of Alexandrov and Volokitin, who proved in 2025
-// that it never meets itself (arXiv 2508.02392).
+// that in this position it nowhere meets itself (arXiv 2508.02392). Once corner 9 has gone 13.7 degrees round the line 34, either way,
+// it does.
 function steffen() {
   const V = { 1: [0, -8.5, sqrt(166) / 2], 3: [-5.5, 0, 0], 5: [-1.98248, 0.834943, 3.453972], 6: [6.895595, -4.796312, 0.218428], 9: [0, 0, -1.5 * sqrt(31)] };
   Object.assign(V, { 2: halfZ(V[1]), 4: halfZ(V[3]), 8: halfZ(V[5]), 7: halfZ(V[6]) });
@@ -182,7 +189,9 @@ function twistedPrism(n, h = 2) {
 // A snow crystal, a stellar plate after the photographs of Kenneth Libbrecht (snowcrystals.com): a plate with six ribs, which run out
 // into arms with a pair of branches at 60 degrees and a longer plate at the end. Every side of the outline is one of the six facets of
 // ice, and every plate has a hipped roof above and below, whose ridges run to its corners, as the crystal's do: a point is `steep`
-// times as high as it is far from the nearest side of its plate, and the plate in the middle is flat from the height `flat` on.
+// times as high as it is far from the nearest side of its plate, and the plate in the middle goes level `flat` in from its sides.
+// An arm is 1 long and 2 w wide. The plate at its end is 2 tip wide, and its inner corner, hidden in the arm, lies `from` out; a pair of
+// branches, `long` each, springs from `at`; and `plate` is how far the sides of the middle plate are from its centre.
 function snow({ w = 0.07, tip = 0.13, from = 0.62, at = 0.47, long = 0.33, plate = 0.3, flat = 0.032, steep = 0.8 } = {}) {
   const T = 1 / sqrt(3), H = sqrt(3) / 2, q = w - flat, branch = (x, y, h) => [at + x / 2 - y * H, x * H + y / 2, h];
   // half an arm, from above: [along it, across it, height]
@@ -229,7 +238,7 @@ function scutoid() {
 
 // ---------------------------------------------------------------------------------------------------------------
 
-/** How far a solid reaches from the middle of its box: what the stage gives every drawing alike (surface-mesh.js, framed). */
+/** How far a solid reaches from the middle of its own box; the roundings are shares of it. */
 const reach = (P) => { const mid = [0, 1, 2].map((k) => (min(...P.map((p) => p[k])) + max(...P.map((p) => p[k]))) / 2); return max(...P.map((p) => len(sub(p, mid)))); };
 /** A solid: `round` how far from an edge a face begins to bend, as a share of the solid's own reach; `lines` what is drawn on it, asked for its faces and that distance. */
 function solid(id, faces, eye, { round = 0.04, lines } = {}) {
@@ -253,8 +262,8 @@ export const SOLIDS = Object.fromEntries([
   solid('perfect_box_2', () => box(1120, 1035, 840, 1525, 1400, 969), { az: 116, el: 17 }, { round: 0.012, lines: wholeLines }),
   solid('noperthedron', noperthedron, { az: 0, el: 26 }, { round: 0.01, lines: sidesOf }),
   solid('steffen', steffen, { az: 12, el: 14 }, { round: 0.015 }),
-  solid('twisted_prism_5', () => twistedPrism(5), { az: 40, el: 18 }, { round: 0.018 }),
-  solid('twisted_prism_6', () => twistedPrism(6), { az: 30, el: 18 }, { round: 0.018 }),
+  solid('twisted_prism_5', () => twistedPrism(5), { az: 27, el: 27 }, { round: 0.018 }),
+  solid('twisted_prism_6', () => twistedPrism(6), { az: 36, el: 27 }, { round: 0.018 }),
   solid('snow_crystal', () => snow(), { az: -12, el: 12 }, { round: 0.012 }),
   ['scutoid', { id: 'scutoid', closed: true, sides: 2, front: 1, mesh: () => scutoid(), seams: NO_SEAMS, eye: { az: 18, el: 19 } }],
 ]);

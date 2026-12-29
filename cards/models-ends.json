@@ -329,7 +329,7 @@
     "rivin": { "name": "Igor Rivin", "born": 1961, "died": null, "tag": "geometer, Temple University" },
     "hodgson": { "name": "Craig Hodgson", "born": null, "died": null, "tag": "geometer, Melbourne" },
     "smith-wd": { "name": "Warren Smith", "born": null, "died": null, "tag": "mathematician, Princeton" },
-    "hanson": { "name": "Andrew Hanson", "born": null, "died": null, "tag": "computer scientist, Indiana University" },
+    "hanson": { "name": "Andrew Hanson", "born": 1944, "died": null, "tag": "computer scientist, Indiana University" },
     "ewing": { "name": "John Ewing", "born": null, "died": null, "tag": "mathematician, Indiana University" },
     "greene": { "name": "Brian Greene", "born": 1963, "died": null, "tag": "physicist, Columbia University" },
     "perrault": { "name": "Claude Perrault", "born": 1613, "died": 1688, "tag": "physician and architect, Paris" },

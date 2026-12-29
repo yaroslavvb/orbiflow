@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { MAPS, quotientsOf } from '../tools/lib/quotients.mjs';
 import { copiesIn, lines, surfaceKey } from '../src/surface-views.js';
 import { SHAPES } from '../src/surface-shapes.js';
+import { meshOf, kindOf, linesOf } from '../src/surface-mesh.js';
 import { parseSignature } from '../src/signature.js';
 
 /** Which map each drawing is, by its corners, sides and faces. */
@@ -44,6 +45,41 @@ test('every cover that is a regular map, or a sphere less a few points, stands o
   }
   assert.ok(held > 90, `${held} lines`);
   assert.equal(made.size, new Set(Object.values(IS)).size, 'every map is asked');
+});
+
+test('Petersen\'s graph leaves a surface with three handles in one piece, a disc with thirty sides, three at a corner: thirty copies of 2,3,30', () => {
+  const mesh = meshOf(SHAPES.petersen), lines = linesOf(SHAPES.petersen), sub = (a, b) => a.map((x, i) => x - b[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], far = (p, q) => Math.hypot(...sub(p, q));
+  // the corners: where the open lines end. Six of them lie on the closed one, which they cut into six sides
+  const corners = [], cornerAt = (p) => { let i = corners.findIndex((q) => far(p, q) < 1e-6); if (i < 0) i = corners.push(p) - 1; return i; }, ring = lines.find((l) => l.closed).points;
+  const sides = lines.filter((l) => !l.closed).map(({ points }) => [cornerAt(points[0]), cornerAt(points.at(-1))]), on = corners.map((p, i) => [i, ring.reduce((best, q, j) => (far(p, q) < far(p, ring[best]) ? j : best), 0)]).filter(([i, j]) => far(corners[i], ring[j]) < 0.02).sort((a, b) => a[1] - b[1]).map(([i]) => i);
+  on.forEach((i, k) => sides.push([i, on[(k + 1) % on.length]]));
+  const next = corners.map((_, i) => sides.filter((s) => s.includes(i)).map((s) => s[0] + s[1] - i));
+  assert.deepEqual([corners.length, sides.length, on.length], [10, 15, 6]);
+  assert.ok(next.every((l) => new Set(l).size === 3), 'three sides at every corner, to three others');
+  // (of all such graphs with ten corners Petersen's alone has no way round of three or four sides)
+  for (const [i, l] of next.entries()) for (const a of l) for (const b of l) if (a < b) assert.ok(!next[a].includes(b) && !next[a].some((c) => c !== i && next[b].includes(c)), 'no way round shorter than five');
+  // what the lines leave: triangles are joined over an edge unless a line passes between their middles
+  const { pos, nrm, tri } = mesh, P = (v) => [pos[3 * v], pos[3 * v + 1], pos[3 * v + 2]], n = tri.length / 3, mid = (t) => [0, 1, 2].map((k) => (pos[3 * tri[3 * t] + k] + pos[3 * tri[3 * t + 1] + k] + pos[3 * tri[3 * t + 2] + k]) / 3), W = 0.08, near = new Map(), box = (p) => p.map((x) => Math.floor(x / W)).join();
+  for (const { points, closed } of lines) for (let i = closed ? 0 : 1; i < points.length; i++) {
+    const a = points.at(i - 1), b = points[i], lo = a.map((x, k) => Math.floor(Math.min(x, b[k]) / W) - 1), hi = a.map((x, k) => Math.floor(Math.max(x, b[k]) / W) + 1);
+    for (let x = lo[0]; x <= hi[0]; x++) for (let y = lo[1]; y <= hi[1]; y++) for (let z = lo[2]; z <= hi[2]; z++) { const k = [x, y, z].join(); near.set(k, [...(near.get(k) || []), [a, b]]); }
+  }
+  const passes = (p, q, N) => (near.get(box(p)) || []).some(([a, b]) => { const d = sub(q, p), e = sub(b, a); return Math.abs(dot(sub(a, p), N)) < 0.05 && dot(cross(d, sub(a, p)), N) * dot(cross(d, sub(b, p)), N) <= 0 && dot(cross(e, sub(p, a)), N) * dot(cross(e, sub(q, a)), N) <= 0; });
+  const up = Array.from({ length: n }, (_, i) => i), top = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, over = new Map();
+  for (let t = 0; t < n; t++) for (let e = 0; e < 3; e++) {
+    const a = tri[3 * t + e], b = tri[3 * t + ((e + 1) % 3)], k = a < b ? `${a} ${b}` : `${b} ${a}`, s = over.get(k);
+    if (s === undefined) { over.set(k, t); continue; }
+    const N = [0, 1, 2].map((i) => (nrm[3 * a + i] + nrm[3 * b + i]) / 2), m = P(a).map((x, i) => (x + P(b)[i]) / 2);
+    if (!passes(m, mid(s), N) && !passes(m, mid(t), N)) up[top(s)] = top(t);
+  }
+  const size = new Map();
+  for (let t = 0; t < n; t++) size.set(top(t), (size.get(top(t)) || 0) + 1);
+  // (a corner may shut in the triangle that it lies in)
+  const [most, ...rest] = [...size.values()].sort((a, b) => b - a);
+  assert.ok(most > 0.99 * n && rest.every((k) => k < 4), `one piece, not ${size.size} of ${[most, ...rest].slice(0, 5)} triangles`);
+  // -4 = 10 - 15 + 1: so the one piece counts 1, and is a disc
+  assert.equal(kindOf(mesh).chi, -4);
+  assert.equal(copiesIn('ooo', parseSignature('2,3,30')), 30);
 });
 
 /** The motions, turns and reflections both, that carry a list of points to itself, as matrices of three rows. */

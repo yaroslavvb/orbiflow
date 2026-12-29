@@ -21,17 +21,15 @@ section('his note of Mon 14 Dec 2026, 22:02 (n-1214-220252): the Surface\'s uppe
     ['oiii', 'o∞∞∞', 'costa'],
     ['*532', '*532', 'icosahedron'],
   ];
-  // (since Mon 28 Dec 2026 nearly all of the catalogue has a drawing: these are some of the few that have none, a bad orbifold among them)
+  // (since Mon 28 Dec 2026 all of the catalogue has a drawing: these are typed, a bad orbifold among them)
   const WITHOUT_CHOICES = [
-    ['22*i', '22*∞'],
-    ['*2225', '*2225'],
-    ['o*i', 'o*∞'],
-    ['333*i', '333*∞'],
+    ['o4', 'o4'],
+    ['33*i', '33*∞'],
+    ['o5', 'o5'],
     ['55', '55'],
     ['*44', '*44'],
     ['4x', '4×'],
     ['3*', '3*'],
-    ['o4', 'o4'],
     ['45', '45'],
   ];
 
@@ -59,7 +57,7 @@ section('his note of Mon 14 Dec 2026, 22:02 (n-1214-220252): the Surface\'s uppe
   };
 
   // 1. Initial loads without choices (including 4× and a bad orbifold) keep #sv-key hidden.
-  for (const [hash, label] of [['k=22*i&tab=surface', '22*∞'], ['k=4x&tab=surface', '4×'], ['k=45', 'bad orbifold 45']]) {
+  for (const [hash, label] of [['k=o4&tab=surface', 'o4'], ['k=4x&tab=surface', '4×'], ['k=45', 'bad orbifold 45']]) {
     const { ctx, page: P } = await openBare(contextOf(pick('laptop')[0], { colorScheme: 'dark' }), hash);
     await rest(P);
     const s = await readSv(P);
@@ -99,7 +97,7 @@ section('his note of Mon 14 Dec 2026, 22:02 (n-1214-220252): the Surface\'s uppe
         bad.push(`${fromIn}: expected visible key, got hidden=${onFrom.keyHidden}`);
         continue;
       }
-      // On ×, open the board and leave it open before switching to 22*i to verify board closes too.
+      // On ×, open the board and leave it open before switching to o4 to verify board closes too.
       if (fromIn === 'x') {
         if (device.touch) await P.tap('#sv-key'); else await P.click('#sv-key');
         await P.waitForFunction(() => window.orbiflow.surfaceViews.state().open, null, { timeout: 5000 });
@@ -109,7 +107,7 @@ section('his note of Mon 14 Dec 2026, 22:02 (n-1214-220252): the Surface\'s uppe
       }
       const targets = (fromIn === 'o**' || fromIn === 'x') ? WITHOUT_CHOICES : WITHOUT_CHOICES.slice(0, 4);
       for (const [toIn, toSig] of targets) {
-        if (fromIn === 'x' && toIn === '22*i') {
+        if (fromIn === 'x' && toIn === 'o4') {
           // Leave the board open right before switching away.
           const isOpen = await P.evaluate(() => window.orbiflow.surfaceViews.state().open);
           if (!isOpen) {
@@ -123,7 +121,7 @@ section('his note of Mon 14 Dec 2026, 22:02 (n-1214-220252): the Surface\'s uppe
           bad.push(`${fromIn}->${toIn}: hidden=${s.keyHidden}, display=${s.keyDisplay}, sv.key=${s.sv.key}, open=${s.sv.open}`);
         }
         // Return to the choiceful surface and verify key returns (with chosen drawing preserved where selected).
-        if (toIn === '22*i' || toIn === '4x') {
+        if (toIn === 'o4' || toIn === '4x') {
           await goSig(P, fromIn, fromSig);
           const back = await readSv(P);
           const wantNow = (fromIn === 'o**' || fromIn === 'x') ? pickId : back.sv.now;
@@ -138,11 +136,11 @@ section('his note of Mon 14 Dec 2026, 22:02 (n-1214-220252): the Surface\'s uppe
       bad.length ? `(${bad.slice(0, 6).join('; ')})` : `(${WITH_CHOICES.length} sources × ${WITHOUT_CHOICES.length} targets)`);
 
     // 3. Mode transitions: leaving Surface mode -> Pattern mode, switching surface, returning to Surface mode;
-    // and entering Cut mode on o** -> switching to 22*i -> leaving Cut mode.
+    // and entering Cut mode on o** -> switching to o4 -> leaving Cut mode.
     await goSig(P, 'o**', 'o**');
     if (device.touch) await P.tap('#tab-pattern'); else await P.click('#tab-pattern');
     await P.waitForFunction(() => window.orbiflow.state().main === 'pattern', null, { timeout: 5000 });
-    await goSig(P, '22*i', '22*∞');
+    await goSig(P, 'o4', 'o4');
     if (device.touch) await P.tap('#tab-surface'); else await P.click('#tab-surface');
     await P.waitForFunction(() => window.orbiflow.state().main === 'surface', null, { timeout: 5000 });
     await rest(P);
@@ -151,14 +149,14 @@ section('his note of Mon 14 Dec 2026, 22:02 (n-1214-220252): the Surface\'s uppe
     await goSig(P, 'o**', 'o**');
     if (device.touch) await P.tap('#dec'); else await P.click('#dec');
     await P.waitForFunction(() => window.orbiflow.state().dec, null, { timeout: 5000 });
-    await goSig(P, '22*i', '22*∞');
+    await goSig(P, 'o4', 'o4');
     if (device.touch) await P.tap('#dec'); else await P.click('#dec');
     await P.waitForFunction(() => !window.orbiflow.state().dec, null, { timeout: 5000 });
     await rest(P);
     const afterCut = await readSv(P);
 
     ok(afterPattern.keyHidden === true && !afterPattern.keyVisible && afterCut.keyHidden === true && !afterCut.keyVisible,
-      `${device.id} (${scheme}): switching to 22*i while in Pattern mode or Cut mode keeps #sv-key hidden on return`,
+      `${device.id} (${scheme}): switching to o4 while in Pattern mode or Cut mode keeps #sv-key hidden on return`,
       `(afterPattern=${afterPattern.keyHidden}, afterCut=${afterCut.keyHidden})`);
 
     await ctx.close();

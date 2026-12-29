@@ -1,5 +1,14 @@
 {
   "models": {
+    "bonnet_mate": {
+      "y": 1981,
+      "who": ["lawson", "tribuzy"],
+      "text": "Blaine Lawson and Renato Tribuzy prove that lengths and mean curvature leave a closed surface at most two shapes, if that curvature varies, and a sphere only one. Whether two ever occur they leave open. Forty years on, this pair of tori answers it. Laid beside its twin, this one has its two large bubbles farther apart.",
+      "sources": [
+        { "t": "Bobenko, Hoffmann and Sageman-Furnas, Compact Bonnet pairs, introduction and Figure 1 (arXiv)", "u": "https://arxiv.org/pdf/2110.06335" },
+        { "t": "Two Twisty Shapes Resolve a Centuries-Old Topology Puzzle (Quanta Magazine, 2026)", "u": "https://www.quantamagazine.org/two-twisty-shapes-resolve-a-centuries-old-topology-puzzle-20260120/" }
+      ]
+    },
     "torus": {
       "y": -150,
       "when": "about 150 BC",
@@ -200,6 +209,8 @@
     }
   },
   "people": {
+    "lawson": { "name": "Blaine Lawson", "born": 1942, "died": null, "tag": "geometer, Berkeley and Stony Brook" },
+    "tribuzy": { "name": "Renato Tribuzy", "born": 1946, "died": null, "tag": "geometer, Manaus" },
     "perseus": { "name": "Perseus", "born": null, "died": null, "tag": "Greek geometer, 3rd or 2nd century BC" },
     "tait": { "name": "Peter Guthrie Tait", "born": 1831, "died": 1901, "tag": "physicist, Edinburgh" },
     "kleckner": { "name": "Dustin Kleckner", "born": null, "died": null, "tag": "physicist, University of Chicago" },
@@ -229,7 +240,6 @@
     "banchoff": { "name": "Thomas Banchoff", "born": 1938, "died": null, "tag": "geometer, Brown University" },
     "asimov": { "name": "Daniel Asimov", "born": null, "died": null, "tag": "topologist, Berkeley" },
     "lerner": { "name": "Doug Lerner", "born": null, "died": null, "tag": "programmer, Berkeley" },
-    "goodman": { "name": "Sue Goodman", "born": null, "died": null, "tag": "topologist, North Carolina" },
-    "lawson": { "name": "Blaine Lawson", "born": 1942, "died": null, "tag": "geometer, Berkeley and Stony Brook" }
+    "goodman": { "name": "Sue Goodman", "born": null, "died": null, "tag": "topologist, North Carolina" }
   }
 }

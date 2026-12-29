@@ -27,8 +27,6 @@ import { createSurfacePics } from '../src/surface-view-pics.js';
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const long = (line) => line.points.slice(1).reduce((s, p, i) => s + far(p, line.points[i]), line.closed ? far(line.points[0], line.points[line.points.length - 1]) : 0);
 const ids = (s) => drawingsOf(parseSignature(s)).map((d) => d.id);
-/** The surfaces of the catalogue that have no drawing yet. */
-const BARE = ['*2225', '2,3,30', '22*i', '2225', '333*i', 'o*i'];
 /** How many times lines pass within `near` of p. (An open line that ends there is half a pass: two such ends are one.) */
 function passes(lines, p, near) {
   let n = 0;
@@ -128,10 +126,10 @@ test('a signature is offered the drawings of its surface, and of the surfaces th
     assert.ok(all.findIndex((d) => d.base) < 0 || all.slice(all.findIndex((d) => d.base)).every((d) => d.base), typed);
   }
   // with something on it that no drawing shows, it is offered none
-  for (const s of ['o4', '4x', '55', '*44', '22*i', 'x4', 'oo7']) assert.deepEqual(ids(s), [], s);
-  // his ask of Mon 28 Dec 2026 was for the catalogue: all of it has a drawing but these
+  for (const s of ['o4', '4x', '55', '*44', '33*i', 'x4', 'oo7']) assert.deepEqual(ids(s), [], s);
+  // his ask of Mon 28 Dec 2026 was for the catalogue: all of it has one
   const bare = [...new Set(FAMOUS.entries.map((e) => e.ascii))].filter((s) => { try { return !ids(s).length; } catch { return false; } });
-  assert.deepEqual(bare.sort(), BARE, 'the surfaces of the catalogue without a drawing');
+  assert.deepEqual(bare, [], 'the surfaces of the catalogue without a drawing');
 });
 
 test('a rim is a mirror on one surface and an end that runs on for ever on another: the surface says it, not the drawing', () => {
@@ -330,7 +328,7 @@ test('the chooser: what is in front, a choice kept for its surface, the figure w
   let m = makeModel(parseSignature('x')), only = false, worked = false, bare = false;
   const said = [], took = () => said.splice(0).join(' ');
   const sv = createSurfaceViews({
-    key: null, board: null, stage: { theme: {} }, getModel: () => m, figureOnly: () => only, worked: () => worked, bare: () => bare, isDark: () => false,
+    key: null, board: null, stage: { theme: {} }, getModel: () => m, figureOnly: () => only, worked: () => worked, bare: () => bare,
     redraw: () => said.push('redraw'), changed: () => said.push('changed'), swapped: () => said.push('swapped'), record: (op, d) => said.push(`${op}:${d.to}`),
   });
   sv.load(null);
@@ -430,7 +428,7 @@ test('the key and its board: on the Surface once, with no words of their own; a 
   assert.ok(/\.btn-sv \{[^}]*width: 36px; height: 36px;/.test(css) && /\.sv-tile \{[^}]*width: 88px; min-height: 44px;/.test(css));
   // names: one to three words, a capital first, no sentence
   // (of the second and third words those have a capital that are names: a person's, or the page's own for one of a family)
-  const PERSONS = ['Boy', 'Klein', 'Dyck', 'Enneper', 'Möbius', 'Stott’s', 'Gackstatter', 'Pak', 'Eightfold', 'Way', '7-X', 'Y', 'P', 'D', 'II', 'Morin'];
+  const PERSONS = ['Boy', 'Klein', 'Dyck', 'Enneper', 'Möbius', 'Stott’s', 'Gackstatter', 'Pak', 'Eightfold', 'Way', '7-X', 'Y', 'P', 'D', 'II', 'Morin', 'Clebsch', 'Lawson', 'Saint-Gilles'];
   for (const [id, name] of Object.entries(DRAWING_NAMES)) {
     assert.ok(SHAPES[id], `${id} is named and is no drawing`);
     const words = name.split(' ');
@@ -484,18 +482,19 @@ test('the upper-left key is hidden whenever drawingsOf offers no choice, regardl
   };
   t.after(() => { if (prevDoc === undefined) delete globalThis.document; else globalThis.document = prevDoc; });
 
-  let m = makeModel(parseSignature('22*i')), dark = true, only = false;
+  let m = makeModel(parseSignature('o4')), only = false;
+  const stage = { theme: {} };
   // Start with a non-hidden key element to verify initial load enforces hidden=true when no choices exist.
   const key = makeEl(false), board = makeEl(true), maker = { have: () => null, want() {}, failed: () => false, ahead() {}, picture() {}, rest() {}, state: () => ({ made: [] }) };
   const sv = createSurfaceViews({
-    key, board, maker, stage: { theme: {} }, getModel: () => m, figureOnly: () => only, isDark: () => dark,
+    key, board, maker, stage, getModel: () => m, figureOnly: () => only,
     redraw: () => {}, changed: () => {}, swapped: () => {}, record: () => {}, closeOthers: () => {},
   });
   sv.load(null);
-  assert.equal(key.hidden, true, 'initial load on 22*i hides key even if not initially hidden');
+  assert.equal(key.hidden, true, 'initial load on o4 hides key even if not initially hidden');
 
   const withChoices = ['o**', 'x', 'o', 'xx', '**x', 'oo', '**', 'ooo', 'oooo', 'ooooooo', '*532', '*432', '*332', 'oiii', '23i', '222i', '*x'];
-  const withoutChoices = ['22*i', '*45', 'o*i', '*2225', '333*i', '55', '*44', '4x', '3*', 'o4'];
+  const withoutChoices = ['o4', '*45', '33*i', 'o5', '55', '*44', '4x', '3*'];
 
   for (const fromSig of withChoices) {
     m = makeModel(parseSignature(fromSig));
@@ -507,7 +506,7 @@ test('the upper-left key is hidden whenever drawingsOf offers no choice, regardl
       sv.load(null);
       assert.equal(key.hidden, false);
       // Open board on choiceful surface before switching away to verify board closes too.
-      if (toSig === '22*i') { key.click(); assert.equal(sv.isOpen(), true); assert.equal(board.hidden, false); }
+      if (toSig === 'o4') { key.click(); assert.equal(sv.isOpen(), true); assert.equal(board.hidden, false); }
       m = makeModel(parseSignature(toSig));
       sv.load(null);
       assert.equal(key.hidden, true, `${fromSig} -> ${toSig}: key is hidden`);
@@ -528,7 +527,7 @@ test('the upper-left key is hidden whenever drawingsOf offers no choice, regardl
   m = makeModel(parseSignature('45'));
   sv.load(null);
   assert.equal(key.hidden, true, 'bad orbifold 45 hides key');
-  dark = false;
+  stage.theme = { front: [0.42, 0.74, 0.7], ink: [0.93, 0.93, 0.95] };
   sv.drawing();
   assert.equal(key.hidden, true, 'theme change on 45 keeps key hidden');
 });
@@ -570,7 +569,7 @@ test('each orbifold keeps a pick of its own', (t) => {
   let m = makeModel(parseSignature('*532'));
   const key = makeEl(true), board = makeEl(true);
   const sv = createSurfaceViews({
-    key, board, stage: { theme: {} }, getModel: () => m, figureOnly: () => false, isDark: () => true,
+    key, board, stage: { theme: {} }, getModel: () => m, figureOnly: () => false,
     redraw: () => {}, changed: () => {}, swapped: () => {}, record: () => {}, closeOthers: () => {},
   });
   sv.load('dodecahedron');
@@ -596,7 +595,7 @@ test('the little picture of the key is drawn in the page\'s own memory, so that 
   globalThis.document = { createElement: () => ({ getContext: (type, how) => { asked.push(how); return g; }, toDataURL: () => 'data:,' }) };
   t.after(() => { if (prevDoc === undefined) delete globalThis.document; else globalThis.document = prevDoc; });
   const face = { dataset: {}, style: {} };
-  createSurfacePics({ stage: {}, isDark: () => false, sigNow: () => null, surfaceKey: () => '' }).paint(face, 'double', 26);
+  createSurfacePics({ stage: {}, sigNow: () => null, surfaceKey: () => '' }).paint(face, 'double', 26);
   assert.equal(face.style.backgroundImage, 'url("data:,")');
   assert.deepEqual(asked, [{ willReadFrequently: true }]);
 });
@@ -609,7 +608,7 @@ test('a picture that has been overtaken is not put over the right one', (t) => {
   globalThis.document = { createElement: () => ({ getContext: () => ({ putImageData: (d) => { drawn = d.of; }, clearRect() {}, save() {}, restore() {}, scale() {}, beginPath() {}, arc() {}, fill() {}, stroke() {}, ellipse() {}, moveTo() {}, lineTo() {}, createRadialGradient: () => ({ addColorStop() {} }) }), toDataURL: () => `data:${drawn}` }) };
   t.after(() => { globalThis.ImageData = prevData; if (prevDoc === undefined) delete globalThis.document; else globalThis.document = prevDoc; });
   const asked = [], maker = { picture: (ask, then) => asked.push({ ...ask, come: () => then(Object.assign([], { of: ask.id })) }) };
-  const { paint } = createSurfacePics({ stage: {}, isDark: () => false, sigNow: () => null, surfaceKey: () => '', maker }), face = { dataset: {}, style: {} }, shows = () => face.style.backgroundImage;
+  const { paint } = createSurfacePics({ stage: {}, sigNow: () => null, surfaceKey: () => '', maker }), face = { dataset: {}, style: {} }, shows = () => face.style.backgroundImage;
   paint(face, 'coffee_mug', 26, false, 'key'); asked[0].come();
   assert.deepEqual([asked[0].of, shows()], ['key', 'url("data:coffee_mug")']);
   // another is pressed, and before its picture has come the first one again
@@ -619,4 +618,22 @@ test('a picture that has been overtaken is not put over the right one', (t) => {
   // and it is there at once when it is wanted
   paint(face, 'blum_cyclide', 26, false, 'key');
   assert.deepEqual([asked.length, shows()], [2, 'url("data:blum_cyclide")']);
+});
+
+test('a picture asked for before the stage has its colours is made again in them', (t) => {
+  // (found by a reader on Mon 28 Dec 2026: on a page opened dark the cord of Jacob's ladder stood dark on the key, for good. The page opens its first view, and gives the stage its theme after)
+  const prevDoc = globalThis.document, prevData = globalThis.ImageData;
+  let drawn = '';
+  globalThis.ImageData = class { constructor(bytes) { this.of = bytes.of; } };
+  globalThis.document = { createElement: () => ({ getContext: () => ({ putImageData: (d) => { drawn = d.of; } }), toDataURL: () => `data:${drawn}` }) };
+  t.after(() => { globalThis.ImageData = prevData; if (prevDoc === undefined) delete globalThis.document; else globalThis.document = prevDoc; });
+  const stage = { theme: { front: [0.5, 0.79, 0.75], ink: [0.13, 0.13, 0.16] } }, asked = [], maker = { picture: (ask, then) => { asked.push(ask); then(Object.assign([], { of: ask.inks.cord[0] > 0.5 ? 'pale' : 'deep' })); } };
+  const { paint } = createSurfacePics({ stage, sigNow: () => null, surfaceKey: () => '', maker }), face = { dataset: {}, style: {} };
+  paint(face, 'jacobs_ladder', 26, true, 'key');
+  Object.assign(stage.theme, { front: [0.42, 0.74, 0.7], ink: [0.93, 0.93, 0.95] });
+  paint(face, 'jacobs_ladder', 26, true, 'key');
+  assert.equal(face.style.backgroundImage, 'url("data:pale")');
+  // (and once made it is kept)
+  paint(face, 'jacobs_ladder', 26, true, 'key');
+  assert.equal(asked.length, 2);
 });
