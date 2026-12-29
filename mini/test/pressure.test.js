@@ -80,8 +80,8 @@ test('no wave gets more than its share of the far pressure, and the long ones ge
     const same = (p) => p;
     let sheet; // that is read
     const page = {
-      ...{ TAU, curvature: 0, dx: [1, 0], dy: [0, 1], here: [0, 0, 1, 1], surplus: 0, far: 0 },
-      ...{ scale: () => 1, texel: () => [1 / reach, 1 / reach], clockAt: () => [0, 1], act: same },
+      ...{ TAU, curvature: 0, dx: [1, 0], dy: [0, 1], surplus: 0, far: 0 },
+      ...{ scale: () => 1, texel: () => [1 / reach, 1 / reach], clockAt: () => [0, 1] },
       ...{ stand: same, lift: same, fold: same, project: same, address: same },
       ...{ spotOf: (p) => times(1 / reach, p), toPage: (z) => times(reach, z) },
       after: ([x, y], _, [, , u, v]) => [x + 2 * u, y + 2 * v],

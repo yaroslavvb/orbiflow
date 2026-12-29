@@ -59,10 +59,9 @@ const sharpGLSL = `
       cover = clamp((1.-length(w))*lens.z*dpr,0.,1.);
       if (cover == 0.) { result = vec4(0.); return; }
     }
-    vec4 frame = stood(w), way = here;
+    vec4 frame = stood(w), there = copy;
     Sample s;
-    s.p = fold(frame,way);
-    vec4 there = act(copy,way);
+    s.p = fold(frame,there);
     s.pixel = 2.*HALF/(lens.z*dpr*(1.+curvature*dot(w,w))*inradius);
     s.xy = tangent(local*s.p);
     s.shift = there.x; s.clock = there.yz; s.hand = there.w; s.phase = 0.;
