@@ -35749,3 +35749,25 @@ By principle: 0, one number, and all that is made beforehand; 5, the slider's pl
 **Not tried**: his devices, Safari. The iPad app has the old size until it is installed anew.
 
 **Waiting for his look** · the laptop: [Mini as it opens](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/), and [his `3333` there](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=3333&print=jets).
+
+## Tue 29 Dec 2026, 11:21, spoken · n-1229-112154 · The pace of Play has its slider again in Orbiflow Mini · Hub #637
+
+> Feedback to OrbiFlow: I'm looking at trajectory dialog for star 442, and it's missing the slider, for some reason. Like, it only gives me buttons to click for one half four times the pace, one half the pace. I don't see the slider, so it's inconsistent. Fix the inconsistencies.
+
+**Class.** The card of Play in both apps: what sets the pace there. And the sliders of Orbiflow Mini, of which there are two now.
+
+**Telemetry**, 11:17 to 11:26, on the laptop in Chrome. He was in Orbiflow Mini, build `dbe08217`: `∗442` in the Clocks on the projective disc under Play, then `∗642` on the log-radial disc (episode 46259, ended 11:21:21). In the full app the card has the slider.
+
+**What it was.** The slider had gone from Mini on Mon 28 Dec 2026, 14:40, in the pass that made it simpler (`b198cab8`, the entry `p-f5461f1a-1228-1402`), and seven keys had taken its place. It is in the full app's card, so a control that the two share was missing in one of them.
+
+**Built.** The slider stands over the keys. It goes from a quarter to sixteen times the usual pace, and half of its unit doubles that, as in the full app. Its value stands beside it, so the extra key that showed the pace of a link is gone. The keys ⅓ ½ 1 2 4 8 16 stay, for the exact ones. It comes from the function that makes the slider of the nozzles, so that one, too, tells its value to a screen reader now, and two fingers on a trackpad move both.
+
+**Checks.** All 360 unit tests that know Mini. `test/mini-view.browser.mjs` in Chrome: from the key of 1 an arrow leads to 1.07 with no key lit, and nine more to 2, whose key lights. At the sizes of the laptop, the iPad and the Pixel 10 a press at six places of the slider gives ¼ to 16 in the link, and the pictures of the card were looked at beside the full app's.
+
+By principle: 0, both sliders of Mini and the card in both apps; 2, a press, a drag, two fingers and the keyboard; 4, the three sizes; 5, a link with 2.4 shows it on the slider; 9, no word is new.
+
+**Known.** The full app's slider catches on its five stops and has them as ticks under it. Mini's goes in steps that meet 1, 2, 4, 8 and 16 by themselves, and has keys.
+
+**Not tried**: his devices, Safari. The iPad app has it when it is installed anew.
+
+**Waiting for his look** · the laptop: [`∗442` in Orbiflow Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*442&print=clocks&chart=proj&play=1), then hold Play.

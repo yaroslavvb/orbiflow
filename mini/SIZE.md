@@ -1,6 +1,6 @@
 # The size of Orbiflow Mini
 
-The whole viewer has **9,232 lines in 97 files** on 29 December 2026, about 1,500 of them comments. Every runtime input is under this directory, and the browser loads one HTML file of about 320,000 characters, 126,000 of them the picture that the landing plays from.
+The whole viewer has **9,255 lines in 97 files** on 29 December 2026, about 1,500 of them comments. Every runtime input is under this directory, and the browser loads one HTML file of about 320,000 characters, 126,000 of them the picture that the landing plays from.
 
 | Modules, each with its folder | Files | Lines |
 | --- | ---: | ---: |
@@ -12,8 +12,8 @@ The whole viewer has **9,232 lines in 97 files** on 29 December 2026, about 1,50
 | Renderer: `render` | 7 | 634 |
 | Account of the skips, and the report: `meter` | 5 | 527 |
 | State, links and start: `main`, `viewer`, `landing`, `page.html` | 7 | 425 |
-| Controls and styles: `ui` | 17 | 1,884 |
-| **Viewer** | **97** | **9,232** |
+| Controls and styles: `ui` | 17 | 1,907 |
+| **Viewer** | **97** | **9,255** |
 
 The build script adds 53 lines and `test/` about 6,200. Package metadata, documentation and generated output are not counted. esbuild and Prettier are development tools. No third-party code ships in the page.
 
@@ -79,5 +79,6 @@ The build script adds 53 lines and `test/` about 6,200. Package metadata, docume
 | 29 Dec 2026 | 9,237 | | A rim without a corner takes Play round once in a period, from its jet to the next, and not twice |
 | 29 Dec 2026 | 9,237 | | When nobody picked a way Play slides a plane along its shortest line, as in the full app. The ball over a plane had that rule, so it holds for both now, and the choice between them is gone |
 | 29 Dec 2026 | 9,232 | | The Jets open with nozzles of 0.8 and not of 0.2. That is one number, and the state takes it from the usual settings of a link where it had one of its own. The picture that the landing plays from has another flow, that of large nozzles. They forgive the small errors of a lighter picture, so it has thirty shots and not fifteen and weighs less, and the whole page is 93,000 characters lighter. The mean of four places, which made its grays smooth, is gone |
+| 29 Dec 2026 | 9,255 | | The pace of Play has its slider again, for he missed it the day after it went. One function makes the row of a slider for that and for the nozzles, and the keys for the exact paces stay under it |
 
 The limit is 10,000 lines since 22 December 2026, when Minimal Slow became Orbiflow Mini, a playground for simple code that takes a feature from the full Orbiflow now and then. `npm test` fails above it. The [audit and design budget](https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/minimal/SIZE.md#earlier-audit-and-design-budget) of the rewrite, which aimed at 15,000, are in the history of this file.

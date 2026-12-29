@@ -172,6 +172,15 @@ await probe(async (open) => {
     assert.match(await page.evaluate(() => mini.link()), said);
     assert.equal(await page.locator('[data-rate][aria-pressed=true]').getAttribute('data-rate'), pace);
   }
+  // Its slider goes on from there. Half of its unit doubles the pace, so no key is lit between two of them.
+  const pace = page.locator('#play-card input');
+  await pace.press('ArrowRight');
+  assert.match(await page.evaluate(() => mini.link()), /&rate=1\.07&/);
+  assert.equal(await page.locator('[data-rate][aria-pressed=true]').count(), 0);
+  for (let i = 1; i < 10; i++) await pace.press('ArrowRight');
+  assert.equal(await page.locator('[data-rate][aria-pressed=true]').getAttribute('data-rate'), '2');
+  assert.equal(await page.innerText('#play-card output'), '2');
+  await page.click('[data-rate="1"]');
   await page.keyboard.press('Escape');
   await page.click('#view');
   await page.click('[data-chart="band"]');
@@ -357,7 +366,7 @@ await probe(async (open) => {
   const slider = await desk.locator('#nozzle input').boundingBox();
   await desk.mouse.move(slider.x + slider.width / 2, slider.y + slider.height / 2);
   await desk.mouse.wheel(0, 200);
-  for (let i = 0; i < 10; i++) await desk.mouse.wheel(slider.width / 20, 0);
+  for (let i = 0; i < 10; i++) await desk.mouse.wheel(slider.width / 19.5, 0); // a little over nine steps
   await has(() => /nozzle=0\.5(&|$)/.test(mini.link()));
   // A low window shows it too, and scrolls the prints behind it.
   await desk.setViewportSize({ width: across, height: 300 });

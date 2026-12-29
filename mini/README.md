@@ -253,7 +253,7 @@ The full app has all of this.
 - **Surfaces.** Cuts, twists and flat metrics of one’s own, and mirrors that half a funnel interrupts, which it writes with a |. A surface with funnels opens like any other here, and not along a closed line.
 - **Time + Color.** A second set of generators, and permutations of the colors that are no shift.
 - **Charts.** Klein’s disc, the equidistant, the equal-area and the soft one, the upper half-plane, the inverted plane, and for a ball Lee’s map and the equal-area disc. The log-radial disc reaches as far as suits the surface, and no slider changes that. No card has a slider for the zoom and a dial for the turn. The hand does both, a press on View has all charts, and Centre held down has the places.
-- **Play.** On its dial the closed lines that pass near the middle, so that a surface without centers has the compass alone. The pace has seven keys and no slider, and a link takes any other.
+- **Play.** On its dial the closed lines that pass near the middle, so that a surface without centers has the compass alone.
 - **Prints.** Of its Jets the glow, the swirl that it adds to the fluid, the sparks, the fluid of its own inside a cusp, the second grid under a deep zoom and the brighter rim. In Pebbles the bands along a handle, a crosscap, a plain mirror or a funnel, where single stones lie here. In Quotient the ends of the strips on a tube, which run to the rim.
 - **Links.** The history of the fluid, the deep zoom and the extra Peirce offsets.
 
