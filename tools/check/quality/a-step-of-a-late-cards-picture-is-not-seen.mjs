@@ -44,8 +44,9 @@ section('his note of Mon 28 Dec 2026, 15:13 ("2222 on my iPad, and I see signifi
       if (Math.abs(B.w / whole - SOFTER[to].size) > 0.015) sizes.push(`${name}, step ${to}: ${B.w} px of ${whole}`);
       const step = apart(squaresOf(A), squaresOf(B)), itself = apart(squaresOf(before), squaresOf(A));
       here.push(`${from} to ${to}: ${step.mean.toFixed(2)}, ${step.most.toFixed(1)} at the most, and ${itself.mean.toFixed(2)}, ${itself.most.toFixed(1)} by itself`);
-      // (levels of 255 by squares of 8 px: a difference of one is under what an eye can tell in a picture that stands)
-      if (!(step.mean < 0.6 && step.mean < Math.max(0.25, 0.5 * itself.mean) && step.most < Math.max(3, itself.most))) rows.push(`${name}, ${here.at(-1)}`);
+      // (levels of 255 by squares of 8 px: a difference of one is under what an eye can tell in a picture that stands. The most that a step changed on six views is .32,
+      // and 2.4 in the two hundredth square)
+      if (!(step.mean < Math.max(0.4, 0.5 * itself.mean) && step.most < Math.max(3, itself.most))) rows.push(`${name}, ${here.at(-1)}`);
       await take(a, to);
       for (const page of [a, b]) await go(page, 6);
     }

@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { createGovernor, GOVERNOR_CONSTANTS as C } from '../src/governor.js';
 import { createSofter } from '../src/governor-softer.js';
 import { SOFTER } from '../src/plan-late.js';
+import { createPageGovernor } from '../src/page-governor.js';
 import { resetFlags, setFlags } from '../src/flags.js';
 import { clearForcedKnobs, defineKnob, getKnobs, knob, setKnobs } from '../src/knobs.js';
 
@@ -296,4 +297,20 @@ test('the ladder by itself: a look right after a step says nothing, and no two s
   assert.deepEqual([ladder.steps, ladder.isLate()], [0, true]);
   ladder.reset();
   assert.deepEqual([ladder.steps, ladder.isLate()], [0, false]);
+});
+
+test('the page is told of each step: its quality, the meters and the episode, with the reason, and nothing that stands is drawn anew', () => {
+  knobsAsOnThePage();
+  const st = { frames: 0, shown: 0, skips: 0, clockSkips: 0, lost: 0, cardLate: 0, cardSeen: 0, by: 'handover' }, told = [], quality = [];
+  const gl = { RENDERER: 1, MAX_TEXTURE_SIZE: 2, isContextLost: () => false, getExtension: (name) => (name === 'WEBGL_debug_renderer_info' ? { UNMASKED_RENDERER_WEBGL: 3 } : null), getParameter: (what) => (what === 3 ? 'Apple GPU' : what === 2 ? 16384 : null) };
+  const meter = { fidelity: { noteTransition: (kind, x) => told.push([kind, x.fromScale, x.toScale, x.reason]) }, syncMon: { runStats: () => ({ ...st }) }, markMetaDirty() {}, paintLatency() {}, setQualityNow: (q) => quality.push(q.size), getQualityNow: () => ({ tier: 0 }), takeCardMs: () => 0 };
+  const { governor, sampleGovernor } = createPageGovernor({
+    page: { pane: {}, view: { m: {} } }, meter, getFluid: () => ({ getGlContext: () => ({ gl }) }), getChainGl: () => null, getPaneBridge: () => null, getStage: () => null, getFluidInitStats: () => ({ isMobile: true }),
+    onTierInvalidate: () => told.push('drawn anew'), getSkipLog: () => ({ recordTierChange: (x) => told.push([x.kind, x.fromDrs, x.toDrs, x.reason, x.fromTier, x.toTier]) }),
+  });
+  try {
+    for (let i = 1; i <= 8; i++) { st.frames += 30; st.cardLate += 4; st.lost += 8; st.cardSeen += 30; sampleGovernor(500 * i, { isFluid: true, inSight: true }); }
+    assert.deepEqual(told, [1, 2, 3].flatMap((k) => { const [was, now] = [SOFTER[k - 1].size, SOFTER[k].size]; return [['render-res', was, now, 'card-late'], ['size', was, now, 'card-late', 0, 0]]; }), JSON.stringify(told));
+    assert.deepEqual([quality.at(-1), governor.snapshot().size], [0.7, 0.7]);
+  } finally { governor.dispose(); }
 });

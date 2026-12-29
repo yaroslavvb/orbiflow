@@ -69,9 +69,9 @@ export function arrears({ gpuClass }, { dFrames, dLost, cardMs, canTell = false 
  * (dCardLate; vsync.js, noteLateCard): one stop of 0.4 s, the script's or the system's, costs a dozen pictures and is no reason to
  * draw fewer pixels.
  *
- * A tablet's may be late twice in five seconds, and what is more adds up: with one picture of a hundred lost it takes ten seconds, and
- * with a sixth of them, as on his warm iPad, one and a half (test/late-card.test.js plays such cards). For every step that the picture
- * is softer a little more is let go: one that loses little is not to end as soft as one that loses much.
+ * A tablet's may be late twice in five seconds, and what is more adds up: with one picture of a hundred lost it takes nineteen
+ * seconds, with two six, and with a sixth of them, as on his warm iPad, one and a half (test/late-card.test.js plays such cards). For
+ * every step that the picture is softer a little more is let go: one that loses little is not to end as soft as one that loses much.
  *
  * On a desk something else holds pictures up more often than its card. Where the browser can tell, the card has to have been at work
  * with the picture before as most of the pictures of the look were begun (dAtWork): a strong one that something else held up is
