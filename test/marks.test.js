@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MARK_MAX, MARK_UNIT, MARK_UNIT_MIN, MARK_ROOM, MARK_FADE,
+  MARK_MAX, MARK_UNIT, MARK_UNIT_MIN, MARK_ROOM, MARK_FILL, markMost,
   MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FLOOR, MARK_FADE_LO, MARK_FADE_HI, MARK_FADE_MULTS,
   markFadeBucket, markRefScale, markLocalRadius, screenScaleAt, markArrowSize,
   markRadius, markUnits, marked, cornerRadius, markShape, markAngle, markPath, LENS_LONG, LENS_WIDE, turnTails, screwTails, tailPieces, tailLong, TAIL_WIDE, TAIL_INSET, LENS_SWEEP,
@@ -16,6 +16,7 @@ import { euclidChartGeom } from '../src/euclid-chart.js';
 import { createDiscPaint2D } from '../src/disc-paint-2d.js';
 import { createEuclidDrawer } from '../src/euclid-draw.js';
 import { mul, tx, rot, apply, ORIGIN } from '../src/hyp.js';
+import { copyLook } from '../src/lit-copies.js';
 
 /** A path that writes down what is drawn into it. */
 const pen = () => { const ops = []; return { ops, moveTo: (x, y) => ops.push(['M', x, y]), lineTo: (x, y) => ops.push(['L', x, y]), quadraticCurveTo: (a, b, x, y) => ops.push(['Q', a, b, x, y]), closePath: () => ops.push(['Z']) }; };
@@ -25,16 +26,21 @@ test('which orders have a mark: 2, 3, 4, ... and nothing without a finite order'
   for (const n of [0, 1, Infinity, NaN, undefined, null]) assert.equal(marked(n), false, String(n));
 });
 
-test('a mark is 0.08 of a unit of length in radius, and never more than 5 px (smaller since his note that they were too prominent)', () => {
-  assert.equal(MARK_MAX, 5);
-  assert.equal(MARK_UNIT, 0.08);
-  assert.equal(markRadius(1000), 5);
-  assert.equal(markRadius(65), 5);
-  assert.ok(Math.abs(markRadius(40) - 3.2) < 1e-12);
+// (his note of Mon 28 Dec 2026, 12:18, of 222 in a window of 2560 by 1440: "the generators are nearly invisible. Generators should be more prominent, so make them, make them at least two times larger". From the first days of December
+// until then a mark was 0.08 of a unit and 5 px on every screen, in ink of half strength, by his word of Thu 3 Dec that they were too prominent, which he said of 6.5 px at full strength)
+test('a mark is 0.16 of a unit of length in radius, and never more than 10 px, or in a large picture a hundredth of its shorter side', () => {
+  assert.equal(MARK_MAX, 10);
+  assert.equal(MARK_UNIT, 0.16);
+  assert.equal(markRadius(1000), 10);
+  assert.equal(markRadius(65), 10);
+  assert.ok(Math.abs(markRadius(40) - 6.4) < 1e-12);
   assert.equal(markRadius(1), 0.7);
   // (a point with little room has a smaller one)
   assert.ok(Math.abs(markRadius(40, 0.05) - 2) < 1e-12);
-  assert.ok(MARK_FADE > 0.3 && MARK_FADE < 0.7);
+  // (his phone, his iPad, his laptop, the window of that note, and the picture in it)
+  assert.deepEqual([[443, 721], [1376, 894], [1705, 1082], [2560, 1440], [2020, 1387]].map(([w, h]) => markMost(w, h)), [10, 10, 10.8, 14.4, 13.9]);
+  assert.equal(markRadius(1000, MARK_UNIT, markMost(2020, 1387)), 13.9);
+  assert.ok(MARK_FILL > 0.8 && MARK_FILL < 0.95);
   // (it grows with the picture's scale and never falls)
   let last = 0;
   for (let k = 0; k < 200; k += 3) { const r = markRadius(k); assert.ok(r >= last); last = r; }
@@ -224,7 +230,7 @@ test('arrow helpers: dart arrowhead, polyline spacing, cusp horocycle arc, and c
   arrowHeadPath(pen(), 50, 50, 1, 0, ARROW_SIZE);
   assert.ok(ARROW_MIN_LEN > 0 && transInk(true, true).startsWith('rgba(') && transInk4(false).length === 4);
 
-  const cuspP = cuspArcParams(300, 500, 0, -1, 24, false);
+  const cuspP = cuspArcParams(300, 500, 0, -1, 24, MARK_MAX, false);
   assert.ok(cuspP && cuspP.hR > 5 && cuspP.tipY < 500);
   const arcP = pen(); arcP.arc = (...a) => arcP.ops.push(['A', ...a]);
   const headP = pen();
@@ -406,25 +412,25 @@ test('Principle 0 sweep: handles, funnels, cross-caps, and Euclidean translation
 
 test('markLocalRadius scales proportionally with local scale k / kRef, stays crisp near center, and fades cleanly below MARK_FLOOR', () => {
   assert.ok(MARK_FLOOR > 0 && MARK_FLOOR < 0.8);
-  assert.ok(MARK_FADE_LO > 0 && MARK_FADE_LO < MARK_FADE_HI);
+  assert.ok(MARK_FADE_LO > 0 && MARK_FADE_LO < MARK_FADE_HI);   // (parts of the picture's largest mark)
   assert.equal(MARK_FADE_MULTS.length, 3);
   assert.equal(MARK_FADE_MULTS[2], 1.0);
 
   const kRef = 180;
-  // At k == kRef, markRadius(kRef) = 5 px (MARK_MAX), so markLocalRadius returns 5 px with full alpha.
+  // At k == kRef, markRadius(kRef) = 10 px (MARK_MAX), so markLocalRadius returns 10 px with full alpha.
   const atCenter = markLocalRadius(kRef, kRef, MARK_UNIT);
   assert.equal(atCenter.r, MARK_MAX);
   assert.equal(atCenter.alpha, 1);
 
-  // At 50% local pattern scale, the mark shrinks proportionally to 50% (2.5 px) rather than staying pinned at 5 px.
+  // At 50% local pattern scale, the mark shrinks proportionally to 50% (5 px) rather than staying pinned at 10 px.
   const atHalf = markLocalRadius(kRef * 0.5, kRef, MARK_UNIT);
-  assert.ok(Math.abs(atHalf.rawR - 2.5) < 1e-9);
-  assert.ok(Math.abs(atHalf.r - 2.5) < 1e-9);
+  assert.ok(Math.abs(atHalf.rawR - 5) < 1e-9);
+  assert.ok(Math.abs(atHalf.r - 5) < 1e-9);
   assert.equal(atHalf.alpha, 1);
 
   // Sub-pixel zone fades smoothly across [MARK_FADE_LO, MARK_FADE_HI] and drops cleanly (alpha === 0) below MARK_FADE_LO.
   const fading = markLocalRadius(kRef * 0.13, kRef, MARK_UNIT);
-  assert.ok(fading.rawR > MARK_FADE_LO && fading.rawR < MARK_FADE_HI);
+  assert.ok(fading.rawR > MARK_FADE_LO * MARK_MAX && fading.rawR < MARK_FADE_HI * MARK_MAX);
   assert.ok(fading.r >= MARK_FLOOR);
   assert.ok(fading.alpha > 0 && fading.alpha < 1);
   assert.equal(markFadeBucket(fading.alpha), fading.alpha < 0.42 ? 0 : 1);
@@ -432,18 +438,19 @@ test('markLocalRadius scales proportionally with local scale k / kRef, stays cri
   const subPixel = markLocalRadius(kRef * 0.03, kRef, MARK_UNIT);
   assert.equal(subPixel.alpha, 0);
 
-  // Even when zoomed way in (kRef = 900), a tile at 20% of local reference scale shrinks to ~1 px instead of freezing at MARK_MAX.
+  // Even when zoomed way in (kRef = 900), a tile at 20% of local reference scale shrinks to ~2 px instead of freezing at MARK_MAX.
   const zoomedInHalf = markLocalRadius(180, 900, MARK_UNIT);
-  assert.ok(Math.abs(zoomedInHalf.rawR - 1.0) < 1e-9);
+  assert.ok(Math.abs(zoomedInHalf.rawR - 2.0) < 1e-9);
   assert.ok(zoomedInHalf.alpha > 0.9 && zoomedInHalf.alpha <= 1);
 
-  // Time+Color copy marks (COPY_MARK_PX = 5.6) shrink proportionally below reference tile spacing.
-  const copyCenter = markLocalRadius(120, 120, 0.2, { maxR: 5.6, fadeLo: 0, fadeHi: 0.1 });
-  const copyHalf = markLocalRadius(60, 120, 0.2, { maxR: 5.6, fadeLo: 0, fadeHi: 0.1 });
-  const copyTiny = markLocalRadius(12, 120, 0.2, { maxR: 5.6, fadeLo: 0, fadeHi: 0.1 });
-  assert.equal(copyCenter.r, 5.6);
-  assert.ok(Math.abs(copyHalf.r - 2.8) < 1e-9);
-  assert.ok(Math.abs(copyTiny.r - 0.56) < 1e-9 && copyTiny.alpha === 1);
+  // Time+Color copy marks (lit-copies.js, copyLook) shrink proportionally below reference tile spacing.
+  const maxR = copyLook(MARK_MAX).mark, copyCenter = markLocalRadius(120, 120, 0.2, { maxR, fadeLo: 0, fadeHi: 0.1 });
+  const copyHalf = markLocalRadius(60, 120, 0.2, { maxR, fadeLo: 0, fadeHi: 0.1 });
+  const copyTiny = markLocalRadius(12, 120, 0.2, { maxR, fadeLo: 0, fadeHi: 0.1 });
+  assert.ok(maxR > MARK_MAX && maxR < 1.3 * MARK_MAX, `a copy of what is lit is a little larger than the group's own marks: ${maxR} px`);
+  assert.equal(copyCenter.r, maxR);
+  assert.ok(Math.abs(copyHalf.r - 0.5 * maxR) < 1e-9);
+  assert.ok(Math.abs(copyTiny.r - 0.1 * maxR) < 1e-9 && copyTiny.alpha === 1);
 });
 
 test('screenScaleAt and markArrowSize shrink proportionally across bounded/unbounded hyperbolic and Euclidean charts', () => {

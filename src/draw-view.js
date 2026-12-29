@@ -53,6 +53,7 @@ import { createDrawChip } from './draw-chip.js';
 import { primsFor } from './draw-prims-gl.js';
 import { drawBeside } from './draw-beside.js';
 import { canFold, createFoldStage, drawFold, foldLines } from './clocks-fold-gl.js';
+import { lineRoom } from './marks.js';
 import { nowMs, density } from './browser.js';
 
 const DRAW_MOST = 1400;          // copies drawn at most
@@ -329,7 +330,7 @@ export function createDrawView(deps) {
   }
 
   /** The mirrors' lines of this picture, for that painter; null where they are the pane's. */
-  const linesOf = (pr) => (mirrorsHere && pr.kind === 'H' ? foldLines({ set: state.set, G: deps.getDisc().hypGeom(), T: pr.toPieceM, W: pr.W, H: pr.H, dark: pr.dark }) : null);
+  const linesOf = (pr) => (mirrorsHere && pr.kind === 'H' ? foldLines({ set: state.set, G: deps.getDisc().hypGeom(), T: pr.toPieceM, W: pr.W, H: pr.H, dark: pr.dark, lineRoom: lineRoom(deps.getModel()) }) : null);
   /** … on their canvas over the drawing that stands. */
   function layLines(pr) {
     const over = pr && linesOf(pr), key = over ? [copiesKey, pr.dark ? 1 : 0, density()].join('|') : '';

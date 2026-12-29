@@ -138,14 +138,14 @@ const vertexOf = (m) => m.v || [m.x, m.y, [m.c.p[0], m.c.p[1], m.c.p[2] ?? 1]];
 const AS_DOT = { 2: 0.71, 3: 0.8, 4: 0.86 }, asDot = (is) => (is && AS_DOT[is.n]) || 1;
 /**
  * Marks of one look, [{ c, x, y, r, alpha }…], `c` the copy that a mark is of (its point is c.p), each as its smear. The look: `core`, its ink; round it an `edge` px wide of the ink `halo`, both sides together, or a line of that ink
- * `pen` px wide on its outline; `ground`: how light it is under them, where they lie on something else than the print's own ground. `shapeOf(mark)`: the order it shows and how it is turned, { n, turn }, null for a dot. → those that stand, to be laid as at rest.
+ * `pen` px wide on its outline; `ground`: how light it is under them, where they lie on something else than the print's own ground. `shapeOf(mark)`: the order it shows and how it is turned, { n, turn }, or how it is laid down, { n, axes } (sphere-marks.js), null for a dot. → those that stand, to be laid as at rest.
  */
 export function smearMarks(ctx, list, { edge = 0, pen = 0, core, halo = core, ground }, shapeOf = () => null) {
   const shut = list.length ? shutterOn(ctx) : null;
   if (!shut) return list;
   const most = inShape(list, (edge + pen) / 2, shut), things = [...most].map((m) => {
     const is = shapeOf(m), { x, y } = m, r = m.r - pen / 2;
-    return { m, v: vertexOf(m), alpha: m.alpha, ...(is ? { polys: () => sphereMarkPieces(is.n, x, y, r, rotatedAxes(is.turn)) } : { dot: { x, y, r } }) };
+    return { m, v: vertexOf(m), alpha: m.alpha, ...(is ? { polys: () => sphereMarkPieces(is.n, x, y, r, is.axes || rotatedAxes(is.turn)) } : { dot: { x, y, r } }) };
   });
   const wide = edge + 2 * pen, few = shut.specks(ctx, list.filter((m) => !most.has(m)).map((m) => ({ m, v: vertexOf(m), r: (m.r - pen / 2) * asDot(shapeOf(m)), alpha: m.alpha })), { edge: wide, core, halo, ground });
   return [...few, ...shut.shapes(ctx, things, { edge: wide, rows: rowsOf(things.length), core, halo, ground })].map((t) => t.m);
@@ -153,8 +153,8 @@ export function smearMarks(ctx, list, { edge = 0, pen = 0, core, halo = core, gr
 /** A middle that reaches no further than this to its sides, px, is not seen through a glow in motion. */
 const LEAST_FREE = 1.8;
 /** The band `width` px wide along the outline of the mark of an order, round at its corners as a stroke is: a convex piece to each side, or one for all of it where next to nothing is left free in its middle. `fine`: with a point to every 30 degrees of the round, and not to 60. */
-function bandOf({ n, turn }, { x, y, r }, width, fine) {
-  const [poly] = sphereMarkPieces(n, x, y, r, rotatedAxes(turn)), next = (i) => (i + 1) % poly.length, half = width / 2;
+function bandOf({ n, turn, axes }, { x, y, r }, width, fine) {
+  const [poly] = sphereMarkPieces(n, x, y, r, axes || rotatedAxes(turn)), next = (i) => (i + 1) % poly.length, half = width / 2;
   // (each side: its own way, a unit vector, the one out of the mark, and how far it is from the middle)
   const sides = poly.map(([a, b], i) => {
     const [c, d] = poly[next(i)], l = Math.hypot(c - a, d - b) || 1, ux = (c - a) / l, uy = (d - b) / l, deep = (a - x) * uy - (b - y) * ux;

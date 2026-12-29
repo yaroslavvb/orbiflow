@@ -10,7 +10,7 @@
 import { encode } from './model.js';
 import { playableNearH, pick } from './pattern.js';
 import { dist, unitPt, horoDist, ORIGIN } from './hyp.js';
-import { marked } from './marks.js';
+import { markMost, marked } from './marks.js';
 import { featuresBy, cornerNo, mirrorCorners, ringOrderOf } from './scene-by-feature.js';
 import { PLAY } from './play-numbers.js';
 import { mirrorUnder, placeUnder, sceneNear } from './place-target.js';
@@ -28,7 +28,9 @@ const AS_IT_IS = { inPattern: (p) => p, fromPattern: (p) => p };
 export function createPagePick({ page, ask, parts, dom: { still } }) {
   const { activeSphereChart, marksOn } = ask;
 
-  const hitAt = (p, unit) => { parts.scene.ensureScene(); const scNow = activeSphereChart(); const h = page.pane.sc ? pick(page.view.m, { ...page.pane.sc, lines: page.pane.sc.lines.filter((l) => l.mirror) }, p, Math.min(1.3, Math.max(0.42, 15 * unit)), Math.max(0.1, 7 * unit), page.view.m.kind === 'S' && scNow !== 'globe' && scNow !== 'projdisc') : null; return h && h.f !== undefined ? (h.f < page.view.feats.length ? page.view.feats[h.f].end : (page.view.feats.find((x) => x.kind === 'crown' && x.corners.includes(h.f - page.view.feats.length)) || {}).end || null) : h; };
+  /** How near a point a tap has to be to choose it, px: on its mark it is, whose tip lies 18 px from it in a large picture (marks.js, markMost). */
+  const nearPx = () => { const box = parts.disc?.rect?.(); return Math.max(15, 1.3 * markMost(box?.width, box?.height)); };
+  const hitAt = (p, unit) => { parts.scene.ensureScene(); const scNow = activeSphereChart(); const h = page.pane.sc ? pick(page.view.m, { ...page.pane.sc, lines: page.pane.sc.lines.filter((l) => l.mirror) }, p, Math.min(1.3, Math.max(0.42, nearPx() * unit)), Math.max(0.1, 7 * unit), page.view.m.kind === 'S' && scNow !== 'globe' && scNow !== 'projdisc') : null; return h && h.f !== undefined ? (h.f < page.view.feats.length ? page.view.feats[h.f].end : (page.view.feats.find((x) => x.kind === 'crown' && x.corners.includes(h.f - page.view.feats.length)) || {}).end || null) : h; };
 
   /** How near a mark a press has to be, in the plane's own measure. */
   const reachOf = (unit) => Math.min(PLAY.REACH_MAX, Math.max(PLAY.REACH_MIN, PLAY.REACH_PX * unit));

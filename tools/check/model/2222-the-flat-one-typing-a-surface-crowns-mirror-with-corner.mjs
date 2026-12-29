@@ -28,7 +28,8 @@ section('2222, the flat one + typing a surface + crowns ("mirror with corner poi
     ok((await named(page)) === 'P2 Q2 R2 S2' && (await page.locator('.fig-label.is-cut').count()) === 1, 'the far piece comes off to the side: all four corners and the cut are in sight', `(${await named(page)})`);
   }
   await snap(page, 'e1');
-  ok((await diff(page, 'e0', 'e1')) < 0.002, 'and has not moved the pattern');
+  // (what is new in it is the line of the cut, and that is twice as wide since Mon 28 Dec 2026)
+  { const by = await diff(page, 'e0', 'e1'); ok(by < 0.005, 'and has not moved the pattern', `(${(100 * by).toFixed(3)} %)`); }
   // ---- typing a surface
   await page.fill('#custom-in', '2346'); await page.waitForFunction(() => window.orbiflow.state().sig === '2346'); await waitFrames(page, 2);
   ok((await state(page)).sig === '2346', 'typing 2346 opens it');

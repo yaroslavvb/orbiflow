@@ -321,6 +321,8 @@ section('his notes of Sat 5 Dec 2026: the keys\' row, the whole screen, the line
   // subdued gray type" (12:12). The mirrors' lines were near white by night (210, 222, 232 at four fifths), and
   // toward the foot of the half-plane, where they crowd, they made a white band. Read from the screen: the lightest
   // row of the picture is that band, and it is a gray now; so it is while the picture is dragged.
+  // (Since Mon 28 Dec 2026 they make no band there: twice as wide in the middle, a line is no wider than so much of a
+  // copy, marks.js, lineRoom, and the lightest row went from 148 of 255 to 93. More of the lines' gray than 60 is asked for)
   {
     const { ctx, page: K } = await open({ viewport: { width: 900, height: 900 }, deviceScaleFactor: 2, colorScheme: 'dark' }, 'k=*642&chart=uhp', true, true);
     await rest(K);
@@ -346,8 +348,8 @@ section('his notes of Sat 5 Dec 2026: the keys\' row, the whole screen, the line
     let moving = null;
     for (let i = 1; i <= 24; i++) { await K.mouse.move(cx + 9 * i, cy + 2 * i); await K.waitForTimeout(16); if (i === 16) moving = await read(); }
     await K.mouse.up(); await rest(K);
-    ok(marks.segs > 1000 && still.gray > 20000 && still.row > 110 && still.row < 176 && still.light < 0.12 * still.gray && moving.gray > 20000 && moving.row > 110 && moving.row < 176 && moving.light < 0.12 * moving.gray,
-      '∗642 in the half-plane by night: the mirrors\' lines are a gray, and where they crowd at the foot the band they make is a gray one, at rest and while the picture is dragged', `(the lightest row ${still.row.toFixed(0)} of 255 at rest, ${moving.row.toFixed(0)} dragged, where it was 210; of ${still.gray} gray pixels ${still.light} are lighter than 190, dragged ${moving.light} of ${moving.gray})`);
+    ok(marks.segs > 1000 && still.gray > 20000 && still.row > 60 && still.row < 176 && still.light < 0.12 * still.gray && moving.gray > 20000 && moving.row > 60 && moving.row < 176 && moving.light < 0.12 * moving.gray,
+      '∗642 in the half-plane by night: the mirrors\' lines are a gray, and at the foot, where they crowd, they make no white band, at rest and while the picture is dragged', `(the lightest row ${still.row.toFixed(0)} of 255 at rest, ${moving.row.toFixed(0)} dragged, where it was 210; of ${still.gray} gray pixels ${still.light} are lighter than 190, dragged ${moving.light} of ${moving.gray})`);
     await ctx.close();
   }
 

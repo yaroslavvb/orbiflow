@@ -1874,6 +1874,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
         isBand,
         G,
         W,
+        H,
         cx,
         cy,
         Rpx,

@@ -5,21 +5,23 @@
 // then puts those places on the canvas, asks how far each of them went, and has how strong a copy is by how large it is now, as at rest. (Until Mon 28 Dec 2026 a picture in motion followed every copy over the chart anew, as one at rest does,
 // and had 6,500 arrowheads of a glide of ∗642 looked up to draw 200 of them: with the painting 60 ms a picture.)
 //
-// Arrowheads crowd towards a rim, and there they are a row of teeth at rest. In motion those are drawn that stand so far from their neighbours or more, APART_PX: every other one, every fourth and so on, each the smaller the nearer it has them, and so
+// Arrowheads crowd towards a rim, and there they are a row of teeth at rest. In motion those are drawn that stand so far from their neighbours or more, APART: every other one, every fourth and so on, each the smaller the nearer it has them, and so
 // none comes or goes at once. The light of the others is in the line, which is as much wider there.
 
 import { mdot as mink } from './hyp.js';
 import { step as pointAlong } from './draw-geom.js';
 import { onH, gapOf } from './tc-group.js';
 import { footH, traceCurve } from './tc-copies.js';
-import { hypBasePx, hypArrowSpec, euclidArrowSpec, polylineArrowPlacements } from './marks.js';
+import { hypBasePx, hypArrowSpec, euclidArrowSpec, markMost, polylineArrowPlacements } from './marks.js';
 import { projectInto } from './chart.js';
 import { projectEuclidInto } from './euclid-chart.js';
 import { lerp, smoothstep } from './gl-math.js';
 import * as MANY from './smear-many.js';
 
-/** A copy: how wide its line is and the line's dark edge, both sides together, its dashes, and how large its arrowheads are, with theirs, px; how far they stand from one another where the picture is at its first size; and how strong a copy is beside the generator itself. */
-export const COPY = Object.freeze({ width: 1.5, edge: 2, dash: [6, 5], head: 6.5, headEdge: 2, spacing: 92, alpha: 0.62 });
+/** A copy: how far its arrowheads stand from one another where the picture is at its first size, px; and how strong a copy is beside the generator itself. */
+export const COPY = Object.freeze({ spacing: 92, alpha: 0.62 });
+/** … and how it is drawn in a picture whose largest mark is `most` px (marks.js, markMost): how wide its line is and the line's dark edge, both sides together, its dashes, how large its arrowheads are, with theirs, and a turn's mark at the most. A little more of each than the group's own lines and marks have. */
+export const copyLook = (most) => ({ width: 0.3 * most, edge: 2, dash: [1.2 * most, most], head: 1.3 * most, headEdge: 2, mark: 1.12 * most });
 /** How strong a copy `px` wide is drawn: not at all up to `a` px, as strong as copies are from `b` on. So copies too small to tell apart are not drawn, and none comes or goes at once. */
 export const copyAlpha = (px, a, b) => COPY.alpha * smoothstep(a, b, px);
 /** A copy's strength, to the next eighth above: the copies of one strength are stroked together. */
@@ -29,10 +31,10 @@ export const eighth = (alpha) => Math.ceil(8 * alpha) / 8;
 export const MANY_LINES = 12, MANY_MARKS = 40;
 /** A copy is told so near to its curve, px; and followed so far beyond the picture, in parts of it, for a list of them stays while the picture goes on. */
 const LEAN_PX = 0.35, BEYOND = 0.1;
-/** Arrowheads that are drawn stand so far apart, px, slow ones and fast ones; one that has its neighbours nearer is the smaller, and at last gone. */
-const APART_PX = [4, 16];
+/** Arrowheads that are drawn stand so far apart, slow ones and fast ones, in parts of the picture's largest mark; one that has its neighbours nearer is the smaller, and at last gone. */
+const APART = [0.8, 3.2];
 export const partOfHead = (near, least) => smoothstep(0.75 * least, 1.25 * least, near);
-const apartFor = (far) => lerp(APART_PX[0], APART_PX[1], smoothstep(3, 10, far));
+const apartFor = (far, most) => most * lerp(APART[0], APART[1], smoothstep(3, 10, far));
 /** Of a list with more places for arrowheads than this fewer are drawn, and they stand as much farther apart: there are thirty thousand of them where the logarithmic chart shows a whole disc full of lines. */
 const MANY_HEADS = 4000;
 /** How much larger a copy may have become by the time that its list is made anew; and from so far on, px, a place goes fast. */
@@ -88,35 +90,35 @@ export function createLitCopies() {
    * part says it counts as; `heads`: five numbers each, its point of the model, the place that it stands before, with a minus where it points back, and how far it is from the nearest that is drawn when it is.
    */
   function gather({ list, kind, G, zoom, W, H, at, curveOf, mid, reach, stepPx, arrows }) {
-    const places = [], unit = [], lines = [], out = 20 + Math.max(BEYOND * Math.hypot(W, H), 0.4 * Math.min(4000, stepPx)), period = arrows ? arrowPeriod(kind, G, zoom, COPY.spacing) : 0;
+    const places = [], unit = [], lines = [], out = 20 + Math.max(BEYOND * Math.hypot(W, H), 0.4 * Math.min(4000, stepPx)), period = arrows ? arrowPeriod(kind, G, zoom, COPY.spacing) : 0, most = markMost(W, H);
     const told = (x) => { const s = at(x); if (s) s[3] = x; return s; };
     const add = (of, sort, curve, dir = null, gap = 0) => {
       const t = curve && traceCurve(curve, told, W, H, out, LEAN_PX);
       if (!t || !t.rows.length) return;
       const from = unit.length;
-      let most = 0;
-      for (const row of t.rows) row.forEach((v, k) => { places.push(v[3][0], v[3][1], v[3][2] ?? 1); const l = k ? Math.hypot(v[0] - row[k - 1][0], v[1] - row[k - 1][1]) : 0; unit.push(k ? Math.max(1e-12, l / row.per[k]) : 0); if (k) most = Math.max(most, row.per[k]); });
-      lines.push({ from, to: unit.length, sort, gap, grows: most > 0 && t.size > 0 ? t.size / most : 1, heads: dir && arrows ? headsOn({ kind, at, mid, reach, period, W, H }, of, dir, places, unit, from) : null });
+      let grown = 0;
+      for (const row of t.rows) row.forEach((v, k) => { places.push(v[3][0], v[3][1], v[3][2] ?? 1); const l = k ? Math.hypot(v[0] - row[k - 1][0], v[1] - row[k - 1][1]) : 0; unit.push(k ? Math.max(1e-12, l / row.per[k]) : 0); if (k) grown = Math.max(grown, row.per[k]); });
+      lines.push({ from, to: unit.length, sort, gap, grows: grown > 0 && t.size > 0 ? t.size / grown : 1, heads: dir && arrows ? headsOn({ kind, at, mid, reach, period, most, W, H }, of, dir, places, unit, from) : null });
     };
     for (const w of list.walls) add(w, 'wall', curveOf.wall(w));
     if (!list.walls.length) list.lines.forEach((l, i) => add(l, 'line', curveOf.line(l, list.lineDirs[i]), list.lineDirs[i], l.gap));
     for (const h of list.horos) add(h, 'horo', curveOf.horo(h));
     for (const w of list.ways) add(w, 'way', curveOf.way(w));
     const n = unit.length, crowd = Math.max(1, Math.sqrt(lines.reduce((sum, t) => sum + (t.heads ? t.heads.length / 5 : 0), 0) / MANY_HEADS));
-    return { list, period, crowd, lines, n, at: Float64Array.from(places), unit: Float64Array.from(unit), p: new Float64Array(3 * n), x: new Float64Array(n), y: new Float64Array(n), dx: new Float64Array(n), dy: new Float64Array(n) };
+    return { list, period, most, crowd, lines, n, at: Float64Array.from(places), unit: Float64Array.from(unit), p: new Float64Array(3 * n), x: new Float64Array(n), y: new Float64Array(n), dx: new Float64Array(n), dy: new Float64Array(n) };
   }
   /** What is found once for a list, found: in the page's slack, where the copies are looked for anew there (tc-over.js, lookAgain); else by the first picture that has the list. `how`: layLines. */
   function ready(how) {
-    if (!kept || kept.list !== how.list || kept.period !== (how.arrows ? arrowPeriod(how.kind, how.G, how.zoom, COPY.spacing) : 0)) kept = gather(how);
+    if (!kept || kept.list !== how.list || kept.most !== markMost(how.W, how.H) || kept.period !== (how.arrows ? arrowPeriod(how.kind, how.G, how.zoom, COPY.spacing) : 0)) kept = gather(how);
     return kept;
   }
 
   /** Where on the line l, that goes the way `dir` and is told by `places` from the one `first` on, arrowheads may stand while the list stays. */
-  function headsOn({ kind, at, mid, reach, period, W, H }, l, dir, places, unit, first) {
+  function headsOn({ kind, at, mid, reach, period, most, W, H }, l, dir, places, unit, first) {
     const { from, u, sgn, mid: m } = anchorOf(kind, l, dir, mid), out = [], kept = [];
     // (how far along the line each of its places is, by which it goes on or back)
     const along = Array.from({ length: unit.length - first }, (_, i) => { const j = 3 * (first + i), p = [places[j], places[j + 1], places[j + 2]]; return kind === 'E' ? (p[0] - from[0]) * u[0] + (p[1] - from[1]) * u[1] : Math.asinh(mink(p, u)); }), way = along[along.length - 1] < along[0] ? -1 : 1;
-    apartOn((k) => lineAt(kind, from, u, k * period), at, Math.ceil((m - reach) / period), Math.floor((m + reach) / period), APART_PX[0] / GROWS, W, H, (k, p, q, by) => kept.push({ s: k * period, q, by: by * period }));
+    apartOn((k) => lineAt(kind, from, u, k * period), at, Math.ceil((m - reach) / period), Math.floor((m + reach) / period), (APART[0] * most) / GROWS, W, H, (k, p, q, by) => kept.push({ s: k * period, q, by: by * period }));
     kept.sort((a, b) => way * (a.s - b.s));
     let i = 1;
     for (const { s, q, by } of kept) {
@@ -141,7 +143,7 @@ export function createLitCopies() {
    * → how many there are: { lines, ways, horos, arrows }
    */
   function layLines(ctx, shutter, how) {
-    const { kind, G, W, H, to, step, dashed, arrows, ink } = how, { lines, n, at: P, unit, period, crowd, p, x, y, dx, dy } = ready(how), tally = { lines: 0, ways: 0, horos: 0, arrows: 0 }, seen = [], look = { core: ink.image, halo: ink.halo };
+    const { kind, G, W, H, to, step, dashed, arrows, ink } = how, { lines, n, at: P, unit, period, most, crowd, p, x, y, dx, dy } = ready(how), tally = { lines: 0, ways: 0, horos: 0, arrows: 0 }, seen = [], look = { core: ink.image, halo: ink.halo }, { width, edge, dash, head, headEdge } = copyLook(most);
     const pad = 20 + Math.min(400, shutter.stepPx * shutter.steps);
     /** How much of the way from the place before k to it is in the picture, px. (Both may be beside it: a straight line is told by its two ends.) */
     const lengthIn = (k) => {
@@ -164,13 +166,13 @@ export function createLitCopies() {
     const lengthTo = (k) => { const a = x[k] - x[k - 1], b = y[k] - y[k - 1]; return Math.sqrt(a * a + b * b); }, pxAt = (k) => (k > 0 && unit[k] > 0 ? lengthTo(k) / unit[k] : Infinity);
     /** The place k of the copy t is told. Where its heads crowd the line is as much wider as they are who are not drawn; how far apart they stand there goes by the shorter of the two parts beside it. */
     const tell = (t, k, far) => {
-      const gap = t.heads ? period * Math.min(pxAt(k), k + 1 < t.to ? pxAt(k + 1) : Infinity) : Infinity, less = 1 - gap / (crowd * apartFor(far));
-      if (less > 0) MANY.vertex(x[k], y[k], dx[k], dy[k], Math.max(COPY.width / 2, rowWidth(gap, COPY.head) * less + (COPY.width / 2) * Math.max(0, (dashed ? 0.65 : 1) - (0.78 * COPY.head) / gap)));
+      const gap = t.heads ? period * Math.min(pxAt(k), k + 1 < t.to ? pxAt(k + 1) : Infinity) : Infinity, less = 1 - gap / (crowd * apartFor(far, most));
+      if (less > 0) MANY.vertex(x[k], y[k], dx[k], dy[k], Math.max(width / 2, rowWidth(gap, head) * less + (width / 2) * Math.max(0, (dashed ? 0.65 : 1) - (0.78 * head) / gap)));
       else MANY.vertex(x[k], y[k], dx[k], dy[k]);
     };
     for (let k = 0; k < n; k++) { put(kind, G, to, P, 3 * k); x[k] = s[0]; y[k] = s[1]; p[3 * k] = q[0]; p[3 * k + 1] = q[1]; p[3 * k + 2] = q[2]; }
 
-    MANY.begin({ width: COPY.width, edge: COPY.edge, dash: dashed ? COPY.dash : null, stands: 0, alone: true, W, H });
+    MANY.begin({ width, edge, dash: dashed ? dash : null, stands: 0, alone: true, W, H });
     for (const t of lines) {
       let size = 0, long = 0;
       for (let k = t.from + 1; k < t.to; k++) { const l = unit[k] > 0 ? lengthIn(k) : 0; if (l > 0) { long += l; size = Math.max(size, pxAt(k)); } }
@@ -195,19 +197,19 @@ export function createLitCopies() {
     shutter.layMany(ctx, look);
     if (!arrows) return tally;
 
-    MANY.begin({ width: 1, edge: COPY.headEdge, W, H });
-    const near = (u, v) => u > -16 && u < W + 16 && v > -16 && v < H + 16, headAt = (u, v, ux, uy, size, bx, by, alpha) => { MANY.head(u, v, ux, uy, size, bx, by, alpha); tally.arrows++; };
+    MANY.begin({ width: 1, edge: headEdge, W, H });
+    const out = 3 * most, near = (u, v) => u > -out && u < W + out && v > -out && v < H + out, headAt = (u, v, ux, uy, size, bx, by, alpha) => { MANY.head(u, v, ux, uy, size, bx, by, alpha); tally.arrows++; };
     for (const [t, strong] of seen) {
       for (let i = 0, a = t.heads || []; i < a.length; i += 5) {
         // (it lies as the part of the line does that it is on)
         const turn = a[i + 3] < 0 ? -1 : 1, j = turn * a[i + 3], ux = x[j] - x[j - 1], uy = y[j] - y[j - 1], l = Math.sqrt(ux * ux + uy * uy);
         const gap = (l / unit[j]) * a[i + 4];
         // (too near its neighbours even where it stands: not looked at any further, and that are most of them)
-        if (!(l > 1e-9 && gap > 0.75 * crowd * APART_PX[0] && touches(j))) continue;
+        if (!(l > 1e-9 && gap > 0.75 * crowd * APART[0] * most && touches(j))) continue;
         put(kind, G, to, a, i);
         if (!near(s[0], s[1])) continue;
-        const far = shutter.straightBack(q, s[0], s[1], back), part = partOfHead(gap, crowd * apartFor(far));
-        if (part > 0.1) headAt(s[0], s[1], (turn * ux) / l, (turn * uy) / l, part * COPY.head, back[0], back[1], strong);
+        const far = shutter.straightBack(q, s[0], s[1], back), part = partOfHead(gap, crowd * apartFor(far, most));
+        if (part > 0.1) headAt(s[0], s[1], (turn * ux) / l, (turn * uy) / l, part * head, back[0], back[1], strong);
       }
       if (t.sort !== 'horo' && t.sort !== 'way') continue;
       // (a curve about a point at infinity and a step of the plane have their heads where they are at rest, by how long they are on the canvas)
@@ -215,7 +217,7 @@ export function createLitCopies() {
         const row = Array.from({ length: k - from }, (_, i) => [x[from + i], y[from + i]]);
         for (const h of polylineArrowPlacements(row, { spacing: COPY.spacing, minLen: 16, edgeMargin: 12 })) if (near(h.x, h.y)) {
           const i = from + h.seg, j = i + 1;
-          wayOf(i); wayOf(j); headAt(h.x, h.y, h.ux, h.uy, COPY.head, lerp(dx[i], dx[j], h.t), lerp(dy[i], dy[j], h.t), strong);
+          wayOf(i); wayOf(j); headAt(h.x, h.y, h.ux, h.uy, head, lerp(dx[i], dx[j], h.t), lerp(dy[i], dy[j], h.t), strong);
         }
         from = k;
       }

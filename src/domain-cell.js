@@ -16,7 +16,7 @@ import { BAND_MOST, CUFF_MOST } from './domain-gl-shaders.js';
 import { UHP_ID, BAND_ID } from './chart-ids.js';
 import { LAW_MOST } from './flat-law.js';
 import { MARK_FAMS, MARK_POINTS } from './flat-marks.js';
-import { MARK_MAX, markRefScale, mirrorPen, mirrorInk4, transInk4, glideInk, planeGlideInk, markFill, markRimInk, euclidDashSpec, euclidArrowSpec } from './marks.js';
+import { ARROW_MOST, MARK_FILL, MARK_FADE_LO, MARK_FADE_HI, flatLineRoom, lineRoom, markMost, markRefScale, mirrorPen, mirrorInk4, transInk4, glideInk, planeGlideInk, markRimInk, euclidDashSpec, euclidArrowSpec } from './marks.js';
 
 /** Whether the chart of that number (uChart) is one whose rim is a straight line: the half-plane or the band. */
 export const straightId = (id) => id === UHP_ID || id === BAND_ID;
@@ -30,7 +30,7 @@ function cellOpts(opts, feats, extraCorners, w, dpr, isSrgb) {
     collar: opts.collar || [], colors: opts.colors || feats.map((x) => x.color),
     n: opts.n !== undefined ? opts.n : feats.length + extraCorners.length,
     orders: opts.orders || ordersWith(feats, extraCorners),
-    markUnit: opts.markUnit || null, mark: opts.mark || null, marksOff: opts.marks === false, drawLines: opts.marks !== false,
+    markUnit: opts.markUnit || null, most: markMost(opts.W, opts.H), mark: opts.mark || null, marksOff: opts.marks === false, drawLines: opts.marks !== false,
     selC: new Set(), selK: new Set(), litBands: litBandsOf(opts),
   };
 }
@@ -81,7 +81,7 @@ export function discCell(opts, domain, bakeSize, isSrgb, bakeZoom) {
   }
   // (with a colour symmetry what is in the atlas is turned through the inks from copy to copy, and the ground is none: the shader lays it under. Until Sun 27 Dec 2026 it was in it, and by day two tones of it took turns round the middle of ∗238c)
   return {
-    ...cell, kind: 'H', drawGround: !domain.colorSym, Rpx: targetRpx, scaleE: 1, sceneR: 0, useCull: false, scene: all, frames,
+    ...cell, kind: 'H', lineRoom: lineRoom(opts.model), drawGround: !domain.colorSym, Rpx: targetRpx, scaleE: 1, sceneR: 0, useCull: false, scene: all, frames,
     commas: opts.commas ? { ...opts.commas, frames: frames.concat(extraCorners.map(() => I3)) } : null, weave: null, woven: false,
     drawCones: marks.cones.length > 0, ...marks, glides: null, rims: all.rims, funnels: all.funnels,
   };
@@ -181,26 +181,23 @@ export function packLaw(law, { zoom = 1, edge = null } = {}) {
   return { n: law.fams.length, fam, line, tone, ink, shear: law.shear ? [law.shear.off[0], law.shear.off[1], law.shear.step] : [0, 0, 0] };
 }
 
-/** Over another canvas: how large the copies are, against the plane's at zoom 1, where a line begins to thin with them. */
-const THIN_FROM = 0.5;
-
 /**
  * The marks as the shader takes them (FLAT_MARKS_GLSL). G: the chart; cssScale: how many CSS px the plane's unit has in the
  * plane chart at zoom 1, by which a line has its share of the cell far out, as in the atlas of the plane; over: they lie
  * over another canvas (a fluid's, the Clocks'), in the inks and the finer pen that marks have there, and keep their size
  * under a zoom, where in the prints drawn here a zoom is a magnifying glass (chain-gl-layers.js, pen). There a line keeps
- * its width until the copies are half as large as in the plane (THIN_FROM): so fine a one would soon be lost.
+ * its width until the copies are half as large as in the plane (marks.js, flatLineRoom).
  * steps: what the pose was told less of (ball-near.js, poseAt). The dashes and the arrows along a line do not repeat by the cell: they are told by how much they begin sooner for it, or they would go to and fro on their lines as he drags.
  */
 export function packMarks(marks, G, { cssScale, over = false, dark = false, mirrorInk = null, ink = null, groundSrgb, groundLin, steps = [0, 0] }) {
-  const dash = euclidDashSpec(cssScale).periodE, arrows = euclidArrowSpec(cssScale, 85).periodE, from = new Float32Array(2 * MARK_FAMS), of = (l, step) => { const t = (l.to[0] * steps[0] + l.to[1] * steps[1]) / step; return (t - Math.round(t)) * step; };
+  const most = markMost(G.W, G.H), dash = euclidDashSpec(cssScale, false, most).periodE, arrows = euclidArrowSpec(cssScale, 85).periodE, from = new Float32Array(2 * MARK_FAMS), of = (l, step) => { const t = (l.to[0] * steps[0] + l.to[1] * steps[1]) / step; return (t - Math.round(t)) * step; };
   const fam = new Float32Array(4 * MARK_FAMS), way = new Float32Array(4 * MARK_FAMS), pt = new Float32Array(4 * MARK_POINTS), to = new Float32Array(2 * MARK_POINTS), inks = new Float32Array(20);
-  const mag = over ? 1 : Math.max(1, G.zoom || 1), kRef = Math.max(1e-6, markRefScale('E', G, G.scaleE, !over)), pen = mirrorPen(over), inkRgb = safeHexRgb(ink, dark ? [0.91, 0.91, 0.93] : [0.133, 0.133, 0.165]);
+  const mag = over ? 1 : Math.max(1, G.zoom || 1), kRef = Math.max(1e-6, markRefScale('E', G, G.scaleE, !over)), pen = mirrorPen(over, most), inkRgb = safeHexRgb(ink, dark ? [0.91, 0.91, 0.93] : [0.133, 0.133, 0.165]);
   marks.lines.forEach((l, i) => { fam.set([l.k[0], l.k[1], l.c, l.kind === 'mirror' ? 0 : l.kind === 'glide' ? 1 : 2], 4 * i); way.set([l.to[0], l.to[1], l.kind === 'glide' ? 1 : 0, l.arrows ? 1 : 0], 4 * i); from.set([of(l, dash), of(l, arrows)], 2 * i); });
-  marks.points.forEach((p, i) => { pt.set([p.at[0], p.at[1], p.n, Math.min(p.unit, (MARK_MAX * mag) / kRef)], 4 * i); to.set(p.to, 2 * i); });
-  const all = [parseCssColor(mirrorInk, mirrorInk4(dark, over)), parseCssColor(over ? glideInk(dark, true) : planeGlideInk(dark)), transInk4(dark, over), [...inkRgb, markFill(over)], over ? parseCssColor(markRimInk(dark)) : [0, 0, 0, 0]];
+  marks.points.forEach((p, i) => { pt.set([p.at[0], p.at[1], p.n, Math.min(p.unit, (most * mag) / kRef)], 4 * i); to.set(p.to, 2 * i); });
+  const all = [parseCssColor(mirrorInk, mirrorInk4(dark, over)), parseCssColor(over ? glideInk(dark, true) : planeGlideInk(dark)), transInk4(dark, over), [...inkRgb, MARK_FILL], parseCssColor(markRimInk(dark))];
   all.forEach((c, i) => inks.set(over ? [...rgbToLin(c), c[3]] : rgbaOverGroundToLin(c, groundSrgb, groundLin), 4 * i));
-  return { lines: marks.lines.length, points: marks.points.length, fam, way, from, pt, to, inks, pen: [pen / (cssScale * (over ? THIN_FROM : 1)), pen * mag, dash, arrows], arrow: (6.2 * mag) / kRef };
+  return { lines: marks.lines.length, points: marks.points.length, fam, way, from, pt, to, inks, pen: [flatLineRoom(pen, cssScale, over), pen * mag, dash, arrows], arrow: (ARROW_MOST * most * mag) / kRef, fade: [MARK_FADE_LO * most, MARK_FADE_HI * most, 0.14 * most] };
 }
 
 /**

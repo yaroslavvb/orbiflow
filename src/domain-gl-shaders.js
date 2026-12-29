@@ -154,6 +154,7 @@ uniform int uCuffs;        // the lines at the funnels' waists, that lie over th
 uniform vec3 uCuff[${CUFF_MOST}], uCuffInk[${CUFF_MOST}];
 uniform vec4 uMirror;      // the mirrors' ink in the atlas's light and its strength, where their lines are drawn here (0: they are not)
 uniform vec4 uMirrorInk;   // the same as the other painter lays it, in sRGB
+uniform vec3 uMirrorLaw;   // half of how wide a mirror is, CSS px, and how near two that run up a cusp stand where they are gone (marks.js, crowdedAt); and how wide one is at the most on the surface, the plane's unit (lineRoom)
 uniform vec4 uMirrorPen;   // the disc's and Klein's lines, which are drawn here whole: their width, CSS px (0: the foot of a straight edge's alone); how often they are laid (domain-gl.js, laysOf); the atlas's disc, its middle to its rim, CSS px; and how far they have gone from the atlas's look to the other painter's, 0 to 1
 uniform vec2 uFadeZ;       // where those lines begin to go out toward the rim, and where they are gone, by the third coordinate of a place, as the other painter's do (chain-gl-insts.js, setFadeZUniform). 0: they do not
 uniform sampler2D uMarkedTex;   // the same piece's picture with its marks in it, where a zoom goes over from that to the marks that are laid over the picture (domain-cell.js, marksLook)
@@ -383,6 +384,8 @@ void main() {
     // (the other painter has them as wide as the pen everywhere, a pixel soft, each laid over the others, and lets them go toward the rim where its list ends. In the atlas they are as much wider as this copy is larger than its piece, two pixels soft, and laid in linear light. So they are here before they have gone over, but none much too wide:
     // beside a cusp a copy is e times as large for every unit that the picture stands deeper in it, and the lines that run up it were seven times as wide as the pen, and closed up)
     float gone = uMirrorPen.w, kb = uMirrorPen.z / (1.0 + q.z), soft = mix(2.0, 1.0, gone) / uDpr;
+    // (thin: how much of its width a line has where the copies are small, by the picture's own scale here, as the other painter has it)
+    float here = uDeepAxis.z > 0.5 ? unit * (uChart == 2 ? sqrt(unit * uDeepRim.y) : 1.0) : uRpx / (uChart == 2 ? qPic.z * sqrt(qPic.z) : 1.0 + qPic.z), thin = min(1.0, 0.5 * uMirrorLaw.z * here / uMirrorLaw.x);
     float seen = mix(1.0, uDeepAxis.z > 0.5 ? smoothstep(3.3, 6.1, unit) : uFadeZ.y > uFadeZ.x ? 1.0 - smoothstep(uFadeZ.x, uFadeZ.y, qPic.z) : 1.0, gone), near = 1e9, next = 1e9, large = 1.0, gapNear = 0.0;
     vec3 nNear = vec3(0.0), nNext = vec3(0.0);
     // (ink: how strong a line is over what lies under it, in linear light and in sRGB; laid, how strong the atlas has it, in which a mirror may have been laid twice; and bare: how much is seen past the lines, past
@@ -394,7 +397,7 @@ void main() {
       // (the mirror's unit normal, out of the piece; how far the pixel lies within, and in px, where a pixel that is not home lies past it by less than nothing; and how many times larger than the atlas this copy is
       // across the line)
       vec3 n = (uWallW[i].xyz - vec3(0.0, 0.0, 1.0)) * uWallInv1[i].w;
-      float gap = -lorentz(q, n), g = max(1e-9, length(vec2(lorentz(vx, n), lorentz(vy, n)))), off = gap / g, of = 1.0 / (g * kb), wide = uMirrorPen.x * mix(min(of, ${SWOLLEN.toFixed(1)}), 1.0, gone);
+      float gap = -lorentz(q, n), g = max(1e-9, length(vec2(lorentz(vx, n), lorentz(vy, n)))), off = gap / g, of = 1.0 / (g * kb), wide = uMirrorPen.x * mix(min(of, ${SWOLLEN.toFixed(1)}), thin, gone);
       float cov = clamp((0.5 * (wide + soft) - abs(off)) / soft, 0.0, min(1.0, wide / soft));
       vec2 rest = 1.0 - ink * cov, past = mix(1.0 - laid * cov, uMirrorPen.y * uWallInv2[i].w > 0.5 ? rest * rest : rest, gone);
       if (off < near) { bare *= pastNext; pastNext = pastNear; next = near; nNext = nNear; pastNear = past; near = off; nNear = n; large = of; gapNear = gap; }
@@ -420,11 +423,12 @@ void main() {
       float all = -lorentz(q, tip), t = gapNear / all, apart = all / max(1e-9, length(vec2(lorentz(vx, nNear) - t * lorentz(vx, tip), lorentz(vy, nNear) - t * lorentz(vy, tip))));
       float back = floor(t), z = q.z + all * back * (nNear.z + (0.5 * back - t) * tip.z);
       large = apart * (1.0 + z) / (all * uMirrorPen.z);
+      float gone1 = uMirrorLaw.y;
       // (in the disc they begin to go out at 3.2 px, and where they stand farther apart, and the pixel lies between the two, each is as it was told above: that is most of the picture, and it saves the rest of the work. In Klein's
       // chart they go out from another distance at every place. A pixel beyond the two, near the rim, is more of them from its piece than the folding has steps, and the lines are there too: left out, there were black lobes on
       // both sides of each cusp)
-      if (uChart == 2 || near < -1.0 || apart < 4.0 * mix(max(1.0, large), 1.0, gone)) {
-        float wide = uMirrorPen.x * mix(min(large, ${SWOLLEN.toFixed(1)}), 1.0, gone), on = lawInk(t, min(1.0, wide / apart), soft / apart);
+      if (uChart == 2 || near < -1.0 || apart < 4.0 * gone1 * mix(max(1.0, large), 1.0, gone)) {
+        float wide = uMirrorPen.x * mix(min(large, ${SWOLLEN.toFixed(1)}), thin, gone), on = lawInk(t, min(1.0, wide / apart), soft / apart);
         vec2 rest = 1.0 - ink * on;
         pastNear = mix(1.0 - laid * on, uMirrorPen.y > 0.5 ? rest * rest : rest, gone);
         pastNext = vec2(1.0);
@@ -433,9 +437,9 @@ void main() {
         vec2 k = uChart == 2 ? qPic.xy : vec2(0.0);
         float s = (uChart == 2 ? qPic.z : 1.0 + qPic.z) / uRpx, E = s * s * (1.0 + k.x * k.x), F = -s * s * k.x * k.y, G = s * s * (1.0 + k.y * k.y), D = s * s * s * s * (1.0 + dot(k, k));
         vec3 by = qPic.z * q + ((F * dqDy.z - G * dqDx.z) * vx + (F * dqDx.z - E * dqDy.z) * vy) / D;
-        float T = max(1e-9, abs(lorentz(by, tip))), part = all / T, whole = 6.4 * uRpx / T;
+        float T = max(1e-9, abs(lorentz(by, tip))), part = all / T, whole = 6.4 * gone1 * uRpx / T;
         float away = uRpx * uRpx * (uChart == 2 ? (2.0 * part - 1.0 / qPic.z) / qPic.z : 2.0 * part / (1.0 + qPic.z));
-        seen *= clamp((3.2 * away / (whole * mix(large, 1.0, gone)) - 1.0) / 2.2, clamp(2.0 - 0.25 * sqrt(whole), 0.0, 1.0), 1.0);
+        seen *= clamp((3.2 * away / (whole * mix(large, 1.0, gone)) - 1.0) / 2.2, clamp(2.0 - 0.35 * sqrt(whole) / gone1, 0.0, 1.0), 1.0);
       }
     }
     vec2 on = (1.0 - bare * pastNear * pastNext) * seen;
@@ -443,16 +447,15 @@ void main() {
   } else if (uMirror.a > 0.0) {
     float k = max(0.0, unit), low = 1.0 - smoothstep(2.5, 5.5, k);
     if (low > 0.0) {
-      // (each line is laid over the others, as the other painter lays them: where they crowd the ink is nearly whole. A
-      // pixel whose copy was not reached by the folding lies where nothing but lines can be told, in the last pixels of
-      // a small triangle's picture)
+      // (each line is laid over the others, as the other painter lays them. A pixel whose copy was not reached by the folding,
+      // in the last pixels of a small triangle's picture, has the mean of them: a quarter of the plane is under them there: marks.js, lineRoom)
       vec3 qm = vec3(-q.x, -q.y, q.z);
-      float bare = 1.0;
+      float bare = 1.0, wide = min(uMirrorLaw.x, 0.5 * uMirrorLaw.z * k) * uDpr;
       for (int i = 0; i < ${MAX_FLUID_WALLS}; i++) {
         if (i >= uWallCount) break;
         float s = uWallInv1[i].w, gap = dot(qm, uWallW[i].xyz) - q.z;
-        if (gap < -1e-3 * q.z) { bare = s > 0.0 ? min(bare, 0.05) : bare; continue; }
-        if (s > 0.0) bare *= 1.0 - uMirror.a * clamp(0.5 + (0.65 - asinh(max(0.0, gap) * s) * k) * uDpr, 0.0, 1.0);
+        if (gap < -1e-3 * q.z) { bare = s > 0.0 ? min(bare, 1.0 - 0.26 * uMirror.a) : bare; continue; }
+        if (s > 0.0) bare *= 1.0 - uMirror.a * clamp(min(0.5, wide - asinh(max(0.0, gap) * s) * k * uDpr) + min(0.5, wide + asinh(max(0.0, gap) * s) * k * uDpr), 0.0, 1.0);
       }
       c.rgb = mix(c.rgb, uMirror.rgb, low * (1.0 - bare));
     }
@@ -550,6 +553,7 @@ uniform vec4 uMarkPt[${MARK_POINTS}];      // of each point: its place by the la
 uniform vec2 uMarkTo[${MARK_POINTS}];      // and the way its mark is turned
 uniform vec4 uMarkInk[5];     // the mirrors', the glides', the slides' and the points' ink, and that of a line round each point (a fluid's), not premultiplied
 uniform float uMarkArrow;     // how large an arrow is, the plane's unit
+uniform vec3 uMarkFade;       // how small a mark is, CSS px, where it is gone, and from where on it is whole; and half of how wide the line round the largest is
 float markSeg(vec2 p, vec2 a, vec2 b) { vec2 q = b - a; return length(p - a - q * clamp(dot(p - a, q) / dot(q, q), 0.0, 1.0)); }
 // How far the place p lies outside the mark of the order n and the radius r that is turned along x (n -1: an arrow; 0: a dot).
 float markOff(vec2 p, float n, float r) {
@@ -606,14 +610,14 @@ vec4 marksAt(vec2 w, vec2 lat, vec2 dx, vec2 dy, vec2 px, vec2 way) {
   for (int i = 0; i < ${MARK_POINTS}; i++) {
     if (i >= uMarkP) break;
     vec4 pt = uMarkPt[i];
-    float raw = pt.w * k, r = max(pt.w, 0.55 / k), seen = clamp((raw - 0.25) / 0.8, 0.0, 1.0);
+    float raw = pt.w * k, r = max(pt.w, 0.55 / k), seen = clamp((raw - uMarkFade.x) / (uMarkFade.y - uMarkFade.x), 0.0, 1.0);
     if (seen <= 0.0) continue;
     vec2 d = lat + 0.5 * far - pt.xy;
     d -= floor(d + 0.5);
     vec2 v = d.x * uE1 + d.y * uE2, to = uMarkTo[i], near = v + way * clamp(-dot(v, way) / max(1e-12, gone * gone), -0.5, 0.5);
     if (dot(near, near) > 4.0 * r * r + 16.0 / (k * k)) continue;
-    seen *= raw >= 1.05 ? 1.0 : 0.4 + 0.6 * seen;
-    float n = raw < 1.6 ? 0.0 : pt.z, off = markOff(vec2(dot(v, to), to.x * v.y - to.y * v.x), n, r) * aa, line = 0.5 * min(1.4, max(0.35, 0.38 * raw)) / k, swept = smoothstep(0.5, 1.5, gone / r);
+    seen *= raw >= uMarkFade.y ? 1.0 : 0.4 + 0.6 * seen;
+    float n = raw < 1.6 ? 0.0 : pt.z, off = markOff(vec2(dot(v, to), to.x * v.y - to.y * v.x), n, r) * aa, line = min(uMarkFade.z, max(0.175, 0.19 * raw)) / k, swept = smoothstep(0.5, 1.5, gone / r);
     vec2 cover = clamp(0.5 - off + vec2(line * aa, 0.0), 0.0, 1.0);
     // (a disc that covers as much as the mark's own shape does)
     float disc = r * (n < 1.5 ? 1.0 : n < 2.5 ? 0.71 : n < 3.5 ? 0.8 : n < 4.5 ? 0.86 : 0.98);
