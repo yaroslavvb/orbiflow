@@ -356,7 +356,7 @@ test('a print that is stopped grows on at each new size until the older ink has 
     const { run, growOn } = createFluidStep({
       loop, reqFrame: none, ensureFluidDomain: none, sideAt: none, isPrintPaused: () => is.paused, settings: { checkFeedback: none },
       ask: { isJetsOn: yes, isWaves: no, isClocksOverlay: no, engineLive: yes, turnWanted: no }, feed: { run(dt) { loop.jetClock += dt; } },
-      solve: { follow: none, canBegin: no, isDue: () => is.due, left: () => 0, flowOnly: no, drive: none, told: none, took: none, frameSteps: () => 0 },
+      solve: { follow: none, canBegin: no, hasFilm: no, isDue: () => is.due, left: () => 0, flowOnly: no, drive: none, told: none, took: none, frameSteps: () => 0 },
       fluidGL: { isShadersReady: yes, isFarAwaited: no, setHoldClock(t) { back += t < last; last = t; }, step: () => { steps++; return true; } },
     }), name = period ? 'Time + Color' : 'no period', idle = () => !loop.needsSeed && !loop.seedRemaining;
     // (under a slider a change comes in every picture, long before the one before it is through)

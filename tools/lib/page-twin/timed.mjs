@@ -65,8 +65,12 @@ over('getProgramParameter', function (own, [program, what]) {
 });
 over('fenceSync', (own, args) => Object.assign(own(...args), { throughAt_: card.until }));
 over('clientWaitSync', (own, [sync]) => (world.now >= (sync?.throughAt_ ?? 0) ? GL.CONDITION_SATISFIED : GL.TIMEOUT_EXPIRED));
-for (const name of ['getUniformBlockIndex', 'getError', 'checkFramebufferStatus', 'getBufferSubData']) over(name, (own, args) => { stand(name); return own(...args); });
-over('readPixels', (own, args) => { if (args[6] && typeof args[6] === 'object') stand('readPixels'); return own(...args); });
+for (const name of ['getUniformBlockIndex', 'getError', 'checkFramebufferStatus']) over(name, (own, args) => { stand(name); return own(...args); });
+// (what is read into a buffer of the card is there once the card has come to it, whatever it has been given since: who asks for it after its fence waits for nothing)
+const packOf = new WeakMap(), PACK = 0x88EB;
+over('bindBuffer', function (own, args) { if (args[0] === PACK) packOf.set(this, args[1]); return own(...args); });
+over('readPixels', function (own, args) { if (args[6] && typeof args[6] === 'object') stand('readPixels'); else if (packOf.get(this)) packOf.get(this).readAt_ = card.until; return own(...args); });
+over('getBufferSubData', function (own, args) { if (args[0] !== PACK || !packOf.get(this) || world.now < (packOf.get(this).readAt_ ?? Infinity)) stand('getBufferSubData'); return own(...args); });
 over('sized_', () => stand('the size of the canvas'));
 
 hear('bindTexture', (s, [, texture]) => { s.tex = texture; });

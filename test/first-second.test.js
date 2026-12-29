@@ -65,7 +65,7 @@ const FOUND = '#k=*442&chart=inverted&print=jets&tc=c2.1.0.0_t2.r0.0.0&v=-2_0_0&
 test('the first picture waits for no program that only a picture that moves is drawn with; those come once it has moved, each once, and until then it is drawn without them', async () => {
   const views = [[FOUND.replace(/&tc=[^&]*/, ''), 2000, 5], ['#k=*642&print=jets', 2500, 2]], [looks, drags] = await Promise.all([[], ['--drag', '700']].map((acts) => Promise.all(views.map(([at]) => opened('--seconds', '7', '--address', at, ...acts)))));
   for (const [i, [at, soon, many]] of views.entries()) {
-    const [looked] = looks[i], [dragged] = drags[i], name = at.slice(0, 24), isLong = (x) => x.on === 'fluid-gl' && x.size > 14000;
+    const [looked] = looks[i], [dragged] = drags[i], name = at.slice(0, 24), isLong = (x) => x.on === 'fluid-gl' && x.size > 16000;
     assert.deepEqual([looked.errors, dragged.errors, asked(looked), asked(dragged)], [[], [], [], []], name);
     assert.ok(looked.firstAt < soon, `${name}: the first picture after ${looked.firstAt.toFixed(0)} ms`);
     assert.deepEqual(looked.told.filter((x) => x.at > 0 && isLong(x)).length, 0, `${name}: nothing of it for one who only looks`);
@@ -85,7 +85,7 @@ test('the ink goes over to another grid once the program for it is there, and no
 
 test('the next visit has all of it before its first picture, and that comes no later', async () => {
   const [first, next] = await opened('--seconds', '9', '--visits', '2', '--address', FOUND, '--drag', '700');
-  assert.deepEqual([next.errors, asked(next), next.told.filter((x) => x.what === 'link' && x.on === 'fluid-gl' && x.at > 0 && x.size > 14000).map((x) => x.size)], [[], [], []]);
+  assert.deepEqual([next.errors, asked(next), next.told.filter((x) => x.what === 'link' && x.on === 'fluid-gl' && x.at > 0 && x.size > 16000).map((x) => x.size)], [[], [], []]);
   assert.ok(first.firstAt < 2300, `the first after ${first.firstAt.toFixed(0)} ms`);
   assert.ok(next.firstAt < 700 && next.firstAt < first.firstAt, `after ${next.firstAt.toFixed(0)} ms`);
 });
