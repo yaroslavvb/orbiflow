@@ -2,6 +2,7 @@
 // page, and what its keys do. Its zoom is the + and − keys' and its turn the wheel's, about the picture's middle and
 // through its shutter (pattern-gestures.js, D.zoomBy and D.turnBy); its places are Reload's.
 
+import { asBall } from './chart-kinds.js';
 import { CHARTS_OFFERED, CHARTS_MORE, isRadialChart, ZOOM_MAX } from './chart.js';
 import { isFrieze } from './euclid-chart.js';
 import { sphereChartsFor, sphereSubtype } from './sphere-chart.js';
@@ -48,7 +49,7 @@ export function installViewCard({ page, ask, parts, dom: { $ } }) {
     },
     setParam: (v) => parts.charts.setChartParam(v),
     // (as turnPattern has it: a band and a frieze's strip lie level, and a frieze turns only as a ring or on the ball)
-    canTurn: () => hasPattern() && !disc.lockY && !onBand() && !(isKind('E') && isFrieze(page.view.m) && activeEuclidChart() !== 'ring' && activeEuclidChart() !== 'riemann'),
+    canTurn: () => hasPattern() && !disc.lockY && !onBand() && !(isKind('E') && isFrieze(page.view.m) && activeEuclidChart() !== 'ring' && !asBall(activeEuclidChart())),
     // (the card's wheel counts clockwise on the screen, as the hand goes round it; the pane's own turn counts the other way)
     turnBy: (a) => disc.turnBy(-a),
     places: () => (!parts.layout.figureAlone() && hasPattern() ? specialPointsOf(page.view.m) : []),
