@@ -45,6 +45,7 @@ section('the picture first: widths, desktop', async () => {
     const noneH = (await state(P)).sel.length === 0, playsH = !!(await P.evaluate(() => window.orbiflow.play()));
     await rest(P);
     await P.evaluate(() => window.orbiflow.setMarks(true)); await rest(P);
+    await P.waitForTimeout(600);                                            // (two clicks on one place within half a second are a zoom: src/two-taps.js)
     await P.mouse.move(pt[0] + 1, pt[1] + 1); await P.mouse.move(pt[0], pt[1]); await waitFrames(P, 2);
     const cur0 = await P.evaluate(() => document.getElementById('c2').style.cursor);
     await P.mouse.click(pt[0], pt[1]); await waitFrames(P, 2);

@@ -10,7 +10,7 @@ import { PLANES, apply } from '../../../src/three-planes.js';
 //   the place under the hand stays under it, to a px and a half: by where the stage says that its picture stands, and for one finger or a mouse by the pixels round it as well;
 //   a swipe runs on the way that it went and comes to rest, and however strong it was something of the surface is left near the middle of the pane (open-wall.js, SIGHT), but on a ball, which goes all the way round:
 //   a-half-open-ball-turns-as-the-patterns-globe.mjs; where two fingers have drawn the picture back at the side it stays under them, and nothing leaps;
-//   0 (on a touch screen a second tap at once) takes it home: the picture that lay there before the hand; so does the way back, and the closed figure is the one that was opened;
+//   0 (on a touch screen the target; until his note of Mon 28 Dec 2026, 18:19, two taps, which bring it nearer now) takes it home: the picture that lay there before the hand; so does the way back, and the closed figure is the one that was opened;
 //   a hair before the end the stage's picture is the one that the Pattern has at the end;
 //   no address is written while it moves, and nothing goes wrong.
 const HELD = 1.5, E = encodeURIComponent;
@@ -158,13 +158,13 @@ async function goThrough(rows) {
         const soon = await page.evaluate(() => { const { soon } = window.__hand; window.__hand.soon = 0; return soon; });
         if (soon) wrote.push(`${where}: ${soon} times`);
         if (i || j === 1) continue;
-        if (touch) await page.evaluate(() => { const [x, y] = window.__hand.middle(); document.elementFromPoint(x, y).dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX: x, clientY: y, detail: 2 })); });
+        if (touch) await page.evaluate(() => document.getElementById('reset3').click());
         else await page.keyboard.press('0');
         await frames(page, 70);
         const now = await stands(page);
         if (pictured) await take(page, 'back');
         const d = pictured ? await differ(page, 'lies', 'back') : { mean: 0, off: 0 };
-        if (!(now.none && now.view.every((v, k) => Math.abs(v - before.view[k]) < 1e-6) && Math.abs(now.zoom - before.zoom) < 1e-6 && isSame(d))) home.push(`${where}, then ${touch ? 'a second tap' : '0'}: ${now.none ? '' : 'the hand is still in it, '}${words(d)} from what lay there`);
+        if (!(now.none && now.view.every((v, k) => Math.abs(v - before.view[k]) < 1e-6) && Math.abs(now.zoom - before.zoom) < 1e-6 && isSame(d))) home.push(`${where}, then ${touch ? 'the target' : '0'}: ${now.none ? '' : 'the hand is still in it, '}${words(d)} from what lay there`);
       }
       // the way back, from where the last hand has left it
       await unfold(page, 'play', 'surface');
@@ -181,7 +181,7 @@ async function goThrough(rows) {
     } finally { await ctx.close(); }
   }
   ok(bad.length === 0, 'the place under the hand stays under it, a swipe runs on and rests, and after two strong ones the surface is still there', bad.length ? bad.join('; ') : `(${said.join('; ')})`);
-  ok(home.length === 0, '0, or a second tap at once, takes it home, and so does the way back: the closed figure is the one that was opened', home.join('; '));
+  ok(home.length === 0, '0, or the target, takes it home, and so does the way back: the closed figure is the one that was opened', home.join('; '));
   if (rows.some(([, more]) => !/print=jets|coat=plane/.test(more))) ok(end.length === 0, 'at the end the Pattern has the picture that the hand has made on the way', end.join('; '));
   ok(wrote.length === 0, 'no address is written while it moves', wrote.join('; '));
   ok(errors.length === err0, 'and nothing went wrong', errors.slice(err0, err0 + 3).join(' | ').slice(0, 600));
