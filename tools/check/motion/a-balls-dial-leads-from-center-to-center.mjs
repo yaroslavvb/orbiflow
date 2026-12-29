@@ -101,7 +101,8 @@ section('his notes of Sun 27 Dec 2026, 20:23 and 20:27, on a ball: the dial has 
       ok(ride.goes && ride.kin === 'f0' && ride.aside < 1e-9 && step < 12, 'by a finger, and by another dot half way: the ball is led over to each way, and no picture leaps', `(${step.toFixed(1)} px from one picture to the next at the most)`);
       ok(later.length === 3 && later.every(({ d }) => d < 6), 'and the next centers come through the middle itself', `(what stood there as each came: ${told}, by every fourth picture)`);
       ok(gaps.length === 2 && gaps.every((g) => Math.abs(g - every) < 0.1), `${every} s apart, as the print has one flower open after the other`, `(${gaps.map((g) => g.toFixed(2)).join(' ')} s)`);
-      if (every > 4) ok(later.length === 3 && later.every(({ light }) => light > 0.3 * most), 'in bloom, each of them', `(the light there, of the most that there is: ${told})`);
+      // (0.56 to 1.01 of it, and 0.39 to 1.10 with nozzles of 0.8; on the page of before 0.02 to 0.14, and once 1.00)
+      if (every > 4) ok(later.length === 3 && later.every(({ light }) => light > 0.2 * most), 'in bloom, each of them', `(the light there, of the most that there is: ${told})`);
     } finally { await ctx.close(); }
   }
 }, 30);
