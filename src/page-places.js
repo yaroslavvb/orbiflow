@@ -251,11 +251,12 @@ export function createPagePlaces({ page, ask, parts, dom: { $, still, p2El, stag
   }
   /**
    * The way home, by every hand: a press on Reload (and its hold where the surface has no place to list), the keys 0
-   * and Home, a double click on the picture. A generator of the list chosen in Play is brought to the middle
+   * and Home. (A double click on the picture was one until Mon 28 Dec 2026: by his note of that day, 18:19, it brings
+   * the picture nearer, two-taps.js.) A generator of the list chosen in Play is brought to the middle
    * (centreOnWay); with none, or one that has no place of its own, the picture goes home. Play goes on through either:
    * his note of Thu 17 Dec 2026, 13:51, "reload button … change the position shouldn't stop the rotation motion". Until
    * then a press with no place to go to stopped Play (a slide of the plane, a glide, the shortest closed geodesic), and
-   * the keys and the double click stopped it whatever its path and never went to the generator.
+   * the keys stopped it whatever its path and never went to the generator.
    */
   function wayHome() {
     const kept = keptPlace();

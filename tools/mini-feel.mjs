@@ -109,7 +109,6 @@ function full({ ways, lifts }) {
       onTap: none,
       onPanEnd: none,
       onMotion: none,
-      onReset: none,
       isWheelZoomKey: no,
       isPainting: no,
       onPaintStart: none,

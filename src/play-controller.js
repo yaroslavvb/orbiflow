@@ -60,7 +60,7 @@ export function createPlayController(deps) {
   const { pathCtx, riemannizeLine, lineNow } = createWayLine({ deps, state, view, weaves, picks, goLine, getTcBase, buildOrbifoldWays });
   const { pathLineTicks, pathTicks, ownDir, activeDir, pathDial } = createPlayDial({ deps, state, view, weaves, goLine, lineNow });
   const meters = createPlayMeters({ deps }), { watchMotion, finishMotion, measureMotion } = meters;
-  const { ownStep, ride, reframe, carryPlay, leaveView } = createPlayCarry({ deps, state, view });
+  const { ownStep, ride, carryTurn, reframe, carryPlay, leaveView } = createPlayCarry({ deps, state, view });
   const { syncPaneRebase, lapFrom, relap, lapView } = createPlayLaps({ deps });
   const { startBlend, stepBlend } = createPlayBlend({ deps, ownStep, lapFrom });
   const { applyUhpLeadToPlay, stepLead } = createPlayLead({ deps, state, view, ownStep, lapFrom });
@@ -300,6 +300,7 @@ export function createPlayController(deps) {
     playStep,
     handOnPlay,
     ride,
+    carryTurn,
     reframe,
     carryPlay,
     stopPlay,

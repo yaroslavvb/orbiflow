@@ -56,11 +56,12 @@ test('n-1217-135114: every way home is one act (wayHome), and Play goes on throu
   assert.match(f, /if \(!centreOnWay\(\)\) centre\(play\.asked\(\)\);/, "a generator of Play's list comes to the middle first; with none, home, and Play is set aside, not stopped");
   const arrive = js.slice(js.indexOf('function arrive(keepGo) {'), js.indexOf('function showCut('));
   assert.match(arrive, /if \(!\(keepGo && play\.takeUp\(keepGo\)\)\)/, 'and taken up again where the picture arrives');
-  assert.match(js, /onReset: \(\) => wayHome\(\),/, 'a double click on the picture is the way home');
-  // (Reload's press, the keys 0 and Home and the double click over the pane ask for the way home, never for centre() alone)
+  // (a double click on the picture was one of them until his note of Mon 28 Dec 2026, 18:19: it brings the picture nearer, and nothing of the page asks for the browser's own event)
+  assert.doesNotMatch(js + ui, /addEventListener\('dblclick'/, 'a double click takes nothing home');
+  // (Reload's press and the keys 0 and Home ask for the way home, never for centre() alone)
   const input = ui.slice(ui.indexOf('export function installPageInputListeners('));
   assert.ok(input.length > 1000 && !/\bcentre\(\)/.test(input), 'no hand calls centre() by itself');
-  assert.ok((input.match(/\bwayHome\(\)/g) || []).length >= 3, 'the keys and the double click call wayHome()');
+  assert.ok((input.match(/\bwayHome\(\)/g) || []).length >= 2, 'the keys call wayHome()');
   const pop = ui.slice(ui.indexOf('export function installCentrePop('), ui.indexOf('export function installPenHover('));
   assert.match(pop, /const home = \(\) => \{ if \(typeof wayHome === 'function'\) wayHome\(\); else centre\(\); \};/, "Reload's press is the way home");
 });

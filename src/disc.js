@@ -1,6 +1,6 @@
 // disc.js — the pattern pane: the chainmail in the Poincare disc (or, for 2222, in the plane), on a 2D canvas.
 //
-//   const D = createDisc(canvas, { onTap(point), onPan(from, to, batch, anew), onPanEnd(), onReset(), onMotion() });
+//   const D = createDisc(canvas, { onTap(point), onPan(from, to, batch, anew), onPanEnd(), onMotion() });
 //   D.wheel(ev)  D.pointer(ev)  D.step(now)   a drag, a swipe, a fling: taken in, then made a frame at a time
 //                                             (onMotion says that there is something to make: ask for a frame)
 //   D.draw({ kind, scene, collar, weave, levelGap, colors, sel: { cones: Set(f), cuts: Set(c) }, preview, names, ink, dark })
@@ -85,7 +85,7 @@ const NOT_CHOSEN = new Set();
 const SOMETHING = Object.freeze([Object.freeze({}), Object.freeze({ open: true })]);
 const hasRingOrders = (o, cones) => !!(o.orders && o.orders.some(isRingOrder)) && cones.length > 0;
 
-export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEnd = () => {}, onReset = () => {}, onMotion = () => {}, onTurn = () => {}, onZoom = () => {}, onPlace = null, turnStops = () => null, isWheelZoomKey = () => false, isPainting = () => false, onPaintStart = () => {}, onPaintMove = () => {}, onPaintEnd = () => {}, asyncCompile = false, onShadersReady = null, onAway = null } = {}) {
+export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEnd = () => {}, onMotion = () => {}, onTurn = () => {}, onZoom = () => {}, onPlace = null, turnStops = () => null, isWheelZoomKey = () => false, isPainting = () => false, onPaintStart = () => {}, onPaintMove = () => {}, onPaintEnd = () => {}, asyncCompile = false, onShadersReady = null, onAway = null } = {}) {
   const clampPatZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(0.35, aside || D.kind === 'H' || D.kind === 'E' ? z : Math.min(8.0, z)) : 1);
   let deepState = null;
   // Where a zoom about another place than the middle has brought the picture, and the deep camera, are the Pattern's own. While the disc paints what the Surface wears (torus-print.js, lay) they are put
@@ -2024,7 +2024,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       scaleAt,
       isElsewhere: D.isElsewhere,
     },
-    { onTap, onPan, onPanEnd, onReset, onMotion, onTurn, onZoom, onPlace: onPlace ?? D.shiftBy, turnStops, isWheelZoomKey, isPainting, onPaintStart, onPaintMove, onPaintEnd },
+    { onTap, onPan, onPanEnd, onMotion, onTurn, onZoom, onPlace: onPlace ?? D.shiftBy, turnStops, isWheelZoomKey, isPainting, onPaintStart, onPaintMove, onPaintEnd },
   );
   D.canUseDomainGL = (opts) => {
     // (a radial view, radial-chart.js: the folding painter turns a pixel into its point by the disc's, Klein's, the

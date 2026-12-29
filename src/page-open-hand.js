@@ -388,9 +388,8 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   for (const type of ['gesturestart', 'gesturechange', 'gestureend']) stage3El.addEventListener(type, pinch, { capture: true, passive: false });
   // (and one whose end never comes is over as the pointer leaves, as on the Pattern: pattern-gestures.js, gForget)
   stage3El.addEventListener('pointerleave', (ev) => { if (ev.target === canvas && pinches) { pinches = false; disc.letGo(); lifted(); } }, { capture: true });
-  // (twice, with a mouse or a finger, and it comes back. The Pattern goes home by a mouse's alone, for on a touch screen it hears no click. A second button opens nothing here, and no place under it is one that a menu
-  // could go to)
-  stage3El.addEventListener('dblclick', (ev) => { if (ev.target === canvas) comeBack(); });
+  // (a second button opens nothing here, and no place under it is one that a menu could go to. Two taps on one place bring it nearer there, as on the Pattern, whose hand hears them: two-taps.js. Until Mon 28 Dec 2026 they took
+  // it back to where it lay)
   stage3El.addEventListener('contextmenu', (ev) => { if (ev.target === canvas && on()) ev.preventDefault(); });
 
   function takes(ev) {
