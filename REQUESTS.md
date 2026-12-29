@@ -35024,6 +35024,8 @@ So the played card above, whose fourth step gives back three tenths, is the care
 
 **What was not tried.** His iPads and his phones, a device that is really warm, and WebKit on a screen, at 60 or 120 frames a second: that clock was played, not run. So the second's numbers above are a played card's. The first real ones will be his: episodes of the new build with a change of the kind `size`.
 
+**The first real ones** (his M4 iPad in Chrome, Tue 29 Dec 2026, 09:41 to 09:48, build 02bdba4; 33 episodes): 58 pictures lost of 22,682, 2.6 in a thousand, where the day before it was 3,174 of 20,498, 155 in a thousand. `∗442` in the Jets took the first step, .9 of the width, at 09:42:03, lost 7 of 1,723 pictures with it in half a minute, and was whole again with the next surface. `∗∞∞` was in front of him for five and a half minutes, whole, and lost 31 of 19,647. His `2222` was open for three seconds alone, so the view that he spoke of, on a warm iPad, is still to be seen.
+
 **What a second reader found and mended**, on Tue 29 Dec, 01:50 to 03:00. Each has a test that fails without it.
 
 1. *With the Surface alone in sight an iPad's late card was given nothing at all.* Its late times were not looked at there, so it passed for in time, and the level stayed for good. It has its level there as before (`src/governor.js`).
