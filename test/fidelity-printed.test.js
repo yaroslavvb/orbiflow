@@ -13,6 +13,7 @@ import { createPrintMeter } from '../src/fidelity-printed.js';
 import { finePlaces, fineParts } from '../src/fine-pictures.js';
 import { whole } from '../src/in-steps.js';
 import { finerParts, sightOf } from '../src/open-picture.js';
+import { buildFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
 import { shapeOf } from './_open-helpers.js';
 import { drag, notches, openSheet } from './_open-hand-helpers.js';
 
@@ -64,6 +65,28 @@ test('it goes by the picture and the screen: twice the texels halve it, twice th
   assert.equal(read(one, 3164, 1770), d);
   const turned = read({ ...one, vp: cameraOf(800, 3164, 1770, 0.6) }, 3164, 1770);
   assert.ok(turned.ppt > 0 && turned.ppt !== d.ppt, 'another eye is');
+});
+
+test('the Jets are as sharp as the coarser of two: the picture that the figure is read off, and the ink that this is made of', () => {
+  // (until Tue 29 Dec 2026 the meter went by the picture alone: the ink of 23∞ was seven px of the screen to a cell, and the page counted what its picture had)
+  for (const sig of ['oo', '3333', '23i']) {
+    const m = makeModel(sig), shape = printedUnfold(m, { disc: true }), mesh = shape.mesh.at(1), made = shape.partsOf ? shape.partsOf(skinPrint(m, 'quotient', { dark: true })) : skinParts(skinPrint(m, 'quotient', { dark: true }), mesh, shape.home), near = nearCopies(m, null, mesh, shape.home, made);
+    const piece = buildFluidDomain(m), toPiece = (view) => mul(picToDomMatrix(m, piece).M, mul(m.st.view, PLANES[1].inv(view))), read = createPrintMeter(), bare = sampleOf(m, 2048, { near, cell: { disc: true, reach: 0, lens: 1 / Math.tanh((near.reach + 0.3) / 2) } }), at = (side) => read({ ...bare, ink: { piece, side, toPiece } }, 3164, 1770);
+    const picture = read(bare, 3164, 1770), [fine, plain, coarse, more] = [65536, 1024, 128, 64].map(at);
+    assert.ok(Math.abs(fine.ppt / picture.ppt - 1) < 0.02, `${sig}: ink that is finer than any picture takes nothing from it, ${JSON.stringify({ picture, fine })}`);
+    // (the picture of 23∞, which runs up its horn, is coarser yet than an ink of 1024)
+    assert.ok(plain.ppt >= (sig === '23i' ? 1 : 1.1) * picture.ppt && coarse.ppt > 3.5 * plain.ppt, `${sig}: ${JSON.stringify({ picture, plain, coarse })}`);
+    assert.ok(Math.abs(more.ppt / coarse.ppt - 2) < 0.03, `${sig}: with half as many cells a side each is twice as wide, ${more.ppt / coarse.ppt}`);
+    assert.deepEqual(read(bare, 3164, 1770), picture, `${sig}: and without any ink to go by, by the picture`);
+  }
+});
+
+test('and the figure is looked at again once the stage has laid its mesh, though neither it nor the eye is another', () => {
+  // (the first look at ff after the donut was of the donut's corners: 156 px of the screen to one, and it stood there until the eye moved)
+  const m = makeModel('3333'), read = createPrintMeter(), sample = sampleOf(m, 2048, { cell: { disc: true, reach: 0, lens: 1.4 } }), others = { ...sample, corners: sample.corners.map((v) => 9 * v), laid: 1 };
+  const wrong = read(others, 3164, 1770), right = read({ ...sample, laid: 2 }, 3164, 1770);
+  assert.ok(wrong.ppt > 3 * right.ppt, JSON.stringify({ wrong, right }));
+  assert.equal(read({ ...sample, laid: 2 }, 3164, 1770), right);
 });
 
 test('the flat pillows and the cylinder are read by their own repeat; off the screen, and with no picture, there is nothing to say', () => {

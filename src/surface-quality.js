@@ -5,6 +5,8 @@ import { createTorusMeter } from './fidelity-torus.js';
 import { createPrintMeter } from './fidelity-printed.js';
 import { engineDraws, runsOn } from './print-kinds.js';
 import { figureMask } from './fidelity.js';
+import { picToDomMatrix } from './fluid-domain.js';
+import { inv, mul } from './hyp.js';
 
 export function createSurfaceQuality({
   page, meter, guests, c3El, getStage, getCutSelection, getSkipLog, isShown3, isDark, isPageHiddenNow,
@@ -48,6 +50,11 @@ export function createSurfaceQuality({
   }
 
   const torusMeter = createTorusMeter(), printMeter = createPrintMeter();
+  /** The ink that the picture of a flow is made of (fidelity-printed.js), where it is read off the piece's own alone: under a window of finer ink, as a phone and a tablet have one, nobody says here which place has which. */
+  function inkOf(worn, m, print, fluid) {
+    const fm = engineDraws(print.kind) && m?.kind === 'H' && (worn.frame?.near || worn.fine) && fluid?.isActive?.() && fluid.getFidelityMetrics?.(), piece = fm && !fm.childActive && fluid.getDomain?.();
+    return piece?.kind === 'H' && piece.domHalf && !piece.colorSym?.sheets ? { piece, side: fm.dyeRes, toPiece: (view) => mul(picToDomMatrix(m, piece).M, mul(m.st.view, inv(view))) } : null;
+  }
   /** Its resolution: one texel to a pixel, but where a printed flow is stretched over the torus, or any picture over another printed figure. */
   function sample({ stage, m, print, fluid }) {
     const canvasW = c3El?.width || 0, canvasH = c3El?.height || 0;
@@ -55,7 +62,7 @@ export function createSurfaceQuality({
     const tile = printedFluid && !guests.active() && stage?.torusSampling?.();
     // (what lies open says so itself, `lies`, and the donut under a flow is asked nothing else here: until Fri 25 Dec 2026 its open tile was one pixel to a texel at any zoom, and sharp)
     const worn = !tile && print.torusMode === 'paint' && !guests.active() && stage?.printSampling?.();
-    const detail = (tile && torusMeter(tile, canvasW, canvasH)) || (worn && (worn.lies || !printedFluid) && printMeter(worn, canvasW, canvasH));
+    const detail = (tile && torusMeter(tile, canvasW, canvasH)) || (worn && (worn.lies || !printedFluid) && printMeter({ ...worn, ink: inkOf(worn, m, print, fluid) }, canvasW, canvasH));
     const fm = detail && fluid?.hasDomain?.() && fluid.isActive?.() && fluid.getFidelityMetrics?.();
     // The hidden Pattern canvas supplies the solver's grid sizes. The
     // visible Surface supplies the display size and texel magnification.

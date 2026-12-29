@@ -427,7 +427,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // ---- camera, cached bounds, cached mesh, and 120 Hz wheel smoother
   let target = [0, 0, 0], radius = 2, goal = { c: [0, 0, 0], r: 2 }, dirty = true;
   let rectLeft = 0, rectTop = 0, rectW = 2, rectH = 2, openW = 2, shiftX = 0, sizeDirty = true, rectDirty = true;
-  let meshDirty = true;
+  let meshDirty = true, meshLaid = 0;                                      // (and how often it has been laid)
   let tileDirty = false, torusUnfold = null, printMotion = null;
   // (the last picture of Unfold goes in so many ms over the Pattern itself: torus-print.js, edgesOver)
   const LEAVES_MS = 340;
@@ -781,7 +781,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (!(tileSide > 0) || wear?.on || torusUnfold?.scrolls) return null;
     // (on the plane one repeat fills the picture, and of a flow that has as many texels as its sides are long: 1120 by 2520 of o. In the disc and on the globe the picture is of all of it, and square)
     if (last?.lay) { const { lies, frame } = last.lay; return { lies, frame, size: lies.kappa ? tileSide : tileWidth, high: lies.kappa ? tileSide : tileHeight }; }
-    return cam && foldedPrint(torusUnfold) && !torusUnfold.shape.opens && torusUnfold.shape.id === S.pose?.model && fig.pn > 0 ? { vp: cam.VP, corners: fig.pverts, stride: STRIDE / 4, frame: torusUnfold, size: tileSide, fine: sharp?.sound(torusUnfold.fine?.pictures.length ?? Infinity) ? torusUnfold.fine : null } : null;
+    // (not before its own mesh is laid: until then the corners are those of the figure before)
+    return cam && !meshDirty && foldedPrint(torusUnfold) && !torusUnfold.shape.opens && torusUnfold.shape.id === S.pose?.model && fig.pn > 0 ? { vp: cam.VP, laid: meshLaid, corners: fig.pverts, stride: STRIDE / 4, frame: torusUnfold, size: tileSide, fine: sharp?.sound(torusUnfold.fine?.pictures.length ?? Infinity) ? torusUnfold.fine : null } : null;
   };
   /** css px of a world point, and its depth along the view; null behind the eye */
   function project(p) {
@@ -913,7 +914,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     gl.bindVertexArray(null);
   }
   function rebuildMesh(coarseMesh = false) {
-    meshDirty = false;
+    meshDirty = false; meshLaid++;
     meshBuiltCoarse = !!coarseMesh;
     const printed = closedPrint(torusUnfold), body = (printed && printed.id === S.pose?.model && printed.mesh.at(1).body) || null;
     const lit = S.pose?.named?.lit?.() ?? '';                                 // (the lines of what he has chosen on a shape that is cut: page-body.js)
