@@ -5,6 +5,7 @@ import { QUAD_VS } from './gl-utils.js';
 import { BALL_GLSL } from './ball-near.js';
 import { GLSL_HDR, WALL_UBO_GLSL, HYP_MINKOWSKI_GLSL, COLOR_SYM_UNIFORMS_GLSL, COLOR_TURN_GLSL, worstWallGLSL } from './fluid-shaders-common.js';
 import { SCREEN_TO_QPIC_GLSL } from './fluid-shaders-display.js';
+import { INKS_ROUND_GLSL, RING_STEP_GLSL } from './fluid-ring-round.js';
 import { RADIAL_GLSL } from './radial-chart.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL } from './hyp-deep-zoom.js';
 import { PEIRCE_GLSL, PEIRCE_LUT_GLSL, SPHERE_PEIRCE_PROJ_GLSL, sphereChartScreenGLSL } from './fluid-sphere-shaders.js';
@@ -40,24 +41,34 @@ uniform vec2 uDomHalf;
 uniform int uOnSheet;                    // (the one of the piece's that the picture stands on: fluid-sheets.js)
 ` + COLOR_SYM_UNIFORMS_GLSL + `
 out vec4 o;
-` + HYP_MINKOWSKI_GLSL + COLOR_TURN_GLSL + DEEP_H_UNIFORMS_GLSL + DEEP_H_FUNCS_GLSL + RADIAL_GLSL + SCREEN_TO_QPIC_GLSL + worstWallGLSL('worstWallShock', 'wallCount') + `
+` + HYP_MINKOWSKI_GLSL + COLOR_TURN_GLSL + DEEP_H_UNIFORMS_GLSL + DEEP_H_FUNCS_GLSL + RADIAL_GLSL + SCREEN_TO_QPIC_GLSL + RING_STEP_GLSL + INKS_ROUND_GLSL + worstWallGLSL('worstWallShock', 'wallCount') + `
+// (a tube's ring: a pixel is told from so many repeats of the piece nearer, and the ring is turned by that: fluid-ring-round.js)
+vec2 gBack = vec2(0.0, 1.0);
+vec3 placeAt(vec2 pos) {
+  if (!isRing()) return screenToQPic(pos, uChart, uUhp, uCenter, uRpx);
+  vec2 k = vec2(pos.x - uCenter.x, uCenter.y - pos.y) / uRpx;
+  return radialToQ(vec2(k.x * gBack.y - k.y * gBack.x, k.x * gBack.x + k.y * gBack.y));
+}
 void main() {
   vec2 pos = vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y);
-  if (uUhpPeriod > 0.0) pos.x -= uUhpPeriod * round((pos.x - uCenter.x) / uUhpPeriod);
+  int round_ = 0;
+  if (uUhpPeriod > 0.0) {
+    if (isRing()) { float n = round((atan(pos.x - uCenter.x, uCenter.y - pos.y + 1e-9) - uRingStep.x) / uUhpPeriod); round_ = int(n); gBack = vec2(sin(n * uUhpPeriod), cos(n * uUhpPeriod)); }
+    else pos.x -= uUhpPeriod * round((pos.x - uCenter.x) / uUhpPeriod);
+  }
   float bandRim = abs(uSize.y > uSize.x ? (pos.x - uCenter.x) : (pos.y - uCenter.y)) - 1.57079632679 * uUhp.y;
-  float distRim = uDeepAxis.z > 0.5 ? deepDistRimAt(pos, uSize) : (uChart == 1 ? (pos.y - uUhp.x) : uChart == 4 ? bandRim : (length(pos - uCenter) - uRpx));
+  float distRim = uDeepAxis.z > 0.5 ? deepDistRimAt(pos, uSize) : (uChart == 1 ? (pos.y - uUhp.x) : uChart == 4 ? bandRim : roundBeyond(length(pos - uCenter), uRpx));
   if (distRim >= 0.0) { o = vec4(0.0); return; }
 
-  vec3 qC = screenToQPic(pos, uChart, uUhp, uCenter, uRpx);
-  vec3 qX = 0.5 * (screenToQPic(pos + vec2(0.5, 0.0), uChart, uUhp, uCenter, uRpx)
-                 - screenToQPic(pos - vec2(0.5, 0.0), uChart, uUhp, uCenter, uRpx));
-  vec3 qY = 0.5 * (screenToQPic(pos + vec2(0.0, -0.5), uChart, uUhp, uCenter, uRpx)
-                 - screenToQPic(pos + vec2(0.0,  0.5), uChart, uUhp, uCenter, uRpx));
+  vec3 qC = placeAt(pos);
+  vec3 qX = 0.5 * (placeAt(pos + vec2(0.5, 0.0)) - placeAt(pos - vec2(0.5, 0.0)));
+  vec3 qY = 0.5 * (placeAt(pos + vec2(0.0, -0.5)) - placeAt(pos + vec2(0.0,  0.5)));
 
   vec3 q = uPicToDom * qC;
   q.z = sqrt(1.0 + dot(q.xy, q.xy));
   mat3 Mfold = mat3(1.0);
   ivec3 perm = ivec3(0, 0, uOnSheet);
+  if (uSheets != 0) perm = inksRound(perm, round_);
   for (int step = 0; step < 48; step++) {
     if (step >= uMaxFoldSteps || q.z <= uInradiusCosh) break;
     int best = worstWallShock(q, uWallCount);

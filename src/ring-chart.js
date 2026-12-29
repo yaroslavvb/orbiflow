@@ -22,6 +22,7 @@
 
 import { RADIAL_ID } from './chart-ids.js';
 import { cornerFrom } from './chart-common.js';
+import { wrapPi } from './gl-math.js';
 import { RING } from './radial-chart.js';
 
 /** The chart's name, in the page and in its address. The ring of the flat strips has it too: chart-kinds.js. */
@@ -82,6 +83,19 @@ export function ringKeptIn(c, hole, least, [W, H]) {
   let lo = 0, hi = hole + least + W + H;
   for (let i = 0; i < 40; i++) { const s = (lo + hi) / 2; if (cornerFrom(...at(s), W, H) < hole + least) lo = s; else hi = s; }
   return at(hi);
+}
+
+/**
+ * What of the ring is in a pane of W by H: { mid, half, how far along the waist from the top the middle of it stands and how far it goes to either side (Infinity: all the way round); low, high, between which heights of the band }, or null: nothing.
+ */
+export function ringInPane(G, W, H) {
+  const { cx, cy, rn } = G, beside = [Math.max(0, -cx, cx - W), Math.max(0, -cy, cy - H)], near = Math.hypot(...beside), far = cornerFrom(cx, cy, W, H), heightAt = (r) => HALF_PI + Math.log(r / G.Rpx) / rn;
+  const low = near > holeRadius(G) ? heightAt(near) : -HALF_PI, high = far < G.Rpx ? heightAt(far) : HALF_PI;
+  if (!(high > low)) return null;
+  if (!(near > 0)) return { mid: 0, half: Infinity, low, high };
+  // (from beside it the pane is seen in less than half of a turn, between two of its corners)
+  const way = Math.atan2(W / 2 - cx, cy - H / 2), half = Math.max(...[[0, 0], [W, 0], [W, H], [0, H]].map(([x, y]) => Math.abs(wrapPi(Math.atan2(x - cx, cy - y) - way))));
+  return { mid: way / rn, half: half / rn, low, high };
 }
 
 /** The band's place (x, y) in the picture, css px, into `out`; and the place of the band that the pixel (px, py) shows, within half a round to either side of the top (a height beyond the band's edges: off the ring). */

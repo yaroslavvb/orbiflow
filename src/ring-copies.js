@@ -10,6 +10,18 @@ import { clockCopies } from './clocks.js';
 import { alongRing, isOnceRound } from './ring-chart.js';
 import { tx } from './hyp.js';
 
+/**
+ * After how many of the surface's own repeats along the waist, of the length `len`, its copies have their colors and their times again under the assignment `tc` (tc-kernel.js; null: there is none): the order of what one repeat does. A glide of f×
+ * is half of a repeat, so its colors count twice. M: the picture to the frame that tc is told in, with the waist level in the picture.
+ */
+export function repeatsUnder(tc, M, len) {
+  if (!tc || !(tc.N > 1)) return 1;
+  const by = tcLocate(tc, onH(apply3(M, apply3(tx(len), apply3(invIso('H', M), tc.p0))))).vi;
+  let many = 1;
+  for (let at = by; at !== 0 && many < tc.N; many++) at = tc.mul[at * tc.N + by];
+  return many;
+}
+
 /** More copies than a repeat of these surfaces has: two, and with a piece cut in the middle four. */
 const OF_A_REPEAT = 32;
 

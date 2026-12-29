@@ -26,7 +26,9 @@ import { isAimedModel, nextChart, nextSphereChart } from './page-views.js';
 import { isHalfPlane } from './plan-pattern.js';
 import { unfoldsOnto, straightRim, isOfTubes, liesLevel, asBall } from './chart-kinds.js';
 import { placeUnit } from './place-hand.js';
-import { RING_REPEATS } from './ring-chart.js';
+import { ringRound } from './ring-chart.js';
+import { repeatsUnder } from './ring-copies.js';
+import { picToPieceRaw } from './fluid-domain.js';
 
 /** So many CSS px has a unit of the plane where something of the pattern can be seen. */
 const SEEN_PX = 12;
@@ -69,13 +71,17 @@ export function createPageCharts({ page, ask, parts }) {
     const plan = base ? parts.timeColor.clocksPlan(page.view.m, base) : null;
     return ringCopies(ringPeriodOf(plan));
   };
+  /** The ring of a tube (ring-chart.js) goes by the surface's Length as that stands, and by eight repeats, or as many as close its colors and its times. */
+  function syncRing() {
+    const { m } = page.view, base = isAllFunnel(m) && takesTc(print.kind) ? parts.timeColor.tcBase() : null, tc = base && (parts.timeColor.tcFluidDomain() || parts.timeColor.clocksPlan(m, base))?.tc;
+    if (isAllFunnel(m)) disc.setRingRound(waistLength(m), ringCopies(tc ? repeatsUnder(tc, picToPieceRaw(m, base), waistLength(m)) : 1));
+  }
   const syncRingCopies = () => {
     const copies = activeRingCopies();
     disc.setRingCopies(copies);
+    syncRing();
     return copies;
   };
-  /** The ring of a tube (ring-chart.js) goes by the surface's Length as that stands, and by as many repeats as close its colors and its times. */
-  const syncRing = () => { const m = page.view.m; if (isAllFunnel(m)) disc.setRingRound(waistLength(m), RING_REPEATS); };
   const activeEuclidGeom = () => {
     const box = disc.rect();
     const copies = syncRingCopies();
@@ -149,7 +155,7 @@ export function createPageCharts({ page, ask, parts }) {
   /** It has, and what stood in the middle of the picture stands there still (slider-hold.js): the picture is turned about that, so that its line lies level again. */
   function holdBand() {
     const m = page.view.m, held = m.st._held;
-    syncRing();
+    if (isAllFunnel(m)) disc.setRingRound(waistLength(m), ringRound().repeats);        // (a slider leaves the colors and the times as they are)
     if (!onBand() || m.st.elementary) return;
     if (!held?.line) { page.view.bandLost = true; return; }
     const { way, far, up } = stripThere(), to = heldLevel(m, held.line, held.at, way), depth = up * (far - to.far);
@@ -318,7 +324,7 @@ export function createPageCharts({ page, ask, parts }) {
         : nextChart(page.view.chartKind, page.view.m));
 
   return {
-    openIn, openAxis, setActiveEuclidChart, syncRingCopies, syncRing, activeEuclidGeom, syncLockY, placeInMiddle, bandNow, bandState, noteLine, holdBand,
+    openIn, openAxis, setActiveEuclidChart, syncRingCopies, activeEuclidGeom, syncLockY, placeInMiddle, bandNow, bandState, noteLine, holdBand,
     whyNotView, setChart, stepView, leaveDeep, afterSheet,
   };
 }

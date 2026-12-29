@@ -232,6 +232,7 @@ uniform float uParentRes;
 ${WIN_UNIFORMS_GLSL}uniform int uPrevWinMode;
 uniform vec2 uPrevWinCenter;
 uniform vec2 uPrevWinHalf;
+uniform float uPrevRound;         // after how much of the band the old picture comes again, 0: it does not
 uniform vec2 uOwnTo;
 uniform mat3 uShiftM;
 uniform float uShiftDet;
@@ -259,6 +260,7 @@ void main() {
     vec3 pPrev = uShiftM * fromWin(wNow, uWinMode);
     pPrev.z = sqrt(1.0 + pPrev.x * pPrev.x + pPrev.y * pPrev.y);
     vec2 wPrev = toWin(pPrev, uPrevWinMode);
+    if (uPrevRound > 0.0) wPrev.x -= uPrevRound * round((wPrev.x - uPrevWinCenter.x) / uPrevRound);
     vec2 prevUv = (wPrev - uPrevWinCenter) / (2.0 * uPrevWinHalf) + 0.5;
     vec2 prevResF = vec2(max(ivec2(1), uPrevRes2));
     vec2 margin = 1.5 / prevResF;

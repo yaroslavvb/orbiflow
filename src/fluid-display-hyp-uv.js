@@ -13,6 +13,7 @@ import { inkCode, wallCode } from './color-sym.js';
 import { sheetsOf } from './tc-inks.js';
 import { countPasses } from './fluid-display-metrics.js';
 import { UHP_ID, RADIAL_ID } from './chart-ids.js';
+import { bindRingStep, pieceRound } from './fluid-ring-round.js';
 
 // A horizontal screen shift is a symmetry only if UHP infinity is this
 // cusp's tip. In its frame the map is then (x,y) -> (±k*x+b,k*y):
@@ -44,6 +45,16 @@ export function uhpPeriodPx(domain, M, G, before = null) {
     return S / k;
   }
   return 0;
+}
+
+/**
+ * How often the picture shows the piece again, for a program that brings its pixels home (screenToFoldQ): across the half-plane by uhpPeriodPx, which is given back, and round a tube's ring by the turn after which the piece comes again.
+ */
+export function bindPeriod(gl, u, domain, M, G, before = null) {
+  const round = pieceRound(domain, M, G), across = round.turn ? 0 : uhpPeriodPx(domain, M, G, before);
+  gl.uniform1f(u.uUhpPeriod, round.turn || across);
+  bindRingStep(gl, u, round);
+  return across;
 }
 
 // (the picture of this frame, by every number that says where its pixels fall, on which sheet, and in whose colours)
@@ -104,8 +115,7 @@ function bakeDisplayUv(ctx, frame, F, fmt, cusps) {
   gl.useProgram(bakeDisplayUvP.prog);
   bindHypScreenUniforms(ctx, frame, F, u, wPx, hPx);
   gl.uniformMatrix3fv(u.uPicToDom, false, toColMajor3(M, ctx.mat3Scratch));
-  uvCache.uhpPeriod = uhpPeriodPx(ctx.currentDomain, M, G);
-  gl.uniform1f(u.uUhpPeriod, uvCache.uhpPeriod);
+  uvCache.uhpPeriod = bindPeriod(gl, u, ctx.currentDomain, M, G);
   gl.uniform1i(u.uWallCount, F.wallCount);
   gl.uniform1i(u.uMaxFoldSteps, ctx.MAX_FOLD_STEPS);
   gl.uniform1f(u.uInradiusCosh, ctx.inradiusCosh);

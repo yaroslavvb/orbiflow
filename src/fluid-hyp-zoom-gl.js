@@ -15,7 +15,7 @@ import { streamInkGap, streamInkLate, streamInkRate } from './stream-ink.js';
 import { createZoomState, runSplatChunks, lockFactorNow, smoothCurlScale } from './fluid-zoom-core.js';
 import { createSquareFbo, createZoomRuntime, createZoomFilm, bindFilm } from './fluid-zoom-runtime.js';
 import { zoomPasses, bindZoomShiftExtras, bindStreamInk, prepareZoomStep, runZoomPdeStep } from './fluid-zoom-step.js';
-import { createHypSync, newHypWin, HYP_ZOOM_TAU_S, HYP_ZOOM_MIN_DWELL_S } from './fluid-hyp-zoom-sync.js';
+import { createHypSync, goesRound, newHypWin, HYP_ZOOM_TAU_S, HYP_ZOOM_MIN_DWELL_S } from './fluid-hyp-zoom-sync.js';
 import { createHypWalls, createCoarseSplat, createFilmFrame } from './fluid-hyp-zoom-parts.js';
 import { createInkGrain, OWN_FADE } from './fluid-hyp-grain.js';
 import {
@@ -116,6 +116,7 @@ export function createFluidHypZoomGL(
     if (u.uWinMode != null) gl.uniform1i(u.uWinMode, win.mode);
     if (u.uWinCenter != null) gl.uniform2f(u.uWinCenter, win.center[0], win.center[1]);
     if (u.uWinHalf != null) gl.uniform2f(u.uWinHalf, win.half[0], win.half[1]);
+    if (u.uWinRound != null) gl.uniform1f(u.uWinRound, goesRound(win) ? win.round / (2 * win.half[0]) : 0);
   }
 
   const bindCamera = (u) => { gl.uniformMatrix3fv(u.uMNow, false, toColMajor3(win.M, mat3Scratch)); walls.bindInks(u, win.ink); };
@@ -132,7 +133,7 @@ export function createFluidHypZoomGL(
   const flowOfInk = () => (!st.multiscale && projectedSize && coarse.fbo() ? coarse.fbo() : rt.getFbos().vel.read);
 
   // (what a filling from the piece alone starts from: nothing of the window's own. The window lies where it lies)
-  const nothing = { fresh: true, shiftM: I3, shiftDet: 1, mode: 0, center: win.center, half: win.half, w: 0, h: 0, ownTo: 0 };
+  const nothing = { fresh: true, shiftM: I3, shiftDet: 1, mode: 0, center: win.center, half: win.half, w: 0, h: 0, ownTo: 0, round: 0 };
   function fromPiece() {
     nothing.mode = win.mode; nothing.center = win.center; nothing.half = win.half; nothing.w = grid.dyeW; nothing.h = grid.dyeH;
     return nothing;
@@ -158,6 +159,8 @@ export function createFluidHypZoomGL(
     if (u.uPrevWinCenter != null) gl.uniform2f(u.uPrevWinCenter, from.center[0], from.center[1]);
     if (u.uPrevWinHalf != null) gl.uniform2f(u.uPrevWinHalf, from.half[0], from.half[1]);
     if (u.uOwnTo != null) gl.uniform2f(u.uOwnTo, from.ownTo, OWN_FADE * from.ownTo);
+    // (on a tube's ring what comes in on the one side has gone out on the other)
+    if (u.uPrevRound != null) gl.uniform1f(u.uPrevRound, goesRound(from) ? from.round : 0);
     gl.uniformMatrix3fv(u.uShiftM, false, from.shiftM === I3 ? IDENTITY_COL3 : toColMajor3(from.shiftM, mat3Scratch));
     gl.uniform1f(u.uShiftDet, from.shiftDet);
     bindCamera(u);
@@ -260,6 +263,7 @@ export function createFluidHypZoomGL(
       simW: projectedSize || grid.simW,
       simH: projectedSize || grid.simH,
       feather: win.feather,
+      round: win.round,
     }),
     /** How many times further the window's next lay follows a stream back, and lists its copies (STREAM_INK.late). */
     inkLate: () => (st.active && st.valid ? streamInkLate(streamInkGap(sinceInk)) : 1),

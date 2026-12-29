@@ -118,7 +118,8 @@ function blendWithHypChild(parentPpt, hypChild, qPic, screenPxPerHyp, flow) {
   const dw = hypChild.dyeW > 0 ? hypChild.dyeW : hypChild.dyeRes;
   const dh = hypChild.dyeH > 0 ? hypChild.dyeH : hypChild.dyeRes;
   const feather = hypChild.feather > 0 ? hypChild.feather : HYP_CHILD_FEATHER;
-  const [ux, uy] = toWin(mode, qChild[0], qChild[1], Math.hypot(1, qChild[0], qChild[1]), onWin);
+  const [ux0, uy] = toWin(mode, qChild[0], qChild[1], Math.hypot(1, qChild[0], qChild[1]), onWin), round = hypChild.round || 0;
+  const ux = round > 0 ? ux0 - round * Math.round((ux0 - cx) / round) : ux0;       // (round a tube's ring the window's picture comes again)
   const lamChild = 1 / Math.max(0.04, shrinkAt(mode, ux, uy));
   const nx = Math.abs(ux - cx) / (2 * hx);
   const ny = Math.abs(uy - cy) / (2 * hy);

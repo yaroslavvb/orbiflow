@@ -4,8 +4,9 @@
 import { chartGeom, unproject as unprojectHyp, scaleMax } from './chart.js';
 import { radialRho } from './radial-chart.js';
 import { bandHeight, isStripGeom, stripSides } from './strip-chart.js';
+import { isRingGeom, ringInPane } from './ring-chart.js';
 import { sphereChartGeom, sheetOf } from './sphere-chart.js';
-import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv, toOrigin, toDisc as hypToDisc } from './hyp.js';
+import { mul as hypMul, rot as hypRot, tx as hypTx, ty as hypTy, inv as hypInv, toOrigin, toDisc as hypToDisc } from './hyp.js';
 import { DEEP_ENTER_LOG_Z, deepMiddle } from './hyp-deep-zoom.js';
 import { I3, apply3, dot3, norm3, transpose3 } from './gl-math.js';
 import { hypToUhp, poincareToHyp, WIN_UHP, WIN_BAND } from './fluid-hyp-window.js';
@@ -332,6 +333,7 @@ const bandHalves = (S, W, H) => [Math.max(W, H) / (2 * S * HYP_WIN_OPAQUE), Math
  * at a zoom of 1, whatever the zoom, for a grid that went with it would be made anew all the way.
  */
 export function winResAtOne(g, W, H, half, dpr) {
+  if (isRingGeom(g)) return 64 * Math.ceil((Math.sqrt(W * H) * dpr) / (64 * WIN_PX * HYP_WIN_OPAQUE) - 1e-6);       // (a tube's ring brought nearer fills the pane, and its window lies over that: ringWindow)
   const strip = isStripGeom(g), unitPx = (g.originScale / g.zoom) * dpr, [hx, hy] = g.chartId === BAND_ID ? bandHalves(g.S / g.zoom, W, H) : strip ? stripHalves(g.S / g.zoom, W, H) : [2 * half, 2 * half];
   return 64 * Math.ceil((2 * Math.sqrt(hx * hy) * unitPx) / (64 * (strip ? STRIP_PX : WIN_PX)) - 1e-6);
 }
@@ -368,16 +370,31 @@ function stripWindow(g, W, H) {
   return hi - lo > 0.05 ? { ...win, winCenter: [0, (lo + hi) / 2], winHalf: [win.winHalf[0], (hi - lo) / 2] } : noWindow(win.wantHalfR);
 }
 
+// A tube's ring is the band wound round (ring-chart.js), and so its window lies on the band: over one round of its picture along the waist, `round` (fluid-ring-round.js, windowRound), which the ring shows again and again, or over as much of it as the
+// pane shows; and as far out as the strip's, for toward its rim the ring is larger than the band, four times at a Length of .8. (It goes no farther from the top than STRIP_LONG says of the strip's. A piece that is longer has so few px to the unit that its own ink is as fine as the screen.)
+function ringWindow(g, W, H, round) {
+  const seen = ringInPane(g, W, H);
+  if (!seen || !(round > 0)) return noWindow(0.92);
+  // (where the pane shows all but a tenth of a round it lies over the whole of it: what flows out of it on the one side comes in on the other then, fluid-zoom-shaders.js)
+  const mid = seen.mid - round * Math.round(seen.mid / round), hx = (seen.half > 0.45 * round ? round / 2 : seen.half) / HYP_WIN_OPAQUE, room = ((seen.high - seen.low) / 2) * (1 / HYP_WIN_OPAQUE - 1), lo = Math.max(-BAND_MOST, seen.low - room), hi = Math.min(STRIP_MOST, seen.high + room);
+  if (hx + Math.abs(mid) > STRIP_LONG || !(hi - lo > 0.05)) return noWindow(0.92);
+  return {
+    C: hypTx(mid), Cinv: hypTx(-mid), aside: false, wantHalfR: Math.max(0.015, Math.min(0.92, Math.tanh(hx / 2) / 0.78)), vCenter: 1,
+    winMode: WIN_BAND, winCenter: [0, (lo + hi) / 2], winHalf: [hx, (hi - lo) / 2], feather: HYP_RIM_FEATHER, round,
+  };
+}
+
 /**
  * Compute optimal child frame (C, Cinv in SO+(2,1)) and Poincaré-disc half-extent `wantHalfR`
  * for any hyperbolic chart (`disc`, `uhp`, `klein`, `band`) so UHP biases onto the upper visible region
- * and Disc/Klein tightly frame the visible viewport without overshooting.
+ * and Disc/Klein tightly frame the visible viewport without overshooting. `round`: on a tube's ring, after how much of its waist the picture comes again.
  */
-export function computeHypChildPlan(chart, { W = 800, H = 600, uhpAngle = 0, zoom = 1, G = null, lies = null } = {}) {
+export function computeHypChildPlan(chart, { W = 800, H = 600, uhpAngle = 0, zoom = 1, G = null, lies = null, round = 0 } = {}) {
   const g = G || chartGeom(chart, W, H, uhpAngle, zoom);
   if (g.deep) return deepWindow(g, W, H, lies);
   if (g.chartId === UHP_ID) return uhpWindow(g, W, H);
   if (g.chartId === BAND_ID) return bandWindow(g, W, H);
+  if (isRingGeom(g)) return ringWindow(g, W, H, round);
   return isStripGeom(g) ? stripWindow(g, W, H) : discWindow(g, W, H);
 }
 

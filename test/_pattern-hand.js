@@ -65,7 +65,7 @@ export function patternUnder(sig, { chart = null, size: [width, height] = [1200,
   const tellDisc = () => { disc.setChart(ask.activeChart(), page.view.uhpAngle); if (m.kind === 'E') disc.setRiemannView(page.view.riemannView); if (m.kind === 'S') disc.setPeircePan(m.st.peircePan); };
   if (m.kind === 'S') standSphere(m.st, ask.activeChart());
   if (m.kind === 'H') page.view.uhpAngle = parts.aim.uhpAngleFor(m, page.view.chartKind);
-  parts.charts.syncRing();
+  parts.charts.syncRingCopies();
   tellDisc(); disc.resize();
   if (plays) {
     Object.assign(parts, { layout: quiet({ both: no, shown2: () => true, bookOver: no }), pick: quiet({ orderAt: () => 0, playable: () => playable(S) }), scene: quiet({ wv: null }) });

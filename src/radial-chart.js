@@ -209,6 +209,8 @@ export const RADIAL_GLSL = `
 uniform vec4 uRadial;
 bool isRing() { return uRadial.x > ${RING - 0.5}; }
 bool isStrip() { return uRadial.x > ${STRIP - 0.5} && !isRing(); }
+// (how far past the rim a place lies, by its way from the middle and the rim's; or, on a tube's ring, how deep in its hole)
+float roundBeyond(float far, float rim) { return isRing() ? max(far - rim, uRadial.w * rim - far) : far - rim; }
 float arsinh(float x) { float a = abs(x); return sign(x) * log(a + sqrt(a * a + 1.0)); }
 float radialRho(float r) {
   int kind = int(uRadial.x + 0.5);
@@ -232,6 +234,11 @@ float radialDr(float rho) {
   float c = cosh(rho * uRadial.z);
   return uRadial.z / (c * c);
 }
+// (the ring's place at the angle a from its top, as a clock goes, and r of the rim's radius from its middle, as a point of the hyperboloid)
+vec3 ringToQ(float a, float r) {
+  float x = uRadial.y * a, y = clamp(1.57079633 + uRadial.y * log(max(r, 1e-9)), -1.57078, 1.57078);
+  return vec3(sinh(x), sin(y), cosh(x)) / cos(y);
+}
 // (the point of the plane, on the hyperboloid, that the picture shows at k: k in the rim's radii from the middle, y up)
 vec3 radialToQ(vec2 k) {
   if (isStrip()) {
@@ -239,10 +246,7 @@ vec3 radialToQ(vec2 k) {
     float c = cosh(at.y);
     return vec3(sinh(at.x) * c, sinh(at.y), cosh(at.x) * c);
   }
-  if (isRing()) {
-    float x = uRadial.y * atan(k.x, k.y + 1e-12), y = clamp(1.57079633 + uRadial.y * log(max(length(k), 1e-9)), -1.57078, 1.57078);
-    return vec3(sinh(x), sin(y), cosh(x)) / cos(y);
-  }
+  if (isRing()) return ringToQ(atan(k.x, k.y + 1e-12), length(k));
   float r = length(k);
   if (r < 1e-6) return vec3(k / max(radialDr(0.0), 1e-9), 1.0);
   float rho = radialRho(min(r, 0.99995));

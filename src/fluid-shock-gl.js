@@ -12,6 +12,7 @@ import { setBall } from './ball-near.js';
 import { SHOCK_SHADERS } from './fluid-shock-shaders.js';
 import { createPassPrograms, passVao } from './fluid-pass-gl.js';
 import { bindInks } from './fluid-display-uniforms.js';
+import { bindRingStep } from './fluid-ring-round.js';
 
 export { SHOCK_SHADERS };
 
@@ -162,7 +163,7 @@ export function createFluidShockPass(gl, emptyVao = null, { isFloat = true, perf
     sceneFbo: () => (at ? at.sceneIn : null),
 
     renderVelocityH: ({
-      velTex, chartId, uhp, center, rpx, deep = null, radial = null, size, picToDom, uhpPeriod = 0,
+      velTex, chartId, uhp, center, rpx, deep = null, radial = null, size, picToDom, uhpPeriod = 0, round = null,
       wallCount = 0, maxFoldSteps = 40, inradiusCosh = 1.0, domCenter, domHalf, colorSym = null, onSheet = 0, forceSync = false,
     } = {}) => renderVelocity('H', velTex, forceSync, size, (p, uInvPxScale) => {
       bindUniforms(gl, p, {
@@ -174,7 +175,7 @@ export function createFluidShockPass(gl, emptyVao = null, { isFloat = true, perf
         uSize: size,
         uInvPxScale,
         uPicToDom: toCol3(picToDom),
-        uUhpPeriod: uhpPeriod,
+        uUhpPeriod: round?.turn || uhpPeriod,
         uWallCount: { i: wallCount },
         uMaxFoldSteps: { i: maxFoldSteps },
         uInradiusCosh: inradiusCosh,
@@ -183,6 +184,7 @@ export function createFluidShockPass(gl, emptyVao = null, { isFloat = true, perf
         uOnSheet: { i: onSheet },
       });
       bindInks(gl, p.u, colorSym, null);
+      bindRingStep(gl, p.u, round);
       bindDeepUniforms(gl, p.u, deep ? { deep } : null);
       bindRadialUniform(gl, p.u, radial);
     }),

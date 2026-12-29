@@ -21,9 +21,13 @@ const EXIT_PPT = 1.22;
 /**
  * Where a window lies: its chart (`mode`: WIN_DISC, WIN_UHP or WIN_BAND, fluid-hyp-window.js), its middle and the halves of its two sides
  * there, the longer half, how wide its picture fades at the border, the side of its texel; and the piece's camera under it
- * (M and its determinant's sign, and where walls change the colours those of the copy it stands on, ink) with the way from the screen back into the window's picture (Cinv).
+ * (M and its determinant's sign, and where walls change the colours those of the copy it stands on, ink) with the way from the screen back into the window's picture (Cinv). round: on a tube's ring, after how much of the band its picture
+ * comes again (fluid-ring-round.js, windowRound), or 0; and goesRound says of it whether it lies over all of that.
  */
-export const newHypWin = () => ({ mode: 0, center: [0, 0], half: [0, 0], halfR: 0, feather: 0.085, pitch: 0, M: I3.slice(), MDet: 1, Cinv: I3.slice(), ink: null });
+export const newHypWin = () => ({ round: 0, mode: 0, center: [0, 0], half: [0, 0], halfR: 0, feather: 0.085, pitch: 0, M: I3.slice(), MDet: 1, Cinv: I3.slice(), ink: null });
+
+/** Does a window lie over a whole round of its picture? What flows out of it on the one side comes in on the other then. */
+export const goesRound = ({ round, half }) => round > 0 && 2 * half[0] > round;
 
 const isMat3 = (m) => Array.isArray(m) && m.length === 9;
 const signOf = (M) => (hypDet(M) < 0 ? -1 : 1);
@@ -48,13 +52,13 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
     wantHalfR: 0.5, curHalfR: 0, wantRes: 0, even: false,
     // … the piece and the camera of this frame, and where the frame wants the window (aim)
     domain: null, dt: 0, kin: false, wasActive: false, hasPrev: false, shrink: false, M: I3, MDet: 1, Cinv: I3, ink: null,
-    mode: 0, custom: false, wantHalfX: 0, wantHalfY: 0, wantAr: 1, center: null, feather: 0.085,
+    round: 0, mode: 0, custom: false, wantHalfX: 0, wantHalfY: 0, wantAr: 1, center: null, feather: 0.085,
     // … and what becomes of it (fitGrid, snapSides, judgeMove)
     resized: false, halfX: 0, halfY: 0, halfR: 0, preserve: false, coldInit: false, octaveChanged: false, keepGrid: false, reproject: false,
   };
   // (what a filling starts from: the window's picture as it lay, `fresh` where there is none, the piece's shift since, and how
   //  coarse its ink may have lain and still be the window's own)
-  const from = { fresh: false, shiftM: I3, shiftDet: 1, mode: 0, center: win.center, half: win.half, w: 0, h: 0, ownTo: 0 };
+  const from = { fresh: false, shiftM: I3, shiftDet: 1, mode: 0, center: win.center, half: win.half, w: 0, h: 0, ownTo: 0, round: 0 };
 
   /** Whether the window opens, stays, fades or is shut: by the zoom, and by how many pixels a texel of the piece fills. */
   function askGate(parentPpt) {
@@ -100,7 +104,7 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
   }
 
   /** Where this frame wants the window: the camera under it, the piece's shift since the window was filled, its chart and sides. aside: it is about a place beside the chart's middle, or in the picture of a camera by the rim (fluid-child-plan.js). */
-  function aim(camera, { C = I3, Cinv = null, isUhp = false, isBand = false, aside = C?.[8] > 1, winMode = 0, winCenter = null, winHalf = null, feather = 0.085, perm = null }) {
+  function aim(camera, { C = I3, Cinv = null, isUhp = false, isBand = false, aside = C?.[8] > 1, winMode = 0, winCenter = null, winHalf = null, feather = 0.085, perm = null, round = 0 }) {
     const childC = isMat3(C) ? C : I3;
     lastCamera = camera.slice(); lastMiddle = childC;
     f.Cinv = isMat3(Cinv) ? Cinv.slice() : hypInv(childC);
@@ -128,6 +132,7 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
     f.custom = !!(winHalf && winHalf[0] > 0 && winHalf[1] > 0);
     f.mode = f.custom ? winMode : WIN_DISC;
     f.even = f.mode === WIN_BAND;
+    f.round = f.even ? round : 0;
     f.wantHalfX = f.custom ? winHalf[0] : f.wantHalfR;
     f.wantHalfY = f.custom ? winHalf[1] : f.wantHalfR;
     f.center = (f.custom && winCenter) ? [winCenter[0], winCenter[1]] : [0, 0];
@@ -198,7 +203,9 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
     }
     // (by the pitch, 2 * half / res, which its two sides have alike)
     const allowHyst = !f.shrink && f.kin && f.mode === win.mode && !f.resized && win.pitch > 0;
-    const pitch = snapPitch(wantPitch(), allowHyst ? win.pitch : 0);
+    let pitch = snapPitch(wantPitch(), allowHyst ? win.pitch : 0);
+    // (a whole number of texels goes into a round of the picture: a texel past its end is one of the window's own again, and no mean of two)
+    if (f.round > 0 && 2 * f.wantHalfX > f.round) pitch = f.round / Math.ceil(f.round / pitch - 1e-6);
     f.halfX = 0.5 * pitch * grid.dyeW;
     f.halfY = 0.5 * pitch * grid.dyeH;
     // Clamp disc mode corners strictly inside the unit disc while preserving equal texel pitch.
@@ -244,8 +251,8 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
   function take() {
     const wasHalfR = win.halfR;
     from.fresh = f.coldInit;
-    from.mode = win.mode; from.center = win.center; from.half = win.half; from.w = grid.dyeW; from.h = grid.dyeH;
-    st.domainKey = f.domain.key;
+    from.mode = win.mode; from.center = win.center; from.half = win.half; from.w = grid.dyeW; from.h = grid.dyeH; from.round = win.round;
+    st.domainKey = f.domain.key; win.round = f.round;
     if (f.keepGrid) {
       win.Cinv = hypMul(from.shiftM, f.Cinv);
     } else {

@@ -3,6 +3,7 @@
 
 import { chartGeom, unproject as unprojectHyp, projectInto } from './chart.js';
 import { isStripGeom } from './strip-chart.js';
+import { windowRound } from './fluid-ring-round.js';
 import { flag } from './flags.js';
 import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv } from './hyp.js';
 import { CHILD_PPT_THRESHOLD } from './fluid-quality.js';
@@ -106,7 +107,7 @@ function gainOf(ctx, frame, M, hypPlan, reach, wantRes, isUhp) {
   const win = freshWindow(mode, halves || [reach, reach], !!halves, texels, highWall && !even ? texels : 4096);
   gain.of = of;
   return (gain.times = windowGain(domain, on.chart, { W, H, zoom: on.zoom, uhpAngle, G: on, M, dpr: wholeDpr, dyeRes, maxFoldSteps: ctx.MAX_FOLD_STEPS },
-    { mode, invC: hypPlan.Cinv, center: hypPlan.winCenter || [0, 0], feather: hypPlan.feather || 0.085, ...win }));
+    { mode, invC: hypPlan.Cinv, center: hypPlan.winCenter || [0, 0], feather: hypPlan.feather || 0.085, round: hypPlan.round, ...win }));
 }
 
 // Whether the picture asks for the window, or keeps the one it has (hypChildEnterOut), by the plan's thresholds for this
@@ -152,7 +153,7 @@ export function syncHyperbolicChild(ctx, frame, M, lowTierH) {
   const activePlayOrPaintH = !!(frame.playing || frame.painting);
   const existingHypZoom = ctx.hypZoomGL;
   const hypWasActive = !!(existingHypZoom && existingHypZoom.isActive());
-  let hypPlan = computeHypChildPlan(chart, { W, H, uhpAngle, zoom, G, lies: hypWasActive ? existingHypZoom.winInfo?.().mode : null });
+  let hypPlan = computeHypChildPlan(chart, { W, H, uhpAngle, zoom, G, lies: hypWasActive ? existingHypZoom.winInfo?.().mode : null, round: windowRound(currentDomain, M, G) });
   if (G.chartId === UHP_ID && !hypPlan.fullViewport) hypPlan = placeUhpWindow(ctx, frame);
   const parentGridH = computeViewportPptGrid(currentDomain, chart, {
     W,
@@ -194,6 +195,7 @@ export function syncHyperbolicChild(ctx, frame, M, lowTierH) {
       unitPx: projectInto(G, [hypPlan.C[2], hypPlan.C[5], hypPlan.C[8]], middle)[2],
       wantRes: winResAtOne(G, W, H, wantHalfR, frame.wholeDpr),
       perm: frame.picToDom?.colorPerm || null,
+      round: hypPlan.round || 0,
     };
     const parentPpt = isFade ? 0 : gridOfWhole(ctx, parentGridH).worstPpt;
     hypChildOn = applyChildStep(
