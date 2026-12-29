@@ -34012,3 +34012,5 @@ By principle:
 - *A black middle*: the helper saw nothing move, the page had no star, and the line said 0. The patch is seven times as large, and after a second and a half in which the page moves and nothing is seen to, the star is back.
 
 **How it was checked.** Six recordings of his panel, read by the number of each frame: 1,827 refreshes without a new picture. Through the page's monitor and Mini's account all 1,827 are in the count, and through the page's logger all are in the reports that it saves, each in one of them ([`test/lost-pictures-saved.test.js`](test/lost-pictures-saved.test.js)).
+
+**On his screen**, his view under a scroll for 20 seconds, the page and the helper as built: the recorder found 68 refreshes with no new picture, the helper told of the same 68, and the page counted each that it was told of.
