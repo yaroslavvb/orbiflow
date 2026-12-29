@@ -21,6 +21,7 @@ import { fluidSubstepsForQueue } from '../src/fluid-substeps.js';
 import { INK_TILE } from '../src/fluid-gl-ink.js';
 import { resetFlags, setFlags } from '../src/flags.js';
 import { fromDisc, mul, rot, tx } from '../src/hyp.js';
+import { TC_PERIOD } from '../src/tc-store.js';
 import { flatEngine } from './_fluid-card.js';
 import { shader } from './_glsl-card.js';
 
@@ -348,26 +349,27 @@ test('a tile names a narrow nozzle wherever the fluid brings its ink in a step: 
   }
 });
 
-test('a print that is stopped is grown on for a moment at each new size, and ends at the moment at which it stood; with time that runs backwards it goes on round its period, and its clock never back', () => {
-  const PERIOD = 6, none = () => {}, no = () => false, yes = () => true;
-  for (const turned of [false, true]) {
-    const loop = { needsSeed: false, seedRemaining: 0, jetClock: 20, brushPending: false, fluidNeedsRender: false, fluidDomain: { tc: { turn: { period: PERIOD } } } }, is = { paused: true, due: false }; let steps = 0, back = 0, last = 20;
+test('a print that is stopped grows on at each new size until the older ink has gone, and ends at the moment at which it stood; under Time + Color it goes on round its period, and its clock never back', () => {
+  const none = () => {}, no = () => false, yes = () => true, ROUND = 360;
+  for (const period of [0, TC_PERIOD]) {
+    const loop = { needsSeed: false, seedRemaining: 0, jetClock: 20, brushPending: false, fluidNeedsRender: false, fluidDomain: period ? { tc: { period } } : {} }, is = { paused: true, due: false }; let steps = 0, back = 0, last = 20;
     const { run, growOn } = createFluidStep({
       loop, reqFrame: none, ensureFluidDomain: none, sideAt: none, isPrintPaused: () => is.paused, settings: { checkFeedback: none },
-      ask: { isJetsOn: yes, isWaves: no, isClocksOverlay: no, engineLive: yes, turnWanted: () => turned }, feed: { run(dt) { loop.jetClock += dt; } },
+      ask: { isJetsOn: yes, isWaves: no, isClocksOverlay: no, engineLive: yes, turnWanted: no }, feed: { run(dt) { loop.jetClock += dt; } },
       solve: { follow: none, canBegin: no, isDue: () => is.due, left: () => 0, flowOnly: no, drive: none, told: none, took: none, frameSteps: () => 0 },
       fluidGL: { isShadersReady: yes, isFarAwaited: no, setHoldClock(t) { back += t < last; last = t; }, step: () => { steps++; return true; } },
-    }), once = turned ? 60 * PERIOD : 72, name = turned ? 'time runs backwards' : 'time runs on';
+    }), name = period ? 'Time + Color' : 'no period', idle = () => !loop.needsSeed && !loop.seedRemaining;
     // (under a slider a change comes in every picture, long before the one before it is through)
     for (let k = 0; k < 9; k++) { growOn(); run(1 / 60, {}); }
     const under = steps;
     for (let k = 0; k < 900 && loop.seedRemaining > 0; k++) run(1 / 60, {});
-    assert.ok(under >= 9 && steps - under >= once - 2 && steps - under < (turned ? 2 : 1) * once + 1, `${name}: ${under} steps under the slider and ${steps - under} after it`);
+    assert.ok(under >= 9 && steps - under >= ROUND - 2 && steps - under <= (period ? 2 : 1) * ROUND, `${name}: ${under} steps under the slider and ${steps - under} after it`);
     const off = loop.jetClock - 20;
-    assert.ok(Math.abs(off - (turned ? 2 * PERIOD : 0)) < 1e-9 && (back > 0) === !turned, `${name}: the clock ends ${off} s on, and has gone back ${back} times`);
+    assert.ok(Math.abs(off - 2 * period) < 1e-9 && back > 0 === !period, `${name}: the clock ends ${off} s on, and has gone back ${back} times`);
     const all = steps; run(1 / 60, {}); assert.equal(steps, all, `${name}: and then it stands`);
-    // (one that runs has the new ink anyway, and a solve that is still to come lays all of its own)
-    is.paused = false; growOn(); assert.ok(!loop.needsSeed && !loop.seedRemaining, `${name}: one that runs just runs on`);
-    is.paused = is.due = true; growOn(); assert.ok(loop.needsSeed === !turned && !loop.seedRemaining, `${name}: with a solve to come`);
+    // (one that runs has the new ink anyway; a first picture that is still to come, or a solve, has no other)
+    is.paused = false; growOn(); assert.ok(idle(), `${name}: one that runs just runs on`);
+    is.paused = is.due = true; growOn(); assert.ok(idle(), `${name}: with a solve to come`);
+    is.due = false; loop.needsSeed = true; growOn(); assert.equal(loop.seedRemaining, 0, `${name}: with a first picture to come`);
   }
 });

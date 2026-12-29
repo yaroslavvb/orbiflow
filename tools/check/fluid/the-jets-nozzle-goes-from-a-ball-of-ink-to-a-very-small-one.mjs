@@ -28,11 +28,13 @@ section('The Jets\' nozzle goes from a large ball of ink to a very small one: th
     await page.evaluate(() => window.__step.frames(240)); r.small = await look(page);
     await page.evaluate(async () => { window.orbiflow.fluid.nozzle(1); await window.__step.frames(480); }); r.ball = await look(page);
     await page.evaluate(async () => { window.orbiflow.fluid.nozzle(0.2); await window.__step.frames(480); }); r.again = await look(page);
-    // (a page that is stopped, told of balls: it is grown on for a moment, and ends at the moment at which it stood, or with a time reversal once round its period of six seconds)
+    // (a page that is stopped, told of balls: it grows on for six seconds, two steps to a picture, and ends at the moment at which it stood, or with a time reversal once round its period, which is as long)
     if (name === '2222' || name.startsWith('442')) r.stopped = await page.evaluate(async () => {
       const o = window.orbiflow, S = window.__step, lit = () => { const { data } = o.shot(); let on = 0; for (let i = 0; i < data.length; i += 4) on += Math.max(data[i], data[i + 1], data[i + 2]) > 70; return on / data.length; };
-      o.setPrintPaused(true); await S.frames(10); const was = lit(), { clock, wanted } = o.jetsTurn();
-      o.fluid.nozzle(1); await S.frames(wanted ? 380 : 90); const now = o.jetsTurn(); return { times: lit() / was, off: Math.abs(now.clock - clock - (wanted ? 6 : 0)), film: !!now.ready === wanted };
+      const jumps = () => { const f = o.fidelity.get(); return (f.pops || 0) + (f.events || []).filter((e) => e.kind === 'visual-jump').length; };
+      o.setPrintPaused(true); await S.frames(10); const was = lit(), { clock, wanted } = o.jetsTurn(), before = jumps();
+      o.fluid.nozzle(1); await S.frames(380); const now = o.jetsTurn(), then = lit(); await S.frames(20);
+      return { times: then / was, off: Math.abs(now.clock - clock - (wanted ? 6 : 0)), film: !!now.ready === wanted, rests: o.jetsTurn().clock === now.clock, jumps: jumps() - before };
     });
     r.film = await page.evaluate(() => { const t = window.orbiflow.jetsTurn(); return !!t?.ready && t.shown >= 1; });
     await ctx.close(); return r;
@@ -42,8 +44,8 @@ section('The Jets\' nozzle goes from a large ball of ink to a very small one: th
   ok(rows.every((r) => r.small.peak > 0.6 * r.ball.peak), 'and what is inked is bright', rows.map(say).join(' | '));
   ok(rows.every((r) => Math.abs(r.again.lit / r.small.lit - 1) < 0.35 && Math.abs(r.again.peak / r.small.peak - 1) < 0.25), 'a page that is told of balls and of the small nozzle again while it runs has the picture of that one', rows.map(say).join(' | '));
   const stopped = rows.filter((r) => r.stopped);
-  ok(stopped.length === 2 && stopped.every(({ stopped: s }) => s.times > 1.5 && s.off < 0.02 && s.film), 'a page that is stopped has balls too once it is told, and stands at the same moment, with a time reversal too, whose film is kept',
-    stopped.map(({ name, stopped: s }) => `${name}: ${s.times.toFixed(1)} times as much ink, the clock ${s.off.toFixed(3)} s off${s.film ? '' : ', and no film'}`).join(' | '));
+  ok(stopped.length === 2 && stopped.every(({ stopped: s }) => s.times > 1.5 && s.off < 0.02 && s.film && s.rests && s.jumps === 0), 'a page that is stopped has balls too once it is told, and stands again at the same moment, with a time reversal too, whose film is kept; and the page\'s own meter counts no jump of the picture',
+    stopped.map(({ name, stopped: s }) => `${name}: ${s.times.toFixed(1)} times as much ink, the clock ${s.off.toFixed(3)} s off${s.film ? '' : ', and no film'}${s.rests ? '' : ', still running'}, ${s.jumps} jumps`).join(' | '));
   ok(rows.at(-1).film && !rows[0].film, 'the last of the views has its film', String(rows.at(-1).film));
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 60);
