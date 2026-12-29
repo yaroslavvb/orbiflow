@@ -30,7 +30,7 @@ export function verify({ generators, relations }, act) {
     const { shift, time, reverse } = act(word);
     const what = reverse ? 'time directions' : time ? 'time offsets' : shift && 'colors';
     if (!what) continue;
-    const names = new Set(word.map((l) => generators[Math.abs(l) - 1].name));
+    const names = new Set(word.map((l) => generators[Math.abs(l) - 1].name.label));
     throw Error(`No solution. The ${what} disagree around a loop through ${[...names].join(', ')}.`);
   }
 }

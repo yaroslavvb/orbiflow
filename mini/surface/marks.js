@@ -8,10 +8,10 @@ import { axisFrame } from '../motions.js';
 
 // A wall has the number of its generator, also where it is a copy of one, as in the word
 // b a b⁻¹.
-function numbersOf({ generators, wallWords }) {
+function numbersOf({ generators, walls }) {
   const undoes = (a, b) => a === -b || (a === b && generators[Math.abs(a) - 1].what.order === 2);
   const core = (word) => (word.length > 2 && undoes(word[0], word.at(-1)) ? core(word.slice(1, -1)) : word);
-  return wallWords.map(core).map(([letter, ...rest]) => (rest.length ? 0 : Math.abs(letter)));
+  return walls.map(({ word }) => core(word)).map(([letter, ...rest]) => (rest.length ? 0 : Math.abs(letter)));
 }
 
 // A line as often as it runs through the cell, or so near by that its glow does. Go along
@@ -20,7 +20,7 @@ const sameLine = (a, b) => near(a, b) || near(a, times(-1, b));
 const spacing = { S: 0.25, E: 0.5, H: 0.5 };
 const glow = 0.05;
 const pieces = 10;
-function strandsOf(scene, frame, length) {
+function runsOf(scene, frame, length) {
   const { G, kind } = scene;
   const count = Math.max(1, Math.round(length / spacing[kind]));
   const every = length / count;
@@ -66,14 +66,14 @@ function cuspsOf({ vertices, generators }) {
 }
 
 export function marksOf(scene) {
-  const { G, sig, center, walls, vertices, generators, features, rims } = scene;
+  const { G, sig, center, walls, vertices, generators, features, figure } = scene;
   const numbers = numbersOf(scene);
   const lines = walls.flatMap(({ what, normal }, i) =>
     what.type === 'mirror' ? [{ along: [0, 0, 0], across: normal, every: 0, number: numbers[i] }] : [],
   );
   // A slide that runs along a mirror has its number with a minus, and shows when it is lit.
   function draw(frame, length, number = 0, flip = false) {
-    for (const { along, across, every } of strandsOf(scene, frame, length)) {
+    for (const { along, across, every } of runsOf(scene, frame, length)) {
       const there = lines.find((line) => sameLine(line.across, across));
       if (there && (there.every || !number)) continue;
       lines.push({ along, across, every: flip ? -every : every, number: there ? -number : number });
@@ -85,7 +85,7 @@ export function marksOf(scene) {
     // Every parallel to the axis of a flat slide is another axis. Take the sides of a torus,
     // halfway between the mirrors of ** and the middle line of a strip.
     const from =
-      G.curvature || flip ? [center] : sig === 'o' ? vertices : [rims ? ORIGIN : G.middle(vertices)];
+      G.curvature || flip ? [center] : sig === 'o' ? vertices : [figure ? ORIGIN : G.middle(vertices)];
     for (const center of from) draw(axisFrame({ G, center }, generator), length, i + 1, flip);
   });
   for (const { kind, frame, length } of features) if (kind === 'funnel') draw(frame, length);

@@ -1,7 +1,7 @@
 // Stones that lie close together, a few kinds to a surface and every copy of each. A point
 // of the picture belongs to the nearest one.
 import { copiesOf, homeOf } from '../fold.js';
-import { ORIGIN, TIP, apply, dot, placeOf, range, times } from '../math.js';
+import { ORIGIN, TIP, apply, dot, leastBy, placeOf, range, times } from '../math.js';
 import { COLORS, colorsGLSL } from '../palette.js';
 
 const inks = COLORS.length;
@@ -14,7 +14,7 @@ const onMirror = (w, p) => w.what.type === 'mirror' && Math.abs(dot(w.normal, p)
 // Places all over the cell: its corners, the feet of its walls and a spiral, folded home. A stone there
 // has some room of its own, up to its copies. It can lie on a mirror, but a rim would cut it, and a cone
 // has one already. The depth of a place is how far the nearest middle of a stone is.
-function placesOf(scene, radius) {
+function samplesOf(scene, radius) {
   const { G, center, world, walls, vertices } = scene;
   const corners = vertices.filter((v) => !v.ideal);
   const feet = walls.map((w) => G.mix(center, apply(w.outward, center), 0.5));
@@ -29,12 +29,12 @@ function placesOf(scene, radius) {
 // All stones that shape the picture in the cell, with their inks on the two sides of it. And
 // how far apart the middles of two that meet can be.
 function stonesOf(scene) {
-  const { G, kind, figure, center, walls, sides, features, reach, inradius } = scene;
+  const { G, kind, figure, center, walls, normals, features, reach, inradius } = scene;
   const ball = kind === 'S';
   const open = !ball && walls.some((w) => !w.to);
   const far = ball ? Math.PI : Math.max(reach, inradius);
-  const inner = placesOf(scene, far);
-  const places = open ? [...inner, ...placesOf(scene, far + 1.5)] : inner; // up its funnels too
+  const inner = samplesOf(scene, far);
+  const places = open ? [...inner, ...samplesOf(scene, far + 1.5)] : inner; // up its funnels too
   const widest = () => Math.max(...inner.map((place) => place.depth));
   const kinds = []; // the copies of each stone
 
@@ -66,8 +66,7 @@ function stonesOf(scene) {
   const most = ball && (lined || widest() > 1) ? 0.5 : Infinity;
   const room = ({ own, depth }) => Math.sqrt(depth * Math.min(own, depth));
   while (kinds.length < least || widest() > most) {
-    const best = Math.max(...inner.map(room));
-    const { p, depth } = inner.find((place) => room(place) > best - 1e-6);
+    const { p, depth } = leastBy(inner, (place) => -room(place), 1e-6);
     lay(free(p, 2 * depth), p);
   }
   // That leaves bare ground in a very wide cell. Go on from where the view opens, to the nearest
@@ -97,7 +96,7 @@ function stonesOf(scene) {
   // and thin cell of a rosette the places lie too far apart to tell that well.
   for (const s of stones) s.share = Math.min(...s.gaps.map((d, i) => d / Math.max(0.01, places[i].depth)));
   const seen = stones.filter((s) => s.share < (figure ? 3 : 1.8)).sort((a, b) => a.share - b.share);
-  return { stones: seen.slice(0, spare + sides.length), across };
+  return { stones: seen.slice(0, spare + normals.length), across };
 }
 
 export default {

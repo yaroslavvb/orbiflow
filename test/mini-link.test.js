@@ -15,7 +15,10 @@ import { decode } from '../mini/viewer/link.js';
 import { update } from '../mini/viewer/state.js';
 import { prints } from '../mini/prints.js';
 
-const read = (link) => decode(link.slice(link.indexOf('#')));
+function read(link) {
+  const { camera, ...choices } = decode(link.slice(link.indexOf('#')));
+  return { ...choices, camera, ...camera };
+}
 
 test('his view: 2*2 in the Jets, stereographic, turned', () => {
   const v = '-0.4426868_-0.5217256_0.5560121_0.4718913_1.7695585_2.0495184';

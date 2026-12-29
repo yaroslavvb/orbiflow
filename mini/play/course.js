@@ -4,15 +4,16 @@
 // changes it, and so does what is left of another way, see pace.js. A step along the path
 // does not.
 import { PERIOD } from '../clock.js';
-import { identity } from '../copies.js';
-import { fold, homeOf } from '../fold.js';
-import { I3, ORIGIN, TAU, apply, compose, dot, matDiff, minus, mod, mul, placeOf } from '../math.js';
-import { sum, times, transpose, unit } from '../math.js';
+import { depthOf, fold, homeOf } from '../fold.js';
+import { I3, ORIGIN, TAU, apply, compose, matDiff, minus, mod, mul, placeOf } from '../math.js';
+import { sum, times, transpose, unit, velocityOf } from '../math.js';
 
 // How a moment on the path changes a view on this course, beyond the view itself.
-// Rounding stays as small as the change.
-const change = (G, path, course, seconds = 1e-3) =>
-  compose(G.inverse(course), minus(path.motion(seconds), I3), course);
+// Rounding stays as small as the change. A bearing is fixed to the view, whatever its course.
+function change(G, { bearing, motion }, course, seconds = 1e-3) {
+  const by = minus(motion(seconds), I3);
+  return bearing == null ? compose(G.inverse(course), by, course) : by;
+}
 const size = (M) => Math.hypot(...M);
 // Two ways to go are the same when they differ by less than this part of them. In a
 // large cell the walls are no more exact than that, and round a corner of order 99 the
@@ -27,9 +28,8 @@ const limit = 2;
 const strayOf = (G, path, course) => size(change(G, path, course)) / size(change(G, path, I3));
 
 // The motion along the path for some seconds, for a viewer on this course. Slow down
-// where every copy is far, as in a funnel. A bearing is fixed to the view.
+// where every copy is far, as in a funnel.
 export function headingOf({ path, scene: { G } }, course) {
-  if (path.bearing != null) course = I3;
   const slow = Math.max(1, strayOf(G, path, course) / limit);
   return (seconds) => sum(I3, change(G, path, course, seconds / slow));
 }
@@ -40,13 +40,13 @@ export const speedOf = (G, path) => G.dist(ORIGIN, placeOf(path.motion(1)));
 // So many periods it takes at pace 1 until the next copy of a line is there. It is one, but where the clock of
 // that copy is late it is just as long, or a period more than that if it is less than a half. So a flower that
 // blooms in the middle hands over to one that blooms there too. Nothing is in step with a time that runs back.
-export function lapse({ scene, tc, path }, way) {
+export function lapse({ scene, tc, path }, sense) {
   const { G } = scene;
-  if (!path.frame || !speedOf(G, path)) return 1;
+  if (path.toLeft || !path.frame || !speedOf(G, path)) return 1;
   const beside = G.slide(0.01, 1); // off the walls
   const start = homeOf(scene, mul(path.frame, beside));
-  const lap = compose(start, G.inverse(beside), path.motion(way * PERIOD), beside);
-  const { matrix, copy } = fold(scene, tc, { matrix: lap, copy: identity });
+  const lap = compose(start, G.inverse(beside), path.motion(sense * PERIOD), beside);
+  const { matrix, copy } = fold(scene, tc, { matrix: lap });
   const [, delay, forth] = copy;
   if (forth < 0 || matDiff(matrix, start) > 1e-3) return 1;
   const late = mod(-delay, 1);
@@ -58,7 +58,7 @@ export function lapse({ scene, tc, path }, way) {
 // One that was chosen by its name is round in a period. On any other the middle goes 100 pixels a second. Tell the motion
 // for some seconds as the picture has it.
 export function rollOf({ path, dir, chart, scene: { G } }, { course, ball }, radius) {
-  const [, , x, turn, , y] = times(1e3, change(G, path, path.bearing == null ? course : I3));
+  const [x, y, turn] = velocityOf((seconds) => change(G, path, course, seconds));
   const spins = Math.abs(turn) > 1e-6;
   const axis = spins ? chart.under([-y / turn, x / turn]) : unit([-y, x, 0]);
   const speed = spins ? turn : dir && path.id ? TAU / PERIOD : 100 / radius;
@@ -80,15 +80,10 @@ function settle({ G, walls }, view) {
   const lines = mirrors.map((w) => apply(transpose(view), w.normal));
   const line = lines.find(([along, , at]) => Math.hypot(along, at) < tolerance);
   if (!line) return view;
-  const onto = (p) => sum(p, times(-dot(line, p), G.dual(line)));
-  return mul(view, G.frame(G.norm(onto(ORIGIN)), onto(I3.slice(0, 3))));
+  return mul(view, G.frame(G.norm(G.onto(line, ORIGIN)), G.onto(line, I3.slice(0, 3))));
 }
 
-// How far beyond the corners of its cell a view stands, up a cusp or out in a funnel. Only
-// the hyperbolic plane has these. Play turns back at the fence, where there is little left
-// to see.
-export const depthOf = ({ G, center, reach }, matrix) =>
-  G.curvature < 0 ? G.dist(center, placeOf(matrix)) - reach : 0;
+// Play turns back so far up a cusp or out in a funnel, where there is little left to see.
 export const fence = 2;
 
 // Go along a path from cell to cell, both ways, until it runs through one as it did
@@ -107,8 +102,8 @@ function strandsOf(state) {
   // takes a period.
   const speed = speedOf(G, path);
   const longest = speed ? (2 * (reach + fence)) / speed : PERIOD;
-  for (const way of [1, -1]) {
-    const step = path.motion((way * longest) / 200);
+  for (const sense of [1, -1]) {
+    const step = path.motion((sense * longest) / 200);
     let strand = start;
     let view = start;
     for (let rest = 200; rest && list.length < 100; rest--) {
@@ -135,7 +130,11 @@ export function courseOf(state, { matrix, course }, most = limit) {
   if (path.bearing != null) return I3;
   const { G, walls } = scene;
   const tiles = [matrix];
-  for (const tile of tiles) if (tiles.length < 40) tiles.push(...walls.map((w) => mul(w.inward, tile)));
+  for (const tile of tiles)
+    for (const { inward } of walls) {
+      const next = mul(inward, tile);
+      if (tiles.length < 40 && !tiles.some((other) => same(other, next))) tiles.push(next);
+    }
   const stray = strayOf(G, path, course);
   const lost = !(stray <= most);
   const goal = times(lost ? 1 / stray : 1, change(G, path, course));

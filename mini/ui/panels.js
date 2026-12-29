@@ -49,7 +49,8 @@ export function panels({ state, preview }, clearNotice) {
   const onfocusin = ({ target }) => (typed = target.matches(':focus-visible'));
   const sheet = el('section#sheet', { hidden: true, live: expire, onfocusin });
   let typed; // whether the keyboard has brought the focus there, and not the mouse
-  let open, shown, scene, press; // the key of what is open, what fills it, its surface, and a press beside it
+  let open; // the key of what is open, what fills it and its surface
+  let press; // the last one beside it
 
   // Put away whatever is open, and the notice with it.
   function dismiss() {
@@ -57,17 +58,16 @@ export function panels({ state, preview }, clearNotice) {
     if (!open) return;
     sheet.hidden = true;
     sheet.replaceChildren();
-    open.ariaExpanded = false;
+    open.key.ariaExpanded = false;
     open = null;
     preview(-1);
   }
   function toggle(key, title, fill, keyboard) {
-    const isOpen = key === open;
+    const isOpen = key === open?.key;
     dismiss();
     if (isOpen) return;
     press = null;
-    [open, shown] = [key, fill];
-    scene = state.scene;
+    open = { key, fill, scene: state.scene };
     sheet.replaceChildren(...fill(el('button#close', icon('close', 16), { label: 'Close', onclick: leave })));
     Object.assign(sheet, { ariaLabel: title, hidden: false, scrollTop: 0 });
     key.ariaExpanded = true;
@@ -76,7 +76,7 @@ export function panels({ state, preview }, clearNotice) {
   }
   // Leaving from the inside hands the focus back to the key.
   function leave() {
-    const key = open;
+    const { key } = open;
     const inside = typed && sheet.contains(document.activeElement);
     dismiss();
     if (inside) key.focus({ preventScroll: true });
@@ -95,7 +95,7 @@ export function panels({ state, preview }, clearNotice) {
     key.ariaExpanded = false;
     hold(key, (keyboard) => {
       if (!ready()) return key.click();
-      if (open === key && shown !== fill) dismiss();
+      if (open?.key === key && open.fill !== fill) dismiss();
       toggle(key, title, fill, keyboard);
     });
   }
@@ -104,7 +104,7 @@ export function panels({ state, preview }, clearNotice) {
   // that did.
   function down(event) {
     const { target } = event;
-    press = open && !sheet.contains(target) && !open.contains(target) ? event : null;
+    press = open && !sheet.contains(target) && !open.key.contains(target) ? event : null;
   }
   function up({ pointerId, clientX: x, clientY: y }) {
     if (pointerId === press?.pointerId && Math.hypot(x - press.clientX, y - press.clientY) < 8) dismiss();
@@ -123,7 +123,7 @@ export function panels({ state, preview }, clearNotice) {
   });
   // A panel is about one surface. It shuts when another comes or its key is hidden.
   function expire() {
-    if (open && (scene !== state.scene || open.hidden)) dismiss();
+    if (open && (open.scene !== state.scene || open.key.hidden)) dismiss();
   }
   return { sheet, dismiss, menu, behind };
 }

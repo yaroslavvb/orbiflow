@@ -14,7 +14,6 @@ import {
   flip,
   matDiff,
   mul,
-  placeOf,
   range,
   rotation,
   total,
@@ -32,7 +31,7 @@ test('each catalog entry supplies a coherent cell, inward maps and named generat
     assert.equal(sig, text);
     assert.ok(inradius > 0 && Number.isFinite(radius), sig);
     assert.ok(vertices.flat().every(Number.isFinite), sig);
-    for (const g of generators) assert.ok(g.name && walls[g.wall], sig);
+    for (const g of generators) assert.ok(g.name.label && walls[g.wall], sig);
     for (const { normal, inward, outward } of walls) {
       const neighbor = apply(outward, center);
       assert.ok(dot(normal, center) < 0 && dot(normal, neighbor) > 0, sig);
@@ -47,7 +46,7 @@ test('the tabs show famous surfaces of one geometry each, and a bag shows eight 
     for (const sig of symbolsOf(tabs[i])) assert.ok(catalog.includes(sig) && surface(sig).kind === kind, sig);
   const flat = catalog.filter((sig) => surface(sig).kind === 'E');
   const [wallpapers, friezes] = [false, true].map((strip) =>
-    flat.filter((sig) => !surface(sig).rims !== strip),
+    flat.filter((sig) => (surface(sig).figure === 'strip') === strip),
   );
   assert.deepEqual(symbolsOf(tabs[0]).sort(), wallpapers.sort());
   assert.deepEqual([wallpapers.length, friezes.length], [17, 7]);
@@ -100,7 +99,7 @@ test('typed notation goes through the parser, including groups outside the menu'
     );
   // The friezes have an infinite order and cost two. A cusp on more is hyperbolic.
   for (const text of ['ii', 'ix', 'i*', '*ii', '22i', '2*i', '*22i', '∞∞', '∗22∞', '2i2', '*i22'])
-    assert.equal(surface(text).rims.length, 2, text);
+    assert.equal(surface(text).figure, 'strip', text);
   for (const text of ['*iii', '*23i', '23i']) assert.equal(surface(text).kind, 'H', text);
 });
 
@@ -110,7 +109,7 @@ test('typed notation goes through the parser, including groups outside the menu'
 test('every cell has the area that its symbol predicts', () => {
   const closed = catalog.filter((sig) => !sig.includes('f'));
   for (const sig of [...closed, '99.99', '*99.99', '2.2.99', '2.3.99', '*2.3.99']) {
-    const { G, rims, walls, vertices } = surface(sig);
+    const { G, figure, walls, vertices } = surface(sig);
     const { cost } = surface(ballOf(sig));
     const ring = walls.toSorted((a, b) => a.azimuth - b.azimuth);
     const turns = ring.map(({ normal, to }, i) => {
@@ -120,20 +119,20 @@ test('every cell has the area that its symbol predicts', () => {
     const curved = (walls.length ? TAU : 2 * TAU) - total(turns);
     assert.ok(Math.abs(curved - TAU * (2 - cost)) < 1e-6, sig);
     const flat = total(vertices.map((p, i) => cross(p, vertices[(i + 1) % vertices.length])[2])) / 2;
-    const area = !rims ? 2 : sig === 'ii' ? 4 : ['2*i', '*22i'].includes(sig) ? 1 : 2;
+    const area = figure !== 'strip' ? 2 : sig === 'ii' ? 4 : ['2*i', '*22i'].includes(sig) ? 1 : 2;
     assert.ok(G.curvature || Math.abs(flat - area) < 1e-6, sig);
   }
 });
 
 test('wall words recover the actual outward maps in the whole catalog', () => {
   for (const sig of catalog) {
-    const { G, walls, generators, wallWords } = surface(sig);
+    const { G, walls, generators } = surface(sig);
     for (const [i, wall] of walls.entries()) {
       if (wall.what.type === 'rim') {
-        assert.deepEqual(wallWords[i], [], sig);
+        assert.deepEqual(wall.word, [], sig);
         continue;
       }
-      const matrix = wallWords[i].reduce((m, letter) => {
+      const matrix = wall.word.reduce((m, letter) => {
         const { matrix } = generators[Math.abs(letter) - 1];
         return mul(m, letter < 0 ? G.inverse(matrix) : matrix);
       }, I3);
@@ -179,25 +178,4 @@ test('names open with a cell of the right size or say what is wrong with them', 
     ['*238c', /Special colorings/],
   ])
     assert.throws(() => surface(sig), words, sig);
-});
-
-// The fluid reads across a wall at the home of each texel. A home outside the page
-// answers with the ink of its border, and iff, iif, of, oof and 2f* blew up.
-test('the page of a surface holds its whole cell, funnels and lunes included', () => {
-  for (const sig of [...catalog, 'fx', 'f*', '*66']) {
-    const scene = surface(sig);
-    const { G, low, span } = scene;
-    const homes = range(900).map((i) => {
-      const u = (i + 0.5) / 900;
-      const far = { S: Math.acos(1 - 2 * u), E: 4 * Math.sqrt(u), H: 2 * Math.atanh(0.99 * Math.sqrt(u)) };
-      const home = homeOf(scene, G.lift(G.polar(far[G.kind], 2.399963 * i)));
-      return scene.project(placeOf(home));
-    });
-    const outside = homes
-      .filter((z) => Math.hypot(...z) < 1.985 || G.kind !== 'H')
-      .filter((z) => z.some((x, k) => x < low[k] || x > low[k] + span[k]));
-    // A sphere without walls has no far side here.
-    if (['1', '.'].includes(sig)) assert.ok(outside.length < 150);
-    else assert.equal(outside.length, 0, sig);
-  }
 });

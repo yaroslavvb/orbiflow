@@ -22,12 +22,10 @@ export function shutter(curve = trapezoid) {
   }
   // Once for every picture. A move is the path of the pose from the picture before, as t
   // runs from 0 to 1, and its length in pixels. A view that stands still is sharp at once.
-  function record(move) {
+  // The walls can take the view `home` to another tile. The moves that led to it go along.
+  function record(move, home) {
     [now, last] = [move, now];
-  }
-  // The walls can take the view home to another tile. The moves that led to it go along.
-  function follow(home) {
-    [now, last] = [now, last].map((move) => move && { ...move, at: (t) => home(move.at(t)) });
+    if (home) [now, last] = [now, last].map((move) => move && { ...move, at: (t) => home(move.at(t)) });
   }
   // Where the view was x steps ago, at most two.
   const lookBack = (x) => (x < 1 ? now.at(1 - x) : last.at(2 - x));
@@ -70,5 +68,5 @@ export function shutter(curve = trapezoid) {
     }
     return { middle, pixels: steps * pixels, passes };
   }
-  return { clear, record, follow, expose };
+  return { clear, record, expose };
 }

@@ -9,7 +9,7 @@ import { coarse } from './far.js';
 
 // The flow keeps one grid. Its texel is what makes the fluid thick, and a small cell looks best
 // in a thick one, on the hyperbolic plane only with a clock. A page has a whole number of texels.
-export function flowSize({ scene: { kind, cost }, side }) {
+export function flowSize({ kind, cost }, side) {
   const texels = {
     H: side > 1 && cost < 2.06 ? 113 : 160,
     E: touch ? 224 : 320,
@@ -54,31 +54,31 @@ export const flowGLSL = (turned) => `
 
 // Solve for the flow, by a quarter of a stretch of time at once, for a narrow stream leaves its
 // nozzle in less than a 60th of a second. In the middle of each stretch a film gets a shot of it.
-export function solver({ scene, run, pass, sheetsOf, flowSheet, film, winds, dt }) {
+export function solver({ span, pass, sheetsOf, flowSheet, film, winds, dt }) {
   const blow = pass('vec3(push(p,moved(p)+fall(p)),pressure(p))');
   const [press, free, sift, gather] = ['press(p)', 'freed(p)', 'surplusOf(p)', 'farOf(p)'].map(pass);
   const carry = pass('wind(p)');
   const [hold, shoot] = film ? ['hold(p)', 'flow(p)'].map(pass) : [];
   let [velocity, spare] = [flowSheet(), flowSheet()];
   // The far part of the pressure and what it is made from.
-  const farSheet = sheetsOf(1, ...coarse(scene.span));
+  const farSheet = sheetsOf(1, ...coarse(span));
   const [surplus, far] = range(2).map(() => farSheet({ format: 'RG16F' }));
 
   // Take the divergence out of the flow. What little is left makes the far pressure, which the
   // next step feels.
-  function relax({ velocity, spare, surplus, far }) {
+  function relax() {
     press(spare, { velocity });
     free(velocity, { velocity: spare });
     sift(surplus, { velocity });
     gather(far, { surplus });
   }
-  return function march(quarter) {
+  function march(quarter) {
     const here = Math.floor(quarter / 4); // the stretch that goes on
     const part = quarter % 4;
-    const inputs = { velocity, spare, far, dt, seconds: young((quarter + 1) * dt), ...film?.mirrorOf(here) };
-    run('blow', { scene, pass, ...inputs }, ({ spare, ...inputs }) => blow(spare, inputs));
+    const inputs = { velocity, far, dt, seconds: young((quarter + 1) * dt), ...film?.mirrorOf(here) };
+    blow(spare, inputs);
     [velocity, spare] = [spare, velocity];
-    run('pressure', { scene, pass, velocity, spare, surplus, far }, relax);
+    relax();
     if (film && part === 1) {
       hold(spare, { velocity, ...film.shotOf(here), pull: film.pullOf(here) });
       [velocity, spare] = [spare, velocity];
@@ -86,5 +86,10 @@ export function solver({ scene, run, pass, sheetsOf, flowSheet, film, winds, dt 
     }
     // The wind of a stretch is the one in its middle, and until then the last one there is.
     if (part < 2) carry(winds.next(here), { velocity, ...film?.mirrorOf(here) });
+  }
+  // Go on with it to a moment, or until the film has all of it.
+  let quarters = 0; // that are solved
+  return function solve(moment) {
+    while (quarters < 4 * moment && !film?.known()) march(quarters++);
   };
 }

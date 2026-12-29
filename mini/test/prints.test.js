@@ -30,13 +30,7 @@ test('each registered view and pattern supplies one exposure to its visible laye
       const pose = { ball: I3 };
       const still = { pose, step: 0, scale };
       const rest = pictureOf(state, still, { delta: 0 });
-      assert.deepEqual(rest.uniforms, {
-        ...state.chart.uniforms,
-        show: 0,
-        highlight: 0,
-        unit: scale,
-        open: 0,
-      });
+      assert.deepEqual(rest.uniforms, { show: 0, highlight: 0, unit: scale, open: 0 });
       assert.equal(rest.active, false);
 
       for (const marks of [false, true]) {
@@ -46,7 +40,7 @@ test('each registered view and pattern supplies one exposure to its visible laye
         assert.equal(f.view.print, id);
         assert.equal(f.blur, 5);
         const uniforms = { show: +marks, highlight: 1, unit: scale, open: 0 };
-        assert.deepEqual(f.uniforms, { ...state.chart.uniforms, ...uniforms });
+        assert.deepEqual(f.uniforms, uniforms);
       }
     }
   }

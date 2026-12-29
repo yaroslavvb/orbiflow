@@ -1,5 +1,4 @@
 // Start here. Join the parts, and draw 60 pictures a second, or 120 in the iPad app.
-import { compute } from './compute.js';
 import { meter } from './meter.js';
 import { renderer } from './render.js';
 import { handover, pacing } from './timing.js';
@@ -7,32 +6,25 @@ import { ui } from './ui.js';
 import { viewer } from './viewer.js';
 
 const canvas = document.querySelector('canvas');
-const run = compute();
 const pacer = pacing();
-const account = meter(__BUILD__, (picture) => page.report(picture));
+const counter = meter(__BUILD__, (picture) => page.report(picture));
 // New shaders take a while to build, and that is no skip.
-const display = renderer(canvas, run, account.rest);
+const display = renderer(canvas, counter.rest);
 const app = viewer(canvas, display, () => page.sync(''));
 
 const complaint = app.open();
-const page = ui(app, recount);
+const page = ui(app, counter.recount);
 page.fit();
 page.sync(complaint);
 window.addEventListener('hashchange', () => page.sync(app.open()));
 function leave(reason) {
   app.save();
-  account.close(reason);
-}
-// Count the skips from zero, in an episode of its own.
-function recount() {
-  leave('reset');
-  account.clear();
+  counter.leave(reason);
 }
 window.addEventListener('pagehide', () => leave('pagehide'));
 document.addEventListener('visibilitychange', () => {
   pacer.rest();
   app.hand.stop(true);
-  account.listen();
   leave('hidden');
 });
 new ResizeObserver(page.fit).observe(canvas);
@@ -43,7 +35,7 @@ canvas.addEventListener('webglcontextlost', () => {
   setTimeout(() => location.reload(), 5000 - performance.now());
 });
 
-const schedule = handover(draw, account.handed);
+const schedule = handover(draw, counter.handed);
 let picture;
 let spare; // whether the page had time left in the last beat
 function tick(now) {
@@ -57,13 +49,9 @@ function draw(now, beat) {
   const start = performance.now();
   picture = app.step(now, beat);
   picture.cpuMs = performance.now() - start;
-  picture.watched = account.watched(beat.div, picture.active);
-  if (picture.action !== 'ambient') page.moved();
-  page.solving(picture.solved);
-  // A picture of a solve has many steps to take. One that is late is no skip.
-  if (picture.solved < 1) account.rest();
-  else account.drawn(picture);
+  counter.drawn(picture);
+  page.drawn(picture); // after the meter, whose last pictures would write over the line of a solve
 }
 requestAnimationFrame(tick);
 // For the console and the tests. The frame is the record of viewer/picture.js.
-window.mini = { frame: () => picture, episodes: account.episodes, link: app.link, change: app.change };
+window.mini = { frame: () => picture, episodes: counter.episodes, link: app.link, change: app.change };

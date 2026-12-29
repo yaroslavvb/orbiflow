@@ -1,70 +1,26 @@
 // A stand-in for WebGL 2, on which the renderer runs in Node. It draws nothing. But
-// it reads from the text of a program which uniforms its main() can reach, as a
-// driver lists them, and refuses a name that nobody declares, a value that does not fit, a
+// it reads the text of a program, and lists the uniforms that its main() can reach, as a
+// driver does. It refuses a text that is no GLSL, a name that nobody declares, a value that does not fit, a
 // texture that is read while it is drawn into, and more textures than a card may have.
 import assert from 'node:assert/strict';
-import { pictureOf } from '../viewer/picture.js';
+import { encode } from '../viewer/link.js';
+import { uniformsOf } from './glsl.js';
 import { stand } from './kit.js';
 
 globalThis.devicePixelRatio = 2;
 const types = { float: 'FLOAT', int: 'INT', mat3: 'FLOAT_MAT3', sampler2D: 'SAMPLER_2D' };
 const lengths = { FLOAT_MAT3: 9, FLOAT_VEC2: 2, FLOAT_VEC3: 3, FLOAT_VEC4: 4 };
-function uniformsOf(source) {
-  const code = source.replace(/\/\/.*/g, '');
-  const words = (text) => text.match(/[A-Za-z_]\w*/g) ?? [];
-  const bare = (text) => (/\(/.test(text) ? bare(text.replace(/\([^()]*(\)|$)/g, '')) : text);
-  const reads = {};
-  for (const { 0: head, 1: name, 2: args, index } of code.matchAll(
-    /\w+\s+(?!if|for)(\w+)\(([^()]*)\)\s*\{/g,
-  )) {
-    let end = index + head.length;
-    for (let depth = 1; depth; end++) depth += { '{': 1, '}': -1 }[code[end]] ?? 0;
-    const body = code.slice(index + head.length, end);
-    // An argument or a variable hides a uniform of the same name.
-    const own = args.split(',').map((arg) => words(arg).at(-1));
-    for (const [, list] of body.matchAll(/\b(?:float|int|bool|[ib]?vec\d|mat\d) ([^;]*)/g))
-      own.push(
-        ...bare(list)
-          .split(',')
-          .map((variable) => words(variable)[0]),
-      );
-    (reads[name] ??= []).push(words(body).filter((word) => !own.includes(word)));
+// What linking makes of the text of a shader.
+function linked(code) {
+  if (!/void main\(/.test(code) || /gl_VertexID/.test(code)) return { uniforms: [], fault: '' };
+  try {
+    const uniforms = uniformsOf(code);
+    return {
+      uniforms: uniforms.map((u) => ({ ...u, type: types[u.type] ?? 'FLOAT_' + u.type.toUpperCase() })),
+    };
+  } catch ({ message }) {
+    return { uniforms: [], fault: message };
   }
-  // Only a compiler knows which of two functions with one name is meant.
-  const reached = new Set(['main']);
-  for (const word of reached) if (reads[word]?.length === 1) reads[word][0].forEach((w) => reached.add(w));
-  const [, walls, tiles] = code.match(/int WALLS = (\d+), TILES = (\d+)/) ?? [];
-  const sizeOf = Function('text', 'WALLS', 'TILES', 'max', 'return eval(text)');
-  return [...code.matchAll(/uniform (\w+) ([^;]+);/g)]
-    .flatMap(([, type, names]) =>
-      [...names.matchAll(/(\w+)(?:\[([^\]]+)\])?/g)].map(([, name, size]) => ({
-        name,
-        type: types[type] ?? 'FLOAT_' + type.toUpperCase(),
-        size: size ? sizeOf(size, +walls, +tiles, Math.max) : 1,
-      })),
-    )
-    .filter(({ name }) => reached.has(name));
-}
-
-// The names in a text that nobody declares. Those of the language itself are listed here, as far
-// as our shaders use them.
-const language =
-  'uniform const in out inout struct if else for return break continue discard true false ' +
-  'abs acos acosh asin asinh atan atanh ceil clamp cos cosh cross dFdx dFdy distance dot exp floor fract ' +
-  'fwidth inversesqrt length log log2 max min mix mod normalize pow round sign sin sinh smoothstep ' +
-  'sqrt step tanh texelFetch texture textureGrad textureLod textureSize gl_FragCoord gl_Position gl_VertexID';
-function strangersIn(source) {
-  const code = source.replace(/\/\/.*|^\s*(#|precision).*/gm, '');
-  const structs = [...code.matchAll(/struct (\w+)/g)].map(([, name]) => name);
-  const type = ['float|int|bool|void|[ib]?vec\\d|mat\\d(x\\d)?|sampler2D', ...structs].join('|');
-  const flat = (text) =>
-    /[([]/.test(text) ? flat(text.replace(/\([^()]*(\)|$)|\[[^[\]]*(\]|$)/g, '')) : text;
-  const declared = new Set(language.split(' '));
-  for (const { index } of code.matchAll(RegExp(`(?<=\\b(${type})\\s+)[A-Za-z_]`, 'g')))
-    for (const name of flat(/[^;{]*/.exec(code.slice(index))[0]).split(','))
-      declared.add(/\w+/.exec(name)?.[0]);
-  const names = new Set(code.match(/(?<![.\w])[A-Za-z_]\w*/g));
-  return [...names].filter((name) => !declared.has(name) && !RegExp(`^(${type})$`).test(name));
 }
 
 export function screen() {
@@ -90,10 +46,9 @@ export function screen() {
     drawingBufferHeight: 1,
     getExtension: (name) => (name.includes('timer') ? null : {}),
     shaderSource: (shader, code) => (shader.code = code),
-    getShaderInfoLog: ({ code }) => 'nobody declares ' + strangersIn(code),
-    attachShader: (program, { code }) =>
-      Object.assign(program, { uniforms: uniformsOf(code), whole: !strangersIn(code).length }),
-    getProgramParameter: ({ uniforms, whole }, what) => (what === 'LINK_STATUS' ? whole : uniforms.length),
+    getShaderInfoLog: ({ code }) => linked(code).fault,
+    attachShader: (program, { code }) => Object.assign(program, linked(code)),
+    getProgramParameter: ({ uniforms, fault }, what) => (what === 'LINK_STATUS' ? !fault : uniforms.length),
     getActiveUniform: ({ uniforms }, i) => uniforms[i],
     getUniformLocation: ({ uniforms }, name) => uniforms.find((u) => u.name === name),
     useProgram: (next) => (program = next),
@@ -128,10 +83,6 @@ export function screen() {
   return { canvas, made: () => made, live: () => ({ ...live }), drawn: () => drawn };
 }
 
-// The view of a link, at rest or on its way, as a picture that is ready to draw.
-export function picture(state, moving = true) {
-  Object.assign(state, { playing: moving, rate: 16, marks: true, preview: 0 });
-  const { eye } = stand(state);
-  const shot = eye.expose(1 / 60);
-  return pictureOf(state, shot, { delta: 1 / 60, time: 1, zoom: 1, hash: '' });
-}
+// The first picture of a view, at rest or on its way, ready to draw.
+export const picture = (state, moving = true) =>
+  stand(encode({ ...state, playing: moving, rate: 16, marks: true })).step();

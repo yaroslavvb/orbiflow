@@ -3,10 +3,9 @@
 // sharp as new.
 import { young } from '../../clock.js';
 import { mod, range } from '../../math.js';
+import { reach } from './time.js';
 
-// The stretches of time in a walk, at most, and the winds of both walks. That of now is in the
-// middle.
-export const reach = 5;
+// The winds of both walks. That of now is in the middle.
 const names = range(2 * reach + 1).map((i) => 'wind' + i);
 
 // A walk from p to a sheet, into the past for way 1 and into the future for way -1. It takes a
@@ -52,7 +51,7 @@ const walk = (name, way, sheet, lengths) => `
         v = turn*v;
       }
     }
-    return over(ink,faded*pressed(${sheet},pageAt(p,clock,way,inkAt(p)),trip));
+    return over(ink,faded*pressed(${sheet},pageAt(p,clock,way,shiftAt(p)),trip));
   }`;
 
 export const walkGLSL = `
