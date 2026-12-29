@@ -26,8 +26,8 @@ const MODELS = {
   o: ['torus', 'coffee_mug', 'clifford', 'hopf_torus', 'flat_torus', 'umbilic_torus', 'wente_torus', 'bonnet_torus', 'bonnet_mate', 'knotted', 'solenoid', 'stellarator', 'kaleidocycle', 'szilassi', 'csaszar', 'diplotorus', 'torculo', 'octahemioctahedron', 'dodeca_ring', 'eight_torus', 'bagel_half', 'blum_cyclide'],
   oo: ['lawson', 'utah_teapot', 'handcuffs', 'knotted_wye', 'stewart_g2', 'origami_genus2'],
   ooo: ['eightfold_way', 'pretzel', 'klein_tetra', 'klein_snub', 'dyck_octahedra', 'cubicuboctahedron', 'rulpidon', 'leonardo_tetra', 'mizhaev', 'petersen'],
-  oooo: ['great_dodecahedron', 'stellated_dodeca', 'dodecadodeca', 'gordan_tunnels', 'shirt_button', 'leonardo_prism', 'lawson_k33'],
-  ooooo: ['tanglecube', 'menger', 'leonardo_cube', 'grunbaum_g5', 'ditrigonal'],
+  oooo: ['great_dodecahedron', 'stellated_dodeca', 'dodecadodeca', 'gordan_tunnels', 'shirt_button', 'leonardo_prism', 'lawson_k33', 'lawson_41'],
+  ooooo: ['tanglecube', 'menger', 'leonardo_cube', 'grunbaum_g5', 'ditrigonal', 'lawson_51'],
   oooooo: ['clebsch', 'boole_stott'],
   ooooooo: ['seven_wheel', 'wiffle_ball', 'leonardo_octa', 'stewart_g7', 'hurwitz_g7'],
   // sheets with mirrors: the rims are red
@@ -81,6 +81,7 @@ const MODELS = {
   ooii: ['hexafoil_page'],
   ooiii: ['hoffman_meeks'],
   oooiii: ['hoffman_meeks_3'],
+  ooooiii: ['sextic_page'],
   ooooooiiiii: ['calabi_yau'],
 };
 /** A cover that goes on without end: a piece of it is drawn. */
@@ -230,7 +231,7 @@ export const RENAMED = { theta2: 'lawson', triple3: 'pretzel', tetra3: 'leonardo
 export const DRAWING_NAMES = {
   morin: 'Morin surface', horned_sphere: 'Alexander horned sphere', fox_artin: 'Fox–Artin sphere', great_icosahedron: 'Great icosahedron', great_stellated: 'Great stellated dodecahedron',
   boy: 'Boy’s surface', roman: 'Roman surface', crosscap: 'Cross-cap', kusner_five: 'Five-fold Boy surface', heptahedron: 'Heptahedron', boy_cube: 'Boy-cube', boy9: 'Nine-corner Boy',
-  bottle: 'Klein bottle', fig8: 'Figure-8 bottle', lawson_klein: 'Lawson’s Klein bottle', ida: 'Ida surface', klein_stein: 'Klein stein', flat_klein: 'Flat Klein bottle',
+  bottle: 'Klein bottle', fig8: 'Figure-8 Klein bottle', lawson_klein: 'Lawson’s Klein bottle', ida: 'Ida surface', klein_stein: 'Klein stein', flat_klein: 'Flat Klein bottle',
   lawson_dyck: 'Lawson’s Dyck surface', cervone: 'Cervone’s polyhedron', lawson_four: 'Lawson’s four-cap surface', cubohemioctahedron: 'Cubohemioctahedron',
   torus: 'Torus', coffee_mug: 'Coffee mug', clifford: 'Clifford torus', hopf_torus: 'Hopf torus', flat_torus: 'Flat torus', umbilic_torus: 'Umbilic torus', wente_torus: 'Wente torus', bonnet_torus: 'Bonnet torus', bonnet_mate: 'Bonnet twin', knotted: 'Knotted torus',
   solenoid: 'Smale’s solenoid', stellarator: 'Wendelstein 7-X', kaleidocycle: 'Kaleidocycle', szilassi: 'Szilassi polyhedron', csaszar: 'Császár polyhedron', diplotorus: 'Diplotorus', torculo: 'Mazzocchio', octahemioctahedron: 'Octahemioctahedron',

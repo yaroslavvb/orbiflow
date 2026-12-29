@@ -35,7 +35,7 @@ test('each link opens the drawing on a surface that has it, with the scissors aw
     assert.equal(q.get('dec'), cut ? '0' : null, href);
     assert.ok(page.includes(JSON.stringify(href)), `${href} is told in its story`);
   }
-  for (const d of all) for (const s of (d.is.length ? d.is : d.covers).slice(0, 2)) assert.ok(page.includes(`href="${s.href.replaceAll('&', '&amp;')}" aria-label="${s.sign}: `), `${d.id}: ${s.sign} on the wall`);
+  for (const d of all) for (const s of (d.is.length ? d.is : d.covers).slice(0, 1)) assert.ok(page.includes(`href="${s.href.replaceAll('&', '&amp;')}" aria-label="${s.sign}: `), `${d.id}: ${s.sign} on the wall`);
   // (and without a script: the picture and the name lead there)
   for (const d of all) assert.ok(page.includes(`href="${(d.is[0] ?? d.covers[0]).href.replaceAll('&', '&amp;')}"><img src="img/dark/${d.id}.webp"`), d.id);
 });
@@ -49,9 +49,15 @@ test('a symbol that is typed finds the models that the app has for that surface,
   for (const [other, t] of [['246', '642'], ['*246', '*642'], ['ox', 'xxx'], ['oxx', 'xxxx'], ['2,3,30', '2,3,30'], ['OO', 'oo'], [' oo ', 'oo']]) assert.deepEqual(found(other), listed(t), other);
   for (const [word, ids] of [['teapot', ['utah_teapot']], ['gomboc', ['gomboc']], ['Gömböc', ['gomboc']], ["boy's surface", ['boy']], ['mobius shorts', ['mobius_shorts']], ['flat klein', ['flat_klein']], ['nothing has this', []],
     // (a name with its dash or without, in German spelling, and letter by letter; a band is a strip; an end of a word is nobody's name; and a mark alone says nothing)
-    ['crosscap', ['crosscap']], ['cinque', ['cinquefoil_page']], ['moebius shorts', ['mobius_shorts']], ['elastic strip', ['elastic_band']], ['artin', ['fox_artin']], ['sue goodman', ['sudanese']], ['Jorge & Meeks', ['noid_4', 'noid_5', 'noid_6', 'trinoid']], ['12th century', ['saint_gilles']], ['ad 340', ['trunc_tetra']]]) assert.deepEqual(found(word), ids, word);
+    ['crosscap', ['crosscap']], ['cinque', ['cinquefoil_page']], ['moebius shorts', ['mobius_shorts']], ['elastic strip', ['elastic_band']], ['artin', ['fox_artin']], ['sue goodman', ['sudanese']], ['Jorge & Meeks', ['noid_4', 'noid_5', 'noid_6', 'trinoid']], ['12th century', ['saint_gilles']], ['ad 340', ['trunc_tetra']],
+    // (a name with an s, a plural, "and" and "the", as one half remembers it; a century)
+    ['Clifford’s torus', ['clifford']], ['schwarz’s lantern', ['schwarz_lantern']], ['the gyroid', ['gyroid']], ['Schulte and Wills', found('Schulte Wills')], ['klein bottles', ['bottle', 'fig8', 'flat_klein', 'lawson_klein']], ['MC Escher', found('Escher')], ['1700s', all.filter((d) => /\b17\d\d/.test(d.when)).map((d) => d.id).sort()]]) assert.deepEqual(found(word), ids, word);
   assert.equal(find('  '), null);
   assert.ok(found('lawson').includes('lawson_dyck') && found('1970').includes('lawson') && found('1970s').includes('lawson') && !found('oo').includes('boole_stott'));
+  // where nothing has that name: what the surfaces are, in the app's words, those of a model that is only made of copies too
+  const x = listed('x').filter((id) => all.find((d) => d.id === id).is.length);
+  assert.deepEqual(found('projective plane'), [...x, 'eight'].sort()); assert.deepEqual([found('real projective planes'), found('disk'), found('mirror')], [found('projective plane'), ['hyperbolic_disc'], []]);
+  assert.ok(found('genus 4').includes('lawson_41') && found('three cusps').includes('costa') && !found('torus').includes('coffee_mug'));
   // whose a model is, where its name does not say it
   const { who } = find('klein'); assert.deepEqual([who.get('clifford'), who.get('bottle')], ['Felix Klein', '']);
 });

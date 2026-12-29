@@ -9,7 +9,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { listed, lines } from '../src/surface-views.js';
+import { listed } from '../src/surface-views.js';
+import { drawings } from './lib/surfaces-data.mjs';
 import { loadPlaywright, resolveChromeBin } from './lib/playwright.mjs';
 import { serveFolder } from './lib/serve.mjs';
 
@@ -23,10 +24,11 @@ for (const theme of ['dark', 'light']) fs.mkdirSync(path.join(out, theme), { rec
 const srv = await serveFolder(path.resolve(arg('--page', path.join(ROOT, 'docs')))), browser = await (await loadPlaywright()).chromium.launch({ executablePath: resolveChromeBin(), headless: true, args: ['--enable-webgl', '--ignore-gpu-blocklist', '--hide-scrollbars'] });
 const page = await (await browser.newContext({ viewport: { width: 1180, height: 800 }, deviceScaleFactor: 2 })).newPage();
 page.on('pageerror', (e) => { console.error('the page:', e.message); process.exitCode = 1; });
+const first = new Map(drawings().map((d) => [d.id, d.is[0] ?? d.covers[0]]));
 let there = false;
 for (const { theme, id } of want) {
   // (the first surface that it is listed under. The donut is the page's own shape and wears a print: plain, it stands in the ink of all the others)
-  const { typed } = lines().find((l) => l.id === id), hash = `#k=${encodeURIComponent(typed)}&tab=surface&dec=0&marks=0&theme=${theme}&sv=${id}${id === 'torus' ? '&coat=plane' : ''}`;
+  const { typed } = first.get(id), hash = `#k=${encodeURIComponent(typed)}&tab=surface&dec=0&marks=0&theme=${theme}&sv=${id}${id === 'torus' ? '&coat=plane' : ''}`;
   if (!there) { await page.goto(`${srv.origin}/index.html${hash}`, { waitUntil: 'load' }); there = true; } else await page.evaluate((h) => { location.hash = h; }, hash);
   const stands = await page.waitForFunction(([id, theme]) => { const o = window.orbiflow; if (!o?.surfaceViews || document.documentElement.dataset.theme !== theme) return false; const s = o.surfaceViews.state(), p = o.stage.pose; return s.shown === id && !s.coming && (id === 'torus' || p?.pieces[0].made?.fine) && !o.state().settling; }, [id, theme], { timeout: 30000 }).then(() => true, () => false);
   if (!stands) { console.error(`${id} (${theme}): the page did not show it`); process.exitCode = 1; continue; }

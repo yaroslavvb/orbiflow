@@ -15,15 +15,16 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
  * How the field finds. finder(drawings) gives a function of what was typed. Its answer is null when nothing was, else
  * { models, sign, begins, who }: models, a Map from the id of every model found to the symbol it was found by ('' for its words).
  * A symbol finds the models of exactly that surface, and sign says which one. What is no symbol of theirs is looked for in
- * names, people and dates, and who has the people that a model was found by, where its name does not say it; and what is only
- * the beginning of a symbol finds those that begin so.
+ * names, people and dates, and who has the people that a model was found by, where its name does not say it. If there is none,
+ * in what the surfaces are ("projective plane", "genus 3"); and what is only the beginning of a symbol finds those that begin so.
  */
 export function finder(drawings) {
   const KEYS = { '∗': '*', '×': 'x', '∞': 'i', '•': '.', '·': '.' }, LETTERS = { ł: 'l', ø: 'o', ß: 'ss' };
   const typing = (s) => s.toLowerCase().replace(/\s/g, '').replace(/[∗×∞•·]/g, (c) => KEYS[c]);
   const plain = (s) => s.toLowerCase().replace(/[łøß]/g, (c) => LETTERS[c]).normalize('NFKD')
     .replace(/[\u0300-\u036f'’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-  const spelt = (s) => ` ${[s, s.replace(/[äöü]/gi, '$&e'), s.replace(/[-–]/g, '')].map(plain).join(' ')}`;             // (Möbius, Mobius, Moebius; crosscap)
+  // (Möbius, Mobius, Moebius; cross-cap, crosscap; M. C. Escher, MC Escher)
+  const spelt = (s) => ` ${[s, s.replace(/[äöü]/gi, '$&e'), s.replace(/[-–]/g, ''), s.replace(/\. ?(?=\p{L}\.)/gu, '')].map(plain).join(' ')}`;
 
   // One key for all the ways to write a surface: cone points in any order (246 is 642), a rim read from any corner and either
   // way round, and beside a cross-cap a handle is two cross-caps more (ox is xxx). null: this is no symbol.
@@ -38,27 +39,38 @@ export function finder(drawings) {
     return [crosses ? 0 : handles, crosses && crosses + 2 * handles, cones, ...round].join('*');
   };
 
-  const models = drawings.map(({ id, name, people, when, is, covers }) => ({
-    id, name: spelt(name).replace(/ band\b/g, '$& strip'), people: people.map((p) => [p, spelt(p)]), told: spelt([...people, when].join(' ')),
+  // (a story of 1865 is of the decade d186 and of the century c18: "1860s", "1800s")
+  const age = (when) => (when.match(/\d{4}/g) ?? []).flatMap((y) => [`d${y.slice(0, 3)}`, `c${y.slice(0, 2)}`]);
+  const models = drawings.map(({ id, name, what, people, when, is, covers }) => ({
+    id, what: spelt(what), name: spelt(name).replace(/ band\b/g, '$& strip'), people: people.map((p) => [p, spelt(p)]), told: spelt([...people, when, ...age(when)].join(' ')),
     signs: [...is, ...covers].map(({ sign }) => ({ sign, key: keyOf(sign), typing: typing(sign) })),
   }));
   const bySymbol = (test) => new Map(models.map((m) => [m.id, m.signs.find(test)?.sign]).filter(([, sign]) => sign !== undefined));
 
-  // A word that was typed, as a symbol and as words of a name. (1980s: 198. A mark by itself is neither.)
-  const read = (word) => { const key = keyOf(word); return { key, parts: key !== null && /[*∗×∞•|]/.test(word) ? [] : plain(word).replace(/^(\d{3})0s$/, '$1').split(' ').filter(Boolean) }; };
+  // A word that was typed, as a symbol and as words of a name. (A disk is a disc. A mark by itself is neither.)
+  const read = (word) => {
+    const key = keyOf(word), words = plain(word).replace(/^(\d\d)00s$/, 'c$1').replace(/^(\d{3})0s$/, 'd$1').replace(/\bdisk/g, 'disc');
+    return { key, parts: key !== null && /[*∗×∞•|]/.test(word) ? [] : words.split(' ').filter(Boolean) };
+  };
   // Four letters and more may stand anywhere in a name. Fewer, and what is sought among people and dates, begin a word.
-  const named = (m, w) => m.name.includes(w.length < 4 ? ' ' + w : w), begins = (text, w) => text.includes(' ' + w);
-  const has = (m, { key, parts }) => (parts.length > 0 && parts.every((w) => named(m, w) || begins(m.told, w))) || (key !== null && m.signs.some((s) => s.key === key));
-  const whose = (m, parts) => m.people.filter(([, text]) => parts.some((w) => !named(m, w) && begins(text, w))).map(([p]) => p).join(', ');
+  const inName = (m, w) => m.name.includes(w.length < 4 ? ' ' + w : w), begins = (text, w) => text.includes(' ' + w);
+  const has = (m, { key, parts }) => (parts.length > 0 && parts.every((w) => inName(m, w) || begins(m.told, w))) || (key !== null && m.signs.some((s) => s.key === key));
+  const whose = (m, parts) => m.people.filter(([, text]) => parts.some((w) => !inName(m, w) && begins(text, w))).map(([p]) => p).join(', ');
 
-  return (typed) => {
+  const search = (typed) => {
     const words = typed.split(/\s+/).map(read).filter(({ key, parts }) => key !== null || parts.length), key = keyOf(typed);
     if (!words.length) return null;
     const exact = bySymbol((s) => s.key === key);
     if (exact.size) return { models: exact, sign: exact.values().next().value };
-    const told = models.filter((m) => words.every((w) => has(m, w)));
+    const named = models.filter((m) => words.every((w) => has(m, w))), kin = (m) => words.every(({ parts }) => parts.length > 0 && parts.every((w) => begins(m.what, w)));
+    const told = named.length || key !== null ? named : models.filter(kin);
     if (told.length || key === null) return { models: new Map(told.map((m) => [m.id, ''])), who: new Map(told.map((m) => [m.id, whose(m, words.flatMap((w) => w.parts))])) };
     return { models: bySymbol((s) => s.typing.startsWith(typing(typed))), begins: true };
+  };
+  // (Steiner's surface, Klein bottles, Hoffman and Meeks: what nothing has as it was typed is looked for without its s, its "and" and its "the")
+  return (typed) => {
+    const found = search(typed); if (found?.models.size !== 0) return found;
+    return search(typed.replace(/\b(and|the)\b/gi, ' ').replace(/(\p{L}{3})['’]?s\b/gu, '$1')) ?? found;
   };
 }
 
@@ -107,7 +119,7 @@ function live(finder) {
     try { if (light) localStorage.setItem('fn_theme_v1', 'light'); else localStorage.removeItem('fn_theme_v1'); } catch { /* not kept */ }
     if (themed()) show('theme', light ? 'light' : 'dark');
   };
-  // (a page that the browser had kept for Back takes the theme over that was chosen in the app)
+  // (a page that the browser had kept for Back takes over the theme that was chosen in the app)
   addEventListener('pageshow', (e) => { if (e.persisted && !themed()) window.dress(window.kept() === 'light'); });
 
   // The stories. One band, right after its model's tile: the wall is laid densely, so the tiles that follow fill the row above it.
@@ -115,13 +127,9 @@ function live(finder) {
   const topOf = (e) => e.getBoundingClientRect().top, endOf = (e) => e.getBoundingClientRect().bottom;
   const count = (copies) => (copies === undefined ? '' : copies === null ? 'endless copies' : `${copies} copies`);
   const surface = ({ sign, href, copies }) => away(make('a', { href }, make('b', {}, sign), copies === undefined ? '' : make('small', {}, count(copies))));
-  // The open tile stands at this height in the window; but where its band would end below, both move up: the tile as far as the bar, or, in a low
-  // window, until the band has the lower half.
-  const seat = (height) => {
-    scrollBy(0, topOf(open) - height);
-    const below = endOf(band) - innerHeight;
-    if (below > 0) scrollBy(0, Math.min(below, Math.max(topOf(open) - endOf(bar) - 10, topOf(band) - innerHeight / 2)));
-  };
+  // Where the band would end below the window it moves up with its tile: the tile as far as the bar, or, in a low window, until the band has the lower half.
+  // (Never down: the reader may be far in the story, and come back to it from the app.)
+  const settle = () => scrollBy(0, Math.max(0, Math.min(endOf(band) - innerHeight, Math.max(topOf(open) - endOf(bar) - 10, topOf(band) - innerHeight / 2))));
   const shut = (giveBack) => {
     if (!open) return;
     const key = open.querySelector('.tell');
@@ -132,7 +140,8 @@ function live(finder) {
     const tile = document.getElementById(id), { name, when, text, people, ...d } = told.get(id), stood = topOf(tile), part = (s) => band.querySelector(s);
     shut(); open = tile; tile.classList.add('open'); tile.querySelector('.tell').setAttribute('aria-expanded', 'true');
     // (3-sphere and the like stay on one line)
-    part('h3').textContent = name; part('.text').replaceChildren(make('i', {}, when), when && ' ', ...text.split(/(\d+-\p{L}+)/u).map((t, i) => (i % 2 ? make('b', {}, t) : t)));
+    const whole = text.split(/(\d+-\p{L}+)/u).map((t, i) => (i % 2 ? make('b', {}, t) : t)), date = when.charAt(0).toUpperCase() + when.slice(1);
+    part('h3').textContent = name; part('.text').replaceChildren(make('i', {}, date), date && ' ', ...whole);
     part('.who').textContent = people.length > 1 ? `${people.slice(0, -1).join(', ')} and ${people.at(-1)}` : people[0] ?? '';
     part('.see').href = tile.querySelector('.go').href; part('img').setAttribute('src', tile.querySelector('img').getAttribute('src'));
     for (const row of [part('.is'), part('.covers')]) {
@@ -140,27 +149,29 @@ function live(finder) {
     }
     part('.covers').previousElementSibling.textContent = `Copies of ${d.covers.length > 1 ? 'one of these' : 'this'} make it up`;
     part('ul').replaceChildren(...d.sources.map(({ t, u }) => make('li', {}, away(make('a', { href: u }, t)))));
-    band.hidden = false; tile.after(band); show('story', id); seat(stood); hold(); band.focus({ preventScroll: true });
+    band.hidden = false; tile.after(band); scrollBy(0, topOf(tile) - stood); settle(); near = true; band.focus({ preventScroll: true });
+    show('story', id);                                                                     // (last: the browser keeps the place for Back with the address)
   };
   for (const tile of tiles) tile.querySelector('.tell').onclick = () => (open === tile ? shut() : tell(tile.id));
   $('.shut').onclick = () => shut(true);
 
-  // What the reader looks at stays in the window when its width changes (a phone is turned, the page enlarged): the open model, else the first in sight,
-  // and at the head of the page its head.
-  let wide = innerWidth, held = null, heldAt = 0;
-  const hold = () => { held = open && topOf(open) < innerHeight && endOf(band) > 60 ? open : scrollY > 60 ? tiles.find((t) => !t.hidden && topOf(t) > 50) : null; heldAt = held && topOf(held); };
+  // The browser keeps the reader's place when the window's width changes (a phone is turned, the page enlarged). Where it loses a story that was in sight, the
+  // story is brought back.
+  let wide = innerWidth, near = false;
+  const inSight = () => open !== null && topOf(open) < innerHeight - 40 && endOf(band) > 80;
   addEventListener('resize', () => {
     if (innerWidth === wide) return;
     wide = innerWidth; $('.panel:popover-open')?.hidePopover();
-    if (held && held === open) seat(heldAt); else if (held) scrollBy(0, topOf(held) - heldAt);
+    if (open && near && !inSight()) { open.scrollIntoView({ block: 'nearest' }); settle(); }
   });
 
   // Finding. While a symbol is sought, each model shows that one alone, brought out of its story if need be, and its picture opens it there. Under it
-  // stands why the model was found, where neither its name nor its symbol says it: whose it is, or how many copies of that surface make it up.
-  let finding = false, stood = 0;
+  // stands why the model was found, where neither its name nor its symbol says it: whose it is, or how many copies of that surface make it up. (Not when: that is its story's.)
+  // The empty field brings the reader back to the model that stood first in the window. (Not to a height: a story above it has closed since.)
+  let finding = false, first = null, stood = 0;
   const look = () => {
-    const asked = field.value.trim(), found = find(asked), n = found?.models.size;
-    if (found && !finding) stood = scrollY;
+    const asked = field.value.trim(), found = find(asked), n = found?.models.size, was = finding;
+    if (found && !was) { first = tiles.find((t) => topOf(t) > 50) ?? tiles.at(-1); stood = topOf(first); }
     finding = Boolean(found); shut(); show('find', asked); all('.brought').forEach((a) => a.remove());
     for (const head of heads) head.hidden = finding;
     for (const tile of tiles) {
@@ -171,36 +182,35 @@ function live(finder) {
       for (const a of links) a.hidden = Boolean(sign) && a.textContent !== sign;
       if (sought && links.every((a) => a.hidden)) row.prepend(away(make('a', { href: sought.href, className: is.includes(sought) ? 'brought' : 'brought of', ariaLabel: `${sign}: ${name}` }, sign)));
     }
-    const by = found?.sign ? ['with the symbol ', make('b', {}, found.sign)] : found?.begins ? ['with a symbol that begins ', make('b', {}, asked)] : [`for “${asked}”`];
-    const none = 'Nothing here has that name, person, year or symbol. For a symbol type * for ∗, x for ×, i for ∞, a full stop for •.';
+    const by = found?.sign ? ['with the symbol ', make('b', {}, found.sign)] : found?.begins ? ['with a symbol that begins with ', make('b', {}, asked.replaceAll('*', '∗'))] : [`for “${asked}”`];
+    const none = 'No name, person, year or symbol matches. In a symbol, type * for ∗, x for ×, i for ∞ and a full stop for •.';
     $('.answer').replaceChildren(...(!finding ? [] : n ? [`${n} ${n === 1 ? 'model' : 'models'} `, ...by] : [none]));
     $('.intro').hidden = finding; $('.clear').hidden = !field.value;
-    scrollTo(0, finding ? 0 : stood); where();
+    if (finding) scrollTo(0, 0); else if (was) scrollBy(0, topOf(first) - stood);
+    where();
   };
   const empty = () => { field.value = ''; look(); };
   field.oninput = look; $('.clear').onclick = () => { empty(); field.focus({ preventScroll: true }); };
   field.onkeydown = (e) => { if (e.key === 'Enter') field.blur(); };                       // (which puts a phone's keyboard away)
   addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || $('.panel:popover-open')) return;                            // (a panel that stands open closes by itself)
-    if (open) shut(true); else if (field.value) empty();
+    if (open) { shut(true); e.preventDefault(); } else if (field.value) empty();           // (else Chrome empties the field by itself, and not the wall)
   });
 
   // The parts. A jump leaves nothing in the history, and the bar says in which part the window stands.
   nav.onclick = (e) => {
     const a = e.target.closest('a'); if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault(); nav.togglePopover?.(false); if (field.value) empty();
-    $(a.hash).scrollIntoView(); $(a.hash).focus({ preventScroll: true }); where();
+    // (first the focus: as long as it is in the bar, nothing keeps clear of the bar)
+    $(a.hash).focus({ preventScroll: true }); $(a.hash).scrollIntoView(); where();
   };
-  // (the part that was asked for, as long as its name is in sight; else the last one whose name has come up to the bar, or of the page at its foot)
+  // (the part that was asked for, as long as its name is in sight; else the last one whose name has come up to the bar, or, at the foot of the page, the last)
   const where = () => {
     const foot = scrollY + innerHeight > document.documentElement.scrollHeight - 2, asked = heads.find((h) => h === document.activeElement);
     const now = asked && !asked.hidden && endOf(asked) > 60 && topOf(asked) < innerHeight ? asked : heads.filter((h) => !h.hidden && (foot || topOf(h) < 160)).at(-1);
-    hold();
+    near = inSight();
     for (const a of nav.children) a.ariaCurrent = a.hash === `#${now?.id}` ? 'true' : null;
   };
-  // (a press beside an open panel closes it, and does not go through to the model that lies there)
-  const still = () => $('.wall').classList.toggle('still', Boolean($('.panel:popover-open')));
-  for (const panel of all('.panel')) panel.ontoggle = (e) => (e.newState === 'open' ? still() : setTimeout(still, 350));
   let due = 0; addEventListener('scroll', () => { due ||= requestAnimationFrame(() => { due = 0; where(); }); }, { passive: true });
   addEventListener('touchstart', () => {}, { passive: true });                             // (without a listener Safari shows no press)
 
@@ -209,7 +219,7 @@ function live(finder) {
   if (shown.get('find')) { field.value = shown.get('find'); look(); }
   const asked = tiles.find((tile) => tile.id === story && !tile.hidden);
   if (asked && performance.getEntriesByType('navigation')[0]?.type === 'navigate') asked.scrollIntoView();
-  if (asked) tell(story); else { show('story'); where(); }
+  if (asked) tell(story); else where();
 }
 
 const CSS = `
@@ -217,7 +227,7 @@ const CSS = `
   --sans:"Helvetica Neue",Helvetica,Arial,system-ui,sans-serif; --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif }
 :root[data-theme=light] { --ground:#fff; --lift:#f1f4f4; --ink:#1a1a1f; --soft:#4d4d55; --faint:#6a6a74; --teal:#0f766e; color-scheme:light }
 * { box-sizing:border-box } [hidden], html:not(.js) .js-only { display:none !important }
-html { background:var(--ground); -webkit-text-size-adjust:100% } .wall :is(h2,.model,a,button) { scroll-margin-top:calc(var(--ss-top,0px) + 66px) }
+html { background:var(--ground); -webkit-text-size-adjust:100%; scroll-padding-top:calc(var(--ss-top,0px) + 66px) } html.js:has(.bar :focus) { scroll-padding-top:0 }
 body { margin:0; color:var(--ink); font:15px/1.5 var(--sans) }
 h1,h2,h3,h4,p,ul { margin:0; padding:0; font-weight:400 } b,i { font-weight:400; font-style:normal }
 a,button { color:inherit; text-decoration:none; -webkit-tap-highlight-color:transparent; touch-action:manipulation }
@@ -245,7 +255,7 @@ nav a[aria-current] { color:var(--ink) } nav i { display:none; color:var(--faint
 h1 { display:inline-block; margin-bottom:8px; color:var(--ink); font:min(34px,9.2vw)/1.1 var(--serif); letter-spacing:-.02em }
 h1 a { display:inline-block; margin:-7px 0; padding:7px 0; color:var(--teal) } .card > small { margin-left:7px; color:var(--faint); font-size:13px }
 .legend { display:flex; flex-wrap:wrap; gap:0 14px; margin-top:7px; color:var(--faint) } .answer:not(:empty) { font-size:16px } .card b { color:var(--ink) }
-.red { display:inline-block; width:16px; height:3px; margin:0 2px 3px 0; border-radius:2px; background:#d9392f }
+.red { display:inline-block; width:16px; margin:0 2px 3px 0; border-top:3px solid #d9392f } .cut { border-color:var(--ink) }
 .wall h2 { grid-row:span 3; display:grid; place-content:center; padding:0 6px 62px; font:23px/1.1 var(--serif); letter-spacing:-.01em; text-align:center; text-wrap:balance; outline-offset:-6px }
 .wall h2 small { margin-top:5px; color:var(--faint); font:13px/1 var(--sans); letter-spacing:0 }
 .model { grid-row:span 3; display:grid; grid-template:subgrid/100%; min-width:0; text-align:center }
@@ -255,9 +265,9 @@ h1 a { display:inline-block; margin:-7px 0; padding:7px 0; color:var(--teal) } .
 .model p a { flex:none; display:flex; justify-content:center; min-width:30px; height:44px; padding:3px 3px 0; font-size:13.5px; line-height:17px }
 /* the symbol of the surface that it is, and of one that it is made of */
 .model p a, .has a, .card .own { color:var(--teal); font-weight:500; letter-spacing:.03em } .model p .of, .has .covers a, .card .of { color:var(--faint); font-weight:400 }
-.model p .long { font-size:11px; letter-spacing:0 }
+.model p .long { flex:0 1 auto; font-size:11px; letter-spacing:0; overflow-wrap:anywhere }
 /* Right of the symbols stands the arrow in a room of its own, and left of them as much (or what there is), so that the symbols are in the middle. */
-.tell { flex:0 1 40px; min-width:28px; display:flex; justify-content:center; height:52px; margin-top:-8px; padding-top:11px; color:var(--faint) } .js .model p::before { content:""; flex:0 99 40px }
+.tell { flex:0 1 40px; min-width:28px; display:flex; justify-content:center; height:44px; padding-top:3px; color:var(--faint) } .js .model p::before { content:""; flex:0 99 40px }
 .tell::after { content:""; width:6px; height:6px; margin-top:4px; border:solid; border-width:0 1.4px 1.4px 0; transform:rotate(45deg) } .open .tell::after { margin-top:7px; transform:rotate(225deg) }
 /* in a search: why a model was found */
 .model:has([data-why]) { padding-bottom:14px } [data-why]::after { content:attr(data-why); position:absolute; inset:23px 0 auto; overflow:hidden; color:var(--soft); font-size:12.5px; line-height:17px; white-space:nowrap; text-overflow:ellipsis; pointer-events:none }
@@ -267,7 +277,7 @@ h1 a { display:inline-block; margin:-7px 0; padding:7px 0; color:var(--teal) } .
   margin:0 -10px 18px; padding:26px 64px 26px 32px; background:var(--lift) } .story:focus { outline:none; border-radius:0 }
 .see { grid-area:1/1; color:var(--teal); text-align:center } .see img { display:block; width:100%; height:auto }
 .see span { display:flex; align-items:center; justify-content:center; gap:7px; height:44px } .see svg { width:14px; height:14px }
-.tale { grid-area:1/2 } .story h3 { font:29px/1.15 var(--serif); letter-spacing:-.015em } .who, .text i { color:var(--faint) } .who { margin-top:10px } .text b { white-space:nowrap }
+.tale { grid-area:1/2 } .story h3 { font:29px/1.15 var(--serif); letter-spacing:-.015em; overflow-wrap:break-word } .who, .text i { color:var(--faint) } .who { margin-top:10px } .text b { white-space:nowrap }
 .text { margin-top:10px; max-width:62ch; font-size:16.5px; line-height:1.55; text-wrap:pretty } .story h4, .story small { color:var(--faint); font-size:14px }
 .has { display:grid; grid-template-columns:auto 1fr; align-content:start; align-items:baseline } .is + h4, .covers { grid-column:1/-1 }
 .is, .covers { display:flex; flex-wrap:wrap; margin-left:-8px } .is { margin-left:8px } .has h4:first-child, .is { margin-top:-12px }
@@ -275,7 +285,8 @@ h1 a { display:inline-block; margin:-7px 0; padding:7px 0; color:var(--teal) } .
 .has b { font-size:16px; font-weight:inherit; line-height:20px } .has small { font-size:12px; line-height:15px; letter-spacing:0 }
 .read ul { list-style:none } .read a { display:flex; align-items:center; min-height:44px; padding:5px 0; font-size:14px; line-height:1.4 }
 .read a, .shut { color:var(--soft) } .shut { top:12px; right:12px }
-.still :is(a,button):not(.ask) { pointer-events:none }
+/* (a press beside an open panel closes it, and does not go through to what lies there) */
+body:has(.panel:popover-open) .wall :is(a,button):not(.ask) { pointer-events:none }
 /* the answer to a hover and to a press */
 @media (hover:hover) {
   .bar a:hover, .bar button:hover, .model p :hover, .shut:hover, .read a:hover { color:var(--ink) }
@@ -301,7 +312,7 @@ a:active, button:active { opacity:.6 } .go:active { opacity:1 } .go:active img {
   .see img { display:none } .see span { justify-content:start }
 }
 @media (max-width:359px) { .mark { display:none !important } }
-@media print { :root { --ink:#1a1a1f } .model { break-inside:avoid } }
+@media print { :root { --ground:#fff; --lift:#f1f4f4; --ink:#1a1a1f; --soft:#4d4d55; --faint:#6a6a74; --teal:#0f766e } .model { break-inside:avoid } }
 `;
 
 const icon = (path, box = '0 0 18 18') => `<svg viewBox="${box}" aria-hidden="true">${path}</svg>`, CROSS = icon('<path d="M4 4l10 10M14 4L4 14"/>');
@@ -309,15 +320,15 @@ const ORBITS = [0, 60, -60].map((turn) => `<ellipse rx="15" ry="6" transform="ro
 const LEGEND = [['1', 'sphere'], ['•', 'plane'], ['o', 'handle'], ['×', 'cross-cap'], ['∗', 'rim'], ['∞', 'cusp'], ['f', 'funnel'], ['2 3 4', 'cone points'], ['∗2 ∗∞', 'corners']];
 /** A name on its tile: a word with a hyphen stays whole, and only the longest words may part, before their second half. */
 const label = (name) => esc(name).replace(/\p{L}{16,}/gu, (w) => w.replace(/(?=(octa|dodeca)hedron)/, '&shy;')).replace(/\S+[-–]\S+/g, '<i>$&</i>');
-/** One model. It shows the first two of the surfaces that it is, else of those whose copies make it up; its story has them all. */
+/** One model. It shows the first two of the surfaces that it is, else of those whose copies make it up, or one where two are too long; its story has them all. */
 function tile({ id, name, is, covers }) {
-  const signs = (is.length ? is : covers).slice(0, 2), kind = ({ sign }) => (is.length ? (sign.length > 9 ? ' class="long"' : '') : ' class="of"');
+  const list = is.length ? is : covers, signs = list.slice(0, list[0].sign.length + (list[1]?.sign.length ?? 0) > 12 ? 1 : 2), kind = ({ sign }) => (is.length ? (sign.length > 9 ? ' class="long"' : '') : ' class="of"');
   return `<div class="model" id="${esc(id)}">
 <a class="go" href="${esc(signs[0].href)}"><img src="img/dark/${esc(id)}.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>${label(name)}</span></a>
 <p>${signs.map((s) => `<a${kind(s)} href="${esc(s.href)}" aria-label="${esc(`${s.sign}: ${name}`)}">${esc(s.sign)}</a>`).join('')}<button class="tell js-only" type="button" aria-expanded="false" aria-label="The story of ${esc(name)}"></button></p></div>`;
 }
 
-/** The page. parts: [{ id, name }], in the order of the wall. drawings: [{ id, name, part, when, people, text, sources, is, covers }]. */
+/** The page. parts: [{ id, name }], in the order of the wall. drawings: [{ id, name, what, part, when, people, text, sources, is, covers }]. */
 export function html({ parts, drawings }) {
   const of = (part) => drawings.filter((d) => d.part === part.id);
   const about = `${drawings.length} famous models of surfaces, from the torus to the Gömböc. Each opens in Orbiflow, in 3D.`;
@@ -349,8 +360,8 @@ export function html({ parts, drawings }) {
 <main class="wall">
 <div class="card"><h1>Surfaces <a href="${APP}"><em>in Orbiflow</em></a></h1><small>${drawings.length}</small>
 <div class="intro"><p>Press a picture to open it in 3D<span class="js-only">, the arrow to read its story</span>. <button class="ask" type="button" popovertarget="symbols">What the symbols mean</button></p>
-<div class="panel" id="symbols" popover><p>A symbol says which surface it is. A grey one says what it is made of: a cube is 24 copies of <span class="of">432</span>.</p>
-<p class="legend">${LEGEND.map(([sign, word]) => `<span><b>${sign}</b> ${word}</span>`).join(' ')} <span><b class="red"></b> a rim, or a self-intersection</span></p></div></div>
+<div class="panel" id="symbols" popover><p>A <span class="own">teal</span> symbol says which surface a model is, a grey one what it is made of: a cube is 24 copies of <span class="of">432</span>.</p>
+<p class="legend">${LEGEND.map(([sign, word]) => `<span><b>${sign}</b> ${word}</span>`).join(' ')} <span><b class="red"></b> a rim, or a self-intersection</span> <span><b class="red cut"></b> an end, cut off</span></p></div></div>
 <p class="answer" role="status"></p></div>
 ${parts.map((p) => `<h2 id="${esc(p.id)}" tabindex="-1">${esc(p.name)} <small>${of(p).length}</small></h2>\n${of(p).map(tile).join('\n')}`).join('\n')}
 <section class="story" id="story" tabindex="-1" aria-labelledby="story-name" hidden>
