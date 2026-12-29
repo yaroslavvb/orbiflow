@@ -57,7 +57,7 @@ const painted = (piece, pixel) =>
 
 await probe(async (open) => {
   const page = await open('#k=*642&paused=1');
-  const show = (patch) => (mini.change(patch), draw(3).views[0]);
+  const show = (patch) => (mini.change(patch), draw(3).pose);
   const off = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
   const from = ([x, y], r, angle) => [x + r * Math.cos(angle), y + r * Math.sin(angle)];
   // Stand so many units up the first cusp of a surface, with the cusp at the bottom of the view.
@@ -134,7 +134,7 @@ await probe(async (open) => {
     { sig: '23i', up: 4 },
     { sig: 'iiii', up: 4 },
     { sig: 'oii', chart: 'band', up: 4 },
-    { sig: '*23i', chart: 'uhp', up: 4 },
+    { sig: '*23i', chart: 'log', up: 4 },
     { sig: '2*i' },
     { sig: 'ix', chart: 'ring' },
   ])
@@ -176,7 +176,7 @@ await probe(async (open) => {
   };
   for (const view of [
     ...after,
-    { sig: '*642', chart: 'klein' },
+    { sig: '*642', chart: 'log' },
     { sig: '2223' },
     { sig: 'iiii' },
     { sig: 'oo' },
@@ -185,7 +185,7 @@ await probe(async (open) => {
     { sig: '442' },
     { sig: '22x', chart: 'riemann' },
     { sig: '33' },
-    { sig: '*532', chart: 'lee' },
+    { sig: '*532', chart: 'mercator' },
     { sig: '23i', up: 4 },
     { sig: '*22i' },
     { sig: 'ii', chart: 'ring' },
@@ -214,14 +214,16 @@ await probe(async (open) => {
   for (const sig of ['*642', '*237', '3333', '442', '*532', '22i', '*5.'])
     for (const { id: print } of prints) {
       // The jets need a while before they reach the marks.
-      const show = (patch) => (mini.change(patch), draw(patch.print === 'jets' ? 240 : 3).views[0]);
+      const show = (patch) => (mini.change(patch), draw(patch.print === 'jets' ? 240 : 3).pose);
       const { matrix, center, radius } = await phone.evaluate(show, { sig, print });
       const { G, marks } = surface(sig);
-      const { fromModel, edge } = load('#k=' + sig).chart;
+      const { id, fromModel, edge } = load('#k=' + sig).chart;
       const back = G.inverse(matrix);
       const spots = marks.points
-        .map(({ at }) => fromModel(apply(back, at)))
-        .filter((z) => z && edge(z) > 0.3 && Math.hypot(...z) * radius < 200)
+        .map(({ at }) => apply(back, at))
+        .filter((p) => id !== 'globe' || p[2] > 0) // the half that faces us
+        .map((p) => fromModel(p))
+        .filter((z) => edge(z) > 0.3 && Math.hypot(...z) * radius < 200)
         .map(([x, y]) => [center[0] + radius * x, center[1] - radius * y]);
       assert.ok(spots.length > 0, sig);
       for (const spot of spots) {

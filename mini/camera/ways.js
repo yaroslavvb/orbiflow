@@ -3,6 +3,7 @@
 import { PERIOD } from '../clock.js';
 import { apply, azimuth, bearingOf, degrees, mul, placeOf } from '../math.js';
 
+const centersOf = ({ places }) => places.filter((p) => p.order < Infinity);
 // The nearest of some, or the first of those that are equally near.
 const nearest = (list, far) => list.reduce((a, b) => (far(b) < far(a) - 1e-6 ? b : a), list[0]);
 
@@ -40,9 +41,17 @@ export function waysOf({ G }, { matrix }, place) {
 
 // The dial is about the center that is nearest to the middle. While Play goes on it stays with the one where the
 // view was sent, or that the path is about, or with the highest.
-export function centerOf({ scene: { G, places }, place, path, playing }, { matrix }) {
-  const all = places.filter((p) => p.order < Infinity);
-  const chosen = [place, path.place].find((p) => all.includes(p));
-  if (playing) return chosen ?? nearest(all, (p) => -p.order);
-  return nearest(all, ({ copies }) => Math.min(...copies().map((p) => G.dist(placeOf(matrix), p))));
+export function dialOf({ scene, place, path, playing }, pose) {
+  const all = centersOf(scene);
+  const chosen = playing && [place, path.place].find((p) => all.includes(p));
+  const eye = placeOf(pose.matrix);
+  const far = ({ copies }) => Math.min(...copies().map((p) => scene.G.dist(eye, p)));
+  const center = chosen || nearest(all, playing ? (p) => -p.order : far);
+  return center ? waysOf(scene, pose, center) : [];
+}
+// A link tells a way by its angle alone. It is that of any center, and the view stands on its line.
+export function wayAt({ scene, path: { bearing } }, pose) {
+  const centers = bearing == null ? [] : centersOf(scene);
+  const all = centers.flatMap((place) => waysOf(scene, pose, place));
+  return all.find(({ angle, aside }) => angle === bearing && aside < 1e-3);
 }

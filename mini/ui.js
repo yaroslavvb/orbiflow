@@ -5,7 +5,7 @@ import './ui/toolbar.css';
 import { bags, tabs } from './catalog.js';
 import { openSizes } from './time-color.js';
 import { book } from './ui/book.js';
-import { chartMenu, placeList, playCard, printMenu, viewCard } from './ui/cards.js';
+import { chartMenu, placeList, playCard, printMenu } from './ui/cards.js';
 import { el, refresh } from './ui/elements.js';
 import { icon } from './ui/icons.js';
 import { hold, panels } from './ui/panels.js';
@@ -21,7 +21,7 @@ export function ui(viewer, recount) {
   function error(text) {
     notice.textContent = text;
   }
-  const { sheet, show, dismiss, menu, behind } = panels(viewer, () => error(''));
+  const { sheet, dismiss, menu, behind } = panels(viewer, () => error(''));
   // A choice shuts its sheet unless it fails.
   function choose(patch, then = dismiss) {
     try {
@@ -44,7 +44,7 @@ export function ui(viewer, recount) {
     onfocus: address,
     onclick: address,
   });
-  const lines = 'Source lines including dependencies, rounded to the nearest thousand';
+  const lines = 'Source lines, rounded to the nearest thousand';
   const title = el('h1', 'Orbiflow Mini', el('small.muted', { title: lines }, ' · __SOURCE_SIZE__'), fullApp);
 
   const cost = el(
@@ -54,7 +54,6 @@ export function ui(viewer, recount) {
   );
   const bookKey = el('button#book', icon('book'), {
     label: 'Famous orbifolds · Hold for the whole catalog',
-    ariaHasPopup: 'dialog',
     onclick: ({ detail }) => catalog.open(tabs[0], !detail),
   });
   const { form, settle } = symbolForm(viewer, { dismiss, error }, cost, bookKey);
@@ -76,12 +75,10 @@ export function ui(viewer, recount) {
     onclick: () => pictureOnly(true),
   });
   const layers = menu('layers', icon('layers'), 'Layers', () => [printMenu(viewer, choose)]);
-  const perspectives = () => [chartMenu(viewer, choose, () => show(settings))];
-  const view = menu('view', () => icon(state.chart.id), 'View', perspectives, {
-    title: 'View · Hold for settings',
-  });
+  const charts = () => [chartMenu(viewer, choose)];
+  const view = menu('view', () => icon(state.chart.id), 'View', charts);
   const time = menu('tc', icon('time'), 'Time + Color', (close) => [timeColorSheet(viewer, close)], {
-    hidden: () => !state.print.animated || !openSizes(state.scene.group.basis).length,
+    hidden: () => !state.print.animated || !openSizes(state.scene).length,
   });
 
   // What a key keeps behind it.
@@ -94,11 +91,10 @@ export function ui(viewer, recount) {
     viewer.follow(dir);
     if (!state.playing) change({ playing: true });
   }
-  behind(play, 'Pace and direction', (close) => [close, ...playCard({ ...viewer, go })]);
+  behind(play, 'Pace and direction', (close) => [close, playCard({ ...viewer, go })]);
   const visit = (placeId) => choose({ placeId }, recenter);
   const some = () => state.scene.places.length;
   behind(centre, 'Centre', () => [placeList(viewer, visit)], some);
-  const settings = behind(view, 'View settings', (close) => [close, viewCard(viewer)]);
 
   const toolbar = el(
     'header#toolbar',
@@ -143,11 +139,10 @@ export function ui(viewer, recount) {
     }
     if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
     // A letter may be part of a symbol, and Space presses the button that has the focus.
-    const focus = event.target.closest?.('button, input');
-    if (focus?.id === 'symbol') return;
+    if (event.target.id === 'symbol') return;
     if (event.code === 'KeyG') flip('marks');
     if (event.code === 'KeyR') reset();
-    if (event.code === 'Space' && !focus) {
+    if (event.code === 'Space' && !event.target.closest('button')) {
       event.preventDefault();
       flip('paused');
     }
@@ -157,7 +152,7 @@ export function ui(viewer, recount) {
     refresh(document.body);
     error(text);
   }
-  // An open card shows where the hand has taken the view. Play turns no more than its own dial.
-  const moved = (playing) => refresh(playing ? sheet.querySelector('#direction') : sheet);
+  // The dial of an open card turns with the view.
+  const moved = () => refresh(sheet.querySelector('#direction'));
   return { sync, report, solving, moved, fit };
 }

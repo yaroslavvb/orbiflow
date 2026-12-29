@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { camera } from '../camera.js';
+import { charts } from '../charts.js';
 import { compute } from '../compute.js';
 import { homeOf } from '../fold.js';
 import { input } from '../input.js';
@@ -26,9 +27,13 @@ export const screens = [
   { width: 448, height: 875 },
 ];
 export const example = { H: '*642', E: 'o', S: '*532', strip: '22i', rosette: '5.' };
-// The equal-area disc is for balls without a symmetry to the opposite point.
-export const sampleFor = ({ kind, opposite }) => (opposite === false ? '332' : example[kind]);
+export const sampleFor = ({ kind }) => example[kind];
 export const load = (hash) => update({}, decode(hash));
+// The charts as a surface shapes them. On a tube the log-radial disc reaches farther than on most.
+export const shaped = charts.map(({ on, ...chart }) => {
+  const { scene, tc } = load('#k=' + (chart.id === 'log' ? 'ff' : sampleFor(chart)));
+  return { ...chart, ...on?.(scene, tc) };
+});
 
 // A rosette has the group and the cell of a ball that has a second pole.
 export const ballOf = (sig) => sig.replace(/^(\*?)(\d*)\.$/, (_, star, n) => star + n + n || '1');
@@ -116,6 +121,13 @@ export function stand(state, { width, height } = screens[0], { hz = 60, aim = ()
     getBoundingClientRect: () => ({ left: 10, top: 20 }),
   });
   const eye = camera(canvas, state, () => {});
+  // Count how many radians counterclockwise the hand turns the view.
+  const { turn } = eye;
+  let turned = 0;
+  eye.turn = (point, angle) => {
+    turned -= angle;
+    turn(point, angle);
+  };
   const hand = input(canvas, state, eye, { reset() {}, aim });
   eye.reset();
   let now = 100;
@@ -152,7 +164,7 @@ export function stand(state, { width, height } = screens[0], { hz = 60, aim = ()
     }
     return shots;
   }
-  return { eye, hand, step, send, play };
+  return { eye, hand, step, send, play, turned: () => turned };
 }
 // Fingers as `play` takes them. Each is a function from ms to a place, [x, y] from the middle
 // of the canvas, and lifts after so many ms. An iPad tells 120 places a second, on half pixels
@@ -234,8 +246,11 @@ export function record(id, now, hz = 60) {
     cpuMs: 4,
     work: { ms: 9, done: now + 9 },
     step: 8,
-    exposure: { pixels: 8 },
-    view: { sig: '*642', kind: 'H', print: 'jets', chart: 'disc', zoom: 1, hash: 'k=*642&print=jets' },
+    blur: 8,
+    view: {
+      ...{ sig: '*642', kind: 'H', print: 'jets', chart: 'disc', zoom: 1, hash: 'k=*642&print=jets' },
+      ...{ paused: false, playing: false },
+    },
   };
 }
 

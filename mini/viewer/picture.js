@@ -1,8 +1,9 @@
 // The record of one picture. It goes from hand to hand, and each adds its part:
 //   viewer.js    id, now, beat, delta, time and action, its moment and what moved, and the
 //                zoom and hash that end up in its view
-//   camera.js    views, smear, scale and size, for the shader, step, how many pixels it
-//                went, and exposure, with the length of its blur in pixels
+//   camera.js    pose, where the view was in the middle of the exposure, with the center and the
+//                radius of its lens on the screen, smear, scale and size, for the shader, step,
+//                how many pixels it went, and blur, over how many it is spread
 //   here         uniforms, what the shader reads of the state, view, and whether it is
 //                active, with something that moves
 //   render.js    gpu, its sizes, fineness, beside that of the screen, solved, how far a solve is,
@@ -11,13 +12,13 @@
 //                last refresh at which it still ran
 //   main.js      cpuMs, and watched, whether the screen has a word too
 //   skips.js     taken, when the browser had it, ms and ticks, how long the one before
-//                stood, lost, cause, idle, begun, skips, unseen and fps
+//                stood, lost, cause, idle, begun, skips and fps
 import { PERIOD } from '../clock.js';
 
 export function pictureOf(state, shot, { hash, zoom, ...tick }) {
   const { print, scene, marks, chart, paused, playing } = state;
-  // How far the clock of the pattern goes while the shutter is open, in periods.
-  const open = (tick.delta * state.shutter) / (100 * PERIOD);
+  // How far the clock of the pattern goes in an exposure, in periods.
+  const open = tick.delta / PERIOD;
   return {
     ...tick,
     ...shot,

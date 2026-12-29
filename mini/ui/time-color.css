@@ -70,9 +70,6 @@
 #tc-sheet [aria-checked='true'] {
   font-weight: 650;
 }
-[data-act='set'] {
-  gap: 2px;
-}
 [data-why] {
   opacity: 0.45;
 }

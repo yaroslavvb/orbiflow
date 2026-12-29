@@ -273,7 +273,7 @@ function readFor(res, q) {
       try { m = JSON.parse(buf.slice(0, i)); } catch { m = {}; }
       buf = buf.slice(i + 1);
       if (m.t === 'start') { told = true; tell({ t: 'displays', displays: list.map((o) => ({ ...o, of: +(o.id === d.id), watching: o.id === d.id, refreshMs: 1000 / (o.hz || 60) })) }); }
-      if (m.t === 'beat' && told) tell({ t: 'beat', by: 'picture', display: d.id, nowMs: m.nowMs, of: +m.ready, watching: m.ready });
+      if (m.t === 'beat' && told) tell({ t: 'beat', by: 'picture', display: d.id, nowMs: m.nowMs, of: +m.ready, watching: m.ready, flow: m.flow });
       if (m.t === 'held') { reader.held += m.n; tell({ t: 'skip', by: 'picture', how: 'held', display: d.id, atMs: m.atMs, n: m.n, seen: 1, of: 1 }); }
     }
   });

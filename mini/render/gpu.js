@@ -40,7 +40,6 @@ export function gpu(canvas, programs = {}) {
     old?.release();
     const texture = gl.createTexture();
     const buffer = gl.createFramebuffer();
-    if (!texture) throw Error('GPU allocation failed for Texture');
     const sampler = format === 'RGBA32F' ? gl.NEAREST : gl.LINEAR;
     gl.bindTexture(T, texture);
     gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, sampler);

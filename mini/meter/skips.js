@@ -92,25 +92,23 @@ function motion() {
 
 // The numbers of the status line, from what each picture lost.
 function ledger() {
-  let gaps, skips, unseen, room, opened;
+  let gaps, skips, room, opened;
   function clear() {
     gaps = [];
     skips = 0;
-    unseen = 0; // those that only the screen could tell
     room = 0; // what the newest skip still takes before another begins
     opened = 0;
   }
   clear();
-  function enter({ now, beat }, { lost, cause, idle }) {
+  function enter({ now, beat }, { lost, idle }) {
     if (now - opened > 1000) room = 0;
     const begun = Math.max(0, Math.ceil(lost - room - 1e-6)); // skips
     if (begun) opened = now;
     skips += begun;
-    if (cause === 'screen') unseen += begun;
     room += begun - lost;
     gaps = [...gaps, { now, lost }].filter((gap) => gap.lost && now - gap.now < 1000);
     const left = beat.drawHz - total(gaps.map((gap) => gap.lost));
-    return { begun, skips, unseen, fps: idle ? null : Math.max(0, Math.floor(left + 0.02)) };
+    return { begun, skips, fps: idle ? null : Math.max(0, Math.floor(left + 0.02)) };
   }
   return { enter, clear };
 }

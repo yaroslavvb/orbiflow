@@ -27,13 +27,9 @@ function sample({ uv, points, tall, hz }) {
   };
   const {
     gpu: { dyeRes: w },
-    views: [
-      {
-        center: [cx, cy],
-        radius,
-      },
-    ],
+    pose: { center, radius },
   } = draw(hz / 6);
+  const [cx, cy] = center;
   delete gl.drawArrays;
   gl.bindTexture(gl.TEXTURE_2D, kept);
   // Two pages of so many texels in a row, and two rows. A texel is a square.

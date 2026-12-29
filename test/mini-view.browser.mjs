@@ -10,7 +10,7 @@ import { surface } from '../mini/surface.js';
 import { probe } from './mini-probe.mjs';
 
 await probe(async (open) => {
-  const page = await open('#k=*iii&chart=uhp&print=jets', { device: 'pixel-10', running: true });
+  const page = await open('#k=*iii&chart=log&print=jets', { device: 'pixel-10', running: true });
   page.setDefaultTimeout(10000);
   const { width, height } = page.viewportSize(),
     middle = [width / 2, height / 2];
@@ -107,8 +107,8 @@ await probe(async (open) => {
   await page.click('#pause');
   await page.keyboard.press('g');
   await page.click('#centre', { button: 'right' });
-  assert.equal(await page.locator('.place').count(), 3);
-  await page.locator('.place').first().click();
+  assert.equal(await page.locator('.options button').count(), 3);
+  await page.locator('.options button').first().click();
   await page.click('#play', { delay: 620 });
   // Setting the pace starts nothing. A motion starts as it is chosen, in one press, also the
   // one that is lit. The key then puts the card away, and Play goes on.
@@ -133,7 +133,7 @@ await probe(async (open) => {
   assert.equal(await plays(), false);
   await page.click('#play', { delay: 620 });
   await page.click('#direction', { position: { x: 100, y: 56 } });
-  assert.ok((await plays()) && /dir=0&/.test(await page.evaluate(() => mini.link())));
+  assert.ok((await plays()) && /dir=\d+&/.test(await page.evaluate(() => mini.link())));
   await page.click(way);
   await page.keyboard.press('Escape');
   await page.click('#play');
@@ -141,11 +141,11 @@ await probe(async (open) => {
   await page.click('#play', { delay: 620 });
   await page.click('#play');
   assert.ok((await page.isHidden('#sheet')) && (await plays()));
-  await page.waitForFunction(() => mini.frame().exposure.pixels > 1);
+  await page.waitForFunction(() => mini.frame().blur > 1);
   const frame = await page.evaluate(() => mini.frame());
   assert.ok(frame.view.paused && frame.view.playing);
   assert.equal(frame.uniforms.show, 1);
-  assert.ok(frame.exposure.pixels >= frame.step && frame.exposure.pixels <= 2 * frame.step + 1e-9);
+  assert.ok(frame.blur >= frame.step && frame.blur <= 2 * frame.step + 1e-9);
   // The address follows a choice, and then waits for the view to come to rest.
   await page.waitForFunction(() => location.hash.includes('play=1'));
   const address = page.url();
@@ -153,8 +153,6 @@ await probe(async (open) => {
   await page.waitForFunction((id) => mini.frame().id > id + 30, id);
   assert.equal(page.url(), address);
   assert.match(await page.innerText('#meter'), /^\d+ fps\* · \d+ skips?$/);
-  await page.hover('#meter');
-  assert.match(await page.getAttribute('#meter', 'title'), /ms into a frame and has a blur of \d+\.\d px/);
   // A click on the line begins its count and an episode anew.
   const skips = (most) => +document.querySelector('#meter').textContent.match(/(\d+) skip/)[1] <= most;
   const counted = +(await page.innerText('#meter')).match(/(\d+) skip/)[1];
@@ -164,12 +162,16 @@ await probe(async (open) => {
   await page.click('#play');
   await page.mouse.move(...middle);
   await page.mouse.wheel(0, -120);
-  await page.waitForFunction(() => mini.frame().view.zoom > 1 && !mini.frame().exposure.pixels);
-  await page.click('#view', { button: 'right' });
-  await page.click('#view-card [data-view="log"]');
-  assert.equal(await page.inputValue('#reach'), '2');
-  await page.locator('#reach').press('ArrowRight');
-  assert.match(await page.evaluate(() => mini.link()), /reach=2\.0/);
+  await page.waitForFunction(() => mini.frame().view.zoom > 1 && !mini.frame().blur);
+  await page.click('#play', { button: 'right' });
+  for (const [pace, said] of [
+    ['0.33', /&rate=0\.33&/],
+    ['1', /^(?!.*rate=)/],
+  ]) {
+    await page.click(`[data-rate="${pace}"]`);
+    assert.match(await page.evaluate(() => mini.link()), said);
+    assert.equal(await page.locator('[data-rate][aria-pressed=true]').getAttribute('data-rate'), pace);
+  }
   await page.keyboard.press('Escape');
   await page.click('#view');
   await page.click('[data-chart="band"]');
@@ -178,40 +180,39 @@ await probe(async (open) => {
     await page.click('[data-print="' + print + '"]');
     await page.waitForFunction((id) => mini.frame().view.print === id, print);
     const drawn = await page.evaluate(() => {
-      const { views, gpu } = mini.frame();
+      const { gpu } = mini.frame();
       const gl = document.querySelector('canvas').getContext('webgl2');
       return [
-        views.length === 1,
         gpu.renderW === gl.drawingBufferWidth,
         gpu.renderH === gl.drawingBufferHeight,
         gpu.dyeRes > 0 && gpu.simRes > 0,
       ];
     });
-    assert.deepEqual(drawn, [true, true, true, print === 'jets']);
+    assert.deepEqual(drawn, [true, true, print === 'jets']);
   }
   await page.click('#tc');
   // A mirror can translate the clock by half a turn, never a third.
   await page.click('#tc-tab-time');
-  await page.click('[data-act=size][data-val="3"]');
+  await page.click('[data-act=resize][data-val="3"]');
   const saved = await page.evaluate(() => mini.link());
-  await page.click('[data-act=entry][data-gen="0"][data-val="1"]');
+  await page.click('[data-act=put][data-gen="0"][data-val="1"]');
   assert.match(await page.innerText('#tc-note'), /No solution/);
   assert.equal(await page.evaluate(() => mini.link()), saved);
-  await page.click('[data-act=size][data-val="2"]');
-  await page.click('[data-act=entry][data-gen="2"][data-val="1"]');
+  await page.click('[data-act=resize][data-val="2"]');
+  await page.click('[data-act=put][data-gen="2"][data-val="1"]');
   assert.match(await page.evaluate(() => mini.link()), /t2.0.0.1/);
   await page.click('#tc-tab-color');
-  await page.click('[data-act=size][data-val="4"]');
-  await page.click('[data-act=entry][data-gen="0"][data-val="2"]');
+  await page.click('[data-act=resize][data-val="4"]');
+  await page.click('[data-act=put][data-gen="0"][data-val="2"]');
   assert.match(await page.evaluate(() => mini.link()), /c4\.2.*_t2.0.0.1/);
   // The address follows once nothing has changed for a moment.
   await page.waitForFunction(() => location.hash === mini.link());
   await page.reload();
   await page.waitForFunction(() => window.mini?.frame()?.id > 8);
   assert.match(await page.evaluate(() => mini.link()), /c4\.2.*_t2.0.0.1/);
-  await page.evaluate(() => mini.change({ sig: '*2223', tc: 'g1_c2.0.1.1_t2.1.1.0' }));
+  await page.evaluate(() => mini.change({ sig: '*2223', tc: 'c2.1.0.1.0_t2.0.1.0.1' }));
   await page.click('#tc');
-  assert.equal(await page.locator('[data-act=entry][aria-checked=true]').count(), 3);
+  assert.equal(await page.locator('[data-act=put][aria-checked=true]').count(), 4);
   await page.keyboard.press('Escape');
   assert.equal(await page.innerText('#notice'), '');
   // The generators are thin out to the rim. With them only a few pixels differ.
@@ -262,7 +263,7 @@ await probe(async (open) => {
       const green = (v) => (v >> 8) & 255;
       const [still, turned] = shots;
       // Not at the rim, where a cell is smaller than a pixel.
-      const { center, radius } = mini.frame().views[0];
+      const { center, radius } = mini.frame().pose;
       const inside = (i) =>
         Math.hypot(((i % w) + 0.5) / (w / innerWidth) - center[0], i / w / (h / innerHeight) - center[1]) <
         0.97 * radius;
@@ -316,10 +317,10 @@ await probe(async (open) => {
   const { width: across, height: down } = desk.viewportSize();
   const left = await desk.evaluate(() => document.querySelector('#dock').getBoundingClientRect().left);
   const center = [left / 2, down / 2];
-  // A disc stands beside the toolbar. Alone it has the window, and so has the half-plane.
+  // A disc stands beside the toolbar. Alone it has the window, and so has the band.
   const stands = (at) =>
     desk.waitForFunction(
-      (at) => mini.frame().views[0].center.every((x, i) => Math.abs(x - at[i]) < 0.01),
+      (at) => mini.frame().pose.center.every((x, i) => Math.abs(x - at[i]) < 0.01),
       at,
     );
   const middleOfAll = [across / 2, down / 2];
@@ -328,7 +329,7 @@ await probe(async (open) => {
   await stands(middleOfAll);
   await desk.keyboard.press('Escape');
   await stands(center);
-  await desk.evaluate(() => mini.change({ chart: 'uhp' }));
+  await desk.evaluate(() => mini.change({ chart: 'band' }));
   await stands(middleOfAll);
   await desk.evaluate(() => mini.change({ chart: 'disc' }));
   await stands(center);
@@ -371,42 +372,19 @@ await probe(async (open) => {
   await desk.keyboard.press('ArrowRight');
   assert.equal(await desk.locator('#tc-tab-time[aria-selected=true]:focus').count(), 1);
   await desk.keyboard.press('Escape');
-  // An open card goes along with the wheel, and with R.
-  await desk.click('#view', { button: 'right' });
-  const card = async () => [
-    await desk.innerText('#view-card .line:has(#zoom) output'),
-    await desk.getAttribute('#turn', 'aria-valuenow'),
-  ];
-  assert.deepEqual(await card(), ['1', '0']);
-  await desk.mouse.move(...center);
-  await desk.mouse.wheel(0, -120);
-  await has(() => document.querySelector('#zoom').valueAsNumber > 0.19);
-  await desk.keyboard.down('Shift');
-  await desk.mouse.wheel(0, 100);
-  await desk.keyboard.up('Shift');
-  // As in the full app fingers that go up turn the picture against the clock.
-  await has(() => +document.querySelector('#turn').ariaValueNow % 180 > 10);
-  assert.ok(+(await card())[1] < 180);
-  await desk.waitForTimeout(500);
-  const [zoomed] = await card();
-  assert.ok(+zoomed > 1.1 && Math.abs(zoomed - (await view()).zoom) < 0.06);
-  await desk.keyboard.press('r');
-  await has(() => document.querySelector('#turn').ariaValueNow === '0');
-  assert.deepEqual(await card(), ['1', '0']);
-  // It stays while a hand drags the picture, and a tap there puts it away.
+  // An open card stays while a hand drags the picture, and a tap there puts it away.
+  await desk.click('#play', { button: 'right' });
   await desk.mouse.move(...center);
   await desk.mouse.down();
   await desk.mouse.move(center[0] + 60, center[1], { steps: 4 });
   await desk.mouse.up();
-  assert.ok(await desk.isVisible('#view-card'));
+  assert.ok(await desk.isVisible('#play-card'));
   await desk.mouse.click(...center);
   assert.ok(await desk.isHidden('#sheet'));
-  // The menu has the first three charts and the one in front, the card has them all.
-  await desk.evaluate(() => mini.change({ chart: 'klein' }));
   await desk.click('#view');
   assert.deepEqual(
     await desk.locator('[data-chart]').evaluateAll((keys) => keys.map((k) => k.dataset.chart)),
-    ['disc', 'log', 'band', 'klein'],
+    ['disc', 'log', 'band'],
   );
   // The arrows go from one to the next, and Escape back to the key.
   await desk.focus('[data-chart="disc"]');
@@ -436,10 +414,10 @@ await probe(async (open) => {
     await desk.mouse.move(1300, 800, { steps: 6 });
     await desk.mouse.up();
   }
-  await has(() => Math.hypot(...mini.frame().views[0].pan) > 3);
+  await has(() => Math.hypot(...mini.frame().pose.pan) > 3);
   await desk.evaluate(() => mini.change({ chart: 'globe' }));
   await desk.waitForTimeout(200);
-  assert.deepEqual(await desk.evaluate(() => mini.frame().views[0].center), center);
+  assert.deepEqual(await desk.evaluate(() => mini.frame().pose.center), center);
   console.log(
     'Mini viewer OK. Cusp dye, typed names, the book, paused camera, marks, wheel, charts, four prints, solver, keyboard and cards.',
   );

@@ -6,12 +6,12 @@
 import { PERIOD } from '../clock.js';
 import { identity } from '../copies.js';
 import { fold, homeOf } from '../fold.js';
-import { I3, ORIGIN, apply, compose, dot, matDiff, minus, mod, mul, near, placeOf, sum } from '../math.js';
-import { times, transpose } from '../math.js';
+import { I3, ORIGIN, apply, compose, dot, matDiff, minus, mod, mul, placeOf, sum, times } from '../math.js';
+import { transpose } from '../math.js';
 
 // How a moment on the path changes a view on this course, beyond the view itself.
 // Rounding stays as small as the change.
-const change = ({ path, scene: { G } }, course, seconds = 1e-3) =>
+const change = (G, path, course, seconds = 1e-3) =>
   compose(G.inverse(course), minus(path.motion(seconds), I3), course);
 const size = (M) => Math.hypot(...M);
 // Two ways to go are the same when they differ by less than this part of them. In a
@@ -24,23 +24,25 @@ const same = (a, b) => size(minus(a, b)) < tolerance * size(b);
 // a center at the distance d that is √cosh 2d, which is 2 one unit away. Further out the
 // picture would race and whirl.
 const limit = 2;
-const strayOf = (state, course) => size(change(state, course)) / size(change(state, I3));
+const strayOf = (G, path, course) => size(change(G, path, course)) / size(change(G, path, I3));
 
 // The motion along the path for some seconds, for a viewer on this course. Slow down
 // where every copy is far, as in a funnel. A bearing is fixed to the view.
-export function headingOf({ path, scene }, course) {
-  const state = { path, scene }; // as they are now, for the motion is asked for later too
+export function headingOf({ path, scene: { G } }, course) {
   if (path.bearing != null) course = I3;
-  const slow = Math.max(1, strayOf(state, course) / limit);
-  return (seconds) => sum(I3, change(state, course, seconds / slow));
+  const slow = Math.max(1, strayOf(G, path, course) / limit);
+  return (seconds) => sum(I3, change(G, path, course, seconds / slow));
 }
+
+// How far a path goes in a second. One that turns on the spot goes nowhere.
+export const speedOf = (G, path) => G.dist(ORIGIN, placeOf(path.motion(1)));
 
 // So many periods it takes at pace 1 until the next copy of a line is there. It is one, but where the clock of
 // that copy is late it is just as long, or a period more than that if it is less than a half. So a flower that
 // blooms in the middle hands over to one that blooms there too. Nothing is in step with a time that runs back.
 export function lapse({ scene, tc, path }, way) {
-  if (!path.frame || near(placeOf(path.motion(1)), ORIGIN)) return 1;
   const { G } = scene;
+  if (!path.frame || !speedOf(G, path)) return 1;
   const beside = G.slide(0.01, 1); // off the walls
   const start = homeOf(scene, mul(path.frame, beside));
   const lap = compose(start, G.inverse(beside), path.motion(way * PERIOD), beside);
@@ -85,13 +87,13 @@ function strandsOf(state) {
   const { path, scene } = state;
   if (strands.has(path)) return strands.get(path);
   const { G, reach } = scene;
-  const usual = change(state, I3);
-  const isOn = (strand, view) => same(change(state, mul(G.inverse(strand), view)), usual);
+  const usual = change(G, path, I3);
+  const isOn = (strand, view) => same(change(G, path, mul(G.inverse(strand), view)), usual);
   const start = homeOf(scene, path.frame);
   const list = [start];
   // A line goes from fence to fence at most before it leaves a cell. A turn on the spot
   // takes a period.
-  const speed = G.dist(ORIGIN, placeOf(path.motion(1)));
+  const speed = speedOf(G, path);
   const longest = speed ? (2 * (reach + fence)) / speed : PERIOD;
   for (const way of [1, -1]) {
     const step = path.motion((way * longest) / 200);
@@ -122,15 +124,15 @@ export function courseOf(state, { matrix, course }, most = limit) {
   const { G, walls } = scene;
   const tiles = [matrix];
   for (const tile of tiles) if (tiles.length < 40) tiles.push(...walls.map((w) => mul(w.inward, tile)));
-  const stray = strayOf(state, course);
+  const stray = strayOf(G, path, course);
   const lost = !(stray <= most);
-  const goal = times(lost ? 1 / stray : 1, change(state, course));
+  const goal = times(lost ? 1 / stray : 1, change(G, path, course));
   let best = { course, off: Infinity };
   for (const strand of strandsOf(state)) {
     const back = G.inverse(strand);
     for (const tile of tiles) {
       const other = mul(back, tile);
-      const off = size(minus(change(state, other), goal));
+      const off = size(minus(change(G, path, other), goal));
       if (off < 0.999 * best.off) best = { course: other, off };
     }
   }
