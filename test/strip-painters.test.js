@@ -34,6 +34,7 @@ import { scrollToPiece } from '../src/scroll-frame.js';
 import { pieceFrames } from '../src/print-canvas.js';
 import { kindsAt } from '../src/clocks-paint.js';
 import { foldAt, foldOf, foldPicture } from '../src/clocks-fold-gl.js';
+import * as MARKS from '../src/marks.js';
 import { mirrorInk4, mirrorPen, hypLineArrowPlacements, hypArrowSpec, hypBasePx, markArrowOpts, markRefScale, screenScaleAt } from '../src/marks.js';
 import { overlayClipOf } from '../src/tc-over.js';
 import { createDrawInk } from '../src/draw-ink.js';
@@ -264,9 +265,10 @@ test('the Clocks and the Scrolls: a pixel is folded into the copy that it lies i
   assert.ok(sum / on < 0.01 && far < 0.01 * on, `${(sum / on).toFixed(4)} off in the mean, and ${far} of ${on} by more than .3`);
 });
 
+// (where the marks go by the picture's size, markMost says it: the lane of the larger marks of Mon 28 Dec 2026)
 test('f∗\'s mirror is one line as wide as every mirror, level across the picture and nowhere paler; the others have none', () => {
   for (const [size, zoom, off] of LOOKS) {
-    const G = strip(size, zoom, off), S = clocksOf('f*', G), ink = mirrorInk4(true, true), pen = mirrorPen(true), at = foldCard(S.pic, { dpr: 2, more: { uReach: 0 } });
+    const G = strip(size, zoom, off), S = clocksOf('f*', G), ink = mirrorInk4(true, true), pen = mirrorPen(true, MARKS.markMost?.(G.W, G.H)), at = foldCard(S.pic, { dpr: 2, more: { uReach: 0 } });
     assert.ok(foldOf(S.set).mirrors);
     for (const s of [-1.1, 0.2, 0.9]) {
       const [x, y] = project(G, stripPoint(s, 0)); if (!(x > 6 && x < G.W - 6 && y > 6 && y < G.H - 6)) continue;
