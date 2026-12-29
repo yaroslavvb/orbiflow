@@ -84,12 +84,12 @@ export function levelMesh({ f, box: [lo, hi], cells = 48, keep = null, rounds = 
       let neg = 0;
       for (let q = 0; q < 8; q++) if ((V[q] = ask(i + (q & 1), j + ((q >> 1) & 1), k + (q >> 2))) < 0) neg++;
       if (!neg || neg === 8) continue;
-      for (let q = 0; q < 12; q++) { const a = V[EDGES[q][0]], b = V[EDGES[q][1]]; root[q] = a < 0 === b < 0 ? -1 : q; X[q] = a / (a - b); }
-      for (const { at: [a, b, c0, d0], edge: [ab, bc, cd, da], mid: [mx, my, mz] } of SIDES) {
-        const n0 = (root[ab] >= 0) + (root[bc] >= 0) + (root[cd] >= 0) + (root[da] >= 0);
-        if (n0 === 2) { const on = [ab, bc, cd, da].filter((q) => root[q] >= 0); root[top(on[0])] = top(on[1]); } else if (n0 === 4) {
+      for (let q = 0; q < 12; q++) { const a = V[FROM[q]], b = V[TO[q]]; root[q] = a < 0 === b < 0 ? -1 : q; X[q] = a / (a - b); }
+      for (let t = 0; t < 24; t += 4) {
+        const ab = SIDE_EDGE[t], bc = SIDE_EDGE[t + 1], cd = SIDE_EDGE[t + 2], da = SIDE_EDGE[t + 3], n0 = (root[ab] >= 0) + (root[bc] >= 0) + (root[cd] >= 0) + (root[da] >= 0);
+        if (n0 === 2) root[top(root[ab] >= 0 ? ab : root[bc] >= 0 ? bc : cd)] = top(root[da] >= 0 ? da : root[cd] >= 0 ? cd : bc); else if (n0 === 4) {
           // (its corners are in and out by turns: the middle of the side says which two hang together)
-          const inside = f(o[0] + (i + mx) * h, o[1] + (j + my) * h, o[2] + (k + mz) * h) < 0, alone = V[a] < 0 === inside ? 1 : 0;
+          const inside = f(o[0] + (i + SIDE_MID[t]) * h, o[1] + (j + SIDE_MID[t + 1]) * h, o[2] + (k + SIDE_MID[t + 2]) * h) < 0, alone = V[SIDE_AT[t]] < 0 === inside ? 1 : 0;
           if (alone) { root[top(ab)] = top(bc); root[top(cd)] = top(da); } else { root[top(da)] = top(ab); root[top(bc)] = top(cd); }
         }
       }
@@ -99,7 +99,7 @@ export function levelMesh({ f, box: [lo, hi], cells = 48, keep = null, rounds = 
       for (let q = 0; q < 12; q++) {
         if (root[q] < 0 || top(q) !== q) continue;
         let x = 0, y = 0, z = 0, m = 0;
-        for (let r = 0; r < 12; r++) { if (root[r] < 0 || top(r) !== q) continue; const a = EDGES[r][0], ax = EDGES[r][2]; x += (a & 1) + (ax === 0 ? X[r] : 0); y += ((a >> 1) & 1) + (ax === 1 ? X[r] : 0); z += (a >> 2) + (ax === 2 ? X[r] : 0); m++; own[base + r] = P.length / 3; }
+        for (let r = 0; r < 12; r++) { if (root[r] < 0 || top(r) !== q) continue; const a = FROM[r], ax = ALONG[r]; x += (a & 1) + (ax === 0 ? X[r] : 0); y += ((a >> 1) & 1) + (ax === 1 ? X[r] : 0); z += (a >> 2) + (ax === 2 ? X[r] : 0); m++; own[base + r] = P.length / 3; }
         P.push(o[0] + (i + x / m) * h, o[1] + (j + y / m) * h, o[2] + (k + z / m) * h);
       }
     }
@@ -113,9 +113,9 @@ export function levelMesh({ f, box: [lo, hi], cells = 48, keep = null, rounds = 
       if ((ax === 0 ? i : ax === 1 ? j : k) >= N[ax]) continue;
       const w = val[at(i + (ax === 0), j + (ax === 1), k + (ax === 2))];
       if (w !== w || v < 0 === w < 0) continue;
-      const r = ROUND[ax].map(([x, y, z, q]) => pointOf(i + x, j + y, k + z, q));
-      if (r[0] < 0 || r[1] < 0 || r[2] < 0 || r[3] < 0) continue;
-      if (v < 0) quads.push(r[0], r[1], r[2], r[3]); else quads.push(r[0], r[3], r[2], r[1]);
+      const u = 16 * ax, at4 = (c) => pointOf(i + CELLS[u + c], j + CELLS[u + c + 1], k + CELLS[u + c + 2], CELLS[u + c + 3]), a = at4(0), b = at4(4), c = at4(8), d = at4(12);
+      if (a < 0 || b < 0 || c < 0 || d < 0) continue;
+      if (v < 0) quads.push(a, b, c, d); else quads.push(a, d, c, b);
     }
   }
   // onto the surface, and evenly along it: each point toward the middle of those it is joined to, as far as that leads along the surface. (The slope is asked once a
@@ -163,6 +163,8 @@ for (let ax = 0; ax < 3; ax++) {
   const u = (ax + 1) % 3, v = (ax + 2) % 3;
   ROUND.push([[1, 1], [0, 1], [0, 0], [1, 0]].map(([p, q]) => { const off = [0, 0, 0], c = (p << u) | (q << v); off[u] = -p; off[v] = -q; return [...off, edgeOf(c, c | (1 << ax))]; }));
 }
+// (the same as flat lists: the loops over the cells took two fifths of the time to make a mesh while they took these apart at every step)
+const FROM = Int8Array.from(EDGES, (e) => e[0]), TO = Int8Array.from(EDGES, (e) => e[1]), ALONG = Int8Array.from(EDGES, (e) => e[2]), SIDE_AT = Int8Array.from(SIDES.flatMap((s) => s.at)), SIDE_EDGE = Int8Array.from(SIDES.flatMap((s) => s.edge)), SIDE_MID = Float64Array.from(SIDES.flatMap((s) => [...s.mid, 0])), CELLS = Int8Array.from(ROUND.flat(2));
 
 /** What is left of a mesh where g is not negative, ended on g = 0. A point that is nearly there is moved onto it, so that no sliver is left. */
 function kept(f, g, pos, tri, h) {
