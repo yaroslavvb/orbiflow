@@ -99,16 +99,16 @@ function checkDataAndStaticHtml() {
   const data = JSON.parse(fs.readFileSync(DATA_PATH, 'utf8'));
   const html = fs.readFileSync(HTML_PATH, 'utf8');
 
-  assert.equal(data.entries.length, 100, 'Expected exactly 100 entries');
+  assert.equal(data.entries.length, data.meta.total, 'The page counts its entries');
   const finite = data.entries.filter((e) => !e.area.isInfinite);
   const infinite = data.entries.filter((e) => e.area.isInfinite);
   const inCat = data.entries.filter((e) => e.inCatalog);
   const outCat = data.entries.filter((e) => !e.inCatalog);
 
-  assert.equal(finite.length, 87, 'Expected 87 finite entries');
-  assert.equal(infinite.length, 13, 'Expected 13 infinite entries');
-  assert.equal(inCat.length, 81, 'Expected 81 inCatalog entries');
-  assert.equal(outCat.length, 19, 'Expected 19 not-in-catalog entries');
+  assert.deepEqual([finite.length, infinite.length, inCat.length, outCat.length], [data.meta.finiteCount, data.meta.infiniteCount, data.meta.inCatalogCount, data.meta.notInCatalogCount], 'and those of each kind');
+  assert.ok(finite.length > 80 && infinite.length > 10 && inCat.length > 75 && outCat.length > 15, `${finite.length}, ${infinite.length}, ${inCat.length}, ${outCat.length}`);
+  const listed = new Set(FAMOUS.entries.map((e) => e.id));
+  assert.deepEqual(inCat.filter((e) => !listed.has(e.id)).map((e) => e.id), [], 'nothing is told to be in the catalog that has left it: node tools/build-hyperbolic-area.mjs');
 
   // Unique canonicalKeys and IDs
   const keys = new Set();
@@ -210,17 +210,17 @@ function checkDataAndStaticHtml() {
   assert.ok(scriptMatch, 'Missing embedded #orbifolds-data script');
   assert.ok(!scriptMatch[1].includes('<'), 'Unescaped < inside embedded JSON');
   const embedded = JSON.parse(scriptMatch[1]);
-  assert.equal(embedded.entries.length, 100, 'Embedded JSON entry count mismatch');
+  assert.equal(embedded.entries.length, data.entries.length, 'Embedded JSON entry count mismatch');
 
-  // Static HTML has all 100 <li class="entry-row"> pre-rendered
+  // Static HTML has every <li class="entry-row"> pre-rendered
   const cardMatches = html.match(/class="entry-row(?:\s|")/g) || [];
-  assert.equal(cardMatches.length, 100, `Expected 100 pre-rendered cards, found ${cardMatches.length}`);
+  assert.equal(cardMatches.length, data.entries.length, `Expected ${data.entries.length} pre-rendered cards, found ${cardMatches.length}`);
 
-  console.log(`  OK: 100 entries (87 finite, 13 infinite), 81 catalog (${famousHypKeys.size} H entries verified), 19 non-catalog, 100 tiles, 100 tokens parsed.`);
+  console.log(`  OK: ${data.entries.length} entries (${finite.length} finite, ${infinite.length} infinite), ${inCat.length} catalog (${famousHypKeys.size} H entries verified), ${outCat.length} non-catalog, a tile and a token parsed for each.`);
   return data;
 }
 
-async function checkResponsive(browser, baseUrl) {
+async function checkResponsive(browser, baseUrl, { total }) {
   console.log(`[2/4] Checking responsive layout across ${DEVICES.length} DEVICES profiles (Chromium, light theme)...`);
   const pageUrl = `${baseUrl}/hyperbolic-orbifolds-by-area/`;
   const results = [];
@@ -275,7 +275,7 @@ async function checkResponsive(browser, baseUrl) {
     assert.equal(failedReqs.length, 0, `${dev.id} failed requests: ${failedReqs.join('; ')}`);
     assert.ok(metrics.overflow <= 1, `${dev.id} horizontal overflow: scrollWidth=${metrics.scrollW} innerWidth=${metrics.innerW}`);
     assert.equal(metrics.badImages.length, 0, `${dev.id} broken visible images: ${metrics.badImages.join(', ')}`);
-    assert.equal(metrics.cards, 100, `${dev.id} card count mismatch`);
+    assert.equal(metrics.cards, total, `${dev.id} card count mismatch`);
 
     results.push({ id: dev.id, w: metrics.innerW, overflow: metrics.overflow, smallTargetCount: metrics.smallTargetCount, smallTargets: metrics.smallTargets });
     const targetNote = metrics.smallTargetCount ? ` [tap<44: ${metrics.smallTargetCount} e.g. ${metrics.smallTargets[0].text}=${metrics.smallTargets[0].h}px]` : '';
@@ -284,8 +284,8 @@ async function checkResponsive(browser, baseUrl) {
   return results;
 }
 
-async function checkInteractiveAndShots(browser, baseUrl, shotsDir) {
-  console.log('[3/4] Checking interactive features, all 100 WebP decodes, and capturing screenshots...');
+async function checkInteractiveAndShots(browser, baseUrl, { total, inCatalogCount, notInCatalogCount, kindCounts }, shotsDir) {
+  console.log(`[3/4] Checking interactive features, all ${total} WebP decodes, and capturing screenshots...`);
   const pageUrl = `${baseUrl}/hyperbolic-orbifolds-by-area/`;
 
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2, colorScheme: 'light' });
@@ -312,20 +312,19 @@ async function checkInteractiveAndShots(browser, baseUrl, shotsDir) {
   // Verify Catalog filter pills
   const visCount = () => page.evaluate(() => Array.from(document.querySelectorAll('.entry-row')).filter((el) => !el.hidden).length);
   await page.click('[data-cat-filter="in"]');
-  assert.equal(await visCount(), 81, 'In catalog should show 81');
+  assert.equal(await visCount(), inCatalogCount, `In catalog should show ${inCatalogCount}`);
   await page.click('[data-cat-filter="out"]');
-  assert.equal(await visCount(), 19, 'Not in catalog should show 19');
+  assert.equal(await visCount(), notInCatalogCount, `Not in catalog should show ${notInCatalogCount}`);
   await page.click('[data-cat-filter="all"]');
-  assert.equal(await visCount(), 100, 'All should show 100');
+  assert.equal(await visCount(), total, `All should show ${total}`);
 
   // Verify Kind filter pills
-  const expectedKinds = { triangles: 36, cusped: 23, pillows: 12, closed: 16, funnels: 13 };
-  for (const [k, exp] of Object.entries(expectedKinds)) {
+  for (const [k, exp] of Object.entries(kindCounts)) {
     await page.click(`[data-kind-filter="${k}"]`);
     assert.equal(await visCount(), exp, `Kind ${k} should show ${exp}`);
   }
   await page.click('[data-kind-filter="all"]');
-  assert.equal(await visCount(), 100, 'All kinds should show 100');
+  assert.equal(await visCount(), total, `All kinds should show ${total}`);
 
   // Search box tests
   for (const q of ['Escher', 'Takeuchi', '23i']) {
@@ -337,9 +336,9 @@ async function checkInteractiveAndShots(browser, baseUrl, shotsDir) {
   assert.equal(await visCount(), 0, 'Nonsense search should show 0');
   assert.equal(await page.isVisible('#empty-state'), true, 'Empty state should be visible');
   await page.click('#reset-filters');
-  assert.equal(await visCount(), 100, 'Reset should restore 100');
+  assert.equal(await visCount(), total, `Reset should restore ${total}`);
 
-  // Scroll through entire page to force lazy image decoding & verify ALL 100 tiles decode at 320x320
+  // Scroll through entire page to force lazy image decoding & verify ALL tiles decode at 320x320
   await page.evaluate(async () => {
     document.querySelectorAll('img[loading="lazy"]').forEach((img) => { img.loading = 'eager'; });
     const imgs = Array.from(document.querySelectorAll('.entry-row img'));
@@ -357,13 +356,13 @@ async function checkInteractiveAndShots(browser, baseUrl, shotsDir) {
       .map((i) => ({ src: i.getAttribute('src'), w: i.naturalWidth, h: i.naturalHeight }));
     return { total: imgs.length, bad };
   });
-  assert.equal(imgAudit.total, 100, 'Expected 100 entry thumbnails');
+  assert.equal(imgAudit.total, total, `Expected ${total} entry thumbnails`);
   assert.equal(imgAudit.bad.length, 0, `Bad thumbnails: ${JSON.stringify(imgAudit.bad)}`);
 
-  // Mid screenshot around *238c + *239 (showing local note callout + amber Not in catalog badge & hollow dot!)
+  // Mid screenshot around *238 + *239 (showing amber Not in catalog badge & hollow dot!)
   if (shotsDir) {
     await page.evaluate(() => {
-      const el = document.getElementById('star-238c');
+      const el = document.getElementById('star-238');
       const barH = document.querySelector('.filter-bar').getBoundingClientRect().height;
       window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - barH - 8), behavior: 'instant' });
     });
@@ -405,7 +404,7 @@ async function checkInteractiveAndShots(browser, baseUrl, shotsDir) {
   await page.click('#view-table');
   await page.waitForTimeout(200);
   const tableRows = await page.evaluate(() => document.querySelectorAll('.compact-table tbody tr').length);
-  assert.equal(tableRows, 100, `Expected 100 table rows, found ${tableRows}`);
+  assert.equal(tableRows, total, `Expected ${total} table rows, found ${tableRows}`);
   if (shotsDir) {
     await page.evaluate(() => {
       const el = document.getElementById('finite-table-wrap');
@@ -438,16 +437,16 @@ async function checkInteractiveAndShots(browser, baseUrl, shotsDir) {
     await mCtx.close();
   }
 
-  console.log('  OK: All filters, search, empty state, reset, 100/100 WebP decodes (320×320), plot jump, lightbox, key panel, and table toggle passed.');
+  console.log(`  OK: All filters, search, empty state, reset, ${total}/${total} WebP decodes (320×320), plot jump, lightbox, key panel, and table toggle passed.`);
 }
 
 async function checkDeepLinks(browser, baseUrl, data) {
   console.log('[4/4] Validating live Orbiflow deep links against local docs/index.html...');
-  // Representative sweep: ALL 19 non-catalog + 12 diverse catalog + 23i UHP altUrl
+  // Representative sweep: ALL non-catalog + 12 diverse catalog + 23i UHP altUrl
   const nonCat = data.entries.filter((e) => !e.inCatalog);
   const sampleIds = [
     'star-237',
-    'star-238c',
+    'star-238',
     '23i',
     '2-3-30',
     'star-222222',
@@ -488,10 +487,8 @@ async function checkDeepLinks(browser, baseUrl, data) {
     assert.equal(errors.length, 0, `Deep-link pageerror on ${tc.id} (${hash}): ${errors.join('; ')}`);
     assert.ok(st && st.sig, `Empty window.orbiflow.state().sig on ${tc.id}`);
     const loadedKey = canonicalKey(st.sig);
-    // Note: star-238c loads as *238 geometric sig with colorSym; check sig matches or geometric key matches
-    const expectedGeoKey = tc.id === 'star-238c' ? '*238' : tc.canonicalKey;
     assert.ok(
-      loadedKey === tc.canonicalKey || loadedKey === expectedGeoKey,
+      loadedKey === tc.canonicalKey,
       `Deep-link sig mismatch on ${tc.id}: expected ${tc.canonicalKey}, got ${st.sig} (key=${loadedKey})`,
     );
     checked.push(tc.id);
@@ -515,8 +512,8 @@ async function main() {
   });
 
   try {
-    await checkResponsive(browser, baseUrl);
-    await checkInteractiveAndShots(browser, baseUrl, opts.shotsDir);
+    await checkResponsive(browser, baseUrl, data.meta);
+    await checkInteractiveAndShots(browser, baseUrl, data.meta, opts.shotsDir);
     if (!opts.skipDeepLinks) {
       await checkDeepLinks(browser, baseUrl, data);
     }

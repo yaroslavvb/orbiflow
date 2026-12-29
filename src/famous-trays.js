@@ -160,7 +160,7 @@ export const BOARDS = {
   'hyperbolic-triangles': [
     { id: 'hexagons', sign: 'gon6x', says: 'Hexagons, four at a corner', lines: [['star-642', '4-star-3', '2-star-32', 'star-3333'], ['642', null, null, null]] },
     { id: 'heptagons', sign: 'gon7', says: 'Heptagons, three at a corner', lines: [['star-237'], ['237']] },
-    { id: 'octagons', sign: 'gon8', says: 'Octagons, three at a corner', lines: [['star-238', 'star-238c', 'star-248', 'star-288'], ['238', null, '248', '288']] },
+    { id: 'octagons', sign: 'gon8', says: 'Octagons, three at a corner', lines: [['star-238', 'star-248', 'star-288'], ['238', '248', '288']] },
     { id: 'thirty', sign: 'gon30', says: 'Polygons of 30 sides, three at a corner', lines: [['2-3-30']], at: 'bottom' },
     { id: 'pentagons', sign: 'gon5x', says: 'A fifth of a turn', lines: [['star-245', 'star-335', 'star-552'], ['245', '335', '552']] },
     { id: 'quartets', sign: 'gon43', says: 'A third of a turn, with a quarter or a seventh', lines: [['star-433', '3-star-4'], ['433', '337']] },

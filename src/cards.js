@@ -47,7 +47,6 @@ export function sigOfCard(id) {
   const r = parseSignature(c.ascii);
   return r && r.orders ? r : null;
 }
-const cardKey = (s) => (s && s.colorSym ? `${keyOfSig(s)}:${s.colorSym}` : keyOfSig(s));
 /**
  * The card of the surface a signature is, however it is written (732 is 237): describe.js's key of a signature, to
  * the first card of the list with that key (∗245 and ∗452 are one triangle and two cards: the first has the key).
@@ -58,11 +57,11 @@ export function cardIdOf(sig) {
     for (const id of Object.keys(CARDS)) {
       const r = sigOfCard(id);
       if (!r) continue;
-      const k = cardKey(r);
+      const k = keyOfSig(r);
       if (!byKey.has(k)) byKey.set(k, id);
     }
   }
-  try { return byKey.get(cardKey(sig)) || null; } catch { return null; }
+  try { return byKey.get(keyOfSig(sig)) || null; } catch { return null; }
 }
 /**
  * The card of a surface: { id, own }. `id` names a card of its own where it has one: the one asked for, if `want` is
@@ -72,7 +71,7 @@ export function cardIdOf(sig) {
 export function cardFor(sig, want = null) {
   if (want && CARDS[want] && CARDS[want].ascii) {
     const r = sigOfCard(want);
-    try { if (r && cardKey(r) === cardKey(sig)) return { id: want, own: true }; } catch { /* asked of the key below */ }
+    try { if (r && keyOfSig(r) === keyOfSig(sig)) return { id: want, own: true }; } catch { /* asked of the key below */ }
   }
   const id = cardIdOf(sig);
   if (id) return { id, own: true };

@@ -126,7 +126,6 @@ export const FAMOUS = {
     { id: 'star-3333', sig: '∗3333', ascii: '*3333', name: 'Escher Circle Limit IV (True Periodic)', cat: 'hyperbolic-triangles', sub: 'escher-coxeter', tf: '*3333', why: '' },
     { id: 'star-552', sig: '∗552', ascii: '*552', name: 'Self-Dual {5,5} Tiling', cat: 'hyperbolic-triangles', sub: 'escher-coxeter', tf: '*552', why: '', story: true },
     { id: 'star-288', sig: '∗288', ascii: '*288', name: 'Regular {8,8} Octagonal Tiling', cat: 'hyperbolic-triangles', sub: 'escher-coxeter', tf: '', why: '', local: true, story: true },
-    { id: 'star-238c', sig: '∗238c', ascii: '*238c', name: 'Octagon kaleidoscope in three colours', cat: 'hyperbolic-triangles', sub: 'escher-coxeter', tf: '', why: '', local: true },
     { id: '642', sig: '642', ascii: '642', name: 'Dyck’s {6,4} Rotation Group', cat: 'hyperbolic-triangles', sub: 'escher-coxeter', tf: '', why: '', local: true, story: true },
     { id: 'star-433', sig: '∗433', ascii: '*433', name: 'Circle Limit III Kaleidoscope', cat: 'hyperbolic-triangles', sub: 'escher-coxeter', tf: '', why: '', local: true, story: true },
     { id: 'star-335', sig: '∗335', ascii: '*335', name: 'Pentagonal Triangle Kaleidoscope', cat: 'hyperbolic-triangles', sub: 'escher-coxeter', tf: '', why: '', local: true },

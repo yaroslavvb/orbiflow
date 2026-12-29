@@ -48,7 +48,8 @@ test('n-1214-211751: tcKeyOff sweeps every catalogue surface + custom rigid/rose
   const disabledBoth = [];
   const ownColor = [];
   const enabled = [];
-  for (const sig of precoded()) {
+  // (∗238c is in no list since Mon 28 Dec 2026, and a link still opens it)
+  for (const sig of [...precoded(), '*238c']) {
     const m = makeModel(sig);
     if (m.kind === 'B') continue;
     const base = baseFluidDomain(m) || scrollLayoutDomain(m);

@@ -139,11 +139,11 @@ test('the catalog has the bags, the trays and the tabs of the full app', () => {
   }
   const { cats, entries } = famousTree(read);
   const symbol = (entry) => (entry?.live ? entry.text : '-');
-  // Leave out the colored one and ∗∗××, and the places at the end of a line.
+  // Leave out ∗∗××, and the places at the end of a line.
   const linesOf = ({ lines }) =>
     lines.map((line) =>
       line
-        .filter((entry) => !['star-238c', 'star-star-xx'].includes(entry?.id))
+        .filter((entry) => entry?.id !== 'star-star-xx')
         .map(symbol)
         .join(' ')
         .replace(/( -)+$/, ''),
