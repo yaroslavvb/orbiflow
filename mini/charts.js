@@ -9,9 +9,9 @@
 //   zoom       the limits of its zoom, inside zoomRange
 //   round      an end at a circle. It stands beside the toolbar and not under it
 // A drag moves the model straight from one point to another. A chart can also have
-//   slide      its own motion of the model for a drag from a to b. It can keep a depth
-//   along      how far a drag from a to b goes along the only way that there is, and less within r of the middle
-//   go         the motion of the model for so far along that way
+//   slide      (a, b, { depth }) => { motion, depth }, its own way to move the model for a drag from a to b, and how
+//              deep the picture stands then
+//   turns      the motion of the model for an angle, of a picture that only goes round
 //   pans       a drag moves the picture and not the model, up and down at most so far
 //   fits       a zoom at the start that shows a few cells, where others show a whole ball
 //   ball       the space and the map of a ball that the model lies on. A hand turns that ball, and the model
@@ -105,11 +105,6 @@ function logarithmic({ cost }) {
   };
 }
 
-// A strip only goes along, and a rosette round. A hand can take hold of either from anywhere, and takes it so
-// far to the right, or through such an angle clockwise, when it goes from a to b.
-const oneWay = (along, go) => ({ along, go, slide: (a, b, r) => (t) => go(-t * along(a, b, r)) });
-const straight = ([x], [u]) => u - x;
-const round = ([x, y], [u, v], r) => Math.atan2(y * u - x * v, Math.max(x * u + y * v, r * r));
 // What a step to a copy of the cell does to that, and after how many of them its ink and its clock are the same again.
 const taken = (scene, tc, step) => fold(scene, tc, { matrix: mul(step, scene.world), copy: identity }).copy;
 function meeting(scene, tc, step) {
@@ -128,7 +123,7 @@ function ring(scene, tc) {
     edge: (z) => Math.min(outer - length(z), length(z) - inner),
     toModel: ([x, y]) => [k * Math.atan2(x, y), k * Math.log(Math.hypot(x, y) / 0.54), 1],
     fromModel: ([x, y]) => times(0.54 * Math.exp(y / k), [Math.sin(x / k), Math.cos(x / k)]),
-    ...oneWay(round, (angle) => spaces.E.slide(k * angle)),
+    turns: (angle) => spaces.E.slide(k * angle),
   };
 }
 
@@ -187,17 +182,16 @@ export const charts = [
     // The picture stands level by one line of the model, and keeps how deep that is under
     // the middle. Then how it stands depends on where it is, not on the way there. Go along
     // the line, and up or down from it. By the edge a small step would be a very long way.
-    slide(a, b, _, stand) {
+    slide(a, b, { depth: from }) {
       const up = (d) => spaces.H.slide(d, quarter);
-      const from = stand.depth;
       const p = apply(up(from), banded(a, 0.955));
       const q = banded(b, 0.955);
       const off = Math.hypot(1, q[0]);
       const to = Math.asinh(p[1] / off) - Math.asinh(q[1] / off);
-      stand.depth = clamp(to, -8, 8); // further off numbers fail, so another line has to do
       const foot = ([x, , t]) => Math.atanh(x / t);
       const run = foot(p) - foot(apply(up(to), q));
-      return (t) => compose(up(-from), spaces.H.slide(t * run), up(mix(from, to, t)));
+      const motion = (t) => compose(up(-from), spaces.H.slide(t * run), up(mix(from, to, t)));
+      return { motion, depth: clamp(to, -8, 8) }; // further off numbers fail, so another line has to do
     },
   },
   plane,
@@ -237,7 +231,7 @@ export const charts = [
     id: 'strip',
     name: 'Flat strip',
     kind: 'strip',
-    ...oneWay(straight, (x) => spaces.E.slide(wide * x)),
+    slide: ([x], [u]) => ({ motion: (t) => spaces.E.slide(t * wide * (x - u)) }),
     level: true,
     zoom: zoomRange,
     edge: ([, y]) => 1 / wide - Math.abs(y),
@@ -269,7 +263,7 @@ export const charts = [
     ...stereographic,
     ...infinite,
     kind: 'rosette',
-    ...oneWay(round, (angle) => rotation(-angle)),
+    turns: (angle) => rotation(-angle),
   },
   { ...turning, kind: 'rosette' },
   { id: 'globe', name: '3D globe', ...globe },

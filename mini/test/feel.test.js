@@ -59,7 +59,7 @@ function glass(chart, { link = '&paused=1', walls = [], ...options } = {}) {
 }
 const plane = shaped.find((c) => c.id === 'plane');
 // Those that a hand can take any way. A strip only goes along, and a rosette round.
-const free = shaped.filter((c) => !c.along);
+const free = shaped.filter((c) => c.kind !== 'strip' && !c.turns);
 const strips = shaped.filter((c) => c.kind === 'strip');
 const balls = shaped.filter((c) => c.id === 'riemann'); // that lie under a plane or a rosette
 const apart = ([x, y], [u, v]) => Math.hypot(x - u, y - v);
@@ -334,7 +334,7 @@ test('a strip goes along with a finger from anywhere and lies level, and a ring 
 
 test('two fingers that go round the middle of a ring or a rosette turn it as much, wherever they are', () => {
   const round = (r, from) => (t) => times(r, [Math.sin(from + t / 400), -Math.cos(from + t / 400)]);
-  for (const chart of shaped.filter((c) => c.along && !c.level))
+  for (const chart of shaped.filter((c) => c.turns))
     for (const [name, ...ways] of [
       ['the middle between them', round(90, 1), round(90, 1 + Math.PI)],
       ['a thumb on the middle', () => [0, 0], round(260, 0.5)],
@@ -355,7 +355,7 @@ test('two fingers that go round the middle of a ring or a rosette turn it as muc
 });
 
 test('a rosette goes round with a finger, and its point stays in the middle', () => {
-  const chart = shaped.find((c) => c.along && c.kind === 'rosette');
+  const chart = shaped.find((c) => c.turns && c.kind === 'rosette');
   const { play, under, lens, eye, state } = glass(chart);
   const round = (t) => times(220, [Math.sin(t / 400), -Math.cos(t / 400)]);
   const held = under(round(0));
@@ -499,7 +499,7 @@ test('a flick that comes and goes between two pictures takes the picture along',
   for (const chart of shaped) {
     const { send, step } = glass(chart);
     // Some go round their middle, and only beside it.
-    const y = chart.along && !chart.level ? -220 : 0;
+    const y = chart.turns ? -220 : 0;
     for (const [ms, type, pointerId, ...at] of fingers(line(fast, [0, y], [1, 0]), 100))
       send('pointer' + type, { pointerId, pointerType: 'touch', button: 0, at, time: ms - 8 });
     const far = total(range(200).map(() => step().step));
@@ -659,7 +659,7 @@ test('Play starts softly, and goes on under a hand that rests', () => {
 });
 
 test('Play bends into another way, and turns no corner', () => {
-  for (const chart of shaped.filter(({ slide, kind }) => !slide && kind !== 'rosette'))
+  for (const chart of free.filter(({ slide, kind }) => !slide && kind !== 'rosette'))
     // Along the path that it takes unasked, and along one that was asked for.
     for (const link of ['&play=1', '&play=1&dir=0']) {
       const { step, app } = playing(chart, link);
@@ -691,7 +691,7 @@ test('a finger that is down holds the picture again, whatever else happens to th
 });
 
 test('a flick aims Play the way that it went', () => {
-  for (const chart of shaped.filter(({ slide, ball }) => !slide && !ball))
+  for (const chart of free.filter(({ slide, ball }) => !slide && !ball))
     for (const angle of [20, 110, 250]) {
       const { step, play, app } = playing(chart);
       step(60);

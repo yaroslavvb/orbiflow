@@ -88,7 +88,7 @@ test('a key that comes down while a slide runs out is not about it, and a pinch 
 });
 
 // Where a hand is on the picture. The middle of a ring is a hole, and a rosette goes round its own.
-function middleOf({ id, along, middle = [0, along && id === 'plane' ? 0.5 : 0] }, eye) {
+function middleOf({ id, turns, middle = [0, turns && id === 'plane' ? 0.5 : 0] }, eye) {
   const { radius } = eye.view();
   return [middle[0] * radius, -middle[1] * radius];
 }
@@ -129,8 +129,8 @@ test('wheel and trackpad actions stay distinct across all projections', () => {
 
 test('a scroll twice as long goes twice as far, in every chart', () => {
   for (const chart of shaped) {
-    const { id, kind, pans, along } = chart;
-    if (pans || (along && kind === 'rosette')) continue;
+    const { id, kind, pans, turns } = chart;
+    if (pans || (turns && kind === 'rosette')) continue;
     // How far one scroll of so many pixels takes the middle of the view. The course is
     // that of the hand alone, over all walls.
     function way(deltaX, deltaY) {

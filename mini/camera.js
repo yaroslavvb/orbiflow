@@ -115,7 +115,7 @@ export function camera(canvas, state, changed) {
   const transform = (motion, what) => edit((p, t) => (state.chart.ball ? roll : carry)(p, motion(t)), what);
   function turn(point, angle) {
     const { G } = state.chart.ball ?? state.scene;
-    transform((t) => state.chart.go?.(-t * angle) ?? G.rotate(point, t * angle), 'turn');
+    transform((t) => state.chart.turns?.(-t * angle) ?? G.rotate(point, t * angle), 'turn');
   }
   function shift(dx, dy, what) {
     edit((p, t) => ({ ...p, pan: panFor(sum(p.pan, times(t / unit(), [dx, dy])), p.zoom) }), what);

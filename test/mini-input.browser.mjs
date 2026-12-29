@@ -101,9 +101,9 @@ await probe(async (open) => {
   assert.match(count, /[0-9]+k lines$/);
   assert.ok((await page.title()).endsWith(count.trim()));
   for (const chart of shaped) {
-    const { id, pans, level, along } = chart;
+    const { id, pans, level, turns } = chart;
     // Take hold above the middle where a picture goes round that.
-    const up = along && !level ? 0.54 : 0;
+    const up = turns ? 0.54 : 0;
     await page.evaluate(exercise, { sig: sampleFor(chart), chart: id, pans, level, up });
   }
   console.log(
