@@ -24,6 +24,7 @@ import { TileSet } from './tile-set.js';
 import { createIncrementalTiler } from './tiler.js';
 import { flag } from './flags.js';
 import { featureScene } from './feature-scene.js';
+import { alongRing, isOnceRound } from './ring-chart.js';
 import { neighboursFlat, modelOf } from './flat.js';
 import { collarsEuclid } from './euclid-collars.js';
 import { collarsSphere, clipHalfPlane } from './sphere.js';
@@ -1469,6 +1470,15 @@ function keptLines(out, kept, geo, st, tiles, rv, reach) {
   }
 }
 
+/**
+ * What a scene lists copy by copy, once round the ring of a tube (ring-chart.js): what stands within `half` a round of the picture's middle, along the waist. The lines are the waist's own, and the ring draws that once round by itself.
+ */
+function onceRound(sc, half) {
+  const is = (p) => isOnceRound(half, alongRing(p)), at = (q) => q.p, between = ({ a, b }) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], inTile = (t) => (t.cz === undefined ? posOf(t.M) : [t.cx, t.cy, t.cz]);
+  for (const [key, where] of [['cones', at], ['rows', at], ['corners', at], ['edges', at], ['rungs', between], ['tiles', inTile]]) if (sc[key]) sc[key] = sc[key].filter((q) => is(where(q)));
+  return sc;
+}
+
 export function scene(model, R, opts = null) {
   if (model.kind === 'B') {
     return { kind: 'B', cones: [], rows: [], lines: [], corners: [], segs: [], edges: [], cusps: [], ideal: [], tips: [], rims: [] };
@@ -1476,7 +1486,8 @@ export function scene(model, R, opts = null) {
   const useCache = !opts || opts.cache !== false;
   if (model.kind === 'S' || model.kind === 'E' || model.st.elementary) {
     if (useCache) protoStats.frames++;
-    return featureScene(model, opts && opts.beyond > 0 ? R + opts.beyond : R, opts);
+    const sc = featureScene(model, opts && opts.beyond > 0 ? R + opts.beyond : R, opts);
+    return opts?.round > 0 ? onceRound(sc, opts.round) : sc;
   }
   const { st, geo } = model, onlyLines = !!(opts && opts.onlyLines), skipSegs = !!(opts && opts.skipSegs);
   const win = windowOf(geo, opts), reach = reachOf(geo, R, opts, win.hasUhp);
@@ -1503,6 +1514,7 @@ export function scene(model, R, opts = null) {
   // (arms: how far out the tiles that show by a cusp's arm alone are wanted, for a print that is laid tile by tile)
   const more = opts && opts.arms > 0 && out.tiles ? cuspArms(geo, out.tiles, opts.arms) : null;
   if (more && more.length) out.tiles = out.tiles.concat(more);
+  if (opts?.round > 0) onceRound(out, opts.round);
   if (out.tiles) _tilesGeoMap.set(out.tiles, geo);
   return out;
 }

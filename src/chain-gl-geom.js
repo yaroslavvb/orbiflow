@@ -10,6 +10,7 @@ import { PROBE_DISC_PTS } from './vendor/motion/motion-60hz.js';
 import { cornerFrom } from './chart-common.js';
 import { radialR, radialRho } from './radial-chart.js';
 import { isStripGeom, stripAt, stripOfPx, stripPoint, stripToPx } from './strip-chart.js';
+import { isRingGeom } from './ring-chart.js';
 import { KLEIN_ID, RADIAL_ID } from './chart-ids.js';
 
 // ---- the exposure of a moving frame
@@ -452,8 +453,9 @@ export function uhpMaxTravelPx(G, gW, gH, X, open) {
   return best;
 }
 
-/** How far the motion g (genExp4) takes the place (qx, qy) of the disc, of Klein's chart, of a radial view or of the geodesic strip, in its radii, y up: CSS px. */
+/** How far the motion g (genExp4) takes the place (qx, qy) of the disc, of Klein's chart, of a radial view or of the geodesic strip, in its radii, y up: CSS px. (The ring knows slides along its waist alone, and those turn it) */
 export function discTravelAt(G, g, qx, qy) {
+  if (isRingGeom(G)) return 2 * Math.hypot(qx, qy) * G.Rpx * Math.abs(Math.sin(G.rn * Math.atanh(Math.max(-1, Math.min(1, g[2] / g[0])))));
   const isStrip = isStripGeom(G), isKlein = G.chartId === KLEIN_ID, isRadial = G.chartId === RADIAL_ID && !isStrip, r2 = qx * qx + qy * qy;
   let u = qx, v = qy;
   if (isStrip) {

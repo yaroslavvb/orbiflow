@@ -30,7 +30,8 @@ import { mirrorInk4, mirrorPen } from './marks.js';
 import { getSceneMeta } from './pattern.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
 import { isStripGeom } from './strip-chart.js';
-import { radialEnds } from './radial-chart.js';
+import { isRingGeom, ringLargest } from './ring-chart.js';
+import { goesByLine, radialEnds } from './radial-chart.js';
 import { deepPixelScale, deepViewRadius } from './hyp-deep-zoom.js';
 
 // A corner of a sheet (tile-sheet.js, emit), the place of its copy, and the inks. A copy that is a mirror image wears
@@ -142,7 +143,7 @@ const STAR_SMALL = 64;
  * a side goes by it; `seen`, the cosh of how far from its middle it goes (Infinity where the chart does). On the disc a chord
  * stands off its side by r times the bound that tile-sheet.js gives, r the way out from the middle, and r times the scale
  * is most at r = 0.58, 0.385 of the middle's. In the band it is that bound times the sine of how far up the strip it lies, most half-way
- * between the middle line and an edge; in the geodesic strip times no more than the tanh of how far off its line. Zoomed in past 16 the picture is a window (hyp-deep-zoom.js).
+ * between the middle line and an edge; in the geodesic strip times no more than the tanh of how far off its line; and on a ring the bend of the band and of the ring itself make no more than the whole. Zoomed in past 16 the picture is a window (hyp-deep-zoom.js).
  *
  * Two more, so that a copy is asked less: `along`, in a band whose strip has room in the picture, how far the picture goes to either side, by
  * the sinh of the way along the middle line; and `round`, a radial view's scale by the height over the middle.
@@ -155,6 +156,7 @@ function pictureOf({ G, useCull }) {
     return { most: 1.1 * most, seen: Math.cosh(deepViewRadius(deep, W, H)) };
   }
   if (isStripGeom(G)) return { most: G.S, seen: Infinity };
+  if (isRingGeom(G)) return { most: ringLargest(G), seen: Infinity };
   if (chartId === RADIAL_ID) {
     // (three of the radial views are largest in the middle, the equal-area one at its rim)
     const seen = radialEnds(G.rk) ? Math.cosh(G.ra) : Infinity, round = roundScale(G);
@@ -189,7 +191,7 @@ function nearPx(G, { hull, bounds }, T, most, { seen, round }) {
   const { chartId, deep } = G;
   if (!deep && chartId === UHP_ID) return Math.min(most, G.S / Math.max(1e-9, leastOn(hull, T[6] - G.sinA * T[0] - G.cosA * T[3], T[7] - G.sinA * T[1] - G.cosA * T[4], T[8] - G.sinA * T[2] - G.cosA * T[5], 0)));
   if (!deep && chartId === BAND_ID) { const y = leastOn(hull, T[3], T[4], T[5], -1); return y < 1 ? most : (G.S * y) / (1 + y * y); }
-  if (isStripGeom(G)) return most;
+  if (goesByLine(G)) return most;
   const z = Math.max(1, leastOn(hull, T[6], T[7], T[8], 1));
   if (z >= seen) return 0;
   // (the window is a half-plane with its foot at the rim, one unit of it vRefPx; or, away from the rim, a disc about its own middle)

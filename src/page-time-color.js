@@ -136,7 +136,7 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
   tcListen((_, how) => {
     parts.printMenu.syncTimeColorKey(); parts.printMenu.syncJetStyle();
     if (!page.view.m) return;
-    parts.charts.syncRingCopies();
+    parts.charts.syncRingCopies(); parts.charts.syncRing();
     // (the same assignment said in the generators of a reshaped surface is no change of the picture: the address alone)
     // The pane is drawn again whatever the print: a stopped one has no clock to draw it by, and the Clocks stood with
     // the old offsets until something else moved (his note of Sat 12 Dec 2026, 21:53: "If my animation is stopped ...

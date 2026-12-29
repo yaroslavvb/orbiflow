@@ -161,6 +161,8 @@ function waistOf({ st, geo }) {
   const { y, M } = rootTile(geo), side = geo.hex[y].end.find(({ kind }) => kind === 'cuff');
   return side && apply(M, side.n);
 }
+/** The repeat of such a surface along that line, in the plane's unit: its one cut's Length, on 22f twice the way between its two points of order two. */
+export const waistLength = ({ st }) => Object.values(st.cuts)[0].len;
 /** So near level a line lies that is level but for the digits that a way along it has cost, and what goes by it is held to. */
 const ALL_BUT_LEVEL = 1e-3;
 /**

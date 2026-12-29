@@ -193,7 +193,7 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     if (!takesTc(print.kind)) parts.timeColor.tcDialog.close(false);                          // (a print that takes no assignment)
     else parts.timeColor.tcDialog.sync(true);                                                 // (and says what it says in the print's own words)
     parts.copies.clocksSync();
-    parts.charts.syncRingCopies();
+    parts.charts.syncRingCopies(); parts.charts.syncRing();
     parts.play.syncAnimPause();
     parts.meters.viewChanged('print');
   }

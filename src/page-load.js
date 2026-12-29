@@ -80,7 +80,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     disc.setCover(isRosette(m) && !opensWhole ? ROSETTE_VIEW : 0);
     disc.setKept(isRosette(m) && rosetteLocked(m.st.rosette));
     disc.setCellScale(cellScaleOf(m));
-    parts.charts.syncRingCopies();
+    parts.charts.syncRingCopies(); parts.charts.syncRing();
     disc.setChart(activeChart(), page.view.uhpAngle);
     disc.takeBack(page.view.patZoom);
     disc.setDeep(null);
@@ -230,7 +230,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     parts.printMenu.syncTimeColorKey();
     if (page.view.m.kind === 'B' || !takesTc(print.kind)) parts.timeColor.tcDialog.close(false); else parts.timeColor.tcDialog.sync();
     parts.copies.clocksSync();
-    parts.charts.syncRingCopies();
+    parts.charts.syncRingCopies(); parts.charts.syncRing();
     parts.play.syncAnimPause();
   }
 

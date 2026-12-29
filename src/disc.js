@@ -47,15 +47,17 @@ import { createSpherePainter } from './disc-paint-sphere.js';
 import { createDiscPaint2D, layPlane } from './disc-paint-2d.js';
 import { createPaneShutter, chartWent } from './pane-shutter.js';
 import { nameAhead, hasNamesToCome } from './copy-labels.js';
-import { computeMarkStatsFromArgs, featureCount, BAND_MIN, strokeRim, strokeDeepRim, strokeDisc, NONE } from './paint-2d.js';
+import { computeMarkStatsFromArgs, featureCount, BAND_MIN, strokeRim, strokeHole, strokeDeepRim, strokeDisc, NONE } from './paint-2d.js';
 import { isOutlineOnlyCollar } from './prints.js';
 import { filterMarksForOmit, sphereSceneWithout } from './gen-omit.js';
 import { isChosenLine } from './scene-by-feature.js';
 import { openCanvasBounds, isOpenCenteredView } from './open-space.js';
 import { cornerFrom } from './chart-common.js';
 import { GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
-import { straightRim, liesLevel, roundRim, flatSphereDisc, isSphereDiscChart, asBall } from './chart-kinds.js';
+import { straightRim, isOfTubes, liesLevel, roundRim, flatSphereDisc, isSphereDiscChart, asBall } from './chart-kinds.js';
 import { isStripChart, isStripGeom, lineAside } from './strip-chart.js';
+import { isRingChart, setRingRound } from './ring-chart.js';
+import { goesByLine } from './radial-chart.js';
 import { deepInPane, deepViewport } from './hyp-deep-zoom.js';
 import { isHalfPlane } from './plan-pattern.js';
 import { cusped, funnelled } from './tree.js';
@@ -332,6 +334,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   const isStrip = () => D.kind === 'E' && D.euclidChart === 'plane' && D.euclidSubtype === 'frieze';
   /** Or the geodesic strip (strip-chart.js)? Its line has such a place too, or one to the sides where it stands upright; along itself it goes by a motion of the plane. */
   const isGeodesic = () => D.kind === 'H' && isStripChart(D.chart);
+  const isRing = () => D.kind === 'H' && isRingChart(D.chart);
   // (the sheets of the ball, a flat pattern, the half-plane and the band fill the pane from rim to rim, and have no place of their own in it)
   const hasViewOffset = () => !!aside || (D.kind === 'H' && !straightRim(D.chart)) || (D.kind === 'S' && !isSheetChart(D.sphereChart))
     || (D.kind === 'E' && (D.euclidChart !== 'plane' || D.euclidSubtype !== 'wallpaper'));
@@ -434,6 +437,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     D.ringCopies = v;
     bumpLayout();
   };
+  /** And what goes round the ring of a tube: `repeats` of `len` units each (ring-chart.js). */
+  D.setRingRound = (len, repeats) => { if (setRingRound(len, repeats) && isRing()) bumpLayout(); };
   /** The picture's half-width and half-height in a flat pattern's own measure, as it now stands. */
   D.halfE = () => { ensureSize(); return [W / (2 * D.scaleE), H / (2 * D.scaleE)]; };
   // The chart of the hyperbolic plane (the disc, the half-plane, Klein's disc) and the half-plane's turn belong to a
@@ -722,7 +727,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (isSphereChartName(chart)) {
       D.sphereChart = chart;
       syncCenter();
-    } else if (EUCLID_CHARTS.includes(chart)) {
+    } else if (EUCLID_CHARTS.includes(chart) && !(D.kind === 'H' && isRingChart(chart))) {
       setEuclidChart(chart);
     } else {
       D.chart = normChart(chart);
@@ -1075,7 +1080,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     drew.lod = lod;
     drew.drsTier = drsTier;
     drew.coarseCollar = collarFast || !!o.coarseCollar;
-    const chart = hypChart(), uhpAngle = hypAngle(), isUhp = chart === 'uhp', isBand = chart === 'band', isKlein = chart === 'klein', isRadial = isRadialChart(chart) || isStripChart(chart);
+    const chart = hypChart(), uhpAngle = hypAngle(), isUhp = chart === 'uhp', isBand = chart === 'band', isKlein = chart === 'klein', isRadial = isRadialChart(chart) || isOfTubes(chart);
     // (isDisc: a point's place is the plain disc's. Past 16 times the picture has a camera of its own)
     const isDisc = !isUhp && !isKlein && !isBand && !isRadial && !G.deep;
     const { dark, ground, ink, edge } = themePalette(o);
@@ -1968,6 +1973,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
           else if (isUhp) { baseCtx.moveTo(0, G.y0); baseCtx.lineTo(W, G.y0); } else baseCtx.arc(cx, cy, Rpx, 0, TAU);
           baseCtx.lineWidth = 1.2; baseCtx.strokeStyle = dark ? '#5d6b68' : '#7d8a87'; baseCtx.stroke();
         }
+        if (hasRim) strokeHole(baseCtx, G, 1.2, dark);
         c2RimKey = cusps ? '' : rimKey;
       }
       if (cusps) layCusps(f, idealShown);
@@ -2009,12 +2015,12 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     drew.patScale = patScale;
 
     if (!glDrewCones) drew.markStats = { n: {}, big: {}, dots: 0 };
-    // (the geodesic strip has no rim: its own is beside every pane, strip-chart.js. baseR: the measure of a disc whose middle has as many px to the unit)
+    // (the geodesic strip has no rim: its own is beside every pane, strip-chart.js. baseR: the measure of a disc whose middle has as many px to the unit, there and on the ring)
     const isOpen = isStripGeom(G);
     const p2d = {
       o, G, W, H, cx, cy, Rpx: isOpen ? G.Rpx : Rpx, scaleE: D.scaleE, zoom: D.zoom, finer: D.finer,
       chart, uhpAngle, isUhp, isBand, isKlein, isRadial, isDisc, chartScale,
-      baseS: G.SBase || G.S, baseR: isOpen ? 2 * G.SBase : G.RpxBase || Rpx, collarWmax,
+      baseS: G.SBase || G.S, baseR: goesByLine(G) ? 2 * G.SBase : G.RpxBase || Rpx, collarWmax,
       dark, ground, ink, edge, isFluid, over, marksOff, lod, fastLod,
       sc, n, byF, collarByF: usedGL ? null : copiesByTile(o, sc), selC, selK, RIB,
       conesShown, linesShown, segsShown, glidesShown, idealShown,
@@ -2100,8 +2106,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     // (a radial view, radial-chart.js: the folding painter turns a pixel into its point by the disc's, Klein's, the
     //  half-plane's or the band's formula, and has none for these. The strands painter draws them, by proj().)
     if (D.kind === 'H' && isRadialChart(D.chart)) return false;
-    // (nor has it the geodesic strip's)
-    if (D.kind === 'H' && isStripChart(D.chart)) return false;
+    // (nor has it the geodesic strip's, or the ring's)
+    if (D.kind === 'H' && isOfTubes(D.chart)) return false;
     ensureDomainGLPass();
     return !!(domainGLPass && domainGLPass.canRender && domainGLPass.canRender(opts));
   };
@@ -2272,7 +2278,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const cusps = drew.shownRef?.ideal || NONE;
     if (cusps.length || c2RimKey !== rimKey) {
       resetBaseCtx();
-      if (!deepState) strokeRim(baseCtx, cx, cy, Rpx, 1.2, dark);
+      if (!deepState) { strokeRim(baseCtx, cx, cy, Rpx, 1.2, dark); strokeHole(baseCtx, geom(), 1.2, dark); }
       c2RimKey = cusps.length ? '' : rimKey;
     }
     // (the marks of its cusps lie where that picture has moved them to)

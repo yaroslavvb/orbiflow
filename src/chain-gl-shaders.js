@@ -2,7 +2,7 @@
 
 import { SRGB_LINEAR_GLSL } from './vendor/motion/flow-blur.js';
 import { GLSL_HEAD, QUAD_VS, LAB_FLOW_GLSL, HYP_EDGE_FADE_GLSL, LAW_INK_GLSL, LISTED_GLSL, GLOBE_SHADE_GLSL, SHUTTER_LIGHT_GLSL, tapNoiseGlsl } from './gl-utils.js';
-import { RADIAL_GLSL, RADIAL_UNITS_GLSL, STRIP_SLIDE_GLSL } from './radial-chart.js';
+import { RADIAL_GLSL, RADIAL_UNITS_GLSL, RING, STRIP_SLIDE_GLSL } from './radial-chart.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, DEEP_H_PROJECT_GLSL, LINES_FADE, LINES_FADE_KLEIN } from './hyp-deep-zoom.js';
 import { WAY_PARTS, WAY_FIT } from './e-chart-motion.js';
 import { BALL_GLSL, BALL_BACK_GLSL } from './ball-near.js';
@@ -36,9 +36,11 @@ float pxOfUv(vec2 uv) { return uChart == 1 ? uUhp.y : uChart == 4 ? uUhp.y / max
  * The GLSL of a strip along a curve that a chart bends (`chart`At: the place at u), seg pieces long: its corner at f (0 to 1
  * along it) on the side sd, padPx px beyond the curve and as much again as the pieces' chords lie inside it.
  */
-const stripAlong = (chart) => `
+const stripAlong = (chart, closes = 'false') => `
 vec2 ${chart}Strip(vec3 p0, vec3 v, vec3 n, float ch, float sh, float u0, float u1, float seg, float f, float sd, float padPx) {
   float h = (u1 - u0) / seg, u = mix(u0, u1, f), lo = min(u0, u1), hi = max(u0, u1);
+  bool round = ${closes};                                  // (it comes back to where it began, and has no ends there)
+  if (round) { lo -= abs(h); hi += abs(h); }
   vec2 P = ${chart}At(p0, v, n, ch, sh, u), A = ${chart}At(p0, v, n, ch, sh, clamp(u - h, lo, hi)), B = ${chart}At(p0, v, n, ch, sh, clamp(u + h, lo, hi));
   vec2 ma = ${chart}At(p0, v, n, ch, sh, clamp(u - 0.5 * h, lo, hi)), mb = ${chart}At(p0, v, n, ch, sh, clamp(u + 0.5 * h, lo, hi));
   float sag = max(distance(ma, 0.5 * (A + P)), distance(mb, 0.5 * (B + P)));
@@ -50,7 +52,7 @@ vec2 ${chart}Strip(vec3 p0, vec3 v, vec3 n, float ch, float sh, float u0, float 
   float lt = length(t);
   t = lt > 1e-3 ? t / lt : a;
   vec2 m = vec2(-t.y, t.x);
-  float over = f < 0.001 ? -1.0 : f > 0.999 ? 1.0 : 0.0;   // (the strip's two ends reach a little on)
+  float over = round ? 0.0 : f < 0.001 ? -1.0 : f > 0.999 ? 1.0 : 0.0;   // (the strip's two ends reach a little on)
   return P + m * (sd * (padPx + 1.2 * sag) / max(0.35, dot(t, a))) + t * (over * padPx);
 }`;
 
@@ -77,13 +79,23 @@ vec2 bandRun(vec3 p0, vec3 v, float padPx) {
 ${stripAlong('band')}`;
 
 // The same of a radial view (uChart == 5, radial-chart.js): the place at u, whose sinh is how far along the line it is from
-// the line's point nearest the middle, so that the pieces are short there, where the view bends a line most.
+// the line's point nearest the middle, so that the pieces are short there, where the view bends a line most. The waist of a ring
+// (ring-chart.js) is a circle: there u is how far along itself, and the pieces are alike. radialU: the u of that way.
+// ringTurned: any other line of a ring is told as it stands at the top, and turned to its place: the css place pos of it, by a turn as a clock's.
 const RADIAL_LINE_GLSL = `${RADIAL_GLSL}
+bool goesRound(vec3 n) { return isRing() && abs(n.x) + abs(n.z) < 1e-5 * abs(n.y); }
+float radialU(vec3 n, float s) { return goesRound(n) ? s : asinh(s); }
+vec2 ringTurned(vec2 pos, float turn) {
+  if (turn == 0.0) return pos;
+  vec2 d = pos - uCenter;
+  float c = cos(turn), s = sin(turn);
+  return uCenter + vec2(c * d.x - s * d.y, s * d.x + c * d.y);
+}
 vec2 radialAt(vec3 p0, vec3 v, vec3 n, float ch, float sh, float u) {
-  float s = sinh(u);
+  float s = goesRound(n) ? u : sinh(u);
   vec2 k = radialFromQ((p0 * cosh(s) + v * sinh(s)) * ch + n * sh);
   return vec2(uCenter.x + uRpx * k.x, uCenter.y - uRpx * k.y);
-}${stripAlong('radial')}`;
+}${stripAlong('radial', 'goesRound(n)')}`;
 
 // The same in the deep camera: the place at u, the way along the line from its point nearest the camera's own middle.
 const DEEP_LINE_GLSL = `
@@ -136,7 +148,7 @@ vec2 proj(vec3 p, out float k) {
     return vec2(uCenter.x + uRpx * p.x * invZ, uCenter.y - uRpx * p.y * invZ);
   }
   if (uChart == 5) {
-    if (isStrip()) {
+    if (isStrip() || isRing()) {
       vec2 at = radialFromQ(p), two = radialUnits(p).xy;
       k = uRpx * sqrt(two.x * two.y);
       return vec2(uCenter.x + uRpx * at.x, uCenter.y - uRpx * at.y);
@@ -262,6 +274,7 @@ float acrossPx(vec3 p, vec2 P, vec2 bn, float k) {
 //  So many units off the line are so many px as the two scales make of that way. The geodesic strip's two are off its own line and along that.)
 const RADIAL_WAY_GLSL = RADIAL_UNITS_GLSL + `
 vec4 radialWay(vec3 q, vec3 n) {
+  if (isRing()) return vec4(radialUnits(q).xy, 1.0, 0.0);     // (which has one scale, whichever way)
   if (isStrip()) {
     float c = sqrt(1.0 + q.y * q.y);
     vec2 w = vec2(n.y * c + (n.x * q.x - n.z * q.z) * q.y / c, (n.x * q.z - n.z * q.x) / c);
@@ -311,6 +324,7 @@ uniform vec3 uRound;   // what the print adds to the ground's light where its co
 uniform vec4 uPast;    // which part of it the list has at a place: listedAt's three (0: the ground has nothing of it); and does this go into a picture that keeps light?
 uniform vec2 uFadeZ;   // … from where to where it is let go
 uniform int uByCopy;   // … and is that by how far off its copy's middle is, as bands are? 0: by the pixel's own place, as fills are
+uniform vec4 uRadial;  // (radial-chart.js: of a tube's ring, whose number is ${RING}, the last is its hole's radius)
 out vec4 o;
 ${SHUTTER_LIGHT_GLSL}${LISTED_GLSL}
 // By the disc's rim the ground has the light of what is missing there of the print.
@@ -331,6 +345,7 @@ void main() {
   float bandD = abs(uSize.y > uSize.x ? (pos.x - uCenter.x) : (pos.y - uCenter.y)) - 1.57079632679 * uUhp.y;
   // (a window deep in a zoom has a rim of its own. Until Fri 25 Dec 2026 its ground was a disc of one px, and past 16 times the pane's black turned to the page's dark grey)
   float d = uDeepAxis.z > 0.5 ? deepDistRimAt(pos, uSize) : uChart == 1 ? (pos.y - uUhp.x) : uChart == 4 ? bandD : (length(pos - uCenter) - uRpx);
+  if (uChart == 5 && uRadial.x > ${RING}.0 - 0.5) d = max(d, uRadial.w * uRpx - length(pos - uCenter));
   if (uChart != 1 && uChart != 4 && uOpaqueRim > 0.5) {
     float padRim = 4.0 / max(1.0, uDpr);
     if (d > padRim) discard;
@@ -668,7 +683,8 @@ void main() {
     //  toward the funnel. The cuff comes as near the middle as asinh |n z| and runs out at the angle acos(|n z| / |n xy|)
     //  to either side of that way: in between it comes no nearer than the lesser of the two, but for a few hundredths)
     float pad = (3.5 + 1.0 / uDpr) / uRpx, h = length(aNorm.xy);
-    vec2 c = aCorner * (1.0 + pad);
+    // (of a tube's ring the end that flares out to the rim has the whole round, and the one that flares in to the hole what is within the waist)
+    vec2 c = aCorner * ((isRing() && aNorm.y > 0.0 ? exp(-1.57079633 * uRadial.z) : 1.0) + pad);
     // (the strip has no round. Its line lies level, and the end has all of the picture on its own side of it; while Play turns the surface about a point of the line, all of it)
     if (isStrip()) {
       vec2 lo = vec2(0.0), hi = uSize;
@@ -680,7 +696,7 @@ void main() {
       }
       c = (mix(lo, hi, 0.5 * aCorner + 0.5) - uCenter) * vec2(1.0, -1.0) / uRpx;
     }
-    else if (aNorm.z < 0.0) {
+    else if (aNorm.z < 0.0 && !isRing()) {
       float out0 = min(radialR(asinh(-aNorm.z)), -aNorm.z / h) - 0.05 - pad, wide = aNorm.z > -0.05 ? 1.0 : sqrt(max(0.0, 1.0 - aNorm.z * aNorm.z / (h * h))) + 0.05;
       vec2 u = -aNorm.xy / h, b = vec2(mix(min(1.0, out0), 1.0 + pad, 0.5 * aCorner.x + 0.5), aCorner.y * min(1.0, wide) + aCorner.y * pad);
       c = u * b.x + vec2(-u.y, u.x) * b.y;
@@ -727,12 +743,14 @@ uniform vec2 uLinePen;
 out vec4 o;
 ${CHART_RIM_COV_GLSL}${HYP_EDGE_FADE_GLSL}${FUNNEL_DIST_GLSL}${DEEP_BESIDE_GLSL}${DEEP_BEYOND_GLSL}
 float linePen(vec2 uv) { float in2 = max(0.0, 1.0 - dot(uv, uv)); return uLinePen.y + (uLinePen.x > 0.0 ? uLinePen.x * uRpx * (uChart == 2 ? pow(in2, 0.75) : 0.5 * in2) : 0.0); }
+// (a tube's ring ends at the hole's rim as well: an end that flares in to it lays its levels closer and closer there)
+float rimOf(vec2 css) { float cov = chartRimCov(css); return uChart == 5 && isRing() ? cov * clamp(0.5 + (length(css - uCenter) - uRadial.w * uRpx) * uDpr, 0.0, 1.0) : cov; }
 // How far the pixel lies beyond the cuff, px, or beyond the level that lies so far past it that s is the sinh of it.
 float beyondPx(vec2 uv, float s) { return uDeepAxis.z > 0.5 ? deepBeyond(s) : funnelDist(uv, vNorm.xyz, s) * pxOfUv(uv); }`;
 
 export const FUNNEL_FS = `${funnelFsHead('in vec4 vTint;\n', '')}
 void main() {
-  float rimCov = chartRimCov(vCssPos);
+  float rimCov = rimOf(vCssPos);
   if (rimCov <= 0.002) discard;
   vec2 uv = uChart == 4 ? bandW(vCssPos) : vUv;
   if (uDeepAxis.z > 0.5) deepLook(vCssPos, vNorm.xyz);
@@ -756,7 +774,7 @@ void main() {
 
 export const FUNNEL_CUFF_FS = `${funnelFsHead('', 'uniform vec4 uHiCol;\n')}
 void main() {
-  float rimCov = chartRimCov(vCssPos);
+  float rimCov = rimOf(vCssPos);
   if (rimCov <= 0.002) discard;
   vec2 uv = uChart == 4 ? bandW(vCssPos) : vUv;
   if (uDeepAxis.z > 0.5) deepLook(vCssPos, vNorm.xyz);
@@ -1114,8 +1132,9 @@ void main() {
     vec3 n = aP0.xyz;
     float h = length(n.xy);
     vec3 p0 = vec3(n.z * n.xy / h, h), v = vec3(n.y / h, -n.x / h, 0.0);
-    pos = radialStrip(p0, v, n, 1.0, 0.0, asinh(aEndA.x), asinh(aEndA.y), 16.0, 0.5 * aCorner.x + 0.5, aCorner.y, padPx);
+    pos = radialStrip(p0, v, n, 1.0, 0.0, radialU(n, aEndA.x), radialU(n, aEndA.y), 16.0, 0.5 * aCorner.x + 0.5, aCorner.y, padPx);
     uv = vec2(pos.x - uCenter.x, uCenter.y - pos.y) / uRpx;
+    pos = ringTurned(pos, aEndA.z);
   } else if (uChart == 1) {
     float a = aP0.z - aP0.y;
     if (abs(a) > 1e-4) {
@@ -1208,6 +1227,7 @@ float unitHere() {
   if (uChart == 1) return max(0.0, uUhp.x - vCssPos.y);
   if (uChart == 4) { vec2 z = ${bandXY('vCssPos')}; return uUhp.y * max(0.0, cos(z.y)); }
   float r = length(vUv);
+  if (uChart == 5 && isRing()) return uRpx * uRadial.z * r * max(0.0, cos(1.57079633 + uRadial.y * log(max(r, 1e-9))));
   if (uChart == 5) { float rho = radialRho(min(r, 1.0)), sh = sinh(rho); return uRpx * sqrt(radialDr(rho) * (sh > 1e-3 ? r / sh : radialDr(0.0))); }
   return uChart == 2 ? uRpx * pow(max(0.0, 1.0 - r * r), 0.75) : 0.5 * uRpx * max(0.0, 1.0 - r * r);
 }
@@ -1417,6 +1437,7 @@ void main() {
       vec3 p0 = vec3(vn.z * vn.xy / h, h), v = vec3(vn.y / h, -vn.x / h, 0.0);
       pos = radialStrip(p0, v, vn, ch, aStrip.y * sh, aSpan.x, aSpan.y, 16.0, 0.5 * aStrip.x + 0.5, -aStrip.y, 2.0 / uDpr + 1.0);
       uv = vec2(pos.x - uCenter.x, uCenter.y - pos.y) / uRpx;
+      pos = ringTurned(pos, aSpan.z);
     } else if (uChart == 1) {
       float a = vn.z - vn.y, b = vn.z + vn.y, padCss = 2.0 / uDpr + 2.5;
       if (aSpan.x > -50.0) {
@@ -1529,7 +1550,7 @@ void main() { vAlpha = aAlpha; vCssPos = aPos; gl_Position = toNdc(aPos, uSize);
 
 export const KAGOME_POLY_FS = COMMA_FS;
 
-// Chart-aware 2-pass exact Lie-group flow blur for UHP (uChart == 1), Klein disc (uChart == 2), the band (uChart == 4), and the radial views and the geodesic strip (uChart == 5).
+// Chart-aware 2-pass exact Lie-group flow blur for UHP (uChart == 1), Klein disc (uChart == 2), the band (uChart == 4), and the radial views, the geodesic strip and the ring (uChart == 5).
 export const FLOW_CHART_VS = QUAD_VS;
 
 /** What every pass of the shutter is told: the picture it reads, its size, and its moments. */

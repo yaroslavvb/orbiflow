@@ -9,11 +9,11 @@
 
 import { cuspDepth, cutsOf, funnelDepth } from './model.js';
 import { chartGeom, isRadialChart, radialSeen } from './chart.js';
-import { isStripChart } from './strip-chart.js';
+import { isRingChart } from './ring-chart.js';
 import { radialAcross } from './radial-chart.js';
 import { listedRound, riemannConeRadius, riemannLineRadius } from './euclid-chart.js';
 import { areaOfState, cusped, funnelled } from './tree.js';
-import { straightRim, liesLevel, asBall } from './chart-kinds.js';
+import { straightRim, isOfTubes, liesLevel, asBall } from './chart-kinds.js';
 import { usesScrollLayout } from './print-kinds.js';
 import { marksSeenTo } from './marks.js';
 import { getSceneMeta, reachOf } from './pattern.js';
@@ -139,12 +139,15 @@ export function createPageSceneReach({
     return Math.min(7.4, Math.max(whole, cuff, before, cut, disc.radius() + Math.max(glPad, strandy() ? reach - 0.65 : 0)));
   }
 
-  const onStrip = () => page.view.m.kind === 'H' && isStripChart(page.view.chartKind);
+  /** On one of the two views of a tube, the geodesic strip or the ring; and on the ring, half of what goes round it, along the waist, in the plane's unit (0: not on it). */
+  const onStrip = () => page.view.m.kind === 'H' && isOfTubes(page.view.chartKind);
+  const halfRound = () => (onStrip() && isRingChart(page.view.chartKind) ? getDisc().hypGeom().half : 0);
   /**
    * The geodesic strip goes on along its line, on which every copy stands, to the pane's two sides: so far the list goes, and as much farther as a piece of the print reaches from the place that it is listed by.
-   * (It is made for the surfaces whose copies stand in a row: there are few of them however far it goes.)
+   * (It is made for the surfaces whose copies stand in a row: there are few of them however far it goes.) The ring has as many as go round it, and what is a piece of a copy goes on over its seam.
    */
   function stripReach() {
+    if (isRingChart(page.view.chartKind)) return getDisc().radius();
     const { print, pane: { collar } } = page;
     let reach = 0;
     if (strandy() && collar) for (const p of collar) if (p && p.reach > reach) reach = p.reach;
@@ -255,7 +258,7 @@ export function createPageSceneReach({
     const alone = !preRaw && !want.whole && !marksAlone && tilesAlone(m);
     // (a print laid by tiles has them from its own short list, and the marks over it, where they are shown, from theirs)
     const stars = laid && (alone || marksAlone) ? { cull: uhpCull, R: reachOf(m.geo, rBase, { scaleCull }, !!uhpCull).rWalk, leastPx: endOfPieces(), farther: FARTHER[page.view.chartKind] } : null;
-    return { empty: false, rBase, rFade: radial ? radial.end + 0.15 : rBase, beyond: radial ? radial.beyond : 0, arms, onlyLines, tilesAlone: alone, stars, marksAlone, seenTo: marksAlone ? seenTo(disc) : undefined, dirCull, uhpCull, scaleCull, skipSegs, coneR, lineR, at, reach, mirrorsUnder: want.mirrorsUnder, sliding: !!want.sliding };
+    return { empty: false, rBase, rFade: radial ? radial.end + 0.15 : rBase, beyond: radial ? radial.beyond : 0, arms, onlyLines, tilesAlone: alone, stars, marksAlone, seenTo: marksAlone ? seenTo(disc) : undefined, dirCull, uhpCull, scaleCull, skipSegs, coneR, lineR, at, reach, mirrorsUnder: want.mirrorsUnder, sliding: !!want.sliding, round: halfRound() };
   }
 
   /**
