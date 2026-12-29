@@ -161,6 +161,7 @@ export function createViewsUI(deps) {
     //  key. Nothing of it reaches the page, whose own arrows slide the picture.)
     viewsNote.addEventListener('keydown', (ev) => {
       if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closeViewsNote(true); return; }
+      if (ev.key === 'Tab' && whole) { closeViewsNote(false); return; }                                // (on to what comes next, as from the last line of the prints')
       walkList(ev, [...viewsRowsEl.children], (b) => {
         b.focus();
         if (b.dataset.view && b.dataset.view !== viewsNow().now) deps.setChart(b.dataset.view);
