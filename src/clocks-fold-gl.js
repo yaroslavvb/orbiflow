@@ -27,7 +27,7 @@ import { BAKE_HALF, SCROLL_LAID_GLSL, bakeStep, edgeAt, fillScrollTextures, inks
 import { radialSeen, unproject } from './chart.js';
 import { SCREEN_TO_Q_GLSL, DOMAIN_MAX_FOLD_STEPS } from './domain-gl-shaders.js';
 import { RADIAL_GLSL, RADIAL_PIXEL_GLSL, bindRadialUniform, radialPlaceAt, radialR } from './radial-chart.js';
-import { isStripGeom } from './strip-chart.js';
+import { isStripGeom, stripOfPx, stripPoint } from './strip-chart.js';
 import { packDomainWalls } from './domain-bake.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL } from './hyp-deep-zoom.js';
 import { WALL_UBO_GLSL, worstWallGLSL } from './fluid-shaders-common.js';
@@ -38,7 +38,7 @@ import { onSmallPicture, painterAhead, programsAhead } from './programs-ahead.js
 import { loop } from './loop.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
 import { crowdedAt, markMost, mirrorInk4, mirrorPen } from './marks.js';
-import { mdot } from './hyp.js';
+import { mdot, tx } from './hyp.js';
 import { isGeoStale } from './tree.js';
 import { createGpuFenceTracker, fenceMetrics } from './gpu-monitor.js';
 import { handOn } from './play-swipe.js';
@@ -118,8 +118,12 @@ void main() {
   float inside = uChart == 5 ? clamp(0.5 - beyond * uDpr, 0.0, 1.0) : beyond > 0.0 ? 0.0 : 1.0;
   vec4 outside = c;
   if (inside <= 0.0) { o = c; return; }
+  ivec2 cell = ivec2(clamp(pos / uSize, vec2(0.0), vec2(0.999)) * vec2(uSeedN));
   vec3 qPic, vx, vy;
-  if (uChart == 5) radialPixel(vec2(pos.x - uCenter.x, uCenter.y - pos.y) / uRpx, uRpx, qPic, vx, vy);
+  // (a pixel of the geodesic strip is told from the place of its line under the cell's middle, where its way home starts: seedsOf)
+  vec2 from = uCenter, mid = (vec2(cell) + 0.5) * uSize / vec2(uSeedN);
+  if (isStrip()) from = uRadial.w > 0.5 ? vec2(from.x, mid.y) : vec2(mid.x, from.y);
+  if (uChart == 5) radialPixel(vec2(pos.x - from.x, from.y - pos.y) / uRpx, uRpx, qPic, vx, vy);
   else screenToQPicWithDeriv(pos, uChart, uUhp, uCenter, uRpx, qPic, vx, vy);
   // (a pixel by the rim, whose copy is too small to draw, is not folded: it is the ground, or nothing but mirrors)
   float mine = form(qPic, uSizeBy), unit = unitBy(mine);
@@ -127,7 +131,6 @@ void main() {
   // radius for that, a pale ring 40 px wide on his laptop: its mirrors go out where they crowd, as they do up a cusp)
   float gone = uMirrorLaw.y, linesOut = uLinesApart > 0.0 ? clamp((uLinesApart * unit / gone - 1.0) / 2.2, 0.0, 1.0) : 1.0;
   if (uReach * uGrow * unit < ${FOLD_LEAST.toFixed(2)} && (uMirror.a <= 0.0 || unit <= uAllLines.x || linesOut <= 0.0)) { lay(c, uMirror.rgb, uMirror.a * linesOut * uAllLines.y); o = inside < 1.0 ? mix(outside, c, inside) : c; return; }
-  ivec2 cell = ivec2(clamp(pos / uSize, vec2(0.0), vec2(0.999)) * vec2(uSeedN));
   vec4 m0 = texelFetch(uSeeds, ivec2(3 * cell.x, cell.y), 0);
   mat3 M = mat3(m0.xyz, texelFetch(uSeeds, ivec2(3 * cell.x + 1, cell.y), 0).xyz, texelFetch(uSeeds, ivec2(3 * cell.x + 2, cell.y), 0).xyz);
   vec3 q = M * qPic, by = M * uSizeBy;
@@ -230,19 +233,23 @@ function reachOfNumbers(G, p) {
  * them the kind of copy there }. `T`: the picture into the piece's frame, unfolded.
  * The card's numbers have seven places, and what they lose in a far cell's matrix is as many pixels as the cell is far (cosh) and the
  * picture large: so a cell's way is taken from as far out as costs a fiftieth of a pixel, and a pixel goes the rest by itself.
+ * The geodesic strip goes on along its line, and how far a point goes for a pixel is lost to those seven places ten units along it, which his wide frame shows at half its size: there the scrolls had a fringe of noise, and two units on they were a gray cloud. So there a
+ * cell's way starts at the place of the line that is under its middle (underCell), and every cell is as near then as the one in the middle of the picture.
  */
 function seedsOf(set, G, T, W, H) {
-  const nx = Math.min(32, Math.max(3, Math.round(W / SEED_PX))), ny = Math.min(32, Math.max(3, Math.round(H / SEED_PX))), at = new Float32Array(12 * nx * ny), o = [0, 0, 1];
+  const nx = Math.min(32, Math.max(3, Math.round(W / SEED_PX))), ny = Math.min(32, Math.max(3, Math.round(H / SEED_PX))), at = new Float32Array(12 * nx * ny), o = [0, 0, 1], isStrip = isStripGeom(G);
   for (let j = 0, k = 0; j < ny; j++) for (let i = 0; i < nx; i++, k += 12) {
-    const p = pointToward(G, ((i + 0.5) * W) / nx, ((j + 0.5) * H) / ny), far = Math.max(1.5, 1.3e5 / reachOfNumbers(G, p));
+    const x = ((i + 0.5) * W) / nx, y = ((j + 0.5) * H) / ny, along = isStrip ? stripOfPx(G, x, y)[0] : 0, from = isStrip ? mul3(T, tx(along)) : T, p = isStrip ? underCell(G, x, y, along) : pointToward(G, x, y), far = Math.max(1.5, 1.3e5 / reachOfNumbers(G, p));
     if (p[2] > far) { const s = Math.sqrt((far * far - 1) / (p[2] * p[2] - 1)); o[0] = s * p[0]; o[1] = s * p[1]; o[2] = far; } else { o[0] = p[0]; o[1] = p[1]; o[2] = p[2]; }
-    const loc = tcLocate(set.tc, apply3(T, o)), M = mul3(loc.f, T);
+    const loc = tcLocate(set.tc, apply3(from, o)), M = mul3(loc.f, from);
     for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) at[k + 4 * c + r] = M[3 * r + c];
     at[k + 3] = loc.vi;
   }
   return { nx, ny, at };
 }
 const SEED_PX = 64;
+/** The point under the place (x, y) of the geodesic strip, told from the place of its line that is `along` it. */
+const underCell = (G, x, y, along) => { const [s, d] = stripOfPx(G, x, y); return stripPoint(s - along, d); };
 /** The point of the plane under a place of the picture, or, of one that lies off it, a point inside towards it. */
 function pointToward(G, x, y) {
   const u = unproject(G, x, y);
@@ -428,9 +435,10 @@ const BLANK = {
 export function foldAt(pic, x, y) {
   const { set, G, seeds } = pic, F = foldOf(set), u = unproject(G, x, y);
   if (!u) return null;
-  const part = (at, n) => Math.floor(Math.min(0.999, Math.max(0, at)) * n), cell = 12 * (seeds.nx * part(y / pic.H, seeds.ny) + part(x / pic.W, seeds.nx)), S = 4 * MAX_FLUID_WALLS;
+  const part = (at, n) => Math.floor(Math.min(0.999, Math.max(0, at)) * n), i = part(x / pic.W, seeds.nx), j = part(y / pic.H, seeds.ny), cell = 12 * (seeds.nx * j + i), S = 4 * MAX_FLUID_WALLS;
+  const p = isStripGeom(G) ? underCell(G, x, y, stripOfPx(G, ((i + 0.5) * pic.W) / seeds.nx, ((j + 0.5) * pic.H) / seeds.ny)[0]) : u.p;
   const by3 = (at, i, v) => [0, 1, 2].map((r) => at[i + r] * v[0] + at[i + 4 + r] * v[1] + at[i + 8 + r] * v[2]), onto = (v, i) => [0, 1, 2].map((r) => F.buf[S + 4 * i + r] * v[0] + F.buf[2 * S + 4 * i + r] * v[1] + F.buf[3 * S + 4 * i + r] * v[2]);
-  let q = by3(seeds.at, cell, u.p), by = by3(seeds.at, cell, sizeVector(G)), kind = seeds.at[cell + 3], home = false;
+  let q = by3(seeds.at, cell, p), by = by3(seeds.at, cell, sizeVector(G)), kind = seeds.at[cell + 3], home = false;
   q[2] = Math.sqrt(1 + q[0] * q[0] + q[1] * q[1]);
   for (let step = 0; step < DOMAIN_MAX_FOLD_STEPS && !home; step++) {
     let best = -1, least = q[2] * (1 - 1e-5);

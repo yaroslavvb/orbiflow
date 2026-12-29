@@ -276,6 +276,23 @@ test('the Clocks and the Scrolls: a pixel is folded into the copy that it lies i
   assert.ok(sum / on < 0.01 && far < 0.01 * on, `${(sum / on).toFixed(4)} off in the mean, and ${far} of ${on} by more than .3`);
 });
 
+test('far along the strip the scrolls are what they are in its middle: pulled back to half, his wide frame shows ten units to either side of it and a phone eleven; and a card that tells every pixel from the middle has no digits left there', () => {
+  const toss = tosses(71);
+  for (const [size, dpr] of [[[1920, 929], 2], [[443, 960], 2.44], [[930, 372], 2.44]]) for (const sig of TUBES) {
+    const G = strip(size, 0.5), S = clocksOf(sig, G), at = foldCard(S.pic, { dpr, more: { uLineA: 0, uMirror: [0, 0, 0, 0] } }), ink = S.pic.cls[0].ink, long = Math.max(...size) / (2 * G.S);
+    let n = 0, on = 0, sum = 0, far = 0;
+    for (let k = 0; k < 1600 && n < 240; k++) {
+      const [x, y] = project(G, stripPoint((k % 2 ? 1 : -1) * (long - 0.05 - 2.4 * toss()), 1.4 * (toss() - 0.5))).map((v) => (Math.floor(v * dpr) + 0.5) / dpr), u = onScroll(S, x, y);
+      if (!(x > 0 && x < G.W && y > 0 && y < G.H) || Math.hypot(u.u, u.v) > 1.1) continue;
+      const share = Array.from({ length: 16 }, (_, i) => { const a = onScroll(S, x + ((i % 4) - 1.5) / 4 / dpr, y + (Math.floor(i / 4) - 1.5) / 4 / dpr); return +inScroll(a.u, a.v) / 16; }).reduce((a, b) => a + b), off = Math.abs((at(x, y)[2] - BG[2] / 255) / (ink[2] - BG[2] / 255) - share);
+      n++; on += share > 0.5; sum += off; far += off > 0.3;
+    }
+    assert.ok(n > 60 && on > 20, `${sig} at ${size}: ${n} pixels, ${on} on a scroll`);
+    // (as near the middle of the same pictures: .000 to .011 in the mean, and at the most 2 of 160 by more than .3, where a pixel lies across the end of a scroll)
+    assert.ok(sum / n < 0.016 && far <= 3, `${sig} at ${size}: from ${(long - 2.45).toFixed(1)} to ${long.toFixed(1)} units along the line a pixel is ${(sum / n).toFixed(3)} of the ink off in the mean, and ${far} of ${n} by more than .3`);
+  }
+});
+
 // (where the marks go by the picture's size, markMost says it: the lane of the larger marks of Mon 28 Dec 2026)
 test('f∗\'s mirror is one line as wide as every mirror, level across the picture and nowhere paler; the others have none', () => {
   for (const [size, zoom, off] of LOOKS) {
