@@ -331,6 +331,21 @@ test('what a hand draws comes back with each beat in the next colour, by the ste
     assert.ok(count.size === copiesOn(d) * sp.length && [...count.values()].every((x) => x >= beats && x <= beats + 2), `${name}: in every copy with every beat (${[...count.values()]})`);
   }
   assert.ok(laid > 300 && backwards > 30 && over > 10, `${laid} layings, ${backwards} of them in a copy that runs backwards, ${over} over walls that carry the colours`);
+  // on sheets a stroke is laid at its own place on every other one, so much of the whole period later as that is on: some whole beats and a part of one, so it comes there within a beat, in the ink of so many beats before
+  let onSheets = 0;
+  for (const [sig, text, N] of ON_SHEETS) {
+    const { d } = jetsOf(sig, text), { m } = the(sig), { tc, colorSym: sym } = d, { n, step, beats } = tc, t0 = 0.4, sr = createStrokeRound(), seen = [], ink = sym.inks[n > 1 ? 1 : 0].a;
+    putOn(m, said(text));
+    const at = (x, y) => ({ p: [x, y, Math.hypot(1, x, y)] }), sp = strokeSplats(m, d, at(0.11, 0.07), at(0.15, 0.1), ink, { targetPx: 0, zoom: 1 }), plan = strokeEchoes(d, sp, t0);
+    assert.ok(plan.length === (N - 1) * sp.length && plan.every((e) => e.wait >= 0 && e.wait < TC_PERIOD), `${sig} ${text}: once on each of the other sheets`);
+    sr.add(sp, plan, t0, TC_PERIOD, 1, null, (rgb, k, perm) => inkLater(d, rgb, k, perm));
+    for (let k = 1; k / 60 <= 2 * TC_PERIOD + 0.2; k++) sr.feed(t0 + k / 60, (s) => seen.push({ t: t0 + k / 60, s: { ...s } }));
+    for (const { t, s } of seen) {
+      const from = sp.find((x) => x.src === s.src), on = mod(s.symPerm[2] - from.symPerm[2], N), k = Math.round((t - t0) / TC_PERIOD - (on * beats) / N), off = Math.abs(t - t0 - (k + (on * beats) / N) * TC_PERIOD);
+      assert.ok(off < 0.05 && far(s.color, turnInk(sym, ink, inkOfCode(sym, wheelCode(permShift(n, mod(k * step, n)))))) < 1e-6, `${sig} ${text}: ${on} sheets on at ${t.toFixed(2)} s, ${k} beats after its first time of all`); onSheets++;
+    }
+  }
+  assert.ok(onSheets > 30, `${onSheets}`);
   // with no step a stroke is as it was: with colours alone it is laid once in each copy, and with a time it comes back in its own ink
   for (const [sig, text, every] of [['*442', 'c2.0.0.1', 0], ['*442', 't2.0.0.1', TC_PERIOD]]) assert.equal(strokePeriod(jetsOf(sig, text).d.tc), every, `${sig} ${text}`);
   const plain = createStrokeRound(), splat = { color: [0.1, 0.4, 0.9] }, back = [];
