@@ -45,7 +45,7 @@ function el(id = '', className = '') {
 const getComputedStyle = () => ({ position: 'absolute', bottom: 'auto', top: '0px', getPropertyValue: () => '' });
 const win = { innerHeight: 1000, heard: new Map(), addEventListener(type, fn) { win.heard.set(type, [...(win.heard.get(type) || []), fn]); }, getComputedStyle };
 const doc = { activeElement: null, documentElement: el('html'), defaultView: win, createElement: () => el(), addEventListener() {} };
-const ROWS = [['print-visc', 'visc-range'], ['print-wells', 'wells-range'], ['print-cut', 'cut-range']];
+const ROWS = [['print-nozzle', 'nozzle-range'], ['print-visc', 'visc-range'], ['print-wells', 'wells-range'], ['print-cut', 'cut-range']];
 const names = { document: doc, window: win, Element: Object, getComputedStyle }, was = Object.keys(names).map((k) => [k, globalThis[k]]);
 before(() => Object.assign(globalThis, names));
 after(() => { for (const [k, v] of was) { if (v === undefined) delete globalThis[k]; else globalThis[k] = v; } });
@@ -61,7 +61,7 @@ function page(sig, print = 'jets', coat = '') {
   const rows = put('print-rows'); rows.hidden = true; menu.append(rows);
   for (const [row, range] of ROWS) { rows.append(put(row)); for (const id of [range, range.replace('range', 'out'), range.replace('range', 'stops')]) els[row].append(put(id)); }
   const state = { view: { m: makeModel(parseSignature(sig)) }, print: { kind: print, surfacePrint: coat, cut: 'own' }, choice: {}, pane: {} }, events = [];
-  const fluid = { getViscosity: () => 0.75, getJetWells: () => ({ counts: [1, 2, 4], count: 2, natural: 2 }), getJetStyle: () => null };
+  const fluid = { getNozzle: () => 0.2, getViscosity: () => 0.75, getJetWells: () => ({ counts: [1, 2, 4], count: 2, natural: 2 }), getJetStyle: () => null };
   const ui = createPrintMenuUI({ $: (id) => els[id] || null, page: state, getFluid: () => fluid, getSkipLog: () => ({ recordEvent: (op, d) => events.push(`${op} ${d.to}`) }), closeViewsNote() {}, hostFoot() {}, onSetPrint() {}, address() {}, touch() {} });
   installPrintKey({ parts: { popups: { closePopups: (keep) => events.push(`others away but ${keep}`) }, printMenu: ui }, dom: { $: (id) => els[id] || null } });
   ui.syncPrintUI();
@@ -78,7 +78,7 @@ function page(sig, print = 'jets', coat = '') {
 test('which lines are the short list\'s is written on them: Jets, Clocks, Weave and Quotient', () => {
   assert.deepEqual(LINES.filter(([, more]) => !more).map(([id]) => id), SHORT);
   assert.deepEqual(LINES.map(([id]) => id), ['jets', 'chain', 'scrolls', 'clocks', 'weave', 'pebbles', 'quotient', 'pants', 'draw'], 'the long list, in its order');
-  assert.match(template, /<div class="print-rows" id="print-rows" hidden>\s*<div class="print-visc" id="print-visc"/, 'the settings stand in one block of the list, not there until the long one opens');
+  assert.match(template, /<div class="print-rows" id="print-rows" hidden>\s*<div class="print-visc" id="print-nozzle"/, 'the settings stand in one block of the list, not there until the long one opens');
 });
 
 test('a press is the short list, with no settings under it: the four, and the print in front where that is another', () => {
@@ -149,8 +149,22 @@ test('the arrow keys walk what is in sight: the four of the short list; the line
   assert.deepEqual(p.walk(5), ['clocks', 'weave', 'quotient', 'jets', 'clocks'], 'no stop at a line that is not there');
   p.tab(); assert.equal(p.menu.hidden, true, 'Tab leaves the short list: it has nothing under its lines');
   p.arrow();
-  assert.deepEqual(p.walk(LINES.length + 2), [...LINES.map(([id]) => id).slice(1), 'visc-range', 'wells-range', 'jets']);
-  p.tab(); assert.equal(doc.activeElement.id, 'visc-range', 'and Tab goes from the lines to the settings');
+  assert.deepEqual(p.walk(LINES.length + 3), [...LINES.map(([id]) => id).slice(1), 'nozzle-range', 'visc-range', 'wells-range', 'jets']);
+  assert.deepEqual([1, 2, 3].map(() => { p.tab(); return doc.activeElement.id; }), ['nozzle-range', 'visc-range', 'wells-range'], 'and Tab goes from the lines to the settings, and through them');
+});
+
+// His ask, typed Mon 28 Dec 2026, about 16:54: "Can you make this a parameter to Jets, which appears on long press? I want to experiment with it." (What the row does: nozzle-row.test.js.)
+test('the size of the Jets\' nozzles is on the long list alone, the first of what is set there, and under no other print', async () => {
+  const rowsOf = (p) => (p.rows.hidden ? [] : p.rows.children.filter((r) => !r.hidden).map((r) => r.id));
+  for (const [sig, way] of [['3333', 'hold'], ['*642', 'right'], ['532', 'arrow'], ['*632', 'right'], ['22i', 'arrow'], ['oo', 'right'], ['7.', 'arrow']]) {
+    const p = page(sig, 'jets');
+    p.press(); assert.deepEqual(rowsOf(p), [], `${sig}, a press`);
+    if (way === 'arrow') p.press();                          // (an arrow key on the key of an open list goes through that)
+    await p[way](); assert.deepEqual(rowsOf(p), ['print-nozzle', 'print-visc', 'print-wells'], `${sig}, ${way}`);
+    assert.equal(p.rows.children[0].children.find((c) => c.id === 'nozzle-out').textContent, '0.20', 'and it says what the fluid has');
+  }
+  for (const print of PRINTS.filter((k) => k !== 'jets')) { const p = page('3333', print); p.arrow(); assert.ok(!rowsOf(p).includes('print-nozzle'), print); }
+  const shape = page('oo', 'jets', 'plane'); shape.arrow(); assert.deepEqual(rowsOf(shape), [], 'a Shape in Plain shows no Jets');
 });
 
 test('right and left go between the Scrolls and the Clocks where both are in sight, and from the Clocks of the short list to no line that is not there', () => {

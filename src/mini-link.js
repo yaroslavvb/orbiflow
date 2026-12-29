@@ -2,16 +2,18 @@
 //
 // His words, typed Mon 28 Dec 2026: "When I press M, it should take me to Orbiflow Mini with the same screen." Mini reads the full app's
 // words (mini/viewer/link.js) and has opening views and usual settings of its own. So what this page leaves out of its address, for it
-// opens like that anyhow, is said here: the chart, the place, the zoom, the marks and the print. The other way is mini's own fullLink.
+// opens like that anyhow, is said here: the chart, the place, the zoom, the marks, the print and how large the Jets' nozzles are (nozzle.js:
+// large ones here, where Mini opens with very small ones). The other way is mini's own fullLink, which says the size too.
 
 import { ballFrom } from './ball-words.js';
 import { asBall } from './chart-kinds.js';
 import { defaultRiemannView, isRosette } from './euclid-chart.js';
 import { decode } from './model.js';
+import { JETS_NOZZLE } from './nozzle.js';
 import { turnToken } from './sphere.js';
 
 const PRINTS = ['jets', 'clocks', 'pebbles', 'quotient'];                    // (what Mini draws; any other print opens there in the Jets)
-const TAKES = ['k', 'p', 'print', 'chart', 'tc', 'dir', 'rate', 'play', 'paused', 'marks', 'v'], LENS = ['z', 'pan', 'ball'];
+const TAKES = ['k', 'p', 'print', 'nozzle', 'chart', 'tc', 'dir', 'rate', 'play', 'paused', 'marks', 'v'], LENS = ['z', 'pan', 'ball'];
 const NEAREST = 128;                                                         // (Mini's largest zoom)
 
 /** How near the picture is, how far aside, and how its ball stands. Past 8 times Riemann's ball has words of its own for that (ball-words.js), and a rosette opens here on a ball that leans back, which stands upright in Mini. The inverted
@@ -34,6 +36,7 @@ export function miniHome(href, elsewhere = false) {
 export function miniLink(words, { chart = '', v = '', marks = false, tc = '' } = {}, home = 'orbiflow-mini/') {
   const said = new URLSearchParams(words), link = new URLSearchParams();
   for (const key of TAKES) if (said.has(key)) link.set(key, said.get(key));
+  if (link.get('print') === 'jets' && !link.has('nozzle')) link.set('nozzle', String(JETS_NOZZLE));
   if (!PRINTS.includes(link.get('print'))) link.set('print', 'jets');
   if (chart) link.set('chart', chart);
   for (const [key, value] of Object.entries(lensOf(said, words, chart))) link.set(key, value);

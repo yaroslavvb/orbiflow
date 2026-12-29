@@ -18,7 +18,7 @@ section('his notes of Fri 11 Dec 2026, 11:36 to 11:47 ("in the Time and Color se
   await openPrints(P, true); await waitFrames(P, 3);
   const ico = await P.evaluate(() => {
     const box = (e) => { if (!e) return null; const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return { w: r.width, h: r.height, seen: r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden' }; };
-    const tc = document.getElementById('print-tc'), vl = document.querySelector('.print-visc-lab'), vw = vl.querySelector('.jsr');
+    const tc = document.getElementById('print-tc'), vl = document.querySelector('#print-visc .print-visc-lab'), vw = vl.querySelector('.jsr');
     // (the words a reader of the page sees in the two rows: what is left of their text when the words kept for a reader of the screen are taken out)
     const seenText = (el) => { const c = el.cloneNode(true); for (const x of c.querySelectorAll('.jsr, [aria-hidden="true"]')) x.remove(); return c.textContent.replace(/\s+/g, ' ').trim(); };
     return { tcIcons: [...tc.querySelectorAll('svg')].map(box), tcSeen: seenText(tc), tcName: tc.getAttribute('aria-label'), tcTitle: tc.title,

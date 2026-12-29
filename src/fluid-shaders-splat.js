@@ -2,7 +2,7 @@
 // pass (SPLAT_VEL_FS, SPLAT_DYE_FS), or all of a step's jets in one (BATCH_SPLAT_VEL_FS, BATCH_SPLAT_DYE_FS).
 
 import {
-  GLSL_HDR, HYP_MINKOWSKI_GLSL, SPLAT_W_GLSL, clampVelGLSL, blendInkIntoCurGLSL, E_SYM_MATS_GLSL, COLOR_TWIST_GLSL, INK_CODES,
+  GLSL_HDR, HYP_MINKOWSKI_GLSL, SPLAT_W_GLSL, NARROW_INK_GLSL, INK_WAY_GLSL, clampVelGLSL, blendInkIntoCurGLSL, E_SYM_MATS_GLSL, COLOR_TWIST_GLSL, INK_CODES,
   FOLD_DYE_GLSL, SIM_GRID_UNIFORMS_GLSL, unrotateSimVelGLSL,
 } from './fluid-shaders-common.js';
 import { SHEET_RANGE_GLSL } from './fluid-sheets.js';
@@ -82,18 +82,19 @@ void main() {
 export const SPLAT_DYE_FS = GLSL_HDR + SPLAT_SYMS_UNIFORMS_GLSL + `
 uniform vec3 uSplatColor;
 uniform float uSplatHard;
-out vec4 o;` + HYP_MINKOWSKI_GLSL + SPLAT_W_GLSL + `
+out vec4 o;` + HYP_MINKOWSKI_GLSL + SPLAT_W_GLSL + NARROW_INK_GLSL + INK_WAY_GLSL + `
 float splatW(float x) { return splatW(x, uSplatHard); }
 void main() {
   vec2 uv = gl_FragCoord.xy / float(uRes);
   vec4 cur = texture(uTarget, uv);` + SPLAT_TEXSIZE_GLSL + `
-  float rEff = max(uSplatRadius, 0.85 * texSize), r2Inv = 1.0 / max(1e-6, rEff * rEff), wSum = 0.0;
-  if (uMode == 1) {` + splatSymLoopGLSL('wSum += splatW(dot(d, d) * r2Inv);') + `
+  float rEff = max(uSplatRadius, 0.85 * texSize), r2Inv = 1.0 / max(1e-9, rEff * rEff), wSum = 0.0, times = inkTimes(uSplatHard, uSplatRadius, rEff);
+  vec2 way = inkWay(uv);
+  if (uMode == 1) {` + splatSymLoopGLSL('wSum += times > 1.0 ? spotOnWay(dot(d, d), dot(d, way), dot(way, way), r2Inv) : splatW(dot(d, d) * r2Inv);') + `
     wSum = min(1.2, wSum);
     if (uFrieze != 0) wSum *= smoothstep(0.0, 0.05, uv.y) * smoothstep(1.0, 0.95, uv.y);
-  } else {${splatDiscLoopGLSL('wSum += splatW(2.0 * max(0.0, ch - 1.0) * r2Inv);', 'wSum = min(1.2, wSum);')}
+  } else {${splatDiscLoopGLSL('vec2 d = lineOnDisc(qk, z);\n        wSum += times > 1.0 ? spotOnWay(dot(d, d), dot(d, way), dot(way, way), r2Inv) : splatW(2.0 * max(0.0, ch - 1.0) * r2Inv);', 'wSum = min(1.2, wSum);')}
   }
-` + blendInkIntoCurGLSL('wSum', 'uSplatColor', 'uSplatHard') + `
+` + blendInkIntoCurGLSL('wSum', 'uSplatColor', 'uSplatHard', '  ', 'times') + `
   o = cur;
 }`;
 
@@ -173,29 +174,30 @@ void main() {
   o = vec4(vel, 0.0, 1.0);
 }`;
 
-// The j-th jet of the batch: its copies, from iStart to iEnd, and one over its radius squared.
+// The j-th jet of the batch: its copies, from iStart to iEnd, one over its radius squared, and how its ink is laid (isHard: inkKind; times: inkTimes).
 const JET_OF_BATCH_GLSL = `      if (j >= uJetCount) break;
       vec4 jr = uJetRange[j];
       int iStart = int(jr.x + 0.5), iEnd = int(jr.y + 0.5);
-      float r2Inv = 1.0 / max(1e-6, max(jr.w, minR) * max(jr.w, minR));`;
+      float r2Inv = 1.0 / max(1e-9, max(jr.w, minR) * max(jr.w, minR)), isHard = uJetColor[j].w, times = inkTimes(isHard, jr.w, max(jr.w, minR));`;
 
 // (BATCH_SPLAT_DYE_FS on the plane, where every copy of a jet has its place in the cell)
 const BATCH_INK_PLANE_GLSL = `  if (uMode == 1) {
     float minR = 0.85 * max(length(uE1), length(uE2)) / float(uRes);
     float friezeMask = uFrieze != 0 ? (smoothstep(0.0, 0.05, uvDom.y) * smoothstep(1.0, 0.95, uvDom.y)) : 1.0;
+    vec2 way = inkWay(uvDom);
     for (int j = 0; j < ${MAX_BATCH_JETS}; j++) {
 ${JET_OF_BATCH_GLSL}
-      float isHard = uJetColor[j].w, wSum = 0.0;
+      float wSum = 0.0;
       for (int i = iStart; i < iEnd && i < ${MAX_BATCH_COPIES}; i++) {
         vec2 duv = uvDom - uBatchQ[i].xy;
         duv.x -= floor(duv.x + 0.5);
         if (uFrieze == 0) duv.y -= floor(duv.y + 0.5);
         vec2 d = duv.x * uE1 + duv.y * uE2;
-        wSum += batchSplatW(dot(d, d) * r2Inv, isHard);
+        wSum += times > 1.0 ? spotOnWay(dot(d, d), dot(d, way), dot(way, way), r2Inv) : batchSplatW(dot(d, d) * r2Inv, isHard);
       }
       wSum = min(1.2, wSum) * friezeMask;
       if (wSum > 1e-5) {
-` + blendInkIntoCurGLSL('wSum', 'uJetColor[j].rgb', 'isHard') + `
+` + blendInkIntoCurGLSL('wSum', 'uJetColor[j].rgb', 'isHard', '  ', 'times') + `
       }
     }
     o = cur;
@@ -205,10 +207,16 @@ ${JET_OF_BATCH_GLSL}
 // The ink of all of a step's jets at once, one after another in their order, each in the colours of its copy.
 export const BATCH_SPLAT_DYE_FS = BATCH_COMMON_UNIFORMS_GLSL + `
 uniform sampler2D uFoldDye;
-out vec4 o;` + HYP_MINKOWSKI_GLSL + SHEET_RANGE_GLSL + COLOR_TWIST_GLSL + FOLD_DYE_GLSL + `
+out vec4 o;` + HYP_MINKOWSKI_GLSL + SHEET_RANGE_GLSL + COLOR_TWIST_GLSL + FOLD_DYE_GLSL + NARROW_INK_GLSL + INK_WAY_GLSL + `
 float batchSplatW(float arg, float hard) {
   if (hard > 0.5) return arg < 1.0 ? (1.0 - smoothstep(0.42, 1.0, arg)) : 0.0;
   return arg < 14.0 ? exp(-arg) : 0.0;
+}
+// How much there is of the spot at qk at the place q of the hyperboloid, z of the disc: along the way that the fluid goes there, where the nozzle is narrow.
+float spotOnH(vec3 q, vec2 z, vec3 qk, vec2 way, float r2Inv, float hard, float times) {
+  if (times > 1.0) { vec2 d = lineOnDisc(qk, z); return spotOnWay(dot(d, d), dot(d, way), dot(way, way), r2Inv); }
+  float arg = 2.0 * max(0.0, q.z * qk.z - q.x * qk.x - q.y * qk.y - 1.0) * r2Inv;
+  return batchSplatW(arg, hard);
 }
 void main() {
   ivec2 ij = ivec2(gl_FragCoord.xy);
@@ -223,34 +231,30 @@ void main() {
     float avgH = 0.5 * (uDomHalf.x + uDomHalf.y);
     float minR = 0.85 * (2.0 * avgH / float(uRes)) * lamH(uvDom, uDomCenter, uDomHalf);
     vec3 q = fromDisc(z);
+    vec2 way = inkWay(uvDom);
     ivec2 mine = ofSheet(sheetAt(uvDom), ${MAX_BATCH_COPIES});
     for (int j = 0; j < ${MAX_BATCH_JETS}; j++) {
 ${JET_OF_BATCH_GLSL}
       if (iStart < mine.x || iStart >= mine.y) continue;
-      float isHard = uJetColor[j].w;
       if (uColorSym != 0) {
         float wOf[${INK_CODES}];
         for (int c = 0; c < ${INK_CODES}; c++) wOf[c] = 0.0;
         for (int i = iStart; i < iEnd && i < ${MAX_BATCH_COPIES}; i++) {
-          vec3 qk = uBatchQ[i].xyz;
-          float arg = 2.0 * max(0.0, q.z * qk.z - q.x * qk.x - q.y * qk.y - 1.0) * r2Inv;
-          wOf[clamp(int(uBatchV[i].w + 0.5), 0, ${INK_CODES - 1})] += batchSplatW(arg, isHard);
+          wOf[clamp(int(uBatchV[i].w + 0.5), 0, ${INK_CODES - 1})] += spotOnH(q, z, uBatchQ[i].xyz, way, r2Inv, isHard, times);
         }
         for (int c = 0; c < ${INK_CODES}; c++) {
           if (wOf[c] > 1e-5) {
-` + blendInkIntoCurGLSL('min(1.2, wOf[c])', 'inkTwist(uJetColor[j].rgb, c)', 'isHard') + `
+` + blendInkIntoCurGLSL('min(1.2, wOf[c])', 'inkTwist(uJetColor[j].rgb, c)', 'isHard', '  ', 'times') + `
           }
         }
         continue;
       }
       float wSum = 0.0;
       for (int i = iStart; i < iEnd && i < ${MAX_BATCH_COPIES}; i++) {
-        vec3 qk = uBatchQ[i].xyz;
-        float arg = 2.0 * max(0.0, q.z * qk.z - q.x * qk.x - q.y * qk.y - 1.0) * r2Inv;
-        wSum += batchSplatW(arg, isHard);
+        wSum += spotOnH(q, z, uBatchQ[i].xyz, way, r2Inv, isHard, times);
       }
       if (wSum > 1e-5) {
-` + blendInkIntoCurGLSL('min(1.2, wSum)', 'uJetColor[j].rgb', 'isHard') + `
+` + blendInkIntoCurGLSL('min(1.2, wSum)', 'uJetColor[j].rgb', 'isHard', '  ', 'times') + `
       }
     }
   }

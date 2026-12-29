@@ -1,0 +1,52 @@
+// "Surfaces in Orbiflow" (docs/surfaces/) is written by tools/build-surfaces-page.mjs out of the app's own lists. Held here: the page that is there is the one of these lists, every tile leads to its drawing on its surface, and has its pictures.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { PAGE, pageNow, pictures } from '../tools/build-surfaces-page.mjs';
+import { drawings, PARTS, APP } from '../tools/lib/surfaces-data.mjs';
+import { finder } from '../tools/lib/surfaces-page.mjs';
+import { drawingsOf, lines, listed } from '../src/surface-views.js';
+import { parseSignature } from '../src/signature.js';
+import { makeModel } from '../src/model.js';
+import { decByDefault } from '../src/page-address.js';
+
+const all = drawings(), page = fs.readFileSync(path.join(PAGE, 'index.html'), 'utf8');
+
+test('the page is the one of these lists, names and stories', () => {
+  assert.ok(page === pageNow(), 'node tools/build-surfaces-page.mjs');
+});
+
+test('every drawing stands on it once, in a part that there is, and has a picture for a dark page and for a light one', () => {
+  assert.deepEqual(all.map((d) => d.id).sort(), listed().map((d) => d.id).sort());
+  for (const d of all) assert.ok(PARTS.some((p) => p.id === d.part), d.id);
+  assert.deepEqual(pictures(), { lacking: [], left: [] }, 'node tools/surface-pictures.mjs');
+});
+
+test('each link opens the drawing on a surface that has it, with the scissors away', () => {
+  const links = all.flatMap((d) => [...d.is, ...d.covers].map((s) => ({ ...s, id: d.id })));
+  assert.equal(links.length, lines().length);
+  for (const { id, typed, href } of links) {
+    assert.ok(href.startsWith(`${APP}#`), href);
+    const q = new URLSearchParams(href.slice(APP.length + 1)), sig = parseSignature(q.get('k') === '1' ? '' : q.get('k'));
+    assert.ok(!sig.error && q.get('tab') === 'surface' && q.get('sv') === id, href);
+    assert.ok(drawingsOf(sig).some((d) => d.id === id), `${typed} has no ${id}`);
+    let cut = false; try { cut = decByDefault(makeModel(sig), false); } catch { /* a bad orbifold is not cut */ }
+    assert.equal(q.get('dec'), cut ? '0' : null, href);
+    assert.ok(page.includes(JSON.stringify(href)), `${href} is told in its story`);
+  }
+  // (and without a script: the picture and the name lead there)
+  for (const d of all) assert.ok(page.includes(`href="${(d.is[0] ?? d.covers[0]).href.replaceAll('&', '&amp;')}"><img src="img/dark/${d.id}.webp"`), d.id);
+});
+
+test('a symbol that is typed finds the models that the app has for that surface, and a word those that have it', () => {
+  const find = finder(all), found = (typed) => [...(find(typed)?.models.keys() ?? [])].sort(), listed = (typed) => drawingsOf(parseSignature(typed === '1' ? '' : typed)).map((d) => d.id).sort();
+  const typed = [...new Set(lines().map((l) => l.typed))];
+  for (const t of typed) assert.deepEqual(found(t), listed(t), t);
+  // (as the page writes it, and in other orders)
+  for (const s of new Set(all.flatMap((d) => [...d.is, ...d.covers].map((x) => x.sign)))) assert.ok(found(s).length, s);
+  for (const [other, t] of [['246', '642'], ['*246', '*642'], ['ox', 'xxx'], ['oxx', 'xxxx'], ['2,3,30', '2,3,30'], ['OO', 'oo'], [' oo ', 'oo']]) assert.deepEqual(found(other), listed(t), other);
+  for (const [word, ids] of [['teapot', ['utah_teapot']], ['gomboc', ['gomboc']], ['Gömböc', ['gomboc']], ["boy's surface", ['boy']], ['mobius shorts', ['mobius_shorts']], ['klein bottle', ['bottle', 'flat_klein', 'lawson_klein']], ['nothing has this', []]]) assert.deepEqual(found(word), ids, word);
+  assert.equal(find('  '), null);
+  assert.ok(found('lawson').includes('lawson_dyck') && found('1970').includes('lawson') && !found('oo').includes('boole_stott'));
+});

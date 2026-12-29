@@ -236,9 +236,19 @@ export function turnPage(group, turn, radius = 0, mouths = []) {
 // nothing of that and costs the most, so it stands still under the bar until the flow is there, and then follows for the periods `ink`: what its own
 // film needs, and the rest to come in. (Where there is no ink yet, as when a page opens, that would be a black picture for most of the bar: so there the
 // jets of all copies blow first, for the periods `first`, with no film.)
+// While the flow is far from what it will be a step of it is twice as long: in all of its periods but the last `fine` (fluid-turn-solve.js, stepOf). A flow of long steps settles too, some 6 % from that of short ones, so
+// the last two are short. For as many steps as three periods of short ones take (Mon 28 Dec 2026) the flow is then 3.6 %, 5.8 % and 1.3 % from the settled one, on ∗442, ∗642 and 2222, and was 3.5, 12.3 and 3.6 % with those.
 // The fluid is run at several steps to a frame for it, as many as the frames can take and stay on time; of the flow alone `light` times as many. (Such a
 // step costs a tenth of a whole one where the ink is dear and three quarters where it is not, as on an M5's card: the pace finds what either can bear.)
-export const TURN_SOLVE = Object.freeze({ rate: 60, first: 0.5, flow: 3, ink: 2, light: 3, ramp: 0.6, standMs: 350 });
+export const TURN_SOLVE = Object.freeze({ rate: 60, first: 0.5, flow: 4, fine: 2, ink: 2, light: 3, ramp: 0.6, standMs: 350 });
+
+/**
+ * Where that is enough (fluid-gl-film.js, canWalkTurn) the ink follows with no step of the fluid: the winds of a whole period are known by then, so it is walked with them from picture to picture of the film (fluid-turn-gl.js, walk), so many times in the time of TURN_SOLVE.ink periods, while the clock
+ * stands. Until Mon 28 Dec 2026 it took as many steps of the whole fluid as there are sixtieths of a second in them, 716 where these are 48.
+ */
+export const TURN_WALKS = TURN_SOLVE.ink * TURN_SHOTS;
+/** After a film was given to a solve (fluid-turn-film.js) the fluid takes so many steps of the flow, for its pressure is not on the film (fluid-turn-solve.js, takeFilm). */
+export const TURN_WARM = 30;
 
 /** How many steps of the fluid the solve takes, for a period in seconds, once there is ink; with how many of them left the ink follows; and how many steps of ink there are to be before them. */
 export const turnSolveSteps = (period) => Math.ceil((TURN_SOLVE.flow + TURN_SOLVE.ink) * period * TURN_SOLVE.rate);

@@ -1214,6 +1214,8 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
 
   return {
     isReady,
+    /** Is the program of that kind on its way? */
+    isComing: (kind) => !lost && !disposed && !isMade(kind) && (toBegin.has(kind) || !!jobs.get(kind)),
     /** The program of that kind of plane, or else of any, for a page that rests: true where it is begun now. (A press may bring a print that is folded, or a chart of the whole flat plane, and find it.) */
     prepare(only = '') { const next = ['H', 'E'].find((kind) => (!only || kind === only) && !isMade(kind) && !jobs.has(kind)); if (next) begin(next, true); return !!next; },
     canRender,

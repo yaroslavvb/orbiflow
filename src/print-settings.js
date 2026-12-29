@@ -1,6 +1,6 @@
 // print-settings.js — the settings that a print has of its own, each a row at the foot of the list of prints
-// (page-print-menu.js): the Jets' viscosity, their dye wells and their style, and the Pants' cut. A row is there under
-// its own print and nowhere else.
+// (page-print-menu.js): the Jets' nozzles, their viscosity, their dye wells and their style, and the Pants' cut. A row is
+// there under its own print and nowhere else.
 //
 // Each is made with the list it stands in, `list`:
 //   isOpen()                  the list is up
@@ -12,6 +12,7 @@
 // and gives sync(), which shows what is set now, and stops(), its controls for the arrow keys.
 
 import { MULTISCALE_DEFAULT } from './fluid-quality.js';
+import { JETS_NOZZLE } from './nozzle.js';
 import { JETS_VISCOSITY } from './viscosity.js';
 import { JET_KICK, JET_TRAILS } from './jet-style.js';
 import { clamp01 } from './gl-math.js';
@@ -20,6 +21,48 @@ import { hasPants, pantsCutNames } from './pants-cuts.js';
 
 /** The Jets are what the pane draws: a surface that is not painted shows none. */
 const showsJets = (page) => page.print.kind === 'jets' && page.print.surfacePrint !== 'plane' && page.view.m?.kind !== 'B';
+
+/**
+ * How large the Jets' nozzles are (nozzle.js), from a very small one to the large soft ball that they open with. The
+ * row stands first, for he wants to try it (his ask of Mon 28 Dec 2026: "I want to experiment with it"). The size is
+ * the fluid's to keep, and the row shows it.
+ */
+export function createNozzleRow({ $, page, list, getFluid, getSkipLog, address, touch }) {
+  const row = $('print-nozzle'), range = $('nozzle-range'), out = $('nozzle-out');
+  if (!row || !range) return NO_ROW;
+  const getNozzle = () => getFluid()?.getNozzle?.() ?? JETS_NOZZLE;
+  function sync() {
+    row.hidden = !showsJets(page);
+    range.value = String(getNozzle());
+    out.textContent = getNozzle().toFixed(2);
+  }
+  /** Another size, by a hand or through the page's API: the row and the address say it. Gives the size there is now. */
+  function setNozzle(v) {
+    getFluid()?.setNozzle?.(v);
+    sync();
+    touch();
+    return getNozzle();
+  }
+
+  const tune = () => list.setPrintTuning(true, row);
+  let from = null;                                       // (the size before the slide that is going on; null: there is none)
+  range.addEventListener('pointerdown', tune);
+  wheelSlide(range, { over: row, onStart: tune });
+  range.addEventListener('input', () => {
+    tune();
+    from ??= getNozzle();
+    setNozzle(range.value);
+  });
+  // (the log hears of a slide once, as the hand lets go, and not of each of its steps: an episode has room for so many
+  // events and no more)
+  range.addEventListener('change', () => {
+    const to = getNozzle();
+    if (from !== null && from !== to) getSkipLog()?.recordEvent?.('nozzle', { from, to });
+    from = null;
+    address();
+  });
+  return { sync, setNozzle, stops: () => (row.hidden ? [] : [range]) };
+}
 
 /** The Jets' viscosity. */
 export function createViscosityRow({ $, page, list, getFluid, getSkipLog, address, touch }) {

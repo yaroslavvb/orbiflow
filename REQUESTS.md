@@ -34143,7 +34143,7 @@ By principle:
 
 **The parameter** is how large a nozzle is. At 1 a jet is a large ball of ink, the old view, and at 0.2 it comes from a very small nozzle, the new one. The slider goes from 0.1 to 1.
 
-**Where.** Hold the key of the prints (Layers). The list opens with **Nozzle** under it. A right click and the arrow down do the same, as for every key with something behind it. Two fingers on a trackpad move the slider with no press first, as every slider of the full app since his note of 12 December, 19:50. In a low window, a phone on its side, the prints scroll and the slider stays in sight.
+**Where.** Hold the key of the prints (Layers). In Mini the list opens with **Nozzle** under it, in the full app as the first row of the long list. A right click and the arrow down do the same, as for every key with something behind it. Two fingers on a trackpad move the slider with no press first, as every slider of the full app since his note of 12 December, 19:50. In a low window, a phone on its side, the prints scroll and the slider stays in sight.
 
 ### Orbiflow Mini
 
@@ -34151,10 +34151,10 @@ By principle:
 2. **At 1 it is the view of that morning.** That took more than a size. The first releases of this (18:03 to 19:05) changed the width of the ink alone, and a reader who set the pictures beside those of the morning found that on every surface with mirrored corners, his opening view among them, size 1 was no old view: streams half as wide, with round heads and torn ends. Since noon the jets of a corner stand on the mirror, one with its image, which is right for a thin stream. In the morning they had stood in pairs beside it. So large nozzles, above 0.75, blow from the places of the morning, with the light in the middle of each flower. And the ink is laid by one law that has both ends: a thin stream with a clean side at 0.2, and at 1 a soft ball that swells with the flash, is dark for almost half of a round, wipes what comes under it, melts into its neighbor and swallows the ink that comes to it where time turns round.
 3. **Between them all of it moves by degrees.** Only the places of the corner's jets change at once, and the flow goes over from the one to the other in a second or two.
 4. **Where time turns round the flow and the ink are on film.** After a change of the size all of that ink is laid anew, two sheets at each picture, while the pattern goes on: nine tenths of a second, and longer for a clock of many ticks. Each picture lies over the last one by a fifth, for in the first releases the picture stood still under a moving hand and then leapt. At 0.75 a view with mirrored corners needs another flow. It is solved under the bar of every such solve, for about a second, while the last picture stands, and the new one comes up by degrees.
-5. **What shows when.** A view without reversed time needs some eight seconds until the older ink has gone. On a page that is paused the slider changes only the nozzles there.
+5. **What shows when.** A view without reversed time needs some six seconds until the older ink has gone. A page that is paused flows on for that long after a change, and then stands again.
 6. The size stands in the link (`nozzle=0.5`) where it is not the usual one. "Full" always takes it along, for the full app opens with large nozzles.
 
-`mini/prints/jets/stream.js` is the whole law, `nozzles.js` has the places and `film.js` begins again for another flow. Mini has 9,054 lines, 149 more.
+`mini/prints/jets/stream.js` is the whole law, `nozzles.js` has the places and `film.js` begins again for another flow. Mini has 9,057 lines, 152 more.
 
 **How it was checked.**
 
@@ -34164,7 +34164,35 @@ By principle:
 - *The shader's own text* run as JavaScript, and the page's fluid on a card that draws nothing: the size of a nozzle and its dark part over a round, the melting of two balls, the wiping and the swallowing; a film solved anew for other jets on five kinds of clock, there and back, in which every sheet and every wind belongs to its moment; never more than four jets near a place, at both ends of the slider and on the whole catalog.
 - *In Chrome on the mini*: the key held by a mouse and by the keyboard, the slider by a mouse, two fingers and the arrows, the link, a low window; the light of small nozzles, of balls and of small ones again on three views; the largest step of the opening view's picture under the slider, 1.4 levels of 255 in the mean below 0.75 and 3.5 where the flow changes; then the exposure, the hand on all charts, the prints, reversed time on 15 views and the shutter.
 - *What it costs*: a picture 3 to 6 % more than before at any size. While the ink of a film is laid anew, about three times a picture at rest.
-- Mini's unit tests, 205 of 205, the Motion Blur Lab's 87 of 87, and 27 of 27 beside the full app and its links.
+- Mini's unit tests, 206 of 206, the Motion Blur Lab's 87 of 87, and 27 of 27 beside the full app and its links.
+
+### The full app
+
+1. **It opens at 1, and there it is the page of before**: bit for bit on the mini's card, in 28 views that lay a jet's ink in every way there is. (On a lab machine's Intel chip up to one value in twenty of a flat surface is off by one level of 255.) So nothing changes for who never touches the slider.
+2. **A narrower spot alone made streams dim, and at 0.2 strings of beads.** Fluid is under a small nozzle for a shorter time, and goes more than two of its widths in a step. So a small nozzle gives its ink as many times faster as it is smaller, and gives it along the way that the fluid goes in the step. A stream then has the light that a ball's has, to a fiftieth, at any size and speed. This holds in every program that lays a jet's ink: the piece, the ball, the cusps, the windows of the zoom and the film where time runs backwards. The dye wells get as much smaller.
+3. **The flow does not know of the size.** At mirrored corners the jets stand in pairs, as ever here, and so a small nozzle draws two fine lines beside a mirror, where Mini draws one on it. Nothing is solved anew. Where time runs backwards a new size comes with the film's next picture, a quarter of a second later at most.
+4. **A page that is paused takes the size too.** It flows on for six seconds, in about three, until the older ink has gone, and stands again at the moment at which it had stood.
+5. **Where it does little.** No spot is laid narrower than a texel or so. On a coarse grid, a whole hyperbolic surface on a phone, 0.5 and 0.2 look nearly the same until one zooms in.
+6. The row stands above Viscosity, under the Jets alone. The arrows, Tab and two fingers move it, and the list still needs no scrolling on the laptop, the iPad and the phones, upright and on their side. The size stands in the address where it is not 1 (`nozzle=0.2`), and `orbiflow.fluid.nozzle()` asks and sets it. M takes it to Mini, always, and "Full" brings it back.
+
+`src/nozzle.js` has the scale, `src/fluid-shaders-common.js` the law (`NARROW_INK_GLSL`).
+
+**How it was checked.**
+
+- *At 1*: 28 views beside the page of before, by the hashes of their pictures, on the mini. The Fluid print and the Ripples are the same at any size of the nozzle.
+- *At 1, 0.5 and 0.2*: 16 views looked at side by side in Chrome on the mini, on the plane, a disc, a ball and cusps, in windows of the zoom, with time turned round and at a phone's size.
+- *The programs' own text* run with the numbers that the engine hands them: a stream has the same ink at any size, round a bend too; a stroke of the pencil and a well in the same passes; which copies a tile lists; the slider moved while a film runs. 52 faults were planted, and each was found.
+- *Two fresh readers* tried to find faults, one with a hand on the slider in Chrome on a lab machine, one with the code. Theirs are the paused page, on which the slider did nothing, a floor that stopped the finest streams of a zoomed `∗238` from narrowing below 0.2, and a figure on a stopped Surface that went soft for nothing. All of that is mended. With a mouse, a finger, two fingers and the keys, on six views, they saw no flash, no seam and no beads.
+- *Browser sections*: 82 of the fluid and 11 of the interface on a rented card. 89 pass. Three of the other four fail there on another session's tree too, and the fourth, a finger that scrolls a narrow page, passes on the mini. Of 17 that the mini ran again all pass but one, the bar of a time reversal's solve, which fails there on clean main as well. The nozzle has a section of its own: six views at 0.2, at 1 and at 0.2 again, and two pages that are paused, which end at the same moment without a jump that the page's own meter counts.
+- *Unit tests*: the whole suite on the lab machines. What fails there fails on clean main too, but for two tests of time (`worn-smooth`, `chain-gl`), which pass when the machine is not so busy.
+- *Live*, 22:20: on both hosts a mouse held Layers and dragged the slider to 0.2, the address followed, and a page that was paused went back to 1 and stood at the same moment, 22.28 s before and after.
+- *Budgets*: 15 views of the Jets on a desktop, a tablet and a phone, none over. The card's time at 0.2 was 79 to 108 % of that at 1, on a busy machine.
+
+By principle: 0, one scale and one word in both apps, and in this one every way in which ink is laid; 1, a list in the unit tests names those ways; 2, the slider answers a hand, two fingers and the keys as its neighbor does; 5, the size stays with another surface and another print, and is in the address; 7, at 1 nothing that can be seen has changed, and under the slider the picture goes over by degrees; 8, the budgets above; 9, one word and no text; 10, not touched, the meter knows nothing of the size; 11, his look, below.
+
+**Not tried**: his laptop, iPads and phones, and Safari, for both apps. The app of Mini on the iPad has the slider only once it is installed anew.
+
+**Waiting for his look** · the laptop first, where he asked. In Mini, hold Layers and slide: [the opening view](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/), and [the same at 1](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=%2A642&print=jets&tc=c2.0.0.1_t2.0.0.r1&nozzle=1). In the full app: [`2222` at 0.2](https://yaroslavvb.github.io/orbiflow/#k=2222&print=jets&nozzle=0.2) and [`∗642` at 0.2](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets&nozzle=0.2).
 
 ## Mon 28 Dec 2026, typed: links that open full screen · Hub #619
 
@@ -34478,3 +34506,110 @@ Four parts, each built by one and read by another who had built none of it, join
 - *Two checks of the browser's suite took a page that was still coming for one that sleeps*, on a card that is slow to link: the picture there is the 2D canvas's until the pane's own painter has come. The check waits for it now. The page is no slower: that painter comes after 21 s on such a card, and came after 26 on the page of the morning.
 
 **Not tried**, for all of it: his laptop's own card and its screens, his iPads and his phones, Safari itself, a pencil, real fingers.
+
+## Mon 28 Dec 2026, about 12:24, typed · p-920d8254-1228-1224 · More choices of surfaces: famous shapes for all of the catalogue, and their stories on the card · Hub #601
+
+*"Can you go over orbiflow and add more choices of surfaces? For instance, oo has three choices. Go through existing choices. Make sure they look nice. (theta pretzel is a little awkward). Go ahead and find other interesting choices for the surfaces in the catalog, and maybe the information card should also include this extra information. I want to find interesting homeomorphic examples of surfaces which are famous or have literature covering it. Feel free to use Modal or colab for GPU rendering, don't exceed $10 on modal"*
+
+**Class.** The other drawings of a surface: the board at the upper left of the Surface, the drawings on it, and the information card. So every surface of the catalogue, every drawing that was there, and the words told of each. Principle 1 asks for all of the list and 9 for a name and no paragraph on the board; the paragraph is on the card.
+
+**Built.**
+
+| | before | now |
+| --- | ---: | ---: |
+| Drawings | 29 | 207 |
+| Surfaces of the catalogue that have one | 21 of 149 | 149 of 149 |
+| Choices on `o`, `oo`, `×`, `∗642`, `.` | 3, 1, 3, 0, 0 | 22, 7, 8, 7, 4 |
+
+1. **What they are.** Each is a published object, looked up in opened sources and rebuilt from its own formula, corners or photograph: Boy's and Morin's surfaces, Lawson's minimal surfaces, Klein's surface as Helaman Ferguson carved it, the flat torus of the Hévéa team, Costa's surface and its relatives, Clebsch's and Cayley's cubics, a slice of a Calabi–Yau space, Seifert surfaces on knots, the regular maps of Klein, Dyck, Gordan and Boole Stott as solids with flat faces, Leonardo's hollow solids, the Gömböc, the noperthedron of 2025; and a coffee mug, the Utah teapot, a pretzel, a pair of trousers, a mason's screw stair and four World Cup balls. One is laid out for this page: Petersen's graph on a surface with three handles, for `2,3,30`, which had nothing.
+2. **Two kinds.** A model is the surface itself. Its handles, rims and cross-caps are counted on its mesh, and a drawing cannot be listed under a surface that it is not. A cover is made of so many copies of the surface: 168 of `237` are Klein's surface. For the maps, the surfaces with ends and the Seifert surfaces that is proved by running through all their groups of symmetries (`tools/lib/quotients.mjs`, `test/surface-covers.test.js`), not by Euler numbers alone. Those groups also found the drawings for `o∗∞`, `333∗∞`, `2225` and `∗2225`.
+3. **The old ones.** The theta pretzel is gone: Blaine Lawson's minimal surface with two handles stands in its place, as the smooth button that two physicists saw under the microscope. So are the triple torus and the tubes on hubs (a pretzel, and Leonardo's tetrahedron, prism and octahedron), and the punctured tori and the horn that were made up (Chen and Gackstatter's surface, a catenoid with a handle, an ideal tetrahedron). The Clifford torus was an egg with a dent, and shows its square net now. The strange surface of *The Symmetries of Things* is one smooth sheet. The solids have edges that catch the light. Old links find the new ones.
+4. **A rim is what the surface says it is.** On `o∗∗∗` the film in the Borromean rings hangs in three red wires, which are mirrors. On `o∞∞∞` the same film is cut off along a thin pale cord, for it runs on for ever there. Red says a mirror, or that a sheet passes through itself, and nothing else. A line that lies on a sheet is engraved in its own colour.
+5. **The card has a part "Models"**: their pictures, and under the one that is pressed its story in two to four sentences, with the people, one to three sources, and for a cover the number of copies. "Show it in 3D" puts it in front. Every sentence was written from opened pages by one reader and gone over by a second.
+6. **A worker makes them.** The board of the donut has 22 pictures. A mesh takes 5 to 150 ms, and on the page each would have held up a press or a picture. So the page asks a worker by name (`src/surface-maker.js`), and has none of their formulas in its own program.
+7. **The scissors with another drawing in front** cut something that one sees again: the page's own shape comes in front, and the drawing is back when the rims have closed. (From 20 to 28 Dec a press did nothing visible: `QUEUE.md`, item 65, which had it.)
+8. **Read by others.** Every family of drawings had a builder, a reviewer who looked for faults and a mender. The code that shows them had three fresh readers and one who tried to refute them: some thirty faults, among them a stage that stood empty while a drawing was made, a drawing that was lost after the scissors, a picture that arrived late over the right one, and on a dark page a small picture in the light theme's inks. All are mended, and each has a check.
+
+**Checks.** Each drawing is counted on its mesh, at both of its sizes, and held to the surface that it is listed under; the regular covers are proved by their groups. The whole unit suite on the merged tree, 761 files, 8,074 tests, on two rented machines: the 26 that fail there fail on clean main there too (no git, another processor's last digits, the clock), or pass in the working tree. Browsers, all Chromium on lab machines whose small chips are slow: the key, the board and the card, 8 sections and 133 checks, on the merged tree; all 161 unfoldings of the catalogue open on the page's own figure; 144 openings of a page on a named drawing, none without it. Of the suite's 460 sections 353 ran, nine tenths of its weight; 60 of them came out clean in no run there. Those that this change can reach fail in the same way on clean main or on another branch on those machines; some twenty of the Pattern's own (zooms, Play, Draw, the sync mark) were not set beside main; the 107 light ones that are left did not run. They found one fault of this change, and it is mended: with the scissors on beside the Pattern, the small pane of `∗∗` stood empty. What a frame asks of the card on the Surface is what it was, by three views counted beside main. Stills: every drawing on the page's stage, dark and light, and the pages at his five screens in both themes (98 of 100; two timed out). In this Mac's own WebKit at the iPad's size, ten drawings and the card: as they should be.
+
+**The principles.** 1: every surface of the catalogue was gone through, and has at least one. 2: the board is walked with the arrows as before. 4: every drawing fills the same ball, and stands clear of the key. 5: `sv=` in the address names the drawing, and old names lead on. 6: a press is answered by its tile at once and by the drawing within a tenth of a second on the lab machine. 7: a link to a drawing opens on it, with no other picture first, and the finer mesh takes the coarse one's place in the same frame. 8: the longest wait between two frames while eight of them were called up was 50 ms. 9: names of one to three words. 10: the meter is told of a change of drawing, as before. 11: below.
+
+**Not tried.** Any device: no iPad, no phone, no Safari of his; so whether a drawing is there as quickly on a phone's processor is not known (a first one takes 5 to 150 ms on the lab machines). Of the $10 for Modal nothing was spent; Colab ran unit tests, for about one of its units.
+
+**Left.** The drawings stand in the figure's plain ink: a print on a coffee mug needs the mug's map to the plane (`QUEUE.md`, item 30, with what else is left).
+
+**Waiting for his look** · the laptop in Chrome: [the key on `oo`, and Lawson's surface for the pretzel](https://yaroslavvb.github.io/orbiflow/#k=oo&tab=surface&sv=lawson) · [its card](https://yaroslavvb.github.io/orbiflow/#k=oo&tab=surface&info=1) · [the donut's board](https://yaroslavvb.github.io/orbiflow/#k=o&tab=surface) · [Klein's surface on `237`](https://yaroslavvb.github.io/orbiflow/#k=237&tab=surface&sv=eightfold_way) · [Petersen's thirty-gon on `2,3,30`](https://yaroslavvb.github.io/orbiflow/#k=2,3,30&tab=surface&sv=petersen) · [Costa's surface](https://yaroslavvb.github.io/orbiflow/#k=oiii&tab=surface&sv=costa) · [Dyck's surface](https://yaroslavvb.github.io/orbiflow/#k=xxx&tab=surface&dec=0&sv=lawson_dyck).
+
+## Mon 28 Dec 2026, 21:05, spoken · n-1228-210511 · The slider of the nozzle in the full app too · Hub #616
+
+> Feedback for OrbiFlow, the nozzle thing that I have for [Orbi|OrbiFold|Orbiflow Tinea,] Mini, I also want this control on the [Orbi|OrbiFold Fool.|Orbiflow Pool.]
+
+**Read as.** The full app is to have the slider that Orbiflow Mini has.
+
+**Class.** The same setting in the other app. The entry of 16:54 that day (`p-7b38f420-1228-1654`) has both halves, how it works and how it was checked.
+
+**Telemetry**, 21:01 to 21:09 (52 episodes). On the laptop in Chrome, the full app at build `5a9ce64` on GitHub Pages, 60 pictures a second: `∗442` in the Jets at three times (12 episodes), `∗∞∞` (22), `3333`, `ff`, where he opened the list of the prints, and `∞∞`. Nearest to the note: episode 45397, ended 21:05:08, `∗442` in the plane under `t4.r1.0.r2`, 3 skips in 328 frames. [His view](https://yaroslavvb.github.io/orbiflow/#k=*442&print=jets&tc=t4.r1.0.r2&v=-0.9779736_-3.19163_0&z=3). Replay: `node tools/repro-episode.mjs 45397`.
+
+**Built.** It was in its last tests as he spoke, and went live at 22:13 in build `eda24b5`. Hold Layers: it is the first slider under the prints, with the mark of a nozzle, and it stands at 1.00.
+
+**His view at 0.2.** Half of its copies run backwards, and no view that was looked at before the release was as near as this one. So it was drawn afterwards, at his laptop's size, by the page in Chrome on a clock without a late picture, and by the engine alone on the lab machines.
+
+- The streams are thin, whole and clean. With one step in six late by one to three pictures they stay so.
+- On a machine so busy that it draws ten to twenty pictures a second, unevenly, thin streams have torn rims there. At 1 the soft balls hide that. Nothing was changed for it.
+- Under a magnifier the rim of a slow, wide stream has teeth, two pixels deep, as fine as the film keeps its ink. Asking at twice and at four times as many places on the way past a nozzle left them as they were, so that was not taken over.
+
+**Not tried**: his laptop itself, an iPad and a phone.
+
+**Waiting for his look** · the laptop: [his view at 0.2](https://yaroslavvb.github.io/orbiflow/#k=*442&print=jets&tc=t4.r1.0.r2&v=-0.9779736_-3.19163_0&z=3&nozzle=0.2).
+
+## Mon 28 Dec 2026, typed: a link that he shares is slow to open · Hub #623
+
+> I found a good view, but found that it's slow to open. . also this one is kind of taking long time on the phone first time I boot it up (compiling kernels, and then solving for equations), is it possible to add some caching so that commonly opened examples take less time? `#k=*442&chart=inverted&print=jets&tc=c2.1.0.0_t2.r0.0.0&…`
+
+**Class.** Every opening: what a page does before its first whole picture, on a first visit and on a later one.
+
+**Found.** With a time reversal the flow of a period is solved, at every visit, and was kept nowhere: 6 to 24 s of the opening on the mini, by its load. Then the programs that the card links in its line, as a phone's does. And some links far in froze for over a minute, on the picture that the 2D canvas paints until the card's painter is there.
+
+**Built.**
+
+- *The flows of 36 views come with the page* (`docs/films/`, 72 files of 40 to 130 kB, one for a phone's grid and one for a finer; a visit asks for one). They are the views with a reversal that were opened most, this one among them. A flow goes by the surface, the assignment and the jets, and not by chart, zoom or place, so a file serves all of these.
+- *What a browser has solved it keeps*, the last 24 (`src/film-store.js`).
+- *Every other solve takes a third to a half of the time*: once the flow is known the ink is found by 48 walks, where it took 720 steps of the whole fluid.
+- *The first picture waits for the programs that it is drawn with*, and for none that only a motion needs.
+- *The stand-in picture is bounded*, on every chart.
+
+**Numbers**, a phone-sized page in Chromium on the busy mini, from the address to the whole picture: this link 15.6 s before and 1.3 to 1.7 s now, on a first visit and on later ones; a view with no film 6 s before, 3.3 on a first visit and 1.3 to 1.7 after that. On a stand-in card that links in its line, as his phone's, the first picture of this link comes after 2.0 s (4.3) and the page's own opening after 2.3 (3.9). The Quotient of `22*` far in: over 100 s before, 1 s now.
+
+**Known.** Balls still solve at each visit. As a solve ends the whole picture is there at once, where it came in over .6 s. The very first drag of a first visit can stutter for a second or two, for its programs are made after the picture now. A solve of one's own is kept some 4 s after it ends.
+
+**Not tried.** His phone, any iPad, Safari.
+
+**Waiting for his look** · [the link](https://yaroslavvb.github.io/orbiflow/#k=*442&chart=inverted&print=jets&tc=c2.1.0.0_t2.r0.0.0&v=-2_0_0&ball=0.999999_0.0000028_-0.0013702_0.0001575&z=1.751&pan=-0.2133567_-0.0049849&at=k2) · his phone, a first visit.
+
+## Mon 28 Dec 2026, about 22:15, typed · p-920d8254-1228-2215 · "Surfaces in Orbiflow": the 207 models on a page of their own, each a way into the app · Hub #626
+
+*"make the 207 surfaces grid a standalone page which is clickable, something like "Surfaces in Orbiflow""*
+
+He had been sent one picture of all 207 models of that evening's release (the entry above), name and symbol under each.
+
+**Class.** A page beside the app that leads into it, as Historical surfaces and the table of hyperbolic orbifolds do. So every model, every surface that a model is or is made of copies of, his screens, both themes, both hosts.
+
+**Built.** [`docs/surfaces/`](docs/surfaces/), on [GitHub Pages](https://yaroslavvb.github.io/orbiflow/surfaces/) and [Spacesheep](https://spacesheep.dev/@yaroslavvb/surfaces-in-orbiflow).
+
+1. **One wall** of all 207 models, dark unless light was chosen in the app (the two share one key). Some fifty stand in the laptop's first window, eleven in a phone's. The names of its seven parts are tiles of the wall.
+2. **A press on a picture or a name opens the model in Orbiflow.** Each symbol under the name opens it on that surface; there are 411 such ways in.
+3. **The small arrow opens the story**, in a band under the row: its year and people, two to four sentences, the sources, and every surface that the model is, or whose copies make it up. Nothing leaves its place. The wall itself shows no years: Boy's surface is of 1901, and its story here is of 1990.
+4. **A field finds** by name, person, year or symbol (Möbius, Mobius and Moebius are one). `oo` or `*642` brings the models of exactly that surface, each with that symbol under it. The address keeps what was asked (`#find=*642`, `#story=boy`), so that it can be sent.
+5. Without a script it is the same wall with its links; in Spacesheep's frame the links open a new tab.
+
+**The tools.** `tools/build-surfaces-page.mjs` writes the page out of the app's own lists (`src/surface-views.js`, `cards/models-*.json`), so a new model or another name needs that one command; `test/surfaces-page.test.js` fails until it has been given. `tools/surface-pictures.mjs` takes the pictures from the app's stage, cut out on nothing, for a dark and for a light page. `tools/check-surfaces-page.mjs` goes through the page at every screen and opens each of its links in the app.
+
+**On the way, in the app.** The sweep of the links measured how far each model stands from the edges of its pane. The tallest touched the foot: on the laptop the gyroid had 137 px above it and half a pixel below, on a phone it was cut. The models are 2.7 % smaller now and stand a little higher (`BESIDE`, `ABOVE` in `src/gl3-model.js`): at least 27 px on the laptop, 23 on the iPad, 10 on the Pixel 10. The page's own shapes stand as before.
+
+**Checks.** `test/surfaces-page.test.js` holds the page to the lists: every model once, with both pictures; every link on a surface that has the model, with the scissors away where the app would open with them on; and for every surface that has models the field finds just those that the app has. `node tools/check-surfaces-page.mjs`: 201 checks at his five devices, at the sizes of Spacesheep's frame and at 320 px, in both themes. All 411 links opened in the app at the laptop's, the iPad's and the Pixel 10's size. For the framing: surface-views 23, and the eight browser sections of the drawings and the card, 132 of 133 checks (the last fails on clean main too, one time in four). All in Chromium on lab machines.
+
+**The principles.** 1: every model and every surface of the app's lists, held by a test. 4: looked at and measured at his five devices; the first window has models at once. 5: the theme is the app's and is kept; the address keeps what was asked for and which story is open. 6: every key answers at once and is 44 px high for a finger. 7: nothing moves by itself, and a story opens with its tile staying under the finger. 8: the pictures come as they are scrolled to. 9: a name and its symbols; the paragraph waits behind the arrow. 11: below.
+
+**Not tried.** His devices and Safari itself. Printing.
+
+**Waiting for his look** · the laptop in Chrome, and a phone: [Surfaces in Orbiflow](https://yaroslavvb.github.io/orbiflow/surfaces/).

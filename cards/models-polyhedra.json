@@ -1,0 +1,422 @@
+{
+  "models": {
+    "stellated_dodeca": {
+      "y": 1619,
+      "who": ["kepler"],
+      "text": "Johannes Kepler names it Echinus, the urchin, and finds it work in the heavens. The five regular solids hold his planets apart, but the two on either side of the Earth leave gaps. The urchin spans both: with its twelve points on the sphere of Mars, the feet of its spikes touch that of Venus.",
+      "sources": [
+        { "t": "Kepler, Harmonices mundi, book V, chapters 3 and 9 (Internet Archive)", "u": "https://archive.org/details/ioanniskepplerih00kepl" },
+        { "t": "Small stellated dodecahedron (MathWorld)", "u": "https://mathworld.wolfram.com/SmallStellatedDodecahedron.html" }
+      ]
+    },
+    "great_dodecahedron": {
+      "y": 1809,
+      "who": ["poinsot", "grunbaum"],
+      "text": "Louis Poinsot lets flat faces pass through one another: twelve pentagons on the corners of an icosahedron, five of them going twice round each. 12 − 30 + 12 = −6, so four handles. No one, from Euclid on, had said what a polyhedron is: “the Original Sin in the theory of polyhedra”, in Branko Grünbaum’s words.",
+      "sources": [
+        { "t": "Kepler–Poinsot polyhedron (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Kepler%E2%80%93Poinsot_polyhedron" },
+        { "t": "Uniform polyhedron, with Grünbaum’s words of 1994 (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Uniform_polyhedron" }
+      ]
+    },
+    "great_icosahedron": {
+      "y": 1938,
+      "who": ["coxeter", "miller", "flather"],
+      "text": "By J. C. P. Miller’s rules, H. S. M. Coxeter and three others count 59 solids made by extending the faces of an icosahedron. This is their one regular star: a sphere that winds round its centre seven times. H. T. Flather, one of the four, built all 59 in card; before the war he shipped 24 to Toronto for safe keeping.",
+      "sources": [
+        { "t": "The Fifty-Nine Icosahedra (Wikipedia)", "u": "https://en.wikipedia.org/wiki/The_Fifty-Nine_Icosahedra" },
+        { "t": "One of Flather’s models (Ingenium, Ottawa)", "u": "https://collection.ingenium.ca/en/item/2016.0088.001/" }
+      ]
+    },
+    "great_stellated": {
+      "y": 1568,
+      "who": ["jamnitzer", "kepler"],
+      "text": "The Nuremberg goldsmith Wenzel Jamnitzer draws it for a book on the five regular solids: a star inside the bare frame of an icosahedron. He took only those five to be regular; Johannes Kepler saw in 1619 that this one is too. 20 − 30 + 12 = 2: it is a sphere. One of steel and glass stands near Oslo’s airport.",
+      "sources": [
+        { "t": "Perspectiva corporum regularium (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Perspectiva_corporum_regularium" },
+        { "t": "Wentzel Jamnitzer’s polyhedra (George Hart)", "u": "https://georgehart.com/virtual-polyhedra/jamnitzer.html" },
+        { "t": "Kepler–Poinsot polyhedron (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Kepler%E2%80%93Poinsot_polyhedron" }
+      ]
+    },
+    "dodecadodeca": {
+      "y": 1881,
+      "who": ["badoureau", "hess", "poincare", "verne"],
+      "text": "Albert Badoureau, a mining engineer, lists 37 solids whose regular faces cross. This one, twelve pentagons and twelve stars, Edmund Hess had found in 1878. As a student Badoureau had led Henri Poincaré’s initiation; later he did the sums for Jules Verne’s novel on shifting the Earth’s axis, and is a character in it.",
+      "sources": [
+        { "t": "Jacques Crovisier, Albert Badoureau, mathématicien oublié (Quadrature, 2007)", "u": "https://www.annales.org/archives/x/q06012.pdf" },
+        { "t": "Sylvain Crovisier, Badoureau à la recherche des polyèdres isocèles (Quadrature, 2007)", "u": "https://www.annales.org/archives/x/q06013.pdf" },
+        { "t": "Dodecadodecahedron (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Dodecadodecahedron" }
+      ]
+    },
+    "ditrigonal": {
+      "y": 1939,
+      "when": "1939–43",
+      "who": ["longuet-higgins-m", "longuet-higgins-c", "dyson"],
+      "text": "At school in Winchester Michael Longuet-Higgins builds solids that are still on show there; his brother Christopher and Freeman Dyson help. One is five cubes in a single dodecahedron. This solid has the same 20 corners and 60 edges, but twelve stars and twenty triangles for faces: 20 − 60 + 32 = −8, five handles.",
+      "sources": [
+        { "t": "Polyhedron models, part one (Winchester College Society)", "u": "https://wincollsoc.org/news/from-the-archives/287/287-POLYHEDRON-MODELS-Part-one" },
+        { "t": "Polyhedron models, part two (Winchester College Society)", "u": "https://wincollsoc.org/news/from-the-archives/339/339-POLYHEDRON-MODELS-Part-Two" },
+        { "t": "Small ditrigonal icosidodecahedron (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Small_ditrigonal_icosidodecahedron" }
+      ]
+    },
+    "heptahedron": {
+      "y": 1885,
+      "who": ["reinhardt", "mobius", "klein", "badoureau"],
+      "text": "Curt Reinhardt, a schoolteacher sorting August Möbius’s papers, finds a one-sided solid simpler than any of his: four faces of an octahedron and three squares through its middle. 6 − 12 + 7 = 1, the projective plane. Inflated, Felix Klein tells him, it is Jakob Steiner’s Roman surface. Albert Badoureau had it in 1881.",
+      "sources": [
+        { "t": "Reinhardt, Zu Möbius’ Polyedertheorie, Leipzig 1885, page 106 (Internet Archive)", "u": "https://archive.org/details/berichteberdiev32klasgoog" },
+        { "t": "Sylvain Crovisier, Badoureau à la recherche des polyèdres isocèles (Quadrature, 2007)", "u": "https://www.annales.org/archives/x/q06013.pdf" },
+        { "t": "Tetrahemihexahedron (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Tetrahemihexahedron" }
+      ]
+    },
+    "octahemioctahedron": {
+      "y": 1954,
+      "who": ["coxeter", "miller", "longuet-higgins-m"],
+      "text": "H. S. M. Coxeter and J. C. P. Miller print 75 solids, prisms aside, with regular faces and all corners alike. Twenty years had brought no proof that these are all; they “shall be much surprised” by another. S. P. Sopov proves it in 1970. Only this one is a torus, and a flat one: the angles at a corner make a full turn.",
+      "sources": [
+        { "t": "Coxeter, Longuet-Higgins and Miller, Uniform polyhedra (Royal Society, 1954)", "u": "https://doi.org/10.1098/rsta.1954.0003" },
+        { "t": "Octahemioctahedron (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Octahemioctahedron" },
+        { "t": "Uniform polyhedron (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Uniform_polyhedron" }
+      ]
+    },
+    "cubohemioctahedron": {
+      "y": 1971,
+      "who": ["wenninger"],
+      "text": "Magnus Wenninger shows all 75 uniform solids in card. A monk with one semester of college algebra, he had been sent to a school in the Bahamas. “What will I teach?” he asked; they would tell him there. Four hexagons cross in this one: six squares close them to a one-sided surface, eight triangles would make a torus.",
+      "sources": [
+        { "t": "Magnus Wenninger (MacTutor)", "u": "https://mathshistory.st-andrews.ac.uk/Biographies/Wenninger/" },
+        { "t": "Cubohemioctahedron (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Cubohemioctahedron" },
+        { "t": "Octahemioctahedron (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Octahemioctahedron" }
+      ]
+    },
+    "cubicuboctahedron": {
+      "y": 1495,
+      "when": "about 1495",
+      "who": ["pacioli"],
+      "text": "In a portrait in Naples the friar Luca Pacioli stands beside a solid of glass that hangs half full of water: eight triangles and eighteen squares. This one has the same corners and edges, but six octagons that cross inside stand in for twelve of the squares. 24 − 48 + 20 = −4, so three handles.",
+      "sources": [
+        { "t": "Portrait of Luca Pacioli (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Portrait_of_Luca_Pacioli" },
+        { "t": "Small cubicuboctahedron (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Small_cubicuboctahedron" }
+      ]
+    },
+    "tetrahedron": {
+      "y": -350,
+      "when": "about 350 BC",
+      "who": ["aristotle", "regiomontanus"],
+      "text": "Aristotle says that solids of this shape fill space without gaps, as cubes do. That stood for 1,800 years, until Regiomontanus wrote against it, in a work now lost. Five round one edge leave a gap of seven degrees. How tightly they can be packed is still unknown; the best packing so far leaves a seventh of space empty.",
+      "sources": [
+        { "t": "Jeffrey Lagarias, Packing space with regular tetrahedra (lecture, 2015)", "u": "https://websites.umich.edu/lagarias/TALK-SLIDES/icerm-clay2015apr.pdf" },
+        { "t": "Elizabeth Chen, A dense packing of regular tetrahedra (arXiv)", "u": "https://arxiv.org/abs/0908.1884" },
+        { "t": "Tetrahedron packing (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Tetrahedron_packing" }
+      ]
+    },
+    "cube": {
+      "y": 1693,
+      "who": ["rupert", "wallis", "nieuwland"],
+      "text": "Prince Rupert of the Rhine, the Royalist general, had bet that a cube can be passed through a hole in another of the same size. John Wallis tells the story and proves that he wins: bore along the long diagonal. A century later Pieter Nieuwland tilted the hole, and even a cube six per cent larger goes through.",
+      "sources": [
+        { "t": "Prince Rupert’s cube (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Prince_Rupert%27s_cube" },
+        { "t": "Pieter Nieuwland (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Pieter_Nieuwland" }
+      ]
+    },
+    "octahedron": {
+      "y": -380,
+      "when": "380–370 BC",
+      "who": ["theaetetus", "plato"],
+      "text": "Theaetetus of Athens finds it, and the icosahedron too, if an old note beside Euclid’s last book is right; the Pythagoreans had the other three. Plato named a dialogue after him. It opens as he is carried home from the army at Corinth, badly wounded and sick with dysentery.",
+      "sources": [
+        { "t": "Theaetetus (MacTutor)", "u": "https://mathshistory.st-andrews.ac.uk/Biographies/Theaetetus/" },
+        { "t": "John Baez, Who discovered the icosahedron?", "u": "https://math.ucr.edu/home/baez/icosahedron/3.html" },
+        { "t": "Plato, Theaetetus (Internet Classics Archive)", "u": "https://classics.mit.edu/Plato/theatu.html" }
+      ]
+    },
+    "dodecahedron": {
+      "y": 1739,
+      "who": [],
+      "text": "London’s Society of Antiquaries is shown a hollow bronze dodecahedron from a Hertfordshire field. It is Roman: holes of different widths in the faces, a knob on every corner. Some 130 are known, from Wales to Hungary, none from Italy; no ancient writer mentions them. Of some fifty uses proposed, one is knitting gloves.",
+      "sources": [
+        { "t": "Guggenberger and Leach, The Gallo-Roman dodecahedron and the receptacle of all becoming (The Antiquaries Journal, 2025)", "u": "https://www.cambridge.org/core/journals/antiquaries-journal/article/galloroman-dodecahedron-and-the-receptacle-of-all-becoming/1B73B7B58792CD3CC5C6D30028326B89" },
+        { "t": "Roman dodecahedron (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Roman_dodecahedron" }
+      ]
+    },
+    "icosahedron": {
+      "y": 1963,
+      "who": ["escher"],
+      "text": "Verblifa, a Dutch maker of tins, turns 75 and asks M. C. Escher for one. His has “20 (!) triangular faces”, as one of the firm’s men wrote. Five meet at each of the twelve corners, and a starfish has five arms: one sits on every corner, with shells between. Some 7,000 go out to customers and staff, full of chocolates.",
+      "sources": [
+        { "t": "The Verblifa confectionery tin (Escher in The Palace, The Hague)", "u": "https://escherinhetpaleis.nl/en/about-escher/escher-today/the-verblifa-confectionery-tin" }
+      ]
+    },
+    "trunc_tetra": {
+      "y": 340,
+      "when": "about AD 340",
+      "who": ["pappus", "archimedes", "kepler"],
+      "text": "Pappus of Alexandria lists thirteen solids that Archimedes had described in a book now lost. This is the first, “contained by four triangles and four hexagons”. Kepler, in 1619, is the next to write of them all. Packed as well as anyone knows how, these fill 207 parts in 208 of space; small tetrahedra fill the rest.",
+      "sources": [
+        { "t": "Pappus on the Archimedean solids (Archimedes site, New York University)", "u": "https://math.nyu.edu/Archimedes/Solids/Pappus.html" },
+        { "t": "Vera Viana, Archimedean solids in the fifteenth and sixteenth centuries (Archive for History of Exact Sciences, 2024)", "u": "https://repositorio-aberto.up.pt/items/71d45022-a7b1-4a52-8a37-677f5bc414e3" },
+        { "t": "Jiao and Torquato, Analytical construction of a dense packing of truncated tetrahedra (arXiv)", "u": "https://arxiv.org/abs/1107.2300" }
+      ]
+    },
+    "klein_tetra": {
+      "y": 1985,
+      "who": ["schulte", "wills", "klein", "coxeter"],
+      "text": "Egon Schulte and Jörg Wills build Felix Klein’s surface from 56 flat triangles, seven round every corner. It is the frame of a tetrahedron, and its four windows twist so strongly that it was not clear the faces could miss one another. They do. H. S. M. Coxeter calls it “a wonderful result”.",
+      "sources": [
+        { "t": "Scholl, Schürmann and Wills, Polyhedral models of Felix Klein’s quartic", "u": "https://math.ucr.edu/home/baez/klein_quartic_scholl.pdf" },
+        { "t": "Schulte and Wills, Convex-faced combinatorially regular polyhedra of small genus (Symmetry, 2012)", "u": "https://www.mdpi.com/2073-8994/4/1/1" }
+      ]
+    },
+    "klein_snub": {
+      "y": 1879,
+      "who": ["klein", "dyck", "schulte", "wills"],
+      "text": "Felix Klein likens his surface to three hyperboloids whose axes meet at right angles, and Walther Dyck builds a model for Munich. In 1987 Egon Schulte and Jörg Wills give it flat faces: a snub cube, its open squares joined in pairs by three twisted tunnels. Of 168 symmetries 24 show; no model can show more.",
+      "sources": [
+        { "t": "Schulte and Wills, Kepler–Poinsot-type realizations of regular maps of Klein, Fricke, Gordan and Sherk (Canadian Mathematical Bulletin, 1987)", "u": "https://doi.org/10.4153/CMB-1987-023-9" },
+        { "t": "Klein’s paper of 1879 in English (The Eightfold Way, Berkeley)", "u": "https://library.slmath.org/books/Book35/files/klein.pdf" },
+        { "t": "Scholl, Schürmann and Wills, Polyhedral models of Felix Klein’s quartic", "u": "https://math.ucr.edu/home/baez/klein_quartic_scholl.pdf" }
+      ]
+    },
+    "gordan_tunnels": {
+      "y": 1878,
+      "who": ["gordan", "klein", "schulte", "wills"],
+      "text": "Paul Gordan finds this map behind the equation of the fifth degree: four-sided tiles, five at every corner. Many a Sunday he met Felix Klein in Eichstätt, halfway from Erlangen to Munich, for his “Mathesis quercupolitana”, Oaktown mathematics. Egon Schulte and Jörg Wills built the body in 1987: four tunnels that cross.",
+      "sources": [
+        { "t": "Schulte and Wills, Kepler–Poinsot-type realizations of regular maps of Klein, Fricke, Gordan and Sherk (Canadian Mathematical Bulletin, 1987)", "u": "https://doi.org/10.4153/CMB-1987-023-9" },
+        { "t": "Klein, Gesammelte mathematische Abhandlungen 2, page 259 (Internet Archive)", "u": "https://archive.org/details/gesammeltema02kleirich" }
+      ]
+    },
+    "dyck_octahedra": {
+      "y": 1986,
+      "who": ["dyck", "schulte", "wills", "bokowski"],
+      "text": "Walther Dyck’s map of 1880 has 32 triangles, eight round every corner. Egon Schulte and Jörg Wills lay them on two octahedra, one inside the other: each keeps four of its faces, and tunnels that cross join the holes. It was conjectured that crossings cannot be avoided. Jürgen Bokowski avoided them.",
+      "sources": [
+        { "t": "Schulte and Wills, Convex-faced combinatorially regular polyhedra of small genus (Symmetry, 2012)", "u": "https://www.mdpi.com/2073-8994/4/1/1" },
+        { "t": "Bokowski, On symmetrical equivelar polyhedra and embeddings of regular maps (Symmetry, 2024)", "u": "https://www.mdpi.com/2073-8994/16/10/1273" }
+      ]
+    },
+    "grunbaum_g5": {
+      "y": 1999,
+      "who": ["grunbaum", "brehm", "wills"],
+      "text": "Branko Grünbaum describes it and promises a paper. Eleven years later Ulrich Brehm and Jörg Wills find it again and plan one with him. Neither was ever written; Wills and two others set it down in 2012. Two shells of 32 triangles, one inside the other, meet round six square windows, which makes five handles.",
+      "sources": [
+        { "t": "Gévay, Schulte and Wills, The regular Grünbaum polyhedron of genus 5 (arXiv, 2012)", "u": "https://arxiv.org/abs/1212.6588" },
+        { "t": "B. Grünbaum, Acoptic polyhedra (1999), section 5 and figure 19", "u": "https://faculty.washington.edu/moishe/branko/BG225.Acoptic%20polyhedra.parsed.pdf" },
+        { "t": "Bokowski and Wills, Regular Leonardo polyhedra: mathematics and art (2022)", "u": "https://doi.org/10.26493/2590-9770.1535.8ad" }
+      ]
+    },
+    "hurwitz_g7": {
+      "y": 2025,
+      "who": ["kevin-h", "bokowski", "hurwitz"],
+      "text": "As a pattern its 168 triangles reach Adolf Hurwitz’s limit: 504 symmetries, mirrors not counted. With flat ones that do not cross it could keep no threefold axis, said a proof co-signed by Jürgen Bokowski. Kevin H., who makes videos on games and fractals, finds this by computer, and Bokowski signs the correction too.",
+      "sources": [
+        { "t": "Bokowski and Kevin H., Polyhedral embeddings of triangular regular maps (Symmetry, 2025)", "u": "https://www.mdpi.com/2073-8994/17/4/622" },
+        { "t": "Bokowski and Gévay, On polyhedral realizations of Hurwitz’s regular map (2021)", "u": "https://adam-journal.eu/index.php/ADAM/article/view/1362" },
+        { "t": "CodeParade, the home page of Kevin H.", "u": "https://codeparade.net/" }
+      ]
+    },
+    "boole_stott": {
+      "y": 1910,
+      "who": ["boole-stott", "coxeter"],
+      "text": "Alicia Boole Stott, who never went to university, moves apart the five tetrahedra of the simplest four-dimensional solid. The gaps hold 30 squares, where H. S. M. Coxeter later sees a surface with six handles: this is its shadow in space. In 1911 she reports nothing “more interesting than staining very shabby floors”.",
+      "sources": [
+        { "t": "Alicia Boole Stott (MacTutor)", "u": "https://mathshistory.st-andrews.ac.uk/Biographies/Stott/" },
+        { "t": "A. Boole Stott, Geometrical deduction of semiregular from regular polytopes (1910)", "u": "https://web.archive.org/web/20250429000816/https://dwc.knaw.nl/DL/publications/PU00011492.pdf" },
+        { "t": "Schulte and Wills, Convex-faced combinatorially regular polyhedra of small genus (Symmetry, 2012)", "u": "https://www.mdpi.com/2073-8994/4/1/1" }
+      ]
+    },
+    "szilassi": {
+      "y": 1977,
+      "who": ["szilassi", "csaszar"],
+      "text": "Lajos Szilassi, who trains teachers in Szeged, swaps corners and faces in Ákos Császár’s torus, but some of the new faces cross themselves. He teaches himself to program on the college’s 16-kilobyte computer. On 8 March it finds seven hexagons without a crossing. Every two share an edge, so they need seven colours.",
+      "sources": [
+        { "t": "L. Szilassi on how he found it (2002, in Hungarian)", "u": "https://web.archive.org/web/20211129020035/http://www.jgypk.hu/tanszek/matematika/personal/Szilassi/Fermat/index.html" },
+        { "t": "The glass Szilassi polyhedron in Szeged (University of Szeged, 2026)", "u": "https://u-szeged.hu/news-and-events/2026/unique-tribute-to" },
+        { "t": "Szilassi polyhedron (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Szilassi_polyhedron" }
+      ]
+    },
+    "csaszar": {
+      "y": 1949,
+      "who": ["csaszar", "mobius"],
+      "text": "A competition of 1948 asks for a proof that a convex solid without diagonals is a tetrahedron. Ákos Császár, 24, drops the word “convex” and after a few hours has this: seven corners, every two joined by an edge, round a hole. August Möbius had left the scheme of its 14 triangles among his papers; Császár did not know.",
+      "sources": [
+        { "t": "Á. Császár, A polyhedron without diagonals (1949)", "u": "https://web.archive.org/web/20170918064243/http://www.diale.org/pdf/csaszar.pdf" },
+        { "t": "Ákos Császár at 90, with his own account of the find (Természet Világa, 2014, in Hungarian)", "u": "https://www.termeszetvilaga.hu/archiv/szamok/tv2014/tv1403/csaszar.html" },
+        { "t": "Bokowski and Kevin H., with a section on Möbius’s torus (Symmetry, 2025)", "u": "https://www.mdpi.com/2073-8994/17/4/622" }
+      ]
+    },
+    "diplotorus": {
+      "y": 1978,
+      "who": ["brehm"],
+      "text": "Round every corner the angles add up to exactly 360°, so it folds from flat paper, even without glue, and still has a real hole. Such tori were known from 1960; Ulrich Brehm reports on this kind at Oberwolfach. It has since been found again many times and given at least eight names, “iris toroid” among them.",
+      "sources": [
+        { "t": "Arnoux, Lelièvre and Málaga, Diplotori, with patterns to fold (IMAGINARY)", "u": "https://www.imaginary.org/node/2398" },
+        { "t": "R. Schwartz, Vertex-minimal paper tori (arXiv, 2025)", "u": "https://arxiv.org/abs/2507.14998" }
+      ]
+    },
+    "dodeca_ring": {
+      "y": 1980,
+      "who": ["stewart", "schmucker", "swierczkowski"],
+      "text": "Eight regular dodecahedra, glued face to face, close up into a golden rhombus. Bonnie Stewart and his student Kurt Schmucker built whole solids of such rings; Schmucker charmed secretaries into cutting pentagons in their lunch hours. Regular tetrahedra never close up: Stanisław Świerczkowski proved it in 1958.",
+      "sources": [
+        { "t": "H. Crapo, review of Adventures among the toroids (Structural Topology, 1980)", "u": "https://web.archive.org/web/20220918052904/http://www-iri.upc.es/people/ros/StructuralTopology/ST5/st5-09-a5-ocr.pdf" },
+        { "t": "Elgersma and Wagon, The quadrahelix (arXiv, 2016)", "u": "https://arxiv.org/abs/1610.00280" },
+        { "t": "Stanisław Świerczkowski (MacTutor)", "u": "https://mathshistory.st-andrews.ac.uk/Biographies/Swierczkowski/" }
+      ]
+    },
+    "stewart_g2": {
+      "y": 1970,
+      "who": ["stewart"],
+      "text": "A truncated octahedron comes apart into an octahedron, eight cupolas round it and six pyramids. Without the octahedron and three cupolas, three tunnels meet inside, and every face is still a regular polygon. The first edition of Bonnie Stewart’s book of such solids is 13 inches tall and 5 wide, all lettered by hand.",
+      "sources": [
+        { "t": "Adventures Among the Toroids (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Adventures_Among_the_Toroids" },
+        { "t": "C. Pöppe, Bonnie Stewarts Hohlkörper (Spektrum, 2003, in German)", "u": "https://www.spektrum.de/alias/raeumliche-geometrie/bonnie-stewarts-hohlkoerper/681891" },
+        { "t": "Toroidal polyhedron (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Toroidal_polyhedron" }
+      ]
+    },
+    "stewart_g7": {
+      "y": 1980,
+      "who": ["stewart"],
+      "text": "Eight tunnels lead from the hexagons of a truncated cuboctahedron into its hollow middle: seven handles, with all 48 symmetries of the cube. At the end of his book Bonnie Stewart asks pardon for some cries of delight. He has found richer solids since, but to take the cries out he would have to letter whole pages again.",
+      "sources": [
+        { "t": "C. Pöppe, Bonnie Stewarts Hohlkörper (Spektrum, 2003, in German)", "u": "https://www.spektrum.de/alias/raeumliche-geometrie/bonnie-stewarts-hohlkoerper/681891" },
+        { "t": "Toroidal polyhedron (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Toroidal_polyhedron" },
+        { "t": "G. Hart, Toroidal polyhedra", "u": "https://georgehart.com/virtual-polyhedra/toroidal.html" }
+      ]
+    },
+    "torculo": {
+      "y": 1448,
+      "when": "about 1448",
+      "who": ["uccello", "donatello", "vasari", "piero"],
+      "text": "The hoop inside a Florentine hat became the painters’ test piece in perspective. Paolo Uccello hangs one round a man’s neck in his fresco of the Flood. Perspective makes him “abandon the substance for the shadow”, Donatello tells him in Vasari’s Lives. Piero della Francesca sets the ring out point by point: 96 corners.",
+      "sources": [
+        { "t": "K. Brecher, The mazzocchio in perspective (Bridges)", "u": "https://archive.bridgesmathart.org/2012/bridges2012-433.pdf" },
+        { "t": "G. Vasari, Life of Paolo Uccello, translated by G. de Vere (Gutenberg)", "u": "https://www.gutenberg.org/cache/epub/25759/pg25759-images.html" },
+        { "t": "Piero della Francesca, De prospectiva pingendi, book III (Edizioni Ca’ Foscari, in Italian)", "u": "https://edizionicafoscari.it/media/pdf/books/978-88-6969-091-4/978-88-6969-091-4-ch-07.pdf" }
+      ]
+    },
+    "origami_genus2": {
+      "y": 2025,
+      "who": ["zou", "schwartz", "klein"],
+      "text": "A double torus has 720° too many at its corners for flat paper. Zhengyu Zou, an undergraduate taught by Richard Schwartz, folds one in hyperbolic space, where triangles have less angle: at all twelve corners seven make a full turn, to ten decimals. In Klein’s straight-line picture he sees a “double-deck pup tent”.",
+      "sources": [
+        { "t": "Z. Zou, Vertex-minimal hyperbolic origami 2-torus (arXiv, 2025)", "u": "https://arxiv.org/abs/2509.18668" },
+        { "t": "Zhengyu Zou, home page", "u": "https://zzou9.github.io/" }
+      ]
+    },
+    "boy9": {
+      "y": 1986,
+      "who": ["brehm", "morin", "denner"],
+      "text": "Bernard Morin hands the teacher Richard Denner a letter by Ulrich Brehm: ten flat faces, nine corners. Fewer will not do: three sheets must cross somewhere, in triangles sharing no corner. Denner builds it in days, then a cuboctahedron turning inside out. White paper serves Morin, who is blind; others need clear film.",
+      "sources": [
+        { "t": "R. Denner, Polyhedral eversions of the sphere (2013)", "u": "https://www.math-art.eu/Documents/pdfs/Cagliari2013/Cagliari-Denner-Springer-008.pdf" },
+        { "t": "The Brehm model (Bielefeld)", "u": "https://www.math.uni-bielefeld.de/~sek/top/leit/beispiel/brehm.htm" },
+        { "t": "D. Cervone, Vertex-minimal simplicial immersions of the Klein bottle (1994), which says why nine", "u": "https://www.math.union.edu/locate/Cervone/papers/1993-03.KB/vmkb.pdf" }
+      ]
+    },
+    "cervone": {
+      "y": 1994,
+      "who": ["cervone", "kuiper", "haab"],
+      "text": "No plane cuts Davide Cervone’s surface of 28 flat triangles into more than two pieces. Nicolaas Kuiper settled in 1960 which closed surfaces can do that, all but this one: the projective plane with a handle. A smooth one cannot, François Haab proved in 1992. The plan is Kuiper’s own; with curved pieces it failed him.",
+      "sources": [
+        { "t": "D. Cervone, A tight polyhedral immersion of the projective plane with one handle (2000)", "u": "https://msp.org/pjm/2000/196-1/pjm-v196-n1-p05-p.pdf" },
+        { "t": "D. Cervone, the same on the web, July 1994", "u": "https://www.math.union.edu/~dpvc/papers/rp2/Main.html" }
+      ]
+    },
+    "jessen": {
+      "y": 1967,
+      "who": ["jessen"],
+      "text": "Børge Jessen describes twenty triangles that meet only at right angles and yet cannot all stand upright or lie level. Six rods along its dents and elastic along the other edges make the Skwish, a toy for babies. NASA researchers threw one on the ground, saw that it survived, and set about a robot to drop onto planets.",
+      "sources": [
+        { "t": "Jessen’s icosahedron (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Jessen%27s_icosahedron" },
+        { "t": "Exploring space with shape-shifting robots (KQED, 2015)", "u": "https://www.kqed.org/quest/78432/engineering-is-exploring-space-with-shape-shifting-robots" }
+      ]
+    },
+    "schoenhardt": {
+      "y": 1928,
+      "who": ["schoenhardt", "lennes", "johansons"],
+      "text": "A three-sided prism is twisted, its walls fold inwards: every diagonal now runs outside, and without a new corner it cannot be cut into tetrahedra. Nels Lennes needed seven corners for that, Erich Schönhardt needs six. Karlis Johansons had shown its edges as rods and wire in Moscow in 1921; only photographs are left.",
+      "sources": [
+        { "t": "Schönhardt polyhedron (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Sch%C3%B6nhardt_polyhedron" },
+        { "t": "Karlis Johansons (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Karlis_Johansons" }
+      ]
+    },
+    "pillow_tetra": {
+      "y": 2007,
+      "who": ["akiyama"],
+      "text": "Three angles of 60° meet at every corner: 180°, as at a point of half-turn. This is no picture of the flat pillow but the pillow itself: inked and rolled over paper, it always prints the same pattern. However it is cut open, the piece tiles the plane, proves Jin Akiyama, who does magic with mathematics on television.",
+      "sources": [
+        { "t": "G. C. Shephard, How to turn a tetrahedron into a cube (2013)", "u": "https://ems.press/content/serial-article-files/44245" },
+        { "t": "S. Schleimer, lecture 9 on orbifolds (Warwick, 2012)", "u": "https://sschleimer.warwick.ac.uk/Teach/2012_MA4J2/lecture9.pdf" },
+        { "t": "Jin Akiyama (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Jin_Akiyama" }
+      ]
+    },
+    "mucube": {
+      "y": 1926,
+      "who": ["petrie", "coxeter"],
+      "text": "Side by side in the school sickroom, John Flinders Petrie and H. S. M. Coxeter had talked of The Time Machine and of the five regular solids. Now Petrie has two more, without end. Coxeter hears it with “incredulity”, then adds a third. Six squares to a corner, four corners to a square, two squares to an edge: 642.",
+      "sources": [
+        { "t": "John Flinders Petrie (Wikipedia)", "u": "https://en.wikipedia.org/wiki/John_Flinders_Petrie" },
+        { "t": "Petrie polygon, with Coxeter’s account of 1937 (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Petrie_polygon" },
+        { "t": "H. S. M. Coxeter (Dictionary of National Biography, at MacTutor)", "u": "https://mathshistory.st-andrews.ac.uk/DNB/coxeter.pdf" }
+      ]
+    },
+    "flat_klein": {
+      "y": 2021,
+      "who": ["paul"],
+      "text": "Stepan Paul creases it from clear film and hides the tape; a grid leads the eye through the crossings. Three tubes run along the sides of a triangle. At every corner the film turns back along an ellipse, and outside goes on as inside. Three is odd, so the sheet comes home the wrong side out. Nowhere is it stretched.",
+      "sources": [
+        { "t": "S. Paul, The flat Klein bottle rendered in curved-crease origami (Bridges, 2021)", "u": "https://archive.bridgesmathart.org/2021/bridges2021-47.pdf" },
+        { "t": "S. Paul, A piecewise-linear isometrically immersed flat Klein bottle (arXiv, 2025)", "u": "https://arxiv.org/abs/2504.08826" }
+      ]
+    }
+  },
+  "people": {
+    "miller": { "name": "J. C. P. Miller", "born": 1906, "died": 1981, "tag": "mathematician, Cambridge" },
+    "flather": { "name": "H. T. Flather", "born": null, "died": null, "tag": "maker of card models, England" },
+    "jamnitzer": { "name": "Wenzel Jamnitzer", "born": 1508, "died": 1585, "tag": "goldsmith, Nuremberg" },
+    "badoureau": { "name": "Albert Badoureau", "born": 1853, "died": 1923, "tag": "mining engineer, Amiens" },
+    "verne": { "name": "Jules Verne", "born": 1828, "died": 1905, "tag": "novelist, Amiens" },
+    "longuet-higgins-m": { "name": "Michael Longuet-Higgins", "born": 1925, "died": 2016, "tag": "mathematician and oceanographer" },
+    "longuet-higgins-c": { "name": "Christopher Longuet-Higgins", "born": 1923, "died": 2004, "tag": "theoretical chemist, Cambridge" },
+    "dyson": { "name": "Freeman Dyson", "born": 1923, "died": 2020, "tag": "physicist, Princeton" },
+    "reinhardt": { "name": "Curt Reinhardt", "born": null, "died": null, "tag": "schoolteacher, Plauen in Saxony" },
+    "wenninger": { "name": "Magnus Wenninger", "born": 1919, "died": 2017, "tag": "Benedictine monk and model maker" },
+    "pacioli": { "name": "Luca Pacioli", "born": null, "died": 1517, "tag": "friar and mathematician, Italy" },
+    "aristotle": { "name": "Aristotle", "born": -384, "died": -322, "tag": "philosopher, Athens" },
+    "regiomontanus": { "name": "Regiomontanus (Johannes Müller)", "born": 1436, "died": 1476, "tag": "astronomer, Vienna and Nuremberg" },
+    "rupert": { "name": "Prince Rupert of the Rhine", "born": 1619, "died": 1682, "tag": "general, admiral and man of science", "short": "Prince Rupert" },
+    "wallis": { "name": "John Wallis", "born": 1616, "died": 1703, "tag": "mathematician, Oxford" },
+    "nieuwland": { "name": "Pieter Nieuwland", "born": 1764, "died": 1794, "tag": "mathematician and poet, Leiden" },
+    "theaetetus": { "name": "Theaetetus", "born": null, "died": null, "tag": "geometer, Athens, about 417–369 BC" },
+    "pappus": { "name": "Pappus of Alexandria", "born": null, "died": null, "tag": "geometer, early fourth century", "short": "Pappus" },
+    "archimedes": { "name": "Archimedes", "born": null, "died": null, "tag": "geometer, Syracuse, about 287–212 BC" },
+    "schulte": { "name": "Egon Schulte", "born": 1955, "died": null, "tag": "geometer, Dortmund and Boston" },
+    "wills": { "name": "Jörg Wills", "born": 1937, "died": null, "tag": "geometer, Siegen" },
+    "gordan": { "name": "Paul Gordan", "born": 1837, "died": 1912, "tag": "algebraist, Erlangen" },
+    "bokowski": { "name": "Jürgen Bokowski", "born": 1943, "died": null, "tag": "geometer, Darmstadt" },
+    "brehm": { "name": "Ulrich Brehm", "born": null, "died": null, "tag": "geometer, Dresden" },
+    "kevin-h": { "name": "Kevin H.", "born": null, "died": null, "tag": "programmer and video maker, Los Angeles" },
+    "boole-stott": { "name": "Alicia Boole Stott", "born": 1860, "died": 1940, "tag": "self-taught geometer of four dimensions" },
+    "szilassi": { "name": "Lajos Szilassi", "born": 1942, "died": null, "tag": "geometer, teacher of teachers, Szeged" },
+    "csaszar": { "name": "Ákos Császár", "born": 1924, "died": 2017, "tag": "topologist and analyst, Budapest" },
+    "stewart": { "name": "Bonnie Stewart", "born": 1914, "died": 1994, "tag": "mathematician, Michigan State University" },
+    "schmucker": { "name": "Kurt Schmucker", "born": null, "died": null, "tag": "student of Bonnie Stewart, Michigan" },
+    "swierczkowski": { "name": "Stanisław Świerczkowski", "born": 1932, "died": 2015, "tag": "mathematician and sailor, born in Toruń" },
+    "donatello": { "name": "Donatello", "born": 1386, "died": 1466, "tag": "sculptor, Florence" },
+    "vasari": { "name": "Giorgio Vasari", "born": 1511, "died": 1574, "tag": "painter and biographer of artists" },
+    "piero": { "name": "Piero della Francesca", "born": null, "died": 1492, "tag": "painter and mathematician, Sansepolcro" },
+    "zou": { "name": "Zhengyu Zou", "born": null, "died": null, "tag": "mathematician, Brown and Yale" },
+    "schwartz": { "name": "Richard Schwartz", "born": 1966, "died": null, "tag": "mathematician, Brown University" },
+    "denner": { "name": "Richard Denner", "born": null, "died": null, "tag": "mathematics teacher and model maker" },
+    "cervone": { "name": "Davide Cervone", "born": null, "died": null, "tag": "mathematician, Union College; MathJax" },
+    "kuiper": { "name": "Nicolaas Kuiper", "born": 1920, "died": 1994, "tag": "geometer, Wageningen, Amsterdam and IHÉS" },
+    "haab": { "name": "François Haab", "born": null, "died": null, "tag": "geometer of tight surfaces" },
+    "jessen": { "name": "Børge Jessen", "born": 1907, "died": 1993, "tag": "mathematician, Copenhagen" },
+    "schoenhardt": { "name": "Erich Schönhardt", "born": 1891, "died": 1979, "tag": "mathematician, Tübingen and Stuttgart" },
+    "lennes": { "name": "Nels Lennes", "born": 1874, "died": 1951, "tag": "mathematician, Chicago and Montana" },
+    "johansons": { "name": "Karlis Johansons", "born": 1890, "died": 1929, "tag": "constructivist artist, Cēsis and Moscow" },
+    "akiyama": { "name": "Jin Akiyama", "born": 1946, "died": null, "tag": "mathematician, Tokyo" },
+    "petrie": { "name": "John Flinders Petrie", "born": 1907, "died": 1972, "tag": "geometer and schoolteacher, England" },
+    "paul": { "name": "Stepan Paul", "born": null, "died": null, "tag": "mathematician, North Carolina" }
+  }
+}

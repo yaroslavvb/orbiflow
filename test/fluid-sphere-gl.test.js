@@ -1553,7 +1553,8 @@ test('a step of the Jets on the ball: no swirl and no eddies of noise, the press
   const step = (more) => { order.length = 0; clock += 1 / 60; assert.equal(solver.step({ dt: 1 / 60, splats: starterSplats(d, 2), holdClock: clock, curlStrength: 0, far, ...more }), true); return order.slice(); };
   for (let i = 0; i < 400; i++) step({ film });
   const ink = ['ADVECT_DYE_FS', 'MACCORMACK_DYE_FS'], flow = ['DIVERGENCE_FS', 'PRESSURE_FS', 'the pressure\'s far part', 'GRAD_SUB_FS', 'the wind', 'ADVECT_VEL_FS', 'SYNC_VEL_FS'];
-  assert.deepEqual(step({ film }), ['SPLAT_VEL_FS', 'SPLAT_DYE_FS', 'unknown', 'SYNC_VEL_FS', ...flow, ...ink, 'a picture for the film']);
+  // (the ink of the jets before their pushes: what a narrow nozzle lays goes along the way that the flow has carried the ink until now)
+  assert.deepEqual(step({ film }), ['SPLAT_DYE_FS', 'SPLAT_VEL_FS', 'unknown', 'SYNC_VEL_FS', ...flow, ...ink, 'a picture for the film']);
   assert.equal(numbers.GRAD_SUB_FS.uFarGain, 0.5, 'so much of the far part is taken off as it says');
   assert.equal(numbers.ADVECT_DYE_FS.uSharp, 0, 'the ink is read on the way there as on the way back');
   // (a step that the chart's pace takes in two parts: each has its wind, and one picture is kept of both)

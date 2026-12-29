@@ -81,7 +81,8 @@ const engineApi = ({ parts: { meters: { governor, holdTier } } }) => ({
 });
 
 /** What stands beside the fluid's own slice, on orbiflow.fluid. */
-const fluidApi = ({ parts: { fluid, printMenu: { getViscosity, setViscosity, getMultiscale, setMultiscale } } }) => ({
+const fluidApi = ({ parts: { fluid, printMenu: { setNozzle, getViscosity, setViscosity, getMultiscale, setMultiscale } } }) => ({
+  nozzle: askOrSet(() => fluid.getNozzle(), setNozzle),
   viscosity: askOrSet(getViscosity, setViscosity),
   multiscale: askOrSet(getMultiscale, setMultiscale),
   // ("Time + Color": the hand that draws the flow towards the film that has the law, fluid-hold-gl.js. With a number,
@@ -305,7 +306,7 @@ const stateApi = ({
   parts: {
     stage, disc, fluid, pane, play, input: { penTaps }, pen: getPenHover, about: { about }, theme: { isDark },
     layout: { shown2: isShown2, shown3: isShown3 }, url: { fullAddress }, scene: { evalKagomeStatus },
-    guests: { unfoldKey, unfoldWhy, guestKinds }, chrome: { isFull },
+    guests: { unfoldKey, unfoldWhy, guestKinds }, chrome: { isFull }, surfaceViews,
     printMenu: { getListed, getViscosity, getMultiscale, isPrintTuning }, meters: { meter }, loop: { isFluidBare },
   },
 }) => ({
@@ -349,6 +350,7 @@ const stateApi = ({
       kagomeReason: kagome.reason || null,
       fluidMode: fluid.getMode(),
       jetsLook: fluid.getJetsLook(),
+      jetsNozzle: fluid.getNozzle(),
       jetsViscosity: getViscosity(),
       jetsMultiscale: getMultiscale(),
       waveInks: fluid.getWaveInks(),
@@ -365,7 +367,7 @@ const stateApi = ({
       full: isFull(),
       open: openCard ? Number(openCard.dataset.cut) : page.choice.openCut,
       dark: isDark(),
-      settling: figureWaits || print.torusMode === 'coming' || (isShown2() && !isFluidBare() && disc.namesPending()),
+      settling: figureWaits || print.torusMode === 'coming' || (isShown3() && surfaceViews.coming()) || (isShown2() && !isFluidBare() && disc.namesPending()),
       theta: print.theta.slice(),
       canCut: !$('cut').disabled,
     };

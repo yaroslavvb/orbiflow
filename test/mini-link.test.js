@@ -68,6 +68,13 @@ test('colours and times told by the smaller set of generators arrive by the usua
   assert.equal(read(miniLink('k=*632&print=waves', { tc: 't2.r0.r0.r0' })).tc, '', 'a print that takes none has none in its address');
 });
 
+// (his typed ask of Mon 28 Dec 2026 gave both apps the size as a setting. This page opens with large nozzles and Mini with very small ones, and M shows the same screen)
+test('how large the Jets\' nozzles are goes along, also where this page\'s address leaves it out, and there and back it is the same', () => {
+  const words = ['&nozzle=0.2', '&nozzle=0.65&visc=0.5', ''].map((more) => miniLink('k=3333&print=jets' + more, { chart: 'disc', v: '0_0_0' }));
+  assert.deepEqual(words.map((link) => update({}, read(link)).nozzle), [0.2, 0.65, 1]);
+  for (const print of ['clocks', 'waves']) assert.equal(new URLSearchParams(miniLink('k=3333&print=' + print).split('#')[1]).get('nozzle'), null, print + ' has no size to say');
+});
+
 test('where Mini is: beside the page, wherever that is served, and a space of its own on Spacesheep', () => {
   assert.equal(miniHome('https://yaroslavvb.github.io/orbiflow/?opt=x#k=642'), 'https://yaroslavvb.github.io/orbiflow/orbiflow-mini/');
   assert.equal(miniHome('http://127.0.0.1:8977/index.html#k=642'), 'http://127.0.0.1:8977/orbiflow-mini/');

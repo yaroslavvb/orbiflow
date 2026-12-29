@@ -337,6 +337,7 @@ export const FILES = [
   'ui/time-reversal-in-time-color.mjs',
   'ui/both-ways-of-time-stand-in-every-row.mjs',
   'fluid/a-zoomed-stream-is-a-ribbon-with-a-sharp-side.mjs',
+  'fluid/the-jets-nozzle-goes-from-a-ball-of-ink-to-a-very-small-one.mjs',
   'fluid/under-a-zoom-a-star-is-whole-by-a-wall-and-no-nozzle-is-torn.mjs',
   'fluid/the-stars-of-the-jets-stay-through-a-zoom.mjs',
   'fluid/riemanns-sphere-is-as-bright-in-a-fling-as-at-rest.mjs',
@@ -398,5 +399,6 @@ export const FILES = [
   'motion/play-keeps-step-with-the-print.mjs',
   'meters/what-a-frame-asks-for-is-counted-to-the-last-call.mjs',
   'ui/the-inverted-plane-has-infinity-in-the-middle.mjs',
+  'ui/a-surface-has-its-models-made-beside-the-page.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);

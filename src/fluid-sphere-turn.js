@@ -88,6 +88,8 @@ export function createSphereTurn(gl, ball, { formats, targets, folds, setPassSta
       pass(p, ball.dyeTmpCube, ball.dyeCube.read, folds.dyeTable(w), w, bind);
       return ball.dyeTmpCube;
     },
+    /** The same as the fluid's own ink. */
+    takeInk(p, bind) { const w = inkW(), { dyeCube } = ball; pass(p, dyeCube.write, dyeCube.read, folds.dyeTable(w), w, bind); dyeCube.swap(); ball.inkTurn++; },
     /** What the cubes of the film's own take. */
     bytes: () => (wind ? 6 * 8 * wind.res * wind.res : 0),
   };

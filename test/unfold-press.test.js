@@ -130,7 +130,7 @@ function pageAtTheEnd(t, sig = '*642') {
   const parts = {
     disc: { setChart() {}, stop() {}, letGo() {}, takeBack() { did.push('the disc is the Pattern\'s'); } }, fluid: {}, guests: { unfNow: () => ({ busy: () => false }), guestKinds: { sync() {} } }, cuts: { ensureGeoFresh() {} },
     meters: { fidelity: { suppress() {} }, getSkipLog: () => null, viewChanged() {} }, url: { address() {} }, timeColor: { tcDialog: { close() {}, sync() {} } }, copies: { clocksSync() {} }, charts: { syncRingCopies() {}, afterSheet() {} },
-    play: { syncAnimPause() {} }, surfaceViews: { front: () => printedShape(page.view.m) }, body: { take: () => false, toCome: () => null, makeAhead() {} }, loop: { torusPrint },
+    play: { syncAnimPause() {} }, surfaceViews: { front: () => printedShape(page.view.m), coming: () => false }, body: { take: () => false, toCome: () => null, makeAhead() {} }, loop: { torusPrint },
     layout: { both: () => false, roomy: () => false, invalidateLayouts() {}, redrawAll() {} }, pane: { paneBuild() {} }, printMenu: { syncPrintUI() {}, closePrintMenu() {}, applyPrint: () => true },
   };
   const ask = { paintingTorus: () => page.print.torusMode === 'paint', activeChart: () => 'disc', radialRefused: () => false, isKind: () => true, fluidy: () => true, marksOn: () => false };

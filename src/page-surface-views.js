@@ -17,15 +17,16 @@
 //     figure is in front, and the key stands aside (page.css). The drawing comes back after.
 //   - The figure itself wears the print where it can (skin-sheet.js), which is no drawing of its own: the same figure in the same
 //     place, painted or, with the print Plain, as it always was. So it has no tile, and brings no key where there was none.
+//   - The drawings are made beside the page (surface-maker.js), each when it is first asked for. Until then the one before stays in front (coming): a press is answered by its tile at once, and by the
+//     drawing within a few pictures.
 // The page asks drawing() as it draws the Surface (page-draw3.js, draw3), and load() as it takes up a surface.
 
 import { featuresOf, sigOf } from './model.js';
-import { SHAPES } from './surface-shapes.js';
 import { figureOf, printedShape, movingShapes } from './printed-shapes.js';
-import { drawingsOf, figureName, orbifoldKey, surfaceOf } from './surface-views.js';
-import { seamsOf } from './surface-mesh.js';
+import { RENAMED, brokenName, drawingsOf, figureName, surfaceKey as keyOfSurface } from './surface-views.js';
+import { createMaker } from './surface-maker.js';
 import { modelPose, posedAs } from './gl3-model.js';
-import { isPainted, wornShape, wornUnderScissors } from './skin-sheet.js';
+import { isPainted, placesOf, wornShape, wornUnderScissors } from './skin-sheet.js';
 import { runsOn } from './print-kinds.js';
 import { skinPrint } from './skin-print.js';
 import { createSurfacePics } from './surface-view-pics.js';
@@ -34,9 +35,12 @@ import { focusQuiet, walkList } from './pop-card.js';
 import { chosenIn } from './view-list.js';
 import { registerApi } from './api.js';
 import { afterPicture, request } from './loop.js';
-import { wordOf } from './body-figure.js';
+import { nowMs } from './browser.js';
+import { printedNow, wordOf } from './body-figure.js';
 
 const KEY_PX = 26, TILE_PX = 64;
+/** The page's own figure is made for its small picture in steps of so many ms, and for the key from so long after the surface has come. */
+const STEP = 6, WAITS = 400;
 /** Is the surface cut as it opens: by the same curves at the same Lengths and Twists, and with none of them shown that was not? (A cut of his own may be a curve that the surface had already and did not show.) */
 const shownIn = ({ st }) => Object.entries(st.cuts ?? {}).filter(([, x]) => x.vis).map(([c]) => c).join();
 const asItOpens = (m, { home, cuts }) => wordOf(m) === wordOf(home) && shownIn(m) === shownIn(home) && (!!m.st.cuts || !cuts.length);
@@ -46,7 +50,7 @@ const BEAD_ROOM = 0.02;
 const homeOf = (m) => figureOf(m)?.home ?? m;
 
 export function createSurfaceViews(deps) {
-  const { key, board, stage, getModel, figureOnly, foremost = () => '', isDark, redraw, changed, asCut = (pose) => pose, worked = () => false, bare = () => false, closes = () => {}, swapped = () => {}, record = () => {}, closeOthers = () => {} } = deps;
+  const { key, board, stage, getModel, figureOnly, inSight = () => true, foremost = () => '', redraw, changed, asCut = (pose) => pose, worked = () => false, bare = () => false, closes = () => {}, swapped = () => {}, record = () => {}, closeOthers = () => {}, maker = createMaker({ onMade: (id, fine) => cameIn(id, fine) }) } = deps;
   const chosen = new Map();                 // the drawing chosen for each surface (its key: surface-views.js); none: the figure
   const poses = new Map();
   let open = false, shown = '', shownCoat = '', selected = '', keyFor = '', boardFor = '', work = 0;
@@ -57,11 +61,7 @@ export function createSurfaceViews(deps) {
     const extra = drawingsOf(sigNow());
     return movingShapes[id] ? [{ id, name: movingShapes[id] }, ...extra.filter((d) => d.id !== id)] : extra;
   };
-  const surfaceKey = () => {
-    const sig = sigNow(), s = surfaceOf(sig);
-    if (!s) return '';
-    return s.bare ? s.key : (orbifoldKey(sig) || s.key);
-  };
+  const surfaceKey = () => keyOfSurface(sigNow());
   /** The drawing chosen for the surface on the page ('': its figure). */
   function now() {
     const id = chosen.get(surfaceKey()) ?? printedShape(getModel());
@@ -69,7 +69,35 @@ export function createSurfaceViews(deps) {
   }
   /** Which drawing is in front, of the one that is chosen: the page's own, whatever it is, while the scissors, Unfold or Zip it up work on that. */
   const inFront = (id) => { const own = foremost(); return own ? (isPainted(own) ? '' : own) : figureOnly() ? '' : id; };
-  const poseOf = (id) => { if (!poses.has(id)) poses.set(id, modelPose(id)); return poses.get(id); };
+  /** How the rims of the drawing `id` are drawn on this surface: as cords, where it runs on for ever there, or as mirrors. */
+  const cordsOf = (id) => list().find((d) => d.id === id)?.cords;
+  const poseOf = (id) => {
+    const made = asked(id), cords = cordsOf(id), had = poses.get(id);
+    if (had && had.made === made && had.cords === cords) return had.pose;
+    const pose = modelPose(id, made, cords);
+    poses.set(id, { made, cords, pose });
+    return pose;
+  };
+  let asking = false;
+  /** The drawing `id` as the maker has it, asked for if it is not made yet. (Where there is no worker it is there at once, and cameIn has nothing to say.) */
+  function asked(id) {
+    if (movingShapes[id]) return null;
+    asking = true;
+    try { maker.want(id); } finally { asking = false; }
+    return maker.have(id);
+  }
+  /** Is the drawing that is to be in front still being made? The Surface keeps its last picture until it is there. */
+  function coming() {
+    const id = inFront(now());
+    return !!id && !movingShapes[id] && !asked(id) && !maker.failed(id);
+  }
+  /** A drawing has been made, or made finer. */
+  function cameIn(id, fine) {
+    if (asking || inFront(now()) !== id) return;
+    // (finer, it is the same picture with a rounder outline: the page is told, so that its meter does not take that for a fault)
+    if (fine && shown === id) swapped(false);
+    redraw();
+  }
   /** The page's own figure as a printed shape: its id, whether the print is on it now or not; '' where it has none, and while the scissors or Zip it up are at work on it. */
   const coat = () => { const id = worked() ? '' : printedShape(getModel()); return isPainted(id) ? id : ''; };
   /** ... and only while the print is on it. Unfold's sheet lies on the figure, whatever drawing it was opened from. */
@@ -83,12 +111,35 @@ export function createSurfaceViews(deps) {
     if (paintedPose?.sheet !== s.sheet) paintedPose = { sheet: s.sheet, pose: { ...posedAs(id, s.centre, s.radius), named: s.sheet.pose } };
     return paintedPose.pose;
   }
-  const { paint } = createSurfacePics({ stage, isDark, sigNow, surfaceKey });
+  /**
+   * The page's own shapes for their small pictures, as the stage has them: `id` '' its figure, or the drawing that it opens with. What is not made yet is made a step at a time (`made`), and until it is
+   * there they have a sign. (They are asked of the surface as it opens: one that is cut is the same in small.)
+   */
+  let making = null;
+  const recordOf = (id) => (making?.st === getModel()?.st ? making.of.get(id) ?? null : null), tried = (id) => making?.st === getModel()?.st && making.of.has(id);
+  /** A step of making it. true: there is more to do. */
+  function made(id) {
+    const m = getModel();
+    if (!m || !m.st) return false;
+    if (making?.st !== m.st) making = { st: m.st, of: new Map(), steps: null };
+    if (making.of.has(id)) return false;
+    try {
+      const home = homeOf(m);
+      if (id) making.of.set(id, printedNow(home, null)); else {
+        making.steps ??= placesOf(home);
+        for (const until = nowMs() + STEP; ;) { if (making.steps.next().done) break; if (nowMs() >= until) return true; }
+        making.of.set('', wornShape(home));
+      }
+    } catch { making.of.set(id, null); }
+    return false;
+  }
+  const { paint, inkName } = createSurfacePics({ stage, sigNow, surfaceKey, recordOf, maker });
 
   /** What is still to be drawn or worked out is done a piece at a time, after the press has been answered. */
   function later(jobs) {
     const mine = ++work;
-    const step = () => { if (mine !== work) return; const job = jobs.shift(); if (!job) return; try { job(); } catch { /* a picture less */ } setTimeout(step, 0); };
+    // (a job that answers true has more to do, and comes again)
+    const step = () => { if (mine !== work) return; const job = jobs.shift(); if (!job) return; try { if (job() === true) jobs.unshift(job); } catch { /* a picture less */ } setTimeout(step, 0); };
     setTimeout(step, 0);
   }
 
@@ -96,15 +147,31 @@ export function createSurfaceViews(deps) {
     if (!key) return;
     const all = list();
     if (!all.length) { keyFor = ''; key.hidden = true; close(false); return; }
-    const id = now(), want = `${surfaceKey()}|${id}|${isDark() ? 'd' : 'l'}`;
+    const id = now(), want = `${surfaceKey()}|${id}|${inkName()}`;
     key.hidden = false;
-    if (want === keyFor) return;
+    if (want === keyFor) { ownFace(id, want); return; }
     keyFor = want;
     const name = id ? all.find((d) => d.id === id).name : figureName(sigNow());
     key.title = name;
     key.setAttribute('aria-label', `Drawings of this surface. In front: ${name}`);
     const pic = key.querySelector('.sv-face');
-    if (pic) paint(pic, id, KEY_PX);
+    if (!pic) return;
+    paint(pic, id, KEY_PX, cordsOf(id), 'key');
+    ownFace(id, want);
+  }
+  /** The page's own shape has a sign on the key until its picture is made: a step at a time, once the page has answered, and only while the Surface is in sight. */
+  let facing = '';
+  function ownFace(id, want) {
+    if (facing === want || (id && !movingShapes[id]) || tried(id) || !inSight()) return;
+    facing = want;
+    const step = () => {
+      if (keyFor !== want || !inSight()) { if (facing === want) facing = ''; return; }
+      if (made(id)) { setTimeout(step, 0); return; }
+      facing = '';
+      const pic = key.querySelector('.sv-face');
+      if (pic) paint(pic, id, KEY_PX, undefined, 'key');
+    };
+    setTimeout(step, WAITS);
   }
 
   /** A drawing's tile: its picture (still to be painted), and its name under it. */
@@ -112,7 +179,7 @@ export function createSurfaceViews(deps) {
     const tile = document.createElement('button'), pic = document.createElement('span'), t = document.createElement('span');
     tile.type = 'button'; tile.className = 'sv-tile'; tile.dataset.sv = d.id; tile.setAttribute('role', 'radio'); tile.title = d.name;
     pic.className = 'sv-pic'; pic.setAttribute('aria-hidden', 'true');
-    t.className = 'sv-name'; t.textContent = d.name;
+    t.className = 'sv-name'; t.textContent = brokenName(d.name);
     // Scale down labels containing long single words (e.g. Dodecahedron, Pseudosphere) so they do not break mid-word inside 88 px tiles.
     if (d.name.split(/\s+/).some((w) => w.length >= 11)) t.style.fontSize = '10.8px';
     tile.append(pic, t);
@@ -120,20 +187,22 @@ export function createSurfaceViews(deps) {
   }
   function syncBoard() {
     if (!open) return;
-    const all = list(), id = now(), want = `${surfaceKey()}|${isDark() ? 'd' : 'l'}|${all.map((d) => d.id).join()}`;
+    const all = list(), id = now(), want = `${surfaceKey()}|${figureName(sigNow())}|${inkName()}|${all.map((d) => d.id).join()}`;
     if (want !== boardFor) {
       boardFor = want;
       const had = board.contains(document.activeElement);
       board.textContent = '';
-      const jobs = [];
+      const last = [];
+      maker.rest('board');
       for (const d of [{ id: '', name: figureName(sigNow()) }, ...all]) {
         const { tile, pic } = tileOf(d);
         board.append(tile);
-        if (d.id) jobs.push(() => paint(pic, d.id, TILE_PX)); else paint(pic, '', TILE_PX);
+        const own = !d.id || !!movingShapes[d.id];
+        if (own) { paint(pic, d.id, TILE_PX, undefined, 'board'); last.push(() => made(d.id), () => { paint(pic, d.id, TILE_PX, undefined, 'board'); }); } else paint(pic, d.id, TILE_PX, d.cords, 'board');
       }
-      // (and where each closed drawing passes through itself, so that the press that asks for it is answered at once)
-      for (const d of all) jobs.push(() => { if (SHAPES[d.id]) seamsOf(SHAPES[d.id]); });
-      later(jobs);
+      later(last);
+      // (and then the drawings themselves, so that the press that asks for one is answered at once)
+      maker.ahead(all.map((d) => d.id).filter((id) => !movingShapes[id]));
       if (had) focusQuiet(chosenIn(board));
     }
     for (const b of board.children) { const on = b.dataset.sv === id; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; }
@@ -146,12 +215,16 @@ export function createSurfaceViews(deps) {
     board.hidden = false;
     key.setAttribute('aria-expanded', 'true');
     syncBoard();
-    focusQuiet(chosenIn(board));
+    const tile = chosenIn(board);
+    focusQuiet(tile);
+    // (a board of twenty is longer than a phone has room for: it opens at the one that is in front)
+    if (tile) board.scrollTop = tile.offsetTop - (board.clientHeight - tile.offsetHeight) / 2;
     record('surface-views', { to: 'open' });
   }
   function close(restoreFocus = false) {
     if (!open) return;
     open = false; work++;
+    maker.rest('board');
     board.hidden = true;
     key.setAttribute('aria-expanded', 'false');
     if (restoreFocus) focusQuiet(key);
@@ -178,11 +251,14 @@ export function createSurfaceViews(deps) {
   function load(sv = null) {
     if (sv !== null && sv !== undefined) {
       const k = surfaceKey();
+      // (a link from before a drawing was made anew under another name)
+      sv = RENAMED[sv] || sv;
       if (sv === 'figure') chosen.set(k, '');
       else if (sv && list().some((d) => d.id === sv)) chosen.set(k, sv);
       else chosen.delete(k);
     }
     selected = now();
+    if (selected) asked(selected);
     keyFor = '';
     syncKey();
     if (open && !list().length) close(false); else syncBoard();
@@ -239,9 +315,11 @@ export function createSurfaceViews(deps) {
         // (front: what the next picture of the Surface shows, '' the figure; shown: what its last picture did)
         front: inFront(now()),
         shown,
+        coming: coming(),
+        made: maker.state(),
         list: list().map((d) => ({ id: d.id, name: d.name })),
         figure: figureName(sigNow()),
-        tiles: [...board.children].map((b) => ({ id: b.dataset.sv, name: b.querySelector('.sv-name').textContent, on: b.getAttribute('aria-checked') === 'true', pic: !!b.querySelector('.sv-pic').dataset.pic })),
+        tiles: [...board.children].map((b) => ({ id: b.dataset.sv, name: b.title, on: b.getAttribute('aria-checked') === 'true', pic: !!b.querySelector('.sv-pic').dataset.pic })),
       }),
     },
   });
@@ -258,7 +336,7 @@ export function createSurfaceViews(deps) {
   }
   /** The surface has a drawing that it had not when it was taken up (page-body.js). */
   const drawn = () => { selected = now(); };
-  return { now, front, coat, coated, addressId, set, load, drawn, drawing, close, isOpen: () => open, sync: () => { keyFor = ''; boardFor = ''; syncKey(); syncBoard(); } };
+  return { now, front, coat, coated, addressId, set, load, drawn, drawing, coming, close, picture: paint, rest: maker.rest, isOpen: () => open, sync: () => { keyFor = ''; boardFor = ''; syncKey(); syncBoard(); } };
 }
 
 /** The key and its board as the page has them. The scissors, Unfold and Zip it up work on the figure: while any of them is up, it is in front. */
@@ -282,6 +360,11 @@ export function createPageSurfaceViews({ page, parts, dom: { $ } }) {
   function closes() {
     const figure = figureOf(page.view.m), wasBare = () => print.unpainted && isPainted(figure.id) && !!figure.home && asItOpens(page.view.m, figure) && !parts.body.ownInPlain(page.view.m);
     const rests = () => figureOf(page.view.m) === figure && !page.layout.decomposing && !guests.unfNow() && !guests.zipNow()?.shows() && (figure.isLent || wasBare());
+    // (another drawing is chosen: it comes back once the rims have closed, and nobody else asks for that picture)
+    if (figure && !page.layout.decomposing && !guests.unfNow() && !guests.zipNow()?.shows() && !(figure.isLent || wasBare()) && parts.surfaceViews.now() !== (isPainted(figure.id) ? '' : figure.id)) {
+      if (figure.apart || figure.moving) { page.pane.dirty3 = true; request(); } else parts.print.syncTorus();
+      return;
+    }
     if (!figure || !rests()) return;
     // (where he has put another drawing in front meanwhile nobody closes its rims any more, or sees them)
     const goesOn = () => (!!figure.apart || figure.moving) && parts.surfaceViews.front() === figure.id;
@@ -291,6 +374,12 @@ export function createPageSurfaceViews({ page, parts, dom: { $ } }) {
     const runs = () => figure.isLent && !print.unpainted && runsOn(print.kind);
     afterPicture('bare again', () => { if (rests() && !goesOn()) { if (!runs()) parts.stage.keepLast?.(); parts.body.letGo(); parts.print.syncTorus(true, false); } return false; }, 8);
   }
+  /**
+   * Are the scissors at work, on or still closing what they had opened? What they cut is the page's own shape, whichever model was in front when they were taken up: with Costa's surface there, or a
+   * coffee mug, a press of them did nothing that one sees, from Sun 20 to Mon 28 Dec 2026. The model comes back once the rims have closed (the stage closes those of the shape that it draws).
+   */
+  const cutting = () => { const figure = figureOf(page.view.m); return page.layout.decomposing || (!!figure && (!!figure.apart || !!figure.moving)); };
+  const figureOnly = () => (page.layout.decomposing && !keepPrintOnDec()) || !!page.figure.guestFrame || !!page.figure.guestFigure || !!guests.zipNow()?.shows() || !!(guests.unfNow() && !guests.unfNow().onTorus());
   const beaded = new WeakMap();
   /** Under Plain the corners of the shape that is cut have their beads (body-tints.js): their names stand so much farther out than on one that wears a print. (A corner at infinity has none, and its name stood past the picture's edge by that) */
   function besideBeads(p) {
@@ -301,11 +390,11 @@ export function createPageSurfaceViews({ page, parts, dom: { $ } }) {
     return beaded.get(p);
   }
   return createSurfaceViews({
-    key: $('sv-key'), board: $('sv-board'), stage: parts.stage, getModel: () => page.view.m, isDark: parts.theme.isDark, asCut: (p) => besideBeads(parts.body.pose(p)),
-    figureOnly: () => (page.layout.decomposing && !keepPrintOnDec()) || !!page.figure.guestFrame || !!page.figure.guestFigure || !!guests.zipNow()?.shows() || !!(guests.unfNow() && !guests.unfNow().onTorus()),
+    key: $('sv-key'), board: $('sv-board'), stage: parts.stage, inSight: () => parts.layout.shown3(), getModel: () => page.view.m, asCut: (p) => besideBeads(parts.body.pose(p)),
+    figureOnly,
     // (what Unfold opens on the stage is the page's own shape, whichever drawing was in front when the key was pressed. That one comes back after. Until Thu 24 Dec 2026 the strip played to its end over it,
-    // and nothing opened)
-    foremost: () => (guests.unfNow()?.onTorus() ? printedShape(page.view.m) || '' : ''),
+    // and nothing opened. Under the scissors too, unless what they work on is the bare figure: ∗∗ and its kind)
+    foremost: () => (guests.unfNow()?.onTorus() || (cutting() && !figureOnly()) ? printedShape(page.view.m) || '' : ''),
     // (Unfold's sheet lies on the figure, and the two wear one print. What is cut or zipped is the page's own, and wears none)
     worked: () => (page.layout.decomposing && !keepPrintOnDec()) || !!guests.zipNow()?.shows(),
     // (Plain, the figure is drawn bare; but it opens as with any print, by the same mesh, and the shape that is cut has its own: torus-print.js)

@@ -28,6 +28,8 @@ import { motionTarget, motionAlphaNext, enterBurst } from './plan-fluid-loop.js'
 import { createLoopState } from './fluid-loop-state.js';
 import { createFluidSettings } from './fluid-settings.js';
 import { createTurnSolve } from './fluid-turn-solve.js';
+import { filmKey } from './film-key.js';
+import { wireFilms } from './film-wire.js';
 import { createFluidShutter } from './fluid-shutter.js';
 import { createFluidUi } from './fluid-ui.js';
 import { createLoopDomain } from './fluid-loop-domain.js';
@@ -179,6 +181,9 @@ export function createFluidLoop(deps) {
   const paint = createFluidPaint({ deps, loop, ask, settings, strokeRound, fluidGL, devLoop, reqFrame, ensureFluidDomain });
   const feed = createFluidFeed({ deps, loop, ask, strokeRound, fluidGL, devLoop, perf, span: spans.feed });
   const told = createFluidTold({ deps, loop, ask, wavesGL, reqFrame, isPrintPaused });
+  /** What the flow of a time reversal goes by, the grid it is found on too: the word that its film is kept under is told from it. */
+  const filmUp = () => ({ domain: loop.fluidDomain, set: loop.jetSet, engine: settings.numbersFor('jets', loop.fluidDomain), speed: styledJets() ? loop.styleOverrides.speed : undefined, grid: fluidGL.flowGrid?.() });
+  wireFilms(solve, filmUp);
   const step = createFluidStep({ loop, ask, settings, solve, feed, fluidGL, reqFrame, isPrintPaused, ensureFluidDomain, sideAt: told.turnSideAt });
 
   /** Ink over the Clocks: laid, or being laid. */
@@ -627,7 +632,7 @@ export function createFluidLoop(deps) {
     hasActiveBrush: paint.isDown, inkLaid: () => glCall('inkLaid', 0),
     setHold: (k) => fluidGL.setHold(k), holdStats: () => fluidGL.holdStats(),
     getMode: () => inkMode(), setMode: setFluidMode,
-    getJetsLook: settings.getJetsLook, setJetsLook: settings.setJetsLook, getViscosity: settings.getViscosity, setViscosity: settings.setViscosity, getMultiscale: settings.getMultiscale, setMultiscale: settings.setMultiscale,
+    getJetsLook: settings.getJetsLook, setJetsLook: settings.setJetsLook, getViscosity: settings.getViscosity, setViscosity: settings.setViscosity, getNozzle: settings.getNozzle, setNozzle(v) { const was = loop.jetsNozzle, now = settings.setNozzle(v); if (now !== was) step.growOn(); return now; }, getMultiscale: settings.getMultiscale, setMultiscale: settings.setMultiscale,
     getJetStyle: settings.getJetStyle, setJetStyle: settings.setJetStyle,
     onThemeChange: () => { if (styledJets() && loop.fluidDomain) settings.applyEngineTuning('theme'); },
     getJetWells: settings.getJetWells, setJetWells: settings.setJetWells, loopProblem: settings.loopProblem, wellOverride: settings.wellOverride,
@@ -647,12 +652,16 @@ export function createFluidLoop(deps) {
     getTcDye: () => glCall('getTcDye'),
     getGlContext: () => glCall('getGlContext'),
     consumeTransitions: () => glCall('consumeTransitions', []),
-    jetsState: told.jetsState, jetsTune: settings.jetsTune, jetsStep: step.jetsStep, jetsTurn: step.jetsTurn, turnSolveProgress: solve.progress, fluidShutter: readShutLog, painted: paint.state,
+    jetsState: told.jetsState, jetsTune: settings.jetsTune, jetsStep: step.jetsStep, jetsTurn: step.jetsTurn, turnSolveProgress: solve.progress,
+    /** The flow of a time reversal's period, once it is solved, and one that is known for the solve that is to come; `onFilm(fn)` hears where each is asked for (fluid-turn-solve.js; what a film is: fluid-turn-film.js). */
+    readFilm: solve.readFilm, giveFilm: solve.giveFilm, onFilm: solve.onFilm,
+    fluidShutter: readShutLog, painted: paint.state,
     getWaveTime: () => loop.jetSet?.waves ? loop.jetSet.t : null,
     // (what the jets, or the Ripples' pebbles, are laid as just now, and the clock that they go by: page-tact.js)
     getJetSet: () => loop.jetSet, getJetClock: () => loop.jetClock,
     apiSlice: () => ({
       setFluidMode, fluid: engineStats, fluidBurst, jets: told.jetsState, jetsTune: settings.jetsTune, jetsStep: step.jetsStep, jetsTurn: step.jetsTurn,
+      jetsFilm: { read: solve.readFilm, give: solve.giveFilm, key: () => filmKey(filmUp()) },
       waves: told.wavesState, specks: feed.specksState, fluidShutter: readShutLog, painted: paint.state,
     }),
   };

@@ -1,0 +1,121 @@
+{
+  "models": {
+    "clebsch_cubic": {
+      "y": 1849,
+      "who": ["cayley", "salmon", "sylvester", "clebsch"],
+      "text": "A surface of the third degree holds a fixed number of straight lines, writes the lawyer Arthur Cayley. The clergyman George Salmon answers: 27. J. J. Sylvester would put the “cubic eikosiheptagram” on their tombs, as Archimedes had the sphere. On Alfred Clebsch’s surface all are real: 24 show, three lie at infinity.",
+      "sources": [
+        { "t": "A. Henderson, The Twenty-Seven Lines upon the Cubic Surface (1911; Chicago print of 1915)", "u": "https://archive.org/details/IA41522103_0095" },
+        { "t": "Cubic surfaces (MacTutor)", "u": "https://mathshistory.st-andrews.ac.uk/HistTopics/Cubic_surfaces/" },
+        { "t": "W. M. Goldman, A Remarkable Family of Affine Cubic Surfaces", "u": "https://www.math.umd.edu/~wmg/RemarkableFamily.pdf" }
+      ]
+    },
+    "cayley_pillow": {
+      "y": 1863,
+      "who": ["schlafli", "cayley", "klein"],
+      "text": "Ludwig Schläfli, an ill-paid professor in Bern, sorts the surfaces of the third degree by their sharp points: 22 kinds. Arthur Cayley makes it 23; the one with four, the most possible, gets his name. By small changes Felix Klein derives all others from it. The correlations of three quantities mark a point in this body.",
+      "sources": [
+        { "t": "A. Cayley, A Memoir on Cubic Surfaces (1869; Collected Papers, volume 6)", "u": "https://www.rcin.org.pl/impan/Content/135206/PDF/WA35_165187_12807-6_Art412.pdf" },
+        { "t": "D. Allcock, J. A. Carlson and D. Toledo, Hyperbolic geometry and moduli of real cubic surfaces (arXiv)", "u": "https://arxiv.org/abs/0707.1058" },
+        { "t": "L. Solus, C. Uhler and R. Yoshida, Extremal positive semidefinite matrices for graphs without K5 minors (arXiv)", "u": "https://arxiv.org/abs/1506.06702" }
+      ]
+    },
+    "hyperboloid": {
+      "y": 1669,
+      "who": ["wren", "shukhov"],
+      "text": "Christopher Wren sees a wicker basket for sale, curved like a salt cellar, yet of straight rods. So a lathe’s straight blade, held aslant, cuts a tool for grinding lenses. Vladimir Shukhov tells how he found his waste-paper basket upside down under a heavy potted ficus. In 1896 he builds a water tower of straight bars.",
+      "sources": [
+        { "t": "G. Hart, Curved, yet Straight: Stick Hyperboloids (Bridges, 2023)", "u": "https://archive.bridgesmathart.org/2023/bridges2023-251.pdf" },
+        { "t": "S. Hart, The Mathematical Life of Sir Christopher Wren (Gresham College, 2023)", "u": "https://www.gresham.ac.uk/sites/default/files/transcript/2023-03-07-1800_Hart-T.pdf" },
+        { "t": "The Genius of V. G. Shukhov (congress volume, Moscow, 2015, in Russian), page 9", "u": "https://kpfu.ru/staff_files/F124068640/Shuhovskie.chteniya..pdf#page=9" }
+      ]
+    },
+    "calabi_yau": {
+      "y": 1973,
+      "who": ["yau", "calabi", "hanson"],
+      "text": "The spaces Eugenio Calabi imagined in 1953 need not exist, Shing-Tung Yau tells a meeting. Then he finds his mistake; in 1976 he proves that they do, and Calabi checks it on Christmas Day. String theory hides six dimensions in such a space. Andrew Hanson draws two of them: six handles, five rims that run to infinity.",
+      "sources": [
+        { "t": "S. Nadis, The Mathematician Who Sculpted the Shape of Space (Quanta Magazine, 2023)", "u": "https://www.quantamagazine.org/the-mathematician-who-shaped-string-theory-20231016/" },
+        { "t": "A. J. Hanson, A Construction for Computer Visualization of Certain Complex Curves (1994)", "u": "https://homes.luddy.indiana.edu/hansona/papers/CP2-94.pdf" },
+        { "t": "A. J. Hanson on his picture (Wikimedia Commons)", "u": "https://commons.wikimedia.org/wiki/File:CalabiYau5.jpg" }
+      ]
+    },
+    "root_2": {
+      "y": 1851,
+      "who": ["riemann", "gauss"],
+      "text": "Every number but 0 has two square roots. In his dissertation Bernhard Riemann gives each a sheet: a walk round 0 ends on the other, a second walk ends at home. Carl Friedrich Gauss has yet to read it, but has been at work on the same for years, he says. He had hinted at it in his own dissertation, 52 years before.",
+      "sources": [
+        { "t": "A. Papadopoulos, Bernhard Riemann: Reflections on a Bicentennial (arXiv)", "u": "https://arxiv.org/abs/2611.37422" },
+        { "t": "E. Neuenschwander, Lettres de Bernhard Riemann à sa famille, letter 59 (Numdam, 1981)", "u": "https://www.numdam.org/item/CSHM_1981__2__85_0/" },
+        { "t": "B. Riemann’s dissertation (EMIS, in German)", "u": "https://www.emis.de/classics/Riemann/Grund.pdf" }
+      ]
+    },
+    "root_3": {
+      "y": 1557,
+      "when": "1557–72",
+      "who": ["bombelli"],
+      "text": "While the marsh he drains must wait, Rafael Bombelli writes an algebra. A rule makes 4 the sum of two cube roots of impossible numbers. It seems to him “more sophistic than true”; then he finds them: 2 + √−1 and 2 − √−1. Such a number has three cube roots, one to a floor, and one from another floor would spoil the sum.",
+      "sources": [
+        { "t": "Rafael Bombelli (MacTutor)", "u": "https://mathshistory.st-andrews.ac.uk/Biographies/Bombelli/" },
+        { "t": "H. K. Strick, Rafael Bombelli (MacTutor)", "u": "https://mathshistory.st-andrews.ac.uk/Strick/bombelli.pdf" }
+      ]
+    },
+    "root_4": {
+      "y": 1850,
+      "who": ["puiseux", "riemann", "newton", "ghys"],
+      "text": "Once round the middle, each of the four roots has taken the next one’s place: a “circular system”, says Victor Puiseux, a year before Riemann. The theorem with his name is Newton’s. The peak with his name he climbed in 1848; on its lower neighbour stood a captain’s cairn from 1828. “Eternal second?” asks Étienne Ghys.",
+      "sources": [
+        { "t": "É. Ghys, A Singular Mathematical Promenade (arXiv)", "u": "https://arxiv.org/abs/1612.06373" },
+        { "t": "V. Puiseux, Recherches sur les fonctions algébriques (Numdam, 1850)", "u": "https://www.numdam.org/item/JMPA_1850_1_15__365_0/" },
+        { "t": "E. Whymper, Scrambles amongst the Alps, chapter 2 (Wikisource)", "u": "https://en.wikisource.org/wiki/Scrambles_amongst_the_Alps/Chapter_2" }
+      ]
+    },
+    "saddle": {
+      "y": 1956,
+      "who": ["baur"],
+      "text": "Fredric Baur spends two years on a crisp that will not break, the Pringle: each saddle lies in the next. In 2008 his children bury some of his ashes in its can, original flavour. That summer its makers plead in a London court against a tax on crisps: its shape “is not found in nature”. Most mountain passes have it.",
+      "sources": [
+        { "t": "Pringles (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Pringles" },
+        { "t": "Was the Pringles Creator Cremated and Sold to Customers? (Snopes)", "u": "https://www.snopes.com/fact-check/pringles-urn/" },
+        { "t": "Pringles are crisps after all, says Court of Appeal (BakeryandSnacks, 2009)", "u": "https://www.bakeryandsnacks.com/Article/2009/05/26/Pringles-are-crisps-after-all-says-Court-of-Appeal/" }
+      ]
+    },
+    "monkey_saddle": {
+      "y": 2011,
+      "who": ["peckham", "wagon", "maxwell"],
+      "text": "Two dips are for the monkey’s legs, the third for its tail. Scott Peckham asks if mountains have such passes. Mount Sopris in Colorado seems to have one; close up it is a peak. By 2020 Stan Wagon and three others have found several. In James Clerk Maxwell’s rule, one summit more than passes, such a pass counts double.",
+      "sources": [
+        { "t": "S. D. Peckham, Monkey, Starfish and Octopus Saddles (Geomorphometry, 2011)", "u": "https://www.geomorphometry.org/uploads/pdf/pdf2011/Peckham2011bgeomorphometry.pdf" },
+        { "t": "Monkey Saddle (MathWorld)", "u": "https://mathworld.wolfram.com/MonkeySaddle.html" },
+        { "t": "J. C. Maxwell, On Hills and Dales, in his Scientific Papers, volume 2, page 233 (archive.org)", "u": "https://archive.org/details/dbc.wroc.pl.017390" }
+      ]
+    },
+    "gabriels_horn": {
+      "y": 1641,
+      "who": ["torricelli", "wallis", "hobbes"],
+      "text": "Evangelista Torricelli’s horn never ends, yet holds no more than a tin as wide as its mouth and half as high. To settle this takes more geometry and logic than Thomas Hobbes has, writes John Wallis. To understand it, Hobbes replies in 1671, in his 84th year, a man need not be “a geometrician or a logician”, only “mad”.",
+      "sources": [
+        { "t": "T. Hobbes, Three Papers Presented to the Royal Society against Dr. Wallis (London, 1671; EarlyPrint)", "u": "https://distantreader.org/stacks/earlyprint/txt/A44017.txt" },
+        { "t": "Evangelista Torricelli, from the Dictionary of Scientific Biography (MacTutor)", "u": "https://mathshistory.st-andrews.ac.uk/DSB/Torricelli.pdf" },
+        { "t": "Gabriel’s horn (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Gabriel%27s_horn" }
+      ]
+    }
+  },
+  "people": {
+    "cayley": { "name": "Arthur Cayley", "born": 1821, "died": 1895, "tag": "lawyer, then mathematician at Cambridge" },
+    "salmon": { "name": "George Salmon", "born": 1819, "died": 1904, "tag": "mathematician and theologian, Dublin" },
+    "sylvester": { "name": "James Joseph Sylvester", "born": 1814, "died": 1897, "tag": "mathematician, London and Baltimore" },
+    "schlafli": { "name": "Ludwig Schläfli", "born": 1814, "died": 1895, "tag": "geometer, once a schoolteacher, Bern" },
+    "wren": { "name": "Christopher Wren", "born": 1632, "died": 1723, "tag": "architect and astronomer, London" },
+    "shukhov": { "name": "Vladimir Shukhov", "born": 1853, "died": 1939, "tag": "engineer, Moscow" },
+    "yau": { "name": "Shing-Tung Yau", "born": 1949, "died": null, "tag": "geometer, Harvard and Beijing" },
+    "calabi": { "name": "Eugenio Calabi", "born": 1923, "died": 2023, "tag": "geometer, Philadelphia" },
+    "bombelli": { "name": "Rafael Bombelli", "born": 1526, "died": 1572, "tag": "engineer and algebraist, Bologna" },
+    "puiseux": { "name": "Victor Puiseux", "born": 1820, "died": 1883, "tag": "mathematician and mountaineer, Paris" },
+    "baur": { "name": "Fredric Baur", "born": 1918, "died": 2008, "tag": "food chemist, Cincinnati" },
+    "peckham": { "name": "Scott Peckham", "born": null, "died": null, "tag": "hydrologist, University of Colorado" },
+    "maxwell": { "name": "James Clerk Maxwell", "born": 1831, "died": 1879, "tag": "physicist, London and Cambridge" },
+    "torricelli": { "name": "Evangelista Torricelli", "born": 1608, "died": 1647, "tag": "physicist and mathematician, Florence" },
+    "hobbes": { "name": "Thomas Hobbes", "born": 1588, "died": 1679, "tag": "philosopher, author of Leviathan" }
+  }
+}

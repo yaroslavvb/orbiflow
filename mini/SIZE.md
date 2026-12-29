@@ -1,19 +1,19 @@
 # The size of Orbiflow Mini
 
-The whole viewer has **9,167 lines in 97 files** on 28 December 2026, about 1,500 of them comments. Every runtime input is under this directory, and the browser loads one HTML file of about 411,000 characters, 218,000 of them the picture that the landing plays from.
+The whole viewer has **9,193 lines in 97 files** on 29 December 2026, about 1,500 of them comments. Every runtime input is under this directory, and the browser loads one HTML file of about 411,000 characters, 218,000 of them the picture that the landing plays from.
 
 | Modules, each with its folder | Files | Lines |
 | --- | ---: | ---: |
 | A symbol, its cell and its group: `surface`, `catalog` | 20 | 1,695 |
 | Geometry and names: `math`, `motions`, `fold`, `copies`, `names` | 5 | 443 |
 | Time + Color: `time-color` | 5 | 234 |
-| Camera, charts, hand, exposure and timing: `camera`, `charts`, `input`, `shutter`, `timing`, `clock` | 14 | 1,815 |
-| Prints and inks: `prints`, `palette`, `compute` | 17 | 1,540 |
-| Renderer: `render` | 7 | 612 |
+| Camera, charts, hand, exposure and timing: `camera`, `charts`, `input`, `shutter`, `timing`, `clock` | 14 | 1,819 |
+| Prints and inks: `prints`, `palette`, `compute` | 17 | 1,543 |
+| Renderer: `render` | 7 | 629 |
 | Account of the skips, and the report: `meter` | 5 | 527 |
-| State, links and start: `main`, `viewer`, `landing`, `page.html` | 7 | 417 |
+| State, links and start: `main`, `viewer`, `landing`, `page.html` | 7 | 419 |
 | Controls and styles: `ui` | 17 | 1,884 |
-| **Viewer** | **97** | **9,167** |
+| **Viewer** | **97** | **9,193** |
 
 The build script adds 53 lines and `test/` about 6,100. Package metadata, documentation and generated output are not counted. esbuild and Prettier are development tools. No third-party code ships in the page.
 
@@ -72,7 +72,7 @@ The build script adds 53 lines and `test/` about 6,100. Package metadata, docume
 | 28 Dec 2026 | 8,903 | | Every picture that the screen lost is counted from the first of a motion on, and the star comes back where nobody sees the picture move |
 | 28 Dec 2026 | 8,996 | | The nozzle of the Jets has a size, on a slider behind the key of the prints when it is held: from a very small one to the large ball of ink that all had until that morning. One function tells how large a nozzle is and when it is shut, and the ink of a film is laid anew while the pattern goes on, each picture thinly over the last one |
 | 28 Dec 2026 | 8,998 | | Where time turns round the flow of the Jets has the friction of the full app, for with less of it there were too many swirls. One number |
-| 28 Dec 2026 | 9,054 | | A nozzle of 1 is the view of that morning again, on every surface. One law lays the ink of a very small nozzle, of a soft ball and of all between them. The balls of a corner blow from the places that they had, so the film of a flow can begin again for other jets |
-| 28 Dec 2026 | 9,167 | | A hand rolls the ball of Riemann's sphere, until the point where all is infinitely far is in front, and a link holds how it stands. That is one part of a pose and one word of a chart, some 30 lines. The other 80 are for that point: a picture of one repeat of the plane, from which all that is small there is read, so that every print has the mean light of its pattern around it. The two balls of a plane show as much of it as in the full app |
+| 28 Dec 2026 | 9,057 | | A nozzle of 1 is the view of that morning again, on every surface. One law lays the ink of a very small nozzle, of a soft ball and of all between them. The balls of a corner blow from the places that they had, so the film of a flow can begin again for other jets |
+| 29 Dec 2026 | 9,193 | | A hand rolls the ball of Riemann's sphere, until the point where all is infinitely far is in front, and a link holds how it stands. That is one part of a pose and one word of a chart, some 30 lines. The other 100 are for that point: a picture of one repeat of the plane, from which all that is small there is read, so that every print has the mean light of its pattern around it. It stays where it is on the pattern when the view goes over a wall, and the marks go by the largest copies in sight. The two balls of a plane show as much of it as in the full app |
 
 The limit is 10,000 lines since 22 December 2026, when Minimal Slow became Orbiflow Mini, a playground for simple code that takes a feature from the full Orbiflow now and then. `npm test` fails above it. The [audit and design budget](https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/minimal/SIZE.md#earlier-audit-and-design-budget) of the rewrite, which aimed at 15,000, are in the history of this file.

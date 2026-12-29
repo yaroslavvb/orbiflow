@@ -1,6 +1,7 @@
 // fluid-loop-state.js — what the parts of the fluid's loop (fluid-loop.js) know together: one record, made once for a loop
 // and handed to each of them. What only one part writes and reads is that part's own.
 
+import { JETS_NOZZLE } from './nozzle.js';
 import { JETS_VISCOSITY } from './viscosity.js';
 import { MULTISCALE_DEFAULT } from './fluid-quality.js';
 
@@ -12,6 +13,7 @@ export const createLoopState = () => Object.seal({
   jetsLook: '',                              // `glow` or `fill` (jet-look.js, setJetLook)
   styleOverrides: {},                        // the settings of the Jets' style that are not the look's own (jet-style.js)
   jetsViscosity: JETS_VISCOSITY,
+  jetsNozzle: JETS_NOZZLE,                   // how large the nozzles are (nozzle.js)
   jetsMultiscale: MULTISCALE_DEFAULT,        // page-wide multiscale toggle (ONE_SCALE when false)
 
   // ---- the piece of surface the fluid is kept on (fluid-domain.js), and the word it goes by

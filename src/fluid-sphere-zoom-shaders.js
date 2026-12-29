@@ -430,9 +430,14 @@ void main() {
   o = vec4(vel, 0.0, 1.0);
 }`;
 
-// The ink of a chunk of splats.
+// The ink of a chunk of splats. uInkFlow, uInkWay: the window's flow, and for how long it has carried the ink since the lay before (seconds), which only a nozzle narrower than the page's own asks (NARROW_INK_GLSL). The way of the fluid at a texel,
+// half of it to either side, comes home with the place, and so does its bend: how much of it turns from its one end to the other.
+// spotPast: how much of a narrow nozzle's spot that fluid gets (spotOnWay), and the spot's level where it comes nearest (zNarrowInk); d: the line from the nozzle to the texel. The way is taken for the straight one that touches it there, for in a
+// window the one through its middle left a tooth to a step along a stream's sides (zStreamBent of stream-ink.js has the same of the way back).
 export const SPHERE_ZOOM_SPLAT_DYE_FS = GLSL_HDR + `
 uniform sampler2D uTarget;
+uniform sampler2D uInkFlow;
+uniform float uInkWay;
 uniform int uRes;
 uniform float uHalfR;
 uniform mat3 uBNow;
@@ -443,17 +448,34 @@ uniform vec4 uPktColor[8];
 uniform vec2 uPktRange[8];
 out vec4 o;
 ` + OCT_ENCODE_DECODE_GLSL + SPHERE_COMMON_GLSL + SPHERE_HOME_GLSL + ZOOM_SPLAT_INK_GLSL + `
+vec2 spotPast(vec3 d, vec3 way, vec3 bend, float inv) {
+  float t = clamp(-dot(d, way) / max(dot(way, way), 1e-16), -0.5, 0.5);
+  vec3 on = way + t * bend;
+  t = clamp(t - dot(d + t * way + 0.5 * t * t * bend, on) / max(dot(on, on), 1e-16), -0.5, 0.5);
+  on = way + t * bend; d -= 0.5 * t * t * bend;
+  vec3 at = d + t * on;
+  return vec2(spotOnWay(dot(d, d), dot(d, on), dot(on, on), inv), exp(-min(40.0, dot(at, at) * inv)));
+}
 void main() {
   ivec2 ij = ivec2(gl_FragCoord.xy);
   vec2 uv = (vec2(ij) + 0.5) / float(uRes), w = uvToW(uv, uHalfR);
   vec3 r0, r1, r2, home = sphereHome(normalize(uBNow * stereoToS2(w)), r0, r1, r2);
   vec4 cur = texelFetch(uTarget, ij, 0);
   float minR = 0.85 * (2.0 * uHalfR / float(uRes)) * lamSW(w);
+  vec3 way = vec3(0.0), bend = vec3(0.0);
+  if (uInkWay > 0.0) {
+    vec3 e1 = normalize(uBNow * sE1Vec(w)), e2 = normalize(uBNow * sE2Vec(w));
+    e1 = vec3(dot(r0, e1), dot(r1, e1), dot(r2, e1)); e2 = vec3(dot(r0, e2), dot(r1, e2), dot(r2, e2));
+    vec2 v = uInkWay * textureLod(uInkFlow, uv, 0.0).xy, to = 0.25 * v / (uHalfR * lamSW(w));
+    vec2 turn = uInkWay * (textureLod(uInkFlow, uv + to, 0.0).xy - textureLod(uInkFlow, uv - to, 0.0).xy);
+    way = v.x * e1 + v.y * e2; bend = turn.x * e1 + turn.y * e2;
+  }
 ` + buildZoomSplatPktLoopGLSL({
   maxPkt: 8,
   maxCopy: 24,
   copies: 'uSplatPR',
   argExpr: 'dot(home - uSplatPR[i].xyz, home - uSplatPR[i].xyz) / r2',
+  narrow: 'vec2 spot = spotPast(home - uSplatPR[i].xyz, way, bend, 1.0 / r2); wSum += spot.x; near += spot.y;',
   boostScale: '0.35',
   boostCap: '0.14',
 }) + `
