@@ -9,8 +9,8 @@ const motions = ['drag', 'pinch', 'wheel', 'zoom', 'turn', 'play'];
 // The collector finds the system and the browser in the name that the browser gives itself. It
 // does not know our app by it, nor a phone from a tablet.
 function deviceInfo({ navigator: nav, screen, innerWidth, innerHeight, devicePixelRatio: dpr }) {
-  const { userAgent: ua, maxTouchPoints } = nav;
-  const touch = maxTouchPoints > 0;
+  const ua = nav.userAgent?.replace('Android 10; K', 'Android'); // Chrome says so on every phone
+  const touch = nav.maxTouchPoints > 0;
   const gpuClass = !touch ? 'desktop' : Math.min(screen.width, screen.height) < 600 ? 'phone' : 'tablet';
   const browser = /OrbiflowMini/.test(ua) ? 'App' : undefined;
   return { ua, touch, gpuClass, browser, vp: innerWidth + 'x' + innerHeight, dpr };

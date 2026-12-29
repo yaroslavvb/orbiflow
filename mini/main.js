@@ -49,8 +49,8 @@ function draw(now, beat) {
   const start = performance.now();
   picture = app.step(now, beat);
   picture.cpuMs = performance.now() - start;
-  page.drawn(picture);
   account.drawn(picture);
+  page.drawn(picture); // after the account, whose last pictures would write over the line of a solve
 }
 requestAnimationFrame(tick);
 // For the console and the tests. The frame is the record of viewer/picture.js.

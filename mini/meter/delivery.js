@@ -37,7 +37,7 @@ export function destination(env) {
     /* blocked storage keeps an ephemeral id */
   }
   env.addEventListener('hashchange', check);
-  // A beacon also arrives when the page is gone.
-  const send = (episode) => check() && nav.sendBeacon(endpoint, JSON.stringify({ episodes: [episode] }));
+  // A beacon also arrives when the page is gone. A browser can have none.
+  const send = (episode) => check() && nav.sendBeacon?.(endpoint, JSON.stringify({ episodes: [episode] }));
   return { page, send };
 }

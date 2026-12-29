@@ -444,7 +444,7 @@ test('saved assignments keep the same ordered generators wherever the old list w
     for (const [i, g] of scene.generators.entries()) {
       const scale = Math.max(...g.matrix.map(Math.abs));
       const hair = scene.kind === 'E' ? 1e-5 : 1e-9; // Mini's flat square has one side a hair longer
-      assert.ok(matDiff(g.matrix, previous[i].M) < hair * scale, sig + ' ' + g.name);
+      assert.ok(matDiff(g.matrix, previous[i].M) < hair * scale, `${sig} ${g.name.label}`);
     }
   }
 });
