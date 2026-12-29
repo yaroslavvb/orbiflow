@@ -135,9 +135,11 @@ function exposeChart(ctx, frame, F, fbOpenE, fbSweep, chartTravelPx) {
   // Riemann drag took more than 100 ms. Wed 23 Dec: the first draws of all six in one frame at rest took as much)
   const has = euclidChartId !== PLANE_ID && frame.useFastShutter && frame.tapCap > 1;
   const sheetOn = euclidChartId === RIEMANN_ID && !frame.overlay && flag('fluid.riemannSheet');
-  const shutChartP = has ? ctx.lateProgram('chart.shut') : null;
-  const up = has && euclidChartId === RIEMANN_ID ? ctx.lateProgram('chart.up') : null;
-  const sheetP = has && sheetOn ? ensureRiemannSheetP(ctx) : null;
+  // (those that the first picture of the visit did not wait for as it moves for the first time: fluid-gl-compile.js, ofMotion)
+  const now = (key) => has && (chartTravelPx >= CHART_PX || !ctx.isOwed?.(key));
+  const shutChartP = now('chart.shut') ? ctx.lateProgram('chart.shut') : null;
+  const up = euclidChartId === RIEMANN_ID && now('chart.up') ? ctx.lateProgram('chart.up') : null;
+  const sheetP = sheetOn && now('chart.bake') ? ensureRiemannSheetP(ctx) : null;
   if (!sheetOn) releaseRiemannSheet(ctx);
   if (shutChartP && chartTravelPx >= CHART_PX && nTaps > 1) {
     const S = chartShut;

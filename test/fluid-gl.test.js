@@ -330,12 +330,12 @@ function isEuclidShutter(program) {
   return program?.uniforms.includes('uEuclidChart') && program.uniforms.includes('uNoJit');
 }
 
-test('3• Riemann and the other projected Euclidean charts have their shutter drawn with before the first picture', async () => {
+test('3• Riemann and the other projected Euclidean charts have their shutter drawn with before the first picture; and the sheet of a sphere once one has turned, as it rests', async () => {
   // (since Wed 23 Dec 2026 ahead of the first picture, with the rest of its programs and each in a small picture of its own. Before
   //  that they were linked and drawn with in the first frames at rest, all of them in one: his ask of that day, "drops in frames, hitches")
   const I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
-  // (Riemann's sphere twice: with the sheet of a turning sphere, src/riemann-sheet.js, whose four programs are drawn with
-  //  beside the one pass's, and with its flag off, where the one pass has every frame)
+  // (Riemann's sphere twice: with the sheet of a turning sphere, src/riemann-sheet.js, for whose four programs the first picture
+  //  waited too until Mon 28 Dec 2026, and with its flag off, where the one pass has every frame)
   for (const [sig, chart, sheet] of [['3•', 'riemann', true], ['3•', 'riemann', false], ['2222', 'proj'], ['2222', 'riemann', true], ['2222', 'riemann', false], ['∞×', 'ring'], ['2222', 'plane']]) {
     const env = createMockWebGL2Env();
     try {
@@ -354,24 +354,33 @@ test('3• Riemann and the other projected Euclidean charts have their shutter d
       f.setVisible(true);
       f.setDomain(buildFluidDomain(makeModel(parseSignature(sig))), { preserve: false, burst: false, chart });
       await shaderCompile.whenIdle();
-      const warmed = chart === 'plane' ? 0 : sheet ? 5 : 1, ahead = watch.take().filter(({ prog }) => isEuclidShutter(prog));
-      assert.equal(ahead.length, warmed, sig + ' ' + chart + (sheet ? ' with the sheet' : '') + ': each program of its shutter is drawn with');
+      const warmed = chart === 'plane' ? 0 : 1, ahead = watch.take().filter(({ prog }) => isEuclidShutter(prog));
+      assert.equal(ahead.length, warmed, sig + ' ' + chart + (sheet ? ' with the sheet' : '') + ': the program of its shutter is drawn with');
       assert.ok(ahead.every(({ into, clipped }) => into !== 'canvas' && clipped), 'in a picture of its own');
+      const args = { W: 936, H: 864, dpr: 2, chart, picToDom: { kind: 'E', Vi: I }, riemannView: I, dark: true }, turn = [Math.cos(0.08), 0, Math.sin(0.08), 0, 1, 0, -Math.sin(0.08), 0, Math.cos(0.08)];
+      if (sheet) {
+        Object.assign(gl, { SYNC_GPU_COMMANDS_COMPLETE: 1, ALREADY_SIGNALED: 3, fenceSync: () => ({}), clientWaitSync: () => 3, deleteSync() {} });
+        for (let n = 0; n < 20; n++) assert.ok(f.render(args));
+        assert.deepEqual(watch.take().filter(({ prog }) => isEuclidShutter(prog)), [], 'the sheet is no matter of a sphere that stands');
+        assert.ok(f.render({ ...args, before: { Vi: I, riemannView: turn }, taps: 8, open: 2, movingTouch: true }));
+        assert.ok(f.stats().flowTaps?.effective >= 8 && !(f.stats().flowTaps.sheet > 0), 'the one pass has the first turn');
+        const came = [];
+        for (let n = 0; n < 40; n++) { assert.ok(f.render(args)); came.push(watch.take().filter(({ prog, clipped }) => clipped && isEuclidShutter(prog)).length); }
+        assert.deepEqual([came.reduce((n, k) => n + k, 0), Math.max(...came)], [4, 1], 'and then it comes, one program in a frame');
+      }
       const programs = env.events.programsCompiled;
       draws.length = asked = 0;
-      const args = { W: 936, H: 864, dpr: 2, chart, picToDom: { kind: 'E', Vi: I }, riemannView: I, dark: true };
       for (let n = 0; n < 4; n++) assert.ok(f.render(args));
       assert.equal(draws.length, 0, 'and none is drawn with again at rest');
       assert.equal(clipped, false);
       assert.equal(f.stats().flowTaps, null, 'a frame at rest is sharp');
       // (the sheets are made at rest, one a frame, and the card is asked for them when it has them)
-      assert.equal(asked, sheet ? 2 : 0);
+      assert.equal(asked, 0);
       if (chart === 'riemann') {
-        const c = Math.cos(0.08), s = Math.sin(0.08);
-        assert.ok(f.render({ ...args, before: { Vi: I, riemannView: [c, 0, s, 0, 1, 0, -s, 0, c] }, taps: 8, open: 2, movingTouch: true }));
+        assert.ok(f.render({ ...args, before: { Vi: I, riemannView: turn }, taps: 8, open: 2, movingTouch: true }));
         assert.equal(env.events.programsCompiled, programs, 'no linking under the first touch');
         assert.deepEqual(watch.take().filter(({ prog }) => isEuclidShutter(prog)), [], 'nor a first draw with any of them');
-        assert.equal(asked, sheet ? 2 : 0, 'nor a question');
+        assert.equal(asked, 0, 'nor a question');
         // (the one pass draws the entire picture; the sheet paints its boxes, clipped to them, and then the entire picture)
         const real = draws;
         assert.ok(real.length >= (sheet ? 2 : 1) && real.length <= (sheet ? 3 : 1) && real.at(-1) === false && real.slice(0, -1).every(Boolean), 'the real exposure uses the warmed programs, the last on the entire picture: ' + JSON.stringify(real));

@@ -202,6 +202,8 @@ export function installFrame(ctx) {
     ctx.inkPart = ctx.softer.ink;
     if (!turns && !(kind === 'H' && (chart === 'uhp' || copiesOnGrid(currentDomain) >= 2) && wantDyeRes > prevDye)) wantDyeRes = fluidPlan.dyeResUnderChild(ctx.dev, S);
     const simAnew = wantSimRes !== prevSim, dyeAnew = wantDyeRes !== prevDye;
+    // (in the first moments of a visit the program that brings the ink over to another grid may be still to come. The picture stays on the grid it has until then: asked for here it held that of a phone for 0.14 s on the tests' card, two seconds in)
+    if ((simAnew || dyeAnew) && ctx.renderCount > 0 && ctx.isOwed?.('remapP')) { ctx.askOwed('remapP'); return true; }
     if (simAnew) ctx.setSimGrid(wantSimRes, true);
     if (dyeAnew) {
       ctx.setDyeGrid(wantDyeRes, true);

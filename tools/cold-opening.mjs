@@ -10,6 +10,7 @@
 //     --link <ms>, --draw <ms>   what it takes for a thousand signs of a program's texts, to link and at a first draw (6 and 6)
 //     --seconds <n>      after the first picture (3)
 //     --press '<selector>@<ms>'   a finger's tap, so long after the first picture (--hover: a mouse that comes to it; --go '#k=…@<ms>': another address); each as often as wanted
+//     --drag <ms>        a finger that goes over the picture for half a second, so long after the first picture
 //     --visits 2         and once more, by the same browser on the same card
 //     --json             the whole account, for a test or another tool
 //
@@ -27,8 +28,9 @@ for (let i = 0; i < argv.length; i++) {
   const name = argv[i].replace(/^--/, '');
   if (argv[i] === '--json') given.json = true;
   else if (argv[i].startsWith('--') && name in ACTS) { const [, on, after] = /^(.*)@(\d+)$/.exec(argv[++i]); acts.push({ act: ACTS[name], on, hash: on, after: Number(after) }); }
+  else if (name === 'drag') { const from = Number(argv[++i]); for (let k = 0; k <= 30; k++) acts.push({ act: !k ? 'down' : k < 30 ? 'move' : 'up', after: from + 17 * k, x: 0.42 + 0.008 * k, y: 0.5 + 0.004 * k, type: 'touch' }); }
   else if (argv[i].startsWith('--') && KNOWN.includes(name)) given[name] = argv[++i];
-  else if (argv[i].startsWith('--')) { console.error(`cold-opening: what is ${argv[i]}? (${[...KNOWN, ...Object.keys(ACTS)].map((k) => `--${k}`).join(', ')}, --json)`); process.exit(2); }
+  else if (argv[i].startsWith('--')) { console.error(`cold-opening: what is ${argv[i]}? (${[...KNOWN, ...Object.keys(ACTS), 'drag'].map((k) => `--${k}`).join(', ')}, --json)`); process.exit(2); }
   else files.push(argv[i]);
 }
 /** This tree's page, readable. */

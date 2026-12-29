@@ -7,7 +7,7 @@ import { GLOBE_ID } from './chart-ids.js';
 import { MARK_REACH, markMost, markRefScale, mirrorInk, glideInk, dashPen, glowInk } from './marks.js';
 import { sphereMarkAxes, globeMarkRadius, chartMarkSize, roomOnBall } from './sphere-marks.js';
 import { sphereDashSpec, traceSphereGlobeDashes } from './sphere-dashes.js';
-import { roundOutline, noteSpan, edgeInk, outlinesFirst, conesByFeature, collarPlaces, strokeRim } from './paint-2d.js';
+import { roundOutline, noteSpan, shutAt, edgeInk, outlinesFirst, conesByFeature, collarPlaces, strokeRim } from './paint-2d.js';
 import { createCopyLabelChooser } from './copy-labels.js';
 import { apply3, mul3 } from './gl-math.js';
 import { sphereSceneWithout } from './gen-omit.js';
@@ -358,7 +358,7 @@ export function createSpherePainter(labelTracker) {
       }
       if (clipped.length < 3) return false;
       const sense = clipped.filter((c) => c.limbEnter).length === 1 ? turnOf(w) : 0;
-      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, x0 = 0, y0 = 0;
       for (let i = 0; i < clipped.length; i++) {
         const cur = clipped[i], prev = clipped[(i + clipped.length - 1) % clipped.length];
         const px = cx + Rpx * cur.p[0], py = cy - Rpx * cur.p[1];
@@ -368,14 +368,14 @@ export function createSpherePainter(labelTracker) {
           if (py < minY) minY = py;
           if (py > maxY) maxY = py;
         }
-        if (i === 0) path.moveTo(px, py);
+        if (i === 0) path.moveTo(x0 = px, y0 = py);
         else if (cur.limbEnter && Math.abs(prev.p[2]) < 1e-6 && Math.abs(cur.p[2]) < 1e-6) addLimbArc(path, prev, cur, w, m, cx, cy, Rpx, sense);
         else path.lineTo(px, py);
       }
       const first = clipped[0], last = clipped[clipped.length - 1];
       if (first.limbEnter && Math.abs(last.p[2]) < 1e-6 && Math.abs(first.p[2]) < 1e-6) addLimbArc(path, last, first, w, m, cx, cy, Rpx, sense);
       if (counted && commaStats && maxX >= minX && maxY >= minY) noteSpan(commaStats, minX, maxX, minY, maxY, minDim);
-      path.closePath();
+      shutAt(path, x0, y0);
       return true;
     };
 
