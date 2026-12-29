@@ -41,6 +41,11 @@ test('an address has nothing to say of it as it opens, and says how it was slid,
   const m = decode('k=o&e=1_0') ?? decode('o'), V = stepRiemannView(home, [0, 0], [0.0011, -0.0004]);
   const near = ballOf(ballToken(V, 'wallpaper', 'inverted')), px = (R_) => projectEuclid(at({ riemannView: R_ }), [2.5, 1.5]);
   assert.ok(Math.hypot(...[0, 1].map((i) => px(near)[i] - px(V)[i])) < 0.1);
+  // (a slide of a px or two too, and as near as an address has the ball's turn: 8 times)
+  for (const step of [2, 0.5]) {
+    const G = at({ zoom: 8 }), V = stepRiemannView(home, [0, 0], [step / G.Rpx, 0]), read = ballOf(ballToken(V, 'wallpaper', 'inverted')) ?? home, [a, b] = [V, read].map((R_) => projectEuclid(at({ zoom: 8, riemannView: R_ }), [2.5, 1.5]));
+    assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.1, `${step} px: ${a} came back as ${b}`);
+  }
   const look = { zoom: 300, off: [40, -25], ball: V }, q = new URLSearchParams(ballWords(m, { ...look, chart: 'inverted' }).join('&')), got = ballFrom(q, m, 'inverted');
   assert.ok(got && Math.abs(got.zoom / 300 - 1) < 1e-6);
   // (by the picture, for the shift and the turn are told together: what is seen of a place near the pane's middle)

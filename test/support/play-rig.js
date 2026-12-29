@@ -1,7 +1,7 @@
 // play-rig.js — Play's controller (src/play-controller.js) over a surface of its own, with a pane that has a size and a hand that is never there: a slide goes frame by frame with no page. For the tests of the
 // way that Play goes, and how fast (test/play-legs.test.js).
 //
-//   createPlayRig(sig, …)      { m, ctrl, run(n, each), setZoom, paintView, pull(S) }; run: so many frames of a sixtieth of a second, each(i) before each of them; pull: a hand moves the picture by S and lets go
+//   createPlayRig(sig, …)      { m, ctrl, run(n, each), setZoom, paintView, movePattern(from, to), pull(S) }; run: so many frames of a sixtieth of a second, each(i) before each of them; pull: a hand moves the picture by S and lets go
 //   pointsOf(m), kindsOf(m)    the surface's points of an order near the middle, { p, order, id }; and the nearest of each kind, the highest order first
 //   bring(m, p)                the point p of the picture is brought to its middle
 import { playState } from './play-state.js';
@@ -11,6 +11,7 @@ import { chartGeom } from '../../src/chart.js';
 import { sphereChartGeom, isSheetChart } from '../../src/sphere-chart.js';
 import { panPeirce, stepSphere } from '../../src/sphere.js';
 import { euclidSubtype, euclidChartGeom, defaultRiemannView, stepRiemannView, spinRiemannView, RING_KAPPA } from '../../src/euclid-chart.js';
+import { asBall } from '../../src/chart-kinds.js';
 import { createPlayController } from '../../src/play-controller.js';
 import { scene } from '../../src/pattern.js';
 import { looseWeave } from '../../src/page-weave.js';
@@ -18,7 +19,7 @@ import { WEAVE } from '../../src/flat-weave.js';
 
 export function createPlayRig(sig, { chart = '', W = 1717, H = 852, deps = {} } = {}) {
   const m = makeModel(parseSignature(sig)), subtype = euclidSubtype(m) || 'wallpaper', feats = featuresOf(m), ck = chart || 'disc', sc = chart || 'globe', ec = chart || 'plane';
-  let zoom = 1, gone = I3.slice(), riemannView = defaultRiemannView(subtype), t = 1000, held = false;
+  let zoom = 1, gone = I3.slice(), riemannView = defaultRiemannView(subtype, ec), t = 1000, held = false;
   const paintView = () => {
     const geom = m.kind === 'H' ? chartGeom(ck, W, H, 0, zoom) : null, sphereGeom = m.kind === 'S' ? sphereChartGeom(sc, W, H, m.st.peircePan, zoom) : null, euclidGeom = m.kind === 'E' ? euclidChartGeom(ec, W, H, { subtype, zoom, riemannView }) : null, G = geom || sphereGeom || euclidGeom;
     return { kind: m.kind, W, H, zoom, originScale: G.originScale, scaleE: G.scaleE, Rpx: G.Rpx, geom, sphereGeom, euclidGeom };
@@ -33,12 +34,12 @@ export function createPlayRig(sig, { chart = '', W = 1717, H = 852, deps = {} } 
   };
   const movePattern = (from, to) => {
     const dx = to[0] - from[0], dy = to[1] - from[1];
-    if (m.kind === 'S') { if (isSheetChart(sc)) panPeirce(m.st, dx, dy); else pan(m, from, to); } else if (ec === 'riemann') riemannView = stepRiemannView(riemannView, from, to);
+    if (m.kind === 'S') { if (isSheetChart(sc)) panPeirce(m.st, dx, dy); else pan(m, from, to); } else if (asBall(ec)) riemannView = stepRiemannView(riemannView, from, to);
     else pan(m, [0, 0], ec === 'ring' ? [RING_KAPPA * dx, 0] : [dx, m.st.frieze ? 0 : dy]);
   };
   const turnPattern = (p, a, free = false) => {
     if (m.kind === 'S') { stepSphere(m.st, p[0] * a, p[1] * a, p[2] * a); return; }
-    if (ec === 'riemann' && !free) { riemannView = spinRiemannView(riemannView, a); return; }
+    if (asBall(ec) && !free) { riemannView = spinRiemannView(riemannView, a); return; }
     const c = Math.cos(a), s = Math.sin(a);
     m.st.view = mul([c, -s, p[0] - c * p[0] + s * p[1], s, c, p[1] - s * p[0] - c * p[1], 0, 0, 1], m.st.view);
   };
@@ -49,12 +50,12 @@ export function createPlayRig(sig, { chart = '', W = 1717, H = 852, deps = {} } 
     isFluidy: () => false, isRosette: isOf('rosette'), isFrieze: isOf('frieze'), isShown2: () => true, isStill: () => false,
     getDisc: () => ({ stop: nothing, hasHand: () => held, moving: () => false, swipeInfo: () => null, euclidGeom: () => paintView().euclidGeom, paintView }),
     getPaneState: () => ({ paneOn: false, paneB: null, setPaneB: nothing }), resetGone: () => { gone = I3.slice(); }, resetHome: nothing, getSkipLog: () => null, getGoBtn: () => null,
-    orderAt: (f) => (Number.isFinite(feats[f]?.order) ? feats[f].order : 0), playable: () => null, moveStep, movePattern, turnPattern, settleAll, fenceFlat: () => false, panePush: nothing, refreshPreview: nothing,
+    orderAt: (f) => (Number.isFinite(feats[f]?.order) ? feats[f].order : 0), playable: () => null, moveStep, movePattern, movePlane: (dx, dy) => pan(m, [0, 0], [dx, dy]), turnPattern, settleAll, fenceFlat: () => false, panePush: nothing, refreshPreview: nothing,
     fluidMarkDirty: nothing, markDirty2: nothing, request: nothing, address: nothing, clearGlide: nothing, unslide: nothing, finishMoves: nothing, ...deps,
   });
   const run = (n, each = null) => { for (let i = 0; i < n; i++) { each?.(i); t += 1000 / 60; ctrl.stepPlay(t, 1000 / 60); } };
   const pull = (S) => { held = true; run(3); shift(m, S); gone = tidy(mul(S, gone)); settleAll(); run(3); held = false; run(1); };
-  return { m, ctrl, paintView, run, pull, setZoom: (z) => { zoom = z; } };
+  return { m, ctrl, paintView, run, pull, movePattern, setZoom: (z) => { zoom = z; } };
 }
 
 export function pointsOf(m, R = 4) {

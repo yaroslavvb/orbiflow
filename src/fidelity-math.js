@@ -12,7 +12,7 @@ import { wentAt } from './exposure.js';
 import { apply } from './hyp.js';
 import { deepStepPx } from './hyp-deep-zoom.js';
 import { smooth, turnAngle } from './gl-math.js';
-import { genLog, psuMaxTravel, eLog, eMaxTravelPx, eApply } from './vendor/motion/motion-60hz.js';
+import { genLog, psuMaxTravel, eLog, eMaxTravelPx, eApply, eIsId } from './vendor/motion/motion-60hz.js';
 import { GAP_SEEN_PX, exposureGhost, ringSpinMotion } from './ghost-model.js';
 import { ghostGradeOf } from './meter-words.js';
 import { UHP_ID, BAND_ID, RADIAL_ID, GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
@@ -802,6 +802,18 @@ export function asideIn(disc) {
 }
 
 /**
+ * How far a step E of the plane itself takes the picture of the inverted plane G: Play goes on the plane there, and the ball that all else on that chart turns stands (play-view.js, onInverted). { dx, dy: what stands in the pane's middle, px; rot: by
+ * how much it turns there; far: the way of the place that goes farthest, among the pane's middle, sides and corners }. The middle is told by two places a px to its left and right, for infinity itself, which may stand there, is no place of the plane.
+ */
+function planeStepOn(G, E, W, H) {
+  const out = [0, 0, 0], goes = (x, y) => { const at = unprojectEuclid(G, x, y); if (!at?.z) return null; projectEuclidInto(G, eApply(E, at.z), out); const to = [out[0] - x, out[1] - y]; return to.every(Number.isFinite) ? to : null; };
+  const a = goes(0.5 * W - 1, 0.5 * H), b = goes(0.5 * W + 1, 0.5 * H), step = { dx: 0, dy: 0, rot: 0, far: 0 };
+  if (a && b) { step.dx = 0.5 * (a[0] + b[0]); step.dy = 0.5 * (a[1] + b[1]); const r = Math.atan2(a[1] - b[1], 2 + b[0] - a[0]); step.rot = Math.abs(r) < 1e-5 ? 0 : r; }
+  for (const u of [0, 0.5, 1]) for (const v of [0, 0.5, 1]) { const to = u === 0.5 && v === 0.5 ? [step.dx, step.dy] : goes(u * W, v * H); if (to) step.far = Math.max(step.far, Math.hypot(...to)); }
+  return step;
+}
+
+/**
  * Compute screen-space UV shift and visual flow speedPx across H, E, S charts.
  *   aside, prevAside   how far aside of its usual place the picture stands, and stood in the one before (asideIn): px across and down. A hand took it along, whole, or
  *                      a zoom about a pointer did
@@ -876,6 +888,10 @@ export function computeCameraFidelityMotion({
         if (euclidSubtype === 'rosette' && frameAccE && flowPx < 0.01) {
           turnPx = Math.atan2(frameAccE[1], frameAccE[0]) * Ge.Rpx;
         }
+      }
+      if (chart === 'inverted' && frameAccE && !eIsId(frameAccE)) {
+        const step = planeStepOn(ballAt ? { ...Ge, cx: ballAt[0], cy: ballAt[1] } : Ge, frameAccE, safeW, safeH);
+        dx += step.dx; dy += step.dy; rotRad += step.rot; flowPx += step.far;
       }
     } else if (chart === 'ring') {
       const spin = ringSpinMotion({

@@ -535,6 +535,9 @@ void main() {
   o = vec4(uTaps == 0 ? one : lightOut(sum), 1.0);
 }`;
 
+/** Far out Play brings the plane back by more than half of 32 of its units (play-laps.js); no step of a picture goes so far. */
+const LEAP = 16;
+
 /**
  * `under`: the Clocks' own canvas; this one is laid right over it and shown only while the ball is on it. `scrolls()`: those of
  * the surface that is up, { set, kinds }, or null, for the rehearsal; `ready()`: the ball can be drawn now, and could not before.
@@ -657,6 +660,8 @@ export function createBallPainter(under, { scrolls = () => null, ready = null } 
     const cs = Math.cos(spin), sn = Math.sin(spin);
     const dx = way.dx = now.x - (cs * was.x - sn * was.y);
     const dy = way.dy = now.y - (sn * was.x + cs * was.y);
+    // (on the inverted plane Play goes on the plane, and far out brings it back by whole cells, play-laps.js: a leap that is no motion)
+    if (o.G.chart === 'inverted' && Math.hypot(dx, dy) > LEAP) return way;
     const grown = now.Rpx / was.Rpx, by = 1 - 1 / grown;
     way.grown = Math.log(grown);
     if (Math.abs(by) > 1e-9) { way.mx = (was.mx - now.mx) / by; way.my = (was.my - now.my) / by; } else { way.px = now.mx - was.mx; way.py = now.my - was.my; }
