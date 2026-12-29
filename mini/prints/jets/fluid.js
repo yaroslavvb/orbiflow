@@ -92,6 +92,7 @@ export function fluid(gpu, scene, run, tc, source, image) {
     Object.assign(constants, jets);
     near(constants.lists);
   }
+  let more = 0; // the steps that a page still goes on after a change while it is paused, for its older ink to go
   let dye; // the sheet on show
   let shown = -1; // and its step
   let owed;
@@ -101,13 +102,15 @@ export function fluid(gpu, scene, run, tc, source, image) {
       due = Math.max(due, laid + soak);
       march ??= solve(); // for its programs take a while to build, and the slider can lead to another flow
     }
+    if (!paused || turned) more = 0;
+    else more = other && laid ? PERIOD * pictureHz : Math.max(0, more - 1);
     constants.nozzle = nozzle;
     const next = source.jets(nozzle);
     if (next !== jets) blow(next);
     // The pattern stands still during a solve. Its flow takes most of the time, and once that is
     // known the ink of the last periods follows at once.
     if (turned && steps < until) owed = film.known() ? until - steps : 20;
-    else owed = (owed ?? (paused ? launch : 0)) + delta * pictureHz;
+    else owed = (owed ?? (paused ? launch : 0)) + (more ? 1 : delta * pictureHz);
     // The ink on show follows the view, but not under the bar of a solve. Nor does ink that flows
     // while the page is paused, for the sheet that it is kept on gains nothing from the zoom.
     const present = size;

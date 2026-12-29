@@ -110,8 +110,8 @@ section('his notes of Sat 5 Dec 2026, afternoon: the ⓘ in its corner, its shee
       const key = P.locator('#about-body .ab-kinkey[data-go]').first();
       const to = await key.getAttribute('data-go');
       await key.click(); await waitFrames(P, 2); await aboutRest(P);
-      const mid = (await state(P)).sig, label = (await P.locator('#about .ab-show').textContent()) || '';
-      await P.click('#about .ab-show'); await P.waitForFunction((s) => window.orbiflow.state().sig !== s, was); await rest(P); await aboutRest(P);
+      const mid = (await state(P)).sig, label = (await P.locator('#about .ab-show[data-show]').textContent()) || '';
+      await P.click('#about .ab-show[data-show]'); await P.waitForFunction((s) => window.orbiflow.state().sig !== s, was); await rest(P); await aboutRest(P);
       const st = await state(P), t2 = await through(P);
       ok(mid === was && /^Show .+ on the page$/.test(label) && st.info === true && st.sig !== was && t2.area > 20000 && t2.mean > 0.8 && t2.share > 0.05, 'a relative\'s card is read with the page as it was; "Show ... on the page" on it puts its surface up while the sheet stays, and that surface is seen through the sheet', `(${was} to ${st.sig}, by the card ${to} and its key "${label}"; hiding the picture changes a pixel by ${t2.mean.toFixed(1)} of 255 on average, ${Math.round(100 * t2.share)} % of them by more than 4)`);
       ok(g.book === 1, 'the book of the famous ones is as it was, not translucent: a key of it puts its surface up and the book goes away', `(alpha ${g.book})`);

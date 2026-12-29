@@ -254,7 +254,7 @@ test('colour symmetry: the fluid\'s passes and its painter carry the permutation
     assert.ok(SIM[name].includes(T), `${name} has the chunk`);
     assert.match(SIM[name], /if \(uColorSym != 0[^\n]*inkTwist\(/, `${name} uses it`);
   }
-  assert.match(SIM.BATCH_SPLAT_DYE_FS, /wOf\[clamp\(int\(uBatchV\[i\]\.w \+ 0\.5\), 0, 15\)\] \+= batchSplatW/);
+  assert.match(SIM.BATCH_SPLAT_DYE_FS, /wOf\[clamp\(int\(uBatchV\[i\]\.w \+ 0\.5\), 0, 15\)\] \+= spotOnH\(/);
   assert.ok(SHOW.SPARK_LIT_FS.includes(T));
   // the painter: the whole permutation, as a map of the inks (it was a turn of the colour's channels by its first entry)
   const src = Object.values(FLUID_SHADERS).filter((x) => typeof x === 'string').join('\n') + SHOW.DISPLAY_H_FS;

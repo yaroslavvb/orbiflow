@@ -7,9 +7,17 @@ import { DEFAULT_E_SYMS } from './fluid-gl-programs.js';
 import { isPureCuspWell } from './fluid-gl-cusps.js';
 import { blitSwap } from './fluid-gl-fold.js';
 import { sheetRange } from './fluid-sheets.js';
+import { inkKind } from './fluid-shaders-common.js';
 
 const COLOR = [0.3, 0.85, 0.8];                          // (a packet that names none)
 const radiusOf = (pkt, domain) => pkt.radius || domain.splatRadius || 0.14;
+
+/** What a pass of the ink asks of the fluid where a nozzle is narrower than the page's own (NARROW_INK_GLSL): the flow that carries the ink, on the unit `unit`, and for how long it does from one lay to the next (ctx.inkFor). */
+function tellInkWay(ctx, u, unit, queue) {
+  const { gl } = ctx;
+  gl.uniform1i(u.uInkFlow, ctx.carrier().attach(unit));
+  gl.uniform1f(u.uInkWay, queue.some((pkt) => pkt && inkKind(pkt) < 0) ? ctx.inkFor : 0);
+}
 
 // ---- one packet to a pass
 
@@ -62,7 +70,8 @@ export function applySplatPacket(ctx, pkt, dyeOnly = false, velOnly = false) {
       gl.uniform1i(u.uSplatCount, count);
     }
     gl.uniform3f(u.uSplatColor, color[0], color[1], color[2]);
-    gl.uniform1f(u.uSplatHard, push ? 0 : 1);
+    gl.uniform1f(u.uSplatHard, inkKind(pkt));
+    tellInkWay(ctx, u, 1, [pkt]);
     blitSwap(ctx, ctx.dyeFbo, ctx.DYE_RES);
   }
 }
@@ -95,6 +104,7 @@ function layInk(ctx, { prog, u }, queue, cusps) {
   if (u.uFoldDye != null) gl.uniform1i(u.uFoldDye, ctx.foldDyeFbo.attach(0));
   if (u.uWallCount != null) gl.uniform1i(u.uWallCount, Math.min(MAX_FLUID_WALLS, currentDomain.walls ? currentDomain.walls.length : 0));
   ctx.setDomainModeUniforms(u);
+  tellInkWay(ctx, u, 1, queue);
   ctx.syncViewport(side, side);
   for (let i = 0; i < n; i++) {
     ink.upload(i);
@@ -109,12 +119,12 @@ function layInk(ctx, { prog, u }, queue, cusps) {
 
 const OFF_V = MAX_BATCH_COPIES * 4, OFF_COL = MAX_BATCH_COPIES * 8, OFF_RNG = OFF_COL + MAX_BATCH_JETS * 4;
 
-function packBatchJetHeader(buf, jetIdx, color, push, startIdx, copyCount, radius, dyeRadius) {
+function packBatchJetHeader(buf, jetIdx, color, kind, startIdx, copyCount, radius, dyeRadius) {
   const j4 = jetIdx * 4;
   buf[OFF_COL + j4] = color[0];
   buf[OFF_COL + j4 + 1] = color[1];
   buf[OFF_COL + j4 + 2] = color[2];
-  buf[OFF_COL + j4 + 3] = push ? 0 : 1;
+  buf[OFF_COL + j4 + 3] = kind;
   buf[OFF_RNG + j4] = startIdx;
   buf[OFF_RNG + j4 + 1] = copyCount;
   buf[OFF_RNG + j4 + 2] = radius;
@@ -140,8 +150,8 @@ const range = sheetRange();
 const sheetsToPack = (domain) => domain.colorSym?.sheets || 1;
 const isOn = (cp, sheet) => (cp.s || 0) === sheet;
 
-/** One pass of the block; `pushed`: how many of its copies push (the ink's pass is not told). */
-function runBatch(ctx, { prog, u }, field, foldLoc, foldFbo, res, fuseSync, jetCount, pushed = -1) {
+/** One pass of the block; `pushed`: how many of its copies push (the ink's pass is not told that, but the queue that the block is of, `queue`). */
+function runBatch(ctx, { prog, u }, field, foldLoc, foldFbo, res, fuseSync, jetCount, pushed = -1, queue = null) {
   const { gl } = ctx;
   gl.useProgram(prog);
   gl.uniform1i(u.uTarget, field.read.attach(0));
@@ -152,10 +162,11 @@ function runBatch(ctx, { prog, u }, field, foldLoc, foldFbo, res, fuseSync, jetC
   gl.uniform1i(u.uFuseSync, fuseSync ? 1 : 0);
   if (u.uSheetFrom != null && ctx.across > 1) gl.uniform1iv(u.uSheetFrom, range.from);
   ctx.setDomainModeUniforms(u);
+  if (queue) tellInkWay(ctx, u, 2, queue);
   blitSwap(ctx, field, res);
 }
 
-/** Lay the block as it is packed: a pass for the push of its first `copyCount` copies, and one for the ink that is not laid in tiles. */
+/** Lay the block as it is packed: a pass for the ink that is not laid in tiles, and one for the push of its first `copyCount` copies. */
 function layBlock(ctx, how, jetCount, copyCount, hasPush) {
   if (jetCount <= 0) return;
   const { gl, splatUbo } = ctx;
@@ -163,13 +174,14 @@ function layBlock(ctx, how, jetCount, copyCount, hasPush) {
   gl.bufferSubData(gl.UNIFORM_BUFFER, 0, ctx.splatUboBuf);
   gl.bindBufferBase(gl.UNIFORM_BUFFER, 1, splatUbo);
   gl.bindBuffer(gl.UNIFORM_BUFFER, null);
+  // (the ink first: it asks for the flow that has carried it until now, before this step's pushes)
+  if (!how.inkP && !how.velOnly) {
+    const p = ctx.batchSplatDyeP;
+    runBatch(ctx, p, ctx.dyeFbo, p.u.uFoldDye, ctx.foldDyeFbo, ctx.DYE_RES, how.fuseSync, jetCount, -1, how.queue);
+  }
   if (hasPush && !how.dyeOnly) {
     const p = ctx.batchSplatVelP;
     runBatch(ctx, p, ctx.velFbo, p.u.uFoldSim, ctx.foldSimFbo, ctx.SIM_RES, how.fuseSync, jetCount, copyCount);
-  }
-  if (!how.inkP && !how.velOnly) {
-    const p = ctx.batchSplatDyeP;
-    runBatch(ctx, p, ctx.dyeFbo, p.u.uFoldDye, ctx.foldDyeFbo, ctx.DYE_RES, how.fuseSync, jetCount);
   }
 }
 
@@ -217,7 +229,7 @@ function batchE(ctx, queue, how) {
       copyCount++;
     }
     if (push) velocityCount = copyCount;
-    packBatchJetHeader(splatUboBuf, jetCount, pkt.color || COLOR, push, startIdx, copyCount, radius, dyeRadius);
+    packBatchJetHeader(splatUboBuf, jetCount, pkt.color || COLOR, inkKind(pkt), startIdx, copyCount, radius, dyeRadius);
     jetCount++;
   }
   layBlock(ctx, how, inkP ? 1 : jetCount, velocityCount, velocityCount > 0);
@@ -290,7 +302,7 @@ function batchH(ctx, queue, how, cusps) {
         packCopyH(splatUboBuf, copyCount++, cp, pushes ? cp.v[0] : 0, pushes ? cp.v[1] : 0, radius, dyeRadius);
       }
       if (copyCount === startIdx) continue;
-      packBatchJetHeader(splatUboBuf, jetCount, pkt.color || COLOR, push, startIdx, copyCount, radius, dyeRadius);
+      packBatchJetHeader(splatUboBuf, jetCount, pkt.color || COLOR, inkKind(pkt), startIdx, copyCount, radius, dyeRadius);
       jetCount++;
     }
     range.end(sheet, copyCount);
@@ -304,7 +316,7 @@ export function applySplatBatch(ctx, queue, fuseSync, dyeOnly = false, velOnly =
   // (with the ink in tiles the passes are the push alone, and only what pushes is in them)
   const inkP = !velOnly && fuseSync && inkTilesOn() && typeof ctx.ensureInkP === 'function' ? ctx.ensureInkP(currentDomain.kind) : null;
   ctx.inkLaid = !!inkP;
-  const how = { inkP, fuseSync, dyeOnly, velOnly }, isE = currentDomain.kind === 'E';
+  const how = { inkP, fuseSync, dyeOnly, velOnly, queue }, isE = currentDomain.kind === 'E';
   const cusps = !isE && cuspGL && cuspGL.count() > 0 && Array.isArray(currentDomain.cusps) ? currentDomain.cusps : null;
   // (the ink before the push, though neither reads the other: in the second step of a frame its picture is the one that the step before
   // has just written, and is laid on in that same pass; after the push a card that draws by tiles would store it and load it again)

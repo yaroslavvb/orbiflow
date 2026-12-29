@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel, parseSignature } from '../src/model.js';
 import { buildFluidDomain, strokeSplats, tcSigOf, tcSetRetryMs } from '../src/fluid-domain.js';
-import { buildJets, jetPackets } from '../src/jets.js';
+import { buildJets, jetPackets, TUNE } from '../src/jets.js';
 import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
 import { FAMOUS } from '../src/famous-data.js';
 import { MAX_SPHERE_SPLAT_COPIES, MAX_SPHERE_SPLAT_BATCH, MAX_SPHERE_BATCH_COPIES, MAX_SPHERE_GROUP } from '../src/fluid-sphere-shaders.js';
@@ -26,11 +26,14 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const apply = (g, p) => [g[0] * p[0] + g[1] * p[1] + g[2] * p[2], g[3] * p[0] + g[4] * p[1] + g[5] * p[2], g[6] * p[0] + g[7] * p[1] + g[8] * p[2]];
 const back = (g, p) => [g[0] * p[0] + g[3] * p[1] + g[6] * p[2], g[1] * p[0] + g[4] * p[1] + g[7] * p[2], g[2] * p[0] + g[5] * p[1] + g[8] * p[2]];
 
-/** What is laid of a list of splats, pass by pass: { of: 'push' | 'ink', packets: [{ copies: [{ p, v }], r, hard }] }. */
-function laidOf(domain, splats, isFloat = true) {
+/**
+ * What is laid of a list of splats, pass by pass: { of: 'push' | 'ink', packets: [{ copies: [{ p, v }], r, hard }] }. `inkFor`: for how long the flow carries the ink from this lay to the next. `told` gets for each pass of the ink
+ * { way, kinds }: that time as its program is told it, and how it is told that each packet's ink is laid (inkKind).
+ */
+function laidOf(domain, splats, isFloat = true, inkFor = 0, told = []) {
   const now = {}, passes = [];
   const keep = (u, v) => { now[u] = v.slice ? v.slice() : v; };
-  const gl = { useProgram() {}, uniform1i: keep, uniform3fv: keep, uniform4fv: keep };
+  const gl = { useProgram() {}, uniform1i: keep, uniform1f: keep, uniform3fv: keep, uniform4fv: keep };
   const names = new Proxy({}, { get: (_, k) => k });
   const cube = (res) => ({ res, read: { attach: () => 0 }, write: {}, swap() {} });
   const ball = { domain, simRes: SIM, dyeRes: DYE, velCube: cube(SIM), dyeCube: cube(DYE) };
@@ -46,10 +49,11 @@ function laidOf(domain, splats, isFloat = true) {
           packets.push({ copies, r, hard: hard > 0.5 });
         }
         passes.push({ of: prog, packets });
+        if (prog === 'ink') told.push({ way: now.uInkWay, kinds: packets.map((_, m) => now.uPktRange[4 * m + 3]) });
       },
     },
   });
-  lay(splats, 6, 6, 1);
+  lay(splats, 6, 6, 1, false, inkFor);
   return passes;
 }
 
@@ -65,8 +69,9 @@ function allOf(domain, splats) {
       copies += its.length;
     }
   };
-  lay('push', splats.filter((k) => !k.inkOnly), push, () => false);
+  // (the ink first: a narrow nozzle's asks for the flow as it was before this step's pushes)
   lay('ink', splats, (k) => k.dyeRadius || push(k), (k) => !!k.inkOnly);
+  lay('push', splats.filter((k) => !k.inkOnly), push, () => false);
   return passes;
 }
 
@@ -189,6 +194,26 @@ test('a spot narrower than a texel is laid as wide as the shaders lay it, and is
   assert.deepEqual([0.98, 1.05].map((f) => laid('push', f * cut * leastPush)), [1, 0], 'the push of a thin spot');
   assert.deepEqual([0.98, 1.1].map((f) => laid('ink', f * cut * leastInk)), [1, 0], 'the ink of a thin spot');
   assert.deepEqual([0.98, 1.1].map((f) => laid('ink', f * leastInk, { inkOnly: true })), [1, 0], 'the ink with an edge of a thin spot');
+});
+
+// His ask of Mon 28 Dec 2026, about 16:54: the size of the Jets' nozzles is a row of the menu (src/nozzle.js). A narrow one's ink is laid along the way of the fluid past it, which may be as long as a spot of the page's own size reaches.
+test('of a jet with a narrow nozzle the same copies are laid as at the page\'s own size, and only its ink is laid faster, along a way that the pass is told', () => {
+  const was = TUNE.ink; let copies = 0, wells = 0;
+  try {
+    for (const sig of ['432', '*532', '3*2', '222', '22(40)']) {
+      const m = makeModel(parseSignature(sig)), d = buildFluidDomain(m), at = (size) => { TUNE.ink = size; const set = buildJets(m, d), told = []; return { told, passes: [0, 1, 2, 3].flatMap((i) => laidOf(d, jetPackets(set, 0.4 + 0.93 * i, 1 / 60), true, 1 / 60, told)) }; };
+      const own = at(1), jets = (passes, told) => passes.filter((p) => p.of === 'ink').map((p, i) => p.packets.filter((_, k) => told[i].kinds[k] <= 0).map((k) => k.copies));
+      assert.ok(own.told.every(({ way, kinds }) => way === 0 && kinds.every((k) => k === 0 || k === 1)), `${sig}: the page's own size`);
+      for (const size of [0.5, 0.2, 0.1]) {
+        const { passes, told } = at(size);
+        assert.deepEqual(jets(passes, told), jets(own.passes, own.told), `${sig} at ${size}: the copies of its jets`);
+        assert.deepEqual(passes.filter((p) => p.of === 'push'), own.passes.filter((p) => p.of === 'push'), `${sig} at ${size}: and the pushes`);
+        for (const { way, kinds } of told) { assert.equal(way, 1 / 60, `${sig}: for how long`); for (const k of kinds) { assert.ok(k === 1 || Math.abs(k + 1 / size) < 1e-5, `${sig} at ${size}: ${k}`); wells += k === 1; } }
+        copies += jets(passes, told).flat(2).length;
+      }
+    }
+  } finally { TUNE.ink = was; }
+  assert.ok(copies > 300 && wells > 20, `${copies} copies, ${wells} wells`);
 });
 
 test('a piece with no other copies of itself has no walls, and takes every spot', () => {
