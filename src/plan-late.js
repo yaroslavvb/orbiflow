@@ -27,8 +27,8 @@
 // A strong card is another case, and so are his own. An M4 in an iPad is through with a picture of the Jets over the whole screen in
 // less than the time that there is, until it is warm. "I'm looking at, 2222 on my iPad, and I see significant jitteriness" (Mon 28 Dec
 // 2026, 15:13): sixty pictures a second for a minute, and then forty-eight to fifty-one for four and a half more, with nothing touched.
-// The levels had no answer. Level 1 was given: at rest it takes a twelfth of the pixels off such a view, under Play and in a zoom none,
-// and off a print that is no flow none at any time (`node tools/perf/budget.mjs --view '…&tier=1'`). Level 2 asks for less than half, but
+// The levels had no answer. Level 1 was given: at rest it takes a twelfth of the pixels off such a view, under a finger a fifth, under Play
+// and in a zoom none, and off a print that is no flow none but under a finger (`node tools/perf/budget.mjs --view '…&tier=1'`). Level 2 asks for less than half, but
 // the specks and the sparks go with it, and it was never given: it goes by runs of late frames, whose share hardly passes a sixth. He
 // was asked on Fri 25 Dec 2026, "May the iPad go softer when its graphics card can't keep up?", and answered "yes to all". Softer is
 // fewer pixels, then ink on a coarser grid, and no step that one sees ("drop gradually", Fri 11 Dec; "sharp transitions", above). And

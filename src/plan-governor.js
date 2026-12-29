@@ -220,9 +220,9 @@ export function motionCeiling(dev, s) {
  * the page calls hard is given level 1 (or the hint's) under the ceiling, on a phone, a touch device or an integrated
  * card; and what the governor learned of the view, where that is deeper. `out` gets both names.
  *
- * Not on an iPad since Mon 28 Dec 2026. Its level 1 takes next to nothing off its card there: in a drag of the Jets of
- * ∗642 10.1 ms for 10.9 in the half-plane, 10.2 for 10.1 on the band, and no pixel in a print that is no flow. What it
- * does have is half the moments to an exposure, and he had it for long: fourteen of his episodes one morning went by at
+ * Not on an iPad since Mon 28 Dec 2026. Its level 1 takes little off its card there: of the pixels of a drag an eighth to
+ * a fifth (tools/perf/budget.mjs, a tablet), and by the times of the passes in the Jets of ∗642 10.1 ms for 10.9 in the
+ * half-plane and 10.2 for 10.1 on the band. What it does have is half the moments to an exposure, and he had it for long: fourteen of his episodes one morning went by at
  * it after one quick drag of the Scrolls (docs/reports/fixes-that-wait/quality-controllers.md, qc-2). A card of its kind
  * that is late gets a softer picture (src/plan-late.js).
  */
