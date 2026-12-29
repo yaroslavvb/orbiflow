@@ -4,7 +4,7 @@
 // His note of Mon 28 Dec 2026, 18:19: "Double tap in the view should zoom in, so implement the zoom-in in the mobile view … maybe the double-click also. I should be able to, like, double-tap and zoom into the pattern."
 // Until then a mouse's double click took the picture home, and two taps of a finger did nothing of their own.
 //
-// No tap waits to learn whether another comes: the first does at once what a tap does there, and it is the second that is told apart, as it lifts. It is told by the pointers and not by the browser's own event for it, which
+// No tap waits to learn whether another comes: the first does at once what a tap does there, and it is the second that is told apart, as it lifts, and takes that back. It is told by the pointers and not by the browser's own event for it, which
 // a finger brings about in some browsers alone, and never where a page keeps the first touch to itself.
 
 import { smooth } from './gl-math.js';

@@ -729,7 +729,7 @@ export function attachPatternGestures(
     return v < RUN_MIN || v * dt < TWIN_MIX * q.parted ? null : { w: atMost(w, RUN_MAX / R), cx: getCx() + R, cy: getCy(), r: R, reach: R };
   };
   /**
-   * The pointer p has come up where it went down. The second time on one place is no tap of its own: the picture comes nearer there, and what the first tap has chosen, or let go of, is as it was (two-taps.js). The first may have caught a
+   * The pointer p has come up where it went down. The second time on one place is no tap of its own: the picture comes nearer there, what the first tap has chosen, or let go of, is as it was, and a turn that it has begun goes back (two-taps.js). The first may have caught a
    * picture that ran on, which is all that it did.
    */
   // (only the main button's: a right click asks for what stands under it, page-places.js, installRightClick; on a Mac the
