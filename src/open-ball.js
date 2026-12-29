@@ -7,7 +7,7 @@
 // whichever way it is turned, the way back is the way there, and as far out as the whole ball reaches nothing goes farther by it in a picture than the hand itself. (By a clock that comes after the turn the tile was gone first, for a sixth of a
 // second in the strongest of his swipes, and came back then: two motions. Tried under all seventeen of his of that Sunday)
 //
-//   asTurned({ front, own, nearer, made, by, aside })   → { size, back, own }: how large it is drawn, in the unit of front and own;  back: how far it has drawn back, 0 to 1, and so much of its outline is shown;  own: 0 where it has no need to
+//   asTurned({ front, own, nearer, made, by, aside })   → { size, back, outline, own }: how large it is drawn, in the unit of front and own;  back: how far it has drawn back, 0 to 1;  outline: so much of its outline is shown;  own: 0 where it has no need to
 //        front      as large as it is where nobody has turned it, with his zoom;  own: as large as all of it has room for in the pane;  nearer: his zoom
 //        made       the share of the copies' way;  by: how the hand has turned it (open-hand.js);  aside(side): how far what is open lies from the pane's middle, an angle, 0 where that is on it (open-wall.js, asideOf). side: 1 in front, -1 on the far side
 //   heldAt(from, at, after, { r, own })   → { to, off, then }: where the place `from` of it has to turn to, for it to be at `at`, px from the ball's middle, once the ball has its new size;  off: how far beside that it is all the same, px;
@@ -23,10 +23,14 @@ const FILLED = Object.freeze([0.6, 0.7]);
 const FARTHER = 1.25;
 
 export function asTurned({ front, own, nearer, made, by, aside }) {
-  if (!(front > own) || made >= FILLED[1]) return { size: front, back: 0, own: 0 };
-  // (as a share of what there is between the two axes of the ellipse, squared and turned over)
-  const side = front * (own / front) ** (1 - smoothstep(...FILLED, made)), part = (deep) => 1 - (side / deep) ** 2;
   let ahead = Math.max(0, by[8]) ** 2, still = 0;
+  const left = 1 - smoothstep(...FILLED, made), larger = (deep) => smoothstep(...LARGER, front / deep);
+  // (by how much larger it is than all of it as he has not drawn it farther. A pinch that did so to a ball that was turned over left it as large as it was, and took its outline away; and with a zoom of his that was all there till 0.85 of the way,
+  // and gone in the next picture. Both found by the second reader, Mon 28 Dec 2026)
+  const outline = () => left * larger(own * Math.min(1, nearer)) * (1 - ahead);
+  if (!(front > own) || !left) return { size: front, back: 0, outline: outline(), own: 0 };
+  // (as a share of what there is between the two axes of the ellipse, squared and turned over)
+  const side = front * (own / front) ** left, part = (deep) => 1 - (side / deep) ** 2;
   if (nearer > 1) {
     // (what he has brought nearer goes back as far as it must: he looks at the corners of a large tile with next to no change, for the more of a zoom it is the more the turn is counted from where the pane's middle leaves what is open. And on
     // its far side, where some of that is in the pane again, the ball is as much larger as he has it. No turn is counted for more than it is, or the ball would get smaller as he brings it nearer)
@@ -34,7 +38,7 @@ export function asTurned({ front, own, nearer, made, by, aside }) {
     ahead = seen(aside(1), tilt);
     const most = part(Math.min(front, nearer * own)); if (ahead * part(front) < most) still = seen(aside(-1), Math.PI - tilt) * most;
   }
-  return { size: side / Math.sqrt(1 - Math.max(still, ahead * part(front))), back: smoothstep(...LARGER, front / own) * (1 - ahead), own };
+  return { size: side / Math.sqrt(1 - Math.max(still, ahead * part(front))), back: larger(own) * (1 - ahead), outline: outline(), own };
 }
 
 /** The turn of the globe that takes a to b by the shortest way. (Not for two that are opposite) */
