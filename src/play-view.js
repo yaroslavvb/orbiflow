@@ -109,7 +109,8 @@ export function createPlayView({ deps, state, getTcBase = () => ({}) }) {
   };
 
   const euclidChart = () => (typeof deps.activeEuclidChart === 'function' ? deps.activeEuclidChart() : 'plane');
-  const onBall = () => euclidChart() === 'riemann';
+  // (the page keeps the chart of the last flat surface while another kind is up: until Mon 28 Dec 2026 one look at a wallpaper on Riemann's sphere took the legs from every ball and every hyperbolic surface after it, and their flowers were out of step)
+  const onBall = () => deps.page.view.m?.kind === 'E' && euclidChart() === 'riemann';
   const onMap = () => typeof deps.getSphereChart === 'function' && isSheetChart(deps.getSphereChart());
 
   const riemannViewOf = () => {

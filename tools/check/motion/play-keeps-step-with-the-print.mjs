@@ -74,4 +74,17 @@ section('his note of Mon 28 Dec 2026, 13:42: a dot of Play\'s dial turns a bare 
       ok(spin.dir === 'spin' && dot.dir === 0 && spin.v > 4.1 && Math.abs(dot.v / spin.v - 1) < 1e-3, `${name}: a press on the dot at the right of the dial, while Spin goes, keeps the speed`, `(${spin.v.toFixed(3)} and ${dot.v.toFixed(3)} radians a second; ${spin.dir}, ${dot.dir})`);
     } finally { await xc.close(); }
   }
+
+  // Found beside it: the page keeps the chart of the last flat surface, and after a wallpaper on Riemann's sphere Play took every surface for one that is on it. No way led from center to center any more, and no dot of a ball went by the period
+  const { ctx: xc, page: P } = await openBare({ viewport: { width: 1331, height: 900 } }, 'k=442&chart=riemann&print=pebbles');
+  try {
+    await rest(P);
+    const at = async (hash, dir) => {
+      await P.evaluate((h) => { location.hash = h; }, hash); await P.waitForFunction((d) => window.orbiflow.play()?.v > 0 && window.orbiflow.path.get().dir === d, dir); await waitFrames(P, 40);
+      return P.evaluate(() => ({ sig: window.orbiflow.state().sig, v: window.orbiflow.play()?.v ?? 0, leg: window.orbiflow.play()?.leg ?? null }));
+    };
+    const six = await at('k=*642&print=pebbles&dir=300&play=1', 300), bare = await at('k=1&print=pebbles&rate=4&dir=0&play=1', 0);
+    ok(six.leg && Math.abs(six.leg.way - 1.7627) < 1e-3 && Math.abs(six.leg.time - 6) < 1e-3 && Math.abs(bare.v - (4 * Math.PI) / 3) < 1e-3, 'after a wallpaper on Riemann\'s sphere in the same tab ∗642 still goes from six-center to six-center in a period, and the bare sphere as fast as Spin',
+      `(${six.sig}: ${JSON.stringify(six.leg)}; ${bare.sig}: ${bare.v.toFixed(3)} radians a second at 4)`);
+  } finally { await xc.close(); }
 });
