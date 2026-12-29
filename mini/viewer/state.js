@@ -25,13 +25,15 @@ function bearing(scene, degrees) {
   const speed = 1e3 * G.dist(ORIGIN, placeOf(pathOf({ scene }).motion(1e-3))) || (4 * radius) / PERIOD;
   return { bearing: degrees, motion: (seconds) => G.slide(-speed * seconds, (degrees * TAU) / 360) };
 }
-// A mirror triangle opens on a corner. Its glide moves through the pattern
-// even when the first orbit would just turn about the center. The ball under a plane rolls along
-// the shortest slide of its lattice, as in the full app.
+// Play follows a glide when nobody has chosen a path, or the first of all. In a mirror triangle that would just turn
+// about the center. The ball under a plane rolls along the shortest slide of its lattice.
 function pathOf({ scene, dir, chart }) {
   const { paths, shortest } = scene;
   if (dir == null && chart?.under) return bearing(scene, shortest);
-  if (dir == null) return find(paths, 'glide') ?? paths[0];
+  if (dir == null) {
+    const path = find(paths, 'glide') ?? paths[0];
+    return { ...path, motion: path.unasked ?? path.motion };
+  }
   // A strip or a rosette has two ways. The full app also says them in degrees, or by a motion to the right.
   if (scene.figure) return find(paths, dir) ?? paths[Math.cos((dir * TAU) / 360) < 0 ? 0 : 1];
   return find(paths, dir) ?? (/^\d{1,3}$/.test(dir) && dir < 360 ? bearing(scene, +dir) : null);

@@ -17,7 +17,9 @@ test('each generator has a path that runs through it once in a period', () => {
     for (const [i, { name, what, matrix }] of (figure ? [] : generators).entries()) {
       const path = paths.find((p) => p.generator === i);
       assert.ok(path, sig + ' ' + name);
-      if (!what.flip) close(along(path, PERIOD), matrix, sig + ' ' + name, 1e-6);
+      // In which sense, test/mini-full.test.js in the repository tells.
+      const through = (way) => same(along(path, way * PERIOD), matrix, 1e-6);
+      assert.ok(what.flip || through(1) || through(-1), sig + ' ' + name);
       if (what.type !== 'mirror') continue;
       const center = placeOf(path.frame);
       const q = apply(along(path, 0.5), center);

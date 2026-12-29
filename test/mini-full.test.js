@@ -13,7 +13,7 @@ import { LOOKS } from '../src/famous-signs.js';
 import { peekOf, traysOf } from '../src/famous-trays.js';
 import { JET_INKS, clockInk, tcInk } from '../src/ink-palette.js';
 import { JET_LOOKS, turnedVelFade } from '../src/jet-look.js';
-import { decode as readModel, featuresOf } from '../src/model.js';
+import { decode as readModel, featuresOf, refreshView } from '../src/model.js';
 import { scene as patternOf } from '../src/pattern.js';
 import { printOf } from '../src/prints.js';
 import { skinInk, skinPrint } from '../src/skin-print.js';
@@ -49,7 +49,7 @@ import { charts } from '../mini/charts.js';
 import { PERIOD } from '../mini/clock.js';
 import { identity } from '../mini/copies.js';
 import { fold, homeOf } from '../mini/fold.js';
-import { I3, ORIGIN, TAU, apply, compose, dot, inv, matDiff, mod, mul, placeOf, range, rotation, spaces, sum, total, transpose } from '../mini/math.js';
+import { I3, ORIGIN, TAU, apply, compose, dot, inv, matDiff, mod, mul, placeOf, range, rotation, spaces, sum, times, total, transpose } from '../mini/math.js';
 import { own } from '../mini/meter/screen.js';
 import clocks from '../mini/prints/clocks.js';
 import { flowGLSL } from '../mini/prints/jets/flow.js';
@@ -75,6 +75,7 @@ import {
   tick,
   visit,
 } from '../mini/test/kit.js';
+import { createPlayRig } from './support/play-rig.js';
 import { trayFault } from './support/tray-says.js';
 
 // The same surface as the full app reads it.
@@ -317,6 +318,50 @@ test('a view that plays goes on in the full app, on every surface of the catalog
   assert.ok(withScissors.length > 9 && withScissors.includes('22x'), withScissors.join(' '));
   // Who has chosen a feature has the scissors on all the same.
   assert.ok(lookOf('#k=22x&s=f0&play=1', readModel('#k=22x'), opts).dec);
+});
+
+// How the picture has moved on the screen between two views, as a turn and a step across and up, of length one.
+function moved(from, to, curvature) {
+  const M = mul(to, inv(from));
+  const [x, y] = curvature ? [M[2] - curvature * M[6], M[5] - curvature * M[7]] : [2 * M[2], 2 * M[5]];
+  const all = [M[3] - M[1], x, y];
+  return times(1 / Math.hypot(...all), all);
+}
+// His word of Tue 29 Dec 2026: "match full and mini behavior". Another copy of the line may be nearer there, and seven
+// handles have other numbers.
+test('by its name a way of Play takes the picture there where it takes it here', () => {
+  const [same, against] = [[], []];
+  let all = 0;
+  for (const sig of catalog.filter((sig) => sig !== 'ooooooo')) {
+    const { kind, G, paths } = surface(sig);
+    // Also when nobody has chosen one, where both take the same line. Only on two surfaces they set out on it from
+    // its two ends.
+    for (const { id } of [...paths, ...(['222', '*23i'].includes(sig) ? [] : [{ id: '' }])]) {
+      if (id === 'spin' && kind !== 'S') continue; // the full app has it on balls alone
+      const state = load(`#k=${sig}&play=1&dir=${id}`);
+      const { eye, step } = stand(state);
+      const there = () => readModel(new URL(fullLink(state, eye.pose(), new URL(github))).hash).st;
+      step(60);
+      const { root, view } = there();
+      step(4);
+      const later = there();
+      const { m, ctrl, run } = createPlayRig(new URLSearchParams(encode(state).slice(1)).get('k'));
+      Object.assign(m.st, { root, view: view.slice() });
+      refreshView(m);
+      ctrl.setPath({ rate: 1, dir: id || null }, true);
+      assert.ok(ctrl.goOn(true), `${sig} ${id}`);
+      run(60);
+      const [place, before] = [m.st.root, m.st.view.slice()];
+      run(4);
+      if (later.root !== root || m.st.root !== place) continue; // over a wall
+      const far = dot(moved(view, later.view, G.curvature), moved(before, m.st.view, G.curvature));
+      all += id ? 1 : 0;
+      if (id && far > 0.995) same.push(sig + ' ' + id);
+      if (far < -0.995) against.push(sig + ' ' + (id || 'unasked'));
+    }
+  }
+  assert.deepEqual(against, []);
+  assert.ok(all > 400 && same.length > 0.9 * all, `${same.length} of ${all}`);
 });
 
 test('the two charts of a strip are those of the full app, whatever the colors make of the ring', () => {

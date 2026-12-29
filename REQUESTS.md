@@ -35644,7 +35644,13 @@ By principle: 0, the class; 2, one Play in both apps; 3, the ball's roll goes th
 
 **The price.** A link to Mini from before, with an angle of Play in it, goes the other way now.
 
-**Still to match.** A way with a name, as a turn about a point or a slide round a handle, still goes the other way in Mini than in the full app, on every surface: there it takes the picture along, and in Mini the view. Found while the released page was tried; a branch has it (`claude/mini-ways`), for the next release.
+**By a name too, since the release after that** (Tue 29 Dec, morning; found while the released page was tried). A way that has a name took the picture along in the full app, and in Mini the view. So a turn about a point went counterclockwise in the one and clockwise in the other, on every surface, and Play turned round under the M key.
+
+- Mini's path takes the picture along now, or turns it counterclockwise (`add`, [`mini/surface/paths.js`](mini/surface/paths.js)). Along a bent mirror or glide, and round a cusp or a funnel, the full app goes the other way, and so does Mini.
+- When nobody picked a way each path goes as it did. There the two went the same way already, where they take the same line.
+- `test/mini-full.test.js` hands the ways of the catalog over while they play, 580 with a name and those that nobody picked. None with a name goes against any more, 550 go along the same copy of their line, and 30 along another. It fails on the Mini of before.
+- The price: a link to Mini with a named way in it goes the other way now, like one with an angle.
+- How fast is not matched everywhere: along some mirrors the full app takes twice or half the time, and a triangle's glide goes twice as fast in Mini.
 
 **His to say.** On the plane and in the hyperbolic plane each app still has its own way when nobody picked one. The full app slides along the shortest closed line. Mini goes along a glide, or turns about the highest cone (`DESIGN_PRINCIPLES.md`).
 

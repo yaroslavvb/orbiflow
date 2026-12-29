@@ -2,7 +2,7 @@
 // horocycle in a frame of its own, and its motion is told there. The same frame recenters
 // the camera, even after the user pans.
 import { PERIOD } from '../clock.js';
-import { ORIGIN, TAU, apply, azimuth, compose, horo, rotation } from '../math.js';
+import { ORIGIN, TAU, apply, compose, horo, rotation } from '../math.js';
 import { axisFrame, describeIso, keeps } from '../motions.js';
 import { motionName, motionTitle, numbered } from '../names.js';
 
@@ -31,26 +31,25 @@ export function pathsOf(scene) {
       return { id: i ? 'cw' : 'ccw', name, frame: opening, motion };
     });
   const list = [];
-  // A path goes so far in one period of the clock.
+  // A path goes so far in one period of the clock. Unasked the view goes along it. Who chooses it has the picture go
+  // along, or turn counterclockwise, but not on a bent mirror or glide, and not round a cusp or a funnel. All this is
+  // as in the full app.
   function add(id, name, frame, step, distance, generator, place) {
-    const motion = (seconds) => step((distance * seconds) / PERIOD);
-    list.push({ id, name, frame, motion, generator, place });
+    const unasked = (seconds) => step((distance * seconds) / PERIOD);
+    const other = kind !== 'E' && (/mirror|glide|horo/.test(id) || (id === 'slide' && sig.includes('f')));
+    const motion = other ? unasked : (seconds) => unasked(-seconds);
+    list.push({ id, name, frame, motion, unasked, generator, place });
   }
 
-  // Round every cone, corner and cusp. An axis can be approached from either pole. Measure a complete
-  // step of its generator in this frame, so that the direction matches.
+  // Round every cone, corner and cusp. How far round a cusp, its generator tells.
   for (const place of places) {
     const { order, frame, generator } = place;
     if (!order) continue;
     const own = generators[generator];
-    const step = own && compose(G.inverse(frame), own.matrix, frame);
-    if (order === Infinity)
-      add('horo', motionName('limit').label, frame, horo, step ? step[2] : 1, generator, place);
-    else {
-      const angle = step ? azimuth([step[0], step[3]]) : TAU / order;
-      const name = motionTitle({ type: 'turn', center: place, order });
-      add('orbit.' + order, name, frame, rotation, angle, generator, place);
-    }
+    const far = own ? Math.abs(compose(G.inverse(frame), own.matrix, frame)[2]) : 1;
+    const name = motionTitle({ type: 'turn', center: place, order });
+    if (order === Infinity) add('horo', motionName('limit').label, frame, horo, far, generator, place);
+    else add('orbit.' + order, name, frame, rotation, TAU / order, generator, place);
   }
   // Then the other generators. A turn has its cone by now, and a limit its cusp.
   generators.forEach((g, i) => {

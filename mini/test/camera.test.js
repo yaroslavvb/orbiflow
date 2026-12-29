@@ -293,7 +293,7 @@ test('on a way without a name the middle of the ball goes 100 pixels a second, a
   state = update(state, { chart: 'riemann' });
   assert.equal(state.path.bearing, 90);
   assert.equal(update(state, { nozzle: 0.5 }).path, state.path);
-  assert.equal(update(state, { chart: 'plane' }).path, path);
+  assert.equal(update(state, { chart: 'plane' }).path.id, path.id);
 });
 
 test('a hand that rolls the ball under Play takes its axis along', () => {
