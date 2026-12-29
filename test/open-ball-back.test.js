@@ -231,6 +231,31 @@ test('a turn and a pinch about a place beside the ball’s middle leave that pla
   assert.ok(most > 0.4, `by ${most} at the most`);
 });
 
+test('a mouse has such a ball follow it as closely as one that does not draw back, and is a mouse to the meters', () => {
+  // (it goes the finger's way there, for the ball may be gone from under it, and by the finger's filter the picture was twice as far behind it: 48 px at a stroke of 24 a picture, for 21)
+  const behind = (sig, tile, pointerType) => {
+    const S = ballAt(sig, { tile }), { x, y } = S.parts.stage.sheetSeen(), p = S.under([x + 20, y + 60]), at = [x + 20, y + 60], off = []; S.say('pointerdown', 1, at, { pointerType }); S.frames();
+    for (const [dx, dy, n] of [[0, -24, 9], [0, 16, 8], [-12, 0, 6]]) for (let i = 0; i < n; i++) { at[0] += dx; at[1] += dy; S.say('pointermove', 1, at, { pointerType }); S.frames(); off.push(apart(S.at(p), at)); }
+    const held = S.disc.panPhase().source; S.say('pointerup', 1, at, { pointerType }); S.frames(); return { off, held, runs: S.disc.panPhase()?.source };
+  };
+  const plain = behind('33', 0, 'mouse').off;
+  for (const [sig, tile] of [['223', 0], ['*332', 0.22], ['*332', 0], ['*532', 0]]) { const { off, held, runs } = behind(sig, tile, 'mouse'); off.forEach((v, i) => assert.ok(Math.abs(v - plain[i]) < 0.6, `${sig} at ${tile}, picture ${i}: ${v.toFixed(1)} px behind the mouse, and ${plain[i].toFixed(1)} on 33`)); assert.deepEqual([held, runs], ['mouse', 'mouse']); }
+  const finger = behind('*332', 0, 'touch'); assert.ok(Math.max(...finger.off) > 1.8 * Math.max(...plain) && finger.held === 'touch' && finger.runs === 'touch');
+});
+
+test('a ball that has little or nothing left to draw back has its places held to the rim, as the Pattern’s globe has; and out over the rim and back the hand finds it as it was', () => {
+  // (a hand held each of them no farther out than 0.8 of its radius, and the place slipped by 16 px at the rim of 223, which draws back by a thirtieth, and of his ∗332 half open)
+  for (const [sig, tile] of [['223', 0], ['3*', 0], ['5x', 0], ['*332', 0.22], ['*432', 0.22]]) for (const way of [0.2, 1.8, 4.1]) for (const pointerType of ['touch', 'mouse']) {
+    const S = ballAt(sig, { tile }), { x, y } = S.parts.stage.sheetSeen(), far = (d) => [x + d * Math.cos(way), y + d * Math.sin(way)], p = S.under(far(190)), says = `${sig} at ${tile}, by ${(way / DEG).toFixed(0)}, ${pointerType}`, more = { pointerType }; let d = 190;
+    S.say('pointerdown', 1, far(d), more); S.frames();
+    const go = (to, step) => { while (Math.abs(to - d) > 1e-9) { d += Math.sign(to - d) * Math.min(step, Math.abs(to - d)); S.say('pointermove', 1, far(d), more); S.frames(); } S.frames(40); };
+    for (const share of [0.85, 0.95]) { while (d < share * sizeOf(S) - 1) { go(Math.min(d + 6, share * sizeOf(S)), 6); } const off = apart(S.at(p), far(d)); assert.ok(off < 0.5, `${says}: ${off.toFixed(1)} px beside the hand, ${(d / sizeOf(S)).toFixed(2)} of the way to the rim`); }
+    // (beside the ball it goes on, by less)
+    const was = byOf(S); go(sizeOf(S) + 120, 6); assert.ok(turned(byOf(S), was) > 15, `${says}: ${turned(byOf(S), was).toFixed(0)} degrees beside the ball`);
+    go(190, 6); assert.ok(turned(byOf(S)) < 2.5, `${says}: back again, and ${turned(byOf(S)).toFixed(1)} degrees from where it was`); S.say('pointerup', 1, far(d), more);
+  }
+});
+
 test('the shutter has the ball as large as it was at each moment of a picture: a step ago as in the picture before, and on the way there between the two', () => {
   for (const sig of ['*532', '432']) for (const [a, b] of [[20, 26], [60, 71], [100, 80]]) {
     const S = ballAt(sig), [W, H] = S.pane.size, frame = (deg) => ({ ...S.told, tile: 1e-9, zoom: 1, off: [0, 0], hand: { by: over(0.5, deg), zoom: 1, off: [0, 0], goes: I3 } }), was = frame(a), now = frame(b), moves = between(was, now, -1), size = (x) => printFrame({ ...now, ...moves(x) }, W, H, W).x;
