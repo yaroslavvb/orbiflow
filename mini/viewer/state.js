@@ -18,17 +18,19 @@ function offers(scene) {
   return { scene, dir: null, placeId: null, charts: own };
 }
 
-// A dial angle is measured in the viewer's frame, after any pan or turn. Go that way as fast
-// as along the path that Play takes unasked, where that one leads anywhere.
+// A dial angle tells where the picture goes, as in the full app, and the view goes against it. It is measured in the
+// viewer's frame, after any pan or turn. Go as fast as along the path that Play takes unasked, where that leads anywhere.
 function bearing(scene, degrees) {
   const { G, radius } = scene;
   const speed = 1e3 * G.dist(ORIGIN, placeOf(pathOf({ scene }).motion(1e-3))) || (4 * radius) / PERIOD;
-  return { bearing: degrees, motion: (seconds) => G.slide(speed * seconds, (degrees * TAU) / 360) };
+  return { bearing: degrees, motion: (seconds) => G.slide(-speed * seconds, (degrees * TAU) / 360) };
 }
 // A mirror triangle opens on a corner. Its glide moves through the pattern
-// even when the first orbit would just turn about the center.
-function pathOf({ scene, dir }) {
-  const { paths } = scene;
+// even when the first orbit would just turn about the center. The ball under a plane rolls along
+// a slide of its lattice, the one that the full app takes.
+function pathOf({ scene, dir, chart }) {
+  const { paths, repeat } = scene;
+  if (dir == null && chart?.under) return bearing(scene, repeat[1] > 1.5 * repeat[0] ? 240 : 90);
   if (dir == null) return find(paths, 'glide') ?? paths[0];
   // A strip or a rosette has two ways. The full app also says them in degrees, or by a motion to the right.
   if (scene.figure) return find(paths, dir) ?? paths[Math.cos((dir * TAU) / 360) < 0 ? 0 : 1];
@@ -47,9 +49,6 @@ export function update(old, patch) {
   next.dir ||= null;
   next.rate = roundRate(next.rate);
   next.nozzle = clamp(Math.round(20 * next.nozzle) / 20, 0.1, 1) || 0.2;
-  next.path = patch.path ?? (fresh || 'dir' in patch ? pathOf(next) : old.path);
-  if (!next.path) throw Error('No such trajectory on this surface.');
-  if (next.dir) next.dir = next.path.id ?? next.dir; // one of two ways may come in degrees
   next.place = find(next.scene.places, next.placeId);
   next.print = find(prints, print);
   if (!next.print) throw Error('Unknown pattern.');
@@ -57,5 +56,9 @@ export function update(old, patch) {
   // One that this surface does not have gives way to the first.
   const shown = find(next.charts, chart) ?? next.charts[0];
   next.chart = { ...shown, ...shown.on?.(next.scene, next.tc) };
+  const same = next.dir || !old.chart?.under === !next.chart.under; // unasked Play goes another way on the ball
+  next.path = patch.path ?? (fresh || 'dir' in patch || !same ? pathOf(next) : old.path);
+  if (!next.path) throw Error('No such trajectory on this surface.');
+  if (next.dir) next.dir = next.path.id ?? next.dir; // one of two ways may come in degrees
   return next;
 }

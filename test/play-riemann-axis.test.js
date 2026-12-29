@@ -9,6 +9,8 @@ import { euclidSubtype, euclidChartGeom, defaultRiemannView, stepRiemannView, sp
 import { createPlayController } from '../src/play-controller.js';
 import { riemannAxisStep } from '../src/play-step.js';
 import { rodrigues, mul3, apply3 } from '../src/gl-math.js';
+import { TC_PERIOD } from '../src/tc-store.js';
+import { load, stand } from '../mini/test/kit.js';
 
 const WEAVE = { W0: 0.055, CUT: 2.2, FADE0: 2.1, simple: true };
 
@@ -238,4 +240,38 @@ test('n-1214-213820 episode 18318 tilted ball: dir=0 spins about R_ball * [0, 1,
   assert.ok(vecErr(ax, wantViewAxis) < 1e-6, `expected R_ball*[0,1,0]=${wantViewAxis}, got ${ax}`);
   // Confirm it is far from screen [0, 1, 0] (episode 18318 had sphere +Y pointing nearly straight at viewer!)
   assert.ok(vecErr(ax, [0, 1, 0]) > 1.0, `axis must be sphere-fixed, not screen [0,1,0] (got ${ax})`);
+});
+
+const WALLPAPERS = ['o', '2222', '22*', '22x', '**', '*x', 'xx', '*2222', '2*22', '442', '*442', '4*2', '333', '*333', '3*3', '632', '*632'], TURN = 2 * Math.PI;
+/** The way that Play sets out on, at speed 1: its axis on the ball itself, and its pace. */
+function wayOf(sig, dir) {
+  const rig = makeRiemannRig(sig);
+  rig.ctrl.setPath({ rate: 1, dir }, true);
+  assert.equal(rig.ctrl.goOn(true), true, `${sig} ${dir}`);
+  const q = rig.ctrl.playSummary();
+  return { axis: sphereAxis(rig.getR(), q.axis), v: q.v, Rpx: euclidChartGeom('riemann', 1705, 1026, {}).Rpx };
+}
+
+test('a way that has a name goes once round the ball in a period, a glide too, and a turn by its own angle', () => {
+  for (const [sig, dir, angle] of [['*442', 'mirror', TURN], ['*442', 'mirror.0', TURN], ['22x', 'glide', TURN], ['xx', 'glide.0', TURN], ['*x', 'glide', TURN], ['o', 'handle.0', TURN], ['o', 'slide', TURN], ['2222', 'spin', TURN], ['442', 'orbit.4', TURN / 4]]) {
+    const { v } = wayOf(sig, dir);
+    assert.ok(Math.abs(v * TC_PERIOD - angle) < 1e-9, `${sig} ${dir}: ${v * TC_PERIOD} for ${angle}`);
+  }
+});
+
+// His word of Tue 29 Dec 2026, 07:14, to the question whether Play should roll the ball in Orbiflow Mini too: "match full and mini behavior".
+test('Orbiflow Mini rolls its ball about the same axis and as fast, unasked and by the same link', () => {
+  const ways = [...WALLPAPERS.map((sig) => [sig, null]), ['442', 0], ['442', 90], ['2222', 180], ['*442', 270], ['*442', 'mirror.0'], ['22x', 'glide'], ['o', 'handle.0']];
+  for (const [sig, dir] of ways) {
+    const name = `${sig} ${dir ?? 'unasked'}`, full = wayOf(sig, dir), state = load(`#k=${sig}&chart=riemann&play=1${dir === null ? '' : `&dir=${dir}`}`), { eye, step } = stand(state);
+    step(30);
+    const was = eye.pose().ball;
+    step(6);
+    // (the ball of Mini leads from the picture to the ball, the one of the full app from the ball to the picture)
+    const back = mul3(was, matT(eye.pose().ball)), axis = [back[7] - back[5], back[2] - back[6], back[3] - back[1]], sine = Math.hypot(...axis) / 2, pace = 10 * Math.atan2(sine, (back[0] + back[4] + back[8] - 1) / 2);
+    const byPixels = dir === null || Number.isFinite(dir);
+    assert.ok(Math.abs(byPixels ? pace * eye.view().radius - full.v * full.Rpx : pace - full.v) < 1e-6 * (byPixels ? full.Rpx : 1), `${name}: ${pace} beside ${full.v}`);
+    // (each app stands by its own mirror or handle for a way that it names, and on four groups the full app's shortest slide lies across, or aslant)
+    if (byPixels && !(dir === null && ['22*', '22x', '*x', '2*22'].includes(sig))) assert.ok(vecErr(axis.map((x) => x / (2 * sine)), full.axis) < 1e-6, `${name}: ${axis.map((x) => x / (2 * sine))} beside ${full.axis}`);
+  }
 });

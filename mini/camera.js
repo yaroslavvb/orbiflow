@@ -1,5 +1,5 @@
 // Where the viewer stands, and the way that the view came since the last picture.
-import { courseOf, depthOf, fence, headingOf, lapse, leading, speedOf } from './camera/course.js';
+import { courseOf, depthOf, fence, headingOf, lapse, leading, rollOf, speedOf } from './camera/course.js';
 import { pace, rise } from './camera/pace.js';
 import { dialOf, wayAt } from './camera/ways.js';
 import { lean } from './charts.js';
@@ -183,14 +183,21 @@ export function camera(canvas, state, changed) {
     };
     edit(magnify, 'zoom');
   }
-  // Where the path leads from the middle of the view, or null if it only turns there. After
-  // the hand it may be that of another copy.
+  // Where the picture goes in the middle of the view, or null if it only turns there. After
+  // the hand the path may be that of another copy.
   function bearing() {
     const course = followed === state.path && !carried ? pose.course : courseOf(state, pose);
     const [x, y] = placeOf(headingOf(state, course)(0.001 * pose.way));
-    return Math.hypot(x, y) < 1e-8 ? null : bearingOf([x, y]);
+    return Math.hypot(x, y) < 1e-8 ? null : bearingOf([-x, -y]);
   }
 
+  function rollOn(dt, course, turns) {
+    const { G } = state.chart.ball;
+    const along = rollOf(state, { ...move.end, course }, view().radius);
+    const [before, after] = play.step(G, dt, dt * exactRate(state.rate), along, turns);
+    joined = Infinity;
+    edit((p, t) => ({ ...p, course, ball: G.fix(compose(p.ball, before(t), after(t))) }), 'play');
+  }
   // Take the step of Play. It goes on under the hand, which carries its line along. When the
   // hand has gone, another copy of the path may lie nearer.
   function playOn(dt, navigating) {
@@ -199,6 +206,7 @@ export function camera(canvas, state, changed) {
     const course = turns && joined ? courseOf(state, move.end) : move.end.course;
     if (carried) joined = Infinity;
     [followed, carried] = [state.path, navigating && carried];
+    if (state.chart.under) return rollOn(dt, course, turns);
     const [then, now] = [joined, (joined += dt)].map((age) => rise(age / 3));
     const onto = then < 1 ? leading(state, course, lead, (now - then) / (1 - then)) : () => I3;
     const along = headingOf(state, course);
@@ -275,7 +283,7 @@ export function camera(canvas, state, changed) {
     const { path, playing, scene } = state;
     const { G } = scene;
     const course = seenFrom(G, way.frame, pose.matrix);
-    const [x, y] = apply(rotation((-bearing() * TAU) / 360), placeOf(course));
+    const [x, y] = apply(rotation(((180 - bearing()) * TAU) / 360), placeOf(course));
     const speed = speedOf(G, path);
     const seconds = (Math.sign(x) * G.dist(ORIGIN, placeOf(course))) / speed;
     const lasts = (path) => lapse({ ...state, path }, pose.way);

@@ -16,6 +16,7 @@
 //   fits       a zoom at the start that shows a few cells, where others show a whole ball
 //   ball       the space and the map of a ball that the model lies on. A hand turns that ball, and the model
 //              stays where it is on it. The maps above get the turn as well, or else take that of the start
+//   under      the point of that ball where a point of a plane lies. Play rolls such a ball too
 //   centered   a drag and a turn by its middle, wherever the hand is
 //   level      no turning
 //   inset      how far inside its edge the pivot of a drag has to stay
@@ -226,6 +227,7 @@ export const charts = [
     on: laid(2.1, (k) => ({
       toModel: (z, ball = lean) => [...times(k, stereographic.fromModel(turning.toModel(z, ball))), 1],
       fromModel: ([x, y], ball = lean) => turning.fromModel(stereographic.toModel([x / k, y / k]), ball),
+      under: (p) => stereographic.toModel(times(1 / k, p)),
     })),
     glsl: `vec3 p = ball*vec3(z,sqrt(max(0.,1.-dot(z,z))));
       return vec3(setting*p.xy/above(p),1.);`,

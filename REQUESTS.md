@@ -35240,7 +35240,7 @@ The last "does" is "doesn't": he had both apps in front of him. It was a bug.
 
 **Where Mini keeps to something simpler, and why.**
 
-- **Play moves the plane over a ball that stands**, as it always did here. In the full app Play rolls the ball itself, about an axis that is fixed to it, and the farthest point comes round. So under Play a view goes on another way after M or "Full".
+- **Play moves the plane over a ball that stands**, as it always did here. (Not since Tue 29 Dec 2026: his answer of 07:14, below.) In the full app Play rolls the ball itself, about an axis that is fixed to it, and the farthest point comes round. So under Play a view goes on another way after M or "Full".
 - A rosette's ball stands upright at the start, where the full app leans it back by 22 degrees. It always stood so in Mini, and a link from before has to open as it did. M says the full app's lean, so that way the two are alike.
 - Under a zoom a rosette's ball stays in the middle and rolls, so that the place under the hand stays there, like the globe of a round surface. In the full app the ball goes aside.
 - The zoom ends at 128 times. The full app's has no end on this chart, and has painters of its own for that.
@@ -35305,7 +35305,7 @@ By principle:
 - The swatch has a program of its own. So the first time that a device shows one of these two charts with a surface and a print, the page stands an eighth of a second longer. If the flat plane had the same program, nothing would be built twice on the way from there. That is a change of the chart that is used most, and not made here.
 - "Full" and M do not keep the size on the flat plane of a wallpaper. At a zoom of 1 the full app shows 2.4 to 5.8 times as much of the plane as Mini does, and neither link says so. It is as old as the links.
 
-**His to say.** Whether the size of number 3 is right for Mini too, for an old link to one of the two balls opens at another size with it on 15 of 17 surfaces. And whether Play should roll the ball in Mini as well.
+**His to say.** Whether the size of number 3 is right for Mini too, for an old link to one of the two balls opens at another size with it on 15 of 17 surfaces. And whether Play should roll the ball in Mini as well. (It does since Tue 29 Dec 2026, at his word.)
 
 **Waiting for his look** · the laptop in Chrome: [his view of 17:16](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*442&print=jets&chart=riemann&v=-0.4336742_-1.594422_0&z=1&ball=-0.9679895_0.16645_0.0789551_0.1704607), [`632` in the Pebbles](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=632&print=pebbles&chart=riemann&ball=0.9_0.2_0.1_0.35), [`2222` as it opens](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=2222&print=jets&chart=riemann), to be rolled by hand.
 
@@ -35608,8 +35608,41 @@ By principle: 0, all prints and charts of the engine, and not the view that was 
 Two parts, the lit marks (n-1228-121802, above) and the first motion (above), joined on `main` as it stood at 04:35.
 
 - *Unit tests*: the whole suite on rented machines: 8,764 tests, 8,724 pass, 25 are left out by themselves. Of the 15 that fail there eleven fail on `main` there too. The other four want a browser or a quiet clock and pass on the mini.
-- *The browser's checks*: 477 of the 484 sections pass whole on the morning's trees, which differ in small mends, on the mini and in Chrome on three lab machines' own graphics chips. The last seven, long ones, were still to come as it went out. On the way five of them failed on a full machine and passed by themselves; two checks were mended, one that read a light three pictures after a focus, where it may take seven, and one whose limit the ball `2∗5` misses on clean `main` by the same number (.89 for .9 of the middle copy's light).
+- *The browser's checks*: all 484 sections pass whole on the morning's trees, which differ in small mends, on the mini and in Chrome on three lab machines' own graphics chips. (The last seven, long ones, came in as it went out.) On the way five of them failed on a full machine and passed by themselves; two checks were mended, one that read a light three pictures after a focus, where it may take seven, and one whose limit the ball `2∗5` misses on clean `main` by the same number (.89 for .9 of the middle copy's light).
 - *Budgets*: 218 cells of the gate's 43 views, none over.
 - *Every shader's text on a real card*: 249 texts of 42 files, all build but the one that is known and that nothing draws with.
 
 **Not tried**, for all of it: his laptop's own card and its screens, his iPads and his phones, Safari itself, a pencil, real fingers.
+
+## Tue 29 Dec 2026, 07:14, typed · his answers to three questions · n-1228-182757, n-1228-171542 and n-1214-155235 · In Orbiflow Mini Play rolls Riemann's ball as in the full app, and an angle says the same in both
+
+| Asked | His answer |
+| --- | --- |
+| With two colors a Coupled period lasts 12 s, for each jet still blows every 6 s. Keep that, or fit both colors into 6 s with shorter blows? | *"keep that"* |
+| Should Play also roll Mini's ball? | *"match full and mini"*, their behavior |
+| The ring for `ff`, `f×` and `f∗`: one repeat, which is the true tube with a dot for a waist, or eight, which make a better picture? | *"better picture"* |
+
+**Coupled** stays as it is. **The ring** is being built with eight repeats round (Hub #630), and has an entry of its own when it is live.
+
+**Mini's ball** (Hub #631, after #618).
+
+**Class.** Every way of Play on Riemann's sphere over a flat pattern, in both apps: unasked, by an angle of the dial, by a dot of it, by a name (a turn, a mirror, a slide, a glide, a handle, Spin), by a link and by the M key, with a hand on the ball meanwhile. And, found on the way, what an angle means on every other view.
+
+**What was different.** In Mini the plane went over a ball that stood still, so the farthest point stayed where it was. The full app rolls the ball itself, about an axis that is fixed to it: his word of Mon 14 Dec, 21:38, *"I should be able to put it on a spin and then manually rotate it up, and to have it rotate around the same axis"*. And an angle meant the opposite. In the full app it says where the picture goes, on the plane, the hyperbolic plane and the ball. In Mini it said where the view goes, but on strips. So Play turned round when M took a view from the one to the other.
+
+**Built.**
+
+- *Mini rolls its ball* (`rollOf`, [`mini/camera/course.js`](mini/camera/course.js)). A turn goes about the point of its center, by its own angle in a period. Any other way with a name goes once round in a period, over the farthest point and back. An angle, a dot, and Play when nobody asked go by the pixels, 100 a second in the middle. A hand that rolls the ball takes the axis along.
+- *Unasked it goes the way the full app goes*, on 13 of the 17 wallpapers. On `22∗`, `22×` and `∗×` the full app goes to the left, on `2∗22` aslant, and Mini goes up.
+- *An angle says where the picture goes*, in Mini too: on the dial, in a link and after a flick.
+- *In the full app a glide goes once round in a period as well* ([`src/play-way-line.js`](src/play-way-line.js)). Its step on the plane had been taken for an angle, and a round took 38 s where a slide and a mirror take 6.
+
+**Checks.** `test/play-riemann-axis.test.js` holds the two apps beside each other: 24 ways, the axis on the ball to a millionth and the pace. Mini's own tests, 215, with three new ones for the axis, the pace and a hand on the ball; these fail on the Mini of before. @BROWSER@
+
+By principle: 0, the class; 2, one Play in both apps; 3, the ball's roll goes through the shutter that a hand's does; 5, the ball stays as it was rolled, in the address too.
+
+**The price.** A link to Mini from before, with an angle of Play in it, goes the other way now.
+
+**Not tried.** His devices, a pencil, real fingers. The iPad app keeps the Mini that it was built from.
+
+**Waiting for his look** · the phone or the laptop: [`∗442` in Mini under Play](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*442&print=jets&chart=riemann&play=1), a finger over the ball meanwhile, and M to the full app and back.

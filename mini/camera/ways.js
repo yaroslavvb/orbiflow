@@ -1,7 +1,7 @@
 // The ways for the dial of Play. They lead from a center in the middle of the view to the next ones of its
 // kind, so that Play goes from flower to flower. See lapse in course.js for how long that takes.
 import { PERIOD } from '../clock.js';
-import { apply, azimuth, bearingOf, degrees, mul, placeOf } from '../math.js';
+import { apply, azimuth, bearingOf, degrees, mul, placeOf, times } from '../math.js';
 
 const centersOf = ({ places }) => places.filter((p) => p.order < Infinity);
 // The nearest of some, or the first of those that are equally near.
@@ -23,8 +23,8 @@ function nextTo(G, here, all) {
   return next;
 }
 
-// Those of one kind of center, from the one that is nearest to the middle. Each has an angle on the screen, and
-// is a path that begins there. Also tell how far aside of its line the view stands.
+// Those of one kind of center, from the one that is nearest to the middle. Each has the angle at which the picture
+// goes, and is a path that begins there. Also tell how far aside of its line the view stands.
 export function waysOf({ G }, { matrix }, place) {
   const eye = placeOf(matrix);
   const here = nearest(place.copies(), (p) => G.dist(eye, p));
@@ -35,7 +35,7 @@ export function waysOf({ G }, { matrix }, place) {
     const angle = azimuth(there);
     const motion = (seconds) => G.slide((G.dist(here, p) * seconds) / PERIOD, angle);
     const aside = Math.abs(x * Math.sin(angle) - y * Math.cos(angle));
-    return { angle: degrees(bearingOf(there) + 1e-6), frame, motion, place, aside };
+    return { angle: degrees(bearingOf(times(-1, there)) + 1e-6), frame, motion, place, aside };
   });
 }
 

@@ -4,8 +4,10 @@ import assert from 'node:assert/strict';
 import { lapse } from '../camera/course.js';
 import { charts } from '../charts.js';
 import { homeOf } from '../fold.js';
-import { I3, ORIGIN, apply, compose, inv, minus, mul, placeOf, range, rotation, total } from '../math.js';
+import { I3, ORIGIN, TAU, apply, compose, inv, minus, mul, placeOf, range, rotation } from '../math.js';
+import { spaces, total, unit } from '../math.js';
 import { shutter } from '../shutter.js';
+import { surface } from '../surface.js';
 import { decode } from '../viewer/link.js';
 import { update } from '../viewer/state.js';
 import { close, example, load, sampleFor, shaped, spaceOf, stand } from './kit.js';
@@ -161,7 +163,7 @@ test("Mercator's map keeps its equator on the screen", () => {
   assert.ok(pan[0] > 2);
 });
 
-test('dial bearings move in screen coordinates after a turn on each geometry', () => {
+test('a dial angle tells where the picture goes on the screen, on each geometry and after a turn', () => {
   for (const sig of [example.S, example.E, example.H])
     for (const dir of [0, 45, 90, 180, 315]) {
       const state = load('#k=' + sig + '&dir=' + dir + '&play=1');
@@ -169,7 +171,8 @@ test('dial bearings move in screen coordinates after a turn on each geometry', (
       const frame = mul(state.scene.world, rotation(0.75));
       eye.reset({ pose: { matrix: frame } });
       for (let i = 0; i < 3; i++) eye.expose(0.01);
-      const step = mul(inv(frame), eye.pose().matrix);
+      // The view goes against the picture.
+      const step = mul(inv(eye.pose().matrix), frame);
       const d = Math.hypot(step[2], step[5]);
       const angle = (dir * Math.PI) / 180;
       assert.ok(d > 0);
@@ -241,23 +244,67 @@ test('Play turns a rosette about its own point on a ball that was rolled, whiche
     }
 });
 
-test('Play goes on as it would while a hand rolls the ball under it, also on its way to another line', () => {
-  const [alone, held] = [false, true].map((rolls) => {
-    const state = load('#k=*442&chart=riemann&play=1');
-    const { eye, step } = stand(state);
-    step(20);
-    const [way] = eye.ways();
-    eye.join(way);
-    Object.assign(state, update(state, { dir: String(way.angle), path: way }));
-    for (let i = 0; i < 400; i++) {
-      if (rolls) eye.transform((t) => spaceOf(state).slide(0.02 * t, i / 50), 'drag');
-      step();
+// How Play turns the ball that a plane lies on in so many pictures: its axis on the ball, and the angle.
+function rolled({ eye, step }, count, hand) {
+  const { ball } = eye.pose();
+  let by = I3; // what the hand adds to it
+  for (let i = 0; i < count; i++) {
+    if (hand) eye.transform((t) => spaces.S.slide(t * hand, 1 + i / 50), 'drag');
+    if (hand) by = mul(by, spaces.S.slide(hand, 1 + i / 50));
+    step();
+  }
+  const R = hand ? compose(eye.pose().ball, inv(by), inv(ball)) : mul(eye.pose().ball, inv(ball));
+  const axis = [R[7] - R[5], R[2] - R[6], R[3] - R[1]];
+  return { axis: unit(axis), angle: Math.atan2(Math.hypot(...axis), R[0] + R[4] + R[8] - 1) };
+}
+
+test('Play rolls the ball that a plane lies on, about an axis that stays in place on it', () => {
+  for (const sig of ['o', '22x', '*442', '333', '*632'])
+    for (const { id, place } of surface(sig).paths) {
+      const state = load(`#k=${sig}&chart=riemann&play=1&dir=${id}`);
+      const on = stand(state);
+      on.step(30);
+      const { matrix } = on.eye.pose();
+      const { axis, angle } = rolled(on, 60);
+      const label = `${sig} ${id}`;
+      // A turn goes about its center, which the path has in the middle, by its own angle in a period. All else goes once
+      // round the ball, over the pole of far points.
+      const turns = place || id === 'spin';
+      close(Math.abs(axis[2]), turns ? 1 : 0, label, 1e-6);
+      close(angle, TAU / (place?.order ?? 1) / 6, label, 1e-6);
+      close(on.eye.pose().matrix, matrix, label);
     }
-    return eye.pose();
-  });
-  close([...held.matrix, ...held.course], [...alone.matrix, ...alone.course], '', 1e-9);
-  assert.deepEqual(held.copy, alone.copy);
-  assert.notDeepEqual(held.ball, alone.ball);
+});
+
+test('on a way without a name the middle of the ball goes 100 pixels a second, and up when nobody asked', () => {
+  for (const zoom of [0.7, 1, 6])
+    for (const dir of ['', '&dir=0', '&dir=90', '&dir=225']) {
+      const state = load(`#k=2222&chart=riemann&play=1&rate=2&z=${zoom}${dir}`);
+      const on = stand(state);
+      on.step(30);
+      const { axis, angle } = rolled(on, 30);
+      close(angle * on.eye.view().radius, 100, `${zoom}${dir}`, 1e-6);
+      const way = (Number(dir.slice(5) || 90) * TAU) / 360;
+      close(axis, [Math.sin(way), -Math.cos(way), 0], dir, 1e-6);
+    }
+  // Another chart has its own way again, and the ball its own.
+  let state = load('#k=442&chart=plane&play=1');
+  const { path } = state;
+  state = update(state, { chart: 'riemann' });
+  assert.equal(state.path.bearing, 90);
+  assert.equal(update(state, { nozzle: 0.5 }).path, state.path);
+  assert.equal(update(state, { chart: 'plane' }).path, path);
+});
+
+test('a hand that rolls the ball under Play takes its axis along', () => {
+  for (const dir of ['mirror.0', 'orbit.4.1', '30']) {
+    const [alone, held] = [0, 0.02].map((hand) => {
+      const on = stand(load(`#k=*442&chart=riemann&play=1&dir=${dir}`));
+      on.step(30);
+      return rolled(on, 1, hand);
+    });
+    close([...held.axis, held.angle], [...alone.axis, alone.angle], dir, 1e-3);
+  }
 });
 
 test('the camera knows how fast a ring goes, however many periods close it', () => {
@@ -462,10 +509,12 @@ test('a moving picture has a blur of one step in every chart, and a stop is shar
         radius,
       } = eye.view();
       const back = mul(G.inverse(before.matrix), matrix);
-      const ways = across
+      const spots = across
         .flatMap((u) => across.map((v) => [(u * width - x) / radius, (y - v * height) / radius]))
-        .filter((z) => chart.edge(z) * radius > 2)
-        .map((z) => radius * Math.hypot(...minus(z, chart.fromModel(apply(back, chart.toModel(z))))))
+        .filter((z) => chart.edge(z) * radius > 2);
+      const ways = spots
+        .map((z) => apply(back, chart.toModel(z, eye.view().ball)))
+        .map((p, i) => radius * Math.hypot(...minus(spots[i], chart.fromModel(p, before.ball))))
         .sort((a, b) => a - b);
       const step = ways[Math.floor(0.88 * ways.length)];
       // Some maps repeat the ball, and fromModel knows the first one only.

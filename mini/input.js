@@ -28,10 +28,10 @@ export function input(canvas, state, eye, { reset, aim }) {
     return (t) => mul(back, G.turn(G.mix(from, to, t)));
   }
 
-  // What goes far enough without a finger aims Play. The view goes against the picture.
+  // What goes far enough without a finger aims Play.
   let run; // how far the picture went lately in that way
   function steer(dx, dy) {
-    run = sum(times(Math.exp(-Math.hypot(dx, dy) / 120), run), [-dx, dy]);
+    run = sum(times(Math.exp(-Math.hypot(dx, dy) / 120), run), [dx, -dy]);
     if (Math.hypot(...run) <= 40) return;
     aim(bearingOf(run));
     run = [0, 0];

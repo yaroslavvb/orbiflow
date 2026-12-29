@@ -6,8 +6,8 @@
 import { PERIOD } from '../clock.js';
 import { identity } from '../copies.js';
 import { fold, homeOf } from '../fold.js';
-import { I3, ORIGIN, apply, compose, dot, matDiff, minus, mod, mul, placeOf, sum, times } from '../math.js';
-import { transpose } from '../math.js';
+import { I3, ORIGIN, TAU, apply, compose, dot, matDiff, minus, mod, mul, placeOf } from '../math.js';
+import { sum, times, transpose, unit } from '../math.js';
 
 // How a moment on the path changes a view on this course, beyond the view itself.
 // Rounding stays as small as the change.
@@ -51,6 +51,18 @@ export function lapse({ scene, tc, path }, way) {
   if (forth < 0 || matDiff(matrix, start) > 1e-3) return 1;
   const late = mod(-delay, 1);
   return late < 0.499 ? 1 + late : late;
+}
+
+// Play rolls the ball that a plane lies on, as the full app does, about an axis that stays in place on it. A turn of the
+// plane goes about the point of its center. A line goes round the ball, past the pole of all far points, and comes back.
+// One that was chosen by its name is round in a period. On any other the middle goes 100 pixels a second. Tell the motion
+// for some seconds as the picture has it.
+export function rollOf({ path, dir, chart, scene: { G } }, { course, ball }, radius) {
+  const [, , x, turn, , y] = times(1e3, change(G, path, path.bearing == null ? course : I3));
+  const spins = Math.abs(turn) > 1e-6;
+  const axis = spins ? chart.under([-y / turn, x / turn]) : unit([-y, x, 0]);
+  const speed = spins ? turn : dir && path.id ? TAU / PERIOD : 100 / radius;
+  return (seconds) => compose(transpose(ball), chart.ball.G.rotate(axis, speed * seconds), ball);
 }
 
 // Lead a view on this course a part of the way to where a path is after so many seconds, for t from 0 to 1.
