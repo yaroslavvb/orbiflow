@@ -43,7 +43,7 @@ function play({ hz = 120, seconds = 4, script = () => 4, card, hold = true, look
     const s = m.frame('pattern', t, hz, every), i = pics.length, sent = t + 0.6 + script(i), through = Math.max(free, sent) + card(i);
     free = through; busy = sent;
     pics.push({ s, beat: b, sent, through });
-    if (looks) m.cardGiven(PAINTER, pics.length, sent);
+    if (looks) { m.cardGiven(PAINTER, pics.length, sent); if (m.cardWaits() > 1) timers.push(sent + 2.3); }
     m.ended(s, sent);
   }
   // the screen: at every refresh the last picture that is through. Nobody knows at which moment between two frames it takes
@@ -156,6 +156,70 @@ test('the pace by itself: a lag that is known only between two looks counts for 
   give(142, 4, 'c', 3); assert.deepEqual(p.through('c', 3, at(142) + 8, rule), []);
   // a frame that drew nothing new gives nothing
   give(143, 4, 'c', 3); assert.equal(p.waits(), 0);
+});
+
+test('how often the card was late, for a governor: each time once, however much it cost, and never a script\'s, a stop\'s or WebKit\'s own', () => {
+  // (src/vsync.js, noteLateCard. What the governor makes of it: src/plan-late.js, lateness, and test/late-card.test.js)
+  const said = (what) => play({ seconds: 6, ...what }).m.runStats(), times = (what) => said(what).cardLate;
+  for (const hz of [60, 120]) {
+    for (const ms of [2, 9, 13]) assert.equal(times({ hz, card: () => ms }), 0, `${ms} ms at ${hz} Hz`);
+    for (const ms of [40, 60, 90]) assert.equal(times({ hz, card: (i) => (i % 100 === 60 ? ms : 5) }), 3, `three pictures of ${ms} ms at ${hz} Hz`);
+    for (const ms of [40, 100, 400]) assert.equal(times({ hz, card: () => 5, script: (i) => (i % 100 === 60 ? ms : 4) }), 0, `a script of ${ms} ms at ${hz} Hz`);
+  }
+  // one that is too slow with every picture has a time in every five or six
+  const slow = play({ seconds: 10, card: () => 20 }), { cardLate, cardSeen, frames } = slow.m.runStats();
+  assert.ok(Math.abs(cardLate - slow.pictures / 6) < slow.pictures / 20, `${cardLate} times in ${slow.pictures} pictures`);
+  // (and with nearly every picture it is known how soon it was through, which is what a level needs to know: governor.js, sampleSoft)
+  assert.ok(cardSeen > 0.95 * frames, `${cardSeen} of ${frames}`);
+  slow.m.reset();
+  assert.equal(slow.m.runStats().cardLate, 0);
+  // where the browser says when a picture was shown nobody asks the card, and Chrome says nothing of `cardSeen`
+  assert.equal(times({ card: threes(22, 5), trust: true }), 0);
+  const chrome = said({ card: () => 9, late: false });
+  assert.deepEqual([chrome.cardLate, 'cardSeen' in chrome, chrome.atWork], [0, false, 0]);
+});
+
+test('the pace by itself: what was seen of a card with a picture, and whether a longer lag was the card\'s or only begun late', () => {
+  const p = createCardPace(), rule = { step: 8.33, lostAt: () => 0 };
+  p.given('a', 1, 0, 1000, 1004);
+  assert.equal(p.lagOf(0), 0, 'nobody has looked');
+  p.through('a', 0, 1008.5, rule);
+  assert.equal(p.lagOf(0), 8.5);
+  p.through('a', 1, 1025, rule);
+  assert.deepEqual([p.lagOf(0), p.lagOf(1), p.known()], [8.5, 0, 1]);
+  /** Sixty pictures of 5 ms, and one that is begun or takes `late` ms longer: what is told of it. */
+  const toldOf = ({ begun = 0, takes = 0 }) => {
+    const q = createCardPace(), told = [];
+    for (let s = 0; s < 60; s++) {
+      const place = 1000 + 16.67 * s, odd = s === 50, sent = place + 4 + (odd ? begun : 0), done = sent + 5 + (odd ? takes : 0);
+      q.given('a', s + 1, s, place, sent);
+      for (let at = place + 8.33; at < place + 16.6; at += 2) told.push(...q.through('a', at >= done ? s + 1 : s, at, rule));
+      told.push(...q.through('a', done <= place + 16.67 ? s + 1 : s, place + 16.67, rule));
+    }
+    return told.map((x) => [x.s, x.isCards]);
+  };
+  assert.deepEqual(toldOf({}), []);
+  assert.deepEqual(toldOf({ takes: 8 }), [[50, true]]);
+  assert.deepEqual(toldOf({ begun: 8 }), [[50, false]]);
+});
+
+test('in Chrome the card is late where it was at work with the picture before as a late one was begun', () => {
+  /** `seconds` of pictures 16.7 ms apart, one in `n` a refresh late, and the card at work with the one before at every beginning (`isBusy`) or at none. */
+  const run = (isBusy, n) => {
+    const m = createSyncMonitor({ targetHz: 60, late: false, trust: false });
+    for (let i = 0, t = 1000; i < 300; i++) {
+      t += 16.667 * (i % n === n - 1 ? 2 : 1);
+      m.clock(t); if (i) m.handed(t, 0.6, 0.2);
+      const s = m.frame('pattern', t, 60, 1);
+      if (isBusy) m.cardBehind();
+      m.ended(s, t + 4);
+    }
+    return m.runStats();
+  };
+  const busy = run(true, 10), idle = run(false, 10);
+  assert.ok(busy.cardLate >= 27 && busy.cardLate <= 30 && busy.atWork > 290, JSON.stringify(busy));
+  assert.deepEqual([idle.cardLate, idle.atWork], [0, 0]);
+  assert.deepEqual([run(true, 1000).cardLate, run(true, 1000).lost], [0, 0], 'a card that is at work all the time and in time with each is not late');
 });
 
 // ---- the page's own wiring: a painter with fences and no timer

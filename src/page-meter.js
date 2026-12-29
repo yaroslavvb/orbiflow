@@ -339,6 +339,8 @@ export function createPageMeter(deps) {
       const pending = Number.isSafeInteger(seq) && seq > 0 ? cur.wait : null;
       if (pending && pending.seq !== seq) { pending.seq = seq; pending.counted = false; }
       if (syncMon.noteGpuQueue(now, gm.gpuInFlight, gm.gpuQueueMs, Math.max(16.67, budgetMs), pending)) added = true;
+      // (as the painter began this picture the card was not through with its last one)
+      if (gm.gpuInFlight > 0 && syncSerialT === now) syncMon.cardBehind();
     }
     giveToCard(gm, now);
     if (added) syncChanged();
@@ -353,13 +355,15 @@ export function createPageMeter(deps) {
     if (gm.timerSupported !== false || !gm._lookAtFences || !(gm.gpuFenceSeq > 0) || syncSerialT !== now) return;
     lookAtFences = gm._lookAtFences;
     syncMon.cardGiven(lookAtFences, gm.gpuFenceSeq, performance.now());
+    lookSoon();      // (on a clock of 60 Hz the next frame may come when the card is through with this one, and nobody would have seen it at work)
   }
   function lookAtCard() {
     if (!syncMon.cardWaits()) return;
     const at = performance.now();
     if (syncMon.cardThrough(lookAtFences, lookAtFences(at), at)) syncChanged();
-    if (syncMon.cardWaits() > 1 && !cardTimer) cardTimer = setTimeout(() => { cardTimer = 0; lookAtCard(); }, 2);
+    lookSoon();
   }
+  function lookSoon() { if (syncMon.cardWaits() > 1 && !cardTimer) cardTimer = setTimeout(() => { cardTimer = 0; lookAtCard(); }, 2); }
 
   const pollGapMs = (idle) => (idle ? FIDELITY_IDLE_POLL_MIN_MS : FIDELITY_POLL_MIN_MS);
 
@@ -786,7 +790,8 @@ export function createPageMeter(deps) {
     }
     if (!q || !qualityName(q)) return '';
     const who = q.mode === 'manual' ? 'held there by the address (tier=)' : q.mode === 'locked' && q.tier === 0 ? 'this device draws everything in full' : 'the page lowers the detail by itself while frames come late, and raises it again';
-    return ` Quality: ${qualityName(q)} (level ${q.tier + 1} of ${Math.max(3, q.tier + 1)}; ${who}).`;
+    const softer = q.size < 1 ? ` The graphics card was late, so a picture has ${Math.round(100 * q.size)} % of its width for now.` : '';      // (plan-late.js, SOFTER)
+    return ` Quality: ${qualityName(q)} (level ${q.tier + 1} of ${Math.max(3, q.tier + 1)}; ${who}).${softer}`;
   }
 
   function syncLatencyMeta() {

@@ -39,23 +39,28 @@ const EPS = 1e-3;
  * given(source, seq, s, place, sent, lost)  picture `s` was drawn for the refresh of time `place`, and had gone to the card, as the
  *                   `seq`th of its painter's (`source`), by `sent`; `lost`: what the clock had counted before it, ms
  * through(source, seq, now, { step, lostAt })  by `now` the card was through with that painter's pictures up to the
- *                   `seq`th: the lost time it tells, [{ s, ms, lag, before }]. step: the screen's refresh, ms; lostAt(s): what is
- *                   counted at picture s by now
+ *                   `seq`th: the lost time it tells, [{ s, ms, lag, before, isCards }]. step: the screen's refresh, ms; lostAt(s):
+ *                   what is counted at picture s by now; isCards: the card took that much longer itself, and the picture had not
+ *                   only been begun so late (a stop of the page, or a frame that WebKit began late with the card idle)
  * waits()           0 no picture is waited for; 1 one is; 2 one is, and the looks should come closer than the frames
+ * known()           for how many pictures anybody knows by now how soon the card was through with them
+ * lagOf(s)          how long after its frame the card was still seen at work with picture `s`, the last one or the one before,
+ *                   ms; 0 where nobody looked
  */
 export function createCardPace() {
   const open = [];
-  // (low, high: the lag that the count stands at lies between them)
-  let from = null, lastSeq = 0, lastS = -2, low = 0, high = 0, paid = 0, closer = 0;
+  // (low, high: the lag that the count stands at lies between them; begun: how much of it had gone by before the card was given that picture)
+  let from = null, lastSeq = 0, lastS = -2, low = 0, high = 0, begun = 0, paid = 0, closer = 0, seen = 0, known = 0;
 
-  function reset() { open.length = 0; from = null; lastSeq = 0; lastS = -2; low = high = 0; paid = 0; closer = 0; }
+  function reset() { open.length = 0; from = null; lastSeq = 0; lastS = -2; low = high = begun = 0; paid = 0; closer = 0; seen = 0; }
 
   function given(source, seq, s, place, sent, lost = 0) {
     // (another painter, or the same one after its card had lost everything: nothing is known of what came before)
     if (source !== from || seq < lastSeq) { reset(); from = source; }
     if (!(seq > lastSeq)) return;
     lastSeq = seq;
-    open.push({ s, seq, place, since: Math.max(place, sent), lost });
+    const since = Math.max(place, sent);
+    open.push({ s, seq, place, sent: since, since, lost });
     if (open.length > MOST) open.shift();
   }
 
@@ -63,25 +68,33 @@ export function createCardPace() {
     const told = [];
     if (source !== from) return told;
     while (open.length && open[0].seq <= seq) {
-      const { s, place, since, lost } = open.shift(), least = since - place, most = Math.max(least, now - place);
+      const { s, place, sent, since, lost } = open.shift(), least = since - place, most = Math.max(least, now - place);
       const fine = most - least + high - low <= FINE, grown = fine ? (least + most - low - high) / 2 : least - high;
       if (closer > 0) closer--;
       if (most - least > BLIND) { lastS = -2; continue; }
-      if (s !== lastS + 1) { low = least; high = most; paid = 0; } else if (grown >= MISSED * step) {
+      known++;
+      if (s !== lastS + 1) { low = least; high = most; begun = sent - place; paid = 0; } else if (grown >= MISSED * step) {
         // (what the page itself was late by at this picture, the handover's word, is part of its lag and counted)
         const all = Math.floor(grown / step + 1 - MISSED + EPS) * step - Math.max(0, lostAt(s) - lost), had = Math.min(paid, Math.max(0, all));
         paid -= had;
-        if (all - had > EPS) told.push({ s, ms: all - had, lag: most, before: high });
-        low = least; high = most;
+        if (all - had > EPS) told.push({ s, ms: all - had, lag: most, before: high, isCards: grown - (sent - place - begun) >= MISSED * step });
+        low = least; high = most; begun = sent - place;
       } else {
         if (!fine && most - low >= MISSED * step) closer = CLOSER;
-        if (most < high) { paid += Math.min((low + high - least - most) / 2, lost); low = least; high = most; }
+        if (most < high) { paid += Math.min((low + high - least - most) / 2, lost); low = least; high = most; begun = sent - place; }
       }
-      lastS = s;
+      lastS = s; seen = since > sent ? least : 0;
     }
     for (const p of open) p.since = Math.max(p.since, now);
     return told;
   }
 
-  return { given, through, reset, waits: () => (open.length ? (closer > 0 ? 2 : 1) : 0) };
+  // (a card that takes as long with each picture is looked at closely for half a second, and then its lag is known: it stands until
+  // a picture is through sooner. On a clock of 60 Hz nobody looks between two frames otherwise)
+  function lagOf(s) {
+    for (const p of open) if (p.s === s) return p.since > p.sent ? p.since - p.place : 0;
+    return s === lastS ? Math.max(seen, low) : 0;
+  }
+
+  return { given, through, reset, lagOf, waits: () => (open.length ? (closer > 0 ? 2 : 1) : 0), known: () => known };
 }

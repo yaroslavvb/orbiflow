@@ -5,7 +5,8 @@
 // account's (skip-account.js, where it says what a skip is): what the line at the top shows and the telemetry reports.
 // The RUNS are the count there was until Sat 12 Dec 2026: late frames within four frames of each other made one. They
 // are still what the governor moves between the levels of a card's class by (governor.js). Whether a card is behind even
-// at the last of them it judges by the pictures lost (runStats, plan-late.js).
+// at the last of them it judges by the pictures lost, and whether a picture is to have fewer pixels by the times that the
+// card was late with one (runStats, plan-late.js).
 
 import { createSkipAccount, wholeRate, normalizeCause } from './skip-account.js';
 import { SIXTIETH, PRIMARY_CAUSES, emptyCauseCounts } from './meter-words.js';
@@ -206,7 +207,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   const rafLag = new Float32Array(ring).fill(-1);
   const drawTimes = new Array(ring);
   const linked = new Uint8Array(ring), judged = new Uint8Array(ring), heavy = new Uint8Array(ring), pos = new Uint8Array(ring);
-  const onsetSeen = new Uint8Array(ring), begunLateSeen = new Uint8Array(ring), hitchSeen = new Uint8Array(ring);
+  const onsetSeen = new Uint8Array(ring), begunLateSeen = new Uint8Array(ring), hitchSeen = new Uint8Array(ring), atWork = new Uint8Array(ring);
   const usualWork = lastTimes(90), latencies = lastTimes(64), answers = lastTimes(64);
   const active = new Set();
   const byBeginning = typeof late === 'boolean' ? late : begunLate();
@@ -220,6 +221,9 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   let onsetSkips = 0, onsetWorstMs = 0, webkitBegunLate = 0, freezeStalls = 0, freezeMaxMs = 0;
   let onsetPictures = 0, freezePictures = 0, toldTo = 0;      // (what is in no count of skips, summed: the pictures' times lost among a motion's first, and in stops of over a second)
   let inTime = 0, gpuShown = 0, resetSerial = -1;
+  // (how often the card was late, noteLateCard, and the picture that it was late with last; and how many pictures were begun while it
+  // was at work with the one before: cardBehind)
+  let cardLate = 0, cardLateAt = -Infinity, atWorkN = 0;
   let causeCounts = emptyCauseCounts();
   let genHasHandover = false, genHandoverMaxMs = 0, genHasWork = false, genWorkMaxMs = 0;
   let totalDraws = 0, lastStream = '';
@@ -501,7 +505,41 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   function lose(kind, s, ms, info = null, timed = true, force = false) {
     if (!(ms > 0) || !has(s) || !linked[s % ring] || pos[s % ring] <= GRACE_FRAMES) return false;
     if (!force && byPage(kind) && trusted()) { if (timed) wait[s % ring] += ms; return false; }      // (the browser's own times are the count)
+    noteLateCard(kind, s, info);
     return book(kind, s, ms, info, timed);
+  }
+  /**
+   * Time was lost at picture `s`: was it the card's doing? It is by its own word; where this picture, or the next one, was begun
+   * while it was still at work with the one before (cardBehind); and in WebKit where the frame waited for it (waitedForCard). It is
+   * not where the page's script had just left it no time. What comes within four pictures is one time, however much was lost in it:
+   * a stop of 0.4 s counts for no more than a picture that was one refresh late.
+   */
+  function noteLateCard(kind, s, info) {
+    if (!(s - cardLateAt > MERGE_FRAMES)) return;
+    const byItself = kind === 'gpu' && info?.isCards !== false;
+    const waited = byBeginning ? kind === 'late' && info?.fromClock && waitedForCard(s) : atWork[s % ring] || (has(s + 1) && atWork[(s + 1) % ring]);
+    if (!byItself && !waited) return;
+    for (let k = s; k > s - 3; k--) if (has(k) && work[k % ring] > THROUGH_MS) return;
+    cardLate++; cardLateAt = s;
+  }
+  /**
+   * In WebKit a frame begins when the card is through. So it was the card that held picture `s` up if it was at work with the one
+   * before until about then, and for a refresh at the least. Where it had long been idle, WebKit was late by itself (rhythm.js: one
+   * frame in twenty of a scroll on his iPad), or the page was held.
+   */
+  function waitedForCard(s) {
+    const step = acc.step();
+    return card.lagOf(s - 1) >= Math.max(0.9 * step, tRaf[s % ring] - place[(s - 1) % ring] - 0.75 * step);
+  }
+  /**
+   * The picture drawn last was begun while the card was still at work with the one before it, a painter's fence says
+   * (page-meter.js). Not in WebKit, which begins a frame when the card is through (card-pace.js has it there). It is no fault by
+   * itself: a card may take all of a picture's time and be in time with each.
+   */
+  function cardBehind() {
+    if (byBeginning || serial < 0 || !inStreak || atWork[serial % ring]) return;
+    atWork[serial % ring] = 1; atWorkN++;
+    if (linked[serial % ring] && pos[serial % ring] > GRACE_FRAMES && acc.lostAt(serial) > 0) noteLateCard('late', serial, null);
   }
   function book(kind, s, ms, info, timed) {
     const was = acc.places(), begun = timed ? acc.take(s, ms) : acc.told(s, ms, kind === 'gpu' || byPage(kind)), more = acc.places() - was;
@@ -691,7 +729,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     presentation.draw(serial, eligible, floorMs > 0 && dt < 0.75 * floorMs);
     drawTimes[i] = null;
     tRaf[i] = t; tPres[i] = 0; work[i] = 0; beat[i] = T; linked[i] = follows ? 1 : 0; judged[i] = 0; heavy[i] = 0; handMs[i] = -1;
-    onsetSeen[i] = 0; begunLateSeen[i] = 0; hitchSeen[i] = 0;
+    onsetSeen[i] = 0; begunLateSeen[i] = 0; hitchSeen[i] = 0; atWork[i] = 0;
     due[i] = follows ? still + Math.max(floorMs, Math.min(d * T, t - seen)) : 0;
     stillAt[i] = stillBeat > lastT ? stillBeat : 0; handOver[i] = 0;
     notes.delete(serial - ring);
@@ -934,7 +972,8 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
 
   // How soon the card is through with each picture, where a painter has fences and nothing better (card-pace.js). In WebKit
   // alone: it was tried there, and Chrome holds its own frames back for a card that is behind, so its clock tells. It is
-  // the account's alone too, and no run of late frames; an Apple card's levels go by those alone (plan-late.js, pastClass).
+  // the account's alone too, and no run of late frames; an Apple card's levels go by those alone, and the size of its
+  // picture by how often it was late (noteLateCard; plan-late.js, lateness).
   /** The picture drawn last has gone to the card as the `seq`th of the painter `source`. */
   function cardGiven(source, seq, now) {
     if (!byBeginning || serial < 0 || !inStreak || trusted()) card.reset();
@@ -943,8 +982,8 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   /** By `now` the card was through with that painter's pictures up to the `seq`th. True where time was lost by it. */
   function cardThrough(source, seq, now) {
     let lost = false;
-    for (const { s, ms, lag, before } of card.through(source, seq, now, { step: acc.step(), lostAt: acc.lostAt })) {
-      if (lose('gpu', s, ms, { why: `the GPU was through with it ${lag.toFixed(0)} ms after its frame, and with the one before ${before.toFixed(0)} ms after` })) lost = true;
+    for (const { s, ms, lag, before, isCards } of card.through(source, seq, now, { step: acc.step(), lostAt: acc.lostAt })) {
+      if (lose('gpu', s, ms, { isCards, why: `the GPU was through with it ${lag.toFixed(0)} ms after its frame, and with the one before ${before.toFixed(0)} ms after` })) lost = true;
     }
     return lost;
   }
@@ -1188,7 +1227,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     events = []; beside = []; besideN = 0; slowFrames = []; notes.clear(); heavy.fill(0);
     onsetSeen.fill(0); begunLateSeen.fill(0);
     coldStartHitches = 0; coldStartEvents = [];
-    inTime = 0; gpuShown = 0; resetSerial = serial;
+    inTime = 0; gpuShown = 0; resetSerial = serial; cardLate = atWorkN = 0; atWork.fill(0);
     causeCounts = emptyCauseCounts();
     genHasHandover = false; genHandoverMaxMs = 0; genHasWork = false; genWorkMaxMs = 0;
     windowCheckpoints.clear();
@@ -1285,10 +1324,13 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   /**
    * The counts by runs, as they were before the account: what the governor's levels go by. And of the account the pictures lost but for
    * those the page's own script cost: late frames side by side are one run, however many pictures each of them costs (plan-late.js, arrears).
+   * `cardLate`: how often the card itself was late (noteLateCard). `atWork`: how many pictures were begun while it was at work with
+   * the one before (cardBehind; not in WebKit, where nobody can say). `cardSeen`: with how many it is known how soon it was through
+   * (in WebKit alone, card-pace.js).
    */
   const runStats = () => ({
     frames: n, shown, skips: runs, hitches, clockSkips, inTimeSkips: trust ? inTime : 0, gpuShownSkips: trust ? gpuShown : 0,
-    lost: acc.skips() - causeCounts['work-overrun'], by: witness(),
+    lost: acc.skips() - causeCounts['work-overrun'], by: witness(), cardLate, ...(byBeginning ? { cardSeen: card.known() } : { atWork: atWorkN }),
   });
   const cursor = () => ({
     generation, serial, eventSeq, frames: n, skips: acc.skips(), hitches, slow, lostRefreshes, onsetSkips, webkitBegunLate,
@@ -1406,7 +1448,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
 
   return {
     frame, idle, paced, clock, clockHz: clockRate.hz, drawHz, drawSerial, cursor, lastEvent, rest, presented, handed, away,
-    doubtsClock, noteGpuOverrun, noteGpuQueue, cardGiven, cardThrough, cardWaits: card.waits, noteDragFrame, screen, pictureStood, missedSerial, ended, reset, setTrust, setTargetHz, trace, windowMax,
+    doubtsClock, noteGpuOverrun, noteGpuQueue, cardGiven, cardThrough, cardBehind, cardWaits: card.waits, noteDragFrame, screen, pictureStood, missedSerial, ended, reset, setTrust, setTargetHz, trace, windowMax,
     stats, runStats, fpsLine, skips: acc.skips, hitches: () => hitches, lostAt: () => lostAt, frames: () => n, generation: () => generation,
     getPresentation: (startMs = 0) => presentation.read(serial, startMs),
     resetPresentation: () => presentation.reset(serial),
