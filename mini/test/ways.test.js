@@ -6,11 +6,11 @@ import { waysOf } from '../camera/ways.js';
 import { catalog } from '../catalog.js';
 import { PERIOD } from '../clock.js';
 import { fold, homeOf } from '../fold.js';
-import { ORIGIN, apply, mod, mul, placeOf, range, shortest } from '../math.js';
+import { ORIGIN, TAU, apply, mod, mul, placeOf, range, shortest } from '../math.js';
 import { keeps } from '../motions.js';
 import { surface } from '../surface.js';
 import { viewer } from '../viewer.js';
-import { same, screens } from './kit.js';
+import { close, same, screens } from './kit.js';
 
 // How far a frame is from the nearest center of a kind.
 function off(scene, frame, place) {
@@ -66,19 +66,25 @@ test('the dots of ∗642 lead to the twelve ∗6 around one, six of them through
   assert.equal(waysOf(scene, { matrix: four.frame }, four).length, 8);
 });
 
-test('a mirror takes a period from its highest corner to the next of that kind', () => {
+test('a mirror takes a period from its highest corner to the next of that kind, or from the jet of a bare rim', () => {
   let count = 0;
+  let rims = 0;
   for (const sig of catalog) {
     const scene = surface(sig);
     const { G, generators, paths } = scene;
     for (const { id, frame, motion, generator } of paths.filter((p) => /^mirror/.test(p.id))) {
-      const corners = centersIn(scene).filter((p) => keeps(generators[generator], p));
-      const [highest] = corners.sort((a, b) => b.order - a.order);
+      const on = scene.places.filter((p) => (p.order ?? 0) < Infinity && keeps(generators[generator], p));
+      const [highest] = on.sort((a, b) => (b.order ?? 0) - (a.order ?? 0));
       const { from: start, to: end } = scene.walls[generators[generator].wall];
       if (!highest || start?.ideal || end?.ideal) continue;
       const [x, , z] = apply(G.inverse(frame), highest.point);
       const from = Math.sign(x) * G.dist(ORIGIN, [x, 0, z]);
       const lap = 100 * G.dist(ORIGIN, placeOf(motion(PERIOD / 100)));
+      rims += highest.order ? 0 : 1;
+      if (G.curvature > 0 && !highest.order) {
+        close([lap], [TAU], sig); // a ball goes round whole, as Spin turns it
+        continue;
+      }
       // It is one lap ahead or one behind, and there is no other on the way.
       const seen = [1, -1].map((way) =>
         range(21).map((i) => off(scene, mul(frame, G.slide(from + (way * i * lap) / 20)), highest)),
@@ -88,7 +94,7 @@ test('a mirror takes a period from its highest corner to the next of that kind',
       count++;
     }
   }
-  assert.ok(count > 90, count);
+  assert.ok(count > 90 && rims > 10, `${count}, ${rims} of them bare`);
 });
 
 // A viewer without a page, that has stood for a moment.

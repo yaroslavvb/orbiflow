@@ -35650,7 +35650,7 @@ By principle: 0, the class; 2, one Play in both apps; 3, the ball's roll goes th
 - When nobody picked a way each path goes as it did. There the two went the same way already, where they take the same line.
 - `test/mini-full.test.js` hands the ways of the catalog over while they play, 580 with a name and those that nobody picked. None with a name goes against any more, 550 go along the same copy of their line, and 30 along another. It fails on the Mini of before.
 - The price: a link to Mini with a named way in it goes the other way now, like one with an angle.
-- How fast is not matched everywhere: along some mirrors the full app takes twice or half the time, and a triangle's glide goes twice as fast in Mini.
+- How fast: along a mirror that is a whole rim, as on `22∗`, `∗∗` or `∗∗∗`, Mini passed two flowers in a period, where the full app passes one, by his rule of Sun 27 Dec, 20:27 (*"exactly one period"*). It takes a period from the jet of the rim to the next since the release after (`lapOf`, [`mini/surface/paths.js`](mini/surface/paths.js); `mini/test/ways.test.js`). Not matched yet: the glide of a mirror triangle goes twice as fast in Mini, and an angle as fast as the way that nobody picked.
 
 **His to say.** On the plane and in the hyperbolic plane each app still has its own way when nobody picked one. The full app slides along the shortest closed line. Mini goes along a glide, or turns about the highest cone (`DESIGN_PRINCIPLES.md`).
 

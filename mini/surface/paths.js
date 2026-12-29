@@ -6,11 +6,14 @@ import { ORIGIN, TAU, apply, compose, horo, rotation } from '../math.js';
 import { axisFrame, describeIso, keeps } from '../motions.js';
 import { motionName, motionTitle, numbered } from '../names.js';
 
-// A mirror goes from the highest corner on it to the next one of that kind, as the ways of the dial do. The frame
-// stands on it and looks along. Without two such corners go twice the length of its wall, which up a cusp has none.
+// A mirror goes from the highest corner on it to the next one of that kind, as the ways of the dial do. A rim without
+// a corner goes once round, from its jet to the next, and on a ball round the whole of that, as Spin does. The frame
+// stands on it and looks along. Up a cusp there may be no two of a kind. Then go twice the length of the wall, or as
+// far as the cell is wide.
 function lapOf({ G, places, radius, walls }, mirror, frame) {
-  const corners = places.filter((p) => p.order < Infinity && keeps(mirror, p));
-  const highest = corners.toSorted((a, b) => b.order - a.order)[0];
+  const centers = places.filter((p) => (p.order ?? 0) < Infinity && keeps(mirror, p));
+  const highest = centers.toSorted((a, b) => (b.order ?? 0) - (a.order ?? 0))[0];
+  if (G.curvature > 0 && !highest?.order) return TAU;
   const seen = (highest?.copies() ?? []).map((p) => apply(G.inverse(frame), p));
   const on = seen.filter(([, y, z]) => Math.abs(y) < 1e-5 * Math.max(1, z));
   const at = on.map((p) => Math.sign(p[0]) * G.dist(ORIGIN, p));
