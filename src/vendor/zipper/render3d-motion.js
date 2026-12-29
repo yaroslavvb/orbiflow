@@ -114,13 +114,13 @@ export function createCameraMotion(pane, { schedule, invalidate, settleLabels })
     rotateBy(o[0] * step, o[1] * step, o[2] * step);
     o[0] *= k; o[1] *= k; o[2] *= k;
   }
-  /** It is so near now, in logarithm. What two taps have shifted goes back as it is made smaller. */
+  /** It is so near now, in logarithm. What two taps have shifted goes along in proportion: the zoom is about that place as well, in and out. */
   function zoomIs(zl) {
     const was = Math.exp(cam.zl), now = Math.exp(zl);
-    if (now < was && (cam.lean[0] || cam.lean[1])) { const k = Math.max(0, now - cam.upright) / Math.max(1e-9, was - cam.upright); cam.lean = cam.lean.map((v) => v * k); }
+    if (now !== was && (cam.lean[0] || cam.lean[1])) { const k = Math.max(0, now - cam.upright) / Math.max(1e-9, was - cam.upright); cam.lean = cam.lean.map((v) => v * k); }
     cam.zl = zl;
   }
-  /** Two taps on the place (x, y) of the window: nearer, and that place of the picture stays there. Beside the picture it comes nearer about its middle. */
+  /** Two taps on the place (x, y) of the window: nearer, and that place of the picture stays there. Out of the round frame that it is fitted into it comes nearer about its middle. */
   function comeNearer(x, y) {
     const { left, top } = canvas.getBoundingClientRect();
     if (!near.isOn()) near = createApproach(pane.still);
@@ -132,10 +132,12 @@ export function createCameraMotion(pane, { schedule, invalidate, settleLabels })
     pane.lastAdvance = performance.now();
     invalidate();
   }
+  /** What stands at (x, y) of the pane: of the surface, and where there is none, between its pieces, the place in the plane of the middle. null: neither. */
   function placeOn(x, y) {
     updateMatrices();
     const { rot, proj, dist } = M, a = ((2 * x) / Math.max(1, pane.cssW) - 1 + proj[8]) / proj[0], b = (1 - (2 * y) / Math.max(1, pane.cssH) + proj[9]) / proj[5];
-    const eye = [0, 1, 2].map((i) => cam.center[i] + dist * rot[6 + i]), way = [0, 1, 2].map((i) => a * rot[i] + b * rot[3 + i] - rot[6 + i]), far = meetsFirst(eye, way, { at: surf.pos, stride: 3, corners: surf.tri, n: 3 * surf.m });
+    const eye = [0, 1, 2].map((i) => cam.center[i] + dist * rot[6 + i]), way = [0, 1, 2].map((i) => a * rot[i] + b * rot[3 + i] - rot[6 + i]);
+    const seen = meetsFirst(eye, way, { at: surf.pos, stride: 3, corners: surf.tri, n: 3 * surf.m }), far = seen < Infinity ? seen : Math.hypot(a, b) * dist < cam.radius ? dist : Infinity;
     return far < Infinity ? { p: way.map((v, i) => eye[i] + far * v), x, y } : null;
   }
   function holdSpot() {

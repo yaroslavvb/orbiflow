@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 import { createStage3 } from '../src/gl3.js';
 import { createFigureMesh } from '../src/gl3-figure.js';
-import { meetsFirst } from '../src/gl3-pick.js';
+import { meetsFirst, rayAt } from '../src/gl3-pick.js';
 import { build } from '../src/figure-layout.js';
 import { pose } from '../src/figure.js';
 import { setFramesAhead } from '../src/ahead.js';
@@ -18,6 +18,7 @@ import { installHand } from '../src/vendor/zipper/render3d-hand.js';
 import { createCameraMotion, restingCamera } from '../src/vendor/zipper/render3d-motion.js';
 import { createTurning } from '../src/vendor/zipper/turning.js';
 import { createMotionPacer } from '../src/vendor/motion/motion-60hz.js';
+import { eyeAt } from './_eye.js';
 import { fakeClock } from './_clock.js';
 import { swapGlobals } from './_dom.js';
 import { createProxyMockGl } from './_gl-mock.js';
@@ -68,6 +69,16 @@ test('the first place that a line of sight meets: a ball where it comes in, a sh
   assert.equal(meetsFirst([0, 0, 5], [0, 0, 2], ball([0, 0, 0], 1)), Infinity, 'it is behind the eye'); assert.equal(meetsFirst([0, 0, 5], [0, 0, 2], mesh), Infinity);
   assert.ok(Math.abs(meetsFirst([0, 0, 5], [0, 0, -2], { ...mesh, balls: [{ c: [0, 0, 2], R: 0.5 }] }) - 1.25) < 1e-12, 'the nearer of the two'); assert.ok(Math.abs(meetsFirst([0.01, 0, 5], [0, 0, -2], { ...mesh, balls: [{ c: [0, 0, -2], R: 0.5 }] }) - 2) < 0.01);
   assert.equal(meetsFirst([0, 0, 5], [0, 0, -1], none), Infinity);
+});
+
+// (what a tap means is looked for along that line: gl3-pick.js, page-body.js. Beside the panel of a wide window, and after a zoom about a place of it, the figure does not stand in the middle of its pane)
+test('the line of sight through a place of the pane goes through what is seen there, wherever the figure stands in it', () => {
+  const r = rng(3);
+  for (const by of [[0, 0], [-0.25, 0], [0.5, -0.4], [1.3, 0.8]]) for (let k = 0; k < 20; k++) {
+    const cam = eyeAt(0.7 * r(), by, 9, r()), p = [0, 1, 2].map(() => 2 * r() - 1), { VP } = cam, w = VP[3] * p[0] + VP[7] * p[1] + VP[11] * p[2] + VP[15], [x, y] = [0, 1].map((i) => (VP[i] * p[0] + VP[4 + i] * p[1] + VP[8 + i] * p[2] + VP[12 + i]) / w);
+    const way = rayAt(300 * (1 + x), 300 * (1 - y), cam, 600, 600, 0.5), to = p.map((v, i) => v - cam.eye[i]), far = Math.hypot(...to), off = Math.hypot(...to.map((v, i) => v / far - way[i]));
+    assert.ok(off < 1e-5, `with its middle at ${by}: ${((off * 180) / Math.PI).toFixed(3)} degrees beside it`);
+  }
 });
 
 const DECO = { color: () => [0.9, 0.6, 0], name: () => '', order: () => 0, port: () => null, twisting: null, selected: new Set(), loop: null, cutNo: () => '', cutSide: () => -1, guest: false };
@@ -132,11 +143,16 @@ test('two taps on the closed figure make it twice as large, in a third of a seco
   assert.deepEqual(said.slice(0, 20), []);
 });
 
-test('beside the figure nothing is held, and it comes nearer about its middle', () => {
+test('in a hole of it, and close by its rim, the place in the plane of its middle stays there; far beside it nothing is held, and it comes nearer about its middle', () => {
+  const R = 0.47 * 600; let holes = 0;
   for (const sig of ['ooo', '332', '2222']) for (const type of HANDS) withFigure(sig, {}, (F) => {
-    const { off } = places(F), at = off[0]; assert.ok(off.length > 2, sig); twice(F, at, { type }); rests(F);
+    const { off } = places(F), at = off[0]; assert.ok(off.length > 2 && apart(at, [430, 350]) > R, sig); twice(F, at, { type }); rests(F);
     assert.ok(Math.abs(F.zoom() - 2) < 1e-9 && apart(F.put(), [0, 0]) === 0, `${sig}, ${type}: ${F.zoom()} times, at ${F.put()}`);
+    F.S.resetView(); F.frame(); const near = off.find((p) => apart(p, [430, 350]) < 0.95 * R); if (!near) return; holes++;
+    const { target, q } = F.S.camera(), { r, u } = axesOf(q), k = F.S.camera().radius / R, p = along(along(target, r, k * (near[0] - 430)), u, k * (350 - near[1])), from = F.shows(p); let most = 0;
+    F.wait(600); twice(F, near, { type }); rests(F, () => { most = Math.max(most, apart(F.shows(p), from)); }); assert.ok(Math.abs(F.zoom() - 2) < 1e-9 && most < 0.06 * R && apart(F.put(), [0, 0]) > 0.02, `${sig}, ${type} at ${near.map(Math.round)}: ${F.zoom()} times, the place goes ${most.toFixed(1)} px`);
   });
+  assert.ok(holes >= 6, `${holes} of them`);
 });
 
 test('two and three double taps on one place keep it there, and one that comes in the middle of the way before it goes on from where that is; at another place, that one is held', () => {
@@ -174,6 +190,11 @@ test('made smaller again it comes back to where it stood, by whatever hand, and 
     assert.ok(F.zoom() < 1.0001 && apart(F.put(), own) < 1e-9, `${name}: at ${F.zoom()} times it stands at ${F.put()}, for ${own}`); assert.ok(last > 0);
   });
   withFigure('332', {}, (F) => { const { S } = F; twice(F, places(F).on[1]); rests(F); S.resetView(); F.frame(); assert.deepEqual([S.view.zoom, S.view.x, S.view.y, S.aside()], [1, 0, 0, null]); });
+  // (a zoom that a wheel makes after them is about that place too, but for the perspective: it goes a third as far as it would about the middle. And in and out again it is the very view)
+  withFigure('332', {}, (F) => {
+    const at = places(F).on[1], p = F.under(at); twice(F, at); rests(F); const was = [F.zoom(), ...F.put()]; for (const way of [-1, 1]) { for (let i = 0; i < 12; i++) { F.say('wheel', 0, [400, 300], { deltaX: 0, deltaY: 3 * way, deltaMode: 0, ctrlKey: true }); F.frame(); } rests(F); const far = apart(at, [430 + 282 * was[1], 350 + 282 * was[2]]) * (F.zoom() / 2 - 1); if (way < 0) assert.ok(F.zoom() > 2.3 && apart(F.shows(p), at) < 0.4 * far, `${F.zoom()} times: the place is ${apart(F.shows(p), at).toFixed(1)} px from the finger's, for ${far.toFixed(1)}`); }
+    assert.ok([F.zoom(), ...F.put()].every((v, i) => Math.abs(v - was[i]) < 1e-9), `there and back: ${F.zoom()}, ${F.put()}, and it was ${was}`);
+  });
   // (halfway back it stands halfway, and nothing leaps)
   withFigure('332', {}, (F) => { twice(F, places(F).on[1]); rests(F); const far = apart(F.put(), [0, 0]), z = F.zoom(); for (let i = 0; i < 5; i++) { F.say('keydown', 0, [0, 0], { key: '-' }); F.frame(); assert.ok(Math.abs(apart(F.put(), [0, 0]) / far - (F.zoom() - 1) / (z - 1)) < 1e-9, `${F.zoom()} times: ${apart(F.put(), [0, 0]) / far}`); } });
 });

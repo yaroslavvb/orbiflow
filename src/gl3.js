@@ -85,7 +85,7 @@ import { VS_BALL, FS_BALL, VS_PATCH, patchFragment, VS_BEAD, FS_BEAD } from './g
 import { createSkinWear } from './skin-shaders.js';
 import { skinStart } from './skin-print.js';
 import { createScrollWear, noScrolls } from './skin-scrolls.js';
-import { meetsFirst, pickFeature } from './gl3-pick.js';
+import { meetsFirst, pickFeature, rayAt } from './gl3-pick.js';
 
 defineFlag('gl3.fastSliderMesh', true, {
   desc: 'Use coarse 3D surface tessellation while scrubbing sliders and snap back to full mesh at rest',
@@ -213,15 +213,15 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   /** The figure stands there in its pane, and no eye has turned: a hand has put it so, or the patch of Zip it up, which has the same place. */
   S.putAt = (x, y) => { place = [x, y]; told = null; };
   S.place = () => place.slice();
-  // (two taps bring it nearer about the place of it that was tapped, and take its middle aside for that by `lean`, in the same measure. It goes back as the figure is made smaller again, and is gone where that is as large as it was
-  //  before them, `upright`. tapFrom: how near it was as the second tap came;  spot: the place of it that is held, { p, in its own space, x, y, in the pane })
+  // (two taps bring it nearer about the place of it that was tapped, and take its middle aside for that by `lean`, in the same measure. Every other zoom takes that along in proportion, and so goes about that place as well, in and out: it is gone
+  //  where the figure is as large as it was before the taps, `upright`. tapFrom: how near it was as the second tap came;  spot: the place of it that is held, { p, in its own space, x, y, in the pane })
   let lean = [0, 0], upright = 1, tapFrom = 0, spot = null;
   const nearer = createApproach(calmMotion());
   /** A hand makes it larger, or smaller. */
   const zoomTo = (z) => {
     const was = zoom;
     zoom = clampZoom(z);
-    if (zoom < was && (lean[0] || lean[1])) { const k = Math.max(0, zoom - upright) / Math.max(1e-9, was - upright); lean = lean.map((v) => v * k); told = null; }
+    if (zoom !== was && (lean[0] || lean[1])) { const k = Math.max(0, zoom - upright) / Math.max(1e-9, was - upright); lean = lean.map((v) => v * k); told = null; }
   };
   // (veiled: Unfold's sheet stands over the figure, which is not seen. The eye goes on as a hand and its run move it,
   // and nothing of the figure is drawn: S.veil, and the frame function below)
@@ -794,13 +794,15 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     told = null;
   }
   /**
-   * The place of the figure at (x, y) of the pane, in its own space: of its mesh, where that is what is seen. A figure that opens is bent on the card alone, and one under a sheet of paper is not seen: there it is the place in the plane of the
-   * middle. null: beside the figure, and it comes nearer about its middle.
+   * The place of the figure at (x, y) of the pane, in its own space: of its mesh, where that is what is seen. In a hole of it and close by its rim there is nothing, a figure that opens is bent on the card alone, and one under a sheet of paper is
+   * not seen: there it is the place in the plane of the middle. null: out of the round frame that it is fitted into, and it comes nearer about its middle, as about a place far beside it a few taps would take it out of the pane.
    */
   function placeOn(x, y) {
-    const { P, r, u, e, eye, dist } = cam, a = ((2 * x) / rectW - 1 + P[8]) / P[0], b = (1 - (2 * y) / rectH + P[9]) / P[5], way = [0, 1, 2].map((i) => a * r[i] + b * u[i] - e[i]);
-    const far = !veiled && !(printed() && torusUnfold.t < 1) ? meetsFirst(eye, way, { at: fig.pverts, stride: STRIDE / 4, corners: fig.pidx, n: fig.piSolid, balls: cachedBallDraws }) : Math.hypot(a, b) * dist < radius ? dist : Infinity;
-    return far < Infinity ? way.map((v, i) => eye[i] + far * v) : null;
+    const { eye, f, tg, dist } = cam, way = rayAt(x, y, cam, rectW, rectH, FOV), at = (far) => way.map((v, i) => eye[i] + far * v);
+    const seen = veiled || (printed() && torusUnfold.t < 1) ? Infinity : meetsFirst(eye, way, { at: fig.pverts, stride: STRIDE / 4, corners: fig.pidx, n: fig.piSolid, balls: cachedBallDraws });
+    if (seen < Infinity) return at(seen);
+    const flat = at(dist / way.reduce((s, v, i) => s + v * f[i], 0));
+    return Math.hypot(...flat.map((v, i) => v - tg[i])) < radius ? flat : null;
   }
 
   let meshBuiltCoarse = false, meshSnapTimer = 0, lastPoseChangeAt = 0;

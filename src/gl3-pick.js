@@ -3,11 +3,14 @@
 import { add3 as add, scale3 as scale, dot3 as dot, cross3 as cross, norm3 as norm } from './gl-math.js';
 import { conesOf, funnelSpots } from './rim.js';
 
-/** The way from the eye through the place x, y (css px) of a picture rectW by rectH, `fov` its angle up and down. */
+/**
+ * The way from the eye through the place x, y (css px) of a picture rectW by rectH, by the projection that this was drawn with, for that has where the figure stands in its pane: beside the panel, aside by a hand or by two taps. (Until Mon 28 Dec
+ * 2026 it asked the eye for a shift that no eye has, and went through a place so far beside.) `fov`: the angle up and down of an eye that comes without one.
+ */
 export function rayAt(x, y, cam, rectW, rectH, fov) {
-  const shift = cam.shiftX || 0, aspect = rectW / Math.max(1, rectH);
-  const nx = (x / Math.max(1, rectW)) * 2 - 1 - shift, ny = 1 - (y / Math.max(1, rectH)) * 2, tanH = Math.tan(fov / 2);
-  return norm(add(add(cam.f, scale(cam.r, nx * tanH * aspect)), scale(cam.u, ny * tanH)));
+  const nx = (x / Math.max(1, rectW)) * 2 - 1, ny = 1 - (y / Math.max(1, rectH)) * 2, tanH = Math.tan(fov / 2), { P } = cam;
+  const [a, b] = P ? [(nx + P[8]) / P[0], (ny + P[9]) / P[5]] : [(nx * tanH * rectW) / Math.max(1, rectH), ny * tanH];
+  return norm(add(add(cam.f, scale(cam.r, a)), scale(cam.u, b)));
 }
 
 /** So far beside a triangle, in parts of its side, a line of sight meets it yet: one that goes along the seam of two met neither, and what stood behind them was taken for what is seen. */
