@@ -35,6 +35,8 @@ async function fakeScreenHelper() {
     pages: () => clients.size,
     /** A refresh `agoMs` back at which the display did not show the frame that was due. */
     skip: (how = 'held', { agoMs = 45, n = 1, seen = of, display = D.id } = {}) => send({ t: 'skip', how, display, atMs: clock() - agoMs, n, seen, of }),
+    /** How much of a core this Mac's own compositor had since the last such word. */
+    mac: (compositor) => send({ t: 'mac', compositor }),
     judging: (k) => { of = k; },
     close: () => new Promise((done) => { clearInterval(beat); for (const res of clients) res.destroy(); clients.clear(); srv.close(() => done()); if (srv.closeAllConnections) srv.closeAllConnections(); }),
   };
@@ -281,6 +283,26 @@ section('sync mark', async () => {
     await X.waitForTimeout(1900);
     const x7 = await read();
     ok(x7.skips > x6.skips || (x7.mark.dot === 'warn' && x7.mark.skipTone !== 'screen'), 'the blue goes to amber with the rest once the skip is a second and a half old', `(${x7.mark.dot}, ${x7.mark.skipTone})`);
+    // His note of Tue 29 Dec 2026, 13:14, "there are some hitches, and it's recorded in the telemetry": the page was in time, and that Mac's own
+    // compositor had 85 % of a core. The helper tells of it, the note says behind the screen's own that the Mac was busy, and the visit keeps it.
+    const lostUnder = async (share) => {
+      for (let i = 0; ; i++) {
+        await X.evaluate(() => { window.orbiflow.skipLog.flush('manual'); window.orbiflow.sync.reset(); });
+        await X.waitForTimeout(700);
+        for (let k = 0; k < 8; k++) { fake.skip('held'); await X.waitForTimeout(130); }      // (one that falls beside a late picture of the page's own is the page's: on a busy machine most of them do)
+        await X.waitForTimeout(200);
+        fake.mac(share);
+        await X.waitForTimeout(150);
+        const r = { ...(await read()), load: await X.evaluate(() => window.orbiflow.skipLog.flush('manual')?.diagnostics.loadContext) };
+        r.said = /the screen's own: [^.]*\./.exec(r.title)?.[0] || '';
+        if (r.screenSkips > 0 || i === 5) return r;
+      }
+    };
+    const eased = await lostUnder(0.31), busy = await lostUnder(0.86), judge = eased.screenSkips > 0 && busy.screenSkips > 0 ? ok : okT;
+    judge(busy.screen.compositor === 0.86 && busy.said.endsWith('left it out, while this Mac was busy (its compositor had 86 % of a core).') && busy.load?.compositor === 0.86 && busy.load.compositorMax === 0.86,
+      'where this Mac\'s own compositor is busy the note says so behind the screen\'s own skips, and the visit\'s report has its share of a core', `("${busy.said}"; ${busy.load?.compositor})`);
+    judge(eased.said.endsWith('left it out.') && !/busy/.test(eased.title) && eased.load?.compositor === 0.31, 'of a Mac at ease it says nothing, and the report has that too', `("${eased.said}"; ${eased.load?.compositor})`);
+    ok(shortLine.test(eased.mark.face) && shortLine.test(busy.mark.face), 'and the line itself has no word of it', `("${eased.mark.face}", "${busy.mark.face}")`);
     fake.judging(0);
     await X.waitForFunction(() => window.orbiflow.sync.get().screen.state === 'blind', null, { timeout: 5000 }).catch(() => {});
     const x8 = await read();

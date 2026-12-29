@@ -1,9 +1,11 @@
 // screen.js — Loopback SSE link to native display-present monitor (tools/frame-truth/present-live.mjs).
-// Receives hello/displays, beat (for min-offset clock sync), and skip events ('held' | 'lost') on http://127.0.0.1:8949/events.
+// Receives hello/displays, beat (for min-offset clock sync), and skip events ('held' | 'lost') on http://127.0.0.1:8949/events,
+// and mac: how much of a core that Mac's own compositor has, which tells whose a skip of the screen's is.
 
 export const SCREEN_URL = 'http://127.0.0.1:8949';
 const RETRY_MS = [2000, 4000, 8000, 16000, 30000];        // (a helper that is not there is asked again, less and less often)
 const BEAT_MS = 2000;                                     // (no beat for this long: the helper's counters are not judging)
+const MAC_MS = 5000;                                      // (how busy the Mac is comes every two seconds: a word older than this is of another time)
 
 const LOOPBACK = 'http://127.0.0.1:';                     // (this computer, and the only address the page ever makes)
 /**
@@ -59,17 +61,21 @@ export function patchOf(box, win = typeof window === 'undefined' ? null : window
   return { x: Math.round(x - w / 2), y: Math.round(y - h / 2), w, h };
 }
 
+/** A share of a core, 1 for a whole one. (More than ten is no reading.) */
+const isShare = (x) => Number.isFinite(x) && x >= 0 && x <= 10;
+
 const middleOfWindow = () => (typeof window === 'undefined' ? [0, 0] : [window.screenX + window.outerWidth / 2, window.screenY + window.outerHeight / 2]);
 
 /**
  * The link to the helper. `patch()` says where the page's own picture is, and how many refreshes each has ({ x, y, w, h, every }, or null):
  * a helper that may look at it tells of that picture (`picture`), and one that may not, of its own squares. onHeld(t, n, how, displayHz, picture) is called for each refresh at which the page's display did not show the
  * frame that was due (t on the page's clock; how: 'held' or 'lost') and answers whether the page counted it;
- * onChange() when the state changes. Nothing happens until set(true).
+ * onChange() when the state changes; onMac(share) at each word of how much of a core the Mac's own compositor had since the one before.
+ * Nothing happens until set(true).
  */
-export function createScreenLink({ onHeld = () => false, onChange = () => {}, now = () => performance.now(), where = middleOfWindow, patch = () => null, Source = typeof EventSource === 'function' ? EventSource : null, timers = globalThis, log = 40 } = {}) {
+export function createScreenLink({ onHeld = () => false, onChange = () => {}, onMac = () => {}, now = () => performance.now(), where = middleOfWindow, patch = () => null, Source = typeof EventSource === 'function' ? EventSource : null, timers = globalThis, log = 40 } = {}) {
   let url = SCREEN_URL, asked = false, paused = false, es = null, open = false, everOpen = false, tries = 0, retry = 0, watch = 0;
-  let displays = [], mine = null, of = 0, picture = false, flow = true, lookedAt = '', beatAt = -1e9, said = 'off';
+  let displays = [], mine = null, of = 0, picture = false, flow = true, lookedAt = '', beatAt = -1e9, said = 'off', compositor = null, macAt = -1e9;
   const clock = createClockMap(), beats = new Map();
   let announced = null;
   let tally = { told: 0, counted: 0, atRest: 0, alone: 0, elsewhere: 0 }, events = [];
@@ -119,6 +125,10 @@ export function createScreenLink({ onHeld = () => false, onChange = () => {}, no
       else { counted = !!onHeld(at, n, how, mine.hz || 0, m.by === 'picture'); if (counted) tally.counted++; else tally.atRest++; }
       events.push({ at, n, how, seen: m.seen, of: m.of, counted, heardAt: t });
       if (events.length > log) events.shift();
+    } else if (m.t === 'mac' && isShare(m.compositor)) {
+      compositor = m.compositor; macAt = t;
+      for (const e of events) if (e.compositor === undefined && t - e.heardAt < MAC_MS) e.compositor = compositor;      // (what was lost since the last word was lost under this)
+      onMac(compositor);
     }
     changed();
   }
@@ -126,6 +136,15 @@ export function createScreenLink({ onHeld = () => false, onChange = () => {}, no
     if (es) { es.onopen = es.onmessage = es.onerror = null; try { es.close(); } catch { /* gone */ } es = null; }
     open = false;
     displays = []; mine = null; of = 0; picture = false; beats.clear(); clock.reset();
+  }
+  /**
+   * What the helper has told of the Mac itself, and nothing where it has told nothing: the share of a core that its compositor has now, and
+   * the one that it had while it left out what the page has counted, on the average. (null: not known.)
+   */
+  function ofMac() {
+    if (compositor === null) return {};
+    const lost = events.filter((e) => e.counted && e.compositor !== undefined);
+    return { compositor: now() - macAt < MAC_MS ? compositor : null, compositorAtLoss: lost.length ? lost.reduce((sum, e) => sum + e.compositor, 0) / lost.length : null };
   }
   const patchWords = () => { const p = patch(); return p ? `?${new URLSearchParams(p)}` : ''; };
   function connect() {
@@ -183,7 +202,7 @@ export function createScreenLink({ onHeld = () => false, onChange = () => {}, no
         // what fell while the page was at rest, and what one counter alone saw (not handed on); and what it told of
         // other displays
         told: tally.told, counted: tally.counted, atRest: tally.atRest, alone: tally.alone, elsewhere: tally.elsewhere,
-        clockOffsetMs: clock.offset, events: events.map((e) => ({ ...e })),
+        clockOffsetMs: clock.offset, events: events.map((e) => ({ ...e })), ...ofMac(),
       };
     },
   };

@@ -16,6 +16,7 @@ import { begunLate, createRhythm } from './rhythm.js';
 import { RESCUE_INPUT_TYPES } from './ahead.js';
 import { createCardPace } from './card-pace.js';
 import { pictureEvery } from './vendor/motion/motion-60hz.js';
+import { COMPOSITOR_BUSY, percentOf } from '../collector/src/load-context.js';
 
 const BREAK_MS = 1000;
 const FREEZE_MAX_MS = 10000;
@@ -1492,6 +1493,9 @@ function screenSentence(sc) {
   return 'A frame that was handed over in time and still not shown cannot be seen from a page (on a Mac a helper can count those: sync=screen).';
 }
 
+/** Behind "the screen's own": that the Mac itself was busy as it left them out, where a helper told of that (screen.js, ofMac). */
+const underBusyMac = (sc) => (sc?.compositorAtLoss >= COMPOSITOR_BUSY ? `, while this Mac was busy (its compositor had ${percentOf(sc.compositorAtLoss)} % of a core)` : '');
+
 // Browser presentation and an active display helper supply evidence beyond
 // handover. A requested, disconnected or covered helper supplies none.
 // Trust starts with a grace period to let a browser respond. Only an
@@ -1523,7 +1527,7 @@ export function syncTitle(st, { ahead = true } = {}) {
     const last = st.events[st.events.length - 1];
     const how = last ? `${last.kinds.map((k) => kind[k] || k).join(', ')}${last.cause ? `; ${last.cause}` : ''}` : '';
     out.push(`Sync: ${plural(st.skips, 'skip')} in ${plural(st.frames, 'frame')} at ${rate}${how ? ` (the last: ${how})` : ''}.`);
-    if (st.screenSkips > 0) out.push(`${st.screenSkips === st.skips ? (st.skips === 1 ? 'It is' : 'All are') : `${st.screenSkips} of them ${st.screenSkips === 1 ? 'is' : 'are'}`} the screen's own: the page's picture was handed over in time, and the display kept its old one or left it out.`);
+    if (st.screenSkips > 0) out.push(`${st.screenSkips === st.skips ? (st.skips === 1 ? 'It is' : 'All are') : `${st.screenSkips} of them ${st.screenSkips === 1 ? 'is' : 'are'}`} the screen's own: the page's picture was handed over in time, and the display kept its old one or left it out${underBusyMac(st.screen)}.`);
   }
   if (st.slow) {
     const f = st.slowFrames[st.slowFrames.length - 1];
