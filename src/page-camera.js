@@ -35,6 +35,7 @@ import { AIM, aimedStep, funnelDragStep } from './page-views.js';
 import { isFlow } from './print-kinds.js';
 import { straightRim, liesLevel, isSheetChart, asBall } from './chart-kinds.js';
 import { isStripChart, stripOfPx } from './strip-chart.js';
+import { isRingChart } from './ring-chart.js';
 import { isRadialChart, radialIndex, radialLeash, radialParam } from './radial-chart.js';
 import { IN_SIGHT } from './place-hand.js';
 import { tcStandAgain, tcStanding } from './tc-kernel.js';
@@ -276,6 +277,12 @@ export function createPageCamera({ page, ask, parts }) {
     if (sample && Math.abs(went[upright ? 0 : 1] + up) > 1e-6) sample.excluded = true;      // (where it goes no farther, strip-chart.js, handReach, the hand slips on purpose)
     return along === toAlong ? !!(went[0] || went[1]) : moveStep({ S: slideLevel(page.view.m, toAlong - along) }, 0, batch, false, sample);
   }
+  /** A tube's ring (ring-chart.js) goes round by `turn` radians, as a clock's hand, and that is a slide of the surface along its waist: what a hand holds goes round with it, whichever way that hand is off the circle. */
+  function slideRound(turn, batch, sample) {
+    if (!turn) return false;
+    if (sample) sample.round = true;
+    return moveStep({ S: slideLevel(page.view.m, turn / disc.hypGeom().rn) }, 0, batch, false, sample);
+  }
   /** A straight slide is about where the hand took hold (home). One that is a move of its own (anew) takes hold at its own start, and lets go after it; or, 'kept', the hand goes on from what that took hold of. */
   const takeHold = (a, anew) => { if (anew) page.view.home = a.slice(); };
   const letGo = (anew) => { if (anew && anew !== 'kept') page.view.home = ORIGIN.slice(); };
@@ -333,6 +340,7 @@ export function createPageCamera({ page, ask, parts }) {
     if (chartKind() === 'uhp') return slideHalfPlane(from, to, batch, sample, anchor);
     if (chartKind() === 'band') return slideBand(from, to, batch, sample);
     if (isStripChart(chartKind())) return slideStrip(from, to, batch, sample);
+    if (isRingChart(chartKind())) return slideRound(wrapPi(to[0] - from[0]), batch, sample);
     return slideDisc(from, to, batch, anew, sample, anchor);
   }
 
@@ -349,6 +357,7 @@ export function createPageCamera({ page, ask, parts }) {
     }
     if (kind === 'E') { turnFlat(p, a, free, own, rotation); return; }
     if (!(p[2] >= 1)) return;
+    if (isRingChart(chartKind()) && !free) { slideRound(-a, true); return; }
     if (liesLevel(chartKind()) && !free) return;                        // (it lies level, as a frieze does: a hand slides it and turns nothing)
     const S = turnAbout(inPattern(p), a), made = moveStep({ S }, 0, true);
     // (no two fingers keep the line between them still, and with home let go of at each turn, however small, three small rounds of them left the disc turned by 66 degrees. So it stays where it stands in the pane: then

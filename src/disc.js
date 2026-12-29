@@ -56,7 +56,7 @@ import { cornerFrom } from './chart-common.js';
 import { GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 import { straightRim, isOfTubes, liesLevel, roundRim, flatSphereDisc, isSphereDiscChart, asBall } from './chart-kinds.js';
 import { isStripChart, isStripGeom, lineAside } from './strip-chart.js';
-import { isRingChart, setRingRound } from './ring-chart.js';
+import { holeOfRing, isRingChart, ringKeptIn, setRingRound } from './ring-chart.js';
 import { goesByLine } from './radial-chart.js';
 import { deepInPane, deepViewport } from './hyp-deep-zoom.js';
 import { isHalfPlane } from './plan-pattern.js';
@@ -364,8 +364,10 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     // (so much of it above the line, or to its left: the same in a pane of another shape)
     if (isGeodesic()) { const [right, down] = lineAside(W, H, D.zoom, (viewOffX + viewOffY) * base); return [x + right, y + down]; }
     const at = [x + (isStrip() ? 0 : viewOffX * base), y + viewOffY * base];
-    return aside || elsewhere || deepState ? at : keptInSight(at, mostOut(base), [W, H]);
+    return aside || elsewhere || deepState ? at : inSight(at, base);
   };
+  /** A picture's middle that would stand at c, or as near to that as leaves some of it in the pane: of a tube's ring, some of the ring round its hole. */
+  const inSight = (c, base = RpxBase) => { const at = keptInSight(c, mostOut(base), [W, H]); return isRing() ? ringKeptIn(at, holeOfRing() * base * D.zoom, IN_SIGHT, [W, H]) : at; };
   /** How many times larger than the picture the ball is that it is drawn from (euclid-chart.js, FLAT_BALL). */
   const ballSize = () => (D.kind === 'E' && D.euclidChart === 'inverted' ? FLAT_BALL : 1);
   /**
@@ -382,7 +384,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    * nearer to one that is far off that strip's line: strip-chart.js, lineAside)
    */
   const standAt = (c, slides = null) => {
-    const [x, y] = middleAt(), at = isGeodesic() ? null : keptInSight(c, mostOut(RpxBase), [W, H]), lineOf = ([a, b]) => (W < H ? a - x : b - y);
+    const [x, y] = middleAt(), at = isGeodesic() ? null : inSight(c), lineOf = ([a, b]) => (W < H ? a - x : b - y);
     const [right, down] = at ? [at[0] - x, at[1] - y] : lineAside(W, H, D.zoom, lineOf(c), slides && { from: lineOf([cx, cy]), far: slides.far });
     viewOffX = right / RpxBase; viewOffY = down / RpxBase;
     bumpLayout();

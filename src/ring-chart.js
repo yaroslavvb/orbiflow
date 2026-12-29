@@ -21,6 +21,7 @@
 // To a painter it is one more of the views whose places have a rule of their own (radial-chart.js: chart 5, number RING). Pure: no DOM.
 
 import { RADIAL_ID } from './chart-ids.js';
+import { cornerFrom } from './chart-common.js';
 import { RING } from './radial-chart.js';
 
 /** The chart's name, in the page and in its address. The ring of the flat strips has it too: chart-kinds.js. */
@@ -41,8 +42,9 @@ export function setRingRound(len, repeats = RING_REPEATS) {
   return true;
 }
 export const ringRound = () => ({ ...goesRound });
-/** The turn of the picture that a unit of the line makes, radians. */
+/** The turn of the picture that a unit of the line makes, radians; and the hole's radius, the rim's as 1. */
 export const ringTurn = () => (2 * Math.PI) / (goesRound.len * goesRound.repeats);
+export const holeOfRing = () => Math.exp(-Math.PI * ringTurn());
 
 const HALF_PI = Math.PI / 2;
 /** How far off the waist a place of the ring is told at the most, in the plane's unit: there it is a hundred thousandth of the ring's own width from the rim. */
@@ -56,7 +58,7 @@ export function ringGeom(W, H, zoom, fitW = W, panX = 0, panY = 0) {
   const { len, repeats } = goesRound, half = (len * repeats) / 2, rn = ringTurn(), RpxBase = Math.max(10, 0.47 * Math.min(fitW, H)), Rpx = RpxBase * zoom, S = Rpx * rn * Math.exp(-rn * HALF_PI);
   return {
     chart: NAME, chartId: RADIAL_ID, W, H, cx: fitW / 2 + panX, cy: H / 2 + panY, Rpx, RpxBase, upright: false, y0: H, y0Base: H, S, SBase: S / zoom, uhpAngle: 0, cosA: 1, sinA: 0, originScale: S, zoom,
-    rk: RING, ra: 1 / rn, rn, half, len, repeats, hole: Math.exp(-rn * Math.PI),
+    rk: RING, ra: 1 / rn, rn, half, len, repeats, hole: holeOfRing(),
   };
 }
 
@@ -64,6 +66,23 @@ export function ringGeom(W, H, zoom, fitW = W, panX = 0, panY = 0) {
 export const ringRadiusAt = (G, y) => G.Rpx * Math.exp(G.rn * (y - HALF_PI));
 export const waistRadius = (G) => ringRadiusAt(G, 0);
 export const holeRadius = (G) => G.Rpx * G.hole;
+
+/** The place of the waist that is nearest to the px (x, y): the one at the top, of the ring's own middle. */
+export function waistNear(G, x, y) {
+  const dx = x - G.cx, dy = y - G.cy, far = Math.hypot(dx, dy), r = waistRadius(G);
+  return far > 0.5 ? [G.cx + (r * dx) / far, G.cy + (r * dy) / far] : [G.cx, G.cy - r];
+}
+/**
+ * Where the ring's middle may stand that would stand at c, its hole's radius `hole` px, so that some of the ring is in the pane of W by H, `least` px of it at the corner that is farthest from there: a ring that is near has a hole larger than all of the
+ * pane, and stood so about it there was nothing to be seen. There, or as little farther aside as that asks: the way it stands aside already, or down, so that the top of the ring comes in.
+ */
+export function ringKeptIn(c, hole, least, [W, H]) {
+  const mid = [W / 2, H / 2], aside = [c[0] - mid[0], c[1] - mid[1]], off = Math.hypot(...aside), way = off > 0.5 ? aside.map((v) => v / off) : [0, 1], at = (s) => [c[0] + s * way[0], c[1] + s * way[1]];
+  if (cornerFrom(...c, W, H) >= hole + least) return c;
+  let lo = 0, hi = hole + least + W + H;
+  for (let i = 0; i < 40; i++) { const s = (lo + hi) / 2; if (cornerFrom(...at(s), W, H) < hole + least) lo = s; else hi = s; }
+  return at(hi);
+}
 
 /** The band's place (x, y) in the picture, css px, into `out`; and the place of the band that the pixel (px, py) shows, within half a round to either side of the top (a height beyond the band's edges: off the ring). */
 export function ringToPx(G, x, y, out) {
