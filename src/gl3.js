@@ -561,6 +561,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       const o = document.createElement('canvas'), g = o.getContext('2d');
       o.width = canvas.width; o.height = canvas.height;
       if (g) { under.lay(g, { left: rectLeft, top: rectTop, width: rectW, height: rectH }, canvas.width / rectW); lastPicture.under(o); }
+      // (the card has its copy, and this one is given back: 20 MB on a laptop, one each time a thumb leaves the end, which a browser would hold until it next sweeps)
+      o.width = o.height = 0;
     }
     lastPicture.take(canvas.width, canvas.height);
     kept = { box: { left: rectLeft, top: rectTop, width: rectW, height: rectH }, stood: stands, lies: under?.alone ? null : lies(), q: turner.q, since: -1, much: 1, goes };

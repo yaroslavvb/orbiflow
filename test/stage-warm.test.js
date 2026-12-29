@@ -359,6 +359,19 @@ test('as another picture of the figure comes, in another pane, the last one goes
   near(end.stands.slice(0, 2), [290, 240], 0.05, 'in the middle of its pane');
 });
 
+test('what is seen under the stage is laid on a canvas as large as its own, which is given back once the card has its copy', async (t) => {
+  const { stage, gl } = openStage(t), [pose, dress] = WEARS['a rule, on a torus'], had = globalThis.document, made = [], over = [];
+  t.after(() => { globalThis.document = had; });
+  stage.canOpen(); stage.setPose(pose); dress(stage); stage.render(900); await settled(); stage.render(1000); stage.render(1016);
+  // (another part of the page may make canvases of its own: those are none of these)
+  globalThis.document = { ...had, createElement: () => { const o = { width: 300, height: 150, getContext: () => ({ of: o }) }; made.push(o); return o; } };
+  gl.texImage2D = (...a) => { const o = a.at(-1); if (made.includes(o)) over.push([o.width, o.height]); };
+  const laid = [], size = [gl.canvas.width, gl.canvas.height];
+  for (const alone of [false, true, false]) stage.keepLast(false, 420, { alone, lay: (g, box, k) => { laid.push([g.of.width, g.of.height]); assert.ok(Math.abs(k * box.width - size[0]) < 1e-9); } });
+  assert.deepEqual([laid, over], [[size, size, size], [size, size, size]], 'laid at the size of the stage, and handed to the card so');
+  assert.deepEqual(made.map((o) => o.width * o.height), [0, 0, 0], 'and none of them holds a picture afterwards');
+});
+
 test('a context that is taken away takes the last picture with it: nothing is laid over the figure as it comes back', async (t) => {
   const { stage, gl, lose } = openStage(t), [pose, dress] = WEARS['a rule, on a torus'];
   let over = 0; gl.uniform4f = (_, x) => { if (x < -0.99) over++; };             // (its box, which is all of the pane: the shutter's are not)
