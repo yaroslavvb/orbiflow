@@ -3,15 +3,13 @@
 import { charts, zoomRange } from '../charts.js';
 import { landing } from '../landing.js';
 
-const usual = { tc: '', dir: null, play: 0, paused: 0, marks: 0, rate: 1, shutter: 100 };
+const usual = { tc: '', dir: null, play: 0, paused: 0, marks: 0, rate: 1 };
 
 // The first value of a repeated key counts.
 const read = (text) => Object.fromEntries([...new URLSearchParams(text.replace(/^#/, ''))].reverse());
 const numbers = (text = '') => text.split('_').map(Number);
 const words = (list, digits = 10) => list.map((x) => +x.toFixed(digits)).join('_');
 const within = (x, [low, high]) => +x >= low && +x <= high;
-// The reach or pull of a chart has a key of its own name.
-const settingKey = (chart) => chart?.setting?.name.toLowerCase();
 
 // Zoom, pan and matrix, then the four numbers of the copy.
 function readCamera(text) {
@@ -30,47 +28,43 @@ function readCamera(text) {
 // The v of a link from the full app: some numbers, and f for a view from behind.
 const readView = (v) => v && { numbers: numbers(v.replace(/_f$/, '')), turned: v.endsWith('_f') };
 
-export function decode(hash, search = '') {
-  // The page's own query may set the shutter for a link that does not.
-  const link = { ...usual, shutter: read(search).shutter ?? usual.shutter, ...read(hash) };
+export function decode(hash) {
+  const link = { ...usual, ...read(hash) };
   // The full app can turn Riemann's ball. Its z and pan are about another place then than here.
-  const { k, tc, chart, dir, rate, shutter, z, ball } = link;
+  const { k, tc, chart, dir, rate, z, ball } = link;
   const pan = numbers(link.pan);
+  const pose = readCamera(link.camera);
+  // How far the picture was panned says nothing without the chart that it was panned in.
+  if (pose && chart && !charts.some((c) => c.id === chart)) pose.pan = [0, 0];
   return {
     // A link names a surface, or opens the landing.
     ...(k == null ? { sig: landing.sig, tc: landing.tc } : { sig: k, tc }),
     print: link.print || 'jets',
     chart,
-    tuned: {},
-    chartParam: link[settingKey(charts.find((c) => c.id === chart))],
     dir,
     playing: link.play === '1',
     paused: link.paused === '1',
     marks: link.marks === '1',
     rate,
-    shutter,
     v: readView(link.v),
     zoom: !ball && within(z, zoomRange) ? +z : undefined,
     pan: !ball && pan.length === 2 && pan.every((x) => within(x, [-256, 256])) ? pan : undefined,
-    pose: readCamera(link.camera),
+    pose,
   };
 }
 
 export function encode(state, pose) {
-  const { scene, print, chart, tc, dir, playing, paused, marks, rate, shutter } = state;
-  const chosen = chart.setting?.chosen;
+  const { scene, print, chart, tc, dir, playing, paused, marks, rate } = state;
   const link = {
     k: scene.sig,
     print: print.id,
     chart: chart.id,
-    [settingKey(chart)]: chosen && +chosen.toFixed(2),
     tc: tc.token,
     dir,
     play: +playing,
     paused: +paused,
     marks: +marks,
     rate,
-    shutter,
     camera: pose && words([pose.zoom, ...pose.pan, ...pose.matrix, ...pose.copy]),
   };
   const said = new URLSearchParams(Object.entries(link).filter(([key, value]) => value !== usual[key]));
@@ -80,17 +74,16 @@ export function encode(state, pose) {
 
 // The full app stands one folder up on GitHub Pages, and has a space of its own
 // beside this one on Spacesheep.
-const fullApp = ({ href, hostname, pathname }) =>
+export const fullApp = ({ href, hostname, pathname }) =>
   /\/orbiflow-mini\//.test(pathname)
     ? new URL('../', href).href
     : /spacesheep\./.test(hostname)
       ? 'https://spacesheep.dev/@yaroslavvb/orbiflow'
       : 'https://yaroslavvb.github.io/orbiflow/';
-// The same view there. It keeps the place as a saved view and has no shutter.
+// The same view there. It keeps the place as a saved view.
 export function fullLink(state, pose, here) {
   const link = new URLSearchParams(encode(state).slice(1));
-  link.delete('shutter');
-  const v = state.scene.viewOf?.(pose.matrix);
+  const v = state.scene.viewOf(pose.matrix);
   if (v) {
     link.set('v', words(v.numbers) + (v.turned ? '_f' : ''));
     if (Math.abs(pose.zoom - 1) > 5e-4) link.set('z', +pose.zoom.toFixed(3));

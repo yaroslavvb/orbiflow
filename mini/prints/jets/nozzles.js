@@ -75,10 +75,6 @@ function jetsOf({ G, kind, cost, walls, vertices, features }, tc, radius) {
     cost === 2
       ? [jet(along(home, (i % 2 ? 0.7 : 0.23) * length), left, 0.5 * radius, 0.4)]
       : [jet(home, left, 0.5 * radius, 0.4), jet(along(home, length / 2), right, 0.5 * radius, -0.4)];
-  const halfFunnel = ({ home, length }) => [
-    jet(along(home, length / 4), left, 0.5 * radius),
-    jet(along(home, length / 4), right, 1.2 * radius, -0.3),
-  ];
   // From the end of a strip the stream goes in over the rim, and from that of a rosette off a ring.
   const end = ({ home, ring, tilt }) =>
     ring?.map((angle) => jet(home, angle, 1, back + tilt)) ?? [jet(home, left, 2.2 * radius, 0.3)];
@@ -88,7 +84,7 @@ function jetsOf({ G, kind, cost, walls, vertices, features }, tc, radius) {
     return out.map((d, own) => jet(home, 0.4 + (own * TAU) / out.length, d, 1.75, { own }));
   }
 
-  const rules = { cone, corner, mirror: line, cross: line, port, round, funnel, halfFunnel, end, free };
+  const rules = { cone, corner, mirror: line, cross: line, port, round, funnel, end, free };
   const ideal = { cone: cusp, corner: idealCorner };
   return features.flatMap((feature, i) => {
     const rule = (feature.order === Infinity ? ideal : rules)[feature.kind];
@@ -101,8 +97,7 @@ export function nozzles(scene, tc) {
   // The jets of a hyperbolic surface share its area, and the flares of its
   // funnels. A tube has no area of its own. Streams look about equally fast on
   // small and large surfaces.
-  const flares = { funnel: 2.8, halfFunnel: 1.4 };
-  const area = features.reduce((all, f) => all + (flares[f.kind] ?? 0), TAU * Math.abs(cost - 2));
+  const area = TAU * Math.abs(cost - 2) + 2.8 * features.filter((f) => f.kind === 'funnel').length;
   const radius = {
     H: cost === 2 ? 0.1 : clamp(0.056 * Math.sqrt(area / jetsOf(scene, tc, 0).length), 0.012, 0.13),
     E: 0.056,

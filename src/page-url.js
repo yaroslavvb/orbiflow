@@ -16,7 +16,8 @@ import { PRINTS } from './print-kinds.js';
 import { layoutToken } from './figure-layout.js';
 import { defaultEuclidChart, euclidChartOf } from './euclid-chart.js';
 import { tcAddressText } from './fluid-domain.js';
-import { tcCopyWord, tcStanding } from './tc-kernel.js';
+import { tcCopyWord, tcSaidOn, tcStanding, tcStandardText } from './tc-kernel.js';
+import { tcGet } from './tc-store.js';
 import { tcEachWord } from './jet-copies.js';
 import { miniHome, miniLink } from './mini-link.js';
 import { fullAddress as buildFullAddress, lookOf as parseLookOf, undrawn } from './page-address.js';
@@ -153,6 +154,9 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
   }
 
   /** This view in Orbiflow Mini. */
-  const miniAddress = () => miniLink(fullAddress(), { chart: ask.activeChart(), v: viewToken(page.view.m), marks: marksOn() }, miniHome(location.href, parts.theme.FRAMED_ELSEWHERE));
+  function miniAddress() {
+    const a = tcGet(), base = a.set ? tcSaidOn(a.sig) : null;
+    return miniLink(fullAddress(), { chart: ask.activeChart(), v: viewToken(page.view.m), marks: marksOn(), tc: base ? tcStandardText(base, a) : '' }, miniHome(location.href, parts.theme.FRAMED_ELSEWHERE));
+  }
   return { noteFresh, fullAddress, miniAddress, address, touch, flush, waits, addressNow, openLook };
 }

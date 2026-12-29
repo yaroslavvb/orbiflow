@@ -25712,7 +25712,7 @@ Over the 110 surfaces where it can be measured the middle is .9, nine in ten are
 
 **Not tried.** His devices and Safari itself.
 
-**Waiting for his look** · in Chrome on the M5: [*442](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*442&tc=c2.0.0.1_t2.0.0.r0&print=jets) · [*642](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&tc=c2.0.0.1_t2.r0.0.1&print=jets) · [*632](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*632&tc=g1_c2.0.0_t2.r0.0&print=jets) · [**](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=**&tc=t2.0.r0.0&print=jets) · [o](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=o&tc=t2.0.r0&print=jets), and the Time tab of Time + Color.
+**Waiting for his look** · in Chrome on the M5: [*442](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*442&tc=c2.0.0.1_t2.0.0.r0&print=jets) · [*642](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&tc=c2.0.0.1_t2.r0.0.1&print=jets) · [*632](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*632&tc=t2.r0.r0.r0&print=jets) · [**](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=**&tc=t2.0.r0.0&print=jets) · [o](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=o&tc=t2.0.r0&print=jets), and the Time tab of Time + Color.
 
 ## Tue 22 Dec 2026 · n-1222-121639-1 · Orbiflow Mini: the skips of a Mac with two screens · Hub #512
 
@@ -33908,3 +33908,109 @@ By principle:
 **Waiting for his look** · the iPad app, `∗333` in the Jets, a drag and a fling.
 
 **His verdict** · Mon 28 Dec 2026, about 15:38, typed: *"Looks right"*. On the iPad Pro M4, build `bfa1f93a` (the source of `4811461f`): episodes 44586 and 44589, `∗333` moved by hand in the Jets and the Quotient a minute before, 4,944 pictures at 120 Hz with 4 skips by the app's own count, blurs of up to 49 px. No fling as fast as the one of 203 px was in them, so the soft ends stay as they are and his to say.
+
+## Mon 28 Dec 2026, about 14:02, typed · p-f5461f1a-1228-1402 · Orbiflow Mini: simpler and shorter, with features dropped · Hub #606
+
+*"Do an in-depth analysis of orbiflow Mini and see if complexity can be reduced. It's possible that some features may need to be dropped, do an in-depth investigation and try to reduce the complexity and number of lines, possibly by dropping some features if necessary, let me know what was dropped. I want to be focused on simplicity/maintainability."*
+
+**Class.** Every module of [`mini/`](mini/README.md), every control, chart, print and kind of surface: what it costs in lines and in special cases, who has used it, and whether he asked for it. The measure was his own word on this viewer (Sun 20 Dec 2026, 14:08): *"make the functionality much tighter. Maybe drop functionality that's not frequently used (see the telemetry to check what's been used) … keep the most popular views … The focus here should not be speed, but maintainability, conciseness, and nice high-level interfaces."*
+
+**Result.** 9,675 lines before, 8,892 now ([`SIZE.md`](mini/SIZE.md)). The use was read from the telemetry of the seven days before: 1,220 episodes in 102 visits.
+
+### What went
+
+Each is a commit of its own, so any of them can come back alone.
+
+| What | Lines | Used from 22 to 28 December | Instead |
+| --- | ---: | --- | --- |
+| Seven charts that stood only in the card of the view: Klein's disc, the equidistant, the equal-area and the soft one, the upper half-plane, for a ball Lee's map and the equal-area disc. And the slider for the reach of a disc | 206 | Six of them for a minute or less, on 22 and 23 December. Lee's map once, for ten minutes. The slider once | The full app has them. A link that asks for one opens the surface's first chart. The log-radial disc still reaches as far as suits the surface |
+| The card behind a held View key: a list of the charts, a slider for the zoom, a dial for the turn, the places | 171 | Not known, for the report calls a zoom a zoom, whoever made it | View has all charts, pressed or held, the hand zooms and turns, a held Centre key has the places |
+| The second set of generators in Time + Color, `g1` in a link | 141 | Two visits on 22 December | The usual generators say the same: `g1_t2.r0.0` on ∗632 is `t2.r0.r0.r0`. A link with `g1` opens its surface and says that the full app has them, and the M key of the full app says such a view by the usual ones |
+| The slider of the pace. Seven keys now, ⅓ to 16 | 105 | 4 in 17 visits, 8 in six, 16 in three, 2.4 in one | A link still takes any pace, and that one has a key of its own then |
+| The ? in the card of Play, the long text at a resting pointer over the top line, a negative pace, and the wheel, Home, End and the page keys on the dial of Play | 34 | A negative pace never, the others are not known | The arrows still go from dot to dot |
+| Interrupted mirrors, `∗\|∗\|∗` | 15 | Never | The full app |
+| `shutter=` in a link | 0 | Never | |
+
+Two of these, the card of the view and the second generators, were on the list of ten that he was offered on Tue 22 Dec 2026, and he had left them. Of that same card in the full app he said two minutes after this ask (n-1228-140352): *"the long press on the projection view has too many controls. The zoom, turn, and center, those need to be gone. Instead, just have it as an expanded list."* In Mini the list behind a press on View has all charts, so a held key has nothing more to show.
+
+### What says the same in fewer words
+
+- **The surfaces.** The two sides of a cut know each other, where each cut was sewn twice and left three fields behind. A run of points is a list and no pair of numbers, and a private code of letters for the ends of a piece is gone (22 lines). A place has a number for a name, and a path takes its generator as it is (19).
+- **Time + Color.** What a word of generators does is one sum over its letters. Before, an object for any group stood behind it, and the equations of the offsets were found by moving a clock of 27,720 ticks for one generator at a time. A chip has the name of the edit that it asks for.
+- **The camera.** Its reset takes four words, where it had seven that said some things twice, and the move to the next picture is always there. A chart says its limits of zoom and of panning itself, and one function makes a radial one, for the page and for the graphics card side by side.
+- **The exposure** needs no clock. It is one step at any rate since this afternoon (Hub #608), so the last two moves are enough.
+- **The controls.** The dial is that of Play alone, and each key stands for its own panel.
+- **The hand.** How it has the picture is one record with its fields explained, where four variables were set together. The viewer draws the picture that it makes.
+- **The pictures.** In Pebbles a place carries its own numbers, where four lists belonged together by index. A picture has one view and one number for its blur, where it had a list with one entry and a box with one field.
+- [`mini/README.md`](mini/README.md) lists what Mini leaves out by subject, where one long paragraph stood, and its examples pass every test as they stand.
+
+### What stays, and what it costs
+
+He asked for these by name, or they are in use, or both. The numbers are lines.
+
+- In use: the generators on the picture (228), Pebbles (147), Play from center to center (131), the witness of the screen (97), the friezes (93), links from the full app with its place in them (75), the trackpad in Safari and in the iPad app (67).
+
+**His to say.** Each of these can go too. What one would notice stands beside it, and the lines are about right.
+
+| What | Lines | What one would notice |
+| --- | ---: | --- |
+| The drawings on the bags and trays of the catalog | 106 | Names in their place |
+| Five charts that came for parity with the full app's menu on 23 December: the plane and a ball on a projective disc, the plane on Riemann's sphere, Mercator's map and the stereographic one | 77 | Together they were on for about a minute in the week |
+| Rosettes | 66 | Not opened since they came on 27 December |
+| A generator lights up in the picture while the pointer rests on its name | 45 | Only with a mouse, never under a finger |
+| Surfaces with funnels | 45 | Three episodes in the week |
+| The ring of a frieze | 42 | Not opened since it came on 27 December. The strip was, 45 times |
+| The three tabs of famous surfaces | 41 | All of them are in the bags too, one press further |
+| A report that the collector refused is sent again | 35 | An episode is lost when it is busy |
+| The slots for other ways to compute a stage, from his ask of 20 December | 26 | |
+| Picture only, its key and the way back | 24 | |
+
+### How it was checked
+
+- *Both pages side by side*, without a screen: 13 scripted visits with fingers, a mouse, a pen, wheels, keys, typed symbols, colorings, a slow graphics card and 120 pictures a second. Of 598,132 lines, each a draw with its numbers, a link, the page or a report, all are the same down to a billionth but for what went.
+- *The surfaces*, every number to the last bit: the catalog, some 1,600 typed and systematic names, 5,100 random ones and 198 very large ones, of which 34 are refused, and 38 by `main`. Names with nine points and more on one polygon differ in their last digits. Of 900 such polygons 8 are refused as too far out, where `main` refuses 37.
+- *The hand*: 1,920 random hands through both versions, every pose to the last bit.
+- *The pictures* on a graphics card: 441 of the catalog and 180 of all prints and charts, the same to the bit but for nine typed names, where Pebbles has room for one to three far stones more.
+- *The styles*: each declaration taken out in turn, in some 50 states of the page at 8 sizes. Four had no effect and are gone.
+- *Links*: about 5,700 of them opened by both versions, each by itself. All that were good open the same but for what went, a negative pace, and one name with ten cones in its last digit.
+- *In Chrome* on the mini: the page with its catalog, cards and keyboard, the hand on 15 charts, the prints, the light of the Jets, the exposure, and reversed time on 15 views. At 120 pictures a second the exposure is over its limit in three views, on `main` in the same three and by the same numbers.
+- *M in the full app*, pressed in Chrome: a coloring that is told by the second set of generators opens in Mini by the usual ones.
+- *Unit tests*: 333 of 333, Mini's own, the Blur Lab's and those that set it beside the full app, and 31 of 31 of the full app's that name what changed there.
+- *Ten readers*, seven of the joined version and three of the lanes. What they found is mended, and stands here because a part of it was mine:
+  - An old link in a chart that went could open a black page. It opens in the middle now.
+  - M in the full app sent an assignment that was not on the screen, when the print that was up takes none.
+  - A finger that held View on a phone got nothing. It opens the menu, and so do Layers and Time + Color.
+  - A pace between two keys showed nowhere.
+  - A link that only the full app can open lost its chart, its place and Play too, and the Full key led to another view.
+  - Two older faults: a very fast flick on a phone could throw the view so far that it never came back, and the card of Play stood partly outside a window narrower than 352 px.
+  - Seven sentences of the README, two tooltips and a dozen comments were no longer true.
+- What differs and stays: a very fast roll of a ball has its blur now, where `main` measured no way at all, and Play goes the way that the dial shows after a link along a dot and a long drag.
+
+By principle:
+
+- 0 and 1. The lists were Mini's own: every module, every chart, every surface of the catalog.
+- 2 and 6. The menus and cards that are left do what they did, with a mouse, a finger and the keyboard.
+- 5. An old link opens what it opened, but for the keys and charts above.
+- 9. No new control but the seven keys, which stood as marks under the slider before.
+- 10. A report has the same numbers under the same names.
+
+**Not tried.** His laptop, his iPads and his phones, and Safari. The two older faults were mended by numbers and in a narrow window, not on a phone. The app on his iPad has the Mini of this afternoon until it is deployed again, on the laptop: `cd ~/git/orbiflow-ipad-app/mini-ipad && git fetch -q && git checkout -q origin/main && node ipad.mjs`.
+
+**Waiting for his look** · [Orbiflow Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=jets): a press on View, a held Play key.
+
+## Mon 28 Dec 2026, typed: every skip in the line and in the database, before the jitter is mended · Hub #609
+
+> before fixing the jitteriness make sure the telemetry is fixed, I want to make sure that all the skips are properly reflected in the telemetry displayed in the status line (and saved to database)
+
+**Class.** Every picture that the screen loses: the first of a motion as well as the rest, alone or 27 in a second, in both apps, in the line and in the saved reports.
+
+**What was found.** The screen of his laptop loses pictures in a state that comes and goes: up to 27 a second for a minute, then under one. The count was right in the middle of a motion and had holes at its edges:
+
+- *The first sixth of a second of a motion* was not told, for the helper was not sure yet that a picture moved. It keeps what it sees now, and tells it once it is sure.
+- *A stop of more than six refreshes* was not told. It tells up to fifteen, and the page takes those at which it had a picture due.
+- *A picture that stood two refreshes too long* was one hitch in the line and is two now, as the skips have it.
+- *A black middle*: the helper saw nothing move, the page had no star, and the line said 0. The patch is seven times as large, and after a second and a half in which the page moves and nothing is seen to, the star is back.
+
+**How it was checked.** Six recordings of his panel, read by the number of each frame: 1,827 refreshes without a new picture. Through the page's monitor and Mini's account all 1,827 are in the count, and through the page's logger all are in the reports that it saves, each in one of them ([`test/lost-pictures-saved.test.js`](test/lost-pictures-saved.test.js)).
+
+**On his screen**, his view under a scroll for 20 seconds, the page and the helper as built: the recorder found 68 refreshes with no new picture, the helper told of the same 68, and the page counted each that it was told of.

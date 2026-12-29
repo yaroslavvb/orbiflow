@@ -519,6 +519,7 @@ export function createPageMeter(deps) {
     return true;
   };
 
+  let seenAt = 0;
   /** The monitor's numbers, with what the helper says of the screen beside them (what the mark and its note are made from). */
   function syncStats() {
     const st = syncMon.stats();
@@ -526,6 +527,10 @@ export function createPageMeter(deps) {
     // establish whether any two eligible reports actually arrived.
     st.stood.probe = !syncProbe ? 'unavailable' : !syncProbeOn ? 'off' : syncTrust ? 'counted' : 'diagnostic';
     st.screen = screenLink.stats();
+    // (the page has moved for a second and a half and nobody saw a picture move there, as in the black middle of one: what is lost of it is not known)
+    const now = performance.now(), moves = syncSerialT > 0 && now - syncSerialT < 300 && st.fpsFrames * (1000 / (st.fpsFull || 60)) > 900;
+    if (!moves || st.screen.flow) seenAt = now;
+    st.screen.picture &&= now - seenAt < 1500;
     if (strip?.watching()) st.screen = { state: 'watching', asked: true, strip: true, picture: true };
     return st;
   }

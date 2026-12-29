@@ -84,7 +84,6 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     grid-auto-rows: minmax(106px, 168px);
     gap: 12px;
-    height: 100%;
     padding: 12px 14px 16px;
     @media (max-width: 567px), (max-width: 699px) and (orientation: portrait) {
       grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -20,14 +20,12 @@ const coarse = 0.7;
 const close = pictureHz > 60 ? 3 : 2;
 
 // Both passes look through a lens, with a center and a radius in CSS pixels, and
-// find the place in the chart that a pixel shows. The last one develops the light, so
-// whatever is to lie over the whole picture belongs there.
+// find the place in the chart that a pixel shows.
 const lensGLSL = `
   uniform vec2 size;
   uniform vec3 lens;
   uniform int more; // another pass follows, and takes light
-  vec2 through() { return (vec2(uv.x,1.-uv.y)*size-lens.xy)*vec2(1.,-1.)/lens.z; }
-  vec4 develop(vec3 light) { return vec4(more == 1 ? light : colorOf(light),1.); }`;
+  vec2 through() { return (vec2(uv.x,1.-uv.y)*size-lens.xy)*vec2(1.,-1.)/lens.z; }`;
 
 // What a print or a mark may know about one point of the picture. A print gets the point
 // in the cell, never its place on the screen.
@@ -41,11 +39,10 @@ const sampleGLSL = `
     float phase;       // its own clock, modulo one
     float shift, hand; // of its inks in turns, and the side it shows
     float pixel;       // its footprint, in cell inradii
-    // For the marks: the steps from p for a CSS pixel of the screen, the motion that takes
-    // the model of the chart to the cell, and the place in the chart with the radius of the view.
+    // For the marks: the steps from p for a CSS pixel of the screen, and the motion that
+    // takes the model of the chart to the cell.
     vec3 right, up;
     mat3 view;
-    vec3 spot;
   };
   const vec3 paper = vec3(19.,19.,23.) / 255.;`;
 
@@ -72,12 +69,11 @@ const pictureGLSL = `
     s.p = there[2];
     s.right = there*vec3(dpr*right,0.); s.up = there*vec3(dpr*up,0.);
     s.view = there*matrixOf(undo(stand(q)),1.);
-    s.spot = vec3(z,lens.z);
     s.pixel = sqrt(max(1e-12,.5*(dot(right,right)+dot(up,up))))/inradius;
     s.xy = tangent(local*s.p);
     s.uv = toPage(project(s.p));
     s.shift = copy.x; s.clock = copy.yz; s.hand = copy.w;
-    s.phase = fract((copy.z*time + PERIOD*copy.y)/PERIOD);
+    s.phase = fract(s.clock.x + s.clock.y*time/PERIOD);
     vec3 color = min(1.,rim*dpr)*mix(border,mark(s,paint(s)),smoothstep(.25,1.45,rim));
     result = vec4(more == 1 ? lightOf(color) : color,1.);
   }`;
@@ -104,16 +100,18 @@ export function renderer(canvas, run, rebuilt) {
   // Another chart replaces only the shaders of the display. Another assignment of
   // colors or times changes the neighbors in the atlas and restarts the fluid.
   function configure({ scene, print, chart, tc }) {
-    const inputs = { scene, print: print.id, chart: chart.id, shifts: tc.shifts };
-    const changed = (...keys) => keys.some((k) => inputs[k] !== current[k]);
-    const restart = changed('scene', 'print', 'shifts');
-    if (!restart && !changed('chart')) return;
+    const restart = scene !== current.scene || print !== current.print || tc !== current.tc;
+    // A chart is told by its id, for every state has a chart object of its own.
+    if (!restart && chart.id === current.chart) return;
     const owner = gpu(canvas, programs);
     const looking = scene.glsl + chartGLSL(chart) + lensGLSL;
     const values = { ...scene.uniforms(tc), ...print.uniforms?.(scene, tc), ...marks.uniforms(scene) };
     try {
       const next = {
-        ...inputs,
+        scene,
+        print,
+        tc,
+        chart: chart.id,
         pass: owner.pass(looking + sampleGLSL + print.glsl + marks.glsl(scene) + pictureGLSL, values),
         smear: owner.pass(looking + smearGLSL),
         simulation: restart ? print.create?.(owner, scene, run, tc) : current.simulation,
@@ -141,8 +139,8 @@ export function renderer(canvas, run, rebuilt) {
     if (drawn) current.before = [...current.before, picture].slice(-3 * pictureHz);
   }
   function paint(picture) {
-    const { views, size, time, smear } = picture;
-    const [{ matrix, copy, center, radius }] = views;
+    const { pose, size, time, smear } = picture;
+    const { matrix, copy: tile, center, radius } = pose;
     const lens = [...center, radius];
     const { scene, simulation } = current;
     const fineness = finenessAfter(current.before);
@@ -162,44 +160,32 @@ export function renderer(canvas, run, rebuilt) {
     // At rest the picture that is on the screen stays there, and the card can rest too. But draw
     // it once a second, for a browser may lose it while the page is out of sight.
     const second = Math.floor(picture.now / 1000);
-    const still = !picture.active && JSON.stringify([views, picture.uniforms, size, dpr, second]);
+    const still = !picture.active && JSON.stringify([pose, picture.uniforms, size, dpr, second]);
     if (still && still === current.still && !anew) return false;
     current.still = still;
     // More passes spread the light over the way, from short steps to long ones. The last fills the canvas.
     const passes = smear(close / dpr);
     const sheets = passes.map((_, i) => offscreen(fine)[i % 2]); // what each of them reads
-    const show = (target) =>
-      current.pass(target, {
-        ...uniforms,
-        ...picture.uniforms,
-        size,
-        dpr,
-        fine: target ? fine : 1,
-        more: target ? 1 : 0,
-        ...halfway(scene, matrix),
-        lens,
-        tile: copy,
-        time,
-      });
-    if (!current.warm) warm(show, picture.uniforms, lens, size);
+    // Both programs are offered all of this, and take by name what they read.
+    const all = { ...uniforms, ...picture.uniforms, ...halfway(scene, matrix), size, dpr, lens, tile, time };
+    const show = (target) => current.pass(target, { ...all, fine: target ? fine : 1, more: target ? 1 : 0 });
+    const spread = (target, pass, light) =>
+      current.smear(target, { ...all, ...pass, light, more: target?.buffer ? 1 : 0 });
+    if (!current.before.length) warm(show, spread, lens);
     show(sheets[0]);
-    passes.forEach((pass, i) => {
-      const more = i < passes.length - 1 ? 1 : 0;
-      current.smear(sheets[i + 1], { ...picture.uniforms, ...pass, size, light: sheets[i], more });
-    });
+    passes.forEach((pass, i) => spread(sheets[i + 1], pass, sheets[i]));
     return true;
   }
   // A card builds a pass for each kind of target when it first draws there, which can take
   // a tenth of a second. Do that with the first picture and not under the first touch. One
   // pixel does. The smaller sheets, for a flick, are made here too.
-  function warm(show, uniforms, lens, size) {
-    const still = { ...uniforms, size, lens, lenses: lens, turns: I3, places: 1, share: [0, 0, 0, 0] };
-    const pixel = { width: 1, height: 1 };
+  function warm(show, spread, lens) {
+    const still = { lenses: lens, turns: I3, places: 1, share: [0, 0, 0, 0] };
+    const pixel = { width: 1, height: 1 }; // of a sheet, or of the canvas, which has no buffer
     const [[one, two]] = [1, coarse].map(offscreen);
     show({ ...one, ...pixel });
-    current.smear({ ...two, ...pixel }, { ...still, light: one, more: 1 });
-    current.smear(pixel, { ...still, light: two, more: 0 });
-    current.warm = true;
+    spread({ ...two, ...pixel }, still, one);
+    spread(pixel, still, two);
   }
   return { configure, draw, poll: watch.poll };
 }

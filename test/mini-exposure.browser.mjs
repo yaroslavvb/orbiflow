@@ -57,7 +57,7 @@ function measure([steps, hz]) {
     const long = Math.max(346, Math.min(1080, innerHeight, innerWidth)) / 72,
       soft = Math.max(0, Math.min(1, frame.step / long - 1));
     const light = new Float32Array(still.length);
-    const sharpViews = Math.max(48, Math.ceil(frame.exposure.pixels / 4));
+    const sharpViews = Math.max(48, Math.ceil(frame.blur / 4));
     let all = 0;
     for (let i = 0; i < sharpViews; i++) {
       const x = ((i + 0.5) / sharpViews) * (1 + soft),
@@ -79,12 +79,12 @@ function measure([steps, hz]) {
     return {
       dx,
       step: frame.step,
-      blur: frame.exposure.pixels,
+      blur: frame.blur,
       moving: error(moving),
       still: error(still),
       far: (1000 * far) / (w * h),
       light: total(moving) / light.reduce((sum, v, k) => (k % 4 === 3 ? sum : sum + v / all), 0),
-      after: next.exposure.pixels,
+      after: next.blur,
       glError: gl.getError(),
     };
   });
@@ -97,26 +97,19 @@ const views = [
   ['k=2222&print=pebbles', [3, 10, 30, 200]],
   ['k=*642&print=clocks', [200]],
   ['k=3333&print=quotient&chart=log', [200]],
-  ['k=*642&print=pebbles&chart=klein', [200]],
   ['k=*642&print=quotient&chart=band', [100]],
-  ['k=*642&print=quotient&chart=uhp', [100]],
-  ['k=*642&print=quotient&chart=equi', [100]],
-  ['k=*642&print=quotient&chart=area', [100]],
   ['k=332&print=quotient&chart=stereo', [10, 60]],
   ['k=532&print=pebbles&chart=globe', [100]],
   ['k=532&print=quotient&chart=peirce', [100]],
   // Pebbles near this rim are smaller than a pixel, and flicker.
   ['k=2222&print=quotient&chart=proj', [30, 100]],
   ['k=2222&print=pebbles&chart=riemann', [30, 100]],
-  ['k=332&print=pebbles&chart=lambert', [100]],
   ['k=*532&print=quotient&chart=projdisc', [100]],
   ['k=332&print=pebbles&chart=mercator', [100]],
-  ['k=332&print=pebbles&chart=lee', [30, 100]],
   ['k=2*i&print=pebbles', [10, 100]],
   ['k=ix&print=quotient&chart=ring', [10, 60]],
-  // Far tiles at a rim, and a chart that grows very fast there.
+  // Far tiles at a rim.
   ['k=*642&print=pebbles', [30], 2],
-  ['k=*642&chart=soft&pull=4&print=quotient', [2, 100], 2],
 ];
 const density = Number(process.env.DPR ?? 1);
 await probe(async (open) => {

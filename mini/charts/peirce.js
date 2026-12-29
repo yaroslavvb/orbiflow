@@ -76,8 +76,11 @@ export const glsl = `
 // The body of the way back, from the point p to its place near z, which shows q. Two
 // steps of Newton's method, with the slopes from one pixel to the next. The map folds the
 // plane round some places, as a square of complex numbers does. So take the steps in the
-// square about the nearest of them, where the map is smooth.
-export const newtonGLSL = (fold) => `${fold}
+// square about the nearest of them, where the map is smooth. They are those with whole coordinates and an
+// odd sum.
+export const backGLSL = `
+    vec2 odd = 2.*floor(vec2(z.x+z.y,z.x-z.y)*.5)+1.;
+    vec2 fold = vec2(odd.x+odd.y,odd.x-odd.y)*.5;
     if (distance(p,q) < 1e-9) return z; // only the lens has moved, as in every drag
     vec2 w = z-fold;
     for (int i = 0; i < 2; i++) {
@@ -95,7 +98,3 @@ export const newtonGLSL = (fold) => `${fold}
       q = toModel(z);
     }
     return z;`;
-// Peirce's are those with whole coordinates and an odd sum.
-export const backGLSL = newtonGLSL(`
-    vec2 odd = 2.*floor(vec2(z.x+z.y,z.x-z.y)*.5)+1.;
-    vec2 fold = vec2(odd.x+odd.y,odd.x-odd.y)*.5;`);

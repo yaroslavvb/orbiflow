@@ -1,17 +1,10 @@
 // The offsets of the clock, or of inks that shift in a ring, as linear equations.
 import { mod, range } from '../math.js';
-import { action } from './actions.js';
+import { rowOf } from './actions.js';
 
 // A relation is a linear equation in the offsets once reversals are fixed.
-// The coefficient of a generator is the offset that the relation gives
-// when that generator alone moves the clock by one tick. Count on a clock
-// of lcm(1, …, 12) ticks, so that the rows serve every period.
-export function rowsOf({ gens, relations }, rev) {
-  const zeros = gens.map(() => 0);
-  const clock = { n: 1, m: 27720, col: zeros, rev: rev ?? zeros };
-  const columns = gens.map((_, i) => action({ ...clock, time: zeros.with(i, 1) }));
-  return relations.map((word) => columns.map((act) => act(word).time)).filter((row) => row.some(Boolean));
-}
+export const rowsOf = ({ generators, relations }, rev = generators.map(() => 0)) =>
+  relations.map((word) => rowOf(word, rev));
 
 // Solve for k unknowns modulo a prime power q. A row ends in its right
 // hand side. A coefficient prime to p is invertible, so its unknown can be

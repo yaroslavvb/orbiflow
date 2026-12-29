@@ -19,11 +19,14 @@ export function contacts(canvas, emit) {
   let next; // the trail of a finger that stays when the other one lifts
   let lifted, thrown; // when that was, and what the two let go of
   let heard = 0; // the time of the last event
-  let at; // where the picture is held, or turns and zooms about
-  let half; // half the distance of two fingers, which move its middle. One holds a point, and this is 0
   let taps; // whether it has not gone far enough yet to be more than a tap
   let slow = 24; // ms to a stage of the follower
-  let coast, about; // the velocity that goes on without them, and the place that stands still
+  // How the hand has the picture:
+  //   at        the place that it holds, or turns and zooms about
+  //   half      half the distance of two fingers, which move its middle. One holds a point, and this is 0
+  //   velocity  of what goes on when it has let go
+  //   about     the place that stands still meanwhile, if it turned or zoomed
+  let grasp;
 
   // Those that count. A finger beside a pen does not.
   function fingers() {
@@ -41,13 +44,14 @@ export function contacts(canvas, emit) {
   }
 
   // Two fingers are steady enough with less delay, and so is a mouse.
-  const steady = () => (half ? 8 : fingers()[0].type === 'mouse' ? 11 : 24);
+  const steady = () => (grasp.half ? 8 : fingers()[0].type === 'mouse' ? 11 : 24);
   // The hand holds the picture where it is now, which is still some way behind.
   function hold(place) {
-    half = points.has(-1) ? 1e6 : whole(place)[2]; // a trackpad turns all, wherever the pointer is
-    taps &&= !half;
-    at = minus(whole(place), soft.left()).slice(0, 2);
-    next = coast = about = null;
+    const [x, y, half] = whole(place);
+    // A trackpad turns all, wherever the pointer is.
+    grasp = { at: minus([x, y], soft.left()), half: points.has(-1) ? 1e6 : half };
+    taps &&= !half; // a tap is of one finger
+    next = null;
   }
   // Take hold with the fingers that are down. The picture still goes all the way of the last grip,
   // unless it begins `anew`.
@@ -61,8 +65,8 @@ export function contacts(canvas, emit) {
     hold(grip());
   }
   function release(motion) {
-    coast = null;
-    if (motion && !reducedMotion()) ({ velocity: coast, about, at = at, half = half } = motion);
+    const { at, half } = grasp;
+    grasp = { at, half, ...(!reducedMotion() && motion) };
   }
 
   function down(e) {
@@ -76,14 +80,14 @@ export function contacts(canvas, emit) {
     try {
       canvas.setPointerCapture?.(e.pointerId);
     } catch {
-      /* contact already ended */
+      /* it has ended already, or a trackpad made it up */
     }
     if (others[0]?.type === 'pen') return;
     // The first one stops the picture. It may be a tap.
+    taps = true;
     begin(!others.length);
     // Another delay would make a picture leap that is still on its way.
     if (soft.rests()) slow = steady();
-    taps = !half;
   }
 
   function move(e) {
@@ -114,7 +118,7 @@ export function contacts(canvas, emit) {
       next = null;
       return;
     }
-    [lifted, thrown] = [heard, motion && { ...motion, at, half }];
+    [lifted, thrown] = [heard, motion && { ...grasp, ...motion }];
     if (motion) {
       release(motion);
       next = trail();
@@ -130,19 +134,19 @@ export function contacts(canvas, emit) {
     const own = next?.read(now);
     if (next && now - lifted > 30) {
       [path, [from, to, took]] = [next, own];
-      if (about) thrown = { ...thrown, velocity: coast };
+      if (grasp.about) thrown = grasp;
       hold(from);
     }
-    const { way: further, rest } = glide(coast, ms - took);
+    const { way: further, rest } = glide(grasp.velocity, ms - took);
     soft.take(sum(wayOf(from, to), further));
-    coast = rest;
+    grasp.velocity = rest;
     const runs = !points.size || !!next;
     if (!runs) slow = mix(slow, steady(), -Math.expm1(-ms / 80));
     const shown = soft.step(ms, slow);
-    const way = about ? [0, 0, ...shown.slice(2)] : shown;
-    if (pixels(shown)) emit({ at, end: whole(to), half, about, way, runs });
-    if (!runs) at = sum(at, shown.slice(0, 2));
-    return points.size > 0 || !!coast || !soft.rests();
+    const way = grasp.about ? [0, 0, ...shown.slice(2)] : shown;
+    if (pixels(shown)) emit({ source: grasp.half ? 'pinch' : 'drag', ...grasp, end: whole(to), way, runs });
+    if (!runs) grasp.at = sum(grasp.at, shown);
+    return points.size > 0 || !!rest || !soft.rests();
   }
 
   // Those that are down take hold again. A page that is hidden does not hear them lift.

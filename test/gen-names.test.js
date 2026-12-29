@@ -273,7 +273,7 @@ test('n-1223-110112: a row of Time + Color says what its generator is once, by o
 test('n-1223-110112: Orbiflow Mini has the same word for each kind, on every surface of its catalog', () => {
   for (const type of Object.keys(KIND_WORDS)) assert.equal(motionName(type).label, wordName(type).label);
   const seen = new Set();
-  for (const sig of catalog) for (const { gens } of surface(sig).group.sets) for (const { what } of gens) {
+  for (const sig of catalog) for (const { what } of surface(sig).generators) {
     const { type, order } = what;
     assert.equal(motionTitle(what), genLabel({ type, order, antipodal: type === 'roto' && order === 2 }), sig);
     seen.add(type);

@@ -35,14 +35,15 @@ node tools/frame-truth/present-live.mjs --picture              # until you stop 
 node tools/frame-truth/present-live.mjs --install --picture    # now and at every login
 ```
 
-`picture-watch.swift` asks macOS for a patch of 96 by 64 points in the middle of the page's picture, refresh by refresh.
+`picture-watch.swift` asks macOS for a patch of up to 320 by 200 points in the middle of the page's picture, refresh by refresh.
 A refresh with no new picture there, while the picture moves, is a lost one. The patch is held against the one before
 and forgotten: nothing is kept, written down or sent. macOS wants the permission to record the screen for it (System
 Settings, Privacy & Security, Screen & System Audio Recording), and shows its sign for a recording while a page listens.
 The squares stay away then. Without the permission they count as before, and the page's line keeps its star.
 
-It speaks only of a picture that moves plainly: 9 of its last 12 changes by more than 0.2 levels of 255 at the mean. So
-ground without a print, a still picture and a creeping one tell nothing. It is silent too while another program's window lies over
+It speaks only of a picture that moves plainly: 9 of its last 12 changes, each in more than 0.2 % of the patch. What a
+motion lost before that was sure is told as soon as it is. Ground without a print and a still picture tell nothing. Where
+the page has moved for a second and a half and nothing is seen to move there, the page's line has its star again. It is silent too while another program's window lies over
 the page, or where the page stands in a frame, as on Spacesheep.
 
 `./picture-watch --selftest` runs its rule on made-up refreshes and on the ones of his recording of that day, where it
