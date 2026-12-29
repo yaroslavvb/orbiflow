@@ -33931,7 +33931,7 @@ Each is a commit of its own, so any of them can come back alone.
 | Interrupted mirrors, `∗\|∗\|∗` | 15 | Never | The full app |
 | `shutter=` in a link | 0 | Never | |
 
-Two of these, the card of the view and the second generators, were on the list of ten that he was offered on Tue 22 Dec 2026, and he had left them. Of that same card in the full app he said two minutes after this ask (n-1228-140352): *"the long press on the projection view has too many controls. The zoom, turn, and center, those need to be gone. Instead, just have it as an expanded list."* In Mini the list behind a press on View has all charts, so a held key has nothing more to show.
+Four of these, six of the charts, the card of the view, the slider of the pace and the second generators, were on the list of ten that he was offered on Tue 22 Dec 2026, and he had left them. Of that same card in the full app he said two minutes after this ask (n-1228-140352): *"the long press on the projection view has too many controls. The zoom, turn, and center, those need to be gone. Instead, just have it as an expanded list."* In Mini the list behind a press on View has all charts, so a held key has nothing more to show.
 
 ### What says the same in fewer words
 
