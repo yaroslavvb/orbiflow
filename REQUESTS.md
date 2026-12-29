@@ -33908,3 +33908,58 @@ By principle:
 **Waiting for his look** · the iPad app, `∗333` in the Jets, a drag and a fling.
 
 **His verdict** · Mon 28 Dec 2026, about 15:38, typed: *"Looks right"*. On the iPad Pro M4, build `bfa1f93a` (the source of `4811461f`): episodes 44586 and 44589, `∗333` moved by hand in the Jets and the Quotient a minute before, 4,944 pictures at 120 Hz with 4 skips by the app's own count, blurs of up to 49 px. No fling as fast as the one of 203 px was in them, so the soft ends stay as they are and his to say.
+
+## Mon 28 Dec 2026, about 09:05, typed · The Jets that run backwards are as sharp in the full app as in Orbiflow Mini · Hub #597
+
+*"by the way, mini vefrsion looks a lot sharper [his link: Orbiflow Mini, `∗∞∞`, Jets, `tc=t2.r0.r0`], figure out the difference and see if there is a way to port the mini version to full."*
+
+Of the full app's picture of the same view (`#k=*ii&print=jets&tc=t2.r0.r0&v=0.5814556_0_0&z=1.548`) he had said five minutes before: *"this one is even better because there are no visible tiles. It seems like a continuous thing, yet there is symmetry"*. So the picture was to stay, and to become sharper. While the work went on: *"feel free to use Modal for this, do not exceed $10"*, *"what about using aifoundry machines?"* and *"I give you permission to change the ability to use the Intel graphics chips"*.
+
+**Class.** Every view of the Jets in which time turns round (368 reversals in the catalog: wallpapers, strips, rosettes, the hyperbolic plane with its cusps and funnels, the balls), in every chart, under a zoom, by day and by night, at rest, in motion and under a pencil. The Jets without a reversal are not touched.
+
+**Telemetry.** Chrome 159 on the M5 Max. Mini, build `2103fde8`, the strip: 5 episodes, 59.3 pictures a second, 51 skips. The full app, build `d93ca20`, picture 3434 × 1816: 16 episodes, 60 a second, 1 skip. Nothing in either had counted what he saw: no meter compares the two apps.
+
+**What it was.** Two inks of two kinds stood side by side, and both were soft.
+
+- *The ink that jets blow* was the fluid's own. It goes from cell to cell sixty times a second, and each time it is read between the cells and so blurred a little. In his view it was worse: under a zoom the piece's own ink is carried by the plainest reading, and a finer window laid over it could not bring back what was lost. An edge was some five cells wide after a second.
+- *The ink that jets catch* was the film's, 36 pictures of 832 cells a side for a piece one and a half times as wide as it is high. A tenth of the fluid's soft ink went into each (`TOWARD`, since Sun 27 Dec, so that the two inks stay one).
+- *Mini* has one film of 24 pictures a period and finds both inks in it by a walk back along the wind. Nothing is copied from cell to cell on the way.
+
+About half of what he saw is that. The rest is the flow, which is another one in Mini (below).
+
+**Built.**
+
+- *Both inks are the film's* (`src/fluid-turn-gl.js`, `src/fluid-turn-shaders.js`, `src/fluid-walk-shaders.js`). One program draws both, from one film, by one walk. `TOWARD` is out, and so are the rules that it had needed.
+- *The film has square cells*, 24 pictures of its ink a period and three of the flow and of the wind to each. The picture that is shown has about a cell to a pixel of the screen, and changes its size in steps, so a zoom that goes to and fro changes nothing (`src/plan-film.js`).
+- *What is thinner than a cell is not lost and does not flicker.* Where the flow presses ink together a cell takes the mean of all that it stands for in the picture before, and so does a pixel of what is shown.
+- *A zoom's window shows the same two inks*, in the plane, the hyperbolic plane and on the ball. In the plane none opens while a cell of the film is under 2.5 pixels, and on his laptop the window of a ball has a texel to a pixel and a half.
+- *A page of a ball is smeared at one point*, where the ball has no turns of its own (`∗`, `×`, `22`). That point stood in a mouth, and the ink there was spray. It stands away from every mouth now.
+- *A stroke of the pencil* lies on a picture of its own until the film has it. It is in every frame, on a running print and on a stopped one. On a stopped print it stays where it was drawn until the print goes on. In the build before a hand also stirred the blown ink there; with both inks found at the clock's own time there is nothing to stir while the clock stands.
+- *By device.* On his laptop (told by its card's name, an M3 Max or larger) the film may take 420 MB and what is shown 2.6 million texels, and the film is as fine from its first picture on as it is ever shown: so a print that is stopped and then zoomed is as sharp as one that was near from the beginning. Another strong desk has 210 MB and .7 million, a tablet or a phone 48 MB and .43 million, and a lower level of the quality has less of the second (`src/plan-film.js`).
+- *The dear frame.* A new picture of the film is a walk of its own, four times a second, and it fell into the frame with the longest walk. The pictures stand half a step earlier now, and that frame has the shortest.
+- *No draw reads the picture that it writes.* A browser refuses such a draw without a word to the page, and so the ink that is going to be caught was black on every print that stood. The engine's lab and the unit tests had it right, for their cards did not ask. Both ask now (`test/fluid-reads-no-target.test.js`).
+
+**Left out, and why.** 
+
+- *Jets that take in ink.* In Mini, as it was that morning, a jet that catches also takes in every other ink that comes to it, and that made its ground black. In the full app it was tried and taken out again: on `∗4•` three quarters of the light went, on `∗5•` two thirds, on `432` a third, and whole plumes and the swirls round the centers with it. Without it nine in ten of the 368 pictures have 1.02 to 1.12 of the light that they had. (Mini has given it up as well, with its ribbons of the same day.)
+- *Mini's lower friction.* Its swirls last longer and wind up more. That is another flow and not a sharper drawing of this one, so it is his to choose: `docs/reports/sharper-jets/` shows it.
+
+**Checked.**
+
+- *His view at his window's size*, by the engine without a browser, before and now: an edge 8.5 and 3.5 px wide; a place and its mirror partner 9.8 and 2.7 of 255 apart, 4.1 and 0.6 ms late; unevenness of the motion .071 and .065 (of the forward ink alone .058 and .065), the beat of the film 1.57 and 1.09; 608 and 621 MB. His `432` of Sunday, 4.6 times zoomed: 11.7 and 4.2 px. `442`: 5.4 and 2.9.
+- *At the sizes of the iPad, the Pixel 9 and the Pixel 10*: his strip 6.4 and 4.2 px, 5.9 and 3.8, 7.1 and 3.4; the zoomed `432` 10.8 and 7.6, 15.9 and 7.3, 10.2 and 4.4; `442` 4.9 and 3.6, 4.5 and 3.1, 4.0 and 2.9.
+- *All 368 reversals* beside the build that was live at noon, on one card: every film whole, in his laptop's class too; the law 1.8 of 255 off in the middle and 7.6 at 95 in 100, where it was 5.8 and 12.8 (worse by over 1 on two views, both `off`); the same picture everywhere, blocks of 16 pixels 5.4 of 255 apart in the middle.
+- *Views without a reversal*: 246 of them, 984 pictures, all the same to the last digit.
+- *Evenness, 37 views at 600 pixels a side*: both inks .135 where it was .115, the forward ink alone .132 where it was .099. The forward ink was carried by the fluid step by step and is found by a walk now, as the backward one was. It shows most where a hyperbolic piece is small: there the film's rhythm is three times as strong as the other steps on a few views. At the real sizes of his laptop and his iPad it is not (1.1 and 1.6 on `642`, 1.5 on both before).
+- *In Chrome*, the 34 browser sections with a reversal on a rented NVIDIA card: 194 of 195 pass, 195 of 195 on the base. The one is a sleeping page in the Voronoi print, which draws no film; on the mini it passes on this tree and on main, twice each. Two sections go by the new film: its rhythm is 24 pictures a period, and a ball's takes 64 MB on a tablet and 25 on a phone.
+- *A tour* in Chrome on the mini through eight reversed views: zoomed, dragged, stopped, zoomed while stopped, drawn on, played, by day, in another window: no film lost, and nothing in the console that the page of this morning does not say as well.
+- *In the mini's own WebKit* at the iPad's size: nine reversed views solved and drawn, both inks there, no error.
+- *Unit tests*: the whole suite on the three lab machines, 8,401 tests. 25 fail, and each of them fails there on the base too (a browser, a `git` repository or a Mac's own command that those machines lack).
+- *Budgets*: the two reversed views are set to what a frame asks for now, with the reasons.
+- Five agents read the change to break it, five more to refute them, and two more read the pencil and the sizes. What stood of their findings is mended, or in `QUEUE.md`, item 37.
+
+**What it costs.** On an M4's card, by turns with the build before, a step and its frame at his laptop's size: his strip 19.9 ms for 25.4, `∗•` 37.5 for 36.2, `442` 24.7 for 12.0, his zoomed `432` 28.6 for 16.6. His laptop's card should need about a quarter of that. Memory there: `442` 719 MB for 299, `∗•` 1158 for 710. At the iPad's size a frame takes 1.04 to 1.22 of what it took, and the memory is within 16 MB; a phone has at most 25 MB more.
+
+**Not tried.** His devices: the M5's own card, the iPads, the phones, and Safari itself. A pencil or a finger in hand. A session of hours. The 51 browser sections without a reversal: their pictures are the same to the last digit.
+
+**Waiting for his look**, on the laptop, from which he spoke: https://yaroslavvb.github.io/orbiflow/#k=%2Aii&print=jets&tc=t2.r0.r0&v=0.5814556_0_0&z=1.548 . Then `∗•`: https://yaroslavvb.github.io/orbiflow/#k=%2A.&print=jets&tc=c2.1_t2.r0 , and his `432` of Sunday: https://yaroslavvb.github.io/orbiflow/#k=432&chart=peirce&print=jets&tc=t2.r0.0&v=-0.1675271_0.1375316_-0.0236082_0.9759418_-0.0354141_-0.1591706&z=4.625 . What to say of Mini's lower friction stands on the page.
