@@ -2205,8 +2205,10 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     return work();
   };
   const behindIt = (more) => { if (more) turnsOf(gl).sent(); return more; }, progsOf = (torus) => (torus ? [skinProg, plainProgs, printProg] : [printProg, plainProgs]);
+  // (as many of them in one turn as a millisecond has room for. One a turn, as until Mon 28 Dec 2026, each program that the stage came to have put the first draws of all of them off by 0.05 s)
+  const finishSome = (torus) => { const from = performance.now(); let more; do more = progsOf(torus).some((p) => p.finish()); while (more && performance.now() - from < 1); return more; };
   S.warm = (torus = false, free = true) => inTurn(() => behindIt(step(asks) || progsOf(torus).some((p) => p.begin(free)) || step(meshes)
-    || progsOf(torus).some((p) => p.linking()) || progsOf(torus).some((p) => p.finish())));
+    || progsOf(torus).some((p) => p.linking()) || finishSome(torus)));
   S.isHeld = (torus = false) => !glFailed && !!life && (asks.length > 0 || progsOf(torus).some((p) => !p.isBegun()));
   S.isComing = (torus = false) => !glFailed && !!life && (asks.length > 0 || progsOf(torus).some((p) => !p.isThere()));
   // (none is made where the browser cannot say when a program is linked, for then none is taken before a figure is to be seen; nor while the figure does not stand as it was drawn last)
