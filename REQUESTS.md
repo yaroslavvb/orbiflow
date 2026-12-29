@@ -34241,6 +34241,12 @@ It answers what stood under "His to decide" in the entry on why Chrome drops the
 
 **Not tried.** The laptop's screen: he was at work on it, and no test window opened there. So neither the lost pictures nor the delay were measured on this build, and with the Surface in front the filter was never measured at all.
 
+**His word again**, Tue 29 Dec 2026, about 00:35, typed, to the session of Hub #609, which had asked the same: "Yes, smoother". It was live by then.
+
+**Read from his own visits** (29 Dec, the collector's last 500 episodes, the laptop in Chrome, only parts with the meter on). Nothing is proven yet, for his laptop's panel changed at the same time: the builds before (e87b220, 2ac4534) ran at 60 refreshes a second, those after (5a9ce64, eda24b5, 3c4bf4a) at 120. After: 403 pictures that the screen kept too long in 679 s, .59 a second; of the 367 with their times, four in five stood 8 ms too long and one in five 16 ms or more, about one in 9 s. Before: 710 in 2,233 s, .32 a second, each of 16 ms or more. With a hand on the page: .78 a second after (one in five of a whole picture), .13 before. Every number of the afternoon that led to this change (2 and 3 refreshes, 17 ms, 3 lost a second) is of 60 refreshes, and nobody has measured what the filter does at 120.
+
+**Not tried:** the filter on and off by turns on the panel at 120. A trial at 00:43 found his windows over the test window and recorded nothing; it took no focus.
+
 **His to say:** whether the picture now hangs behind his hand.
 
 **Waiting for his look** · the laptop in Chrome, a scroll and a drag: [with it](https://yaroslavvb.github.io/orbiflow/#k=2*2&chart=stereo&print=jets), and [without](https://yaroslavvb.github.io/orbiflow/?opt=mac.third:0#k=2*2&chart=stereo&print=jets).
