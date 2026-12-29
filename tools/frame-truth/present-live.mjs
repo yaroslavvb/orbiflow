@@ -27,6 +27,9 @@
 // for its permission to record the screen; nothing of what is read is kept. The page then hears `"by":"picture"`.
 //
 //   --picture      look at the page's own picture where macOS allows it (with --install: at every login)
+//   --no-square    and leave out the one square that stays then. It counts nothing: it keeps the screen awake. macOS leaves
+//                  out up to 27 of a browser's pictures a second, in spells, where nothing else on that screen has a new
+//                  picture at each refresh, and next to none where something has (README.md, "The square that stays")
 //
 // The page: open it once with sync=screen in its address,
 //   https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#sync=screen
@@ -262,7 +265,9 @@ function readFor(res, q) {
   const list = listDisplays(), d = list.find((o) => x >= o.x && y >= o.y && x + w <= o.x + o.w && y + h <= o.y + o.h);
   if (!d) return null;
   const child = spawn(reads, ['--display', String(d.id), '--rect', [x, y, w, h].join(','), '--every', String(every)], { stdio: ['ignore', 'pipe', 'ignore'] });
-  const reader = { child, display: d.id, held: 0 };
+  const square = has('--no-square') ? null : spawn(bin, ['--stream', '--bare', '--no-activate', '--alpha', String(alpha), '--size', `${size},${size}`, '--origin', `4,${Math.round(d.h - size - 4)}`, '--display', String(d.id), '--tag', '0', '--transaction'], { stdio: 'ignore' });
+  if (square) square.on('error', () => {});
+  const reader = { display: d.id, held: 0, square: !!square, stop() { child.kill(); if (square) square.kill(); } };
   let buf = '', told = false;
   const tell = (m) => { logLine('out', m); send(res, m); };
   child.stdout.on('data', (chunk) => {
@@ -277,7 +282,7 @@ function readFor(res, q) {
       if (m.t === 'held') { reader.held += m.n; tell({ t: 'skip', by: 'picture', how: 'held', display: d.id, atMs: m.atMs, n: m.n, seen: 1, of: 1 }); }
     }
   });
-  const gone = () => { if (clients.get(res) !== reader) return; clients.set(res, null); clientsChanged(); send(res, { t: 'displays', displays: listing() }); };
+  const gone = () => { if (square) square.kill(); if (clients.get(res) !== reader) return; clients.set(res, null); clientsChanged(); send(res, { t: 'displays', displays: listing() }); };
   child.on('error', gone);
   child.on('close', gone);
   return reader;
@@ -300,12 +305,12 @@ http.createServer((req, res) => {
     send(res, { t: 'hello', v: 1, helper: 'present-live', witnesses: K, displays: listing() });
     clients.set(res, readFor(res, u.searchParams));
     clientsChanged();
-    req.on('close', () => { const reader = clients.get(res); clients.delete(res); if (reader) reader.child.kill(); clientsChanged(); });
+    req.on('close', () => { const reader = clients.get(res); clients.delete(res); if (reader) reader.stop(); clientsChanged(); });
     return;
   }
   if (u.pathname === '/status') {
     res.writeHead(200, { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-    res.end(JSON.stringify({ helper: 'present-live', v: 1, running, since: startedAt, pages: clients.size, pictures: [...clients.values()].filter(Boolean).map((r) => ({ display: r.display, held: r.held })), mayRead: !!reads && mayRead(), witnesses: K, displays: [...displays.values()].map((d) => ({ ...pub(d), held: d.held, lost: d.lost, byOneCounterAlone: d.alone, theCountersOwn: d.own })) }));
+    res.end(JSON.stringify({ helper: 'present-live', v: 1, running, since: startedAt, pages: clients.size, pictures: [...clients.values()].filter(Boolean).map((r) => ({ display: r.display, held: r.held, square: r.square })), mayRead: !!reads && mayRead(), witnesses: K, displays: [...displays.values()].map((d) => ({ ...pub(d), held: d.held, lost: d.lost, byOneCounterAlone: d.alone, theCountersOwn: d.own })) }));
     return;
   }
   // The two built pages, straight from the repository's docs folder (a page opened from here has no permission to ask for).
@@ -330,6 +335,6 @@ if (!quiet) {
   }, 30000);
 }
 
-const stop = () => { stopping = true; for (const r of clients.values()) if (r) r.child.kill(); clients.clear(); stopAll(); if (logTo) logTo.end(); setTimeout(() => process.exit(0), 50); };
+const stop = () => { stopping = true; for (const r of clients.values()) if (r) r.stop(); clients.clear(); stopAll(); if (logTo) logTo.end(); setTimeout(() => process.exit(0), 50); };
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);
