@@ -104,7 +104,7 @@ for (const [device, sig] of [['laptop', 'ff'], ['ipad-chrome', 'fx'], ['ipad-chr
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 30);
 
-for (const device of pickDevices('laptop,ipad-chrome,pixel-10')) section(`${NOTE}, on the ${device.id}: a hand on it, its address, Centre, and another view and back`, async () => {
+for (const device of pickDevices('laptop,ipad-chrome,pixel-10')) section(`${NOTE}, on the ${device.id}: what a hand takes of it goes round with the hand, its address opens it again, Centre is home, and it comes back from the other views as it was`, async () => {
   const err0 = errors.length, rows = [], told = [], half = Math.PI;
   const INV = (g) => [g[0], g[3], -g[6], g[1], g[4], -g[7], -g[2], -g[5], g[8]], by = (M, q) => [0, 3, 6].map((i) => M[i] * q[0] + M[i + 1] * q[1] + M[i + 2] * q[2]);
   const { ctx, page: P } = await openBare(contextOf(device), 'k=ff&chart=ring&print=pebbles&marks=0');

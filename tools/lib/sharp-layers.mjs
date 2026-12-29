@@ -201,7 +201,7 @@ export function netPage({ px = 40 } = {}) {
     const r = pane().getBoundingClientRect(), at = { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, side: Math.min(r.width, r.height) };
     if (page().state().main === 'surface' && !page().unfold.state().open) return at;
     // (the half-plane has its middle one unit over its rim, and a frieze's ring has a hole in the middle: there the hand is on the band)
-    const v = page().paintView(), c = document.getElementById('c2').getBoundingClientRect(), g = v.geom, x = g && v.chart === 'uhp' ? g.cx : v.cx, y = g && v.chart === 'uhp' ? g.y0 - g.S : v.chart === 'ring' ? v.cy - v.euclidGeom.ringMid : v.cy;
+    const v = page().paintView(), c = document.getElementById('c2').getBoundingClientRect(), g = v.geom, x = g && v.chart === 'uhp' ? g.cx : v.cx, y = g && v.chart === 'uhp' ? g.y0 - g.S : v.chart === 'ring' ? v.cy - (v.euclidGeom ? v.euclidGeom.ringMid : g.S / g.rn) : v.cy;
     return x > 0.1 * v.W && x < 0.9 * v.W && y > 0.1 * v.H && y < 0.9 * v.H && c.width > 0.8 * r.width ? { ...at, clientX: c.left + x, clientY: c.top + y } : at;
   };
   const send = (ev, at) => { (document.elementFromPoint(at.clientX, at.clientY) || document.body).dispatchEvent(ev); };
