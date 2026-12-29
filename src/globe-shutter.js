@@ -127,9 +127,9 @@ export function createGlobeShutter(gl, { p, u }) {
   return {
     fill,
     along: ({ back, now, then }, marks) => ({ p, u, look, tell() { gl.uniform1i(u.uMarks, +marks); gl.uniformMatrix3fv(u.uBack, false, back); gl.uniform4f(u.uNow, ...now); gl.uniform4f(u.uThen, ...then); bindTex2D(gl, blocks, BLOCKS_UNIT); gl.activeTexture(gl.TEXTURE0); } }),
-    /** Its first draws (gl3.js, "what the stage is made of, and when"): '', of the blocks, and of a picture; 'sums', of moments that are added up, the first one and another; 'laid', of the ground under what is painted. */
+    /** Its first draws, each for a turn of its own (gl3.js, "what the stage is made of, and when"): 'blocks'; '', of a picture; 'sums', of moments that are added up, the first one and another; 'laid', of the ground under what is painted. */
     first(what = '') {
-      if (!what) { look(null, BLOCK, BLOCK); gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
+      if (what === 'blocks') { look(null, BLOCK, BLOCK); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return; }
       gl.useProgram(p); gl.bindVertexArray(nothing); if (what !== 'laid') gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (what) { gl.enable(gl.BLEND); gl.blendFunc(what === 'laid' ? gl.ONE_MINUS_DST_ALPHA : gl.ONE, gl.ONE); gl.drawArrays(gl.TRIANGLES, 0, 3); }
     },

@@ -375,7 +375,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     first(PLAIN[0], '3d', () => firstWith(ball, ballMesh.vao)),
     first(PLAIN[2], '3d', () => firstWith(bead, beadMesh.vao)),
     first(PLAIN[2], 'pale', pale), first(PLAIN[2], 'pale smeared', () => blur.first(pale)),   // (leaveBehind: paleBeside, and tellFar, of one moment and of several)
-    first(PRINT[3], '3d', () => lastPicture?.draw(-1, -1, 1, 1, 0)), first(PRINT[5], '3d', () => uprightPass?.first()), first(PRINT[6], '3d', () => globeShutter?.first()), first(PRINT[6], 'sums', () => blur.first(() => globeShutter?.first('sums'), true)),
+    first(PRINT[3], '3d', () => lastPicture?.draw(-1, -1, 1, 1, 0)), first(PRINT[5], '3d', () => uprightPass?.first()), first(PRINT[6], 'blocks', () => globeShutter?.first('blocks')), first(PRINT[6], '3d', () => globeShutter?.first()), first(PRINT[6], 'sums', () => blur.first(() => globeShutter?.first('sums'), true)),
     first(PRINT[6], 'laid', () => globeShutter?.first('laid')), first(PRINT[6], 'laid smeared', () => blur.first(() => globeShutter?.first('laid'))),
     ...[1, 2].map((n) => first(PRINT[1], 'shut' + n, () => edgeShutter?.first(0, () => printPass?.first(wearing(false).wear, n)))), ...[1, 2].map((n) => first(PRINT[4], 'shut' + n, () => edgeShutter?.first(n))),
     first(PLAIN[1], '3d', () => firstWith(patch, pvao)),
