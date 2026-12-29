@@ -59,6 +59,15 @@ test('the look of the ink does not count, and all that the flow goes by does', (
   try { assert.notEqual(wordOf(m, text, { engine: ENGINE }), w, 'the look'); } finally { setJetLook(was ? 'glow' : 'fill'); }
 });
 
+test('a phone and a laptop have a film each: a coarse grid has another flow', () => {
+  for (const [sig, text, coarse, fine] of [['*442', 'c2.1.0.0_t2.r0.0.0', [128, 160], [224, 256, 448]], ['*2223', 'c2.0.0.0.1_t2.0.0.0.r1', [128], [160, 224, 256]]]) {
+    const at = (grid) => wordOf(makeModel(sig), text, { grid }), a = at(coarse[0]), b = at(fine[0]);
+    assert.ok(isFilmKey(a) && isFilmKey(b) && a !== b, `${a} ${b}`);
+    for (const g of coarse) assert.equal(at(g), a, `${sig} on ${g}`);
+    for (const g of fine) assert.equal(at(g), b, `${sig} on ${g}`);
+  }
+});
+
 test('one step of a slider is another film', () => {
   const m = makeModel('*2223'), text = 'c2.0.0.0.1_t2.0.0.0.r1', w = wordOf(m, text), id = Object.keys(m.st.cuts)[0], len = m.st.cuts[id].len, seen = new Set([w]);
   for (const by of [0.01, 0.02, -0.01]) { setLen(m, id, len + by); refresh(m); seen.add(wordOf(m, text)); }

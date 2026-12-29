@@ -42,6 +42,8 @@ test('what is no film is refused, on the way in and on the way out', () => {
   for (const bad of [null, {}, { ...film, side: [32, 31] }, { ...film, period: 0 }, { ...film, start: NaN }, { ...film, data: film.data.map((x, i) => (i === 77 ? NaN : x)) }]) assert.equal(packFilm(bad), null);
   const bytes = packFilm(film);
   for (const bad of [null, new Uint8Array(0), new TextEncoder().encode('<!doctype html><html><body>a page of the server’s own</body></html>'), bytes.subarray(0, 60), bytes.subarray(0, bytes.length >> 1)]) assert.equal(unpackFilm(bad), null);
+  // (one wrong bit anywhere: in the step it made a flow of any strength, and one of the first bytes of the waves another flow)
+  for (let at = 0; at < bytes.length; at += at < 40 ? 1 : 97) { const off = bytes.slice(); off[at] ^= 1 << (at % 8); assert.equal(unpackFilm(off), null, `a wrong bit in the byte ${at}`); }
   const newer = bytes.slice(); newer[2]++;
   assert.equal(unpackFilm(newer), null);
 });

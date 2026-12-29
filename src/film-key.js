@@ -12,6 +12,12 @@ import { turnFor, TURN_SHOTS, TURN_FLOWS } from './tc-turn.js';
 /** The version of the fluid: to be raised with every change after which the same jets make another flow (`node tools/films.mjs --check` says when the files of the solver are no longer those that the shipped films were made with). */
 export const FLOW = 1;
 
+/**
+ * And the grid counts, by whether it is a coarse one: with fewer cells a side than this. A phone's flow has 128 or 160 of them, on a wallpaper, and a laptop's 256, and what the one finds is 26 to 45 % off what the other does (on ∗442, 2222 and 4∗2; 128 from 160 is 11 to 15 %, and two solves on one grid 4 to 19 %). On the hyperbolic plane it is 128
+ * against 160 to 256, and 18 to 31 % (∗642, ∗2223, 444). With the laptop's film a phone opened on another picture than its own, and went over to that for three periods (Mon 28 Dec 2026).
+ */
+const COARSE = { E: 192, H: 144 };
+
 const SUMS = 4, FINE = 3e-3;
 
 /** `text` as 53 bits, in letters and digits (cyrb53). */
@@ -39,10 +45,10 @@ function createSums() {
 const round = (sums, x) => { sums.add(Math.cos(2 * Math.PI * x)); sums.add(Math.sin(2 * Math.PI * x)); };
 
 /**
- * The word for the flow of what is up, or '' where no time runs backwards on it, and on a ball, whose film cannot be given back yet (fluid-turn-film.js): then nothing is looked for, and nothing kept. `domain`: the fluid's piece; `set`: the jets on it (jets.js, buildJets); `engine`: the fluid's numbers for the jets (fluid-settings.js, numbersFor); `speed`: how hard they push, where a visitor has set it.
+ * The word for the flow of what is up, or '' where no time runs backwards on it, and on a ball, whose film cannot be given back yet (fluid-turn-film.js): then nothing is looked for, and nothing kept. `domain`: the fluid's piece; `set`: the jets on it (jets.js, buildJets); `engine`: the fluid's numbers for the jets (fluid-settings.js, numbersFor); `speed`: how hard they push, where a visitor has set it; `grid`: how many cells a side the flow is to have (not said: a fine one).
  * What of a jet goes by degrees as it comes (its strength, its width) is told as it will be.
  */
-export function filmKey({ domain, set, engine, speed = TUNE.speed }) {
+export function filmKey({ domain, set, engine, speed = TUNE.speed, grid = Infinity }) {
   const turn = turnFor(domain);
   if (!turn || turn.kind === 'S' || !(turn.period > 0) || !set?.jets?.length || !engine) return '';
   const { kind } = domain, sums = createSums(), said = [FLOW, kind, turn.period, turn.at, TURN_SHOTS * TURN_FLOWS, domain.tc.hold ? 1 : 0, domain.times?.N || 0, domain.frieze ? 1 : 0, domain.rosette ? 1 : 0];
@@ -58,8 +64,8 @@ export function filmKey({ domain, set, engine, speed = TUNE.speed }) {
     sums.all([j.radius, j.base], 20); sums.all([j.gain, j.sway || 0, j.turn || 0]);
     if (j.uv) { round(sums, j.uv[0]); round(sums, j.uv[1]); sums.all([...j.ahead, ...j.left]); } else sums.all([...j.q, ...j.ahead, ...j.left]);
   }
-  return `${kind.toLowerCase()}${FLOW}${hashOf(`${said.join('|')}#${sums.text()}`)}`;
+  return `${kind.toLowerCase()}${grid < COARSE[kind] ? 'c' : ''}${FLOW}${hashOf(`${said.join('|')}#${sums.text()}`)}`;
 }
 
 /** Whether that is such a word, of this version of the fluid. */
-export const isFilmKey = (key) => typeof key === 'string' && new RegExp(`^[eh]${FLOW}[0-9a-z]{11}$`).test(key);
+export const isFilmKey = (key) => typeof key === 'string' && new RegExp(`^[eh]c?${FLOW}[0-9a-z]{11}$`).test(key);

@@ -2,13 +2,13 @@
 // The films of the flow that stand beside the page (docs/films/), by which a view with a time reversal opens without its solve: src/film-store.js finds them, data/films.json lists the views.
 //
 //   node tools/films.mjs --page <built page>   opens each view in Chromium, solves until its flow comes round or nearly, and writes docs/films/<word>.bin, src/film-list.js and what was made into data/films.json. The page is built anew then: it holds the list.
-//     --only <text>     the views with that in their address alone; the others stay as they are
+//     --only <text>     the views with that in their address alone ('on a phone': those); the others stay as they are
 //     --most <n>        so many solves for a view at the most (4)
 //     --out <folder>    the films go there, and neither list is written: a trial
 //   node tools/films.mjs --check               what no longer fits, with no browser: a view that would ask for another word than its film has, a film that is missing or left over, and which files of the solver are others than those that it was made with. Ends with 1 where there is anything
 //   node tools/films.mjs --same '<why>'        the files of the solver have changed and the flow has not (a comment, the ink, how a solve is paced): the films stay, with that said
 //
-// A browser on a busy machine: a few seconds a view. It is served no film and has no store of its own, so that it solves.
+// A browser on a busy machine: a few seconds a view, which is opened twice, as a laptop opens it and as a phone does, for a coarse grid has another flow (src/film-key.js). It is served no film and has no store of its own, so that it solves.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -29,23 +29,32 @@ const LIST = at('data/films.json'), WORDS = at('src/film-list.js'), FILMS = at('
 
 /** The files that say what flow the same jets make. */
 export const SOLVER = ['fluid-shaders-sim', 'fluid-shaders-common', 'fluid-shaders-fold', 'fluid-shaders-parts-h', 'fluid-shaders-flow-h', 'fluid-shaders-splat', 'fluid-far-gl', 'fluid-far-shaders', 'fluid-gl-far', 'fluid-gl-step', 'fluid-substeps', 'fluid-quality', 'fluid-cusp-gl', 'fluid-cusp-shaders', 'fluid-cusp-splats', 'fluid-cusp-step',
+  'fluid-gl-splats', 'fluid-hold-gl', 'fluid-hold-shaders', 'plan-fluid-step', 'fluid-turn-film',
   'fluid-turn-gl', 'fluid-turn-shaders', 'fluid-feed', 'fluid-domain-copies', 'jet-packets', 'jet-look', 'tc-turn'].map((f) => `src/${f}.js`);
 /** Each with a mark of its text, without the lines that are words alone. */
 export const marksOf = (root = ROOT) => Object.fromEntries(SOLVER.map((f) => [f, crypto.createHash('sha256').update(fs.readFileSync(path.join(root, f), 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\/?\*)/.test(l)).join('\n')).digest('hex').slice(0, 10)]));
 
+/** A view on a coarse grid, by its address with this after it: a phone's, of 160 cells a side on a flat surface (the inverted chart's: a tablet has as many, and a phone 128 in the plane) and of 128 on a hyperbolic one. */
+export const COARSE = ' on a phone';
+const PHONE = { viewport: { width: 412, height: 700 }, hasTouch: true, isMobile: true };
+/** Each view of the list on both grids. */
+export const onBoth = (views) => views.flatMap((v) => [v, v + COARSE]);
+const partsOf = (view) => (view.endsWith(COARSE) ? { address: view.slice(0, -COARSE.length), grid: 128 } : { address: view, grid: 256 });
+
 /** The word for a view of the list, told in Node as the page tells it. */
-export function wordOf(address) {
+export function wordOf(view) {
+  const { address, grid } = partsOf(view);
   const m = decode(address), a = tcParse(new URLSearchParams(address).get('tc'));
   if (!m || !a) return '';
   tcSetRetryMs(0); tcClear(); tcSet({ ...a, sig: tcSigOf(m) }); setJetLook('glow');
   const domain = buildFluidDomain(m);
-  return filmKey({ domain, set: buildJets(m, domain), engine: { ...JET_LOOKS.glow, multiscale: MULTISCALE_DEFAULT, velFade: turnedVelFade(domain) } });
+  return filmKey({ domain, set: buildJets(m, domain), engine: { ...JET_LOOKS.glow, multiscale: MULTISCALE_DEFAULT, velFade: turnedVelFade(domain) }, grid });
 }
 
 /** What does not fit, a line each. `there`: the names in the folder. */
 export function faultsOf({ views, made }, there, marks, word = wordOf) {
   const out = [], words = new Set();
-  for (const v of views) {
+  for (const v of onBoth(views)) {
     const now = word(v), its = made.films?.[v], was = its?.here || its?.word;
     if (its) words.add(`${its.word}.bin`);
     if (!isFilmKey(now)) out.push(`${v}: has no flow with a time reversal`); else if (!its) out.push(`${v}: not made yet`); else if (was !== now) out.push(`${v}: its jets, its piece or the fluid's numbers are others now (${was} was made, ${now} is asked for)`); else if (!there.includes(`${its.word}.bin`)) out.push(`${v}: its film is not there`);
@@ -92,14 +101,14 @@ async function takeFilm(page) {
 }
 
 async function make({ page: file, only, most, out }) {
-  const list = JSON.parse(fs.readFileSync(LIST, 'utf8')), films = { ...list.made.films }, dir = out || FILMS, views = list.views.filter((v) => v.includes(only)), missed = [];
+  const list = JSON.parse(fs.readFileSync(LIST, 'utf8')), films = { ...list.made.films }, dir = out || FILMS, all = onBoth(list.views), views = all.filter((v) => v.includes(only)), missed = [];
   fs.mkdirSync(dir, { recursive: true });
   const srv = await servePage(fs.readFileSync(file), { at: ['/index.html'] }), browser = await (await loadPlaywright()).chromium.launch({ executablePath: resolveChromeBin(), headless: true, args: ['--enable-webgl', '--ignore-gpu-blocklist'] });
   for (const v of views) {
-    const page = await browser.newPage({ viewport: { width: 700, height: 700 } }), t0 = Date.now(), here = wordOf(v);
+    const page = await browser.newPage(v.endsWith(COARSE) ? PHONE : { viewport: { width: 700, height: 700 } }), t0 = Date.now(), here = wordOf(v), { address } = partsOf(v);
     try {
       await page.addInitScript(() => Object.defineProperty(window, 'indexedDB', { value: undefined }));
-      await page.goto(`${srv.origin}/index.html#${v}&print=jets`);
+      await page.goto(`${srv.origin}/index.html#${address}&print=jets${v.endsWith(COARSE) && here[0] === 'e' ? '&chart=inverted' : ''}`);
       await page.waitForFunction(() => window.orbiflow?.jetsFilm && window.orbiflow.jetsTurn().can, null, { timeout: 30000 });
       const moved = [];
       let was = null, now = null, best = null, change = Infinity, solves = 0;
@@ -124,10 +133,10 @@ async function make({ page: file, only, most, out }) {
   }
   await browser.close(); srv.server.close();
   if (!out) {
-    const kept = Object.fromEntries(list.views.filter((v) => films[v]).map((v) => [v, films[v]])), words = [...new Set(Object.values(kept).map((f) => f.word))].sort();
+    const kept = Object.fromEntries(all.filter((v) => films[v]).map((v) => [v, films[v]])), words = [...new Set(Object.values(kept).map((f) => f.word))].sort();
     for (const f of inFolder()) if (!words.includes(f.slice(0, -4))) fs.unlinkSync(path.join(FILMS, f));
     // (the marks are of a run over the whole list)
-    const solver = views.length === list.views.length ? marksOf() : list.made.solver;
+    const solver = views.length === all.length ? marksOf() : list.made.solver;
     fs.writeFileSync(LIST, `${JSON.stringify({ ...list, made: { flow: FLOW, solver, films: kept } }, null, 2)}\n`);
     fs.writeFileSync(WORDS, `${fs.readFileSync(WORDS, 'utf8').split('\n')[0]}\nexport const SHIPPED = new Set([${words.map((w) => `\n  '${w}',`).join('')}${words.length ? '\n' : ''}]);\n`);
     console.log(`${words.length} films, ${(Object.values(kept).reduce((n, f) => n + f.kB, 0) / 1000).toFixed(2)} MB. Build the page now: it holds their list`);

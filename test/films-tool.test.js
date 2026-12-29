@@ -2,25 +2,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { faultsOf, changeOf, wordOf, marksOf, SOLVER } from '../tools/films.mjs';
+import { faultsOf, changeOf, wordOf, marksOf, onBoth, COARSE, SOLVER } from '../tools/films.mjs';
 import { isFilmKey } from '../src/film-key.js';
 import { streams } from './_film.js';
 
 const list = JSON.parse(fs.readFileSync(new URL('../data/films.json', import.meta.url), 'utf8'));
 
-test('every view of the list has a flow with a time reversal, and no two have the same', () => {
-  const words = list.views.map(wordOf);
-  for (const [i, w] of words.entries()) assert.ok(isFilmKey(w), list.views[i]);
-  assert.equal(new Set(words).size, words.length, list.views.filter((v, i) => words.indexOf(words[i]) !== i).join(', '));
+test('every view of the list has a flow with a time reversal, and no two have the same, nor one on a phone the laptop’s', () => {
+  const views = onBoth(list.views), words = views.map(wordOf);
+  for (const [i, w] of words.entries()) assert.ok(isFilmKey(w), views[i]);
+  assert.equal(new Set(words).size, words.length, views.filter((v, i) => words.indexOf(words[i]) !== i).join(', '));
 });
 
 test('what no longer fits is said by its view', () => {
-  const word = (v) => ({ a: 'e100000000001', b: 'e100000000002' })[v] || '', made = { solver: { 'src/x.js': '1' }, films: { a: { word: word('a') }, b: { word: word('b') } } }, views = ['a', 'b'], there = [`${word('a')}.bin`, `${word('b')}.bin`], marks = { 'src/x.js': '1' };
+  const word = (v) => ({ a: 'e100000000001', b: 'e100000000002', [`a${COARSE}`]: 'ec100000000001', [`b${COARSE}`]: 'ec100000000002' })[v] || '', made = { solver: { 'src/x.js': '1' }, films: Object.fromEntries(onBoth(['a', 'b']).map((v) => [v, { word: word(v) }])) }, views = ['a', 'b'], there = onBoth(views).map((v) => `${word(v)}.bin`), marks = { 'src/x.js': '1' };
   assert.deepEqual(faultsOf({ views, made }, there, marks, word), []);
   const said = (o, files = there, m = marks) => faultsOf({ views, made, ...o }, files, m, word).join('\n');
   assert.match(said({ made: { ...made, films: { ...made.films, b: { word: 'e100000000009' } } } }), /^b: .*others now/);
   assert.match(said({ views: ['a', 'b', 'c'] }), /^c: has no flow/);
-  assert.match(said({}, there.slice(0, 1)), /^b: its film is not there/);
+  assert.match(said({}, there.filter((f) => f !== 'e100000000002.bin')), /^b: its film is not there/);
+  assert.match(said({}, there.slice(0, 3)), /^b on a phone: its film is not there/);
   assert.match(said({ views: ['a'] }), /^e100000000002.bin: no view/);
   assert.match(said({}, there, { 'src/x.js': '2' }), /src\/x\.js/);
 });

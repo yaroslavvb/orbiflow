@@ -181,8 +181,8 @@ export function createFluidLoop(deps) {
   const paint = createFluidPaint({ deps, loop, ask, settings, strokeRound, fluidGL, devLoop, reqFrame, ensureFluidDomain });
   const feed = createFluidFeed({ deps, loop, ask, strokeRound, fluidGL, devLoop, perf, span: spans.feed });
   const told = createFluidTold({ deps, loop, ask, wavesGL, reqFrame, isPrintPaused });
-  /** What the flow of a time reversal goes by: the word that its film is kept under is told from it. */
-  const filmUp = () => ({ domain: loop.fluidDomain, set: loop.jetSet, engine: settings.numbersFor('jets', loop.fluidDomain), speed: styledJets() ? loop.styleOverrides.speed : undefined });
+  /** What the flow of a time reversal goes by, the grid it is found on too: the word that its film is kept under is told from it. */
+  const filmUp = () => ({ domain: loop.fluidDomain, set: loop.jetSet, engine: settings.numbersFor('jets', loop.fluidDomain), speed: styledJets() ? loop.styleOverrides.speed : undefined, grid: fluidGL.flowGrid?.() });
   wireFilms(solve, filmUp);
   const step = createFluidStep({ loop, ask, settings, solve, feed, fluidGL, reqFrame, isPrintPaused, ensureFluidDomain, sideAt: told.turnSideAt });
 

@@ -30,7 +30,7 @@ import { cancelFrame, onClock, requestFrame } from '../src/ahead.js';
 import { tierPreset } from '../src/plan-governor.js';
 import { createMockGl, mountCanvas, wholeText } from './_gl-mock.js';
 import './_links-beside.js';
-import { wordOf } from '../tools/films.mjs';
+import { wordOf, COARSE } from '../tools/films.mjs';
 import { SHIPPED } from '../src/film-list.js';
 import { TURN_WALKS, TURN_WARM } from '../src/tc-turn.js';
 import { watchFirstDraws } from '../tools/lib/first-draws.mjs';
@@ -690,6 +690,16 @@ test('the loop looks for the film of the piece that is up, a film that comes cut
       } finally { v.restore(); }
     }
   } finally { globalThis.fetch = was; }
+});
+
+test('a phone looks for the film of its own coarser grid, in the plane and in the inverted chart', async () => {
+  // (its flow is another than a laptop's: src/film-key.js, COARSE. With the laptop's film his link opened 16 of 255 from the picture that it went over to; Mon 28 Dec 2026)
+  const word = wordOf(`k=*442&tc=c2.1.0.0_t2.r0.0.0${COARSE}`);
+  assert.ok(SHIPPED.has(word) && word !== wordOf('k=*442&tc=c2.1.0.0_t2.r0.0.0'));
+  for (const chart of ['plane', 'inverted']) {
+    const v = visit({ phone: true });
+    try { await v.open('*442', chart, { tc: 'c2.1.0.0_t2.r0.0.0', load: true }); assert.equal(v.loop.apiSlice().jetsFilm.key(), word, chart); } finally { v.restore(); }
+  }
 });
 
 test('where the card refuses one of the film\'s programs, a print that stands has its first picture all the same, and no solve', async () => {

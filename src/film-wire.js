@@ -1,7 +1,7 @@
 // film-wire.js — the solve of a time reversal and the store of films, put together: where a piece comes that wants a film it is looked for (film-store.js) and handed over, and where a solve had to find one itself that is put away for the next time.
 //
 //   fluid   the loop's { onFilm(fn), giveFilm(film), readFilm({ soon }) } (fluid-turn-solve.js)
-//   up      () => { domain, set, engine, speed }, what the film's word is told from (film-key.js)
+//   up      () => { domain, set, engine, speed, grid }, what the film's word is told from (film-key.js)
 //   calm    (go) => …: calls `go` once a moment has come for what may hold a picture up: the film is read off the card then
 
 import { filmKey } from './film-key.js';

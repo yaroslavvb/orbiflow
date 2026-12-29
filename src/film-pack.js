@@ -14,9 +14,16 @@ import { createRest, whole } from './in-steps.js';
 export const LOSS = 0.02;
 /** So many waves along either side at the most, and so many round the period. */
 const WAVES = 128, ROUNDS = 30;
-const MARK = 0x4f46, FORM = 1, HEAD = 24;
+const MARK = 0x4f46, FORM = 2, HEAD = 28, SUM = 24;
 /** What a file may say of itself, so that a broken one asks for no memory. */
 const MOST_SIDE = 512, MOST_SHOTS = 256;
+
+/** A sum of all the bytes but its own four (FNV-1a), by which a file is known to be whole: a wrong bit in the step or in the numbers makes a flow of any strength, and one that is no number stays in the fluid. */
+function sumOf(bytes) {
+  let a = 0x811c9dc5;
+  for (let i = 0; i < bytes.length; i++) if (i < SUM || i >= HEAD) a = Math.imul(a ^ bytes[i], 0x01000193);
+  return a >>> 0;
+}
 
 // ---- the coder: a range coder of yes and no, each with a chance of its own that goes after what has come (LZMA's)
 
@@ -238,6 +245,7 @@ export function* packSteps(film, { loss = LOSS, rest = createRest() } = {}) {
   head.setUint16(4, w); head.setUint16(6, h); head.setUint16(8, shots); head.setUint8(10, across); head.setUint8(11, up);
   head.setFloat32(12, film.period); head.setFloat32(16, film.start); head.setFloat32(20, step);
   out.set(boxes, HEAD); out.set(body, HEAD + boxes.length);
+  head.setUint32(SUM, sumOf(out));
   return out;
 }
 
@@ -247,7 +255,7 @@ export function* packSteps(film, { loss = LOSS, rest = createRest() } = {}) {
 export function* unpackSteps(bytes, { most = Infinity, rest = createRest() } = {}) {
   if (!(bytes instanceof Uint8Array) || bytes.length < HEAD) return null;
   const head = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
-  if (head.getUint16(0) !== MARK || head.getUint8(2) !== FORM) return null;
+  if (head.getUint16(0) !== MARK || head.getUint8(2) !== FORM || head.getUint32(SUM) !== sumOf(bytes)) return null;
   const waves = head.getUint8(3), side = [head.getUint16(4), head.getUint16(6)], shots = head.getUint16(8), across = head.getUint8(10), up = head.getUint8(11), step = head.getFloat32(20), body = HEAD + 4 * waves;
   if (side.some((x) => x < 2 || x > MOST_SIDE) || shots < 2 || shots > MOST_SHOTS || waves !== wavesRound(shots) || across !== Math.min(WAVES, side[0]) || up !== Math.min(WAVES, side[1]) || !(step > 0) || bytes.length < body) return null;
   const boxes = bytes.subarray(HEAD, body), plane = across * up;
