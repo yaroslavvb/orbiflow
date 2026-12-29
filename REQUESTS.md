@@ -34071,3 +34071,24 @@ By principle:
 **How it was checked.** Six recordings of his panel, read by the number of each frame: 1,827 refreshes without a new picture. Through the page's monitor and Mini's account all 1,827 are in the count, and through the page's logger all are in the reports that it saves, each in one of them ([`test/lost-pictures-saved.test.js`](test/lost-pictures-saved.test.js)).
 
 **On his screen**, his view under a scroll for 20 seconds, the page and the helper as built: the recorder found 68 refreshes with no new picture, the helper told of the same 68, and the page counted each that it was told of.
+
+## Mon 28 Dec 2026, typed: why Chrome drops the pictures, and the first half of a mend · Hub #609
+
+> ok you can do it now
+
+(Asked whether to find out why Chrome drops pictures.)
+
+**Class.** Every picture that the laptop's panel loses, in both apps.
+
+**Found**, by recordings of the panel that read the number of each frame, 416 seconds of them by state:
+
+- *In spells macOS leaves out the pictures of a browser where nothing else on that screen has a new one at each refresh*: up to 27 a second, with the page's timings the same as in a good spell. One see-through square of 16 points on that screen ends it, on the other screen it does nothing. The helper had kept four of them until this afternoon, when `--picture` took them away: that may have made it worse for some hours.
+- *Chrome brings a picture to the screen two refreshes after its frame or three*, and keeps to one for a visit. With two the full app loses some 3 a second in spite of the square, with three .6. Mini has always three.
+
+**Built.** The helper keeps one square on the screen that the page is on, while the page listens ([`tools/frame-truth/README.md`](tools/frame-truth/README.md), "The square that stays"). Lost a second, without it and with it: Mini 21.4 and 1.1 by eight turns, the full app 14.3 and 2.1 by six.
+
+**His to decide.** Whether the full app should always take the three refreshes: with the square it then lost none in two starts, and the picture follows the hand 17 ms later than on the visits that have two now.
+
+**Not tried.** The Dell, his own Chrome, a panel at 120. **Known.** Only a Mac with the helper gains.
+
+**Waiting for his look** · the laptop in Chrome, both apps, a scroll.
