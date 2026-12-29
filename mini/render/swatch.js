@@ -35,8 +35,9 @@ export const swatchGLSL = `
   // Paint a point q of the model. Go over to the swatch while a pixel gets from one to two of its texels large.
   vec3 paintSmall(Sample s, vec3 q) {
     vec2 texels = vec2(textureSize(swatch,0))/repeat, at = (onto*q).xy/repeat;
+    vec2 right = fine*dFdx(at), up = fine*dFdy(at);
     float level = log2(s.pixel*inradius*sqrt(texels.x*texels.y));
     vec3 color = level < 1. ? paint(s) : vec3(0.);
     if (level <= 0.) return color;
-    return mix(color,colorOf(textureLod(swatch,at,min(level,16.)).rgb),min(1.,level));
+    return mix(color,colorOf(textureGrad(swatch,at,right,up).rgb),min(1.,level));
   }`;

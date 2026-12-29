@@ -49,6 +49,9 @@ export function gpu(canvas, programs = {}) {
     const levels = mipmaps ? Math.floor(Math.log2(Math.max(width, height))) + 1 : 1;
     for (const way of ['S', 'T'])
       gl.texParameteri(T, gl['TEXTURE_WRAP_' + way], repeats ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+    // What repeats is seen at a slant too. There the card takes many looks along the long side of a pixel.
+    const slant = repeats && gl.getExtension('EXT_texture_filter_anisotropic');
+    if (slant) gl.texParameterf(T, slant.TEXTURE_MAX_ANISOTROPY_EXT, 8);
     gl.texStorage2D(T, levels, gl[format], width, height);
     gl.bindFramebuffer(F, buffer);
     gl.framebufferTexture2D(F, gl.COLOR_ATTACHMENT0, T, texture, 0);
