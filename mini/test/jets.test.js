@@ -420,20 +420,18 @@ test('where time turns round, two moments of the ink and of the flow add up to a
 });
 
 test('large nozzles in the corners make another flow, for which a film is solved anew', () => {
-  for (const token of ['t2.0.0.r0', 't2.0.0.r1', 't4.r1.0.r2', 't12.r5.r5.r5', 't2.0.0.1']) {
+  for (const token of ['t2.0.0.r0', 't2.0.0.r1', 't4.r1.0.r2', 't12.r5.r5.r5']) {
     const { draw, count, pulls, grows, period, times, live, tc } = clockwork('#k=*642&tc=' + token);
-    const { turned, divisions } = clocksOf(tc);
+    const { divisions } = clocksOf(tc);
     function solve(nozzle) {
       const [stood, shown, solved] = [times.at(-1), times.length, count['freed(p)']];
       pulls.length = 0;
       let pictures = 1;
       while (draw({ nozzle }).solved < 1) assert.ok(pictures++ < 100 && times.length === shown);
-      if (!turned) while (count['freed(p)'] < solved + 3 * 4 * 180) draw({ nozzle });
       // The last picture stood all the while. The pattern goes on from there, and comes up by degrees.
-      else assert.ok(pictures > 50 && period(times.at(-1) - stood) < 1e-9);
-      // With delays alone no ink is on film, and none is laid anew, however long it goes on.
-      const wet = range(turned ? 400 : 2000).map(() => +!!draw({ nozzle }).wet);
-      assert.equal(1 + total(wet), turned ? 18 * divisions : 1);
+      assert.ok(pictures > 50 && period(times.at(-1) - stood) < 1e-9);
+      const wet = range(400).map(() => +!!draw({ nozzle }).wet);
+      assert.equal(1 + total(wet), 18 * divisions);
       // From then on nothing is solved any more, and no ink is left to lay.
       assert.ok(grows() && !wet.at(-1), 'pulls');
       assert.equal(count['freed(p)'], solved + 3 * 4 * 180);
@@ -457,20 +455,14 @@ test('large nozzles in the corners make another flow, for which a film is solved
   assert.ok(draw({ nozzle: 1 }).wet);
 });
 
-test('a flow with a clock comes round after three periods, and is not solved any more', () => {
+test('with delays alone the fluid flows on, with a pass for each picture and each sheet that is kept', () => {
   for (const hash of ['#k=*642&tc=t2.0.0.1', '#k=**&tc=t7.0.0.1', '#k=**&tc=t11.0.0.2']) {
-    const { draw, count, grows, tc } = clockwork(hash);
-    for (let i = 0; i < 1090; i++) draw();
-    const solved = count['freed(p)'];
-    assert.ok(solved > 2100 && grows());
-    for (let i = 0; i < 1000; i++) assert.equal(draw().solved, 1);
-    assert.equal(count['freed(p)'], solved);
-    const kept = Math.floor(2090 / Math.floor((5 * 360) / stretchesOf(tc.m)));
-    assert.equal(
-      count['finish(past[0]>0. ? laid(p,0.) : read(kept,p))'],
-      2090 + kept,
-      'a pass for each picture and each kept sheet',
-    );
+    const { draw, count, tc } = clockwork(hash);
+    for (let i = 0; i < 1200; i++) assert.equal(draw().solved, 1);
+    const stretches = stretchesOf(tc.m) / 360; // in a step
+    assert.equal(count['freed(p)'], Math.ceil(4 * 1200 * stretches));
+    const kept = Math.floor(1200 / Math.floor(5 / stretches));
+    assert.equal(count['finish(past[0]>0. ? laid(p,0.) : read(kept,p))'], 1200 + kept);
   }
 });
 

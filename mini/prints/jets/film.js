@@ -1,12 +1,12 @@
-// The flow of one tick of the clock, on film. A symmetry in time brings the jets round
-// after a tick, on the next page, and after some of them the flow comes round too. From
-// then on nothing has to be solved, for the film has the flow of any moment.
+// The flow of a view where time turns round, on film. Some jets blow there and the others
+// catch, in one fluid. The clocks of two copies that run opposite ways have a constant sum.
+// So what the jets that catch do to the fluid now, the others do at a mirrored moment, turned
+// round. The flow that is solved and filmed is that of the jets that blow. The flow of both
+// carries it, and the half of the others comes from the film of the last tick.
 //
-// Where a crossing turns time round, some jets blow and the others catch, in one fluid.
-// The clocks of two copies that run opposite ways have a constant sum. So what the jets
-// that catch do to the fluid now, the others do at a mirrored moment, turned round. The
-// flow that is solved and filmed is that of the jets that blow. The flow of both carries
-// it, and the half of the others comes from the film of the last tick.
+// A film has one tick of the clock, for after a tick the jets come round, on the next page. After
+// some of them the flow comes round too. From then on nothing has to be solved, for the film has
+// the flow of any moment.
 import { PERIOD } from '../../clock.js';
 import { mod, range } from '../../math.js';
 
@@ -48,7 +48,7 @@ export const stretchesOf = (m) => m * Math.round((30 * PERIOD) / m);
 export const periods = { flow: 3, ink: 5 };
 
 // Which shot has the flow of which moment. All moments here are in stretches, and so is the period.
-export function filmOf({ m, turned, first, divisions }, period, sheet) {
+export function filmOf({ m, first, divisions }, period, sheet) {
   const tick = period / divisions;
   const mirror = (period / m) * first; // the sum of two mirrored moments, but for whole ticks
   const film = range(tick).map((moment) => ({ shot: sheet({ format: 'RG16F' }), moment }));
@@ -60,13 +60,12 @@ export function filmOf({ m, turned, first, divisions }, period, sheet) {
   // ago. The sum of the clocks of two mirrored pages is less by as much.
   const ahead = (ticks) => mod(ticks / divisions, 1);
   const sum = (ahead) => mod(first / m - ahead, 1);
-  // The last shot of a stretch, and the last one of the mirrored stretch, if there is any.
+  // The last shot of a stretch, and the last one of the mirrored stretch.
   function shotOf(i) {
     const { shot, moment } = film[mod(i, tick)];
     return { shot, ahead: ahead((i - moment) / tick) };
   }
   function mirrorOf(i) {
-    if (!turned) return {};
     const { shot, ahead } = shotOf(mirror - 1 - i);
     return { mirrored: shot, sum: sum(ahead) };
   }

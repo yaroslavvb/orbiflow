@@ -28,7 +28,7 @@ const soak = (periods.ink - periods.flow + 1) * PERIOD * pictureHz;
 
 export function fluid(gpu, scene, tc, source, image) {
   const clocks = clocksOf(tc);
-  const { turned, phases } = clocks;
+  const { turned } = clocks;
   const { planes } = source.uniforms;
   const pressure = pressureOf(scene.span);
   let jets = source.jets(1); // those that blow, unless the nozzles are small
@@ -50,7 +50,7 @@ export function fluid(gpu, scene, tc, source, image) {
   const momentOf = (step) => (step * period) / (pictureHz * PERIOD); // whole numbers stay whole
   const lasts = Math.floor(reach / momentOf(1));
 
-  const film = phases > 1 ? filmOf(clocks, period, flowSheet) : null;
+  const film = turned ? filmOf(clocks, period, flowSheet) : null;
   const winds = windsOf({ pass, flowSheet, film, stretch });
   const follow = (pixels, present) => inkSize(shape[0], pixels, present);
   let size = follow(0, 0); // of the ink on show
