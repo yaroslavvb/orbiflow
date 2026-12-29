@@ -669,8 +669,17 @@ void main() {
     //  to either side of that way: in between it comes no nearer than the lesser of the two, but for a few hundredths)
     float pad = (3.5 + 1.0 / uDpr) / uRpx, h = length(aNorm.xy);
     vec2 c = aCorner * (1.0 + pad);
-    // (the strip has no round: all of the picture)
-    if (isStrip()) c = (mix(vec2(0.0), uSize, 0.5 * aCorner + 0.5) - uCenter) * vec2(1.0, -1.0) / uRpx;
+    // (the strip has no round. Its line lies level, and the end has all of the picture on its own side of it; while Play turns the surface about a point of the line, all of it)
+    if (isStrip()) {
+      vec2 lo = vec2(0.0), hi = uSize;
+      if (abs(aNorm.x) + abs(aNorm.z) < 1e-5 * abs(aNorm.y)) {
+        float px = pad * uRpx;
+        if (uRadial.w > 0.5) { if (aNorm.y < 0.0) hi.x = clamp(uCenter.x + px, 0.0, uSize.x); else lo.x = clamp(uCenter.x - px, 0.0, uSize.x); }
+        else if (aNorm.y < 0.0) hi.y = clamp(uCenter.y + px, 0.0, uSize.y);
+        else lo.y = clamp(uCenter.y - px, 0.0, uSize.y);
+      }
+      c = (mix(lo, hi, 0.5 * aCorner + 0.5) - uCenter) * vec2(1.0, -1.0) / uRpx;
+    }
     else if (aNorm.z < 0.0) {
       float out0 = min(radialR(asinh(-aNorm.z)), -aNorm.z / h) - 0.05 - pad, wide = aNorm.z > -0.05 ? 1.0 : sqrt(max(0.0, 1.0 - aNorm.z * aNorm.z / (h * h))) + 0.05;
       vec2 u = -aNorm.xy / h, b = vec2(mix(min(1.0, out0), 1.0 + pad, 0.5 * aCorner.x + 0.5), aCorner.y * min(1.0, wide) + aCorner.y * pad);

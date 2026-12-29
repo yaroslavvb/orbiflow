@@ -10,7 +10,7 @@ import { bandHeight, stripAt, stripPoint, stripSides } from '../src/strip-chart.
 import { RIBBON_VS, WEAVE_VS, FLOW_CHART_FS, FUNNEL_VS } from '../src/chain-gl-shaders.js';
 import { KEPT_FS } from '../src/chain-gl-kept.js';
 import { genExp4 } from '../src/chain-gl-geom.js';
-import { fadeZ } from '../src/chain-gl-insts.js';
+import { cullHypBall, fadeZ } from '../src/chain-gl-insts.js';
 import { largestPx, middleScale } from '../src/chain-gl-ribbons.js';
 import { DISPLAY_H_FAST_FS } from '../src/fluid-shaders-display-h.js';
 import { FLOW_FLUID_H_FS } from '../src/fluid-shaders-flow-h.js';
@@ -75,6 +75,24 @@ test('the strands: a point stands where the chart has it, a band is as wide as t
   });
 });
 
+test('a copy that is out of the picture is not asked of the card, and none that reaches into it is left out: by the ball that holds it, along the line and off it', () => {
+  const toss = tosses(17); let out = 0, seen = 0;
+  eachLook((G, what) => {
+    const frame = { G, W: G.W, H: G.H, isDisc: false, isUhp: false, isBand: false, isKlein: false, useCull: true }, long = (G.upright ? G.H : G.W) / G.S;
+    for (let k = 0; k < 120; k++) {
+      const s = (toss() - 0.5) * 2.2 * long, d = (toss() - 0.5) * 9, r = 0.2 + 1.3 * toss(), T = mul(mul(tx(s), ty(d)), rot(6.28 * toss())), entry = { maxScaleMul: Math.exp(r), expNegMaxR: Math.exp(-r), sinhMaxR: Math.sinh(r), coshMaxR: Math.cosh(r) };
+      assert.ok(Math.abs(T[5] - Math.sinh(d)) < 1e-9 * Math.cosh(d));
+      // (what of the ball is where, by some of its points: is any in the picture, and how far is the box of them all beside it?)
+      let isIn = false; const box = [Infinity, -Infinity, Infinity, -Infinity];
+      for (let i = 0; i < 48; i++) for (const w of [0, 0.5, 1]) { const [x, y] = project(G, apply3(T, [Math.sinh(w * r) * Math.cos(0.131 * i), Math.sinh(w * r) * Math.sin(0.131 * i), Math.cosh(w * r)])); isIn ||= x > 0 && x < G.W && y > 0 && y < G.H; box[0] = Math.min(box[0], x); box[1] = Math.max(box[1], x); box[2] = Math.min(box[2], y); box[3] = Math.max(box[3], y); }
+      const beside = Math.max(-box[1], box[0] - G.W, -box[3], box[2] - G.H), k0 = cullHypBall(frame, entry, T, 1.04, 0), one = `${what}: a ball of ${r.toFixed(2)} at ${s.toFixed(2)}, ${d.toFixed(2)}`;
+      if (isIn) { seen++; assert.equal(k0, G.S, `${one} is in the picture`); }
+      if (k0 < 0) out++; else assert.ok(beside < 0.03 * r * G.S, `${one} is kept, and ${beside.toFixed(1)} px beside it`);
+    }
+  });
+  assert.ok(out > 300 && seen > 150, `${out} left out, ${seen} seen`);
+});
+
 test('the funnels: each end has its tint from the line out over all of its side of the picture, and its curves, each as far off the line as the last and one step more', () => {
   const seen = [0, 0, 0, 0], sh = shader(FUNNEL_VS);
   eachLook((G, what) => {
@@ -82,8 +100,12 @@ test('the funnels: each end has its tint from the line out over all of its side 
       funnelView(G, n, G.Rpx, seen);
       assert.ok(!seen[0] && seen[1] === 1 && Math.abs(seen[2] - G.S) < 1e-9, `${what}: ${seen}`);
       sh.set(told(G));
-      const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map((aCorner) => sh.run({ aCorner, aNorm: [...n, 1], aColor: [1, 1, 1, 1], aMeta: [0, 1, 0, 0], aTint: [1, 1, 1, 1] }).gl_Position), xs = corners.map((c) => c[0] / c[3]), ys = corners.map((c) => c[1] / c[3]);
-      assert.ok(Math.min(...xs) <= -1 + 1e-6 && Math.max(...xs) >= 1 - 1e-6 && Math.min(...ys) <= -1 + 1e-6 && Math.max(...ys) >= 1 - 1e-6, `${what}: laid over ${xs} by ${ys}`);
+      const box = (m) => { const at = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map((aCorner) => sh.run({ aCorner, aNorm: [...m, 1], aColor: [1, 1, 1, 1], aMeta: [0, 1, 0, 0], aTint: [1, 1, 1, 1] }).gl_Position), xs = at.map((c) => (0.5 + (0.5 * c[0]) / c[3]) * G.W), ys = at.map((c) => (0.5 - (0.5 * c[1]) / c[3]) * G.H); return [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]; };
+      // (its own side of the line and 4 px over it; and all of the picture where Play has the surface turned about a point of the line)
+      const [x0, x1, y0, y1] = box(n), [along0, along1, off0, off1, line, side, long] = G.upright ? [y0, y1, x0, x1, G.cx, G.W, G.H] : [x0, x1, y0, y1, G.cy, G.H, G.W], inPane = (v) => Math.max(0, Math.min(side, v)), want = n[1] < 0 ? [0, inPane(line + 4)] : [inPane(line - 4), side];
+      assert.ok(along0 < 0.01 && along1 > long - 0.01, `${what}: along the line it is laid from ${along0} to ${along1}`);
+      assert.ok(Math.abs(off0 - want[0]) < 0.01 && Math.abs(off1 - want[1]) < 0.01, `${what}, ${n}: off the line it is laid from ${off0} to ${off1}, for ${want}`);
+      const all = box([0.3, 0.95 * n[1], 0.02]); assert.ok(all[0] < 0.01 && all[1] > G.W - 0.01 && all[2] < 0.01 && all[3] > G.H - 0.01, `${what}, aslant: ${all}`);
     }
   });
 });
