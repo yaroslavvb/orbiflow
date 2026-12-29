@@ -424,7 +424,8 @@ export function tailsPath(n, m, r) {
 // Mirror-line RGBA inks shared by 2D canvas and WebGL renderers (night/day and over-fluid variants). A gray by night, at his word of Sat 5 Dec 2026, 12:12, of the white lines that they were: "they're a little too bright … should be more subdued gray type". It stayed so when they became twice as wide.
 export const MIRROR_INK = {
   night: [150, 160, 168, 0.62],
-  day: [70, 84, 104, 0.75],
+  // (as light as this it stands out from the Quotient's deep tiles too, whose dark edge it covers since it is so wide: in the lighter gray of until then, 70 84 104, the mirrors of ∗642 were fainter by day than before they were widened)
+  day: [42, 53, 68, 0.8],
   nightFluid: [210, 222, 232, 0.44],
   dayFluid: [50, 64, 82, 0.4],
 };
