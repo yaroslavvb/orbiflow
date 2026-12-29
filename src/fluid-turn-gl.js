@@ -43,7 +43,7 @@ import { STRETCH, STRETCHES, HALF_STEP } from './fluid-walk-shaders.js';
 import { createMouths } from './fluid-mouths-gl.js';
 import { setTablePiece, setTableMotion } from './fluid-hold-gl.js';
 import { freeTargets, waitedPrograms, wrapOf } from './fluid-kept-gl.js';
-import { FILM_KEPT, filmAt, isFilm, filmOf } from './fluid-turn-film.js';
+import { FILM_KEPT, filmAt, isFilm, filmOf, filmSoon } from './fluid-turn-film.js';
 import { ROSETTE_INK_OUT } from './fluid-sparks-gl.js';
 
 /** A step asks for the film's flow at its own end, when the newest picture is a whole step old: up to a twelfth of a second. (In a frame the newest is of that moment: tc-turn.js, TURN_AHEAD.) */
@@ -630,10 +630,10 @@ export function createTurnGL({ gl, program, createFbo }) {
 
   // ---- a film that is known (fluid-turn-film.js)
 
-  /** The flow of a period, taken off the card, where there is one; or null. (Of a ball there is none: its film is of a page, at the partners' places, and its flow on a cube.) */
+  /** The flow of a period, taken off the card, where there is one; or null; with `asked.soon` it is told that, a little later. (Of a ball there is none: its film is of a page, at the partners' places, and its flow on a cube.) */
   function read(ctx, turn, domain, asked) {
     const list = on && baked && !stuck && domain.kind !== 'S' ? ring.period(turn) : null;
-    return list && attempt(() => filmOf(gl, createFbo, ctx.velFmt, list, turn.period, asked));
+    return list && attempt(() => (asked?.soon ? filmSoon : filmOf)(gl, createFbo, ctx.velFmt, list, turn.period, asked)) || null;
   }
   /**
    * The film `kept` takes the place of the flow's part of a solve: the ring has the flow of every moment and its wind, and the fluid the flow of now, as if they had been found. Gives whether it did.

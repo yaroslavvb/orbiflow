@@ -162,7 +162,7 @@ export function createTurnSolve({ deps, loop, turnWanted, fluidGL }) {
       known = film;
       return true;
     },
-    /** The same of the solve that has ended; null while there is none, on a ball, and where a hand has drawn since it began. */
+    /** The same of the solve that has ended; null while there is none, on a ball, and where a hand has drawn since it began. (`asked`: { side, shots }, how fine; `soon`, a function that is told the film a little later, for which no picture waits.) */
     readFilm: (asked) => (turnWanted() && loop.turnCatches && solveLeft <= 0 && solveArmedAt < 0 && !due && !waits && !solveDropped && (fluidGL.inkLaid?.() ?? 0) === handBy ? fluidGL.readTurnFilm(asked) : null),
     hasFilm: () => !!known,
     /** A step of it is taken (which may have found that the card has no room for a film: the solve is over then, drive). */

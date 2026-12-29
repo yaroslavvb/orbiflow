@@ -28,6 +28,8 @@ import { motionTarget, motionAlphaNext, enterBurst } from './plan-fluid-loop.js'
 import { createLoopState } from './fluid-loop-state.js';
 import { createFluidSettings } from './fluid-settings.js';
 import { createTurnSolve } from './fluid-turn-solve.js';
+import { filmKey } from './film-key.js';
+import { wireFilms } from './film-wire.js';
 import { createFluidShutter } from './fluid-shutter.js';
 import { createFluidUi } from './fluid-ui.js';
 import { createLoopDomain } from './fluid-loop-domain.js';
@@ -179,6 +181,9 @@ export function createFluidLoop(deps) {
   const paint = createFluidPaint({ deps, loop, ask, settings, strokeRound, fluidGL, devLoop, reqFrame, ensureFluidDomain });
   const feed = createFluidFeed({ deps, loop, ask, strokeRound, fluidGL, devLoop, perf, span: spans.feed });
   const told = createFluidTold({ deps, loop, ask, wavesGL, reqFrame, isPrintPaused });
+  /** What the flow of a time reversal goes by: the word that its film is kept under is told from it. */
+  const filmUp = () => ({ domain: loop.fluidDomain, set: loop.jetSet, engine: settings.numbersFor('jets', loop.fluidDomain), speed: styledJets() ? loop.styleOverrides.speed : undefined });
+  wireFilms(solve, filmUp);
   const step = createFluidStep({ loop, ask, settings, solve, feed, fluidGL, reqFrame, isPrintPaused, ensureFluidDomain, sideAt: told.turnSideAt });
 
   /** Ink over the Clocks: laid, or being laid. */
@@ -656,7 +661,7 @@ export function createFluidLoop(deps) {
     getJetSet: () => loop.jetSet, getJetClock: () => loop.jetClock,
     apiSlice: () => ({
       setFluidMode, fluid: engineStats, fluidBurst, jets: told.jetsState, jetsTune: settings.jetsTune, jetsStep: step.jetsStep, jetsTurn: step.jetsTurn,
-      jetsFilm: { read: solve.readFilm, give: solve.giveFilm },
+      jetsFilm: { read: solve.readFilm, give: solve.giveFilm, key: () => filmKey(filmUp()) },
       waves: told.wavesState, specks: feed.specksState, fluidShutter: readShutLog, painted: paint.state,
     }),
   };

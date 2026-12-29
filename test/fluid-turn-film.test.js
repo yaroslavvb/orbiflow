@@ -8,7 +8,7 @@ import { buildJets } from '../src/jets.js';
 import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
 import { deviceView } from '../src/device-profile.js';
 import { TURN_SHOTS, TURN_FLOWS, TURN_SOLVE, TURN_WALKS, TURN_WARM, turnFor, turnEvery, turnSlots, turnSolveSteps, turnInkSteps, turnFirstSteps } from '../src/tc-turn.js';
-import { filmAt, filmOf, isFilm } from '../src/fluid-turn-film.js';
+import { filmAt, filmOf, filmSoon, isFilm } from '../src/fluid-turn-film.js';
 import { createTurnGL, inkBack } from '../src/fluid-turn-gl.js';
 import { createTurnSolve } from '../src/fluid-turn-solve.js';
 
@@ -43,6 +43,17 @@ test('the film that is read off the card has its pictures at even times, though 
     const [t, place] = film.data.subarray(2 * (s * side * side + k));
     assert.ok(Math.abs(t - (last - T + (s * T) / 12)) < 1e-5, `the picture ${s} is of its time`); assert.ok(Math.abs(place - (10 * Math.floor(k / side) + (k % side))) < 1e-4);
   }
+
+  // for a print that runs: the same numbers, a row of pictures at a time once the card is through, and none are asked for before
+  let put = null, asks = 0, bound = 'theirs', got, gone = false; const turns = [];
+  Object.assign(gl, { PIXEL_PACK_BUFFER: 'p', ALREADY_SIGNALED: 1, CONDITION_SATISFIED: 2, WAIT_FAILED: 3, createBuffer: () => 'ours', bindBuffer(_, b) { bound = b; }, getParameter: () => bound, bufferData() {}, fenceSync: () => ({}), flush() {}, deleteSync() {}, deleteBuffer() {}, isContextLost: () => gone,
+    readPixels(x, y, w, h, f, t, at) { assert.deepEqual([bound, at], ['ours', 0]); put = fbos.r.at.slice(); }, clientWaitSync: () => (++asks > 3 ? 2 : 0), getBufferSubData(_, from, out, at, n) { assert.ok(asks > 3 && bound === 'ours'); out.set(put.subarray(from / 4, from / 4 + n), at); } });
+  const soon = () => { got = undefined; asks = 0; filmSoon(gl, make, {}, list, T, { shots: 12, soon: (x) => { got = x; }, later: (go) => turns.push(go) }); };
+  soon(); assert.equal(bound, 'theirs');
+  let took = 0; while (turns.length) { turns.shift()(); took++; assert.equal(bound, 'theirs'); }
+  assert.deepEqual(got, film); assert.equal(took, 3 + 5 + 1, 'three times too soon, five rows, and the film');
+  soon(); gone = true; turns.shift()();
+  assert.deepEqual([got, turns.length], [null, 0], 'a card that went away');
 });
 
 test('the ink is walked round and round the ring: each walk is of the moment after the last one, and at the end every picture there is has its ink', () => {

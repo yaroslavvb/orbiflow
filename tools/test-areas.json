@@ -196,6 +196,11 @@
     "src/fine-coat.js": "sphere3d",
     "src/fine-pictures.js": "sphere3d",
     "src/flags.js": "ui",
+    "src/film-key.js": "fluid",
+    "src/film-list.js": "fluid",
+    "src/film-pack.js": "fluid",
+    "src/film-store.js": "fluid",
+    "src/film-wire.js": "fluid",
     "src/first-draw.js": "fluid",
     "src/flat-law.js": "pane",
     "src/flat-marks.js": "pane",
@@ -828,7 +833,9 @@
     ".github/**",
     ".gitignore",
     "tools/check-split.mjs",
-    "data/budgets.json"
+    "data/budgets.json",
+    "data/films.json",
+    "tools/films.mjs"
   ],
   "also": {
     "sec:f4ed38e7d389": ["motion"],
