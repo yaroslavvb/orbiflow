@@ -56,7 +56,7 @@ export function cameraBetween(a, b, f, out) {
   out.radius = a.radius > 0 && b.radius > 0 ? a.radius * Math.pow(b.radius / a.radius, f) : b.radius;
   // (and where a hand has put it in its pane, and two taps)
   for (const at of ['put', 'lean']) if (a[at] && b[at]) out[at] = a[at].map((v, i) => v + (b[at][i] - v) * f);
-  if (b.upright) out.upright = b.upright;
+  if (b.stood) out.stood = b.stood;
   return out;
 }
 /**

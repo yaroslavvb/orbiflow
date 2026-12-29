@@ -214,14 +214,14 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.putAt = (x, y) => { place = [x, y]; told = null; };
   S.place = () => place.slice();
   // (two taps bring it nearer about the place of it that was tapped, and take its middle aside for that by `lean`, in the same measure. Every other zoom takes that along in proportion, and so goes about that place as well, in and out: it is gone
-  //  where the figure is as large as it was before the taps, `upright`. tapFrom: how near it was as the second tap came;  spot: the place of it that is held, { p, in its own space, x, y, in the pane })
-  let lean = [0, 0], upright = 1, tapFrom = 0, spot = null;
+  //  where the figure is as large as it was before the taps, `stood`. tapFrom: how near it was as the second tap came;  spot: the place of it that is held, { p, in its own space, x, y, in the pane })
+  let lean = [0, 0], stood = 1, tapFrom = 0, spot = null;
   const nearer = createApproach(calmMotion());
   /** A hand makes it larger, or smaller. */
   const zoomTo = (z) => {
     const was = zoom;
     zoom = clampZoom(z);
-    if (zoom !== was && (lean[0] || lean[1])) { const k = Math.max(0, zoom - upright) / Math.max(1e-9, was - upright); lean = lean.map((v) => v * k); told = null; }
+    if (zoom !== was && (lean[0] || lean[1])) { const k = Math.max(0, zoom - stood) / Math.max(1e-9, was - stood); lean = lean.map((v) => v * k); told = null; }
   };
   // (veiled: Unfold's sheet stands over the figure, which is not seen. The eye goes on as a hand and its run move it,
   // and nothing of the figure is drawn: S.veil, and the frame function below)
@@ -241,7 +241,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       const at = [num(v.x, 0), num(v.y, 0)];
       zoom = clampZoom(num(v.zoom, EYE0.zoom));
       // (a link that has it larger than at first and aside has it as two taps leave it: it comes back to the middle as it is made smaller)
-      S.putAt(...(zoom > 1 ? [0, 0] : at)); lean = zoom > 1 ? at : [0, 0]; upright = 1; viewSet = true; jumps++;
+      S.putAt(...(zoom > 1 ? [0, 0] : at)); lean = zoom > 1 ? at : [0, 0]; stood = 1; viewSet = true; jumps++;
     },
   });
   /** The direction from the figure to the eye. */
@@ -494,7 +494,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const figureR = () => (S.figurePx() * rectH) / Math.max(1, canvas.height);
   /** Where its middle would stand with none, and how far a hand has taken it from there, px of the pane. */
   const bareMiddle = () => [(rectW * (1 + shiftX)) / 2, (rectH * (1 - lift())) / 2], paneEnds = () => [openW > 2 ? openW : rectW, rectH];
-  const placedBy = () => placePx([place[0] + lean[0], place[1] + lean[1]], placeShare(), bareMiddle(), paneEnds(), [rectW, rectH], lean[0] || lean[1] ? (zoom - upright) * placeUnit(...paneEnds()) : 0);
+  const placedBy = () => placePx([place[0] + lean[0], place[1] + lean[1]], placeShare(), bareMiddle(), paneEnds(), [rectW, rectH], lean[0] || lean[1] ? (zoom - stood) * placeUnit(...paneEnds()) : 0);
   S.aside = () => { const at = placedBy(); return at.some(Boolean) ? { at, middle: bareMiddle(), r: figureR(), size: [rectW, rectH] } : null; };
   /** Where the figure is to stand in the pane as that is now: its middle and its radius, px of the page. */
   const placeInPane = () => { const [x, y] = bareMiddle(), [dx, dy] = placedBy(); return { x: rectLeft + x + dx, y: rectTop + y + dy, r: figureR() }; };
@@ -2099,7 +2099,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     // (what lies flat is the Pattern, and so are the taps on it)
     if (isMain && !screenFixed() && cam && taps.isSecond({ type: ev.pointerType, x: ev.clientX, y: ev.clientY, at: stampOf(ev), held: stampOf(ev) - p.since })) {
       back?.();
-      if (!lean[0] && !lean[1]) upright = zoom;
+      if (!lean[0] && !lean[1]) stood = zoom;
       tapFrom = zoom;
       const at = placeOn(x, y);
       spot = at && { p: at, x, y };

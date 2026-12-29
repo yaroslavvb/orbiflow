@@ -23,7 +23,7 @@ export const restingCamera = () => ({
   omega: [0, 0, 0], spinning: false,     // rotation momentum (rad/s, camera space)
   center: [0, 0, 0], radius: 1, tCenter: [0, 0, 0], tRadius: 1, framed: false, easing: false,
   put: [0, 0],                           // where a hand has put the picture in its pane: right and down, in place-hand.js's placeUnit
-  lean: [0, 0], upright: 1,              // how much farther two taps have taken it, about the place that was tapped, and the zoom at which nothing of that is left (gl3.js has the same of the Surface's figure)
+  lean: [0, 0], stood: 1,              // how much farther two taps have taken it, about the place that was tapped, and the zoom at which nothing of that is left (gl3.js has the same of the Surface's figure)
   glide: null,                           // resetView animation {q0, q1, z0, z1, p0, l0, t}
 });
 
@@ -117,14 +117,14 @@ export function createCameraMotion(pane, { schedule, invalidate, settleLabels })
   /** It is so near now, in logarithm. What two taps have shifted goes along in proportion: the zoom is about that place as well, in and out. */
   function zoomIs(zl) {
     const was = Math.exp(cam.zl), now = Math.exp(zl);
-    if (now !== was && (cam.lean[0] || cam.lean[1])) { const k = Math.max(0, now - cam.upright) / Math.max(1e-9, was - cam.upright); cam.lean = cam.lean.map((v) => v * k); }
+    if (now !== was && (cam.lean[0] || cam.lean[1])) { const k = Math.max(0, now - cam.stood) / Math.max(1e-9, was - cam.stood); cam.lean = cam.lean.map((v) => v * k); }
     cam.zl = zl;
   }
   /** Two taps on the place (x, y) of the window: nearer, and that place of the picture stays there. Out of the round frame that it is fitted into it comes nearer about its middle. */
   function comeNearer(x, y) {
     const { left, top } = canvas.getBoundingClientRect();
     if (!near.isOn()) near = createApproach(pane.still);
-    if (!cam.lean[0] && !cam.lean[1]) cam.upright = Math.exp(cam.zl);
+    if (!cam.lean[0] && !cam.lean[1]) cam.stood = Math.exp(cam.zl);
     nearFrom = cam.zl;
     spot = placeOn(x - left, y - top);
     cam.glide = null; cam.zlRaw = cam.zl; cam.zlVel = 0;
@@ -226,7 +226,7 @@ export function createCameraMotion(pane, { schedule, invalidate, settleLabels })
   /** The camera's place in css px: as much of it as leaves the picture's middle in the pane. */
   function putPx(c) {
     const [wide, high] = clear(), [x, y] = c.lean ?? [0, 0];
-    return placePx([c.put[0] + x, c.put[1] + y], 1, [wide / 2, high / 2], [wide, high], [pane.cssW, pane.cssH], x || y ? (Math.exp(c.zl) - (c.upright ?? 1)) * placeUnit(wide, high) : 0);
+    return placePx([c.put[0] + x, c.put[1] + y], 1, [wide / 2, high / 2], [wide, high], [pane.cssW, pane.cssH], x || y ? (Math.exp(c.zl) - (c.stood ?? 1)) * placeUnit(wide, high) : 0);
   }
   /** The picture goes (dx, dy) css px along with a hand. -> how far it went */
   function putBy(dx, dy) {
