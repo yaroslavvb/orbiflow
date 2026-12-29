@@ -831,9 +831,8 @@ One more came with the notes, and is kept here because it is a rule of the pictu
 The notes disagree here, or a rule above goes past his words. Do not settle these by guessing; ask, or keep what
 stands and say so.
 
-- **Where Play goes in Orbiflow Mini when nobody picked a way.** Since Tue 29 Dec 2026 it rolls Riemann's ball as in the full app (*"match full and mini"*; `REQUESTS.md`, the entry of 07:14). On the plane and in the hyperbolic
-  plane the two still differ: the full app slides along the shortest closed line, and Mini goes along a glide or turns about the highest cone (on `442` it turns about the 4-fold point). Shall Mini slide there too? On the plane that is one line less. In the
-  hyperbolic plane it needs a search for the shortest line, or the shortest of the generators in its place.
+- **Where Play goes in Orbiflow Mini when nobody picked a way: answered for the plane.** Asked whether it should slide along the shortest line there, as the full app does; typed, Tue 29 Dec 2026, 11:15: *"yes"*. It does since that day, by the same rule as the ball over a plane (`pathOf`, `mini/viewer/state.js`; `test/mini-full.test.js`).
+  In the hyperbolic plane the two still differ: the full app slides along the shortest closed line near the middle, and Mini goes along a glide or turns about the highest cone. There it needs a search for that line, or the shortest of the generators in its place.
 - **Three small ones of the release of Sun 27 Dec 2026** (Hub #576, #577 and #578; `REQUESTS.md`, the entries of Sat 26 Dec). (a) **A half-open figure under a hand that turns it past half a turn.** It comes to face the eye by the shorter way
   round, so there it leaps. It could follow the hand all the way and turn home as Unfold goes on. (b) **A double click on the Surface.** On the Pattern it brings the view home, and on Zip's patch a double tap does. On the Surface it does nothing. Shall
   it bring the figure home? (c) **Time + Color on the iPad, with the period in three.** ▶ and ◀ stand side by side now, and "3-fold rotation" goes on two lines beside its keys. The offsets could stand under the name in place of that, as they do with the period

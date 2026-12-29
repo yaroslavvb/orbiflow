@@ -209,7 +209,7 @@ test('a link of the full app opens at the same place, and Full leads back to it'
       assert.match(link, /&v=.*&z=2&pan=0.1_0/);
     }
     assert.doesNotMatch(link, /camera/);
-    Object.assign(state, update(state, { dir: state.path.id }));
+    Object.assign(state, update(state, { dir: state.scene.paths[0].id }));
     eye.reset();
     assert.deepEqual(eye.pose().matrix, state.path.frame);
   }
@@ -362,6 +362,29 @@ test('by its name a way of Play takes the picture there where it takes it here',
   }
   assert.deepEqual(against, []);
   assert.ok(all > 400 && same.length > 0.9 * all, `${same.length} of ${all}`);
+});
+
+// His “yes” of that day to the shortest line of a plane. From a mirrored tile the full app may take another one, of
+// several as short.
+test('when nobody picked a way a plane slides along its shortest line, as in the full app, and so does the ball over it', () => {
+  for (const sig of Object.keys(WALLPAPER_INFO))
+    for (const view of ['', '&v=.31_-.22_.4']) {
+      const state = load(`#k=${sig}&play=1${view}`);
+      const { hash } = new URL(fullLink(state, stand(state).eye.pose(), new URL(github)));
+      const { m, ctrl, run } = createPlayRig(sig);
+      Object.assign(m.st, { view: readModel(hash).st.view.slice() });
+      refreshView(m);
+      ctrl.setPath({ rate: 1, dir: null }, true);
+      assert.ok(ctrl.goOn(true), sig);
+      run(60);
+      const before = m.st.view.slice();
+      run(4);
+      const [, x, y] = moved(before, m.st.view, 0);
+      const angle = (state.path.bearing * TAU) / 360;
+      close([x, y], [Math.cos(angle), Math.sin(angle)], sig + view, 1e-3);
+      const ball = load(`#k=${sig}&play=1&chart=riemann`);
+      assert.equal(ball.path.bearing, state.path.bearing, sig);
+    }
 });
 
 test('the two charts of a strip are those of the full app, whatever the colors make of the ring', () => {

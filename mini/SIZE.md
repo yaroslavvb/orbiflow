@@ -77,5 +77,6 @@ The build script adds 53 lines and `test/` about 6,100. Package metadata, docume
 | 29 Dec 2026 | 9,233 | | Play rolls Riemann's ball, as in the full app, about an axis that stays in place on it. One function has the axis and the pace, and the step of Play a branch of nine lines. An angle says where the picture goes, on every view, which took no line |
 | 29 Dec 2026 | 9,234 | | A path with a name takes the picture the way the full app does, where it had taken the view. How far a turn goes in a period is no longer measured, for its order says it |
 | 29 Dec 2026 | 9,237 | | A rim without a corner takes Play round once in a period, from its jet to the next, and not twice |
+| 29 Dec 2026 | 9,237 | | When nobody picked a way Play slides a plane along its shortest line, as in the full app. The ball over a plane had that rule, so it holds for both now, and the choice between them is gone |
 
 The limit is 10,000 lines since 22 December 2026, when Minimal Slow became Orbiflow Mini, a playground for simple code that takes a feature from the full Orbiflow now and then. `npm test` fails above it. The [audit and design budget](https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/minimal/SIZE.md#earlier-audit-and-design-budget) of the rewrite, which aimed at 15,000, are in the history of this file.

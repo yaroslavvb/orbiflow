@@ -18,24 +18,25 @@ function offers(scene) {
   return { scene, dir: null, placeId: null, charts: own };
 }
 
+// The first path of a surface is its glide, if it has one. In a mirror triangle any other would just turn about the center.
+function first({ paths }) {
+  const path = find(paths, 'glide') ?? paths[0];
+  return { ...path, motion: path.unasked ?? path.motion };
+}
 // A dial angle tells where the picture goes, as in the full app, and the view goes against it. It is measured in the
-// viewer's frame, after any pan or turn. Go as fast as along the path that Play takes unasked, where that leads anywhere.
+// viewer's frame, after any pan or turn. Go as fast as along the first path, where that leads anywhere.
 function bearing(scene, degrees) {
   const { G, radius } = scene;
-  const speed = 1e3 * G.dist(ORIGIN, placeOf(pathOf({ scene }).motion(1e-3))) || (4 * radius) / PERIOD;
+  const speed = 1e3 * G.dist(ORIGIN, placeOf(first(scene).motion(1e-3))) || (4 * radius) / PERIOD;
   return { bearing: degrees, motion: (seconds) => G.slide(-speed * seconds, (degrees * TAU) / 360) };
 }
-// Play follows a glide when nobody has chosen a path, or the first of all. In a mirror triangle that would just turn
-// about the center. The ball under a plane rolls along the shortest slide of its lattice.
-function pathOf({ scene, dir, chart }) {
-  const { paths, shortest } = scene;
-  if (dir == null && chart?.under) return bearing(scene, shortest);
-  if (dir == null) {
-    const path = find(paths, 'glide') ?? paths[0];
-    return { ...path, motion: path.unasked ?? path.motion };
-  }
+// When nobody has chosen a path a plane slides along the shortest slide of its lattice, as in the full app, and the ball
+// over it rolls so. The other surfaces go along their first path.
+function pathOf({ scene, dir }) {
+  const { paths, figure, shortest } = scene;
+  if (dir == null) return shortest == null || figure ? first(scene) : bearing(scene, shortest);
   // A strip or a rosette has two ways. The full app also says them in degrees, or by a motion to the right.
-  if (scene.figure) return find(paths, dir) ?? paths[Math.cos((dir * TAU) / 360) < 0 ? 0 : 1];
+  if (figure) return find(paths, dir) ?? paths[Math.cos((dir * TAU) / 360) < 0 ? 0 : 1];
   return find(paths, dir) ?? (/^\d{1,3}$/.test(dir) && dir < 360 ? bearing(scene, +dir) : null);
 }
 
@@ -58,8 +59,7 @@ export function update(old, patch) {
   // One that this surface does not have gives way to the first.
   const shown = find(next.charts, chart) ?? next.charts[0];
   next.chart = { ...shown, ...shown.on?.(next.scene, next.tc) };
-  const same = next.dir || !old.chart?.under === !next.chart.under; // unasked Play goes another way on the ball
-  next.path = patch.path ?? (fresh || 'dir' in patch || !same ? pathOf(next) : old.path);
+  next.path = patch.path ?? (fresh || 'dir' in patch ? pathOf(next) : old.path);
   if (!next.path) throw Error('No such trajectory on this surface.');
   if (next.dir) next.dir = next.path.id ?? next.dir; // one of two ways may come in degrees
   return next;

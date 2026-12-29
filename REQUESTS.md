@@ -35709,3 +35709,19 @@ By principle: 0, all that G shows; 4, a part of the picture's size, as before; 7
 **Not tried.** His laptop's own screens, his iPads, his phones, Safari. Orbiflow Mini has its own marks, which were never doubled.
 
 **Waiting for his look** · the laptop: [`2223` as he had it](https://yaroslavvb.github.io/orbiflow/#k=2223&p=01a.a23&c=1.31696_0_0&print=jets&tc=c2.0.1.0_t2.0.1.0&v=1_-2.6844834941_0.5801622583_1.0524419237&copy=1.0_1&marks=1) · [`∗642` in the Quotient](https://yaroslavvb.github.io/orbiflow/#k=*642&print=quotient&marks=1).
+
+## Tue 29 Dec 2026, 11:15, typed · p-6d07219c-1229-1115 · When nobody picked a way Orbiflow Mini slides a plane along its shortest line · Hub #636, after #631
+
+Asked: *"When nobody has picked a direction, should Mini slide along the shortest line, as the full app does? I would say yes on the plane."* His answer: *"yes"*.
+
+**Class.** The seventeen patterns of the plane, on each of their charts, under Play with no way chosen: by the space bar, the key, or a link that says `play=1` and no more.
+
+**What it was.** Mini went along the first way of its list. So `442` turned about its fourfold point, `**` slid across its mirrors, and only `22×` and `∗×`, whose first way is a glide, went as in the full app.
+
+**Built.** The ball over a plane had the full app's line since that morning, so the plane has it by the same rule (`pathOf`, `mini/viewer/state.js`). How fast it goes is as it was for an angle of the dial. Nothing was added: Mini has as many lines as before.
+
+**Checks.** `test/mini-full.test.js`: on all seventeen, from the view as it opens and from another, the picture goes where the full app takes it, to a thousandth. It fails on the Mini of before, on each but two. All of Mini's own tests; its browser checks, in the commit.
+
+**Known.** A pattern with several lines that are equally short has one of them by rule. Handed over with M from a tile that is a mirror image, the full app takes another one of those. In the hyperbolic plane Mini still goes its own way.
+
+**Waiting for his look** · any device: [`442` in Orbiflow Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=442&play=1), Play as it opens.
