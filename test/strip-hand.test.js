@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { stripSides } from '../src/strip-chart.js';
 import { FUNNEL_DEPTH_MAX } from '../src/model.js';
 import { mdot } from '../src/hyp.js';
-import { patternUnder } from './_pattern-hand.js';
+import { createPanDrift } from '../src/pan-drift.js';
+import { clock, patternUnder } from './_pattern-hand.js';
 import { apart, drag, notches, swipe, twoFingers } from './_open-hand-helpers.js';
 
 const TUBES = ['ff', 'fx', 'f*', '22f'], SIZES = [[1700, 900], [448, 720]];
@@ -71,6 +72,18 @@ test('no throw takes the pattern out of the pane, as in every other view, and wi
       else assert.ok(zoom <= 2 ? near <= (zoom <= 1.5 ? 0 : 0.2501) : Math.abs(off - FUNNEL_DEPTH_MAX) < 1e-9, `${what} at ${zoom}, ${print}: the nearest place of the pane is ${near} off the line, and its middle ${off}`);
     }
   });
+});
+
+test('the page\'s own meter of a hand\'s drift finds none on the strip: not along the line, nor off it, nor where a throw comes to the end of its way', () => {
+  for (const size of SIZES) {
+    const S = on('22f', size), alerts = [], meter = createPanDrift({ now: () => clock.now, frame: () => clock.now, emit: (kind, e) => { alerts.push({ kind, ...e }); return true; } });
+    S.parts.meters.getPanDrift = () => meter;
+    drag(S, far(size, 0.4, 0.55), far(size, 0.62, 0.45), { pointerType: 'mouse' })(); S.frames(60);
+    const held = { ...meter.snapshot() };
+    assert.ok(held.samples > 10 && held.maxErrorPx < 0.01, `${size}: ${JSON.stringify(held)}`);
+    for (const way of [1, -1]) thrown(S, size, way);
+    assert.ok(alerts.length === 0 && meter.snapshot().samples > held.samples && meter.snapshot().maxErrorPx < 0.01, `${size}: ${JSON.stringify(meter.snapshot())}, ${JSON.stringify(alerts[0])}`);
+  }
 });
 
 test('a wheel zooms about a place of the last Jets, from home and from where a throw has the picture, and keeps it under the pointer all the way in; and then a slide goes out to it, and back at once', () => {

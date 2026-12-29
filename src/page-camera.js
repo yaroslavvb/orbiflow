@@ -273,6 +273,7 @@ export function createPageCamera({ page, ask, parts }) {
     const { S, upright } = disc.hypGeom(), up = (toOff - off) * S;
     if (sample) sample.aside = disc.lineAside();
     const went = up ? movePlace(...(upright ? [-up, 0] : [0, -up])) : [0, 0];
+    if (sample && Math.abs(went[upright ? 0 : 1] + up) > 1e-6) sample.excluded = true;      // (where it goes no farther, strip-chart.js, handReach, the hand slips on purpose)
     return along === toAlong ? !!(went[0] || went[1]) : moveStep({ S: slideLevel(page.view.m, toAlong - along) }, 0, batch, false, sample);
   }
   /** A straight slide is about where the hand took hold (home). One that is a move of its own (anew) takes hold at its own start, and lets go after it; or, 'kept', the hand goes on from what that took hold of. */
