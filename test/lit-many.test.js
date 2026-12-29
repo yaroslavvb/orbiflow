@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { apartOn, copyLook, partOfHead } from '../src/lit-copies.js';
+import { apartOn, copyLook, copyWidth, partOfHead } from '../src/lit-copies.js';
 import { markMost } from '../src/marks.js';
 import { copiesInView, figureOf, figureCopies } from '../src/tc-copies.js';
 import { tcGroup, tcGenSets } from '../src/tc-kernel.js';
@@ -160,7 +160,7 @@ test('where dashed lines cross as the picture begins to move they are no lighter
 
 // (they are counted from where the line begins, or from where it passes the middle of the window: one that slides in itself has them where they were. The pen had them go with the surface, and at 4 px a picture they ran together)
 test('where the pattern has been brought nearer the copies of a mirror are as wide in a picture that moves as at rest: as wide as the mirror that they lie on', () => {
-  const pen = 3, A = lit('*442', 'plane', 'mirror', { move: { turn: 0.02 }, ground: BLACK, size }), moving = litCanvas(), rest = litCanvas(), shows = (canvas, p) => lightness(canvas.at(p, BLACK.rgb)), { width } = copyLook(markMost(W, H), pen);
+  const pen = 3, A = lit('*442', 'plane', 'mirror', { move: { turn: 0.02 }, ground: BLACK, size }), moving = litCanvas(), rest = litCanvas(), shows = (canvas, p) => lightness(canvas.at(p, BLACK.rgb)), width = copyWidth(markMost(W, H), pen);
   A.pane.markPen = () => pen;
   assert.ok(width > 1.5 * COPIES.width, `${width.toFixed(1)} px, and ${COPIES.width.toFixed(1)} at zoom 1`);
   for (let i = 0; i < 9; i++) A.sharp();

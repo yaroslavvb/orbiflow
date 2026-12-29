@@ -21,12 +21,10 @@ import * as MANY from './smear-many.js';
 /** A copy: how far its arrowheads stand from one another where the picture is at its first size, px; and how strong a copy is beside the generator itself. */
 export const COPY = Object.freeze({ spacing: 92, alpha: 0.62 });
 /** … and how it is drawn in a picture whose largest mark is `most` px (marks.js, markMost): how wide its line is and the line's dark edge, both sides together, its dashes, how large its arrowheads are, with theirs, and a turn's mark at the most. A little more of each than the group's own lines and marks have.
- * pen: how many times as large as at zoom 1 the pane has those (disc.js, markPen). It lays the ones of this kind as well (gen-omit.js), and a copy lies on one of them: so it is no smaller. wider: by how much its line is wider for that; and so much farther apart they stand where they begin to go out.
  */
-export function copyLook(most, pen = 1) {
-  const least = 0.3 * most, width = Math.max(least, pen * mirrorPen(false, most));
-  return { width, wider: width / least, edge: 2, dash: [1.2 * most, most], head: 1.3 * most, headEdge: 2, mark: Math.max(1.12, pen) * most };
-}
+export const copyLook = (most) => ({ width: 0.3 * most, edge: 2, dash: [1.2 * most, most], head: 1.3 * most, headEdge: 2, mark: 1.12 * most });
+/** How wide the line of a mirror's copy is, px, where the pane has its mirrors `pen` times as wide as at zoom 1 (disc.js, markPen): it lays the ones of this kind as well (gen-omit.js), and a copy lies on one of them, so it is no narrower. To the next half px, so that those that go together are few. */
+export const copyWidth = (most, pen = 1) => { const least = 0.3 * most, own = pen * mirrorPen(false, most); return own > least ? Math.ceil(2 * own) / 2 : least; };
 /** How strong a copy `px` wide is drawn: not at all up to `a` px, as strong as copies are from `b` on. So copies too small to tell apart are not drawn, and none comes or goes at once. */
 export const copyAlpha = (px, a, b) => COPY.alpha * smoothstep(a, b, px);
 /** A copy's strength, to the next eighth above: the copies of one strength are stroked together. */
@@ -144,12 +142,14 @@ export function createLitCopies() {
   }
   /**
    * The copies of a picture that went through `shutter` (lit-exposure.js), painted on ctx, on which there is nothing yet. `how`: { `list`: them (tc-copies.js, figureCopies); `kind`, `G`, `W`, `H`: the picture; `to`: the matrix that takes a point of the generators' frame to the picture's, and `at` such a point to the canvas; `curveOf`: { wall, line, horo, way }, a copy as a curve;
-   * `mid`, `reach`: the point of the model in the middle and how far from it lines go; `step`: how long a step of the surface is, `stepPx`: and on the canvas, px; `dashed`; `arrows`: they have arrowheads; `pen`: copyLook's; `ink`: { image, halo } }.
+   * `mid`, `reach`: the point of the model in the middle and how far from it lines go; `step`: how long a step of the surface is, `stepPx`: and on the canvas, px; `dashed`; `arrows`: they have arrowheads; `penAt`: (k) → how much larger the pane has its mirrors where a unit has k px (disc.js, markPen; none: as at zoom 1); `ink`: { image, halo } }.
    * → how many there are: { lines, ways, horos, arrows }
    */
   function layLines(ctx, shutter, how) {
-    const { kind, G, W, H, to, step, dashed, arrows, ink } = how, { lines, n, at: P, unit, period, most, crowd, p, x, y, dx, dy } = ready(how), tally = { lines: 0, ways: 0, horos: 0, arrows: 0 }, seen = [], look = { core: ink.image, halo: ink.halo }, { width, wider, edge, dash, head, headEdge } = copyLook(most, how.pen);
-    const pad = 20 + width / 2 + Math.min(400, shutter.stepPx * shutter.steps);
+    const { kind, G, W, H, to, step, dashed, arrows, ink } = how, { lines, n, at: P, unit, period, most, crowd, p, x, y, dx, dy } = ready(how), tally = { lines: 0, ways: 0, horos: 0, arrows: 0 }, seen = [], look = { core: ink.image, halo: ink.halo }, { width, edge, dash, head, headEdge } = copyLook(most), wideAt = (k) => copyWidth(most, how.penAt?.(k)), even = wideAt() === width;
+    const pad = 20 + wideAt() / 2 + Math.min(400, shutter.stepPx * shutter.steps);
+    /** Half of how wide the line of a copy is at the place k: as the pane has its mirror there. */
+    const halfAt = (k) => { if (even) return width / 2; const px = pxAt(unit[k] > 0 ? k : k + 1); return wideAt(px < Infinity ? px : undefined) / 2; };
     /** How much of the way from the place before k to it is in the picture, px. (Both may be beside it: a straight line is told by its two ends.) */
     const lengthIn = (k) => {
       const a = x[k - 1], b = y[k - 1], u = x[k] - a, v = y[k] - b;
@@ -164,16 +164,16 @@ export function createLitCopies() {
     /** The line begins or ends where its way from the place i, that is beside the picture, to the place j comes in. */
     const cut = (i, j) => {
       const at = (a, b, most) => (a < -pad ? (-pad - a) / (b - a) : a > most + pad ? (most + pad - a) / (b - a) : 0), t = Math.min(1, Math.max(at(x[i], x[j], W), at(y[i], y[j], H)));
-      MANY.vertex(lerp(x[i], x[j], t), lerp(y[i], y[j], t), lerp(dx[i], dx[j], t), lerp(dy[i], dy[j], t));
+      MANY.vertex(lerp(x[i], x[j], t), lerp(y[i], y[j], t), lerp(dx[i], dx[j], t), lerp(dy[i], dy[j], t), halfAt(j));
     };
     /** How far the place k went, px; its way back is in dx and dy. */
     const wayOf = (k) => { q[0] = p[3 * k]; q[1] = p[3 * k + 1]; q[2] = p[3 * k + 2]; const far = shutter.straightBack(q, x[k], y[k], back); dx[k] = back[0]; dy[k] = back[1]; return far; };
     const lengthTo = (k) => { const a = x[k] - x[k - 1], b = y[k] - y[k - 1]; return Math.sqrt(a * a + b * b); }, pxAt = (k) => (k > 0 && unit[k] > 0 ? lengthTo(k) / unit[k] : Infinity);
     /** The place k of the copy t is told. Where its heads crowd the line is as much wider as they are who are not drawn; how far apart they stand there goes by the shorter of the two parts beside it. */
     const tell = (t, k, far) => {
-      const gap = t.heads ? period * Math.min(pxAt(k), k + 1 < t.to ? pxAt(k + 1) : Infinity) : Infinity, less = 1 - gap / (crowd * apartFor(far, most));
-      if (less > 0) MANY.vertex(x[k], y[k], dx[k], dy[k], Math.max(width / 2, rowWidth(gap, head) * less + (width / 2) * Math.max(0, (dashed ? 0.65 : 1) - (0.78 * head) / gap)));
-      else MANY.vertex(x[k], y[k], dx[k], dy[k]);
+      const half = halfAt(k), gap = t.heads ? period * Math.min(pxAt(k), k + 1 < t.to ? pxAt(k + 1) : Infinity) : Infinity, less = 1 - gap / (crowd * apartFor(far, most));
+      if (less > 0) MANY.vertex(x[k], y[k], dx[k], dy[k], Math.max(half, rowWidth(gap, head) * less + half * Math.max(0, (dashed ? 0.65 : 1) - (0.78 * head) / gap)));
+      else MANY.vertex(x[k], y[k], dx[k], dy[k], half);
     };
     for (let k = 0; k < n; k++) { put(kind, G, to, P, 3 * k); x[k] = s[0]; y[k] = s[1]; p[3 * k] = q[0]; p[3 * k + 1] = q[1]; p[3 * k + 2] = q[2]; }
 
@@ -182,6 +182,7 @@ export function createLitCopies() {
       let size = 0, long = 0;
       for (let k = t.from + 1; k < t.to; k++) { const l = unit[k] > 0 ? lengthIn(k) : 0; if (l > 0) { long += l; size = Math.max(size, pxAt(k)); } }
       if (!(long > 0)) continue;
+      const wider = wideAt(size > 0 ? size : undefined) / width;
       const px = t.sort === 'horo' ? long / 3 : t.sort === 'way' ? long : t.sort === 'wall' ? (size > 0 ? step * t.grows * size : wider * Math.min(13, long)) : (kind === 'E' ? t.gap || 1e9 : step) * t.grows * size, alpha = copyAlpha(px / wider, 4, 13);
       if (!(alpha > 0.02)) continue;
       const strong = eighth(alpha);
@@ -246,12 +247,12 @@ export function createLitCopies() {
     }
     return out;
   }
-  /** Hundreds of them painted: `seen`, marksIn; `large(px)`: how large a mark is drawn where a step is so large; `look`: { order, core, edge, screw(of the list) }. */
-  function layMarks(ctx, shutter, seen, { list, kind, G, W, H, to, large, look: { order, core, edge, screw }, ink }) {
+  /** Hundreds of them painted: `seen`, marksIn, each with its radius R, px; `look`: { order, core, edge, screw(of the list) }. */
+  function layMarks(ctx, shutter, seen, { list, kind, G, W, H, to, look: { order, core, edge, screw }, ink }) {
     MANY.begin({ width: 1, edge, W, H });
-    for (const { i, x, y, px, alpha, dx, dy } of seen) {
+    for (const { i, x, y, R, alpha, dx, dy } of seen) {
       put(kind, G, to, turns.at, 9 * i + 6); const u = s[0] - x, v = s[1] - y, l = Math.sqrt(u * u + v * v) || 1;
-      MANY.mark(x, y, large(px), u / l, v / l, order, screw(list[i]), core, dx, dy, eighth(alpha));
+      MANY.mark(x, y, R, u / l, v / l, order, screw(list[i]), core, dx, dy, eighth(alpha));
     }
     shutter.layMany(ctx, { core: ink.image, halo: ink.halo, most: 5, rimmed: 0.6, heads: false });
   }

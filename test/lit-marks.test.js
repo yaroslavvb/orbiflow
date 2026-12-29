@@ -9,7 +9,7 @@ import { createGenOmit, filterMarksForOmit } from '../src/gen-omit.js';
 import { discCell, flatCell, packMarks } from '../src/domain-cell.js';
 import { MARK_FAMS, flatMarksOf } from '../src/flat-marks.js';
 import { baseFluidDomain, picToDomMatrix, tcPlanOn, tcSigOf } from '../src/fluid-domain.js';
-import { LIT_INK, LIT_MIRROR, LIT_RIM, isBend, isPort, markMost, markRimInk, mirrorInk } from '../src/marks.js';
+import { LIT_INK, LIT_MIRROR, LIT_RIM, MARK_FADE_HI, isBend, isPort, markMost, markRimInk, mirrorInk, mirrorPen } from '../src/marks.js';
 import { apply3, fixOf, gapOf, invIso, mul3 } from '../src/tc-group.js';
 import { tcGenSets, tcGroup } from '../src/tc-kernel.js';
 import { createTcOverlay, tcGenShapes } from '../src/tc-over.js';
@@ -20,6 +20,7 @@ import { step as pointAlong } from '../src/draw-geom.js';
 import { I3, turnAbout } from '../src/hyp.js';
 import { parseCssColor } from '../src/chain-gl-geom.js';
 import { CARDS } from '../src/cards-data.js';
+import { defaultRiemannView } from '../src/euclid-chart.js';
 import { chartPane, chartsOf } from './support/chart-pane.js';
 import { litCanvas } from './support/lit-canvas.js';
 import { DARK, VIEW, draw, pane, strands, surface } from './support/pane-2d.js';
@@ -161,7 +162,7 @@ const mirrorsOf = (S) => S.gens.filter((g) => g.what.type === 'mirror').map((g) 
 //  lay under it. Found by a reader, Tue 29 Dec 2026)
 test('brought nearer on the plane what is lit still covers what the pattern has under it, the generator by more than its copies do; and over a print on a canvas of its own, whose marks keep their size, it keeps its own', (t) => {
   globalThis.window = { devicePixelRatio: 1 };
-  const P = pane(t, W, H), most = markMost(W, H); let turns = 0, mirrors = 0;
+  const P = pane(t, W, H), most = markMost(W, H); let turns = 0, mirrors = 0, rounds = 0;
   /** What the overlay lays of the generator g over the pane's last picture: { r: how large its own mark is, or 0; own, copies: how wide the lines of a mirror are, its own and the copies'; n, strong: how many of those there are, and how strong all of them together }. */
   const laid = (S, g, disc = P.D) => {
     const canvas = litCanvas(); let slack = null;
@@ -169,15 +170,17 @@ test('brought nearer on the plane what is lit still covers what the pattern has 
     over.show(g.M); while (slack) { const f = slack; slack = null; if (f() === true) slack = f; } over.frame(1000, null, true);
     const lines = canvas.ops.filter((o) => o.line && o.rgb[0] > 0.9 && o.rgb[2] < 0.5 && o.rows.length), wide = (own) => Math.min(...lines.filter((o) => (o.a > 0.99) === own).map((o) => o.line));
     const others = lines.filter((o) => o.a < 0.99);
-    return { r: over.state().mark?.r ?? 0, own: wide(true), copies: wide(false), n: over.state().copies.lines, strong: others.reduce((sum, o) => sum + o.a * o.rows.length, 0) };
+    const { r = 0, x, y } = over.state().mark || {};
+    return { r, x, y, own: wide(true), copies: wide(false), n: over.state().copies.lines, strong: others.reduce((sum, o) => sum + o.a * o.rows.length, 0) };
   };
   for (const sig of ['442', '*442', '632', '*632', '2222', '4*2', '3*3', '*333']) {
     const S = lightable(sig, 4), first = new Map();
     for (const zoom of [1, 1.4, 2, 3, 6]) {
       draw(P, S, 'plane', {}, zoom);
       const G = { ...P.D.euclidGeom(), scaleE: P.D.scaleE }, its = strands(S, G, W, H, { cones: S.sc.cones, zoom }), large = Math.max(...its.marks.filter((r) => r[12] > 1).map((r) => r[2])), line = 2 * Math.max(0, ...its.lines.map((r) => r[3]));
-      for (const g of [...turnsOf(S), ...mirrorsOf(S).map(({ g, name }) => ({ M: g.M, name, mirror: true }))]) {
-        const { r, own, copies, n, strong } = laid(S, g), as = laid(S, g, Object.create(P.D, { markPen: { value: () => 1 } })), said = `${sig}, ${g.name}, ${zoom} times`;
+      for (const g of [...turnsOf(S), ...mirrorsOf(S).map(({ g, name, fig }) => ({ M: g.M, name, wall: fig.wall, mirror: true }))]) {
+        const omitGen = lit(S, g, g.wall); draw(P, S, 'plane', { omitGen }, zoom);
+        const { r, own, copies, n, strong } = laid(S, g), as = laid(S, g, Object.create(P.D, { markPen: { value: () => 1 }, litSize: { value: () => null } })), said = `${sig}, ${g.name}, ${zoom} times`;
         if (zoom === 1) first.set(g.name, { r, own, copies });
         if (!g.mirror && r) { turns++; assert.ok(r > 1.2 * large && r >= 1.9 * most - 1e-6, `${said}: its mark is ${r.toFixed(1)} px, the pattern's under it ${large.toFixed(1)}`); }
         if (g.mirror && own < Infinity) { mirrors++; assert.ok(line > 0 && own > 1.2 * line, `${said}: its line is ${own.toFixed(1)} px wide, the pattern's under it ${line.toFixed(1)}`); }
@@ -185,11 +188,73 @@ test('brought nearer on the plane what is lit still covers what the pattern has 
         assert.deepEqual([n, strong], [as.n, as.strong], `${said}: ${n} copies, and ${as.n} at the size that they have at zoom 1`); if (g.mirror && zoom < 2) assert.ok(n > 2 && copies < Infinity, `${said}: ${n} copies`);
         if (g.mirror && copies < Infinity) assert.ok(copies > line - 1e-6, `${said}: a copy is ${copies.toFixed(1)} px wide, the pattern's mirror under it ${line.toFixed(1)}`);
         // (over the Jets, the Clocks, the Scrolls and Draw)
-        if (zoom === 3) { draw(P, S, 'plane', { fluid: true }, zoom); const over = laid(S, g), was = first.get(g.name); if (over.r) assert.equal(over.r, 1.9 * most, said); if (g.mirror && over.copies < Infinity) assert.equal(over.copies, was.copies, said); draw(P, S, 'plane', {}, zoom); }
+        // (where the folding painter lays a whole plane the pane's own scene lists no point; and on the round charts a mark is as large as its shader has it there)
+        if (zoom === 3 && !g.mirror) for (const chart of ['plane', 'proj', 'riemann', 'inverted']) {
+          P.D.setRiemannView(defaultRiemannView('wallpaper', chart)); draw(P, S, chart, { omitGen, scene: { ...S.sc, cones: [] } }, zoom); const it = laid(S, g); if (!it.r) continue;
+          const its = flatMarksOf(S.m, S.d, { omit: omitGen.omit }), told = packMarks(its, P.D.euclidGeom(), { cssScale: P.D.scaleE / zoom, dark: true, ink: DARK.ink, groundSrgb: [0, 0, 0], groundLin: [0, 0, 0] }), px = chart === 'plane' ? large : told.pt[4 * its.points.findIndex((p) => p.lit) + 3] / P.D.unitAt(P.D.toPoint(it.x, it.y).p);
+          rounds++; assert.ok(it.r > 1.2 * px, `${said}, ${chart}: its mark is ${it.r.toFixed(1)} px, the pattern's under it ${px.toFixed(1)}`);
+        }
+        if (zoom === 3) { draw(P, S, 'plane', { omitGen, fluid: true }, zoom); const over = laid(S, g), was = first.get(g.name); if (over.r) assert.equal(over.r, 1.9 * most, said); if (g.mirror && over.copies < Infinity) assert.equal(over.copies, was.copies, said); }
       }
     }
   }
-  assert.ok(turns > 40 && mirrors > 30, `${turns} turns and ${mirrors} mirrors`);
+  assert.ok(turns > 40 && mirrors > 30 && rounds > 20, `${turns} turns and ${mirrors} mirrors, and ${rounds} turns where the scene lists none`);
+});
+// (the pattern's own marks are specks where a wallpaper is seen from farther off, and about the middle of the inverted plane, and since it has the lit ones the copies were no larger than those: 5 px in place of 11 at half the zoom, and of 30 on the inverted plane 3 were seen. Found by a reader, Tue 29 Dec 2026)
+test('no copy of a turn that is lit is a speck because the pattern\'s own marks are: on the plane from farther off and on the inverted plane one is laid over those; and on the charts that press what lies by an edge, and its marks with it, they are left to the pattern', (t) => {
+  globalThis.window = { devicePixelRatio: 1 };
+  const P = pane(t, W, H), most = markMost(W, H); let copies = 0, over = 0, views = 0, left = 0;
+  const area = (row) => Math.abs(row.reduce((sum, [x, y], i) => { const [u, v] = row[(i + 1) % row.length]; return sum + x * v - u * y; }, 0)) / 2;
+  /** The copies that the overlay lays, each [x, y, its radius, its strength], the radius by how much it covers beside the generator's own mark; and how many it counts. */
+  const laid = (S, g, hasMarks) => {
+    const canvas = litCanvas(); let slack = null;
+    const tc = createTcOverlay({ canvas: { getContext: () => canvas.ctx, clientWidth: W, clientHeight: H, width: W, height: H, hidden: true }, getModel: () => S.m, getDomain: () => S.d, getGroup: () => S.grp, getDisc: () => P.D, picToDom: picToDomMatrix, defer: (f) => { slack = f; }, hasMarks: () => hasMarks, planNow: () => null });
+    tc.show(g.M); while (slack) { const f = slack; slack = null; if (f() === true) slack = f; } tc.frame(1000, null, true);
+    const all = canvas.ops.filter((o) => !o.line && o.rgb[0] > 0.9 && o.rgb[2] < 0.5).flatMap((o) => o.rows.map((r) => [...mid(r), Math.sqrt(area(r)), o.a])), own = tc.state().mark, by = own ? own.r / all.find((q) => q[3] >= 0.95)[2] : 0;
+    return { list: own ? all.filter((q) => q[3] < 0.95).map(([x, y, r, a]) => [x, y, by * r, a]) : [], n: tc.state().copies.marks };
+  };
+  for (const sig of ['442', '632', '2222', '*442', '3*3', '237', '*642', '532']) {
+    const S = lightable(sig, 5), g = turnsOf(S)[0];
+    for (const chart of chartsOf(S.m)) for (const zoom of [0.4, 0.7, 1, 2.5]) {
+      P.D.setRiemannView(defaultRiemannView('wallpaper', chart)); draw(P, S, chart, { omitGen: lit(S, g) }, zoom);
+      const size = P.D.litSize(), specks = chart === 'plane' || chart === 'inverted'; assert.equal(!!size, S.m.kind === 'E', `${sig}, ${chart}`); if (!specks) { left++; if (zoom === 1) assert.equal(laid(S, g, true).list.length, 0, `${sig}, ${chart}: they are the pattern's`); continue; }
+      const alone = laid(S, g, false), now = laid(S, g, true), said = `${sig}, ${chart}, ${zoom} times`; if (!alone.list.length) continue;
+      assert.equal(now.n, alone.n, `${said}: as many are counted`); views++;
+      for (const [x, y, r, strong] of alone.list) {
+        const p = P.D.toPoint(x, y)?.p; if (!p) continue;
+        const pane = size(p), its = now.list.find((q) => Math.hypot(q[0] - x, q[1] - y) < Math.max(1, 0.2 * r)), is = Math.max(pane, its ? its[2] : 0);
+        copies++; if (its) over++;
+        // (one that is going out where they crowd may be as much smaller; and what lies over a mark of the pattern's covers it, and is as strong)
+        assert.ok(is > 0.7 * r * (strong / 0.62), `${said}: ${is.toFixed(1)} px at ${x.toFixed(0)}, ${y.toFixed(0)}, and by itself ${r.toFixed(1)}`); if (its) assert.ok(its[3] > 0.84 && its[2] > pane - 0.6, `${said}: ${its[2].toFixed(1)} px over one of ${pane.toFixed(1)}`);
+      }
+      // (as large as the strands draw them there, where none goes out)
+      if (chart === 'plane') {
+        const G = { ...P.D.euclidGeom(), scaleE: P.D.scaleE }, cones = filterMarksForOmit(lit(S, g).omit, S.from, { cones: S.sc.cones }).cones.filter((c) => c.lit), marks = strands(S, G, W, H, { cones, zoom }).marks.filter((_, i) => i % 2);
+        assert.ok(marks.length, said); for (const [x, y, r] of marks) { const p = P.D.toPoint(x, y)?.p; if (r > MARK_FADE_HI * most && p) assert.ok(Math.abs(size(p) - r) < 0.05 * r, `${said}: ${size(p).toFixed(2)} px, and drawn ${r.toFixed(2)}`); }
+      }
+    }
+  }
+  assert.ok(views > 24 && copies > 300 && over > 200 && left > 40, `${views} views, ${copies} copies, ${over} of them laid over the pattern's; ${left} views left to it`);
+});
+// (on the round charts all is smaller toward an edge or the middle, and a mirror thinner with it: at three times the zoom copies as wide everywhere as it is at its widest were heavy bands about the middle of the inverted plane, that broke off)
+test('on the round charts of the plane a copy of a mirror is as wide as the pattern has that mirror there, and no wider than it need be', (t) => {
+  globalThis.window = { devicePixelRatio: 1 };
+  const P = pane(t, W, H), most = markMost(W, H), least = 0.3 * most, pen = mirrorPen(false, most); let rows = 0, wider = 0;
+  for (const sig of ['*442', '*632', '4*2', '*333']) for (const chart of ['proj', 'riemann', 'inverted']) for (const zoom of [1, 3, 8]) {
+    const S = lightable(sig, 5), { g, fig } = mirrorsOf(S)[0]; P.D.setRiemannView(defaultRiemannView('wallpaper', chart)); draw(P, S, chart, { omitGen: lit(S, g, fig.wall) }, zoom);
+    const canvas = litCanvas(); let slack = null, first = P.D.scaleE / zoom;
+    const over = createTcOverlay({ canvas: { getContext: () => canvas.ctx, clientWidth: W, clientHeight: H, width: W, height: H, hidden: true }, getModel: () => S.m, getDomain: () => S.d, getGroup: () => S.grp, getDisc: () => P.D, picToDom: picToDomMatrix, defer: (f) => { slack = f; }, hasMarks: () => true, planNow: () => null });
+    over.show(g.M); while (slack) { const f = slack; slack = null; if (f() === true) slack = f; } over.frame(1000, null, true);
+    for (const o of canvas.ops) if (o.line && o.rgb[0] > 0.9 && o.rgb[2] < 0.5) for (const r of o.rows) {
+      // (packMarks, domain-cell.js, and the shader: as wide as the pen at zoom 1 where all is as large as it is on the plane then, and as much wider as it is larger, up to the zoom)
+      const own = o.a > 0.99, at = r.map(([x, y]) => P.D.toPoint(x, y)?.p).filter(Boolean).map((p) => pen * Math.min(1 / P.D.unitAt(p) / first, Math.max(1, zoom))), said = `${sig}, ${chart}, ${zoom} times`; if (at.length < 2) continue;
+      const mean = at.reduce((sum, v) => sum + v, 0) / at.length, top = Math.max(...at); rows++; if (o.line > least + 1) wider++;
+      // (the projective disc presses a line's length more than its width: there the pattern's mirror may be as much wider as the dark line round the copy covers)
+      assert.ok(o.line > 0.95 * mean || (chart === 'proj' && o.line + 2 > 0.98 * mean), `${said}: ${o.line.toFixed(1)} px over a mirror that is ${mean.toFixed(1)}`);
+      assert.ok(o.line < Math.max(own ? 0.7 * most : least, (own ? 1.25 : 1) * 1.15 * top) + 0.6, `${said}: ${o.line.toFixed(1)} px, where the mirror is ${top.toFixed(1)} at the most`);
+    }
+  }
+  assert.ok(rows > 300 && wider > 20, `${rows} rows, ${wider} of them wider than at zoom 1`);
 });
 /** Every so many places along the line through a, the way u, as far as `far` on both sides. */
 const along = (kind, a, u, far, by) => { const out = []; for (let s = -far; s <= far; s += by) out.push(kind === 'E' ? [a[0] + s * u[0], a[1] + s * u[1], 1] : pointAlong(kind, a, u, s)); return out; };
