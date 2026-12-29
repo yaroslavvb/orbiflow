@@ -27,14 +27,22 @@ import { squareTo } from './tc-group.js';
 
 /** How many walls of the surface's own piece the walk of a turn may have (fluid-turn-gl.js keeps them in a shader's arrays). */
 export const TURN_MAX_WALLS = 40;
-/** How many pictures of the fluid are kept in a period. Between two of them the ink is found by a walk along the wind to the one before (fluid-walk-shaders.js). */
-export const TURN_SHOTS = 36;
+/**
+ * How many pictures of the fluid are kept in a period. Between two of them the ink is found by a walk along the wind to the one before (fluid-walk-shaders.js). In the same room fewer pictures are finer ones, and an ink is read that much less often from one to the next: with 24
+ * for 36, until Mon 28 Dec 2026, there is a sixth more in it of what is fine on the screen. With 18 there is no more than with 24.
+ */
+export const TURN_SHOTS = 24;
+/**
+ * And so many pictures of the flow and of the wind to one of the ink. Between two of them the wind goes in a straight line from the one to the other, and at each the ink's pace changes by what that is off, which grows with the square of the time between: with one to an ink the plumes went by jerks, four times a
+ * second. They are small, and a walk reads as many places of them however many there are.
+ */
+export const TURN_FLOWS = 3;
 /** How much lag the film takes to change over where its time comes round (seconds of the film). */
 export const TURN_FADE = 0.4;
 /** How far past the newest picture the film may be read: the ink goes on with the wind (seconds). */
 export const TURN_AHEAD = 0.06;
 
-/** The time between two kept pictures (seconds), and how many places the ring has. */
+/** The time between two kept pictures of the ink (seconds), and how many of these the ring has room for. */
 export const turnEvery = (period) => period / TURN_SHOTS;
 export const turnSlots = (period) => TURN_SHOTS + Math.ceil(TURN_FADE / turnEvery(period)) + 3;
 /** How much film must be kept before a copy can be shown backwards at every moment (seconds). */
@@ -122,8 +130,8 @@ export const turnPastEnds = ({ ends }, x) => !!ends && (ends.at ? Math.hypot(x[0
 /** How strong an ink [r, g, b, a] is where two meet: as much as there is of it, and a dark one by its light. */
 export const inkStrength = ([r, g, b, a]) => Math.min(a, 2 * Math.max(r, g, b)) + 1e-3 * a;
 /**
- * What a place shows of the two inks y and f (the fluid's own, and the film's by the share `g` of it that is there): their mixture. The shader's rule (fluid-shaders-common.js, meet), said
- * here for what it must keep: with nothing of the film the fluid's own; the same picture when the two change places; and nothing but the two inks at the place itself decides.
+ * What a place shows of the two inks y and f (what was blown, and what is going to be caught, by the share `g` of it that is there): their mixture. The shader's rule (fluid-shaders-common.js, meet), said
+ * here for what it must keep: with nothing of the one the other as it is; the same picture when the two change places; and nothing but the two inks at the place itself decides.
  */
 export function turnMeet(y, f, g = 1) {
   const film = f.map((x) => g * x), s = [inkStrength(y), inkStrength(film)], most = Math.max(1e-6, ...s), [a, b] = s.map((x) => x / most), p = a ** 3, q = b ** 3, all = Math.max(1e-6, p * a + q * b);
@@ -174,9 +182,9 @@ function frameAbout(c, by = 0) {
   return transpose3([...combine3(C, a, S, b), ...combine3(C, b, -S, a), ...c]);
 }
 
-/** Of twelve hundred places spread over the ball, that one of the surface's own piece which is farthest from the walls where time turns round. */
-function deepestPlace({ p0, walls }) {
-  const turning = walls.filter((wl) => wl.r).map(({ w }) => norm3(sub3(p0, w))), depth = (x) => Math.min(...turning.map((n) => dot3(x, n))), N = 1200;
+/** Of twelve hundred places spread over the ball, that one of the surface's own piece which is farthest from the walls where time turns round, and from every mouth. */
+function deepestPlace({ p0, walls }, mouths) {
+  const turning = walls.filter((wl) => wl.r).map(({ w }) => norm3(sub3(p0, w))), depth = (x) => Math.min(...turning.map((n) => dot3(x, n)), ...mouths.map((m) => len3(sub3(x, m)))), N = 1200;
   let best = p0, deep = depth(p0);
   for (let i = 0; i < N; i++) {
     const z = 1 - (2 * i + 1) / N, r = Math.sqrt(1 - z * z), a = i * Math.PI * (3 - Math.sqrt(5)), x = [r * Math.cos(a), r * Math.sin(a), z];
@@ -191,11 +199,12 @@ function deepestPlace({ p0, walls }) {
  * The page of a ball's piece: { B, half: [x, y] }, B by rows. `group`: the symmetries that cost nothing; `radius`: the
  * nozzles'. The middle is the piece's centre of weight, and the box is turned so that it is the least of twelve. Where every
  * symmetry costs something the piece is the whole ball, and the point opposite the page's middle, which the map smears, is
- * put where the surface's own piece is deepest: in a copy whose jets blow, where the least of the film is seen.
+ * put where the surface's own piece is deepest: in a copy whose jets blow, where the least is seen of the ink that is going to be caught, as the least of the other is at its partner. And away from the `mouths`, which are places of the ball: the ink that comes
+ * to one that catches is seen up to its end, and was a spray where that point lay in it (on ∗, by the rim of Lambert's chart).
  */
-export function turnPage(group, turn, radius = 0) {
+export function turnPage(group, turn, radius = 0, mouths = []) {
   const { p0 } = turn, images = group.map((g) => apply3(g, p0)).filter((q) => dot3(q, p0) < 1 - 1e-9);
-  if (!images.length) return { B: frameAbout(scale3(deepestPlace(turn), -1)), half: [Math.SQRT2, Math.SQRT2] };
+  if (!images.length) return { B: frameAbout(scale3(deepestPlace(turn, mouths), -1)), half: [Math.SQRT2, Math.SQRT2] };
   // (the engine's fold brings a place to where p0 is the nearest of its images: a piece bounded by arcs, and the centre of
   // weight of such a piece lies along the sum of its sides' directions across, each by how long its side is)
   const sides = arcsOf(p0, images);

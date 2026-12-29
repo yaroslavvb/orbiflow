@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sharper backward Jets · Orbiflow</title>
+<meta name="description" content="Why the Jets with a time reversal looked sharper in Orbiflow Mini than in the full app, what the full app took over, and what it left out.">
+<style>
+:root{color-scheme:dark;--paper:#101214;--fg:#f4f4ef;--dim:#afb8be;--line:#33383c;--mint:#6ce5cc;--gold:#ffb679}
+*{box-sizing:border-box}html{background:var(--paper);color:var(--fg);font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+body{max-width:1100px;margin:auto;padding:0 clamp(16px,5vw,62px) 64px}a{color:var(--mint);text-underline-offset:4px}
+nav,footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:.86rem;color:var(--dim);padding:22px 0}nav{border-bottom:1px solid var(--line)}nav a{text-decoration:none;padding:10px 0}
+h1,h2{letter-spacing:-.04em;line-height:1.1;text-wrap:balance;margin:0;font-weight:620}h1{font-size:clamp(2.3rem,6.4vw,4.2rem);margin:36px 0 18px}h2{font-size:clamp(1.6rem,3.6vw,2.3rem);margin:0 0 14px}
+section{padding:38px 0 30px;border-bottom:1px solid var(--line)}p,li{max-width:70ch;color:#c8cfd3}p{margin:0 0 16px}strong{color:var(--fg);font-weight:600}
+figure{margin:22px 0}img{width:100%;height:auto;display:block;background:#000}figcaption{color:var(--dim);font-size:.9rem;margin-top:9px;max-width:80ch}
+.beside{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);touch-action:pan-y;--x:50%}
+.beside img+img{position:absolute;inset:0;clip-path:inset(0 0 0 var(--x))}.beside:after{content:"";position:absolute;top:0;bottom:0;left:var(--x);width:2px;background:#fff;opacity:.85;pointer-events:none}
+.beside b{position:absolute;top:10px;font:600 .8rem/1 inherit;padding:7px 10px;border-radius:7px;background:rgba(16,18,20,.78);pointer-events:none}.beside b:first-of-type{left:10px}.beside b:last-of-type{right:10px;color:var(--mint)}
+.beside input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}.beside:focus-within{outline:3px solid var(--mint);outline-offset:2px}
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}.three div{min-width:0}.three img{border-radius:10px;border:1px solid var(--line)}.three span{display:block;font-size:.9rem;color:var(--dim);margin-top:7px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.96rem;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:10px 14px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--dim);font-weight:500}td:nth-child(3){color:var(--mint);font-weight:600}
+.ask{border-left:3px solid var(--gold);padding:4px 0 4px 18px}
+</style>
+</head>
+<body>
+<nav><a href="../../">Orbiflow</a><a href="../one-fluid/">The tutorial: one fluid, two directions of time</a></nav>
+<h1>Sharper backward Jets</h1>
+<p><strong>The full app now draws the Jets with a time reversal the way Orbiflow Mini does.</strong> The picture is the same, only sharper: on your strip an edge is 3.5 pixels wide, where it was 8.5. It holds for all 368 reversals of the catalog. Drag across the picture to compare.</p>
+<figure>
+<div class="beside" data-beside><img src="media/his-live.webp" width="2400" height="1269" alt="The Jets on the strip with mirrors on both sides and a time reversal, as the full app drew them until 28 December: soft edges."><img src="media/his-new.webp" width="2400" height="1269" alt="The same moment as the full app draws it now: the same shapes with sharp edges."><b>before</b><b>now</b><input type="range" min="0" max="100" value="50" aria-label="How much of the picture is the earlier one"></div>
+<figcaption>∗∞∞, both mirrors turning time round: the same moment of the same flow. <a href="https://yaroslavvb.github.io/orbiflow/#k=%2Aii&amp;print=jets&amp;tc=t2.r0.r0&amp;v=0.5814556_0_0&amp;z=1.548">Open it in the app</a>.</figcaption>
+</figure>
+<figure>
+<div class="beside" data-beside><img src="media/ball-live.webp" width="1400" height="1000" loading="lazy" alt="A part of 432 in Peirce’s square, 4.6 times zoomed, before: soft plumes with steps along their edges."><img src="media/ball-new.webp" width="1400" height="1000" loading="lazy" alt="The same part now: sharp plumes, and thin threads between them."><b>before</b><b>now</b><input type="range" min="0" max="100" value="50" aria-label="How much of the second picture is the earlier one"></div>
+<figcaption>432 in Peirce’s square, 4.6 times zoomed, as you had it on Sunday. A part of the screen at its own pixels. <a href="https://yaroslavvb.github.io/orbiflow/#k=432&amp;chart=peirce&amp;print=jets&amp;tc=t2.r0.0&amp;v=-0.1675271_0.1375316_-0.0236082_0.9759418_-0.0354141_-0.1591706&amp;z=4.625">Open it in the app</a>.</figcaption>
+</figure>
+
+<section>
+<h2>Why it was soft</h2>
+<ul>
+<li><strong>The ink that jets blow</strong> was carried from cell to cell of a grid sixty times a second, and each time it was blurred a little.</li>
+<li><strong>The ink that jets catch</strong> came from a recording with too few cells for a long strip, and a tenth of the blurred ink was mixed into every picture of it.</li>
+</ul>
+<p>Mini keeps one recording, 24 pictures of the ink in a period. To draw a moment it asks, for each place, where the ink there was at the last picture, and walks back to it along the wind. Nothing is copied from cell to cell in between, so nothing is blurred. The full app now does the same for both inks, with about one cell of the recording to a pixel of the screen.</p>
+<div class="scroll"><table>
+<tr><th>Width of an edge, in pixels of the screen</th><th>Before</th><th>Now</th></tr>
+<tr><td>Your strip, on your laptop</td><td>8.5</td><td>3.5</td></tr>
+<tr><td>432 zoomed, on your laptop</td><td>11.7</td><td>4.2</td></tr>
+<tr><td>Your strip, at an iPad’s size</td><td>6.4</td><td>4.2</td></tr>
+<tr><td>Your strip, at the Pixel 10’s size</td><td>7.1</td><td>3.4</td></tr>
+</table></div>
+<p style="margin-top:18px">The two sides of a time mirror also agree better. On your strip each place is 2.7 of 255 away from its mirror partner’s picture, where it was 9.8. The motion is as even as before.</p>
+</section>
+
+<section>
+<h2>What I left out</h2>
+<p><strong>Jets that swallow ink.</strong> This morning a jet in Mini that catches also took in every other ink that passed it. That made Mini’s ground black and its picture look crisper still. On many surfaces it removes whole plumes, so the full app keeps them. Mini has stopped doing it too.</p>
+<figure class="three">
+<div><img src="media/star-live.webp" width="900" height="810" loading="lazy" alt="The Jets on a disc with one mirror, before: full swirls, soft."><span>∗•, before</span></div>
+<div><img src="media/star-with.webp" width="900" height="810" loading="lazy" alt="The same with jets that swallow ink: the ring at the top and half of the middle are gone."><span>with swallowing: the ring and half of the middle are gone</span></div>
+<div><img src="media/star-new.webp" width="900" height="810" loading="lazy" alt="The same as the app draws it now: full swirls, sharp."><span>now</span></div>
+</figure>
+<p class="ask"><strong>Yours to decide: Mini’s thinner air.</strong> Mini’s flow has less friction, so its swirls last longer and wind up more tightly. That is another flow and not a sharper drawing of this one, so I did not take it over. Below is your strip with it. Say the word and it comes to the full app.</p>
+<figure class="three">
+<div><img src="media/flow-now.webp" width="1500" height="793" loading="lazy" alt="The strip with the full app’s flow: broad, calm plumes."><span>the full app’s flow, now</span></div>
+<div><img src="media/flow-mini.webp" width="1500" height="793" loading="lazy" alt="The strip with Mini’s lower friction: longer jets and many small, tight swirls."><span>with Mini’s friction</span></div>
+</figure>
+</section>
+
+<section style="border-bottom:0">
+<h2>One thing works differently</h2>
+<p>On a stopped print with a time reversal, a pencil stroke stays where you draw it until you press Play. Before, it also stirred the ink around it.</p>
+</section>
+<footer><span>Mon 28 Dec 2026</span><span><a href="https://github.com/yaroslavvb/orbiflow/blob/main/REQUESTS.md">The record of the request</a></span></footer>
+<script>
+for (const box of document.querySelectorAll('[data-beside]')) { const bar = box.querySelector('input'), set = () => box.style.setProperty('--x', bar.value + '%'); bar.addEventListener('input', set); set(); }
+</script>
+</body>
+</html>

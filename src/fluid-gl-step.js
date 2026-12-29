@@ -166,6 +166,15 @@ function readCusps(ctx, stepOpts) {
 
 // ---- its passes
 
+/** What a hand draws while there is a film of the ink lies on a picture of its own as well, until the film has it (fluid-turn-gl.js, strokesOf): `work`, which goes by ctx.dyeFbo, done on that one too. `begins`: a hand draws in this step. */
+function onStrokes(ctx, begins, work) {
+  const apart = ctx.turnStrokes?.(begins), all = ctx.dyeFbo;
+  if (!apart) return;
+  ctx.dyeFbo = apart;
+  try { work(); } finally { ctx.dyeFbo = all; }
+}
+const layStrokes = (ctx, drawn) => { if (drawn.length) onStrokes(ctx, true, () => applySplatBatch(ctx, drawn, S.fuse, true, false)); };
+
 /** While the ink stands still a step lays the pushes, and the ink of a pencil that draws meanwhile (once, in a step of two parts). */
 function layPushes(ctx) {
   const { splatQueue } = ctx, drawn = S.velOnly ? [] : splatQueue.filter((pkt) => pkt.isBrush);
@@ -175,6 +184,7 @@ function layPushes(ctx) {
     applySplatBatch(ctx, drawn, S.fuse, true, false);
     const child = S.mode === 0 ? ctx.hypZoomGL : ctx.zoomGL;
     if (child?.isActive()) { child.applySplatBatch(drawn, { cusps: null, dyeOnly: true, velOnly: false, ink: ctx.inkLaid ? ctx.ink : null }); ctx.setVp(0, 0); }
+    layStrokes(ctx, drawn);
   }
   splatQueue.length = 0;
   ctx.wake(18);
@@ -218,6 +228,7 @@ function laySplats(ctx) {
     // substep then needs no splat at all. Both steps still advect the dye.
     const child = S.mode === 0 ? ctx.hypZoomGL : ctx.zoomGL;
     if (child && child.isActive() && (!velOnly || ctx.multiscale)) laySplatsInWindow(ctx, child, S);
+    if (!velOnly && ctx.turnWanted?.()) layStrokes(ctx, splatQueue.filter((pkt) => pkt.isBrush));
     splatQueue.length = 0;
     ctx.wake(18);
   } finally {
@@ -331,8 +342,10 @@ function runDyeAdvectPass(ctx, prog, dyeReadTex, dyeHatTex, foldUnit, fuse, dt, 
   ctx.blitPiece(targetFbo, ctx.DYE_RES);
 }
 
+/** The ink, and what a hand has drawn that the film does not have yet; but not where the print stands (fluid-gl-film.js, turnStands). */
+function advectDye(ctx) { carryDye(ctx); if (!ctx.turnStands?.()) onStrokes(ctx, false, () => carryDye(ctx)); }
 /** The ink carried along by the flow, or the wind, once (semilag) or there and back with the error taken out (maccormack), and seeping. */
-function advectDye(ctx) {
+function carryDye(ctx) {
   const { gl, dyeFbo, dyeTmpFbo, DYE_RES } = ctx, { dt2D, dyeOnly, fuse } = S;
   const dissip = Math.pow(ctx.dyeFade, dt2D * 60.0);
   const semilag = dyeOnly || S.dyeAdvect === 'semilag';

@@ -1539,7 +1539,7 @@ function watchDraws(gl) {
   gl.uniform1f = (loc, v) => { if (loc) (numbers[tag] ??= {})[loc.name] = v; uniform1f(loc, v); };
   gl.uniform1i = (loc, v) => { if (loc) (numbers[tag] ??= {})[loc.name] = v; uniform1i(loc, v); };
   const cube = { attach: () => 7 }, says = (what, gives) => () => { order.push(what); return gives; };
-  return { order, numbers, far: says('the pressure\'s far part', { cube, gain: 0.5 }), film: { wind: says('the wind', cube), keep: says('a picture for the film') } };
+  return { order, numbers, far: says('the pressure\'s far part', { cube, gain: 0.5 }), film: { wind: says('the wind', cube), keep: says('a picture for the film'), strokes: () => null } };
 }
 
 test('a step of the Jets on the ball: no swirl and no eddies of noise, the pressure\'s far part after its rounds; with a film the wind once the flow is free of both, and a picture for the film after the last of the ink', () => {
@@ -1599,6 +1599,25 @@ test('a step that is put off asks nothing of the film, and the one after it has 
   assert.ok(Math.abs(numbers.ADVECT_VEL_FS.uDt - 1 / 20) < 1e-9);
   assert.equal(counted.reduce((a, n) => a + n, 0) / 2, 72);
   solver.destroy();
+});
+
+test('what a pencil draws while there is a film is laid and carried on a cube of the film\'s own too, until the film has it, and nothing of the jets\' ink comes there', () => {
+  // (Mon 28 Dec 2026: both inks on show are the film\'s, and the fluid\'s own, on which a stroke is laid, is not seen)
+  const { gl } = createMockSphereGL({ maxDrawBuffers: 8, maxColorAttachments: 8 }), solver = createSphereFluidGL(gl, { gpuClass: 'desktop_high' }), { d } = pieceUnder('432', 'c2.1.0_t2.r0.0');
+  const drawn = [], { drawArrays, bindFramebuffer, uniform1i } = gl, asked = []; let onto = null, two = null, packets = 0;
+  gl.bindFramebuffer = (target, f) => { onto = f; bindFramebuffer(target, f); }; gl.uniform1i = (loc, v) => { if (loc?.name === 'uPktCount') packets = v; uniform1i(loc, v); };
+  const isOf = (cube) => [cube.read, cube.write].some((c) => [c.fbos, c.mrtFbos, c.mrt3Fbos].some((l) => l?.includes(onto)));
+  gl.drawArrays = (...a) => { if (two && isOf(two)) drawn.push(packets); drawArrays(...a); };
+  const film = { wind: () => null, keep() {}, strokes(begins) { asked.push(begins); if (begins) two ||= solver.film.strokes(); return two; } };
+  solver.setDomain(d, { preserve: false });
+  const jets = starterSplats(d, 3), step = (splats) => { drawn.length = asked.length = packets = 0; solver.step({ dt: 1 / 60, splats, film }); return { drawn: drawn.length, asked: asked.slice(), packets: drawn[0] }; };
+  assert.deepEqual(step(jets), { drawn: 0, asked: [false], packets: undefined }, 'no hand draws: nothing is laid beside the ink');
+  const one = step([...jets, { ...jets[0], isBrush: true }]);
+  assert.deepEqual([one.asked, one.packets], [[true, false], 1], 'the stroke alone is laid there');
+  const on = step(jets).drawn;
+  assert.ok(one.drawn > on && on > 0, `and it is carried there from step to step, by ${on} draws`);
+  assert.equal(two.side, solver.dyeFaceRes);
+  two.free(); solver.destroy();
 });
 
 // (Hub #570, the pass of Thu 24 Dec 2026 over the full app for faults: under its window a ball's flow goes on in every frame and its ink in every second one, fluid-gl-sphere-step.js)

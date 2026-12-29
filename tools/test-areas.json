@@ -546,6 +546,7 @@
     "src/picture-place.js": "unfold",
     "src/place-target.js": "ui",
     "src/plan-draw.js": "draw",
+    "src/plan-film.js": "fluid",
     "src/plan-fluid-loop.js": "fluid",
     "src/plan-fluid-parts.js": "fluid",
     "src/plan-fluid-render.js": "fluid",

@@ -2,9 +2,9 @@ import { TURN_SHOTS } from '../../../src/tc-turn.js';
 
 // ---- The beat of the Jets' film ("Time + Color" with a time reversal), read off the Jets' own picture.
 //
-// A copy that runs backwards shows a film that keeps a picture of the fluid every sixth of a second (src/tc-turn.js,
-// TURN_SHOTS) and finds the ink between two of them by a walk along the wind (src/fluid-turn-shaders.js, film). What is right at each picture
-// and wrong between them comes and goes in that rhythm, six times a second. The fluid itself has no such rhythm more than any other: thin
+// Both inks are read from a film that keeps a picture every quarter of a second (src/tc-turn.js, TURN_SHOTS; until Mon 28 Dec 2026 the ink that is going to be caught
+// alone was, every sixth) and are found between two of them by a walk along the wind (src/fluid-walk-shaders.js). What is right at each picture
+// and wrong between them comes and goes in that rhythm. The fluid itself has no such rhythm more than any other: thin
 // ink that goes by fast has all of them, and the sharper it is the more. So the rhythms on both sides of the film's are read as well, one turn more and one fewer in a period.
 
 /**

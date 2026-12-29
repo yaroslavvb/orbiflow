@@ -5,7 +5,7 @@
 
 import { MAX_FLUID_WALLS } from './domain-capacity.js';
 import { QUAD_VS } from './gl-utils.js';
-import { GLSL_HDR, clampVelGLSL, TURN_MEET_GLSL, STEEPEN_GLSL, COLOR_SYM_UNIFORMS_GLSL, COLOR_TURN_GLSL } from './fluid-shaders-common.js';
+import { GLSL_HDR, clampVelGLSL, WINDOW_FILM_GLSL, COLOR_SYM_UNIFORMS_GLSL, COLOR_TURN_GLSL } from './fluid-shaders-common.js';
 import { INK_BLOCK_GLSL, INK_TILE, INK_TILE_LIST_GLSL, INK_FS_HEAD, inkLoopGLSL } from './fluid-gl-ink.js';
 import { ZOOM_SPLAT_INK_GLSL, STREAM_INK_UNIFORMS } from './stream-ink.js';
 import { SHEETS_GLSL, SHEET_RANGE_GLSL } from './fluid-sheets.js';
@@ -313,26 +313,14 @@ ${buildZoomVelBoxGLSL('vec2', 'vPar', 'textureLod(uParent, pUv + vec2(float(i), 
   o = mix(inPictureInk(sampleDyeCrisp2(uParent, pUv, vec2(uParentRes), uParentCrisp)), ownInk, own);
 }`;
 
-// "Time + Color" with a time reversal (fluid-turn-gl.js): the window's ink is what the jets that blow have laid, as the piece's is, and the ink
-// that is going to be caught is the film's. The window shows the two mixed, as the piece does (TURN_MEET_GLSL). The film's layer
-// is a picture of the piece: it is brought into the window's own frame before every frame, as the piece's ink is for the anchor.
+// "Time + Color" with a time reversal (fluid-turn-gl.js): the window shows the film's two inks, mixed as the piece shows them (WINDOW_FILM_GLSL). Their layers
+// are pictures of the piece: they are brought into the window's own frame before every frame, as the piece's ink is for the anchor.
 export const HYP_ZOOM_TURN_SHOW_FS = GLSL_HDR + `
 uniform sampler2D uInk;
-uniform sampler2D uLayer;
 uniform ivec2 uSize;
-uniform vec2 uMuch;
-uniform vec2 uCell;                      // (how large a cell of the piece's layer is on the window, at the window's middle)
-uniform vec4 uGrid;                      // (how many of those a pixel of the window goes: STEEPEN_GLSL)
 out vec4 o;
-` + TURN_MEET_GLSL + STEEPEN_GLSL + `
-void main() {
-  vec2 uv = gl_FragCoord.xy / vec2(uSize);
-  vec4 film = max(textureLod(uLayer, uv, 0.0), vec4(0.0));
-  float by;
-  vec4 sharp = steepen(uLayer, uv, uCell, uGrid, film, by);
-  film = mix(film, sharp, by);
-  o = meet(texelFetch(uInk, ivec2(gl_FragCoord.xy), 0), film, uMuch);
-}`;
+` + WINDOW_FILM_GLSL + `
+void main() { vec2 uv = gl_FragCoord.xy / vec2(uSize); o = withFilm(texelFetch(uInk, ivec2(gl_FragCoord.xy), 0), uv, uv); }`;
 const {
   curl: HYP_ZOOM_CURL_FS, vorticity: HYP_ZOOM_VORTICITY_CASCADE_FS, div: HYP_ZOOM_DIV_FS, pressure: HYP_ZOOM_PRESSURE_FS,
   gradSub: HYP_ZOOM_GRAD_SUB_FS, advectVel: HYP_ZOOM_ADVECT_VEL_FS, advectDye: HYP_ZOOM_ADVECT_DYE_FS, macCormackDye: HYP_ZOOM_MACCORMACK_DYE_FS,

@@ -601,7 +601,8 @@ test('the film of a time reversal is drawn whole in the frames that make a windo
   //  half-plane on a phone half of the ink was gone from the screen for one picture, a tenth of a second after the chart was opened)
   for (const [phone, sig, chart, tc, look] of [
     [true, '*642', 'disc', 'c2.0.0.1_t2.r0.0.1', (v) => { v.turnTo('uhp'); return v.frames(60); }],
-    [false, '442', 'plane', 't2.0.r0', async (v) => { v.frames(4, { zoom: 4 }); await new Promise((done) => setTimeout(done, 200)); return v.frames(60); }],
+    // (in the plane a window opens over a film where one of its texels is two and a half pixels wide)
+    [false, '442', 'plane', 't2.0.r0', async (v) => { v.frames(4, { zoom: 16 }); await new Promise((done) => setTimeout(done, 200)); return v.frames(60); }],
   ]) {
     const v = visit({ phone }), name = `${sig} with ${tc}`, films = () => v.events.drawsByTag.get('film show') || 0;
     try {
@@ -744,12 +745,12 @@ function watchPasses(gl) {
 test('at a zoom the window of finer ink keeps what the film showed in it too, when its piece goes', async () => {
   // (Mon 28 Dec 2026. Its ink is a picture of its own, over which the film is laid for each frame. On a desk one lies over the middle of 22222 at a zoom of 1: at a slider's
   //  first step the running Jets lost half of their backward plumes there, though the piece's own ink had taken the film)
-  for (const [sig, chart, tc] of [['o', 'plane', 't2.r0.r1'], ['o2', 'disc', 't2.r0']]) {
-    const v = visit(), { gl, at, loop } = v, name = `${sig} under ${tc} at a zoom of 4`;
+  for (const [sig, chart, tc, zoom] of [['o', 'plane', 't2.r0.r1', 16], ['o2', 'disc', 't2.r0', 4]]) {
+    const v = visit(), { gl, at, loop } = v, name = `${sig} under ${tc} at a zoom of ${zoom}`;
     try {
-      const passes = watchPasses(gl), ofWindow = ({ reads }) => reads.uInk && reads.uLayer;
+      const passes = watchPasses(gl), ofWindow = ({ reads }) => reads.uInk && reads.uBlown && reads.uCaught;
       await v.open(sig, chart, { tc, load: true }); await solveOut(v);
-      v.frames(4, { zoom: 4 });
+      v.frames(4, { zoom });
       await new Promise((done) => setTimeout(done, 200));                       // (a zoom has come to rest when it has stood 160 ms)
       v.frames(90);
       passes.length = 0; v.frames(1);
