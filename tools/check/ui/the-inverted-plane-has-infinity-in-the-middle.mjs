@@ -66,7 +66,7 @@ section('his typed ask of Mon 28 Dec 2026: an inverted plane among the views of 
     await rest(P);
     const prints = (await state(P)).prints, bad = [], told = [];
     for (const [i, print] of prints.entries()) {
-      const sig = print === 'pants' ? '442' : ['442', '*632', 'o'][i % 3], was = errors.length;
+      const sig = print === 'pants' ? '2222' : ['442', '*632', 'o'][i % 3], was = errors.length;
       await P.evaluate((h) => { location.hash = h; }, `k=${sig}&chart=inverted&print=${print}&marks=0`); await rest(P); await waitFrames(P, 10);
       const s = await state(P), ink = print === 'draw' ? 99 : await inked(P, 'c2');
       await P.evaluate(() => { const c = document.getElementById('c2'), b = c.getBoundingClientRect(); c.dispatchEvent(new WheelEvent('wheel', { deltaX: 40, deltaY: 30, clientX: b.left + 0.4 * b.width, clientY: b.top + 0.5 * b.height, bubbles: true, cancelable: true })); });
