@@ -171,9 +171,10 @@ void main() {
     }
   }
   if (uMirror.a > 0.0) {
-    // (of: how large a copy is here, in a radial view the mean of what it is along the radius and across it, as the marks have it: marks.js, screenScaleAt)
-    float of = unit; if (uChart == 5) { vec2 both = radialPlace(max(1.0, -mine)).xy; of = uRpx * sqrt(both.x * both.y); }
-    float line = home ? 0.0 : uAllLines.y, half_ = min(uMirrorLaw.x, uMirrorLaw.z * of) * uDpr;
+    // (of: how large a copy is here, in a radial view the mean of what it is along the radius and across it, as the marks have it: marks.js, screenScaleAt. Not asked where a line has no end to its room, on a surface that is all funnel)
+    bool isHeld = uMirrorLaw.z < 1e5;
+    float of = unit; if (isHeld && uChart == 5) { vec2 both = radialPlace(max(1.0, -mine)).xy; of = uRpx * sqrt(both.x * both.y); }
+    float line = home ? 0.0 : uAllLines.y, half_ = (isHeld ? min(uMirrorLaw.x, uMirrorLaw.z * of) : uMirrorLaw.x) * uDpr;
     // (the mirrors: a line where the nearest is within half its width, and that is no more than so much of a copy. All of them are one ink laid once, as the canvas strokes
     // them. A place the folding did not get home has the mean of them)
     for (int i = 0; i < ${MAX_FLUID_WALLS}; i++) {
