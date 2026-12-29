@@ -288,8 +288,11 @@ test('what is said of an open flat surface: an open end, never a funnel; a wedge
   assert.match(sayStart(P('2.')), /a wedge of the plane, half a turn wide/);
   assert.match(sayStart(P('(12).')), /a wedge of the plane, a twelfth of a turn wide/);
   assert.match(sayStart(P('(13).')), /a wedge of the plane, 1\/13 of a turn wide/);
-  assert.match(sayStart(P('.')), /^One patch: a polygon with three edges\. The edge without an arrow stays open\. The others go in one pair,/);
-  assert.match(sayStart(P('*5.')), /^One patch: a polygon with five edges\. The three edges without an arrow stay open\. The others go in one pair,/);
+  // (of one pair it is not said that "each" is zipped, nor which is next)
+  const one = 'are a pair, of one colour, to be zipped together, tail to tail and head to head.';
+  assert.equal(sayStart(P('.')), `One patch: a polygon with three edges. The edge without an arrow stays open. The others ${one}`);
+  assert.equal(sayStart(P('*5.')), `One patch: a polygon with five edges. The three edges without an arrow stay open. The others ${one}`);
+  assert.equal(sayStart(P('x')), `One patch: a polygon with two edges. They ${one}`);
   assert.match(sayZip(P('.').zips.get('h'), true), /^First the patch is blown up into a ball with a hole.*it is the open end, where the surface runs on for ever\.$/);
   assert.match(sayZip(P('*237').zips.get('h')), /its rim is the crown, a mirror with three corners\.$/);
   assert.match(sayZip(P('*5.').zips.get('h')), /its rim is the crown, a mirror with a corner, and where the mirror runs out the rim is open \(the open end\)\.$/);
