@@ -255,8 +255,8 @@ nothing (principle 1).
 | Axis | Members | Where the list lives |
 |---|---|---|
 | surface | 153 pre-coded; the catalogue; by kind: hyperbolic, flat (wallpaper, frieze, rosette), spherical (centrosymmetric, non-centrosymmetric); with cusps, mirrors, handles, cross-caps | `precoded()` in `tools/jets-list.mjs`; `FAMOUS.entries` in `src/famous-data.js`; on the page `orbiflow.famous.tree().entries` |
-| print | the ids in `PRINTS`; 8 of them listed on an ordinary surface (the print named Ripples has the id `waves`) | `PRINTS` in `src/print-kinds.js`, one row a print; on the page `orbiflow.state().prints` and `.listed` |
-| chart | `disc`, `uhp`, `klein`; `globe`, `stereo`, `peirce`, `mercator`, `projdisc` (centrosymmetric S), `lambert` (non-centrosymmetric S), `lee` (the last two in the view's card alone); `plane`, `proj`, `riemann`, `ring` | `CHARTS` in `src/chart.js`, `SPHERE_CENTRO_CHARTS` / `SPHERE_NONCENTRO_CHARTS` / `SPHERE_CHARTS` (`sphereSubtype`, `sphereChartsFor`) in `src/sphere-chart.js`, `EUCLID_*_CHARTS` (`euclidSubtype`, `euclidChartsFor`) in `src/euclid-chart.js` |
+| print | the ids in `PRINTS`; 8 of them listed on an ordinary surface (the print named Ripples has the id `waves`, the one named Swirls `clocks`) | `PRINTS` in `src/print-kinds.js`, one row a print; on the page `orbiflow.state().prints` and `.listed` |
+| chart | `disc`, `uhp`, `klein`; `globe`, `stereo`, `peirce`, `mercator`, `projdisc` (centrosymmetric S), `lambert` (non-centrosymmetric S), `lee` (the last two in the long list of the views alone); `plane`, `proj`, `riemann`, `ring` | `CHARTS` in `src/chart.js`, `SPHERE_CENTRO_CHARTS` / `SPHERE_NONCENTRO_CHARTS` / `SPHERE_CHARTS` (`sphereSubtype`, `sphereChartsFor`) in `src/sphere-chart.js`, `EUCLID_*_CHARTS` (`euclidSubtype`, `euclidChartsFor`) in `src/euclid-chart.js` |
 | pane, sheet | Pattern, Surface, Zip it up, Unfold; the catalogue, the ⓘ cards, Time + Color, the view selector | `src/pattern-gestures.js`, `gl3.js`, `zipview.js`, `unfoldview.js`; `famous.js`, `about.js`, `tc-ui.js`, `page-views.js` |
 | pointer | mouse, wheel, a trackpad's two fingers (Safari sends its own events), one finger, two fingers, the Pencil, keys | no list: each pane reads `pointerType` for itself (principle 2) |
 | motion | drag, fling, pinch, turn, zoom, a Length or a Twist, Play, a generator's click, a switch of print, chart or surface | no list |
@@ -561,7 +561,7 @@ not asked of the model. (A few are new asks: a switch for the marks, 4 Dec 14:45
   such cases, you can just hide the folding button"*). Since 14 Dec Unfold and Zip it up have one key on the Surface
   and a switch at the end of each one's strip, and one predicate says what each of the three is: it acts, it is gray
   with a reason, or it is absent (`guestKeys` in `src/page-guest-kinds.js`, read by the keys, their press and
-  `orbiflow.state().guest`). On a surface whose unfolding is not made yet and that can be zipped, the key brings
+  `orbiflow.state().guest`). On a surface whose unfolding is not made yet the key brings
   Zip it up, and the gray Unfold is the switch on Zip it up's strip (his notes of 14 Dec, 10:00 and 15:12). A slider
   of a cut whose line is at the rim of the pattern
   shows nothing there: the target on that cut's card is lit and flashes, and nothing is said (`hint` in
@@ -893,33 +893,6 @@ stands and say so.
   there is a cut. And whether a crown's mirror (`2∗33`) and a half-funnel's are to be drawn thin, as a mirror's
   polygon's now are.
 
-- **What the view's card should hold past what the page already has.** Typed, 19 Dec: *"design a menu that pops up
-  on long-press on the perspective menu (halfsphere/band/etc), it's an in-depth dialogue with many options for
-  perspective and ways to customize it"*. Built from what the page had: the views' key held opens a card with the
-  views, the zoom, the turn and the places to centre on (`src/view-pop.js`). Each further option is new to the
-  picture, and which of them he means is his to say:
-  (a) **a perspective that slides between views**: one number, the eye's distance, from Klein's disc through
-  Poincaré's and on outward; on a sphere from the globe through the stereographic view to the gnomonic one. Every
-  painter names its charts one by one today (the fluid's shaders, the mesh, the 2D painters, the hand's mapping), so
-  this is a chart with a number in each of them. **Answered in part the same afternoon**, typed, 14:12: he named four
-  radial views of the hyperbolic plane (*"Azimuthal equidistant / log-radial disc … Hyperbolic equal-area disc … Soft
-  radial pullback … Give me an option to select some of those"*). They are built for the Jets, the tile prints and
-  the marks, each with its own number in the card (`REQUESTS.md`, the entry "Radial views"). Still his: which of the
-  six prints without them get them next (`QUEUE.md`, item 35); whether a round surface is to have the like; and
-  **the equal-area disc's reach**: he wrote that it lets one compare two orbifolds' tiles by size, which holds at one
-  reach, and it opens by the surface (a dozen tiles in view) so that every surface opens as a picture that can be
-  read; a Reach he sets by hand stays through a change of surface. One reach on every surface from the start, or by
-  the surface as built?
-  (b) **more views in the card than in the short list**: the half-plane (off the list at his word of 17 Dec; a link
-  still opens it), and what waits on unlanded branches, paused at his word of 13 Dec (the Drum, Klein's prints). Of the
-  ball's two maps that waited there, Mercator's strip is in the short list since Tue 22 Dec 2026 (he asked for it by its
-  name three times) and Lee's triangle is in the card alone: his to say if he wants either elsewhere. The equal-area disc
-  of a ball went from the short list to the card at his word of Wed 23 Dec 2026, 17:31 (*"on a single click it will not
-  show, but on a long press it will show"*);
-  (c) **a view's own settings**: which line a band lies along, the far side of a ball seen through it, how a globe is
-  tilted, how wide a ring is;
-  (d) **keeping a view**: a name for it, a list of kept ones, a link to copy.
-  Of the four, (a) is built in part; (b), (c) and (d) are not. (`REQUESTS.md`, the entry of Sat 19 Dec, "The view's card".)
 - **The edges of a pattern whose tile reaches the rim.** 14 Dec 22:13, n-1214-221333, on 24∞ unfolded: *"currently,
   the edges are lost a little bit, so I want, like, after a couple of recursions, the edges are essentially
   invisible."* Built: where the tile reaches the rim, the copies' edges pale to nothing between 0.85 and 0.96 of the
@@ -1055,8 +1028,8 @@ stands and say so.
 - **A turn that costs time.** Round a center whose own turn is late by a part of the period one step takes one period, as he had asked on 16 Dec and as in Orbiflow Mini. It could take that part more (a quarter of `442` with a quarter of the period: 7.5 s for 6), and then the picture is the same after each step, as it is on the way from center to center.
 - **What else comes to rest where the pattern stands upright.** 19 Dec 12:59: *"shift-drag should rotate the circle, and it should snap to
   points of interest"*; 22 Dec 17:24: *"a command drag will rotate around a center … snap to prominent points of interest"*. Built by these
-  words, a drag with Shift or with Command (`REQUESTS.md`, n-1219-125937). Shall a turn with two fingers, on glass and on a trackpad, with Shift
-  and the wheel, and by the wheel of the view's card have the same stops? They turn freely, as before. And *"around a center"*: the turn is about the
+  words, a drag with Shift or with Command (`REQUESTS.md`, n-1219-125937). Shall a turn with two fingers, on glass and on a trackpad, or with Shift
+  and the wheel have the same stops? They turn freely, as before. And *"around a center"*: the turn is about the
   middle of the picture. Shall that middle go to a point of symmetry that is near it as the hand comes down, so that the picture turns about the point?
 - **A body with one open end, `of` and its kind: the disc, or the band?** 14 Dec 15:51, at `×f`: *"a best view would be a conformal bend … wire it up
   where it's default for appropriate OrbiFolds"*. Since Sun 27 Dec 2026 the four whose pattern goes round one closed line, `×f`, `f∗`, `ff` and `22f`, open on
@@ -1099,11 +1072,14 @@ Settled by a later note, and kept here because the earlier one is still in the r
 - A softer picture on the iPad: 7 Dec, *"I don't want to have these sharp transitions between qualities while I'm looking at the
   picture"*, against an iPad that lost one picture in five of the Jets at the size it kept. Asked on Wed 23 Dec 2026, and
   answered on Fri 25 Dec, about 14:20: *"Regarding the question yes to all"*. An iPad may go softer when its graphics card
-  cannot keep up (`QUEUE.md`, item 42).
+  cannot keep up. Since Mon 28 Dec 2026 it does, and so do the laptop and the phones, in steps that no eye was found to see, and back again when the card has cooled (`REQUESTS.md`, Mon 28 Dec 2026, 15:13).
 - A copy's color in the Clocks: 11 Dec 18:22, *"it's clear that the whole fundamental domain color is changing … for the clocks animation, the flip is less obvious"*. Tinted pieces, or the whole scroll in its color? His comment on his
   requests page, Mon 28 Dec 2026, 12:38: *"just the scroll"*. So it is since 22 Dec: a scroll's empty part is its copy's own ink, thin, and the piece round it has no tint (`REQUESTS.md`, the entry of Fri 11 Dec, 18:22).
 - A turn generator's mark: 11 Dec 15:37 and 18:26, *"the crystallographic symbol which shows the direction of rotation because I'm doing everything cyclically"*, built as tails that point the way the generator turns, whatever its offsets. His
   comment on his requests page, Mon 28 Dec 2026, 12:39: *"catalog screw is fine with no coloring. However, when adding cyclic coloring, make the generator reflected with the screw."* With no rise it is the plain mark; in colors it is n over m.
+- Zip it up on a kaleidoscope: 4 Dec 09:16, *"when zip it up has zero steps, I should just not show that button"*. 28 Dec 14:43: *"when I only have a single zip in the zip proof, I still want to include it."* Every surface has a zip, and the view (`patchOf`, `src/zipword.js`).
+- A card for the view: typed, 19 Dec, *"an in-depth dialogue with many options for perspective and ways to customize it"*, built that day with the zoom, the turn, the places to center on and, in a radial view, its number. 28 Dec 14:03, spoken: *"has too many controls. The zoom, turn, and center, those need to be gone. Instead, just have it as an expanded list."* So the key held shows every view and nothing to set, and the card is gone. What it asked of him beside: a perspective that slides between views, and which prints get the four radial views next (`QUEUE.md`, item 35), are open only if he asks.
+- Two taps, and a double click, on the pattern: the picture came home (since 27 Nov). 28 Dec 18:19, spoken: *"Double tap in the view should zoom in … maybe the double-click also."* Twice as near about the place that was tapped, on every picture of the surface; the way home is the target, `0` and `Home` (`src/two-taps.js`).
 
 - Two questions that he called irrelevant, in comments on his requests page, Mon 28 Dec 2026, 12:39. The pencil's edge (11 Dec
   23:05, *"sharper edges"*): the pencil stays as it is, and `opt=pen.ink:0.5` stays an option of the address. And whether a
@@ -1185,11 +1161,27 @@ Settled by a later note, and kept here because the earlier one is still in the r
 - **A surface that opens with the scissors on: answered.** Asked whether it should wear its print too; *"answer is yes for all"* (typed, Wed 23 Dec 2026). `××`, `2∗22`, `∗2222` and the others wear it since that day, with their names and with their ends to tap. With no print chosen it is the Pebbles, the print of the scissors by his earlier word. Since Thu 24 Dec the curves lie on the same shape that the page shows (his typed ask of Wed 23 Dec, about 23:06), and it wears its print all through: with two ends chosen, with the pieces apart, and cut any other way than it opens. Bare stand only the few that have nothing to cut.
 - **Is Plain kept for the next surface: answered**, by the same yes. It goes on as a print does, until another is chosen or the Pattern is put in front.
 - **The zoom after a right click on a mark.** The mark comes to the middle at a zoom of 1, as its row in the lists and Reload do. From a picture at 60 times that leaves the zoom. Stay, or go? And should another view, under 16 times too, open on what stood in the middle of the picture (fs-40 of [the faults found](docs/reports/fixes-that-wait/found-while-simplifying.md))?
-- **Where Lee's triangle is offered.** Mercator's strip is in the short list of a ball's views, Lee's triangle on the view's card alone, as the equal-area disc is by his word of Wed 23 Dec 2026, 17:31.
+- **Where Lee's triangle is offered.** Mercator's strip is in the short list of a ball's views, Lee's triangle in the long list of the views alone, as the equal-area disc is by his word of Wed 23 Dec 2026, 17:31.
 - **What a hand does to an open tile: answered.** Asked whether a drag on the flat tile and among its copies should slide the pattern, as at the end of Unfold, or turn the sheet; typed, Thu 24 Dec 2026, 22:32: *"Slide it"*. From the flat tile on the picture is the Pattern's, and so is the hand since that night: a drag and its run, two fingers, a trackpad, a wheel, the keys, in every print and in Plain. **Pinned**: that the place under the hand stays under it, that at the end the picture is the Pattern's own, and that it comes home before the tile folds up. (That what lies open stays in sight however far a hand slides it is not his word but ours: one swipe had left nothing in the pane. On a ball that was wrong: his note of Sun 27 Dec 2026, 20:31, *"navigation seems stuck sometimes … different than navigation in the regular ball view of the pattern"*. A ball goes all the way round since, from the flat tile on. And since Mon 28 Dec 2026 a ball that is larger than the pane draws back as its tile is turned away, until all of it is in the pane, and comes near again with it (`src/open-ball.js`): his word that day, *"ball shrink back so that it gets back in view"*. On the plane and in the hyperbolic plane it holds still, and since that day not while half of it is in the pane (`src/open-wall.js`; but for 63 of 5,664 slides that were tried).)
 - **How far a ball draws back that he has brought nearer himself.** It goes back until some of what lies open is in the pane, and no farther: at three times his zoom the tile's edge stays by the pane's edge (Mon 28 Dec 2026). The other way: all of the ball, as without a zoom.
 - **The borders of a ball that are seen from within.** They lie in the shade with their tiles since Mon 28 Dec 2026, so that what is in front can be told from what is within; until then they were as bright as those in front. Not said by him. By night they are a dark red on black. The other way: as bright as in front.
 - **The generators, twice as large: three things around them.** (a) The signs on the Surface are 13 px on every screen, his word of 3 Dec, and look small beside the Pattern's now. Shall they grow with the window too? (b) By night the mirrors are wider and as gray as before. Lighter too? (By day they are darker, or they were lost on the Quotient's deep tiles.) (c) On a phone the marks lie over half of each figure of a dense print (`237` in the Drops). Smaller there?
+- **What the rim of a hole says in Zip it up.** A mirror, a funnel and an open end are drawn in one ink, so `∗`, `•`, `∗∞∞` and `∗|∗|∗` end alike. A mirror's stretch could be red, as on the Surface's figure, and an open one pale (`REQUESTS.md`, the entry of Mon 28 Dec 2026, 14:43).
+- **Plain Play on a ball.** With no way chosen Play goes 100 pixels a second on every surface, by his note of 14 Dec 2026 (*"the number of pixels that get moved per second on the screen is roughly the same in all geometries"*). A bare sphere takes 27 s to go once round so, in his window of 28 Dec, where a dot and Spin take 6. He said "it's very slow" of a dot at speed 4 (n-1228-134242); half a minute before he had the plain way at 4 too. Leave it, or once round in a period there as well?
+- **What a bare sphere shows in the Scrolls and the Swirls.** It has one, for it has one piece. Under Play the ball is empty for a third of each round, and there is never something on more than 14 % of it. (The Pebbles cover it with stones, the Jets have four nozzles there, and neither is ever empty.) More swirls, as many as the Jets have nozzles or as many as `22` has, or the one, because that is what no symmetry looks like?
+- **How large the geodesic strip opens.** Built: with all of the Jets in sight, 2.5 units to either side of the waist. So the waist and what lies on it are two thirds as large as on the band. The other choice is a waist as large as on the band: then the picture ends 1.57 units off it, the Pebbles, Drops, Swirls and Chain are larger, and the outer Jets begin only where he slides up (`STRIP_HALF`, `src/strip-chart.js`).
+- **The ring for the tubes: one repeat or eight?** His note of Mon 14 Dec, 15:52, asks for a *"conformal ring"* for `f×`, `ff` and `f∗`. With one repeat it is the tube itself, once and whole, but its waist is a dot: at the Length that `ff` opens with, a sixtieth of the picture's radius. With eight, as the ring of the flat strips has them, it is a good picture and no longer the tube. Nothing is built until he says.
+- **A coloring on a small surface: whole flowers, or inks that turn?** On `∗238` in three colors under Time + Color half of the petals of a flower are stumps, for the copies side by side share one grid. With the colors over the walls all are whole, and the second tone of each ink goes toward white, where it turns to another hue now. Which does he want, and for how many colors? With two the inks are the page's own within a hair, so there it could be done without asking.
+- **Should Voronoi and the Pebbles take the colors of Time + Color?** `∗238c`, which left the lists on Mon 28 Dec 2026, was the only surface where they had any.
+- **May an old link to `∗238c` open `∗238` under Time + Color as it is today**, with four of the eight petals short and Voronoi without colors? Then its code goes at once, parts of some thirty files of `src/`.
+- **The short list of the views stays after a choice, and the short list of the prints goes.** The two long ones go, since Mon 28 Dec 2026. One behavior for both short ones?
+- **A tap of two fingers for one step out**, as a map has it. A few lines, beside the two taps that bring the picture nearer (Mon 28 Dec 2026). Two fingers that come down and lift at once do nothing today. Shall they?
+- **How large the copies are on Mini's two balls of a plane** (Riemann's sphere and the projective disc). Since Mon 28 Dec 2026 a cell looks as large there on every surface as in the full app: on `2222` twice as large as before, on `∗632` a fifth smaller. Mini had the scale of `∗442` for all, and a link to it from before opens with the new size. Keep it, or Mini's own size as before (`laid`, `mini/charts.js`, one number)?
+- **What time does to the colors, under Coupled** (his note of Mon 28 Dec 2026, 18:27; `REQUESTS.md`). Built, and each can be the other way:
+  - *How long a period is.* A beat stays six seconds, and a period is as many beats as the colors need: 12 s for two, 48 s for eight. Or a period of six seconds with shorter blows in it. (The engines read the beat from one number, `tc.period`.)
+  - *The rows of the generators.* His sentence can mean time alone, which is the first row, or a symmetry that does both at once, which the others are. If he meant the first alone, they can go, and nothing else changes.
+  - *The Swirls.* The band behind the front has the next color already, thin. Or both at full strength, and a band that is never empty.
+  - *Draw.* What he drew keeps its colors. Should it move on with each beat too?
 
 - **The Jets on a closed shape stand at its back.** A shape opens from the middle of its front (*"make sure the things unfold from the front"*, 20 Dec, 20:16), so the middle of its tile, where the Jets are, is at the back, and `oo`, `ooo` and `∞∞` look dark from the front until their streams have come round. It was so before. Bring the Jets to the front, and the seams to the back?
 - **The scissors under Plain.** Where no print was chosen they bring the Pebbles (14 Dec, 10:03), and until Thu 24 Dec they took Plain off for them. Plain is a choice that stays until another is made (his yes of 23 Dec), so they leave it now, and the shape comes apart in its two colours. Right, or the Pebbles as before?
