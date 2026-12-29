@@ -148,12 +148,14 @@ export function createViewsUI(deps) {
       if (!viewsOpen) openViewsNote(true);
     });
     holdOpens(viewsKey, { can: () => !viewsKey.disabled, open: () => openViewsNote(true) });
-    viewsRowsEl.addEventListener('click', (ev) => {
-      const b = viewLineOf(ev, '.views-row');
+    const lineAt = (ev) => viewLineOf(ev, '.views-row'), takeLine = (ev) => {
+      const b = lineAt(ev);
       if (!b) return;
       if (whole && !b.dataset.why) closeViewsNote(true);
       takeView(b, { now: () => viewsNow().now, onWhy: deps.onWhy, setView: deps.setChart });          // (the short list stays, and syncChartUI moves its tick)
-    });
+    };
+    viewsRowsEl.addEventListener('click', takeLine);
+    holdOpens(viewsRowsEl, { can: lineAt, open: takeLine });
     // (the keys, as in any group of choices of which one holds: an arrow goes to the next row and puts its view in
     //  front, Home and End go to the first and the last; Escape puts the note away and hands the keyboard back to the
     //  key. Nothing of it reaches the page, whose own arrows slide the picture.)

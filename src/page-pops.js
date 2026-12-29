@@ -152,8 +152,11 @@ export function installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, 
 /**
  * A key that answers a hold (PATH.hold), the right button or the menu key with `open(ev)`, and a plain press as it did
  * before. One press, one answer: the click that ends a hold that was answered is taken away before any listener hears it,
- * wherever it lands: the key, or what the hold opened under the finger. `can()`: whether a hold opens anything now.
+ * wherever it lands: the key, or what the hold opened under the finger. `can(ev)`: whether a hold there does anything now.
  * (Play's key and Reload's have a hold of their own, holdKey.)
+ *
+ * The lines of a list have it too (page-views.js, page-print-menu.js), and there a hold does what a press does: Android takes a
+ * finger that stays a moment for its own long press and sends no click for it, and the line that it was on was a dead press.
  */
 export function holdOpens(root, { can = () => true, open, hold = PATH.hold }) {
   if (!root) return () => {};
@@ -163,9 +166,9 @@ export function holdOpens(root, { can = () => true, open, hold = PATH.hold }) {
     stop(); answered = false;
     if (ev.isPrimary === false) return;
     if (ev.pointerType === 'mouse' && ev.button !== 0) return;
-    if (!can()) return;
+    if (!can(ev)) return;
     held = true; ptr = ev.pointerId; x0 = ev.clientX; y0 = ev.clientY;
-    timer = setTimeout(() => { timer = 0; if (!held || !can()) return; answered = true; open(ev); }, hold);
+    timer = setTimeout(() => { timer = 0; if (!held || !can(ev)) return; answered = true; open(ev); }, hold);
   };
   // (a press that slides off its key, or is taken by a scroll, is no hold)
   const move = (ev) => { if (timer && ev.pointerId === ptr && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 10) stop(); };
@@ -176,7 +179,7 @@ export function holdOpens(root, { can = () => true, open, hold = PATH.hold }) {
   // (the next press, wherever it is, is a press again)
   const anew = (ev) => { if (ev.isPrimary !== false) answered = false; };
   const menu = (ev) => {
-    if (!can()) return;
+    if (!can(ev)) return;
     ev.preventDefault();
     stop();
     // (a touch screen's own long press comes as this event too: the hold's timer may have answered already. The

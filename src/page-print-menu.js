@@ -207,13 +207,15 @@ export function createPrintMenuUI(deps) {
         if (!printMenuOpen) openPrintMenu(true, true);
       }
     });
-    printMenuEl.addEventListener('click', (ev) => {
-      const b = ev.target instanceof Element ? ev.target.closest('.print-opt') : null;
+    const lineAt = (ev) => (ev.target instanceof Element ? ev.target.closest('.print-opt') : null), takeLine = (ev) => {
+      const b = lineAt(ev);
       if (!b) return;
       const k = b.dataset.print;
       closePrintMenu(true);
       if (k) onSetPrint(k);
-    });
+    };
+    printMenuEl.addEventListener('click', takeLine);
+    holdOpens(printMenuEl, { can: lineAt, open: takeLine });
     printMenuEl.addEventListener('keydown', onListKey);
   }
   // (a press anywhere else puts the list away. Where the list floats it goes as the press comes down. Where it is a
