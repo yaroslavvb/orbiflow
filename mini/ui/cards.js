@@ -25,6 +25,14 @@ function chip({ state, preview }, choice, name, { id, generator = -1 }, choose, 
   return el('button', nameTag(name), lit(preview, generator), { ariaPressed: chosen, onclick }, props);
 }
 
+// How large the nozzles of the Jets are: 1 is a large ball of ink.
+export function nozzleRow({ state, change }) {
+  const range = { type: 'range', min: 0.1, max: 1, step: 0.05, value: () => state.nozzle };
+  const slider = el('input', range, { oninput: () => change({ nozzle: slider.value }) });
+  const size = el('output.muted', () => state.nozzle.toFixed(2));
+  return el('label#nozzle.row', { hidden: () => state.print.id !== 'jets' }, 'Nozzle', slider, size);
+}
+
 // The paces that Play offers, and the one of a link that asks for another.
 function paceRow({ state, change }) {
   function key(rate) {

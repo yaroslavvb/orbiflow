@@ -4,8 +4,8 @@
 //   camera.js    pose, where the view was in the middle of the exposure, with the center and the
 //                radius of its lens on the screen, smear, scale and size, for the shader, step,
 //                how many pixels it went, and blur, over how many it is spread
-//   here         uniforms, what the shader reads of the state, view, and whether it is
-//                active, with something that moves
+//   here         uniforms, what the shader reads of the state, the nozzle of the Jets, view, and
+//                whether it is active, with something that moves
 //   render.js    gpu, its sizes, fineness, beside that of the screen, solved, how far a solve is,
 //                and work, with its start and behind, whether the graphics card was still at the
 //                one before. When it answers the stopwatch adds ms and done, or else busy, the
@@ -16,12 +16,13 @@
 import { PERIOD } from '../clock.js';
 
 export function pictureOf(state, shot, { hash, zoom, ...tick }) {
-  const { print, scene, marks, chart, paused, playing } = state;
+  const { print, scene, marks, chart, paused, playing, nozzle } = state;
   // How far the clock of the pattern goes in an exposure, in periods.
   const open = tick.delta / PERIOD;
   return {
     ...tick,
     ...shot,
+    nozzle,
     uniforms: { ...chart.uniforms, show: +marks, highlight: state.preview + 1, unit: shot.scale, open },
     active: !!((tick.delta && print.animated) || shot.step),
     view: { sig: scene.sig, kind: scene.kind, print: print.id, chart: chart.id, zoom, hash, paused, playing },

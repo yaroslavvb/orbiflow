@@ -106,14 +106,12 @@ export function nozzles(scene, tc) {
   const pace = { H: Math.min(1.85, (0.0477 / radius) ** 0.82), E: 1, S: Math.sqrt(0.0337 / radius) }[kind];
   const speed = 28 * radius * pace;
   // A push narrower than a hundredth of the cell or so would fall between the
-  // texels of the flow, so widen the jet. The nozzles are very small, and that of a
-  // thin jet is as wide as the others, or its stream would be too fine for a sheet of ink.
+  // texels of the flow, so widen the jet. The usual radius is that of a jet with room.
   return jetsOf(scene, tc, radius).map((jet) => {
     const [x, y] = project(placeOf(homeOf(scene, jet.frame)));
-    const least = (span[0] + span[1]) / 240 / (1 + (G.curvature * (x * x + y * y)) / 4);
-    const wide = clamp(least, jet.radius, 2.2 * jet.radius);
-    const nozzle = (0.27 * Math.max(wide, radius)) / wide;
-    return { ...jet, radius: wide, nozzle, push: speed ** 2 / (2 * jet.radius) };
+    const fine = (span[0] + span[1]) / 240 / (1 + (G.curvature * (x * x + y * y)) / 4);
+    const wide = clamp(fine, jet.radius, 2.2 * jet.radius);
+    return { ...jet, radius: wide, usual: radius, push: speed ** 2 / (2 * jet.radius) };
   });
 }
 

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PERIOD } from '../clock.js';
-import { TAU, clamp, mix, mod, range, unit } from '../math.js';
+import { TAU, clamp, mix, mod, range, total, unit } from '../math.js';
 import { close, jets } from './kit.js';
 
 // An operator of JavaScript takes numbers. So it gets one part of a vector at a time, and `whole`
@@ -32,6 +32,7 @@ function shader(names, given) {
     const [, args, body] = code.match(RegExp(`\\n  \\w+ ${name}\\((.*)\\) (\\{.*\\}|\\{[^]*?\\n  \\})\\n`));
     const lines = body
       .replace(/\b(float|int|vec\d) (?=\w)/g, 'let ')
+      .replace(/\bleft\b/g, 'left.now') // what a function hands back in one of its arguments
       .replace('a-wayTo(spotFrom(p,q),i)', 'less(a,wayTo(spotFrom(p,q),i))')
       .replace('a-min(1.,ago)*b', 'less(a,vector(min(1,ago)*b.x,min(1,ago)*b.y))');
     return `function ${name}(${args.replace(/\w+ (?=\w)/g, '')}) ${lines}`;
@@ -45,11 +46,13 @@ test('what has passed under a nozzle has its ink, of the moment when it did', ()
   const [speed, soft, began] = [20, 0.04, 10]; // radii a second, a texel in radii, and a moment
   const same = (p) => p;
   const places = { spotOf: same, spotFrom: (_, q) => q, wayTo: same, grain: () => soft };
-  const jet = { owners: [0], copies: [vector(0, 0.2, 1, 1)], phases: 1, nozzles: [1, 1], ...places };
+  const jet = { owners: [0], copies: [vector(0, 0.2, 1, 1)], phases: 1, ...places };
   const inkOf = (_, __, time) => vector(time, 1, 1);
+  const mouth = () => vector(1, 0);
+  const left = { now: 1 };
   for (const way of [1, -1]) {
     const [{ lay, over }, { lay: other }] = [way, -way].map((clock) =>
-      shader(['lay', 'timeOf', 'over'], { ...jet, inkOf, clockAt: () => vector(0.3, clock) }),
+      shader(['lay', 'timeOf', 'over'], { ...jet, inkOf, mouth, clockAt: () => vector(0.3, clock) }),
     );
     for (const y of [-1.1, -1, -0.98, 0, 0.5]) {
       for (let x = -1.5; x < 3; x += 0.01) {
@@ -57,7 +60,7 @@ test('what has passed under a nozzle has its ink, of the moment when it did', ()
         let [at, seconds, ink] = [x, began, vector(0, 0, 0, 0)];
         for (const dt of [1 / 90, 1 / 240, 1 / 60, 1 / 60]) {
           const from = at - speed * dt;
-          const step = [[1, 0, 0, 0], vector(at, y), vector(from, y), way, seconds, dt];
+          const step = [[1, 0, 0, 0], vector(at, y), vector(from, y), way, seconds, dt, left];
           assert.equal(whole(() => other(...step))[3], 0, 'ink of a jet whose time goes the other way');
           const laid = vector(...whole(() => lay(...step)));
           const both = whole(() => over(ink, laid));
@@ -77,15 +80,66 @@ test('what has passed under a nozzle has its ink, of the moment when it did', ()
 test('a place belongs to the nearest jet, in whatever order they stand in a list', () => {
   const same = (p) => p;
   const { lay } = shader(['lay', 'timeOf'], {
-    ...{ owners: [0, 1], copies: Array(2).fill(vector(0, 0.2, 1, 1)), phases: 1, nozzles: [1, 1] },
+    ...{ owners: [0, 1], copies: Array(2).fill(vector(0, 0.2, 1, 1)), phases: 1 },
     ...{ spotOf: same, spotFrom: same, grain: () => 0.04, clockAt: () => vector(0.3, 1) },
     wayTo: (z, i) => vector(z.x, z.y - i), // the second one stands to the left
     inkOf: (_, i) => vector(i),
+    mouth: () => vector(1, 0),
   });
   for (const y of [0.1, 0.4, 0.6, 0.9]) {
     const here = vector(0, y);
     for (const list of ['1200', '2100'].map((text) => [...text].map(Number)))
-      assert.equal(whole(() => lay(list, here, here, 1, 10, 0))[0] > 0, y > 0.5);
+      assert.equal(whole(() => lay(list, here, here, 1, 10, 0, { now: 1 }))[0] > 0, y > 0.5);
+  }
+});
+
+test('a small nozzle keeps its size, and a ball swells with the flash and wipes for half of a round', () => {
+  // The first jet has the usual radius, and the second is a thin one.
+  const given = { usual: 0.06, jets: [vector(0.06), vector(0.03)], progress: (_, time) => time };
+  const round = range(1000).map((i) => i / 1000);
+  const read = (nozzle, id = 0) =>
+    round.map((time) => whole(() => shader(['mouth', 'flash'], { ...given, nozzle }).mouth(id, time)));
+  const ends = (list) => [Math.min(...list), Math.max(...list)];
+  for (const [wide, wiped] of read(0.2)) close([wide, wiped], [0.27, 0]);
+  // On the surface it is as large as that of the others.
+  for (const [wide] of read(0.2, 1)) close(wide, 2 * 0.27);
+  const ball = read(1);
+  const [least, most] = ends(ball.map(([wide]) => wide));
+  assert.ok(least > 1.1 && most < 1.9 && most > 1.4 * least, `a ball of ${least} to ${most} radii`);
+  close(ends(ball.map(([, wiped]) => wiped)), [0, 1]);
+  const half = ball.filter(([, wiped]) => wiped > 0.5).length / round.length;
+  assert.ok(half > 0.4 && half < 0.5, `it wipes for ${half} of a round`);
+  // The larger it is, the longer it wipes.
+  const breaks = [0.2, 0.35, 0.5, 0.7].map((nozzle) => total(read(nozzle).map(([, wiped]) => wiped)));
+  close(breaks[0], 0);
+  assert.ok(
+    breaks.every((n, i) => !i || n > breaks[i - 1] + 50),
+    `${breaks}`,
+  );
+  // A thin jet has a thinner ball.
+  read(1, 1).forEach(([wide], i) => close(wide, ball[i][0]));
+  // From one end of the slider to the other it only grows.
+  const sizes = range(19).map((i) => read(0.1 + 0.05 * i)[250][0]);
+  assert.ok(sizes.every((wide, i) => !i || wide > sizes[i - 1]));
+});
+
+test('what a ball wipes away is neither its ink nor any that came before', () => {
+  const same = (p) => p;
+  const jet = { owners: [0], copies: [vector(0, 0, 1, 1)], phases: 1, inkOf: () => vector(0.5, 0, 0) };
+  const place = { spotOf: same, spotFrom: same, wayTo: same, grain: () => 0.04, clockAt: () => vector(0, 1) };
+  for (const [wipes, x, ink, rest] of [
+    [0, 0, 0.8, 0.8],
+    [0.25, 0, 0.6, 0.6],
+    [1, 0, 0, 0],
+    [1, 2, 0, 0.8],
+  ]) {
+    const { lay } = shader(['lay', 'timeOf'], { ...jet, ...place, mouth: () => vector(1, wipes) });
+    const left = { now: 0.8 };
+    const here = vector(x, 0);
+    const laid =
+      lay.length &&
+      range(4).map((i) => ((part = i), (left.now = 0.8), +lay([1, 0, 0, 0], here, here, 1, 0, 0, left)));
+    close([laid[3], left.now], [ink, rest], `wiping ${wipes} at ${x}`);
   }
 });
 

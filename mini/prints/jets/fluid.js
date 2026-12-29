@@ -1,6 +1,7 @@
 // The fluid of the jets, by steps and by pictures. A step takes the flow on, and every tenth or so
 // keeps a sheet of ink. A picture is the ink of now, found from that sheet by the winds since then.
-// Where time turns round, a view begins with a solve, which puts the flow and the ink on film.
+// Where time turns round, a view begins with a solve, which puts the flow and the ink on film. After a
+// change of the nozzles the ink of a film is laid anew, by a few sheets at each picture.
 //
 // The source is GLSL with functions and the uniforms that they read. nearby(p) lists the jets that
 // reach a texel and listAt(p) reads them, push(p,v) gives the flow after their push, lay(list,p,…) the
@@ -20,6 +21,9 @@ import { reach, walkGLSL, windsOf } from './walk.js';
 // streams begin. And those of a solve.
 const launch = 3 * pictureHz;
 const solve = periods.ink * PERIOD * pictureHz;
+// The oldest sheet of ink on a film is a period older than the last one and has to be whole too. So
+// after so many steps all of the ink there is new.
+const soak = (periods.ink - periods.flow + 1) * PERIOD * pictureHz;
 
 export function fluid(gpu, scene, run, tc, source, image) {
   const clocks = clocksOf(tc);
@@ -57,19 +61,23 @@ export function fluid(gpu, scene, run, tc, source, image) {
   pass('nearby(uv)')(constants.lists);
 
   let quarters = 0;
-  // The oldest sheet of ink on a film is a period older than the last one and has to be whole too.
-  let steps = image ? (periods.flow - 1) * PERIOD * pictureHz : 0;
+  let steps = image ? solve - soak : 0;
+  let laid = 0; // the last step whose ink was kept
+  let due = 0; // and the one up to which that on a film has to be laid anew
+  const lay = (step) => ink.keep(momentOf((laid = step)), size);
   function step() {
     steps++;
     if (turned && steps > solve) return; // all of it is on film
     while (!film?.known() && quarters < 4 * momentOf(steps)) march(quarters++);
-    if (steps % lasts === 0) ink.keep(momentOf(steps), size);
-    if (turned && steps === solve) ink.release();
+    if (steps % lasts === 0) lay(steps);
   }
   let dye; // the sheet on show
   let shown = -1; // and its step
   let owed;
-  return function advance({ delta, step: way = 0, view: { paused }, scale }) {
+  return function advance({ delta, step: way = 0, view: { paused }, nozzle, scale }) {
+    const other = nozzle !== constants.nozzle;
+    if (other && turned && laid) due = Math.max(laid, solve) + soak;
+    constants.nozzle = nozzle;
     // The pattern stands still during a solve. Its flow takes most of the time, and once that is
     // known the ink of the last periods follows at once.
     if (turned && steps < solve) owed = film.known() ? solve - steps : 20;
@@ -81,8 +89,11 @@ export function fluid(gpu, scene, run, tc, source, image) {
     const count = Math.round(owed);
     owed -= count;
     for (let i = 0; i < count; i++) step();
+    const wet = steps >= solve && laid < due;
+    for (let i = 0; wet && i < 120 / pictureHz; i++) lay(laid + lasts);
     // At 120 steps a second every other one is enough while the picture moves.
-    const anew = size !== present || steps - shown > (pictureHz > 60 && way > 2 ? 1 : 0);
+    const late = steps - shown > (pictureHz > 60 && way > 2 ? 1 : 0);
+    const anew = size !== present || other || wet || late;
     if (anew) {
       dye = ink.show(momentOf(steps), size);
       gpu.mipmap(dye);

@@ -171,7 +171,9 @@ A pixel is a point of the screen, of the chart in view radii, of the model and a
 
 **The fluid of the Jets** is that of Navier and Stokes on the surface itself. Its momentum goes straight on, gets the push of the jets, spreads a little, as far in every direction and at any speed, and is lost to a drag. Nothing else shapes a plume. The pressure keeps the fluid from being squeezed. A few sweeps on the fine sheet do that for the short waves, and for the long ones a sum over places on a coarse sheet, which reaches from cell to cell.
 
-**The nozzle of a jet** is a very small round spot. What passes under it takes ink along, in bands of two tones, with a flash of white as a round begins. So a stream starts as a fine line with a round end. Where the fluid slows down it gets wider by itself, for as much ink comes by there as leaves the nozzle, and it curls where the fluid does.
+**The nozzle of a jet** is a round spot, and a very small one unless somebody asks for another. What passes under it takes ink along, in bands of two tones, with a flash of white as a round begins. So a stream starts as a fine line with a round end. Where the fluid slows down it gets wider by itself, for as much ink comes by there as leaves the nozzle, and it curls where the fluid does.
+
+**The key of the prints, held down,** has a slider under them for the size of the nozzles. At 1 each jet is a large ball of ink, as all were until 28 December. A ball swells with the flash, and for half of a round it gives no ink and wipes away what comes under it, or the whole picture would fill up. The fluid is the same at any size. So a change shows at the nozzles at once, and in the whole picture when the older ink has gone. Where time turns round, the ink on film is laid anew, within a second.
 
 Of every point in a stream we know when it was under its nozzle, and that gives its color. On a mirror a jet is its own image. Ink fades with its age, and what has become thin ends, so the streams stand on black.
 
@@ -232,6 +234,7 @@ Only the two published pages and the iPad app report, under `orbiflow-mini`, and
 | `dir` | A path by id, or a bearing in degrees | |
 | `play`, `paused`, `marks` | `1` for on | `0` |
 | `rate` | Pace | `1` |
+| `nozzle` | How large the nozzles of the Jets are, from `0.1` to `1` for a ball of ink | `0.2` |
 | `camera` | The whole pose, as `readCamera` in [link.js](viewer/link.js) reads it | the opening |
 | `v`, `z`, `pan` | The place in a link of the full app, read and never written. With a `ball` of its own, `v` alone | |
 
@@ -243,7 +246,7 @@ The full app has all of this.
 - **Time + Color.** A second set of generators, and permutations of the colors that are no shift.
 - **Charts.** Klein’s disc, the equidistant, the equal-area and the soft one, the upper half-plane, and for a ball Lee’s map and the equal-area disc. The log-radial disc reaches as far as suits the surface, and no slider changes that. No card has a slider for the zoom and a dial for the turn. The hand does both, a press on View has all charts, and Centre held down has the places.
 - **Play.** On its dial the closed lines that pass near the middle, so that a surface without centers has the compass alone. The pace has seven keys and no slider, and a link takes any other.
-- **Prints.** Of its Jets the large spots of ink, the black that they lay by turns, and their glow, the swirl that it adds to the fluid, the sparks, the fluid of its own inside a cusp, the second grid under a deep zoom and the brighter rim. In Pebbles the bands along a handle, a crosscap, a plain mirror or a funnel, where single stones lie here. In Quotient the ends of the strips on a tube, which run to the rim.
+- **Prints.** Of its Jets the soft rims and the glow, the swirl that it adds to the fluid, the sparks, the fluid of its own inside a cusp, the second grid under a deep zoom and the brighter rim. In Pebbles the bands along a handle, a crosscap, a plain mirror or a funnel, where single stones lie here. In Quotient the ends of the strips on a tube, which run to the rim.
 - **Links.** The history of the fluid, the deep zoom and the extra Peirce offsets.
 
 A small [teaching example](../docs/orbiflow-mini/README.md) of ∗642 alone stands beside the published page and shares no code with this folder.
