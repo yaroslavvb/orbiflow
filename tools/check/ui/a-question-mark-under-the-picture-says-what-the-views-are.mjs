@@ -75,11 +75,11 @@ section('his note of Sun 6 Dec 2026, 22:54: a question mark under the picture sa
 
     await P.click('#views-key'); await opened(P);
     g = await look(P);
-    ok(g.open && g.key.expanded === 'true' && g.rows.map((r) => r.id).join() === 'plane,proj,riemann' && g.rows.map((r) => r.name).join('|') === 'Flat plane|Projective disc|Riemann sphere'
-      && g.rows.every((r, i) => r.words === r.name && r.kids === 3 && r.namePainted && (i === 0 || r.box[1] >= g.rows[i - 1].box[3] - 0.5)) && g.head === HEAD('Three') && !g.headPainted && !g.nowPainted,
-    'a press opens its note: the three views one under another, a row for each with its name and no more, all three to be read at once (his words of Sun 6 Dec: "for wallpaper groups, there is now three different views, and I\'m not sure what they are"; of Thu 10 Dec 2026, 12:44: "I just need the, labels ... Drop the description"); how many there are is for a reader of the screen alone',
+    ok(g.open && g.key.expanded === 'true' && g.rows.map((r) => r.id).join() === 'plane,proj,riemann,inverted' && g.rows.map((r) => r.name).join('|') === 'Flat plane|Projective disc|Riemann sphere|Inverted plane'
+      && g.rows.every((r, i) => r.words === r.name && r.kids === 3 && r.namePainted && (i === 0 || r.box[1] >= g.rows[i - 1].box[3] - 0.5)) && g.head === HEAD('Four') && !g.headPainted && !g.nowPainted,
+    'a press opens its note: the four views one under another, a row for each with its name and no more, all four to be read at once (his words of Sun 6 Dec: "for wallpaper groups, there is now three different views, and I\'m not sure what they are"; of Thu 10 Dec 2026, 12:44: "I just need the, labels ... Drop the description"); how many there are is for a reader of the screen alone',
     `("${g.head}"; ${g.rows.map((r) => r.words).join(', ')})`);
-    ok(g.rows.every((r) => r.pic && r.pic === g.keyPics[r.id] && r.picW >= 20) && new Set(g.rows.map((r) => r.pic)).size === 3 && ticked(g) === 'plane' && g.now === 'plane' && g.chart === 'plane',
+    ok(g.rows.every((r) => r.pic && r.pic === g.keyPics[r.id] && r.picW >= 20) && new Set(g.rows.map((r) => r.pic)).size === 4 && ticked(g) === 'plane' && g.now === 'plane' && g.chart === 'plane',
       'each row carries its view\'s own drawing, and the view in front is the one ticked', `(ticked: ${ticked(g)}; the drawings are ${g.rows.map((r) => r1(r.picW)).join(', ')} px wide)`);
     {
       // (over the bar until his notes of Fri 11 Dec 2026, 16:38 and 18:24, put the bar on the card at the window's top right)
@@ -99,8 +99,8 @@ section('his note of Sun 6 Dec 2026, 22:54: a question mark under the picture sa
     // stepped on by the page (as the key at the top did till Mon 7 Dec 2026), the views go in the rows' order, and the tick follows
     {
       const seq = [];
-      for (let i = 0; i < 3; i++) { await P.evaluate(() => window.orbiflow.nextView()); await rest(P); const q = await look(P); seq.push(q.chart + ':' + ticked(q) + ':' + (q.open ? 'up' : 'away')); }
-      ok(seq.join(' ') === 'riemann:riemann:up plane:plane:up proj:proj:up', 'stepped on by the page, the views go in the rows\' order, the note stays up meanwhile and its tick follows', `(${seq.join(' ')})`);
+      for (let i = 0; i < 4; i++) { await P.evaluate(() => window.orbiflow.nextView()); await rest(P); const q = await look(P); seq.push(q.chart + ':' + ticked(q) + ':' + (q.open ? 'up' : 'away')); }
+      ok(seq.join(' ') === 'riemann:riemann:up inverted:inverted:up plane:plane:up proj:proj:up', 'stepped on by the page, the views go in the rows\' order, the note stays up meanwhile and its tick follows', `(${seq.join(' ')})`);
     }
     // a drag on the picture leaves the note; the row in front does not take the picture home; a tap on the picture puts the note away
     {
@@ -135,8 +135,8 @@ section('his note of Sun 6 Dec 2026, 22:54: a question mark under the picture sa
       const k4 = await look(P);
       await P.keyboard.press('Escape'); await closed(P);
       const k5 = await look(P);
-      ok(k0.open && k0.focus === 'plane' && k1.focus === 'proj' && k1.chart === 'proj' && ticked(k1) === 'proj' && k2.focus === 'riemann' && k2.chart === 'riemann' && k3.focus === 'plane' && k3.chart === 'plane' && k4.focus === 'riemann' && k4.chart === 'riemann' && k4.open
-        && !k5.open && k5.hidden && k5.focus === 'views-key' && k5.chart === 'riemann',
+      ok(k0.open && k0.focus === 'plane' && k1.focus === 'proj' && k1.chart === 'proj' && ticked(k1) === 'proj' && k2.focus === 'inverted' && k2.chart === 'inverted' && k3.focus === 'plane' && k3.chart === 'plane' && k4.focus === 'inverted' && k4.chart === 'inverted' && k4.open
+        && !k5.open && k5.hidden && k5.focus === 'views-key' && k5.chart === 'inverted',
       'by the keyboard: Enter on the key opens the note with the keyboard on the view in front; an arrow goes to the next row and puts its view in front, round the ends, Home and End to the first and the last; Escape puts the note away, hands the keyboard back to the key and leaves the view',
       `(${[k0, k1, k2, k3, k4, k5].map((q) => q.focus + '/' + q.chart).join(' ')})`);
     }
@@ -144,8 +144,8 @@ section('his note of Sun 6 Dec 2026, 22:54: a question mark under the picture sa
     {
       await P.click('#views-key'); await opened(P);
       const o = await look(P);
-      ok(o.open && o.chart === 'riemann' && ticked(o) === 'riemann' && o.focus === 'riemann' && o.rows.filter((r) => r.tab === 0).map((r) => r.id).join() === 'riemann',
-        'opened again with the ball in front, the tick and the keyboard are on the ball\'s row, the third', `(focus on: ${o.focus})`);
+      ok(o.open && o.chart === 'inverted' && ticked(o) === 'inverted' && o.focus === 'inverted' && o.rows.filter((r) => r.tab === 0).map((r) => r.id).join() === 'inverted',
+        'opened again with the inverted plane in front, the tick and the keyboard are on its row, the last', `(focus on: ${o.focus})`);
       // (a drag that starts on the page's title, as a finger's scroll of the page does, leaves the note; a press that comes up where it went down puts it away)
       {
         const t = await P.evaluate(() => { const r = document.querySelector('h1').getBoundingClientRect(); return [r.left + 20, r.top + r.height / 2]; });
@@ -288,11 +288,11 @@ section('his note of Sun 6 Dec 2026, 22:54: a question mark under the picture sa
     if (!list) ok(c.viewport.height === 553 ? own === 0 : own > 0, c.viewport.height === 553 ? 'the smallest phone, 375 by 553, holds the page whole' : 'a screen of 375 by 489 is shorter than the page itself', `(the page is ${own} px longer than the screen)`);
     await P.tap('#views-key'); await opened(P);
     const g = await look(P), n = g.note, need = await listNeeds(P);
-    if (list) ok(asList(g) && asDrawer(g) && g.rows.length === 3 && ticked(g) === 'plane' && need <= g.vh,
-      `${what} (${size}): the note is the list, a drawer of the bar: right under it, as wide as it is, inside the picture's window. The three views stand one under another, a row a view, each with its drawing and its name, all to be read at once and each large enough for a thumb (his note of Tue 8 Dec 2026, 14:53: "they can all fit vertically ... there's enough space to do a vertical selection")`,
+    if (list) ok(asList(g) && asDrawer(g) && g.rows.length === 4 && ticked(g) === 'plane' && need <= g.vh,
+      `${what} (${size}): the note is the list, a drawer of the bar: right under it, as wide as it is, inside the picture's window. The four views stand one under another, a row a view, each with its drawing and its name, all to be read at once and each large enough for a thumb (his note of Tue 8 Dec 2026, 14:53: "they can all fit vertically ... there's enough space to do a vertical selection")`,
       `(the drawer ${boxSays(n)}, ${r1(n[3] - n[1])} px high; the bar ends at ${r1(g.bar[3])}; the rows from ${g.rows.map((r) => r1(r.box[1])).join(', ')})`);
-    else ok(asStrip(g) && asDrawer(g) && g.rows.length === 3 && ticked(g) === 'plane' && need > g.vh,
-      `${what} (${size}) cannot hold the picture, the bar and the list at once, and has the strip, a drawer of the bar: right under it, as wide as it is, inside the picture's window. The three views are keys in a row, each its view's drawing and large enough for a thumb, and beside them the name of the view in front`,
+    else ok(asStrip(g) && asDrawer(g) && g.rows.length === 4 && ticked(g) === 'plane' && need > g.vh,
+      `${what} (${size}) cannot hold the picture, the bar and the list at once, and has the strip, a drawer of the bar: right under it, as wide as it is, inside the picture's window. The four views are keys in a row, each its view's drawing and large enough for a thumb, and beside them the name of the view in front`,
       `(the drawer ${boxSays(n)}; the bar ends at ${r1(g.bar[3])}; the list would need ${need.toFixed(0)} px of ${g.vh})`);
     // (the page is slid up by what the screen is short of, and no more; the picture is whole over the drawer)
     const short = g0.bar[3] + (n[3] - n[1]) + 6 - g.vh, whole = g.slot[1] >= -0.5 && g.slot[3] <= g.vh + 0.5, barIn = g.bar[1] >= 0 && n[3] <= g.vh + 0.5, slid = short > 0;
@@ -302,15 +302,15 @@ section('his note of Sun 6 Dec 2026, 22:54: a question mark under the picture sa
     // (one height for all the views, and nothing moves under a tap)
     {
       const seen = [];
-      for (const id of ['proj', 'riemann', 'plane']) {
+      for (const id of ['proj', 'riemann', 'inverted', 'plane']) {
         await P.tap(`.views-row[data-view="${id}"]`); await rest(P); await calm(P);
         const q = await look(P);
         seen.push({ id, h: q.note[3] - q.note[1], top: q.note[1], y: q.scrollY, chart: q.chart, tick: ticked(q), name: q.nowName, open: q.open, in: wordsIn(q), cut: q.inner[0] > q.inner[1] + 1, slot: q.slot[1], form: q.form });
       }
-      const names = { proj: 'Projective disc', riemann: 'Riemann sphere', plane: 'Flat plane' };
+      const names = { proj: 'Projective disc', riemann: 'Riemann sphere', inverted: 'Inverted plane', plane: 'Flat plane' };
       ok(seen.every((q) => q.open && q.form === g.form && q.chart === q.id && q.tick === q.id && q.name === names[q.id] && q.in && !q.cut && Math.abs(q.h - (n[3] - n[1])) < 0.6 && Math.abs(q.top - n[1]) < 0.6 && q.y === g.scrollY && Math.abs(q.slot - g.slot[1]) < 0.6),
         list ? `${what}: a tap on a row of the list puts its view in front, and the tint goes to that row. The list is one height whichever view is in front: nothing under it and nothing of the page moves from view to view`
-          : `${what}, ${size}: a tap on a key of the strip puts its view in front, and the strip says its name, on the screen. It is one height for all three: nothing under it and nothing of the page moves from view to view`,
+          : `${what}, ${size}: a tap on a key of the strip puts its view in front, and the strip says its name, on the screen. It is one height for all of them: nothing under it and nothing of the page moves from view to view`,
         `(${seen.map((q) => q.id + ' ' + q.h.toFixed(0) + ' px').join(', ')}; the page at ${seen.map((q) => q.y).join(', ')})`);
     }
     if (slid) {
@@ -362,7 +362,7 @@ section('his note of Sun 6 Dec 2026, 22:54: a question mark under the picture sa
       await ctx.close();
     }
     ok(bad.length === 0 && forms.filter((f) => / list/.test(f)).length >= 6 && forms.filter((f) => / strip/.test(f)).length >= 4 && forms.some((f) => /of the picture/.test(f)),
-      'the Pixel 10 with its window shorter and shorter, for a surface with three views and for one with two: the list wherever it fits under the whole picture, the strip where it does not; every name that is shown is on the screen, and the picture gives up what is missing and no more',
+      'the Pixel 10 with its window shorter and shorter, for a surface with four views and for one with two: the list wherever it fits under the whole picture, the strip where it does not; every name that is shown is on the screen, and the picture gives up what is missing and no more',
       bad.length ? bad.slice(0, 4).join('; ') : `(${forms.join(', ')})`);
   }
   // (the drawer's form is chosen as it opens, and kept while it is open)

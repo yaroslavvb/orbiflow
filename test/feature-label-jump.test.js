@@ -82,12 +82,13 @@ test('all projected Euclidean charts hold their copy across nearly tied switches
     const tracker = createFeatureLabelTracker(), draw = createEuclidDrawer(tracker);
     const { ctx, painted } = canvas();
     const subtype = chart === 'ring' ? 'frieze' : 'wallpaper';
-    const G = euclidChartGeom(chart, W, H, { subtype, riemannView: I3 });
+    // (the inverted plane as it opens, with infinity in the middle: the places near the plane's origin are off its pane)
+    const turned = chart === 'inverted', G = euclidChartGeom(chart, W, H, { subtype, riemannView: turned ? null : I3 });
     assert.equal(G.chart, chart);
     let before;
     for (const d of [-0.005, 0.005]) {
       const cones = [-1, 1].map(sign => ({
-        f: 0, p: chart === 'ring' ? [sign * 0.3, sign * d, 1] : [sign * 0.5 + d, 0, 1],
+        f: 0, p: chart === 'ring' ? [sign * 0.3, sign * d, 1] : [sign * (turned ? 1.5 : 0.5) + d, 0, 1],
       }));
       tracker.begin('E', chart, W, H);
       draw(ctx, { euclidGeom: G, marksOff: true, isFluid: true, scene: { cones }, names: ['A'], colors: ['#123'] });

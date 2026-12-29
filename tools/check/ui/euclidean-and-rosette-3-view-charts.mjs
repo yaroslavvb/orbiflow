@@ -26,7 +26,7 @@ section('Euclidean & Rosette charts', async () => {
     return u.size;
   });
 
-  // 1. Wallpapers (2222, *632, o): plane -> proj -> riemann -> plane
+  // 1. Wallpapers (2222, *632, o): plane -> proj -> riemann -> inverted -> plane
   {
     const { ctx, page: P } = await openBare({ viewport: { width: 1280, height: 860 } }, 'k=*632');
     await rest(P);
@@ -34,7 +34,7 @@ section('Euclidean & Rosette charts', async () => {
       await pick(P, sig);
       await rest(P);
       const seq = [];
-      for (let step = 0; step < 3; step++) {
+      for (let step = 0; step < 4; step++) {
         const st = await state(P);
         const ic = await iconOfE(P);
         seq.push(`${st.chart}:${ic.chart}:${ic.shown}:${ic.nShown}`);
@@ -43,16 +43,16 @@ section('Euclidean & Rosette charts', async () => {
       }
       const stEnd = await state(P);
       ok(
-        seq[0] === 'plane:plane:ic-plane:1' && seq[1] === 'proj:proj:ic-proj:1' && seq[2] === 'riemann:riemann:ic-riemann:1' && stEnd.chart === 'plane' && !/chart=/.test(stEnd.address),
-        `wallpaper ${sig} cycles plane -> proj -> riemann -> plane with matching #chart-btn icon`,
+        seq[0] === 'plane:plane:ic-plane:1' && seq[1] === 'proj:proj:ic-proj:1' && seq[2] === 'riemann:riemann:ic-riemann:1' && seq[3] === 'inverted:inverted:ic-inverted:1' && stEnd.chart === 'plane' && !/chart=/.test(stEnd.address),
+        `wallpaper ${sig} cycles plane -> proj -> riemann -> inverted -> plane with matching #chart-btn icon`,
         `(${seq.join(' -> ')} -> ${stEnd.chart})`
       );
     }
 
-    // Prints (Jets, Voronoi/chain, Commas, Weave) in proj & riemann on *632
+    // Prints (Jets, Voronoi/chain, Commas, Weave) in proj, riemann & inverted on *632
     await pick(P, '*632');
     await rest(P);
-    for (const ch of ['proj', 'riemann']) {
+    for (const ch of ['proj', 'riemann', 'inverted']) {
       await P.evaluate((c) => window.orbiflow.setChart(c), ch);
       await rest(P);
       for (const pr of ['jets', 'chain', 'commas', 'weave']) {
