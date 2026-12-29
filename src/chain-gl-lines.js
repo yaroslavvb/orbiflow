@@ -304,6 +304,24 @@ function layHypLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
       }
     }
   };
+  /** The cuffs of the open funnels with their arrows. */
+  const layCuffs = () => {
+    if (frame.marksOff || !frame.funnels) return;
+    const fColors = frame.colors;
+    for (let i = 0; i < frame.funnels.length; i++) {
+      const fn = frame.funnels[i];
+      funnelView(G, fn.n, G.Rpx, funnelSeen);
+      if (funnelSeen[0]) continue;
+      const fcRgb = safeHexRgb(fColors && fColors[fn.f], gRgb);
+      // (over a print with a canvas of its own the cuff itself is a line among the marks, as the resting overlay strokes it: disc-paint-2d.js, paintFunnelCuffs)
+      if (frame.fluidMarks) emitHypLine(fn.n, dashPen(false, most) / 2, toColor4Over([fcRgb[0], fcRgb[1], fcRgb[2], 0.65], sharpLinear, gRgb, gCol), 0, WHOLE);
+      const fCol = toColor4Over([fcRgb[0], fcRgb[1], fcRgb[2], 0.9], sharpLinear, gRgb, gCol);
+      pushHypArrows(fn, fn.n, fn.orient || 1, fCol);
+    }
+  };
+  // (over a print with a canvas of its own they lie under the group's lines, as the overlay of a picture at rest has them: disc-paint-2d.js, paintFunnelCuffs before paintLinesAndRungs. Till Mon 28 Dec 2026 they came after: the waist of
+  // ff, which is both, was green over the Clocks and went orange as a hand moved the picture)
+  if (frame.fluidMarks) layCuffs();
   if (lines && lines.length) {
     const selList = [];
     const { sceneR } = frame, fadedTo = (k) => [transCol[0], transCol[1], transCol[2], transCol[3] * k];
@@ -325,19 +343,7 @@ function layHypLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
       emitHypLine(selList[i].n, halfWidth, selList[i].trans ? transCol : mirrorCol, 0, WHOLE);
     }
   }
-  if (!frame.marksOff && frame.funnels && frame.funnels.length) {
-    const fColors = frame.colors;
-    for (let i = 0; i < frame.funnels.length; i++) {
-      const fn = frame.funnels[i];
-      funnelView(G, fn.n, G.Rpx, funnelSeen);
-      if (funnelSeen[0]) continue;
-      const fcRgb = safeHexRgb(fColors && fColors[fn.f], gRgb);
-      // (over a print with a canvas of its own the cuff itself is a line among the marks, as the resting overlay strokes it: disc-paint-2d.js, paintFunnelCuffs)
-      if (frame.fluidMarks) emitHypLine(fn.n, dashPen(false, most) / 2, toColor4Over([fcRgb[0], fcRgb[1], fcRgb[2], 0.65], sharpLinear, gRgb, gCol), 0, WHOLE);
-      const fCol = toColor4Over([fcRgb[0], fcRgb[1], fcRgb[2], 0.9], sharpLinear, gRgb, gCol);
-      pushHypArrows(fn, fn.n, fn.orient || 1, fCol);
-    }
-  }
+  if (!frame.fluidMarks) layCuffs();
 }
 
 const endA = [0, 0, 0], endB = [0, 0, 0], tipA = { turn: 0, along: 1 }, tipB = { turn: 0, along: 1 };

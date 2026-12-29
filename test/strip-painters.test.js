@@ -43,6 +43,7 @@ import { genLog, so21StepToPSU } from '../src/vendor/motion/motion-60hz.js';
 import { foldCard } from './_fold-card.js';
 import { beside, inkAt, sent, stripOf, under } from './_weave-card.js';
 import { shader } from './_glsl-card.js';
+import { lineRecords } from './_line-records.js';
 
 tcSetRetryMs(0);
 assert.ok(SHOCK_VEL_E_FS);
@@ -109,6 +110,15 @@ test('the funnels: each end has its tint from the line out over all of its side 
       const all = box([0.3, 0.95 * n[1], 0.02]); assert.ok(all[0] < 0.01 && all[1] > G.W - 0.01 && all[2] < 0.01 && all[3] > G.H - 0.01, `${what}, aslant: ${all}`);
     }
   });
+});
+
+test('over a print with a canvas of its own a line of the group lies over the cuff that it goes along, in motion as at rest: the waist of a tube is of one colour then', () => {
+  // (the card has the marks in a picture that moves, and the canvas at rest, which strokes the cuffs first: disc-paint-2d.js)
+  for (const chart of ['geodesic', 'band', 'disc', 'log']) for (const sig of ['ff', 'fx']) {
+    const { records } = lineRecords(sig, chart, { over: true, by: null }), isCuff = (r) => r[8] - Math.max(r[9], r[10]) > 0.6, cuffs = records.map((r, i) => (isCuff(r) ? i : -1)).filter((i) => i >= 0), lines = records.map((r, i) => (isCuff(r) ? -1 : i)).filter((i) => i >= 0);
+    assert.ok(cuffs.length && lines.length, `${sig} in ${chart}: ${cuffs.length} cuffs and ${lines.length} lines, ${records.map((r) => r.slice(8, 12).map((v) => v.toFixed(2)))}`);
+    assert.ok(Math.max(...cuffs) < Math.min(...lines), `${sig} in ${chart}: the cuffs are laid as ${cuffs}, the lines as ${lines}`);
+  }
 });
 
 const weaves = new Map();
