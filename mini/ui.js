@@ -5,7 +5,7 @@ import './ui/toolbar.css';
 import { bags, tabs } from './catalog.js';
 import { openSizes } from './time-color.js';
 import { book } from './ui/book.js';
-import { chartMenu, placeList, playCard, printMenu } from './ui/cards.js';
+import { chartMenu, nozzleRow, placeList, playCard, printMenu } from './ui/cards.js';
 import { el, refresh } from './ui/elements.js';
 import { icon } from './ui/icons.js';
 import { hold, panels } from './ui/panels.js';
@@ -74,7 +74,16 @@ export function ui(viewer, recount) {
     label: 'Picture only (Esc to return)',
     onclick: () => pictureOnly(true),
   });
-  const layers = menu('layers', icon('layers'), 'Layers', () => [printMenu(viewer, choose)]);
+  const isJets = () => state.print.id === 'jets';
+  const layersLabel = () => 'Layers' + (isJets() ? ' · Hold for the nozzle of the Jets' : '');
+  const layers = menu(
+    'layers',
+    icon('layers'),
+    'Layers',
+    () => [printMenu(viewer, choose)],
+    { label: layersLabel },
+    () => [printMenu(viewer, choose), nozzleRow(viewer)],
+  );
   const charts = () => [chartMenu(viewer, choose)];
   const view = menu('view', () => icon(state.chart.id), 'View', charts);
   const time = menu('tc', icon('time'), 'Time + Color', (close) => [timeColorSheet(viewer, close)], {

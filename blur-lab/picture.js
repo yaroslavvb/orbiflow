@@ -261,7 +261,7 @@ export function painter(canvas) {
 
   /** Let the ink go on for so many seconds. */
   function flow(delta, { lens, dpr }) {
-    ink = shown.fluid({ delta, view: { paused: false }, scale: (lens[2] * dpr) / (shown.scene.G.curvature ? 2 : 1) });
+    ink = shown.fluid({ delta, view: { paused: false }, nozzle: 0.2, scale: (lens[2] * dpr) / (shown.scene.G.curvature ? 2 : 1) });
   }
   const looking = ({ size, dpr, lens, pose }) => ({ size, dpr, lens, camera: shown.scene.G.spinor(pose.matrix), copy: pose.copy });
   const inPixels = (size) => [(bleed[0] * size[0]) / canvas.width, (bleed[1] * size[1]) / canvas.height];

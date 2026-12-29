@@ -6,7 +6,7 @@ import { featuresOf } from './model.js';
 import { euclidSubtype } from './euclid-chart.js';
 import { MAX_FLUID_WALLS, buildFluidDomain, domainShapeKey } from './fluid-domain.js';
 import { cornerSlots, hexOfRgb } from './color-sym.js';
-import { roundRim } from './chart-kinds.js';
+import { roundRim, asBall } from './chart-kinds.js';
 import { flatLawOf } from './flat-law.js';
 
 export const DOMAIN_CACHE_SLOTS = 8;
@@ -377,7 +377,7 @@ export function canRenderDomainGL(opts, { gl = null, chainGL = null, domain = nu
   if (opts.kind === 'E') {
     if (dom.frieze || dom.rosette) return false;
     const ec = opts.chart || 'plane';
-    if (ec !== 'plane' && ec !== 'proj' && ec !== 'riemann' && ec !== 'disc') return false;
+    if (ec !== 'plane' && ec !== 'proj' && !asBall(ec) && ec !== 'disc') return false;
     if (!Array.isArray(dom.e1) || !Array.isArray(dom.e2) || !Array.isArray(dom.inv)) return false;
     if (!opts.model) return false;
     // (the marks alone, over a print that has a canvas of its own: they are in no atlas, and on these charts alone)

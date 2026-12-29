@@ -20,7 +20,7 @@
  */
 export function planDrawWalk(f) {
   if (f.kind === 'H') return f.chart === 'uhp' ? 'uhpAngle' : '';
-  if (f.kind === 'E') return f.euclidChart === 'riemann' ? 'riemannView' : '';
+  if (f.kind === 'E') return f.euclidChart === 'riemann' || f.euclidChart === 'inverted' ? 'riemannView' : '';
   return '';
 }
 
@@ -50,7 +50,7 @@ export function planDrawSphereShutter(chart) {
  *   f.fills                the pattern fills the plane: it is of no strip, and no rosette
  */
 export function planDrawPole(f) {
-  return f.kind === 'E' && f.euclidChart === 'riemann' && f.fills;
+  return f.kind === 'E' && (f.euclidChart === 'riemann' || f.euclidChart === 'inverted') && f.fills;
 }
 
 const PEIRCE = Object.freeze({ slides: true, mode: 2, turned: 6, span: 'S', globe: false });

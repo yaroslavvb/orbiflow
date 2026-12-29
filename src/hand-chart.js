@@ -8,7 +8,7 @@ import { EUCLID_CHART_IDS } from './euclid-chart.js';
 import { combine3, smoothstep, wrapPi } from './gl-math.js';
 import { SPHERE_CHART_IDS } from './sphere-chart.js';
 import { PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
-import { flatSphereDisc, isSheetChart } from './chart-kinds.js';
+import { flatSphereDisc, isSheetChart, asBall } from './chart-kinds.js';
 
 /** Where the middle's point of the band comes to that goes sx along the strip and sy up, in the plane's own unit. */
 const bandStep = (sx, sy) => [sx, Math.atan(Math.sinh(sy))];
@@ -313,10 +313,10 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
           const du = stepPxX / denom, dv = -stepPxY / denom;
           let r2 = u * u + v * v;
           // (by the edge the place under the finger goes more slowly than the ball turns, and at the edge itself not at all. Riemann's sphere may be as large as it likes: it is held a quarter of a px inside)
-          const maxR2 = chart === 'globe' ? 0.998 : flatSphereDisc(chart) || chart === 'riemann' ? Math.max(0.9995, isE ? 1 - 0.5 / denom : 0) : Infinity;
+          const maxR2 = chart === 'globe' ? 0.998 : flatSphereDisc(chart) || asBall(chart) ? Math.max(0.9995, isE ? 1 - 0.5 / denom : 0) : Infinity;
           if (r2 > maxR2) { const s = Math.sqrt(maxR2 / r2); u *= s; v *= s; r2 = maxR2; }
           let p, dp;
-          if (chart === 'globe' || chart === 'riemann') {
+          if (chart === 'globe' || asBall(chart)) {
             const z = Math.sqrt(Math.max(isE ? 0 : 1e-6, 1 - r2)), dot = u * du + v * dv;
             p = [u, v, z]; dp = [du, dv, -dot / z];
           } else if (chart === 'lambert') {
