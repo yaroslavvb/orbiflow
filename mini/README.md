@@ -173,7 +173,7 @@ A pixel is a point of the screen, of the chart in view radii, of the model and a
 
 **The nozzle of a jet** is a round spot, and a very small one unless somebody asks for another. What passes under it takes ink along, in bands of two tones, with a flash of white as a round begins. So a stream starts as a fine line with a round end. Where the fluid slows down it gets wider by itself, for as much ink comes by there as leaves the nozzle, and it curls where the fluid does.
 
-**The key of the prints, held down,** has a slider under them for the size of the nozzles. At 1 each jet is a large ball of ink, as all were until 28 December. A ball swells with the flash, and for half of a round it gives no ink and wipes away what comes under it, or the whole picture would fill up. The fluid is the same at any size. So a change shows at the nozzles at once, and in the whole picture when the older ink has gone. Where time turns round, the ink on film is laid anew, within a second.
+**The key of the prints, held down,** has a slider under them for the size of the nozzles. At 1 each jet is a large ball of ink, as all were until 28 December 2026. A ball swells with the flash, and for half of a round it is shut and wipes away what comes under it, or the whole picture would fill up. It shuts slowly, so that its stream ends in a point. The fluid is the same at any size. So a change shows at the nozzles at once, and in the whole picture when the older ink has gone. Where time turns round, the ink on film is laid anew, within a second.
 
 Of every point in a stream we know when it was under its nozzle, and that gives its color. On a mirror a jet is its own image. Ink fades with its age, and what has become thin ends, so the streams stand on black.
 

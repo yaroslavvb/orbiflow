@@ -33880,7 +33880,7 @@ By principle:
 
 **Known, and left.** Thin streams make a picture about a third as light as the balls and the ribbons did, and the landing a fifth. In a view whose time turns round old fine threads twinkle about half as much again as the ribbons' did. The outer sides of some streams in `632` are jagged for a moment after a start, as with the balls and the ribbons: that lies in the flow. The first picture of the landing lays 108 sheets of ink at once, twice as fine on a touch screen as before. On the mini nobody notices, but on a slow phone it could be a wait: look at the first visit from his phone in the telemetry, and if it stalls there, lay them over several pictures.
 
-**His to say.** Whether the full app should get the very small nozzle too. It has the large soft balls that he complained of at 09:18, and he asked for Mini.
+**His to say.** Whether the full app should get the very small nozzle too. It has the large soft balls that he complained of at 09:18, and he asked for Mini. *He said it at 16:54 that day: a setting, behind the long press (`p-7b38f420-1228-1654`, below).*
 
 **Waiting for his look** · the laptop in Chrome: [the landing](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/), [his view of 09:18](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*ii&print=jets&tc=t2.r0.r0), [`632`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=632&print=jets), [`∗632`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*632&print=jets).
 
@@ -34069,3 +34069,27 @@ By principle:
 **How it was checked.** Six recordings of his panel, read by the number of each frame: 1,827 refreshes without a new picture. Through the page's monitor and Mini's account all 1,827 are in the count, and through the page's logger all are in the reports that it saves, each in one of them ([`test/lost-pictures-saved.test.js`](test/lost-pictures-saved.test.js)).
 
 **On his screen**, his view under a scroll for 20 seconds, the page and the helper as built: the recorder found 68 refreshes with no new picture, the helper told of the same 68, and the page counted each that it was told of.
+
+## Mon 28 Dec 2026, about 16:54, typed · p-7b38f420-1228-1654 · The Jets' nozzle is a setting behind the long press, from the large ball to the very small one · Hub #616
+
+*"Can you make this a parameter to Jets, which appears on long press? I want to experiment with it. Identify the relevant parameter which lets me get the old view and the new view, and expose it under Control Panel on the long press in the menu."*
+
+**Class.** A setting of the Jets, in every app that draws them: the slider, the key and the finger that reach it, the address that keeps it, the link from one app to the other, and every way in which ink is laid (a flat piece, a disc, a ball, a cusp, a window of the zoom, time that runs backwards).
+
+**Telemetry**, 16:50 to 16:59 (5 episodes). On the laptop in Chrome he had Orbiflow Mini at build `990c1a60` in front, its landing (`∗642` with `tc=c2.0.0.1_t2.0.0.r1`) in the disc, zoomed in 1.52 times, 1,805 frames, no skips (episode 44616, ended 16:54:35), and the full app open beside it (`3333` at build `f550c9e`, and `∗∞∞` with its mirrors turning time on Spacesheep). The iPad had Mini's app.
+
+**Read as.** "This" is the very small nozzle that Mini had got two hours before in place of the large soft balls. He names a long press in the menu, which the full app has for its Jets and Mini had not. So both have it now, by the same name, on the same scale and with the same word in the address.
+
+**The parameter** is how wide a nozzle is. At 1 a jet is a large ball of ink, the old view, and at 0.2 it comes from a very small nozzle, the new one. The slider goes from 0.1 to 1. The flow does not know of it: only the ink changes.
+
+**Where.** Hold the key of the prints (Layers). The list opens with **Nozzle** under it. A right click and the arrow down do the same, as for every key with something behind it.
+
+### Orbiflow Mini
+
+1. **The size alone did not bring the old view back.** With large nozzles that never pause the whole picture filled up with ink. The balls of before had laid black ink for half of each round. So a nozzle shuts now, the longer the larger it is, not at all at 0.2 and for almost half of a round from 0.7 on, and wipes away what comes under it. It shuts and opens slowly, and a stream ends in a point. A ball also swells with the flash, as it did.
+2. **Where time turns round the ink is on film**, and a change would have shown only in a view that is opened anew. All of that ink is laid anew now, two sheets at each picture, while the pattern goes on: 54 pictures, nine tenths of a second. So the picture follows the hand on the slider there too.
+3. **It opens as it did**, at 0.2. At that size it is the picture of before: of five views, drawn by both versions on one graphics chip, 113 of 8.9 million numbers differ, by one level of 255.
+4. **At 1 it is the old view where nothing has moved since**: about cones and on plain lines (`2223`, `2222`, `3333`) the pictures of this morning and of now can hardly be told apart. About the corners of a mirror surface (`∗642`, `∗632`) the jets stood in pairs on either side of the mirror this morning and stand on it since noon, one with its image. So the ball there is half as large again as elsewhere, and its stream still runs narrower than the pair's did.
+5. The size stands in the link (`nozzle=0.5`) where it is not the usual one, and "Full" takes it along.
+
+`mini/prints/jets/stream.js`, `mouth()`, is the whole rule in four lines. Mini has 8,967 lines, 64 more.

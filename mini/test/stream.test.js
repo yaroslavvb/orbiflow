@@ -48,7 +48,7 @@ test('what has passed under a nozzle has its ink, of the moment when it did', ()
   const places = { spotOf: same, spotFrom: (_, q) => q, wayTo: same, grain: () => soft };
   const jet = { owners: [0], copies: [vector(0, 0.2, 1, 1)], phases: 1, ...places };
   const inkOf = (_, __, time) => vector(time, 1, 1);
-  const mouth = () => vector(1, 0);
+  const mouth = () => vector(1, 1);
   const left = { now: 1 };
   for (const way of [1, -1]) {
     const [{ lay, over }, { lay: other }] = [way, -way].map((clock) =>
@@ -84,7 +84,7 @@ test('a place belongs to the nearest jet, in whatever order they stand in a list
     ...{ spotOf: same, spotFrom: same, grain: () => 0.04, clockAt: () => vector(0.3, 1) },
     wayTo: (z, i) => vector(z.x, z.y - i), // the second one stands to the left
     inkOf: (_, i) => vector(i),
-    mouth: () => vector(1, 0),
+    mouth: () => vector(1, 1),
   });
   for (const y of [0.1, 0.4, 0.6, 0.9]) {
     const here = vector(0, y);
@@ -93,53 +93,54 @@ test('a place belongs to the nearest jet, in whatever order they stand in a list
   }
 });
 
-test('a small nozzle keeps its size, and a ball swells with the flash and wipes for half of a round', () => {
-  // The first jet has the usual radius, and the second is a thin one.
-  const given = { usual: 0.06, jets: [vector(0.06), vector(0.03)], progress: (_, time) => time };
+test('a small nozzle keeps its size, and a ball swells with the flash and is shut for half of a round', () => {
+  // The first jet has the usual radius, the second is a thin one, and the third stands on a mirror.
+  const jets = [vector(0.06, 1, 0.4), vector(0.03, 1, 0.4), vector(0.06, 1, 0)];
+  const given = { usual: 0.06, jets, progress: (_, time) => time };
   const round = range(1000).map((i) => i / 1000);
-  const read = (nozzle, id = 0) =>
-    round.map((time) => whole(() => shader(['mouth', 'flash'], { ...given, nozzle }).mouth(id, time)));
-  const ends = (list) => [Math.min(...list), Math.max(...list)];
-  for (const [wide, wiped] of read(0.2)) close([wide, wiped], [0.27, 0]);
+  function read(nozzle, id = 0) {
+    const { mouth } = shader(['mouth', 'flash'], { ...given, nozzle });
+    return round.map((time) => whole(() => mouth(id, time)).slice(0, 2));
+  }
+  for (const size of read(0.2)) close(size, [0.27, 0.27]);
   // On the surface it is as large as that of the others.
-  for (const [wide] of read(0.2, 1)) close(wide, 2 * 0.27);
+  for (const size of read(0.2, 1)) close(size, [0.54, 0.54]);
   const ball = read(1);
-  const [least, most] = ends(ball.map(([wide]) => wide));
+  const mouths = ball.map(([, mouth]) => mouth);
+  const [least, most] = [Math.min(...mouths), Math.max(...mouths)];
   assert.ok(least > 1.1 && most < 1.9 && most > 1.4 * least, `a ball of ${least} to ${most} radii`);
-  close(ends(ball.map(([, wiped]) => wiped)), [0, 1]);
-  const half = ball.filter(([, wiped]) => wiped > 0.5).length / round.length;
-  assert.ok(half > 0.4 && half < 0.5, `it wipes for ${half} of a round`);
-  // The larger it is, the longer it wipes.
-  const breaks = [0.2, 0.35, 0.5, 0.7].map((nozzle) => total(read(nozzle).map(([, wiped]) => wiped)));
-  close(breaks[0], 0);
-  assert.ok(
-    breaks.every((n, i) => !i || n > breaks[i - 1] + 50),
-    `${breaks}`,
-  );
-  // A thin jet has a thinner ball.
-  read(1, 1).forEach(([wide], i) => close(wide, ball[i][0]));
+  // It is shut in the second half of a round, and at a smaller size for a shorter time.
+  assert.ok(ball.every(([ink, mouth]) => ink >= 0 && ink <= mouth) && ball[700][0] === 0);
+  const shut = (sizes) => total(sizes.map(([ink, mouth]) => 1 - ink / mouth)) / round.length;
+  const pauses = [0.2, 0.35, 0.5, 0.7, 1].map((nozzle) => shut(read(nozzle)));
+  assert.ok(pauses[0] === 0 && pauses[1] > 0.005 && pauses[2] > pauses[1] + 0.1, `${pauses}`);
+  assert.ok(pauses[3] > 0.4 && pauses[3] < 0.5 && pauses[4] === pauses[3], `${pauses}`);
+  // A thin jet has a thinner ball. One on a mirror has a larger one, but no larger than as far as a
+  // place looks for jets.
+  read(1, 1).forEach((size, i) => close(size, ball[i]));
+  read(1, 2).forEach(([, mouth], i) => close(mouth, Math.min(2.6, 1.5 * mouths[i])));
   // From one end of the slider to the other it only grows.
-  const sizes = range(19).map((i) => read(0.1 + 0.05 * i)[250][0]);
+  const sizes = range(19).map((i) => read(0.1 + 0.05 * i)[250][1]);
   assert.ok(sizes.every((wide, i) => !i || wide > sizes[i - 1]));
 });
 
-test('what a ball wipes away is neither its ink nor any that came before', () => {
+test('what comes under a mouth that is shut loses the ink that it had', () => {
   const same = (p) => p;
   const jet = { owners: [0], copies: [vector(0, 0, 1, 1)], phases: 1, inkOf: () => vector(0.5, 0, 0) };
   const place = { spotOf: same, spotFrom: same, wayTo: same, grain: () => 0.04, clockAt: () => vector(0, 1) };
-  for (const [wipes, x, ink, rest] of [
-    [0, 0, 0.8, 0.8],
-    [0.25, 0, 0.6, 0.6],
-    [1, 0, 0, 0],
-    [1, 2, 0, 0.8],
+  // How wide the ink is, how far a place is from the middle, and what is laid there and left of the rest.
+  for (const [wide, x, ink, rest] of [
+    [1, 0, 0.8, 0.8],
+    [0.5, 0, 0.8, 0.8],
+    [0.5, 0.7, 0, 0],
+    [0, 0.3, 0, 0],
+    [0, 1.2, 0, 0.8],
   ]) {
-    const { lay } = shader(['lay', 'timeOf'], { ...jet, ...place, mouth: () => vector(1, wipes) });
-    const left = { now: 0.8 };
+    const { lay } = shader(['lay', 'timeOf'], { ...jet, ...place, mouth: () => vector(wide, 1) });
     const here = vector(x, 0);
-    const laid =
-      lay.length &&
-      range(4).map((i) => ((part = i), (left.now = 0.8), +lay([1, 0, 0, 0], here, here, 1, 0, 0, left)));
-    close([laid[3], left.now], [ink, rest], `wiping ${wipes} at ${x}`);
+    let left;
+    const laid = whole(() => lay([1, 0, 0, 0], here, here, 1, 0, 0, (left = { now: 0.8 })));
+    close([laid[3], left.now], [ink, rest], `an ink of ${wide} radii at ${x}`);
   }
 });
 

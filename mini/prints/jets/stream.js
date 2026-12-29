@@ -13,21 +13,22 @@ export const streamGLSL = `
     return shifted(slots[id],copies[i].x) == inkAt(p) ? color : vec3(0.);
   }
 
-  // How large a nozzle is at a time of its clock, in the radii of its jet, and how much it wipes away. A
-  // small one keeps its size, and at a thin jet it is no smaller than at the others, or the stream would be
-  // too fine for a sheet of ink. A ball swells with the flash. For up to half of a round it gives no ink and
-  // wipes away what comes under it, or the whole picture would fill up.
+  // How wide the ink of a nozzle is at a time of its clock, in the radii of its jet, and how wide its mouth.
+  // A small one keeps its size, and at a thin jet it is no smaller than at the others, or the stream would be
+  // too fine for a sheet of ink. A ball swells with the flash. A jet on a mirror does not sway, and its ball
+  // is larger, for its stream has no other beside it. For up to half of a round a large nozzle is shut, or
+  // the whole picture would fill up. It shuts and opens slowly, so that a stream ends in a point.
   uniform float nozzle, usual; // from .2 for a very small one to 1 for a ball, and the radius of most jets
   vec2 mouth(int id, float time) {
-    float x = progress(id,time), ball = smoothstep(.2,.7,nozzle), end = mix(.9,.46,ball);
-    float dark = smoothstep(end,end+.04,x)-smoothstep(.9,.94,x), wide = 1.35*nozzle;
-    wide = max(wide,min(wide,.27)*usual/jets[id].x);
-    return vec2(wide*mix(1.,.86+.48*flash(x)+.3*dark,ball),dark);
+    float x = progress(id,time), ball = smoothstep(.2,.7,nozzle), end = mix(.94,.42,ball), wide = 1.35*nozzle;
+    float shut = smoothstep(end,end+.1,x)*(1.-smoothstep(.84,.94,x)), pair = jets[id].z == 0. ? 1.5 : 1.;
+    wide = max(wide,min(wide,.27)*usual/jets[id].x)*mix(1.,pair*(.86+.48*flash(x)),ball);
+    return min(2.6,wide)*vec2(1.-shut,1.);
   }
 
   // The ink that the jets of one kind give to what came from q to p in dt seconds. What passes under a
-  // nozzle takes ink along, of the moment when it was nearest to the middle. Of what lies there already
-  // so much is left.
+  // nozzle takes ink along, of the moment when it was nearest to the middle. What comes under the mouth and
+  // gets none is wiped, and so much is left of what lies there already.
   vec4 lay(vec4 list, vec2 p, vec2 q, float way, float seconds, float dt, inout float left) {
     // A place belongs to the nearest jet.
     vec2 clock = clockAt(p), a = vec2(99.);
@@ -45,10 +46,11 @@ export const streamGLSL = `
     // would change in steps.
     float ago = max(0.,dot(a,b)/max(dot(b,b),1e-9)), soft = grain(p,i);
     float time = timeOf(copies[i],clock,seconds)-min(.2,ago*dt)/PERIOD;
-    vec2 size = mouth(owners[i],time);
-    float under = 1.-smoothstep(size.x-soft,size.x+soft,length(a-min(1.,ago)*b)), wiped = under*size.y;
-    vec4 ink = left*(under-wiped)*vec4(inkOf(p,i,time),1.);
-    left *= 1.-wiped;
+    float off = length(a-min(1.,ago)*b);
+    vec2 wide = mouth(owners[i],time);
+    float inked = 1.-smoothstep(wide.x-soft,wide.x+soft,off), under = 1.-smoothstep(wide.y-soft,wide.y+soft,off);
+    vec4 ink = left*inked*vec4(inkOf(p,i,time),1.);
+    left *= 1.-under+inked;
     return ink;
   }
   // One ink over another. The thicker one counts and not their sum, for at the rim of a stream both
