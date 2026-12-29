@@ -94,7 +94,9 @@ export function filmed({ film, pause, shape: [columns, rows], ...context }) {
       reel.push({ ...reel.shift(), time: now });
       copy(reel.at(-1).sheet, { kept: ink.keep(now, size) });
     },
-    show(now, size) {
+    // So much of the picture lies over the last one.
+    show(now, size, weight) {
+      const old = dye;
       dye = inkSheet({ size, mipmaps: true }, dye);
       // Without a least way ahead a picture would now and then be a copy of two sheets, and softer.
       const [kept, later] = [last(now, 0), last(film.mirror - now, 1e-6)];
@@ -107,7 +109,7 @@ export function filmed({ film, pause, shape: [columns, rows], ...context }) {
         meet(strong, { ...inputs, strong: spare, show: 0 });
         spread(spare, { strong });
         spread(strong, { strong: spare });
-        meet(dye, { ...inputs, strong, show: 1 });
+        meet(dye, { ...inputs, strong, show: 1, weight: dye.texture === old?.texture ? weight : 1 });
       });
       return dye;
     },
