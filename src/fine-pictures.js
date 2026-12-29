@@ -28,13 +28,13 @@
 // Pure: no DOM, no GL.
 
 import { det, inv, mul } from './hyp.js';
-import { geoMaxHexR, tilesWithin } from './tile-walk.js';
+import { geoMaxHexR, tilesAbout } from './tile-walk.js';
 import { areaOfState } from './tree.js';
 
 /** The picture's radius, of its side: what gl3-printed.js reads it by (sampleAt). */
-const RADIUS = 0.47;
+export const RADIUS = 0.47;
 /** Sharp: so many of the screen's pixels to one of the picture's. */
-const SHARP = 1.1;
+export const SHARP = 1.1;
 /** Another picture has to take away so much of what one picture leaves blurred, or there is no other. */
 const WORTH = 0.05;
 /** The places are chosen by so many triangles of the figure (fewer where each of them has many copies to look at: so many looks in all), and each new picture is tried about so many of them, this wide. */
@@ -44,7 +44,7 @@ const COPIES = 2400;
 /** So many looks at a copy make one step (a third of a millisecond, or thereabouts). */
 const STEP = 30000;
 /** What is read in a picture stands so far within its rim (a band has half its width beyond the place it is read at). */
-const WITHIN = 0.985;
+export const WITHIN = 0.985;
 
 const keyOf = ({ start }) => 2 * start.at[0] + (start.at[2] & 1);
 /** The motion that brings the place c to the middle. */
@@ -53,25 +53,26 @@ export function toMiddle([x, y, z]) {
   return [1 + x * x * k, x * y * k, -x, x * y * k, 1 + y * y * k, -y, -x, -y, z];
 }
 /** How many times nearer than the whole disc a picture is that ends at a place so high over its middle (the cosh of its distance). */
-const lensOf = (h) => Math.min(20, Math.sqrt((h + 1) / Math.max(1e-6, h - 1)));
+export const lensOf = (h) => Math.min(20, Math.sqrt((h + 1) / Math.max(1e-6, h - 1)));
 
 /**
- * For each part, the copies of its hexagon whose middle stands within R of the picture's, as the view stands: nine numbers to each. null: one of them has none so near.
+ * For each part, the copies of its hexagon whose middle stands within R of the picture's, as the view stands (or `from`, the view of another picture): nine numbers to each. null: one of them has none so near.
  * handed: those alone that lie as the surface's own does. Where its way begins says how that is (skinStart), with the view in it as the copies have it. The frame that a part is told in does not say it: that of a
  * surface which is cut is its hexagon's own, and until Thu 24 Dec 2026 half of 22∗i was read in mirror images for it, and its points changed their colours as the page came to rest.
  */
-function copiesOf(model, parts, R, handed) {
-  const { geo } = model, by = new Map(parts.map((p) => [keyOf(p), []]));
-  const most = Math.acosh(1 + (COPIES * areaOfState(model.st)) / geo.hex.length / (2 * Math.PI));
-  for (const t of tilesWithin(geo, Math.cosh(Math.min(R, most)), { max: 2 * COPIES })) if (t && t.y >= 0) by.get(2 * t.y + (t.par ? 1 : 0))?.push(t.M);
+export function copiesOf(model, parts, R, handed, from = null) {
+  const { geo } = model, by = new Map(parts.map((p) => [keyOf(p), []])), area = areaOfState(model.st);
+  // (a surface that is all funnel, ff, has no area of its own, and its copies stand in one row)
+  const most = area > 1e-9 ? Math.acosh(1 + (COPIES * area) / geo.hex.length / (2 * Math.PI)) : R;
+  for (const t of tilesAbout(model, Math.cosh(Math.min(R, most)), from, 2 * COPIES)) if (t && t.y >= 0) by.get(2 * t.y + (t.par ? 1 : 0))?.push(t.M);
   const out = parts.map((p) => { const l = by.get(keyOf(p)); return handed ? l.filter((M) => det(M) < 0 === !!p.start.at[1]) : l; });
   return out.every((l) => l.length) ? out : null;
 }
 
 const lor = (a, b) => a[0] * b[0] + a[1] * b[1] - a[2] * b[2], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], less = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const unit = ([x, y, z]) => { const n = Math.sqrt(z * z - x * x - y * y); return n > 0 ? [x / n, y / n, z / n] : null; };
-/** So many triangles of the mesh as the places are chosen by: the part each lies in, its middle there, how large it is on the figure, and how many of the screen's pixels a unit of the plane has there, the way it has the most. */
-function samplesOf({ tri, places, parts }, pos, scale, asked) {
+/** So many triangles of the mesh as the places are chosen by: the part each lies in, its middle there, how large it is on the figure, how many of the screen's pixels a unit of the plane has there, the way it has the most, and one of its corners. With an `eye`, the way to it, also how large it is seen from there and how many pixels a unit has so (flat). */
+export function samplesOf({ tri, places, parts }, pos, scale, asked, eye = null) {
   const every = Math.max(1, Math.ceil(tri.length / 3 / asked)), out = [];
   parts.forEach(({ first, count, from }, p) => {
     for (let i = first; i < first + count; i += 3 * every) {
@@ -83,8 +84,10 @@ function samplesOf({ tri, places, parts }, pos, scale, asked) {
       const a = less(flat[1], flat[0]), b = less(flat[2], flat[0]), A = less(P[1], P[0]), B = less(P[2], P[0]);
       const aa = lor(a, a), ab = lor(a, b), bb = lor(b, b), AA = dot(A, A), AB = dot(A, B), BB = dot(B, B), d = aa * bb - ab * ab, D = AA * BB - AB * AB;
       if (!(d > 1e-16) || !(D > 0)) continue;
-      const tr = (bb * AA - 2 * ab * AB + aa * BB) / d;
-      out.push({ p, at, area: Math.sqrt(D), long: Math.sqrt((tr + Math.sqrt(Math.max(0, tr * tr - 4 * D / d))) / 2) * scale, k: 0, h: 1, x: null });
+      /** By what is seen of its two sides: its area, and how far a unit of the plane goes at the most. */
+      const by = (AA, AB, BB) => { const D = Math.max(0, AA * BB - AB * AB), tr = (bb * AA - 2 * ab * AB + aa * BB) / d; return { area: Math.sqrt(D), long: Math.sqrt((tr + Math.sqrt(Math.max(0, tr * tr - 4 * D / d))) / 2) * scale }; };
+      const u = eye ? dot(A, eye) : 0, w = eye ? dot(B, eye) : 0;
+      out.push({ p, at, ...by(AA, AB, BB), flat: eye && by(AA - u * u, AB - u * w, BB - w * w), corner: v[0], k: 0, h: 1, x: null });
     }
   });
   return out;

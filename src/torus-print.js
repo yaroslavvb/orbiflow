@@ -19,7 +19,7 @@ import { ZOOM_MAX } from './chart-common.js';
 import { goTo } from './slider-hold.js';
 import { radialParam } from './radial-chart.js';
 import { radialPainter, radialWorn } from './plan-views.js';
-import { coatGround, coatPixels } from './plan-surface.js';
+import { coatGround, coatInk, coatPixels } from './plan-surface.js';
 import { density, nowMs, screenDensity, setCoatDensity } from './browser.js';
 import { afterPicture } from './loop.js';
 import { begunLate } from './rhythm.js';
@@ -27,9 +27,11 @@ import { whenEmptied } from './print-canvas.js';
 import { createCanvasBytes } from './canvas-bytes.js';
 import { engineDraws, inksCopies, isFlow, runsOn, takesTc, thinsOut, turnsBands, usesScrollLayout } from './print-kinds.js';
 import { tcApplies } from './tc-kernel.js';
-import { tcSigOf } from './fluid-domain.js';
+import { picToDomMatrix, tcSigOf } from './fluid-domain.js';
 import { ROWS, skinParts, skinPrint } from './skin-print.js';
 import { nearCopies, reachOf } from './printed-near.js';
+import { coatPlace, inkAsks } from './coat-place.js';
+import { standing as axesStood } from './gl3-printed.js';
 import { openShape, opensOnStage, pictureOf } from './open-unfold.js';
 import { countOf } from './open-count.js';
 import { poincareOf, poleOf } from './disc-pole.js';
@@ -187,12 +189,14 @@ const drawnInGl = (layer) => ['chain-gl', 'fluid-gl', 'waves-gl'].some((c) => la
 // fluidAlone: does the fluid have the Pattern to itself, with nothing drawn above it?
 // isAwaited: is what stands on the stage still the print of before (fluid-loop.js, arrive)?   inks: the settings of the print that change its look, in a word
 // scrollsWorn(px): what the Clocks or the Scrolls show now, for a closed figure that works them out for itself (clocks-view.js, worn); null in another print
-export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange, paneDraws = () => false, fluidAlone = () => false, isAwaited = () => false, onPaint = () => {}, onLines = () => {}, busy = () => false, ownChart = () => '', marked = () => false, drawApart = null, inks = () => '', scrollReach = () => 0, scrollsWorn = () => null, layPattern = null }) {
+// flowPiece: the piece of the surface that the fluid has its ink on (fluid-domain.js), or null;   level: the level of the quality
+export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange, paneDraws = () => false, fluidAlone = () => false, isAwaited = () => false, onPaint = () => {}, onLines = () => {}, busy = () => false, ownChart = () => '', marked = () => false, drawApart = null, inks = () => '', scrollReach = () => 0, scrollsWorn = () => null, layPattern = null, flowPiece = () => null, level = () => 0 }) {
   let tile, ctx, shape = null, cell = null, shapeView = null, shapeRoot = 0, seen = null, shown = null, journey = null, zoom = 1, off = MIDDLE, rule = null, drawnAt = 0, seenFrom = null;
   // A print that is a picture, on a surface of the disc. near: the figure read off the copies nearest the picture's middle
   // (printed-near.js; null where it lies nearest as it is), asked at the view `askedAt`; same: was the pattern the same in every
   // copy then; laid: how the stage stands for the picture that is drawn next (layOut), and worn: how it stood for the one that the figure wears.
-  let near = null, askedAt = null, same = true, handed = false, laid = null, worn = null;
+  // spot: and of a flow, for which the picture stands where the figure has the most of it (coat-place.js), what that gave;  spotOf: the mesh that it was sought for, null where none is asked for
+  let near = null, askedAt = null, same = true, handed = false, laid = null, worn = null, spot = null, spotOf = null;
   // (in WebKit a picture that runs is worn when the page has its bytes, with the next one)
   const late = createCanvasBytes();
   /** The stage has as many pixels as the card can afford (plan-surface.js) while the figure reads it, with the scissors on too, though it is in sight then in the small pane; and the screen's own else: a print that is a rule reads none, and a fluid on the donut makes its tile itself (torus-raster.js). True where that has changed, and what stands on the stage is to be drawn anew. */
@@ -393,8 +397,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     // (under a hand the Pattern stands as the open picture does, in whatever chart: page-open-hand.js, putAside)
     return { zoom: deep ? 1 : zoomNow, off: deep || !(known || kind === 'H' || hand) ? MIDDLE : off, meets: known && !deep };
   }
-  // (waits: the stage is laid for another picture by now, and goes on with the one that it wears until that is drawn: paint)
-  let waits = false;
+  // (waits: the stage is laid for another picture by now, and goes on with the one that it wears until that is drawn: paint;  leaps: and the shape is on its way to another place in the pane by then. That picture does not go over the next ones:
+  // the shape stood still under it for five frames, and was seen twice)
+  let waits = false, leaps = false;
   // (plainly: the figure has the ground of its print on it as yet, or its two colours, and no picture;  changing: until then it is given others, in another pane)
   let plainly = false, changing = 0;
   /**
@@ -420,7 +425,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const frame = { t: 1, tile: 0, ...way, cell, zoom, off, hand: way?.t === 0 ? hand : null, cellScale: disc.cellScale, whole: disc.whole, cover: disc.cover, kept: disc.kept, plain: plain(), bare: plain() && isPainted(shape?.id) && !shape.figure, lit: +(plain() || !flowsOrCopies(page.print.kind)) };
     // (the tile alone is drawn as its copies are, from the hand's first touch on: the mesh that folds is only turned in the picture)
     if (frame.hand && !frame.tile) frame.tile = FIRST;
-    if (near && !shown?.opens) Object.assign(frame, { near, view: page.view.m.st.view });
+    if (worn?.near && !shown?.opens) Object.assign(frame, { near: worn.near, view: worn.from });
+    else if (near && !shown?.opens) Object.assign(frame, { near, view: page.view.m.st.view });
     if (scrolls) frame.scrolls = scrolls;
     if (shape) frame.fine = fine.of(shape.mesh.at(1), !!shown?.opens);
     if (parts) Object.assign(frame, { parts: parts.list, partsMuch: partsLeft(), ...(parts.goes && { partsGo: true }) }, readsAs(parts.cell, asDrawn(cell)) ? null : { partsIn: { cell: parts.cell, view: mul(pictureOf(parts.cell), parts.cell.own ? I3 : parts.cell.seen ?? I3), size: parts.size } });
@@ -470,9 +476,11 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   function standShape() {
     const model = page.view.m, { view, root } = model.st, rooted = root === shapeRoot;
     if (!shape || !cell?.disc) return;
-    if (view !== shapeView && (journey || !rooted || !(rule || near || scrolls))) { shape = printedNow(model, cell, hand); shapeView = view; shapeRoot = root; }
+    if (view !== shapeView && (journey || !rooted || !(rule || near || spot || scrolls))) { shape = printedNow(model, cell, hand); shapeView = view; shapeRoot = root; }
     else if (view === seen) return;
     seen = view;
+    // (the place of a flow's picture is told from the pair of pants that the page stood on)
+    if (!rooted && spotOf) placeAnew();
     if (askedAt && !rule && (!rooted || slid(view, askedAt) > slackOf(near ? near.reach : Infinity))) standNear();
     updateRoll();
   }
@@ -510,9 +518,50 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     near = plain && same === true ? nearCopies(model, plain, mesh, shape.home, shape.figure && shape.partsOf(plain), handed) : null;
     if (near && !(near.reach < reachOf(mesh, mul(model.st.view, shape.home)) - 0.05)) near = null;
   }
+  /** Does the closed figure wear a flow that is the same in every copy of the surface? (Not the Ripples, whose rings are so many px wide in any picture, and are not made of ink) */
+  const flowsAlike = () => shape?.kappa === 1 && !rule && !!cell && page.print.torusMode === 'paint' && engineDraws(page.print.kind) && !paneDraws() && alike(page.view.m) === true;
+  /**
+   * A flow runs on, and has one picture for all of the figure. So that stands where the figure has the most pixels of it, wherever the Pattern or the figure's own sheet has its middle; but with the scissors on it is in sight, in the small
+   * pane, and stands as it does there. (On a card of the first class, and not in WebKit: elsewhere a picture that stands nearer has a window of finer ink, and that takes time)
+   */
+  const wantsSpot = () => (flowsAlike() && !page.layout.decomposing && coatPixels(stage.card?.(), begunLate()) > 0 ? shape.mesh.at(1) : null);
+  function seekSpot() {
+    spot = null; spotOf = wantsSpot();
+    const model = page.view.m, mesh = spotOf, plain = mesh && skinPrint(model, 'quotient', { dark: true });
+    if (plain) spot = coatPlace(model, shape.partsOf ? shape.partsOf(plain) : skinParts(plain, mesh, shape.home), mesh, shape.home, { scale: pxOf(mesh), side: sizeNow(), eye: toEye(), own: isPainted(shape.id) ? shape.from : null });
+  }
+  /** The closed figure's places in the picture that is painted next: about the spot, or, where it has none, in the copies nearest to the Pattern's middle. */
+  function placeAnew() {
+    near = askedAt = null; seekSpot();
+    if (!spot && isDiscShape(shape?.id) && (!isPainted(shape.id) || (shape.figure && !owns())) && !rule && !needsNone()) standNear();
+  }
+  /** The way to the eye in the directions of the figure's own mesh. */
+  function toEye() { const e = stage.eye?.(), { r, u, e: to } = axesStood(shape); return e ? [r, u, to].map((v) => v[0] * e[0] + v[1] * e[1] + v[2] * e[2]) : null; }
+  /** So many of the screen's px a unit of a mesh has: the figure's own radius is half of the longest way across it, from the middle of its box (gl3.js, figurePx). */
+  function pxOf({ pos }) {
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    let r = 1e-9;
+    for (let i = 0; i < pos.length; i++) { const k = i % 3; if (pos[i] < lo[k]) lo[k] = pos[i]; if (pos[i] > hi[k]) hi[k] = pos[i]; }
+    for (let i = 0; i < pos.length; i += 3) r = Math.max(r, Math.hypot(pos[i] - (lo[0] + hi[0]) / 2, pos[i + 1] - (lo[1] + hi[1]) / 2, pos[i + 2] - (lo[2] + hi[2]) / 2));
+    return (stage.figurePx?.() || PLAIN) / r;
+  }
+  /** So many px a side the picture has that is painted next. */
+  const sizeNow = () => Math.min(FINEST, Math.round((side || PLAIN) * density()));
+  /**
+   * How many cells a side the closed figure asks of the ink on the fluid's piece (plan-surface.js, coatInk), with the scissors on too; 0: as many as the Pattern has are to do. The piece is the one that the fluid has now, and under a
+   * slider that of a moment ago. (One that "Time + Color" is on has copies that differ, and its ink stays as the Pattern has it)
+   */
+  let asks = null;
+  function inkAsked() {
+    const mesh = flowsAlike() && isShut() ? shape.mesh.at(1) : null, piece = mesh && flowPiece(), m = page.view.m;
+    if (piece?.kind !== 'H' || piece.tc || !piece.domHalf) return 0;
+    if (asks?.mesh !== mesh || asks.piece !== piece) asks = { mesh, piece, n: inkAsks(mesh, mul(picToDomMatrix(m, piece).M, mul(m.st.view, shape.home)), piece, pxOf(mesh)) };
+    return coatInk(stage.card?.(), begunLate(), level(), asks.n);
+  }
   /**
    * How the stage stands for the next picture, laid anew where that has changed (true: the picture is to be drawn again).
    *   repeat         a flat surface that wears a picture of the pattern's repeat, which goes on without end (a strip and a rosette have none: the Pattern as it stands, ownPlane)
+   *   spot           a flow that runs is read off one picture of the disc that stands where the closed figure has the most pixels of it (seekSpot)
    *   own            the page's own figure has a picture of its own (ownCell)
    *   tile           and so has a figure that opens, from the press on: a picture of the one tile, which its copies are read off too, where they are alike. The figure that opens
    *                  stands there from then on, shut as yet. (Until Thu 24 Dec 2026 the page's own read the picture it had closed, at the places it has open)
@@ -548,6 +597,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     // (on the globe the tile's own picture does to the end: the Pattern's would have but the half of it that is to be seen)
     if (open && shape.kappa >= 0 && journey.tile > MOST_OUT) return 'pattern';
     if (open) return open.alike() || journey.t > 0 ? 'tile' : shape.kappa ? 'round' : journey.tile > 0 ? 'pattern' : 'tile';
+    if (free && spot && !papered) return 'spot';
     if (free && isPainted(shape.id)) return 'own';
     if (!isDiscShape(shape?.id)) return shape?.id === PAINTED.S ? 'ball' : 'repeat';
     return paneDraws() ? 'whole' : page.layout.decomposing ? 'pane' : rule ? 'unread' : 'close';
@@ -588,6 +638,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   const laidOut = (way) => { const next = layOut(way); return next && Object.assign(next, { pen: penOf(way, journey?.tile), strands: inStrands() }); };
   function layOut(way) {
     const model = page.view.m, { kind } = page.print;
+    if (way === 'spot') return { way, opens: false, near: spot.near, from: spot.from, mark: spot.lens, chart: 'disc', zoom: spot.lens, cell: { disc: true, reach: 0, lens: spot.lens } };
     if (way === 'own' || way === 'tile') {
       const s = way === 'own' ? shape : opening(), c = ownCell(s, kind, disc);
       return { way, opens: way === 'tile', from: s.from, mark: `${c.reach}|${c.lens}`, chart: c.ball ? 'projdisc' : c.plane ? 'plane' : c.reach ? 'equi' : 'disc', zoom: c.lens || 1, cell: c };
@@ -667,7 +718,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     // (the picture is laid for the stage as large as it is: until Thu 24 Dec 2026 it was measured after, and the lines were of another width till the first press of Unfold laid it anew)
     fill(true);
     if (cell && painted) {
-      if (isDiscShape(id) && (!isPainted(id) || (shape.figure && !own)) && !rule && !needsNone()) standNear();
+      placeAnew();
       if (lay(true)) { worn = laid; cell = laid.cell; }
       // (the strip of ∗∗ is read by its cell, and under a hand that is another by now: with another print the picture lay half a repeat beside its tile until the hand moved again)
       if (cell.seen && shape && !cell.disc) shape = printedNow(model, cell, hand);
@@ -802,8 +853,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (fluidCell()) { worn = laid; cell = laid.cell; updateRoll(); }
     onCellChange?.();
   }
-  /** Have the scissors come on, or gone, since the stage was laid? */
-  const swapped = () => isPainted(shape?.id) && !rule && !!(laid?.from || laid?.opens) !== owns();
+  /** Have the scissors come on, or gone, since the stage was laid? Or has a flow another place to be read at by now, which goes by them, and by whether an assignment gives the copies colours of their own (wantsSpot)? */
+  const swapped = () => !rule && ((isPainted(shape?.id) && !!(laid?.from || laid?.opens) !== owns()) || (!!shape && spotOf !== wantsSpot()));
   /** Is the plane's repeat another one by now? */
   function stale() {
     if (laid?.way !== 'repeat') return false;
@@ -1062,8 +1113,10 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (swapped() || stale()) {
       // (with the picture that it wears, until there is one of the repeat as that lies now: told of the new repeat first, a shape beside the scissors had its print torn for as long as a hand slid the small pane. What it works out for itself
       // reads no picture, and is on it at once. And another print, or another Length, is painted for it there and then, where the small pane still goes on from a flick: until Tue 29 Dec 2026 the old one lay torn on it till that stood still)
-      const isOther = !!laid && besidePane(laid) && (!tile || lookOf(laid) !== look);
+      const isOther = !!laid && besidePane(laid) && (!tile || lookOf(laid) !== look), { way } = laid ?? {};
       reset(page.print.torusMode, zoom, swapped() || !(scrolls || isOther));
+      // (one that has a name is the same mesh with the scissors on)
+      leaps = !isPainted(shape?.id) && (way === 'pane') !== (laid?.way === 'pane');
       onCellChange?.();
       if (!isOther || !laid || isAwaited()) return;
     }
@@ -1114,7 +1167,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const wear = () => {
       const turned = recolours(worn, as);
       // (one picture gives way to another: a copy may have other colours, and the tile that opens is cut elsewhere than the closed figure's sheet)
-      if (isShut()) { if ((waits || worn?.opens !== as.opens || (plainly && nowMs() < changing)) && !scrolls) stage.keepLast?.(); } else if (handsOver(worn, as)) stage.keepLast?.(false, HANDS_OVER);
+      if (isShut()) { if (((waits && !leaps) || worn?.opens !== as.opens || (worn?.way === 'spot') !== (as.way === 'spot') || (plainly && nowMs() < changing)) && !scrolls) stage.keepLast?.(); } else if (handsOver(worn, as)) stage.keepLast?.(false, HANDS_OVER);
       // (what the one before has is mixed in place by place: not into a picture of other places, as the first copies come under a quick thumb, nor into another print. And where the thumb leaps from the shape in among the copies the next one is
       // there at once: the stage has no last picture of what is open by then, and would lay the shape's colours over it, torn)
       if (turned) stage.recolour?.(RECOLOURS.ms); else if (lookOf(as) !== look || !samePlaces(worn, as)) stage.recolour?.(0);
@@ -1170,6 +1223,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   }
   return {
     reset, paint, unfold, changes, chart, through, painterCame, warms,
+    inkAsked,
     /** How wide the painters' px is in the picture that is drawn next (penOf). */
     px: () => (cell && !rule && page.print.torusMode === 'paint' && laid?.pen) || null,
     /** And is a weave there strand by strand, each in one colour? */
@@ -1215,12 +1269,15 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
      */
     worn() {
       if (!isPainted(shape?.id) || !page.print.torusMode || plain()) return null;
-      if (needsNone()) { papered = true; onCellChange?.(); }
-      if (!(rule || tile)) return null;
+      // (the sheet of paper lies in one place of the pattern, and a picture that is read off several copies may not have all of that: it is given one of its own)
+      if (needsNone() || worn?.way === 'spot') { papered = true; onCellChange?.(); }
+      if (!(rule || tile) || worn?.way === 'spot') return null;
       const s = shape.mesh.at(1).tile ? inPicture(shape) : asFound();
       if (!s?.mesh.at(1).tile) return null;
       return { shape: s, rule, cell, picture: rule ? null : tile, key: `${s.id}|${sheetKeyOf(page.view.m)}|${page.view.m.st._cutsVer || 0}|${rule ? rule.key : 'picture ' + drawnAt}` };
     },
+    /** Unfold is shut: no paper wants a picture any more. */
+    paperGone() { if (!papered) return; papered = false; layAnew(); },
     /** The print is worn as a rule, or the figure works it out for itself: the Pattern need not be drawn for it (but to warm its painter). */
     get ruled() { return page.print.torusMode === 'paint' && (rule ? !(due && still()) : needsNone()); },
   };

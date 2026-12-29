@@ -108,6 +108,7 @@
     "src/clocks-view.js": "scrolls",
     "src/clocks-walk.js": "scrolls",
     "src/clocks.js": "scrolls",
+    "src/coat-place.js": "sphere3d",
     "src/collars-h.js": "ripples",
     "src/color-sym.js": "model",
     "src/commas.js": "ripples",
