@@ -3,7 +3,7 @@
 // a point first goes home by whole repeats of the pattern, and what is small is read from a swatch. That is a
 // picture of the plane, one repeat of it, kept as light and in all sizes. So what is small has the mean light
 // of what is there, and around the farthest point all is even.
-import { times } from '../math.js';
+import { flip, mul, placeOf, spaces, times } from '../math.js';
 
 // The lens and the size of a swatch, which has two dozen texels or more to the inradius of a cell. Many inks
 // and clocks make a repeat long, so no side has more than 1024. Sides that halve to the end keep the mean.
@@ -13,18 +13,28 @@ export function layout(repeat, inradius) {
   return { width, height, size: times(fine, repeat), lens: [0, height, fine] };
 }
 
+// Where a swatch lies, as the cell of the view has it. The view goes `home` over a wall, and the swatch stays where it
+// was on the pattern, or all that is small would leap there. Whole repeats bring it back to the cell.
+const { E } = spaces;
+export function lay(ground, repeat, { copy }, home) {
+  const stays = mul(home, ground);
+  const here = E.hand(stays) === copy[3] ? stays : flip(1, copy[3]); // for that is another view
+  const far = placeOf(E.inverse(here));
+  return mul(here, E.lift([...repeat.map((d, i) => d * Math.round(far[i] / d)), 1]));
+}
+
 export const swatchGLSL = `
   uniform sampler2D swatch;
   uniform vec2 repeat; // how much of the plane it shows
-  // Where a frame stands on the swatch. Bring the frame home by whole repeats.
-  vec2 comeHome(inout vec4 frame) {
+  uniform mat3 onto;   // from the model to the swatch
+  // Bring a frame home by whole repeats.
+  void comeHome(inout vec4 frame) {
     vec2 p = (base*placeOf(frame)).xy;
     frame.zw -= .5*times(bar(frame.xy),repeat*floor(p/repeat+.5));
-    return p*vec2(1.,tile.w)/repeat;
   }
-  // Go over to the swatch while a pixel gets from one to two of its texels large.
-  vec3 paintSmall(Sample s, vec2 at) {
-    vec2 texels = vec2(textureSize(swatch,0))/repeat;
+  // Paint a point q of the model. Go over to the swatch while a pixel gets from one to two of its texels large.
+  vec3 paintSmall(Sample s, vec3 q) {
+    vec2 texels = vec2(textureSize(swatch,0))/repeat, at = (onto*q).xy/repeat;
     float level = log2(s.pixel*inradius*sqrt(texels.x*texels.y));
     vec3 color = level < 1. ? paint(s) : vec3(0.);
     if (level <= 0.) return color;

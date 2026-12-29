@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import { catalog } from '../catalog.js';
 import { charts } from '../charts.js';
 import { compute } from '../compute.js';
-import { times, total } from '../math.js';
+import { I3, minus, mul, placeOf, spaces, times, total } from '../math.js';
 import { prints } from '../prints.js';
 import { renderer } from '../render.js';
-import { layout } from '../render/swatch.js';
+import { lay, layout } from '../render/swatch.js';
 import { update } from '../viewer/state.js';
-import { close, load, sampleFor } from './kit.js';
+import { close, load, sampleFor, stand } from './kit.js';
 import { picture, screen } from './webgl.js';
 
 test('every shader has a value for each uniform that it reads, and none that is too long', () => {
@@ -93,6 +93,42 @@ test('where copies get as small as you like a picture has a swatch, which keeps 
     const fine = [width, height].every((n, i) => n === 1024 || n * inradius >= 24 * repeat[i]);
     assert.ok(fine && Math.max(width, height) <= 1024, `${width} ${height}`);
     close(times(1 / lens[2], size), repeat);
+  }
+});
+
+test('a swatch lies still on the pattern while the view goes home over walls', () => {
+  const { E } = spaces;
+  for (const [sig, tc] of [
+    ['632', ''],
+    ['*632', ''],
+    ['*442', ''],
+    ['3*3', 'c2.1.0_t2.1.0'],
+    ['o', 'c5.3.1_t3.0.1'],
+  ]) {
+    const state = load(`#k=${sig}&tc=${tc}&chart=proj&play=1`);
+    const { eye, step } = stand(state);
+    const { repeat } = state.chart.swatch;
+    let [ground, last, crossed] = [I3, null, 0];
+    for (let i = 0; i < 400; i++) {
+      eye.transform((t) => E.slide(0.05 * t, i / 60), 'drag');
+      const { pose, home } = step();
+      ground = lay(ground, repeat, pose, home);
+      assert.equal(E.hand(ground), pose.copy[3], sig);
+      const place = placeOf(E.inverse(ground));
+      assert.ok(
+        repeat.every((d, k) => Math.abs(place[k]) <= 0.51 * d),
+        `${sig} has it at ${place}`,
+      );
+      // From one picture to the next the model goes a short way over the swatch, but for whole repeats.
+      const onto = mul(E.inverse(ground), pose.matrix);
+      const gone = last ? minus(placeOf(onto), placeOf(last)) : [0, 0];
+      const far = Math.hypot(...repeat.map((d, k) => gone[k] - d * Math.round(gone[k] / d)));
+      const turned = last ? Math.hypot(...[0, 1, 3, 4].map((k) => onto[k] - last[k])) : 0;
+      assert.ok(far < 0.2 && turned < 0.1, `${sig} leaps by ${far} and turns by ${turned}`);
+      last = onto;
+      if (home !== I3) crossed++;
+    }
+    assert.ok(crossed > 5, `${sig} crosses ${crossed} walls`);
   }
 });
 

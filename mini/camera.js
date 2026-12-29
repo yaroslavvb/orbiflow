@@ -221,11 +221,12 @@ export function camera(canvas, state, changed) {
     const { at, end, action } = move;
     const step = action ? travel(G, view(at(0)), view(at(1)), chart, size) : 0;
     blur.record({ at, pixels: step });
+    let home = I3;
     if (action) {
       const { matrix, copy } = end;
       const crossed = copy !== pose.copy;
       if (crossed) {
-        const home = mul(matrix, G.inverse(at(1).matrix));
+        home = mul(matrix, G.inverse(at(1).matrix));
         blur.follow((p) => ({ ...p, matrix: mul(home, p.matrix), copy }));
       }
       if (action !== 'play' && !chart.ball) carried = true;
@@ -257,6 +258,7 @@ export function camera(canvas, state, changed) {
     const near = G.dist(chart.toModel([x, y]), chart.toModel([x + 1e-3, y]));
     return {
       pose: shown,
+      home,
       step,
       smear: (close) => passes(close).map(pass),
       blur: pixels,

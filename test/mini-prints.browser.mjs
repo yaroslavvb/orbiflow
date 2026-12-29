@@ -224,6 +224,85 @@ await probe(async (open) => {
       assert.ok(off(here, there) < most, `${where} has the light ${here}, and ${there} farther out`);
     }
 
+  // What is small there is the pattern itself, each copy in its own inks and at its time. After Play has gone over some
+  // walls, the light around a place is the same from afar and from six times as near, where each copy is painted. (The
+  // white rim of a clock is a pixel wide, and lighter in small ones.)
+  function zoomIn([x, y]) {
+    for (let i = 0; i < 4; i++) {
+      const hand = { clientX: x, clientY: y, ctrlKey: true, deltaY: -25 * Math.log(6) };
+      const event = new WheelEvent('wheel', hand);
+      Object.defineProperty(event, 'timeStamp', { value: performance.now() });
+      document.querySelector('canvas').dispatchEvent(event);
+      draw(30);
+    }
+    return mini.frame().view.zoom;
+  }
+  const alike = (a, b) => {
+    const [p, q] = [a, b].map((list) => list.map((v) => v - total(list) / list.length));
+    const sum = (u, v) => total(u.map((x, i) => x * v[i]));
+    return sum(p, q) / Math.sqrt(sum(p, p) * sum(q, q));
+  };
+  for (const [sig, print, tc] of [
+    ['632', 'clocks', 'c3.2.1_t6.2.4'],
+    ['o', 'clocks', 'c5.3.1_t3.0.1'],
+    ['3*3', 'clocks', 'c2.1.0_t2.1.0'],
+    ['*442', 'clocks', 'c2.1.1.0_t2.0.r1.1'],
+    ['22x', 'pebbles', ''],
+  ]) {
+    const patch = { sig, tc, print, chart: 'riemann', ball: half, paused: false, playing: true, rate: 4 };
+    const { center, radius } = await page.evaluate(turn, [patch, 200]);
+    await page.evaluate(() => mini.change({ playing: false, paused: true }));
+    const place = from(center, 0.45 * radius, 1);
+    // Squares of three pixels, and of six times as many from near by.
+    async function squares(fine) {
+      const at = (i, u) => (3 * ((i % 24) - 12) + ((u % 6) + 0.5) / 2) * fine;
+      const spots = range(576 * 36).map((n) => {
+        const [i, u] = [Math.floor(n / 36), n % 36];
+        return [place[0] + at(i, u), place[1] + at(Math.floor(i / 24), Math.floor(u / 6))];
+      });
+      const colors = (await page.evaluate(read, spots)).map(lightOf);
+      return range(576).flatMap((i) => mean(colors.slice(36 * i, 36 * i + 36)));
+    }
+    const afar = await squares(1);
+    assert.ok(Math.abs((await page.evaluate(zoomIn, place)) - 6) < 0.01, 'six times as near');
+    const close = await squares(6);
+    const share = total(afar) / total(close);
+    const said = `small ${print} of ${sig} ${tc} are alike to ${alike(afar, close)}, with ${share} of the light`;
+    assert.ok(alike(afar, close) > 0.9 && Math.abs(share - 1) < 0.25, said);
+    if (process.env.TELL) console.log(said);
+  }
+  // Nor does it leap there when Play goes over a wall. How much each picture differs from the one before, around the
+  // farthest point, until two of them have gone over one.
+  function changes(patch) {
+    const { center, radius } = (mini.change(patch), draw(60).pose);
+    const gl = document.querySelector('canvas').getContext('webgl2');
+    const fine = gl.drawingBufferWidth / innerWidth;
+    const side = Math.round(0.6 * radius * fine);
+    const [x, y] = [center[0] * fine - side / 2, gl.drawingBufferHeight - center[1] * fine - side / 2];
+    const [steps, walls] = [[], []];
+    let last;
+    while (walls.length < 2 && steps.length < 1200) {
+      const { home } = draw();
+      const rgba = new Uint8Array(4 * side * side);
+      gl.readPixels(x, y, side, side, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+      const change = last?.reduce((sum, v, i) => sum + Math.abs(v - rgba[i]), 0) / rgba.length;
+      last = rgba;
+      if (change >= 0) (home.join() === '1,0,0,0,1,0,0,0,1' ? steps : walls).push(change);
+    }
+    return { usual: Math.max(...steps), walls };
+  }
+  for (const [sig, print, tc] of [
+    ['632', 'pebbles', ''],
+    ['*632', 'quotient', ''],
+    ['o', 'clocks', 'c5.3.1_t3.0.1'],
+  ]) {
+    const patch = { sig, tc, print, chart: 'riemann', ball: half, paused: true, playing: true, rate: 1 };
+    const { usual, walls } = await page.evaluate(changes, patch);
+    const said = `small ${print} of ${sig} change by ${walls} at walls, and by ${usual} at most elsewhere`;
+    assert.ok(walls.length === 2 && Math.max(...walls) < 1.3 * usual, said);
+    if (process.env.TELL) console.log(said);
+  }
+
   // The mark of a point is light with a dark line around it over every print, on a phone too.
   const lightness = (color) => {
     const [r, g, b] = lightOf(color);

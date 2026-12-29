@@ -8,7 +8,7 @@ import { gpu } from './render/gpu.js';
 import marks from './render/marks.js';
 import smearGLSL from './render/smear.js';
 import { stopwatch } from './render/stopwatch.js';
-import { layout, swatchGLSL } from './render/swatch.js';
+import { lay, layout, swatchGLSL } from './render/swatch.js';
 
 // From 3000 pixels a second on, on a dense screen, the passes before the last one draw half as
 // many pixels, or a flick would take longer than there is time. The blur is then far longer than
@@ -65,7 +65,7 @@ const pictureGLSL = ({ swatch }) => `
     float rim = chartEdge(z)*lens.z;
     if (rim < 0.) { result = vec4(0.,0.,0.,1.); return; }
     vec4 frame = after(camera,tile.w,stand(q)), copy = tile;
-    ${swatch ? 'vec2 at = comeHome(frame);' : ''}
+    ${swatch ? 'comeHome(frame);' : ''}
     Sample s;
     fold(frame,copy);
     mat3 there = base*matrixOf(frame,copy.w);
@@ -77,7 +77,7 @@ const pictureGLSL = ({ swatch }) => `
     s.uv = toPage(project(s.p));
     s.shift = copy.x; s.clock = copy.yz; s.hand = copy.w;
     s.phase = fract(s.clock.x + s.clock.y*time/PERIOD);
-    vec3 color = mark(s,${swatch ? 'paintSmall(s,at)' : 'paint(s)'});
+    vec3 color = mark(s,${swatch ? 'paintSmall(s,q)' : 'paint(s)'});
     color = min(1.,rim*dpr)*mix(border,color,smoothstep(.25,1.45,rim));
     result = vec4(more == 1 ? lightOf(color) : color,1.);
   }`;
@@ -126,6 +126,7 @@ export function renderer(canvas, run, rebuilt) {
         memory: restart ? owner : current.memory, // which has the fields of the simulation
         before: [], // the last pictures of this view, of which more is known later
         fineness: 1, // that it has come to
+        ground: I3, // where the swatch lies
       };
       // A shader that fails leaves the last view alone.
       owner.build();
@@ -176,7 +177,7 @@ export function renderer(canvas, run, rebuilt) {
     const sheets = passes.map((_, i) => offscreen(fine)[i % 2]); // what each of them reads
     // Both programs are offered all of this, and take by name what they read.
     const values = { ...uniforms, ...picture.uniforms, ball, tile, time };
-    const all = { ...values, ...halfway(scene, matrix), ...cutSwatch(values), size, dpr, lens };
+    const all = { ...values, ...halfway(scene, matrix), ...cutSwatch(values, picture), size, dpr, lens };
     const show = (target) => current.pass(target, { ...all, fine: target ? fine : 1, more: target ? 1 : 0 });
     const spread = (target, pass, light) =>
       current.smear(target, { ...all, ...pass, light, more: target?.buffer ? 1 : 0 });
@@ -186,15 +187,16 @@ export function renderer(canvas, run, rebuilt) {
     return true;
   }
   // The swatch of this moment, for a chart that needs one. The same shader draws it as in the flat chart.
-  function cutSwatch(values) {
+  function cutSwatch(values, { pose, home }) {
     if (!current.swatch) return;
     const { repeat, pass } = current.swatch;
-    const { width, height, ...view } = layout(repeat, current.scene.inradius);
+    const { width, height, ...lens } = layout(repeat, current.scene.inradius);
     sheet = field(width, height, { mipmaps: true, repeats: true }, sheet);
+    const ground = (current.ground = lay(current.ground, repeat, pose, home));
     const plain = { show: 0, highlight: 0, dpr: 1, fine: 1, more: 1 };
-    pass(sheet, { ...values, ...halfway(current.scene, I3), ...plain, ...view });
+    pass(sheet, { ...values, ...halfway(current.scene, ground), ...plain, ...lens });
     mipmap(sheet);
-    return { swatch: sheet, repeat };
+    return { swatch: sheet, repeat, onto: mul(current.scene.G.inverse(ground), pose.matrix) };
   }
   // A card builds a pass for each kind of target when it first draws there, which can take
   // a tenth of a second. Do that with the first picture and not under the first touch. One
