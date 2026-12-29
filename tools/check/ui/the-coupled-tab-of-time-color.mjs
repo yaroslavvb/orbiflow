@@ -55,6 +55,22 @@ section('his note of Mon 28 Dec 2026, 18:27 ("I want to have the third tab … a
   const shut = await say();
   ok(!shut.open && shut.focus === 'print-tc', 'Escape shuts the card, and the keyboard is on its key', shut.focus);
   await ctx.close();
+  // ---- and by a finger, on his phone and his iPad
+  for (const device of pickDevices('pixel-10,ipad-chrome')) {
+    const { ctx: ctx2, page: T } = await openBare(contextOf(device), 'k=*642&print=clocks&tc=c2.0.0.1_t2.0.0.1');
+    await rest(T);
+    const seen = [], now = () => T.evaluate(() => { const { text, card } = window.orbiflow.tc(); return [text, card.note, card.hover]; });
+    /** A finger on the middle of a key, whether that is gray or not. */
+    const tap = async (sel) => {
+      const at = await T.evaluate((sel) => { const b = document.querySelector(sel); b.scrollIntoView({ block: 'nearest' }); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sel);
+      await T.touchscreen.tap(at.x, at.y); await waitFrames(T, 4); seen.push(await now());
+    };
+    await tap('#print-tc'); await tap('#tc-tab-coupled');
+    for (const [act, val, gen] of [['step', 1], ['pair', 1, 0], ['step', 0], ['pair', 1, 0], ['none']]) await tap(`#tc-pop [data-act="${act}"]${val === undefined ? '' : `[data-val="${val}"]`}${gen === undefined ? '' : `[data-gen="${gen}"]`}`);
+    ok(JSON.stringify(seen.slice(2)) === JSON.stringify([['g0.1_c2.0.0.1_t2.0.0.1', '', -1], ['g0.1_c2.0.0.1_t2.0.0.1', 'The same as 0 under Advance.', 0], ['c2.0.0.1_t2.0.0.1', '', -1], ['c2.1.0.1_t2.1.0.1', '', 0], ['', '', -1]]),
+      `${device.name}, by a finger, on the view that the page opens in: Advance, a pair that it does already, Advance at 0 again and what was on is there, a pair, and Clear; and the generator whose chip was tapped is lit for a moment, as in the other tabs`, JSON.stringify(seen));
+    await ctx2.close();
+  }
   ok(errors.length === err0, 'no page error on the way', errors.slice(err0, err0 + 3).join(' | '));
 }, 20);
 

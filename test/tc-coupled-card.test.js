@@ -362,7 +362,8 @@ test('n-1228-182757: the key in the bar names the step, and is gray on no surfac
     ['g0.1_c2_t3.1.1.1', '2 colors · ½ period +1 · period ÷ 3', 'period ÷ 3'], ['g0.1_c2.1.0.0_t2.0.0.r1', '2 colors · ½ period +1 · period ÷ 2 · time reversal', '2 colors · period ÷ 2 · time reversal'], ['c2.0.0.1', '2 colors', '2 colors'],
   ]) assert.deepEqual([tcSummary(at(text)), tcSummary(at(text), true, false), tcSummary(at(text), false)], [says, waits, waits.replace(/ ?·? ?(period|time).*$/, '')], text);
   let own = 0, all = 0;
-  for (const sig of precoded()) {
+  // (∗238c, which has colors of its own, is in no list any more: a link opens it)
+  for (const sig of new Set([...precoded(), '*238c'])) {
     const m = makeModel(sig), base = m.kind === 'B' ? null : baseFluidDomain(m);
     if (!base) continue;
     all++;
