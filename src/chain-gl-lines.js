@@ -499,6 +499,7 @@ export function drawLinesLayer(ctx, frame) {
       const a = arrowInsts[i];
       writeConeInst(ctx.coneBuf, i, a.x, a.y, a.r, 0, faded(a.col, laid), ZERO4, -1, a.ang);
     }
-    drawConeInsts(ctx, frame, arrowInsts.length, isEuclidRing ? 0.0 : 1.0, frame.fluidMarks && isEuclid);
+    // (on the flat plane as on the plane that it is: over a print it was told there as a disc a unit of the plane wide till Mon 28 Dec 2026, and of all its arrows the card had the few in the middle, those on the disc's edge cut off)
+    drawConeInsts(ctx, frame, arrowInsts.length, isEuclidRing ? 0.0 : 1.0);
   }
 }
