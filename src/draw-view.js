@@ -344,7 +344,7 @@ export function createDrawView(deps) {
     shownKey = '';
   }
   /** A radial view may end at its rim where the plane goes on: what is painted on g from here on is cut there (by the chip: draw-chip.js, pastRim). */
-  const cutAtRim = (g, { C }) => { if (C.both) { g.beginPath(); g.arc(C.rim.cx, C.rim.cy, C.rim.Rpx, 0, 2 * Math.PI); g.clip(); } };
+  const cutAtRim = (g, { C }) => { if (C.both && !C.rim.way) { g.beginPath(); g.arc(C.rim.cx, C.rim.cy, C.rim.Rpx, 0, 2 * Math.PI); g.clip(); } };
   /** How long the frame before this one lasted (seconds), for what moves by itself: a sixtieth where it is not known. */
   function frameSpan(t) {
     const d = prevT === null ? 1 / 60 : t - prevT;

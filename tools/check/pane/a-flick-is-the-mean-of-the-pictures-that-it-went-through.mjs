@@ -34,8 +34,8 @@ function oneFlick() {
   };
   const wheel = (dx, dy) => { const r = document.getElementById('c2').getBoundingClientRect(), v = O.paintView(), at = { clientX: r.left + Math.min(r.width - 4, v.cx), clientY: r.top + Math.min(r.height - 4, Math.max(4, v.chart === 'uhp' ? v.geom.y0 - v.geom.S : v.cy)) }; document.elementFromPoint(at.clientX, at.clientY).dispatchEvent(Object.defineProperty(new WheelEvent('wheel', { bubbles: true, cancelable: true, composed: true, ...at, deltaX: dx, deltaY: dy, deltaMode: 0 }), 'timeStamp', { value: performance.now() })); };
   /** Five even turns of the wheel. What the page says of its last picture's exposure, and its whole motion at the last three. */
-  F.go = async (px) => {
-    const dx = -px * Math.cos(Math.PI / 6), dy = px * Math.sin(Math.PI / 6), gone = [];
+  F.go = async (px, aslant = Math.PI / 6) => {
+    const dx = -px * Math.cos(aslant), dy = px * Math.sin(aslant), gone = [];
     O.motion.set({ shutter: 2 }); await S.frames(4);
     for (let i = 0; i < 4; i++) await S.frame(() => wheel(-dx, -dy));
     await S.frames(50);
@@ -50,7 +50,7 @@ function oneFlick() {
     O.motion.set({ shutter: 0 });
     const mean = new Float64Array(shown.o.length), at = async (G) => { put(G); await S.frame(() => wheel(1e-3, 0)); return read(); };
     for (let i = 0; i < share.length; i++) { const { o } = await at(poses[i]); for (let q = 0; q < o.length; q++) mean[q] += share[i] * o[q]; }
-    const sharp = await at([1, 0, 0, 0, 1, 0, 0, 0, 1]), v = O.paintView(), round = v.chart !== 'uhp' && v.chart !== 'band';
+    const sharp = await at([1, 0, 0, 0, 1, 0, 0, 0, 1]), v = O.paintView(), round = !['uhp', 'band', 'geodesic'].includes(v.chart);
     O.motion.set({ shutter: 2 }); await S.frames(20);
     const off = (P) => {
       let n = 0, over = 0, most = 0, l = 0, l0 = 0;
@@ -76,15 +76,17 @@ section('a flick is the mean of the sharp pictures that it went through from edg
     ['laptop', 64, [['k=3333&chart=disc&print=quotient', 650], ['k=3333&chart=uhp&print=quotient', 350], ['k=3333&chart=log&print=weave', 350],
       // (a cusp is a wall there: this hand's last step is less than half of the one before it)
       ['k=iii&chart=disc&print=pebbles', 650]]],
-    ['ipad-chrome', 160, [['k=iii&chart=disc&print=quotient', 350], ['k=3333&chart=uhp&print=pebbles', 350], ['k=3333&chart=band&print=scrolls', 350]]],
+    ['ipad-chrome', 160, [['k=iii&chart=disc&print=quotient', 350], ['k=3333&chart=uhp&print=pebbles', 350], ['k=3333&chart=band&print=scrolls', 350],
+      // (the geodesic strip: along its line, for up and down its ends the picture goes in its pane)
+      ['k=ff&chart=geodesic&print=quotient', 350, 0], ['k=22f&chart=geodesic&print=pebbles', 350, 0], ['k=ff&chart=geodesic&print=scrolls', 350, 0]]],
   ]) {
     const { ctx, page } = await stepped(`${views[0][0]}&marks=0&dec=0&theme=dark`, device);
     for (let i = 0; i < 200 && !(await page.evaluate(async () => { await window.__step.frames(2); await window.__step.breathe(); return window.orbiflow.disc.hasChainGL(); })); i++) await new Promise((r) => setTimeout(r, 50));
     await page.evaluate(oneFlick);
-    for (const [hash, px] of views) {
+    for (const [hash, px, aslant] of views) {
       const is = await standAt(page, `${hash}&marks=0&dec=0&theme=dark`);
       await page.evaluate(async () => { const S = window.__step, O = window.orbiflow; if (O.state().print === 'scrolls') O.clocks(1.5); await S.frames(30); await S.breathe(); await S.made(); });
-      const { steps, active, gone } = await page.evaluate((v) => window.__flick.go(v), px), stood = wayBack(gone);
+      const { steps, active, gone } = await page.evaluate((v) => window.__flick.go(...v), aslant === undefined ? [px] : [px, aslant]), stood = wayBack(gone);
       const r = await page.evaluate((a) => window.__flick.beside(...a), [Array.from({ length: N }, (_, i) => stood(((i + 0.5) / N) * steps)), Array.from(exposureWeights(N, steps - 1))]);
       const line = `${is}, ${device}, ${px} px a picture: ${n1(r.shown.over)} of 1000 squares, ${n1(r.shown.most)} % the farthest, light ${n1(r.shown.light)} % (sharp ${n1(r.sharp.over)}, ${n1(r.sharp.most)} %)`;
       seen.push(line);

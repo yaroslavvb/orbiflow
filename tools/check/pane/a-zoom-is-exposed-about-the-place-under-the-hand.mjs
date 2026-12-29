@@ -16,9 +16,16 @@ function oneZoom() {
     for (let y = 0; y < h * k; y++) for (let x = 0, i = 3 * y * G.w; x < w * k; x++) { const q = 3 * (((y / k) | 0) * w + ((x / k) | 0)); for (let c = 0; c < 3; c++, i++) o[q + c] += G.o[i] / (k * k); }
     return { w, h, o };
   };
-  const pose = () => ({ z: O.state().zoom, V: st().view.slice(), pan: st().peircePan ? st().peircePan.slice() : null, off: D.viewOffset(), cx: D.cx(), cy: D.cy() });
+  const pose = () => ({ z: O.state().zoom, V: st().view.slice(), M: O.state().kind === 'H' ? O.model().geo.M.map((m) => m.slice()) : null, pan: st().peircePan ? st().peircePan.slice() : null, off: D.viewOffset(), cx: D.cx(), cy: D.cy() });
+  const mul = (A, B) => A.map((_, n) => { const i = 3 * ((n / 3) | 0), j = n % 3; return A[i] * B[j] + A[i + 1] * B[3 + j] + A[i + 2] * B[6 + j]; }), back = (a) => [a[0], a[3], -a[6], a[1], a[4], -a[7], -a[2], -a[5], a[8]];
+  /** The plane where it stood as its view was V, for what goes by the pattern's own camera too: the prints with a canvas of their own (as in a-flick-is-the-mean-of-the-pictures-that-it-went-through.mjs). `b`: the pose that it stands in. */
+  const carry = (V, b) => {
+    const g = O.model().geo, G = mul(V, back(b.V)); st().view = V; g.M = b.M.map((m) => mul(G, m)); g._originRel = null;
+    if (g.cam) { g.cam = [1, 0, 0, 0, 1, 0, 0, 0, 1]; g.camPrev = null; g.camEpoch = (g.camEpoch || 0) + 2; g._expectedView = V.slice(); g._expectedRoot = st().root; }
+  };
   window.__zoomed = async (dx, dy, px) => {
-    const flat = O.state().kind === 'E' && O.state().chart === 'plane', r = document.getElementById('c2').getBoundingClientRect(), base = D.RpxBase(), X = D.cx() + dx, Y = D.cy() + dy, at = { clientX: r.left + X, clientY: r.top + Y };
+    // (in the geodesic strip a place goes along the line as one of the plane does, and off it as one of a round chart: shift and zoom are both of the screen)
+    const flat = (O.state().kind === 'E' && O.state().chart === 'plane') || O.state().chart === 'geodesic', r = document.getElementById('c2').getBoundingClientRect(), base = D.RpxBase(), X = D.cx() + dx, Y = D.cy() + dy, at = { clientX: r.left + X, clientY: r.top + Y };
     const wheel = (by) => S.frame(() => document.elementFromPoint(at.clientX, at.clientY).dispatchEvent(Object.defineProperty(new WheelEvent('wheel', { bubbles: true, cancelable: true, composed: true, ...at, deltaX: 0, deltaY: by, deltaMode: 0, ctrlKey: true }), 'timeStamp', { value: performance.now() })));
     O.motion.set({ shutter: 2 }); await S.frames(4); await wheel(Math.sign(px) * 0.06); const a = pose(); await wheel(px);
     const b = pose(), shown = read(), N = 16, mean = new Float64Array(shown.o.length); let sharp = null;
@@ -27,7 +34,7 @@ function oneZoom() {
     const f = b.z / a.z, part = (v, w) => (f === 1 ? v : v + (w - v) / (1 - 1 / f)), mx = part(b.cx, a.cx), my = part(b.cy, a.cy), home = [b.cx - b.off[0] * base, b.cy - b.off[1] * base];
     for (let i = 0; i <= N; i++) {
       const s = i === N ? 0 : (i + 0.5) / N, z = b.z * f ** -s, u = flat ? (1 / z - 1 / b.z) / (1 / a.z - 1 / b.z) : s, g = z / b.z;
-      O.setZoom(z, true); st().view.forEach((v, k, V) => { V[k] = b.V[k] + (a.V[k] - b.V[k]) * u; }); if (b.pan) st().peircePan = b.pan.map((v, k) => v + (a.pan[k] - v) * u);
+      const V = b.V.map((v, k) => v + (a.V[k] - v) * u); O.setZoom(z, true); if (O.state().chart === 'geodesic') carry(V, b); else st().view.forEach((v, k, W) => { W[k] = V[k]; }); if (b.pan) st().peircePan = b.pan.map((v, k) => v + (a.pan[k] - v) * u);
       D.setViewOffset((mx + (b.cx - mx) * g - home[0]) / base, (my + (b.cy - my) * g - home[1]) / base);
       await S.frames(2); const G = read(); if (i === N) sharp = G; else for (let q = 0; q < mean.length; q++) mean[q] += G.o[q] / N;
     }
@@ -42,7 +49,7 @@ function oneZoom() {
 }
 
 section('a zoom is exposed about the place under the hand, by every painter and on every chart: the picture of the step is the mean of the sharp ones that it went through ("Zoom should also have motion blur")', async () => {
-  const err0 = errors.length, seen = [], away = [], still = [], n1 = (v) => v.toFixed(1), HYP = 'k=3333', FLAT = 'k=632', BALL = 'k=*532', RING = 'k=22i&chart=ring';
+  const err0 = errors.length, seen = [], away = [], still = [], n1 = (v) => v.toFixed(1), HYP = 'k=3333', FLAT = 'k=632', BALL = 'k=*532', RING = 'k=22i&chart=ring', TUBE = 'k=ff&chart=geodesic';
   const { ctx, page } = await stepped(`${HYP}&print=quotient&marks=0&dec=0&theme=dark`, 'ipad-chrome');
   for (let i = 0; i < 200 && !(await page.evaluate(async () => { await window.__step.frames(2); await window.__step.breathe(); return window.orbiflow.disc.hasChainGL(); })); i++) await new Promise((r) => setTimeout(r, 50));
   await page.evaluate(oneZoom);
@@ -52,6 +59,8 @@ section('a zoom is exposed about the place under the hand, by every painter and 
     [`${FLAT}&chart=riemann&print=pebbles`], [`${FLAT}&chart=riemann&print=clocks&marks=1`, 14, -230, 120], [`${FLAT}&chart=proj&print=quotient`], [`${FLAT}&chart=proj&print=jets`],
     // (none of these had a shutter for it until Sat 26 Dec 2026: a frieze's ring, where the exposure knew only its turn, and on the two round charts what is painted or drawn)
     [`${RING}&print=clocks&marks=1`], [`${RING}&print=draw`, 14, 60, -250], [`${RING}&print=weave`], [`${RING}&print=jets`], [`${FLAT}&chart=riemann&print=draw`], [`${FLAT}&chart=proj&print=draw&marks=1`, 14, -230, 120], [`${FLAT}&chart=riemann&print=kagome`],
+    // (the geodesic strip, whose own scale is the zoom's: src/strip-chart.js, Mon 28 Dec 2026)
+    [`${TUBE}&print=quotient`], [`${TUBE}&print=commas&marks=1`, 14, -230, 120], [`${TUBE}&print=clocks&marks=1`], [`${TUBE}&print=weave`, 14], [`${TUBE}&print=jets`], [`${TUBE}&print=waves`], [`${TUBE}&print=draw`, 14, -230, 120], [`k=22f&chart=geodesic&print=pebbles`],
     [`${BALL}&chart=globe&print=quotient`], [`${BALL}&chart=globe&print=clocks`, 14], [`${BALL}&chart=stereo&print=quotient`], [`${BALL}&chart=stereo&print=clocks`], [`${BALL}&chart=stereo&print=waves`, 14], [`${BALL}&chart=mercator&print=quotient`], [`${BALL}&chart=peirce&print=draw`],
   ]) {
     await standAt(page, `${/marks=/.test(hash) ? hash : `${hash}&marks=0`}&dec=0&theme=dark`);

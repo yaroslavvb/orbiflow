@@ -6,6 +6,7 @@ import { computePlayDirDeg } from './play-meters.js';
 import { angOf } from './play-path.js';
 import { goingSlide } from './play-state.js';
 import { sheetOf } from './sphere-chart.js';
+import { liesLevel } from './chart-kinds.js';
 import { turnOf, turnedWay } from './play-view.js';
 
 // The angles that are always there: eight of them, and four in the half-plane.
@@ -47,7 +48,7 @@ export function createPlayDial({ deps, state, view, weaves, goLine, lineNow }) {
       return own && own.ways ? ownStops(own.ways) : plainStops(CANONICAL_8.slice());
     }
     if (m.kind === 'H') {
-      if (chartKind === 'band') return stripStops();
+      if (liesLevel(chartKind)) return stripStops();
       return isHalfPlane(chartKind) ? plainStops(CANONICAL_4.slice()) : lineStops(hypLineDirs(m).map((d) => ({ ...d, t: turnedWay(d.t, turnOf(deps)) })), CANONICAL_8);
     }
     if (deps.isRosette(m)) return plainStops(view.onBall() ? CANONICAL_8.slice() : []);

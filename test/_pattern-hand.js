@@ -72,8 +72,8 @@ export function patternUnder(sig, { chart = null, size: [width, height] = [1200,
   }
   if (picks) parts.pick = createPagePick({ page, ask, parts, dom: { still: false } });
   if (slides) {
-    // (the band stands on its line, as the page opens it: page-load.js, openBand)
-    if (ask.onBand()) { standOnBand(m); disc.setChart('band'); }
+    // (the band stands on its line, as the page opens it, and so does the geodesic strip: page-load.js, openBand)
+    if (ask.onBand()) { standOnBand(m); disc.setChart(ask.activeChart()); }
     page.figure.L = build(ask.viewOf());
     Object.assign(parts, { layout: quiet({ both: no, shown2: () => true, shown3: no }), scene: quiet({ wv: {} }) });
     Object.assign(parts.loop, { setSlideSettleFrames: noop });

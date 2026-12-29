@@ -43,7 +43,7 @@
 // Past 16 times the same is done by the places of the camera that the picture has there (chain-gl-deep.js), by a program of its own.
 
 import { ENCODE_PREMUL_GLSL, GLSL_HEAD, LAB_APPLY_GLSL } from './gl-utils.js';
-import { RADIAL_GLSL, bindRadialUniform } from './radial-chart.js';
+import { RADIAL_GLSL, RADIAL_UNITS_GLSL, bindRadialUniform } from './radial-chart.js';
 import { exposureWeights } from './exposure.js';
 import { TAP_PITCH_PX } from './exposure-spacing.js';
 import { FLOW_MAX_TAPS } from './chain-gl-shaders.js';
@@ -134,7 +134,7 @@ void main() {
 export const KEPT_FS = keptFs(`uniform int uChart;
 uniform vec3 uRound;                                 // a round chart's middle, or the strip's, css px from the lower left corner; its rim's radius
 uniform vec2 uStraight;                              // how high the half-plane's rim lies, and how many px a unit has there and on the strip
-${LAB_APPLY_GLSL}${RADIAL_GLSL}
+${LAB_APPLY_GLSL}${RADIAL_GLSL}${RADIAL_UNITS_GLSL}
 // (a place is a point of the upper half-plane for the two straight charts, and of the unit disc for the round ones)
 bool isStraight() { return uChart == 1 || uChart == 4; }
 bool isUpright() { return uCssSize.y > uCssSize.x; }
@@ -173,9 +173,10 @@ vec2 drawnAt(vec2 p, out float size) {
     css = uRound.xy + (isUpright() ? vec2(-z.y, z.x) : z);
     size = p.y * inversesqrt(max(1e-20, s));
   } else if (uChart == 5) {
-    float far = max(1e-6, 2.0 * sqrt(s) / below), rho = asinh(far), r = radialR(rho);
-    css = uRound.xy + p * (2.0 / below * r / far * uRound.z);
-    size = r < 1.0 ? sqrt(r / far * radialDr(rho)) : 0.0;
+    vec3 q = vec3(2.0 * p, 1.0 + s) / below;
+    vec2 k = radialFromQ(q), two = radialUnits(q).xy;
+    css = uRound.xy + k * uRound.z;
+    size = dot(k, k) < 1.0 ? sqrt(two.x * two.y) : 0.0;
   } else {
     css = uRound.xy + (uChart == 2 ? 2.0 * p / (1.0 + s) : p) * uRound.z;
     size = uChart == 2 ? pow(below / (1.0 + s), 1.5) : below;

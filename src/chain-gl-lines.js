@@ -4,6 +4,7 @@
 import { markArrowOpts, mirrorInk4, transInk4, mirrorPen, dashPen, arcPen, crowdedAt, DASH_LAP, clipSegmentRect, hypLineScreenRuns, polylineArrowPlacements, generatorLineSample, hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase, hypLineArrowPlacements, euclidLineArrowPlacements } from './marks.js';
 import { projectInto, projectIdeal, funnelView, bandLineScale, radialRunEnd } from './chart.js';
 import { radialAcross } from './radial-chart.js';
+import { isStripGeom } from './strip-chart.js';
 import { projectEuclidInto, ringRadius } from './euclid-chart.js';
 import { discLine } from './arcs.js';
 import { deepRadius, deepSight, pointAlong, runIn, stretchBetween } from './hyp-deep-zoom.js';
@@ -203,7 +204,7 @@ function deepRecord(G, n, s0, s1) {
  * page-scene-reach.js, radialReach. The marks over a print with a canvas of its own have no such end, and are all there.)
  */
 export function axisSeen(G, sceneR, n) {
-  if (!(sceneR > 0)) return 1;
+  if (!(sceneR > 0) || isStripGeom(G)) return 1;
   const t = Math.max(0, Math.min(1, radialAcross(G.rk, G.ra, Math.asinh(Math.abs(n[2]))) / radialAcross(G.rk, G.ra, sceneR - 0.15) / 5 - 1));
   return t * t * (3 - 2 * t);
 }
@@ -303,6 +304,26 @@ function layHypLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
       }
     }
   };
+  /** The cuffs of the open funnels with their arrows. */
+  const layCuffs = () => {
+    if (frame.marksOff || !frame.funnels) return;
+    // (one end of a tube to both sides of its waist, as f× and f∗ have it, has one cuff there: a line in one ink, laid once as the canvas strokes it)
+    const fColors = frame.colors, laidOf = frame.lineRoom === Infinity ? new Set() : null;
+    for (let i = 0; i < frame.funnels.length; i++) {
+      const fn = frame.funnels[i];
+      funnelView(G, fn.n, G.Rpx, funnelSeen);
+      if (funnelSeen[0]) continue;
+      const fcRgb = safeHexRgb(fColors && fColors[fn.f], gRgb);
+      // (over a print with a canvas of its own the cuff itself is a line among the marks, as the resting overlay strokes it: disc-paint-2d.js, paintFunnelCuffs)
+      if (frame.fluidMarks && !laidOf?.has(fn.f)) emitHypLine(fn.n, dashPen(false, most) / 2, toColor4Over([fcRgb[0], fcRgb[1], fcRgb[2], 0.65], sharpLinear, gRgb, gCol), 0, WHOLE);
+      laidOf?.add(fn.f);
+      const fCol = toColor4Over([fcRgb[0], fcRgb[1], fcRgb[2], 0.9], sharpLinear, gRgb, gCol);
+      pushHypArrows(fn, fn.n, fn.orient || 1, fCol);
+    }
+  };
+  // (over a print with a canvas of its own they lie under the group's lines, as the overlay of a picture at rest has them: disc-paint-2d.js, paintFunnelCuffs before paintLinesAndRungs. Till Mon 28 Dec 2026 they came after: the waist of
+  // ff, which is both, was green over the Clocks and went orange as a hand moved the picture)
+  if (frame.fluidMarks) layCuffs();
   if (lines && lines.length) {
     const selList = [];
     const { sceneR } = frame, fadedTo = (k) => [transCol[0], transCol[1], transCol[2], transCol[3] * k];
@@ -324,19 +345,7 @@ function layHypLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
       emitHypLine(selList[i].n, halfWidth, selList[i].trans ? transCol : mirrorCol, 0, WHOLE);
     }
   }
-  if (!frame.marksOff && frame.funnels && frame.funnels.length) {
-    const fColors = frame.colors;
-    for (let i = 0; i < frame.funnels.length; i++) {
-      const fn = frame.funnels[i];
-      funnelView(G, fn.n, G.Rpx, funnelSeen);
-      if (funnelSeen[0]) continue;
-      const fcRgb = safeHexRgb(fColors && fColors[fn.f], gRgb);
-      // (over a print with a canvas of its own the cuff itself is a line among the marks, as the resting overlay strokes it: disc-paint-2d.js, paintFunnelCuffs)
-      if (frame.fluidMarks) emitHypLine(fn.n, dashPen(false, most) / 2, toColor4Over([fcRgb[0], fcRgb[1], fcRgb[2], 0.65], sharpLinear, gRgb, gCol), 0, WHOLE);
-      const fCol = toColor4Over([fcRgb[0], fcRgb[1], fcRgb[2], 0.9], sharpLinear, gRgb, gCol);
-      pushHypArrows(fn, fn.n, fn.orient || 1, fCol);
-    }
-  }
+  if (!frame.fluidMarks) layCuffs();
 }
 
 const endA = [0, 0, 0], endB = [0, 0, 0], tipA = { turn: 0, along: 1 }, tipB = { turn: 0, along: 1 };

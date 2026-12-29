@@ -26,7 +26,8 @@ import { CLOCK_DOT, CLOCK_WHOLE, CLOCK_EDGE, CLOCK_EDGED, clockRimColor, clockRi
 import { BAKE_HALF, SCROLL_LAID_GLSL, bakeStep, edgeAt, fillScrollTextures, inksOf, packKinds, tellFronts } from './clocks-ball-gl.js';
 import { radialSeen, unproject } from './chart.js';
 import { SCREEN_TO_Q_GLSL, DOMAIN_MAX_FOLD_STEPS } from './domain-gl-shaders.js';
-import { RADIAL_GLSL, RADIAL_PIXEL_GLSL, bindRadialUniform, radialAcross, radialLeast, radialMost, radialR } from './radial-chart.js';
+import { RADIAL_GLSL, RADIAL_PIXEL_GLSL, bindRadialUniform, radialPlaceAt, radialR } from './radial-chart.js';
+import { isStripGeom, stripOfPx, stripPoint } from './strip-chart.js';
 import { packDomainWalls } from './domain-bake.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL } from './hyp-deep-zoom.js';
 import { WALL_UBO_GLSL, worstWallGLSL } from './fluid-shaders-common.js';
@@ -37,7 +38,7 @@ import { onSmallPicture, painterAhead, programsAhead } from './programs-ahead.js
 import { loop } from './loop.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
 import { crowdedAt, markMost, mirrorInk4, mirrorPen } from './marks.js';
-import { mdot } from './hyp.js';
+import { mdot, tx } from './hyp.js';
 import { isGeoStale } from './tree.js';
 import { createGpuFenceTracker, fenceMetrics } from './gpu-monitor.js';
 import { handOn } from './play-swipe.js';
@@ -81,8 +82,8 @@ float form(vec3 a, vec3 b) { return a.x * b.x + a.y * b.y - a.z * b.z; }
 float unitBy(float s) {
   if (uChart == 4) return uUhp.y * inversesqrt(1.0 + s * s);
   if (uChart == 1) return uUhp.y / max(1e-9, -s);
+  if (uChart == 5) { vec2 both = radialPlace(s).xy; return uRpx * min(both.x, both.y); }
   float z = max(1.0, -s);
-  if (uChart == 5) { vec2 both = radialPlace(z).xy; return uRpx * min(both.x, both.y); }
   return uChart == 2 ? uRpx / (z * sqrt(z)) : uRpx / (1.0 + z);
 }
 /** How far apart two places stand on the screen, css px: their products with that vector, and the cosine of the way between them less 1. */
@@ -93,12 +94,12 @@ float apart(float s, float t, float h) {
 }
 /**
  * How much of a pixel the dot in the scroll's place covers, where the scroll has this size: half its reach across at least, and round.
- * In a radial view it is pressed as the scroll is: d has how far the pixel stands from the place along the radius and across it, each
- * against half the reach as that way has it.
+ * In a view of two scales it is pressed as the scroll is: d has how far the pixel stands from the place along the first of its ways
+ * (radialPlace: the radius, or straight off the strip's line) and across it, each against half the reach as that way has it.
  */
 float dotOn(float s, float t, float h, float size) {
   if (uChart != 5) return clamp(0.5 + ((size > 1.2 ? 0.5 * size : 0.6) - apart(s, t, h)) * uDpr, 0.0, 1.0);
-  vec4 a = radialPlace(max(1.0, -s)), b = radialPlace(max(1.0, -t));
+  vec4 a = radialPlace(s), b = radialPlace(t);
   float lean = sinh(0.5 * (a.w - b.w));
   vec2 half_ = max(vec2(0.6), 0.5 * uReach * uRpx * b.xy), d = uRpx * vec2(a.z - b.z, sqrt(max(0.0, 2.0 * a.y * b.y * (h - 2.0 * lean * lean)))) / half_;
   float n = length(d), by = length(d / half_);
@@ -117,8 +118,12 @@ void main() {
   float inside = uChart == 5 ? clamp(0.5 - beyond * uDpr, 0.0, 1.0) : beyond > 0.0 ? 0.0 : 1.0;
   vec4 outside = c;
   if (inside <= 0.0) { o = c; return; }
+  ivec2 cell = ivec2(clamp(pos / uSize, vec2(0.0), vec2(0.999)) * vec2(uSeedN));
   vec3 qPic, vx, vy;
-  if (uChart == 5) radialPixel(vec2(pos.x - uCenter.x, uCenter.y - pos.y) / uRpx, uRpx, qPic, vx, vy);
+  // (a pixel of the geodesic strip is told from the place of its line under the cell's middle, where its way home starts: seedsOf)
+  vec2 from = uCenter, mid = (vec2(cell) + 0.5) * uSize / vec2(uSeedN);
+  if (isStrip()) from = uRadial.w > 0.5 ? vec2(from.x, mid.y) : vec2(mid.x, from.y);
+  if (uChart == 5) radialPixel(vec2(pos.x - from.x, from.y - pos.y) / uRpx, uRpx, qPic, vx, vy);
   else screenToQPicWithDeriv(pos, uChart, uUhp, uCenter, uRpx, qPic, vx, vy);
   // (a pixel by the rim, whose copy is too small to draw, is not folded: it is the ground, or nothing but mirrors)
   float mine = form(qPic, uSizeBy), unit = unitBy(mine);
@@ -126,7 +131,6 @@ void main() {
   // radius for that, a pale ring 40 px wide on his laptop: its mirrors go out where they crowd, as they do up a cusp)
   float gone = uMirrorLaw.y, linesOut = uLinesApart > 0.0 ? clamp((uLinesApart * unit / gone - 1.0) / 2.2, 0.0, 1.0) : 1.0;
   if (uReach * uGrow * unit < ${FOLD_LEAST.toFixed(2)} && (uMirror.a <= 0.0 || unit <= uAllLines.x || linesOut <= 0.0)) { lay(c, uMirror.rgb, uMirror.a * linesOut * uAllLines.y); o = inside < 1.0 ? mix(outside, c, inside) : c; return; }
-  ivec2 cell = ivec2(clamp(pos / uSize, vec2(0.0), vec2(0.999)) * vec2(uSeedN));
   vec4 m0 = texelFetch(uSeeds, ivec2(3 * cell.x, cell.y), 0);
   mat3 M = mat3(m0.xyz, texelFetch(uSeeds, ivec2(3 * cell.x + 1, cell.y), 0).xyz, texelFetch(uSeeds, ivec2(3 * cell.x + 2, cell.y), 0).xyz);
   vec3 q = M * qPic, by = M * uSizeBy;
@@ -173,7 +177,7 @@ void main() {
   if (uMirror.a > 0.0) {
     // (of: how large a copy is here, in a radial view the mean of what it is along the radius and across it, as the marks have it: marks.js, screenScaleAt. Not asked where a line has no end to its room, on a surface that is all funnel)
     bool isHeld = uMirrorLaw.z < 1e5;
-    float of = unit; if (isHeld && uChart == 5) { vec2 both = radialPlace(max(1.0, -mine)).xy; of = uRpx * sqrt(both.x * both.y); }
+    float of = unit; if (isHeld && uChart == 5) { vec2 both = radialPlace(mine).xy; of = uRpx * sqrt(both.x * both.y); }
     float line = home ? 0.0 : uAllLines.y, half_ = (isHeld ? min(uMirrorLaw.x, uMirrorLaw.z * of) : uMirrorLaw.x) * uDpr;
     // (the mirrors: a line where the nearest is within half its width, and that is no more than so much of a copy. All of them are one ink laid once, as the canvas strokes
     // them. A place the folding did not get home has the mean of them)
@@ -206,36 +210,46 @@ export const canFoldPiece = ({ kind, walls }, G) => !!(kind === 'H' && walls && 
 export const canFold = (set, G) => !!(set && set.r > 0 && set.N < 256 && canFoldPiece(set, G));
 
 /** What the scale of a chart goes by, as a vector of the picture's model: its product with a place says how many px a unit has there (unitBy). */
-export const sizeVector = (G) => (G.chartId === BAND_ID ? [0, 1, 0] : G.chartId === UHP_ID ? [G.sinA, G.cosA, 1] : [0, 0, 1]);
+export const sizeVector = (G) => (G.chartId === BAND_ID || isStripGeom(G) ? [0, 1, 0] : G.chartId === UHP_ID ? [G.sinA, G.cosA, 1] : [0, 0, 1]);
 /** css px to the plane's unit where that product is s. */
 function unitBy(G, s) {
   if (G.chartId === BAND_ID) return G.S / Math.sqrt(1 + s * s);
   if (G.chartId === UHP_ID) return G.S / Math.max(1e-9, -s);
+  if (G.chartId === RADIAL_ID) { const [first, across] = radialPlaceAt(G, s); return G.Rpx * Math.min(first, across); }
   const z = Math.max(1, -s);
-  if (G.chartId === RADIAL_ID) return G.Rpx * radialLeast(G.rk, G.ra, Math.acosh(z));
   return G.chartId === KLEIN_ID ? G.Rpx / z ** 1.5 : G.Rpx / (1 + z);
 }
 /** How far, px, all of the numbers of the point p come to in the picture: a card's last digit there is so much of it. */
-const reachOfNumbers = (G, p) => (G.chartId === KLEIN_ID ? G.Rpx : p[2] * (G.chartId === RADIAL_ID ? G.Rpx * radialMost(G.rk, G.ra, Math.acosh(Math.max(1, p[2]))) : unitBy(G, mdot(p, sizeVector(G)))));
+function reachOfNumbers(G, p) {
+  if (G.chartId === KLEIN_ID) return G.Rpx;
+  const s = mdot(p, sizeVector(G));
+  if (G.chartId !== RADIAL_ID) return p[2] * unitBy(G, s);
+  const [first, across] = radialPlaceAt(G, s);
+  return p[2] * G.Rpx * Math.max(first, across);
+}
 /**
  * The way home from the middle of each cell of the picture, of some SEED_PX css px a side, so that a pixel has but the last steps of its own to
  * go: { nx, ny, at: for each cell three fours, the columns of the matrix that takes the picture's points into the piece, and with the first of
  * them the kind of copy there }. `T`: the picture into the piece's frame, unfolded.
  * The card's numbers have seven places, and what they lose in a far cell's matrix is as many pixels as the cell is far (cosh) and the
  * picture large: so a cell's way is taken from as far out as costs a fiftieth of a pixel, and a pixel goes the rest by itself.
+ * The geodesic strip goes on along its line, and how far a point goes for a pixel is lost to those seven places ten units along it, which his wide frame shows at half its size: there the scrolls had a fringe of noise, and two units on they were a gray cloud. So there a
+ * cell's way starts at the place of the line that is under its middle (underCell), and every cell is as near then as the one in the middle of the picture.
  */
 function seedsOf(set, G, T, W, H) {
-  const nx = Math.min(32, Math.max(3, Math.round(W / SEED_PX))), ny = Math.min(32, Math.max(3, Math.round(H / SEED_PX))), at = new Float32Array(12 * nx * ny), o = [0, 0, 1];
+  const nx = Math.min(32, Math.max(3, Math.round(W / SEED_PX))), ny = Math.min(32, Math.max(3, Math.round(H / SEED_PX))), at = new Float32Array(12 * nx * ny), o = [0, 0, 1], isStrip = isStripGeom(G);
   for (let j = 0, k = 0; j < ny; j++) for (let i = 0; i < nx; i++, k += 12) {
-    const p = pointToward(G, ((i + 0.5) * W) / nx, ((j + 0.5) * H) / ny), far = Math.max(1.5, 1.3e5 / reachOfNumbers(G, p));
+    const x = ((i + 0.5) * W) / nx, y = ((j + 0.5) * H) / ny, along = isStrip ? stripOfPx(G, x, y)[0] : 0, from = isStrip ? mul3(T, tx(along)) : T, p = isStrip ? underCell(G, x, y, along) : pointToward(G, x, y), far = Math.max(1.5, 1.3e5 / reachOfNumbers(G, p));
     if (p[2] > far) { const s = Math.sqrt((far * far - 1) / (p[2] * p[2] - 1)); o[0] = s * p[0]; o[1] = s * p[1]; o[2] = far; } else { o[0] = p[0]; o[1] = p[1]; o[2] = p[2]; }
-    const loc = tcLocate(set.tc, apply3(T, o)), M = mul3(loc.f, T);
+    const loc = tcLocate(set.tc, apply3(from, o)), M = mul3(loc.f, from);
     for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) at[k + 4 * c + r] = M[3 * r + c];
     at[k + 3] = loc.vi;
   }
   return { nx, ny, at };
 }
 const SEED_PX = 64;
+/** The point under the place (x, y) of the geodesic strip, told from the place of its line that is `along` it. */
+const underCell = (G, x, y, along) => { const [s, d] = stripOfPx(G, x, y); return stripPoint(s - along, d); };
 /** The point of the plane under a place of the picture, or, of one that lies off it, a point inside towards it. */
 function pointToward(G, x, y) {
   const u = unproject(G, x, y);
@@ -368,11 +382,11 @@ export function createFoldPainter(gl, P) {
     const { faint, tint: [red, green, blue, much] } = inksOf(dark);
     gl.uniform1f(u.uFaint, faint); gl.uniform3f(u.uTint, red, green, blue); gl.uniform1f(u.uLineA, much);
     const ink = pic.mirrors && F.mirrors ? mirrorInk4(dark, true) : null;
-    gl.uniform4f(u.uMirror, ink ? ink[0] : 0, ink ? ink[1] : 0, ink ? ink[2] : 0, ink ? ink[3] : 0); const most = markMost(pic.W, pic.H), half = 0.5 * mirrorPen(true, most), isRadial = G.chartId === RADIAL_ID;
+    gl.uniform4f(u.uMirror, ink ? ink[0] : 0, ink ? ink[1] : 0, ink ? ink[2] : 0, ink ? ink[3] : 0); const most = markMost(pic.W, pic.H), half = 0.5 * mirrorPen(true, most), isRadial = G.chartId === RADIAL_ID, crowds = isRadial && !isStripGeom(G);      // (the strip has no rim that they could crowd to)
     // (a triangle's mirrors, so wide of the plane's own measure, leave the middle of it bare: as much as its inner circle, that much smaller, is of the whole one)
     const room = Math.min(1e6, pic.lineRoom || 1e6) / 2, bare = Math.max(0, 1 - Math.min(room, half / Math.max(1e-6, 0.55 / F.inner)) / F.inner);
     gl.uniform3f(u.uMirrorLaw, half, crowdedAt(most).lo, room);
-    gl.uniform2f(u.uAllLines, isRadial ? 0 : 0.55 / F.inner, 1 - bare * bare); gl.uniform1f(u.uLinesApart, isRadial ? F.linesApart : 0); gl.uniform1i(u.uTips, bindTex2D(gl, tips, 4));
+    gl.uniform2f(u.uAllLines, isRadial ? 0 : 0.55 / F.inner, 1 - bare * bare); gl.uniform1f(u.uLinesApart, crowds ? F.linesApart : 0); gl.uniform1i(u.uTips, bindTex2D(gl, tips, 4));
     const stops = pic.ring ? pic.ring.stops : null, rgb = stops && clockRimColor(cls, dark, bg, set.cover, pic.ring.least), nRing = rgb ? Math.min(RING_STOPS, stops.length) : 0;
     for (let i = 0; i < nRing; i++) { ring[2 * i] = stops[i].r; ring[2 * i + 1] = stops[i].w; }
     gl.uniform1i(u.uRingN, nRing); gl.uniform2fv(u.uRing, ring);
@@ -415,15 +429,16 @@ const BLANK = {
 
 /**
  * What the shader finds under the place (x, y) of the picture, css px, worked out here (for the tests): { home (the folding came to its end), kind, size
- * (the reach of that copy's scroll, css px; in a radial view the way that it is the shorter), at (the place in the scroll's own frame, its reach as 1), way
- * (how far that scroll's place stands from it, css px; `pressed`: along the radius and across it, in a radial view), inside }; null off the plane.
+ * (the reach of that copy's scroll, css px; in a view of two scales the way that it is the shorter), at (the place in the scroll's own frame, its reach as 1), way
+ * (how far that scroll's place stands from it, css px; `pressed`: along the first of its ways and across it, in a view of two scales), inside }; null off the plane.
  */
 export function foldAt(pic, x, y) {
   const { set, G, seeds } = pic, F = foldOf(set), u = unproject(G, x, y);
   if (!u) return null;
-  const part = (at, n) => Math.floor(Math.min(0.999, Math.max(0, at)) * n), cell = 12 * (seeds.nx * part(y / pic.H, seeds.ny) + part(x / pic.W, seeds.nx)), S = 4 * MAX_FLUID_WALLS;
+  const part = (at, n) => Math.floor(Math.min(0.999, Math.max(0, at)) * n), i = part(x / pic.W, seeds.nx), j = part(y / pic.H, seeds.ny), cell = 12 * (seeds.nx * j + i), S = 4 * MAX_FLUID_WALLS;
+  const p = isStripGeom(G) ? underCell(G, x, y, stripOfPx(G, ((i + 0.5) * pic.W) / seeds.nx, ((j + 0.5) * pic.H) / seeds.ny)[0]) : u.p;
   const by3 = (at, i, v) => [0, 1, 2].map((r) => at[i + r] * v[0] + at[i + 4 + r] * v[1] + at[i + 8 + r] * v[2]), onto = (v, i) => [0, 1, 2].map((r) => F.buf[S + 4 * i + r] * v[0] + F.buf[2 * S + 4 * i + r] * v[1] + F.buf[3 * S + 4 * i + r] * v[2]);
-  let q = by3(seeds.at, cell, u.p), by = by3(seeds.at, cell, sizeVector(G)), kind = seeds.at[cell + 3], home = false;
+  let q = by3(seeds.at, cell, p), by = by3(seeds.at, cell, sizeVector(G)), kind = seeds.at[cell + 3], home = false;
   q[2] = Math.sqrt(1 + q[0] * q[0] + q[1] * q[1]);
   for (let step = 0; step < DOMAIN_MAX_FOLD_STEPS && !home; step++) {
     let best = -1, least = q[2] * (1 - 1e-5);
@@ -434,14 +449,14 @@ export function foldAt(pic, x, y) {
   }
   const zOf = (s) => Math.max(1, -s), unit = (s) => unitBy(G, s);
   const its = mdot(set.q, by), mine = mdot(u.p, sizeVector(G)), A = mdot(q, set.fr[0]), B = mdot(q, set.fr[1]), sh = Math.hypot(A, B), f = sh > 1e-6 ? Math.asinh(sh) / sh : 1, at = [(f * A) / set.r, (-f * B) / set.r];
-  const h = (sh * sh) / (1 + Math.sqrt(1 + sh * sh)), a = 1 / zOf(mine), b = 1 / zOf(its), pressed = G.chartId === RADIAL_ID ? pressedWay(G, Math.acosh(zOf(mine)), Math.acosh(zOf(its)), h) : null;
+  const h = (sh * sh) / (1 + Math.sqrt(1 + sh * sh)), a = 1 / zOf(mine), b = 1 / zOf(its), pressed = G.chartId === RADIAL_ID ? pressedWay(G, mine, its, h) : null;
   const way = pressed ? Math.hypot(...pressed) : G.chartId === KLEIN_ID ? G.Rpx * Math.sqrt(Math.max(0, 2 * h * a * b - (a - b) ** 2)) : Math.sqrt(2 * h * unit(mine) * unit(its));
   return { home, kind, size: set.r * unit(its), at, way, pressed, inside: home && Math.hypot(...at) < BAKE_HALF && edgeAt(at[0], at[1]) < 0 };
 }
-/** In a radial view: how far apart two places stand along the radius and across it, css px; rho and its: their ways from the middle, h: the cosh of the way between them less 1. */
-function pressedWay({ rk, ra, Rpx }, rho, its, h) {
-  const lean = 2 * Math.sinh(0.5 * (rho - its)) ** 2;
-  return [Rpx * (radialR(rk, ra, rho) - radialR(rk, ra, its)), Rpx * Math.sqrt(Math.max(0, 2 * radialAcross(rk, ra, rho) * radialAcross(rk, ra, its) * (h - lean)))];
+/** In a view of two scales: how far apart two places stand along the first of its ways and across it, css px; mine and its: the products that its scales go by there, h: the cosh of the way between them less 1. */
+function pressedWay(G, mine, its, h) {
+  const a = radialPlaceAt(G, mine), b = radialPlaceAt(G, its), lean = 2 * Math.sinh(0.5 * (a[3] - b[3])) ** 2;
+  return [G.Rpx * (a[2] - b[2]), G.Rpx * Math.sqrt(Math.max(0, 2 * a[1] * b[1] * (h - lean)))];
 }
 
 /** The picture `pic` (foldPicture) into the target `dst` of the context `gl`, on its ground (`backed`), or over what is there. false: that context cannot, or cannot yet. */

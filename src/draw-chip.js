@@ -9,8 +9,9 @@ import { nowMs } from './browser.js';
 
 /** So many sides has the ring that is laid past a radial view's rim: within a twentieth of a px of it on his largest screen. */
 const RIM_SIDES = 240;
-/** The ground `col` again over all of a picture W by H that lies past the rim, into the frame `prim`: a radial view may end there where the plane goes on, and the chip has no clip. Its edge is soft, as a line's is. */
-export function pastRim(prim, { cx, cy, Rpx }, W, H, col) {
+/** The ground `col` again over all of a picture W by H that lies past the rim, into the frame `prim`: a radial view may end there where the plane goes on, and the chip has no clip. Its edge is soft, as a line's is. (One whose places all grow one `way`, the geodesic strip, has no rim: chart-carrier.js) */
+export function pastRim(prim, { cx, cy, Rpx, way = null }, W, H, col) {
+  if (way) return;
   const G = prim.group(col, 16, true), near = Rpx + 1, far = near + Math.hypot(W, H) + Math.hypot(cx, cy), at = (i, r) => { const a = (2 * Math.PI * i) / RIM_SIDES; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
   for (let i = 0; i < RIM_SIDES; i++) {
     const a = at(i, near), b = at(i + 1, near), c = at(i, far), d = at(i + 1, far);

@@ -25,6 +25,7 @@ function lensOf(said, words, chart) {
   const lens = Object.fromEntries(LENS.filter((key) => said.has(key)).map((key) => [key, said.get(key)]));
   return asBall(chart) && isRosette(decode(words)) ? { ball: turnToken(defaultRiemannView('rosette')), ...lens } : lens;
 }
+const LIKE = { geodesic: 'band' };                                        // (a view that Mini has not, and the one of its own that is most like it; any other opens there in the first)
 
 /** Mini's address beside this page's own: a folder of it on GitHub Pages and at home, a space of its own on Spacesheep. */
 export function miniHome(href, elsewhere = false) {
@@ -38,7 +39,7 @@ export function miniLink(words, { chart = '', v = '', marks = false, tc = '' } =
   for (const key of TAKES) if (said.has(key)) link.set(key, said.get(key));
   if (link.get('print') === 'jets' && !link.has('nozzle')) link.set('nozzle', String(JETS_NOZZLE));
   if (!PRINTS.includes(link.get('print'))) link.set('print', 'jets');
-  if (chart) link.set('chart', chart);
+  if (chart) link.set('chart', LIKE[chart] || chart);
   for (const [key, value] of Object.entries(lensOf(said, words, chart))) link.set(key, value);
   if (tc && link.has('tc')) link.set('tc', tc);
   if (v && !link.has('v')) link.set('v', v);

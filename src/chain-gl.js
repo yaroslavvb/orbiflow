@@ -5,6 +5,7 @@ import { createFlowBlurPass, setLatticeUniforms } from './vendor/motion/flow-blu
 import { psuMaxTravel, eMaxTravelPx, genDelta } from './vendor/motion/motion-60hz.js';
 import { finerKept, isNearer, subdivideH2, subdivideE2 } from './smooth.js';
 import { chartGeom, chartGeomAt } from './chart.js';
+import { isStripGeom } from './strip-chart.js';
 import { bindDeepUniforms } from './hyp-deep-zoom.js';
 import { bindRadialUniform } from './radial-chart.js';
 import { defineFlag, flag } from './flags.js';
@@ -21,7 +22,7 @@ import { drawFirst } from './first-draw.js';
 import { programsAhead, programsAtOnce } from './programs-ahead.js';
 import { LACKS, STRAND_PROGRAMS, createStrandPrograms } from './chain-gl-programs.js';
 import { BAND_FIELD_VS, BAND_FIELD_DOT_VS, BAND_FIELD_FS, LINE_FIELD_FS, FLOW_CHART_VS, FLOW_MAX_TAPS, FLOW_ECHART_FS } from './chain-gl-shaders.js';
-import { besideZoom } from './exposure.js';
+import { afterZoom, besideZoom } from './exposure.js';
 import { WAY_PARTS, isDiscChart, echartOf, chartTravelPx, chartWay, chartSlides, zoomGrowth } from './e-chart-motion.js';
 import { fromAnchor, placeAt, setBall } from './ball-near.js';
 import {
@@ -396,7 +397,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   // A pass's taps stand at tau0 + (j + phase) * (tau1 - tau0) / taps: in the middle of their parts of the span
   // (phase 0.5), or at their starts (phase 0: the first of two passes, runPlannedBlur). A jittered pass lays them at
   // the starts and each pixel moves on by its own part of a part, in the shader.
-  // (`zoomed`: a zoom of the same step beside a slide of the strip or of the half-plane, { stepT, grown }: besideZoom, exposure.js)
+  // (`zoomed`: a zoom of the same step beside a slide of the band, of the half-plane or of the geodesic strip, { stepT, grown, part }: how the slide goes with it, besideZoom and afterZoom of exposure.js)
   function fillHypTapMats(X, tau0, tau1, taps, jit, isUhp, cosA, sinA, reprojPsu = null, phase = 0.5, zoomed = null) {
     const dt = (tau1 - tau0) / taps, off = jit ? 0 : phase;
     const slot = hypTaps[phase === 0 ? 0 : 1];
@@ -411,7 +412,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     }
     const out = reprojPsu || zoomed ? tapsMatBuf : slot.values;
     for (let j = 0; j < taps; j++) {
-      const at = tau0 + (j + off) * dt, tau = zoomed ? zoomed.stepT * besideZoom(at / zoomed.stepT, zoomed.grown) : at;
+      const at = tau0 + (j + off) * dt, tau = zoomed ? zoomed.stepT * zoomed.part(at / zoomed.stepT, zoomed.grown) : at;
       let m = isUhp ? uhpMob4(X, tau, cosA, sinA) : genExp4(X, tau);
       if (!isUhp && reprojPsu) m = psuMul4(reprojPsu, m);
       const o = j * 4;
@@ -489,7 +490,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const useFast = gate <= 0 && u.uFast !== undefined && u.uTapsMat;
     if (u.uFast !== undefined && u.uFast !== null) gl.uniform1i(u.uFast, useFast ? 1 : 0);
     if (useFast) {
-      const straight = G.chartId === UHP_ID || G.chartId === BAND_ID, zoomed = straight && motion.zoomLog && motion.step > 1e-6 ? { stepT: motion.step, grown: motion.zoomLog } : null;
+      const straight = G.chartId === UHP_ID || G.chartId === BAND_ID, part = straight ? besideZoom : isStripGeom(G) ? afterZoom : null;
+      const zoomed = part && motion.zoomLog && motion.step > 1e-6 ? { stepT: motion.step, grown: motion.zoomLog, part } : null;
       gl.uniform4fv(u.uTapsMat, fillHypTapMats(X, tau0, tau1, taps, jit, straight, G.cosA, G.sinA, reprojPsu, phase, zoomed));
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);

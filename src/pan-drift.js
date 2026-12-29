@@ -3,14 +3,17 @@
 // the step requested by the controller. This does not inspect displayed pixels.
 import { apply, fromDisc, inv } from './hyp.js';
 import { bandPoint, unproject } from './chart.js';
+import { stripPoint } from './strip-chart.js';
 import { transpose3 } from './gl-math.js';
 import { liftToS2 } from './sphere.js';
 import { isSheetChart } from './chart-kinds.js';
 
 // The half-plane's slides and the band's come in their own coordinates, and
-// all others in Poincaré's disc. Until Wed 23 Dec 2026 the band's were read as
+// all others in Poincaré's disc; the geodesic strip's from the pane's middle, which
+// stands `aside` off its line, and goes along it or off it with the same step. Until Wed 23 Dec 2026 the band's were read as
 // the disc's: his 642 told of a drift of 50 px in a drag that held exactly.
-function hyperbolicPoint(g, p, { halfPlane, band }) {
+function hyperbolicPoint(g, p, { halfPlane, band }, aside) {
+  if (aside !== undefined) return stripPoint(p[0], p[1] + aside);
   if (halfPlane) return unproject(g, g.cx + p[0] * g.S, g.y0 - p[1] * g.S)?.p;
   return band ? bandPoint(p[0], p[1]) : fromDisc(p[0], p[1]);
 }
@@ -18,7 +21,7 @@ function hyperbolicPoint(g, p, { halfPlane, band }) {
 function hyperbolicMove(step, geo, disc, from, to) {
   const g = disc.hypGeom();
   if (geo !== step.geo || disc.chart !== step.chart || g.chart !== step.chart) return null;
-  const a = hyperbolicPoint(g, from, step), b = hyperbolicPoint(g, to, step);
+  const a = hyperbolicPoint(g, from, step, step.aside), b = hyperbolicPoint(g, to, step, step.aside === undefined ? undefined : disc.lineAside());
   // Too near the ideal boundary, cancellation could itself look like drift.
   if (!a || !b || !(a[2] >= 1 && b[2] >= 1 && a[2] < 256 && b[2] < 256)) return null;
   // The renderer reads M. The tile cache's camera can advance even if

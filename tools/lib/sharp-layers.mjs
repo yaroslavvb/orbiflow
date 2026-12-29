@@ -373,7 +373,7 @@ function marked(M, T, places) {
 
 /** One surface of each kind, by the charts it has. What a print, a chart and a kind are called is asked of the page's own lists (gridOf). */
 const KINDS = [
-  { sig: '3333', kind: 'H' }, { sig: '632', kind: 'wallpaper' }, { sig: '*532', kind: 'centro' }, { sig: '532', kind: 'noncentro', few: true }, { sig: '22i', kind: 'frieze' }, { sig: '5.', kind: 'rosette' },
+  { sig: '3333', kind: 'H' }, { sig: '632', kind: 'wallpaper' }, { sig: '*532', kind: 'centro' }, { sig: '532', kind: 'noncentro', few: true }, { sig: '22i', kind: 'frieze' }, { sig: '5.', kind: 'rosette' }, { sig: 'ff', kind: 'tube' },
 ];
 /** The surfaces whose figure is looked at: cone points, a handle and a cross-cap (his), mirrors, a cusp, funnels, a handle alone, a flat pillow, a torus, a ball, a frieze, a rosette. */
 const SHAPES = ['3333', 'o3x', '*642', '23i', 'fff', 'oo', '2222', 'o', '*532', '22i', '5.'];
@@ -381,7 +381,7 @@ const SHAPES = ['3333', 'o3x', '*642', '23i', 'fff', 'oo', '2222', 'o', '*532', 
 const STOPS = [['opens', 0.3], ['tile', 0.5], ['copies', 0.75], ['end', 1]];
 const HANDS = ['scroll', 'turn', 'zoom', 'place'];
 /** The charts that came once the views had their budgets (data/budgets.json): each stands at a turn of its own, for one more in the round would put every view after it in another print, whose budget nobody has. */
-const LATER = { inverted: 0 };
+const LATER = { inverted: 0, geodesic: 4 };
 
 /**
  * The views of the net, each { name, hash, motions, act }: name is <stage>/<surface>/<chart>/<print>, or <stage>/<surface>/<print> for the Surface; a cell is a view and one of its motions.

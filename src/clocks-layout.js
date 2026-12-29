@@ -190,7 +190,7 @@ export function createClocksLayout() {
   }
   /** The same in a radial view, which has two scales there (`two`): as long along the radius and as wide across it as the view makes a round dot of the surface. */
   function dotPressed(vi, sx, sy, strength) {
-    const fade = dotFade(strength), row = laid.dots[vi], path = row[fade] || (row[fade] = mk()), a = Math.atan2(sy - C.rim.cy, sx - C.rim.cx), r = dotRadius(set.r * two[0]);
+    const fade = dotFade(strength), row = laid.dots[vi], path = row[fade] || (row[fade] = mk()), a = C.rim.way ? Math.atan2(C.rim.way[1], C.rim.way[0]) : Math.atan2(sy - C.rim.cy, sx - C.rim.cx), r = dotRadius(set.r * two[0]);
     if (path) { path.moveTo(sx + r * Math.cos(a), sy + r * Math.sin(a)); path.ellipse(sx, sy, r, dotRadius(set.r * two[1]), a, 0, TAU); }
     laid.dotted++;
   }

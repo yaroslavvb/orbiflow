@@ -8,6 +8,7 @@ import { cusped, funnelled, funnelAt, closedLines, alongFunnel } from './tree.js
 import { encode, FUNNEL_DEPTH_MAX } from './model.js';
 import { roomiestAngle } from './uhp-angle.js';
 import { wrapTurn } from './gl-math.js';
+import { liesLevel } from './chart-kinds.js';
 
 export const AIM = { TOL: 1e-5, EVERY: 1.5, SEEK: 4, FINE: 1e-12, LOOK: 5.5, WIDE: 7, RAIL: 0.27, RAIL_IN: 0.7, NEAR: 0.25, HELD: 1e-9 };
 /** Is this a surface that is aimed: hyperbolic, with an open funnel, no cusp, and more to it than a tube? */
@@ -49,8 +50,8 @@ export function createFunnelAim(deps) {
   const aim = { top: false, bot: false, loose: false, travel: 0, turns: 0 };
   const uhpAngleCache = new Map();
 
-  // (the band is upright by its own line: band-line.js, and bandMotion in chart.js)
-  const aims = (model = deps.page.view.m) => deps.page.view.chartKind !== 'band' && isAimedModel(model);
+  // (the band is upright by its own line, and the geodesic strip: band-line.js, and bandMotion in chart.js)
+  const aims = (model = deps.page.view.m) => !liesLevel(deps.page.view.chartKind) && isAimedModel(model);
   /** By how much the point the chart aims at is off the disc's straight up: the half-plane's own angle; a disc's is none. */
   const aimTilt = () => (deps.page.view.chartKind === 'uhp' ? deps.page.view.uhpAngle : 0);
 
@@ -163,7 +164,7 @@ export function createFunnelAim(deps) {
    * an open funnel cuff after a few hundred pixels.
    */
   function uhpAngleFor(model, kind = deps.page.view.chartKind) {
-    if (!model || model.kind !== 'H' || kind === 'band') return 0;
+    if (!model || model.kind !== 'H' || liesLevel(kind)) return 0;
     const base = defaultUhpAngle(model);
     if (kind !== 'uhp' || !model.geo || cusped(model.st) || !funnelled(model.st)) return base;
     const toLine = aims(model) ? turnToLine(model) : null;

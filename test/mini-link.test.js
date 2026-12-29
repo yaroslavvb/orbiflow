@@ -58,6 +58,13 @@ test('Riemann’s ball stands in Mini as it does here, however near it is, and a
   }
 });
 
+test('the geodesic strip, which Mini has not, opens there as the band: the same tube, with its waist across the picture', () => {
+  for (const sig of ['ff', 'fx', 'f*', '22f']) {
+    const said = read(miniLink(`k=${sig}&chart=geodesic&print=pebbles`, { chart: 'geodesic', v: viewToken(readModel('k=' + sig)) }));
+    assert.deepEqual([said.sig, said.chart, update({}, said).chart.id, said.print], [sig, 'band', 'band', 'pebbles']);
+  }
+});
+
 // (the words on the right are those of Mini's own code of 28 Dec 2026, which knew both sets until that day)
 test('colours and times told by the smaller set of generators arrive by the usual ones, which are all that Mini knows', () => {
   for (const [sig, tc, usual] of [['*632', 'g1_t2.r0.0', 't2.r0.r0.r0'], ['*2223', 'g1_c2.0.1.1_t2.1.1.0', 'c2.1.0.1.0_t2.1.1.1.1'], ['*632', 'c2.1.0.1', 'c2.1.0.1']]) {

@@ -9,6 +9,8 @@
 //   leaveView(q, m) and at the end of the frame the view it leaves, to ask that by at the next
 
 import { isHalfPlane } from './plan-pattern.js';
+import { isStripChart } from './strip-chart.js';
+import { stripPlayLine } from './band-line.js';
 import { apply3, transpose3 } from './gl-math.js';
 import { refoot, tooFar } from './play-keep.js';
 import { rideAlong } from './play-blend.js';
@@ -75,7 +77,7 @@ export function createPlayCarry({ deps, state, view }) {
     if (!q.F || !(q.len > 0) || q.slipped || isHalfPlane(deps.page.view.chartKind)) return;
     // (named from the foot of the middle at each step: a long slide along the line, two fingers going on and on,
     // would otherwise take the frame's own point far off, where a step along the line loses its digits)
-    const r = refoot(mul(S, q.F));
+    const r = isStripChart(deps.page.view.chartKind) ? stripPlayLine(q.F) : refoot(mul(S, q.F));
     if (!r) return;
     if (tooFar(r.d, q.farWas)) { q.slipped = true; return; }
     q.F = r.F;

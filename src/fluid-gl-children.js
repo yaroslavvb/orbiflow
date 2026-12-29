@@ -65,7 +65,7 @@ export function installChildren(ctx) {
 
   function ensureHypZoomGL() {
     const { dyeRes, extraOpts, phoneUhp } = hypMaking();
-    if (ctx.hypZoomGL && ctx.devGl.isPhone && (ctx.hypZoomGL.dyeRes > 768) !== phoneUhp) {
+    if (ctx.hypZoomGL && ctx.devGl.isPhone && (ctx.hypZoomGL.madeWith > 768) !== phoneUhp) {
       ctx.hypZoomGL.dispose();
       ctx.hypZoomGL = null;
       ctx.lastViewH = null;

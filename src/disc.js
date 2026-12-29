@@ -53,7 +53,8 @@ import { filterMarksForOmit, sphereSceneWithout } from './gen-omit.js';
 import { openCanvasBounds, isOpenCenteredView } from './open-space.js';
 import { cornerFrom } from './chart-common.js';
 import { GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
-import { straightRim, roundRim, flatSphereDisc, isSphereDiscChart, asBall } from './chart-kinds.js';
+import { straightRim, liesLevel, roundRim, flatSphereDisc, isSphereDiscChart, asBall } from './chart-kinds.js';
+import { isStripChart, isStripGeom, lineAside } from './strip-chart.js';
 import { deepInPane, deepViewport } from './hyp-deep-zoom.js';
 import { isHalfPlane } from './plan-pattern.js';
 import { cusped, funnelled } from './tree.js';
@@ -216,7 +217,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const alone = !!o.fluid;
     if (o.kind === 'S' || (alone && !f.underPaint && f.marksOff)) { chainGL.foresee({ kind: '', alone, on: o.kind }); return; }
     const flat = o.kind === 'E', isProjected = flat && D.euclidChart !== 'plane';
-    const folds = !f.over && (flat ? D.euclidSubtype === 'wallpaper' : !isRadialChart(f.chart))
+    const folds = !f.over && (flat ? D.euclidSubtype === 'wallpaper' : !f.isRadial)
       && (isProjected || (!alone && !(o.weave && o.weave.length) && o.print !== 'quotient' && o.print !== 'pants'));
     // (Once the folding painter is there its picture comes without its scene. What the strands' draws the same print with, from the zoom on at which the two change places, is told by the surface then: its funnels, its cusps, its marks. As nobody told of
     // it, the 2D canvas had the first such zoom of a visit for some pictures, on the joined tree of Mon 28 Dec 2026: 33 % of white in a cell of 23f's Pebbles)
@@ -328,6 +329,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   let rectLeft = 0, rectTop = 0, sizeDirty = true, rectDirty = true;
   /** Is the picture a frieze's strip? It has a place in the pane up and down alone, for across it goes on for ever. */
   const isStrip = () => D.kind === 'E' && D.euclidChart === 'plane' && D.euclidSubtype === 'frieze';
+  /** Or the geodesic strip (strip-chart.js)? Its line has such a place too, or one to the sides where it stands upright; along itself it goes by a motion of the plane. */
+  const isGeodesic = () => D.kind === 'H' && isStripChart(D.chart);
   // (the sheets of the ball, a flat pattern, the half-plane and the band fill the pane from rim to rim, and have no place of their own in it)
   const hasViewOffset = () => !!aside || (D.kind === 'H' && !straightRim(D.chart)) || (D.kind === 'S' && !isSheetChart(D.sphereChart))
     || (D.kind === 'E' && (D.euclidChart !== 'plane' || D.euclidSubtype !== 'wallpaper'));
@@ -354,6 +357,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   /** Where a zoom or a hand has shifted that to: some of the picture stays in sight (place-hand.js), in a window of another shape too. */
   const shiftedTo = ([x, y], base) => {
     if (!hasViewOffset()) return [x, y];
+    // (so much of it above the line, or to its left: the same in a pane of another shape)
+    if (isGeodesic()) { const [right, down] = lineAside(W, H, D.zoom, (viewOffX + viewOffY) * base); return [x + right, y + down]; }
     const at = [x + (isStrip() ? 0 : viewOffX * base), y + viewOffY * base];
     return aside || elsewhere || deepState ? at : keptInSight(at, mostOut(base), [W, H]);
   };
@@ -368,8 +373,16 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const round = D.kind !== 'E' || roundRim(D.kind, D.euclidChart);
     return round && !elsewhere ? base * D.zoom * ballSize() - IN_SIGHT : round || D.euclidChart === 'ring' ? base * (D.zoom - 1) : 0;
   };
-  /** A hand has its middle at the place c of the pane, or as near to that as leaves some of it in sight: the shift is what is seen of it. */
-  const standAt = (c) => { const [x, y] = middleAt(), at = keptInSight(c, mostOut(RpxBase), [W, H]); viewOffX = (at[0] - x) / RpxBase; viewOffY = (at[1] - y) / RpxBase; bumpLayout(); };
+  /**
+   * A hand has its middle at the place c of the pane, or as near to that as leaves some of it in sight: the shift is what is seen of it. (`slides`: by a slide, { far }: whether its print goes out to the ends of the geodesic strip. A zoom about a place may go
+   * nearer to one that is far off that strip's line: strip-chart.js, lineAside)
+   */
+  const standAt = (c, slides = null) => {
+    const [x, y] = middleAt(), at = isGeodesic() ? null : keptInSight(c, mostOut(RpxBase), [W, H]), lineOf = ([a, b]) => (W < H ? a - x : b - y);
+    const [right, down] = at ? [at[0] - x, at[1] - y] : lineAside(W, H, D.zoom, lineOf(c), slides && { from: lineOf([cx, cy]), far: slides.far });
+    viewOffX = right / RpxBase; viewOffY = down / RpxBase;
+    bumpLayout();
+  };
   /** How far that is, px. */
   const shifted = () => (hasViewOffset() ? [cx - fitWidth() / 2, cy - H / 2] : MIDDLE);
   const syncCenter = () => {
@@ -532,6 +545,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const nz = clampPatZoom(z);
     if (Math.abs(nz - prevZ) < 1e-9) return D.zoom;
     const prevCx = cx, prevCy = cy;
+    let line = null;
     // (a ball that a hand has taken so far that its middle is out of the pane comes in as it grows smaller: about its own middle it would leave a strip of itself at the edge)
     if (!Number.isFinite(x + y) && nz < prevZ && !(cx >= 0 && cx <= W && cy >= 0 && cy <= H)) [x, y] = middleAt();
     if (hasViewOffset() && Number.isFinite(x) && Number.isFinite(y) && RpxBase > 0 && prevZ > 0) {
@@ -541,6 +555,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       const over = Math.max(0, Math.hypot(cx - baseCx, cy - baseCy) / RpxBase - Math.max(1, prevZ)) * Math.min(1, f) ** 2;
       const nextCx = x + f * (cx - x);
       const nextCy = y + f * (cy - y);
+      if (isGeodesic()) line = [nextCx, nextCy];
       viewOffX = (nextCx - baseCx) / RpxBase;
       viewOffY = (nextCy - baseCy) / RpxBase;
       // (the pane keeps its middle on the picture, or, of one that is smaller than at zoom 1, in the disc that it was then. A zoom in about one place and out again about another, three times, had taken it out of the
@@ -551,8 +566,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     }
     D.zoom = nz;
     logZoom = Math.log(nz);
-    bumpLayout();
-    if (byHand) standAt([cx, cy]);
+    if (line) standAt(line); else bumpLayout();
+    if (byHand && !line) standAt([cx, cy]);
     zoomed = { log: zoomed.log + Math.log(nz / prevZ), x: zoomed.x + cx - prevCx, y: zoomed.y + cy - prevCy };
     syncUhpViewport();
     return D.zoom;
@@ -586,17 +601,19 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     passed = true;
   };
   D.viewOffset = () => [viewOffX, viewOffY];
+  /** The geodesic strip's line: how far off it the middle of the pane is, in the plane's unit (above it, or to its left where it stands upright). */
+  D.lineAside = () => { ensureSize(); const G = geom(); return isStripGeom(G) ? (cx - W / 2 + cy - H / 2) / G.S : 0; };
   /** The middle of the pane, px: where the picture's own stands that nothing has shifted. */
   D.paneMiddle = () => { ensureSize(); return middleAt(); };
   /** Has the whole picture a way to go in its pane, [across, up and down]? */
-  D.goesIn = () => { const goes = hasViewOffset(); return [goes && !isStrip(), goes]; };
-  /** A hand takes the whole picture along in its pane, (dx, dy) px (place-hand.js). → how far that went: at the edge some of it stays in sight */
-  D.shiftBy = (dx, dy) => {
+  D.goesIn = () => { const goes = hasViewOffset(); return isGeodesic() ? [W < H, W >= H] : [goes && !isStrip(), goes]; };
+  /** A hand takes the whole picture along in its pane, (dx, dy) px (place-hand.js); `far`: its print goes out to the ends of a tube (page-camera.js, movePlace). → how far that went: at the edge some of it stays in sight */
+  D.shiftBy = (dx, dy, far = false) => {
     ensureSize();
     // (it goes on from where it is seen. In a pane that has become narrower that is nearer than the place that is kept, and the hand had that way to make up first: nothing moved, and then the picture leapt)
     const was = [cx, cy];
     byHand = true;
-    standAt([cx + dx, cy + dy]);
+    standAt([cx + dx, cy + dy], { far });
     const went = [cx - was[0], cy - was[1]];
     zoomed = { log: zoomed.log, x: zoomed.x + went[0], y: zoomed.y + went[1] };
     return went;
@@ -945,7 +962,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const grown = 1 - Math.exp(-zoomLog), round = inDeep || (kind === 'E' ? roundRim(kind, chartKey) : !straightRim(chartKey)), plane = kind === 'E' && !round, [ox, oy] = inDeep ? [0.5 * W, 0.5 * H] : [cx, cy];
     const zoomAbout = round ? went.map((v, i) => from[i] - v / grown) : null, px = round ? ox + zoomAbout[0] : 0, py = round ? oy + zoomAbout[1] : 0;
     // (how far the farthest thing in sight goes: the far side of the disc, or of the window; over the whole time that the shutter is open, as the way of a slide is given)
-    const zoomVisR = round ? Math.min(kind !== 'S' || isSphereDiscChart(chartKey) ? Rpx + Math.hypot(...zoomAbout) : Infinity, Math.hypot(Math.max(px, W - px), Math.max(py, H - py)))
+    const zoomVisR = round ? Math.min(kind !== 'S' && !isStripChart(chartKey) || isSphereDiscChart(chartKey) ? Rpx + Math.hypot(...zoomAbout) : Infinity, Math.hypot(Math.max(px, W - px), Math.max(py, H - py)))
       : Math.min(plane ? Infinity : Math.hypot(0.5 * W, isHalfPlane(chartKey) ? H : 0.5 * H), 0.46 * Math.hypot(fitWidth(), H));
     const zoomTravelPx = Math.abs(grown) * zoomVisR * (given.open / (given.step > 1e-6 ? given.step : 0.5 * given.open));
     if (Math.max(zoomTravelPx, plane ? Math.hypot(dx, dy) : 0) < 1.5) return motion;
@@ -1049,7 +1066,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     drew.lod = lod;
     drew.drsTier = drsTier;
     drew.coarseCollar = collarFast || !!o.coarseCollar;
-    const chart = hypChart(), uhpAngle = hypAngle(), isUhp = chart === 'uhp', isBand = chart === 'band', isKlein = chart === 'klein', isRadial = isRadialChart(chart);
+    const chart = hypChart(), uhpAngle = hypAngle(), isUhp = chart === 'uhp', isBand = chart === 'band', isKlein = chart === 'klein', isRadial = isRadialChart(chart) || isStripChart(chart);
     // (isDisc: a point's place is the plain disc's. Past 16 times the picture has a camera of its own)
     const isDisc = !isUhp && !isKlein && !isBand && !isRadial && !G.deep;
     const { dark, ground, ink, edge } = themePalette(o);
@@ -1060,7 +1077,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     // turn with a drawn one, and moved had the blur that the drawn one lacked)
     const zoomShuts = !o.over && D.exposesZoom(o.kind);
     // (past 16 times the picture has a shutter of its own: made at rest from three times on, and else on the way, for a hand goes there from ten times on in half a second)
-    if (o.kind === 'H' && D.zoom > (o.rest === false ? 10 : 3) && !isRadialChart(chart)) chainGL?.prepareDeepShutter?.();
+    if (o.kind === 'H' && D.zoom > (o.rest === false ? 10 : 3) && !isRadial) chainGL?.prepareDeepShutter?.();
     const effMotion = withZoomStep(o.motion || null, zoomShuts, o.kind, activeChartKey, o.model || null);
     if (o.underPaint) o.shown = effMotion;            // (what a print with a canvas of its own exposes there on a ball: clocks-view.js, draw-view.js)
     // (what is laid over the picture on #c2 goes through a shutter of its own: pane-shutter.js. A rim that was laid so is laid anew)
@@ -1769,7 +1786,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       }
       if (!usedGL) {
         view.woven = o.woven; view.weaveGl = !!flag('weave.gl'); view.commasGlRest = !!flag('commas.glRest');
-        view.effMotion = effMotion; view.chartScale = isUhp || isBand ? G.S : Rpx;
+        view.effMotion = effMotion; view.chartScale = isUhp || liesLevel(chart) ? G.S : Rpx;
         const strands = ask(planStrands(view), questions);
         glWeave = strands.glWeave;
         glCommas = strands.glCommas;
@@ -1919,7 +1936,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       const cusps = o.kind === 'H' && !!idealShown?.length;
       if (cusps || c2RimKey !== rimKey) {
         resetBaseCtx();
-        const hasRim = o.kind === 'H' && !over;
+        const hasRim = o.kind === 'H' && !over && !isStripGeom(G);
         if (hasRim && deepState) strokeDeepRim(baseCtx, G, 1.2, dark);
         else if (hasRim && chartWent(baseCtx)) strokeRim(baseCtx, cx, cy, Rpx, 1.2, dark, isUhp, G.y0, W, isBand, G.yTop, !!G.upright, G.xLeft, G.xRight, H);
         else if (hasRim) {
@@ -1952,7 +1969,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const { glDrewLines, glDrewSegs } = f;
     openBase();
 
-    const chartScale = isUhp || isBand ? G.S : Rpx;
+    const chartScale = isUhp || liesLevel(chart) ? G.S : Rpx;
     // the picture through chain-gl's 2D shutter, or on #c2 (src/plan-pane.js planShutter)
     view.exposeGenerators = o.exposeGenerators; view.usedGL = usedGL; view.motion = f.effMotion;
     const { wants2DBlur, twoD } = ask(planShutter(view), questions);
@@ -1970,10 +1987,12 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     drew.patScale = patScale;
 
     if (!glDrewCones) drew.markStats = { n: {}, big: {}, dots: 0 };
+    // (the geodesic strip has no rim: its own is beside every pane, strip-chart.js. baseR: the measure of a disc whose middle has as many px to the unit)
+    const isOpen = isStripGeom(G);
     const p2d = {
-      o, G, W, H, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, finer: D.finer,
+      o, G, W, H, cx, cy, Rpx: isOpen ? G.Rpx : Rpx, scaleE: D.scaleE, zoom: D.zoom, finer: D.finer,
       chart, uhpAngle, isUhp, isBand, isKlein, isRadial, isDisc, chartScale,
-      baseS: G.SBase || G.S, baseR: G.RpxBase || Rpx, collarWmax,
+      baseS: G.SBase || G.S, baseR: isOpen ? 2 * G.SBase : G.RpxBase || Rpx, collarWmax,
       dark, ground, ink, edge, isFluid, over, marksOff, lod, fastLod,
       sc, n, byF, collarByF: usedGL ? null : copiesByTile(o, sc), selC, selK, RIB,
       conesShown, linesShown, segsShown, glidesShown, idealShown,
@@ -2059,6 +2078,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     // (a radial view, radial-chart.js: the folding painter turns a pixel into its point by the disc's, Klein's, the
     //  half-plane's or the band's formula, and has none for these. The strands painter draws them, by proj().)
     if (D.kind === 'H' && isRadialChart(D.chart)) return false;
+    // (nor has it the geodesic strip's)
+    if (D.kind === 'H' && isStripChart(D.chart)) return false;
     ensureDomainGLPass();
     return !!(domainGLPass && domainGLPass.canRender && domainGLPass.canRender(opts));
   };

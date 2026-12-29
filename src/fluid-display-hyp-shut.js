@@ -10,7 +10,7 @@ import { so21StepToPSU, genLog } from './vendor/motion/motion-60hz.js';
 import { FLOW_MAX_TAPS } from './chain-gl-shaders.js';
 import { FLOW_H_MOST } from './fluid-shaders-flow-h.js';
 import { TAP_PITCH_PX } from './chain-gl-geom.js';
-import { radialTravelPx, zoomPivotHolds } from './exposure.js';
+import { afterZoom, besideZoom, radialTravelPx, zoomPivotHolds } from './exposure.js';
 import { flag } from './flags.js';
 import {
   toColMajor3,
@@ -30,6 +30,7 @@ import { frameShutStep, softEndOf, bindTapLight } from './fluid-display-exposure
 import { countPasses } from './fluid-display-metrics.js';
 import { sourceAt, strayLight, wayBack } from './fluid-hyp-source.js';
 import { UHP_ID, BAND_ID } from './chart-ids.js';
+import { isStripGeom } from './strip-chart.js';
 
 const ZERO_FLOW_X = Object.freeze({ k: 0, br: 0, bi: 0 });
 
@@ -206,7 +207,7 @@ function measureHypFlow(frame, M, f) {
     const Sstep = invO21Mul(M, before.M, invO21Scratch);
     f.flowX = genLog(so21StepToPSU(camera ? hypMul(hypInv(toCamera), hypMul(Sstep, toCamera)) : Sstep), 1.0);
     f.flowTravelPx = camera ? deepStepPx(camera, W, H, Sstep).far * stepOpen : hypFlowTravelPx(G, W, H, f.flowX, stepOpen, Rpx);
-    if (radial) f.flowTravelPx += radialTravelPx(radial, G.chartId === BAND_ID || G.chartId === UHP_ID ? Infinity : Rpx, cx, cy, W, H, before.zoomOffsetX, before.zoomOffsetY) * stepOpen;
+    if (radial) f.flowTravelPx += radialTravelPx(radial, G.chartId === BAND_ID || G.chartId === UHP_ID || isStripGeom(G) ? Infinity : Rpx, cx, cy, W, H, before.zoomOffsetX, before.zoomOffsetY) * stepOpen;
   }
 }
 
@@ -318,7 +319,7 @@ function runHypPasses(ctx, frame, F, f, p, source) {
   const { W, H, wPx, hPx, G, camera } = frame, { mainOutFbo } = F;
   const { gl, shutSharpFbo, shutTmpFbo, shutTmpSrgb } = ctx;
   const { radial, flowX, shutW, shutH } = f, { n0, n1, n2, reachT, soft } = p;
-  const fp = ctx.flowFluidHP, fu = fp.u, isUhpF = G.chartId === UHP_ID || G.chartId === BAND_ID, flowTapsBuf = ctx.flowTapsBuf;
+  const fp = ctx.flowFluidHP, fu = fp.u, isUhpF = G.chartId === UHP_ID || G.chartId === BAND_ID, onStrip = isStripGeom(G), flowTapsBuf = ctx.flowTapsBuf;
   gl.useProgram(fp.prog);
   const boundDisc = bindFlowProgram(ctx, frame, F, f, fu, source);
   let averaged = false;                    // (the sharp picture's own texture has the second of three passes later on)
@@ -351,7 +352,7 @@ function runHypPasses(ctx, frame, F, f, p, source) {
     gl.uniform1i(fu.uTaps, tapsCount);
     const dt = (tau1 - tau0) / tapsCount;
     gl.uniform1f(fu.uFirstSpan, Math.min(2, dt / Math.abs(tau0 + dt / 2)));
-    fillFlowTapMatsH(flowTapsBuf, flowX, tau0, tau1, tapsCount, isUhpF, G.cosA, G.sinA, isUhpF && !camera ? radial : 0);
+    fillFlowTapMatsH(flowTapsBuf, flowX, tau0, tau1, tapsCount, isUhpF, G.cosA, G.sinA, (isUhpF || onStrip) && !camera ? radial : 0, onStrip ? afterZoom : besideZoom);
     if (rim && f.before) {
       // (beyond this step the picture is followed along the one before, as it really came)
       for (let j = Math.ceil(1 / dt - 0.5); j < tapsCount; j++) {

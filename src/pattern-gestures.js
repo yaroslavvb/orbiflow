@@ -16,7 +16,7 @@ import {
 import { wheelLooks, wheelUnit, wheelZoom, wheelTurn } from './wheel-kind.js';
 import { createWheelReader } from './wheel-route.js';
 import { PROJ_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
-import { straightRim, isSheetChart, asBall } from './chart-kinds.js';
+import { straightRim, liesLevel, isSheetChart, asBall } from './chart-kinds.js';
 import { throwWall } from './euclid-chart.js';
 
 /** Shift and a slide of two fingers over the picture: radians of turn for a pixel, and how long after the last of it the turn is over, ms. */
@@ -302,7 +302,7 @@ export function attachPatternGestures(
   // Hyperbolic mouse drags send frame-coalesced (from, to) through straightStep so closed loops avoid rotation drift;
   // touch/mouse release decays via RUN_TAU = 500 ms with a soft landing on every chart.
   const {
-    onBand, onRing, deepNow, deepPx, radialNow, activeChart, getSphereGeom, getEuclidGeom, bentGeom, ringMid, planePx, spherePx, ownBall, holdAt,
+    onBand, onStrip, onRing, deepNow, deepPx, radialNow, activeChart, getSphereGeom, getEuclidGeom, bentGeom, ringMid, planePx, spherePx, ownBall, holdAt,
     local, bandAt, coordAt, edgePoint, stepCoord, distCoord, lerpCoord,
     ringTangentW, stepAnchoredHyp, stepAnchoredS2, stepAnchoredProj, slideBy,
   } = createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphereGeom, euclidGeom }, onPan);
@@ -910,7 +910,7 @@ export function attachPatternGestures(
     restSoftPos();
     softPos.has = true; softPos.close = false;
     // (in a radial view every hand holds the middle, wherever it comes down)
-    softPos.fresh = radialNow() || (D.kind === 'H' && !straightRim(D.chart) && Math.hypot(x - getCx(), y - getCy()) <= 0.25 * getRpx());
+    softPos.fresh = radialNow() || (D.kind === 'H' && !straightRim(D.chart) && !onBand() && Math.hypot(x - getCx(), y - getCy()) <= 0.25 * getRpx());
     softPos.seenInside = !!D.toPoint(x, y);
     softPos.x = x; softPos.y = y;
   };
@@ -1219,7 +1219,7 @@ export function attachPatternGestures(
       wayGoes(dx, dy, when);
       const { deep } = G;
       px = deep ? deepPx(deep)
-        : straightRim(D.chart) ? G.S
+        : straightRim(D.chart) || liesLevel(D.chart) ? G.S
         : D.chart === 'klein' ? G.Rpx
         : isRadialChart(D.chart) ? G.originScale
         : G.Rpx / 2;
@@ -1309,11 +1309,11 @@ export function attachPatternGestures(
       const notched = asked.mouse || (!isPinch && asked.ctrl && wheelLooks(ev) === 'mouse');
       const dLogZ = notched ? wheelZoom(ev) : isPinch ? -dy * 0.01 : Math.max(-0.28, Math.min(0.28, -dy * 0.0025));
       // Mouse-wheel zoom anchors at the pointer anywhere in the canvas for Euclidean and Hyperbolic charts (including
-      // on/outside the Poincaré or Klein disc boundary for pure Euclidean zoom), along the strip centerline on band,
-      // and center-only on curved spheres.
+      // on/outside the Poincaré or Klein disc boundary for pure Euclidean zoom), along the strip centerline on band
+      // (the geodesic strip, whose ends go on, is zoomed about the pointer itself), and center-only on curved spheres.
       const rolls = notched && (D.kind === 'S' && !isSheetChart(D.sphereChart));
       const freeAnchor = !rolls && (D.kind === 'E' || D.kind === 'H');
-      const [ax, ay] = notched && onBand()
+      const [ax, ay] = notched && onBand() && !onStrip()
         ? (geom().upright ? [getCx(), by] : [bx, getCy()])
         : (freeAnchor || (!rolls && D.toPoint(bx, by))) ? [bx, D.lockY ? getCy() : by] : [getCx(), getCy()];
       if (notched) {

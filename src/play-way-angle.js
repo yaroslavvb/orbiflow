@@ -6,6 +6,7 @@
 
 import { isHalfPlane } from './plan-pattern.js';
 import { sheetOf } from './sphere-chart.js';
+import { liesLevel } from './chart-kinds.js';
 import { frameOfLine, findLocalPatternLine } from './play-line.js';
 import { pickDir } from './play-path.js';
 import { reversed, inSenseOf, lineAt, flowAt, headingAt } from './play-keep.js';
@@ -30,7 +31,7 @@ export function createWayAngle({ deps, view, weaves, picks }) {
     if (m.kind === 'S') return onSphere(deg, ux, uy);
     if (m.kind === 'E') return onPlane(m, deg, ux, uy, baseLine);
     if (isHalfPlane(deps.page.view.chartKind)) return onHalfPlane(m, ux, uy);
-    if (deps.page.view.chartKind !== 'band') return onDisc(m, ux, uy);
+    if (!liesLevel(deps.page.view.chartKind)) return onDisc(m, ux, uy);
     const line = bandPlayLine(m);
     if (!line || !line.F) return null;
     return ux >= 0 ? line : { ...reversed(line.F, line.Fi || inv(line.F)), len: line.len };

@@ -2,6 +2,7 @@
 // shutter and its light, worked out in that order into one record, which fluid-gl-render.js draws from.
 
 import { chartGeom } from './chart.js';
+import { isStripGeom } from './strip-chart.js';
 import { euclidChartGeom, ringPeriodOf } from './euclid-chart.js';
 import { radialTravelPx, zoomPivotHolds } from './exposure.js';
 import { flag } from './flags.js';
@@ -16,11 +17,11 @@ import { nowMs } from './browser.js';
 import { isSphereDiscChart } from './chart-kinds.js';
 import { copiesOnGrid } from './tc-inks.js';
 
-/** A caller that has placed the picture itself says where: its centre and its radius. */
+/** A caller that has placed the picture itself says where: its centre and its radius (the geodesic strip has none, and what it tells the shaders for one is its own). */
 function placeAsAsked(G, args) {
   if (args.cx !== undefined) G.cx = args.cx;
   if (args.cy !== undefined) G.cy = args.cy;
-  if (args.Rpx !== undefined) G.Rpx = args.Rpx;
+  if (args.Rpx !== undefined && !isStripGeom(G)) G.Rpx = args.Rpx;
 }
 
 /** The card's pixels to a CSS pixel, for a picture of W x H that may have `most` of them. */
@@ -323,7 +324,7 @@ export function installFrame(ctx) {
     drawn.bloomActive = false; drawn.bloomPassRef = null;
     drawn.shockActive = false; drawn.shockPassRef = null;
     drawn.shockPlan = null; drawn.shockVelFn = null; drawn.box = null;
-    if (!args.paused && frame.kindNow === 'H' && ctx.hypZoomGL && ctx.devGl.isPhone && (ctx.hypZoomGL.dyeRes > 768) !== (frame.chart === 'uhp')) {
+    if (!args.paused && frame.kindNow === 'H' && ctx.hypZoomGL && ctx.devGl.isPhone && (ctx.hypZoomGL.madeWith > 768) !== (frame.chart === 'uhp')) {
       ctx.ensureHypZoomGL();
     }
     if (frame.kindNow === 'E') renderEuclideanBranch(ctx, frame, drawn);

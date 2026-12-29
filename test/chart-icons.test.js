@@ -3,8 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { ICON, chartIcons, bandTriangle, planeTriangle, strip, projTriangle, ball, wheel } from '../tools/chart-icons.mjs';
-import { CHARTS, bandCurve, chartGeom } from '../src/chart.js';
+import { ICON, chartIcons, bandTriangle, openLines, planeTriangle, strip, projTriangle, ball, wheel } from '../tools/chart-icons.mjs';
+import { CHARTS, bandCurve, chartGeom, radialCurve } from '../src/chart.js';
 import {
   EUCLID_CHARTS, EUCLID_CHART_IDS, EUCLID_RING_COPIES, RING_KAPPA, projectEuclidInto, defaultRiemannView,
 } from '../src/euclid-chart.js';
@@ -24,13 +24,13 @@ const offEllipse = (x, y, a, b, rot) => {
 
 test('the page holds each flat chart\'s icon as the tool computes it, in the frame of the hyperbolic ones', () => {
   const icons = chartIcons();
-  assert.deepEqual(Object.keys(icons).sort(), ['band', 'lee', 'mercator', 'plane', 'proj', 'riemann', 'ring', 'strip']);
+  assert.deepEqual(Object.keys(icons).sort(), ['band', 'geodesic', 'lee', 'mercator', 'plane', 'proj', 'riemann', 'ring', 'strip']);
   for (const [name, body] of Object.entries(icons)) {
     assert.ok(template.includes(HEAD(name) + body + '</svg>'), `ic-${name} is not the computed icon`);
     assert.equal(template.split(`ic-${name}"`).length, 2, `ic-${name} stands once`);
   }
   // (every chart a flat surface can be shown in has an icon, and so have the hyperbolic and the round ones: the frame is one)
-  for (const name of [...EUCLID_CHARTS, ...CHARTS, ...SPHERE_CHARTS]) {
+  for (const name of [...EUCLID_CHARTS, ...CHARTS, 'geodesic', ...SPHERE_CHARTS]) {
     assert.ok(template.includes(HEAD(name)), `no icon for ${name}`);
     assert.equal(template.split(`ic-${name}"`).length, 2, `ic-${name} stands once`);
     assert.ok(css.includes(`.chart-cycle[data-chart="${name}"] .ic-${name}`), `no rule shows ic-${name}`);
@@ -56,6 +56,25 @@ test('band: the icon\'s three sides are the band\'s own lines between three poin
     }
   });
   near(arch, scale * Math.atan(Math.sinh(u)), 1e-9, 'the arch is as high as the band draws it');
+});
+
+test('geodesic: the two lines of the icon are lines of the plane as the geodesic strip draws them, as near its own as it says', () => {
+  const { a, D, d } = openLines(), { openUnit: S, openNear: near_ } = ICON;
+  const G = { ...chartGeom('geodesic', 20, 20, 0, 1), S, SBase: S, cx: C, cy: C, Rpx: 100 * S }, up = [0, Math.cosh(near_), Math.sinh(near_)];
+  const cubics = [...d.matchAll(/M([-\d.]+) ([-\d.]+)C([-\d. ]+)/g)].map((m) => [[+m[1], +m[2]], ...m[3].trim().split(/\s+/).map(Number).reduce((all, v, i, l) => (i % 2 ? all : [...all, [v, l[i + 1]]]), [])]);
+  assert.equal(cubics.length, 2);
+  cubics.forEach((c, i) => {
+    const on = radialCurve(G, i ? up.map((v, k) => (k === 1 ? -v : v)) : up, 0, 0.01);
+    assert.ok(on.length > 8, 'the chart draws that line');
+    near(c[0][1], C + (i ? 1 : -1) * R, 0.01, 'it runs to the edge of the box');
+    for (let k = 0; k <= 20; k++) {
+      const s = k / 20, v = 1 - s, at = [0, 1].map((j) => v ** 3 * c[0][j] + 3 * v * v * s * c[1][j] + 3 * v * s * s * c[2][j] + s ** 3 * c[3][j]);
+      const off = Math.min(...on.slice(1).map((q, j) => { const p = on[j], dx = q[0] - p[0], dy = q[1] - p[1], g = Math.max(0, Math.min(1, ((at[0] - p[0]) * dx + (at[1] - p[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(p[0] + g * dx - at[0], p[1] + g * dy - at[1]); }));
+      assert.ok(off < 0.35, `line ${i} at ${s}: ${off.toFixed(2)} off the strip's line`);
+    }
+  });
+  near(S * D, R, 1e-9, 'the box ends so far off the line');
+  assert.ok(a * S < R, 'both ends stand in the box');
 });
 
 test('a frieze\'s flat strip has the strip\'s icon, and no other chart has it', () => {

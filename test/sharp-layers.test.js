@@ -98,10 +98,10 @@ test('the light of a CSS pixel is the mean of the screen\'s own in it', () => {
 test('the grid has every print of the page\'s menu in every chart of every kind, and every stage', async () => {
   const lists = await listsOf(), views = gridOf(lists), has = (re) => views.some((v) => re.test(v.name));
   assert.ok(lists.prints.length >= 9 && lists.prints.includes('pebbles'), lists.prints.join(' '));
-  for (const [sig, kind] of [['3333', 'H'], ['632', 'wallpaper'], ['\\*532', 'centro'], ['22i', 'frieze'], ['5\\.', 'rosette']]) for (const chart of lists.chartsOf(kind)) for (const print of lists.prints) assert.ok(has(new RegExp(`^pattern/${sig}/${chart}/${print}$`)), `${sig} ${chart} ${print}`);
+  for (const [sig, kind] of [['3333', 'H'], ['632', 'wallpaper'], ['\\*532', 'centro'], ['22i', 'frieze'], ['5\\.', 'rosette'], ['ff', 'tube']]) for (const chart of lists.chartsOf(kind)) for (const print of lists.prints) assert.ok(has(new RegExp(`^pattern/${sig}/${chart}/${print}$`)), `${sig} ${chart} ${print}`);
   for (const stage of ['surface', 'surface-scissors', 'zip', 'unfold-opens', 'unfold-tile', 'unfold-copies', 'unfold-end', 'scissors', 'lit']) assert.ok(has(new RegExp(`^${stage}/`)), stage);
   // (and under every motion that a hand has, that which takes the whole picture along by Alt among them: src/place-hand.js)
-  for (const [sig, kind] of [['3333', 'H'], ['632', 'wallpaper'], ['*532', 'centro'], ['22i', 'frieze'], ['5.', 'rosette']]) for (const chart of lists.chartsOf(kind)) assert.deepEqual(views.find((v) => v.name === `pattern/${sig}/${chart}/pebbles`).motions, ['scroll', 'turn', 'zoom', 'place', 'play'], `${sig} ${chart}`);
+  for (const [sig, kind] of [['3333', 'H'], ['632', 'wallpaper'], ['*532', 'centro'], ['22i', 'frieze'], ['5.', 'rosette'], ['ff', 'tube']]) for (const chart of lists.chartsOf(kind)) assert.deepEqual(views.find((v) => v.name === `pattern/${sig}/${chart}/pebbles`).motions, ['scroll', 'turn', 'zoom', 'place', 'play'], `${sig} ${chart}`);
   for (const stage of ['surface', 'surface-scissors', 'zip', 'unfold-opens', 'unfold-end', 'scissors']) assert.ok(views.filter((v) => v.name.startsWith(`${stage}/`)).every((v) => v.motions.includes('place')), stage);
   assert.equal(new Set(views.map((v) => v.name)).size, views.length, 'no view twice');
   const parts = Array.from({ length: 7 }, (_, i) => partOf(views, `${i + 1}/7`)); assert.equal(parts.flat().length, views.length); assert.throws(() => partOf(views, '8/7'));

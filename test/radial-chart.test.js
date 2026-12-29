@@ -487,7 +487,7 @@ test('for the card a pixel of a radial view is the point that the chart has ther
       n++;
       q.forEach((c, i) => assert.ok(Math.abs(c - p.p[i]) < 3e-6 * z * (1 + z / 40), `${chart} ${G.ra} at ${r}: ${q}, the chart has ${p.p}`));
       [dx, dy].forEach((d, k) => { const long = Math.hypot(...want[k]); d.forEach((c, i) => assert.ok(Math.abs(c - want[k][i]) < 2e-3 * long, `${chart} ${G.ra} at ${r}, ${k ? 'down' : 'to the right'}: ${d}, the chart goes ${want[k]}`)); });
-      const [along, across, at, rho] = sh.call('radialPlace', z), s = scalesAt(G, p.p);
+      const [along, across, at, rho] = sh.call('radialPlace', -z), s = scalesAt(G, p.p);
       assert.ok(Math.abs(along * G.Rpx - s[0]) < 2e-4 * s[0] && Math.abs(across * G.Rpx - s[1]) < 1e-3 * s[1] && Math.abs(at - r) < 2e-4 && Math.abs(rho - Math.acosh(z)) < 1e-3, `${chart} at ${r}: ${[along, across, at, rho]}`);
     }
   }

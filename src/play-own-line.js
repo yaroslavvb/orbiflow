@@ -7,6 +7,7 @@
 
 import { isHalfPlane } from './plan-pattern.js';
 import { sheetOf } from './sphere-chart.js';
+import { liesLevel } from './chart-kinds.js';
 import { frameOfLine, repeatOf, uprightLine, UPRIGHT } from './play-line.js';
 import { PLAY_CACHE } from './play-cache-data.js';
 import { rot, inv, mul, frameAt, slideOn, ORIGIN } from './hyp.js';
@@ -154,7 +155,7 @@ export function createOwnLine({ deps, weaves }) {
     if (axis) return cloneCachedPlayLine(axis);
     const ck = playCacheKey(m, chartKey, uhpAngle);
     if (ck && prewarmCache.has(ck)) return cloneCachedPlayLine(prewarmCache.get(ck));
-    if (chartKey === 'band') return null;                                   // (the lines made with the build are the disc's and the half-plane's)
+    if (liesLevel(chartKey)) return null;                                   // (the lines made with the build are the disc's and the half-plane's)
     const staticEntry = PLAY_CACHE[encode(m)];
     if (staticEntry && staticEntry.v === vSig) {
       if (m.kind === 'H') {
@@ -221,7 +222,7 @@ export function createOwnLine({ deps, weaves }) {
     if (m.kind === 'S') return keep(lineOfMap(m, chart) || lineOfSphere(m));
     if (m.kind === 'E') return keep(lineOfPlane(m));
     // (on the band the sheet slides along the strip: by the line the picture stands on, whose repeat is the picture's)
-    if (chart === 'band') { const line = bandPlayLine(m); return keep(Math.cos(turnOf(deps)) < 0 ? { ...reversed(line.F, line.Fi), len: line.len } : line); }
+    if (liesLevel(chart)) { const line = bandPlayLine(m); return keep(Math.cos(turnOf(deps)) < 0 ? { ...reversed(line.F, line.Fi), len: line.len } : line); }
     const near = (isHalfPlane(chart) && lineUp(m, uhpAngle)) || lineOfMiddle(m);
     if (near) return keep(near);
     const W = weaveNow(m);
