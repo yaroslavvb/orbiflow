@@ -8,6 +8,7 @@
 import { JETS_NOZZLE } from './nozzle.js';
 
 const PRINTS = ['jets', 'clocks', 'pebbles', 'quotient'];                    // (what Mini draws; any other print opens there in the Jets)
+const NEAREST = { geodesic: 'band' };                                        // (a view that Mini has not, and the one of its own that is most like it; any other opens there in the first)
 const TAKES = ['k', 'p', 'print', 'nozzle', 'chart', 'tc', 'dir', 'rate', 'play', 'paused', 'marks', 'v', 'z', 'pan', 'ball'];
 
 /** Mini's address beside this page's own: a folder of it on GitHub Pages and at home, a space of its own on Spacesheep. */
@@ -22,7 +23,7 @@ export function miniLink(words, { chart = '', v = '', marks = false, tc = '' } =
   for (const key of TAKES) if (said.has(key)) link.set(key, said.get(key));
   if (link.get('print') === 'jets' && !link.has('nozzle')) link.set('nozzle', String(JETS_NOZZLE));
   if (!PRINTS.includes(link.get('print'))) link.set('print', 'jets');
-  if (chart) link.set('chart', chart);
+  if (chart) link.set('chart', NEAREST[chart] || chart);
   if (tc && link.has('tc')) link.set('tc', tc);
   if (v && !link.has('v')) link.set('v', v);
   if (!link.has('z')) link.set('z', '1');      // (Mini opens a wallpaper farther away, and this page says a zoom of one with no word)
