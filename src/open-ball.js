@@ -52,8 +52,11 @@ export function turnTo(a, b) {
 
 /** The rim itself has no place that can be told: so much of the radius out it is held. And so near is near enough, px; it takes three tries, mostly. */
 const RIM = 0.999, NEAR = 0.005, TRIES = 8;
-/** What the turn asks of the size, and the size of the turn again, is made up for: a turn goes two and a half times as far for it at the most as the hand's px make on the ball as it is, and less where the hand is beyond the whole ball's rim. */
-const ASKS = 0.6, SURELY = 0.9;
+/**
+ * What the turn asks of the size, and the size of the turn again, is made up for: a turn goes two and a half times as far for it at the most as the hand's px make on the ball as it is, and less where the hand is beyond the whole ball's rim. And no farther
+ * for it than PACE times as many px turn the middle of such a ball: near the rim, where a px is many degrees already, a finger of 8 px a picture turned ∗332 by twenty in one (Mon 28 Dec 2026)
+ */
+const ASKS = 0.6, SURELY = 0.9, PACE = 4.2;
 /** By how much two directions differ, an angle; and the one that lies so far from a on the way to b. */
 const apartBy = (a, b) => 2 * Math.asin(Math.min(1, Math.hypot(...a.map((v, i) => v - b[i])) / 2));
 function onTheWay(a, b, angle) {
@@ -70,7 +73,7 @@ export function heldAt(from, [x, y], after, { r, own }) {
   // (one number is looked for: the size that the ball has once it has turned as that very size asks. Its middle goes up or down by a few px with that, and comes along)
   const off = (size) => { const then = after(turnTo(from, on(size))); up = then.up; return then.r - size; };
   let was = r, wasOff = off(was), size = was + wasOff;
-  const most = apartBy(from, on(r)) / (1 - ASKS * Math.min(1, (own / far) ** 2));
+  const goes = apartBy(from, on(r)), most = Math.max(goes, Math.min(goes / (1 - ASKS * Math.min(1, (own / far) ** 2)), (PACE * Math.hypot(x - r * from[0], y - r * from[1])) / r));
   for (let i = 0; i < TRIES && Math.abs(size - was) > NEAR; i++) {
     const now = off(size), asks = 1 + (now - wasOff) / (size - was);
     [was, wasOff, size] = [size, now, Math.max(0.5 * r, Math.min(2 * r, size + now / (1 - Math.min(asks, SURELY))))];

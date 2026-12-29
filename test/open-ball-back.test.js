@@ -243,16 +243,23 @@ test('a mouse has such a ball follow it as closely as one that does not draw bac
   const finger = behind('*332', 0, 'touch'); assert.ok(Math.max(...finger.off) > 1.8 * Math.max(...plain) && finger.held === 'touch' && finger.runs === 'touch');
 });
 
-test('a ball that has little or nothing left to draw back has its places held to the rim, as the Pattern’s globe has; and out over the rim and back the hand finds it as it was', () => {
+test('a ball that has little or nothing left to draw back has its places held nearly to the rim; and out over the rim and back it turns evenly, and the hand finds it as it was', () => {
   // (a hand held each of them no farther out than 0.8 of its radius, and the place slipped by 16 px at the rim of 223, which draws back by a thirtieth, and of his ∗332 half open)
   for (const [sig, tile] of [['223', 0], ['3*', 0], ['5x', 0], ['*332', 0.22], ['*432', 0.22]]) for (const way of [0.2, 1.8, 4.1]) for (const pointerType of ['touch', 'mouse']) {
     const S = ballAt(sig, { tile }), { x, y } = S.parts.stage.sheetSeen(), far = (d) => [x + d * Math.cos(way), y + d * Math.sin(way)], p = S.under(far(190)), says = `${sig} at ${tile}, by ${(way / DEG).toFixed(0)}, ${pointerType}`, more = { pointerType }; let d = 190;
     S.say('pointerdown', 1, far(d), more); S.frames();
     const go = (to, step) => { while (Math.abs(to - d) > 1e-9) { d += Math.sign(to - d) * Math.min(step, Math.abs(to - d)); S.say('pointermove', 1, far(d), more); S.frames(); } S.frames(40); };
-    for (const share of [0.85, 0.95]) { while (d < share * sizeOf(S) - 1) { go(Math.min(d + 6, share * sizeOf(S)), 6); } const off = apart(S.at(p), far(d)); assert.ok(off < 0.5, `${says}: ${off.toFixed(1)} px beside the hand, ${(d / sizeOf(S)).toFixed(2)} of the way to the rim`); }
+    for (const [share, px] of [[0.85, 0.5], [0.95, 1], [0.98, 5]]) { while (d < share * sizeOf(S) - 1) { go(Math.min(d + 6, share * sizeOf(S)), 6); } const off = apart(S.at(p), far(d)); assert.ok(off < px, `${says}: ${off.toFixed(1)} px beside the hand, ${(d / sizeOf(S)).toFixed(2)} of the way to the rim`); }
     // (beside the ball it goes on, by less)
     const was = byOf(S); go(sizeOf(S) + 120, 6); assert.ok(turned(byOf(S), was) > 15, `${says}: ${turned(byOf(S), was).toFixed(0)} degrees beside the ball`);
-    go(190, 6); assert.ok(turned(byOf(S)) < 2.5, `${says}: back again, and ${turned(byOf(S)).toFixed(1)} degrees from where it was`); S.say('pointerup', 1, far(d), more);
+    go(190, 6); assert.ok(turned(byOf(S)) < 1, `${says}: back again, and ${turned(byOf(S)).toFixed(1)} degrees from where it was`); S.say('pointerup', 1, far(d), more);
+  }
+  // (and evenly over the rim, out and in again: held to the rim itself, a finger of 8 px a picture turned ∗332 by 20 degrees in one of them, and 332 by 12. A ball of one size that is so held, 33, is turned by 9)
+  for (const [sig, tile] of [['223', 0], ['*332', 0.22], ['*223', 0], ['332', 0], ['*332', 0], ['532', 0], ['*532', 0]]) for (const [way, aside] of [[0.3, 0], [0.3, 0.5]]) for (const pointerType of ['touch', 'mouse']) {
+    const S = ballAt(sig, { tile }), { x, y, r, own } = S.parts.stage.sheetSeen(), whole = Math.min(r, own), at = (s) => [x + s * Math.cos(way) - aside * whole * Math.sin(way), y + s * Math.sin(way) + aside * whole * Math.cos(way)], more = { pointerType }, N = Math.round((1.25 * whole) / 8); let was = byOf(S), most = 0, over = false;
+    S.say('pointerdown', 1, at(0), more); S.frames();
+    for (let i = 1; i <= 2 * N; i++) { const to = at(8 * (i <= N ? i : 2 * N - i)); S.say('pointermove', 1, to, more); S.frames(); most = Math.max(most, turned(byOf(S), was)); was = byOf(S); over ||= apart(to, [x, y]) > 1.05 * sizeOf(S); }
+    S.say('pointerup', 1, at(0), more); assert.ok(over && most < 5.5, `${sig} at ${tile}, ${pointerType}, ${aside ? 'aslant' : 'straight'} over the rim: ${most.toFixed(1)} degrees in a picture of 8 px`);
   }
 });
 
