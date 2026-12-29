@@ -4,13 +4,15 @@
 // page they would hold up every press and every picture. So a worker makes them, and the page has neither their equations nor the makers in its own program: only the worker's, as a text.
 //
 //   have(id)            the drawing as the stage takes it (surface-mesh.js, madeOf), or null where it is not made yet
-//   want(id)            it is needed now: it is made before anything else, first coarse (its small picture is drawn from that) and then fine. onMade(id, fine) says so each time
+//   want(id)            it is needed now: it is made before anything else, first coarse (its small picture is drawn from that) and then fine. onMade(id, fine) says so each time, and once where it cannot be made.
+//                       Of several the one that was asked for last is made first: it is the one in front
 //   failed(id)          it cannot be made
 //   ahead(ids)          they may be needed next: the worker makes them once nothing else is asked for
 //   picture(ask, then)  its small picture, { id, px, inks, cords, of }: then(bytes) once it is there. of: who asks, the 'key', whose picture is the first of all, the 'board' or the 'card'
 //   rest(of)            what it asked for and has not been begun is not needed any more, and of the board what is made ahead
 //
-// Where a browser has no worker, or it falls over, the same program runs on the page itself, and every answer is there at once.
+// Where a browser has no worker, or it falls over, the same program runs on the page itself: a drawing that is wanted is there at once, and the small pictures come one to a turn of the page. Where a policy forbids that
+// too, no drawing can be made, and the page's own shape stands.
 
 import { SURFACE_WORKER_SOURCE } from './surface-worker-data.js';
 import { madeOf } from './surface-mesh.js';
@@ -27,7 +29,7 @@ function startWorker(source) {
 function onPage(source) {
   let said = null;
   const own = { postMessage: (d) => { said = d; } };
-  new Function('self', source)(own);
+  try { new Function('self', source)(own); } catch (e) { return () => ({ it: null, error: String(e) }); }
   return (ask) => { own.onmessage({ data: ask }); return said; };
 }
 
@@ -38,7 +40,7 @@ export function createMaker({ onMade = () => {}, source = SURFACE_WORKER_SOURCE,
 
   function done(job, { it = null, error = '' } = {}) {
     if (job.want === 'picture') { if (it) job.then(it); return; }
-    if (!it) { failed.add(job.id); if (error && typeof console !== 'undefined') console.warn(`surface-maker: ${job.id}: ${error}`); return; }
+    if (!it) { failed.add(job.id); if (error && typeof console !== 'undefined') console.warn(`surface-maker: ${job.id}: ${error}`); onMade(job.id, false); return; }
     if (made.get(job.id)?.fine) return;
     made.set(job.id, it);
     onMade(job.id, it.fine);
@@ -48,7 +50,9 @@ export function createMaker({ onMade = () => {}, source = SURFACE_WORKER_SOURCE,
   function fell() {
     worker?.terminate?.(); worker = null; here ??= onPage(source);
     const job = busy; busy = null;
-    if (job) answerHere(job);
+    // (nothing is made ahead on the page: it would stand for a second or two)
+    for (let i = jobs.length; i--;) if (jobs[i].turn === AHEAD) jobs.splice(i, 1);
+    if (job && job.turn !== AHEAD) { if (job.want === 'picture') jobs.unshift(job); else answerHere(job); }
     next();
   }
   /** The worker, or this page in its place. */
@@ -62,10 +66,11 @@ export function createMaker({ onMade = () => {}, source = SURFACE_WORKER_SOURCE,
   function next() {
     while (!busy && jobs.length) {
       let i = 0;
-      for (let k = 1; k < jobs.length; k++) if (jobs[k].turn < jobs[i].turn) i = k;
+      for (let k = 1; k < jobs.length; k++) if (jobs[k].turn < jobs[i].turn || (jobs[k].turn === jobs[i].turn && jobs[k].turn <= FINE)) i = k;
       const [job] = jobs.splice(i, 1);
       if (job.want === 'mesh' && (failed.has(job.id) || made.get(job.id)?.fine)) continue;
       begin();
+      if (here && job.want === 'picture' && !answer) { busy = job; setTimeout(() => { busy = null; answerHere(job); next(); }, 0); return; }
       if (here) { answerHere(job); continue; }
       busy = job;
       try { worker.postMessage(askOf(job)); } catch { fell(); }
@@ -75,8 +80,8 @@ export function createMaker({ onMade = () => {}, source = SURFACE_WORKER_SOURCE,
   /** The mesh of `id`, at this turn: it moves up where it waits already. */
   function mesh(id, coarse, turn) {
     if (has(id, coarse)) return;
-    const waits = jobs.find((j) => j.want === 'mesh' && j.id === id && j.coarse === coarse);
-    if (waits) waits.turn = Math.min(waits.turn, turn); else jobs.push({ want: 'mesh', id, coarse, turn });
+    const at = jobs.findIndex((j) => j.want === 'mesh' && j.id === id && j.coarse === coarse), [waits] = at < 0 ? [] : jobs.splice(at, 1);
+    jobs.push({ want: 'mesh', id, coarse, turn: waits ? Math.min(waits.turn, turn) : turn });
   }
 
   const have = (id) => { if (id === 'torus' && !made.get(id)) made.set(id, madeOf(TORUS)); return made.get(id) || null; };

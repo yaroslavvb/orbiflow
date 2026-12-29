@@ -91,6 +91,7 @@ export function createAbout(els, { current, canShow, onShow, onTry, onModel = ()
   function close(quiet = false) {
     if (!open) return;
     open = false; stack = [];
+    unpaint();
     if (typeof dlg.close === 'function' && dlg.open) dlg.close(); else dlg.removeAttribute('open');
     body.textContent = '';
     focusQuiet(from);

@@ -1,6 +1,7 @@
 // The drawings of a surface are made beside the page, by a worker (src/surface-maker.js, surface-worker.js, surface-made.js): the board of the torus has twenty of them, and one may take half a second.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { createMaker } from '../src/surface-maker.js';
 import { answerTo } from '../src/surface-made.js';
 import { SURFACE_WORKER_SOURCE } from '../src/surface-worker-data.js';
@@ -84,7 +85,29 @@ test('the fine mesh stands just where the coarse one stood, so that nothing jump
   assert.equal(answerTo({ want: 'mesh', id: 'nothing' }), null);
 });
 
-test('the program that the worker is given is the one of these sources, and knows every drawing that is listed', () => {
+test('of the drawings that are pressed one after another the last is made first: it is the one in front', () => {
+  const { w, asked, answer } = slow(), maker = createMaker({ start: () => w });
+  for (const id of ['a', 'b', 'c', 'd']) maker.want(id);
+  for (let i = 0; i < 7; i++) answer();
+  assert.deepEqual(asked.map(said).slice(0, 4), ['coarse a', 'coarse d', 'coarse c', 'coarse b']);
+});
+
+test('one that cannot be made is said to the page, so that its own shape stands: by the worker\'s word, and where nothing may run at all', () => {
+  const { w, answer } = slow(), came = [], maker = createMaker({ start: () => w, onMade: (id, fine) => came.push([id, fine, maker.failed(id)]) }), warn = console.warn;
+  console.warn = () => {};
+  try {
+    maker.want('a'); answer(null, 'out of memory');
+    assert.deepEqual([came, maker.have('a')], [[['a', false, true]], null]);
+    const none = createMaker({ start: () => null, source: 'no program (' }); none.want('b');
+    assert.deepEqual([none.failed('b'), none.have('b')], [true, null]);
+  } finally { console.warn = warn; }
+});
+
+test('the program that the worker is given is the one of these sources, and knows every drawing that is listed', async () => {
+  // (as it was made, letter for letter, where the bundler is there to make it again: what a page built with --skip-gen would have)
+  let made = null;
+  try { const [{ bundleGeoWorker, ROOT }, { renderSurfaceWorkerData }] = await Promise.all([import('../tools/build-geo-worker.mjs'), import('../tools/build-surface-worker.mjs')]); made = renderSurfaceWorkerData(await bundleGeoWorker(`${ROOT}/src/surface-worker.js`)); } catch { made = null; }
+  if (made !== null) assert.ok(made === fs.readFileSync(new URL('../src/surface-worker-data.js', import.meta.url), 'utf8'), 'src/surface-worker-data.js is stale: node tools/build-surface-worker.mjs');
   assert.equal(/<\/script/i.test(SURFACE_WORKER_SOURCE), false);
   assert.equal(/\bhttps?:\/\//i.test(SURFACE_WORKER_SOURCE), false);
   for (const { id } of listed()) assert.match(SURFACE_WORKER_SOURCE, new RegExp(`\\b${id}\\b`), id);

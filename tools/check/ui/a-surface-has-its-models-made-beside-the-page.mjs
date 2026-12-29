@@ -8,7 +8,8 @@ import { baseFor, browser, errors, ok, openBare, recordError, rest, section, wai
 //   2. a press is answered by its tile at once, and by the drawing as soon as that is there; the address says it;
 //   3. a link to a drawing opens on that drawing: no picture of the page's own figure comes before it;
 //   4. a rim is red where the surface has a mirror there, and not where it runs on for ever, in one and the same film;
-//   5. the information card shows the same ones, tells of each, and puts one in front.
+//   5. the information card shows the same ones, tells of each, and puts one in front;
+//   6. while one is being made the Surface keeps its last picture, and after the scissors the one that he had comes back (two readers' finds of the same day).
 section('his ask of Mon 28 Dec 2026: a surface\'s models are made beside the page, on the board, on the card and by a link', async () => {
   const err0 = errors.length, sv = (P) => P.evaluate(() => window.orbiflow.surfaceViews.state());
   /** How much of what the Surface shows is there, and how much of that is a mirror's red. */
@@ -76,6 +77,32 @@ section('his ask of Mon 28 Dec 2026: a surface\'s models are made beside the pag
     await P.click('.ab-modtold:not([hidden]) .ab-show');
     await P.waitForFunction(() => window.orbiflow.surfaceViews.state().shown === 'costa', null, { timeout: 20000 });
     ok(!(await P.evaluate(() => window.orbiflow.about.state().open)), 'and its key puts it in front');
+    await ctx.close();
+  }
+  {
+    const ctx = await browser.newContext(contextOf(pick('laptop')[0], { colorScheme: 'dark' })), P = await ctx.newPage();
+    P.on('pageerror', (e) => recordError({ kind: 'pageerror', message: e.message, stack: e.stack || '' }));
+    // (a turn of the page that wiped the stage's canvas and drew nothing on it)
+    await P.addInitScript(() => {
+      const G = WebGL2RenderingContext.prototype, { clear, drawElements } = G; let wiped = false, drawn = 0; window.__blank = 0;
+      G.clear = function (...a) { if (this.canvas.id === 'c3') wiped = true; return clear.apply(this, a); };
+      G.drawElements = function (...a) { if (this.canvas.id === 'c3') drawn += a[1]; return drawElements.apply(this, a); };
+      const turn = () => { if (wiped && !drawn) window.__blank++; wiped = false; drawn = 0; requestAnimationFrame(turn); };
+      requestAnimationFrame(turn);
+    });
+    await P.goto(`${baseFor({ shipped: true })}#k=oo&tab=surface`, { waitUntil: 'load' });
+    await P.waitForFunction(() => window.orbiflow && window.orbiflow.state);
+    await rest(P);
+    const front = (id) => P.waitForFunction((w) => window.orbiflow.surfaceViews.state().shown === w && window.orbiflow.stage.pose.model === w, id, { timeout: 20000 }).then(() => true, () => false);
+    // (chosen with the board shut, so that nothing has been made ahead)
+    const first = await P.evaluate(() => { window.__blank = 0; const v = window.orbiflow.surfaceViews; v.set('knotted_wye'); return v.state().coming; }), came = await front('knotted_wye');
+    await waitFrames(P, 3);
+    const blank = await P.evaluate(() => window.__blank);
+    ok(first && came && blank === 0, 'while a drawing is being made the Surface keeps its last picture: no turn of the page leaves it empty', JSON.stringify({ first, came, blank }));
+    await P.click('#dec'); await P.waitForFunction(() => window.orbiflow.state().dec, null, { timeout: 5000 }); await rest(P);
+    const cut = await P.evaluate(() => window.orbiflow.surfaceViews.state().front);
+    await P.click('#dec'); await P.waitForFunction(() => !window.orbiflow.state().dec, null, { timeout: 5000 });
+    ok(cut !== 'knotted_wye' && (await front('knotted_wye')), 'the scissors work on the page\'s own shape, and once they are away the drawing that he had is in front again', `under the scissors: ${cut || 'the figure'}`);
     await ctx.close();
   }
   ok(errors.length === err0, 'no page errors', errors.slice(err0, err0 + 4).map((e) => e.message || e).join(' | '));

@@ -3,12 +3,10 @@
 // tube, and so it is turned, lit and smeared as the figure is, with the figure's inks.
 //
 // What the colours say, as on the figure:
-//   - a closed drawing shows its outside, in the colour of the figure's outside. (All that an eye outside a closed
-//     drawing can see of it faces out, also where it passes through itself.) Where it passes through itself runs a red
-//     line, as along the seam of the figure's cross-cap, with a bead where a line ends: at a pinch, or where three
-//     sheets meet.
-//   - a sheet with two sides and a rim shows the figure's two colours, its outside and its inside. (So does a closed one that
-//     passes through itself so far that its inside is out: Morin's sphere, half way through being turned inside out: `both`.)
+//   - a closed drawing shows its outside, in the colour of the figure's outside. Where it passes through itself runs a red line, as along the seam of the figure's cross-cap, with a bead where a line ends: at a pinch, or
+//     where three sheets meet.
+//   - a sheet with two sides and a rim shows the figure's two colours, its outside and its inside. So does a closed one that passes through itself so far that an eye outside it sees its inside too (`both`): Morin's
+//     sphere, half way through being turned inside out, the figure-eight torus, and Bonnet's pair.
 //   - a sheet with one side has no two colours to keep apart, and is drawn in one: as the figure's own Möbius band.
 //   - a rim is a red rail, as a mirror's is on the figure.
 //   - a line that lies on the sheet, the edge of a tile or a circle, is cut into it in its own colour, deep. (Red says that something is no plain sheet there.)
