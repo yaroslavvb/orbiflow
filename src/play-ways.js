@@ -67,6 +67,7 @@ export function createPlayWays({ deps, view, weaves, getTcBase }) {
     } else {
       add(addOrbits, addMirrors, addHandles, addSlides, addGlides, addCuts);
       if (view.onBall()) w.moves.push(move('spin', 'Spin around pole axis', 'orbit', 'Spin'));
+      else if (view.onInverted()) w.moves.push(move('spin', 'Spin around infinity', 'orbit', 'Spin'));
     }
     const list = [...w.points, ...w.lines, ...w.moves], had = list.map((x) => x.name.label);
     tellApart(list.map((x) => x.name));

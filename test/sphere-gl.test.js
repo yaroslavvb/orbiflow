@@ -9,8 +9,8 @@ import { printOf } from '../src/prints.js';
 import { collarsSphere, sceneSphere } from '../src/sphere.js';
 import { sphereChartGeom, sphereScaleAt, sheetOf, isSheetChart, unprojectSphere, onKnot } from '../src/sphere-chart.js';
 import { standSphere } from '../src/sphere.js';
-import { chartMarkSize, sphereMarkFade, globeMarkRadius } from '../src/sphere-marks.js';
-import { dashPen, glideInk, markRefScale, mirrorInk, themeOf } from '../src/marks.js';
+import { chartMarkSize, globeMarkRadius } from '../src/sphere-marks.js';
+import { MARK_FILL, dashPen, glideInk, markMost, markRefScale, mirrorInk, themeOf } from '../src/marks.js';
 import { apply3 } from '../src/gl-math.js';
 import { DEVICES } from '../tools/lib/devices.mjs';
 import { exposureSpan } from '../src/chain-gl-geom.js';
@@ -735,9 +735,10 @@ test('sphere-gl: on Lee\'s triangle and Mercator\'s strip a mark of the moving p
       for (const c of sceneSphere({ ...m.st, view: [1, 0, 0, 0, 1, 0, 0, 0, 1] }).cones) {
         const p = apply3(m.st.view, c.p), at = ink.mark(c), knot = T.knots.some((k) => k[0] * p[0] + k[1] * p[1] + k[2] * p[2] > 1 - 1e-5);
         if (knot && chart === 'mercator') { assert.equal(at, null, 'an end of the strip is nowhere on it'); continue; }
-        const { r } = chartMarkSize(G.S * T.scaleAt(p), markRefScale('S', G));
+        const { r } = chartMarkSize(G.S * T.scaleAt(p), markRefScale('S', G), markMost(v.width, v.height));
         assert.equal(at.dot, knot);
-        if (knot) assert.ok(at.ang >= 0.6 * texel && at.ang < 2 * texel && at.fade > 0 && at.fade <= 0.78);
+        // (its angle goes as the square of its size on the sheet: with marks twice as large, since Mon 28 Dec 2026, up to six points of a face for one and a half)
+        if (knot) assert.ok(at.ang >= 0.6 * texel && at.ang < 8 * texel && at.fade > 0 && at.fade <= MARK_FILL);
         else assert.ok(Math.abs(at.ang * G.S * T.scaleAt(p) / r - 1) < 1e-6, `${sig} on ${chart} at ${v.width}: ${at.ang * G.S * T.scaleAt(p)} px for ${r}`);
       }
     }
@@ -751,12 +752,12 @@ test('sphere-gl: on Lee\'s triangle and Mercator\'s strip a mark of the moving p
 test('sphere-gl: on the globe and the other charts of the ball a mark of the moving picture is as large as the one at rest at every zoom, and so is the pen of the dashes', () => {
   const said = [];
   for (const chart of ['globe', 'projdisc', 'lambert', 'stereo']) for (const { viewport: v } of DEVICES) for (const zoom of [0.6, 1, 1.5, 2.5, 4]) for (const fluid of [true, false]) {
-    const G = sphereChartGeom(chart, v.width, v.height, [0, 0], zoom), ink = ballInk(G, fluid), { ang, dot } = ink.mark(null);
+    const G = sphereChartGeom(chart, v.width, v.height, [0, 0], zoom), ink = ballInk(G), large = markMost(v.width, v.height), { ang, dot } = ink.mark(null);
     const off = [];
     for (let i = 0; i < 20; i++) for (let j = 0; j < 14; j++) {
       const at = unprojectSphere(G, ((i + 0.5) * v.width) / 20, ((j + 0.5) * v.height) / 14);
       if (!at) continue;
-      const k = sphereScaleAt(G, at.p), { r } = chart === 'globe' ? { r: globeMarkRadius(G.Rpx) } : chartMarkSize(k, markRefScale('S', G));
+      const k = sphereScaleAt(G, at.p), { r } = chart === 'globe' ? { r: globeMarkRadius(G.Rpx, large) } : chartMarkSize(k, markRefScale('S', G), large);
       off.push((ang * k) / r);
     }
     assert.equal(dot, false);
@@ -788,7 +789,7 @@ test('sphere-gl: a dash of the moving picture gives as much light across it as t
         o: { collar: [], dark, ground, fluidMarks: fluid }, motion: { kind: 'S', ...(isSheetChart(chart) ? { peirceVel: [1.5, 0] } : { omega: turnOf(0, 2, 0) }), open: 1 / 60, step: 1 / 60, frameT: 1 / 60, shutter: 1 },
       });
       assert.equal(faces.length, 6, `${sig} on ${chart} at ${zoom}${fluid ? ', over a fluid' : ''}: the six faces, once`);
-      const pens = [mirrorInk(dark, fluid || chart !== 'globe'), glideInk(dark, fluid || chart !== 'globe')], ofAll = ballInk(G, fluid);
+      const pens = [mirrorInk(dark, fluid || chart !== 'globe'), glideInk(dark, fluid || chart !== 'globe')], ofAll = ballInk(G), large = markMost(LAPTOP.W, LAPTOP.H);
       faces.forEach(({ S, fills }, f) => fills.filter((x) => pens.includes(x.ink)).forEach(({ alpha, ink, rows }) => {
         // (its light: over a fluid the faces hold the ink alone, and the page mixes it as a canvas mixes a line; elsewhere the ground is on them, and the moments are averaged in light)
         const [r, g, b, a] = rgba(ink), bare = parseHexRgb(ground), of = (own) => rgbToLin(bare.map((x, i) => x + ([r, g, b][i] / 255 - x) * a * own)).reduce((s, x) => s + x), lin = (own) => of(own) - of(0);
@@ -799,7 +800,7 @@ test('sphere-gl: a dash of the moving picture gives as much light across it as t
           const mid = [0, 1, 2].map((i) => at.reduce((s, p) => s + p[i], 0)), n = Math.hypot(...mid), wide = Math.hypot(...at[0].map((x, i) => x - at.at(-1)[i]));
           const place = apply3(VIEW, mid.map((x) => x / n)), px = isSheetChart(chart) ? sphereScaleAt(G, place) : ofAll.px();
           dashes++;
-          off.push([wide * px * light / dashPen(fluid || chart !== 'globe'), `${sig} on ${chart} at ${zoom}, ${dark ? 'night' : 'day'}${fluid ? ', over a fluid' : ''}: ${(wide * px).toFixed(1)} px wide at ${light.toFixed(2)} of its light`]);
+          off.push([wide * px * light / dashPen(fluid || chart !== 'globe', large), `${sig} on ${chart} at ${zoom}, ${dark ? 'night' : 'day'}${fluid ? ', over a fluid' : ''}: ${(wide * px).toFixed(1)} px wide at ${light.toFixed(2)} of its light`]);
         }
       }));
     }
@@ -813,8 +814,8 @@ test('sphere-gl: a dash of the moving picture gives as much light across it as t
 test('sphere-gl: on Peirce\'s square one size does for all the marks, wherever the ball has turned to, but for one hard by a knot', () => {
   const off = [];
   for (const { viewport: v } of DEVICES) for (const zoom of [0.6, 1, 2.5]) for (const sig of ['532', '*332', '*432', '3*2']) {
-    const G = sphereChartGeom('peirce', v.width, v.height, [0, 0], zoom), { ang } = ballInk(G, true).mark(null), cones = sceneSphere({ ...makeModel(parseSignature(sig)).st, view: [1, 0, 0, 0, 1, 0, 0, 0, 1] }).cones;
-    for (const a of [0, 0.5, 1, 1.5]) for (const c of cones) { const p = apply3(rodriguesSO3(0.6 * a, 0.7 * a, 0.39 * a), c.p), k = sphereScaleAt(G, p); if (!onKnot('peirce', p, 0.25)) off.push((ang * k) / chartMarkSize(k, markRefScale('S', G)).r); }
+    const G = sphereChartGeom('peirce', v.width, v.height, [0, 0], zoom), { ang } = ballInk(G).mark(null), cones = sceneSphere({ ...makeModel(parseSignature(sig)).st, view: [1, 0, 0, 0, 1, 0, 0, 0, 1] }).cones;
+    for (const a of [0, 0.5, 1, 1.5]) for (const c of cones) { const p = apply3(rodriguesSO3(0.6 * a, 0.7 * a, 0.39 * a), c.p), k = sphereScaleAt(G, p); if (!onKnot('peirce', p, 0.25)) off.push((ang * k) / chartMarkSize(k, markRefScale('S', G), markMost(v.width, v.height)).r); }
   }
   off.sort((a, b) => a - b);
   const [few, half, most] = [0.05, 0.5, 0.95].map((u) => off[Math.floor(u * off.length)]);
@@ -834,7 +835,7 @@ test('sphere-gl: the marks of a zoom are laid into the faces at the next rest, o
     assert.deepEqual(warm(1), fluidMarks ? [1, 1, 1, 1, 1, 1] : [6], `${name}: the first rest`);
     assert.deepEqual(turn(1), [0, 0, 0, 0, 0, 0], name);
     // (in the stereographic chart a larger ball is also seen less far out, and its marks may come to the same size again)
-    const size = (zoom) => ballInk(sphereChartGeom(sphereChart, LAPTOP.W, LAPTOP.H, null, zoom), fluidMarks).key;
+    const size = (zoom) => ballInk(sphereChartGeom(sphereChart, LAPTOP.W, LAPTOP.H, null, zoom)).key;
     let was = 1;
     for (const zoom of [1.15, 1, 1.12, 1.4]) {
       const anew = size(zoom) !== size(was);
@@ -891,15 +892,13 @@ test('sphere-gl: the smaller pictures of the cube with the marks are made once i
 // (the class of the case above. Until Thu 24 Dec 2026 a mark on Lambert's disc was half as large in motion as at rest, and on it, on
 // the projective disc, on Peirce's square and on the stereographic chart it had the ink of the globe's, .5 of it for .78)
 test('sphere-gl: on the ball\'s flat charts a mark has the ink that it has at rest, under every print, and on the round ones its size wherever the ball is turned', () => {
-  for (const fluid of [false, true]) {
-    assert.equal(ballInk(sphereChartGeom('globe', 1376, 894, [0, 0], 1), fluid).mark(null).fade, sphereMarkFade(fluid), 'the globe\'s marks have the ball\'s own ink');
-    for (const chart of ['lambert', 'projdisc', 'stereo', 'peirce']) assert.equal(ballInk(sphereChartGeom(chart, 1376, 894, [0, 0], 1), fluid).mark(null).fade, sphereMarkFade(true), chart);
-  }
+  // (one ink for all of them since Mon 28 Dec 2026, and under every print. Until then the globe's was .5 of it over a print of its own colours)
+  for (const chart of ['globe', 'lambert', 'projdisc', 'stereo', 'peirce']) assert.equal(ballInk(sphereChartGeom(chart, 1376, 894, [0, 0], 1)).mark(null).fade, MARK_FILL, chart);
   for (const chart of ['lambert', 'projdisc', 'stereo']) for (const { viewport: v } of DEVICES) for (const zoom of [0.6, 1, 3]) for (const view of [VIEW, rodriguesSO3(0.9, -0.6, 0.4)]) {
-    const G = sphereChartGeom(chart, v.width, v.height, [0, 0], zoom), ink = ballInk(G, false);
+    const G = sphereChartGeom(chart, v.width, v.height, [0, 0], zoom), ink = ballInk(G);
     for (const c of sceneSphere({ ...makeModel(parseSignature('*532')).st, view: [1, 0, 0, 0, 1, 0, 0, 0, 1] }).cones) {
-      const p = apply3(view, c.p), k = sphereScaleAt(G, p), at = ink.mark(c), { r } = chartMarkSize(k, markRefScale('S', G));
-      assert.deepEqual([at.dot, at.fade], [false, sphereMarkFade(true)]);
+      const p = apply3(view, c.p), k = sphereScaleAt(G, p), at = ink.mark(c), { r } = chartMarkSize(k, markRefScale('S', G), markMost(v.width, v.height));
+      assert.deepEqual([at.dot, at.fade], [false, MARK_FILL]);
       // (the stereographic chart's scale goes with the place, and a turn takes a mark through all of them)
       if (chart !== 'stereo' && !(chart === 'projdisc' && p[2] < 0)) assert.ok(Math.abs((at.ang * k) / r - 1) < 1e-9, `${chart} at ${v.width}, zoom ${zoom}: ${at.ang * k} px for ${r}`);
     }

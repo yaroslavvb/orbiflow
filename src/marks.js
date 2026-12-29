@@ -1,28 +1,35 @@
 // marks.js — crystallographic order marks (2-lens, 3..9 n-gons, >=10 ring/badge) and shared mirror ink palette.
 // Angles follow each copy's frame (`framesOf`), so orientations evolve continuously under sliders and re-cutting.
 
-import { projectEuclidInto, seenScale } from './euclid-chart.js';
+import { projectEuclidInto, seenScale, isInverted, invertedAt } from './euclid-chart.js';
 import { bandCurve, bandLineScale, markAngleChart, project, projectIdeal, radialCurve, radialLineSeen, radialScaleAtPx } from './chart.js';
 import { straightRim } from './chart-kinds.js';
 import { radialRho } from './radial-chart.js';
 import { deepLine, deepPixelScale, deepSight, runIn } from './hyp-deep-zoom.js';
 import { unitPt } from './hyp.js';
-import { lightOut, smooth, smoothstep, wrapPi } from './gl-math.js';
+import { areaOfState } from './tree.js';
+import { clamp01, lightOut, smooth, smoothstep, wrapPi } from './gl-math.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LEE_ID, MERCATOR_ID } from './chart-ids.js';
 
 const TAU = 2 * Math.PI;
-/** Max mark screen radius (px). */
-export const MARK_MAX = 5;
-/** How strong a mark's ink is: the picture is the chainmail's, and the marks say where its points are, quietly. */
-export const MARK_FADE = 0.5;
-/** A mark's radius on the surface is at most this (0.08 of a unit of length), and at least MARK_UNIT_MIN. */
-export const MARK_UNIT = 0.08, MARK_UNIT_MIN = 0.025;
+/** The largest that a mark is, its radius in px, on a small screen. */
+export const MARK_MAX = 10;
+/**
+ * … and in a picture W by H px: a hundredth of its shorter side where that is more. All that is drawn of the group in a picture is so many parts of this one number: its marks, how wide its lines are and how large their arrows, the cusps' dots.
+ * His note of Mon 28 Dec 2026, 12:18, of 222 on a globe of 1354 px: "the generators are nearly invisible. Generators should be more prominent, so make them, make them at least two times larger". Until then a mark was 5 px on every screen, by his word of 3 Dec
+ * ("crystallographic generator symbols right now are too prominent, maybe make them a little smaller or faded", said of 6.5 px in the ink's full strength), and a line 1.3.
+ */
+export const markMost = (W, H) => Math.round(10 * Math.max(MARK_MAX, Math.min(W, H) / 100 || 0)) / 10;
+/** How strong a mark's ink is, on every print. */
+export const MARK_FILL = 0.85;
+/** A mark's radius on the surface is at most this (0.16 of a unit of length), and at least MARK_UNIT_MIN. */
+export const MARK_UNIT = 0.16, MARK_UNIT_MIN = 0.05;
 /** Of the way from a point to the nearest wall of its cell, a mark's radius takes this share at most. */
-export const MARK_ROOM = 0.25;
-/** Minimum screen radius (px) to draw a crystallographic shape instead of a dot, and badge threshold. */
-export const MARK_SHAPE_MIN = 1.6, MARK_BADGE_MIN = 2.5;
-/** Clean sub-pixel radius floor (px) and fade ramp bounds [fadeLo, fadeHi] so tiny marks fade without aliasing. */
-export const MARK_FLOOR = 0.55, MARK_FADE_LO = 0.25, MARK_FADE_HI = 1.05;
+export const MARK_ROOM = 0.5;
+/** Minimum screen radius (px) to draw a crystallographic shape instead of a dot; and how large a mark of a high order is, as a part of the picture's largest, from which on it is a ring with its number (badgeOf). */
+export const MARK_SHAPE_MIN = 1.6, MARK_BADGE_MIN = 0.5;
+/** Clean sub-pixel radius floor (px); and how small a mark is, as a part of the picture's largest, where it begins to fade and where it is gone: far out they are specks side by side, a veil over the print. */
+export const MARK_FLOOR = 0.55, MARK_FADE_LO = 0.05, MARK_FADE_HI = 0.21;
 /** Alpha multipliers for 2D canvas fade buckets (weak, mid, full). */
 export const MARK_FADE_MULTS = [0.22, 0.55, 1.0];
 /** Bucket index (0..2) for a mark fade alpha in (0, 1]. */
@@ -30,22 +37,24 @@ export const markFadeBucket = (alpha) => (alpha >= 0.82 ? 2 : alpha >= 0.40 ? 1 
 
 /**
  * A mark's radius (px) where the picture shows `k` px to a unit of length (disc.js, scaleAt): `unit` of a unit
- * (MARK_UNIT, or less where the point has little room: markUnits), and no more than MARK_MAX. So the copies about the
- * middle of a picture are all of one size, as on that page, and the ones towards the rim shrink with everything else
- * there.
+ * (MARK_UNIT, or less where the point has little room: markUnits), and no more than the picture's largest, `most`. So the
+ * copies about the middle of a picture are all of one size, as on that page, and the ones towards the rim shrink with
+ * everything else there.
  */
-export const markRadius = (k, unit = MARK_UNIT) => Math.max(0.7, Math.min(MARK_MAX, unit * k));
+export const markRadius = (k, unit = MARK_UNIT, most = MARK_MAX) => Math.max(0.7, Math.min(most, unit * k));
 
 /**
  * Reference pattern scale (CSS px per surface unit) for chart geometry `G` of surface kind `'H' | 'E' | 'S'`.
  * Smooth in chart parameters so marks scale proportionally with the local pattern scale `k / kRef` without pops.
  * On Riemann's sphere it is the largest that the ball has anywhere; and as one zooms in from 8 times to 32, by and by the largest that
- * the picture has (`whole`: not so). By the plane's infinity a cell is thousands of times smaller than there, and at 1,000 times a mark was a thirtieth of a px.
+ * the picture has (`whole`: not so). On the inverted plane, whose copies grow without end round the plane's origin, it is the one a cell from that, or the largest that the picture has where that is less.
+ * By the plane's infinity a cell is thousands of times smaller than there, and at 1,000 times a mark was a thirtieth of a px.
  */
 export function markRefScale(kind, G, scaleE = 0, whole = false) {
   if (kind === 'E') {
     if (!G || G.chartId === PLANE_ID) return scaleE > 0 ? scaleE : (G && G.scaleE > 0 ? G.scaleE : 0);
     if (G.chartId === PROJ_ID) return G.Rpx / Math.max(1e-6, G.projR || 2.6);
+    if (isInverted(G)) { const { unit, k, past } = invertedAt(G); return whole ? unit : Math.min(unit, (past * past) / k); }
     if (G.chartId === RIEMANN_ID) {
       const vz = G.riemannView ? G.riemannView[8] : 1;
       const maxInv = vz >= 0 ? 1 : 0.5 * (1 + Math.sqrt(Math.max(0, 1 - vz * vz)));
@@ -73,13 +82,14 @@ export function markRefScale(kind, G, scaleE = 0, whole = false) {
 
 /**
  * Compute mark screen radius `r` (px), unfloored `rawR`, and sub-pixel fade `alpha` in [0, 1] at local scale `k`,
- * proportional to `k / kRef` relative to the reference mark radius `min(maxR, unit * kRef)`.
+ * proportional to `k / kRef` relative to the reference mark radius `min(maxR, unit * kRef)`. most: the picture's largest (markMost).
  */
 export function markLocalRadius(k, kRef, unit = MARK_UNIT, opts = null) {
-  const maxR = opts && opts.maxR !== undefined ? opts.maxR : MARK_MAX;
+  const most = opts && opts.most > 0 ? opts.most : MARK_MAX;
+  const maxR = opts && opts.maxR !== undefined ? opts.maxR : most;
   const minR = opts && opts.minR !== undefined ? opts.minR : MARK_FLOOR;
-  const fadeLo = opts && opts.fadeLo !== undefined ? opts.fadeLo : MARK_FADE_LO;
-  const fadeHi = opts && opts.fadeHi !== undefined ? opts.fadeHi : MARK_FADE_HI;
+  const fadeLo = opts && opts.fadeLo !== undefined ? opts.fadeLo : MARK_FADE_LO * most;
+  const fadeHi = opts && opts.fadeHi !== undefined ? opts.fadeHi : MARK_FADE_HI * most;
   const pen = opts && opts.pen > 0 ? opts.pen : 1;
   if (!(k > 0) || !Number.isFinite(k)) return { r: 0, rawR: 0, alpha: 0 };
   const kEff = k / pen;
@@ -97,15 +107,34 @@ export function markLocalRadius(k, kRef, unit = MARK_UNIT, opts = null) {
  * is under MARK_FADE_LO (markLocalRadius). Undefined in the other charts, where it is not told by the distance alone.
  */
 export function marksSeenTo(G) {
-  const kRef = markRefScale('H', G), k = (MARK_FADE_LO * kRef) / Math.min(MARK_MAX, MARK_UNIT * kRef);
+  const kRef = markRefScale('H', G), most = markMost(G.W, G.H), k = (MARK_FADE_LO * most * kRef) / Math.min(most, MARK_UNIT * kRef);
   return G.chartId === DISC_ID ? G.Rpx / k - 1 : G.chartId === KLEIN_ID ? Math.pow(G.Rpx / k, 2 / 3) : undefined;
 }
 
-/** That size for a mark drawn large, as a cut's own features are (o.mark), and for the others: smaller `beside` large ones. pen: what a pixel of the picture at zoom 1 is there. */
-export const largeMarkSize = (k, kRef, unit, pen = 1) => markLocalRadius(k, kRef, 1.3 * unit, { pen, maxR: 8.5 });
-export const plainMarkSize = (k, kRef, unit, beside, pen = 1) => markLocalRadius(k, kRef, (beside ? 0.8 : 1) * unit, { pen, maxR: beside ? 0.8 * MARK_MAX : MARK_MAX });
-/** The line round a mark of radius r drawn large (px), and how strong a small one is filled. */
-export const markPen = (r) => Math.max(0.4, r * 0.22), markFill = (fluid) => (fluid ? 0.85 : MARK_FADE);
+/** That size for a mark drawn large, as a cut's own features are (o.mark), and for the others: smaller `beside` large ones. most: the picture's largest (markMost); pen: what a pixel of the picture at zoom 1 is there. */
+export const largeMarkSize = (k, kRef, unit, most, pen = 1) => markLocalRadius(k, kRef, 1.3 * unit, { pen, most, maxR: 1.7 * most });
+export const plainMarkSize = (k, kRef, unit, beside, most, pen = 1) => markLocalRadius(k, kRef, (beside ? 0.8 : 1) * unit, { pen, most, maxR: beside ? 0.8 * most : most });
+/** How far a mark that is drawn large reaches from its point at the most, with its line and the glow of a chosen one, as a part of the picture's largest: so far beside the picture a copy may stand and still come into it. */
+export const MARK_REACH = 2.7;
+/**
+ * How wide the glow round a chosen mark of radius r is, px, both sides together, to the next half: so much of the picture's largest mark at the most, and no more than so many times the mark's own radius. So it shrinks with the mark, and
+ * no glow lies over the next one's, for a mark has at most a quarter of the way to its neighbour (MARK_ROOM). (As wide everywhere, twice as wide as until Mon 28 Dec 2026, those of a chosen P2 of 237 were one yellow ring on a phone.)
+ */
+const GLOW_MOST = 0.92, GLOW_OF = 1.8;
+export const markGlow = (r, most) => Math.round(2 * Math.min(GLOW_MOST * most, GLOW_OF * r)) / 2;
+/** … and how small a chosen one is drawn at the least, as a part of the picture's largest, and from which size on at all. */
+export const CHOSEN_LEAST = 0.2, CHOSEN_FROM = 0.14;
+/**
+ * A chosen handle's or cusp's ring, at each place where its comma stands, where the unit has k px: { r, glow }, its radius and how wide it is, px, or null. As large as a share of a unit, a cusp's a smaller
+ * one, for about a point of 23∞ three of them stand 0.22 of a unit from one another; and 1.3 of the picture's largest mark at the most. A handle has one everywhere, and none is smaller than 0.3 of that mark, for
+ * there may be no larger one in the picture; a cusp has its dot too, and rings only as far out as one sees them. (Until Mon 28 Dec 2026 there was one as large as that however far out, and a cusp's too: twice as large they were a yellow band on the rim.)
+ */
+export function chosenRing(k, most, isCusp) {
+  const own = Math.min(1.3 * most, (isCusp ? 0.085 : 0.15) * k), r = isCusp ? own : Math.max(0.3 * most, own);
+  return r >= CHOSEN_FROM * most ? { r, glow: Math.max(0.5, Math.round(1.08 * r) / 2) } : null;
+}
+/** The line round a mark of radius r drawn large (px); and the one round a plain mark, dark by night and light by day, half of which is seen, outside of the mark: by it a mark stands out from a ground that is as light as its own ink. */
+export const markPen = (r) => Math.max(0.4, r * 0.22), markRim = (r, most) => Math.min(0.28 * most, Math.max(0.35, 0.38 * r));
 
 /**
  * Local screen pattern scale (CSS px per surface unit) at screen coordinate `(x, y)` for chart geometry `G`.
@@ -144,35 +173,38 @@ export function screenScaleAt(kind, G, x, y, scaleE = 0) {
   return G.chartId === KLEIN_ID ? G.Rpx * Math.pow(1 - r2, 0.75) : 0.5 * G.Rpx * (1 - r2);
 }
 
+/** How large an arrowhead is where the pattern is as large as it gets, and the least that one is drawn, as parts of the picture's largest mark. */
+export const ARROW_MOST = 1.24, ARROW_LEAST = 0.22;
 /**
- * Directional arrowhead screen size (px) at `(x, y)` proportional to local pattern scale, or 0 if sub-threshold.
+ * Directional arrowhead screen size (px) at `(x, y)` proportional to local pattern scale, and 0 where that is under `minSize`: it comes up from nothing there, and is all there at half as much again, so that none comes or goes by a leap as a line turns in from the rim.
  */
-export function markArrowSize(kind, G, x, y, baseSize = 6.2, scaleE = 0, minSize = 1.1) {
+export function markArrowSize(kind, G, x, y, baseSize = ARROW_MOST * MARK_MAX, scaleE = 0, minSize = ARROW_LEAST * MARK_MAX) {
   const kRef = markRefScale(kind, G, scaleE);
   if (!(kRef > 0)) return baseSize;
   const k = screenScaleAt(kind, G, x, y, scaleE);
   const sz = baseSize * Math.min(1, k / kRef);
-  return sz >= minSize ? sz : 0;
+  return sz * clamp01(2 * (sz / minSize - 1));
 }
 
-/** The least an arrowhead is drawn, px. */
-const ARROW_LEAST = 1.1;
 /**
- * How a line's arrowheads are laid (px): `size` large where the pattern is as large as it gets, none smaller than `least`, 85 apart;
- * and in how many px to the unit one is large enough at all (leastScale: hypLineArrowPlacements looks for none where there are fewer).
+ * How a line's arrowheads are laid (px), `most` the picture's largest mark: so large where the pattern is as large as it gets, none smaller than `least`, 85 apart;
+ * and in how many px to the unit one is large enough at all (leastScale: hypLineArrowPlacements looks for none where there are fewer). pen: what a pixel of the picture at zoom 1 is there.
  */
-export const markArrowOpts = (kind, G, scaleE, size = 6.2, least = ARROW_LEAST) => ({
-  size, sizeAt: (x, y) => markArrowSize(kind, G, x, y, size, scaleE, least), spacing: 85, minLen: 20, edgeMargin: 16,
-  leastScale: kind === 'H' ? (markRefScale(kind, G, scaleE) * Math.max(ARROW_LEAST, least)) / size : 0,
-});
+export function markArrowOpts(kind, G, scaleE, most, pen = 1) {
+  const size = ARROW_MOST * most * pen, least = ARROW_LEAST * most * pen;
+  return {
+    size, sizeAt: (x, y) => markArrowSize(kind, G, x, y, size, scaleE, least), spacing: 85, minLen: 4 * most, edgeMargin: 3.2 * most,
+    leastScale: kind === 'H' ? (markRefScale(kind, G, scaleE) * least) / size : 0,
+  };
+}
 
 /**
  * How large each point's mark may be, on the surface: MARK_ROOM of the way to the nearest wall of its cell, taken as
  * half the way to the nearest other marked point of the picture's list (a copy of another cone point or of itself, a
  * mirror's corner), and MARK_UNIT at most. (A cusp and a handle's waist are listed by one place a turn, where their
  * commas stand: places of no meaning to a neighbour, so they are not counted. On 23∞ the cusp's stood 0.15 from the
- * point of order 3 and shrank its triangle to a speck.) On 3333 every point has room and its mark is 0.08 of a
- * unit; on 237, whose points of orders 2 and 3 are 0.28 apart, theirs are 0.036.
+ * point of order 3 and shrank its triangle to a speck.) On 3333 every point has room and its mark is 0.16 of a
+ * unit; on 237, whose points of orders 2 and 3 are 0.28 apart, theirs are 0.07.
  * Read off the copy of each point nearest the picture's middle; every copy has the same answer, and it moves smoothly
  * with every Length and Twist, so no mark changes size at a stroke.
  *   cones   the picture's list [{ f, p, port?, corner? }] (p: a point of the hyperboloid, or of the plane)
@@ -211,6 +243,15 @@ export const isRingOrder = (n) => marked(n) && n >= MARK_RING_MIN;
 /** A triangle is drawn a little larger than the other polygons, a lens longer than it is wide (see markShape). */
 export const cornerRadius = (n, r) => r * (n === 3 ? 1.25 : 1.08);
 export const LENS_LONG = 1.25, LENS_WIDE = 0.95;
+/**
+ * How many times longer and wider the shape of the order n is that reaches so much farther on every side, `by` in parts of the mark's radius: [along it, across it]. It is that shape again, a lens a longer and a wider one: by it a painter fills what is seen of
+ * the line round a mark, as a stroke with sharp corners has it.
+ */
+export function markGrown(n, by) {
+  if (n === 2) return [1 + (by * Math.hypot(1, LENS_WIDE / LENS_LONG)) / LENS_WIDE, 1 + by / (LENS_WIDE / 2)];
+  const k = 1 + (marked(n) && n < MARK_RING_MIN ? by / (cornerRadius(n, 1) * Math.cos(Math.PI / n)) : by);
+  return [k, k];
+}
 
 /**
  * A marked point's shape, added to a path (a Path2D or a canvas's context): a lens for order 2 (its long axis along
@@ -248,52 +289,75 @@ export function markShape(path, n, x, y, r, ang) {
   }
 }
 
-/** A turn mark's tails, in shares of the mark's radius: how long (the Tables' proportions for 3, 4 and 6), how wide, and how far inside the core they begin. */
+/**
+ * A screw's tails, in shares of the mark's radius: how long (the Tables' proportions for 3, 4 and 6), how wide, and how
+ * far inside the core they begin. A lens's go on along its sides, round by LENS_SWEEP, radians, in LENS_PARTS straight
+ * parts.
+ */
 export const tailLong = (n) => (n === 3 ? 0.82 : n === 4 ? 0.68 : 0.62);
-export const TAIL_WIDE = 0.175, TAIL_INSET = 0.167;
+export const TAIL_WIDE = 0.175, TAIL_INSET = 0.167, LENS_SWEEP = (32 * Math.PI) / 180;
+const LENS_PARTS = 4;
+/** How many tails the screw n over m has, n / gcd(n, m): one for each step of its stair, and none where nothing rises. */
+export function screwTails(n, m) {
+  let steps = m ? 1 : 0;
+  while ((steps * m) % n) steps++;
+  return steps;
+}
+/** The screw n over m seen from its other side: the same step on for a turn that goes the other way round. */
+export const otherSide = (n, m) => (m ? n - m : 0);
 
 /**
- * The tails that give a turn's mark its sense, as the International Tables for Crystallography draw a screw axis
- * (and his catalogue of polar groups after them): at every corner of the core a straight bar that prolongs the side
- * arriving there, the corners taken the way of the turn, so that the mark is a pinwheel whose tails point the way
- * the turn goes. A half turn goes neither way and has none. A mark of order ten or more is a ring (markShape): six
- * tails leave it along the ring.
- *   n      the turn's order
+ * The tails that make the mark of a turn the screw n over m, as the International Tables for Crystallography draw one,
+ * and his catalogue of polar groups after them (the Animated Groups repository, enumerate/correspondence_symbols.py): a
+ * turn by an n-th of a round, counter-clockwise on the screen, that takes the colors (or the time) m n-ths of their
+ * round on. They stand evenly round the core, the first at the corner along `ang`. Each is a straight bar that prolongs
+ * the side arriving at its corner, the corners taken counter-clockwise, the way that the stair climbs. Where m is over
+ * half of n it climbs in fewer steps the other way, and the mark is the mirror image. At half of n the screw is its own
+ * mirror image, and is drawn as the catalogue has it, clockwise. The two of a lens go on along its sides. A mark of
+ * order ten or more is a ring (markShape), and its tails leave it along the ring.
  *   r, ang the mark's radius and its heading, as markShape takes them (px; on the screen, y down)
- *   sense  +1: the turn is counter-clockwise on the screen; -1: clockwise; 0: none
- * Returns one four-cornered figure a tail, [[x, y] × 4]: its first side lies along the core's side, from just
- * inside the corner to the tail's end; the other long side is on the core's side of it.
+ * Returns an outline for each: along the side's line from just inside the corner to the tail's end, and back on the
+ * core's side of that line.
  */
-export function turnTails(n, x, y, r, ang, sense) {
-  if (!(n >= 3) || !sense || !(r > 0)) return [];
-  const ring = n >= MARK_RING_MIN, m = ring ? 6 : n, rr = cornerRadius(n, r), s = sense > 0 ? 1 : -1;
-  const side = 2 * rr * Math.sin(Math.PI / m), long = Math.min(tailLong(n) * r, 0.9 * side), wide = TAIL_WIDE * r, inset = TAIL_INSET * r;
-  const out = [];
-  for (let k = 0; k < m; k++) {
-    const a = ang + (TAU * k) / m, vx = x + rr * Math.cos(a), vy = y + rr * Math.sin(a);
-    let dx, dy;
-    if (ring) {
-      // (along the ring, the way of the turn: counter-clockwise on a screen with y down is the way the angle falls)
-      dx = s * Math.sin(a); dy = -s * Math.cos(a);
-    } else {
-      // (the corner before this one, going round the way of the turn: the side from it arrives here)
-      const b = a + (s * TAU) / m, px = x + rr * Math.cos(b), py = y + rr * Math.sin(b), l = Math.hypot(vx - px, vy - py);
-      dx = (vx - px) / l; dy = (vy - py) / l;
-    }
-    // (the tail's body hangs on the core's side of the side's line)
-    let nx = -dy, ny = dx;
-    if (nx * (vx - x) + ny * (vy - y) > 0) { nx = -nx; ny = -ny; }
-    const x0 = vx - dx * inset, y0 = vy - dy * inset, x1 = vx + dx * long, y1 = vy + dy * long;
-    out.push([[x0, y0], [x1, y1], [x1 + nx * wide, y1 + ny * wide], [x0 + nx * wide, y0 + ny * wide]]);
-  }
-  return out;
+export function turnTails(n, m, x, y, r, ang) {
+  const count = r > 0 ? screwTails(n, m) : 0, way = 2 * m < n ? 1 : -1, tail = n === 2 ? lensTail : n >= MARK_RING_MIN ? ringTail : sideTail;
+  return Array.from({ length: count }, (_, k) => tail(x, y, r, ang + (TAU * k) / count, way, n, count));
+}
+/** The tail at the corner of a polygon that lies along `a`: the side arrives from the corner before it, going round `way`, 1 for counter-clockwise (on a screen with y down the way that the angle falls). */
+function sideTail(x, y, r, a, way, n) {
+  const rr = cornerRadius(n, r), b = a + (way * TAU) / n, u = rr * Math.cos(a), v = rr * Math.sin(a);
+  return bar(x, y, r, u, v, u - rr * Math.cos(b), v - rr * Math.sin(b), Math.min(tailLong(n) * r, 1.8 * rr * Math.sin(Math.PI / n)));
+}
+function ringTail(x, y, r, a, way, n, count) {
+  const rr = cornerRadius(n, r), c = Math.cos(a), s = Math.sin(a);
+  return bar(x, y, r, rr * c, rr * s, way * s, -way * c, Math.min(tailLong(n) * r, 1.8 * rr * Math.sin(Math.PI / count)));
+}
+/** A bar that goes `long` px on from the place (u, v) of the core's edge, seen from its middle (x, y), in the direction (dx, dy). Its body hangs on the core's side of its line. */
+function bar(x, y, r, u, v, dx, dy, long) {
+  const l = Math.hypot(dx, dy), ex = dx / l, ey = dy / l, wide = (v * ex > u * ey ? -1 : 1) * TAIL_WIDE * r, inset = TAIL_INSET * r;
+  const at = (along, off) => [x + u + along * ex - off * ey, y + v + along * ey + off * ex];
+  return [at(-inset, 0), at(long, 0), at(long, wide), at(-inset, wide)];
+}
+/** The tail at the tip of a lens that lies along `a`: the side that comes to the tip clockwise goes on past it, on the circle through both tips. */
+function lensTail(x, y, r, a) {
+  const tip = LENS_LONG * r, deep = (LENS_WIDE * r) / 2, R = (tip * tip + deep * deep) / (2 * deep), at = Math.asin(tip / R), from = at - (TAIL_INSET * r) / R, to = at + LENS_SWEEP, c = Math.cos(a), s = Math.sin(a), out = [], back = [];
+  const on = (R1, t) => { const u = R1 * Math.sin(t), v = R - deep - R1 * Math.cos(t); return [x + c * u - s * v, y + s * u + c * v]; };
+  for (let i = 0; i <= LENS_PARTS; i++) { const t = from + ((to - from) * i) / LENS_PARTS; out.push(on(R, t)); back.unshift(on(R - TAIL_WIDE * r, t)); }
+  return out.concat(back);
+}
+/** A tail as convex pieces, for a painter that takes no others: one, or the two halves of a lens's. (The smear of a thing is a little darker at each seam: by its four straight parts such a tail was striped.) */
+export function tailPieces(q) {
+  const parts = q.length / 2 - 1, by = Math.ceil(parts / 2), last = q.length - 1;
+  return Array.from({ length: parts / by }, (_, i) => [q[i * by], q[(i + 1) * by], q[last - (i + 1) * by], q[last - i * by]]);
 }
 
 /** The badge of the order n at a mark's radius r: { label, r (its ring's radius, px), pen (how wide that is), font }. */
 export function badgeOf(n, r) {
-  const label = String(Math.round(n)), br = Math.max(r * 1.85, label.length >= 2 ? 7.8 : 6.4), fontPx = Math.max(7.2, Math.min(10.5, br * (label.length >= 2 ? 0.92 : 1.15)));
-  return { label, r: br, pen: Math.max(1.15, Math.min(1.55, r * 0.28)), font: `600 ${fontPx.toFixed(1)}px system-ui, -apple-system, sans-serif` };
+  const label = String(Math.round(n)), br = Math.max(r * 1.85, label.length >= 2 ? 7.8 : 6.4), fontPx = Math.max(7.2, br * (label.length >= 2 ? 0.92 : 1.15));
+  return { label, r: br, pen: Math.max(1.15, r * 0.28), font: `600 ${fontPx.toFixed(1)}px system-ui, -apple-system, sans-serif` };
 }
+/** How far above its point a feature's name stands, px, its pill 18 high (copy-labels.js): clear of the mark there, of the order n and the radius r. r 0: none is drawn. */
+export const nameAbove = (n, r) => (r > 0 ? 11 + (isRingOrder(n) && r >= MARK_BADGE_R ? badgeOf(n, r).r : 1.25 * r) + 0.5 * markPen(r) : 14);
 /**
  * Draw a clean ring + crisp integer badge ('13', '30', ...) for orders n >= MARK_RING_MIN at readable radius
  * (r >= MARK_BADGE_R). Returns true if the badge was drawn, or false when n < 10 or r < MARK_BADGE_R (the caller
@@ -368,18 +432,25 @@ export function markPath(n, r) {
   for (let k = 0; k < n; k++) { const a = a0 + (TAU * k) / n; pts.push(f(rr * Math.cos(a)) + ' ' + f(rr * Math.sin(a))); }
   return 'M' + pts.join('L') + 'Z';
 }
+/** And the tails that make it the screw n over m (turnTails), a path of their own: '' where it has none. */
+export function tailsPath(n, m, r) {
+  const at = n === 2 ? 0 : -Math.PI / 2 + (n % 2 ? 0 : Math.PI / n), f = (v) => Math.round(v * 100) / 100;
+  return turnTails(n, m, 0, 0, r, at).map((q) => `M${q.map(([x, y]) => `${f(x)} ${f(y)}`).join('L')}Z`).join('');
+}
 
-// Mirror-line RGBA inks shared by 2D canvas and WebGL renderers (night/day and over-fluid variants).
+// Mirror-line RGBA inks shared by 2D canvas and WebGL renderers (night/day and over-fluid variants). A gray by night, at his word of Sat 5 Dec 2026, 12:12, of the white lines that they were: "they're a little too bright … should be more subdued gray type". It stayed so when they became twice as wide.
 export const MIRROR_INK = {
   night: [150, 160, 168, 0.62],
-  day: [70, 84, 104, 0.75],
+  // (as light as this it stands out from the Quotient's deep tiles too, whose dark edge it covers since it is so wide: in the lighter gray of until then, 70 84 104, the mirrors of ∗642 were fainter by day than before they were widened)
+  day: [42, 53, 68, 0.8],
   nightFluid: [210, 222, 232, 0.44],
   dayFluid: [50, 64, 82, 0.4],
 };
 // Translation-generator RGBA inks (cool teal/cyan, distinct from neutral mirrors and warm dashed glides).
 const TRANS_INK = {
   night: [128, 214, 210, 0.74],
-  day: [20, 114, 118, 0.72],
+  // (darker since the lines are so wide, as the mirrors': in 20 114 118 those of oo were all but lost by day on the Quotient's deep teal)
+  day: [10, 84, 88, 0.8],
   nightFluid: [148, 228, 224, 0.68],
   dayFluid: [16, 102, 108, 0.66],
 };
@@ -405,9 +476,30 @@ export const planeGlideInk = (dark) => (dark ? 'rgba(235,196,136,0.72)' : 'rgba(
 /** The ink of a crosscap's line in the hyperbolic plane, and of an arc's. */
 export const crossInk = (dark) => (dark ? 'rgba(235,196,136,0.78)' : 'rgba(130,78,38,0.70)');
 export const arcInk = (dark) => (dark ? 'rgba(190,206,214,0.48)' : 'rgba(60,76,92,0.42)');
-/** How wide a mirror is drawn (px), and a line in dashes: finer over the Fluid. */
-export const mirrorPen = (fluid) => (fluid ? 1.1 : 1.3), dashPen = (fluid) => (fluid ? 1.1 : 1.25);
-/** The line round a point's mark over a fluid. */
+/** How wide a mirror is drawn (px), and a line in dashes, `most` the picture's largest mark (markMost): finer over the Fluid. */
+export const mirrorPen = (fluid, most) => (fluid ? 0.22 : 0.26) * most, dashPen = (fluid, most) => (fluid ? 0.22 : 0.25) * most;
+/**
+ * How wide a line of the group is at the most on a hyperbolic surface, the plane's unit: a tenth of the root of one copy's area, by which no more than a quarter of the plane is under the mirrors of a triangle however small its copies are; Infinity for a surface that has no area of its own (ff, f∗, f×).
+ * So in the middle of a picture a line is as wide as its pen, and toward the rim it shrinks with all that is round it, as his note of Thu 17 Dec 2026, 12:06, has it: "as everything around it shrinks, the generator size should also shrink". (Until Mon 28 Dec it was as wide everywhere, and the outer tenth of ∗237 on a phone
+ * a gray ring; twice as wide it would have been a fifth.) The card's painters ask it at every pixel, a canvas has line-steps.js.
+ */
+const LINE_ROOM = 0.1;
+export function lineRoom(model) {
+  const area = model && model.kind === 'H' && model.st ? areaOfState(model.st) : 0;
+  return area > 1e-9 ? LINE_ROOM * Math.sqrt(area) : Infinity;
+}
+/**
+ * The same on the flat plane, where its picture shrinks toward an edge (Riemann's sphere, the projective disc): as wide as the pen where a copy is as large as in the plane at zoom 1, `cssScale` px to the unit, and beyond it a share of the copy; over a fluid only from half that size on, for so fine a one
+ * would soon be lost there.
+ */
+export const flatLineRoom = (pen, cssScale, over) => pen / (cssScale * (over ? 0.5 : 1));
+/** … and of an arc between two features. */
+export const arcPen = (most) => 0.21 * most;
+/**
+ * Where a crown's mirrors run up to a corner at infinity they crowd: each goes out as the px between two of them fall from `hi` to `lo`, if there is the room for that on the screen: more than `small` px about the corner's place on the rim.
+ */
+export const crowdedAt = (most) => ({ lo: 0.2 * most, hi: 0.64 * most, small: 0.57 * most });
+/** The line round a point's mark. */
 export const markRimInk = (dark) => (dark ? 'rgba(12,18,17,0.72)' : 'rgba(255,255,255,0.78)');
 /** The glow of what is chosen: under a line or a ribbon, and round a point's mark. */
 export const glowInk = (dark) => (dark ? 'rgba(255,214,64,0.9)' : 'rgba(255,196,0,0.95)');
@@ -544,11 +636,11 @@ export function traceArrowHeadsOnPolyline(path, pts, opts = {}) {
 
 /**
  * Compact horocyclic arc parameters for a cusp dot at screen `(x, y)` with inward normal `(ix, iy)` and
- * standard horocycle screen radius `rad`. Returns null if the cusp is too small to draw an arc cleanly.
+ * standard horocycle screen radius `rad`, `most` the picture's largest mark. Returns null if the cusp is too small to draw an arc cleanly.
  */
-export function cuspArcParams(x, y, ix, iy, rad, cw = false) {
+export function cuspArcParams(x, y, ix, iy, rad, most, cw = false) {
   if (!(rad >= 5)) return null;
-  const hR = Math.max(5.5, Math.min(13.5, 0.42 * rad));
+  const hR = Math.max(1.1 * most, Math.min(2.7 * most, 0.84 * rad));
   const cx = x + hR * ix, cy = y + hR * iy;
   const base = Math.atan2(-iy, -ix), span = 0.78;
   const a0 = base - span, a1 = base + span;
@@ -562,6 +654,8 @@ export function cuspArcParams(x, y, ix, iy, rad, cw = false) {
   };
 }
 
+/** How large the arrowhead of a cusp's turn is, as a part of the picture's largest mark. */
+export const CUSP_ARROW = 1.04;
 /** So large (px, projectIdeal's rad) a cusp's horocycle is on the screen at the least for the cusp to have its mark, and how high its ideal point then stands at the most, where the chart tells that by the height alone. */
 export const CUSP_LEAST = 4;
 export function cuspsSeenTo(G) {
@@ -569,8 +663,8 @@ export function cuspsSeenTo(G) {
   for (let i = 0; i < 40; i++) { const z = Math.sqrt(lo * hi); if (projectIdeal(G, [z, 0, z]).rad < CUSP_LEAST) hi = z; else lo = z; }
   return hi;
 }
-/** The radius (px) of a cusp's dot; rad: its horocycle's own on the screen (projectIdeal, chart.js). */
-export const cuspDot = (rad) => Math.max(1.3, Math.min(3.6, 0.2 * rad));
+/** The radius (px) of a cusp's dot; rad: its horocycle's own on the screen (projectIdeal, chart.js); most: the picture's largest mark. */
+export const cuspDot = (rad, most) => Math.max(0.26 * most, Math.min(0.72 * most, 0.4 * rad));
 /**
  * How strong its two parts are by that size, the dot and the arc with its arrow: they come in from nothing as a zoom or a hand brings a cusp nearer. By the rim there are cusps by the hundred, and with each part there at one stroke the
  * rim of ∗23∞ had a string of white dots, and under a zoom of a hundredth one or another went on or off in every picture.
@@ -601,8 +695,8 @@ export function cuspStandsIn(G, pt, ix, iy, r) {
 }
 
 /** Append a compact cusp-rotation horocyclic arc + directional arrowhead into `arcPath` and `headPath`. */
-export function traceCuspArrow(arcPath, headPath, x, y, ix, iy, rad, { size = 5.4, cw = false } = {}) {
-  const p = cuspArcParams(x, y, ix, iy, rad, cw);
+export function traceCuspArrow(arcPath, headPath, x, y, ix, iy, rad, { most = MARK_MAX, size = CUSP_ARROW * most, cw = false } = {}) {
+  const p = cuspArcParams(x, y, ix, iy, rad, most, cw);
   if (!p) return false;
   if (cw) {
     arcPath.moveTo(p.cx + p.hR * Math.cos(p.a1), p.cy + p.hR * Math.sin(p.a1));
@@ -789,18 +883,21 @@ export function hypBasePx(G) {
 /** `target`, or the nearest to it that goes a whole number of times into the step of the tiles (0: there is none). */
 const fitPeriod = (stepL, target) => (stepL > 1e-6 ? stepL / Math.max(1, Math.round(stepL / target)) : target);
 
+/** How long a dash and its gap are together, as a part of the picture's largest mark: of a glide or a crosscap's line, and of an arc. */
+export const DASH_LAP = 2.4;
+const ARC_LAP = 1.6;
 /**
- * Intrinsic hyperbolic arc-length dash specification for a cross/glide or orthogeodesic arc line.
+ * Intrinsic hyperbolic arc-length dash specification for a cross/glide or orthogeodesic arc line, `most` the picture's largest mark.
  * When stepL > 0, fits an integer number of periods inside the tile step stepL so every copy shares phase.
  */
-export function hypDashSpec(basePx, stepL = 0, isArc = false) {
+export function hypDashSpec(basePx, stepL = 0, isArc = false, most = MARK_MAX) {
   const bucket = hypDashBucket(basePx);
   const qStep = stepL > 1e-6 ? Math.round(stepL * 1e6) : 0;
-  const key = `${bucket}|${qStep}|${isArc ? 1 : 0}`;
+  const key = `${bucket}|${qStep}|${isArc ? 1 : 0}|${most}`;
   const cached = HYP_DASH_CACHE.get(key);
   if (cached) return cached;
   const duty = isArc ? 3 / 8 : 7 / 12;
-  const periodH = fitPeriod(stepL, (isArc ? 8 : 12) / bucket);
+  const periodH = fitPeriod(stepL, ((isArc ? ARC_LAP : DASH_LAP) * most) / bucket);
   const spec = { bucket, periodH, dashH: periodH * duty, duty, stepL: stepL > 1e-6 ? stepL : 0 };
   HYP_DASH_CACHE.set(key, spec);
   return spec;
@@ -812,14 +909,14 @@ export function euclidDashBucket(scaleEBase) {
   return Math.max(48, Math.round(base / 16) * 16);
 }
 
-/** Intrinsic world-unit dash specification for Euclidean glide/crosscap lines. */
-export function euclidDashSpec(scaleEBase, isArc = false) {
+/** Intrinsic world-unit dash specification for Euclidean glide/crosscap lines, `most` the picture's largest mark. */
+export function euclidDashSpec(scaleEBase, isArc = false, most = MARK_MAX) {
   const bucket = euclidDashBucket(scaleEBase);
-  const key = `${bucket}|${isArc ? 1 : 0}`;
+  const key = `${bucket}|${isArc ? 1 : 0}|${most}`;
   const cached = EUCLID_DASH_CACHE.get(key);
   if (cached) return cached;
   const duty = isArc ? 3 / 8 : 7 / 12;
-  const periodE = (isArc ? 8 : 12) / bucket;
+  const periodE = ((isArc ? ARC_LAP : DASH_LAP) * most) / bucket;
   const spec = { bucket, periodE, dashE: periodE * duty, duty };
   EUCLID_DASH_CACHE.set(key, spec);
   return spec;
@@ -873,12 +970,12 @@ function arrowCrowdFade(k, periodPx) {
   const eff = periodPx * Math.pow(2, Math.min(20, dyadicLevel(k)));
   return smooth((eff - ARROW_GAP * 0.75) / (0.5 * ARROW_GAP));
 }
-/** Arrow k's size (px) where it stands at (x, y), its neighbours periodPx away; 0 where it is too small to draw. */
+/** Arrow k's size (px) where it stands at (x, y), its neighbours periodPx away; 0 where it is too small to be seen. */
 function arrowSizeAt(opts, k, periodPx, x, y) {
   const crowd = arrowCrowdFade(k, periodPx);
   if (!(crowd > 0.02)) return 0;
-  const size = (typeof opts?.sizeAt === 'function' ? opts.sizeAt(x, y) : opts?.size ?? 6.2) * crowd;
-  return size >= ARROW_LEAST ? size : 0;
+  const size = (typeof opts?.sizeAt === 'function' ? opts.sizeAt(x, y) : opts?.size ?? ARROW_MOST * MARK_MAX) * crowd;
+  return size > 0.2 ? size : 0;
 }
 /** Of `count` arrows, every how many-th is tried: a power of two, so that no more than `most` are. */
 export const arrowStep = (count, most) => (count > most ? 1 << Math.ceil(Math.log2(count / most)) : 1);
@@ -1143,7 +1240,8 @@ function lineReachOver(G, p0, v0, least) {
 /**
  * Surface-anchored directional arrowhead placements `[{ x, y, ux, uy, ang, size }]` along hyperbolic geodesic `rawN`
  * across all hyperbolic charts (`disc`, `uhp`, `klein`, `band`, `equi`, `log`, `area`, `soft`).
- * Arrow positions are pinned to hyperbolic arc-length `s = s0 + k * arrowSpec.periodH` and never drift under pan/zoom.
+ * Arrow positions are pinned to hyperbolic arc-length: a quarter of `arrowSpec.periodH` ahead of `s0 + k * periodH`, the way that the arrow goes, and never drift under pan/zoom.
+ * (Ahead, for the waist of a surface that is all funnel, ff, f∗, f× and 22f, is run both ways: so the arrows of the one way stand halfway between those of the other. Until Mon 28 Dec 2026 each lay on one of the other way, which nobody could tell at 6 px, and at twice that every pair was a star.)
  */
 export function hypLineArrowPlacements(G, flags, rawN, orient, arrowSpec, s0 = 0, opts = null) {
   const seen = hypLineSeen(G, flags, rawN);
@@ -1152,11 +1250,11 @@ export function hypLineArrowPlacements(G, flags, rawN, orient, arrowSpec, s0 = 0
   const { periodH } = arrowSpec;
   if (!(periodH > 0)) return [];
   const { W, H } = flags;
-  const sgn = orient < 0 ? -1 : 1;
+  const sgn = orient < 0 ? -1 : 1, first = s0 + 0.25 * sgn * periodH;
   // Note: v0 = (n1/w, -n0/w, 0) equals mcross(n, p0) = -mcross(p0, n), matching hypLineScreenRuns's `orient` sign.
   // Verify on disc: at p0 with n = (0, 1, 0), v0 = (1, 0, 0) (rightward).
-  const kMin = Math.ceil((sMin - s0) / periodH);
-  const kMax = Math.floor((sMax - s0) / periodH);
+  const kMin = Math.ceil((sMin - first) / periodH);
+  const kMax = Math.floor((sMax - first) / periodH);
   if (kMax < kMin) return [];
   const stepK = arrowStep(kMax - kMin + 1, 128);
   const out = [];
@@ -1164,9 +1262,9 @@ export function hypLineArrowPlacements(G, flags, rawN, orient, arrowSpec, s0 = 0
   // (most of a line runs where an arrow would be a speck, and all of it was tried until 24 Dec 2026: 2 ms of every picture of oo in the band)
   const large = lineReachOver(G, p0, v0, opts?.leastScale);
   if (!large) return out;
-  const kFrom = Math.max(kMin, Math.floor((large[0] - s0) / periodH)), kTo = Math.min(kMax, Math.ceil((large[1] - s0) / periodH));
+  const kFrom = Math.max(kMin, Math.floor((large[0] - first) / periodH)), kTo = Math.min(kMax, Math.ceil((large[1] - first) / periodH));
   for (let k = Math.ceil(kFrom / stepK) * stepK; k <= kTo; k += stepK) {
-    const s = s0 + k * periodH;
+    const s = first + k * periodH;
     const p = geodesicPoint(p0, v0, s);
     const pt = project(G, p);
     if (!pt || !Number.isFinite(pt[0] + pt[1])) continue;
@@ -1247,7 +1345,8 @@ export function euclidCurveArrowPlacements(G, W, H, eView, l, sLo, sHi, arrowSpe
     const t = sSurf - s0;
     const wx = l.p[0] + tux * t, wy = l.p[1] + tuy * t;
     projectEuclidInto(G, [wx, wy, 1], pOut);
-    if (!Number.isFinite(pOut[0] + pOut[1])) continue;
+    // (nor one that stands on the far half of the ball: those about the plane's infinity were all laid over the front, a fan of them in the first picture of 22× there, and since they are twice as large a solid wedge. Found Mon 28 Dec 2026)
+    if (!Number.isFinite(pOut[0] + pOut[1]) || !(pOut[2] > 0)) continue;
     if (pOut[0] < -20 || pOut[0] > W + 20 || pOut[1] < -20 || pOut[1] > H + 20) continue;
     if ((G.chartId === PROJ_ID || G.chartId === RIEMANN_ID) && Math.hypot(pOut[0] - G.cx, pOut[1] - G.cy) > G.Rpx) continue;
     if (G.chartId === RIEMANN_ID) {

@@ -90,6 +90,10 @@ test('the full app gets the same view, in its own words, wherever this page stan
   const github = at('https://yaroslavvb.github.io/orbiflow/orbiflow-mini/');
   assert.match(github, /^https:\/\/yaroslavvb\.github\.io\/orbiflow\/#k=.*&v=.*&z=2&pan=0\.1_0$/);
   assert.doesNotMatch(github, /camera/);
+  // Its usual nozzle is a large one, so ours goes along for the print that has any.
+  assert.match(github, /&nozzle=0\.2&/);
+  const clocks = update(state, { print: 'clocks' });
+  assert.doesNotMatch(fullLink(clocks, pose, new URL('http://localhost/')), /nozzle/);
   assert.match(at('https://some.spacesheep.app/'), /^https:\/\/spacesheep\.dev\/@yaroslavvb\/orbiflow#/);
   assert.match(at('http://localhost:8000/dist/'), /^https:\/\/yaroslavvb\.github\.io\/orbiflow\/#/);
 });

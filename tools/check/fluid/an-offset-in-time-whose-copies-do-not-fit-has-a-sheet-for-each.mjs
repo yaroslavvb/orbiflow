@@ -66,5 +66,16 @@ section('his note of Sun 27 Dec 2026, 15:01, for the offsets in time ("The piece
     ok(film.every((r) => !r.problem) && film[0].copies === 2 && !film[0].sheets && at > 0 && film.slice(at).every((r) => r.sheets === 2), 'a Length of oo with half a period moved from 1.2 to 4: never refused, on two copies side by side at first and with a sheet for each time from some Length on', `(from step ${at} of ${film.length}; ${film.filter((r) => r.problem).length} refused)`);
     ok(at > 0 && film[at].far <= 1.5 * near + 0.005 && most(film) <= 1.5 * most(bare) + 0.01, 'and the picture makes no leap where the one takes the place of the other, nor anywhere', `(${pct(film[at].far)} of it changes in that step, ${pct(near)} at the most in the steps about it; at the most ${pct(most(film))} in one, and ${pct(most(bare))} without the offset)`);
   }
+  // ---- a press that brings another number of sheets leaves the specks afloat (all of them went out in that frame at first, and came back one by one over three seconds)
+  {
+    const { ctx, page } = await steppedAt(LAPTOP, 'k=oo&print=jets', '');
+    const rows = await page.evaluate(async () => {
+      const O = window.orbiflow, S = window.__step, out = [], afloat = () => O.specks().at.filter((x) => x[2] >= 0 && x[2] < 1e4).length; await S.frames(420);
+      for (const law of ['t3.1.0.0.0', 't5.0.0.1.0', 't2.1.0.0.0', '']) { const was = afloat(); O.tc(law); await S.frames(1); out.push({ law, was, is: afloat(), sheets: O.tc().sheets }); await S.frames(30); }
+      return out;
+    });
+    await ctx.close();
+    ok(rows.every((r) => r.was >= 30 && r.is >= r.was - 2) && rows[0].sheets === 3 && rows[1].sheets === 5, 'the specks afloat stay as an offset is put on, changed and taken off', `(${rows.map((r) => `"${r.law}", ${r.sheets} sheets: ${r.was} before, ${r.is} in the next picture`).join('; ')})`);
+  }
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 60);

@@ -32,7 +32,8 @@ section('his note of Sun 20 Dec 2026, 20:03 ("when the animation stops automatic
     ['2345 in Voronoi, which stands still, with Play on', 'laptop', 'k=2345&print=chain&play=1', ['Play\'s key, by the mouse', 'Space']],
   ]) {
     const { ctx, page: P } = await openBare(contextOf(pickDevices(device)[0]), hash), animated = !/print=chain/.test(hash), play = /play=1/.test(hash), bad = [], said = [];
-    await P.waitForFunction(([animated, play]) => { const f = window.orbiflow, s = f.state(), t = { jets: () => f.jets()?.clock, clocks: () => f.clocks().t, draw: () => f.draw().t, waves: () => f.waves().t }[s.print]?.() ?? null; return (!animated || t > 0.2) && (!play || f.play()?.done > 0); }, [animated, play], { polling: 50, timeout: 30000 }).catch(() => null);
+    // (nor before the pane has its own painter: on a rented NVIDIA card with five of these pages at once that took 21 s, and until then Play goes at a picture or two a second and stands for two at times, Mon 28 Dec 2026)
+    await P.waitForFunction(([animated, play]) => { const f = window.orbiflow, s = f.state(), t = { jets: () => f.jets()?.clock, clocks: () => f.clocks().t, draw: () => f.draw().t, waves: () => f.waves().t }[s.print]?.() ?? null; return (!animated || t > 0.2) && (!play || f.play()?.done > 0) && !f.disc.awaitsPainter?.(); }, [animated, play], { polling: 50, timeout: 60000 }).catch(() => null);
     const before = await read(P), ran = await moves(P);
     if (!(ran.print === animated && ran.play === play && before.anim.shown === animated && before.go.pressed === play && (!animated || (!before.anim.pressed && before.anim.pic === 'stop')))) bad.push(`awake: ${JSON.stringify({ before, ran })}`);
     for (const hand of hands) {

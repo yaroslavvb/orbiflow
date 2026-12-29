@@ -5,6 +5,7 @@
 // geometries has its own way to be moved; on the hyperbolic plane every move goes through moveStep.
 //
 //   movePattern(from, to, …)     the point under the hand goes where the hand went, in the chart's own coordinates
+//   movePlane(dx, dy)            a flat pattern goes on its plane, in whatever chart that is seen
 //   turnPattern(p, angle, …)     about the point p; a hand turns Riemann's sphere about a place of it, as it is seen
 //   carryBy(M)                   the whole picture goes by the motion M;  placeAt(zoom, off)  it stands so near, its middle there
 //   moveStep(step, …)            one step of the hyperbolic plane (hyp.js, straightStep and its kin). One that would go
@@ -37,6 +38,8 @@ import { tcStandAgain, tcStanding } from './tc-kernel.js';
 import { PLANES, partWay } from './three-planes.js';
 
 const ROSETTE_GRIP_PX = 28;
+/** A place that is no farther than so from the finger is held, px. */
+const HELD_PX = 0.05;
 /** The most a zoom deep in the picture goes in one step, in logarithm: each step's motion stays of the order of 1. */
 const DEEP_STEP = 1;
 
@@ -125,10 +128,16 @@ export function createPageCamera({ page, ask, parts }) {
 
   // ---- the sphere
 
-  function slideSphere(from, to) {
+  /** (What Unfold has laid open may be a ball that draws back as it turns: then a place that is held goes to where it is under the hand after that. page-open-hand.js, lands) */
+  function slideSphere(from, to, held = true, sample = null) {
     const st = page.view.m.st, dx = to[0] - from[0], dy = to[1] - from[1];
     if (isSheetChart(activeSphereChart())) { panPeirce(st, dx, dy); disc.setPeircePan(st.peircePan); }
-    else { const was = st.view.slice(); pan(page.view.m, from, to); tell(mul(st.view, transpose3(was))); }
+    else {
+      const was = st.view.slice(), own = disc.ownBall?.(), at = own && held ? parts.openHand.lands(from, to) : null;
+      // (the meter of the drift asks where the place is seen by then. What no hand holds, or no farther than so, it does not judge)
+      if (sample && own) { if (at && at.off < HELD_PX) { sample.then = at.then; sample.radius = disc.Rpx(); } else sample.excluded = true; }
+      pan(page.view.m, from, at?.to ?? to); tell(mul(st.view, transpose3(was)));
+    }
     noteMove(Math.hypot(dx, dy));
   }
 
@@ -168,6 +177,8 @@ export function createPageCamera({ page, ask, parts }) {
     disc.carryFlat(dx, dy); page.view.movedAt = performance.now();
     markPatternDirty();
   }
+  /** The plane itself goes, in whatever chart it is seen and whatever a hand does there: by Play, on the inverted plane. */
+  const movePlane = (dx, dy) => { page.hand.probedSlideId = null; page.view.moves++; slidePlane(dx, dy); };
   /** On the ring a turn of it is a slide of the strip that is laid round it. */
   function slideRing(turn, counts) {
     page.view.moves++;
@@ -296,12 +307,13 @@ export function createPageCamera({ page, ask, parts }) {
    *   anew     a move of its own, not the next of a hand's; or 'kept', the first of one that goes on from there
    *   sample   what the meter of the hand's own slides keeps of it
    *   anchor   it holds a point under a pointer: nothing may change where it ends
+   *   held     the point is under a finger or a mouse, or was as that let go. (Two fingers on a trackpad hold none)
    */
-  function movePattern(from, to, batch = false, anew = false, sample = null, anchor = false) {
+  function movePattern(from, to, batch = false, anew = false, sample = null, anchor = false, held = true) {
     const kind = page.view.m.kind;
     if (kind === 'B') return;
     page.hand.probedSlideId = null;
-    if (kind === 'S') return slideSphere(from, to);
+    if (kind === 'S') return slideSphere(from, to, held, sample);
     if (kind === 'E') return slideFlat(from, to);
     if (disc.deep()) return slideDisc(from, to, batch, anew, sample, anchor);     // (whichever chart it is: slideDeep)
     if (chartKind() === 'uhp') return slideHalfPlane(from, to, batch, sample, anchor);
@@ -314,7 +326,12 @@ export function createPageCamera({ page, ask, parts }) {
     const kind = page.view.m.kind;
     if (!p || !Number.isFinite(a) || Math.abs(a) < 1e-9 || !p.every(Number.isFinite) || kind === 'B') return;
     page.hand.probedSlideId = null;
-    if (kind === 'S') { const { st } = page.view.m, was = st.view.slice(); stepSphere(st, p[0] * a, p[1] * a, p[2] * a, rotation); tell(mul(st.view, transpose3(was))); noteMove(); return; }
+    if (kind === 'S') {
+      const { st } = page.view.m, was = st.view.slice(), stood = !free && disc.ownBall?.() ? [disc.Rpx(), disc.cx(), disc.cy()] : null; stepSphere(st, p[0] * a, p[1] * a, p[2] * a, rotation); tell(mul(st.view, transpose3(was))); noteMove();
+      // (and where that is a ball that has another size by it, and with that its middle a little higher or lower, the place about which it was turned stays where it was)
+      if (stood) { const [r, x, y] = stood, now = disc.Rpx(); slideSphere(p, [(p[0] * r + x - disc.cx()) / now, (p[1] * r + disc.cy() - y) / now]); }
+      return;
+    }
     if (kind === 'E') { turnFlat(p, a, free, own, rotation); return; }
     if (!(p[2] >= 1)) return;
     if (chartKind() === 'band' && !free) return;                        // (the strip lies level, as a frieze does: a hand slides it and turns nothing)
@@ -679,6 +696,7 @@ export function createPageCamera({ page, ask, parts }) {
       page.pane.sharpAnchor = null;
       disc.invalidateSharpAnchor();
     } else disc.setZoomAbout(next);
+    if (m?.kind === 'S' && onSheet()) parts.openHand.resized();
     // Only the displacement caused by this gesture can be exposed.
     // A layout change or a recentre between draws must stay sharp.
     const dx = disc.cx() - cx, dy = disc.cy() - cy;
@@ -772,5 +790,5 @@ export function createPageCamera({ page, ask, parts }) {
     return page.view.patZoom;
   }
 
-  return { clocksCam, clocksCamAnew, standAnew, fenceFlat, movePattern, turnPattern, moveStep, carryBy, placeAt, movePlace, applyDeepShift, standInPane, zoomPattern, zoomEnd, setZoom };
+  return { clocksCam, clocksCamAnew, standAnew, fenceFlat, movePattern, movePlane, turnPattern, moveStep, carryBy, placeAt, movePlace, applyDeepShift, standInPane, zoomPattern, zoomEnd, setZoom };
 }

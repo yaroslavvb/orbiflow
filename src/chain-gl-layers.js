@@ -3,7 +3,7 @@
 // chain-gl-ribbons.js, the lines in chain-gl-lines.js, and what the layers share in chain-gl-insts.js.
 
 import { isOutlineOnlyCollar } from './prints.js';
-import { MARK_SHAPE_MIN, markRefScale, largeMarkSize, plainMarkSize, markPen, markFill, marked, isPort, isBend, markTurn, markHeading, MARK_UNIT, beyondCorners } from './marks.js';
+import { MARK_SHAPE_MIN, MARK_FILL, MARK_REACH, markMost, lineRoom, markRefScale, largeMarkSize, plainMarkSize, markPen, markRim, marked, isPort, isBend, markTurn, markHeading, MARK_UNIT, beyondCorners } from './marks.js';
 import { projectInto, uhpReachSeen, funnelView, bandReachSeen } from './chart.js';
 import { projectEuclidInto, euclidMarkAngle } from './euclid-chart.js';
 import { ringEdges } from './euclid-draw.js';
@@ -266,23 +266,22 @@ function drawFunnelCuffsLayer(ctx, frame, funnelCount) {
 // ---- Cone-point & corner marks ----
 
 function drawConesLayer(ctx, frame) {
-  const { drawCones, cones, inkRgb, inkLin, sharpLinear, gRgb, gCol, orders, frames, mark, markUnit, colors, isEuclid, isEuclidRing, euclidGeom, isFluidMarks, G, pen, scaleE, W, H } = frame;
+  const { drawCones, cones, inkRgb, inkLin, sharpLinear, gRgb, gCol, orders, frames, mark, markUnit, most, colors, isEuclid, isEuclidRing, euclidGeom, G, pen, scaleE, W, H } = frame;
   if (!drawCones) return false;
   if (!cones || !cones.length) return true;
   const { _p3 } = ctx;
 
-  // (`rim`: the line round a mark, as disc-paint-2d.js, paintCones, has it)
-  const fluid = !!(frame.fluidMarks || (isEuclidRing && isFluidMarks)), rim = fluid && !frame.scene?.mirrorsUnder;
-  const outline = rim && toColor4Over(inkOf(MARK_RIM, frame.dark), sharpLinear, gRgb, gCol);
-  const coneMarkCol = faded(toColor4Over([inkRgb[0], inkRgb[1], inkRgb[2], markFill(fluid)], sharpLinear, gRgb, gCol), frame.laid);
+  // (the line round a mark, and the mark, as disc-paint-2d.js, paintCones, has them)
+  const outline = faded(toColor4Over(inkOf(MARK_RIM, frame.dark), sharpLinear, gRgb, gCol), frame.laid);
+  const coneMarkCol = faded(toColor4Over([inkRgb[0], inkRgb[1], inkRgb[2], MARK_FILL], sharpLinear, gRgb, gCol), frame.laid);
   const ink4 = [inkLin[0], inkLin[1], inkLin[2], 1];
   const kRef = markRefScale(isEuclid ? 'E' : 'H', isEuclidRing ? euclidGeom : G, scaleE);
   const ringHalf = euclidGeom?.ringHalf || DEFAULT_RING_HALF;
-  ctx.ensureConeCap(fluid ? 2 * cones.length : cones.length);
+  ctx.ensureConeCap(2 * cones.length);
   const coneBuf = ctx.coneBuf;
   let count = 0;
   const bigList = [];
-  const ringDir = [1, 0];
+  const ringDir = [1, 0], out = MARK_REACH * most * pen;
   const shapeOf = (c, r) => {
     const nn = orders ? orders[c.f] : 0;
     if (!marked(nn) || r < MARK_SHAPE_MIN || !c.T) return [0, 0];
@@ -292,9 +291,9 @@ function drawConesLayer(ctx, frame) {
     if (isEuclidRing) {
       if (!p || p[0] < -ringHalf - 1e-6 || p[0] >= ringHalf - 1e-6) return false;
       projectEuclidInto(euclidGeom, p, _p3);
-      return _p3[0] >= -24 && _p3[0] <= W + 24 && _p3[1] >= -24 && _p3[1] <= H + 24;
+      return _p3[0] >= -out && _p3[0] <= W + out && _p3[1] >= -out && _p3[1] <= H + out;
     }
-    return projectPointCulled(frame, p, 20, 24, _p3);
+    return projectPointCulled(frame, p, out, out, _p3);
   };
   for (let i = 0; i < cones.length; i++) {
     const c = cones[i];
@@ -302,24 +301,20 @@ function drawConesLayer(ctx, frame) {
     if (mark && mark.has(c.f)) { bigList.push(c); continue; }
     if (!projectCone(c.p)) continue;
     const u = (markUnit && markUnit[c.f]) || MARK_UNIT;
-    const rRes = plainMarkSize(_p3[2], kRef, u, mark, pen);
+    const rRes = plainMarkSize(_p3[2], kRef, u, mark, most, pen);
     if (!(rRes.alpha > 0)) continue;
     const rad = rRes.r;
     const [nn, ang] = shapeOf(c, rad);
     const fill = faded(coneMarkCol, rRes.alpha);
-    // Canvas strokes under the fill on fluid. Keep both in one instanced draw.
-    if (rim) {
-      const outCol = faded(outline, rRes.alpha);
-      const outSw = Math.min(1.4, Math.max(0.35, rad * 0.38));
-      writeConeInst(coneBuf, count++, _p3[0], _p3[1], rad, outSw, ZERO4, outCol, nn, ang);
-    }
+    // The line lies under the fill. Keep both in one instanced draw.
+    writeConeInst(coneBuf, count++, _p3[0], _p3[1], rad, markRim(rad, most * pen), ZERO4, faded(outline, rRes.alpha), nn, ang);
     writeConeInst(coneBuf, count++, _p3[0], _p3[1], rad, 0, fill, ZERO4, nn, ang);
   }
   for (let i = 0; i < bigList.length; i++) {
     const c = bigList[i];
     if (!projectCone(c.p)) continue;
     const u = (markUnit && markUnit[c.f]) || MARK_UNIT;
-    const rRes = largeMarkSize(_p3[2], kRef, u, pen);
+    const rRes = largeMarkSize(_p3[2], kRef, u, most, pen);
     if (!(rRes.alpha > 0)) continue;
     const r2 = rRes.r;
     const fc = toColor3(safeHexRgb(colors[c.f], inkRgb), sharpLinear);
@@ -409,6 +404,8 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
     dark: params.dark, ribbon: params.ribbon, collar: params.collar, byF: params.byF, collarByF: params.collarByF || null,
     colors: params.colors, selC: params.selC, selK: params.selK, litBands: params.litBands || params.selC, n,
     cones: params.cones, mark: params.mark, mirrorInk: params.mirrorInk,
+    // (the picture's largest mark, by which the marks and the lines of the group are drawn: marks.js. A cell that is painted for the folding painter is told that of the picture which it is for)
+    most: params.most || markMost(params.W, params.H), lineRoom: isEuclid ? 0 : params.lineRoom || lineRoom(params.model),
     funnels: params.funnels, orders: params.orders, frames: params.frames, markUnit: params.markUnit,
     lines: params.lines, segs: params.segs, glides: params.glides, sceneIdeal: params.sceneIdeal,
     weave: params.weave, woven: params.woven, gap: params.gap, levelGap: params.levelGap, commas: params.commas,
@@ -433,8 +430,8 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
     // Only transparent ink above a separately rendered picture. Match the
     // Canvas order and count work actually submitted, even for empty scenes.
     if (params.openTint) drawEuclidOpenTintLayer(ctx, frame);
-    drawConesLayer(ctx, frame);
     drawLinesLayer(ctx, frame);
+    drawConesLayer(ctx, frame);
     return { drewCones: true, drewLines: true, drewSegs: true, submitted: frame.submitted, generatorLine: frame.generatorLine };
   }
   const outlineFirst = isOutlineOnlyCollar(frame.collar);

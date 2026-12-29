@@ -60,7 +60,8 @@ import { createSigns, SIGN_PROGRAM } from './signs-gl.js';
 import { createPrintPass, linesOnPrint, printedHullCamera, PRINTED_VERTEX, sheetOnScreen, sizeOf } from './gl3-printed.js';
 import { backTo, clearOf, farthest, printFrame } from './printed-unfold.js';
 import { between, wentUnder } from './open-hand.js';
-import { isInSight, wallOf, clearOfPane } from './open-wall.js';
+import { isInSight, wallOf, clearOfPane, reachesFar } from './open-wall.js';
+import { roundsOf } from './open-ball.js';
 import { softEnd } from './exposure.js';
 import { createRailPass } from './open-rims.js';
 import { createEdgePass, EDGE_FRAGMENT, EDGE_VERTEX, WIDE as EDGE } from './open-edges.js';
@@ -73,13 +74,15 @@ import { createWheelReader } from './wheel-route.js';
 import { asksForPlace, createPlaceHand, placePx, placeUnit } from './place-hand.js';
 import { createApproach, createTaps, GIVES } from './two-taps.js';
 import { classifyGpu, readGlRenderer, detectGovernorDevice } from './governor.js';
-import { GLSL_HEAD, createGlBuffer, sizeCanvas } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, createGlBuffer, sizeCanvas } from './gl-utils.js';
 import { askBack, openContext } from './rooms.js';
 import { createGpuFenceTracker, fenceMetrics, finishGl } from './gpu-monitor.js';
 import { cardIsBusy, nameOfTexts, turnsOf } from './first-draw.js';
 import { openCanvasBounds } from './open-space.js';
 import { boxOnItsWay, heldPlace, onItsWay } from './picture-place.js';
 import { createLastPicture, LAST_FRAGMENT, LAST_VERTEX } from './last-picture.js';
+import { createGlobeShutter, FAR, GLOBE_GATHER } from './globe-shutter.js';
+import { createUprightPass, layOn, seenIn, UPRIGHT_FRAGMENT, UPRIGHT_VERTEX } from './open-upright.js';
 import { TORUS_UNIT, fluidTile, createFineTiles, createFinerTiles, createTorusTile } from './gl3-torus-tile.js';
 import { VS_BALL, FS_BALL, VS_PATCH, patchFragment, VS_BEAD, FS_BEAD } from './gl3-shaders.js';
 import { createSkinWear } from './skin-shaders.js';
@@ -96,7 +99,8 @@ defineKnob('gl3.meshLod', ['full', 'coarse'], 'full');
 const PLAIN = [[VS_BALL, FS_BALL], [VS_PATCH, patchFragment(false)], [VS_BEAD, FS_BEAD], ...BLUR3_PROGRAM_SPECS, SIGN_PROGRAM];
 const PRINT = [
   [GLSL_HEAD + PRINTED_VERTEX, patchFragment(true)], [GLSL_HEAD + EDGE_VERTEX, GLSL_HEAD + EDGE_FRAGMENT], [GLSL_HEAD + PLAIN_VERTEX, GLSL_HEAD + PLAIN_FRAGMENT],
-  [GLSL_HEAD + LAST_VERTEX, GLSL_HEAD + LAST_FRAGMENT], [GLSL_HEAD + SHUT_VERTEX, GLSL_HEAD + SHUT_FRAGMENT],
+  [GLSL_HEAD + LAST_VERTEX, GLSL_HEAD + LAST_FRAGMENT], [GLSL_HEAD + SHUT_VERTEX, GLSL_HEAD + SHUT_FRAGMENT], [GLSL_HEAD + UPRIGHT_VERTEX, GLSL_HEAD + UPRIGHT_FRAGMENT],
+  [QUAD_VS, GLOBE_GATHER],
 ];
 const RULE = [[VS_PATCH, patchFragment(false, true)]];
 
@@ -250,7 +254,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   Object.defineProperty(S, 'q', { enumerable: false, get: () => turner.q.slice() });
   // (with no WebGL, or shaders that will not compile, the page still asks these of the stage)
   S.rect = () => ({ left: 0, top: 0, width: 2, height: 2 }); S.wheeling = S.awaiting = S.parting = () => false; S.invalidateRect = () => {};
-  S.blurInfo = () => ({ ok: false, blurActive: false, travel: 0, taps: 0, shutter: 0, draws: 0, smears: 0 }); S.setMotion = S.sheetSeen = S.slid = S.aside = () => null;
+  S.blurInfo = () => ({ ok: false, blurActive: false, travel: 0, taps: 0, shutter: 0, draws: 0, smears: 0 }); S.setMotion = S.sheetSeen = S.ballSeen = S.slid = S.aside = S.lyingAt = () => null;
   S.loopState = () => ({ wantTick: false, dirty: false, animating: false, autonomous: false, smeared: false, grace: false, shaping: false });
   S.tick = () => false;
   S.stop = () => {};
@@ -264,7 +268,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.getGpuMetrics = () => null;
   S.resetGpuMonitor = () => {};
   S.setTheme = (t) => { Object.assign(S.theme, t); };
-  S.setTorusTile = S.setSkin = S.setFine = S.setPart = S.wearParts = S.keepLast = S.dropLast = () => {};
+  S.setTorusTile = S.setSkin = S.setFine = S.setPart = S.wearParts = S.keepLast = S.dropLast = S.setUpright = () => {};
   S.figurePx = S.side = () => 0; S.whenLarger = S.whenAnew = () => {};
   S.card = () => '';
   // (nor had it cuffs to set: there a press of the scissors threw, before the pattern was drawn anew and the address
@@ -278,7 +282,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const DEFAULT_CAP = new Float32Array([0, 0, 1, 0]);
   const STRIDE = 12 * 4;
   let gpuFence = null, gpuFrameSeq = 0;
-  let ball = null, patch = null, bead = null, printPass = null, railPass = null, skinPatch = null, wear = null, scrolls = null, lastPicture = null, edgeShutter = null;
+  let ball = null, patch = null, bead = null, printPass = null, railPass = null, skinPatch = null, wear = null, scrolls = null, lastPicture = null, edgeShutter = null, uprightPass = null, globeShutter = null;
   let ico = null, ballMesh = null, hullMesh = null, beadMesh = null, everywhere = null;
   let pvao = null, pvb = null, prevPvb = null, pib = null;
   const fig = createFigureMesh(), { balls: cachedBallDraws, beads: cachedBeads, cutBands, faintEnds } = fig;
@@ -340,7 +344,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         gl.useProgram(ball.p); gl.uniformMatrix3fv(ball.u.uF, false, IDENT3); gl.useProgram(null);
         blur.attachPrograms(made.slice(3)); signs.give(made.at(-1));
       });
-      printProg = programs(PRINT, ([made, edge, plain, over, shut]) => { lastPicture = over && createLastPicture(gl, over); edgeShutter = made && shut && createEdgeShutter(gl, shut); if (made) printPass = createPrintPass(gl, made, TORUS_UNIT, edge && createEdgePass(gl, edge), plain && createPlainPass(gl, plain)); });
+      printProg = programs(PRINT, ([made, edge, plain, over, shut, lit, globe]) => { lastPicture = over && createLastPicture(gl, over); edgeShutter = made && shut && createEdgeShutter(gl, shut); uprightPass = lit && createUprightPass(gl, lit); globeShutter = globe && createGlobeShutter(gl, globe); if (made) printPass = createPrintPass(gl, made, TORUS_UNIT, edge && createEdgePass(gl, edge), plain && createPlainPass(gl, plain)); });
       skinProg = programs(RULE, ([made]) => { skinPatch = made; });
     },
     () => { signs = createSigns(gl); blur = createBlur3(gl, null, { perf: perfHooks, deferPrograms: true, card: stage3GpuClass }); blur.ask(); },
@@ -378,7 +382,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     },
   });
   const firstWith = ({ p }, vao) => { gl.useProgram(p); gl.bindVertexArray(vao); gl.drawElements(gl.TRIANGLES, 3, gl.UNSIGNED_INT, 0); };
-  const print = (n) => () => printPass?.first(wearing(false).wear, n), laid = () => { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); firstWith(patch, pvao); };
+  const print = (n) => () => printPass?.first(wearing(false).wear, n), laid = () => { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); firstWith(patch, pvao); }, pale = () => { gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.CONSTANT_ALPHA); firstWith(bead, everywhere.vao); };
   const toDraw = () => [                         // (those of a torus last: it takes them from the end)
     // (what the first picture of a print is drawn with, and the lines on it; and the same as it is smeared, which the second picture tries: openShutter, warming)
     first(PRINT[0], 'print0', print(0)), first(PLAIN[1], 'laid', laid),
@@ -386,8 +390,9 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     ...[[1, 1], [1, 2], [2, 3], [2, 4], [0, 5], [0, 6]].map(([of, n]) => first(PRINT[of], 'print' + n, print(n))),
     first(PLAIN[0], '3d', () => firstWith(ball, ballMesh.vao)),
     first(PLAIN[2], '3d', () => firstWith(bead, beadMesh.vao)),
-    first(PLAIN[2], 'pale', () => { gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.CONSTANT_ALPHA); firstWith(bead, everywhere.vao); }),   // (paleBeside)
-    first(PRINT[3], '3d', () => lastPicture?.draw(-1, -1, 1, 1, 0)),
+    first(PLAIN[2], 'pale', pale), first(PLAIN[2], 'pale smeared', () => blur.first(pale)),   // (leaveBehind: paleBeside, and tellFar, of one moment and of several)
+    first(PRINT[3], '3d', () => lastPicture?.draw(-1, -1, 1, 1, 0)), first(PRINT[5], '3d', () => uprightPass?.first()), first(PRINT[6], 'blocks', () => globeShutter?.first('blocks')), first(PRINT[6], '3d', () => globeShutter?.first()), first(PRINT[6], 'sums', () => blur.first(() => globeShutter?.first('sums'), true)),
+    first(PRINT[6], 'laid', () => globeShutter?.first('laid')), first(PRINT[6], 'laid smeared', () => blur.first(() => globeShutter?.first('laid'))),
     ...[1, 2].map((n) => first(PRINT[1], 'shut' + n, () => edgeShutter?.first(0, () => printPass?.first(wearing(false).wear, n)))), ...[1, 2].map((n) => first(PRINT[4], 'shut' + n, () => edgeShutter?.first(n))),
     first(PLAIN[1], '3d', () => firstWith(patch, pvao)),
     first(RULE[0], '3d', () => { if (skinPatch) { gl.useProgram(skinPatch.p); wearing(false).wear.look(skinPatch.u); firstWith(skinPatch, pvao); } }),
@@ -519,6 +524,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const liesSeen = (so = null) => (screenFixed() ? printFrame({ ...torusUnfold, tile: torusUnfold.tile || 1e-9, ...so }, rectW, rectH, openW) : null);
   /**
    * Where their picture stands on the page, for a hand on it (page-open-hand.js): the pane, px of the window; the picture's middle in that; the radius of its disc or its globe, px; and the disc's name.
+   * front, own: of a ball the radius that it has where nobody has turned it, and that of all of it as it has room in the pane, 0 where it is no larger (open-ball.js);  up: how high the picture's middle is above the pane's
    * wall: how much farther it may be thrown, px, and what is wanting where it has gone too far (open-wall.js, wallOf, which has `given`); null where no hand has a part in it, and on a ball
    */
   S.sheetSeen = (given) => {
@@ -526,8 +532,21 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const f = liesSeen(), hand = f && torusUnfold.hand;
     // (what is clear of the pane: neither the panel stands there, nor the strip of keys)
     const wall = hand ? wallOf(torusUnfold.shape, torusUnfold.tile || 1e-9, f, liesSeen({ hand: null, zoom: hand.zoom, off: hand.off }), { ...clearOfPane(rectW, openW, torusUnfold.foot), px: rectW / 2 }, given) : null;
-    return f && { wall, left: rectLeft, top: rectTop, width: rectW, height: rectH, openW: openW > 2 ? openW : rectW, x: (rectW * (1 + f.shift[0])) / 2, y: (rectH * (1 - f.shift[1])) / 2, r: (f.x * rectW) / 2, chart: f.pole ? 'disc' : 'klein' };
+    return f && { wall, left: rectLeft, top: rectTop, width: rectW, height: rectH, openW: openW > 2 ? openW : rectW, x: (rectW * (1 + f.shift[0])) / 2, y: (rectH * (1 - f.shift[1])) / 2, r: (f.x * rectW) / 2, front: (f.front * rectW) / 2, own: (f.own * rectW) / 2, up: (f.shift[1] * rectH) / 2, chart: f.pole ? 'disc' : 'klein' };
   };
+  /** Of a ball that lies open there, with a hand's part and a zoom as `so` has them: its radius, how high its middle is, and `own` as above, px. null: none does */
+  S.ballSeen = (so) => { const f = liesSeen(so); return f?.ball ? { r: (f.x * rectW) / 2, up: (f.shift[1] * rectH) / 2, own: (f.own * rectW) / 2 } : null; };
+  /**
+   * What stands upright under a hand that turns what lies open, to be shown for as long as that is down (page-open-hand.js): { rings, rows, glow }, by px of the pane as it lies there now; null: nothing. It goes with the picture from there on
+   * (open-upright.js)
+   */
+  let upright = null;
+  S.setUpright = (sign) => { const f = sign && liesSeen(), had = upright; upright = f ? layOn(sign, f, rectW, rectH) : null; if (upright || had) request(); };
+  S.upright = () => upright;
+  /** p → [x, y]: at which px of the pane a place of the tile's plane is seen, as what lies open lies there now; null of what is behind a ball. */
+  S.lyingAt = () => { getRect(); return seenIn(liesSeen(), rectW, rectH); };
+  /** Over the picture that has just been painted, as it lies in that. */
+  const paintUpright = (small) => { if (upright && screenFixed()) uprightPass?.draw(upright, liesSeen(), rectW, rectH, (small ? blur.mw : canvas.width) / Math.max(1, rectW)); };
   /** The last picture over the one that has just been painted. */
   function layLast() {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height);
@@ -1111,14 +1130,20 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   function paleBeside(c, common, small, first, bare) {
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.colorMask(false, false, false, false); paintBody(c, common, small, first, 'depth'); gl.colorMask(true, true, true, true);
-    gl.useProgram(bead.p); common(bead);
-    gl.uniformMatrix4fv(bead.u.uVP, false, STRAIGHT); gl.uniform3fv(bead.u.uC, NOWHERE); gl.uniform1f(bead.u.uR, 1);
-    gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, 1 - bare); gl.blendFunc(gl.ZERO, gl.CONSTANT_ALPHA); gl.depthFunc(gl.LEQUAL);
+    leaveBehind(NOWHERE, 1 - bare);
+  }
+  /** Of all that stands behind that place, by the picture's own depth, so much is left. By one triangle that has all of the picture (NOWHERE: it stands behind all there is) */
+  function leaveBehind(at, much) {
+    gl.useProgram(bead.p);
+    gl.uniformMatrix4fv(bead.u.uVP, false, STRAIGHT); gl.uniform3fv(bead.u.uC, at); gl.uniform1f(bead.u.uR, 1);
+    gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, much); gl.blendFunc(gl.ZERO, gl.CONSTANT_ALPHA); gl.depthFunc(gl.LEQUAL); gl.depthMask(false);
     gl.bindVertexArray(everywhere.vao); gl.drawElements(gl.TRIANGLES, everywhere.n, gl.UNSIGNED_INT, 0);
-    gl.disable(gl.BLEND); gl.depthFunc(gl.LESS);
+    gl.bindVertexArray(null); gl.disable(gl.BLEND); gl.depthFunc(gl.LESS); gl.depthMask(true);
     // (an only bead stays told from one moment of an exposure to the next: paintBody)
     if (cachedBeads.length) { gl.uniform3fv(bead.u.uC, cachedBeads[0].c); gl.uniform1f(bead.u.uR, cachedBeads[0].r); }
   }
+  /** Where a picture shows the far half of a ball it is told to the shutter (globe-shutter.js, FAR), and what is soft of the near one is made whole. All of the near half stands before that place, and all of the far one behind it (open-edges.js, globeDepth). */
+  const BETWEEN = Float32Array.of(0, 0, 0.2 - 1), tellFar = () => { globeShutter.fill(blur.ground); leaveBehind(BETWEEN, FAR / 255); };
   /** The figure's own body: its balls, its ends and its beads, and (all) what fades where an end runs on for ever; of that with 'depth' its depth alone. */
   function paintBody(c, common, small, first, all = true) {
     const th = S.theme;
@@ -1430,7 +1455,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   /** The figure sharp on the canvas, as the eye stands now. */
   function paintSharp() {
     if (perfHooks) perfHooks.startSpan(spanDraw);
-    try { paint(cam); } finally { if (perfHooks) perfHooks.endSpan(spanDraw, gl3Finish); }
+    try { paint(cam); paintUpright(false); } finally { if (perfHooks) perfHooks.endSpan(spanDraw, gl3Finish); }
   }
   /** The mesh, where it is stale: coarse for as long as a slider goes on changing it, and fine 150 ms after. True where it was built anew. */
   function freshMesh(at, pace) {
@@ -1539,7 +1564,9 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const now = torusUnfold, moves = was && screenFixed() && !now.lines && was.frame.shape.mesh === now.shape.mesh && !farOut(was.frame) && !farOut(now) ? between(was.frame, now, now.shape.kappa ?? 0) : null;   // (o and ∗∗ do not say it: they are flat)
     if (!moves) return null;
     const lying = (x) => ({ ...now, ...moves(x) }), at = (x) => printFrame(lying(x), rectW, rectH, openW), gone = (x) => (farthest(backTo(at(x), at(0))) * rectW) / 2;
-    return { lying, gone, step: gone(1), nearer: Math.abs(Math.log(now.zoom / was.frame.zoom)) };
+    // (a ball that draws back as it turns is a zoom, too)
+    const is = at(0), had = is.own && at(1);
+    return { lying, gone, step: gone(1), nearer: Math.abs(Math.log(had ? is.x / had.x : now.zoom / was.frame.zoom)) };
   }
   /**
    * What the page's meters ask of what lies open (surface-ghost.js, surface-quality.js), told of the picture that is there; null: nothing does.
@@ -1591,21 +1618,37 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     return { open: true, lying, steps, soft, step: step1, far, K, small, taps: small ? gatherTapCount(12, far, K, small, blur.mw, w) : one || FINE_TAPS };
   }
   function exposeSlide({ lying, steps, soft, K, small, taps }) {
-    const now = torusUnfold, mid = printFrame(lying(steps / 2), rectW, rectH, openW);
+    const now = torusUnfold, at = (x) => printFrame(lying(x), rectW, rectH, openW), mid = at(steps / 2), marks = !!signed?.list.length;
+    // (one sees into a ball where something is open on its far half: globe-shutter.js. Of several moments each is smeared by itself then, for which half a pixel shows is another thing in each)
+    const globe = mid.ball && !mid.full && (K < 2 || blur.perMoment) && reachesFar(now.shape, now.tile, mid) ? globeShutter : null, each = !!globe && small && K > 1;
+    /** From where each place of the picture x steps ago had come there in half of that part of the exposure whose middle it is. */
+    const way = (x) => backTo(at(x + steps / (2 * (each ? K : 1))), at(x));
     blur.ground = S.theme.ink[0] > 0.5 ? GROUND.dark : GROUND.light;
     blur.shape(K, taps, soft);
+    // (the outline of a ball goes no way that any place of the ball goes: in and out as that draws back, or none. So it is laid over the picture at the end, wherever it was)
+    const rounds = mid.ball ? roundsOf([at(0), mid, at(steps)], { soft, wide: rectW, high: rectH }) : null;
     try {
       for (let k = 0; k < K; k++) {
-        torusUnfold = lying(steps * (1 - (k + 0.5) / K));
-        paint(cam, small, k === 0); paintSigns(cam);
-        if (small) blur.end(k, K); else blur.take();
+        const x = steps * (1 - (k + 0.5) / K);
+        torusUnfold = { ...lying(x), outlined: !!rounds };
+        paint(cam, small, k === 0); if (globe) tellFar(); paintSigns(cam); paintUpright(small);
+        if (!small) blur.take(); else if (!each) blur.end(k, K);
+        else {
+          blur.resolve();
+          torusUnfold = now; blur.flat(null, true); signWays(cam, cam, true, 1 / K, lying(steps));
+          blur.gatherMoment(k, globe.along(way(x), marks));
+        }
       }
     } finally { torusUnfold = now; }
-    // (each place of the picture in the middle of the exposure, and twice the way that it has come there from the start)
-    const way = backTo(printFrame(lying(steps), rectW, rectH, openW), mid);
-    blur.flat((x, y) => lastPicture.ways(way, 2 * x, 2 * y));
-    signWays(cam, cam, false, 1, lying(steps));
-    blur.gather(K, small, K);
+    if (each) blur.present();
+    else {
+      // (each place of the picture in the middle of the exposure, and twice the way that it has come there from the start)
+      const come = way(steps / 2);
+      blur.flat(globe ? null : (x, y) => lastPicture.ways(come, 2 * x, 2 * y));
+      signWays(cam, cam, false, 1, lying(steps));
+      blur.gather(K, small, K, false, globe?.along(come, marks));
+    }
+    if (rounds) { gl.clear(gl.DEPTH_BUFFER_BIT); printPass.outline(rounds, { w: rectW, h: rectH, px: canvas.width / Math.max(1, rectW), theme: S.theme }, blur.ground); }
   }
   /** A step of the edges before this one counts for the soft end of this one for so long, ms, as in the pane that they lie over (chain-gl.js, stepBefore). */
   const RECENT_MS = 108;
@@ -2236,8 +2279,18 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     return work();
   };
   const behindIt = (more) => { if (more) turnsOf(gl).sent(); return more; }, progsOf = (torus) => (torus ? [skinProg, plainProgs, printProg] : [printProg, plainProgs]);
+  /**
+   * One is finished, and as many after it as another millisecond has room for. The first question waits for all that the card's process has before it, under the Jets a picture's work, and the next ones find it free.
+   * With one a turn, as until Mon 28 Dec 2026, a visit stood so for each of them, and each program that the stage came to have put the first draws of all off by 0.05 s.
+   */
+  const finishSome = (torus) => {
+    const one = () => progsOf(torus).some((p) => p.finish());
+    if (!one()) return false;
+    for (const from = performance.now(); performance.now() - from < 1 && one(););
+    return true;
+  };
   S.warm = (torus = false, free = true) => inTurn(() => behindIt(step(asks) || progsOf(torus).some((p) => p.begin(free)) || step(meshes)
-    || progsOf(torus).some((p) => p.linking()) || progsOf(torus).some((p) => p.finish())));
+    || progsOf(torus).some((p) => p.linking()) || finishSome(torus)));
   S.isHeld = (torus = false) => !glFailed && !!life && (asks.length > 0 || progsOf(torus).some((p) => !p.isBegun()));
   S.isComing = (torus = false) => !glFailed && !!life && (asks.length > 0 || progsOf(torus).some((p) => !p.isThere()));
   // (none is made where the browser cannot say when a program is linked, for then none is taken before a figure is to be seen; nor while the figure does not stand as it was drawn last)
@@ -2262,7 +2315,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     life = {};
     glFailed = false; S.ok = true;               // (a card that is reset says of a program that it did not link, before the page is told of the loss)
     gpuFence?.reinit(gl);
-    ball = patch = bead = printPass = railPass = skinPatch = laidBody = lastPicture = edgeShutter = edged = kept = moves = null;
+    ball = patch = bead = printPass = railPass = skinPatch = laidBody = lastPicture = edgeShutter = globeShutter = edged = kept = moves = null;
     asks = toAsk(); meshes = toMesh(); firsts = toDraw(); ways.clear();
     pvbCap = prevPvbCap = pibCap = prevTopo = 0;
     meshDirty = tileDirty = viewSet = warm = true;

@@ -21,7 +21,8 @@ async function fakeScreenHelper() {
   const send = (obj) => { for (const res of clients) res.write('data: ' + JSON.stringify(obj) + '\n\n'); };
   const srv = http.createServer((req, res) => {
     const cors = { 'Access-Control-Allow-Origin': req.headers.origin || '*', 'Access-Control-Allow-Private-Network': 'true' };
-    if (req.url !== '/events') { res.writeHead(404, cors); res.end(); return; }
+    // (behind it the page says where its own picture stands: src/screen.js, patchWords)
+    if (!/^\/events(\?|$)/.test(req.url)) { res.writeHead(404, cors); res.end(); return; }
     res.writeHead(200, { ...cors, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform' });
     res.write('data: ' + JSON.stringify({ t: 'hello', v: 1, displays: [{ ...D, of, watching: of > 0 }] }) + '\n\n');
     clients.add(res);

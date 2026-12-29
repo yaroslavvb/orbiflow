@@ -114,6 +114,8 @@ section('his notes of Sat 5 Dec 2026: the keys\' row, the whole screen, the line
     await wc8.close();
   }
   {
+    // (since Mon 28 Dec 2026 the key writes full=1 into the address, by which a link opens over the whole window: his ask of that day. All else of it is as it was)
+    const but = (address) => address.replace(/[?&]full=1/, ''), says = (address) => /[?&#]full=1/.test(address);
     // (a phone, whose browser does not give a page the screen)
     const { ctx, page: P } = await open(phone(390, 650), 'k=3333', true, false);
     await rest(P);
@@ -123,8 +125,8 @@ section('his notes of Sat 5 Dec 2026: the keys\' row, the whole screen, the line
     const before = await seeFull(P);
     await P.tap('#full-btn'); await P.waitForTimeout(420);
     const f1 = await seeFull(P), ink1 = await inked(P, 'c2');
-    ok(covers(f1) && f1.pressed === 'true' && f1.fs.asked === 1 && f1.address === before.address && ink1 > 12 && !before.full && before.reach.length >= 8 && before.scrollY === 0 && f1.scrollY === 0,
-      'a phone: the key at the end of the field\'s row lays the pattern over the whole window, drawn anew at that shape; the browser is asked for the screen once, and where it refuses, as an iPhone does, the picture has the window; the address is as it was', `(${f1.pic.join(' ')} of ${f1.win.join(' ')}; ${before.reach.length} keys could be reached before; the page scrolled by ${before.scrollY}, then ${f1.scrollY}; asked ${f1.fs.asked}; ${ink1} colours; shape ${f1.shape.toFixed(3)})`);
+    ok(covers(f1) && f1.pressed === 'true' && f1.fs.asked === 1 && but(f1.address) === but(before.address) && says(f1.address) && !says(before.address) && ink1 > 12 && !before.full && before.reach.length >= 8 && before.scrollY === 0 && f1.scrollY === 0,
+      'a phone: the key at the end of the field\'s row lays the pattern over the whole window, drawn anew at that shape; the browser is asked for the screen once, and where it refuses, as an iPhone does, the picture has the window; the address says so with full=1, and is as it was but for that', `(${f1.pic.join(' ')} of ${f1.win.join(' ')}; ${before.reach.length} keys could be reached before; the page scrolled by ${before.scrollY}, then ${f1.scrollY}; asked ${f1.fs.asked}; ${ink1} colours; shape ${f1.shape.toFixed(3)})`);
     ok(f1.exit && f1.exit.op === 1 && f1.seen === '1' && f1.reach.includes('full-exit') && f1.reach.every((id) => id === 'full-exit' || id === 'fps-meter') && f1.focus === 'full-exit' && f1.exit.at[0] + f1.exit.at[2] <= f1.win[2] - 8 && f1.exit.at[1] >= 8 && f1.exit.at[2] >= 44 && before.reach.includes('dec'),
       'as it comes up the way back is in sight at its top right, a key of 44 px with the keyboard on it, and the line of the rate with it; no other key of the page can be reached, the scissors\' Cut no more than the rest', `(${f1.reach.join(' ')})`);
     await keyGone(P);
@@ -144,7 +146,7 @@ section('his notes of Sat 5 Dec 2026: the keys\' row, the whole screen, the line
     ok(f4.seen === '1' && f4.exit && f4.exit.op === 1 && f4.reach.includes('full-exit') && f4.address === f3.address, 'a tap on the picture brings the way back, and moves nothing');
     await P.tap('#full-exit'); await waitFrames(P, 3);
     const f5 = await seeFull(P);
-    ok(!f5.full && !f5.cls && f5.exit === null && same4(f5.slot, before.slot) && same4(f5.pic, before.pic) && f5.focus === 'full-btn' && f5.pressed === 'false' && f5.scrollY === before.scrollY && f5.reach.join() === before.reach.join() && f5.address === f3.address && f5.fs.left === 0,
+    ok(!f5.full && !f5.cls && f5.exit === null && same4(f5.slot, before.slot) && same4(f5.pic, before.pic) && f5.focus === 'full-btn' && f5.pressed === 'false' && f5.scrollY === before.scrollY && f5.reach.join() === before.reach.join() && f5.address === but(f3.address) && f5.fs.left === 0,
       'the key brings the page back as it was: the picture in its place at its size, every key where it stood, the keyboard on the key it came from; the pattern stays where it was slid to', `(${f5.pic.join(' ')})`);
     // (Spacesheep's viewer lays a band over the foot of a framed page: the picture ends above it)
     await P.evaluate(() => { const d = document.createElement('div'); d.setAttribute('data-ss-chrome', '1'); d.setAttribute('data-ss-colophon', ''); d.style.cssText = 'position:sticky;bottom:0;z-index:2147483000;pointer-events:none;height:50px;line-height:50px;text-align:center;font-size:13px'; d.textContent = 'Made by asking an agent'; document.body.appendChild(d); });
@@ -321,6 +323,8 @@ section('his notes of Sat 5 Dec 2026: the keys\' row, the whole screen, the line
   // subdued gray type" (12:12). The mirrors' lines were near white by night (210, 222, 232 at four fifths), and
   // toward the foot of the half-plane, where they crowd, they made a white band. Read from the screen: the lightest
   // row of the picture is that band, and it is a gray now; so it is while the picture is dragged.
+  // (Since Mon 28 Dec 2026 they make no band there: twice as wide in the middle, a line is no wider than so much of a
+  // copy, marks.js, lineRoom, and the lightest row went from 148 of 255 to 93. More of the lines' gray than 60 is asked for)
   {
     const { ctx, page: K } = await open({ viewport: { width: 900, height: 900 }, deviceScaleFactor: 2, colorScheme: 'dark' }, 'k=*642&chart=uhp', true, true);
     await rest(K);
@@ -346,8 +350,8 @@ section('his notes of Sat 5 Dec 2026: the keys\' row, the whole screen, the line
     let moving = null;
     for (let i = 1; i <= 24; i++) { await K.mouse.move(cx + 9 * i, cy + 2 * i); await K.waitForTimeout(16); if (i === 16) moving = await read(); }
     await K.mouse.up(); await rest(K);
-    ok(marks.segs > 1000 && still.gray > 20000 && still.row > 110 && still.row < 176 && still.light < 0.12 * still.gray && moving.gray > 20000 && moving.row > 110 && moving.row < 176 && moving.light < 0.12 * moving.gray,
-      '∗642 in the half-plane by night: the mirrors\' lines are a gray, and where they crowd at the foot the band they make is a gray one, at rest and while the picture is dragged', `(the lightest row ${still.row.toFixed(0)} of 255 at rest, ${moving.row.toFixed(0)} dragged, where it was 210; of ${still.gray} gray pixels ${still.light} are lighter than 190, dragged ${moving.light} of ${moving.gray})`);
+    ok(marks.segs > 1000 && still.gray > 20000 && still.row > 60 && still.row < 176 && still.light < 0.12 * still.gray && moving.gray > 20000 && moving.row > 60 && moving.row < 176 && moving.light < 0.12 * moving.gray,
+      '∗642 in the half-plane by night: the mirrors\' lines are a gray, and at the foot, where they crowd, they make no white band, at rest and while the picture is dragged', `(the lightest row ${still.row.toFixed(0)} of 255 at rest, ${moving.row.toFixed(0)} dragged, where it was 210; of ${still.gray} gray pixels ${still.light} are lighter than 190, dragged ${moving.light} of ${moving.gray})`);
     await ctx.close();
   }
 

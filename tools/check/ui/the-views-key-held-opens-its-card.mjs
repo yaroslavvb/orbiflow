@@ -262,7 +262,7 @@ section('his ask of Sat 19 Dec 2026: the views\' key held opens the view\'s card
     ['*642', '', true, 3, [0.5, 1, 2, 4, 8]], ['*642', 'klein', true, 3, [0.5, 1, 2, 4, 8]], ['*642', 'band', false, 3, [1, 2, 4, 8]],
     ['3333', '', true, 1, [0.5, 1, 2, 4, 8]], ['oo', '', true, 0, [0.5, 1, 2, 4, 8]], ['23i', '', true, 1, [0.5, 1, 2, 4, 8]],
     ['532', '', true, 3, null], ['532', 'stereo', true, 3, null], ['532', 'peirce', null, 3, null], ['2*', '', true, 1, null], ['1', '', true, 0, null],
-    ['2222', '', true, 1, null], ['*632', '', true, 3, null], ['2222', 'riemann', true, 1, null], ['22i', '', false, 1, null], ['22i', 'ring', true, 1, null], ['ii', '', false, 0, null],
+    ['2222', '', true, 1, null], ['*632', '', true, 3, null], ['2222', 'riemann', true, 1, null], ['2222', 'inverted', true, 1, null], ['22i', '', false, 1, null], ['22i', 'ring', true, 1, null], ['ii', '', false, 0, null],
   ];
   const holdBad = [], holdTold = [];
   for (const [sig, view, turn, least, marks] of HOLDS) {

@@ -44,16 +44,17 @@ section('his note of Fri 18 Dec 2026, 13:32, on 732 unfolded ("I want the edges 
     // by the picture, on his surface: at 0.955 of the radius the edges cross the circle (they ended near 0.88: there were 46, 28 and 22 such places of 720 on these three screens)
     // (under Plain no print has lines of its own beside them. A small tile's edges are paler, lest the rim be a dark ring: src/open-edges.js. On the phone, whose disc is 400 px wide, a tile there is some ten
     // px large, and between two places two px apart there is less to see of its lines: more than twice as many as there were are asked there)
+    // (with the generators hidden, here and below: since Mon 28 Dec 2026 they are twice as large, and a mirror in the print is a line across the circle as an edge is: 87 on ∗23∞, for 17 before)
     for (const extra of ['', '&coat=plane']) {
       const least = extra && id === 'pixel-10' ? 50 : 80;
-      if (!(await at(P, `k=732&tab=surface&theme=light&unf=1${extra}`))) { eye.push(`732${extra} on the ${id}: the pattern did not come`); continue; }
+      if (!(await at(P, `k=732&tab=surface&theme=light&unf=1&marks=0${extra}`))) { eye.push(`732${extra} on the ${id}: the pattern did not come`); continue; }
       const d = await dipsOn(P, 0.955);
       eyeSaid.push(`${id}${extra ? ', Plain' : ''} ${d.dips} of ${d.seen}`);
       if (!(d.seen >= 700 && d.dips >= least)) eye.push(`732${extra} on the ${id}: ${d.dips} of ${d.seen} places at 0.955 of the radius show a line across`);
     }
     // a tile that reaches the rim keeps its cut
     for (const sig of ['24i', '*23i']) {
-      if (!(await at(P, `k=${encodeURIComponent(sig)}&tab=surface&theme=light&unf=1`))) { bad.push(`${sig} on the ${id}: the pattern did not come`); continue; }
+      if (!(await at(P, `k=${encodeURIComponent(sig)}&tab=surface&theme=light&unf=1&marks=0`))) { bad.push(`${sig} on the ${id}: the pattern did not come`); continue; }
       const o = await P.evaluate(() => window.orbiflow.unfold.state().outlines), d = await dipsOn(P, 0.955);
       if (!(o && o.whole === false && o.n > 0 && 4 * o.n < o.of && d.dips < 80)) bad.push(`${sig} on the ${id}: a tile that reaches the rim has ${o && o.n} of ${o && o.of} edges, whole ${o && o.whole}; ${d.dips} of ${d.seen} places at 0.955 of the radius show a line across`);
       said.push(`${sig} on the ${id} ${o.n} of ${o.of}, ${d.dips} lines`);

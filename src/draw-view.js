@@ -36,7 +36,7 @@
 import { apply3, mul3 } from './tc-group.js';
 import { tcGroup, tcLocate } from './tc-kernel.js';
 import { clocksOn, clockCopies, walkPlaces } from './clocks.js';
-import { carrier, underHand } from './chart-carrier.js';
+import { carrier, isOutside, underHand } from './chart-carrier.js';
 import { fix0, clock, inThisFrame, printStage, BAKED_MOST, layGround, sized, wipe, whenEmptied, pieceFrames, chartMiddle, deepKey, exposeSphere, stepOnBall } from './print-canvas.js';
 import { createClocksShutter } from './clocks-shutter-gl.js';
 import { sheetCopies, sheetOf } from './sphere-chart.js';
@@ -53,6 +53,7 @@ import { createDrawChip } from './draw-chip.js';
 import { primsFor } from './draw-prims-gl.js';
 import { drawBeside } from './draw-beside.js';
 import { canFold, createFoldStage, drawFold, foldLines } from './clocks-fold-gl.js';
+import { lineRoom } from './marks.js';
 import { nowMs, density } from './browser.js';
 
 const DRAW_MOST = 1400;          // copies drawn at most
@@ -239,10 +240,7 @@ export function createDrawView(deps) {
         // (a copy the walk went through to reach the picture, all of whose ink lies outside it: the chart's own
         // measure of how far a reach goes on the screen, and a little, says so; it is walked and not drawn. By how far
         // its balls fly: until Sun 27 Dec 2026 one went out, or came, inside the picture while its cannon stood outside)
-        if (st === 1 && once) {
-          const rad = C.reach(T, c.p, 1.05 * flight, w3[2]) + 12;
-          off = w3[0] + rad < 0 || w3[0] - rad > W || w3[1] + rad < 0 || w3[1] - rad > H;
-        }
+        off = st === 1 && once && isOutside(C, T, c.p, w3, 1.05 * flight, W, H);
       }
       copies[i] = { PM, vi: c.vi, px, off, k };
     }
@@ -277,7 +275,7 @@ export function createDrawView(deps) {
     const got = deps.getItems ? deps.getItems(lite(gr)) : null, items = got ? got.items : [], rev = got ? got.rev : -1;
     measure(items, rev);
     walk(gr, C, W, H);
-    state.past = C.limb ? 1 + state.half * C.limb.k : 0;
+    state.past = C.limb && !C.inverted ? 1 + state.half * C.limb.k : 0;
     const { peirce } = C, N = set.N || 1, loop = !!(tc && tc.m > 1);
     const seen = poleSeen(gr, items), square = peirce ? sheetCopies(peirce, sheetOf(peirce.chartId).span) : null;
     state.last.copies = copies.length; state.last.ms = nowMs() - t1;
@@ -329,7 +327,7 @@ export function createDrawView(deps) {
   }
 
   /** The mirrors' lines of this picture, for that painter; null where they are the pane's. */
-  const linesOf = (pr) => (mirrorsHere && pr.kind === 'H' ? foldLines({ set: state.set, G: deps.getDisc().hypGeom(), T: pr.toPieceM, W: pr.W, H: pr.H, dark: pr.dark }) : null);
+  const linesOf = (pr) => (mirrorsHere && pr.kind === 'H' ? foldLines({ set: state.set, G: deps.getDisc().hypGeom(), T: pr.toPieceM, W: pr.W, H: pr.H, dark: pr.dark, lineRoom: lineRoom(deps.getModel()) }) : null);
   /** … on their canvas over the drawing that stands. */
   function layLines(pr) {
     const over = pr && linesOf(pr), key = over ? [copiesKey, pr.dark ? 1 : 0, density()].join('|') : '';

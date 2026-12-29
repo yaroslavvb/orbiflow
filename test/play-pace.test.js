@@ -9,7 +9,7 @@ import { makeModel, parseSignature } from '../src/model.js';
 import { chartGeom, CHARTS, defaultUhpAngle, project } from '../src/chart.js';
 import { sphereSubtype, sphereChartsFor, sphereChartGeom, projectSphere, isSheetChart } from '../src/sphere-chart.js';
 import { projectSphereCompat } from '../src/sphere-draw.js';
-import { euclidSubtype, euclidChartsFor, euclidChartGeom, projectEuclid, defaultRiemannView, stepRiemannView, RING_KAPPA } from '../src/euclid-chart.js';
+import { euclidSubtype, euclidChartsFor, euclidChartGeom, projectEuclid, unprojectEuclid, defaultRiemannView, stepRiemannView, RING_KAPPA } from '../src/euclid-chart.js';
 import { flatFit, rosetteWhole, ROSETTE_WHOLE, ROSETTE_VIEW } from '../src/euclid-rosette.js';
 import { modelOfEuclid } from '../src/euclid-model.js';
 import { createPlayController } from '../src/play-controller.js';
@@ -43,7 +43,7 @@ function makePaceRig(sig, chart, { W = 1705, H = 1026, zoom = 1, fluidy = false,
   let shown = true;
   let curW = W, curH = H;
   const sub = m.kind === 'E' ? (euclidSubtype(m) || 'wallpaper') : 'wallpaper';
-  const riemannView = ball || defaultRiemannView(sub);
+  const riemannView = ball || defaultRiemannView(sub, chart);
 
   const geoms = () => {
     const rBase = Math.max(10, (0.94 * Math.min(curW, curH)) / 2);
@@ -155,6 +155,11 @@ function makePaceRig(sig, chart, { W = 1705, H = 1026, zoom = 1, fluidy = false,
       return Math.hypot(s1[0] - s0[0], s1[1] - s0[1]) / dt;
     }
     if (chart === 'riemann') return isRosette ? v * 0.55 * G_E.Rpx : v * G_E.Rpx;
+    if (chart === 'inverted') {
+      // (infinity stands in the middle, where nothing goes: half the pane's height from it)
+      const at = [curW / 2, curH / 2 - G_E.RpxBase], { p } = unprojectEuclid(G_E, ...at), to = projectEuclid(G_E, [p[0] + line.t[0] * by, p[1] + line.t[1] * by, 1]);
+      return Math.hypot(to[0] - at[0], to[1] - at[1]) / dt;
+    }
     if (chart === 'ring') return (v / RING_KAPPA) * G_E.ringMid;
     return NaN;
   };

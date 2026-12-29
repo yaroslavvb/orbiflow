@@ -30,7 +30,17 @@ export function nozzleRow({ state, change }) {
   const range = { type: 'range', min: 0.1, max: 1, step: 0.05, value: () => state.nozzle };
   const slider = el('input', range, { oninput: () => change({ nozzle: slider.value }) });
   const size = el('output.muted', () => state.nozzle.toFixed(2));
-  return el('label#nozzle.row', { hidden: () => state.print.id !== 'jets' }, 'Nozzle', slider, size);
+  // Two fingers on a trackpad take it along with no press first, as in the full app.
+  let steps = 0;
+  function onwheel(e) {
+    if (e.ctrlKey || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+    e.preventDefault();
+    steps -= (18 * e.deltaX) / slider.offsetWidth;
+    const whole = Math.trunc(steps);
+    steps -= whole;
+    if (whole) change({ nozzle: state.nozzle + whole / 20 });
+  }
+  return el('label#nozzle.row', { hidden: () => state.print.id !== 'jets', onwheel }, 'Nozzle', slider, size);
 }
 
 // The paces that Play offers, and the one of a link that asks for another.

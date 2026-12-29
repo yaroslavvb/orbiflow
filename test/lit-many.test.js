@@ -5,7 +5,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { apartOn, partOfHead } from '../src/lit-copies.js';
+import { apartOn, copyLook, partOfHead } from '../src/lit-copies.js';
+import { markMost } from '../src/marks.js';
 import { copiesInView, figureOf, figureCopies } from '../src/tc-copies.js';
 import { tcGroup, tcGenSets } from '../src/tc-kernel.js';
 import { tcGenShapes } from '../src/tc-over.js';
@@ -21,6 +22,8 @@ globalThis.Path2D ??= LitPath;
 
 /** The laptop's window. */
 const W = 1705, H = 1082, size = [W, H];
+/** How the copies of a generator are drawn there. */
+const COPIES = copyLook(markMost(W, H));
 
 /** A canvas that draws nothing and counts what it is told: `corners`, each of them a call from the script, those of a Path2D once however often it is drawn; `closed`, how many outlines; and `draws`. */
 function counting() {
@@ -30,9 +33,10 @@ function counting() {
 }
 
 // The dearest of the catalogue in its own chart and in every other one, by a sweep of all its surfaces and of all that is lit on them, and a turn on his default view. Each with how many corners a picture may tell the canvas, a quarter more than it does, and how many it had before Mon 28 Dec 2026 where the picture turns by a third of a degree and by 2.7.
+// (2f∗ and 4∗2 had 8500 and 6500 until their arrowheads were twice as large, later that day: the outline of a smear has more corners then, 9756 and 7232 for 6598 and 5206. The other eleven stay within what they had)
 const DEAREST = [
-  ['*642', 'disc', 'glide', 58000, [189340, 36206]], ['*433', 'disc', 'glide', 98000, [393962, 61246]], ['25∞', 'disc', 'limit', 82000, [132410, 71040]], ['*642', 'disc', 'mirror', 45000, [66456, 42526]], ['2f*', 'disc', 'glide', 8500, [38308, 18972]],
-  ['4*2', 'plane', 'glide', 6500, [22600, 10498]], ['*532', 'globe', 'mirror', 5000, [6956, 14190]], ['632', 'plane', 'turn', 3000, [1166, 2404]], ['23*', 'log', 'glide', 155000, [354626, 64178]], ['*335', 'area', 'glide', 85000, [499636, 83532]],
+  ['*642', 'disc', 'glide', 58000, [189340, 36206]], ['*433', 'disc', 'glide', 98000, [393962, 61246]], ['25∞', 'disc', 'limit', 82000, [132410, 71040]], ['*642', 'disc', 'mirror', 45000, [66456, 42526]], ['2f*', 'disc', 'glide', 12200, [38308, 18972]],
+  ['4*2', 'plane', 'glide', 9000, [22600, 10498]], ['*532', 'globe', 'mirror', 5000, [6956, 14190]], ['632', 'plane', 'turn', 3000, [1166, 2404]], ['23*', 'log', 'glide', 155000, [354626, 64178]], ['*335', 'area', 'glide', 85000, [499636, 83532]],
   ['*632', 'proj', 'mirror', 84000, [159222, 156168]], ['o', 'proj', 'slide', 61000, [132800, 130040]], ['3333', 'equi', 'turn', 26000, [74378, 12306]],
 ];
 for (const [sig, chart, type, most, before] of DEAREST) test(`a picture in motion tells its canvas little of what is lit: ${sig} ${chart}, a ${type}`, () => {
@@ -139,14 +143,15 @@ test('where dashed lines cross as the picture begins to move they are no lighter
   moving.ops.push(...A.canvas.ops); rest.ops.push(...A.sharp());
   const G = A.pane.hypGeom(), far = ([x, y]) => Math.hypot(x - G.cx, y - G.cy) / G.Rpx;
   // (the crossings of the copies, well within the disc, that no arrowhead and no line of the generator itself lies on)
-  const rows = rest.ops.filter((o) => o.line === 1.5 && o.rgb[0] > 0.5).flatMap((o) => o.rows), parts = rows.flatMap((r, i) => r.slice(1).map((b, k) => [r[k], b, i])).filter(([a, b]) => far(a) < 0.93 && far(b) < 0.93), cross = [];
+  const rows = rest.ops.filter((o) => o.line === COPIES.width && o.rgb[0] > 0.5).flatMap((o) => o.rows), parts = rows.flatMap((r, i) => r.slice(1).map((b, k) => [r[k], b, i])).filter(([a, b]) => far(a) < 0.93 && far(b) < 0.93), cross = [];
   for (const [i, [a, b, r]] of parts.entries()) for (const [c, d, s] of parts.slice(i + 1)) {
     if (r === s) continue;
     const ux = b[0] - a[0], uy = b[1] - a[1], vx = d[0] - c[0], vy = d[1] - c[1], z = ux * vy - uy * vx, t = ((c[0] - a[0]) * vy - (c[1] - a[1]) * vx) / z, q = ((c[0] - a[0]) * uy - (c[1] - a[1]) * ux) / z;
     if (t > 0 && t < 1 && q > 0 && q < 1) cross.push([a[0] + t * ux, a[1] + t * uy]);
   }
   const line = Math.max(...parts.map(([a, b]) => shows(rest, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])).sort((p, q) => p - q).slice(0, Math.floor(0.6 * parts.length))), plain = cross.filter(([x, y]) => [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].every(([u, v]) => shows(rest, [x + u, y + v]) < line + 1)), lighter = plain.filter((p) => shows(moving, p) > line + 3);
-  assert.ok(plain.length > 15, `${plain.length} crossings of ${cross.length}`);
+  // (15 and more until Mon 28 Dec 2026: the arrowheads and the generator itself are twice as large since, and lie on more of them)
+  assert.ok(plain.length > 4, `${plain.length} crossings of ${cross.length}`);
   assert.equal(lighter.length, 0, `${lighter.length} of ${plain.length} crossings are lighter than a line, ${line.toFixed(0)}: ${lighter.slice(0, 6).map((p) => `${shows(moving, p).toFixed(0)} at ${p.map(Math.round)}, ${shows(rest, p).toFixed(0)} at rest`).join('; ')}`);
   let still = 0, moved = 0;
   for (let i = 0; i < 1500; i++) { const a = 2.39996 * i, r = G.Rpx * (0.94 + (0.055 * ((i * 7) % 100)) / 100), p = [G.cx + r * Math.cos(a), G.cy + r * Math.sin(a)]; still += shows(rest, p); moved += shows(moving, p); }
@@ -172,7 +177,8 @@ test('the dashes of a line that slides along itself stay as far apart as they ar
       run += l;
     }
     const mean = (list, least, most) => { const all = list.filter(([, at]) => at >= least && at < most).map(([p]) => shows(A, p)); return [all.length, all.reduce((n, x) => n + x, 0) / Math.max(1, all.length)]; }, [n, dark] = mean(off, -1, 1), [, light] = mean(on, 20, 200);
-    assert.ok(n > 40 && light > 8 && dark < 0.35 * light, `${sig} ${chart}: between two dashes there is ${dark.toFixed(1)} of the light on them, ${light.toFixed(1)}, at ${n} places`);
+    // (their dashes are twice as long since Mon 28 Dec 2026, so there are half as many places between two)
+    assert.ok(n > 20 && light > 8 && dark < 0.35 * light, `${sig} ${chart}: between two dashes there is ${dark.toFixed(1)} of the light on them, ${light.toFixed(1)}, at ${n} places`);
   }
 });
 

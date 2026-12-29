@@ -33,7 +33,7 @@ import { askBack, noteUse, openContext } from './rooms.js';
 import { programsAhead } from './programs-ahead.js';
 import { I3 } from './hyp.js';
 import { radialTravelPx, softEnd } from './exposure.js';
-import { riemannTurnPx } from './euclid-chart.js';
+import { riemannTurnPx, isInverted, invertedAt, seenScale } from './euclid-chart.js';
 import { ballOf, fromAnchor, setBall, turnFrom, BALL_GLSL, BALL_STEPS_GLSL, BALL_MOVED_GLSL } from './ball-near.js';
 import { lightIn } from './gl-math.js';
 import { nowMs } from './browser.js';
@@ -535,6 +535,9 @@ void main() {
   o = vec4(uTaps == 0 ? one : lightOut(sum), 1.0);
 }`;
 
+/** Far out Play brings the plane back by more than half of 32 of its units (play-laps.js); no step of a picture goes so far. */
+const LEAP = 16;
+
 /**
  * `under`: the Clocks' own canvas; this one is laid right over it and shown only while the ball is on it. `scrolls()`: those of
  * the surface that is up, { set, kinds }, or null, for the rehearsal; `ready()`: the ball can be drawn now, and could not before.
@@ -657,6 +660,8 @@ export function createBallPainter(under, { scrolls = () => null, ready = null } 
     const cs = Math.cos(spin), sn = Math.sin(spin);
     const dx = way.dx = now.x - (cs * was.x - sn * was.y);
     const dy = way.dy = now.y - (sn * was.x + cs * was.y);
+    // (on the inverted plane Play goes on the plane, and far out brings it back by whole cells, play-laps.js: a leap that is no motion)
+    if (o.G.chart === 'inverted' && Math.hypot(dx, dy) > LEAP) return way;
     const grown = now.Rpx / was.Rpx, by = 1 - 1 / grown;
     way.grown = Math.log(grown);
     if (Math.abs(by) > 1e-9) { way.mx = (was.mx - now.mx) / by; way.my = (was.my - now.my) / by; } else { way.px = now.mx - was.mx; way.py = now.my - was.my; }
@@ -670,7 +675,8 @@ export function createBallPainter(under, { scrolls = () => null, ready = null } 
     } else {
       const turn = way.turn = turnFrom(was.R, now.R);
       const slide = Math.hypot(dx, dy) + Math.abs(spin) * now.sr;
-      far = riemannTurnPx(o.G, was.R, W, H) + (2 * slide * now.Rpx) / now.sr + zoomed;
+      // (what the plane goes by itself is told by the largest scale that it has: on the inverted plane that is far outside of the picture, and there it goes by what the picture has)
+      far = riemannTurnPx(o.G, was.R, W, H) + (isInverted(o.G) ? Math.hypot(dx, dy) * seenScale(o.G) + Math.abs(spin) * invertedAt(o.G).past : (2 * slide * now.Rpx) / now.sr) + zoomed;
       if (!(far > 1.5 && Math.hypot(...turn) < 0.7 && Math.abs(spin) < 0.7 && Math.abs(way.grown) < 0.4)) far = 0;
     }
     way.far = far;
@@ -778,7 +784,7 @@ export function createBallPainter(under, { scrolls = () => null, ready = null } 
     let open = 0, soft = 0, cut = nowCutDefault;
     const period = o.period > 0 ? o.period : (o.set?.period > 0 ? o.set.period : 6);
     const dPhi = openSec > 0 ? openSec / period : 0;
-    const maxScale = isProj ? now.Rpx / sr : (2 * now.Rpx) / sr;
+    const maxScale = isProj ? now.Rpx / sr : isInverted(G) ? seenScale(G) : (2 * now.Rpx) / sr;
     const frontFar = dPhi > 0 ? 2 * dPhi * SCROLL.total * cell.r * maxScale : 0;
     const openPhi = dPhi > 0 ? Math.min(1, o.shutter) : 0;
     let openScale = 1, activeFront = false;

@@ -17,7 +17,7 @@ import { standOnBand } from './band-line.js';
 import { sphereChartOf, sphereSubtype } from './sphere-chart.js';
 import { euclidSubtype, defaultRiemannView } from './euclid-chart.js';
 import { ZOOM_MAX } from './chart-common.js';
-import { ballWords, ballFrom } from './ball-words.js';
+import { ballWords, ballFrom, sizeOf } from './ball-words.js';
 import { mat3ToQuat, quatToMat3, fine, homeTokenSphere, turnToken } from './sphere.js';
 import { handOf, handToken } from './open-hand.js';
 import { clamp } from './gl-math.js';
@@ -81,11 +81,12 @@ export function sameView(a, b, kind) {
  * where it stands as the chart opens. The surface's own view is stored separately. Until Sun 13 Dec 2026 no address had it: a copied one
  * opened the sphere as it stands at first, and so did the address in an episode of the telemetry, so that what he saw
  * round the plane's infinity (his notes of Sat 12 Dec 2026, 21:57 and 21:59) could not be opened from it.
+ * It stands as it opens where the turn is less than 0.0001 on the ball: a thirtieth of a px of it, and as little on the inverted plane, whose ball is so much larger (there 0.0001 was 4 px, and a link lost them).
  */
 export function ballToken(R, subtype = 'wallpaper', chart = 'riemann') {
   if (!Array.isArray(R) || R.length !== 9 || !R.every(Number.isFinite)) return '';
   const q = mat3ToQuat(R), q0 = mat3ToQuat(defaultRiemannView(subtype, chart));
-  return Math.abs(q.reduce((a, x, i) => a + x * q0[i], 0)) > 1 - 1e-9 ? '' : turnToken(R);
+  return Math.abs(q.reduce((a, x, i) => a + x * q0[i], 0)) > 1 - 1e-9 / sizeOf(chart) ** 2 ? '' : turnToken(R);
 }
 /** The turn a token says, or null. */
 export function ballOf(token) {

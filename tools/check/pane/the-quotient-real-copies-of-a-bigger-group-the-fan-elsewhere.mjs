@@ -134,13 +134,14 @@ section('his pick of Sun 20 Dec 2026 ("Implement fixes for quotient … use hues
     `(${said(s0)}; the line is named "${n0}"; ${k0.hues.length} hue: light ${pct(k0.hues[0] ? k0.hues[0].light : 0)}, deep ${pct(k0.hues[0] ? k0.hues[0].deep : 0)}, lines ${pct(k0.line + k0.ink)}, ground ${pct(k0.ground)}; ${s0.address})`);
 
   // ---- no ground through a fill: rigid surfaces, the fan, a cusp, flat ones, round ones
+  // (with the marks put away, here and on the phone below: by day the line round a mark is as pale as the ground, since Mon 28 Dec 2026, and was read for a hole, 1.3 % of 237 in Klein's disc)
   {
     const rows = [], bad = [];
     // (group: '' where it is the fan, whose pieces are the flags of the hexagons and no group's)
     for (const [sig, group] of [['237', '∗237'], ['*237', '∗237'], ['23i', '∗23∞'], ['444', '∗238'], ['3333', ''], ['oooo', ''], ['2345', ''], ['oii', ''],
       ['*632', '∗632'], ['333', '∗632'], ['442', '∗442'], ['2222', '∗442'], ['*2222', '∗442'], ['o', '∗442'], ['xx', '∗442'],
       ['532', '∗532'], ['*432', '∗432'], ['332', '∗432'], ['22', '∗222'], ['222', '∗432'], ['1', '∗432']]) {
-      const s = await go(P, sig), k = await look(P), nm = await lineName(P);
+      const s = await go(P, sig, '&marks=0'), k = await look(P), nm = await lineName(P);
       const fine = s.subtiling && s.subtiling.name === 'Quotient' && s.subtiling.quotient === group && /the flags of/.test(s.subtiling.label) === !group && nm === 'Quotient' && k.ground < 0.004 && k.fills > 0.6 && k.hues.every((x) => x.light > 0.2 * (x.light + x.deep) && x.deep > 0.2 * (x.light + x.deep));
       rows.push(`${sig}: ${said(s)}, ground ${pct(k.ground)}`);
       if (!fine) bad.push(`${sig}: ${said(s)}, the line "${nm}", fills ${pct(k.fills)}, ground ${pct(k.ground)}`);
@@ -273,13 +274,13 @@ section('his pick of Sun 20 Dec 2026 ("Implement fixes for quotient … use hues
 
   // ---- a phone, and Klein's disc: the same picture of the same pieces
   {
-    const { ctx: pc, page: F } = await openBare({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'light' }, 'k=632&print=quotient');
+    const { ctx: pc, page: F } = await openBare({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'light' }, 'k=632&print=quotient&marks=0');
     await rest(F); await waitFrames(F, 8);
     await light(F);
     const f0 = await look(F), fn0 = await lineName(F);
-    await go(F, '3333');
+    await go(F, '3333', '&marks=0');
     const f1 = await look(F), fn1 = await lineName(F);
-    await go(F, '237', '&chart=klein');
+    await go(F, '237', '&chart=klein&marks=0');
     const f2 = await look(F, 0.9), fs2 = await state(F);
     ok(f0.ground < 0.004 && f0.fills > 0.85 && fn0 === 'Quotient' && f1.ground < 0.004 && f1.hues.length === 2 && fn1 === 'Quotient' && fs2.chart === 'klein' && f2.ground < 0.004 && f2.fills > 0.6,
       'on a phone the same: 632 with no ground, 3333 the fan in two hues, both under the name Quotient; and in Klein\'s disc, where the triangles of 237 have straight sides, no ground either',

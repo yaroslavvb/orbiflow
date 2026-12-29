@@ -12,17 +12,17 @@
 //   createLastPicture(gl, { p, u })  -> { take(w, h), draw(x0, y0, x1, y1, much, moved), ways(moved, halfW, halfH), drop() }
 //        take   copies what stands on the canvas now, w x h of its pixels, on the card itself
 //        draw   lays it over what stands there, `much` of it (0 to 1) and so much less of the other, its corners at those places of the picture (-1 to 1); moved: backTo's, and then over all of the picture
-//        ways   for each pixel the way that its place has gone, as the shutter's hull tells it (blur3.js, WAY_GLSL): halfW, halfH, half of the picture's px
+//        ways   for each pixel the way that its place has gone, as the shutter's hull tells it (blur3.js, WAY_GLSL): halfW, halfH, half of the picture's px. (A globe that one sees into has two at each: globe-shutter.js)
 
 import { POLE_GLSL } from './disc-pole.js';
 import { WAY_GLSL } from './blur3.js';
 
 /**
  * Where what stands at the place `at` of a picture, -1 to 1 over the whole of it, stood in another one (printed-unfold.js, backTo: back, now, then). z: not over 0 where nothing lies at that place, beside a disc or a globe, or where it was not to
- * be seen there, on the far side of the globe. kind: the geometry, 1, 0 or -1, and the disc's pole
+ * be seen there, on the other side of the globe. kind: the geometry, 1, 0 or -1, and the disc's pole;  side: which half of the globe is seen there, 1 the near one, -1 the far one, from within (globe-shutter.js)
  */
 export const STOOD_GLSL = `${POLE_GLSL}
-vec3 stoodAt(vec2 at, mat3 back, vec4 now, vec4 then, vec2 kind) {
+vec3 stoodAt(vec2 at, mat3 back, vec4 now, vec4 then, vec2 kind, float side) {
   vec2 p = (at - now.zw)/now.xy;
   float z = 1.;
   if (kind.x == 0.) p = (vec3(p, 1.)*back).xy;
@@ -30,8 +30,8 @@ vec3 stoodAt(vec2 at, mat3 back, vec4 now, vec4 then, vec2 kind) {
     if (kind.x > 0.) p = discOf(p, kind.y);
     float r = dot(p, p);
     z = 1. - r;
-    vec3 q = (kind.x > 0. ? vec3(2.*p, 1. + r) : vec3(p, sqrt(max(0., z))))*back;
-    if (kind.x < 0. && z > 0.) z = q.z;
+    vec3 q = (kind.x > 0. ? vec3(2.*p, 1. + r) : vec3(p, side*sqrt(max(0., z))))*back;
+    if (kind.x < 0. && z > 0.) z = side*q.z;
     p = kind.x > 0. ? seenFrom(q, 1. - r, kind.y) : q.xy;
   }
   return vec3(p*then.xy + then.zw, z);
@@ -44,7 +44,7 @@ void main() {
   vec2 at = vAt;
   if (uMoved) {
     // (a place that the last picture did not show has only the new one)
-    vec3 to = stoodAt(2.*vAt - 1., uBack, uNow, uThen, uKind);
+    vec3 to = stoodAt(2.*vAt - 1., uBack, uNow, uThen, uKind, 1.);
     if (to.z <= 0.) discard;
     if (uWay.x > 0.) { oInk = wayInk((2.*vAt - 1. - to.xy)*uWay); return; }
     at = 0.5*to.xy + 0.5;

@@ -27,7 +27,8 @@ test('what the address leaves out is said: every chart of every geometry, the pl
     assert.deepEqual([said.chart, said.print, said.marks, said.zoom], [chart, 'jets', false, 1]);
     assert.ok(said.v.numbers.every(Number.isFinite), sig);
     const shown = update({}, said).chart.id;                                    // (Mini has those of the menu. Any other opens there in the first)
-    assert.ok([chart, 'strip', 'disc', 'globe'].includes(shown), `${sig} ${chart}: ${shown}`);
+    // (Mini has no inverted plane: that view came to the full app on Mon 28 Dec 2026, and what comes over to Mini is his to choose (AGENTS.md, "Orbiflow Mini"). A link to it opens the flat plane there)
+    assert.ok((chart === 'inverted' ? ['plane'] : [chart, 'strip', 'disc', 'globe']).includes(shown), `${sig} ${chart}: ${shown}`);
   }
   for (const { id } of prints) assert.equal(read(miniLink(`k=642&print=${id}`)).print, id);
 });
