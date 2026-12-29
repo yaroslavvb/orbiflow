@@ -36,7 +36,7 @@
 // a frame shows one picture, moved as the wind has moved it, with the mouths' ink of the meantime on it, and never two that are faded into one another.
 
 import { I3, toColMajor3, clamp01 } from './gl-math.js';
-import { TURN_SOLVE, TURN_SHOTS, TURN_FLOWS, turnEvery, turnSlots, turnNeed, turnLag, turnTimes, turnBracket } from './tc-turn.js';
+import { TURN_SOLVE, TURN_SHOTS, TURN_FLOWS, turnEvery, turnSlots, turnNeed, turnLag, turnOdd, turnTimes, turnBracket } from './tc-turn.js';
 import { filmDev, filmSides, filmAlways, filmFlowMost, shownSides, windowSide } from './plan-film.js';
 import { TURN_ON } from './fluid-turn-shaders.js';
 import { STRETCH, STRETCHES, HALF_STEP } from './fluid-walk-shaders.js';
@@ -376,7 +376,7 @@ function createRing({ gl, createFbo, forgotten }) {
  * backwards until all are there, and the ring is kept from then on.
  *   wind(ctx, turn, domain, keeps, far)   in a step, once the flow has its pressure: it is kept for the ring (`keeps`), and the wind is made. Gives its picture (on
  *                             the ball the cube), or null while there is no film of the flow, or the turn cannot be worked: the flow is the wind then. `turn`:
- *                             tc-kernel.js's (tcTurnOf), with `hues` where it moves the colours (tc-turn.js), or null. `far`: whether the pressure had its far part,
+ *                             tc-kernel.js's (tcTurnOf), with `hues` where it moves the colours, and `huesOn` where time does (tc-turn.js, tellHues), or null. `far`: whether the pressure had its far part,
  *                             without which the cells of the two kinds would blow into each other, and there is no film.
  *   ink(ctx, turn, domain, keeps)   at the end of a step: the ink is kept for the ring (`keeps`: it has moved).
  *   strokes(ctx, turn, domain, begins)   in a step, its clock set: the picture for what a hand draws in it (`begins`: it does), which is carried like the ink until the film has it; or null
@@ -765,7 +765,19 @@ export function createTurnGL({ gl, program, createFbo }) {
   }
   function freeLayers() { freeTargets(gl, [blownFbo, caughtFbo, pieceFbo]); blownFbo = caughtFbo = pieceFbo = layerSides = null; layerDims = ''; shownOk = false; }
 
-  const hueBuf = new Float32Array(16);
+  const hueBuf = new Float32Array(32);
+  /** How the ink of a film is recoloured, and that of the film a period before where that is told by itself: tc-turn.js, turnHues (null, or nothing: not at all). */
+  function setHues(u, first, second) {
+    hueBuf.fill(0);
+    const [n, n2] = [first, second].map((hues, half) => {
+      const list = Array.isArray(hues) ? hues.slice(0, 8) : [];
+      list.forEach(([hue, shift], i) => hueBuf.set([hue, shift], 16 * half + 2 * i));
+      return list.length;
+    });
+    gl.uniform1i(u.uHueN, n);
+    if (u.uHueN2 != null) gl.uniform1i(u.uHueN2, n2);
+    if ((n || n2) && u.uHue != null) gl.uniform2fv(u.uHue, hueBuf);
+  }
   /**
    * One of the two inks into its layer, by the walk to the picture before its time: what was blown, at its own place, or what is going to be caught, carried over and turned, and its colours with it (`isCaught`). `mine`: what a hand has drawn since that
    * picture, for the first; or null.
@@ -784,13 +796,10 @@ export function createTurnGL({ gl, program, createFbo }) {
     gl.uniform3f(u.uT2, ...(w2 ? ring.timesOf(w2) : [1, 0, 1]));
     gl.uniform1f(u.uW2, much);
     gl.uniform1i(u.uRow2, rows);
-    const hues = isCaught && Array.isArray(turn.hues) ? turn.hues : null, hn = hues ? Math.min(8, hues.length) : 0;
-    gl.uniform1i(u.uHueN, hn);
-    if (hn && u.uHue != null) {
-      hueBuf.fill(0);
-      for (let i = 0; i < hn; i++) { hueBuf[2 * i] = hues[i][0]; hueBuf[2 * i + 1] = hues[i][1]; }
-      gl.uniform2fv(u.uHue, hueBuf);
-    }
+    // (where time moves the colours too the two films are a beat apart and in other colours, so each is recoloured by itself: turnOdd says which way)
+    const isApart = isCaught && !!turn.step, odd = isApart && turnOdd(clock, turn.at * turn.part, turn.period);
+    if (u.uApart != null) gl.uniform1i(u.uApart, isApart ? 1 : 0);
+    setHues(u, isCaught && (odd ? turn.huesOn : turn.hues), isApart && (odd ? turn.hues : turn.huesOn));
     ctx.blit(into.fbo, into.w, into.h);
   }
   /** The two layers made for this frame, where those there are are of an earlier moment. Gives whether there are any. */

@@ -7,7 +7,7 @@
 // The Clocks are one too. Every copy of the surface's piece has the one scroll, at a time and in a colour of its own (clocks.js), and a closed figure is as large as one piece. So each pixel is folded home into the piece, over the
 // wall that it is farthest beyond, as in the hyperbolic picture (clocks-fold-gl.js), and reads there the scroll that is baked once for all surfaces (clocks-ball-gl.js). On the plane, on the ball and on the hyperbolic plane alike: a
 // wall is a line there, the way home over it a matrix, and only the way out from the scroll's middle knows which of the three it is.
-// Nothing is painted for it and nothing sent to the card but what each kind of copy shows at the moment, five fours to a kind. (In WebKit a canvas sent to the card costs 6 to 8 ms.)
+// Nothing is painted for it and nothing sent to the card but what each kind of copy shows at the moment, six fours to a kind. (In WebKit a canvas sent to the card costs 6 to 8 ms.)
 //
 //   scrollsOn(worn, shape, rule, tile) -> what the stage is told: `worn` (clocks-view.js, worn) with the mesh in parts and where the way of each part's places begins; null where it cannot be
 //                                   shape: the figure's record, closed or as it opens; null: the donut, which the stage draws itself, and tile: from that one's tile to the plane (torus-print.js, cellOf, home)
@@ -18,7 +18,7 @@
 //   isScrollBaked(), bakeStep()     what is read has to be made first, 40 ms in steps
 
 import { tcLocate } from './tc-kernel.js';
-import { SCROLL_LAID_GLSL, bakeScroll, bakeStep, fillScrollTextures, inksOf, packKinds, tellFronts } from './clocks-ball-gl.js';
+import { KIND_WIDE, SCROLL_LAID_GLSL, bakeScroll, bakeStep, fillScrollTextures, inksOf, packKinds, tellFronts } from './clocks-ball-gl.js';
 import { SHUTTER_LIGHT_GLSL, bindTex2D, setTexParams } from './gl-utils.js';
 import { skinParts } from './skin-print.js';
 import { I3, apply, inv, mul } from './hyp.js';
@@ -149,8 +149,8 @@ export function createScrollWear(gl) {
     }
     buf = packKinds(kinds, still, buf);
     bindTex2D(gl, on.uKind, UNITS.uKind);
-    if (on.kinds === N) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 5, N, gl.RGBA, gl.FLOAT, buf);
-    else { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 5, N, 0, gl.RGBA, gl.FLOAT, buf); on.kinds = N; }
+    if (on.kinds === N) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, KIND_WIDE, N, gl.RGBA, gl.FLOAT, buf);
+    else { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, KIND_WIDE, N, 0, gl.RGBA, gl.FLOAT, buf); on.kinds = N; }
     told = worn;
   }
   return {

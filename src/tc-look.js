@@ -1,7 +1,7 @@
 // tc-look.js — the surface as Time + Color's card (tc-ui.js) needs it: its generators with their names, their relations,
 // the assignment that is on, and which counts have anything to set.
 
-import { tcGet, tcFresh } from './tc-store.js';
+import { tcGet, tcFresh, tcImages, tcStep } from './tc-store.js';
 import { tcAhead, tcGroup, tcGenSets, tcRows, tcTurnings } from './tc-kernel.js';
 import { offsetsOpen, countOpen, permId } from './tc-group.js';
 import { tcSigOf } from './fluid-domain.js';
@@ -17,21 +17,30 @@ export const permAt = (perms, i, n) => (perms && Array.isArray(perms[i]) && perm
 /** The name the card shows for generator `i` of the view `v`: gen-names.js's ({ label, icon, ends }). */
 export const shown = (v, i) => (v.names && v.names[i]) || wordName(v.gens[i].what.type, 0, v.gens[i].what.order);
 
-/** A view with no generator in it, and so with nothing to set. */
-const bareView = (a) => ({
-  off: '', sets: [], gens: [], rows: [], a, k: 0, n: Math.max(2, a.n), m: Math.max(2, a.m), parts: [], part: 0, turn: 0, empty: [],
+/** The one number by which a permutation moves every colour on, or -1 where it is no such shift. */
+export const shiftOf = (p) => (p.every((x, c) => x === (c + p[0]) % p.length) ? p[0] : -1);
+/** What generator `i` of the view has of both halves as one pair, `j` colours on and as many of the n parts of the period later (Coupled): that number, or -1 where the two are not the same part. */
+export function pairOf(v, i) {
+  const { p, t } = tcImages(v.a, v.k)[i], j = shiftOf(p);
+  return j * v.a.m === t * v.n ? j : -1;
+}
+
+/** A view with no generator in it, and so with nothing to set but what time does by itself. */
+const bareView = (a, step = 0) => ({
+  off: '', sets: [], gens: [], rows: [], a, k: 0, n: Math.max(2, a.n), step, m: Math.max(2, a.m), parts: [], part: 0, turn: 0, empty: [],
   rev: [], pat: '', trows: [], turnings: [], canTurn: [],
 });
 
 /**
- * page: the page's state; getBase(): the surface's own domain for the fluid, or null while there is none.
+ * page: the page's state; getBase(): the surface's own domain for the fluid, or null while there is none; couples(): the print in
+ * front goes by beats, and has the step of Coupled (in another one that waits).
  *   look()          the surface as the card needs it now, a view:
- *                   { sig, base, sets, set, gens, names, setNames, rows, trows, rev, pat, turnings, canTurn, a, k, n, m,
+ *                   { sig, base, sets, set, gens, names, setNames, rows, trows, rev, pat, turnings, canTurn, a, k, n, step, m,
  *                   off (why nothing can be set, or ''), wait? (the fluid's piece is not there yet), and openingOf's }
  *   countsOf(v, dis) which counts have anything to set in it: hasSet(colors), hasTime(parts of the period)
  *   lookBy(base)    look() for a piece that has just come, in steps: what it finds is kept, and look() has it at once
  */
-export function createTcLook({ page, getBase }) {
+export function createTcLook({ page, getBase, couples = () => false }) {
   const openMemo = { key: '', at: new Map() };   // (which counts have anything to set, for the surface and set that are up)
   let opening = { sig: '', of: null };           // (openingOf, kept by the surface)
   // (the ways time can be turned round, and which generators any of them turns: by the piece's own relations. Not by
@@ -66,11 +75,11 @@ export function createTcLook({ page, getBase }) {
   function look() {
     const m = page.view.m;
     if (!m || m.kind === 'B') return { ...bareView(tcFresh()), sig: '', off: 'No pattern on this surface.' };
-    const sig = tcSigOf(m), base = getBase(), a = mine();
-    if (!base) return { ...bareView(a), sig, wait: true };
+    const sig = tcSigOf(m), base = getBase(), a = mine(), step = couples() ? tcStep(a) : 0;
+    if (!base) return { ...bareView(a, step), sig, wait: true };
     const grp = tcGroup(base), sets = tcGenSets(base), set = a.set < sets.length ? a.set : 0, gens = sets[set] || [];
-    // (a surface with no symmetry at all, the sphere 1 or the rosette •, has a group of one element and nothing to set)
-    if (!gens.length) return { ...bareView(a), sig, base };
+    // (a surface with no symmetry at all, the sphere 1 or the rosette •, has a group of one element and nothing to set in it)
+    if (!gens.length) return { ...bareView(a, step), sig, base };
     const off = m.st && m.st.colorSym ? 'This surface has a coloring of its own.' : '';
     const rows = tcRows(base, set), k = gens.length;
     if (opening.sig !== sig) opening = { sig, of: openingOf(rows, k, sets.some((s) => s.length < 2)) };
@@ -84,7 +93,7 @@ export function createTcLook({ page, getBase }) {
     if (turnMemo.rows !== rows) turnMemo = { rows, list: tcTurnings(base, set).list.map((r) => r.join('')), can: gens.map((_, i) => offsetsOpen(rows, k, 2, i).length > 1) };
     const setNames = namesFor(m, base, grp, sets);
     // (the count the card shows where none is chosen yet: the least that gives some generator an offset to take)
-    return { sig, base, sets, set, gens, names: setNames[set] || [], setNames, rows, trows, rev, pat, turnings: turnMemo.list, canTurn: turnMemo.can, a, k, off, ...o, n: a.n > 1 ? a.n : o.turn || COLOR_COUNTS[0], m: a.m > 1 ? a.m : o.part || TIME_PARTS[0] };
+    return { sig, base, sets, set, gens, names: setNames[set] || [], setNames, rows, trows, rev, pat, turnings: turnMemo.list, canTurn: turnMemo.can, a, k, off, ...o, n: a.n > 1 ? a.n : o.turn || COLOR_COUNTS[0], step, m: a.m > 1 ? a.m : o.part || TIME_PARTS[0] };
   }
 
   function* lookBy(base) {

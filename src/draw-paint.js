@@ -2,7 +2,7 @@
 // the pulses, each in every copy by the time and in the ink of that copy's value (THE LAW, draw-view.js), and the marks of
 // the thing a hand is on. The ink itself is draw-ink.js.
 
-import { mul3 } from './tc-group.js';
+import { mul3, permIsId } from './tc-group.js';
 import { clockInk } from './ink-palette.js';
 import { dist, step, turned, alongFlight } from './draw-geom.js';
 import { DRAW_PERIOD, copyTime, wheelTurn, cannonWay, ballsAt, ringsAt, strokeWay, beadsAt, alongStroke } from './draw-motion.js';
@@ -27,10 +27,12 @@ const GRIP_DOT_PX = 5.5, GRIP_END_PX = 7, GRIP_LINE_PX = 1.8, GRIP_RIM_PX = 1.4;
 const WHEEL_LEAST_PX = 0.75, WHEEL_SPOT_PX = 2.5, WHEEL_SPOKES_PX = 6, BALL_LEAST_PX = 0.2, BARREL_LEAST_PX = 4;
 const css = (c) => `rgb(${Math.round(255 * c[0])},${Math.round(255 * c[1])},${Math.round(255 * c[2])})`;
 
+/** How many inks a colouring has, 0 where no copy has other colours: they are the page's eight then. (A count of colours is on without any where time alone moves them, the step of Coupled, which waits here: print-kinds.js, takesStep) */
+export const inkCount = (tc) => (tc && tc.n > 1 && tc.vals.some((v) => !permIsId(v.p)) ? tc.n : 0);
 /** The colour an ink is drawn in by a copy that reads the value `src`: css text. `tc`: { n, vals } or null. */
 export function inkCss(ink, tc, src, dark = true) {
   if (ink[0] === '#') return ink;
-  const c = ink.charCodeAt(1) - 48, n = tc && tc.n > 1 ? tc.n : 0;
+  const c = ink.charCodeAt(1) - 48, n = inkCount(tc);
   const k = n ? tc.vals[src].p[c % n] : c;
   const rgb = clockInk(n || 8, k);
   // (by day the inks are taken a little darker, to stand on a light ground)

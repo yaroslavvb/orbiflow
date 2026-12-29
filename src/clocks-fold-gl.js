@@ -23,7 +23,7 @@
 import { apply3, mul3 } from './tc-group.js';
 import { tcLocate } from './tc-kernel.js';
 import { CLOCK_DOT, CLOCK_WHOLE, CLOCK_EDGE, CLOCK_EDGED, clockRimColor, clockRimRing, outFrom, roomAt } from './clocks.js';
-import { BAKE_HALF, SCROLL_LAID_GLSL, bakeStep, edgeAt, fillScrollTextures, inksOf, packKinds, tellFronts } from './clocks-ball-gl.js';
+import { BAKE_HALF, KIND_WIDE, SCROLL_LAID_GLSL, bakeStep, edgeAt, fillScrollTextures, inksOf, packKinds, tellFronts } from './clocks-ball-gl.js';
 import { radialSeen, unproject } from './chart.js';
 import { SCREEN_TO_Q_GLSL, DOMAIN_MAX_FOLD_STEPS } from './domain-gl-shaders.js';
 import { RADIAL_GLSL, RADIAL_PIXEL_GLSL, bindRadialUniform, radialPlaceAt, radialR } from './radial-chart.js';
@@ -171,7 +171,9 @@ void main() {
     if (body < 1.0) {
       // (a round dot in the scroll's place, half its reach across at least; what is left of it as the scroll comes)
       float there = dotOn(mine, its, s2 / (1.0 + sqrt(1.0 + s2)), size) * (1.0 - body) * min(1.0, (size - ${FOLD_LEAST.toFixed(2)}) / ${(FOLD_DOT_FULL - FOLD_LEAST).toFixed(2)});
-      if (there > 0.0) lay(c, texelFetch(uKind, ivec2(0, kind), 0).rgb, there * mix(uFaint, 1.0, texelFetch(uKind, ivec2(4, kind), 0).z));
+      // (in the ink of both its parts, by how much there is of each: clocks.js, clockMeanInk)
+      float part = texelFetch(uKind, ivec2(4, kind), 0).z, much = mix(uFaint, 1.0, part);
+      if (there > 0.0) lay(c, mix(texelFetch(uKind, ivec2(5, kind), 0).rgb, texelFetch(uKind, ivec2(0, kind), 0).rgb, part / much), there * much);
     }
   }
   if (uMirror.a > 0.0) {
@@ -367,7 +369,7 @@ export function createFoldPainter(gl, P) {
     gl.useProgram(P.prog); gl.bindVertexArray(vao); gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, walls);
     kBuf = packKinds(cls, still, kBuf);
     const { nx, ny, at } = pic.seeds;
-    table(seeds, 3 * nx, ny, at); table(kinds, 5, cls.length, kBuf);
+    table(seeds, 3 * nx, ny, at); table(kinds, KIND_WIDE, cls.length, kBuf);
     gl.uniform1i(u.uKind, 0); gl.uniform1i(u.uScroll, bindTex2D(gl, scroll, 1)); gl.uniform1i(u.uSpine, bindTex2D(gl, spine, 2)); gl.uniform1i(u.uTimes, bindTex2D(gl, times, 3));
     gl.uniform1i(u.uChart, G.chartId); gl.uniform4f(u.uUhp, G.y0, G.S, G.cosA, G.sinA); gl.uniform2f(u.uCenter, G.cx, G.cy);
     gl.uniform2f(u.uSize, pic.W, pic.H); gl.uniform2f(u.uInvPxScale, pic.W / w, pic.H / h); gl.uniform1f(u.uRpx, G.Rpx); gl.uniform1f(u.uDpr, w / pic.W);

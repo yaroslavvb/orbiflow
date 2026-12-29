@@ -1,7 +1,8 @@
 // page-tact.js — the print in front as Play keeps step with it (play-legs.js): the clock that it goes by, the assignment of
 // "Time + Color" that it shows, and when it is in bloom at a point of the surface.
 //
-//   getTact()     { tc, now, bloomAt(point, value) }, or null where the print has no time of its own
+//   getTact()     { tc, beats, now, bloomAt(point, value) }, or null where the print has no time of its own
+//     beats        how many times it comes round in the period that the offsets of `tc` are parts of: 1 but where time by itself moves the colours
 //     now          its clock, seconds; NaN while it stands
 //     bloomAt      { every, at }: how often, and one time when, seconds of that clock, for a point of the scene (its f, or its k) in the copy
 //                  of that value; null where nothing opens there
@@ -35,10 +36,11 @@ export function createPageTact({ page, ask: { fluidy }, parts }) {
   function getTact() {
     const { kind } = page.print;
     if (!runsOn(kind)) return null;
-    const tc = parts.timeColor.planNow(), clock = () => (fluidy() ? parts.fluid.getJetClock() : (usesClockCopies(kind) ? parts.copies.clocksView : parts.copies.drawView).time());
+    // (what he drew has no rounds of a colour each, and keeps the period that it has)
+    const tc = parts.timeColor.planNow(), beats = (kind !== 'draw' && tc?.beats) || 1, every = tc?.period ?? TC_PERIOD, clock = () => (fluidy() ? parts.fluid.getJetClock() : (usesClockCopies(kind) ? parts.copies.clocksView : parts.copies.drawView).time());
     // (a scroll is full half way through its round, whichever way it goes; and what he drew has come half of its own way)
-    const copyBloom = (_, value) => ({ every: TC_PERIOD, at: TC_PERIOD * ((value ? value.t / tc.m : 0) + 0.5) });
-    return { tc, now: parts.play.isPrintPaused() ? NaN : clock(), bloomAt: fluidy() ? flowBloom : copyBloom };
+    const copyBloom = (_, value) => ({ every, at: every * ((value ? (beats * value.t) / tc.m : 0) + 0.5) });
+    return { tc, beats, now: parts.play.isPrintPaused() ? NaN : clock(), bloomAt: fluidy() ? flowBloom : copyBloom };
   }
 
   return { getTact, tactMark: () => (fluidy() ? parts.fluid.getJetSet() : tcUid()) };

@@ -19,6 +19,17 @@ export function fracText(v, m) {
   return FRACS[key] || key;
 }
 
+/** How long a beat is where each moves `n` colours on by `step`, as a part of the period, which brings them all back: "½". */
+export const beatText = (n, step) => fracText(1, n / gcd(n, step));
+
+/** The period as a small wheel, clockwise from the top: a sector for each beat, in the colour that the first of `n` has then (`css`), `step` on from one to the next. With no step a clock's face. */
+export function wheelSvg(n, step, css) {
+  const beats = step ? n / gcd(n, step) : 1, at = (i) => { const a = (2 * Math.PI * i) / beats; return `${(10 + 7.6 * Math.sin(a)).toFixed(2)} ${(10 - 7.6 * Math.cos(a)).toFixed(2)}`; };
+  const drawn = beats < 2 ? '<path d="M10 5.4V10l3.1 1.9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'
+    : Array.from({ length: beats }, (_, i) => `<path d="M10 10L${at(i)}A7.6 7.6 0 0 1 ${at(i + 1)}Z" fill="${css((i * step) % n)}"/>`).join('');
+  return `<svg class="tc-wheel" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false">${drawn}<circle cx="10" cy="10" r="7.6" fill="none" stroke="${beats < 2 ? 'currentColor' : 'rgba(0,0,0,0.25)'}" stroke-width="${beats < 2 ? 1.5 : 1}"/></svg>`;
+}
+
 /** The way time runs, as a mark: a filled triangle, to the right where it runs on and to the left where it runs back. */
 export function timeDirSvg(back) {
   return `<svg class="tc-dirmark" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="${back ? 'M11.8 3v10L3.8 8z' : 'M4.2 3v10l8-5z'}" fill="currentColor"/></svg>`;

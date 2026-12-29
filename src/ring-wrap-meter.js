@@ -1,5 +1,6 @@
 import { EUCLID_CHART_IDS } from './euclid-chart.js';
 import { readRingWrap } from './ring-wrap.js';
+import { flowOf } from './tc-group.js';
 
 const ROWS = 32, INTERVAL_MS = 500;
 
@@ -14,7 +15,8 @@ function closure(domain, kappa) {
   if (!(Math.abs(turns - copies) < 1e-6)) return null;
   const powers = tc?.lat?.pa;
   const period = tc ? powers?.length : 1;
-  const action = tc && powers && tc.vals?.[powers[copies % period]];
+  // (what a turn of the ring changes is what is seen: the values as the copies have them within a beat)
+  const action = tc && powers && flowOf(tc)?.[powers[copies % period]];
   if (tc && (!action?.p || action.p.length !== tc.n)) return null;
   let moved = 0;
   if (tc) for (let i = 0; i < tc.n; i++) if (action.p[i] !== i) moved++;

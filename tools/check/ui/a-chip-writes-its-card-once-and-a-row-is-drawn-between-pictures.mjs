@@ -46,7 +46,7 @@ section('a press on a chip writes Time + Color once, and the generator of the ro
     ok(first.writes === 1, sig + ': the card opens with one writing');
     ok(first.sums < 500, `${sig}: and what it says of the surface was worked out ${mouse ? 'while the pointer was on the key' : 'while the page rested'}`, first.sums + ' calls of Math');
     const presses = [];
-    for (const [tab, acts] of [['color', ['n', 'col', 'none', 'set']], ['time', ['m', 'time', 'dir', 'none']]]) {
+    for (const [tab, acts] of [['color', ['n', 'col', 'none', 'set']], ['time', ['m', 'time', 'dir', 'none']], ['coupled', ['n', 'pair', 'step', 'none']]]) {
       await P.click('#tc-tab-' + tab);
       await waitFrames(P, 2);
       for (const act of acts) {

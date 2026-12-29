@@ -16,7 +16,7 @@ import { carrier } from '../src/chart-carrier.js';
 import { CHARTS, chartGeom, project, unproject } from '../src/chart.js';
 import { RADIAL_CHARTS } from '../src/radial-chart.js';
 import { canFold, canFoldPiece, drawFold, foldAt, foldLines, foldOf, foldPicture } from '../src/clocks-fold-gl.js';
-import { packKinds } from '../src/clocks-ball-gl.js';
+import { KIND_WIDE, packKinds } from '../src/clocks-ball-gl.js';
 import { MAX_FLUID_WALLS } from '../src/domain-capacity.js';
 import { SCREEN_TO_Q_GLSL } from '../src/domain-gl-shaders.js';
 import { mdot } from '../src/hyp.js';
@@ -159,9 +159,9 @@ test('as many kinds of copy as an assignment can have are folded, each with its 
   assert.equal(foldOf(S.set).times.length, 48 * 48);
   // (what the dots are lit by, of every kind: the part of the scroll that is full, in the row of that kind)
   const cls = kindsAt(S.set, false, 0.3 * CLOCK_PERIOD), rows = packKinds(cls, false);
-  assert.equal(rows.length, 20 * 48);
+  assert.equal(rows.length, 4 * KIND_WIDE * 48);
   assert.ok(new Set(cls.map((c) => c.part.toFixed(3))).size > 5);
-  cls.forEach((c, v) => assert.ok(Math.abs(rows[20 * v + 18] - c.part) < 1e-6, `kind ${v}`));
+  cls.forEach((c, v) => assert.ok(Math.abs(rows[4 * KIND_WIDE * v + 18] - c.part) < 1e-6, `kind ${v}`));
 });
 
 // ---- the view (src/clocks-view.js) on a card

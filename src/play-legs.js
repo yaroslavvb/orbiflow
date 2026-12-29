@@ -21,7 +21,7 @@
 // in bloom as it passes the middle; and where there is none near it either, the leg is the way's own length. A turn's leg is the
 // angle after which the picture is itself, and it takes one period whatever the turn costs in time: so he had asked for it on 16 Dec, and so Orbiflow Mini has it.
 //
-// The time is a period of the print, by its own account of when it is in bloom at each of the two places (page-tact.js), and so
+// The time is a period of the print (where time by itself moves the colours one round of it, for a flower opens with each: a beat), by its own account of when it is in bloom at each of the two places (page-tact.js), and so
 // with the offset between them that "Time + Color" gives them: half a period, where the next flower opens half a period after this
 // one, and between a half and one and a half whatever it is. (Where the way leads over the places at two distances by turns, as at a
 // mirror's corner of odd order, Play goes the longer way faster: "the time to get to it … should be exactly one period".) A dot that
@@ -211,7 +211,7 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
     if (goesRound ? Math.min(...waysOf(on)) > (isNamed ? TURN : TURN / 2) - SAME : line.pan && !mark) return null;
     const tact = deps.getTact?.() ?? null, tc = tact?.tc ?? null, stops = [{ d: 0, p: mark?.p }, ...on];
     const values = tc ? valuesAt(m, line, tc, mark, stops) : stops.map(() => null), blooms = values.map((v) => (mark && tact?.bloomAt(mark, v)) || null);
-    const every = blooms[0]?.every ?? TC_PERIOD, times = blooms.map((b, i) => (b ? b.at : values[i] ? (every * values[i].t) / tc.m : 0));
+    const every = blooms[0]?.every ?? tc?.period ?? TC_PERIOD, times = blooms.map((b, i) => (b ? b.at : values[i] ? (every * (tact.beats ?? 1) * values[i].t) / tc.m : 0));
     // (time runs the other way at the next place: none puts the two in step, and Play goes from one to the other in a period. And so does a turn)
     const isTurned = isTurn(line) || values.some((v) => !!v?.r !== !!values[0]?.r), list = legsBy(on, times, every, isNamed ? Infinity : FAST, isTurned);
     // (the point may be ahead of the middle: the picture is then on the round before)

@@ -82,6 +82,9 @@ const THINS = { ripples: true };
 export const thinsOut = (kind) => !!THINS[kind];
 /** The prints that an assignment of "Time + Color" is live for (the Scrolls stand still, and take its colours alone). */
 export const takesTc = (kind) => kind === 'jets' || usesScrollLayout(kind);
+/** … and those in which time by itself can move the colours on, the card's tab "Coupled": they go by rounds, and each round has a colour. (The Scrolls stand still, and what he drew has no rounds) */
+const COUPLED = { jets: true, clocks: true };
+export const takesStep = (kind) => !!COUPLED[kind];
 
 /**
  * What a print has in the copies of a surface's tile that is not in the tile. The Pebbles have inks for them: four on the plain torus, by row and column, and another one where two of them that touch over a mirror

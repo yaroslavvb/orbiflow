@@ -1,7 +1,7 @@
 // Draw the same projected ladders as clocks-view straight into the shutter's
 // source. Uploading a whole 2D canvas forces WebKit to finish all its paths
 // synchronously. Here only positions and colours cross that boundary.
-import { SCROLLS, clockBody, clockEdge, clockRimColor, emptyRgbOf, CLOCK_FAINT, clockStrength, clockMixRgb } from './clocks.js';
+import { SCROLLS, clockBody, clockEdge, clockMeanInk, clockRimColor, emptyRgbOf, CLOCK_FAINT, clockStrength, clockMixRgb } from './clocks.js';
 import { onSmallPicture, painterAhead } from './programs-ahead.js';
 
 // A separate draw repays its submission cost in a dense rim. At 256 dots
@@ -84,7 +84,7 @@ function makeRenderer(gl, { prog: program, u: { scale } }) {
     for (let v = 0; v < classes.length; ++v) {
       const dots = dotList[v];
       if (!dots || !dots.length) continue;
-      const { ink, part } = classes[v];
+      const { part } = classes[v], ink = clockMeanInk(classes[v]);
       const r = Math.round(255 * ink[0]), g = Math.round(255 * ink[1]), b = Math.round(255 * ink[2]);
       const baseA = clockStrength(part);
       for (let i = 0; i < dots.length; i += 4, j += 7) {
@@ -674,12 +674,12 @@ export function createClockMesh() {
       let gIdx = 0;
       for (let v = 0; v < cls.length; ++v) {
         if (phase >= 0 && phase !== v) continue;
-        const { part, span, ink, sweep } = cls[v];
+        const { part, span, ink, empty: bare = ink, sweep } = cls[v];
         const r = Math.round(255 * ink[0]), g = Math.round(255 * ink[1]), b = Math.round(255 * ink[2]);
-        const fill0 = pack(r, g, b, 1), emptyRgb = emptyRgbOf(ink, ground, dark), [er, eg, eb] = emptyRgb.map((x) => Math.round(255 * x));
-        // (the empty band: the scroll's ink laid thin over what is there; or, where the ground is given, that on the ground,
+        const fill0 = pack(r, g, b, 1), emptyRgb = emptyRgbOf(bare, ground, dark), [er, eg, eb] = (ground ? emptyRgb : bare).map((x) => Math.round(255 * x));
+        // (the empty band: its ink laid thin over what is there; or, where the ground is given, that on the ground,
         // whole, so that the cells round Peirce's branch points, which overlap, are not twice as strong there)
-        const emptyOf = (k) => (ground ? pack(er, eg, eb, k) : pack(r, g, b, CLOCK_FAINT * k)), empty0 = emptyOf(1);
+        const emptyOf = (k) => pack(er, eg, eb, (ground ? 1 : CLOCK_FAINT) * k), empty0 = emptyOf(1);
         const sliceMix = sweep ? sweep[0].slices.map((sl) => {
           const mc = clockMixRgb(emptyRgb, ink, sl.a);
           return [Math.round(255 * mc[0]), Math.round(255 * mc[1]), Math.round(255 * mc[2])];
@@ -785,9 +785,9 @@ export function createClockMesh() {
           }
         }
         if (doRest && !opts?.separateDots) {
-          const dots = layout.dotList[v];
+          const dots = layout.dotList[v], [dr, dg, db] = clockMeanInk(cls[v]).map((x) => Math.round(255 * x));
           for (let j = 0; j < dots.length; j += 4) {
-            const c = pack(r, g, b, clockStrength(part) * dots[j+3]);
+            const c = pack(dr, dg, db, clockStrength(part) * dots[j+3]);
             for (let i = 0; i <= 8; ++i) {
               const x = dots[j] + disk[i][0] * dots[j+2], y = disk[i][1] * dots[j+2];
               (i ? vertex : begin)(x, dots[j+1] + y, c);

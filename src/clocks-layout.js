@@ -94,11 +94,11 @@ export function createClocksLayout() {
     const { peirce, limb, put, pieces } = C, N0 = set.N, dotFull = Math.max(DOT_FULL, 2.2 * leastPx);
     rim = Math.max(W, H); drawsPaths = !mesh && typeof Path2D === 'function';
     laid = {
-      // (paths: by colour, since the empty band is drawn in it. both: scrolls drawn whole, filled and stroked; fill and
+      // (paths: by colour, since the empty band is drawn in it; `byKind`: where time moves the colours by the kind of copy, for that colour goes by the round that it is in. both: scrolls drawn whole, filled and stroked; fill and
       // edge: the pieces of scrolls drawn in pieces; sizes: the same three for the scrolls smaller than CLOCK_EDGED, one
       // set for each step of their size. faint: for each kind of copy, the scrolls drawn in pieces that are not all there
       // yet, by that step)
-      paths: Array.from({ length: Math.max(1, set.n) }, () => ({ both: mk(), sizes: [], fill: mk(), edge: mk(), pole: mk(), poled: false, body: 1, line: 1 })), items: Array.from({ length: N0 }, () => []), faint: Array.from({ length: N0 }, () => []),
+      byKind: !!set.step, paths: Array.from({ length: set.step ? N0 : Math.max(1, set.n) }, () => ({ both: mk(), sizes: [], fill: mk(), edge: mk(), pole: mk(), poled: false, body: 1, line: 1 })), items: Array.from({ length: N0 }, () => []), faint: Array.from({ length: N0 }, () => []),
       // (the scrolls drawn with straight sides, by kind of copy: their full parts change by a fraction of a pixel
       // from frame to frame, and are kept as one path for each kind while that fraction is small: clocks-paint.js, paintSmall)
       flats: Array.from({ length: N0 }, () => []), flatKept: Array.from({ length: N0 }, () => null),
@@ -157,7 +157,7 @@ export function createClocksLayout() {
   const mk = () => (drawsPaths ? new Path2D() : null);
   // (where a scroll of this kind and size is laid: with all the others of its colour, or with those of its own step)
   function laidIn(vi, px) {
-    const at = laid.paths[clockColour(set, vi)];
+    const at = laid.paths[laid.byKind ? vi : clockColour(set, vi)];
     if (px >= CLOCK_EDGED || mesh) return at;
     const b = sizeOf(px);
     return at.sizes[b] || (at.sizes[b] = { both: mk(), fill: mk(), edge: mk(), body: clockBody(sizePx(b)), line: C.limb ? clockBody(sizePx(b)) : clockEdge(sizePx(b)) });

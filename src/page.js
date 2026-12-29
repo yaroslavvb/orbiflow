@@ -251,7 +251,7 @@ page.layout.urlDebug = parseToplineParam('', location.hash);
     onSetPrint: (kind, exact) => parts.print.setPrint(kind, exact),
     toggleTimeColor: () => parts.timeColor.tcDialog.toggle(),
     isTimeColorOpen: () => parts.timeColor.tcDialog.isOpen(),
-    getTcKeyOff: (still) => tcKeyOff(page.view.m, parts.timeColor.tcCardBase(), { still }),
+    getTcKeyOff: (still, ruled) => tcKeyOff(page.view.m, parts.timeColor.tcCardBase(), { still, ruled }),
     currentLoopProblem: () => parts.timeColor.currentLoopProblem(),
     page,
   });
