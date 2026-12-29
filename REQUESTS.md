@@ -35633,7 +35633,7 @@ Two parts, the lit marks (n-1228-121802, above) and the first motion (above), jo
 **Built.**
 
 - *Mini rolls its ball* (`rollOf`, [`mini/camera/course.js`](mini/camera/course.js)). A turn goes about the point of its center, by its own angle in a period. Any other way with a name goes once round in a period, over the farthest point and back. An angle, a dot, and Play when nobody asked go by the pixels, 100 a second in the middle. A hand that rolls the ball takes the axis along.
-- *Unasked it goes the way the full app goes*, on 13 of the 17 wallpapers. On `22∗`, `22×` and `∗×` the full app goes to the left, on `2∗22` aslant, and Mini goes up.
+- *Unasked it goes the way the full app goes*, on all 17 wallpapers: along the shortest slide of the lattice.
 - *An angle says where the picture goes*, in Mini too: on the dial, in a link and after a flick.
 - *In the full app a glide goes once round in a period as well* ([`src/play-way-line.js`](src/play-way-line.js)). Its step on the plane had been taken for an angle, and a round took 38 s where a slide and a mirror take 6.
 
@@ -35642,6 +35642,8 @@ Two parts, the lit marks (n-1228-121802, above) and the first motion (above), jo
 By principle: 0, the class; 2, one Play in both apps; 3, the ball's roll goes through the shutter that a hand's does; 5, the ball stays as it was rolled, in the address too.
 
 **The price.** A link to Mini from before, with an angle of Play in it, goes the other way now.
+
+**His to say.** On the plane and in the hyperbolic plane each app still has its own way when nobody picked one. The full app slides along the shortest closed line. Mini goes along a glide, or turns about the highest cone (`DESIGN_PRINCIPLES.md`).
 
 **Not tried.** His devices, a pencil, real fingers. The iPad app keeps the Mini that it was built from.
 

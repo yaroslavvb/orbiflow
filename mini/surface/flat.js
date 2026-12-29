@@ -1,7 +1,7 @@
 // The flat groups: seventeen that fill the plane, with cells of area 2, and seven friezes. Each
 // gives its generating motions, an observer off every axis so that no stabilizer hides a side,
 // the opening view, the named points and, for the plane, after how much across and up the
-// pattern repeats.
+// pattern repeats and which way its shortest slide takes the picture, in degrees.
 import { I3, TAU, compose, flip, mul, rotation, spaces } from '../math.js';
 import { column, mirrored } from './tiles.js';
 import { featureIn, triangular } from './triangle.js';
@@ -32,6 +32,7 @@ function triangle(orders, area, [u, v], parts = (...abc) => triangular(E, abc, o
     center: at(u * w, v * y),
     opening: shift(w / 2, y / (orders[0] === 6 ? 3 : 2)),
     repeat: [2 * w, 2 * slope * w],
+    shortest: orders[0] === 4 ? 90 : 240,
     ...parts(at(0, 0), at(w, y), right ? at(w, 0) : at(0, 2 * y)),
   };
 }
@@ -123,6 +124,8 @@ function viewOf(pose) {
 export function flat({ sig }) {
   // 236 and *263 are other spellings of 632 and *632.
   const key = sig.replace(/[\di]+/g, (run) => [...run].sort().reverse().join(''));
-  const usual = { opening: shift(0.5, 0.5), tiles: half(0.5), repeat: [4, 4] };
+  // Of two slides as short as each other the one that goes up. These four have one that is shorter.
+  const shortest = { '*x': 180, '22*': 180, '22x': 180, '2*22': 135 }[key] ?? 90;
+  const usual = { opening: shift(0.5, 0.5), tiles: half(0.5), repeat: [4, 4], shortest };
   return { ...usual, ...groups[key], savedView, viewOf };
 }

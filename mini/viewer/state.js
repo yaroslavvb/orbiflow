@@ -27,10 +27,10 @@ function bearing(scene, degrees) {
 }
 // A mirror triangle opens on a corner. Its glide moves through the pattern
 // even when the first orbit would just turn about the center. The ball under a plane rolls along
-// a slide of its lattice, the one that the full app takes.
+// the shortest slide of its lattice, as in the full app.
 function pathOf({ scene, dir, chart }) {
-  const { paths, repeat } = scene;
-  if (dir == null && chart?.under) return bearing(scene, repeat[1] > 1.5 * repeat[0] ? 240 : 90);
+  const { paths, shortest } = scene;
+  if (dir == null && chart?.under) return bearing(scene, shortest);
   if (dir == null) return find(paths, 'glide') ?? paths[0];
   // A strip or a rosette has two ways. The full app also says them in degrees, or by a motion to the right.
   if (scene.figure) return find(paths, dir) ?? paths[Math.cos((dir * TAU) / 360) < 0 ? 0 : 1];

@@ -271,7 +271,7 @@ test('Orbiflow Mini rolls its ball about the same axis and as fast, unasked and 
     const back = mul3(was, matT(eye.pose().ball)), axis = [back[7] - back[5], back[2] - back[6], back[3] - back[1]], sine = Math.hypot(...axis) / 2, pace = 10 * Math.atan2(sine, (back[0] + back[4] + back[8] - 1) / 2);
     const byPixels = dir === null || Number.isFinite(dir);
     assert.ok(Math.abs(byPixels ? pace * eye.view().radius - full.v * full.Rpx : pace - full.v) < 1e-6 * (byPixels ? full.Rpx : 1), `${name}: ${pace} beside ${full.v}`);
-    // (each app stands by its own mirror or handle for a way that it names, and on four groups the full app's shortest slide lies across, or aslant)
-    if (byPixels && !(dir === null && ['22*', '22x', '*x', '2*22'].includes(sig))) assert.ok(vecErr(axis.map((x) => x / (2 * sine)), full.axis) < 1e-6, `${name}: ${axis.map((x) => x / (2 * sine))} beside ${full.axis}`);
+    // (each app stands by its own mirror or handle for a way that it names)
+    if (byPixels) assert.ok(vecErr(axis.map((x) => x / (2 * sine)), full.axis) < 1e-6, `${name}: ${axis.map((x) => x / (2 * sine))} beside ${full.axis}`);
   }
 });
