@@ -12,13 +12,13 @@ import { update } from './viewer/state.js';
 // The display gets every new state and every picture. Call changed when the controls have to catch up.
 export function viewer(canvas, display, changed) {
   const state = {};
-  let action = 'ambient'; // the last thing that happened, for the next picture to tell
-  // Play goes on in every picture, so it does not take the word from a choice.
-  const eye = camera(
-    canvas,
-    state,
-    (what) => (action = what === 'play' && action !== 'ambient' ? action : what),
-  );
+  // The last thing that happened, for the next picture to tell. Play goes on in every picture, so it does not take
+  // the word from a choice.
+  let action = 'ambient';
+  function tell(what) {
+    if (what !== 'play' || action === 'ambient') action = what;
+  }
+  const eye = camera(canvas, state, tell);
   const play = player(state, eye);
   const hand = input(canvas, state, eye, { reset, aim });
   const said = () => ({ ...state, dir: play.dirNow() });
