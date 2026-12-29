@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { T } from '../stage/model.js';
 import { run } from '../tutorial/bounce.js';
+import { build, start } from '../lab/bounce-search.mjs';
 import { NUDGE, START, solveParticles } from '../tutorial/particles.js';
 
 const film = solveParticles(), { n, r, half, paths, knocks, entropy, slices: S } = film, N = 2 * n;
@@ -88,4 +89,11 @@ test('it is the same film in every browser, for its law uses nothing that one ma
 test('the text says how many knocks there are', () => {
   const text = readFileSync(new URL('../tutorial/index.src.html', import.meta.url), 'utf8').replace(/\s+/g, ' ');
   assert.ok(text.includes(`${knocks.length} knocks between balls, ${knocks.filter(([, , , i, j]) => i < n !== j < n).length} of them of red and blue`));
+});
+
+test('the search finds a start for few balls: run by the law alone, blue comes from all over to its triangle, and the colours meet', () => {
+  const { film, got } = build({ n: 3, r: 0.05, T, speed: 0.33, seed: 1, until: Date.now() + 20000 }); assert.equal(got, 3);
+  const s = start(film), end = run({ x: s.x, v: s.v, r: s.r, half, T });
+  for (let k = 0; k < 6; k++) near(end.x[6 + k], -s.x[k], 1e-6, 'a blue ball in its place');
+  assert.ok(end.hits.some(([, i, j]) => j >= 0 && i < 3 !== j < 3));
 });

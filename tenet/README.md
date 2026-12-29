@@ -33,7 +33,7 @@ mouth and will go into a backward one is claimed by both. It belongs to the one 
 | `app/` | the app; `app/mine.js` says what waits under "My jets"; `app/try.mjs` tries it as a visitor would |
 | `tutorial/` | the tutorial: its text (`index.src.html`), live figures, the balls (`bounce.js` is their law, `particles.js` their start and their figure), the chart; `posters.mjs` makes `posters/`, and `try.mjs` tries the page as a reader would |
 | `lab/measure.mjs` | every number the tutorial quotes, kept in `lab/numbers.json`; `lab/spectral.mjs` is the grid solver it compares with |
-| `lab/bounce-search.mjs` | finds a start from which hard balls make the film of the tutorial's box: some minutes on one core for ten of each colour, seconds for six |
+| `lab/bounce-search.mjs` | finds a start from which hard balls make the film of the tutorial's box: seconds on one core for ten of each colour, a fraction of a second for six |
 | `test/` | the tests: the engine, the solver's queue, the links, the beat, the glide, the pace, the particles, what waits under "My jets", the made pictures' names and shapes, and that the tutorial's sentences say what `lab/numbers.json` says |
 | `build.mjs` | the two pages, each in one file |
 
@@ -58,6 +58,24 @@ again one test fails, and says so. A change of the look asks for the last two an
 missing or was made for another cut. Commit the sources first and build after it: the build names itself by the commit, and says
 `@dirty` when it was made before. Then commit `docs/tenet` and push. GitHub Pages serves `docs/`. The build refuses a page that
 would ask for anything but its own pictures, and says when the numbers came from another engine.
+
+## How the balls were found
+
+A start of hard balls after which one colour comes together by itself is very rare, and `lab/bounce-search.mjs` anneals towards one. All times are of one
+core of an Intel Mac, on 29 Dec 2026, for balls of 0.045 at a speed of 0.33.
+
+| Way | Six of each | Ten of each |
+| --- | --- | --- |
+| Pair by pair, a new pair weightless at first and then heavier; a throw that cannot be mended is thrown away | 1.9 s a film | 1 film in 162 s |
+| Pair by pair at full weight, where it spoils least, and then **annealed** (this one) | 0.2 s | 15 films in 108 s, 7 s a film |
+
+Fifteen of each came once in seven tries of about a minute. What did not do, and why:
+
+- **To pull any film towards the triangle by its slope.** It stands still where a knock comes or goes, for there the film it follows ends. Only a shake gets it past.
+- **To anneal all balls at once from any film.** Good for six (often under half a second), but none of 24 tries came for ten: too many knocks have to fall into place together.
+- **To begin with small balls and let them swell.** Small balls scatter each other more wildly, not less.
+- **To begin with a film of no length and draw it out.** It always comes, by a trick: the balls slow down until red and blue never meet. With their energy held it is slow.
+- **To measure a step in the middle of the film alone.** One too small to see there throws everyone about at the ends. It is measured over the whole film.
 
 ## What the engine promises
 
