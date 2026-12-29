@@ -259,12 +259,14 @@ export function createPlayController(deps) {
   }
   /**
    * The turn q that a tap has begun is taken back, for that was the first of two on one place, and those are a zoom (two-taps.js): it slows down, and goes back to where it began, or on to where a turn before it about that mark was to end.
-   * (Gone on with, it turned the whole picture about for four times as long as that came nearer; and under the prints that show their marks a third of the picture on his phone lies on one, of ∗642 four fifths.)
+   * (Gone on with, it turned the whole picture about for four times as long as that came nearer; and under the prints that show their marks a third of the picture on his phone lies on one, of ∗642 four fifths.) Of two slow clicks more
+   * than half of it may be made by the second: then its own end is the nearer one, where the pattern stands as it stood, and it goes on to that.
    */
   function takeBack(q) {
     if (!q || q !== state.play || q.kind === 'go' || q.back) return;
-    const u = Math.min(1, q.ms / q.dur), to = q.left;
-    q.back = { from: q.done, to, speed: (6 * q.total * u * (1 - u)) / q.dur, dur: Math.max(260, 0.6 * q.ms, to ? (q.dur * Math.abs(to - q.done)) / q.total : 0) };
+    const u = Math.min(1, q.ms / q.dur), to = q.left, far = Math.abs(q.done - to);
+    if (q.total - q.done < far) return;
+    q.back = { from: q.done, to, speed: (6 * q.total * u * (1 - u)) / q.dur, dur: Math.max(260, 0.6 * q.ms, (q.dur * far) / q.total) };
     q.ms = 0;
     deps.request();
   }
