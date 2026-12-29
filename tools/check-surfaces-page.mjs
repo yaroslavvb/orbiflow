@@ -3,7 +3,7 @@
 //
 //   node tools/check-surfaces-page.mjs [--part 0/3]       the page (or a part of the screens, for several at once)
 //   node tools/check-surfaces-page.mjs --links [--part 0/8]   every link of it in docs/index.html (or a part): does that model stand there, on that surface, the scissors away?
-//   node tools/check-surfaces-page.mjs --url <address>    a page that is served elsewhere
+//   node tools/check-surfaces-page.mjs --url <address>    a page that is served elsewhere (of the live one a part, 0/10 say: it asks for 414 pictures a screen, and GitHub refuses a network that asks for some thousand in a minute)
 //
 // Exit 1 where something is not as it should be. (test/surfaces-page.test.js holds what needs no browser: the lists, the pictures, what the field finds.)
 import path from 'node:path';
@@ -36,7 +36,9 @@ async function visit(device, theme) {
   page.on('pageerror', (e) => errors.push(e.message)); page.on('requestfailed', (r) => errors.push(`no answer: ${r.url()}`)); page.on('response', (r) => { if (r.status() > 399) errors.push(`${r.status()}: ${r.url()}`); });
   await page.addInitScript((light) => { try { if (light && !sessionStorage.seen) localStorage.setItem('fn_theme_v1', 'light'); sessionStorage.seen = 1; } catch { /* nothing kept */ } }, theme === 'light');
   await page.goto(url, { waitUntil: 'load' });
-  const press = (l) => (device.touch ? l.tap() : l.click()), fits = () => page.evaluate(() => {
+  // (a press where the thing is: Playwright's own first scrolls the page)
+  const press = async (l) => { const r = await l.boundingBox(); await (device.touch ? page.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2) : page.mouse.click(r.x + r.width / 2, r.y + r.height / 2)); }, at0 = () => page.evaluate(() => Math.round(scrollY));
+  const type = (words) => page.fill('#find', words), fits = () => page.evaluate(() => {
     const seen = [...document.querySelectorAll('a,button,input')].filter((e) => e.offsetWidth && getComputedStyle(e).visibility === 'visible');
     return { wide: document.documentElement.scrollWidth - innerWidth, low: seen.filter((e) => e.offsetHeight < 43.5).map((e) => e.textContent.trim().slice(0, 24) || e.id) };
   });
@@ -48,18 +50,57 @@ async function visit(device, theme) {
   await page.waitForFunction(() => [...document.querySelectorAll('.model img')].every((i) => i.complete), null, { timeout: 20000 }).catch(() => null);
   const pictures = await page.evaluate((theme) => { const l = [...document.querySelectorAll('.model img')]; return { n: l.length, blank: l.filter((i) => !i.naturalWidth).length, other: l.filter((i) => !i.currentSrc.includes(`/${theme}/`)).length }; }, theme);
   ok(pictures.n === all.length && !pictures.blank && !pictures.other, `${name}: every model has its picture, made for this theme`, JSON.stringify(pictures));
+  // (seen at some sizes until 29 Dec 2026: the row of symbols of the next model lay over an arrow)
+  const covered = await page.evaluate(async () => {
+    const bad = [];
+    for (const tile of document.querySelectorAll('.model')) {
+      const y = tile.getBoundingClientRect().top; if (y < 60 || y > innerHeight - 260) { scrollBy(0, y - 80); await new Promise(requestAnimationFrame); }
+      for (const key of tile.querySelectorAll('a,button')) { const r = key.getBoundingClientRect(); if (r.right > innerWidth + 1 || !key.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))) bad.push(`${tile.id}: ${key.textContent || 'arrow'}`); }
+    }
+    return bad;
+  });
+  ok(!covered.length, `${name}: every picture, symbol and arrow answers in its middle`, covered.slice(0, 5).join('; '));
   // a story, opened and closed from a tile in the middle of the page
   const some = all[Math.floor(all.length / 2)], key = page.locator(`[id="${some.id}"] .tell`);
   await key.scrollIntoViewIfNeeded(); const stood = (await key.boundingBox()).y; await press(key);
   const told = await page.evaluate(() => { const s = document.getElementById('story'); return { seen: !s.hidden && s.offsetHeight > 0, text: s.querySelector('.text').textContent, links: [...s.querySelectorAll('a')].map((a) => a.href) }; }), after = await fits();
-  ok(told.seen && told.text === some.text && [...some.is, ...some.covers].every((x) => told.links.includes(new URL(x.href).href)) && some.sources.every((x) => told.links.includes(new URL(x.u).href)) && after.wide <= 0 && !after.low.length, `${name}: ${some.name} tells its story, with its surfaces and its sources`, `${told.links.length} links; ${after.low.slice(0, 3)}`);
+  ok(told.seen && told.text.endsWith(some.text) && [...some.is, ...some.covers].every((x) => told.links.includes(new URL(x.href).href)) && some.sources.every((x) => told.links.includes(new URL(x.u).href)) && after.wide <= 0 && !after.low.length, `${name}: ${some.name} tells its story, with its surfaces and its sources`, `${told.links.length} links; ${after.low.slice(0, 3)}`);
   await page.keyboard.press('Escape');
   ok(await page.evaluate((id) => document.getElementById('story').hidden && document.activeElement === document.querySelector(`[id="${id}"] .tell`), some.id), `${name}: Escape closes it and gives the focus back`, `the tile stood at ${Math.round(stood)} px`);
+  // the window turned while a story is read, and turned back: it is still in sight
+  const size = page.viewportSize(), reads = () => page.evaluate(() => { const r = document.getElementById('story').getBoundingClientRect(); return r.top < innerHeight - 40 && r.bottom > 60; }), turn = async (width, height) => { await page.setViewportSize({ width, height }); await page.waitForTimeout(250); return reads(); };
+  const kept = []; for (const i of [20, 75, 130, 185]) {
+    const other = page.locator('.model .tell').nth(i); await other.scrollIntoViewIfNeeded(); await press(other);
+    kept.push(await reads() && await turn(size.height, size.width) && await turn(size.width, size.height)); await page.keyboard.press('Escape');
+  }
+  await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(100); await turn(size.height, size.width); const head = await at0(); await turn(size.width, size.height); kept.push(head === 0 && (await at0()) === 0);
+  ok(kept.every(Boolean), `${name}: a story stays in sight when the window is turned, and the head of the page too`, kept.join());
+  // a story opened in a search, then another from the whole wall: it stands right under its own tile, with no hole in the row above it
+  const astray = await page.evaluate((ids) => {
+    const find = document.getElementById('find'), type = (v) => { find.value = v; find.dispatchEvent(new Event('input', { bubbles: true })); }, open = (id) => document.getElementById(id).querySelector('.tell').click(), band = document.getElementById('story'), wall = band.parentElement, box = (e) => e.getBoundingClientRect();
+    return ids.filter((id) => {
+      type('klein'); open('bottle'); type(''); open(id); const tile = document.getElementById(id), all = [...wall.children].filter((e) => e !== band && e.offsetWidth), row = all.filter((e) => Math.abs(box(e).top - box(tile).top) < 1);
+      return Math.abs(box(band).top - box(tile).bottom) > 1 || (!row.includes(all.at(-1)) && box(wall).right - Math.max(...row.map((e) => box(e).right)) > 24);
+    });
+  }, all.filter((_, i) => i % 7 === 3).map((d) => d.id));
+  ok(!astray.length, `${name}: each story opens right under its own model, after a search too`, astray.join()); await page.keyboard.press('Escape');
+  // the bar lights the part that is asked for; the field moves nothing when it is pressed, and its cross brings the reader back
+  const unlit = await page.evaluate(() => [...document.querySelectorAll('#parts a')].filter((a) => { a.click(); return a.ariaCurrent !== 'true'; }).map((a) => a.hash));
+  await page.evaluate(() => scrollTo(0, innerHeight * 3)); const far = await at0(); await press(page.locator('#find')); const pressed = await at0(); await type('klein'); await press(page.locator('.clear')); const back = await at0();
+  ok(!unlit.length && Math.abs(pressed - far) < 2 && Math.abs(back - far) < 2, `${name}: a jump lights its part, and a search leaves the reader where he was`, `${unlit.join()} ${far}, ${pressed}, ${back}`);
+  // a press beside the open menu closes it, and goes no further
+  if (await page.locator('.parts-key').isVisible()) {
+    await press(page.locator('.parts-key')); await page.waitForTimeout(100);
+    const spot = await page.evaluate(() => { const p = document.getElementById('parts').getBoundingClientRect(); for (const a of document.querySelectorAll('.model .go img')) { const r = a.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; if (y > 80 && y < innerHeight - 20 && (x > p.right + 5 || y > p.bottom + 5)) return [x, y]; } return null; });
+    const was = page.url(); if (spot) await (device.touch ? page.touchscreen.tap(...spot) : page.mouse.click(...spot)); await page.waitForTimeout(500);
+    ok(spot && page.url() === was && !(await page.locator('#parts:popover-open').count()), `${name}: a press beside the open menu closes it, and opens no model`, page.url().slice(0, 80));
+  }
   // the field: a symbol, and a word that nothing has
-  await page.fill('#find', 'oo'); const oo = all.filter((d) => [...d.is, ...d.covers].some((s) => s.typed === 'oo')).map((d) => d.id), shown = () => page.evaluate(() => [...document.querySelectorAll('.model')].filter((e) => e.offsetWidth).map((e) => e.id));
-  ok(JSON.stringify(await shown()) === JSON.stringify(oo) && (await fits()).wide <= 0, `${name}: “oo” brings the ${oo.length} models of that surface`);
-  await page.fill('#find', 'nothing has this'); ok(!(await shown()).length && (await page.locator('.answer').innerText()).length > 10, `${name}: a word that nothing has is told so`);
-  await page.fill('#find', ''); ok((await shown()).length === all.length, `${name}: the empty field has them all again`);
+  await type('oo'); const oo = all.filter((d) => [...d.is, ...d.covers].some((s) => s.typed === 'oo')).map((d) => d.id), shown = () => page.evaluate(() => [...document.querySelectorAll('.model')].filter((e) => e.offsetWidth).map((e) => e.id));
+  const lead = await page.evaluate(() => [...document.querySelectorAll('.model .go')].filter((a) => a.offsetWidth).map((a) => new URLSearchParams(new URL(a.href).hash.slice(1)).get('k')));
+  ok(JSON.stringify(await shown()) === JSON.stringify(oo) && lead.every((x) => x === 'oo') && (await fits()).wide <= 0, `${name}: “oo” brings the ${oo.length} models with that symbol, and their pictures open them on it`, lead.join());
+  await type('nothing has this'); ok(!(await shown()).length && (await page.locator('.answer').innerText()).length > 10, `${name}: a word that nothing has is told so`);
+  await type(''); ok((await shown()).length === all.length, `${name}: the empty field has them all again`);
   // the theme, changed and kept
   await page.evaluate(() => scrollTo(0, 0)); await press(page.locator('.theme')); const turned = () => page.evaluate(() => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark')), now = await turned(); await page.reload({ waitUntil: 'load' });
   ok(now !== theme && (await turned()) === now, `${name}: the other theme is kept for the next visit`);

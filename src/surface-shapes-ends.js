@@ -55,16 +55,10 @@ const pinched = () => [{ closed: false, points: [[0, 0, -1.1], [0, 0, 1.1]] }];
 const wires = () => range(12, (i) => { const t = ((i + 0.5) * PI) / 12; return { closed: false, points: [conoidAt(t, -0.99), conoidAt(t, 0.99)] }; });
 
 // Pseudosphere (Eugenio Beltrami, 1868): the tractrix turned about its axis, r = 1 / cosh s, z = s - tanh s, of curvature -1; a cusp in its true shape. As
-// high for its width as the plaster of 1877 (J. Bacharach, 25 by 18 cm). It ends in a sharp edge, where it lies level: there it is rolled
-// under and closed, for the surface below a cusp. (One outline for all of it: the edge is a cusp of the tractrix, and by itself has no normal.)
-const LIP = 0.07, DIP = 18 * DEG, DISH = (1 + LIP * sin(DIP)) / sin(DIP);
-function hornAt(v) {
-  if (v >= 0) { const s = 0.08 * v; return [1 / cosh(s), s - tanh(s)]; }
-  if (v >= -10) { const a = PI / 2 + ((PI - DIP) * v) / 10; return [1 + LIP * cos(a), LIP * sin(a) - LIP]; }
-  const a = DIP * (3 + v / 5);
-  return [DISH * sin(a), DISH * (cos(DIP) - cos(a)) - LIP * (1 + cos(DIP))];
-}
-const pseudosphere = () => [spun('horn', hornAt, [-15, 45], [104, 60], { pole0: true, left: (u, v) => smoothstep(45, 32, v) })];
+// high for its width as the plaster of 1877 (J. Bacharach, 25 by 18 cm). Where the tractrix ends, lying level, the horn has its rim, as Gabriel's has: it is
+// a cusp and an edge, and has no cone point (until 29 Dec 2026 its foot was rolled under and closed, and it stood under 23i, the modular surface).
+const hornAt = (s) => [1 / cosh(s), s - tanh(s)];
+const pseudosphere = () => [spun('horn', hornAt, [0, 3.6], [104, 45], { left: (u, s) => smoothstep(3.6, 2.56, s) })];
 
 // ---------------------------------------------------------------------------------------------------------------
 // Two ends.
@@ -214,7 +208,7 @@ export const ENDS = {
   helicoid: open('helicoid', 60, 24, helicoid, { front: -1 }),
   meeks_band: open('meeks_band', -70, 50, meeks, { sides: 1, lines: meeksCircle }),
   cylindroid: open('cylindroid', -20, 17, conoid, { sides: 1, lines: wires, seams: pinched }),
-  pseudosphere: open('pseudosphere', 20, 18, pseudosphere),
+  pseudosphere: open('pseudosphere', 20, 18, pseudosphere, { ends: false }),
   catenoid: open('catenoid', 20, 20, catenoid),
   minding_neck: open('minding_neck', 20, 20, hourglass, { lines: parallels }),
   trinoid: open('trinoid', 30, 30, () => noid(ring(3), 12)),
