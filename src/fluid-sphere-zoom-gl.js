@@ -242,11 +242,14 @@ export function createFluidSphereZoomGL(
     });
   }
 
-  /** The shutter's fade one frame on, and with it the window's part of this frame's picture: 0 where nothing of it is to be seen. */
-  function shutterStep(motionAlpha, nTaps, travelPx, activePlay, open) {
+  /** The shutter's fade one frame on. */
+  function fadeNext(motionAlpha, nTaps, travelPx, activePlay, open) {
     const share = shutterShare(motionAlpha, nTaps, travelPx, activePlay, open);
-    if (!activePlay && (nTaps >= 8 || motionAlpha >= 0.85)) sphereShutFade = share;
-    else sphereShutFade = stepShutFade(sphereShutFade, share);
+    return !activePlay && (nTaps >= 8 || motionAlpha >= 0.85) ? share : stepShutFade(sphereShutFade, share);
+  }
+  /** It goes on so, and with it the window's part of this frame's picture: 0 where nothing of it is to be seen. */
+  function shutterStep(motionAlpha, nTaps, travelPx, activePlay, open) {
+    sphereShutFade = fadeNext(motionAlpha, nTaps, travelPx, activePlay, open);
     const weight = st.blendAlpha * sphereShutFade;
     if (weight <= 0.002) {
       if (!activePlay && sphereShutFade <= 0.01) suppressedByMotion = true;
@@ -260,6 +263,8 @@ export function createFluidSphereZoomGL(
     lastEffBlend = 0; curHalfR = 0; curB = I3.slice(); sphereShutFade = 1;
     letGo(); lastParentVelTex = null; film.off();
   });
+  /** Whether anything of the window can be seen. (Held under a fast Play it still stands where it lay when it faded out, with that moment's ink: it shows from its next filling on) */
+  const isSeen = (activePlay) => stands() && curHalfR > 0 && st.blendAlpha > 0.002 && !(activePlay && suppressedByMotion);
   /** The ink the window shows: its own, or the picture with the film in it where showFilm made one for this frame. */
   const shownTex = () => film.tex(baseMethods.dyeTex());
   return {
@@ -296,6 +301,11 @@ export function createFluidSphereZoomGL(
     effectiveBlendWeight: () => (stands() ? lastEffBlend : 0),
     halfR: () => curHalfR,
     basis: () => curB,
+    /**
+     * Asked before a still picture of the ball is painted: where the window of this same frame hides it wholly (composite), as { B, halfR }, its frame and half its side; or null where it is not laid at its full weight, for it comes in, fades or goes.
+     */
+    covers: ({ motionAlpha = -1, nTaps = -1, activePlay = false, open = 0 } = {}) => (
+      isSeen(activePlay) && st.blendAlpha * fadeNext(motionAlpha, nTaps, 0, activePlay, open) > 0.9995 ? { B: curB, halfR: curHalfR } : null),
 
     applySplatBatch(queue, opts = null) {
       if (!stands() || !Array.isArray(queue) || queue.length === 0) return false;
@@ -455,9 +465,7 @@ export function createFluidSphereZoomGL(
       dark = false, jets = false, picToDom = null, simTime = 0, filter = 0, open = 0,
       motionAlpha = -1, nTaps = -1, activePlay = false, travelPx = 0, dyeOnly = false,
     } = {}) {
-      // (held under a fast Play it still stands where it lay when it faded out, with that moment's ink: it shows from its next filling on)
-      const seen = stands() && curHalfR > 0 && st.blendAlpha > 0.002 && !(activePlay && suppressedByMotion);
-      const weight = seen ? shutterStep(motionAlpha, nTaps, travelPx, activePlay, open) : 0;
+      const weight = isSeen(activePlay) ? shutterStep(motionAlpha, nTaps, travelPx, activePlay, open) : 0;
       if (!weight) { lastEffBlend = 0; return false; }
 
       const Gs = sphereChartGeom(chart, W, H, picToDom && picToDom.peircePan, zoom, fitW || W);

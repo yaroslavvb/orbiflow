@@ -1,5 +1,5 @@
 // fluid-sphere-splats.js — the jets', the wells' and the pencil's splats laid on the ball: their pushes on the flow, their ink on
-// the dye, as many to a pass as the shaders take. The last of the ink may go with the pass that carries it.
+// the dye, as many to a pass as the shaders take.
 
 import { MAX_SPHERE_SPLAT_COPIES, MAX_SPHERE_SPLAT_BATCH, MAX_SPHERE_BATCH_COPIES, MAX_SPHERE_GROUP } from './fluid-sphere-shaders.js';
 
@@ -40,13 +40,6 @@ export function createSphereSplats(gl, ball, { targets, folds, programs }) {
   const pktRangeBuf = new Float32Array(MAX_SPHERE_SPLAT_BATCH * 4);
   const pktColorBuf = new Float32Array(MAX_SPHERE_SPLAT_BATCH * 3);
 
-  /** The spots of ink in the buffers, told to a program that lays them. */
-  function tellSpots(u, pktCount) {
-    gl.uniform3fv(u.uSplatQ, splatQBuf);
-    gl.uniform1i(u.uPktCount, pktCount);
-    gl.uniform4fv(u.uPktRange, pktRangeBuf);
-    gl.uniform3fv(u.uPktColor, pktColorBuf);
-  }
   /** The splats in the buffers laid on a cube: `isVel`, on the flow, else on the ink. */
   function layBatch(pktCount, isVel, mrtW) {
     const p = isVel ? programs.sim(mrtW).splatVelP : programs.dye(mrtW).splatDyeP;
@@ -55,12 +48,11 @@ export function createSphereSplats(gl, ball, { targets, folds, programs }) {
     gl.uniform1i(p.u.uTarget, cube.read.attach(0));
     folds.bindState(p.u, 1, 2, cube.res, !!table);
     gl.uniform1i(p.u.uUseFold, table ? 1 : 0);
-    if (isVel) {
-      gl.uniform3fv(p.u.uSplatQ, splatQBuf);
-      gl.uniform1i(p.u.uPktCount, pktCount);
-      gl.uniform4fv(p.u.uPktRange, pktRangeBuf);
-      gl.uniform3fv(p.u.uSplatV3, splatV3Buf);
-    } else tellSpots(p.u, pktCount);
+    gl.uniform3fv(p.u.uSplatQ, splatQBuf);
+    gl.uniform1i(p.u.uPktCount, pktCount);
+    gl.uniform4fv(p.u.uPktRange, pktRangeBuf);
+    if (isVel) gl.uniform3fv(p.u.uSplatV3, splatV3Buf);
+    else gl.uniform3fv(p.u.uPktColor, pktColorBuf);
     targets.blitCube(cube.write, p, mrtW, table, 1);
     cube.swap();
   }
@@ -68,10 +60,9 @@ export function createSphereSplats(gl, ball, { targets, folds, programs }) {
   /**
    * The list laid, batch after batch, and of a packet the copies that come into the piece: every texel of the six faces asks each
    * copy that is laid how far off it is, of 432's fifty ten are near, and the ink of the other forty cost more than the rest of
-   * the step. `velPace`: how much faster than time the flow carries (sphereChartPace). `carry`: the last batch, of ink, is left in
-   * the buffers for the pass that carries the ink, by so much at most; else 0. Gives how many packets it has.
+   * the step. `velPace`: how much faster than time the flow carries (sphereChartPace).
    */
-  function layQueue(pkts, isVel, mrtW, velPace, carry = 0) {
+  function layQueue(pkts, isVel, mrtW, velPace) {
     const least = isVel ? LEAST_PUSH / ball.simRes : LEAST_INK / ball.dyeRes;
     const walls = folds.bringsHome ? wallsOf(ball.domain) : [];   // (else a texel feels the copy it lies under)
     let nPkts = 0, nCopies = 0, nListed = 0;
@@ -90,9 +81,8 @@ export function createSphereSplats(gl, ball, { targets, folds, programs }) {
       const start = nCopies;
       const push = pkt.radius || ball.domain.splatRadius || 0.14;
       const radius = isVel ? push : (pkt.dyeRadius || push), hard = !isVel && !!pkt.inkOnly;
-      // (the shaders cut a spot's weight at arg 14, or 1 with an edge; and a little over. The pass that carries the ink asks at the place that
-      //  it comes from, which may lie so far outside of the piece)
-      const reach = Math.max(radius, least) * (hard ? 1 : Math.sqrt(14)) * 1.002 + 1e-4 + carry;
+      // (the shaders cut a spot's weight at arg 14, or 1 with an edge; and a little over)
+      const reach = Math.max(radius, least) * (hard ? 1 : Math.sqrt(14)) * 1.002 + 1e-4;
       // Advection dt already scales jet motion by velPace; scale only pointer strokes inversely
       // so finger velocity stays locked to screen pointer speed without squaring jet pace.
       const vScale = isVel && pkt.isBrush ? 1 / Math.max(1e-3, velPace) : 1;
@@ -120,17 +110,12 @@ export function createSphereSplats(gl, ball, { targets, folds, programs }) {
       }
       nPkts++;
     }
-    if (carry > 0) return nPkts;
     if (nPkts > 0) layBatch(nPkts, isVel, mrtW);
-    return 0;
   }
 
   const isOne = (pkt) => !!pkt && pkt.kind === 'S' && copiesOf(pkt).length > 0;
-  /**
-   * The splats of a step: the pushes, in passes of simMrtW faces, then the ink, in passes of dyeMrtW. `flowOnly`: the ink stands still, and only a pencil lays any.
-   * `carry`: the last of the ink waits for the next pass that carries it, by so much at most, and is laid by that (tellSpots); else 0. Gives how many packets wait.
-   */
-  function lay(splats, simMrtW, dyeMrtW, velPace, flowOnly = false, carry = 0) {
+  /** The splats of a step: the pushes, in passes of simMrtW faces, then the ink, in passes of dyeMrtW. `flowOnly`: the ink stands still, and only a pencil lays any. */
+  function lay(splats, simMrtW, dyeMrtW, velPace, flowOnly = false) {
     const velPkts = [];
     const dyePkts = [];
     for (let i = 0; i < splats.length; i++) {
@@ -140,9 +125,8 @@ export function createSphereSplats(gl, ball, { targets, folds, programs }) {
       if (!pkt.inkOnly) velPkts.push(pkt);
     }
     layQueue(velPkts, true, simMrtW, velPace);
-    return layQueue(dyePkts, false, dyeMrtW, velPace, carry);
+    layQueue(dyePkts, false, dyeMrtW, velPace);
   }
-  lay.tellSpots = tellSpots;
   /** The ink of what a hand draws in it, and nothing else. */
   lay.strokes = (splats, dyeMrtW) => layQueue(splats.filter((pkt) => isOne(pkt) && pkt.isBrush), false, dyeMrtW, 1);
   return lay;

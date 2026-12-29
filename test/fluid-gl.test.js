@@ -4189,6 +4189,42 @@ test('a zoomed ball takes, pass for pass, the step that it takes without the fin
   }
 });
 
+test('at rest a zoomed ball leaves out of its picture what the window of the same frame is laid over at its full weight; and nothing where there is no window, while it comes in, and in motion', () => {
+  const run = (on, chart) => {
+    const env = createMockWebGL2Env({ fboFloatComplete: true });
+    try {
+      resetFlags(); clearForcedKnobs(); setFlags({ 'fluid.sphereZoom': on });
+      const { gl } = env, told = new Map(), { useProgram, drawArrays } = gl; let prog = null, drawn = [];
+      const keep = (loc, v) => { if (loc?.p) { if (!told.has(loc.p)) told.set(loc.p, {}); told.get(loc.p)[loc.name] = v; } };
+      gl.useProgram = (p) => { prog = p; useProgram(p); };
+      gl.uniform1f = keep; gl.uniformMatrix3fv = (loc, _, v) => keep(loc, Array.from(v));
+      gl.drawArrays = (...a) => {
+        const u = told.get(prog) || {};
+        if (prog?.uniforms.includes('uWinHalf')) drawn.push({ who: 'the ball', half: u.uWinHalf, back: u.uWinInv });
+        else if (prog?.uniforms.includes('uBlendWeight') && prog.uniforms.includes('uChildDye')) drawn.push({ who: 'the window', half: u.uHalfR, back: u.uBInv, weight: u.uBlendWeight });
+        drawArrays(...a);
+      };
+      const f = createFluidGL(env.overlayCanvas, { gpuClass: 'desktop_high' }), at = (a) => ({ kind: 'S', view: [Math.cos(a), 0, Math.sin(a), 0, 1, 0, -Math.sin(a), 0, Math.cos(a)] }), view = { W: 1280, H: 960, dpr: 2, chart, zoom: 2.5, tier: 0, picToDom: at(0.4) };
+      f.setVisible(true);
+      f.setDomain(buildFluidDomain(makeModel(parseSignature('*532'))), { preserve: false, burst: false, chart });
+      const frame = (more) => { drawn = []; f.step(1 / 60, { tier: 0 }); f.render({ ...view, ...more }); return drawn; }, came = [];
+      for (let i = 0; i < 200; i++) came.push(frame());
+      const moves = [0.03, 0.06, 0.09].map((a) => frame({ picToDom: at(0.4 + a), before: at(0.37 + a), nTaps: 8, open: 1, motionAlpha: 1 }));
+      return { came, moves };
+    } finally { resetFlags(); clearForcedKnobs(); env.restore(); }
+  };
+  for (const chart of ['stereo', 'globe']) {
+    const { came, moves } = run(true, chart), [ball, over] = came.at(-1), whole = came.filter(([b]) => b.half > 0).length;
+    assert.deepEqual([came.at(-1).length, ball.who, over.who], [2, 'the ball', 'the window'], `${chart}: the ball first, and the window over it`);
+    assert.ok(ball.half > 0 && ball.half === over.half && over.weight > 0.9995, `${chart}: the ball is told of ${ball.half}, the window is of ${over.half} at ${over.weight}`);
+    assert.deepEqual(ball.back, over.back, `${chart}: and stands where it is told`);
+    for (const [b, o] of came) assert.equal(b.half > 0, !!o && o.weight > 0.9995, `${chart}: left out only under a window at its full weight`);
+    assert.ok(whole > 100 && whole < 200, `${chart}: from its coming in on (${whole} of 200)`);
+    assert.ok(moves.flat().every((x) => x.who !== 'the ball' || !x.half), `${chart}: a moving picture is painted whole`);
+    assert.ok(run(false, chart).came.every((l) => l.length === 1 && !l[0].half), `${chart}: with no window all of it is`);
+  }
+});
+
 test('shutSharpFbo uses SRGB8_ALPHA8 + linear Pass 0/1 handoff and bounds tablet UHP fullscreen shutter/sim cost', () => {
   assert.ok(FLUID_SHADERS.DISPLAY_H_FAST_FS.includes('uniform float uDstLinear;'), 'DISPLAY_H_FAST_FS declares uDstLinear');
   assert.ok(FLUID_SHADERS.DISPLAY_H_FAST_FS.includes('maybeLinearOut('), 'DISPLAY_H_FAST_FS applies maybeLinearOut');
