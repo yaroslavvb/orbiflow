@@ -5,7 +5,7 @@ import { refreshView, encode, decode, viewToken, endTokens, chosenOf, featuresOf
 import { FN_PRINT, SURFACE_PRINT, FIGURE_PRINT, isWoven, entryOf, poorOnFrieze, takesTc } from './print-kinds.js';
 import { defaultPrintOf, noPrintOn, canUseFnPrint } from './print-on.js';
 import { build, layoutFrom } from './figure-layout.js';
-import { isRadialChart } from './chart.js';
+import { chartZoomMax, isRadialChart } from './chart.js';
 import { DEEP_ENTER_LOG_Z, safeLinearZoom, enterDeepFromChart, deepMotionTold, deepOfLink, deepRise, deepStood } from './hyp-deep-zoom.js';
 import { standOnBand } from './band-line.js';
 import { euclidSubtype, isFrieze, isRosette, defaultRiemannView } from './euclid-chart.js';
@@ -265,7 +265,8 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     parts.camera.standAnew();
     copyStands = false;
     // (the band is on its line before a zoom takes the far camera, which goes in from where the picture stands. Until Sat 26 Dec 2026 a link with a zoom past 16 and no place opened beside it, on bare ground)
-    if (page.view.m.kind === 'H' && look && look.deep && !isRadialChart(page.view.chartKind)) { openDeep(look); openBand(look); } else { openBand(look); openZoom(look); }
+    // (a view whose zoom has an end has no such camera: the radial ones, and the geodesic strip)
+    if (page.view.m.kind === 'H' && look && look.deep && chartZoomMax(page.view.chartKind) === Infinity) { openDeep(look); openBand(look); } else { openBand(look); openZoom(look); }
     parts.meters.resetFidelityZoom(page.view.patZoom);
     if (pane && pane.setZoom) pane.setZoom(page.view.patZoom, { sync: false });
     if (isRosette(page.view.m)) parts.camera.fenceFlat();
