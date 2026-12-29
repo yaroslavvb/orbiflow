@@ -1,4 +1,4 @@
-// play-set-path.js — Play is given another path (play-path.js), at rest or while it goes: setPath, getPath.
+// play-set-path.js — Play is given another path (play-path.js), at rest or while it goes: setPath, getPath; or the angle that it goes by once more, aimAgain.
 
 import { isHalfPlane } from './plan-pattern.js';
 import { exactRate, normPath, pathCan } from './play-path.js';
@@ -6,7 +6,7 @@ import { reversed } from './play-keep.js';
 import { inv } from './hyp.js';
 import { computePlayDirDeg } from './play-meters.js';
 import { letGoSwipe } from './play-swipe.js';
-import { slideOf } from './play-state.js';
+import { goingSlide, slideOf } from './play-state.js';
 
 export function createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flushPendingStop, syncGo }) {
   const getPath = () => ({ rate: state.path.rate, dir: state.path.dir });
@@ -67,8 +67,8 @@ export function createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flush
       q.sense = -(q.sense || 1);
       if (q.axis) q.axis = q.axis.map((v) => -v + 0);
       q.plan = null;
-    } else if (m && m.kind === 'E' && q.axis && !turned && !aimed) {
-      q.plan = null;
+    } else if (m && m.kind !== 'H' && q.axis && !turned && !aimed) {
+      q.plan = null;                                                         // (Riemann's sphere, and a ball: that one took a line through its middle anew here until Tue 29 Dec 2026, and left the one that a hand had turned with it)
     } else {
       if (aimed) {
         q.lead = null;
@@ -85,5 +85,13 @@ export function createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flush
     }
   }
 
-  return { getPath, setPath };
+  /** The dot of the dial that Play goes by is pressed again. A ball that a hand has moved aside is led back to that way then (play-ball.js); any other picture is on it. */
+  function aimAgain() {
+    const q = goingSlide(state), m = deps.page.view.m;
+    if (!q || q.resync || q.over || m?.kind !== 'S' || !(Math.abs(q.axis?.[2]) > 1e-3)) return;
+    goAlong(q, m, false, true);
+    deps.request();
+  }
+
+  return { getPath, setPath, aimAgain };
 }

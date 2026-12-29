@@ -29,6 +29,7 @@ import {
   sphereChartsListed,
   unprojectSphere,
 } from '../src/sphere-chart.js';
+import { stepSphere, viewTokenSphere } from '../src/sphere.js';
 import {
   EUCLID_FRIEZE_CHARTS,
   EUCLID_WALLPAPER_CHARTS,
@@ -49,7 +50,7 @@ import { charts } from '../mini/charts.js';
 import { PERIOD } from '../mini/clock.js';
 import { identity } from '../mini/copies.js';
 import { fold, homeOf } from '../mini/fold.js';
-import { I3, ORIGIN, TAU, apply, compose, dot, inv, matDiff, mod, mul, placeOf, range, rotation, spaces, sum, times, total, transpose } from '../mini/math.js';
+import { I3, ORIGIN, TAU, apply, compose, dot, inv, matDiff, mod, mul, placeOf, range, rotation, shortest, spaces, sum, times, total, transpose } from '../mini/math.js';
 import { own } from '../mini/meter/screen.js';
 import clocks from '../mini/prints/clocks.js';
 import { flowGLSL } from '../mini/prints/jets/flow.js';
@@ -75,7 +76,7 @@ import {
   tick,
   visit,
 } from '../mini/test/kit.js';
-import { createPlayRig } from './support/play-rig.js';
+import { bring, createPlayRig, kindsOf } from './support/play-rig.js';
 import { trayFault } from './support/tray-says.js';
 
 // The same surface as the full app reads it.
@@ -362,6 +363,54 @@ test('by its name a way of Play takes the picture there where it takes it here',
   }
   assert.deepEqual(against, []);
   assert.ok(all > 400 && same.length > 0.9 * all, `${same.length} of ${all}`);
+});
+
+// QUEUE.md, item 72. In the full app a ball had the points of the compass alone until that day.
+test('on a ball the dial of Play has the same dots in both apps, whichever way it is turned, and by one of them it goes the same way', () => {
+  const roll = dice(13);
+  const typed = ['(13)(13)', '*55', '3*', '5x', '7x', '22(13)', '*22(13)', '2*7', '223', '*225'];
+  const balls = catalog.filter((sig) => surface(sig).kind === 'S' && !surface(sig).figure);
+  let [dots, centers] = [0, 0];
+  for (const sig of [...balls, ...typed]) {
+    const { m, ctrl } = createPlayRig(sig);
+    // As it opens, turned anyhow, and with each kind of center in the middle.
+    const opening = m.st.view.slice();
+    const sides = range(5).map((i) => () => {
+      m.st.view = opening.slice();
+      if (i) stepSphere(m.st, ...range(3).map(() => 6 * roll() - 3));
+    });
+    const middles = kindsOf(m).map(({ id }) => () => {
+      m.st.view = opening.slice();
+      bring(m, kindsOf(m).find((kind) => kind.id === id).p);
+    });
+    for (const [i, turn] of [...sides, ...middles].entries()) {
+      turn();
+      ctrl.setPath({ rate: 1, dir: null }, true);
+      const said = `${sig} ${i}`;
+      const link = `#k=${sig}&v=${viewTokenSphere(m.st)}`;
+      const { eye } = stand(load(link));
+      eye.reset(decode(link));
+      const mine = eye.ways().map(({ angle }) => angle);
+      const full = ctrl.pathDial().tickPoints.filter(({ line }) => line);
+      assert.equal(full.length, mine.length, `${said}: ${mine} here, ${full.map(({ deg }) => deg)} there`);
+      // Mini tells them in whole degrees.
+      for (const { angle } of full) assert.ok(mine.some((x) => Math.abs(shortest(x - angle)) < 0.501), `${said}: ${angle}, ${mine}`);
+      dots += full.length;
+      if (i < sides.length || !full.length) continue;
+      const { deg, angle } = full[i % full.length];
+      const played = `${link}&play=1&dir=${mine.find((x) => Math.abs(shortest(x - angle)) < 0.501)}`;
+      const view = stand(load(played));
+      view.eye.reset(decode(played));
+      view.eye.resume();
+      view.step(60);
+      ctrl.setPath({ rate: 1, dir: deg }, true);
+      ctrl.goOn(true);
+      close([shortest(view.eye.bearing() - angle), shortest(ctrl.playSummary().dirDeg - angle)], [0, 0], played, 0.06);
+      ctrl.stopPlay();
+      centers++;
+    }
+  }
+  assert.ok(dots > 300 && centers > 20, `${dots} dots, and Play from ${centers} centers`);
 });
 
 // His “yes” of that day to the shortest line of a plane. From a mirrored tile the full app may take another one, of

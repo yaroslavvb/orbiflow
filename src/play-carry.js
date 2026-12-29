@@ -13,6 +13,7 @@ import { isStripChart } from './strip-chart.js';
 import { stripPlayLine } from './band-line.js';
 import { apply3, transpose3 } from './gl-math.js';
 import { refoot, tooFar } from './play-keep.js';
+import { headingOf } from './play-ball.js';
 import { rideAlong } from './play-blend.js';
 import { lapInFrame } from './play-laps.js';
 import { leadInFrame } from './play-lead.js';
@@ -134,7 +135,8 @@ export function createPlayCarry({ deps, state, view }) {
     }
     const W = q.viewWas, V = m && m.st && m.st.view;
     if (!turned(W, V)) return;
-    if (m.kind === 'S' && q.axis) q.axis = axisWith(q.axis, W, V);
+    // (and a ball that he moves is his to place: it is led over to its way no farther)
+    if (m.kind === 'S' && q.axis) { q.axis = axisWith(q.axis, W, V); q.over = null; }
     else if (m.kind === 'E' && q.orbit && q.orbitAt) {
       const dt = W[0] * W[4] - W[1] * W[3];
       if (Math.abs(dt) > 1e-12) {
@@ -152,7 +154,19 @@ export function createPlayCarry({ deps, state, view }) {
     }
   }
 
+  /**
+   * On a ball the path's number is where Play goes, whatever a hand has done to that: so the dial and an address say it. (His word of Mon 14 Dec 2026: a ball that he turns goes on about the same axis on it. Until Tue 29 Dec the dial had the dot of
+   * before lit after that, and the address its number: opened again, or stopped and set going, the ball went another way. A number that is right to the half of a degree stays.)
+   */
+  function tellAngle(q) {
+    const { path } = state, deg = q.axis && !q.over && typeof path.dir === 'number' ? headingOf(q) : null;
+    if (deg === null) return;
+    const now = deg + (path.rate < 0 ? 180 : 0);
+    if (Math.abs(((((now - path.dir) % 360) + 540) % 360) - 180) > 0.75) state.path = { ...path, dir: Math.round(now) % 360 };
+  }
+
   function leaveView(q, m) {
+    if (m.kind === 'S') tellAngle(q);
     if (m.kind === 'E' && q.axis) {
       const rv = riemannViewOf();
       if (rv) q.riemannWas = rv.slice();

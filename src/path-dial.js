@@ -52,13 +52,14 @@ export function createPathDial({ doc, dial, getPath, getTicks, getLineTicks, way
     const live = isDeg || p.dir === null ? null : dState ? dState.activeDir : activeDir();
     const own = dState ? dState.ownDir : ownDir();
     const at = isDeg ? nearest(p.dir) : live !== null ? nearest(live) : own;
-    const shown = live !== null ? live : at === null || at === undefined ? null : p.rate < 0 ? (at + 180) % 360 : at;
+    const points = dState?.tickPoints || pointsOf(getTicks(), new Set(getLineTicks())), dot = points.find(({ deg }) => deg === at)?.angle ?? at;
+    const shown = live !== null ? live : dot === null || dot === undefined ? null : p.rate < 0 ? (dot + 180) % 360 : dot;
     const isOrbit = p.dir !== null && way?.kind === 'orbit';
     return {
       p, isDeg, way, at, shown, isOrbit,
       cw: isOrbit && (p.dir === 'cw' ? p.rate > 0 : p.rate < 0),
       orbitDeg: dState && Number.isFinite(dState.orbitDeg) ? dState.orbitDeg : 0,
-      points: dState?.tickPoints || pointsOf(getTicks(), new Set(getLineTicks())),
+      points,
     };
   }
   const pointsOf = (ticks, lines) => ticks.map((t) => ({ deg: t, angle: t, line: lines.has(t) }));

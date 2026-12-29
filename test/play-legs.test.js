@@ -415,7 +415,8 @@ test('a dot along a mirror of a ball goes as fast as the list\'s own key for tha
 });
 
 test('a swipe turns a ball into another way, and Play goes over to the pace of that one with no jump; and a rosette on Riemann\'s sphere, whose one axis has two unlike ends, goes once round in a period too', () => {
-  for (const [sig, dir, turned] of [['1', 0, 60], ['33', 90, 60], ['x', 45, 30], ['532', 0, 0]]) {
+  // (532 at 45 degrees: its dot at 0 is a way from center to center since Tue 29 Dec 2026, test/play-ball.test.js)
+  for (const [sig, dir, turned] of [['1', 0, 60], ['33', 90, 60], ['x', 45, 30], ['532', 45, 0]]) {
     let hand = false, swipe = null;
     const rig = createPlayRig(sig, { W: 1331, H: 900, deps: { getDisc: () => ({ stop() {}, hasHand: () => hand, moving: () => false, swipeInfo: () => swipe, euclidGeom: () => null, paintView: rig.paintView }) } }), q = go(rig, dir), paces = [], secs = (n) => rig.run(Math.round(60 * n), () => paces.push(q.v));
     const own = turned ? (turned * Math.PI) / 180 : PLAY.PX_PER_SEC / rig.paintView().originScale;

@@ -8,10 +8,13 @@ import { goingSlide } from './play-state.js';
 import { sheetOf } from './sphere-chart.js';
 import { liesLevel } from './chart-kinds.js';
 import { turnOf, turnedWay } from './play-view.js';
+import { dot3, mod, scale3 } from './gl-math.js';
+import { headingOf, kinOf, waysHere } from './play-ball.js';
 
-// The angles that are always there: eight of them, and four in the half-plane.
+// The angles that are always there: eight of them, and four in the half-plane. (On a ball only those that no larger dot is so near to, in degrees: there is no room for both. As in Orbiflow Mini, mini/ui/dial.js.)
 const CANONICAL_8 = [0, 45, 90, 135, 180, 225, 270, 315];
 const CANONICAL_4 = [0, 90, 180, 270];
+const ROOM = 9;
 
 // What the dial stops at, { lineTicks, ticks, tickPoints }, in whole degrees: `ticks`, all of them; `lineTicks`, those along
 // a closed line; `tickPoints`, { deg, angle, line }, each with the angle it means and whether a line lies there.
@@ -23,6 +26,13 @@ const plainStops = (ticks) => ({ lineTicks: [], ticks, tickPoints: ticks.map((de
 const ownStops = (degs) => ({ lineTicks: degs.slice(), ticks: degs.slice(), tickPoints: degs.map((deg) => ({ deg, angle: deg, line: true })) });
 /** A strip has its two ways. */
 const stripStops = () => ownStops([0, 180]);
+/** How far apart two angles are, in degrees. */
+const apart = (a, b) => Math.abs(mod(a - b + 180, 360) - 180);
+/** Of the points of a dial, each { deg, angle, line }, in the order round it. */
+function stopsOfPoints(points) {
+  const tickPoints = points.map(({ deg, angle, line }) => ({ deg, angle, line })).sort((a, b) => a.deg - b.deg);
+  return { lineTicks: tickPoints.filter(({ line }) => line).map(({ deg }) => deg), ticks: tickPoints.map(({ deg }) => deg), tickPoints };
+}
 
 /** The directions of closed lines ([{ t }], play-weave.js), and beside them the angles that are always there. */
 function lineStops(dirs, always) {
@@ -42,17 +52,32 @@ export function createPlayDial({ deps, state, view, weaves, goLine, lineNow }) {
 
   function stopsOf(m) {
     const chartKind = deps.page.view.chartKind;
-    if (m.kind === 'S') {
-      // (Mercator's strip has the two ways of a strip, and Lee's triangle one every 30 degrees: sphere-sheet.js)
-      const own = typeof deps.getSphereChart === 'function' && sheetOf(deps.getSphereChart());
-      return own && own.ways ? ownStops(own.ways) : plainStops(CANONICAL_8.slice());
-    }
+    if (m.kind === 'S') return ballStops(m);
     if (m.kind === 'H') {
       if (liesLevel(chartKind)) return stripStops();
       return isHalfPlane(chartKind) ? plainStops(CANONICAL_4.slice()) : lineStops(hypLineDirs(m).map((d) => ({ ...d, t: turnedWay(d.t, turnOf(deps)) })), CANONICAL_8);
     }
     if (deps.isRosette(m)) return plainStops(view.onBall() ? CANONICAL_8.slice() : []);
     return deps.isFrieze(m) ? stripStops() : lineStops(pathDirs(), []);
+  }
+
+  /**
+   * A ball's: a larger dot for each way to a next center, at its own angle (play-ball.js), the way that Play goes or would go by the path's own number, and the points of the compass where there is room beside them. On a sheet the ways are the sheet's own, along which it
+   * comes round: eight on Peirce's square, twelve on Lee's triangle, two on Mercator's strip (sphere-chart.js).
+   */
+  function ballStops(m) {
+    const sheet = view.onMap() ? sheetOf(deps.getSphereChart()) : null, own = pathStop(), dot = (angle, line) => ({ deg: Math.round(angle) % 360, angle, line });
+    if (sheet) { const ways = sheet.ways.map((deg) => dot(deg, true)); return stopsOfPoints(own && ways.every(({ angle }) => apart(angle, own.angle) > 0.5) ? [...ways, own] : ways); }
+    const others = waysHere(m, kinOf(m, goingSlide(state))).filter(({ axis }) => !own || dot3(axis, own.axis) < 1 - 1e-6), all = [...others.map(({ angle }) => dot(angle, true)), ...(own ? [own] : [])];
+    return stopsOfPoints([...all, ...CANONICAL_8.filter((deg) => all.every(({ angle }) => apart(angle, deg) > ROOM)).map((deg) => dot(deg, false))]);
+  }
+
+  /** The path's own number as Play goes by it now, or would: a larger dot where it leads from center to center. Null: the path has none. */
+  function pathStop() {
+    const { dir, rate } = state.path, q = goingSlide(state), sense = Math.sign(rate);
+    if (typeof dir !== 'number') return null;
+    const line = q && !q.resync ? q : lineNow(), angle = line && headingOf(line);
+    return angle === null ? null : { deg: dir, angle: sense < 0 ? (angle + 180) % 360 : angle, line: line.legs ? !!line.legs.list : !!line.kin, axis: line.axis && scale3(line.axis, sense) };
   }
 
   /** An angle in the picture's frame, in degrees, as the screen has it. */
@@ -67,7 +92,7 @@ export function createPlayDial({ deps, state, view, weaves, goLine, lineNow }) {
   function stopsNow() {
     const m = deps.page.view.m;
     if (!m || m.kind === 'B') return plainStops([]);
-    const key = `${playViewKey(m)}|${playPoseSig(m)}|${turnOf(deps)}`;
+    const q = goingSlide(state), key = `${playViewKey(m)}|${playPoseSig(m)}|${turnOf(deps)}${m.kind === 'S' ? `|${state.path.dir}|${state.path.rate < 0}|${!!q && !q.resync}` : ''}`;
     if (dialCache.key !== key) dialCache = { key, stops: stopsOf(m) };
     return dialCache.stops;
   }
