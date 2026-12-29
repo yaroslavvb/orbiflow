@@ -260,8 +260,10 @@ export function extrudeCurve(G, rawPts, closed, r, col, sides = 8, left = null) 
     const b = closed ? pts[(i + 1) % n] : pts[Math.min(n - 1, i + 1)];
     T.push(safeNorm(sub(b, a), [1, 0, 0]));
   }
-  let nv = perp3(T[0]);
-  const rings = n + (closed ? 1 : 0);
+  const rings = n + (closed ? 1 : 0), N = [perp3(T[0])];
+  for (let i = 1; i < rings; i++) { const tg = T[i % n], from = N[i - 1]; N.push(safeNorm(sub(from, scale(tg, dot(from, tg))), perp3(tg))); }
+  // (carried once round a closed line, a frame comes home turned, by up to half a side of the tube: it stood open there, and one saw through. The turn is taken back evenly on the way)
+  const side = (2 * Math.PI) / sides, turned = closed ? Math.atan2(dot(cross(N[0], N[n]), T[0]), dot(N[0], N[n])) : 0, back = turned - side * Math.round(turned / side);
   G.room(rings * sides, (rings - 1) * sides * 6);
   const base = G.pn();
   const { cs: csTab, sn: snTab } = sectorTable(sides);
@@ -269,11 +271,9 @@ export function extrudeCurve(G, rawPts, closed, r, col, sides = 8, left = null) 
   for (let i = 0; i < rings; i++) {
     const k = i % n, tg = T[k];
     if (ls) c4[3] = ls[k];
-    if (i > 0) {
-      const d = dot(nv, tg);
-      nv = safeNorm(sub(nv, scale(tg, d)), perp3(tg));
-    }
-    const bv = safeNorm(cross(tg, nv), perp3(tg)), p = pts[k], rk = rs ? rs[k] : r;
+    let nv = N[i], bv = safeNorm(cross(tg, nv), perp3(tg));
+    if (back) { const a = (-back * i) / n, c = Math.cos(a), s = Math.sin(a), x = nv; nv = [c * x[0] + s * bv[0], c * x[1] + s * bv[1], c * x[2] + s * bv[2]]; bv = [c * bv[0] - s * x[0], c * bv[1] - s * x[1], c * bv[2] - s * x[2]]; }
+    const p = pts[k], rk = rs ? rs[k] : r;
     for (let j = 0; j < sides; j++) {
       const cs = csTab[j], sn = snTab[j];
       const u = [nv[0] * cs + bv[0] * sn, nv[1] * cs + bv[1] * sn, nv[2] * cs + bv[2] * sn];

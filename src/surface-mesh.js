@@ -310,10 +310,10 @@ export function rimsOf(mesh) {
 /** From here on a line shows its corners (as the cosine of a turn: 4 degrees), and from here on it has them (20 degrees). */
 const SHOWS = 0.9976, CORNER = 0.94;
 /**
- * A line with more points where it bends, each on the curve that its neighbours lie on: a rail runs along the edge of a sheet, 50 pixels a step on a tablet, and showed a corner at every point. Twice over, a step is halved
- * that turns by more than 4 degrees at either end. A corner of its own, of 20 degrees and more, the line keeps.
+ * A line as a tube along it is to look. It ran along the edge of a sheet, 50 pixels a step on a tablet, and showed a corner at every point: a step that turns by more than 4 degrees at either end is halved, twice over, on
+ * the curve that its neighbours lie on. A corner of its own, of 20 degrees and more, the line keeps, turned round within `near` of it: a tube is pinched where it turns at a point, and thin all along a side that ends in two.
  */
-export function rounder({ closed, points, ...more }) {
+export function rounder({ closed, points, ...more }, near = 0.03) {
   let P = points;
   for (let t = 0; t < 2; t++) {
     const n = P.length, at = (i) => (closed ? P[(i + n) % n] : P[i]), bends = [], ways = [], Q = [];
@@ -333,7 +333,14 @@ export function rounder({ closed, points, ...more }) {
     }
     P = Q;
   }
-  return { ...more, closed, points: P };
+  const n = P.length, bend = (p, q, r) => { const a = sub(q, p), b = sub(r, q), l = len(a) * len(b); return l ? dot(a, b) / l : 1; }, Q = [];
+  for (let i = 0; i < n; i++) {
+    const p = closed ? P[(i + n - 1) % n] : P[i - 1], q = P[i], r = closed ? P[(i + 1) % n] : P[i + 1];
+    if (!p || !r || bend(p, q, r) >= CORNER) { Q.push(q); continue; }
+    const from = mix3(q, p, Math.min(0.4, near / len(sub(p, q)))), to = mix3(q, r, Math.min(0.4, near / len(sub(r, q))));
+    for (const u of [0, 0.25, 0.5, 0.75, 1]) Q.push(mix3(mix3(from, q, u), mix3(q, to, u), u));
+  }
+  return { ...more, closed, points: Q };
 }
 
 /**
@@ -487,6 +494,6 @@ export function madeOf(shape, k = 1, frame = null) {
   const mesh = meshOf(shape, k, frame), { pos, nrm, left = null, flat = false, centre, radius } = mesh, { tri, fades } = apart(mesh);
   return {
     id: shape.id, closed: !!shape.closed, sides: shape.sides, both: !!shape.both, ends: !!shape.ends, flat, fine: k === 1 || !!(shape.mesh && !shape.mesh.length),
-    pos, nrm, tri, fades, left, centre, radius, rims: edgesOn(shape, k).map(rounder), lines: linesOf(shape, k), seams: seamsOf(shape, k),
+    pos, nrm, tri, fades, left, centre, radius, rims: edgesOn(shape, k).map((rim) => rounder(rim)), lines: linesOf(shape, k), seams: seamsOf(shape, k),
   };
 }

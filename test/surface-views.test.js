@@ -11,7 +11,7 @@ import { edgesOn, homeEye, rounder, meshOf, kindOf, madeOf, crossingsOf, seamsOf
 import { surfaceOf, surfaceKey, orbifoldKey, drawingsOf, listed, lines, copiesIn, figureName, brokenName, DRAWING_NAMES, RENAMED } from '../src/surface-views.js';
 import { thumbOf } from '../src/surface-thumb.js';
 import { modelPose, emitModel, ABOVE, ROOM } from '../src/gl3-model.js';
-import { roundOff } from '../src/gl3-mesh.js';
+import { extrudeCurve, roundOff } from '../src/gl3-mesh.js';
 import { TORUS } from '../src/torus-shape.js';
 import { SEAM_BEAD } from '../src/drawing-lines.js';
 import { parseSignature } from '../src/signature.js';
@@ -271,13 +271,28 @@ test('a rim is drawn round, and keeps the corners that it has', () => {
   assert.ok(round.closed && round.cord && ring.every((p) => round.points.includes(p)), 'it goes through every point it had');
   assert.ok(round.points.every((p) => Math.abs(Math.hypot(p[0], p[1]) - 3) < 2e-4 && p[2] === 1), 'and every new one lies on the ring');
   assert.ok(off(round.points) < 0.3 * off(ring), `${off(ring)} off the round before, ${off(round.points)} now`);
-  // a square is a square, and so is an open line with one corner; an open line keeps its ends
-  const square = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]];
-  assert.deepEqual(rounder({ closed: true, points: square }).points, square);
-  assert.deepEqual(rounder({ closed: false, points: square.slice(0, 3) }).points, square.slice(0, 3));
+  // a square is a square, turned round close to its corners; and an open line keeps its ends
+  const square = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]], soft = rounder({ closed: true, points: square }).points;
+  assert.ok(soft.length >= 20 && square.every((c) => soft.some((p) => far(p, c) < 0.012)));
+  assert.ok(soft.every((p) => square.some((c) => far(p, c) <= 0.03 + 1e-12)), 'nothing is put on a side but close to its ends');
+  const one = rounder({ closed: false, points: square.slice(0, 3) }).points;
+  assert.deepEqual([one[0], one[one.length - 1]], [square[0], square[2]]);
   const arc = rounder({ closed: false, points: ring.slice(0, 9) }).points;
   assert.deepEqual([arc[0], arc[arc.length - 1]], [ring[0], ring[8]]);
   assert.ok(arc.length > 20 && arc.every((p) => Math.abs(Math.hypot(p[0], p[1]) - 3) < 2e-4));
+});
+
+test('a tube round a closed line closes, whatever way the line takes through space', () => {
+  // (a knot: a frame that is carried once round it comes home turned)
+  const knot = Array.from({ length: 90 }, (_, i) => { const t = (2 * Math.PI * i) / 90; return [Math.sin(t) + 2 * Math.sin(2 * t), Math.cos(t) - 2 * Math.cos(2 * t), -Math.sin(3 * t)]; });
+  for (const sides of [6, 8, 12]) {
+    const P = [], G = { room() {}, pn: () => P.length, put: (p) => P.push(p.slice()), tri() {} };
+    extrudeCurve(G, knot, true, 0.05, [0, 0, 0], sides);
+    const first = P.slice(0, sides), last = P.slice(-sides);
+    assert.equal(P.length, 91 * sides);
+    for (const p of last) assert.ok(Math.min(...first.map((q) => far(p, q))) < 1e-9, `${sides} sides: the last ring is not the first`);
+    for (const [i, p] of P.entries()) assert.ok(Math.abs(far(p, knot[Math.floor(i / sides) % 90]) - 0.05) < 1e-12);
+  }
 });
 
 test('a line that stops is rounded off, each place once: a ball as thick as the line, lit from outside, in the mesh', () => {
