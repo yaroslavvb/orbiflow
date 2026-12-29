@@ -1,17 +1,19 @@
 // bounce-search.mjs — look for a start from which hard balls, left to themselves, make the film of the tutorial's box:
 // the red ones stand in a triangle at the start and scatter, the blue ones come from all over and stand in one at the end.
 //
-//   node tenet/lab/bounce-search.mjs [--n 10] [--r 0.05] [--T 6] [--speed 0.4] [--seed 1] [--secs 50] [--each 20]
+//   node tenet/lab/bounce-search.mjs [--n 10] [--r 0.05] [--T 6] [--speed 0.4] [--seed 1] [--secs 50] [--each 60]
 //
 // The film is sought among those with a symmetry: turned half round, played backward and with the colours changed over, it is the same
 // film. The law has that symmetry, so a state that has it in the middle of the film has such a film round it. Then only
 // the red triangle has to be hit, and only from the middle back to the start: the blue one at the end comes with it.
 //
-// The film is built pair by pair, a red ball and its blue partner. A new pair first weighs nothing: the red ball leaves its place in
-// the triangle at some speed and bounces off all the others, who do not notice. Then the weight of the pair grows to that of the
-// others. They begin to feel its knocks, and miss their places a little; after each step the state in the middle is mended
-// (Newton's rule, the least change of the film that does it) until everyone is in place again.
-// What comes out is a start for bounce.js, whose balls all weigh the same and know nothing of this.
+// The film is built pair by pair, a red ball and its blue partner. Of many throws of a new ball those are taken that spoil the film of the
+// others least, and then the film is mended: annealed, all balls at once, until everyone is so near its place that Newton's rule does the
+// rest. Every film on the way obeys the law; only the triangle is not quite one until the end.
+// What comes out is a start for bounce.js.
+//
+// Six pairs take some tenths of a second on one core, ten about seven seconds, fifteen a minute or more, and most tries at fifteen fail. What was tried before:
+// ../README.md, "How the balls were found".
 import { run } from '../tutorial/bounce.js';
 
 export const HALF = [1, 0.575];
@@ -28,9 +30,10 @@ export function triangle(n, r, pitch = 2.3 * r, mid = -0.62) {
 const flip = (v) => Float64Array.from(v, (a) => -a);
 
 /** Run, and carry along what a small change does: `D` has a row for each of x and then v, and a column for each thing that may change;
- *  it begins as `D`, or with a column for each number of the start. */
-export function follow({ D, ...o }) {
-  const { mass } = o, M = o.x.length, was = new Float64Array(M / 2);
+ *  it begins as `D`, or with a column for each number of the start. Where two balls only graze, that change has no bound: `soft` counts a graze as a knock at
+ *  least so square (the sine of the angle), for a guess at how far one may step. */
+export function follow({ D, soft = 0, ...o }) {
+  const M = o.x.length, was = new Float64Array(M / 2);
   if (!D) { D = new Float64Array(4 * M * M); for (let i = 0; i < 2 * M; i++) D[i * 2 * M + i] = 1; }
   const W = D.length / (2 * M);
   const fly = (i, t) => { const dt = t - was[i]; was[i] = t; for (let k = 2 * i; k < 2 * i + 2; k++) for (let c = 0, a = k * W, b = (M + k) * W; c < W; c++) D[a + c] += dt * D[b + c]; };
@@ -39,14 +42,14 @@ export function follow({ D, ...o }) {
     if (j < 0) { const k = 2 * i - 1 - j; for (let c = 0; c < W; c++) { D[k * W + c] *= -1; D[(M + k) * W + c] *= -1; } return; }
     fly(j, t);
     const qx = x[2 * i] - x[2 * j], qy = x[2 * i + 1] - x[2 * j + 1], d = Math.sqrt(qx * qx + qy * qy), nx = qx / d, ny = qy / d;
-    const px = v[2 * i] - v[2 * j], py = v[2 * i + 1] - v[2 * j + 1], pn = px * nx + py * ny, f = mass ? (2 * mass[j]) / (mass[i] + mass[j]) : 1, g = 2 - f;
+    const px = v[2 * i] - v[2 * j], py = v[2 * i + 1] - v[2 * j + 1], pn = px * nx + py * ny, square = Math.min(pn, -soft * Math.sqrt(px * px + py * py));
     const a = 2 * i * W, a1 = a + W, b = 2 * j * W, b1 = b + W, h = M * W;
     for (let c = 0; c < W; c++) {
       const ex = D[a + c] - D[b + c], ey = D[a1 + c] - D[b1 + c], fx = D[h + a + c] - D[h + b + c], fy = D[h + a1 + c] - D[h + b1 + c];
-      const tau = -(ex * nx + ey * ny) / pn, mx = (ex + px * tau) / d, my = (ey + py * tau) / d;
+      const tau = -(ex * nx + ey * ny) / square, mx = (ex + px * tau) / d, my = (ey + py * tau) / d;
       const s = fx * nx + fy * ny + px * mx + py * my, gx = s * nx + pn * mx, gy = s * ny + pn * my, qx = pn * nx * tau, qy = pn * ny * tau;
-      D[a + c] += f * qx; D[a1 + c] += f * qy; D[b + c] -= g * qx; D[b1 + c] -= g * qy;
-      D[h + a + c] -= f * gx; D[h + a1 + c] -= f * gy; D[h + b + c] += g * gx; D[h + b1 + c] += g * gy;
+      D[a + c] += qx; D[a1 + c] += qy; D[b + c] -= qx; D[b1 + c] -= qy;
+      D[h + a + c] -= gx; D[h + a1 + c] -= gy; D[h + b + c] += gx; D[h + b1 + c] += gy;
     }
   };
   const end = run({ ...o, each, most: 4000 });
@@ -65,122 +68,107 @@ function cholesky(A, n) {
 const down = (L, b, n) => { for (let i = 0; i < n; i++) { let s = b[i]; for (let k = 0; k < i; k++) s -= L[i * n + k] * b[k]; b[i] = s / L[i * n + i]; } return b; }; // L y = b
 const up = (L, b, n) => { for (let i = n - 1; i >= 0; i--) { const z = (b[i] /= L[i * n + i]); for (let k = 0; k < i; k++) b[k] -= L[i * n + k] * z; } return b; }; // Lᵀ y = b
 
-/** A film: `y` is x and then v of the red balls at the middle. The blue partner of a ball at x is then at −x and has the same speed. Red ball k belongs at `home[k]` at the start. */
-class Film {
-  constructor({ r, T }) { Object.assign(this, { r, T, y: new Float64Array(0), home: [], mass: [] }); }
-  /** Everyone's state at the start, from the middle's y, by running backward; with `slope` also what each number of y does to it. */
-  back(y, slope) {
-    const M = y.length / 2, W = 2 * M, x = y.slice(0, M), v = flip(y.slice(M)), o = { x: Float64Array.from([...x, ...flip(x)]), v: Float64Array.from([...v, ...v]), T: this.T / 2, r: this.r, half: HALF, mass: [...this.mass, ...this.mass], most: 3000 };
-    if (!slope) return run(o);
+/** The films of balls of radius r: a film is `y`, x and then v of its red balls at the middle, and `home`, where each belongs at the start. The blue partner
+ *  of a ball at x is then at −x and has the same speed. */
+function films({ r, T, speed, sites, u, g, until }) {
+  const mid = sites.reduce((a, s) => a + s[0], 0) / sites.length;
+  /** Everyone at the start, from the middle, by running backward; with `soft` also what each number of y does to it. */
+  const back = (y, soft) => {
+    const M = y.length / 2, W = 2 * M, x = y.slice(0, M), v = flip(y.slice(M)), o = { x: Float64Array.from([...x, ...flip(x)]), v: Float64Array.from([...v, ...v]), T: T / 2, r, half: HALF, most: 2000 };
+    if (soft === undefined) return run(o);
     const D = new Float64Array(4 * M * W); // x of red, x of blue, v (backward) of red, v of blue
     for (let i = 0; i < M; i++) { D[i * W + i] = 1; D[(M + i) * W + i] = -1; D[(2 * M + i) * W + M + i] = D[(3 * M + i) * W + M + i] = -1; }
-    return follow({ ...o, D });
-  }
-  /** How far the red balls are from home at the start. */
-  miss(y, slope) {
-    const M = y.length / 2, A = this.back(y, slope); if (!A.whole) return null;
-    const res = Float64Array.from({ length: M }, (_, k) => A.x[k] - this.home[k >> 1][k & 1]);
-    return { res, most: res.reduce((q, e) => Math.max(q, Math.abs(e)), 0), J: A.D, A };
-  }
-  /** How much a change of y changes the film: the shifts of all balls at its middle and its start, squared and added up, a speed counting
-   *  by what it does in half a second. Measured in the middle alone, a mend too small to see there would throw everyone about at the ends. */
-  size({ J: D }, M) {
-    const W = 2 * M, G = new Float64Array(W * W);
-    for (let i = 0; i < W; i++) G[i * W + i] = i < M ? 1 : 0.25;
-    for (let k = 0; k < 4 * M; k++) for (let i = 0, a = k * W, f = k < 2 * M ? 1 : 0.25; i < W; i++) { const z = f * D[a + i]; if (z) for (let j = 0, o = i * W; j <= i; j++) G[o + j] += z * D[a + j]; }
-    return cholesky(G, W) ? G : null;
-  }
-  /** The least change of the film, as one of y, that moves the red balls by −`res` at the start. */
-  step(m, res) {
-    const M = res.length, W = 2 * M, L = (m.L ??= this.size(m, M)); if (!L) return null;
-    const P = m.P ??= Array.from({ length: M }, (_, i) => down(L, m.J.slice(i * W, i * W + W), W)), S = new Float64Array(M * M), b = Float64Array.from(res, (e) => -e), d = new Float64Array(W);
-    for (let i = 0; i < M; i++) { for (let j = 0; j <= i; j++) { let q = 0; for (let c = 0, a = P[i], e = P[j]; c < W; c++) q += a[c] * e[c]; S[i * M + j] = q; } S[i * M + i] *= 1 + 1e-13; }
-    if (!cholesky(S, M)) return null;
-    down(S, b, M); m.far = Math.sqrt(b.reduce((q, z) => q + z * z, 0)); up(S, b, M); // m.far: by how much, in the sense of size()
-    for (let i = 0; i < M; i++) for (let c = 0; c < W; c++) d[c] += P[i][c] * b[i];
-    return up(L, d, W);
-  }
-  /** Mend y until the miss is under `tol`; null where it does not come. */
-  mend(y, tol = 1e-9, rounds = 12) {
-    let m = this.miss(y, true);
-    for (let k = 0; m && k < rounds; k++) {
-      if (m.most < tol) return y;
-      const step = this.step(m, m.res); if (!step) return null;
-      let next = null;
-      for (let f = 1; f > 0.05; f /= 2) { const z = y.map((a, c) => a + f * step[c]); if (this.clash(z)) continue; const q = this.miss(z); if (q && q.most < m.most * (1 - f / 4)) { next = z; break; } }
-      if (!next) return null;
-      y = next; m = this.miss(y, true);
-    }
-    return m && m.most < tol ? y : null;
-  }
-  /** Another film near this one: a throw that shifts the balls by about `far` and leaves everyone at home, then mended. */
-  kick(y, g, far) {
-    const M = y.length / 2, W = 2 * M, m = this.miss(y, true); if (!m || !(m.L = this.size(m, M))) return null;
-    const d = up(m.L, Float64Array.from({ length: W }, g), W), res = new Float64Array(M);
-    for (let i = 0; i < M; i++) for (let c = 0; c < W; c++) res[i] += m.J[i * W + c] * d[c];
-    const back = this.step(m, res); if (!back) return null;
-    const z = y.map((a, c) => a + far * (d[c] + back[c]));
-    return this.clash(z) ? null : this.mend(z);
-  }
+    return follow({ ...o, D, soft });
+  };
   /** Whether two balls overlap in the middle, or one is in a wall. */
-  clash(y) {
-    const M = y.length / 2, near = (a, b) => a * a + b * b < 4 * this.r * this.r * (1 - 1e-13);
-    for (let i = 0; i < M; i++) if (Math.abs(y[i]) > HALF[i & 1] - this.r + 1e-13) return true;
+  const clash = (y) => {
+    const M = y.length / 2, near = (a, b) => a * a + b * b < 4 * r * r;
+    for (let i = 0; i < M; i++) if (Math.abs(y[i]) > HALF[i & 1] - r) return true;
     for (let i = 0; i < M; i += 2) for (let j = 0; j <= i; j += 2) if ((i !== j && near(y[i] - y[j], y[i + 1] - y[j + 1])) || near(y[i] + y[j], y[i + 1] + y[j + 1])) return true;
     return false;
-  }
-  /** Whether the blue balls leave the red triangle's places free at the start. */
-  free(x, sites) { for (let k = x.length / 2; k < x.length; k += 2) if (sites.some(([a, b]) => Math.hypot(x[k] - a, x[k + 1] - b) < 2.1 * this.r)) return false; return true; }
-}
-
-/** The speed of the quickest ball of a state. */
-const quick = (y) => { let q = 0; for (let k = y.length / 2; k < y.length; k += 2) q = Math.max(q, Math.hypot(y[k], y[k + 1])); return q; };
-
-/** Build a film of n red and n blue balls. `until` is a time to give up at. */
-export function build({ n, r, T, speed, seed, until = Infinity, say = () => {} }) {
-  const { u, g } = dice(seed), sites = triangle(n, r), film = new Film({ n, r, T }), past = [], W = 1e-4; // past: the films of fewer balls that led here
-  let vain = 0, top = 0;
-  const add = (home, mass) => { film.home.push(home); film.mass.push(mass); }, cut = (k) => { film.home.length = film.mass.length = k; };
-  /** A red ball thrown from its home to the middle among the others, whom it does not move, for it weighs nothing yet. */
-  const toss = (k, x, v) => {
-    const open = sites.filter((h) => !film.home.includes(h)), home = open[Math.floor(u() * open.length)], a = 2 * Math.PI * u(), fast = speed * (0.6 + 0.8 * u());
-    const weights = [...film.mass, ...film.mass, 1e-9], M = 2 * k, y = film.y;
-    const from = run({ x: [...x, ...home], v: [...v, fast * Math.cos(a), fast * Math.sin(a)], T: T / 2, r, half: HALF, mass: weights, most: 3000 });
-    if (!from.whole) return null;
-    const y0 = Float64Array.from([...y.slice(0, M), from.x[2 * M], from.x[2 * M + 1], ...y.slice(M), from.v[2 * M], from.v[2 * M + 1]]);
-    if (quick(y0) > 2.5 * speed || film.clash(y0)) return null; // between two heavy ones a light ball is hit faster and faster
-    add(home, W); // how far would the film have to shift for it, if things went on as they begin?
-    const m = film.miss(y0, true), good = m && m.most < 0.05 && film.free(m.A.x, sites) && (k < 2 || m.A.hits.some(([, i, j]) => (i === k || j === k) && j >= 0 && i <= k !== j <= k)) && film.step(m, m.res);
-    cut(k);
-    return good ? { y0, home, far: m.far / W } : null;
   };
-  for (let k = 0; k < n;) {
-    const S = film.back(film.y), v = flip(S.v), found = [];
-    for (let q = 0; q < 150 && found.length < 12; q++) { const t = toss(k, S.x, v); if (t) found.push(t); }
-    found.sort((a, b) => a.far - b.far);
-    let won = false;
-    for (const { y0, home, far: hard } of found.slice(0, 4)) {
-      if (Date.now() > until) return { film, got: top };
-      add(home, 1e-9);
-      let y = y0, w = 0, grow = 30, far = 0.003, kicks = 0;
-      while (w < 1 && kicks < 16 && Date.now() < until) {
-        const to = Math.min(1, w ? w * grow : Math.min(1, 0.02 / hard)); film.mass[k] = to;
-        const good = film.mend(y);
-        if (good) { y = good; w = to; grow = Math.min(30, grow ** 1.5); continue; }
-        if (!w) break;
-        film.mass[k] = w; grow = Math.max(1.05, grow ** 0.4);
-        if (grow < 1.3) for (let q = 0; q < 4; q++) { const z = film.kick(y, g, far); kicks++; if (z) { y = z; far = Math.min(0.1, far * 1.5); } else far = Math.max(1e-7, far / 2); }
+  /** What is wrong with a film at its start. `rows` are [which number, by how much]: a red ball is off its home (two change homes where that is
+   *  shorter), or a blue one stands on a place of the triangle. `E` is the sum of the squares. */
+  const look = (y, homes, soft) => {
+    const A = back(y, soft), x = A.x, M = y.length / 2, rows = [], home = homes.slice(); if (!A.whole) return null;
+    const way = (i, h) => (x[2 * i] - h[0]) ** 2 + (x[2 * i + 1] - h[1]) ** 2;
+    for (let any = true; any;) { any = false; for (let i = 0; i < home.length; i++) for (let j = 0; j < i; j++) if (way(i, home[j]) + way(j, home[i]) < way(i, home[i]) + way(j, home[j]) - 1e-12) { [home[i], home[j]] = [home[j], home[i]]; any = true; } }
+    for (let k = 0; k < M; k++) rows.push([k, x[k] - home[k >> 1][k & 1]]);
+    for (let k = M; k < 2 * M; k += 2) {
+      const gap = Math.min(...sites.map(([a, b]) => Math.hypot(x[k] - a, x[k + 1] - b))); if (gap >= 2.12 * r) continue;
+      const p = x[k] - mid, q = x[k + 1], f = (2.2 * r - gap) / (Math.hypot(p, q) || 1e-9); rows.push([k, -p * f], [k + 1, -q * f]);
+    }
+    return { y, home, A, rows, E: rows.reduce((q, [, e]) => q + e * e, 0) };
+  };
+  /** Add f a aᵀ to H (its lower half), a being row k of D. */
+  const add = (H, W, f, D, k = 0) => { for (let i = 0, a = k * W; i < W; i++) { const z = f * D[a + i]; if (z) for (let j = 0, o = i * W; j <= i; j++) H[o + j] += z * D[a + j]; } };
+  /** How much a change of y changes the film, times f: the shifts of all balls at its middle and its start, squared and added up, a speed counting by what
+   *  it does in half a second. Measured in the middle alone, a step too small to see there would throw everyone about at the start. */
+  const size = (H, W, f, D) => { for (let i = 0; i < W; i++) H[i * W + i] += i < W / 2 ? f : f / 4; for (let k = 0; k < 2 * W; k++) add(H, W, k < W ? f : f / 4, D, k); };
+  /** Newton's rule: the least change of the film that brings everyone home, again and again, to the last digits; null where it does not come. */
+  const land = (y, home) => {
+    const M = y.length / 2, W = 2 * M;
+    for (let k = 0, m = look(y, home, 0); m && m.rows.length === M && k < 14; k++) {
+      const { A: { D }, rows } = m, far = Math.max(...rows.map(([, e]) => Math.abs(e))), G = new Float64Array(W * W), S = new Float64Array(M * M), d = new Float64Array(W);
+      if (far < 1e-12) return m;
+      size(G, W, 1, D); if (!cholesky(G, W)) return null;
+      const P = rows.map(([k]) => down(G, D.slice(k * W, k * W + W), W));
+      for (let i = 0; i < M; i++) for (let j = 0; j <= i; j++) { let q = 0; for (let c = 0; c < W; c++) q += P[i][c] * P[j][c]; S[i * M + j] = q; }
+      if (!cholesky(S, M)) return null;
+      const b = up(S, down(S, Float64Array.from(rows, ([, e]) => -e), M), M); for (let i = 0; i < M; i++) for (let c = 0; c < W; c++) d[c] += P[i][c] * b[i];
+      up(G, d, W);
+      let next = null; for (let f = 1; f > 0.05 && !next; f /= 2) { const z = m.y.map((a, c) => a + f * d[c]), t = clash(z) ? null : look(z, m.home); if (t && t.E < m.E * (1 - f / 4)) next = t; }
+      if (!next) return far < 1e-10 ? m : null;
+      m = look(next.y, next.home, 0);
+    }
+    return null;
+  };
+  /** Anneal a film that is nearly right until Newton's rule can finish it; null after `most` throws. At the heat τ a ball may be about τ off its
+   *  home. The whole film is shaken, so wide that some two in seven throws are taken (Metropolis), and pulled home a little; when it has settled, τ falls. The
+   *  shaking is what gets it past the points where a knock comes or goes and a film that is only pulled stands still. The shape of a throw is
+   *  that of the film's own play: wide where nothing much depends on it, narrow where much does. */
+  const mend = (y, home, most) => {
+    const M = y.length / 2, W = 2 * M, all = (M / 2) * speed * speed, STIFF = 100; // all: the energy the red balls should have, for else the film would rather cool down until nobody meets anybody
+    const warm = (y) => { let q = 0; for (let k = M; k < W; k++) q += y[k] * y[k]; return q / all - 1; }, toll = (y) => (STIFF * warm(y) ** 2) / 2;
+    let m = look(y, home, GRAZE), got = m && land(y, home), shift = 0.1 * r; if (!m || got) return got;
+    let tau = Math.min(r, Math.max(0.1 * r, Math.sqrt(m.E / M))), low = m.E;
+    for (let q = 0, since = 0; q < most && since < most / 2 && Date.now() < until; q++, since++) {
+      if (!m.L || Math.abs(Math.log(m.shift / shift)) > 0.3) {
+        const H = new Float64Array(W * W), { D } = m.A, l = Float64Array.from(m.y, (a, c) => (c < M ? 0 : (2 * a) / all)), pull = l.map((a) => -STIFF * warm(m.y) * a);
+        size(H, W, 1 / (shift * shift), D); add(H, W, STIFF, l);
+        for (const [k, e] of m.rows) { add(H, W, 1 / (tau * tau), D, k); for (let c = 0; c < W; c++) pull[c] -= (e / (tau * tau)) * D[k * W + c]; }
+        if (!cholesky(H, W)) return null;
+        m.L = H; m.shift = shift; m.pull = down(H, pull, W);
       }
-      if (w === 1 && quick(y) < 2.5 * speed && film.free(film.back(y).x, sites)) { past.push(film.y); film.y = y; won = true; break; }
-      cut(k);
+      const z = up(m.L, m.pull.map((a) => a / 2 + g()), W).map((a, c) => a + m.y[c]), t = clash(z) ? null : look(z, m.home);
+      if (!t || Math.log(1 - u()) >= (m.E - t.E) / (2 * tau * tau) + toll(m.y) - toll(z)) { shift = Math.max(1e-3 * r, 0.96 * shift); continue; }
+      m = look(z, t.home, GRAZE); shift = Math.min(3 * r, 1.1 * shift);
+      if (m.E < 1.3 * M * tau * tau) tau = Math.max(0.02 * r, 0.9 * tau);
+      if (m.E < 0.8 * low) { low = m.E; since = 0; if ((got = land(m.y, m.home))) return got; }
     }
-    if (won) { k++; vain = 0; if (k > top) { top = k; say(k); } } else if (++vain > 2) { // no way on from here: take out the last few
-      k -= Math.min(k, 1 + Math.floor(u() * u() * 4)); vain = 0;
-      film.y = past[k] ?? film.y; past.length = k; cut(k);
+    return null;
+  };
+  return { back, clash, look, mend };
+}
+const GRAZE = 0.2;
+
+/** Build a film of n red and n blue balls: give one that comes about, or one of fewer balls where the time was up. */
+export function build({ n, r, T, speed, seed, until = Infinity, say = () => {}, throws = 300, best = 6, most = 400 }) {
+  const { u, g } = dice(seed), sites = triangle(n, r), { back, clash, look, mend } = films({ r, T, speed, sites, u, g, until });
+  const past = [{ y: new Float64Array(0), home: [], A: { x: [], v: [] } }]; let vain = 0, top = 0; // past: the films that led here, each a pair larger
+  while (past.length <= n && Date.now() < until) {
+    const now = past.at(-1), k = now.home.length, M = 2 * k, v = flip(now.A.v), open = sites.filter((h) => !now.home.includes(h)), found = [];
+    for (let q = 0; q < throws; q++) { // a new red ball leaves its home among the others; then they are put back in the middle as if it had not touched them, and it is seen what that spoils
+      const home = open[Math.floor(u() * open.length)], a = 2 * Math.PI * u(), fast = speed * (0.5 + u()), { x, v: w, whole } = run({ x: [...now.A.x, ...home], v: [...v, fast * Math.cos(a), fast * Math.sin(a)], T: T / 2, r, half: HALF, most: 2000 });
+      const y = Float64Array.from([...now.y.slice(0, M), ...x.slice(2 * M), ...now.y.slice(M), ...w.slice(2 * M)]), t = whole && !clash(y) && look(y, [...now.home, home]), its = (i) => i === k || i === 2 * k + 1;
+      if (t && (!k || t.A.hits.some(([, i, j]) => j >= 0 && i <= k !== j <= k && (its(i) || its(j))))) found.push(t); // it has to meet the other colour
     }
+    let got = null; for (const t of found.sort((a, b) => a.E - b.E).slice(0, best)) if ((got = mend(t.y, t.home, most))) break;
+    if (got) { got.A = back(got.y); past.push(got); vain = 0; if (past.length - 1 > top) say(top = past.length - 1); }
+    else if (++vain > 3) { vain = 0; past.length = Math.max(1, past.length - 1 - Math.floor(u() * u() * 3)); } // no way on from here
   }
-  for (const tol of [1e-11, 1e-12, 1e-13, 1e-14]) film.y = film.mend(film.y, tol) ?? film.y; // as near as the digits allow, for what is left grows on the way to the end
-  return { film, got: n };
+  const { y, home } = past.at(-1);
+  return { film: { r, T, y, home, back }, got: past.length > n ? n : top };
 }
 
 /** A film as its start: red first and then blue, and the numbers by which one is set beside another. */
@@ -204,7 +192,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const arg = (name, d) => { const k = process.argv.indexOf(`--${name}`); return k < 0 ? d : +process.argv[k + 1]; };
   const n = arg('n', 10), r = arg('r', 0.05), T = arg('T', 6), speed = arg('speed', 0.4), t0 = Date.now(), until = t0 + 1000 * arg('secs', 50), seconds = () => ((Date.now() - t0) / 1000).toFixed(1);
   for (let seed = arg('seed', 1); Date.now() < until; seed++) {
-    const steps = [], { film, got } = build({ n, r, T, speed, seed, until: Math.min(until, Date.now() + 1000 * arg('each', 20)), say: (k) => steps.push(`${k}@${seconds()}`) });
+    const steps = [], { film, got } = build({ n, r, T, speed, seed, until: Math.min(until, Date.now() + 1000 * arg('each', 60)), say: (k) => steps.push(`${k}@${seconds()}`) });
     console.error(`n ${n} r ${r} seed ${seed}: ${got} of ${n} pairs, ${seconds()} s; ${steps.join(' ')}`);
     if (got === n) console.log(JSON.stringify({ seed, speed, ...start(film) }));
   }

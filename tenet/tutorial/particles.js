@@ -12,7 +12,7 @@ import { T } from '../stage/model.js';
 import { run } from './bounce.js';
 
 const HALF = [1, 0.575], CELLS = [4, 2];
-/** node tenet/lab/bounce-search.mjs --n 10 --r 0.045 --speed 0.33 --seed 201. Red first and then blue; x and y of each ball, and its speed. Every digit counts. */
+/** Found by tenet/lab/bounce-search.mjs as it was at 7f0b9f7 (--n 10 --r 0.045 --speed 0.33 --seed 201). Red first and then blue; x and y of each ball, and its speed. Every digit counts. */
 export const START = { n: 10, r: 0.045, x: [
   -0.7544504439375341, -0.15525, -0.7544504439375341, -0.05175,
   -0.7544504439375341, 0.05175, -0.7544504439375341, 0.15525,

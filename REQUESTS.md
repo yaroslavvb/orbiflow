@@ -35833,3 +35833,13 @@ By principle: 0 and 1, the class above, over the page's own lists; 2, a thumb, P
 **Not tried.** More than ten of each colour: 15 stopped at 10 pairs in half a minute. Safari, and his devices.
 
 **Waiting for his look:** https://spacesheep.dev/@yaroslavvb/tenet, under "What is it that runs backward?".
+
+## Tue 29 Dec 2026, about 14:00, typed · A quicker way to find films of colliding balls · Hub #642
+
+*"Try to find a more efficient way of finding these kinds of solutions."* And on the way: *"instead of rejection sampling, maybe try the other way where you try to anneal towards a correct solution."*
+
+**The class.** The search behind Tenet's box of balls, and not the page: nothing that is seen has changed.
+
+**Built.** `tenet/lab/bounce-search.mjs` anneals now, as he proposed: a pair is added where it spoils the film least, and then all balls are shaken together, less and less, until the film is right. Ten of each colour: 15 films in 108 s of one core, where the search before found one in 162 s; six: 0.2 s in place of 1.9. All on the Intel, nothing at Modal. `tenet/README.md`, "How the balls were found", has the five ways that did not do.
+
+**Not tried.** Films without the symmetry in time. Fifteen of each came once in seven tries of about a minute, and is not on the page.
