@@ -1,10 +1,13 @@
 // The inverted plane (src/euclid-chart.js): his typed ask of Mon 28 Dec 2026, by Simone Conradi's picture of the Engel map.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultRiemannView, euclidChartGeom, euclidChartName, euclidChartOf, euclidChartsFor, euclidZoomEnd, projectEuclid, stepRiemannView, unprojectEuclid } from '../src/euclid-chart.js';
+import { defaultRiemannView, euclidChartGeom, euclidChartName, euclidChartOf, euclidChartsFor, euclidScaleAt, euclidZoomEnd, projectEuclid, stepRiemannView, unprojectEuclid } from '../src/euclid-chart.js';
 import { ballFrom, ballWords } from '../src/ball-words.js';
 import { ballOf, ballToken } from '../src/page-address.js';
 import { decode } from '../src/model.js';
+import { createFluidShutter } from '../src/fluid-shutter.js';
+import { computeCameraFidelityMotion } from '../src/fidelity-math.js';
+import { axisTurn, mul3 } from '../src/gl-math.js';
 
 const W = 1400, H = 900, R = 0.47 * H, at = (more = {}) => euclidChartGeom('inverted', W, H, more);
 
@@ -53,4 +56,24 @@ test('a hand can go in on it: farther by infinity than elsewhere', () => {
   const G = at();
   assert.equal(euclidZoomEnd(G, 0, 0), 8);
   assert.ok(euclidZoomEnd(G, W / 2 + 5, H / 2) > 1000);
+});
+
+test('the fluid is told how far a slide of the plane takes the picture where that is widest, by the corners: a slow Play is exposed there', () => {
+  const W = 1512, H = 900, G = euclidChartGeom('inverted', W, H, { zoom: 1 }), clock = performance.now;
+  const disc = { zoom: 1, scaleE: G.scaleE, cx: () => G.cx, cy: () => G.cy, Rpx: () => G.Rpx, euclidGeom: () => G };
+  const shutter = createFluidShutter({ deps: { getChartKind: () => 'inverted', getUhpAngle: () => 0, getRiemannView: () => G.riemannView, getDisc: () => disc, getMotionShutter: () => 2 }, loop: { fluidDomainKey: 'k', fluidDomain: { kind: 'E' } }, isWaves: () => false, devLoop: { isPhone: false } });
+  let at = 1000; performance.now = () => at;
+  try {
+    const way = 0.002, picture = (x) => { at += 1000 / 60; return shutter.expose({ kind: 'E', Vi: [1, 0, x, 0, 1, 0, 0, 0, 1] }, { openSec: 2 / 60, stepSec: 1 / 60, frameT: 1 / 60 }, W, H, x ? { deltaE: [1, 0, -way, 0] } : null); };
+    picture(0); const said = picture(way), wide = [[0, 0], [W, H]].map(([x, y]) => euclidScaleAt(G, unprojectEuclid(G, x, y).p));
+    assert.ok(way * G.scaleE < 0.5 && wide.every((s) => way * s > 3), `${way * G.scaleE} px in the plane, and ${wide.map((s) => way * s)} by the corners`);
+    assert.ok(said && Math.abs(said.before.wayPx / (way * wide[0]) - 1) < 0.02, `told as ${said?.before.wayPx} px`);
+  } finally { performance.now = clock; }
+});
+
+test('the meter takes a slider\'s step, and a hand\'s, for as long as on the ball: by the picture, not by the size of what it is drawn from', () => {
+  const W = 1512, H = 900, of = (chart, more) => { const G = euclidChartGeom(chart, W, H, { zoom: 1 }); return computeCameraFidelityMotion({ kind: 'E', chart, W, H, Rpx: G.Rpx, scaleE: G.scaleE, ballAt: [G.cx, G.cy], riemannView: G.riemannView, prevRiemannView: more.px ? mul3(axisTurn(0, 1, 0, -more.px / G.Rpx), G.riemannView) : G.riemannView, ...more }); };
+  assert.ok(Math.abs(of('inverted', { hadSlide: true, slideDelta: 0.01 }).speedPx - of('riemann', { hadSlide: true, slideDelta: 0.01 }).speedPx) < 1e-6);
+  const slid = of('inverted', { px: 12 });
+  assert.ok(Math.abs(slid.shiftUv[0] * W - 12) < 0.01 && Math.abs(slid.speedPx - 12) < 0.1 && Math.abs(slid.rotRad) < 1e-6, JSON.stringify(slid));
 });

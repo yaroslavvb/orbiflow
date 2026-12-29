@@ -5,7 +5,7 @@
 import { picToDomBefore, picToDomBeforeExact } from './fluid-domain.js';
 import { chartGeom } from './chart.js';
 import { isRadialChart } from './radial-chart.js';
-import { riemannTurnPx } from './euclid-chart.js';
+import { riemannTurnPx, seenScale } from './euclid-chart.js';
 import { coarsePointer } from './browser.js';
 import { flag } from './flags.js';
 import { knob } from './knobs.js';
@@ -154,6 +154,8 @@ export function createFluidShutter({ deps, loop, isWaves, devLoop }) {
       const r1 = rMid * Math.exp(((loop.fluidDomain && loop.fluidDomain.stripHalf) || 1.5) / rk);
       return ((before.travel || 0) / rk) * r1 + camPx;
     }
+    // (the inverted plane has its unit the larger the farther from the plane's infinity, a good ten times the flat plane's by the picture's corners: by that one a slow Play was taken for too short a way to blur)
+    const inverted = pic.kind === 'E' && chart === 'inverted' && disc?.euclidGeom?.(); if (inverted) return before.travel * seenScale(inverted) + camPx;
     return before.travel * chartScale * (pic.kind === 'E' ? (disc && Number.isFinite(disc.scaleE) ? disc.scaleE : 1) : radius) + camPx;
   }
 

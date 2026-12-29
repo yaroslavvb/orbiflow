@@ -38,23 +38,23 @@ function lightOf(d, H, places, more = {}) {
 
 test('at every level of the quality, and in every program of a ball that is flung at any pace, a place of the picture is as bright as in the still one: the average of the light has the share that the window\'s own pixel gives it', () => {
   const seen = new Set(); let asked = 0, worth = 0;
-  for (const [sig, device] of [['2222', 'desktop'], ['442', 'desktop'], ['∗632', 'tablet'], ['632', 'phone']]) {
+  for (const [sig, device, chart = 'riemann'] of [['2222', 'desktop'], ['442', 'desktop'], ['∗632', 'tablet'], ['632', 'phone'], ['442', 'desktop', 'inverted'], ['632', 'phone', 'inverted']]) {
     const model = makeModel(parseSignature(sig)), piece = buildFluidDomain(model), e = flatEngine(device), [W, H] = e.size, P = picToDomMatrix(model, piece), cellScale = model.cellScale || 1;
     resetFlags(); setFlags({ 'fluid.bloom': false, 'fluid.shockFilter': false });
     try {
-      e.f.setDomain(piece, { preserve: false, burst: false, chart: 'riemann' });
-      // (infinity a little beside the middle: the ring goes round it)
-      const view = mul3(axisTurn(1, 0, 0, 2.7), defaultRiemannView('wallpaper')), G = euclidChartGeom('riemann', W, H, { subtype: 'wallpaper', zoom: 1, cellScale, riemannView: view }), N = nearOf(G);
-      const draw = (more = {}) => { e.draws.length = 0; assert.equal(e.f.render({ W, H, dpr: 2, chart: 'riemann', subtype: 'wallpaper', zoom: 1, cellScale, scaleE: G.scaleE, riemannView: view, picToDom: P, dark: true, jets: true, ...more }), true); return e.draws.filter((d) => d.u.uFinePx !== undefined || (d.u.uDark !== undefined && d.u.uEuclidChart === 2)); };
+      e.f.setDomain(piece, { preserve: false, burst: false, chart });
+      // (infinity a little beside the middle: the ring goes round it. On the inverted plane it is in the middle)
+      const view = chart === 'inverted' ? defaultRiemannView('wallpaper', chart) : mul3(axisTurn(1, 0, 0, 2.7), defaultRiemannView('wallpaper')), G = euclidChartGeom(chart, W, H, { subtype: 'wallpaper', zoom: 1, cellScale, riemannView: view }), N = nearOf(G);
+      const draw = (more = {}) => { e.draws.length = 0; assert.equal(e.f.render({ W, H, dpr: 2, chart, subtype: 'wallpaper', zoom: 1, cellScale, scaleE: G.scaleE, riemannView: view, picToDom: P, dark: true, jets: true, ...more }), true); return e.draws.filter((d) => d.u.uFinePx !== undefined || (d.u.uDark !== undefined && d.u.uEuclidChart === 2)); };
       const flung = (px) => ({ before: { kind: 'E', Vi: P.Vi, riemannView: mul3(axisTurn(0, 1, 0, px / G.Rpx), view), travel: 0 }, open: 2, exposed: 1, taps: 8, shutter: 2 });
       const mixed = { ...flung(130), zooming: true }; mixed.before = { ...mixed.before, zoomLogDelta: 0.03, zoomPx: 10, zoomOffsetX: 0, zoomOffsetY: 0 };
       for (let i = 0; i < 8; i++) { e.f.step(1 / 60); draw(); draw(flung(24)); }
       const full = draw().at(-1).u, places = [];
       for (let i = 0; i < 24; i++) for (let j = 0; j < 16; j++) { const x = Math.round(((i + 0.5) / 24) * W), y = Math.round(((j + 0.5) / 16) * H), at = placeAt(N, x, y); if (at && at.up > 0.35) places.push([x, y]); }
-      assert.ok(places.length > 60, `${sig}: ${places.length} places`);
+      assert.ok(places.length > 60, `${sig}, ${chart}: ${places.length} places`);
       for (const [name, how] of [['the level 1', { tier: 1 }], ['the level 2', { tier: 2 }], ['the lowest', { tier: 3, drsScale: 0.62 }], ['at 24 px', flung(24)], ['at 130 px', flung(130)], ['at 240 px', flung(240)], ['at 130 px and zoomed', mixed]]) {
         for (const d of draw(how)) {
-          const what = nameOf(d), where = `${sig}, ${device}, ${name}, ${what || 'a reader of the sheet'}`, u = d.u;
+          const what = nameOf(d), where = `${sig}, ${chart}, ${device}, ${name}, ${what || 'a reader of the sheet'}`, u = d.u;
           assert.ok(u.uFinePx > 0 && Math.abs((u.uInvPxScale[0] * u.uDyeRes * u.uFinePx) / (full.uInvPxScale[0] * full.uDyeRes) - 1) < 3e-3, `${where}: a pixel of ${u.uInvPxScale[0]} px and an ink of ${u.uDyeRes}, told ${u.uFinePx} beside the window's own of ${full.uInvPxScale[0]} and ${full.uDyeRes}`);
           if (!what) continue;
           assert.ok(u.uHasLinMip > 0.5, `${where}: with the average of the light`); seen.add(what);
@@ -156,14 +156,15 @@ test('a picture that rests has the share of the average that its own ink asks fo
 
 test('a lower level of the quality, whose ink is on a coarser grid, leaves the light of the picture as it was, and so does the way back', () => {
   let coarser = 0;
-  for (const [sig, chart, device] of [['3333', 'disc', 'desktop'], ['3333', 'disc', 'tablet'], ['∗642', 'disc', 'desktop'], ['∗237', 'klein', 'phone'], ['2222', 'riemann', 'desktop'], ['2222', 'riemann', 'tablet']]) {
-    const e = flatEngine(device), model = makeModel(parseSignature(sig)), piece = buildFluidDomain(model), [W, H] = e.size, flat = piece.kind === 'E', cellScale = model.cellScale || 1;
+  for (const [sig, chart, device] of [['3333', 'disc', 'desktop'], ['3333', 'disc', 'tablet'], ['∗642', 'disc', 'desktop'], ['∗237', 'klein', 'phone'], ['2222', 'riemann', 'desktop'], ['2222', 'riemann', 'tablet'], ['2222', 'inverted', 'desktop'], ['2222', 'inverted', 'tablet']]) {
+    const e = flatEngine(device), model = makeModel(parseSignature(sig)), piece = buildFluidDomain(model), [W, H] = e.size, flat = piece.kind === 'E', cellScale = model.cellScale || 1, zoom = chart === 'inverted' ? 20 : 1;
+    // (the inverted plane so far in that no window of finer ink is over it: under one the ink stays on the grid that it has)
     try {
       e.f.setDomain(piece, { preserve: false, burst: false, chart }); e.f.step(1 / 60);
-      const view = flat ? mul3(axisTurn(1, 0, 0, 2.7), defaultRiemannView('wallpaper')) : null, of = flat ? { subtype: 'wallpaper', cellScale, scaleE: euclidChartGeom(chart, W, H, { subtype: 'wallpaper', zoom: 1, cellScale, riemannView: view }).scaleE, riemannView: view } : null;
+      const view = chart === 'inverted' ? defaultRiemannView('wallpaper', chart) : flat ? mul3(axisTurn(1, 0, 0, 2.7), defaultRiemannView('wallpaper')) : null, of = flat ? { subtype: 'wallpaper', cellScale, scaleE: euclidChartGeom(chart, W, H, { subtype: 'wallpaper', zoom, cellScale, riemannView: view }).scaleE, riemannView: view } : null;
       let own = null, grid = 0;
       for (const tier of [0, 1, 2, 3, 0]) for (let i = 0; i < 80; i++) {
-        e.draws.length = 0; e.f.step(1 / 60); e.f.render({ W, H, dpr: 2, chart, zoom: 1, tier, picToDom: picToDomMatrix(model, piece), dark: true, jets: true, ...of });
+        e.draws.length = 0; e.f.step(1 / 60); e.f.render({ W, H, dpr: 2, chart, zoom, tier, picToDom: picToDomMatrix(model, piece), dark: true, jets: true, ...of });
         const u = e.draws.filter((d) => (flat ? d.u.uFinePx : d.u.uCoarser) !== undefined).at(-1)?.u; if (!u) continue;
         // (how many texels of the ink fall on a pixel, as the average's share goes by them)
         const has = e.f.stats().dyeRes, texels = Math.log2(has / e.f.getFidelityMetrics().wPx) + (flat ? Math.log2(u.uFinePx) : -u.uCoarser);
@@ -178,11 +179,11 @@ test('a lower level of the quality, whose ink is on a coarser grid, leaves the l
 // (the weakest phones read their ink plainly at the level that they are held at, and it has 256 cells a side in every chart: src/plan-fluid.js, gridDisplayFilter. Told for the 384 or 512 of a stronger one, the ring round
 //  infinity and the rims of Klein's disc and of the half-plane were brighter there at rest, for good, than on the page of before)
 test('on the weakest phones too, whose ink is on the smallest grid in every chart, the light is weighed as it was', () => {
-  for (const [sig, chart] of [['3333', 'disc'], ['3333', 'klein'], ['3333', 'uhp'], ['632', 'riemann'], ['2222', 'riemann']]) {
+  for (const [sig, chart] of [['3333', 'disc'], ['3333', 'klein'], ['3333', 'uhp'], ['632', 'riemann'], ['2222', 'riemann'], ['632', 'inverted']]) {
     const e = flatEngine('phone', (name) => (name === 'fluid.displayFilter' ? 'bilinear' : undefined), 'mobile_low'), model = makeModel(parseSignature(sig)), piece = buildFluidDomain(model), [W, H] = e.size, flat = piece.kind === 'E', cellScale = model.cellScale || 1;
     try {
       e.f.setDomain(piece, { preserve: false, burst: false, chart }); e.f.step(1 / 60);
-      const view = flat ? mul3(axisTurn(1, 0, 0, 2.7), defaultRiemannView('wallpaper')) : null, G = flat ? euclidChartGeom(chart, W, H, { subtype: 'wallpaper', zoom: 1, cellScale, riemannView: view }) : null;
+      const view = chart === 'inverted' ? defaultRiemannView('wallpaper', chart) : flat ? mul3(axisTurn(1, 0, 0, 2.7), defaultRiemannView('wallpaper')) : null, G = flat ? euclidChartGeom(chart, W, H, { subtype: 'wallpaper', zoom: 1, cellScale, riemannView: view }) : null;
       const at = (tier) => { for (let i = 0; i < 6; i++) { e.draws.length = 0; e.f.render({ W, H, dpr: 2, chart, zoom: 1, tier, picToDom: picToDomMatrix(model, piece), dark: true, jets: true, ...(flat ? { subtype: 'wallpaper', cellScale, scaleE: G.scaleE, riemannView: view } : null) }); } return e.f.getFidelityMetrics().wPx; };
       // (its picture is smaller than the window at that level, and by that alone is it weighed)
       const window = at(0), picture = at(2), name = flat ? 'uFinePx' : 'uCoarser', told = e.draws.filter((x) => x.u[name] !== undefined).at(-1).u[name], fine = (flat ? told : 2 ** -told) * (window / picture);
