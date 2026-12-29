@@ -7,8 +7,9 @@
 //                                     loop: { piece, a, b, n, total, cap: [x, y, z, angle] | null } | null }   (the arc from a to b in the plane across n; the loop Cut will pinch)
 //   S.eye()                   the direction from the figure to the eye
 //   S.view                    where the eye is, in the numbers the page's address holds: { az, el, zoom, roll }, and x, y, where the figure stands in its
-//                             pane (place-hand.js, placeUnit). Read whole, or set whole;  S.place()  where a hand has put it there, without what two taps have
-//                             shifted as they brought it nearer (two-taps.js)
+//                             pane (place-hand.js, placeUnit); and lean, where two taps have brought it nearer (two-taps.js), what of that is theirs, right
+//                             and down, and the zoom at which nothing of it is left. Read whole, or set whole;  S.place()  where a hand has put it there,
+//                             without that;  S.another()  another surface stands there from now on: that was about a place of the one before, and goes
 //   S.frame(centre, radius, immediate)   what must stay in view (eased)
 //   S.render()                draw now;  S.resetView();  S.ok (false without WebGL2)
 //   S.setFine(k, canvas)      one of the sharp pictures that a figure at rest is read off (fine-coat.js); null gives back the k-th and all after it
@@ -218,7 +219,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.putAt = (x, y) => { place = [x, y]; told = null; };
   S.place = () => place.slice();
   // (two taps bring it nearer about the place of it that was tapped, and take its middle aside for that by `lean`, in the same measure. Every other zoom takes that along in proportion, and so goes about that place as well, in and out: it is gone
-  //  where the figure is as large as it was before the taps, `stood`. tapFrom: how near it was as the second tap came;  spot: the place of it that is held, { p, in its own space, x, y, in the pane })
+  //  where the figure is as large as it was before the taps, `stood`. tapFrom: how near it was as the second tap came;  spot: the place of it that is held, { p, in its own space, x, y, in the pane, from, how far that is from the figure's middle, px;
+  //  lean, zoom, as they were as the taps came })
   let lean = [0, 0], stood = 1, tapFrom = 0, spot = null;
   const nearer = createApproach(calmMotion());
   /** A hand makes it larger, or smaller. */
@@ -227,13 +229,14 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     zoom = clampZoom(z);
     if (zoom !== was && (lean[0] || lean[1])) { const k = Math.max(0, zoom - stood) / Math.max(1e-9, was - stood); lean = lean.map((v) => v * k); told = null; }
   };
+  S.another = () => { spot = null; if (lean[0] || lean[1]) { lean = [0, 0]; told = null; viewSet = true; } };
   // (veiled: Unfold's sheet stands over the figure, which is not seen. The eye goes on as a hand and its run move it,
   // and nothing of the figure is drawn: S.veil, and the frame function below)
   let veiled = false, veiledFrames = 0, aliasEpoch = 0;
   Object.defineProperty(S, 'view', {
     enumerable: true,
     get() {
-      if (!told || toldQ !== turner.q || toldZoom !== zoom) { toldQ = turner.q; toldZoom = zoom; told = { ...azElRollOf(toldQ), zoom, x: place[0] + lean[0], y: place[1] + lean[1] }; }
+      if (!told || toldQ !== turner.q || toldZoom !== zoom) { toldQ = turner.q; toldZoom = zoom; told = { ...azElRollOf(toldQ), zoom, x: place[0] + lean[0], y: place[1] + lean[1], ...(lean[0] || lean[1] ? { lean: [...lean, stood] } : null) }; }
       return told;
     },
     set(v) {
@@ -242,10 +245,10 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       const num = (x, d) => (Number.isFinite(x) ? x : d);
       stopMotion();
       turner.set(viewOf(num(v.az, EYE0.az), Math.max(-Math.PI / 2, Math.min(Math.PI / 2, num(v.el, EYE0.el))), num(v.roll, 0)));
-      const at = [num(v.x, 0), num(v.y, 0)];
       zoom = clampZoom(num(v.zoom, EYE0.zoom));
-      // (a link that has it larger than at first and aside has it as two taps leave it: it comes back to the middle as it is made smaller)
-      S.putAt(...(zoom > 1 ? [0, 0] : at)); lean = zoom > 1 ? at : [0, 0]; stood = 1; viewSet = true; jumps++;
+      const [x, y, z] = v.lean?.length === 3 && v.lean.every(Number.isFinite) && v.lean[2] < zoom ? v.lean : [0, 0, 1];
+      lean = [x, y]; stood = z;
+      S.putAt(num(v.x, 0) - x, num(v.y, 0) - y); viewSet = true; jumps++;
     },
   });
   /** The direction from the figure to the eye. */
@@ -804,12 +807,20 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (spot) holdSpot();
     if (!nearer.isOn()) spot = null;
   }
-  /** The figure's middle goes aside by as much as keeps the place that was tapped where the finger was. */
+  /**
+   * The figure's middle goes aside by as much as keeps the place that was tapped where the finger was. (One that Unfold holds half open shows a part of its nearness alone, and of its place: it goes aside there as it would closed, or it would
+   * stand far out of the pane once it is.)
+   */
   function holdSpot() {
-    cam = matrices();
-    const at = project(spot.p), unit = placeUnit(...paneEnds()) * placeShare();
-    if (!at || !(unit > 0)) return;
-    lean = [lean[0] + (spot.x - at.x) / unit, lean[1] + (spot.y - at.y) / unit];
+    const unit = placeUnit(...paneEnds());
+    if (!(unit > 0)) return;
+    if (placeShare() < 1) lean = spot.lean.map((v, i) => v - ((zoom / spot.zoom - 1) * spot.from[i]) / unit);
+    else {
+      cam = matrices();
+      const at = project(spot.p);
+      if (!at) return;
+      lean = [lean[0] + (spot.x - at.x) / unit, lean[1] + (spot.y - at.y) / unit];
+    }
     told = null;
   }
   /**
@@ -2144,8 +2155,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       back?.();
       if (!lean[0] && !lean[1]) stood = zoom;
       tapFrom = zoom;
-      const at = placeOn(x, y);
-      spot = at && { p: at, x, y };
+      const at = placeOn(x, y), mid = bareMiddle(), by = placedBy();
+      spot = at && { p: at, x, y, from: [x - mid[0] - by[0], y - mid[1] - by[1]], lean, zoom };
       nearer.add();
       kick();
       return;

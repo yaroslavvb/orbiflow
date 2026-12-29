@@ -3,13 +3,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createStage3 } from '../src/gl3.js';
+import { createStage3, EYE0 } from '../src/gl3.js';
 import { createFigureMesh } from '../src/gl3-figure.js';
 import { meetsFirst, rayAt } from '../src/gl3-pick.js';
 import { build } from '../src/figure-layout.js';
 import { pose } from '../src/figure.js';
 import { setFramesAhead } from '../src/ahead.js';
 import { cutsOf, makeModel, parseSignature, piecesOf } from '../src/model.js';
+import { fullAddress, lookOf } from '../src/page-address.js';
 import { axesOf } from '../src/turn.js';
 import { GIVES, WAY_MS } from '../src/two-taps.js';
 import { createPatchHand } from '../src/zipview-hand.js';
@@ -23,6 +24,8 @@ import { fakeClock } from './_clock.js';
 import { swapGlobals } from './_dom.js';
 import { createProxyMockGl } from './_gl-mock.js';
 import { FRAME, turned } from './_figure-hand.js';
+import { openSheet } from './_open-hand-helpers.js';
+import { clock as sheetClock } from './_pattern-hand.js';
 import { rng } from './support.js';
 
 const HANDS = ['touch', 'pen', 'mouse'], apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), along = (p, way, by) => p.map((v, i) => v + by * way[i]);
@@ -231,14 +234,50 @@ test('the first tap does at once what a tap does there, and what it has chosen t
   for (const more of [{ button: 2 }, { ctrlKey: true }]) withFigure('332', {}, (F) => { for (let i = 0; i < 2; i++) tap(F, at, { type: 'mouse', ...more }); rests(F); assert.equal(F.zoom(), 1); });
 });
 
-test('the address holds it: a page opened from there has the figure as it stood, and there too it comes back to the middle as it is made smaller', () => {
-  withFigure('ooo', {}, (F) => {
-    const at = places(F).on[2], p = F.under(at); twice(F, at); rests(F); const { az, el, zoom, roll, x, y } = F.S.view; assert.ok(Math.hypot(x, y) > 0.05);
+/** What an address says of this view, and what a page opened from it takes for the eye. */
+function throughAddress(stageView) {
+  const m = makeModel('2222'), defaultTabOf = () => 'pattern', state = { m, viewOf: () => ({ orders: m.st.orders, pieces: [], cuts: [] }), L: null, fresh: { key: '', v: '', g: '' }, chartKind: 'plane', activeEuclidChart: 'plane', opensIn: () => 'plane', print: { kind: 'jets', theta: [] }, sel: [], mainTab: 'surface', defaultTabOf, decomposing: false, eye0: EYE0, patZoom: 1, viewOffset: [0, 0] };
+  const words = fullAddress({ ...state, stageView }); return { words, eye: lookOf('#' + words, m, { prints: ['jets'], eye0: EYE0, flatChartOf: () => 'plane', defaultTabOf }).eye };
+}
+
+test('the address holds it, and beside it where a hand has put the figure: a page opened from there has the figure as it stood, and there too it comes back as it is made smaller, to where the hand had it', () => {
+  for (const own of [[0, 0], [0.2, -0.1]]) for (const z of [1, 0.8]) withFigure('ooo', {}, (F) => {
+    F.S.view = { ...F.S.view, zoom: z, x: own[0], y: own[1] }; F.S.request(); F.frame(); F.frame();
+    const mid = [430 + 282 * own[0], 350 + 282 * own[1]], at = places(F).on.sort((a, b) => apart(b, mid) - apart(a, mid))[0], p = F.under(at); twice(F, at); rests(F); const { x, y } = F.S.view, name = `from ${z} times at ${own}`; assert.ok(Math.hypot(x - own[0], y - own[1]) > 0.05, name);
+    const { words, eye } = throughAddress(F.S.view); assert.match(words, /&put=(?:-?[\d.]+_){4}[\d.]+(?:&|$)/, name);
     withFigure('ooo', {}, (G) => {
-      G.S.view = { az, el, zoom, roll, x, y }; G.S.request(); G.frame(); G.frame(); assert.ok(apart(G.shows(p), at) < 0.05, `the place stands at ${G.shows(p)}, for ${at}`); assert.deepEqual([G.S.view.x, G.S.view.y], [x, y]);
-      for (let i = 0; i < 7; i++) { G.say('keydown', 0, [0, 0], { key: '-' }); G.frame(); } assert.deepEqual([G.S.view.x === 0, G.S.view.y === 0, G.zoom() < 1], [true, true, true]);
+      G.S.view = eye; G.S.request(); G.frame(); G.frame(); assert.ok(apart(G.shows(p), at) < 0.6, `${name}: the place stands at ${G.shows(p)}, for ${at}`); assert.ok(apart(G.S.place(), own) < 2e-3 && apart(G.put(), [x, y]) < 1e-3, `${name}: a hand has it at ${G.S.place()}`);
+      for (let i = 0; i < 9; i++) { G.say('keydown', 0, [0, 0], { key: '-' }); G.frame(); } assert.ok(G.zoom() < z && apart(G.put(), own) < 2e-3, `${name}: ${G.zoom()} times, at ${G.put()}`);
     });
   });
+});
+
+test('a link of before, with the figure put aside by a hand and brought nearer by a wheel, is that yet: made smaller it stays where the hand has put it', () => {
+  withFigure('332', {}, (F) => {
+    const { eye } = throughAddress({ az: 0.3, el: 0.4, zoom: 1.8, roll: 0, x: 0.5, y: -0.3 }); assert.deepEqual([eye.x, eye.y, eye.lean], [0.5, -0.3, undefined]);
+    F.S.view = eye; F.S.request(); F.frame(); F.frame(); for (let i = 0; i < 7; i++) { F.say('keydown', 0, [0, 0], { key: '-' }); F.frame(); }
+    assert.ok(F.zoom() < 0.9 && apart(F.put(), [0.5, -0.3]) < 1e-9, `${F.zoom()} times it stands at ${F.put()}`);
+    // (and a word that no page has written is none)
+    for (const bad of [[0.1, 0.2], [0.1, NaN, 1], [0.1, 0.1, 3]]) { F.S.view = { ...eye, lean: bad }; assert.deepEqual([F.S.place(), F.put()], [[0.5, -0.3], [0.5, -0.3]], `${bad}`); }
+  });
+});
+
+test('another surface stands in the middle, or where a hand has put the one before: what two taps had shifted was about a place of that', () => {
+  for (const own of [[0, 0], [0.3, 0.1]]) for (const when of ['at rest', 'on the way']) withFigure('ooo', {}, (F) => {
+    F.S.putAt(...own); F.S.request(); F.frame(); twice(F, places(F).on[1]); if (when === 'at rest') rests(F); else for (let i = 0; i < 6; i++) F.frame(); assert.ok(apart(F.put(), own) > 0.02);
+    F.S.another(); assert.deepEqual(F.put(), own); rests(F); assert.ok(apart(F.put(), own) < 1e-9 && Math.abs(F.zoom() - 2) < 1e-9, `${when}, ${own}: ${F.zoom()} times at ${F.put()}`);
+  });
+});
+
+test('a figure that Unfold holds half open comes nearer too, and shut again it stands as two taps on the closed one would have left it, in sight', () => {
+  // (it shows a part of its place alone there. What kept the tapped place under the finger took it six times as far as it is wide, and shut again nothing of it was in the pane)
+  for (const sig of ['3333', '532', '442']) for (const t of [0.7, 0.35, 0.16, 0.05]) for (const by of [[110, -90], [-60, 120]]) {
+    const S = openSheet(sig, { t }), { stage } = S.parts, all = () => { S.wake(); S.frames(); stage.render(sheetClock.now, { draw: true, stepSec: 1 / 60 }); }; stage.veil(true); all(); all();
+    const at = [640 + by[0], 460 + by[1]], unit = 0.47 * 800, name = `${sig}, ${t} open, by ${by}`; for (let i = 0; i < 2; i++) { S.say('pointerdown', 1, at); sheetClock.now += 50; S.say('pointerup', 1, at); if (!i) for (let k = 0; k < 6; k++) all(); } for (let i = 0; i < 40; i++) all();
+    const { zoom, x, y } = stage.view, mid = stage.aside(); assert.ok(Math.abs(zoom - 2) < 1e-9, `${name}: ${zoom} times`); assert.ok(mid, name);
+    // (the pane stands 40 px to the right and 60 down in the window)
+    assert.ok(Math.abs(x * unit + by[0]) < 0.35 * 110 && Math.abs(y * unit + by[1]) < 0.35 * 120, `${name}: its middle goes ${Math.round(x * unit)}, ${Math.round(y * unit)} px aside, for ${-by[0]}, ${-by[1]}`);
+  }
 });
 
 test('a figure under a sheet of paper is brought nearer about the place of its middle plane that was tapped; with less motion asked for it is there in a tenth of a second; and at rest nothing is asked for', () => {

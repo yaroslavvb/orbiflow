@@ -304,7 +304,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     // the figure, and the words and cards beside it
     page.figure.L = (look && look.g && layoutFrom(viewOf(), look.g, endTokens(page.view.m).end)) || build(viewOf()); page.figure.now3 = page.figure.L;
     if (!look) parts.url.noteFresh(tokOpen);
-    if (look) stage.view = { ...look.eye };
+    if (look) stage.view = { ...look.eye }; else stage.another();
     parts.loop.setDraw3First(true);
     writeCards(keepField);
     if (look && look.s) { page.choice.sel = chosenOf(page.view.m, look.s); parts.cuts.refreshPreview(); }
