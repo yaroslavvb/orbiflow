@@ -1,6 +1,6 @@
 // Which frames of the browser get a picture, and when in them it is drawn.
 import { pictureHz } from './clock.js';
-import { total } from './math.js';
+import { leastBy, quantile, total } from './math.js';
 
 // A screen refreshes at one of these rates, and a browser that saves power calls us only 30 times a second.
 // A page that is held back by its own work beats slower than its screen too. So a rate under 60 is only
@@ -8,8 +8,11 @@ import { total } from './math.js';
 const rates = [
   24, 25, 30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 180, 200, 240, 280, 300, 360, 480, 500,
 ];
-const closest = (hz, least) =>
-  rates.reduce((a, b) => (b <= least || Math.abs(b - hz) < Math.abs(a - hz) ? b : a));
+const closest = (hz, lowest) =>
+  leastBy(
+    rates.filter((rate) => rate >= lowest),
+    (rate) => Math.abs(rate - hz),
+  );
 
 // Count the refreshes of the screen over all callbacks, even those that draw
 // nothing, and draw at every div-th, as close to `pictureHz` a second as it
@@ -20,7 +23,7 @@ export function pacing() {
   let refresh = 0;
   let due = 0;
   let waits = [];
-  let least = 0; // the lowest rate that these waits can show
+  let lowest = 0; // the lowest rate that these waits can show
 
   // A wait over a lost refresh counts as two, and late starts cancel in the
   // sum. When the page is held back only the shorter waits are single ones. A
@@ -28,21 +31,21 @@ export function pacing() {
   function learn(ms, spare) {
     if (!(ms < 100)) return;
     waits.push(ms);
-    if (!spare) least = 60;
+    if (!spare) lowest = 60;
     // One that saved power goes on at its old pace at once.
     if (hz < 60 && ms < 600 / hz) hz = 60;
     // A page that asks for 120 may be on a screen of 60. Its first waits tell at once.
     if (!guess && waits.length === 4 && total(waits) > 5500 / hz) hz = 60;
     if (waits.length < 31) return;
-    const sorted = waits.toSorted((a, b) => a - b);
-    const single = sorted[7] < 0.6 * sorted[15] ? sorted[7] : sorted[15];
-    const next = closest((1000 * total(waits.map((x) => Math.round(x / single)))) / total(waits), least);
+    const [short, usual] = [0.25, 0.5].map((part) => quantile(waits, part));
+    const single = short < 0.6 * usual ? short : usual;
+    const next = closest((1000 * total(waits.map((x) => Math.round(x / single)))) / total(waits), lowest);
     const off = (x) => Math.abs(x - Math.round(x));
     const misfit = (rate) => total(waits.map((x) => off((x * rate) / 1000)));
     if (next === guess && misfit(next) < misfit(hz) + 0.3) hz = next;
     guess = next;
     waits = [];
-    least = 0;
+    lowest = 0;
   }
 
   // The refreshes since the last call. Chrome gives a frame the time of its
@@ -68,8 +71,10 @@ export function pacing() {
       previous = grid = undefined;
       waits = [];
     },
-    // A beat: whether to draw, the time and the number of its refresh, the refreshes to
-    // a picture, those and the pictures in a second, ms to a refresh, s to a picture.
+    // A beat is one refresh of the screen at which the browser calls us. It has
+    //   draw, at, refresh   whether it gets a picture, its time in ms and its number
+    //   hz, drawHz, div     how many refreshes and pictures a second has, and refreshes a picture
+    //   nominalMs, dt       the ms from refresh to refresh, and the seconds from picture to picture
     step(now, spare) {
       learn(now - previous, spare);
       previous = now;

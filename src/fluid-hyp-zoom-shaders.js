@@ -600,7 +600,7 @@ void main() {
   hyperbolic: true, sheet: 'gInk.z',
   stream: {
     vars: 'vec2 rank = vec2(0.0);\n    vec3 acc = vec3(0.0), dom = vec3(0.0), domAt = vec3(0.0, 0.0, 1.0);\n    float cut = 1.0, coarse = 0.0;',
-    open: 'acc = vec3(0.0); dom = vec3(0.0); coarse = zStreamCoarse(r, hStreamWide(resF)); cut = zStreamCut(r, back2, uInkGap, uInkLate, times);',
+    open: 'acc = vec3(0.0); dom = vec3(0.0); coarse = zStreamCoarse(r, hStreamWide(resF), times); cut = zStreamCut(r, back2, uInkGap, uInkLate, times);',
     copy: 'hStreamCopy(acc, dom, domAt, q, at.xyz, back, bend, back2, cut, r2Inv, times);',
     late: 'uInkLate',
   },

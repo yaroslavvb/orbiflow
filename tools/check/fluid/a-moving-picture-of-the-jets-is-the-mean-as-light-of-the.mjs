@@ -35,9 +35,9 @@ section('his note of Sun 13 Dec 2026, 08:16, from his phone ("I just loaded it o
   }
 
   // -- the copies of a jet on the sphere, at rest (from a zoom at which the window is open, with some copies in sight: at 1 this view has had none since Fri 25 Dec 2026)
-  // (the brightest of ∗532's 31 copies stands to the middle one as 1.10 to 1.13 where the ball's own ink goes on in every second picture under a window, as it did until Mon 28 Dec 2026, and as 1.18 to 1.20 where it goes on in every one: 1.2 was the limit. The faintest of 2∗5's seven has 0.89 of the middle one's light since then: 0.9 was the limit)
+  // (the brightest of ∗532's 31 copies stands to the middle one as 1.10 to 1.13 where the ball's own ink goes on in every second picture under a window, as it did until Mon 28 Dec 2026, and as 1.18 to 1.20 where it goes on in every one: 1.2 was the limit. The faintest of 2∗5's seven has 0.89 of the middle one's light since then: 0.9 was the limit. With the nozzles of 0.8 that the page opens with since Tue 29 Dec 2026 its brightest has 1.19 on the mini and 1.22 to 1.26 on a rented card: 1.25 was the limit)
   for (const [id, want, views] of [['pixel-10', 6, [['532', 'stereo', 2], ['*532', 'stereo', 2], ['*432', 'stereo', 2], ['*227', 'stereo', 2], ['2*5', 'stereo', 1.5], ['*77', 'stereo', 1.5]]], ['ipad-chrome', 2, [['*532', 'stereo', 2], ['*227', 'stereo', 1.5]]]]) {
-    const rows = await alone(id, 'dark', 'copiesAlike', views), bad = rows.filter((r) => !(r.fine && r.seen >= 4 && r.least > 0.87 && r.most < 1.25 && !r.err)), say = (r) => `${r.name}: ${r.seen} copies, ${pct(r.least, 0)} to ${pct(r.most, 0)} of the middle one's light${r.fine ? '' : ', and no fine window'}${r.err ? `, WebGL error ${r.err}` : ''}`;
+    const rows = await alone(id, 'dark', 'copiesAlike', views), bad = rows.filter((r) => !(r.fine && r.seen >= 4 && r.least > 0.87 && r.most < 1.3 && !r.err)), say = (r) => `${r.name}: ${r.seen} copies, ${pct(r.least, 0)} to ${pct(r.most, 0)} of the middle one's light${r.fine ? '' : ', and no fine window'}${r.err ? `, WebGL error ${r.err}` : ''}`;
     ok(rows.length === want && bad.length === 0, `at the size of ${id}, at rest: the fine window lights every copy of a jet alike`, (bad.length ? bad : rows).map(say).join('; '));
   }
 

@@ -35734,7 +35734,7 @@ Asked: *"When nobody has picked a direction, should Mini slide along the shortes
 
 **Telemetry**, 11:00 to 11:09 (6 episodes), on the laptop in Chrome. In the full app at build `e46931b` he had `3333` in the disc, whole and up to 8 times near. In Mini at build `dbe08217` he had its opening view, with the slider at 0.8 (episodes 46145 and 46146, the later one ended 11:06:34). [His view in the full app](https://yaroslavvb.github.io/orbiflow/#k=3333&p=01a.a23&c=2.63392_0_0&print=jets).
 
-**Built in Orbiflow Mini**, which went out first. The full app's part has its own release and its own lines here.
+**Built in Orbiflow Mini**, which went out first, at 12:20.
 
 1. **Mini opens at 0.8**, and no longer at 0.2. A link without a size means 0.8 now, also one that was made before that day. One that says a size keeps it, and "Full" and M always say it. The size had stood in two places, and a link with a size that is no number still meant 0.2.
 2. **The opening picture still plays at once.** Its flow is stored, and above 0.75 the jets of a mirrored corner blow from other places, so it was solved anew. It has thirty shots of a period where it had fifteen, and is 4.3 % off the solved flow where it was 9.2 %. Large nozzles forgive a lighter picture, and so it weighs less for all that: the page has 320,000 characters, from 413,000. A link to the opening view with small nozzles solves its flow first now, under the bar, as one with large ones did.
@@ -35742,13 +35742,31 @@ Asked: *"When nobody has picked a direction, should Mini slide along the shortes
 
 **Checks.** All 220 unit tests of Mini, the 87 of the Motion Blur Lab, and the 54 that set Mini beside the full app. Its seven browser checks in Chrome on the mini, with small nozzles and large ones now: the first view through 1, 0.7 and 0.2 goes in steps of at most 2 of 255. The opening view from the stored flow beside the solved one over 300 pictures: 0.4 of 255 apart, and it never leaps or stands.
 
-By principle: 0, one number, and all that is made beforehand; 5, the slider's place, a reload and another print are as they were; 7, the stored start beside the solved one; 9, no word is new; 10, not touched.
+**Built in the full app**, the same afternoon.
 
-**His to say.** Mini's jets have a step at 0.75. Below it those of a mirrored corner stand on the mirror itself, and that makes another flow. So the first notch below the usual size changes the flowers of such a view, and where time turns round its picture stands for about a second. The step could be at 0.45, and the sizes from 0.5 on keep the flow. That changes how 0.5 to 0.75 look now.
+4. **It opens at 0.8**, and no longer at 1: the slider, the page by itself, and every address that says no size, also one from before that day. One that says a size keeps it. The size is the width of the ink alone here. The flow is the same to the last bit, in eighteen views, twelve of them with time running backwards, and so the 72 flows that are solved beforehand stay.
+5. **A jet beside a mirror and its image stay one plume.** At a mirrored corner a jet stands about its own radius off the mirror and blows along it; the one jet of a plain mirror stands a little farther off and blows away from it, and where a surface has little else a row of them stands along the mirror. At the full size a jet's ink and its image's just meet on the mirror. At 0.8 a dark line opened between the two, and in the window of a zoom a hard black slit: in the page's own opening view, and on 55 of the 148 surfaces of the lists. So such a jet lays its ink as much nearer to the mirror as it is narrower, and a little more: 5 % at 0.8, for the fluid is faster there. The plume is whole at every size, and slimmer. The push stays where it was. Where a mirror costs time or a colour its two sides are two plumes, and stay apart. At 1 nothing is another, to the last bit.
+6. **A slim stream is as smooth in the window of a zoom as a broad one.** Close up on `∗2223` both sides of a stem had a tooth to each step of the fluid, 2 px deep on his laptop. The window follows the fluid back along a bent way, and looked for the place where that comes nearest to the nozzle with a step that knew nothing of the bend. It takes two that do, and what is left is 0.3 px at the most. And the window draws a stream with sides from the same zoom on as at 1: until then the opening view had a dark line down each petal, from 1.75 to 2.75 times on his laptop.
+7. **Under the slider with time running backwards** nothing beats. The film of the last round has the ink of the sizes that the nozzles had then, and is told where each of them laid it.
 
-**Not tried**: his devices, Safari. The iPad app has the old size until it is installed anew.
+**Checks there.** The whole unit suite, 7,341 of 7,373: ten fail, and clean main fails the same ten there (they want files that a rented machine was not given, or the last bit of another machine's numbers). Thirty-three small faults, planted one at a time in the new lines, were each found by it. Browser sections in Chrome: 82 of the fluid and the menu on a rented graphics card, and twenty on the mini. The four that fail on the rented one pass on the mini, and three of them fail there on clean main too. On the mini one of the Weave, which this does not touch, goes by how busy the machine is: it failed in four of seven runs here and in one of six on clean main. The others pass. In WebKit, at the iPad's size, 60 views of the Jets, all drawn and nothing said. Stills of thirteen views at the laptop's, the iPad's or the Pixel 10's size, nine of them by day as well. Of what a picture asks for, no cell of 110 moved beside clean main (`tools/perf/budget.mjs`; it has 19 cells of the Jets over their budgets, and this has the same 19).
 
-**Waiting for his look** · the laptop: [Mini as it opens](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/), and [his `3333` there](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=3333&print=jets).
+The dark line on a mirror was measured over twenty views at his laptop's size, at two moments: at 0.8 as good as nowhere longer than at the full size. In the stems of `∗732` at 10 times it went from 506 px to 74, for 71 at the full size.
+
+Six browser checks ask something else now, each with its reason beside it: the number of the slider; how many places of a reversed picture may beat in the rhythm of its film (0.3 % over the rhythms beside it, for 0.2); a zoomed stream may have six ribs at one moment where frames of a thirtieth and a twentieth of a second take turns; a petal of `∗248` in the half-plane may swing twice as much in tone; one copy of a jet in the window on a ball may be 1.3 times as bright as the middle one, for 1.25; and a stroke looks for its place more finely on a phone, for slimmer streams have fewer places of one color, and the picture under it may be a little darker beside what was hit.
+
+Three readers who had built none of it went over the code, the pictures and the motion, and two more over what was mended after them. Points 6 and 7, the plain mirrors, the rows and the 5 % are their finds.
+
+By principle: 0, one number for each app and all that is made beforehand, and every jet beside a mirror, in each geometry and each program that paints ink; 1, some tests of the ink had a round spot of size 1 as their model, and know the size now; 3, the slider with time reversed; 5, the slider's place, a reload and another print are as they were; 7, the stored start beside the solved one; 8, what a picture costs, above; 9, no word is new; 10, not touched.
+
+**Known.** What a slimmer stream leaves bare is there at 0.8 and not at 1. In the dark half of the beat two grey eyes stand beside each mouth of the opening view close up, and `∗442` has small grey-green commas beside its green ones. By day there are none, for there the beat has no dark half. In `∗632` and `∗442` the second stream of the violet jets is a bright thread with a small head. In `∗5•` the ring about the dot turns from blue to black close up. None of it is a fault of the rule, and the slider at 1 has none of it.
+At 0.2 a kaleidoscope has one fine line on its mirrors now, where it had two beside them since the night before.
+
+**What was his to say is settled.** Mini's jets had a step at 0.75, below which those of a mirrored corner stood on the mirror itself, in another flow. The pass over Orbiflow Mini of the same afternoon took it out (p-0a169b50-1229-1135), and its slider changes the ink alone now, as here. So Mini draws two fine lines beside a mirror at its small sizes, where the full app has one plume since this release. Mini could have the same rule (`QUEUE.md`, item 73).
+
+**Not tried**: his devices, Safari. The iPad app of Mini has the old size until it is installed anew.
+
+**Waiting for his look** · the laptop: [the full app as it opens](https://yaroslavvb.github.io/orbiflow/), [his `3333`](https://yaroslavvb.github.io/orbiflow/#k=3333&p=01a.a23&c=2.63392_0_0&print=jets), [Mini as it opens](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/) and [`3333` there](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=3333&print=jets).
 
 ## Tue 29 Dec 2026, 11:21, spoken · n-1229-112154 · The pace of Play has its slider again in Orbiflow Mini · Hub #637
 
@@ -35817,3 +35835,90 @@ By principle: 0 and 1, the class above, over the page's own lists; 2, a thumb, P
 **Not tried.** His laptop, his iPads and phones, and Safari: the picture that is made in the middle of the fold is dearest there. (In this Mac's own WebKit, for two things alone: the link from the Jets, and a quick thumb.)
 
 **Waiting for his look** · the laptop in Chrome: [`532`](https://yaroslavvb.github.io/orbiflow/#k=532&print=weave&tab=surface), [`432`](https://yaroslavvb.github.io/orbiflow/#k=432&print=weave&tab=surface) and [`442`](https://yaroslavvb.github.io/orbiflow/#k=442&print=weave&tab=surface), closed; [`532` a little way into Unfold](https://yaroslavvb.github.io/orbiflow/#k=532&print=weave&tab=surface&unf=0.15), the thumb drawn on over the middle of the fold and back; [`xx` with the scissors on](https://yaroslavvb.github.io/orbiflow/#k=xx&print=weave&tab=surface).
+
+**Waiting for his look** · the laptop in Chrome: [`532`](https://yaroslavvb.github.io/orbiflow/#k=532&print=weave&tab=surface), [`432`](https://yaroslavvb.github.io/orbiflow/#k=432&print=weave&tab=surface) and [`442`](https://yaroslavvb.github.io/orbiflow/#k=442&print=weave&tab=surface), closed; [`532` half way in Unfold](https://yaroslavvb.github.io/orbiflow/#k=532&print=weave&tab=surface&unf=0.15), the thumb drawn over the middle and back; [`xx` with the scissors on](https://yaroslavvb.github.io/orbiflow/#k=xx&print=weave&tab=surface).
+
+## Tue 29 Dec 2026, about 13:15, typed · Tenet's box of balls, with real collisions · Hub #642
+
+*"the issue is that it's also moving sporadically between collisions. Can you try to generate a similar kind of diagram, but where collisions are authentic? Feel free to use Model for the search. Do not exceed $5. Maybe start with a smaller number of balls."* And while a search ran at Modal: *"no that's too expensive, find more efficient ways of solving it"*.
+
+**The class.** A figure that shows a law has to obey it. Of Tenet's figures only this one bent its paths by hand; the jets are solved.
+
+**Built.** Ten red and ten blue hard balls in place of 78 and 78 dots that made way for each other. They fly straight and collide, with no energy lost (`tenet/tutorial/bounce.js`); the page runs that law from one start (`START` in `particles.js`). 36 knocks between balls, 18 of them of red and blue. Red starts in its triangle, and blue ends in its own to 3e-10 of the box's half width. Trails show the straight ways, a ring each knock, and "Nudge one ball" moves a red one by a fiftieth of its radius: blue never gathers.
+
+**How the start was found** (`tenet/lab/bounce-search.mjs`). Among films that are the same when turned half round, played backward and with the colours changed over, so that only half the film is solved; the balls come in pair by pair, weightless at first, and each mend is the least change of the whole film. One core: seconds for six of each colour; for ten, one seed in some twenty comes, each given 14 to 17 seconds. The one Modal run before that cost $0.67 and is not needed.
+
+**Not tried.** More than ten of each colour: 15 stopped at 10 pairs in half a minute. Safari, and his devices.
+
+**Waiting for his look:** https://spacesheep.dev/@yaroslavvb/tenet, under "What is it that runs backward?".
+
+## Tue 29 Dec 2026, about 14:00, typed · A quicker way to find films of colliding balls · Hub #642
+
+*"Try to find a more efficient way of finding these kinds of solutions."* And on the way: *"instead of rejection sampling, maybe try the other way where you try to anneal towards a correct solution."*
+
+**The class.** The search behind Tenet's box of balls, and not the page: nothing that is seen has changed.
+
+**Built.** `tenet/lab/bounce-search.mjs` anneals now, as he proposed: a pair is added where it spoils the film least, and then all balls are shaken together, less and less, until the film is right. Ten of each colour: 15 films in 108 s of one core, where the search before found one in 162 s; six: 0.2 s in place of 1.9. All on the Intel, nothing at Modal. `tenet/README.md`, "How the balls were found", has the five ways that did not do.
+
+**Not tried.** Films without the symmetry in time. Fifteen of each came once in seven tries of about a minute, and is not on the page.
+
+## Tue 29 Dec 2026, about 11:35, typed · p-0a169b50-1229-1135 · Orbiflow Mini: a refactoring for simplicity, modularity and maintainability · Hub #637
+
+> Do a full refactoring pass on the orbiflow mini. Find opportunities for code reuse or refactoring the code to be more maintainable. If you find some features which significantly add to complexity or code size without being used much, feel free to drop them. The goal is code simplicity, modularity, and maintainability.
+
+**Class.** All of [`mini/`](mini/README.md), its tests, and what uses its modules (the Blur Lab, the iPad app, two tools). Not a feature, and no line count: how many ideas somebody has to hold who opens a file for the first time.
+
+**How it was looked for.** Nine readers went over the whole viewer, each through one lens (its structure, the meter, cells, the hand, controls, features beside their use, reuse, the picture, the tests), and tried what they proposed in copies. What was built of it was then read by seven others with distrust, who had to make a fault happen before it counted. It is in 36 commits, each with its reason and its proof.
+
+**What went, with its use.** The telemetry of the week, Tue 22 to Tue 29 Dec, had 1,261 episodes in 106 visits.
+
+| Gone | Lines | Its use, and what one notices |
+| --- | ---: | --- |
+| A second set of jets, for nozzles of 0.75 and less | 36 | From the hours of 28 Dec when 0.2 was the usual size. He made 0.8 the usual one on 29 Dec, and had looked at smaller ones for half a minute. The slider stays, but **a small nozzle looks otherwise on surfaces with mirrors**: two fine lines beside a mirror, as in the full app, where there was one on it. It has no step and no second solve now, and the landing plays at once at any size. Should he miss the lines on the mirrors, `09bcb96eb` shows what has to come back: other places for the jets below 0.75, and a flow of their own for them. It is some 40 lines, and no longer a plain revert |
+| The softer picture on a graphics card that cannot keep up | 31 | Never once in 1,261 episodes, and Safari and the iPad app cannot tell that a card is late. On such a card pictures now come late and sharp. He had said yes to it on 25 Dec |
+| Sending a report again that was refused | 62, with the rules that moved | It helped in none of 1,115 reports. One that is refused is lost |
+| The slots for another way to compute a stage (`mini/compute.js`) | 22 | From a “maybe” of 20 Dec. Nobody had filled one |
+| One of the two keys for a handle behind Centre | 15 | o⁻ and o⁺ led to the very same view |
+| Picking the whole symbol by a press in its field | 9 | The caret goes to its end, his word for the full app of 13 Dec |
+
+**What is where now.**
+
+- **Play is a module beside the hand** ([`play.js`](mini/play.js)). The camera knew its path, its pace and its dial, and knows nothing of them now. It carries the course of a view and does not ask what that is.
+- **A scene answers for itself.** What a direction means on a surface, how it repeats and which figure it is stands with the surface, and generators, places and paths each have the one name that the controls show.
+- **Charts stand by geometry** in [`charts/`](mini/charts/), and the head of [`charts.js`](mini/charts.js) lists what a chart can say, by who asks. The same for a scene, a place, a path, a beat and the record of a picture.
+- **The Jets are nine plain modules.** `fluid.js` was one function of 150 lines with eleven variables. The page, the times, what the jets do and the picture of the landing are modules of their own, and it reads as one page.
+- **The hand** has its four numbers ([`grip.js`](mini/input/grip.js)), how it takes the model along ([`drag.js`](mini/input/drag.js)) and how far it turns a round picture each in one place.
+- **A lens, a zoom about a place, the speed of a motion, what a hand holds, the reach of a view, the least of a list, a quantile**: each was worked out in two to five places and is one function.
+- **The tests open the real page.** They had joined the camera, the hand and Play by themselves, so every new cut had to be made twice. And a small reader of GLSL runs the shaders' own functions in Node, so no test holds the wording of a shader any more. A missing semicolon in one passed before.
+
+**Faults that the clearer code let one see.** All but the first two were live.
+
+- Two came with this pass and were mended in it: a leap when another way was chosen after a turn at an end, and Play on another line after a stop.
+- *Play.* Unasked it went up to 45° beside the lattice in a view that somebody had turned (from the same morning). At the end of a funnel it turned back and then went back along the next way too, so that a flick went against the hand. Dots pressed one after the other made it brake in one picture. Its line drifted off at a high pace. Round a cusp it could go to and fro on the spot. A strip that was opened again could go right with Left lit.
+- *Links.* “Full” and M opened other inks once the view had gone over a wall that shifts them. A way that Mini lacks took the colors along. After a hand had turned the view a link kept the old angle.
+- *The count of the skips.* A stall longer than 80 ms was in part counted twice while the program at the screen looked at the picture itself (133 ms: 10 said for 7 lost), and what that program said early was lost with a slow card. A report never knew what was chosen while Play ran.
+- *Controls.* A third of the presses on a size of the palette were refused. A typed name lost the chart. In a window exactly 640 px wide the disc was a dot.
+
+**What stays, and costs.** Each is his to say: the generators on the picture and their light (230 lines, not opened since 24 Dec), the conformal ring (37), the trays of famous shapes (45), the keyboard's way through the cards (48), “Picture only” (24).
+
+**Checked.** The viewer had 9,255 lines in 97 files and has 9,350 in 109. What went took some 150 lines away, and the lists of what an object holds and the mends took more than that. It is not shorter; it is in plainer pieces.
+
+- *Unit tests*, all that know Mini, on a lab machine: 385 (360 before). Each mend has one, and 17 faults planted again, one at a time, were each noticed.
+- *Chrome on that machine's own graphics*: the controls (now fourteen parts that run one by one), the hand on all 15 charts, the prints, the Jets, two of six parts of the time that runs backwards, and three of twelve of the exposure, of which the first fails there on the live page as well (an exposure of 300 pixels keeps 0.9887 of its light where 0.99 is asked).
+- *On Apple's graphics*, on the mini: three parts of the check of the controls in Chrome, and seven links in the Mac's own WebKit, looked at. No error in either.
+- *Beside the live page*: fifteen scripted visits of some 2,300 steps, and only what is listed above differs. 955 surfaces and 5.2 million numbers: the same but for the names of mirrors on `∗2∗3` and its like, and one key of `22f`. The jets at the usual size, and the flow of the landing, are the same to the bit. Some 5,600 links: none is lost, and 833 open that were refused before. Stills at the laptop's, the iPad's and the Pixel's size in eight views: the same but for the clock.
+- *The Jets* at five sizes from 0.1 to 0.8, five surfaces plain and seven with time reversed, before and after, looked at.
+- *The Blur Lab*, which draws with parts of Mini: its unit tests pass, and its errors on that chip are like before. Its picture has two lines beside a mirror too, once somebody builds it again. Its page is not published anew.
+
+By principle: 0, the whole catalog and some 1,200 other symbols for names, places, paths and links; 2, a finger, two, a pen, a mouse, a trackpad, the keyboard; 3 and 4, the Jets of twelve views at five sizes, looked at, and stills at three screens; 5, 5,690 links open as before; 9, the words that changed on the page are names in tooltips; 10, the count beside a simulated screen.
+
+**Known.**
+
+- A link of a view that plays along a named line does not say which copy of the line it is on, so about one in four goes another way when it is opened again.
+- On Riemann's sphere an angle of the dial is that of the plane on the ball, not of the picture, once a hand has turned the ball. In the full app it is that of the picture. Which it should be is his to say.
+- M from the full app does not say the copy of the pattern that the view is on (`copy=`), so after a drag the inks can still differ on that way.
+- The full app says Swirls where Mini says Clocks.
+
+**Not tried**: his devices, Safari itself, the iPad app, which gets all of this when it is installed anew.
+
+**Waiting for his look** · the laptop: [the landing](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/), whose layers key held down has the nozzles; [`∗442` with small ones](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*442&nozzle=0.2), the one picture that looks otherwise; and Play on it, with a dot pressed, then another.

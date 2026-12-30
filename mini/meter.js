@@ -5,18 +5,25 @@ import { account } from './meter/skips.js';
 import { telemetry } from './meter/telemetry.js';
 import { ahead, tolerance } from './timing.js';
 
-export function meter(build, tell) {
-  const { record, close: send, episodes } = telemetry(build);
+export function meter(build, tell, env = globalThis) {
+  const { record, seal, episodes } = telemetry(build, env);
+  const { drawn, handed, missed, rest, clear } = account(ahead, book, tolerance);
+  const watched = witness(missed, env);
+  // A picture that is judged, two or three after it was drawn.
   function book(picture) {
+    picture.watched = watched(picture);
     record(picture);
     tell(picture);
   }
-  const { drawn, handed, missed, rest, clear } = account(ahead, book, tolerance);
-  const { listen, watched } = witness(missed);
   // Judge the pictures that still wait, so that the report has them, and send it.
-  function close(reason) {
+  function leave(reason) {
     rest();
-    send(reason);
+    seal(reason);
   }
-  return { drawn, handed, rest, clear, close, listen, watched, episodes };
+  // Count the skips from zero, in an episode of its own.
+  function recount() {
+    leave('reset');
+    clear();
+  }
+  return { drawn, handed, rest, leave, recount, episodes };
 }

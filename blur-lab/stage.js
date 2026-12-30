@@ -62,7 +62,7 @@ export function stage(canvas, state, { tell, foot, rules }) {
   function open() {
     const next = surface(state.sig);
     // (a frieze is a strip, and leaves most of the plane bare)
-    if (next.kind === 'S' || next.rims) throw Error('The lab takes patterns of the plane and of the hyperbolic plane.');
+    if (next.kind === 'S' || next.figure === 'strip') throw Error('The lab takes patterns of the plane and of the hyperbolic plane.');
     const colors = assign(next, state.tc);
     paint.show(next, colors);
     [scene, tc] = [next, colors];

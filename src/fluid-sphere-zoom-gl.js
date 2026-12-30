@@ -55,17 +55,18 @@ const ANCHOR_RATE = 0.85, PARENT_CRISP = 0.45;
 // (at most 8 packets and 24 copies a chunk of splats)
 const MAX_PKTS = 8, MAX_COPIES = 24;
 
-/** The numbers of a chunk of splats: its copies (pr: their place and the ink's radius; v3: their push, `scale` times) and its packets. */
+/** The numbers of a chunk of splats: its copies (pr: their place and the ink's radius; ir: where their ink is laid, and that radius; v3: their push, `scale` times) and its packets. */
 function createSplatPack() {
-  const pr = new Float32Array(MAX_COPIES * 4), v3 = new Float32Array(MAX_COPIES * 3);
+  const pr = new Float32Array(MAX_COPIES * 4), ir = new Float32Array(MAX_COPIES * 4), v3 = new Float32Array(MAX_COPIES * 3);
   const pack = {
-    pr, v3, scale: 1, color: new Float32Array(MAX_PKTS * 4), range: new Float32Array(MAX_PKTS * 2),
+    pr, ir, v3, scale: 1, color: new Float32Array(MAX_PKTS * 4), range: new Float32Array(MAX_PKTS * 2),
     // (a packet's copies, and one copy into the buffers: runSplatChunks of src/fluid-zoom-core.js)
     copiesOf: (pkt) => pkt.splats || pkt.copies || [],
     packCopy(slot, cp, push, r, dr) {
       const o4 = slot * 4;
       const o3 = slot * 3;
       pr[o4] = cp.p[0]; pr[o4 + 1] = cp.p[1]; pr[o4 + 2] = cp.p[2]; pr[o4 + 3] = dr;
+      ir.set(cp.ink || cp.p, o4); ir[o4 + 3] = dr;
       v3[o3] = push ? cp.v[0] * pack.scale : 0;
       v3[o3 + 1] = push ? cp.v[1] * pack.scale : 0;
       v3[o3 + 2] = push ? cp.v[2] * pack.scale : 0;
@@ -206,7 +207,7 @@ export function createFluidSphereZoomGL(
     oneScaleVelFresh = false;
   }
 
-  /** `way`: for how long the flow has carried the ink since the lay before, where a nozzle is narrower than the page's own, else 0. */
+  /** `way`: for how long the flow has carried the ink since the lay before, where a nozzle is narrower than the full size, else 0. */
   function laySplatInk({ prog, u }, copyCount, pktCount, way) {
     const { dye, vel } = rt.getFbos();
     gl.useProgram(prog);
@@ -215,7 +216,7 @@ export function createFluidSphereZoomGL(
     gl.uniform1f(u.uInkWay, way);
     gl.uniform1i(u.uCopyCount, copyCount);
     gl.uniform1i(u.uPktCount, pktCount);
-    gl.uniform4fv(u.uSplatPR, pack.pr);
+    gl.uniform4fv(u.uSplatPR, pack.ir);
     gl.uniform4fv(u.uPktColor, pack.color);
     gl.uniform2fv(u.uPktRange, pack.range);
     rt.blit(dye.write.fbo, DYE_RES);

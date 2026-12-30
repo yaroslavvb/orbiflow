@@ -51,23 +51,23 @@
       "src/fluid-far-shaders.js": "3e0977df33",
       "src/fluid-gl-far.js": "1c49ffd3a6",
       "src/fluid-gl-step.js": "f8270ac90e",
-      "src/fluid-substeps.js": "ecee8d4ed8",
+      "src/fluid-substeps.js": "5bbf50d2cb",
       "src/fluid-quality.js": "7a9e86e845",
       "src/fluid-cusp-gl.js": "89815ce19a",
       "src/fluid-cusp-shaders.js": "26f7fcbefe",
-      "src/fluid-cusp-splats.js": "cffa425cda",
+      "src/fluid-cusp-splats.js": "3b23aaac10",
       "src/fluid-cusp-step.js": "93721e9a22",
-      "src/fluid-gl-splats.js": "8565558ca2",
+      "src/fluid-gl-splats.js": "369121650f",
       "src/fluid-hold-gl.js": "9cb6da0c24",
       "src/fluid-hold-shaders.js": "8d08f68d36",
       "src/plan-fluid-step.js": "f6df345040",
       "src/fluid-turn-film.js": "c995d78077",
-      "src/fluid-turn-gl.js": "7db37650b2",
+      "src/fluid-turn-gl.js": "713cbf4864",
       "src/fluid-turn-shaders.js": "63fcf06865",
       "src/fluid-feed.js": "c938fb854e",
       "src/fluid-domain-copies.js": "5b084c5036",
-      "src/jet-packets.js": "7e10d3dfaa",
-      "src/jet-look.js": "d0a297907a",
+      "src/jet-packets.js": "13f3932b16",
+      "src/jet-look.js": "69141f5a82",
       "src/tc-turn.js": "8a9841bef6"
     },
     "films": {
@@ -580,6 +580,6 @@
         "change": 0.0177
       }
     },
-    "same": "The release of the night of 28 December changed eight of the solver's files for a softer picture, the geodesic strip, the pace of a ball under a window and the colors that time moves, and none of them for these flows. Four views were solved again on both grids by that page and by main's on one card: 1.8 to 3.9 % from each other, and main's own 1.5 to 7.3 % from the films that are kept (packing alone makes 2)"
+    "same": "Tue 29 Dec 2026: the Jets open with nozzles of 0.8 and not of 1 any more (src/nozzle.js, and by it one number of src/jet-look.js), which is the width of the ink alone, and a jet beside a mirror lays its ink nearer to that (src/jet-packets.js; src/fluid-substeps.js, src/fluid-cusp-splats.js and src/fluid-gl-splats.js hand its place on, and src/fluid-turn-gl.js tells the walk of each film picture's own). The pushes are what they were. Twelve of the views that have a film were solved with the page of before at 1 and with this one at 0.8, in the engine's lab: the flow is the same to the last bit."
   }
 }

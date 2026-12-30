@@ -14,7 +14,7 @@ import { streamInkGap, streamInkLate, streamInkRate } from './stream-ink.js';
 const COLOR = [0.3, 0.85, 0.8];                          // (a packet that names none)
 const radiusOf = (pkt, domain) => pkt.radius || domain.splatRadius || 0.14;
 
-/** What a pass of the ink asks of the fluid where a nozzle is narrower than the page's own (NARROW_INK_GLSL): the flow that carries the ink, on the unit `unit`, and for how long it does from one lay to the next (ctx.inkFor). */
+/** What a pass of the ink asks of the fluid where a nozzle is narrower than the full size (NARROW_INK_GLSL): the flow that carries the ink, on the unit `unit`, and for how long it does from one lay to the next (ctx.inkFor). */
 function tellInkWay(ctx, u, unit, queue) {
   const { gl } = ctx;
   gl.uniform1i(u.uInkFlow, ctx.carrier().attach(unit));
@@ -23,12 +23,15 @@ function tellInkWay(ctx, u, unit, queue) {
 
 // ---- one packet to a pass
 
-/** The copies of a packet on the hyperbolic plane, for the uniforms of its passes. Gives how many. */
-function fillCopies(ctx, copies) {
+/** Whether a packet lays its ink at other places than those it pushes at (jet-packets.js, inkPlaces): a pass of the one is told the ones, and a pass of the other the others. */
+const isInkApart = (pkt) => !!pkt && !!(pkt.inkUv || pkt.copies?.[0]?.ink);
+
+/** The copies of a packet on the hyperbolic plane, for the uniforms of its passes; `forInk`: where its ink is laid. Gives how many. */
+function fillCopies(ctx, copies, forInk = false) {
   const count = Math.min(MAX_SPLAT_COPIES, copies.length), { splatQBuf, splatVBuf } = ctx;
   for (let i = 0; i < count; i++) {
-    const cp = copies[i];
-    splatQBuf[i * 3] = cp.q[0]; splatQBuf[i * 3 + 1] = cp.q[1]; splatQBuf[i * 3 + 2] = cp.q[2];
+    const cp = copies[i], q = (forInk && cp.ink) || cp.q;
+    splatQBuf[i * 3] = q[0]; splatQBuf[i * 3 + 1] = q[1]; splatQBuf[i * 3 + 2] = q[2];
     splatVBuf[i * 2] = cp.v[0]; splatVBuf[i * 2 + 1] = cp.v[1];
   }
   return count;
@@ -65,9 +68,10 @@ export function applySplatPacket(ctx, pkt, dyeOnly = false, velOnly = false) {
     blitSwap(ctx, ctx.velFbo, ctx.SIM_RES);
   }
   if (!velOnly) {
-    const u = begin(dyeP, ctx.dyeFbo.read.attach(0), ctx.DYE_RES, pkt.dyeRadius || radius);
-    if (isE) gl.uniform2f(u.uSplatUV, uv[0], uv[1]);
+    const u = begin(dyeP, ctx.dyeFbo.read.attach(0), ctx.DYE_RES, pkt.dyeRadius || radius), at = pkt.inkUv || uv;
+    if (isE) gl.uniform2f(u.uSplatUV, at[0], at[1]);
     else {
+      if (isInkApart(pkt)) fillCopies(ctx, pkt.copies, true);
       gl.uniform3fv(u.uSplatQ, ctx.splatQBuf);
       gl.uniform1i(u.uSplatCount, count);
     }
@@ -140,12 +144,12 @@ function packBatchJetHeader(buf, jetIdx, color, kind, startIdx, copyCount, radiu
   buf[OFF_RNG + j4 + 3] = dyeRadius;
 }
 
-/** The copy `cp` of a packet on the hyperbolic plane as the block's n-th, pushed by (vx, vy). */
-function packCopyH(buf, n, cp, vx, vy, radius, dyeRadius) {
+/** The copy `cp` of a packet on the hyperbolic plane as the block's n-th, at its place q and pushed by (vx, vy). */
+function packCopyH(buf, n, cp, q, vx, vy, radius, dyeRadius) {
   const o4 = n * 4;
-  buf[o4] = cp.q[0];
-  buf[o4 + 1] = cp.q[1];
-  buf[o4 + 2] = cp.q[2];
+  buf[o4] = q[0];
+  buf[o4 + 1] = q[1];
+  buf[o4 + 2] = q[2];
   buf[o4 + 3] = radius;
   buf[OFF_V + o4] = vx;
   buf[OFF_V + o4 + 1] = vy;
@@ -215,7 +219,7 @@ function batchE(ctx, queue, how) {
     const push = !pkt.inkOnly;
     const radius = radiusOf(pkt, currentDomain);
     const dyeRadius = pkt.dyeRadius || radius;
-    const uv = pkt.uv || [0.5, 0.5];
+    const uv = (dyeOnly && pkt.inkUv) || pkt.uv || [0.5, 0.5];
     const v = pkt.v || [0, 0];
     const startIdx = copyCount;
     for (let k = 0; k < symCount; k++) {
@@ -271,7 +275,7 @@ function batchPushH(ctx, queue, how, cusps) {
           copyCount = 0;
           range.begin(sheet);
         }
-        packCopyH(splatUboBuf, copyCount++, cp, cp.v[0], cp.v[1], radius, dyeRadius);
+        packCopyH(splatUboBuf, copyCount++, cp, cp.q, cp.v[0], cp.v[1], radius, dyeRadius);
       }
     }
     range.end(sheet, copyCount);
@@ -308,7 +312,7 @@ function batchH(ctx, queue, how, cusps) {
       for (let i = 0; i < count; i++) {
         const cp = copies[i];
         if (!isOn(cp, sheet)) continue;
-        packCopyH(splatUboBuf, copyCount++, cp, pushes ? cp.v[0] : 0, pushes ? cp.v[1] : 0, radius, dyeRadius);
+        packCopyH(splatUboBuf, copyCount++, cp, (dyeOnly && cp.ink) || cp.q, pushes ? cp.v[0] : 0, pushes ? cp.v[1] : 0, radius, dyeRadius);
       }
       if (copyCount === startIdx) continue;
       packBatchJetHeader(splatUboBuf, jetCount, pkt.color || COLOR, inkKind(pkt), startIdx, copyCount, radius, dyeRadius);
@@ -330,7 +334,7 @@ export function applySplatBatch(ctx, queue, fuseSync, dyeOnly = false, velOnly =
   // (the ink before the push, though neither reads the other: in the second step of a frame its picture is the one that the step before
   // has just written, and is laid on in that same pass; after the push a card that draws by tiles would store it and load it again)
   if (inkP) layInk(ctx, inkP, queue, cusps);
-  if (isE) batchE(ctx, queue, how);
-  else if (inkP) batchPushH(ctx, queue, how, cusps);
-  else batchH(ctx, queue, how, cusps);
+  const lay = (way) => { if (isE) batchE(ctx, queue, way); else if (inkP) batchPushH(ctx, queue, way, cusps); else batchH(ctx, queue, way, cusps); };
+  // (a block has one place for a copy: the ink that is laid elsewhere than the push has blocks of its own)
+  if (!inkP && !dyeOnly && !velOnly && queue.some(isInkApart)) { lay({ ...how, dyeOnly: true }); lay({ ...how, velOnly: true }); } else lay(how);
 }

@@ -2,7 +2,7 @@
 // the gluing graph, out to a sheet by a new way and back by the one on which it was reached
 // first. The two sheets of a piece are two vertices of that graph, even for one pair of pants.
 // A final reflection accounts for a doubled boundary.
-import { apply, flip, minus, sum, times } from '../../math.js';
+import { apply, flip, leastBy, minus, sum, times } from '../../math.js';
 import { tooLarge } from '../signature.js';
 import { innermost } from './pieces.js';
 import { H, inverse, product, regular } from './plane.js';
@@ -108,10 +108,10 @@ function refine(current, candidates) {
 // the fold of the camera has lost its digits.
 export function descend(matrix, faces) {
   for (let steps = 0; steps < 256; steps++) {
-    const heights = faces.map((m) => m[8] * matrix[8] - m[2] * matrix[2] - m[5] * matrix[5]);
-    const lowest = Math.min(...heights);
-    if (lowest >= matrix[8] * (1 - 1e-8)) return regular(matrix);
-    matrix = product(inverse(faces[heights.indexOf(lowest)]), matrix);
+    const height = (m) => m[8] * matrix[8] - m[2] * matrix[2] - m[5] * matrix[5];
+    const face = leastBy(faces, height);
+    if (height(face) >= matrix[8] * (1 - 1e-8)) return regular(matrix);
+    matrix = product(inverse(face), matrix);
   }
   throw Error('This is too far out for Orbiflow Mini.');
 }

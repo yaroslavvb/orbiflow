@@ -3,18 +3,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { catalog } from '../catalog.js';
 import { charts } from '../charts.js';
-import { compute } from '../compute.js';
 import { I3, minus, mul, placeOf, spaces, times, total } from '../math.js';
 import { prints } from '../prints.js';
 import { renderer } from '../render.js';
-import { lay, layout } from '../render/swatch.js';
+import { latticeOf, lay, layout } from '../render/swatch.js';
 import { update } from '../viewer/state.js';
 import { close, load, sampleFor, stand } from './kit.js';
 import { picture, screen } from './webgl.js';
 
 test('every shader has a value for each uniform that it reads, and none that is too long', () => {
   const { canvas } = screen();
-  const display = renderer(canvas, compute(), () => {});
+  const display = renderer(canvas, () => {});
   function show(hash, ...ways) {
     const state = load(hash);
     display.configure(state);
@@ -32,7 +31,7 @@ test('every shader has a value for each uniform that it reads, and none that is 
 
 test('most surfaces find all programs of the jets built already', () => {
   const { canvas, live } = screen();
-  const display = renderer(canvas, compute(), () => {});
+  const display = renderer(canvas, () => {});
   const built = catalog.map((sig) => {
     const { Program: known = 0 } = live();
     display.configure(load(`#k=${sig}&print=jets`));
@@ -44,16 +43,15 @@ test('most surfaces find all programs of the jets built already', () => {
 
 test('no point lies beyond a wall to spare', () => {
   for (const sig of catalog) {
-    const { glsl, sides, walls } = load('#k=' + sig).scene;
-    assert.equal(sides.length, Number(glsl.match(/WALLS = (\d+)/)[1]), sig);
-    assert.deepEqual(sides.slice(0, walls.length), walls);
-    for (const { normal } of sides.slice(walls.length)) assert.deepEqual(normal, [0, 0, 0]);
+    const { glsl, normals, walls } = load('#k=' + sig).scene;
+    assert.equal(normals.length, Number(glsl.match(/WALLS = (\d+)/)[1]), sig);
+    for (const [i, normal] of normals.entries()) assert.deepEqual(normal, walls[i]?.normal ?? [0, 0, 0]);
   }
 });
 
 test('the passes of an exposure follow the first one, down to two pixels of the screen', () => {
   const { canvas, drawn } = screen();
-  const display = renderer(canvas, compute(), () => {});
+  const display = renderer(canvas, () => {});
   const state = load('#k=*642&print=clocks');
   display.configure(state);
   const moving = picture(state);
@@ -72,15 +70,14 @@ test('the passes of an exposure follow the first one, down to two pixels of the 
 
 test('where copies get as small as you like a picture has a swatch, which keeps the mean of all', () => {
   const { canvas, drawn } = screen();
-  const display = renderer(canvas, compute(), () => {});
+  const display = renderer(canvas, () => {});
   for (const chart of charts) {
     const state = load(`#k=${sampleFor(chart)}&chart=${chart.id}&print=clocks`);
     display.configure(state);
     display.draw(picture(state));
     const before = drawn();
     display.draw({ ...picture(state), smear: () => [] });
-    assert.equal(drawn() - before, state.chart.swatch ? 2 : 1, chart.id);
-    assert.equal(!!state.chart.swatch, chart.kind === 'E' && chart.id !== 'plane', chart.id);
+    assert.equal(drawn() - before, state.chart.far ? 2 : 1, chart.id);
   }
   for (const [repeat, inradius] of [
     [[4, 4], 0.586],
@@ -105,9 +102,8 @@ test('a swatch lies still on the pattern while the view goes home over walls', (
     ['3*3', 'c2.1.0_t2.1.0'],
     ['o', 'c5.3.1_t3.0.1'],
   ]) {
-    const state = load(`#k=${sig}&tc=${tc}&chart=proj&play=1`);
-    const { eye, step } = stand(state);
-    const { repeat } = state.chart.swatch;
+    const { state, eye, step } = stand(`#k=${sig}&tc=${tc}&chart=proj&play=1`);
+    const { repeat } = latticeOf(state.scene, state.tc);
     let [ground, last, crossed] = [I3, null, 0];
     for (let i = 0; i < 400; i++) {
       eye.transform((t) => E.slide(0.05 * t, i / 60), 'drag');
@@ -134,7 +130,7 @@ test('a swatch lies still on the pattern while the view goes home over walls', (
 
 test('a picture that is on the screen already is not drawn again', () => {
   const { canvas, drawn } = screen();
-  const display = renderer(canvas, compute(), () => {});
+  const display = renderer(canvas, () => {});
   function count(state, change = {}) {
     display.configure(state);
     const shot = { ...picture(state, false), delta: 0, active: false, ...change };
@@ -163,40 +159,15 @@ test('a picture that is on the screen already is not drawn again', () => {
   assert.deepEqual(count(quotient, { now: 6000 }), [1, 0, 0]);
   assert.deepEqual(count(update(quotient, { chart: 'log' })), [4, 0, 0]);
   // A paused launch of the jets takes all of its steps in one picture, and then nothing is new.
-  const [launch, ...rest] = count(load('#k=*642&tc=&print=jets'), { view: { paused: true } });
+  const [launch, ...rest] = count(load('#k=*642&tc=&print=jets'), { paused: true });
   assert.ok(launch > 100);
   assert.deepEqual(rest, [0, 0]);
-});
-
-test('a card that is too slow gets fewer pixels until there is another view', () => {
-  const { canvas } = screen();
-  const display = renderer(canvas, compute(), () => {});
-  let state = load('#k=*642&print=clocks');
-  let now = 0;
-  // How wide the canvas is after so many late pictures, with a card that is through with each or not.
-  function widthAfter(count, through) {
-    while (count--) {
-      const shot = { ...picture(state), size: [300, 200], now: (now += 1000 / 60) };
-      if (through) display.poll();
-      display.draw(shot);
-      shot.lost = 1;
-    }
-    return canvas.width;
-  }
-  display.configure(state);
-  assert.equal(widthAfter(200, true), 600);
-  assert.deepEqual(
-    [200, 200, 200].map((n) => widthAfter(n)),
-    [420, 300, 300],
-  );
-  display.configure((state = update(state, { chart: 'log' })));
-  assert.equal(widthAfter(200), 420);
 });
 
 test('a chart keeps the fluid, another assignment starts it again, and a bad shader changes nothing', () => {
   const { canvas, made, live } = screen();
   let changed;
-  const display = renderer(canvas, compute(), () => (changed = true));
+  const display = renderer(canvas, () => (changed = true));
   // A program stays for the next view that has the same. All else goes with its view.
   const held = () => {
     const { Program, Shader, ...rest } = live();
@@ -229,7 +200,7 @@ test('a chart keeps the fluid, another assignment starts it again, and a bad sha
   const clocks = update(chart, { print: 'clocks' });
   configure(clocks);
   const kept = held();
-  const print = { ...jets.print, id: 'none', glsl: 'broken' };
+  const print = { ...jets.print, id: 'none', glsl: 'vec3 paint(Sample s) { return broken; }' };
   assert.throws(() => display.configure({ ...clocks, print }), /broken/);
   assert.deepEqual(held(), kept);
   assert.deepEqual(configure(clocks), [false, 0, 0]);

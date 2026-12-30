@@ -131,4 +131,4 @@ From the repository root, run the focused tests.
 node --test test/mini-classic.test.js
 ```
 
-They check the geometry, timing, reflections, pinch anchors, shutter and order of GPU operations. The solver tests use a stand-in for WebGL. With Chrome for Testing and Playwright available, `node test/mini-shutter.browser.mjs --probe` compares three pan speeds against 64 sharp views of the same frozen dye and checks that the picture settles after 60 ms.
+They check the geometry, timing, reflections, pinch anchors, shutter and order of GPU operations. The solver tests use a stand-in for WebGL. With Chrome for Testing and Playwright available, `node test/mini-classic.browser.mjs --probe` compares three pan speeds against 64 sharp views of the same frozen dye and checks that the picture settles after 60 ms.

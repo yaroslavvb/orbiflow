@@ -39,7 +39,7 @@ class El extends EventTarget {
 function rowOn(print = { kind: 'jets', surfacePrint: '' }, make = createNozzleRow) {
   const at = (id, more) => [id, new El(id, more)];
   const els = Object.fromEntries([
-    at('print-nozzle'), at('nozzle-out'), at('nozzle-range', { min: '0.1', max: '1', step: '0.05', kept: '1' }),
+    at('print-nozzle'), at('nozzle-out'), at('nozzle-range', { min: '0.1', max: '1', step: '0.05', kept: String(JETS_NOZZLE) }),
     at('print-visc'), at('visc-out'), at('visc-range', { min: '0', max: '1', step: '0.05', kept: '0.75' }),
   ]);
   const page = { print, view: { m: { kind: 'H' } } }, told = [], sizes = [], fluid = { size: JETS_NOZZLE, getNozzle: () => fluid.size, setNozzle: (v) => { sizes.push(v); return (fluid.size = nozzleOf(v)); }, getViscosity: () => 0.75 };
@@ -62,7 +62,8 @@ test('the row stands in the list as its neighbours do: a drawing with its name f
   assert.match(row, new RegExp(`<output class="print-visc-out" id="nozzle-out" for="nozzle-range">${JETS_NOZZLE.toFixed(2)}</output>`));
   // (first among what the Jets have to set, for he wants to try it)
   assert.match(template, /<div class="print-rows" id="print-rows" hidden>\s*<div class="print-visc" id="print-nozzle"/);
-  assert.ok(SIZES.includes(1) && SIZES.includes(0.2), 'the large soft ball, and the very small nozzle of Orbiflow Mini');
+  assert.ok(SIZES.includes(1) && SIZES.includes(0.2), 'the large soft ball, and the very small nozzle');
+  assert.equal(JETS_NOZZLE, 0.8, 'his word of Tue 29 Dec 2026');
   assert.equal(SIZES.length, 19);
 });
 
@@ -82,10 +83,10 @@ test('it is there where the Jets are what the pane draws, as their viscosity is,
 test('under a hand the fluid has each step as it comes, the row says it with two decimals, and the rest of the list makes way for the picture; the address is written once the hand lets go', () => {
   const r = rowOn();
   r.row.sync();
-  assert.deepEqual([r.range.value, r.out()], ['1', '1.00']);
+  assert.deepEqual([r.range.value, r.out()], ['0.8', '0.80']);
   r.fire('pointerdown');
   assert.deepEqual(r.told, [['the rest makes way', true, 'print-nozzle']], 'before the slider has moved');
-  for (const v of [0.8, 0.45, 0.2]) { r.to(v); assert.deepEqual([r.fluid.size, r.range.value, r.out()], [v, String(v), v.toFixed(2)]); }
+  for (const v of [1, 0.45, 0.2]) { r.to(v); assert.deepEqual([r.fluid.size, r.range.value, r.out()], [v, String(v), v.toFixed(2)]); }
   assert.deepEqual([r.heard('touch').length, r.heard('address').length], [3, 0]);
   r.fire('change');
   assert.equal(r.told.at(-1), 'address');
@@ -97,7 +98,7 @@ test('the log hears of a slide once, as the hand lets go, with the size before i
   for (let i = 0; i < 100; i++) r.to(1 - 0.008 * i);
   assert.deepEqual(log(), [], 'none for a hundred inputs');
   r.fire('change');
-  assert.deepEqual(log(), [[1, 0.2]]);
+  assert.deepEqual(log(), [[0.8, 0.2]]);
   r.to(0.6); r.to(0.2); r.fire('change'); r.fire('pointerdown'); r.fire('change');
   assert.equal(log().length, 1);
   // (a key moves it by a step and lets go at once)
@@ -111,25 +112,25 @@ test('two fingers on a trackpad slide it, from anywhere over the row, and that i
   const r = rowOn();
   r.row.sync();
   const wheel = (deltaX) => r.els['print-nozzle'].dispatchEvent(Object.assign(new Event('wheel', { cancelable: true }), { deltaX, deltaY: 0, deltaMode: 0, ctrlKey: false }));
-  // (180 px are the way from one end to the other: 160 of them leave a ninth of it)
-  for (let i = 0; i < 40; i++) wheel(4);
+  // (180 px are the way from one end to the other: 120 of them are two thirds of it)
+  for (let i = 0; i < 30; i++) wheel(4);
   assert.deepEqual([r.fluid.size, r.out()], [0.2, '0.20']);
   assert.deepEqual(r.heard('the rest makes way')[0], ['the rest makes way', true, 'print-nozzle']);
   assert.deepEqual([r.heard('nozzle'), r.heard('address')], [[], []]);
   clock.tick(260);
-  assert.deepEqual([r.heard('nozzle'), r.heard('address')], [[['nozzle', 1, 0.2]], ['address']]);
+  assert.deepEqual([r.heard('nozzle'), r.heard('address')], [[['nozzle', 0.8, 0.2]], ['address']]);
 });
 
 test('set by the page\'s own object it is what the row shows and the address says, held to the slider\'s steps; and no size at all is the one that the page opens with', () => {
   const r = rowOn();
-  for (const [v, size] of [[0.2, 0.2], ['0.35', 0.35], [0.23, 0.25], [7, 1], [0, 0.1], [0.5, 0.5], [null, 1], [0.5, 0.5], ['none', 1]]) {
+  for (const [v, size] of [[0.2, 0.2], ['0.35', 0.35], [0.23, 0.25], [7, 1], [0, 0.1], [0.5, 0.5], [null, 0.8], [0.5, 0.5], ['none', 0.8]]) {
     r.told.length = 0;
     assert.equal(r.row.setNozzle(v), size, String(v));
     assert.deepEqual([r.range.value, r.out(), r.told], [String(size), size.toFixed(2), ['touch']], String(v));
   }
   // (a page with no fluid yet shows the size that it opens with)
   const none = rowOn(); none.fluid.getNozzle = undefined; none.row.sync();
-  assert.equal(none.out(), '1.00');
+  assert.equal(none.out(), '0.80');
 });
 
 test('an address says the size where it is another than the page opens with, under the Jets alone, and has it back at every step of the slider; what is no number says nothing', () => {

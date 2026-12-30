@@ -2,16 +2,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { catalog } from '../catalog.js';
-import { charts, chartGLSL } from '../charts.js';
+import { charts, chartGLSL, lean } from '../charts.js';
 import { fold } from '../fold.js';
-import { TAU, apply, mul, range, spaces, times } from '../math.js';
+import { I3, TAU, apply, mul, range, spaces, times } from '../math.js';
+import { latticeOf } from '../render/swatch.js';
 import { assign } from '../time-color.js';
-import { close, dice, load, shaped } from './kit.js';
+import { functionsOf } from './glsl.js';
+import { close, dice, load, sampleFor, shaped } from './kit.js';
 
-test('a chart is invertible on its visible interior and defines both shader functions', () => {
+test('a chart is invertible on its visible interior, and its maps in a shader are the same', () => {
   assert.equal(new Set(charts.map((c) => c.id + (c.kind === 'rosette'))).size, charts.length);
   for (const chart of shaped) {
-    assert.doesNotMatch(chartGLSL(chart), /undefined/);
+    const { scene, tc } = load('#k=' + sampleFor(chart));
+    const ball = chart.ball ? lean : I3;
+    const given = { ...scene.uniforms(tc), ...chart.uniforms, ball };
+    const shader = functionsOf(scene.glsl + chartGLSL(chart), given);
     const places = [
       [0, 0],
       [0.23, -0.34],
@@ -20,8 +25,19 @@ test('a chart is invertible on its visible interior and defines both shader func
     const inside = places.filter((z) => chart.edge(z) > 0);
     assert.ok(inside.length > (chart.id === 'ring' ? 1 : 2), chart.id);
     for (const z of inside) {
-      const p = chart.toModel(z);
-      close(chart.toModel(chart.fromModel(p)), p, chart.id + ' ' + z, 1e-5);
+      const p = chart.toModel(z, ball);
+      close(chart.toModel(chart.fromModel(p, ball), ball), p, chart.id + ' ' + z, 1e-5);
+      close(
+        shader.toModel(
+          z,
+          [0, 1, 2].map((i) => [ball[i], ball[3 + i], ball[6 + i]]),
+        ),
+        p,
+        chart.id,
+        1e-6,
+      );
+      close(shader.fromModel(p, z, p), z, chart.id, 1e-5);
+      close(shader.chartEdge(z), chart.edge(z), chart.id);
     }
   }
 });
@@ -66,7 +82,7 @@ test('the swatch of a plane has one whole repeat of the pattern, with its inks a
   }
   let told = 0;
   for (const sig of catalog.filter((sig) => load('#k=' + sig).chart.kind === 'E')) {
-    const { scene, chart } = load(`#k=${sig}&chart=proj`);
+    const { scene } = load(`#k=${sig}`);
     const { length } = scene.generators;
     const all = [{}];
     for (let i = 0; i < 300 && all.length < 8; i++) {
@@ -81,9 +97,8 @@ test('the swatch of a plane has one whole repeat of the pattern, with its inks a
       const tc = assign(scene, input);
       // One fold ends after a hundred walls, and seven inks and eleven ticks need more.
       const home = (pose) => range(5).reduce((p) => fold(scene, tc, p), pose);
-      const { uniforms, swatch } = charts.find((c) => c.id === 'riemann').on(scene, tc);
-      const { repeat } = swatch;
-      told += repeat.some((d, i) => d > chart.swatch.repeat[i]);
+      const { repeat, steps, drift } = latticeOf(scene, tc);
+      told += repeat.some((d, i) => d > scene.repeat[i]);
       repeat.forEach((d, i) => {
         // The same place of the cell, in the same copy but for whole turns.
         const place = { matrix: E.lift([0.3, 1.1, 1]), copy: [0.1, 0.2, 1, 1] };
@@ -93,7 +108,6 @@ test('the swatch of a plane has one whole repeat of the pattern, with its inks a
         alike(b.copy, a.copy, `${sig} ${tc.token}`);
       });
       // A point that is far away goes home by whole steps, which only add to the shift and the delay.
-      const { steps, drift } = uniforms;
       const [i, j] = some(2, 30).map((n) => n - 15);
       const place = E.lift([0.3, 1.1, 1]);
       const away = mul(E.lift([i * steps[0], j * steps[1], 1]), place);

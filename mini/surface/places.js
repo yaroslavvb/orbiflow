@@ -1,11 +1,16 @@
-// The points and cuts of a surface that the camera can go to.
+// The points and cuts of a surface that the camera can go to. A place has
+//   id, kind, order   its number, and what it is, such as a cone of order three. Only a cone and a corner have an order
+//   label, color      for the controls
+//   frame, point      where a view of it stands, and the point itself, in the cell
+//   copies            () => that point and its images round about, the nearest to the cell first
+//   generator         the number of the one that keeps it, or -1
 import { copiesOf, homeOf } from '../fold.js';
 import { I3, ORIGIN, TIP, apply, flip, mul, placeOf } from '../math.js';
 import { keeps } from '../motions.js';
-import { numbered } from '../names.js';
+import { numbered, placeName } from '../names.js';
 import { COLORS } from '../palette.js';
 
-const signs = { corner: '∗', mirror: '∗', cross: '×', port: 'o⁻', round: 'o⁺', funnel: 'f' };
+const signs = { corner: '∗', mirror: '∗', cross: '×', port: 'o', free: 'o', funnel: 'f' };
 // A cone has a letter of its own, and like a corner an order.
 const labelOf = ({ kind, number, order = '' }) =>
   (signs[kind] ?? 'PQRSTUVWXYZ'[number % 11]) + (order === Infinity ? '∞' : order);
@@ -13,14 +18,9 @@ const subscript = (n) => String(n).replace(/\d/g, (digit) => '₀₁₂₃₄₅
 
 export function placesOf(scene) {
   const { G, sig, center, generators, reach, inradius } = scene;
-  // The two ports of a torus are the same marked point seen from
-  // opposite sides. The fluid still has only one source there.
-  const features =
-    sig === 'o'
-      ? ['port', 'round'].map((kind, number) => ({ ...scene.features[0], kind, number }))
-      : scene.features;
-  const places = features
-    .filter((f) => !['free', 'end'].includes(f.kind))
+  // A handle is one place, though it has a jet on each side. A torus is bare, and keeps its point.
+  const places = scene.features
+    .filter((f) => !['round', 'free', 'end'].includes(f.kind) || sig === 'o')
     .map((f, id) => {
       const { kind, order, number, home } = f;
       // The ideal point of a cusp can lie outside the cell while its frame stands inside. To fold the
@@ -42,8 +42,6 @@ export function placesOf(scene) {
       const color = COLORS[number % COLORS.length];
       return { id, kind, order, label: labelOf(f), color, frame, point, copies, generator };
     });
-  return numbered(places, 'label', (place, i) => ({
-    ...place,
-    label: place.label.replace(/[⁺⁻]?$/, subscript(i + 1) + '$&'),
-  }));
+  const told = numbered(places, 'label', (p, i) => ({ ...p, label: p.label + subscript(i + 1) }));
+  return told.map((place) => ({ ...place, name: placeName(place) }));
 }

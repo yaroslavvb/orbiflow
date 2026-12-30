@@ -23,7 +23,7 @@ import { hasPants, pantsCutNames } from './pants-cuts.js';
 const showsJets = (page) => page.print.kind === 'jets' && page.print.surfacePrint !== 'plane' && page.view.m?.kind !== 'B';
 
 /**
- * How large the Jets' nozzles are (nozzle.js), from a very small one to the large soft ball that they open with. The
+ * How large the Jets' nozzles are (nozzle.js), from a very small one to a large soft ball. The
  * row stands first, for he wants to try it (his ask of Mon 28 Dec 2026: "I want to experiment with it"). The size is
  * the fluid's to keep, and the row shows it.
  */

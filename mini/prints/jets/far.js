@@ -34,9 +34,8 @@ export const farGLSL = `
       float ring = float(i/${spokes})+.5, r = ring/${rings}., angle = TAU/${spokes}.*(float(i%${spokes})+.5*ring);
       vec2 w = reach*r*vec2(cos(angle),sin(angle));
       float c = 1./(1.+curvature*dot(w,w));
-      vec4 way = here, frame = after(center,1.,vec4(1.,0.,w)*sqrt(c));
-      vec2 hit = toPage(project(fold(frame,way)));
-      vec4 copy = act(vec4(0.,clockAt(p),1.),way);
+      vec4 frame = after(center,1.,vec4(1.,0.,w)*sqrt(c)), copy = vec4(0.,clockAt(p),1.);
+      vec2 hit = toPage(project(fold(frame,copy)));
       sum += (log(r)+.5-.5*r*r)*r*c*c*read(surplus,address(hit,copy.yz,0)).x;
     }
     return vec4(4.*reach*reach/${rings * spokes}.*sum);

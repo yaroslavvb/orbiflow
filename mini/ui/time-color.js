@@ -3,7 +3,7 @@
 // follow. An edit with no solution changes nothing.
 import './time-color.css';
 import { gcd, range } from '../math.js';
-import { motionTitle, namesOf } from '../names.js';
+import { motionTitle } from '../names.js';
 import { palette } from '../palette.js';
 import { editors, openSizes } from '../time-color.js';
 import { el, lit, oneOf } from './elements.js';
@@ -84,7 +84,6 @@ function direction({ a, editor }, name, i) {
 
 export function timeColorSheet({ state, change, preview, follow }, close) {
   const { scene } = state;
-  const names = namesOf(scene);
   // A half starts in the first size that shows something.
   const open = openSizes(scene);
   const first = { color: open[0] <= 8 ? open[0] : 2, time: open[0] };
@@ -125,8 +124,7 @@ export function timeColorSheet({ state, change, preview, follow }, close) {
   // A generator lights up its wall and leads to its axis. Then come its
   // reversal and its entry. One that keeps no place is called by what it is, so
   // it has its icon alone, and its number after the word.
-  function generator(draft, { what }, i) {
-    const name = names[i];
+  function generator(draft, { what, name }, i) {
     const own = name.icon.colors.length > 0;
     const kind = motionTitle(what) + (name.number ?? '');
     const title = own ? name.label + ': ' + kind : kind;

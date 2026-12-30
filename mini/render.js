@@ -1,14 +1,14 @@
 // One record becomes one picture on the canvas. Run the simulation, draw the instant in the
 // middle of the exposure, and spread its light over the way of the view.
-import { chartGLSL } from './charts.js';
+import { chartGLSL, plane } from './charts.js';
 import { pictureHz } from './clock.js';
+import { lensGLSL } from './lens.js';
 import { I3, apply, compose, mul, placeOf, transpose } from './math.js';
-import { finenessAfter } from './render/fineness.js';
 import { gpu } from './render/gpu.js';
 import marks from './render/marks.js';
-import smearGLSL from './render/smear.js';
+import smearGLSL, { seenElsewhere } from './render/smear.js';
 import { stopwatch } from './render/stopwatch.js';
-import { farGLSL, lay, layout, swatchGLSL } from './render/swatch.js';
+import { homeGLSL, latticeOf, lay, layout, swatchGLSL } from './render/swatch.js';
 
 // From 3000 pixels a second on, on a dense screen, the passes before the last one draw half as
 // many pixels, or a flick would take longer than there is time. The blur is then far longer than
@@ -20,13 +20,9 @@ const coarse = 0.7;
 // With three a fine comb shows at the rim of a still, but the app needs a pass less now and then.
 const close = pictureHz > 60 ? 3 : 2;
 
-// Both passes look through a lens, with a center and a radius in CSS pixels, and
-// find the place in the chart that a pixel shows.
-const lensGLSL = `
-  uniform vec2 size;
-  uniform vec3 lens;
-  uniform int more; // another pass follows, and takes light
-  vec2 through() { return (vec2(uv.x,1.-uv.y)*size-lens.xy)*vec2(1.,-1.)/lens.z; }`;
+// Both kinds of pass look through a lens.
+const lookGLSL = `${lensGLSL}
+  uniform int more; // another pass follows, and takes light`;
 
 // What a print or a mark may know about one point of the picture. A print gets the point
 // in the cell, never its place on the screen.
@@ -35,7 +31,7 @@ const sampleGLSL = `
   uniform float open; // how far a clock goes in the exposure, in periods
   struct Sample {
     vec3 p;            // the point, folded into the cell
-    vec2 xy, uv;       // p in the tangent plane at the center, p on the page of a texture
+    vec2 xy;           // p in the tangent plane at the center
     vec2 clock;        // the delay of this copy in periods, and the direction of its time
     float phase;       // its own clock, modulo one
     float shift, hand; // of its inks in turns, and the side it shows
@@ -57,7 +53,7 @@ const pictureGLSL = ({ far, swatch }) => `
   uniform vec4 camera, tile;
   uniform float time;
   uniform float fine; // the size of this pass beside that of the canvas
-  ${far ? farGLSL : ''} ${swatch ? swatchGLSL : ''}
+  ${far ? homeGLSL : ''} ${swatch ? swatchGLSL : ''}
   void main() {
     vec2 z = through();
     vec3 q = toModel(z,ball);
@@ -74,7 +70,6 @@ const pictureGLSL = ({ far, swatch }) => `
     s.view = there*matrixOf(undo(stand(q)),1.);
     s.pixel = sqrt(max(1e-12,.5*(dot(right,right)+dot(up,up))))/inradius;
     s.xy = tangent(local*s.p);
-    s.uv = toPage(project(s.p));
     s.shift = copy.x; s.clock = copy.yz; s.hand = copy.w;
     s.phase = fract(s.clock.x + s.clock.y*time/PERIOD);
     vec3 color = mark(s,${swatch ? 'paintSmall(s,q)' : 'paint(s)'});
@@ -84,18 +79,18 @@ const pictureGLSL = ({ far, swatch }) => `
 
 // The walls and the camera as seen from halfway between the middle of the cell and the
 // eye, worked out in doubles. Far out in a long cell the numbers stay small at both ends.
-function halfway({ G, sides, center }, matrix) {
+function halfway({ G, walls, normals, center }, matrix) {
   const base = G.lift(G.mix(center, placeOf(matrix), 0.5));
   const back = G.inverse(base);
   return {
     base,
     camera: G.spinor(mul(back, matrix)),
-    walls: sides.flatMap((w) => apply(transpose(base), w.normal)),
-    inward: sides.flatMap((w) => G.spinor(compose(back, w.inward, base))),
+    walls: normals.flatMap((n) => apply(transpose(base), n)),
+    inward: walls.flatMap((w) => G.spinor(compose(back, w.inward, base))),
   };
 }
 
-export function renderer(canvas, run, rebuilt) {
+export function renderer(canvas, rebuilt) {
   const programs = {}; // all that the page has had built, by their text
   const { gl, offscreen, field, mipmap } = gpu(canvas); // of the sheets that serve every view
   const watch = stopwatch(gl);
@@ -109,23 +104,25 @@ export function renderer(canvas, run, rebuilt) {
     // A chart is told by its id, for every state has a chart object of its own.
     if (!restart && chart.id === current.chart) return;
     const owner = gpu(canvas, programs);
-    const looking = (chart) => scene.glsl + chartGLSL(chart) + lensGLSL;
-    const values = { ...scene.uniforms(tc), ...print.uniforms?.(scene, tc), ...marks.uniforms(scene) };
+    const looking = (chart) => scene.glsl + chartGLSL(chart) + lookGLSL;
+    const lattice = chart.far && latticeOf(scene, tc);
+    const known = { ...scene.uniforms(tc), ...chart.uniforms, ...lattice };
+    const values = { ...known, ...print.uniforms?.(scene, tc), ...marks.uniforms(scene) };
     const painting = sampleGLSL + print.glsl + marks.glsl(scene);
-    const pass = (chart) => owner.pass(looking(chart) + painting + pictureGLSL(chart), values);
+    const pass = (chart, swatch) =>
+      owner.pass(looking(chart) + painting + pictureGLSL({ far: lattice, swatch }), values);
     try {
       const next = {
         scene,
         print,
         tc,
         chart: chart.id,
-        pass: pass(chart),
-        swatch: chart.swatch && { ...chart.swatch, pass: pass(chart.swatch.chart) },
-        smear: owner.pass(looking(chart) + smearGLSL),
-        simulation: restart ? print.create?.(owner, scene, run, tc) : current.simulation,
+        pass: pass(chart, lattice),
+        swatch: lattice && { repeat: lattice.repeat, pass: pass(plane) },
+        smear: owner.pass(looking(chart) + smearGLSL, known),
+        simulation: restart ? print.create?.(owner, scene, tc) : current.simulation,
         memory: restart ? owner : current.memory, // which has the fields of the simulation
-        before: [], // the last pictures of this view, of which more is known later
-        fineness: 1, // that it has come to
+        work: null, // of the card, for the picture on the screen
         ground: I3, // where the swatch lies
       };
       // A shader that fails leaves the last view alone.
@@ -144,28 +141,24 @@ export function renderer(canvas, run, rebuilt) {
   function draw(picture) {
     let drawn;
     const work = watch.time(() => (drawn = paint(picture)));
-    picture.work = drawn ? work : current.before.at(-1).work;
-    if (drawn) current.before = [...current.before, picture].slice(-3 * pictureHz);
+    if (drawn) current.work = work;
+    picture.work = current.work;
   }
   function paint(picture) {
     const { pose, size, time, smear } = picture;
     const { matrix, copy: tile, ball, center, radius } = pose;
     const lens = [...center, radius];
     const { scene, simulation } = current;
-    const fineness = finenessAfter(current.before);
-    // Go there by a little at every picture, for the eye sees a leap.
-    current.fineness = Math.max(fineness, current.fineness - 0.02);
-    const ratio = run('display', { size, ratio: devicePixelRatio }, (w) => Math.min(w.ratio, 2.5));
-    const dpr = current.fineness * ratio;
+    const dpr = Math.min(devicePixelRatio, 2.5);
     // Not to and fro at every other picture of a hand that goes at about that speed.
-    small = ratio > 1 && picture.step > (small ? 0.7 : 1) * swift;
+    small = dpr > 1 && picture.step > (small ? 0.7 : 1) * swift;
     const fine = small ? coarse : 1;
     const scale = dpr * picture.scale;
-    const { grid, solved, anew, wet, ...uniforms } = simulation?.({ ...picture, scale }) ?? {};
+    const { uniforms, grid, solved, anew } = simulation?.({ ...picture, scale }) ?? {};
     const [width, height] = size.map((n) => Math.round(n * dpr));
     if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
     const { drawingBufferWidth: renderW, drawingBufferHeight: renderH } = gl;
-    Object.assign(picture, { solved, wet, fineness, gpu: { ...grid, renderW, renderH } });
+    Object.assign(picture, { solved, gpu: { ...grid, renderW, renderH } });
     // At rest the picture that is on the screen stays there, and the card can rest too. But draw
     // it once a second, for a browser may lose it while the page is out of sight.
     const second = Math.floor(picture.now / 1000);
@@ -173,7 +166,7 @@ export function renderer(canvas, run, rebuilt) {
     if (still && still === current.still && !anew) return false;
     current.still = still;
     // More passes spread the light over the way, from short steps to long ones. The last fills the canvas.
-    const passes = smear(close / dpr);
+    const passes = smear(close / dpr).map((pass) => seenElsewhere(scene.G, pose, pass));
     const sheets = passes.map((_, i) => offscreen(fine)[i % 2]); // what each of them reads
     // Both programs are offered all of this, and take by name what they read.
     const values = { ...uniforms, ...picture.uniforms, ball, tile, time };
@@ -181,7 +174,7 @@ export function renderer(canvas, run, rebuilt) {
     const show = (target) => current.pass(target, { ...all, fine: target ? fine : 1, more: target ? 1 : 0 });
     const spread = (target, pass, light) =>
       current.smear(target, { ...all, ...pass, light, more: target?.buffer ? 1 : 0 });
-    if (!current.before.length) warm(show, spread, lens);
+    if (!current.work) warm(show, spread, lens);
     show(sheets[0]);
     passes.forEach((pass, i) => spread(sheets[i + 1], pass, sheets[i]));
     return true;
@@ -196,7 +189,7 @@ export function renderer(canvas, run, rebuilt) {
     const plain = { show: 0, highlight: 0, dpr: 1, fine: 1, more: 1 };
     pass(sheet, { ...values, ...halfway(current.scene, ground), ...plain, ...lens });
     mipmap(sheet);
-    return { swatch: sheet, repeat, onto: mul(current.scene.G.inverse(ground), pose.matrix) };
+    return { swatch: sheet, onto: mul(current.scene.G.inverse(ground), pose.matrix) };
   }
   // A card builds a pass for each kind of target when it first draws there, which can take
   // a tenth of a second. Do that with the first picture and not under the first touch. One
