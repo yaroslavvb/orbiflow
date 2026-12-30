@@ -36307,3 +36307,43 @@ By principle: 0, the class, and the slider that belongs to it; 2, the same hand 
 **Not tried.** His laptop's own screens, his iPads, his phones, Safari, and a pull of the slider on a clock that runs by itself.
 
 **Waiting for his look** · the laptop: [`ff` on the geodesic strip, in the Jets](https://yaroslavvb.github.io/orbiflow/#k=ff&c=2.4_0_1&chart=geodesic&print=jets), out in the funnels · [the same in three colors](https://yaroslavvb.github.io/orbiflow/#k=ff&c=2.4_0_1&chart=geodesic&print=jets&tc=c3.1) · [`f×`](https://yaroslavvb.github.io/orbiflow/#k=fx&chart=geodesic&print=jets), with its Length pulled.
+
+## Tue 29 Dec 2026, 16:44, spoken · n-1229-164402 · On his phone the flat Quotient asks the card for a twelfth of what it did · Hub #649
+
+> I'm scrolling at the Star 333 on my phone, and it's a little, uh, jittery right now
+
+**Telemetry.** The Pixel 10 Pro XL in Chrome, build `b9582a2`, episodes 46834 to 46838: `∗333` in the Quotient on the plane, eight flings in five visits, 16:43:52 to 16:44:13. 140 of 816 pictures were lost, and a picture came to the screen 54 to 120 ms after its hand-over. Half a minute before and after, the Jets, and `∗632` on Riemann's sphere, went at 60 on the same phone.
+
+**What it was.** Not pixels: the page had halved the picture's size, and that did not help. Each triangle and each line of the pattern was a draw of its own, with its places sent before it. A picture of `∗333` was 100 draws and 1,650 calls of the card, and 37 of them wrote into a buffer that the picture before was still being drawn from. The hyperbolic plane has had its tiles in one piece since 22 December; the flat plane had never got that.
+
+**Class.** Several hundred calls a picture, of some 450 views counted at the phone's size under a fling, and by the page's own budgets:
+
+- mended: the Quotient on the 17 wallpapers and the strips, 320 to 1,890; the Pants on `2222`, `∗2222` and `2∗22`, 460 to 520; the Pebbles whose stones have inks of their own (`∗∗`, `∗×`, `××`, `22∗`, `22×`, the strips), 330 to 770.
+- not touched (`QUEUE.md`): the Jets and the Fluid, 430 to 1,750, which went at 60 on this phone; Draw, 300 to 5,800; the Surface, Zip it up and Unfold under a hand, 500 to 2,000, and up to 9,700 for Unfold's open copies.
+
+**Built** ([`src/chain-gl-flat.js`](src/chain-gl-flat.js)). All pieces and lines of such a print are one mesh. One ink after another is drawn at all the copies in the picture, in the order that they had, so the pixels between two pieces are whose they were. The places go to the card once a picture, into three buffers in turn. And a program is told of the chart once in a picture, and no longer before each draw: 12 to 38 calls in a hundred fewer for the Weave, the Kagome, the Ripples and the others that are laid copy by copy.
+
+| at the phone's size, under a fling | draws | calls | places sent |
+| --- | ---: | ---: | ---: |
+| `∗333`, Quotient | 100 → 7 | 1,651 → 130 | 37 → 1 |
+| `22×`, Quotient, the most draws of the 17 | 124 → 7 | 1,850 → 126 | 65 → 1 |
+| `2222`, Quotient, with its cut in ink | 92 → 11 | 1,600 → 133 | 35 → 1 |
+| `2222`, Pants | 32 → 8 | 488 → 134 | 24 → 1 |
+| `××`, Pebbles | 36 → 8 | 721 → 146 | 24 → 1 |
+
+With the marks it is 13 draws and 195 calls at the most. The Quotient and the Pants have a sixth to a quarter of the triangles that they had, and the stones as many.
+
+**Checked.**
+
+- *The picture is as it was.* Both builds in one page, in Chrome on the mini, on a clock turned by hand: 178 views by the builder and 164 by a second reader, from the least zoom to the greatest, under a hand, a slider and Play, night and day, on three screens, on the Surface, in Zip it up and in Unfold. At most 33 of 708,964 pixels differ by more than 2 of 255, by 9 at the most, where a line ends; in zooms of stones up to 360, by 5, as a curve is cut finer a picture sooner. The hyperbolic plane, the balls and the other prints are the same to the pixel. Six views in the mini's WebKit: within 2 of 255.
+- *What the second reader mended.* At the ends of a Length the stones are long and thin, and from afar their lines lie over each other: up to 5,600 pixels of `22∗` had another ink there, and now 2. And the strands' two programs were no longer linked ahead for a press, so the first Rings or Pebbles of a visit waited for them.
+- *Units*: [`test/chain-gl-flat.test.js`](test/chain-gl-flat.test.js) counts what a picture asks for on 17 wallpapers and 7 strips (the live source 441 to 1,915 calls, where 150 are the limit, 230 with the marks), and draws the picture in plain Node beside the strands'. It sees each of 23 faults put into the source. The unit files that name what changed pass, but for those that fail on clean main's tree too where they ran.
+- *Browser sections* on the last source, eight that ask what a picture is drawn with, and of the light, the lines and the layers of one that moves: 93 checks, none failed.
+
+By principle: 0, the class above; 3 and 4, the same shutter and the same widths; 7, no picture leaps; 8, the table, and the budgets have the new numbers; 9, no word was added.
+
+**Known.** That it is smooth on the phone is not measured: no machine here has such a card. The first picture of a visit comes when it did (`∗333` after 806 and 810 ms, the middle of twelve visits to each page). A page makes one program more by the time that it rests, 45 for 44. On a device's first visit a press from the flat Quotient, the Pants or these stones to a print that is folded from one cell, or back, shows the canvas's softer picture for one to seven pictures, where the live page had none; on a second visit it does not, unless it comes within the first two seconds. The first stone chosen has one such picture. Other prints that share no program had that before.
+
+**Not tried**: his phone, his iPads, Safari itself, a real finger; the whole suites and the ratchet, which are the joined tree's.
+
+**Waiting for his look** · the Pixel 10, Chrome: [`∗333` in the Quotient](https://yaroslavvb.github.io/orbiflow/#k=*333&print=quotient&marks=0), scrolled as on 29 December. Beside it [`22×`](https://yaroslavvb.github.io/orbiflow/#k=22x&print=quotient&marks=0), and the stones of [`××`](https://yaroslavvb.github.io/orbiflow/#k=xx&print=pebbles&marks=0).

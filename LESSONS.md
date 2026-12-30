@@ -452,6 +452,8 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
 - **What is dealt out by a number in a list is a coin toss for the eye.** The strands of the Weave had their colors by the numbers of their lines, and three surfaces were looked at on the way through Unfold. On `∗2222`, which had been right before, the
   two diagonals had traded theirs for nothing, and 99 % of the ink of `532` took another color in the fold where 39 % do now. Ask of every surface how much changes, and beside it how little could (`test/weave-strands.test.js`; Tue 29 Dec 2026).
 
+- **Two ways to draw one picture can be held to each other in plain Node (Tue 29 Dec 2026).** `test/_soft-card.js` takes the buffers and the programs' own texts and draws a picture of a hundred pixels in a second or less. It had the class of the flat Quotient within 2 of 255 while no browser was to be had, and Chrome and WebKit said the same afterwards.* *Hold the two to each other at both ends of every slider and from the least zoom: "stones never touch" had been read off the shapes that the pages open with, and was wrong at a Length of .8 and of 5.
+
 ## 3. Measuring motion
 
 `AGENTS.md` has the invariants and the commands. These are the ways a measurement went wrong.
