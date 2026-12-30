@@ -55,7 +55,7 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
   /** How a press at that place is told: as the chosen thing's copy is that shows its two places, where that is near enough. */
   const pressed = (fr, at) => ({ by: !(at && at.p && fr.round) ? 0 : ui.pickedId && fr.round.isClose(at.p, ui.pickedBy) ? ui.pickedBy : fr.round.by(at.p), at: null });
   /** Is the press told as the copy is that shows the chosen thing's two places? On the ring one that is told by more or fewer repeats is on another copy. (In any other view all are told alike, whatever the ring left there) */
-  const isToldSo = (fr) => !fr.round || nearer.by === ui.pickedBy;
+  const isToldSo = (fr, by = nearer.by) => !fr.round || by === ui.pickedBy;
   /** What a thing that is made now keeps of that (draw-model.js, `on`); and a line begun now at the point P of the piece's frame. */
   const onNow = (fr) => (fr.round ? fr.round.on(nearer.by) : 0);
   const lineFrom = (fr, P) => { const on = onNow(fr); return Object.assign(beginLine(fr.set, locateOn(fr.set, fr.locate, on), P), { on }); };
@@ -109,8 +109,8 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
    * the picture shows that copy (the view's frame says). Every other place of the picture is free: a stroke begun
    * there stands a new thing, as it did, however many copies the pattern has.
    */
-  const gripOf = (fr, own, u) => {
-    if (!isToldSo(fr)) return null;
+  const gripOf = (fr, own, u, by = nearer.by) => {
+    if (!isToldSo(fr, by)) return null;
     // (where the press and each place stand on the screen, as the picture shows them)
     const at = fr.screenAt(u.P);
     if (!at) return null;
@@ -346,8 +346,8 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
   }
   /** For a check: what a press at this place of the window would take the chosen thing by, 'move', 'size' or ''. */
   function gripAt(clientX, clientY) {
-    const { fr, u } = pressAt(clientX, clientY), own = pickedItem();
-    const g = u && own && own.type === chosen.tool ? gripOf(fr, own, u) : null;
+    const { fr, u, by } = pressAt(clientX, clientY), own = pickedItem();
+    const g = u && own && own.type === chosen.tool ? gripOf(fr, own, u, by) : null;
     return g ? g.what : '';
   }
   /** For a check: the things of the tool in hand that a press at this place of the window would be on (a tap there chooses the first), their ids. */

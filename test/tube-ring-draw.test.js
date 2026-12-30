@@ -32,7 +32,7 @@ function bench(sig, len, [w, h] = SIZES[0], law = '', chart = 'ring') {
     pick: (id, M = null, by = 0) => Object.assign(ui, { pickedId: id, pickedM: M, pickedBy: by }), pickedItem: () => ui.cur.items.find((x) => x.id === ui.pickedId) || null, mine: none, changed: none, showPicked: none,
     addMade: (items, by) => { addItems(ui.cur, items); acts.pick(items.at(-1).id, null, by); }, putInPlace: (id, next) => replaceItem(ui.cur, id, next),
   };
-  const hand = createDrawHand({ ui, parts: { keep: { frame, folded: () => foldedItems(ui.cur, on.set, on.locate) }, acts }, view: { setLive: none }, redraw: none });
+  const hand = createDrawHand({ ui, parts: { keep: { frame, folded: () => foldedItems(ui.cur, on.set, on.locate) }, acts }, view: { setLive: none }, redraw: none, placeOf: ({ clientX, clientY }) => ({ at: placeAt(clientX, clientY), xy: [clientX, clientY] }) });
   const goes = (way) => { const p = way.map(([x, y]) => placeAt(x, y)); hand.start(p[0], 1, way[0], 0, { pointerType: 'mouse' }); for (let i = 1; i < way.length; i++) hand.move(p[i - 1], p[i], 1, way[i], 0, null); hand.end(1, way.length === 1, p.at(-1), 1, way.at(-1)); };
   /** A place of the picture as the piece has it, by the nearest of the places that show the same. */
   const home = ([x, y]) => { const { p } = placeAt(x, y), s = alongRing(p); return onPiece(fixPoint('H', apply3(toPieceM, besideWaist(s - G.len * Math.round(s / G.len), p[1])))); }, onPiece = (q) => fixPoint('H', apply3(on.locate(q).f, q));
@@ -158,6 +158,17 @@ test('a thing is carried all the way round and back, by the copy he made or by o
     if (near(shown(), had.at) > 1e-6 || ui.pickedBy !== had.by) said.push(`${is}: left by a second finger it is shown at ${shown()}, for ${had.at}`);
   }
   assert.deepEqual(said.slice(0, 12), [], `${said.length} of ${n}`); assert.equal(n, 256);
+});
+
+// (the checks asked by the press before, and were told that every copy round the ring takes it)
+test('of the copies round the ring one takes the chosen thing, the one that shows its two places, whatever was pressed before; and a hand that begins on another one stands a new thing', () => {
+  for (const [sig, law] of [['ff', ''], ['fx', 'c8.1'], ['22f', 't3.r0.r1']]) for (const len of LENGTHS) for (const from of [20, 140, -100]) {
+    const B = bench(sig, len, SIZES[0], law), { ui, hand } = B, r = ringRadiusAt(B.G, 0.2), n = B.G.repeats, is = `${sig} ${law || 'as it is'}, ${len} long, from ${from} degrees`; Object.assign(ui.chosen, { tool: 'wheel', ink: 'c1' });
+    B.goes([B.at(from, r), B.at(from + 2, r), B.at(from + 4, r)]);
+    const takes = () => Array.from({ length: n }, (_, k) => k).filter((k) => hand.gripAt(...B.at(from + (360 * k) / n, r)) === 'move').join();
+    assert.equal(takes(), '0', is); hand.start(B.placeAt(...B.at(from + 180, r)), 7, B.at(from + 180, r), 0, { pointerType: 'mouse' }); hand.drop(); assert.equal(takes(), '0', `${is}, after a press on the other side`);
+    const other = from + 360 / n; B.goes([B.at(other, r), B.at(other + 5, r), B.at(other + 11, r)]); assert.equal(ui.cur.items.length, 2, `${is}: a hand that began on the next copy`);
+  }
 });
 
 // (with the mouse eighty px on between two words of it, on a ring seen from far off or a long one, the line ended there and the hand went on; one that went over the hole lay half-way round the ring from there; and of f× and f∗ one in fifty leapt across the ring.
