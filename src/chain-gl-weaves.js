@@ -1,6 +1,7 @@
 // chain-gl-weaves.js — the woven prints as the chain renderer draws them: the plain weave and the Kagome.
 
 import { bandLineScale, radialRunEnd } from './chart.js';
+import { isRingGeom, isWaist, lineAtTop } from './ring-chart.js';
 import { rimRgb } from './chain-gl-geom.js';
 import { parseHexRgb } from './gl-math.js';
 import { unitLn } from './hyp.js';
@@ -44,7 +45,7 @@ function packWeaveLines(ctx, frame, ls, maxMul, skipHyp = null) {
       if (!(nn > 1e-9)) continue;
       n0 /= nn; n1 /= nn; n2 /= nn;
       if (skipHyp && skipHyp(n0, n1, n2)) continue;
-      let phi0 = 0, phi1 = 0;
+      let phi0 = 0, phi1 = 0, turn = 0;
       if (deep) {
         if (n2 < 0) { n0 = -n0; n1 = -n1; n2 = -n2; }
         const run = stretchIn(deep, n0, n1, n2, l.half * maxMul);
@@ -68,7 +69,9 @@ function packWeaveLines(ctx, frame, ls, maxMul, skipHyp = null) {
         if (2 * l.half * G.Rpx < BAND_MIN * Math.sqrt(1 + n2 * n2)) continue;
       } else if (isRadial) {
         // (from where it comes into the round to where it leaves it, along the line: as the shader counts it, chain-gl-shaders.js, radialAt)
-        const end = bandLeftOut(G, W, G.Rpx, [n0, n1, n2], l.half) ? 0 : Math.asinh(radialRunEnd(G, [n0, n1, n2], l.half * maxMul));
+        // (on a tube's ring once round, or from edge to edge, and told as it stands at the top: ring-chart.js, lineAtTop)
+        if (isRingGeom(G)) ({ n: [n0, n1, n2], turn } = lineAtTop(G, [n0, n1, n2]));
+        const far = bandLeftOut(G, W, G.Rpx, [n0, n1, n2], l.half) ? 0 : radialRunEnd(G, [n0, n1, n2], l.half * maxMul), end = isRingGeom(G) && isWaist([n0, n1, n2]) ? far : Math.asinh(far);
         if (!(end > 0)) continue;
         phi0 = -end; phi1 = end;
       } else {
@@ -76,7 +79,7 @@ function packWeaveLines(ctx, frame, ls, maxMul, skipHyp = null) {
         if (n2 < 0) { n0 = -n0; n1 = -n1; n2 = -n2; }
       }
       weaveBuf[o] = n0; weaveBuf[o + 1] = n1; weaveBuf[o + 2] = n2; weaveBuf[o + 3] = l.half;
-      weaveBuf[o + 4] = phi0; weaveBuf[o + 5] = phi1; weaveBuf[o + 6] = 0; weaveBuf[o + 7] = 0;
+      weaveBuf[o + 4] = phi0; weaveBuf[o + 5] = phi1; weaveBuf[o + 6] = turn; weaveBuf[o + 7] = 0;
       if (deep) writeDeepNormal(weaveBuf, o, G.deep, n0, n1, n2);
     }
     cnt++;

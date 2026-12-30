@@ -58,11 +58,11 @@ test('a link to a place deep in the Weave or the Kagome opens it in the colours 
   assert.ok(its.zoom > 1800 && its.bands.length === 4 && !its.bands.some((b) => b.endsWith(PLAIN)), `${its.bands}`);
 });
 
-// (the radial views, and the geodesic strip since Mon 28 Dec 2026, end at eight times. The page writes no such link of them, and one that is put together by hand had the far camera on the strip, which knows nothing of that view)
+// (the radial views, the geodesic strip since Mon 28 Dec 2026 and a tube's ring since the day after end at eight times. The page writes no such link of them, and one that is put together by hand had the far camera on the strip, which knows nothing of that view)
 test('a link that names a view with an end to its zoom, and has the far camera\'s words beside it, opens that view as near as it goes', async () => {
-  const [log, strip, band] = await Promise.all(['k=3333&p=01a.a23&c=2.63392_0_0&chart=log', 'k=ff&c=2.4_0_1&chart=geodesic', 'k=ff&c=2.4_0_1&chart=band'].map(async (a) => (await walk(`${a}&print=chain&marks=0&lz=4&dr=0.9&da=0`, says))[0]));
+  const [log, strip, ring, band] = await Promise.all(['k=3333&p=01a.a23&c=2.63392_0_0&chart=log', 'k=ff&c=2.4_0_1&chart=geodesic', 'k=ff&c=2.4_0_1&chart=ring', 'k=ff&c=2.4_0_1&chart=band'].map(async (a) => (await walk(`${a}&print=chain&marks=0&lz=4&dr=0.9&da=0`, says))[0]));
   assert.ok(band.mode > 0 && band.zoom > 50, `the band goes on: ${band.zoom} times, by the camera ${band.mode}`);
-  for (const [r, chart] of [[log, 'log'], [strip, 'geodesic']]) assert.ok(r.mode === 0 && r.zoom <= 8 && r.address.includes(`chart=${chart}`) && !/(^|&)lz=/.test(r.address), `${chart}: ${r.zoom} times, by the camera ${r.mode}, ${r.address}`);
+  for (const [r, chart] of [[log, 'log'], [strip, 'geodesic'], [ring, 'ring']]) assert.ok(r.mode === 0 && r.zoom <= 8 && r.address.includes(`chart=${chart}`) && !/(^|&)lz=/.test(r.address), `${chart}: ${r.zoom} times, by the camera ${r.mode}, ${r.address}`);
 });
 
 // (Found on Sat 26 Dec 2026, by the ground's shade on either side of 16 times: on the band such a link opened on bare ground, for the camera had taken the picture before the band was put on its line. And the page

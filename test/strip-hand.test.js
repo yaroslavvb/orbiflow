@@ -138,6 +138,19 @@ test('Play has the two ways of the line there, on its dial and in what it does, 
   }
 });
 
+// (until Tue 29 Dec 2026 each end went the other way, on the band and here, where on every other chart it goes its own. And from a Length of 4.2 on the way along the cut took the whole picture away: its line was told by a seam twenty-five units off)
+test('the right end of the dial has the picture go to the right and the left one to the left, on the band and on the strip; and by the way along the cut the line stays level at every Length', () => {
+  for (const sig of TUBES) for (const chart of ['band', 'geodesic']) for (const len of [0.8, 2.4, 5, 7]) {
+    const S = patternUnder(sig, { chart, size: SIZES[0], slides: true, plays: true }), { play, charts, openHand } = S.parts, { moved } = openHand, off = () => { const n = charts.bandState(); return Math.max(Math.abs(n.depth), n.off); };
+    let slid = 0; openHand.moved = (M) => { slid += Math.asinh(M[2]); moved(M); };
+    S.slide('len', S.sliders()[0][1], len, true); S.frames(4); play.goOn(true);
+    for (const [dir, way] of [[0, 1], [180, -1], ['cut', 0]]) {
+      play.setPath({ rate: 1, dir }); S.frames(180); const was = slid; S.frames(120); const went = slid - was;
+      assert.ok((way ? way * went > 0.05 : Math.abs(went) > 0.05) && off() < 1e-6, `${sig} ${len} long on the ${chart}, dir ${dir}: ${went} units to the right in 2 s, and its line ${off()} off level`);
+    }
+  }
+});
+
 test('thrown along its line again and again while Play goes, the picture keeps that line level, and Play goes on along it', () => {
   for (const sig of TUBES) for (const size of [[930, 443], [443, 960]]) {
     const S = patternUnder(sig, { chart: 'geodesic', size, slides: true, plays: true }), [W, H] = size, upright = H > W, { play, charts, camera } = S.parts, off = () => { const n = charts.bandState(); return Math.max(Math.abs(n.depth), n.off); };

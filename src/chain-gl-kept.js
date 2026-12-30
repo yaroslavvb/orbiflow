@@ -43,7 +43,7 @@
 // Past 16 times the same is done by the places of the camera that the picture has there (chain-gl-deep.js), by a program of its own.
 
 import { ENCODE_PREMUL_GLSL, GLSL_HEAD, LAB_APPLY_GLSL } from './gl-utils.js';
-import { RADIAL_GLSL, RADIAL_UNITS_GLSL, bindRadialUniform } from './radial-chart.js';
+import { RADIAL_GLSL, RADIAL_UNITS_GLSL, STRIP_SLIDE_GLSL, bindRadialUniform } from './radial-chart.js';
 import { exposureWeights } from './exposure.js';
 import { TAP_PITCH_PX } from './exposure-spacing.js';
 import { FLOW_MAX_TAPS } from './chain-gl-shaders.js';
@@ -134,11 +134,14 @@ void main() {
 export const KEPT_FS = keptFs(`uniform int uChart;
 uniform vec3 uRound;                                 // a round chart's middle, or the strip's, css px from the lower left corner; its rim's radius
 uniform vec2 uStraight;                              // how high the half-plane's rim lies, and how many px a unit has there and on the strip
-${LAB_APPLY_GLSL}${RADIAL_GLSL}${RADIAL_UNITS_GLSL}
-// (a place is a point of the upper half-plane for the two straight charts, and of the unit disc for the round ones)
+${LAB_APPLY_GLSL}${RADIAL_GLSL}${RADIAL_UNITS_GLSL}${STRIP_SLIDE_GLSL}
+// (a place is a point of the upper half-plane for the two straight charts, and of the unit disc for the round ones. On a tube's ring it is the place in the picture, in the rim's radii: that turns about its middle and does nothing
+// else, and far round, twenty units on, a card has no digit left of a place in the disc)
 bool isStraight() { return uChart == 1 || uChart == 4; }
 bool isUpright() { return uCssSize.y > uCssSize.x; }
+bool turnsOnly() { return uChart == 5 && isRing(); }
 vec2 moved(vec4 m, vec2 p) {
+  if (turnsOnly()) return slidOnStrip(m, p);
   if (!isStraight()) return labApply(m, p);
   vec2 below = vec2(m.z * p.x + m.w, m.z * p.y);
   return vec2(dot(vec2(m.x * p.x + m.y, m.x * p.y), below), p.y) / max(1e-20, dot(below, below));
@@ -156,6 +159,7 @@ vec2 placeAt(vec2 css) {
     return exp(z.x) * vec2(-sin(z.y), cos(z.y));
   }
   vec2 k = (css - uRound.xy) / uRound.z;
+  if (turnsOnly()) return k;
   k *= min(1.0, 0.999 / max(1e-6, length(k)));
   if (uChart == 5) { vec3 q = radialToQ(k); return q.xy / (1.0 + q.z); }
   return uChart == 2 ? k / (1.0 + sqrt(1.0 - dot(k, k))) : k;
@@ -172,6 +176,9 @@ vec2 drawnAt(vec2 p, out float size) {
     vec2 z = vec2(0.5 * log(max(1e-20, s)), atan(-p.x, p.y)) * uStraight.y;
     css = uRound.xy + (isUpright() ? vec2(-z.y, z.x) : z);
     size = p.y * inversesqrt(max(1e-20, s));
+  } else if (turnsOnly()) {
+    css = uRound.xy + p * uRound.z;
+    size = 1.0;
   } else if (uChart == 5) {
     vec3 q = vec3(2.0 * p, 1.0 + s) / below;
     vec2 k = radialFromQ(q), two = radialUnits(q).xy;

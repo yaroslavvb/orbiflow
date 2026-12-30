@@ -14,6 +14,7 @@ import { markShape, markTurn, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FI
 import { deepLine, deepMiddle, deepRadius, deepSight, layDeepSide, stretchBetween } from './hyp-deep-zoom.js';
 import { radialRoom, radialScales } from './radial-chart.js';
 import { isStripGeom } from './strip-chart.js';
+import { holeRadius, isRingGeom } from './ring-chart.js';
 import { parseCssColor } from './chain-gl-geom.js';
 import { TILES_LONG, eachCuspEnd } from './chain-gl-cusps.js';
 import { FINE_PX, finerKept, isNearer, subdivideH2, createSubE2Cache } from './smooth.js';
@@ -21,7 +22,7 @@ import { createKagomeCells } from './kagome-geom.js';
 import { steppedPath } from './line-steps.js';
 import { calmMotion, density } from './browser.js';
 import { clamp01, mod, parseHexRgb, wrapTurn } from './gl-math.js';
-import { TAU, strokeRim, strokeDeepRim, bothBeyond, strokeChosen, chosenLook, GLOW_WIDE, COMMA_ROUND_PX, roundKeep, noteSpan, paintFigures, FADE_LEVELS, fadeStops, EDGE_FLOOR, edgeInk, rimHalf, glowHalf, gapHalf, bandLeftOut, paintOver, paintPile, paintChosenBands, collarPlaces, recordMarkStat, ringStep, strideOf, marksByLook, fillMarks, paintLitApart, outlinesFirst, bucketInMap, tierMap, tierBody, collarTiers, paintCollarTiers, projectPt2D, shutAt } from './paint-2d.js';
+import { TAU, strokeRim, strokeHole, strokeDeepRim, bothBeyond, strokeChosen, chosenLook, GLOW_WIDE, COMMA_ROUND_PX, roundKeep, noteSpan, paintFigures, FADE_LEVELS, fadeStops, EDGE_FLOOR, edgeInk, rimHalf, glowHalf, gapHalf, bandLeftOut, paintOver, paintPile, paintChosenBands, collarPlaces, recordMarkStat, ringStep, strideOf, marksByLook, fillMarks, paintLitApart, outlinesFirst, bucketInMap, tierMap, tierBody, collarTiers, paintCollarTiers, projectPt2D, shutAt } from './paint-2d.js';
 import { TAG_NEAR_H, TAG_NEAR_E, TAG_IN, TAG_OUT, drawNames } from './copy-labels.js';
 import { isChosenLine, litEntries } from './scene-by-feature.js';
 import { shutterOn, rowsBy, cameBy, strokeBy, smearMarks, smearRings, strokeGlows, ringsPath, smearBadges, inkAt, GLOW_LIGHT } from './pane-shutter.js';
@@ -98,14 +99,17 @@ function circleOf(G, isUhp, cx, cy, Rpx, n0, n1, n2) {
   return { x: cx + (Rpx * n0) / n2, y: cy - (Rpx * n1) / n2, r: Rpx / Math.abs(n2) };
 }
 
-/** What of the picture is plane, as a path, for all that is painted to be clipped to: the disc, the half-plane or the strip, and past 16 times the plane's side of the horizon as the deep camera has it. */
+/** What of the picture is plane, as a path, for all that is painted to be clipped to: the disc, the ring, the half-plane or the strip, and past 16 times the plane's side of the horizon as the deep camera has it. */
 export function layPlane(ctx, { o, G, W, H, cx, cy, Rpx, isUhp, isBand }) {
   ctx.beginPath();
   if (o.kind !== 'H') ctx.rect(0, 0, W, H);
   else if (G && G.deep) { if (G.deep.mode === 2) ctx.rect(0, 0, W, H); else layDeepSide(ctx, G.deep, W, H); }
   else if (isUhp) ctx.rect(0, 0, W, G.y0);
   else if (isBand) { if (G.upright) ctx.rect(G.xLeft, 0, G.xRight - G.xLeft, H); else ctx.rect(0, G.yTop, W, G.y0 - G.yTop); }
-  else ctx.arc(cx, cy, Rpx, 0, TAU);
+  else {
+    ctx.arc(cx, cy, Rpx, 0, TAU);
+    if (G && isRingGeom(G)) { ctx.moveTo(cx + holeRadius(G), cy); ctx.arc(cx, cy, holeRadius(G), 0, TAU, true); }
+  }
 }
 
 /** Stroke a line's dashes, and `solid`, the stretches where they would be too fine to tell apart, fainter by the dashes' share of the line (line-steps.js). */
@@ -161,6 +165,12 @@ export function createDiscPaint2D() {
       const pts = radialCurve(G, n);
       if (pts.length < 2) return;
       layPts(path, pts);
+      if (isRingGeom(G)) {
+        // (the cuff is the waist's circle, and beyond it lies all to the rim, or all to the hole: gone round the other way)
+        const out = n[1] < 0, r = out ? Rpx + 2 : Math.max(0, holeRadius(G) - 2);
+        path.closePath(); path.moveTo(cx + r, cy); path.arc(cx, cy, r, 0, TAU, out); path.closePath();
+        return;
+      }
       const a1 = Math.atan2(pts[pts.length - 1][1] - cy, pts[pts.length - 1][0] - cx), a0 = Math.atan2(pts[0][1] - cy, pts[0][0] - cx);
       const toPattern = Math.atan2(-n[1], n[0]);
       path.arc(cx, cy, Rpx + 2, a1, a0, mod(toPattern - a1, TAU) < mod(a0 - a1, TAU));
@@ -1705,7 +1715,7 @@ export function createDiscPaint2D() {
     const { o, G, W, H, cx, cy, Rpx, isUhp, isBand, dark, over } = p;
     ctx.restore();
     if (o.kind === 'H' && !over && G?.deep) strokeDeepRim(ctx, G, 1.2, dark);
-    else if (o.kind === 'H' && !over && !isStripGeom(G)) strokeRim(ctx, cx, cy, Rpx, 1.2, dark, isUhp, G.y0, W, isBand, G.yTop, !!(G && G.upright), G.xLeft, G.xRight, H);
+    else if (o.kind === 'H' && !over && !isStripGeom(G)) { strokeRim(ctx, cx, cy, Rpx, 1.2, dark, isUhp, G.y0, W, isBand, G.yTop, !!(G && G.upright), G.xLeft, G.xRight, H); strokeHole(ctx, G, 1.2, dark); }
     paintCusps(ctx, p, ideal);
   }
 

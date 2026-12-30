@@ -84,7 +84,8 @@ export class TileSet {
     const k = 1 / (1 + c2), x = c0 * k, w = c1 * k;
     if (!Number.isFinite(x + w)) return -2147483648;
     const cells = this.cells, fx = x * cells, fy = w * cells, ix = Math.floor(fx), iy = Math.floor(fy), tag = y * 2 + par;
-    const tol = 1e-10 + (near < 0.02 ? near : 0.02) * (1 - x * x - w * w), tq = tol * cells;
+    // (from twenty-one units on all of the disc's own edge is no wider than that ten-billionth: there it is a part of what is left. Round a tube's ring, ring-chart.js, the tiles stand up to twenty-eight off, and the last of 22f's were taken for one another)
+    const left = 1 - x * x - w * w, tol = Math.min(1e-10, 0.05 * left) + (near < 0.02 ? near : 0.02) * left, tq = tol * cells;
     const g = this.gen, mask = this.mask;
     const slotGen = this.slotGen, slotIx = this.slotIx, slotIy = this.slotIy, slotTag = this.slotTag, slotX = this.slotX, slotW = this.slotW;
     const h0 = tsHash(ix, iy, tag);

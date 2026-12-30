@@ -32,7 +32,8 @@ function oneFlick() {
     g.M = pose.M.map((m) => mul(G, m)); g._originRel = null;
     if (g.cam) { g.cam = [1, 0, 0, 0, 1, 0, 0, 0, 1]; g.camPrev = null; g.camEpoch = (g.camEpoch || 0) + 2; g._expectedView = s.view.slice(); g._expectedRoot = s.root; }
   };
-  const wheel = (dx, dy) => { const r = document.getElementById('c2').getBoundingClientRect(), v = O.paintView(), at = { clientX: r.left + Math.min(r.width - 4, v.cx), clientY: r.top + Math.min(r.height - 4, Math.max(4, v.chart === 'uhp' ? v.geom.y0 - v.geom.S : v.cy)) }; document.elementFromPoint(at.clientX, at.clientY).dispatchEvent(Object.defineProperty(new WheelEvent('wheel', { bubbles: true, cancelable: true, composed: true, ...at, deltaX: dx, deltaY: dy, deltaMode: 0 }), 'timeStamp', { value: performance.now() })); };
+  // (the pointer in the picture's middle; and on a tube's ring at the top of its waist, for in its middle a hand turns nothing)
+  const wheel = (dx, dy) => { const r = document.getElementById('c2').getBoundingClientRect(), v = O.paintView(), at = { clientX: r.left + Math.min(r.width - 4, v.cx), clientY: r.top + Math.min(r.height - 4, Math.max(4, v.chart === 'uhp' ? v.geom.y0 - v.geom.S : v.chart === 'ring' ? v.cy - v.geom.S / v.geom.rn : v.cy)) }; document.elementFromPoint(at.clientX, at.clientY).dispatchEvent(Object.defineProperty(new WheelEvent('wheel', { bubbles: true, cancelable: true, composed: true, ...at, deltaX: dx, deltaY: dy, deltaMode: 0 }), 'timeStamp', { value: performance.now() })); };
   /** Five even turns of the wheel. What the page says of its last picture's exposure, and its whole motion at the last three. */
   F.go = async (px, aslant = Math.PI / 6) => {
     const dx = -px * Math.cos(aslant), dy = px * Math.sin(aslant), gone = [];
@@ -78,7 +79,9 @@ section('a flick is the mean of the sharp pictures that it went through from edg
       ['k=iii&chart=disc&print=pebbles', 650]]],
     ['ipad-chrome', 160, [['k=iii&chart=disc&print=quotient', 350], ['k=3333&chart=uhp&print=pebbles', 350], ['k=3333&chart=band&print=scrolls', 350],
       // (the geodesic strip: along its line, for up and down its ends the picture goes in its pane)
-      ['k=ff&chart=geodesic&print=quotient', 350, 0], ['k=22f&chart=geodesic&print=pebbles', 350, 0], ['k=ff&chart=geodesic&print=scrolls', 350, 0]]],
+      ['k=ff&chart=geodesic&print=quotient', 350, 0], ['k=22f&chart=geodesic&print=pebbles', 350, 0], ['k=ff&chart=geodesic&print=scrolls', 350, 0],
+      // (and a tube's ring, which such a hand turns by a third of a radian a picture and more)
+      ['k=ff&chart=ring&print=quotient', 120, 0], ['k=22f&chart=ring&print=pebbles', 120, 0], ['k=ff&chart=ring&print=scrolls', 120, 0]]],
   ]) {
     const { ctx, page } = await stepped(`${views[0][0]}&marks=0&dec=0&theme=dark`, device);
     for (let i = 0; i < 200 && !(await page.evaluate(async () => { await window.__step.frames(2); await window.__step.breathe(); return window.orbiflow.disc.hasChainGL(); })); i++) await new Promise((r) => setTimeout(r, 50));
