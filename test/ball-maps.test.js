@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PEIRCE_K, openingZ, sphereChartGeom, sphereChartsFor, sphereSubtype, sphereZoomEnds, unprojectSphere } from '../src/sphere-chart.js';
 import { createSphereDrawer } from '../src/sphere-draw.js';
+import { commasSphere } from '../src/commas.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { scene } from '../src/pattern.js';
 import { printOf } from '../src/prints.js';
@@ -157,6 +158,26 @@ const holds = ({ lines }, x, y) => { let n = 0; for (const l of lines) for (let 
 /** What it fills, [ink, path] in turn, on the picture G of the ball m. */
 const filled = (draw, m, G, more) => { const fills = [], ctx = new Proxy({}, { get: (t, k) => t[k] ?? (k === 'fill' ? (path) => path && fills.push([t.fillStyle, path]) : () => {}) }); draw(ctx, G, { kind: 'S', colors: ['#111111', '#222222', '#333333'], names: null, orders: [], scene: scene(m, 1), model: m, zoom: 1, ...more }, { ...HELP, commaStats: { round: 0, plain: 0 }, markStats: { dots: 0 } }); return fills; };
 const SOME = Array.from({ length: 90 }, (_, i) => [0.02 + 0.96 * ((i * 0.7548776662) % 1), 0.02 + 0.96 * ((i * 0.5698402909) % 1)]);
+
+test('of the figures that a link can name, commas, drops and pinwheels, the first picture of a map of a ball has each where the ball has it, and no more ink than that', () => {
+  // (the planks of a pinwheel go round the other way than a comma does. So on the stereographic map, on the projective disc and on Lambert's one of them lay over all of the picture, at any size: src/sphere.js, commasSphere)
+  const { Path2D } = globalThis, draw = createSphereDrawer(null), wrong = [], [W, H] = [1705, 1082], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  /** Does the outline go round the place q of the ball? */
+  const holdsOnBall = ({ pts, center }, q) => { if (dot(center, q) < 0) return false; let sum = 0; for (let i = 0; i < pts.length; i++) { const [a, b] = [pts[i], pts[(i + 1) % pts.length]].map((v) => v.map((x, k) => x - dot(v, q) * q[k])); sum += Math.atan2(dot(q, cross(a, b)), dot(a, b)); } return Math.abs(sum) > 3; };
+  let laid = 0; globalThis.Path2D = Path;
+  try {
+    for (const style of ['commas', 'drops', 'pinwheels']) for (const sig of BALLS) {
+      // (each has a dark edge under it, a little larger, in an ink of its own: that is left out)
+      const m = makeModel(parseSignature(sig)), sphereCommas = commasSphere(m.st, style), V = m.st.view, bodies = sphereCommas.polys.filter((fig) => !fig.edge);
+      for (const chart of sphereChartsFor(sphereSubtype(m)).filter((c) => !['globe', 'lee'].includes(c))) {
+        const G = sphereChartGeom(chart, W, H, [0, 0], 1), fills = filled(draw, m, G, { collar: null, sphereCommas, sphereView: V }).filter(([ink]) => /^#/.test(ink)); let off = 0;
+        for (const [x, y] of SOME) { const p = unprojectSphere(G, x * W, y * H)?.p; if (!p) continue; const q = [0, 1, 2].map((k) => V[k] * p[0] + V[3 + k] * p[1] + V[6 + k] * p[2]), has = fills.some(([, path]) => holds(path, x * W, y * H)); if (has !== bodies.some((fig) => holdsOnBall(fig, q))) off++; else if (has) laid++; }
+        if (off > 1) wrong.push(`${style} of ${sig}, ${chart}: ${off} of ${SOME.length}`);
+      }
+    }
+  } finally { if (Path2D) globalThis.Path2D = Path2D; else delete globalThis.Path2D; }
+  assert.deepEqual(wrong, []); assert.ok(laid > 200, `${laid} of the places had one`);
+});
 
 test('the first picture of such a map, which the canvas lays until the card\'s painter is there, has every place of the Quotient in the shade that the surface\'s own law gives it, and in no other', () => {
   // (a tile that the edge of the stereographic picture cuts twice lay over all of it: at this size on 24 of the 31 balls in the laptop's window, at that of before on 13 there and on 24 of a phone's: sphere-draw.js, traceStereoFill)
