@@ -122,6 +122,13 @@ test('a round picture stands beside the toolbar, and one without an end in the w
   close(eye.view().radius, 0.47 * (956 - beside));
 });
 
+test('a page that opens in a frame out of sight has its view when that comes into sight', () => {
+  for (const hash of ['#k=.', '#k=*7.', '#k=*632', '#k=*532&chart=mercator&z=1']) {
+    const { zoom, pan } = stand(hash, { width: 0, height: 0 }).eye.pose();
+    assert.ok(zoom > 0.1 && zoom < 2 && pan.every((x) => x === 0), `${hash} at ${zoom}, ${pan}`);
+  }
+});
+
 test("Mercator's map keeps its equator on the screen", () => {
   const { eye, step } = stand('#k=*532&chart=mercator&paused=1');
   for (let i = 0; i < 20; i++) {

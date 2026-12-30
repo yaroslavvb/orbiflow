@@ -57,7 +57,7 @@ export function camera(canvas, state, tell) {
   }
   function resize(taken = beside) {
     beside = taken;
-    size = [canvas.clientWidth, canvas.clientHeight];
+    size = [canvas.clientWidth, canvas.clientHeight].map((n) => n || 1); // a frame out of sight has none yet
     blur.clear();
   }
   // The pose at another zoom, about a place of the screen or else about the middle of the room.
