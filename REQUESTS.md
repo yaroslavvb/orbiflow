@@ -23483,7 +23483,7 @@ The checks that stood made their zoom with a wheel, or about a point that stands
 
 **Not built**
 
-- **A hyperbolic surface's sliders** (`o2`, `oo` and their kind) keep the six frames: 4 or 5 frames of 36 in the same reading, before and after. There each rebuild samples the ink anew into the new piece, which softens it a little each time, and costs 1.7 to 2.1 ms on an M4: made thirty times a second it would wash the plumes out. It needs a rebuild that leaves the ink where it lies. `QUEUE.md`, item 23.
+- **A hyperbolic surface's sliders** (`o2`, `oo` and their kind) keep the six frames: 4 or 5 frames of 36 in the same reading, before and after. There each rebuild samples the ink anew into the new piece, which softens it a little each time, and costs 1.7 to 2.1 ms on an M4: made thirty times a second it would wash the plumes out. It needs a rebuild that leaves the ink where it lies. (Built since: the entry of Tue 29 Dec 2026, Hub #646.)
 - **The ink is a frame behind the lines.** The piece is made in the slack after the frame that drew the lines from the new shape, as before.
 - **A hand on the picture while another moves a slider.** The frame after a rebuild has no frame for the Jets' shutter to look back to, so a drag made during a scrub is drawn sharp: one frame in nine before, every frame of the scrub now. Play does not run under Decompose, where the sliders are, so Play and a slider do not meet.
 
@@ -36601,7 +36601,7 @@ By the coarser of the two 44 are better by a tenth and more, and 33 are worse, m
 
 **Checked**, by principle. 0 and 1, the whole catalogue, above. 3 and 7, films beside main's, picture by picture: a turn, a zoom, a slider, Play, Unfold, the scissors, other prints, surfaces and drawings, a stop, the themes, Time + Color. Nothing leaps that did not before but one: as the scissors go a small shape is soft for one picture (`237`: the next is 47 levels from it, for main's 13; as they come 39 for 58). An assignment put on or taken off no longer leaps. Thirty-six walks by lot found one, since mended: a print chosen as Unfold goes came under broken streams. (Those were before the last mend, of how the ink is carried. Eighteen films after it leap where they did, and 47 shapes have no more teeth than on main, but `∗237` at the widest nozzles and `642` a few.) Where a slider makes the surface anew `ooo` changes by 27 levels for the live page's 20, and by as much more between; and half a second after the slider its window fades. 8, the time above; the script under a Length as before, within half a ms. 10, the page's count, beside one made anew over all that is seen, the small pane too. Checks ask that a stream goes on over every seam and has an even side where it turns; each fails with the fault put back.
 
-**Known.** Where a browser cannot make programs beside the pictures the window is late for a visit's first slider, and the first new piece of `22f` changes the shape by 36 levels for 5.
+**Known.** Where a browser cannot make programs beside the pictures the window is late for a visit's first slider, and the first new piece of `22f` changes the shape by 36 levels for 5. (Both went with that window on Wed 30 Dec: under a slider the ink no longer breaks, Hub #646.)
 
 **Not tried**: his devices, and Safari itself, only the page told that it is Safari.
 
@@ -36924,3 +36924,62 @@ Under the Twist of `2222`, in the Pebbles, his Pixel 10 showed 19 to 25 pictures
 **Not tried.** His devices, and Safari itself: the Mac's WebKit shows five views as before.
 
 **Waiting for his look** · the Pixel 10: [`2222`, Pebbles, scissors on](https://yaroslavvb.github.io/orbiflow/#k=2222&e=01.32_2_0_1&print=pebbles&tab=surface), the Twist pulled.
+
+## Tue 29 Dec 2026 · n-1218-100908, the part that was left · Under a slider the Jets of a hyperbolic surface take the new shape in every picture, and stay as sharp as they were · Hub #646
+
+> I'm applying the twist right now in O, and the jets are moving nice, but they're jerky. Find a way to move this motion with less jerkiness.
+
+(Fri 18 Dec, 10:09, n-1218-100908. That day it was built for the flat surfaces; `o2`, `oo` and their kind were left.)
+
+**The fault.** Pull Length or Twist on `oo`. The lines and the marks went in every picture. The ink stood still for eight pictures and leaped in the ninth. Away from the middle it went as one stiff picture, and the plumes tore. After a few seconds of pulling they were soft. On a tube's strip and ring the ink did follow, but a stopped print lost half of its edges in one pull.
+
+**Class.** Every Length and Twist of a hyperbolic surface, with every kind of end, as it opens and cut by a hand; the Jets and the Fluid, running and stopped; colors, offsets in time and a time that runs backwards; every view, a tube's strip and ring with them, and the closed figure on the Surface that wears the print; both themes; laptop, iPad, phone; and what comes right after a slider.
+
+**What was wrong.** The fluid lives on one piece of the surface. A new shape needs a new piece, which is dear, so one was made in nine or ten pictures. Its ink was read off the old piece by one stiff motion, right in the middle of the pane alone. And each reading softens it, so it could not simply be done more often.
+
+**Built.**
+
+- *A map from shape to shape, tile by tile* (`src/slide-map.js`). Each hexagon goes onto the same one of the other shape, each line onto itself, and a Twist is spread over a collar on either side of its cut. Nothing is torn or turned over.
+- *The ink goes over by it* (`src/fluid-slide-gl.js`), and with it the flow, the finer window, the stars and the sparks. The sparks used to go out at every new piece, and a stopped print lost its stars.
+- *Shown in every picture* (`src/fluid-loop-slide.js`). While you pull, the fluid stays on the piece that the pull began on, and each picture reads its ink once, onto the piece of now. The fluid moves over when the slider has stood for 18 pictures, when it has drawn the ink out by a quarter, and before a pencil, a snapshot, a cut or a join.
+- *A time that runs backwards* goes the same way. Its film stays on the piece that it was solved for while you pull, and its picture is read over like any ink. It is given up as the fluid moves over, and solved anew once the slider has rested.
+- *A tube's strip and ring* show the fluid's own piece, as long as the surface is by now. No ink is read over there, so ink over Swirls and a late card follow too. From these two to another view in the middle of a pull, or back, the fluid moves over with the view.
+- *In colors or under a reversal* the ink of a tube ends nearer to its waist as that gets longer. The picture goes there by and by as you pull, and the ink comes out again the same way as the waist gets shorter.
+- *The figure on the Surface* goes the same way. The window that it had under a slider (Hub #633), to hide where the ink broke, is gone.
+
+| | before | now |
+| --- | ---: | ---: |
+| Pictures of 36 that change, slow pull, `o2` | 4 | 36, as in all 21 views of the new checks |
+| The leaps under the running Jets, `o2` | 3.9 to 6.3, among pictures of 0.5 | none: each 0.8 to 2.0 |
+| What changes as you let go, `o2`, print stopped | 6.0 to 6.6 | 0.001 |
+| Steepest edges after three seconds out and back, `oo` | 74 % of what they had | 100 % |
+| The same at the far end of the stroke, `ff`: strip; ring | 33 %; 45 % | 94 %; 96 % |
+| Tubes on the band, a repeat beside the next as you pull (half a repeat off: 100 %) | 62 to 107 % | 0.1 to 0.3 % |
+| Figure of `22f`, running Jets, a picture of a pull (0.10 at rest) | 0.21 to 0.39, a leap of 1.85 | 0.10 to 0.11 |
+| Ink three units off the middle, from its cone point, after a new piece | up to 1.36 units | 0.00002 |
+| `o2` under a time reversal, print stopped: the greatest change in a picture of a slow pull; and as the fluid moves over after it | 14.4, among pictures that stand; 10.6 | 5.2, among 2.6; 0.5 |
+| `ff` under a time reversal on its strip: the greatest change after you let go; what is missing after a pull out and back | 13.4; 11.1 | 1.0; 0.0 |
+
+(Changes in levels of 255, the mean over the picture. An edge: how much the light changes from one pixel to the next, the steepest hundredth of all.)
+
+**Read again**, and mended before it went out: a smear of up to 990 px, for 12, as a hand slid the picture under a slider; a leap of up to 17 levels as a cut or a join came right after one; plumes cut in two on `22∗∞` by a Twist. Then it was joined with the ring, the strip and the sharper figure. A fault of the strip went with that: in three colors the plumes stood double for a second after a pull.
+
+**And once more after the join**, beside the page before and the lane's own; mended as well:
+- On `22f` the ink slid 27 px off its cone points as a hand moved the strip right after a pull, and a dashed line of wrong ink ran along its waist on the band.
+- The outer rows of a tube in two colors went out at one stroke, a third of a second after you let go of its strip.
+- From the ring to the band in the middle of a pull the stars went out, and then the picture leapt.
+- Under a time reversal the leaps had become up to four times as large as before: 10 levels for 2 on `ff`, 17 for 14 on `o2`.
+
+**The price.** For a picture of a pull the card draws up to three pictures more: 13.8 million pixels for 10.2 on `oo`, 21.8 for 13.0 on `ooo`, 13.6 for 9.7 on `o2` at an iPad's size; on a tube's strip and ring none. On a lab machine's small chip that was 33 ms on `oo`, of 91 to 112, timed before the join. In script the shape of now takes 0.1 to 0.6 ms on the Intel; under a reversal 1.6 on `o2`, and 6.6 on `oo`, which so has a new one in every second picture; and where colors or a reversal end the ink of a tube 2 to 3 ms more. At rest, and under a drag, a zoom and Play, nothing is asked for that was not before, but for two programs once the scissors are on; 14 surfaces open with them on.
+
+**Keeps the old pace**, except on a tube's strip and ring: ink over Swirls; the lowest level of quality; a machine without the room.
+
+**Checks.** `test/slide-map.test.js`, `test/slide-shown.test.js` and 18 sections of the browser's checks are new, and pass. Of the 275 unit files that name what changed one fails, and of the 24 sections of the ring and the strip seven, none for the fluid: all of them on the tree before as well, on the machine that they ran on. After the last reading 132 unit files were run again and none fails, and 36 sections, of which two fail now and then, on the tree before as well. At rest, under a drag, a zoom and Play 56 views were set beside the page before: 53 are the same to the pixel in every look. (The others: `f×` on its strip, in one color and in three, which opens with the scissors on, so that its finer window comes two pictures sooner; and 11 pixels of the figure of `23f` as Unfold shuts.) Of 63 faults put into the code one by one the checks tell 62, and the other changes no picture.
+
+By principle: 0, the class, swept over some 60 views, 62 strokes at random and 64 walks by lot, and after the join over 250 more beside the page before; 7, letting go changes nothing; 8, the table and the price; 10, the page's figures count such pictures; 11, below.
+
+**Known.** As the fluid moves over, the mouth of a running jet hops by up to 9 px under a Length and 15 under a Twist, more where the picture is nearer. Before, all of the picture leaped. A film gives way to the fluid's own ink then, which changes the picture by 0.1 to 1.6 levels, and it is solved anew: as before, the print stands for a second for that, and changes by 3 to 14 levels at the end of it.
+
+**Not tried.** His laptop, iPads and phones, Safari, and a time on any of them.
+
+**Waiting for his look** · the laptop: [`oo` in the Jets, scissors on](https://yaroslavvb.github.io/orbiflow/#k=oo&print=jets&dec=1), a slow pull of a Length and of a Twist; [`o2`](https://yaroslavvb.github.io/orbiflow/#k=o2&print=jets&dec=1), and [with a time reversal](https://yaroslavvb.github.io/orbiflow/#k=o2&print=jets&dec=1&tc=t2.r0); [`ff` on its strip](https://yaroslavvb.github.io/orbiflow/#k=ff&print=jets&dec=1&chart=geodesic); and [`f×` on the Surface](https://yaroslavvb.github.io/orbiflow/#k=fx&print=jets&tab=surface&dec=1).

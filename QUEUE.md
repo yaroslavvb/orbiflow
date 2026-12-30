@@ -475,12 +475,6 @@ Offsets in time have a sheet of the fluid's pictures each where their copies do 
   (A drag there had no shutter, and the meter took its step for thousands of px: since Fri 25 Dec 2026 both go by what is in
   the window, `deepStepPx` in `src/hyp-deep-zoom.js`. The prints that the card draws, the Scrolls, the Clocks and Draw have
   no shutter past a zoom of 16, for there is no way of theirs through the deep camera yet.)
-- **A slider on a hyperbolic surface** still hands the fluid its new shape once in nine or ten frames (`src/slider-pace.js`;
-  his note of Fri 18 Dec 2026, 10:09, on `o`, where a flat surface's ink now follows every frame: `REQUESTS.md`, that entry).
-  On `o2` and `oo` the Jets' picture changes on 4 or 5 frames of 36 of a twist. Each rebuild there samples the ink anew into
-  the new piece (`runRemap`), which softens it, and takes 1.7 to 2.1 ms on an M4. Done when the ink of a hyperbolic piece is
-  carried by the change of shape without being sampled again at every step (or is sampled once, from the piece the scrub began
-  in), and its picture changes on most frames of a scrub with no more softening than now.
 - Three unit files fail by the machine's load alone when the whole suite runs beside a browser run (a load of 10 to 19 on the
   mini, Sat 19 Dec 2026), and pass alone: `collector/test/dashboard.test.js` (a wait of 30 s runs out), the 3,000-episode test
   of `collector/test/worker.test.js`, and the idle-sleep test of `test/skip-log.test.js`. The first two failed again that night
@@ -1084,7 +1078,6 @@ Found while the full app was gone over (`REQUESTS.md`, Hub #570). All of them ar
 - **In the half-plane, once a phone has been turned past 16 times, the way out through 15.5 makes the picture 14 % larger or smaller in one step**: the zoom that it leaves with is told by where the rim stands in the new pane (`exitDeepToChart`).
 - **The strands lose their smear in the one picture in which a zoom passes 16 times** under Play and under a pinch: past it their painter has no shutter (`blurCapable`, `src/chain-gl.js`).
 - **With a time reversal the ink that runs backwards hides the stars that drift over it**, and over a zoom's window they show.
-- **A stopped print of the hyperbolic plane loses its specks as a slider changes the surface**, until it runs again (read in the code, not tried).
 - **Two narrow places of the meter of pops.** On the Klein disc and on the band a finger that creeps by some half a px a picture after a quick step is
   taken for one that stands and holds, and its pictures are held against each other in the wrong place: 28 of 64 made-up stops had a pop (40 on the page
   before). The shutter knows that it holds (`heldExposure`, `src/fluid-shutter.js`) and tells nobody. And under a quick finger a phone's fluid steps in
@@ -1104,10 +1097,10 @@ Found while the full app was gone over (`REQUESTS.md`, Hub #570). All of them ar
   (`scrollLayoutDomain`, `src/fluid-domain.js`, gives none).
 - **A well of ink in a far corner of a typed surface has square bites out of it** (`#k=3*9667&print=jets&marks=0&v=3_-1.0335835808_4.6411960525_1.4021946587`).
 - **On `234567` and `oooo` a long slider under the Weave, after a cut, loses the assignment**: the next print's piece is laid over the last one in one go (`linkOf`, `src/tc-kernel.js`).
-- **Under a Length the ink goes over from piece to piece as one rigid picture.** Taken over tile by tile, each place at the same share of its tile, it would go with the pattern everywhere, and there would be no tear at a wall of the piece (`computeRemapH` in `src/fluid-loop-domain.js`, `uRemapM` in `src/fluid-shaders-fold.js`). Done when a speck of ink three units off the middle stays on its cone point through a stroke of a Length.
 - **The sheets of the time offsets made the fluid's programs an eighth longer**, for every page (`SHEETS_GLSL`, `src/fluid-sheets.js`, up to three times in one text). A real card does not mind, but the page counts signs in two places: a program over 3,000 is not linked ahead under a running picture on a phone (`SHORT`, `src/card-programs.js`), and four of the flow's are 3,581 to 3,905 now for 2,541 to 2,801. Said once in a text, and without the functions that a program does not use, they would be short again.
 - **For one step after another assignment is put on in a zoomed view the window of finer ink has the walls of the last piece**, so it can lay the ink of jets of other times at their nozzles (`src/fluid-gl-child-step.js` runs before `src/fluid-hyp-zoom-sync.js`). Read in the source, not seen in a picture.
 - **The browser's Back out of a print that shows no assignment** (the Ripples) clears the one that was waiting for the Jets, for that address does not say it.
+- **A running jet's mouth hops as a slider's stroke ends** (Wed 30 Dec 2026, Hub #646). While the slider moves the mouth goes with the ink; on the new piece it is laid at the place that is reckoned for it there, .01 to .04 of a unit away under a Length and up to .067 under a Twist (9 and 15 px on the laptop; 7.9 levels in one picture, among 2.9 to 4.8, on `3××` in the half-plane at a zoom of 8). It could start from the place that the map gives (`src/slide-map.js`) and go over in half a second. Done when no picture after a stroke there changes by more than 1.5 times the one before.
 
 **Done when** a drawing on `2222` stands through ten cuts and a link, and each of the others is mended or has a line here that says why not.
 
@@ -1290,7 +1283,6 @@ Met while the generators were made larger (`REQUESTS.md`, n-1228-121802), and ol
 - **On a tube's ring a line of the pen that goes round is kept as two or three** (`roomFor`, `src/ring-copies.js`): past ten units its steps have no digits left. Done when it may go on by copies of its own.
 - **`print=kagome` on `22f` shows no band, on any view**; a link alone brings it. Done when it is the Weave there, as on `ff`.
 - **Past a Length of 6.3 `ff` and `f∗` lose their colors at some Lengths, on every view**: of 60 Lengths between 6.5 and 7 three colors do not fit at 10 on `ff` and at 40 on `f∗` (*These offsets do not fit the group*), for the walls' numbers there do not say that two ways are one. Done when they fit at each.
-- **On the band the far repeats of a tube leap with every new piece while the slider pulls its Length**, by as many times the pull as they stand repeats away, for the band shows the piece as long as that is, and it is made anew at every ninth picture or so. The conformal ring and the geodesic strip show it by the Length of now (`ownScale`, `src/fluid-ring-round.js`; `goesWithShape`, there too, takes the ink over with the shape). Done when the band does, and in the Jets no picture of a pull changes by more than twice the one before.
 - **In colors or times the ball in the middle of `22f` flickers under the Length's slider, and two on the waist of `f×` change theirs at 1.4**, on every chart. All sliders of the hyperbolic surfaces were gone through, 873 with their assignments, the surface standing at each of their Lengths, and no other ball does. On `22f` the nozzle of the funnel is told to stand in the one copy at most Lengths and in the other at one in seven, scattered singly between .6 and 4, while its feature's own copy is told as the same both times (`homeward`, `src/jet-copies.js`; the frame that is nearest to the middle, `createAnchorWalk`, `src/jet-anchors-hyp.js`): two images of its line are as near, and rounding takes the one or the other. On `f×` no nozzle has a copy of its own (`homesOf`, `src/jet-anchors.js`: none on a tube), and a wall of the piece passes over the two. Done when a slider drawn in steps of .01 changes the color of no ball on the four tubes.
 - **In three colors a short `ff` is dark from half way out in its funnels** (its piece is three copies there, and the ink ends where their grid does), and has its ink there at a stroke as the slider passes a Length of 2.28, where the walls carry the colors.
 
