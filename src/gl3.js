@@ -113,10 +113,11 @@ export { MAXE, labelCovered, nudgeIn };
 /** How long a handle's cuffs take to come or go, ms (createStage3, S.setCuff). */
 const CUFF_MS = 360;
 
-export function computeMeshSanity(verts, vertCount, idx, idxCount, pose = null) {
+/** How sound a mesh is: how many of its points are no place, how many of its triangles have no area (or a corner that is none), and how far a tube of the pose stands off the rims that it joins. */
+export const computeMeshSanity = (verts, vertCount, idx, idxCount, pose = null) => ({ ...unsoundIn(verts, vertCount, idx, idxCount), maxCuffGap: cuffGapOf(pose) });
+function unsoundIn(verts, vertCount, idx, idxCount) {
   let nonFiniteVerts = 0;
   let zeroAreaTris = 0;
-  let maxCuffGap = 0;
   const vCount = Math.max(0, Math.min(vertCount | 0, verts ? Math.floor(verts.length / 12) : 0));
   for (let i = 0; i < vCount; i++) {
     const o = i * 12;
@@ -143,6 +144,10 @@ export function computeMeshSanity(verts, vertCount, idx, idxCount, pose = null) 
     const area2 = cx * cx + cy * cy + cz * cz;
     if (!Number.isFinite(area2) || area2 <= 1e-18) zeroAreaTris++;
   }
+  return { nonFiniteVerts, zeroAreaTris };
+}
+function cuffGapOf(pose) {
+  let maxCuffGap = 0;
   if (pose && typeof pose === 'object') {
     const tubes = Array.isArray(pose.tubes) ? pose.tubes : [];
     for (let ti = 0; ti < tubes.length; ti++) {
@@ -181,11 +186,7 @@ export function computeMeshSanity(verts, vertCount, idx, idxCount, pose = null) 
       }
     }
   }
-  return {
-    nonFiniteVerts,
-    zeroAreaTris,
-    maxCuffGap: Math.round(maxCuffGap * 10000) / 10000,
-  };
+  return Math.round(maxCuffGap * 10000) / 10000;
 }
 
 /** The stage's view at home (its first view, S.resetView, the 0 and Home keys): round-plate.js's eye, at zoom 1. */
@@ -267,8 +268,10 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.camera = () => null;                // (a stage that cannot draw has no eye to lend: unfoldview.js then looks from its own)
   // (the page hands the stage its colours as it opens. A stage that cannot draw had no setTheme, so in a browser with
   // no WebGL2 the page stopped there and never came up: found on Sat 5 Dec 2026. It keeps the colours and draws nothing)
-  let meshDiag = { nonFiniteVerts: 0, zeroAreaTris: 0, maxCuffGap: 0, glErr: 0 };
-  S.meshStats = () => ({ ...meshDiag });
+  let meshDiag = { nonFiniteVerts: 0, zeroAreaTris: 0, maxCuffGap: 0, glErr: 0 }, isLookedAt = true;
+  /** The mesh's points and triangles are gone through when somebody asks how sound it is, as an episode does now and then, or before a part of it is laid anew. (Until Wed 30 Dec 2026 that was done for every mesh of a slider, a tenth of a picture of 22∗) */
+  const lookAtMesh = () => { if (!isLookedAt) Object.assign(meshDiag, unsoundIn(fig.pverts, fig.pn, fig.pidx, fig.pi)); isLookedAt = true; };
+  S.meshStats = () => { lookAtMesh(); return { ...meshDiag }; };
   S.handleStats = () => null;
   S.cutBandInfo = () => null;
   S.getGpuMetrics = () => null;
@@ -916,6 +919,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   let laidBody = null, laidLit = '';
   /** ... but for what comes last in the mesh, the line and the beads of a Twist (gl3-figure.js, again): they go with the slider, and are a thousand points by themselves. */
   function layAgain(printed) {
+    lookAtMesh();
     const from = fig.again(S.deco || {}, S.theme, { printed });
     if (!from) return;
     const { pn, pi, pverts, pidx } = fig, tail = (target, buf, data, at, count, cap) => {
@@ -943,6 +947,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       prevTopo = 0; prevPn = 0; prevPi = 0;
       prevBalls = []; prevBeads = [];
     }
+    if (!S.pose) lookAtMesh();                                                // (nothing comes in the place of the mesh that is taken away: what is said of it stays)
     fig.clear(); shade = null;
     if (S.tubeLines) S.tubeLines.length = 0; else S.tubeLines = [];
     shape = 0;
@@ -964,8 +969,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     prevPvbCap = uploadDynBuf(gl.ARRAY_BUFFER, prevPvb, prevPverts, pn * 3, prevPvbCap);
     pibCap = uploadDynBuf(gl.ELEMENT_ARRAY_BUFFER, pib, pidx, pi, pibCap);
     gl.bindVertexArray(null);
-    const sanity = computeMeshSanity(pverts, pn, pidx, pi, S.pose);
-    meshDiag = { ...sanity, glErr: 0 };
+    meshDiag = { nonFiniteVerts: 0, zeroAreaTris: 0, maxCuffGap: cuffGapOf(S.pose), glErr: 0 }; isLookedAt = false;
   }
 
   // ---- the shutter (blur3.js)

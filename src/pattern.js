@@ -27,7 +27,7 @@ import { featureScene } from './feature-scene.js';
 import { alongRing, isOnceRound } from './ring-chart.js';
 import { neighboursFlat, modelOf } from './flat.js';
 import { collarsEuclid } from './euclid-collars.js';
-import { collarsSphere, clipHalfPlane } from './sphere.js';
+import { collarsSphere, clipHalfPlane, farthest } from './sphere.js';
 import {
   OVERLAP, OWN, RMAX, ROUND, CUSP_DEEP, FUNNEL_DEEP, NECK_SHARE,
   ringCount, softenArr, cornerFrame, cornerBase, neckDepth, rims, pick,
@@ -82,22 +82,26 @@ function countFrom(nbrs) {
   for (const q of nbrs) if (!best || q.d < best.d - 1e-7 || (Math.abs(q.d - best.d) <= 1e-7 && q.f < best.f)) best = q;
   return best ? Math.atan2(best.u[1], best.u[0]) : 0;
 }
+/** So little of the way to a neighbour the collar goes, at the least, and the cell half of it. */
+const leastShare = (overlap, own) => Math.min(1, overlap, own) / 2;
 /**
  * The collar round the origin of a chart in which straight lines are geodesics (the Klein disc of the hyperbolic
- * plane, or the plane itself), given the other cone points there as { f, u: unit direction, d: distance }.
- * tanhOf maps a distance to the chart's radius (tanh, or the identity). Returns { ring, reach }.
+ * plane, or the plane itself), given the other cone points there, the nearest first, as { f, u: unit direction, d: distance }.
+ * tanhOf maps a distance to the chart's radius (tanh, or the identity). Returns { ring, reach, held }: held, how far the ring and the cell go at the most. A neighbour whose line passes beyond that cuts nothing off, nor does any after it.
  */
 function collarIn(f, nbrs, tanhOf, big, overlap, own = OWN) {
-  let ring = [], cell = [];
+  let ring = [], cell = [], held = Infinity;
   for (let a = 0; a < 16; a++) { const t = (2 * Math.PI * a) / 16; ring.push([big * Math.cos(t), big * Math.sin(t)]); cell.push([big * Math.cos(t), big * Math.sin(t)]); }
   for (const q of nbrs) {
+    if (held * (1 + 1e-9) < tanhOf(leastShare(overlap, own) * q.d)) break;
     cell = clipHalfPlane(cell, q.u[0], q.u[1], tanhOf(q.d / 2), 0);
     ring = clipHalfPlane(ring, q.u[0], q.u[1], tanhOf(((q.f === f ? Math.min(own, overlap) : overlap) * q.d) / 2), 0);
     if (ring.length < 3 || cell.length < 3) break;
+    held = Math.max(farthest(ring), farthest(cell));
   }
   let reach = 0;
   for (const v of cell) reach = Math.max(reach, Math.hypot(v[0], v[1]));
-  return { ring, reach };
+  return { ring, reach, held };
 }
 
 /** How far a convex polygon round the origin lies in each of n evenly spaced directions, counted from phi0. */
@@ -126,8 +130,11 @@ const RING_FLAT = 72;
 function collarsE(model, overlap, starts, opts = {}) {
   const { st } = model, m = modelOf(st), out = [], fast = !!opts.fast;
   for (let f = 0; f < 4; f++) {
-    const c = m.pts[f], nbrs = neighboursFlat(st, f, 3 * Math.max(m.L, m.h * 2)).map((q) => ({ f: q.f, u: [(q.p[0] - c[0]) / q.d, (q.p[1] - c[1]) / q.d], d: q.d })).sort((a, b) => a.d - b.d);
-    const got = collarIn(f, nbrs, (x) => x, 50, overlap, opts.own);
+    // (the nearest say how far the collar goes. The others are asked only where those do not hold it on every side, or where there is not one of each sort among them)
+    const c = m.pts[f], share = opts.own ?? OWN, all = 3 * Math.max(m.L, m.h * 2), near = all / 3;
+    const within = (r) => neighboursFlat(st, f, r).map((q) => ({ f: q.f, u: [(q.p[0] - c[0]) / q.d, (q.p[1] - c[1]) / q.d], d: q.d })).sort((a, b) => a.d - b.d);
+    let nbrs = within(near), got = collarIn(f, nbrs, (x) => x, 50, overlap, share);
+    if (!(1.01 * got.held < leastShare(overlap, share) * near && nbrs.some((q) => q.f === f) && nbrs.some((q) => q.f !== f))) { nbrs = within(all); got = collarIn(f, nbrs, (x) => x, 50, overlap, share); }
     if (opts.make) {
       // (the cell as measured, for the other prints: see `rims`)
       const n = fast ? Math.max(24, RING_FLAT >> 1) : RING_FLAT, w = (2 * Math.PI) / n, phi0 = starts ? starts[f] || 0 : countFrom(nbrs);

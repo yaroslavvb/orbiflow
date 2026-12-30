@@ -96,7 +96,10 @@ section('his notes of Tue 22 Dec 2026, 12:23, 12:28 and 12:55: every surface tha
     await page.evaluate(() => window.orbiflow.setPrint('plane')); await rest(page); await waitFrames(page, 4); const bared = await figure(page);
     await page.evaluate(() => window.orbiflow.setPrint('quotient')); await rest(page);
     await page.evaluate(() => window.orbiflow.setDecompose(true)); await rest(page); await waitFrames(page, 6);
-    const cut = await up(page), under = await figure(page), named = await page.evaluate(() => [...document.querySelectorAll('#labels3 > .fig-label')].filter((e) => getComputedStyle(e).visibility !== 'hidden' && (e.textContent || e.querySelector('svg')) && e.getClientRects().length).length);
+    // (a twentieth to a fifth of a second after it stands the page moves once more for as long, and while it moves the names are in its picture and not beside it: so they are asked for until it stands for good)
+    const beside = () => [...document.querySelectorAll('#labels3 > .fig-label')].filter((e) => getComputedStyle(e).visibility !== 'hidden' && (e.textContent || e.querySelector('svg')) && e.getClientRects().length).length;
+    await page.waitForFunction(`(${beside})() >= 4`, null, { timeout: 3000 }).catch(() => {});
+    const cut = await up(page), under = await figure(page), named = await page.evaluate(beside);
     await page.evaluate(() => window.orbiflow.setDecompose(false)); await rest(page); await waitFrames(page, 6);
     const whole = await up(page), dressed = await figure(page);
     ok(under.length > 1500 && named >= 4 && apart(bared, under) > 0.3 && whole.torus === 'paint' && dressed.length > 1500 && apart(bared, dressed) > 0.3, 'under the scissors the figure stays, cut, in a print and with its names beside it; with them put away it wears a print', `(${cut.print}, ${named} names, ${pct(apart(bared, under))} another colour than the bare figure; then ${whole.print}, ${pct(apart(bared, dressed))})`);

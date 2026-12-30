@@ -30,6 +30,13 @@ section('his note of Sat 12 Dec 2026, 17:31: dashed mirror and glide lines on th
           super.closePath();
           this.__cur = null;
         }
+        // (while the picture moves the dashes are traced once, and each copy of the ball takes them by one call: src/sphere-dashes.js)
+        addPath(path, m = {}) {
+          super.addPath(path, m);
+          const { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 } = m;
+          for (const sub of path.__subs || []) this.__subs.push(sub.map(([x, y]) => [a * x + c * y + e, b * x + d * y + f]));
+          this.__cur = null;
+        }
       }
       window.Path2D = TrackedPath2D;
       window.__dashSpy = { on: false, nonEmptyDashCalls: [], strokes: [] };

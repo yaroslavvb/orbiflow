@@ -11,7 +11,7 @@ import { load } from '../mini/test/kit.js';
 import { probe, share } from './mini-probe.mjs';
 
 // Some with very small nozzles. Their ink stands in thin lines.
-// The z is that of the full app, for which 1 shows a plane from farther away than we do.
+// The z is that of the full app. It brings a plane nearer than it opens, and with it its thin lines.
 const views = [
   '*442&tc=t2.0.0.r0&z=1.88',
   '*244&tc=t2.0.0.r0&z=1.88',

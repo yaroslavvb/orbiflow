@@ -368,6 +368,12 @@ export function sheetCopies(G, pad) {
   return out;
 }
 
+/** How a path that was traced in the sheet's own unit, v up, about its place (u0, v0), is laid in a copy of the ball (sheetCopies): the matrix that addPath takes. */
+export function onSheet({ cx, cy, S, ox, oy }, { s, u, v }, u0 = 0, v0 = 0) {
+  const k = s * S;
+  return { a: k, b: 0, c: 0, d: -k, e: cx + S * (u + s * u0 + ox), f: cy - S * (v + s * v0 + oy) };
+}
+
 /** The copy of the point q of the ball that is nearest to a place of the sheet: [u, v]. `quick`: by the sheet's table. */
 export function sheetNear(chart, from, q, quick = false) {
   const T = sheetOf(chart), Z = (quick && T.quick || T.fromBall)(q, [0, 0]);

@@ -250,6 +250,24 @@ test('the offsets go with a slider however long its steps are: one, five and for
   tcClear();
 });
 
+test('and none is lost where the walls of the surface stand far off, from one end of a slider to the other', () => {
+  // (the way home from a far copy went over a wall that was known to seven digits, and ended up to a unit beside the piece's point; and a mirror eight units off was followed to one a unit beside it. Until Wed 30 Dec 2026 the offsets were lost
+  // or another map's after 1,610 of 32,768 such steps, on 166 of 512 ways along a slider, over 55 surfaces of the catalogue and by typed names)
+  const wrong = [];
+  for (const [sig, law, id] of [['oof', 'c2.1', 1], ['o6*i7*', 'c2.1', 2], ['i6f*33i*', 't2.r0', 1], ['5*9448*2', 'c2.1', 1], ['8*23*3i4', 'c2.1.0.0.1', 2]]) {
+    const m = decode('k=' + sig), { len } = cutsOf(m).find((c) => c.id === id), way = (a, b, n) => Array.from({ length: n }, (_, k) => a * (b / a) ** ((k + 1) / n));
+    tcClear(); tcSet({ ...tcParse(law), sig: tcSigOf(m) });
+    assert.ok(tcPlanOn(m, baseFluidDomain(m)), `${sig} takes ${law}`);
+    for (const at of [...way(len, 0.6, 16), ...way(0.6, 7, 32), ...way(7, len, 16)]) {
+      setLen(m, id, at);
+      const plan = tcPlanOn(m, baseFluidDomain(m));
+      if (!plan?.tc.prev) { wrong.push(`${sig} under ${law} at ${at.toFixed(2)}: ${plan ? 'by the places in the list alone' : 'lost'}`); break; }
+    }
+  }
+  assert.deepEqual(wrong, []);
+  tcClear();
+});
+
 test('every generator of a surface is known by the names of the tiles it leads over, a half turn and a mirror that lay the tile on its own spot too', () => {
   for (const sig of ['3333', 'o3', 'ooo', 'oooo', 'ooof', '*3232', '22*3', '22*2', '22*∞', '22f', '2f2', 'f22', '3*33', '3*22', '4*22', 'x*3', '2*33', 'xxx', '*2323']) {
     // (long handles have generators that lead ten units out, and are known to four places there)

@@ -21,6 +21,7 @@ import { KLEIN_ID, UHP_ID, BAND_ID, RADIAL_ID, RIEMANN_ID, RING_ID, PROJ_ID } fr
  *                    chart has no place for it.
  *   space(P, x, t)   the point itself, into t
  *   pieces           the chart hides or tears: scrolls are drawn in pieces (see the head of this file)
+ *   endless          the chart goes on for ever round a far point, the one of the ball that is farthest from the eye: the stereographic one
  *   limb             { cx, cy, R, k }: the circle a globe ends at, and how many pixels a unit of length has there at the most; or null
  *   peirce           the chart's geometry where it is Peirce's square, or null
  *   whole            the chart tears nothing, however long a stretch is in it: every one of the hyperbolic plane, and past 16 times the camera there (draw-ink.js)
@@ -46,7 +47,7 @@ export function carrier(disc, kind) {
   const t = [0, 0, 0];
   const at = (P, x) => { t[0] = P[0] * x[0] + P[1] * x[1] + P[2] * x[2]; t[1] = P[3] * x[0] + P[4] * x[1] + P[5] * x[2]; t[2] = P[6] * x[0] + P[7] * x[1] + P[8] * x[2]; };
   const space = (P, x, o) => { at(P, x); o[0] = t[0]; o[1] = t[1]; o[2] = t[2]; };
-  const base = { put: null, space, pieces: false, limb: null, rim: null, peirce: null, both: null, swings: false, tube: null, number: '', inverted: null, reach: (P, x, r, k) => r * k };
+  const base = { put: null, space, pieces: false, endless: false, limb: null, rim: null, peirce: null, both: null, swings: false, tube: null, number: '', inverted: null, reach: (P, x, r, k) => r * k };
   // (a point behind a limb: the point of the limb it is hidden behind)
   const hide = (out, cx, cy, R, x, y) => { const r = Math.sqrt(x * x + y * y); if (r > 1e-6) { out[0] = cx + (R * x) / r; out[1] = cy - (R * y) / r; } else { out[0] = cx + R; out[1] = cy; } return 2; };
   if (kind === 'H' && typeof disc.hypGeom === 'function') {
@@ -197,7 +198,7 @@ export function carrier(disc, kind) {
       };
     }
     // (stereographic: the point opposite the middle is nowhere, and what lies close to it is far off the picture)
-    return { ...base, pieces: true, put: (P, x, out) => { at(P, x); if (t[2] < -0.9995) return 0; projectSphereInto(G, t, out); out[3] = 1; return Number.isFinite(out[0]) && Number.isFinite(out[1]) ? 1 : 0; } };
+    return { ...base, pieces: true, endless: true, put: (P, x, out) => { at(P, x); if (t[2] < -0.9995) return 0; projectSphereInto(G, t, out); out[3] = 1; return Number.isFinite(out[0]) && Number.isFinite(out[1]) ? 1 : 0; } };
   }
   if (kind === 'E' && disc.euclidChart !== 'plane' && typeof disc.euclidGeom === 'function') {
     const G = disc.euclidGeom();

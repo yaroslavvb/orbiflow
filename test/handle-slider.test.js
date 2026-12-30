@@ -139,3 +139,33 @@ test('while a slider moves, the card is sent where the pattern lies and nothing 
     }
   } finally { Object.assign(globalThis, were); }
 });
+
+test('how sound the mesh of the figure is is said of the one that stands, whoever asks and whenever, and of the last one where none stands', async () => {
+  const were = { window: globalThis.window, document: globalThis.document };
+  globalThis.window = { devicePixelRatio: 1, addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) };
+  globalThis.document = { addEventListener() {}, createElement: () => ({ style: {}, getContext: () => null, addEventListener() {}, setAttribute() {}, remove() {} }) };
+  try {
+    const stage = stageOf([], []), m = moved('oo'), whole = printedUnfold(m, { disc: true }), { pos, ...mesh } = whole.mesh.at(1);
+    let at = 1000;
+    /** The figure with so many of its places no place at all, laid whole. (Nobody asks how sound it is meanwhile: a slider lays one in every picture, and an episode asks now and then) */
+    const show = (many) => {
+      const own = pos.slice();
+      for (let i = 0; i < many; i++) own[3 * i] = NaN;
+      stage.setTorusUnfold({ t: 1, tile: 0, shape: { ...whole, mesh: { at: () => ({ ...mesh, pos: own, body: own }) } }, view: m.st.view, near: null });
+      stage.setPose(modelPose('double'));
+      stage.render(at += 17);
+    };
+    show(0);
+    do await new Promise((r) => setTimeout(r, 20)); while (shaderCompile.getState().active);
+    show(0);
+    const sound = stage.meshStats();
+    assert.equal(sound.nonFiniteVerts, 0);
+    show(3); show(5);
+    assert.equal(stage.meshStats().nonFiniteVerts, 5);
+    assert.deepEqual(stage.meshStats(), stage.meshStats());
+    show(2); show(0);
+    assert.deepEqual(stage.meshStats(), sound);
+    show(4); stage.setPose(null); stage.render(at += 17);
+    assert.equal(stage.meshStats().nonFiniteVerts, 4, 'nothing has come in its place');
+  } finally { Object.assign(globalThis, were); }
+});

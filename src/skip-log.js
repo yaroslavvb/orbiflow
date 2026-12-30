@@ -662,7 +662,7 @@ export function createSkipLogger(deps = {}) {
   }
 
   function readTrackedSnapshot(view = currentView) {
-    const rawUi = tryCall(deps.getUiState);
+    const rawUi = tryCall(deps.getOpenNow ?? deps.getUiState);
     const curHash = safeGetAddressHash();
     const p = readParam('p', '', curHash) || '';
     const c = readParam('c', '', curHash) || '';

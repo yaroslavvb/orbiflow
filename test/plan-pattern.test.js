@@ -1406,8 +1406,8 @@ function drawPlane(f) {
   const drawOpts = optionsOf(f, look, chosen, built, scNow, drawPlan);
   const scDrawn = paintPlane(f, look, scenePlan, drawPlan, drawOpts, t1);
   times.paint = performance.now() - t2;
-  // (a picture for the Surface alone, torus-print.js, paintFine: it is no frame of the page's, and nothing follows on it)
-  if (coat.apart) return;
+  // (a picture for the Surface alone, torus-print.js, paintFine: it is no frame of the page's, and nothing follows on it. But one that has the frame to itself is that frame's, and comes once more, whole, at rest)
+  if (coat.apart && !coat.alone) return;
   noteCosts(f, scDrawn);
   if (base.nonFluidDraw) fstate.drewNonFluid2 = true;
   finishRestTimer(phase.rest, performance.now(), base.fluidOn);
@@ -1635,7 +1635,7 @@ function paintPlane(f, look, scenePlan, drawPlan, drawOpts, t1) {
   try {
     disc.draw(drawOpts);
     if (ask(planFallback(scenePlan), answers).redraw) ({ sc, seedTags } = paintWithScene(f, look, scenePlan, drawPlan, drawOpts, t1));
-    if (seedTags) page.pane.tagsSeeded = true;
+    if (seedTags && coat.apart !== 'plain') page.pane.tagsSeeded = true;
     keepAnchor(f, look);
   } finally {
     perf.endSpan(spanDiscDraw, finishChainGl);

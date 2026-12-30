@@ -305,17 +305,22 @@ test('a ball that a hand has turned in the one app stands so in the other', () =
   }
 });
 
-// Many surfaces open there with the scissors on, and Play does not go with those.
-test('a view that plays goes on in the full app, on every surface of the catalog', () => {
+// Many surfaces open there with the scissors on. Their card takes the picture aside, and Play does not go with them.
+// Asked whether "Full" should open such a surface without, he said "yes" (typed, Wed 30 Dec 2026).
+test('a view opens in the full app without the scissors, and one that plays goes on, on every surface of the catalog', () => {
   const opts = { prints: ['quotient'], eye0: {}, flatChartOf: () => 'plane', defaultTabOf: () => 'pattern' };
   const withScissors = [];
   for (const sig of catalog) {
-    const { hash } = new URL(stand(`#k=${sig}&print=quotient&play=1`).fullAddress());
-    const model = readModel(hash);
-    const { go, dec } = lookOf(hash, model, opts);
-    assert.deepEqual([go, dec], [true, false], hash);
-    assert.equal(lookOf(hash.replace('&play=1', ''), model, opts).dec, decByDefault(model, false), hash);
-    if (decByDefault(model, false)) withScissors.push(sig);
+    for (const plays of [false, true]) {
+      const { hash } = new URL(stand(`#k=${sig}&print=quotient&play=${+plays}`).fullAddress());
+      const model = readModel(hash);
+      const { go, dec } = lookOf(hash, model, opts);
+      assert.deepEqual([go, dec], [plays, false], hash);
+      // A link of before says nothing of them. Then they are off where it plays, and else as the surface opens there.
+      const opened = decByDefault(model, false);
+      assert.equal(lookOf(hash.replace('&dec=0', ''), model, opts).dec, opened && !plays, hash);
+      if (opened && plays) withScissors.push(sig);
+    }
   }
   assert.ok(withScissors.length > 9 && withScissors.includes('22x'), withScissors.join(' '));
   // Who has chosen a feature has the scissors on all the same.
@@ -484,9 +489,15 @@ test('saved assignments keep the same ordered generators wherever the old list w
     const scene = surface(sig);
     const domain = scrollLayoutDomain(reference(sig));
     const previous = tcGens(domain);
-    if (sig === 'oooo' || sig === 'ooooooo') {
-      // (the full app's far walls are inexact there: its list is longer than it need be, and another in each browser; and
-      // its piece of ooooooo stands about another middle than Mini's cell since Fri 25 Dec 2026, when it became whole there too)
+    if (sig === 'oooo') {
+      // (since Tue 29 Dec 2026 as many, and the same ones but for two necks at the end: of those that are as good either app takes others, and no offset without a reversal moves a neck)
+      assert.deepEqual([previous.length, scene.generators.length], [10, 10]);
+      const same = scene.generators.map((g, i) => matDiff(g.matrix, previous[i].M) < 1e-4 * Math.max(...g.matrix.map(Math.abs)));
+      assert.deepEqual(same, [...new Array(8).fill(true), false, false]);
+      continue;
+    }
+    if (sig === 'ooooooo') {
+      // (the full app's piece stands about another middle than Mini's cell since Fri 25 Dec 2026, when it became whole there too: its list is longer)
       assert.ok(previous.length > scene.generators.length, sig);
       assert.equal(scene.walls.length, 12 * sig.length - 6, sig);
       const token = 'c2.' + previous.map((_, i) => (i === 1 ? 1 : 0)).join('.');
@@ -708,7 +719,7 @@ test('beside a mirror the ink of a jet stands where it does in the full app, at 
   for (const sig of ['*442', '*632', '*2222', '*642', '*2223', '*3333', '*532', '**', '22*', '*x', '***', '*']) {
     const model = reference(sig), s = withPage(surface(sig));
     const there = buildJets(model, baseFluidDomain(model)).jets.map(({ off = 0, radius }) => off / radius);
-    const here = nozzles(s, assign(s)).filter(({ push }) => push).map(({ toMirror, radius, usual }) => (radius > usual ? null : Math.hypot(...toMirror)));
+    const here = nozzles(s, assign(s)).filter(({ push }) => push).map(({ mirror: [ahead, aside, off], radius, usual }) => (radius > usual || (!ahead && !aside) ? null : off / radius));
     const [full, mini] = [there, here].map((list) => [...new Set(list.filter(Boolean).map((x) => x.toFixed(1)))].sort());
     assert.ok(mini.length > 0, sig);
     assert.deepEqual(mini.filter((x) => !full.includes(x)), [], `${sig}: ${mini} here, ${full} there`);
@@ -717,9 +728,9 @@ test('beside a mirror the ink of a jet stands where it does in the full app, at 
   let code;
   jets('#k=*642', { made: (name, text) => name.startsWith('finish') && (code = text) });
   for (let size = 0.1; size < 1.01; size += 0.05) {
-    const { fromNozzle } = functionsOf(code, { toMirror: [0, 1], owners: [0], places: [0, 0, 1, 0], copies: [0, 0, 1, 1], wayTo: () => [0, 0], nozzle: size });
-    const [, y] = fromNozzle([0, 0], 0);
-    assert.ok(Math.abs(1 + y - nearMirror(size)) < 1e-12, `a nozzle of ${size} stands ${1 + y} as far off here, and ${nearMirror(size)} there`);
+    const { fromNozzle } = functionsOf(code, { nozzle: size });
+    const [, y] = fromNozzle([0, 0], [0, 1, 1]);
+    assert.ok(Math.abs(1 - y - nearMirror(size)) < 1e-12, `a nozzle of ${size} stands ${1 - y} as far off here, and ${nearMirror(size)} there`);
   }
 });
 

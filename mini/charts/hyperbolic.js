@@ -51,7 +51,6 @@ export default [
     kind: 'H',
     level: true,
     zoom: [1, 128],
-    start: 0.5 / 0.47, // it fills the window, as in the full app
     edge: ([, y]) => 1 - Math.abs(y),
     edgeGLSL: '1.-abs(z.y)',
     toModel: (z) => banded(z, 0.9999),

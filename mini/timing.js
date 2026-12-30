@@ -8,11 +8,7 @@ import { leastBy, quantile, total } from './math.js';
 const rates = [
   24, 25, 30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 180, 200, 240, 280, 300, 360, 480, 500,
 ];
-const closest = (hz, lowest) =>
-  leastBy(
-    rates.filter((rate) => rate >= lowest),
-    (rate) => Math.abs(rate - hz),
-  );
+const closest = (hz, lowest) => leastBy(rates, (rate) => (rate < lowest ? Infinity : Math.abs(rate - hz)));
 
 // Count the refreshes of the screen over all callbacks, even those that draw
 // nothing, and draw at every div-th, as close to `pictureHz` a second as it

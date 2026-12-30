@@ -455,6 +455,9 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
 - **Of two that are equally near the last digit takes one, and Node takes another than Chrome** (Tue 29 Dec 2026). On the solids the Quotient's light triangle was the nearer of two mirror images that are equally near. A test in Node had the page and Orbiflow Mini alike on `∗532`,
   and on the two pages in Chrome light and deep had changed places. Choose by a sense or a side, never by a tie, and ask as another browser does: `elsewhere` (`test/_other-browser.js`) gives every sine another last digit. A comparison with the built page comes before a list of exceptions.
 - **Two ways to draw one picture can be held to each other in plain Node (Tue 29 Dec 2026).** `test/_soft-card.js` takes the buffers and the programs' own texts and draws a picture of a hundred pixels in a second or less. It had the class of the flat Quotient within 2 of 255 while no browser was to be had, and Chrome and WebKit said the same afterwards.* *Hold the two to each other at both ends of every slider and from the least zoom: "stones never touch" had been read off the shapes that the pages open with, and was wrong at a Length of .8 and of 5.
+- **The page moves a second time.** A twentieth to a fifth of a second after the scissors are put on and the figure stands, it moves once more for as long, and while anything moves the names are in its picture and not beside it. A check that looked once, six frames after the first rest, found them or not by how fast the machine was, and laid that to a
+  commit that had nothing to do with it (Wed 30 Dec 2026). Ask for a thing until it is there, with an end to the asking, and before you bisect trace the state frame by frame on both builds.
+- **The budgets' own sample is worth a run after a mend too.** A second reader's mend of a rim had the ball of the inverted plane looked at in 6,300 places a picture, at twice `main`'s calls. No test told it and no picture showed it (the same day).
 
 ## 3. Measuring motion
 
@@ -866,6 +869,13 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
   a cusp none of the tiles round it led on, and the pane was empty: one such view in ten, but one in a thousand of those taken by chance, so
   that sweeps had passed it by (Fri 25 Dec 2026). The walk sets out from the window's own tile too (`startInWindow`, `src/tile-walk.js`).
   Stand the picture's middle deep in a cusp on purpose.
+- **Deep in a cusp a product of motions keeps the place and loses the way** (Wed 30 Dec 2026). Which way the cusp lies in the picture stands in the view's last digits: what is wrong with them counts e to twice the depth, ten thousand million times at 11.5, and in
+  a walk round the cusp the square of the rounds as well. A finger's step may be multiplied there. A walk of a thousand copies may not, and the page made one each time that it stood anew: it turned the picture by up to half a turn a step, and no swipe led out of the
+  cusp of `9∞9`. Tell a tile down there by where the cusp lies, how deep the middle is and how far along the horocycle, and go that way along at the middle's own depth (`roundCusp`, `src/tile-locate.js`): up at the horocycle of length 1 the square of the rounds is in it
+  again. Nor is there a digit left of its determinant: whether it turns the plane over is told by its two ways, there and back (`flipOf`, `src/hyp.js`).
+- **One look at a deep view shows none of that, for the pane has one color. Go in by a hand's steps, about in there, and out again; and by a quick hand's too** (Wed 30 Dec 2026). Slow straight strokes on `∞∞∞` and `9∞9`, whose hexagons have round numbers, were turned from eight
+  deep on, and the first mend began at seven. On `25∞`, `4∞∞` and `××∞` steps of a fifth of a unit to a whole one, a little to the side, had turned the picture from four and a half deep on, where the pattern still shows at the foot of the half-plane. Make a link down there and open it, put a
+  slider's place beside the middle, and have colors on: each had a fault of its own (`test/cusp-deep.test.js`).
 - **Between two points that nearly meet there is no direction, only rounding.** A motion made from the direction of a step of a millionth turned the whole picture by up to 125 px, and more the further it had come from where it opened (Thu 24 Dec 2026). A short step is two half turns, about its middle and about its end, and those need no direction (`slideTwice`, `src/hyp.js`). Try steps down to 1e-12, and with the picture 8 units from home.
 - **What Unfold and Cut on one shape cost** (Wed 23 and Thu 24 Dec 2026). Each of these showed on a few surfaces of the
   hundreds, and only once a sweep asked all of them.

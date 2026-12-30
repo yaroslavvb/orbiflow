@@ -49,13 +49,13 @@ export function unshifted({ walls }, tc, { matrix, copy }) {
 export const depthOf = ({ G, center, reach }, matrix) =>
   G.curvature < 0 ? G.dist(center, placeOf(matrix)) - reach : 0;
 
-// The other way round, the copies of a point, each with the hand of the motion that leads there. After the point
-// itself come the nearest first, by a measure and up to a limit of it, but no more than 250. Nobody sees what lies
-// beyond a rim, so that one turns nothing.
+// The other way round, the copies of a point, each with the motion that leads there and its hand. After the
+// point itself come the nearest first, by a measure and up to a limit of it, but no more than 250. Nobody
+// sees what lies beyond a rim, so that one turns nothing.
 export function copiesOf({ walls }, p, measure, limit) {
-  const copies = [{ p, hand: 1, far: measure(p) }];
+  const copies = [{ p, motion: I3, hand: 1, far: measure(p) }];
   for (let i = 0; i < copies.length; i++) {
-    const { p, hand } = copies[i];
+    const { p, motion, hand } = copies[i];
     for (const { inward, what } of walls) {
       const q = apply(inward, p);
       const far = measure(q);
@@ -63,7 +63,8 @@ export function copiesOf({ walls }, p, measure, limit) {
       if (far > limit || copies.some(known)) continue;
       const farther = copies.findIndex((c, j) => j > i && c.far > far);
       const turned = what.flip && what.type !== 'rim' ? -hand : hand;
-      copies.splice(farther < 0 ? copies.length : farther, 0, { p: q, hand: turned, far });
+      const next = { p: q, motion: mul(inward, motion), hand: turned, far };
+      copies.splice(farther < 0 ? copies.length : farther, 0, next);
       if (copies.length > 250) copies.pop();
     }
   }

@@ -29,7 +29,7 @@ import { engineDraws, inksCopies, isFlow, runsOn, takesTc, thinsOut, turnsBands,
 import { tcApplies } from './tc-kernel.js';
 import { picToDomMatrix, tcSigOf } from './fluid-domain.js';
 import { ROWS, skinParts, skinPrint } from './skin-print.js';
-import { nearCopies, reachOf } from './printed-near.js';
+import { nearCopies, reachesPast, reachOf } from './printed-near.js';
 import { coatPlace, inkAsks } from './coat-place.js';
 import { standing as axesStood } from './gl3-printed.js';
 import { openShape, opensOnStage, pictureOf } from './open-unfold.js';
@@ -196,7 +196,8 @@ const drawnInGl = (layer) => ['chain-gl', 'fluid-gl', 'waves-gl'].some((c) => la
 // isAwaited: is what stands on the stage still the print of before (fluid-loop.js, arrive)?   inks: the settings of the print that change its look, in a word
 // scrollsWorn(px): what the Clocks or the Scrolls show now, for a closed figure that works them out for itself (clocks-view.js, worn); null in another print
 // flowPiece: the piece of the surface that the fluid has its ink on (fluid-domain.js), or null;   level: the level of the quality
-export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange, paneDraws = () => false, fluidAlone = () => false, isAwaited = () => false, onPaint = () => {}, onLines = () => {}, busy = () => false, ownChart = () => '', marked = () => false, drawApart = null, inks = () => '', scrollReach = () => 0, scrollsWorn = () => null, layPattern = null, flowPiece = () => null, level = () => 0 }) {
+// isPaneSeen: is the Pattern in sight in a pane of its own, beside the figure (page-layout.js, shown2)?
+export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange, paneDraws = () => false, fluidAlone = () => false, isAwaited = () => false, onPaint = () => {}, onLines = () => {}, busy = () => false, ownChart = () => '', marked = () => false, drawApart = null, inks = () => '', scrollReach = () => 0, scrollsWorn = () => null, layPattern = null, flowPiece = () => null, level = () => 0, isPaneSeen = () => true }) {
   let tile, ctx, shape = null, cell = null, shapeView = null, shapeRoot = 0, seen = null, shown = null, journey = null, zoom = 1, off = MIDDLE, rule = null, drawnAt = 0, seenFrom = null;
   // A print that is a picture, on a surface of the disc. near: the figure read off the copies nearest the picture's middle
   // (printed-near.js; null where it lies nearest as it is), asked at the view `askedAt`; same: was the pattern the same in every
@@ -248,7 +249,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
    * held to what it has in the middle of the Pattern, everywhere (0), and goes over to what the Pattern has as the copies come (1). null: they are the picture's own px.
    */
   function penOf(way, tile = 0) {
-    // (a flat shape under the scissors has a picture of its own, painted in their small pane, besidePane: held to that pane's px a line was three times as wide on the shape as in the picture that the whole stage has without them, and Voronoi's
+    // (a flat shape under the scissors has a picture of its own, painted in their small pane, isApart: held to that pane's px a line was three times as wide on the shape as in the picture that the whole stage has without them, and Voronoi's
     // band on o twice, for it is no wider than it is far from the edge of its piece. Until Tue 29 Dec 2026 all of them swelled as the scissors came on)
     if (way === 'repeat' && page.layout.decomposing && !runsOn(page.print.kind)) { const s = stage.side?.() || PLAIN; return [1 / flatFit(s, s, disc), 0]; }
     if (shape?.kappa !== 1 || isFlow(page.print.kind) || !['own', 'close', 'pane', 'tile', 'round'].includes(way)) return null;
@@ -525,7 +526,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const model = page.view.m, mesh = shape.mesh.at(1), plain = skinPrint(model, 'quotient', { dark: true });
     same = alike(model); handed = otherInk(); askedAt = model.st.view;
     near = plain && same === true ? nearCopies(model, plain, mesh, shape.home, shape.figure && shape.partsOf(plain), handed) : null;
-    if (near && !(near.reach < reachOf(mesh, mul(model.st.view, shape.home)) - 0.05)) near = null;
+    if (near && !reachesPast(mesh, mul(model.st.view, shape.home), near.reach, 0.05)) near = null;
   }
   /** Does the closed figure wear a flow that is the same in every copy of the surface? (Not the Ripples, whose rings are so many px wide in any picture, and are not made of ink) */
   const flowsAlike = () => shape?.kappa === 1 && !rule && !!cell && page.print.torusMode === 'paint' && engineDraws(page.print.kind) && !paneDraws() && alike(page.view.m) === true;
@@ -917,11 +918,19 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   /** Is it that one in the other colours, and nothing else? The one comes out of the other on the sheet itself then (gl3.js, recolour). */
   const recolours = (a, b) => samePlaces(a, b) && a.strands !== b.strands && lookOf({ ...b, strands: a.strands }) === look;
   /**
-   * With the scissors on the stage is in sight as the small pane, and that is the Pattern: a weave has its own colours there, and the ends have their names. The shape's picture is painted apart then, strand by strand and with no names, and
-   * after it the pane has its own again. (Not in the hyperbolic plane, where the shape has pictures of its own as soon as it rests, fine-coat.js; nor of a print that runs. Until Tue 29 Dec 2026 ∗2222 had a star and half a number on its corners)
+   * With the scissors on the stage is in sight as the small pane, and that is the Pattern: a weave has its own colours there, and the ends have their names. The shape's picture is painted apart then, strand by strand and with no names.
+   * (Not in the hyperbolic plane, where the shape has pictures of its own as soon as it rests, fine-coat.js; nor of a print that runs. Until Tue 29 Dec 2026 ∗2222 had a star and half a number on its corners)
    */
   let forShape = false;
-  const besidePane = (as) => page.layout.decomposing && !!drawApart && (!!as.strands || (as.way === 'repeat' && !runsOn(page.print.kind)));
+  const isApart = (as) => page.layout.decomposing && !!drawApart && (!!as.strands || (as.way === 'repeat' && !runsOn(page.print.kind)));
+  /** Is it another picture than the one that the figure has: in another print or theme, or of a surface with another Length? */
+  const isAnother = (as) => !tile || lookOf(as) !== look;
+  /**
+   * Is one of the shape's own to be painted in this frame? Then the loop leaves the Pattern's turn to `paint`: the shape's is first, and the pane's comes after it, and stays; or none, where nobody sees that pane, on a phone and in a narrow
+   * window. (Until Wed 30 Dec 2026 the pane's was painted first, and once more after the shape's: three pictures in each frame under a slider, on a phone too. 2222 in the Pebbles went at 19 to 25 a second there.) Not while a hand slides the
+   * small pane: the shape keeps the picture that it has then, and the pane's is the only one.
+   */
+  const paintsApart = () => !!cell && !!laid && !rule && page.print.torusMode === 'paint' && isApart(laid) && !needsNone() && !isAwaited() && !paneDraws() && (!isPaneSeen() || isAnother(laid) || !(swapped() || stale()));
   // ---- at rest: the print from nearer by, several times (fine-coat.js)
   let fineTile = null, relaid = false, look = '', more = 0;
   /** What its print is, in a word: another one is another picture, wherever the stage stands. */
@@ -975,6 +984,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
         if (pieces.length) { layDown(fineTile, wide, high, [scale, 0, 0, scale], box, pieces); put(fineTile.canvas); done = true; }
       }
     } finally { stand(was); }
+    // (and the list of what is printed is that picture's, seen from its place: who asks for the Pattern's before the stage is given back has it made anew. Found Wed 30 Dec 2026, before it was live: on a phone the stage is given back after the last of
+    // them alone, and the target of a cut of oo, pressed between two, brought a place four units from the cut to the middle)
+    page.pane.scStale = true;
     // (and the canvas that they were laid on is given back with the last of them: 17 MB)
     if (back) { drawApart(false); fineTile.canvas.width = fineTile.canvas.height = 1; }
     return done;
@@ -1115,9 +1127,12 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   // (the card lost all that it had, as in a tab that has long been out of sight, and has none of them any more. Until Fri 25 Dec 2026 nobody said so here: they were taken to be worn still, and what they had been painted for stayed soft)
   stage?.whenAnew?.(() => { if (parts || coming) { noParts(); updateRoll(); } fine.behind(); });
   // (they are painted once the pieces of a cut stand, too: each takes some milliseconds of a frame)
-  const fine = createFineCoat({ stage, page, busy: () => busy() || !!stage.parting?.(), subject, paint: paintFine, tell: (quietly) => updateRoll(quietly), inSight: () => page.layout.decomposing });
-  /** The print is put on the surface: as the rule it is, or as the picture the Pattern has just drawn (drawn). */
-  function paint(drawn = true) {
+  const fine = createFineCoat({ stage, page, busy: () => busy() || !!stage.parting?.(), subject, paint: paintFine, tell: (quietly) => updateRoll(quietly), inSight: () => page.layout.decomposing && isPaneSeen() });
+  /**
+   * The print is put on the surface: as the rule it is, or as the picture the Pattern has just drawn (drawn). pane: the Pattern has not been drawn as yet, for the shape has a picture of its own to come (paintsApart), and this draws it: once,
+   * whoever asks for it first.
+   */
+  function paint(drawn = true, pane = null) {
     if (!cell || page.print.torusMode !== 'paint') return;
     if (rule) warmLater();
     /** What the next picture is to be is settled last: this one has been drawn as the stage stood. */
@@ -1133,7 +1148,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (swapped() || stale()) {
       // (with the picture that it wears, until there is one of the repeat as that lies now: told of the new repeat first, a shape beside the scissors had its print torn for as long as a hand slid the small pane. What it works out for itself
       // reads no picture, and is on it at once. And another print, or another Length, is painted for it there and then, where the small pane still goes on from a flick: until Tue 29 Dec 2026 the old one lay torn on it till that stood still)
-      const isOther = !!laid && besidePane(laid) && (!tile || lookOf(laid) !== look), { way } = laid ?? {};
+      const isOther = !!laid && isApart(laid) && isAnother(laid), { way } = laid ?? {};
       reset(page.print.torusMode, zoom, swapped() || !(scrolls || isOther));
       // (one that has a name is the same mesh with the scissors on)
       leaps = !isPainted(shape?.id) && (way === 'pane') !== (laid?.way === 'pane');
@@ -1168,6 +1183,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
         return;
       }
     }
+    // (painted before anything is measured: the stage may take another size as it is drawn)
+    const apart = !!as && isApart(as);
+    if (apart) { forShape = true; try { drawApart(true); } finally { forShape = false; } } else pane?.();
     const box = stage2.getBoundingClientRect();
     if (!as || !box.width || !box.height || (!as.cell.disc && !disc.scaleE)) return;
     as.folded = as.way === 'pattern' && shape?.kappa === 1 && disc.renderPath?.() === 'domain-gl';
@@ -1224,14 +1242,12 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     // (a print that runs, in one canvas in WebGL with nothing over it: the card can lay it on the tile itself. The other prints are drawn anew where a hand has asked for another picture, and it is not to wait)
     const [one, more] = pieces.filter(([l]) => !(l.id === 'c2' && fluidAlone())), [layer, ...where] = one && !more && (isFlow(page.print.kind) || asGood) && drawnInGl(one[0]) ? one : [];
     const how = layer && { size, to, mid: [box.width/2, box.height/2], where, ground: dark ? [20/255, 20/255, 24/255] : [1, 1, 1] };
-    const beside = besidePane(as);
     // (asked where the picture is painted apart, too, though with no layer: in WebKit the canvas is read again then, and not the bytes of what ran there before)
-    if (late.take(tile, beside ? undefined : layer, how, [dark, as.from ?? page.view.m.st.view, near, as], () => { onWay = false; wearOrWait(); }, asGood)) onWay = true;
+    if (late.take(tile, apart ? undefined : layer, how, [dark, as.from ?? page.view.m.st.view, near, as], () => { onWay = false; wearOrWait(); }, asGood)) onWay = true;
     else {
       onWay = false;
-      forShape = beside;
-      try { layDown(ctx, size, size, to, box, beside && drawApart(true) ? piecesOf(box, !!as.cell.disc).pieces : pieces); } finally { forShape = false; }
-      if (beside) drawApart(false);
+      layDown(ctx, size, size, to, box, pieces);
+      if (apart && isPaneSeen()) { if (pane) pane(); else drawApart(false); }
       wearOrWait();
     }
     settle();
@@ -1242,7 +1258,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     return laid?.chart ?? '';
   }
   return {
-    reset, paint, unfold, changes, chart, through, painterCame, warms,
+    reset, paint, paintsApart, unfold, changes, chart, through, painterCame, warms,
     inkAsked,
     /** Within how much of the disc's radius lies all that the figure reads of the picture of a flow; 1: nobody has asked. */
     inkWithin: () => (spot && worn?.way === 'spot' ? Math.tanh(spot.near.reach / 2) : 1),
@@ -1250,7 +1266,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     // (of a flat shape under the scissors for its own picture alone: the one in their pane, which is in sight, has that pane's)
     px: () => (cell && !rule && page.print.torusMode === 'paint' && (forShape || laid?.way !== 'repeat') && laid?.pen) || null,
     /** And is a weave there strand by strand, each in one colour? */
-    inStrands: () => !!cell && !rule && page.print.torusMode === 'paint' && !!laid?.strands && (forShape || !besidePane(laid)),
+    inStrands: () => !!cell && !rule && page.print.torusMode === 'paint' && !!laid?.strands && (forShape || !isApart(laid)),
     /** Is it to be had in both, for Unfold is open and goes over from the one to the other? */
     inBoth: () => !!journey && !!laid && !rule && hasStrands(),
     /** For the checks: the sharp pictures of a rest. */

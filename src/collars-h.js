@@ -570,14 +570,16 @@ export function around(model, key, start, from, oneSide, ownCut = null, deeps = 
         const r0 = R[0], r1 = R[1], r3 = R[3], r4 = R[4], r6 = R[6], r7 = R[7];
         const nrH = geo.hc[ry];
         if (isOriginPt) {
-          // For origin point, coshGap only needs row 2 (_arMc[6..8]) — reject cg > coshMaxRho BEFORE acosh & seenT.add!
+          // (half of the neighbours are known already: their outline is asked nothing)
+          const cx = m0 * r2 + m1 * r5 + m2 * r8;
+          if (seenT.isKnown(ry, r.par, cx, cy, cz, TileSet.slack(cz))) continue;
+          // For origin point, coshGap only needs row 2 (_arMc[6..8]) — reject cg > coshMaxRho BEFORE acosh!
           _arMc[6] = m6 * r0 + m7 * r3 + m8 * r6;
           _arMc[7] = m6 * r1 + m7 * r4 + m8 * r7;
           _arMc[8] = cz;
           const cg = coshGap(nrH, _arMc);
           if (hasMaxRho && cg > coshMaxRho) continue;
-          const cx = m0 * r2 + m1 * r5 + m2 * r8;
-          if (!seenT.addXYZ(ry, r.par, cx, cy, cz, TileSet.slack(cz))) continue;
+          seenT.addAsked();
           const cgPos = cg > 1 ? cg : 1;
           const noCoshCheck = slack === 0 && cz <= cgPos * nrH.coshR;
           let lb = -1, thFast = -1;
@@ -1187,7 +1189,8 @@ export function rims(model, starts = {}, overlap = OVERLAP, opts = {}) {
     }
     // (room: how near the nearest wall of the cell comes, to another feature and to another copy of this one.
     // What a ribbon's width is taken from: ribOf, below)
-    const res = Array.from(rs);
+    const res = new Array(n);
+    for (let k = 0; k < n; k++) res[k] = rs[k];
     let own = tmax, oth = tmax;
     for (let k = 0; k < n; k++) { if (tOwn[k] < own) own = tOwn[k]; if (tOth[k] < oth) oth = tOth[k]; }
     res.room = { own: own < tmax ? Math.atanh(own) : RMAX, oth: oth < tmax ? Math.atanh(oth) : RMAX, hold, overlap };

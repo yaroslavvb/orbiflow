@@ -41,6 +41,7 @@ function graphics() {
     uniform1f(k, v) { if (k) uniforms[k] = v; },
     uniform2f(k, a, b) { if (k) uniforms[k] = [a, b]; },
     uniform3f(k, a, b, c) { if (k) uniforms[k] = [a, b, c]; },
+    uniform4f(k, ...v) { if (k) uniforms[k] = v; },
     viewport() {}, activeTexture() {},
     pixelStorei() {}, enable() {}, disable() {}, clearColor() {}, clear() {}, blendFunc() {}, blendFuncSeparate() {}, invalidateFramebuffer() {},
     blitFramebuffer() { assert.ok(dst); }, drawArraysInstanced() { assert.ok(dst); calls.draws++; }, drawArrays() { calls.draws++; },

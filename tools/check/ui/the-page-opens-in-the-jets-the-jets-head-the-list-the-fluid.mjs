@@ -157,7 +157,9 @@ section('his note of Sat 5 Dec 2026, 16:31: the page opens in the Jets, the Jets
     const { ctx: pc, page: M } = await open(phone, '', true, true);
     const upM = await jetsUp(M);
     const sm = await state(M);
-    await openPrints(M, true); await M.waitForFunction(() => !document.getElementById('print-menu').hidden); await M.waitForTimeout(260); await waitFrames(M, 2);
+    await openPrints(M, true); await M.waitForFunction(() => !document.getElementById('print-menu').hidden); await M.waitForTimeout(260);
+    // (the page goes up smoothly by what the list lacks of room: float-place.js. On a busy machine that had not ended after a quarter of a second, three times in six on Wed 30 Dec 2026)
+    await M.waitForFunction(() => document.getElementById('print-menu').getBoundingClientRect().bottom <= innerHeight + 0.5, null, { timeout: 2000 }).catch(() => {}); await waitFrames(M, 2);
     const g = await M.evaluate(() => { const m = document.getElementById('print-menu').getBoundingClientRect(); const o = [...document.querySelectorAll('#print-menu .print-opt')].filter((b) => !b.hidden).map((b) => { const r = b.getBoundingClientRect(); return { k: b.dataset.print, h: r.height }; }); const seg = document.querySelector('#ctrl-bar .seg'); return { top: o.map((x) => x.k).join(' '), least: Math.min(...o.map((x) => x.h)), inside: m.top >= 0 && m.left >= 0 && m.right <= innerWidth + 0.5 && m.bottom <= innerHeight + 0.5, wide: document.documentElement.scrollWidth, vw: innerWidth, row: seg.getBoundingClientRect().height }; });
     await M.tap('#print-menu .print-opt[data-print="chain"]'); await M.waitForFunction(() => window.orbiflow.state().print === 'chain'); await waitFrames(M, 3);
     const sc = await state(M);

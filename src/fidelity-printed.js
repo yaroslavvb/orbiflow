@@ -62,19 +62,29 @@ function openPpt({ lies, frame, size, high = size }, W, H) {
 /** How many triangles are looked at, about. */
 const SEEN = 700;
 
-/** Where corner i of the closed mesh is read, in texels; `k`: the first of the three numbers of its place, where it is read off a near copy (or, at rest, off one of the sharp pictures, `lens` times nearer). */
+/**
+ * Where corner i of the closed mesh is read, in texels, into two numbers of `out` from o on; `k`: the first of the three numbers of its place, where it is read off a near copy (or, at rest, off one of the sharp pictures, `lens` times nearer).
+ * (Under a slider each picture asks it of two thousand corners: a list for each of them took a tenth of the script. Wed 30 Dec 2026)
+ */
 function reader({ shape, near, view, cell }, size, uv, fine) {
-  if (!isDiscShape(shape.id)) return (i) => { const p = apply(shape.view, [uv[2 * i], uv[2 * i + 1], 1]); return [size * p[0], size * p[1]]; };
-  const { reach = 0, lens = 1 } = cell || {};
-  const laid = (q, w) => {
-    let x = q[0] / w, y = q[1] / w;
-    const r = Math.hypot(x, y);
-    if (reach > 0 && r > 1e-6) { const k = Math.min(1, (2 * Math.atanh(Math.min(0.99999, r))) / reach) / r; x *= k; y *= k; }
-    return [size * (0.5 + 0.47 * lens * x), size * (0.5 - 0.47 * lens * y)];
+  const V = shape.view;
+  if (!isDiscShape(shape.id)) return (out, o, i) => { const u = uv[2 * i], v = uv[2 * i + 1]; out[o] = size * (V[0] * u + V[1] * v + V[2]); out[o + 1] = size * (V[3] * u + V[4] * v + V[5]); };
+  const { reach = 0, lens = 1 } = cell || {}, wide = 0.47 * lens;
+  const laid = (out, o, X, Y, w) => {
+    let x = X / w, y = Y / w;
+    const r = reach > 0 ? Math.hypot(x, y) : 0;
+    if (r > 1e-6) { const k = Math.min(1, (2 * Math.atanh(Math.min(0.99999, r))) / reach) / r; x *= k; y *= k; }
+    out[o] = size * (0.5 + wide * x); out[o + 1] = size * (0.5 - wide * y);
   };
-  if (fine) return (i, k, M, near) => { const [x, y, z] = apply(M, [fine.places[k], fine.places[k + 1], fine.places[k + 2]]), r = (0.47 * near) / (z + 1); return [size * (0.5 + r * x), size * (0.5 - r * y)]; };
-  if (near) return (i, k, M) => { const q = apply(M, [near.places[k], near.places[k + 1], near.places[k + 2]]); return laid(q, q[2] + 1); };
-  return (i) => { const x = uv[2 * i], y = uv[2 * i + 1], r = x * x + y * y, q = apply(shape.view, [2 * x, 2 * y, 1 + r]); return laid(q, q[2] + 1 - r); };
+  if (fine) {
+    const { places } = fine;
+    return (out, o, i, k, M, near) => { const a = places[k], b = places[k + 1], c = places[k + 2], r = (0.47 * near) / (M[6] * a + M[7] * b + M[8] * c + 1); out[o] = size * (0.5 + r * (M[0] * a + M[1] * b + M[2] * c)); out[o + 1] = size * (0.5 - r * (M[3] * a + M[4] * b + M[5] * c)); };
+  }
+  if (near) {
+    const { places } = near;
+    return (out, o, i, k, M) => { const a = places[k], b = places[k + 1], c = places[k + 2]; laid(out, o, M[0] * a + M[1] * b + M[2] * c, M[3] * a + M[4] * b + M[5] * c, M[6] * a + M[7] * b + M[8] * c + 1); };
+  }
+  return (out, o, i) => { const x = uv[2 * i], y = uv[2 * i + 1], r = x * x + y * y, u = 2 * x, v = 2 * y, t = 1 + r; laid(out, o, V[0] * u + V[1] * v + V[2] * t, V[3] * u + V[4] * v + V[5] * t, V[6] * u + V[7] * v + V[8] * t + 1 - r); };
 }
 
 /** Where the three corners of a triangle have their ink, in texels, that stand at `q` as the piece has them: all three by the way home of its middle. */
@@ -85,18 +95,21 @@ function inkUnder({ piece, side }, q) {
 
 /** So many numbers there are to a triangle: its three corners, the three places they are read at, and the three that their ink has. */
 const EACH = 15;
-/** Some of the triangles. (With no ink to be asked for its places are all one) */
-function take({ frame, size, fine, ink }) {
-  const { shape, near, view } = frame, { uv, tri } = shape.mesh.at(1), at = reader(frame, size, uv, fine), step = 3 * Math.max(1, Math.round(tri.length / 3 / SEEN)), out = [], NONE = [0, 0, 0, 0, 0, 0];
-  const add = (list, i, base, M, lens, places = null, toPiece = null) => {
-    const c = [list[i], list[i + 1], list[i + 2]];
-    out.push(...c, ...c.flatMap((j) => at(j, base + 3 * j, M, lens)), ...(toPiece ? inkUnder(ink, c.map((j) => { const o = base + 3 * j; return apply(toPiece, apply(M, [places[o], places[o + 1], places[o + 2]])); })) : NONE));
+/** Some of the triangles: so many numbers of them, laid into `list`, or into a longer one. (With no ink to be asked for its places are all one) */
+function take({ frame, size, fine, ink }, list) {
+  const { shape, near, view } = frame, { uv, tri } = shape.mesh.at(1), at = reader(frame, size, uv, fine), step = 3 * Math.max(1, Math.round(tri.length / 3 / SEEN)), parts = fine ? fine.parts : near ? near.parts : [{ first: 0, count: tri.length }];
+  const need = EACH * parts.reduce((n, p) => n + Math.ceil(p.count / step), 0), out = need > list.length ? new Float64Array(need) : list;
+  let much = 0;
+  const add = (of, i, base, M, lens, places = null, toPiece = null) => {
+    for (let c = 0; c < 3; c++) { const j = of[i + c]; out[much + c] = j; at(out, much + 3 + 2 * c, j, base + 3 * j, M, lens); }
+    if (toPiece) out.set(inkUnder(ink, [0, 1, 2].map((c) => { const o = base + 3 * of[i + c]; return apply(toPiece, apply(M, [places[o], places[o + 1], places[o + 2]])); })), much + 9); else out.fill(0, much + 9, much + EACH);
+    much += EACH;
   };
   // (until Sun 27 Dec 2026 a figure at rest was judged by the one picture that it has while it moves: oo in the Chain was blurry by the page's count, at 2.7 px to a texel, where the four that it wears are laid for 1.15, fine-coat.js)
-  if (fine) { const to = ink && fine.pictures.map(({ from }) => ink.toPiece(from)); for (const p of fine.parts) for (let i = p.first; i < p.first + p.count; i += step) add(fine.tri, i, 3 * p.from, p.read, fine.pictures[p.picture].lens, fine.places, to?.[p.picture]); }
-  else if (near) { const to = ink?.toPiece(view); for (const p of near.parts) { const M = mul(view, p.at); for (let i = p.first; i < p.first + p.count; i += step) add(near.tri, i, 3 * p.from, M, 1, near.places, to); } }
-  else for (let i = 0; i < tri.length; i += step) add(tri, i, 0, null);
-  return Float64Array.from(out);
+  if (fine) { const to = ink && fine.pictures.map(({ from }) => ink.toPiece(from)); for (const p of parts) for (let i = p.first; i < p.first + p.count; i += step) add(fine.tri, i, 3 * p.from, p.read, fine.pictures[p.picture].lens, fine.places, to?.[p.picture]); }
+  else if (near) { const to = ink?.toPiece(view); for (const p of parts) { const M = mul(view, p.at); for (let i = p.first; i < p.first + p.count; i += step) add(near.tri, i, 3 * p.from, M, 1, near.places, to); } }
+  else for (let i = 0; i < tri.length; i += step) add(tri, i, 0, null, 1);
+  return { list: out, much };
 }
 
 /** The areas by how far a texel is stretched there, eight to an octave from a sixteenth of a pixel on. */
@@ -112,7 +125,7 @@ const binOf = (far) => Math.max(0, Math.min(BINS - 1, Math.round(8 * (Math.log2(
 
 export function createPrintMeter() {
   const eye = new Float64Array(16), P = new Float64Array(6), bins = new Float64Array(BINS);
-  let taken = new Float64Array(0), of = {}, W0 = 0, H0 = 0, reading = null;
+  let taken = new Float64Array(0), much = 0, of = {}, W0 = 0, H0 = 0, reading = null;
   return (sample, W, H) => {
     if (!sample || !(W > 0 && H > 0 && sample.size > 0)) return null;
     if (sample.lies) { const ppt = openPpt(sample, W, H); return ppt > 0 && ppt < Infinity ? { ppt, worstPpt: ppt } : null; }
@@ -120,13 +133,13 @@ export function createPrintMeter() {
     let still = same && of.laid === laid && W === W0 && H === H0;
     for (let i = 0; still && i < 16; i++) still = eye[i] === vp[i];
     if (still) return reading;
-    if (!same) { taken = take(sample); of = { shape: frame.shape, near: frame.near, view: frame.view, cell: frame.cell, size, fine, piece: ink?.piece, side: ink?.side }; }
+    if (!same) { ({ list: taken, much } = take(sample, taken)); of = { shape: frame.shape, near: frame.near, view: frame.view, cell: frame.cell, size, fine, piece: ink?.piece, side: ink?.side }; }
     of.laid = laid; eye.set(vp); W0 = W; H0 = H;
     // (a figure of the disc is laid the other way round: gl3-shaders.js, front)
     const front = isDiscShape(frame.shape.id) ? -1 : 1;
     let all = 0, sum = 0;
     bins.fill(0);
-    triangle: for (let t = 0; t < taken.length; t += EACH) {
+    triangle: for (let t = 0; t < much; t += EACH) {
       for (let c = 0; c < 3; c++) {
         const o = stride * taken[t + c], x = corners[o], y = corners[o + 1], z = corners[o + 2], w = vp[3] * x + vp[7] * y + vp[11] * z + vp[15];
         if (!(w > 0)) continue triangle;

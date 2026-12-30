@@ -8,7 +8,7 @@
 //   namerOf(m, base, grp) what names the group's elements (gen-names.js); by the places alone where the domain does not serve
 //   genSetsOf(base)       the sets of generators Time + Color offers for the domain; none where they cannot be told
 
-import { inv, tidy, mul } from './hyp.js';
+import { inv, tidyFar, mul } from './hyp.js';
 import { encode } from './model.js';
 import { baseFluidDomain, domainShapeKey, shapeOfKey } from './fluid-domain.js';
 import { tcGenSets, tcGroup } from './tc-kernel.js';
@@ -17,7 +17,7 @@ import { createGenNamer } from './gen-names.js';
 
 export function toPicIso(m, P, M) {
   if (!P || !M) return null;
-  if (m.kind === 'H') { const Mi = inv(P.M); return tidy(mul(Mi, mul(M, P.M))); }
+  if (m.kind === 'H') { const Mi = inv(P.M); return tidyFar(mul(Mi, mul(M, P.M))); }
   if (m.kind === 'E') { const V = invIso('E', P.Vi); return mul3(V, mul3(M, P.Vi)); }
   if (m.kind === 'S') { const Vi = invIso('S', P.view); return mul3(P.view, mul3(M, Vi)); }
   return null;
@@ -25,7 +25,7 @@ export function toPicIso(m, P, M) {
 
 export function toDomIso(m, P, M) {
   if (!P || !M) return null;
-  if (m.kind === 'H') return tidy(mul(P.M, mul(M, inv(P.M))));
+  if (m.kind === 'H') return tidyFar(mul(P.M, mul(M, inv(P.M))));
   if (m.kind === 'E') return mul3(P.Vi, mul3(M, invIso('E', P.Vi)));
   if (m.kind === 'S') return mul3(invIso('S', P.view), mul3(M, P.view));
   return null;

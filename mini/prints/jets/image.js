@@ -1,8 +1,7 @@
 // How the film of the landing stands in a picture, see landing.js. That has fewer shots than a film. The rows of
 // a flow stand apart there, each with all its shots one above the other and the first once more, for a
 // file gets small when neighbors are alike. The two numbers of a flow stand side by side. Each is the root
-// of its share of the fastest one, for most of a flow is slow. tools/mini-landing.mjs in the repository
-// writes it so.
+// of its share of the fastest one, for most of a flow is slow.
 import { range } from '../../math.js';
 
 export const image = { shots: 30, fastest: 1.2 };

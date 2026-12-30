@@ -23,7 +23,7 @@ import { GLOBE_ID, PROJDISC_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
 import { roundRim } from './chart-kinds.js';
 import { exposureSpan, parseCssColor } from './chain-gl-geom.js';
 import { softEnd } from './exposure.js';
-import { fillSmears, smearOf, smearOfDot, smearOfBar, laySmearedWords, laySpecks, between, partOf, forShare, PEN_REACH, SLOW_PX, SMALL_PX } from './smear.js';
+import { fillSmears, smearOf, smearOfDot, smearOfBar, laySmearedWords, laySpecks, layArcs, onArc, between, partOf, forShare, PEN_REACH, SLOW_PX, SMALL_PX } from './smear.js';
 import * as HUNDREDS from './smear-many.js';
 import { TAP_PITCH_PX } from './exposure-spacing.js';
 import { genExp, eExp } from './vendor/motion/motion-60hz.js';
@@ -236,11 +236,32 @@ export function openShutter({ kind, G, was: shown, motion, pointAt, before = 0, 
     return still;
   }
 
-  const inside = ([x, y]) => x > 0 && x < G.W && y > 0 && y < G.H;
-  /** A row as it is laid: straight from one of its vertices to the next, no longer than REACH_PX, and only what may be seen of it: [vertices…], cut where it is out of the window;
-   *  `begins`: how far from the row's beginning that is, px; `ends`: it goes on to the row's end. */
+  const inside = ([x, y]) => x > 0 && x < G.W && y > 0 && y < G.H, long = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+  /**
+   * A row that is an arc (pane-shutter.js, rowsBy: each of its vertices says how it came, `back`) as it is laid: as a whole, for that asks for the least; or, where a part of it goes less out of sight than any in sight does, from vertex to vertex what may
+   * be seen of it, and one more at either end. For at which heights a smear is laid is told by its place that went the least (smear.js, fillSmears). Of a circle larger than the window that is nearly always one out of sight, where it goes along itself, and
+   * with that one counted the rim in sight had a height or two: half as bright again as it is on the one side of a place, and half as bright on the other.
+   */
+  function arcsInSight(row) {
+    const last = row.length - 1, isRound = long(row[0], row[last]) < 1e-3, pad = 8 + long(row[0], row[1]) ** 2 / Math.abs(8 * row.arc), whole = Object.assign(row, { begins: 0, ends: true }), at = (i) => row[isRound ? (i + last) % last : clamp(i, 0, last)];
+    const seen = (a, b, c) => { const l = [a[c], b[c], a[c] + steps * a.back[c], b[c] + steps * b.back[c]]; return Math.max(...l) > -pad && Math.min(...l) < (c ? G.H : G.W) + pad; };
+    /** How far the i-th vertex goes across the circle, px, to either side. */
+    const across = (i) => { const p = at(i - 1), q = at(i + 1), { back } = row[i]; return (back[0] * (q[1] - p[1]) - back[1] * (q[0] - p[0])) / (long(p, q) || 1); };
+    const parts = [], least = [Infinity, Infinity];
+    for (let i = 0, a = across(0), from = -1; i <= last; i++) {
+      const on = i < last && seen(row[i], row[i + 1], 0) && seen(row[i], row[i + 1], 1);
+      if (i < last) { const b = across(i + 1), k = on ? 0 : 1; least[k] = Math.min(least[k], a * b < 0 ? 0 : Math.abs(a), Math.abs(b)); a = b; }
+      if (on && from < 0) from = i; else if (!on && from >= 0) { parts.push([from, i]); from = -1; }
+    }
+    if (!(least[1] < 0.7 * least[0])) return parts.length ? [whole] : [];
+    // (one that is in sight where its row begins goes on there: a round has `last` steps)
+    if (isRound && parts.length > 1 && parts[0][0] === 0 && parts.at(-1)[1] === last) parts[0][0] = parts.pop()[0] - last;
+    return parts.map(([a, b]) => Object.assign(Array.from({ length: b - a + 3 }, (_, i) => at(a - 1 + i)).filter((v, i, l) => v !== l[i - 1]), { arc: row.arc, begins: 0, ends: true }));
+  }
+  /** A row as it is laid: straight from one of its vertices to the next, no longer than REACH_PX, and only what may be seen of it: [vertices…], cut where it is out of the window; `begins`: how far from the row's beginning that is, px; `ends`: it goes on to the row's end. */
   function stretches(row, bent) {
-    const long = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]), pad = REACH_PX + Math.min(400, stepPx * steps), out = [];
+    if (row.arc) return arcsInSight(row);
+    const pad = REACH_PX + Math.min(400, stepPx * steps), out = [];
     let at = null, run = 0;
     for (let i = 0, j; i < row.length - 1; run += long(row[i], row[j]), i = j) {
       for (j = i + 1; j + 1 < row.length && long(row[i], row[j + 1]) < REACH_PX; j++) {
@@ -305,8 +326,9 @@ export function openShutter({ kind, G, was: shown, motion, pointAt, before = 0, 
       if ((k === 0 || k === K - 1) && !round && inside(v)) slip = Math.max(slip, Math.abs(along));
       // (where it goes the other way from: a place that stands, or on a bent line one that goes the least, both ways)
       if (b && b.go * go < 0) {
-        const t = b.go / (b.go - go), low = itself ? 0 : lerp(ways[k - 1].least, least, t);
-        for (const go of low > ITSELF_PX ? [Math.sign(b.go) * low, -Math.sign(b.go) * low] : [0]) places.push({ ...between(b, c, t), go, H: darkAt(go), q: partOf(h, go), Q: partOf(darkAt(go), go) });
+        // (of an arc it is always both: there its outline leaps from the one side of its way to the other, and beside that it bends as the circle does)
+        const t = b.go / (b.go - go), low = itself ? 0 : lerp(ways[k - 1].least, least, t), some = low > ITSELF_PX ? low : at.arc ? 1e-6 : 0;
+        for (const go of some ? [Math.sign(b.go) * some, -Math.sign(b.go) * some] : [0]) places.push({ ...(at.arc ? onArc(between(b, c, t), b, c) : between(b, c, t)), go, H: darkAt(go), q: partOf(h, go), Q: partOf(darkAt(go), go) });
       }
       places.push(c);
     });
@@ -472,7 +494,7 @@ export function openShutter({ kind, G, was: shown, motion, pointAt, before = 0, 
         const moved = parts.map((at) => lineOf(at, width, edge, !!dash, stands));
         // (a row that stands does so as a whole, for its ends to be as at rest)
         if (!moved.some(Boolean)) { kept.push(row); continue; }
-        moved.forEach((t, i) => { if (t) { t.alpha = set.alpha; things.push(t); } else kept.push(parts[i]); });
+        moved.forEach((t, i) => { if (t) { t.alpha = set.alpha; t.arc = row.arc; t.rim = row.rim; things.push(t); } else kept.push(parts[i]); });
       }
       if (kept.length) still.push({ ...set, rows: kept, part: set.part || kept.length < set.rows.length });
     }
@@ -480,7 +502,7 @@ export function openShutter({ kind, G, was: shown, motion, pointAt, before = 0, 
     // one comes where the other was, and there is as much of them everywhere)
     const lap = dash ? dash[0] + dash[1] : 0, many = dash && things.reduce((n, t) => n + t.size, 0) > MOST_DASHES * lap;
     const asOne = (t) => (many && t.far > SLOW_PX) || (t.run > 0.7 * lap && t.across < 0.2 * t.run);
-    const round = ctx.lineCap === 'round', line = (t) => ({ ...t, round });
+    const round = ctx.lineCap === 'round', line = (t) => ({ ...t, round: round && !t.arc });
     // (between the dashes one sees the line's own edge, which lies under all of it)
     const edgeInk = edge > 0 ? inkOf(look.halo) : null, under = edgeInk ? lerp(ground, (edgeInk.rgb[0] + edgeInk.rgb[1] + edgeInk.rgb[2]) / 3, edgeInk.own) : ground, paler = (alpha, share) => forShare(inkOf(look.core), under, alpha, share);
     const cores = dash ? things.flatMap((t) => (asOne(t) ? line({ ...t, alpha: paler(t.alpha, (dash[0] + (round ? 0.8 * width : 0)) / lap) }) : dashesOf(t, dash, round, !many, paler))) : things.map(line);
@@ -494,7 +516,7 @@ export function openShutter({ kind, G, was: shown, motion, pointAt, before = 0, 
     if (!still.length) return;
     for (const [ink, w, line] of [[halo, width + edge, []], [core, width, dash || []]].slice(edge > 0 ? 0 : 1)) {
       ctx.strokeStyle = ink; ctx.lineWidth = w; ctx.setLineDash(line); ctx.beginPath();
-      for (const r of still) { ctx.moveTo(r[0][0], r[0][1]); for (let i = 1; i < r.length; i++) ctx.lineTo(r[i][0], r[i][1]); }
+      for (const r of still) { ctx.moveTo(r[0][0], r[0][1]); if (r.arc) layArcs(ctx, r.flatMap(([x, y]) => [x, y, 0.01]), 0, r.length - 1, r.arc); else for (let i = 1; i < r.length; i++) ctx.lineTo(r[i][0], r[i][1]); }
       ctx.stroke();
     }
     ctx.setLineDash([]);

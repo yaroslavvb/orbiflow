@@ -786,7 +786,7 @@ export function buildClocks(grp, tc = null, flat = null, open = false, middle = 
   // its one scroll stands at the sphere's point, and on the plane in the middle. The plane's own point is there to tell the
   // wedges of a rosette by, 1.34 above the middle: until Fri 25 Dec 2026 the scroll stood on it, and the picture's top cut it off)
   if (!grp || !grp.faces || (!grp.faces.length && grp.kind === 'H')) return null;
-  const kind = grp.kind, p0 = Array.from(grp.p0), on = !!(tc && tc.walls && tc.walls.length === grp.faces.length);
+  const kind = grp.kind, p0 = Array.from(grp.p0), on = !!(tc && tc.walls && tc.walls.length >= grp.faces.length);
   const walls = on
     ? tc.walls.map((wl) => ({ g: Array.from(wl.g), gInv: Array.from(wl.gInv), w: Array.from(wl.w), vi: wl.vi }))
     : grp.faces.map((M) => ({ g: Array.from(M), gInv: invIso(kind, M), w: fixPoint(kind, apply3(M, p0)), vi: 0 }));
