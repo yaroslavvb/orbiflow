@@ -47,7 +47,7 @@ test('what has passed under a nozzle has its ink, of the moment when it did', ()
         let [at, seconds, ink] = [x, began, [0, 0, 0, 0]];
         for (const dt of [1 / 90, 1 / 240, 1 / 60, 1 / 60]) {
           const from = at - speed * dt;
-          const step = [[1, 0, 0, 0], [at, y], [from, y], way, seconds, dt, left];
+          const step = [[1, 0, 0, 0], [at, y], [from, y], way, seconds, dt, 1, left];
           assert.equal(other(...step)[3], 0, 'ink of a jet whose time goes the other way');
           [ink, at, seconds] = [over(ink, lay(...step)), from, seconds - way * dt];
         }
@@ -75,7 +75,7 @@ test('where two balls overlap their inks melt into each other, in whatever order
   const colors = [0, 0.2, 0.4, 0.5, 0.6, 0.8, 1].map((y) => {
     const here = [0, y];
     const [one, two] = ['1200', '2100'].map((text) =>
-      lay([...text].map(Number), here, here, 1, 10, 0, { v: 1 }),
+      lay([...text].map(Number), here, here, 1, 10, 0, 1, { v: 1 }),
     );
     close(one, two);
     assert.ok(one[3] > 0.9, 'the middle is covered');
@@ -142,7 +142,7 @@ test('beside a mirror a jet and its image give one stream at any size, and blow 
     assert.ok(Math.hypot(...small) > 0.1, `a push of ${small}`);
     const wide = sizes.map((nozzle) => {
       const { lay, nearby } = shader({ ...pair, nozzle, progress: () => 0.07 });
-      const inkAt = (list, at) => lay(list, at, at, 1, 0, 0, { v: 1 })[3];
+      const inkAt = (list, at) => lay(list, at, at, 1, 0, 0, 1, { v: 1 })[3];
       // From one side of the mirror to the other there is no gap.
       const strip = range(121).map((i) => inkAt([1, 2, 0, 0], [0, i / 20 - 3]));
       const lit = strip.map((ink, i) => (ink > 0.5 ? i : -1)).filter((i) => i >= 0);
@@ -170,7 +170,7 @@ test('a small nozzle beside a mirror by itself is longer along its jet, and no w
     // What came from the mirror has the ink of the moment when it was in the middle.
     const inkOf = (_, __, time) => [-time * PERIOD, 1, 1];
     const { lay } = shader({ ...away, nozzle, inkOf, progress: () => 0.3, clockAt: () => [0, 1] });
-    const [ago, , , ink] = lay([1, 0, 0, 0], [0, -off], [0, 0], 1, 0, 1, { v: 1 });
+    const [ago, , , ink] = lay([1, 0, 0, 0], [0, -off], [0, 0], 1, 0, 1, 1, { v: 1 });
     close(ago / ink, 1 - middle(nozzle) / off);
   }
 });
@@ -228,7 +228,7 @@ test('a jet that leans away from its mirror and its image give one stream, and n
       const { functions, told } = mirrored(sig, { ...given, nozzle, progress: () => 0.2 });
       const { fromNozzle, seenFrom, lay } = functions;
       const inkAt = (list, at) =>
-        lay([...list.map(({ i }) => i + 1), 0, 0, 0].slice(0, 4), at, at, 1, 0, 0, { v: 1 })[3];
+        lay([...list.map(({ i }) => i + 1), 0, 0, 0].slice(0, 4), at, at, 1, 0, 0, 1, { v: 1 })[3];
       const [one] = told;
       const others = told.filter(({ i, id }) => i !== one.i && id === one.id);
       const image = leastBy(others, ({ at }) => Math.hypot(...minus(at, one.at)));
@@ -258,7 +258,7 @@ test('a dark nozzle wipes what passes, a ball swallows the ink of the other kind
   function lay({ nozzle, open = 1, x = 0, way = 1, push = 1 }) {
     const look = { inkOf: () => [0.5, 0, 0], mouth: () => [1, open], jets: [1, push, 0, 0] };
     const left = { v: 0.8 };
-    const laid = shader({ ...look, nozzle }).lay([1, 0, 0, 0], [x, 0], [x, 0], way, 0, 1 / 60, left);
+    const laid = shader({ ...look, nozzle }).lay([1, 0, 0, 0], [x, 0], [x, 0], way, 0, 1 / 60, 1, left);
     return [laid[3], left.v];
   }
   // The ink of a small nozzle has a clean side and lies over the rest, see over(). A ball covers it, but
@@ -277,6 +277,30 @@ test('a dark nozzle wipes what passes, a ball swallows the ink of the other kind
   // A light takes a quarter of a second.
   const [glow] = lay({ nozzle: 1, push: 0 });
   assert.ok(glow > 0.05 && glow < 0.15, `${glow}`);
+});
+
+test('the rim of a ball that a stream meets keeps still, whether a stretch of time is whole or has only begun', () => {
+  const stretch = 1 / 30;
+  const ball = {
+    inkOf: () => [1, 1, 1],
+    progress: () => 0.3,
+    mouth: () => [1.35, 1],
+    listAt: () => [1, 0, 0, 0],
+  };
+  const page = { home: () => true, textureSize: () => [1, 1], pressed: () => [0, 0, 0, 0], seconds: 10 };
+  // The ink of a place in a stream of so many radii a second, with so much of the last stretch gone.
+  function inkAt(x, speed, gone, nozzle) {
+    const flow = { windOf: () => [speed, 0], drift: (v, p, dt) => [v[0] * dt, 0], swift: () => speed > 15 };
+    const past = [gone * stretch, ...Array(5).fill(stretch)];
+    return shader({ ...ball, ...page, ...flow, nozzle, stretch, past }).laid([x, 0], 0)[3];
+  }
+  // It went up and down by a tenth in every other picture, where a stream is slow.
+  for (const nozzle of [0.8, 1])
+    for (const speed of [1, 2, 4, 6])
+      for (const x of range(12).map((i) => -1 - i / 12)) {
+        const [begun, whole] = [0.5, 1].map((gone) => inkAt(x, speed, gone, nozzle));
+        assert.ok(Math.abs(begun - whole) < 0.06, `${begun} and ${whole} at ${x}, at a speed of ${speed}`);
+      }
 });
 
 test('a page shows an ink as the copies with its shift do, white at first and then in bands of two tones', () => {

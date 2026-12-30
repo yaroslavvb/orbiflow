@@ -437,33 +437,43 @@ test('a walk finds the wind of each stretch in its own layer, back from that of 
 });
 
 test('the steps of a walk end at the same parts of a stretch, however much of it has gone by', () => {
-  // A walk through one wind, slow, fast or fast beside a nozzle. Only how long its steps are counts.
-  let [size, steps] = [];
+  // A walk through one wind, slow, fast or fast beside a nozzle. Only how long its steps are counts, and which share
+  // of the ink of a whole one each of them gives.
+  let [size, steps, shares] = [];
   const past = [0, 0, 0, 0, 0, 0];
   const nothing = () => [0, 0, 0, 0];
-  const { laid } = functionsOf(walkGLSL, {
-    ...{ past, seconds: 0, listAt: () => [1, 0, 0, 0], lay: (...step) => (steps.push(step[5]), nothing()) },
-    ...{ swift: () => size === 1 / 240, drift: () => [size < 1 / 59 ? 2 : 0, 0], textureSize: () => [1, 1] },
-    ...{ over: nothing, pressed: nothing, pageAt: nothing, flowUV: nothing, textureLod: nothing },
-    ...{ home: () => true, ball: () => 0, shiftAt: () => 0, lookup: 0, winds: 0, newest: 0 },
-  });
+  function lay(...step) {
+    steps.push(step[5]);
+    shares.push(step[6]);
+    return nothing();
+  }
   for (const m of [1, 7, 8, 11]) {
     const stretches = stretchesOf(m);
+    const stretch = PERIOD / stretches;
+    const { laid } = functionsOf(walkGLSL, {
+      ...{ past, stretch, seconds: 0, listAt: () => [1, 0, 0, 0], lay, textureSize: () => [1, 1] },
+      ...{ swift: () => size === 1 / 240, drift: () => [size < 1 / 59 ? 2 : 0, 0] },
+      ...{ over: nothing, pressed: nothing, pageAt: nothing, flowUV: nothing, textureLod: nothing },
+      ...{ home: () => true, ball: () => 0, shiftAt: () => 0, lookup: 0, winds: 0, newest: 0 },
+    });
     // A picture at 60 or 120 a second need not come at a quarter of a stretch.
     for (const step of range(120 * PERIOD)) {
       const now = ((step + 1) * stretches) / (120 * PERIOD);
-      past[0] = ((now - Math.ceil(now) + 1) * PERIOD) / stretches;
-      for (const [longest, most] of [
-        [past[0], 1],
+      past[0] = (now - Math.ceil(now) + 1) * stretch;
+      for (const [whole, most] of [
+        [stretch, 1],
         [1 / 60, 2],
         [1 / 240, 8],
       ]) {
-        [size, steps] = [longest, []];
+        [size, steps, shares] = [whole, [], []];
         laid([0, 0], 0);
         assert.ok(steps.length <= most && steps.every((part) => part > 0 && part < 1.2 * size), `${steps}`);
         let left = past[0];
         for (const part of steps) close((left -= part) / size, Math.round(left / size));
         close(left, 0);
+        // Together they give the ink of the time that has gone by. A stretch that had only begun gave all of its ink,
+        // and so the mouths of the jets shimmered in every other picture.
+        close(total(shares) * size, past[0]);
       }
     }
   }

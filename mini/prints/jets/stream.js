@@ -37,10 +37,10 @@ export const streamGLSL = `
     return (way-nearer)/vec2(1.-(1.-full)*there.x,1.);
   }
 
-  // The ink that the jets of one kind give to what came from q to p in dt seconds. What passes under a
-  // nozzle takes ink along, of the moment when it is nearest to the middle, and keeps it from then on. A dark
-  // nozzle wipes what passes, and so much is left of what lies there already.
-  vec4 lay(vec4 list, vec2 p, vec2 q, float way, float seconds, float dt, inout float left) {
+  // The ink that the jets of one kind give to what came from q to p in dt seconds, a share of a whole step.
+  // What passes under a nozzle takes ink along, of the moment when it is nearest to the middle, and keeps it
+  // from then on. A dark nozzle wipes what passes, and so much is left of what lies there already.
+  vec4 lay(vec4 list, vec2 p, vec2 q, float way, float seconds, float dt, float share, inout float left) {
     vec2 clock = clockAt(p);
     vec4 ink = vec4(0.);
     float spots = 1e-20, given = 0., under = 0., stays = 1.;
@@ -61,7 +61,8 @@ export const streamGLSL = `
       ago = clamp(ago,0.,1.);
       float off = length(a-ago*b), soft = grain(p,i), time = timeOf(copies[i],clock,seconds)-ago*dt/PERIOD;
       vec2 now = mouth(id,time);
-      float spot = exp(-2.*pow(off/now.x,4.)), much = light ? 8.*dt : 6.;
+      // A fast stream takes ink from the first step alone, so one that is half gone gives more than half.
+      float spot = exp(-2.*pow(off/now.x,4.)), much = light ? 8.*dt : 6.*sqrt(share);
       float inside = mix(1.-smoothstep(now.x-soft,now.x+soft,off),1.-exp(-much*spot),ball());
       // The balls of the other kind swallow the ink that comes to them.
       if (way*copies[i].z*clock.y < 0.) { stays *= 1.-ball()*inside; continue; }

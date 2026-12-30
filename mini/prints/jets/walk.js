@@ -11,8 +11,8 @@ const count = 2 * reach + 1;
 // A walk from p to a sheet, into the past for way 1 and into the future for way -1. It takes a step for each
 // stretch of time, or two where that leads past more than a texel of the lookup. Near a nozzle the flow turns
 // sharply, and a fast one takes eight. All of them end at parts of the stretch that stay the same as it goes
-// by. With steps that change from picture to picture the mouth of a jet would flicker. The last wind tells
-// where the middle of the next step is.
+// by, and one that has only begun gives so much less ink. With steps that change from picture to picture the
+// mouth of a jet would flicker. The last wind tells where the middle of the next step is.
 const walk = (name, way, sheet, lengths) => `
   uniform sampler2D ${sheet};
   uniform float ${lengths}[${reach + 1}]; // the seconds to go in each wind
@@ -25,18 +25,18 @@ const walk = (name, way, sheet, lengths) => `
     mat2 turn;
     for (int i = 0; i < ${reach + 1}; i++) {
       if (${lengths}[i] <= 0.) continue; // or an empty stretch would cost too, in software a fifth of a picture
-      vec2 far = drift(v,p,${lengths}[i])*vec2(textureSize(lookup,0));
+      vec2 far = drift(v,p,stretch)*vec2(textureSize(lookup,0));
       for (float left = ${lengths}[i], part; left > 0.; left -= part) {
         // The jets beside the way of the next 60th of a second.
         vec4 list = listAt(p-drift(v,p,way/120.));
-        float size = swift(list,v) ? 1./240. : dot(far,far) > 1. ? 1./60. : left;
+        float size = swift(list,v) ? 1./240. : dot(far,far) > 1. ? 1./60. : stretch;
         part = left-size*max(0.,ceil(left/size-.2)-1.);
         vec2 middle = p-drift(v,p,.5*way*part);
         v = windOf(${way}*i,middle);
         vec2 from = p-drift(v,middle,way*part);
         faded *= exp(-mix(.18,.27,ball())*part); // the ink of balls is gone sooner
         trip += length((from-p)*vec2(textureSize(${sheet},0)));
-        if (list.x > 0.) ink = over(ink,lay(list,p,from,way,time,part,faded));
+        if (list.x > 0.) ink = over(ink,lay(list,p,from,way,time,part,part/size,faded));
         p = from;
         time -= way*part;
         home(p,turn);
@@ -49,6 +49,7 @@ const walk = (name, way, sheet, lengths) => `
 export const walkGLSL = `
   uniform sampler2DArray winds;
   uniform int newest; // the layer of the wind of now
+  uniform float stretch; // of time, in seconds
   // The wind of so many stretches ago, or of one to come.
   vec2 windOf(int ago, vec2 p) {
     int layer = (newest-ago+${count})%${count};
@@ -103,7 +104,7 @@ export function windsOf({ pass, flowSheet, film, stretch }) {
     const future = ways.map((n) => within(now, to, here + n));
     for (const i of range(count).map((n) => here + n - reach))
       if (within(from, to, i) && holds[mod(i, count)] !== i) replay(next(i), film.windOf(i));
-    return { seconds: young(now * stretch), past, future, winds, newest: mod(here, count) };
+    return { seconds: young(now * stretch), stretch, past, future, winds, newest: mod(here, count) };
   }
   return { next, around };
 }
