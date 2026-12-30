@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { createClocksShutter, overlayUploadBounds } from '../src/clocks-shutter-gl.js';
 import { createFluidHypZoomGL } from '../src/fluid-hyp-zoom-gl.js';
 import { computeHypChildPlan } from '../src/fluid-child-plan.js';
+import { shapeOfPane } from '../src/fluid-display-hyp-child.js';
 import { buildFluidDomain } from '../src/fluid-domain.js';
 import { chartGeom } from '../src/chart.js';
 import { makeModel, parseSignature } from '../src/model.js';
@@ -90,4 +91,40 @@ test('a zoom of the Jets in and out has as few grids of finer ink made as it has
     if (process.env.SAY) console.log(line);
     assert.ok(grids <= most, line); assert.ok(coarsest < 1.14, line);
   }
+});
+
+/** The chart of such a pane whose part `open` is beside the controls. */
+const chartIn = (chart, zoom, W, H, open) => ({ ...chartGeom(chart, W, H, 0, zoom), ...(chart === 'band' ? {} : { cx: open / 2 }) });
+/** The side of a texel of such a window at the last of the zooms, and its grid. */
+function texelAt(chart, zooms, W, H, open) {
+  const { gl } = createMockGl({ shaders: null }), fmt = { internal: gl.RGBA16F, format: gl.RGBA, type: gl.HALF_FLOAT, filter: gl.LINEAR }, hz = createFluidHypZoomGL(gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt, dyeRes: 2560 }), tex = { attach: (u) => u }, domain = buildFluidDomain(makeModel(parseSignature('3333')));
+  for (const zoom of zooms) {
+    const G = chartIn(chart, zoom, W, H, open), { C, Cinv, wantHalfR, winMode = 0, winCenter = null, winHalf = null, feather = 0.085 } = computeHypChildPlan(chart, { W, H, zoom, G });
+    hz.syncWindow(domain, { C, Cinv, wantHalfR, winMode, winCenter, winHalf, feather, isBand: chart === 'band', zoom, parentPpt: 2.4, parentVelTex: tex, parentDyeTex: tex, parentDyeRes: 1024, dt: 1 / 60, wantRes: chart === 'klein' ? 1728 : 0, paneAr: shapeOfPane(G, W, H) });
+  }
+  const { half, dyeW, dyeH } = hz.winInfo(); hz.dispose();
+  return { texel: Math.max((2 * half[0]) / dyeW, (2 * half[1]) / dyeH), grid: `${dyeW}x${dyeH}` };
+}
+
+test('the side of a texel of the Jets\' window is chosen anew wherever its shape has gone on by a fifth, whether the grid is another or stays', (t) => {
+  t.mock.method(globalThis, 'setTimeout', () => 1);
+  // (that side goes in sixths of an octave, and is held until it is far too large. Until Tue 29 Dec 2026 a shape that had gone on had another grid made, and with it the side chosen; for some hours of the night after, a grid that stayed kept the old one, and Klein's
+  // disc stood at twice its size with a texel 1.4 times as large as before. And a band that stands upright, on a phone or in a high window, was told that it comes to the shape of the pane as that lies)
+  const coarse = [], shapeAt = (chart, zoom, ...pane) => { const { winHalf } = computeHypChildPlan(chart, { W: pane[0], H: pane[1], zoom, G: chartIn(chart, zoom, ...pane) }); return winHalf ? Math.log(winHalf[0] / winHalf[1]) : 0; };
+  for (const pane of [[1705, 1082, 1345], [1705, 1082, 1705], [900, 1300, 900]]) for (const chart of ['disc', 'klein', 'band']) for (const z of [1.4, 1.7, 2, 2.3]) for (const n of [10, 24, 60]) {
+    const way = [...Array(4).fill(1.02), ...Array.from({ length: n }, (_, i) => 1.02 * (z / 1.02) ** ((i + 1) / n)), ...Array(40).fill(z)]; let at = 1.02, shape = shapeAt(chart, at, ...pane);
+    for (const zoom of way) { const is = shapeAt(chart, zoom, ...pane); if (Math.abs(is - shape) >= 0.23) { shape = is; at = zoom; } }
+    // (as in a window that is opened where the shape had gone on so far the last time)
+    const is = texelAt(chart, way, ...pane), opened = texelAt(chart, Array(40).fill(at), ...pane), by = is.texel / opened.texel;
+    if (by > 1.13) coarse.push(`${chart} in ${pane.join()}, in to ${z} times in ${n} pictures: a texel ${by.toFixed(2)} times as large as at ${at.toFixed(2)} (${is.grid}, ${opened.grid})`);
+  }
+  assert.deepEqual(coarse, []);
+});
+
+test('the shape of the pane that a window is told is the one it comes to: of a band along it by across it, also where it stands; and none where it lies over a round of a tube', () => {
+  for (const [W, H] of [[1705, 1082], [443, 560], [900, 1300], [771, 380]]) for (const chart of ['disc', 'klein', 'band']) {
+    const G = chartGeom(chart, W, H, 0, 9), { winHalf } = computeHypChildPlan(chart, { W, H, zoom: 9, G }), told = shapeOfPane(G, W, H);
+    assert.ok(Math.abs(Math.log((winHalf[0] / winHalf[1]) / told)) < 0.05, `${chart} in ${W}x${H}: ${(winHalf[0] / winHalf[1]).toFixed(2)}, told ${told.toFixed(2)}`);
+  }
+  for (const chart of ['geodesic', 'ring']) assert.equal(shapeOfPane(chartGeom(chart, 1705, 1082, 0, 1.5), 1705, 1082), 0);
 });

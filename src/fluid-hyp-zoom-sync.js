@@ -44,7 +44,7 @@ const familyOf = (key) => key.split('|').slice(0, 3).join('|');
  * from, simTime)`: the pass that fills a picture of the window anew; `grain`: how coarse its ink is (fluid-hyp-grain.js).
  */
 export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, maxTexSize, fill, grain }) {
-  let lastCamera = I3, lastMiddle = I3, pausedAnchor = null, lastRequested = null, stood = grid.dyeRes, wentTo = null, zoomWas = 0, home = 0;   // (stood, zoomWas, home: fitGrid)
+  let lastCamera = I3, lastMiddle = I3, pausedAnchor = null, lastRequested = null, stood = grid.dyeRes, wentTo = null, zoomWas = 0, home = 0, chosen = [0, 0];   // (stood, zoomWas, home, chosen: fitGrid)
   // (what the gate's lever is handed, with the window's own thresholds, and its answers: hypGateTimes)
   const gateS = { domain: null, enterPpt: ENTER_PPT, exitPpt: EXIT_PPT, ENTER_PPT, EXIT_PPT, minDwellS: HYP_ZOOM_MIN_DWELL_S, exitCooldownS: 0 };
   const gateOut = { wallCountDom: 0, highWall: false, effEnterPpt: ENTER_PPT, effExitPpt: EXIT_PPT, effMinDwell: HYP_ZOOM_MIN_DWELL_S, effExitCooldown: 1.0 };
@@ -58,7 +58,7 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
     domain: null, dt: 0, kin: false, wasActive: false, hasPrev: false, shrink: false, M: I3, MDet: 1, Cinv: I3, ink: null,
     round: 0, repeat: 0, keepsInk: false, mode: 0, custom: false, wantHalfX: 0, wantHalfY: 0, wantAr: 1, center: null, feather: 0.085,
     // … and what becomes of it (fitGrid, snapSides, judgeMove). was: the picture that a window has kept whose grid is another now
-    resized: false, was: null, halfX: 0, halfY: 0, halfR: 0, preserve: false, coldInit: false, octaveChanged: false, keepGrid: false, reproject: false,
+    resized: false, anew: false, was: null, halfX: 0, halfY: 0, halfR: 0, preserve: false, coldInit: false, octaveChanged: false, keepGrid: false, reproject: false,
   };
   // (what a filling starts from: the window's picture as it lay, `fresh` where there is none, the piece's shift since, and how
   //  coarse its ink may have lain and still be the window's own; ink: that picture, where it is not the one that is filled;
@@ -205,6 +205,10 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
       return custom && Math.abs(Math.log((w * h) / fullOf(ar))) < 0.25 && (off < 0.22 + Math.max(0, over) || (off < 0.55 && (goesOver || Math.abs(comes - Math.log(ar)) < 0.22)));
     };
     zoomWas = f.zoom;
+    // (`chosen`: the shape and the budget for which the side of a texel was chosen last. A grid was made anew whenever the shape had gone on by a fifth, and with it that side was: where the grid stays the side is chosen anew all the same, by what a window that zooms in
+    // needs there. Held by snapPitch alone it stood up to 1.4 times as large as before once such a zoom had come to rest)
+    f.anew = custom && f.sameDomain && (Math.abs(shape - chosen[0]) >= 0.22 || Math.abs(2 * Math.log(chosen[1] / budget)) >= 0.25);
+    if (f.anew || !f.sameDomain) chosen = [shape, budget];
     if (f.sameDomain && willDo([grid.dyeW, grid.dyeH])) return;
     // (one that is made anew has the shape a little on the way there, and on the way out it has that shape at once)
     const way = comes - shape, ahead = pace > 1 ? Math.max(-SHAPE_AHEAD, Math.min(SHAPE_AHEAD, way)) : Math.abs(way) < 0.55 ? way : 0;
@@ -222,7 +226,7 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
       const isMoved = nw !== grid.dyeW || nh !== grid.dyeH, ink = isMoved ? rt.spareDye() : null;
       if (ink || !isMoved) f.was = { ink, w: grid.dyeW, h: grid.dyeH, spare: keepDye };
     }
-    stood = budget;
+    stood = budget; chosen = [shape, budget];
     grid.dyeW = nw; grid.dyeH = nh; grid.dyeRes = Math.max(nw, nh);
     grid.simW = sw; grid.simH = sh;
   }
@@ -235,7 +239,7 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
       return;
     }
     // (by the pitch, 2 * half / res, which its two sides have alike)
-    const allowHyst = !f.shrink && f.kin && f.mode === win.mode && !f.resized && win.pitch > 0;
+    const allowHyst = !f.shrink && f.kin && f.mode === win.mode && !f.resized && !f.anew && win.pitch > 0;
     let pitch = snapPitch(wantPitch(), allowHyst ? win.pitch : 0);
     // (a whole number of texels goes into a round of the picture: a texel past its end is one of the window's own again, and no mean of two)
     if (f.round > 0 && 2 * f.wantHalfX > f.round) pitch = f.round / Math.ceil(f.round / pitch - 1e-6);
