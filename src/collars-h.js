@@ -1189,7 +1189,8 @@ export function rims(model, starts = {}, overlap = OVERLAP, opts = {}) {
     }
     // (room: how near the nearest wall of the cell comes, to another feature and to another copy of this one.
     // What a ribbon's width is taken from: ribOf, below)
-    const res = Array.from(rs);
+    const res = new Array(n);
+    for (let k = 0; k < n; k++) res[k] = rs[k];
     let own = tmax, oth = tmax;
     for (let k = 0; k < n; k++) { if (tOwn[k] < own) own = tOwn[k]; if (tOth[k] < oth) oth = tOth[k]; }
     res.room = { own: own < tmax ? Math.atanh(own) : RMAX, oth: oth < tmax ? Math.atanh(oth) : RMAX, hold, overlap };

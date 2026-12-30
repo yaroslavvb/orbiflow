@@ -29,7 +29,7 @@ import { engineDraws, inksCopies, isFlow, runsOn, takesTc, thinsOut, turnsBands,
 import { tcApplies } from './tc-kernel.js';
 import { picToDomMatrix, tcSigOf } from './fluid-domain.js';
 import { ROWS, skinParts, skinPrint } from './skin-print.js';
-import { nearCopies, reachOf } from './printed-near.js';
+import { nearCopies, reachesPast, reachOf } from './printed-near.js';
 import { coatPlace, inkAsks } from './coat-place.js';
 import { standing as axesStood } from './gl3-printed.js';
 import { openShape, opensOnStage, pictureOf } from './open-unfold.js';
@@ -525,7 +525,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const model = page.view.m, mesh = shape.mesh.at(1), plain = skinPrint(model, 'quotient', { dark: true });
     same = alike(model); handed = otherInk(); askedAt = model.st.view;
     near = plain && same === true ? nearCopies(model, plain, mesh, shape.home, shape.figure && shape.partsOf(plain), handed) : null;
-    if (near && !(near.reach < reachOf(mesh, mul(model.st.view, shape.home)) - 0.05)) near = null;
+    if (near && !reachesPast(mesh, mul(model.st.view, shape.home), near.reach, 0.05)) near = null;
   }
   /** Does the closed figure wear a flow that is the same in every copy of the surface? (Not the Ripples, whose rings are so many px wide in any picture, and are not made of ink) */
   const flowsAlike = () => shape?.kappa === 1 && !rule && !!cell && page.print.torusMode === 'paint' && engineDraws(page.print.kind) && !paneDraws() && alike(page.view.m) === true;

@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as was from './_step-as-it-was.js';
-import { buildHypFillMeshData, hypOutwardPt } from '../src/chain-gl-geom.js';
+import { buildHypFillMeshData, buildStripData, hypOutwardPt } from '../src/chain-gl-geom.js';
 import { createBodyFigure } from '../src/body-figure.js';
 import { placesOf } from '../src/body-map.js';
 import { collarsEuclid } from '../src/euclid-collars.js';
@@ -15,7 +15,7 @@ import { extrudeCurve } from '../src/gl3-mesh.js';
 import { mul, rot, tx } from '../src/hyp.js';
 import { cutsOf, doCut, featuresOf, makeModel, refresh, setLen, setTw } from '../src/model.js';
 import { collars, OVERLAP } from '../src/pattern.js';
-import { nearCopies } from '../src/printed-near.js';
+import { nearCopies, reachesPast, reachOf } from '../src/printed-near.js';
 import { printOf } from '../src/prints.js';
 import { skinPrint } from '../src/skin-print.js';
 import { wornShape } from '../src/skin-sheet.js';
@@ -64,6 +64,21 @@ test('the mesh of a stone is the one that it was, closed or a strip, for every p
   for (let k = 0; k < 4000; k++) { const p = [0, 1, 2].map(() => place(2 * rnd(), 7 * rnd())); if (k % 40 === 0) p[1] = p[0].slice(); for (const sign of [1, -1]) assert.equal(partsAt(was.hypOutwardPt(...p, sign), hypOutwardPt(...p, sign)), ''); }
 });
 
+test('the strip of a strand has two corners to each of its points, with the points before and after it, and is cut off square where nothing is told beyond its ends', () => {
+  const rnd = drawn(8), spot = () => [4 * rnd() - 2, 4 * rnd() - 2, 1 + rnd()];
+  for (let k = 0; k < 600; k++) {
+    const poly = Array.from({ length: 2 + Math.floor(90 * rnd()) }, spot), m = poly.length, rows = [];
+    if (k % 2) Object.assign(poly, { open: true, ...(k % 4 === 1 ? { prev: spot() } : null), ...(k % 8 > 4 ? { next: spot() } : null) });
+    for (let i = 0; i < (poly.open ? m : m + 1); i++) {
+      const j = i % m, before = poly.open && j === 0 ? poly.prev : poly[(j + m - 1) % m], after = poly.open && j === m - 1 ? poly.next : poly[(j + 1) % m];
+      for (const side of [-1, 1]) rows.push(...(before ?? poly[0]), ...poly[j], ...(after ?? poly[m - 1]), side, before ? (after ? 0 : 1) : -1, 0);
+    }
+    const { data, vertCount } = buildStripData(poly);
+    assert.equal(partsAt(Float32Array.from(rows), data), '', `strand ${k}`);
+    assert.equal(vertCount, rows.length / 12);
+  }
+});
+
 test('the figure under the scissors has each of its points where it had it, and each triangle read off the copy that it was read off', () => {
   const rnd = drawn(11);
   let steps = 0, runs = 0;
@@ -89,6 +104,18 @@ test('the figure under the scissors has each of its points where it had it, and 
     }
   }
   assert.ok(steps === 72 && runs > 600, `${runs} runs of triangles in ${steps} steps`);
+});
+
+test('whether a place of the figure lies farther than so far is what the farthest of them says', () => {
+  const rnd = drawn(12);
+  let past = 0;
+  for (let k = 0; k < 3000; k++) {
+    const uv = Float32Array.from({ length: 2 * Math.floor(40 * rnd()) }, () => 0.69 * (2 * rnd() - 1)), M = tx(3 * rnd() - 1.5), far = reachOf({ uv }, M), reach = k % 5 ? 3 * rnd() : far - 0.05;
+    const is = reachesPast({ uv }, M, reach, 0.05);
+    assert.equal(is, reach < far - 0.05);
+    if (is) past++;
+  }
+  assert.ok(past > 500 && past < 2500, `${past}`);
 });
 
 test('of two copies that show a triangle equally near the first is taken, as it was: the pillow of 3333 with no Twist, seen from a point that its symmetries leave alone', () => {

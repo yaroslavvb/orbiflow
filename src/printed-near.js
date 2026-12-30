@@ -82,10 +82,15 @@ function choose(tri, places, first, end, base, up, runOf, of, stood) {
 }
 /** The other copies by how far the place that each has over the picture's middle lies from that of the copy k, the nearest first: their numbers, and cosh of how far. */
 function besideOf(up, k) {
-  const from = (j) => up[3 * k + 2] * up[3 * j + 2] - up[3 * k] * up[3 * j] - up[3 * k + 1] * up[3 * j + 1], all = Array.from({ length: up.length / 3 }, (_, j) => [from(j), j]);
-  all.splice(k, 1);
-  all.sort((a, b) => a[0] - b[0]);
-  return { its: Int32Array.from(all, ([, j]) => j), apart: Float64Array.from(all, ([far]) => far) };
+  const n = up.length / 3 - 1, its = new Int32Array(n), apart = new Float64Array(n), p = up[3 * k], q = up[3 * k + 1], r = up[3 * k + 2];
+  for (let j = 0, m = 0; j <= n; j++) {
+    if (j === k) continue;
+    const far = r * up[3 * j + 2] - p * up[3 * j] - q * up[3 * j + 1];
+    let i = m++;
+    for (; i > 0 && apart[i - 1] > far; i--) { apart[i] = apart[i - 1]; its[i] = its[i - 1]; }
+    apart[i] = far; its[i] = j;
+  }
+  return { its, apart };
 }
 /** The triangles run by run: where each run begins, and how many numbers it has. */
 function sorted(tri, of, counts, firsts) {
@@ -97,12 +102,18 @@ function sorted(tri, of, counts, firsts) {
   return out;
 }
 
-/** How far from the middle of the picture the places of a printed mesh lie, as they are laid in its own disc: M from there to the picture. */
+/** How high a place of a printed mesh stands over the middle of the picture (cosh of how far it lies from there), as it is laid in the mesh's own disc: M from there to the picture. */
+const heightOf = (uv, i, M) => { const x = uv[i], y = uv[i + 1], r = x * x + y * y; return (2 * M[6] * x + 2 * M[7] * y + M[8] * (1 + r)) / Math.max(1e-9, 1 - r); };
+/** How far from the middle of the picture they all lie at the most. */
 export function reachOf({ uv }, M) {
   let far = 1;
-  for (let i = 0; i < uv.length; i += 2) {
-    const x = uv[i], y = uv[i + 1], r = x * x + y * y, h = (2 * M[6] * x + 2 * M[7] * y + M[8] * (1 + r)) / Math.max(1e-9, 1 - r);
-    if (h > far) far = h;
-  }
+  for (let i = 0; i < uv.length; i += 2) { const h = heightOf(uv, i, M); if (h > far) far = h; }
   return Math.acosh(far);
+}
+/** Does one of them lie farther than `reach`, by more than `more`? (A slider asks it in each picture, and one of the first places that do says so) */
+export function reachesPast({ uv }, M, reach, more) {
+  let far = 1;
+  if (reach < Math.acosh(far) - more) return true;
+  for (let i = 0; i < uv.length; i += 2) { const h = heightOf(uv, i, M); if (h > far) { far = h; if (reach < Math.acosh(far) - more) return true; } }
+  return false;
 }

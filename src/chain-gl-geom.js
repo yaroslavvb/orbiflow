@@ -1215,32 +1215,18 @@ export function buildStripData(poly) {
     while (next < need) next *= 2;
     stripScratch = new Float32Array(next);
   }
-  const data = stripScratch;
-  let ptr = 0;
-  const pushPair = (prev, curr, next, endKind, capExt) => {
-    for (let s = -1; s <= 1; s += 2) {
-      data[ptr++] = prev[0]; data[ptr++] = prev[1]; data[ptr++] = prev[2];
-      data[ptr++] = curr[0]; data[ptr++] = curr[1]; data[ptr++] = curr[2];
-      data[ptr++] = next[0]; data[ptr++] = next[1]; data[ptr++] = next[2];
-      data[ptr++] = s; data[ptr++] = endKind; data[ptr++] = capExt;
-    }
-  };
-  if (open) {
-    if (poly.prev) pushPair(poly.prev, poly[0], poly[1], 0, 0);
-    else pushPair(poly[0], poly[0], poly[1], -1, 0);
-    for (let j = 1; j < m - 1; j++) pushPair(poly[j - 1], poly[j], poly[j + 1], 0, 0);
-    if (poly.next) pushPair(poly[m - 2], poly[m - 1], poly.next, 0, 0);
-    else pushPair(poly[m - 2], poly[m - 1], poly[m - 1], 1, 0);
-  } else {
-    for (let i = 0; i <= m; i++) {
-      const idx = i === m ? 0 : i;
-      const prev = poly[(idx + m - 1) % m];
-      const curr = poly[idx];
-      const next = poly[(idx + 1) % m];
-      pushPair(prev, curr, next, 0, 0);
-    }
+  const data = stripScratch, last = m - 1, first = poly[0], end = poly[last];
+  for (let i = 0, ptr = 0; i < pairs; i++, ptr += 24) {
+    const at = i === m ? 0 : i, curr = poly[at];
+    // (an open strand goes on past its ends to the points that it is told there, or is cut off square)
+    const prev = at > 0 ? poly[at - 1] : open ? poly.prev || first : end, next = at < last ? poly[at + 1] : open ? poly.next || end : first;
+    const cap = !open || (at > 0 && at < last) ? 0 : at === 0 ? (poly.prev ? 0 : -1) : poly.next ? 0 : 1;
+    data[ptr] = data[ptr + 12] = prev[0]; data[ptr + 1] = data[ptr + 13] = prev[1]; data[ptr + 2] = data[ptr + 14] = prev[2];
+    data[ptr + 3] = data[ptr + 15] = curr[0]; data[ptr + 4] = data[ptr + 16] = curr[1]; data[ptr + 5] = data[ptr + 17] = curr[2];
+    data[ptr + 6] = data[ptr + 18] = next[0]; data[ptr + 7] = data[ptr + 19] = next[1]; data[ptr + 8] = data[ptr + 20] = next[2];
+    data[ptr + 9] = -1; data[ptr + 21] = 1; data[ptr + 10] = data[ptr + 22] = cap; data[ptr + 11] = data[ptr + 23] = 0;
   }
-  return { data: data.subarray(0, ptr), vertCount: pairs * 2 };
+  return { data: data.subarray(0, need), vertCount: pairs * 2 };
 }
 
 export const clampPatZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(0.35, Math.min(32.0, z)) : 1);

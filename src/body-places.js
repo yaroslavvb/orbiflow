@@ -285,8 +285,8 @@ export function hexagonsOf({ ref }, { st, geo }) {
       const o = geo.sides[c].find((q) => q.y !== y || q.i !== i), here = roomAt(geo, { y, i }), there = roomAt(geo, o), { K, n } = H.end[i], Q = inv(K), even = straightAt(geo, c, 2 * D);
       slide[i] = { shift: (d * 2 * D * here) / (here + there), width: here, first: 1.5 - even / 2, then: (1 - even) / 2, reach: Math.sinh(here), n, a: [K[0], K[3], K[6]], b: [K[2], K[5], K[8]], p: [Q[0], Q[1], Q[2]], v: [Q[6], Q[7], Q[8]] };
     }
-    const corners = `${T.join()}|${keep.map((k) => (k ? k.two : ''))}`;
-    return { T, keep, slide, last: slide.findLastIndex((s) => s !== null), seams: H.w, out: p.map((e, i) => (e.c !== undefined && st.cuts[e.c].open ? H.end[i].n : null)), corners, word: `${T.join()},${slide.map((s) => (s ? s.shift : 0))}` };
+    const told = T.join();
+    return { T, keep, slide, last: slide.findLastIndex((s) => s !== null), seams: H.w, out: p.map((e, i) => (e.c !== undefined && st.cuts[e.c].open ? H.end[i].n : null)), corners: `${told}|${keep.map((k) => (k ? k.two : ''))}`, word: `${told},${slide.map((s) => (s ? s.shift : 0))}` };
   });
 }
 /**
