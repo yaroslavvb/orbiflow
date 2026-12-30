@@ -6,7 +6,7 @@
 // How sharp it is is told here by the page's own meter (src/fidelity-printed.js), which knows nothing of how the place was sought.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeModel, parseSignature, shift } from '../src/model.js';
+import { cutsOf, makeModel, parseSignature, setLen, shift } from '../src/model.js';
 import { I3, apply, inv, matDiff, mul, tx } from '../src/hyp.js';
 import { printedUnfold } from '../src/printed-unfold.js';
 import { liftOf, skinInk, skinParts, skinPrint } from '../src/skin-print.js';
@@ -207,4 +207,13 @@ test('the closed figure asks for a finer ink under a flow, with the scissors on 
   const { print, m } = stand('oo', 'jets'); whole(makeOpen(m)); print.unfold({ t: 1, tile: 0 }); print.paint(true); assert.equal(print.inkAsked(), 1408, 'shut as yet');
   print.unfold({ t: 0.6, tile: 0 }); print.paint(true); assert.equal(print.inkAsked(), 0, 'on its way');
   for (const sig of ['632', '432']) assert.equal(stand(sig, 'jets').print.inkAsked(), 0, sig);
+});
+
+test('under a slider that is asked once for each piece of the fluid, and not for every picture of the figure, which has another mesh in each', () => {
+  const { print, told, m } = stand('ooo', 'jets', { dec: true }), { walls } = told.piece, [{ id }] = cutsOf(m), { len } = m.st.cuts[id], pieceOf = () => ({ ...told.piece, get walls() { looked++; return walls; } });
+  let looked = 0; told.piece = pieceOf(); assert.equal(print.inkAsked(), 1408); const once = looked; assert.ok(once > 0, 'the fold of the piece is asked');
+  const mesh = told.frames.at(-1).shape.mesh.at(1);
+  for (let k = 1; k <= 6; k++) { setLen(m, id, len * (1 + 0.01 * k)); print.reset('paint', 1); print.paint(true); assert.equal(print.inkAsked(), 1408); }
+  assert.ok(told.frames.at(-1).shape.mesh.at(1) !== mesh, 'the figure has another mesh by then'); assert.equal(looked, once);
+  told.piece = pieceOf(); print.inkAsked(); assert.ok(looked > once, 'and the next piece is asked for');
 });

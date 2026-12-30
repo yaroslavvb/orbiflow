@@ -557,7 +557,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (!coatInk(stage.card?.(), begunLate(), 0, 1)) return 0;
     const mesh = flowsAlike() && isShut() ? shape.mesh.at(1) : null, piece = mesh && flowPiece(), m = page.view.m;
     if (piece?.kind !== 'H' || piece.tc || !piece.domHalf) return 0;
-    if (asks?.mesh !== mesh || asks.piece !== piece) asks = { mesh, piece, n: inkAsks(mesh, mul(picToDomMatrix(m, piece).M, mul(m.st.view, shape.home)), piece, pxOf(mesh)) };
+    // (once for a piece and a drawing: under a slider that has another mesh in every picture, as large as the one before, and to ask each time took the script a half to one and a half ms of it)
+    const as = `${shape.id}|${!!shape.figure}`;
+    if (asks?.piece !== piece || asks.as !== as) asks = { as, piece, n: inkAsks(mesh, mul(picToDomMatrix(m, piece).M, mul(m.st.view, shape.home)), piece, pxOf(mesh)) };
     return coatInk(stage.card?.(), begunLate(), level(), asks.n);
   }
   /**
