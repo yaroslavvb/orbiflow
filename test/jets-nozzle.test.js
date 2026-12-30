@@ -650,6 +650,26 @@ test('a tile names a narrow nozzle wherever the fluid brings its ink in a step: 
   }
 });
 
+// (Wed 30 Dec 2026: a line from a long nozzle was shortened along the jet though it lay in no plane at that place, and its square went below nothing from one or two units on: "no distance at all", and whole ink. A window that is laid by passes asks for every copy at every
+// texel, and the picture of *** at 3 times was one flood of ink at 0.8. The tiles ask as far as that after a late picture, on a surface with large nozzles: white patches on o** at 0.2)
+test('however far away along its jet, a nozzle that is longer than wide has no ink there: so every program on the disc has it, a window after a late lay too', () => {
+  const r = 0.12, dt = 0.05;
+  for (const name of Object.keys(VIEWS).filter((n) => n.startsWith('the disc'))) for (const size of [0.8, 0.5, 0.2]) {
+    // (as long as one of that size is at the most: a jet stands 1.6 of its radii from a mirror)
+    const long = 1 + (1 - nearMirror(size)) * 1.61, l = AIM.map((x) => x * Math.sqrt(1 - 1 / long)), q = fromDisc(0.1, 0.05);
+    const laid = draw(name, () => [{ kind: 'H', copies: [{ q, ink: q, long: l, v: [0.4, 0.2] }], color: [1, 0.5, 0.2], colorWas: [1, 0.5, 0.2], radius: r, dyeRadius: size * r, inkRate: 1 / size, stream: true }]);
+    // (a window that shows all of the disc)
+    const all = laid.map(({ sh, told }) => ({ sh, told: { ...told, ...(isWindow(name) && { uWinCenter: [0, 0], uWinHalf: [0.97, 0.97], uInkLate: 3, uInkGap: dt }) } })), grid = gridOf(name, all[0], 0), v = [(0.6 * r) / dt, (0.5 * r) / dt];
+    let inked = 0, away = 0, farthest = 0;
+    for (let i = 0; i < 46; i++) for (let j = 0; j < 46; j++) {
+      const t = [i, j].map((k, c) => Math.floor(((k + 0.5) / 46) * grid.res[c])), far = Math.hypot(...grid.off(t)); if (!Number.isFinite(far)) continue;
+      const got = inkAt(all, t, v); if (far < 4 * size * r * long + 1.2 * r) { inked += got > 0.2; continue; }
+      away++; farthest = Math.max(farthest, far); assert.ok(got < 1e-3, `${name}, a nozzle of ${size}, ${long.toFixed(2)} times as long as wide: ${got.toFixed(3)} of its ink ${far.toFixed(2)} away`);
+    }
+    assert.ok(inked > 0 && away > 800 && farthest > 3, `${name} at ${size}: ${inked} places with ink, ${away} away, as far as ${farthest.toFixed(1)}`);
+  }
+});
+
 test('a print that is stopped grows on at each new size until the older ink has gone, and ends at the moment at which it stood; under Time + Color it goes on round its period, and its clock never back; and where time turns round it does so twice, for half of the picture is the ink of a round before', () => {
   const none = () => {}, no = () => false, yes = () => true, ROUND = 360;
   for (const [period, rounds] of [[0, 1], [TC_PERIOD, 1], [TC_PERIOD, 2]]) {
