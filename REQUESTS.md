@@ -36635,3 +36635,143 @@ By principle: 0, 1, the class; 7, the picture stands; 8, first picture and drag 
 **Not tried.** His devices.
 
 **Waiting for his look** · the laptop, Chrome, just opened: [`2222` in the Quotient](https://yaroslavvb.github.io/orbiflow/#k=2222&print=quotient), then the Weave.
+
+## Tue 29 and Wed 30 Dec 2026 · `QUEUE.md`, item 60 · Time + Color lists the same generators in every browser, so a link means the same on the iPad · Hub #653
+
+(His ask of Sat 26 Dec 2026: *"go through requests and keep improving the main orbiflow app"*.)
+
+**The fault.** A link says the colors and the times by the places in the card's list: this for the first generator, that for the second. The list was not the same everywhere. `oooo` had twelve or thirteen generators in Chrome, by its version, and ten in WebKit, by which every browser on the iPad runs. A link with colors from the one was refused by the other, or showed other colors. After a Cut on `ooo` that was so on nearly every second shape. Of the typed names with a cusp or a funnel one in nine lacked a generator, and the card did not say so. And on one typed surface in three the same generators had other names once a hand had carried the picture.
+
+**Class.** The list of every hyperbolic surface, from the catalogue and by typed names: as it opens, with its sliders anywhere, after one to three Cuts; on the card of the Jets, and on that of the Scrolls, the Swirls and Draw, which keep a place of their own after a Cut; in the page that made a link and in the one that it opens; in any browser. And what goes by the list: the offsets that belong together, what a slider carries along, the names, the line that Play takes.
+
+**What was wrong.** The generators are read off the walls of the piece that the fluid runs on. Its far walls are products of others, right to five digits, and the walk for them ends when the picture is good enough, so a few are missing. How many generators there were, and in which order, hung on the last digits, and each browser has its own. The names went by the marks within six units of the middle of the picture.
+
+**Built** ([`src/tc-walls.js`](src/tc-walls.js), [`src/tc-group.js`](src/tc-group.js), [`src/gen-names.js`](src/gen-names.js)).
+
+- *Each wall is told exactly*, by the steps from tile to tile on the way to its copy, and none is missing.
+- *Places, sums and angles decide*, and no longer the digits of long products. The corners of the piece say which offsets belong together, so no list of six thousand motions is made for that, nor for the first press on a color.
+- *Under a slider* the colors and the times go along with their generators.
+- *What a far motion is*, a turn of which order, a mirror or a glide, is told by the two ways that it goes and comes and by how high it leads. Play goes along the very mirror that is chosen.
+- *A name is looked for at the generator's own place*: `∗9–∗8` where the card said `∗` or "mirror 2".
+- *Where not all can be found the card says it*: "Not all generators were found." That is left for walls more than 33 units off: a few very long names, and `∗4243∗8348` with its sliders at their ends.
+
+While no colors and no times are set, the fluid's own piece is what it was, to the last bit.
+
+| | before | now |
+| --- | ---: | ---: |
+| Listed otherwise in one of twenty browsers, of 651 surfaces: the catalogue and 500 typed names | 73 | 0 |
+| Listed otherwise by WebKit's own engine, of 679 surfaces and shapes | 85 | 0 |
+| By the page of a link after Cuts, in another browser: `ooo`; `oooo` | 27; 39 of 60 | 0; 0 of 100 |
+| The same under the Scrolls, with sliders anywhere, of 1,516 shapes | 207 | 0 |
+| Lacked a generator, of 807 surfaces with a cusp or a funnel | 94 | 0 |
+| Closed surfaces that have the offsets of their group | 470 of 487 | 487 |
+| Steps of a slider that lost the colors or did not carry them along, of 32,768 | 1,610 | 0 |
+| Other names after a hand, of 586 surfaces | 180 | 0 |
+| Mirrors with a wrong name or none | 469 of 1,155 | 3 of 1,197 |
+| All that the card works out, with a first color, over the catalogue | 526 ms | 188 ms |
+
+**What stays, what changes.** Of 3,407 names whose list was one in every browser, 3,260 have it to the letter, and 119 have it with the ones behind it that it lacked. 28 typed ones have another. In the catalogue `oooo` alone changes, and in Chrome alone: it has the ten that WebKit had. A link with colors that was made on it in Chrome is refused now, and `dir=handle.4` and higher are other lines there. Of the 72 typed names that had no one list 18 have Chrome's; links of the others may be refused too. Of the links that main made after a Cut 99 in a hundred list what they did, and 97 where a slider had been moved too. The 708 links in this repository mean what they meant.
+
+**Checked.**
+
+- *Units*: 21 new tests. Those that read the lists, the names, a slider and Play's line fail on the source before. Of the 365 files that name what changed or go over the whole source nine tests fail, each on clean main too.
+- *Probes*: 512 sliders from end to end; 3,960 links taken on the way, each opened to the same colors; 23,520 assignments beside the whole group, and none that passes breaks it.
+- *Chrome on a lab machine*, beside main: nine views of seven surfaces, cut by hand or typed, at the sizes of his laptop, his iPad and his phone; a color pressed, a Length pulled from end to end, the link opened anew, and once more with other last digits. The same card and the same picture each time. On main four had another card or lost their colors. And of five surfaces that a hand had dragged each link says the page's own names; on main two do.
+- *The browser's checks* there, 71 sections: 798 pass, and each of the 33 that fail does so on clean main too. One of the 798, the window over a zoomed flat `∗442`, fails now and then on both trees. Ten of the sections ran on the last commit, those on the names, on a lit generator and on the long solves of a time reversal among them; the others before the last touch to the names.
+
+By principle: 0, the class; 1, the lists come from the code; 5, a link; 7, what stood stays; 8, the table; 9, one line, and only where something is missing; 11, below.
+
+**Known.** On a typed name whose list goes on now, one old offset in eleven does not fit, and the card says so. In a link from before 28 December the Lengths have five decimals: on `oooo` after a Cut one in twenty lists two equal ones the other way round. Names with seventeen cusps and more may still have two lists. On 10 of the 1,516 shapes the Scrolls cannot keep their place after a Cut and jump; on main on 7, and on 123 more their card lacked generators.
+
+**Not tried.** Safari, a page in WebKit, his iPad, laptop and phones.
+
+**Waiting for his look** · the iPad, with links from the laptop: [`oooo` in two colors](https://yaroslavvb.github.io/orbiflow/#k=oooo&print=scrolls&tc=c2.1.0.0.0.0.0.0.0.0.0), and [`ooo` after a Cut](https://yaroslavvb.github.io/orbiflow/#k=ooo&p=cCd.abe.def.BfA&c=2_0.2059560431063332_1_o0/2_0.20595604310671334_2_o1/2_0_3_o2/3.6_0.14837621817904706_0/8.591931510473882_-0.19712684269790007_4/8.591931510473891_-0.19712684269788197_0&print=scrolls&tc=c2.1.0.0.0.0.0.0). In the card of each the first generator alone has a color, on both machines.
+
+## Tue 29 Dec 2026, 16:44, spoken · n-1229-164402, the class beside that view · `QUEUE.md`, item 70 · What else a picture asked of the browser that it need not: the maps of a ball, the rim of a round picture, and a zoom; and a scroll that took the whole window · Hub #654
+
+> it's a little, uh, jittery right now.
+
+(Of `∗333` on his phone, which is mended in the entry of that note, Hub #649. This is the class beside it: three things that the page's own budgets had found far too dear, and two faults of the picture that were met there.)
+
+**Class.** Every ball on all its maps, in the Scrolls, the Swirls and Draw. The rim of every round picture, in every print. What a zoom has the browser allot, on the ball and in the Jets.
+
+**What was wrong.**
+
+1. A finger that slides a map of the ball, a zoom, and Play on a sheet leave every outline on the ball as it is, but for its place and its size. Yet all of it was laid point by point, in every copy of the ball and in every picture. The queue named the dashes; on a phone most of the calls were the scrolls' own outlines. And Peirce's square, Lee's triangle and Mercator's strip worked out every mirror anew in each picture of a motion, because the page hands over a new empty list each time and it was taken for another one.
+2. The rim of a disc that a hand zooms was outlined from place to place, 222 of them, on both sides, at every height of its smear.
+3. A zoom made its canvases and textures anew: on a ball for every picture, for each has another size; in the Jets whenever the window of finer ink had another shape, which on Klein's disc goes from a square to twice as wide as high, and back. A phone made a new texture for every picture of any motion of the Scrolls.
+4. Two faults of the picture that were met on the way, both on `main` before. On the stereographic map a scroll that lies over the map's far point was laid as all that is outside it: the whole window took its ink, with the other scrolls cut out of it, for two to forty pictures of a turn or for as long as it stood so. That was two views in a hundred of `432` and `332`, three or four of `222` and `223` and four or five of `33`, and none of `∗532`, `532` and `∗432`. And the rim of a picture that a hand zooms fast was gone until the hand held still.
+
+**Built.**
+
+1. In a motion a line's dashes, a mark and a scroll are traced once and laid by one call at each place (`src/clocks-layout.js`, `src/sphere-dashes.js`, `src/sphere-marks.js`). What stands is worked out point by point as before.
+2. A circle that grows is a circle: the rim goes through the shutter by arcs (`layArcs`, `src/smear.js`), and of one that is larger than the window what is in sight goes (`arcsInSight`, `src/lit-exposure.js`; of one many times as large, as the ball of the inverted plane is, no more is looked at: `partIn`, `src/pane-shutter.js`).
+3. The ball's canvas and texture have a third to spare while it grows (`overlayRoom`, `src/clocks-shutter-gl.js`). The Jets' window leans toward the shape that it is coming to, and a computer holds the last one for a second and takes it back (`fitGrid`, `src/fluid-hyp-zoom-sync.js`).
+4. A piece of a scroll that goes the other way round than the rest of it holds the map's far point, and is left out (`runsOf`, `src/clocks-pieces.js`). A rim, and a band's two edges, have no more heights in their smear than steps of light to show (`fillSmears`, `src/smear.js`): each showed less than one of the 255 steps of a canvas, and a canvas rounds that to nothing.
+
+**Checked.** Calls of the canvas a picture, and what a zoom in and out allots, by the budgets' own count:
+
+| | before | now |
+| --- | ---: | ---: |
+| phone, a finger slides Peirce's square, Scrolls | 124,000 | 611 |
+| the same on Lee's triangle; on Mercator's strip | 93,500; 40,800 | 1,010; 586 |
+| phone, the stereographic map: a zoom in the Swirls; a finger in the Scrolls | 63,700; 41,100 | 14,200; 20,100 |
+| laptop, a slide of Lee's triangle in Draw | 76,400 | 489 |
+| laptop, the Swirls of Peirce's square at rest | 50,300 | 19,100 |
+| laptop, a zoom of a hyperbolic disc in any print but Draw: about its middle; about a place beside it, from there to 6 times | 5,440; 1,560 | 38; 230 |
+| a zoom of the inverted plane with the scissors on: laptop; phone | 3,980; 3,210 | 885; 205 |
+| a zoom of the ball in and out, 24 pictures: laptop; iPad | 280 MB; 150 MB | 23 to 30 MB; 18 to 23 MB |
+| a phone's Scrolls and Swirls of a ball, 24 pictures of any motion | 65 MB | 0 |
+| a zoom of the Jets on the laptop: Klein's disc; `ff`'s strip; `fff`; the band; the log disc | 687; 379; 272; 247; 215 MB | 155 to 158 MB each |
+
+- *1, the picture is the same.* Held beside the page before under one hand on a clock that a tool turns, by day and by night, at the sizes of his phone, iPad and laptop. At rest: to the pixel, the Swirls within 4 of 255 in a few pixels. (After a slide the page before stands a twentieth of a pixel beside its own place; laid anew it is this one.) In motion: scrolls, dashes and marks within 2, but for up to a hundred pixels at 3 to 20; a rim within 1 in a zoom of a few parts in a hundred a picture, and in a faster one up to 8 on purpose (item 4). Where a rim goes along itself, in a zoom about a place close to it, on a ring, or taken along with Alt, one to four thousand pixels of its edge differ by up to 34: it was a line of straight sides there and is a circle now. Beside the average of its sharp circles the two are as near: 3,453 pixels a picture more than 8 off, and 3,483 before.
+- *3, as sharp as it was.* The Jets' ink in motion has 0.98 to 1.02 of its sharpness, and up to 1.29 where the page before began a window anew. Where a zoom has come to rest a texel of it is as large as before in the middle of 1,584 rests at the laptop's sizes, a step of its ladder (an eighth) larger in 156 and smaller in 130.
+- *4, the picture where it was wrong.* The inks of the stereographic map stand where the globe has them, at 400 places in each of ten views, and over the whole window where the equal-area disc has them: 7.2 in a hundred places had another ink on `222`, 4.5 on `223` and 2.3 on `432`, and now 0.1 or fewer. In Chrome on a card the rim of `3333`'s disc on his laptop, zoomed by a fifth a picture by night, has 0.6 to 0.75 of the light that it has at rest, and had none; by day all of it is one step of 255 or two there.
+- *8, what it costs.* Script a picture, by turns. At the phone's size in Chrome on a lab machine: Peirce's square in the Scrolls 10.3 to 4.5 ms under a finger and 15.4 to 6.9 under Play; the globe's Swirls 7.9 to 5.6 under Play and 10.3 to 5.4 in a zoom. At the laptop's size, the page in Node: a slide of Lee's triangle 28 to 8 ms in the Scrolls and 32 to 13 in Draw, a zoom of `3333` in the Quotient 19 to 15, Klein's Jets the same. The lab's chips were busy: no time of a card is worth telling.
+- *Tests.* `test/ball-kept.test.js`, `test/rim-arcs.test.js` and `test/zoom-room.test.js`, 22 tests, and two more in `test/pane-shutter.test.js`. Some two dozen faults were put back one at a time, and one of them fails each time; nine passed the first eleven tests. The 131 unit files that name what changed pass. Of fifty browser sections 39 passed whole on the lab machines, before the last eight commits; in one the check was taught to hear a dash that comes by one call; four fail in checks that other branches fail there too, or in their own set-up; six take longer than a lab machine gives a run. Those six ran on another machine with a card, on the last page but one: three pass whole, and what fails in the others fails there on the page before too, by the same numbers or in the same views. The 28 that the last commits touch ran once more on the last page: 27 pass whole, on a lab machine or on that one, and one fails in a check that the page before fails too. `data/budgets.json` has the new numbers of 357 views. By the budgets' own count, main's page and this one on one machine in 45 views, the lane asks for more in nothing but the bytes of a ball's zoom.
+- *What a second reader found in the first version.* Of a rim larger than the window all was counted, so that in the first picture of a zoom the rim in sight had one or two heights and was a quarter too bright or broken off. The Jets' texel stood up to 1.4 times as large as before where a zoom of a laptop came to rest, and on a band that stands upright 1.26 times. Seventeen budgets had no pixels. All of that is mended.
+
+**Not reached.** The tenth holds on the three sheets, Peirce's, Lee's and Mercator's (1 to 12 in a hundred are left, in Draw on a phone up to 22). On a map that a finger or Play *turns* (the globe, the two discs, the stereographic one) every outline is another one in each picture: on a phone 47 to 65 in a hundred are left there in the Scrolls and 71 to 98 in the Swirls, and in a zoom 14 to 28. At rest the Swirls trace what each front swept, in every picture, and keep a third to two thirds. The Jets' one set of targets is 157 MB, and a zoom past 1.6 times needs it. In a zoom a ball sends a tenth more to the card.
+
+**Not tried.** His devices, Safari, the whole suites; the other sections, and the budgets of every view, once more with the last eight commits.
+
+**Waiting for his look** · the Pixel 10: [`∗532` on Peirce's square, in the Scrolls](https://yaroslavvb.github.io/orbiflow/#k=*532&chart=peirce&print=scrolls), slid with a finger, then Play. The laptop: [`3333` on Klein's disc, in the Jets](https://yaroslavvb.github.io/orbiflow/#k=3333&chart=klein&print=jets), zoomed in and out. Either: [`33` on the stereographic map, in the Swirls](https://yaroslavvb.github.io/orbiflow/#k=33&chart=stereo&print=clocks&v=-0.6944849_0.2357307_-0.6277883_0.2607749), where the page before is blue from edge to edge.
+
+## Wed 30 Dec 2026 · found beside the generators (Hub #653) · Deep in a cusp of the half-plane the picture turned by itself, and no swipe led out · Hub #657
+
+(His ask of Sat 26 Dec 2026: *"go through requests and keep improving the main orbiflow app"*. He goes that deep: on Wed 9 Dec he met the ceiling there, and it was raised from 8.5 to 12. The half-plane is off the list of views since Thu 17 Dec, and a link opens it.)
+
+**The fault.** Nine swipes down the half-plane of `9∞9` lead some eleven units into its cusp, where the pane has one color. In 6 of 11 tries in Chrome 14 to 24 swipes up did not lead out again, and only the key that brings the surface home did. And where a swipe did lead out, the pattern could be its own mirror image: on `∞∞∞`, `9∞9`, `oo∞` and `ooo∞` on 14 of 32 short ways by lot. A quick hand had it sooner. At steps of a fifth of a unit to a whole one, a little to the side, the picture was turned from four and a half units on, where the pattern still shows at the foot of the half-plane; and on `××∞` two such ways of two did not lead out in 18 strokes.
+
+**Class.** Every view that stands far from the tile it is told from: in a cusp, of any surface. What goes by such a view's hand: the step of a finger, a zoom, the tile under the middle and under any other place, the word of the view in a link, the place that a slider holds, the colors, the marks that are kept from picture to picture, what the closed figure wears, the small pane, the fluid.
+
+**What was wrong.**
+
+1. After each step the page stands anew on the copy of the tile that is under the middle. It walked there from copy to copy, thousands of them for a finger's step, and multiplied the view by where it came to. The digits by which a picture knows which way its cusp lies were gone after that. The picture was turned by itself, by up to half a turn at a step, so that up was no longer out.
+2. Whether a motion turns the plane over was told by its determinant: a sum of numbers of a million million that comes to one. From ten units on it has the wrong sign now and then.
+3. A link told how the tile lies by what was left of the view once it was slid home. From ten units on that has no digit left either.
+4. With colors on, the page counts which copy it has come to. The count ended after 400 rounds of the cusp, which is one long step seven units down.
+
+**Built.** From two units deep on such a tile is found by reckoning ([`src/tile-locate.js`](src/tile-locate.js), `roundCusp`): where the cusp lies in the picture, how deep the middle is and how far along the horocycle say how it lies, and whole rounds of the cusp are taken off the last of them. Nothing is walked and nothing lost. Whoever asks which tile holds a place is told so, and the page stands on that copy ([`src/tree.js`](src/tree.js), `reroot`). A motion's hand is told by its two ways, there and back ([`src/hyp.js`](src/hyp.js), `flipOf`), which has its digits as far out as a view can be. A link tells how a far tile lies by the way from it to the picture's middle ([`src/model.js`](src/model.js), `viewToken`), and the colors are counted all the way ([`src/tc-kernel.js`](src/tc-kernel.js), `toldOn`).
+
+| | before | now |
+| --- | ---: | ---: |
+| Steps that turned the picture by more than a thousandth, of 90 into the cusp of `9∞9` | 49 | 0 |
+| The same from two to seven units deep, at steps of a tenth of a unit to a whole one, on 13 surfaces | 556 of 5,533 | 0 of 5,767 |
+| Steps there after which no tile was found under the middle, so that the hand was refused | 281 | 0 |
+| Short ways by lot that came to the mirror image, on four surfaces | 14 of 32 | 0 of 32 |
+| Links made eleven units deep on `∞∞∞` and `25∞`: the picture opens turned by up to | half a turn | a hundred-thousandth |
+| Ways into a cusp, to the side there and out again with colors on, that came back with other colors | 145 of 252 | 0 of 252 |
+| Pictures under a hand with a mark elsewhere than a fresh walk has it, by more than a hundredth of a px, in the half-plane by a cusp | 140 of 2,088 | 16 of 2,088 |
+| Tries on the page in Chrome, nine swipes in and ten about down there, that did not come out again | 6 of 11 | 0 of 8, each out after eight swipes |
+| The page in Chrome, a mouse in three events a stroke, on `25∞` and `××∞`, nine units deep: how far from upright the cusp stood at rest, radians | 1.3 and 3.1 | under 0.0001; all came out |
+
+**Checked.** Eight tests (`test/cusp-deep.test.js`), which all fail on the source before: the hand of a motion up to seventeen units out; a finger in and out again; that the cusp lies where it lay as the page stands anew, over eleven surfaces from 3 to 10 deep, for the middle and for a place beside it; the same where a hand comes in at one step from another tile, and under a quick hand; that the picture is the same one, copy for copy; a link; and the colors. Each part of the mend was taken out by itself, and a test fails then; but not where the hand of the view is asked for by a link, by the fluid's frame, by the small pane and by the figure's print, for there the determinant said the same in 800 views down to 11.9 deep. Of the 492 unit files that reach what changed two failed: `pane-tape`, on clean main too on that machine, and `figure-steps`, which passed three times of three after that. Of 402 checks in 37 browser sections, those about cusps, the half-plane, links and the zoom and the smoke, four failed: three on clean main too, and one only the first time. The ten about cusps ran once more after the last line was changed: of their 89 checks one failed, on clean main too, and it is about a rosette.
+
+By principle: 0, every cusp and every view that stands so far, 103 surfaces with cusps as they open and cut; 7, the picture is the very same; 11, below.
+
+**Not tried.** His devices, Safari, a finger on a screen (it was a mouse in Chrome). How the Jets look while they run so deep in a cusp.
+
+**Left as it was.** The small pane's own place is still multiplied by the whole way between two tiles (`renamed`, `src/page-pane.js`), and from ten deep on that has no digits left. The pane is laid anew after five units of way. This was read and not tried.
+
+**Waiting for his look** · the iPad: [`9∞9` in the half-plane](https://yaroslavvb.github.io/orbiflow/#k=9i9&chart=uhp&print=clocks&marks=0), swiped down nine times and up again, slowly and quickly.

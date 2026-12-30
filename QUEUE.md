@@ -452,11 +452,11 @@ Offsets in time have a sheet of the fluid's pictures each where their copies do 
   eight with two mirrors or two corners. And where a wall stands more than 14 away, past which a product of motions has no digits left: most
   surfaces with a mirror of five corners and more, `∗345∗345`, and seven handles with one of three inner cuts under 1. On `ooooo∗23` and
   `ooooo∗22` it is whole and stands round the other of two equal middles, so that the jets are in the upper half of the disc. A longer walk
-  is no cure. To try: close the piece from the surface's own generators, as `openKernelPiece` does (`src/fluid-domain-kernel.js`). Done when
+  is no cure. After Cuts it can lack most of its
+  walls: 6 of 42 are left on one `oooo` cut three times. To try: the walls that Time + Color reads its generators off since Wed 30 Dec 2026
+  (`wallsTold`, `src/tc-walls.js`): all of them, each to its last digits, in a third of a millisecond, and whether the piece is whole. The
+  fluid takes them for its pieces under an assignment alone. Done when
   `test/fluid-domain.test.js` finds the typed names with mirrors of up to eight corners whole.
-- Time + Color still gives some closed surfaces a choice that their group has not: spheres with nine and more cone points of one order,
-  and rings whose farthest mirror has no word (`∗234∗333`, `∗333∗345`, `∗2222∗345`). The halves that the card allows and those of the group
-  are counted in `test/tc-spacetime.test.js`; of 1,024 typed closed names 979 agree.
 - With the marks shown and Decompose off, Voronoi's bands still change their width at the change of painter, on the disc and on
   Klein's chart: the marks are in the picture of one piece, over the bands.
 - A fast flick of the Clocks lets a few dots of 2.5 to 4 px in at once (`222×` at the Pixel 9's size, 3 of 15 flicks).
@@ -489,6 +489,8 @@ Offsets in time have a sheet of the fluid's pictures each where their copies do 
   `wheelDeltaY` to the pixel for a mouse's wheel as for a trackpad (`WebEventFactory.mm`: 40 px to a tick; `WheelEvent.h`: 120 to a
   tick). So `wheelLooks` (`src/wheel-kind.js`) takes a slow notch, 4 px and 12, for a trackpad's, and the picture slides where it
   should zoom. Tenet reads the wheel by the same file. Done when a mouse has been tried in Safari itself and a notch zooms there.
+- **After a Cut on 10 of 1,516 shapes by lot, with sliders at their ends, the Scrolls jump** (Wed 30 Dec 2026): the piece round their own point has more than 64 walls and is given up. That limit is the fluid's; the Scrolls need none.
+- **From ten units deep in a cusp the small pane's own place has no digits left**: it is multiplied by the whole way between two tiles as the page stands anew (`renamed`, `src/page-pane.js`). It is laid anew after five units of way. Read on Wed 30 Dec 2026 and not tried; the page's own view goes by reckoning there since (`roundCusp`, `src/tile-locate.js`).
 
 ### 24. The page counts what his eye sees in a picture that flickers
 
@@ -1072,31 +1074,6 @@ And met while the open tile's picture was made as fine as the screen and the cur
 **Done when** the dots are not to be seen in stills of ten surfaces at that place; the page counts no ghost and no jerk in the two of the Jets and the Weave; no picture of a zoom
 from 1 to 60 times on `222222`, `∗237` and seventeen 2s takes the mini more than 16 ms; and nothing holds the page for more than 8 ms after a rest.
 
-### 60. Time + Color offers wrong generators on some typed closed names
-
-Met on 25 December, in the pass over Time + Color (`REQUESTS.md`, Hub #570). The page's own piece of such a surface was not whole: the
-walk over its tiles ended with the piece still open to the rim, and nothing said so. The card then listed generators that do not make
-the group. The lane of the fluid closed most of these pieces a day later (item 23): `∗2333×` and `9∗3358`, by which it was found, are
-whole, and of 1,024 typed closed names 979 have the relations of their group, where 866 had.
-
-What is left of it: the names whose piece stays open (item 23 has them), spheres with nine and more cone points of one order, and a few
-rings with a far mirror that has no word. Until they are mended `whole` should be false for such a piece, and the card say that not all
-of the generators were found.
-
-Beside it, and of the same finder: Chrome and the iPad's WebKit still list other generators on `oooo` and `ooooooo`, on one in seven
-of the typed names that have a mirror and a crosscap (36 of 250 by lot; `∗243×`, `∗263×` and `∗533×`, for instance), and on a few with
-points and a mirror's corners, such as `25∗443` (counted before the pieces were closed). And on `ooo` after a Cut the page that a link
-opens lists others than the page that made it, on 43 of 100 shapes by lot. The far walls are inexact, on `oooo` by up to 6 thousandths,
-and two motions are taken for one only within two millionths (`Motions`, `src/tc-group.js`), so each browser, and each page, finds for
-itself which of the walls the others give. A link with Time + Color on `oooo` made in Chrome is refused on the iPad, and the other way
-round.
-
-To try: take the first generators from the surface's pairs of pants, their loops and ends (item 22 wants the same for corners at
-infinity). A name whose piece closes today has to keep its old way, or its links change.
-
-**Done when** Chrome, WebKit and the page that a link opens list the same generators on `oooo`, `ooooooo`, 400 typed closed names and
-`ooo` after a Cut, all in a test.
-
 ### 62. Small ones of the pass for faults (26 December)
 
 Found while the full app was gone over (`REQUESTS.md`, Hub #570). All of them are older than it.
@@ -1246,13 +1223,18 @@ The tool that holds what a picture asks for to a budget (`tools/perf/budget.mjs`
 By the first count of all 1,332 views (Mon 28 Dec 2026, `data/budgets.json`), on the mini. The opening view takes 1.5 ms of script and 9 of the card under Play.
 
 - **Draw under a hand and under Play takes the script twelve to sixty times that.** On `3333` a picture runs 29 million lines of script in the disc and 54 million in the soft one, where nine in ten of all pictures stay under 1.2 million. Each stroke is laid anew for every copy at every picture (`put5`, `src/chart-carrier.js`; `layTile`, `src/draw-tile.js`).
-- **On the maps of a ball every copy's dashes are stamped one by one** in the Scrolls, the Clocks and Draw (`stampPeirceDashes`, `src/sphere-dashes.js`): 45,000 to 72,000 calls of the canvas a picture on Lee's under any motion, 47,000 on Peirce's and 18,000 on Mercator's at a zoom.
-- **The rim of the hyperbolic disc is outlined on the canvas in 5,490 calls at every picture of a zoom**, in nearly every print (`closeOutline`, `src/smear.js`).
+- **A ball that a finger or Play turns** is traced anew in every picture: on a phone 3,200 to 13,600 calls of the canvas on the round maps and 20,000 to 36,000 on the stereographic one, which are a ball's dearest pictures since Wed 30 Dec 2026 (`smoothRun`, `src/clocks-outline.js`; a slide of the flat maps asks a hundredth of what it did). A laptop lays the scrolls on the card there. Whether a phone's card may is a question for the Pixel 10: script and card of such a drag, both ways. Done when it is measured there.
+- **The Swirls at rest trace what every front swept, in each picture**: 6,500 to 19,000 calls on the maps of a ball on the laptop (`paintSlices`, `src/clocks-paint.js`). Done when only the last rungs before a front are traced.
+- **Draw's own ink at rest** is laid point by point: up to 47,000 calls (the equal-area disc of `3333`, Lee's and Peirce's maps on the laptop). Its card allots 284 MB in a drag of a disc on the laptop and 200 MB in a zoom of `23∞` on the iPad.
+- **The budgets of a fast drag in the hyperbolic plane go by the machine that counted them** (Wed 30 Dec 2026). They were counted on the mini: 7 passes a picture on `3333` in the Chain, on Klein's disc. A lab machine and one of Google's count 10 to 12, on the very commit that made the budgets too (`4caaf859a`), so no change of the page is behind it. What is missing in the mini's count is the average of a flick over the pictures before it (`src/chain-gl-kept.js`). The way is there on an M4, where its cost was measured on 28 December, so its programs were most likely not made yet as the count began (`ready`, `tools/lib/budget.mjs`). Until then a drag is over its budget on every machine but the one that set it, and a drag that got dearer would not be told from that. Done when a count waits for it, and is one on both.
+- **A thin line or a small mark that goes fast loses its light to the canvas's 255 steps** (`fillSmears`, `src/smear.js`), as a rim did until Wed 30 Dec 2026: each height of its smear shows less than one of them, and is rounded to nothing. For a rim, a band's edges and a ring no more heights than steps of light mended it, one expression; for lines and marks that changes most pictures of a motion by a few of 255 by day. Done when a fast thing is as pale as its average, and never gone.
+- **Where a zoom in comes to rest the Jets' texel can be 1.5 to 1.8 times as large as in a window that opens there** (`snapPitch`, `src/fluid-hyp-zoom-sync.js`, lets it stand down to 0.56 of its step). Done when it is within an eighth.
+- **On an iPad a zoom of `ff`'s ring has 34 grids made in 104 pictures** (68 MB; `fitGrid`). Done when it has as few as the discs, four or five.
+- **Under Play on Mercator's strip the marks of the resting picture can stay where they were, sharp, over the sheet that slides, for as long as it goes on** (`532` in the Chain with its marks, an iPad's page, after Play on Lee's triangle in the same visit): in four visits of thirteen on one machine, in none of twelve without Lee's triangle before, and on another machine in none. Done when it comes in none of twenty visits.
 - **Programs that are made while a picture moves**: Draw on 23∞ at a zoom and the Jets of `fff` under Play at the iPad's size, Draw on `∗442` and on Riemann's sphere at the phone's.
 - **The Surface and Unfold in the Jets send 17 MB to the card at every picture, at rest too** (`upload`, `src/gl3-torus-tile.js`): the print is painted on a canvas and handed over whole.
-- **A zoom allots what it may not need**: 690 MB in 24 pictures on Klein's disc in the Jets (`createRectDoubleFbo`, `src/fluid-zoom-runtime.js`), some 280 MB on the balls in the Clocks, the Scrolls and Draw (`layOverlay`, `src/clocks-shutter-gl.js`).
 
-**Done when** no view of Draw takes more than 8 ms of script on the mini, the maps' dashes are under a tenth of their calls, and each of the others is mended or has a line here that says why not.
+**Done when** no view of Draw takes more than 8 ms of script on the mini, and each of the others is mended or has a line here that says why not.
 
 ### 71. Small ones of 28 December
 
