@@ -8,17 +8,16 @@ const TAU = 2 * Math.PI;
 
 /**
  * A scroll drawn in pieces: which stretches of its ladder the chart shows, as pairs of rungs [from, to, from, to…]
- * (`runs`), with the empty band of each stretch laid into L.fill and its two sides into L.edge. `back`: for each
- * point of the outline, 0 shown, 1 behind a limb (its place is then on the limb), 2 nowhere; null: all shown.
- * `far`: a piece of the band with a side longer than this is torn by the chart, and left out (0: none is).
+ * (`runs`). `back`: for each point of the outline, 0 shown, 1 behind a limb (its place is then on the limb), 2 nowhere; null: all shown.
+ * `far`: a piece of the band with a side longer than this is torn by the chart, and left out (0: none is; `runs.long`: how long the longest side is that was asked).
  * `skip`: the pieces that are drawn some other way (Peirce's square: in cells, round a branch point).
  * A piece of the band, between a rung and the next, is drawn where one of its corners at least is shown and none
  * is nowhere; a side of it, where one of its two ends is shown.
  */
-export function layPieces(L, M, pts, back, far, skip = null) {
+export function runsOf(M, pts, back, far, skip = null) {
   const n = M.n, tip = M.tip, last = M.rl.length - 1, runs = [];
   const at = (i) => ((i % n) + n) % n;
-  let from = -1;
+  let from = -1, long = 0;
   for (let k = 0; k <= last; k++) {
     let ok = k < last && !(skip && skip[k] === 1);
     if (ok) {
@@ -26,16 +25,23 @@ export function layPieces(L, M, pts, back, far, skip = null) {
       if (back && ((back[a] && back[b] && back[c] && back[d]) || back[a] === 2 || back[b] === 2 || back[c] === 2 || back[d] === 2)) ok = false;
       else if (far > 0) {
         const ax = pts[2 * a], ay = pts[2 * a + 1], bx = pts[2 * b], by = pts[2 * b + 1], cx = pts[2 * c], cy = pts[2 * c + 1], dx = pts[2 * d], dy = pts[2 * d + 1];
-        if (Math.abs(ax - bx) + Math.abs(ay - by) > far || Math.abs(ax - dx) + Math.abs(ay - dy) > far || Math.abs(cx - bx) + Math.abs(cy - by) > far || Math.abs(cx - dx) + Math.abs(cy - dy) > far) ok = false;
+        const most = Math.max(Math.abs(ax - bx) + Math.abs(ay - by), Math.abs(ax - dx) + Math.abs(ay - dy), Math.abs(cx - bx) + Math.abs(cy - by), Math.abs(cx - dx) + Math.abs(cy - dy));
+        if (most > long) long = most;
+        if (most > far) ok = false;
       }
     }
     if (ok) { if (from < 0) from = k; } else if (from >= 0) { runs.push(from, k); from = -1; }
   }
-  const g = L.fill, e = L.edge;
+  runs.long = long;
+  return runs;
+}
+/** The empty band of each of those stretches into L.fill, and its two sides into L.edge. */
+export function layPieces(L, M, pts, back, runs) {
+  const n = M.n, tip = M.tip, last = M.rl.length - 1, g = L.fill, e = L.edge;
+  const at = (i) => ((i % n) + n) % n;
   for (let r = 0; r < runs.length; r += 2) {
     const ka = runs[r], kb = runs[r + 1];
-    if (g) band(g, { pts }, M, ka, kb, ka, kb);
-    if (!e) continue;
+    band(g, { pts }, M, ka, kb, ka, kb);
     // the two sides: on each, the stretches whose steps have an end shown
     for (let side = 0; side < 2; side++) {
       const lo = side ? (kb === last ? -Infinity : tip - kb) : (ka === 0 ? -Infinity : tip + ka), hi = side ? (ka === 0 ? Infinity : tip - ka) : (kb === last ? Infinity : tip + kb);
@@ -51,7 +57,6 @@ export function layPieces(L, M, pts, back, far, skip = null) {
       }
     }
   }
-  return runs;
 }
 
 /**

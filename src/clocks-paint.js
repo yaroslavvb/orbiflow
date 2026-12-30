@@ -5,7 +5,7 @@ import { flowOf } from './tc-group.js';
 import { SCROLLS, clockPhase, clockBack, clockColour, clockColours, clockMeanInk, fillRungs, fillShare, fillSweep, fillSweepBack, sweepRungs, emptyRgbOf, CLOCK_FAINT, clockStrength, clockMixRgb, clockRimColor, clockBody, CLOCK_WHOLE } from './clocks.js';
 import { clockInk } from './ink-palette.js';
 import { SIZES, FADES, FLAT_PX, sizeOf, sizePx } from './clocks-layout.js';
-import { band, canonPoints } from './clocks-outline.js';
+import { band, stamp, canonPoints } from './clocks-outline.js';
 import { sized, whenEmptied } from './print-canvas.js';
 
 const TAU = 2 * Math.PI;
@@ -121,14 +121,26 @@ function slidParts(paths, slid, parts) {
   for (const it of slid) if (own[it.lod]) pathFor(paths, it.px).addPath(own[it.lod], it.mat);
 }
 
+/**
+ * The one path that a picture's scrolls, or their parts, go into: g's own, or another where some of them come by one call (addPath).
+ *   of(at)       where a scroll is traced whose places are `at` (clocks-layout.js: the matrices that bring it there, or null): those that come by the same matrices are traced into one path, and that is brought
+ *   fill(rule)   all of it, in the colour that stands
+ */
+function onePath(g, items) {
+  const all = typeof Path2D === 'function' && items.some((it) => it.at !== undefined || it.cells) ? new Path2D() : null, by = new Map();
+  if (!all) g.beginPath();
+  return {
+    of: (at) => { if (!at) return all || g; let path = by.get(at); if (!path) by.set(at, (path = new Path2D())); return path; },
+    fill: (...rule) => { for (const [at, path] of by) stamp(all, path, at); if (all) g.fill(all, ...rule); else g.fill(...rule); },
+  };
+}
 /** Scrolls whose part between two fronts lies over a globe's far point (`over`: the scroll, its model and the two places, one scroll after another), each filled by itself, inside out: see clocks-pieces.js, layLimb. */
 function fillInsideOut(g, over) {
   for (let q = 0; q < over.length; q += 4) {
-    const it = over[q], M = over[q + 1], lim = it.limb;
-    g.beginPath();
-    band(g, it, M, over[q + 2], over[q + 3], 0, M.rl.length - 1);
-    g.moveTo(lim.cx + lim.R, lim.cy); g.arc(lim.cx, lim.cy, lim.R, 0, TAU);
-    g.fill('evenodd');
+    const it = over[q], M = over[q + 1], lim = it.limb, to = onePath(g, [it]), path = to.of(it.at);
+    band(path, it, M, over[q + 2], over[q + 3], 0, M.rl.length - 1);
+    path.moveTo(lim.cx + lim.R, lim.cy); path.arc(lim.cx, lim.cy, lim.R, 0, TAU);
+    to.fill('evenodd');
   }
 }
 
@@ -174,18 +186,17 @@ function smallSlices(g, laid, v, k, emptyRgb, frontFactor) {
 function paintSlices(g, items, b, k, emptyRgb, frontFactor) {
   const sw0 = k.sweep[0], bodyA = strengthAt(b);
   for (let si = 0; si < sw0.slices.length; si++) {
-    const sliceCol = css(clockMixRgb(emptyRgb, k.ink, sw0.slices[si].a), bodyA);
+    const sliceCol = css(clockMixRgb(emptyRgb, k.ink, sw0.slices[si].a), bodyA), to = onePath(g, items);
     let any = false, overSlice = null;
-    g.beginPath();
     for (const it of items) {
       const M = SCROLLS[it.lod], sl = k.sweep[it.lod].slices[si];
       if (!sl) continue;
       if (it.cells) {
-        const cs = it.cells;
+        const cs = it.cells, path = to.of(it.at);
         for (let q = 0; q < cs.length; q += 12) {
           const s0 = cs[q + 8], s1 = cs[q + 9], lo = Math.max(sl.r0, s0), hi = Math.min(sl.r1, s1);
           if (!(hi > lo + 1e-9) || !(s1 > s0)) continue;
-          cellPart(g, cs, q, lo, hi);
+          cellPart(path, cs, q, lo, hi);
           any = true;
         }
         continue;
@@ -194,82 +205,89 @@ function paintSlices(g, items, b, k, emptyRgb, frontFactor) {
       const pad = b < 0 ? 0.35 * (sl.r1 - sl.r0) : 0;
       const sLo = sl.dir < 0 ? Math.max(0, sl.r0 - pad) : sl.r0;
       const sHi = sl.dir > 0 ? Math.min(M.rl.length - 1, sl.r1 + pad) : sl.r1;
-      for (let r = 0; r < it.runs.length; r += 2) {
-        const lo = Math.max(sLo, it.runs[r]), hi = Math.min(sHi, it.runs[r + 1]);
-        if (!(hi > lo + 1e-9)) continue;
-        if (it.pole !== undefined && it.pole > lo && it.pole < hi) { (overSlice || (overSlice = [])).push(it, M, lo, hi); continue; }
-        band(g, it, M, lo, hi, it.runs[r], it.runs[r + 1]);
-        any = true;
-      }
+      if (layParts(to.of(it.at), it, M, sLo, sHi, (lo, hi) => (overSlice ||= []).push(it, M, lo, hi))) any = true;
     }
     if (any || overSlice) g.fillStyle = sliceCol;
-    if (any) g.fill();
+    if (any) to.fill();
     if (overSlice) fillInsideOut(g, overSlice);
   }
 }
-/** The full parts of these scrolls (`b`: as paintSlices has it; `share`: as fillSizes has it). */
-function paintFull(g, items, b, k, share, frontFactor) {
+/** Of each stretch of its ladder that the chart shows of a scroll, the part between the places from and to, into the path. One that lies over a globe's far point is told to `over`: it is drawn by itself, inside out. → was any laid? */
+function layParts(path, it, M, from, to, over) {
+  const { runs } = it;
+  let any = false;
+  for (let r = 0; r < runs.length; r += 2) {
+    const lo = Math.max(from, runs[r]), hi = Math.min(to, runs[r + 1]);
+    if (!(hi > lo + 1e-9)) continue;
+    if (it.pole !== undefined && it.pole > lo && it.pole < hi) { over(lo, hi); continue; }
+    band(path, it, M, lo, hi, runs[r], runs[r + 1]);
+    any = true;
+  }
+  return any;
+}
+/** The full parts of these scrolls (`b`: as paintSlices has it; `share`: as fillSizes has it). `keeps`: another picture of them comes, with the fronts a little farther on (layKept). */
+function paintFull(g, items, b, k, share, frontFactor, keeps) {
   // (the cells round a branch point overlap the band's other pieces by a hair, layCells: all of a picture's go into one path,
   // that no place of a scroll is filled twice)
-  const all = items.some((it) => it.cells) && typeof Path2D === 'function' ? new Path2D() : null, to = all || g;
+  const to = onePath(g, items);
   let over0 = null;
-  g.beginPath();
   for (const it of items) {
-    const span = k.span[it.lod], M = SCROLLS[it.lod], runs = it.runs;
-    const sw = k.sweep ? k.sweep[it.lod] : null;
+    const span = k.span[it.lod], M = SCROLLS[it.lod], sw = k.sweep ? k.sweep[it.lod] : null, path = to.of(it.at);
     const useStaticSpan = !sw || (!it.cells && frontFactor * (it.px || 0) < 0.4);
     const solids = useStaticSpan ? (span ? [span] : []) : sw.solids;
     if (!solids.length) continue;
-    if (it.cells) {
-      const whole = fullCells(to, it, solids);
-      if (whole) to.addPath(whole);
-      continue;
-    }
-    // (of each stretch of the ladder that the chart shows, the part between the two fronts)
-    for (const [rLo, rHi] of solids) {
-      for (let r = 0; r < runs.length; r += 2) {
-        const lo = Math.max(rLo, runs[r]), hi = Math.min(rHi, runs[r + 1]);
-        if (!(hi > lo + 1e-9)) continue;
-        // (the full part lies over a globe's far point: it is drawn by itself, inside out)
-        if (it.pole !== undefined && it.pole > lo && it.pole < hi) { (over0 || (over0 = [])).push(it, M, lo, hi); continue; }
-        band(to, it, M, lo, hi, runs[r], runs[r + 1]);
-      }
-    }
+    // (full from end to end, as every scroll of the still print is: that has been traced for its empty band)
+    if (it.own && !it.own.poled && !(solids[0][0] > 0) && solids[0][1] >= M.rl.length - 1) { path.addPath(it.own.fill); continue; }
+    if (it.cells) { fullCells(path, it, solids); continue; }
+    for (const [lo, hi] of solids) if (!keeps || !layKept(path, it, M, lo, hi)) layParts(path, it, M, lo, hi, (from, to) => (over0 ||= []).push(it, M, from, to));
   }
   g.fillStyle = css(k.ink, share * strengthAt(b));
-  if (all) g.fill(all); else g.fill();
+  to.fill();
   if (over0) fillInsideOut(g, over0);
 }
-/**
- * Of a scroll's cells round a branch point, the part between the two fronts. The cells of the pieces that are full from
- * end to end are the same from frame to frame until a front comes to the next rung: they are kept as one path (it.kept),
- * given back (null: there is none); the cells of the two pieces the fronts are in go into the path g.
- */
-function fullCells(g, it, solids) {
-  const cs = it.cells, solid = solids[0];
-  const fullLo = Math.ceil(solid[0] - 1e-9), fullHi = Math.floor(solid[1] + 1e-9);
-  let whole = null;
-  if (fullHi > fullLo && typeof Path2D === 'function') {
-    if (!it.kept || it.kept.lo !== fullLo || it.kept.hi !== fullHi) {
-      const path = new Path2D();
-      for (let q = 0; q < cs.length; q += 12) {
-        const s0 = cs[q + 8], s1 = cs[q + 9];
-        if (!(s1 > s0) || s0 < fullLo - 1e-6 || s1 > fullHi + 1e-6) continue;
-        path.moveTo(cs[q], cs[q + 1]); path.lineTo(cs[q + 2], cs[q + 3]); path.lineTo(cs[q + 4], cs[q + 5]); path.lineTo(cs[q + 6], cs[q + 7]);
-      }
-      it.kept = { lo: fullLo, hi: fullHi, path };
-    }
-    whole = it.kept.path;
-  }
+/** Of a scroll's cells round a branch point, the part between the two fronts: the pieces that are full from end to end as they were laid (`rungs`: clocks-layout.js, layCells), and the cells of the two pieces the fronts are in, cut. */
+function fullCells(path, it, solids) {
+  const { cells: cs } = it, rungs = it.rungs || [], fullLo = Math.ceil(solids[0][0] - 1e-9), fullHi = Math.floor(solids[0][1] + 1e-9);
+  for (const [k, one] of rungs) if (k >= fullLo && k < fullHi) path.addPath(one);
   for (const [rLo, rHi] of solids) {
     for (let q = 0; q < cs.length; q += 12) {
       const s0 = cs[q + 8], s1 = cs[q + 9], lo = Math.max(rLo, s0), hi = Math.min(rHi, s1);
       if (!(hi > lo + 1e-9) || !(s1 > s0)) continue;
-      if (fullHi > fullLo && s0 >= fullLo - 1e-6 && s1 <= fullHi + 1e-6) continue;       // (in the kept path)
-      cellPart(g, cs, q, lo, hi);
+      if (it.rungs && fullHi > fullLo && s0 >= fullLo - 1e-6 && s1 <= fullHi + 1e-6) continue;       // (laid whole)
+      cellPart(path, cs, q, lo, hi);
     }
   }
-  return whole;
+}
+
+/** Every so many rungs the full part of a scroll that stays as it was traced is traced anew as far as there: from the foot, or from there to the eye. */
+const PART_RUNGS = 4;
+/** Do all the pieces of the band, from rung to rung, lie the same way round, so that it is what its parts are together? (By the rim of the equal-area disc a scroll may fold over itself, and where it does its outline goes round nothing.) */
+function liesPlain({ pts }, M) {
+  const at = (i) => 2 * (((i % M.n) + M.n) % M.n);
+  let way = 0;
+  for (let k = 0; k < M.rl.length - 1; k++) {
+    const a = at(M.tip + k), b = at(M.tip + k + 1), c = at(M.tip - k - 1), d = at(M.tip - k), area = (pts[c] - pts[a]) * (pts[d + 1] - pts[b + 1]) - (pts[d] - pts[b]) * (pts[c + 1] - pts[a + 1]);
+    if (area * way < 0) return false;
+    way ||= area;
+  }
+  return true;
+}
+/**
+ * The full part of such a scroll between the places lo and hi, into the path. One of the two is an end of the scroll, for the colour runs in from the foot to the eye and drains after itself: so but for the last rungs before the front
+ * it is the same from picture to picture, and goes by one call. The two meet edge to edge on a rung. (With a rung in both, their sides lay on one another there, and Chrome's soft edge adds up what each of two sides covers. And that is
+ * a rung before the front at least: of a sliver between the two that edge is a quarter of a pixel off.)
+ * False: it is another part than that; or the scroll is not the sum of its parts, for a limb cuts it or it folds; or it is seen for the first time, as every one is on a ball that turns.
+ */
+function layKept(path, it, M, lo, hi) {
+  const last = M.rl.length - 1, { runs } = it, fromFoot = !(lo > 0);
+  if (it.kept === undefined || it.back || runs.length !== 2 || runs[1] - runs[0] !== last || !(fromFoot || hi >= last)) return false;
+  if (it.kept === null) { it.kept = liesPlain(it, M) && { to: 0, part: null }; return false; }
+  const at = PART_RUNGS * (fromFoot ? Math.floor((hi - 1) / PART_RUNGS) : Math.ceil((lo + 1) / PART_RUNGS)), to = fromFoot ? at : -at;
+  if (!it.kept || !(at > 0 && at < last)) return false;
+  if (it.kept.to !== to) { it.kept = { to, part: new Path2D() }; band(it.kept.part, it, M, fromFoot ? 0 : at, fromFoot ? at : last, 0, last); }
+  path.addPath(it.kept.part);
+  layParts(path, it, M, fromFoot ? at : lo, fromFoot ? hi : at);
+  return true;
 }
 
 /** Smooth circular rim merge band for closed hyperbolic disc/Klein views (matching clocks-mesh-gl.js). */
@@ -356,7 +374,7 @@ export function createClocksPaint(canvas, again = () => {}) {
       const steps = [laid.items[v], ...laid.faint[v]].map((items, i) => [items, i - 1]).filter(([items]) => items && items.length);
       if (!still && !isOver) g.globalCompositeOperation = 'lighter';
       smallFull(g, laid, v, k, much, frontFactor);
-      for (const [items, b] of steps) paintFull(g, items, b, k, much, frontFactor);
+      for (const [items, b] of steps) paintFull(g, items, b, k, much, frontFactor, !pr.once);
       if (!still) g.globalCompositeOperation = 'source-over';
       if (k.sweep) { smallSlices(g, laid, v, k, emptyRgb, frontFactor); for (const [items, b] of steps) paintSlices(g, items, b, k, emptyRgb, frontFactor); }
       // (a dot is as strong as its scroll is full, and fainter the smaller it is)

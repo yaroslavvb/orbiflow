@@ -95,7 +95,7 @@ export function createClocksView(deps) {
   // (and the one of a hyperbolic surface at every pixel: clocks-fold-gl.js. `folded`: the last frame was its, here or in the pane's
   // shutter, and no copy was walked to for it; `mirrorsHere`: the pane has left the mirrors' lines to it)
   const fold = createFoldStage(canvas, redrawn, false, deps.isForPress);
-  let folded = false, mirrorsHere = false, told = null;  // (told: what a closed figure was last told, worn)
+  let folded = false, mirrorsHere = false, resting = false, told = null;  // (resting: the pane's last picture is one of a pattern at rest; told: what a closed figure was last told, worn)
   const time = () => (held !== null ? held : (clock() - t0) / 1000);
   /** Half a round, when every scroll at home is full: where the Scrolls stand, and a link that is stopped with no time of its own. */
   const whenFull = () => (set ? set.period : CLOCK_PERIOD) / 2;
@@ -149,8 +149,9 @@ export function createClocksView(deps) {
 
   // (the picture being prepared, as the walk and the layout are told of it: one record, filled anew each time. `C`: the chart's
   // carrier; `T`: the piece's frame to the picture; `chartKey`: the chart, and what moves its picture without moving the view;
-  // `onDisc`: on the Poincaré disc, with no deep camera; `travel`: the hyperbolic picture's own motion since the last walk)
-  const pic = Object.seal({ set: null, kind: '', disc: null, chart: '', C: null, F: null, T: null, W: 0, H: 0, mesh: false, closed: false, zoom: 1, chartKey: '', ox: 0, oy: 0, onDisc: false, travel: null, rehearsing: false });
+  // `onDisc`: on the Poincaré disc, with no deep camera; `travel`: the hyperbolic picture's own motion since the last walk; `rests`:
+  // the pattern stands, though the scrolls' own fronts may go on)
+  const pic = Object.seal({ set: null, kind: '', disc: null, chart: '', C: null, F: null, T: null, W: 0, H: 0, mesh: false, still: false, rests: false, closed: false, zoom: 1, chartKey: '', ox: 0, oy: 0, onDisc: false, travel: null, rehearsing: false });
   /** That record for a picture of this size: `at`, what there is to draw (scene). */
   function describe({ W, H }, { disc, F, closed }, C, mesh) {
     const { kind } = set, { peirce } = C;
@@ -158,7 +159,7 @@ export function createClocksView(deps) {
     const turnsOn = planDrawWalk({ kind, chart: disc.chart, euclidChart: disc.euclidChart }), projection = turnsOn ? disc[turnsOn] : '';
     const deepNow = kind === 'H' && typeof disc.deep === 'function' ? disc.deep() : null;
     pic.set = set; pic.kind = kind; pic.disc = disc; pic.chart = kind === 'S' ? disc.sphereChart : ''; pic.C = C; pic.F = F; pic.T = F.toPicM;
-    pic.W = W; pic.H = H; pic.mesh = mesh; pic.closed = closed; pic.rehearsing = rehearsing;
+    pic.W = W; pic.H = H; pic.mesh = mesh; pic.still = still; pic.rests = resting; pic.closed = closed; pic.rehearsing = rehearsing;
     pic.chartKey = (disc.chart || '') + '|' + (disc.sphereChart || '') + '|' + (disc.euclidChart || '') + '|' + projection + (deepNow ? '|' + deepKey(deepNow) : '') + (C.both ? '|' + C.rim.view.ra : '') + (disc.finer > 1 ? '|' + disc.viewOffset() : '');
     pic.zoom = deepNow ? deepNow.logZ : (disc.zoom || 1); pic.ox = peirce ? peirce.ox : 0; pic.oy = peirce ? peirce.oy : 0;
     pic.onDisc = kind === 'H' && disc.chart === 'disc' && !deepNow;
@@ -174,7 +175,7 @@ export function createClocksView(deps) {
     if (fault) deps.pop(fault);
   }
   /**
-   * The copies and their places on the screen for the picture as it is now: { W, H, dark, kind, chart, still, laid (clocks-layout.js),
+   * The copies and their places on the screen for the picture as it is now: { W, H, dark, kind, chart, still, once (nothing in it moves, the fronts neither), laid (clocks-layout.js),
    * discClip (the circle the picture is cut at, or null), copies (how many), t1, tWalk, tLay (when it was begun, walked and
    * laid) }, or null where there is nothing to draw. The places are worked out once for a view and kept while it stands;
    * while the picture is moved they are worked out at every frame, the same copies in the same way.
@@ -192,7 +193,7 @@ export function createClocksView(deps) {
     walk.follow(pic);
     const tWalk = nowMs();
     if (layout.stale(pic)) layPicture(popsBefore);
-    return { W: size.W, H: size.H, dark, kind, chart, still, finer: at.disc.finer ?? 1, laid: layout.laid, discClip: flatSphereDisc(chart) ? C.limb : C.both && !C.rim.way ? { cx: C.rim.cx, cy: C.rim.cy, R: C.rim.Rpx } : null, copies: walk.copies.length, t1, tWalk, tLay: nowMs() };
+    return { W: size.W, H: size.H, dark, kind, chart, still, once: resting && (still || held !== null), finer: at.disc.finer ?? 1, laid: layout.laid, discClip: flatSphereDisc(chart) ? C.limb : C.both && !C.rim.way ? { cx: C.rim.cx, cy: C.rim.cy, R: C.rim.Rpx } : null, copies: walk.copies.length, t1, tWalk, tLay: nowMs() };
   }
 
   /** The picture, from what `prepare` laid, onto the canvas g (css pixels). `layers`: it is the canvas here, and the two kept pictures may be used. `target`: the mesh's, and then no canvas. */
@@ -535,7 +536,7 @@ export function createClocksView(deps) {
     sync: (o) => {
       if (!on) return;
       cancelWarm();
-      syncedAt = clock();
+      syncedAt = clock(); resting = o?.rest !== false;
       if (o?.motion?.open > 0) fronts.moved(exposureSpan(o.motion), syncedAt);
       if (baked > 0 && bakedNow) { bakedNow = false; return; }              // (they are in the pane's own picture)
       if (o && o.kind === 'S' && sphereShutter(o.shown ?? o.motion, o.sphereOverlay)) {

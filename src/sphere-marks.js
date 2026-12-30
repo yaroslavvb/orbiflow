@@ -93,10 +93,17 @@ export function appendSphereMark(path, n, x, y, r, axes, grown = null) {
   }
   path.closePath();
 }
-/** What is seen of the line round a mark (marks.js, markRim), `half` px beyond it on every side: laid before the mark, and as the ball has it there. A ring's is a disc. */
-export function appendMarkRim(path, n, x, y, r, axes, half) {
-  if (isRingOrder(n)) appendSphereMark(path, 0, x, y, cornerRadius(n, r) + half, axes);
-  else appendSphereMark(path, n, x, y, r, axes, markGrown(n, half / r));
+/** What is seen of the line round a mark (marks.js, markRim), `half` px beyond it on every side: laid before the mark (by `append`, as that is), and as the ball has it there. A ring's is a disc. */
+export function appendMarkRim(path, n, x, y, r, axes, half, append = appendSphereMark) {
+  if (isRingOrder(n)) append(path, 0, x, y, cornerRadius(n, r) + half, axes);
+  else append(path, n, x, y, r, axes, markGrown(n, half / r));
+}
+const traced = new Map();
+/** A mark as appendSphereMark has it, by one call: its outline, traced once at the size of one, is laid as the ball has it there. For a picture that moves: 140 marks of Lee's triangle, each with its rim, were 7,200 calls. */
+export function layMark(path, n, x, y, r, axes, grown = null) {
+  const key = marked(n) ? n : 0, ru = grown ? r * grown[0] : r, rv = grown ? r * grown[1] : r; let one = traced.get(key);
+  if (!one) { traced.set(key, (one = new Path2D())); appendSphereMark(one, key, 0, 0, 1, [1, 0, 0, 1]); }
+  path.addPath(one, { a: axes[0] * ru, b: axes[1] * ru, c: axes[2] * rv, d: axes[3] * rv, e: x, f: y });
 }
 /** The same mark as convex pieces, each a row of points: one, or of a ring twelve. */
 export function sphereMarkPieces(n, x, y, r, axes) {
