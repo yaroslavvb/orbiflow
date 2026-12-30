@@ -435,8 +435,7 @@ Offsets in time have a sheet of the fluid's pictures each where their copies do 
 - The Ripples are drawn at 0.8 of their size at the second quality and 0.62 at the third (`src/waves-gl.js`): the class of
   his note of Fri 11 Dec, 17:57. The tablet's third quality halves the Jets' pixels in one frame
   (`resolveMaxRenderArea`). On a phone the globe's flow takes every second step at the second quality.
-- The end of a fast drag of the Jets in the half-plane gives the picture back in two steps, 10 to 12 % and 6 % of its
-  sharpness in one frame each (the checks' "no frame is an eighth sharper"); the disc's and the plane's stay under a tenth.
+- The end of a fast drag of the Jets in the half-plane by a **mouse** gives the picture back in two steps: one of them 14 % sharper than the one before (12.8 without a third of a period, 10.8 on the disc). A finger's comes to a stand evenly since Tue 29 Dec 2026 (`slowEvenly`, `src/pattern-gestures.js`); a mouse has a filter of its own, which follows the hand closely on purpose. The last step of the Quotient under a finger is 22 %, of the Clocks 16 and of the Scrolls 15.
 - A cusp's own ink and the globe's are still laid by passes over the whole picture, not by tiles (`src/fluid-gl-ink.js`).
 - The Jets' window of finer ink follows the screen, not the picture's width: on the whole window its grain is coarser.
   It and the tablet's limit of 3.25 million pixels should be written in pixels to the CSS pixel.
@@ -1100,19 +1099,6 @@ infinity). A name whose piece closes today has to keep its old way, or its links
 **Done when** Chrome, WebKit and the page that a link opens list the same generators on `oooo`, `ooooooo`, 400 typed closed names and
 `ooo` after a Cut, all in a test.
 
-### 61. Round a crown's mouth the Surface's print has kinks
-
-Met on 25 December, in the pass over the prints (`REQUESTS.md`, Hub #570), and older than it. On `333∗∞` and `o∗∞` the mirror's loop
-narrows toward its corner at infinity, and there a line of the print runs over the Surface in spikes: the lines of the Quotient, and since
-that day the edges of the Pebbles' stones, which end in teeth
-([`333∗∞`](https://yaroslavvb.github.io/orbiflow/#k=333*i&print=pebbles&tab=surface),
-[`o∗∞`](https://yaroslavvb.github.io/orbiflow/#k=o*i&print=pebbles&tab=surface)). Until then the Pebbles were black at that place, so
-nobody had seen it. In the Pattern the same stones have smooth edges: what is at fault is which place of the pattern each point of the
-figure shows (`src/skin-map.js`, on the sheet of `src/skin-twin.js`).
-
-**Done when** in stills of the Quotient and of the Pebbles on `333∗∞`, `o∗∞` and `22∗∞`, at the laptop's size and close to the mouth, no
-line and no edge of a stone has a spike.
-
 ### 62. Small ones of the pass for faults (26 December)
 
 Found while the full app was gone over (`REQUESTS.md`, Hub #570). All of them are older than it.
@@ -1344,8 +1330,8 @@ Found while the Jets were given nozzles of 0.8 to open with (`REQUESTS.md`, p-7b
 - **Orbiflow Mini does not say that the Mac was busy**, neither in its note nor in its reports (`hear`, `mini/meter/screen.js`; `mini/meter/telemetry.js`). It ignores the helper's word `{"t":"mac","compositor":S}`. The collector takes it from an episode whose `diagnostics.loadContext` has `v: 1` and a `cpuStatus`, "unsupported" for one that does not ask. Done when a visit of Mini under a compositor at .8 says so in both.
 - **The daily page does not read `compositor`** (`slimLoad`, `tools/jerk-daily/lib/load-context.mjs`), so a day like Tue 29 Dec 2026 counts against the page there. That file is device code: a change of it waits for his approval of the lab.
 - **The agents' hotspots do not know a busy Mac** (`assessMachineLoad`, `collector/src/load-context.js`, and its copy in `tools/jerk-daily/lib/load-context.mjs`). The line at the head of the report and each episode say it. Done when a view whose skips are all a busy Mac's stands apart from those that are the page's, as the views under high CPU pressure do.
-- **As a drag slows to a stand one picture of the half-plane is 12.5 % sharper than the one before, where the check allows an eighth** (`sec:2e4b57b2056e`; 100 100 103 116 120 of a hundred). Met before the release of the evening of 29 December, on main itself, on the mini and on the lab machines alike; on 28 December it passed. Done when the step is found that brought it, and is mended there.
-- **On its way back an unfolding pillow does not show the picture of its way out** (`sec:c89457d32ec4`, `ooo`, `3333`, `2223` and `237`: 1 to 9 levels apart where less than 1 is allowed). So on main and on the page of that release alike, two runs in two on a busy mini, each time on other surfaces. Done when it is known whether the page or the clock of the check does it.
+- **The bands x∗2∞ and x∗∞∞ still have teeth by the mouth of their open end** (Tue 29 Dec 2026, Hub #640): laid out like the others they turned over along the sliders, by up to a tenth.
+- **Under Plain with the scissors on, a tube with corners on both its mirrors shows its white ring at the middle beside the cut** (Tue 29 Dec 2026, Hub #640), wherever the cut does not lie there (∗∞∗2, ∗2∞∗3, ∗∞∗∞): the ring is the bare figure's, and has to go as the cut opens (`src/body-tints.js`, `rimOf`).
 
 **Done when** each is mended, or tried and found right.
 
