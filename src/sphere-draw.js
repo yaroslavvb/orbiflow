@@ -479,51 +479,24 @@ function traceStereoFill(path, pts, M, flip, half, G, roundOutline, wantRound = 
     return true;
   }
 
-  // Partially clipped against z >= zCut: Sutherland-Hodgman with smooth CCW boundary arcs along r = rVis
-  const clipped = [];
-  const rXY = Math.sqrt(Math.max(0, 1 - zCut * zCut));
-  let prevExit = null;
-  let firstEntry = null;
-  const pushBoundaryArc = (fromP, toP) => {
-    const a0 = Math.atan2(fromP[1], fromP[0]);
-    const a1 = Math.atan2(toP[1], toP[0]);
-    let da = ((a1 - a0) % TAU + TAU) % TAU;
-    if (da > 1e-4 && da < TAU - 1e-4) {
-      const steps = Math.max(1, Math.ceil(da / 0.18));
-      for (let s = 1; s < steps; s++) {
-        const a = a0 + (da * s) / steps;
-        clipped.push([rXY * Math.cos(a), rXY * Math.sin(a), zCut]);
-      }
+  // Cut off at the height zCut, a circle round the picture: some stretches of the outline are in sight, each from where it comes in over that circle to where it goes out. From there the fill goes along the circle, counterclockwise, to the first place where a
+  // stretch comes in, and that need not be the one that the outline has next. (Until Wed 30 Dec 2026 it was taken to be: the way round was then one time too long, and the tile lay over all of the picture. In the Quotient 24 of 31 balls would have opened so on the
+  // stereographic map in the laptop's window, 13 at the size of before, for the moment until the card's painter is there.)
+  const rXY = Math.sqrt(Math.max(0, 1 - zCut * zCut)), left = new Set(clipS2Runs(w, true, zCut)), way = (p) => Math.atan2(p[1], p[0]);
+  const by = (from, to) => { const a = (((way(to) - way(from)) % TAU) + TAU) % TAU; return a < TAU - 1e-4 ? a : 0; };
+  const go = (p, first) => { projectSphereCompat(G, p, _projTmp); if (first) path.moveTo(_projTmp[0], _projTmp[1]); else path.lineTo(_projTmp[0], _projTmp[1]); };
+  for (const start of left) {
+    for (let run = start, next; next !== start; run = next) {
+      left.delete(run);
+      run.pts.forEach((p, i) => go(p, run === start && !i));
+      const out = run.pts[run.pts.length - 1];
+      let far = by(out, start.pts[0]); next = start;
+      for (const r of left) { const a = by(out, r.pts[0]); if (a < far) { far = a; next = r; } }
+      const a0 = way(out), steps = Math.max(1, Math.ceil(far / 0.18));
+      for (let s = 1; s < steps; s++) { const a = a0 + (far * s) / steps; go([rXY * Math.cos(a), rXY * Math.sin(a), zCut]); }
     }
-  };
-  for (let i = 0; i < m; i++) {
-    const a = w[i], b = w[(i + 1) % m];
-    const inA = a[2] >= zCut, inB = b[2] >= zCut;
-    if (inA) clipped.push(a);
-    if (inA && !inB) {
-      const ex = cutAtZ(a, b, zCut, rXY);
-      clipped.push(ex);
-      prevExit = ex;
-    } else if (!inA && inB) {
-      const en = cutAtZ(a, b, zCut, rXY);
-      if (prevExit) {
-        pushBoundaryArc(prevExit, en);
-        prevExit = null;
-      } else {
-        firstEntry = en;
-      }
-      clipped.push(en);
-    }
+    go(start.pts[0]);                                                          // (it is shut by a line: shutAt)
   }
-  if (prevExit && firstEntry) pushBoundaryArc(prevExit, firstEntry);
-  if (clipped.length < 3) return false;
-  let x0 = 0, y0 = 0;
-  for (let i = 0; i < clipped.length; i++) {
-    projectSphereCompat(G, clipped[i], _projTmp);
-    const px = _projTmp[0], py = _projTmp[1];
-    if (i === 0) path.moveTo(x0 = px, y0 = py); else path.lineTo(px, py);
-  }
-  shutAt(path, x0, y0);
   if (stats) stats.plain++;
   return true;
 }

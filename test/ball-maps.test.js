@@ -4,7 +4,12 @@
 // what was not to change with it: a link that says how near a view stands opens it to the px as it did, wherever it was made; the page goes on telling a zoom so; and a hand comes as far out and as near in as it did.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PEIRCE_K, openingZ, sphereChartGeom, sphereZoomEnds } from '../src/sphere-chart.js';
+import { PEIRCE_K, openingZ, sphereChartGeom, sphereChartsFor, sphereSubtype, sphereZoomEnds, unprojectSphere } from '../src/sphere-chart.js';
+import { createSphereDrawer } from '../src/sphere-draw.js';
+import { makeModel, parseSignature } from '../src/model.js';
+import { scene } from '../src/pattern.js';
+import { printOf } from '../src/prints.js';
+import { skinInk, skinPrint } from '../src/skin-print.js';
 import { createPageReport } from '../src/page-report.js';
 import { createPageAsk } from '../src/page-ask.js';
 import { DEVICES } from '../tools/lib/devices.mjs';
@@ -27,7 +32,7 @@ const close = (a, b, what, much = 1e-9) => assert.ok(Math.abs(a - b) <= much * M
 test('a link that says a zoom opens the map to the px as it did, in every window, and the page tells it by the same number', () => {
   let asked = 0;
   for (const pane of PANES) for (const chart of MAPS) for (const z of ['0.35', '0.5', '1', '1.2', '1.522', '2', '4.625', '8']) {
-    // (his own view of Mon 28 Dec 2026 was the stereographic 2∗2 at 1.522, and that of Sun 20 Dec Peirce's 432 at 4.625)
+    // (his own view of Mon 28 Dec 2026 was the stereographic 2∗2 at 1.522, and that of Sun 27 Dec Peirce's 432 at 4.625)
     for (const pan of chart === 'stereo' ? ['', '0.4_-1.2', '-2.6_2.9'] : ['']) {
       const what = `${chart} at ${z}${pan && ' put ' + pan} in ${pane}`, { disc, said } = opened(`chart=${chart}&z=${z}${pan && '&pan=' + pan}`, pane), G = disc.sphereGeom();
       close(G.S, z * BEFORE[chart](pane), what);
@@ -91,6 +96,19 @@ test('a window that is turned round leaves the strip where it stands, at an end 
   close(stands(S) / was, 1.01, 'the first step after it');
 });
 
+test('a frame that is out of sight as the page loads has no size, and once it is seen the map stands as near as its link says', () => {
+  for (const chart of MAPS) {
+    const S = patternUnder('*532', { chart }), wide = [1717, 908];
+    let size = [0, 0];
+    S.disc.canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: size[0], height: size[1] }); S.disc.resize();
+    opens(S, `k=*532&chart=${chart}&z=3`);
+    assert.doesNotMatch(urlOf(S).fullAddress(), /NaN/, chart);
+    size = wide; S.disc.resize();
+    close(stands(S), 3 * BEFORE[chart](wide), chart);
+    assert.equal(new URLSearchParams(urlOf(S).fullAddress()).get('z'), '3', chart);
+  }
+});
+
 test('the telemetry tells a zoom as the address beside it does', () => {
   for (const pane of [[1717, 908], [443, 443]]) for (const chart of ['globe', ...MAPS]) for (const factor of [1, 1.7]) {
     const { page, parts, said } = opened('chart=' + chart, pane), ask = createPageAsk(page, { fluidHasPiece: () => false, paneSize: parts.disc.rect });
@@ -99,4 +117,31 @@ test('the telemetry tells a zoom as the address beside it does', () => {
     // (a map that stands as it opens has no word for that in the address, and here the number by which older builds told that size: 1.54, 1.21, and 1.34 on an upright phone)
     close(zoom, factor === 1 ? openingZ(chart, parts.disc.rect) : Number(said().get('z')), `${chart} ${factor} in ${pane}`, 5e-4);
   }
+});
+
+test('the first picture of such a map, which the canvas lays until the card\'s painter is there, has every place of the Quotient in the shade that the surface\'s own law gives it, and in no other', () => {
+  // (a tile that the edge of the stereographic picture cuts twice lay over all of it: at this size on 24 of the 31 balls in the laptop's window, at that of before on 13 there and on 24 of a phone's: sphere-draw.js, traceStereoFill)
+  class Path { constructor() { this.lines = []; } moveTo(x, y) { this.lines.push([[x, y]]); } lineTo(x, y) { this.lines.at(-1).push([x, y]); } closePath() {} }
+  const holds = ({ lines }, x, y) => { let n = 0; for (const l of lines) for (let i = 0, [ax, ay] = l.at(-1); i < l.length; i++) { const [bx, by] = l[i]; if (ay <= y !== by <= y && ax + ((y - ay) / (by - ay)) * (bx - ax) > x) n += by > ay ? 1 : -1; [ax, ay] = l[i]; } return n !== 0; };
+  const { Path2D } = globalThis, draw = createSphereDrawer(null), wrong = [], [LIGHT, DEEP] = ['#4A89B8', '#1F5580'], turned = [0.36, 0.48, -0.8, -0.8, 0.6, 0, 0.48, 0.64, 0.6];
+  globalThis.Path2D = Path;
+  try {
+    for (const sig of '1 * x 22 33 55 *22 *33 *55 2* 3* 4* 2x 3x 4x 2*2 2*3 2*4 222 223 225 *222 *223 *225 332 432 532 *332 *432 *532 3*2'.split(' ')) for (const view of [null, turned]) {
+      const m = makeModel(parseSignature(sig)); if (view) m.st.view = view;
+      const V = m.st.view, o = { kind: 'S', colors: ['#111111', '#222222', '#333333'], names: null, orders: [], collar: printOf(m, {}, 'quotient'), scene: scene(m, 1), model: m, zoom: 1 }, law = skinPrint(m, 'quotient');
+      for (const chart of sphereChartsFor(sphereSubtype(m)).filter((c) => !['globe', 'lee'].includes(c))) for (const [W, H] of [[1705, 1082], [443, 443]]) for (const z of chart === 'stereo' ? [1, 0.65, 0.3, 3, 5.2] : [1]) {
+        const G = sphereChartGeom(chart, W, H, [0, 0], z), fills = [], ctx = new Proxy({}, { get: (t, k) => t[k] ?? (k === 'fill' ? (path) => path && fills.push([t.fillStyle, path]) : () => {}) });
+        draw(ctx, G, o, { ground: '#0b0c10', edge: '#1d1d24', ink: '#d6deeb', dark: true, marksOff: true, roundOutline: null, commaStats: { round: 0, plain: 0 }, markStats: { dots: 0 } });
+        let off = 0;
+        for (let i = 0; i < 90; i++) {
+          const x = (0.02 + 0.96 * ((i * 0.7548776662) % 1)) * W, y = (0.02 + 0.96 * ((i * 0.5698402909) % 1)) * H, p = unprojectSphere(G, x, y)?.p, has = (shade) => fills.some(([ink, path]) => ink === shade && holds(path, x, y));
+          if (!p || (chart === 'lambert' && p[2] < -0.95)) continue;                    // (beside the disc, or on its rim)
+          const light = skinInk(law, [0, 1, 2].map((k) => V[k] * p[0] + V[3 + k] * p[1] + V[6 + k] * p[2]))[0] > 0.2;
+          if (has(LIGHT) !== light || has(DEEP) === light) off++;
+        }
+        if (off > 2) wrong.push(`${sig} ${chart} at ${z} in ${W}${view ? ', turned' : ''}: ${off}`);     // (one or two of the ninety may stand on a line)
+      }
+    }
+  } finally { if (Path2D) globalThis.Path2D = Path2D; else delete globalThis.Path2D; }
+  assert.deepEqual(wrong, []);
 });
