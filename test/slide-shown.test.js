@@ -97,6 +97,20 @@ test('a picture that a hand slides while a slider goes, or right after it, is ex
   }
 });
 
+test('a print that is stopped comes to rest under the scissors: the Jets once what a slider is shown with is made, and the Ripples after them at once, whose renderer has no need of it', () => {
+  // (the page asked for a picture at every beat for as long as the Ripples stood there, stopped, and drew none that anybody could tell from the last. Found Tue 29 Dec 2026)
+  for (const programme of ['jets', 'waves']) {
+    const S = jetsOn('oo');
+    try {
+      S.at.scissors = false; for (let i = 0; i < 12; i++) S.picture();
+      if (programme === 'waves') { S.at.programme = programme; S.loop.applyOnPrintChange('jets', true); for (let i = 0; i < 4; i++) S.picture(); }
+      S.at.scissors = S.at.stopped = true; assert.equal(S.loop.isRunning(), programme === 'jets', `${programme}: is there something to make?`);
+      for (let i = 0; i < 12; i++) S.picture();
+      assert.equal(S.loop.isRunning(), false, `${programme}: and it rests`);
+    } finally { S.restore(); }
+  }
+});
+
 test('a pencil and a snapshot have the piece of now', () => {
   for (const what of ['pencil', 'snapshot']) {
     const S = jetsOn('oo');
