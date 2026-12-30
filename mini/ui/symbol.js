@@ -5,7 +5,6 @@ import { typeset } from '../names.js';
 import { el } from './elements.js';
 
 export function symbolForm({ state, change }, { dismiss, error }, ...keys) {
-  let offered;
   let doubt;
   let late;
   const field = el('input#symbol.grow', {
@@ -20,18 +19,10 @@ export function symbolForm({ state, change }, { dismiss, error }, ...keys) {
     live() {
       if (document.activeElement !== field) field.value = typeset(state.scene.sig);
     },
-    // Select the symbol that stands there, to make room for a new one. Backspace edits
-    // it all the same.
+    // Go on at the end of the symbol that stands there, as in the full app. A mouse says itself where.
     onfocus() {
       dismiss();
-      field.select();
-      offered = true;
-    },
-    onpointerdown: () => (offered = false),
-    onmouseup: (event) => offered && event.preventDefault(), // Safari would let it go
-    onkeydown({ key }) {
-      if (offered && key === 'Backspace') field.setSelectionRange(40, 40);
-      offered = false;
+      field.setSelectionRange(40, 40);
     },
     // A surface can hold the page up. Letters that came meanwhile go first, and only the name
     // that they make opens.

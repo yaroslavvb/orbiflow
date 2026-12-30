@@ -1,7 +1,8 @@
-// The sheets of a fluid. Each has a page for every clock that a copy of the cell can have,
-// and a sheet of ink may have one for every ink too. A wall crossing changes the page in the
-// boundary stencil exactly as it does in the final picture.
-import { gcd } from '../../math.js';
+// The sheets of a fluid. Each has a page for every clock that a copy of the cell can have, and a
+// sheet of ink has them for every shift of the inks too. A page shows the cell as such a copy
+// does. A wall crossing changes the page in the boundary stencil exactly as it does in the final
+// picture.
+import { pageGLSL } from './page.js';
 
 // A touch screen goes with a smaller graphics card.
 export const touch = !!globalThis.matchMedia?.('(pointer: coarse)').matches;
@@ -13,39 +14,29 @@ function squares({ span }, side, size) {
   return texels.map((n, i) => 2 * side[i] * Math.round(n / side[0] / 2));
 }
 
-// The clocks that the copies of a cell can have. The delays of those that run forwards are whole
-// ticks, and those of the others whole ticks from the first of them. Such a tick can span several of
-// the m ticks of the assignment.
-export function clocksOf({ m, time, rev }) {
-  const turned = rev.includes(1);
-  const first = time[rev.indexOf(1)] ?? 0;
-  const divisions = m / time.reduce((n, t, i) => gcd(n, t - rev[i] * first), m);
-  return { m, turned, first, divisions, phases: turned ? 2 * divisions : divisions };
-}
-
 // The pages that run backwards come after those that run forwards.
-export const atlasGLSL = `
+export const atlasGLSL = `${pageGLSL}
   uniform vec2 side; // the pages in a row and the rows
   uniform float divisions, phases; // the clocks that run forwards, and all of them
   uniform float first; // the delay on the first page that runs backwards
-  uniform int planes;  // the pages of ink for one clock
+  uniform int planes;  // the pages for one clock, one for each shift of the inks
   vec2 page(float id, vec2 side) { return vec2(mod(id,side.x),floor(id/side.x)); }
   float pageId(vec2 p) { return dot(floor(p*side),vec2(1.,side.x)); }
-  // Read the clock (a delay in periods, a direction) and the ink of a page.
+  // Read the clock (a delay in periods, a direction) and the shift of a page.
   vec2 clockAt(vec2 p) {
     float id = mod(pageId(p),phases), back = step(divisions,id);
     return vec2(mod(id,divisions)/divisions + back*first, 1.-2.*back);
   }
-  int inkAt(vec2 p) { return int(pageId(p)/phases); }
-  vec2 address(vec2 p, vec2 clock, int ink) {
+  int shiftAt(vec2 p) { return int(pageId(p)/phases); }
+  vec2 address(vec2 p, vec2 clock, int shift) {
     float back = step(clock.y,0.), id = wrap((clock.x-back*first)*divisions,divisions);
-    return (page(id + back*divisions + phases*float(ink),side) + clamp(p,.001,.999)) / side;
+    return (page(id + back*divisions + phases*float(shift),side) + clamp(p,.001,.999)) / side;
   }
   // The page that shows at another moment what this one shows now. Its clock is ahead, or
   // runs the other way.
-  vec2 pageAt(vec2 p, float ahead, float way, int ink) {
+  vec2 pageAt(vec2 p, float ahead, float way, int shift) {
     vec2 clock = clockAt(p);
-    return address(fract(p*side),vec2(clock.x+clock.y*ahead,clock.y*way),ink);
+    return address(fract(p*side),vec2(clock.x+clock.y*ahead,clock.y*way),shift);
   }`;
 
 // Bake the neighbor lookup of the pages once: the address where a point is at home, and
@@ -65,16 +56,15 @@ const seams = `
     if (lost) { result = vec4(0.); return; }
     // The derivative of stereographic projection in the x direction.
     vec3 dx = world*(vec3(1.,0.,0.)-curvature*z.x*vec3(.5*z,1.)*conformal(z));
-    vec4 frame = stand(p), way = here;
-    vec2 hit = project(fold(frame,way));
-    vec4 copy = act(vec4(0.,clockAt(uv),1.),way);
-    vec3 v = local*matrixOf(frame,way.w)*vec3(within(p,dx),0.);
+    vec4 frame = stand(p), copy = vec4(0.,clockAt(uv),1.);
+    vec2 hit = project(fold(frame,copy));
+    vec3 v = local*matrixOf(frame,copy.w)*vec3(within(p,dx),0.);
     vec2 t = normalize(v.xy-.5*hit*v.z), off = abs(toPage(hit)-.5);
     // A home off the page, or one that rounding has lost, counts as none.
     if (!(max(off.x,off.y) < .5 && dot(t,t) < 2.)) { result = vec4(0.); return; }
-    // Which home ink flows into this page on the far side of the wall?
-    int ink = planes==1 ? 0 : shifted(inkAt(uv),-copy.x);
-    result = vec4(address(toPage(hit),copy.yz,ink),t*(copy.w<0.?2.:1.));
+    // On the far side of a wall the inks are shifted on. The flow has one page for all of them.
+    int shift = planes==1 ? 0 : shifted(shiftAt(uv),copy.x);
+    result = vec4(address(toPage(hit),copy.yz,shift),t*(copy.w<0.?2.:1.));
   }`;
 
 // What the functions of a fluid can use beside the pages and the scene.
@@ -82,7 +72,7 @@ const texels = `
   uniform sampler2D lookup;
   uniform vec2 dx, dy, flowSide; // the steps to the next texels, the side of the flow
   vec4 read(sampler2D field, vec2 p) { return textureLod(field,p,0.); }
-  // All inks at a given time share one velocity field.
+  // The flow at a given time is the same under all inks.
   vec2 flowUV(vec2 p) {
     if (planes==1) return p;
     return (page(mod(pageId(p),phases),flowSide)+fract(p*side))/flowSide;
@@ -122,22 +112,25 @@ const evaluate = (expression) => `
   }`;
 
 // The sheets of a fluid, and the passes that fill them with expressions of p that call its functions.
-export function atlas(gpu, scene, { m, first, divisions, phases }, functions, constants) {
+export function atlas(gpu, scene, { first, divisions, phases }, functions, given) {
   // The pages in a row and the rows, as nearly square as they allow.
   function sideOf(planes) {
     const columns = Math.ceil(Math.sqrt(phases * planes));
     return [columns, Math.ceil((phases * planes) / columns)];
   }
+  // What all sheets have in common: where a page lies on the surface, and the clocks of the pages.
+  const { world, low, span } = scene;
+  const common = { world, low, span, divisions, phases, first, flowSide: sideOf(1) };
   const code = scene.glsl + atlasGLSL;
-  const bake = gpu.pass(code + seams, constants);
+  const bake = gpu.pass(code + seams, given);
 
-  // What makes sheets with the pages for so many inks. Their lookup has so many texels to a page,
+  // What makes sheets with the pages for so many shifts. Their lookup has so many texels to a page,
   // across and up, and so has a sheet that is not told a size. An address rounded to half floats
   // would act like a steady current.
   function sheetsOf(planes, across, up = across) {
     const side = sideOf(planes);
     const lookup = gpu.field(side[0] * across, side[1] * up, { format: 'RGBA32F' });
-    const pages = { side, flowSide: sideOf(1), planes, divisions, phases, first: first / m, lookup };
+    const pages = { ...common, side, planes, lookup };
     bake(lookup, pages);
     return ({ size, ...options } = {}, old) => {
       const [width, height] = size ? squares(scene, side, size) : [lookup.width, lookup.height];
@@ -147,7 +140,7 @@ export function atlas(gpu, scene, { m, first, divisions, phases }, functions, co
   }
   // A pass that fills a sheet with an expression of p.
   function pass(expression) {
-    const fill = gpu.pass(code + texels + functions + evaluate(expression), constants);
+    const fill = gpu.pass(code + texels + functions + evaluate(expression), given);
     return (target, inputs) => fill(target, { ...inputs, ...target.layout });
   }
   return { sideOf, sheetsOf, pass };

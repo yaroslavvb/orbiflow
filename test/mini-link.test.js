@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { miniHome, miniLink } from '../src/mini-link.js';
 import { baseFluidDomain } from '../src/fluid-domain.js';
 import { decode as readModel, viewToken } from '../src/model.js';
+import { JETS_NOZZLE } from '../src/nozzle.js';
 import { tcStandardText } from '../src/tc-kernel.js';
 import { tcFresh, tcParse } from '../src/tc-store.js';
 import { ballWords } from '../src/ball-words.js';
@@ -15,7 +16,10 @@ import { decode } from '../mini/viewer/link.js';
 import { update } from '../mini/viewer/state.js';
 import { prints } from '../mini/prints.js';
 
-const read = (link) => decode(link.slice(link.indexOf('#')));
+function read(link) {
+  const { camera, ...choices } = decode(link.slice(link.indexOf('#')));
+  return { ...choices, camera, ...camera };
+}
 
 test('his view: 2*2 in the Jets, stereographic, turned', () => {
   const v = '-0.4426868_-0.5217256_0.5560121_0.4718913_1.7695585_2.0495184';
@@ -75,10 +79,11 @@ test('colours and times told by the smaller set of generators arrive by the usua
   assert.equal(read(miniLink('k=*632&print=waves', { tc: 't2.r0.r0.r0' })).tc, '', 'a print that takes none has none in its address');
 });
 
-// (his typed ask of Mon 28 Dec 2026 gave both apps the size as a setting. This page opens with large nozzles and Mini with very small ones, and M shows the same screen)
+// (his typed ask of Mon 28 Dec 2026 gave both apps the size as a setting, and that of the next day the same size to open with. M shows the same screen, whatever either opens with)
 test('how large the Jets\' nozzles are goes along, also where this page\'s address leaves it out, and there and back it is the same', () => {
   const words = ['&nozzle=0.2', '&nozzle=0.65&visc=0.5', ''].map((more) => miniLink('k=3333&print=jets' + more, { chart: 'disc', v: '0_0_0' }));
-  assert.deepEqual(words.map((link) => update({}, read(link)).nozzle), [0.2, 0.65, 1]);
+  assert.deepEqual(words.map((link) => update({}, read(link)).nozzle), [0.2, 0.65, JETS_NOZZLE]);
+  assert.equal(update({}, read('')).nozzle, JETS_NOZZLE, 'both apps open with the same size');
   for (const print of ['clocks', 'waves']) assert.equal(new URLSearchParams(miniLink('k=3333&print=' + print).split('#')[1]).get('nozzle'), null, print + ' has no size to say');
 });
 

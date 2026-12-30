@@ -203,7 +203,7 @@ test('as the copies come, the last picture lies on the new one: each place of th
 /**
  * The figure's print, over a stage that only says what it is told. of(): that, since it was asked last; press(): Unfold is pressed, and the scissors are put away as its view comes; box: the pane.
  */
-function figureOf(t, sig, { cut = true, kind = 'clocks', isAwaited = () => false, isDark = () => true } = {}) {
+function figureOf(t, sig, { cut = true, kind = 'clocks', isAwaited = () => false, isDark = () => true, drawApart } = {}) {
   const canvas = () => ({ width: 0, height: 0, getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }) });
   const had = swapGlobals({ document: { createElement: canvas }, getComputedStyle: () => ({ display: 'block', visibility: 'visible' }) });
   t.after(had.restore);
@@ -219,7 +219,7 @@ function figureOf(t, sig, { cut = true, kind = 'clocks', isAwaited = () => false
     recolour: (ms) => { if (ms) said.push('its colours go over'); else none = said.length; },
   };
   const disc = { cellScale: 1, whole: true, cover: 1, scaleE: 200, setChart() {}, setZoom() {}, putAside() {}, invalidateSize() {} };
-  const print = createTorusPrint({ stage, stage2: { getBoundingClientRect: () => box, querySelectorAll: () => [layer] }, disc, page, isDark, isAwaited });
+  const print = createTorusPrint({ stage, stage2: { getBoundingClientRect: () => box, querySelectorAll: () => [layer] }, disc, page, isDark, isAwaited, drawApart });
   whole(makeOpen(page.view.m));
   if (page.view.m.kind === 'H') giveFigure(page.view.m, createBodyFigure(page.view.m));
   /** Has the stage been told, before the picture that came since it was asked last, that nothing of the one before goes into that? */
@@ -304,6 +304,19 @@ test('beside the scissors a flat shape keeps its picture while a hand slides the
       if (told >= 0) { comes++; assert.ok(picture >= 0 && picture < told, `${sig}, step ${k}: ${words(now)}`); }
     }
     assert.ok(comes >= 3, `${sig}: where the hand rests it has one of there, ${comes} times`);
+  }
+});
+
+test('another print, or another Length, is on the shape beside the scissors at once, though the small Pattern still goes on from a flick; and then that keeps its picture too', (t) => {
+  // (it came as the small pane stood still, 1.6 s later, and the old one lay torn on the shape until then. Seen by a reader on Tue 29 Dec 2026, and older than that)
+  for (const [what, sig, kind, change] of [['the Pebbles', '442', 'weave', (page) => { page.print.kind = 'pebbles'; }], ['the Weave', 'xx', 'pebbles', (page) => { page.print.kind = 'weave'; }], ['a Length', '2222', 'pebbles', (page) => { page.view.m._rev = 7; }]]) {
+    const { page, print, of } = figureOf(t, sig, { kind, drawApart: () => true }); let rev = 0;
+    const goes = (k) => { page.view.m = Object.assign(decode(`k=${sig}`), { _rev: rev }); page.view.m.st.view = [1, 0, 0.21 * k, 0, 1, 0.13 * k, 0, 0, 1]; print.paint(); return of().filter((x) => x === 'a picture').length; };
+    print.reset('paint', 1); print.paint(); print.paint(); of();
+    const before = Array.from({ length: 4 }, (_, k) => goes(1 + k));
+    change(page); rev = page.view.m._rev; print.reset('paint', 1); of();
+    const after = Array.from({ length: 8 }, (_, k) => goes(5 + k));
+    assert.deepEqual([before, after], [[0, 0, 0, 0], [1, 0, 0, 0, 0, 0, 0, 0]], `${what} on ${sig}: the pictures that the shape is given, frame by frame`);
   }
 });
 

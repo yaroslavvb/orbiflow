@@ -2,7 +2,7 @@
 // the inks or the clock. The pressed entry stays, and the others move as little as
 // they can. An edit without a solution throws, and then nothing has changed.
 import { range } from '../math.js';
-import { canShift, nearest, openOffsets, redivide, rowsOf } from './offsets.js';
+import { canShift, fill, nearest, openOffsets, redivide, rowsOf } from './offsets.js';
 
 // The sizes of a palette or a clock in which some generator can shift.
 export function openSizes(scene) {
@@ -29,7 +29,8 @@ function inks({ a, scene, size, tell }) {
   return {
     ...offers(scene, rows, size),
     clear: () => ({ ...a, n: 1, col: null }),
-    resize: (n) => ({ ...a, n, col: redivide(a.col, a.n, n) ?? a.col }),
+    // Each shift stays the same part of the palette, or else the same number. Where those do not fit they all go.
+    resize: (n) => ({ ...a, n, col: fill(rows, redivide(a.col, a.n, n) ?? a.col.map((v) => v % n), n) }),
     put: (value, i) => ({ ...a, n: size, col: relink('offsets', rows, a.col, size, tell, i, value) }),
   };
 }

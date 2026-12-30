@@ -3,7 +3,7 @@
 // while one is open is a function.
 import './cards.css';
 import { exactRate } from '../clock.js';
-import { motionName, namesOf, placeName } from '../names.js';
+import { motionTitle, plain } from '../names.js';
 import { prints } from '../prints.js';
 import { directionDial } from './dial.js';
 import { el, lit, option } from './elements.js';
@@ -19,10 +19,10 @@ export function chartMenu({ state }, choose) {
 }
 
 // A named place or motion, whose id can be that choice of the state. Its wall in the picture
-// lights up with it, and a press on the one that is chosen lets it go.
-function chip({ state, preview }, choice, name, { id, generator = -1 }, choose, props = {}) {
+// lights up with it. choose() gets the id, and whether that was the choice already.
+function chip({ state, preview }, choice, { id, name, generator = -1 }, choose, props = {}) {
   const chosen = () => state[choice] === id;
-  const onclick = () => choose(chosen() ? null : id);
+  const onclick = () => choose(id, chosen());
   return el('button', nameTag(name), lit(preview, generator), { ariaPressed: chosen, onclick }, props);
 }
 
@@ -73,29 +73,26 @@ function paceRows({ state, change }) {
 
 // The named motions to follow. Only a sphere spins as a whole. A press on the one that is
 // chosen lets it go while Play runs, and starts Play while it stands.
-function pathList(viewer) {
-  const { state, go } = viewer;
+function pathList(viewer, go) {
+  const { state } = viewer;
   const { scene } = state;
-  const names = namesOf(scene);
   // The two ways of what goes round are those of a clock.
-  const wordOf = ({ id, name }) => (scene.figure && !state.chart.level ? id.toUpperCase() : name);
-  const nameOf = (p) =>
-    p.place
-      ? placeName(p.place)
-      : (names[p.generator] ?? (p.id === 'glide' ? motionName(p.id) : { parts: [{ text: wordOf(p) }] }));
-  const choose = (id) => go(id ?? (state.playing && !scene.figure ? null : state.dir));
+  const nameOf = ({ id, name }) => (scene.figure && !state.chart.level ? plain(id.toUpperCase()) : name);
+  const titleOf = ({ what }) => what && motionTitle(what);
+  const choose = (id, isOn) => go(isOn && state.playing && !scene.figure ? null : id);
   const keys = scene.paths
     .filter((p) => p.id !== 'spin' || scene.kind === 'S')
-    .map((p) => chip(viewer, 'dir', nameOf(p), p, choose, { label: wordOf(p), 'data-way': p.id }));
+    .map((p) => ({ ...p, name: nameOf(p) }))
+    .map((p) => chip(viewer, 'dir', p, choose, { title: titleOf(p), 'data-way': p.id }));
   return el('div.keys.options', ...keys);
 }
-export function playCard(viewer) {
-  const dial = viewer.state.scene.figure ? [] : [directionDial(viewer)]; // it goes only two ways
-  const aim = el('div.aim.line', ...dial, pathList(viewer));
-  return el('div#play-card.card', ...paceRows(viewer), aim);
+export function playCard(viewer, go) {
+  const dial = viewer.state.scene.figure ? [] : [directionDial(viewer, go)]; // it goes only two ways
+  const aim = el('div.aim.line', ...dial, pathList(viewer, go));
+  return el('div#play-card', ...paceRows(viewer), aim);
 }
 
 export function placeList(viewer, choose) {
-  const key = (place) => chip(viewer, 'placeId', placeName(place), place, choose);
+  const key = (place) => chip(viewer, 'placeId', place, choose);
   return el('div.keys.options', ...viewer.state.scene.places.map(key));
 }

@@ -1,7 +1,6 @@
 // Time + Color, the tc of a link. An assignment has n inks and m ticks of the
 // clock and says what each generator does to them: a shift `col` of the inks, an
 // offset in `time`, and in `rev` whether it reverses time.
-import { crossing } from './copies.js';
 import { action, verify } from './time-color/actions.js';
 import { decode, encode } from './time-color/token.js';
 
@@ -31,7 +30,10 @@ export function assign(scene, input = '') {
   const tc = { n, m, col: column(a.col, k, n, 'color'), time: column(a.time, k, m, 'time'), rev };
   const act = action(tc);
   verify(scene, act);
-  // What it does at each wall.
-  const shifts = scene.walls.map((wall, i) => crossing(wall, act(scene.wallWords[i]), tc));
+  // What each wall does to a copy, as the four numbers of copies.js.
+  const shifts = scene.walls.map(({ word, what }) => {
+    const { shift, time, reverse } = act(word);
+    return [shift / n, (reverse ? time : -time) / m, reverse ? -1 : 1, what.flip ? -1 : 1];
+  });
   return { ...tc, token: encode(tc), shifts };
 }

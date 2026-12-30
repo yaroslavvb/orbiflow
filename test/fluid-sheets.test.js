@@ -433,7 +433,8 @@ test('a texel has the ink of the spots that are near it on its own sheet, and ne
     ink.pack(queue, d, { least: 0.004 });
     // (each place's own fold, as the table has it)
     const table = tableOf(d, side), fold = ([x, y], _lod, whole) => table(whole ? [(x + 0.5) / res, (y + 0.5) / res] : [x, y]);
-    const base = { ...told(d, side), uFoldDye: fold }, draws = Array.from({ length: ink.count() }, (_, i) => {
+    // (on fluid at rest, where a nozzle of any size lays a round spot)
+    const base = { ...told(d, side), uFoldDye: fold, uInkWay: 0, uInkFlow: Object.assign(() => [0, 0, 0, 0], { size: [side, side] }) }, draws = Array.from({ length: ink.count() }, (_, i) => {
       ink.upload(i); const f = sent.pop(), u = { uInkCount: {}, uSheetFrom: {} }; ink.tellCopies(u, i);
       return { uInkCount: u.uInkCount.v, uSheetFrom: u.uSheetFrom.v, uInkAt: four(f, 0, INK_COPIES), uInkCol: four(f, 4 * INK_COPIES, INK_INKS), uInkHow: four(f, 4 * (INK_COPIES + INK_INKS), INK_INKS) };
     });
@@ -442,7 +443,7 @@ test('a texel has the ink of the spots that are near it on its own sheet, and ne
     for (const { copies: [first, ...rest] } of queue) for (const c of rest) { const f = foldPoint(d, c.q, 400, [0, 0, c.s]); if (!byWall(d, f.q)) assert.ok(near(f.q, first.q, 1e-6 * c.q[2] + 1e-6) && f.colorPerm[2] === first.s, `${what}: a splat's image on the sheet ${c.s} leads home to ${f.colorPerm[2]}, and it is on ${first.s}`); }
     const spots = queue.flatMap((pkt) => pkt.copies.map((c) => ({ q: c.q, s: c.s, r: pkt.dyeRadius || pkt.radius })));
     const across = Math.ceil(res / INK_TILE), rnd = dice(17);
-    for (let i = 0; i < 700; i++) {
+    for (let i = 0; i < 1200; i++) {
       // (a texel by one of the spots, on that spot's sheet or on another)
       const spot = spots[Math.floor(spots.length * rnd())], s = rnd() < 0.7 ? spot.s : Math.floor(N * rnd()), [u0, v0] = atOf(d, spot.q), p = onSheet(N, s, u0 + 0.03 * (rnd() - 0.5), v0 + 0.03 * (rnd() - 0.5)).map((x) => Math.floor(x * res)), [u, v, on] = offSheet(N, (p[0] + 0.5) / res, (p[1] + 0.5) / res);
       if (on !== s || !(u0 > 0.03 && u0 < 0.97 && v0 > 0.03 && v0 < 0.97)) continue;
@@ -456,7 +457,8 @@ test('a texel has the ink of the spots that are near it on its own sheet, and ne
         whole = Math.max(whole, all[3]); its = Math.max(its, own[3]); if (!isGone && c.vAll === 0) listed++;
       }
       const dist = Math.min(...spots.filter((x) => x.s === f.colorPerm[2]).map((x) => farH(x.q, f.q) / x.r));
-      if (dist < 0.9) { assert.ok(whole > 0.05, `${what}: ink ${dist.toFixed(2)} radii from a spot`); inked++; }
+      // (a well has a twentieth of its ink at 0.87 of its radius)
+      if (dist < 0.85) { assert.ok(whole > 0.05, `${what}: ink ${dist.toFixed(2)} radii from a spot`); inked++; }
       if (dist > 3.5) assert.ok(whole < 1e-3, `${what}: none ${dist.toFixed(2)} radii from the nearest on the sheet ${f.colorPerm[2]} (${whole})`);
     }
   }

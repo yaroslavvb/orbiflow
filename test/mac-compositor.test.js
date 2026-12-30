@@ -244,25 +244,24 @@ test('who reads an episode is told whose its skips are, and is told nothing new 
   assert.doesNotMatch(told(before), /compositor|the screen's own/);
 });
 
-test('Orbiflow Mini goes on as before under a word that it does not know', async () => {
-  const run = async (words) => {
+test('Orbiflow Mini goes on as before under a word that it does not know', () => {
+  const run = (words) => {
     const { made, Source, say } = line(), missed = [], seen = [];
     let clock = 1000;
-    const env = { performance: { now: () => clock }, location: { href: 'https://example.org/#k=44&sync=screen' }, document: {}, EventSource: Source, screenX: 0, screenY: 0, outerWidth: 900, outerHeight: 800, innerWidth: 900, innerHeight: 700 };
+    const env = { performance: { now: () => clock }, location: { href: 'https://example.org/#k=44&sync=screen' }, navigator: {}, document: new EventTarget(), EventSource: Source, screenX: 0, screenY: 0, outerWidth: 900, outerHeight: 800, innerWidth: 900, innerHeight: 700 };
     env.top = env;
-    const screen = witness((...at) => missed.push(at), env);
-    await new Promise(setImmediate);
+    const watched = witness((...at) => missed.push(at), env);
     const also = () => { for (const w of words) say(w); };
     also(); say({ t: 'hello', v: 1, displays: [SCREEN] }); also();
     for (let i = 0; i < 40; i++) {
       clock += 250;
       say({ t: 'beat', by: 'picture', display: 1, nowMs: clock + 500, of: 1, watching: true, flow: true }); also();
       if (i % 7 === 3) { say({ t: 'skip', by: 'picture', how: 'held', display: 1, atMs: clock + 480, n: 2, seen: 1, of: 1 }); also(); }
-      seen.push(screen.watched(1, true));
+      seen.push(watched({ beat: { div: 1 }, active: true }));
     }
     return { missed, seen, made: made.map((s) => s.url) };
   };
-  const plain = await run([]);
+  const plain = run([]);
   assert.ok(plain.missed.length === 12 && plain.seen.every(Boolean), JSON.stringify([plain.missed.length, plain.seen]));
-  assert.deepEqual(await run([mac(0.86), mac(0), { t: 'mac' }]), plain);
+  assert.deepEqual(run([mac(0.86), mac(0), { t: 'mac' }]), plain);
 });

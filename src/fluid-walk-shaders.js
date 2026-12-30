@@ -28,7 +28,7 @@ export const STRETCH = 12, STRETCHES = 24;
 export const PLACES_WIDE = 64;
 /** A place's ink is the mean of so many readings to either side of the first at the most, and of so many rows of them to either side of the middle one (between). */
 const LOOKS = 6, ROWS = 3;
-/** A mouth narrower than the page's own (nozzle.js) is asked at so many places of a stretch at the most, no more than its width apart: fluid goes six of the narrowest's widths in one. */
+/** A mouth narrower than the full size (nozzle.js) is asked at so many places of a stretch at the most, no more than its width apart: fluid goes six of the narrowest's widths in one. */
 const PLACES = 8;
 /** Half of a step of the fluid (seconds). The engine lays its spots at the beginning of a step, and the wind of the whole step carries them: what is laid is that much farther down the wind than its mouth. */
 export const HALF_STEP = 1 / 120;
@@ -73,7 +73,8 @@ const APART_GLSL = `
 uniform vec2 uE1, uE2;
 uniform int uFrieze;
 uniform highp sampler2D uPlaces;
-vec4 placeOf(int j) { return texelFetch(uPlaces, ivec2(j % ${PLACES_WIDE}, j / ${PLACES_WIDE}), 0); }
+// (the j-th place of the mouths as the first film has them, or the second, whose list is under the first one's: fluid-mouths-gl.js, writePlaces)
+vec4 placeOf(int j, bool second) { return texelFetch(uPlaces, ivec2(j % ${PLACES_WIDE}, j / ${PLACES_WIDE} + (second ? textureSize(uPlaces, 0).y / 2 : 0)), 0); }
 vec3 lifted(vec2 x) { return uMode == 1 ? vec3(x, 0.0) : uMode == 2 ? pageDir((2.0 * x - 1.0) * uHalf) : fromDisc(uvToZ(x, uDomCenter, uDomHalf)); }
 float apart2(vec3 q, vec3 at) {
   if (uMode == 0) return 2.0 * max(0.0, q.z * at.z - q.x * at.x - q.y * at.y - 1.0);
@@ -94,7 +95,7 @@ void main() {
   float half_ = 0.71 / float(uRes) * (uMode == 1 ? length(uE1) + length(uE2) : uMode == 2 ? 2.4 * (uHalf.x + uHalf.y) : (uDomHalf.x + uDomHalf.y) * lamH(x, uDomCenter, uDomHalf));
   vec4 far = vec4(1e9); o = vec4(0.0);
   for (int j = 0; j < uCount; j++) {
-    float d = sqrt(apart2(q, placeOf(j).xyz)), n = float(j + 1);
+    float d = sqrt(apart2(q, placeOf(j, false).xyz)), n = float(j + 1);
     if (d > uReach + half_ || d >= far.w) continue;
     if (d < far.x) { far = vec4(d, far.xyz); o = vec4(n, o.xyz); }
     else if (d < far.y) { far = vec4(far.x, d, far.yz); o = vec4(o.x, n, o.yz); }
@@ -131,7 +132,7 @@ uniform int uHomes;                      // (0: a place is never taken home)
 uniform int uOpen;                       // (1: a rosette's square, past which there is nothing)
 uniform float uStretch;                  // (seconds)
 uniform vec2 uSpots;                     // (how many spots a second the engine laid after that picture, one in each step of the jets: 60, and 30 on a page that gets no more frames; and the same of the film a period before)
-uniform vec2 uInkRate;                   // (how many times as fast a jet laid its ink after that picture as one of the page's own size does, jet-packets.js, inkRate; and the same of the film a period before)
+uniform vec2 uInkRate;                   // (how many times as fast a jet laid its ink after that picture as one of the full size does, jet-packets.js, inkRate; and the same of the film a period before)
 uniform float uLeast;                    // (no spot is narrower than about a cell of the film's pictures: so wide it is where the surface is as large as its grid)
 const int STRETCHES = ${STRETCHES};
 uniform highp sampler2DArray uWinds;     // (the winds that the film has kept)
@@ -155,13 +156,13 @@ float thinned(vec2 m, float part) {
   float each = uMode != 1 ? 1.0 : uFrieze != 0 ? smoothstep(0.0, 0.05, m.y) * smoothstep(1.0, 0.95, m.y) : uRosette.x > 0.0 ? rosetteInk(m) : 1.0;
   return each < 1.0 ? pow(each, 60.0 * part) : 1.0;
 }
-// How much of a jet's mouth narrower than the page's own, \`r\` wide and at the place \`at\`, there is on the way from qa to qb in a stretch: the mean over that. (The fluid goes several of its widths in one, and by the middle alone a stream was a row of
-// dots.) \`bend\`: at the part t of the stretch the fluid was t (1 - t) of that off the straight way.
+// How much of a jet's mouth narrower than the full size, \`r\` wide and at the place \`at\`, there is on the way from qa to qb in a stretch: the mean over that. (The fluid goes several of its widths in one, and by the middle alone a stream was a row of
+// dots.) \`bend\`: at the part t of the stretch the fluid was t (1 - t) of that off the straight way. \`long_\`, \`bends\`: how long the straight way is, and how much that is, worked out once for all the mouths of a stretch.
 // (The square of a small distance is told by what the two places differ in: a product of two places on the hyperboloid has not the digits. No place of the way is farther from its middle than half of its length and what it bends: where the mouth is
 // farther out than that and its own ink, nothing is asked)
 float apartNear2(vec3 q, vec3 at) { vec3 d = q - at; return uMode == 0 ? max(0.0, dot(d.xy, d.xy) - d.z * d.z) : apart2(q, at); }
-float mouthOnWay(vec3 qa, vec3 qb, vec3 bend, vec3 at, float r) {
-  float sum = 0.0, long_ = sqrt(apartNear2(qa, qb)), most = 0.5 * long_ + 0.5 * length(bend) + 2.9 * r;
+float mouthOnWay(vec3 qa, vec3 qb, vec3 bend, float long_, float bends, vec3 at, float r) {
+  float sum = 0.0, most = 0.5 * long_ + 0.5 * bends + 2.9 * r;
   if (apartNear2(0.5 * (qa + qb), at) > most * most) return 0.0;
   int n = clamp(int(ceil(long_ / r)), 1, ${PLACES});
   for (int j = 0; j < n; j++) { float t = (float(j) + 0.5) / float(n), d = apartNear2(mix(qa, qb, t) + t * (1.0 - t) * bend, at) / (r * r); sum += d < 8.0 ? exp(-d * d / 2.89) : 0.0; }
@@ -178,13 +179,13 @@ void lay(vec2 m, vec2 a, vec2 b, vec2 when, int i, int row, float spots, float p
   if (near.x < 0.5) return;
   vec3 q = lifted(m), qa = lifted(a), qb = lifted(b); float way2 = 2.0 * max(1e-12, uMode == 1 ? apart2(vec3(b - a, 0.0), vec3(0.0)) : apart2(qa, qb)), least = uLeast * (uMode == 0 ? lamH(clamp(m, 0.0, 1.0), uDomCenter, uDomHalf) : 1.0);
   vec4 of = vec4(-1.0), w = vec4(0.0), times = vec4(1.0); mat4 lays = mat4(0.0); float rate = row == 0 ? uInkRate.x : uInkRate.y;
-  // (the way of the stretch, for a jet whose nozzle is narrower than the page's own. a and b have been moved by half a step of the jets up the wind of m, as m has. Here each is moved by the wind of its own place: else on a bend the way of one stretch
+  // (the way of the stretch, for a jet whose nozzle is narrower than the full size. a and b have been moved by half a step of the jets up the wind of m, as m has. Here each is moved by the wind of its own place: else on a bend the way of one stretch
   // began beside the end of the last one's, and a stream had teeth)
-  vec3 na = qa, nb = qb, bend = vec3(0.0);
-  if (rate > 1.0) { vec2 e = turns * (a + b - 2.0 * m) / (4.0 * spots * part); na = lifted(a - e); nb = lifted(b + e); bend = turns * (q - 0.5 * (na + nb)); }
+  vec3 na = qa, nb = qb, bend = vec3(0.0); float long_ = 0.0, bends = 0.0;
+  if (rate > 1.0) { vec2 e = turns * (a + b - 2.0 * m) / (4.0 * spots * part); na = lifted(a - e); nb = lifted(b + e); bend = turns * (q - 0.5 * (na + nb)); long_ = sqrt(apartNear2(na, nb)); bends = length(bend); }
   for (int k = 0; k < 4; k++) {
     int j = int(near[k] + 0.5) - 1; if (j < 0) break;
-    vec4 place = placeOf(j); float source = floor(place.w);
+    vec4 place = placeOf(j, row > 0); float source = floor(place.w);
     vec4 l = texelFetch(uLaid, ivec2(i, row + int(source)), 0);
     if (abs(l.a) <= 0.0) continue;
     float r = max(abs(l.a), least), d = apart2(q, place.xyz) / (r * r);
@@ -195,7 +196,7 @@ void lay(vec2 m, vec2 a, vec2 b, vec2 when, int i, int row, float spots, float p
     l.rgb = one.a == 0.0 ? next.rgb : next.a == 0.0 ? one.rgb : mix(one.rgb, next.rgb, moment - float(before));
     of[k] = source; lays[k] = l; w[k] = 16.0 * (place.w - source) * (l.a > 0.0 ? (d < 8.0 ? exp(-d * d / 2.89) : 0.0) : d < 1.0 ? 1.0 - smoothstep(0.42, 1.0, d) : 0.0);
     // (such a jet: NARROW_INK_GLSL)
-    if (rate > 1.0 && l.a > 0.0) { float faster = inkTimes(-rate, l.a, r); if (faster > 1.0) { times[k] = faster; w[k] = 16.0 * (place.w - source) * mouthOnWay(na, nb, bend, place.xyz, r); } }
+    if (rate > 1.0 && l.a > 0.0) { float faster = inkTimes(-rate, l.a, r); if (faster > 1.0) { times[k] = faster; w[k] = 16.0 * (place.w - source) * mouthOnWay(na, nb, bend, long_, bends, place.xyz, r); } }
   }
   // (the copies of one mouth count together, and for no more than a spot and a fifth: a jet and its image in a mirror are one plume)
   vec3 sum = vec3(0.0); float all = 0.0;

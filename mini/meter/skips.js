@@ -45,14 +45,14 @@ function motion() {
   let told = []; // what the screen left out, by those who can see it
   let known = []; // and what we have counted ourselves
 
-  // Their word comes up to a third of a second later. It counts if a picture of the
-  // motion was due at that moment.
-  function leftOut(slack) {
+  // Their word comes up to a third of a second later, or before we have judged the picture of
+  // that moment. It counts if a picture of the motion was due then.
+  function leftOut(now, slack) {
     const out = told.filter((t) => t.at > began && t.at < moved + slack);
-    told = [];
+    told = told.filter((t) => t.at >= moved + slack && now - t.at < 1000);
     // Who looks at our own picture sees our delays too. Those are counted already.
     for (const t of out.filter((t) => t.ours))
-      for (const late of known.filter(({ now }) => Math.abs(t.at - now - 30) < 80)) {
+      for (const late of known.filter(({ from, to }) => t.at > from - 60 && t.at < to + 80)) {
         const both = Math.min(t.refreshes, late.refreshes);
         t.refreshes -= both;
         late.refreshes -= both;
@@ -61,7 +61,7 @@ function motion() {
   }
 
   function follow({ now, beat, active }, { due, over, by }) {
-    const { div, hz, nominalMs } = beat;
+    const { refresh, div, hz, nominalMs } = beat;
     // Nobody sees a still picture come late, but it can hold up the next one.
     const behind = active ? over : Math.min(over, before?.behind ?? 0);
     const at = due + behind;
@@ -77,8 +77,11 @@ function motion() {
     const ms = moving ? now - before.now : 0;
     const ticks = moving ? at - before.at : -1; // that the picture before stood
     const late = active && age > grace ? Math.max(0, ticks / div - 1) : 0;
-    known = [...known, { now, refreshes: late * div }].filter((k) => k.refreshes && now - k.now < 1000);
-    const lost = late + leftOut(3 * div * nominalMs) / div;
+    // The old picture stood at these refreshes, up to the one that this came at.
+    const to = now + (at - refresh) * nominalMs;
+    known = [...known, { from: to - late * div * nominalMs, to, refreshes: late * div }];
+    known = known.filter((k) => k.refreshes && now - k.to < 1000);
+    const lost = late + leftOut(now, 3 * div * nominalMs) / div;
     const page = behind > before?.behind ? by : 'clock';
     before = still < 6 && { now, hz, at, behind };
     return { ms, ticks, lost, cause: lost && (late ? page : 'screen'), idle: !before };
@@ -130,7 +133,9 @@ export function account(ahead, book, tolerance) {
       book(Object.assign(picture, stood, enter(picture, stood)));
     }
   }
+  // A picture of a solve has many steps to take. One that is late is no skip.
   function drawn(picture) {
+    if (picture.solved < 1) return rest();
     waiting.push(picture);
     settle();
   }
