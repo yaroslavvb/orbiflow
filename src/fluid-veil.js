@@ -26,6 +26,14 @@ export const TIP_INK = [0.95, 1.25];
 /** The last stretch before `flare` over which the ink goes out in a funnel. */
 export const FLARE_FADE = 0.5;
 
+/**
+ * How much farther out in a funnel the ink may be seen on a piece than on the one before it, while a slider reshapes the surface;
+ * and on a tube's strip and ring in a picture than in the last (fluid-loop-slide.js, showOwn).
+ * Where a piece takes another middle the grid reaches farther at once: on fff, half a period on one cuff, the ink went
+ * from 1.0 to 1.5 beyond every cuff in one step of a Length, a band that lit up by 50 of 255.
+ */
+export const FLARE_STEP = 0.05;
+
 /** How many texels a side the veil has. */
 const VEIL_RES = 512;
 

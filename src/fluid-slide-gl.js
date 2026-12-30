@@ -166,7 +166,7 @@ export function installSlide(ctx) {
 
   // (the pictures that are shown: the ink of the piece, what the sparks have drawn, the window's ink; the new piece's walls; the last pieces that were shown, by their numbers; and what the engine had before it was dressed)
   const shown = { ink: null, stars: null, window: null }, veil = createVeil();
-  let walls = null, seen = null, seenAs = -1, own = null, wornAt = 0;
+  let walls = null, seen = null, reach = 0, seenAs = -1, own = null, wornAt = 0;
   /** They are given back when no slider has been pulled for so many pictures, or another surface is up: on a desk they are some 30 MB. */
   const KEPT = 600;
   function dropShown() { for (const name of Object.keys(shown)) { deleteFbo(ctx.gl, shown[name]); shown[name] = null; } }
@@ -180,12 +180,24 @@ export function installSlide(ctx) {
   /** What the display asks the engine of the piece. */
   const WORN = ['currentDomain', 'domCx', 'domCy', 'domHx', 'domHy', 'inradiusCosh', 'domainSeq', 'wallUbo', 'veil'];
 
+  /** What the engine has of its own is kept: it is there again after the picture (undress). */
+  function keep(frame, F) {
+    const { picToDom, before } = frame;
+    own = { frame, F, picToDom, before, M: F.M, wallCount: F.wallCount, ...Object.fromEntries(WORN.map((key) => [key, ctx[key]])) };
+  }
+  /** The veil of a piece that is shown, whose ink ends `flare` out in its funnels (fluid-veil.js): made when either is another than in the last picture. */
+  function veilOf(piece, flare) {
+    if (seen !== piece || reach !== flare) { seen = piece; reach = flare; veil.set(ctx.gl, { ...piece, flare }); }
+    return veil;
+  }
+
   /**
    * Under a slider: from here to undress the picture of `frame` is of the piece that the loop has made of the engine's own (args.slide: { domain, over }), and its ink is that one's, read over to it once. false: the picture is of the engine's own piece.
-   * `F`: the frame's own notes (fluid-display-hyp.js).
+   * (args.slide: { flare }: a tube on its strip or its ring, which show that piece by the Length of now. Its ink ends so far out in the funnels in this picture: fluid-loop-slide.js, showOwn.) `F`: the frame's own notes (fluid-display-hyp.js).
    */
   function dress(frame, F) {
-    const { domain, over } = frame.args?.slide || {}, from = ctx.currentDomain;
+    const { domain, over, flare } = frame.args?.slide || {}, from = ctx.currentDomain;
+    if (flare && from?.flare > flare) { keep(frame, F); ctx.veil = veilOf(from, flare); return false; }
     if (!domain && (shown.ink || shown.stars) && ctx.renderCount - wornAt > KEPT) dropShown();
     if (!domain || over.slide.from !== from || !ctx.canDress() || (ctx.cuspGL && !ctx.cuspGL.standIn(domain))) return false;
     const { gl, sparks } = ctx, { slide, ways, pic } = over, was = fieldsNow(ctx), side = ctx.texSide(ctx.DYE_RES), window = F.hypChildOn ? ctx.hypZoomGL?.slides(slide) : null;
@@ -200,9 +212,10 @@ export function installSlide(ctx) {
     if (stars) carry(u, slide, ways, stars, drawn, stars.w / ctx.across, 0, true);
 
     const { picToDom, before } = frame;
-    own = { frame, F, picToDom, before, M: F.M, wallCount: F.wallCount, ...Object.fromEntries(WORN.map((key) => [key, ctx[key]])) };
+    keep(frame, F);
     // (a number that no piece of the engine's own has: what is kept of a picture that stands is this piece's. And where its ink goes out in a cusp or a funnel)
-    if (seen !== domain) { seen = domain; seenAs--; veil.set(gl, domain); }
+    if (seen !== domain) seenAs--;
+    veilOf(domain, domain.flare);
     walls ||= createGlBuffer(gl, gl.UNIFORM_BUFFER, ctx.wallBuf.byteLength, gl.DYNAMIC_DRAW);
     const { cx, cy, hx, hy } = ctx.domainBox(domain);
     Object.assign(ctx, { currentDomain: domain, domCx: cx, domCy: cy, domHx: hx, domHy: hy, domainSeq: seenAs, wallUbo: walls, veil, slid: { ink, stars: drawn || null, window: window ? shown.window : null } });

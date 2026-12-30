@@ -352,7 +352,9 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
   return {
     ensure, captureOldPicToDom,
     /** What the engine is to show in this picture in the place of its own piece, while a slider moves (fluid-loop-slide.js); null: that one. */
-    slideNow: () => { const m = deps.getModel(); return deferredDomainPending ? slides.now(m, domainShapeKey(m)) : slides.forget(); },
+    slideNow: () => { const m = deps.getModel(); return deferredDomainPending ? slides.now(m, domainShapeKey(m)) : slides.rest(); },
+    /** The fluid is on the piece of now, and the picture has yet to show all of its ink (fluid-loop-slide.js, rest). */
+    isComing: slides.isComing,
     /** A rebuild waits, or its next slice does. */
     isRebuilding: () => deferredDomainPending || slackQueued || !!stagedRebuild,
     /** A slider is at work, or was a few frames ago. */

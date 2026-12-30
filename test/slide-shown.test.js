@@ -16,14 +16,16 @@ import { waysBetween } from '../src/tc-inks.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { resetFlags, setFlags } from '../src/flags.js';
 import { SLIDE_DRAWN, SLIDE_MS, SLIDE_REST, slideWait } from '../src/slider-pace.js';
+import { FLARE_STEP, veilMap } from '../src/fluid-veil.js';
 import { ringRest, ringRound, setRingRound } from '../src/ring-chart.js';
 import { standOnBand, waistLength } from '../src/band-line.js';
 
-/** The Jets on a surface: slide(kind, value), and picture() → what that picture showed. The slack after a picture is worked off, one slice of it. `slow`: the clock goes so many ms from one look at it to the next, else it stands. */
-function jetsOn(sig, { cut = false, tc = '', stopped = false, level = 0, print = 'jets', programme = print, slow = 0, shutter = 0, geom = () => chartGeom('disc', 800, 600) } = {}) {
+/** The Jets on a surface: slide(kind, value), and picture() → what that picture showed. The slack after a picture is worked off, one slice of it. `slow`: the clock goes so many ms from one look at it to the next, else it stands. `watch(gl)`: who looks on from the first call that the engine makes, and `watched` what that one keeps. */
+function jetsOn(sig, { cut = false, tc = '', stopped = false, level = 0, print = 'jets', programme = print, slow = 0, shutter = 0, geom = () => chartGeom('disc', 800, 600), watch = null } = {}) {
   const { W, H } = geom();
   const { gl } = createMockGl({ own: () => ({ uniformBlockBinding() {}, bufferSubData() {}, blitFramebuffer() {}, generateMipmap() {}, READ_FRAMEBUFFER: 0x8ca8, DRAW_FRAMEBUFFER: 0x8ca9 }) }), env = mountCanvas(gl), m = makeModel(parseSignature(sig)), at = { stopped, level, programme, scissors: true, queue: null };
   env.overlayCanvas.setAttribute = () => {};
+  const watched = watch?.(gl);
   const clock = performance.now; let time = 1000; performance.now = () => (time += slow);
   tcSetRetryMs(0); tcClear(); if (cut) doCut(m, { f: 0 }, { f: 1 }); refresh(m); if (tc) tcSet({ ...tcParse(tc), sig: tcSigOf(m) });
   const loop = createFluidLoop({
@@ -34,7 +36,7 @@ function jetsOn(sig, { cut = false, tc = '', stopped = false, level = 0, print =
   loop.applyOnLoad();
   const c = { ...cutsOf(m)[0] };
   return {
-    m, at, loop, c, gl, restore() { performance.now = clock; tcClear(); resetFlags(); env.restore(); },
+    m, at, loop, c, gl, watched, restore() { performance.now = clock; tcClear(); resetFlags(); env.restore(); },
     slide(kind, v) { const was = loop.captureOldPicToDom(); (kind === 'Length' ? setLen : setTw)(m, c.id, v, true); refresh(m); loop.ensureDomain(true, was); },
     /** One picture: whether the shape of now was shown in the place of the fluid's own piece, and whether the fluid went over after it. */
     picture() {
@@ -223,6 +225,40 @@ test('and where a tube is taken from its ring to another view in the middle of a
     const row = []; for (let i = 1; i <= 12; i++) { geom = i % 6 < 3 ? ring(1) : () => chartGeom('band', 1300, 800); if (i % 3) S.slide('Length', S.c.len * (1 + 0.012 * i)); setRingRound(waistLength(S.m), ringRound().repeats); row.push(S.picture().shows); }
     assert.deepEqual(row, [0, 0, 1, 1, 1, 0, 0, 0, 1, 1, 1, 0]);
   } finally { S.restore(); setRingRound(2.4); }
+});
+
+/** How far out in the funnels the display is told that the ink goes: { shown, own }, the bytes of the veil that it asks for in a picture, and of the one that the fluid's own steps have. */
+function veilsIn(gl) {
+  const { texImage2D, bindTexture, activeTexture, uniform1i } = gl, bytes = new Map(), units = [], seen = { shown: null, own: null }; let unit = 0, isVeiled = false;
+  gl.activeTexture = (u) => { unit = u - gl.TEXTURE0; activeTexture.call(gl, u); }; gl.bindTexture = (kind, tex) => { units[unit] = tex; bindTexture.call(gl, kind, tex); };
+  gl.texImage2D = (...a) => { if (a.at(-1) instanceof Uint8Array && a[3] === 512 && a[4] === 512) bytes.set(units[unit], a.at(-1)); texImage2D.apply(gl, a); };
+  gl.uniform1i = (l, x) => { if (l?.name === 'uCuspCount') { isVeiled = x === -1; if (!isVeiled) seen.shown = null; } else if (isVeiled && l?.name === 'uCuspDye0') seen.shown = bytes.get(units[x]); else if (l?.name === 'uVeil') seen.own = bytes.get(units[x]); uniform1i.call(gl, l, x); };
+  return seen;
+}
+
+test('on those two a piece of several copies shows its ink as far out in the funnels as the surface of now has room for, by and by in the pictures of a pull; with a shorter waist it comes out again in the same way, also once the fluid has gone over, and then a stopped print rests', () => {
+  // (they show the fluid's own piece, and that was seen with the ink that it had when the hand began: the outer rows went out at a stroke as the fluid went over, a third of a second after the hand, by 13.6 levels of 255 on ff's strip under a time reversal, where a picture of
+  // the pull changed 1.5; and where the Length was pulled out and back they stayed away. Found Wed 30 Dec 2026)
+  const isSame = (map, piece, flare) => !!map && !Buffer.compare(Buffer.from(map), Buffer.from(veilMap({ ...piece, flare })));
+  for (const [sig, tc, geom, stopped] of [['ff', 'c2.1', strip, false], ['fx', 'c3.1', strip, true], ['f*', 'c2.0.1', ring1, false], ['ff', 't2.r0', strip, true], ['22f', 't2.r0.0', ring1, true]]) {
+    const S = jetsOn(sig, { tc, geom, stopped, watch: veilsIn }), says = `${sig} ${tc} ${geom === strip ? 'on its strip' : 'on its ring'}, ${stopped ? 'stopped' : 'running'}`, { render } = S.loop.gl; let told = null; S.loop.gl.render = (frame) => { told = frame.slide?.flare; return render(frame); };
+    const pull = (x) => { S.slide('Length', S.c.len * x); setRingRound(waistLength(S.m), ringRound().repeats); };
+    try {
+      standOnBand(S.m); refresh(S.m); setRingRound(waistLength(S.m)); S.at.stopped = false; for (let i = 0; i < 12; i++) S.picture(); S.at.stopped = stopped; S.picture();
+      const first = S.loop.getDomain(), row = [first.flare]; let over = 0; assert.ok(first.cuffs.length && isSame(S.watched.shown, first, first.flare), `${says}: at rest all of it is shown`);
+      for (let i = 1; i <= 120; i++) {
+        if (i <= 12) pull(1 + 0.015 * i); else if (i > 45 && i <= 57) pull(1.18 - 0.015 * (i - 45));
+        const piece = S.loop.getDomain(), { wentOver } = S.picture(), had = row.at(-1), reach = told ?? piece.flare, step = reach - had, where = `${says}, picture ${i}`; over += wentOver; row.push(reach);
+        if (i % 4 === 1 || wentOver) assert.ok(isSame(S.watched.shown, piece, reach) && (stopped || isSame(S.watched.own, piece, piece.flare)), `${where}: the display has another veil than out to ${reach}, or the fluid itself another than its own`);
+        if (stopped && (reach < S.loop.getDomain().flare || !S.isAtRest())) assert.ok(S.loop.isRunning(), `${where}: a picture more is asked for`);
+        // (from piece to piece the room is less by steps of 0.06, and the ink goes there by a quarter of the way in each picture)
+        if (i <= 45) { const left = Math.min(first.flare, buildFluidDomain(S.m).flare) - had; assert.ok(step <= 1e-9 && Math.abs(step - left / 4) < 1e-3, `${where}: by ${step}, where there were ${left} to go`); }
+        else assert.ok(step > -0.02 && step < FLARE_STEP + 1e-9, `${where}: from ${had} to ${reach} at a stroke`);
+      }
+      assert.ok(over === 2 && S.isAtRest() && row[45] < first.flare - 0.2 && row.at(-1) > first.flare - 1e-3 && row.at(-1) === S.loop.getDomain().flare, `${says}: it went over ${over} times, and the ink goes out to ${row.at(-1)}, from ${row[45]}, as it did to ${first.flare}`);
+      if (stopped) assert.equal(S.loop.isRunning(), false, `${says}: and it rests`);
+    } finally { S.restore(); setRingRound(2.4); }
+  }
 });
 
 test('what lies beside the ink goes the same way: in every picture a copied piece has the veil of its own cuffs, and beyond what is laid there is what lay there; and as the fluid goes over the sparks and the specks go by where each place has gone, while a cusp\'s own ink lies as it lay', () => {
