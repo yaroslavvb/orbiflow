@@ -169,6 +169,7 @@ export function createFluidHypZoomGL(
     gl.uniformMatrix3fv(u.uShiftM, false, from.shiftM === I3 ? IDENTITY_COL3 : toColMajor3(from.shiftM, mat3Scratch));
     gl.uniform1f(u.uShiftDet, from.shiftDet);
     if (u.uByPiece != null) gl.uniform1i(u.uByPiece, from.byPiece ? 1 : 0);
+    if (u.uHeldTo != null) gl.uniform2f(u.uHeldTo, from.held ? from.held[0] : 0, from.held ? from.held[1] : 0);
     if (from.byPiece) gl.uniformMatrix3fv(u.uHomeThen, false, toColMajor3(hypMul(from.shiftM, hypInv(win.M)), mat3Scratch));
     bindCamera(u);
     gl.uniform1f(u.uMNowDet, win.MDet);

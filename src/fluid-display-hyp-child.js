@@ -4,7 +4,7 @@
 import { chartGeom, unproject as unprojectHyp, projectInto } from './chart.js';
 import { isStripGeom } from './strip-chart.js';
 import { goesByLine } from './radial-chart.js';
-import { isBehind, ownScale, windowRound } from './fluid-ring-round.js';
+import { isBehind, ownScale, ringRepeat, windowRound } from './fluid-ring-round.js';
 import { goesRound } from './fluid-hyp-zoom-sync.js';
 import { flag } from './flags.js';
 import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv } from './hyp.js';
@@ -225,7 +225,7 @@ export function syncHyperbolicChild(ctx, frame, M, lowTierH) {
       unitPx: projectInto(G, [hypPlan.C[2], hypPlan.C[5], hypPlan.C[8]], middle)[2],
       wantRes: winResAtOne(G, W, H, wantHalfR, frame.wholeDpr, hypPlan.round),
       perm: frame.picToDom?.colorPerm || null,
-      round: hypPlan.round || 0, keepsInk: goesByLine(G),
+      round: hypPlan.round || 0, repeat: ringRepeat(currentDomain, G), keepsInk: goesByLine(G),
     };
     const parentPpt = isFade ? 0 : gridOfWhole(ctx, parentGridH).worstPpt;
     hypChildOn = applyChildStep(

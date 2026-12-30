@@ -218,6 +218,12 @@ test('what comes into the window on the one side has gone out of it on the other
   assert.ok(without[2] < 0.01, `with no round it is the piece's: ${without}`);
   assert.ok(Math.abs(with_[0] - ((was - len) / (2 * half[0]) + 0.5)) < 4e-3 && with_[2] > 0.49, `${with_}, for ${(was - len) / (2 * half[0]) + 0.5}`);
   assert.ok(goesRound({ round: 2.4, half: [1.3, 1] }) && !goesRound({ round: 2.4, half: [1.1, 1] }) && !goesRound({ round: 0, half: [1.3, 1] }));
+  // (and where a slider has pulled the Length a place has what stood at so many times its way along the old window and so far on, whatever the camera says; its flow too)
+  for (const uIsVel of [0, 1]) for (const px of [40.5, 128.5, 230.5]) {
+    sh.set({ uPrevRound: len, uHeldTo: [0.96, 0.03], uIsVel, uVelBox: 0, uCascadeAmp: 0, uCurlScale: 1, uSelf: Object.assign(([a, b]) => [a, b, 0.5, 1], { size: [256, 256] }) });
+    const x = (2 * (px / 256) - 1) * half[0], at = 0.96 * x + 0.03, { o } = sh.run({ gl_FragCoord: [px, 90.5, 0, 1] });
+    assert.ok(Math.abs(o[0] - ((at - len * Math.round(at / len)) / (2 * half[0]) + 0.5)) < 4e-3 && Math.abs(o[1] - 90.5 / 256) < 4e-3, `${uIsVel ? 'the flow' : 'the ink'} at ${x.toFixed(3)} is taken from ${o}, for ${(at / (2 * half[0]) + 0.5).toFixed(4)}`);
+  }
 });
 
 test('the window\'s ink meets itself where a round of it ends: a texel past that is the one a round nearer, wherever the flow has brought its ink from', () => {

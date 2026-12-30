@@ -240,6 +240,7 @@ uniform mat3 uShiftM;
 uniform float uShiftDet;
 uniform int uByPiece;             // 1: each place has what its image on the piece had, and uHomeThen is the way from the piece into the old window
 uniform mat3 uHomeThen;
+uniform vec2 uHeldTo;             // on a tube's ring whose Length a slider has pulled: a place's way along the old window, by its way along this one, so many times that and so far on; else 0
 uniform float uMNowDet;
 uniform vec2 uDomCenter;
 uniform vec2 uDomHalf;
@@ -273,7 +274,7 @@ void main() {
     }
     vec3 pPrev = shiftM * fromWin(wNow, uWinMode);
     pPrev.z = sqrt(1.0 + pPrev.x * pPrev.x + pPrev.y * pPrev.y);
-    vec2 wPrev = toWin(pPrev, uPrevWinMode);
+    vec2 wPrev = uHeldTo.x > 0.0 ? vec2(uHeldTo.x * wNow.x + uHeldTo.y, wNow.y) : toWin(pPrev, uPrevWinMode);
     if (uPrevRound > 0.0) wPrev.x -= uPrevRound * round((wPrev.x - uPrevWinCenter.x) / uPrevRound);
     vec2 prevUv = (wPrev - uPrevWinCenter) / (2.0 * uPrevWinHalf) + 0.5;
     vec2 prevResF = vec2(max(ivec2(1), uPrevRes2));
@@ -300,7 +301,7 @@ void main() {
         }
       } else {
         vec2 vPrev = textureLod(uSelf, prevUv, 0.0).xy;
-        vec2 vel = pullBackVelWin(shiftM, shiftDet, uWinMode, wNow, uPrevWinMode, wPrev, vPrev);
+        vec2 vel = uHeldTo.x > 0.0 ? vPrev : pullBackVelWin(shiftM, shiftDet, uWinMode, wNow, uPrevWinMode, wPrev, vPrev);
 ` + clampVelGLSL('vel') + `
         o = vec4(vel, 0.0, 1.0);
         return;

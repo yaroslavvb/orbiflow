@@ -51,6 +51,8 @@ const ownOf = (domain, len) => { const own = waistOf(domain) / len; return own >
 /** Is it so on the geodesic strip? And on the ring of G: how many times as far from the top does a place stand in the piece as the ring shows it now? (The place at the top is the same share of the way round in both: tree.js, tubeAt.) */
 export const isBehind = (domain, G) => !!domain && isStripGeom(G) && ownOf(domain, ringRound().len) !== 1;
 export const ownScale = (domain, G) => (domain && isRingGeom(G) ? ownOf(domain, G.len) : 1);
+/** The repeat itself, on the ring of G; 0 in any other view. */
+export const ringRepeat = (domain, G) => (domain && isRingGeom(G) && waistOf(domain) > 0 ? waistOf(domain) : 0);
 
 /**
  * How the piece goes round the ring of the geometry G: { turn, the angle after which it comes again, radians, and len, the same along the waist (both 0: it does not, or not near enough); from, the angle at which the piece's own middle stands; there,

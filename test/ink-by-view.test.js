@@ -260,11 +260,10 @@ test('and where the window over all that the pane shows would stand, the one ove
 /** Where the ring stands in the pane as the page brings it `zoom` times as near by a key: about the top of its waist. */
 const atTop = ({ W, H }, zoom) => ({ cx: W / 2, cy: H / 2 + ringRest(zoom) * 0.47 * Math.min(W, H) });
 /** A tube on the strip, or on its ring, through a pull of its Length, as the page goes through it: the lines are of now at every picture, and the piece is made anew at every ninth, of the shape of three pictures ago. What is told of each picture. */
-function pulled(on, sig, from, to, n, rest, { zoom = 1, law = null, chart = 'geodesic' } = {}) {
-  const place = isRingChart(chart) ? atTop(on, zoom) : null;
+function pulled(on, sig, from, to, n, rest, { zoom = 1, law = null, chart = 'geodesic', place = isRingChart(chart) ? atTop(on, zoom) : null } = {}) {
   const at = (len) => { const m = makeModel(sig); setLen(m, Number(Object.keys(m.st.cuts)[0]), len); standOnBand(m); return m; }, m = at(from), out = [], lens = []; setRingRound(from); tcClear(); if (law) { tcSetRetryMs(0); tcSet({ ...tcParse(law), sig: tcSigOf(m) }); }
   let d = buildFluidDomain(m), had = from; on.f.setDomain(d, { preserve: false, burst: false, chart, jetGrid: jetVelocityGrid(d, buildJets(m, d)) });
-  const show = (len) => { on.f.step(1 / 60, { tier: 0 }); on.f.render({ W: on.W, H: on.H, dpr: on.dpr, chart, zoom, uhpAngle: 0, picToDom: picToDomMatrix(m, d), tier: 0, ...place }); out.push({ len, piece: had, win: on.f.stats().hypZoomWin, blend: on.f.getFidelityMetrics().childBlend }); };
+  const show = (len) => { on.f.step(1 / 60, { tier: 0 }); on.f.render({ W: on.W, H: on.H, dpr: on.dpr, chart, zoom, uhpAngle: 0, picToDom: picToDomMatrix(m, d), tier: 0, ...(typeof place === 'function' ? place(out.length - 120) : place) }); out.push({ len, piece: had, win: on.f.stats().hypZoomWin, blend: on.f.getFidelityMetrics().childBlend }); };
   for (let i = 0; i < 120; i++) show(from);
   for (let i = 1; i <= n + rest; i++) {
     const len = from + ((to - from) * Math.min(i, n)) / n; if (i <= n) { setLen(m, Number(Object.keys(m.st.cuts)[0]), len); setRingRound(len); } lens.push(len);
@@ -344,6 +343,30 @@ test('and the ring\'s window keeps its ink as well: through a zoom in and out, a
     for (const [sig, from, to, zoom] of [['ff', 1.2, 1.35, 1], ['ff', 1.2, 1.05, 1], ['ff', 2.4, 2.8, 3], ['22f', 2.4, 2.1, 3], ['fx', 1.6, 1.9, 3], ['f*', 2.4, 2, 6]]) {
       const all = pulled(on, sig, from, to, 40, 40, { zoom, chart: 'ring' }), whole = all.filter(({ win, blend, piece }) => win && blend > 0.9 && Math.abs(win.round - piece) < 1e-9);
       assert.ok(all.some((x) => x.piece !== x.len) && whole.length === all.length, `${sig} from ${from} to ${to} at ${zoom}: whole in ${whole.length} of ${all.length}, ${all.filter((x) => !x.win).length} have none, and the least is ${Math.min(...all.map((x) => x.blend ?? 0)).toFixed(2)}`);
+    }
+  } finally { on.close(); }
+});
+
+// (by the piece's images, as the strip's window takes it over, all of ff's ink went along by a step of the slider where the window's middle stood half a round from the top and came out on the other side of that: the wall between the two is the new piece's. And in colors it goes by no image, for
+//  a wall changes them, but by the place: there every new piece left a comb of the last one's lines. Seen in Chrome, Tue 29 Dec 2026)
+test('with every new piece a pixel of the ring keeps what it showed in the window, all the way round, in colors too, and wherever the window\'s middle comes out', () => {
+  const on = desk(1376, 760), { uniform2f, uniform3f } = on.gl; let shown = null, was = null, fills = [];
+  // (what the display is told of the window: how far along it the ring's top stands, its round, and how long a repeat is in the piece for one of the ring; and what a filling of it is told)
+  on.gl.uniform3f = (at, ...v) => { if (at?.name === 'uHypChildRound') { if (fills.length && was) { fills.at(-1).now ??= v; } was = shown = v; } return uniform3f.call(on.gl, at, ...v); };
+  on.gl.uniform2f = (at, ...v) => { if (at?.name === 'uHeldTo' && v[0] > 0) fills.push({ held: v, was }); return uniform2f.call(on.gl, at, ...v); };
+  try {
+    // (beside the page's panel ff's ring stands so that the pane's middle shows the place half a round on from the top, and a hair more with every picture)
+    const beside = (i) => { const R = 3 * 0.47 * 760, a = (Math.PI / 8) * (0.985 + 0.0006 * i); return { cx: 688 - 0.62 * R * Math.sin(a), cy: 380 + 0.62 * R * Math.cos(a) }; };
+    for (const [sig, from, to, zoom, law, place] of [['ff', 2.4, 2.9, 3, null, beside], ['ff', 1.2, 1.05, 1, null], ['fx', 2.4, 2, 2.5, null], ['f*', 2.4, 2.9, 3, 'c2.0.1'], ['22f', 2.4, 2.1, 7, null]]) {
+      fills = []; was = null; const lens = pulled(on, sig, from, to, 50, 20, { zoom, law, chart: 'ring', ...(place ? { place } : null) }), what = `${sig}${law ? ` ${law}` : ''} from ${from} to ${to} at ${zoom}`, news = lens.filter((x, i) => i && x.piece !== lens[i - 1].piece).map((x) => x.piece);
+      // (the flow's picture and the ink's)
+      const dyes = fills.filter((x, i) => i % 2); assert.ok(news.length >= 4 && fills.length === 2 * news.length, `${what}: ${fills.length} fillings for ${news.length} new pieces`);
+      let last = from; for (const [i, { held: [by, on_], was: w, now }] of dyes.entries()) {
+        const next = news[i], round = w[1];
+        // (a pixel k repeats from the top stands so many times the piece's own repeat along it)
+        for (const k of [-3.9, -2.2, -0.4, 0, 0.7, 1.5, 3.8]) { const then = w[0] + k * last, read = by * (now[0] + k * next) + on_, off = then - read - round * Math.round((then - read) / round); assert.ok(Math.abs(off) < 1e-6, `${what}, to ${next}, ${k} repeats from the top: it stood at ${then.toFixed(4)} and is read at ${read.toFixed(4)}, ${off.toFixed(4)} off, for a round of ${round}`); }
+        last = next;
+      }
     }
   } finally { on.close(); }
 });
