@@ -47,7 +47,8 @@ test('the page has a weave drawn with one colour to a strand for the closed shap
 test('with the scissors on, the small Pattern beside the shape is drawn in its own colours, and the shape has a picture of its own, strand by strand', async () => {
   // (the green ways of ×× and its purple ones are one strand)
   const [seen] = await walk('k=xx&dec=1', [run('o.setTheme("light")'), rest(20), says]), whole = (p) => [blue, orange, purple, green].every((c) => p.includes(c)), strands = (p) => p.includes(purple) && !p.includes(green);
-  assert.ok(seen.length >= 3, `${seen.length} pictures`); assert.ok(whole(seen.at(-1)), `what stands in the pane at last has ${seen.at(-1)}`);
+  // (the shape's, and then the pane's: test/pattern-draws-page.test.js)
+  assert.ok(seen.length >= 2, `${seen.length} pictures`); assert.ok(whole(seen.at(-1)), `what stands in the pane at last has ${seen.at(-1)}`);
   assert.ok(seen.some(strands), 'and the shape is given one with a colour to each strand'); assert.ok(seen.every((p) => whole(p) || strands(p)), JSON.stringify(seen));
 });
 
@@ -56,6 +57,6 @@ test('with the scissors on, the names of the ends stand in the small Pattern and
   const NAMES = (o) => { const { disc } = o, draw = disc.draw, seen = (globalThis.woven = []); disc.draw = (a) => { seen.push((a.names ?? []).filter(Boolean).length); return draw(a); }; };
   for (const [address, print] of [['k=*2222&dec=1', 'pebbles'], ['k=2*22&dec=1', 'voronoi'], ['k=333&dec=1', 'weave']]) {
     const [seen] = await walk(address, [inPage(NAMES), run('o.setTheme("light")'), rest(20), says], print);
-    assert.ok(seen.length >= 3 && seen.at(-1) > 0, `${address}, ${print}: ${seen} names in the pictures, and the last is what stands in the pane`); assert.ok(seen.includes(0), `${address}, ${print}: the shape has one with none: ${seen}`);
+    assert.ok(seen.length >= 2 && seen.at(-1) > 0, `${address}, ${print}: ${seen} names in the pictures, and the last is what stands in the pane`); assert.ok(seen.includes(0), `${address}, ${print}: the shape has one with none: ${seen}`);
   }
 });

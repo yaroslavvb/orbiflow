@@ -442,6 +442,39 @@ test('the lines of a print are as wide on a flat shape with the scissors on as w
   }
 });
 
+// (the pane's was drawn first, and once more after the shape's: three pictures for each one that was seen, on a phone, where nobody sees the pane, as well. How often the whole page draws is asked in test/pattern-draws-page.test.js)
+test('with the scissors on the shape\'s own picture is painted and read before the pane\'s is drawn, and is the only one where nobody sees the pane; and while a hand slides that the shape keeps the one that it has', () => {
+  const had = { document: globalThis.document, getComputedStyle: globalThis.getComputedStyle }, said = [], heard = () => said.splice(0).join(', '), box = { left: 0, top: 0, width: 334, height: 328 };
+  globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => new Proxy({}, { get: (_t, k) => () => { if (k === 'drawImage') said.push('read'); }, set: () => true }) }) };
+  globalThis.getComputedStyle = () => ({ display: 'block', visibility: 'visible' });
+  try {
+    for (const [sig, kind, other] of [['2222', 'pebbles', 'weave'], ['xx', 'weave', 'rings'], ['∗∞∞', 'pebbles', 'rings'], ['5•', 'scrolls', 'drops']]) {
+      const m = makeModel(sig), page = { view: { m, chartKind: 'disc' }, print: { kind, cut: 'own', torusMode: 'paint' }, layout: { decomposing: true, mainTab: 'surface' }, pane: {} }, layer = { id: 'c2', width: 668, height: 656, classList: { contains: () => false }, getBoundingClientRect: () => box };
+      const stage = { setTorusUnfold() {}, setSkin() {}, setTorusTile: (t) => { if (t) said.push('worn'); }, setFine() {}, keepLast() {}, recolour() {}, card: () => 'desktop_high', side: () => 1082 }, disc = { cellScale: 0.8, whole: 0, cover: 0, scaleE: 60, setChart() {}, setZoom() {}, invalidateSize() {} };
+      let seen = true; const print = createTorusPrint({ stage, stage2: { getBoundingClientRect: () => box, querySelectorAll: () => [layer] }, disc, page, isDark: () => true, isPaneSeen: () => seen, drawApart: (plain) => { said.push(plain ? 'the shape\'s' : 'the pane\'s once more'); return true; } }), pane = () => said.push('the pane\'s');
+      giveFigure(m, createBodyFigure(m)); print.reset('paint', 1); said.length = 0;
+      assert.equal(print.paintsApart(), true, `${sig}, ${kind}`);
+      print.paint(true, pane); assert.equal(heard(), 'the shape\'s, read, the pane\'s, worn', `${sig}, ${kind}: twice, and the pane's stays`);
+      seen = false; assert.equal(print.paintsApart(), true); print.paint(true, pane); assert.equal(heard(), 'the shape\'s, read, worn', `${sig}, ${kind}: once where nobody sees the pane`);
+      // (a print that draws by itself has painted the stage before it asks: the Scrolls, page-copies.js)
+      print.paint(); assert.equal(heard(), 'the shape\'s, read, worn'); seen = true; print.paint(); assert.equal(heard(), 'the shape\'s, read, the pane\'s once more, worn', `${sig}, ${kind}: and what the pane shows is put back`);
+      // a strip and a rosette read the Pattern as it stands, and follow it. The repeat of a wallpaper lies elsewhere now
+      const slides = !/[∞•]/.test(sig), slide = (x) => { m.st.view = [1, 0, x, 0, 1, 0.2, 0, 0, 1]; };
+      slide(0.3); assert.equal(print.paintsApart(), !slides, sig); if (!slides) continue;
+      print.paint(); assert.equal(heard(), '', `${sig}: the shape waits, and the pane's is the only one`);
+      assert.equal(print.paintsApart(), true, 'until the hand rests'); print.paint(true, pane); assert.equal(heard(), 'the shape\'s, read, the pane\'s, worn');
+      // (another print does not wait for that)
+      page.print.kind = other; slide(0.6); assert.equal(print.paintsApart(), true, `${sig}: ${other} is on the shape at once`); print.paint(true, pane); assert.equal(heard(), 'the shape\'s, read, the pane\'s, worn');
+    }
+    // none of its own where the scissors are off, in a print that runs, on the hyperbolic plane, and where the print is a rule
+    for (const [sig, kind, on] of [['2222', 'pebbles', false], ['2222', 'jets', true], ['3333', 'pebbles', true], ['2222', 'quotient', true]]) {
+      const m = makeModel(sig), page = { view: { m, chartKind: 'disc' }, print: { kind, cut: 'own', torusMode: 'paint' }, layout: { decomposing: on, mainTab: 'surface' }, pane: {} };
+      const print = createTorusPrint({ stage: { setTorusUnfold() {}, setSkin() {}, setTorusTile() {}, setFine() {}, card: () => 'desktop_high', side: () => 1082 }, stage2: { getBoundingClientRect: () => box, querySelectorAll: () => [] }, disc: { cellScale: 0.8, whole: 0, cover: 0, scaleE: 60, setChart() {}, setZoom() {}, invalidateSize() {} }, page, isDark: () => true, drawApart: () => true });
+      if (on) giveFigure(m, createBodyFigure(m)); print.reset('paint', 1); assert.equal(print.paintsApart(), false, `${sig}, ${kind}, the scissors ${on ? 'on' : 'off'}`);
+    }
+  } finally { Object.assign(globalThis, had); }
+});
+
 test('the finer parts lie side by side in one texture on the card, which gives way to the next ones when all of those are there, and each is given back', () => {
   const made = new Set(), laid = [], gl = { TEXTURE0: 100, TEXTURE_2D: 1, RGBA8: 2, RGBA: 3, UNSIGNED_BYTE: 4, LINEAR: 5, LINEAR_MIPMAP_LINEAR: 6, CLAMP_TO_EDGE: 7, canvas: { addEventListener: (type, fn) => { lose = fn; } }, isContextLost: () => false, createTexture: () => { const t = {}; made.add(t); return t; }, deleteTexture: (t) => { assert.ok(made.delete(t)); }, activeTexture() {}, bindTexture: (_t, t) => { bound = t; }, texImage2D: (...a) => { bound.size = [a[3], a[4]]; }, texStorage2D: (_t, _n, _f, w, h) => { bound.size = [w, h]; }, texParameteri() {}, texParameterf: (_t, what, v) => { if (what === 21) bound.slant = v; }, getExtension: (name) => (name === 'EXT_texture_filter_anisotropic' ? { TEXTURE_MAX_ANISOTROPY_EXT: 21, MAX_TEXTURE_MAX_ANISOTROPY_EXT: 22 } : null), getParameter: (what) => (what === 22 ? 16 : 4096), pixelStorei() {}, texSubImage2D: (_t, _l, x, y) => laid.push([bound, x, y]), generateMipmap: () => { bound.whole = true; } };
   let bound = null, lose = null; const tiles = createFinerTiles(gl), part = { width: 300, height: 300 }, room = [1, 1], lie = (n) => packed(Array(n).fill({ room }), 300), put = (n) => { for (let k = 0; k < n; k++) tiles.put(k, part, lie(n)); };
