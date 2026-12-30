@@ -29,7 +29,7 @@ import { shareOf } from './euclid-prints.js';
 
 /** How far on the way from a full band to none (weave.js, FADE0 to CUT) the longer of the first two that cross stands at the most, and how much of a band it has there. */
 const AT = 0.36;
-export const HELD = 1 - smooth(AT);
+const HELD = 1 - smooth(AT);
 /** A line has all of what a short one has from the second length down, and none of it from the first up. */
 const SHORT = 2 * Math.asinh(1), SHORT_FULL = SHORT - 0.35;
 /** A walk through all the lines goes no farther than for a measure this long; what is longer is looked for only across the lines that it found (weave.js, surveyOn). */

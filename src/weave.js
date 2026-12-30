@@ -672,7 +672,7 @@ function timesAcross(X, a, c) {
 
 /**
  * The band of class k: half its width as a distance on the surface (W0 while the class is shorter than FADE0 * lmin,
- * narrowing smoothly to 0 at CUT * lmin), and t in [0, 1]: where its length stands between lmin and CUT * lmin, for
+ * narrowing smoothly to 0 at CUT * lmin, and no less than the weave needs of it: c.least), and t in [0, 1]: where its length stands between lmin and CUT * lmin, for
  * its colour. Both move with the numbers without a jump.
  */
 export function bandOf(W, k) {
@@ -767,7 +767,10 @@ function surveyOn(geo, kit, from, L, o, lmin) {
   // (or it may be short before the next walk: until then a line may lose a twentieth of its length, staleOf)
   const isShort = (a) => shortness(0.94 * long(a)) > 0;
   let got = from, tiles = -from.tiles, pool, fans, own, first, soon, short, M, wide;
-  /** What is known: the simple classes, the shortest first (pool), and which cross which (fans); how long the first is that crosses itself (own), the shortest that another crosses (short), and the longer of the two that cross first (first; soon, if the sliders make all a twentieth longer); how far the measure asks for more. */
+  /**
+   * What is known: the simple classes, the shortest first (pool), and which cross which (fans); how long the first is that crosses itself (own), the shortest that another crosses (short), and the longer of the two that cross first
+   * (first; soon, if the sliders make all a twentieth longer); and how far the measure asks for more (wide).
+   */
   const look = () => {
     pool = eachOnce(got.classes.filter((c) => c.simple));
     own = got.classes.reduce((m, c) => (c.simple ? m : Math.min(m, c.len)), Infinity);
