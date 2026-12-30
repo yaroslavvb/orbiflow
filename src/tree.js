@@ -1,7 +1,7 @@
 // tree.js — hyperbolic orbifolds as trees of pairs of pants: a surface's state and its shape, its cuts and their
 // lengths, its pieces. (Its tiles: tile-walk.js finds them, tile-locate.js the one that holds a point, tiler.js keeps them.)
 
-import { I3, mul, mulAll, apply, inv, tx, rot, ROT_PI, FLIP_X, FLIP_Y, toDisc, mdot, mcross, unitPt, toOrigin, dist, ORIGIN, reflect, det, horo, footOn, footOf, frameAt, tidy, tidyHigh } from './hyp.js';
+import { I3, mul, mulAll, apply, inv, tx, rot, ROT_PI, FLIP_X, FLIP_Y, toDisc, mdot, mcross, unitPt, toOrigin, dist, ORIGIN, reflect, det, flipOf, horo, horoFoot, horoFrame, posOf, footOn, footOf, frameAt, tidy, tidyHigh } from './hyp.js';
 import { hexagon, exists } from './pants.js';
 import { defineFlag } from './flags.js';
 import { combine3, wrapTurn } from './gl-math.js';
@@ -688,12 +688,43 @@ export function funnelAt(geo, x = ORIGIN, from = null) {
 }
 
 /** Is the tile q no mirror image? (Its motion keeps the plane's hand exactly when it is a front hexagon.) */
-const plain = (q) => (det(q.M) > 0) === (q.par === 0);
+const plain = (q) => (flipOf(q.M) > 0) === (q.par === 0);
 /** Is the point x on the border of the tile t that holds it: within `near` of one of its sides? (Then another tile holds it too.) */
 const atBorder = (geo, t, x, near = 1e-7) => { const loc = apply(inv(t.M), x); return geo.hex[t.y].sides.some((s) => s.chord === undefined && mdot(loc, s.n) > -near); };
 
 /** The frame of a tile near the picture's middle made a motion again. Of a long tile what is put right at the origin of its own frame, which lies far off it, is wrong here: so what stands in the middle stays there. */
 export const neatTile = (geo, M) => (geo.long ? inv(tidy(inv(M))) : tidyHigh(M));
+const cuspFrames = new WeakMap();
+/** The cusp at the end `i` of the tile H, in a frame that heads along the cusp's horocycle of length 1 and has the cusp to its right (`Ki`: into it): how far along it the tile's own middle line runs there, and how far it is once round. */
+function cuspFrame(H, i) {
+  const { X } = H.end[i];
+  let c = cuspFrames.get(X);
+  if (!c) {
+    const K = horoFrame(horoFoot(H.centre, X), X), Ki = inv(K);
+    // (the two of its sides that run into the cusp are mirrors, and once round is over both of them)
+    const [a, b] = [0, 1, 2].filter((k) => k !== i).map((k) => { const q = apply(Ki, apply(H.refl[k], posOf(K))); return q[0] / (q[1] + q[2]) / 2; });
+    cuspFrames.set(X, (c = { Ki, mid: (a + b) / 2, round: 2 * Math.abs(a - b) }));
+  }
+  return c;
+}
+/**
+ * Deep in a cusp of the tile that the page stands on: stand on the copy of it under `at` by reckoning. Where the cusp lies in the picture, how deep the middle is and how far along the horocycle say the view, and whole rounds of the
+ * cusp are taken from the last of them. → false: the middle is not so deep.
+ * A walk goes from copy to copy there, thousands of them for a finger's step, and multiplies the view by where it came to. That took the digits by which the picture knows which way the cusp lies: from eight deep on it was turned at each
+ * step, by up to half a radian, and nine swipes into the cusp of 9∞9 in the half-plane led to an empty pane that no swipe led out of (Wed 30 Dec 2026).
+ */
+function standInCusp(st, geo, at) {
+  const H = geo.hex[st.root], V = st.view;
+  let end = -1, N = null;
+  for (let i = 0; i < 3; i++) if (H.end[i].kind === 'cusp') { const X = apply(V, H.end[i].X); if (!N || X[2] < N[2]) { end = i; N = X; } }
+  if (!N || !(N[2] > 0 && N[2] < Math.exp(-5))) return false;
+  const { Ki, mid, round } = cuspFrame(H, end), back = inv(V), along = (p) => apply(Ki, apply(back, p))[0] / -mdot(p, N);
+  const rounds = Math.round((along(at) - mid) / round), C = (1 / N[2] + N[2]) / 2, S = (1 / N[2] - N[2]) / 2;
+  const upright = mul([1, 0, 0, 0, C, S, 0, S, C], mul(horo(rounds * round - along(ORIGIN)), Ki));
+  st.view = mul(rot(Math.atan2(N[1], N[0]) + Math.PI / 2), flipOf(V) < 0 ? mul(FLIP_X, upright) : upright);
+  geo._originRel = null;
+  return true;
+}
 /** Stand the tree on the tile that holds the picture's centre, or the place `at` of it, so that numbers stay small. The pattern does not change. */
 export function reroot(st, geo = null, at = ORIGIN) {
   if (st.elementary) {
@@ -722,6 +753,7 @@ export function reroot(st, geo = null, at = ORIGIN) {
   // step there). A drag there lost frames (script 12 to 19 ms a frame where 3333 has 5).
   const out = {};
   const highAlt = !!(st.view && Math.abs(st.view[8]) > 512);
+  if (highAlt && standInCusp(st, geo, at)) return st;
   const maxSteps = highAlt ? 16000 : 4000;
   const h = highAlt ? geo._originRel : null;
   const hintFrom = (h && h.root === st.root && geo.M && geo.M[h.root])
@@ -908,7 +940,7 @@ export function moveView(st, V) {
 // large, cancelling translations to recover it from an old address. The
 // second column is the waist normal. Its foot and tangent give the frame at
 // the nearest point, and row 3 gives the signed distance along the waist.
-export function tubeView(st, V, flip = det(V) < 0) {
+export function tubeView(st, V, flip = flipOf(V) < 0) {
   const L = st.cuts[1].len, h = Math.hypot(1, V[7]);
   const t = Math.asinh(V[6] / h), turns = Math.round(t / L);
   if (!turns) return tidyHigh(V);

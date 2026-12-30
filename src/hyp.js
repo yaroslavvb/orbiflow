@@ -66,9 +66,10 @@ export function invInto(out, M) {
 export const det = (M) => M[0] * (M[4] * M[8] - M[5] * M[7]) - M[1] * (M[3] * M[8] - M[5] * M[6]) + M[2] * (M[3] * M[7] - M[4] * M[6]);
 /**
  * -1 for a motion that turns the plane over, 1 for any other. (Of one that leads twelve units off and more the determinant has no digit left, and not even its sign: a mirror 13.9 away was a turn about a cusp. What lies to the left across
- * the way that it comes from has to be to the left across the way that it goes: that is told by the same numbers to their last digits)
+ * the way that it comes from has to be to the left across the way that it goes: that is told by the same numbers to their last digits. So are all that lead a unit on, whatever the matrix is a multiple of: slider-hold.js has one of a
+ * thousand million)
  */
-export const flipOf = (M) => ((M[8] > 50 ? (M[0] * M[7] - M[1] * M[6]) * M[5] + (M[4] * M[6] - M[3] * M[7]) * M[2] : det(M)) < 0 ? -1 : 1);
+export const flipOf = (M) => ((M[6] * M[6] + M[7] * M[7] > 0.5 * M[8] * M[8] ? (M[0] * M[7] - M[1] * M[6]) * M[5] + (M[4] * M[6] - M[3] * M[7]) * M[2] : det(M)) < 0 ? -1 : 1);
 
 export const rot = (a) => { const c = Math.cos(a), s = Math.sin(a); return [c, -s, 0, s, c, 0, 0, 0, 1]; };
 export const ROT_PI = [-1, 0, 0, 0, -1, 0, 0, 0, 1];
@@ -330,17 +331,20 @@ export function tidy(M) {
   const c = mdot(t, p);
   t = unitLn([t[0] + c * p[0], t[1] + c * p[1], t[2] + c * p[2]]);
   let n = mcross(p, t);
-  if (det(M) < 0) n = neg(n);
+  if (flipOf(M) < 0) n = neg(n);
   return [t[0], n[0], p[0], t[1], n[1], p[1], t[2], n[2], p[2]];
 }
-/** Re-orthonormalize SO(2,1) from row 2 (ORIGIN image) without cosh^2 cancellation at high cusp altitudes. */
+/**
+ * Re-orthonormalize SO(2,1) from row 2 (ORIGIN image) without cosh^2 cancellation at high cusp altitudes. (Its hand by flipOf, for a view stands up to 13 units off in a cusp of the half-plane. By the determinant one that had gone
+ * eleven units in was turned over now and then, and a finger that came back out of the cusp of ∞∞∞ had the pattern's mirror image under it, until Wed 30 Dec 2026)
+ */
 export function tidyHigh(M) {
   if (Math.abs(M[8]) <= 512) return tidy(M);
   const Mi = inv(M);
   const p = unitPt([Mi[2], Mi[5], Mi[8]]);
   const t = apply(toOrigin(p), [Mi[0], Mi[3], Mi[6]]);
   const R = rot(Math.atan2(t[1], t[0]));
-  if (det(Mi) < 0) { R[1] = -R[1]; R[4] = -R[4]; }
+  if (flipOf(Mi) < 0) { R[1] = -R[1]; R[4] = -R[4]; }
   return inv(mul(fromOrigin(p), R));
 }
 /** Zero-allocation tidy(M) written into out (alias-safe), the same bits as tidy(M): its sums are taken in tidy's
@@ -356,7 +360,7 @@ export function tidyInto(out, M) {
   const tk = 1 / Math.sqrt(tq > 1e-300 ? tq : 1e-300);
   t0 *= tk; t1 *= tk; t2 *= tk;
   let n0 = p1 * t2 - p2 * t1, n1 = p2 * t0 - p0 * t2, n2 = -(p0 * t1 - p1 * t0);
-  const d = m0 * (m4 * m8 - m5 * m7) - m1 * (m3 * m8 - m5 * m6) + m2 * (m3 * m7 - m4 * m6);
+  const d = m6 * m6 + m7 * m7 > 0.5 * m8 * m8 ? (m0 * m7 - m1 * m6) * m5 + (m4 * m6 - m3 * m7) * m2 : m0 * (m4 * m8 - m5 * m7) - m1 * (m3 * m8 - m5 * m6) + m2 * (m3 * m7 - m4 * m6);   // (flipOf)
   if (d < 0) { n0 = -n0; n1 = -n1; n2 = -n2; }
   out[0] = t0; out[1] = n0; out[2] = p0;
   out[3] = t1; out[4] = n1; out[5] = p1;
