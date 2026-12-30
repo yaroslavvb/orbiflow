@@ -2,12 +2,11 @@
 //
 //   hitAt(p, unit)       the end that a tap at p chooses (a feature or a cut), or null; `unit`: a pixel's size there
 //   playable(p, unit)    the centre of a turn, or the cusp, that Play takes up from a press at p, or null
-//   placeAt(p, unit)     the named place of the surface that stands at p, as near as a press that plays has to be, or null
+//   placeAt(p, unit)     the named place of the surface that stands at p, as near as a press that plays has to be, or null: what Play would go round there, and else what stands there
 //   mirrorAt(p, unit)    the mirror whose line runs there, as the reflection in it, or null
 //   orderAt(f)           the order of the feature numbered f, or of the corner past them; 0 where it has none
 //   turnStops(x, y)      the turns about the picture's middle that have the pattern stand upright there, for the hand that turns it; and turnSign(of, a, x, y), where in the picture that is which stands upright then
 
-import { encode } from './model.js';
 import { playableNearH, pick } from './pattern.js';
 import { dist, unitPt, horoDist, ORIGIN } from './hyp.js';
 import { markMost, marked } from './marks.js';
@@ -28,9 +27,18 @@ const AS_IT_IS = { inPattern: (p) => p, fromPattern: (p) => p };
 export function createPagePick({ page, ask, parts, dom: { still } }) {
   const { activeSphereChart, marksOn } = ask;
 
+  /**
+   * What stands at the place p of a hyperbolic picture, or so near it, by the copies of the surface round p (pattern.js, playableNearH); null where the scene has to say: on a flat surface and a round one, and where those copies are too many.
+   * Whoever asks after a cusp asks this. A cusp holds all that lies within its horocycle, and the scene of the half-plane and of the band has no cusp whose own point is past the picture's sides, however wide it comes in: a right click
+   * found nothing at a quarter of the places at which a click plays there, and a click none either where the whole scene was at hand (QUEUE.md, item 58; until Tue 29 Dec 2026).
+   */
+  const standsRound = (p, reach) => { const m = page.view.m; return m.kind === 'H' && !m.st.elementary ? playableNearH(m, p, reach) : null; };
+  /** The scene sc with the cusps, and the corners at infinity, that stand there. */
+  const withCusps = (sc, p, reach) => { const own = sc && standsRound(p, reach); return own ? { ...sc, ideal: own.ideal, tips: own.tips } : sc; };
+
   /** How near a point a tap has to be to choose it, px: on its mark it is, whose tip lies 18 px from it in a large picture (marks.js, markMost). */
   const nearPx = () => { const box = parts.disc?.rect?.(); return Math.max(15, 1.3 * markMost(box?.width, box?.height)); };
-  const hitAt = (p, unit) => { parts.scene.ensureScene(); const scNow = activeSphereChart(); const h = page.pane.sc ? pick(page.view.m, { ...page.pane.sc, lines: page.pane.sc.lines.filter((l) => l.mirror) }, p, Math.min(1.3, Math.max(0.42, nearPx() * unit)), Math.max(0.1, 7 * unit), page.view.m.kind === 'S' && scNow !== 'globe' && scNow !== 'projdisc') : null; return h && h.f !== undefined ? (h.f < page.view.feats.length ? page.view.feats[h.f].end : (page.view.feats.find((x) => x.kind === 'crown' && x.corners.includes(h.f - page.view.feats.length)) || {}).end || null) : h; };
+  const hitAt = (p, unit) => { parts.scene.ensureScene(); const scNow = activeSphereChart(), reach = Math.min(1.3, Math.max(0.42, nearPx() * unit)); const h = page.pane.sc ? pick(page.view.m, { ...withCusps(page.pane.sc, p, reach), lines: page.pane.sc.lines.filter((l) => l.mirror) }, p, reach, Math.max(0.1, 7 * unit), page.view.m.kind === 'S' && scNow !== 'globe' && scNow !== 'projdisc') : null; return h && h.f !== undefined ? (h.f < page.view.feats.length ? page.view.feats[h.f].end : (page.view.feats.find((x) => x.kind === 'crown' && x.corners.includes(h.f - page.view.feats.length)) || {}).end || null) : h; };
 
   /** How near a mark a press has to be, in the plane's own measure. */
   const reachOf = (unit) => Math.min(PLAY.REACH_MAX, Math.max(PLAY.REACH_MIN, PLAY.REACH_PX * unit));
@@ -39,8 +47,10 @@ export function createPagePick({ page, ask, parts, dom: { still } }) {
   function placeAt(p, unit) {
     const m = page.view.m;
     if (!p || !m || m.kind === 'B') return null;
+    const all = specialPointsOf(m), plays = playable(p, unit), by = featuresBy(m, page.view.feats, page.view.featAt), own = plays && all.find((pt) => (pt.f ?? cornerNo(by, pt.k)) === plays.f);
+    if (own) return own;
     const reach = reachOf(unit), line = lineReachOf(unit);
-    return placeUnder(m, specialPointsOf(m), parts.scene.sceneRound(p, Math.max(reach, line)), p, reach, line);
+    return placeUnder(m, all, withCusps(parts.scene.sceneRound(p, Math.max(reach, line)), p, reach), p, reach, line);
   }
   /** (within 10 px, for mirrors stand close; and where the marks are shown, for their lines are) */
   function mirrorAt(p, unit) {
@@ -57,20 +67,12 @@ export function createPagePick({ page, ask, parts, dom: { still } }) {
     if (still || !p || !page.view.m || page.layout.decomposing || page.view.m.kind === 'B' || !marksOn()) return null;
     const hyp = page.view.m.kind === 'H', sph = page.view.m.kind === 'S', reach = reachOf(unit);
     let conesList = null, idealList = null;
-    const sceneFresh = !page.pane.scStale && !page.pane.scOnlyLines && page.pane.sc && page.pane.scMoves === page.view.moves && page.pane.scKey === encode(page.view.m);
-    if (hyp && !page.view.m.st.elementary && !sceneFresh) {
-      const loc = playableNearH(page.view.m, p, reach);
-      if (loc) {
-        conesList = loc.cones;
-        if (loc.corners.length) {
-          const by = featuresBy(page.view.m, page.view.feats, page.view.featAt);
-          conesList = loc.cones.slice();
-          for (const c of loc.corners) conesList.push({ f: cornerNo(by, c.k), p: c.p, port: true, corner: true });
-        }
-        idealList = loc.ideal;
-      }
-    }
-    if (!conesList) { parts.scene.ensureScene(); if (!page.pane.sc || page.pane.sc.kind === 'B') return null; conesList = page.pane.sc.cones; idealList = page.pane.sc.ideal || []; }
+    const own = standsRound(p, reach);
+    if (own) {
+      const by = featuresBy(page.view.m, page.view.feats, page.view.featAt);
+      conesList = own.cones.concat(own.corners.map((c) => ({ f: cornerNo(by, c.k), p: c.p, port: true, corner: true })));
+      idealList = own.ideal;
+    } else { parts.scene.ensureScene(); if (!page.pane.sc || page.pane.sc.kind === 'B') return null; conesList = page.pane.sc.cones; idealList = page.pane.sc.ideal || []; }
     let best = null;
     for (const c of conesList) {
       if (c.port && !c.corner) continue;
@@ -81,7 +83,7 @@ export function createPagePick({ page, ask, parts, dom: { still } }) {
       if (!(d < reach) || (best && d >= best.d)) continue;
       const far = hyp ? Math.sinh(dist(ORIGIN, c.p)) : sph ? 0 : Math.hypot(c.p[0], c.p[1]), total = (2 * Math.PI) / n;
       if (total * far > PLAY.SWING_MAX) continue;
-      best = { d, kind: 'turn', p: hyp ? unitPt(c.p) : sph ? [c.p[0], c.p[1], c.p[2]] : [c.p[0], c.p[1]], total, swing: total * far };
+      best = { d, f: c.f, kind: 'turn', p: hyp ? unitPt(c.p) : sph ? [c.p[0], c.p[1], c.p[2]] : [c.p[0], c.p[1]], total, swing: total * far };
     }
     if (!hyp) return best;
     const coneHold = Math.min(0.25, 0.45 * reach);
@@ -93,7 +95,7 @@ export function createPagePick({ page, ask, parts, dom: { still } }) {
       if (!(d < reach) || c.X[2] > PLAY.SWING_MAX) continue;
       if (best && !(d < best.d)) continue;
       if (bestRound && (d > bestRound.d || (d === bestRound.d && deep >= bestRound.deep))) continue;
-      bestRound = { d, deep, kind: 'round', X: c.X.slice(), total: 1, swing: c.X[2] };
+      bestRound = { d, f: c.f, deep, kind: 'round', X: c.X.slice(), total: 1, swing: c.X[2] };
     }
     return bestRound || best;
   }
