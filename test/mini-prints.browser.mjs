@@ -75,10 +75,11 @@ await probe(async (open) => {
     const { matrix, center, radius } = await page.evaluate(show, { sig, print, chart: id, camera: { pose } });
     const { chart } = load(`#k=${sig}${id ? '&chart=' + id : ''}`);
     const rule = ruleOf(scene);
-    // One fold ends after a hundred steps, and up there a pixel can be thousands away.
+    // One fold ends after a hundred steps, and up there a pixel can be thousands away. The cell reaches up its
+    // cusps, where a frame has large numbers and is home when it stays to a part of them.
     function home(frame) {
       const next = homeOf(scene, frame);
-      return near(next, frame) ? next : home(next);
+      return near(next, frame, 1e-5 * Math.max(1, frame[8])) ? next : home(next);
     }
     const seen = ([x, y]) => [(x - center[0]) / radius, (center[1] - y) / radius];
     function colorAt([x, y]) {
