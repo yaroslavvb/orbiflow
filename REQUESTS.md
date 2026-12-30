@@ -36924,3 +36924,31 @@ Under the Twist of `2222`, in the Pebbles, his Pixel 10 showed 19 to 25 pictures
 **Not tried.** His devices, and Safari itself: the Mac's WebKit shows five views as before.
 
 **Waiting for his look** · the Pixel 10: [`2222`, Pebbles, scissors on](https://yaroslavvb.github.io/orbiflow/#k=2222&e=01.32_2_0_1&print=pebbles&tab=surface), the Twist pulled.
+
+## Wed 30 Dec 2026, about 12:45, typed · p-a8c8a96e-1230-1245 · A star on a model that is made of copies of the surface · Hub #663
+
+> Jacob's Ladder is under OO, though, is this really correct? It seems like it has a higher genus than 2.
+
+> Maybe, if it's copies of the surface or other modification, can you add a big star both in the icon and the main visualization? Hovering over the star/asterisk tells the exception.
+
+**What it was.** The list is right: the ladder has handles without end, and the shift by one hole makes `oo` of it. But nothing in the picture said that it is not `oo` itself. The page of the models had the symbol in grey, and the words only in the story.
+
+**Class.** Every drawing that is made of copies of the surface it stands under: 237 lines on 127 surfaces, 121 of the 207 drawings, the cube on `432` and the Eightfold Way on `237` among them.
+
+**Built.** One sentence for each, by the numbers that the lists have already (`exceptionOf`, [`src/surface-views.js`](src/surface-views.js)): "Not oo itself, but a surface without end, made of endless copies of oo. A piece of it is drawn." "Not 237 itself, but a closed surface of genus 3, made of 168 copies of 237."
+
+- *On the Surface* a large star stands beside the key of the models while such a drawing is in front. The pointer on it reads the sentence, and so does a tap, until the next press. It goes where the key goes: under Unfold and on the whole screen.
+- *On the icons*: the key, the tiles of its board, and the models of the ⓘ card. There the sentence is in the note of the whole tile.
+- *On "Surfaces in Orbiflow"* a model has it where it is shown for what it is made of. In a search it goes by the symbol that is sought: Lawson's surface has none for `oo` and one for `642`. A press opens the story.
+
+It is a star and no asterisk, for ∗ is a mirror in the symbols beside it.
+
+By principle: 0 and 1, all 237 lines; 6, the star answers a tap, 44 px wide; 7, nothing else moves; 8, no painter is touched, and the words are made only as another drawing comes in front; 9, one sentence, at his ask.
+
+**Checked.** Two new unit tests, over all lines and all tiles. A new browser section: 43 of the 127 surfaces by the mouse at the laptop's size, four by a finger at the iPad's and the phone's. The unit suite in parts, on the mini and two lab machines: four tests fail there, and the same four on clean main (three want the git folder). One more, the collector's time for 3,000 episodes, failed on the mini under load, and nothing of it is touched. The wall as a visitor goes through it, at every screen and in both themes.
+
+**His to say.** Whether an end that is cut off, as on the catenoid for `ff`, is such a "modification" too (`DESIGN_PRINCIPLES.md`).
+
+**Not tried**: his devices, and Safari itself.
+
+**Waiting for his look** · the laptop in Chrome: [Jacob's ladder on `oo`](https://yaroslavvb.github.io/orbiflow/#k=oo&tab=surface&sv=jacobs_ladder), the pointer on the star · [the board of `237`](https://yaroslavvb.github.io/orbiflow/#k=237&tab=surface&sv=eightfold_way) · [the wall](https://yaroslavvb.github.io/orbiflow/surfaces/#infinity).

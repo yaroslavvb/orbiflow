@@ -2,7 +2,7 @@
 // words are cards.js's, and each is escaped where it is set in.
 
 import { CARDS, PEOPLE, FIELDS, cardFor, isGeneral, hueOf, signOf, sigOfCard, factsOf, readingOf, lifeOf, whenOf, initialsOf, chipName, peopleOf, modelsOf, standingOf, everyone, fieldLinks, HUE, KIND } from './cards.js';
-import { brokenName } from './surface-views.js';
+import { brokenName, exceptionOf } from './surface-views.js';
 import { signSvg, fieldSvg } from './emblem.js';
 import { SHOWCASE } from './famous.js';
 import { fillOf } from './famous-signs.js';
@@ -126,7 +126,7 @@ function peopleOn(id, open) {
 function modelsOn(id, sig, open, { front = '', canPut = true, sigText = '' } = {}) {
   const all = modelsOf(sig), group = `${id}:models:`;
   if (!all.length) return '';
-  const key = (m) => `<li><button class="ab-modkey" type="button" aria-expanded="${open.has(group + m.id)}" data-toggle="${esc(group + m.id)}" data-one="${esc(group)}"><span class="ab-modpic" data-drawing="${esc(m.id)}"${m.cords ? ' data-cords' : ''} aria-hidden="true"></span><b>${esc(brokenName(m.name))}</b></button></li>`;
+  const key = (m) => `<li><button class="ab-modkey" type="button" aria-expanded="${open.has(group + m.id)}" data-toggle="${esc(group + m.id)}" data-one="${esc(group)}"${m.base ? ` title="${esc(exceptionOf(m.base, sig))}"` : ''}><span class="ab-modpic${m.base ? ' sv-starred' : ''}" data-drawing="${esc(m.id)}"${m.cords ? ' data-cords' : ''} aria-hidden="true"></span><b>${esc(brokenName(m.name))}</b></button></li>`;
   const told = (m) => {
     const when = whenOf(m), read = m.sources.map((s) => `<a class="ab-quiet" href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.t)}${OUT}</a>`).join('');
     const put = canPut && m.id !== front ? `<button class="ab-show ab-show-s" type="button" data-model="${esc(m.id)}">Show it in 3D</button>` : '';

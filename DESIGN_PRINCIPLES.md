@@ -833,6 +833,9 @@ One more came with the notes, and is kept here because it is a rule of the pictu
 The notes disagree here, or a rule above goes past his words. Do not settle these by guessing; ask, or keep what
 stands and say so.
 
+- **Which models have a star** (Wed 30 Dec 2026, Hub #663). He asked for one where a model is "copies of the surface or other modification". Copies have it. Two other ways in which a picture is not the whole
+  truth have none: an end that runs on for ever and is cut off at a pale rim, as on the catenoid for `ff` (the page's own figures are cut off so too), and a surface that passes through itself, as Boy's
+  does (its red line says so). A star on both would put one on 118 of the 207 models of the wall, where 59 have one now. Shall either have it?
 - **Four of the evening of Tue 29 Dec 2026: answered.** Asked again the next morning, typed, Wed 30 Dec 2026, about 07:40: *"yes to all"* (Hub #658; `REQUESTS.md`, the entry of that day). (a) In the Weave `fff`, `ff∞` and `∗|∗|∗` keep the lines that cross themselves, on `fff` three figures of eight. (b) The card of
   Time + Color stays as small as it is, and with the period in three or finer a press may take the key from under the finger. (c) "Full" of Orbiflow Mini opens a surface without the scissors. (d) Mini opens a flat plane as large as the full app does (`largerIn`, `mini/full.js`; `test/mini-same-size.test.js`).
 - **The maps of a ball open as large in both apps: answered.** Asked beside the fourth of those, for the stereographic map opens 1.5 times and Peirce's squares 1.2 times as large in Orbiflow Mini; typed, Wed 30 Dec 2026, about 08:55: *"yes they should match, but maybe match full to the mini instead. Mini is meant to be a cleaner slate"*. So where the two differ

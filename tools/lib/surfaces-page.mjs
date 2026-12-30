@@ -159,6 +159,8 @@ function live(finder) {
     band.hidden = false; tile.after(band); scrollBy(0, topOf(tile) - stood); settle(); own = -1; hold(); band.focus({ preventScroll: true });
     show('story', id);                                                                     // (last: the browser keeps the place for Back with the address)
   };
+  // (what a star tells hangs to the left of it, and to the right in the first column, where the window ends)
+  for (const star of all('.star')) { star.onclick = () => { const tile = star.closest('.model'); if (open !== tile) tell(tile.id); }; star.onpointerenter = () => star.classList.toggle('first', star.getBoundingClientRect().right < 212); }
   for (const tile of tiles) tile.querySelector('.tell').onclick = () => (open === tile ? shut() : tell(tile.id));
   $('.shut').onclick = () => shut(true);
 
@@ -187,6 +189,7 @@ function live(finder) {
     for (const tile of tiles) {
       const sign = found?.models.get(tile.id), row = tile.querySelector('p'), links = [...row.querySelectorAll('a')], { name, is, covers } = told.get(tile.id);
       const signs = [...is, ...covers], sought = signs.find((s) => s.sign === sign), why = sought ? count(sought.copies) : found?.who?.get(tile.id);
+      const star = tile.querySelector('.star'), says = (sought ?? signs[0]).tells ?? ''; star.hidden = !says; star.dataset.tells = says; star.setAttribute('aria-label', says);
       tile.hidden = finding && sign === undefined; tile.querySelector('.go').href = (sought ?? signs[0]).href;
       if (why) row.dataset.why = why; else delete row.dataset.why;
       for (const a of links) a.hidden = Boolean(sign) && a.textContent !== sign;
@@ -233,9 +236,9 @@ function live(finder) {
 }
 
 const CSS = `
-:root { --ground:#131317; --lift:#1e1e25; --ink:#ececf0; --soft:#b4b4bd; --faint:#8f8f9a; --teal:#5fc3b7; color-scheme:dark;
+:root { --star:#ffd640; --ground:#131317; --lift:#1e1e25; --ink:#ececf0; --soft:#b4b4bd; --faint:#8f8f9a; --teal:#5fc3b7; color-scheme:dark;
   --sans:"Helvetica Neue",Helvetica,Arial,system-ui,sans-serif; --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif }
-:root[data-theme=light] { --ground:#fff; --lift:#f1f4f4; --ink:#1a1a1f; --soft:#4d4d55; --faint:#6a6a74; --teal:#0f766e; color-scheme:light }
+:root[data-theme=light] { --star:#d98200; --ground:#fff; --lift:#f1f4f4; --ink:#1a1a1f; --soft:#4d4d55; --faint:#6a6a74; --teal:#0f766e; color-scheme:light }
 * { box-sizing:border-box } [hidden], html:not(.js) .js-only { display:none !important }
 html { background:var(--ground); -webkit-text-size-adjust:100%; scroll-padding-top:calc(var(--ss-top,0px) + 66px) } html.js:has(.bar :focus) { scroll-padding-top:0 }
 body { margin:0; color:var(--ink); font:15px/1.5 var(--sans) }
@@ -271,6 +274,11 @@ h1 a { display:inline-block; margin:-7px 0; padding:7px 0; color:var(--teal) } .
 .model { grid-row:span 3; display:grid; grid-template:subgrid/100%; min-width:0; text-align:center }
 .go { grid-row:span 2; display:grid; grid-template-rows:subgrid; padding:0 4px; font-size:13.5px; line-height:17px; text-wrap:balance }
 .go img { display:block; width:100%; height:auto; padding:0 2px; transition:transform .12s } .go span { align-self:end } .go i { white-space:nowrap }
+/* made of copies of the surface under it: the star tells it under the pointer, and a press opens the story */
+.model { position:relative } .star { position:absolute; right:2px; top:0; z-index:1; width:44px; height:44px } .star[hidden] { display:none !important }
+.star::before { content:""; position:absolute; inset:7px; background:var(--star); clip-path:polygon(50% 0%, 61.8% 33.8%, 97.6% 34.5%, 69% 56.2%, 79.4% 90.5%, 50% 70%, 20.6% 90.5%, 31% 56.2%, 2.4% 34.5%, 38.2% 33.8%) }
+.star::after { content:attr(data-tells); position:absolute; right:0; top:44px; z-index:3; display:none; width:200px; padding:8px 11px; border-radius:10px; background:var(--lift); color:var(--ink); box-shadow:0 8px 28px rgba(0,0,0,.4); font-size:13.5px; line-height:1.35; text-align:left; pointer-events:none }
+.star.first::after { right:auto; left:0 }
 .model p { position:relative; display:flex; justify-content:center; justify-content:safe center }
 .model p a { flex:none; display:flex; justify-content:center; min-width:30px; height:44px; padding:3px 3px 0; font-size:13.5px; line-height:17px }
 /* the symbol of the surface that it is, and of one that it is made of */
@@ -301,7 +309,7 @@ body:has(.panel:popover-open) .wall :is(a,button):not(.ask) { pointer-events:non
 @media (hover:hover) {
   .bar a:hover, .bar button:hover, .model p :hover, .shut:hover, .read a:hover { color:var(--ink) }
   .go:hover span, .model p :hover, .has a:hover b, .read a:hover, .see:hover span { text-decoration:underline; text-underline-offset:3px }
-  .go:hover img { transform:scale(1.05) }
+  .go:hover img { transform:scale(1.05) } .star:hover::after { display:block } .model:has(.star:hover) { z-index:4 }
 }
 a:active, button:active { opacity:.6 } .go:active { opacity:1 } .go:active img { transform:scale(.96) }
 @media (prefers-reduced-motion:reduce) { .go img { transition:none; transform:none !important } }
@@ -335,6 +343,7 @@ function tile({ id, name, is, covers }) {
   const list = is.length ? is : covers, signs = list.slice(0, list[0].sign.length + (list[1]?.sign.length ?? 0) > 12 ? 1 : 2), kind = ({ sign }) => (is.length ? (sign.length > 9 ? ' class="long"' : '') : ' class="of"');
   return `<div class="model" id="${esc(id)}">
 <a class="go" href="${esc(signs[0].href)}"><img src="img/dark/${esc(id)}.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>${label(name)}</span></a>
+<button class="star js-only" type="button" data-tells="${esc(signs[0].tells ?? '')}" aria-label="${esc(signs[0].tells ?? '')}"${signs[0].tells ? '' : ' hidden'}></button>
 <p>${signs.map((s) => `<a${kind(s)} href="${esc(s.href)}" aria-label="${esc(`${s.sign}: ${name}`)}">${esc(s.sign)}</a>`).join('')}<button class="tell js-only" type="button" aria-expanded="false" aria-label="The story of ${esc(name)}"></button></p></div>`;
 }
 
@@ -370,7 +379,7 @@ export function html({ parts, drawings }) {
 <main class="wall">
 <div class="card"><h1>Surfaces <a href="${APP}"><em>in Orbiflow</em></a></h1><small>${drawings.length}</small>
 <div class="intro"><p>Press a picture to open it in 3D<span class="js-only">, the arrow to read its story</span>. <button class="ask" type="button" popovertarget="symbols">What the symbols mean</button></p>
-<div class="panel" id="symbols" popover><p>A <span class="own">teal</span> symbol says which surface a model is, a grey one what it is made of: a cube is 24 copies of <span class="of">432</span>.</p>
+<div class="panel" id="symbols" popover><p>A <span class="own">teal</span> symbol says which surface a model is, a grey one, with a star, what it is made of: a cube is 24 copies of <span class="of">432</span>.</p>
 <p class="legend">${LEGEND.map(([sign, word]) => `<span><b>${sign}</b> ${word}</span>`).join(' ')} <span><b class="red"></b> a rim, or a self-intersection</span> <span><b class="red cut"></b> an end, cut off</span></p></div></div>
 <p class="answer" role="status"></p></div>
 ${parts.map((p) => `<h2 id="${esc(p.id)}" tabindex="-1">${esc(p.name)} <small>${of(p).length}</small></h2>\n${of(p).map(tile).join('\n')}`).join('\n')}

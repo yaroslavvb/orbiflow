@@ -10,7 +10,8 @@
 // drawing of, name it, and tell its story (cards/models-*.json). test/_surface-models.js counts every drawing's handles,
 // cross-caps and rims on its mesh and holds it to the line it is listed on: a drawing cannot be listed under a surface it is not.
 
-import { chiOf, parseSignature } from './signature.js';
+import { chiOf, parseSignature, sigTextOf } from './signature.js';
+import { nameOf } from './describe.js';
 
 /**
  * The drawings of each surface, in the order the board shows them. A surface is written as one types it; however it is typed on the page, its drawings are found (surfaceKey).
@@ -307,6 +308,17 @@ export function copiesIn(base, sig) {
   if (base.includes(':')) return Number(base.split(':')[1]);
   const [a, b] = chiOf(parseSignature(base)), [c, d] = chiOf(sig), n = (a * d) / (b * c);
   return Number.isInteger(n) && n > 0 ? n : null;
+}
+/** What a surface is, in the page's words as far as they are a name: "a closed surface of genus 3". */
+const kindOf = (typed) => nameOf(parseSignature(typed === '1' ? '' : typed)).split(/[.:]/)[0].replace(/ with no .*| that runs .*|\bbare /g, '').replace(/^(An?|The) /, (a) => a.toLowerCase());
+/**
+ * What a star on a drawing tells: that it is not the surface `sig` itself but is made of copies of it. '' for a model of the surface itself, which has no star. His ask of Wed 30 Dec 2026, of Jacob's
+ * ladder on oo: "if it's copies of the surface or other modification, can you add a big star ... Hovering over the star/asterisk tells the exception."
+ */
+export function exceptionOf(base, sig) {
+  if (!base || !sig) return '';
+  const sign = sigTextOf(sig).replaceAll('*', '∗'), n = copiesIn(base, sig);
+  return base === ENDLESS ? `Not ${sign} itself, but a surface without end, made of endless copies of ${sign}. A piece of it is drawn.` : `Not ${sign} itself, but ${kindOf(baseOf(base))}, made of ${n} copies of ${sign}.`;
 }
 let found = null;
 /** The lists above by that key: { key -> [{ id, base }] }, the models first. */

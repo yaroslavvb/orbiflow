@@ -55,7 +55,7 @@ async function visit(device, theme) {
     const bad = [];
     for (const tile of document.querySelectorAll('.model')) {
       const y = tile.getBoundingClientRect().top; if (y < 60 || y > innerHeight - 260) { scrollBy(0, y - 80); await new Promise(requestAnimationFrame); }
-      for (const key of tile.querySelectorAll('a,button')) { const r = key.getBoundingClientRect(); if (r.right > innerWidth + 1 || !key.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))) bad.push(`${tile.id}: ${key.textContent || 'arrow'}`); }
+      for (const key of tile.querySelectorAll('a,button:not([hidden])')) { const r = key.getBoundingClientRect(); if (r.right > innerWidth + 1 || !key.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))) bad.push(`${tile.id}: ${key.textContent || 'arrow'}`); }
       const name = document.createRange(); name.selectNodeContents(tile.querySelector('.go span')); const line = [...name.getClientRects()].at(-1);
       if (!tile.querySelector('.go').contains(document.elementFromPoint(line.right - 2, line.bottom - 2))) bad.push(`${tile.id}: the end of its name`);
     }

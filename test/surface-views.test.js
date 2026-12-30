@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SHAPES } from '../src/surface-shapes.js';
 import { edgesOn, homeEye, rounder, meshOf, kindOf, madeOf, crossingsOf, seamsOf, MODEL_R, ROUGH } from '../src/surface-mesh.js';
-import { surfaceOf, surfaceKey, orbifoldKey, drawingsOf, listed, lines, copiesIn, figureName, brokenName, DRAWING_NAMES, RENAMED } from '../src/surface-views.js';
+import { surfaceOf, surfaceKey, orbifoldKey, drawingsOf, listed, lines, copiesIn, figureName, brokenName, exceptionOf, DRAWING_NAMES, RENAMED } from '../src/surface-views.js';
 import { thumbOf } from '../src/surface-thumb.js';
 import { modelPose, emitModel, ABOVE, BESIDE, ROOM } from '../src/gl3-model.js';
 import { extrudeCurve, roundOff } from '../src/gl3-mesh.js';
@@ -689,4 +689,16 @@ test('a picture asked for before the stage has its colours is made again in them
   // (and once made it is kept)
   paint(face, 'jacobs_ladder', 26, true, 'key');
   assert.equal(asked.length, 2);
+});
+
+test('a drawing has a star where it is made of copies of the surface, and there alone, and the star tells what it is and how many', () => {
+  for (const { typed, base } of lines()) {
+    const sig = parseSignature(typed === '1' ? '' : typed), says = exceptionOf(base, sig), n = copiesIn(base, sig);
+    if (!base) { assert.equal(says, '', typed); continue; }
+    assert.match(says, base === 'endless' ? /^Not \S+ itself, but a surface without end, made of endless copies of \S+\. A piece of it is drawn\.$/ : /^Not \S+ itself, but (an?|the) [^.:]+, made of \d+ copies of \S+\.$/, typed);
+    if (base !== 'endless') assert.ok(says.includes(` ${n} copies `), says);
+    assert.ok(!says.includes('*') && says.length < 130, says);
+  }
+  assert.equal(exceptionOf('endless', parseSignature('oo')), 'Not oo itself, but a surface without end, made of endless copies of oo. A piece of it is drawn.');
+  assert.equal(exceptionOf('ooo', parseSignature('*237')), 'Not ∗237 itself, but a closed surface of genus 3, made of 336 copies of ∗237.');
 });

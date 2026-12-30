@@ -1,5 +1,5 @@
 // surfaces-data.mjs: what the page "Surfaces in Orbiflow" (docs/surfaces/) tells of every drawing of a surface, out of the app's own lists: src/surface-views.js (which surface each is, and which it is made of copies of), src/cards.js (its story).
-import { copiesIn, DRAWING_NAMES, lines, listed } from '../../src/surface-views.js';
+import { copiesIn, DRAWING_NAMES, exceptionOf, lines, listed } from '../../src/surface-views.js';
 import { MODELS, PEOPLE, whenOf } from '../../src/cards.js';
 import { chiOf, parseSignature, sigTextOf } from '../../src/signature.js';
 import { makeModel } from '../../src/model.js';
@@ -42,7 +42,7 @@ function inOrder(list) {
 /** What a surface is, in the app's words as far as they are a name: "A real projective plane", "A sphere with three cusps". (That it is closed or non-orientable they say of some alone.) */
 const whatOf = (typed) => (typed === 'endless' ? '' : nameOf(sigOf(typed)).split(/[.:]/)[0].replace(/ with no .*|\bclosed |\bnon-orientable /g, '').replace(/.*torus.*/, '$&, genus 1'));
 
-/** [{ id, name, what, part, when, people: [name], text, sources: [{ t, u }], is: [{ typed, sign, href }], covers: [{ typed, sign, copies, href }] }]. is: the surfaces that it is. covers: those of which so many copies make it up (null: copies without end). */
+/** [{ id, name, what, part, when, people: [name], text, sources: [{ t, u }], is: [{ typed, sign, href }], covers: [{ typed, sign, copies, tells, href }] }]. is: the surfaces that it is. covers: those of which so many copies make it up (null: copies without end). */
 export function drawings() {
   const all = lines();
   const told = listed().map(({ id }) => {
@@ -51,7 +51,7 @@ export function drawings() {
     const of = (mine[0].base || mine[0].typed).split(':')[0], line = ({ typed }) => ({ typed, sign: star(sigTextOf(sigOf(typed))) || '1', href: linkTo(typed, id) }), m = MODELS[id];
     return {
       id, of, name: DRAWING_NAMES[id], what: whatOf(of), part: partOf(mine[0]), when: whenOf(m), people: m.who.map((w) => PEOPLE[w].name), text: m.text, sources: m.sources,
-      is: mine.filter((l) => !l.base).map(line), covers: mine.filter((l) => l.base).map((l) => ({ ...line(l), copies: copiesIn(l.base, sigOf(l.typed)) })),
+      is: mine.filter((l) => !l.base).map(line), covers: mine.filter((l) => l.base).map((l) => ({ ...line(l), copies: copiesIn(l.base, sigOf(l.typed)), tells: exceptionOf(l.base, sigOf(l.typed)) })),
     };
   });
   return PARTS.flatMap((p) => inOrder(told.filter((d) => d.part === p.id)));

@@ -12,6 +12,8 @@
 //   - A press opens the board: a tile for the page's own figure and one for every other drawing, each a small picture
 //     of it and its name. A tile puts its drawing in front at once, and the board stays, so that two can be compared;
 //     the tile of the drawing in front, or a tap anywhere else, puts it away (a drag does not: it turns the drawing).
+//   - A drawing that is not the surface itself but made of copies of it has a star: on its tile, on the key, and a
+//     large one beside the key while it is in front. The star tells what it is (surface-views.js, exceptionOf).
 //   - A choice holds for its surface while the page is open, and the address says it (`sv`).
 //   - The figure is what the scissors cut, what Unfold opens and what Zip it up makes: while any of them is up the
 //     figure is in front, and the drawing comes back after. Under Unfold and Zip it up the key stands aside (page.css).
@@ -25,7 +27,7 @@
 
 import { featuresOf, sigOf } from './model.js';
 import { figureOf, printedShape, movingShapes } from './printed-shapes.js';
-import { RENAMED, brokenName, drawingsOf, figureName, surfaceKey as keyOfSurface } from './surface-views.js';
+import { RENAMED, brokenName, drawingsOf, exceptionOf, figureName, surfaceKey as keyOfSurface } from './surface-views.js';
 import { createMaker } from './surface-maker.js';
 import { modelPose, posedAs } from './gl3-model.js';
 import { isPainted, placesOf, wornShape, wornUnderScissors } from './skin-sheet.js';
@@ -52,7 +54,7 @@ const BEAD_ROOM = 0.02;
 const homeOf = (m) => figureOf(m)?.home ?? m;
 
 export function createSurfaceViews(deps) {
-  const { key, board, stage, getModel, figureOnly, inSight = () => true, foremost = () => '', redraw, changed, asCut = (pose) => pose, worked = () => false, bare = () => false, scissors = () => false, putAway = () => {}, aside = () => figureOnly() || !!foremost(), closes = () => {}, swapped = () => {}, record = () => {}, closeOthers = () => {}, maker = createMaker({ onMade: (id, fine) => cameIn(id, fine) }) } = deps;
+  const { key, board, star = null, stage, getModel, figureOnly, inSight = () => true, foremost = () => '', redraw, changed, asCut = (pose) => pose, worked = () => false, bare = () => false, scissors = () => false, putAway = () => {}, aside = () => figureOnly() || !!foremost(), closes = () => {}, swapped = () => {}, record = () => {}, closeOthers = () => {}, maker = createMaker({ onMade: (id, fine) => cameIn(id, fine) }) } = deps;
   const chosen = new Map();                 // the drawing chosen for each surface (its key: surface-views.js); none: the figure
   const poses = new Map();
   let open = false, shown = '', shownCoat = '', selected = '', keyFor = '', boardFor = '', work = 0;
@@ -150,16 +152,19 @@ export function createSurfaceViews(deps) {
   function syncKey() {
     if (!key) return;
     const all = list();
-    if (!all.length) { keyFor = ''; key.hidden = true; close(false); return; }
+    if (!all.length) { keyFor = ''; key.hidden = true; if (star) star.hidden = true; close(false); return; }
     const id = marked(), want = `${surfaceKey()}|${id}|${inkName()}`;
     key.hidden = false;
     if (want === keyFor) { ownFace(id, want); return; }
     keyFor = want;
     const name = all.find((d) => d.id === id)?.name ?? figureName(sigNow());
-    key.title = name;
-    key.setAttribute('aria-label', `Drawings of this surface. In front: ${name}`);
+    const says = exceptionOf(all.find((d) => d.id === id)?.base, sigNow());
+    key.title = says ? `${name}. ${says}` : name;
+    key.setAttribute('aria-label', `Drawings of this surface. In front: ${key.title}`);
+    if (star) { star.hidden = !says; star.dataset.tells = says; star.setAttribute('aria-label', says); star.setAttribute('aria-expanded', 'false'); }
     const pic = key.querySelector('.sv-face');
     if (!pic) return;
+    pic.classList.toggle('sv-starred', !!says);
     paint(pic, id, KEY_PX, cordsOf(id), 'key');
     ownFace(id, want);
   }
@@ -180,9 +185,9 @@ export function createSurfaceViews(deps) {
 
   /** A drawing's tile: its picture (still to be painted), and its name under it. */
   function tileOf(d) {
-    const tile = document.createElement('button'), pic = document.createElement('span'), t = document.createElement('span');
-    tile.type = 'button'; tile.className = 'sv-tile'; tile.dataset.sv = d.id; tile.setAttribute('role', 'radio'); tile.title = d.name;
-    pic.className = 'sv-pic'; pic.setAttribute('aria-hidden', 'true');
+    const tile = document.createElement('button'), pic = document.createElement('span'), t = document.createElement('span'), says = exceptionOf(d.base, sigNow());
+    tile.type = 'button'; tile.className = 'sv-tile'; tile.dataset.sv = d.id; tile.setAttribute('role', 'radio'); tile.title = says ? `${d.name}. ${says}` : d.name;
+    pic.className = says ? 'sv-pic sv-starred' : 'sv-pic'; pic.setAttribute('aria-hidden', 'true');
     t.className = 'sv-name'; t.textContent = brokenName(d.name);
     // Scale down labels containing long single words (e.g. Dodecahedron, Pseudosphere) so they do not break mid-word inside 88 px tiles.
     if (d.name.split(/\s+/).some((w) => w.length >= 11)) t.style.fontSize = '10.8px';
@@ -312,6 +317,14 @@ export function createSurfaceViews(deps) {
     dismissOutside((ev) => (open && ev.target instanceof Element && !ev.target.closest('#sv-board') && !ev.target.closest('#sv-key') ? {} : null), () => close(false));
   }
 
+  // (the star beside the key: what is in front is made of copies of the surface. The pointer on it reads why, and so does a tap, until the next press elsewhere)
+  if (star) {
+    const tells = (on) => star.setAttribute('aria-expanded', String(on));
+    star.addEventListener('click', (ev) => { ev.stopPropagation(); tells(star.getAttribute('aria-expanded') !== 'true'); });
+    star.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') tells(false); });
+    dismissOutside((ev) => (star.getAttribute('aria-expanded') === 'true' && ev.target instanceof Element && !ev.target.closest('#sv-star') ? {} : null), () => tells(false));
+  }
+
   registerApi({
     surfaceViews: {
       list: () => list().map((d) => d.id),
@@ -332,7 +345,8 @@ export function createSurfaceViews(deps) {
         made: maker.state(),
         list: list().map((d) => ({ id: d.id, name: d.name })),
         figure: figureName(sigNow()),
-        tiles: [...board.children].map((b) => ({ id: b.dataset.sv, name: b.title, on: b.getAttribute('aria-checked') === 'true', pic: !!b.querySelector('.sv-pic').dataset.pic })),
+        star: star && !star.hidden ? star.dataset.tells : '',
+        tiles: [...board.children].map((b) => ({ id: b.dataset.sv, name: b.querySelector('.sv-name').textContent.replaceAll('\u00ad', ''), star: !!b.querySelector('.sv-starred'), on: b.getAttribute('aria-checked') === 'true', pic: !!b.querySelector('.sv-pic').dataset.pic })),
       }),
     },
   });
@@ -403,7 +417,7 @@ export function createPageSurfaceViews({ page, parts, dom: { $ } }) {
     return beaded.get(p);
   }
   return createSurfaceViews({
-    key: $('sv-key'), board: $('sv-board'), stage: parts.stage, inSight: () => parts.layout.shown3(), getModel: () => page.view.m, asCut: (p) => besideBeads(parts.body.pose(p)),
+    key: $('sv-key'), board: $('sv-board'), star: $('sv-star'), stage: parts.stage, inSight: () => parts.layout.shown3(), getModel: () => page.view.m, asCut: (p) => besideBeads(parts.body.pose(p)),
     figureOnly,
     scissors: () => page.layout.decomposing, putAway: () => parts.layout.setDecompose(false),
     aside: () => !!page.figure.guestFrame || !!page.figure.guestFigure || !!guests.zipNow()?.shows() || !!guests.unfNow(),

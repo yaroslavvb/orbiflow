@@ -284,6 +284,7 @@ export const FILES = [
   'fluid/zoomed-jets-fringes.mjs',
   'ui/surface-views-key-only-where-choices-exist.mjs',
   'ui/the-models-key-stays-under-the-scissors.mjs',
+  'ui/a-model-made-of-copies-has-a-star.mjs',
   'ui/the-small-pane-beside-a-painted-surface.mjs',
   'ui/the-pages-own-figure-wears-the-print.mjs',
   'ui/torus-print.mjs',

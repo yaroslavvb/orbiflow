@@ -63,3 +63,11 @@ test('a symbol that is typed finds the models that the app has for that surface,
   // whose a model is, where its name does not say it
   const { who } = find('klein'); assert.deepEqual([who.get('clifford'), who.get('bottle')], ['Felix Klein', '']);
 });
+
+test('on the wall a model has a star where it is shown for what it is made of, and no other has one in sight', () => {
+  for (const d of all) {
+    const tile = page.slice(page.indexOf(`<div class="model" id="${d.id}">`)).split('</div>')[0], star = /<button class="star[^>]*>/.exec(tile)[0];
+    assert.equal(star.includes(' hidden'), d.is.length > 0, d.id);
+    if (!d.is.length) assert.ok(star.includes(`data-tells="${d.covers[0].tells}"`) && d.covers[0].tells.startsWith(`Not ${d.covers[0].sign} itself, but `), d.id);
+  }
+});
