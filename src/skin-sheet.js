@@ -295,7 +295,7 @@ function* sheetPlaces(model, sheet, key, rest) {
   const as = folds.get(key), map = as && skinMap(m, sheet.scene, prefer, as);
   if (!map) return null;
   // (a cut that no slider moves at home may have been twisted while the scissors had it: joined again it slides too, and the sheet is cut once more, for the Lengths it has now)
-  const left = Object.entries(m.st.cuts).filter(([, c]) => !c.vis && Math.abs(c.tw || 0) > 1e-9).map(([id, c]) => id + ':' + c.len.toFixed(3)), at = [key, map.sliding.join(), left.join()].join('|');
+  const left = Object.entries(m.st.cuts).filter(([, c]) => !c.vis && Math.abs(c.tw || 0) > 1e-9).map(([id, c]) => id + ':' + c.len.toFixed(3)), at = [key, map.sliding.join(), left.join(), sheet.scene.slips ? 'slips' : ''].join('|');
   let mesh = meshes.get(at);
   if (!mesh) {
     yield;

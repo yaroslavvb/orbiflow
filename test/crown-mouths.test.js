@@ -136,3 +136,11 @@ test('and it is told with no fold in it where a long triangle lies beside short 
   assert.ok(rests > 1, `${rests} rests`);
   for (let x = 0; x < 1.18; x += 0.04) { const [now] = got.value([x, 0.06, Math.hypot(1, x, 0.06)], 0, 0); assert.ok(now > last, `at ${x.toFixed(2)} the place is shown at ${now.toFixed(3)}, and the one before it at ${last.toFixed(3)}`); last = now; }
 });
+
+test('a figure that kept its old sheet has the same print when the page has forgotten that sheet and not its mesh', () => {
+  // (the mesh was then told by the lines that a crown laid out once more slides by: another print as soon as a slider moved)
+  const told = () => Array.from(wornShape(slidden('89*54i72492', 2, 0.4)).mesh.at(1).places), first = told();
+  for (const name of ['x*2', 'x*3', 'x*4', 'x*5', 'x*6', 'x*7', 'x*8']) wornShape(model(name));
+  const again = told();
+  assert.ok(first.length === again.length && first.every((x, i) => x === again[i]), 'another print than before');
+});
