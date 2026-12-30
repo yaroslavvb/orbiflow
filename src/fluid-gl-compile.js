@@ -332,15 +332,22 @@ export function installPrograms(ctx) {
     return p;
   }
 
+  /** Whether one of those that show a slider at every picture (fluid-slide-gl.js) is still to come, once the scissors are on: then the sliders are there to be pulled. */
+  const slidesAwaited = () => !gone() && ctx.currentDomain?.kind === 'H' && ctx.handNear('sliders') && SLIDE.some(lacks);
+  /** A step of making them, before all else that is made at idle, and on any card. False: none is to be made. */
+  function bringSlides() {
+    if (!slidesAwaited()) return false;
+    waitedProgram(SLIDE.find(lacks));
+    return true;
+  }
+
   /**
    * One step of making them, for an idle moment: the card is given one to link, and is asked nothing. Not in the page where the card
    * does not say when a program is linked: there the picture would stand until it is.
    */
   function warmLazyProgramsStep() {
     if (gone()) return;
-    // (what a slider moves a hyperbolic piece with comes before all else once the scissors are on, for then the sliders are there to be pulled; and on any card)
-    const slide = ctx.currentDomain?.kind === 'H' && ctx.handNear('sliders') && SLIDE.find(lacks);
-    if (slide) { waitedProgram(slide); return; }
+    if (bringSlides()) return;
     if (ctx.hasParallelCompile) {
       // (one is begun in a step, and not all of them at once: where the surface had just been changed under Play, a frame
       //  had ten to begin. One that failed is not begun again)
@@ -684,6 +691,8 @@ export function installPrograms(ctx) {
     turnProgram: (name) => orRefused(name === 'table' ? 'hold.table' : 'turn.' + name),
     /** One by which the pictures of a piece go over to the shape that a slider gives it (fluid-slide-gl.js), or null while it is being made. */
     slideProgram: (name) => waitedProgram('slide.' + name, 1),
+    /** (Whether one is still to come the loop asks too: a print that sleeps draws no picture, and none would ever be made there before the slider is pulled.) */
+    slidesAwaited, bringSlides,
     /** Those of the far part on a ball, and of the film where it opens with a time reversal, for the ball's own first batch (fluid-sphere-gl.js): each with its first draws, and what takes it. */
     ballPrograms(d, flowW, inkW) {
       const keys = [...(ctx.farOn ? named('far', farOnBall(flowW)) : []), ...(turnFor(d) ? named('turn', turnOnBall(flowW, inkW)) : [])].filter(lacks);

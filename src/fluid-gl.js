@@ -274,6 +274,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
 
     isAwake: ctx.isAwake,
     canDress: ctx.canDress,
+    slidesAwaited: ctx.slidesAwaited,
 
     invalidateSize() {
       ctx.lastCanvasW = 0;
