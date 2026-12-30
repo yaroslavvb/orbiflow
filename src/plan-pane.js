@@ -181,7 +181,7 @@ export function moversOf({ kind, chart, names = [], folds = '' }) {
   return [...(folds ? [`fold${kind} light`] : [...names].map((name) => `${name} shown`)), `${shutter} light`, `${shutter} canvas`, 'meshCopy light', 'gather light'];
 }
 /** What the prints of the short list are drawn with, by the kind of plane: the Weave, the Quotient (chain-gl-layers.js, programsOfScene). */
-const LISTED = { H: ['ground', 'weave', 'kagomePoly', 'sheetFill', 'sheetLine'], E: ['ground', 'weave', 'kagomePoly', 'comma', 'ribbon'] };
+const LISTED = { H: ['ground', 'weave', 'kagomePoly', 'sheetFill', 'sheetLine'], E: ['ground', 'weave', 'kagomePoly', 'flatSheet'] };
 /** The shutters of a kind of plane, the copies that each of them is given, and the marks. */
 const SHUTTERS = { H: ['flowDiscFast', 'flowChart'], E: ['flowPlaneFast'] }, COPIES = ['meshCopy', 'gather'], MARKS = ['cone', 'line'];
 /** Is it the shutter of a kind of plane that is not the one that is up (`on`: a ball is neither)? */

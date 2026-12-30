@@ -18,6 +18,7 @@ import { drawRibbonsLayer, drawBandField, drawLineField, comesInSight, largestPx
 import { drawLinesLayer } from './chain-gl-lines.js';
 import { isBareByRim, tellRim } from './chain-gl-rim.js';
 import { drawWeaveLayer } from './chain-gl-weaves.js';
+import { isLaidFlat } from './chain-gl-flat.js';
 import { FINE_PX } from './smooth.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
 
@@ -356,6 +357,7 @@ export function programsOfScene({ kind, alone = false, collar, weave, woven, com
   if (some(weave)) { names.add('weave'); if (woven) names.add('kagomePoly'); }
   if (!some(collar)) return names;
   if (collar.byTile && kind !== 'E') { if (collar.some((e) => e?.cusps?.length)) names.add('cuspFill'); return names.add('sheetFill').add('sheetLine'); }
+  if (kind === 'E' && isLaidFlat(collar)) return names.add('flatSheet');
   for (const got of collar) for (const poly of got ? strandsOf(got) : []) {
     if (!poly) continue;
     if (poly.look !== 'fill') names.add(isCollapsedPoly(poly) ? 'dot' : 'ribbon');

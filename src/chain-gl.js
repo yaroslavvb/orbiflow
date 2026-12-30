@@ -34,6 +34,7 @@ import {
 import { CONE_FLOATS, LINE_FLOATS, WEAVE_FLOATS, WEAVE_SEGS, WEAVE_VERTS, LINE_STRIP_SEGS, LINE_STRIP_VERTS } from './chain-gl-insts.js';
 import { renderSceneContent } from './chain-gl-layers.js';
 import { createTileSheets } from './chain-gl-sheets.js';
+import { createFlatSheets } from './chain-gl-flat.js';
 import { FLOW_DEEP_FS, bindDeepWay, deepTravelPx } from './chain-gl-deep.js';
 import { KEPT_FS, KEPT_DEEP_FS, createKeptPictures, stepAtMiddle } from './chain-gl-kept.js';
 import { createPixelProbe } from './chain-gl-probe.js';
@@ -266,7 +267,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     _strandCounts: { tinyCount: 0, midCount: 0, loCount: 0, hiCount: 0, fineCount: 0, finePx: 0 },
     setChartUniforms,
     ensureInstCap, ensureWeaveCap, ensureConeCap, ensureFunnelCap, ensureCuspCap, ensureLineCap, ensureFlatCap, ensureKagomeCap,
-    getPolyEntry, standsOff, finerStrip, finerFill, getFillPolyEntry, getCommaEntry, finerFigure, sheets: createTileSheets(),
+    getPolyEntry, standsOff, finerStrip, finerFill, getFillPolyEntry, getCommaEntry, finerFigure, sheets: createTileSheets(), flats: createFlatSheets(),
     bindInstAttrib, bindDotInstAttrib, bindCommaInstAttrib,
     ribbonWmax: (poly, zWmax) => (poly.wmax || 11.0) * zWmax,
     strandWmaxPad: (poly, zWmax) => (poly.wmax || 11) * zWmax,
@@ -779,7 +780,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     emptyVao = gl.createVertexArray();
     instVbo = createGlBuffer(gl, gl.ARRAY_BUFFER, instBuf.byteLength);
     sheetInstVbo = createGlBuffer(gl, gl.ARRAY_BUFFER, 4);
-    layerCtx.sheets.forget();
+    layerCtx.sheets.forget(); layerCtx.flats.forget();
     fineInstVbo = createGlBuffer(gl, gl.ARRAY_BUFFER, fineInstBuf.byteLength);
     loInstVbo = createGlBuffer(gl, gl.ARRAY_BUFFER, loInstBuf.byteLength);
     midInstVbo = createGlBuffer(gl, gl.ARRAY_BUFFER, midInstBuf.byteLength);
@@ -862,6 +863,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       draw(mesh.vao);
       gl.deleteVertexArray(mesh.vao); gl.deleteBuffer(mesh.vbo);
     } else if (name === 'sheetFill' || name === 'sheetLine') layerCtx.sheets.withCorners(gl, draw);
+    else if (name === 'flatSheet') layerCtx.flats.withCorners(gl, draw);
     else {
       draw({
         dot: dotSlot.vao, cone: coneVao, funnel: funnelVao, funnelCuff: funnelVao, cuspFill: cuspVao, line: lineStripVao, flat: flatVao,
