@@ -1,11 +1,12 @@
 // cusp-deep.test.js — a view that stands far from the tile it is told from, as deep in a cusp of the half-plane, where a finger may go twelve units in (model.js, CUSP_DEPTH_MAX_UHP): its hand (hyp.js, flipOf), which copy holds a place
-// down there (tile-locate.js, roundCusp) and what the page makes of the view as it stands anew on it (tree.js, reroot), and its word in a link (model.js, viewToken).
+// down there (tile-locate.js, roundCusp) and what the page makes of the view as it stands anew on it (tree.js, reroot), its word in a link (model.js, viewToken), and the colors that come out of the cusp with it (tc-kernel.js, toldOn).
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { FLIP_X, FLIP_Y, I3, ORIGIN, apply, flipOf, horo, horoFoot, horoFrame, inv, matDiff, mul, rot, slide, tidy, tidyHigh, tidyInto, tx } from '../src/hyp.js';
 import { cuspDepth, CUSP_DEPTH_MAX_UHP, decode, deepestCusp, encode, makeModel, parseSignature, placed, refreshView, ROOT_NEAR, rootAt, settle, shift, viewToken } from '../src/model.js';
 import { beyondSides, locate } from '../src/tile-locate.js';
 import { holdOf } from '../src/slider-hold.js';
+import { pageOf } from './_tc-page.js';
 
 const TAU = 2 * Math.PI;
 /** Numbers by lot, the same at every run. */
@@ -125,5 +126,21 @@ test('a link that is made deep in a cusp opens the picture that it was made in',
     const beside = Math.hypot(now[0] / now[2] - to[0] / to[2], now[1] / now[2] - to[1] / to[2]);
     assert.ok(beside < 1e-2 && Math.abs(Math.log(now[2] / to[2])) < 1e-2, `${says}: the cusp lies ${beside.toExponential(1)} of its way off, ${-Math.log(now[2])} deep`);
     assert.equal(flipOf(o.st.view), flipOf(m.st.view), says);
+  }
+});
+
+test('with colors on, the picture has the ones that it had when a hand has gone into a cusp, far to the side there, back and out again, in long steps and in short ones', (t) => {
+  // (the colors are counted on as the page stands anew: that count ended after 400 rounds, and from four deep on it went by a view that the walk had turned)
+  for (const [sig, law] of [['23i', 'c3.1.0'], ['iii', 'c3.1.1']]) for (const [deep, aside] of [[4, 2.5], [6, 0.5], [7, 2.5]]) {
+    const it = pageOf(t, parseSignature(sig), law, false, true), { m } = it, says = `${sig}, ${law}, ${deep} deep, ${aside} aside`;
+    try {
+      shift(m, mul(mul(rot(0.13), tx(0.11)), rot(-0.13)));
+      const before = it.look().split(' '), [y, i] = cuspsOf(sig)[0], X = apply(m.geo.M[y], m.geo.hex[y].end[i].X), way = Math.atan2(X[1], X[0]), go = (S, times) => { for (let k = 0; k < times; k++) { shift(m, S); if (rootAt(m)[2] > ROOT_NEAR) settle(m); it.look(); } };
+      const down = (d) => mul(mul(rot(way), tx(-d)), rot(-way)), round = (u) => mul(mul(rot(way + TAU / 4), horo(u)), rot(-way - TAU / 4)), all = deep + Math.log(X[2]);
+      go(down(all / 6), 6); assert.ok(Math.abs(cuspDepth(m) - deep) < 1e-2, `${says}: ${cuspDepth(m)}`);
+      go(round(aside), 1); go(round(-aside / 16), 16); go(down(-all / 6), 6);
+      // (one of the places may lie on the border of two copies)
+      const other = it.look().split(' ').filter((v, k) => v !== before[k]).length; assert.ok(other < 2, `${says}: ${other} of ${before.length} places have other colors`);
+    } finally { it.end(); }
   }
 });

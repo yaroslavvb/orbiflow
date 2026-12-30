@@ -1519,12 +1519,12 @@ export function tcTurnSide(turn, x, most = 96) {
 /**
  * Which copy of the surface's own piece the point x lies in: { g, f, vi } with x in g · (the piece), f the inverse
  * of g, and vi the number of g's value. (x in the coordinates of the fluid's domain.) A walk across the walls,
- * each step to the nearer copy of p0; on a flat surface whole slides of the lattice are taken off first.
+ * each step to the nearer copy of p0; on a flat surface whole slides of the lattice are taken off first. most: so many walls and no more.
  */
 const _locF = new Array(9);
 const _locTmp = new Array(9);
 
-export function tcLocate(tc, x) {
+export function tcLocate(tc, x, most = 400) {
   const N = tc.N, kind = tc.kind, walls = tc.walls;
   let stepped = false, vi = 0, qx, qy, qz;
   let fCur = _locF, fAlt = _locTmp;
@@ -1547,7 +1547,7 @@ export function tcLocate(tc, x) {
   const p0 = tc.p0, p00 = p0[0], p01 = p0[1], p02 = p0[2];
   const tol = kind === 'E' ? 1e-9 * tc.scale * tc.scale : 0;
   const nw = walls.length;
-  for (let s = 0; s < 400; s++) {
+  for (let s = 0; s < most; s++) {
     // (how near q is to p0, and whether a wall's copy of p0 is nearer: the larger this measure, the farther)
     let best = null, bd;
     if (kind === 'H') bd = qz * (1 - 1e-9);
@@ -1717,7 +1717,8 @@ function toldOn({ tc, vi, by }, { was, now, geo }) {
   // (the symmetry that takes the piece's frame, told from the one, to the same told from the other: known by where it
   // carries the piece's own point. The plan may be one of another shape, that is still to be drawn by again)
   const G = mul3(invIso('H', now[y]), was[y]), D = mul3(mul3(C, by ? G : asIn(tc, geo, G) || G), invIso('H', C));
-  return tc.mul[vi * tc.N + tc.inv[tcLocate(tc, apply3(D, tc.p0)).vi]];
+  // (all the way home, however far that is: deep in a cusp of the half-plane a step of a hand goes round it thousands of times. Until Wed 30 Dec 2026 the count ended after 400 walls, and the colors were others once the picture had come out again)
+  return tc.mul[vi * tc.N + tc.inv[tcLocate(tc, apply3(D, tc.p0), 1e6).vi]];
 }
 
 /**
