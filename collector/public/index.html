@@ -3635,6 +3635,7 @@
           <div class="metric-mini"><div class="m-k">CPU pressure</div><div class="m-v">${esc(cpu)}</div>${esc(details)}</div>
           <div class="metric-mini"><div class="m-k">Visible tab timer</div><div class="m-v">${esc(lag)}</div>1 s timer · late by ≥50 ms</div>
           <div class="metric-mini"><div class="m-k">Page long tasks</div><div class="m-v">${esc(work)}</div></div>
+          ${Number.isFinite(load.compositor) ? `<div class="metric-mini"><div class="m-k">The Mac’s compositor</div><div class="m-v">${Math.round(100 * load.compositor)} % of a core</div>${Math.round(100 * (load.compositorMax ?? load.compositor))} at the most</div>` : ''}
         </div>
         <div>CPU pressure cannot identify the cause. This page’s own work can delay the timer.</div>
       </section>`;

@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { loadPlaywright, resolveChromeBin } from './lib/playwright.mjs';
 import { formatHostLoad, startHostLoad } from './lib/host-load.mjs';
 import { slimPresentation, timingEvidence } from './jerk-daily/lib/presentation.mjs';
-import { cpuPressureCode, sanitizeLoadContext } from '../collector/src/load-context.js';
+import { compositorWords, cpuPressureCode, sanitizeLoadContext, screensOwn } from '../collector/src/load-context.js';
 import { jetMotionSummary, sanitizeJetMotion } from '../collector/src/jet-motion.js';
 import { sanitizeSurfaceView, sanitizeTransportTrim } from '../collector/src/stats-ingest.js';
 import { replayParity, visualReadings, wheelPathGap } from '../src/repro.js';
@@ -287,6 +287,7 @@ export function formatReproReport(runIdx, totalRuns, ep, result, { replayBuildId
   if (res.screen) lines.push(`Replay viewport · ${res.screen.vp} CSS px @${res.screen.dpr}x`);
   const recorded = sanitizeLoadContext(ep?.diagnostics?.loadContext);
   if (recorded) lines.push(recordedLoadLine(recorded));
+  if (compositorWords(recorded)) lines.push(`Recorded Mac · ${screensOwn(ep) || compositorWords(recorded)}`);
   if (ep?.chart === 'riemann') {
     lines.push('Infinity · recorded ' + (describeRiemannPole(o.riemannPole) || 'unmeasured'));
     lines.push('Infinity · replay ' + (describeRiemannPole(r.riemannPole) || 'unmeasured'));

@@ -54,6 +54,7 @@ import { Worker } from 'node:worker_threads';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { RUNS, QUICK, paneScript } from './lib/pane-cells.mjs';
+import { partsWithSrc } from './lib/parts-with-src.mjs';
 import { PANE_TAPE_FORMAT } from './lib/pane-tape.mjs';
 import { codeOf, spoilingsOf, spoiled, changesNothingOf } from './lib/plan-proof.mjs';
 
@@ -201,7 +202,7 @@ export function takeOut(rev, repo = REPO) {
   // (through a file, not tar's stdin: on the loaded mini a child handed its input by execFileSync once failed with
   // EPIPE here, and once hung for good in the test; Mon 14 Dec 2026)
   const tarFile = path.join(dir, '.pane-tape-src.tar');
-  execFileSync('git', ['-C', repo, 'archive', '--format=tar', '-o', tarFile, full, 'src', 'package.json'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  execFileSync('git', ['-C', repo, 'archive', '--format=tar', '-o', tarFile, full, ...partsWithSrc(repo, full)], { stdio: ['ignore', 'ignore', 'pipe'] });
   execFileSync('tar', ['-x', '-f', tarFile, '-C', dir], { stdio: ['ignore', 'ignore', 'pipe'] });
   fs.rmSync(tarFile, { force: true });
   return { dir, full };

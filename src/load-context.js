@@ -6,6 +6,7 @@ const PRESSURE_INTERVAL = 1000;
 const LAG_INTERVAL = 250;
 const CARRY_MS = 5000;
 const round = x => Math.round(x * 10) / 10;
+const hundredths = x => Math.round(x * 100) / 100;
 
 export function createLoadContext({ nav, win, doc, now }) {
   const device = {};
@@ -23,12 +24,14 @@ export function createLoadContext({ nav, win, doc, now }) {
   let active = false, observer = null, timer = null, due = null, status = 'unsupported';
   let start = now(), visibleSince = start, lastAt = -Infinity, last = null, peak = -1, updates = 0;
   let samples = 0, late = 0, late16 = 0, maxLag = 0;
+  // How much of a core the Mac's own compositor had, where a helper on that Mac tells it (screen.js): of this episode, and the last word of all.
+  let macTold = 0, macSum = 0, macMost = 0, macLast = null, macAt = -Infinity;
   function reset(t = now()) {
     start = t;
     // Do not infer "healthy" from silence. Carry a recent state across a
     // quick view switch, never across a background or a long idle period.
     peak = lastAt <= t && t - lastAt <= CARRY_MS ? STATES.indexOf(last) : -1;
-    updates = samples = late = late16 = maxLag = 0;
+    updates = samples = late = late16 = maxLag = macTold = macSum = macMost = 0;
   }
   function consume(records) {
     for (const r of records) {
@@ -98,14 +101,27 @@ export function createLoadContext({ nav, win, doc, now }) {
     try { observer?.disconnect(); } catch {}
     observer = null;
     status = 'unsupported';
-    lastAt = -Infinity;
-    last = null;
+    lastAt = macAt = -Infinity;
+    last = macLast = null;
     visibleSince = now();
     reset(visibleSince);
     if (on) {
       observe();
       if (typeof win.setTimeout === 'function') schedule();
     }
+  }
+  /** A word of the helper's: the share of the two seconds before it. */
+  function noteCompositor(share) {
+    macLast = share;
+    macAt = now();
+    macTold++;
+    macSum += share;
+    macMost = Math.max(macMost, share);
+  }
+  /** The mean and the highest of the episode's own words. One too short to have any goes by the one before it. */
+  function compositor() {
+    if (macTold) return { compositor: hundredths(macSum / macTold), compositorMax: hundredths(macMost) };
+    return now() - macAt <= CARRY_MS ? { compositor: hundredths(macLast), compositorMax: hundredths(macLast) } : {};
   }
   function snapshot() {
     // A view switch can flush the episode before a blocked timer gets
@@ -123,7 +139,8 @@ export function createLoadContext({ nav, win, doc, now }) {
       cpuUpdates: updates, lagSamples: samples, lagLate: late,
       ...(late16 ? { lagLate16: late16 } : {}),
       ...(samples ? { lagMaxMs: round(maxLag) } : {}),
+      ...compositor(),
     };
   }
-  return { reset, setActive, snapshot };
+  return { reset, setActive, snapshot, noteCompositor };
 }
