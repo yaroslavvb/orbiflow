@@ -31,13 +31,19 @@ function inside([x, y], rows) {
   return round !== 0;
 }
 
+/** An arc as a canvas lays it: on from where the row is, by a line to where the arc begins, and the way round that it is told. Its places are no further than a hundredth of a px beside it, and a circle has 48 at the least. (With no angles, as the tests' own dots are laid, it is a circle by itself.) */
+function arcInto(rows, x, y, r, from, to, back = false) {
+  const all = 2 * Math.PI, far = from === undefined ? all : back ? from - to : to - from, by = far >= all ? all : ((far % all) + all) % all, n = Math.max(1, Math.ceil(by / Math.min(all / 48, Math.sqrt(0.08 / r)))), a = from ?? 0;
+  if (!rows.length || from === undefined) rows.push([]);
+  for (let i = 0; i <= n; i++) { const t = a + ((back ? -1 : 1) * by * i) / n; rows[rows.length - 1].push([x + r * Math.cos(t), y + r * Math.sin(t)]); }
+}
 /** A path by itself, as Path2D is one: its rows. (A test that asks for one puts it in the global's place.) */
 export class LitPath {
   constructor() { this.rows = []; }
   moveTo(x, y) { this.rows.push([[x, y]]); }
   lineTo(x, y) { this.rows[this.rows.length - 1].push([x, y]); }
   closePath() {}
-  arc(x, y, r) { this.rows.push(Array.from({ length: 48 }, (_, i) => [x + r * Math.cos((i * Math.PI) / 24), y + r * Math.sin((i * Math.PI) / 24)])); }
+  arc(...a) { arcInto(this.rows, ...a); }
 }
 
 // A word is written here as its letters' uprights: bars 2.4 px wide and 9 px high, one every 7 px. So a sharp word and the small canvas that a smeared one is read off have the same letters.
@@ -67,7 +73,7 @@ export function litCanvas({ pictures = false } = {}) {
   const put = (line, style, path = null) => { const [r, g, b, a] = rgba(style), all = path ? path.rows : rows; ops.push({ rows: all.map(boxed), line, cap: line ? s.lineCap : '', dash: line ? dash : [], from: line ? s.lineDashOffset : 0, out: s.globalCompositeOperation === 'destination-out', rgb: [r, g, b], a: a * s.globalAlpha, corners: all.reduce((n, q) => n + q.length, 0) }); };
   const own = {
     beginPath() { rows = []; }, moveTo(x, y) { rows.push([[x, y]]); }, lineTo(x, y) { rows[rows.length - 1].push([x, y]); }, closePath() {},
-    arc(x, y, r) { rows.push(Array.from({ length: 48 }, (_, i) => [x + r * Math.cos((i * Math.PI) / 24), y + r * Math.sin((i * Math.PI) / 24)])); },
+    arc(...a) { arcInto(rows, ...a); },
     fill(path) { put(0, s.fillStyle, path); }, stroke(path) { put(s.lineWidth, s.strokeStyle, path); }, setLineDash(d) { dash = d.slice(); },
     roundRect(x, y, w, h, r) { rows.push([[x + r, y], [x + w - r, y], [x + w, y + r], [x + w, y + h - r], [x + w - r, y + h], [x + r, y + h], [x, y + h - r], [x, y + r]]); },
     measureText: (text) => ({ width: LETTER * String(text).length }), fillText(text, x, y) { const was = rows; rows = barsOf(text, x, y).map(([x0, y0, x1, y1]) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]); put(0, s.fillStyle); rows = was; },

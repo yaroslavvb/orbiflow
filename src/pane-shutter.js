@@ -68,23 +68,26 @@ export function createPaneShutter(D) {
 
 // ---- strokes
 
-/** What `trace` draws, as rows of places: the very way that is stroked at rest, so that its dashes are counted from the same end of it. `fine`: how far a circle may lie beside them, px. */
-export function rowsBy(trace, fine = 0.05) {
+/** The places of a row that is an arc and no more: so far may the circle lie beside the way from one to the next, px, and so large, in turns of a radian, may the step be all the same. (Between two of them it goes as an arc does: smear.js, layArcs.) */
+const ARC_FINE = 0.5, ARC_STEP = 0.07;
+/** What `trace` draws, as rows of places: the very way that is stroked at rest, so that its dashes are counted from the same end of it. `fine`: how far a circle may lie beside them, px; `arcs`: a row that is an arc and no more is told as one (`arc`: smear.js, layArcs, `round`). */
+export function rowsBy(trace, fine = 0.05, arcs = false) {
   const rows = [];
   let row = null;
-  const moveTo = (x, y) => { rows.push((row = [[x, y]])); }, lineTo = (x, y) => { if (row) row.push([x, y]); else moveTo(x, y); };
+  const moveTo = (x, y) => { rows.push((row = [[x, y]])); }, on = (x, y) => { if (row) row.push([x, y]); else moveTo(x, y); }, lineTo = (x, y) => { on(x, y); row.arc = 0; };
   trace({
     moveTo, lineTo, closePath: () => { if (row) lineTo(...row[0]); },
     quadraticCurveTo(x1, y1, x, y) { const [x0, y0] = row[row.length - 1]; for (let i = 1; i <= 32; i++) { const t = i / 32, s = 1 - t; lineTo(s * s * x0 + 2 * s * t * x1 + t * t * x, s * s * y0 + 2 * s * t * y1 + t * t * y); } },
     arc(x, y, r, from, end, back = false) {
-      const all = 2 * Math.PI, by = Math.abs(end - from) >= all ? all : (((back ? from - end : end - from) % all) + all) % all, n = Math.max(2, Math.ceil(by / Math.sqrt((8 * fine) / r)));
-      for (let i = 0; i <= n; i++) { const a = from + ((back ? -1 : 1) * by * i) / n; lineTo(x + r * Math.cos(a), y + r * Math.sin(a)); }
+      const all = 2 * Math.PI, by = Math.abs(end - from) >= all ? all : (((back ? from - end : end - from) % all) + all) % all, arc = arcs && !row, step = arc ? Math.max(ARC_STEP, Math.sqrt((8 * Math.max(fine, Math.min(ARC_FINE, r / 1000))) / r)) : Math.sqrt((8 * fine) / r), n = Math.max(2, Math.ceil(by / step));
+      for (let i = 0; i <= n; i++) { const a = from + ((back ? -1 : 1) * by * i) / n; on(x + r * Math.cos(a), y + r * Math.sin(a)); }
+      row.arc = !arc ? 0 : back ? -r : r;
     },
   });
   return rows.filter((r) => r.length > 1);
 }
 /** Rows of places as rows of vertices that go with no point of the picture: how each came over the step is `back` of it, or `back` itself for all of them. */
-export const cameBy = (rows, back) => rows.map((row) => row.map((at) => Object.assign(at, { back: typeof back === 'function' ? back(at) : back })));
+export const cameBy = (rows, back) => rows.map((row) => Object.assign(row.map((at) => Object.assign(at, { back: typeof back === 'function' ? back(at) : back })), { arc: row.arc }));
 /**
  * Strokes, `traces` = [(pen) => …, …], each a path. The look: `width` px wide in the ink `core`, in dashes where there is a `dash`, and under it a line `edge` px wider in the ink `halo`. `from`: the place [x, y] that a straight one is laid out from, its
  * ends always as far from it.
@@ -113,7 +116,7 @@ export function strokeWithChart(ctx, trace, width, ink) {
   const shut = chartWent(ctx);
   if (!shut) { ctx.beginPath(); trace(ctx); ctx.lineWidth = width; ctx.strokeStyle = ink; ctx.stroke(); return; }
   const { G, was } = shut, { came } = G, k = came ? came.by : was.Rpx / G.Rpx, [now, then] = came ? [[came.x, came.y], [came.x, came.y]] : [[G.cx, G.cy], [was.cx, was.cy]];
-  shut.stroke(ctx, cameBy(rowsBy(trace), ([x, y]) => [then[0] + k * (x - now[0]) - x, then[1] + k * (y - now[1]) - y]), { width, core: ink, ground: shut.beside });
+  shut.stroke(ctx, cameBy(rowsBy(trace, 0.05, true), ([x, y]) => [then[0] + k * (x - now[0]) - x, then[1] + k * (y - now[1]) - y]), { width, core: ink, ground: shut.beside });
 }
 
 // ---- marks
@@ -185,7 +188,7 @@ export function smearRings(ctx, list, { width = 0, core }, shapeOf = () => null)
     if (far < shut.goes) continue;
     went.add(m);
     if (far > 2 * r) things.push({ m, v, alpha: m.alpha, dot: { x: m.x, y: m.y, r, hole: Math.max(0, m.r - width / 2) } });
-    else sets.push({ m, width, alpha: m.alpha, rows: cameBy(rowsBy((pen) => pen.arc(m.x, m.y, m.r, 0, 2 * Math.PI), 0.08), back) });
+    else sets.push({ m, width, alpha: m.alpha, rows: cameBy(rowsBy((pen) => pen.arc(m.x, m.y, m.r, 0, 2 * Math.PI), 0.08, true), back) });
   }
   const gone = [...shut.shapes(ctx, things, { edge: 0, rows: rowsOf(things.length), core, halo: core })];
   for (const width of new Set(sets.map((t) => t.width))) gone.push(...shut.lines(ctx, sets.filter((t) => t.width === width), { width, edge: 0, core, halo: core, stands: 0 }));
