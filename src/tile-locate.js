@@ -1,6 +1,6 @@
 // tile-locate.js — which tile of a surface (tree.js) holds a point, walking from one to the next.
 
-import { FLIP_X, I3, apply, flipOf, isBesideH, matDiff, mul, mulInto, applyInto, invInto, mdot, ORIGIN, tidyHigh } from './hyp.js';
+import { FLIP_X, I3, apply, flipOf, horo, inv, isBesideH, matDiff, mul, mulInto, applyInto, invInto, mdot, ORIGIN, rot, tidyHigh, ty } from './hyp.js';
 import { TileSet } from './tile-set.js';
 
 /** Is this step of a walk (its name, an entry's `via`) across a cut that `cross` does not let it cross? */
@@ -17,6 +17,32 @@ export function beyondSides(H, M, x) {
     }
   }
   return far;
+}
+
+/** So deep in a cusp, and deeper, the copy that holds a place is reckoned (roundCusp). A hand goes there in the half-plane alone: in every other chart the middle stays at 2 (model.js, CUSP_DEPTH_MAX) */
+const DEEP = Math.exp(-2.1);
+/** The end of the tile of hexagon H carried by M whose cusp the point x lies deep in; -1: it runs into no such one. (No two can be: the horocycles of length 1 of two cusps do not meet) */
+export function cuspUnder(H, M, x) {
+  for (let i = 0; H.cusped && i < 3; i++) {
+    if (H.end[i].kind !== 'cusp') continue;
+    const N = apply(M, H.end[i].X), level = -mdot(x, N);
+    if (N[2] > 0 && level > 0 && level < DEEP) return i;
+  }
+  return -1;
+}
+/**
+ * Of the copies round a cusp of the tile of hexagon H carried by M, which runs into it at its end i, the one by the point x, which lies deep in that cusp: { M, its frame; at, how far along x lies there: from 0 to a half in the tile itself,
+ * up to a quarter before that and after in its mirror images }. Where the cusp lies in the picture, how deep the picture's middle is in it and how far along the horocycle say how the tile lies, and whole rounds of the cusp are taken
+ * from the last of them.
+ * A walk goes there from copy to copy, thousands of them for a finger's step, and each step multiplies what the last one left. That took the digits by which a picture knows which way the cusp lies. The page stands anew by it at each step of a
+ * hand: from five deep on it was turned at one step or another, and from eight on at each, by up to half a turn, and nine swipes into the cusp of 9∞9 in the half-plane led to an empty pane that no swipe led out of (Wed 30 Dec 2026).
+ */
+export function roundCusp(H, M, i, x) {
+  // (K heads along the cusp's horocycle of length 1 from where the tile begins there, with the cusp to its right, and once round is one unit)
+  const { X, K } = H.end[i], N = apply(M, X), Ki = inv(K), back = inv(M), across = (p) => apply(Ki, apply(back, p))[0], along = across(x) / -mdot(x, N), rounds = Math.floor(along + 0.25);
+  // (the way along is gone at the middle's own depth, where it is short. Up at the horocycle it has the square of the rounds in it, and with x a unit beside the middle, nine deep, the cusp lay on the other side after that)
+  const upright = mul(horo(rounds * N[2] - across(ORIGIN)), mul(ty(-Math.log(N[2])), Ki));
+  return { M: mul(rot(Math.atan2(N[1], N[0]) + Math.PI / 2), flipOf(M) < 0 ? mul(FLIP_X, upright) : upright), at: along - rounds };
 }
 
 const _locatePool = [], _locM = new Float64Array(9), _locInv = new Float64Array(9), _locV = new Float64Array(3);
@@ -65,6 +91,13 @@ export function locate(geo, x, from = null, max = 4000, accept = null, tol = 1e-
         // (all of the tile: where a hexagon with a cusp is cut off for measuring, its chord, is no side of it)
         for (let k = 0; k < H.sides.length; k++) { const s = H.sides[k]; if (s.chord === undefined && mdot(_locV, s.n) > near) { inside = false; break; } }
         if (inside && (!accept || accept(t))) return t;
+        // (who takes any tile that holds x is spared the way round a cusp: it is that copy, or its image in one of the two sides that run into the cusp. By the rim of the picture, eleven units from its middle and more, the numbers do not say so any more, and it is walked as ever)
+        const i = accept ? -1 : cuspUnder(H, t.M, x);
+        if (i >= 0) {
+          const { M, at } = roundCusp(H, t.M, i, x), beside = at < 0 ? H.refl[(i + 1) % 3] : at > 0.5 ? H.refl[(i + 2) % 3] : null, own = beside ? mul(M, beside) : M;
+          if (beyondSides(H, own, x) < 1e-2) return { y: t.y, par: beside ? 1 - t.par : t.par, M: own, Mc: geo.long ? mul(own, geo.C[t.y]) : null };
+          haveLoc = false;
+        }
       }
       if (op) {
         if (!haveLoc) applyInto(_locV, invInto(_locInv, t.M), x);

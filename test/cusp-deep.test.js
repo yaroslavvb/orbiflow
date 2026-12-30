@@ -1,10 +1,11 @@
-// cusp-deep.test.js — a view that stands far from the tile it is told from, as deep in a cusp of the half-plane, where a finger may go twelve units in (model.js, CUSP_DEPTH_MAX_UHP): its hand (hyp.js, flipOf), and what the page
-// makes of it as it stands anew on a nearer copy (tree.js, standInCusp).
+// cusp-deep.test.js — a view that stands far from the tile it is told from, as deep in a cusp of the half-plane, where a finger may go twelve units in (model.js, CUSP_DEPTH_MAX_UHP): its hand (hyp.js, flipOf), and which copy holds a
+// place down there (tile-locate.js, roundCusp), on which the page stands anew (tree.js, reroot).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FLIP_X, FLIP_Y, I3, ORIGIN, apply, flipOf, horo, horoFoot, horoFrame, inv, matDiff, mul, rot, tidy, tidyHigh, tidyInto, tx } from '../src/hyp.js';
+import { FLIP_X, FLIP_Y, I3, ORIGIN, apply, flipOf, horo, horoFoot, horoFrame, inv, matDiff, mul, rot, slide, tidy, tidyHigh, tidyInto, tx } from '../src/hyp.js';
 import { cuspDepth, CUSP_DEPTH_MAX_UHP, deepestCusp, makeModel, parseSignature, placed, refreshView, ROOT_NEAR, rootAt, settle, shift } from '../src/model.js';
-import { locate } from '../src/tile-locate.js';
+import { beyondSides, locate } from '../src/tile-locate.js';
+import { holdOf } from '../src/slider-hold.js';
 
 const TAU = 2 * Math.PI;
 /** Numbers by lot, the same at every run. */
@@ -31,8 +32,8 @@ test('a finger that goes into a cusp of the half-plane as deep as it may, about 
       const deep = cuspDepth(m), into = i < 60, on = into ? (deep < 11.7 ? -0.25 : 0.1 * (some() - 0.5)) : 0.8, side = 0.3 * (some() - 0.5) * (into ? 1 : 0.1);
       const S = mul(mul(mul(rot(up), tx(on)), rot(-up)), mul(mul(rot(up + TAU / 4), tx(side)), rot(-up - TAU / 4))), was = { view: m.st.view, root: m.st.root, _held: m.st._held };
       shift(m, S);
-      const there = () => m.st.view.every(Number.isFinite) && placed(m); let ok = there();
-      if (ok && rootAt(m)[2] > ROOT_NEAR) { settle(m); ok = there(); }
+      if (rootAt(m)[2] > ROOT_NEAR) settle(m);
+      const ok = m.st.view.every(Number.isFinite) && placed(m);
       if (!ok || cuspDepth(m) > Math.max(CUSP_DEPTH_MAX_UHP, deep)) { Object.assign(m.st, was); refreshView(m); continue; }
       const c = apply(S, [Math.cos(up), Math.sin(up), 1]); up = Math.atan2(c[1], c[0]); deepest = Math.max(deepest, cuspDepth(m));
       if (!first && flipOf(m.st.view) !== hand) first = `${name}: turned over at step ${i}, ${cuspDepth(m).toFixed(1)} deep`;
@@ -52,20 +53,55 @@ function standing(name, y, i, deep, along, turn = 0.7, over = false) {
 }
 /** Every cusp that a tile of the surface runs into, [tile, end]. */
 const cuspsOf = (name) => [...makeModel(parseSignature(name)).geo.hex].flatMap(({ end }, y) => [0, 1, 2].filter((i) => end[i].kind === 'cusp').map((i) => [y, i]));
-const NAMES = ['9i9', 'iii', '3ii', 'oooi', 'ooi', '*23i', '2*i3', '*iii', 'xxi'];
+const NAMES = ['9i9', 'iii', '3ii', 'oooi', 'ooi', '*23i', '2*i3', '*iii', 'xxi', '25i', 'o3i'];
+/** The ideal point, in the picture, of the cusp that the middle is in, by the tile that holds the middle. */
+const cuspHere = ({ geo }) => { const t = locate(geo, ORIGIN, null, 16000, null, 1e-9, false, null, {}); return t && deepestCusp(geo, t); };
+/** Does the cusp X lie where it was to lie, `to`, seen from the middle, and as deep in? (Two thousandths of a radian are a px at the foot of the half-plane. The view itself has some four digits of it, eleven deep) */
+function sameCusp(X, to, says) {
+  assert.ok(X, `${says}: no tile under the middle has the cusp`);
+  const beside = Math.hypot(X[0] - to[0] * (X[2] / to[2]), X[1] - to[1] * (X[2] / to[2])) / X[2];
+  assert.ok(beside < 2e-3, `${says}: the cusp lies ${beside.toExponential(1)} of its way off`);
+  assert.ok(Math.abs(Math.log(X[2] / to[2])) < 2e-3, `${says}: ${-Math.log(X[2])} deep`);
+}
 
-test('as the page stands anew deep in a cusp the picture is not turned, and goes no deeper: the cusp lies where it lay', () => {
+test('as the page stands anew deep in a cusp the picture is not turned, and goes no deeper: the cusp lies where it lay, and the page stands on a tile that holds the place it was asked for, thousands of copies on', () => {
   let n = 0;
-  for (const name of NAMES) for (const [y, i] of cuspsOf(name)) for (const [deep, along] of [[7.2, 300], [8, -900], [9.5, 5e3], [10.5, 2e4], [11.9, -7e4]]) for (const over of /[*x]/.test(name) ? [false, true] : [false]) {
-    const { m, X } = standing(name, y, i, deep, along, n, over), was = apply(m.st.view, X), hand = flipOf(m.st.view);
-    settle(m); n++;
-    const now = apply(m.st.view, m.geo.hex[m.st.root].end[i].X), beside = Math.hypot(now[0] - was[0], now[1] - was[1]) / was[2], says = `${name}, tile ${y}, ${deep} deep, ${along} along`;
-    // (by the walk from copy to copy this was up to 2, the cusp on the other side of the picture. Twelve deep the view itself has four digits of it)
-    assert.ok(beside < 1e-3, `${says}: the cusp lies ${beside.toExponential(1)} of its way off`);
+  for (const name of NAMES) for (const [y, i] of cuspsOf(name)) for (const [deep, along] of [[3, 40], [4.3, -200], [6.5, 1500], [7.2, 300], [8, -900], [9.5, 5e3], [10.2, -3e4]]) for (const over of /[*x]/.test(name) ? [false, true] : [false]) for (const aside of [0, 1.3]) {
+    // (`aside`: of the middle of a pane whose panel takes a part of it, as a slider asks: model.js, holdStill)
+    const { m, X } = standing(name, y, i, deep, along, n, over), was = apply(m.st.view, X), hand = flipOf(m.st.view), out = Math.atan2(was[1], was[0]) + TAU / 4, at = apply(mul(rot(out), tx(aside)), ORIGIN), says = `${name}, tile ${y}, ${deep} deep, ${along} along, ${aside} aside`;
+    const t = locate(m.geo, at, null, 400); assert.ok(t && t.y === y, `${says}: no tile is found there`);
+    sameCusp(apply(t.M, X), was, `${says}, the tile there`);
+    settle(m, at); n++;
+    sameCusp(apply(m.st.view, m.geo.hex[m.st.root].end[i].X), was, says);
     assert.equal(flipOf(m.st.view), hand, `${says}: its hand`);
-    assert.ok(Math.abs(cuspDepth(m) - deep) < 1e-3, `${says}: ${cuspDepth(m)}`);
+    const beyond = Math.max(beyondSides(m.geo.hex[y], t.M, at), holdOf(m.geo.hex[m.st.root], m.st.view, at).beyond); assert.ok(beyond < 2e-4, `${says}: the place lies ${beyond} outside of the tile`);
   }
-  assert.ok(n > 60, `${n} views`);
+  assert.ok(n > 250, `${n} views`);
+});
+
+test('nor is it where a hand comes in at one step, from a tile that does not run into that cusp', () => {
+  // (the walk comes by the first tile that does, and went on round the cusp some thousand times from there. The page itself stands on such a tile beside the cusp until two deep: the image of the cusp's own over the seam across from it)
+  for (const name of ['oooi', '2222222i', '23i', '25i']) for (const [y, i] of cuspsOf(name)) for (const deep of [4, 6, 7.5, 9]) for (const aside of [-1.1, 0.6]) {
+    const m = makeModel(parseSignature(name)), { hex } = m.geo, others = [...hex.keys()].filter((q) => q !== y && !hex[q].flat); m.st.root = others[0] ?? y; refreshView(m);
+    shift(m, slide(rootAt(m), ORIGIN));
+    const M = others.length ? m.geo.M[y] : mul(m.geo.M[y], hex[y].refl[i]), X = apply(M, hex[y].end[i].X), way = Math.atan2(X[1], X[0]);
+    const S = mul(mul(rot(way + TAU / 4), mul(tx(aside), rot(-TAU / 4))), mul(tx(-deep - Math.log(X[2])), rot(-way)));
+    shift(m, S); settle(m);
+    sameCusp(cuspHere(m), apply(S, X), `${name}, ${deep} deep, ${aside} aside`);
+  }
+});
+
+test('nor under a quick hand, a unit and more a step, from where the pattern goes out of the half-plane at its foot', () => {
+  // (from two deep on, where a hand goes in the half-plane alone, and the pattern reaches forty px up from its foot. By the walk from copy to copy it was turned there by up to half a turn, from four and a half deep on, at steps of a fifth of a unit)
+  for (const [name, size] of [['25i', 0.25], ['25i', 1], ['4ii', 1], ['xxi', 0.3], ['26i', 0.2], ['*23i', 0.6]]) {
+    const some = lot(29), m = makeModel(parseSignature(name)), [y, i] = cuspsOf(name)[0]; let X = apply(m.geo.M[y], m.geo.hex[y].end[i].X);
+    for (let k = 0; k < 40 + 9 / size; k++) {
+      const way = Math.atan2(X[1], X[0]), deep = -Math.log(X[2]), on = deep < 6.5 ? -size : size * (some() - 0.5), S = mul(mul(rot(way + TAU / 4), mul(tx(2.8 * size * (some() - 0.5)), rot(-TAU / 4))), mul(tx(on), rot(-way)));
+      shift(m, S); if (rootAt(m)[2] > ROOT_NEAR) settle(m);
+      X = apply(S, X);
+      if (X[2] < Math.exp(-1)) { const now = cuspHere(m); sameCusp(now, X, `${name}, steps of ${size}, step ${k}, ${deep.toFixed(1)} deep`); X = now; }
+    }
+  }
 });
 
 test('and it is the same picture: come out of the cusp again, each place is on the copy of the tile that it was on', () => {
