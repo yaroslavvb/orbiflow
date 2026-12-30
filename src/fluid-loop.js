@@ -38,7 +38,7 @@ import { createFluidPaint } from './fluid-paint.js';
 import { createFluidFeed } from './fluid-feed.js';
 import { createFluidStep } from './fluid-step.js';
 import { createFluidTold } from './fluid-told.js';
-import { density } from './browser.js';
+import { coatGain, density } from './browser.js';
 import { restedFor } from './ahead.js';
 import { engineDraws } from './print-kinds.js';
 
@@ -246,7 +246,7 @@ export function createFluidLoop(deps) {
       cellScale: deps.getCellScale ? deps.getCellScale() : 1,
       subtype: euclidSubtype(m),
       deep: m.kind === 'H' && disc && typeof disc.deep === 'function' ? disc.deep() : null,
-      worn: deps.getWornInk?.() ?? 0, wornWithin: deps.getWornWithin?.() ?? 1, slides: domain.isRebuilding(),
+      worn: deps.getWornInk?.() ?? 0, wornWithin: deps.getWornWithin?.() ?? 1, slides: domain.isRebuilding(), finer: coatGain(),
       ...(extra || {}),
     };
   }

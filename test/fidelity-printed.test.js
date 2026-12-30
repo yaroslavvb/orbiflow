@@ -15,8 +15,17 @@ import { finePlaces, fineParts } from '../src/fine-pictures.js';
 import { whole } from '../src/in-steps.js';
 import { finerParts, sightOf } from '../src/open-picture.js';
 import { buildFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
+import { createFluidLoop } from '../src/fluid-loop.js';
+import { createPageFidelity } from '../src/page-fidelity.js';
+import { createCameraAccumulator } from '../src/camera-accumulator.js';
+import { setCoatDensity } from '../src/browser.js';
+import { chartGeom } from '../src/chart.js';
+import { resetFlags } from '../src/flags.js';
 import { shapeOf } from './_open-helpers.js';
 import { drag, notches, openSheet } from './_open-hand-helpers.js';
+import { recordingGL } from './_fluid-card.js';
+import { mountCanvas } from './_gl-mock.js';
+import { withPage } from './support/page-of.js';
 
 const HIS_OO = 'k=oo&p=aAc.cbB&c=2_0_1_o0/2_0_2_o1/3.6_0_0';
 /** A camera on the closed figure, straight on: `px` of the canvas to one of the figure's own units, `turn` about the upright. */
@@ -117,6 +126,42 @@ test('the flat pillows and the cylinder are read by their own repeat; off the sc
   assert.equal(read(away, 3164, 1770), null);
   assert.equal(read({ ...oo, size: 0 }, 3164, 1770), null);
   assert.equal(read(null, 3164, 1770), null);
+});
+
+// ---- beside the scissors, where the Pattern is in sight too and the shape wears the picture that stands there
+/** The page's count of a flow on `sig` in a pane of W by H CSS px, as the page's own loop draws it and its host reads it, on a screen with two px to one of those. `wide`: how many the picture has across it (0: the screen's); `worn`: the cells of ink that the shape asks for. */
+function countOfPane(sig, kind, [W, H], { wide = 0, worn = 0, zoom = 1 } = {}) {
+  const canvas = mountCanvas(recordingGL().gl), was = globalThis.window, m = makeModel(sig), none = () => null, no = () => false, zero = () => 0, noop = () => {};
+  canvas.overlayCanvas.setAttribute = noop; globalThis.window = { devicePixelRatio: 2, innerWidth: 1717, innerHeight: 908 }; resetFlags(); setCoatDensity(wide / W);
+  try {
+    const size = { width: W, height: H }, disc = {
+      zoom, get scaleE() { return 200 * zoom; }, Rpx: () => chartGeom('disc', W, H, 0, zoom).Rpx, rect: () => size, stop: noop, paintView: () => ({ W, H, targetPx: 20, originScale: 200 }),
+      moving: no, holding: no, renderPath: () => '', lodState: none, lodInfo: () => ({ drsScale: 1, patScale: 1 }), blurInfo: none, marksShown: () => ({}), names: () => [], isGlActive: no,
+    };
+    const loop = createFluidLoop({ canvas: canvas.overlayCanvas, getModel: () => m, getPrintKind: () => kind, getChartKind: () => 'disc', getUhpAngle: zero, isDark: () => true, isShown2: () => true, isDecomposing: () => true, getDisc: () => disc, getWornInk: () => worn, request: noop, later: noop, cancelLater: noop });
+    loop.applyOnLoad(); for (let i = 0; i < 3; i++) assert.equal(loop.stepAndRender(1 / 60, { openSec: 1 / 60, stepSec: 1 / 60 }), true, `${sig}: a picture`);
+    const host = createPageFidelity(withPage({
+      rootEl: { classList: { toggle: noop, add: noop, contains: no } }, c2El: size, c3El: size, isDark: () => true, getModel: () => m, getPrint: () => ({ kind, torusMode: 'paint' }), getDisc: () => disc, getChainGl: none, getMotionPacer: none, getStage: none, getPaneBridge: () => ({ on: false, getGl: none }), getPane: none,
+      getFluid: () => ({ hasDomain: () => true, isActive: () => true, isWaves: no, isPainting: no, isRunning: () => true, getGlContext: none, getSceneTex: none, getGpuMetrics: none, consumeTransitions: () => [], stats: () => ({}), getFidelityMetrics: () => loop.getFidelityMetrics() }),
+      getPlayCtrl: () => ({ getPlay: none }), getFluidInitStats: () => ({}), getFstate: () => ({ fluidRunning: true }), getLodGov: () => ({}), getSlideSettleFrames: zero, decSlideSettleFrames: noop, getFrameDrawCount: zero, getLastFrameBlurred: no, isShown2: () => true, isShown3: () => true,
+      fluidy: () => true, activeChart: () => 'disc', isRosette: no, getTimes: () => ({}), fitMain: noop, request: noop,
+    }));
+    host.afterFrameFidelity({ t: performance.now(), dtSec: 1 / 60 }, { blurNow: false, activeDraw: false, camAcc: createCameraAccumulator(), cameraSnap: { view: m.st.view } });
+    const { ppt, worstPpt, simPpt, grade } = host.fidelity.get(); return { ppt, worstPpt, simPpt, grade };
+  } finally { setCoatDensity(0); resetFlags(); canvas.restore(); if (was === undefined) delete globalThis.window; else globalThis.window = was; }
+}
+
+test('with the scissors on a flow is counted by the px of the screen: in the small pane it is as sharp as it would be with no shape that wears it, however many px the picture has for that', () => {
+  // (the shape has a picture of 2048 px, and with the scissors on that is in sight itself, across 334 CSS px of his laptop's window: 6 px to one of those, where the screen has two. By them the ink of ooo and oooo had 2.8 px to a cell in the page's count,
+  // blurry, and 0.9 by the screen's. Found Tue 29 Dec 2026; until then a window of finer ink hid it)
+  const SMALL = [334, 307], LARGE = [1357, 908], near = (a, b) => Math.abs(a / b - 1) < 1e-3;
+  for (const kind of ['jets', 'fluid']) for (const sig of ['ooo', 'oooo', 'oo', '22f', '3333', '2223']) for (const zoom of [0.5, 1, 3]) {
+    const more = { worn: 1408, zoom }, fine = countOfPane(sig, kind, SMALL, { ...more, wide: 2048 }), plain = countOfPane(sig, kind, SMALL, more), name = `${sig} in the ${kind}, ${zoom} times as near: ${JSON.stringify({ fine, plain })}`;
+    assert.ok(plain.ppt > 0 && near(fine.ppt, plain.ppt) && near(fine.worstPpt, plain.worstPpt) && near(fine.simPpt, plain.simPpt) && fine.grade === plain.grade, name);
+    if (zoom === 1) assert.equal(fine.grade, 'sharp', name);
+    // (and in the large pane, where the picture has the screen's own px, the same ink is as many times wider as the pane is larger)
+    const large = countOfPane(sig, kind, LARGE, more).ppt / plain.ppt; assert.ok(Math.abs(large / (LARGE[1] / SMALL[1]) - 1) < 0.03, `${name}, and ${large} times that in the large pane`);
+  }
 });
 
 // ---- what lies open and a hand brings nearer

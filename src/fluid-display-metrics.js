@@ -22,6 +22,18 @@ export function setFidelityOut(out, grid, parentGrid, childActive, childSpan, W,
 }
 
 /**
+ * What a frame said of its picture, by the pixels of the screen. It counts by those of its canvas, and with the scissors on that has several to one of them: it is in sight then in the small pane, and has as many as the shape beside it needs,
+ * which wears it (torus-print.js, fill): 2048 across 334 CSS px of his laptop, three to a pixel. By those a cell of the ink of ooo was 2.8 px wide there, and blurry in the top line; it is 0.9 of the screen's (Tue 29 Dec 2026).
+ */
+export function onScreen(fm) {
+  const { finer } = fm, by = (px) => (px > 0 ? px / finer : px);
+  if (!finer || finer === 1) return fm;
+  const out = { ...fm, regionPpt: fm.regionPpt && Object.fromEntries(Object.entries(fm.regionPpt).map(([side, px]) => [side, by(px)])) };
+  for (const name of ['ppt', 'centerPpt', 'worstPpt', 'parentWorstPpt', 'simPpt', 'centerSimPpt']) out[name] = by(fm[name]);
+  return out;
+}
+
+/**
  * Whether the flow has nothing finer in it than its cells carry: no swirl is added to it, so that it has what its jets make and no more, as the Jets have been since Sat 26 Dec
  * 2026, and it has cells enough for each of its nozzles. How wide such a cell is on the screen says nothing of the picture then.
  */
@@ -74,6 +86,7 @@ export function recordRenderTransitionsAndMetrics(
   const child = ctx.currentDomain.kind === 'H' ? ctx.hypZoomGL : ctx.currentDomain.kind === 'S' ? ctx.sphereZoomGL : ctx.zoomGL;
   ctx.lastFidelityMetrics = {
     dyeReprojections: child?.dyeReprojections?.() ?? 0,
+    finer: frame.args?.finer > 0 ? frame.args.finer : 1,
     ppt,
     centerPpt,
     worstPpt,
