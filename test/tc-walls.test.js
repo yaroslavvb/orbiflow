@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { makeModel, parseSignature } from '../src/model.js';
 import { I3, mul } from '../src/hyp.js';
 import { baseFluidDomain } from '../src/fluid-domain.js';
-import { tcGroup, tcRelations, tcWallWords } from '../src/tc-kernel.js';
+import { orderWords, tcGroup, tcRelations, tcRows, tcTurnings, tcWallWords } from '../src/tc-kernel.js';
+import { cayleyBall, latticeAdd, latticeHas, relationLattice, twistSums } from '../src/tc-group.js';
 import { wallsTold } from '../src/tc-walls.js';
 import { KEPT } from './_tc-lists.js';
 
@@ -30,6 +31,22 @@ test('they are the fluid\'s own walls, each a hair beside its place, and after t
     assert.equal(all.length - base.walls.length, lacks, `${name}: ${all.slice(base.walls.length).map((g) => farOf(g).toFixed(2))} off`);
     assert.deepEqual(own.filter((i) => i >= base.walls.length), all.map((_, i) => i).slice(base.walls.length), `${name}: each has a side`);
   }
+});
+
+test('the corners of the piece say all the relations: a ball of six thousand motions knows no other, and with time turned round neither', () => {
+  // (that ball was made for every surface that the card was opened on, and took half of what the card asks for: 0.33 s of 0.63 over the catalogue)
+  const inside = (rows, all) => { const basis = []; for (const v of all) latticeAdd(basis, v); return rows.every((v) => latticeHas(basis, v)); };
+  let ways = 0;
+  for (const name of ['oo', 'ooo', '3333', '*2223', '23*45', 'oiii', 'of*2', '*642', '234', 'o33', '2*2*2', 'xxx', '*ii*i3', '22222']) {
+    const base = pieceOf(name), { kind, p0, std, reach, walls } = tcGroup(base), gens = std.map(({ M }) => M), ball = cayleyBall(kind, p0, gens, { maxDepth: 9, maxCount: 6000, reach, tell: walls.tell });
+    for (const rev of tcTurnings(base).list.slice(0, 8)) {
+      const signs = rev.map((x) => (x ? -1 : 1)), rows = tcRows(base, 0, rev);
+      const there = [...relationLattice(ball, signs), ...orderWords(kind, gens, walls.tell).map(({ w, n }) => twistSums(Array.from({ length: n }, () => w).flat(), signs, gens.length).c)];
+      assert.ok(inside(there, rows), `${name}, ${rev.join('')}: the ball has a relation that the corners have not`);
+      ways++;
+    }
+  }
+  assert.ok(ways > 60, `${ways} ways that time can run`);
 });
 
 test('two surfaces whose fluid\'s pieces have the same walls to the last bit have a group each', () => {

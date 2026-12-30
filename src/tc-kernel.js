@@ -380,15 +380,19 @@ export function orderWords(kind, gens, tell = null) {
 /** The rows of the standard generators (tcRows says of what). `signs`: +1 for each, and −1 for one that turns time round. In steps. */
 function* rowsBy(grp, signs = null) {
   const basis = [], mats = grp.std.map((g) => g.M), k = mats.length;
-  const ball = yield* cayleyBallBy(grp.kind, grp.p0, mats, { maxDepth: grp.kind === 'S' ? 40 : 9, maxCount: 6000, reach: grp.reach, scale: grp.scale, tell: grp.walls.tell });
-  for (const v of yield* relationLatticeBy(ball, signs)) basis.push({ piv: v.findIndex((x) => x), v });
-  for (const { w, n } of orderWords(grp.kind, mats, grp.walls.tell)) {
-    latticeAdd(basis, signs ? twistSums(Array.from({ length: n }, () => w).flat(), signs, k).c : twistSums(w, null, k).c.map((x) => x * n));
+  yield* wallWordsBy(grp);
+  const { words, whole } = relationsOf(grp);
+  // (where the walls are told, tc-walls.js, the piece's corners say all the relations there are: no ball is made to look for them. On 586 surfaces the rows were the same, and a ball of six thousand took half of what the card asks)
+  if (!whole || !grp.walls.mate) {
+    const ball = yield* cayleyBallBy(grp.kind, grp.p0, mats, { maxDepth: grp.kind === 'S' ? 40 : 9, maxCount: 6000, reach: grp.reach, scale: grp.scale, tell: grp.walls.tell });
+    for (const v of yield* relationLatticeBy(ball, signs)) basis.push({ piv: v.findIndex((x) => x), v });
+    for (const { w, n } of orderWords(grp.kind, mats, grp.walls.tell)) {
+      latticeAdd(basis, signs ? twistSums(Array.from({ length: n }, () => w).flat(), signs, k).c : twistSums(w, null, k).c.map((x) => x * n));
+    }
   }
   // (and the relations the piece itself shows, tcRelations: a ball does not reach round the long ones. One that the
   //  rows have already is not put to them again: where nothing was missing they stay as they were)
-  yield* wallWordsBy(grp);
-  for (const w of relationsOf(grp).words) {
+  for (const w of words) {
     const v = twistSums(w, signs, k).c;
     if (!latticeHas(basis, v)) latticeAdd(basis, v);
   }
@@ -397,9 +401,9 @@ function* rowsBy(grp, signs = null) {
 
 /**
  * The lattice of relations between a set of generators, counted off (tc-group.js, relationLattice): offsets d fit
- * the group when r · d = 0 (mod n) for every row r. For the standard set: from a ball of the group and from what the
- * generators and their products are. For a smaller set: the standard set's rows, carried over by the words that
- * give each set in the other's letters. Rows of k numbers.
+ * the group when r · d = 0 (mod n) for every row r. For the standard set: from the corners of the piece (tcRelations), and
+ * where those may not be all, from a ball of the group and from what the generators and their products are. For a
+ * smaller set: the standard set's rows, carried over by the words that give each set in the other's letters. Rows of k numbers.
  *
  * `rev`: which generators of the set turn time round (tc-store.js; nothing, or none: the rows above). The rows are then
  * those of the offsets in time under these turnings: a word's offset is made of its letters' with a sign for each,
