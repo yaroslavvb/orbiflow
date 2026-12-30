@@ -379,8 +379,9 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // the thread that puts the pictures of every page on the screen: 150 ms for the print's, on a card that never saw it, in the first
   // press of the Surface's tab. Nothing is seen of them. They let nothing through (NEVER); and the figure is painted first, as it
   // stands, for a canvas in sight is empty again once its picture is on the screen. (key: the program's texts and the way it draws, by which the next visit knows it.)
-  const first = ([vs, fs], way, draw) => ({
-    key: nameOfTexts(vs, fs) + way,
+  // (`smears`: where it is a draw into the shutter's frame, is the figure that is up smeared with it?)
+  const first = ([vs, fs], way, draw, smears = null) => ({
+    key: nameOfTexts(vs, fs) + way, smears,
     make() {
       paint(cam);
       gl.depthFunc(gl.NEVER); draw(); gl.depthFunc(gl.LESS);
@@ -389,10 +390,11 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   });
   /**
    * Before the picture that goes through every pass (openShutter, warming), what it is drawn with for the first time: one behind each picture, once the card is through with the one before. A card that builds it anew at each visit has one program of 38,000 signs among it, and all of it in one picture
-   * held a phone's for 0.05 s, right behind the first picture of a figure (Wed 30 Dec 2026). Not where they are new to it: each is a quarter of a second then, and the pane beside waits for its own. true while there is any.
+   * held a phone's for 0.05 s, right behind the first picture of a figure (Wed 30 Dec 2026). Not where they are new to it: each is a quarter of a second then, and the pane beside waits for its own. (And none that another figure is smeared with: on the second visit a press of the tab had three of
+   * those made for the first time of all, 57 ms and 8 pictures on the played phone's card.) true while there is any.
    */
   function isPreparing() {
-    const i = thePace.isBack() ? firsts.findIndex(({ key }) => key.endsWith('smeared')) : -1;
+    const i = thePace.isBack() ? firsts.findIndex(({ smears }) => smears?.()) : -1;
     if (i < 0) return false;
     if (!cardIsBusy()) { const [one] = firsts.splice(i, 1); one.make(); turnsOf(gl).sent(one.key); }
     request();
@@ -403,7 +405,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const toDraw = () => [                         // (those of a torus last: it takes them from the end)
     // (what the first picture of a print is drawn with, and the lines on it; and the same as it is smeared, which the second picture tries: openShutter, warming)
     first(PRINT[0], 'print0', print(0)), first(PLAIN[1], 'laid', laid),
-    first(PRINT[0], 'smeared', () => blur.first(print(0))), first(PLAIN[1], 'laid smeared', () => blur.first(laid)),
+    first(PRINT[0], 'smeared', () => blur.first(print(0)), () => printed()), first(PLAIN[1], 'laid smeared', () => blur.first(laid), () => printed() && (fig.linesFrom >= 0 && fig.piSolid > fig.linesFrom || !!torusUnfold.shape.rims)),
     ...[[1, 1], [1, 2], [2, 3], [2, 4], [0, 5], [0, 6]].map(([of, n]) => first(PRINT[of], 'print' + n, print(n))),
     first(PLAIN[0], '3d', () => firstWith(ball, ballMesh.vao)),
     first(PLAIN[2], '3d', () => firstWith(bead, beadMesh.vao)),

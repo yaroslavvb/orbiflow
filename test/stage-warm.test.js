@@ -222,18 +222,6 @@ test('the first picture that is drawn in some way tells the page\'s line to its 
 });
 
 // (a phone's card keeps the programs of a visit and builds what they draw with anew: the largest of them is 38,000 signs long, and the second picture of a figure, which tries every pass, had it into the shutter's frame with seven more, 0.05 s behind the first. Wed 30 Dec 2026)
-test('what a figure is smeared with has its first draws one behind each picture, once the card is through with the last, and the picture that tries every pass comes after them', async (t) => {
-  const isBack = t.mock.method(thePace, 'isBack', () => true), seen = async () => {
-    const { stage, gl } = openStage(t), grew = [];
-    stage.setPose(modelPose('torus')); stage.render(900); await settled();
-    for (let i = 0, had = gl.aside.size; i < 14; i++) { if (i === 2) gl.card.behind = 3; stage.render(1000 + 17 * i); grew.push(gl.aside.size - had); had = gl.aside.size; }
-    return [Math.max(...grew), grew.filter(Boolean).length];
-  };
-  assert.deepEqual(await seen(), [1, 3]);
-  isBack.mock.mockImplementation(() => false);
-  assert.deepEqual(await seen(), [1, 1], 'where they are new to the card it is all in that one picture: each is a quarter of a second then, and the pane beside waits for its own');
-});
-
 // ---- the first picture of a figure
 
 /** A sheet of one triangle, as a printed shape has it (gl3-printed.js). */
@@ -257,6 +245,20 @@ for (const [what, [pose, dress]] of Object.entries(WEARS)) test(`a figure is not
   assert.equal(stage.awaiting(), false);
   assert.equal(drawn()[0], 'drawn by 9', 'the first picture has the print on it');
   assert.deepEqual([gl.waits.filter((x) => x !== 'finished'), gl.early], [[], []], 'and nobody has waited for it');
+});
+
+// (a phone's card keeps the programs of a visit and builds what they draw with anew: the largest of them is 38,000 signs long, and the second picture of a figure, which tries every pass, had it into the shutter's frame with seven more, 0.05 s behind the first. Wed 30 Dec 2026.
+//  And of the four draws into that frame that are made ahead two are other figures': the first of these mends had all of them made behind the first picture of any, and a press of the tab on the second visit lost 8 pictures for three that no visit had needed, where it had lost one)
+test('what a figure is smeared with has its first draws one behind each picture, once the card is through with the last, and the picture that tries every pass comes after them; what only another figure is smeared with is not made for it', async (t) => {
+  const isBack = t.mock.method(thePace, 'isBack', () => true), seen = async ([pose, dress]) => {
+    const { stage, gl } = openStage(t), grew = [];
+    stage.setPose(pose); dress(stage); stage.render(900); await settled();
+    for (let i = 0, had = gl.aside.size; i < 14; i++) { if (i === 2) gl.card.behind = 3; stage.render(1000 + 17 * i); grew.push(gl.aside.size - had); had = gl.aside.size; }
+    return grew.filter(Boolean);
+  }, printed = WEARS['the print of its own shape'], railed = [printed[0], (stage) => stage.setTorusUnfold({ shape: { ...sheet, rims: { verts: new Float32Array(12), tri: new Uint32Array([0, 1, 2]), lay() {}, pales: false } }, t: 0.5, tile: 0, zoom: 1 })], bare = [modelPose('torus'), () => {}];
+  assert.deepEqual([await seen(printed), await seen(railed), await seen(bare)], [[1], [1, 1], [1]], 'its print; its print, and its mirrors\' lines behind the next; and one without a print has it in that one picture');
+  isBack.mock.mockImplementation(() => false);
+  assert.deepEqual([await seen(printed), await seen(railed), await seen(bare)], [[1], [2], [1]], 'where they are new to the card it is all in that one picture: each is a quarter of a second then, and the pane beside waits for its own');
 });
 
 // (found Sun 27 Dec 2026: the donut in the Jets is drawn with the figure's own programs, and the scissors have it cut with the print's. They make the pane narrower with the same press, and until the print's had come, at the first press
