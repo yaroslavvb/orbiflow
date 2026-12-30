@@ -111,8 +111,8 @@ export function createTurnSolve({ deps, loop, turnWanted, fluidGL }) {
     loop.turnCatches = true;
     on(out);
     solveLeft = rest;
-    // (those few steps are the first pictures of a visit: with six in each, of 141 passes on ∗642, these came 40 ms apart on a phone's card, one after another. Wed 30 Dec 2026)
-    if (fluidGL.giveTurnFilm(film)) { again = film; solvePace = createTurnPace(!!fluidGL.turnStats().touch, true); }
+    // (those few steps are the first pictures of a visit: with six in each, of 141 passes on ∗642, these came 40 ms apart on a phone's card, one after another. Wed 30 Dec 2026. A desk's card bears what it always had: begun with one there, his view was whole 0.08 s later on an M4 that had lost no picture)
+    if (fluidGL.giveTurnFilm(film)) { again = film; if (fluidGL.turnStats().touch) solvePace = createTurnPace(true, true); }
     else { solveLeft = Math.max(rest + out, solveFlow); on(rest - solveLeft); loop.turnCatches = solveLeft <= solveFlow; }
     say(true);
   }

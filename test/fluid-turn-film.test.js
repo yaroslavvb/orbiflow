@@ -173,9 +173,9 @@ test('a film that is given has the flow and the wind of every moment, each laid 
 
 test('a solve ends with walks and no steps, but on a piece with a cusp; a film that is given leaves out the search for the flow, and the clock is where it would have been', () => {
   const { d } = lay('*442', 't4.r1.0.r2'), T = turnFor(d).period, period = numbered(T, 12);
-  const open = (walks, takes = true) => {
+  const open = (walks, takes = true, touch = false) => {
     const loop = { fluidDomain: d, jetClock: 0, jetSet: null, turnGain: 0, turnCatches: false }, did = { walks: [], given: [] }, heard = [];
-    const solve = createTurnSolve({ deps: {}, loop, turnWanted: () => true, fluidGL: { turnStats: () => ({ touch: false, ready: false }), turnAwaited: () => false, setTurn(o) { Object.assign(did, o); }, canWalkTurn: () => walks, walkTurn(k, all) { did.walks.push([k, all, loop.jetClock]); return true; }, giveTurnFilm(f) { did.given.push([f, did.clock]); return takes; }, readTurnFilm: () => period } });
+    const solve = createTurnSolve({ deps: {}, loop, turnWanted: () => true, fluidGL: { turnStats: () => ({ touch, ready: false }), turnAwaited: () => false, setTurn(o) { Object.assign(did, o); }, canWalkTurn: () => walks, walkTurn(k, all) { did.walks.push([k, all, loop.jetClock]); return true; }, giveTurnFilm(f) { did.given.push([f, did.clock]); return takes; }, readTurnFilm: () => period } });
     solve.onFilm((w) => heard.push(w));
     solve.arm(true);
     return { solve, loop, did, heard, run() { let steps = 0, sixtieths = 0; solve.takeFilm(); while (solve.left() > 0) { if (solve.isWalking()) solve.walk(); else { const n = solve.stepOf(); steps++; sixtieths += n; loop.jetClock += n / 60; solve.drive(); solve.took(n); } } solve.told(); return { steps, sixtieths }; } };
@@ -202,6 +202,8 @@ test('a solve ends with walks and no steps, but on a piece with a cusp; a film t
     assert.deepEqual([b.did.walks.length, ...b.did.given.map(([f, t]) => [f === period, +t.toFixed(9)])], [TURN_WALKS, [true, +((flow - TURN_WARM) / 60).toFixed(9)], [true, +(flow / 60).toFixed(9)]], 'the engine has it at the clock that it is told of, and once more when the pressure has come');
     assert.equal(b.solve.giveFilm(period), false, 'a solve that has ended takes none');
   }
+  // (its few steps are the first pictures of a visit: a phone begins them with one a frame, and a desk's card with as many as ever. With one there too his view was whole 0.08 s later on an M4 that had lost no picture: Wed 30 Dec 2026)
+  assert.deepEqual([[true, true], [true, false], [false, true], [false, false]].map(([touch, isGiven]) => { const p = open(true, true, touch); if (isGiven) p.solve.giveFilm(period); p.solve.begin(); p.solve.takeFilm(); return p.solve.stats().steps; }), [1, 2, 3, 3]);
   // ---- what is none, and one that the card would not take
   const c = open(true); assert.equal(c.solve.giveFilm({ ...period, period: T + 1 }), false); assert.equal(c.solve.giveFilm(null), false);
   const no = open(true, false); no.solve.giveFilm(period); no.solve.begin(); assert.equal(no.run().sixtieths, flow, 'the flow is found as ever'); assert.ok(Math.abs(no.loop.jetClock - flow / 60) < 1e-9);
