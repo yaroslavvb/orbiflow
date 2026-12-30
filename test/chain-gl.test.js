@@ -1023,6 +1023,22 @@ test('beside a print that runs only those are drawn with that the page\'s own re
   assert.ok(await upTo({ paintAgain(under) { again++; under(); return true; } }) >= 0);
   assert.ok(again <= 1, `${again} pictures more`);
 });
+// (it was begun so with its bar: beside the Jets of 235, that nobody had touched, the page's progress said "Compiling sphere pattern shaders" for 35 to 55 ms on an M4, and the bar comes up after 60)
+test('a ball\'s painter is begun beside a print that runs where the page\'s record has it, and nowhere else; and the page\'s bar says nothing of it, for nobody has asked', async (t) => {
+  const { metBefore } = await import('../src/card-programs.js'), { shaderCompile } = await import('../src/shader-compile.js');
+  let isMet = false;
+  t.mock.method(metBefore, 'has', () => isMet);
+  const { chain } = onColdCard(t), told = () => { const { active, quiet, jobs } = shaderCompile.getState(); return [active, quiet, jobs.map((j) => j.label)]; };
+  chain.foresee({ kind: '', on: 'S' });
+  chain.open();
+  await isMade(chain);
+  await shaderCompile.whenIdle();
+  assert.deepEqual([chain.beginBall(), told()], [false, [false, false, []]], 'it is new to the card');
+  isMet = true;
+  assert.deepEqual([chain.beginBall(), told()], [true, [true, true, ['Compiling sphere pattern shaders']]]);
+  assert.equal(chain.beginBall(), false, 'once');
+  await shaderCompile.whenIdle();
+});
 
 // (Mon 28 Dec 2026: with the list open the marks' two programs and the shutter were linked by the press itself, and the canvas's painter had the picture for 0.15 s more)
 test('where a press may be near the card links all that a print of the short list is drawn with, and draws with no more than one at rest is; beside a print that runs by itself one program to a step, and draws with none', async (t) => {

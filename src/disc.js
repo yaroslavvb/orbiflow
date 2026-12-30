@@ -2223,7 +2223,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   D.prepareAside = () => {
     if (!chainGL || !(theLinks.isBeside() || isBackAtHand())) return false;
     // (a ball has a painter of its own on that context. Its programs come one after another by themselves, each drawn with at once: where that costs next to nothing)
-    if (!chainGL.isInitialized() || (D.kind === 'S' && chainGL.lacksBall())) { D.prepareGL(); return true; }
+    if (!chainGL.isInitialized()) { D.prepareGL(); return true; }
+    if (D.kind === 'S' && chainGL.beginBall()) return true;
     return chainGL.firstDraw(firstOfPress(toList()), { links: linkedForPress(toList()), isAside: true });
   };
   /** May what a press near brings be made under a picture that moves? (chain-gl-programs.js) */

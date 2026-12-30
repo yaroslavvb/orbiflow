@@ -925,8 +925,9 @@ export function createChainGL(overlayCanvas, opts = {}) {
     return !!(gated && gated.isReady());
   }
 
-  function ensureSpherePass() {
-    if (!spherePass) spherePass = createSphereCubemapPass(gl, emptyVao, { asyncCompile, onReady: onShadersReady, srgb: isSrgbFboSupported(), isShown: () => active, isNext: () => programs.told()?.isBall !== false });
+  /** isAhead: no picture has asked for it, and the page's bar says nothing of it. */
+  function ensureSpherePass(isAhead = false) {
+    if (!spherePass) spherePass = createSphereCubemapPass(gl, emptyVao, { asyncCompile, onReady: onShadersReady, srgb: isSrgbFboSupported(), isShown: () => active, isNext: () => !isAhead && programs.told()?.isBall !== false });
     return spherePass;
   }
 
@@ -1666,8 +1667,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
     /** The context opened and its programs begun, now, and the ball's if one is up: for a turn that draws no picture. */
     open: (ball = false) => ensureReady(true) && !!(!ball || !ready || ensureSpherePass()),
     isInitialized: () => inited && ready && !lost,
-    /** Is the ball's painter still to be begun, and did the card make it on an earlier visit? */
-    lacksBall: () => !spherePass && isBallMet(),
+    /** The ball's painter is begun, beside a picture that has no need of it, if the card made it on an earlier visit. Whether it was, now. */
+    beginBall: () => !spherePass && isBallMet() && !!ensureSpherePass(true),
     isActive: () => active,
     peekGL: () => (inited && ready && !lost ? gl : null),
     getGL: () => (ensureReady() ? gl : null),
