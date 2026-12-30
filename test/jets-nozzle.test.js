@@ -639,23 +639,23 @@ test('a tile names a narrow nozzle wherever the fluid brings its ink in a step: 
   }
 });
 
-test('a print that is stopped grows on at each new size until the older ink has gone, and ends at the moment at which it stood; under Time + Color it goes on round its period, and its clock never back', () => {
+test('a print that is stopped grows on at each new size until the older ink has gone, and ends at the moment at which it stood; under Time + Color it goes on round its period, and its clock never back; and where time turns round it does so twice, for half of the picture is the ink of a round before', () => {
   const none = () => {}, no = () => false, yes = () => true, ROUND = 360;
-  for (const period of [0, TC_PERIOD]) {
-    const loop = { needsSeed: false, seedRemaining: 0, jetClock: 20, brushPending: false, fluidNeedsRender: false, fluidDomain: period ? { tc: { period } } : {} }, is = { paused: true, due: false }; let steps = 0, back = 0, last = 20;
+  for (const [period, rounds] of [[0, 1], [TC_PERIOD, 1], [TC_PERIOD, 2]]) {
+    const loop = { needsSeed: false, seedRemaining: 0, jetClock: 20, brushPending: false, fluidNeedsRender: false, fluidDomain: period ? { tc: { period, ...(rounds > 1 && { turn: { period } }) } } : {} }, is = { paused: true, due: false }; let steps = 0, back = 0, last = 20;
     const { run, growOn } = createFluidStep({
       loop, reqFrame: none, ensureFluidDomain: none, sideAt: none, isPrintPaused: () => is.paused, settings: { checkFeedback: none },
       ask: { isJetsOn: yes, isWaves: no, isClocksOverlay: no, engineLive: yes, turnWanted: no }, feed: { run(dt) { loop.jetClock += dt; } },
       solve: { follow: none, canBegin: no, hasFilm: no, isDue: () => is.due, left: () => 0, flowOnly: no, drive: none, told: none, took: none, frameSteps: () => 0 },
       fluidGL: { isShadersReady: yes, isFarAwaited: no, setHoldClock(t) { back += t < last; last = t; }, step: () => { steps++; return true; } },
-    }), name = period ? 'Time + Color' : 'no period', idle = () => !loop.needsSeed && !loop.seedRemaining;
+    }), name = rounds > 1 ? 'time that turns round' : period ? 'Time + Color' : 'no period', idle = () => !loop.needsSeed && !loop.seedRemaining;
     // (under a slider a change comes in every picture, long before the one before it is through)
     for (let k = 0; k < 9; k++) { growOn(); run(1 / 60, {}); }
     const under = steps;
     for (let k = 0; k < 900 && loop.seedRemaining > 0; k++) run(1 / 60, {});
-    assert.ok(under >= 9 && steps - under >= ROUND - 2 && steps - under <= (period ? 2 : 1) * ROUND, `${name}: ${under} steps under the slider and ${steps - under} after it`);
+    assert.ok(under >= 9 && steps - under >= rounds * ROUND - 2 && steps - under <= (rounds + (period ? 1 : 0)) * ROUND, `${name}: ${under} steps under the slider and ${steps - under} after it`);
     const off = loop.jetClock - 20;
-    assert.ok(Math.abs(off - 2 * period) < 1e-9 && back > 0 === !period, `${name}: the clock ends ${off} s on, and has gone back ${back} times`);
+    assert.ok(Math.abs(off - (rounds + 1) * period) < 1e-9 && back > 0 === !period, `${name}: the clock ends ${off} s on, and has gone back ${back} times`);
     const all = steps; run(1 / 60, {}); assert.equal(steps, all, `${name}: and then it stands`);
     // (one that runs has the new ink anyway; a first picture that is still to come, or a solve, has no other)
     is.paused = false; growOn(); assert.ok(idle(), `${name}: one that runs just runs on`);

@@ -3,6 +3,7 @@
 // (fluid-turn-solve.js), several to a frame.
 
 import { readRealNow } from './perf.js';
+import { TURN_SOLVE } from './tc-turn.js';
 
 const SEED_STEPS = 72, SEED_RATE = 60, SEED_MAX_STEPS_PER_FRAME = 2, SEED_BUDGET_MS = 3.0;
 /** The steps in which the ink of a running print has gone: six seconds, which is the period of "Time + Color" too (tc-store.js, TC_PERIOD). */
@@ -55,12 +56,14 @@ export function createFluidStep({ loop, ask, settings, solve, feed, fluidGL, req
   /**
    * What was set shows in the ink that comes from now on, and a stopped print gets none. So it grows on until the ink of before has gone, and ends at the moment at which it stood. Under "Time + Color" all of the jets come round in that time, and it
    * just goes on: with a clock that goes back a film would begin anew (fluid-turn-gl.js, setClock). Otherwise each jet has a round of its own, and the clock goes back first.
+   * Where time turns round it takes two of those rounds, as the ink of a solve does (TURN_SOLVE.ink): half of what is on show is the film's ink of up to a round ago, and that has the size that was set then. After one the pictures of ∗442, 22∗ and 432 were 4.3
+   * to 5.7 levels of 255 off what they come to, with grey remains of the wide streams beside the thin ones, and after two under 1 (Wed 30 Dec 2026).
    */
   function growOn() {
     if (!isPrintPaused() || !isJetsOn() || loop.needsSeed || solve.isDue()) return;   // (a first picture that is to come, or a solve, lays all of its ink anew)
-    const period = loop.fluidDomain?.tc?.period || 0;
+    const { period = 0, turn } = loop.fluidDomain?.tc || {}, least = (turn ? TURN_SOLVE.ink : 1) * GROW_STEPS;
     if (period <= 0) { goBack(GROW_STEPS - loop.seedRemaining); loop.seedRemaining = GROW_STEPS; }
-    else if (loop.seedRemaining < GROW_STEPS) loop.seedRemaining += Math.round(SEED_RATE * period);   // (whole rounds: under a slider one change follows another)
+    else while (loop.seedRemaining < least) loop.seedRemaining += Math.round(SEED_RATE * period);   // (whole rounds: under a slider one change follows another)
   }
   function growStopped(solving, solveSteps, stepOpts) {
     const syncSeed = !!(stepOpts && stepOpts.syncSeed);
