@@ -984,6 +984,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
         if (pieces.length) { layDown(fineTile, wide, high, [scale, 0, 0, scale], box, pieces); put(fineTile.canvas); done = true; }
       }
     } finally { stand(was); }
+    // (and the list of what is printed is that picture's, seen from its place: who asks for the Pattern's before the stage is given back has it made anew. Found Wed 30 Dec 2026, before it was live: on a phone the stage is given back after the last of
+    // them alone, and the target of a cut of oo, pressed between two, brought a place four units from the cut to the middle)
+    page.pane.scStale = true;
     // (and the canvas that they were laid on is given back with the last of them: 17 MB)
     if (back) { drawApart(false); fineTile.canvas.width = fineTile.canvas.height = 1; }
     return done;

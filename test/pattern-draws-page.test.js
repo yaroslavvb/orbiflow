@@ -100,3 +100,16 @@ test('a window that grows until there is room for the small pane has the Pattern
     assert.equal(grown.flatMap((l) => l.names).at(-1), 4, `${print}, wide: ${JSON.stringify(grown)}`); assert.ok(names.length === 4 && names.every(([a]) => a === 1), JSON.stringify(names));
   }
 });
+
+// (each is painted on the stage outside of any frame, seen from a place of its own: fine-coat.js, torus-print.js, paintApart. Until Wed 30 Dec 2026 a phone had the stage given back after each of them, too, though nobody sees it there)
+test('at rest a hyperbolic shape on a phone has its sharp pictures, and the stage is given back once, after the last of them. The target of a cut that is pressed between two of them brings that cut to the middle all the same', async () => {
+  const PRESSED = (o, id) => { const { painted, pictures } = o.motion.coat(); window.watched.next(); if (!window.aimed && painted > 0 && painted < pictures) { window.aimed = true; o.show(id); } };
+  const LIES = (o, id) => JSON.stringify([!!window.aimed, ...o.scene().lines.filter((l) => String(l.c) === String(id)).map((l) => Math.abs(l.n[2])).sort((a, b) => a - b).slice(0, 1)]), SAYS_COAT = (o) => JSON.stringify(Object.values(o.motion.coat()));
+  for (const [address, id] of [['k=oo&print=pebbles', 2], ['k=of&print=rings', 1]]) {
+    const [[lines], [on, pictures, painted]] = await walk('pixel-10', address, [press('setTheme', 'light'), next(60), says, inPage(SAYS_COAT)]), drawn = lines.flatMap((l) => l.names);
+    assert.ok(on && painted === pictures && pictures > 2, `${address}: ${painted} of ${pictures} are painted`);
+    assert.equal(drawn.filter((n) => n === 0).length, pictures, `${address}: ${drawn}`); assert.equal(drawn.slice(drawn.indexOf(0)).filter((n) => n > 0).length, 1, `${address}: and once more as the page has it, at the end: ${drawn}`);
+    const [[aimed, off]] = await walk('pixel-10', address, [press('setTheme', 'light'), Array.from({ length: 90 }, () => inPage(PRESSED, id)), press('setTheme', 'dark'), inPage(LIES, id)]);
+    assert.ok(aimed, 'it was pressed between two'); assert.ok(off < 0.01, `${address}: the line of the cut lies ${off} from the middle`);
+  }
+});
