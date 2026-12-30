@@ -6,7 +6,7 @@ import { subdivideH2 } from '../src/smooth.js';
 import { tilesAbout } from '../src/tile-walk.js';
 import { skinParts } from '../src/skin-print.js';
 import { asItStands, standOn } from '../src/body-map.js';
-import { hexagonsOf, pointIn } from '../src/body-places.js';
+import { hexagonsOf } from '../src/body-places.js';
 import { invMove, modelOf, move } from '../src/flat.js';
 import { isDiscShape } from '../src/printed-shapes.js';
 import { latticeRange } from '../src/euclid-scene.js';
@@ -296,6 +296,41 @@ export function nearCopies(model, rule, mesh, home, ready = null, handed = false
 }
 
 // ---- the places of a body's points (body-places.js)
+/** The seams that a point goes over on its way (pointIn). */
+const _over = new Int8Array(16);
+/** Where the point i lies in its hexagon, as the model has that hexagon (hexagonsOf), into Q from o on. side: 1 on a front hexagon, −1 on a back one, whose cuffs run the other way. */
+function pointIn({ W, S, deep }, { T, keep, slide, last, seams, out }, side, i, Q, o) {
+  let x = 0, y = 0, z = 0, gone = 0;
+  for (let e = 0, t = 0, j = 6 * i; e < 3; e++, t += 6, j += 2) {
+    let a = W[j], b = W[j + 1];
+    const s = keep[e];
+    // (the same share of the new side as of the old; what is put right fades with the side's own weight)
+    if (s !== null && a + b > 0) { const { E } = s, w = Math.exp(s.two * S[3 * i + e]), sum = a + b, d = sum * (sum * ((E * E - w) / ((E - 1) * (E + w))) - a); a += d; b -= d; }
+    x += a * T[t] + b * T[t + 3]; y += a * T[t + 1] + b * T[t + 4]; z += a * T[t + 2] + b * T[t + 5];
+  }
+  const r = 1 / Math.sqrt(Math.max(1e-300, z * z - x * x - y * y));
+  x *= r; y *= r; z *= r;
+  // (one slide after another, each by where the last has left the point: each keeps the lines at one distance from its cut, and so no two points ever meet)
+  for (let e = 0; e <= last; e++) {
+    const s = slide[e];
+    if (s === null) continue;
+    const h = x * s.n[0] + y * s.n[1] - z * s.n[2];
+    if (!(Math.abs(h) < s.reach)) continue;
+    // (it dies away as steeply on this side of the cut as on the other: straightAt)
+    const r1 = Math.abs(h), u = Math.log(r1 + Math.sqrt(r1 * r1 + 1)) / s.width, d = side * s.shift * (1 - u * (s.first - s.then * u * u)), p = s.p[0] * x + s.p[1] * y + s.p[2] * z, v = s.v[0] * x + s.v[1] * y + s.v[2] * z;
+    // (by d along the cut: sh is sinh d, ch is cosh d less 1, both from one power)
+    const w = Math.exp(d / 2), half = (w - 1 / w) / 2, sh = half * (w + 1 / w), ch = 2 * half * half, p1 = ch * p + sh * v, v1 = sh * p + ch * v;
+    x += s.a[0] * p1 + s.b[0] * v1; y += s.a[1] * p1 + s.b[1] * v1; z += s.a[2] * p1 + s.b[2] * v1;
+    // (it may have gone over a seam, where the next cut to slide by is the neighbour's own: so it is told in that hexagon, the mirror image of this one)
+    for (let k = 0; e < last && k < 3 && gone < 16; k++) {
+      const m = seams[k], b = 2 * (x * m[0] + y * m[1] - z * m[2]);
+      if (b > 0) { x -= b * m[0]; y -= b * m[1]; z -= b * m[2]; side = -side; _over[gone++] = k; k = -1; }
+    }
+  }
+  while (gone > 0) { const m = seams[_over[--gone]], b = 2 * (x * m[0] + y * m[1] - z * m[2]); x -= b * m[0]; y -= b * m[1]; z -= b * m[2]; }
+  if (deep !== null && deep[2 * i] > 0) { const m = out[deep[2 * i + 1]], ch = Math.cosh(deep[2 * i]), sh = Math.sinh(deep[2 * i]); x = ch * x - sh * m[0]; y = ch * y - sh * m[1]; z = ch * z - sh * m[2]; }
+  Q[o] = x; Q[o + 1] = y; Q[o + 2] = z;
+}
 export function inHexagons(body, model) {
   const { tiles: { list }, tile, n } = body, hexagons = hexagonsOf(body, asItStands(model)), kept = (body.kept ??= { words: [], Q: new Float64Array(3 * n) }), words = hexagons.map((H) => H && H.word), anew = words.map((w, y) => w !== kept.words[y]);
   // (a slider changes the hexagons beside its cut: of the others it is known from the step before)

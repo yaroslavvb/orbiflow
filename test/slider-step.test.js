@@ -15,10 +15,12 @@ import { extrudeCurve } from '../src/gl3-mesh.js';
 import { mul, rot, tx } from '../src/hyp.js';
 import { cutsOf, doCut, featuresOf, makeModel, refresh, setLen, setTw } from '../src/model.js';
 import { collars, OVERLAP } from '../src/pattern.js';
+import { createPageReport } from '../src/page-report.js';
 import { nearCopies, reachesPast, reachOf } from '../src/printed-near.js';
 import { printOf } from '../src/prints.js';
 import { skinPrint } from '../src/skin-print.js';
 import { wornShape } from '../src/skin-sheet.js';
+import { curveOf, subdivideH2 } from '../src/smooth.js';
 import { tcPillowMark } from '../src/tc-kernel.js';
 import { TileSet } from '../src/tile-set.js';
 import { hiddenBehind } from '../src/vendor/zipper/render3d-mesh.js';
@@ -52,7 +54,7 @@ test('the mesh of a stone is the one that it was, closed or a strip, for every p
   for (const sig of ['5555', '3333', '237', '2223', 'oo', 'ooo', '222i', '33*', '22*22', '*2323', 'ff', 'f*', '33f', 'xxx', 'iii', '*2*3', '4*3', '*i23', '22222']) for (let k = 0; k < 3; k++) {
     const m = makeModel(sig), starts = Object.fromEntries(featuresOf(m).map((x) => [x.key, 6 * rnd() - 3]));
     if (cutsOf(m).length) slid(m, rnd);
-    for (const stones of Object.values(printOf(m, starts, 'pebbles'))) for (const poly of stones || []) if (poly?.length) same(sig, poly, rnd() < 0.2 ? { within: 0.002 } : undefined);
+    for (const stones of Object.values(printOf(m, starts, 'pebbles'))) for (const poly of stones || []) if (poly?.length) same(sig, poly, rnd() < 0.2 ? { within: [1e-4, 1e-3, 0.002][k] } : undefined);
   }
   // (and outlines that no print has: with one point twice, either way round, not seen from their middle)
   for (let k = 0; k < 900; k++) {
@@ -62,6 +64,16 @@ test('the mesh of a stone is the one that it was, closed or a strip, for every p
   }
   assert.ok(round > 700 && strips > 300, `${round} closed ones and ${strips} strips`);
   for (let k = 0; k < 4000; k++) { const p = [0, 1, 2].map(() => place(2 * rnd(), 7 * rnd())); if (k % 40 === 0) p[1] = p[0].slice(); for (const sign of [1, -1]) assert.equal(partsAt(was.hypOutwardPt(...p, sign), hypOutwardPt(...p, sign)), ''); }
+});
+
+test('the line of a stone and the fill within it have one curve, and a strand that only begins at the same point has its own', () => {
+  const rnd = drawn(13), place = (r, phi) => [Math.sinh(r) * Math.cos(phi), Math.sinh(r) * Math.sin(phi), Math.cosh(r)], ring = Array.from({ length: 24 }, (_, i) => place(0.4 + 0.2 * rnd(), (2 * Math.PI * i) / 24));
+  const told = ({ pts, sub, maxDs, maxZ }) => ({ points: pts.map((p) => [...p]), before: pts.prev, after: pts.next, sub, maxDs, maxZ }), curve = curveOf(ring);
+  assert.ok(curve.pts.length > 40 && curveOf(ring.slice()) === curve, 'the same points, in another list: made once');
+  const open = (more) => Object.assign(ring.slice(), { open: true, ...more }), beyond = { prev: place(0.9, -0.4), next: place(0.8, 6.6) };
+  const others = { shorter: ring.slice(0, 15), 'another point': ring.map((p, i) => (i === 7 ? place(1, 2) : p)), 'cut open': open(), 'going on past its ends': open(beyond), 'going on elsewhere': open({ ...beyond, next: place(0.3, 6.6) }) };
+  // (each after the closed one, and after the one that goes on)
+  for (const [what, like] of Object.entries(others)) for (const before of [ring, others['going on past its ends']]) for (const line of [before, like]) assert.deepEqual(told(curveOf(line)), told(subdivideH2(line)), what);
 });
 
 test('the strip of a strand has two corners to each of its points, with the points before and after it, and is cut off square where nothing is told beyond its ends', () => {
@@ -239,4 +251,10 @@ test('a set of tiles that is first asked whether it knows one, and then told it,
     assert.equal(b.isKnown(0, 0, NaN, 0, 1), true, 'what is no place is not to be put there');
   }
   assert.ok(news > 4000);
+});
+
+test('an event of the hand asks for the box of the Pattern, whose canvases take their new size when somebody asks: what Unfold draws as it opens goes by that', () => {
+  const asked = [], ui = { unfoldOpen: false, zipOpen: undefined }, page = createPageReport({ page: { layout: {} }, getDisc: () => ({ rect: () => { asked.push('the box'); ui.unfoldOpen = true; } }) }, {}, { getUiFlags: () => { asked.push('the sheets'); return { ...ui }; } });
+  assert.deepEqual(page.getOpenNow(), { unfoldOpen: true, zipOpen: false });
+  assert.deepEqual(asked, ['the box', 'the sheets'], 'and first, as the whole state of the page has it');
 });
