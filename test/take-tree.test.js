@@ -109,9 +109,9 @@ function withCwd(dir, fn) {
 }
 
 /** That `dir` holds the commit's src/ and package.json and nothing else: every path, and each file's blob id. */
-function assertSameAsCommit(dir, rev) {
+function assertSameAsCommit(dir, rev, parts = ['src', 'package.json']) {
   const want = new Map();
-  for (const entry of git('ls-tree', '-r', '-z', rev, '--', 'src', 'package.json').split('\0').filter(Boolean)) {
+  for (const entry of git('ls-tree', '-r', '-z', rev, '--', ...parts).split('\0').filter(Boolean)) {
     const [meta, file] = entry.split('\t');
     const [mode, type, id] = meta.split(' ');
     assert.equal(type, 'blob', `${file}: a ${type} in the commit's tree`);
@@ -173,7 +173,7 @@ test('takeTree (tools/lib/page-tape.mjs): a commit\'s tree, whole, through a tar
     const left = fs.readdirSync(s.TMPDIR);
     assert.deepEqual(left, [path.basename(t.dir)], 'a folder of its own under the TMPDIR, and nothing else beside it');
     assert.equal(path.join(s.TMPDIR, left[0]), t.dir);
-    assertSameAsCommit(path.join(s.TMPDIR, left[0]), t.full);
+    assertSameAsCommit(path.join(s.TMPDIR, left[0]), t.full, ['src', 'package.json', 'collector/src']);      // (src/ reads a few files of the collector's)
     gone(t.dir);
     // a tar that fails: the error is the caller's, and the scratch folder goes with it
     const before = s.calls().length;
@@ -218,7 +218,7 @@ test('a relative TMPDIR, from a folder outside the repository: takeTree takes th
     const left = fs.readdirSync(s.TMPDIR);
     assert.deepEqual(left, [path.basename(t.dir)], 'a folder of its own under the relative TMPDIR, and nothing else beside it');
     assert.equal(fs.realpathSync(t.dir), fs.realpathSync(path.join(s.TMPDIR, left[0])));
-    assertSameAsCommit(path.join(s.TMPDIR, left[0]), t.full);
+    assertSameAsCommit(path.join(s.TMPDIR, left[0]), t.full, ['src', 'package.json', 'collector/src']);      // (src/ reads a few files of the collector's)
     gone(t.dir);
     const before = s.calls().length;
     const r = spawnSync(process.execPath, [PLAN_TAPE, '--base', 'HEAD', '--head', 'HEAD', '--cells', cell.id, '--quiet'], { cwd: s.home, env: { ...s.env, TMPDIR: 'tmp' }, encoding: 'utf8', maxBuffer: 1 << 26 });
