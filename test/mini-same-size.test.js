@@ -11,6 +11,7 @@ import { catalog } from '../mini/catalog.js';
 import { fold, homeOf } from '../mini/fold.js';
 import { through } from '../mini/lens.js';
 import { I3, apply, inv, mul, placeOf, range, rotation, spaces, unit } from '../mini/math.js';
+import { prints } from '../mini/prints.js';
 import { surface } from '../mini/surface.js';
 import { assign } from '../mini/time-color.js';
 import { dice, stand } from '../mini/test/kit.js';
@@ -152,6 +153,11 @@ test('"Full" opens a view of Mini as large as it was and at the same place, and 
   assert.deepEqual(farOff(list, 0.5, ({ app, chart }) => { const S = fromMini(app); return most(apart(S, app, alike(S, app, chart))); }), none(list));
   const few = list.filter((_, i) => i % 9 === 1);
   assert.deepEqual(farOff(few, 0.5, ({ app }) => { const S = fromMini(app); let now = app; for (const _ of range(10)) now = mini(press(fromMini(now)).miniAddress()); return most(apart(S, now)); }), none(few));
+});
+
+// (over every print but the Jets the full app has them on where an address says nothing)
+test('"Full" shows the marks of the group where Mini has them on, and only there', () => {
+  for (const print of prints.map(({ id }) => id)) for (const on of [false, true]) assert.equal(fromMini(mini(`#k=*442&print=${print}&marks=${+on}`)).page.choice.marksHis, on, print);
 });
 
 // Three links that the page made past 16 times (test/open-from-link.test.js), nearer still, and views of Mini nearer than a flat or a round chart of the full app goes.

@@ -102,8 +102,9 @@ export const fullApp = ({ href, hostname, pathname }) =>
 export function fullLink(state, pose, here) {
   const link = new URLSearchParams(encode(state).slice(1));
   const v = state.scene.viewOf(unshifted(state.scene, state.tc, pose));
-  // What is usual there may change before it does here.
+  // What is usual there may change before it does here, and over most prints it has the marks on.
   if (state.print.id === 'jets') link.set('nozzle', state.nozzle);
+  link.set('marks', +state.marks);
   if (v) {
     link.set('v', words([...v.numbers, ...(pose.slide ?? [])]) + (v.turned ? '_f' : ''));
     if (Math.abs(pose.zoom - 1) > 1e-6) link.set('z', +pose.zoom.toFixed(6));
