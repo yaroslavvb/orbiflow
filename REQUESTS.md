@@ -37143,11 +37143,13 @@ The first asks for nothing: each app stays as it is. The second is work, in the 
 
 **Why nobody had seen it before the release.** On the lab machines and on a card at Google's this section had failed on `main` too, and was taken for one of theirs. There the page had gone down to its lowest level of quality in the middle of it, where the Jets have no specks: nothing was counted, on the page of before and on the new one alike. A check that fails on both sides for want of anything to count says nothing of either.
 
-**Built.** A speck's place is told by the map ([`src/fluid-feed.js`](src/fluid-feed.js), `placesOnH`; [`src/fluid-domain-slide.js`](src/fluid-domain-slide.js), `byTiles`, which the tests had), the check holds the level of quality, and it asks that the fluid did go over. No picture of the page is another.
+**Built.** A speck's place is told by the map ([`src/fluid-feed.js`](src/fluid-feed.js), `placesOnH`; [`src/fluid-domain-slide.js`](src/fluid-domain-slide.js), `byTiles`, which the tests had), the check holds the level of quality, and it asks that the fluid did go over. It waits too until the card has made what a slider is shown with (`fluid().slidesAwaited`): one that is pulled sooner goes over by the one stiff motion of before, and the specks and the ink with it, which on a busy machine was the first of the hundred moves. No picture of the page is another.
+
+With the ink of the old piece shown in the middle of a pull as it lies, put in on purpose, the section fails: 0 of 16 specks and 5 of 32 are where they should be. As it is it passes whole, 19 of 19, twice on each of the two machines.
 
 | under the whole way of a Length and back, 101 moves, the flow stilled | by the ruler of before | by the map |
 | --- | ---: | ---: |
-| the farthest that a speck stands from its place, a card at Google's; a lab machine | .13 | .0049; .0033 |
+| the farthest that a speck stands from its place, a card at Google's; a lab machine | .13 | .0054; .0037 |
 | under a Twist, 52 moves | .17 (the mini) | .0021; .0014 |
 
 (.005 of a unit is 1 or 2 px on his laptop. The card has the places on the new piece in half floats, and by a piece's rim they are no finer.)
