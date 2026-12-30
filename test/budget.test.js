@@ -116,4 +116,6 @@ test('data/budgets.json has the numbers in the order that they are read in, a bu
   const asked = [...sampleOf(views).map((v) => `desktop ${v.name}`), ...sampleOf(views).slice(0, 5).flatMap((v) => [`tablet ${v.name}`, `phone ${v.name}`])];
   assert.deepEqual(asked.filter((at) => !file.cells[at]), [], 'node tools/perf/budget.mjs --set \'<why>\'');
   for (const [at, b] of budgets) assert.ok(NUMBERS.every((k) => Number.isFinite(b.n[k]) && b.n[k] >= 0), at);
+  // (the pixels under a mesh are asked of the card, and now and then it has no answer. Seventeen budgets of the night of 30 Dec 2026 had none for that, and each of those views would have been millions over the next time)
+  assert.deepEqual([...budgets].filter(([at, { n }]) => !/, opens$/.test(at) && n.passes >= 1 && !n.px).map(([at]) => at), [], 'a picture that the card draws has pixels: what was set was counted in a run in which nobody could tell them');
 });
