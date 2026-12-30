@@ -146,10 +146,10 @@ export const thePace = createPace();
  */
 const theCard = new Set();
 
-/** Is the card at a first draw now, whichever context of the page it is for? */
-export function isAtFirstDraw(card = theCard) {
+/** Is the card at a first draw now, whichever context of the page it is for? `awaited`: at one that some picture waits for, and not at what an earlier visit made. */
+export function isAtFirstDraw(card = theCard, awaited = false) {
   for (const through of card) if (through()) card.delete(through);
-  return card.size > 0;
+  return awaited ? [...card].some((through) => !through.isUnawaited?.()) : card.size > 0;
 }
 /**
  * Is it at one, or at a program that it links in its line (card-programs.js)? What is asked of it meanwhile, whether a program has linked or
@@ -187,6 +187,7 @@ export function createTurns(gl, { now = nowMs, card = theCard, met = metBefore, 
     theLine.cameTo(sentTo);
     return true;
   };
+  through.isUnawaited = () => isUnawaited;
   const send = (weight = 0, again = 0) => {
     given = weight; givenAgain = again; givenAt = lookedAt = now(); isUnawaited = false;
     if (!fence.push()) { given = givenAgain = 0; gl.flush?.(); return false; }   // (sent all the same: a canvas that is not shown yet keeps what it was told until its first picture. How long it takes nobody sees)

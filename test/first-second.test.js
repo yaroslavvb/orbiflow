@@ -171,6 +171,14 @@ test('who comes back on a phone stands for no answer, and after the first pictur
   assert.deepEqual(['found', 'plane'].map((name, i) => said(name, kept[i][2])), ['found', 'plane'].map((name) => [name, [], [], []]), 'with all of it kept');
 });
 
+// (the pane beside it is drawn with first there, for the figure wears its Jets: what an earlier visit made of that goes to the card in one, and since that has a fence the figure's own programs waited until the page had heard of it, and then for the next picture's beginning.
+//  A phone hears of a fence some 40 ms late: 167 ms after the opening here, where the page of before had its figure at 133; and 67 for 50 where the card has kept all of it. Nothing stands there yet that a question would hold up)
+test('and the first picture of a figure that wears the Jets waits for nobody\'s word that the card is through with what an earlier visit made: it comes with the first picture after that', async () => {
+  const visit = (...more) => opened('--first', '7', '--seconds', '0.5', '--visits', '3', '--pass', '0.2', '--fence', '40', '--address', '#k=*442&print=jets&tab=surface', ...more), figureAt = ([, , { firstAt, told }]) => Math.round(firstAt + told.find((x) => x.what === 'draw' && x.on === 'c3' && !x.isAhead).at);
+  const [anew, kept] = (await Promise.all([visit('--again', '0.5'), visit()])).map(figureAt);
+  assert.ok(anew <= 134 && kept <= 50, `the figure is drawn ${anew} ms after the opening with first draws anew, and ${kept} with all of it kept`);
+});
+
 test('and the visit\'s own episode says what the page stood for', async () => {
   const [visit] = await opened('--seconds', '2', '--pass', '0.2', '--seen', '--address', '#k=*532&print=jets&tc=t2.r0.r0.r0&z=1.75'), notes = visit.episodes.flatMap((e) => e.slowNotes).filter((n) => n.startsWith('stood for its card: ')), after = visit.waits.filter((w) => w.at > 0 && w.ms >= 4);
   assert.ok(after.length > 0 && notes.length > 0, `${after.length} waits, and in the notes ${notes}`);

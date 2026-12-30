@@ -142,8 +142,8 @@ export function createLinks({ now = nowMs, met = metBefore, line = theLine } = {
       if (i >= 0) { if (isMade) through(i); else begun.splice(i, 1); }
       untold.delete(prog);
     },
-    /** Is the card through with that program of `gl`, and can it be finished without a wait? In its line, once it is through with them all; and under pictures that move from the next one on that begins (learn). null: it knows of none such any more. */
-    isLinked(gl, { prog }) {
+    /** Is the card through with that program of `gl`, and can it be finished without a wait? In its line, once it is through with them all; and under pictures that move from the next one on that begins (learn), but `atOnce`, where the first picture of its canvas waits for it. null: it knows of none such any more. */
+    isLinked(gl, { prog }, atOnce = false) {
       giveUp();
       const i = begun.findIndex((one) => one.prog === prog);
       if (i >= 0) {
@@ -160,7 +160,7 @@ export function createLinks({ now = nowMs, met = metBefore, line = theLine } = {
         if (one.learn) untold.set(prog, { learn: one.learn, isTold: false });
       }
       const its = untold.get(prog);
-      return !!its?.isTold || (!isInLine() && (!its || line.isClear()));
+      return !!its?.isTold || (!isInLine() && (atOnce || !its || line.isClear()));
     },
     isBeside,
     /**

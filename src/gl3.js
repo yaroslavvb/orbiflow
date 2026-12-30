@@ -323,13 +323,14 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // The programs: those of every figure and its shutter (plainProgs); the one of a figure that wears the print of its own shape
   // (printProg: gl3-printed.js) and the one of a torus that wears a rule (skinProg: skin-print.js). Those two are large, a tenth
   // to a quarter of a second on a machine that sees them first. awaited: the last frame was turned away for want of one of them.
-  // life: the context's, between two losses of it (null while it is lost). What was being linked as it went is nobody's.
-  let plainProgs = null, printProg = null, skinProg = null, awaited = false, life = {};
+  // life: the context's, between two losses of it (null while it is lost). What was being linked as it went is nobody's. hasStood: a figure has been drawn here.
+  let plainProgs = null, printProg = null, skinProg = null, awaited = false, life = {}, hasStood = false;
   const programs = (specs, take) => {
     const of = life;
     return shaderCompile.compileAside(gl, specs.map(([vs, fs]) => [vs, fs, { label: 'gl3' }]), {
       label: 'Compiling 3D surface shaders',
       priority: 0,
+      atOnce: () => !hasStood,
       onReady(made, errors) {
         if (of !== life) return;
         take(made.map((c) => c && { p: c.prog, u: c.u }), errors);
@@ -1744,7 +1745,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     last = pictures.find((x) => x !== ref && x !== ref?.was);
     Object.assign(last, { q: cam.q, dist: cam.dist, t: at, shape, w, h, step, was: ref, lay: screenFixed() ? { frame: torusUnfold, lies: liesSeen(), openW } : null });
     last.tg.set(cam.tg); for (const i of [0, 1]) last.at[i] = cam.at[i];
-    draws++; if (smeared) smears++;
+    draws++; hasStood = true; if (smeared) smears++;
     lastFar = far; lastTaps = smeared ? taps : 0; lastK = smeared ? K : 0; lastSmall = smeared && small;
     // Each picture is sampled over its own fraction of the exposure. With
     // no geometry in the motion pass the gather can only repeat that picture.

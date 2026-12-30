@@ -233,7 +233,7 @@ export function stageProgramSpec(gl, spec) {
  * that links in its line answers only when it is through with every program that was begun there (card-programs.js). Asked of a card that
  * says when one is through: KHR_parallel_shader_compile.
  */
-export const isLinked = (gl, st) => theLinks.isLinked(gl, st);
+export const isLinked = (gl, st, atOnce) => theLinks.isLinked(gl, st, atOnce);
 
 /** Begin a list of them side by side. Where one of them cannot be begun, those that were are let go, and the error goes on. */
 export function stageProgramSpecs(gl, specs) {
