@@ -1007,8 +1007,9 @@ Left by the parts of 24 Dec that make everything ahead (Hub #544), each seen in 
 - **A press that comes at once is served where the card links beside its line** (his laptop, and as far as we know his iPads). It still waits on a phone, whose card links in its line; out of the running Jets where the list was never open; and on the round charts of a flat surface, which have the canvas's painter for 0.3 to 0.5 s.
 - **To see on his phone after the release of Sun 27 Dec 2026:** the first visit has no stand of over five pictures in its first second (`skipEvents`), and no task over 0.1 s before its first picture. Such a phone links its
   programs in the line of its work, one after another, and the page knows it now (`src/card-programs.js`); it was tried on a stand-in card alone.
-- **Seen on his phone on 29 December** (builds b9582a2 and 91c48f8), and it is no first visit's matter alone: four visits to `∗442` at 1.75 times in the Jets on the inverted plane, with time turned round, lost 15 to 19 pictures each at their beginning.
-  In the one looked at closely two pictures stood for 90 ms, 0.85 and 1.09 s after the page opened, as the finer window of the Jets is drawn with for the first time (`fluid.render`). Draw it once under the picture before it is needed, as the presses of a print have it now (`src/page-copies.js`).
+- **The first visit after a release stands on his phone for the finer window's programs**, half a second after the first picture: 1.04 s, then 0.26, 0.13 and 0.17 (episodes 46816 and 46817). Such a card links in its line, and one program is one stand. The window could wait for the first zoom of a hand.
+- **To see on his phone after this release:** the two stands of the first second are gone (`skipEvents`), and the note "stood for its card" (`slowNotes`) is absent or under 20 ms. If a stand is left, the note says which question it was.
+- **Where a print's own painter takes over a moment after the first picture**, all that it draws with goes to the card in one: on a phone's card the Pebbles stand for 0.1 s, the Clocks and the Scrolls for 0.05 (`node tools/cold-opening.mjs --visits 3 --first 7 --pass 0.2 --again 0.5`).
 - On an iPad: time how long a finger waits that lands while the row at rest is running.
 
 ### 58. Small ones of the big release of 24 December

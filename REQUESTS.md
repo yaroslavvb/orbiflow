@@ -37077,3 +37077,33 @@ By principle: 0, both ways and both hosts; 6, the tap on "Full" is as before; 9,
 **Not tried**: his devices, Safari, and a keyboard on the iPad.
 
 **Waiting for his look** · the laptop: [`∗532` on Mini's globe](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*532&print=quotient&chart=globe), then F, then M.
+
+## Wed 30 Dec 2026 · The first second of a visit on his phone · from the telemetry of Tue 29 Dec (episodes 46816, 46841, 46972, 46978), no note of his · `QUEUE.md`, item 55 · Hub #659
+
+His Pixel 10 opens the page many times a day at one view: `∗442`, the Jets, the inverted plane, time turned round. Each time the picture stood twice, 0.07 to 0.11 s.
+
+**Class.** 46 views: his, the page's own, the Jets on five kinds of surface at three zooms with and without a reversal, eight prints, the figure in front; five visits each, on a phone's card and a Mac's.
+
+**What it was.** The kept flow of a reversal was laid whole in one picture, twice: 87 copies, 262 passes (as all four episodes have it). And a question to the card (has it linked, is a target whole) is answered when it comes to it, behind all it was given.
+
+**Built.** The film is laid as it is read. Questions go through [`src/card-line.js`](src/card-line.js), and wait for the next picture's beginning where they can. What an earlier visit drew with has a quarter of each picture that moves. An episode says what the page stood for: "stood for its card: linked 109 ms at 0.25".
+
+| A card played in Node at his phone's pace | before | now |
+| --- | ---: | ---: |
+| his view, coming back: pictures lost; longest stand, ms | 22; 120 | 0; none |
+| 46 views, coming back: lost; with a stand over two pictures | 480; 36 | 98; 10 |
+| the same where the card keeps all | 332; 15 | 50; 1 |
+| in both the page stood for answers, s | 8.6 | 0.4 |
+| second visits; first visits: lost | 2757; 3079 | 2341; 2797 |
+
+First pictures come when they came. In Chrome on a busy M4, twenty returns by turns, two views lost 28 and 23; now 14 and 11.
+
+**Checks.** A test plays nine of the views: the page of before fails on all nine. Another finds questions past the one place: 28 before, now two. The unit suite, and all browser sections on the join. A second reader mended three things that were worse: the first press of the Surface's tab, a figure's first picture, a Mac's solve. The browser's checks found two more, both made in the hand and now before it: a tablet's step of the quality on a ball made nine targets, and the first stroke there the meter's texture.
+
+By principle: 0, 1, the class; 8, first pictures; 10, the note; 11, below.
+
+**Known.** On the first visit after a release the finer window's programs hold the card as before, 1.04 s first. In some views the window comes 0.1 s later. Coming back, the Pebbles stand 0.1 s and the Clocks 0.05. Nine first and second visits lose one to five pictures more. The first flick past 16 times has its finer shutter one picture later.
+
+**Not tried.** His phone.
+
+**Waiting for his look** · the Pixel 10: [his view](https://yaroslavvb.github.io/orbiflow/#k=*442&chart=inverted&print=jets&tc=c2.1.0.0_t2.r0.0.0&z=1.751), opened twice.
