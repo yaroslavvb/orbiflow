@@ -285,25 +285,31 @@ section('sync mark', async () => {
     ok(x7.skips > x6.skips || (x7.mark.dot === 'warn' && x7.mark.skipTone !== 'screen'), 'the blue goes to amber with the rest once the skip is a second and a half old', `(${x7.mark.dot}, ${x7.mark.skipTone})`);
     // His note of Tue 29 Dec 2026, 13:14, "there are some hitches, and it's recorded in the telemetry": the page was in time, and that Mac's own
     // compositor had 85 % of a core. The helper tells of it, the note says behind the screen's own that the Mac was busy, and the visit keeps it.
+    // A refresh left out once the page itself has been in time for ten pictures. (Within four of a late one of its own it is the page's, and on a
+    // busy machine most are that are told at any moment: then nothing here was judged, on a page without all this too.)
+    const leftOut = async () => {
+      await X.waitForFunction(() => { const s = window.orbiflow.sync.get(); return performance.now() - Math.max(s.lastSkipAt, ...s.events.map((e) => e.at)) > 170; }, null, { polling: 20, timeout: 1500 }).catch(() => {});
+      fake.skip('held');
+      await X.waitForTimeout(60);
+    };
     // (`from`: what was read before, whose count goes on; else it begins again)
     const lostUnder = async (share, from = null) => {
       for (let i = 0; ; i++) {
         await X.evaluate((anew) => { window.orbiflow.skipLog.flush('manual'); if (anew) window.orbiflow.sync.reset(); }, !from);
         await X.waitForTimeout(700);
-        fake.mac(share);      // (as the helper does, every two seconds: a word is of the time since the one before)
-        for (let k = 0; k < 8; k++) { fake.skip('held'); await X.waitForTimeout(130); }      // (one that falls beside a late picture of the page's own is the page's: on a busy machine most of them do)
-        await X.waitForTimeout(200);
+        for (let k = 0; k < 3; k++) { fake.mac(share); await leftOut(); }      // (as the helper does, every two seconds: a word is of the time since the one before)
+        await X.waitForTimeout(100);
         fake.mac(share);
         await X.waitForTimeout(150);
         const r = { ...(await read()), load: await X.evaluate(() => window.orbiflow.skipLog.flush('manual')?.diagnostics.loadContext) };
         r.said = /the screen's own: [^.]*\./.exec(r.title)?.[0] || '';
-        if (r.screenSkips > (from?.screenSkips ?? 0) || i === 5) return r;
+        if (r.screenSkips > (from?.screenSkips ?? 0) || i === 3) return r;
       }
     };
     const eased = await lostUnder(0.31), busy = await lostUnder(0.86), judge = eased.screenSkips > 0 && busy.screenSkips > 0 ? ok : okT;
-    judge(busy.screen.compositor === 0.86 && busy.said.endsWith('left it out, while this Mac was busy (its compositor had 86 % of a core).') && busy.load?.compositor === 0.86 && busy.load.compositorMax === 0.86,
-      'where this Mac\'s own compositor is busy the note says so behind the screen\'s own skips, and the visit\'s report has its share of a core', `("${busy.said}"; ${busy.load?.compositor})`);
-    judge(eased.said.endsWith('left it out.') && !/busy/.test(eased.title) && eased.load?.compositor === 0.31, 'of a Mac at ease it says nothing, and the report has that too', `("${eased.said}"; ${eased.load?.compositor})`);
+    ok(busy.screen.compositor === 0.86 && busy.load?.compositor === 0.86 && busy.load.compositorMax === 0.86 && eased.load?.compositor === 0.31, 'the visit\'s report has how much of a core this Mac\'s own compositor had, busy or at ease', `(${busy.load?.compositor}, ${eased.load?.compositor})`);
+    judge(busy.said.endsWith('left it out, while this Mac was busy (its compositor had 86 % of a core).'), 'where it is busy the note says so behind the screen\'s own skips', `("${busy.said}")`);
+    judge(eased.said.endsWith('left it out.') && !/busy/.test(eased.title), 'of a Mac at ease it says nothing', `("${eased.said}")`);
     const both = await lostUnder(0.31, busy);
     (judge === ok && both.screenSkips > busy.screenSkips ? ok : okT)(both.said.endsWith(`left it out, ${both.mac?.busy} of them while this Mac was busy (its compositor had 86 % of a core).`) && both.mac.busy > 0 && both.mac.told - both.mac.busy > 0,
       'where the Mac is at ease again and more is lost, it says how many of them came while it was busy', `(${both.screenSkips} the screen's; "${both.said}")`);

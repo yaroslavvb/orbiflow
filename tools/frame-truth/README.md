@@ -94,7 +94,7 @@ one process, in [`compositor.mjs`](compositor.mjs)), and tells the page what sha
 {"t":"mac","compositor":0.86}
 ```
 
-Nothing else about the Mac goes out, and no program is named. It costs one core about 10 ms every two seconds, and nothing
+Nothing else is read of the Mac for it, and no program is named. It costs one core 5 to 10 ms every two seconds, and nothing
 while no page listens. Where it cannot be read nothing is said. To see it:
 `curl -sN http://127.0.0.1:8949/events | grep mac`
 
@@ -105,8 +105,8 @@ while no page listens. Where it cannot be read nothing is said. To see it:
 
 Busy is .6 of a core and more (`COMPOSITOR_BUSY`, [`collector/src/load-context.js`](../../collector/src/load-context.js)).
 The M5 has .3 on an ordinary day, which is 5 of the 16.7 ms of a refresh, and had .85, which is 14, on the day below. On
-another Mac, whose screen has 25 refreshes a second, a program that gave the compositor layers to move had none of 250
-refreshes left out at .30, .40 and .42 of a core. From .6 on it was none in one spell of ten seconds and 44 to 65 in the next.
+another Mac, whose screen has 25 refreshes a second, a program gave the compositor layers to move. Under .45 of a core no
+refresh was left out in seven spells of ten seconds. At .6 and more, in eight, it was from none to 65 of 250.
 A page that does not know the word goes on as before, and so does one that hears an older helper.
 
 ## When hitches are the Mac's
