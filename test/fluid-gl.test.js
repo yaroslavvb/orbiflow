@@ -19,7 +19,7 @@ import { defineKnob, setKnob, knob, forceKnobs, clearForcedKnobs } from '../src/
 import { buildFluidDomain, domainShapeKey, foldPoint, picToDomMatrix, starterSplats, strokeSplats, tcSetRetryMs, tcSigOf, unimodularLatticeRemap, viewSplatRadius } from '../src/fluid-domain.js';
 import { computeBrushNormalization } from '../src/fluid-quality.js';
 import { CHARTS, CHARTS_MORE } from '../src/chart.js';
-import { SPHERE_CHARTS } from '../src/sphere-chart.js';
+import { SPHERE_CHARTS, openingZ } from '../src/sphere-chart.js';
 import { EUCLID_WALLPAPERS, flatFit } from '../src/euclid-rosette.js';
 import { modelOfEuclid } from '../src/euclid-model.js';
 import { euclidSubtype, EUCLID_WALLPAPER_CHARTS, EUCLID_FRIEZE_CHARTS, EUCLID_ROSETTE_CHARTS } from '../src/euclid-chart.js';
@@ -3235,7 +3235,7 @@ test('Spherical Peirce curDpr PPT activates sphereZoomGL at z=4..8, UHP top prob
     const d532 = buildFluidDomain(m532);
     f.setDomain(d532, { preserve: false, burst: false });
     const p532 = picToDomMatrix(m532, d532);
-    for (let z of [4.0, 8.0]) {
+    for (const z of [4, 8].map((told) => told / openingZ('peirce'))) {
       for (let i = 0; i < 6; i++) {
         f.render({ W: 800, H: 600, dpr: 2, chart: 'peirce', zoom: z, picToDom: p532, tier: 0 });
         f.step(1 / 60, { tier: 0 });

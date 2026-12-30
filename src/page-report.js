@@ -12,7 +12,7 @@ const windowSays = (name) => (typeof window !== 'undefined' && window[name] ? St
  * `deps`: the page's parts, then the meters' host's own, as page-fidelity.js has them; last, what the page hands with the telemetry.
  */
 export function createPageReport(deps, { meter, governor, paintMode, getFrameResChanged, isAsleep }, { perf, getCatalogOpenSnap, getUiFlags, addressNow = () => deps.page.layout.addrLast }) {
-  const { page, isDark, getDisc, getFluid, getStage, getPlayCtrl, getFstate, getTimes, isShown3, fluidy, activeChart } = deps;
+  const { page, isDark, getDisc, getFluid, getStage, getPlayCtrl, getFstate, getTimes, isShown3, fluidy, activeChart, zoomTold = () => page.view.patZoom } = deps;
 
   function uiState() {
     const box = getDisc()?.rect?.(), catalog = getCatalogOpenSnap(), ui = getUiFlags(), doc = typeof document !== 'undefined' ? document : null;
@@ -35,7 +35,7 @@ export function createPageReport(deps, { meter, governor, paintMode, getFrameRes
     return {
       sig: m ? sigText(m) : '', kind: m ? m.kind : '', print: print.surfacePrint || print.kind, chart: m ? activeChart() : '',
       mode: ui.unfoldOpen ? 'unfold' : ui.zipOpen ? 'zip' : ui.full ? 'full' : (fluidy() && !print.surfacePrint ? fluid.getMode() : ui.mainTab),
-      jetsLook: print.kind === 'jets' ? (fluid.getJetsLook() || '') : '', zoom: page.view.patZoom,
+      jetsLook: print.kind === 'jets' ? (fluid.getJetsLook() || '') : '', zoom: zoomTold(),
       tier: governor.tier, toy: !!ui.toy, decomposing: !!ui.decomposing,
       surfaceView: ui.surfaceView,
       playing: playCtrl.getPlay()?.kind === 'go', url: inBar(),

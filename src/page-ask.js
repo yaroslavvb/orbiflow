@@ -1,12 +1,12 @@
 // page-ask.js — what the page can be asked about itself: the questions that its state answers (page-state.js), each
 // worked out afresh when it is asked. Nothing here changes anything.
-//   createPageAsk(page, { fluidHasPiece }) → the questions: page.js hands them to every part as `ask`
+//   createPageAsk(page, { fluidHasPiece, paneSize }) → the questions: page.js hands them to every part as `ask`
 //   isFixedCut(cut), across(pieces, i, end): of a cut and of the pieces alone
 
 import { cutsOf, piecesOf } from './model.js';
 import { keyOf } from './tree.js';
 import { chartZoomMin, chartZoomMax, isRadialChart, ZOOM_MIN, ZOOM_MAX } from './chart.js';
-import { sphereSubtype } from './sphere-chart.js';
+import { openingZ, sphereSubtype, sphereZoomEnds } from './sphere-chart.js';
 import { euclidSubtype, euclidZoomMax, isRosette } from './euclid-chart.js';
 import { ROSETTE_ZOOM_MIN, rosetteLocked } from './euclid-rosette.js';
 import { radialViewDraws } from './plan-views.js';
@@ -18,7 +18,8 @@ export const isFixedCut = (c) => !!(c && (c.o !== undefined || c.mir !== undefin
 /** The piece on the other side of the end `e` of piece i (by its place among the pieces; -1 for none). */
 export const across = (ps, i, e) => (e.s !== undefined ? -1 : ps.findIndex((q, k) => k !== i && (q.ends || []).some((x) => x.c === e.c && x.s === undefined)));
 
-export function createPageAsk(page, { fluidHasPiece }) {
+/** (paneSize: () → { width, height } of the Pattern's pane, also while the Surface stands in it: what a map of a ball opens with goes by that, sphere-chart.js) */
+export function createPageAsk(page, { fluidHasPiece, paneSize }) {
   // ── the print ──
   const styleOf = () => figureStyle(page.print.kind);
   const strandy = () => isStrands(page.print.kind);
@@ -55,9 +56,12 @@ export function createPageAsk(page, { fluidHasPiece }) {
   /** Whether `chart` is a radial view that does not draw the print that is up: which do is the plan's to say (plan-views.js, radialViewDraws). */
   const radialRefused = (chart) => isKind('H') && isRadialChart(chart) && !radialViewDraws(page.print.kind);
   /** The least and the most that the pattern is magnified in the chart it is in, and a number brought between the two. (Where a hand's own zoom of a flat pattern ends goes by the place it zooms about: page-camera.js, zoomEnd.) */
-  const patZoomMin = () => (isRosette(page.view.m) ? Math.max(ZOOM_MIN, ROSETTE_ZOOM_MIN) : isKind('H') ? Math.max(ZOOM_MIN, chartZoomMin(page.view.chartKind)) : ZOOM_MIN);
-  const patZoomMax = () => (isKind('H') ? chartZoomMax(page.view.chartKind) : isKind('E') ? euclidZoomMax(activeEuclidChart(), euclidSubtype(page.view.m)) : ZOOM_MAX);
+  const ballZoomEnds = () => (isKind('S') ? sphereZoomEnds(activeSphereChart()) : [ZOOM_MIN, ZOOM_MAX]);
+  const patZoomMin = () => (isRosette(page.view.m) ? Math.max(ZOOM_MIN, ROSETTE_ZOOM_MIN) : isKind('H') ? Math.max(ZOOM_MIN, chartZoomMin(page.view.chartKind)) : ballZoomEnds()[0]);
+  const patZoomMax = () => (isKind('H') ? chartZoomMax(page.view.chartKind) : isKind('E') ? euclidZoomMax(activeEuclidChart(), euclidSubtype(page.view.m)) : ballZoomEnds()[1]);
   const clampPatZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(patZoomMin(), Math.min(patZoomMax(), z)) : 1);
+  /** A zoom, the one in hand or z, as an address and the telemetry tell it: that of a ball's map by the size at which it opened until Wed 30 Dec 2026 (sphere-chart.js, openingZ). */
+  const zoomTold = (z = page.view.patZoom) => z * (isKind('S') ? openingZ(activeSphereChart(), paneSize) : 1);
   /** A rosette that a hand turns about its middle and does not slide (euclid-rosette.js, rosetteLocked). */
   const lockedRosette = () => isRosette(page.view.m) && activeEuclidChart() === 'plane' && rosetteLocked(page.view.m.st.rosette);
 
@@ -71,7 +75,7 @@ export function createPageAsk(page, { fluidHasPiece }) {
 
   return {
     styleOf, strandy, fluidy, woven, paintingTorus, marksDefault, marksOn,
-    isKind, hasPattern, activeSphereChart, activeEuclidChart, activeChart, onBand, renderChart, renderFlatChart, renderSphereChart, renderMarks, radialRefused, patZoomMin, patZoomMax, clampPatZoom, lockedRosette,
+    isKind, hasPattern, activeSphereChart, activeEuclidChart, activeChart, onBand, renderChart, renderFlatChart, renderSphereChart, renderMarks, radialRefused, patZoomMin, patZoomMax, clampPatZoom, zoomTold, lockedRosette, paneSize,
     viewOf, cutNo, isFeat, label,
   };
 }

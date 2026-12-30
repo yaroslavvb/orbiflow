@@ -15,7 +15,7 @@
 
 import { apply, mdot, mul } from './hyp.js';
 import { chartGeom, scaleAt as chartScaleAt, project, unproject, unprojectNearRim, viewRadius, cornerRadius, sightOf, normChart, isRadialChart } from './chart.js';
-import { SPHERE_CHARTS, normSphereChart, sphereChartGeom, projectSphere, unprojectSphere, sphereScaleAt, isSheetChart, sheetScreen } from './sphere-chart.js';
+import { SPHERE_CHARTS, normSphereChart, openingZ, sphereChartGeom, projectSphere, unprojectSphere, sphereScaleAt, isSheetChart, sheetScreen } from './sphere-chart.js';
 import { EUCLID_CHARTS, FLAT_BALL, EUCLID_RING_COPIES, normEuclidChart, defaultRiemannView, euclidChartGeom, ringRadius, projectEuclid, unprojectEuclid, euclidScaleAt, euclidViewRadius } from './euclid-chart.js';
 import { flatFit, BAND } from './euclid-rosette.js';
 import { createEuclidDrawer, ringEdges } from './euclid-draw.js';
@@ -92,7 +92,8 @@ const SOMETHING = Object.freeze([Object.freeze({})]);
 const hasRingOrders = (o, cones) => !!(o.orders && o.orders.some(isRingOrder)) && cones.length > 0;
 
 export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEnd = () => {}, onMotion = () => {}, onTurn = () => {}, onZoom = () => {}, onPlace = null, turnStops = () => null, isWheelZoomKey = () => false, isPainting = () => false, onPaintStart = () => {}, onPaintMove = () => {}, onPaintEnd = () => {}, asyncCompile = false, onShadersReady = null, onAway = null } = {}) {
-  const clampPatZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(0.35, aside || D.kind === 'H' || D.kind === 'E' ? z : Math.min(8.0, z)) : 1);
+  // (how far a ball goes, out and in, is another number for each of its maps, and the page's to say: page-ask.js, patZoomMin)
+  const clampPatZoom = (z) => (Number.isFinite(z) && z > 0 ? (D.kind === 'S' ? z : Math.max(0.35, aside || D.kind === 'H' || D.kind === 'E' ? z : Math.min(8.0, z))) : 1);
   let deepState = null;
   // Where a zoom about another place than the middle has brought the picture, and the deep camera, are the Pattern's own. While the disc paints what the Surface wears (torus-print.js, lay) they are put
   // aside, and that picture has its middle in the middle: the figure reads it so, and wore other parts of the pattern than belong there. { off, deep }, or null.
@@ -381,11 +382,12 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   /**
    * How far beside the pane its middle may stand, px. A disc's or a ball's goes out as far as leaves IN_SIGHT px of it in sight. What is printed on a rosette's plane and in a frieze's ring does not reach that disc's rim,
    * and by the same measure a hand could take all of it out: there the middle, and a strip's own line, stay in the pane. (A ring's goes out as far as a zoom about a place of the ring takes it, or no wheel could go in there.
-   * So does that of a disc or a ball on another stage, where Unfold lays it open: there is the tile, and as many of its copies as have come, and nothing as yet by the rim)
+   * So does that of a disc or a ball on another stage, where Unfold lays it open: there is the tile, and as many of its copies as have come, and nothing as yet by the rim. The stereographic map has no rim: it goes as far as when it opened
+   * smaller, for a link may have it there: sphere-chart.js, openingZ)
    */
   const mostOut = (base) => {
     const round = D.kind !== 'E' || roundRim(D.kind, D.euclidChart);
-    return round && !elsewhere ? base * D.zoom * ballSize() - IN_SIGHT : round || D.euclidChart === 'ring' ? base * (D.zoom - 1) : 0;
+    return round && !elsewhere ? base * D.zoom * ballSize() * (D.kind === 'S' ? openingZ(D.sphereChart) : 1) - IN_SIGHT : round || D.euclidChart === 'ring' ? base * (D.zoom - 1) : 0;
   };
   /**
    * A hand has its middle at the place c of the pane, or as near to that as leaves some of it in sight: the shift is what is seen of it. (`slides`: by a slide, { far }: whether its print goes out to the ends of the geodesic strip. A zoom about a place may go

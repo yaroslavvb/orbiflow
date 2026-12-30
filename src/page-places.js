@@ -26,7 +26,7 @@ import { findSpecialTarget, specialPointsOf } from './centre-pop.js';
 
 export function createPagePlaces({ page, ask, parts, dom: { $, still, p2El, stage2 } }) {
   const { disc, pane: { pane }, fluid } = parts;
-  const { hasPattern, onBand, activeEuclidChart } = ask;
+  const { hasPattern, onBand, activeEuclidChart, zoomTold } = ask;
   const { uhpAngleFor, aim, aimNow, aimedDisc } = parts.aim;
 
   /**
@@ -41,7 +41,7 @@ export function createPagePlaces({ page, ask, parts, dom: { $, still, p2El, stag
   }
   /** The view is brought home, and nothing is drawn of it yet: a place or a generator is found from there, and the picture goes on to it. `keepGo`: as putDown has it. */
   function goHome(keepGo) {
-    parts.meters.getSkipLog()?.recordEvent('centre', { from: page.view.patZoom, to: 1 });
+    parts.meters.getSkipLog()?.recordEvent('centre', { from: zoomTold(), to: zoomTold(1) });
     parts.meters.fidelity.suppress(450);
     parts.meters.fidelity.resetMetrics();
     parts.meters.governor.suppressMotionAdaptation(1500);

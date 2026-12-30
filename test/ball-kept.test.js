@@ -152,7 +152,8 @@ test('on a ball that turns the full part of a scroll of the still print is its e
   const page = swapGlobals(PAGE()); t.after(() => page.restore());
   for (const chart of ['stereo', 'mercator', 'lee', 'lambert']) {
     const draw = scrolls(chart, true), n = [0, 1, 2].map((k) => draw(turned(0.41 + 0.02 * k, 0.23), [0, 0], 1).n), curves = draw(turned(0.5, 0.23), [0, 0], 1).strokes.flatMap((x) => x.rows).reduce((m, r) => m + r.bent, 0);
-    assert.ok(Math.min(...n) < 2.4 * curves, `${chart}: ${n} calls a picture for ${curves} curves of its outlines`);
+    // (some 2.1 of them for a curve; and 2.5 on Mercator's strip as it opens in this upright pane since Wed 30 Dec 2026, a third larger and in a tenth fewer calls: more of its scrolls stand at the sides, and half of such a one is beside the picture)
+    assert.ok(Math.min(...n) < 2.6 * curves, `${chart}: ${n} calls a picture for ${curves} curves of its outlines`);
   }
   for (const chart of SPHERE_CHARTS) for (const still of [true, false]) {
     const near = [turned(0.45, 0.23), [0, 0], 3, 0.9], draw = scrolls(chart, still), words = `${chart}, ${still ? 'Scrolls' : 'Clocks'}, close by`;

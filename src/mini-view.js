@@ -2,7 +2,7 @@
 //
 //   miniView(m, chart, zoom, disc, way)    the words z, pan, v and way of the surface m in this chart, so near, on this disc. way: the way that Play goes (play-told.js), or null
 //
-// The zoom is this page's own, and Mini knows how large that is in each chart (mini/full.js).
+// The zoom is as an address of this page tells it (page-ask.js, zoomTold), and Mini knows how large that is in each chart (mini/full.js).
 
 import { BAND_ID } from './chart-ids.js';
 import { asBall } from './chart-kinds.js';

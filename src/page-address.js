@@ -15,7 +15,7 @@ import { chartOf, defaultHypChart, hasHypChart } from './chart.js';
 import { liesLevel } from './chart-kinds.js';
 import { isRadialChart, radialParam, radialStartNow } from './radial-chart.js';
 import { standOnBand } from './band-line.js';
-import { sphereChartOf, sphereSubtype } from './sphere-chart.js';
+import { openingZ, sphereChartOf, sphereSubtype } from './sphere-chart.js';
 import { euclidSubtype, defaultRiemannView } from './euclid-chart.js';
 import { ZOOM_MAX } from './chart-common.js';
 import { ballWords, ballFrom, sizeOf } from './ball-words.js';
@@ -145,8 +145,10 @@ function printWords({ print, marksOn, marksDefault, jetsLook, jetsNozzle, jetsVi
   return words;
 }
 
+/** What `z=` says of a view that stands as it opens: 1, but of three maps of a ball, whose zoom a link tells by the size that they opened with before (sphere-chart.js, openingZ). */
+const zoomUnit = (m, sphereChart, paneSize) => (m.kind === 'S' ? openingZ(sphereChart, paneSize) : 1);
 /** Where the pattern stands in the view: its place (`home`: where it opens), the ball's turn, and how near it is. exact: beside a hand's word, for what that has done begins from there. */
-function placeWords({ m, activeEuclidChart, riemannView, patZoom, viewOffset, deepZoom = null, deepView = null, deepPerm = null, copy = '' }, home, exact = false) {
+function placeWords({ m, sphereChart, activeEuclidChart, paneSize, riemannView, patZoom, viewOffset, deepZoom = null, deepView = null, deepPerm = null, copy = '' }, home, exact = false) {
   // (past 16 times the view is told by the deep camera's own words, and v= as those have it: until Fri 25 Dec 2026 it was another in its last digits at each reopening)
   const deep = deepZoom && encodeDeepUrlParams(deepZoom, deepView, deepPerm, deepUnit(deepZoom), exact), read = deep && parseDeepUrlParams(new URLSearchParams(deep.join('&')))?.dm;
   // (a ball opens on Lee's triangle and on Mercator's strip as it stands there, not as the globe opens)
@@ -162,7 +164,7 @@ function placeWords({ m, activeEuclidChart, riemannView, patZoom, viewOffset, de
   // (the three colours of *238c go with the tile that the view is told from. Until Fri 25 Dec 2026 the deep camera's address alone said so, and a link made after a drag opened in other colours)
   const inks = m.st.colorPerm?.join('');
   if (inks && inks !== '012') words.push('dp=' + inks);
-  if (Math.abs(patZoom - 1) > (exact ? 5e-8 : 5e-4)) words.push('z=' + (exact ? fine(patZoom) : r3(patZoom)));
+  if (Math.abs(patZoom - 1) > (exact ? 5e-8 : 5e-4)) words.push('z=' + (exact ? fine : r3)(patZoom * zoomUnit(m, sphereChart, paneSize)));
   // Pointer zoom can move the chart on screen even at 1×. Save that
   // displacement in units of the unzoomed radius, independent of device size.
   const pan = viewOffset?.map(fine).join('_');
@@ -272,9 +274,9 @@ export function named(hash) {
   return '#' + (first && !first.includes('=') && decode('k=' + first) ? 'k=' : '') + words;
 }
 
-/** What an address says beyond the shape: the print, the eye, the figure, what is chosen. */
+/** What an address says beyond the shape: the print, the eye, the figure, what is chosen. (paneSize: of the picture that it is opened in, for a map of a ball: zoomUnit) */
 export function lookOf(hash, model, opts) {
-  const { prints, eye0, flatChartOf, defaultTabOf } = opts;
+  const { prints, eye0, flatChartOf, defaultTabOf, paneSize } = opts;
   const q = new URLSearchParams(String(hash || '').replace(/^#/, '')), n = featuresOf(model).length;
   const a = (q.get('a') || '').split(/[,_]/).map(Number), eye = (q.get('eye') || '').split('_').map(Number);
   const zv = Number(q.get('z'));
@@ -282,7 +284,7 @@ export function lookOf(hash, model, opts) {
   const put = (q.get('put') || '').split('_').map(v => Number(v.trim() || NaN)), [x, y, ...lean] = (put.length === 2 || put.length === 5) && put.every((v) => Math.abs(v) < 100) ? put : [0, 0], stands = { x, y, ...(lean.length ? { lean } : null) };
   const deep = model.kind === 'H' ? parseDeepUrlParams(q) : null;
   const eSub = euclidSubtype(model), flatChart = eSub ? flatChartOf(hash, eSub) : null, far = eSub === 'wallpaper' && asBall(flatChart) ? ballFrom(q, model, flatChart) : null;
-  const nozzle = Number(q.get('nozzle')?.trim() || NaN);
+  const sphereChart = sphereChartOf(hash, sphereSubtype(model)), nozzle = Number(q.get('nozzle')?.trim() || NaN);
   const viscRaw = q.has('visc') && q.get('visc') !== '' ? Number(q.get('visc')) : null;
   const printPaused = q.get('paused') === '1', print = printIn(q.get('print'), prints);
   const time = Number(q.get('time')?.trim() || NaN);
@@ -292,11 +294,11 @@ export function lookOf(hash, model, opts) {
     chartParam: (() => { const c = chartOf(hash); if (!isRadialChart(c)) return null; const v = Number(q.get(c === 'soft' ? 'pull' : 'reach') || NaN); return Number.isFinite(v) ? v : null; })(),
     viewed: q.has('v') && q.get('v') !== '',
     euclidChart: flatChart,
-    zoom: far?.zoom ?? (Number.isFinite(zv) && zv > 0 ? zv : 1),              // (its chart's own ends: page-load.js, openZoom)
+    zoom: far?.zoom ?? (Number.isFinite(zv) && zv > 0 ? zv / zoomUnit(model, sphereChart, paneSize) : 1),   // (its chart's own ends: page-load.js, openZoom)
     viewOffset: far?.off ?? (pan.length === 2 && pan.every(x => Math.abs(x) < (model.kind === 'H' ? 1e12 : 1e4)) ? pan : [0, 0]),
     deep,
     colorPerm: model.st?.colorPerm && /^(?:012|021|102|120|201|210)$/.test(q.get('dp') || '') ? [...q.get('dp')].map(Number) : null,
-    sphereChart: sphereChartOf(hash, sphereSubtype(model)),
+    sphereChart,
     ball: far?.ball ?? (model.kind === 'E' ? ballOf(q.get('ball')) : null),
     named: !!print,
     print,

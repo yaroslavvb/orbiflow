@@ -21,22 +21,19 @@ import { dice, stand } from '../mini/test/kit.js';
 import { WALLPAPERS } from '../src/signature.js';
 import { EUCLID_FRIEZE_CHARTS, EUCLID_ROSETTE_CHARTS, EUCLID_WALLPAPER_CHARTS } from '../src/euclid-chart.js';
 import { ROSETTE_CELL } from '../src/euclid-rosette.js';
-import { build } from '../src/figure-layout.js';
 import { baseFluidDomain, picToDomMatrix, picToPieceRaw, tcPlanOn, tcSetRetryMs } from '../src/fluid-domain.js';
-import { cutsOf, decode as readModel, encode as surfaceWords, piecesOf, refreshView, settle, shift, viewToken } from '../src/model.js';
-import { createPageAsk } from '../src/page-ask.js';
-import { createPageUrl } from '../src/page-url.js';
+import { decode as readModel, encode as surfaceWords, refreshView, settle, shift, viewToken } from '../src/model.js';
 import { looseWeave } from '../src/page-weave.js';
 import { pathOf } from '../src/play-path.js';
 import { valDir, valTime } from '../src/tc-group.js';
 import { tcLocate, tcViewInto } from '../src/tc-kernel.js';
 import { tcClear, tcGet } from '../src/tc-store.js';
-import { along, line, opens, patternUnder } from './_pattern-hand.js';
+import { along, line, opens, patternUnder, urlOf } from './_pattern-hand.js';
 import { createPlayRig } from './support/play-rig.js';
 import { DEVICES } from '../tools/lib/devices.mjs';
 
 tcSetRetryMs(0);
-const github = 'https://yaroslavvb.github.io/orbiflow/', SIZE = [1717, 908], [W, H] = SIZE;
+const SIZE = [1717, 908], [W, H] = SIZE;
 const SPOTS = range(20).map((i) => [(W * ((i % 5) + 0.5)) / 5, (H * (Math.floor(i / 5) + 0.5)) / 4]);
 
 // ---- the full app
@@ -52,20 +49,8 @@ function full(words, { plays = false, size = SIZE } = {}) {
   return S;
 }
 const planOf = (m) => (tcGet().sig ? tcPlanOn(m, baseFluidDomain(m))?.tc ?? null : null);
-const nothing = () => new Proxy(() => null, { get: (_, k) => (k === Symbol.toPrimitive ? () => '' : nothing()), apply: () => null });
-/** What M opens from there. play: Play's controller, where it goes. */
-function press({ page, disc, m }, play = null) {
-  const viewOf = () => ({ orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) }), ask = { ...createPageAsk(page, { fluidHasPiece: () => false }), viewOf, marksOn: () => false, marksDefault: () => false };
-  Object.assign(page.print, { kind: 'jets', theta: [] }); page.figure.L = build(viewOf());
-  globalThis.location = new URL(github);
-  const own = {
-    disc, stage: { view: { az: -0.32, el: 0.2, zoom: 1, roll: 0 } }, theme: { word: () => '', FRAMED_ELSEWHERE: false }, chrome: { isFull: () => false }, about: {}, copies: nothing(),
-    fluid: { getNozzle: () => 0.8, getJetsLook: () => null, wellOverride: () => null, getJetStyle: () => null, getWaveInks: () => null, getWaveTime: () => 0 }, layout: { defaultTabOf: () => 'pattern' }, body: { isScissors: () => false, copyWord: () => '' },
-    timeColor: { planNow: () => planOf(m) },
-    play: play ? { isOn: () => true, isPrintPaused: () => false, getPath: play.getPath, wayNow: play.wayNow } : { isOn: () => false, isPrintPaused: () => false, getPath: () => ({ rate: 1, dir: null }) },
-  };
-  return createPageUrl({ page, ask, parts: new Proxy(own, { get: (o, k) => o[k] ?? nothing() }), dom: { framed: false } });
-}
+/** What M opens from there, and the page's own address. play: Play's controller, where it goes. */
+const press = (S, play = null) => urlOf(S, play, () => planOf(S.m));
 const mini = (link, [width, height] = SIZE) => stand(link.slice(link.indexOf('#')), { width, height });
 const fromMini = (app, size) => full(new URL(app.fullAddress()).hash.slice(1), { size });
 
@@ -154,7 +139,7 @@ test('Orbiflow Mini opens its own links as it did', () => {
 });
 
 // Until Wed 30 Dec 2026 an address that says nothing of a zoom opened a flat plane 0.85 times (2222) to 2.9 times (∗632) as large in Mini as in the full app, and a rosette's 1.8 times. Asked whether Mini should match: "yes to all", typed that morning.
-// (The stereographic map, Peirce's squares and Mercator's map have a size of their own in Mini still, and nobody has asked him about those)
+// And of a ball it opened the stereographic map 1.5 times, Peirce's squares 1.2 times and, in an upright window, Mercator's map 1.3 times as large. An hour later: "yes they should match, but maybe match full to the mini instead. Mini is meant to be a cleaner slate".
 test('an address that says nothing of a zoom opens as large in Mini as in the full app, in every window, and so does every chart after it', () => {
   // By the full app's own numbers, px to a unit of its plane: a view radius of Mini has 2.35 of them on a strip, and 1.65 on a rosette's.
   const flat = [...WALLPAPERS, ...strips, '.', '*.', '2.', '*6.', '*7.', '.12.', '.13.', '*.20.'], units = { strip: 2.35, rosette: 1.65 };
@@ -162,16 +147,28 @@ test('an address that says nothing of a zoom opens as large in Mini as in the fu
     const { state, eye } = mini('#k=' + sig, size);
     return Math.abs(eye.view().radius / (units[state.scene.figure] ?? 1) / full('k=' + sig, { size: pane ?? size }).disc.scaleE - 1);
   }), none(flat), `${size}`);
-  // Every surface, and each of its charts taken after the last one, as main.js has them beside the toolbar. What "Full" says of a zoom is how many times as large a view stands here as it opens there: that is held to the picture above.
-  const sigs = [...new Set([...catalog, ...KINDS.flatMap(([sigs]) => sigs), ...flat])], own = ['stereo', 'peirce', 'mercator'];
-  const off = ({ state, eye, fullAddress }) => Math.abs((own.includes(state.chart.id) ? eye.pose().zoom : new URLSearchParams(new URL(fullAddress()).hash.slice(1)).get('z') ?? 1) - 1) + (eye.pose().pan.some(Boolean) ? 1 : 0);
+  // Every surface, and each of its charts taken after the last one, as main.js has them beside the toolbar. A view that stands as it opens here opens there by "Full" as it opens there, which is a zoom of 1 inside of that page. (Of a ball its load is asked, for its maps tell a zoom by another
+  // size than they open with. Of the others what the link says is enough: that is held to the picture above)
+  const sigs = [...new Set([...catalog, ...KINDS.flatMap(([sigs]) => sigs), ...flat])], square = ([w, h]) => (w < 1.2 * h ? [w, w] : [w, h]);
+  const off = (app, size) => Math.abs((app.state.scene.kind === 'S' && !app.state.scene.figure ? fromMini(app, square(size)).page.view.patZoom : new URLSearchParams(new URL(app.fullAddress()).hash.slice(1)).get('z') ?? 1) - 1) + (app.eye.pose().pan.some(Boolean) ? 1 : 0);
   for (const size of [SIZE, [1325, 1082], [430, 932]]) assert.deepEqual(farOff(sigs, 1e-6, (sig) => {
     const app = mini('#k=' + sig, size), { charts } = app.state;
     app.eye.resize(size[0] < 1.2 * size[1] ? 0 : cardIn(...size)); app.open();
-    return Math.max(...[...charts, charts[0]].map(({ id }) => { app.change({ chart: id }); return off(app); }));
+    return Math.max(...[...charts, charts[0]].map(({ id }) => { app.change({ chart: id }); return off(app, size); }));
   }), none(sigs), `${size}`);
   // … and so does the key that brings a surface home, whatever a hand has done.
   for (const words of ['k=*632', 'k=2222', 'k=5.', 'k=ii', 'k=3333&chart=band']) { const app = mini('#' + words), { zoom } = app.eye.view(); app.eye.zoom(1.7); app.step(); assert.notEqual(app.eye.view().zoom, zoom); app.reset(); assert.equal(app.eye.view().zoom, zoom, words); }
+});
+
+// (On Mercator's map the two open the ball turned another way, the full app with its axis upright and Mini as the globe has it. So there the place is said as well: until that day an address with a place and no zoom opened in Mini at the full app's size of before)
+test('an address that names a map of a ball opens the same picture in both apps, px on px, on every ball and at each of his screens', () => {
+  const balls = [...new Set([...catalog.filter((sig) => surface(sig).kind === 'S' && !surface(sig).figure), 'x', '3*2', '*225', '7x', '22(13)', '(12)(12)'])];
+  for (const { id, viewport: { width: w, height: h } } of [...DEVICES, { id: 'the laptop, his own window', viewport: { width: W, height: H } }, { id: 'the iPad, upright', viewport: { width: 1032, height: 1290 } }, { id: 'the phone on its side', viewport: { width: 923, height: 412 } }]) {
+    // (in an upright window the full app has its picture in a square over its cards, and Mini has its own in the middle of the window)
+    const pane = w < 1.2 * h ? [w, w] : [w, h], down = (h - pane[1]) / 2, spots = SPOTS.map(([x, y]) => [(x * pane[0]) / W, (y * pane[1]) / H]);
+    const views = balls.flatMap((sig) => ['globe', 'stereo', 'peirce', 'mercator', 'projdisc'].filter((chart) => has(sig, chart)).flatMap((chart) => [`k=${sig}&chart=${chart}`, ...(chart === 'mercator' ? [] : [`k=${sig}&chart=${chart}&bare`])]));
+    assert.deepEqual(farOff(views, 0.1, (view) => { const words = view.replace('&bare', ''), S = full(words, { size: pane }); return most(apart(S, mini(`#${words}${words === view ? '&v=' + viewToken(S.m) : ''}`, [w, h]), spots, down)); }), none(views), id);
+  }
 });
 
 /** A view of Mini as a hand leaves it. */

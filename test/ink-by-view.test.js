@@ -369,12 +369,12 @@ test('on a phone the window of finer ink stays from frame to frame however long 
   }
 });
 
-// (The three flat maps of the ball had a cube of 512 a face on every device: 5.5, 3.8 and 3.8 px to a texel at the worst of the laptop's picture. Peirce's square, of which his note n-1207-142805
+// (The three flat maps of the ball had a cube of 512 a face on every device: 5.5, 3.8 and 3.8 px to a texel at the worst of the laptop's picture; and Peirce's 3.5 since it opens larger, Wed 30 Dec 2026, for the places that are asked lie farther from its four points. Peirce's square, of which his note n-1207-142805
 // said "it's actually quite blurry", keeps it: the globe's cube takes the card 40 to 70 parts in a hundred longer there, and his laptop's had no room for that on Sun 27 Dec 2026: plan-fluid-sphere.js, dyeFaceRes)
 test('on a desk Lee\'s triangle and Mercator\'s strip are drawn from the cube that the globe has, half as fine again as they were, and Peirce\'s square from its own', () => {
   const on = desk(1705, 1082);
   try {
-    for (const sig of ['532', '432', '×']) for (const [chart, was, face] of [['peirce', 5.53, 512], ['lee', 3.84, 768], ['mercator', 3.75, 768]]) {
+    for (const sig of ['532', '432', '×']) for (const [chart, was, face] of [['peirce', 3.46, 512], ['lee', 3.84, 768], ['mercator', 3.75, 768]]) {
       const frame = on.open(sig, chart); let got = null; for (let i = 0; i < 8; i++) got = frame();
       assert.ok(on.f.stats().sphereDyeFaceRes === face && Math.abs(got.worstPpt - was * 512 / face) < 0.02, `${sig} on ${chart}: ${on.f.stats().sphereDyeFaceRes} a face, ${got.worstPpt.toFixed(2)} px to a texel`);
     }
