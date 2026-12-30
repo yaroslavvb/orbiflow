@@ -75,13 +75,23 @@ export function sceneFlat(st, R, opts = null) {
   return { kind: 'E', cones, lines };
 }
 
-/** The cone points round a model point, for its collar: every copy of every cone point within r of the model point of f. */
+/**
+ * The cone points round a model point, for its collar: every copy of every cone point within r of the model point of f. Of each column of the lattice only so many copies are asked as can be that near: where the pillow is long and low
+ * that is one in thirty. (Until Wed 30 Dec 2026 a slider that had come to a Length of 5 looked at 100,000 of them in each picture)
+ */
 export function neighboursFlat(st, f, r) {
-  const m = modelOf(st), c = m.pts[f], out = [];
-  const n = Math.ceil(r / Math.min(m.L / 2, m.h)) + 2;
-  for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) for (let g = 0; g < 4; g++) {
-    const q = copyOf(m, g, i, j), d = Math.hypot(q[0] - c[0], q[1] - c[1]);
-    if (d > 1e-9 && d <= r) out.push({ f: g, p: q, d });
+  const { L, h, pts, v1, v2 } = modelOf(st), [cx, cy] = pts[f], out = [], most = r * r * (1 + 1e-9);
+  const n = Math.ceil(r / Math.min(L / 2, h)) + 2, wide = r + L / 2 + Math.abs(v2[0]) / 2, up = Math.min(n, Math.ceil((r + h) / v2[1]));
+  for (let i = -n; i <= n; i++) {
+    const x0 = i * v1[0], a = (-wide - x0) / v2[0], b = (wide - x0) / v2[0], isStraight = Math.abs(v2[0]) < 1e-9;
+    if (isStraight && Math.abs(x0) > wide + 1e-6) continue;
+    const from = isStraight ? -up : Math.max(-up, Math.floor(Math.min(a, b))), to = isStraight ? up : Math.min(up, Math.ceil(Math.max(a, b)));
+    for (let j = from; j <= to; j++) for (let g = 0; g < 4; g++) {
+      const x = pts[g][0] + x0 + j * v2[0], y = pts[g][1] + i * v1[1] + j * v2[1], dx = x - cx, dy = y - cy;
+      if (dx * dx + dy * dy > most) continue;
+      const d = Math.hypot(dx, dy);
+      if (d > 1e-9 && d <= r) out.push({ f: g, p: [x, y], d });
+    }
   }
   return out;
 }

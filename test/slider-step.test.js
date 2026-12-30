@@ -8,8 +8,10 @@ import { buildHypFillMeshData, hypOutwardPt } from '../src/chain-gl-geom.js';
 import { createBodyFigure } from '../src/body-figure.js';
 import { placesOf } from '../src/body-map.js';
 import { createPrintMeter } from '../src/fidelity-printed.js';
+import { neighboursFlat } from '../src/flat.js';
 import { tx } from '../src/hyp.js';
 import { cutsOf, doCut, featuresOf, makeModel, refresh, setLen, setTw } from '../src/model.js';
+import { collars, OVERLAP } from '../src/pattern.js';
 import { nearCopies } from '../src/printed-near.js';
 import { printOf } from '../src/prints.js';
 import { skinPrint } from '../src/skin-print.js';
@@ -125,4 +127,21 @@ test('the meter reads of the figure what it read: how many pixels one texel of i
     }
     assert.ok(reads > 5, `${sig}: ${reads} readings`);
   }
+});
+
+test('the collars of a pillow are the ones that they were, at every Length and Twist, and a step looks at a few hundred copies of its cone points for them and not at a hundred thousand', () => {
+  const rnd = drawn(2), m = makeModel('2222'), { hypot } = Math;
+  let asked = 0, most = 0, before = 0;
+  const counted = (f) => { asked = 0; Math.hypot = (...v) => { asked++; return hypot(...v); }; try { return f(); } finally { Math.hypot = hypot; } };
+  for (let k = 0; k < 144; k++) {
+    Object.assign(m.st, { vis: 1, len: k % 10 ? 0.8 + 4.2 * rnd() : [0.8, 2, 5][k % 3], tw: k % 4 ? rnd() - 0.5 : [0, 0.5, -0.5, 0.25][k % 16 >> 2] });
+    const f = k % 4, r = 0.3 + 15 * rnd(), overlap = [undefined, 1, 0.85][k % 3], starts = k % 2 ? [rnd(), rnd(), rnd(), rnd()] : null, print = { make: (info) => ({ ...info, at: [0, 7, 30].map((i) => info.pt(i, info.rs[i])), round: info.round(info.rs) }), ...(k % 3 === 1 ? { own: 1, raw: true } : k % 3 ? { own: 0.85 } : null) };
+    assert.deepEqual(neighboursFlat(m.st, f, r), was.neighboursFlat(m.st, f, r));
+    for (const opts of [{}, print]) {
+      const had = counted(() => was.collarsE(m, overlap ?? OVERLAP, starts, opts)), then = asked, got = counted(() => collars(m, overlap, starts, opts)), plain = (list) => list.map((x) => (Array.isArray(x) ? { points: [...x], room: x.room } : { ...x, gap: x.gap(1), reach: x.reach(1), pt: x.pt(3, 0.5) }));
+      assert.deepEqual(plain(got), plain(had), `${m.st.len} long, turned ${m.st.tw}`);
+      most = Math.max(most, asked); before = Math.max(before, then);
+    }
+  }
+  assert.ok(before > 100000 && most < 3000, `${most} places at the most, and ${before} before`);
 });
