@@ -71,7 +71,7 @@ export function throughOf(m, c) {
 }
 
 export function createPageWeave({ page, getDisc, getTimes, ensureGeoFresh, woven, say, markDirty2AndRequest }, { sceneRadius }) {
-  const wv = { W: null, at: null, memo: new Map(), born: new Map(), loose: false, timer: 0, moved: 0, pointAt: new Map(), cornerAt: new Map(), nF: 0, colors: [], last: null };
+  const wv = { W: null, at: null, memo: new Map(), born: new Map(), loose: false, timer: 0, moved: 0, took: [0, 0, 0], pointAt: new Map(), cornerAt: new Map(), nF: 0, colors: [], last: null };
   // (the weave that a question asked for, where there was none in hand)
   const kgProbe = { W: null, at: '' };
   let kagomeState = null, kagomeStateKey = '';
@@ -245,16 +245,18 @@ export function createPageWeave({ page, getDisc, getTimes, ensureGeoFresh, woven
   function weaveInHand(m, key) {
     if (wv.W && wv.at === key) return wv.W;
     const W = weaveOn(m, wv.W);
-    if (W.fresh) { wv.memo = new Map(); wv.born = new Map(); }
+    if (W.fresh) { wv.memo = new Map(); wv.born = new Map(); wv.took = [0, 0, 0]; }
     wv.at = key;
     return taken(W);
   }
-  const taken = (W) => { wv.W = W; wv.loose = isLoose(W); return W; };
+  /** The weave W is the one in hand. took: what the last three searches took, in ms. */
+  const taken = (W) => { wv.W = W; wv.loose = isLoose(W); if (W.fresh && W.walk) wv.took = [W.walk.ms, wv.took[0], wv.took[1]]; return W; };
 
   /** A weave carried too far (stale) is looked for anew: now, where that is quick or the slider has stopped, else soon. */
   function lookedForAnew(m, W, now) {
     if (!(W.stale >= 1)) return W;
-    if ((W.walk && W.walk.ms <= SEARCH_CHEAP) || now - wv.moved > 140 || W.stale >= 3) {
+    // (quick, by the quickest of the last three: the first ones of a visit take some times as long as those that follow, and so does one now and then that something else ran beside)
+    if (Math.min(...wv.took) <= SEARCH_CHEAP || now - wv.moved > 140 || W.stale >= 3) {
       const next = weave(m, null, { was: W });
       for (const c of next.classes) if (c.born) wv.born.set(c.key, now);
       return taken(next);
