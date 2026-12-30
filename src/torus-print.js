@@ -937,6 +937,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (journey && (journey.t < 1 || journey.tile > 0)) return null;
     // (nor a flow that is another picture from nearer by: page-loop.js, flowWord)
     if (isFlow(print.kind) && !inks()) return null;
+    // (nor a print that stands on a surface that is all funnel: ff, f∗ and f×. Its rings are some three px of whatever picture they are drawn in wide, where every other line is as wide on the surface in each (penOf). Off the sharp pictures the one at
+    // the waist of ff was 2 px of the laptop's screen for 11, and those beside it were hardly to be seen. The ink of a flow has no such lines)
+    if (!isFlow(print.kind) && model.st.elementary) return null;
     const mesh = shape.mesh.at(1);
     return {
       model, mesh, key: mesh, side: tile.width, handed: otherInk(),
