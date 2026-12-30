@@ -225,7 +225,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const folded = folds && !isProjected && P.get('folding').caps(), st = folded && !flat ? o.model?.st : null, hasMarks = folded && !f.marksOff, or = (list, is) => (list?.length || !is ? list : SOMETHING);
     chainGL.foresee({
       kind: o.kind, chart: f.chart, alone, folds: !folds ? '' : isProjected ? 'first' : 'after',
-      collar: o.collar, weave: o.weave, woven: o.woven, commas: o.commas, funnels: or(f.sc.funnels, st && funnelled(st)),
+      collar: o.collar, isChosen: f.selC?.size > 0, weave: o.weave, woven: o.woven, commas: o.commas, funnels: or(f.sc.funnels, st && funnelled(st)),
       cones: or(f.conesShown, hasMarks), lines: or(f.linesShown, hasMarks), segs: f.segsShown, glides: f.glidesShown, sceneIdeal: or(f.sc.ideal, st && cusped(st)),
     });
   }

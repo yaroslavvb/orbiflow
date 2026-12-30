@@ -345,7 +345,7 @@ const some = (list) => !!(list && list.length);
  * The programs that a picture of these parts is drawn with, by their names in chain-gl.js: so that each has made its first draw before the
  * picture that needs it, and what it has no need of does not keep it waiting. `alone`: the marks, over a pattern that another painter has.
  */
-export function programsOfScene({ kind, alone = false, collar, weave, woven, commas, funnels, cones, lines, segs, glides, sceneIdeal }) {
+export function programsOfScene({ kind, alone = false, collar, isChosen = false, weave, woven, commas, funnels, cones, lines, segs, glides, sceneIdeal }) {
   const names = new Set();
   if (some(cones)) names.add('cone');
   if (some(segs) || some(glides) || (some(lines) && lines.some((l) => !l.open))) names.add('line');
@@ -357,7 +357,7 @@ export function programsOfScene({ kind, alone = false, collar, weave, woven, com
   if (some(weave)) { names.add('weave'); if (woven) names.add('kagomePoly'); }
   if (!some(collar)) return names;
   if (collar.byTile && kind !== 'E') { if (collar.some((e) => e?.cusps?.length)) names.add('cuspFill'); return names.add('sheetFill').add('sheetLine'); }
-  if (kind === 'E' && isLaidFlat(collar)) return names.add('flatSheet');
+  if (kind === 'E' && isLaidFlat(collar)) { names.add('flatSheet'); if (!isChosen || collar.ofNone) return names; }      // (what is chosen of the stones has a light about it, which the strands lay)
   for (const got of collar) for (const poly of got ? strandsOf(got) : []) {
     if (!poly) continue;
     if (poly.look !== 'fill') names.add(isCollapsedPoly(poly) ? 'dot' : 'ribbon');

@@ -1,27 +1,28 @@
-// chain-gl-flat.js — the prints that fill the flat plane with pieces, the Quotient and the Pants, as the chain renderer draws them: the pieces and the lines
-// of all the features as one mesh, each part of it drawn once, at all the copies that are in the picture.
+// chain-gl-flat.js — the prints of the flat plane whose pieces have inks of their own, as the chain renderer draws them: the Quotient, the Pants, and the Pebbles of a surface with bands. The pieces and the lines of all its features are
+// one mesh, each part of it drawn once, at all the copies that are in the picture.
 //
 // His note: "I'm scrolling at the Star 333 on my phone, and it's a little, uh, jittery right now" (Tue 29 Dec 2026, 16:44: ∗333 in the Quotient, on his Pixel 10).
 // Until then each piece and each line was drawn by itself (chain-gl-ribbons.js), and before each its places were sent once more and a dozen uniforms told: 100 draws,
 // 37 lots of places and 1,700 calls for a picture of ∗333, 124 draws for 22×, whatever its size. The phone's card was up to 230 ms behind the hand and lost a picture in five. The
-// hyperbolic plane has had its tiles as sheets since Tue 22 Dec 2026 (chain-gl-sheets.js, tile-sheet.js). This is the same for a plane with one scale everywhere, so one mesh serves every zoom.
+// hyperbolic plane has had its tiles as sheets since Tue 22 Dec 2026 (chain-gl-sheets.js, tile-sheet.js). This is the same for a plane with one scale everywhere, so one mesh serves every zoom, but for curves that come near.
 //
 // THE PICTURE IS THE STRANDS', and that goes by two things.
 //   The points. A strand has a dozen to a side, for the curve that the other painters lay through it (pants-flat.js, flatFill). Here a point is left out that stands on a straight side with no
-//   corner next to it: it says nothing, neither of the piece nor of the soft edge round it, which turns within the first of those points beside a corner.
+//   corner next to it: it says nothing, neither of the piece nor of the soft edge round it, which turns within the first of those points beside a corner. A line that bends has the points that the strands have, finer as a zoom brings it near.
 //   The order. Of two pieces that share a side the later one has the pixels between them. The strands lay one ink after another, in each the copies as they stand and then those that are mirror
 //   images, whose ink it is not; two pieces of one ink share no side. So the parts of a mesh are its inks, and the places are in that order too: first the copies as they stand. Then the thin lines, and then the
-//   cuts. Where no two copies of a feature touch (`apart`: the Pants, pants-flat.js) all that it has is one part.
+//   cuts. Where no two copies of a feature touch (`apart`: the Pants, pants-flat.js; and stones never do) all that it has is one part.
 //
-//   isLaidFlat(collar)      is this print laid so? One whose entries stand for no feature (ofNone) and are pieces and straight lines, each with its ink
-//   flatSheetOf(collar)     -> { bytes, index, inks: [{ kind, hex }], looks: [{ look, rib, wmax }], parts: [for each entry { reach, laid: [{ from, many }] }, or null] }, or null
-//   createFlatSheets()      -> { draw(ctx, frame), withCorners(gl, draw), forget() }: draw, false where it is not laid so; the other two as those of chain-gl-sheets.js
+//   isLaidFlat(collar)      is this print laid so? One whose entries stand for no feature (ofNone), or that has a strand with an ink of its own, all of it pieces and lines
+//   flatSheetOf(collar, step)   -> { bytes, index, inks: [{ kind, hex, f }], looks: [{ look, rib, wmax }], parts: [for each entry { reach, laid: [{ from, many }] }, or null] }, or null. step: how fine its curves are, 0 as they come
+//   createFlatSheets()      -> { draw(ctx, frame), withCorners(gl, draw), forget() }: draw, false where it is not laid so, or what is chosen has a light about it; the other two as those of chain-gl-sheets.js
 
 import { GLSL_HEAD, createGlBuffer, createLruPool, safeDel } from './gl-utils.js';
 import { NDC_GLSL, RIBBON_WIDTH_GLSL } from './chain-gl-shaders.js';
 import { cutFill, rimRgb } from './chain-gl-geom.js';
-import { parseHexRgb } from './gl-math.js';
+import { colorAt, parseHexRgb } from './gl-math.js';
 import { bindChartProgram, toColor3 } from './chain-gl-insts.js';
+import { FINE_PX, subdivideE2 } from './smooth.js';
 
 /** The most inks and kinds of line a print may have: the lengths of the shader's lists. */
 const INKS = 16, LOOKS = 4;
@@ -78,61 +79,63 @@ const apartFrom = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
 const turns = (u, v) => Math.abs(u[0] * v[1] - u[1] * v[0]) > 1e-6 || u[0] * v[0] + u[1] * v[1] < 0;
 const wayFrom = (p, q) => { const l = apartFrom(p, q); return [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; };
 
-/** A piece's outline, anticlockwise and no point of it twice: the points that say something of it, { p, out: the way straight out there }. */
-function outlineOf(strand) {
+/**
+ * The points that say something of an outline, or of a line that is open: { p, out: the way straight out there, to its right, far: how much farther than beside a straight stretch the edge of a line stands out in a bend }.
+ */
+function pointsOf(strand, isOpen) {
   const pts = [];
   for (const p of strand) if (!pts.length || apartFrom(p, pts[pts.length - 1]) >= 1e-7) pts.push(p);
-  while (pts.length > 2 && apartFrom(pts[0], pts[pts.length - 1]) < 1e-7) pts.pop();
-  const n = pts.length, at = (list, i) => list[(i + n) % n];
-  if (pts.reduce((sum, p, i) => sum + p[0] * at(pts, i + 1)[1] - p[1] * at(pts, i + 1)[0], 0) < 0) pts.reverse();
-  const ways = pts.map((p, i) => wayFrom(p, at(pts, i + 1))), bends = ways.map((w, i) => turns(at(ways, i - 1), w));
+  while (!isOpen && pts.length > 2 && apartFrom(pts[0], pts[pts.length - 1]) < 1e-7) pts.pop();
+  const n = pts.length, ways = pts.map((p, i) => (isOpen && i === n - 1 ? null : wayFrom(p, pts[(i + 1) % n])));
+  const on = (i) => ways[i] || ways[n - 2], back = (i) => (isOpen && i === 0 ? ways[0] : ways[(i + n - 1) % n]), bends = pts.map((_, i) => (isOpen && (i === 0 || i === n - 1)) || turns(back(i), on(i)));
   return pts.flatMap((p, i) => {
-    if (!bends[i] && !at(bends, i - 1) && !at(bends, i + 1)) return [];
-    const u = at(ways, i - 1), v = ways[i], x = u[1] + v[1], y = -u[0] - v[0], l = Math.hypot(x, y);
-    return [{ p, out: l > 1e-5 ? [x / l, y / l] : [v[1], -v[0]] }];
+    if (!bends[i] && !bends[(i + n - 1) % n] && !bends[(i + 1) % n]) return [];
+    const u = back(i), v = on(i), x = u[1] + v[1], y = -u[0] - v[0], l = Math.hypot(x, y), out = l > 1e-5 ? [x / l, y / l] : [v[1], -v[0]];
+    return [{ p, out, far: Math.min(1.8, 1 / Math.max(0.35, out[0] * u[1] - out[1] * u[0])) }];
   });
 }
-/** A line's two ends, or null where it is no straight one. */
-function endsOf(strand) {
-  for (let i = 2; i < strand.length; i++) if (turns(wayFrom(strand[i - 2], strand[i - 1]), wayFrom(strand[i - 1], strand[i]))) return null;
-  return [strand[0], strand[strand.length - 1]];
-}
+/** Does the outline run clockwise? */
+const isClockwise = (strand) => strand.reduce((sum, p, i) => { const q = strand[(i + 1) % strand.length]; return sum + p[0] * q[1] - q[0] * p[1]; }, 0) < 0;
+/** Does a line bend? A straight one is its two ends, whatever the zoom. */
+const isCurve = (strand) => !strand.open || strand.some((p, i) => i > 1 && turns(wayFrom(strand[i - 2], strand[i - 1]), wayFrom(strand[i - 1], p)));
 
 /** The number that `one` has in the list, where it is put if it was not there. */
 const numberIn = (list, one, isSame) => { const i = list.findIndex((q) => isSame(q, one)); return i < 0 ? list.push(one) - 1 : i; };
 
-function makeSheet(collar) {
+function makeSheet(collar, within) {
   const num = [], small = [], index = [], inks = [], looks = [];
   let isWhole = true;
-  const inkOf = (kind, hex) => numberIn(inks, { kind, hex }, (a, b) => a.kind === b.kind && a.hex === b.hex);
+  // (an ink of its feature's, where a strand has none, is not known before the picture: hex null)
+  const inkOf = (kind, hex, f) => numberIn(inks, { kind, hex, f: hex ? 0 : f }, (a, b) => a.kind === b.kind && a.hex === b.hex && a.f === b.f);
   const put = (p, way, tag) => { num.push(p[0], p[1], way[0], way[1]); small.push(tag); return small.length - 1; };
   function layPiece(strand, ink, flip) {
-    const rim = outlineOf(strand), n = rim.length, first = small.length;
+    const rim = pointsOf(isClockwise(strand) ? strand.slice().reverse() : strand, false), n = rim.length, first = small.length;
     if (n < 3) return;
     for (const { p, out } of rim) { put(p, out, [0, ink, flip, 0]); put(p, out, [1, ink, flip, 0]); }
     for (const t of cutFill(rim.map(({ p }) => p[0]), rim.map(({ p }) => p[1]))) index.push(first + 2 * t);
     for (let i = 0; i < n; i++) { const a = first + 2 * i, b = first + 2 * ((i + 1) % n); index.push(a, b, b + 1, a, b + 1, a + 1); }
   }
-  function layLine([a, b], ink, flip, look) {
-    const [x, y] = wayFrom(a, b), across = [-y, x], [q0, q1, q2, q3] = [[a, 2], [a, 4], [b, 2], [b, 4]].map(([p, side]) => put(p, across, [side, ink, flip, look]));
-    index.push(q0, q1, q3, q0, q3, q2);
+  function layLine(strand, ink, flip, look) {
+    const way = pointsOf(isCurve(strand) ? subdivideE2(strand, within ? { within } : {}).pts : strand, strand.open), n = way.length, first = small.length;
+    for (const { p, out, far } of way) for (const side of [2, 4]) put(p, [far * out[0], far * out[1]], [side, ink, flip, look]);
+    for (let i = 0; i < (strand.open ? n - 1 : n); i++) { const a = first + 2 * i, b = first + 2 * ((i + 1) % n); index.push(a, a + 1, b, b, a + 1, b + 1); }
   }
   /** One entry's strands by the way that they lie over one another: the pieces, the thin lines, the bold ones, and of each those of one ink and one in a mirror image. */
-  function layEntry(entry) {
+  function layEntry(entry, f) {
     const parts = new Map();
     let reach = 0;
     for (const s of entry) {
-      const kind = ['fill', 'edge', 'plain'].indexOf(s?.look), ends = kind > 0 ? endsOf(s) : null;
-      if (kind < 0 || !s.color || (kind && !ends)) { isWhole = false; return null; }
-      const flip = s.flipColor || s.color, name = `${kind} ${s.color} ${flip}`, ink = inkOf(s.look, s.color), other = inkOf(s.look, flip);
-      const lay = kind ? () => layLine(ends, ink, other, numberIn(looks, { look: s.look, rib: s.rib, wmax: s.wmax }, (a, b) => a.look === b.look && a.rib === b.rib && a.wmax === b.wmax)) : () => layPiece(s, ink, other);
+      const kind = ['fill', 'edge', 'plain'].indexOf(s?.look), hex = s?.color || null, flip = s?.flipColor || entry.flipColor || hex;
+      if (kind < 0 || s.level !== undefined || s.prev || s.next || entry.cosetColors) { isWhole = false; return null; }
+      const name = `${kind} ${hex} ${flip}`, ink = inkOf(s.look, hex, f), other = inkOf(s.look, flip, f);
+      const lay = kind ? () => layLine(s, ink, other, numberIn(looks, { look: s.look, rib: s.rib, wmax: s.wmax }, (a, b) => a.look === b.look && a.rib === b.rib && a.wmax === b.wmax)) : () => layPiece(s, ink, other);
       parts.set(name, [...(parts.get(name) || []), lay]);
       for (const p of s) reach = Math.max(reach, Math.hypot(p[0], p[1]));
     }
     const laid = [...parts].sort(([a], [b]) => a[0] - b[0]).map(([, lays]) => { const from = index.length; for (const lay of lays) lay(); return { from, many: index.length - from }; });
-    return { reach, laid: entry.apart ? [{ from: laid[0].from, many: index.length - laid[0].from }] : laid };
+    return { reach, laid: entry.apart || !collar.ofNone ? [{ from: laid[0].from, many: index.length - laid[0].from }] : laid };
   }
-  const parts = Array.from(collar, (entry) => (entry?.length ? layEntry(entry) : null));
+  const parts = Array.from(collar, (entry, f) => (entry?.length ? layEntry(entry, f) : null));
   if (!isWhole || inks.length > INKS || looks.length > LOOKS || !parts.some(Boolean)) return null;
   const bytes = new ArrayBuffer(small.length * CORNER), floats = new Float32Array(bytes), tags = new Uint8Array(bytes);
   small.forEach((tag, i) => { for (let k = 0; k < 4; k++) floats[5 * i + k] = num[4 * i + k]; tags.set(tag, CORNER * i + 16); });
@@ -140,12 +143,24 @@ function makeSheet(collar) {
 }
 
 const sheets = new WeakMap();
-export function flatSheetOf(collar) {
-  if (!collar?.ofNone) return null;
-  if (!sheets.has(collar)) sheets.set(collar, makeSheet(collar));
-  return sheets.get(collar);
+export function flatSheetOf(collar, step = 0) {
+  if (!collar?.length || collar.byTile) return null;
+  if (!sheets.has(collar)) sheets.set(collar, new Map());
+  const by = sheets.get(collar);
+  if (!by.has(step)) by.set(step, collar.ofNone || strandsOf(collar).some((s) => s?.color) ? makeSheet(collar, step ? FINE_PX / 2 ** step : 0) : null);
+  return by.get(step);
 }
+const strandsOf = (collar) => Array.from(collar, (entry) => Array.from(entry || [])).flat();
 export const isLaidFlat = (collar) => !!flatSheetOf(collar);
+
+const standsOff = new WeakMap();
+/** How fine the curves of a print have to be: 0, as they come, unless the picture has been brought nearer than it opens and one sees their pieces there; then as the strands have them, by steps of a doubling (smooth.js, finerKept). */
+function stepFor({ collar, nearer, fboDpr, scaleE }) {
+  const px = nearer * fboDpr * scaleE;
+  if (px < 60) return 0;
+  if (!standsOff.has(collar)) standsOff.set(collar, strandsOf(collar).reduce((most, s) => (s && s.look !== 'fill' && isCurve(s) ? Math.max(most, subdivideE2(s, { within: 0 }).off) : most), 0));
+  return standsOff.get(collar) * px > FINE_PX ? Math.ceil(Math.log2(px)) : 0;
+}
 
 // ---- the card
 
@@ -216,12 +231,12 @@ export function createFlatSheets() {
   }
 
   function draw(ctx, frame) {
-    const { isEuclid, noLines, collar, sharpLinear, edgeRgb, ribbon, zWmax } = frame, sheet = isEuclid && !noLines && ctx.flatSheetP ? flatSheetOf(collar) : null;
+    const { isEuclid, noLines, collar, colors, litBands, sharpLinear, edgeRgb, ribbon, zWmax } = frame, sheet = isEuclid && !noLines && !litBands?.size && ctx.flatSheetP && isLaidFlat(collar) ? flatSheetOf(collar, stepFor(frame)) : null;
     if (!sheet) return false;
     const { gl, flatSheetP } = ctx, card = cardOf(gl, sheet), { n, runs } = listPlaces(frame, sheet);
     if (!n) return true;
     bindChartProgram(ctx, frame, flatSheetP, card.vao);
-    sheet.inks.forEach(({ kind, hex }, i) => { const rgb = parseHexRgb(hex); ink.set(toColor3(kind === 'edge' ? rimRgb(rgb, edgeRgb) : rgb, sharpLinear), 3 * i); });
+    sheet.inks.forEach(({ kind, hex, f }, i) => { const rgb = parseHexRgb(hex || colorAt(colors, f)); ink.set(toColor3(kind === 'edge' ? rimRgb(rgb, edgeRgb) : rgb, sharpLinear), 3 * i); });
     gl.uniform3fv(flatSheetP.u.uInk, ink);
     // (a thin line is 0.8 px wide at the least and pales below that, a cut half a px: RIBBON_WIDTH_GLSL, uThin)
     sheet.looks.forEach((q, i) => looks.set([2 * (q.rib || ribbon), ctx.ribbonWmax(q, zWmax), q.look === 'edge' ? 3 : 0, 0], 4 * i));

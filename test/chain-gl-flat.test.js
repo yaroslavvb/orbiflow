@@ -22,8 +22,8 @@ import { softCard } from './_soft-card.js';
 const WALLPAPERS = ['o', '2222', '**', '*x', 'xx', '22*', '22x', '*2222', '2*22', '442', '*442', '4*2', '632', '*632', '333', '*333', '3*3'], STRIPS = ['ii', 'ix', 'i*', '*ii', '22i', '2*i', '*22i'];
 /** Every print that is laid so, on every flat surface that has it: [name, model, collar]. */
 const PRINTS = [...WALLPAPERS, ...STRIPS].flatMap((sig) => {
-  const m = makeModel(parseSignature(sig)), pants = hasPantsFlat(m) ? pantsCutNamesFlat(m).map((cut) => [`${sig} in the Pants, ${cut}`, m, pantsOfFlat(m, cut)]) : [];
-  return [[`${sig} in the Quotient`, m, subtilingOf(m)], ...pants];
+  const m = makeModel(parseSignature(sig)), pants = hasPantsFlat(m) ? pantsCutNamesFlat(m).map((cut) => [`${sig} in the Pants, ${cut}`, m, pantsOfFlat(m, cut)]) : [], stones = printOf(m, {}, 'pebbles');
+  return [[`${sig} in the Quotient`, m, subtilingOf(m)], ...pants, ...(isLaidFlat(stones) ? [[`${sig} in the Pebbles`, m, stones]] : [])];
 });
 
 /** The painter of the strands on such a canvas. */
@@ -32,11 +32,11 @@ function painterOn(t, canvas) {
   return createChainGL(fakeCanvas({ width: canvas.width, height: canvas.height, parentElement: canvas.parentElement, without: ['style', 'remove'] }));
 }
 const FLICK = { kind: 'E', X: { k: 0, br: 14, bi: 3 }, open: 1 / 30, step: 1 / 60, frameT: 1 / 60, tent: true };
-/** A picture as disc.js hands it over; `scale`: how many px the plane's unit has. */
-function pictureOf(m, collar, { W, H, dpr, scale, marks = false, motion = null, dark = true }) {
+/** A picture as disc.js hands it over; `scale`: how many px the plane's unit has, zoom: how many times as near that is as the page opens it. */
+function pictureOf(m, collar, { W, H, dpr, scale, zoom = 1, marks = false, motion = null, dark = true }) {
   const sc = scene(m, Math.hypot(W, H) / 2 / scale + 0.5), n = collar.length, its = (list) => (marks ? list : []);
   return {
-    W, H, dpr, cx: W / 2, cy: H / 2, Rpx: W / 2, scaleE: scale, zoom: 1, kind: 'E', chart: 'plane', ground: dark ? '#000000' : '#ffffff', edge: dark ? '#111817' : '#1d1d24', dark, ribbon: 0.075, collar, byF: conesByFeature(sc, n), rims: sc.rims,
+    W, H, dpr, cx: W / 2, cy: H / 2, Rpx: W / 2, scaleE: scale, zoom, kind: 'E', chart: 'plane', ground: dark ? '#000000' : '#ffffff', edge: dark ? '#111817' : '#1d1d24', dark, ribbon: 0.075, collar, byF: conesByFeature(sc, n), rims: sc.rims,
     colors: ['#4A89B8', '#D99445', '#8869B0', '#7AA36B'], selC: new Set(), selK: new Set(), n, scene: sc, model: m, marksOff: !marks, cones: its(sc.cones), lines: its(sc.lines), segs: its(sc.segs), glides: its(sc.glides), magnify: true, rest: !motion, motion,
   };
 }
@@ -67,8 +67,8 @@ test('a picture of the Quotient or the Pants under a flick is a dozen draws, and
   assert.ok(many((k) => /^draw(Arrays|Elements)/.test(k)) >= 100 && many(() => true) > 800 && many((k) => k === 'bufferSubData') >= 30, `the strands of ∗333: ${many(() => true)} calls`);
 });
 
-/** The same print under no name that it is laid by: the strands' painter has it, each piece and each line by itself. */
-const asStrands = (collar) => Array.from(collar);
+/** The same print with a strand more, which is laid by no mesh: the strands' painter has it, each piece and each line by itself. */
+const asStrands = (collar) => Array.from(collar, (entry) => entry && Object.assign([...entry, Object.assign([[0, 0, 1], [0, 0, 1], [0, 0, 1]], { open: false, look: 'edge', level: 0, color: '#000000' })], { ...entry, strands: true }));
 const SMALL = { W: 52, H: 40, dpr: 2 };
 /** What the painter has on its canvas of such a picture, at rest. */
 function drawn(t, m, collar, how) {
@@ -87,7 +87,7 @@ function apart(a, b) {
 test('it is the picture that the strands are: piece by piece and line by line, on every wallpaper and on a strip, by night and by day', (t) => {
   PRINTS.filter(([name]) => !/^(ix|i\*|\*ii|22i|2\*i|\*22i) /.test(name)).forEach(([name, m, collar], i) => {
     pan(m, [0, 0], [0.137 + 0.013 * i, -0.083]);
-    const how = { ...SMALL, scale: [22, 31, 47, 60][i % 4], dark: i % 3 > 0 }, was = drawn(t, m, asStrands(collar), how), is = drawn(t, m, collar, how);
+    const how = { ...SMALL, scale: [22, 31, 47, 60][i % 4], dark: i % 3 > 0, ...(/Pebbles/.test(name) && i % 2 ? { scale: 140, zoom: 3 } : null) }, was = drawn(t, m, asStrands(collar), how), is = drawn(t, m, collar, how);
     assert.ok(new Set(new Uint32Array(was.buffer)).size > 3, `${name}: there is a picture, of pieces and lines`);
     assert.deepEqual(apart(was, is).over, 0, `${name}, ${how.scale} px to the unit: ${JSON.stringify(apart(was, is))}`);
   });
@@ -98,8 +98,8 @@ test('and that is seen: with the inks laid in another order, or one line left ou
   assert.equal(apart(was, drawn(t, m, collar, how)).over, 0);
   part.laid = [laid[1], laid[0], laid[2]];
   assert.ok(apart(was, drawn(t, m, collar, how)).over > 100, 'the deep pieces under the light ones');
-  part.laid = [laid[0], laid[1], { from: laid[2].from, many: laid[2].many - 6 }];
-  assert.ok(apart(was, drawn(t, m, collar, how)).over > 5, 'a line less');
+  part.laid = [laid[0], laid[1], { from: laid[2].from, many: laid[2].many - 60 }];
+  assert.ok(apart(was, drawn(t, m, collar, how)).over > 5, `ten lines less: ${JSON.stringify(apart(was, drawn(t, m, collar, how)))}`);
   part.laid = laid;
 });
 
@@ -134,14 +134,20 @@ function sideOf(corners) {
   return { e, n: [-e[1], e[0]] };
 }
 
-test('the other prints of the flat plane are the strands\' as before, and a picture of these two asks for one program less than it did', () => {
+test('the other prints of the flat plane are the strands\' as before, and a picture of these asks for one program less than it did', () => {
   const m = makeModel(parseSignature('*333'));
   assert.equal(isLaidFlat(subtilingOf(m)), true);
   assert.equal(isLaidFlat(subtilingOf(makeModel(parseSignature('*642')))), false, 'the hyperbolic plane has its own: chain-gl-sheets.js');
   assert.equal(isLaidFlat([]), false);
-  assert.equal(isLaidFlat(Object.assign([Object.assign([Object.assign([[0, 0, 1], [1, 0, 1], [1, 1, 1]], { open: true, look: 'edge', color: '#ffffff' })], { strands: true })], { ofNone: true })), false, 'a line that bends');
+  const line = (more) => isLaidFlat(Object.assign([Object.assign([Object.assign([[0, 0, 1], [1, 0, 1], [1, 1, 1]], { open: true, look: 'edge', color: '#ffffff' }, more)], { strands: true })], { ofNone: true }));
+  assert.deepEqual([line(), line({ prev: [-1, 0, 1] }), line({ level: 2 }), line({ look: 'mail' })], [true, false, false, false], 'a line that goes on in its next turn, the rings of the Ripples, and the bands of Rings');
   assert.deepEqual([...programsOfScene({ kind: 'E', collar: subtilingOf(m) })], ['ground', 'flatSheet']);
-  assert.deepEqual([...programsOfScene({ kind: 'E', collar: subtilingOf(m), cones: [{}], lines: [{}] })], ['cone', 'line', 'ground', 'flatSheet']);
+  assert.deepEqual([...programsOfScene({ kind: 'E', collar: subtilingOf(m), cones: [{}], lines: [{}], isChosen: true })], ['cone', 'line', 'ground', 'flatSheet']);
+  // (stones: those of a surface with bands have inks of their own, which the painter that folds a cell does not take; and one that is chosen has a light about it, for which the strands have to be there)
+  const stones = (sig) => printOf(makeModel(parseSignature(sig)), {}, 'pebbles');
+  assert.deepEqual(WALLPAPERS.filter((sig) => isLaidFlat(stones(sig))), ['**', '*x', 'xx', '22*', '22x']);
+  assert.deepEqual([...programsOfScene({ kind: 'E', collar: stones('xx') })], ['ground', 'flatSheet']);
+  assert.deepEqual([...programsOfScene({ kind: 'E', collar: stones('xx'), isChosen: true })], ['ground', 'flatSheet', 'comma', 'ribbon']);
 });
 
 // (The class of his note is each print that the strands lay with many draws. The Pebbles of the plane's five groups that have bands are 36 of them, in colours that the folding painter does not take: 434 numbers told of a picture for 32 of
@@ -153,7 +159,7 @@ test('a program that draws many times in a picture is told of the chart once, an
   assert.deepEqual([bind(frame, a), bind(frame, a), bind(frame, b), bind(frame, a, null, false, 40, true)], [whole, ['uFadeZ'], whole, ['uFadeZ']], 'the fade goes by the strand too, and is told each time');
   assert.deepEqual([bind(frame, a, null, true, 40), bind(frame, a)], [whole, whole], 'on the other plane, and back');
   assert.deepEqual([bind({ ...frame, told: new Map() }, a), bind({ ...frame, told: undefined }, a), bind({ ...frame, told: undefined }, a)], [whole, whole, whole]);
-  const m = makeModel(parseSignature('xx')), collar = Object.values(printOf(m, {}, 'pebbles')), calls = new Map(), card = new Proxy(createProxyMockGl(), { get: (it, k) => { const f = it[k]; return typeof f === 'function' ? (...v) => { calls.set(k, (calls.get(k) || 0) + 1); return f(...v); } : f; } });
+  const m = makeModel(parseSignature('xx')), collar = asStrands(printOf(m, {}, 'pebbles')), calls = new Map(), card = new Proxy(createProxyMockGl(), { get: (it, k) => { const f = it[k]; return typeof f === 'function' ? (...v) => { calls.set(k, (calls.get(k) || 0) + 1); return f(...v); } : f; } });
   const chain = painterOn(t, fakeCanvas({ gl: card, width: 1080, height: 1880, className: 'chain-gl' })), args = pictureOf(m, collar, { W: 443, H: 771, dpr: 2.4375, scale: 100, motion: FLICK });
   chain.render(args); calls.clear(); chain.render(args);
   const many = [...calls].reduce((sum, [k, n]) => sum + (/^uniform/.test(k) ? n : 0), 0);
