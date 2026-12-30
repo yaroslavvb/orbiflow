@@ -21,7 +21,7 @@ import { tcClear, tcParse, tcSet, tcSetInfo, tcText, tcUid } from '../src/tc-sto
 import { baseFluidDomain, tcSigOf } from '../src/fluid-domain.js';
 import { apply3, describeIso, dirichletCell, cellOutline, cellPoint, moveOf } from '../src/tc-group.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
-import { makeModel, parseSignature, piecesOf, cutsOf } from '../src/model.js';
+import { decode, makeModel, parseSignature, piecesOf, cutsOf } from '../src/model.js';
 import { build } from '../src/figure-layout.js';
 import { pageSrc, uiSrc, tcSrc } from './support/page-src.js';
 import { cardPage } from './support/card-page.js';
@@ -376,6 +376,21 @@ test('the card names a generator by the feature it belongs to now: a slider that
     assert.notDeepEqual(card.state().gens.map((g) => g.label), first, 'the four are not in the order they were in');
     assert.ok(!pop.innerHTML.includes('Mirror 1'), 'and none is without its name');
   } finally { card.close(); }
+});
+
+test('where not all generators of a surface could be found the card says so, in the way it says what the fluid cannot do; and on no other surface', async (t) => {
+  // (a cone in a ring of three corners, 13 round at one place and a fifth of a unit at another: no slider goes there, but a link may. On no name and after no Cut of the tests is any of them missing: gens-after-cuts.test.js, tc-walls.test.js)
+  const { createTcDialog } = await import('../src/tc-ui.js'), { pop } = cardPage(t);
+  tcClear();
+  for (const [words, lacks] of [['k=.12*498&p=k0-k1-c1.c1-k2-c2.f0-f0t-c2&c=12.660485432272658_0_1_a0/0.19563959343076376_0.25_2_a0', true], ['k=oooo', false], ['k=*345*345', false], ['k=*632', false], ['k=x', false], ['k=532', false], ['k=ff', false]]) {
+    const m = decode(words), base = baseFluidDomain(m), card = createTcDialog({ pop, page: { view: { m } }, getBase: () => base, overlay: null, still: () => false });
+    card.open('color');
+    const line = /<p class="tc-note([^"]*)"[^>]*>([^<]*)<\/p>/.exec(pop.innerHTML);
+    assert.equal(line[2] === 'Not all generators were found.', lacks, `${words}: "${line[2]}"`);
+    if (lacks) assert.equal(line[1], ' warn');
+    card.close();
+  }
+  tcClear();
 });
 
 test('a press on a chip writes the card once, whatever it changes, and what the fluid then says of its copies does not write it again', async (t) => {

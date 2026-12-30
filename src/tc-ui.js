@@ -30,6 +30,7 @@ import { requestBeat } from './ahead.js';
 import { loop } from './loop.js';
 import { tcImages, tcListen, tcInfo, tcUid } from './tc-store.js';
 import { permCycles, permId, permShift, wordText } from './tc-group.js';
+import { tcRelations } from './tc-kernel.js';
 import { outsideOf, watchBar } from './float-place.js';
 import { noopOn } from './key-note.js';
 import { arrowStep, focusQuiet } from './pop-card.js';
@@ -120,6 +121,7 @@ export function createTcDialog(deps) {
     const a = v.a, info = tcInfo(), dis = !!v.off || !!v.wait, draft = edit.draftFor(v);
     return {
       dis, ...countsOf(v, dis), draft, pinned: lit.pinned(), noTime: still(), tabs: tabsNow(), whyNot, problem: info.sig === v.sig ? info.problem : '',
+      lacks: v.base?.kind === 'H' && !!v.gens?.length && !tcRelations(v.base).whole,
       shownPerms: draft ? draft.perms : a.generic ? a.perms : null,
       plainTime: !a.time.some((x) => x % a.m) && !v.rev.some(Boolean), plainColor: noColoring(a), plainPairs: noPairs(a),
     };
@@ -157,7 +159,7 @@ export function createTcDialog(deps) {
     // (the generators by their names too: those are read off the picture as it stands, and a card written between a slide and the
     //  piece that goes with it said Mirror 1, Mirror 2, Mirror 3, and went on saying so)
     const gens = v.sets.map((s, j) => s.map((g, i) => [g.what.type, g.what.order, wordText(g.word), v.setNames[j][i].label]));
-    const key = JSON.stringify([v.sig, tab, tabs, v.a, v.n, v.m, ctx.draft, v.off, !!v.wait, v.set, gens, ctx.problem, ctx.pinned, whyNot]);
+    const key = JSON.stringify([v.sig, tab, tabs, v.a, v.n, v.m, ctx.draft, v.off, !!v.wait, v.set, gens, ctx.problem, ctx.lacks, ctx.pinned, whyNot]);
     if (!force && key === lastKey) return;
     lastKey = key; lastPanelCtx = ctx;
     const keep = keyboardIn(pop);
