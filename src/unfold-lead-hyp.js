@@ -71,10 +71,13 @@ export function sleevePlan(scene, pose, { onto = ontoRims } = {}) {
   const even = evenWithin(ringOf(sides, rim, needles, (nd, w, q) => { q[0] = across(nd, w); q[1] = nd.way > 0 ? 1 : 0; }));
   const waists = sides.filter((sd, j) => cell.open(j)), at = { P: [0, 0, 0], Q: [0, 0, 0], f: 0 }, q = [0, 0], o = put([0, 0, 0]);
   const round = best.most > TURN_MOST / 2 ? { axles: [{ o, d: put([0, 0, 1]).map((x, i) => x - o[i]) }], at: { i: 0, by: 0 } } : null;
+  const axis = put([0, 0, 1]).map((x, i) => x - o[i]);
   /** The point at the angle phi round the tube, turned from there by `turn`. */
   const goes = (phi, turn, r, z, out) => { const w = at3(phi + turn, r, z); if (round) round.at.by = turn; out[0] = w[0]; out[1] = w[1]; out[2] = w[2]; return out; };
   return {
     kind: 'tube', least: true,
+    // (what a place beside the tube is on its wall: straight out from its axis)
+    onto: (x) => { const v = x.map((q, i) => q - o[i]), h = v[0] * axis[0] + v[1] * axis[1] + v[2] * axis[2], w = v.map((q, i) => q - h * axis[i]), r = R / Math.max(1e-12, Math.hypot(...w)); return w.map((q, i) => o[i] + h * axis[i] + r * q); },
     make: () => Object.assign((x, y, z, side, out) => {
       const s = side < 0 ? -1 : 1;
       paperOf(x, y, z, at);
@@ -370,6 +373,8 @@ export function conedPlan(scene, pose, frame, lift = null) {
   const halves = [half(-1), half(1)];
   return {
     kind: 'cone-plate', least: true,
+    // (what a place beside the plate is on it: straight up from its plane)
+    onto: (x) => { const [u, v] = inPlane(x, p.c, frame); return overPlane(p.c, frame, u, v, face.lift(u, v), [0, 0, 0]); },
     make: () => Object.assign((x, y, z, side, out) => {
       const leaf = halves[side < 0 ? 0 : 1];
       paperOf(x, y, z, at);

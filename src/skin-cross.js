@@ -28,6 +28,7 @@ import { createSheet } from './skin-cut.js';
 import { cellOf, frontOf, skinMap } from './skin-map.js';
 import { partedOnCuts } from './skin-lines.js';
 import { createRelaxer, turnedOver } from './skin-relax.js';
+import { carried, twinsOf } from './skin-shown.js';
 import { geometry, keyOf } from './tree.js';
 import { hypUnfoldKey } from './unfold-hyp.js';
 import { canUnfold } from './unfold.js';
@@ -116,9 +117,9 @@ function rimOf(tri, n, leafOf) {
  * What is sewn to what on a book's sheet (unfold-handle.js): a cell and its mirror image over the hinge, so two leaves. -> { sewn, mirrors, crossed, creases, still, feet }.
  * Over a seam the two leaves meet point for point. A handle's cuff meets the other one of the same handle on the same leaf, where the figure has them in one place. A cross-cap's side meets the other leaf's
  * the other way along: what stands s from its one end there, stands s from the other end here. crossed: the points of each cross-cap's line; creases: those of every other line of the pattern that the sheet is folded or
- * sewn along, the seams, the hinge and the waists of its handles. feet: by the cell's side, each mirror's two edges, from the corner before it to the one after.
+ * sewn along, the seams, the hinge and the waists of its handles. feet: by the cell's side, each mirror's two edges, from the corner before it to the one after. (rim: the sheet's, as rimOf has it, where it is known.)
  */
-function sewnOf({ U, piece, pos, tri }, scene) {
+export function sewnOf({ U, piece, pos, tri }, scene, rim = null) {
   const { cell } = scene.hyp.handle.W, { sides, normals: N } = cell, k = sides.length, n = piece.length, hinge = cell.hinge, uAt = (i) => U.subarray(3 * i, 3 * i + 3);
   const off = (i, s) => Math.abs(mdot(uAt(i), N[s])) / U[3 * i + 2];
   /** Which leaf a triangle is on: a point of the hinge is listed with one of the two, and the corner farthest from it tells. */
@@ -126,7 +127,7 @@ function sewnOf({ U, piece, pos, tri }, scene) {
   /** The side of the cell that the edge from a to b lies on, −1: none. (The points of Unfold's mesh are told to some seven digits.) */
   const sideOf = (a, b) => { let least = 1e-6, at = -1; for (let j = 0; j < k; j++) { const d = Math.max(off(a, j), off(b, j)); if (d < least) { least = d; at = j; } } return at; };
   const groups = new Map(), still = new Set(), sewn = [], mirrors = [], crossed = [], creases = [], feet = new Map();
-  for (const e of rimOf(tri, n, leafOf)) {
+  for (const e of rim || rimOf(tri, n, leafOf)) {
     const s = sideOf(e.a, e.b), key = s + '/' + e.leaf;
     if (s < 0) { still.add(e.a); still.add(e.b); continue; }
     if (!groups.has(key)) groups.set(key, { s, leaf: e.leaf, type: sides[s].type, unit: sides[s].unit, edges: [] });
@@ -226,13 +227,24 @@ function halvesOf(neck, ring, feet, P) {
  * (body-map.js) gives them, in the frame of the crown's neck, which is the line along the band's middle.
  * It is so narrow for all that the pattern has across it that the print is drawn out many times along it; there the middle of its neighbours takes a point farther still from where it belongs, and with corners enough and
  * short Lengths the slivers of the mesh turned over, in shards along the rim. Laid, no triangle ever turns over, and the print is drawn out half as much (seen by a reader on ∗22222×, Thu 24 Dec 2026).
+ * But by the mouth of an open end what is laid so has a bend all the way from the rim to the middle line, where the pattern's own rim turns up to the corner. So the band with one corner, at infinity, has its places at rest on the
+ * surface as it opens, as the other crowns that have one (skin-mouth.js); and from there they go with the laid ones, each with the triangle that it is in. (With a second corner that turned over up to a tenth of the print along the slider,
+ * and with less of the way to where they rest the bend was as it was: those are as they were laid.)
  */
 function* bandMesh({ shape }, m) {
   const ring = ringOn(shape), chart = crownChart(m, 0), ways = chart ? [1, -1].map((dir) => ring.fit(chart, 0, dir)).filter(Boolean) : [], fit = ways.find((w) => w.own) || ways[0];
   if (!fit) return null;
   yield;
-  const pos = Float32Array.from(ring.pos), tri = Uint16Array.from(ring.tri), relaxer = yield* createRelaxer({ pos, tri, sewn: ring.sewn, mirrors: ring.sides.map((s) => s.points), still: ring.still });
-  return { pos, tri, relaxer, piece: ring.points.map((p) => p.h), lay(m) { const c = crownChart(m, 0); return c && { places: ring.places(c, fit, I3, null, new Float64Array(3 * ring.points.length), 0), home: mul(inv(m.st.view), mul(m.geo.M[c.y], c.N)) }; } };
+  const pos = Float32Array.from(ring.pos), tri = Uint16Array.from(ring.tri), piece = ring.points.map((p) => p.h), n = piece.length, relaxer = yield* createRelaxer({ pos, tri, sewn: ring.sewn, mirrors: ring.sides.map((s) => s.points), still: ring.still });
+  const laid = (chart) => ring.places(chart, fit, I3, null, new Float64Array(3 * n), 0);
+  let rested = (places) => places;
+  if (shape.rim.far.length === 1 && shape.rim.far[0]) {
+    yield;
+    const P = laid(chart), Q = yield* relaxer.settleSmall(P);
+    yield;
+    rested = carried({ tri, twin: twinsOf(tri, n), piece, crown: new Uint8Array(tri.length / 3) }, P, ring.sewn, Q);
+  }
+  return { pos, tri, relaxer, piece, lay(m) { const c = crownChart(m, 0); return c && { places: rested(laid(c)), home: mul(inv(m.st.view), mul(m.geo.M[c.y], c.N)) }; } };
 }
 
 /**

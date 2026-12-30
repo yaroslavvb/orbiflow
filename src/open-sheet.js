@@ -580,7 +580,8 @@ function* sidesOf(plane, sheet, { near, rails, pinch, known }, rest) {
       const own = at.map((i) => loop[i]);
       if (g) { border.push({ from: own[0].a, to: own[own.length - 1].b, side: note(sides, g, own), mirror: -1, spare, edges: own }); continue; }
       // what is glued to nothing: along a mirror's rim, line by line, or an end
-      const isRim = (e) => rails.some((r) => fromLine([closed[3 * e.a], closed[3 * e.a + 1], closed[3 * e.a + 2]], r) + fromLine([closed[3 * e.b], closed[3 * e.b + 1], closed[3 * e.b + 2]], r) < 3e-3 * (near / NEAR));
+      // (along the rim and not across it: the last row of a needle is so narrow that all of it is as near to the rim as that)
+      const isRim = (e) => { const [p, q] = [e.a, e.b].map((i) => [closed[3 * i], closed[3 * i + 1], closed[3 * i + 2]]), tall = near / NEAR, l = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); return rails.some((r) => { const off = fromLine(p, r) + fromLine(q, r); return off < 3e-3 * tall && (off < l / 2 || l < 1e-6 * tall); }); };
       let line = null;
       for (const e of own) {
         // (a sharp corner of a closed plate is round, and a little off its rail there: what goes on along the mirror's own line is that mirror's. ∗632 and ∗442 had a gap in their red so)

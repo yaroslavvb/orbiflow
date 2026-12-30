@@ -105,17 +105,19 @@ function* backTo(plane, O, places, rest) {
   return least < 1e-3 ? best : null;
 }
 
-/** The turn nearest to the matrix M (row by row), the mean of many turns: Horn's quaternion. */
-function turnNear(M) {
+/** The turn nearest to the matrix M (row by row), the mean of many turns: Horn's quaternion. (`level`: of those that do not roll it in the picture.) */
+function turnNear(M, level = false) {
   const [xx, yx, zx, xy, yy, zy, xz, yz, zz] = M;
   const N = [[xx + yy + zz, yz - zy, zx - xz, xy - yx], [yz - zy, xx - yy - zz, xy + yx, zx + xz], [zx - xz, xy + yx, yy - xx - zz, yz + zy], [xy - yx, zx + xz, yz + zy, zz - xx - yy]];
   // (the largest eigenvalue's vector: by powers of the matrix, moved up so that all its eigenvalues are positive)
   let up = 0; for (const r of N) up = Math.max(up, r.reduce((s, v) => s + Math.abs(v), 0));
   let q = [1, 0.01, 0.02, 0.03];
   for (let k = 0; k < 400; k++) {
+    if (level) q[3] = 0;
     const p = N.map((r, i) => r.reduce((s, v, j) => s + v * q[j], up * q[i])), l = Math.hypot(...p) || 1;
     q = p.map((v) => v / l);
   }
+  if (level) { const l = Math.hypot(q[0], q[1], q[2]) || 1; q = [q[0] / l, q[1] / l, q[2] / l, 0]; }
   const [s, x, y, z] = q[0] < 0 ? q.map((v) => -v) : q;
   return [1 - 2 * (y * y + z * z), 2 * (x * y - s * z), 2 * (x * z + s * y), 2 * (x * y + s * z), 1 - 2 * (x * x + z * z), 2 * (y * z - s * x), 2 * (x * z - s * y), 2 * (y * z + s * x), 1 - 2 * (x * x + y * y)];
 }
@@ -155,6 +157,9 @@ const wideOf = (a, b, c) => { const u = [0, 1, 2].map((k) => b[k] - a[k]), v = [
 /** How large the triangle of three points of a flat picture is. */
 const spanOf = (P, a, b, c) => Math.abs((P[b][0] - P[a][0]) * (P[c][1] - P[a][1]) - (P[b][1] - P[a][1]) * (P[c][0] - P[a][0])) / 2;
 
+/** The other way up is as good for a tile where the mean of its turns is as near to that as the first share of how near it is to the best, and the best has the whole figure lean by more than the second (radians). */
+const HARDLY = 0.7, LEANS = 0.5;
+
 /**
  * How the tile is laid down: `lay`, the motion of its places into its own frame, and `turn3`, a turn of the whole closed figure in space that the opening need not make by bending
  * (the figure is turned so by the eye's way: gl3-printed.js). A figure with a front and a back needs none, for the tile's middle is its back and lies as that did; a hat, a
@@ -191,14 +196,18 @@ function* layOf(plane, O, pole, rest) {
   // Of all the turns that the triangles make, the mean, with the tile laid down as it is and turned over: what is left of it when the roll in the picture is taken off is the
   // turn of the whole figure in space, and the smaller of the two is taken. (The roll is no turn of the figure: the tile lies so rolled.)
   let best = null;
+  const tiltOf = (Q) => Math.acos(Math.max(-1, Math.min(1, (Q[0] + Q[4] + Q[8] - 1) / 2))), nearTo = (Q, M) => Q.reduce((sum, v, k) => sum + v * M[k], 0);
   for (const over of [false, true]) {
     const open = new Float64Array(X.length), M = new Float64Array(9);
     flat.forEach(([x, y], i) => { open[3 * i] = x; open[3 * i + 1] = over ? -y : y; });
     const { R, thin } = yield* turnsOf(X, open, tri, rest);
     use.forEach(([, , , w], t) => { if (!thin[t]) for (let k = 0; k < 9; k++) M[k] += w * R[9 * t + k]; });
-    const Q = turnNear(M), roll = Math.atan2(Q[3] - Q[1], Q[0] + Q[4]), co = Math.cos(roll), si = Math.sin(roll), up = mul([co, si, 0, -si, co, 0, 0, 0, 1], Q), tilt = Math.acos(Math.max(-1, Math.min(1, (up[0] + up[4] + up[8] - 1) / 2)));
-    if (!best || tilt < best.tilt - 1e-6) best = { over, up, tilt, co, si: -si };
+    const Q = turnNear(M), roll = Math.atan2(Q[3] - Q[1], Q[0] + Q[4]), co = Math.cos(roll), si = Math.sin(roll), up = mul([co, si, 0, -si, co, 0, 0, 0, 1], Q), tilt = tiltOf(up);
+    if (!best || tilt < best.tilt - 1e-6) best = { over, up, tilt, co, si: -si, M, near: nearTo(Q, M) };
   }
+  // (on a plate with a horn and a cone point as much of the sheet rolls the one way as the other: the mean hardly tells which way up the tile lies, and it turned over in the picture as it opened. Then it lies as its pattern stands, if the figure leans by no more for that: f∗∞ would go over by 177 degrees)
+  const { M, co, si } = best, round = mul([-co, si, 0, -si, -co, 0, 0, 0, 1], M);
+  if (best.tilt > LEANS && nearTo(turnNear(round, true), round) > HARDLY * best.near) { const up = turnNear(M, true), tilt = tiltOf(up); if (tilt < best.tilt) best = { over: best.over, up, tilt, co: 1, si: 0 }; }
   return { lay: mul(turnBy(best.co, best.si, best.over), T), turn3: best.tilt > 1e-3 ? best.up : null, scale };
 }
 

@@ -14,10 +14,11 @@
 // An edge of the sheet's rim that is sewn to another is halved with it, at the same place. No edge is halved or given up where one of the triangles on it would go over by that, in the pattern, here
 // or at one of the shapes that the sheet was proofed at, or on the cell. A new point stands on a crease or in a row of a collar as its edge does: the lines that the sheet was cut along stay whole.
 //
-//   smoothed(cut, on, rest)   -> in steps (in-steps.js), a sheet of the same form, and { together, up }: for each point the number of the one it stands with (its own where it stands alone), and
-//                                whether it is on a spike (lightOf)
+//   smoothed(cut, on, rest)   -> in steps (in-steps.js), a sheet of the same form, and { together, up, wrong }: for each point the number of the one it stands with (its own where it stands alone), and
+//                                whether it is on a spike (lightOf); and with `again` how much of its print is turned over at home, as a share
 //                                cut: what skin-even.js made;  on: { stand, spikes, W (skin-ball.js, ballSheet), places: the map here and at the other shapes, lines: what the sheet was cut along,
-//                                deepIn (skin-map.js), size: the figure's }
+//                                deepIn (skin-map.js), size: the figure's, again: is it a crown's that is laid out once more (skin-mouth.js), slid: the shapes all along the sliders' ways that such a one is proofed at, and home, { many, at } (skin-map.js,
+//                                placesAt), or null }
 //   lightOf(pos, tri, together, up, rest)  -> in steps too, the way out at every point, for the light
 
 import { apply, footOn, form, onSheet } from './vendor/folding/hyperbolic/h2.js';
@@ -32,6 +33,8 @@ const TURN = 0.18, LINE = 0.2, LEAST = 0.001;
 const RIM_TURN = 0.1, RIM_LEAST = 0.0003;
 /** No edge is halved that is shorter than this; and a half is asked again only if the whole was over by so much: a half bends a quarter as much. */
 const SHORT = 0.025, AGAIN = 2;
+/** But to set right what is turned over along the ways of the sliders sides are halved in so many rounds, down to this length: under four pixels of his laptop's. (Down to half of it a line of 333*i had a notch in the mouth.) */
+const TIMES = 8, SHORTEST = 0.008;
 /**
  * Up to so many points, or this many times as many as the sheet came with, edges are halved for the figure and the print to look smooth: each has its place told anew at every step of a slider. (A
  * surface with four holes had as many before.) A pillow with 19 points would take more: there the edges go first that are farthest beside where they belong.
@@ -39,6 +42,8 @@ const SHORT = 0.025, AGAIN = 2;
 const MANY = 32000, MORE = 1.5;
 /** So often are the edges gone through; so often after that those alone whose triangles face away from each other; and so often what is still the wrong way round at the end. */
 const ROUNDS = 4, BACKS = 4, SETTLES = 3;
+/** And so often where the points stand as the print has them (skin-mouth.js): there an edge may begin eight times as long as it is to be. (Gone through four times, the rim of *3i3224* was a polygon of twelve sides at one end.) */
+const ROUNDS_FAR = 7;
 /** How far up a spike the rings round it are that the sheet is cut along: the light turns there by about as much from each to the next. */
 const RINGS = [0, 0.07, 0.28];
 /** By how much an edge along such a ring may turn. */
@@ -75,7 +80,7 @@ export function* lightOf(pos, tri, together, up = null, rest = createRest()) {
   return norm;
 }
 
-export function* smoothed(cut, { stand, spikes = [], W, places, lines, deepIn, size }, rest = createRest()) {
+export function* smoothed(cut, { stand, spikes = [], W, places, again = false, slid = null, lines, deepIn, size }, rest = createRest()) {
   const { normals } = W.cell, U = Array.from(cut.U), piece = Array.from(cut.piece), tile = Array.from(cut.tile), fade = cut.fade ? Array.from(cut.fade) : null, deep = cut.deep ? cut.deep.slice() : null;
   yield* rest();
   const T = Array.from(cut.tri), twin = Array.from(cut.sides.twin), mate = Array.from(cut.sides.mate), seen = cut.seen.map((Q) => Array.from(Q)), pos = Array.from(cut.pos);
@@ -221,7 +226,8 @@ export function* smoothed(cut, { stand, spikes = [], W, places, lines, deepIn, s
     if (deep) deep.push(d);
     return v;
   };
-  const drop = () => { n--; U.length = pos.length = 3 * n; tile.length = 2 * n; piece.length = one.length = n; if (spikes.length) spike.length = high.length = n; if (fade) fade.length = n; if (deep) deep.length = n; for (const Q of seen) Q.length = 3 * n; };
+  // (nor is it any more with those that it stood with: the next point has its number)
+  const drop = () => { n--; if (one[n] !== n) company.get(one[n]).pop(); U.length = pos.length = 3 * n; tile.length = 2 * n; piece.length = one.length = n; if (spikes.length) spike.length = high.length = n; if (fade) fade.length = n; if (deep) deep.length = n; for (const Q of seen) Q.length = 3 * n; };
   /** Would the triangle on the side h, with its new corner v, be two that run the right way round wherever it does, at every shape? */
   const holds = (h, v) => { const a = T[h], b = T[next(h)], c = T[last(h)]; return seen.every((Q) => { const was = sense * windOf(Q, a, b, c), least = 0.02 * was; return !(was > 0) || (sense * windOf(Q, a, v, c) > least && sense * windOf(Q, v, b, c) > least); }) && onCell(a, v, c) && onCell(v, b, c); };
   const pair = (h, g) => { twin[h] = g; if (g >= 0) twin[g] = h; }, own = (h, e) => { edgeOf[h] = e; sideOf[e] = h; };
@@ -253,10 +259,12 @@ export function* smoothed(cut, { stand, spikes = [], W, places, lines, deepIn, s
     const h = sideOf[e], g = twin[h], m = g < 0 ? mate[h] : -1, v = add(T[h], T[next(h)], at, p, d);
     places.forEach((_, i) => put(i, v, at, d));
     if (!holds(h, v) || (g >= 0 && !holds(g, v))) { drop(); return -1; }
+    if (far.length) putFar(v);
     if (m >= 0) {
       const w = add(T[m], T[next(m)], more, p, depthOf(T[m], T[next(m)], more), v);
       places.forEach((_, i) => put(i, w, more, deep ? deep[w] : undefined));
       if (!holds(m, w)) { drop(); drop(); return -1; }
+      if (far.length) putFar(w);
       const s = same.get(h), [h0, h1] = halve(h, v, fresh, again), [m0, m1] = halve(m, w, fresh, again);
       for (const [x, y] of s ? [[h0, m0], [h1, m1]] : [[h0, m1], [h1, m0]]) { mate[x] = y; mate[y] = x; same.set(x, s).set(y, s); }
     } else halve(h, v, fresh, again);
@@ -309,6 +317,14 @@ export function* smoothed(cut, { stand, spikes = [], W, places, lines, deepIn, s
     }
   }
 
+  // ---- the places of the points along the ways of the sliders (`slid`), told when the figure and its print at home have all their points
+  // (where nothing is told of a point it has no number, and a triangle with it is not asked there)
+  const far = [], where = [0, 0, 0], tell = { v: 0, at: (i, p) => { const Q = far[i], j = 3 * tell.v; Q[j] = p[0]; Q[j + 1] = p[1]; Q[j + 2] = p[2]; } };
+  const putFar = (v) => { for (let k = 0; k < 3; k++) where[k] = U[3 * v + k]; for (const Q of far) Q[3 * v] = NaN; tell.v = v; slid.at(where, piece[v], deep ? deep[v] : undefined, tell.at); };
+  /** At the i-th of those shapes, does the triangle a b c lie the wrong way round? And at the first of them that it does so at, −1: at none; and at how many, of the two triangles a b c and d e f together. */
+  const isOver = (i, a, b, c) => { const Q = far[i], x = Q[3 * a] + Q[3 * b] + Q[3 * c]; return x === x && sense * windOf(Q, a, b, c) < 0; }, overAt = (a, b, c) => { for (let i = 0; i < far.length; i++) if (isOver(i, a, b, c)) return i; return -1; };
+  const overs = (a, b, c, d, e, f) => { let k = 0; for (let i = 0; i < far.length; i++) { if (isOver(i, a, b, c)) k++; if (isOver(i, d, e, f)) k++; } return k; };
+
   // ---- a corner that lies all but on the edge across from it
   const { hinge } = W.cell, hingeLine = normals[hinge];
   /** The lines that have to stay which a point is on, as bits: the fold between the two leaves, and the creases of the map. */
@@ -317,14 +333,18 @@ export function* smoothed(cut, { stand, spikes = [], W, places, lines, deepIn, s
   const far2 = (a, b) => { const x = pos[3 * a] - pos[3 * b], y = pos[3 * a + 1] - pos[3 * b + 1], z = pos[3 * a + 2] - pos[3 * b + 2]; return x * x + y * y + z * z; };
   /** The cosine of the angle at c between a and b, on the figure. */
   const cosAt = (c, a, b) => { const x = far2(c, a), y = far2(c, b); return (x + y - far2(a, b)) / (2 * Math.sqrt(Math.max(1e-300, x * y))); };
-  /** The edge e given up for the other diagonal of its four corners, where one of them lies all but on it, or the two triangles face away from each other, if they then run the right way round at every shape. → was it? */
-  const turned = (e) => {
+  /**
+   * The edge e given up for the other diagonal of its four corners, where one of them lies all but on it, or the two triangles face away from each other, if they then run the right way round at every shape. → was it?
+   * `upright`: or where fewer of the two are turned over so along the ways of the sliders, and the figure has no sharper an edge there.
+   */
+  const turned = (e, upright = false) => {
     const h = sideOf[e], g = twin[h];
     if (g < 0) return false;
     const nh = next(h), lh = last(h), ng = next(g), lg = last(g), a = T[h], b = T[nh], c = T[lh], d = T[lg], cc = cosAt(c, a, b), cd = cosAt(d, a, b);
     if (c === d) return false;
     const flatly = Math.min(cc, cd) < FLAT && Math.min(cosAt(a, c, d), cosAt(b, c, d)) > Math.min(cc, cd), over = lean(outOf(a, b, c), outOf(b, a, d));
-    if (!(over > 0 ? flatly : lean(outOf(a, d, c), outOf(d, b, c)) > Math.max(0, over))) return false;
+    if (upright ? !(lean(outOf(a, d, c), outOf(d, b, c)) > Math.min(over, 0.9) - 1e-9) : !(over > 0 ? flatly : lean(outOf(a, d, c), outOf(d, b, c)) > Math.max(0, over))) return false;
+    if (far.length) { const now = overs(a, b, c, b, a, d), then = overs(a, d, c, d, b, c); if (upright ? then >= now : then > now) return false; }
     if (heldAt(a) & heldAt(b) || onRow(a, b) || (over > 0 && ringEdge(a, b))) return false;
     const leaf = Math.max(piece[a], piece[b], piece[c], piece[d]);
     if ([a, b, c, d].some((v) => piece[v] !== leaf && !(heldAt(v) & 1))) return false;
@@ -384,11 +404,42 @@ export function* smoothed(cut, { stand, spikes = [], W, places, lines, deepIn, s
     return many;
   }
 
-  const most = Math.max(MANY, MORE * n);
+  /**
+   * What is turned over somewhere along the ways of the sliders though the map runs on there: a side of it is bent there by more than the triangle is high. One of its sides gives way to the other diagonal where that leaves fewer turned
+   * over, or else its longest side at that shape is halved, and so a few rounds of those that a round has changed. (Until Tue 29 Dec 2026 nothing was asked beyond the four shapes about home, and at some place of the sliders up to a
+   * hundredth of the figure of such a crown lay turned over, 3i*3i's and 64*2i's.)
+   */
+  function* unbent() {
+    for (let i = 0; i < slid.many; i++) far.push(new Array(3 * n));
+    for (let v = 0; v < n; v++) { if (!(v & 31)) yield* rest(); putFar(v); }
+    let ask = Array.from({ length: T.length / 3 }, (_, t) => 3 * t);
+    for (let r = 0; r < TIMES && ask.length; r++) {
+      const over = [], fresh = [], touch = (t) => { for (let h = t; h < t + 3; h++) touched.add(edgeOf[h]); };
+      let some = 0;
+      for (const t of ask) { if (!(some++ & 63)) yield* rest(); const i = overAt(T[t], T[t + 1], T[t + 2]); if (i >= 0) over.push([t, T[t], T[t + 1], T[t + 2], i]); }
+      for (const [t, a, b, c, i] of over) {
+        if (T[t] !== a || T[t + 1] !== b || T[t + 2] !== c) continue;
+        if (!(some++ & 3)) yield* rest();
+        const across = [t, t + 1, t + 2].find((h) => { const g = twin[h], o = g - (g % 3); if (!turned(edgeOf[h], true)) return false; touch(o); return true; });
+        if (across !== undefined) { touch(t); continue; }
+        const Q = far[i], long = (x, y) => { const p = Q[3 * x] - Q[3 * y], q = Q[3 * x + 1] - Q[3 * y + 1], w = Q[3 * x + 2] - Q[3 * y + 2]; return p * p + q * q - w * w; }, [p, q, w] = [long(a, b), long(b, c), long(c, a)];
+        const e = edgeOf[t + (p >= q && p >= w ? 0 : q >= w ? 1 : 2)], h = sideOf[e], m = twin[h] < 0 ? mate[h] : -1;
+        if (apart(T[h], T[next(h)]) < SHORTEST * size || atTip(h)) continue;
+        const at = middle(T[h], T[next(h)], twin[h] < 0), more = m >= 0 ? middle(T[m], T[next(m)], true) : null, x = stand(at.u, at.leaf), y = more ? stand(more.u, more.leaf) : x;
+        cutAt({ e, at, p: x.map((z, k) => (z + y[k]) / 2), d: depthOf(T[h], T[next(h)], at), more }, fresh, false);
+      }
+      touched.delete(-1);
+      for (const e of yield* turnAll(touched)) touched.add(e);
+      ask = [...new Set([...touched].flatMap((e) => [sideOf[e], twin[sideOf[e]]]).filter((h) => h >= 0).map((h) => h - (h % 3)))];
+      touched.clear();
+    }
+  }
+
+  const most = Math.max(MANY, MORE * n), rounds = again ? ROUNDS_FAR : ROUNDS;
   yield* turnAll(sideOf.map((_, e) => e));
   if (spikes.length) for (const level of RINGS) yield* ringed(level);
   let ask = sideOf.map((_, e) => e);
-  for (let r = 0; r < ROUNDS + BACKS && ask.length; r++) {
+  for (let r = 0; r < rounds + BACKS && ask.length; r++) {
     const long = [], done = new Set(), fresh = [];
     let some = 0;
     for (const e of ask) {
@@ -396,7 +447,7 @@ export function* smoothed(cut, { stand, spikes = [], W, places, lines, deepIn, s
       const h = sideOf[e], m = twin[h] < 0 ? mate[h] : -1;
       if (m >= 0) { const o = edgeOf[m]; if (done.has(o)) continue; done.add(e); }
       const x = asked(e);
-      if (x && (r < ROUNDS || x.beside === Infinity)) long.push(x);
+      if (x && (r < rounds || x.beside === Infinity)) long.push(x);
     }
     const room = Math.max(0, most - n - (long.length >> 3));
     if (long.length > room) { long.sort((x, y) => (x.beside === y.beside ? 0 : y.beside > x.beside ? 1 : -1)); while (long.length > room && long[long.length - 1].beside < Infinity) long.pop(); }
@@ -408,12 +459,15 @@ export function* smoothed(cut, { stand, spikes = [], W, places, lines, deepIn, s
     touched.delete(-1);
     const turns = yield* turnAll(touched), away = (e) => { const h = sideOf[e], g = twin[h]; return g >= 0 && facesAway(h, g, apart(T[h], T[next(h)])); };
     yield* rest();
-    ask = [...new Set([...(r < ROUNDS - 1 ? [...fresh, ...turns] : []), ...[...fresh, ...turns, ...touched].filter(away)])];
+    ask = [...new Set([...(r < rounds - 1 ? [...fresh, ...turns] : []), ...[...fresh, ...turns, ...touched].filter(away)])];
     touched.clear();
   }
+  if (slid) yield* unbent();
+  /** How much of the print is turned over at home, as a share of it. */
+  const wrong = () => { let up = 0, down = 0; for (let t = 0; t < T.length; t += 3) { const x = sense * windOf(seen[0], T[t], T[t + 1], T[t + 2]); if (x > 0) up += x; else down -= x; } return down / (up + down); };
   for (let r = 0; r < SETTLES && (yield* settle()); r++);
   yield* rest();
   return {
-    U: Float64Array.from(U), piece: Int32Array.from(piece), pos: Float32Array.from(pos), tile: Float32Array.from(tile), tri: (n > 65535 ? Uint32Array : Uint16Array).from(T), fade: fade && Float32Array.from(fade), deep, together: Int32Array.from(one), up: spikes.length ? Uint8Array.from(high, (x, v) => (spike[v] < 0 || x < 0 ? 0 : x ? 2 : 1)) : null,
+    U: Float64Array.from(U), piece: Int32Array.from(piece), pos: Float32Array.from(pos), tile: Float32Array.from(tile), tri: (n > 65535 ? Uint32Array : Uint16Array).from(T), fade: fade && Float32Array.from(fade), deep, wrong: again ? wrong() : 0, together: Int32Array.from(one), up: spikes.length ? Uint8Array.from(high, (x, v) => (spike[v] < 0 || x < 0 ? 0 : x ? 2 : 1)) : null,
   };
 }
