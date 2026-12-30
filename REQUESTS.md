@@ -35976,3 +35976,58 @@ By principle: 0, the class above; 10, this entry; no picture changes.
 **Not tried**: his phone.
 
 **Waiting for his look** · the Pixel 10 Pro XL in Chrome: [Orbiflow Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/), as it opens, with ink in blue and orange, some of it running backwards.
+
+## Tue 29 Dec 2026, 13:14, spoken · n-1229-131425 · When the Mac is too busy to show a picture, the page and its reports say so · Hub #641
+
+> I'm looking at the orbital flow, and there are some hitches, and it's recorded in the telemetry.
+
+("Orbital flow" is how the recognition heard Orbiflow.) The day before, typed: *"before fixing the jitteriness make sure the telemetry is fixed"*.
+
+**Telemetry.** Chrome on the laptop, build `20f3851`, episodes 46344 to 46346: `44` on the globe in the Quotient, Play at speed 4, and then Orbiflow Mini. In 46346 the screen left out 18 pictures of 359. The page had taken 1 ms of script for each and handed it over within .6 ms.
+
+**What it was.** Not the page. Another program on that Mac had gone into a loop as a display was attached at 09:49, and asked for the screen 41 times a second. The compositor, the part of macOS that lays all windows together at every refresh, was then at work for 14 of the 16.7 ms that a refresh has, and left pictures out.
+
+| By half hours | The compositor, of a core | Pictures left out of a thousand |
+| --- | ---: | ---: |
+| 28 Dec, an ordinary day | about .3 | 1 to 2, 7 at the most |
+| 29 Dec, from 09:49 on | .85 | 48 to 61, 146 at the most |
+
+The page said "19 hitches", which was true, but not whose they were, and it took an hour to find out. The browser had called the load "nominal": one busy core of 18 is little.
+
+**Class.** Every picture that a page hands over in time and a busy Mac does not show: any print, chart and motion, by each way that the helper sees a loss, and in every place that tells of one: the note of the top line, an episode in all its forms, the agents' report, `repro-episode` and `notes-telemetry`.
+
+**Built.**
+
+- **The helper tells how busy the Mac is** ([`compositor.mjs`](tools/frame-truth/compositor.mjs)). While a page listens it reads every two seconds how much processor time the compositor has had, and sends its share of a core. It looks at no other program and names none.
+- **The note of the top line says whose the hitches are.** Behind the skips that are the screen's own it goes on: "while this Mac was busy (its compositor had 86 % of a core)". Where that was so for some of them only it says for how many: "12 of them while this Mac was busy". Busy is .6 of a core and more, twice an ordinary day's. What the note has said of them it goes on saying, at rest too, until the count begins again. Nothing new stands on the line.
+- **A visit keeps the mean and the highest**, and the collector says it: in the agents' report how many skips fell under a busy compositor, and in each episode's own.
+- **How to ask macOS itself** is in the helper's [README](tools/frame-truth/README.md): it keeps a record for about three days.
+
+No count has changed. A hitch that is the Mac's is still a hitch.
+
+**Two readers who had built none of it.** The first found that the note lost its words 14 s after Play had stopped, beside the same count, and that after five minutes at ease it gave a share that the Mac had never had. The second found that no test would have noticed a helper that tells nobody, and that on a busy Mac the browser's checks passed on the page before all this too. All four are mended.
+
+**Checked**, with main's build `b9582a2` joined in.
+
+| | |
+| --- | --- |
+| No helper, as on a phone or an iPad | 14 walks through the whole page beside the live one, 170,303 lines, all the same. In Chrome, six views at the iPad's and the phone's size: no further apart than two loads of the live page, and no error |
+| An older helper | the note and the episode of 20 made-up visits, the same to the letter |
+| The live page, and Mini, under the new word | as without it |
+| The real helper, Chrome and the mini's own compositor | at ease .23 of a core in the episode and .21 by a reading of our own. Kept busy by a small program, .76 and .84: the screen left out 31 and 5 refreshes in ten seconds, and the note said that the Mac was busy |
+| The counts under 23,820 made-up words of a Mac | 3,000 walks by lot beside a count that hears none: every number the same |
+| The new tests | 19, one of them the helper as a whole with stand-ins for its counters. On the source before 18 fail, and the one that holds Mini's end passes |
+| Faults planted one at a time | 70, each seen by a test |
+| In Chrome on the mini, nine sections of the top line and its note | 129 of 129, and 17 not judged on the busy Mac. On the live page four of the six new ones fail |
+| The 114 unit files that name what changed | 2,007 tests pass, 2 are left out on this Mac, none fails |
+| The collector | its unit tests, and its dashboard in Chrome |
+
+By principle: 0 and 1, the class above; 8, the costs below; 9, one clause in a note that was there; 10, the meter tells whose a hitch is and hides none; 11, below.
+
+**What it costs.** 5 to 10 ms of one core every two seconds while a page listens, and nothing while none does. 39 bytes an episode at the most. About a tenth more of the time of the one query that looks at every episode, at the collector, whenever a report is made anew (6 to 14 % in three measurements on a made table of 24,000 episodes).
+
+**Not tried.** The laptop itself, which has the old helper until that is installed anew, and so a busy compositor on a screen with 60 refreshes a second (the mini's has 25). The program that looks at the picture itself, for which a stand-in took its place. The live database. Safari cannot reach the helper.
+
+**Known.** Orbiflow Mini counts these hitches and does not say whose they are. The daily page does not read the new numbers, and the agents' hotspots still rank a view by the skips that a busy Mac made. That .6 of a core is busy rests on two days of the laptop.
+
+**Waiting for his look** · the laptop in Chrome, once it has the new helper: [his view](https://yaroslavvb.github.io/orbiflow/#k=44&print=quotient&marks=0&v=0.0402827_0.6721994_-0.648036_0.3557731&rate=4&play=1), and the pointer held on the top line. On a Mac at ease it says nothing new.
