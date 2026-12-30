@@ -216,6 +216,10 @@ test('at every copy of a jet beside a mirror a very small nozzle stands on that 
       const middle = placeOf(homeOf(scene, compose(world, G.lift([x * f, y * f, 2 * f - 1]))));
       const off = Math.min(...walls.map((w) => Math.abs(dot(w.normal, middle)))) / radius;
       assert.ok(off < 0.3, `${sig} has ink ${off} radii off a mirror`);
+      // A jet that looks along the mirror has its ink straight beside it, and one that looks away behind it.
+      const [ahead, aside] = mirror;
+      const there = ahead > 0.7 ? [-1, 0] : unit([-ahead, -aside]);
+      close(unit(seenFrom([x, y], i)), there, `${sig} has the ink of a jet elsewhere`, 1e-6);
     }
     assert.ok(told.length > 1, `${sig} ${told.length}`);
   }
@@ -255,10 +259,10 @@ test('a jet that leans away from its mirror and its image give one stream, and n
 
 test('a dark nozzle wipes what passes, a ball swallows the ink of the other kind, and a light glows slowly', () => {
   // What is laid at a place so far from the middle, and what is left there of the rest.
-  function lay({ nozzle, open = 1, x = 0, way = 1, push = 1 }) {
+  function lay({ nozzle, open = 1, x = 0, way = 1, push = 1, share = 1 }) {
     const look = { inkOf: () => [0.5, 0, 0], mouth: () => [1, open], jets: [1, push, 0, 0] };
     const left = { v: 0.8 };
-    const laid = shader({ ...look, nozzle }).lay([1, 0, 0, 0], [x, 0], [x, 0], way, 0, 1 / 60, 1, left);
+    const laid = shader({ ...look, nozzle }).lay([1, 0, 0, 0], [x, 0], [x, 0], way, 0, 1 / 60, share, left);
     return [laid[3], left.v];
   }
   // The ink of a small nozzle has a clean side and lies over the rest, see over(). A ball covers it, but
@@ -274,9 +278,10 @@ test('a dark nozzle wipes what passes, a ball swallows the ink of the other kind
   // Where the time of a jet goes the other way.
   close(lay({ nozzle: 0.2, way: -1 }), [0, 0.8]);
   assert.ok(lay({ nozzle: 1, way: -1 })[1] < 0.01);
-  // A light takes a quarter of a second.
+  // A light takes a quarter of a second, in steps of any length.
   const [glow] = lay({ nozzle: 1, push: 0 });
   assert.ok(glow > 0.05 && glow < 0.15, `${glow}`);
+  close(lay({ nozzle: 1, push: 0, share: 0.5 })[0], glow);
 });
 
 test('the rim of a ball that a stream meets keeps still, whether a stretch of time is whole or has only begun', () => {
@@ -294,9 +299,10 @@ test('the rim of a ball that a stream meets keeps still, whether a stretch of ti
     const past = [gone * stretch, ...Array(5).fill(stretch)];
     return shader({ ...ball, ...page, ...flow, nozzle, stretch, past }).laid([x, 0], 0)[3];
   }
-  // It went up and down by a tenth in every other picture, where a stream is slow.
+  // It went up and down by a tenth in every other picture, where a stream is slow. With half of the ink for
+  // half of a stretch it would do so where a stream is faster.
   for (const nozzle of [0.8, 1])
-    for (const speed of [1, 2, 4, 6])
+    for (const speed of [1, 2, 4, 6, 12])
       for (const x of range(12).map((i) => -1 - i / 12)) {
         const [begun, whole] = [0.5, 1].map((gone) => inkAt(x, speed, gone, nozzle));
         assert.ok(Math.abs(begun - whole) < 0.06, `${begun} and ${whole} at ${x}, at a speed of ${speed}`);
@@ -356,6 +362,12 @@ test('of two inks the one that shows more has the place, whatever lies round abo
     const [r, , b] = at([0.8, 0.8], nozzle);
     close(r, b);
   }
+  // Thin old ink of either kind is left out where the nozzles are small.
+  for (const inks of [
+    [0.1, 0],
+    [0, 0.1],
+  ])
+    close(at(inks, 0.2), [0, 0, 0, 0]);
 });
 
 test('a jet and its image look alike from both sides of the wall between them', () => {

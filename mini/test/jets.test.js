@@ -217,6 +217,11 @@ test('a place of the ink finds its home by the far corner of a wide cell too', (
     }
   // With a lookup as fine as the flow 13 of them got a home up to 13 radii off, and a ball lacked a piece.
   assert.ok(all > 2000 && astray <= 3, `${astray} of ${all} places are led astray`);
+  // On other surfaces the ink has the lookup of the flow, for a finer one would take a card up to 59 MB.
+  const wide = {};
+  const seen = ({ layout }, _, name) => (wide[name] = layout?.lookup.width);
+  jets('#k=*642&tc=', { seen }).draw();
+  assert.equal(wide['finish(past[0]>0. ? laid(p,0.) : read(kept,p))'], wide['press(p)']);
 });
 
 test('three inks take more pages of the ink and none of the flow', () => {
@@ -455,7 +460,9 @@ test('the steps of a walk end at the same parts of a stretch, however much of it
     const stretch = PERIOD / stretches;
     const { laid } = functionsOf(walkGLSL, {
       ...{ past, stretch, seconds: 0, listAt: () => [1, 0, 0, 0], lay, textureSize: () => [1, 1] },
-      ...{ swift: () => size === 1 / 240, drift: () => [size < 1 / 59 ? 2 : 0, 0] },
+      // In a stretch a fast wind goes one and a half texels of the lookup, and less than one in half of it.
+      ...{ swift: () => size === 1 / 240 },
+      ...{ drift: (v, p, time) => [size < 1 / 59 ? (1.5 * time) / stretch : 0, 0] },
       ...{ over: nothing, pressed: nothing, pageAt: nothing, flowUV: nothing, textureLod: nothing },
       ...{ home: () => true, ball: () => 0, shiftAt: () => 0, lookup: 0, winds: 0, newest: 0 },
     });
