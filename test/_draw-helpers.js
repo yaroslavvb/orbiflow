@@ -10,8 +10,7 @@ import { buildClocks } from '../src/clocks.js';
 tcSetRetryMs(0);
 
 /** A surface with an assignment (or none): the piece as the Clocks have it, and how a point's copy is found. */
-export function lay(sig, text = '') {
-  const m = makeModel(sig);
+export function lay(sig, text = '', m = makeModel(sig)) {
   tcClear();
   if (text) tcSet({ ...tcParse(text), sig: tcSigOf(m) });
   const base = baseFluidDomain(m), grp = tcGroup(base), plan = text ? tcPlanOn(m, base) : null;

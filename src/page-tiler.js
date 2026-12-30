@@ -3,6 +3,7 @@
 
 import { later } from './loop.js';
 import { straightRim } from './chart-kinds.js';
+import { isRingChart } from './ring-chart.js';
 
 const TILER_SYNC_COSH = Math.cosh(0.12);
 
@@ -24,11 +25,13 @@ export function createPageTiler({ page, activeChart, sceneCtrl }) {
     if (!p) return true;
     return (p[8] * c[8] - p[6] * c[6] - p[7] * c[7]) > TILER_SYNC_COSH;
   }
+  /** (round a tube's ring nothing is kept: its few tiles are listed anew each time, and by no walk that goes as far as they stand: tile-walk.js, tilesRound) */
+  const keepsNone = (chart) => straightRim(chart) || isRingChart(chart);
   function scheduleTilerEpochSyncIfNeeded(chartNow) {
-    if (straightRim(chartNow) || !tilerNeedsSync()) return;
+    if (keepsNone(chartNow) || !tilerNeedsSync()) return;
     later('tiler.epochSync', () => {
       const m = page.view.m;
-      if (straightRim(activeChart()) || !tilerNeedsSync()) return;
+      if (keepsNone(activeChart()) || !tilerNeedsSync()) return;
       m._tiler.update(m.geo, tilerSync.r || Math.min(4.2, sceneCtrl.sceneRadius()), null, null, {
         needM: true,
         defer: (fn) => later('scene.ahead', fn, 1.4),

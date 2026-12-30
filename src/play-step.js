@@ -12,6 +12,8 @@ import { lockModelToLine } from './play-line.js';
 import { standAt } from './model.js';
 import { slideRound, turnAbout, mul, inv, matDiff, TAU, tidyHigh } from './hyp.js';
 import { rosetteMiddle } from './euclid-rosette.js';
+import { slideLevel } from './band-line.js';
+import { ringTurn } from './ring-chart.js';
 
 /** Pair of S^2 unit vectors (from, to) such that stepRiemannView(R, from, to) = rodrigues(axis, by) * R. */
 export function riemannAxisStep(axis, by) {
@@ -36,7 +38,7 @@ export function riemannAxisStep(axis, by) {
 const across = (t, d, ring, rk) => (ring ? [(t[0] * d) / rk, 0] : [t[0] * d, t[1] * d]);
 
 export function createPlayStep({ deps, state, view, ownStep, syncPaneRebase }) {
-  const { inRing, ringKappaNow, onInverted } = view;
+  const { inRing, ringKappaNow, onTubeRing, onInverted } = view;
 
   function playStep(q, by) {
     const m = deps.page.view.m;
@@ -72,7 +74,8 @@ export function createPlayStep({ deps, state, view, ownStep, syncPaneRebase }) {
 
   function stepHyperbolic(q, m, by, ready) {
     const viewBefore = m.st.view.slice(), rootBefore = m.st.root;
-    let S = ready ? ready.S : q.kind === 'turn' ? turnAbout(q.p, by) : q.kind === 'round' ? slideRound(q.X, by) : motionOf(q, by);
+    // (under a tap on a point of a tube's ring the ring turns by as much, as the flat strips' does: page-camera.js, turnFlat)
+    let S = ready ? ready.S : q.kind === 'turn' ? (onTubeRing() ? slideLevel(m, -by / ringTurn()) : turnAbout(q.p, by)) : q.kind === 'round' ? slideRound(q.X, by) : motionOf(q, by);
     if (q.coast) {                                                           // (no step is laid out ahead for a ride that still has another motion in it)
       S = mul(q.coast(q.rise), mul(inv(q.coast(q.rise - q.lastMs)), S));
       if (q.rise >= PLAY_RISE_MS) q.coast = null;

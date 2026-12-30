@@ -5,7 +5,7 @@ import { besideZoom } from './exposure.js';
 import { toColMajor3, combine3, cross3, dot3, norm3 } from './gl-math.js';
 import { psuMaxTravel } from './vendor/motion/motion-60hz.js';
 import { bandMaxTravelPx, discMaxTravelPx } from './chain-gl-geom.js';
-import { isStripGeom } from './strip-chart.js';
+import { goesByLine } from './radial-chart.js';
 import { detectDevice, POWERVR_D_RE } from './device-profile.js';
 import { UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
 export { toColMajor3 };
@@ -222,6 +222,6 @@ function uhpFlowTravelPx(G, W, X, open) {
 /** How far the fastest place of a hyperbolic picture goes in the time `open`, CSS px, by its chart (the flow of the shutter). */
 export function hypFlowTravelPx(G, W, H, X, open, Rpx) {
   if (G.chartId === BAND_ID) return bandMaxTravelPx(G, W, H, X, open);
-  if (isStripGeom(G)) return discMaxTravelPx(G, W, H, X, open);
+  if (goesByLine(G)) return discMaxTravelPx(G, W, H, X, open);
   return G.chartId === UHP_ID ? uhpFlowTravelPx(G, W, X, open) : (G.chartId === KLEIN_ID || G.chartId === RADIAL_ID ? 2.0 : 1.0) * psuMaxTravel(X, open) * Rpx;
 }

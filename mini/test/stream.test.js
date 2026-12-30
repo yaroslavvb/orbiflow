@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PERIOD } from '../clock.js';
-import { clamp, range, total, unit } from '../math.js';
+import { homeOf } from '../fold.js';
+import { clamp, compose, dot, minus, placeOf, range, sum, total, unit } from '../math.js';
 import { functionsOf } from './glsl.js';
 import { close, jets } from './kit.js';
 
@@ -16,6 +17,8 @@ const usual = {
     rhythms: [0, 1],
     owners: [0, 1],
     copies: [0, 0.2, 1, 1, 0, 0.2, 1, 1],
+    places: [0, 0, 1, 0, 0, 0, 1, 0],
+    toMirror: [0, 0, 0, 0],
   },
   ...{
     phases: 1,
@@ -112,6 +115,101 @@ test('a small nozzle keeps its size, and a ball swells with the flash and is dar
   // From one end of the slider to the other it only grows.
   const sizes = range(19).map((i) => read(0.1 + 0.05 * i)[250][0]);
   assert.ok(sizes.every((wide, i) => !i || wide > sizes[i - 1]));
+});
+
+// The first jet stands 1.3 radii below a mirror, and the second one is its image. At a corner they look along the
+// mirror, and beside one by itself away from it.
+const off = 1.3;
+const both = {
+  ...{ jets: [1, 1, 0, 0], rhythms: [0], owners: [0, 0], copies: [0, 0, 1, 1, 0, 0, 1, -1], copyCount: 2 },
+  ...{ wayTo: ([x, y], i) => [x, y + (i ? -off : off)], inkOf: () => [1, 0, 0], usual: 1 },
+};
+const along = { ...both, places: [0, 0, 1, 0, 0, 0, 1, 0], toMirror: [0, off] };
+const away = { ...both, places: [0, 0, 0, -1, 0, 0, 0, 1], toMirror: [-off, 0] };
+const sizes = [0.1, 0.2, 0.4, 0.6, 0.8, 1];
+// How far from the mirror the middle of a nozzle is.
+const middle = (nozzle) => off * nozzle * (0.75 + 0.25 * nozzle);
+
+test('beside a mirror a jet and its image give one stream at any size, and blow from the same places', () => {
+  for (const pair of [along, away]) {
+    // What a step of the flow gets from them beside the mirror.
+    const flow = { listAt: () => [1, 2, 0, 0], dt: 1, seconds: 10 };
+    const [small, large] = [0.2, 1].map((nozzle) =>
+      shader({ ...pair, ...flow, nozzle }).push([0.2, 0.4], [0, 0]),
+    );
+    close(small, large);
+    assert.ok(Math.hypot(...small) > 0.1, `a push of ${small}`);
+    const wide = sizes.map((nozzle) => {
+      const { lay, nearby } = shader({ ...pair, nozzle, progress: () => 0.07 });
+      const inkAt = (list, at) => lay(list, at, at, 1, 0, 0, { v: 1 })[3];
+      // From one side of the mirror to the other there is no gap.
+      const strip = range(121).map((i) => inkAt([1, 2, 0, 0], [0, i / 20 - 3]));
+      const lit = strip.map((ink, i) => (ink > 0.5 ? i : -1)).filter((i) => i >= 0);
+      assert.equal(lit.at(-1) - lit[0] + 1, lit.length, `a gap at a nozzle of ${nozzle}`);
+      close(strip, strip.toReversed(), 'both sides are alike');
+      // The list of a texel holds all that reach it.
+      for (const at of range(900).map((i) => [(i % 30) / 5 - 3, Math.floor(i / 30) / 5 - 3]))
+        close(inkAt(nearby(at), at), inkAt([1, 2, 0, 0], at), `the list at ${at}`, 0.02);
+      return lit.length;
+    });
+    wide.reduce((a, b) => (assert.ok(b > a, `${wide}`), b));
+  }
+});
+
+test('a small nozzle beside a mirror by itself is longer along its jet, and no wider', () => {
+  for (const nozzle of sizes) {
+    // How many of the places a hundredth of a radius apart have ink, along a line through the middle.
+    const count = (toMirror, y, [across, ahead]) => {
+      const { lay } = shader({ ...away, toMirror, nozzle, progress: () => 0.3 });
+      const line = range(601).map((i) => (i - 300) / 100);
+      const places = line.map((t) => [across * t, ahead * t - y]);
+      return places.filter((at) => lay([1, 0, 0, 0], at, at, 1, 0, 0, { v: 1 })[3] > 0.5).length;
+    };
+    const round = count([0, 0], off, [1, 0]);
+    const [wide, long] = [
+      [1, 0],
+      [0, 1],
+    ].map((line) => count(away.toMirror, middle(nozzle), line));
+    close(wide, round, `a nozzle of ${nozzle}`, 0.05);
+    close(long / round, 1 + off - middle(nozzle), `a nozzle of ${nozzle}`, 0.05);
+    // What came from the mirror has the ink of the moment when it was in the middle.
+    const inkOf = (_, __, time) => [-time * PERIOD, 1, 1];
+    const { lay } = shader({ ...away, nozzle, inkOf, progress: () => 0.3, clockAt: () => [0, 1] });
+    const [ago, , , ink] = lay([1, 0, 0, 0], [0, -off], [0, 0], 1, 0, 1, { v: 1 });
+    close(ago / ink, 1 - middle(nozzle) / off);
+  }
+});
+
+test('at every copy of a jet beside a mirror a very small nozzle stands on that mirror', () => {
+  for (const sig of ['*642', '*532', '*442', '2*', '**', '*x', '*']) {
+    let code;
+    const made = (name, text) => name.startsWith('finish') && (code = text);
+    const { scene, uniforms } = jets(`#k=${sig}&tc=`, { made });
+    const { G, walls, world } = scene;
+    const { jets: all, toMirror, owners, places } = uniforms;
+    const { fromNozzle } = functionsOf(code, { ...uniforms, nozzle: 0.1 });
+    let told = 0;
+    for (const [i, id] of owners.entries()) {
+      if (!Math.hypot(...toMirror.slice(2 * id, 2 * id + 2))) continue;
+      // Its middle is where the way from it is none.
+      const at = places.slice(4 * i, 4 * i + 2),
+        step = 1e-3 * all[4 * id];
+      const [way, right, up] = [
+        [0, 0],
+        [step, 0],
+        [0, step],
+      ].map((by) => fromNozzle(sum(at, by), i));
+      const [[a, b], [c, d]] = [right, up].map((there) => unit(minus(there, way), step));
+      const whole = a * d - b * c;
+      const [x, y] = minus(at, [(d * way[0] - c * way[1]) / whole, (a * way[1] - b * way[0]) / whole]);
+      const f = 1 / (1 + (G.curvature * (x * x + y * y)) / 4);
+      const middle = placeOf(homeOf(scene, compose(world, G.lift([x * f, y * f, 2 * f - 1]))));
+      const off = Math.min(...walls.map((w) => Math.abs(dot(w.normal, middle)))) / all[4 * id];
+      assert.ok(off < 0.3, `${sig} has ink ${off} radii off a mirror`);
+      told++;
+    }
+    assert.ok(told > 1, `${sig} ${told}`);
+  }
 });
 
 test('a dark nozzle wipes what passes, a ball swallows the ink of the other kind, and a light glows slowly', () => {

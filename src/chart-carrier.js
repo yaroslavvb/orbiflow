@@ -2,12 +2,14 @@
 // their own there: the Clocks and the Scrolls (clocks-view.js), and what he drew (draw-view.js). The charts themselves are
 // in chart.js, sphere-chart.js and euclid-chart.js.
 
+import { unitPt } from './hyp.js';
 import { deepProjectInto } from './hyp-deep-zoom.js';
 import { projectSphereInto, isSheetChart } from './sphere-chart.js';
 import { projectSphereCompat } from './sphere-draw.js';
 import { projectEuclidInto, isInverted, invertedAt } from './euclid-chart.js';
 import { radialMost, radialScales } from './radial-chart.js';
 import { isStripGeom, stripOut } from './strip-chart.js';
+import { isRingGeom, ringMidway, ringRadiusAt, waistNear } from './ring-chart.js';
 import { KLEIN_ID, UHP_ID, BAND_ID, RADIAL_ID, RIEMANN_ID, RING_ID, PROJ_ID } from './chart-ids.js';
 
 /**
@@ -32,6 +34,10 @@ import { KLEIN_ID, UHP_ID, BAND_ID, RADIAL_ID, RIEMANN_ID, RING_ID, PROJ_ID } fr
  *                    thin one along the radius. How many px a unit has there [along the radius, across it]; `put` tells the lesser, and these two as out[4] and out[5]
  *                    The geodesic strip (strip-chart.js) is told as one of them, whose first scale goes straight off its line: rim.way says that way, [right, down], the same at every
  *                    place, and there is no rim to be cut at
+ *   swings           a stretch that is long on the surface may go far out of its way between its two ends: in those views, and on a tube's ring (ring-chart.js), where it may go all the way round
+ *   tube             that ring alone, null elsewhere: { len, repeats, start }, what goes round it (ring-copies.js), and the place of its waist nearest to the pane's middle, [x, y], for where its own middle is nothing stands; and midway(a, b), where it shows the
+ *                    middle of the straight way between two places
+ *   number           what tells such a chart from another one beside its size and its place: the view's own number, or how much of the waist goes round the ring; '' elsewhere
  * The pane's own projections (chart.js, sphere-chart.js, euclid-chart.js), read once for the frame. null where the
  * pane has none of them.
  */
@@ -40,7 +46,7 @@ export function carrier(disc, kind) {
   const t = [0, 0, 0];
   const at = (P, x) => { t[0] = P[0] * x[0] + P[1] * x[1] + P[2] * x[2]; t[1] = P[3] * x[0] + P[4] * x[1] + P[5] * x[2]; t[2] = P[6] * x[0] + P[7] * x[1] + P[8] * x[2]; };
   const space = (P, x, o) => { at(P, x); o[0] = t[0]; o[1] = t[1]; o[2] = t[2]; };
-  const base = { put: null, space, pieces: false, limb: null, rim: null, peirce: null, both: null, inverted: null, reach: (P, x, r, k) => r * k };
+  const base = { put: null, space, pieces: false, limb: null, rim: null, peirce: null, both: null, swings: false, tube: null, number: '', inverted: null, reach: (P, x, r, k) => r * k };
   // (a point behind a limb: the point of the limb it is hidden behind)
   const hide = (out, cx, cy, R, x, y) => { const r = Math.sqrt(x * x + y * y); if (r > 1e-6) { out[0] = cx + (R * x) / r; out[1] = cy - (R * y) / r; } else { out[0] = cx + R; out[1] = cy; } return 2; };
   if (kind === 'H' && typeof disc.hypGeom === 'function') {
@@ -118,7 +124,17 @@ export function carrier(disc, kind) {
         return ox > -1e7 && ox < 1e7 && oy > -1e7 && oy < 1e7 ? 1 : 0;
       };
       const both = (P, x, out) => { at(P, x); out[0] = S; out[1] = S / Math.sqrt(1 + t[1] * t[1]); return out; };
-      return { ...base, uhp: false, rim: { cx, cy, Rpx, klein: false, view: G, way: stripOut(G) }, reach: (P, x, r) => r * S, both, put, whole: true };
+      return { ...base, uhp: false, rim: { cx, cy, Rpx, klein: false, view: G, way: stripOut(G) }, reach: (P, x, r) => r * S, both, swings: true, number: G.ra, put, whole: true };
+    } else if (isRingGeom(G)) {
+      const { cx, cy, Rpx, rn } = G, grows = 1 + rn;
+      put = (P, x, out) => {
+        at(P, x);
+        const c = Math.sqrt(1 + t[1] * t[1]), a = rn * Math.asinh(t[0] / c), r = ringRadiusAt(G, Math.atan(t[1]));
+        out[0] = cx + r * Math.sin(a); out[1] = cy - r * Math.cos(a); out[2] = (r * rn) / c; out[3] = 1;
+        return 1;
+      };
+      // (over a way s its scale grows to e^(s (1 + rn)) of what it is, at the most; and nothing of the ring is farther off than it is wide)
+      return { ...base, uhp: false, reach: (P, x, r, k) => Math.min(2 * Rpx, (k * Math.expm1(grows * r)) / grows), swings: true, tube: { len: G.len, repeats: G.repeats, start: waistNear(G, G.W / 2, G.H / 2), midway: (a, b) => ringMidway(G, a, b) }, number: G.ra, put, whole: true };
     } else if (G.chartId === RADIAL_ID) {
       const { cx, cy, Rpx, rk, ra, rn } = G, two = [0, 0];
       put = (P, x, out) => {
@@ -128,7 +144,7 @@ export function carrier(disc, kind) {
         return ox > -1e7 && ox < 1e7 && oy > -1e7 && oy < 1e7 ? 1 : 0;
       };
       const both = (P, x, out) => { at(P, x); radialScales(rk, rn, Math.sqrt(t[0] * t[0] + t[1] * t[1]), out); out[0] *= Rpx; out[1] *= Rpx; return out; };
-      return { ...base, uhp: false, rim: { cx, cy, Rpx, klein: false, view: G }, reach: (P, x, r) => { at(P, x); return r * Rpx * radialMost(rk, ra, Math.asinh(Math.sqrt(t[0] * t[0] + t[1] * t[1])), r); }, both, put, whole: true };
+      return { ...base, uhp: false, rim: { cx, cy, Rpx, klein: false, view: G }, reach: (P, x, r) => { at(P, x); return r * Rpx * radialMost(rk, ra, Math.asinh(Math.sqrt(t[0] * t[0] + t[1] * t[1])), r); }, both, swings: true, number: ra, put, whole: true };
     } else {
       const { cx, cy, Rpx } = G;
       put = (P, x, out) => {
@@ -229,13 +245,14 @@ export const capAt = (kind, limb, r) => (kind === 'S' && limb && r < 1.5 ? -Math
 /**
  * What a hand on the picture asks of its chart, C the carrier (or null) and `placeAt(x, y)` the pane's own way back from the screen:
  *   scaleAt(p)   how many px a unit has at the point p of the picture; 0 where the chart does not show it. In a radial view, which has two scales there, their mean, as Klein's disc tells it
- *   radial       null but in such a view: { middle: [x, y] of the picture, way: the geodesic strip's own (carrier, both), scalesAt(p): [along the radius, across it], placeAt, onScreen(p) } (draw-hand.js)
+ *   radial       null but in such a view: { middle: [x, y] of the picture, way: the geodesic strip's own (carrier, both), scalesAt(p): [along the radius, across it], placeAt, midway(a, b): where the middle of the straight way between two
+ *                places is seen, [x, y] } (draw-hand.js). A tube's ring, which bends a line too, has the last two of them alone
  */
 export function underHand(C, placeAt) {
-  const I = [1, 0, 0, 0, 1, 0, 0, 0, 1], o = [0, 0, 0, 0], scalesAt = C?.both ? (p) => C.both(I, p, [0, 0]) : null;
+  const I = [1, 0, 0, 0, 1, 0, 0, 0, 1], o = [0, 0, 0, 0], scalesAt = C?.both ? (p) => C.both(I, p, [0, 0]) : null, midway = (a, b) => { C.put(I, unitPt(a.map((v, i) => v + b[i])), o); return [o[0], o[1]]; };
   return {
     scaleAt: (p) => { if (!C || !C.put(I, p, o)) return 0; if (!scalesAt) return o[2]; const [a, b] = scalesAt(p); return Math.sqrt(a * b); },
-    radial: scalesAt && { middle: [C.rim.cx, C.rim.cy], way: C.rim.way ?? null, scalesAt, placeAt, onScreen: (p) => { C.put(I, p, o); return [o[0], o[1]]; } },
+    radial: scalesAt ? { middle: [C.rim.cx, C.rim.cy], way: C.rim.way ?? null, scalesAt, placeAt, midway } : C?.tube ? { placeAt, midway: C.tube.midway } : null,
   };
 }
 

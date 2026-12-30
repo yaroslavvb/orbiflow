@@ -98,7 +98,7 @@ test('what lies past the rim of a view that ends there is the ground again, by t
 function drawn(on, G, pen, way) {
   const C = carrier({ hypGeom: () => G }, 'H'), o = [0, 0, 0, 0], made = [], none = () => {}, at = ([x, y]) => unproject(G, x, y);
   const frame = () => ({ kind: 'H', set: on.set, locate: on.locate, toPiece: (p) => p, scaleAt: (p) => (C.put(I, p, o) ? o[2] : 0), screenAt: none, ...CARRIER.underHand?.(C, (x, y) => unproject(G, x, y)) });
-  const ui = { chosen: { tool: 'pen', ink: '#ff0000', sizePx: pen, alpha: 1, beads: 0 }, cur: { items: [] }, kind: 'H', liveRev: 0 }, acts = { pick: none, pickedItem: () => null, mine: none, addMade: (item) => made.push(item), putInPlace: none, changed: none, showPicked: none };
+  const ui = { chosen: { tool: 'pen', ink: '#ff0000', sizePx: pen, alpha: 1, beads: 0 }, cur: { items: [] }, kind: 'H', liveRev: 0 }, acts = { pick: none, pickedItem: () => null, mine: none, addMade: (items) => made.push(...items), putInPlace: none, changed: none, showPicked: none };
   const hand = createDrawHand({ ui, parts: { keep: { frame, folded: () => [] }, acts }, view: { setLive: none }, redraw: none });
   hand.start(at(way[0]), 1, way[0], 0, { pointerType: 'mouse' });
   for (let i = 1; i < way.length; i++) hand.move(at(way[i - 1]), at(way[i]), 1, way[i], 0, null);
