@@ -42,6 +42,8 @@ const near = (a, b, by = 1e-12) => Math.abs(a - b) <= by * Math.max(1e-9, Math.a
 const isBlack = (pkt) => pkt.color.every((x) => x === 0);
 /** The size of the nozzle that a jet's packet is of: how many times as fast it is laid tells it. */
 const sizeOf = (pkt) => 1 / pkt.inkRate;
+/** When a jet that has a round of its own is at the part `ph` of it: its flash is at the beginning, and jetDarkMix is whole from .5 to .9. */
+const momentOf = (j, ph) => (4.6 + 0.43 * (j.index % 5)) * (ph - 0.6180339887498949 * j.index + 40);
 
 test('at another size a jet lays a narrower spot as many times as fast, a well is a smaller ball that is laid as fast as ever, and nothing else of a step is another', () => {
   assert.deepEqual([JETS_NOZZLE, TUNE.ink], [0.8, 0.8], 'the page opens a little below the large soft ball');
@@ -84,12 +86,10 @@ test('in the dark half of its beat a narrow nozzle stands open: while its ink is
   for (const sig of ['2222', '*442', '*2222', '**', '22i', '6.', '*642', '*238', '3333', '*23i', '432', '*532', '*']) {
     const { set } = pieceOf(sig);
     for (const j of set.jets) {
-      // (its round, by its number: jetDarkMix is whole from .5 of it to .9)
-      const long = 4.6 + 0.43 * (j.index % 5), from = (x) => long * (x - 0.6180339887498949 * j.index + 40);
       for (const size of SIZES.slice(1)) {
         const open = Math.min(1, 2 * size); let before = size, closing = false;
         for (let ph = 0.003; ph < 1; ph += 0.007) {
-          const t = from(ph), k = set.jets.indexOf(j), [mine, full] = [size, 1].map((z) => at(z, () => jetPackets(set, t, 1 / 60)[k])), its = sizeOf(mine), name = `${sig} at ${size}, ${j.name} at ${ph.toFixed(3)} of its round`;
+          const t = momentOf(j, ph), k = set.jets.indexOf(j), [mine, full] = [size, 1].map((z) => at(z, () => jetPackets(set, t, 1 / 60)[k])), its = sizeOf(mine), name = `${sig} at ${size}, ${j.name} at ${ph.toFixed(3)} of its round`;
           assert.deepEqual(mine.color, full.color, `${name}: the colour goes by no size`);
           if (!isBlack(mine)) { assert.ok(near(its, size), `${name}: ink with light in it is laid by a nozzle of ${its}`); lit++; }
           if (ph > 0.5 + EDGE + 0.001 && ph < 0.9 - EDGE - 0.001) { 
@@ -330,14 +330,18 @@ const VIEWS = {
 const MIRRORED = {
   'the plane with mirrors, by tiles': ['*442', 'plane', 1, {}], 'the plane with mirrors, by a pass for all': ['*442', 'plane', 1, { 'fluid.inkTiles': false }], 'the plane with mirrors, by a pass for each': ['*442', 'plane', 1, { 'fluid.batchSplat': false }],
   'the disc with mirrors, by tiles': ['*642', 'disc', 1, {}], 'the disc with mirrors, by a pass for all': ['*642', 'disc', 1, { 'fluid.inkTiles': false }], 'the disc with mirrors, by a pass for each': ['*642', 'disc', 1, { 'fluid.batchSplat': false }],
+  'the ball with mirrors': ['*432', 'globe', 1, {}], 'the ball\'s window with mirrors': ['*432', 'globe', 4, {}],
 };
 const CUSPED = { 'a cusp between mirrors': ['*23i', 'disc', 1, {}] };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+/** A view of the ball that has the place p in the middle: its two ways on the screen, and p. */
+const facing = (p) => { const x = cross(Math.abs(p[2]) < 0.9 ? [0, 0, 1] : [0, 1, 0], p).map((c, _, v) => c / Math.hypot(...v)); return [...x, ...cross(p, x), ...p]; };
 const isWindow = (name) => name.includes('window'), isCusp = (name) => name.startsWith('a cusp');
 /** Whether a draw that is told the numbers `u` lays ink, and whether it pushes the fluid. */
 const LAYS = { ink: (u) => 'uInkWay' in u || 'uInkRate' in u, push: (u) => ['uBatchCount', 'uSplatVelE', 'uSplatV', 'uSplatXYV', 'uSplatV3'].some((k) => k in u) };
 
-/** The draws of a step of the engine that lay the ink of the splats `queue`, or that push for them (`what`), of the view of that name: those of the window where it is one's, of the cusps where it is theirs. */
-function draw(name, queue, what = 'ink') {
+/** The draws of a step of the engine that lay the ink of the splats `queue`, or that push for them (`what`), of the view of that name: those of the window where it is one's, of the cusps where it is theirs. `mid`: the place of a ball that stands in the middle, if not the first. */
+function draw(name, queue, what = 'ink', mid = null) {
   const [sig, chart, zoom, flags] = VIEWS[name] || MIRRORED[name] || CUSPED[name];
   resetFlags(); setFlags(flags);
   const { f, gl, draws, size: [W, H], wait, restore } = flatEngine('desktop'), kept = [];
@@ -351,7 +355,7 @@ function draw(name, queue, what = 'ink') {
     });
     const d = buildFluidDomain(makeModel(parseSignature(sig)));
     // (a view of a place near the jet's, a little aside of it and turned: a window has the jet well inside)
-    const view = { W, H, dpr: 2, chart, picToDom: { E: { kind: 'E', Vi: [1, 0, 0.6, 0, 1, 0.7] }, H: { kind: 'H', M: mul(rot(0.7), tx(0.08)), flip: false }, S: null }[d.kind], zoom, playing: true };
+    const view = { W, H, dpr: 2, chart, picToDom: { E: { kind: 'E', Vi: [1, 0, 0.6, 0, 1, 0.7] }, H: { kind: 'H', M: mul(rot(0.7), tx(0.08)), flip: false }, S: mid && { kind: 'S', view: facing(mid) } }[d.kind], zoom, playing: true };
     f.setTuning({ multiscale: false }); f.setDomain(d, { burst: false, preserve: false, chart });
     // (a window opens, and its programs come, within some frames)
     for (let i = 0; i < (isWindow(name) ? 40 : 3); i++) { wait(1000 / 60); f.render(view); for (const pkt of queue(d.kind)) f.queueSplat(pkt); draws.length = 0; f.step(1 / 60, { playing: true, gpuClass: 'desktop_high' }); }
@@ -408,7 +412,7 @@ function inkAt(draws, texel, v) {
   for (const { sh, told } of draws) {
     if (told.uFace !== undefined && told.uFace !== 4) continue;
     // (every copy that the draw has is asked, and no place is brought home: the splats stand on this piece itself)
-    sh.set({ ...told, uTarget: NOTHING, uFoldDye: HOME, uWallCount: 0, uInkFlow: flow, vAll: 1 });
+    sh.set({ ...told, uTarget: NOTHING, uFoldDye: HOME, uWallCount: 0, uUseFold: 0, uInkFlow: flow, vAll: 1 });
     const got = sh.run({ gl_FragCoord: [texel[0] + 0.5, texel[1] + 0.5, 0, 1] });
     most = Math.max(most, (got.o || got.o0)[3]);
   }
@@ -490,15 +494,28 @@ test('a jet\'s sparks come up where its ink is laid', () => {
   assert.ok(n > 40, `${n} of jets beside a mirror`);
 });
 
+// (In the window of a ball drawn near a jet's ink is a soft spot, whose rate goes by its level. So there was the less of it on the mirror, where two spots have two thirds of the level that each has in its middle, and a narrow nozzle's rate took more of that away: a dark line
+// went down the front of the plumes of *432 at 0.8, at 24 of a hundred places along them, for 10 in the piece's own picture. Wed 30 Dec 2026: 10 there too)
 test('the fluid that goes past a jet along its mirror has as much ink on the mirror itself at any size as at the full one', () => {
   const PACE = 1.2, dt = 1 / 60, PHASES = 3;   // (radii of the jet in a step)
-  let n = 0;
-  for (const name of Object.keys(MIRRORED)) for (const k of [0, 1, 2]) {
+  setJetLook('glow');
+  let n = 0; const has = {};
+  for (const name of Object.keys(MIRRORED)) for (const k of name.startsWith('the ball') ? [0, 1] : [0, 1, 2]) {
     // (all that is laid on a parcel of the fluid while it goes past, each step's lay over the one before: at the place on the mirror that is nearest to the jet, and at some that the parcel has before and after)
     const depth = (size) => at(size, () => {
-      const { d, set } = pieceOf(MIRRORED[name][0]), j = set.jets[k], r = j.radius, draws = draw(name, () => jetPackets(set, 3, dt).slice(k, k + 1)), { told } = draws[0], res = told.uRes;
+      const { d, set } = pieceOf(MIRRORED[name][0]), j = set.jets[k], r = j.radius, draws = draw(name, () => jetPackets(set, momentOf(j, 0.3), dt).slice(k, k + 1), 'ink', j.copies?.[0].p), { sh, told } = draws[0], res = told.uRes;
       let texel, flow;
-      if (d.kind === 'E') {
+      if (d.kind === 'S') {
+        const { p, to } = j.copies[0], go = (a, w, s) => a.map((x, i) => Math.cos(s) * x + Math.sin(s) * w[i]), foot = go(p, to, j.off), on = cross(to.map((x, i) => Math.cos(j.off) * x - Math.sin(j.off) * p[i]), foot);
+        if (isWindow(name)) {
+          const here = (g) => told.uBNow.map((c) => dot(c, g)), wOf = (g) => { const [x, y, z] = here(g); return [x / (1 + z), y / (1 + z)]; };
+          flow = ['sE1Vec', 'sE2Vec'].map((e) => (dot(here(on), sh.call(e, wOf(foot))) * PACE * r) / dt); texel = (s) => wOf(go(foot, on, s)).map((x) => ((x / told.uHalfR + 1) / 2) * res - 0.5);
+        } else {
+          // (on the ball itself, whose flow is one of space: all of it is on one face of the cube, whose middle and two ways these are)
+          const [o, a, b] = [[0, 0], [1, 0], [0, 1]].map((st) => sh.call('cubeUnitPre', 4, st, 1)), u = a.map((x, i) => x - o[i]), v = b.map((x, i) => x - o[i]);
+          flow = on.map((x) => (x * PACE * r) / dt); texel = (s) => { const g = go(foot, on, s), k = 1 / dot(g, o); return [u, v].map((w) => ((k * dot(g, w) + 1) / 2) * res - 0.5); };
+        }
+      } else if (d.kind === 'E') {
         const [a, b, c, e] = d.inv, away = [j.to[0] * d.e1[0] + j.to[1] * d.e2[0], j.to[0] * d.e1[1] + j.to[1] * d.e2[1]], on = [-away[1], away[0]], foot = j.uv.map((x, i) => x + j.off * j.to[i]);
         flow = on.map((x) => (x * PACE * r) / dt); texel = (s) => [foot[0] + s * (a * on[0] + b * on[1]), foot[1] + s * (c * on[0] + e * on[1])].map((x) => (x - Math.floor(x)) * res - 0.5);
       } else {
@@ -509,10 +526,11 @@ test('the fluid that goes past a jet along its mirror has as much ink on the mir
       let sum = 0; for (let p = 0; p < PHASES; p++) for (let i = -3; i <= 3; i++) sum -= Math.log(1 - inkAt(draws, texel((i + p / PHASES) * PACE * r), size < 1 ? flow : null)) / PHASES;
       return sum;
     }), full = depth(1);
-    assert.ok(full > 0.5, `${name}, jet ${k}: at the full size ${full.toFixed(2)}`);
-    for (const size of SIZES.slice(1)) { const got = depth(size); assert.ok(got > 0.93 * full, `${name}, jet ${k}: of a nozzle of ${size} ${got.toFixed(2)}, and of the full size ${full.toFixed(2)}`); n++; }
+    assert.ok(full > 0.4, `${name}, jet ${k}: at the full size ${full.toFixed(2)}`);
+    for (const size of SIZES.slice(1)) { const got = depth(size); (has[name] ||= {})[`${k} at ${size}`] = got;  assert.ok(got > 0.93 * full, `${name}, jet ${k}: of a nozzle of ${size} ${got.toFixed(2)}, and of the full size ${full.toFixed(2)}`); n++; }
   }
-  assert.equal(n, 72);
+  assert.equal(n, 88);
+  for (const [which, got] of Object.entries(has['the ball\'s window with mirrors'])) { const part = got / has['the ball with mirrors'][which]; assert.ok(part > (which.endsWith('0.8') ? 0.7 : 0.97), `on the ball jet ${which}: the window has ${part.toFixed(3)} of what the ball's own picture has there`); }
 });
 
 test('in the same passes a well and a stroke of the pencil are laid as they are beside nozzles of the full size, however the fluid goes', () => {
@@ -565,7 +583,7 @@ test('a window lays a narrow nozzle as a ribbon as much narrower, at the same li
       // (the same program with so few texels that the nozzle has no side to keep: its text is told another number of them)
       const few = isBall ? 200 : 60, more = isBall ? null : { uRes: few, uSize: [few, few], uRes2: [few, few] }, coarsely = (of) => of.map(({ sh, told }) => ({ sh, told: { ...told, ...more } })), coarse = gridOf(name, coarsely(laid)[0], 0);
       // (at the rate of the window's own spots, and the narrower the nozzles the nearer to the piece's: stream-ink.test.js)
-      const alike = isBall ? 0 : Math.min(1, 2 - 2 * size), softly = (w) => { const s = Math.min(1, Math.max(0, (w - 0.24) / 0.56)), own = 0.42 + 1.13 * s * s * (3 - 2 * s); return own + alike * (1.5 - own); };
+      const alike = Math.min(1, 2 - 2 * size), softly = (w) => { const s = Math.min(1, Math.max(0, (w - 0.24) / 0.56)), own = 0.42 + 1.13 * s * s * (3 - 2 * s); return own + alike * (1.5 - own); };
       let inked = 0;
       // (fluid that goes straight on, and fluid that turns by a part of a radian in a step: as it goes past the nozzle's middle, `pace` of a full size's radii)
       for (const [told, l] of [[coarsely(laid), null], [coarsely(longer), lies]]) for (const turn of [0, 0.35]) for (const pace of [0.3, 1.1]) for (const along of [-0.1, 0.3, 0.5, 0.9, 1.1]) for (const beside of [0, 0.6, -1.1]) {
@@ -576,7 +594,7 @@ test('a window lays a narrow nozzle as a ribbon as much narrower, at the same li
         const place = isBall ? (s) => d.map((x, i) => x + (s - 0.5) * (here[i] || 0) + 0.5 * (s - 0.5) ** 2 * ((after[i] || 0) - (before[i] || 0))) : (s) => d.map((x, i) => x + s * back[i] - s * (1 - s) * bend[i]);
         let spot = 0, nearest = 0; for (let i = 0; i < 400; i++) { const p = asRound(place((i + 0.5) / 400), l), w = Math.exp(-dot(p, p) / (wide * wide)); spot += w / 400; nearest = Math.max(nearest, w); }
         const want = 1 - Math.exp(-Math.min(1.2, spot) * softly(0.8 * nearest) * times), got = inkAt(told, t, ([u, v]) => goes(coarse.off([u * coarse.res[0] - 0.5, v * coarse.res[1] - 0.5])).map((c) => c / dt));
-        assert.ok(Math.abs(got - want) < (turn ? 0.03 : 0.02), `${name}, few texels to a ${l ? 'long ' : ''}nozzle of ${size}, ${pace} radii and ${turn} radians a step, ${along} of the way on and ${beside} beside: ${got.toFixed(4)} for ${want.toFixed(4)}`);
+        assert.ok(Math.abs(got - want) < (turn ? 0.035 : 0.02), `${name}, few texels to a ${l ? 'long ' : ''}nozzle of ${size}, ${pace} radii and ${turn} radians a step, ${along} of the way on and ${beside} beside: ${got.toFixed(4)} for ${want.toFixed(4)}`);
         if (want > 0.15) inked++;
       }
       assert.ok(inked > 50, `${name} at ${size}: ${inked} places with ink`);

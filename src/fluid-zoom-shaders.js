@@ -78,7 +78,7 @@ export function buildZoomSplatPktLoopGLSL({ maxPkt, maxCopy, copies, argExpr, bo
     if (times > 1.0) {
       float near = 0.0;
       for (int i = iStart; i < iEnd; i++) { ${narrow} }
-      cur = mix(cur, vec4(clamp(colH.rgb, 0.0, 1.0), 1.0), zNarrowInk(wSum, near, times, 0.0));
+      cur = mix(cur, vec4(clamp(colH.rgb, 0.0, 1.0), 1.0), zNarrowInk(wSum, near, times, zStreamAlike(-colH.w)));
       continue;
     }` : ''}
     for (int i = iStart; i < iEnd; i++) {

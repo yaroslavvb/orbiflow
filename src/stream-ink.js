@@ -103,6 +103,8 @@ export const SOFT_RATE = Object.freeze({ skirt: 0.42, core: 1.55, from: 0.24, to
  *   alike: that is the line of a slower stream, of a + b p of the pace p of this one's side: to a hundredth of the ribbon's width for paces of 0.15 to 2.2. Two fifths of the way there at 0.8, all of it from a half on (zStreamAlike), and none at the
  *     full size, whose picture stays to the bit: the line's own words are as they were, for a compiler that finds others there rounds otherwise. By degrees, for under the slider a ribbon has to get narrower with the nozzle all the way: at 0.8 wholly
  *     alike it was wider than at 1. The size that is set tells it, for black ink too (jet-packets.js, BLACK_WIDE).
+ *   On the ball, whose window has the soft spot alone, that spot's rate goes over to the piece's own by the same degrees (zNarrowInk). The rate goes by the spot's level, and where a jet and its image meet, on the mirror, that is two thirds of what each
+ *     has in its middle: a dark line went down the front of the plumes of ∗432 at 0.8 and 4 times, at 24 of a hundred places along them, where the ball's own picture has one at 10; and since then the window at 10. ∗332 had it at 17, and has it at 1.
  * What was tried on Sat 19 Dec 2026 before this, each measured at his view (∗238 in the band at 9.2×), and why it went:
  *   - a line by the piece's rate of 1.5 (blendInkIntoCurGLSL): twice as wide as the streak a window drew, with half
  *     as much light again;
