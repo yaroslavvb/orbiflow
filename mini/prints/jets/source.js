@@ -57,8 +57,9 @@ const jetsGLSL = (jets, copies) => `
   // How long a texel at p is in these radii.
   float grain(vec2 p, int i) { return length(texel())*scale(p)/jets[owners[i]].x; }
 
-  // The copies of jets that reach a texel of the flow, by number from 1. Beyond 2.7 radii
-  // nothing is seen of one, and no more than four are so near, up to an order of 35.
+  // The copies of jets that reach a texel of the flow, by number from 1. Beyond 2.7 radii nothing is
+  // seen of one, and on the surfaces of the catalog no more than four are so near. In a wide cell that
+  // somebody types some texels have more, up to seven on ∗7777, and leave out the first.
   vec4 nearby(vec2 p) {
     vec4 list = vec4(0.);
     for (int i = 0; i < copyCount; i++)
