@@ -106,7 +106,7 @@ function desk(W, H, dpr = 2, { touch = false, gpuClass = 'desktop_high' } = {}) 
   const f = createFluidGL({ parentElement, setAttribute() {} }, { gpuClass });
   f.setVisible(true);
   return {
-    f, W, H, dpr,
+    f, W, H, dpr, gl,
     /** The surface as the page opens it in that chart; or as an address has it (k=…); in colors or times, `law`, as an address has them (tc=…). */
     open(sig, chart, law = null) {
       const m = sig.startsWith('k=') ? decode(sig) : makeModel(parseSignature(sig)); if (m.kind === 'H') startRadialParams(areaOfState(m.st), true); if (liesLevel(chart)) standOnBand(m); if (chart === 'geodesic') setRingRound(waistLength(m));     // (as the page tells it: page-charts.js, syncRing)
@@ -114,7 +114,7 @@ function desk(W, H, dpr = 2, { touch = false, gpuClass = 'desktop_high' } = {}) 
       // (with what the page's jets ask of the flow's grid: a piece with a narrow wedge has a window of its own reach)
       const d = buildFluidDomain(m), picToDom = picToDomMatrix(m, d);
       f.setDomain(d, { preserve: false, burst: false, chart, jetGrid: jetVelocityGrid(d, buildJets(m, d)) });
-      return (zoom = 1, more = {}) => { f.step(1 / 60, { tier: 0, ...more }); f.render({ W, H, dpr, chart, zoom, uhpAngle: 0, picToDom, tier: 0, ...more }); return f.getFidelityMetrics(); };
+      return Object.assign((zoom = 1, more = {}) => { f.step(1 / 60, { tier: 0, ...more }); f.render({ W, H, dpr, chart, zoom, uhpAngle: 0, picToDom, tier: 0, ...more }); return f.getFidelityMetrics(); }, { picToDom });
     },
     close() { resetRadialParams(); tcClear(); for (const [k, v] of Object.entries(was)) if (v === undefined) delete globalThis[k]; else globalThis[k] = v; },
   };
@@ -250,11 +250,10 @@ function pulled(on, sig, from, to, n, rest, { zoom = 1, law = null } = {}) {
   }
   return out.slice(120);
 }
-// (Read by its round while the piece is of a moment ago, each repeat but the middle one leapt with every new piece; begun anew at the first picture of a pull and at the last, the picture was the piece's soft ink for a second. Both were seen on Tue 29 Dec 2026. A slider's
-//  window stays whatever it is worth: on a short tube it would go at the first picture, and at 2.4 pulled to 1.7 with the last new piece. In two colors, pulled from 4 to 4.8, the pane stops showing a whole round: the window took the round of a piece of a moment ago there, and
-//  the ink at the pane's sides was two repeats' at once)
-test('while a slider pulls the Length the strip\'s window lies over all that the pane shows, and four seconds later over a round again; and it keeps its ink all the while', () => {
-  for (const [W, H, pulls] of [[1717, 908, [['ff', 2.4, 3.1], ['ff', 3, 2.3]]], [1376, 760, [['22f', 2.4, 1.9], ['fx', 2.2, 2.7], ['ff', 1.2, 1.8], ['ff', 2.4, 1.7], ['ff', 4, 4.8, 'c2.1']]]]) {
+// (Read by its round while the piece is of a moment ago, each repeat but the middle one leapt with every new piece; begun anew at the first picture of a pull and at the last, the picture was the piece's soft ink for a second. Both were seen on Tue 29 Dec 2026. In two colors,
+//  pulled from 4 to 4.8, the pane stops showing a whole round: the window took the round of a piece of a moment ago there, and the ink at the pane's sides was two repeats' at once)
+test('while a slider pulls the Length of a long tube the strip\'s window lies over all that the pane shows, and four seconds later over a round again; and it keeps its ink all the while', () => {
+  for (const [W, H, pulls] of [[1717, 908, [['ff', 2.4, 3.1], ['ff', 3, 2.3]]], [1376, 760, [['f*', 2.4, 3], ['ff', 4, 4.8, 'c2.1']]]]) {
     const on = desk(W, H), half = W / (2 * chartGeom('geodesic', W, H, 0, 1).S);
     try {
       for (const [sig, from, to, law = null] of pulls) {
@@ -268,13 +267,29 @@ test('while a slider pulls the Length the strip\'s window lies over all that the
   }
 });
 
-// (zoomed out to .6 a pane shows more than six units to either side, and no window may lie over that. Shut at the first picture of a pull it left the piece's ink, which under a window is laid softer: .77 as sharp as before)
-test('and zoomed out so far that no window may lie over all of the pane it stays over a round while a slider pulls, whole in every picture', () => {
+// (f×, 22f and a short tube had no window over all of the pane, for the piece's own ink is the finer there; and zoomed out to .6 a pane shows more than six units to either side, over which none may lie. For some hours of Tue 29 Dec 2026 one lay there as long as a slider was
+//  pulled, and for four seconds after: each repeat but the middle one had its balls side by side, one for every new piece, and the picture was a fifth less sharp than before. Shut for the pull it left the piece's ink, which under a window is laid softer. In both the window's ink
+//  was told place by place as well, and a ball that stands far from the piece's middle was a row of balls: it is told by the piece now, at every new piece and at no other picture)
+test('and where none over all of the pane is worth opening, or may lie there, it stays over a round of the piece while a slider pulls, whole in every picture, and with every new piece its ink is told by that one', () => {
+  const on = desk(1376, 760), { uniform1i } = on.gl; let byPiece = 0, fills = 0; on.gl.uniform1i = (at, v) => { if (at?.name === 'uByPiece') { fills++; byPiece += v; } return uniform1i.call(on.gl, at, v); };
+  try {
+    for (const [zoom, pulls] of [[1, [['22f', 2.4, 1.9], ['fx', 2.4, 2.9], ['ff', 1.2, 1.8], ['ff', 0.8, 2.6]]], [0.6, [['ff', 2.4, 3.1], ['ff', 1.2, 0.9], ['22f', 2.4, 1.9], ['fx', 2.2, 2.7]]]]) for (const [sig, from, to] of pulls) {
+      byPiece = 0; const all = pulled(on, sig, from, to, 40, 60, { zoom }), what = `${sig} from ${from} to ${to} at ${zoom}`, pieces = all.filter((x, i) => x.piece !== (i ? all[i - 1].piece : from)).length;
+      assert.ok(all.every(({ win, blend, piece }) => win && blend > 0.9 && Math.abs(win.round - piece) < 1e-9 && 2 * win.half[0] > win.round), `${what}: ${Math.min(...all.map((x) => x.blend ?? 0))}, over ${all.at(-1).win?.half} for a round of ${all.at(-1).win?.round}`);
+      assert.ok(pieces >= 4 && byPiece >= pieces && byPiece <= 2 * pieces, `${what}: ${pieces} new pieces, and ${byPiece} fillings by them`);
+    }
+    // (a hand that slides the picture has it filled anew as well, and the piece is the same)
+    const frame = on.open('fx', 'geodesic'), { picToDom } = frame; for (let i = 0; i < 40; i++) frame(); fills = byPiece = 0; for (let i = 0; i < 40; i++) frame(1, { picToDom: { ...picToDom, M: mul(picToDom.M, tx(0.02 * i)) } }); assert.ok(fills > 10 && byPiece === 0, `a hand on f×: ${fills} fillings, ${byPiece} by the piece`);
+  } finally { on.close(); }
+});
+
+// (at a Length of 1.7 the wide window is worth no more than the piece's own ink. It fades there as it always did, and then the one over a round opens: held till the repeats were alike again it was four seconds of rows of balls)
+test('a pull that ends on a short tube has the window over a round within a second and a half', () => {
   const on = desk(1376, 760);
   try {
-    for (const [sig, from, to] of [['ff', 2.4, 3.1], ['ff', 1.2, 0.9], ['22f', 2.4, 1.9], ['fx', 2.2, 2.7]]) {
-      const all = pulled(on, sig, from, to, 40, 60, { zoom: 0.6 }), what = `${sig} from ${from} to ${to}`;
-      assert.ok(all.every(({ win, blend, piece }) => win && blend > 0.9 && Math.abs(win.round - piece) < 1e-9 && 2 * win.half[0] > win.round), `${what}: ${Math.min(...all.map((x) => x.blend ?? 0))}, over ${all.at(-1).win?.half} for a round of ${all.at(-1).win?.round}`);
+    for (const [sig, from, to] of [['ff', 2.4, 1.2], ['ff', 2.4, 1.7]]) {
+      const all = pulled(on, sig, from, to, 40, 140), last = all.findLastIndex((x, i) => i && x.piece !== all[i - 1].piece), whole = all.findIndex(({ win, blend }, i) => i > last && win && Math.abs(win.round - to) < 1e-9 && 2 * win.half[0] > win.round && blend > 0.9);
+      assert.ok(whole > last && whole - last < 90, `${sig} from ${from} to ${to}: ${whole - last} pictures after the last new piece`);
     }
   } finally { on.close(); }
 });

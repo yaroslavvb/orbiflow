@@ -23,7 +23,7 @@ import { HYP_ZOOM_SHADERS } from '../src/fluid-hyp-zoom-shaders.js';
 import { computeHypChildPlan, winResAtOne } from '../src/fluid-child-plan.js';
 import { WIN_BAND, freshWindow } from '../src/fluid-hyp-window.js';
 import { computeViewportPptGrid } from '../src/fluid-ppt.js';
-import { bandPoint, tx } from '../src/hyp.js';
+import { bandPoint, inv, tx } from '../src/hyp.js';
 import { I3 } from '../src/gl-math.js';
 import { shader } from './_glsl-card.js';
 
@@ -96,6 +96,28 @@ test('a window that takes a round out of a wider one has two ends that meet: no 
   // (and past an end it is the ink a round nearer, which the next step reads there too)
   for (const x of [1.25, 1.4]) assert.ok(Math.abs(ink(x)[0] - ink(x - round)[0]) < 2e-3, `${x} along: ${ink(x)[0]}, and ${ink(x - round)[0]} a round nearer`);
   let last = ink(0.6)[0]; for (let x = 0.65; x <= 1.2; x += 0.05) { const now = ink(x)[0]; assert.ok(Math.abs(now - last) < 0.045, `at ${x.toFixed(2)} it goes from ${last} to ${now}`); last = now; }
+});
+
+// (a round of f× and of 22f is two of their pieces, and under a slider the two went apart: a ball far from the middle was laid side by side with what it had been before, Tue 29 Dec 2026)
+test('with another piece under a slider a window over a round is told by it: a place and all its images have one ink, and those on the piece have what lay there', () => {
+  const sh = shader(HYP_ZOOM_SHADERS.HYP_ZOOM_SHIFT_INIT_FS), toss = tosses(5), G = strip(LAPTOP, 1, 0), px = [512, 512]; let apart = 0, images = 0;
+  for (const sig of TUBES) for (const to of [2.52, 2.28]) {
+    const was = pieceOf(sig, 2.4, null), old = planOf(G, windowRound(was.d, was.P.M, G)), { d, P } = pieceOf(sig, to, null), plan = planOf(G, windowRound(d, P.M, G)), what = `${sig} from 2.4 to ${to}`;
+    const buf = new Float32Array(16 * MAX_FLUID_WALLS), { count, inradiusCosh } = packHypWallBuf(d.walls, MAX_FLUID_WALLS, 4 * MAX_FLUID_WALLS, buf);
+    sh.set({
+      uSelf: Object.assign(([a, b]) => [a, b, 0.5, 1], { size: px }), uParent: Object.assign(() => [0, 0, 0, 0], { size: px }), uWallTex: ([x, y]) => Array.from(buf.subarray(4 * (MAX_FLUID_WALLS * y + x), 4 * (MAX_FLUID_WALLS * y + x) + 4)),
+      uMNow: cols(P.M), uWallCount: count, uMaxFoldSteps: 24, uInradiusCosh: inradiusCosh, uRes2: px, uPrevRes2: px, uForceInit: 0, uIsVel: 0, uParentRes: 512, uColorSym: 0, uInkFrom: [0, 0, 0], uJoin: [0, 0.3], uOwnTo: [1e3, 2e3], uShiftM: cols(I3), uShiftDet: 1, uMNowDet: 1, uDomCenter: [0, 0], uDomHalf: [1, 1],
+      uWinMode: 2, uWinCenter: plan.winCenter, uWinHalf: plan.winHalf, uPrevWinMode: 2, uPrevWinCenter: old.winCenter, uPrevWinHalf: old.winHalf, uPrevRound: old.round, uHomeThen: cols(inv(P.M)),
+    });
+    const ink = ([s, h]) => sh.run({ gl_FragCoord: [(((s - plan.winCenter[0]) / plan.winHalf[0] + 1) / 2) * px[0], (((h - plan.winCenter[1]) / plan.winHalf[1] + 1) / 2) * px[1], 0, 1] }).o, there = ([s, h]) => [(s - old.round * Math.round(s / old.round)) / (2 * old.winHalf[0]) + 0.5, (h - old.winCenter[1]) / (2 * old.winHalf[1]) + 0.5], gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    for (let i = 0; i < 40; i++) {
+      const at = [(toss() - 0.5) * plan.round, (toss() - 0.5) * 2.6], q = mulv(P.M, bandPoint(...at)), f = foldPoint(d, q); if (byWall(d, f.q, 0.02)) continue;
+      const image = stripAt(mulv(inv(P.M), f.q)), home = [image[0], bandHeight(image[1])]; if (Math.abs(home[0]) > 0.49 * plan.round || Math.abs(home[1]) > 1.4) continue;
+      sh.set({ uByPiece: 1 }); images++; const got = ink(at); assert.ok(gap(got, there(home)) < 3e-3, `${what}: ${at.map((x) => x.toFixed(2))} has the ink of ${got.slice(0, 2)}, for ${there(home)} of its image ${home.map((x) => x.toFixed(2))} on the piece`);
+      sh.set({ uByPiece: 0 }); if (gap(ink(at), there(home)) > 0.02) apart++;
+    }
+  }
+  assert.ok(images > 150 && apart > 40, `${images} places, and ${apart} of them had other ink told place by place`);
 });
 
 test('a pixel of the strip reads the window where its own place of the surface is, in its own inks, however far along the line it stands; and none of them in its soft border', () => {

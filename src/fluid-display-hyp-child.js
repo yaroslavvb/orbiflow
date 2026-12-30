@@ -112,23 +112,27 @@ function gainOf(ctx, frame, M, hypPlan, reach, wantRes, isUhp) {
     { mode, invC: hypPlan.Cinv, center: hypPlan.winCenter || [0, 0], feather: hypPlan.feather || 0.085, round: hypPlan.round, ...win }, hypPlan.once));
 }
 
-/** So many pictures after a slider's last new piece the repeats of the strip are one another's likeness again, but for what a glance does not see. */
-const ALIKE = 240;
+/** So many pictures after a slider's last new piece the repeats of the strip are one another's likeness again, but for what a glance does not see; and so many times as fine as the piece's own ink a window opens (plan-fluid-render.js, hypChildEnter). */
+const ALIKE = 240, OPENS = 1.05;
 /**
  * Where the window is to lie (fluid-child-plan.js); `standing`: where it lies now (winInfo), or null. ctx.isPulled: a slider has the strip's over all of the pane, or has left it so.
  *
  * On the geodesic strip that is over one round of the picture where the ink is the finer for it than without: than in the window over what the pane shows, where that would stand (it has as many texels, on more), or else than the piece's own. An iPad's
  * window has 768 texels a side, and the piece's own ink there 1,024: over a round of ff it was as fine as that in the middle and 1.4 times as coarse out in the funnels, where none had stood. Elsewhere it is over what the pane shows, as it was before Tue 29 Dec 2026.
  *
- * And it is over what the pane shows while a slider pulls the Length (isBehind), and for four seconds after. The ink of all the pane stands still so, and the new is laid where the shape has it by now. Read by its round, each repeat but the middle one leapt with
- * every new piece, by as many times the pull as it stands repeats away; and let go, each has ink of its own at first. (Zoomed out so far that no window may lie over all of the pane, it stays over the round, and they leap, as they did when there was none. Shut for
- * the pull it left the piece's ink in sight, which is laid softer under a window: a quarter less sharp than before for a second and more.)
+ * And while a slider pulls the Length (isBehind), and for four seconds after, it is over what the pane shows where the pull begins on a tube that has such a window worth opening, as a long ff or f∗ has. The ink of all the pane stands still so, and the new is laid
+ * where the shape has it by now. Read by its round, each repeat but the middle one leaps with every new piece, by as many times the pull as it stands repeats away; and let go, each has ink of its own at first.
+ *
+ * Where it is not worth opening (a short tube; f× and 22f in a smaller window of the browser; a pane that shows too much of the line for it) the window stays over the round of the piece, and the repeats leap, as they did when it was the piece's own ink that they
+ * showed. Under a wide one there each of them but the middle one had its balls side by side, one for every new piece, and the picture was a fifth less sharp, for the pull and four seconds more.
  */
 function placeWindow(ctx, frame, M, standing) {
   const { W, H, chart, uhpAngle, zoom, G, wholeDpr } = frame, ask = { W, H, uhpAngle, zoom, G, lies: standing ? standing.mode : null }, over = computeHypChildPlan(chart, { ...ask, round: windowRound(ctx.currentDomain, M, G) });
-  if (!isStripGeom(G)) { ctx.isPulled = false; return over; }
+  if (!isStripGeom(G)) { ctx.isPulled = ctx.wasBehind = false; return over; }
   const wide = computeHypChildPlan(chart, ask), isWide = wide.visible !== false, worth = (plan) => gainOf(ctx, frame, M, plan, plan.wantHalfR, winResAtOne(G, W, H, plan.wantHalfR, wholeDpr, plan.round), false);
-  ctx.isPulled = isWide && (isBehind(ctx.currentDomain, G) || (ctx.isPulled && !!standing && !goesRound(standing) && ctx.rendersSinceDomain < ALIKE));
+  const behind = isBehind(ctx.currentDomain, G), begins = behind && !ctx.wasBehind, isApart = !!standing && !goesRound(standing);
+  ctx.wasBehind = behind;
+  ctx.isPulled = isWide && (ctx.isPulled ? behind || (isApart && ctx.rendersSinceDomain < ALIKE) : begins && worth(wide) > (isApart ? 1 : OPENS));
   if (ctx.isPulled) return wide;
   if (over.once) over.gain = Math.max(worth(over), isWide ? worth(wide) : 0);
   return over;
@@ -198,12 +202,10 @@ export function syncHyperbolicChild(ctx, frame, M, lowTierH) {
   // Zoom alone can request refinement even when the whole disc is
   // outside the viewport. Let any previous texture fade in its own frame.
   const visible = hypPlan.visible !== false;
-  // (that of a slider stays whatever it is worth, till it lies over a round again)
-  const isHeld = standing?.mode === WIN_BAND && ctx.isPulled;
   let hypChildOn = false;
   const hStep = stepChildLifecycle(
     ctx, frame, 'lastViewH', existingHypZoom, ctx.ensureHypZoomGL,
-    visible && (wantHypEnter || (hypFlagOn && !lowTierH && hypWasActive && (wantHypStay || isHeld))), hypFlagOn,
+    visible && (wantHypEnter || (hypFlagOn && !lowTierH && hypWasActive && wantHypStay)), hypFlagOn,
     lowTierH, tierR, activePlayOrPaintH, shut, zooming, activeMovingTouch || !!frame.movingTouch, visible,
   );
   if (hStep === 'deferred') {

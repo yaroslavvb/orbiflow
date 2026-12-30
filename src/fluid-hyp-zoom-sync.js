@@ -57,8 +57,8 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
     resized: false, was: null, halfX: 0, halfY: 0, halfR: 0, preserve: false, coldInit: false, octaveChanged: false, keepGrid: false, reproject: false,
   };
   // (what a filling starts from: the window's picture as it lay, `fresh` where there is none, the piece's shift since, and how
-  //  coarse its ink may have lain and still be the window's own; ink: that picture, where it is not the one that is filled)
-  const from = { fresh: false, shiftM: I3, shiftDet: 1, mode: 0, center: win.center, half: win.half, w: 0, h: 0, ownTo: 0, round: 0, ink: null };
+  //  coarse its ink may have lain and still be the window's own; ink: that picture, where it is not the one that is filled; byPiece: each place has what stood at its image on the piece)
+  const from = { fresh: false, shiftM: I3, shiftDet: 1, mode: 0, center: win.center, half: win.half, w: 0, h: 0, ownTo: 0, round: 0, ink: null, byPiece: false };
 
   /** Whether the window opens, stays, fades or is shut: by the zoom, and by how many pixels a texel of the piece fills. */
   function askGate(parentPpt) {
@@ -265,6 +265,9 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
     from.fresh = f.coldInit;
     from.mode = win.mode; from.center = win.center; from.half = win.half; from.round = win.round;
     ({ ink: from.ink = null, w: from.w, h: from.h } = f.was || { w: grid.dyeW, h: grid.dyeH });
+    // (a slider has made another piece of the tube, and the repeats of a round stand farther apart than they did, or nearer. By its place alone what was laid beside a round's end lay there once more with every new piece: a ball was a row of balls. So all of it is told
+    //  by the image that a place has on the piece, as the piece's own ink is taken over. Not where the piece's walls change the inks)
+    from.byPiece = f.keepsInk && !from.fresh && !f.sameDomain && !f.domain.colorSym && goesRound(from) && goesRound({ round: f.round, half: [f.halfX] });
     st.domainKey = f.domain.key; win.round = f.round;
     if (f.keepGrid) {
       win.Cinv = hypMul(from.shiftM, f.Cinv);
