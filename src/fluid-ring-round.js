@@ -8,7 +8,8 @@ import { apply, inv, mul, tx } from './hyp.js';
 import { I3, maxAbsDiff3 } from './gl-math.js';
 import { crossInk, inkCode, inkHome, wallCode } from './color-sym.js';
 import { foldPoint } from './fluid-domain-fold.js';
-import { alongRing, besideWaist, isRingGeom, shorterRound } from './ring-chart.js';
+import { alongRing, besideWaist, isRingGeom, ringRound, shorterRound } from './ring-chart.js';
+import { isStripGeom } from './strip-chart.js';
 
 /**
  * What a program is told of a repeat of the piece round the ring (bindRingStep; after RADIAL_GLSL): the turn that it makes, or 0 where the view is no ring; the turn at which the piece's own middle stands; and what one repeat does to its inks, on and
@@ -44,11 +45,12 @@ function inksOver(domain, M, len) {
  * back: what that step does to the inks, on and back }.
  */
 export function pieceRound(domain, M, G) {
-  if (!domain || !M || !isRingGeom(G)) return NONE;
-  for (let k = 1; k <= G.repeats && k * G.len <= FARTHEST; k++) {
-    const len = k * G.len, there = inksOver(domain, M, len);
-    if (there >= 0) return { turn: G.rn * len, from: G.rn * alongRing(apply(inv(M), [0, 0, 1])), len, there, back: there ? inksOver(domain, M, -len) : 0 };
-  }
+  const { len, there } = domain && M && isRingGeom(G) ? comesAgain(domain, M, G) : NONE;
+  return len ? { turn: G.rn * len, from: G.rn * alongRing(apply(inv(M), [0, 0, 1])), len, there, back: there ? inksOver(domain, M, -len) : 0 } : NONE;
+}
+/** The least slide of the picture along the waist, a whole number of the surface's own repeats of the length `len`, that is a symmetry of the piece; and what it does to the inks. */
+function comesAgain(domain, M, { len, repeats }) {
+  for (let k = 1; k <= repeats && k * len <= FARTHEST; k++) { const there = inksOver(domain, M, k * len); if (there >= 0) return { len: k * len, there }; }
   return NONE;
 }
 
@@ -58,12 +60,18 @@ export function bindRingStep(gl, u, round) {
   if (u.uRingStep != null) gl.uniform4f(u.uRingStep, turn, from, there, back);
 }
 
+/** The repeat of the surface along its waist as the piece has it. (Under an assignment the surface's own piece says it, of which that one was made: fluid-domain-hyp.js.) */
+const waistOf = (domain) => { const own = domain.tc ? domain.tc.base : domain; return own.waist ?? own.len; };
+/** Is a slider at the Length, on the geodesic strip? The piece is of a moment ago then, for up to ten pictures (slider-pace.js), and has another repeat than the surface by now. */
+export const isBehind = (domain, G) => !!domain && isStripGeom(G) && !(Math.abs(waistOf(domain) - ringRound().len) < 1e-6);
+
 /**
- * After how much of the waist the fine window's picture comes again (fluid-child-plan.js, ringWindow), in the plane's unit, or 0: the piece in the same inks and at the same time. So of three colors it is three repeats. (What a repeat does is
- * done as often as it takes for nothing to be done: a turn, a flip or a step from sheet to sheet, fifty times at the most.)
+ * After how much of the waist the fine window's picture comes again (fluid-child-plan.js, ringWindow and stripWindow), in the plane's unit, or 0: the piece in the same inks and at the same time. So of three colors it is three repeats. (What a repeat does is
+ * done as often as it takes for nothing to be done: a turn, a flip or a step from sheet to sheet, fifty times at the most.) The geodesic strip has the same waist, and shows it straight (strip-chart.js); while a slider pulls it is the piece's own that counts there.
  */
 export function windowRound(domain, M, G) {
-  const { len, there } = pieceRound(domain, M, G), sym = domain && domain.colorSym;
+  if (!domain || !M || !(isRingGeom(G) || isStripGeom(G))) return 0;
+  const { len, there } = comesAgain(domain, M, isRingGeom(G) ? G : { ...ringRound(), len: waistOf(domain) }), sym = domain.colorSym;
   if (!there) return len;
   const home = inkHome(sym).join();
   for (let j = 1, on = inkHome(sym); j <= 50; j++) { on = crossInk(sym, on, there); if (on.join() === home) return j * len; }

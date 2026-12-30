@@ -16,7 +16,7 @@ import { JET_INKS } from './ink-palette.js';
 import { MAX_BETWEEN, isBetween } from './jet-between.js';
 import { cellAt, gridCarries, jetRadius, jetNozzles } from './jet-nozzles.js';
 import { MAX_JETS, MAX_WELLS, TC_MAX_WELLS, TUNE } from './jet-look.js';
-import { tellNozzles, tcNozzles, timedJets } from './jet-copies.js';
+import { placeAhead, tellNozzles, tcNozzles, timedJets } from './jet-copies.js';
 export { MAX_JETS, MAX_WELLS, TC_MAX_WELLS, TUNE, JET_LOOKS, JET_ENGINE, setJetLook, jetLook } from './jet-look.js';
 export { jetAnchors } from './jet-anchors.js';
 export { cellAt, ROSETTE_NOZZLE, ROSETTE_RING, jetRadius, jetBase, bodyArea, jetFrames, jetNozzles, featureNozzles } from './jet-nozzles.js';
@@ -122,6 +122,14 @@ function pushesAt(z, t, l) {
 /** What a jet or a well has of the copy that its nozzle `nz` was laid in (tcNozzles). `beatBy`: the number that a jet has its beat by (jet-packets.js): which nozzle it is of, or the number that is a place's own, whatever others there are (jet-between.js). */
 const copyOf = (nz) => ({ tcv: nz.tcv, src: nz.src, beatBy: nz.index ?? nz.src, tcc: nz.tcc, tct: nz.tct || 0, tcr: nz.tcr || 0 });
 
+/**
+ * Where on the piece the jet J is laid (foldPoint). One that stands on a wall over which the colors or the times change is laid in the copy that it blows into, as it is told (placeAhead, jet-copies.js). By its place alone it was a matter of rounding, and each
+ * side of the wall had its half of the ball, and of its stream, in an ink of its own: one ball in each funnel of ff in three colors (seen Tue 29 Dec 2026).
+ */
+function foldJet(domain, J) {
+  const f = foldPoint(domain, [J[2], J[5], J[8]]), [x, y, z] = f.q;
+  return domain.times && domain.walls.some(({ w, colorSwap }) => colorSwap && Math.abs(z * w[2] - x * w[0] - y * w[1] - z) < 1e-6 * z) ? foldPoint(domain, placeAhead(J)) : f;
+}
 /** The nozzles laid on the fluid's piece, but for those that stand where its grid cannot carry a stream. */
 function layJets(domain, nozzles, maxJets) {
   const K = domain.kind, tc = domain.tc, jets = [];
@@ -131,7 +139,7 @@ function layJets(domain, nozzles, maxJets) {
     const base = { index: copiesOn(domain) === 1 ? nz.index ?? jets.length : jets.length, kind: nz.kind, fi: nz.fi, order: nz.order, part: nz.part || 0, sway: nz.sway, gain: nz.gain, turn: nz.turn || 0, radius: r, base: nz.base || r, sub: nz.sub || 0, up: nz.up || 0, ...(tc ? copyOf(nz) : null) };
     if (nz.ink !== undefined) Object.assign(base, { ink: nz.ink, id: nz.id });
     if (K === 'H') {
-      const f = foldPoint(domain, [J[2], J[5], J[8]]), q = f.q, z = toDisc(q);
+      const f = foldJet(domain, J), q = f.q, z = toDisc(q);
       // (among copies one out where the grid is coarse stays too: its jet is blurred there, and it is there)
       if (!(z[0] * z[0] + z[1] * z[1] < 0.985) || (isAlone(domain) && !gridCarries(domain, z))) continue;
       const { ahead, left } = pushesAt(z, apply(f.M, [J[0], J[3], J[6]]), apply(f.M, [J[1], J[4], J[7]]));

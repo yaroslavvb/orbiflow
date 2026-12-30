@@ -4,8 +4,8 @@
 // times as large at a wide picture's sides as in its middle, and larger there than those of the grid under it (Sun 27 Dec 2026).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decode, makeModel, parseSignature } from '../src/model.js';
-import { buildFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
+import { decode, makeModel, parseSignature, setLen } from '../src/model.js';
+import { buildFluidDomain, picToDomMatrix, tcSetRetryMs, tcSigOf } from '../src/fluid-domain.js';
 import { createFluidGL } from '../src/fluid-gl.js';
 import { jetVelocityGrid } from '../src/jet-velocity-grid.js';
 import { buildJets } from '../src/jets.js';
@@ -14,6 +14,8 @@ import { areaOfState } from '../src/tree.js';
 import { standOnBand, waistLength } from '../src/band-line.js';
 import { isRingChart, ringRest, setRingRound } from '../src/ring-chart.js';
 import { cornerFrom } from '../src/chart-common.js';
+import { waysBetween } from '../src/tc-inks.js';
+import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { chartGeom, scaleMax, unproject } from '../src/chart.js';
 import { liesLevel } from '../src/chart-kinds.js';
 import { computeHypChildPlan, discDetailRadius, winResAtOne, WIN_PX } from '../src/fluid-child-plan.js';
@@ -21,7 +23,7 @@ import { computeViewportPptGrid, inkPitchH } from '../src/fluid-ppt.js';
 import { WIN_BAND, WIN_DISC, WIN_UHP, fromWin, maxWinTravel, poincareToHyp, shrinkAt, toWin } from '../src/fluid-hyp-window.js';
 import { HYP_ZOOM_SHADERS } from '../src/fluid-hyp-zoom-shaders.js';
 import { FLUID_SHADERS } from '../src/fluid-shaders-display.js';
-import { apply, mdot, mul, rot, tx, ty } from '../src/hyp.js';
+import { apply, inv, mdot, mul, rot, tx, ty } from '../src/hyp.js';
 import { precoded } from '../tools/jets-list.mjs';
 import { pick } from '../tools/lib/devices.mjs';
 import { createMockGl } from './_gl-mock.js';
@@ -96,7 +98,7 @@ test('the window over the middle of a round view has no more px to it than it wa
 
 /** The page's engine on a card that draws nothing, on his laptop, in a window W by H; or on another of his screens. */
 function desk(W, H, dpr = 2, { touch = false, gpuClass = 'desktop_high' } = {}) {
-  const { gl } = createMockGl({ shaders: null, without: ['ONE_MINUS_SRC_ALPHA', 'deleteVertexArray', 'uniform2i'], own: (g) => ({ uniformBlockBinding() {}, bufferSubData() {}, texImage2D() {}, checkFramebufferStatus: () => g.FRAMEBUFFER_COMPLETE }) });
+  const { gl } = createMockGl({ shaders: null, without: ['ONE_MINUS_SRC_ALPHA', 'deleteVertexArray', 'uniform2i'], own: (g) => ({ uniformBlockBinding() {}, bufferSubData() {}, texImage2D() {}, generateMipmap() {}, checkFramebufferStatus: () => g.FRAMEBUFFER_COMPLETE }) });
   const was = { document: globalThis.document, window: globalThis.window, screen: globalThis.screen };
   const parentElement = { insertBefore() {} }, canvas = { width: 0, height: 0, style: {}, className: '', parentElement, setAttribute() {}, getAttribute: () => null, addEventListener() {}, getContext: (k) => (k === 'webgl2' ? gl : null) };
   globalThis.document = { createElement: () => canvas };
@@ -105,16 +107,17 @@ function desk(W, H, dpr = 2, { touch = false, gpuClass = 'desktop_high' } = {}) 
   const f = createFluidGL({ parentElement, setAttribute() {} }, { gpuClass });
   f.setVisible(true);
   return {
-    f, W, H, dpr,
-    /** The surface as the page opens it in that chart; or as an address has it (k=…). */
-    open(sig, chart) {
-      const m = sig.startsWith('k=') ? decode(sig) : makeModel(parseSignature(sig)); if (m.kind === 'H') startRadialParams(areaOfState(m.st), true); if (liesLevel(chart)) standOnBand(m); if (isRingChart(chart)) setRingRound(waistLength(m));
+    f, W, H, dpr, gl,
+    /** The surface as the page opens it in that chart; or as an address has it (k=…); in colors or times, `law`, as an address has them (tc=…). */
+    open(sig, chart, law = null) {
+      const m = sig.startsWith('k=') ? decode(sig) : makeModel(parseSignature(sig)); if (m.kind === 'H') startRadialParams(areaOfState(m.st), true); if (liesLevel(chart)) standOnBand(m); if (chart === 'geodesic' || isRingChart(chart)) setRingRound(waistLength(m));     // (as the page tells it: page-charts.js, syncRing)
+      tcClear(); if (law) { tcSetRetryMs(0); tcSet({ ...tcParse(law), sig: tcSigOf(m) }); }
       // (with what the page's jets ask of the flow's grid: a piece with a narrow wedge has a window of its own reach)
       const d = buildFluidDomain(m), picToDom = picToDomMatrix(m, d);
       f.setDomain(d, { preserve: false, burst: false, chart, jetGrid: jetVelocityGrid(d, buildJets(m, d)) });
-      return (zoom = 1, more = {}) => { f.step(1 / 60, { tier: 0, ...more }); f.render({ W, H, dpr, chart, zoom, uhpAngle: 0, picToDom, tier: 0, ...more }); return f.getFidelityMetrics(); };
+      return Object.assign((zoom = 1, more = {}) => { f.step(1 / 60, { tier: 0, ...more }); f.render({ W, H, dpr, chart, zoom, uhpAngle: 0, picToDom, tier: 0, ...more }); return f.getFidelityMetrics(); }, { picToDom });
     },
-    close() { resetRadialParams(); for (const [k, v] of Object.entries(was)) if (v === undefined) delete globalThis[k]; else globalThis[k] = v; },
+    close() { resetRadialParams(); tcClear(); for (const [k, v] of Object.entries(was)) if (v === undefined) delete globalThis[k]; else globalThis[k] = v; },
   };
 }
 const HYPERBOLIC = precoded().filter((sig) => makeModel(parseSignature(sig)).kind === 'H');
@@ -214,6 +217,115 @@ test('on the ring of a tube the Jets are as fine as on the band, or nearly, and 
     } finally { on.close(); }
   }
   assert.deepEqual(said, []); assert.ok(shut > 12 && open > 40, `${open} views with a window, ${shut} without`);
+});
+
+// (That window lies over one round of the picture since Tue 29 Dec 2026, fluid-child-plan.js, and is read again and again. On an iPad it opened at ff's own Length with that, for it was asked on the band what it is worth: 768 texels a side for the 1,024 of the piece's own
+//  ink, 4.8 px to a texel out in the funnels for 3.4)
+test('over a round of the picture the geodesic strip has a window where that is the finer ink, on each of his screens, and never one that is coarser there than the piece\'s own', () => {
+  let round = 0, none = 0;
+  for (const [id, gpuClass] of [['ipad-chrome', 'tablet_high'], ['laptop', 'desktop_high'], ['pixel-10', 'mobile_mid']]) {
+    const { viewport: { width, height }, dpr, touch } = pick(id)[0], on = desk(width, height, dpr, { touch, gpuClass });
+    try {
+      for (const sig of ['k=ff&c=2.4_0_1', 'k=ff&c=1.6_0_1', 'k=ff&c=3.2_0_1', 'fx', 'f*', '22f']) {
+        const frame = on.open(sig, 'geodesic');
+        for (const zoom of [0.65, 1, 1.5, 3]) {
+          let got = null; for (let i = 0; i < 130; i++) { got = frame(zoom); if (i === 5 && !on.f.stats().hypZoomActive) break; }
+          const win = on.f.stats().hypZoomWin; if (!(win?.round > 0)) { none++; continue; }
+          round++; assert.ok(got.worstPpt <= 1.03 * got.parentWorstPpt, `${sig} at ${zoom} on ${id}: ${got.worstPpt.toFixed(2)} px to a texel is shown, and the piece's own ink has ${got.parentWorstPpt.toFixed(2)}`);
+        }
+      }
+    } finally { on.close(); }
+  }
+  assert.ok(round > 40 && none > 8, `${round} views with such a window, ${none} without`);
+  // (nor where it is the finer at the worst and the coarser everywhere else: ff at a Length of 4 on an iPad has 5.7 px out in the funnels without it and 5.4 with it, and 1.1 and 1.4 in the middle. Nor for what no screen shows: at half zoom and a Length of .8 it is as coarse
+  //  out there with it as without, and has .32 px to a texel in the middle for .5)
+  const on = desk(1376, 894, 2, { touch: true, gpuClass: 'tablet_high' });
+  try { for (const [len, zoom] of [[4, 1], [0.8, 0.5]]) { const frame = on.open(`k=ff&c=${len}_0_1`, 'geodesic'); let got = null; for (let i = 0; i < 40; i++) got = frame(zoom); assert.ok(!got.childActive, `ff at a Length of ${len} and a zoom of ${zoom} on an iPad: a window, and ${got.centerPpt.toFixed(2)} px to a texel in the middle`); } } finally { on.close(); }
+});
+
+// (three colors have a round of 7.2 units, and a pane of 1376 x 760 shows 9.1. Asked beside the piece's own ink alone a window over that round was not worth opening there, and the one over all of the pane, which the strip had before, stood on: 1.19 px to a texel in the middle for 1.06)
+test('and where the window over all that the pane shows would stand, the one over a round stands in its place, with the finer ink of the two', () => {
+  const on = desk(1376, 760);
+  try {
+    for (const [sig, law] of [['ff', 'c3.1'], ['fx', 'c3.1'], ['f*', 'c3.0.1']]) for (const [zoom, px] of [[0.8, 0.9], [1, 1.1]]) {
+      const frame = on.open(sig, 'geodesic', law); let got = null; for (let i = 0; i < 130; i++) got = frame(zoom);
+      const { round, half } = on.f.stats().hypZoomWin ?? { half: [] }, what = `${sig} in ${law} at ${zoom}`;
+      // (the wide one goes 7 units to either side there, and 5.75)
+      assert.ok(Math.abs(round - 7.2) < 1e-9 && 2 * half[0] > round && half[0] < 5, `${what}: it lies over ${half[0]} to either side, for a round of ${round}`);
+      assert.ok(got.centerPpt < px, `${what}: ${got.centerPpt.toFixed(2)} px to a texel in the middle`);
+    }
+  } finally { on.close(); }
+});
+
+/** A tube on the strip through a pull of its Length, as the page goes through it: the lines are of now at every picture, and the piece is made anew at every ninth, of the shape of three pictures ago. What is told of each picture. */
+function pulled(on, sig, from, to, n, rest, { zoom = 1, law = null } = {}) {
+  const at = (len) => { const m = makeModel(sig); setLen(m, Number(Object.keys(m.st.cuts)[0]), len); standOnBand(m); return m; }, m = at(from), out = [], lens = []; setRingRound(from); tcClear(); if (law) { tcSetRetryMs(0); tcSet({ ...tcParse(law), sig: tcSigOf(m) }); }
+  let d = buildFluidDomain(m), had = from; on.f.setDomain(d, { preserve: false, burst: false, chart: 'geodesic', jetGrid: jetVelocityGrid(d, buildJets(m, d)) });
+  const show = (len) => { on.f.step(1 / 60, { tier: 0 }); on.f.render({ W: on.W, H: on.H, dpr: on.dpr, chart: 'geodesic', zoom, uhpAngle: 0, picToDom: picToDomMatrix(m, d), tier: 0 }); out.push({ len, piece: had, win: on.f.stats().hypZoomWin, blend: on.f.getFidelityMetrics().childBlend }); };
+  for (let i = 0; i < 120; i++) show(from);
+  for (let i = 1; i <= n + rest; i++) {
+    const len = from + ((to - from) * Math.min(i, n)) / n; if (i <= n) { setLen(m, Number(Object.keys(m.st.cuts)[0]), len); setRingRound(len); } lens.push(len);
+    if (i % 9 === 0 && had !== lens[i - 4]) {
+      had = lens[i - 4]; const then = at(had), next = buildFluidDomain(then), a = picToDomMatrix(m, d), b = picToDomMatrix(m, next), over = { M: mul(a.M, inv(b.M)), ways: waysBetween(d, a, next, b), from: a.M, to: b.M };
+      on.f.setDomain(next, { preserve: true, remapM: over.M, remapWays: over.ways, over, burst: false, chart: 'geodesic', jetGrid: jetVelocityGrid(next, buildJets(then, next)) }); d = next;
+    }
+    show(len);
+  }
+  return out.slice(120);
+}
+// (Read by its round while the piece is of a moment ago, each repeat but the middle one leapt with every new piece; begun anew at the first picture of a pull and at the last, the picture was the piece's soft ink for a second. Both were seen on Tue 29 Dec 2026. In two colors,
+//  pulled from 4 to 4.8, the pane stops showing a whole round: the window took the round of a piece of a moment ago there, and the ink at the pane's sides was two repeats' at once)
+test('while a slider pulls the Length of a long tube the strip\'s window lies over all that the pane shows, and four seconds later over a round again; and it keeps its ink all the while', () => {
+  for (const [W, H, pulls] of [[1717, 908, [['ff', 2.4, 3.1], ['ff', 3, 2.3]]], [1376, 760, [['f*', 2.4, 3], ['ff', 4, 4.8, 'c2.1']]]]) {
+    const on = desk(W, H), half = W / (2 * chartGeom('geodesic', W, H, 0, 1).S);
+    try {
+      for (const [sig, from, to, law = null] of pulls) {
+        const all = pulled(on, sig, from, to, 40, 300, { law }), what = `${sig}${law ? ` ${law}` : ''} from ${from} to ${to}`, repeats = law ? 2 : 1, isRound = ({ win }) => win.round > 0 && 2 * win.half[0] > win.round, last = all.findLastIndex((x, i) => i && x.piece !== all[i - 1].piece);
+        assert.ok(all.every(({ win, blend }) => win && blend > 0.9), `${what}: it is there in every picture, whole (${Math.min(...all.map((x) => x.blend ?? 0))})`);
+        const turn = all.findIndex((x, i) => i >= 40 && isRound(x));
+        assert.ok(all.slice(0, turn).every((x) => !isRound(x) && 0.912 * x.win.half[0] > half), `${what}: from the first picture of the pull it is over the pane, ${all[0].win.half}`);
+        assert.ok(turn - last >= 239 && turn - last <= 242 && all.slice(turn).every((x) => isRound(x) && Math.abs(x.win.round - repeats * to) < 1e-9), `${what}: ${turn - last} pictures after the last new piece it is over a round, ${all.at(-1).win.round}`);
+      }
+    } finally { on.close(); }
+  }
+});
+
+// (f×, 22f and a short tube had no window over all of the pane, for the piece's own ink is the finer there; and zoomed out to .6 a pane shows more than six units to either side, over which none may lie. For some hours of Tue 29 Dec 2026 one lay there as long as a slider was
+//  pulled, and for four seconds after: each repeat but the middle one had its balls side by side, one for every new piece, and the picture was a fifth less sharp than before. Shut for the pull it left the piece's ink, which under a window is laid softer. In both the window's ink
+//  was told place by place as well, and a ball that stands far from the piece's middle was a row of balls: it is told by the piece now, at every new piece and at no other picture)
+test('and where none over all of the pane is worth opening, or may lie there, it stays over a round of the piece while a slider pulls, whole in every picture, and with every new piece its ink is told by that one', () => {
+  const on = desk(1376, 760), { uniform1i } = on.gl; let byPiece = 0, fills = 0; on.gl.uniform1i = (at, v) => { if (at?.name === 'uByPiece') { fills++; byPiece += v; } return uniform1i.call(on.gl, at, v); };
+  try {
+    for (const [zoom, pulls] of [[1, [['22f', 2.4, 1.9], ['fx', 2.4, 2.9], ['fx', 2.2, 2.7], ['ff', 1.2, 1.8], ['ff', 0.8, 2.6]]], [0.6, [['ff', 2.4, 3.1], ['ff', 1.2, 0.9], ['22f', 2.4, 1.9], ['fx', 2.2, 2.7]]]]) for (const [sig, from, to] of pulls) {
+      byPiece = 0; const all = pulled(on, sig, from, to, 40, 60, { zoom }), what = `${sig} from ${from} to ${to} at ${zoom}`, pieces = all.filter((x, i) => x.piece !== (i ? all[i - 1].piece : from)).length;
+      assert.ok(all.every(({ win, blend, piece }) => win && blend > 0.9 && Math.abs(win.round - piece) < 1e-9 && 2 * win.half[0] > win.round), `${what}: ${Math.min(...all.map((x) => x.blend ?? 0))}, over ${all.at(-1).win?.half} for a round of ${all.at(-1).win?.round}`);
+      assert.ok(pieces >= 4 && byPiece >= pieces && byPiece <= 2 * pieces, `${what}: ${pieces} new pieces, and ${byPiece} fillings by them`);
+    }
+    // (a hand that slides the picture has it filled anew as well, and the piece is the same)
+    const frame = on.open('fx', 'geodesic'), { picToDom } = frame; for (let i = 0; i < 40; i++) frame(); fills = byPiece = 0; for (let i = 0; i < 40; i++) frame(1, { picToDom: { ...picToDom, M: mul(picToDom.M, tx(0.02 * i)) } }); assert.ok(fills > 10 && byPiece === 0, `a hand on f×: ${fills} fillings, ${byPiece} by the piece`);
+  } finally { on.close(); }
+});
+
+// (at a Length of 1.7 the wide window is worth no more than the piece's own ink. It fades there as it always did, and then the one over a round opens: held till the repeats were alike again it was four seconds of rows of balls)
+test('a pull that ends on a short tube has the window over a round within a second and a half', () => {
+  const on = desk(1376, 760);
+  try {
+    for (const [sig, from, to] of [['ff', 2.4, 1.2], ['ff', 2.4, 1.7]]) {
+      const all = pulled(on, sig, from, to, 40, 140), last = all.findLastIndex((x, i) => i && x.piece !== all[i - 1].piece), whole = all.findIndex(({ win, blend }, i) => i > last && win && Math.abs(win.round - to) < 1e-9 && 2 * win.half[0] > win.round && blend > 0.9);
+      assert.ok(whole > last && whole - last < 90, `${sig} from ${from} to ${to}: ${whole - last} pictures after the last new piece`);
+    }
+  } finally { on.close(); }
+});
+
+test('a zoom in and out again leaves the strip\'s window its ink, however often its grid is another', () => {
+  const on = desk(1705, 1082);
+  try {
+    for (const sig of ['k=ff&c=2.4_0_1', 'k=ff&c=0.8_0_1', '22f']) {
+      const frame = on.open(sig, 'geodesic'), sizes = new Set(); let least = 1; for (let i = 0; i < 120; i++) frame();
+      for (let i = 0; i <= 160; i++) { const got = frame(6 ** (1 - Math.abs(i / 80 - 1)), { zooming: true }), w = on.f.stats().hypZoomWin; least = Math.min(least, got.childBlend); sizes.add(`${w?.dyeW} x ${w?.dyeH}`); }
+      assert.ok(sizes.size >= 3 && least > 0.95, `${sig}: on ${[...sizes].join(', ')}, and at the least ${least.toFixed(2)} of it is there`);
+    }
+  } finally { on.close(); }
 });
 
 // (a phone's half-plane has a larger window than its other views have, and which of the two stands was told by the window's longer side: one of 832 texels by 320 was taken for the half-plane's, thrown away and made anew in every frame, and never

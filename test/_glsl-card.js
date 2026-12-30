@@ -7,7 +7,8 @@
 //   sh.run({ aStrip: [-1, 1] })                        a corner, or a pixel (gl_FragCoord): { gl_Position, every `out` by its name, the depth where the text tells it }, or null where it is thrown away
 //   sh.call('proj', [x, y, z], 0)                      a function of it alone, with the uniforms as they stand: what it returns; where it has `out` places, [that, ...those]
 //
-// (What a card may do otherwise: its sine and its logarithm are off by a few of the last digits, and these are not. Its arsinh is one here too that takes the logarithm of x + sqrt(x x + 1): of a large number below nothing no digit is left.)
+// (What a card may do otherwise: its sine and its logarithm are off by a few of the last digits, and these are not. Its asinh is the logarithm of x + sqrt(x x + 1), which has no digit left where x is a large number below nothing, and so is this one:
+// two readers of a number on the band had noise there, Tue 29 Dec 2026.)
 
 const f = Math.fround, DISCARD = { discard: true };
 const SIZE = { float: 1, int: 1, uint: 1, bool: 1, vec2: 2, vec3: 3, vec4: 4, ivec2: 2, ivec3: 3, ivec4: 4, bvec2: 2, bvec3: 3, bvec4: 4, mat2: 2, mat3: 3, mat4: 4 };

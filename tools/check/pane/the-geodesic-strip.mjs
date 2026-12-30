@@ -170,3 +170,22 @@ for (const sigs of [['ff', 'fx'], ['f*', '22f']]) section(`${NOTE}, on ${sigs.jo
     rows.length ? `${rows.length}: ${rows.slice(0, 7).join('; ')}` : `(${told.join('; ')})`);
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 25);
+
+// (the Jets' and the Fluid's fine window is one round of the picture, read again and again as far as the pane goes: src/fluid-child-plan.js, stripWindow. For an hour on Tue 29 Dec 2026 it was read by the card's own asinh, and from seven units out to the left the strip was noise)
+section('The geodesic strip zoomed out as far as it goes, in the Jets: each repeat is the picture that the next one is, out to both ends of the pane, lying on the laptop and upright on the phone; and the finer window is what is read', async () => {
+  const err0 = errors.length, rows = [], told = [];
+  for (const [device, sig, more, by] of [['laptop', 'ff', '', 1], ['laptop', 'fx', '', 2], ['laptop', 'ff', '&tc=c3.1', 3], ['pixel-10', 'ff', '', 1]]) {
+    const { ctx, page } = await stepped(`k=${sig}&chart=geodesic&print=jets&z=0.5&marks=0&dec=0${more}`, device), name = `${sig}${more} on the ${device}`;
+    const r = await page.evaluate(async (by) => {
+      const S = window.__step, K = window.__ink, fn = window.orbiflow; await S.frames(240); await S.breathe();
+      const G = fn.paintView().geom, len = by * fn.band().len * G.S, A = K.grab(2), d = K.beyond(A, A, G.upright ? { dy: 2 * len } : { dx: 2 * len }); let light = 0; for (const v of A.o) light = Math.max(light, v);
+      return { chart: fn.state().chart, ...d, repeats: Math.max(G.W, G.H) / len, light, round: fn.fluid().hypZoomWin?.round || 0 };
+    }, by);
+    await ctx.close();
+    told.push(`${name} ${r.repeats.toFixed(1)} rounds, ${pct(r.max)}`);
+    // (a speck afloat is a pixel or two, and may be 5% of white in its cell; the noise was half of white in six hundred cells)
+    if (!(r.chart === 'geodesic' && r.over <= 3 && r.light > 0.5 && r.round > 0)) rows.push(`${name}: a repeat is ${pct(r.max)} off the next one in the cell at (${r.x / 2}, ${r.y / 2}), ${r.over} cells by more than 5%; the window's round is ${r.round}`);
+  }
+  ok(rows.length === 0, 'ff, f× and ff in three colors at half the size: no more than three cells of 4 px are off their place in the next repeat by more than 5% of white', rows.length ? rows.join('; ') : `(${told.join('; ')})`);
+  ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
+}, 20);
