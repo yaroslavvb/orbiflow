@@ -1,5 +1,6 @@
-// The full app beside this one, for the links between the two. At the same zoom it shows some charts larger or smaller
-// than we do. And where a map repeats it tells the slide of that with the turn of the ball, in the numbers of v.
+// The full app beside this one, for the links between the two and for the size at which a view opens. At the same zoom
+// it shows some charts larger or smaller than we do. And where a map repeats it tells the slide of that with the turn
+// of the ball, in the numbers of v.
 import { fold } from './fold.js';
 import { TAU, clamp, times } from './math.js';
 import { copyOf } from './time-color.js';
@@ -18,18 +19,19 @@ export const cardIn = (width, height) =>
   width < 900 ? 360 : clamp(Math.min(0.27 * width, 0.5 * width - 0.32 * height), 300, 360);
 
 // How large it shows a chart, beside ours at the same zoom, in a window of so many pixels.
-function largerIn([width, height], { scene, chart }) {
+export function largerIn([width, height], { scene, chart }) {
   const least = Math.min(width, height);
   const cells = cellsAround(scene);
   // It lays a rosette by 3.2 of its units to the nearer side, but one with many cells, and the plane around a mere dot,
-  // by 2.88 to a corner. 1.65 of them are one of ours.
-  const across = cells > 1 && cells < 13 ? 6.4 : (5.76 * least) / Math.hypot(width, height);
+  // by 2.88 to a corner of its picture. That is a square in an upright window. 1.65 of them are one of ours.
+  const corner = Math.hypot(width, height > 1.25 * width ? width : height);
+  const across = cells > 1 && cells < 13 ? 6.4 : (5.76 * least) / corner;
   const sizes = {
     plane: scene.figure ? 1.65 / 0.47 / across : 1 / wideIn(scene),
     stereo: 0.65,
     peirce: 0.39 / 0.47,
     mercator: Math.min((4.7 * width) / TAU, height) / least, // all of its length in a high window
-    band: chart.start,
+    band: 0.5 / 0.47, // it fills the window
   };
   return sizes[chart.id] ?? 1;
 }

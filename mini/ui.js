@@ -75,14 +75,12 @@ export function ui(viewer, fit, recount) {
     label: 'Picture only (Esc to return)',
     onclick: () => pictureOnly(true),
   });
-  const isJets = () => state.print.id === 'jets';
-  const layersLabel = () => 'Layers' + (isJets() ? ' · Hold for the nozzle of the Jets' : '');
   const layers = menu(
     'layers',
     icon('layers'),
     'Layers',
     () => [printMenu(viewer, choose)],
-    { label: layersLabel },
+    { label: () => 'Layers' + (state.print.id === 'jets' ? ' · Hold for the nozzle of the Jets' : '') },
     () => [printMenu(viewer, choose), nozzleRow(viewer)],
   );
   const charts = () => [chartMenu(viewer, choose)];

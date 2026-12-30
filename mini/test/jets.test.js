@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { catalog } from '../catalog.js';
 import { AGE, PERIOD, young } from '../clock.js';
 import { homeOf } from '../fold.js';
-import { apply, azimuth, compose, dot, mod, placeOf, range, total } from '../math.js';
+import { TAU, apply, azimuth, compose, dot, mod, placeOf, range, total } from '../math.js';
 import { imagesOf, nozzles } from '../prints/jets/nozzles.js';
 import { withPage } from '../prints/jets/page.js';
-import { clocksOf, stretchesOf } from '../prints/jets/time.js';
+import { clocksOf } from '../prints/jets/time.js';
 import { walkGLSL } from '../prints/jets/walk.js';
 import { surface } from '../surface.js';
 import { assign } from '../time-color.js';
@@ -55,7 +55,7 @@ test('a jet of a corner makes one plume with its image, or stands alone where mi
   }
 });
 
-test('a jet that makes one stream with its image knows the way to the mirror between them, and no other does', () => {
+test('a jet that makes one stream with its image sees the mirror between them, and no other jet has one', () => {
   const told = { corner: 0, mirror: 0 };
   for (const sig of [...catalog, '*(12)(12)(12)']) {
     const s = withPage(surface(sig));
@@ -66,7 +66,7 @@ test('a jet that makes one stream with its image knows the way to the mirror bet
     const inked = { ...plain, shifts: plain.shifts.map((w, i) => (i % 2 ? w : w.with(0, 0.5))) };
     for (const tc of [plain, timed, inked]) {
       const whole = walls.filter((_, i) => !tc.shifts[i][0] && !tc.shifts[i][1]);
-      for (const { feature, frame, radius, push, toMirror } of nozzles(s, tc)) {
+      for (const { feature, frame, radius, push, mirror } of nozzles(s, tc)) {
         const home = homeOf(s, frame);
         // How far the nearest mirror is. The one beside the cusp of *23i has the jet blow against it, and
         // needs no more than that.
@@ -74,13 +74,13 @@ test('a jet that makes one stream with its image knows the way to the mirror bet
         const gap = (inward) => G.dist(placeOf(home), placeOf(compose(inward, home)));
         const near = Math.min(...mirrors.map(gap)) / 2;
         const paired = push && near < 1.7 * radius && feature.order !== Infinity;
-        const [x, y] = toMirror.map((a) => a * radius);
-        const long = { H: Math.asinh, E: (a) => a, S: Math.asin }[G.kind](Math.hypot(x, y));
-        close(long, paired ? near : 0, `${sig} has a ${feature.kind} that is told of a mirror`, 1e-6);
+        const [ahead, aside, off] = mirror;
+        assert.equal(!!(ahead || aside), !!paired, `${sig} has a ${feature.kind} that is told of a mirror`);
         if (!paired) continue;
-        assert.ok(x < 0, `${sig} has a ${feature.kind} that looks at its mirror`);
+        close({ H: Math.asinh, E: (a) => a, S: Math.asin }[G.kind](off), near, sig, 1e-6);
+        assert.ok(ahead > 0, `${sig} has a ${feature.kind} that looks at its mirror`);
         told[feature.kind]++;
-        const there = placeOf(homeOf(s, compose(frame, G.slide(long, azimuth([x, y])))));
+        const there = placeOf(homeOf(s, compose(frame, G.slide(near, azimuth([-ahead, -aside])))));
         assert.ok(
           Math.min(...walls.map((w) => Math.abs(dot(w.normal, there)))) < 1e-6,
           sig + ' leads astray',
@@ -157,9 +157,16 @@ test('the features take the inks in the order of the symbol, wherever the polygo
 // The fluid reads across a wall at the home of each texel. A home outside the page
 // answers with the ink of its border, and iff, iif, of, oof and 2f* blew up.
 test('the page of a surface holds its whole cell, funnels and lunes included', () => {
-  for (const sig of [...catalog, 'fx', 'f*', '*66']) {
+  const typed = ['fx', 'f*', '*66', 'ooooooooo', 'ooooooi', '(75)(30)(99)f', 'f*(50)(99)(99)'];
+  for (const sig of [...catalog, ...typed]) {
     const scene = withPage(surface(sig));
-    const { G, low, span } = scene;
+    const { G, walls, vertices, low, span, limit, project } = scene;
+    // Up a cusp it ends before infinity, but never before a corner. A ball was cut there on ooooooo. Nor does
+    // it go on beyond that, where the flow of a wide cell can run away. When it went on to a far corner in a
+    // cell with a funnel, the flow of the last two of these did.
+    const corners = vertices.filter((v) => !v.ideal).map((v) => Math.hypot(...project(v)) ** 2);
+    const open = vertices.length < walls.length;
+    if (G.kind === 'H') close(limit, open ? 3.8 : Math.max(3.8, ...corners), sig);
     const homes = range(900).map((i) => {
       const u = (i + 0.5) / 900;
       const far = { S: Math.acos(1 - 2 * u), E: 4 * Math.sqrt(u), H: 2 * Math.atanh(0.99 * Math.sqrt(u)) };
@@ -173,6 +180,48 @@ test('the page of a surface holds its whole cell, funnels and lunes included', (
     if (['1', '.'].includes(sig)) assert.ok(outside.length < 150);
     else assert.equal(outside.length, 0, sig);
   }
+});
+
+test('a place of the ink finds its home by the far corner of a wide cell too', () => {
+  let layout;
+  const codes = {};
+  const { draw, scene, tc, uniforms } = jets('#k=ooooooo&tc=', {
+    made: (name, text) => (codes[name.slice(0, 6)] = text),
+    seen: (target, _, name) => name.startsWith('finish') && ({ layout } = target),
+  });
+  draw();
+  const given = { ...uniforms, ...layout };
+  // The shader of the lookup gives the texel of a place, which it would write into it.
+  const text = codes[''].replace('void main() {', 'vec4 seam(vec2 uv) { vec4 result;');
+  const { seam } = functionsOf(
+    text.replaceAll('return;', 'return result;').replace(/}\s*$/, 'return result; }'),
+    given,
+  );
+  const { width, height } = layout.lookup;
+  const look = { textureSize: () => [width, height], textureLod: (_, p) => seam(p) };
+  const { home } = functionsOf(codes.finish, { ...given, ...look });
+  const page = withPage(scene);
+  const { G, low, span, project, world } = page;
+  let [all, astray] = [0, 0];
+  for (const { frame, radius } of nozzles(page, tc).filter(({ push }) => push))
+    for (const i of range(144)) {
+      const around = G.slide(0.2 * radius * (1 + (i % 9)), (i * TAU) / 16);
+      const place = placeOf(homeOf(page, compose(homeOf(page, frame), around)));
+      const p = { v: project(place).map((x, k) => (x - low[k]) / span[k]) };
+      assert.ok(home(p, {}), 'a place in the cell has a home');
+      const [x, y] = p.v.map((u, k) => low[k] + u * span[k]);
+      const f = 1 / (1 + (G.curvature * (x * x + y * y)) / 4);
+      const there = placeOf(homeOf(page, G.lift(apply(world, [x * f, y * f, 2 * f - 1]))));
+      all++;
+      astray += G.dist(place, there) > radius / 4;
+    }
+  // With a lookup as fine as the flow 13 of them got a home up to 13 radii off, and a ball lacked a piece.
+  assert.ok(all > 2000 && astray <= 3, `${astray} of ${all} places are led astray`);
+  // On other surfaces the ink has the lookup of the flow, for a finer one would take a card up to 59 MB.
+  const wide = {};
+  const seen = ({ layout }, _, name) => (wide[name] = layout?.lookup.width);
+  jets('#k=*642&tc=', { seen }).draw();
+  assert.equal(wide['finish(past[0]>0. ? laid(p,0.) : read(kept,p))'], wide['press(p)']);
 });
 
 test('three inks take more pages of the ink and none of the flow', () => {
@@ -329,6 +378,11 @@ function clockwork(hash) {
     }
     if (/laid|meet|read\(kept/.test(name))
       assert.equal((target.width / target.layout.side[0]) % 2, 0, `a page of ${hash} has odd texels`);
+    // How strong both inks are round about. With half as many texels to a page the border of two balls
+    // jumped for single pictures ten times as often.
+    const [columns, rows] = target.layout?.side ?? [];
+    if (name === 'spread(p)')
+      assert.equal(Math.max(target.width / columns, target.height / rows), 128, `the small sheet of ${hash}`);
     if (!/laid|meet/.test(name)) return;
     // Each walk leads to the moment of its sheet, through the middle of each stretch of time.
     const { kept, later, past, future, winds, newest, clocks = [0, 0] } = inputs;
@@ -396,33 +450,45 @@ test('a walk finds the wind of each stretch in its own layer, back from that of 
 });
 
 test('the steps of a walk end at the same parts of a stretch, however much of it has gone by', () => {
-  // A walk through one wind, slow, fast or fast beside a nozzle. Only how long its steps are counts.
-  let [size, steps] = [];
+  // A walk through one wind, slow, fast or fast beside a nozzle. Only how long its steps are counts, and which share
+  // of the ink of a whole one each of them gives.
+  let [size, steps, shares] = [];
   const past = [0, 0, 0, 0, 0, 0];
   const nothing = () => [0, 0, 0, 0];
-  const { laid } = functionsOf(walkGLSL, {
-    ...{ past, seconds: 0, listAt: () => [1, 0, 0, 0], lay: (...step) => (steps.push(step[5]), nothing()) },
-    ...{ swift: () => size === 1 / 240, drift: () => [size < 1 / 59 ? 2 : 0, 0], textureSize: () => [1, 1] },
-    ...{ over: nothing, pressed: nothing, pageAt: nothing, flowUV: nothing, textureLod: nothing },
-    ...{ home: () => true, ball: () => 0, shiftAt: () => 0, lookup: 0, winds: 0, newest: 0 },
-  });
+  function lay(...step) {
+    steps.push(step[5]);
+    shares.push(step[6]);
+    return nothing();
+  }
   for (const m of [1, 7, 8, 11]) {
-    const stretches = stretchesOf(m);
+    const { period: stretches } = clocksOf({ m, time: [0], rev: [0] });
+    const stretch = PERIOD / stretches;
+    const { laid } = functionsOf(walkGLSL, {
+      ...{ past, stretch, seconds: 0, listAt: () => [1, 0, 0, 0], lay, textureSize: () => [1, 1] },
+      // In a stretch a fast wind goes one and a half texels of the lookup, and less than one in half of it.
+      ...{ swift: () => size === 1 / 240 },
+      ...{ drift: (v, p, time) => [size < 1 / 59 ? (1.5 * time) / stretch : 0, 0] },
+      ...{ over: nothing, pressed: nothing, pageAt: nothing, flowUV: nothing, textureLod: nothing },
+      ...{ home: () => true, ball: () => 0, shiftAt: () => 0, lookup: 0, winds: 0, newest: 0 },
+    });
     // A picture at 60 or 120 a second need not come at a quarter of a stretch.
     for (const step of range(120 * PERIOD)) {
       const now = ((step + 1) * stretches) / (120 * PERIOD);
-      past[0] = ((now - Math.ceil(now) + 1) * PERIOD) / stretches;
-      for (const [longest, most] of [
-        [past[0], 1],
+      past[0] = (now - Math.ceil(now) + 1) * stretch;
+      for (const [whole, most] of [
+        [stretch, 1],
         [1 / 60, 2],
         [1 / 240, 8],
       ]) {
-        [size, steps] = [longest, []];
+        [size, steps, shares] = [whole, [], []];
         laid([0, 0], 0);
         assert.ok(steps.length <= most && steps.every((part) => part > 0 && part < 1.2 * size), `${steps}`);
         let left = past[0];
         for (const part of steps) close((left -= part) / size, Math.round(left / size));
         close(left, 0);
+        // Together they give the ink of the time that has gone by. A stretch that had only begun gave all of its ink,
+        // and so the mouths of the jets shimmered in every other picture.
+        close(total(shares) * size, past[0]);
       }
     }
   }
@@ -453,8 +519,8 @@ test('where time turns round, two moments of the ink and of the flow add up to a
       hash,
     );
     const passes = Object.keys(count).filter((name) => count[name] > before[name]);
-    assert.deepEqual(passes.sort(), ['blown(p)+caught(p)', 'finish(meet(p))', 'spread(p)']);
-    assert.equal(count['finish(meet(p))'] - before['finish(meet(p))'], 3000);
+    assert.deepEqual(passes.sort(), ['blown(p)+caught(p)', 'meet(p)', 'spread(p)']);
+    for (const name of ['meet(p)', 'spread(p)']) assert.equal(count[name] - before[name], 3000, name);
     assert.ok(count['blown(p)+caught(p)'] - before['blown(p)+caught(p)'] < 900);
     assert.ok(longest() < 0.172, `${hash} walks for ${longest()} s`);
     // After a change of the nozzles all of the ink on film is laid anew, two sheets at a picture or
@@ -470,7 +536,7 @@ test('where time turns round, two moments of the ink and of the flow add up to a
     const anew = reel.slice(old.sheets - 1);
     anew.slice(1).forEach((time, i) => close(time - anew[i], pause, hash));
     close(anew.at(-1) - anew[0], 3 * PERIOD, hash);
-    assert.equal(count['finish(meet(p))'] - old['finish(meet(p))'], 2 * (takes + 60));
+    assert.equal(count['meet(p)'] - old['meet(p)'], 2 * (takes + 60));
     assert.equal(live(), fields);
   }
   // A paused launch is solved too, and the picture then follows the zoom.
@@ -504,7 +570,7 @@ test('with delays alone the fluid flows on, with a pass for each picture and eac
   for (const hash of ['#k=*642&tc=t2.0.0.1', '#k=**&tc=t7.0.0.1', '#k=**&tc=t11.0.0.2']) {
     const { draw, count, tc } = clockwork(hash);
     for (let i = 0; i < 1200; i++) assert.equal(draw().solved, 1);
-    const stretches = stretchesOf(tc.m) / 360; // in a step
+    const stretches = clocksOf(tc).period / 360; // in a step
     assert.equal(count['freed(p)'], Math.ceil(4 * 1200 * stretches));
     const kept = Math.floor(1200 / Math.floor(5 / stretches));
     assert.equal(count['finish(past[0]>0. ? laid(p,0.) : read(kept,p))'], 1200 + kept);

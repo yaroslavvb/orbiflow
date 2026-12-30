@@ -1,7 +1,5 @@
-// Ink that stays sharp. Ink that goes from sheet to sheet at every step gets softer each time, and
-// its thin threads are lost. So one sheet is kept for a sixth of a second, with the winds since then,
-// and the ink of now is found by a walk back to it. Where time turns round, the ink that is going to
-// be caught is found by a walk ahead.
+// Ink that stays sharp. From sheet to sheet at every step it would get softer each time and lose its thin
+// threads. So one sheet is kept for a sixth of a second, and the ink of now is found from there, see walk.js.
 import { clamp, mod, range } from '../../math.js';
 import { touch } from './atlas.js';
 import { reach } from './time.js';
@@ -19,33 +17,26 @@ export function inkSize(side, pixels, present) {
 export const inkGLSL = `
   uniform vec2 clocks; // for the two walks
   uniform float dawn; // how much of the ink to come shows yet
-  // How much of an ink a picture shows. Thin ink ends, or old threads would lie about like a cloth. That
-  // of large nozzles fades away.
-  float visible(vec4 ink) { return mix(smoothstep(.12,.4,ink.a),1.,ball()); }
-  float strength(vec4 ink) { return visible(ink)*ink.a; }
-  // Two inks never share a place. Ink fades with its age, so the stronger one is nearer in
-  // time to its own jet, and has the place. The one that is stronger round about has a start,
-  // or threads of the two would cross. What is not visible takes no place from the other.
-  // A small sheet has the squares of both, spread twice. It comes from the same program, for two
-  // of that size would take long to build.
-  uniform sampler2D strong;
   uniform float show; // one for a picture, and zero for the sheets that others are made from
+  uniform sampler2D strong; // a small one of those, with the squares of how strong both inks are
+  // A picture leaves out thin ink, or old threads would lie about like a cloth. That of balls fades away.
+  vec4 finish(vec4 ink) { return show == 0. ? ink : mix(smoothstep(.12,.4,ink.a),1.,ball())*ink; }
   vec4 spread(vec2 p) {
-    vec2 a = 1.5*(dx+dy), b = 1.5*(dx-dy);
+    vec2 a = 3.5*(dx+dy), b = 3.5*(dx-dy);
     return .25*(read(strong,p+a)+read(strong,p-a)+read(strong,p+b)+read(strong,p-b));
   }
-  vec4 finish(vec4 ink) { return show == 0. ? ink : visible(ink)*ink; }
+  // Two inks never share a place. Ink fades with its age, so the one of which more shows is nearer in time
+  // to its own jet, and has the place. Among balls the kind that is stronger round about has a start, or
+  // their border would have teeth. Thin streams fall between the texels that tell it, and would flash.
   vec4 meet(vec2 p) {
-    vec4 ink = laid(p,clocks.x), other = dawn*coming(p,clocks.y);
-    float a = strength(ink), b = strength(other);
-    if (show == 0.) return vec4(a*a,b*b,0.,1.);
+    vec4 ink = finish(laid(p,clocks.x)), other = finish(dawn*coming(p,clocks.y));
+    if (show == 0.) return vec4(ink.a*ink.a,other.a*other.a,0.,1.);
     vec2 about = sqrt(read(strong,p).xy);
-    float lead = a-b+4.*(about.x-about.y), soft = clamp(fwidth(lead),.03,.15);
+    float lead = ink.a-other.a+4.*ball()*(about.x-about.y), soft = clamp(fwidth(lead),.03,.15);
     return mix(other,ink,smoothstep(-soft,soft,lead));
   }`;
 
-// Ink that flows on. Each picture is drawn from the sheet that is kept, and one is kept in its place
-// before the walk gets too long. A sheet gets another size when it is next drawn on.
+// Ink that flows on. A sheet gets another size when it is next drawn on.
 export function flowing({ pass, inkSheet, winds }, size) {
   const laid = pass('finish(past[0]>0. ? laid(p,0.) : read(kept,p))');
   let [dye, kept] = range(2).map(() => inkSheet({ size, mipmaps: true }));
@@ -65,9 +56,8 @@ export function flowing({ pass, inkSheet, winds }, size) {
   };
 }
 
-// Ink on film. While a view is solved every sheet that is kept goes on a reel, which holds a
-// tick of the clock in 40 million texels, or 24 on a touch screen. From then on a picture is
-// two walks, back to one of them and ahead to the one that has the ink of the mirrored moment.
+// Ink on film. While a view is solved every sheet that is kept goes on a reel for a tick of the clock. From
+// then on a picture is two walks, back to one of them and ahead to the one of the mirrored moment.
 export function filmed({ clocks, span, shape: [columns, rows], ...context }) {
   const { pass, inkSheet, winds } = context;
   const { tick, ahead, sum, mirror } = clocks;
@@ -78,8 +68,8 @@ export function filmed({ clocks, span, shape: [columns, rows], ...context }) {
   // Eight bits do for a look, but they would never let the last of an ink fade.
   const sheet = () => inkSheet({ size, format: 'SRGB8_ALPHA8' });
   const reel = range(count).map((i) => ({ sheet: sheet(), time: (i + 1 - count) * pause }));
-  const [copy, meet, spread] = ['read(kept,p)', 'finish(meet(p))', 'spread(p)'].map(pass);
-  const [strong, spare] = range(2).map(() => inkSheet({ size: 64 * columns, format: 'RG16F' }));
+  const [copy, meet, spread] = ['read(kept,p)', 'meet(p)', 'spread(p)'].map(pass);
+  const [strong, spare] = range(2).map(() => inkSheet({ size: 128 * columns, format: 'RG16F' }));
   const ink = flowing(context, size);
   let dye;
   // The newest sheet from which a walk leads to a moment, on whatever tick: how long the way

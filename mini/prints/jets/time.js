@@ -15,9 +15,6 @@ export const reach = 5;
 // then what is left of older ink is too thin to show.
 export const periods = { flow: 3, ink: 5 };
 
-// The stretches of a period. A whole number of them fills each of the m ticks of an assignment.
-export const stretchesOf = (m) => m * Math.round((30 * PERIOD) / m);
-
 // The clocks that the copies of a cell can have under an assignment. The delays of those that run forwards are
 // whole ticks, and those of the others whole ticks from the first of them. Such a tick can span several of
 // the m ticks of the assignment.
@@ -28,7 +25,7 @@ export function clocksOf({ m, time, rev }) {
   const divisions = m / time.reduce((n, t, i) => gcd(n, t - rev[i] * late), m); // the ticks of a period
   const phases = turned ? 2 * divisions : divisions; // all the clocks
 
-  const period = stretchesOf(m);
+  const period = m * Math.round((30 * PERIOD) / m); // in stretches, a whole number to each of the m ticks
   const stretch = PERIOD / period; // in seconds
   const tick = period / divisions;
   const momentOf = (step) => (step * period) / stepsIn(1); // whole numbers stay whole
