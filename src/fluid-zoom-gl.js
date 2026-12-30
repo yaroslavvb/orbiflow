@@ -10,7 +10,7 @@ import {
 } from './fluid-zoom-core.js';
 import { createZoomRuntime, createZoomFilm, bindFilm, setUniform1fIf } from './fluid-zoom-runtime.js';
 import {
-  zoomPasses, bindZoomShiftExtras, bindStreamInk, prepareZoomStep, finishZoomReproject, runZoomPdeStep,
+  zoomPasses, bindZoomShiftExtras, bindStreamInk, tellLongs, prepareZoomStep, finishZoomReproject, runZoomPdeStep,
 } from './fluid-zoom-step.js';
 import { streamInkRate } from './stream-ink.js';
 import { ZOOM_PASSES, ZOOM_SPLAT_VEL_FS, ZOOM_SPLAT_DYE_FS, ZOOM_INK, ZOOM_TURN_SHOW_FS } from './fluid-flat-zoom-shaders.js';
@@ -243,7 +243,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
   const bindSplatFlow = (u) => gl.uniform2fv(u.uSplatVel, splatVelBuf);
   const bindSplatInk = (u) => {
     gl.uniform4fv(u.uSplatColH, splatColHBuf);
-    gl.uniform2fv(u.uSplatLong, splatLongBuf);
+    tellLongs(gl, u, splatLongBuf, MAX_SPLATS, 2);
     bindStreamInk(gl, u, rt.getFbos().vel.read, 1, sinceInk, inkRate);
   };
 

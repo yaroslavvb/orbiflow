@@ -4,6 +4,7 @@
 import { apply } from './hyp.js';
 import { wrap01 } from './fluid-domain-flat.js';
 import { inkKind } from './fluid-shaders-common.js';
+import { tellLongs } from './fluid-zoom-step.js';
 import { CUSP_Y_MIN, CUSP_Y_MAX, CUSP_S_MIN, CUSP_S_MAX, domainVelToCusp, wrapDist } from './fluid-cusp-frame.js';
 
 const MAX_CUSP_SPLATS = 4;
@@ -91,7 +92,7 @@ export function createCuspSplats(gl, cusps, { programs, passes }) {
       gl.uniform4fv(u.uPktRange, pktRangeBuf);
       gl.uniform3fv(u.uPktColor, pktColorBuf);
       gl.uniform2fv(u.uSplatXS, splatXSBuf);
-      gl.uniform2fv(u.uSplatLong, splatLongBuf);
+      tellLongs(gl, u, splatLongBuf, dHits, 2);
       passes.intoDye(sl);
       if (!fuseFlag) passes.syncDye(sl);
     }

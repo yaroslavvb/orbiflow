@@ -17,7 +17,7 @@ import {
 } from './fluid-zoom-core.js';
 import { createZoomRuntime, createZoomFilm, bindFilm } from './fluid-zoom-runtime.js';
 import {
-  zoomPasses, bindZoomShiftExtras, prepareZoomStep, finishZoomReproject, runZoomPdeStep,
+  zoomPasses, bindZoomShiftExtras, tellLongs, prepareZoomStep, finishZoomReproject, runZoomPdeStep,
 } from './fluid-zoom-step.js';
 import { createHomeTable, createCubeSlots } from './fluid-sphere-zoom-parts.js';
 import {
@@ -220,7 +220,7 @@ export function createFluidSphereZoomGL(
     gl.uniform4fv(u.uSplatPR, pack.ir);
     gl.uniform4fv(u.uPktColor, pack.color);
     gl.uniform3fv(u.uPktRange, pack.range);
-    gl.uniform3fv(u.uSplatLong, pack.long);
+    tellLongs(gl, u, pack.long, copyCount, 3);
     rt.blit(dye.write.fbo, DYE_RES);
     dye.swap();
   }

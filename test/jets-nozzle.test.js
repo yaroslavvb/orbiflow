@@ -19,6 +19,7 @@ import { buildJets, jetDarkMix, jetPackets, setJetLook, TUNE } from '../src/jets
 import { inkPlaces } from '../src/jet-packets.js';
 import { JETS_NOZZLE, nearMirror, NOZZLE_LEAST } from '../src/nozzle.js';
 import { inkKind, NARROW_INK_GLSL } from '../src/fluid-shaders-common.js';
+import { tellLongs } from '../src/fluid-zoom-step.js';
 import { encodeSplatGain } from '../src/fluid-zoom-core.js';
 import { buildSubstepSplatQueue, fluidSubstepsForQueue } from '../src/fluid-substeps.js';
 import { INK_TILE } from '../src/fluid-gl-ink.js';
@@ -293,7 +294,8 @@ const rows = (f, n) => Array.from({ length: Math.floor(f.length / n) }, (_, i) =
 /** A draw of the engine's, ready to run: `sh`, the text of its fragments, and `corner`, that of its corners (asked for by itself); and what it was told, the numbers of its blocks among it. */
 function ready({ src, u, blocks }) {
   const [corners, text] = src.split('#version 300 es').slice(-2).map((t) => `#version 300 es${plainInts(t)}`), told = { ...u }, of = (t) => { if (!READY.has(t)) READY.set(t, shader(t)); return READY.get(t); };
-  for (const [, wide, name] of text.matchAll(/uniform vec(\d) (\w+)\[\w+\]/g)) if (u[name]) told[name] = rows(u[name], +wide);
+  // (a list that the engine never told it is of zeros)
+  for (const [, wide, name, many] of text.matchAll(/uniform vec(\d) (\w+)\[(\w+)\]/g)) told[name] = [...rows(u[name] || [], +wide), ...Array.from({ length: +many || 0 }, () => Array(+wide).fill(0))];
   for (const [, name] of text.matchAll(/uniform mat3 (\w+);/g)) if (u[name]) told[name] = rows(u[name], 3);
   for (const [, block, fields] of text.matchAll(/uniform (SplatBlock|InkBlock) \{([^}]*)\}/g)) {
     let from = 0;
@@ -346,11 +348,11 @@ function draw(name, queue, what = 'ink', mid = null) {
   resetFlags(); setFlags(flags);
   const { f, gl, draws, size: [W, H], wait, restore } = flatEngine('desktop'), kept = [];
   try {
-    // (the numbers of a block are those that its buffer holds when it is drawn with)
+    // (the numbers of a block are those that its buffer holds when it is drawn with: what was sent there last, and before)
     const bases = {}; let now = null;
     const { drawArrays } = gl;
     Object.assign(gl, {
-      clientWaitSync: () => gl.ALREADY_SIGNALED, bindBuffer: (_t, b) => { now = b; }, bufferSubData: (_t, _at, data) => { if (now) now.data = Float32Array.from(data); }, bindBufferBase: (_t, i, b) => { bases[i] = b; },
+      clientWaitSync: () => gl.ALREADY_SIGNALED, bindBuffer: (_t, b) => { now = b; }, bufferSubData: (_t, at, data) => { if (now) (now.data ||= new Float32Array(4096)).set(data, at / 4); }, bindBufferBase: (_t, i, b) => { bases[i] = b; },
       drawArrays: (...a) => { drawArrays(...a); if (draws.length) Object.assign(draws.at(-1), { blocks: { SplatBlock: bases[1]?.data?.slice(), InkBlock: bases[2]?.data?.slice() } }); },
     });
     const d = buildFluidDomain(makeModel(parseSignature(sig)));
@@ -470,6 +472,15 @@ test('every program lays a jet\'s ink where its packet says that it is laid, and
     // (a window has the piece's own flow, and pushes nothing)
     if (!isWindow(name)) assert.deepEqual(told(name, jet(HERE, THERE), 'push'), told(name, jet(HERE), 'push'), `${name}: the push`);
   }
+});
+
+test('a program is told how long the nozzles are where one is longer than wide, of as many as are laid, and once more where one was: it reads what they are, and on a piece with none it is told nothing', () => {
+  const has = new Float32Array(192), told = [], gl = { uniform3fv: (at, list) => { assert.equal(at, 'its'); told.push(list.length / 3); has.set(list); } }, u = { uSplatLong: 'its' };
+  for (const [n, isLong, many] of [[6, 0, []], [30, 1, [30]], [8, 0, [30]], [40, 0, []], [20, 1, [20]], [5, 1, [5]], [60, 0, [20]], [60, 0, []]]) {
+    const list = Float32Array.from({ length: 192 }, (_, i) => (isLong && i < 3 * n ? 0.1 + i / 500 : 0)); told.length = 0; tellLongs(gl, u, list, n, 3);
+    assert.deepEqual(told, many, `${n} nozzles`); assert.deepEqual(has.subarray(0, 3 * n), list.subarray(0, 3 * n), `${n} nozzles, as they are read`);
+  }
+  tellLongs({ uniform2fv: () => assert.fail('another program knows of none') }, { uSplatLong: 'its' }, new Float32Array(8), 4, 2);
 });
 
 test('beside a cusp a jet lays its ink in as many places at any size as at the full one, though two that lie across a mirror come nearer to each other', () => {

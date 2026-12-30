@@ -14,7 +14,7 @@ import { createZoomInk } from './fluid-gl-ink.js';
 import { streamInkGap, streamInkLate, streamInkRate } from './stream-ink.js';
 import { createZoomState, runSplatChunks, lockFactorNow, smoothCurlScale } from './fluid-zoom-core.js';
 import { createSquareFbo, createZoomRuntime, createZoomFilm, bindFilm } from './fluid-zoom-runtime.js';
-import { zoomPasses, bindZoomShiftExtras, bindStreamInk, prepareZoomStep, runZoomPdeStep } from './fluid-zoom-step.js';
+import { zoomPasses, bindZoomShiftExtras, bindStreamInk, tellLongs, prepareZoomStep, runZoomPdeStep } from './fluid-zoom-step.js';
 import { createHypSync, goesRound, newHypWin, HYP_ZOOM_TAU_S, HYP_ZOOM_MIN_DWELL_S } from './fluid-hyp-zoom-sync.js';
 import { createHypWalls, createCoarseSplat, createFilmFrame } from './fluid-hyp-zoom-parts.js';
 import { createInkGrain, OWN_FADE } from './fluid-hyp-grain.js';
@@ -216,7 +216,7 @@ export function createFluidHypZoomGL(
     gl.uniform4fv(u.uSplatQR, pack.qr);
     gl.uniform4fv(u.uPktColor, pack.color);
     gl.uniform3fv(u.uPktRange, pack.range);
-    gl.uniform2fv(u.uSplatLong, pack.long);
+    tellLongs(gl, u, pack.long, copyCount, 2);
     bindStreamInk(gl, u, flowOfInk(), 2, sinceInk, inkRate);
     if (coarsely) {
       rt.blit(small.fbo, w, h);

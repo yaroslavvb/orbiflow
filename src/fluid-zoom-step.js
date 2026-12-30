@@ -50,6 +50,19 @@ export function bindStreamInk(gl, u, flow, unit, since, rate) {
   setUniform1fIf(gl, u.uInkRate, rate);
 }
 
+const longTo = new WeakMap();
+/**
+ * By what each nozzle of the splats at hand is longer than wide (inkLongs, jet-packets.js), told to a program by its uniforms `u`: the first `n` of the list `longs`, `wide` numbers each. Most pieces have no such nozzle, and their programs are told nothing: only where
+ * one is long, and once more where one was, for a program keeps what it was told (`longTo`: how many of its own may be long).
+ */
+export function tellLongs(gl, u, longs, n, wide) {
+  const its = longs.subarray(0, wide * n), was = longTo.get(u) || 0, isLong = its.some((x) => x !== 0);
+  if (!isLong && !was) return;
+  const list = isLong ? its : new Float32Array(wide * was);
+  if (wide === 3) gl.uniform3fv(u.uSplatLong, list); else gl.uniform2fv(u.uSplatLong, list);
+  longTo.set(u, isLong ? Math.max(was, n) : 0);
+}
+
 /** Fill the window anew when it has moved: its flow (runVel; null: none, and the old one is cleared where clearVel says so) and its ink. */
 export function finishZoomReproject(rt, st, simRes, clearVel, clearPressure, runVel, runDye) {
   const { vel, pressure } = rt.getFbos();

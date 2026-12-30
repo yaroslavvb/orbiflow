@@ -344,18 +344,19 @@ void main() {
 
 /** The draw of one step's ink. `pack` reads the queue once, for the piece's picture and for the child's. */
 export function createFluidInk(gl) {
-  let ubo = null, onCard = -1;
+  // (longTo: how many of the nozzles that the card has in the block may be longer than wide)
+  let ubo = null, onCard = -1, longTo = 0;
   const chunks = [];
   const pack = { n: 0, kind: '', copies: 0, listed: 0, inks: 0 };
 
   const chunkAt = (i) => {
-    while (chunks.length <= i) chunks.push({ buf: new Float32Array(INK_FLOATS), copies: 0, inks: 0, range: sheetRange() });
+    while (chunks.length <= i) { const buf = new Float32Array(INK_FLOATS); chunks.push({ buf, round: buf.subarray(0, OFF_LONG), isLong: false, copies: 0, inks: 0, range: sheetRange() }); }
     return chunks[i];
   };
   // (`sheet`: the one of the `sheets` whose copies are packed, on a piece that has any: fluid-sheets.js)
   let cur = null, sheet = 0, sheets = 1;
   const endSheet = () => { if (cur) cur.range.end(sheet, cur.copies); };
-  const openChunk = () => { endSheet(); cur = chunkAt(pack.n++); cur.copies = 0; cur.inks = 0; cur.range.begin(sheet); };
+  const openChunk = () => { endSheet(); cur = chunkAt(pack.n++); cur.copies = 0; cur.inks = 0; cur.isLong = false; cur.range.begin(sheet); };
   const closeEmpty = () => { if (cur && !cur.copies) pack.n--; cur = null; };
   function openInk(need, r, g, b, gain, radius, stream, was) {
     if (!cur || cur.inks >= INK_INKS || cur.copies + need > INK_COPIES) openChunk();
@@ -372,7 +373,7 @@ export function createFluidInk(gl) {
   function addCopy(x, y, z, ink, lx, ly) {
     const n = cur.copies++, o = 4 * n, f = cur.buf;
     f[o] = x; f[o + 1] = y; f[o + 2] = z; f[o + 3] = ink;
-    f[OFF_LONG + 2 * n] = lx; f[OFF_LONG + 2 * n + 1] = ly;
+    f[OFF_LONG + 2 * n] = lx; f[OFF_LONG + 2 * n + 1] = ly; cur.isLong ||= lx !== 0 || ly !== 0;
   }
 
   /** The block that the ink's programs read, on its slot. It is there before any ink is: they are drawn with once ahead (fluid-gl-warm.js). */
@@ -416,7 +417,11 @@ export function createFluidInk(gl) {
       if (onCard === i) return;
       seat();
       gl.bindBuffer(gl.UNIFORM_BUFFER, ubo);
-      gl.bufferSubData(gl.UNIFORM_BUFFER, 0, chunks[i].buf);
+      // (most pieces have no nozzle that is longer than wide: that part of the block is sent where one is, of as many as there are, and once more where one was)
+      const { buf, round, isLong, copies } = chunks[i], to = isLong ? copies : longTo;
+      if (!isLong && longTo) buf.fill(0, OFF_LONG, OFF_LONG + 2 * longTo);
+      gl.bufferSubData(gl.UNIFORM_BUFFER, 0, to ? buf.subarray(0, OFF_LONG + 2 * to) : round);
+      longTo = isLong ? Math.max(longTo, copies) : 0;
       gl.bindBufferBase(gl.UNIFORM_BUFFER, 2, ubo);
       gl.bindBuffer(gl.UNIFORM_BUFFER, null);
       onCard = i;
@@ -424,7 +429,7 @@ export function createFluidInk(gl) {
 
     dispose() {
       if (ubo && typeof gl.deleteBuffer === 'function') gl.deleteBuffer(ubo);
-      ubo = null; onCard = -1;
+      ubo = null; onCard = -1; longTo = 0;
     },
   };
 

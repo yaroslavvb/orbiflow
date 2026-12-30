@@ -8,7 +8,7 @@ import { isPureCuspWell } from './fluid-gl-cusps.js';
 import { blitSwap } from './fluid-gl-fold.js';
 import { sheetRange } from './fluid-sheets.js';
 import { inkKind } from './fluid-shaders-common.js';
-import { bindStreamInk } from './fluid-zoom-step.js';
+import { bindStreamInk, tellLongs } from './fluid-zoom-step.js';
 import { streamInkGap, streamInkLate, streamInkRate } from './stream-ink.js';
 
 const COLOR = [0.3, 0.85, 0.8];                          // (a packet that names none)
@@ -38,10 +38,11 @@ function fillCopies(ctx, copies, forInk = false) {
   }
   return count;
 }
-/** That of a nozzle on a flat piece, `l`, at each of its images under the piece's turns and mirrors. */
+/** That of a nozzle on a flat piece, `l`, at each of its images under the piece's turns and mirrors. Gives how many. */
 function fillLongsE({ splatVBuf }, { syms }, l = ROUND) {
-  const all = Array.isArray(syms) && syms.length ? syms : DEFAULT_E_SYMS;
-  for (let k = 0; k < Math.min(MAX_SPLAT_COPIES, all.length); k++) { const { A } = all[k]; splatVBuf[2 * k] = A[0] * l[0] + A[1] * l[1]; splatVBuf[2 * k + 1] = A[2] * l[0] + A[3] * l[1]; }
+  const all = Array.isArray(syms) && syms.length ? syms : DEFAULT_E_SYMS, count = Math.min(MAX_SPLAT_COPIES, all.length);
+  for (let k = 0; k < count; k++) { const { A } = all[k]; splatVBuf[2 * k] = A[0] * l[0] + A[1] * l[1]; splatVBuf[2 * k + 1] = A[2] * l[0] + A[3] * l[1]; }
+  return count;
 }
 
 export function applySplatPacket(ctx, pkt, dyeOnly = false, velOnly = false) {
@@ -76,13 +77,14 @@ export function applySplatPacket(ctx, pkt, dyeOnly = false, velOnly = false) {
   }
   if (!velOnly) {
     const u = begin(dyeP, ctx.dyeFbo.read.attach(0), ctx.DYE_RES, pkt.dyeRadius || radius), at = pkt.inkUv || uv;
-    if (isE) { gl.uniform2f(u.uSplatUV, at[0], at[1]); fillLongsE(ctx, currentDomain, pkt.inkLong); } else {
-      fillCopies(ctx, pkt.copies, true);
+    let laid;
+    if (isE) { gl.uniform2f(u.uSplatUV, at[0], at[1]); laid = fillLongsE(ctx, currentDomain, pkt.inkLong); } else {
+      laid = fillCopies(ctx, pkt.copies, true);
       gl.uniform3fv(u.uSplatQ, ctx.splatQBuf);
       gl.uniform1i(u.uSplatCount, count);
     }
     // (the pushes are laid by now)
-    gl.uniform2fv(u.uSplatLong, ctx.splatVBuf);
+    tellLongs(gl, u, ctx.splatVBuf, laid, 2);
     gl.uniform3f(u.uSplatColor, color[0], color[1], color[2]);
     gl.uniform1f(u.uSplatHard, inkKind(pkt));
     tellInkWay(ctx, u, 1, [pkt]);
