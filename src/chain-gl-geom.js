@@ -5,7 +5,7 @@ import { FLOW_MAX_TAPS } from './chain-gl-shaders.js';
 import { clamp01, srgbChanToLin, parseHexRgb, smooth } from './gl-math.js';
 import { softEnd } from './exposure.js';
 import { TAP_PITCH_PX } from './exposure-spacing.js';
-import { subdivideH2 } from './smooth.js';
+import { curveOf, subdivideH2 } from './smooth.js';
 import { PROBE_DISC_PTS } from './vendor/motion/motion-60hz.js';
 import { cornerFrom } from './chart-common.js';
 import { radialR, radialRho } from './radial-chart.js';
@@ -728,46 +728,39 @@ function hypLerp3(a, b, t) {
 }
 
 /** How far out from the rim, in hyperbolic length, the point stands that names the way out there. */
-const OUT_STEP = 0.005;
-export function hypOutwardPt(p, prev, next, sign) {
-  // Exact Minkowski tangent-plane outward normal at p along boundary prev -> p -> next.
-  // sign = +1 when perimeter is CCW in y-up (right-hand normal points outward).
-  const dir = (a, b) => {
-    const ch = a[2] * b[2] - a[0] * b[0] - a[1] * b[1];
-    const tx = b[0] - ch * a[0], ty = b[1] - ch * a[1], tz = b[2] - ch * a[2];
-    const l2 = tx * tx + ty * ty - tz * tz;
-    if (!(l2 > 1e-14)) return null;
-    const inv = 1 / Math.sqrt(l2);
-    return [tx * inv, ty * inv, tz * inv];
-  };
-  // Lorentz cross product a x_L t gives a unit tangent vector 90 deg CCW from t in the tangent plane of a.
-  // For CCW perimeter, outward right-hand normal is -(a x_L t); multiply by sign for orientation.
-  const normalFromTan = (t) => {
-    const cx = p[1] * t[2] - p[2] * t[1];
-    const cy = p[2] * t[0] - p[0] * t[2];
-    const cz = -(p[0] * t[1] - p[1] * t[0]);
-    return [-sign * cx, -sign * cy, -sign * cz];
-  };
-  const tOut = dir(p, next);
-  const tIn = dir(prev, p);
-  let nx = 0, ny = 0, nz = 0;
-  if (tOut) {
-    const n1 = normalFromTan(tOut);
-    nx += n1[0]; ny += n1[1]; nz += n1[2];
+const OUT_STEP = 0.005, OUT_CH = Math.cosh(OUT_STEP), OUT_SH = Math.sinh(OUT_STEP), _out = new Float64Array(3);
+/**
+ * The way out of an outline at its point p, from b before it to a after it, into _out: square to it by the exact tangents there, in the tangent plane of the hyperboloid at p. sign: +1 where the outline runs anticlockwise (y up),
+ * whose right hand is out. A side with no length has no say; where neither has one it is p itself. (In numbers and with no list made: a slider asks it at every point of every stone's outline in each picture)
+ */
+function wayOut(px, py, pz, bx, by, bz, ax, ay, az, sign) {
+  let nx = 0, ny = 0, nz = 0, ch = pz * az - px * ax - py * ay, x = ax - ch * px, y = ay - ch * py, z = az - ch * pz, l2 = x * x + y * y - z * z;
+  // (the Lorentz cross product of p and a unit tangent is the unit tangent 90 degrees anticlockwise of that)
+  if (l2 > 1e-14) {
+    const k = 1 / Math.sqrt(l2);
+    x *= k; y *= k; z *= k;
+    nx += -sign * (py * z - pz * y); ny += -sign * (pz * x - px * z); nz += -sign * -(px * y - py * x);
   }
-  if (tIn) {
-    // Transport tIn from prev to p via tangent direction -dir(p, prev)
-    const tBack = dir(p, prev);
-    if (tBack) {
-      const n2 = normalFromTan([-tBack[0], -tBack[1], -tBack[2]]);
-      nx += n2[0]; ny += n2[1]; nz += n2[2];
+  // (the side that comes in, if it has a length as b sees it, by the way back along it)
+  ch = bz * pz - bx * px - by * py; x = px - ch * bx; y = py - ch * by; z = pz - ch * bz;
+  if (x * x + y * y - z * z > 1e-14) {
+    ch = pz * bz - px * bx - py * by; x = bx - ch * px; y = by - ch * py; z = bz - ch * pz; l2 = x * x + y * y - z * z;
+    if (l2 > 1e-14) {
+      const k = 1 / Math.sqrt(l2);
+      x = -(x * k); y = -(y * k); z = -(z * k);
+      nx += -sign * (py * z - pz * y); ny += -sign * (pz * x - px * z); nz += -sign * -(px * y - py * x);
     }
   }
   const n2 = nx * nx + ny * ny - nz * nz;
-  if (!(n2 > 1e-12)) return p;
-  const inv = 1 / Math.sqrt(n2);
-  const ce = Math.cosh(OUT_STEP), se = Math.sinh(OUT_STEP) * inv;
-  return hypNorm3(ce * p[0] + se * nx, ce * p[1] + se * ny, ce * p[2] + se * nz);
+  if (!(n2 > 1e-12)) { _out[0] = px; _out[1] = py; _out[2] = pz; return; }
+  const se = OUT_SH * (1 / Math.sqrt(n2));
+  x = OUT_CH * px + se * nx; y = OUT_CH * py + se * ny; z = OUT_CH * pz + se * nz;
+  const s = 1 / Math.sqrt(Math.max(1e-12, z * z - x * x - y * y));
+  _out[0] = x * s; _out[1] = y * s; _out[2] = z * s;
+}
+export function hypOutwardPt(p, prev, next, sign) {
+  wayOut(p[0], p[1], p[2], prev[0], prev[1], prev[2], next[0], next[1], next[2], sign);
+  return [_out[0], _out[1], _out[2]];
 }
 
 /** The way out of a closed outline at each of its points (`sign`: +1 where it runs anticlockwise, y up). */
@@ -779,124 +772,135 @@ function outwardPts(rim, sign) {
   return out;
 }
 
-// (Each of the two builders below writes its corners itself, eight floats each: pos(3), out(3), meta(2: extrude, alpha).
-// Through one pen for both, whichever builder came second cost a fifth to a third more a mesh, and a drag that changes the
+// (Each of the builders below writes its corners itself, eight floats each: pos(3), out(3), meta(2: extrude, alpha).
+// Through one pen for all, whichever builder came second cost a fifth to a third more a mesh, and a drag that changes the
 // surface builds its meshes again at every frame.)
 const figureMesh = (verts) => ({ data: new Float32Array(verts), vertCount: verts.length / 8 });
 
-/**
- * Build a curvature-conforming hyperbolic mesh for a filled pebble polygon (`look === 'fill'`).
- * Open band/cusp strips (`poly.half > 0`) are triangulated as a structured hyperbolic quad grid
- * between the paired rim and floor curves (eliminating giant ear-clipping chords under Möbius
- * transforms and canonical domain bakes). Closed fills subdivide any long hyperbolic triangle edge.
- * `finer`: { within }, for a side in the finer pieces of its line (smooth.js, subdivideH2).
- */
-export function buildHypFillMeshData(poly, finer) {
-  const verts = [];
-  const pushV = (p, o, ext, alp) => {
-    verts.push(p[0], p[1], p[2], o[0], o[1], o[2], ext, alp);
-  };
-  /** A triangle inside the figure. */
-  const tri = (a, b, c) => { pushV(a, a, 0, 1); pushV(b, b, 0, 1); pushV(c, c, 0, 1); };
-  /** The 1-px AA fringe along a closed outline, out towards `out`. */
-  const fringe = (rim, out) => {
-    const n = rim.length;
-    for (let i = 0; i < n; i++) {
-      const j = i + 1 === n ? 0 : i + 1;
-      pushV(rim[i], rim[i], 0, 1);
-      pushV(rim[j], rim[j], 0, 1);
-      pushV(rim[j], out[j], 1, 0);
-      pushV(rim[i], rim[i], 0, 1);
-      pushV(rim[j], out[j], 1, 0);
-      pushV(rim[i], out[i], 1, 0);
-    }
-  };
-  if (!poly || poly.length < 3) return figureMesh(verts);
+// ---- the mesh of a stone's fill
+//
+// A slider makes that of every stone anew in each picture. It is made from and into rows of numbers that are kept and grow with the largest stone. (Through lists of points and of numbers, until Wed 30 Dec 2026, it took twice as
+// long and more, and left the collector three times what goes to the card.)
+//   places   three numbers each. A place is told by where its three begin
+//   corners  as they go to the card
+//   apart    how far the two places of a pair lie apart (layRows), and by1 is 1 / sinh of that;  sinhs: the sinh of the shares of it, row by row
+let places = new Float64Array(6144), corners = new Float32Array(65536), nCorners = 0, apart = new Float64Array(1024), by1 = new Float64Array(1024), sinhs = new Float64Array(8192), from = new Int32Array(1024), onto = new Int32Array(1024);
+const roomFor = (row, need) => (need <= row.length ? row : new row.constructor(2 * need));
+const put = (o, p) => { places[o] = p[0]; places[o + 1] = p[1]; places[o + 2] = p[2]; };
+/** cosh of how far the places a and b lie apart. */
+const coshOf = (a, b) => places[a + 2] * places[b + 2] - places[a] * places[b] - places[a + 1] * places[b + 1];
 
-  const half = poly.half | 0;
-  if (half >= 2 && poly.length === 2 * half) {
-    const rimSrc = new Array(half);
-    const flrSrc = new Array(half);
-    for (let k = 0; k < half; k++) {
-      rimSrc[k] = poly[k];
-      flrSrc[k] = poly[2 * half - 1 - k];
-    }
-    // The line follows a smooth open curve. Add the same samples to the
-    // fill, pairing each new point with the same fraction of its floor step.
-    // subdivideH2 retains the original points, including both endpoints.
-    const curve = subdivideH2(Object.assign(rimSrc, { open: true, prev: poly.prev, next: poly.next }), finer).pts;
-    // 1. Subdivide along the strip so every rim/floor step has short hyperbolic length
-    const MAX_U_H = 0.16;
-    const rimPts = [rimSrc[0]];
-    const flrPts = [flrSrc[0]];
-    let start = 0;
-    for (let k = 0; k < half - 1; k++) {
-      const end = curve.indexOf(rimSrc[k + 1], start + 1);
-      const f0 = flrSrc[k], f1 = flrSrc[k + 1];
-      const du = hypDist3(f0, f1) / (end - start);
-      const sub = Math.max(1, Math.min(8, Math.ceil(du / MAX_U_H)));
-      for (let j = start; j < end; j++) {
-        for (let s = 1; s <= sub; s++) {
-          rimPts.push(s === sub ? curve[j + 1] : hypLerp3(curve[j], curve[j + 1], s / sub));
-          flrPts.push(hypLerp3(f0, f1, (j - start + s / sub) / (end - start)));
-        }
-      }
-      start = end;
-    }
-    const K = rimPts.length;
-    // 2. Subdivide radially from floor to rim along each paired ray
-    let maxRad = 0;
-    for (let k = 0; k < K; k++) {
-      const dr = hypDist3(flrPts[k], rimPts[k]);
-      if (dr > maxRad) maxRad = dr;
-    }
-    const MAX_R_H = 0.22;
-    const nRows = Math.max(2, Math.min(12, Math.ceil(maxRad / MAX_R_H)));
-    const grid = new Array(nRows + 1);
-    grid[0] = flrPts;
-    grid[nRows] = rimPts;
-    for (let r = 1; r < nRows; r++) {
-      const t = r / nRows;
-      const row = new Array(K);
-      for (let k = 0; k < K; k++) row[k] = hypLerp3(flrPts[k], rimPts[k], t);
-      grid[r] = row;
-    }
-    // 3. Emit interior quad-grid triangles
-    for (let r = 0; r < nRows; r++) {
-      const row0 = grid[r], row1 = grid[r + 1];
-      for (let k = 0; k < K - 1; k++) {
-        const a = row0[k], b = row0[k + 1], c = row1[k + 1], d = row1[k];
-        tri(a, b, c);
-        tri(a, c, d);
-      }
-    }
-    // 4. Perimeter loop (rim -> right end -> floor reversed -> left end) for 1-px AA fringe
-    const perim = [];
-    for (let k = 0; k < K; k++) perim.push(rimPts[k]);
-    for (let r = nRows - 1; r >= 1; r--) perim.push(grid[r][K - 1]);
-    for (let k = K - 1; k >= 0; k--) perim.push(flrPts[k]);
-    for (let r = 1; r < nRows; r++) perim.push(grid[r][0]);
-    const P = perim.length;
-    let area = 0;
-    for (let i = 0; i < P; i++) {
-      const a = perim[i], b = perim[i + 1 === P ? 0 : i + 1];
-      const wa = 1 / (1 + a[2]), wb = 1 / (1 + b[2]);
-      area += (a[0] * wa) * (b[1] * wb) - (b[0] * wb) * (a[1] * wa);
-    }
-    fringe(perim, outwardPts(perim, area >= 0 ? 1 : -1));
-    return figureMesh(verts);
+/** So many triangles and so many sides of an outline are all that comes: the corners begin anew, and have the room. */
+function beginMesh(triangles, sides) { nCorners = 0; corners = roomFor(corners, 24 * triangles + 48 * sides); }
+/** A corner at the place p that moves out towards the place o by `ext` px, with the light `alp`. */
+function corner(p, o, ext, alp) {
+  const C = corners, P = places, k = nCorners;
+  C[k] = P[p]; C[k + 1] = P[p + 1]; C[k + 2] = P[p + 2]; C[k + 3] = P[o]; C[k + 4] = P[o + 1]; C[k + 5] = P[o + 2]; C[k + 6] = ext; C[k + 7] = alp;
+  nCorners = k + 8;
+}
+/** A triangle inside the figure. */
+function tri(a, b, c) { corner(a, a, 0, 1); corner(b, b, 0, 1); corner(c, c, 0, 1); }
+/** The 1-px AA fringe along the closed outline of the n places from `rim` on, out towards those that are laid behind them. */
+function fringe(rim, n, sign) {
+  const out = rim + 3 * n, P = places;
+  for (let i = 0; i < n; i++) {
+    const p = rim + 3 * i, b = rim + 3 * (i === 0 ? n - 1 : i - 1), a = rim + 3 * (i + 1 === n ? 0 : i + 1), o = p + 3 * n;
+    wayOut(P[p], P[p + 1], P[p + 2], P[b], P[b + 1], P[b + 2], P[a], P[a + 1], P[a + 2], sign);
+    P[o] = _out[0]; P[o + 1] = _out[1]; P[o + 2] = _out[2];
   }
+  for (let i = 0; i < n; i++) {
+    const j = i + 1 === n ? 0 : i + 1, p = rim + 3 * i, q = rim + 3 * j, op = out + 3 * i, oq = out + 3 * j;
+    corner(p, p, 0, 1); corner(q, q, 0, 1); corner(q, oq, 1, 0);
+    corner(p, p, 0, 1); corner(q, oq, 1, 0); corner(p, op, 1, 0);
+  }
+}
+/** The mesh as it stands in `corners`: whoever asks for it sends it to the card before the next one is made. */
+const meshNow = () => ({ data: corners.subarray(0, nCorners), vertCount: nCorners / 8 });
 
+/**
+ * The places at even shares of the way between the two of each pair, from[k] and onto[k], of which there are n: rows 1 to R - 1, laid one after another from `to` on, as hypLerp3 has each. `apart` has how far the two lie apart.
+ */
+function layRows(n, R, to) {
+  const P = places;
+  by1 = roomFor(by1, n); sinhs = roomFor(sinhs, n * R);
+  for (let k = 0; k < n; k++) by1[k] = coshOf(from[k], onto[k]) > 1 + 1e-10 ? 1 / Math.sinh(apart[k]) : 0;
+  for (let r = 1; r < R; r++) for (let k = 0, t = r / R; k < n; k++) sinhs[r * n + k] = by1[k] ? Math.sinh(t * apart[k]) : 0;
+  for (let r = 1, o = to; r < R; r++) {
+    // (what is left of the way is most often a share that another row has gone, to the last bit)
+    const t = r / R, left = 1 - t, had = left === (R - r) / R ? (R - r) * n : -1;
+    for (let k = 0; k < n; k++, o += 3) {
+      const a = from[k], b = onto[k], w = by1[k], u = w ? (had >= 0 ? sinhs[had + k] : Math.sinh(left * apart[k])) * w : left, v = w ? sinhs[r * n + k] * w : t;
+      const x = u * P[a] + v * P[b], y = u * P[a + 1] + v * P[b + 1], z = u * P[a + 2] + v * P[b + 2], s = 1 / Math.sqrt(Math.max(1e-12, z * z - x * x - y * y));
+      P[o] = x * s; P[o + 1] = y * s; P[o + 2] = z * s;
+    }
+  }
+}
+
+/** The fill of an open band or of a cusp's (`half`: so many points its rim has, and as many its floor): a grid of rows from the floor to the rim, so that no triangle has a long side in any chart. */
+function stripMesh(poly, half, finer) {
+  // The line follows a smooth open curve. Add the same samples to the
+  // fill, pairing each new point with the same fraction of its floor step.
+  // subdivideH2 retains the original points, including both endpoints.
+  const rim = Object.assign(poly.slice(0, half), { open: true, prev: poly.prev, next: poly.next }), curve = (finer ? subdivideH2(rim, finer) : curveOf(rim)).pts;
+  // 1. Subdivide along the strip so every rim/floor step has short hyperbolic length
+  const MAX_U_H = 0.16, rimPts = [rim[0]], flrPts = [poly[2 * half - 1]];
+  for (let k = 0, start = 0; k < half - 1; k++) {
+    const end = curve.indexOf(rim[k + 1], start + 1), f0 = poly[2 * half - 1 - k], f1 = poly[2 * half - 2 - k];
+    const sub = Math.max(1, Math.min(8, Math.ceil(hypDist3(f0, f1) / (end - start) / MAX_U_H)));
+    for (let j = start; j < end; j++) for (let s = 1; s <= sub; s++) {
+      rimPts.push(s === sub ? curve[j + 1] : hypLerp3(curve[j], curve[j + 1], s / sub));
+      flrPts.push(hypLerp3(f0, f1, (j - start + s / sub) / (end - start)));
+    }
+    start = end;
+  }
+  // 2. Subdivide radially from floor to rim along each paired ray
+  const K = rimPts.length, MAX_R_H = 0.22, MOST = 12;
+  places = roomFor(places, 3 * ((MOST + 1) * K + 2 * (2 * K + 2 * MOST)));
+  apart = roomFor(apart, K); from = roomFor(from, K); onto = roomFor(onto, K);
+  let maxRad = 0;
+  for (let k = 0; k < K; k++) {
+    put(from[k] = 3 * k, flrPts[k]); put(onto[k] = 3 * (K + k), rimPts[k]);
+    const ch = coshOf(from[k], onto[k]);
+    maxRad = Math.max(maxRad, apart[k] = ch > 1 ? Math.acosh(ch) : 0);
+  }
+  const R = Math.max(2, Math.min(MOST, Math.ceil(maxRad / MAX_R_H))), rowAt = (r) => 3 * K * (r === 0 ? 0 : r === R ? 1 : r + 1);
+  layRows(K, R, 6 * K);
+  // 3. Emit interior quad-grid triangles
+  beginMesh(2 * R * (K - 1), 2 * (K + R - 1));
+  for (let r = 0; r < R; r++) for (let k = 0, a = rowAt(r), d = rowAt(r + 1); k < K - 1; k++, a += 3, d += 3) { tri(a, a + 3, d + 3); tri(a, d + 3, d); }
+  // 4. Perimeter loop (rim -> right end -> floor reversed -> left end) for 1-px AA fringe
+  const loop = rowAt(R - 1) + 3 * K, P = places;
+  let end = loop;
+  const goOn = (at) => { P[end] = P[at]; P[end + 1] = P[at + 1]; P[end + 2] = P[at + 2]; end += 3; };
+  for (let k = 0; k < K; k++) goOn(rowAt(R) + 3 * k);
+  for (let r = R - 1; r >= 1; r--) goOn(rowAt(r) + 3 * (K - 1));
+  for (let k = K - 1; k >= 0; k--) goOn(3 * k);
+  for (let r = 1; r < R; r++) goOn(rowAt(r));
+  let area = 0;
+  for (let a = loop; a < end; a += 3) {
+    const b = a + 3 === end ? loop : a + 3, wa = 1 / (1 + P[a + 2]), wb = 1 / (1 + P[b + 2]);
+    area += (P[a] * wa) * (P[b + 1] * wb) - (P[b] * wb) * (P[a + 1] * wa);
+  }
+  fringe(loop, (end - loop) / 3, area >= 0 ? 1 : -1);
+  return meshNow();
+}
+
+/** The fill of a closed stone: rings about its middle where that sees all of its rim, else the triangles of its corners. */
+function roundMesh(poly, finer) {
   // A closed pebble must meet its Catmull-Rom rim too. Straight chords
   // between the original points left wedges of ground under the curved line,
   // especially at the top of the half plane (Sat 12 Dec, 17:52).
-  const ring = [];
-  for (const pt of subdivideH2(poly, finer).pts) {
-    if (!ring.length || hypDist3(ring[ring.length - 1], pt) > 1e-6) ring.push(pt);
+  const pts = (finer ? subdivideH2(poly, finer) : curveOf(poly)).pts, ring = [], isPoint = [];
+  for (let i = 0, k = 0; i < pts.length; i++) {
+    // (the outline's own points come in their order among those that are new)
+    const own = pts[i] === poly[k];
+    if (own) k++;
+    if (!ring.length || hypDist3(ring[ring.length - 1], pts[i]) > 1e-6) { ring.push(pts[i]); isPoint.push(own); }
   }
-  while (ring.length > 2 && hypDist3(ring[0], ring[ring.length - 1]) < 1e-6) ring.pop();
+  while (ring.length > 2 && hypDist3(ring[0], ring[ring.length - 1]) < 1e-6) { ring.pop(); isPoint.pop(); }
   const N = ring.length;
-  if (N < 3) return figureMesh(verts);
+  nCorners = 0;
+  if (N < 3) return meshNow();
   const xs = new Array(N), ys = new Array(N);
   let sx = 0, sy = 0, sz = 0;
   for (let i = 0; i < N; i++) {
@@ -906,53 +910,63 @@ export function buildHypFillMeshData(poly, finer) {
     ys[i] = p[1] * w;
     sx += p[0]; sy += p[1]; sz += p[2];
   }
-  if (signedArea2(xs, ys) < 0) { ring.reverse(); xs.reverse(); ys.reverse(); }
-  const center = hypNorm3(sx, sy, sz);
-  let starShaped = true;
-  let maxRad = 0;
-  for (let i = 0; i < N; i++) {
-    const a = ring[i], b = ring[i + 1 === N ? 0 : i + 1];
-    const vol = center[0] * (a[1] * b[2] - a[2] * b[1])
-      + center[1] * (a[2] * b[0] - a[0] * b[2])
-      + center[2] * (a[0] * b[1] - a[1] * b[0]);
-    if (!(vol > 1e-9)) { starShaped = false; break; }
-    const dr = hypDist3(center, a);
-    if (dr > maxRad) maxRad = dr;
+  if (signedArea2(xs, ys) < 0) { ring.reverse(); isPoint.reverse(); xs.reverse(); ys.reverse(); }
+  // (the middle, the rim and the ways out of it stand first, and then the rows between)
+  const MOST = 8, P = (places = roomFor(places, 3 * (1 + 2 * N + MOST * N))), rim = 3;
+  put(0, hypNorm3(sx, sy, sz));
+  for (let i = 0; i < N; i++) put(rim + 3 * i, ring[i]);
+  apart = roomFor(apart, N); from = roomFor(from, N); onto = roomFor(onto, N);
+  let sees = true, maxRad = 0;
+  for (let i = 0; i < N && sees; i++) {
+    const a = rim + 3 * i, b = rim + 3 * (i + 1 === N ? 0 : i + 1);
+    sees = P[0] * (P[a + 1] * P[b + 2] - P[a + 2] * P[b + 1]) + P[1] * (P[a + 2] * P[b] - P[a] * P[b + 2]) + P[2] * (P[a] * P[b + 1] - P[a + 1] * P[b]) > 1e-9;
+    if (!sees) break;
+    const ch = coshOf(0, a);
+    maxRad = Math.max(maxRad, apart[i] = ch > 1 ? Math.acosh(ch) : 0);
   }
-  if (starShaped) {
-    const nRings = Math.max(2, Math.min(8, Math.ceil(maxRad / 0.28)));
+  if (sees) {
+    const R = Math.max(2, Math.min(MOST, Math.ceil(maxRad / 0.28)));
     // Keep the fine sampling at the perimeter. Carrying every new point
     // all the way to the centre quadrupled the triangles on seventeen twos.
-    const original = new Set(poly), rays = [0];
-    for (let i = 1; i < N; i++) {
-      if (original.has(ring[i]) || hypDist3(ring[rays[rays.length - 1]], ring[i]) >= 0.16) rays.push(i);
-    }
-    let inner = null;
-    for (let r = 1; r < nRings; r++) {
-      const row = rays.map(i => hypLerp3(center, ring[i], r / nRings));
-      for (let i = 0; i < rays.length; i++) {
-        const j = (i + 1) % rays.length;
-        tri(inner ? inner[i] : center, row[i], row[j]);
-        if (inner) tri(inner[i], row[j], inner[j]);
-      }
-      inner = row;
+    let n = 0;
+    for (let i = 0; i < N; i++) if (i === 0 || isPoint[i] || Math.acosh(Math.max(1, coshOf(onto[n - 1], rim + 3 * i))) >= 0.16) { from[n] = 0; onto[n] = rim + 3 * i; apart[n] = apart[i]; n++; }
+    const rows = rim + 6 * N;
+    layRows(n, R, rows);
+    beginMesh(2 * n * R + N, N);
+    for (let r = 1; r < R; r++) for (let i = 0, row = rows + 3 * n * (r - 1), inner = row - 3 * n; i < n; i++) {
+      const j = i + 1 === n ? 0 : i + 1;
+      tri(r > 1 ? inner + 3 * i : 0, row + 3 * i, row + 3 * j);
+      if (r > 1) tri(inner + 3 * i, row + 3 * j, inner + 3 * j);
     }
     // Join the last inner chord to its arc. The two half fans share the
     // middle point with the chord's triangle so no side has a T-junction.
-    for (let i = 0; i < rays.length; i++) {
-      const a = inner[i], b = inner[(i + 1) % rays.length];
-      const start = rays[i], end = rays[i + 1] ?? N, mid = (start + end) >> 1;
-      tri(a, ring[mid], b);
-      for (let j = start; j < end; j++) tri(j < mid ? a : b, ring[j], ring[(j + 1) % N]);
+    const inner = rows + 3 * n * (R - 2), last = rim + 3 * N;
+    for (let i = 0; i < n; i++) {
+      const a = inner + 3 * i, b = inner + 3 * (i + 1 === n ? 0 : i + 1), start = (onto[i] - rim) / 3, end = i + 1 < n ? (onto[i + 1] - rim) / 3 : N, mid = (start + end) >> 1;
+      tri(a, rim + 3 * mid, b);
+      for (let j = start, q = onto[i]; j < end; j++, q += 3) tri(j < mid ? a : b, q, q + 3 === last ? rim : q + 3);
     }
   } else {
     const tris = cutFill(xs, ys);
-    for (let t = 0; t < tris.length; t += 3) {
-      tri(ring[tris[t]], ring[tris[t + 1]], ring[tris[t + 2]]);
-    }
+    beginMesh(tris.length / 3, N);
+    for (let t = 0; t < tris.length; t += 3) tri(rim + 3 * tris[t], rim + 3 * tris[t + 1], rim + 3 * tris[t + 2]);
   }
-  fringe(ring, outwardPts(ring, 1));
-  return figureMesh(verts);
+  fringe(rim, N, 1);
+  return meshNow();
+}
+
+/**
+ * Build a curvature-conforming hyperbolic mesh for a filled pebble polygon (`look === 'fill'`).
+ * Open band/cusp strips (`poly.half > 0`) are triangulated as a structured hyperbolic quad grid
+ * between the paired rim and floor curves (eliminating giant ear-clipping chords under Möbius
+ * transforms and canonical domain bakes). Closed fills subdivide any long hyperbolic triangle edge.
+ * `finer`: { within }, for a side in the finer pieces of its line (smooth.js, subdivideH2).
+ * { data, vertCount }: `data` is read before the next mesh is made (meshNow).
+ */
+export function buildHypFillMeshData(poly, finer) {
+  if (!poly || poly.length < 3) return figureMesh([]);
+  const half = poly.half | 0;
+  return half >= 2 && poly.length === 2 * half ? stripMesh(poly, half, finer) : roundMesh(poly, finer);
 }
 
 /** Of how many points of a stone its light mesh takes one, and in how many rows it lays a strip from its floor to its rim. */
