@@ -102,6 +102,8 @@ export function clipHalfPlane(poly, nx, ny, rhs, eps = 0) {
   }
   return out;
 }
+/** How far a polygon goes from the origin: a half plane whose line passes beyond that cuts nothing off it. */
+export const farthest = (poly) => { let far = 0; for (const [x, y] of poly) far = Math.max(far, x * x + y * y); return Math.sqrt(far); };
 
 export function buildCommaPoly({ rh, a, phi0, sweep, N, base, hand, rDecay, mapPt }) {
   const poly = [];

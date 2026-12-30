@@ -115,7 +115,8 @@ function painter(t) {
   const { gl } = createMockGl({ shaders: null, ext: 'parallel', own: (gl) => ({
     SRGB8_ALPHA8: 0x8c43, ARRAY_BUFFER: 0x8892, STATIC_DRAW: 0x88e4, TRIANGLE_STRIP: 5, deleteBuffer() {}, enableVertexAttribArray() {}, vertexAttribPointer() {}, vertexAttribDivisor() {}, pixelStorei() {},
     bindVertexArray(v) { vao = v; },
-    bufferData(_, data) { if (vao && data instanceof Float32Array) meshes.set(vao, data); },
+    // (a card copies what it is sent: the page makes the next mesh in the same row of numbers)
+    bufferData(_, data) { if (vao && data instanceof Float32Array) meshes.set(vao, data.slice()); },
     // (a strip has twelve numbers to a corner, and which side of the line it lies on is the tenth)
     bufferSubData(_, at, data) { if (data[9] === -1 && data[21] === 1) strips.push(data.length / 24); },
     drawArraysInstanced(mode, first, corners, many) { drawn.push(many); if (mode === gl.TRIANGLES) fills.push(meshes.get(vao)); },
