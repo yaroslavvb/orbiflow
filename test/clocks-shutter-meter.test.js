@@ -345,7 +345,7 @@ test('clocks-shutter-gl reuses overlayTex via texSubImage2D and restores full vi
     bindBuffer() {}, bufferData() {}, enableVertexAttribArray() {}, vertexAttribPointer() {},
     bindFramebuffer() {}, checkFramebufferStatus: () => 1, framebufferTexture2D() {},
     bindTexture() {}, texParameteri() {}, useProgram() {}, activeTexture() {}, pixelStorei() {},
-    enable() {}, disable() {}, blendFunc() {}, clearColor() {}, clear() {}, uniform1i() {}, uniform1f(at, v) { if (at === 'uLift') lifts.push(v); }, uniform2f() {}, uniform3f() {},
+    enable() {}, disable() {}, blendFunc() {}, clearColor() {}, clear() {}, uniform1i() {}, uniform1f(at, v) { if (at === 'uLift') lifts.push(v); }, uniform2f() {}, uniform3f() {}, uniform4f() {},
     viewport(x, y, w, h) { viewports.push([x, y, w, h]); },
     texImage2D(_t, _l, _if, _w, _h, _b, _f, _ty, data) { if (data !== null) uploads.full++; },
     texSubImage2D() { uploads.sub++; },

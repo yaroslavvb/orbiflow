@@ -232,10 +232,11 @@ test('the address says what each jet has and on which copy of the pattern the cu
 }));
 
 test('beside an assignment the address has each Length and Twist to the last digit, and else to five decimals; and one that the surface opens with has five, for it is read as that one', () => pageAt(({ page, url }) => {
-  // (the offsets are said in the generators of the surface's piece, which go by the last digits. Until Mon 28 Dec 2026 the page of a link of `ooo`, cut round two ends of its handles, had eight generators for nine offsets, and showed no colours at all)
+  // (the offsets are said in the generators of the surface's piece, and of two that go equally far the digits may say which is the first. Until Mon 28 Dec 2026 the page of a link of `ooo`, cut round two ends of its handles, had eight generators for
+  // nine offsets, and showed no colours at all; since Tue 29 Dec, tc-walls.js, it has as many by five decimals too)
   const m = (page.view.m = decode('k=ooo')), ends = piecesOf(m).find((p) => p.ends.length > 3).ends, cut = [ends[0], ends[2]]; doCut(m, ...cut); page.print.kind = 'jets';
   const gens = (n) => tcGens(baseFluidDomain(n)).length, read = () => decode(url.fullAddress()), k = gens(m), rows = tcRows(baseFluidDomain(m), 0), i = Array.from({ length: k }, (_, g) => g).find((g) => offsetsOpen(rows, k, 2, g).length > 1);
-  assert.notEqual(gens(read()), k, 'without colours it has five decimals, and other generators');
+  assert.notDeepEqual(cutsOf(read()).map(({ len }) => len), cutsOf(m).map(({ len }) => len), 'without colours it has five decimals'); assert.equal(gens(read()), k, 'and as many generators');
   tcSet({ ...tcParse(`c2.${offsetsWith(rows, new Array(k).fill(0), 2, i, 1).join('.')}`), sig: tcSigOf(m) });
   try {
     const lengths = (n) => cutsOf(n).map(({ len, tw }) => [len, tw]);

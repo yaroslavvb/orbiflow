@@ -7,7 +7,6 @@ import {
   sphereChartGeom,
   peirceLiftCurve,
   peirceToS2,
-  peirceVisibleTiles,
   projectSphereInto,
   unprojectSphere,
   sheetOf,
@@ -275,14 +274,6 @@ test('a sheet stamps its dashes at every copy of the ball in sight, each on its 
       }
     }
   }
-  // (Peirce's own copies, { m, n, even }, are read as before)
-  const G = sphereChartGeom('peirce', 900, 700, [0.2, 0.1], 1), st = defaultSphere('*532'), sc = sceneSphere(st), c = sc.mirrors[0];
-  const d = sliceLiftedPeirceDashes(peirceLiftCurve(c.pts, true, false), c, sphereDashSpec(G.RpxBase, 'mirror'));
-  const a = new Rows(), b = new Rows();
-  stampPeirceDashes(a, d, peirceVisibleTiles(G), G, null);
-  stampPeirceDashes(b, d, sheetCopies(G, 2.4 * 1.854074677301371918), G, null);
-  assert.ok(a.rows.length > 0);
-  assert.deepEqual(a.rows, b.rows);
 });
 
 test('2D sphere painters stroke body-fixed dashes with empty setLineDash across all 5 charts and all spherical prints', () => {

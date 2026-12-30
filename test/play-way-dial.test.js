@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { playState } from './support/play-state.js';
+import { createPlayRig } from './support/play-rig.js';
 import { makeModel, parseSignature, featuresOf, shift, pan, settle, refreshView, cuspDepth, CUSP_DEPTH_MAX, CUSP_DEPTH_MAX_UHP, funnelDepth, FUNNEL_DEPTH_MAX, placed, encode, cutsOf, setLen } from '../src/model.js';
-import { I3, ORIGIN, apply, mul, inv, slide, tidy, turnAbout } from '../src/hyp.js';
+import { I3, ORIGIN, apply, dist, mul, inv, pointOn, slide, tidy, turnAbout } from '../src/hyp.js';
 import { chartGeom } from '../src/chart.js';
 import { sphereChartGeom } from '../src/sphere-chart.js';
 import { stepSphere, panPeirce } from '../src/sphere.js';
@@ -919,6 +920,21 @@ test('a way keeps its number and its name, whatever was asked first and wherever
       if (first) ctrl.wayMatrix(first);
       assert.deepEqual(ctrl.pathWays(), home, `${sig}, ${first || 'the list'} asked first, and the picture ${far} away`);
       assert.deepEqual([m.st.view, m.st.root], [view, root], `${sig}: the picture stands where it stood`);
+    }
+  }
+});
+
+test('a mirror that is chosen by its name is the one that Play goes along, however far off its line is', () => {
+  // (until Wed 30 Dec 2026 a far one was a glide as the picture had it, by the rounding: Play then took the line of another mirror, or one that was no line)
+  for (const sig of ['5*9448*2', '446*3498*38', 'o63**3838xx', '8(13)7*866*7']) {
+    const { m, ctrl } = createPlayRig(sig), P = picToDomMatrix(m, baseFluidDomain(m)).M, ways = ctrl.pathWays().filter((w) => /^mirror\.\d+$/.test(w.id));
+    assert.ok(ways.length > 2, sig);
+    for (const { id, label } of ways) {
+      const M = ctrl.wayMatrix(id);
+      ctrl.setPath({ rate: 4, dir: id }, true); ctrl.goOn(true);
+      const { F } = ctrl.playSummary();
+      ctrl.stopPlay();
+      for (const s of [-1, 0, 1]) { const p = apply(P, pointOn(F, s)); assert.ok(dist(p, apply(M, p)) < 1e-3, `${sig}, ${id} ${label}, ${Math.acosh(M[8]).toFixed(1)} off: Play's line is not kept by it`); }
     }
   }
 });

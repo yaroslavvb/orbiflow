@@ -1,12 +1,12 @@
 // tree.js — hyperbolic orbifolds as trees of pairs of pants: a surface's state and its shape, its cuts and their
 // lengths, its pieces. (Its tiles: tile-walk.js finds them, tile-locate.js the one that holds a point, tiler.js keeps them.)
 
-import { I3, mul, mulAll, apply, inv, tx, rot, ROT_PI, FLIP_X, FLIP_Y, toDisc, mdot, mcross, unitPt, toOrigin, dist, ORIGIN, reflect, det, horo, footOn, footOf, frameAt, tidy, tidyHigh } from './hyp.js';
+import { I3, mul, mulAll, apply, inv, tx, rot, ROT_PI, FLIP_X, FLIP_Y, toDisc, mdot, mcross, unitPt, toOrigin, dist, ORIGIN, reflect, det, flipOf, horo, footOn, footOf, frameAt, tidy, tidyHigh } from './hyp.js';
 import { hexagon, exists } from './pants.js';
 import { defineFlag } from './flags.js';
 import { combine3, wrapTurn } from './gl-math.js';
 import { alongWaist, glide, tilesWithin } from './tile-walk.js';
-import { beyondSides, locate } from './tile-locate.js';
+import { beyondSides, cuspUnder, locate, roundCusp } from './tile-locate.js';
 import { goTo, heldView, holdOf } from './slider-hold.js';
 
 // (read by tile-walk.js; defined here, so that the page's list of flags keeps its order)
@@ -688,7 +688,7 @@ export function funnelAt(geo, x = ORIGIN, from = null) {
 }
 
 /** Is the tile q no mirror image? (Its motion keeps the plane's hand exactly when it is a front hexagon.) */
-const plain = (q) => (det(q.M) > 0) === (q.par === 0);
+const plain = (q) => (flipOf(q.M) > 0) === (q.par === 0);
 /** Is the point x on the border of the tile t that holds it: within `near` of one of its sides? (Then another tile holds it too.) */
 const atBorder = (geo, t, x, near = 1e-7) => { const loc = apply(inv(t.M), x); return geo.hex[t.y].sides.some((s) => s.chord === undefined && mdot(loc, s.n) > -near); };
 
@@ -727,7 +727,9 @@ export function reroot(st, geo = null, at = ORIGIN) {
   const hintFrom = (h && h.root === st.root && geo.M && geo.M[h.root])
     ? { y: h.y, par: h.par, M: tidyHigh(mul(geo.M[h.root], h.rel)) }
     : null;
-  let t = (hintFrom && locate(geo, at, hintFrom, maxSteps, null, 1e-9, false, null, out))
+  // (deep in a cusp of the tile that the page stands on it is another copy of that one, and it is reckoned: tile-locate.js, roundCusp)
+  let t = (cuspUnder(geo.hex[st.root], st.view, at) >= 0 && { y: st.root, par: 0, M: st.view })
+    || (hintFrom && locate(geo, at, hintFrom, maxSteps, null, 1e-9, false, null, out))
     || locate(geo, at, null, maxSteps, null, 1e-9, false, null, out);
   if (!t && out.funnel) {
     // In an open funnel no tile is under the middle: the page stands on the tile at the foot of the middle on the
@@ -737,6 +739,8 @@ export function reroot(st, geo = null, at = ORIGIN) {
     t = locate(geo, foot, ft, 4000, plain, 1e-7, true, null, {}) || locate(geo, foot, ft, 4000, null, 1e-7, true, null, {});
   }
   if (!t) return st;
+  const cusp = cuspUnder(geo.hex[t.y], t.M, at);
+  if (cusp >= 0) { st.root = t.y; st.view = roundCusp(geo.hex[t.y], evenAt(geo, t, cusp), cusp, at).M; return st; }
   if (!out.funnel && !plain(t) && atBorder(geo, t, at)) t = locate(geo, at, null, 4000, plain) || t;
   // (tidy: a motion reached by a long walk back from far away is no longer exactly a motion; make it one again)
   const oldView = st.view;
@@ -908,7 +912,7 @@ export function moveView(st, V) {
 // large, cancelling translations to recover it from an old address. The
 // second column is the waist normal. Its foot and tangent give the frame at
 // the nearest point, and row 3 gives the signed distance along the waist.
-export function tubeView(st, V, flip = det(V) < 0) {
+export function tubeView(st, V, flip = flipOf(V) < 0) {
   const L = st.cuts[1].len, h = Math.hypot(1, V[7]);
   const t = Math.asinh(V[6] / h), turns = Math.round(t / L);
   if (!turns) return tidyHigh(V);

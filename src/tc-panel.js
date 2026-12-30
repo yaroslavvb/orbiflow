@@ -14,6 +14,7 @@
 //   noTime                  the print stands still, and there is no tab for time
 //   whyNot                  what the card's line says for a moment, or ''
 //   problem                 what the fluid's builder says of the assignment, or ''
+//   lacks                   not all of the surface's generators were found (tc-walls.js)
 
 import { stepHolds, tcImages, tcIsPlain } from './tc-store.js';
 import { tcValidPerms } from './tc-kernel.js';
@@ -247,7 +248,7 @@ function headHtml(v, tab, { tabs, plainColor, plainTime, plainPairs }) {
  * What the card has to say: why nothing can be set; a gray count's reason; a draft's trouble, or the fluid's.
  * (No "Index N: ..." footer line: his note of Mon 14 Dec 2026, 21:11, "get rid of the group row and the text below that says index something".)
  */
-function noteOf(v, tab, { half, bare }, { draft, whyNot, problem }) {
+function noteOf(v, tab, { half, bare }, { draft, whyNot, problem, lacks }) {
   let note = '', tone = '';
   if (v.wait) note = 'One moment: the Jets are getting ready.';
   else if (v.off) { note = v.off; tone = 'warn'; }
@@ -255,6 +256,7 @@ function noteOf(v, tab, { half, bare }, { draft, whyNot, problem }) {
   else if (whyNot) note = whyNot + '.';   // (a gray count was pressed: why it is gray, for a moment)
   else if (draft && tab === 'color') { note = 'Not on the picture yet: ' + draft.bad + '.'; tone = 'warn'; }
   else if (problem && !tcIsPlain(v.a)) { note = problem; tone = 'warn'; }
+  else if (lacks) { note = 'Not all generators were found.'; tone = 'warn'; }
   else if (half) note = half.note;
   return { note, tone };
 }

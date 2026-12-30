@@ -43,7 +43,7 @@
 //
 // It imports no DOM and no GL.
 
-import { I3, apply, mul, inv, det } from './hyp.js';
+import { I3, apply, mul, inv, flipOf } from './hyp.js';
 import { det3, parseHexRgb, rgbToLin } from './gl-math.js';
 import { geometry, acrossCut, inCollar } from './tree.js';
 import { rigidTriangle, fanRays, TUBE, BOUND_RIB, BOUND_WMAX } from './subtiling.js';
@@ -167,7 +167,7 @@ function quotientWalk(model, dark) {
   const t = newTable(2 + P);
   putInks(t, QUOTIENT_PALETTE, dark, [...new Set(hue.filter((_, y) => !geo.hex[y].flat || strip))]);
   putHexagons(t, geo, { hue, by: () => (famous ? BY.fold : BY.flips), seam: famous || strip ? LOOK.edge : LOOK.seam, lines, strip, ink: inkBeyond(model, dark) });
-  const more = { at: [st.root, det(st.view) < 0 ? 1 : 0, famous ? 3 : 0], reach: reachOf(geo) };
+  const more = { at: [st.root, flipOf(st.view) < 0 ? 1 : 0, famous ? 3 : 0], reach: reachOf(geo) };
   if (famous) {
     famous.tri.normals.forEach((n, k) => t.put(k, 1, [...J(n), LOOK.edge]));
     more.pre2 = mul(inv(famous.F), mul(inv(geo.M[famous.root]), st.view));
@@ -254,7 +254,7 @@ function tubeRule(model, dark) {
   t.put(9, 1, [len, kind.cells, Math.sinh(stripHeight(len)), 0]);
   const ink = inkBeyond(model, dark);
   for (const above of [false, true]) t.put(AT.beyond + above, 1, [...ink(st.cuts[1], above), 1]);
-  return ruleOf('quotient', SKIN.tube, 1, t, { at: [0, det(st.view) < 0 ? 1 : 0, 0] });
+  return ruleOf('quotient', SKIN.tube, 1, t, { at: [0, flipOf(st.view) < 0 ? 1 : 0, 0] });
 }
 
 /** The Pants on 2222, ∗2222 and 2∗22: the rectangles about every feature of one period (pants-flat.js, flatCells), and the period as two translations, the first along the cut. */
@@ -298,7 +298,7 @@ const KINDS = new Set(['quotient', 'pants']);
 /** What a surface's shape is, whatever the view: with the pair of pants the picture stands on, for the home frame is its own. */
 function shapeOf(model) {
   const st = model.st;
-  if (model.kind === 'H') return `H:${shapeKey(st)}|${st.root}|${det(st.view) < 0 ? 1 : 0}`;
+  if (model.kind === 'H') return `H:${shapeKey(st)}|${st.root}|${flipOf(st.view) < 0 ? 1 : 0}`;
   if (model.kind === 'S') return `S:${st.key}|${flips(model)}`;
   return `${model.euclid ? `E:${st.key}` : `P:${st.pair.join('')}:${st.other.join('')}`}:${st.len}:${st.tw || 0}|${flips(model)}`;
 }

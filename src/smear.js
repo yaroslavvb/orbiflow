@@ -78,9 +78,16 @@ export function between(a, b, t) {
   return { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y), nx: a.nx + t * (b.nx - a.nx), ny: a.ny + t * (b.ny - a.ny), go: a.go + t * (b.go - a.go), h: a.h + t * (b.h - a.h), q: a.q + t * (b.q - a.q), H: a.H + t * (b.H - a.H), Q: a.Q + t * (b.Q - a.Q), d };
 }
 
-// (one outline at a time, some thousand of them a picture: what one is made of is kept here, and nothing is made for it)
-const rear = [], cut = { x: 0, y: 0, nx: 0, ny: 0, go: 0, h: 0, q: 0, H: 0, Q: 0, d: null };
-let begun = false;
+/** That place `m` where the thing goes from the one to the other as an arc does: from the straight way out to the circle on which both of them stand, each with the way across it. */
+export function onArc(m, a, b) {
+  const x = a.nx - b.nx, y = a.ny - b.ny, r = ((a.x - b.x) * x + (a.y - b.y) * y) / (x * x + y * y || 1), l = Math.hypot(m.nx, m.ny) || 1, out = r * (1 / l - 1);
+  m.x += out * m.nx; m.y += out * m.ny; m.nx /= l; m.ny /= l;
+  return m;
+}
+
+// (one outline at a time, some thousand of them a picture: what one is made of is kept here, and nothing is made for it. `arcs`: the radius of the circle that it goes along, and then it is kept as layArcs takes it, both ways; 0: it goes straight from place to place. `leaps`: this place stands where the one before it did)
+const front = [], rear = [], cut = { x: 0, y: 0, nx: 0, ny: 0, go: 0, h: 0, q: 0, H: 0, Q: 0, d: null };
+let begun = false, arcs = 0, leaps = false;
 /** As `between`, for an outline alone, that is done with the place before it asks for another. */
 function cutAt(a, b, t) {
   const s = 1 - t;
@@ -97,13 +104,60 @@ function putPlace(ctx, { x, y, nx, ny, go, d }, h, q, out, at, hair, dpr) {
   for (let side = -1; side < 2; side += 2) {
     const u = P * (side > 0 ? first : 1 - first), j = Math.min(P - 1, Math.floor(u)), f = u - j, o = 2 * j;
     const px = mx + side * half * nx + (j ? (1 - f) * d[o - 2] : 0) + f * d[o], py = my + side * half * ny + (j ? (1 - f) * d[o - 1] : 0) + f * d[o + 1];
-    if (side > 0) rear.push(px, py); else if (begun) ctx.lineTo(px, py); else { ctx.moveTo(px, py); begun = true; }
+    if (arcs) (side > 0 ? rear : front).push(px, py, (leaps ? -1 : 1) * (ARC_NEAR + ARC_OF_WAY * Math.abs(go))); else if (side > 0) rear.push(px, py); else if (begun) ctx.lineTo(px, py); else { ctx.moveTo(px, py); begun = true; }
   }
 }
 function closeOutline(ctx) {
   // (it is filled, and a fill closes it. closePath() has Chrome look over all that the path holds by then: of the 60 ms that a picture of the glide of ∗642 took, Mon 28 Dec 2026, most were that)
-  for (let i = rear.length - 2; i >= 0; i -= 2) ctx.lineTo(rear[i], rear[i + 1]);
-  rear.length = 0; begun = false;
+  if (arcs) { const last = front.length / 3 - 1; if (last >= 0) { ctx.moveTo(front[0], front[1]); layArcs(ctx, front, 0, last, arcs); layArcs(ctx, rear, last, 0, arcs); } } else for (let i = rear.length - 2; i >= 0; i -= 2) ctx.lineTo(rear[i], rear[i + 1]);
+  front.length = rear.length = 0; begun = false;
+}
+/** An arc passes no further than this beside a place of an outline, px, and by so much of the way that the thing goes there further: the light of its smear changes over all of that. */
+const ARC_NEAR = 0.05, ARC_OF_WAY = 0.01, TAU = 2 * Math.PI;
+/** The largest circle that is laid by an arc, px (paint-2d.js has the largest that a canvas is given: from there on its middle has too few digits). */
+const ARC_MOST = 1e5;
+/** The arc that passes near enough to each of the n + 1 places of p (layArcs) from the i-th on, one after another (`on`: 1) or one before another (-1): what ctx.arc is told, or null where there is none. */
+function arcBy(p, i, n, on, round) {
+  const of = (k) => 3 * (i + on * Math.round(k)), first = of(0), last = of(n), isRound = n > 5 && Math.abs(p[first] - p[last]) + Math.abs(p[first + 1] - p[last + 1]) < Math.abs(p[first + 2]);
+  // (the circle through three of them. Of a stretch these are the middle one and the two next to its ends: what is not quite a circle is then as far beside it one way as the other)
+  const [a, b, c] = isRound ? [first, of(n / 3), of((2 * n) / 3)] : n > 5 ? [of(0.07 * n), of(n / 2), of(0.93 * n)] : [first, of(n / 2), last];
+  const ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], turn = ux * vy - uy * vx, u = ux * ux + uy * uy, v = vx * vx + vy * vy, dx = (vy * u - uy * v) / (2 * turn), dy = (ux * v - vx * u) / (2 * turn), x = p[a] + dx, y = p[a + 1] + dy, r = Math.hypot(dx, dy);
+  if (!(r < ARC_MOST)) return null;
+  // (it passes by the places, and between two of them it bends as the circle does; and where the line leaps, as good as not at all)
+  const back = turn < 0, own = (back ? -1 : 1) / r;
+  let long = 0;
+  for (let k = 0; k <= n; k++) {
+    const q = of(k), near = Math.abs(p[q + 2]), step = k ? Math.hypot(p[q] - p[q - 3 * on], p[q + 1] - p[q + 1 - 3 * on]) : 0;
+    if (Math.abs(Math.hypot(p[q] - x, p[q + 1] - y) - r) > near || (k && step * step * Math.abs(own - (isLeap(p, q, on) ? 0 : on / round)) > 8 * near)) return null;
+    long += step;
+  }
+  const from = Math.atan2(p[first + 1] - y, p[first] - x), to = isRound ? from + (back ? -TAU : TAU) : Math.atan2(p[last + 1] - y, p[last] - x);
+  // (an arc is about as long as the way from place to place: one that is not would go round the other way)
+  return isRound || r * ((((back ? from - to : to - from) % TAU) + TAU) % TAU) < 1.1 * long ? [x, y, r, from, to, back] : null;
+}
+/** Is there a leap between the place at q of p and the one before it, on the way that `on` says? (A line that went along itself is there on both sides of where it stands, and straight between.) */
+const isLeap = (p, q, on) => p[(on > 0 ? q : q + 3) + 2] < 0;
+/** … from a place to the one next to it: it bends there as the circle does. (null: it goes straight) */
+function arcTo(p, at, to, on, round) {
+  if (isLeap(p, 3 * to, on)) return null;
+  const x = p[3 * at], y = p[3 * at + 1], dx = p[3 * to] - x, dy = p[3 * to + 1] - y, half = 0.5 * Math.hypot(dx, dy), r = Math.abs(round), up = (Math.sign(round) * on * Math.sqrt(r * r - half * half)) / (2 * half), cx = x + dx / 2 - up * dy, cy = y + dy / 2 + up * dx;
+  return half < r && half > 1e-9 && r < ARC_MOST ? [cx, cy, r, Math.atan2(y - cy, x - cx), Math.atan2(y + dy - cy, x + dx - cx), round * on < 0] : null;
+}
+/**
+ * The places from the i-th to the j-th, one of the two before the other, of a line that goes along a circle or near it, [x, y, near, x, y, near…], into the path: by as few arcs as pass no further than `near` px beside each of them, one joined to the other.
+ * `round`: the circle's radius, less than nothing where the places go round it the way that ctx.arc calls counterclockwise. `near` with a minus: the line leaps straight from the place before to this one.
+ * The rim of a round picture that a hand zooms is two circles at every height of its smear. Until Tue 29 Dec 2026 they were laid from place to place, 5,500 calls of the canvas a picture in nearly every print (QUEUE.md, item 70).
+ */
+export function layArcs(ctx, p, i, j, round) {
+  const on = j < i ? -1 : 1;
+  for (let at = i; at !== j;) {
+    // (as far on as one arc goes: all the way, or to where it no longer does)
+    let n = Math.abs(j - at), arc = n > 1 ? arcBy(p, at, n, on, round) : null;
+    if (!arc) for (let beyond = n, m = (n = 1, beyond >> 1); m > n; m = (n + beyond) >> 1) { const is = arcBy(p, at, m, on, round); if (is) { arc = is; n = m; } else beyond = m; }
+    if (!arc) arc = arcTo(p, at, at + on, on, round);
+    at += on * n;
+    if (arc) ctx.arc(...arc); else ctx.lineTo(p[3 * at], p[3 * at + 1]);
+  }
 }
 /** In which row a place of a small thing stands: how far beside the way that the thing goes, px. */
 const rowOf = (c) => c.x * c.ny - c.y * c.nx;
@@ -115,16 +169,18 @@ function roundEnd(ctx, c, h, side, A, B, at, hair, dpr) {
   }
 }
 /**
- * The outline of a thing at one height of its smear, into the path. False: it is nowhere there for so long. `round`: its two ends are round, as the pen draws those of a line.
+ * The outline of a thing at one height of its smear, into the path. False: it is nowhere there for so long. `round`: its two ends are round, as the pen draws those of a line; `arc`: it bends as a circle does all along, and is laid by arcs.
  * `rows`: it is a small thing, whose places are rows across its way: at its sides along the way the outlines of all its heights lie one on another, however fast it goes, and there it is drawn in by the hair.
  */
-function outline(ctx, { places, round, rows }, dark, { from, at }, hair, dpr) {
+function outline(ctx, { places, round, rows, arc }, dark, { from, at }, hair, dpr) {
+  arcs = arc || 0;
   const last = places.length - 1, A = 2 * (1 - from * from), B = from * from, first = rows ? rowOf(places[0]) : 0, long = rows ? rowOf(places[last]) - first : 0, drawn = long > 0 ? hair / dpr : 0;
   let any = false, was = 0;
   for (let k = 0; k <= last; k++) {
     // (how much wider it is there than one that covers a place for just so long)
     const c = places[k], h = dark ? c.H : c.h, is = A * h - B * Math.abs(c.go);
-    if (k && was < 0 !== is < 0) { const m = cutAt(places[k - 1], c, was / (was - is)); putPlace(ctx, m, dark ? m.H : m.h, STEPS * from, drawn && drawn * (1 - (2 * (rowOf(m) - first)) / long), at, hair, dpr); any = true; if (is < 0) closeOutline(ctx); }
+    leaps = arc && k > 0 && c.x === places[k - 1].x && c.y === places[k - 1].y;
+    if (k && was < 0 !== is < 0) { const m = cutAt(places[k - 1], c, was / (was - is)); if (arc) onArc(m, places[k - 1], c); putPlace(ctx, m, dark ? m.H : m.h, STEPS * from, drawn && drawn * (1 - (2 * (rowOf(m) - first)) / long), at, hair, dpr); any = true; if (is < 0) closeOutline(ctx); }
     if (is >= 0) {
       if (round && k === 0) roundEnd(ctx, c, h, -1, A, B, at, hair, dpr);
       putPlace(ctx, c, h, dark ? c.Q : c.q, drawn && drawn * (1 - (2 * (rowOf(c) - first)) / long), at, hair, dpr); any = true;
@@ -195,7 +251,7 @@ export function forShare({ rgb, own }, ground, alpha, share) {
   return all ? (lightOut(G + share * (lightIn(ground + alpha * all) - G)) - ground) / all : alpha * share;
 }
 /**
- * Things of one colour, [{ places, round, rows, alpha, far, size }…], at every height of their smears, one height over another. (`round`, `rows`: outline; `far`: how far each went at
+ * Things of one colour, [{ places, round, rows, arc, rim, alpha, far, size }…], at every height of their smears, one height over another. (`round`, `rows`, `arc`: outline; `rim`: it goes with the chart, and with no point of the picture; `far`: how far each went at
  * the most, `size`: how large it is, px.) → was anything laid?
  *   dark     their dark edges are meant; else the yellow
  *   rgb      the colour, and `own`: how strong it is itself
@@ -224,7 +280,10 @@ export function fillSmears(ctx, things, { dark, rgb, own, ground, soft, dpr }) {
     }
     if (!(top > 0)) continue;
     // (no more heights than that has px, or pixels where it has few: what hardly goes is laid once, as the pen lays it; nor steps of light that an eye tells apart)
-    const count = i === 1 ? sets[i].length : 0, n = Math.min(many[i], count > 3 * MANY ? MOST_OF_DASHES : count > MANY ? MOST_OF_MANY : MOST_HEIGHTS, 3 + Math.ceil(px), 1 + Math.ceil(dpr * px), 3 + Math.ceil(40 * own * Math.abs(main - ground)));
+    // (nor, of a ring and of a rim, steps that a canvas of 255 has not: a height that shows less than one of those shows nothing, or takes from the page and gives nothing for it. Of the rim of a picture that a hand zooms fast all were such, since it
+    // is as faint all round: until Wed 30 Dec 2026 it was gone on his laptop in a zoom of more than a seventh a picture by night and a fourteenth by day, and came back at once as the hand held still)
+    const count = i === 1 ? sets[i].length : 0, steps = sets[i].every((t) => t.arc || t.rim) ? Math.max(2, Math.ceil(255 * Math.abs(lightOut(G + top * light(own)) - ground))) : MOST_HEIGHTS;
+    const n = Math.min(many[i], count > 3 * MANY ? MOST_OF_DASHES : count > MANY ? MOST_OF_MANY : MOST_HEIGHTS, 3 + Math.ceil(px), 1 + Math.ceil(dpr * px), 3 + Math.ceil(40 * own * Math.abs(main - ground)), steps);
     const heights = heightsOf(rgb, own, ground, n, top, [...by.values()].filter((g) => g.stands).map((g) => 1 / g.k));
     for (const { e, f, style } of heights) {
       let here = false;

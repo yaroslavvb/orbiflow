@@ -1,7 +1,7 @@
 // fluid-domain-frame.js — the motion that takes the picture to the fluid's piece, now and a frame ago, and how far the picture
 // went between the two.
 
-import { I3, ORIGIN, mul, apply, inv, det, toDisc, fromDisc, tidy } from './hyp.js';
+import { I3, ORIGIN, mul, apply, inv, flipOf, toDisc, fromDisc, tidy } from './hyp.js';
 import { goneSince, heldView } from './slider-hold.js';
 import { shiftOf } from './flat.js';
 import { invE } from './euclid-model.js';
@@ -50,7 +50,7 @@ export function picToDomMatrix(model, domain, at = ORIGIN) {
     if (colorPerm && bestWall.colorSwap) colorPerm = crossInk(domain.colorSym, colorPerm, bestWall.colorSwap);
   }
   T = tidy(T);
-  return { kind: 'H', M: T, flip: det(T) < 0, ...(colorPerm ? { colorPerm } : null) };
+  return { kind: 'H', M: T, flip: flipOf(T) < 0, ...(colorPerm ? { colorPerm } : null) };
 }
 
 /**

@@ -1,7 +1,7 @@
 // fluid-domain-hyp.js — a hyperbolic surface's own piece: the walls to the copies of one point of its middle pair of pants,
 // found by a walk over the tiles and closed under products; and the piece of a tube (ff, f∗, f×).
 
-import { FLIP_X, FLIP_Y, ORIGIN, unitPt, mul, mulInto, apply, inv, invInto, det, toOrigin, tidy, tidyInto, tx } from './hyp.js';
+import { FLIP_X, FLIP_Y, ORIGIN, unitPt, mul, mulInto, apply, inv, invInto, det, toOrigin, tidy, tidyInto, tidyDistantInto, tx } from './hyp.js';
 import { geometry, areaOf, mirrorsIn, inCollar, cusped, star238cWallSwapsFromMats } from './tree.js';
 import { knownWithin } from './tile-set.js';
 import { scrollIsometry } from './scroll-frame.js';
@@ -31,7 +31,8 @@ export function hyperbolicDomain(model, key, frame) {
 
   const measure = areasOf(st), fits = measure.compact && mayFit(st), domPants = homeOfPiece(st, geo, measure);
   let p0 = ownPoint(geo.hex[domPants]);
-  const C0 = frame ? tidy(mul(scrollIsometry(frame), toOrigin(p0))) : toOrigin(p0);
+  // (a print's frame may stand five units off after a cut, and more. It is a motion to its last digits as it is made, and tidy left 1e-9 for 1e-12 there: its far walls were a tenth of a unit and more beside their places)
+  const C0 = frame ? mul(scrollIsometry(frame), toOrigin(p0)) : toOrigin(p0);
   const C0inv = inv(C0);
   if (frame) p0 = apply(C0inv, ORIGIN);
 
@@ -383,20 +384,6 @@ function isWhole(st, poly, measure, reach, same) {
     // A short neck can hide the rest of a funnel surface for two successive walks.
     // If the open rim intervals do not match the funnels, take the last walk too.
     || (reach >= 6.8 && same && (st.F > 0 ? rim.runs === st.F : rim.edges === 0));
-}
-
-// A long walk can leave a small O(2,1) error on a far tile. Dividing the whole
-// position by sqrt(z² - x² - y²) magnifies it enough to split one image into
-// several. Keep the spatial column, with length sinh(d), and the directions
-// of travel in the two frames. The map is a boost along them, carrying the
-// perpendicular direction with the tile's parity.
-function tidyDistantInto(out, g, flip) {
-  const s = Math.hypot(g[2], g[5]), h = Math.hypot(1, s), t = Math.hypot(g[6], g[7]);
-  const u = g[2] / s, v = g[5] / s, a = g[6] / t, b = g[7] / t;
-  const k = flip ? -1 : 1;
-  out[0] = h * u * a + k * v * b; out[1] = h * u * b - k * v * a; out[2] = g[2];
-  out[3] = h * v * a - k * u * b; out[4] = h * v * b + k * u * a; out[5] = g[5];
-  out[6] = s * a; out[7] = s * b; out[8] = h;
 }
 
 /**

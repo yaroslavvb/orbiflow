@@ -16,16 +16,18 @@
 // A generator that belongs to no feature (a glide reflection of 23∗, a translation through a handle) is called by the word
 // for its kind, KIND_WORDS, which a row of Time + Color says of every generator.
 //
-// Which feature a generator belongs to is read off the picture's own scene: the points it lists for each feature, and
-// which of them the generator keeps in place. Pure: no page, no canvas.
+// Which feature a generator belongs to is read off a scene of the surface (pattern.js), laid out round the piece: the points it
+// lists for each feature, and which of them the generator keeps in place. Pure: no page, no canvas.
 
 import { featuresOf, isCorner } from './model.js';
 import { orderText } from './signature.js';
 import { scene } from './pattern.js';
 import { picToDomMatrix } from './fluid-domain.js';
-import { tileHere } from './tile-locate.js';
-import { describeIso, apply3, mul3, invIso, dot3, cross3 } from './tc-group.js';
-import { mdot } from './hyp.js';
+import { evenAt, neatTile, pantsFrom } from './tree.js';
+import { locate } from './tile-locate.js';
+import { rootTile } from './tile-walk.js';
+import { describeIso, apply3, mul3, invIso, dot3, cross3, onH } from './tc-group.js';
+import { I3, ORIGIN, footOf, footOn, frameAt, inv, mcross, mdot, slideOn, tidyFar, toOrigin, unitLn } from './hyp.js';
 import { isPort } from './marks.js';
 import { subNum } from './sphere.js';
 
@@ -198,9 +200,10 @@ export function namesOf(namer, gens) {
 // which feature a generator belongs to
 
 /**
- * How far from the middle of the picture the marks are looked for that tell a name: on the hyperbolic plane near it
- * first, and farther only where a mark farther out could change the name. (Until 23 Dec 2026 it was 6 at once: seventeen
- * thousand tiles of ∗237, while a hand waited for the names of three generators that all stand by the middle.)
+ * How far from the middle of the picture the marks are looked for that tell a name; on the hyperbolic plane from the piece's
+ * own point, near it first, and farther only where a mark farther out could change the name. (Until 23 Dec 2026 it was 6 at
+ * once: seventeen thousand tiles of ∗237, while a hand waited for the names of three generators that all stand by the middle.
+ * The last of them is a tube's alone: on the others what these do not tell is looked for at the generator's own place, nameThere)
  */
 const REACHES = { H: [2, 2.8, 3.6, 4.6, 6], E: [9], S: [2] };
 
@@ -247,16 +250,28 @@ export function createGenNamer(m, base, p0 = null) {
   const places = namedPlaces(m), byId = new Map(places.map((p) => [p.id, p]));
   const none = { places, byId, name: () => null };
   if (!m || m.kind === 'B' || !base || base.kind !== m.kind) return none;
-  const kind = m.kind;
-  let P;
-  try { P = picToDomMatrix(m, base); } catch { P = null; }
-  if (!P) return none;
+  const kind = m.kind, isPlane = kind === 'H' && !m.st.elementary;
+  let P = null;
+  try { P = isPlane ? null : picToDomMatrix(m, base); } catch { /* the piece is not this picture's */ }
+  if (isPlane ? !base.geo : !P) return none;
   const o = p0 || (kind === 'H' ? [0, 0, 1] : base.p0 || [0, 0, 1]);
-  // (a generator in the piece's frame, as a motion of the picture; and the piece's own point there)
-  let toPic, oPic;
-  if (kind === 'H') {
+  // (a generator in the piece's frame, as a motion of the picture that the marks are listed in; and the piece's own point there)
+  let toPic, oPic, laid = null;
+  if (isPlane) {
+    // (they are listed as they lie round the piece's own point, on the shape that the piece was made of, and not as the picture stands and what a slider has made of the surface since. Until Wed 30 Dec 2026 a far mirror had the names of its
+    //  corners in one place of the picture and none in the next, on one typed surface in three: the page that a link opens called the generators otherwise than the page that made it.
+    //  laid(T): the surface as it lies where T has taken the piece, or another picture of it, told from the tile in the middle there: so what is near is known to its last digits)
+    const { geo, domPants, C0, midInv } = base, own = { root: domPants, view: midInv ? mul3(midInv, C0) : C0 };
+    const lying = (root, view) => { const st = { ...geo.st, root, view }; return { ...m, st, geo: { ...geo, st, M: pantsFrom(geo, root, view) } }; };
+    laid = (T, { root, view } = own) => {
+      const there = lying(root, mul3(T, view)), out = {}, t = locate(there.geo, ORIGIN, null, 400, null, 1e-7, true, null, out) || out.funnel;
+      return t ? lying(t.y, neatTile(geo, evenAt(geo, t, 1))) : there;
+    };
+    toPic = (G) => G;
+    oPic = o;
+  } else if (kind === 'H') {
     const M = base.mid ? mul3(base.midInv, P.M) : P.M, Mi = invIso('H', M);
-    toPic = (G) => mul3(Mi, mul3(G, M));
+    toPic = (G) => tidyFar(mul3(Mi, mul3(G, M)));
     oPic = apply3(Mi, o);
   } else if (kind === 'E') {
     const Vi = P.Vi, V = invIso('E', Vi), steps = homeSteps(m, base, o), h = steps && (steps[0] || steps[1]) ? slideOf(base, steps) : null, hi = h ? invIso('E', h) : null;
@@ -270,18 +285,14 @@ export function createGenNamer(m, base, p0 = null) {
   const feats = featuresOf(m), byCut = new Map();
   for (const ft of feats) if (ft.cut !== undefined && (ft.kind === 'mirror' || ft.kind === 'funnel' || ft.kind === 'cross' || ft.kind === 'halfFunnel')) byCut.set(ft.cut, ft.key);
   // The marks within each reach, listed when they are asked for; and `holds(z)`: whether every mark as high on the
-  // hyperboloid as z is among them. (The widest holds all that is looked at. It is the only one for a tube, and with the
-  // middle of the picture in an open funnel: no tile is there to list them from, and the nearest one may be out of reach.)
-  const reaches = kind === 'H' && (m.st.elementary || !tileHere(m.geo)) ? REACHES.H.slice(-1) : REACHES[kind], lists = [];
-  const marksWithin = (i) => {
-    if (!lists[i]) {
-      let sc;
-      try { sc = scene(m, reaches[i], { cache: false, skipSegs: true }); } catch { sc = null; }
-      const far = i === reaches.length - 1 ? Infinity : Math.cosh(reaches[i] - 0.01);
-      lists[i] = { sc, pts: sc ? taggedPoints(m, sc, feats, byCut).filter((t) => byId.has(t.id)) : [], holds: (z) => far === Infinity || z < far };
-    }
-    return lists[i];
+  // hyperboloid as z is among them. (The widest holds all that is looked at. It is the only one for a tube. Where these say nothing yet of a generator of the plane, those round its own place do: nameThere)
+  const listed = (at, reach, skipSegs = true) => {
+    let sc;
+    try { sc = scene(at, reach, { cache: false, skipSegs, from: laid && rootTile(at.geo) }); } catch { sc = null; }
+    return { sc, pts: sc ? taggedPoints(m, sc, feats, byCut).filter((t) => byId.has(t.id)) : [] };
   };
+  const reaches = laid ? REACHES.H.slice(0, -1) : kind === 'H' ? REACHES.H.slice(-1) : REACHES[kind], lists = [];
+  const marksWithin = (i) => (lists[i] ||= { ...listed(laid ? laid(I3) : m, reaches[i]), holds: !laid && i === reaches.length - 1 ? () => true : (z) => z < Math.cosh(reaches[i] - 0.01) });
   const scale = kind === 'E' ? Math.max(1e-9, Math.hypot(base.e1 ? base.e1[0] : 1, base.e1 ? base.e1[1] : 0)) : 1;
   const EPS = 2e-5;
 
@@ -296,7 +307,7 @@ export function createGenNamer(m, base, p0 = null) {
    * from the foot of the piece's own point; and how high it stands where it comes to the point X at infinity's own
    * horocycle, inside which no mirror has a corner.
    */
-  function lineOf(what) {
+  function lineOf(what, oPic) {
     if (kind === 'E') {
       const at = what.axis.at, u = what.axis.dir, q = [at[0] + ((oPic[0] - at[0]) * u[0] + (oPic[1] - at[1]) * u[1]) * u[0], at[1] + ((oPic[0] - at[0]) * u[0] + (oPic[1] - at[1]) * u[1]) * u[1]];
       return {
@@ -338,10 +349,36 @@ export function createGenNamer(m, base, p0 = null) {
     let what;
     try { what = describeIso(kind, toPic(G)); } catch { return null; }
     for (let i = 0; i < reaches.length; i++) { const got = nameBy(what, marksWithin(i)); if (got !== undefined) return got; }
-    return null;
+    return laid ? nameThere(G, what) : null;
   }
-  /** What the marks of one reach say: the name, null where it has none, or undefined where a mark farther out could change that. */
-  function nameBy(what, { sc, pts, holds }) {
+  /**
+   * The name of a generator that the marks near the piece's own point do not tell: by those round its own place. That is the point that it turns about; or its line, from the foot of the piece's own point on, a step farther to either side at a
+   * time, for a side of a typed surface's mirror may be eleven units long; or down its cusp the place where it goes by one unit.
+   */
+  function nameThere(G, what) {
+    const { at } = what, own = { ...what }, isMirror = what.type === 'mirror', deep = at ? Math.max(0, Math.log(2 * G[8] - 2) / 2) : 0;
+    const c = what.centre || (at ? onH([(Math.sinh(deep) * at[0]) / at[2], (Math.sinh(deep) * at[1]) / at[2]]) : footOn(oPic, what.axis)), T = toOrigin(c);
+    for (const key of ['centre', 'axis', 'at']) if (what[key]) own[key] = apply3(T, what[key]);
+    // (it is come to by steps of five units and less, each from the tile that the last one has come to: so what a step leaves beside the truth grows by the way that is left, and not by its square)
+    const far = Math.hypot(c[0], c[1]), n = Math.ceil(Math.asinh(far) / 5), step = Math.sinh(Math.asinh(far) / n) / far;
+    let here = laid(I3);
+    for (let i = 0; i < n; i++) here = laid(toOrigin(onH([c[0] * step, c[1] * step])), here.st);
+    const { sc, pts } = listed(here, 2.8, !isMirror);
+    // (and a mirror goes on as the tile there has it, to its last digits)
+    if (isMirror) own.axis = (sc?.segs || []).map(([a, b]) => unitLn(mcross(a, b))).find((l) => Math.abs(Math.abs(mdot(l, own.axis)) - 1) < 1e-6 && Math.abs(l[2]) < 1e-3) || own.axis;
+    const F = own.axis ? frameAt(footOf(own.axis), [-own.axis[1], own.axis[0], 0]) : null, along = (s) => slideOn(F, inv(F), s), last = F ? 4 : 0;
+    for (let i = 0, ends = [here, here]; ; i++) {
+      const got = nameBy(own, { sc, pts, holds: (z) => i === last || z < Math.cosh(2.5 + 5 * i) }, ORIGIN);
+      if (got !== undefined || i === last) return got ?? null;
+      ends = [5, -5].map((by, k) => {
+        const next = laid(along(-by), ends[k].st), back = along(by * (i + 1));
+        for (const t of listed(next, 2.8).pts) pts.push(t.p ? { id: t.id, p: apply3(back, t.p) } : { id: t.id, X: apply3(back, t.X) });
+        return next;
+      });
+    }
+  }
+  /** What the marks of one reach say: the name, null where it has none, or undefined where a mark farther out could change that. `from`: the foot of which point on its line the marks along it are counted from. */
+  function nameBy(what, { sc, pts, holds }, from = oPic) {
     if (what.type === 'roto') {
       // (a round surface's crosscap: the turn with a reflection whose axis is the pole of the crosscap's circle, and
       //  the map to the point opposite, which is the crosscap of × itself)
@@ -392,7 +429,7 @@ export function createGenNamer(m, base, p0 = null) {
       }
       return null;
     }
-    const line = lineOf(what), on = [];
+    const line = lineOf(what, from), on = [];
     for (const t of pts) {
       if (t.p) { if (line.off(t.p) < EPS) on.push({ pl: byId.get(t.id), t: line.t(t.p), z: t.p[2] }); }
       else if (t.X) { const ti = line.tInf(t.X); if (ti !== null) on.push({ pl: byId.get(t.id), t: ti, z: line.zInf(t.X) }); }

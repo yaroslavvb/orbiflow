@@ -10,7 +10,7 @@
 //   piecesOf(m)      Contract E 3D piece descriptors: ball | plate | tube
 //   canCutM / preview / doCut / doJoin, setLen / setTw / rangeOf, pan / shift / fence, encode / decode
 
-import { I3, FLIP_Y, mul, inv, det, tx, rot, apply, slide, dist, fromDisc, posOf, matDiff, ORIGIN, tidyHigh } from './hyp.js';
+import { I3, FLIP_Y, mul, inv, flipOf, tx, rot, apply, slide, dist, fromDisc, posOf, matDiff, ORIGIN, tidyHigh } from './hyp.js';
 import { parseSignature, classifySignature, orderText, sigTextOf, sigTokenOf, COLORS, LETTERS } from './signature.js';
 import { keyOf, defaultState, geometry, reposition, pieces, partOf, partKeys, hold, isGeoStale, setLength, setTwist, moveView, reroot, tubeView, cusped, funnelled, funnelAt, checkState, centreView, homeRoot, isCross, mirrorsIn, advanceStar238cPerm, LEN_MIN, LEN_MAX, LEN_FLOOR, LEN_CEIL } from './tree.js';
 import { tileHere, locate } from './tile-locate.js';
@@ -814,11 +814,13 @@ export function viewToken(m) {
   if (m.kind === 'E') return viewTokenEuclid(m.st);
   const V = m.st.view;
   if (!V.every(Number.isFinite)) return '';
-  const flip = det(V) < 0, P = flip ? mul(V, FLIP_Y) : V;
+  const flip = flipOf(V) < 0, P = flip ? mul(V, FLIP_Y) : V;
   const p = posOf(P), d = Math.acosh(Math.max(1, p[2])), phi = d > 1e-9 ? Math.atan2(p[1], p[0]) : 0;
-  const R = mul(inv(mul(rot(phi), tx(d))), P);
+  // (how the tile lies turned: far off, by which way the picture's middle lies from it. By what is left of the view once it is slid home that had no digit any more eleven units on: a link made as deep in a cusp of ∞∞∞ opened turned by up to
+  // half a turn, and no swipe up led out. Until Wed 30 Dec 2026)
+  const R = d > 8 ? null : mul(inv(mul(rot(phi), tx(d))), P), turn = R ? Math.atan2(R[3], R[0]) : Math.atan2(-P[7], P[6]);
   const finer = (v) => String(Math.round(v * 1e10) / 1e10);
-  return `${m.st.root}_${finer(phi)}_${finer(d)}_${finer(Math.atan2(R[3], R[0]))}` + (flip ? '_f' : '');
+  return `${m.st.root}_${finer(phi)}_${finer(d)}_${finer(turn)}` + (flip ? '_f' : '');
 }
 
 export function applyView(m, token) {

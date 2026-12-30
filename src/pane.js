@@ -1,6 +1,6 @@
 // pane.js — Extracts a convex Dirichlet tile (with glued edges and spinor maps) from tree.js for the Poincaré pane.
 
-import { FLIP_X, mul, inv, apply, det, dist, toOrigin } from './hyp.js';
+import { FLIP_X, mul, inv, apply, flipOf, dist, toOrigin } from './hyp.js';
 import { tilesWithin } from './tile-walk.js';
 import { areaOf, areaOfState, geometry, cusped, funnelled } from './tree.js';
 import { GH } from './vendor/psu.js';
@@ -30,7 +30,7 @@ export const surfaceArea = (m) => {
  * own so21ToPSU goes through a boost and loses the far ones).
  */
 export function spinorOf(M) {
-  const flip = det(M) < 0, s = flip ? -1 : 1;
+  const flip = flipOf(M) < 0, s = flip ? -1 : 1;
   // a^2 and a b, from which a (either root: a spinor is known up to sign) and b
   const a2r = (M[0] + s * M[4]) / 2, a2i = (M[3] - s * M[1]) / 2, abr = M[2] / 2, abi = M[5] / 2;
   const r = Math.hypot(a2r, a2i), ar = Math.sqrt(Math.max(0, (r + a2r) / 2)), ai = (a2i < 0 ? -1 : 1) * Math.sqrt(Math.max(0, (r - a2r) / 2));
@@ -195,7 +195,7 @@ export function tileOf(m, log = null, from = 0) {
     for (const t of tilesWithin(geoC, z)) {
       if (t.y !== rootY) continue;
       if (t.par === 0 || rootAllPar) {
-        const g = mul(t.M, M0ci), flip = det(g) < 0;
+        const g = mul(t.M, M0ci), flip = flipOf(g) < 0;
         if (!flip || allowFlip) take(g, flip);
         if (rootTop && t.par === 0) {
           const gf = mul(mul(t.M, FLIP_X), M0ci);

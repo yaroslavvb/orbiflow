@@ -112,7 +112,7 @@ export function stepHypWindow(ctx, clock, S) {
     syncPendingChild(hypZoomGL, lvH, ctx.currentDomain, {
       M: lvH.M, C: lvH.C, Cinv: lvH.Cinv, wantHalfR: lvH.wantHalfR, zoom: lvH.zoom, parentPpt: lvH.parentPhysPpt,
       enterPpt: lvH.enterPpt, exitPpt: lvH.exitPpt, isUhp: !!lvH.isUhp, isBand: !!lvH.isBand, aside: !!lvH.aside,
-      winMode: lvH.winMode || 0, winCenter: lvH.winCenter || null, winHalf: lvH.winHalf || null, feather: lvH.feather || 0.085, wantRes: lvH.wantRes || 0, perm: lvH.perm || null,
+      winMode: lvH.winMode || 0, winCenter: lvH.winCenter || null, winHalf: lvH.winHalf || null, feather: lvH.feather || 0.085, wantRes: lvH.wantRes || 0, perm: lvH.perm || null, paneAr: lvH.paneAr || 0,
       parentVelTex: ctx.carrier(), parentDyeTex: ctx.dyeFbo.read, parentDyeRes: ctx.DYE_RES, simTime: ctx.simTime, dt: childDt,
       forceFadeOut: !!lvH.forceFadeOut, dyeOnly: S.dyeOnly,
     }, ctx.pendingTransitions);

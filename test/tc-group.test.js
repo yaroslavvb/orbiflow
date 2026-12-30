@@ -5,6 +5,8 @@ import {
   mul3, apply3, invIso, cayleyBall, relationLattice, offsetsFit, offsetsWith, offsetsOpen, countOpen, describeIso, dirichletFaces,
   standardGens, smallerSets, mapBall, permShift, permCycles, permMul, permInv, wordText, reduceWord, imageOf, latticeAdd,
 } from '../src/tc-group.js';
+import { FLIP_Y, flipOf, horo, inv, mdot, mul, rot, tidyDistantInto, tx, ty } from '../src/hyp.js';
+import { rng } from './support.js';
 
 const PI = Math.PI;
 // --- the plane: mirrors, turns, slides
@@ -118,6 +120,25 @@ test('∗237: the only map into Z/n is the one that tells the two sides apart', 
   const small = smallerSets('H', p0, gens, { reach: 5 });
   assert.equal(small.length, 1);
   assert.equal(small[0].mats.length, 2);
+});
+
+test('what a motion of the hyperbolic plane is, it is however far it leads: a turn keeps its order and its point, a slide and a glide their length, and a mirror is one', () => {
+  // (until Wed 30 Dec 2026 the numbers of the matrix were asked, which have no digits left for it far out: a turn twelve units off had no order in one browser, and the 688th part of a round in the next)
+  const lot = rng(30), wrong = [], ask = (told, P, near, type, more) => {
+    const g = mul(mul(P, near), inv(P)), M = g[8] < 50 ? g : tidyDistantInto([], g, flipOf(near) < 0), what = describeIso('H', M), off = Math.acosh(M[8]).toFixed(1);
+    if (what.type !== type || !more(what)) wrong.push(`${told} ${off} off: ${what.type} ${what.order ?? ''} ${what.angle ?? what.length ?? ''}`);
+  };
+  for (let i = 0; i < 1500; i++) {
+    const at = 9 * lot(), P = mul(rot(6.3 * lot()), mul(tx(at), rot(6.3 * lot()))), n = 2 + Math.floor(97 * lot()), by = (i % 2 ? 1 : -1) * (2 * PI / n), len = 0.06 * 100 ** lot(), place = apply3(P, [0, 0, 1]);
+    ask(`a turn by ${by}`, P, rot(by), 'turn', (w) => w.order === n && Math.abs(Math.abs(w.angle) - Math.abs(by)) < 1e-6 && (n === 2 || w.angle * by > 0) && -mdot(place, w.centre) - 1 < 1e-6);
+    ask(`a slide of ${len}`, P, tx(len), 'slide', (w) => Math.abs(w.length - len) < 1e-6);
+    ask(`a glide of ${len}`, P, mul(tx(len), FLIP_Y), 'glide', (w) => Math.abs(w.length - len) < 1e-6);
+    ask('a mirror', P, FLIP_Y, 'mirror', (w) => Math.abs(mdot(place, w.axis)) < 1e-6 * place[2]);
+    ask('a turn round a cusp', P, horo(1), 'limit', () => true);
+    // (and a long slide whose line goes through the middle, or all but)
+    ask('a long slide', mul(rot(6.3 * lot()), ty([0, 1e-12, 1e-5, 0.3][i % 4])), tx(7.7 + 6 * lot()), 'slide', (w) => Math.abs(Math.hypot(w.axis[0], w.axis[1]) - Math.cosh([0, 0, 0, 0.3][i % 4])) < 1e-6);
+  }
+  assert.deepEqual(wrong.slice(0, 8), [], `${wrong.length} of 9000`);
 });
 
 test('∗238 in three colours: the mirrors swap as the page has them, and a wrong swap is told', () => {

@@ -13,7 +13,7 @@ import { pan, recentre, forgetCam } from './model.js';
 import { uhpBorelMotion, toUhp, chartGeom } from './chart.js';
 import { standOnBand, nearerWayUp, layPart } from './band-line.js';
 import { euclidSubtype, isFrieze, defaultRiemannView } from './euclid-chart.js';
-import { mul, inv, frameToward, dist, footOn, pointOn, tidy, straightStep, partStep, ORIGIN } from './hyp.js';
+import { mul, inv, frameToward, dist, footOn, pointOn, tidyFar, straightStep, partStep, ORIGIN } from './hyp.js';
 import { stepSphere } from './sphere.js';
 import { picToDomMatrix } from './fluid-domain.js';
 import { tcGens } from './tc-kernel.js';
@@ -214,7 +214,7 @@ export function createPagePlaces({ page, ask, parts, dom: { $, still, p2El, stag
     try {
       const P = picToDomMatrix(page.view.m, base);
       if (!P) return null;
-      const Mpic = page.view.m.kind === 'H' ? tidy(mul(inv(P.M), mul(M, P.M)))
+      const Mpic = page.view.m.kind === 'H' ? tidyFar(mul(inv(P.M), mul(M, P.M)))
         : page.view.m.kind === 'E' ? mul3(invIso('E', P.Vi), mul3(M, P.Vi))
           : page.view.m.kind === 'S' ? mul3(P.view, mul3(M, invIso('S', P.view))) : null;
       what = Mpic ? describeIso(page.view.m.kind, Mpic) : null;
