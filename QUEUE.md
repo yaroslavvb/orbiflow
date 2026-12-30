@@ -1034,6 +1034,7 @@ Left by the parts of 24 Dec that make everything ahead (Hub #544), each seen in 
   sharp pictures by the piece's own ink alone (`stepChildLifecycle`, `src/fluid-display-child.js`). Nothing is torn then, on 33f a stream changes
   its shape; but under a window the ink of a small piece stays at 512 texels a side (`dyeResUnderChild`, `src/plan-fluid.js`), softer than the
   one picture. A Fluid that has come to rest by itself has its ink's grid made larger and smaller again for those pictures (23∞ on an iPad).
+  Since Wed 30 Dec 2026 that holds for tablets, phones and Safari, for flat and round shapes, and for `f×` and `23f`. On a first-class card every other hyperbolic shape has no window, and gets its sharp pictures when the flow is stopped.
 - **Tools that add pops of both rules:** `tools/perf/verify-telemetry-pops.mjs` expects the old rule, and `tools/verdicts.mjs --compare --meter pops` pools the two.
 - **The sentence "pops counted a new way since 24 December 2026"** on the daily page (`POPS_CHANGED`, `tools/jerk-daily/lib/score.mjs`) can go after two weeks, on 7 Jan 2027.
 - **By day, beside a cusp or an open end, the last pixels by the disc's rim change in one picture where the pane's painters change places**: 20 % of white in 260 cells of `23∞`'s Pebbles, 22 % in 550 of `∗23∞`'s Drops, 14 % in 110 of `23∞`'s Voronoi, and on Klein's chart 34 % in 260 of `3333`'s Voronoi, where the painter that lays copies draws each at least a pixel wide. (By night none past 6 %.) The painter that lays copies lets the stones round a point go and keeps those at a cusp and along a cut, and the folding one pales them all alike (`sumOfPrint`, `src/chain-gl-rim.js`). With each stone let go by its own law, worked out in Node, the worst cell of `23∞`'s Pebbles changes by 1 % for 10 by day and by 0.3 for 3.5 by night.
@@ -1338,12 +1339,21 @@ Found while the Jets were given nozzles of 0.8 to open with (`REQUESTS.md`, p-7b
 
 **Done when** each is mended, or tried and found right.
 
-### 75. The flowing Jets are softer on the Surface than on the Pattern
+### 75. The running Jets on the Surface are still over 2 px to one on 59 of 100 hyperbolic surfaces
 
-- *Measured* Tue 29 Dec 2026 by the page's own number, on 157 surfaces at his laptop's window (1717 by 908, `tab=surface`, an M5's class of card); no note of his. In the middle of the list a texel of what the figure wears takes 1.6 px of the screen, on 64 surfaces more than 2, on 26 more than 4: `oo` 2.2, `ooo` 4.5, `o33` 4.9, `23∞` 7.9, `22f` 12.4, and two balls, `226` 6.6 and `225` 4.8. The Pattern has 1.5 or less nearly everywhere (item 33). He had `oo`, `ooo` and `22f` there that morning.
-- *Why.* The figure wears one picture of the Pattern, 2,048 px a side at the most (`FINEST`, `src/torus-print.js`), drawn anew in every frame, and a long neck, a funnel or a cusp shows a small part of it large. At rest a print that does not flow has up to eight finer ones (`src/fine-coat.js`); one that flows has none. On eight surfaces (`ff`, `f∗`, `23∞`, `∗23∞`, `o2222`, `oof`, `oooo`, `ooooooo`) the ink itself has only 512 texels a side besides.
-- *What may do.* In each frame one more picture, small, about the place that the figure enlarges most on the side that is seen (`finePlaces`, `src/fine-pictures.js`, knows such places). A larger picture for all would cost the card four times as much, and a busier card loses more pictures on his laptop (Hub #624).
-- *Done when* no figure of the catalogue has more than 2 px to a texel there where it is seen, for no more than 2 ms of the card a frame.
+Measured on Tue 29 Dec 2026 over the catalogue at his laptop's window, on a card of the first class, once the closed shape wore the running flow sharper (Hub #633); before, 65 of 100. Over 2 px by their ink on most and by their picture on 32, for a horn or many handles (`23∞` 7.5, `ooooooo` 8.2, `oooo` 2.9). What is left to try, by what it should give:
+
+1. A window of finer ink over the shape's whole picture. All is read in one picture now, so one window can have all of it, with a cell to each of its pixels: the ink of `oo`, `ooo` and `22f` would be as fine as their picture, 1.3, 1.8 and 2.8, and the piece could go back to 1,024. A window of 2,560 takes the M4 some six ms, one of 2,048 fewer; it wants measuring.
+2. A second, small picture for a horn: `23∞` 7.5 → 2.8, the other cusped ones under 2, for a quarter more pixels.
+3. Flat and round shapes, where nothing changed: `∞×` 4.7, `××` 4.1, `632` 3.6, `226` 6.6 and `225` 4.8 px to one of the picture. `××` and its like could be read off nearest copies as the hyperbolic ones are.
+
+Beside it:
+
+- **A still print on `ff`, `f∗` and `f×` is read off one picture, 3.3 px of the screen to one on `ff` and 4.7 on `f∗`.** The sharp ones can be had for them (`src/fine-pictures.js`), once the rings of such a print are as wide on the surface in every picture as other lines are (`penOf`); today they are some three px of whatever picture they are drawn in.
+- **With the scissors on the top line goes by the small Pattern, and never by the shape beside it**, on main too: sharp, where `oo` has 2.9 px of the screen to one, `ooo` 4.4 and `oooo` 12.4.
+- **As the scissors are put away a small shape is soft for one picture**: `237` changes by 47 levels to the next one, for 13 before, `2223` by 21 for 8. It wears the small pane's picture until its own is drawn, one picture later (`src/coat-place.js`, `src/torus-print.js`).
+
+**Done when** no figure of the catalogue has more than 2 px to one there where it is seen, for no more than 2 ms of the card a picture.
 
 ### 76. What a picture asks the card for (29 December)
 
