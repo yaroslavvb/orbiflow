@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { playState } from './support/play-state.js';
+import { lit } from './support/lit-view.js';
 import { createPlayRig } from './support/play-rig.js';
 import { makeModel, parseSignature, featuresOf, shift, pan, settle, refreshView, cuspDepth, CUSP_DEPTH_MAX, CUSP_DEPTH_MAX_UHP, funnelDepth, FUNNEL_DEPTH_MAX, placed, encode, cutsOf, setLen } from '../src/model.js';
 import { I3, ORIGIN, apply, dist, mul, inv, pointOn, slide, tidy, turnAbout } from '../src/hyp.js';
@@ -256,6 +257,36 @@ test('a glide that is lit takes the pattern onto itself, and is the shortest alo
     }
   }
   assert.deepEqual(Object.fromEntries(Object.entries(seen).map(([sig, ids]) => [sig, [...ids].join(' ')])), { '4*2': 'glide.0 glide.1', '22*': 'glide', '22x': 'glide ×', xx: 'glide.0 glide.1 ×₁ ×₂', '*x': 'glide ×', ix: 'glide ×', '2*i': 'glide' });
+});
+
+test('Left and Right of every strip, and the two turns of every rosette, light the motion that the picture has made of itself once Play has gone a leg that way: the least of the group, also where that is no generator of its own', () => {
+  // (QUEUE.md, item 72: until Wed 30 Dec 2026 ∗∞∞, 22∞, 2∗∞ and ∗22∞, whose generators are mirrors and half turns, lit nothing there, and no ∗n• did either)
+  const seen = {};
+  for (const sig of ['ii', 'ix', 'i*', '*ii', '22i', '2*i', '*22i', '2.', '3.', '5.', '7.', '*2.', '*3.', '*4.', '*5.', '*6.']) for (const euclidChart of sig.endsWith('.') ? ['plane', 'riemann'] : ['plane', 'ring']) {
+    const { m, ctrl } = makeRig(sig, { euclidChart }), base = baseFluidDomain(m), els = tcGroup(base).els, [right, left] = ['cw', 'ccw'].map((id) => ctrl.wayMatrix(id)), what = `${sig} on the ${euclidChart}`, P = picToDomMatrix(m, base), isRosette = sig.endsWith('.');
+    assert.ok(right && left, `${what}: something is lit`);
+    assert.ok([right, left].every((M) => els.some((el) => el.every((v, i) => Math.abs(v - M[i]) < 1e-9))), `${what}: what is lit is one of the group's`);
+    assert.ok(mul(right, left).every((v, i) => Math.abs(v - I3[i]) < 1e-9), `${what}: the one undoes the other`);
+    const [r, l] = [right, left].map((M) => toPicIso(m, P, M)), its = describeIso('E', right);
+    // (as Play goes: to the right and clockwise by the one, to the left and against the clock by the other)
+    if (isRosette) { const n = Number(/\d+/.exec(sig)[0]), angle = (M) => Math.atan2(M[3], M[0]); assert.ok(Math.abs(Math.abs(angle(l)) - (2 * Math.PI) / n) < 1e-9 && (n === 2 || (angle(l) > 0 && angle(r) < 0)), `${what}: ${angle(l)} and ${angle(r)}`); }
+    else {
+      const slides = els.map((M) => [M, describeIso('E', M)]).filter(([, w]) => ['slide', 'glide'].includes(w.type)); assert.ok(r[2] > 0 && l[2] < 0 && Math.abs(its.length - Math.min(...slides.map(([, w]) => w.length))) < 1e-9, `${what}: ${r[2]} and ${l[2]}`);
+    }
+    (seen[its.type] ??= new Set()).add(sig);
+  }
+  assert.deepEqual(Object.fromEntries(Object.entries(seen).map(([type, sigs]) => [type, [...sigs].join(' ')])), { slide: 'ii i* *ii 22i *22i', glide: 'ix 2*i', turn: '2. 3. 5. 7. *2. *3. *4. *5. *6.' });
+  // (a point that has no turn, and the bare plane, have nothing to light)
+  for (const sig of ['.', '1.', '*1.']) for (const id of ['cw', 'ccw']) assert.equal(makeRig(sig).ctrl.wayMatrix(id), null, sig);
+});
+
+test('what Left and Right of a strip light lies within its band, on the strip and on its ring', () => {
+  // (a slide has no line of its own and is shown from the piece's own point, which on most strips lies seven hundredths beyond the edge: there it stood beside the picture)
+  for (const sig of ['ii', 'i*', '*ii', '22i', '*22i']) for (const chart of ['plane', 'ring']) {
+    const seen = lit(sig, chart, 'slide'); for (let i = 0; i < 7; i++) seen.sharp();           // (it is made in the seventh picture at the latest)
+    const half = seen.m.st.L / 2, high = seen.sharp().flatMap(({ rows }) => rows.flat()).map(([x, y]) => Math.abs(seen.pane.toPoint(x, y)?.p?.[1] ?? Infinity));
+    assert.ok(high.length > 20 && Math.max(...high) < 0.95 * half, `${sig} on its ${chart}: up to ${Math.max(...high).toFixed(2)} from the middle line, and the band ends at ${half}`);
+  }
 });
 
 test('and it is the same glide in the picture however far a hand has pulled that by whole steps of the pattern', () => {
