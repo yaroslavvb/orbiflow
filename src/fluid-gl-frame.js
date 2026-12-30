@@ -159,7 +159,7 @@ export function installFrame(ctx) {
   function readMotion(args) {
     if (typeof args.dyeOnly === 'boolean') ctx.dyeOnly = args.dyeOnly;
     // (a closed figure wears this picture, and asks so many cells a side of the ink: torus-print.js, inkAsked)
-    // (and no more of them than the Pattern has where it has a window over all that it reads: fluid-display-hyp-child.js, hasAll)
+    // (and no more of them than the Pattern has where it has a window over all that it reads: fluid-display-hyp-child.js, windowHasAll)
     const asks = frame.kindNow === 'H' && args.worn > 0 ? args.worn : 0;
     if (!asks) ctx.windowHasAll = false;
     ctx.wornAsks = asks; ctx.wornWithin = args.wornWithin ?? 1; ctx.worn = asks && ctx.windowHasAll ? 1 : asks;
