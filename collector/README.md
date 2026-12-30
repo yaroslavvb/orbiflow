@@ -444,6 +444,15 @@ episode lists expose `loadContext` on the episode itself. `kpis.cpuPressure` cou
 are a subset of observed episodes. Their skips remain in all raw totals. These counts reuse the session
 query. No additional table or device identifier is needed.
 
+Pressure is of the whole machine: one busy core of 18 is `nominal`. Where the helper of `tools/frame-truth` runs on a Mac,
+`loadContext` also has `compositor` and `compositorMax`, how much of a core macOS's own compositor had: the mean of the
+episode and its highest two seconds, to the hundredth, 0 to 10 (since 29 Dec 2026). A compositor with too much to do leaves
+out pictures that the page handed over in time, and those are the `displayExternal` skips. From .6 on it counts as busy
+(`COMPOSITOR_BUSY` in `src/load-context.js`, with its reason). `kpis.macCompositor` counts, among the episodes with skips,
+`toldEpisodes`, `busyEpisodes`, `busySkips` and `busyScreenSkips`. All of these skips remain in every total. An episode's
+Markdown and the agents' list of recent skipped episodes give the share beside the skips that are the screen's own. An
+episode without the two fields says nothing of the Mac.
+
 ### Hitches and skip counter updates across recordings
 
 Both episode responses return `markFace` from `episodes.mark_face`. It describes

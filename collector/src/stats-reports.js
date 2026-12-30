@@ -10,7 +10,7 @@ import { describeReleaseTurn, readReleaseTurn } from '../../src/release-turn.js'
 import { describeRingWrap, ringWrapJump } from '../../src/ring-wrap.js';
 import { describeUnfoldSeams, recordedUnfoldSeams, unfoldSeamGap } from '../../src/unfold-seams.js';
 import { describeRiemannPole, recordedRiemannPole, riemannPoleGap } from '../../src/riemann-pole.js';
-import { cpuPressureCode, assessMachineLoad } from './load-context.js';
+import { COMPOSITOR_BUSY, assessMachineLoad, cpuPressureCode, percentOf, screensOwn } from './load-context.js';
 import { readFringe, describeFringe, FRINGE_PATCH_LIMIT } from '../../tools/jerk-daily/lib/fringe.mjs';
 import { readGround, describeGround, GROUND_LIMIT } from '../../tools/jerk-daily/lib/jet-ground.mjs';
 import { JET_MOTION_FIELDS, TC_INK_FIELDS, FRINGE_FIELDS, BAND_FIELDS, GROUND_FIELDS, jetMotionSummary } from './jet-motion.js';
@@ -408,6 +408,8 @@ function epLoadLabel(ep) {
   if (ml.pressureCode === 2) parts.push('high CPU pressure');
   const other = ml.reasons.filter((r) => r !== 'cpu-pressure');
   if (other.length) parts.push(`machine-loaded (${other.join(', ')})`);
+  const lost = screensOwn(ep);
+  if (lost) parts.push(lost);
   return parts.join(', ');
 }
 
@@ -613,6 +615,7 @@ export function buildSummary({
   const byBuildMap = new Map();
 
   const cpuPressure = { observedEpisodes: 0, unknownEpisodes: 0, confoundedEpisodes: 0, confoundedSkips: 0 };
+  const macCompositor = { toldEpisodes: 0, busyEpisodes: 0, busySkips: 0, busyScreenSkips: 0 };
   const machineLoad = {
     loadedEpisodes: 0,
     loadedSkips: 0,
@@ -632,6 +635,13 @@ export function buildSummary({
     if (pressure === 2) {
       cpuPressure.confoundedEpisodes++;
       cpuPressure.confoundedSkips += ep.skips;
+    }
+    const share = ep.skips > 0 ? ep.loadContext?.compositor : undefined;
+    if (share !== undefined) macCompositor.toldEpisodes++;
+    if (share >= COMPOSITOR_BUSY) {
+      macCompositor.busyEpisodes++;
+      macCompositor.busySkips += ep.skips;
+      macCompositor.busyScreenSkips += ep.skipBreakdown?.displayExternal ?? 0;
     }
     const ml = assessMachineLoad(ep);
     ep._machineLoad = ml;
@@ -1157,6 +1167,7 @@ export function buildSummary({
     kpis: {
       interaction: interactionFromEpisodes(decodedByRow.values()),
       cpuPressure,
+      macCompositor,
       totalEpisodes,
       skippedEpisodes,
       smoothEpisodes,
@@ -1312,7 +1323,7 @@ function riemannPoleOf(ep) {
 export function episodesToCsv(episodes) {
   const loadKeys = ['logicalCores', 'memoryGiB', 'cpuStatus', 'cpuPeak', 'cpuLast', 'cpuAgeMs', 'cpuUpdates',
     'lagSamples', 'lagMaxMs', 'lagLate', 'longTaskSupported', 'longTaskTotalMs',
-    'lagLate16', 'schedLagCount', 'schedLagMaxMs'];
+    'lagLate16', 'schedLagCount', 'schedLagMaxMs', 'compositor', 'compositorMax'];
   const headers = [
     'id', 'ts', 'episodeStartTs', 'isoTime', 'deviceId', 'deviceLabel', 'deviceClass', 'os', 'browser', 'gpu',
     'host', 'app', 'buildId', 'reason', 'sig', 'kind', 'print', 'chart', 'mode', 'jetsLook',
@@ -1439,9 +1450,15 @@ export function episodesToCsv(episodes) {
   return lines.join('\n') + '\n';
 }
 
-function pressureBrief(p, ml = null) {
+function pressureBrief({ cpuPressure: p, macCompositor: mac }, ml = null) {
   const lines = [];
   if (p) lines.push(`- **CPU pressure** · ${p.observedEpisodes} episodes observed, ${p.unknownEpisodes} unknown. ${p.confoundedEpisodes} serious or critical episodes contain ${p.confoundedSkips} skips already in totals. Compare under lighter load before attributing them.`);
+  if (mac?.toldEpisodes > 0) {
+    const busy = percentOf(COMPOSITOR_BUSY) + ' % of a core';
+    lines.push(`- **The Mac's compositor** · told in ${mac.toldEpisodes} episode${mac.toldEpisodes === 1 ? '' : 's'} with skips` + (mac.busyEpisodes > 0
+      ? `. ${mac.busyEpisodes} had it at ${busy} or more and contain ${mac.busySkips} skips already in totals. Of these ${mac.busyScreenSkips} are the screen's own: the page had handed the picture over in time, and a busy Mac left it out.`
+      : `, under ${busy} in each.`));
+  }
   if (ml && (ml.loadedEpisodes > 0 || ml.loadedHotspotsCount > 0)) {
     const parts = [
       ml.cpuPressureEpisodes > 0 ? `cpu-pressure=${ml.cpuPressureEpisodes}` : '',
@@ -1485,7 +1502,7 @@ export function buildExportMarkdown(summary, episodes, filters = {}) {
     briefTitle,
     '',
     `- **Window:** \`${summary.window}\`${filters.device ? `, device=\`${filters.device}\`` : ''}${filters.host && filters.host !== 'all' ? `, host=\`${filters.host}\`` : ''}`,
-    ...pressureBrief(k.cpuPressure, exportMl),
+    ...pressureBrief(k, exportMl),
     `- **Operations:** ${k.totalEpisodes} total (${k.skippedEpisodes} skipped / ${k.skippedPct}%, ${k.smoothEpisodes} with zero recorded skips)`,
     `- **Visual observations** · ${popCounts(k)}, ${k.totalAnomalies || 0} anomaly records. Counts can overlap.`,
     ...popRuleNote(k),
@@ -2014,6 +2031,7 @@ export function buildAgentReport({
         ghostStepPx: 'Worst CSS-pixel displacement per frame step during scroll.',
         ghostCopies: 'Estimated visible stroboscopic ghost copies across ~55ms persistence window.',
         mprtBlurPx: 'Sample-and-hold MPRT blur width in CSS pixels.',
+        macCompositor: `How much of a core macOS’s own compositor had, the mean of an episode, where the helper of tools/frame-truth ran on that Mac. toldEpisodes are the episodes with skips that say it, busyEpisodes those with ${COMPOSITOR_BUSY} or more. busySkips are all skips of these, and busyScreenSkips those that the screen left out though the page had handed the picture over in time. Both remain in totals. loadContext has compositor and compositorMax of one episode.`,
         cpuPressure: 'Observed serious or critical CPU pressure confounds attribution. These skips remain in totals. Unknown includes stale or unsupported pressure. Timer lag and page long tasks are separate signals.',
         machineLoad: 'Episodes with serious/critical CPU pressure, external rAF/scheduler lag (without own heavy JS/GPU), or unexplained timer lag are flagged as machine-loaded and separated from Top Hotspots unless they carry a visual fault.',
         min1sFps: 'Minimum 1-second frame rate observed during active motion.',
@@ -2120,6 +2138,7 @@ export function buildAgentReport({
     kpis: {
       interaction: k.interaction,
       cpuPressure: k.cpuPressure,
+      macCompositor: k.macCompositor,
       machineLoad: machineLoadKpi,
       totalEpisodes: k.totalEpisodes || 0,
       skippedEpisodes: k.skippedEpisodes || 0,
@@ -2430,7 +2449,7 @@ export function buildAgentMarkdown(report) {
     ...(f.popKind ? [`- **popKind** \`${detectorTag(f.popKind) || 'other'}\` · Episodes with this retained pop include their other measurements.`] : []),
     ...(f.anomalyKind ? [`- **anomalyKind** \`${detectorTag(f.anomalyKind) || 'other'}\` · Matching episodes include their other detector records.`] : []),
     ...(near ? [`- **During use** (input in this selection or under ${near.windowMs / 1000} s after it in the same session) · ${near.skips} skips / ${near.frames} frames (${near.skipRatePer1kFrames ?? '—'} skips/1k) · ${near.blurryEpisodes} blurry and ${near.softEpisodes} soft out of ${near.gradedEpisodes} graded episodes`] : []),
-    ...pressureBrief(k.cpuPressure, k.machineLoad),
+    ...pressureBrief(k, k.machineLoad),
     `- **Totals:** ${k.totalEpisodes} ops (${k.skippedEpisodes} skipped / ${k.skippedPct}%, ${k.smoothEpisodes} with zero recorded skips${k.slowEpisodes > 0 ? `, ${k.slowEpisodes} slow/stalled` : ''}; ${k.hz60Episodes || 0}@60Hz / ${k.hz120Episodes || 0}@120Hz${k.hzOtherEpisodes ? ` / ${k.hzOtherEpisodes}@other` : ''}), **${k.totalSkips} skips** / ${k.totalFrames} frames (**${k.skipRatePer1kFrames} skips/1k**)`,
     ...(report.skipBreakdown ? [`- **Skip Breakdown:** ${Object.entries(report.skipBreakdown).filter(([, v]) => v > 0).map(([bk, bv]) => `${bk}=${bv}`).join(', ') || 'none'}`] : []),
     `- **Pops & Quality:** ${popCounts(k)} (${k.poppedEpisodes || 0} ops, maxScore=${k.maxPopScore || 0}), ${k.totalTierChanges || 0} tier shifts (${k.tierChangedEpisodes || 0} ops), ${k.softEpisodes || 0} soft / ${k.blurryEpisodes || 0} blurry ops`,

@@ -40,6 +40,7 @@ import { ATTENDED_WINDOW_MS, NOT_HAND } from '../../tools/jerk-daily/lib/interac
 import { countRows } from './kept-count.js';
 import { queryRollupRows, ROLLUP_GROUP } from './rollup-cache.js';
 import { emptySkipBreakdown, episodeCauses, finalizeSkipBreakdown, SKIP_BUCKETS } from './skip-breakdown.js';
+import { COMPOSITOR_BUSY } from './load-context.js';
 
 const SEP = '\x1f';
 const D1_IN_CHUNK_SIZE = 75;
@@ -692,6 +693,10 @@ export async function querySummaryFromDb(db, filters, options = {}) {
             WHEN 'critical' THEN 2 WHEN 'serious' THEN 2
             WHEN 'nominal' THEN 1 WHEN 'fair' THEN 1 ELSE 0 END
           ELSE 0 END AS pressure,
+        -- Where a helper on a Mac told: how much of a core its compositor had, and the skips laid to the screen. Few
+        -- episodes have it, so a text is searched once before it is parsed.
+        CASE WHEN e.skips > 0 AND instr(e.diagnostics_json, '"compositor"') AND json_valid(e.diagnostics_json)
+          THEN json_extract(e.diagnostics_json, '$.loadContext.compositor', '$.skipBreakdown.displayExternal') END AS mac,
         CASE
           WHEN e.reason = 'idle-sleep' THEN 0
           WHEN e.diagnostics_json LIKE '%"ui"%' AND json_valid(e.diagnostics_json) THEN
@@ -718,6 +723,10 @@ export async function querySummaryFromDb(db, filters, options = {}) {
       COUNT(*) FILTER (WHERE pressure > 0) AS observed_cpu,
       COUNT(*) FILTER (WHERE pressure = 2) AS high_cpu,
       SUM(skips) FILTER (WHERE pressure = 2) AS high_cpu_skips,
+      COUNT(json_extract(mac, '$[0]')) AS told_mac,
+      COUNT(*) FILTER (WHERE json_extract(mac, '$[0]') >= ${COMPOSITOR_BUSY}) AS busy_mac,
+      SUM(skips) FILTER (WHERE json_extract(mac, '$[0]') >= ${COMPOSITOR_BUSY}) AS busy_mac_skips,
+      SUM(json_extract(mac, '$[1]')) FILTER (WHERE json_extract(mac, '$[0]') >= ${COMPOSITOR_BUSY}) AS busy_mac_screen_skips,
       COUNT(*) FILTER (WHERE near_input) AS input_episodes,
       SUM(skips) FILTER (WHERE near_input) AS input_skips,
       SUM(frames) FILTER (WHERE near_input) AS input_frames,
@@ -1322,6 +1331,9 @@ export async function querySummaryFromDb(db, filters, options = {}) {
     cpuPressure.confoundedSkips += Number(row?.high_cpu_skips || 0);
   }
   cpuPressure.unknownEpisodes = totalEpisodes - cpuPressure.observedEpisodes;
+  const macOf = column => activityRows.reduce((sum, row) => sum + Number(row?.[column] || 0), 0);
+  const macCompositor = { toldEpisodes: macOf('told_mac'), busyEpisodes: macOf('busy_mac'),
+    busySkips: macOf('busy_mac_skips'), busyScreenSkips: macOf('busy_mac_screen_skips') };
 
   const fetchSessionSteps = async () => {
     if (!includeSessions || rawSessions.length === 0) return [];
@@ -1754,6 +1766,7 @@ export async function querySummaryFromDb(db, filters, options = {}) {
     kpis: {
       interaction: interactionFromSessions(activityRows),
       cpuPressure,
+      macCompositor,
       totalEpisodes,
       skippedEpisodes,
       smoothEpisodes: kpiAcc.smoothEpisodes,
