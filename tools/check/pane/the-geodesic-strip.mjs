@@ -5,7 +5,7 @@ import { stepped } from '../helpers/stepped.mjs';
 
 // ---- the geodesic strip, the view of a surface that is all funnel: ff, f×, f∗ and 22f (src/strip-chart.js; the units: test/strip-chart, strip-hand and strip-painters.test.js)
 const NOTE = 'his comment of Mon 28 Dec 2026, 12:38, at ff in the Pebbles ("I wanted to get maybe a specialized view for this kind of surface, like Exact Geodesic Strip. Find an appropriate view and add it to show in the main menu, not the extended menu")';
-const TUBES = ['ff', 'fx', 'f*', '22f'], SHORT = ['disc', 'log', 'band'], NAMES = ['Poincaré disc', 'Log-radial disc', 'Band', 'Geodesic strip'];
+const TUBES = ['ff', 'fx', 'f*', '22f'], LISTED = ['disc', 'log', 'band', 'geodesic', 'ring'], NAMES = ['Poincaré disc', 'Log-radial disc', 'Band', 'Geodesic strip', 'Conformal ring'];
 /** The list under the picture, opened by its key. */
 const said = async (P) => { await P.click('#views-key'); await waitFrames(P, 8); return P.evaluate(() => { const v = window.orbiflow.views(); return { open: v.open, rows: v.rows.map((r) => [r.id, r.on, r.pic, r.name]) }; }); };
 const go = async (P, hash, sig) => { await P.evaluate((h) => { location.hash = h; }, hash); await P.waitForFunction((s) => window.orbiflow.state().address.startsWith(`k=${s}&`), sig, { timeout: 15000 }); await rest(P); };
@@ -18,14 +18,14 @@ section(`${NOTE}: it is in the list under the picture, in the round of the key a
     if (sig !== 'ff') { await P.evaluate(() => window.orbiflow.setChart('band')); await go(P, `k=${sig}`, sig); }
     const opens = (await state(P)).chart;
     const l = await said(P);
-    if (!(l.open && JSON.stringify(l.rows.map((r) => [r[0], r[2], r[3]])) === JSON.stringify([...SHORT, 'geodesic'].map((id, i) => [id, true, NAMES[i]])))) bad.push(`${sig}: the list is ${JSON.stringify(l)}`);
+    if (!(l.open && JSON.stringify(l.rows.map((r) => [r[0], r[2], r[3]])) === JSON.stringify(LISTED.map((id, i) => [id, true, NAMES[i]])))) bad.push(`${sig}: the list is ${JSON.stringify(l)}`);
     await P.click('#views-rows .views-row[data-view="geodesic"]'); await rest(P);
     const s = await state(P), key = await viewsKeyOf(P);
     if (!(s.chart === 'geodesic' && /(^|&)chart=geodesic(&|$)/.test(s.address) && key.chart === 'geodesic' && key.shown === 'ic-geodesic' && key.label === 'View: Geodesic strip')) bad.push(`${sig}: chosen from the list it is ${s.chart}, at ${s.address}, and the key says ${JSON.stringify(key)}`);
-    // (the round of the key, from here: the disc, the log-radial disc, the band, and here again)
-    const round = []; for (let i = 0; i < 4; i++) { await P.evaluate(() => window.orbiflow.nextView()); await rest(P); round.push((await state(P)).chart); }
+    // (the round of the key, from here: the ring, the disc, the log-radial disc, the band, and here again)
+    const round = []; for (let i = 0; i < LISTED.length; i++) { await P.evaluate(() => window.orbiflow.nextView()); await rest(P); round.push((await state(P)).chart); }
     if (opens !== 'band') bad.push(`${sig} opens in ${opens}`);
-    if (round.join() !== [...SHORT, 'geodesic'].join()) bad.push(`${sig}: the key goes round by ${round}`);
+    if (round.join() !== ['ring', 'disc', 'log', 'band', 'geodesic'].join()) bad.push(`${sig}: the key goes round by ${round}`);
     await P.click('#views-key', { button: 'right' }); await waitFrames(P, 6);
     // (the view's card; and once a hold on the key opens the list grown longer in its place, his note of 14:03 that day, that list)
     const c = await P.evaluate(() => {
@@ -34,7 +34,7 @@ section(`${NOTE}: it is in the list under the picture, in the round of the key a
       const tops = new Set([...document.querySelectorAll('#view-views .view-opt')].map((e) => Math.round(e.getBoundingClientRect().top)));
       return { ids: card.views.map((v) => v.id), pics: card.views.every((v) => v.pic && !v.why), now: card.nowName, rows: tops.size, param: card.param };
     });
-    if (!(c.ids.join() === [...SHORT, 'geodesic', 'klein', 'equi', 'area', 'soft'].join() && c.pics && c.now === 'Geodesic strip' && c.rows === 1 && !c.param)) bad.push(`${sig}: the view's card has ${JSON.stringify(c)}`);
+    if (!(c.ids.join() === [...LISTED, 'klein', 'equi', 'area', 'soft'].join() && c.pics && c.now === 'Geodesic strip' && c.rows === 1 && !c.param)) bad.push(`${sig}: the view's card has ${JSON.stringify(c)}`);
     await P.keyboard.press('Escape'); await waitFrames(P, 4);
   }
   // (what has a body beside its funnels, and what has none; and a flat strip, a ball, a cusp: a link names it there)
@@ -49,7 +49,7 @@ section(`${NOTE}: it is in the list under the picture, in the round of the key a
   const way = []; for (const sig of ['3333', 'f*']) { await P.fill('#custom-in', sig); await P.keyboard.press('Enter'); await P.waitForFunction((s) => window.orbiflow.state().address.startsWith(`k=${s}&`), sig, { timeout: 15000 }); await rest(P); way.push(`${sig} ${(await state(P)).chart}`); }
   if (way.join() !== '3333 disc,f* geodesic') bad.push(`chosen on ff, and then ${way}`);
   await ctx.close();
-  ok(bad.length === 0, 'ff, f×, f∗ and 22f: the list has the disc, the log-radial disc, the band and the geodesic strip, each with its drawing and its name; the key goes round the four; the card has it after the band in one row; they open on the band; on a surface with a body, on a flat one and on a ball it is in no list, and a link that names it opens the surface\'s own view; chosen once it is there again on the next tube', bad.join('; '));
+  ok(bad.length === 0, 'ff, f×, f∗ and 22f: the list has the disc, the log-radial disc, the band, the geodesic strip and the conformal ring, each with its drawing and its name; the key goes round the five; the card has it after the band in one row; they open on the band; on a surface with a body, on a flat one and on a ball it is in no list, and a link that names it opens the surface\'s own view; chosen once it is there again on the next tube', bad.join('; '));
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 30);
 
@@ -170,3 +170,22 @@ for (const sigs of [['ff', 'fx'], ['f*', '22f']]) section(`${NOTE}, on ${sigs.jo
     rows.length ? `${rows.length}: ${rows.slice(0, 7).join('; ')}` : `(${told.join('; ')})`);
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 25);
+
+// (the Jets' and the Fluid's fine window is one round of the picture, read again and again as far as the pane goes: src/fluid-child-plan.js, stripWindow. For an hour on Tue 29 Dec 2026 it was read by the card's own asinh, and from seven units out to the left the strip was noise)
+section('The geodesic strip zoomed out as far as it goes, in the Jets: each repeat is the picture that the next one is, out to both ends of the pane, lying on the laptop and upright on the phone; and the finer window is what is read', async () => {
+  const err0 = errors.length, rows = [], told = [];
+  for (const [device, sig, more, by] of [['laptop', 'ff', '', 1], ['laptop', 'fx', '', 2], ['laptop', 'ff', '&tc=c3.1', 3], ['pixel-10', 'ff', '', 1]]) {
+    const { ctx, page } = await stepped(`k=${sig}&chart=geodesic&print=jets&z=0.5&marks=0&dec=0${more}`, device), name = `${sig}${more} on the ${device}`;
+    const r = await page.evaluate(async (by) => {
+      const S = window.__step, K = window.__ink, fn = window.orbiflow; await S.frames(240); await S.breathe();
+      const G = fn.paintView().geom, len = by * fn.band().len * G.S, A = K.grab(2), d = K.beyond(A, A, G.upright ? { dy: 2 * len } : { dx: 2 * len }); let light = 0; for (const v of A.o) light = Math.max(light, v);
+      return { chart: fn.state().chart, ...d, repeats: Math.max(G.W, G.H) / len, light, round: fn.fluid().hypZoomWin?.round || 0 };
+    }, by);
+    await ctx.close();
+    told.push(`${name} ${r.repeats.toFixed(1)} rounds, ${pct(r.max)}`);
+    // (a speck afloat is a pixel or two, and may be 5% of white in its cell; the noise was half of white in six hundred cells)
+    if (!(r.chart === 'geodesic' && r.over <= 3 && r.light > 0.5 && r.round > 0)) rows.push(`${name}: a repeat is ${pct(r.max)} off the next one in the cell at (${r.x / 2}, ${r.y / 2}), ${r.over} cells by more than 5%; the window's round is ${r.round}`);
+  }
+  ok(rows.length === 0, 'ff, f× and ff in three colors at half the size: no more than three cells of 4 px are off their place in the next repeat by more than 5% of white', rows.length ? rows.join('; ') : `(${told.join('; ')})`);
+  ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
+}, 20);

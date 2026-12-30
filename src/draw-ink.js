@@ -11,7 +11,7 @@ const TAU = 2 * Math.PI;
 export const THIN_PX = 0.5;             // a stroke thinner than this is drawn this wide, and fainter
 const SUB_PX = 14, SUB_RADIAL_PX = 5;   // a stretch longer than this on the screen is laid as two, where the chart bends; and in a radial view, which bends a line far out within a few px
 const FLAT_PX = 0.2;                    // …unless its middle stands no farther than this from its chord's (see refine)
-const LONG_RADIAL = 0.2;                // a stretch longer than this, a length of the surface, may swing in from its chord in a radial view by more than that is long: one shorter by a px at the most
+const LONG_SWING = 0.2;                 // a stretch longer than this, a length of the surface, may swing in from its chord in a radial view by more than that is long, one shorter by a px at the most; and on a tube's ring it may go all the way round
 const END_V = 7.5;                      // how far up and down Mercator's strip ink is laid, in its own units: a thousandth of a radian from its end
 /** A ball or a bead that is smaller than this in radius, px, is drawn this large, and as much fainter. */
 export const DOT_LEAST_PX = 0.6;
@@ -105,7 +105,7 @@ export function createDrawInk() {
    *   view a line bends to one side and then to the other, and its middle may lie on the chord: there a short stretch.)
    *
    * And in a radial view the ends say little of a stretch that is long on the surface: far out it swings in toward the
-   * middle and back, 49 px deep where they stand 5 apart. It is laid as two whatever they say, until it is short.
+   * middle and back, 49 px deep where they stand 5 apart. On a tube's ring it may go round, and end where it began. It is laid as two whatever they say, until it is short.
    *
    * In the half-plane the copies at the top are many times as large as the picture, and their stretches, a seventh
    * of a pixel from their chords at most, were cut in sixteen each, off the picture as on it: 62,000 stretches a
@@ -123,7 +123,7 @@ export function createDrawInk() {
     // (how long the stretch is on the screen; on a sheet the run holds places of the sheet's own plane, where nothing is
     // torn. A stretch another chart tears is long too, and is left as it is: emitLine leaves it out)
     const k = peirceG ? peirceG.S : 1, d = k * (Math.abs(bx - ax) + Math.abs(by - ay));
-    const swings = !!C.both && lengthSq(a, b) > LONG_RADIAL * LONG_RADIAL;
+    const swings = C.swings && lengthSq(a, b) > LONG_SWING * LONG_SWING;
     if (!((d > subPx || swings) && (peirceG || wholeNow || d < 4000))) return;
     // (and on the inverted plane a stretch that goes round by the plane's origin bulges by more than half a circle)
     if (offW > 0 && !swings && !(C.inverted && A[i0] * A[i1] + B[i0] * B[i1] < 0)) {

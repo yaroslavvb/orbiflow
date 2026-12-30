@@ -7,15 +7,15 @@ import { stepped } from '../helpers/stepped.mjs';
 // a very small nozzle inks far less of the picture than a ball, in streams that are as bright as the ball's, and a page that is told of another size while it runs has the picture of that size.
 section('The Jets\' nozzle goes from a large ball of ink to a very small one: thin streams as bright as the ball\'s, on the plane, a disc, a ball, up a cusp, in a window of the zoom and where time runs backwards', async () => {
   const err0 = errors.length, pct = (x) => `${(100 * x).toFixed(0)} %`;
-  const VIEWS = [['2222', 'k=2222'], ['2223', 'k=2223'], ['∗23∞', 'k=*23i'], ['432', 'k=432'], ['∗238 at 9.2×', 'k=*238&z=9.2'], ['ff on the geodesic strip', 'k=ff&chart=geodesic'], ['442 with a time reversal', 'k=442&tc=t2.r0.0']];
+  const VIEWS = [['2222', 'k=2222'], ['2223', 'k=2223'], ['∗23∞', 'k=*23i'], ['432', 'k=432'], ['∗238 at 9.2×', 'k=*238&z=9.2'], ['ff on the geodesic strip', 'k=ff&chart=geodesic'], ['ff on its ring', 'k=ff&chart=ring'], ['442 with a time reversal', 'k=442&tc=t2.r0.0']];
   /** How much of the picture is inked, and how bright the brightest twentieth of that is, the mean of ten looks over five seconds. */
   const look = (page) => page.evaluate(async () => {
     const S = window.__step; let lit = 0, peak = 0;
     for (let k = 0; k < 10; k++) {
       await S.frames(30);
-      const { data, w } = window.orbiflow.shot(), h = data.length / 4 / w, round = window.orbiflow.state().kind !== 'E', many = new Uint32Array(256); let n = 0, on = 0;
+      const { data, w } = window.orbiflow.shot(), h = data.length / 4 / w, round = window.orbiflow.state().kind !== 'E', { geom: G } = window.orbiflow.paintView(), hole = G?.hole ? (1.02 * G.hole * G.Rpx * w) / document.getElementById('c2').getBoundingClientRect().width : 0, many = new Uint32Array(256); let n = 0, on = 0;
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        if (round && Math.hypot(x - w / 2, y - h / 2) > 0.44 * Math.min(w, h)) continue;      // (a disc or a ball, and nothing round it)
+        if (round) { const far = Math.hypot(x - w / 2, y - h / 2); if (far > 0.44 * Math.min(w, h) || far < hole) continue; }      // (a disc or a ball, and nothing round it; nor what is in a ring's hole)
         const i = 4 * (y * w + x), m = Math.max(data[i], data[i + 1], data[i + 2]); n++; if (m > 70) { many[m]++; on++; }
       }
       let left = 0.05 * on, at = 255; while (at > 0 && (left -= many[at]) > 0) at--;

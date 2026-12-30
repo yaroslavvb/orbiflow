@@ -8,6 +8,7 @@ import { tcLocate } from './tc-kernel.js';
 import { EUCLID_RING_COPIES } from './euclid-chart.js';
 import { FRIEZE_PERIOD } from './euclid-rosette.js';
 import { clockCopies, walkPlaces } from './clocks.js';
+import { copiesRound } from './ring-copies.js';
 import { nowMs } from './browser.js';
 import { straightRim } from './chart-kinds.js';
 
@@ -89,6 +90,8 @@ export function createClocksWalk(deps) {
     const { disc, W, H, zoom, chartKey } = pic, pv = typeof disc.paintView === 'function' ? disc.paintView() : null;
     set = pic.set;
     mid.x = pv ? pv.cx : W / 2; mid.y = pv ? pv.cy : H / 2; mid.rpx = pv ? pv.Rpx : 0; mid.ofPane = !!pv;
+    // (a tube's ring has a hole there: its walk goes by the place of its waist that is nearest to the pane's middle)
+    if (pic.C.tube) [mid.x, mid.y] = pic.C.tube.start;
     pose = savePose(pose, pic);
     // In the Poincaré disc, reuse the walked copy neighborhood across moderate zoom/pan steps
     // within the WALK_PAD / WALK_LEAST margin instead of rewalking 2400 copies on every wheel tick.
@@ -170,7 +173,7 @@ export function createClocksWalk(deps) {
     const places = walkPlaces(W, H, limb);
     // The controls can leave the disc well to one side. Start at
     // the same centre used to measure travel, even with a pane open.
-    if (C.rim || mid.ofPane) places[0] = [mid.x, mid.y];
+    if (C.rim || C.tube || mid.ofPane) places[0] = [mid.x, mid.y];
     // At strong zoom a single tile can exceed the viewport; also seed the viewport corners
     // so any neighbouring scroll intruding at an edge is reached directly without vanishing.
     if (!limb && (disc.zoom || 1) >= 4) {
@@ -197,7 +200,7 @@ export function createClocksWalk(deps) {
     const ringX0 = C.ring
       ? ((set.on && ref ? 0 : (T[0] * seedQ[0] + T[1] * seedQ[1] + T[2] * seedQ[2])) + 1.37e-3)
       : 0;
-    const was = walk.walked, list = clockCopies(set, copyWanted(pic, ringX0), seeds, MOST, neighbourhood, true);
+    const was = walk.walked, wanted = copyWanted(pic, ringX0), list = C.tube ? copiesRound(set, T, C.tube, wanted, neighbourhood) : clockCopies(set, wanted, seeds, MOST, neighbourhood, true);
     const cam = kind === 'H' && deps.cameraMark ? deps.cameraMark() : null;
     // (on the plane as it lies every copy is one size, and a size to go by would leave out all of them at once: in a
     // picture under 370 px the finest wallpapers had no scroll at all at the least zoom. The walk stops at the farthest there)
@@ -270,10 +273,11 @@ export function createClocksWalk(deps) {
    * frame with it; there the last walk's copies are carried here by the picture's own motion since (the
    * page's count of it, cameraMark): where a copy stood in the picture then, moved as the picture has moved,
    * is where it stands now, and that place read in this walk's frame is the copy's place here (`cam`: that count).
+   * (On a ring one walk may have a copy a whole round on from where another has it, and it is the same one on the screen.)
    */
   function auditWalk(was, pic, cam) {
     const { walked } = walk, { kind, C, T } = pic, { stand, W, H, chartKey, list } = walked;
-    if (!was || was.unseen || pic.rehearsing || was.set !== set || was.chartKey !== chartKey || was.W !== W || was.H !== H || kind === 'S' || C.ring || (kind === 'H' && !(cam && cam.serial === was.serial))) return;
+    if (!was || was.unseen || pic.rehearsing || was.set !== set || was.chartKey !== chartKey || was.W !== W || was.H !== H || kind === 'S' || C.ring || C.tube || (kind === 'H' && !(cam && cam.serial === was.serial))) return;
     const here = kind === 'H' ? mul3(mul3(invIso('H', T), cam.M), was.toPic) : null, there = here ? invIso('H', here) : null;
     const sameFrame = !here || (
       Math.abs(here[0] - 1) < 1e-6 && Math.abs(here[4] - 1) < 1e-6 && Math.abs(here[8] - 1) < 1e-6

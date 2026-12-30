@@ -116,15 +116,15 @@ export function frameInk() {
   };
   K.png = () => cv.toDataURL('image/png');
   /**
-   * What is in B that is not A magnified r times about (cX, cY), or A moved by (dx, dy): the mean change of light of each
-   * cell of 8 px, as a share of white. { max: the worst cell, x, y: where it is, over: how many change by more than 5 % }
+   * What is in B that is not A magnified r times about (cX, cY), or turned about there by `turn` radians, as a clock goes, or A moved by (dx, dy): the mean
+   * change of light of each cell of 8 px, as a share of white. { max: the worst cell, x, y: where it is, over: how many change by more than 5 % }
    */
-  K.beyond = (A, B, { r = 1, cX = 0, cY = 0, dx = 0, dy = 0, cell = 8 } = {}) => {
-    const { w, h } = B, a = A.o, b = B.o, gw = Math.ceil(w / cell), gh = Math.ceil(h / cell), s = new Float32Array(3 * gw * gh), cnt = new Uint16Array(gw * gh);
+  K.beyond = (A, B, { r = 1, cX = 0, cY = 0, dx = 0, dy = 0, turn = 0, cell = 8 } = {}) => {
+    const { w, h } = B, a = A.o, b = B.o, gw = Math.ceil(w / cell), gh = Math.ceil(h / cell), s = new Float32Array(3 * gw * gh), cnt = new Uint16Array(gw * gh), co = Math.cos(turn), si = Math.sin(turn);
     for (let y = 0; y < h; y++) {
-      const sy = cY + (y - cY) / r - dy, y0 = Math.floor(sy), fy = sy - y0; if (y0 < 0 || y0 + 1 >= h) continue;
       for (let x = 0; x < w; x++) {
-        const sx = cX + (x - cX) / r - dx, x0 = Math.floor(sx), fx = sx - x0; if (x0 < 0 || x0 + 1 >= w) continue;
+        const sy = cY + (co * (y - cY) - si * (x - cX)) / r - dy, y0 = Math.floor(sy), fy = sy - y0; if (y0 < 0 || y0 + 1 >= h) continue;
+        const sx = cX + (co * (x - cX) + si * (y - cY)) / r - dx, x0 = Math.floor(sx), fx = sx - x0; if (x0 < 0 || x0 + 1 >= w) continue;
         const i = 3 * (y0 * w + x0), j = i + 3 * w, q = 3 * (y * w + x), g = ((y / cell) | 0) * gw + ((x / cell) | 0), p00 = (1 - fx) * (1 - fy), p01 = fx * (1 - fy), p10 = (1 - fx) * fy, p11 = fx * fy;
         for (let c = 0; c < 3; c++) s[3 * g + c] += b[q + c] - (a[i + c] * p00 + a[i + 3 + c] * p01 + a[j + c] * p10 + a[j + 3 + c] * p11);
         cnt[g]++;
@@ -174,8 +174,8 @@ export function cardLog() {
 export function frameDrives() {
   const S = window.__step, K = window.__ink, D = (window.__drive = {}), fn = () => window.orbiflow;
   const pane = () => document.getElementById(document.getElementById('stage2').dataset.pane === '1' ? 'p2' : 'c2');
-  // (what stays where it is as a zoom grows: the middle of the picture, and in the half-plane the point one unit over its rim)
-  const centre = () => { const c = document.getElementById('c2').getBoundingClientRect(), v = fn().paintView(), g = v && v.geom; return fn().state().chart === 'uhp' ? { x: g.cx, y: g.y0 - g.S } : { x: v && v.cx !== undefined ? v.cx : c.width / 2, y: v && v.cy !== undefined ? v.cy : c.height / 2 }; };
+  // (what stays where it is as a zoom grows: the middle of the picture; in the half-plane the point one unit over its rim; and on a tube's ring, which has nothing in its middle, the top of its waist)
+  const centre = () => { const c = document.getElementById('c2').getBoundingClientRect(), v = fn().paintView(), g = v && v.geom, s = fn().state(); return s.chart === 'uhp' ? { x: g.cx, y: g.y0 - g.S } : s.chart === 'ring' && s.kind === 'H' ? { x: g.cx, y: g.cy - g.S / g.rn } : { x: v && v.cx !== undefined ? v.cx : c.width / 2, y: v && v.cy !== undefined ? v.cy : c.height / 2 }; };
   const hand = (type, x, y, down) => pane().dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, buttons: down, pressure: down ? 0.5 : 0 }));
   const pinch = (way) => { const c = document.getElementById('c2'), r = c.getBoundingClientRect(), o = centre(); c.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -way, deltaMode: 0, ctrlKey: true, clientX: r.left + o.x, clientY: r.top + Math.min(r.height - 2, Math.max(2, o.y)) })); };
   const worst = (w, d, note) => { w.over += d.over; w.frames++; if (d.max > w.max) Object.assign(w, { max: d.max, x: d.x, y: d.y, ...note() }); return w; };

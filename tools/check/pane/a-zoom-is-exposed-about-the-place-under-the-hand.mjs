@@ -49,7 +49,7 @@ function oneZoom() {
 }
 
 section('a zoom is exposed about the place under the hand, by every painter and on every chart: the picture of the step is the mean of the sharp ones that it went through ("Zoom should also have motion blur")', async () => {
-  const err0 = errors.length, seen = [], away = [], still = [], n1 = (v) => v.toFixed(1), HYP = 'k=3333', FLAT = 'k=632', BALL = 'k=*532', RING = 'k=22i&chart=ring', TUBE = 'k=ff&chart=geodesic';
+  const err0 = errors.length, seen = [], away = [], still = [], n1 = (v) => v.toFixed(1), HYP = 'k=3333', FLAT = 'k=632', BALL = 'k=*532', RING = 'k=22i&chart=ring', TUBE = 'k=ff&chart=geodesic', ROUND = 'k=ff&chart=ring';
   const { ctx, page } = await stepped(`${HYP}&print=quotient&marks=0&dec=0&theme=dark`, 'ipad-chrome');
   for (let i = 0; i < 200 && !(await page.evaluate(async () => { await window.__step.frames(2); await window.__step.breathe(); return window.orbiflow.disc.hasChainGL(); })); i++) await new Promise((r) => setTimeout(r, 50));
   await page.evaluate(oneZoom);
@@ -61,6 +61,8 @@ section('a zoom is exposed about the place under the hand, by every painter and 
     [`${RING}&print=clocks&marks=1`], [`${RING}&print=draw`, 14, 60, -250], [`${RING}&print=weave`], [`${RING}&print=jets`], [`${FLAT}&chart=riemann&print=draw`], [`${FLAT}&chart=proj&print=draw&marks=1`, 14, -230, 120], [`${FLAT}&chart=riemann&print=kagome`],
     // (the geodesic strip, whose own scale is the zoom's: src/strip-chart.js, Mon 28 Dec 2026)
     [`${TUBE}&print=quotient`], [`${TUBE}&print=commas&marks=1`, 14, -230, 120], [`${TUBE}&print=clocks&marks=1`], [`${TUBE}&print=weave`, 14], [`${TUBE}&print=jets`], [`${TUBE}&print=waves`], [`${TUBE}&print=draw`, 14, -230, 120], [`k=22f&chart=geodesic&print=pebbles`],
+    // (and that tube's ring: src/ring-chart.js, Tue 29 Dec 2026)
+    [`${ROUND}&print=quotient`], [`${ROUND}&print=commas&marks=1`, 14, -230, 120], [`${ROUND}&print=clocks&marks=1`], [`${ROUND}&print=weave`, 14], [`${ROUND}&print=jets`], [`${ROUND}&print=waves`], [`${ROUND}&print=draw`, 14, -230, 120], [`k=22f&chart=ring&print=pebbles`],
     [`${BALL}&chart=globe&print=quotient`], [`${BALL}&chart=globe&print=clocks`, 14], [`${BALL}&chart=stereo&print=quotient`], [`${BALL}&chart=stereo&print=clocks`], [`${BALL}&chart=stereo&print=waves`, 14], [`${BALL}&chart=mercator&print=quotient`], [`${BALL}&chart=peirce&print=draw`],
   ]) {
     await standAt(page, `${/marks=/.test(hash) ? hash : `${hash}&marks=0`}&dec=0&theme=dark`);

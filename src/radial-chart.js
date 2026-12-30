@@ -17,7 +17,8 @@
 // drawn through its points (chart.js, radialCurve). Pure: no DOM.
 //
 // The geodesic strip (strip-chart.js) is no radial view, but to a painter it is one more of its kind: it has two scales at a
-// place as well, and its way out, along which the first of them goes, is straight off the surface's own line.
+// place as well, and its way out, along which the first of them goes, is straight off the surface's own line. Nor is the ring
+// (ring-chart.js): that has its places by the same line, each with one scale, for it keeps angles.
 
 import { RADIAL_ID } from './chart-ids.js';
 
@@ -27,8 +28,10 @@ const INDEX = { equi: 0, log: 1, area: 2, soft: 3 };
 /** A chart's number among the radial ones (what the shaders are told), or -1. */
 export const radialIndex = (chart) => (INDEX[chart] === undefined ? -1 : INDEX[chart]);
 export const isRadialChart = (chart) => INDEX[chart] !== undefined;
-/** The geodesic strip's number beside those four, for the painters: strip-chart.js has its places and its scales. */
-export const STRIP = 4;
+/** The geodesic strip's number beside those four, for the painters, and the ring's: strip-chart.js and ring-chart.js have their places and their scales. */
+export const STRIP = 4, RING = 5;
+/** Is it one of these two, by its geometry? Their places are told by a line of the surface, its waist, on which all of the copies stand: how far along it, and how far off it. */
+export const goesByLine = (G) => G.chartId === RADIAL_ID && G.rk >= STRIP;
 
 /**
  * Each chart's one number: its least, its most, and what it is where the surface's tile is not known. For the three
@@ -170,6 +173,7 @@ export const radialMost = (kind, a, rho, by = 0) => Math.max(radialDr(kind, a, M
 /** What the view does at a place, by the one number s that its scales go by there: radialPlace of the shaders, below, which says what the four are. */
 export function radialPlaceAt({ rk, ra, rn }, s) {
   if (rk === STRIP) { const far = Math.asinh(s); return [rn, rn / Math.sqrt(1 + s * s), rn * far, far]; }
+  if (rk === RING) { const out = Math.exp(rn * (Math.atan(s) - Math.PI / 2)), unit = (rn * out) / Math.sqrt(1 + s * s); return [unit, unit, out, Math.asinh(s)]; }
   const rho = Math.acosh(Math.max(1, -s));
   return [radialDr(rk, ra, rho), radialAcross(rk, ra, rho), radialR(rk, ra, rho), rho];
 }
@@ -196,14 +200,17 @@ export function radialRoom(kind, n, rpx, T, c, u) {
 
 /**
  * The same three functions for the shaders. `uRadial` is (the chart's number among the radial ones, its number a,
- * radialNorm of the two, and for the strip 1 where it stands upright). Each program that includes this declares the uniform through it.
- * The strip has its places here too (strip-chart.js: how far along its line, and how far off it). arsinh: a card whose asinh takes the logarithm of
+ * radialNorm of the two, and for the strip 1 where it stands upright, for the ring its hole's radius). Each program that includes this declares the uniform through it.
+ * The strip and the ring have their places here too (strip-chart.js: how far along its line, and how far off it; ring-chart.js: the same line, wound round). arsinh: a card whose asinh takes the logarithm of
  * x + sqrt(x x + 1) has no digit left where x is a large number below nothing.
  * (What few programs need stands in texts of its own below. A phone's card takes the time of all of them before the first picture, which every sign makes longer.)
  */
 export const RADIAL_GLSL = `
 uniform vec4 uRadial;
-bool isStrip() { return uRadial.x > ${STRIP - 0.5}; }
+bool isRing() { return uRadial.x > ${RING - 0.5}; }
+bool isStrip() { return uRadial.x > ${STRIP - 0.5} && !isRing(); }
+// (how far past the rim a place lies, by its way from the middle and the rim's; or, on a tube's ring, how deep in its hole)
+float roundBeyond(float far, float rim) { return isRing() ? max(far - rim, uRadial.w * rim - far) : far - rim; }
 float arsinh(float x) { float a = abs(x); return sign(x) * log(a + sqrt(a * a + 1.0)); }
 float radialRho(float r) {
   int kind = int(uRadial.x + 0.5);
@@ -227,6 +234,11 @@ float radialDr(float rho) {
   float c = cosh(rho * uRadial.z);
   return uRadial.z / (c * c);
 }
+// (the ring's place at the angle a from its top, as a clock goes, and r of the rim's radius from its middle, as a point of the hyperboloid)
+vec3 ringToQ(float a, float r) {
+  float x = uRadial.y * a, y = clamp(1.57079633 + uRadial.y * log(max(r, 1e-9)), -1.57078, 1.57078);
+  return vec3(sinh(x), sin(y), cosh(x)) / cos(y);
+}
 // (the point of the plane, on the hyperboloid, that the picture shows at k: k in the rim's radii from the middle, y up)
 vec3 radialToQ(vec2 k) {
   if (isStrip()) {
@@ -234,6 +246,7 @@ vec3 radialToQ(vec2 k) {
     float c = cosh(at.y);
     return vec3(sinh(at.x) * c, sinh(at.y), cosh(at.x) * c);
   }
+  if (isRing()) return ringToQ(atan(k.x, k.y + 1e-12), length(k));
   float r = length(k);
   if (r < 1e-6) return vec3(k / max(radialDr(0.0), 1e-9), 1.0);
   float rho = radialRho(min(r, 0.99995));
@@ -245,17 +258,22 @@ vec2 radialFromQ(vec3 q) {
     vec2 at = uRadial.z * vec2(arsinh(q.x * inversesqrt(1.0 + q.y * q.y)), arsinh(q.y));
     return uRadial.w > 0.5 ? vec2(-at.y, at.x) : at;
   }
+  if (isRing()) {
+    float a = uRadial.z * arsinh(q.x * inversesqrt(1.0 + q.y * q.y));
+    return exp(uRadial.z * (atan(q.y) - 1.57079633)) * vec2(sin(a), cos(a));
+  }
   float sh = length(q.xy);
   if (sh < 1e-6) return q.xy * radialDr(0.0);
   return (q.xy / sh) * radialR(asinh(sh));
 }
 `;
 /**
- * After it, for whoever asks after a unit: the two scales that any of the five has at the place q, in the rim's radii to a unit, the first one's, that of a step out from the middle, or straight off the strip's line, and the other's, across that; and the
- * way on the screen, y up, that the first of them goes.
+ * After it, for whoever asks after a unit: the two scales that any of the six has at the place q, in the rim's radii to a unit, the first one's, that of a step out from the middle, or straight off the strip's line, and the other's, across that; and the
+ * way on the screen, y up, that the first of them goes. (The ring has one, twice.)
  */
 export const RADIAL_UNITS_GLSL = `
 vec4 radialUnits(vec3 q) {
+  if (isRing()) { vec2 k = radialFromQ(q); float r = length(k); return vec4(vec2(uRadial.z * r * inversesqrt(1.0 + q.y * q.y)), k / r); }
   if (isStrip()) return vec4(uRadial.z, uRadial.z * inversesqrt(1.0 + q.y * q.y), uRadial.w > 0.5 ? vec2(-1.0, 0.0) : vec2(0.0, 1.0));
   float sh = length(q.xy);
   if (sh < 1e-6) return vec4(vec2(radialDr(0.0)), 1.0, 0.0);
@@ -265,12 +283,13 @@ vec4 radialUnits(vec3 q) {
 `;
 /**
  * And for a shutter: where a move g of the plane, a pair of complex numbers as Poincaré's disc has it, takes the place k of the strip where it slides the plane along the strip's line (slidesStrip). Every place goes as far, and the digits that the disc
- * has not for a place far along are not asked for.
+ * has not for a place far along are not asked for. On the ring such a slide turns the picture about its middle.
  */
 export const STRIP_SLIDE_GLSL = `
-bool slidesStrip(vec4 g) { return isStrip() && abs(g.y) + abs(g.w) < 1e-6 * g.x; }
+bool slidesStrip(vec4 g) { return (isStrip() || isRing()) && abs(g.y) + abs(g.w) < 1e-6 * g.x; }
 vec2 slidOnStrip(vec4 g, vec2 k) {
   float by = uRadial.z * log((g.x + g.z) / (g.x - g.z));
+  if (isRing()) { float c = cos(by), s = sin(by); return vec2(c * k.x + s * k.y, c * k.y - s * k.x); }
   return k + (uRadial.w > 0.5 ? vec2(0.0, by) : vec2(by, 0.0));
 }
 `;
@@ -292,6 +311,15 @@ void radialPixel(vec2 k, float rpx, out vec3 q, out vec3 dqDx, out vec3 dqDy) {
     dqDx = uRadial.w > 0.5 ? -off : on; dqDy = uRadial.w > 0.5 ? -on : -off;
     return;
   }
+  if (isRing()) {
+    // (a px is as long along the waist's way as off it, and the two lie on the screen as the place's own direction says)
+    q = radialToQ(k);
+    float r = max(length(k), 1e-9), c = sqrt(1.0 + q.y * q.y), px = c / (rpx * uRadial.z * r);
+    vec2 e = k / r;
+    vec3 on = px * vec3(q.z, 0.0, q.x) / c, off = px * vec3(q.x * q.y / c, c, q.z * q.y / c);
+    dqDx = e.x * off + e.y * on; dqDy = e.x * on - e.y * off;
+    return;
+  }
   float r = length(k), rho = min(radialRho(min(r, 0.99995)), 12.0), sh = sinh(rho), ch = cosh(rho);
   vec2 e = r > 1e-12 ? k / r : vec2(1.0, 0.0);
   q = vec3(e * sh, ch);
@@ -300,6 +328,7 @@ void radialPixel(vec2 k, float rpx, out vec3 q, out vec3 dqDx, out vec3 dqDy) {
 }
 vec4 radialPlace(float s) {
   if (isStrip()) { float far = arsinh(s); return vec4(uRadial.z, uRadial.z * inversesqrt(1.0 + s * s), uRadial.z * far, far); }
+  if (isRing()) { float r = exp(uRadial.z * (atan(s) - 1.57079633)), unit = uRadial.z * r * inversesqrt(1.0 + s * s); return vec4(unit, unit, r, arsinh(s)); }
   float z = max(1.0, -s), sh = sqrt(z * z - 1.0), rho = asinh(sh), r = radialR(rho);
   return vec4(radialDr(rho), sh > 1e-3 ? r / sh : radialDr(0.0), r, rho);
 }
@@ -311,6 +340,6 @@ vec4 radialPlace(float s) {
  */
 export function bindRadialUniform(gl, u, G) {
   if (!u || u.uRadial == null) return;
-  if (G && G.chartId === RADIAL_ID && G.rk >= 0) gl.uniform4f(u.uRadial, G.rk, G.ra, G.rn, G.rk === STRIP && G.upright ? 1 : 0);
+  if (G && G.chartId === RADIAL_ID && G.rk >= 0) gl.uniform4f(u.uRadial, G.rk, G.ra, G.rn, G.rk === RING ? G.hole : G.rk === STRIP && G.upright ? 1 : 0);
   else gl.uniform4f(u.uRadial, 0, 1, 1, 0);
 }

@@ -10,6 +10,7 @@
 // A line is told on a grid of its own, a twelfth of its width: no point of it lies farther off than that, half a pixel for the pen as it opens, whatever the zoom that it was drawn at. From its first point on each is told by the
 // step to it. A cannon is told to a part in 10⁹, for one that Solve has closed is to be closed when it is read.
 // Not told: a thing's phase and the size of a bead, for nothing on the page sets them, and the names, which are the store's.
+// What was drawn some repeats farther on round a tube's ring than its numbers say (draw-model.js, `on`) says so before how opaque it is: FAR_ON, which no opacity is, and how many.
 // Pure: no DOM, no WebGL.
 
 import { fixPoint, someDir, angleTo, turned } from './draw-geom.js';
@@ -24,7 +25,7 @@ const LEVELS = [0, 1, 2];
 const VERSION = '1', LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 /** The word's last letter, too little to be a thing: a chat takes a `_` or a `-` at the end of an address for the end of its sentence. */
 const END = '0';
-const TYPES = ['s', 'w', 'c', 'p'], TAU = 2 * Math.PI;
+const TYPES = ['s', 'w', 'c', 'p'], TAU = 2 * Math.PI, FAR_ON = 127;
 const sealOf = (text) => { let sum = 1; for (const c of text) sum = (5 * sum + LETTERS.indexOf(c)) % 64; return LETTERS[sum]; };
 /** A pace in turns a period is told in these parts: a quarter of a turn, as the bar has it, and a spoke of up to twelve, as Solve has it, are whole numbers of them. */
 const PACE = 27720;
@@ -86,6 +87,7 @@ function tellThing(kind, it, level) {
   const W = writer(), type = TYPES.indexOf(it.t), k = kind === 'S' ? 3 : 2;
   W.put(type, 2);
   if (it.ink[0] === 'c') W.put(Number(it.ink[1]), 4); else { W.put(1, 1); W.put(parseInt(it.ink.slice(1), 16), 24); }
+  if (it.on) { W.put(FAR_ON, 7); W.signed(it.on, 2); }
   W.put(Math.round(100 * it.a), 7);
   W.real(it.w, 6);
   const pace = () => W.signed(Math.round(it.sp * PACE), 14);
@@ -111,14 +113,14 @@ function tellThing(kind, it, level) {
 
 /** The next thing of the word, as packDrawing has it. */
 function readThing(kind, R) {
-  const k = kind === 'S' ? 3 : 2, t = TYPES[R.get(2)], ink = R.get(1) ? '#' + R.get(24).toString(16).padStart(6, '0') : 'c' + R.get(3), a = R.get(7) / 100, w = R.real(6), pace = () => R.signed(14) / PACE;
+  const k = kind === 'S' ? 3 : 2, t = TYPES[R.get(2)], ink = R.get(1) ? '#' + R.get(24).toString(16).padStart(6, '0') : 'c' + R.get(3), first = R.get(7), far = first === FAR_ON ? { on: R.signed(2) } : null, a = (far ? R.get(7) : first) / 100, w = R.real(6), pace = () => R.signed(14) / PACE;
   if (t === 's') {
     const b = R.get(4), sp = b ? pace() : 1, e = R.get(6), order = R.get(4), n = R.whole(4) + 1, p = [];
     for (let i = 0; i < n && !R.over(); i++) for (let j = 0; j < k; j++) p.push(R.signed(i ? order : e) + (i ? p[p.length - k] : 0));
-    return { t, ink, w, a, b, sp, r: 0, p: p.map((x) => x / 2 ** e) };
+    return { t, ink, w, a, b, sp, r: 0, p: p.map((x) => x / 2 ** e), ...far };
   }
   const isCannon = t === 'c', e = isCannon ? CLOSE : R.get(6), q = Array.from({ length: k }, () => R.signed(e) / 2 ** e), P = fixPoint(kind, q), bits = isCannon ? CLOSE + 2 : 14, angle = (TAU * R.get(bits)) / 2 ** bits;
-  const it = { t, ink, w, a, q, d: turned(kind, P, someDir(kind, P), angle), n: R.get(5), sp: 0, ph: 0 };
+  const it = { t, ink, w, a, q, d: turned(kind, P, someDir(kind, P), angle), n: R.get(5), sp: 0, ph: 0, ...far };
   if (t !== 'p') it.r = R.real(10);
   if (t === 'w') it.sp = pace(); else { it.sp = R.real(isCannon ? CLOSE : 10); it.life = R.real(isCannon ? CLOSE : 10); }
   return it;

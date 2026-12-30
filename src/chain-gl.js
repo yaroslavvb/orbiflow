@@ -5,9 +5,8 @@ import { createFlowBlurPass, setLatticeUniforms } from './vendor/motion/flow-blu
 import { psuMaxTravel, eMaxTravelPx, genDelta } from './vendor/motion/motion-60hz.js';
 import { finerKept, isNearer, subdivideH2, subdivideE2 } from './smooth.js';
 import { chartGeom, chartGeomAt } from './chart.js';
-import { isStripGeom } from './strip-chart.js';
 import { bindDeepUniforms } from './hyp-deep-zoom.js';
-import { bindRadialUniform } from './radial-chart.js';
+import { bindRadialUniform, goesByLine } from './radial-chart.js';
 import { defineFlag, flag } from './flags.js';
 import { defineKnob, knob } from './knobs.js';
 import { createSphereCubemapPass } from './sphere-gl.js';
@@ -491,7 +490,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const useFast = gate <= 0 && u.uFast !== undefined && u.uTapsMat;
     if (u.uFast !== undefined && u.uFast !== null) gl.uniform1i(u.uFast, useFast ? 1 : 0);
     if (useFast) {
-      const straight = G.chartId === UHP_ID || G.chartId === BAND_ID, part = straight ? besideZoom : isStripGeom(G) ? afterZoom : null;
+      const straight = G.chartId === UHP_ID || G.chartId === BAND_ID, part = straight ? besideZoom : goesByLine(G) ? afterZoom : null;
       const zoomed = part && motion.zoomLog && motion.step > 1e-6 ? { stepT: motion.step, grown: motion.zoomLog, part } : null;
       gl.uniform4fv(u.uTapsMat, fillHypTapMats(X, tau0, tau1, taps, jit, straight, G.cosA, G.sinA, reprojPsu, phase, zoomed));
     }

@@ -4,6 +4,7 @@
 import { MAX_FLUID_WALLS } from './fluid-shaders-sim.js';
 import { toColMajor3, packHypWallBuf } from './fluid-gl-programs.js';
 import { bindInks } from './fluid-display-uniforms.js';
+import { inv } from './hyp.js';
 
 const SAME_INK = [1, 0, 0, 0, 1, 0, 0, 0, 1], SAME_PLACE = SAME_INK;
 
@@ -78,9 +79,9 @@ function carryField(ctx, u, field, res, isVel) {
 
 /**
  * `ways`: how the new piece comes by what the old one had, once, or for each of its sheets (tc-inks.js, waysBetween): `M`, from the new piece's frame to the old one's; `ink`, from the old one's colours to the new one's, where walls carry any; and `from`, the
- * sheet of the old one that it begins on, where that has some. `before`: the pictures there were, where those of the new piece are laid out another way (fluid-gl-grids.js, layOut).
+ * sheet of the old one that it begins on, where that has some. `before`: the pictures there were, where those of the new piece are laid out another way (fluid-gl-grids.js, layOut). `held`: the ink goes with the shape (fluid-ring-round.js, goesWithShape), or null.
  */
-export function runRemap(ctx, oldDomain, newDomain, ways, before = null) {
+export function runRemap(ctx, oldDomain, newDomain, ways, before = null, held = null) {
   const { gl } = ctx, { prog, u } = ctx.ensureRemapP(), { vel, dye, fold, across } = before || { vel: ctx.velFbo.read, dye: ctx.dyeFbo.read, fold: ctx.foldDyeFbo, across: ctx.across };
   const oldBox = ctx.domainBox(oldDomain), newBox = ctx.domainBox(newDomain);
   gl.useProgram(prog);
@@ -94,6 +95,8 @@ export function runRemap(ctx, oldDomain, newDomain, ways, before = null) {
   gl.uniform2f(u.uOldDomCenter, oldBox.cx, oldBox.cy);
   gl.uniform2f(u.uOldDomHalf, across * oldBox.hx, across * oldBox.hy);
   bindInks(gl, u, oldDomain.colorSym || null, null);
+  if (u.uHeldBy != null) gl.uniform1f(u.uHeldBy, held ? held.by : 0);
+  if (held) for (const [name, M] of [['uToPiece', held.to], ['uFromPiece', inv(held.to)]]) gl.uniformMatrix3fv(u[name], false, toColMajor3(M, ctx.mat3Scratch));
   const carry = (field, was, res, isVel) => {
     gl.uniform1i(u.uSrc, was.attach(0));
     gl.uniform1i(u.uRes, was.w);
