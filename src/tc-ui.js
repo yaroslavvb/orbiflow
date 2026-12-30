@@ -33,12 +33,12 @@ import { permCycles, permId, permShift, wordText } from './tc-group.js';
 import { outsideOf, watchBar } from './float-place.js';
 import { noopOn } from './key-note.js';
 import { arrowStep, focusQuiet } from './pop-card.js';
-import { createTcLook, follows, pairOf, shown } from './tc-look.js';
+import { createTcLook, pairOf, shown } from './tc-look.js';
 import { cardHtml, panelHtml } from './tc-panel.js';
 import { createTcEdit } from './tc-edit.js';
 import { createTcHover, rowOf } from './tc-hover.js';
 import { createTcStand } from './tc-stand.js';
-import { noColoring, noPairs, tallCounts, tcKeyOff } from './tc-open.js';
+import { noColoring, noPairs, tcKeyOff } from './tc-open.js';
 import { genLabel, setLabel } from './tc-marks.js';
 import { nowMs } from './browser.js';
 
@@ -100,7 +100,7 @@ export function createTcDialog(deps) {
   let acting = false;                     // (what was pressed is being done, and the card is written after it)
   let view = null, lastPanelCtx = null;   // (what the card shows now, tc-look.js; and what was told with it when the card was last written, tc-panel.js)
   let whyNot = '', whyTimer = 0;          // (what the card's line says for a moment)
-  const NONE_HAD = { key: '', of: new Map(), room: new Set() };
+  const NONE_HAD = { key: '', of: new Map() };
   let had = NONE_HAD;                     // (what `hadOf` keeps)
   /** It stands still (the Scrolls): there is nothing for an offset in time to do, and the card offers none. */
   const still = () => typeof deps.still === 'function' && !!deps.still();
@@ -110,8 +110,7 @@ export function createTcDialog(deps) {
   const isOpen = () => open, viewNow = () => view;
   const { look, lookBy, countsOf } = createTcLook({ page, getBase: deps.getBase, couples });
   const { stand, lockSheetHeight, free } = createTcStand({
-    pop, isOpen, view: viewNow, tabs: tabsNow,
-    html: (which) => tallCounts(view, which).map((count) => { const v = { ...view, [which === 'time' ? 'm' : 'n']: count }; return (which === 'coupled' ? panelHtml(...fullestOf(v)) : panelHtml(v, which, lastPanelCtx)).html; }),
+    pop, isOpen, view: viewNow, tabs: tabsNow, front: () => tab, html: (which) => (which === 'coupled' ? panelHtml(...fullestOf(view)) : panelHtml(view, which, lastPanelCtx)).html,
   });
   const tellNoop = (control, reason) => noopOn(page, control, reason);
   const edit = createTcEdit({ page, view: viewNow, say: sayFor, render, dropRow: () => lit.drop(), tellNoop, onChange: deps.onChange });
@@ -129,23 +128,19 @@ export function createTcDialog(deps) {
   /**
    * What each generator of `v` has had that is no pair, { p, t, m }, since Coupled came to the front on this surface and in this count of colours: the chip for it goes with a press, and its place stays, with the row's
    * lines. (Without that the key that is pressed goes up to 94 px from under the hand, and the one beside it stands there then.)
-   * While there is or was one, a generator that follows others has the place from the start: a press on another one can give it such a chip, and a line more over the key that was pressed.
    */
   function hadOf(v) {
     const key = tab === 'coupled' ? [v.sig, v.set, v.n, v.pat].join('|') : '';
-    if (had.key !== key) had = key ? { key, of: new Map(), room: new Set() } : NONE_HAD;
+    if (had.key !== key) had = key ? { key, of: new Map() } : NONE_HAD;
     if (key) tcImages(v.a, v.k).forEach((value, i) => { if (pairOf(v, i) < 0) had.of.set(i, { ...value, m: v.a.m }); });
-    const { of, room } = had;
-    if (of.size) for (let i = 0; i < v.k; i++) if (!room.has(i) && follows(v, i)) room.add(i);
-    return { get: (i) => of.get(i) ?? (room.has(i) ? widestOf(v) : undefined) };
+    return had.of;
   }
 
-  /** What is no pair and has the widest chip: a twelfth part, and of the permutations the one with the most cycles, each colour with its neighbour. */
-  const widestOf = (v) => ({ p: v.a.generic ? permId(v.n).map((c) => Math.min(c ^ 1, v.n - 1)) : permShift(v.n, 1), t: 5, m: 12 });
-
-  /** Coupled as tall as it can be in the count of the view `v`: each generator has the place for a chip more, whatever is on (panelHtml's arguments). */
+  /** Coupled as tall as it can be with the counts of the view `v`: each generator has the place for a chip more, whatever is on (panelHtml's arguments). */
   function fullestOf(v) {
-    return [{ ...v, a: { ...v.a, generic: false, col: [], perms: [], time: [] } }, 'coupled', { ...lastPanelCtx, had: { get: () => widestOf(v) } }];
+    // (the widest of them: a twelfth part, and of the permutations the one with the most cycles, each colour with its neighbour)
+    const odd = { p: v.a.generic ? permId(v.n).map((c) => Math.min(c ^ 1, v.n - 1)) : permShift(v.n, 1), t: 5, m: 12 };
+    return [{ ...v, a: { ...v.a, generic: false, col: [], perms: [], time: [] } }, 'coupled', { ...lastPanelCtx, had: { get: () => odd } }];
   }
 
   /** The card is looked at again, and written again if what it shows has changed, or in any case (`force`). */

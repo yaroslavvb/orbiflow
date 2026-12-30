@@ -3,7 +3,7 @@
 
 import { tcGet, tcFresh, tcImages, tcStep } from './tc-store.js';
 import { tcAhead, tcGroup, tcGenSets, tcRows, tcTurnings } from './tc-kernel.js';
-import { offsetsOpen, offsetsFit, countOpen, gcd, permId } from './tc-group.js';
+import { offsetsOpen, countOpen, permId } from './tc-group.js';
 import { tcSigOf } from './fluid-domain.js';
 import { createGenNamer, namesOf, wordName } from './gen-names.js';
 import { COLOR_COUNTS, TIME_PARTS, openingOf } from './tc-open.js';
@@ -25,26 +25,17 @@ export function pairOf(v, i) {
   return j * v.a.m === t * v.n ? j : -1;
 }
 
-/** Does generator `i` of the view follow another one, under Color or under Time: is its least offset there none that it can have alone? */
-export function follows(v, i) {
-  const tied = (rows, parts) => {
-    const least = offsetsOpen(rows, v.k, parts, i)[1];
-    return !!least && !offsetsFit(rows, Array.from({ length: v.k }, (_, j) => (j === i ? least : 0)), parts);
-  };
-  return tied(v.rows, v.n) || tied(v.trows, v.n) || (v.a.time.some((x) => x % v.a.m) && tied(v.trows, v.a.m));
-}
-
 /** A view with no generator in it, and so with nothing to set but what time does by itself. */
 const bareView = (a, step = 0) => ({
   off: '', sets: [], gens: [], rows: [], a, k: 0, n: Math.max(2, a.n), step, m: Math.max(2, a.m), parts: [], part: 0, turn: 0, empty: [],
-  rev: [], pat: '', trows: [], turnings: [], canTurn: [], most: () => [],
+  rev: [], pat: '', trows: [], turnings: [], canTurn: [],
 });
 
 /**
  * page: the page's state; getBase(): the surface's own domain for the fluid, or null while there is none; couples(): the print in
  * front goes by beats, and has the step of Coupled (in another one that waits).
  *   look()          the surface as the card needs it now, a view:
- *                   { sig, base, sets, set, gens, names, setNames, rows, trows, rev, pat, turnings, canTurn, most, a, k, n, step, m,
+ *                   { sig, base, sets, set, gens, names, setNames, rows, trows, rev, pat, turnings, canTurn, a, k, n, step, m,
  *                   off (why nothing can be set, or ''), wait? (the fluid's piece is not there yet), and openingOf's }
  *   countsOf(v, dis) which counts have anything to set in it: hasSet(colors), hasTime(parts of the period)
  *   lookBy(base)    look() for a piece that has just come, in steps: what it finds is kept, and look() has it at once
@@ -56,7 +47,7 @@ export function createTcLook({ page, getBase, couples = () => false }) {
   //  the surface's name: a way is said by the generators' places, and a slider can change which mirror stands at
   //  which place while the name stays. On ∗3232 the ways are 0000 1010 0101 1111 where its first cut is short and
   //  0000 1100 0011 1111 past 0.075 of the slider's way, and the row went on offering the first.)
-  let turnMemo = { rows: null, list: [], can: [], most: null };
+  let turnMemo = { rows: null, list: [], can: [] };
   const timeMemo = new WeakMap();                // (which periods have an offset to set under a reversal: by the relations it twists)
 
   // The names of the generators that are up (gen-names.js): each the Fenchel–Nielsen name of the feature it belongs
@@ -79,23 +70,6 @@ export function createTcLook({ page, getBase, couples = () => false }) {
     return named;
   }
 
-  /**
-   * `most(m)` of a view: the most offsets in time that each generator can have with the period in `m` parts, over every way that time can be turned round (turnMemo). One that a turning turns has all of them then, for its own moment in the period is free. One
-   * that none turns has none but even ones where `m` is even: a translation all of those, and a rotation as many of them as its order leaves it, which 532 has none of, so the turnings are asked.
-   */
-  function mostOf(base, set, gens, m) {
-    const { rows, list, can, most } = turnMemo, k = gens.length, even = m % 2 ? m : m / 2, open = (rev, i) => offsetsOpen(/1/.test(rev) ? tcRows(base, set, [...rev].map(Number)) : rows, k, m, i).length;
-    if (!most.has(m)) most.set(m, gens.map(({ what }, i) => {
-      if (can[i]) return m;
-      if (list.length > 1 && what.type !== 'turn') return even;
-      const all = list.length > 1 ? gcd(what.order, even) : 0;
-      let n = open('', i);
-      for (const rev of list) if (n < all) n = Math.max(n, open(rev, i)); else break;
-      return n;
-    }));
-    return most.get(m);
-  }
-
   const mine = () => { const a = tcGet(), m = page.view.m; return m && a.sig && a.sig === tcSigOf(m) ? a : tcFresh(); };
 
   function look() {
@@ -116,10 +90,10 @@ export function createTcLook({ page, getBase, couples = () => false }) {
     const trows = rev.some(Boolean) ? tcRows(base, set, rev) : rows;
     // (every way time can be turned round here, and whether any of them turns a given generator: a turning is an
     //  offset in halves by another name, so the same relations say it)
-    if (turnMemo.rows !== rows) turnMemo = { rows, list: tcTurnings(base, set).list.map((r) => r.join('')), can: gens.map((_, i) => offsetsOpen(rows, k, 2, i).length > 1), most: new Map() };
+    if (turnMemo.rows !== rows) turnMemo = { rows, list: tcTurnings(base, set).list.map((r) => r.join('')), can: gens.map((_, i) => offsetsOpen(rows, k, 2, i).length > 1) };
     const setNames = namesFor(m, base, grp, sets);
     // (the count the card shows where none is chosen yet: the least that gives some generator an offset to take)
-    return { sig, base, sets, set, gens, names: setNames[set] || [], setNames, rows, trows, rev, pat, turnings: turnMemo.list, canTurn: turnMemo.can, most: (m) => mostOf(base, set, gens, m), a, k, off, ...o, n: a.n > 1 ? a.n : o.turn || COLOR_COUNTS[0], step, m: a.m > 1 ? a.m : o.part || TIME_PARTS[0] };
+    return { sig, base, sets, set, gens, names: setNames[set] || [], setNames, rows, trows, rev, pat, turnings: turnMemo.list, canTurn: turnMemo.can, a, k, off, ...o, n: a.n > 1 ? a.n : o.turn || COLOR_COUNTS[0], step, m: a.m > 1 ? a.m : o.part || TIME_PARTS[0] };
   }
 
   function* lookBy(base) {

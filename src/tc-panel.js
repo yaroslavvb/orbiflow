@@ -35,19 +35,18 @@ const rowHtml = (id, label, chips, more = '') => `<div class="tc-row${more}"><sp
  * which a finger cannot reach). The one that is on stays a key.
  * `mark(v)`: a drawing in place of the text, where it gives one, and `part(v)`: a part of the period in front of the swatch. With either a
  * reader of the screen is told the title. `cls`: the class that they have their look by. `gone`: a value whose chip is there no more, and its
- * place in front of the others is kept. `room`: values that are not on offer now and may be after another press, whose places are kept behind.
+ * place in front of the others is kept.
  */
-function chipsHtml({ act, gen = -1, values, cur, text, title, disabled, part = null, swatch = null, none = null, mark = null, cls = 'tc-chip', gone = null, room = [] }) {
+function chipsHtml({ act, gen = -1, values, cur, text, title, disabled, part = null, swatch = null, none = null, mark = null, cls = 'tc-chip', gone = null }) {
   const has = values.includes(cur);   // (the Tab key stops at the chip that is on; where none is, at the first)
   const face = (v) => {
     const drawn = mark ? mark(v) : '', ink = swatch && !drawn ? swatch(v) : '', first = part ? part(v) : '';
     return `${first ? `<span class="tc-part">${esc(first)}</span>` : ''}${ink ? `<i class="tc-sw" style="background:${ink}"></i>` : ''}${drawn || esc(text(v))}`;
   };
-  const place = (v) => `<span class="${cls} tc-gone" aria-hidden="true">${face(v)}</span>`;
-  return (gone === null ? '' : place(gone)) + values.map((v, vi) => {
+  return (gone === null ? '' : `<span class="${cls} tc-gone" aria-hidden="true">${face(gone)}</span>`) + values.map((v, vi) => {
     const why = none && !disabled && v !== cur ? none(v) : '';
     return `<button type="button" class="${cls}" role="radio" aria-checked="${v === cur}" tabindex="${v === cur || (!has && !vi) ? 0 : -1}" data-act="${act}"${gen >= 0 ? ` data-gen="${gen}"` : ''} data-val="${v}"${disabled ? ' disabled' : ''}${why ? ' aria-disabled="true" data-none="1"' : ''} title="${esc(why || title(v))}"${mark || part ? ` aria-label="${esc(title(v))}"` : ''}>${face(v)}</button>`;
-  }).join('') + room.map(place).join('');
+  }).join('');
 }
 
 /** Into how many parts the period is cut. */
@@ -100,15 +99,13 @@ function waysHtml(v, i, name, dis) {
 
 /** Under Time: the way the generator's time runs, and its offset. */
 function timeRow(v, i, name, { dis }) {
-  const m = v.m, openVals = !dis ? offsetsOpen(v.trows, v.k, m, i) : [0], most = dis ? 1 : v.most(m)[i], room = Array.from({ length: most }, (_, x) => (x * m) / most).filter((x) => !openVals.includes(x)), all = openVals.length + room.length;
+  const m = v.m, openVals = !dis ? offsetsOpen(v.trows, v.k, m, i) : [0];
   const say = (x) => (v.rev[i] ? (x ? `${name}: backwards, ${fracText(x, m)} of a period later` : `${name}: backwards`) : (x ? `${name}: ${fracText(x, m)} of a period later` : `${name}: at the same time`));
-  const chips = chipsHtml({ act: 'time', gen: i, values: openVals, cur: v.a.m === m ? (v.a.time[i] || 0) % m : 0, text: (x) => fracText(x, m), title: say, disabled: dis || openVals.length < 2, room });
-  // (more than four offsets stand on a line of their own, under the name and the two ways: beside
+  const chips = chipsHtml({ act: 'time', gen: i, values: openVals, cur: v.a.m === m ? (v.a.time[i] || 0) % m : 0, text: (x) => fracText(x, m), title: say, disabled: dis || openVals.length < 2 });
+  // (more than four offsets on offer stand on a line of their own, under the name and the two ways: beside
   //  them they left what the generator is no room, and the word ran under the keys. Four do so where the
-  //  card is at its narrow width, which is everywhere but on a phone: page.css.
-  //  A row has the room of the most that it can be offered whichever way time runs, `most` of the view: a press on ◀ turns the generators above along that the group ties to it, and until Tue 29 Dec 2026 their new offsets
-  //  pushed the pressed key down from under the hand, by 72 px on ∗333 with the period in four and by 180 in twelve)
-  return [` tc-gen-time${all > 4 ? ' tc-gen-many' : all === 4 ? ' tc-gen-four' : ''}`, `${waysHtml(v, i, name, dis)}<span class="tc-chips" role="radiogroup" aria-label="The offset in time of ${esc(name)}">${chips}</span>`];
+  //  card is at its narrow width, which is everywhere but on a phone: page.css)
+  return [` tc-gen-time${openVals.length > 4 ? ' tc-gen-many' : openVals.length === 4 ? ' tc-gen-four' : ''}`, `${waysHtml(v, i, name, dis)}<span class="tc-chips" role="radiogroup" aria-label="The offset in time of ${esc(name)}">${chips}</span>`];
 }
 
 /** Under Color: by how many colours the generator moves each on. */

@@ -1051,7 +1051,7 @@ test('a way is said by the generators\' places, and the places are the piece\'s:
 
   // the card keeps the row of reversals by the piece's relations, and the kernel its verdicts by the piece
   const ui = tcSrc(), kern = read('src/tc-kernel.js');
-  assert.match(ui, /if \(turnMemo\.rows !== rows\) turnMemo = \{ rows, list: tcTurnings\(base, set\)\.list\.map\(\(r\) => r\.join\(''\)\), can: gens\.map\(\(_, i\) => offsetsOpen\(rows, k, 2, i\)\.length > 1\), most: new Map\(\) \};/);
+  assert.match(ui, /if \(turnMemo\.rows !== rows\) turnMemo = \{ rows, list: tcTurnings\(base, set\)\.list\.map\(\(r\) => r\.join\(''\)\), can: gens\.map\(\(_, i\) => offsetsOpen\(rows, k, 2, i\)\.length > 1\) \};/);
   assert.doesNotMatch(ui, /turnMemo\.key/);
   assert.match(ui, /let kept = timeMemo\.get\(v\.trows\);/);
   assert.match(kern, /const checked = new WeakMap\(\), checkedSaid = new Map\(\);/);

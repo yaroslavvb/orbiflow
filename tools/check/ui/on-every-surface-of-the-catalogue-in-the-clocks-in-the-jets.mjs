@@ -24,7 +24,7 @@ section('Time + Color where there is nothing to set, found on 532 on Sat 12 Dec 
     return {
       open: true, tab, tabs: text(pop.querySelector('.tc-tabs')), note: text(pop.querySelector('#tc-note')), panel: text(pop.querySelector('#tc-panel')), all: text(pop), gens: pop.querySelectorAll('.tc-gen').length, box: !!pop.querySelector('#tc-generic'), clear: key ? (key.disabled ? 'off' : 'on') : '',
       counts: chips.map((c) => Number(c.dataset.val)), gray: chips.filter((c) => c.disabled || c.getAttribute('aria-disabled') === 'true').map((c) => Number(c.dataset.val)), on: Number((chips.find((c) => c.getAttribute('aria-checked') === 'true') || { dataset: {} }).dataset.val) || 0,
-      values: [...pop.querySelectorAll('.tc-gen')].map((g) => g.querySelectorAll('.tc-chips .tc-chip:not(.tc-gone)').length), h: Math.round(r.height), inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5,
+      values: [...pop.querySelectorAll('.tc-gen')].map((g) => g.querySelectorAll('.tc-chips .tc-chip').length), h: Math.round(r.height), inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5,
       index: window.orbiflow.state().print === 'jets' ? window.orbiflow.tc().index : window.orbiflow.clocks().index, text: window.orbiflow.tc().text,
     };
   });

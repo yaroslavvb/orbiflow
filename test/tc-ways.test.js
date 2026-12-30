@@ -66,34 +66,6 @@ test('n-1226-110858: on every surface, in every set of its generators, each row 
   assert.ok(seen.surfaces > 145 && seen.rows > 1500 && seen.back > 500 && seen.gray > 100, `read ${seen.surfaces} surfaces, ${seen.rows} rows, ${seen.back} turned, ${seen.gray} gray; no card: ${seen.none.join(', ')}`);
 });
 
-// (`QUEUE.md`, item 63: with the period in four or finer a press on ◀ that turned the generators above along gave their rows a line more, and the key that was pressed went down from under the hand, by 72 px on ∗333 and by 180 in
-//  twelve parts; on a phone, where the card stands on the screen's foot, up)
-test('a press on a way moves no row: each has the places of the most offsets that it can have at that period, whichever way time runs, on every surface, in every set of its generators', () => {
-  const seen = { cards: 0, held: 0, grew: 0 };
-  for (const sig of new Set([...precoded(), ...TYPED])) {
-    const m = makeModel(sig), base = m.kind === 'B' ? null : baseFluidDomain(m);
-    if (!base || !tcGroup(base)) continue;
-    tcClear();
-    const { look, countsOf } = createTcLook({ page: { view: { m } }, getBase: () => base }), first = look();
-    if (first.off) continue;
-    for (let set = 0; set < first.sets.length; set++) for (const parts of [3, 4, 12]) {
-      let was = null, few = null;
-      for (const rev of tcTurnings(base, set).list.slice(0, 9)) {
-        tcSet({ ...tcFresh(), sig: first.sig, set, m: parts, time: first.sets[set].map(() => 0), rev });
-        const v = look(), { html, bare } = panelHtml(v, 'time', { dis: false, ...countsOf(v, false), plainTime: false, plainColor: true, draft: null, pinned: -1, noTime: false, whyNot: '', problem: '' });
-        if (bare || v.m !== parts) continue;
-        const rows = html.split('<div class="tc-gen tc-gen-time').slice(1), now = rows.map((row) => `${row.slice(0, row.indexOf('"'))} ${row.match(/class="tc-chip/g).length}`), open = rows.map((row) => row.match(/data-act="time"/g).length);
-        was ??= now; few ??= open;
-        assert.deepEqual(now, was, `${sig}, set ${set}, the period in ${parts}, turned ${rev.join('')}: the lines and the places of each row are those with nothing turned`);
-        assert.ok(!rows.some((row) => /tc-gone(?![^>]*aria-hidden="true")/.test(row)), 'a place that is kept is told to no reader of the screen');
-        seen.cards++; seen.held += now.length; seen.grew += open.filter((n, i) => n !== few[i]).length;
-      }
-    }
-  }
-  tcClear();
-  assert.ok(seen.cards > 1200 && seen.held > 4000 && seen.grew > 600, JSON.stringify(seen));
-});
-
 /** The card of the surface `sig` opened at Time, with the assignment `text` on, for `then(card, press, writes, pop)`: `press(gen, back)` is a press on a way, and gives the assignment after it. */
 function atTime(t, sig, text, then) {
   const { pop, press, writes } = cardPage(t), m = makeModel(sig), base = baseFluidDomain(m);

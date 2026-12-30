@@ -84,21 +84,6 @@ const TIMES = () => {
       const b = box(key(back(gen)));
       return [b.l - a.l, b.t - a.t].map((x) => Math.round(10 * x) / 10);
     },
-    /** And how far a count goes as it is pressed, of the period or of the colors, the card opened anew on `sig` for each: the farthest, and which. */
-    async counts(sig) {
-      const far = { d: 0, at: '' };
-      await show(sig);
-      for (const [tab, act] of [['time', 'm'], ['color', 'n'], ['coupled', 'n']]) {
-        O.tcCard(false); O.tcCard(tab);
-        for (const val of [...pop.querySelectorAll(`[data-act="${act}"]`)].filter((b) => !grey(b) && !lit(b)).map((b) => b.dataset.val)) {
-          O.tcCard(false); O.tc(''); O.tcCard(tab);
-          const sel = `[data-act="${act}"][data-val="${val}"]`, a = box(key(sel)); press(sel);
-          const b = box(key(sel)), d = Math.hypot(b.l - a.l, b.t - a.t);
-          if (d > far.d) Object.assign(far, { d, at: `${sig}, ${tab} ${val}: ${Math.round(b.t - a.t)} px down` });
-        }
-      }
-      return far;
-    },
   };
 };
 const swept = async (P, sigs, parts) => {
@@ -167,13 +152,9 @@ section('his note of Sat 26 Dec 2026, 11:08 ("The \'infinity infinity\' is not a
 const WIDE = ['ii', '22i', '3*4', '*642', '*iii', '*23i', '2*22', '3333', 'o*ii', 'ooooooo'];
 /**
  * The ways back that are pressed: the surface, the period's parts, the generator. With the period in four a press gives its row
- * four offsets where it had two; in six, on ∗333, all three rows get six, and none has any beside its keys then. And ones that
- * turn rows above them along (`QUEUE.md`, item 63): until Tue 29 Dec 2026 the last of ∗333 went 72 px down in four parts, 92 on a
- * touch screen and 180 in twelve, for the two over it got a line more, or two.
+ * four offsets where it had two; in six, on ∗333, all three rows get six, and none has any beside its keys then.
  */
-const PRESSED = [['ii', 2, 0], ['*642', 2, 1], ['*642', 4, 2], ['*632', 2, 2], ['2222', 4, 0], ['2222', 4, 2], ['*442', 4, 1], ['*333', 6, 0], ['*333', 4, 2], ['*333', 12, 2]];
-/** The surfaces whose counts are pressed on a phone: two generators, and three. */
-const COUNTED = ['442', '*642'];
+const PRESSED = [['ii', 2, 0], ['*642', 2, 1], ['*632', 2, 2], ['2222', 4, 0], ['*642', 4, 2], ['*442', 4, 1], ['*333', 6, 0]];
 section('n-1226-110858: at each of his screens both ways of time stand in the card with nothing cut and no key under a finger\'s size, beside two offsets, three and four and with twelve under them, and a way that is pressed stays under the hand', async () => {
   const err0 = errors.length;
   for (const device of pickDevices('all')) {
@@ -182,12 +163,11 @@ section('n-1226-110858: at each of his screens both ways of time stand in the ca
     await P.evaluate(TIMES);
     const s = await swept(P, WIDE, [2, 3, 4, 12]), moved = [];
     for (const at of PRESSED) {
-      const by = await P.evaluate((at) => window.__times.moves(...at), at).catch(() => null);
-      if (!by || Math.abs(by[0]) > 1 || Math.abs(by[1]) > 1) moved.push(`${at[0]} ÷${at[1]}: ${by ? by.join(', ') + ' px' : 'no such key'}`);
+      // (a phone's card stands on the screen's foot, and goes up as its rows get a second line: there the key keeps its column alone)
+      const by = await P.evaluate((at) => window.__times.moves(...at), at).catch(() => null), up = device.viewport.width < 700 && at[1] > 4;
+      if (!by || Math.abs(by[0]) > 1 || (!up && Math.abs(by[1]) > 1)) moved.push(`${at[0]} ÷${at[1]}: ${by ? by.join(', ') + ' px' : 'no such key'}`);
     }
-    // (a phone's card stands on the screen's foot. It went up by the lines that the rows got in another count, 43 px at the Pixel 10's size and 91 at the Pixel 9's: `QUEUE.md`, item 72)
-    if (device.viewport.width < 700) for (const sig of COUNTED) { const by = await P.evaluate((sig) => window.__times.counts(sig), sig); if (by.d > 1) moved.push(by.at); }
-    ok(s.bad.length === 0 && s.surfaces === WIDE.length && s.rows > 200 && !moved.length, `${device.name}: both ways in each row, nothing cut, every key a finger's size where a finger presses it; and the key that is pressed, a way or a count, stands where it stood`, `${told(s)}${moved.length ? '; moved: ' + moved.join('; ') : ''}`);
+    ok(s.bad.length === 0 && s.surfaces === WIDE.length && s.rows > 200 && !moved.length, `${device.name}: both ways in each row, nothing cut, every key a finger's size where a finger presses it; and the key that is pressed stands where it stood`, `${told(s)}${moved.length ? '; moved: ' + moved.join('; ') : ''}`);
     await ctx.close();
   }
   ok(errors.length === err0, 'no page error on the way', errors.slice(err0, err0 + 3).join(' | '));

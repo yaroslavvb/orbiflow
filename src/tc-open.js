@@ -2,7 +2,7 @@
 // where nothing is on there, and what the key in the bar says, or why it is gray. And the steps of the tab Coupled.
 
 import { tcGet, tcImages, tcIsPlain, tcStep } from './tc-store.js';
-import { countOpen, gcd, offsetsOpen, permIsId } from './tc-group.js';
+import { countOpen, gcd, permIsId } from './tc-group.js';
 import { tcSigOf } from './fluid-domain.js';
 import { sigOf } from './model.js';
 import { beatText, partWord } from './tc-marks.js';
@@ -28,18 +28,6 @@ export function openingOf(rows, k, one = k < 2) {
   if (!first(parts)) { const other = first([7, 9, 10, 11]); parts = other ? TIME_PARTS.concat([other]).sort((x, y) => x - y) : []; }
   const turn = first(COLOR_COUNTS);
   return { parts, part: first(parts), turn, empty: COLOR_COUNTS.filter((x) => (!turn || x < turn) && (x < 5 || one)) };
-}
-
-/**
- * The counts in which the rows of a tab of the view `v` may be the tallest: of all that a press can bring those that give no generator fewer places than another one does. (The rows go by how many places they have; the strips of
- * "Any permutation" have one line in every count.)
- */
-export function tallCounts(v, which) {
-  const time = which === 'time', now = time ? v.m : v.n;
-  if (!v.k || v.off || (which === 'color' && v.a.generic)) return [now];
-  const all = (time ? v.parts : COLOR_COUNTS.filter((n) => !v.empty.includes(n))).map((n) => ({ n, rooms: time ? v.most(n) : v.gens.map((_, i) => offsetsOpen(v.rows, v.k, n, i).length) }));
-  const least = all.filter((a, i) => !all.some((b, j) => j !== i && b.rooms.every((x, g) => x >= a.rooms[g]) && (j > i || b.rooms.some((x, g) => x > a.rooms[g])))).map(({ n }) => n);
-  return least.length ? least : [now];
 }
 
 // ---- Coupled: time by itself moves every colour on by a step (tc-store.js, `step`), and a generator can have both halves as one pair
