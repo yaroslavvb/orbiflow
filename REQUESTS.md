@@ -15904,6 +15904,8 @@ yet](https://yaroslavvb.github.io/orbiflow/#k=x&tab=surface&zip=0), and the key 
 Chrome, where he spoke at 12:28, the same address shows the disc's outline. The zipper's own motion, to compare: [the
 same view with the flag off](https://yaroslavvb.github.io/orbiflow/#k=x&tab=surface&zip=0&opt=zip.unfold:0).
 
+**Every other crosscap since Tue 29 Dec 2026** (the entry of that day, 11:35, n-1229-113513): each is joined by this fold, on the ball, round its own hole.
+
 ## Mon 14 Dec 2026, 10:14, spoken · A red line where an unfolding sheet passes through itself, n-1214-101442
 
 Mon 14 Dec 2026, 10:14:42, spoken, on ×'s unfolding
@@ -35024,6 +35026,8 @@ So the played card above, whose fourth step gives back three tenths, is the care
 
 **What was not tried.** His iPads and his phones, a device that is really warm, and WebKit on a screen, at 60 or 120 frames a second: that clock was played, not run. So the second's numbers above are a played card's. The first real ones will be his: episodes of the new build with a change of the kind `size`.
 
+**The first real ones** (his M4 iPad in Chrome, Tue 29 Dec 2026, 09:41 to 09:48, build 02bdba4; 33 episodes): 58 pictures lost of 22,682, 2.6 in a thousand, where the day before it was 3,174 of 20,498, 155 in a thousand. `∗442` in the Jets took the first step, .9 of the width, at 09:42:03, lost 7 of 1,723 pictures with it in half a minute, and was whole again with the next surface. `∗∞∞` was in front of him for five and a half minutes, whole, and lost 31 of 19,647. His `2222` was open for three seconds alone, so the view that he spoke of, on a warm iPad, is still to be seen.
+
 **What a second reader found and mended**, on Tue 29 Dec, 01:50 to 03:00. Each has a test that fails without it.
 
 1. *With the Surface alone in sight an iPad's late card was given nothing at all.* Its late times were not looked at there, so it passed for in time, and the level stayed for good. It has its level there as before (`src/governor.js`).
@@ -35922,3 +35926,157 @@ By principle: 0, the whole catalog and some 1,200 other symbols for names, place
 **Not tried**: his devices, Safari itself, the iPad app, which gets all of this when it is installed anew.
 
 **Waiting for his look** · the laptop: [the landing](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/), whose layers key held down has the nozzles; [`∗442` with small ones](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*442&nozzle=0.2), the one picture that looks otherwise; and Play on it, with a dot pressed, then another.
+
+## Tue 29 Dec 2026, 16:44, spoken · n-1229-164438 · Orbiflow Mini opens on his phone again: no shader asks for sixteen textures · Hub #648
+
+> Feedback to OrbiFlow Mini: when I open the default view, it says "Fragment shader texture image units counter exceeds max texture image units."
+
+**Telemetry.** The Pixel 10 Pro XL in Chrome, a PowerVR card, Orbiflow Mini in build `701ed0cd`. His screenshot has the number: `MAX_TEXTURE_IMAGE_UNITS(13)`. A view that could not be drawn leaves no episode. A little later he was in `∗642` with all jets in one direction of time, which ran at 59 pictures a second (episode 46843).
+
+**What it was.** The landing has jets that run forwards and jets that run backwards. The shader that draws their ink walks back along six winds and ahead along six, one of them shared, and each was a texture of its own: eleven, and five more for the ink, the pages and the jets. That makes sixteen. WebGL promises sixteen and our own tests allowed sixteen, but his phone has thirteen, and refuses that shader. So Mini could draw no view there in which time turns round, the landing among them, since it got one fluid for both directions on 24 December.
+
+**Class.** Every shader of Orbiflow Mini, and every view: 10 shaders on the landing. The full app was asked too, in `∗642` and `∗442` with a time reversal: eleven textures at the most in 65 shaders, and it runs on that phone.
+
+**Built.** The eleven winds are the layers of one texture ([`walk.js`](mini/prints/jets/walk.js), [`gpu.js`](mini/render/gpu.js)). The shader reads six textures now, and the one for a single direction of time four. A chain of six questions in it is one line.
+
+| Textures that a shader reads | before | now |
+| --- | ---: | ---: |
+| The ink where time turns round | 16 | 6 |
+| The ink where it does not | 9 | 4 |
+| Any other of the ten | 3 | 3 |
+
+**Checks.** The stand-in card of the tests takes thirteen at the most now, and refuses the shader as it was. A new test has both walks look for each wind in its layer. 271 unit tests pass, 28 of them beside the full app. The picture is the same to the byte as the live page's in nine views at three moments each: the landing, `∗642`, `∗442`, `632`, `∗2222`, `∗532`, `∗642` with three mirrors that turn time, `22∞` and `o`. Another session held fourteen views beside `main`, picture by picture through the solve, and found no pixel that differs. The browser's checks of the Jets and of the time that runs backwards pass in Chrome, and seven links are drawn in the Mac's own WebKit.
+
+By principle: 0, every shader; 3, the pictures are the same; 10, below.
+
+**Known.** When a view cannot be drawn the page says so to the one who looks at it and to nobody else, and so nobody knew of this for five days. It is being mended beside this one.
+
+**Not tried**: his phone, or any other PowerVR card.
+
+**Waiting for his look** · the phone in Chrome: [Orbiflow Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/), as it opens.
+
+## Tue 29 Dec 2026, about 16:45, typed · p-0a169b50-1229-1645 · The report of Orbiflow Mini says when a phone refuses a view · Hub #651
+
+> (a screenshot of Orbiflow Mini on his phone, with the notice "FRAGMENT shader texture image units count exceeds MAX_TEXTURE_IMAGE_UNITS(13)") I'm having this error when I open on my phone. … this was on pixel 10 xl
+
+The same fault as in the entry above, [n-1229-164438](#tue-29-dec-2026-1644-spoken--n-1229-164438--orbiflow-mini-opens-on-his-phone-again-no-shader-asks-for-sixteen-textures--hub-648), where the mend is. Two sessions had taken it within three seconds of each other, and one kept it. This entry is the other half: that nobody knew.
+
+**Telemetry.** Episodes 46843, 46844, 46846 and 46854 are his visit. They tell of `∗642` with plain Jets at 60 pictures a second in build `701ed0cd`, which is what the page showed instead, and of nothing else.
+
+**What it was.** Principle 10. From 24 to 29 December his phone was refused the view that Orbiflow Mini opens with, and every other view in which time turns round. The page said so in a notice to whoever looked at it, and its report was that of a good visit.
+
+**Class.** Whatever the graphics card refuses, whichever way it is asked for: a link, a choice in a menu, a symbol that is typed, the sheet of Time + Color. All of them pass one place in the renderer. A symbol that is none, or a link that only the full app can open, is no fault of the card and is not in it.
+
+**Built.** The renderer keeps what the card said of each view that it could not build ([`render.js`](mini/render.js)), and every report of the visit has it from then on ([`telemetry.js`](mini/meter/telemetry.js)), under the names that the collector has for errors, `jsErrors` and `jsErrorMsgs`. Six lines.
+
+**Checks.** 272 unit tests, one of them new, another longer. In Chrome, on a card that refuses a shader with more than thirteen textures: the page of that morning shows his notice word for word, and its report says nothing; with this change the page's own post tells of both refusals, that of the landing and that of a choice, and the collector's reader keeps them; with the mend of the entry above both live pages open the landing with its two directions of time, and no refusal is left to tell. In the full app a view of his phone reads eleven textures at the most, by the count of another session, which holds it to thirteen in a test of its own.
+
+By principle: 0, the class above; 10, this entry; no picture changes.
+
+**Known.** A page that can draw nothing at all, on a device without WebGL 2, says why to the visitor and sends no report, for a report is made of pictures.
+
+**Not tried**: his phone.
+
+**Waiting for his look** · the Pixel 10 Pro XL in Chrome: [Orbiflow Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/), as it opens, with ink in blue and orange, some of it running backwards.
+
+## Tue 29 Dec 2026, 13:14, spoken · n-1229-131425 · When the Mac is too busy to show a picture, the page and its reports say so · Hub #641
+
+> I'm looking at the orbital flow, and there are some hitches, and it's recorded in the telemetry.
+
+("Orbital flow" is how the recognition heard Orbiflow.) The day before, typed: *"before fixing the jitteriness make sure the telemetry is fixed"*.
+
+**Telemetry.** Chrome on the laptop, build `20f3851`, episodes 46344 to 46346: `44` on the globe in the Quotient, Play at speed 4, and then Orbiflow Mini. In 46346 the screen left out 18 pictures of 359. The page had taken 1 ms of script for each and handed it over within .6 ms.
+
+**What it was.** Not the page. Another program on that Mac had gone into a loop as a display was attached at 09:49, and asked for the screen 41 times a second. The compositor, the part of macOS that lays all windows together at every refresh, was then at work for 14 of the 16.7 ms that a refresh has, and left pictures out.
+
+| By half hours | The compositor, of a core | Pictures left out of a thousand |
+| --- | ---: | ---: |
+| 28 Dec, an ordinary day | about .3 | 1 to 2, 7 at the most |
+| 29 Dec, from 09:49 on | .85 | 48 to 61, 146 at the most |
+
+The page said "19 hitches", which was true, but not whose they were, and it took an hour to find out. The browser had called the load "nominal": one busy core of 18 is little.
+
+**Class.** Every picture that a page hands over in time and a busy Mac does not show: any print, chart and motion, by each way that the helper sees a loss, and in every place that tells of one: the note of the top line, an episode in all its forms, the agents' report, `repro-episode` and `notes-telemetry`.
+
+**Built.**
+
+- **The helper tells how busy the Mac is** ([`compositor.mjs`](tools/frame-truth/compositor.mjs)). While a page listens it reads every two seconds how much processor time the compositor has had, and sends its share of a core. It looks at no other program and names none.
+- **The note of the top line says whose the hitches are.** Behind the skips that are the screen's own it goes on: "while this Mac was busy (its compositor had 86 % of a core)". Where that was so for some of them only it says for how many: "12 of them while this Mac was busy". Busy is .6 of a core and more, twice an ordinary day's. What the note has said of them it goes on saying, at rest too, until the count begins again. Nothing new stands on the line.
+- **A visit keeps the mean and the highest**, and the collector says it: in the agents' report how many skips fell under a busy compositor, and in each episode's own.
+- **How to ask macOS itself** is in the helper's [README](tools/frame-truth/README.md): it keeps a record for about three days.
+
+No count has changed. A hitch that is the Mac's is still a hitch.
+
+**Two readers who had built none of it.** The first found that the note lost its words 14 s after Play had stopped, beside the same count, and that after five minutes at ease it gave a share that the Mac had never had. The second found that no test would have noticed a helper that tells nobody, and that on a busy Mac the browser's checks passed on the page before all this too. All four are mended.
+
+**Checked**, with main's build `b9582a2` joined in.
+
+| | |
+| --- | --- |
+| No helper, as on a phone or an iPad | 14 walks through the whole page beside the live one, 170,303 lines, all the same. In Chrome, six views at the iPad's and the phone's size: no further apart than two loads of the live page, and no error |
+| An older helper | the note and the episode of 20 made-up visits, the same to the letter |
+| The live page, and Mini, under the new word | as without it |
+| The real helper, Chrome and the mini's own compositor | at ease .23 of a core in the episode and .21 by a reading of our own. Kept busy by a small program, .76 and .84: the screen left out 31 and 5 refreshes in ten seconds, and the note said that the Mac was busy |
+| The counts under 23,820 made-up words of a Mac | 3,000 walks by lot beside a count that hears none: every number the same |
+| The new tests | 19, one of them the helper as a whole with stand-ins for its counters. On the source before 18 fail, and the one that holds Mini's end passes |
+| Faults planted one at a time | 70, each seen by a test |
+| In Chrome on the mini, nine sections of the top line and its note | 129 of 129, and 17 not judged on the busy Mac. On the live page four of the six new ones fail |
+| The 114 unit files that name what changed | 2,007 tests pass, 2 are left out on this Mac, none fails |
+| The collector | its unit tests, and its dashboard in Chrome |
+
+By principle: 0 and 1, the class above; 8, the costs below; 9, one clause in a note that was there; 10, the meter tells whose a hitch is and hides none; 11, below.
+
+**What it costs.** 5 to 10 ms of one core every two seconds while a page listens, and nothing while none does. 39 bytes an episode at the most. About a tenth more of the time of the one query that looks at every episode, at the collector, whenever a report is made anew (6 to 14 % in three measurements on a made table of 24,000 episodes).
+
+**Not tried.** The laptop itself, which has the old helper until that is installed anew, and so a busy compositor on a screen with 60 refreshes a second (the mini's has 25). The program that looks at the picture itself, for which a stand-in took its place. The live database. Safari cannot reach the helper.
+
+**Known.** Orbiflow Mini counts these hitches and does not say whose they are. The daily page does not read the new numbers, and the agents' hotspots still rank a view by the skips that a busy Mac made. That .6 of a core is busy rests on two days of the laptop.
+
+**Waiting for his look** · the laptop in Chrome, once it has the new helper: [his view](https://yaroslavvb.github.io/orbiflow/#k=44&print=quotient&marks=0&v=0.0402827_0.6721994_-0.648036_0.3557731&rate=4&play=1), and the pointer held on the top line. On a Mac at ease it says nothing new.
+
+## Tue 29 Dec 2026, 11:35, spoken · n-1229-113513 · In the zip proof every crosscap is joined as ×'s is: the rim loops over itself and lies twice round an oval · Hub #638
+
+> Feedback to Orbiflow for the zip proof of the FX. I think the cross handle is not being merged correctly. It needs to switch orientation. So I think, in the unfolding of X, I have, Yeah, I think I've had some correct visualizations, but the zip proof, something's missing
+
+(By "cross handle" he means the crosscap, the × of `f×`. Of × he had said it before. Sun 13 Dec, 09:06: *"It shows how the cross cap gets twisted … maybe in the zip proof, a similar kind of animation is needed."* Mon 14 Dec, 10:15: *"I want to reuse the unfolding motion; it looks nicer."*)
+
+**Telemetry.** The laptop in Chrome, build `e46931b`: `f×` in the third step of Zip it up (`zip=2.281`), episode 46320. Just before and after it he had × in Unfold.
+
+**What it was.** On 14 December × alone got the unfolding's motion: the case, and not the class. On every other surface the hole shut like a mouth. Its two edges met face to face, their arrows against one another, which is how a sphere is closed. That each point meets the opposite one was to be seen in the last tenth alone, end on.
+
+**Class.** Every zip that makes a crosscap: `×, 2×, 3×, 22×, 23×, 333×, ××, ×××, ∗×, ∗∗××, ∞×`, `f×`, and typed ones with up to twelve; first, in between or last; every place of the rail, both ways, played, by a link, under a hand; day and night; his screens' sizes; the words beside it.
+
+**Built** ([`src/vendor/zipper/geo/crosscap.js`](src/vendor/zipper/geo/crosscap.js)).
+
+- **The hole folds as the unfolding of × does.** One half of the rim swings through the other and makes a loop. Both edges come to run the same way round an oval, one on the other, and the pair's two corners are one point. The oval shuts into the seam.
+- **One sees the turn.** Where the swinging half begins to run the other way its arrowhead shrinks to nothing, and grows again pointing as the other one does. On × it leapt round in one picture, and that is mended too.
+- **A red line** stands where the sheet passes through itself, from the moment that it does. It pales into the gray seam.
+- **The ball turns while the rim folds**, so that one looks into the crosscap from the side. It stops where one sees best what else is on it, with the new crosscap clear of the keys under the view ([`lie.js`](src/vendor/zipper/zipper/lie.js), `standAfter`).
+- **Beside one crosscap the cone points lie under it.** Else one would stand behind it.
+
+| | before | now |
+| --- | ---: | ---: |
+| Crosscaps, × apart, whose two edges lie on one another round an open oval | 0 of 70 | 70 of 70 |
+| The finished crosscap from the eye's line: `2×`, `22×`, `23×`, `333×`; `f×`, `∗×`, `∞×` | 8°; 38° | 60° |
+| The red line at its longest, in radii of the ball | none | .57 |
+| How low a crosscap reaches, in radii of the ball: the first of `××`; the last of `∗∗××` (a phone's keys begin at 1.27) | 1.32; 1.51 | 1.20; 1.04 |
+| The step of `f×`, played | 3.1 s | 5.1 s |
+| Script for a picture of it: `f×`; `××`; `333×`; twelve crosscaps, ms | .37; .56; .52; .6 | .55; .51; .58; 1.6 |
+
+**Checked.**
+
+- `test/zip-cross.test.js`, new: 71 crosscaps on 38 surfaces, 13 checks. On the code before, 9 of them fail.
+- A second reader found three things that the fold had made worse, and they are mended with a check each. One of the two cone points of `22f×` and of `22∗×` stood behind the crosscap, and one crosscap of `×××` at the ball's far edge. On a phone the first crosscap of `××`, with its oval and the red line, was cut off by the keys. And the red line was gone for the last fifth of a second before the seam took over from it.
+- A zip with no crosscap is as it was: the card gets the same bytes on 153 surfaces, at every seventh of every step.
+- 415 places of the rail on 15 surfaces are the same bytes, walked to by lot or opened by a link. No leap where two steps meet. All 38,981 phases of 1,512 typed surfaces can be drawn.
+- With four things or fewer on the ball (cone points, funnels, mirrors, crosscaps), as on all that the page lists, no picture hides one that the live page showed: 2,560 typed surfaces, by the sheet itself. With handles, 100 surfaces: none is worse.
+- In Chrome on the mini 22 sections that see the zip or Unfold, 235 checks, all pass. A new one reads the painted picture on 12 surfaces at the laptop's size, and on two at the iPad's and at the phone's: sand on both sides of the red line.
+- By eye, in stills beside the live page: his own link; `f×` and × all through their step; `××` on the phone; six surfaces in Spacesheep's frame at the iPad's size, and six on the phone by day; five in the mini's own WebKit. And under a hand while it plays: `f×` by a mouse and a wheel, `××` and `×××` on the phone's layout by touches that the browser makes itself. No error on the page.
+
+By principle: 0, the class; 2, a hand while it plays; 3, the zip's own shutter, not touched; 4, the sizes; 5, a link into the middle; 7, while the rim folds nothing goes faster than .91 of the ball's radius in a second on the surfaces of the page's lists; 8, the table; 9, the words say what is done; 10, not touched; 11, below.
+
+**Known.** A link into the middle of such a step opens at another moment than it did, for the step is another. On × the red line is found by a search, and its upper end strays a little. A crosscap takes two seconds more than it did, so a surface with twelve plays for over a minute. With five things or more on the ball something can still stand behind the new crosscap, or behind the ball (`QUEUE.md`).
+
+**Not tried.** His laptop's own screen, his iPads and phones, Safari itself, real fingers, a pencil.
+
+**Waiting for his look** · the laptop in Chrome: [`f×` before its third step](https://yaroslavvb.github.io/orbiflow/#k=fx&c=2.4_0_1&chart=disc&print=clocks&tab=surface&zip=2), then the key; [the rim lying twice round](https://yaroslavvb.github.io/orbiflow/#k=fx&c=2.4_0_1&chart=disc&print=clocks&tab=surface&zip=2.6); [`333×`](https://yaroslavvb.github.io/orbiflow/#k=333x&print=clocks&tab=surface&zip=5) and [`××`](https://yaroslavvb.github.io/orbiflow/#k=xx&print=clocks&tab=surface&zip=1), and the key.

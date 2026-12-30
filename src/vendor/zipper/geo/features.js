@@ -9,7 +9,8 @@
 //   crosshandle  two holes, zips in the same sense           one tube grows out, the other in; they meet through the sheet
 // A cap is a hole that moves (../zipper/parts.js, addPurse); a crosshandle is never made here (../zipper/view.js).
 
-import { addCell, addTubeHalf, addCrosscap, noHole, roundHole } from './scene.js';
+import { addCell, addTubeHalf, noHole, roundHole } from './scene.js';
+import { addCrosscap, capAt, CLOSED } from './crosscap.js';
 import { bezier } from './curve.js';
 import { SIZES } from './layouts.js';
 import { add, sub, norm, cross, addScaled, smooth } from './vec.js';
@@ -22,13 +23,13 @@ export function addEmpty(scene, L, s) {
   addCell(scene, { site, boundary, Rs: L.Rs, hole: noHole, ni: 8 });
 }
 
-/** The cross-cap at the site s of L (scene.js, putOnCap): zipped from a hole of radius rh, its seam highest in the direction `axis`. */
-export const capAt = (L, s, { axis, rh = SIZES.hole * L.R }) => ({ site: L.sites[s].site, rc: SIZES.rc * L.R, rh, H: SIZES.H * L.R, k: SIZES.k * L.R, axis });
-/** A hole whose rim is zipped to itself crosswise. p. 94, "Zipping a crosscap". -> its rim, and then its seam: the ring of n samples */
-export function addCrosscapFeature(scene, L, s, { progress, axis, rh }) {
-  const cap = capAt(L, s, { axis, rh }), cell = addCell(scene, { site: cap.site, boundary: L.sites[s].boundary, Rs: L.Rs, hole: roundHole(cap.rc), ni: 2 });
-  return addCrosscap(scene, { cap, n: L.n, rim: cell.rim, progress: () => smooth(progress()) }).seam;
+/** A finished crosscap (crosscap.js), its seam highest in the direction `axis` round the site s. p. 94, "Zipping a crosscap". -> its seam */
+export function addCrosscapFeature(scene, L, s, { axis }) {
+  const { site, boundary } = L.sites[s], cap = capAt(site, { axis }), now = { cap, moment: CLOSED };
+  return addCrosscap(scene, { n: L.n, rim: addFoot(scene, L, s, cap).rim, now: () => now });
 }
+/** The sheet of the ball round the foot of a crosscap at the site s. */
+export const addFoot = (scene, L, s, { rc }) => addCell(scene, { site: L.sites[s].site, boundary: L.sites[s].boundary, Rs: L.Rs, hole: roundHole(rc), ni: 2 });
 
 /** The handle between the sites a and b of L, whose halves meet in the middle: what both are made from (scene.js, tubeWall). */
 export function handleLine(L, a, b) {

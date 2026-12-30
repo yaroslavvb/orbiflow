@@ -1041,10 +1041,11 @@ stands and say so.
   ring round infinity are brighter than the ink there would be. The true average keeps the light through any zoom, and rims at rest would be darker than he is used to.
 - **How far Zip it up plays an unfolding's motion.** 13 Dec 09:06, on ×: *"the unfolding animation is actually nice …
   maybe in the zip proof, a similar kind of animation is needed."* 14 Dec 10:15: *"try to reuse unfoldings between
-  unfolding and the zip proof as much as possible."* Built for × alone, where both views make the same cross-cap from
-  the same disc: the zip is the unfolding's own fold, and it rests on the Surface's own figure, the cap up, where
-  every other finished cross-cap of Zip it up still faces the eye on its ball. It plays 6.1 s, where the zipper's own
-  motion took 3.4 s. The flag `zip.unfold` puts the zipper's own back. On the other surfaces Zip it up ends on a ball
+  unfolding and the zip proof as much as possible."* 29 Dec 11:35, on `f×`: *"the cross handle is not being merged
+  correctly. It needs to switch orientation."* On × both views make the same cross-cap from the same disc: the zip is
+  the unfolding's own fold, and it rests on the Surface's own figure, the cap up. Since 29 Dec every other cross-cap is
+  joined by that fold too, on the ball round its own hole, and stands aside at the end. × plays 6.1 s, where the
+  zipper's own motion took 3.4 s, and each of the others two seconds more than it did; whether that is too many is his to say. The flag `zip.unfold` puts the zipper's own back. On the other surfaces Zip it up ends on a ball
   and Unfold on the Surface's figure, so an unfolding can be reused there only if Zip it up ends on the Surface's
   figure too. Whether it should, he has not said. (`REQUESTS.md`, the entry of Sun 13 Dec, 09:06 & 12:28.)
   18 Dec 13:33, on 732: *"when I'm doing the zip proof, I want the endpoints to be more pointed, like in the original
@@ -1054,7 +1055,7 @@ stands and say so.
   (`REQUESTS.md`, the entry of Fri 18 Dec, "In the zip proof a cone point is a spike".)
 - **The red line where a sheet passes through itself.** 14 Dec 10:14: *"mark it with a red line so I can see a red
   line indicating where the self-intersection is happening."* Built for every unfolding whose sheet does (×, 2×, 3×,
-  22×, ××) and for the zip of × that plays its unfolding. His to say: whether the seam Zip it up rests on, gray like
+  22×, ××) and for every zip that makes a cross-cap. His to say: whether the seam Zip it up rests on, gray like
   every finished cross-cap there, should be red too; whether the two folds' own lines, dashed ink until now, are
   right in plain red; whether a handle's feet, where the drawn sheet goes into the ball, should carry the line; and
   its width, 5.2 px. (`REQUESTS.md`, the entry of Mon 14 Dec, 10:14.)
@@ -1188,6 +1189,7 @@ Settled by a later note, and kept here because the earlier one is still in the r
 - **A strand of two colours in the Weave on a shape: answered.** Asked whether a strand and all its copies should have one colour on the shape, though `532`, `332` and some like them have a Weave of a single colour there then; typed, Tue 29 Dec 2026, 00:39: *"Yes, the strand should have one color"*. Since that day it has, on every round and flat surface, and it is one body there too, with no line across it; the Pattern keeps its colours, also in the small pane beside the scissors, and Unfold goes over from the one to the other in the middle of the fold (`src/weave-strands.js`). **Pinned**: one colour to a strand on the shape, and the Pattern as it was. (Where in the fold they change, and which of its bands' colours a strand takes, is ours.) The pebble of two colours, above, waits.
 - **Two strands that meet head-on at a cone point.** At a point of even order on `2∗22`, `4∗2`, `442`, `432` and a dozen others one band seems to run straight over the tip and to change its colour there, orange to blue on the first. By the group they are two: each turns back at the point, and they come to it from opposite sides (`REQUESTS.md`, the entry of Tue 29 Dec 2026, 00:39). So each keeps its own. One colour for both, as the eye has them? Then `432`, `222`, `223`, `225`, `226` and their like with mirrors have a Weave of a single colour on the shape too, `442` and `632` two in place of four, and `2∗22` three strands in place of the six that share four colours now.
 - **A name whose colour cannot be read.** Found in the same pass. A name wears the colour of its feature since 17 Dec, and some of these colours are close to the ground: `o₅⁻` in dark has 1.5 to 1 against it, and three colours in each theme have less than 3 to 1. May such a name, and the mark beside it in the lists, be written in a lighter shade of its colour on dark and a darker one on light, while the point in the picture keeps the colour it has? The name and its point then part a little in shade.
+- **A hitch that is the Mac's, on the top line.** Since Tue 29 Dec 2026 the note says when the Mac was too busy to show a picture (n-1229-131425). The line itself counts it like any other: "19 hitches" on that day, all of them the Mac's. Leave it so, or show on the line that they are the Mac's?
 
 ## How this was counted
 

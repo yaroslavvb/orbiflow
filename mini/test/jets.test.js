@@ -265,7 +265,7 @@ function clockwork(hash) {
   const grows = () =>
     pulls.every((pull, i) => pull === 1 / (pulls.length - i) || (!pull && 3 * i < pulls.length));
   function seen(target, inputs, name = '') {
-    const at = (field) => moment.get(field) ?? NaN; // nothing yet, which agrees with everything
+    const at = ({ buffer }) => moment.get(buffer) ?? NaN; // nothing yet, which agrees with everything
     const agree = (a, b, what) => assert.ok(!(period(a - b) > 1e-9), `${what} of ${hash}: ${a} and ${b}`);
     const { velocity, seconds, shot, ahead, mirrored, sum, dt, far } = inputs ?? {};
     count[name] = (count[name] ?? 0) + 1;
@@ -275,19 +275,19 @@ function clockwork(hash) {
       const middle = 4 * dt * (Math.ceil(seconds / (4 * dt) - 1e-6) - 0.5);
       agree(at(mirrored) + middle, PERIOD * sum, 'the wind that carries the flow');
     }
-    if (seconds != null) moment.set(target, seconds);
-    else if (velocity) moment.set(target, at(velocity));
-    if (name === 'farOf(p)') moment.set(target, at(inputs.surplus));
+    if (seconds != null) moment.set(target.buffer, seconds);
+    else if (velocity) moment.set(target.buffer, at(velocity));
+    if (name === 'farOf(p)') moment.set(target.buffer, at(inputs.surplus));
     if (name === 'hold(p)') {
       pulls.push(inputs.pull);
       agree(at(shot) + PERIOD * ahead, at(velocity), 'the last tick');
     }
     if (name.startsWith('blown')) {
-      moment.set(target, at(shot) + PERIOD * ahead);
+      moment.set(target.buffer, at(shot) + PERIOD * ahead);
       if (mirrored) agree(at(shot) + PERIOD * ahead + at(mirrored), PERIOD * sum, 'the wind');
     }
     if (name === 'read(kept,p)') {
-      moment.set(target, at(inputs.kept));
+      moment.set(target.buffer, at(inputs.kept));
       reel.push(at(inputs.kept));
       if (cut.has(inputs.kept)) cut.add(target);
     }
@@ -295,7 +295,7 @@ function clockwork(hash) {
       assert.equal((target.width / target.layout.side[0]) % 2, 0, `a page of ${hash} has odd texels`);
     if (!/laid|meet/.test(name)) return;
     // Each walk leads to the moment of its sheet, through the middle of each stretch of time.
-    const { kept, later, past, future, clocks = [0, 0] } = inputs;
+    const { kept, later, past, future, winds, newest, clocks = [0, 0] } = inputs;
     agree(at(kept) + PERIOD * clocks[0], seconds - total(past), 'the ink that is laid');
     if (later) agree(at(later) + seconds + total(future), PERIOD * clocks[1], 'the ink that is caught');
     if (later && inputs.show) {
@@ -304,13 +304,13 @@ function clockwork(hash) {
     }
     assert.ok(!cut.has(kept) && !cut.has(later), 'ink flows on without its thin part');
     cut[inputs.show ? 'add' : 'delete'](target);
-    assert.ok(seconds < 0.17 || moment.has(kept), 'a walk leads to an empty sheet');
+    assert.ok(seconds < 0.17 || moment.has(kept.buffer), 'a walk leads to an empty sheet');
     for (const [way, lengths] of [[-1, past], ...(later ? [[1, future]] : [])]) {
       let end = seconds;
       for (const [i, length] of lengths.entries()) {
-        const wind = inputs['wind' + (5 + way * i)];
-        assert.ok(wind || !length, `${hash} has a wind too few`);
-        const middle = at(wind) - end - (way * length) / 2;
+        assert.ok(2 * i < winds.buffers.length || !length, `${hash} has a wind too few`);
+        const wind = winds.buffers[mod(newest + way * i, winds.buffers.length)];
+        const middle = at({ buffer: wind }) - end - (way * length) / 2;
         if (length && middle) assert.ok(period(middle) < 0.0175, `a wind of ${hash}`);
         end += way * length;
       }
@@ -337,6 +337,28 @@ function clockwork(hash) {
   };
 }
 
+test('a walk finds the wind of each stretch in its own layer, back from that of now and ahead', () => {
+  const nothing = () => [0, 0, 0, 0];
+  for (const newest of range(11)) {
+    let layers;
+    const { laid, coming } = functionsOf(walkGLSL, {
+      ...{ past: range(6).fill(1), future: range(6).fill(1), seconds: 0, winds: 0, newest, lookup: 0 },
+      ...{ textureLod: (_, [x, y, layer]) => (layers.push(layer), nothing()), textureSize: () => [1, 1] },
+      ...{ listAt: nothing, swift: () => false, drift: () => [0, 0], flowUV: (p) => p, home: () => true },
+      ...{ lay: nothing, over: nothing, pressed: nothing, pageAt: nothing, ball: () => 0, shiftAt: () => 0 },
+    });
+    for (const [walk, way] of [
+      [laid, -1],
+      [coming, 1],
+    ]) {
+      layers = [];
+      walk([0, 0], 0);
+      const seen = range(6).map((i) => mod(newest + way * i, 11));
+      assert.deepEqual(layers, [newest, ...seen], `the wind of now in layer ${newest}`);
+    }
+  }
+});
+
 test('the steps of a walk end at the same parts of a stretch, however much of it has gone by', () => {
   // A walk through one wind, slow, fast or fast beside a nozzle. Only how long its steps are counts.
   let [size, steps] = [];
@@ -345,8 +367,8 @@ test('the steps of a walk end at the same parts of a stretch, however much of it
   const { laid } = functionsOf(walkGLSL, {
     ...{ past, seconds: 0, listAt: () => [1, 0, 0, 0], lay: (...step) => (steps.push(step[5]), nothing()) },
     ...{ swift: () => size === 1 / 240, drift: () => [size < 1 / 59 ? 2 : 0, 0], textureSize: () => [1, 1] },
-    ...{ over: nothing, pressed: nothing, pageAt: nothing, flowUV: nothing, read: nothing },
-    ...{ home: () => true, ball: () => 0, shiftAt: () => 0, lookup: 0 },
+    ...{ over: nothing, pressed: nothing, pageAt: nothing, flowUV: nothing, textureLod: nothing },
+    ...{ home: () => true, ball: () => 0, shiftAt: () => 0, lookup: 0, winds: 0, newest: 0 },
   });
   for (const m of [1, 7, 8, 11]) {
     const stretches = stretchesOf(m);

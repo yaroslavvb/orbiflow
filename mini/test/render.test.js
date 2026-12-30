@@ -204,6 +204,10 @@ test('a chart keeps the fluid, another assignment starts it again, and a bad sha
   assert.throws(() => display.configure({ ...clocks, print }), /broken/);
   assert.deepEqual(held(), kept);
   assert.deepEqual(configure(clocks), [false, 0, 0]);
+  // The pictures tell of it from then on.
+  const next = picture(clocks);
+  display.draw(next);
+  assert.match(next.refused.join(), /broken/);
   // Whatever is out of use has been given back, and the programs are still there.
   assert.deepEqual(configure(jets), [true, all, 0]);
   assert.deepEqual(held(), first);

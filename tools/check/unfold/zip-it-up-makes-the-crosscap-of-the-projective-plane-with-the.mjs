@@ -21,7 +21,7 @@ section('his notes of Sun 13 Dec 2026, 09:06, and Mon 14 Dec, 10:15, on × ("the
   //  another key once all is zipped)
   const snap = (name) => still(P, name, '#stage3');
   const BOWL = /^First the patch is rounded into a bowl, its edges round the rim\. Two edges with matching arrows are zipped crosswise, each point to the opposite one: the rim closes twice round an oval, and the oval shuts into the seam of a crosscap\./;
-  const BALL = /^First the patch is blown up into a ball with a hole, its edges round the rim\. Two edges with matching arrows are zipped crosswise, each point to the opposite one: a crosscap\./;
+  const BALL = /^First the patch is blown up into a ball with a hole, its edges round the rim\. Two edges with matching arrows are zipped crosswise, each point to the opposite one: the rim closes twice round an oval, and the oval shuts into the seam of a crosscap\./;
   await ready(); await rest(P);
   const TOP = await P.evaluate(() => { const s = document.getElementById('stage3').getBoundingClientRect(), n = document.getElementById('zip-nav').getBoundingClientRect(); return (n.top - 12 - s.top) / s.height; });
   const apart = (a, b) => stillsApart(P, a, b, TOP);
@@ -72,7 +72,7 @@ section('his notes of Sun 13 Dec 2026, 09:06, and Mon 14 Dec, 10:15, on × ("the
   const on = await zs();
   await to(1); await snap('newEnd');
   const d = { mid: await apart('old', MID), ends: await apart('oldEnd', 'rest'), back: await apart('new', MID), backEnd: await apart('newEnd', 'rest') };
-  ok(off.motions.join() === 'zip' && BALL.test(off.cap) && BALL.test(offEnd.cap) && d.mid > 0.004 && d.ends > 0.004 && on.motions.join() === 'unfold' && BOWL.test(on.cap) && d.back < 0.0005 && d.backEnd < 0.0005, 'with the flag zip.unfold off it is the zipper\'s own motion and words, as it was (the ball with a hole, the rim zipped crosswise); on again, the film is back at the same pictures', `(off: ${off.motions.join()}, ${(100 * d.mid).toFixed(2)} and ${(100 * d.ends).toFixed(2)} of a hundred from the film's pictures; on again: ${(100 * d.back).toFixed(3)} and ${(100 * d.backEnd).toFixed(3)})`);
+  ok(off.motions.join() === 'zip' && BALL.test(off.cap) && BALL.test(offEnd.cap) && d.mid > 0.004 && d.ends > 0.004 && on.motions.join() === 'unfold' && BOWL.test(on.cap) && d.back < 0.0005 && d.backEnd < 0.0005, 'with the flag zip.unfold off it is the zipper\'s own motion and words, as on every other surface (the ball with a hole, whose rim closes twice round an oval); on again, the film is back at the same pictures', `(off: ${off.motions.join()}, ${(100 * d.mid).toFixed(2)} and ${(100 * d.ends).toFixed(2)} of a hundred from the film's pictures; on again: ${(100 * d.back).toFixed(3)} and ${(100 * d.backEnd).toFixed(3)})`);
   await ctx.close();
   ok(errors.length === err0, 'no error on the page through it', errors.slice(err0, err0 + 3).join(' | '));
 }, 10);

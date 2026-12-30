@@ -194,7 +194,7 @@ test('what it rests on is the figure with its seam in the gray of a finished cro
   assert.deepEqual(rest.frame, { center: [0, 0, 0], radius: ROUND });
   const z = patchFor('x').zips.get('x');
   assert.match(sayZip(z, true, 'fold'), /^First the patch is rounded into a bowl.*crosswise, each point to the opposite one.*a crosscap\.$/);
-  assert.match(sayZip(z, true), /^First the patch is blown up into a ball with a hole.*: a crosscap\.$/, 'the zipper\'s own motion keeps its words');
+  assert.match(sayZip(z, true), /^First the patch is blown up into a ball with a hole.*crosswise, each point to the opposite one: the rim closes twice round an oval.*a crosscap\.$/, 'the zipper\'s own motion begins with a ball, and closes the rim as this one does');
   assert.equal(sayZip(patchFor('3x').zips.get('P'), true, 'fold'), sayZip(patchFor('3x').zips.get('P'), true), 'and so does every other kind of zip');
 });
 
