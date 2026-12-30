@@ -6,7 +6,7 @@
 //
 // One goes to a place straight from the triangle that was found last, from side to side; over a seam by the motion that it is sewn by.
 //
-//   whereShown(mesh, Q, sewn, figure)   -> (p, leaf, crown) => where on the figure the place p is shown, told in the frame that the places of that leaf have. In the triangle the figure is told by its three corners and by how it runs on from
+//   whereShown(mesh, Q, sewn, figure, rest)   -> in steps (in-steps.js), (p, leaf, crown) => where on the figure the place p is shown, told in the frame that the places of that leaf have. In the triangle the figure is told by its three corners and by how it runs on from
 //                                       each: straight between them alone the print would have a bend at every edge of the mesh, which is a coarse one
 //   carried(mesh, P, sewn, Q)           -> (L) => the places Q that the mesh has at rest, as they are when it is laid at L and no more at P
 //       mesh     { tri, twin, pos, piece, crown }   twin: for each side of a triangle, by its first corner's number in `tri`, the same edge as the triangle beside it has it, −1 on the rim (twinsOf); piece: the leaf that each point is
@@ -16,7 +16,9 @@
 //       figure   { amid, onto, spikes }   amid(v, as, leaf): the figure's own point between the points v of the mesh, each counting as `as` says; onto(p): what a place beside the figure is on it; spikes: the steep ones, each with how far
 //                up it a point is (skin-ball.js, spikesOn): there the mesh is far too coarse, and the figure's own points stand
 
+import { cross3, dot3 } from './gl-math.js';
 import { FLIP_Y, apply, dist, frameToward, inv, mul, unitPt, windOf } from './hyp.js';
+import { createRest } from './in-steps.js';
 import { between, wayTo } from './skin-relax.js';
 
 /** The cosh of how far two points of a seam are apart that tell which way it goes. */
@@ -24,6 +26,8 @@ const APART = 1.005;
 const D = new Float64Array(9);
 /** Up a spike's side, from its foot to so far up it, what the mesh shows gives way to the figure's own points: farther up the figure is too steep to be told by a mesh as coarse. */
 const HIGH = 0.5;
+/** No part of a triangle is told narrower by the slopes at its corners than this share of what it is straight between them; and so often are they halved for that, and then left out. */
+const NARROW = 0.2, HALVES = 5;
 /** A triangle holds a place that is beyond one of its sides by no more than this share of its height. */
 const HOLDS = -0.01;
 
@@ -60,9 +64,10 @@ function onward(Q, list, x) {
  * How the figure runs on from each point of the mesh, six numbers each: a way in the pattern, as one sees it who stands at the point (skin-relax.js, between), goes to a way on the figure. It is the mean of what the triangles round the
  * point say, on both sides of a seam. (Where two seams meet the pattern goes round a cone point or a corner, and the mean over the way round is nothing.)
  */
-function slopesOf({ tri: T, pos }, Q, sewn, sense) {
+function* slopesOf({ tri: T, pos }, Q, sewn, sense, rest) {
   const n = pos.length / 3, J = new Float64Array(6 * n), broad = new Float64Array(n), met = new Uint8Array(n);
   for (let h = 0; h < T.length; h++) {
+    if (!(h & 63)) yield* rest();
     const v = T[h], b = 3 * T[next(h)], c = 3 * T[last(h)], a = 3 * v;
     between(Q, a, b, D); const x = D[2], y = D[5];
     between(Q, a, c, D); const p = D[2], q = D[5], all = sense * (x * q - y * p);
@@ -80,6 +85,35 @@ function slopesOf({ tri: T, pos }, Q, sewn, sense) {
     broad[v] = broad[w] = broad[v] + broad[w];
   });
   for (let v = 0; v < n; v++) for (let j = 0; j < 6; j++) J[6 * v + j] = met[v] > 1 || !broad[v] ? 0 : J[6 * v + j] / broad[v];
+  return J;
+}
+
+/** The corners of a triangle, the middles of its sides and its own, by how much each corner counts there. */
+const PARTS = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [0.5, 0.5, 0], [0, 0.5, 0.5], [0.5, 0, 0.5], [1 / 3, 1 / 3, 1 / 3]], mix = (e, w) => [0, 1, 2].map((k) => w[0] * e[0][k] + w[1] * e[1][k] + w[2] * e[2][k]);
+/**
+ * The slopes J, less steep where a triangle would be told folded over by them: one that is long in the pattern, with the figure running on by unlike ways from its corners. There those of its corners count half as much, and half of that, until
+ * no part of it lies the other way round. (By the lower mouth of *2i*3i the print ran back on itself so, and a line of the Quotient had a tooth.)
+ */
+function* tamed({ tri: T, pos }, Q, J, rest) {
+  const L = new Float64Array(4 * T.length), P = (v) => [pos[3 * v], pos[3 * v + 1], pos[3 * v + 2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  // (from each corner the ways to the next one and to the last, as it sees them)
+  for (let h = 0; h < T.length; h++) { if (!(h & 63)) yield* rest(); [T[next(h)], T[last(h)]].forEach((w, j) => { between(Q, 3 * T[h], 3 * w, D); L[4 * h + 2 * j] = D[2]; L[4 * h + 2 * j + 1] = D[5]; }); }
+  /** Twice what the slopes at its two ends put to the middle of the side h. */
+  const bow = (h) => { const g = next(h), v = T[h], w = T[g]; return [0, 1, 2].map((k) => (J[6 * v + 2 * k] * L[4 * h] + J[6 * v + 2 * k + 1] * L[4 * h + 1] + J[6 * w + 2 * k] * L[4 * g + 2] + J[6 * w + 2 * k + 1] * L[4 * g + 3]) / 4); };
+  /** Is some part of the triangle t told turned over, or all but? (Its sides are curves of the second degree, and so its two ways along are straight between those at its corners.) */
+  const folds = (t) => {
+    const a = P(T[t]), x = sub(P(T[t + 1]), a), y = sub(P(T[t + 2]), a), N = cross3(x, y), [p, q, r] = [bow(t), bow(t + 1), bow(t + 2)];
+    // (at the three corners: along the first side, and along the last one back)
+    const u = [0, 1, 2].map((c) => x.map((z, k) => z + 2 * (c === 0 ? p[k] : c === 1 ? -p[k] : q[k] - r[k]))), v = [0, 1, 2].map((c) => y.map((z, k) => z + 2 * (c === 0 ? r[k] : c === 1 ? q[k] - p[k] : -r[k])));
+    return PARTS.some((w) => dot3(cross3(mix(u, w), mix(v, w)), N) < NARROW * dot3(N, N));
+  };
+  const all = Array.from({ length: T.length / 3 }, (_, t) => 3 * t);
+  for (let r = 0, ask = all; r <= HALVES && ask.length; r++) {
+    const steep = new Set();
+    for (const t of ask) { if (!(t & 63)) yield* rest(); if (folds(t)) steep.add(T[t]).add(T[t + 1]).add(T[t + 2]); }
+    for (const v of steep) for (let j = 0; j < 6; j++) J[6 * v + j] *= r < HALVES ? 0.5 : 0;
+    ask = steep.size ? all.filter((t) => steep.has(T[t]) || steep.has(T[t + 1]) || steep.has(T[t + 2])) : [];
+  }
   return J;
 }
 
@@ -151,8 +185,8 @@ function walkOn(mesh, Q, sewn) {
 }
 
 /** As the head of this file says. (A seam is another line on the figure now than it was, and a place that a leaf has may be shown beyond it.) */
-export function whereShown(mesh, Q, sewn, { amid, onto, spikes }) {
-  const { tri: T, twin, pos } = mesh, walk = walkOn(mesh, Q, sewn), { w } = walk, J = slopesOf(mesh, Q, sewn, walk.sense), two = new Float64Array(6);
+export function* whereShown(mesh, Q, sewn, { amid, onto, spikes }, rest = createRest()) {
+  const { tri: T, twin, pos } = mesh, walk = walkOn(mesh, Q, sewn), { w } = walk, J = yield* tamed(mesh, Q, yield* slopesOf(mesh, Q, sewn, walk.sense, rest), rest), two = new Float64Array(6);
   /** Where the mesh has the place p between its points v, each counting as `as` says: straight between, and half of the way on that the figure runs from each (where a map bends alike all over a triangle that leaves nothing out). */
   const bent = (v, as, p) => {
     const m = [0, 0, 0];

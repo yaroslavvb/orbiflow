@@ -15,9 +15,10 @@
 // or at one of the shapes that the sheet was proofed at, or on the cell. A new point stands on a crease or in a row of a collar as its edge does: the lines that the sheet was cut along stay whole.
 //
 //   smoothed(cut, on, rest)   -> in steps (in-steps.js), a sheet of the same form, and { together, up, wrong }: for each point the number of the one it stands with (its own where it stands alone), and
-//                                whether it is on a spike (lightOf); and with `slid` how much of its print is turned over at home, as a share
+//                                whether it is on a spike (lightOf); and with `again` how much of its print is turned over at home, as a share
 //                                cut: what skin-even.js made;  on: { stand, spikes, W (skin-ball.js, ballSheet), places: the map here and at the other shapes, lines: what the sheet was cut along,
-//                                deepIn (skin-map.js), size: the figure's, slid: the shapes all along the sliders' ways that the sheet is proofed at too, { many, at } (skin-map.js, placesAt), or null }
+//                                deepIn (skin-map.js), size: the figure's, again: is it a crown's that is laid out once more (skin-mouth.js), slid: the shapes all along the sliders' ways that such a one is proofed at, { many, at } (skin-map.js,
+//                                placesAt), or null where no slider moves it }
 //   lightOf(pos, tri, together, up, rest)  -> in steps too, the way out at every point, for the light
 
 import { apply, footOn, form, onSheet } from './vendor/folding/hyperbolic/h2.js';
@@ -41,6 +42,8 @@ const TIMES = 8, SHORTEST = 0.008;
 const MANY = 32000, MORE = 1.5;
 /** So often are the edges gone through; so often after that those alone whose triangles face away from each other; and so often what is still the wrong way round at the end. */
 const ROUNDS = 4, BACKS = 4, SETTLES = 3;
+/** And so often where the points stand as the print has them (skin-mouth.js): there an edge may begin eight times as long as it is to be. (Gone through four times, the rim of *3i3224* was a polygon of twelve sides at one end.) */
+const ROUNDS_FAR = 7;
 /** How far up a spike the rings round it are that the sheet is cut along: the light turns there by about as much from each to the next. */
 const RINGS = [0, 0.07, 0.28];
 /** By how much an edge along such a ring may turn. */
@@ -77,7 +80,7 @@ export function* lightOf(pos, tri, together, up = null, rest = createRest()) {
   return norm;
 }
 
-export function* smoothed(cut, { stand, spikes = [], W, places, slid = null, lines, deepIn, size }, rest = createRest()) {
+export function* smoothed(cut, { stand, spikes = [], W, places, again = false, slid = null, lines, deepIn, size }, rest = createRest()) {
   const { normals } = W.cell, U = Array.from(cut.U), piece = Array.from(cut.piece), tile = Array.from(cut.tile), fade = cut.fade ? Array.from(cut.fade) : null, deep = cut.deep ? cut.deep.slice() : null;
   yield* rest();
   const T = Array.from(cut.tri), twin = Array.from(cut.sides.twin), mate = Array.from(cut.sides.mate), seen = cut.seen.map((Q) => Array.from(Q)), pos = Array.from(cut.pos);
@@ -432,11 +435,11 @@ export function* smoothed(cut, { stand, spikes = [], W, places, slid = null, lin
     }
   }
 
-  const most = Math.max(MANY, MORE * n);
+  const most = Math.max(MANY, MORE * n), rounds = again ? ROUNDS_FAR : ROUNDS;
   yield* turnAll(sideOf.map((_, e) => e));
   if (spikes.length) for (const level of RINGS) yield* ringed(level);
   let ask = sideOf.map((_, e) => e);
-  for (let r = 0; r < ROUNDS + BACKS && ask.length; r++) {
+  for (let r = 0; r < rounds + BACKS && ask.length; r++) {
     const long = [], done = new Set(), fresh = [];
     let some = 0;
     for (const e of ask) {
@@ -444,7 +447,7 @@ export function* smoothed(cut, { stand, spikes = [], W, places, slid = null, lin
       const h = sideOf[e], m = twin[h] < 0 ? mate[h] : -1;
       if (m >= 0) { const o = edgeOf[m]; if (done.has(o)) continue; done.add(e); }
       const x = asked(e);
-      if (x && (r < ROUNDS || x.beside === Infinity)) long.push(x);
+      if (x && (r < rounds || x.beside === Infinity)) long.push(x);
     }
     const room = Math.max(0, most - n - (long.length >> 3));
     if (long.length > room) { long.sort((x, y) => (x.beside === y.beside ? 0 : y.beside > x.beside ? 1 : -1)); while (long.length > room && long[long.length - 1].beside < Infinity) long.pop(); }
@@ -456,7 +459,7 @@ export function* smoothed(cut, { stand, spikes = [], W, places, slid = null, lin
     touched.delete(-1);
     const turns = yield* turnAll(touched), away = (e) => { const h = sideOf[e], g = twin[h]; return g >= 0 && facesAway(h, g, apart(T[h], T[next(h)])); };
     yield* rest();
-    ask = [...new Set([...(r < ROUNDS - 1 ? [...fresh, ...turns] : []), ...[...fresh, ...turns, ...touched].filter(away)])];
+    ask = [...new Set([...(r < rounds - 1 ? [...fresh, ...turns] : []), ...[...fresh, ...turns, ...touched].filter(away)])];
     touched.clear();
   }
   if (slid) yield* unbent();
@@ -465,6 +468,6 @@ export function* smoothed(cut, { stand, spikes = [], W, places, slid = null, lin
   for (let r = 0; r < SETTLES && (yield* settle()); r++);
   yield* rest();
   return {
-    U: Float64Array.from(U), piece: Int32Array.from(piece), pos: Float32Array.from(pos), tile: Float32Array.from(tile), tri: (n > 65535 ? Uint32Array : Uint16Array).from(T), fade: fade && Float32Array.from(fade), deep, wrong: slid ? wrong() : 0, together: Int32Array.from(one), up: spikes.length ? Uint8Array.from(high, (x, v) => (spike[v] < 0 || x < 0 ? 0 : x ? 2 : 1)) : null,
+    U: Float64Array.from(U), piece: Int32Array.from(piece), pos: Float32Array.from(pos), tile: Float32Array.from(tile), tri: (n > 65535 ? Uint32Array : Uint16Array).from(T), fade: fade && Float32Array.from(fade), deep, wrong: again ? wrong() : 0, together: Int32Array.from(one), up: spikes.length ? Uint8Array.from(high, (x, v) => (spike[v] < 0 || x < 0 ? 0 : x ? 2 : 1)) : null,
   };
 }

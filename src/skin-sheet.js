@@ -143,7 +143,7 @@ function* sheetOf(model, rest, plain = false) {
         on = scene && (scene.edges.length || !isOpenScene(scene) ? yield* laid(scene, P, feats) : { pos: scene.pos, featOf: () => null, rails: [], seams: [] });
       }
       const own = on ? null : twin || (made && !MADE_FIRST ? yield* twinSheet(m, P, rest, plain) : null);
-      if (own) { scene = own.scene; on = { pos: own.pos, featOf: own.featOf, rails: joined(own.rails), seams: [], stand: own.stand, folds: own.folds, spikes: own.spikes}; }
+      if (own) { scene = own.scene; on = { pos: own.pos, featOf: own.featOf, rails: joined(own.rails), seams: [], stand: own.stand, folds: own.folds, spikes: own.spikes }; }
       if (on) sheet = { scene, home: m, pose: P, ...on, centre: P.centre, radius: P.radius, ends: openEndsOf(P) };
     }
   } catch { sheet = null; }
@@ -251,7 +251,9 @@ function* cutMesh(sheet, map, sliding, shapes, slid, rest) {
   yield* rest();
   if (!stand) { const { sides, seen, ...cut } = even; return { ...cut, ...lit(cut, centre, false, oneSided(sheet.home)) }; }
   // (where the figure is known between the sheet's points too, they go onto it: Unfold's own scenes have only their points)
-  const { together, up, ...cut } = yield* smoothed(even, { stand, spikes, W: hyp.handle.W, places: [map.place, ...shapes], slid, lines: stay, deepIn, size: radius }, rest);
+  // (a crown laid out once more is proofed all along the sliders at the end, and before that at none of the shapes near by: an edge that could not be halved for one of those stayed as long as it was, and a flat splinter on it stood up out of the figure)
+  const again = !!sheet.scene.slips, near = again ? [] : shapes;
+  const { together, up, ...cut } = yield* smoothed({ ...even, seen: even.seen.slice(0, 1 + near.length) }, { stand, spikes, W: hyp.handle.W, places: [map.place, ...near], again, slid, lines: stay, deepIn, size: radius }, rest);
   yield* rest();
   const tri = runRound(cut, centre, false), norm = yield* lightOf(cut.pos, tri, together, up, rest);
   yield* rest();

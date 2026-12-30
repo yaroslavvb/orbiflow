@@ -45,15 +45,16 @@ export function* evenMouths(sheet, map, ends, size, rest = createRest()) {
   const cutting = createSheet(scene, sheet.pos, (_, u, leaf) => stand(u, leaf));
   cutting.cut(map.lines);
   yield* rest();
-  const crowns = yield* crownsOf(cutting.done(), crownAt, stand, size, rest), n = crowns.piece.length, P = new Float64Array(3 * n), level = endsLevel(sheet, map, ends, leafOf);
+  const crowns = yield* crownsOf(cutting.done(), crownAt, stand, size, rest), n = crowns.piece.length, P = new Float64Array(3 * n), level = yield* endsLevel(sheet, map, ends, leafOf, rest);
   yield* rest();
   const { sewn, mirrors, still } = sewnOf(crowns, scene, rimOf(crowns));
+  for (const v of sharedBy(crowns)) still.add(v);
   for (let v = 0; v < n; v++) { if (!(v & 127)) yield* rest(); P.set(map.place(level(spot(crowns.U, v), crowns.piece[v]), crowns.piece[v], p), 3 * v); }
   const relaxer = yield* createRelaxer({ pos: crowns.pos, tri: crowns.tri, sewn, mirrors: mirrors.map(({ points }) => points), still }), Q = yield* relaxer.settleSmall(P);
   yield* rest();
   /** The figure's own point between some of the mesh, by where they are on the cell. */
   const amid = (v, as, leaf) => { const u = [0, 0, 1]; v.forEach((i, j) => { for (let k = 0; k < 2; k++) u[k] += (as[j] * crowns.U[3 * i + k]) / crowns.U[3 * i + 2]; }); return stand(unitPt(u), leaf); };
-  const shown = whereShown(crowns, Q, sewn, { amid, onto: sheet.onto, spikes: sheet.spikes.filter((x) => !x.low) }), pos = new Float32Array(3 * mesh.n), needles = ends.filter((e) => e.pow === 1);
+  const shown = yield* whereShown(crowns, Q, sewn, { amid, onto: sheet.onto, spikes: sheet.spikes.filter((x) => !x.low) }, rest), pos = new Float32Array(3 * mesh.n), needles = ends.filter((e) => e.pow === 1);
   // (as an end pales it goes back to where it stood: at its tip the sheet is cut off as it was, and what opens it finds the same rows there, whose places in the pattern run up into the thousands)
   const now = (u, leaf) => {
     const c = crownAt(u);
@@ -66,13 +67,18 @@ export function* evenMouths(sheet, map, ends, size, rest = createRest()) {
   return { ...sheet, pos, stand: now };
 }
 
+/**
+ * The points that two crowns share. Those of a tube hang on one line, and it stays as well: the scissors part the tube along it. (Left free it came to rest aslant: on ∗∞∞∗∞∞ and ∗3∞∗3∞ the cut, which had been level, rose by 0.3 of the
+ * figure's size from the one side of the tube to the other.)
+ */
+const sharedBy = ({ tri, piece, crown }) => { const on = new Int32Array(piece.length).fill(-1), out = new Set(); tri.forEach((v, h) => { const c = crown[Math.floor(h / 3)]; if (on[v] < 0) on[v] = c; else if (on[v] !== c) out.add(v); }); return out; };
 /** The edges that only one triangle has, as skin-cross.js reads them. */
 const rimOf = (mesh) => { const out = []; mesh.twin.forEach((g, h) => { if (g < 0) out.push({ a: mesh.tri[h], b: mesh.tri[next(h)], leaf: leafAt(mesh, h) }); }); return out; };
 
 /**
  * The crowns of a sheet as a mesh of their own, { U, piece, pos, tri, twin, crown } (skin-shown.js; U: each point in the cell); crownAt(u): the number of the one that a point of the cell is on, −1: none. The rims are cut fine, so that
  * they turn by the mouth as the figure does. And two triangles have the other diagonal of their four corners wherever the angles across from the one they share are more than half a turn together (Delaunay): then each point is drawn to
- * its neighbours by weights that are none less than nothing (skin-relax.js), however thin the triangles were.
+ * its neighbours by weights that are none less than nothing (skin-relax.js), however thin the triangles were. (The line between two crowns stays one of edges.)
  */
 function* crownsOf(sheet, crownAt, stand, size, rest) {
   const U = [], piece = [], pos = [], T = [], crown = [], to = new Int32Array(sheet.piece.length).fill(-1), add = (u, leaf, p) => { U.push(u[0], u[1], u[2]); pos.push(p[0], p[1], p[2]); return piece.push(leaf) - 1; };
@@ -111,7 +117,7 @@ function* crownsOf(sheet, crownAt, stand, size, rest) {
     waits[h] = 0;
     if (g < 0) continue;
     const nh = next(h), ng = next(g), lh = last(h), lg = last(g), a = T[h], b = T[nh], c = T[lh], d = T[lg], ad = twin[ng], bc = twin[nh];
-    if (!(cot(c, a, b) + cot(d, a, b) < -1e-9) || leafAt(mesh, h) !== leafAt(mesh, g) || (ad >= 0 && T[last(ad)] === c) || (bc >= 0 && T[last(bc)] === d)) continue;
+    if (!(cot(c, a, b) + cot(d, a, b) < -1e-9) || crown[Math.floor(h / 3)] !== crown[Math.floor(g / 3)] || leafAt(mesh, h) !== leafAt(mesh, g) || (ad >= 0 && T[last(ad)] === c) || (bc >= 0 && T[last(bc)] === d)) continue;
     // (and on the cell, where the edges are straight, the two others have to run the same way round)
     const way = Math.sign(windOf(U, a, b, c)), least = 1e-9 * U[3 * a + 2] * U[3 * b + 2] * U[3 * c + 2];
     if (!(way * windOf(U, a, d, c) > least) || !(way * windOf(U, d, b, c) > least)) continue;
@@ -127,7 +133,7 @@ function* crownsOf(sheet, crownAt, stand, size, rest) {
  * needle out unlike, one by up to three times as much as the other: so in the pattern it lies aslant, and before a row that does what comes to rest would be folded. So the points of an end go on, each along its own way out to the corner
  * and the more the farther up they are, until the last row is level, as far up as its farthest point was. (Of a point on a seam both leaves say the same. The sheet's own points stay where they are on the cell.)
  */
-function endsLevel({ scene: { hyp: { mesh, handle: { W } } }, pos }, { place }, ends, leafOf) {
+function* endsLevel({ scene: { hyp: { mesh, handle: { W } } }, pos }, { place }, ends, leafOf, rest) {
   const { sides, cell: { ideal, xi, normals, k } } = W, two = new Float64Array(6), D = new Float64Array(9), isSeam = (s) => sides[s].type === 'outer' || sides[s].type === 'inner';
   // (a point far up beside each corner, on the seam that runs there, for that is one line on both leaves, or on a mirror: in the cell, and in the pattern on either leaf. How low another point is in the end is told by how far it is from there)
   const tips = sides.flatMap((_, s) => {
@@ -137,6 +143,7 @@ function endsLevel({ scene: { hyp: { mesh, handle: { W } } }, pos }, { place }, 
   }), of = (u) => tips.reduce((a, b) => (mdot(u, b.xi) > mdot(u, a.xi) ? b : a)), on = [];
   /** How much farther from there the point is in the pattern than in the cell. */
   const drawn = (u, leaf, end) => { const l = leafOf(u, leaf); two.set(place(u, l)); two.set(end.p[l], 3); between(two, 0, 3, D); return -D[8] / mdot(u, end.u); };
+  yield* rest();
   for (let v = 0; v < mesh.n; v++) if (ends.some((e) => upOf(e, spot(pos, v)) > WELL)) { const u = spot(mesh.U, v), end = of(u), low = -mdot(u, end.u); on.push([v, u, end, low]); end.first = Math.max(end.first, low); end.last = Math.min(end.last, low); }
   for (const [v, u, end, low] of on) if (low < 1.05 * end.last) end.least = Math.min(end.least, drawn(u, mesh.piece[v], end));
   const level = (u, leaf) => {
@@ -150,7 +157,7 @@ function endsLevel({ scene: { hyp: { mesh, handle: { W } } }, pos }, { place }, 
   for (let r = 0; r < 12 && (!r || over.size); r++) {
     for (const end of over) end.part *= 0.8;
     over.clear();
-    for (let v = 0; v < mesh.n; v++) U.set(level(spot(mesh.U, v), mesh.piece[v]), 3 * v);
+    for (let v = 0; v < mesh.n; v++) { if (!(v & 31)) yield* rest(); U.set(level(spot(mesh.U, v), mesh.piece[v]), 3 * v); }
     for (let t = 0; t < mesh.tri.length; t += 3) { const v = [mesh.tri[t], mesh.tri[t + 1], mesh.tri[t + 2]]; if (!(windOf(U, ...v) * windOf(mesh.U, ...v) > 0)) for (const i of v) over.add(of(spot(mesh.U, i))); }
   }
   return level;

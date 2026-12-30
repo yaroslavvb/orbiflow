@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cutsOf, makeModel, parseSignature, setLen, setTw } from '../src/model.js';
-import { apply, slide, triArea, windOf } from '../src/hyp.js';
+import { apply, mdot, slide, triArea, windOf } from '../src/hyp.js';
 import { whole } from '../src/in-steps.js';
 import { makeOpen, openOf } from '../src/open-unfold.js';
 import { named, skinMap, slipsBy } from '../src/skin-map.js';
@@ -24,7 +24,7 @@ test('a line of the print runs on by the mouth of an end: within a few pixels it
   // (in degrees: nine places in ten are under the first number and ninety-nine in a hundred under the second. The three at the foot had no such bend, and are the measure of what is good)
   for (const [name, nine, most, was] of [
     ['333*i', 15, 32, '86 and 146'], ['o*i', 15, 30, '107 and 153'], ['22*i', 15, 30, '61 and 120'], ['22*ii', 19, 42, '39 and 77'], ['22*2i', 17, 38, '71 and 123'], ['64*2i', 19, 55, '87 and 141'], ['***i', 14, 28, '87 and 150'],
-    ['i2*i', 15, 26, '73 and 142'], ['3i*3i', 18, 35, '81 and 139'], ['*i*i', 14, 38, '50 and 97'], ['**i', 11, 17, '38 and 91'], ['f*i', 11, 17, '41 and 78'], ['*2i*', 13, 21, '24 and 88'], ['*22*i', 11, 17, '40 and 94'],
+    ['i2*i', 15, 26, '73 and 142'], ['3i*3i', 18, 35, '81 and 139'], ['*i*i', 15, 42, '50 and 97'], ['**i', 11, 17, '38 and 91'], ['f*i', 11, 17, '41 and 78'], ['*2i*', 13, 21, '24 and 88'], ['*22*i', 11, 17, '40 and 94'],
     ['3*i', 12, 19, '50 and 102'], ['i*i', 13, 22, '48 and 100'], ['3*3i', 20, 34, '26 and 65'], ['2*ii', 16, 26, '40 and 80'], ['5*ii', 16, 28, '40 and 104'], ['i*2i', 18, 29, '34 and 70'], ['x*i', 12, 24, '19 and 111'],
     ['*23i', 15, 22, 'the same'], ['*iii', 20, 30, 'the same'], ['2x*i', 21, 37, 'the same'],
   ]) {
@@ -70,6 +70,21 @@ test('the map of such a crown runs back on itself at no place of the sliders', (
   assert.ok(slipsBy(0.99) < 1e-5 && Math.abs(slipsBy(0.01) - (1 - (15 / 8) * 0.01)) < 1e-5);
 });
 
+test('the rim of its mirror is as round as it was, and the cut of a tube as level', () => {
+  // (a sheet whose points stand where the print has them begins with sides of up to 0.8 of the radius: gone through four times, the lower rim of ∗3∞3224∗ was a polygon, with a side of 0.2)
+  for (const name of ['*3i3224*', '333*i', '22*i', '*2i*3i']) {
+    const { rails, radius } = shapeOf(name), most = Math.max(...rails.flatMap(({ points }) => points.slice(1).map((p, i) => Math.hypot(...p.map((x, k) => x - points[i][k]))))) / radius;
+    assert.ok(most < 0.07, `${name}: a side of its rim is ${most.toFixed(3)} of the radius long`);
+  }
+  // (the two crowns of a tube hang on one line, along which the scissors part it. Left free it came to rest aslant: the last number is by how much of the radius one end of it was then higher than the other)
+  for (const [name, free] of [['*ii*ii', 0.34], ['*3i*3i', 0.31], ['*2i*3i', 0.29]]) {
+    const s = shapeOf(name), { cellAt, pos } = s.mesh.at(1), { lines } = skinMap(s.sheet.home, s.sheet.scene, named(s.sheet.featOf)), high = [];
+    for (let v = 0; v < cellAt.length / 3; v++) if (lines.some((l) => Math.abs(mdot([cellAt[3 * v], cellAt[3 * v + 1], cellAt[3 * v + 2]], l)) < 1e-7 * cellAt[3 * v + 2])) high.push(pos[3 * v + 2] / s.radius);
+    const by = Math.max(...high) - Math.min(...high);
+    assert.ok(high.length > 20 && by < 0.06, `${name}: its cut rises by ${by.toFixed(2)} of the radius (left free, by ${free})`);
+  }
+});
+
 test('no point of such a figure stands astray, however far out in the pattern its corners lie', () => {
   // (a place at the end of a needle was found on the wrong side of the crown, up to 0.8 of the figure's radius off, and a point that was given up again took one of those with it that had its number next)
   for (const name of ['oo*9iii4*22', 'o66*23ii', '89*54i72492', '24*23ii', '*2i*3i', '*3i3224*', '333*i', 'o*i']) {
@@ -102,10 +117,22 @@ test('where a mesh shows a place is told to the same digits however far out in t
   for (let j = 0; j + 1 < N; j++) for (let i = 0; i + 1 < N; i++) { const a = j * N + i; tri.push(a, a + 1, a + N + 1, a, a + N + 1, a + N); }
   for (const far of [0, 6, 12]) {
     const M = slide([0, 0, 1], up(0.6 * Math.sinh(far), 0.8 * Math.sinh(far))), Q = Float64Array.from(U.flatMap((p) => apply(M, p))), mesh = { tri, twin: twinsOf(tri, U.length), pos, piece: new Uint8Array(U.length), crown: new Uint8Array(tri.length / 3) };
-    const shown = whereShown(mesh, Q, [], { amid: (v, as) => { const [x, y] = [0, 1].map((k) => v.reduce((s, i, j) => s + as[j] * U[i][k], 0)); return bowl(x, y); }, onto: (p) => p, spikes: [] });
+    const shown = whole(whereShown(mesh, Q, [], { amid: (v, as) => { const [x, y] = [0, 1].map((k) => v.reduce((s, i, j) => s + as[j] * U[i][k], 0)); return bowl(x, y); }, onto: (p) => p, spikes: [] }));
     let own = 0, amid = 0;
     U.forEach((_, i) => { const p = shown([Q[3 * i], Q[3 * i + 1], Q[3 * i + 2]], 0, 0); own = Math.max(own, Math.hypot(...p.map((x, k) => x - pos[3 * i + k]))); });
     for (let i = 0; i < 40; i++) { const x = 0.5 * Math.cos(7 * i), y = 0.5 * Math.sin(3 * i), p = shown(apply(M, up(x, y)), 0, 0); amid = Math.max(amid, Math.hypot(...p.map((z, k) => z - bowl(x, y)[k]))); }
     assert.ok(own < 1e-4 && amid < 0.008, `${far} out: its own points are ${own.toExponential(1)} off, and what lies between them ${amid.toExponential(1)}`);
   }
+});
+
+test('and it is told with no fold in it where a long triangle lies beside short ones, and with rests on the way', () => {
+  // (columns of a strip, how far along they are in the pattern and on the figure: slow over the long one, and nine and more times as fast beyond it. By the slopes at its corners alone the way over the long one began backward)
+  const AT = [-0.4, 0, 1, 1.2, 1.5], ON = [-0.04, 0, 0.1, 1, 2.3], ROWS = [-0.3, 0, 0.3], n = 15, U = [], pos = [], tri = [];
+  for (const y of ROWS) AT.forEach((x, i) => { U.push([x, y, Math.hypot(1, x, y)]); pos.push(ON[i], y, 0); });
+  for (let j = 0; j < 2; j++) for (let i = 0; i < 4; i++) { const a = 5 * j + i; tri.push(a, a + 1, a + 6, a, a + 6, a + 5); }
+  const mesh = { tri, twin: twinsOf(tri, n), pos, piece: new Uint8Array(n), crown: new Uint8Array(tri.length / 3) }, steps = whereShown(mesh, Float64Array.from(U.flat()), [], { amid: (v, as) => [0, 1, 2].map((k) => v.reduce((s, i, j) => s + as[j] * pos[3 * i + k], 0)), onto: (p) => p, spikes: [] }, function* () { yield; });
+  let rests = 0, last = -Infinity, got = steps.next();
+  for (; !got.done; got = steps.next()) rests++;
+  assert.ok(rests > 1, `${rests} rests`);
+  for (let x = 0; x < 1.18; x += 0.04) { const [now] = got.value([x, 0.06, Math.hypot(1, x, 0.06)], 0, 0); assert.ok(now > last, `at ${x.toFixed(2)} the place is shown at ${now.toFixed(3)}, and the one before it at ${last.toFixed(3)}`); last = now; }
 });

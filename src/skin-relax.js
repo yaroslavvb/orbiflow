@@ -57,7 +57,7 @@ const SMALL = 150, SMALL_PART = 0.95;
 /** Then twice as many, and twice that, up to so many times, for as long as more than this share of the print is turned over and it gets less: a millionth of the print is no larger than a dot on the screen. */
 const MORE = 3, SPECK = 1e-6;
 /** So many points go to the middle of their neighbours at once, and so many numbers of the triangles are read at once, before the page may have a picture. */
-const AT_ONCE = 1e5, READ = 12000;
+const AT_ONCE = 3e4, READ = 12000;
 /** The cosh of a step that is long: such a one goes to the middle and not past it. */
 const FAR = 1.02;
 /** The cosh of how far a point is at the most from the one that its place is told from, and of how far two points are apart that tell which way a seam goes on. */
