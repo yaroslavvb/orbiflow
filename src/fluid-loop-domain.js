@@ -121,8 +121,9 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
   function keyNow(m) { const key = domainShapeKey(m); return placeNow(m, key) ? key + ABOUT : key; }
   /** … and that piece. (Its key says which of the two it is: where a piece about that place has no finer ink for the figure it is the surface's own) */
   function pieceNow(m) {
-    const C0 = placeNow(m, domainShapeKey(m)), at = C0 && pieceAbout(m, C0);
-    return !at ? buildFluidDomain(m) : deps.isFinerThere(at) ? at : at.own;
+    const C0 = placeNow(m, domainShapeKey(m)); if (!C0) return buildFluidDomain(m);
+    // (told of none as well, where it has more walls there than the card holds: else it was sought again for every picture)
+    const at = pieceAbout(m, C0), isFiner = deps.isFinerThere(at); return at && isFiner ? at : at?.own ?? buildFluidDomain(m);
   }
   /** Are two keys those of one surface in one shape, whose pieces lie about two places? Nothing moves then, and no slider is at work. */
   const isMoved = (a, b) => a !== b && a.replace(ABOUT, '') === b.replace(ABOUT, '');

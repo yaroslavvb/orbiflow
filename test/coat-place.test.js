@@ -242,7 +242,7 @@ test('the closed figure asks for a finer ink under a flow, with the scissors on 
     // (and it says within how much of the picture it reads that, by which a window of finer ink may stay over it: fluid-display-hyp-child.js)
     print.paint(true); const { near, cell, view } = told.frames.at(-1), within = print.inkWithin(), mid = [-cell.aside[0] * cell.sides[0], cell.aside[1] * cell.sides[1]].map((v) => v / 0.47 / cell.lens), k = 1 / (1 - mid[0] ** 2 - mid[1] ** 2), middle = [2 * k * mid[0], 2 * k * mid[1], 2 * k - 1];
     const far = Math.max(...cornersRead(near, view).map((q) => q[2] * middle[2] - q[0] * middle[0] - q[1] * middle[1])); assert.ok(near && within > 0.3 && within < 1 && Math.abs(Math.tanh(Math.acosh(far) / 2) - within) < 0.02, `${sig}: ${within}, ${cell.lens} times nearer`);
-    page.layout.decomposing = true; print.paint(true); print.paint(true); assert.equal(print.inkAsked(), 2048, `${sig}, with the scissors on`); assert.equal(print.inkWithin(), 1, `${sig}: anywhere in the small pane's`); page.layout.decomposing = false; print.paint(true); print.paint(true);
+    page.layout.decomposing = true; print.paint(true); print.paint(true); assert.equal(print.inkAsked(), 1408, `${sig}, with the scissors on`); assert.equal(print.inkWithin(), 1, `${sig}: anywhere in the small pane's`); page.layout.decomposing = false; print.paint(true); print.paint(true);
     told.level = 1; assert.equal(print.inkAsked(), 1408, `${sig}, on a lower level`); told.level = 2; assert.equal(print.inkAsked(), 1024, `${sig}, on the next`); told.level = 0;
     told.piece = { ...told.piece, tc: {} }; assert.equal(print.inkAsked(), 0, `${sig}, by an assignment`);
     assert.equal(stand(sig, 'chain').print.inkAsked(), 0, sig); assert.equal(stand(sig, 'jets', { card: 'tablet_high' }).print.inkAsked(), 0, sig);
@@ -252,11 +252,28 @@ test('the closed figure asks for a finer ink under a flow, with the scissors on 
   for (const sig of ['632', '432']) assert.equal(stand(sig, 'jets').print.inkAsked(), 0, sig);
 });
 
+test('the fluid is told of the place for as long as the closed figure stands there alone and wears a flow that is the same in every copy; and no more where its ink would be no finer there, or no piece can be had', () => {
+  const at = (s) => s.print.flowPlace(), piece = (s, C0) => pieceAbout(s.m, C0); let lengths = 0;
+  for (const sig of ['oo', '3333', '22*22']) {
+    const s = stand(sig, 'jets'), C0 = at(s); assert.ok(C0?.length === 9 && s.print.isFinerThere(piece(s, C0)), sig);
+    // (the small pane is about the Pattern's middle, and so are the copies that open: they have the Pattern's own piece)
+    s.page.layout.decomposing = true; assert.equal(at(s), null, `${sig}: under the scissors`); s.print.paint(true); s.print.paint(true); s.page.layout.decomposing = false; s.print.paint(true); assert.equal(at(s), C0);
+    s.print.unfold({ t: 1, tile: 0 }); assert.equal(at(s), null, `${sig}: from the press of Unfold on`); s.print.unfold(null); s.print.paint(true); s.print.paint(true); assert.equal(at(s), C0, `${sig}: and shut again`);
+    for (const mode of ['', 'plane', 'beside', 'tiled', 'coming']) { s.page.print.torusMode = mode; assert.equal(at(s), null, `${sig}: ${mode}`); }
+    s.page.print.torusMode = 'paint'; for (const kind of ['chain', 'waves']) { s.page.print.kind = kind; assert.equal(at(s), null, `${sig} in the ${kind}`); } s.page.print.kind = 'jets'; assert.equal(at(s), C0);
+    try { tcSet({ ...tcParse('c2.1.0.0.0'), sig: tcSigOf(s.m) }); if (sig === 'oo') assert.equal(at(s), null, 'nor where the copies have colors of their own'); } finally { tcClear(); }
+    // (a slider makes another shape of the same surface: the place on it stays)
+    const [cut] = cutsOf(s.m); if (cut) { setLen(s.m, cut.id, 1.1 * cut.len); s.print.reset('paint', 1); assert.equal(at(s), C0, `${sig}, with another Length`); lengths++; }
+  }
+  assert.ok(lengths > 0); const none = stand('oo', 'jets'); assert.equal(none.print.isFinerThere(null), false); assert.equal(at(none), null, 'a piece that cannot be had is not sought again');
+  assert.equal(at(stand('oo', 'jets', { card: 'tablet_high' })), null); for (const sig of ['ff', '632', '432']) assert.equal(at(stand(sig, 'jets')), null, sig);
+});
+
 test('under a slider that is asked once for each piece of the fluid, and not for every picture of the figure, which has another mesh in each', () => {
   const { print, told, m } = stand('ooo', 'jets', { dec: true }), { walls } = told.piece, [{ id }] = cutsOf(m), { len } = m.st.cuts[id], pieceOf = () => ({ ...told.piece, get walls() { looked++; return walls; } });
-  let looked = 0; told.piece = pieceOf(); assert.equal(print.inkAsked(), 2048); const once = looked; assert.ok(once > 0, 'the fold of the piece is asked');
+  let looked = 0; told.piece = pieceOf(); assert.equal(print.inkAsked(), 1408); const once = looked; assert.ok(once > 0, 'the fold of the piece is asked');
   const mesh = told.frames.at(-1).shape.mesh.at(1);
-  for (let k = 1; k <= 6; k++) { setLen(m, id, len * (1 + 0.01 * k)); print.reset('paint', 1); print.paint(true); assert.equal(print.inkAsked(), 2048); }
+  for (let k = 1; k <= 6; k++) { setLen(m, id, len * (1 + 0.01 * k)); print.reset('paint', 1); print.paint(true); assert.equal(print.inkAsked(), 1408); }
   assert.ok(told.frames.at(-1).shape.mesh.at(1) !== mesh, 'the figure has another mesh by then'); assert.equal(looked, once);
   told.piece = pieceOf(); print.inkAsked(); assert.ok(looked > once, 'and the next piece is asked for');
 });

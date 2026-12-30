@@ -567,13 +567,15 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   const wayToPiece = (piece) => { const m = page.view.m; return mul(picToDomMatrix(m, piece).M, mul(m.st.view, shape.home)); };
   /**
    * Is the ink of the piece that lies there (fluid-domain.js, pieceAbout) the finer for the figure than that of the surface's own? A piece that is all funnel is as large about any middle, and a few small ones are laid better as they are (23×).
-   * It is asked once for a surface, by the loop, as it has made the piece.
+   * It is asked once for a surface, by the loop, as it has made the piece (null: there is none).
    */
-  const isFinerThere = (piece) => { const mesh = shape.mesh.at(1), eye = toEye(), asked = (d) => inkAsks(mesh, wayToPiece(d), d, 1, eye); return (place.isFiner ??= asked(piece) < FINER_BY * asked(piece.own)); };
+  const isFinerThere = (piece) => (place.isFiner ??= !!piece && isNarrower(piece));
+  function isNarrower(piece) { const mesh = shape.mesh.at(1), eye = toEye(), asked = (d) => inkAsks(mesh, wayToPiece(d), d, 1, eye); return asked(piece) < FINER_BY * asked(piece.own); }
   /**
-   * Where the fluid's piece is to lie while the closed figure wears its flow (seekSpot), as fluid-domain.js, pieceAbout, takes it; null: about its own middle. It stays there under the scissors and while the surface lies open, for with each other piece the ink is read once more by a sampling.
+   * Where the fluid's piece is to lie while the closed figure wears its flow (seekSpot), as fluid-domain.js, pieceAbout, takes it; null: about its own middle. So it lies there from the press of Unfold on, and with the scissors on, whose small pane is
+   * about the Pattern's middle: the sliders and the open copies have the piece that the Pattern has.
    */
-  const flowPlace = () => (isPlaced() && place.isFiner !== false && (place.isFiner || shape?.kappa === 1) && /^(paint|tiled|coming)$/.test(page.print.torusMode) && engineDraws(page.print.kind) && !paneDraws() && alike(page.view.m) === true ? place.C0 : null);
+  const flowPlace = () => (isPlaced() && !journey && place.isFiner !== false && wantsSpot() ? place.C0 : null);
   /** The closed figure's places in the picture that is painted next: about the spot, or, where it has none, in the copies nearest to the Pattern's middle. */
   function placeAnew() {
     near = askedAt = null; seekSpot();
@@ -604,7 +606,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     // (once for a piece and a drawing: under a slider that has another mesh in every picture, as large as the one before, and to ask each time took the script a half to one and a half ms of it)
     const as = `${shape.id}|${!!shape.figure}`;
     if (asks?.piece !== piece || asks.as !== as) asks = { as, piece, n: inkAsks(mesh, wayToPiece(piece), piece, pxOf(mesh), toEye()) };
-    return coatInk(stage.card?.(), begunLate(), level(), asks.n);
+    // (under the scissors the picture is the small pane's, and is the coarser of the two by far: it has as many as on the next level)
+    return coatInk(stage.card?.(), begunLate(), Math.max(level(), page.layout.decomposing ? 1 : 0), asks.n);
   }
   /**
    * How the stage stands for the next picture, laid anew where that has changed (true: the picture is to be drawn again).
