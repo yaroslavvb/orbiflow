@@ -358,10 +358,14 @@ export function createPageLoop(deps) {
   /**
    * The Surface wears the print as a rule, and no small pane has the pattern in sight beside it (torus-print.js): the pattern is not drawn. Its
    * last picture stays as it is, a blurred one where the Surface came up over a flick, and waits for no rest: until Thu 24 Dec 2026 the page
-   * asked for one with every frame, for as long as the Surface was up.
+   * asked for one with every frame, for as long as the Surface was up. (Until Wed 30 Dec 2026 it was drawn all the same where the scissors were on
+   * and there was no room for their pane: at a phone's size nearly half of the script of a picture under a slider in the Quotient. But once in a pull
+   * it is drawn: that picture says whether the slider moved anything that was in sight, page-cuts.js, hint)
    */
-  const isPrintRuled = () => torusPrint.ruled && !page.layout.decomposing;
+  const isPrintRuled = () => torusPrint.ruled && !isPaneSeen() && !page.hand.probe;
   const isDue = () => (page.pane.dirty2 || fstate.restSnap) && shown2();
+  /** Nobody puts up a name while nobody sees the pane. In the first picture of it that is seen again they stand at once, as on a page that opens. */
+  function withoutNames() { page.pane.tagsSeeded = false; disc.resetNames(); }
   /** As the view goes in this frame. */
   function drawPattern() {
     draw2(page.view.moves === fstate.moved0 ? fstate.preScene : null, fstate.motion);
@@ -369,7 +373,7 @@ export function createPageLoop(deps) {
   }
   function renderPattern() {
     if (!page.view.m) return;
-    if (isPrintRuled()) { page.pane.dirty2 = last.reproj = false; page.pane.scStale = true; return; }
+    if (isPrintRuled()) { page.pane.dirty2 = last.reproj = false; page.pane.scStale = true; if (page.layout.decomposing) withoutNames(); return; }
     // (another print stands here until the fluid that was put on has a picture: fluid-loop.js, arrive)
     if (fluid.isAwaited?.()) { page.pane.scStale = true; return; }
     if (fluidy() && fluid.hasDomain() && fluid.isActive()) {
@@ -420,8 +424,7 @@ export function createPageLoop(deps) {
     let isOwed = true;
     const pane = () => { if (isOwed) { isOwed = false; asSeen(drawPattern); } };
     coat.alone = !isPaneSeen();
-    // (nobody puts up a name then. In the first picture of the pane that is seen again they stand at once, as on a page that opens)
-    if (coat.alone) { page.pane.tagsSeeded = false; disc.resetNames(); }
+    if (coat.alone) withoutNames();
     try { torusPrint.paint(true, pane); } finally { coat.alone = false; }
     if (isPaneSeen()) pane();
     fstate.drewPattern2 = true;

@@ -76,3 +76,27 @@ test('the tab pressed in the middle of a pull: the Pattern has its names in its 
   assert.deepEqual(later, names, 'and stays');
   assert.ok(back.some((l) => l.worn.length) && back.every((l) => l.names.every((n) => n === 0)), JSON.stringify(back));
 });
+
+// (the Quotient, in which the Surface opens, the Pants, and the Swirls and the Scrolls that a closed figure works out for itself: skin-print.js, skin-scrolls.js)
+test('in a print that the shape wears as a rule the Pattern is not drawn on a phone under a slider, but once in a pull to say whether that moved anything in sight; and beside the small pane it is, once', async () => {
+  // (`far`: the target on the card of a cut that moved with nothing of it in sight is lit. That goes by what the Pattern shows, page-cuts.js, hint)
+  const FAR = () => JSON.stringify(['far', document.querySelectorAll('#cards .card .show[data-far="1"]').length]), far = inPage(FAR);
+  for (const [k, print, id, from, to, lit] of [[CUT, 'quotient', 'len1', 1.2, 2, 0], [CUT, 'clocks', 'tw1', 0.1, 0.3, 0], ['k=oo', 'quotient', 'len2', 2, 3, 0], ['k=ooo', 'pants', 'len2', 2, 3, 1]]) {
+    const pulled = pull(id, from, to), [[lines], [, is]] = await walk('pixel-10', `${k}&print=${print}`, [pulled, says, far]), often = lines.map((l) => l.names.length);
+    assert.ok(often.length > 8 && often.reduce((a, b) => a + b) <= 1, `${k}, ${print}, on a phone: ${often}`);
+    assert.equal(is, lit, `${k}, ${print}: the targets that are lit`);
+  }
+  const [[lines]] = await walk('laptop', `${CUT}&print=quotient`, [pull('len1', 1.2, 2), says]);
+  assert.deepEqual(lines.filter((l) => l.names.length).map((l) => l.names), Array(lines.filter((l) => l.names.length).length).fill([4]), 'beside the pane'); assert.ok(lines.filter((l) => l.names.length).length >= 8);
+  // the tab in the middle of a pull: all of the names at once, though nobody has drawn one since the page opened
+  const [[first, names]] = await walk('pixel-10', `${CUT}&print=quotient`, [pull('len1', 1.2, 2, 6), press('setMain', 'pattern'), says]);
+  assert.deepEqual(first.at(-1).names, [4]); assert.ok(names.length === 4 && names.every(([a, s]) => a === 1 && s > 0), JSON.stringify(names));
+});
+
+test('a window that grows until there is room for the small pane has the Pattern in it at once, with its names, though nothing else asks for a picture', async () => {
+  for (const print of ['pebbles', 'quotient']) {
+    const [[before], [grown, names]] = await walk('laptop', `${CUT}&print=${print}`, [{ act: 'size', dw: -900, dh: 0 }, next(20), says, { act: 'size', dw: 0, dh: 0 }, says]);
+    assert.ok(before.every((l) => l.names.every((n) => n === 0)), `${print}, narrow: ${JSON.stringify(before)}`);
+    assert.equal(grown.flatMap((l) => l.names).at(-1), 4, `${print}, wide: ${JSON.stringify(grown)}`); assert.ok(names.length === 4 && names.every(([a]) => a === 1), JSON.stringify(names));
+  }
+});
