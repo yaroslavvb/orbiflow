@@ -188,6 +188,20 @@ test('to find them takes no more than half as much again as it did, in the middl
   assert.ok(more[more.length >> 1] <= 1.5, `in the middle ${more[more.length >> 1].toFixed(2)} times as many tiles`);
 });
 
+test('while a slider moves the weave in hand says how far to look: one search does where a surface that is opened there takes two or three, and it finds the same', () => {
+  let slid = 0, opened = 0;
+  for (const sig of ['oo', 'ooo', 'o33', '∗2223', '∗3333', '333∗∞', '23∗', 'fff']) for (const L of [0.8, 1.7, 2.3, 3.5, 5, 6.5]) {
+    const m = made(sig), { id } = cutsOf(m)[0];
+    setLen(m, id, L);
+    const was = weaveOn(m);
+    setLen(m, id, 1.05 * L);
+    const now = weave(m, null, { was }), anew = weaveOn(m);
+    assert.deepEqual(drawn(now), drawn(anew), `${sig} at ${1.05 * L}`);
+    slid += now.walk.tiles; opened += anew.walk.tiles;
+  }
+  assert.ok(slid < 0.9 * opened, `${slid} tiles walked through, and ${opened} by surfaces opened there`);
+});
+
 test('the Kagome, which goes by the same lines, does not go black at a stroke where one of its two bands has no width for a while', () => {
   // (23∗ between Lengths 2.34 and 2.9, where the line that is pulled has no band, and ff∞ from 6.12 on. The page took such a weave for one of lines that cross themselves alone, which has no Kagome, and drew none of it)
   for (const [sig, from, to] of [['23∗', 2, 3.2], ['ff∞', 5.8, 6.5]]) {
