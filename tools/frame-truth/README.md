@@ -12,6 +12,8 @@ node tools/frame-truth/present-live.mjs              # until you stop it
 node tools/frame-truth/present-live.mjs --install    # now and at every login; --uninstall takes it back
 ```
 
+When this folder has changed, install it again with the same words: until then the old one goes on running.
+
 Then open [Orbiflow Mini with `sync=screen`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#sync=screen)
 once; his own Macs ask without it (`#sync=noscreen` stops that). Chrome asks whether the site may reach other apps on this device. After a yes, Orbiflow Mini listens on every visit
 and its line counts what the screen left out too: `60 fps* · 3 skips`. The star goes only with `--picture`, below. The full app has the same link,
