@@ -479,16 +479,19 @@ test('n-1214-152434: a drag along the rim, and one far enough for the view to be
   tcClear();
 });
 
-test('tcCheck reuses _checkBall on tcGroup and tcLocate preserves identity & multi-step inverses', () => {
-  const m = makeModel('*642'), base = buildFluidDomain(m), grp = tcGroup(base);
-  const gens = tcGens(base, 0);
-  const good = gens.map((_, i) => ({ p: [1, 0], t: i === 2 ? 1 : 0 }));
-  const bad = gens.map(() => ({ p: [1, 2, 0], t: 0 }));
-  assert.equal(tcCheck(base, 0, good, 2).ok, true);
-  const ball1 = grp._checkBall;
-  assert.ok(ball1 && ball1.list.length > 0, '_checkBall cached on grp');
-  assert.equal(tcCheck(base, 0, bad, 2).ok, false);
-  assert.equal(grp._checkBall, ball1, 'second tcCheck reuses cached _checkBall');
+test('tcCheck reuses _checkBall on tcGroup, or needs none, and tcLocate preserves identity & multi-step inverses', () => {
+  const m = makeModel('*642');
+  // (on the hyperbolic plane the corners of the piece say all the relations there are, and no ball is made: tcChecker)
+  for (const [sig, needs] of [['*442', true], ['*642', false]]) {
+    const base = buildFluidDomain(makeModel(sig)), grp = tcGroup(base), gens = tcGens(base, 0);
+    const good = gens.map((_, i) => ({ p: [1, 0], t: i === 2 ? 1 : 0 }));
+    const bad = gens.map(() => ({ p: [1, 2, 0], t: 0 }));
+    assert.equal(tcCheck(base, 0, good, 2).ok, true);
+    const ball1 = grp._checkBall;
+    assert.equal(!!ball1 && ball1.list.length > 0, needs, `${sig}: _checkBall cached on grp`);
+    assert.equal(tcCheck(base, 0, bad, 2).ok, false);
+    assert.equal(grp._checkBall, ball1, 'second tcCheck reuses cached _checkBall');
+  }
 
   tcClear();
   tcSet({ ...tcParse('c2.0.0.1_t2.0.0.1'), sig: tcSigOf(m) });

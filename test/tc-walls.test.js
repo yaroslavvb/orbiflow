@@ -2,13 +2,14 @@
 // more once the picture is right. Until Tue 29 Dec 2026 the generators went by the fluid's: one in ten of the typed names with a cusp or a funnel, and every ring with four corners and more on both its edges, lacked one or some of them.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeModel, parseSignature } from '../src/model.js';
+import { decode, makeModel, parseSignature } from '../src/model.js';
 import { I3, mul } from '../src/hyp.js';
 import { baseFluidDomain } from '../src/fluid-domain.js';
-import { orderWords, tcGroup, tcRelations, tcRows, tcTurnings, tcWallWords } from '../src/tc-kernel.js';
-import { cayleyBall, latticeAdd, latticeHas, relationLattice, twistSums } from '../src/tc-group.js';
+import { orderWords, tcChecker, tcGroup, tcMend, tcRelations, tcRows, tcTurnings, tcWallWords } from '../src/tc-kernel.js';
+import { cayleyBall, latticeAdd, latticeHas, mapBall, permId, relationLattice, twistSums } from '../src/tc-group.js';
 import { wallsTold } from '../src/tc-walls.js';
 import { KEPT } from './_tc-lists.js';
+import { rng } from './support.js';
 
 const pieceOf = (name) => baseFluidDomain(makeModel(parseSignature(name)));
 const farOf = (g) => Math.acosh(g[8]);
@@ -47,6 +48,32 @@ test('the corners of the piece say all the relations: a ball of six thousand mot
     }
   }
   assert.ok(ways > 60, `${ways} ways that time can run`);
+});
+
+test('and so they are all that an assignment is asked by, permutations and times: none that passes breaks a relation of the ball, and no ball is made for it', () => {
+  // (that ball was made at the first press on a color of every surface, and at a link that has some: 0.1 s of 0.3 over the catalogue on a lab machine)
+  let passed = 0, refused = 0;
+  for (const name of ['oo', 'ooo', '3333', '*2223', '23*45', 'oiii', 'of*2', '*642', '237', 'o33', '2*2*2', 'xxx', '*ii*i3', '22222']) {
+    const base = pieceOf(name), grp = tcGroup(base), { kind, p0, std, reach, walls } = grp, ball = cayleyBall(kind, p0, std.map(({ M }) => M), { maxDepth: 8, maxCount: 5000, reach, tell: walls.tell }), check = tcChecker(base, 0), lot = rng(name.length + 7);
+    for (let k = 0; k < 24; k++) {
+      // (three in four of them mended until they fit, and then half with the times by lot as well)
+      const n = 2 + (k % 3), parts = 1 + (k % 4), some = () => permId(n).map((c) => [lot(), c]).sort(([a], [b]) => a - b).map(([, c]) => c), fit = k % 4 ? tcMend(base, 0, std.map((_, i) => ({ p: i ? permId(n) : some(), t: 0 })), 1, 0) : { ok: false };
+      const images = std.map((_, i) => ({ p: fit.ok ? fit.perms[i] : some(), t: k % 2 ? 0 : Math.floor(parts * lot()) })), ok = check(images, parts).ok;
+      if (ok) assert.ok(mapBall(ball, images, parts).ok, `${name}: ${JSON.stringify(images)}`);
+      if (ok) passed++; else refused++;
+    }
+    assert.ok(!grp._checkBall, `${name}: a ball was made`);
+  }
+  assert.ok(passed > 100 && refused > 100, `${passed} pass and ${refused} are refused`);
+});
+
+test('a motion is told again only where the walk stays within its reach: the generators of a piece whose walls are far off cost no more than they did', () => {
+  // (a slid oo∗5∗8495, with generators up to 13.6 units off: for its card 15,000 motions were told, 0.4 s of an M4, where main took 0.07. A thousand or two are enough)
+  const base = baseFluidDomain(decode('k=oo*5*8495&p=aAe.cCz.yxf.fwg.gvh.dDh.dbi.iej.cjB&c=1.06845_-0.09863_1_o0/2_-0.16619_2_o1/0.83097_0_3_c0/2.74344_-0.2283_4_c1/3.6_-0.25054_0/2.4_0_0_a1/2.4_0_0_a1/2.4_0.25_0_a1/9.42772_0.28215_5/2.00748_0.24121_6')), grp = tcGroup(base), { tell } = grp.walls;
+  let told = 0;
+  grp.walls.tell = (g) => { told++; return tell(g); };
+  assert.ok(grp.std.length > 5 && tcRows(base, 0).length > 0 && tcRelations(base).whole);
+  assert.ok(farOf(grp.std.reduce((far, { M }) => (M[8] > far[8] ? M : far), I3)) > 13 && told < 3000, `${told} told`);
 });
 
 test('two surfaces whose fluid\'s pieces have the same walls to the last bit have a group each', () => {

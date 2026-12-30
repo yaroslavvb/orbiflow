@@ -188,15 +188,13 @@ function* wallWordsBy(grp) {
   let words = grp.words;
   for (const [most, reach] of words ? [] : tries) {
     const had = words, ball = yield* cayleyBallBy(grp.kind, grp.p0, grp.std.map((g) => g.M), {
-      maxDepth: grp.kind === 'S' ? 60 : 12, maxCount: most, reach, scale: grp.scale, want: all, tell: grp.walls.tell,
+      maxDepth: grp.kind === 'S' ? 60 : 12, maxCount: most, reach, scale: grp.scale, want: all, tell: grp.walls.tell, words: true,
     });
     words = all.map((M, i) => {
       if (had && had[i]) return had[i];
       if (ball.wantIdx[i] >= 0) return wordOf(ball, ball.wantIdx[i]);
-      for (let e = 1; e < ball.list.length; e++) {
-        const rest = ball.find(mul3(invIso(grp.kind, ball.list[e].M), M));
-        if (rest >= 0) return wordOf(ball, e).concat(wordOf(ball, rest));
-      }
+      const left = ball.left(M);
+      for (let e = 1; e < ball.n; e++) { const rest = left(e); if (rest >= 0) return wordOf(ball, e).concat(wordOf(ball, rest)); }
       return null;
     });
     if (words.every(Boolean)) break;
@@ -497,9 +495,12 @@ export function tcChecker(base, set) {
     }
     // (the relations the piece itself shows, tcRelations: the ball below does not reach round the long ones. On 33∗23
     //  a half of the period for one mirror alone went through it, against a relation of eighteen letters)
-    for (const w of tcRelations(base).words) {
+    const { words, whole } = tcRelations(base);
+    for (const w of words) {
       if (!valIsId(valueOfWord(w, std, m))) return { ok: false, bad: said(reduceWord(w)) + ' would not come back to where it began', std: null };
     }
+    // (and where its corners say them all, rowsBy, no ball is made: it was most of the first press on a color)
+    if (whole && grp.walls.mate) return { ok: true, bad: '', std };
     let ball = grp._checkBall;
     if (!ball) {
       ball = cayleyBall(grp.kind, grp.p0, mats, { maxDepth: grp.kind === 'S' ? 40 : 8, maxCount: 5000, reach: grp.reach, scale: grp.scale, tell: grp.walls.tell });

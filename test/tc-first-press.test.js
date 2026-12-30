@@ -257,13 +257,13 @@ test('what the card has to work out for a surface is worked out while the pointe
 });
 
 test('it is worked out as well once the page has rested with a new surface, and waits where something moves or a hand comes', (t) => {
-  // (a finger is on the key for 80 ms, and on a slow phone the work is more than that)
+  // (a finger is on the key for 80 ms, and on a slow phone the work is more than that. Since Wed 30 Dec 2026 that of `oo` is so little that a quarter of it is in the first step)
   t.mock.timers.enable({ apis: ['setTimeout'] });
   let still = true;
   const { card, queue, show, turn, turns, toOpen } = cardWithLoop(t, { atRest: () => still });
   tcClear();
-  show('oo'); const alone = toOpen();
-  show('oo'); card.sync();
+  show('ooo'); const alone = toOpen();
+  show('ooo'); card.sync();
   t.mock.timers.tick(1400);
   assert.equal(queue.length, 0, 'the surface has just come');
   still = false; t.mock.timers.tick(200);

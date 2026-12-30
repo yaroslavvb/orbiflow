@@ -182,13 +182,25 @@ class Motions {
     this.at = this.depth = 0; this.ring = 1;
   }
   /**
-   * The motion `e` is told again where a step from it could come out beside its place. (Out to a wall ten units off and home again is a product of numbers of ten thousand that comes to one, and after two such ways no digit is
-   * left. Where some twenty cannot be told the walls are beyond all digits, and no more are asked: a search over two hundred tiles for each of six thousand held the card up for three seconds)
+   * The motion `e` is told again where one of the steps from it that stay within the reach could come out beside its place. (Out to a wall ten units off and home again is a product of numbers of ten thousand that comes to one, and after two
+   * such ways no digit is left. Most of the far steps leave the reach: with those told for too, the card of a slid `oo∗5∗8495` took half a second)
    */
   sure(e) {
-    if (!this.tell || this.off[e] * this.high < SURE || this.vain > 20) return;
-    const o = 9 * e, M = this.tell(this.M.subarray(o, o + 9));
-    if (M) { this.M.set(M, o); this.off[e] = LOST * M[8]; } else this.vain++;
+    const { M, L, off, far } = this, o = 9 * e;
+    if (this.tell && off[e] * this.high >= SURE) for (let q = 0; q < L.length; q += 9) { const n = L[q + 8]; if (off[e] * n >= SURE && M[o + 6] * L[q + 2] + M[o + 7] * L[q + 5] + M[o + 8] * n <= far + off[e] * n) { this.again(e); return; } }
+  }
+  /** It is told again: whether it was. (Where some twenty cannot be told the walls are beyond all digits, and no more are asked: a search over two hundred tiles for each of six thousand held the card up for three seconds) */
+  again(e) {
+    const o = 9 * e, told = this.vain > 20 ? null : this.tell(this.M.subarray(o, o + 9));
+    if (told) { this.M.set(told, o); this.off[e] = LOST * told[8]; } else this.vain++;
+    return !!told;
+  }
+  /** The number of what is left of the motion G (as `held` gives it) behind the motion `e`, or -1 where it is none that is known. */
+  leftOf(e, { M: G, flip }) {
+    const { kind, off, far } = this, left = () => mul3(invIso(kind, this.M.subarray(9 * e, 9 * e + 9)), G);
+    let R = left();
+    if (this.tell && off[e] * G[8] >= SURE && R[8] <= far + off[e] * G[8] && this.again(e)) R = left();
+    return this.find(R[2], R[5], R[8], this.flip[e] ^ flip);
   }
   /** It goes on from where it stands, for the motions of `want`. (What it has come to for others is known: the generators of a surface are asked for one after another, over the same words) */
   *on(want) {
@@ -241,11 +253,14 @@ function newMotions(kind, p0, scale, most) {
  * own), list: [{ M, par, via, depth, flip }…], par and via of them all (for wordOf), edge: Int32Array (list.length ×
  * steps.length: where each step leads, -1 if out of the ball), find(M) → index or -1, full: whether every element
  * within the depth and reach is held, wantIdx: the numbers of `want`'s, -1 for one that is not in it }.
+ * `words`: only the words are asked for, and no list and no edges are made: there is { …, n (how many), left(M) → (e) → the
+ * number of what is left of M behind the element e, or -1 }.
  */
 export const cayleyBall = (...asked) => inSteps(cayleyBallBy(...asked)).get();
 /** The same in steps. */
-export function* cayleyBallBy(kind, p0, gens, { maxDepth = 6, maxCount = 6000, reach = Infinity, want = null, scale = 1, tell = null } = {}) {
+export function* cayleyBallBy(kind, p0, gens, { maxDepth = 6, maxCount = 6000, reach = Infinity, want = null, scale = 1, tell = null, words = false } = {}) {
   const known = new Motions(kind, p0, scale, maxCount, tell), got = yield* known.walk(gens, { maxDepth, reach, want: want || [] });
+  if (words) return { kind, p0, k: gens.length, steps: known.steps, par: known.par, via: known.via, n: known.n, full: known.full, wantIdx: got, left: (M) => { const G = known.held(M); return (e) => known.leftOf(e, G); } };
   const { n, steps, par, via, full, M: at, flip } = known, ns = steps.length, list = [{ M: I3.slice(), par: -1, via: -1, depth: 0, flip: false }];
   for (let e = 1; e < n; e++) {
     const from = list[par[e]];
