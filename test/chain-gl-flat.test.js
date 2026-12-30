@@ -70,6 +70,22 @@ test('a picture of the Quotient or the Pants under a flick is a dozen draws, and
 
 /** The same print with a strand more, which is laid by no mesh: the strands' painter has it, each piece and each line by itself. */
 const asStrands = (collar) => Array.from(collar, (entry) => entry && Object.assign([...entry, Object.assign([[0, 0, 1], [0, 0, 1], [0, 0, 1]], { open: false, look: 'edge', level: 0, color: '#000000' })], { ...entry, strands: true }));
+
+test('it asks for less than a third of the triangles that the strands did, and the stones for as many', (t) => {
+  let sum = 0;
+  const gl = new Proxy(createProxyMockGl(), { get: (it, k) => { const f = it[k]; return typeof f === 'function' ? (...a) => { if (/^draw(Arrays|Elements)Instanced$/.test(k)) { const [n, copies] = k === 'drawArraysInstanced' ? [a[2], a[3]] : [a[1], a[4]]; sum += copies * (a[0] === it.TRIANGLES ? n / 3 : Math.max(0, n - 2)); } return f(...a); } : f; } });
+  const chain = painterOn(t, fakeCanvas({ gl, width: 1080, height: 1880, className: 'chain-gl' })), over = [];
+  for (const [name, m, collar] of PRINTS) {
+    const [now, was] = [collar, asStrands(collar)].map((it) => {
+      sum = 0;
+      for (const scale of [60, 100, 300]) for (const by of [[0, 0], [0.31, -0.17], [0.31, -0.17], [-0.62, 0.34]]) { pan(m, [0, 0], by); chain.render(pictureOf(m, it, { W: 443, H: 771, dpr: 2.4375, scale, motion: FLICK })); }
+      return Math.round(sum);
+    });
+    if (!(now > 0 && now <= was * (name.endsWith('Pebbles') ? 1.1 : 0.33))) over.push(`${name}: ${now} triangles, and the strands ${was}`);
+  }
+  assert.deepEqual(over, []);
+});
+
 const SMALL = { W: 52, H: 40, dpr: 2 };
 /** What the painter has on its canvas of such a picture, at rest. */
 function drawn(t, m, collar, how) {

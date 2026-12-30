@@ -201,13 +201,13 @@ export function createFlatSheets() {
   }
 
   /** The places of the copies in the picture, an entry's side by side, the last entry's first as the strands have them, and in each those of its copies that are mirror images behind the others: how many each entry has, and from which on. */
-  function listPlaces({ byF, rimByF, G, W, H, scaleE, zWmax }, { parts }) {
-    const runs = [];
+  function listPlaces({ byF, rimByF, G, W, H, scaleE, zWmax }, { parts, looks }) {
+    const runs = [], widest = Math.max(0, ...looks.map((q) => q.wmax || 11));
     let n = 0;
     for (let f = parts.length - 1; f >= 0; f--) {
       if (!parts[f]) continue;
-      // (as far out as its strands go, with their soft edges and half of the widest line)
-      const from = n, pad = scaleE * parts[f].reach + 20 * Math.max(1, zWmax), lists = [byF?.[f], rimByF?.[f]];
+      // (as far out as its strands go, with the widest line and the soft edges: the rule that the strands go by, packStrandInstances)
+      const from = n, pad = scaleE * parts[f].reach + widest * zWmax + 4, lists = [byF?.[f], rimByF?.[f]];
       for (const isImage of [false, true]) for (const list of lists) for (const { T } of list || []) {
         if (T[0] * T[4] - T[1] * T[3] < 0 !== isImage) continue;
         const x = G.cx + scaleE * T[2], y = G.cy - scaleE * T[5];
