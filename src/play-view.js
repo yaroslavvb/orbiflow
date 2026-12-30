@@ -208,7 +208,7 @@ export function createPlayView({ deps, state, getTcBase = () => ({}) }) {
   const goSpeed = (line = null) => {
     const m = deps.page.view.m, ref = line || goingSlide(state), { dir } = state.path;
     if (dir !== null && ref) {
-      const own = legs.paceOf(ref), genLen = ref.genLen > 0 ? ref.genLen : ref.len;
+      const own = legs.paceOf(ref, rateNow()), genLen = ref.genLen > 0 ? ref.genLen : ref.len;
       if (own > 0) return rateNow() * own * shareDeep(ref);
       if (typeof dir === 'string' && genLen > 0 && Number.isFinite(genLen)) return ((rateNow() * genLen) / TC_PERIOD) * shareDeep(ref);
     }

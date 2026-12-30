@@ -6,11 +6,12 @@
 // switches from one to another, and they both bloom in the center of the screen".
 //
 //   createPlayLegs(…) → { paceOf, leastOf, keepStep, forget }
-//     paceOf(line)     the pace of the leg that the way is on, at speed 1; 0 where it has no next place. The legs are kept with the line, `legs`:
+//     paceOf(line, rate)   the pace at which the way is gone along here, at so many times speed 1, and that a part of it; 0 where it has no next place. The legs are kept with the line, `legs`:
 //                        list       those of one round, in their order: { way, time }, the way in the slide's own units, the time in seconds at speed 1; null: it has none
 //                        k, left    which of them the picture is on, and how much of its way is left
 //                        every      how often the print is in bloom at such a place, seconds
 //                        bloom      a time of the print's own clock at which it is so at the end of this leg; NaN: nothing opens there
+//                        tempo      how fast it is gone along at each place of them (play-tempo.js)
 //     leastOf(line)    the pace that a dot of a ball's dial goes at the least where it has no legs, at speed 1 and a zoom of 1; 0: it goes by the pixels alone
 //     keepStep(q, …)   the pace of a slide that goes, frame by frame: so that it is at each place as the print is in bloom there
 //     forget(q)        its legs are looked for anew: a hand has moved the picture, it goes along another way, the print is another one
@@ -26,6 +27,9 @@
 // one, and between a half and one and a half whatever it is. (Where the way leads over the places at two distances by turns, as at a
 // mirror's corner of odd order, Play goes the longer way faster: "the time to get to it … should be exactly one period".) A dot that
 // leads far takes some whole periods more, so that Play does not race, and so does a leg that is more than twice as long as another.
+//
+// At another speed each leg takes its part of that time, to within a picture (play-tempo.js). The print has a clock of its own, which no speed changes. So where all flowers open together one is open in the middle at each place at a half and a third of the speed,
+// at each second one at 2 and at each fourth at 4: Play finds its step at every speed at which the two come round together (stepsOf). Until Wed 30 Dec 2026 it did so at 1 and below alone.
 //
 // The points of the compass on a ball's dial lead over its centers by chance alone, and by the pixels they went once round in the same time whatever was on it, 27 s in his window. That is about right where centers like each other stand 63 to 110 degrees
 // apart. On a ball with one axis, or none, nothing like the place in the middle comes before the back, or before the whole round: there the pixels were 2.2 and 4.4 times slower than the rule, and than Spin and the mirrors at the same speed.
@@ -44,6 +48,7 @@ import { PLAY_RISE_MS } from './play.js';
 import { motionOf } from './play-ride.js';
 import { pointsIn, stepsAlong } from './play-way-near.js';
 import { placeOver } from './play-ball.js';
+import { tempoAt, tempoOf } from './play-tempo.js';
 
 const TURN = 2 * Math.PI;
 /** A way that passes this near a point, in the surface's units, leads over it, and this near past it; and a point this near the middle, some five pixels, stands in it. */
@@ -62,6 +67,10 @@ const BESIDE = 0.004;
 const PULL = 1 / 3;
 /** ms in which it goes over to another pace. */
 const EASE = 700;
+/** Seconds at the least over which it finds its step: one leg at speed 1, and at 8 some four. (In one of those alone it would lurch) */
+const STRETCH = 3;
+/** So many places on it is looked for whether the print and Play come round together: at 16, by thirds of the period, they do after 48. */
+const ROUND = 48;
 
 const least = (list, of) => list.reduce((best, x) => (best === null || of(x) < of(best) ? x : best), null);
 
@@ -127,10 +136,13 @@ function legsBy(on, times, every, most, isTurned) {
   const ways = waysOf(on), late = ways.map((_, i) => (isTurned ? 0 : mod((times[i + 1] - times[i]) / every + 1e-9, 1) - 1e-9)), slowest = Math.min(...ways.map((way, i) => way / timeOf(late[i], 1)));
   return ways.map((way, i) => ({ way, time: every * timeOf(late[i], way / Math.min(every * most, EVEN * slowest)) }));
 }
-/** On a ball a far leg that is late by a half had half a period for it: 2.3 times as fast as the near one on ∗332, from three to three, once round its back. It takes a period more. (The hyperbolic surfaces keep their times: ∗552 has 3 s for the near one and for the far one.) */
-function slowFar(legs, every) {
-  const near = Math.min(...legs.map(({ way }) => way)), slow = Math.min(...legs.map(({ way, time }) => way / time));
-  return legs.map(({ way, time }) => ({ way, time: way > near + SAME && way / time > 2 * slow + SAME ? time + every : time }));
+/**
+ * A leg that is late by a half or a third has as little for its way, and may be more than twice as fast as the slowest for all that. It takes a period more: on ∗332 the far way from three to three, once round its back, 9 s for 3 (since Tue 29 Dec 2026, on balls alone);
+ * on ∗552 with halves the far one of 4.19, on 335 with thirds a far one, and on ∗335 with halves a near one, whose neighbor has 9 s itself (Wed 30 Dec 2026). No other way of the catalogue has legs so unlike.
+ */
+function slowDown(legs, every) {
+  const slow = Math.min(...legs.map(({ way, time }) => way / time));
+  return legs.map(({ way, time }) => ({ way, time: way / time > 2 * slow + SAME ? time + every : time }));
 }
 
 export function createPlayLegs({ deps, state, onBall, getTcBase }) {
@@ -207,7 +219,7 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
     const values = tc ? valuesAt(m, line, tc, mark, stops) : stops.map(() => null), blooms = values.map((v) => (mark && tact?.bloomAt(mark, v)) || null);
     const every = blooms[0]?.every ?? tc?.period ?? TC_PERIOD, times = blooms.map((b, i) => (b ? b.at : values[i] ? (every * (tact.beats ?? 1) * values[i].t) / tc.m : 0));
     // (time runs the other way at the next place: none puts the two in step, and Play goes from one to the other in a period. And so does a turn)
-    const isTurned = isTurn(line) || values.some((v) => !!v?.r !== !!values[0]?.r), legs = legsBy(on, times, every, isNamed ? Infinity : FAST, isTurned), list = m.kind === 'S' ? slowFar(legs, every) : legs;
+    const isTurned = isTurn(line) || values.some((v) => !!v?.r !== !!values[0]?.r), list = slowDown(legsBy(on, times, every, isNamed ? Infinity : FAST, isTurned), every);
     // (the point may be ahead of the middle: the picture is then on the round before)
     const past = mark && !(Math.abs(mark.at) < SAME) ? -mark.at : 0, rounds = Math.floor(past / whole), round = list.reduce((sum, x) => sum + x.time, 0);
     let k = 0, left = list[0].way - (past - rounds * whole);
@@ -233,23 +245,50 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
   const forget = (q) => { if (q) q.legs = null; };
   /** The legs of a line or of a slide, kept with it, and what the print was by which they were told (tactMark); where it has none, the least pace (leastOf's). */
   const kept = (line) => (line.legs ??= Object.assign(legsOf(line) ?? { list: null, least: leastWay(line) / TC_PERIOD }, { mark: deps.tactMark?.() ?? null }));
-  const pace = ({ list, k }) => (list ? list[k].way / list[k].time : 0);
+  /** Where the line is on its leg, with so much of the way of that left: how fast it goes there, and how long it takes for the rest, both at speed 1 (play-tempo.js). The tempo of its legs is worked out once for each speed. */
+  const standOf = (L, left, rate) => { if (L.tempo?.rate !== rate) L.tempo = { rate, ...tempoOf(L.list, rate) }; return tempoAt(L.tempo, L.k, left); };
+  const paceOf = (line, rate = 1) => { const L = kept(line); return L.list ? standOf(L, L.end === undefined ? L.left : L.end - line.done, rate).pace : 0; };
 
-  /** At this speed the print comes to each place as it is in bloom there: it does not where the flowers open by halves and Play goes twice as fast, nor while it stands. */
-  const meets = (L, rate, now) => Number.isFinite(now + L.bloom) && L.list.every(({ time }) => { const n = (time / rate - time) / L.every; return Math.abs(n - Math.round(n)) < 1e-6; });
-
-  /** It is on the leg that ends at `end` of its way, and is to be there at `due`, by the print's clock: at a time at which that is in bloom there; NaN where it cannot be in step, and goes at its own pace. */
-  function aim(q, L, end, rate) {
-    const { now } = deps.getTact?.() ?? {};
-    if (Number.isFinite(now)) L.now = now;
-    const own = L.now + (end - q.done) / (rate * pace(L)) + (q.rise < PLAY_RISE_MS ? PLAY_RISE_MS / 2000 : 0), isMet = meets(L, rate, now);
-    // (of its blooms the one that it is in step with the sooner: going slower it gains more on a leg than going faster)
-    Object.assign(L, { end, rate, isMet, isSet: false, due: isMet ? L.bloom + L.every * Math.ceil((own - L.bloom) / L.every - (1 - PULL) / 2) : NaN });
+  /**
+   * How long after the bloom at the end of this leg Play may come there and be in step all the same, in rounds of the print: then that is in bloom as it comes to one of the places after it. At speed 1 it is so at each of them, and there is one such time, 0. At 4 it is at every
+   * fourth, and there are four; of more the ones at which it is so most often. None where the print and Play never come round together, as at 1.17 with one leg of a period, or not in ROUND places.
+   */
+  function stepsOf({ list, k, every }, rate) {
+    const steps = [], isAt = (x) => (y) => Math.abs(x - y) < 1e-6, n = list.length;
+    // (after so many legs their times come again: after one on ∗22(13), whose round has thirteen legs of one time)
+    let again = 1; while (again < n && list.some(({ time }, i) => Math.abs(time - list[(i + again) % n].time) > SAME)) again++;
+    for (let i = 0, sum = 0; i <= ROUND; i++) {
+      const step = mod((sum * (1 - 1 / rate)) / every + 1e-7, 1) - 1e-7;
+      if (i && i % again === 0 && Math.abs(step) < 1e-6) { const often = steps.map((x) => steps.filter(isAt(x)).length), most = Math.max(...often); return steps.filter((_, j) => often[j] === most); }
+      steps.push(step); sum += list[(k + 1 + i) % n].time;
+    }
+    return [];
   }
 
   /**
-   * The pace of the slide q in a frame of `dt` ms, at `rate` times speed 1; `byPixels`, where its way has no legs. In step it is the leg's own, and the same in every frame. Out of step, as after a start, a hand or another pace, it is
-   * faster or slower by PULL at the most, until the slide comes to each place as the print is in bloom there: the way that is left over the time that is left. `share`: what of the pace is left far in, where it is in step with nothing.
+   * It is on the leg that ends at `end` of its way, and is to be there in step with the print, or where the legs are short at the end of one after it: `due`, by the print's clock, and `far`, how long the legs between the two take. NaN where it cannot be in step, and goes at its own pace.
+   */
+  function aim(q, L, end, rate) {
+    const { now } = deps.getTact?.() ?? {}, { list, every, bloom } = L;
+    if (Number.isFinite(now)) L.now = now;
+    Object.assign(L, { end, rate, far: 0, due: NaN, isSet: false });
+    for (let on = L.k; L.far + list[L.k].time / rate < STRETCH - SAME;) { on = (on + 1) % list.length; L.far += list[on].time / rate; }
+    const own = (L.now + standOf(L, end - q.done, rate).rest / rate + (q.rise < PLAY_RISE_MS ? PLAY_RISE_MS / 2000 : 0) - bloom) / every;
+    if (!Number.isFinite(now + own)) return;
+    // (of its blooms the one that it is in step with the sooner: going slower it gains more on a leg than going faster)
+    const dues = stepsOf(L, rate).flatMap((step) => { const next = step + Math.ceil(own - step), late = next - own; return [{ at: next, cost: late * (1 - PULL) }, { at: next - 1, cost: (1 - late) * (1 + PULL) }]; });
+    if (dues.length) L.due = bloom + every * least(dues, ({ cost }) => cost).at + L.far;
+  }
+  /** It has come to the end of its leg, and is on the next one. */
+  function nextLeg(q, L, rate) {
+    const { list } = L, was = L.end;
+    L.k = (L.k + 1) % list.length; L.bloom += list[L.k].time; L.end += list[L.k].way;
+    if (rate === L.rate && L.far > SAME) L.far -= list[L.k].time / rate; else aim(q, L, was + list[L.k].way, rate);
+  }
+
+  /**
+   * The pace of the slide q in a frame of `dt` ms, at `rate` times speed 1; `byPixels`, where its way has no legs. In step it is the tempo's own. Out of step, as after a start, a hand or another speed, it is
+   * faster or slower than that by a factor, PULL at the most, until the slide comes to each place as the print is in bloom there: the time that the way takes over the time that is left. `share`: what of the pace is left far in, where it is in step with nothing.
    */
   function keepStep(q, dt, free, rate, share, byPixels) {
     // (a hand is at the picture, or the slide goes over to another line: the legs are told from where that ends. On a ball the least pace is, too: a swipe turns that about another axis. Elsewhere a way that had none goes on by the pixels, off a dot on no line of the hyperbolic
@@ -263,19 +302,23 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
       L.more = (L.more ?? q.v / own - 1) * (1 - Math.min(1, dt / EASE));
       return Math.abs(L.more) > 1e-3 ? own * (1 + L.more) : own;
     }
+    if (rate !== L.rate) L.times = undefined;
     if (L.end === undefined) { L.now = 0; aim(q, L, q.done + L.left, rate); }
-    else if (q.done >= L.end) { L.k = (L.k + 1) % L.list.length; L.bloom += L.list[L.k].time; aim(q, L, L.end + L.list[L.k].way, rate); }
+    else if (q.done >= L.end) nextLeg(q, L, rate);
     else if (rate !== L.rate) aim(q, L, L.end, rate);
-    const part = share(), own = rate * pace(L) * part, left = part < 1 ? NaN : L.due - L.now;
+    const { pace, rest } = standOf(L, L.end - q.done, rate), own = rate * pace, part = share(), left = part < 1 ? NaN : L.due - L.now;
     L.now += dt / 1000;
-    if (L.isSet && part === 1) return q.v;
+    // (`times`: so many times as fast as the tempo has it. Told anew, or at another speed, it is what the slide has at that moment, and goes on from there)
+    L.times ??= q.v / own;
+    if (L.isSet && part === 1) return own * L.times;
     // (where it meets nothing it sets out at its own pace, whatever it had before it stood; and in the last moments of a leg the way and the time that are left are too short to tell one by)
-    if (q.rise <= dt && !L.isMet) return own;
-    if (left > 0 && left < EASE / 1000) return q.v;
-    const met = (L.end - q.done) / left, to = left > 0 ? clamp(met, own * (1 - PULL), own * (1 + PULL)) : own, near = Math.abs(to / q.v - 1) < 1e-4;
+    if (q.rise <= dt && Number.isNaN(L.due)) return own * (L.times = part);
+    if (left > 0 && left < Math.min(EASE / 1000, L.list[L.k].time / rate / 3)) return own * L.times;
+    const met = (rest / rate + L.far) / left, to = left > 0 ? clamp(met, 1 - PULL, 1 + PULL) : part, near = Math.abs(to / L.times - 1) < 1e-4;
     L.isSet = near && to === met && !(q.rise < PLAY_RISE_MS);
-    return near ? (L.isSet ? to : q.v) : q.v + (to - q.v) * Math.min(1, dt / EASE);
+    L.times = near ? (L.isSet ? to : L.times) : L.times + (to - L.times) * Math.min(1, dt / EASE);
+    return own * L.times;
   }
 
-  return { paceOf: (line) => pace(kept(line)), leastOf: (line) => kept(line).least ?? 0, keepStep, forget };
+  return { paceOf, leastOf: (line) => kept(line).least ?? 0, keepStep, forget };
 }

@@ -609,6 +609,7 @@
     "src/play-step.js": "motion",
     "src/play-stop.js": "motion",
     "src/play-swipe.js": "motion",
+    "src/play-tempo.js": "motion",
     "src/play-told.js": "motion",
     "src/play-view.js": "motion",
     "src/play-way-angle.js": "motion",
