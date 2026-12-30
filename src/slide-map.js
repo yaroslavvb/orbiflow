@@ -92,7 +92,8 @@ function hexOf(now, was, y, collars) {
   const inside = h.isRigid ? (p, out) => { out[0] = p[0]; out[1] = p[1]; out[2] = p[2]; return out; } : polygonOnto(h);
   h.onto = (par, p, out) => {
     for (const { kind, side, K, Ki, by } of h.ends) {
-      if (!(kind >= CUSP) || !(mdot(p, lines[side]) < 0)) continue;
+      // (a place on the side itself is the same by either; and in a hexagon with nothing in it, 22f's, by this alone)
+      if (!(kind >= CUSP) || !(mdot(p, lines[side]) < 1e-9)) continue;
       if (kind === CUSP) return applyInto(out, K, p);
       const q = apply(Ki, p);
       return applyInto(out, K, offAxis(by * Math.asinh(q[0] / Math.hypot(1, q[1])), Math.asinh(q[1])));

@@ -49,7 +49,7 @@ float slideDot(vec3 a, vec3 b) { return a.x * b.x + a.y * b.y - a.z * b.z; }
 // (a card's own asinh has no digit left far to the left)
 float slideArsinh(float x) { float a = abs(x); return sign(x) * log(a + sqrt(a * a + 1.0)); }
 int endSide(int i) { return int(uEnd[i].y + (uEnd[i].y < 0.0 ? -0.5 : 0.5)); }
-bool isPast(int i, vec3 p) { int k = endSide(i); return uEnd[i].x > ${COLLAR}.5 && (k < 0 || slideDot(p, uLine[k].xyz) < 0.0); }
+bool isPast(int i, vec3 p) { int k = endSide(i); return uEnd[i].x > ${COLLAR}.5 && (k < 0 || slideDot(p, uLine[k].xyz) < 1e-6); }
 bool isBeside(vec3 p) {
   for (int k = 0; k < ${MOST_SIDES}; k++) {
     if (k >= uSides) break;

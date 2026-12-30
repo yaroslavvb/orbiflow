@@ -238,7 +238,6 @@ uniform vec2 uJoin;               // after how much the new one is to, out of a 
 uniform vec2 uOwnTo;
 uniform mat3 uShiftM;
 uniform float uShiftDet;
-uniform vec2 uHeldTo;             // on a tube's ring or its strip, whose Length a slider has pulled: a place's way along the old window, by its way along this one, so many times that and so far on; else 0
 uniform float uMNowDet;
 uniform vec2 uDomCenter;
 uniform vec2 uDomHalf;
@@ -262,7 +261,7 @@ void main() {
   if (uForceInit == 0 && uPrevWinHalf.x > 0.005 && uPrevWinHalf.y > 0.005) {
     vec3 pPrev = uShiftM * fromWin(wNow, uWinMode);
     pPrev.z = sqrt(1.0 + pPrev.x * pPrev.x + pPrev.y * pPrev.y);
-    vec2 wPrev = uHeldTo.x > 0.0 ? vec2(uHeldTo.x * wNow.x + uHeldTo.y, wNow.y) : toWin(pPrev, uPrevWinMode);
+    vec2 wPrev = toWin(pPrev, uPrevWinMode);
     if (uPrevRound > 0.0) wPrev.x -= uPrevRound * round((wPrev.x - uPrevWinCenter.x) / uPrevRound);
     vec2 prevUv = (wPrev - uPrevWinCenter) / (2.0 * uPrevWinHalf) + 0.5;
     vec2 prevResF = vec2(max(ivec2(1), uPrevRes2));
@@ -289,7 +288,7 @@ void main() {
         }
       } else {
         vec2 vPrev = textureLod(uSelf, prevUv, 0.0).xy;
-        vec2 vel = uHeldTo.x > 0.0 ? vPrev : pullBackVelWin(uShiftM, uShiftDet, uWinMode, wNow, uPrevWinMode, wPrev, vPrev);
+        vec2 vel = pullBackVelWin(uShiftM, uShiftDet, uWinMode, wNow, uPrevWinMode, wPrev, vPrev);
 ` + clampVelGLSL('vel') + `
         o = vec4(vel, 0.0, 1.0);
         return;

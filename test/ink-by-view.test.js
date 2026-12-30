@@ -14,7 +14,8 @@ import { areaOfState } from '../src/tree.js';
 import { standOnBand, waistLength } from '../src/band-line.js';
 import { isRingChart, ringRest, setRingRound } from '../src/ring-chart.js';
 import { cornerFrom } from '../src/chart-common.js';
-import { waysBetween } from '../src/tc-inks.js';
+import { slideInWindow } from '../src/fluid-domain-slide.js';
+import { goesOver } from '../src/fluid-loop-domain.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { chartGeom, scaleMax, unproject } from '../src/chart.js';
 import { liesLevel } from '../src/chart-kinds.js';
@@ -28,6 +29,7 @@ import { precoded } from '../tools/jets-list.mjs';
 import { pick } from '../tools/lib/devices.mjs';
 import { createMockGl } from './_gl-mock.js';
 import { shader } from './_glsl-card.js';
+import { byTiles } from './_slid.js';
 
 const near = (a, b, by, what) => a.forEach((x, i) => assert.ok(Math.abs(x - b[i]) <= by * Math.max(1, ...b.map(Math.abs)), `${what}: ${a.map((v) => v.toFixed(5))} for ${b.map((v) => v.toFixed(5))}`));
 const PLACES = [[WIN_DISC, [[0, 0], [0.3, -0.5], [-0.62, 0.4]]], [WIN_UHP, [[0, 1], [0.8, 0.4], [-2.5, 3]]], [WIN_BAND, [[0, 0], [1.4, 0.9], [-3.1, -1.4]]]];
@@ -259,17 +261,20 @@ test('and where the window over all that the pane shows would stand, the one ove
 
 /** Where the ring stands in the pane as the page brings it `zoom` times as near by a key: about the top of its waist. */
 const atTop = ({ W, H }, zoom) => ({ cx: W / 2, cy: H / 2 + ringRest(zoom) * 0.47 * Math.min(W, H) });
-/** A tube on the strip, or on its ring, through a pull of its Length, as the page goes through it: the lines are of now at every picture, and the piece is made anew at every ninth, of the shape of three pictures ago. What is told of each picture. */
+/**
+ * A tube on the strip, or on its ring, through a pull of its Length: the lines are of now at every picture, and the piece is made anew at every ninth, of the shape of three pictures ago, and comes by its ink as the page has it (goesOver). What is told of each picture.
+ * (So the page went until the evening of Tue 29 Dec 2026. The fluid stays on the piece that a pull begins on by now, fluid-loop-slide.js: these are more goings over than a hand can make.)
+ */
 function pulled(on, sig, from, to, n, rest, { zoom = 1, law = null, chart = 'geodesic', place = isRingChart(chart) ? atTop(on, zoom) : null } = {}) {
-  const at = (len) => { const m = makeModel(sig); setLen(m, Number(Object.keys(m.st.cuts)[0]), len); standOnBand(m); return m; }, m = at(from), out = [], lens = []; setRingRound(from); tcClear(); if (law) { tcSetRetryMs(0); tcSet({ ...tcParse(law), sig: tcSigOf(m) }); }
-  let d = buildFluidDomain(m), had = from; on.f.setDomain(d, { preserve: false, burst: false, chart, jetGrid: jetVelocityGrid(d, buildJets(m, d)) });
-  const show = (len) => { on.f.step(1 / 60, { tier: 0 }); on.f.render({ W: on.W, H: on.H, dpr: on.dpr, chart, zoom, uhpAngle: 0, picToDom: picToDomMatrix(m, d), tier: 0, ...(typeof place === 'function' ? place(out.length - 120) : place) }); out.push({ len, piece: had, win: on.f.stats().hypZoomWin, blend: on.f.getFidelityMetrics().childBlend }); };
-  for (let i = 0; i < 120; i++) show(from);
+  const m = makeModel(sig), cut = Number(Object.keys(m.st.cuts)[0]), out = [], lens = []; setLen(m, cut, from); standOnBand(m); setRingRound(from); tcClear(); if (law) { tcSetRetryMs(0); tcSet({ ...tcParse(law), sig: tcSigOf(m) }); }
+  let d = buildFluidDomain(m), had = from, over = null; on.f.setDomain(d, { preserve: false, burst: false, chart, jetGrid: jetVelocityGrid(d, buildJets(m, d)) });
+  const show = (len) => { on.f.step(1 / 60, { tier: 0 }); on.f.render({ W: on.W, H: on.H, dpr: on.dpr, chart, zoom, uhpAngle: 0, picToDom: picToDomMatrix(m, d), tier: 0, ...(typeof place === 'function' ? place(out.length - 120) : place) }); out.push({ len, piece: had, over, win: on.f.stats().hypZoomWin, blend: on.f.getFidelityMetrics().childBlend, slid: on.f.stats().slid, told: on.told?.() }); over = null; };
+  for (let i = 0; i < 120; i++) { on.f.canDress(); show(from); }
   for (let i = 1; i <= n + rest; i++) {
-    const len = from + ((to - from) * Math.min(i, n)) / n; if (i <= n) { setLen(m, Number(Object.keys(m.st.cuts)[0]), len); setRingRound(len); } lens.push(len);
+    const len = from + ((to - from) * Math.min(i, n)) / n; if (i <= n) { setLen(m, cut, len); setRingRound(len); } lens.push(len);
     if (i % 9 === 0 && had !== lens[i - 4]) {
-      had = lens[i - 4]; const then = at(had), next = buildFluidDomain(then), a = picToDomMatrix(m, d), b = picToDomMatrix(m, next), over = { M: mul(a.M, inv(b.M)), ways: waysBetween(d, a, next, b), from: a.M, to: b.M };
-      on.f.setDomain(next, { preserve: true, remapM: over.M, remapWays: over.ways, over, burst: false, chart, jetGrid: jetVelocityGrid(next, buildJets(then, next)) }); d = next;
+      had = lens[i - 4]; setLen(m, cut, had); const next = buildFluidDomain(m); setLen(m, cut, len); over = goesOver(m, d, next, picToDomMatrix(m, d));
+      on.f.setDomain(next, { preserve: true, remapM: over.M, remapWays: over.ways, over, burst: false, chart, jetGrid: jetVelocityGrid(next, buildJets(m, next)) }); d = next;
     }
     show(len);
   }
@@ -331,26 +336,31 @@ test('and the ring\'s window keeps its ink as well: through a zoom in and out, a
   } finally { on.close(); }
 });
 
-// (by the piece's images, as the strip's window took it over for some hours, all of ff's ink went along by a step of the slider where the window's middle stood half a round from the top and came out on the other side of that: the wall between the two is the new piece's. And in colors it goes by no image, for
-//  a wall changes them, but by the place: there every new piece left a comb of the last one's lines. Seen in Chrome, Tue 29 Dec 2026)
+// (by the piece's images, as the strip's window took it over for some hours, all of ff's ink went along by a step of the slider where the window's middle stood half a round from the top and came out on the other side of that: the wall between the two is the new piece's. And in colors it goes by no
+//  image, for a wall changes them, but by the place: there every new piece left a comb of the last one's lines. Seen in Chrome, Tue 29 Dec 2026. By the slider's map each place has what its like had, src/slide-map.js)
 test('with every new piece a pixel of the ring, and of the strip, keeps what it showed in the window, however far round, in colors too, and wherever the window\'s middle comes out', () => {
-  const on = desk(1376, 760), { uniform2f, uniform3f } = on.gl; let shown = null, was = null, fills = [];
-  // (what the display is told of the window: how far along it the ring's top stands, its round, and how long a repeat is in the piece for one of the ring; and what a filling of it is told)
-  on.gl.uniform3f = (at, ...v) => { if (at?.name === 'uHypChildRound') { if (fills.length && was) { fills.at(-1).now ??= v; } was = shown = v; } return uniform3f.call(on.gl, at, ...v); };
-  on.gl.uniform2f = (at, ...v) => { if (at?.name === 'uHeldTo' && v[0] > 0) fills.push({ held: v, was }); return uniform2f.call(on.gl, at, ...v); };
+  const on = desk(1376, 760), { uniform3f } = on.gl; let last = null;
+  // (what the display is told of the window: how far along it the ring's top stands, its round, and how long a repeat is in the piece for one of the ring)
+  on.gl.uniform3f = (at, ...v) => { if (at?.name === 'uHypChildRound') last = v; return uniform3f.call(on.gl, at, ...v); }; on.told = () => last;
   try {
     // (beside the page's panel ff's ring stands so that the pane's middle shows the place half a round on from the top, and a hair more with every picture)
     const beside = (i) => { const R = 3 * 0.47 * 760, a = (Math.PI / 8) * (0.985 + 0.0006 * i); return { cx: 688 - 0.62 * R * Math.sin(a), cy: 380 + 0.62 * R * Math.cos(a) }; };
     for (const [sig, from, to, zoom, law, place, chart = 'ring'] of [['ff', 2.4, 2.9, 3, null, beside], ['ff', 1.2, 1.05, 1, null], ['fx', 2.4, 2, 2.5, null], ['f*', 2.4, 2.9, 3, 'c2.0.1'], ['22f', 2.4, 2.1, 7, null], ['ff', 2.4, 3.1, 1, null, null, 'geodesic'], ['f*', 2.4, 2, 1, 'c2.0.1', null, 'geodesic'], ['22f', 2.4, 2.1, 2, null, null, 'geodesic'], ['fx', 1.2, 1.5, 1, null, null, 'geodesic']]) {
-      fills = []; was = null; const lens = pulled(on, sig, from, to, 50, 20, { zoom, law, chart, ...(place ? { place } : null) }), what = `${sig}${law ? ` ${law}` : ''} on ${chart} from ${from} to ${to} at ${zoom}`, news = lens.filter((x, i) => i && x.piece !== lens[i - 1].piece).map((x) => x.piece);
-      // (the flow's picture and the ink's)
-      const dyes = fills.filter((x, i) => i % 2); assert.ok(news.length >= 4 && fills.length === 2 * news.length, `${what}: ${fills.length} fillings for ${news.length} new pieces`);
-      let last = from; for (const [i, { held: [by, on_], was: w, now }] of dyes.entries()) {
-        const next = news[i], round = w[1];
-        // (a pixel k repeats from the top stands so many times the piece's own repeat along it)
-        for (const k of [-3.9, -2.2, -0.4, 0, 0.7, 1.5, 3.8]) { const then = w[0] + k * last, read = by * (now[0] + k * next) + on_, off = then - read - round * Math.round((then - read) / round); assert.ok(Math.abs(off) < 1e-6, `${what}, to ${next}, ${k} repeats from the top: it stood at ${then.toFixed(4)} and is read at ${read.toFixed(4)}, ${off.toFixed(4)} off, for a round of ${round}`); }
-        last = next;
+      const all = pulled(on, sig, from, to, 50, 20, { zoom, law, chart, ...(place ? { place } : null) }), what = `${sig}${law ? ` ${law}` : ''} on ${chart} from ${from} to ${to} at ${zoom}`; let news = 0;
+      // (every repeat of the picture stands where the surface has it by now, whatever the piece has)
+      for (const { len, told: [, round, own] } of all) { const many = round / own / len; assert.ok(Math.abs(many - Math.round(many)) < 1e-6 && many > 0.5, `${what}, at ${len}: the window's picture comes again after ${round / own}`); }
+      for (const [i, { over, piece, slid, told: now }] of all.entries()) {
+        if (!over) continue;
+        const { win, piece: had, slid: before, told: [top, round] } = all[i - 1]; news++; assert.ok(over.slide && slid === before + 1, `${what}: the ink goes over tile by tile`); assert.ok(Math.abs(now[1] - (round * piece) / had) < 1e-9, `${what}, to ${piece}: a round of ${now[1]}, and it was ${round}`);
+        // (the window's ink goes over as it lies on the picture then, slideInWindow. A pixel k repeats from the top stands so many times the piece's own repeat along it)
+        const onto = byTiles(slideInWindow(over.slide, { mode: WIN_BAND, center: win.center, half: win.half, Cinv: tx(top) })), back = mul(tx(top), inv(over.slide.pa.M));
+        for (const h of [0.6, -0.4]) for (const k of [-3.9, -2.2, -0.4, 0, 0.7, 1.5, 3.8]) {
+          const it = onto(fromWin(WIN_BAND, top + k * piece, h, [0, 0, 0])); if (!it) { assert.ok(Math.abs(k * piece) > win.half[0], `${what}, to ${piece}, ${k} repeats from the top: no tile of the window holds it`); continue; }
+          const then = top + k * had, [read, high] = toWin(WIN_BAND, ...apply(back, it), [0, 0]), off = then - read - round * Math.round((then - read) / round);
+          assert.ok(Math.abs(off) < 1e-6 && Math.abs(high - h) < 1e-6, `${what}, to ${piece}, ${k} repeats from the top: it stood at ${then.toFixed(4)} and is read at ${read.toFixed(4)}, ${off.toFixed(4)} off, for a round of ${round}`);
+        }
       }
+      assert.ok(news >= 4, `${what}: ${news} new pieces`);
     }
   } finally { on.close(); }
 });

@@ -16,16 +16,19 @@ import { waysBetween } from '../src/tc-inks.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { resetFlags, setFlags } from '../src/flags.js';
 import { SLIDE_DRAWN, SLIDE_MS, SLIDE_REST, slideWait } from '../src/slider-pace.js';
+import { ringRest, ringRound, setRingRound } from '../src/ring-chart.js';
+import { standOnBand, waistLength } from '../src/band-line.js';
 
 /** The Jets on a surface: slide(kind, value), and picture() → what that picture showed. The slack after a picture is worked off, one slice of it. `slow`: the clock goes so many ms from one look at it to the next, else it stands. */
-function jetsOn(sig, { cut = false, tc = '', stopped = false, level = 0, print = 'jets', programme = print, slow = 0, shutter = 0 } = {}) {
+function jetsOn(sig, { cut = false, tc = '', stopped = false, level = 0, print = 'jets', programme = print, slow = 0, shutter = 0, geom = () => chartGeom('disc', 800, 600) } = {}) {
+  const { W, H } = geom();
   const { gl } = createMockGl({ own: () => ({ uniformBlockBinding() {}, bufferSubData() {}, blitFramebuffer() {}, generateMipmap() {}, READ_FRAMEBUFFER: 0x8ca8, DRAW_FRAMEBUFFER: 0x8ca9 }) }), env = mountCanvas(gl), m = makeModel(parseSignature(sig)), at = { stopped, level, programme, scissors: true, queue: null };
   env.overlayCanvas.setAttribute = () => {};
   const clock = performance.now; let time = 1000; performance.now = () => (time += slow);
   tcSetRetryMs(0); tcClear(); if (cut) doCut(m, { f: 0 }, { f: 1 }); refresh(m); if (tc) tcSet({ ...tcParse(tc), sig: tcSigOf(m) });
   const loop = createFluidLoop({
-    canvas: env.overlayCanvas, getModel: () => m, getPrintKind: () => print, getProgramme: () => at.programme, handNear: (what) => what === 'sliders' && at.scissors, getChartKind: () => 'disc', getUhpAngle: () => 0, isDark: () => true, isShown2: () => true, isDecomposing: () => true, getTier: () => at.level, isPrintPaused: () => at.stopped, getMotionShutter: () => shutter,
-    getDisc: () => ({ rect: () => ({ width: 800, height: 600, left: 0, top: 0 }), stop() {}, zoom: 1, toPoint: () => ({ p: [0.1, 0.05, Math.hypot(1, 0.1, 0.05)] }), paintView: () => ({ W: 800, H: 600, targetPx: 20, originScale: 200, geom: chartGeom('disc', 800, 600) }) }),
+    canvas: env.overlayCanvas, getModel: () => m, getPrintKind: () => print, getProgramme: () => at.programme, handNear: (what) => what === 'sliders' && at.scissors, getChartKind: () => geom().chart, getUhpAngle: () => 0, isDark: () => true, isShown2: () => true, isDecomposing: () => true, getTier: () => at.level, isPrintPaused: () => at.stopped, getMotionShutter: () => shutter,
+    getDisc: () => ({ rect: () => ({ width: W, height: H, left: 0, top: 0 }), stop() {}, zoom: geom().zoom, toPoint: () => ({ p: [0.1, 0.05, Math.hypot(1, 0.1, 0.05)] }), paintView: () => ({ W, H, targetPx: 20, originScale: 200, geom: geom() }) }),
     request() {}, later: (key, fn) => { if (key === 'fluid.domain') at.queue = fn; return () => {}; }, cancelLater: (key) => { if (key === 'fluid.domain') at.queue = null; },
   });
   loop.applyOnLoad();
@@ -152,6 +155,45 @@ test('where the ink goes to a finer grid with its new piece, the share that its 
     S.at.stopped = false; const row = [now]; for (let i = 0; i < 70; i++) { S.picture(); row.push(share); }
     assert.ok(row.every((x, i) => !i || (x <= row[i - 1] && row[i - 1] - x < 0.05)) && Math.abs(row.at(-1) - was) < 1e-6, `and one that runs goes over by and by: ${row.filter((_, i) => i % 10 === 0).map((x) => x.toFixed(2))}`);
   } finally { S.restore(); }
+});
+
+const strip = () => chartGeom('geodesic', 1300, 800), ring = (z) => () => chartGeom('ring', 1300, 800, 0, z, 1300, 0, ringRest(z) * chartGeom('ring', 1300, 800).RpxBase), ring1 = ring(1);
+/** A short line of the pencil over Swirls, whose ink the fluid has. */
+function drawnOver(S) { const at = (x) => [x, 0.05, Math.hypot(1, x, 0.05)]; S.loop.setMode('draw'); S.loop.onPaintStart(at(0.1), 1, [10, 10], 1000); S.picture(); S.loop.onPaintMove(at(0.1), at(0.14), 1, [18, 10], 1016); S.picture(); S.loop.onPaintEnd(1, false); }
+
+test('on a tube\'s strip and on its ring every repeat stands where the surface has it in every picture of a pull, a running print and a stopped one, in colors, under a film of time that runs backwards, in the ink over Swirls and at the lowest level of quality: and nothing is made for a picture', () => {
+  // (these two views show the fluid\'s own piece as long as the surface is by now, src/fluid-ring-round.js, ownScale. The fluid went over to a new one in every ninth picture all the same: a stopped print had half of its edges left after 14 steps of the slider, and a
+  // film was given up with each. Wed 30 Dec 2026)
+  const waistOf = (d) => { const own = d.tc ? d.tc.base : d; return own.waist ?? own.len; };
+  for (const [sig, geom, how = {}] of [['ff', strip], ['fx', strip], ['f*', strip], ['22f', strip], ['ff', strip, { tc: 'c3.1', rounds: 3 }], ['ff', strip, { level: 2 }], ['ff', ring1], ['22f', ring1], ['ff', ring(2.2)], ['f*', ring(3)], ['fx', ring(2.2), { tc: 'c2.1' }], ['ff', ring1, { tc: 't2.r0' }], ['f*', strip, { tc: 't2.r0.0' }], ['ff', ring1, { print: 'clocks' }], ['fx', strip, { print: 'clocks' }]]) for (const stopped of [true, false]) {
+    const S = jetsOn(sig, { ...how, geom }), says = `${sig}${how.tc ? ` ${how.tc}` : ''}${how.level ? ', the lowest level' : ''}${how.print ? ', over Swirls' : ''} ${geom === strip ? 'on its strip' : `on its ring at ${geom().zoom}`}, ${stopped ? 'stopped' : 'running'}`, { uniform1f, uniform2f, uniform3f } = S.gl; let own = 0, round = null, weight = 0;
+    S.gl.uniform1f = (l, x) => { if (l?.name === 'uRingOwn') own = x; uniform1f(l, x); }; S.gl.uniform2f = (l, x, y) => { if (l?.name === 'uHypChildParams') weight = y; uniform2f(l, x, y); }; S.gl.uniform3f = (l, x, y, z) => { if (l?.name === 'uHypChildRound') round = y / z; uniform3f(l, x, y, z); };
+    const waist = () => { const len = waistLength(S.m); setRingRound(len, ringRound().repeats); return len; };
+    try {
+      standOnBand(S.m); refresh(S.m); waist(); if (how.tc) assert.ok(S.loop.getDomain().tc && !!S.loop.getDomain().tc.turn === /r/.test(how.tc), says);
+      if (how.print) drawnOver(S); for (let i = 0; i < 90; i++) S.picture();
+      S.at.stopped = stopped; round = null; S.picture(); const many = round === null ? 0 : Math.round(round / waist()), first = S.loop.getDomain(); let over = 0;
+      for (let i = 1; i <= 45; i++) {
+        if (i <= 14) S.slide('Length', S.c.len * (1 + 0.012 * i)); waist(); own = 0;
+        const piece = S.loop.getDomain(), p = S.picture(); over += p.wentOver; assert.equal(p.shows, 0, `${says}: a picture has something made for it`);
+        if (i <= 14) assert.ok(piece === first && Math.abs(own * waist() - waistOf(piece)) < 1e-6 && own < 1, `${says}, step ${i}: a repeat is told as ${own} of the surface's`);
+        // (and so is the window of finer ink, where there is one: it lies over a round of the piece that the fluid is on, and is there all the time)
+        if (many) assert.ok(weight > 0.999 && Math.abs(round - many * waist()) < 1e-6, `${says}, picture ${i}: the window, there at ${weight}, comes again after ${round}, and the surface after ${waist()}`);
+      }
+      assert.ok(over === 1 && S.isAtRest() && Math.abs(waistOf(S.loop.getDomain()) - waistLength(S.m)) < 1e-9 && waistLength(S.m) > 1.15 * waistOf(first), `${says}: it went over ${over} times`);
+      if (!how.level && !how.print && !how.tc?.startsWith('t') && geom !== ring1) assert.equal(many, how.rounds ?? 1, `${says}: so many repeats in a round of the window`);
+    } finally { S.restore(); }
+  }
+  setRingRound(2.4);
+});
+
+test('and where a tube is taken from its ring to another view in the middle of a pull that one is shown the shape of now, from the next picture on; and back again', () => {
+  let geom = ring(1); const S = jetsOn('ff', { geom: () => geom() });
+  try {
+    standOnBand(S.m); refresh(S.m); for (let i = 0; i < 12; i++) S.picture();
+    const row = []; for (let i = 1; i <= 12; i++) { geom = i % 6 < 3 ? ring(1) : () => chartGeom('band', 1300, 800); S.slide('Length', S.c.len * (1 + 0.012 * i)); setRingRound(waistLength(S.m), ringRound().repeats); row.push(S.picture().shows); }
+    assert.deepEqual(row, [0, 0, 1, 1, 1, 0, 0, 0, 1, 1, 1, 0]);
+  } finally { S.restore(); setRingRound(2.4); }
 });
 
 test('a pencil and a snapshot have the piece of now', () => {

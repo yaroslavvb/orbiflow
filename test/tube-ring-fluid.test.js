@@ -6,8 +6,10 @@ import assert from 'node:assert/strict';
 import { chartGeom, project, scalesAt, unproject } from '../src/chart.js';
 import { RADIAL_GLSL, bindRadialUniform } from '../src/radial-chart.js';
 import { alongRing, holeRadius, ringInPane, setRingRound } from '../src/ring-chart.js';
-import { goesWithShape, INKS_ROUND_GLSL, pieceRound, RING_STEP_GLSL, windowRound } from '../src/fluid-ring-round.js';
-import { REMAP_FS } from '../src/fluid-shaders-fold.js';
+import { INKS_ROUND_GLSL, pieceRound, RING_STEP_GLSL, windowRound } from '../src/fluid-ring-round.js';
+import { SLIDE_FS, SLIDE_WINDOW_FS } from '../src/fluid-slide-shaders.js';
+import { slideInWindow } from '../src/fluid-domain-slide.js';
+import { goesOver } from '../src/fluid-loop-domain.js';
 import { repeatsUnder } from '../src/ring-copies.js';
 import { ringCopies } from '../src/euclid-chart.js';
 import { standOnBand, waistLength } from '../src/band-line.js';
@@ -31,6 +33,7 @@ import { genExp4 } from '../src/chain-gl-geom.js';
 import { bandPoint, det, inv, mul, tx } from '../src/hyp.js';
 import { I3, lightIn, lightOut } from '../src/gl-math.js';
 import { shader } from './_glsl-card.js';
+import { hexagonTold, tileAt, tileTold } from './_slid.js';
 
 tcSetRetryMs(0);
 const TUBES = ['ff', 'fx', 'f*', '22f'], LAPTOP = [1427, 963], PHONE = [443, 771];
@@ -208,26 +211,35 @@ test('under the slider of the Length, whose piece is of a moment ago, all the re
   tcClear(); assert.ok(n > 400 && windows > 12 && inked > 40, `${n} pixels, ${windows} windows, ${inked} in inks`);
 });
 
-// (the piece's own ink, which is all that there is where no window lies, stayed where it was on the plane as another piece came under it: a ball near the end of a repeat was left behind by half the pull, and stood beside the new one)
-test('and as the next piece comes its own ink goes with the shape: each place has what stood at the same share of the way round, on the ring and on the strip, and in any other view what stood there', () => {
-  const toss = tosses(97), sh = shader(REMAP_FS); let n = 0;
-  for (const sig of TUBES) for (const [then, next, now] of [[2.4, 2.49, 2.52], [2.4, 2.31, 2.28], [0.8, 0.88, 0.9], [5, 4.8, 4.75]]) for (const chart of ['ring', 'geodesic', 'band']) {
-    const m = makeModel(sig), cut = Object.keys(m.st.cuts)[0], set = (len) => { setLen(m, cut, len); return buildFluidDomain(m); }; tcClear(); setLen(m, cut, then); standOnBand(m); shift(m, tx(0.23)); const a = set(then), b = set(next); setLen(m, cut, now);
-    const pa = picToDomMatrix(m, a), pb = picToDomMatrix(m, b), held = goesWithShape(a, b, { from: pa.M, to: pb.M }, chart), what = `${sig} on ${chart}, ${then} to ${next}, by now ${now}`; assert.equal(!!held, chart !== 'band', what);
-    setRingRound(now); const { uWallW, uWallInv0, uWallInv1, uWallInv2, uWallCount, uInradiusCosh } = told(ring(LAPTOP, 1, [0, 0]), a, pa), res = 256;
-    sh.set({
-      uWallW, uWallInv0, uWallInv1, uWallInv2, uWallCount, uOldInradiusCosh: uInradiusCosh, uMaxFoldSteps: 24, uNewDomCenter: b.domCenter, uNewDomHalf: b.domHalf, uOldDomCenter: a.domCenter, uOldDomHalf: a.domHalf, uRes: res, uIsVel: 0, uMode: 0, uNewSquare: [0, 0, res], uOldSheet: 0, uColorSym: 0, uSheets: 0, uInkAfter: cols(I3),
-      uRemapM: cols(mul(pa.M, inv(pb.M))), uHeldBy: held ? held.by : 0, uToPiece: cols(pb.M), uFromPiece: cols(inv(pb.M)), uOldFoldDye: ([u, v]) => [u, v, 1, 1], uSrc: Object.assign(([u, v]) => [u, v, 0.5, 1], { size: [res, res] }),
-    });
-    for (let i = 0; i < 24; i++) {
-      const at = [Math.floor(res * toss()) + 0.5, Math.floor(res * toss()) + 0.5], z = [0, 1].map((k) => b.domCenter[k] + ((2 * at[k]) / res - 1) * b.domHalf[k]), r2 = z[0] * z[0] + z[1] * z[1]; if (r2 > 0.8) continue;
+// (the piece's own ink, which is all that there is where no window lies, stayed where it was on the plane as another piece came under it: a ball near the end of a repeat was left behind by half the pull, and stood beside the new one. For some hours of Tue 29 Dec 2026
+// it went with the shape on these two views by a rule of their own, the window's ink by a third one, and on the band not at all: that is src/slide-map.js's now, in every view)
+test('and as the fluid goes over to its next piece all the ink goes with the shape, the piece\'s own and the window\'s: each place has what stood at the same share of the way round, in the inks that it had', () => {
+  const toss = tosses(97), sh = shader(SLIDE_FS), lit = shader(SLIDE_WINDOW_FS), res = 256, told_ = (d, P) => { const { uWallW, uWallInv0, uWallInv1, uWallInv2, uWallCount, uInradiusCosh } = told(ring(LAPTOP, 1, [0, 0]), d, P); return { uWallW, uWallInv0, uWallInv1, uWallInv2, uWallCount, uOldInradiusCosh: uInradiusCosh }; }; let n = 0, windows = 0;
+  for (const sig of TUBES) for (const [then, next, now] of [[2.4, 2.98, 3], [2.4, 2.31, 2.28], [0.8, 0.88, 0.9], [5, 4.1, 4]]) {
+    const m = makeModel(sig), cut = Object.keys(m.st.cuts)[0], set = (len) => { setLen(m, cut, len); return buildFluidDomain(m); }; tcClear(); setLen(m, cut, then); standOnBand(m); shift(m, tx(0.23)); const a = set(then), b = set(next); setLen(m, cut, now); setRingRound(now);
+    const pa = picToDomMatrix(m, a), pb = picToDomMatrix(m, b), over = goesOver(m, a, b, pa), at = tileAt(over.slide), what = `${sig}, ${then} to ${next}, by now ${now}`; assert.ok(over.slide && over.ways.length === 1, what);
+    const was = { ...told_(a, pa), uMaxFoldSteps: 24, uOldDomCenter: a.domCenter, uOldDomHalf: a.domHalf, uRes: res, uOldSheet: 0, uColorSym: 0, uSheets: 0, uInkAfter: cols(I3), uOldFoldDye: () => [0, 0, 0, 0], uSrc: Object.assign(([u, v]) => [u, v, 0.5, 1], { size: [res, res] }) };
+    // (where on the piece before the ink of the place p of the picture stood; null where that is over a wall or by one)
+    const stoodAt = (p) => { const f = foldPoint(a, mulv(pa.M, bandPoint((alongRing(p) * then) / next, Math.atan(p[1]))), 400), w = f.q.map((v) => v / (1 + f.q[2])); return byWall(a, f.q, 0.01) || f.q[2] > 9 ? null : [0, 1].map((k) => (w[k] - a.domCenter[k]) / (2 * a.domHalf[k]) + 0.5); };
+    sh.set({ ...was, uNewDomCenter: b.domCenter, uNewDomHalf: b.domHalf, uNewSquare: [0, 0, res], uAsk: 0 });
+    for (let i = 0; i < 40; i++) {
+      const px = [0, 1].map(() => Math.floor(res * toss()) + 0.5), z = [0, 1].map((k) => b.domCenter[k] + ((2 * px[k]) / res - 1) * b.domHalf[k]), r2 = z[0] * z[0] + z[1] * z[1]; if (r2 > 0.8) continue;
       const y = [(2 * z[0]) / (1 - r2), (2 * z[1]) / (1 - r2), (1 + r2) / (1 - r2)]; if (foldPoint(b, y).steps) continue;
-      const p = mulv(inv(pb.M), y), stood = held ? bandPoint((alongRing(p) * then) / next, Math.atan(p[1])) : p, f = foldPoint(a, mulv(pa.M, stood), 400); if (f.steps || byWall(a, f.q, 0.01) || f.q[2] > 9) continue;
-      const w = f.q.map((v) => v / (1 + f.q[2])), want = [0, 1].map((k) => (w[k] - a.domCenter[k]) / (2 * a.domHalf[k]) + 0.5), got = sh.run({ gl_FragCoord: [...at, 0, 1] }).o;
-      n++; assert.ok(Math.hypot(got[0] - want[0], got[1] - want[1]) < 2e-3, `${what}: the place ${alongRing(p).toFixed(3)} along has the ink of ${got.slice(0, 2)}, for ${want}`);
+      const [t] = at(y), p = mulv(inv(pb.M), y), want = stoodAt(p); if (!want) continue;
+      const got = sh.run({ ...hexagonTold(over.slide.map.hexes[t.y]), ...tileTold(t), gl_FragCoord: [...px, 0, 1] })?.o;
+      n++; assert.ok(got && Math.hypot(got[0] - want[0], got[1] - want[1]) < 2e-3, `${what}: the place ${alongRing(p).toFixed(3)} along has the ink of ${got?.slice(0, 2)}, for ${want}`);
+    }
+    // the window, over a round of the piece before: its own ink, a round nearer where that is
+    const G = ring(LAPTOP, 3, [0.1, 1.1]), { winMode: mode, winCenter: center, winHalf: half, Cinv } = computeHypChildPlan('ring', { W: G.W, H: G.H, zoom: 3, G, round: then, own: then / now }), laid = slideInWindow(over.slide, { mode, center, half, Cinv }), into = tileAt(laid), top = Math.asinh(Cinv[2]);
+    lit.set({ ...was, uOwn: Object.assign(([u, v]) => [u, v, 0.25, 1], { size: [res, res] }), uWinSize: [res, res], uWinMode: mode, uWinCenter: center, uWinHalf: half, uWinRound: goesRound({ round: then, half }) ? then : 0, uToWin: cols(mul(Cinv, inv(over.slide.pa.M))) });
+    for (let i = 0; i < 30; i++) {
+      const px = [0, 1].map(() => Math.floor(res * toss()) + 0.5), w = [0, 1].map((k) => center[k] + ((2 * px[k]) / res - 1) * half[k]), it = into(fromWin(mode, ...w, [0, 0, 1])); assert.ok(it, what); if (Math.abs(w[1]) > 1.3) continue;
+      const x = top + ((w[0] - top) * then) / next, want = [(x - (goesRound({ round: then, half }) ? then * Math.round((x - center[0]) / then) : 0) - center[0]) / (2 * half[0]) + 0.5, px[1] / res]; if (want.some((v) => v < 0.02 || v > 0.98)) continue;
+      const got = lit.run({ ...hexagonTold(laid.map.hexes[it[0].y]), ...tileTold(it[0]), gl_FragCoord: [...px, 0, 1] })?.o;
+      windows++; assert.ok(got && got[2] === 0.25 && Math.hypot(got[0] - want[0], got[1] - want[1]) < 3e-3, `${what}: ${w[0].toFixed(3)} along the window has the ink of ${got}, for ${want}`);
     }
   }
-  assert.ok(n > 300, `${n} places`);
+  assert.ok(n > 200 && windows > 200, `${n} places of the piece, ${windows} of the window`);
 });
 
 test('what comes into the window on the one side has gone out of it on the other: it is taken from there', () => {
@@ -241,12 +253,6 @@ test('what comes into the window on the one side has gone out of it on the other
   assert.ok(without[2] < 0.01, `with no round it is the piece's: ${without}`);
   assert.ok(Math.abs(with_[0] - ((was - len) / (2 * half[0]) + 0.5)) < 4e-3 && with_[2] > 0.49, `${with_}, for ${(was - len) / (2 * half[0]) + 0.5}`);
   assert.ok(goesRound({ round: 2.4, half: [1.3, 1] }) && !goesRound({ round: 2.4, half: [1.1, 1] }) && !goesRound({ round: 0, half: [1.3, 1] }));
-  // (and where a slider has pulled the Length a place has what stood at so many times its way along the old window and so far on, whatever the camera says; its flow too)
-  for (const uIsVel of [0, 1]) for (const px of [40.5, 128.5, 230.5]) {
-    sh.set({ uPrevRound: len, uHeldTo: [0.96, 0.03], uIsVel, uVelBox: 0, uCascadeAmp: 0, uCurlScale: 1, uSelf: Object.assign(([a, b]) => [a, b, 0.5, 1], { size: [256, 256] }) });
-    const x = (2 * (px / 256) - 1) * half[0], at = 0.96 * x + 0.03, { o } = sh.run({ gl_FragCoord: [px, 90.5, 0, 1] });
-    assert.ok(Math.abs(o[0] - ((at - len * Math.round(at / len)) / (2 * half[0]) + 0.5)) < 4e-3 && Math.abs(o[1] - 90.5 / 256) < 4e-3, `${uIsVel ? 'the flow' : 'the ink'} at ${x.toFixed(3)} is taken from ${o}, for ${(at / (2 * half[0]) + 0.5).toFixed(4)}`);
-  }
 });
 
 test('the window\'s ink meets itself where a round of it ends: a texel past that is the one a round nearer, wherever the flow has brought its ink from', () => {

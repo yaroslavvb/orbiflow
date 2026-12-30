@@ -168,7 +168,6 @@ export function createFluidHypZoomGL(
     if (u.uJoin != null) gl.uniform2f(u.uJoin, joins && over > 0 ? win.round : 0, 0.5 - Math.min(0.2, 0.9 * over));
     gl.uniformMatrix3fv(u.uShiftM, false, from.shiftM === I3 ? IDENTITY_COL3 : toColMajor3(from.shiftM, mat3Scratch));
     gl.uniform1f(u.uShiftDet, from.shiftDet);
-    if (u.uHeldTo != null) gl.uniform2f(u.uHeldTo, from.held ? from.held[0] : 0, from.held ? from.held[1] : 0);
     bindCamera(u);
     gl.uniform1f(u.uMNowDet, win.MDet);
     bindZoomShiftExtras(gl, u, st, {

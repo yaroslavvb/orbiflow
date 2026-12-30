@@ -12,6 +12,7 @@ import { readRealNow } from './perf.js';
 import { flag } from './flags.js';
 import { SLIDER_SLOW_WAIT, sliderWait, sliceSharesTurn } from './slider-pace.js';
 import { createSlideShow } from './fluid-loop-slide.js';
+import { showsLength } from './fluid-ring-round.js';
 import { pieceBurst, jetsSlice } from './plan-fluid-loop.js';
 
 const SLIDER_DOMAIN_STRIDE = 4;
@@ -45,7 +46,7 @@ const laidAt = (m, a, b) => { const { st } = m, held = st._held; return st.eleme
  * picture into either, by which the window of finer ink goes over. Where a slider leads from the one to the other they are of two shapes, and one motion has the pattern right in the middle of the pane alone: `slide`, how they lie tile by tile
  * (fluid-domain-slide.js). `pic`: where the picture lies on b. `was`: where it lay on `a`, for two that no slider leads between. null: there is no way.
  */
-function goesOver(m, a, b, was, isShown = false) {
+export function goesOver(m, a, b, was, isShown = false) {
   const slid = isSlid(a, b);
   if (a?.kind !== 'H' || b?.kind !== 'H' || !(slid || was?.M)) return null;
   const at = laidAt(m, a, b), pa = slid ? picToDomMatrix(m, a, at) : was, pb = picToDomMatrix(m, b, at), ways = waysBetween(a, pa, b, pb);
@@ -80,7 +81,7 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
   // (what the rebuild that is staged has taken so far, and what the last whole one took: slider-pace.js goes by it)
   let rebuildCostMs = 0, lastRebuildCostMs = null;
   // (what a slider makes of a hyperbolic piece, shown at every picture while the fluid stays on that one)
-  const slides = createSlideShow({ loop, fluidGL, goesOver: (m, a, b) => goesOver(m, a, b, null, true), isApart: () => isWaves() || isClocksOverlay(), getLevel: () => (typeof deps.getTier === 'function' ? deps.getTier() : 0) });
+  const slides = createSlideShow({ loop, fluidGL, goesOver: (m, a, b) => goesOver(m, a, b, null, true), isApart: () => isWaves() || isClocksOverlay(), isByLength: () => !isWaves() && showsLength(loop.fluidDomain, deps.getChartKind?.()), getLevel: () => (typeof deps.getTier === 'function' ? deps.getTier() : 0) });
   // (for the meters)
   let pendingSlackMs = 0, slackSlices = 0, slackTotalMs = 0, slackMaxMs = 0, slackCommits = 0;
 

@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { shader } from './_glsl-card.js';
-import { byTiles } from './_slid.js';
+import { byTiles, hexagonTold } from './_slid.js';
 import { rng } from './support.js';
 import { precoded } from '../tools/jets-list.mjs';
 import { cutsOf, doCut, makeModel, pan, parseSignature, piecesOf, refresh, setLen, setTw, settle } from '../src/model.js';
@@ -187,14 +187,11 @@ test('and over the window of finer ink, on whichever of its charts and wherever 
 // ---- the card's own words
 
 test('the shader has the same place as the map, to the digits of a card: inside, in a collar, past a cusp\'s horocycle and past a funnel\'s waist', () => {
-  const card = shader(SLIDE_FS), cols = (M) => [[M[0], M[3], M[6]], [M[1], M[4], M[7]], [M[2], M[5], M[8]]], full = (l, n, z) => Array.from({ length: n }, (_, i) => l[i] || z), seen = new Set(); let n = 0, worst = 0;
+  const card = shader(SLIDE_FS), seen = new Set(); let n = 0, worst = 0;
   for (const sig of ['oo', '*2223', 'oi', '22*i', 'off', '23x', '***']) everySlider(sig, STEPS.wide[0], ({ was, now }) => {
     for (const h of slideMap(now, was).hexes) {
       if (h.isFlat) continue;
-      card.set({
-        uSides: h.m, uRigid: h.isRigid ? 1 : 0, uLine: full(h.lines.map((l, k) => [...l, h.sines[k]]), MOST_SIDES, [0, 0, 0, 0]), uCorner: full(h.corners.map((c, k) => [...c, h.sides[k].ratio]), MOST_SIDES, [0, 0, 0, 0]), uSide: full(h.sides.map((s) => [s.ch, s.sh, s.whole]), MOST_SIDES, [0, 0, 0]),
-        uEnd: h.ends.map((e) => [e.kind, e.side, e.by, e.wide]), uEndTo: h.ends.map((e) => cols(e.K)), uEndFrom: h.ends.map((e) => cols(e.Ki)),
-      });
+      card.set(hexagonTold(h));
       const places = [...inside(h, 2, 1)];
       for (const { kind, side } of h.ends) if (kind >= CUSP) for (const t of [0.2, 0.7]) { const p = onSide(h, side, t), l = h.lines[side]; places.push([0, unitPt([0, 1, 2].map((i) => Math.cosh(0.6) * p[i] - Math.sinh(0.6) * l[i]))]); }
       for (const [par, p] of places) { const q = card.call('slideOnto', p, par ? -1 : 1), want = h.onto(par, p, [0, 0, 1]); worst = Math.max(worst, Math.hypot(q[0] - want[0], q[1] - want[1]) / want[2]); n++; }

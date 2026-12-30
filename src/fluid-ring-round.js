@@ -16,8 +16,8 @@ import { goesByLine } from './radial-chart.js';
  * What a program is told of a repeat of the piece round the ring (bindRingStep; after RADIAL_GLSL): the turn that it makes, or 0 where the view is no ring; the turn at which the piece's own middle stands; and what one repeat does to its inks, on and
  * back. So how many of them on from there the place k stands, in the rim's radii from the middle, y up; and the place that shows the same so many repeats nearer.
  *
- * uRingOwn: how long a repeat is in the piece, for one on the ring. That is 1, but while a slider pulls the Length the piece is of a moment ago, for up to ten pictures (slider-pace.js): then each repeat of the ring shows the whole of it, stretched by that. The
- * place at the top is in both the same share of the way round (tree.js, tubeAt), so it is what the stretch goes by. And so on the geodesic strip, by the place in the middle of its line (STRIP_TOLD_GLSL).
+ * uRingOwn: how long a repeat is in the piece, for one on the ring. That is 1, but while a slider pulls the Length the fluid stays on the piece that the pull began on (fluid-loop-slide.js): then each repeat of the ring shows the whole of it, stretched by that.
+ * The place at the top is in both the same share of the way round (tree.js, tubeAt), so it is what the stretch goes by. And so on the geodesic strip, by the place in the middle of its line (STRIP_TOLD_GLSL).
  */
 export const RING_STEP_GLSL = `
 uniform vec4 uRingStep;
@@ -50,24 +50,18 @@ function inksOver(domain, M, len) {
 
 /** The repeat of the surface along its waist as the piece has it. (Under an assignment the surface's own piece says it, of which that one was made: fluid-domain-hyp.js.) */
 const waistOf = (domain) => { const own = domain.tc ? domain.tc.base : domain; return own.waist ?? own.len; };
-/** … for one that is `len` long now: 1, but while a slider is at the Length. The piece is of a moment ago then, for up to ten pictures (slider-pace.js), and has another repeat than the surface by now. (1 too for a piece that is no tube's: the last surface's.) */
-const ownOf = (domain, len) => { const own = waistOf(domain) / len; return own > 0 && Math.abs(own - 1) * len >= 1e-6 ? own : 1; };
+/** … for one of the surface as it is now: 1, but while a slider is at the Length, for the piece is that of before the pull then. (1 too for a piece that is no tube's: the last surface's.) */
+export const ownNow = (domain) => { const { len } = ringRound(), own = waistOf(domain) / len; return own > 0 && Math.abs(own - 1) * len >= 1e-6 ? own : 1; };
 /**
- * How many times as far from the top of the ring of G, or from the middle of its geodesic strip, does a place stand in the piece as the picture shows it now? (That place is the same share of the way round in both: tree.js, tubeAt.) And the repeat itself, in
- * the plane's unit; 0 in any other view.
+ * How many times as far from the top of the ring of G, or from the middle of its geodesic strip, does a place stand in the piece as the picture shows it now? (That place is the same share of the way round in both: tree.js, tubeAt.) 1 in any other view.
  *
  * On the strip each repeat but the middle one leapt with every new piece, by as many times the pull as it stands repeats from there, and in a long one its balls lay side by side, one for every new piece (its first day, Tue 29 Dec 2026).
  */
-export const ownScale = (domain, G) => (domain && goesByLine(G) ? ownOf(domain, ringRound().len) : 1);
-export const ownRepeat = (domain, G) => (domain && goesByLine(G) && waistOf(domain) > 0 ? waistOf(domain) : 0);
-/**
- * So the ink of the piece `old` goes over to the one that a slider makes next with the shape, on the ring and on the strip, that a pixel keeps what it showed: { to, by }, the way from the picture to the new piece (fluid-loop-domain.js, computeRemapH: `over`), and
- * how many times as far along the waist as it stands from the place that is held a place of the new one goes to come to its ink. null: the ink stays where it lies, as in every other chart.
- */
-export function goesWithShape(old, next, over, chart) {
-  const by = over && (isStripChart(chart) || isRingChart(chart)) ? waistOf(old) / waistOf(next) - 1 : 0;
-  return Math.abs(by) > 1e-7 && Number.isFinite(by) ? { to: over.to, by } : null;
-}
+export const ownScale = (domain, G) => (domain && goesByLine(G) ? ownNow(domain) : 1);
+/** Does the view `chart` show the piece so, as long as the surface is by now? Then no picture is made of its ink under a slider: it is read where it lies, as fine as it is (fluid-loop-slide.js). */
+export const showsLength = (domain, chart) => (isStripChart(chart) || isRingChart(chart)) && waistOf(domain) > 0;
+/** The round `round` of a picture (windowRound) on the piece `b` that a slider has made of the piece `a`: as many of its repeats. */
+export const roundOver = (round, a, b) => (round > 0 ? (round * waistOf(b)) / waistOf(a) : 0);
 
 /**
  * How the piece goes round the ring of the geometry G: { turn, the angle after which it comes again, radians, and len, the same along the waist (both 0: it does not, or not near enough); from, the angle at which the piece's own middle stands; there,

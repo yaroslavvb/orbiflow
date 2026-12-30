@@ -4,7 +4,6 @@
 import { MAX_FLUID_WALLS } from './fluid-shaders-sim.js';
 import { toColMajor3, packHypWallBuf } from './fluid-gl-programs.js';
 import { bindInks } from './fluid-display-uniforms.js';
-import { inv } from './hyp.js';
 
 const SAME_INK = [1, 0, 0, 0, 1, 0, 0, 0, 1], SAME_PLACE = SAME_INK;
 
@@ -106,15 +105,13 @@ export function bindWay({ gl }, u, { ink, from }) {
 
 /**
  * `ways`: how the new piece comes by what the old one had, once, or for each of its sheets (tc-inks.js, waysBetween): `M`, from the new piece's frame to the old one's; `ink`, from the old one's colours to the new one's, where walls carry any; and `from`, the
- * sheet of the old one that it begins on, where that has some. `before`: the pictures there were, where those of the new piece are laid out another way (fluid-gl-grids.js, layOut). `held`: the ink goes with the shape (fluid-ring-round.js, goesWithShape), or null.
+ * sheet of the old one that it begins on, where that has some. `before`: the pictures there were, where those of the new piece are laid out another way (fluid-gl-grids.js, layOut).
  */
-export function runRemap(ctx, oldDomain, newDomain, ways, before = null, held = null) {
+export function runRemap(ctx, oldDomain, newDomain, ways, before = null) {
   const { gl } = ctx, { prog, u } = ctx.ensureRemapP(), was = before || fieldsNow(ctx);
   gl.useProgram(prog);
   if (u.uMode != null) gl.uniform1i(u.uMode, 0);
   bindPieces(ctx, u, oldDomain, newDomain, was);
-  if (u.uHeldBy != null) gl.uniform1f(u.uHeldBy, held ? held.by : 0);
-  if (held) for (const [name, M] of [['uToPiece', held.to], ['uFromPiece', inv(held.to)]]) gl.uniformMatrix3fv(u[name], false, toColMajor3(M, ctx.mat3Scratch));
   const carry = (field, from, res, isVel) => {
     bindField(ctx, u, from, isVel);
     ways.forEach((way, s) => {

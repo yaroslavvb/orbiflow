@@ -13,7 +13,6 @@ import { bindInks } from './fluid-display-uniforms.js';
 import { copiesOnGrid, sheetsOf, specksBetween } from './tc-inks.js';
 import { acrossOf, rowsOf } from './fluid-sheets.js';
 import { sheetSide } from './plan-sheets.js';
-import { goesWithShape } from './fluid-ring-round.js';
 import { uploadWalls, bakeFold, runRemap, runRemapE, runSyncVel, runSyncDye } from './fluid-gl-fold.js';
 
 /** The box of the disc (or of the torus) that the grids lie on: its centre and its half-widths. */
@@ -225,10 +224,10 @@ export function installDomain(ctx) {
     }
   }
 
-  function openHyperbolic(domain, oldDomain, { kept, slides, remapM, remapWays, over, chart, burst, before }) {
+  function openHyperbolic(domain, oldDomain, { kept, slides, remapM, remapWays, over, burst, before }) {
     const { gl } = ctx, ways = remapWays || [{ M: remapM }];
     if (slides) ctx.runSlide(oldDomain, domain, ways, over.slide);
-    else if (kept) runRemap(ctx, oldDomain, domain, ways, before, goesWithShape(oldDomain, domain, over, chart));
+    else if (kept) runRemap(ctx, oldDomain, domain, ways, before);
     take(domain);
     ctx.setSimWrap(gl.CLAMP_TO_EDGE, gl.CLAMP_TO_EDGE);
     uploadWalls(ctx, domain.walls);
@@ -320,7 +319,7 @@ export function installDomain(ctx) {
     ctx.veil.set(ctx.gl, domain);
     ctx.invalidateZooms(kept ? kind : null);
     if (!kept) ctx.dropShown();
-    const how = { kept, slides, remapM, remapWays, over, chart: domainChart, burst, before: fitted?.before };
+    const how = { kept, slides, remapM, remapWays, over, burst, before: fitted?.before };
     if (kind === 'H') openHyperbolic(domain, oldDomain, how);
     else if (kind === 'S') openSphere(domain, how);
     else openFlat(domain, oldDomain, how);
