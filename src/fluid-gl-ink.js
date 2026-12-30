@@ -49,7 +49,7 @@ layout(std140) uniform InkBlock {
 };
 uniform int uInkCount;
 uniform int uRes;
-// (how wide an ink is as far as a copy of it is listed: the way on which a narrow nozzle's is laid reaches no farther than the spot of the page's own size, NARROW_INK_GLSL)
+// (how wide an ink is as far as a copy of it is listed: the way on which a narrow nozzle's is laid reaches no farther than the spot of the full size, NARROW_INK_GLSL)
 float inkFar(int of) { return uInkHow[of].x * max(1.0, -uInkCol[of].w); }
 `;
 
@@ -103,7 +103,7 @@ const hypDistance = `
 
 /**
  * Which of a tile's copies a texel asks (vAll 1: every one there is), and the ink of one after another, in the order of the queue. `sheet`: the one that the texel's place is on, on a hyperbolic piece whose copies are packed sheet by sheet
- * (SHEET_RANGE_GLSL, fluid-sheets.js). `narrow`: the statement that adds a copy of a nozzle narrower than the page's own to wSum (NARROW_INK_GLSL), where a jet's ink is no stream's.
+ * (SHEET_RANGE_GLSL, fluid-sheets.js). `narrow`: the statement that adds a copy of a nozzle narrower than the full size to wSum (NARROW_INK_GLSL), where a jet's ink is no stream's.
  */
 const inkLoopGLSL = ({ arg, lay, radius = 'minR', hyperbolic = false, sheet = '0', stream = null, narrow = '' }) => `
   vec4 cur = vec4(0.0);
@@ -381,7 +381,7 @@ export function createFluidInk(gl) {
     for (let qi = 0; qi < queue.length; qi++) {
       const pkt = queue[qi];
       if (!pkt || pkt.kind !== 'E') continue;
-      const col = pkt.color || [0.3, 0.85, 0.8], uv = pkt.uv || [0.5, 0.5];
+      const col = pkt.color || [0.3, 0.85, 0.8], uv = pkt.inkUv || pkt.uv || [0.5, 0.5];
       const ink = openInk(n, col[0], col[1], col[2], inkGain(pkt), pkt.dyeRadius || pkt.radius || domain.splatRadius || 0.14, !!pkt.stream, packInkWas(col, pkt.colorWas));
       pack.listed += n;
       for (let k = 0; k < n; k++) {
@@ -412,7 +412,7 @@ export function createFluidInk(gl) {
         for (let i = 0; i < n; i++) {
           const c = copies[i];
           if ((c.s || 0) !== sheet || (sym && Math.max(0, Math.min(codes - 1, Math.round(c.c || 0))) !== code)) continue;
-          if (!nearPiece(domain.walls, c.q, reach)) continue;
+          if (!nearPiece(domain.walls, c.ink || c.q, reach)) continue;
           keepH.push(c);
         }
         if (!keepH.length) continue;
@@ -420,15 +420,15 @@ export function createFluidInk(gl) {
         const was = code && pkt.colorWas ? turnInk(sym, pkt.colorWas, inkOfCode(sym, code)) : pkt.colorWas;
         const ink = openInk(keepH.length, rgb[0], rgb[1], rgb[2], gain, radius, !!pkt.stream, packInkWas(rgb, was));
         for (let i = 0; i < keepH.length; i++) {
-          const c = keepH[i];
-          addCopy(c.q[0], c.q[1], c.q[2], ink);
+          const q = keepH[i].ink || keepH[i].q;
+          addCopy(q[0], q[1], q[2], ink);
         }
       }
     }
   }
 }
 
-/** What the blend reads of a spot besides its colour: 1 where it has an edge; for a nozzle narrower than the page's own how its ink is laid (inkKind); and what the child's alone reads, the strength over one of a stroke. */
+/** What the blend reads of a spot besides its colour: 1 where it has an edge; for a nozzle narrower than the full size how its ink is laid (inkKind); and what the child's alone reads, the strength over one of a stroke. */
 const inkGain = (pkt) => inkKind(pkt) || Math.min(0.48, Math.max(-0.4, (pkt.alphaGain || 1) - 1));
 /** inkFar of the shaders: as how wide an ink is taken where it is asked which copies come near, by its radius and that. */
 const farOf = (radius, gain) => radius * Math.max(1, -gain);

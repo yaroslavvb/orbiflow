@@ -3,7 +3,7 @@
 // His words, typed Mon 28 Dec 2026: "When I press M, it should take me to Orbiflow Mini with the same screen." Mini reads the full app's
 // words (mini/viewer/link.js) and has opening views and usual settings of its own. So what this page leaves out of its address, for it
 // opens like that anyhow, is said here: the chart, the place, the zoom, the marks, the print and how large the Jets' nozzles are (nozzle.js:
-// large ones here, where Mini opens with very small ones). The other way is mini's own fullLink, which says the size too.
+// both open with the same size since Tue 29 Dec 2026, but either may change before the other). The other way is mini's own fullLink, which says the size too.
 
 import { ballFrom } from './ball-words.js';
 import { asBall } from './chart-kinds.js';
