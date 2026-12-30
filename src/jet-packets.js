@@ -71,8 +71,9 @@ function darkAt(ph) {
 /**
  * How far a nozzle narrower than the full size stands open meanwhile (0 to 1): only while its ink is black, for black ink on a black ground widens no stream. With narrow black ink the ink of the beat before stayed bare at its sides: two grey eyes
  * beside each mouth of the page's own opening view close up, grey-green commas beside the green ones of *442, blue strips along the yellow stem of *2222 (QUEUE.md, item 73; Wed 30 Dec 2026).
+ * It opens and shuts in 0.04 of the round each, and takes longer where it has farther to go than at 0.8: 0.1 from 0.6 on. In 0.04 the mouths of *4• at 0.5, black in the middle of bright ink, shrank to half their width in a sixth of a second.
  */
-const openAt = (ph) => (darkAt(ph) < 1 ? 0 : smooth(Math.min(1, (ph - 0.5) / 0.04, (0.9 - ph) / 0.04)));
+const openAt = (ph) => { const edge = 0.04 * clamp(4 * (Math.min(BLACK_WIDE, NOZZLE_MOST / TUNE.ink) - 1), 1, 2.5); return darkAt(ph) < 1 ? 0 : smooth(Math.min(1, (ph - 0.5) / edge, (0.9 - ph) / edge)); };
 /**
  * Black ink is laid so many times as wide as the ink with light in it, up to the full size, which it has from a nozzle of a half on. Beside a very small nozzle nothing stays bare: there black as wide as at the full size cut the thin old threads that
  * run past the mouth, and nobody could see by what (at 0.2 the outlines of the petals of *442).

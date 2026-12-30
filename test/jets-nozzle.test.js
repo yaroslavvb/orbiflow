@@ -83,12 +83,13 @@ test('at another size a jet lays a narrower spot as many times as fast, a well i
 // left bare at the sides of the narrower black. Over 46 surfaces of every kind the light within 1.7 radii of a mouth is half of that since (2.4 of a hundred for 5.1), and what there is in the whole picture 98 of a hundred.
 // (Below a half the black is twice as wide as the thread, and no wider: at 0.2 black as wide as at the full size cut the thin old threads that run past the mouth.)
 test('in the dark half of its beat a narrow nozzle stands open: while its ink is black it is laid as one of the full size lays it, as wide, as fast and in the same place, or twice as wide from one below a half; and no ink that has any light is any wider', () => {
-  const EDGE = 0.04; let same = 0, lit = 0, half = 0;
+  let same = 0, lit = 0, half = 0; setJetLook('glow');
   for (const sig of ['2222', '*442', '*2222', '**', '22i', '6.', '*642', '*238', '3333', '*23i', '432', '*532', '*']) {
     const { set } = pieceOf(sig);
     for (const j of set.jets) {
       for (const size of SIZES.slice(1)) {
-        const open = Math.min(1, 2 * size); let before = size, closing = false;
+        // (it takes a twenty-fifth of the round to open and as long to shut at the size that the page opens with, and longer where it has farther to go: a tenth from 0.6 on)
+        const open = Math.min(1, 2 * size), EDGE = size < 0.6 ? 0.1 : 0.04; let before = size, closing = false;
         for (let ph = 0.003; ph < 1; ph += 0.007) {
           const t = momentOf(j, ph), k = set.jets.indexOf(j), [mine, full] = [size, 1].map((z) => at(z, () => jetPackets(set, t, 1 / 60)[k])), its = sizeOf(mine), name = `${sig} at ${size}, ${j.name} at ${ph.toFixed(3)} of its round`;
           assert.deepEqual(mine.color, full.color, `${name}: the colour goes by no size`);
@@ -101,7 +102,9 @@ test('in the dark half of its beat a narrow nozzle stands open: while its ink is
             same++;
           }
           // (and it opens and shuts by degrees, for what lies about it is wiped by it: no more than a quarter of the way in a hundredth of a round)
-          closing ||= its < before - 1e-12; assert.ok(closing ? its <= before + 1e-12 : its >= before - 1e-12, `${name}: it opens once, and shuts once`); assert.ok(Math.abs(its - before) < 0.3 * (open - size) + 1e-9, `${name}: from ${before} to ${its}`); if (its > size + 1e-9 && its < open - 1e-9) half++; before = its;
+          closing ||= its < before - 1e-12; assert.ok(closing ? its <= before + 1e-12 : its >= before - 1e-12, `${name}: it opens once, and shuts once`); assert.ok(Math.abs(its - before) < 0.3 * (open - size) + 1e-9, `${name}: from ${before} to ${its}`); if (its > size + 1e-9 && its < open - 1e-9) half++;
+          // (nor does its rim go faster than by a tenth of its own width meanwhile. At 0.5 it went by a quarter: the mouths of *4• at 3 times, black in the middle of bright ink, were half as wide a sixth of a second later, each beat, and a square of the picture leapt by 79 of 255 where it leaps by 32 since and at the full size)
+          assert.ok(Math.abs(its - before) < 0.11 * size, `${name}: from ${before} to ${its} in a step, ${(Math.abs(its - before) / size).toFixed(3)} of its width`); before = its;
         }
       }
     }
