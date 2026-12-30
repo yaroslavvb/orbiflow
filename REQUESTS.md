@@ -35884,7 +35884,7 @@ By principle: 0 and 1, the class above, over the page's own lists; 2, a thumb, P
 
 The page works each out from its start alone, in whole numbers of 38 digits ([`bounce.js`](tenet/tutorial/bounce.js)), for the 16 of a browser do not last: with them blue ends askew in the two larger ones. A wide ring marks where red and blue meet. The text says how such a film is found.
 
-**Modal:** about $3.30 of the $5, most of it for finding out what helps; the three films themselves took 34 cents.
+**Modal:** $3.42 of the $5, most of it for finding out what helps; the three films themselves took 34 cents.
 
 **Known, left.** In the large film the nudged blue balls still drift into a crowd where the triangle should be, and of its 171 red balls only one spoils them all (the middle one 163, thirteen none). Red and blue get out of each other's way more than nature has it: with the nudge the middle film has 82 knocks of red and blue in place of 58, and the large one 84 in place of 32. In the large one the colours hardly mix.
 
