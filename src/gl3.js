@@ -562,13 +562,14 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const { left, top, width, height } = boxOnItsWay(kept.box, kept.stood, stands), x = (v) => (2 * (v - rectLeft)) / rectW - 1, y = (v) => 1 - (2 * (v - rectTop)) / rectH;
     // (the picture has moved on under it, and each place of the last one goes with its place in that)
     const moved = kept.lies && !moves ? backTo(kept.lies, lies()) : null;
-    if (moved) lastPicture.draw(-1, -1, 1, 1, kept.much, moved); else lastPicture.draw(x(left), y(top + height), x(left + width), y(top), kept.much);
+    if (moved) lastPicture.draw(-1, -1, 1, 1, kept.much, moved, kept.over); else lastPicture.draw(x(left), y(top + height), x(left + width), y(top), kept.much, null, kept.over);
   }
   /**
    * What stands on the stage is about to become another picture of the figure: the one of now goes over the next ones, and does not make place for them at a stroke. moving: its pane becomes another one, too,
    * and the figure goes from here to its place in that. It is asked before anything is changed, and may be asked again while the last one goes: the two together are the picture that goes then. goes: the ms
    * that it takes to go, less where the copies are on their way, which would be seen twice. under: { lay(g, box, k), alone, until }: what is seen under the stage goes with it, as `lay` puts it on a canvas, `box` of the page at k of its pixels to a CSS
-   * px; alone: the stage has nothing over it that is seen; until: it goes by the way back from the end as well, and has gone by that place of the copies' way, however quick that is.
+   * px; alone: the stage has nothing over it that is seen; over: and that is nothing but what lies over a flow, which goes on under it in the pictures to come; until: it goes by the way back from the end as well, and has gone by that
+   * place of the copies' way, however quick that is.
    */
   S.keepLast = (moving = false, goes = GOES_OVER_MS, under = null) => {
     if (!cam || !S.pose || unseen || veiled || awaited || glFailed || gl.isContextLost() || calmMotion()) return;
@@ -590,7 +591,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       o.width = o.height = 0;
     }
     lastPicture.take(canvas.width, canvas.height);
-    kept = { box: { left: rectLeft, top: rectTop, width: rectW, height: rectH }, stood: stands, lies: under?.alone ? null : lies(), q: turner.q, since: -1, much: 1, goes, until: under?.until };
+    kept = { box: { left: rectLeft, top: rectTop, width: rectW, height: rectH }, stood: stands, lies: under?.alone && !under.over ? null : lies(), over: !!under?.over, q: turner.q, since: -1, much: 1, goes, until: under?.until };
     request();
   };
   S.dropLast = () => { letGo(); moves = null; request(); };

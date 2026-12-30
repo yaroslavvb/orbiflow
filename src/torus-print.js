@@ -197,7 +197,7 @@ const drawnInGl = (layer) => ['chain-gl', 'fluid-gl', 'waves-gl'].some((c) => la
 // scrollsWorn(px): what the Clocks or the Scrolls show now, for a closed figure that works them out for itself (clocks-view.js, worn); null in another print
 // flowPiece: the piece of the surface that the fluid has its ink on (fluid-domain.js), or null;   level: the level of the quality
 // isPaneSeen: is the Pattern in sight in a pane of its own, beside the figure (page-layout.js, shown2)?
-export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange, paneDraws = () => false, fluidAlone = () => false, isAwaited = () => false, onPaint = () => {}, onLines = () => {}, busy = () => false, ownChart = () => '', marked = () => false, drawApart = null, inks = () => '', scrollReach = () => 0, scrollsWorn = () => null, layPattern = null, flowPiece = () => null, level = () => 0, isPaneSeen = () => true }) {
+export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange, paneDraws = () => false, fluidAlone = () => false, isAwaited = () => false, onPaint = () => {}, onLines = () => {}, busy = () => false, ownChart = () => '', marked = () => false, flows = () => false, drawApart = null, inks = () => '', scrollReach = () => 0, scrollsWorn = () => null, layPattern = null, layOver = null, flowPiece = () => null, level = () => 0, isPaneSeen = () => true }) {
   let tile, ctx, shape = null, cell = null, shapeView = null, shapeRoot = 0, seen = null, shown = null, journey = null, zoom = 1, off = MIDDLE, rule = null, drawnAt = 0, seenFrom = null;
   // A print that is a picture, on a surface of the disc. near: the figure read off the copies nearest the picture's middle
   // (printed-near.js; null where it lies nearest as it is), asked at the view `askedAt`; same: was the pattern the same in every
@@ -471,7 +471,11 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (page.print.torusMode === 'tiled' && frame?.tile === 1) { if (told?.tile < 1) edgesOver(true, false); return; }
     // (the way back from its end: the Pattern makes place for the stage, and nothing there wears the marks of the group, nor has the chart that the Pattern may stand in. So the picture of now goes over the next ones, the Pattern in it, as the
     //  stage's own last one went over the Pattern on the way there. Until Mon 28 Dec 2026 all marks were gone from one picture to the next)
-    if (page.print.torusMode === 'tiled' && frame?.tile < 1 && !(told?.tile < 1) && layPattern && (marked() || !met)) stage.keepLast?.(false, GOES, { lay: layPattern, alone: !met, until: GONE_BY[page.view.m.kind] });
+    // (over a flow that goes on the marks alone go so. With the flow in it that picture stood over the next ones for its third of a second, and all streams were seen twice)
+    if (page.print.torusMode === 'tiled' && frame?.tile < 1 && !(told?.tile < 1) && layPattern && (marked() || !met)) {
+      const over = met && flows(), until = GONE_BY[page.view.m.kind];
+      stage.keepLast?.(false, GOES, over ? { lay: layOver, alone: true, over, until } : { lay: layPattern, alone: !met, until });
+    }
     if (frame) standShape();
     updateRoll();
     layAnew();
@@ -751,23 +755,27 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   // (page.css, the same time), and has no edges to show.
   // And where the Pattern has the marks of the group (`marked`: its mirrors, a dot at each point), which no print on a figure has, the last picture goes from under the edges in the same
   // way: they were all there at a stroke, and the whole of a Quotient of mirrors changed its colour. told: what the stage was last told to show.
+  // Not over a flow that goes on (`flows`). The last picture stands, so the streams stood still at the end for a tenth of a second and were seen twice for a third of one, until Wed 30 Dec 2026. There the Pattern is in sight at once, and
+  // what lies over its flow comes up by itself, the marks and the edge of a round picture (rises; page.css, the same time).
   // The Pattern has the hand there (page-print.js, lend), and where it is slid, or brought nearer, its edges go with it (follow).
   // (edged: the sheet whose edges stand there. Where those of all its copies do, and mirrors are among them, the Pattern draws none of its own under them: omits)
   // The Pattern is exposed to its motion by its own painter, and they go through a shutter that goes with it (gl3.js, openOnEdges). It is told how the Pattern went under them in this step of the loop, `went`: by which motion of
   // its plane, and how near and where it stood before. They stay so for as long as its picture does, and are told anew, sharp, when that is (follow).
-  let lined = false, going = 0, told = null, met = false, edged = null, went = null;
+  let lined = false, going = 0, told = null, met = false, edged = null, went = null, rises = false;
   const MIRRORS = { key: everyMirror.key, omit: everyMirror, fromMat: null }, omits = () => (lined && edged?.edges?.mirrors > 0 && !edged.runsOut ? MIRRORS : null);
   function edgesOver(anew, softly, way, rests) {
     const had = omits();
     layEdges(anew, softly, way, rests);
     if (omits() !== had) onLines();
   }
-  function layEdges(anew = false, softly = anew && marked(), way = null, rests = false) {
+  function layEdges(anew = false, softly = null, way = null, rests = false) {
+    // (softly: null as the Pattern comes there, and what is on it says how)
     const model = page.view.m, { view } = model.st, end = endOf();
     if (!anew && !(rests && went) && view === seen && end.meets === met && end.zoom === zoom && end.off.every((v, i) => v === off[i])) return;
     // (another size that no hand has given it is no way to show, nor another place in the pane, as when that is laid out anew: as disc.js has it, zoomStep)
     went = way && lined ? { by: way.by, ...(way.placed && Math.abs(Math.log(end.zoom / zoom) - way.zoomLog) < 1e-6 ? { zoom, off } : { zoom: end.zoom, off: end.off }) } : null;
     ({ zoom, off, meets: met } = end);
+    if (softly === null) { rises = anew && met && flows(); softly = anew && marked() && !rises; }
     if (!met) {
       // (and it stands there until the Pattern has begun to come up round it. Another print at this end has no last picture to come from under: told)
       if (anew && told) going = setTimeout(emptied, GOES + COMES); else if (anew || lined) emptied();
@@ -1284,6 +1292,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     get omits() { return omits(); },
     /** Does its last picture stand over a Pattern in another chart, and go? */
     get goes() { return !!going && !lined; },
+    /** Has the Pattern come up with a flow that goes on, so that only what lies over that comes by and by? */
+    get rises() { return rises && page.print.torusMode === 'tiled'; },
     // (way: how the Pattern went in this step of the loop, where its painter exposes that: by which motion of its plane (by), whether a hand gave it another place or size in the pane (placed), and by how much larger, in logarithm (zoomLog);
     // rests: and is its picture sharp again in this one, though it has not moved?)
     follow(way = null, rests = false) { if (page.print.torusMode === 'tiled') { if (page.view.m.st.view !== seen) hand = lined && isDonut() ? goesOn(mul(page.view.m.st.view, PLANES[0].inv(seen))) : null; if (lined || !going) edgesOver(false, false, way, rests); } else if (plain() && journey) { ({ zoom, off } = endOf()); standShape(); } },

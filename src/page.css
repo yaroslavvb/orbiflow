@@ -223,6 +223,8 @@ html.no-topline .fps-row { display: none; }
 .work[data-torus="tiled"][data-goes] #stage3 > #c3 { transition: opacity 0.4s ease-in-out 0.15s; }
 .work[data-torus="tiled"][data-goes] #stage2 { animation: comes-up 0.25s ease-out; }
 @keyframes comes-up { from { opacity: 0; } }
+/* (and in the same chart a flow goes on as it was, and what lies over it comes up: the group's marks, the edge of a disc or a globe) */
+.work[data-torus="tiled"][data-rises] #stage2 > :is(#c2, .chain-gl) { animation: comes-up 0.42s ease-in-out; }
 /* (its canvases stand one over the other, and all of them under the stage, which has the edges of the tiles. The hand goes through that to the Pattern) */
 .work[data-torus="tiled"] #stage2 { isolation: isolate; }
 .work[data-torus="tiled"] #stage3, .work[data-torus="tiled"] #stage3 > #c3 { pointer-events: none; }
