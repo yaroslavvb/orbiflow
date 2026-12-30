@@ -44,8 +44,7 @@ export function views(plan, pieces, poses, at) {
   // A border or a crosscap can turn a view over.
   const twoSided = !(plan.funnels + plan.mirrors.length + plan.cross);
 
-  // A saved view is the number of a piece with an angle, a distance and an angle. It stands where that piece does, which
-  // can be some walls away from the cell. Farther out than this no digits would be left for the way home.
+  // A saved view is the number of a piece, an angle, a distance and an angle, no farther out than the digits go.
   function savedView([index, a, d, b, ...rest], turned) {
     const piece = pieces[index];
     if (!piece || rest.length || (turned && twoSided)) return;

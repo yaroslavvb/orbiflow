@@ -99,12 +99,11 @@ const families = {
     // Use the dual tetrahedron in the same Coxeter chamber. It has the pole of a mirror first, and
     // there the two others meet.
     const dual = chamber.map((p) => apply(S.turn(cone), p));
-    const over = S.reflect(dual[0]);
     return {
       ...solid,
-      steps: [over, cycle],
+      steps: [S.reflect(dual[0]), cycle],
       features: [feature('cone', cone, 3), feature('corner', apply(cycle, dual[0]), 2)],
-      tiles: mirrored(S, dual.map((p) => apply(over, p))), // the light one of the full app
+      tiles: mirrored(S, dual.map((p) => apply(S.reflect(dual[0]), p))), // the light one of the full app
     };
   },
   '.': () => rosette([], 0, feature('free', north)),
