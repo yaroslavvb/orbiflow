@@ -192,7 +192,8 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
     // the budget alone it was made anew each time its shape changed by a texel block, and the window began again from the piece's ink)
     const fullOf = (ar, side = budget) => Math.min(side * side, sideCap * sideCap * Math.min(ar, 1 / ar));
     // (`shape`: a logarithm, 0 a square's; `comes`: what it goes to below twice the size. As one comes nearer that is the pane's own shape, `paneAr`, and a window in the disc is wider still on the way there, Klein's most of all; on the way out it is the
-    // shape that the window had there last: `home`, the square about all of the disc)
+    // shape that the window had there last: `home`, the square about all of the disc. A window that opens knows of no way)
+    if (!f.wasActive) zoomWas = home = 0;
     const shape = Math.log(wantAr), pace = zoomWas > 0 ? f.zoom / zoomWas : 1, near = f.zoom < 2 && !highWall && f.paneAr > 0;
     const comes = near && pace > 1 ? (f.even ? 1 : 1.25) * Math.log(f.paneAr) : near && pace < 1 ? home : shape;
     if (f.zoom <= ENTER_ZOOM) home = shape;
