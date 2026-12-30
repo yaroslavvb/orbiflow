@@ -80,6 +80,20 @@ test('of a rim that is larger than the window what is in sight is laid, in some 
   assert.deepEqual(far, []);
 });
 
+test('of a circle many times as large as the pane some hundred places are looked at, all that come into it, and none of one that goes round it', () => {
+  // (the ball of the inverted plane is 128 times as large as Riemann's sphere, and a zoom goes further. With a place every 64 px all the way round, as it was for some hours of Wed 30 Dec 2026, that rim had 6,300 of them, and a zoom there 7,700 calls of the canvas a picture)
+  const pane = { W, H, far: 150 }, of = (x, y, r) => rowsBy((pen) => pen.arc(x, y, r, 0, TAU), 0.05, pane);
+  for (const r of [300, 1500, 8000, 64000, 5e5]) for (const [u, v] of [[10, 20], [500, 380], [990, 750]]) for (const t of [0.3, 2.1, 4.4]) {
+    const x = u - r * Math.cos(t), y = v - r * Math.sin(t), [row, more] = of(x, y, r), words = `a radius of ${r} through ${u}, ${v}: ${row?.length} places`;
+    assert.ok(row && !more && row.arc === r && row.length < 200, words);
+    for (let i = -300; i <= 300; i++) {
+      const a = t + (i * Math.min(Math.PI, (W + H) / r)) / 300, p = [x + r * Math.cos(a), y + r * Math.sin(a)]; if (!(p[0] > -100 && p[0] < W + 100 && p[1] > -100 && p[1] < H + 100)) continue;
+      assert.ok(row.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 40), `${words}, and none near ${p.map((c) => c.toFixed(0))}`);
+    }
+  }
+  for (const r of [8000, 64000]) assert.deepEqual(of(500, 380, r), []);
+});
+
 test('in a fast zoom the rim is there too, on a canvas whose colors have 255 steps: none of its heights shows less than one of them', () => {
   for (const [R, k] of [[205, 0.96], [360, 0.9], [360, 0.85], [360, 0.78]]) {
     const { canvas, steps } = rimOf(R, [k, 0, 0]), mean = average(R, [k, 0, 0], steps), line = [];

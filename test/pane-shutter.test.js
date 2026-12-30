@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { createPaneShutter, shutterOn, strokeBy, strokeWithChart, smearMarks, smearRings, smearBadges, inkAt } from '../src/pane-shutter.js';
 import { drawNames, hasNamesToCome, nameAhead } from '../src/copy-labels.js';
 import { strokeRim } from '../src/paint-2d.js';
+import { chartGeomAt, unproject } from '../src/chart.js';
 import { arrowHeadHalves, markBadge, markShape } from '../src/marks.js';
 import { exposureWeights } from '../src/exposure.js';
 import { partExposed } from '../src/lit-exposure.js';
@@ -218,6 +219,20 @@ test('… and in a fast zoom on a canvas that has 255 steps of a colour, as a re
   }
   if (process.env.SAY) console.log(seen.join('\n'));
   assert.deepEqual(far, [], seen.join('\n'));
+});
+test('the rim of a ball a hundred times as large as the pane asks for as few calls in a zoom as a small one\'s, and has its light', () => {
+  const page = [0.0745, 0.0745, 0.09], ink = [0.365, 0.42, 0.408], calls = [];
+  for (const R of [260, 2600, 64000, 400000]) {
+    // (through a place of the pane, aslant; the hand on another one)
+    const canvas = litCanvas(), el = { width: 2 * W, height: 2 * H }, k = 0.97, at = (s) => { const r = R * k ** -s, x = 520 - R * 0.6, y = 300 - R * 0.8; return chartGeomAt('disc', W, H, 0, 200 + (x - 200) * k ** -s, 500 + (y - 500) * k ** -s, r, 1); };
+    let G = at(-2), n = 0; canvas.ctx.canvas = el; const D = { canvas: el, shutter: 2, hypGeom: () => G, toPoint: (x, y) => unproject(G, x, y), euclidChart: 'plane', blurInfo: () => ({ blurActive: true }) }, tell = createPaneShutter(D), motion = { kind: 'H', X: null, zoomLog: -Math.log(k), open: 1 / 60, step: 1 / 60, shutter: 2 };
+    const ctx = new Proxy(canvas.ctx, { get: (o, name) => (typeof o[name] === 'function' ? (...a) => { n++; return o[name](...a); } : o[name]), set: (o, name, v) => { o[name] = v; return true; } });
+    for (const s of [-2, -1, 0]) { G = at(s); tell({ kind: 'H', print: 'pebbles', dark: true, motion }, motion); canvas.clear(); n = 0; strokeRim(ctx, G.cx, G.cy, G.Rpx, 1.2, true); }
+    let got = 0; for (let r = -40; r < 40; r += 0.1) got += 0.1 * (lin(canvas.at([520 + 0.6 * r, 300 + 0.8 * r], page)[1]) - lin(page[1]));
+    const light = got / (1.2 * (lin(ink[1]) - lin(page[1]))); calls.push(n);
+    assert.ok(light > 0.8 && light < 1.25, `a radius of ${R}: ${light.toFixed(2)} of its light`);
+  }
+  assert.ok(Math.max(...calls) < 400, `${calls} calls of the canvas`);
 });
 test('a colour as light as the ground that is told is laid for as long as it was there, for the ground may be another one', () => {
   for (const own of ['rgb(102,102,102)', 'rgb(110,96,105)', 'rgba(104,100,102,0.6)']) for (const alpha of [1, 0.5]) {
