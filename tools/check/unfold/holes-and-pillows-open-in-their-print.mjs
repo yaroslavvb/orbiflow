@@ -46,6 +46,7 @@ section('ooo and the hyperbolic pillows unfold in the print they wear, by copies
         if (j === 1) { await page.waitForTimeout(500); seen.edged = await picture(page); await page.evaluate(() => { document.getElementById('c3').style.visibility = 'hidden'; }); }
         seen[j] = await picture(page);
         if (j === 1) await page.evaluate(() => { document.getElementById('c3').style.visibility = ''; });
+        // (four frames after a leap from the end, on purpose: a press on the rail shows the copies as they are there, and nothing of the end over them. For a day, till Tue 29 Dec 2026, that took 420 ms to go: src/torus-print.js, GONE_BY)
         if (back) ok(apart(back, seen[j]) < 1, `${sig} on ${device}: on its way back the same picture stands at the same place`, String(apart(back, seen[j])));
       }
       const told = await page.evaluate(() => window.orbiflow.unfold.state().told);

@@ -26,7 +26,7 @@
 // as evenly as the slider does, and the scissors change nothing by being taken up. (Until Thu 24 Dec 2026 each step was made even anew, by so many rounds, and by more where a triangle was still turned over: at the step
 // where the first one was, a third of the picture changed at a stroke.)
 //
-//   createRelaxer({ pos, tri, sewn, mirrors, creases, still, one })  (in steps: in-steps.js)  -> { settle(places), loosen(places, part), weld(pos), drawn(), normals(), ended(i), many }
+//   createRelaxer({ pos, tri, sewn, mirrors, creases, still, one })  (in steps: in-steps.js)  -> { settle(places), settleSmall(places), loosen(places, part), weld(pos), drawn(), normals(), ended(i), many }
 //       sewn     [{ a, b, turn }]   the points a[k] and b[k] of the sheet are one point of the surface. One motion of the pattern carries every place of b
 //                                   to that of a: with the pattern's own hand (turn 1), or as a mirror image (turn −1)
 //       mirrors  [[points]]         each list lies along one mirror
@@ -34,7 +34,8 @@
 //       still    [points]           these stay
 //       one      [[i, j]]           neighbours in one place on the figure: they are one point, and have one place in the pattern
 //       settle(places)              places: Float64Array, three numbers a point (the hyperboloid). -> the same at rest (made in steps: in-steps.js)
-//       loosen(places, part)        the places that a slider has carried them to, after a few rounds more (made in steps as well)
+//       settleSmall(places)         the same for a crown or a band alone, as good as at rest (skin-mouth.js; skin-cross.js, bandMesh)
+//       loosen(places, part, rounds)  the places that a slider has carried them to, after a few rounds more (made in steps as well)
 //       weld(pos)                   the points of the sheet that are one point of the surface, put in one place on the figure to the last digit
 //       drawn()                     the sheet's triangles without those that have no size, two of their corners being one point
 //       ended(i)                    is the point i one that stays because the sheet ends there?
@@ -51,10 +52,12 @@ const PAST = 1.97, LAST = 1.3, WARM = 8, COOL = 20;
 const PART = 0.7;
 /** The rounds that a sheet settles in, and those after its creases are put on their lines. */
 const ROUNDS = 180, AGAIN = 45;
+/** The rounds for a mesh with far fewer points across than a whole sheet has, a crown or a band, and how much of its way a point goes in each: with all of it a few would go round and round there too. */
+const SMALL = 150, SMALL_PART = 0.95;
 /** Then twice as many, and twice that, up to so many times, for as long as more than this share of the print is turned over and it gets less: a millionth of the print is no larger than a dot on the screen. */
 const MORE = 3, SPECK = 1e-6;
 /** So many points go to the middle of their neighbours at once, and so many numbers of the triangles are read at once, before the page may have a picture. */
-const AT_ONCE = 1e5, READ = 12000;
+const AT_ONCE = 3e4, READ = 12000;
 /** The cosh of a step that is long: such a one goes to the middle and not past it. */
 const FAR = 1.02;
 /** The cosh of how far a point is at the most from the one that its place is told from, and of how far two points are apart that tell which way a seam goes on. */
@@ -68,7 +71,7 @@ const STRAIGHT = 1e-4, BESIDE = 2e-2;
  * but a product of two places loses as many of them as both have before the point: at the end of a long slider that is all of them. So this is told by how much farther out the one is than the other,
  * and by the angle between them, and nothing is lost.
  */
-function between(P, a, b, D) {
+export function between(P, a, b, D) {
   const x = P[a], y = P[a + 1], z = P[a + 2], p = P[b], q = P[b + 1], w = P[b + 2], r = Math.hypot(x, y), l = Math.hypot(p, q);
   const u = r > 0 ? x / r : 1, v = r > 0 ? y / r : 0, e = l > 0 ? p / l : 1, f = l > 0 ? q / l : 0, s = u * f - v * e, c = u * e + v * f, k = c > 0 ? (s * s) / (1 + c) : 1 - c;
   // (A and B: e to the way out from the middle. ch and sh: of how much farther the one is)
@@ -93,7 +96,7 @@ export function turnedOver(P, tri, ended) {
 }
 /** The frame at the point j as the one at the point i sees it, and the way from i to j there: a cosine and a sine. */
 const seen = (P, i, j) => { between(P, 3 * i, 3 * j, D); return [...D]; };
-const wayTo = (P, i, j) => { between(P, 3 * i, 3 * j, D); const l = Math.hypot(D[2], D[5]); return l > 0 ? [D[2] / l, D[5] / l] : [1, 0]; };
+export const wayTo = (P, i, j) => { between(P, 3 * i, 3 * j, D); const l = Math.hypot(D[2], D[5]); return l > 0 ? [D[2] / l, D[5] / l] : [1, 0]; };
 
 export function* createRelaxer({ pos, tri, sewn = [], mirrors = [], creases = [], still = [], one = [] }) {
   const n = pos.length / 3;
@@ -335,12 +338,13 @@ export function* createRelaxer({ pos, tri, sewn = [], mirrors = [], creases = []
    * A few rounds for places that a slider has carried here, each point going only so much of its way: `part`, from nothing to 1. At the very end of a Length and of a Twist a cut slides along itself by more than its way round
    * within a strip far narrower than that, and the sheet has not so many points there that none of it would turn over.
    */
-  function* loosen(places, part) {
+  function* loosen(places, part, rounds = AGAIN) {
     const state = yield* held(places), X = start(state);
     yield;
-    yield* go(X, state, AGAIN, part);
+    yield* go(X, state, rounds, part);
     return spread(X, state);
   }
+  const settleSmall = (places) => loosen(places, SMALL_PART, SMALL);
 
   /** The triangles to draw: one point for all that are one point of the sheet, and no triangle that has two corners there. */
   function drawn() {
@@ -368,5 +372,5 @@ export function* createRelaxer({ pos, tri, sewn = [], mirrors = [], creases = []
     }
     return norm;
   }
-  return { settle, loosen, weld, drawn, normals, ended, many };
+  return { settle, settleSmall, loosen, weld, drawn, normals, ended, many };
 }

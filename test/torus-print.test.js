@@ -390,7 +390,8 @@ function strandIn({ G, look = 'mail', ...more }) {
   const buf = () => new Float32Array(90), ctx = { gl, _frame: {}, _sceneRes: {}, _rimByF: [], _p3: [0, 0, 0], _strandCounts: {}, instVbo: {}, loInstVbo: {}, midInstVbo: {}, tinyInstVbo: {}, instBuf: buf(), loInstBuf: buf(), midInstBuf: buf(), tinyInstBuf: buf(), ensureInstCap() {}, setChartUniforms() {}, bindInstAttrib() {}, bindCommaInstAttrib() {}, ribbonP: prog, dotP: prog, commaP: prog, ribbonWmax: (q, z) => (q.wmax || 11) * z, strandWmaxPad: (q, z) => (q.wmax || 11) * z, getPolyEntry: () => entry, getFillPolyEntry: () => entry };
   renderSceneContent(ctx, { W: 900, H: 900, targetW: 900, targetH: 900, fboDpr: 1, G, ground: '#000000', edge: '#0c1211', dark: true, collar: [poly], byF: [[{ f: 0, T: [1, 0, 0, 0, 1, 0, 0, 0, 1], p: [0, 0, 1] }]], colors: ['#0072b2'], selC: new Set(), n: 1, ribbon: 0.075, drawGround: false, drawCones: false, drawLines: false, useCull: false, ...more });
   assert.ok(told.uWmax && told.uPen && told.uPass, 'a strand was drawn');
-  return (K) => told.uPass.map((_, i) => { const now = Object.fromEntries(names.map((n) => [n, told[n][i].length > 1 ? told[n][i] : told[n][i][0]])), { halfW, vis } = glsl(RIBBON_WIDTH_GLSL, { ...now, uDpr: 1, uChart: 0, uFadeZ: [0, 0] })('ribbonWidthAndVis', K, 1); return [halfW, vis]; });
+  // (what a px of the picture is, a program is told once in it and keeps: chain-gl-insts.js, bindChartProgram)
+  return (K) => told.uPass.map((_, i) => { const now = Object.fromEntries(names.map((n) => { const v = told[n][i] ?? told[n].at(-1); return [n, v.length > 1 ? v : v[0]]; })), { halfW, vis } = glsl(RIBBON_WIDTH_GLSL, { ...now, uDpr: 1, uChart: 0, uFadeZ: [0, 0] })('ribbonWidthAndVis', K, 1); return [halfW, vis]; });
 }
 
 /** What a program that draws a funnel is told of its lines' px: so much of the plane's unit, and so many px. */
