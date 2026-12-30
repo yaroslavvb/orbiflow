@@ -836,7 +836,8 @@ function afresh(geo, kit, sig, o, was) {
   const hasX = !!(st && st.X > 0);
   // (every cut of the surface, shown or hidden, is a simple class: the shortest simple class is no longer than they are)
   const upper = cutLens.length && o.simple ? Math.min(...cutLens) : Infinity, most = Math.min(o.LMAX, reach * upper * (1 + 1e-9));
-  let L = Math.min(most, L_FIRST), got, pool, passes = 0, tiles = 0, round = 0, capped = null, lmin = null, lid = Infinity, less = 0;
+  // (where a weave is in hand it says how far to look, and one search does: until then each began at L_FIRST and went on from there, two or three of them one after another in a picture that a slider moves)
+  let L = Math.min(most, Math.max(L_FIRST, o.woven && was?.lmin > 0 ? Math.min(walkedTo(o, was.lmin), reach * was.measure) : 0)), got, pool, passes = 0, tiles = 0, round = 0, capped = null, lmin = null, lid = Infinity, less = 0;
   for (;;) {
     passes++;
     got = survey(geo, kit, L, o);
