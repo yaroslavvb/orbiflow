@@ -14,7 +14,7 @@ import { inv, frameAt, apply, dist, mcross, unitLn, ORIGIN } from './hyp.js';
 import { horoStep, pointsIn } from './play-way-near.js';
 import { tiltOf, turnOf } from './play-view.js';
 import { goingSlide } from './play-state.js';
-import { kinOf, wayOfAngle } from './play-ball.js';
+import { kinOf, standNow, wayOfAngle } from './play-ball.js';
 import { bandPlayLine } from './band-line.js';
 import { rosetteLap, verticalPeriodAtOrigin } from './play-own-line.js';
 
@@ -102,7 +102,7 @@ export function createWayAngle({ deps, state, view, weaves, picks }) {
     if (view.onMap()) return { ...sheetOf(deps.getSphereChart()).lap(deg, ux, uy), pan: true };
     // (at rest, and as the ball stood when Play stopped, it is what that was on: "Every time I press play and stop, it starts scrolling in a different direction", his note of Tue 8 Dec 2026, 13:35)
     const q = goingSlide(state), was = !q && state.stoppedWay;
-    if (was && was.dir === deg && was.at === `${view.playViewKey(m)}|${view.playPoseSig(m)}`) return { ...was.line };
+    if (was && was.dir === deg && was.at === standNow(m)) return { ...was.line };
     return { axis: [-uy, ux, 0], ...wayOfAngle(m, deg, kinOf(m, q)), len: 2 * Math.PI };
   }
 

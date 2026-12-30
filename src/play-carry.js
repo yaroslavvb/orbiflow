@@ -14,6 +14,7 @@ import { stripPlayLine } from './band-line.js';
 import { apply3, transpose3 } from './gl-math.js';
 import { refoot, tooFar } from './play-keep.js';
 import { numberOf } from './play-ball.js';
+import { sheetOf } from './sphere-chart.js';
 import { rideAlong } from './play-blend.js';
 import { lapInFrame } from './play-laps.js';
 import { leadInFrame } from './play-lead.js';
@@ -157,7 +158,7 @@ export function createPlayCarry({ deps, state, view }) {
   function leaveView(q, m) {
     // (a ball that a hand has turned, or a swipe, goes another way over the screen, and the path has the angle of that: play-ball.js)
     const { path } = state;
-    if (m.kind === 'S' && !q.over && typeof path.dir === 'number' && numberOf(q, path) !== path.dir) state.path = { ...path, dir: numberOf(q, path) };
+    if (m.kind === 'S' && !q.over && typeof path.dir === 'number') { const dir = numberOf(q, path, q.pan ? sheetOf(deps.getSphereChart()) : null); if (dir !== path.dir) state.path = { ...path, dir }; }
     if (m.kind === 'E' && q.axis) {
       const rv = riemannViewOf();
       if (rv) q.riemannWas = rv.slice();

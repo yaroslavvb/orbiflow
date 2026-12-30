@@ -2,11 +2,15 @@
 //
 //   stopPlay()           the ride ends, or the wait for it. Outside a frame the repaint is left for the next one (deps.deferStop)
 //   flushPendingStop()   what a stop left is done now: before the next frame, and before anything else that Play does
+//   clearPlay()          Play is put down and nothing is told: for a move of the page, which takes it up again after that (page-places.js), or for another surface
 
 import { inv } from './hyp.js';
 import { scale3 } from './gl-math.js';
+import { encode } from './model.js';
+import { slideOf } from './play-state.js';
 import { computePlayDirDeg } from './play-meters.js';
 import { rideLine } from './play-ride.js';
+import { standNow } from './play-ball.js';
 
 export function createPlayStop({ deps, state, view, meters, syncGo }) {
   const { playViewKey, playPoseSig } = view;
@@ -47,7 +51,7 @@ export function createPlayStop({ deps, state, view, meters, syncGo }) {
   }
 
   function keepForNext(q, m) {
-    state.lastStoppedLine = state.stoppedWay = null;
+    state.lastStoppedLine = null;
     if (q.kind !== 'go' || !m) return;
     const liveDir = computePlayDirDeg(q, m.kind), viewKey = playViewKey(m);
     state.lastPlayHeading = {
@@ -56,9 +60,7 @@ export function createPlayStop({ deps, state, view, meters, syncGo }) {
       dirDeg: liveDir !== null ? liveDir : (q.dirDeg ?? null),
       hadDrag: !!q.hadDrag,
     };
-    // (where the ball is still led over another way may be nearer to the path's angle by now. One that a hand has turned aside goes by that angle from there, as in a link: play-way-angle.js)
-    const { dir, rate } = state.path;
-    if (q.kin && !q.resync && (q.over || Math.abs(q.axis[2]) < 1e-3)) state.stoppedWay = { dir, at: `${viewKey}|${playPoseSig(m)}`, line: { ...rideLine(q), axis: scale3(q.axis, Math.sign(rate)), legs: null } };
+    keepWay(q, m);
     if (m.kind !== 'H' || !q.F || q.hadDrag) return;
     // (the line is one of the screen's: it holds for as long as the picture has not moved. What says so is the
     // page's record of the picture's motion, which only a motion changes. Until Wed 9 Dec 2026 it was the
@@ -78,5 +80,22 @@ export function createPlayStop({ deps, state, view, meters, syncGo }) {
     };
   }
 
-  return { stopPlay, flushPendingStop };
+  /**
+   * On a ball the path's angle may mean another way by now than the one that it was on: while it is still led over to that, and where a way from center to center has come to lie within a degree of the point of the compass by which it went straight. One that a hand has turned aside
+   * goes by that angle from there, as in a link (play-way-angle.js). It is kept with how the ball stood in the last picture of Play: another view may have been taken before Play is put down, and Mercator's strip and Lee's triangle have the ball stand otherwise. What Play does on a map
+   * of the ball changes nothing of it: he comes back to the globe, and that goes on as it went.
+   */
+  function keepWay(q, m) {
+    if (m.kind !== 'S' || q.pan) return;
+    const { dir, rate } = state.path, isIts = typeof dir === 'number' && !q.resync && q.at === encode(m) && (q.over || Math.abs(q.axis[2]) < 1e-3);
+    state.stoppedWay = isIts ? { dir, at: standNow(m, q.viewWas), line: { ...rideLine(q), axis: scale3(q.axis, Math.sign(rate)), legs: null } } : null;
+  }
+
+  function clearPlay() {
+    const q = slideOf(state), m = deps.page.view.m;
+    if (q && m) keepWay(q, m);
+    Object.assign(state, { pendingStop: null, play: null, held: null, lastStoppedLine: null });
+  }
+
+  return { stopPlay, flushPendingStop, clearPlay };
 }

@@ -12,7 +12,7 @@ const CARDINALS = Object.freeze([[0, '→'], [90, '↑'], [180, '←'], [270, '�
  * page's own way and the one it is going now; choose(dir): the hand aims it.
  */
 export function createPathDial({ doc, dial, getPath, getTicks, getLineTicks, wayOf, ownDir, activeDir, choose }) {
-  let nodes = null, drawn = '';
+  let nodes = null, drawn = '', on = null;                                  // (on: the tick that the path is on, as it was drawn last)
   dial.setAttribute('viewBox', '-56 -56 112 112');
 
   function nodesOf() {
@@ -51,7 +51,7 @@ export function createPathDial({ doc, dial, getPath, getTicks, getLineTicks, way
     const isDeg = typeof p.dir === 'number', way = wayOf(p);
     const live = isDeg || p.dir === null ? null : dState ? dState.activeDir : activeDir();
     const own = dState ? dState.ownDir : ownDir();
-    const at = isDeg ? nearest(p.dir) : live !== null ? nearest(live) : own;
+    const at = isDeg ? dState?.lit ?? nearest(p.dir) : live !== null ? nearest(live) : own;
     const points = dState?.tickPoints || pointsOf(getTicks(), new Set(getLineTicks())), dot = points.find(({ deg }) => deg === at)?.angle ?? at;
     const shown = live !== null ? live : dot === null || dot === undefined ? null : p.rate < 0 ? (dot + 180) % 360 : dot;
     const isOrbit = p.dir !== null && way?.kind === 'orbit';
@@ -128,6 +128,7 @@ export function createPathDial({ doc, dial, getPath, getTicks, getLineTicks, way
   function draw(dState = null) {
     nodesOf();
     const now = reading(getPath(), dState), { p, at } = now, sig = signature(now);
+    on = at;
     if (sig === drawn) return;
     drawn = sig;
     drawCardinals(now);
@@ -153,7 +154,7 @@ export function createPathDial({ doc, dial, getPath, getTicks, getLineTicks, way
   dial.addEventListener('keydown', (ev) => {
     const ticks = getTicks(), d = ev.key === 'ArrowRight' || ev.key === 'ArrowUp' ? 1 : ev.key === 'ArrowLeft' || ev.key === 'ArrowDown' ? -1 : 0;
     if (!d || !ticks.length) return;
-    const p = getPath(), at = typeof p.dir === 'number' ? nearest(p.dir) : nearest(ownDir() ?? 0), i = ticks.indexOf(at);
+    const p = getPath(), at = typeof p.dir === 'number' ? on ?? nearest(p.dir) : nearest(ownDir() ?? 0), i = ticks.indexOf(at);
     choose(ticks[(i + d + ticks.length) % ticks.length]);
     ev.preventDefault(); ev.stopPropagation();
   });

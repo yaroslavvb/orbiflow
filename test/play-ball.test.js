@@ -10,8 +10,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPlayRig, pointsOf, kindsOf, bring, far } from './support/play-rig.js';
 import { precoded } from '../tools/jets-list.mjs';
-import { sphereChartsFor, sphereSubtype, isSheetChart } from '../src/sphere-chart.js';
-import { applyViewSphere, stepSphere, viewTokenSphere } from '../src/sphere.js';
+import { sphereChartGeom, sphereChartsFor, sphereSubtype, isSheetChart } from '../src/sphere-chart.js';
+import { applyViewSphere, panPeirce, standSphere, stepSphere, viewTokenSphere } from '../src/sphere.js';
 import { apply3, cross3, dot3, len3, norm3, rodrigues, scale3, transpose3, turnAngle } from '../src/gl-math.js';
 import { baseFluidDomain, tcPlaceOf, tcPlanOn, tcSigOf } from '../src/fluid-domain.js';
 import { tcGens, tcLocate, tcRows, tcTurnings } from '../src/tc-kernel.js';
@@ -292,28 +292,56 @@ test('another pace is the same way gone along faster or slower, on a ball that a
 });
 
 test('"Every time I press play and stop, it starts scrolling in a different direction" (his note of 8 Dec 2026), on a ball: stopped and set going it is on the same circle, and by the key for the other way it goes back along that; on its way, while it is still led over to it, and by a point of the compass', () => {
-  const roll = lot(17), seen = { led: 0, way: 0, straight: 0, caught: 0 };
+  const roll = lot(17), seen = { led: 0, way: 0, straight: 0, beside: 0 };
   for (const sig of ['332', '*332', '3*2', '432', '*432', '532', '*532', '223', '*225', '2*3', '22(13)', '1', '55', 'x']) for (let i = 0; i < 40; i++) {
     const rig = createPlayRig(sig), { m, ctrl } = rig, rate = i % 3 ? 1 : -1; anyhow(m, roll);
     const dots = i % 4 && larger(rig).length ? larger(rig) : dialOf(rig), { deg } = dots[Math.floor(dots.length * roll())]; ctrl.setPath({ rate, dir: null }, true); press(rig, deg); ctrl.goOn(true);
     rig.run(5 + Math.floor((i % 2 ? 60 : 500) * roll()));
     const on = () => apply3(transpose3(m.st.view), ctrl.getPlay().axis), is = (sense, what) => { const now = on(); assert.ok(len3(cross3(now, was)) < 1e-9 && sense * dot3(now, was) > 0, `${sig}, ${deg} at ${rate}, ${what}: about ${now}, and it was ${was}`); };
     const { kin, over } = ctrl.getPlay(), was = on(), { dir } = ctrl.getPath();
-    // (straight by a point of the compass it may have come to where that means a way, as in a link: one that lies within a degree and a half of it)
+    // (straight by a point of the compass it may have come to where a way lies on that very degree: its larger dot is there beside the lit one, and Play goes straight on. Until this test asked for that, 60 of 1761 such stops had it led over to the way, by up to 39 degrees)
     const again = (sense, what) => {
       const V = m.st.view.slice(), left = ctrl.getPlay().over?.by ?? 0; ctrl.stopPlay(); ctrl.setPath({ rate, dir }, true);
       const lit = dialOf(rig).filter((x) => x.deg === dir); ctrl.goOn(true); const q = ctrl.getPlay(); assert.deepEqual(m.st.view, V);
-      assert.ok(lit.length === 1 && lit[0].line === !!q.kin && (!kin || q.kin === kin), `${sig}, ${deg}, ${what}: at rest ${dir} is ${JSON.stringify(lit)}, and Play goes on a way of ${q.kin}, and was on one of ${kin}`);
-      if (!kin && q.kin) { assert.ok(apart(lit[0].angle, dir) <= 1.5, `${sig}: ${JSON.stringify(lit)}`); seen.caught++; return false; }
-      is(sense, what); assert.ok(Math.abs((q.over?.by ?? 0) - left) < 1e-9, sig); return true;
+      assert.ok(lit.some(({ line, angle }) => line === !!kin && (kin || angle === dir)) && q.kin === kin, `${sig}, ${deg}, ${what}: at rest ${dir} is ${JSON.stringify(lit)}, and Play goes on a way of ${q.kin}, and was on one of ${kin}`);
+      if (!kin && larger(rig).some(({ angle }) => apart(angle, dir) <= 1.5)) seen.beside++;
+      is(sense, what); assert.ok(Math.abs((q.over?.by ?? 0) - left) < 1e-9, sig);
     };
-    if (!again(1, 'stopped and set going')) continue;
+    again(1, 'stopped and set going');
     heldFrames(rig, i % 8 < 4 ? 20 : 200, sig); if (kin && i % 8 >= 4) { const miss = atEnd(rig); assert.ok(miss < 1e-6, `${sig}, set going again: ${miss} from the middle`); rig.run(1); }
     ctrl.setPath({ rate: -rate, dir }, true); assert.equal(ctrl.getPath().dir, dir); heldFrames(rig, 200, sig); is(-1, 'turned about');
     if (ctrl.getPlay().kin) { const miss = atEnd(rig); assert.ok(!ctrl.getPlay().over && miss < 1e-6, `${sig}: ${miss} from the middle`); }
     again(1, 'turned about at rest'); seen[over ? 'led' : kin ? 'way' : 'straight']++;
   }
-  assert.ok(seen.led > 100 && seen.way > 100 && seen.straight > 100 && seen.caught < 0.2 * seen.straight, JSON.stringify(seen));
+  assert.ok(seen.led > 100 && seen.way > 100 && seen.straight > 100 && seen.beside > 3, JSON.stringify(seen));
+});
+
+/** A rig whose view of the ball can be another while Play goes, as the page does it (page-charts.js, setChart): the ball stands for that view, and then Play is put down and taken up. */
+function lookedAt(sig) {
+  let chart = 'globe';
+  const rig = createPlayRig(sig, { deps: {
+    getSphereChart: () => chart, movePattern: ([x, y], [u, v]) => { assert.ok(isSheetChart(chart)); panPeirce(rig.m.st, u - x, v - y); },
+    getDisc: () => ({ stop() {}, hasHand: () => false, moving: () => false, swipeInfo: () => null, euclidGeom: () => null, paintView: () => ({ kind: 'S', W: 1717, H: 852, zoom: 1, originScale: 400, sphereGeom: sphereChartGeom(chart, 1717, 852, rig.m.st.peircePan, 1) }) }),
+  } });
+  return { ...rig, take(to) { const asked = rig.ctrl.asked(); chart = to; standSphere(rig.m.st, to); rig.ctrl.clearPlay(); if (asked) rig.ctrl.takeUp(asked); } };
+}
+
+test('a look at another view of the ball, or at a map of it, while Play goes: back on the globe it goes on along the very circle, by the same number; and on a map the dot that is lit is the way that the map goes', () => {
+  const roll = lot(29); let kept = 0, led = 0;
+  for (const sig of ['332', '432', '*532', '223', 'x']) for (const view of sphereChartsFor(sphereSubtype(createPlayRig(sig).m)).filter((c) => c !== 'globe')) for (let i = 0; i < 8; i++) {
+    const rig = lookedAt(sig), { m, ctrl } = rig; anyhow(m, roll);
+    const dots = i % 2 && larger(rig).length ? larger(rig) : dialOf(rig); ctrl.setPath({ rate: i % 3 ? 1 : -1, dir: null }, true); press(rig, dots[Math.floor(dots.length * roll())].deg); ctrl.goOn(true); rig.run(5 + Math.floor((i % 4 < 2 ? 40 : 500) * roll()));
+    const on = () => apply3(transpose3(m.st.view), ctrl.getPlay().axis), was = on(), { dir } = ctrl.getPath(), { kin, over } = ctrl.getPlay(), left = over?.by ?? 0, what = `${sig}, ${dir}, ${view}`;
+    rig.take(view); rig.run(40); assert.equal(ctrl.getPath().dir, dir, what);
+    if (isSheetChart(view)) {
+      const { tickPoints, lit } = ctrl.pathDial(), { t } = ctrl.getPlay(), goes = (Math.atan2(t[1], t[0]) * 180) / Math.PI + (ctrl.getPath().rate < 0 ? 180 : 0), own = tickPoints.find(({ deg }) => deg === lit);
+      assert.ok(own && apart(own.angle, goes) < 1e-6, `${what}: it goes to ${goes}, and ${JSON.stringify(own)} is lit`);
+      rig.take('globe');
+      const now = on(), q = ctrl.getPlay(); assert.ok(len3(cross3(now, was)) < 1e-9 && dot3(now, was) > 0 && q.kin === kin && Math.abs((q.over?.by ?? 0) - left) < 1e-9, `${what}, and back: about ${now}, and it was ${was}`);
+    } else { const now = on(); assert.ok(len3(cross3(now, was)) < 1e-9 && dot3(now, was) > 0 && ctrl.getPlay().kin === kin, `${what}: about ${now}, and it was ${was}`); }
+    kept++; if (left) led++;
+  }
+  assert.ok(kept > 150 && led > 30, `${kept} looks, ${led} of them while the ball was still led over`);
 });
 
 test('as Play goes straight by a point of the compass and a way from center to center comes to lie on that very degree, its larger dot is no dead press: it takes Play over', () => {
@@ -325,7 +353,14 @@ test('as Play goes straight by a point of the compass and a way from center to c
     const V = rig.m.st.view.slice(); press(rig, twin.deg); ctrl.aimAgain(); assert.deepEqual(rig.m.st.view, V, 'a press moves nothing at once'); heldFrames(rig, 200, sig);
     const q = ctrl.getPlay(), miss = atEnd(rig); assert.ok(q.kin && !q.over && miss < 1e-6, `${sig}, ${45 * i}: ${q.kin}, ${miss} from the middle`); taken++;
   }
-  assert.ok(taken > 10, `${taken} taken`);
+  // (and where Play has stopped there: set going it goes straight on, and by a press on that dot it takes the way. What the press does: page-pops.js, onAimed)
+  let stopped = 0;
+  for (let i = 0; i < 600; i++) {
+    const rig = createPlayRig(i % 2 ? '432' : '*432'), { ctrl } = rig, dir = 45 * (i % 8); bring(rig.m, kindsOf(rig.m)[i % 3].p); if (go(rig, dir).kin) continue;
+    rig.run(20 + Math.floor(700 * roll())); ctrl.stopPlay(); const at = dialOf(rig).filter(({ deg }) => deg === dir); if (at.length < 2) continue;
+    ctrl.goOn(true); assert.ok(!ctrl.getPlay().kin, `${dir}, set going`); ctrl.stopPlay(); ctrl.aimAgain(); ctrl.goOn(true); assert.ok(ctrl.getPlay().kin && ctrl.getPath().dir === dir, `${dir}, pressed: ${JSON.stringify(at)}`); stopped++;
+  }
+  assert.ok(taken > 10 && stopped > 10, `${taken} taken as it went, ${stopped} at rest`);
 });
 
 test('a swipe takes a ball off its way from center to center: the lit dot is a small one then, where the swipe has it go, and the larger ones are still those of that kind of center', () => {

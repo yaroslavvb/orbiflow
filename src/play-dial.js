@@ -17,7 +17,8 @@ const CANONICAL_4 = [0, 90, 180, 270];
 const ROOM = 9;
 
 // What the dial stops at, { lineTicks, ticks, tickPoints }, in whole degrees: `ticks`, all of them; `lineTicks`, those along
-// a closed line; `tickPoints`, { deg, angle, line }, each with the angle it means and whether a line lies there.
+// a closed line; `tickPoints`, { deg, angle, line }, each with the angle it means and whether a line lies there. On a map of a ball
+// `lit` too: which of them the path's own number means there.
 
 /** No line: the angles alone. */
 const plainStops = (ticks) => ({ lineTicks: [], ticks, tickPoints: ticks.map((deg) => ({ deg, angle: deg, line: false })) });
@@ -26,10 +27,10 @@ const plainStops = (ticks) => ({ lineTicks: [], ticks, tickPoints: ticks.map((de
 const ownStops = (degs) => ({ lineTicks: degs.slice(), ticks: degs.slice(), tickPoints: degs.map((deg) => ({ deg, angle: deg, line: true })) });
 /** A strip has its two ways. */
 const stripStops = () => ownStops([0, 180]);
-/** Of the points of a dial, each { deg, angle, line }, in the order round it. */
-function stopsOfPoints(points) {
+/** Of the points of a dial, each { deg, angle, line }, in the order round it. lit: the one that the path's number means, where that is not the nearest. */
+function stopsOfPoints(points, lit = null) {
   const tickPoints = points.map(({ deg, angle, line }) => ({ deg, angle, line })).sort((a, b) => a.deg - b.deg);
-  return { lineTicks: tickPoints.filter(({ line }) => line).map(({ deg }) => deg), ticks: tickPoints.map(({ deg }) => deg), tickPoints };
+  return { lineTicks: tickPoints.filter(({ line }) => line).map(({ deg }) => deg), ticks: tickPoints.map(({ deg }) => deg), tickPoints, lit };
 }
 
 /** The directions of closed lines ([{ t }], play-weave.js), and beside them the angles that are always there. */
@@ -61,11 +62,14 @@ export function createPlayDial({ deps, state, view, weaves, goLine, lineNow }) {
 
   /**
    * A ball's: a larger dot for each way to a next center, at its own angle (play-ball.js), the way that Play goes or would go by the path's own number, and the points of the compass where there is room beside them. On a sheet the ways are the sheet's own, along which it
-   * comes round: eight on Peirce's square, twelve on Lee's triangle, two on Mercator's strip (sphere-chart.js).
+   * comes round: eight on Peirce's square, twelve on Lee's triangle, two on Mercator's strip (sphere-chart.js), where every number means one of the two: 270 the one to the left, and that is not nearer than the other.
    */
   function ballStops(m) {
     const sheet = view.onMap() ? sheetOf(deps.getSphereChart()) : null, own = pathStop(), dot = (angle, line) => ({ deg: Math.round(angle) % 360, angle, line });
-    if (sheet) { const ways = sheet.ways.map((deg) => dot(deg, true)); return stopsOfPoints(own && ways.every(({ angle }) => apart(angle, own.angle) > 0.5) ? [...ways, own] : ways); }
+    if (sheet) {
+      const ways = sheet.ways.map((deg) => dot(deg, true)), its = own && (ways.find(({ angle }) => apart(angle, own.angle) <= 0.5) ?? own);
+      return stopsOfPoints(!its || ways.includes(its) ? ways : [...ways, its], its?.deg);
+    }
     const others = waysHere(m, kinOf(m, goingSlide(state))).filter(({ axis }) => !own || dot3(axis, own.axis) < 1 - 1e-6), all = [...others.map(({ angle }) => dot(angle, true)), ...(own ? [own] : [])];
     return stopsOfPoints([...all, ...CANONICAL_8.filter((at) => all.every(({ deg }) => apart(deg, at) > ROOM)).map((at) => dot(at, false))]);
   }
@@ -107,8 +111,8 @@ export function createPlayDial({ deps, state, view, weaves, goLine, lineNow }) {
   };
 
   function pathDial() {
-    const { ticks, lineTicks, tickPoints } = stopsNow(), active = activeDir(), q = goingSlide(state);
-    return { ticks, lineTicks, tickPoints, ownDir: ownDir(), activeDir: active, orbitDeg: q ? -(((q.orbitAng || 0) * 180) / Math.PI) : 0 };
+    const { ticks, lineTicks, tickPoints, lit } = stopsNow(), active = activeDir(), q = goingSlide(state);
+    return { ticks, lineTicks, tickPoints, lit, ownDir: ownDir(), activeDir: active, orbitDeg: q ? -(((q.orbitAng || 0) * 180) / Math.PI) : 0 };
   }
 
   return { pathLineTicks, pathTicks, ownDir, activeDir, pathDial };

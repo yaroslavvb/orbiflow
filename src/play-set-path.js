@@ -89,10 +89,11 @@ export function createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flush
 
   /**
    * The dot of the dial that Play goes by is pressed again. A ball that a hand has moved aside is led back to its way then (play-ball.js); and one that went straight by a point of the compass takes the way from center to center that lies there by now, whose larger dot was
-   * meant: they have one number. Any other picture is on its line.
+   * meant: they have one number. So it does where it had stopped. Any other picture is on its line.
    */
   function aimAgain() {
     const q = goingSlide(state), m = deps.page.view.m;
+    if (!q && !state.stoppedWay?.line.kin) state.stoppedWay = null;
     if (!q || q.resync || q.over || m?.kind !== 'S' || (q.kin && Math.abs(q.axis[2]) < 1e-3)) return;
     goAlong(q, m, false, true);
     deps.request();

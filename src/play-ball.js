@@ -11,7 +11,8 @@
 //   wayOfAngle(m, deg, kin)     the one that an angle of the path means; null: straight that way from the middle
 //   kinOf(m, q)                 the kind that the dial is about while the slide q goes
 //   headingOf(line)             where the picture goes along a line of the ball, in degrees; null: it only turns about the middle
-//   numberOf(q, path)           the angle that the path has while the slide q goes, in whole degrees
+//   numberOf(q, path, sheet)    the angle that the path has while the slide q goes, in whole degrees; on a sheet of the ball by what that sheet does with a number
+//   standNow(m, view)           which ball it is and how it is turned, whatever view shows it: a way that Play was on is known again by that (play-stop.js)
 //   apart(a, b)                 how far one angle is from another, in degrees
 //   placeOver(line)             the place of the picture that stands in the middle once the ball is led over to the line
 //   leadOver(q, ms, rate)       a frame of that: what the ball is turned about for it, and by how much
@@ -22,6 +23,7 @@
 import { approachFraction, approachTime } from './play.js';
 import { add3, apply3, combine3, cross3, dot3, len3, mod, norm3, rodrigues, scale3 } from './gl-math.js';
 import { ORIGIN } from './hyp.js';
+import { encode } from './model.js';
 import { centersSphere, sdist } from './sphere.js';
 
 /** The half of a way to a next center is shorter than this. (A quarter round: to the point at its back every way leads.) */
@@ -99,10 +101,13 @@ export const headingOf = ({ axis, over, pan, t }) => goes(pan ? [-t[1], t[0]] : 
  * What it was as long as that still means the way that Play goes, and else where Play goes now: whatever a hand has done to that, the dial and an address say it. (His word of Mon 14 Dec 2026: a ball that he turns goes on about the same axis on it. Until Tue 29 Dec the dial had the
  * dot of before lit after that, and an address its number: opened again, or stopped and set going, the ball went another way.)
  */
-export function numberOf(q, { dir, rate }) {
-  const deg = headingOf(q), now = rate < 0 ? deg + 180 : deg;
-  return deg === null || apart(now, dir) <= (q.kin ? OFF : 0.75) ? dir : Math.round(now) % 360;
+export function numberOf(q, { dir, rate }, sheet = null) {
+  // (Mercator's strip has two ways, and each number means one of them: so it keeps the number of the way that the globe had, which goes on by that when he comes back to it)
+  const deg = headingOf(q), now = rate < 0 ? deg + 180 : deg, a = (dir * Math.PI) / 180, meant = sheet ? headingOf({ ...sheet.lap(dir, Math.cos(a), Math.sin(a)), pan: true }) : dir;
+  return deg === null || apart(now, meant) <= (q.kin ? OFF : 0.75) ? dir : Math.round(now) % 360;
 }
+
+export const standNow = (m, view = m.st.view) => `${encode(m)}|${view.map((v) => Math.round(v * 1e9))}`;
 
 export const placeOver = ({ over }) => (over ? apply3(turned({ about: over.about, by: -over.by }), ORIGIN) : ORIGIN);
 
