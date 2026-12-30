@@ -1,6 +1,6 @@
 // The pairs of pants as Quotient paints them, each in a hue of its own. Flags go from the
 // middle of a sheet to its corners and to the middles of its sides.
-import { apply, compose, mul, range, transpose } from '../../math.js';
+import { apply, compose, leastBy, mul, range, transpose } from '../../math.js';
 import { column, mirrored, rays } from '../tiles.js';
 import { H, dual, inverse } from './plane.js';
 
@@ -10,7 +10,7 @@ function color(pieces) {
   for (const piece of pieces) {
     const taken = piece.ends.map((e) => e.mate?.piece.hue);
     const free = range(6).filter((h) => !taken.includes(h));
-    piece.hue = free.sort((a, b) => uses(a) - uses(b))[0];
+    piece.hue = leastBy(free, uses);
   }
 }
 

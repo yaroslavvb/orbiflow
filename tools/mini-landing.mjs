@@ -12,9 +12,9 @@ const mini = join(REPO_ROOT, 'mini');
 
 // This runs in the page.
 async function solve() {
-  const files = 'landing compute prints/jets prints/jets/film render/gpu viewer/link viewer/state'.split(' ');
+  const files = 'landing prints/jets prints/jets/time prints/jets/image render/gpu viewer/link viewer/state'.split(' ');
   const mini = Object.assign({}, ...(await Promise.all(files.map((file) => import(`/${file}.js`)))));
-  const { landing, compute, default: jets, image, periods, gpu, decode, update } = mini;
+  const { landing, default: jets, image, periods, gpu, decode, update } = mini;
   const { scene, tc, nozzle } = update({}, decode(''));
   const canvas = document.createElement('canvas');
 
@@ -28,9 +28,9 @@ async function solve() {
       if (!/pack\((flow|developed)\(p\),turn\)/.test(code)) return draw;
       return (target, values) => (shots.set(target.texture, target), draw(target, values));
     }
-    const advance = jets.create({ ...card, pass }, scene, compute(), tc);
+    const advance = jets.create({ ...card, pass }, scene, tc);
     card.build();
-    while (!flow && advance({ delta: 0, view: {}, nozzle, scale: 1 }).solved < periods.flow / periods.ink)
+    while (!flow && advance({ delta: 0, nozzle, scale: 1 }).solved < periods.flow / periods.ink)
       await new Promise(requestAnimationFrame);
     const film = [...shots.values()].map(({ buffer, width, height }) => {
       const texels = new Float32Array(4 * width * height);
@@ -42,8 +42,8 @@ async function solve() {
     return film;
   }
 
-  // Some of the shots go onto a sheet of paper, as film.js reads them. The file has to keep every gray, for
-  // thin streams get knots from the errors of a smaller one.
+  // Some of the shots go onto a sheet of paper, as image.js reads them. The large nozzles forgive the small
+  // errors of a picture that is a third as heavy. Thin streams get knots from them.
   const film = await filmOf(null);
   const [{ width, height }] = film;
   const deep = image.shots + 1;
@@ -63,7 +63,7 @@ async function solve() {
     }
   }
   context.putImageData(picture, 0, 0);
-  const blob = await paper.convertToBlob({ type: 'image/webp', quality: 1 });
+  const blob = await paper.convertToBlob({ type: 'image/webp', quality: 0.95 });
 
   const flow = Object.assign(new Image(), { src: URL.createObjectURL(blob) });
   await flow.decode();
@@ -97,7 +97,7 @@ try {
   await page.goto('http://mini/');
   const { bytes, shots, width, height, fastest, most, off } = await page.evaluate(solve);
   console.log(`${shots} shots of ${width} × ${height}, as fast as ${fastest.toFixed(3)}`);
-  if (fastest > most) throw Error(`The picture has room for ${most}, see prints/jets/film.js`);
+  if (fastest > most) throw Error(`The picture has room for ${most}, see prints/jets/image.js`);
   writeFileSync(join(mini, 'landing.webp'), Buffer.from(bytes));
   writeFileSync(join(mini, 'test/landing.txt'), fluidMark() + '\n');
   console.log(`mini/landing.webp has ${bytes.length} bytes, and its flow is ${(100 * off).toFixed(1)} % off`);

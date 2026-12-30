@@ -53,7 +53,7 @@ export function buildZoomCurlDiffGLSL(fnCallPrefix, coordVar, epsExpr, argSuffix
 // has `cell` and `back2`, and the nozzle's `inv` and `cut`; `streamVars`: what that statement keeps of the copy that
 // gives most of the level, declared; `streamMid`: where that copy stands in the flow's square, from it; `streamWide`:
 // the window's coarsest texel, in the length the radius is in (zStreamCoarse). `narrow`: where a jet's ink is no
-// stream's (on the ball), the statement that adds the i-th copy of a nozzle narrower than the page's own to wSum, and to `near`
+// stream's (on the ball), the statement that adds the i-th copy of a nozzle narrower than the full size to wSum, and to `near`
 // its level where the fluid's way comes nearest to it (zNarrowInk).
 export function buildZoomSplatPktLoopGLSL({ maxPkt, maxCopy, copies, argExpr, boostScale, boostCap, stream = null, streamVars = '', streamMid = 'vec2(0.5)', streamWide = 'cell', tint = '', narrow = '' }) {
   return `  ${stream ? 'vec2 rank = vec2(0.0);\n  ' : ''}for (int p = 0; p < ${maxPkt}; p++) {
@@ -69,7 +69,7 @@ export function buildZoomSplatPktLoopGLSL({ maxPkt, maxCopy, copies, argExpr, bo
       vec3 acc = vec3(0.0), dom = vec3(0.0);
       ${streamVars}
       float times = inkTimes(-uInkRate, ${copies}[iStart].w, radius);
-      float inv = 1.0 / r2, coarse = zStreamCoarse(radius, ${streamWide}), cut = zStreamCut(radius, back2, uInkGap, uInkLate, times);
+      float inv = 1.0 / r2, coarse = zStreamCoarse(radius, ${streamWide}, times), cut = zStreamCut(radius, back2, uInkGap, uInkLate, times);
       for (int i = iStart; i < iEnd; i++) { ${stream} }
       cur = zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, inv, cell, coarse, uInkFlow, ${streamMid}, 1.0, colH.rgb, ${STREAM_GAIN.toFixed(1)} - colH.w, times);
       continue;

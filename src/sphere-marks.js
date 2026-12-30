@@ -16,7 +16,7 @@ const BALL_ROOM = 0.33;
 const rooms = new WeakMap();
 /**
  * How large each point's mark may be on the ball for no two of them to touch, in radians, by the number of its feature: a third of the way to the nearest other marked point. The two points of order 30 of 2 2 30 have thirty lenses between them, one every six degrees,
- * and since a mark is at least 10 px they would lie on one another on a phone. `list`: the scene's points, whose answer is kept.
+ * and with marks of 7.5 px they would lie on one another on a phone. `list`: the scene's points, whose answer is kept.
  */
 export function roomOnBall(list) {
   let room = rooms.get(list);

@@ -71,6 +71,9 @@ function euclidGens(key, L, h, aSq) {
   return table[key] || [];
 }
 
+/** Motions of the plane that make a wallpaper's or a strip's group with the steps of its lattice, each the rows of a 2 x 2 matrix with its shift: [a, b, x, c, d, y]. */
+export const motionsOf = ({ key, L, v1 }) => euclidGens(key, L, AREA / L, Math.hypot(v1[0], v1[1]));
+
 /** The motion g after f, each the rows of a 2 x 2 matrix with its shift: [a, b, x, c, d, y]. */
 const compose = (g, f) => [
   g[0] * f[0] + g[1] * f[3],
@@ -114,8 +117,8 @@ const snapHalf = (v) => (Math.abs(v - Math.round(v)) < 1e-8 ? Math.round(v) : Ma
  * The symmetries of a wallpaper or a frieze up to its steps: each { M, t } in the lattice's coordinates (M its matrix, t its shift),
  * `A` its matrix in the plane and `det` whether it turns the plane over.
  */
-function generateEuclidSyms(key, m, e1, e2, invLat) {
-  const L = m.L, h = AREA / L, aSq = Math.hypot(m.v1[0], m.v1[1]), frieze = !!m.frieze;
+function generateEuclidSyms(m, e1, e2, invLat) {
+  const L = m.L, frieze = !!m.frieze;
   const wrapT = frieze
     ? (bx) => [wrap01Tol(bx / L), 0]
     : (bx, by) => [wrap01Tol(invLat[0] * bx + invLat[1] * by), wrap01Tol(invLat[2] * bx + invLat[3] * by)];
@@ -123,7 +126,7 @@ function generateEuclidSyms(key, m, e1, e2, invLat) {
     ? (t) => [t[0] * L, 0]
     : (t) => [t[0] * e1[0] + t[1] * e2[0], t[0] * e1[1] + t[1] * e2[1]];
 
-  return closeEuclidGroup(euclidGens(key, L, h, aSq), wrapT, shiftOf).map((g) => {
+  return closeEuclidGroup(motionsOf(m), wrapT, shiftOf).map((g) => {
     const A = [g[0], g[1], g[3], g[4]];
     const d = A[0] * A[3] - A[1] * A[2] < 0 ? -1 : 1;
     if (frieze) {
@@ -231,7 +234,7 @@ function wallpaperDomain(st, em, key) {
   const detB = e1[0] * e2[1] - e1[1] * e2[0];
   const invDet = 1 / detB;
   const invLat = [e2[1] * invDet, -e2[0] * invDet, -e1[1] * invDet, e1[0] * invDet];
-  const syms = generateEuclidSyms(em.key, em, e1, e2, invLat);
+  const syms = generateEuclidSyms(em, e1, e2, invLat);
   const area = frieze ? 2 * em.L * stripHalf : em.area;
   return {
     kind: 'E', key, euclidKey: em.key, frieze, stripHalf, e1, e2, inv: invLat,

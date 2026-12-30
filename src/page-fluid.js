@@ -15,8 +15,8 @@ export function createPageFluid({ page, ask: { renderChart }, parts, dom: { $, s
     listedAt = isOpen ? listedAt || performance.now() : 0;
     return isOpen && performance.now() - listedAt > 1000;
   }
-  /** Is a hand at a key of the page, at a list that is open or at the Surface's tab: is something else about to be asked of the card? */
-  const isElsewhere = () => !!parts.catalog?.famous?.isOpen() || ['prints', 'views', 'figure'].some((what) => parts.copies?.isNear(what));
+  /** Is a hand at a key of the page, at a list that is open, in the field of the symbol or at the Surface's tab: is something else about to be asked of the card? */
+  const isElsewhere = () => !!parts.catalog?.famous?.isOpen() || document.activeElement === $('custom-in') || ['prints', 'views', 'figure'].some((what) => parts.copies?.isNear(what));
   return createFluidLoop({
     asyncCompile: true,
     getTorusCell: () => parts.loop?.torusPrint?.fluidCell,

@@ -4,13 +4,13 @@
 // be caught is found by a walk ahead.
 import { clamp, mod, range } from '../../math.js';
 import { touch } from './atlas.js';
-import { reach } from './walk.js';
+import { reach } from './time.js';
 
 // The sheet of ink follows the view, with a texel to a pixel, across a page and up. It gives way to a
 // coarser one only when that is enough by a margin. Its size counts the texels along the longer side.
 // How many a sheet can have at most is up to atlas.js.
 const sizes = [640, 800, 1024, 1280, 1600, 2048, 2560, 3200, 4096, 5120];
-export function inkSize({ side, pixels, present }) {
+export function inkSize(side, pixels, present) {
   const least = side > 1 ? 1024 : 640;
   const fit = (texels) => sizes.find((size) => size >= Math.max(texels, least)) ?? sizes.at(-1);
   return clamp(present, fit(side * pixels), fit(1.25 * side * pixels));
@@ -46,14 +46,13 @@ export const inkGLSL = `
 
 // Ink that flows on. Each picture is drawn from the sheet that is kept, and one is kept in its place
 // before the walk gets too long. A sheet gets another size when it is next drawn on.
-export function flowing({ scene, run, pass, inkSheet, winds }, size) {
+export function flowing({ pass, inkSheet, winds }, size) {
   const laid = pass('finish(past[0]>0. ? laid(p,0.) : read(kept,p))');
   let [dye, kept] = range(2).map(() => inkSheet({ size, mipmaps: true }));
   let since = 0;
   function draw(now, size, show) {
     dye = inkSheet({ size, mipmaps: true }, dye);
-    const inputs = { dye, kept, show, ...winds.around(now, since) };
-    run('ink', { scene, pass, ...inputs }, ({ dye, ...inputs }) => laid(dye, inputs));
+    laid(dye, { kept, show, ...winds.around(now, since) });
     return dye;
   }
   return {
@@ -69,11 +68,12 @@ export function flowing({ scene, run, pass, inkSheet, winds }, size) {
 // Ink on film. While a view is solved every sheet that is kept goes on a reel, which holds a
 // tick of the clock in 40 million texels, or 24 on a touch screen. From then on a picture is
 // two walks, back to one of them and ahead to the one that has the ink of the mirrored moment.
-// A pause is the time from one sheet to the next, in stretches as all moments here.
-export function filmed({ film, pause, shape: [columns, rows], ...context }) {
-  const { scene, run, pass, inkSheet, winds } = context;
-  const count = Math.ceil(film.tick / pause);
-  const long = Math.max(...scene.span) / Math.min(...scene.span);
+export function filmed({ clocks, span, shape: [columns, rows], ...context }) {
+  const { pass, inkSheet, winds } = context;
+  const { tick, ahead, sum, mirror } = clocks;
+  const pause = clocks.momentOf(clocks.lasts); // from one sheet to the next
+  const count = Math.ceil(tick / pause);
+  const long = Math.max(...span) / Math.min(...span);
   const size = Math.sqrt(((touch ? 24e6 : 40e6) / count) * (columns / rows) * long);
   // Eight bits do for a look, but they would never let the last of an ink fade.
   const sheet = () => inkSheet({ size, format: 'SRGB8_ALPHA8' });
@@ -85,10 +85,10 @@ export function filmed({ film, pause, shape: [columns, rows], ...context }) {
   // The newest sheet from which a walk leads to a moment, on whatever tick: how long the way
   // is, and how far the clocks of its pages are ahead. No way is less than the least.
   function last(moment, least) {
-    const wayFrom = ({ time }) => mod(moment - time, film.tick);
+    const wayFrom = ({ time }) => mod(moment - time, tick);
     const shot = reel.findLast((shot) => wayFrom(shot) >= least && wayFrom(shot) < reach + 1e-6);
     const way = wayFrom(shot);
-    return { ...shot, way, ahead: film.ahead(Math.round((moment - way - shot.time) / film.tick)) };
+    return { ...shot, way, ahead: ahead(Math.round((moment - way - shot.time) / tick)) };
   }
   return {
     keep(now) {
@@ -100,18 +100,16 @@ export function filmed({ film, pause, shape: [columns, rows], ...context }) {
       const old = dye;
       dye = inkSheet({ size, mipmaps: true }, dye);
       // Without a least way ahead a picture would now and then be a copy of two sheets, and softer.
-      const [kept, later] = [last(now, 0), last(film.mirror - now, 1e-6)];
-      const clocks = [kept.ahead, film.sum(later.ahead)];
+      const [kept, later] = [last(now, 0), last(mirror - now, 1e-6)];
+      const clocks = [kept.ahead, sum(later.ahead)];
       // The film has the mirrored moment for good after a tick. Then its ink fades in.
-      const dawn = clamp((4 * now) / film.tick - 4, 0, 1);
+      const dawn = clamp((4 * now) / tick - 4, 0, 1);
       const walks = winds.around(now, now - kept.way, now + later.way);
-      const inputs = { dye, kept: kept.sheet, later: later.sheet, clocks, dawn, ...walks };
-      run('ink', { scene, pass, ...inputs }, ({ dye, ...inputs }) => {
-        meet(strong, { ...inputs, strong: spare, show: 0 });
-        spread(spare, { strong });
-        spread(strong, { strong: spare });
-        meet(dye, { ...inputs, strong, show: 1, weight: dye.texture === old?.texture ? weight : 1 });
-      });
+      const inputs = { kept: kept.sheet, later: later.sheet, clocks, dawn, ...walks };
+      meet(strong, { ...inputs, strong: spare, show: 0 });
+      spread(spare, { strong });
+      spread(strong, { strong: spare });
+      meet(dye, { ...inputs, strong, show: 1, weight: dye.texture === old?.texture ? weight : 1 });
       return dye;
     },
   };

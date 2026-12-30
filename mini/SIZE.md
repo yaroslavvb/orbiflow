@@ -1,21 +1,21 @@
 # The size of Orbiflow Mini
 
-The whole viewer has **9,204 lines in 97 files** on 29 December 2026, about 1,500 of them comments. Every runtime input is under this directory, and the browser loads one HTML file of about 412,000 characters, 218,000 of them the picture that the landing plays from.
+The whole viewer has **9,361 lines in 109 files** on 29 December 2026, about 1,570 of them comments. Every runtime input is under this directory, and the browser loads one HTML file of about 320,000 characters, 126,000 of them the picture that the landing plays from.
 
 | Modules, each with its folder | Files | Lines |
 | --- | ---: | ---: |
-| A symbol, its cell and its group: `surface`, `catalog` | 20 | 1,695 |
-| Geometry and names: `math`, `motions`, `fold`, `copies`, `names` | 5 | 443 |
-| Time + Color: `time-color` | 5 | 234 |
-| Camera, charts, hand, exposure and timing: `camera`, `charts`, `input`, `shutter`, `timing`, `clock` | 14 | 1,825 |
-| Prints and inks: `prints`, `palette`, `compute` | 17 | 1,543 |
-| Renderer: `render` | 7 | 634 |
-| Account of the skips, and the report: `meter` | 5 | 527 |
+| A symbol, its cell and its group: `surface`, `catalog` | 20 | 1,704 |
+| Geometry and names: `math`, `lens`, `motions`, `fold`, `copies`, `names` | 6 | 482 |
+| Time + Color: `time-color` | 5 | 237 |
+| Camera, charts, hand, Play, exposure and timing: `camera`, `charts`, `input`, `play`, `shutter`, `timing`, `clock` | 23 | 1,934 |
+| Prints and inks: `prints`, `palette` | 20 | 1,565 |
+| Renderer: `render` | 6 | 645 |
+| Account of the skips, and the report: `meter` | 5 | 479 |
 | State, links and start: `main`, `viewer`, `landing`, `page.html` | 7 | 419 |
-| Controls and styles: `ui` | 17 | 1,884 |
-| **Viewer** | **97** | **9,204** |
+| Controls and styles: `ui` | 17 | 1,896 |
+| **Viewer** | **109** | **9,361** |
 
-The build script adds 53 lines and `test/` about 6,100. Package metadata, documentation and generated output are not counted. esbuild and Prettier are development tools. No third-party code ships in the page.
+The build script adds 53 lines and `test/` about 6,200. Package metadata, documentation and generated output are not counted. esbuild and Prettier are development tools. No third-party code ships in the page.
 
 `npm run build` prints the count of today. [build.mjs](build.mjs) reads the complete files in the bundle graph before tree shaking and adds the HTML template once. This includes comments, blank lines, GLSL, CSS and the local SVG definitions. The title of the page rounds the number to the nearest thousand. The code keeps the style of Prettier at a width of 110 characters, so a line means the same in every row below.
 
@@ -74,5 +74,13 @@ The build script adds 53 lines and `test/` about 6,100. Package metadata, docume
 | 28 Dec 2026 | 8,998 | | Where time turns round the flow of the Jets has the friction of the full app, for with less of it there were too many swirls. One number |
 | 28 Dec 2026 | 9,057 | | A nozzle of 1 is the view of that morning again, on every surface. One law lays the ink of a very small nozzle, of a soft ball and of all between them. The balls of a corner blow from the places that they had, so the film of a flow can begin again for other jets |
 | 29 Dec 2026 | 9,204 | | A hand rolls the ball of Riemann's sphere, until the point where all is infinitely far is in front, and a link holds how it stands. That is one part of a pose and one word of a chart, some 30 lines. The other 115 are for that point: a picture of one repeat of the plane, from which all that is small there is read, so that every print has the mean light of its pattern around it. It stays where it is on the pattern when the view goes over a wall, and the marks go by the largest copies in sight. The two balls of a plane show as much of it as in the full app |
+| 29 Dec 2026 | 9,233 | | Play rolls Riemann's ball, as in the full app, about an axis that stays in place on it. One function has the axis and the pace, and the step of Play a branch of nine lines. An angle says where the picture goes, on every view, which took no line |
+| 29 Dec 2026 | 9,234 | | A path with a name takes the picture the way the full app does, where it had taken the view. How far a turn goes in a period is no longer measured, for its order says it |
+| 29 Dec 2026 | 9,237 | | A rim without a corner takes Play round once in a period, from its jet to the next, and not twice |
+| 29 Dec 2026 | 9,237 | | When nobody picked a way Play slides a plane along its shortest line, as in the full app. The ball over a plane had that rule, so it holds for both now, and the choice between them is gone |
+| 29 Dec 2026 | 9,232 | | The Jets open with nozzles of 0.8 and not of 0.2. That is one number, and the state takes it from the usual settings of a link where it had one of its own. The picture that the landing plays from has another flow, that of large nozzles. They forgive the small errors of a lighter picture, so it has thirty shots and not fifteen and weighs less, and the whole page is 93,000 characters lighter. The mean of four places, which made its grays smooth, is gone |
+| 29 Dec 2026 | 9,255 | | The pace of Play has its slider again, for he missed it the day after it went. One function makes the row of a slider for that and for the nozzles, and the keys for the exact paces stay under it |
+| 29 Dec 2026 | 9,350 | | A pass for whoever opens a file for the first time, at his word. Play stands beside the camera, which knows nothing of it any more, the charts stand by geometry, and the Jets are nine plain modules where one function had eleven variables. A scene, a place, a path and a beat list what they hold, and what was worked out in several places is one function. A second set of jets for small nozzles, the softer picture on a slow graphics card, a queue for refused reports and slots for other solvers went, some 150 lines. The lists and the mends of some twenty faults that the clearer code showed took more than that |
+| 29 Dec 2026 | 9,361 | | The eleven winds of the Jets are the layers of one texture, for a phone may refuse a shader that reads sixteen, and the report says when a card has refused a view |
 
 The limit is 10,000 lines since 22 December 2026, when Minimal Slow became Orbiflow Mini, a playground for simple code that takes a feature from the full Orbiflow now and then. `npm test` fails above it. The [audit and design budget](https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/minimal/SIZE.md#earlier-audit-and-design-budget) of the rewrite, which aimed at 15,000, are in the history of this file.

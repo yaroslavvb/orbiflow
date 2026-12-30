@@ -310,7 +310,8 @@ export function lookOf(hash, model, opts) {
     s: q.get('s') || '',
     tabNamed: q.has('tab'),
     tab: q.has('tab') ? (q.get('tab') === 'surface' ? 'surface' : 'pattern') : defaultTabOf(model),
-    dec: q.has('dec') ? q.get('dec') !== '0' : decByDefault(model, !!q.get('s')),
+    // (Play does not go with the scissors on. So an address that plays and says nothing of them, as Orbiflow Mini writes it, opens without them. Until Tue 29 Dec 2026 it stood still on 22×, ××, ∗2222 and whatever else opens with them on)
+    dec: q.has('dec') ? q.get('dec') !== '0' : !!q.get('s') || (q.get('play') !== '1' && decByDefault(model, false)),
     info: q.has('info') && q.get('info') !== '0' && q.get('info') !== '',
     infoAt: q.get('info') && q.get('info') !== '1' ? q.get('info') : null,
     gk: q.get('gk') === 'zip' ? 'zip' : null,

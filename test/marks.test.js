@@ -27,19 +27,20 @@ test('which orders have a mark: 2, 3, 4, ... and nothing without a finite order'
 });
 
 // (his note of Mon 28 Dec 2026, 12:18, of 222 in a window of 2560 by 1440: "the generators are nearly invisible. Generators should be more prominent, so make them, make them at least two times larger". From the first days of December
-// until then a mark was 0.08 of a unit and 5 px on every screen, in ink of half strength, by his word of Thu 3 Dec that they were too prominent, which he said of 6.5 px at full strength)
-test('a mark is 0.16 of a unit of length in radius, and never more than 10 px, or in a large picture a hundredth of its shorter side', () => {
-  assert.equal(MARK_MAX, 10);
-  assert.equal(MARK_UNIT, 0.16);
-  assert.equal(markRadius(1000), 10);
-  assert.equal(markRadius(65), 10);
-  assert.ok(Math.abs(markRadius(40) - 6.4) < 1e-12);
+// until then a mark was 0.08 of a unit and 5 px on every screen, in ink of half strength, by his word of Thu 3 Dec that they were too prominent, which he said of 6.5 px at full strength. For the day after that note it was twice that and more. His note of Tue 29 Dec 2026,
+// 11:07, on the laptop's own screen: "the double the size for generator was too much; maybe do the extra 50% rather than double")
+test('a mark is 0.12 of a unit of length in radius, and never more than 7.5 px, or in a large picture three quarters of a hundredth of its shorter side', () => {
+  assert.equal(MARK_MAX, 7.5);
+  assert.equal(MARK_UNIT, 0.12);
+  assert.equal(markRadius(1000), 7.5);
+  assert.equal(markRadius(65), 7.5);
+  assert.ok(Math.abs(markRadius(40) - 4.8) < 1e-12);
   assert.equal(markRadius(1), 0.7);
   // (a point with little room has a smaller one)
   assert.ok(Math.abs(markRadius(40, 0.05) - 2) < 1e-12);
-  // (his phone, his iPad, his laptop, the window of that note, and the picture in it)
-  assert.deepEqual([[443, 721], [1376, 894], [1705, 1082], [2560, 1440], [2020, 1387]].map(([w, h]) => markMost(w, h)), [10, 10, 10.8, 14.4, 13.9]);
-  assert.equal(markRadius(1000, MARK_UNIT, markMost(2020, 1387)), 13.9);
+  // (his phone, his iPad, his laptop full screen and as he has it, the window of the first note, and the picture in it: half as large again as they were on all but the large ones, and in those still twice)
+  assert.deepEqual([[443, 721], [1376, 894], [1705, 1082], [1717, 908], [2560, 1440], [2020, 1387]].map(([w, h]) => markMost(w, h)), [7.5, 7.5, 8.1, 7.5, 10.8, 10.4]);
+  assert.equal(markRadius(1000, MARK_UNIT, markMost(2020, 1387)), 10.4);
   assert.ok(MARK_FILL > 0.8 && MARK_FILL < 0.95);
   // (it grows with the picture's scale and never falls)
   let last = 0;
@@ -417,15 +418,15 @@ test('markLocalRadius scales proportionally with local scale k / kRef, stays cri
   assert.equal(MARK_FADE_MULTS[2], 1.0);
 
   const kRef = 180;
-  // At k == kRef, markRadius(kRef) = 10 px (MARK_MAX), so markLocalRadius returns 10 px with full alpha.
+  // At k == kRef, markRadius(kRef) = 7.5 px (MARK_MAX), so markLocalRadius returns 7.5 px with full alpha.
   const atCenter = markLocalRadius(kRef, kRef, MARK_UNIT);
   assert.equal(atCenter.r, MARK_MAX);
   assert.equal(atCenter.alpha, 1);
 
-  // At 50% local pattern scale, the mark shrinks proportionally to 50% (5 px) rather than staying pinned at 10 px.
+  // At 50% local pattern scale, the mark shrinks proportionally to 50% (3.75 px) rather than staying pinned at 7.5 px.
   const atHalf = markLocalRadius(kRef * 0.5, kRef, MARK_UNIT);
-  assert.ok(Math.abs(atHalf.rawR - 5) < 1e-9);
-  assert.ok(Math.abs(atHalf.r - 5) < 1e-9);
+  assert.ok(Math.abs(atHalf.rawR - 3.75) < 1e-9);
+  assert.ok(Math.abs(atHalf.r - 3.75) < 1e-9);
   assert.equal(atHalf.alpha, 1);
 
   // Sub-pixel zone fades smoothly across [MARK_FADE_LO, MARK_FADE_HI] and drops cleanly (alpha === 0) below MARK_FADE_LO.
@@ -438,9 +439,9 @@ test('markLocalRadius scales proportionally with local scale k / kRef, stays cri
   const subPixel = markLocalRadius(kRef * 0.03, kRef, MARK_UNIT);
   assert.equal(subPixel.alpha, 0);
 
-  // Even when zoomed way in (kRef = 900), a tile at 20% of local reference scale shrinks to ~2 px instead of freezing at MARK_MAX.
+  // Even when zoomed way in (kRef = 900), a tile at 20% of local reference scale shrinks to 1.5 px instead of freezing at MARK_MAX.
   const zoomedInHalf = markLocalRadius(180, 900, MARK_UNIT);
-  assert.ok(Math.abs(zoomedInHalf.rawR - 2.0) < 1e-9);
+  assert.ok(Math.abs(zoomedInHalf.rawR - 1.5) < 1e-9);
   assert.ok(zoomedInHalf.alpha > 0.9 && zoomedInHalf.alpha <= 1);
 
   // Time+Color copy marks (lit-copies.js, copyLook) shrink proportionally below reference tile spacing.

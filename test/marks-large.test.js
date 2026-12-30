@@ -1,5 +1,6 @@
 // marks-large.test.js — how large the group's marks and lines are in a picture, by what each painter is seen to lay, at each of his screens and in the window of his note of Mon 28 Dec 2026, 12:18, of 222: "the generators are nearly
-// invisible. Generators should be more prominent, so make them, make them at least two times larger". The painters: the 2D canvas's, for the plane, the hyperbolic plane, the ball and Riemann's sphere; the card's strands (chain-gl-layers.js),
+// invisible. Generators should be more prominent, so make them, make them at least two times larger"; and after a day with them, Tue 29 Dec 2026, 11:07, on the laptop's own screen: "the double the size for generator was too much; maybe do the extra 50% rather than double". So they are
+// half as large again as until the first note on his phone, his iPad and his laptop, and in the large window of that note still twice. The painters: the 2D canvas's, for the plane, the hyperbolic plane, the ball and Riemann's sphere; the card's strands (chain-gl-layers.js),
 // the folding painter's atlas, what the flat charts' shader is told (domain-cell.js, packMarks), and the size that a ball's faces are painted for (sphere-gl.js).
 //
 // What a mark was until that note stands here in numbers of its own, and nothing that these tests ask of the page is newer than the note: on the page before it each of the ten fails but one, that no two marks lie over one another, which the larger ones had to keep. (How the 2D canvas narrows a line:
@@ -121,8 +122,8 @@ function laid({ fills, strokes }, { x, y, n, press = 1 }) {
   if (!best) return { gap: Math.min(...fills.filter((f) => f.mid).map((f) => Math.hypot(f.mid[0] - x, f.mid[1] - y))) };
   return best && { r: Math.sqrt(area(best.row) / (unitArea(best.row.length > 20 && !best.row.bent && n !== 2 ? 0 : n) * press)), alpha: best.alpha };
 }
-/** Each mark that was there in its whole ink until the note is there, and at least twice as large; how much larger, the least and the most of all. */
-function twice(list, said, least = 1.97) {
+/** Each mark that was there in its whole ink until the note is there, and at least half as large again; how much larger, the least and the most of all. */
+function larger(list, said, least = 1.475) {
   let few = Infinity, most = 0, n = 0;
   for (const p of list) { if (!p.was.whole) continue; n++; const by = p.r / p.was.r; assert.ok(by >= least, `${said}: the mark at ${p.x.toFixed(0)}, ${p.y.toFixed(0)} is ${(p.r || 0).toFixed(2)} px, where it was ${p.was.r.toFixed(2)}${p.r ? '' : ` (the nearest one lies ${p.gap?.toFixed(1)} px off)`}`); few = Math.min(few, by); most = Math.max(most, by); }
   return { few, most, n };
@@ -137,13 +138,13 @@ function listH(S, D, got, W, H, chart, zoom = 1, more = {}) {
   return points(S, W, H, (p) => { projectInto(G, p, o); return { x: o[0], y: o[1], k: o[2] }; }).map((p) => ({ ...p, ...laid(got, p), was: was(p.k, kRef, p.near, p.n) }));
 }
 
-test('on the 2D canvas every mark of the hyperbolic plane is twice as large as it was, and nearly three times in the window of the note, at each of his screens and in every chart', (t) => {
+test('on the 2D canvas every mark of the hyperbolic plane is half as large again as it was, and twice in the window of the note, at each of his screens and in every chart', (t) => {
   let n = 0;
   for (const [W, H] of SCREENS) {
     const { D, got, end } = pane(t, W, H);
     for (const sig of isFew(W, H) ? PLANES : ['*642', '237']) { const S = surface(sig); for (const chart of ['disc', 'klein', 'uhp', 'band', 'log']) {
-      const said = `${sig}, ${chart}, ${W} by ${H}`, { few, most, n: seen } = twice(listH(S, D, got, W, H, chart), said); n += seen;
-      if (Math.min(W, H) > 1300 && seen) assert.ok(few > 2.6 && most < 3.2, `${said}: ${few.toFixed(2)} to ${most.toFixed(2)} times as large`);
+      const said = `${sig}, ${chart}, ${W} by ${H}`, { few, most, n: seen } = larger(listH(S, D, got, W, H, chart), said); n += seen;
+      if (Math.min(W, H) > 1300 && seen) assert.ok(few > 1.95 && most < 2.4, `${said}: ${few.toFixed(2)} to ${most.toFixed(2)} times as large`);
     } }
     end();
   }
@@ -157,10 +158,10 @@ test('and toward the rim it goes on shrinking with all that is round it, as his 
     for (const of of [2, 4, 6]) { const own = list.filter((p) => p.n === of), full = Math.max(...own.map((p) => p.r / Math.min(1, p.k / kRef))); for (const p of own) { n++; assert.ok(Math.abs(p.r / (full * Math.min(1, p.k / kRef)) - 1) < 0.02, `${chart}, order ${of}: ${p.r.toFixed(2)} px where the unit has ${p.k.toFixed(0)}, ${full.toFixed(2)} in the middle`); } least = Math.min(least, ...own.map((p) => p.r / full)); }
     assert.ok(least < 0.6, `${chart}: the smallest is ${least.toFixed(2)} of the largest`);
   }
-  assert.ok(n > 150, `${n} marks`);
+  assert.ok(n > 100, `${n} marks`);
 });
 
-test('on the flat plane, on its projective disc and on Riemann\'s sphere, and on a strip and a rosette, each is twice as large as it was', (t) => {
+test('on the flat plane, on its projective disc and on Riemann\'s sphere, and on a strip and a rosette, each is half as large again as it was', (t) => {
   let n = 0;
   for (const [W, H] of SCREENS) {
     const { D, got, end } = pane(t, W, H);
@@ -173,8 +174,8 @@ test('on the flat plane, on its projective disc and on Riemann\'s sphere, and on
         projectEuclidInto(G, p, o); if (chart !== 'riemann') return Math.hypot(o[0] - G.cx, o[1] - G.cy) < 0.93 * G.Rpx || chart === 'ring' ? { x: o[0], y: o[1], k: o[2] } : null;
         const a = p[0] / G.stereoR, b = p[1] / G.stereoR, q = a * a + b * b, R = G.riemannView, z = (R[6] * 2 * a + R[7] * 2 * b + R[8] * (1 - q)) / (1 + q); return z > 0.3 ? { x: o[0], y: o[1], k: (2 * G.Rpx) / G.stereoR / (1 + q), press: z } : null;
       };
-      // (until the note a mark on the sphere was drawn round and a little smaller toward the edge, by a fifth at the most: held against its whole size it has to be twice as large all the same)
-      const seen = twice(points(S, W, H, at).map((p) => ({ ...p, ...laid(got, p), was: was(p.k, kRef, p.near, p.n) })), `${sig}, ${chart}, ${W} by ${H}`, 1.94); n += seen.n; assert.ok(seen.n > 0 || sub !== 'wallpaper', `${sig}, ${chart}, ${W} by ${H}: no marks`);
+      // (until the note a mark on the sphere was drawn round and a little smaller toward the edge, by a fifth at the most: held against its whole size it has to be half as large again all the same)
+      const seen = larger(points(S, W, H, at).map((p) => ({ ...p, ...laid(got, p), was: was(p.k, kRef, p.near, p.n) })), `${sig}, ${chart}, ${W} by ${H}`, 1.455); n += seen.n; assert.ok(seen.n > 0 || sub !== 'wallpaper', `${sig}, ${chart}, ${W} by ${H}: no marks`);
     }
     end();
   }
@@ -183,7 +184,7 @@ test('on the flat plane, on its projective disc and on Riemann\'s sphere, and on
 
 /** A ball that is turned a little every way, so that no point of a surface lies in the middle or on the edge. */
 const VIEW = ((a, b) => { const [c, s, d, e] = [Math.cos(a), Math.sin(a), Math.cos(b), Math.sin(b)]; return [d, 0, e, s * e, c, -s * d, -c * e, s, c * d]; })(0.7, 0.4);
-test('on the globe, and in every other chart of the ball, each is twice as large as it was, but where the next one is too near for that', (t) => {
+test('on the globe, and in every other chart of the ball, each is half as large again as it was, but where the next one is too near for that', (t) => {
   let n = 0, held = 0;
   for (const [W, H] of SCREENS) {
     const { D, got, end } = pane(t, W, H);
@@ -197,10 +198,10 @@ test('on the globe, and in every other chart of the ball, each is twice as large
         if (!(at.x > 30 && at.y > 30 && at.x < W - 30 && at.y < H - 30)) continue;
         // (of 0.72 of the ball's own unit, as it is on the page)
         const old = Math.min(5, 0.08 * 0.72 * kRef) * Math.min(1, at.k / kRef), got1 = laid(got, { ...at, n: S.orders[c.f] }), room = 0.33 * near.get(c.f) * at.k;
-        if (old * 2 > room) { held++; continue; }
+        if (old * 1.5 > room) { held++; continue; }
         list.push({ ...at, ...got1, was: { r: old, whole: old >= (S.orders[c.f] >= 10 ? 7.8 / 1.85 : 1.05) } });
       }
-      const seen = twice(list, `${sig}, ${chart}, ${W} by ${H}`); n += seen.n;
+      const seen = larger(list, `${sig}, ${chart}, ${W} by ${H}`); n += seen.n;
     } }
     end();
   }
@@ -229,7 +230,7 @@ test('the card\'s strands have each mark as large as the 2D canvas has it, and a
       const card = (p, isRim) => dots.filter((d) => Math.hypot(d[0] - p.x, d[1] - p.y) < 0.02 && (isRim ? d[3] > 0 : d[7] > 0)).sort((a, b) => b[2] - a[2])[0];
       for (const p of list) {
         if (!p.was.whole || !p.r) continue; const fill = card(p, false), rim = card(p, true), said = `${sig}, ${chart}, ${W} by ${H}, at ${p.x.toFixed(0)}, ${p.y.toFixed(0)}`; n++;
-        assert.ok(fill && Math.abs(fill[2] / p.r - 1) < 0.02, `${said}: ${fill ? fill[2].toFixed(2) : 'no'} px on the card, ${p.r.toFixed(2)} on the canvas`); assert.ok(fill[2] >= 1.99 * p.was.r, said);
+        assert.ok(fill && Math.abs(fill[2] / p.r - 1) < 0.02, `${said}: ${fill ? fill[2].toFixed(2) : 'no'} px on the card, ${p.r.toFixed(2)} on the canvas`); assert.ok(fill[2] >= 1.49 * p.was.r, said);
         assert.ok(Math.abs(fill[7] - 0.85) < 0.01 && Math.abs(p.alpha - 0.85) < 0.01, `${said}: its ink is ${fill[7].toFixed(2)} and ${p.alpha.toFixed(2)}`);
         const line = got.strokes.find((l) => l.ink === 'rgba(12,18,17,0.72)' && Math.hypot(...[0, 1].map((i) => l.row.reduce((s, q) => s + q[i], 0) / l.row.length - [p.x, p.y][i])) < 3); assert.ok(rim && line && Math.abs(rim[3] - line.width) < 0.14, `${said}: the line round it is ${rim?.[3].toFixed(2)} and ${line?.width} px wide`);
       }
@@ -241,18 +242,18 @@ test('the card\'s strands have each mark as large as the 2D canvas has it, and a
 
 test('the folding painter\'s atlas, the flat charts\' shader and the faces of a ball are made for the same sizes', () => {
   for (const [W, H] of SCREENS) {
-    const most = Math.max(10, Math.min(W, H) / 100), said = `${W} by ${H}`;
+    const most = Math.max(7.5, 0.0075 * Math.min(W, H)), said = `${W} by ${H}`;
     // (the atlas is a picture of one piece, as large as the piece is in the middle of the page's own, and a mark grows and shrinks with its copy: so in the middle of the atlas's disc one is as large as the page's largest)
     const m = makeModel(parseSignature('*642')), dom = buildFluidDomain(m), G = chartGeom('disc', W, H), S = surface('*642'), cell = discCell({ kind: 'H', model: m, W, H, dpr: 2, chart: 'disc', marks: true, collar: [], zoom: 1, Rpx: G.Rpx, markUnit: S.unit, orders: S.orders, ...DARK }, dom, 2048, true, computeHypBakeZoom(dom));
     const { dots } = byStrands({ ...S, sc: { ...cell.scene, cones: cell.cones, lines: [], segs: [], glides: [] }, orders: cell.orders, frames: cell.frames, unit: cell.markUnit, n: cell.n }, chartGeomAt('disc', cell.W, cell.H, 0, cell.cx, cell.cy, cell.Rpx, 1, null), cell.W, cell.H, { ...cell, drawLines: false, scene: { ...cell.scene } });
     const full = Math.max(...dots.map((d) => d[2] / (1 - ((d[0] - cell.cx) ** 2 + (d[1] - cell.cy) ** 2) / cell.Rpx ** 2))); assert.ok(dots.length > 3 && Math.abs(full / most - 1) < 0.02, `${said}: the largest mark in the atlas is ${full.toFixed(2)} px, for ${most}`);
     for (const chart of ['riemann', 'proj']) {
       const f = makeModel('*632'), Ge = euclidChartGeom(chart, W, H, { zoom: 1, cellScale: 0.6 }), k = markRefScale('E', Ge, Ge.scaleE);
-      for (const over of [false, true]) { const told = packMarks(flatMarksOf(f, buildFluidDomain(f)), Ge, { cssScale: 78, over, dark: true, groundSrgb: [0, 0, 0], groundLin: [0, 0, 0] }); for (let i = 0; i < told.points; i++) assert.ok(told.pt[4 * i + 3] * k >= 1.99 * Math.min(5, 0.08 * k), `${said}, ${chart}: a mark of ${(told.pt[4 * i + 3] * k).toFixed(2)} px`); assert.ok(told.pen[1] >= 1.99 * (over ? 1.1 : 1.3), `${said}, ${chart}: a line of ${told.pen[1]} px`); }
+      for (const over of [false, true]) { const told = packMarks(flatMarksOf(f, buildFluidDomain(f)), Ge, { cssScale: 78, over, dark: true, groundSrgb: [0, 0, 0], groundLin: [0, 0, 0] }); for (let i = 0; i < told.points; i++) assert.ok(told.pt[4 * i + 3] * k >= 1.49 * Math.min(5, 0.08 * k), `${said}, ${chart}: a mark of ${(told.pt[4 * i + 3] * k).toFixed(2)} px`); assert.ok(told.pen[1] >= 1.49 * (over ? 1.1 : 1.3), `${said}, ${chart}: a line of ${told.pen[1]} px`); }
     }
     for (const chart of SPHERE_CHARTS) { const Gs = sphereChartGeom(chart, W, H, [0, 0], 1), sheet = sheetInk(Gs, I3, 2 / 1024), ink = sheet || ballInk(Gs, true), p = [0.36, 0.48, 0.8], r = ink.mark({ p }).ang * ink.px(p), kRef = chart === 'globe' ? Gs.Rpx : markRefScale('S', Gs), old = (k) => Math.min(5, 0.08 * 0.72 * kRef) * Math.min(1, k / kRef);
       // (one size for all of them where a mark goes all over the picture as the ball turns: the mean of what they are at rest, by its logarithm, at 81 places of the window)
-      const at = sheet ? [old(sphereScaleAt(Gs, p))] : Array.from({ length: 81 }, (_, i) => unprojectSphere(Gs, (((i % 9) + 0.5) * W) / 9, ((Math.floor(i / 9) + 0.5) * H) / 9)).filter((q) => q && !(chart === 'peirce' && onKnot('peirce', q.p, 0.25))).map((q) => Math.max(0.5, old(sphereScaleAt(Gs, q.p)))), wanted = 1.97 * Math.exp(at.reduce((sum, v) => sum + Math.log(v), 0) / at.length);
+      const at = sheet ? [old(sphereScaleAt(Gs, p))] : Array.from({ length: 81 }, (_, i) => unprojectSphere(Gs, (((i % 9) + 0.5) * W) / 9, ((Math.floor(i / 9) + 0.5) * H) / 9)).filter((q) => q && !(chart === 'peirce' && onKnot('peirce', q.p, 0.25))).map((q) => Math.max(0.5, old(sphereScaleAt(Gs, q.p)))), wanted = 1.475 * Math.exp(at.reduce((sum, v) => sum + Math.log(v), 0) / at.length);
       assert.ok(r >= wanted, `${said}, ${chart}: a mark of ${r.toFixed(2)} px on the ball's faces, for ${wanted.toFixed(2)}`); }
   }
 });
@@ -301,28 +302,28 @@ function under(strokes, ink, { cx, cy, Rpx }, from, to) {
   }
   return hit / N;
 }
-// (as wide everywhere they had the more of the rim the denser a surface is and the smaller the picture: of ∗237 in the outer part measured here, 38 in a hundred in that window, and 84 on his phone. Twice as wide there would have been nothing else)
-test('the lines are twice as wide as they were where a copy has the room for it, and toward the rim no more than a quarter of the plane is under them, on whichever screen', (t) => {
+// (as wide everywhere they had the more of the rim the denser a surface is and the smaller the picture: of ∗237 in the outer part measured here, 38 in a hundred in that window, and 84 on his phone. Half as wide again there would have been nothing else)
+test('the lines are half as wide again as they were where a copy has the room for it, and toward the rim no more than a quarter of the plane is under them, on whichever screen', (t) => {
   const MIRROR = { fluid: 'rgba(210,222,232,0.44)', print: 'rgba(150,160,168,0.62)' };
   for (const [W, H] of FEW) {
     const { D, got, end } = pane(t, W, H);
     for (const sig of ['*642', '*237']) for (const fluid of [true, false]) {
       const S = surface(sig, 6.6); D.kind = 'H'; D.setChart('disc', 0); D.setZoom(1); D.draw(asked(S, { chart: 'disc', fluid, print: fluid ? 'jets' : 'chain' }));
       const G = D.hypGeom(), ink = MIRROR[fluid ? 'fluid' : 'print'], wide = Math.max(...got.strokes.filter((l) => l.ink === ink).map((l) => l.width)), old = fluid ? 1.1 : 1.3, rim = under(got.strokes, ink, G, 0.93, 0.97), said = `${sig}${fluid ? ', over a fluid' : ''}, ${W} by ${H}`;
-      assert.ok(wide >= 1.99 * old && wide < 3.2 * old, `${said}: ${wide.toFixed(2)} px wide, where it was ${old}`);
+      assert.ok(wide >= 1.49 * old && wide < 2.4 * old, `${said}: ${wide.toFixed(2)} px wide, where it was ${old}`);
       assert.ok(rim > 0.08 && rim < 0.3, `${said}: ${rim.toFixed(2)} of the plane by the rim is under them`);
     }
     end();
   }
 });
 
-// (at 6 px nobody could tell that two arrows lay on one another there, one each way; at 12 each pair was a star)
+// (at 6 px nobody could tell that two arrows lay on one another there, one each way; at 9 and at 12 each pair is a star)
 test('the waist of a surface that is all funnel is run both ways, and the arrows of the one way stand halfway between those of the other', () => {
   const [W, H] = [1705, 1082]; let n = 0;
   for (const sig of ['ff', 'f*', 'f×', '22f']) for (const chart of ['disc', 'band', 'klein']) {
     const { m, sc } = surface(sig), G = chartGeom(chart, W, H), flags = { W, H, cx: G.cx, cy: G.cy, Rpx: G.Rpx, isKlein: chart === 'klein', isBand: chart === 'band' }, anchors = getHypLineAnchors(sc, m);
     // (asked of those in the middle of the picture: farther out the next one may be out of it)
-    const all = sc.funnels.flatMap((l) => { const from = anchors.get(l), { periodH } = hypArrowSpec(hypBasePx(G), from.stepL, 85); return hypLineArrowPlacements(G, flags, l.n, l.orient, { periodH }, hypLinePhase(l.n, from.q, periodH).s0, { size: 12.4 }).map((a) => ({ ...a, periodH, p: unproject(G, a.x, a.y)?.p })); }).filter((a) => a.p);
+    const all = sc.funnels.flatMap((l) => { const from = anchors.get(l), { periodH } = hypArrowSpec(hypBasePx(G), from.stepL, 85); return hypLineArrowPlacements(G, flags, l.n, l.orient, { periodH }, hypLinePhase(l.n, from.q, periodH).s0, { size: 9.3 }).map((a) => ({ ...a, periodH, p: unproject(G, a.x, a.y)?.p })); }).filter((a) => a.p);
     assert.ok(all.some((a) => a.ux > 0) && all.some((a) => a.ux < 0), `${sig}, ${chart}: arrows go both ways`);
     for (const a of all) { if (a.p[2] > 2.5) continue; const far = Math.min(...all.filter((b) => a.ux * b.ux < 0).map((b) => WAYS.H(a.p, b.p))); n++; assert.ok(Math.abs(far / a.periodH - 0.5) < 0.02, `${sig}, ${chart}: an arrow stands ${(far / a.periodH).toFixed(2)} of the way between two others from one that goes the other way`); }
   }

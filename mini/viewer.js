@@ -3,7 +3,8 @@
 import { camera } from './camera.js';
 import { PERIOD } from './clock.js';
 import { input } from './input.js';
-import { degrees, shortest } from './math.js';
+import { angleBetween, degrees } from './math.js';
+import { player } from './play.js';
 import { decode, encode, fullApp, fullLink } from './viewer/link.js';
 import { pictureOf } from './viewer/picture.js';
 import { update } from './viewer/state.js';
@@ -11,13 +12,20 @@ import { update } from './viewer/state.js';
 // The display gets every new state and every picture. Call changed when the controls have to catch up.
 export function viewer(canvas, display, changed) {
   const state = {};
-  let action = 'ambient'; // the last thing that happened, for the next picture to tell
-  const eye = camera(canvas, state, (what) => (action = what));
+  // The last thing that happened, for the next picture to tell. Play goes on in every picture, so it does not take
+  // the word from a choice.
+  let action = 'ambient';
+  function tell(what) {
+    if (what !== 'play' || action === 'ambient') action = what;
+  }
+  const eye = camera(canvas, state, tell);
+  const play = player(state, eye);
   const hand = input(canvas, state, eye, { reset, aim });
-  const link = () => encode(state, eye.pose());
+  const said = () => ({ ...state, dir: play.dirNow() });
+  const link = () => encode(said(), eye.pose());
   // The full app may have what is missing here, so it gets a link that was refused as it is.
   const fullAddress = () =>
-    complaint ? fullApp(location) + location.hash : fullLink(state, eye.pose(), location);
+    complaint ? fullApp(location) + location.hash : fullLink(said(), eye.pose(), location);
 
   // The address follows once the view has come to rest, after a hand as after a choice. The
   // browser redraws its own bar for each new address, which would show in a moving picture. An
@@ -34,21 +42,31 @@ export function viewer(canvas, display, changed) {
     }
   }
 
+  // Put the view down somewhere. Play begins anew from there.
+  function stand(where) {
+    eye.reset(where);
+    play.begin();
+  }
+
   // Replace the view only when its surface, constraints and shader all work.
   function adopt(patch) {
     const next = update(state, patch);
     display.configure(next);
-    const { scene, chart, tc } = state;
+    const { scene, chart, tc, path } = state;
     Object.assign(state, next);
     const assigned = tc !== next.tc;
     const refit = chart?.id !== next.chart.id;
     if (assigned || refit || patch.playing) hand.stop();
-    if (scene !== next.scene) eye.reset(patch);
-    else if (assigned) {
-      // The camera stays where it is, now in the copy that has no shift and no delay.
-      const { matrix, ball, zoom, pan, course } = eye.pose();
-      eye.reset({ pose: { matrix, ball, zoom, pan, course } });
-    } else if (refit) eye.refit(chart);
+    if (scene !== next.scene || patch.camera) stand(patch.camera);
+    else {
+      if (refit) eye.refit(chart);
+      // The camera stays where it is, now in the copy that has no shift and no delay, and Play goes on.
+      const { copy, ...rest } = eye.pose();
+      if (assigned) eye.reset({ pose: rest });
+    }
+    if (path !== next.path) play.take();
+    // The line that nobody chose takes the picture to the left whenever Play starts, however a hand has turned it.
+    else if (patch.playing && next.path.toLeft) play.setOut();
     // The telemetry calls the action by the first key of the patch.
     action = Object.keys(patch)[0];
   }
@@ -59,10 +77,11 @@ export function viewer(canvas, display, changed) {
     complaint = '';
     try {
       adopt(requested);
-      eye.resume();
+      state.path = play.wayHere() ?? state.path;
+      play.take();
     } catch ({ message }) {
       try {
-        adopt({ ...requested, tc: '', dir: null });
+        adopt({ ...requested, tc: '' });
       } catch {
         if (!state.scene) adopt(decode(''));
       }
@@ -79,20 +98,19 @@ export function viewer(canvas, display, changed) {
   }
   function reset(zoom) {
     hand.stop();
-    eye.reset({ zoom });
+    stand({ zoom });
   }
   // An angle can be that of a way from a center to the next one of its kind. Play brings the view onto that. To a
   // motion with a name it goes at once.
   function follow(dir) {
-    const way = eye.ways().find(({ angle }) => String(angle) === dir);
-    if (way) eye.join(way);
+    const way = play.ways().find(({ angle }) => String(angle) === dir);
+    if (way) play.join(way); // while the state has the old path, for the view may stand on that
     change({ dir, placeId: null, path: way });
     if (!way && state.path.frame && !state.scene.figure) reset(dir && eye.pose().zoom);
   }
-  // A flick aims Play, unless that only turns the picture. A strip or a rosette has two ways.
+  // A flick aims Play, unless that only turns the picture. What goes only two ways takes the nearer one.
   function aim(angle) {
-    if (state.chart.along) follow(Math.abs(angle) > 90 ? 'cw' : 'ccw');
-    else if (Math.abs(shortest(angle - (eye.bearing() ?? angle))) > 6)
+    if (state.scene.figure || angleBetween(angle, play.bearing() ?? angle) > 6)
       change({ dir: String(degrees(angle)), placeId: null });
   }
   function preview(generator) {
@@ -108,7 +126,8 @@ export function viewer(canvas, display, changed) {
     time = (time + delta) % PERIOD; // every copy has come round by then
     const chosen = action !== 'ambient'; // since the last picture, and not by Play
     const navigating = hand.step(beat.at, beat.dt);
-    const shot = eye.expose(beat.dt, navigating);
+    play.step(beat.dt, navigating);
+    const shot = eye.expose();
     if (chosen || navigating) moved = now;
     else if (now - moved > 220) {
       moved = Infinity;
@@ -122,5 +141,5 @@ export function viewer(canvas, display, changed) {
     return picture;
   }
 
-  return { state, eye, hand, link, fullAddress, save, open, change, reset, follow, preview, step };
+  return { state, eye, play, hand, link, fullAddress, save, open, change, reset, follow, preview, step };
 }

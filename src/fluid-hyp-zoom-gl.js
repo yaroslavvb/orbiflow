@@ -50,7 +50,8 @@ function createSplatPack() {
       const o4 = slot * 4;
       q[o3] = cp.q[0]; q[o3 + 1] = cp.q[1]; q[o3 + 2] = cp.q[2];
       vr[o3] = push ? cp.v[0] : 0; vr[o3 + 1] = push ? cp.v[1] : 0; vr[o3 + 2] = r;
-      qr[o4] = cp.q[0]; qr[o4 + 1] = cp.q[1]; qr[o4 + 2] = cp.q[2]; qr[o4 + 3] = dr;
+      const at = cp.ink || cp.q;
+      qr[o4] = at[0]; qr[o4 + 1] = at[1]; qr[o4 + 2] = at[2]; qr[o4 + 3] = dr;
     },
   };
 }

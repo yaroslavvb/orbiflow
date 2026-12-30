@@ -1,15 +1,14 @@
 // The ink of a jet. It comes from a round nozzle. That of a very small one runs off in a thin stream with
 // a clean side, which gets wider by itself where the fluid slows down. A large one is a soft ball of ink.
 export const streamGLSL = `
-  // The ink that a jet gives at a time, in bands of its two tones. A round starts with a flash of white.
+  // The ink that a jet gives at a time, as the page of p shows it, in bands of its two tones. A round starts
+  // with a flash of white.
   vec3 inkOf(vec2 p, int i, float time) {
     int id = owners[i];
     float light = flash(progress(id,time));
     float tone = 1.-smoothstep(.3,.7,abs(mod(2.*rounds(time,1.1)+.37*float(rhythms[id]),2.)-1.));
-    vec3 color = mix(vec3(1.-tone,tone,0.),vec3(0.,0.,1.),.6*light*light);
-    // On the pages of the other inks it lays black, to cover them too.
-    if (planes == 1) return tonesOf(slots[id])*color;
-    return shifted(slots[id],copies[i].x) == inkAt(p) ? color : vec3(0.);
+    int ink = shifted(slots[id]+shiftAt(p),copies[i].x);
+    return mix(mix(tones[2*ink],tones[2*ink+1],tone),vec3(1.),.6*light*light);
   }
 
   // How far a nozzle is from a very small one to a ball.

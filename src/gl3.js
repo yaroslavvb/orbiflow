@@ -22,6 +22,7 @@
 //   S.setSkin(rule, world)    the print as a rule (skin-print.js) in the tile's place (null: none); world: from the torus's own
 //                             two coordinates to the model's home frame (a printed shape brings its own, shape.home)
 //   S.keepLast(moving, goes, under)  what stands there is to give way to other pictures of the figure, and (moving) to another pane: not at a stroke. under: with what is seen under the stage;  S.dropLast()  it is, after all
+//   S.recolour(ms)            the next picture of the tile is the same print in other colours, and comes out of the one of now on the sheet itself, which goes on as it goes
 //   S.card()                  the class of the graphics card (device-profile.js)
 //   S.blurInfo()              what the shutter did at the last frame (blur3.js);  S.setMotion({ rate, shutter })
 //   S.aside()                 where a hand has put the figure in its pane: { at: how far from its usual place, middle: that place, r: its radius, size: the pane's }, CSS px; null: nowhere else
@@ -84,7 +85,7 @@ import { boxOnItsWay, heldPlace, onItsWay } from './picture-place.js';
 import { createLastPicture, LAST_FRAGMENT, LAST_VERTEX } from './last-picture.js';
 import { createGlobeShutter, FAR, GLOBE_GATHER } from './globe-shutter.js';
 import { createUprightPass, layOn, seenIn, UPRIGHT_FRAGMENT, UPRIGHT_VERTEX } from './open-upright.js';
-import { TORUS_UNIT, fluidTile, createFineTiles, createFinerTiles, createTorusTile } from './gl3-torus-tile.js';
+import { BEFORE_UNIT, TORUS_UNIT, fluidTile, createFineTiles, createFinerTiles, createTorusTile } from './gl3-torus-tile.js';
 import { VS_BALL, FS_BALL, VS_PATCH, patchFragment, VS_BEAD, FS_BEAD } from './gl3-shaders.js';
 import { createSkinWear } from './skin-shaders.js';
 import { skinStart } from './skin-print.js';
@@ -271,7 +272,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.getGpuMetrics = () => null;
   S.resetGpuMonitor = () => {};
   S.setTheme = (t) => { Object.assign(S.theme, t); };
-  S.setTorusTile = S.setSkin = S.setFine = S.setPart = S.wearParts = S.keepLast = S.dropLast = S.setUpright = () => {};
+  S.setTorusTile = S.setSkin = S.setFine = S.setPart = S.wearParts = S.recolour = S.keepLast = S.dropLast = S.setUpright = () => {};
   S.figurePx = S.side = () => 0; S.whenLarger = S.whenAnew = () => {};
   S.card = () => '';
   // (nor had it cuffs to set: there a press of the scissors threw, before the pattern was drawn anew and the address
@@ -588,6 +589,25 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     request();
   };
   S.dropLast = () => { letGo(); moves = null; request(); };
+  /**
+   * The next picture of the tile (setTorusTile) is the same print in other colours: it comes out of the one of now in so many ms, on the sheet itself, which goes on as it goes. Asked again half way it turns back from there. It goes by the
+   * way as well, and is over when the tile lies flat, however quick the thumb: the copies come then, in a picture of their own. 0: that has come, or another print, and none comes out of this one. (Not the stage's last picture over the next ones, as keepLast has it: under a thumb the sheet was seen twice, 30 to 90 px apart, and under a hand that turned it all colours changed at a stroke)
+   */
+  let recolours = null;
+  S.recolour = (ms) => {
+    const sheet = cam && S.pose && !unseen && !veiled && !awaited && !glFailed && uploadTorus, left = recolours?.much ?? 0;
+    if (!ms || !sheet || !uploadTorus.keep()) { uploadTorus?.drop(); recolours = null; return; }
+    recolours = { since: -1, ms, from: 1 - left, at: torusUnfold?.t || 1, much: 1 - left };
+    request();
+  };
+  function stepRecolour(at) {
+    if (!recolours) return;
+    if (recolours.since < 0) recolours.since = at;
+    const x = Math.min(1, Math.max(0, (at - recolours.since) / recolours.ms));
+    recolours.much = recolours.from * (1 - x * x * (3 - 2 * x)) * Math.min(1, (torusUnfold?.t ?? 1) / recolours.at);
+    // (nor is there any of it on a card that has lost what it had, or where the print has been taken off meanwhile)
+    if (x >= 1 || !uploadTorus.keeps) { uploadTorus.drop(); recolours = null; }
+  }
   let sharp = null;
   S.setFine = (k, picture) => { if (picture) { if (ensureGl()) (sharp ??= createFineTiles(gl)).put(k, picture); } else sharp?.drop(k); };
   let finer = null;
@@ -615,7 +635,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     request();
   };
   /** What the program that wears the print is told of it: the pixels of the picture being drawn to a CSS pixel, and the most that a line may be wide, which grows as the figure is brought near and does not shrink with it, as in the Pattern. */
-  const wearing = (small) => ({ wear: wear ??= createSkinWear(gl), px: (small ? blur.mw : canvas.width) / Math.max(1, rectW), near: Math.max(1, zoom), theme: S.theme, chosen: (key) => chosen(S.deco || {}, key), sharp, scrolls: scrolls ??= createScrollWear(gl), finer, runs: fluidInk });
+  const wearing = (small) => ({ wear: wear ??= createSkinWear(gl), px: (small ? blur.mw : canvas.width) / Math.max(1, rectW), near: Math.max(1, zoom), theme: S.theme, chosen: (key) => chosen(S.deco || {}, key), sharp, scrolls: scrolls ??= createScrollWear(gl), finer, runs: fluidInk, old: recolours && { unit: BEFORE_UNIT, much: recolours.much } });
   // The figure's sheets that are no balls, coarse (gl3-mesh.js, shadeOf). One hides a point when it is nearer to the eye by
   // more than a corner's bead stands out of its own sheet.
   let shade = null;
@@ -1726,8 +1746,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const wasMoving = isAnim();
     stepRun(now, dtOverrideMs); madeX = madeY = 0;
     const stillWheeling = stepWheel(now, dtOverrideMs), stillPlacing = stepPlace(now, dtOverrideMs);
-    standAt(at);
-    const moving = easeFrame() || stillWheeling || stillPlacing || !!run || !!kept || moves?.since >= 0;
+    standAt(at); stepRecolour(at);
+    const moving = easeFrame() || stillWheeling || stillPlacing || !!run || !!kept || !!recolours || moves?.since >= 0;
     cam = matrices();
     if (torusUnfold) torusUnfold.eye = cam.q;                              // (all of an exposure is of the side that this picture is on: gl3-printed.js, printAxes)
     if (veiled) {

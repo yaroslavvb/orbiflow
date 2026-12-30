@@ -1,22 +1,16 @@
 // What the tests share. A view comes from a link, as on the page. Under it stand a
 // canvas and a hand, or a graphics card that only notes what it is asked to do.
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
-import { camera } from '../camera.js';
 import { charts } from '../charts.js';
-import { compute } from '../compute.js';
 import { homeOf } from '../fold.js';
-import { input } from '../input.js';
 import { TAU, apply, compose, dot, inv, mul, placeOf, range } from '../math.js';
-import { account } from '../meter/skips.js';
-import { telemetry } from '../meter/telemetry.js';
+import { meter } from '../meter.js';
 import { COLORS } from '../palette.js';
-import { inkGLSL } from '../prints/jets/ink.js';
-import { streamGLSL } from '../prints/jets/stream.js';
-import { walkGLSL } from '../prints/jets/walk.js';
-import { tolerance } from '../timing.js';
+import { withPage } from '../prints/jets/page.js';
+import { viewer } from '../viewer.js';
 import { decode } from '../viewer/link.js';
 import { update } from '../viewer/state.js';
+import { functionsOf } from './glsl.js';
 
 // In CSS pixels, the laptop first. They are those of tools/lib/devices.mjs.
 export const screens = [
@@ -117,33 +111,36 @@ export function dice(seed) {
   return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 }
 
-// The camera and the hand on a canvas. Time goes on by whole pictures, 60 a second or as
-// many as asked for.
-export function stand(state, { width, height } = screens[0], { hz = 60, aim = () => {} } = {}) {
+// The page without its screen and its controls: the viewer, opened at a link, over a canvas that hears what
+// a hand does. Time goes on by whole pictures, 60 a second or as many as asked for.
+export function stand(
+  hash,
+  { width, height } = screens[0],
+  { hz = 60, configure = () => {}, draw = () => {} } = {},
+) {
+  globalThis.location = new URL(hash, github);
+  globalThis.history = { replaceState: (_, title, link) => (location.hash = link) };
   const canvas = Object.assign(new EventTarget(), {
     clientWidth: width,
     clientHeight: height,
     getBoundingClientRect: () => ({ left: 10, top: 20 }),
   });
-  const eye = camera(canvas, state, () => {});
+  let synced = 0; // how often the controls had to catch up
+  const app = viewer(canvas, { configure, draw }, () => synced++);
   // Count how many radians counterclockwise the hand turns the view.
-  const { turn } = eye;
+  const { turn } = app.eye;
   let turned = 0;
-  eye.turn = (point, angle) => {
+  app.eye.turn = (point, angle) => {
     turned -= angle;
     turn(point, angle);
   };
-  const hand = input(canvas, state, eye, { reset() {}, aim });
-  eye.reset();
+  const complaint = app.open();
   let now = 100;
-  // Take so many pictures, and give what the camera says of the last one.
+  // Take so many pictures, and give the record of the last one.
   function step(n = 1) {
-    let shot;
-    while (n--) {
-      now += 1000 / hz;
-      shot = eye.expose(1 / hz, hand.step(now, 1 / hz));
-    }
-    return shot;
+    let picture;
+    while (n--) picture = app.step((now += 1000 / hz), { at: now, dt: 1 / hz, drawHz: hz });
+    return picture;
   }
   // An event at the middle of the canvas, or at so many pixels from it.
   function send(type, { at: [x, y] = [0, 0], time = now, ...details } = {}) {
@@ -153,9 +150,9 @@ export function stand(state, { width, height } = screens[0], { hz = 60, aim = ()
     canvas.dispatchEvent(event);
   }
   // What fingers do from now on, as [ms, type, id, x, y], and then so many ms more. An event
-  // is 8 ms old before the page hears of it, as on an iPad. It gives what the camera says of
-  // every picture, and when that was.
-  function play(events, more = 0, pointerType = 'touch') {
+  // is 8 ms old before the page hears of it, as on an iPad. It gives the record of every picture,
+  // and when that was.
+  function touch(events, more = 0, pointerType = 'touch') {
     const shots = [];
     const start = now;
     const list = [...events];
@@ -169,9 +166,9 @@ export function stand(state, { width, height } = screens[0], { hz = 60, aim = ()
     }
     return shots;
   }
-  return { eye, hand, step, send, play, turned: () => turned };
+  return { ...app, complaint, step, send, touch, turned: () => turned, synced: () => synced };
 }
-// Fingers as `play` takes them. Each is a function from ms to a place, [x, y] from the middle
+// Fingers as `touch` takes them. Each is a function from ms to a place, [x, y] from the middle
 // of the canvas, and lifts after so many ms. An iPad tells 120 places a second, on half pixels
 // and at whole ms.
 export function fingers(ways, lifts, rate = 120) {
@@ -187,10 +184,11 @@ export function fingers(ways, lifts, rate = 120) {
 }
 
 // The Jets of a link on a card that draws nothing. It tells of every pass by its
-// target and its inputs, and knows the constants of all and how many fields are in use.
+// target and its inputs, and knows what was given to all and how many fields are in use.
 // Nothing may use a field that was given back.
-export function jets(hash, { seen = () => {}, made = () => {}, run = compute() } = {}) {
+export function jets(hash, { seen = () => {}, made = () => {} } = {}) {
   const { scene, print, tc } = load(hash);
+  const { span } = withPage(scene);
   let live = 0;
   const uniforms = {};
   const gpu = {
@@ -198,13 +196,14 @@ export function jets(hash, { seen = () => {}, made = () => {}, run = compute() }
       if (old?.width === width && old.height === height) return old;
       old?.release();
       const texture = { live: true }; // a copy of the field shares it
+      const buffers = range(options?.layers ?? 1).map(() => ({}));
       const release = () => (live--, (texture.live = false));
-      return (live++, { width, height, ...options, texture, release });
+      return (live++, { width, height, ...options, texture, buffers, buffer: buffers[0], release });
     },
     load: ({ width, height }) => gpu.field(width, height),
     mipmap: ({ mipmaps }) => assert.ok(mipmaps, 'only a field with mip levels can be shown'),
-    pass(code, constants) {
-      Object.assign(uniforms, constants);
+    pass(code, given) {
+      Object.assign(uniforms, given);
       const [, name = ''] = code.match(/pack\((.*),turn\)/) ?? [];
       made(name, code);
       return (target, inputs) => {
@@ -214,27 +213,51 @@ export function jets(hash, { seen = () => {}, made = () => {}, run = compute() }
       };
     },
   };
-  const advance = print.create(gpu, scene, run, tc);
+  const advance = print.create(gpu, scene, tc);
   // One picture, with the cell so many pixels long.
-  const draw = ({ delta = 1 / 60, paused = false, nozzle = 0.2, pixels = 300, step } = {}) => {
-    const scale = pixels / Math.max(...scene.span);
-    const shot = advance({ delta, step, view: { paused }, nozzle, scale });
-    assert.ok(shot.dye.texture.live, 'the picture is gone');
-    return shot;
+  const draw = ({ delta = 1 / 60, paused = false, nozzle = 0.8, pixels = 300, step } = {}) => {
+    const scale = pixels / Math.max(...span);
+    const shot = advance({ delta, step, paused, nozzle, scale });
+    const { dye } = shot.uniforms;
+    assert.ok(dye.texture.live, 'the picture is gone');
+    return { ...shot, dye };
   };
   return { draw, scene, tc, uniforms, live: () => live };
 }
 
-// A mark of the fluid of the landing. It changes with the shaders of its flow, but for their
-// comments, and with the numbers that they read.
+// What the picture of the landing's flow depends on, a line of numbers each: the jets, and what the functions of
+// the shaders that move the flow make of smooth sheets beside a dozen of them. No wording counts.
 export function fluidMark() {
-  let code;
-  const { uniforms } = jets('', { made: (name, text) => name.startsWith('vec3(push') && (code = text) });
-  const { tones, lists, usual, ...numbers } = uniforms;
-  const shaders = [streamGLSL, walkGLSL, inkGLSL].reduce((text, ink) => text.replace(ink, ''), code);
-  const round = (_, v) => (typeof v === 'number' ? +v.toFixed(5) : v);
-  const text = shaders.replace(/\/\/.*|\s/g, '') + JSON.stringify(numbers, round);
-  return createHash('sha256').update(text).digest('hex').slice(0, 12);
+  let code, layout;
+  const { uniforms } = jets('', {
+    made: (name, text) => name.startsWith('vec3(push') && (code = text),
+    seen: (target) => (layout = target.layout),
+  });
+  // A sheet is a number here, and what a look at it gives are waves. A step is a second long, or a change of
+  // the drag would hardly show.
+  const sheets = { velocity: 1, shot: 2, mirrored: 3, far: 4, surplus: 5 };
+  const read = (sheet, [x, y]) => range(4).map((k) => Math.sin(sheet + k + 9 * x - 7 * y));
+  const moment = { dt: 1, seconds: 4, ahead: 0, sum: 0.5, pull: 0.5 };
+  const given = { ...uniforms, ...layout, ...sheets, ...moment, read, listAt: (p) => flow.nearby(p) };
+  const flow = functionsOf(code, given);
+  const { low, span, side } = layout;
+  const spots = range(12).map((i) => {
+    const at = uniforms.places.slice(4 * i, 4 * i + 2);
+    const [u, v] = at.map((x, k) => (x + 0.02 - low[k]) / span[k]);
+    return [(u + (i % side[0])) / side[0], v / side[1]]; // on the pages in turn
+  });
+  const names = ['nearby', 'moved', 'early', 'late', 'fall', 'surplusOf', 'farOf', 'hold'];
+  const lines = {
+    ...Object.fromEntries(
+      ['jets', 'rhythms', 'slots', 'owners', 'places', 'copies'].map((n) => [n, uniforms[n]]),
+    ),
+    push: spots.map((p) => flow.push(p, [0, 0])),
+    ...Object.fromEntries(names.map((name) => [name, spots.map((p) => flow[name](p))])),
+  };
+  const short = (x) => +x.toPrecision(5);
+  return Object.entries(lines)
+    .map(([name, list]) => [name, ...list.flat().map(short)].join(' '))
+    .join('\n');
 }
 
 export const github = 'https://yaroslavvb.github.io/orbiflow/orbiflow-mini/';
@@ -248,36 +271,32 @@ export function record(id, now, hz = 60) {
     active: true,
     action: 'pan',
     beat: { nominalMs: 1000 / hz, hz, div: hz / 60, drawHz: 60, refresh: Math.round((now * hz) / 1000) },
-    fineness: 1,
     gpu: { simRes: 160, dyeRes: 640, renderW: 800, renderH: 600 },
+    refused: [],
     cpuMs: 4,
     work: { ms: 9, done: now + 9 },
     step: 8,
     blur: 8,
     view: {
       ...{ sig: '*642', kind: 'H', print: 'jets', chart: 'disc', zoom: 1, hash: 'k=*642&print=jets' },
-      ...{ paused: false, playing: false },
+      playing: false,
     },
   };
 }
 
 // A visit on a wire in memory.
-export function visit(
-  url,
-  { webdriver = false, userAgent, process, disabled = false, status = () => 200 } = {},
-) {
+export function visit(url, { webdriver = false, userAgent, process, disabled = false } = {}) {
   const wire = [];
+  const sendBeacon = (_, body) => wire.push(body) > 0;
   const env = Object.assign(new EventTarget(), {
     process,
-    fetch: async (_, { body }) => (wire.push(body), { status: status(wire.length) }),
+    performance,
     location: new URL(url),
-    navigator: { webdriver, userAgent },
+    navigator: { webdriver, userAgent, sendBeacon },
   });
   if (disabled) env.localStorage = { getItem: (key) => (key === 'orbiflow.skipLog.disabled' ? '1' : null) };
-  const log = telemetry('12345678', env);
-  // The account judges each picture and passes it on, as on the page. The
-  // graphics card answers for one when the next is drawn.
-  const { drawn, handed, rest } = account(false, log.record, tolerance);
+  const { drawn, handed, leave: close, episodes } = meter('12345678', () => {}, env);
+  // The graphics card answers for a picture when the next one is drawn.
   let last;
   function take(picture, ms = 0.5) {
     if (last) last.work.answered = true;
@@ -285,6 +304,5 @@ export function visit(
     handed(picture.beat, ms);
     return picture;
   }
-  const close = (reason) => (rest(), log.close(reason));
-  return { ...log, record: take, close, wire, env };
+  return { record: take, close, episodes, wire, env };
 }

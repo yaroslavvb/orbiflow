@@ -143,8 +143,10 @@ section('his notes of Mon 14 Dec 2026 (n-1214-221617, n-1214-223038): cusped Jet
     } else if (!c.expectSubstep && dSteps >= 360) {
       uhpBad += ` ${desc} (expected single-step < 360);`;
     }
-    if (c.checkSpine && res.maxOsc > 0.015) {
-      uhpBad += ` ${desc} (ribbed oscillation too high > 0.015);`;
+    // (the tones of the ink along a petal give some of it by themselves, 0.003 to 0.048 by the moment at which it is read, in the engine's lab, and as much with nozzles of 0.8 as with those of the full size: here 0.007 to 0.018 in five runs, where the bound
+    // was 0.015. The fault itself, a step that is not split, had 0.012 at this moment. So this holds off a wild one alone, and that the step is split is asked above)
+    if (c.checkSpine && res.maxOsc > 0.03) {
+      uhpBad += ` ${desc} (ribbed oscillation too high > 0.03);`;
     }
   }
   ok(!uhpBad, 'high-order UHP orbifolds (*248, 248, 237, *238) substep smoothly without ribbed petal oscillation while wide 3333 stays single-step', uhpBad || `(${uhpSummary.trim()})`);

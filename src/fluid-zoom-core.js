@@ -69,7 +69,7 @@ export function advanceEnterRamp(state, dt, tau) {
  * What the passes' blend reads of a spot besides its colour: 1 where it has an edge (a well); -1 or under for the
  * ink of a nozzle that stands in a stream (zStreamCopy: a jet's), by as much under as its colour's change since the
  * step before (packInkWas); else its strength over one, from -0.4 to 0.48. (On the ball no jet's ink is a stream's, and
- * -1 and under is that of a nozzle narrower than the page's own: inkKind.)
+ * -1 and under is that of a nozzle narrower than the full size: inkKind.)
  */
 export const STREAM_GAIN = -1;
 export const STREAM_GAIN_CUT = '-0.6';

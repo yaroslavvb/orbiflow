@@ -93,8 +93,9 @@ function measure([steps, hz, start]) {
 
 // Fast scrolls in every chart, and slow ones where a blur is easy to see.
 const views = [
-  ['k=*642&marks=1', [3, 10, 30, 100, 300]],
-  ['k=332', [3, 10, 30]],
+  ['k=*642&marks=1&nozzle=.2', [3, 10, 30, 100, 300]],
+  ['k=332&nozzle=.2', [3, 10, 30]],
+  ['k=*642', [10, 100]],
   ['k=2222&print=pebbles', [3, 10, 30, 200]],
   ['k=*642&print=clocks', [200]],
   ['k=3333&print=quotient&chart=log', [200]],
@@ -105,7 +106,7 @@ const views = [
   ['k=2222&print=pebbles&chart=proj', [30, 100]],
   ['k=2222&print=pebbles&chart=riemann', [30, 100]],
   // A ball that rolls with its farthest point in front, where stones are smaller than a pixel.
-  ['k=*442&print=pebbles&chart=riemann', [30, 100], 1, { sig: '*442', ball: [1, 0, 0, 0, -1, 0, 0, 0, -1] }],
+  ['k=*442&print=pebbles&chart=riemann', [30, 100], 1, { sig: '*442', camera: { ball: [1, 0, 0, 0, -1, 0, 0, 0, -1] } }],
   ['k=5.&print=pebbles&chart=riemann', [100]],
   ['k=*532&print=quotient&chart=projdisc', [100]],
   ['k=332&print=pebbles&chart=mercator', [100]],

@@ -164,7 +164,8 @@ export function createWayLine({ deps, state, view, weaves, picks, goLine, getTcB
     }
     if (line.axis) return line;
     if (line.t) {
-      return { ...line, axis: normVec3(apply3(R, [-line.t[1], line.t[0], 0])), len: 2 * Math.PI };
+      // (a glide too goes once round in a period, as a slide and a mirror do: until Tue 29 Dec 2026 its step on the plane was taken for an angle, and one round took 38 s for 6)
+      return { ...line, axis: normVec3(apply3(R, [-line.t[1], line.t[0], 0])), len: 2 * Math.PI, genLen: undefined };
     }
     return line;
   }

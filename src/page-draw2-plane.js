@@ -263,7 +263,7 @@ export function createPageDraw2Plane(deps, {
     if (active !== null) lit.add(String(active));
     perf.startSpan(spanWeave);
     try {
-      const groups = weaveOf(raw, lit);
+      const groups = weaveOf(raw, lit, coat.inStrands);
       times.weave = performance.now() - t3;
       perf.setCount('bands', times.bands);
       return groups;

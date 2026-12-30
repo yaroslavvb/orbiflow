@@ -1,10 +1,11 @@
 // A link says what is on the screen. It names the print, the chart and the path by id,
 // and leaves out usual settings. A chosen place is not in it, only where the camera is.
 import { charts, zoomRange } from '../charts.js';
+import { unshifted } from '../fold.js';
 import { landing } from '../landing.js';
-import { quaternionOf, turnOf } from '../math.js';
+import { inReach, quaternionOf, turnOf } from '../math.js';
 
-const usual = { tc: '', dir: null, play: 0, paused: 0, marks: 0, rate: 1, nozzle: 0.2 };
+export const usual = { tc: '', dir: null, play: 0, paused: 0, marks: 0, rate: 1, nozzle: 0.8 };
 
 // The first value of a repeated key counts.
 const read = (text) => Object.fromEntries([...new URLSearchParams(text.replace(/^#/, ''))].reverse());
@@ -20,7 +21,7 @@ function readCamera(text) {
   const [shift, delay, ...signs] = copy;
   const valid =
     within(zoom, zoomRange) &&
-    [x, y, ...matrix, delay].every((v) => Math.abs(v) <= 1e4) &&
+    inReach([x, y, ...matrix, delay]) &&
     Math.abs(shift) <= 1 && // a hair less than one is written as one
     signs.length === 2 &&
     signs.every((v) => Math.abs(v) === 1);
@@ -43,7 +44,7 @@ export function decode(hash) {
   return {
     // A link names a surface, or opens the landing.
     ...(k == null ? { sig: landing.sig, tc: landing.tc } : { sig: k, tc }),
-    print: link.print || 'jets',
+    print: link.print,
     chart,
     dir,
     playing: link.play === '1',
@@ -51,11 +52,14 @@ export function decode(hash) {
     marks: link.marks === '1',
     rate,
     nozzle,
-    v: readView(link.v),
-    zoom: seen && within(z, zoomRange) ? +z : undefined,
-    pan: seen && pan.length === 2 && pan.every((x) => within(x, [-256, 256])) ? pan : undefined,
-    ball: turnOf(numbers(link.ball)),
-    pose,
+    // Where the camera is to stand, in our own words or in those of the full app.
+    camera: {
+      pose,
+      v: readView(link.v),
+      zoom: seen && within(z, zoomRange) ? +z : undefined,
+      pan: seen && pan.length === 2 && pan.every((x) => within(x, [-256, 256])) ? pan : undefined,
+      ball: turnOf(numbers(link.ball)),
+    },
   };
 }
 
@@ -88,11 +92,11 @@ export const fullApp = ({ href, hostname, pathname }) =>
     : /spacesheep\./.test(hostname)
       ? 'https://spacesheep.dev/@yaroslavvb/orbiflow'
       : 'https://yaroslavvb.github.io/orbiflow/';
-// The same view there. It keeps the place as a saved view.
+// The same view there. It keeps the place as a saved view, and has no word for the inks and the clock of its tile.
 export function fullLink(state, pose, here) {
   const link = new URLSearchParams(encode(state).slice(1));
-  const v = state.scene.viewOf(pose.matrix);
-  // Each app has a usual size of its own.
+  const v = state.scene.viewOf(unshifted(state.scene, state.tc, pose));
+  // What is usual there may change before it does here.
   if (state.print.id === 'jets') link.set('nozzle', state.nozzle);
   if (v) {
     link.set('v', words(v.numbers) + (v.turned ? '_f' : ''));

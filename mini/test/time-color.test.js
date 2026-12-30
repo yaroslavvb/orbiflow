@@ -118,6 +118,18 @@ test('the key of Time + Color has something to offer wherever it shows', () => {
   assert.deepEqual(bare, ['532', '1', '.', '237']);
 });
 
+test('any size of the palette is taken, and shifts that do not fit it go', () => {
+  for (const [sig, token, sizes] of [
+    ['*642', 'c2.0.0.1', { 3: 'c3.0.0.0', 4: 'c4.0.0.2' }],
+    ['o', 'c4.3.1', { 2: 'c2.1.1', 3: 'c3.0.1', 8: 'c8.6.2' }],
+  ]) {
+    const scene = surface(sig);
+    const editor = editors.color({ a: assign(scene, token), scene, size: 2, tell() {} });
+    for (const [n, after] of Object.entries(sizes))
+      assert.equal(assign(scene, editor.resize(+n)).token, after);
+  }
+});
+
 test('each entry that the sheet offers can be pressed, stays as it was pressed and has a solution', () => {
   let pressed = 0;
   for (const sig of catalog) {

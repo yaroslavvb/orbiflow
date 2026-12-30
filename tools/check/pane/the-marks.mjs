@@ -10,7 +10,7 @@ section('the marks', async () => {
    * Sun 27 Dec 2026 this section counted the list, which was empty, and looked for their ink on #c2, where a WebGL painter had left none since before Fri 11 Dec.)
    *   of     the point's order
    *   n      how many corners its mark has (a lens 2), by the symmetry of its ink: a shape that comes to itself by an n-th of a turn has no moment of a lower order
-   *   ink    px² of it, and `area` those of such a shape at its size: 10 px in the middle of the picture, and as much smaller as the chart shows the place (5 until his note of Mon 28 Dec 2026, 12:18, of 222: "the generators are nearly invisible … make them at least two times larger")
+   *   ink    px² of it, and `area` those of such a shape at its size: 7.5 px in the middle of the picture, and as much smaller as the chart shows the place (10 for a day, until his note of Tue 29 Dec 2026, 11:07: "the double the size for generator was too much; maybe do the extra 50%"; and 5 until his note of Mon 28 Dec 2026, 12:18, of 222: "the generators are nearly invisible … make them at least two times larger")
    *   faint  how strong the ink is in its middle
    */
   const marked = async () => {
@@ -23,7 +23,7 @@ section('the marks', async () => {
         const at = q.port || q.corner ? null : fn.disc.toScreen(q.p);
         if (!at) continue;
         // (looked at as far as the mark goes with the line round it, and no farther: toward the rim the next one stands close by)
-        const r = q.p.length > 2 ? 20 / (1 + q.p[2]) : 10, R = (1.3 * r + 2) * k, x = at[0] * k, y = at[1] * k, ink = [];
+        const r = q.p.length > 2 ? 15 / (1 + q.p[2]) : 7.5, R = (1.3 * r + 2) * k, x = at[0] * k, y = at[1] * k, ink = [];
         if (x < R || y < R || x > W - R || y > H - R) continue;
         for (let Y = Math.floor(y - R); Y <= y + R; Y++) for (let X = Math.floor(x - R); X <= x + R; X++) { const u = X + 0.5 - x, v = Y + 0.5 - y, w = share(X, Y); if (w > 0.02 && Math.hypot(u, v) < R) ink.push([u, v, w]); }
         const of = orders[q.f], faint = share(Math.floor(x), Math.floor(y)), sum = ink.reduce((s, e) => s + e[2], 0), mx = ink.reduce((s, e) => s + e[2] * e[0], 0) / sum, my = ink.reduce((s, e) => s + e[2] * e[1], 0) / sum;
@@ -32,7 +32,7 @@ section('the marks', async () => {
         out.push({ of, n: [2, 3, 4, 5].find((n) => moment(n) > 0.15) || 0, ink: sum / faint / (k * k), area, r, faint });
       }
       // (a smaller one is a few pixels, and no shape can be told of it)
-      return out.filter((m) => m.area > 18).sort((a, b) => b.area - a.area);
+      return out.filter((m) => m.area > 10).sort((a, b) => b.area - a.area);
     });
   };
   /** How many of each order there are, and with how many corners each. */
@@ -42,13 +42,13 @@ section('the marks', async () => {
   ok([2, 3, 4, 5].every((n) => m.some((x) => x.of === n)) && m.every((x) => x.n === x.of), 'the pattern of 2345 marks its four cone points as crystallographers do: lenses, triangles, squares and pentagons', `(${said(m)})`);
   await P.evaluate(() => window.orbiflow.setTheme('light')); await rest(P);
   { const first = (all) => [2, 3, 4, 5].map((n) => all.find((x) => x.of === n)).filter(Boolean), both = [first(m), first(await marked())];
-    ok(both.every((l) => l.length === 4 && l.every((x) => x.ink > 0.8 * x.area && x.ink < 1.25 * x.area)), 'each is drawn in its own shape: the ink of the largest of each is that shape\'s area, and none is more than 10 px in radius', both.map((l, i) => `(by ${i ? 'day' : 'night'} ${l.map((x) => `${x.of}: ${x.ink.toFixed(0)} of ${x.area.toFixed(0)}`).join('; ')} px²)`).join(' '));
+    ok(both.every((l) => l.length === 4 && l.every((x) => x.ink > 0.8 * x.area && x.ink < 1.25 * x.area)), 'each is drawn in its own shape: the ink of the largest of each is that shape\'s area, and none is more than 7.5 px in radius', both.map((l, i) => `(by ${i ? 'day' : 'night'} ${l.map((x) => `${x.of}: ${x.ink.toFixed(0)} of ${x.area.toFixed(0)}`).join('; ')} px²)`).join(' '));
     ok(both.every((l) => l.length === 4 && l.every((x) => x.faint > 0.8 && x.faint < 0.92)), 'and they are found at a glance: at .85 of their ink, where they had half of it until Mon 28 Dec 2026', both.map((l, i) => `(by ${i ? 'day' : 'night'} ${l.map((x) => x.faint.toFixed(2)).join(' ')} of the ink)`).join(' '));
   }
   await P.evaluate(() => window.orbiflow.setTheme('dark'));
   await go('3333');
   m = await marked();
-  ok(m.length >= 8 && m.every((x) => x.of === 3 && x.n === 3) && m[0].r > 7, 'on 3333 every mark is a triangle', `(${said(m)}, the largest ${m[0]?.r.toFixed(1)} px)`);
+  ok(m.length >= 8 && m.every((x) => x.of === 3 && x.n === 3) && m[0].r > 5.2, 'on 3333 every mark is a triangle', `(${said(m)}, the largest ${m[0]?.r.toFixed(1)} px)`);
   // (the corners of a polygon stand in the middle of its picture. Those of 33∗23, which this asked for until Sun 27 Dec 2026, are far out, and since his note of Thu 17 Dec, 12:06, "as everything around it shrinks, the generator size should
   // also shrink", their marks are dots there. This picture is the other painter's, which lists what it lays: the mirrors' lines run through a corner's mark, and its ink is not told from theirs)
   for (const [sig, corners, points] of [['*2223', [2, 3], []], ['3*22', [2], [3]]]) {

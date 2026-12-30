@@ -9,6 +9,8 @@ import { bytesOf } from './canvas-bytes.js';
 export const TORUS_UNIT = 2;
 /** The sharp pictures', one at a time. */
 export const FINE_UNIT = 3;
+/** And the picture that was worn before this one, while this one comes out of it (createTorusTile, keep). The units between have the last picture of the stage, its signs, the globe's shutter and the scrolls. */
+export const BEFORE_UNIT = 11;
 export const fluidTile = source => !!source?.classList?.contains('fluid-gl');
 
 /**
@@ -73,8 +75,12 @@ export function createFinerTiles(gl) {
   };
 }
 
+/**
+ * The picture that is worn: wear(canvas), null for none.
+ *   wear.keep()   the one of now is kept beside the next one, which the pass reads at BEFORE_UNIT meanwhile. false: there is none to be kept;   wear.drop()   and is kept no longer;   wear.keeps   is one?
+ */
 export function createTorusTile(gl, changed) {
-  let source = null, tex = null, w = 0, h = 0;
+  let source = null, tex = null, w = 0, h = 0, before = null;
   function upload() {
     const width = source ? source.width : 1, height = source ? source.height : 1;
     gl.activeTexture(gl.TEXTURE0 + TORUS_UNIT);
@@ -98,15 +104,25 @@ export function createTorusTile(gl, changed) {
       }
     } finally { gl.activeTexture(gl.TEXTURE0); }
   }
-  gl.canvas.addEventListener('webglcontextlost', () => { tex = null; });
+  gl.canvas.addEventListener('webglcontextlost', () => { tex = before = null; });
   gl.canvas.addEventListener('webglcontextrestored', () => { upload(); if (source) changed(); });
   upload();
-  return (canvas) => {
+  const drop = () => { if (before && !gl.isContextLost()) gl.deleteTexture(before); before = null; };
+  function wear(canvas) {
     const next = canvas && canvas.width && canvas.height ? canvas : null;
     if (!next && !source) return;
+    if (!next) drop();
     source = next;
     if (gl.isContextLost()) return;
     upload();
     changed();
-  };
+  }
+  function keep() {
+    if (!source || !tex || gl.isContextLost()) return false;
+    drop();
+    before = tex; tex = null;
+    gl.activeTexture(gl.TEXTURE0 + BEFORE_UNIT); gl.bindTexture(gl.TEXTURE_2D, before); gl.activeTexture(gl.TEXTURE0);
+    return true;
+  }
+  return Object.defineProperty(Object.assign(wear, { keep, drop }), 'keeps', { get: () => !!before });
 }

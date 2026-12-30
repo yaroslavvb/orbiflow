@@ -130,6 +130,23 @@ function foldJet(domain, J) {
   const f = foldPoint(domain, [J[2], J[5], J[8]]), [x, y, z] = f.q;
   return domain.times && domain.walls.some(({ w, colorSwap }) => colorSwap && Math.abs(z * w[2] - x * w[0] - y * w[1] - z) < 1e-6 * z) ? foldPoint(domain, placeAhead(J)) : f;
 }
+
+/**
+ * A jet that is one plume with its image in a mirror (`plume`: jet-nozzles.js, plumeWith) told how far that mirror is, `off`, and which way it is from each of its copies, or on a flat piece from its one place in the piece's own coordinates: `to`, a unit
+ * long on the surface. For its ink goes that way where it is narrow (jet-packets.js, inkPlaces).
+ */
+function tellMirror(domain, jet, { to: [x, y], off }) {
+  const way = ({ a, l }) => a.map((v, i) => x * v + y * l[i]);
+  jet.off = off;
+  if (domain.kind === 'E') { const [a, b, c, d] = domain.inv, [u, v] = way({ a: jet.ahead, l: jet.left }); jet.to = [a * u + b * v, c * u + d * v]; return; }
+  for (const c of jet.copies) {
+    const to = way(c);
+    if (domain.kind === 'S') { c.to = to; continue; }
+    const { e1, e2 } = tangentBasis(toDisc(c.q));
+    c.to = e1.map((e, i) => to[0] * e + to[1] * e2[i]);
+  }
+}
+
 /** The nozzles laid on the fluid's piece, but for those that stand where its grid cannot carry a stream. */
 function layJets(domain, nozzles, maxJets) {
   const K = domain.kind, tc = domain.tc, jets = [];
@@ -152,6 +169,7 @@ function layJets(domain, nozzles, maxJets) {
       const home = rawCopies.length ? rawCopies[0].p : p;
       jets.push({ ...base, p: home, copies: distinctS(rawCopies, r, home) });
     }
+    if (nz.plume) tellMirror(domain, jets.at(-1), nz.plume);
   }
   return jets;
 }

@@ -5,25 +5,27 @@
 import assert from 'node:assert/strict';
 import { apply, dot, range } from '../mini/math.js';
 import { PERIOD, pictureHz } from '../mini/clock.js';
-import { periods } from '../mini/prints/jets/film.js';
+import { withPage } from '../mini/prints/jets/page.js';
+import { periods } from '../mini/prints/jets/time.js';
 import { load } from '../mini/test/kit.js';
 import { probe, share } from './mini-probe.mjs';
 
+// Some with very small nozzles. Their ink stands in thin lines.
 const views = [
   '*442&tc=t2.0.0.r0&z=.4',
   '*244&tc=t2.0.0.r0&z=.4',
-  '*2222&tc=t2.0.0.0.r0&z=.5',
+  '*2222&tc=t2.0.0.0.r0&z=.5&nozzle=.2',
   '**&tc=t2.0.r0.0&z=.5',
-  '*632&tc=t2.r0.r0.r0&z=.5',
+  '*632&tc=t2.r0.r0.r0&z=.5&nozzle=.2',
   'o&tc=t2.0.r0&z=.5',
-  '22x&tc=t2.r0.0&z=.5',
+  '22x&tc=t2.r0.0&z=.5&nozzle=.2',
   '*222&tc=t2.r0.0.0',
   '*642&tc=t2.0.0.r1',
-  '*642&tc=t4.r1.0.r2',
+  '*642&tc=t4.r1.0.r2&nozzle=.2',
   '*642&tc=t6.r1.r1.r1',
   '*iii&tc=t3.r1.r1.r1',
   'ii&tc=t2.r0',
-  '*22i&tc=t2.r0.0.0',
+  '*22i&tc=t2.r0.0.0&nozzle=.2',
   '*4.&tc=t2.r1.0',
 ];
 
@@ -73,7 +75,7 @@ await probe(async (open) => {
     const page = await open(hash, { viewport: { width: 900, height: 900 }, deviceScaleFactor: 2 });
     // The camera of the opening view, and points of the cell beside their
     // images behind each wall that turns time.
-    const { G, low, span, world, walls } = scene;
+    const { G, low, span, world, walls } = withPage(scene);
     const { matrix, radius } = await page.evaluate(() => draw().pose),
       back = G.inverse(matrix);
     const edge = { H: 0.95, E: 445 / radius, S: 0.93 }[G.kind];

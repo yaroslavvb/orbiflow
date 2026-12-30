@@ -14,7 +14,9 @@
 //     the tile of the drawing in front, or a tap anywhere else, puts it away (a drag does not: it turns the drawing).
 //   - A choice holds for its surface while the page is open, and the address says it (`sv`).
 //   - The figure is what the scissors cut, what Unfold opens and what Zip it up makes: while any of them is up the
-//     figure is in front, and the key stands aside (page.css). The drawing comes back after.
+//     figure is in front, and the drawing comes back after. Under Unfold and Zip it up the key stands aside (page.css).
+//     Under the scissors it stays (his yes of Tue 29 Dec 2026: fourteen surfaces open with them on, and hid their models).
+//     It shows the figure there, which is in front, and the tile of a drawing puts the scissors away and brings it.
 //   - The figure itself wears the print where it can (skin-sheet.js), which is no drawing of its own: the same figure in the same
 //     place, painted or, with the print Plain, as it always was. So it has no tile, and brings no key where there was none.
 //   - The drawings are made beside the page (surface-maker.js), each when it is first asked for. Until then the one before stays in front (coming): a press is answered by its tile at once, and by the
@@ -50,7 +52,7 @@ const BEAD_ROOM = 0.02;
 const homeOf = (m) => figureOf(m)?.home ?? m;
 
 export function createSurfaceViews(deps) {
-  const { key, board, stage, getModel, figureOnly, inSight = () => true, foremost = () => '', redraw, changed, asCut = (pose) => pose, worked = () => false, bare = () => false, closes = () => {}, swapped = () => {}, record = () => {}, closeOthers = () => {}, maker = createMaker({ onMade: (id, fine) => cameIn(id, fine) }) } = deps;
+  const { key, board, stage, getModel, figureOnly, inSight = () => true, foremost = () => '', redraw, changed, asCut = (pose) => pose, worked = () => false, bare = () => false, scissors = () => false, putAway = () => {}, aside = () => figureOnly() || !!foremost(), closes = () => {}, swapped = () => {}, record = () => {}, closeOthers = () => {}, maker = createMaker({ onMade: (id, fine) => cameIn(id, fine) }) } = deps;
   const chosen = new Map();                 // the drawing chosen for each surface (its key: surface-views.js); none: the figure
   const poses = new Map();
   let open = false, shown = '', shownCoat = '', selected = '', keyFor = '', boardFor = '', work = 0;
@@ -69,6 +71,8 @@ export function createSurfaceViews(deps) {
   }
   /** Which drawing is in front, of the one that is chosen: the page's own, whatever it is, while the scissors, Unfold or Zip it up work on that. */
   const inFront = (id) => { const own = foremost(); return own ? (isPainted(own) ? '' : own) : figureOnly() ? '' : id; };
+  /** The drawing that the key and the board call the one in front: the one chosen, and under the scissors what they cut. (Not while the rims still close: the drawing that he has just pressed is the one then.) */
+  const marked = () => (scissors() ? inFront(now()) : now());
   /** How the rims of the drawing `id` are drawn on this surface: as cords, where it runs on for ever there, or as mirrors. */
   const cordsOf = (id) => list().find((d) => d.id === id)?.cords;
   const poseOf = (id) => {
@@ -147,11 +151,11 @@ export function createSurfaceViews(deps) {
     if (!key) return;
     const all = list();
     if (!all.length) { keyFor = ''; key.hidden = true; close(false); return; }
-    const id = now(), want = `${surfaceKey()}|${id}|${inkName()}`;
+    const id = marked(), want = `${surfaceKey()}|${id}|${inkName()}`;
     key.hidden = false;
     if (want === keyFor) { ownFace(id, want); return; }
     keyFor = want;
-    const name = id ? all.find((d) => d.id === id).name : figureName(sigNow());
+    const name = all.find((d) => d.id === id)?.name ?? figureName(sigNow());
     key.title = name;
     key.setAttribute('aria-label', `Drawings of this surface. In front: ${name}`);
     const pic = key.querySelector('.sv-face');
@@ -187,7 +191,7 @@ export function createSurfaceViews(deps) {
   }
   function syncBoard() {
     if (!open) return;
-    const all = list(), id = now(), want = `${surfaceKey()}|${figureName(sigNow())}|${inkName()}|${all.map((d) => d.id).join()}`;
+    const all = list(), id = marked(), want = `${surfaceKey()}|${figureName(sigNow())}|${inkName()}|${all.map((d) => d.id).join()}`;
     if (want !== boardFor) {
       boardFor = want;
       const had = board.contains(document.activeElement);
@@ -249,6 +253,13 @@ export function createSurfaceViews(deps) {
     return true;
   }
 
+  /** A tile is pressed. The scissors cut the page's own shape, so they are put away for a drawing: under them its tile would do nothing that one sees. (The one chosen before they were taken up is chosen still, and set says nothing of it.) */
+  function bring(id) {
+    if (scissors()) putAway();
+    set(id);
+    syncKey(); syncBoard();
+  }
+
   /** The page takes up a surface. sv: what its address says of the drawing ('' the figure); null where no address speaks, and the choice made for this surface before holds. */
   function load(sv = null) {
     if (sv !== null && sv !== undefined) {
@@ -272,9 +283,9 @@ export function createSurfaceViews(deps) {
    * same thing grown.
    */
   function drawing() {
-    const only = figureOnly() || !!foremost(), id = inFront(now()), painted = id ? '' : coated(), anew = id !== shown;
-    // (the key stands aside while the figure is worked on, and takes its board with it: it does not come back open)
-    if (only && open) close(false);
+    const id = inFront(now()), painted = id ? '' : coated(), anew = id !== shown;
+    // (where the key stands aside, under Unfold and Zip it up, it takes its board with it: it does not come back open)
+    if (open && aside()) close(false);
     // (another thing in front than at the last picture, whoever asked: a tile, the scissors, Zip it up closing. The
     // page is told before it is drawn, so that its meter of pops does not take the change for a fault)
     if (anew || painted !== shownCoat) swapped(!anew && !!painted);
@@ -292,11 +303,11 @@ export function createSurfaceViews(deps) {
       if (!b) return;
       // (the tile of the drawing in front has nothing to put there: the choice is made, and the board goes. No press
       // does nothing. detail 0: the press was a key's, and the keyboard goes back to the key)
-      if ((b.dataset.sv || '') === now()) close(ev.detail === 0); else set(b.dataset.sv || '');
+      if ((b.dataset.sv || '') === marked()) close(ev.detail === 0); else bring(b.dataset.sv || '');
     });
     board.addEventListener('keydown', (ev) => {
       if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(true); return; }
-      walkList(ev, [...board.children], (b) => { b.focus(); set(b.dataset.sv || ''); });
+      walkList(ev, [...board.children], (b) => { b.focus(); if ((b.dataset.sv || '') !== marked()) bring(b.dataset.sv || ''); });
     });
     dismissOutside((ev) => (open && ev.target instanceof Element && !ev.target.closest('#sv-board') && !ev.target.closest('#sv-key') ? {} : null), () => close(false));
   }
@@ -394,6 +405,8 @@ export function createPageSurfaceViews({ page, parts, dom: { $ } }) {
   return createSurfaceViews({
     key: $('sv-key'), board: $('sv-board'), stage: parts.stage, inSight: () => parts.layout.shown3(), getModel: () => page.view.m, asCut: (p) => besideBeads(parts.body.pose(p)),
     figureOnly,
+    scissors: () => page.layout.decomposing, putAway: () => parts.layout.setDecompose(false),
+    aside: () => !!page.figure.guestFrame || !!page.figure.guestFigure || !!guests.zipNow()?.shows() || !!guests.unfNow(),
     // (what Unfold opens on the stage is the page's own shape, whichever drawing was in front when the key was pressed. That one comes back after. Until Thu 24 Dec 2026 the strip played to its end over it,
     // and nothing opened. Under the scissors too, unless what they work on is the bare figure: ∗∗ and its kind)
     foremost: () => (guests.unfNow()?.onTorus() || (cutting() && !figureOnly()) ? printedShape(page.view.m) || '' : ''),

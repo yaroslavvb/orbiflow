@@ -1,7 +1,7 @@
 // The frames of a hyperbolic surface in its cell: the opening, the saved views
 // of the full app and the features. Each is known in the frame of a pair of
 // pants first, and `at` folds it home.
-import { I3, ORIGIN, TAU, apply, azimuth, compose, flip, placeOf, rotation } from '../../math.js';
+import { I3, ORIGIN, TAU, apply, azimuth, compose, flip, leastBy, placeOf, rotation } from '../../math.js';
 import { placements } from './pieces.js';
 import { H, inverse, slide } from './plane.js';
 
@@ -63,8 +63,7 @@ export function views(plan, pieces, poses, at) {
       const [x, , , y] = compose(slide(-d), rotation(-a), seen);
       return [index, a, d, Math.atan2(y, x)];
     });
-    const [numbers] = found.sort((p, q) => p[2] - q[2]);
-    return { numbers, turned };
+    return { numbers: leastBy(found, ([, , d]) => d), turned };
   }
   return { opening, savedView, viewOf };
 }

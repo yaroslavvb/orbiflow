@@ -1278,7 +1278,7 @@ function drawSphere(f) {
   const omitGen = marksOn() ? omitGenOf(marks) : marks ? { omit: allBut(sel) } : null;
   const drawOpts = {
     kind: 'S', sphereChart, peircePan: m.st.peircePan, scene: spherePlan.skipViewScene ? null : sc, sphereCanonScene: sphereCanonCache.canonScene,
-    sphereView: m.st.view, sphereCommas, sphereWeave,
+    sphereView: m.st.view, sphereCommas, sphereWeave: (sphereWeave && coat.inStrands && weaveStrands(m, sphereWeave)) || sphereWeave,
     woven: spherePlan.kagome,
     collar: base.wantCollar ? collars.inHand : [],
     ribbon: ribOf(m),
@@ -1301,6 +1301,7 @@ function drawSphere(f) {
   const tEnd = performance.now();
   finishRestTimer(rest, tEnd, base.fluidOn);
   if (planSphereWarm(base, { flows: isFlow(f.print.kind), marks, canWarmMarks: !!disc.warmSphereMarks }, rest).marks) warmMarks(f, omitGen, drawOpts);
+  if (coat.inBoth && sphereWeave) warmOther(f, { ...drawOpts, sphereWeave: coat.inStrands ? sphereWeave : weaveStrands(m, sphereWeave), marks: false });
   warmPlay(rest, m);
   times.paint = tEnd - t2;
 }
@@ -1572,7 +1573,7 @@ function bandGroupsOf({ active, times }, cuts, raw) {
   if (active !== null) lit.add(String(active));
   perf.startSpan(spanWeave);
   try {
-    const groups = weaveOf(raw, lit);
+    const groups = weaveOf(raw, lit, coat.inStrands);
     times.weave = performance.now() - t3;
     perf.setCount('bands', times.bands);
     return groups;

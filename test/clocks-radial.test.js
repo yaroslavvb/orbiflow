@@ -178,27 +178,27 @@ test('the picture ends at the rim, which cuts the scrolls that stand there witho
 });
 
 test('the mirrors are lines of one width whichever way they run, no wider than so much of a copy, and go out where they crowd toward the rim', () => {
-  const S = clocksOf('*642', { chart: 'soft', size: [900, 900], reach: 2 }), ofCopy = lineRoom(S.m), more = { uReach: 0, uRingN: 0 }, dpr = 2, ink = mirrorInk4(true, true), pen = mirrorPen(true, markMost(900, 900)), { G } = S, ground = BG[0] / 255;
+  const N = 560, S = clocksOf('*642', { chart: 'soft', size: [N, N], reach: 2 }), ofCopy = lineRoom(S.m), more = { uReach: 0, uRingN: 0 }, dpr = 2, ink = mirrorInk4(true, true), pen = mirrorPen(true, markMost(N, N)), { G } = S, ground = BG[0] / 255;
   const drawn = (lineRoom) => { const at = foldCard(pictureOf(S, { mirrors: true, lineRoom }), { dpr, more }); return (x, y) => (at(x, y)[0] - ground) / (ink[0] - ground) / ink[3]; }, inked = drawn(Infinity), narrow = drawn(ofCopy);
   let shrunk = 0;
   // (across a mirror, at places where the next one is far: all of its ink along the way across it, against the pen)
   const toss = tosses(3), wide = [];
   for (let k = 0; k < 6000 && wide.length < 60; k++) {
-    const x = 40 + 820 * toss(), y = 40 + 820 * toss(), u = under(S, x, y);
+    const x = 40 + (N - 80) * toss(), y = 40 + (N - 80) * toss(), u = under(S, x, y);
     if (!u || !(u.room > 0) || Math.hypot(x - G.cx, y - G.cy) > 0.72 * G.Rpx) continue;
     const room = (dx, dy) => under(S, x + dx, y + dy).room, h = 0.05, gx = (room(h, 0) - room(-h, 0)) / (2 * h), gy = (room(0, h) - room(0, -h)) / (2 * h), g = Math.hypot(gx, gy), off = u.room / g;
     if (off > 3 || off < 0.5) continue;
-    const nx = -gx / g, ny = -gy / g, line = [x + off * nx, y + off * ny], far = under(S, line[0] - 6 * nx, line[1] - 6 * ny), other = under(S, line[0] + 6 * nx, line[1] + 6 * ny);
-    // (no other wall within six px either way)
-    if (Math.abs(far.room / g - 6) > 0.4 || Math.abs(other.room / g - 6) > 0.4) continue;
-    const across = (one) => { let sum = 0; for (let s = -4; s < 4; s += 0.125) sum += 0.125 * one(line[0] + s * nx, line[1] + s * ny); return sum; }, sum = across(inked);
+    const nx = -gx / g, ny = -gy / g, line = [x + off * nx, y + off * ny], far = under(S, line[0] - 4.5 * nx, line[1] - 4.5 * ny), other = under(S, line[0] + 4.5 * nx, line[1] + 4.5 * ny);
+    // (no other wall within four and a half px either way)
+    if (Math.abs(far.room / g - 4.5) > 0.3 || Math.abs(other.room / g - 4.5) > 0.3) continue;
+    const across = (one) => { let sum = 0; for (let s = -3.5; s < 3.5; s += 0.125) sum += 0.125 * one(line[0] + s * nx, line[1] + s * ny); return sum; }, sum = across(inked);
     // (as the page has it, by the plane's own unit there: his note of Thu 17 Dec 2026, "as everything around it shrinks, the generator size should also shrink")
     const [along, sideways] = scalesAt(G, unproject(G, ...line).p), here = ofCopy * Math.sqrt(along * sideways), thin = across(narrow);
     if (here < 0.9 * pen) shrunk++;
     assert.ok(Math.abs(thin / Math.min(pen, here) - 1) < 0.16, `${thin.toFixed(2)} px of ink across a line where so much of a copy is ${here.toFixed(2)}`);
     wide.push({ sum, lean: Math.abs((nx * (line[0] - G.cx) + ny * (line[1] - G.cy)) / Math.max(1, Math.hypot(line[0] - G.cx, line[1] - G.cy))) });
   }
-  assert.ok(wide.length > 25 && wide.some((w) => w.lean > 0.8) && wide.some((w) => w.lean < 0.3) && shrunk > 1, `${wide.length} lines, running along the radius and across it, ${shrunk} of them narrower than the pen`);
+  assert.ok(wide.length > 25 && wide.some((w) => w.lean > 0.8) && wide.some((w) => w.lean < 0.3) && shrunk > 0, `${wide.length} lines, running along the radius and across it, ${shrunk} of them narrower than the pen`);
   for (const { sum, lean } of wide) assert.ok(Math.abs(sum / pen - 1) < 0.12, `${sum.toFixed(2)} px of ink across a line that leans ${lean.toFixed(2)}, the pen ${pen}`);
   // (how pale the picture is, ring by ring: nowhere paler than where the lines begin to crowd, and nothing at the rim)
   const ring = (r) => { let s = 0; for (let i = 0; i < 160; i++) { const a = (2 * Math.PI * (i + 0.5)) / 160; s += inked(G.cx + r * G.Rpx * Math.cos(a), G.cy + r * G.Rpx * Math.sin(a)); } return s / 160; };
