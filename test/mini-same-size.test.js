@@ -296,31 +296,39 @@ function goesOnHere({ state: { chart, scene: { G } }, eye, step }) {
 /** By how many degrees the one goes beside the other. */
 const beside = (a, b) => angleBetween(bearingOf(a), bearingOf(b));
 const idsOf = (sig) => surface(sig).paths.map(({ id }) => id).filter((id) => id !== 'spin' || surface(sig).kind === 'S');
-/** A stroke of so many px any way from the middle; and the hand stays at its end, or it is a flick. */
-function stroke(S, px, stays) { const to = 6 * roll(); along(S, line([W / 2, H / 2], [W / 2 + px * Math.cos(to), H / 2 + px * Math.sin(to)], 8), { type: 'mouse', stay: stays ? 20 : 0 })(); }
+/** A stroke of so many px any way from the middle; and the hand stays at its end, or it is a flick. → which way, right and up */
+function stroke(S, px, stays) { const to = 6 * roll(), [x, y] = [Math.cos(to), Math.sin(to)]; along(S, line([W / 2, H / 2], [W / 2 + px * x, H / 2 + px * y], 8), { type: 'mouse', stay: stays ? 20 : 0 })(); return [x, -y]; }
 
 const by = (sigs, more, how) => sigs.flatMap((sig) => idsOf(sig).map((id) => ({ words: `k=${sig}&dir=${id}${more}`, how, toString: () => `${sig} ${id}${more}, ${how}` })));
 // (a flick turns Play into its own way, and the path keeps the name that it had: play-swipe.js)
 test('M goes on the way that Play goes: after a flick, where nobody has aimed it, on Riemann\'s sphere and past 16 times', () => {
   const views = [
-    ...by(['*632', '442', '*532', '*642', '3333', '23i', '*22i'], '', 'a flick'), ...by(['442', '*632', 'xx'], '&chart=riemann', 'a stroke'), ...by(['*642', '23i'], '&z=30', 'a stroke'), ...by(['3333'], '&chart=band&z=30', 'a stroke'),
+    ...by(['*632', '442', '*532', '*642', '3333', '23i', '*22i', '22i', 'ii'], '', 'a flick'), ...by(['*642', '*532'], '', 'the flick itself'), ...by(['442', '*632', 'xx'], '&chart=riemann', 'a stroke'), ...by(['*642', '23i'], '&z=30&pan=14_-6', 'a stroke'), ...by(['3333'], '&chart=band&z=30', 'a stroke'),
     ...['*532', '332', '*642', '3333', '23i', 'oo'].map((sig) => ({ words: 'k=' + sig, how: 'nothing', toString: () => sig + ', nobody aimed it' })),
   ];
   assert.deepEqual(farOff(views, 3, ({ words, how }) => {
     const S = playing(words + '&print=jets&play=1');
-    if (how !== 'nothing') { stroke(S, how === 'a flick' ? 60 : 90, how !== 'a flick'); S.frames(how === 'a flick' ? 240 : 40); }
+    const thrown = how === 'nothing' ? null : stroke(S, how === 'a stroke' ? 90 : 60, how === 'a stroke'); S.frames({ 'a flick': 240, 'a stroke': 40 }[how] ?? 3);
     const app = mini(press(S, S.parts.play).miniAddress());
     app.step(1);
-    return beside(goesOnHere(app), goesOnThere(S));
+    // (pressed while the picture still runs on from the hand, it goes the hand's way, as Play will)
+    return beside(goesOnHere(app), how === 'the flick itself' ? thrown : goesOnThere(S));
   }), none(views));
 });
 
-// (a flick in Mini turns Play into its own way by an angle, `dir=37`, which on a flat surface means the nearest closed line here: up to twenty degrees beside it)
-test('and "Full" goes on the way that Mini goes: by an angle, round a cusp, on Riemann\'s sphere and past 16 times', () => {
-  const views = [...by(['23i', '*22i'], '', 1), ...by(['442', '*632', 'xx'], '&chart=riemann', 1), ...by(['*642', '23i'], '', 30), ...by(['3333'], '&chart=band', 30), ...['442', '*632', '2222', 'o', '442&chart=riemann', '*532', '*642'].map((sig) => ({ words: `k=${sig}&dir=37`, how: 1, toString: () => sig + ' by an angle' }))];
+// (a flick in Mini turns Play into its own way by an angle, `dir=37`, which on a flat surface means the nearest closed line here: up to twenty degrees beside it. And from a plane or a band of Mini's that is zoomed about a place the view is told in another
+// frame than it has there: a way told in the old one led round a place that is no center of the pattern)
+test('and "Full" goes on the way that Mini goes: from a view that is zoomed about a place, by an angle, round a cusp, on Riemann\'s sphere and past 16 times', () => {
+  const views = [
+    ...by(['442', '*632', '23i', '*22i', '*iii'], '', 1.6), ...by(['3333', '*642'], '&chart=band', 1.6), ...by(['442', '*632', 'xx'], '&chart=riemann', 1), ...by(['*642', '23i'], '', 30), ...by(['3333'], '&chart=band', 30),
+    ...['442', '*632', '2222', 'o', '442&chart=riemann', '*532', '*642'].map((sig) => ({ words: `k=${sig}&dir=37`, how: 1.6, toString: () => sig + ' by an angle' })),
+  ];
   assert.deepEqual(farOff(views, 3, ({ words, how }) => {
-    const app = mini(`#${words}&play=1`), { eye, state, step } = app, { chart, scene } = state, { G } = chart.ball ?? scene, [far, to, turn] = [0.8 * roll(), 6 * roll(), 2 * roll()];
-    eye.transform((t) => (chart.level ? G.slide(t * far, 0) : mul(G.slide(t * far, to), rotation(t * turn))), 'drag'); if (how > 1) eye.zoom(how); step(60);
+    // (a ball that lies over a plane is turned by a hand, and the plane under it as long as that is flat)
+    const [, chart] = words.match(/&chart=(riemann)/) ?? [], app = mini(`#${words.replace('&chart=riemann', '')}&play=1`), { eye, state, step } = app, { G } = state.scene, [far, to, turn] = [0.8 * roll(), 6 * roll(), 2 * roll()];
+    eye.transform((t) => (state.chart.level ? G.slide(t * far, 0) : mul(G.slide(t * far, to), rotation(t * turn))), 'drag');
+    if (how > 1) eye.zoom(how, [W / 2 + some(700), H / 2 + some(400)]); step(60);
+    if (chart) { app.change({ chart }); eye.transform((t) => mul(state.chart.ball.G.slide(t * far, to), rotation(t * turn)), 'drag'); step(60); }
     return beside(goesOnThere(playing(new URL(app.fullAddress()).hash.slice(1), 40)), goesOnHere(app));
   }), none(views));
 });

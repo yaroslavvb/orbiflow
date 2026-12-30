@@ -22,13 +22,13 @@ export function viewer(canvas, display, changed) {
   const eye = camera(canvas, state, tell);
   const play = player(state, eye);
   const hand = input(canvas, state, eye, { reset, aim });
-  const said = () => ({ ...state, dir: play.dirNow(), way: play.wayNow() });
+  const said = (pose) => ({ ...state, dir: play.dirNow(), way: play.wayNow(pose) });
   const link = () => encode(said(), eye.pose());
   // The full app may have what is missing here, so it gets a link that was refused as it is.
-  const fullAddress = () =>
-    complaint
-      ? fullApp(location) + location.hash
-      : fullLink(said(), inFull(eye.room(), state, eye.unpanned()), location);
+  function fullAddress(pose = eye.unpanned()) {
+    if (complaint) return fullApp(location) + location.hash;
+    return fullLink(said(pose), inFull(eye.room(), state, pose), location);
+  }
 
   // The address follows once the view has come to rest, after a hand as after a choice. The
   // browser redraws its own bar for each new address, which would show in a moving picture. An
