@@ -553,6 +553,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
    */
   let asks = null;
   function inkAsked() {
+    // (on a card that has no finer ink to give nobody works out how much of it is wanting)
+    if (!coatInk(stage.card?.(), begunLate(), 0, 1)) return 0;
     const mesh = flowsAlike() && isShut() ? shape.mesh.at(1) : null, piece = mesh && flowPiece(), m = page.view.m;
     if (piece?.kind !== 'H' || piece.tc || !piece.domHalf) return 0;
     if (asks?.mesh !== mesh || asks.piece !== piece) asks = { mesh, piece, n: inkAsks(mesh, mul(picToDomMatrix(m, piece).M, mul(m.st.view, shape.home)), piece, pxOf(mesh)) };
