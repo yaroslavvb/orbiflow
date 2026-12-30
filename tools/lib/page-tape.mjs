@@ -82,6 +82,7 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { partsWithSrc } from './parts-with-src.mjs';
 
 /** The tape's format: two tapes are compared only when one format made both. */
 export const PAGE_TAPE_FORMAT = 2;   // (2 since 14 Dec 2026: the pacer's answers say their rate; `surface` asks more)
@@ -1446,7 +1447,7 @@ export function takeTree(repo, rev) {
     // archive's end marker, and the zeros git archive pads its last record with, written after that, met a closed pipe:
     // "spawnSync tar EPIPE" now and then under load, Mon 14 Dec 2026; test/take-tree.test.js makes it certain)
     const tarFile = path.join(dir, '.page-tape-src.tar');
-    execFileSync('git', ['-C', repo, 'archive', '--format=tar', '-o', tarFile, full, 'src', 'package.json']);
+    execFileSync('git', ['-C', repo, 'archive', '--format=tar', '-o', tarFile, full, ...partsWithSrc(repo, full)]);
     execFileSync('tar', ['-x', '-f', tarFile, '-C', dir]);
     fs.rmSync(tarFile, { force: true });
   } catch (e) {

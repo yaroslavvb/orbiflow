@@ -25,6 +25,16 @@ export const streamGLSL = `
     return vec2(min(2.6,wide),1.-smoothstep(dark,dark+.04,x)*(1.-smoothstep(.9,.94,x)));
   }
 
+  // The way from a nozzle to a place of the disc, as its jet looks. A jet beside a mirror makes one stream with
+  // its image. So a smaller nozzle is as much nearer to the mirror as it is smaller, and a little more, or a
+  // gap would open between the two. The jet blows from the same place at any size. Near the mirror the fluid is
+  // slow and takes little ink along, so a nozzle that went back there is longer too. (None goes ahead.)
+  vec2 fromNozzle(vec2 z, int i) {
+    vec2 nearer = (1.-nozzle*(.75+.25*nozzle))*toMirror[owners[i]];
+    vec2 way = times(wayTo(z,i),bar(places[i].zw))-vec2(nearer.x,copies[i].w*nearer.y);
+    return way/vec2(1.-nearer.x,1.);
+  }
+
   // The ink that the jets of one kind give to what came from q to p in dt seconds. What passes under a
   // nozzle takes ink along, of the moment when it is nearest to the middle, and keeps it from then on. A dark
   // nozzle wipes what passes, and so much is left of what lies there already.
@@ -37,7 +47,7 @@ export const streamGLSL = `
       bool light = jets[id].y == 0.; // it gives its ink slowly, for the fluid there hardly moves
       // The part of this step that has gone by since it was nearest. Where that was before q, another step of
       // the walk tells of it.
-      vec2 a = wayTo(spotOf(p),i), b = a-wayTo(spotFrom(p,q),i);
+      vec2 a = fromNozzle(spotOf(p),i), b = a-fromNozzle(spotFrom(p,q),i);
       float ago = dot(a,b)/max(dot(b,b),1e-9);
       if (ago > 1. && !light) continue;
       ago = clamp(ago,0.,1.);

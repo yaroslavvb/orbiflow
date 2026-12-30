@@ -16,7 +16,7 @@
 //     forget(q)        its legs are looked for anew: a hand has moved the picture, it goes along another way, the print is another one
 //
 // The places are the points of one kind that the way leads over, all of them in the whole of its length: those of the point in the
-// middle, or of the one of the highest order. Any symmetry of the surface may lead from one to the next, a mirror too: on ∗732 a
+// middle, or of the one of the highest order; and along a ball's way from center to center those that it names (play-ball.js). Any symmetry of the surface may lead from one to the next, a mirror too: on ∗732 a
 // mirror meets a seven twice in its length. Where it leads over none, they are those that it leads past, on the one side, and each is
 // in bloom as it passes the middle; and where there is none near it either, the leg is the way's own length. A turn's leg is the
 // angle after which the picture is itself, and it takes one period whatever the turn costs in time: so he had asked for it on 16 Dec, and so Orbiflow Mini has it.
@@ -27,7 +27,7 @@
 // mirror's corner of odd order, Play goes the longer way faster: "the time to get to it … should be exactly one period".) A dot that
 // leads far takes some whole periods more, so that Play does not race, and so does a leg that is more than twice as long as another.
 //
-// The eight dots of a ball lead over its centers by chance alone, and by the pixels they went once round in the same time whatever was on it, 27 s in his window. That is about right where centers like each other stand 63 to 110 degrees
+// The points of the compass on a ball's dial lead over its centers by chance alone, and by the pixels they went once round in the same time whatever was on it, 27 s in his window. That is about right where centers like each other stand 63 to 110 degrees
 // apart. On a ball with one axis, or none, nothing like the place in the middle comes before the back, or before the whole round: there the pixels were 2.2 and 4.4 times slower than the rule, and than Spin and the mirrors at the same speed.
 // His note of Mon 28 Dec 2026, 13:42, of one bare sphere at speed 4, five seconds after he had gone from Spin to a dot: "it's very slow". So a dot goes no slower there than the rule asks (leastWay); the page's own line, by his word of 14 Dec, goes
 // as many pixels a second on every surface.
@@ -43,6 +43,7 @@ import { TC_PERIOD } from './tc-store.js';
 import { PLAY_RISE_MS } from './play.js';
 import { motionOf } from './play-ride.js';
 import { pointsIn, stepsAlong } from './play-way-near.js';
+import { placeOver } from './play-ball.js';
 
 const TURN = 2 * Math.PI;
 /** A way that passes this near a point, in the surface's units, leads over it, and this near past it; and a point this near the middle, some five pixels, stands in it. */
@@ -64,7 +65,7 @@ const EASE = 700;
 
 const least = (list, of) => list.reduce((best, x) => (best === null || of(x) < of(best) ? x : best), null);
 
-/** Where the points of a flat or a round picture stand by a way: p → [{ at, off }…], how far the picture goes until p is in the middle, and how far beside it it is then. (A sheet shows a point of the ball over and over. `G`: its geometry.) */
+/** Where the points of a flat or a round picture stand by a way: p → [{ at, off }…], how far the picture goes until p is in the middle, and how far beside it it is then. (A sheet shows a point of the ball over and over. `G`: its geometry. And a ball may still be led over to the way.) */
 function byWay(m, line, G) {
   const flat = (x, y) => ({ at: -(x * line.t[0] + y * line.t[1]), off: x * line.t[1] - y * line.t[0] });
   if (m.kind === 'E') return (p) => [flat(p[0], p[1])];
@@ -72,8 +73,8 @@ function byWay(m, line, G) {
     const copies = sheetCopies(G, line.len), { fromBall } = sheetOf(G.chartId);
     return (p) => { const [x, y] = fromBall(p); return copies.map(({ s, u, v }) => flat(s * x + u + G.ox, s * y + v + G.oy)); };
   }
-  const a = line.axis, from = norm3(combine3(1, ORIGIN, -a[2], a)), side = cross3(a, from);
-  return (p) => [{ at: wrapPi(-Math.atan2(dot3(p, side), dot3(p, from))), off: Math.asin(clamp(dot3(p, a), -1, 1)) - Math.asin(a[2]) }];
+  const a = line.axis, middle = placeOver(line), up = dot3(middle, a), from = norm3(combine3(1, middle, -up, a)), side = cross3(a, from);
+  return (p) => [{ at: wrapPi(-Math.atan2(dot3(p, side), dot3(p, from))), off: Math.asin(clamp(dot3(p, a), -1, 1)) - Math.asin(clamp(up, -1, 1)) }];
 }
 
 /** Where the point p of a flat picture is seen in a mirror that stands along the way: the way's glide takes it there, and on. (`p` of the way: a point of its axis. It has none where that goes through the middle.) */
@@ -126,6 +127,11 @@ function legsBy(on, times, every, most, isTurned) {
   const ways = waysOf(on), late = ways.map((_, i) => (isTurned ? 0 : mod((times[i + 1] - times[i]) / every + 1e-9, 1) - 1e-9)), slowest = Math.min(...ways.map((way, i) => way / timeOf(late[i], 1)));
   return ways.map((way, i) => ({ way, time: every * timeOf(late[i], way / Math.min(every * most, EVEN * slowest)) }));
 }
+/** On a ball a far leg that is late by a half had half a period for it: 2.3 times as fast as the near one on ∗332, from three to three, once round its back. It takes a period more. (The hyperbolic surfaces keep their times: ∗552 has 3 s for the near one and for the far one.) */
+function slowFar(legs, every) {
+  const near = Math.min(...legs.map(({ way }) => way)), slow = Math.min(...legs.map(({ way, time }) => way / time));
+  return legs.map(({ way, time }) => ({ way, time: way > near + SAME && way / time > 2 * slow + SAME ? time + every : time }));
+}
 
 export function createPlayLegs({ deps, state, onBall, getTcBase }) {
   /** Is it a flat surface, on Riemann's sphere? (The page keeps the chart of the last flat one while another kind is up: until Mon 28 Dec 2026 one look at a wallpaper there took the legs from every ball and every hyperbolic surface after it, and their flowers were out of step.) */
@@ -154,7 +160,7 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
 
   /** The place that is counted from, `mark`, and those that come after it, the last of them itself again. (Most pictures of the plane open with no center in the middle: the way leads past them.) */
   function placesOn(m, line, G) {
-    const points = pointsBy(m, line, G), over = markOf(points.filter(({ off }) => Math.abs(off) < NEAR)), near = over || markOf(points), whole = roundOf(m, line, over);
+    const points = pointsBy(m, line, G).filter(({ id }) => !line.kin || id === line.kin), over = markOf(points.filter(({ off }) => Math.abs(off) < NEAR)), near = over || markOf(points), whole = roundOf(m, line, over);
     // (on a hyperbolic way it is the one behind the middle, so that none of its places is farther from here than the way is long)
     const mark = m.kind === 'H' && near?.at > SAME ? { ...near, at: near.at - line.len } : near;
     // (past the middle of the ball two of a kind go as far beside it as each other by chance too: those that it is turned past count for nothing there)
@@ -201,7 +207,7 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
     const values = tc ? valuesAt(m, line, tc, mark, stops) : stops.map(() => null), blooms = values.map((v) => (mark && tact?.bloomAt(mark, v)) || null);
     const every = blooms[0]?.every ?? tc?.period ?? TC_PERIOD, times = blooms.map((b, i) => (b ? b.at : values[i] ? (every * (tact.beats ?? 1) * values[i].t) / tc.m : 0));
     // (time runs the other way at the next place: none puts the two in step, and Play goes from one to the other in a period. And so does a turn)
-    const isTurned = isTurn(line) || values.some((v) => !!v?.r !== !!values[0]?.r), list = legsBy(on, times, every, isNamed ? Infinity : FAST, isTurned);
+    const isTurned = isTurn(line) || values.some((v) => !!v?.r !== !!values[0]?.r), legs = legsBy(on, times, every, isNamed ? Infinity : FAST, isTurned), list = m.kind === 'S' ? slowFar(legs, every) : legs;
     // (the point may be ahead of the middle: the picture is then on the round before)
     const past = mark && !(Math.abs(mark.at) < SAME) ? -mark.at : 0, rounds = Math.floor(past / whole), round = list.reduce((sum, x) => sum + x.time, 0);
     let k = 0, left = list[0].way - (past - rounds * whole);

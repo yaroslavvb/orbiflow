@@ -44,7 +44,7 @@ import {
   sanitizeTransportTrim,
   sanitizeStr,
 } from './stats-ingest.js';
-import { sanitizeLoadContext, cpuPressureCode, assessMachineLoad } from './load-context.js';
+import { COMPOSITOR_BUSY, assessMachineLoad, compositorWords, cpuPressureCode, sanitizeLoadContext, screensOwn } from './load-context.js';
 import { GROUND_FIELDS, sanitizeJetMotion, jetMotionSummary } from './jet-motion.js';
 import { validTouchPair, validTouchPath } from './touch-path.js';
 import { episodeBreakdown, episodeCauses } from './skip-breakdown.js';
@@ -1315,11 +1315,13 @@ export function formatEpisodeMarkdown(ep) {
     `- **Device:** ${ep.deviceLabel} (\`${ep.deviceId}\`, ${ep.deviceClass}, ${ep.os} / ${ep.browser}, ${ep.vp || '?'} @${ep.dpr}x)`,
     `- **GPU:** ${ep.gpu || 'unknown'}`,
     ...(load ? [
-      `- **Browser measurements** · ${Object.entries(load).map(([k, v]) => `${k}=${v}`).join(', ')}`,
+      `- **Browser measurements** · ${Object.entries(load).filter(([k]) => !k.startsWith('compositor')).map(([k, v]) => `${k}=${v}`).join(', ')}`,
       cpuPressureCode(load) === 2
         ? '- **High CPU pressure during this episode.** Compare with lighter load before attributing skips. The source of pressure is unknown.'
         : cpuPressureCode(load) === 1 ? '- CPU pressure did not reach serious during observations.' : '- CPU pressure unknown.',
     ] : []),
+    ...(compositorWords(load) ? [`- **How busy the Mac was** · ${screensOwn(ep) || compositorWords(load)}.` +
+      (load.compositor >= COMPOSITOR_BUSY ? ' That is busy: such a Mac leaves out pictures that the page had handed over in time.' : '')] : []),
     ...(() => {
       const ml = assessMachineLoad(ep);
       return ml.loaded && ml.pressureCode !== 2

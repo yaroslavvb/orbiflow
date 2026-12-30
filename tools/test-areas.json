@@ -573,6 +573,7 @@
     "src/plan-surface.js": "sphere3d",
     "src/plan-views.js": "ui",
     "src/play-avoid.js": "motion",
+    "src/play-ball.js": "motion",
     "src/play-blend.js": "motion",
     "src/play-cache-data.js": "motion",
     "src/plane-sublattice.js": "pane",

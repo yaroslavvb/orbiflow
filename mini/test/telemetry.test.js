@@ -111,6 +111,21 @@ test('a report says each thing once', () => {
   assert.equal(said.length, 2, 'the address at the start and at the end');
 });
 
+test('a report tells why the graphics card refused a view', () => {
+  const log = visit(github);
+  log.record(record(1, 0));
+  log.close();
+  log.record({ ...record(2, 1000), refused: ['too many textures', 'long '.repeat(1e4)] });
+  log.close();
+  assert.deepEqual(
+    log.episodes().map(({ diagnostics: d }) => [d.jsErrors, d.jsErrorMsgs]),
+    [
+      [0, []],
+      [2, ['too many textures', 'long '.repeat(28)]],
+    ],
+  );
+});
+
 test('another grid seals the old episode, and each reports its sizes', () => {
   const log = visit(github);
   log.record(record(1, 0));

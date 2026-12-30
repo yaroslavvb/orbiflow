@@ -304,6 +304,8 @@ const PEIRCE = {
   play: PEIRCE_PERIOD,
   /** A slide that way (deg, its unit vector): { t, len }, len the way to the next copy standing alike, 0 where there is none. */
   lap: (deg, ux, uy) => ({ t: [ux, uy], len: deg % 90 === 0 ? PEIRCE_PERIOD : deg % 45 === 0 ? PEIRCE_TILE * Math.SQRT2 : 0 }),
+  /** The ways a slide of it closes, in degrees, as the two others have them (sphere-sheet.js). */
+  ways: Array.from({ length: 8 }, (_, i) => 45 * i),
 };
 
 /**

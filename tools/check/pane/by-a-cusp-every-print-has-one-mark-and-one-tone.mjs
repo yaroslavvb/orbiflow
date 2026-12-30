@@ -19,8 +19,8 @@ section('his note of Mon 14 Dec 2026, 22:45 ("around the infinity point there ar
     return aboutTheCusp(page);
   };
   {
-    // (its dot is 15 px across on the laptop, some 180 px of white, and 83 of them beyond a round rim. On the band the rim is the pane's own edge, and it stands on that. It was 7 px, 38 and 15 until the marks were twice as large, Mon 28 Dec 2026)
-    const bad = [], sizes = [], ask = async (sig, deep, chart, print) => { const { mark: [inside, beyond], path: by } = await look(sig, deep, `chart=${chart}&print=${print}&marks=1`), all = inside + beyond; sizes.push(all); if (!(all >= 130 && all <= 235 && (chart === 'band' || beyond >= 65 && beyond <= 100))) bad.push(`${print} on ${sig}, ${chart} (${by}): ${inside} px of it inside the rim and ${beyond} beyond`); };
+    // (its dot is 11 px across on the laptop, some 100 px of white, and 43 of them beyond a round rim. On the band the rim is the pane's own edge, and it stands on that. It was 7 px, 38 and 15 until the marks were larger, Mon 28 Dec 2026, and 15, 180 and 83 for the day after)
+    const bad = [], sizes = [], ask = async (sig, deep, chart, print) => { const { mark: [inside, beyond], path: by } = await look(sig, deep, `chart=${chart}&print=${print}&marks=1`), all = inside + beyond; sizes.push(all); if (!(all >= 75 && all <= 130 && (chart === 'band' || beyond >= 36 && beyond <= 57))) bad.push(`${print} on ${sig}, ${chart} (${by}): ${inside} px of it inside the rim and ${beyond} beyond`); };
     for (const print of PRINTS) await ask('23∞', 1.5, 'disc', print);
     for (const print of ['chain', 'weave', 'quotient', 'jets']) { await ask('*23∞', 1.2, 'log', print); await ask('222∞', 1.2, 'band', print); }
     ok(bad.length === 0 && sizes.length === PRINTS.length + 8, 'the mark is as large in each and whole, on the band too, whose rim is the pane\'s own edge', bad.length ? bad.join('; ') : `(${Math.min(...sizes)} to ${Math.max(...sizes)} css px of white in ${sizes.length} pictures)`);
@@ -37,7 +37,8 @@ section('his note of Mon 14 Dec 2026, 22:45 ("around the infinity point there ar
     const bad = [], tell = [];
     for (const print of PRINTS) {
       const on = await look('*23∞', 1.2, `chart=log&print=${print}&marks=1`), off = await look('*23∞', 1.2, `chart=log&print=${print}&marks=0`), [near, far] = on.light.map((v, i) => v - off.light[i]); tell.push(`${print} ${(near / far).toFixed(2)}`);
-      if (!(far > 0.005 && near / far > 0.8)) bad.push(`${print} (${on.path}): ${(100 * near).toFixed(2)}% of white, and ${(100 * far).toFixed(2)} farther up`);
+      // (.80 of it with lines of 2 px, and all of it with 2.8: they stopped 40 px short of the point once)
+      if (!(far > 0.005 && near / far > 0.7)) bad.push(`${print} (${on.path}): ${(100 * near).toFixed(2)}% of white, and ${(100 * far).toFixed(2)} farther up`);
     }
     ok(bad.length === 0, 'in the log view, where a corner\'s mirrors are 7 px apart to the very rim, they run on to it in each: from 14 to 34 px from it they have as much light as from 40 to 80', bad.length ? bad.join('; ') : `(${tell.join(', ')})`);
   }

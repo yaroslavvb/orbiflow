@@ -21,10 +21,10 @@ import { RUNS, FSTATE_FIELDS, recordTree, firstDifference, countKinds, bagLitera
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TOOL = path.join(REPO, 'tools', 'page-tape.mjs');
 
-/** A copy of this tree (src/ and package.json) with each edit [file, from, to] made where `from` stands once. */
+/** A copy of this tree (src/, the collector's files that it reads, and package.json) with each edit [file, from, to] made where `from` stands once. */
 function treeWith(edits = []) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'page-tape-test-'));
-  fs.cpSync(path.join(REPO, 'src'), path.join(dir, 'src'), { recursive: true });
+  for (const part of ['src', 'collector/src']) fs.cpSync(path.join(REPO, part), path.join(dir, part), { recursive: true });
   fs.copyFileSync(path.join(REPO, 'package.json'), path.join(dir, 'package.json'));
   for (const [file, from, to] of edits) {
     const f = path.join(dir, 'src', file);
