@@ -198,7 +198,8 @@ export function installSlide(ctx) {
     carry(u, slide, ways, lit, ink, ctx.DYE_RES, 0, true);
     if (stars) carry(u, slide, ways, stars, drawn, ctx.DYE_RES, 0, true);
 
-    own = { frame, F, picToDom: frame.picToDom, M: F.M, wallCount: F.wallCount, ...Object.fromEntries(WORN.map((key) => [key, ctx[key]])) };
+    const { picToDom, before } = frame;
+    own = { frame, F, picToDom, before, M: F.M, wallCount: F.wallCount, ...Object.fromEntries(WORN.map((key) => [key, ctx[key]])) };
     // (a number that no piece of the engine's own has: what is kept of a picture that stands is this piece's. And where its ink goes out in a cusp or a funnel)
     if (seen !== domain) { seen = domain; seenAs--; veil.set(gl, domain); }
     walls ||= createGlBuffer(gl, gl.UNIFORM_BUFFER, ctx.wallBuf.byteLength, gl.DYNAMIC_DRAW);
@@ -206,6 +207,8 @@ export function installSlide(ctx) {
     Object.assign(ctx, { currentDomain: domain, domCx: cx, domCy: cy, domHx: hx, domHy: hy, domainSeq: seenAs, wallUbo: walls, veil, slid: { ink, stars: drawn || null, window: window ? shown.window : null } });
     uploadWalls(ctx, domain.walls);
     frame.picToDom = pic; F.M = pic.M; F.wallCount = Math.min(MAX_FLUID_WALLS, domain.walls.length);
+    // (where the picture stood a frame ago is told on this piece too, by the same step of the picture. Told on the fluid's own, a hand that slid it meanwhile smeared it along the way from the one piece to the other: over 80 px in place of 12)
+    if (before?.M) frame.before = { ...before, M: mul(pic.M, mul(inv(picToDom.M), before.M)) };
     // (while the slider moves no place is kept: each picture has another piece)
     const { uvCache } = ctx;
     if (uvCache.bakedDomainSeq !== seenAs) { uvCache.bakedDomainSeq = seenAs; uvCache.valid = false; uvCache.streak = 0; }
@@ -215,12 +218,12 @@ export function installSlide(ctx) {
   /** The engine has its own piece again, where it was dressed. */
   function undress() {
     if (!own) return;
-    const { frame, F, picToDom, M, wallCount, ...worn } = own;
+    const { frame, F, picToDom, before, M, wallCount, ...worn } = own;
     own = null;
     Object.assign(ctx, worn, { slid: null });
     ctx.gl.bindBufferBase(ctx.gl.UNIFORM_BUFFER, 0, ctx.wallUbo);
     ctx.cuspGL?.standIn(null);
-    frame.picToDom = picToDom; F.M = M; F.wallCount = wallCount;
+    frame.picToDom = picToDom; frame.before = before; F.M = M; F.wallCount = wallCount;
   }
 
   Object.assign(ctx, {
