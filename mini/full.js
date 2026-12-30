@@ -18,7 +18,7 @@ export const cardIn = (width, height) =>
   width < 900 ? 360 : clamp(Math.min(0.27 * width, 0.5 * width - 0.32 * height), 300, 360);
 
 // How large it shows a chart, beside ours at the same zoom, in a window of so many pixels.
-function largerIn([width, height], { scene, chart }) {
+export function largerIn([width, height], { scene, chart }) {
   const least = Math.min(width, height);
   const cells = cellsAround(scene);
   // It lays a rosette by 3.2 of its units to the nearer side, but one with many cells, and the plane around a mere dot,
@@ -29,7 +29,7 @@ function largerIn([width, height], { scene, chart }) {
     stereo: 0.65,
     peirce: 0.39 / 0.47,
     mercator: Math.min((4.7 * width) / TAU, height) / least, // all of its length in a high window
-    band: chart.start,
+    band: 0.5 / 0.47, // it fills the window
   };
   return sizes[chart.id] ?? 1;
 }

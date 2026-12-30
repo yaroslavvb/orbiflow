@@ -41,12 +41,13 @@ export const lean = [1, 0, 0, 0, c, -s, 0, s, c];
 const wide = 2.35; // radians in Mercator's map to a view radius
 export default [
   { id: 'globe', name: '3D globe', ...globe },
-  { id: 'stereo', name: 'Stereographic', ...stereographic, ...infinite },
-  { id: 'peirce', name: 'Peirce quincuncial', kind: 'S', pans: Infinity, ...infinite, ...peirce },
+  { id: 'stereo', name: 'Stereographic', start: 1, ...stereographic, ...infinite },
+  { id: 'peirce', name: 'Peirce quincuncial', kind: 'S', start: 1, pans: Infinity, ...infinite, ...peirce },
   {
     id: 'mercator',
     name: 'Mercator',
     kind: 'S',
+    start: 1,
     pans: 0.94,
     ...infinite,
     sheet: wide,

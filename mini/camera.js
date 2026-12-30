@@ -3,6 +3,7 @@ import { scaleOf, travel } from './camera/travel.js';
 import { heldIn, lean } from './charts.js';
 import { identity } from './copies.js';
 import { depthOf, fold } from './fold.js';
+import { largerIn } from './full.js';
 import { through } from './lens.js';
 import { I3, blend, clamp, inReach, minus, mul, sum, times } from './math.js';
 import { shutter } from './shutter.js';
@@ -33,7 +34,8 @@ export function camera(canvas, state, tell) {
   let size;
   let beside = 0; // how much of the width the toolbar takes from a round picture
   const zoomFor = (z) => clamp(z, ...state.chart.zoom);
-  const startOf = (chart) => chart.start ?? (chart.fits ? 1 / (state.scene.radius * 3.4) : 1);
+  // A view opens as large as in the full app.
+  const startOf = (chart) => chart.start ?? largerIn(room(), { ...state, chart });
   function panFor([x, y], zoom) {
     const most = (state.chart.pans ?? Infinity) * zoom;
     return [x, clamp(y, -most, most)];

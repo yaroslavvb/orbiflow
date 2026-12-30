@@ -142,7 +142,7 @@ test('beside the toolbar here a round picture has the room that it has beside th
   for (const [w, h] of sizes) assert.ok(Math.abs(cardIn(w, h) - clamp(Math.min(part * w, half * w - less * h) / 100, least, most)) < 1e-9, `${w} by ${h}: ${cardIn(w, h)}`);
 });
 
-// (its own words for the camera mean what they meant: a view radius is 0.47 of the window's shorter side at a zoom of 1. And an address that names a surface alone opens as Mini opens one, whichever app somebody took it from)
+// (its own words for the camera mean what they meant: a view radius is 0.47 of the window's shorter side at a zoom of 1)
 test('Orbiflow Mini opens its own links as it did', () => {
   const frame = [0.8, -0.6, 0, 0.6, 0.8, 0, 0, 0, 1], unit = 0.47 * H;
   const views = VIEWS.map(([sig, chart], i) => { const zoom = [1, 2.75][i % 2]; return { sig, chart: shownAs(sig, chart), zoom, toString: () => `${sig} ${chart} ${zoom}` }; });
@@ -150,7 +150,17 @@ test('Orbiflow Mini opens its own links as it did', () => {
     const { state, eye } = mini(`#k=${sig}&chart=${chart}&camera=${[zoom, 0.1, -0.2, ...frame, 0, 0, 1, 1].join('_')}`), { center, radius, matrix } = eye.view();
     return state.chart.id === chart ? Math.max(...[radius / unit - zoom, (center[0] - W / 2) / unit - 0.1, (center[1] - H / 2) / unit + 0.2, ...matrix.map((x, i) => x - frame[i])].map(Math.abs)) : Infinity;
   }), none(views));
-  assert.deepEqual(['*632', '2222', 'o', '*532', '*642', '5.', 'ii'].map((sig) => +mini('#k=' + sig).eye.view().zoom.toFixed(3)), [0.497, 0.36, 0.416, 1, 1, 1, 1]);
+});
+
+// Until Wed 30 Dec 2026 an address that says nothing of a zoom opened a flat plane 0.85 times (2222) to 2.9 times (∗632) as large in Mini as in the full app, and a rosette's 1.8 times. Asked whether Mini should match: "yes to all", typed that morning.
+// (The stereographic map, Peirce's squares and Mercator's map have a size of their own in Mini still, and nobody has asked him about those)
+test('an address that says nothing of a zoom opens as large in Mini as in the full app, in every window', () => {
+  const sigs = [...catalog, ...KINDS.flatMap(([sigs]) => sigs), '3.', '13.', '*13.', '20.', '*20.'], own = ['stereo', 'peirce', 'mercator'], views = [...new Set(sigs)].flatMap((sig) => [`k=${sig}`, ...mini(`#k=${sig}`).state.charts.map(({ id }) => `k=${sig}&chart=${id}`)]).filter((words) => !own.some((id) => words.endsWith(`=${id}`)));
+  assert.ok(views.length > 300, `${views.length} views`);
+  // (what "Full" says of a zoom is how many times as large the view stands here as it opens there: that is held to the picture above)
+  for (const size of [SIZE, [1376, 894], [430, 932], [932, 430], [820, 1180]]) assert.deepEqual(farOff(views, 1e-6, (words) => { const app = mini('#' + words, size); return Math.abs((new URLSearchParams(new URL(app.fullAddress()).hash.slice(1)).get('z') ?? 1) - 1) + (app.eye.pose().pan.some(Boolean) ? 1 : 0); }), none(views), `${size}`);
+  // … and so does the key that brings a surface home, whatever a hand has done.
+  for (const words of ['k=*632', 'k=2222', 'k=5.', 'k=ii', 'k=3333&chart=band']) { const app = mini('#' + words), { zoom } = app.eye.view(); app.eye.zoom(1.7); app.step(); assert.notEqual(app.eye.view().zoom, zoom); app.reset(); assert.equal(app.eye.view().zoom, zoom, words); }
 });
 
 /** A view of Mini as a hand leaves it. */

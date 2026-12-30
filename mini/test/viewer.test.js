@@ -79,7 +79,7 @@ test('a link holds how a ball is turned, and one from before opens with the usua
     const { ball, matrix } = app.eye.pose();
     close(ball[8], -0.9294184862, sig, 1e-8); // its farthest point is nearly in front
     assert.match(app.link(), RegExp(`&ball=${turned}$`));
-    assert.match(app.fullAddress(), RegExp(`&chart=riemann&marks=0&v=[^&]*&ball=${turned}$`));
+    assert.match(app.fullAddress(), RegExp(`&chart=riemann&marks=0&dec=0&v=[^&]*&ball=${turned}$`));
     // Another assignment leaves it as it is, and only its own chart tells of it.
     app.change({ tc });
     app.step();
@@ -251,7 +251,7 @@ test('a link that only the full app can open keeps the rest of its view here, an
   assert.deepEqual([chart.id, print.id, playing, tc.token], ['proj', 'clocks', true, '']);
   assert.match(app.fullAddress(), /orbiflow\/#k=\*632&chart=proj&print=clocks&play=1&tc=g1_t2\.r0\.0$/);
   app.change({ marks: true });
-  assert.match(app.fullAddress(), /orbiflow\/#k=\*632&print=clocks&chart=proj&play=1&marks=1&v=/);
+  assert.match(app.fullAddress(), /orbiflow\/#k=\*632&print=clocks&chart=proj&play=1&marks=1&dec=0&v=/);
 });
 
 test('the clock of the pattern goes round without a jump, and the globe finds the middle of Peirce', () => {
