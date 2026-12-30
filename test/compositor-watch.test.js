@@ -2,6 +2,11 @@
 // Tue 29 Dec 2026, 13:14: "there are some hitches, and it's recorded in the telemetry". The page was in time; another program kept the compositor at 85 % of a core, and nothing said so.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
 import { createCompositorWatch, secondsOf } from '../tools/frame-truth/compositor.mjs';
 
 const settle = () => new Promise(setImmediate);
@@ -91,4 +96,58 @@ test('on a Mac it finds the compositor and reads it', { skip: process.platform !
     watch.listen(true);
   });
   assert.ok(share >= 0 && share < 10, String(share));
+});
+
+const HELPER = new URL('../tools/frame-truth/', import.meta.url).pathname, PANEL = '{"id":7,"name":"Panel","x":0,"y":0,"w":1728,"h":1117,"hz":60,"main":true}';
+const pause = (ms) => new Promise((done) => { setTimeout(done, ms); });
+const until = async (is, what) => { for (let i = 0; i < 400; i++) { if (await is()) return; await pause(50); } assert.fail('it never came: ' + what); };
+/** A counter for the helper to start: what it answers to `ask`, and else its `start` and a beat four times a second. */
+const standIn = (ask, answer, start, beat) => `#!/bin/sh\nif [ "$1" = ${ask} ]; then echo '${answer}'; exit; fi\necho '${start}'\nwhile :; do echo '${beat}'; sleep 0.25; done\n`;
+/** The helper itself on a port of its own, in a folder where stand-ins take the place of its two counters, which would lay squares on this Mac's screen and look at it. */
+async function helper(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'present-live-')), log = path.join(dir, 'said.jsonl');
+  for (const f of ['present-live.mjs', 'compositor.mjs']) fs.copyFileSync(path.join(HELPER, f), path.join(dir, f));
+  for (const [name, ...words] of [
+    ['present-times', '--displays', `{"displays":[${PANEL}]}`, '{"t":"start","onDisplay":true,"refreshMs":16.7}', '{"t":"beat","nowMs":1000,"ready":true,"presenting":true}'],
+    ['picture-watch', '--may', '{"may":true}', '{"t":"start"}', '{"t":"beat","nowMs":1000,"ready":true,"flow":true}'],
+  ]) { fs.writeFileSync(path.join(dir, name + '.swift'), ''); fs.writeFileSync(path.join(dir, name), standIn(...words), { mode: 0o755 }); }
+  const free = http.createServer();
+  await new Promise((done) => { free.listen(0, '127.0.0.1', done); });
+  const { port } = free.address(), at = `http://127.0.0.1:${port}`;
+  await new Promise((done) => { free.close(done); });
+  const child = spawn(process.execPath, [path.join(dir, 'present-live.mjs'), '--port', String(port), '--picture', '--quiet', '--log', log], { stdio: 'ignore' });
+  t.after(async () => { const over = new Promise((done) => { child.once('close', done); }); if (child.exitCode === null && child.kill()) await over; fs.rmSync(dir, { recursive: true, force: true }); });
+  const pages = () => fetch(at + '/status').then((r) => r.json(), () => ({})).then((s) => s.pages);
+  await until(async () => await pages() === 0, 'the helper');
+  return {
+    pages,
+    /** How many words of the Mac it has had to tell, to whomever. */
+    told: () => fs.readFileSync(log, 'utf8').split('\n').filter((row) => row.includes('"t":"mac"')).length,
+    /** A page that listens, and all that it hears. */
+    async page(query = '') {
+      const heard = [], line = new AbortController(), { body } = await fetch(`${at}/events${query}`, { signal: line.signal });
+      (async () => { let rest = ''; for await (const some of body) { const rows = (rest + Buffer.from(some)).split('\n\n'); rest = rows.pop(); heard.push(...rows.map((row) => JSON.parse(row.slice(6)))); } })().catch(() => {});
+      return { heard, macs: () => heard.filter((m) => m.t === 'mac'), leave: () => line.abort() };
+    },
+  };
+}
+
+test('the helper tells every page that listens, whoever looks at its picture, and looks no more once the last has gone', { skip: process.platform !== 'darwin', timeout: 90000 }, async (t) => {
+  const { page, pages, told } = await helper(t);
+  // (on his laptop the helper looks at the picture of each page, so not one of them goes by the squares)
+  const seen = await page('?x=600&y=400&w=320&h=200&every=1');
+  await until(() => seen.macs().length > 0, 'a word for the page whose own picture is looked at');
+  const other = await page(), before = seen.macs().length;
+  await until(() => other.macs().length > 0 && seen.macs().length > before, 'a word for both');
+  assert.ok(seen.heard.some((m) => m.t === 'beat' && m.by === 'picture') && other.heard.some((m) => m.t === 'beat' && !m.by), 'one goes by its picture, and one by the squares');
+  assert.deepEqual(other.macs()[0], seen.macs()[before], 'the same word');
+  for (const m of [...seen.macs(), ...other.macs()]) {
+    assert.deepEqual(Object.keys(m), ['t', 'compositor'], 'and nothing else about the Mac');
+    assert.ok(m.compositor >= 0 && m.compositor < 10, String(m.compositor));
+  }
+  seen.leave(); other.leave();
+  await until(async () => await pages() === 0, 'the end of both pages');
+  const last = told();
+  await pause(2600);
+  assert.equal(told(), last, 'nobody listens');
 });
