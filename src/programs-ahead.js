@@ -53,9 +53,10 @@ export function programsAhead({ context, specs, furnish = NO_MORE }, { soon = so
       else if (it.steps.length && it.steps[0]() !== true) it.steps.shift();
       // (sent, each in its own turn: what a canvas that nobody sees is told stays with the page until its first picture, and
       // the driver built there what these steps had been to build before it, 125 to 145 ms on an M4. What the card made on an
-      // earlier visit takes next to nothing, and no step waits for it: the look at the card comes a picture later, for each)
-      const turns = turnsOf(it.gl);
-      if (turns.isMet(it.name)) it.gl.flush?.(); else turns.sent(it.steps.length ? '' : it.name, it.weight);
+      // earlier visit takes next to nothing, and no step waits for it: the look at the card comes a picture later, for each. Nor
+      // for what the system has kept: the card would pass for one that is at a first draw, and the Surface's programs waited for it)
+      const turns = turnsOf(it.gl), key = it.steps.length ? '' : it.name;
+      if (turns.isMet(it.name) || isAtHand()) { it.gl.flush?.(); turns.noted(key); } else turns.sent(key, it.weight);
     } catch (err) { refuse(it, err); return false; }
     if (it.steps.length) return true;
     settle(it, programs);

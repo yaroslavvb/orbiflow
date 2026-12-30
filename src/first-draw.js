@@ -171,6 +171,8 @@ export function createTurns(gl, { now = nowMs, card = theCard, met = metBefore, 
     isHeld: () => waiting.length > 0 && through() && held(waiting[0]),
     /** What was drawn on this context just now, by somebody who keeps his own order (programs-ahead.js), may be first draws too. `key`: as in add, of all that he made. `weight`: so much source, where it is known. */
     sent(key = '', weight = 0) { if (key) atCard.push(key); send(weight); },
+    /** The same where it takes the card next to nothing: nobody waits for it, and the next visit knows of it all the same. */
+    noted(key = '') { if (key && !met.has(key)) met.add([key]); },
     /** Whether the card made what goes by this key on an earlier visit. */
     isMet: (key) => met.has(key),
     /** … or takes next to nothing for it all the same (createPace). */

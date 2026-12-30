@@ -188,6 +188,8 @@ test('a print that is pressed as the page rests is drawn by the card at once, an
       const [{ painted, told, errors }] = await opened(...card, '--seconds', String((at + 700) / 1000), '--address', `#k=${sig}&print=${from}`, '--go', `#k=${sig}&print=${to}@${at}`), after = painted.filter((x) => x.at >= at);
       // (a hyperbolic surface's Clocks have a painter with a context of its own: beside the Jets it is made too)
       if (sig === '2345' && from === 'jets') assert.ok(told.some((x) => x.what === 'link' && x.on === 'clocks' && x.at < at), 'the painter of its Clocks');
+      // (and the Surface's own programs are there as early as they were without all this: they waited for each of these links, and four of fifteen were still to come)
+      if (from === 'jets') assert.ok(told.filter((x) => x.what === 'link' && x.on === 'c3' && x.at < at).length >= 14, `the Surface's programs on ${sig}`);
       return [`${sig}, ${from} to ${to} at ${at} ms`, errors, after.filter((x) => !x.isOnCard).length, after.length > 10];
     })));
   }
