@@ -13,6 +13,7 @@ const LISTS = [
   ['a handle and a cone point: o2', [['o2']]], ['two handles: oo', [['oo']]], ['mirrors that meet: ∗2223', [['*2223']]], ['a cusp: o∞', [['o∞']]], ['a cusp on a mirror: 22∗∞', [['22*∞']]], ['a funnel: off', [['off']]], ['a crosscap: 23×', [['23x']]],
   ['a surface that is cut: 3333', [[CUT]]], ['the Fluid, and an iPad\'s pane', [['o2', { print: 'fluid' }], ['o2', { at: 'ipad-chrome' }]]], ['a phone\'s pane, and a zoom', [['o2', { at: 'pixel-10' }], ['o2', { more: '&z=2' }]]],
   ['the half-plane and the band', [['o2', { more: '&chart=uhp' }], ['o2', { more: '&chart=band' }]]], ['Klein\'s disc, and the log radial one', [['o2', { more: '&chart=klein' }], ['o2', { more: '&chart=log' }]]],
+  ['a tube on its strip, on its ring and on the band: ff', [['ff', { more: '&chart=geodesic' }], ['ff', { more: '&chart=ring&z=2.2' }], ['ff', { more: '&chart=band' }]]],
 ];
 for (const [what, list] of LISTS) section(`${NOTE}: every picture of a slider's stroke has the ink in the shape of now, in even steps, and nothing changes as it is let go of (${what})`, async () => {
   const err0 = errors.length, rows = [];
@@ -29,8 +30,10 @@ for (const [what, list] of LISTS) section(`${NOTE}: every picture of a slider's 
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 45);
 
-section(`${NOTE}: after three seconds of a stroke, out and back, the plumes are as sharp as they were`, async () => {
-  const err0 = errors.length, { page, ctx } = await stepped('k=oo&print=jets&dec=1', 'laptop');
+// (a tube on its strip and on its ring was shown in the shape of now already, but its piece was made anew in every ninth picture all the same, and the window of finer ink did not go over to a new one on a print that is stopped: it lay right again where the
+// stroke came back to the Length that it had begun at, and out at the far end of it more than half of the edges were gone. So the two are asked there. Wed 30 Dec 2026)
+for (const [what, hash] of [['', 'k=oo'], [', and at its far end, on the strip of a tube', 'k=ff&chart=geodesic'], [', and at its far end, on the ring of a tube', 'k=ff&chart=ring&z=2.2']]) section(`${NOTE}: after three seconds of a stroke, out and back${what}, the plumes are as sharp as they were`, async () => {
+  const err0 = errors.length, { page, ctx } = await stepped(`${hash}&print=jets&dec=1`, 'laptop');
   let said;
   try {
     said = await page.evaluate(async () => {
@@ -39,14 +42,16 @@ section(`${NOTE}: after three seconds of a stroke, out and back, the plumes are 
       const c = document.createElement('canvas'), w = c.width = fl.width, h = c.height = fl.height, x = c.getContext('2d', { willReadFrequently: true });
       // (an edge is how much the light of the ink changes from one pixel of the canvas to the next; the steepest hundredth of all pixels, within .8 of the disc. By its rim the picture is finer than the pixels)
       const edges = () => { x.clearRect(0, 0, w, h); x.drawImage(fl, 0, 0); const d = x.getImageData(0, 0, w, h).data, at = (i) => 0.299 * d[4 * i] + 0.587 * d[4 * i + 1] + 0.114 * d[4 * i + 2], g = []; for (let v = 1; v < h - 1; v += 2) for (let u = 1; u < w - 1; u += 2) if (Math.hypot(u - w / 2, v - h / 2) < 0.376 * h) { const i = v * w + u; g.push(Math.hypot(at(i + 1) - at(i - 1), at(i + w) - at(i - w)) / 2); } g.sort((a, b) => b - a); const n = Math.floor(g.length / 100); return g.slice(0, n).reduce((a, b) => a + b) / n; };
-      const before = edges(), v0 = Number(el.value), far = 0.08 * (Number(el.max) - Number(el.min)), had = f.fluid().slackCommits;
-      for (let i = 1; i <= 180; i++) await S.frame(() => { el.value = String(v0 + far * Math.sin((Math.PI * i) / 180)); el.dispatchEvent(new Event('input', { bubbles: true })); });
+      const before = edges(), v0 = Number(el.value), far = 0.08 * (Number(el.max) - Number(el.min)), had = f.fluid().slackCommits; let out = 0;
+      for (let i = 1; i <= 180; i++) { await S.frame(() => { el.value = String(v0 + far * Math.sin((Math.PI * i) / 180)); el.dispatchEvent(new Event('input', { bubbles: true })); }); if (i === 90) out = edges(); }
       el.dispatchEvent(new Event('change', { bubbles: true })); await S.frames(40);
-      return { before, after: edges(), back: Number(el.value) === v0, pieces: f.fluid().slackCommits - had };
+      return { before, out, after: edges(), back: Number(el.value) === v0, pieces: f.fluid().slackCommits - had };
     });
   } finally { await ctx.close(); }
-  // (before: 0.78 of it, after 39 pieces)
+  // (before: 0.74 of it on oo, after 39 pieces)
   ok(!said.why && said.back && said.before > 10 && said.after > 0.95 * said.before, 'the steepest edges of the ink have what they had', said.why || `${said.before.toFixed(1)} levels to a pixel before and ${said.after.toFixed(1)} after, over ${said.pieces} pieces`);
+  // (the waist is longer by a fifth there, and on the strip the picture with it. Before: 11.4 levels of 34.1 on the strip, and 20.0 of 44.6 on the ring)
+  if (what) ok(!said.why && said.out > 0.85 * said.before, 'and nearly as much out where the stroke turns', said.why || `${said.before.toFixed(1)} levels to a pixel before and ${said.out.toFixed(1)} there`);
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 45);
 
