@@ -18,11 +18,11 @@ delete env.NODE_TEST_CONTEXT;                                // (the runner woul
 const build = spawnSync(process.execPath, [path.join(REPO, 'tools', 'build.mjs'), '--out-dir', dir, '--no-minify', '--skip-gen', '--quiet'], { cwd: REPO, encoding: 'utf8', env });
 
 // ---- what is asked of the page: written here as functions, and run there
-/** From here on each picture of the page has a line: how many names each drawing of the Pattern was given, in their order, and after how many of them the figure was given its print. */
+/** From here on each picture of the page has a line: how many names each drawing of the Pattern was given, in their order, whether it was exposed to a motion (moved) and whether it was one at rest; and after how many of them the figure was given its print. */
 const WATCH = (o) => {
-  const { disc, stage } = o, draw = disc.draw, wear = stage.setTorusTile, W = (window.watched = { lines: [], read: 0, next() { W.lines.push({ names: [], worn: [] }); }, now: () => W.lines.at(-1) });
+  const { disc, stage } = o, draw = disc.draw, wear = stage.setTorusTile, W = (window.watched = { lines: [], read: 0, next() { W.lines.push({ names: [], worn: [], moved: [], rest: [] }); }, now: () => W.lines.at(-1) });
   W.next();
-  disc.draw = (a) => { const r = draw(a); W.now().names.push((a.names ?? []).filter(Boolean).length); return r; };
+  disc.draw = (a) => { const r = draw(a); W.now().names.push((a.names ?? []).filter(Boolean).length); W.now().moved.push(!!a.motion); W.now().rest.push(!!a.rest); return r; };
   // (which drawing it was read from: the last before its canvas took it over)
   const P = CanvasRenderingContext2D.prototype, lay = P.drawImage, pane = document.getElementById('stage2');
   P.drawImage = function (from, ...more) { if (from.nodeType && pane.contains(from) && !pane.contains(this.canvas)) W.read = W.now().names.length; return lay.call(this, from, ...more); };
@@ -75,6 +75,45 @@ test('the tab pressed in the middle of a pull: the Pattern has its names in its 
   assert.ok(names.length === 4 && names.every(([a, s]) => a === 1 && s > 0), `each stands there at once: ${JSON.stringify(names)}`);
   assert.deepEqual(later, names, 'and stays');
   assert.ok(back.some((l) => l.worn.length) && back.every((l) => l.names.every((n) => n === 0)), JSON.stringify(back));
+});
+
+// (a name rides with its copy, and one that a slider carries farther than so much in a step has lost it, disc-paint-2d.js: until it was seen to here all four were gone in the first picture, and came as the page rested)
+test('the Pattern in front, then the Surface and a long pull, and the Pattern again: all its names stand where they belong in its first picture, on a flat surface and on a hyperbolic one, in a print that the shape wears as a picture, as a rule, and in one that runs', async () => {
+  const PLACES = (o) => JSON.stringify([o.disc.names().map(({ f, x, y, a }) => [f, Math.round(x), Math.round(y), a]).sort((p, q) => p[0] - q[0])]), places = inPage(PLACES);
+  for (const [k, id, from, to, ...prints] of [[CUT, 'len1', 1.2, 3.6, 'pebbles', 'quotient'], ['k=oo', 'len2', 1, 5, 'pebbles', 'jets'], ['k=5555&p=01a.a23&c=3.23384_0.244_1', 'len1', 1, 6, 'pebbles']]) for (const print of prints) {
+    const [[before], [first], [later]] = await walk('pixel-10', `${k}&print=${print}`, [press('setMain', 'pattern'), next(30), places, press('setMain', 'surface'), next(4), pull(id, from, to), press('setMain', 'pattern'), places, next(40), places]);
+    assert.equal(first.length, 4, `${k}, ${print}: ${first.length} names`); assert.deepEqual(first, later, `${k}, ${print}: they stand there at once, and stay`); assert.notDeepEqual(first, before, `${k}, ${print}: the pull has moved them`);
+  }
+});
+
+// (it goes with the largest copy of its funnel, disc-paint-2d.js, and 22f has two alike: which of them that is goes by the last digit, and where it was the other one as the tab was pressed the name was gone until the pattern was moved. On the page
+// of before it was so on the Pixel 9 and in the frame, and not on the Pixel 10)
+test('a page that opens with the Surface in front: the first look at the Pattern has the name of a funnel, too, on each of the phones', async () => {
+  const NAMED = (o) => JSON.stringify(o.disc.names().map(({ kind, a }) => [kind, a]).sort());
+  for (const device of ['pixel-10', 'pixel-9', 'pixel-10-frame']) {
+    const [names] = await walk(device, 'k=22f&print=pebbles', [press('setMain', 'pattern'), inPage(NAMED)]);
+    assert.deepEqual(names, [['n', 1], ['p', 1], ['p', 1]], device);
+  }
+});
+
+test('a name that is half faded in as the tab goes to the Surface does not keep a phone drawing', async () => {
+  const LEAVE = (o) => { window.watched.next(); if (!window.left && o.disc.fading()) { window.left = true; o.setMain('surface'); } }, LEFT = () => JSON.stringify([!!window.left]);
+  const hand = (act, x) => ({ act, type: 'touch', x, y: 0.5 }), slid = [0.36, 0.45, 0.55, 0.62, 0.66, 0.68, 0.69].map((x) => hand('move', x));
+  const [[left], [lines]] = await walk('pixel-10', `${CUT}&print=pebbles`, [press('setMain', 'pattern'), next(20), hand('down', 0.3), slid, hand('up', 0.69), Array.from({ length: 60 }, () => inPage(LEAVE)), inPage(LEFT), next(80), says]);
+  assert.ok(left, 'it left in the middle of that'); assert.ok(lines.slice(-40).every((l) => !l.names.length), `and nothing is drawn at the end: ${JSON.stringify(lines.slice(-4))}`);
+});
+
+test('a hand slides the pane of a strip beside the Surface: what it shows is exposed to that motion, what the shape is given is not, and both are sharp once the hand has gone', async () => {
+  const hand = (act, dx = 0) => ({ act, type: 'mouse', dx, dy: 0, ...(act === 'pointerdown' && { on: '#c2' }) }), going = Array.from({ length: 6 }, (_, i) => [inPage(NEXT), hand('pointerslip', 5 * (i + 1))]).flat();
+  const [[lines], [rested]] = await walk('laptop', 'k=*%E2%88%9E%E2%88%9E&print=pebbles', [hand('pointerdown'), going, says, hand('pointerup', 30), next(120), says]), drawn = lines.filter((l) => l.moved.some(Boolean)), last = rested.filter((l) => l.names.length).at(-1);
+  // (a line has two pictures here, the hand's step being one of its own)
+  assert.ok(drawn.length >= 4, JSON.stringify(lines)); for (const l of drawn) assert.ok(l.moved.every((m, i) => m === (i % 2 === 1)) && l.worn.length === l.moved.length / 2 && l.worn.every((n, i) => n === 2 * i + 1), JSON.stringify(l));
+  assert.deepEqual([last.moved, last.rest, last.worn], [[false, false], [true, true], [1]], JSON.stringify(last));
+});
+
+test('a pull that is over on a phone: the shape is given its picture once more when the page has come to rest, as without the scissors, and then no more is drawn', async () => {
+  const [[pulled], [rested]] = await walk('pixel-10', `${CUT}&print=pebbles`, [pull('len1', 1.2, 2), next(60), says, next(60), says]);
+  assert.deepEqual(pulled.filter((l) => l.worn.length).at(-1).rest, [true], JSON.stringify(pulled)); assert.ok(rested.every((l) => !l.names.length), JSON.stringify(rested));
 });
 
 // (the Quotient, in which the Surface opens, the Pants, and the Swirls and the Scrolls that a closed figure works out for itself: skin-print.js, skin-scrolls.js)

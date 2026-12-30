@@ -364,8 +364,18 @@ export function createPageLoop(deps) {
    */
   const isPrintRuled = () => torusPrint.ruled && !isPaneSeen() && !page.hand.probe;
   const isDue = () => (page.pane.dirty2 || fstate.restSnap) && shown2();
-  /** Nobody puts up a name while nobody sees the pane. In the first picture of it that is seen again they stand at once, as on a page that opens. */
+  /** The names are to be put up afresh, at once, as on a page that opens. */
   function withoutNames() { page.pane.tagsSeeded = false; disc.resetNames(); }
+  /**
+   * The Pattern comes in sight again, by its tab or in a window that has grown: its names stand in the first picture of it, each where it belongs. (Until Wed 30 Dec 2026 those that a slider had carried far off meanwhile were missing until the
+   * page had come to rest: all four of 2222 and of 5555 after a long pull)
+   */
+  let wasSeen = true;
+  function nameWhatComes() {
+    const isSeen = isPaneSeen();
+    if (isSeen && !wasSeen && page.layout.decomposing) withoutNames();
+    wasSeen = isSeen;
+  }
   /** As the view goes in this frame. */
   function drawPattern() {
     draw2(page.view.moves === fstate.moved0 ? fstate.preScene : null, fstate.motion);
@@ -373,7 +383,7 @@ export function createPageLoop(deps) {
   }
   function renderPattern() {
     if (!page.view.m) return;
-    if (isPrintRuled()) { page.pane.dirty2 = last.reproj = false; page.pane.scStale = true; if (page.layout.decomposing) withoutNames(); return; }
+    if (isPrintRuled()) { page.pane.dirty2 = last.reproj = false; page.pane.scStale = true; return; }
     // (another print stands here until the fluid that was put on has a picture: fluid-loop.js, arrive)
     if (fluid.isAwaited?.()) { page.pane.scStale = true; return; }
     if (fluidy() && fluid.hasDomain() && fluid.isActive()) {
@@ -418,13 +428,14 @@ export function createPageLoop(deps) {
    */
   let isPainted = false;
   function takePatternsTurn() {
+    nameWhatComes();
     isPainted = !!page.view.m && isDue() && !page.figure.guestFrame && torusPrint.paintsApart();
     if (!isPainted) { asSeen(renderPattern); return; }
     page.pane.dirty2 = false;                              // (and what asks for another picture from here on has it in the next frame)
     let isOwed = true;
     const pane = () => { if (isOwed) { isOwed = false; asSeen(drawPattern); } };
     coat.alone = !isPaneSeen();
-    if (coat.alone) withoutNames();
+    if (coat.alone) withoutNames();                        // (one that was half faded in as the Pattern went from sight would ask for picture after picture)
     try { torusPrint.paint(true, pane); } finally { coat.alone = false; }
     if (isPaneSeen()) pane();
     fstate.drewPattern2 = true;
