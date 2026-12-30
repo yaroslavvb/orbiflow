@@ -63,6 +63,8 @@ const EARLIER = HALF_STEP;
 const REACH = STRETCHES / STRETCH;
 /** No jets: a film whose walk lays nothing on its way. */
 const NO_JETS = Object.freeze({ jets: [], wells: [] });
+/** The two pictures of a place of the ring that a known film lays (createRing, layFilm). */
+const FLOW = 1, WIND = 2;
 /** The kinds of piece, as the programs know them (uMode). */
 const KIND = { H: 0, E: 1, S: 2 };
 /** What is said where the card has no room for the film's pictures, or cannot make one of its programs or of the far pressure's. */
@@ -145,8 +147,24 @@ function createRing({ gl, createFbo, forgotten }) {
   let own = [null, null], ownOf = [-1, -1], page = null;
   // (which two winds a walk asks for in each of its stretches, of the first film and of the one a period before: WALK_GLSL, uWindAt)
   const windAt = new Float32Array(6 * STRETCHES);
+  // (of a film that is known: what lays its pictures, and which of each place's two are still to be laid. layFilm)
+  let known = null, owes = new Uint8Array(2), owing = 0;
 
-  function forget() { newest = -1; ownOf = [-1, -1]; count = 0; stays = true; lastStayed = finest = -1e9; inked.fill(0); drawn.fill(0); forgotten(); }
+  function forget() { newest = -1; ownOf = [-1, -1]; count = 0; stays = true; lastStayed = finest = -1e9; inked.fill(0); drawn.fill(0); letKnown(); forgotten(); }
+  function letKnown() { known?.free(); known = null; owes.fill(0); owing = 0; }
+  /** The picture `which` of the place i is there now: laid, or written over. */
+  function paid(i, which) { if (owes[i] & which) { owes[i] &= ~which; if (!--owing) letKnown(); } }
+  /** These pictures of the flow are read now: those of a known film that are not there yet are laid. */
+  function readFlows(...list) {
+    if (owing) for (const i of list) if (owes[i] & FLOW) { known.flow(times[i], flows.target(i)); paid(i, FLOW); }
+  }
+  /** And this one of the wind: the flow of its moment, and the film's of the mirrored one. */
+  function readWind(i) {
+    if (!owing || !(owes[i] & WIND)) return;
+    const at = times[newest] - turnLag(0.5 * (times[newest] + times[i]), known.tau, known.period), b1 = turnBracket(times, newest, count, at);
+    readFlows(i, b1.a, b1.b);
+    known.wind({ b1, b2: null, w2: 0 }, flows.target(i), winds.target(i)); paid(i, WIND);
+  }
   function letGo() { ink = []; laid = []; flows = winds = null; own = [null, null]; page = null; key = ''; inkSides = [0, 0]; velRes = 0; }
   function drop() { freeTargets(gl, [...ink, ...own, page]); flows?.free(); winds?.free(); letGo(); forget(); }
   /** Whether a place of the ring is one of those that have an ink, and how many places it is behind the newest. */
@@ -188,11 +206,12 @@ function createRing({ gl, createFbo, forgotten }) {
     // (the picture before keeps its size: it is read between its own texels)
     try { ink[at] = sized(ink[at], () => eightBits(gl, createFbo, inkSides, wrap)); own[0] ||= ofInk(ctx, wrap); own[1] = sized(own[1], () => ofInk(ctx, wrap)); its = on && !strokes ? own[0] : onPage(ctx, shot, on ? strokes : src, wrap, from); } catch { return false; }
     if (!ink[at]) return false;
-    const fade = fadeOf(ctx);
+    const fade = fadeOf(ctx), ways = [{ ink: on ? before : as, since: dt, next: -1 }];
     if (on) fades[before] = fade;
     fades[at] = fade;
+    readWinds(ways);
     gl.useProgram(grow.prog);
-    aim(u, [{ ink: on ? before : as, since: dt, next: -1 }]);
+    aim(u, ways);
     gl.uniform1i(u.uInk, its.attach(0));
     gl.uniform1i(u.uWas, own[0].attach(1));
     gl.uniform2f(u.uSides, ...inkSides);
@@ -224,6 +243,15 @@ function createRing({ gl, createFbo, forgotten }) {
   }
   /** The moment that the ink of the picture i is of. */
   const inkTime = (i) => times[i] - EARLIER;
+  /** The winds of these ways are read next: those of a known film that are not there yet are laid. (Before the program that reads them is told anything, for they have passes of their own.) */
+  function readWinds(ways) {
+    if (!owing) return;
+    const at = [0, 0, 0];
+    for (const { ink: from, since, next } of ways) {
+      const until = next >= 0 ? times[next] - times[from] : since;
+      for (let a = from, i = 0; i < STRETCHES && (i * every) / STRETCH < until + 1e-6; i++) { a = between(inkTime(from) + ((i + 0.5) * every) / STRETCH, a, at, 0); readWind(at[0]); readWind(at[1]); }
+    }
+  }
   /** The way to the time `at` from the last picture before it that has its ink, or null; `ahead`: how far past the newest it may be asked. */
   function wayTo(at, ahead) {
     const b = turnBracket(times, newest, count, at + EARLIER, ahead);
@@ -234,7 +262,9 @@ function createRing({ gl, createFbo, forgotten }) {
     return { ink: i, since: at - inkTime(i), next: behind(next) < behind(i) && inked[next] ? next : -1 };
   }
   return {
-    forget, drop, onPage,
+    forget, drop, onPage, readWinds,
+    /** Whether some of a known film is still to be laid. */
+    isOwing: () => owing > 0,
     /** Whether there is a film at all, whether it has run a while, and whether it has the flow of every moment that may be asked for. */
     begun: () => count > 0,
     /** Whether the newest picture is to have its ink. */
@@ -260,6 +290,7 @@ function createRing({ gl, createFbo, forgotten }) {
       given = new Float64Array(slots);
       inked = new Uint8Array(slots);
       drawn = new Uint8Array(slots);
+      owes = new Uint8Array(slots);
       inkSides = wantInk; velRes = wantVel; key = now; finest = -1e9;
       every = turnEvery(turn.period); need = turnNeed(turn.period);
     },
@@ -271,7 +302,7 @@ function createRing({ gl, createFbo, forgotten }) {
       try { flows ||= createLayers(gl, ctx.velFmt, velRes, slots, wrap); winds ||= createLayers(gl, ctx.velFmt, velRes, slots, wrap); } catch { return false; }
       const later = !count || clock - times[newest] > 1e-6;
       if (!count || (stays && later)) { newest = (newest + 1) % slots; count = Math.min(slots, count + 1); inked[newest] = drawn[newest] = 0; }
-      take(gl, ctx, shot, from.vel, flows.target(newest), from.aim);
+      take(gl, ctx, shot, from.vel, flows.target(newest), from.aim); paid(newest, FLOW);
       times[newest] = clock; given[newest] = gifts;
       if (later) stays = count === 1 || clock - lastStayed >= apart - 1e-6;
       if (stays) lastStayed = clock;
@@ -279,7 +310,7 @@ function createRing({ gl, createFbo, forgotten }) {
       return true;
     },
     /** And the wind of that moment, of `src` (the flow itself where there is no other). */
-    keepWind(ctx, shot, src, aim) { if (newest >= 0 && winds) take(gl, ctx, shot, src, winds.target(newest), aim); },
+    keepWind(ctx, shot, src, aim) { if (newest >= 0 && winds) { take(gl, ctx, shot, src, winds.target(newest), aim); paid(newest, WIND); } },
     /** Whether the film has an ink of its own yet. */
     hasInk: () => ownOf[1] >= 0,
     /** How often the jets have laid their ink (where it is not said: once more). */
@@ -298,30 +329,25 @@ function createRing({ gl, createFbo, forgotten }) {
       else { ownOf[1] = before; if (!inked[before]) { laid[before] = laidAt(asBy)(inkTime(before), every, laid[before]); rates[before] = inkRate(); inked[before] = 1; } }
       return makeInk(ctx, programs, place(back), place(as), ...rest, laidAt(backBy));
     },
-    /** The film is laid whole, of a flow that is known: `flow(t, target)` puts that of the time t on a target. Its pictures stand at the times that `kept` has pictures of, and the newest at the clock. Gives whether there was room. */
-    layFlow(ctx, flow, clock, start, wrap) {
+    /**
+     * The film is that of a flow that is known: `its` = { flow(t, target): that of the time t is put on a target; wind(now, flow, target): the wind of the flow `flow`, a target, and of the film's at the mirrored moment (flowAt, of any period); tau, period; free() }.
+     * Its pictures stand at the times that `kept` has pictures of, and the newest at the clock, and each is laid when it is first read: in the steps that bring the pressure some eight flows, and the rest with the walks, a few in each (readFlows, readWind). Until Wed 30 Dec 2026 all of
+     * them were laid at once, and again as the pressure had come: 262 passes, 87 copies and 87 pictures handed over within one frame. His phone stood there for 0.07 to 0.11 s each time, twice in the first second of every visit of a view with a time reversal.
+     * Gives whether there was room.
+     */
+    layFilm(ctx, its, clock, start, wrap) {
       const apart = every / TURN_FLOWS, last = clock - (((clock - start) % apart) + apart) % apart;
       forget();
-      try { flows ||= createLayers(gl, ctx.velFmt, velRes, slots, wrap); winds ||= createLayers(gl, ctx.velFmt, velRes, slots, wrap); } catch { return false; }
-      for (let i = 0; i < slots; i++) { times[i] = i < slots - 1 ? last - (slots - 2 - i) * apart : clock; given[i] = 60 * (times[i] - clock) + gifts; flow(times[i], flows.target(i)); }
+      try { flows ||= createLayers(gl, ctx.velFmt, velRes, slots, wrap); winds ||= createLayers(gl, ctx.velFmt, velRes, slots, wrap); } catch { its.free(); return false; }
+      known = its; owes.fill(FLOW | WIND); owing = 2 * slots;
+      for (let i = 0; i < slots; i++) { times[i] = i < slots - 1 ? last - (slots - 2 - i) * apart : clock; given[i] = 60 * (times[i] - clock) + gifts; }
       newest = slots - 1; count = slots; stays = false; lastStayed = last;
-      return true;
-    },
-    /** And its winds, all of them: `blow(now, flow)` gives that of the flow `flow`, a target, and the film's flow at the mirrored moment (flowAt, of any period). */
-    layWinds(ctx, shot, turn, blow) {
-      const { period } = turn, tau = turn.at * turn.part;
-      for (let i = 0; i < slots; i++) {
-        const at = times[newest] - turnLag(0.5 * (times[newest] + times[i]), tau, period), b1 = turnBracket(times, newest, count, at);
-        const wind = b1 && blow({ b1, b2: null, w2: 0 }, flows.target(i));
-        if (!wind) return false;
-        take(gl, ctx, shot, wind, winds.target(i));
-      }
       return true;
     },
     /** The flow of a whole period, back from the newest picture: the pictures' targets and their times, the oldest first; or null while there is none. */
     period(turn) {
       const list = [];
-      for (let n = 0; flows && n < count; n++) { const i = (newest - n + slots) % slots; list.unshift({ t: times[i], target: flows.target(i) }); if (times[newest] - times[i] >= turn.period) return list; }
+      for (let n = 0; flows && n < count; n++) { const i = (newest - n + slots) % slots; readFlows(i); list.unshift({ t: times[i], target: flows.target(i) }); if (times[newest] - times[i] >= turn.period) return list; }
       return null;
     },
 
@@ -336,7 +362,9 @@ function createRing({ gl, createFbo, forgotten }) {
     /** The film's flow at the mirrored moment of the clock's: the pictures round it, or null where the ring does not hold them yet: { b1, b2 (of the film a period before, or null), w2 (how much of that) }. `ahead`: how far past the newest it may be asked. */
     flowAt(turn, clock, ahead) {
       const t = turnTimes(clock, turn.at * turn.part, turn.period), b1 = turnBracket(times, newest, count, t.at, ahead), b2 = b1 && t.w2 > 0 ? turnBracket(times, newest, count, t.at2, ahead) : null;
-      return b1 && (b2 || !(t.w2 > 0)) ? { b1, b2, w2: b2 ? t.w2 : 0 } : null;
+      if (!b1 || (!b2 && t.w2 > 0)) return null;
+      readFlows(b1.a, b1.b); if (b2) readFlows(b2.a, b2.b);
+      return { b1, b2, w2: b2 ? t.w2 : 0 };
     },
     /** The ways to the ink of that moment, { w1, w2, much (how much of the second) }, or null; and to the ink of now. */
     inkAt(turn, clock) {
@@ -600,11 +628,11 @@ export function createTurnGL({ gl, program, createFbo }) {
 
   function fitWind(ctx, wrap) {
     const res = ctx.SIM_RES, vf = ctx.velFmt, dims = `${res}|${vf.internal}|${vf.type}|${wrap}`;
-    if (windFbo && dims === windDims) return true;
+    if (windFbo && dims === windDims) return windFbo;
     freeTargets(gl, [windFbo]);
     windFbo = pictureOf([res, res], vf, wrap);
     windDims = windFbo ? dims : '';
-    return !!windFbo;
+    return windFbo;
   }
   /** The wind of this step, or null while there is no film of its moment. */
   function blow(ctx, turn, domain, keeps, ball) {
@@ -617,18 +645,18 @@ export function createTurnGL({ gl, program, createFbo }) {
     if (ball) return ball.wind(p, () => setFlow(p.u, now, much)) || noRoom();
     return blowPiece(ctx, turn, domain, now, much, ctx.velFbo.read) || noRoom();
   }
-  /** That of a flat or a hyperbolic piece: the flow `vel` with so much of the film's at the moment `now` (flowAt). Null: no room. */
-  function blowPiece(ctx, turn, domain, now, much, vel) {
+  /** That of a flat or a hyperbolic piece: the flow `vel` with so much of the film's at the moment `now` (flowAt), on the picture `into`. Null: no room. */
+  function blowPiece(ctx, turn, domain, now, much, vel, into = fitWind(ctx, wrapOf(gl, domain))) {
     const p = programFor('wind'), { u } = p, SIM = ctx.SIM_RES;
-    if (!fitWind(ctx, wrapOf(gl, domain))) return null;
+    if (!into) return null;
     gl.useProgram(p.prog);
     setPartner(u, turn, domain, 0);
     gl.uniform1i(u.uRes, SIM);
     gl.uniform1i(u.uVelocity, vel.attach(0));
     setFlow(u, now, much);
     if (domain.kind === 'E') { const { A } = turn.flat; gl.uniform4f(u.uGA, A[0], A[1], A[2], A[3]); }
-    ctx.blit(windFbo.fbo, SIM, SIM);
-    return windFbo;
+    ctx.blit(into.fbo, SIM, SIM);
+    return into;
   }
   function wind(ctx, turn, domain, keeps, far) {
     if (!ready(ctx, turn, domain) || !far || !films) return null;
@@ -646,6 +674,7 @@ export function createTurnGL({ gl, program, createFbo }) {
 
   /** The flow of a period, taken off the card, where there is one; or null; with `asked.soon` it is told that, a little later. (Of a ball there is none: its film is of a page, at the partners' places, and its flow on a cube.) */
   function read(ctx, turn, domain, asked) {
+    if (ring.isOwing()) { ctx.setPassState(); ctx.setVp(0, 0); }
     const list = on && baked && !stuck && domain.kind !== 'S' ? ring.period(turn) : null;
     return list && attempt(() => (asked?.soon ? filmSoon : filmOf)(gl, createFbo, ctx.velFmt, list, turn.period, asked)) || null;
   }
@@ -656,19 +685,39 @@ export function createTurnGL({ gl, program, createFbo }) {
     if (domain.kind === 'S' || !films || !isFilm(kept, turn.period)) return false;
     ready(ctx, turn, domain);
     if (!on || !made || stuck) return false;
-    const wrap = wrapOf(gl, domain), { velFmt, velFbo, SIM_RES } = ctx, [w, h] = kept.side, shot = programFor('shot'), wide = velFmt.format === gl.RGBA ? 4 : 2;
-    const sheet = attempt(() => createFbo(w, h, velFmt.internal, velFmt.format, gl.FLOAT, gl.LINEAR, wrap)), numbers = new Float32Array(wide * w * h);
-    if (!sheet) return false;
-    const flow = (t, target) => {
-      filmAt(kept, t, numbers, wide);
-      sheet.attach(0); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, velFmt.format, gl.FLOAT, numbers);
-      take(gl, ctx, shot, sheet, target);
-    };
-    const laid = ring.layFlow(ctx, flow, clock, kept.start, wrap) && ready(ctx, turn, domain)
-      && ring.layWinds(ctx, shot, turn, (now, from) => { copy(from, velFbo.write); return blowPiece(ctx, turn, domain, now, 1, velFbo.write); });
-    if (laid) { flow(clock, { fbo: velFbo.write.fbo, w: SIM_RES, h: SIM_RES }); velFbo.swap(); share = 1; sharedAt = clock; } else ring.forget();
-    freeTargets(gl, [sheet]);
+    const { velFbo, SIM_RES } = ctx, its = fitWind(ctx, wrapOf(gl, domain)) && knownFilm(ctx, turn, domain, kept);
+    if (!its) return false;
+    const laid = ring.layFilm(ctx, its, clock, kept.start, wrapOf(gl, domain)) && ready(ctx, turn, domain);
+    if (laid) { its.flow(clock, { fbo: velFbo.write.fbo, w: SIM_RES, h: SIM_RES }); velFbo.swap(); share = 1; sharedAt = clock; } else ring.forget();
     return laid;
+  }
+  /** How the pictures of the film `kept` are laid (ring.layFilm), on three small pictures of its own, for they are laid in the middle of a step and before a frame, and nothing of those is touched. Null: no room. */
+  function knownFilm(ctx, turn, domain, kept) {
+    const wrap = wrapOf(gl, domain), { velFmt } = ctx, [w, h] = kept.side, shot = programFor('shot'), wide = velFmt.format === gl.RGBA ? 4 : 2, numbers = new Float32Array(wide * w * h);
+    const sheet = attempt(() => createFbo(w, h, velFmt.internal, velFmt.format, gl.FLOAT, gl.LINEAR, wrap));
+    let from = null, blown = null;
+    const free = () => { freeTargets(gl, [sheet, from, blown]); from = blown = null; };
+    /** (As large as the flow is now: the engine may go over to another grid meanwhile.) */
+    function fit() {
+      const res = ctx.SIM_RES;
+      if (from?.w !== res) { freeTargets(gl, [from, blown]); from = pictureOf([res, res], velFmt, wrap); blown = from && pictureOf([res, res], velFmt, wrap); }
+      return blown;
+    }
+    if (!sheet || !fit()) { free(); return null; }
+    return {
+      tau: turn.at * turn.part, period: turn.period, free,
+      flow(t, target) {
+        filmAt(kept, t, numbers, wide);
+        sheet.attach(0); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, velFmt.format, gl.FLOAT, numbers);
+        take(gl, ctx, shot, sheet, target);
+      },
+      wind(now, flow, target) {
+        // (no room for the two on another grid: that wind is the flow alone)
+        if (!fit()) { copy(flow, target); return; }
+        copy(flow, from);
+        take(gl, ctx, shot, blowPiece(ctx, turn, domain, now, 1, from, blown), target);
+      },
+    };
   }
   /** A picture into another, whatever their sizes. */
   function copy(from, to) {
@@ -787,9 +836,10 @@ export function createTurnGL({ gl, program, createFbo }) {
    * picture, for the first; or null.
    */
   function drawLayer(ctx, turn, domain, ball, into, { w1, w2, much }, isCaught, mine = null) {
-    const { prog, u } = programs.get('layer');
+    const { prog, u } = programs.get('layer'), ways = w2 ? [w1, w2] : [w1];
+    ring.readWinds(ways);
     gl.useProgram(prog);
-    const rows = setWalk(ctx, u, domain, ball, w2 ? [w1, w2] : [w1]), drawn = isCaught ? ring.drawnOn(w1) : mine;
+    const rows = setWalk(ctx, u, domain, ball, ways), drawn = isCaught ? ring.drawnOn(w1) : mine;
     setPartner(u, turn, domain, 3);
     gl.uniform1i(u.uTurned, isCaught ? 1 : 0);
     gl.uniform2f(u.uSides, into.w, into.h);
