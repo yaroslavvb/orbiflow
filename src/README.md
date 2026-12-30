@@ -127,8 +127,8 @@ The largest engine, some hundred and forty files, from the page down to the card
   until they are there; a painter with many makes those that its picture is drawn with, and the others at rest, one at a time
   (`chain-gl-programs.js`); what one press can bring is begun before it (`prepareAhead`, in `page-copies.js` and `disc.js`): at rest, or
   under a picture that moves once a hand is at a list (`isNear`; what a new print of the short list is drawn with goes into `LISTED`,
-  `plan-pane.js`); and at rest it is drawn with too, under the picture that stands (`prepareList`, `disc.js`), so that no press shows the 2D canvas's.
-  `node tools/cold-opening.mjs --go '#k=…@<ms>'` says for how many pictures one did. Never one that opens a WebGL context of its own where the browser has no room for all of them (`hasRoomForAll`, `rooms.js`): Chrome on Android keeps eight.
+  `plan-pane.js`). Never one that opens a WebGL context of its own where the browser has no room for all of them (`hasRoomForAll`, `rooms.js`): Chrome on Android keeps eight.
+  At rest it is drawn with as well, onto the canvas and under the picture that stands (`prepareList`, `disc.js`), or its first press shows the 2D canvas's picture; `node tools/cold-opening.mjs --go '#k=…@<ms>'` says for how many.
 - **A painter with a canvas and a WebGL context of its own** opens it by `openContext` (`rooms.js`), under a name that stands in that file's list, and says when its picture is in sight and how it lets go of what was made on it. Nobody else in `src/`
   opens one (`test/rooms.test.js`).
 - **What is kept on a 2D canvas from one picture to the next** goes with the browser's graphics process, as every context does: a phone ends that for a page that was put away. Such a canvas is handed to `whenEmptied`
