@@ -1011,6 +1011,8 @@ Left by the parts of 24 Dec that make everything ahead (Hub #544), each seen in 
 - **A press that comes at once is served where the card links beside its line** (his laptop, and as far as we know his iPads). It still waits on a phone, whose card links in its line; out of the running Jets where the list was never open; and on the round charts of a flat surface, which have the canvas's painter for 0.3 to 0.5 s.
 - **To see on his phone after the release of Sun 27 Dec 2026:** the first visit has no stand of over five pictures in its first second (`skipEvents`), and no task over 0.1 s before its first picture. Such a phone links its
   programs in the line of its work, one after another, and the page knows it now (`src/card-programs.js`); it was tried on a stand-in card alone.
+- **Seen on his phone on 29 December** (builds b9582a2 and 91c48f8), and it is no first visit's matter alone: four visits to `∗442` at 1.75 times in the Jets on the inverted plane, with time turned round, lost 15 to 19 pictures each at their beginning.
+  In the one looked at closely two pictures stood for 90 ms, 0.85 and 1.09 s after the page opened, as the finer window of the Jets is drawn with for the first time (`fluid.render`). Draw it once under the picture before it is needed, as the presses of a print have it now (`src/page-copies.js`).
 - On an iPad: time how long a finger waits that lands while the row at rest is running.
 
 ### 58. Small ones of the big release of 24 December
@@ -1350,6 +1352,18 @@ Found while the flat Quotient was made one mesh (`REQUESTS.md`, n-1229-164402).
 - **Ten cells of the budget's sample are over on `main`**, all on `∗532` for the 2D canvas's calls of its dashed lines: the Clocks on the globe in a zoom (desktop and tablet) and in Lee's triangle in a drag, a zoom and Play, Draw on the stereographic plane in the same three, the Scrolls on the projective disc in a drag and Play. Two sessions met them on 29 and 30 December and left them. The dashes are being drawn by the card in session a87f4f8c's branch (Hub #654); set the cells once that is in.
 
 **Done when** each is mended, or tried on the Pixel 10 and found right.
+
+### 77. What a slider under the scissors left (30 December)
+
+Found while a picture under it was made cheaper (`REQUESTS.md`, Hub #656).
+
+- **In the Jets, the Fluid and Draw the names of the ends stand on a flat shape under the scissors**, a letter on a dark plate at each tip (`2222`; seen on main's page, Wed 30 Dec 2026, at the laptop's size and a phone's). The still prints lost them on 29 Dec. On a phone the canvas over the flow can go without names, for nobody sees the pane (`optionsOf`, `src/page-draw2-plane.js`; `tagsSeeded` has to stay, or a slider draws that canvas in every picture). Beside the pane it would be painted twice, without them for the shape and then with them.
+- **`tools/perf/budget.mjs` has no hand for a slider**, so nothing would have told of three drawings. It would open a surface with a cut of its own and `dec=1`, take the Length of the open card (`#cards input[type=range]`), give it a value and an `input` event a frame, from a tenth to nine tenths, and count from the third picture on: at a phone's size and the laptop's, with the Surface in front and then the Pattern, `2222`, `5555` and `oo` in the prints of the short list. The first pull of a visit is a cell of its own, for what is made ahead shows there.
+- **The walk round a feature** (`rims`, `src/collars-h.js`), 15 % of a picture of `5555`: its loops are made anew at each call, so the engine compiles them over and over. Its last digits go by the way of the walk, so nothing may be left out earlier.
+- **The dearest of the class**: the Quotient of `222∞` in the Pattern, 5.4 million lines a picture, over half of them its list of copies; the Weave of `5555`, 2.8 million, over half of them its search.
+- **What Unfold draws goes by the size of the Pattern's canvas**, which takes its new size there only because the telemetry asks for the box. Whoever draws should ask.
+
+**Done when** each is mended, or tried and found right.
 
 ## Waits on his word
 

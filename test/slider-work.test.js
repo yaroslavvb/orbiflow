@@ -21,7 +21,7 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), P
 /** The views, by what their cut's two sliders ask at the most, in thousands of lines a picture: [the Length, the Twist]. (Until Wed 30 Dec 2026: 2,075 and 2,150; 795 and 1,213. As this was written: 1,584 and 1,560; 411 and 552) */
 const VIEWS = {
   'k=5555&p=01a.a23&c=3.23384_0.244_1&print=pebbles&marks=0&tab=surface': [1740, 1720],
-  'k=2222&e=01.32_2_0_1&print=pebbles&marks=0&tab=surface': [450, 610],
+  'k=2222&e=01.32_2_0_1&print=pebbles&marks=0&tab=surface': [430, 570],
 };
 let dir = '';
 after(() => { closePage(); if (dir) fs.rmSync(dir, { recursive: true, force: true }); });
