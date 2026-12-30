@@ -11,7 +11,7 @@ import { coneRing, coneDir, spikeDims } from '../src/zipspike.js';
 import { parseSignature, makeModel, featuresOf } from '../src/model.js';
 import { FAMOUS } from '../src/famous-data.js';
 import { ballOf, buildScene, slots, zippedLine } from '../src/vendor/zipper/zipper/view.js';
-import { rimsOf, rimWithLoops } from '../src/vendor/zipper/zipper/lie.js';
+import { rimsOf } from '../src/vendor/zipper/zipper/lie.js';
 import { cameraMatrices, makeCamera, viewFromAzEl } from '../src/vendor/zipper/render3d-camera.js';
 import { hiddenBehind } from '../src/vendor/zipper/render3d-mesh.js';
 import { createSelfCross } from '../src/self-cross.js';
