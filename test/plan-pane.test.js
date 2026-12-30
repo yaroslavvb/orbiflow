@@ -494,9 +494,11 @@ test('likelyNext: what the picture at hand is drawn with, and moves through, com
   assert.deepEqual(from({ on: 'E' }), ['ground', 'weave', 'kagomePoly', 'flatSheet', 'comma', 'ribbon', 'cone', 'line', 'meshCopy', 'gather', 'flowPlaneFast']);
   assert.ok(from({ on: 'H' }).indexOf('sheetFill') < from({ on: 'H' }).indexOf('flowDiscFast') && !from({ on: 'H' }).includes('flowPlaneFast'));
   // (and what is linked where a press may be near: what the prints of the short list are drawn with, at rest and as they move)
-  assert.deepEqual(plan_.linkedForPress('H', 'klein'), ['ground', 'weave', 'kagomePoly', 'sheetFill', 'sheetLine', 'cone', 'line', 'flowChart', 'meshCopy', 'gather']);
-  for (const [kind, chart] of [['H', 'disc'], ['H', 'band'], ['E', 'plane']]) assert.ok(plan_.linkedForPress(kind, chart).every((name) => from({ on: kind }).includes(name)));
-  assert.deepEqual(plan_.linkedForPress('S', 'globe'), []);
+  assert.deepEqual(plan_.linkedForPress({ kind: 'H', chart: 'klein' }), ['ground', 'weave', 'kagomePoly', 'sheetFill', 'sheetLine', 'cone', 'line', 'flowChart', 'meshCopy', 'gather']);
+  for (const [kind, chart] of [['H', 'disc'], ['H', 'band'], ['E', 'plane']]) assert.ok(plan_.linkedForPress({ kind, chart }).every((name) => from({ on: kind }).includes(name)));
+  assert.deepEqual(plan_.linkedForPress({ kind: 'S', chart: 'globe' }), []);
+  assert.deepEqual(['flat', undefined], [plan_.linkedForPress({ kind: 'E', chart: 'plane', isStrip: true }).at(-1), plan_.linkedForPress({ kind: 'E', chart: 'plane' }).find((name) => name === 'flat')], 'a strip has the tint beyond its edges with its marks');
+  assert.deepEqual([plan_.linkedForPress({ kind: 'H', chart: 'disc', hasCusps: true }).at(-1), plan_.firstOfPress({ kind: 'H', chart: 'disc', hasCusps: true }).at(-1), plan_.firstOfPress({ kind: 'H', chart: 'disc' }).some((key) => /cusp/.test(key))], ['cuspFill', 'cuspFill canvas', false], 'and the Quotient of a surface with cusps what fills them');
 });
 
 test('planPlane, planStrands and planShutter read the facts they are said to read, and no others; they write none', () => {

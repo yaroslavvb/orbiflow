@@ -24,6 +24,7 @@ import { shaderCompile } from './shader-compile.js';
 import { programsAhead, programsAtOnce, onSmallPicture } from './programs-ahead.js';
 import { later } from './loop.js';
 import { cardIsBusy, drawFirst, nameOfTexts, turnsOf } from './first-draw.js';
+import { metBefore } from './card-programs.js';
 import { blurOnsetRamp, exposureSpan } from './chain-gl-geom.js';
 import { radialTravelPx, softEnd } from './exposure.js';
 import { sphereDashSpec, buildCircleDashArcs } from './sphere-dashes.js';
@@ -271,6 +272,11 @@ function patchBasis(viewT, F) {
   return [R[0], R[1], R[2], D[0], D[1], D[2], F[0], F[1], F[2]];
 }
 
+/** What the page's record has of the ball's first draws: of the still ball's program, and of the one that ends a turn. */
+const ballKey = (i) => nameOfTexts(GLOBE_SPECS[i][0], GLOBE_SPECS[i][1]) + 'canvas';
+/** Did the card make them on an earlier visit? */
+export const isBallMet = () => [0, 2].every((i) => metBefore.has(ballKey(i)));
+
 export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
   if (!gl) return null;
   const asyncCompile = !!(opts && opts.asyncCompile);
@@ -315,7 +321,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
       // (the still ball's program and the one that ends a turn draw onto the canvas, and are made there one by one as long as nothing is
       // shown on it: the ball's first picture made both, 131 ms on an M5)
       firstDraws: (i, made) => (isShown() || (i !== 0 && i !== 2) ? [] : [{
-        key: nameOfTexts(GLOBE_SPECS[i][0], GLOBE_SPECS[i][1]) + 'canvas', weight: GLOBE_SPECS[i][0].length + GLOBE_SPECS[i][1].length, last: !isNext(),
+        key: ballKey(i), weight: GLOBE_SPECS[i][0].length + GLOBE_SPECS[i][1].length, last: !isNext(),
         draw() {
           if (isShown()) return false;
           if (i === 2) screenWarmed = true;

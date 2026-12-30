@@ -10,6 +10,7 @@ import { makeModel, parseSignature, decode } from './model.js';
 import { named } from './page-address.js';
 import { shaderCompile } from './shader-compile.js';
 import { jetsLike } from './print-kinds.js';
+import { isBackAtHand } from './programs-ahead.js';
 import { nearKey } from './float-place.js';
 
 export function createPageBoot({ page, parts, dom: { $, search, rootEl, framed, activeAllPtrs } }) {
@@ -68,7 +69,8 @@ export function createPageBoot({ page, parts, dom: { $, search, rootEl, framed, 
     const isNear = () => isAtKey && !parts.layout.shown3();
     // (the pause between two strokes of a scroll is no rest)
     const handRests = () => !activeAllPtrs.size && performance.now() - page.hand.lastInputAt > 250 && !disc.holding() && !disc.moving() && !page.hand.glide && !stage.wheeling();
-    const quiet = () => page.view.m && (isNear() || (handRests() && !parts.play.getPlay())) && !shaderCompile.getState().active;
+    // (nobody waits for the link of what the system has kept. In these same seconds page-copies.js makes what a press of a print may ask for, and the figure's programs came 0.1 to 0.3 s later for it than they had)
+    const quiet = () => page.view.m && (isNear() || (handRests() && !parts.play.getPlay())) && (!shaderCompile.getState().active || isBackAtHand());
     const isTorus = () => page.view.m?.st?.key === 'o';
     const soon = (ms) => { clearTimeout(timer); timer = setTimeout(() => loop.afterPicture('stage3.warm', step, 2), ms); };
     const step = () => {

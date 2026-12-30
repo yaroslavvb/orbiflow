@@ -158,8 +158,8 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     const [vs, fs] = SPECS[kind], turn = chainGL.willFold(kind);
     const draws = ['canvas', 'light'].map((way) => ({
       name: 'fold' + kind, way, key: nameOfTexts(vs, fs) + way, weight: vs.length + fs.length, last: turn !== 'first' && way !== 'canvas',
-      draw() {
-        if (lost || disposed || (way === 'canvas' && chainGL.isActive())) return false;
+      draw(isUnder = false) {                              // (isUnder: the picture is painted over it: chain-gl-programs.js, underPicture)
+        if (lost || disposed || (way === 'canvas' && chainGL.isActive() && !isUnder)) return false;
         gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, wallUbo);
         drawFirst(gl, chainGL.getEmptyVao(), made, { into: way === 'canvas' ? null : { internal: gl.SRGB8_ALPHA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE } });
       },

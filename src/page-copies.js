@@ -14,6 +14,8 @@ import { loop, request, pictureDue } from './loop.js';
 import { requestFrame, cancelFrame } from './ahead.js';
 import { usesScrollLayout } from './print-kinds.js';
 import { shaderCompile } from './shader-compile.js';
+import { thePace } from './first-draw.js';
+import { isBackAtHand } from './programs-ahead.js';
 import { primsFor } from './draw-prims-gl.js';
 import { picToPieceRaw } from './fluid-domain.js';
 import { scrollToPiece } from './scroll-frame.js';
@@ -71,10 +73,10 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
     dark: parts.theme.isDark, asSeen: (draw) => !fluid.isAwaited() && parts.loop.asSeen(draw), isForPress: () => isForPress(),
     isRuled: () => !!parts.loop.isPrintRuled?.(),
   };
-  let drawnAt = 0;                                                              // (when the pattern was last drawn, by the pane or by a view alone)
+  let drawnAt = 0, ownAt = -Infinity;                                           // (when the pattern was last drawn, by the pane or by a view alone; and when by a view alone)
   /** A frame that a view draws while the pattern stands is the pattern's to the meters; the Surface that wears the print is painted anew by it. */
   const ownFrame = (view) => (t) => {
-    drawnAt = performance.now();
+    drawnAt = ownAt = performance.now();
     if (paintingTorus()) { parts.loop.torusPrint.paint(); return; }
     parts.loop.noteOwnFrame();
     parts.meters.recordFrame('pattern', t);
@@ -157,29 +159,43 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   // to a step: on a card that does that beside its line no picture waits for it, and a press then finds all but the first draws. (These hold the card, and are left to the hand at the list, but for those that it built
   // on an earlier visit.)
   const STILL_MS = 1000, CALM_MS = 3000, ASIDE_MS = 250;
+  // Before all of it the page that rests draws with what the prints of the short list are drawn with, under its own picture (disc.js, prepareList). Until Tue 29 Dec 2026 none of that was made ahead, and the first press of each showed the 2D
+  // canvas's picture for two to thirteen pictures (n-1229-164402). Where the system has kept what is built of the programs (isBackAtHand) nobody need wait a second for that, nor three beside a print that runs by itself.
+  // (once a motion has ended the picture at rest is drawn within that: page-lod.js, untilRest)
+  const SOON_MS = 200;
+  /** The Clocks' own painters, of which one has a context of its own. */
+  const copies = () => clocksView.prepareAhead(usesScrollLayout(print.kind) && print.kind !== 'draw');
+  /** Does the picture go on, by the page's loop or by a view that draws alone? */
+  const goesOn = () => loop.isActive() || performance.now() - ownAt < 100;
   const hand = { prints: false, views: false, figure: false }, LISTS = { prints: () => parts.printMenu.isPrintMenuOpen(), views: () => parts.views.isNoteOpen() };
   /** May a press be about to choose another of these, the 'prints' or the 'views', or to bring the 'figure'? */
   const isNear = (what) => hand[what] || !!LISTS[what]?.();
   /** Is one near that these painters may be made for under a picture that moves? (Another view of a fluid is the fluid's own to make: page-fluid.js.) */
-  const isForPress = () => loop.isActive() && (isNear('prints') || (isNear('views') && !fluidy())) && disc.mayComeAhead();
+  const isForPress = () => goesOn() && (isNear('prints') || (isNear('views') && !fluidy())) && disc.mayComeAhead();
   /** One first draw more of those that a print waits for as it is pressed. True while there may be more. */
   const drawForPress = () => isNear('prints') && disc.firstDrawForPress({ moves: !!parts.play.getPlay(), whole: parts.printMenu.isWholeListOpen() });
   const up = { kind: '', chart: '', print: '' };
   // (beside: how far that has come, 'soon', 'now' or 'done'; and since when nothing else has been made)
   const beside = { is: 'done', from: 0 };
+  /** Is it for next to nothing here, and the card in time with the pictures as it is? */
+  const isLight = () => isBackAtHand() && !parts.meters.governor.tier;
   /** Has the print run by itself for a while, with no hand on the page and nothing else that moves? */
-  const isCalm = () => !disc.hasHand() && !disc.moving() && !page.hand.glide && !parts.play.getPlay() && performance.now() - Math.max(beside.from, page.hand.lastInputAt || 0) >= CALM_MS;
+  const isCalm = () => !disc.hasHand() && !disc.moving() && !page.hand.glide && !parts.play.getPlay() && performance.now() - Math.max(beside.from, page.hand.lastInputAt || 0) >= (isLight() ? SOON_MS : CALM_MS);
   /** A step of what goes on beside it: how long until the next, ms. */
   function goBeside() {
     // (the Surface's own go first: they are finished one after another between the pictures, and each waits for whatever is being linked. Joined as they were, the print of the Surface was drawn with 0.6 s after a mouse had come to its tab, for 0.2)
-    const isMaking = shaderCompile.getState().active || parts.stage.isComing(page.view.m?.st?.key === 'o');
+    // (whether it need not wait shows with the first programs of the print that is up)
+    const isQuick = isLight(), pause = isQuick ? 24 : beside.is === 'now' || !thePace.isTold() ? ASIDE_MS : STILL_MS, isMaking = shaderCompile.getState().active || (!isQuick && parts.stage.isComing(page.view.m?.st?.key === 'o'));
     if (isMaking && beside.is === 'soon') beside.from = performance.now();
     // (a hand at the Surface's tab has the programs of that figure drawn with, one after another, and each waits for what is being made here: page-boot.js, warmStageLater)
-    if (isMaking || hand.figure || !isCalm()) return beside.is === 'now' ? ASIDE_MS : STILL_MS;
+    if (isMaking || hand.figure || !isCalm()) return pause;
     beside.is = disc.prepareAside() ? 'now' : 'done';
-    return beside.is === 'now' ? ASIDE_MS : STILL_MS;
+    if (beside.is === 'done' && isQuick && disc.kind === 'H' && clocksView.isMet()) copies();     // (what a hyperbolic surface's Clocks are painted by, at every pixel)
+    return beside.is === 'done' ? STILL_MS : pause;
   }
-  let aheadTimer = 0, due = [], isOwn = false;                                  // (isOwn: the next picture may be one that this asked for itself, and no end of the rest)
+  /** What the prints of the long list are drawn with, and then all else that a press or a hand may ask for. */
+  const theRest = () => !isForPress() && (disc.prepareList(true) || disc.firstDraw());
+  let aheadTimer = 0, due = [], isListed = true, isOwn = false;                 // (isListed: the prints of the list have all that they are drawn with; isOwn: the next picture may be one that this asked for itself, and no end of the rest)
   function lookAhead() {
     if (disc.hasNamesToCome()) loop.afterPicture('names', disc.nameAhead, 2);
     if (!isOwn) drawnAt = performance.now();
@@ -189,19 +205,19 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
     if (up.kind !== kind || up.chart !== chart || up.print !== print.kind) {
       up.kind = kind; up.chart = chart; up.print = print.kind;
       beside.is = 'soon'; beside.from = performance.now();
-      const copies = () => clocksView.prepareAhead(usesScrollLayout(print.kind) && print.kind !== 'draw');
+      isListed = kind === 'B';
       due = kind === 'B' ? [] : [
         () => { disc.prepareGL(); if (isForPress()) copies(); },                // (the Clocks have a context of their own: where a press is near both are begun at once)
         () => disc.prepareAhead(),
         copies,
         () => { if (kind !== 'S') primsFor(disc.getChainGL()?.peekGL()); },
         ...(kind === 'S' ? [] : [() => !isForPress() && disc.prepareBall()]),   // (one of them at a time, and not under a picture that moves)
-        () => !isForPress() && disc.firstDraw(),                                // (one at a time: as long as it says that there may be more)
+        theRest,                                                                // (one at a time: as long as it says that there may be more)
       ];
     }
     // (not for each view once: a context that the browser took away has them all before it again when it is given back)
-    if (!due.length && disc.hasFirstDraws()) due = [() => !isForPress() && disc.firstDraw()];
-    if (due.length && !aheadTimer) aheadIn(STILL_MS);
+    if (!due.length && disc.hasFirstDraws()) { due = [theRest]; isListed = false; }
+    if (due.length && !aheadTimer) aheadIn(isListed ? STILL_MS : SOON_MS);
   }
   /** The next of them so much later; and where a picture moves right after one of its pictures, or in a turn of its own where they leave no time over (the press comes a second later). */
   function aheadIn(ms) {
@@ -212,8 +228,14 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
     aheadTimer = 0;
     if (!parts.layout.shown2()) { up.kind = ''; return; }
     if (loop.isPaused()) return;                                                // (the page sleeps, and nothing in it wakes by itself: its next picture asks again)
-    const isNow = isForPress();
-    let wait = isNow ? 0 : !loop.isActive() ? drawnAt + STILL_MS - performance.now() : beside.is === 'done' ? STILL_MS : goBeside(), more = false;
+    // (out of sight nothing is made ahead, nor while a fluid was put on and the card is at its programs)
+    if (globalThis.document?.hidden || fluid.isAwaited()) { aheadIn(STILL_MS); return; }
+    const isNow = isForPress(), rests = !isNow && !goesOn(), rested = performance.now() - drawnAt;
+    if (rests && !isListed && rested >= (isBackAtHand() ? SOON_MS : STILL_MS)) {
+      if (disc.prepareList(isBackAtHand())) { aheadIn(24); return; }
+      isListed = true;
+    }
+    let wait = isNow ? 0 : rests ? STILL_MS - rested : beside.is === 'done' ? STILL_MS : goBeside(), more = false;
     if (!(wait > 0)) {
       wait = isNow ? 24 : 100;                                                  // (first what the picture that is up waits for itself)
       if (!shaderCompile.getState().active) {
@@ -222,7 +244,8 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
         if ((isOwn = more)) wait = 24;
       }
     }
-    if (due.length || more) aheadIn(wait);
+    // (whether the list's can come sooner shows as the painter does)
+    if (due.length || more) aheadIn(rests && !isListed ? Math.min(wait, SOON_MS) : wait);
   }
   for (const [what, id] of [['prints', 'print-pick'], ['views', 'views-key']]) nearKey($(id), { comes() { hand[what] = true; aheadIn(0); }, leaves() { hand[what] = false; } });
   nearKey($('tab-surface'), { comes() { hand.figure = true; }, leaves() { hand.figure = false; } });

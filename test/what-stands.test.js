@@ -29,7 +29,7 @@ after(() => { if (dir) fs.rmSync(dir, { recursive: true, force: true }); });
 const rest = (n) => Array.from({ length: n }, () => ({ act: 'rest' }));
 const address = (hash) => ({ act: 'address', hash }), menu = (print) => ({ act: 'run', js: `o.setPrint("${print}")` });
 
-const FLUID = 'canvas(#stage2>2)', RIPPLES = 'canvas(#stage2>3)';   // (the two engines' canvases, by their place on the stage)
+const FLUID = 'canvas(#stage2>2)', RIPPLES = 'canvas(#stage2>3)', PATTERN = 'canvas(#stage2>4)';   // (the two engines' canvases, and that of the pattern's painter, by their place on the stage)
 /**
  * What is done to the stage, in the words of the twin's log. (The two engines' own calls say nothing here: their programs are drawn with, and
  * the fields of the one that goes are emptied. That neither draws on its canvas meanwhile, fluid-first-draws.test.js tries.)
@@ -53,7 +53,10 @@ async function through(file, at, change, comes, first = null, n = 40) {
   const old = lines.slice(0, from), away = old.findLast((l) => l.startsWith(`style ${FLUID} visibility =`))?.endsWith('hidden') && old.some((l) => l.startsWith(`paint ${FLUID} `));
   const putBack = (l) => away && l.startsWith(`style ${FLUID} visibility =`) && !l.endsWith('hidden');
   // (and one that never had a picture may be given its size: nobody sees that)
-  const isBare = !old.some((l) => l.startsWith(`paint ${comes} `)), unseen = (l) => isBare && l.startsWith(`set ${comes}.`);
+  const isBare = !old.some((l) => l.startsWith(`paint ${comes} `));
+  // (nor what the pattern's painter is told on a canvas that is hidden: beside a print that runs by itself its programs are made ahead of a press, page-copies.js)
+  const isOut = !lines.slice(0, from + start).some((l) => l.startsWith(`style ${PATTERN} visibility =`) && !l.endsWith('hidden'));
+  const unseen = (l) => (isBare && l.startsWith(`set ${comes}.`)) || (isOut && l.startsWith(`paint ${PATTERN} `));
   return {
     stood: frames.filter((i) => i < start).length, away: !!away,
     changed: after.slice(0, start).filter((l) => (onStage(l) && !unseen(l)) || putBack(l)),
@@ -64,11 +67,12 @@ async function through(file, at, change, comes, first = null, n = 40) {
 test('by an address and by the menu, nothing on the stage changes until the Jets, or the Ripples, have their first picture', async () => {
   const file = builtPage();
   const WAYS = [
-    ['#k=2345&print=weave', address('k=2222&print=jets'), FLUID, 'the Weave, and an address with the Jets on another surface'],
+    // (once all is linked that a press may bring: a program that is made paints nothing, and is a line of that canvas all the same)
+    ['#k=2345&print=weave', address('k=2222&print=jets'), FLUID, 'the Weave, and an address with the Jets on another surface', null, 60],
     ['#k=632&print=waves', address('k=632&print=jets'), FLUID, 'the Ripples, and an address with the Jets'],
     // (as soon as that: a flat surface that has stood for a moment has begun all of it, fluid-first-draws.test.js)
     ['#k=632&print=jets', address('k=3333&print=jets'), FLUID, 'the Jets on a flat surface just opened, and an address with one of negative curvature', null, 3],
-    ['#k=3333&print=chain', menu('jets'), FLUID, 'the Chains, and the Jets from the menu'],
+    ['#k=3333&print=chain', menu('jets'), FLUID, 'the Chains, and the Jets from the menu', null, 60],
     ['#k=3333&print=jets', menu('waves'), RIPPLES, 'the Jets, and the Ripples from the menu'],
     ['#k=3333&print=jets', address('k=532&print=jets'), FLUID, 'the Jets, then the Clocks on a ball, and an address with the Jets there', address('k=532&print=clocks')],
   ];

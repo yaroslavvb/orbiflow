@@ -1,7 +1,7 @@
 // programs-ahead.test.js: a painter's programs are made between the pictures, and a picture that asks for them is answered at once (src/programs-ahead.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { turnsOf } from '../src/first-draw.js';
+import { thePace, turnsOf } from '../src/first-draw.js';
 import { painterAhead, programsAhead } from '../src/programs-ahead.js';
 import { createShaderCompileManager } from '../src/shader-compile.js';
 import { firstBusy } from '../src/shader-progress-ui.js';
@@ -89,6 +89,19 @@ test('each step waits until the card is through with the one before; those that 
     through = true; p.rest();
     assert.deepEqual([ran.join(''), !!ahead.ask()], ['ab', true]);
   }
+});
+
+test('nor does one wait where the system has kept what is built of them; and the next visit knows of them all the same', () => {
+  const p = page(), ran = [], noted = [], sent = [];
+  p.linked();
+  Object.assign(turnsOf(p.gl), { sent: (key) => { sent.push(key); }, noted: (key) => { noted.push(key); } });
+  const { note } = thePace, was = [thePace.isTold(), thePace.isKept()];
+  note(20000, 4);
+  try {
+    const ahead = programsAhead({ context: () => p.gl, specs: SPECS, furnish: () => [() => { ran.push('a'); }, () => { ran.push('b'); }] }, p.with);
+    ahead.ask(); p.rest();
+    assert.deepEqual([was, thePace.isKept(), ran.join(''), !!ahead.ask(), sent, noted.filter(Boolean).length], [[false, false], true, 'ab', true, [], 1]);
+  } finally { note(0, 1e6); }                              // (for the other tests in this file it is a card that has to build them)
 });
 
 test('and in the page\'s own queue: a task to each step, so that a picture can come between two of them', async () => {

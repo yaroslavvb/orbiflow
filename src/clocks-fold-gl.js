@@ -547,6 +547,8 @@ export function createFoldStage(under, redraw = null, lines = false, isForPress 
       const mine = here(), pane = disc.getChainGL?.()?.peekGL?.();
       return !!pane && !!foldPainter(pane, redraw) && !!mine;
     },
+    /** Whether the card made both on an earlier visit. */
+    isMet: () => made.isMet() && foldPainter.isMet(),
     hide() { if (cv && shown) { cv.hidden = true; shown = false; } },
     isShown: () => shown,
     canvas: () => cv,

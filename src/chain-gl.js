@@ -9,7 +9,7 @@ import { bindDeepUniforms } from './hyp-deep-zoom.js';
 import { bindRadialUniform, goesByLine } from './radial-chart.js';
 import { defineFlag, flag } from './flags.js';
 import { defineKnob, knob } from './knobs.js';
-import { createSphereCubemapPass } from './sphere-gl.js';
+import { createSphereCubemapPass, isBallMet } from './sphere-gl.js';
 import { createChainGpuTimer } from './gpu-monitor.js';
 import { nowMs, touchScreen } from './browser.js';
 import { createKagomeCells } from './kagome-geom.js';
@@ -925,8 +925,9 @@ export function createChainGL(overlayCanvas, opts = {}) {
     return !!(gated && gated.isReady());
   }
 
-  function ensureSpherePass() {
-    if (!spherePass) spherePass = createSphereCubemapPass(gl, emptyVao, { asyncCompile, onReady: onShadersReady, srgb: isSrgbFboSupported(), isShown: () => active, isNext: () => programs.told()?.isBall !== false });
+  /** isAhead: no picture has asked for it, and the page's bar says nothing of it. */
+  function ensureSpherePass(isAhead = false) {
+    if (!spherePass) spherePass = createSphereCubemapPass(gl, emptyVao, { asyncCompile, onReady: onShadersReady, srgb: isSrgbFboSupported(), isShown: () => active, isNext: () => !isAhead && programs.told()?.isBall !== false });
     return spherePass;
   }
 
@@ -1666,6 +1667,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
     /** The context opened and its programs begun, now, and the ball's if one is up: for a turn that draws no picture. */
     open: (ball = false) => ensureReady(true) && !!(!ball || !ready || ensureSpherePass()),
     isInitialized: () => inited && ready && !lost,
+    /** The ball's painter is begun, beside a picture that has no need of it, if the card made it on an earlier visit. Whether it was, now. */
+    beginBall: () => !spherePass && isBallMet() && !!ensureSpherePass(true),
     isActive: () => active,
     peekGL: () => (inited && ready && !lost ? gl : null),
     getGL: () => (ensureReady() ? gl : null),
@@ -1676,6 +1679,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
     /** Is it this kind of plane that the pane shows, whoever draws it? */
     isOn: (kind) => programs.told()?.on === kind && !!programs.told().kind,
     keepForRest: programs.keepForRest,
+    /** Every program that is still to be is begun. True while any is on its way. */
+    linkAll: () => programs.firstDraw([], { links: STRAND_PROGRAMS, paintAgain: () => false }),
     firstDraw: programs.firstDraw, mayComeAhead: programs.mayComeAhead, hasFirstDraws: programs.hasMore,
     prepareShutter(kind, chart) {
       flickAsked = kind === 'H';
@@ -1867,6 +1872,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
     /** … or exposed in the pass that drew it (the marks alone): one pass, whose moments lie as close as one likes. */
     noteExposedFrame: () => { resetBlurMeta(); setBlurMetaFromInfo(null, 1, FLOW_MAX_TAPS); },
     clearDefaultFboDrawn,
+    /** Is it a picture of its own that stands on its canvas, and not one that it was handed or that another has drawn there? */
+    hasPicture: () => active && inited && ready && !lost && !!(lastArgs || (lastSphereArgs && spherePass)),
     redraw() {
       if (!active || !inited || !ready || lost) return;
       if (lastSphereArgs && spherePass) {

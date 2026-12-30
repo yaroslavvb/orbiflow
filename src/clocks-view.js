@@ -72,7 +72,7 @@ import { hasRoomForAll } from './rooms.js';
  */
 export function createClocksView(deps) {
   const canvas = deps.canvas;
-  const none = { setOn() {}, sync() {}, seek() {}, pause() {}, pausedAt: () => null, paintInto: () => false, worn: () => null, isOn: () => false, shuttered: () => false, ground: () => '', state: () => ({ on: false }), foldsMirrors: () => false, prepareAhead() {} };
+  const none = { setOn() {}, sync() {}, seek() {}, pause() {}, pausedAt: () => null, paintInto: () => false, worn: () => null, isOn: () => false, shuttered: () => false, ground: () => '', state: () => ({ on: false }), foldsMirrors: () => false, prepareAhead() {}, isMet: () => false };
   none.painter = ({ setOn }) => clocksPainter(none, { setOn });   // (a row of the pane's painters: clocksPainter, at the end of this file)
   if (!canvas || typeof canvas.getContext !== 'function') return none;
   const ctx = canvas.getContext('2d'), { paneSize, isDark, groundBehind, groundRgb, reqTick, cancelTick } = printStage(deps, canvas);
@@ -529,6 +529,8 @@ export function createClocksView(deps) {
       else if (disc.kind === 'H') fold.prepare(disc);
       else if (disc.euclidSubtype !== 'frieze' && (laid || disc.euclidChart !== 'plane')) ball.prepare();
     },
+    /** Did the card make all that a hyperbolic surface's are painted by on an earlier visit? */
+    isMet: () => clockMesh.isMet() && fold.isMet(),
     /** What the pane is about to draw (its scene): whether it has left the mirrors' lines to this view. */
     beforePane: (o) => { mirrorsHere = !!o?.scene?.mirrorsUnder && !o.omitGen?.omit?.every; },
     /** The pane has drawn (`o`: what it was asked to draw): the scrolls for that same frame. */

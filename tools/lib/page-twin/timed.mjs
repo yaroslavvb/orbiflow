@@ -115,12 +115,13 @@ const beatAfter = (t) => OPENED + Math.ceil((t - OPENED) / BEAT - 1e-6) * BEAT;
  *        told         each program that was linked, and each first draw with one: { what, at (ms after the first picture), ms, size, picture, on, texts, into, isAhead, by }
  *        waits        each time that the page stood for an answer: { at, ms, asked, picture, by }
  *        stands       each time that a picture came later than the next beat after the one before it: { at, ms, picture }
+ *        painted      who has the pane at each picture: { at, by (plan-pane.js, the path of its row), isOnCard }
  *        address      where the page has come to
  *        errors, left }
  */
 export async function openOnCard(html, { device = 'pixel-10', address = '', theme = 'dark', links = 'line', linkMs = 6, drawMs = 6, seconds = 3, acts = [], before = null, most = 1200 } = {}) {
   card = { links, linkMs, drawMs, until: 0, beside: Array(4).fill(0), known: before?.known ?? new Set(), told: [], waits: [], picture: -1, first: '' };
-  const place = placeOf({ device, address, theme }), shown = [], errors = new Set(), due = [...acts].sort((a, b) => a.after - b.after), { stackTraceLimit } = Error;
+  const place = placeOf({ device, address, theme }), shown = [], painted = [], errors = new Set(), due = [...acts].sort((a, b) => a.after - b.after), { stackTraceLimit } = Error;
   Error.stackTraceLimit = 40;
   Object.assign(log, { lines: [], looked: [], where: null });
   try {
@@ -138,7 +139,10 @@ export async function openOnCard(html, { device = 'pixel-10', address = '', them
       for (const l of log.lines) if (/^(?:ERROR|REJECTED|console\.(?:error|warn)|  none: )/.test(l)) errors.add(l.trim());   // (none: nothing to press there)
       log.lines.length = log.looked.length = 0;
       shown.push({ asked, until: Math.max(card.until, asked) });
-      if (card.first && !Number.isFinite(firstAt)) { firstAt = asked; card.picture = 0; }
+      const pane = world.window.orbiflow?.disc;
+      if (pane) painted.push({ at: asked, by: pane.renderPath(), isOnCard: pane.chainGL() });
+      // (the Clocks are laid on a 2D canvas on a flat surface and on a ball, and on the hyperbolic plane until their painter is there: that is their first picture)
+      if (!Number.isFinite(firstAt) && (card.first || world.window.orbiflow?.clocks().drawn > 0)) { firstAt = asked; card.picture = 0; }
     }
     const after = (list) => list.map((x) => ({ ...x, at: x.at - (Number.isFinite(firstAt) ? firstAt : OPENED) })), stands = [];
     const from = shown.findIndex((s) => s.asked >= firstAt);
@@ -147,7 +151,7 @@ export async function openOnCard(html, { device = 'pixel-10', address = '', them
       if (ms > 1.6 * BEAT) stands.push({ at: shown[i - 1].asked - firstAt, ms, picture: i - from });
     }
     const address = String(world.window.orbiflow?.state().address ?? '');
-    return { firstAt: firstAt - OPENED, told: after(card.told), waits: after(card.waits), stands, address, errors: [...errors], left: { kept: kept(), known: card.known } };
+    return { firstAt: firstAt - OPENED, told: after(card.told), waits: after(card.waits), stands, painted: after(painted), address, errors: [...errors], left: { kept: kept(), known: card.known } };
   } finally { card = null; Error.stackTraceLimit = stackTraceLimit; }
 }
 /** How many pictures of 60 a second a stand cost. */

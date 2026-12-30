@@ -27,7 +27,8 @@ import { createDomainGLPass } from './domain-gl.js';
 import { shaderCompile } from './shader-compile.js';
 import { cardIsBusy } from './first-draw.js';
 import { theLinks } from './card-programs.js';
-import { soon } from './loop.js';
+import { isBackAtHand } from './programs-ahead.js';
+import { loop, soon } from './loop.js';
 import { MARK_UNIT, beyondInk, isRingOrder, markMost, markRefScale, mirrorInk, plainMarkSize, themeOf } from './marks.js';
 import { psuMaxTravel, eMaxTravelPx, eExp, eLog, eMul } from './vendor/motion/motion-60hz.js';
 import { attachPatternGestures } from './pattern-gestures.js';
@@ -86,8 +87,8 @@ export function patDprOf(i, dpr, W, H) {
 const hasNames = (o) => !!(o.names && o.names.some(Boolean));
 const hasChosen = (o, selC, selK) => selC.size > 0 || selK.size > 0 || !!(o.mark && o.mark.size > 0);
 const NOT_CHOSEN = new Set();
-/** What stands for a list of which nothing is known but that there is something in it (tellChain). */
-const SOMETHING = Object.freeze([Object.freeze({}), Object.freeze({ open: true })]);
+/** What stands for a list of which nothing is known but that there is something in it (tellChain). (No line in it is an open edge: only strips have those, and none is folded. With one there the 2D canvas had the Pebbles of a wallpaper for two or three pictures, until the program of the tint beyond such edges was made) */
+const SOMETHING = Object.freeze([Object.freeze({})]);
 const hasRingOrders = (o, cones) => !!(o.orders && o.orders.some(isRingOrder)) && cones.length > 0;
 
 export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEnd = () => {}, onMotion = () => {}, onTurn = () => {}, onZoom = () => {}, onPlace = null, turnStops = () => null, isWheelZoomKey = () => false, isPainting = () => false, onPaintStart = () => {}, onPaintMove = () => {}, onPaintEnd = () => {}, asyncCompile = false, onShadersReady = null, onAway = null } = {}) {
@@ -124,6 +125,13 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   canvas.addEventListener('contextrestored', () => { onAway?.(); });            // (and that canvas has come back empty)
   const chainGL = createChainGL(canvas, { asyncCompile, onReady: onShadersReady, onAway, onWanted: asyncCompile ? glSoon : null, isUnderHand: () => D.hasHand() || D.moving() });
   let domainGLPass = null, foldingAsked = false, glTask = null, isTold = false;
+  /** The picture that stands on chain-gl's canvas, once more, over what `under` draws there. False where none stands there that could be: a picture painted on the 2D canvas has gone through the shutter onto it. */
+  function paintAgain(under) {
+    if (loop.isActive() || aside || !(drew.domainOpts || marksOver || chainGL.hasPicture())) return false;
+    under();
+    D.redrawGL();
+    return true;
+  }
   let euclidUploadTex = null, euclidUploadGL = null, euclidUploadW = 0, euclidUploadH = 0;
   function uploadEuclidCanvas(gl, srcCanvas) {
     if (!gl || typeof gl.createTexture !== 'function' || !srcCanvas) return null;
@@ -2185,6 +2193,23 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   };
   /** One of the first draws of a ball as it moves, for a page that rests on another surface: a press may bring one, and a finger take it at once (sphere-gl.js, warmStep). True while there may be more. */
   D.prepareBall = () => D.kind !== 'S' && !!chainGL?.warmBall?.();
+  /** What there is to say of the surface that is up, for the lists of what a press may ask for (plan-pane.js). */
+  function toList(how) {
+    const { kind, chart } = D, st = f.o?.model?.st;
+    return { kind, chart, isStrip: kind === 'E' && D.euclidSubtype === 'frieze', hasCusps: kind === 'H' && !!st?.orders && cusped(st), ...how };
+  }
+  /**
+   * For a page that has come to rest: one of the first draws by which a print of the short list is there as it is pressed, or then, where `whole`, one of the long list. Those onto the canvas go under the picture that stands, which is painted over each at once.
+   * True while there may be more.
+   */
+  D.prepareList = (whole = false) => {
+    if (!chainGL) return false;
+    if (!chainGL.isInitialized()) return D.awaitsPainter();
+    const step = (how) => chainGL.firstDraw(firstOfPress(toList(how)), { links: linkedForPress(toList()), paintAgain });
+    // (behind the short list all that is left is linked for a surface of the other plane, where the draws with it take next to nothing: they are made in its first picture)
+    if (step({}) || (isBackAtHand() && chainGL.linkAll())) return true;
+    return (whole && (!!domainGLPass?.prepare?.(D.kind) || step({ whole }) || !!domainGLPass?.isComing?.(D.kind))) || (isBackAtHand() && !!domainGLPass?.prepare?.());
+  };
   /** One more first draw with a program that the picture up has no need of, for a page that rests (chain-gl.js). True while there may be more. */
   D.firstDraw = () => {
     if (!chainGL) return false;
@@ -2193,11 +2218,17 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     return !!folds?.prepare?.(D.kind || 'H') || chainGL.firstDraw() || !!folds?.prepare?.();
   };
   /** The same of those alone that another print waits for as a press brings it: also under a picture that moves (plan-pane.js, firstOfPress: `how`, { moves, whole }). */
-  D.firstDrawForPress = (how) => !!chainGL && chainGL.firstDraw(firstOfPress({ kind: D.kind, chart: D.chart, ...how }), { links: linkedForPress(D.kind, D.chart) });
+  D.firstDrawForPress = (how) => !!chainGL && chainGL.firstDraw(firstOfPress(toList(how)), { links: linkedForPress(toList()) });
   /** A step of that beside a print that runs by itself, which it may not hold up: the painter's context, and what a card that links beside its line makes without holding a picture. True while there may be more. */
-  D.prepareAside = () => !!chainGL && theLinks.isBeside() && (chainGL.isInitialized() ? chainGL.firstDraw(firstOfPress({ kind: D.kind, chart: D.chart }), { links: linkedForPress(D.kind, D.chart), isAside: true }) : (D.prepareGL(), true));
+  D.prepareAside = () => {
+    if (!chainGL || !(theLinks.isBeside() || isBackAtHand())) return false;
+    // (a ball has a painter of its own on that context. Its programs come one after another by themselves, each drawn with at once: where that costs next to nothing)
+    if (!chainGL.isInitialized()) { D.prepareGL(); return true; }
+    if (D.kind === 'S' && chainGL.beginBall()) return true;
+    return chainGL.firstDraw(firstOfPress(toList()), { links: linkedForPress(toList()), isAside: true });
+  };
   /** May what a press near brings be made under a picture that moves? (chain-gl-programs.js) */
-  D.mayComeAhead = () => !!chainGL && chainGL.mayComeAhead(linkedForPress(D.kind, D.chart));
+  D.mayComeAhead = () => !!chainGL && chainGL.mayComeAhead(linkedForPress(toList()));
   /** Whether it has any to make: all of them again, once its context was taken away and given back. */
   D.hasFirstDraws = () => !!chainGL && chainGL.hasFirstDraws();
   /** The names of the picture as a motion has them, a little at a time (copy-labels.js). True while there may be more. */
