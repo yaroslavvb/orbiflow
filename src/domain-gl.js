@@ -19,7 +19,7 @@ import { setFadeZUniform } from './chain-gl-insts.js';
 import { listedOf, meanInAtlas, sumOfPrint } from './chain-gl-rim.js';
 import { MARK_MAX, crowdedAt, lineRoom, markMost, mirrorInk4, mirrorPen } from './marks.js';
 import { rgbToLin, safeHexRgb, toColMajor3 } from './gl-math.js';
-import { compileProgramWithUniforms, createGlBuffer, createTex2D, createColorTex, attachTex2D, probeFormat, sizeCanvas, limitsOf, slantExtOf } from './gl-utils.js';
+import { compileProgramWithUniforms, createGlBuffer, createTex2D, createColorTex, attachTex2D, probeFormat, sizeCanvas, limitsOf, slantExtOf, isTargetWhole } from './gl-utils.js';
 import { touchScreen, density } from './browser.js';
 import { shaderCompile } from './shader-compile.js';
 import { soon } from './loop.js';
@@ -284,7 +284,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       );
       attachTex2D(gl, fbo, tex);
       if (srgbFboCap === null && srgb) {
-        srgbFboCap = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+        srgbFboCap = isTargetWhole(gl);
         return srgbFboCap;
       }
       return true;
@@ -373,7 +373,8 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     if (floatFbo === null) {
       const ext = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float');
       const two = !!ext && gl.MIN !== undefined && probeFormat(gl, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT)
-        && linesPictures(4, canRenderSrgbFbo(), () => gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE);
+        // (the page does not ask about the two together: such a target is whole by the specification, and the answer comes when the card is through with what it has)
+        && linesPictures(4, canRenderSrgbFbo(), () => asyncCompile || isTargetWhole(gl));
       floatFbo = !!two;
       if (two) for (const t of two) gl.deleteTexture(t);
     }

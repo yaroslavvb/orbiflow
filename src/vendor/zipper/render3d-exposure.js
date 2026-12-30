@@ -4,6 +4,7 @@
 
 import { softEnd, exposureWeights } from '../../exposure.js';
 import { NO_WAY } from '../../blur3.js';
+import { isTargetWhole } from '../../gl-utils.js';
 import {
   EXPOSE_MOST, EXPOSE_LAYERS, EXPOSE_SAMPLES, EXPOSE_WARM_MS, CONTINUE_MS, WHEEL_MS, capFor, momentsFor, cameraBetween,
   screenTravel, exposureJitter, shiftCamera, createExposureGuard,
@@ -169,7 +170,7 @@ export function createExposure(pane, { matricesOf, frameMatrices, isAnimating, d
     if (!canExpose()) return false;
     if (expo.arr && expo.w === W && expo.h === H) return true;
     dropExposure();
-    const made = () => gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE || gl.isContextLost();
+    const made = () => isTargetWhole(gl) || gl.isContextLost();
     const flat = (target, by = gl.NEAREST) => {
       gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, by); gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, by);
       gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);

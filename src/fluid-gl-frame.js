@@ -378,5 +378,8 @@ export function installFrame(ctx) {
     }
   }
 
-  Object.assign(ctx, { render });
+  /** The canvas has its size as the context is opened, before the card is given anything: that is a question to it, and the first picture stood for it behind the first draws of forty programs, 0.1 s on a phone at every visit. */
+  function sizeAhead() { const args = ctx.pictureNow?.(); if (args) sizePicture(args); }
+
+  Object.assign(ctx, { render, sizeAhead });
 }

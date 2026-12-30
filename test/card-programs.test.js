@@ -275,3 +275,34 @@ test('beside its line: a list that nobody waits for shows it by its longest and 
   const aside = it.queue.compileAside(it.gl, [program(30, true), program(5), program(40, true)], { onReady() {} });
   assert.deepEqual([aside.begin(false), aside.begin(false), aside.begin(false), aside.begin(false), aside.isBegun()], [true, true, true, false, true]);
 });
+
+// (each program was asked for as it was taken, in the middle of a picture or right behind one: his Pixel 10 stood for all the passes of that picture, 4 to 9 ms for each of some twenty programs in a visit's first two seconds, and for 0.1 s behind a film. Wed 30 Dec 2026)
+test('what the card has to say of a program is asked as a picture begins, and until then it is not there; at once where nothing was given to the card since; and never while it is at another', () => {
+  let clear = false;
+  const it = createCard(), links = createLinks({ now: it.now, met: createMet({ storage: () => drawer(), browser: 'one' }), line: { isClear: () => clear } }), asked = [], one = (name, ms) => {
+    it.card.until = Math.max(it.card.until, it.card.at) + ms;
+    const st = { prog: { at: it.card.until } };
+    links.begin(it.gl, st.prog, 'v', name, () => { asked.push(name); return true; });
+    return st;
+  }, first = one('first', 40), second = one('second', 10), told = () => [first, second].map((st) => links.isLinked(it.gl, st));
+  links.learn(); assert.deepEqual([told(), asked], [[false, false], []], 'the card is at them');
+  it.card.at = 45; links.learn(); assert.deepEqual([told(), asked], [[false, false], []], 'and in its line a question about the first would wait for the second');
+  it.card.at = 50; assert.deepEqual([told(), asked], [[false, false], []], 'it is through; but behind the picture that it was given meanwhile the page would stand');
+  links.learn(); assert.deepEqual([told(), asked.sort()], [[true, true], ['first', 'second']]);
+  links.learn(); assert.equal(asked.length, 2, 'each once');
+  for (const st of [first, second]) links.end(st.prog, true);
+  const third = one('third', 5); it.card.at = 60; clear = true;
+  assert.deepEqual([links.isLinked(it.gl, third), asked.length], [true, 2], 'nothing has been given to the card since: whoever takes it may ask himself, and need not wait for a picture');
+  links.end(third.prog, true); links.learn(); assert.equal(asked.length, 2, 'and one that was taken is asked about no more');
+});
+
+test('beside its line each is asked for as a picture begins, as soon as it is through; and one of a context that went, not before it has come back', () => {
+  const it = createCard({ inLine: false }), links = createLinks({ now: it.now, met: createMet({ storage: () => drawer(), browser: 'one' }), line: { isClear: () => false } }), asked = [];
+  let isThere = false;
+  const one = (name, ms, says = () => true) => { const prog = { at: it.card.at + ms }; links.begin(it.gl, prog, 'v', name, () => { asked.push(name); return says(); }); return { prog }; };
+  const long = one('long', 90), short = one('short', 5), gone = one('gone', 8, () => isThere), told = () => [long, short, gone].map((st) => links.isLinked(it.gl, st));
+  it.card.at = 20; told(); links.learn();
+  assert.deepEqual([links.isBeside(), asked.sort(), told()], [true, ['gone', 'short'], [false, true, false]]);
+  isThere = true; links.learn(); assert.deepEqual(told(), [false, true, true]);
+  it.card.at = 91; links.learn(); assert.deepEqual([told(), asked.filter((x) => x === 'long').length], [[true, true, true], 1]);
+});

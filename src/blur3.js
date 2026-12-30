@@ -2,7 +2,7 @@
 // Draws K camera moments through the exposure (at full size for K=1, or in small FBOs for K>=2, whose size
 // is the card's: plan-surface.js), then gathers them along screen-space motion vectors rendered by HULL_VS/HULL_FS.
 
-import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, bindTex2D, setTexParams } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, bindTex2D, setTexParams, isTargetWhole } from './gl-utils.js';
 import { momentSize } from './plan-surface.js';
 import { exposureWeights } from './exposure.js';
 import { TAP_PITCH_PX } from './exposure-spacing.js';
@@ -350,7 +350,7 @@ export function createBlur3(gl, compile, opts = {}) {
     if (texture) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
     else gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, store(gl.RGBA8));
     if (depth) gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, store(gl.DEPTH_COMPONENT24));
-    if (frameOk[name] === undefined) frameOk[name] = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    if (frameOk[name] === undefined) frameOk[name] = isTargetWhole(gl);
     return frameOk[name] ? f : null;
   };
   const unbind = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindRenderbuffer(gl.RENDERBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, null); };

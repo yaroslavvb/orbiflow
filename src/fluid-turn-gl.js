@@ -36,6 +36,8 @@
 // a frame shows one picture, moved as the wind has moved it, with the mouths' ink of the meantime on it, and never two that are faded into one another.
 
 import { I3, toColMajor3, clamp01 } from './gl-math.js';
+import { isTargetWhole } from './gl-utils.js';
+import { theLine } from './card-line.js';
 import { TURN_SOLVE, TURN_SHOTS, TURN_FLOWS, turnEvery, turnSlots, turnNeed, turnLag, turnOdd, turnTimes, turnBracket } from './tc-turn.js';
 import { filmDev, filmSides, filmAlways, filmFlowMost, shownSides, windowSide } from './plan-film.js';
 import { TURN_ON } from './fluid-turn-shaders.js';
@@ -78,7 +80,8 @@ const eightBits = (gl, createFbo, [w, h], wrap) => createFbo(w, h, gl.RGBA8, gl.
 
 /**
  * `n` pictures of one size in one texture, each a layer of it, for a program that asks now for the one and now for the other. The target of a layer is made when it is first drawn into. (`bytes` of the card's memory, at once.)
- * Throws where the card has no room for it. WebGL says nothing of that by itself: it makes a texture of nothing, and a film of the flow in that is dots of ink at the mouths and black between them. So the first layer is asked.
+ * `isLost`: the card has no room for it. WebGL says nothing of that by itself: it makes a texture of nothing, and a film of the flow in that is dots of ink at the mouths and black between them. So the first layer is asked, as the next picture begins (card-line.js): the film is asked for in the
+ * middle of a step, and behind that the page stood until the card had come to the question.
  */
 function createLayers(gl, { internal, format, type, filter }, side, n, wrap) {
   const T = gl.TEXTURE_2D_ARRAY, tex = gl.createTexture(), fbos = [], [s, t] = Array.isArray(wrap) ? wrap : [wrap, wrap];
@@ -86,7 +89,7 @@ function createLayers(gl, { internal, format, type, filter }, side, n, wrap) {
   for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, filter || gl.LINEAR], [gl.TEXTURE_MAG_FILTER, filter || gl.LINEAR], [gl.TEXTURE_WRAP_S, s], [gl.TEXTURE_WRAP_T, t]]) gl.texParameteri(T, k, x);
   gl.texImage3D(T, 0, internal, side, side, n, 0, format, type, null);
   const layers = {
-    side, bytes: 4 * side * side * n,
+    side, bytes: 4 * side * side * n, isLost: false,
     attach(unit) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(T, tex); return unit; },
     /** The layer k as a target, { fbo, w, h }. */
     target(k) {
@@ -96,10 +99,17 @@ function createLayers(gl, { internal, format, type, filter }, side, n, wrap) {
       }
       return { fbo: fbos[k], w: side, h: side };
     },
-    free() { try { for (const f of fbos) if (f) gl.deleteFramebuffer(f); gl.deleteTexture(tex); } catch { /* a lost context */ } },
+    free() { isFreed = true; try { for (const f of fbos) if (f) gl.deleteFramebuffer(f); gl.deleteTexture(tex); } catch { /* a lost context */ } },
   };
+  let isFreed = false;
   layers.target(0);
-  if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) { layers.free(); throw new Error('no room for a stack'); }
+  theLine.early(() => {
+    if (isFreed) return;
+    const was = gl.getParameter(gl.FRAMEBUFFER_BINDING);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, layers.target(0).fbo);
+    layers.isLost = !isTargetWhole(gl);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, was);
+  });
   return layers;
 }
 
@@ -183,6 +193,11 @@ function createRing({ gl, createFbo, forgotten }) {
   function texels(list) { let n = 0; for (const f of list) if (f) n += f.w * f.h; return n; }
   /** The picture `f` where it is as large as the next one of the ink is to be, or another in its place, by `make`; the old one is given back. */
   function sized(f, make) { if (f && f.w === inkSides[0] && f.h === inkSides[1]) return f; freeTargets(gl, [f]); return make(); }
+  /** The two stacks, of the flow and of the wind. Gives whether there is room for them, as far as the card has said. */
+  function stacks(ctx, wrap) {
+    try { flows ||= createLayers(gl, ctx.velFmt, velRes, slots, wrap); winds ||= createLayers(gl, ctx.velFmt, velRes, slots, wrap); } catch { return false; }
+    return !flows.isLost && !winds.isLost;
+  }
   /** The film goes over to pictures of these sides: at once to finer ones, and to coarser ones when nothing as fine as it has them has been asked for in as long as a film is. So a zoom that comes back finds what it left. (`asked`: by a frame, and not by the engine before the first of them) */
   function goOver(want, asked) {
     const at = times[newest], now = asked ? at : -1e9, finer = want[0] > inkSides[0] || want[1] > inkSides[1];
@@ -299,7 +314,7 @@ function createRing({ gl, createFbo, forgotten }) {
     keepFlow(ctx, shot, from, clock, wrap) {
       const apart = every / TURN_FLOWS;
       if (count > 0 && clock - times[newest] > 4 * every) forget();                  // (a hole in the film: it starts again)
-      try { flows ||= createLayers(gl, ctx.velFmt, velRes, slots, wrap); winds ||= createLayers(gl, ctx.velFmt, velRes, slots, wrap); } catch { return false; }
+      if (!stacks(ctx, wrap)) return false;
       const later = !count || clock - times[newest] > 1e-6;
       if (!count || (stays && later)) { newest = (newest + 1) % slots; count = Math.min(slots, count + 1); inked[newest] = drawn[newest] = 0; }
       take(gl, ctx, shot, from.vel, flows.target(newest), from.aim); paid(newest, FLOW);
@@ -338,7 +353,7 @@ function createRing({ gl, createFbo, forgotten }) {
     layFilm(ctx, its, clock, start, wrap) {
       const apart = every / TURN_FLOWS, last = clock - (((clock - start) % apart) + apart) % apart;
       forget();
-      try { flows ||= createLayers(gl, ctx.velFmt, velRes, slots, wrap); winds ||= createLayers(gl, ctx.velFmt, velRes, slots, wrap); } catch { its.free(); return false; }
+      if (!stacks(ctx, wrap)) { its.free(); return false; }
       known = its; owes.fill(FLOW | WIND); owing = 2 * slots;
       for (let i = 0; i < slots; i++) { times[i] = i < slots - 1 ? last - (slots - 2 - i) * apart : clock; given[i] = 60 * (times[i] - clock) + gifts; }
       newest = slots - 1; count = slots; stays = false; lastStayed = last;

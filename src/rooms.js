@@ -26,6 +26,7 @@
 import { nowMs } from './browser.js';
 import { askAhead } from './gl-utils.js';
 import { forgetTurns } from './first-draw.js';
+import { theLine } from './card-line.js';
 import { restedFor } from './ahead.js';
 import { planRooms, roomFor } from './plan-rooms.js';
 
@@ -101,6 +102,7 @@ export function createRooms({ plan = () => planRooms(globalThis.navigator?.userA
     makeRoom(most() - 1);
     const gl = canvas.getContext('webgl2', options);
     if (!gl) return null;
+    theLine.hears(gl);
     askAhead(gl);
     const it = { isUsed: () => true, isDear: false, ...how, gl, canvas, who, ext: gl.getExtension?.('WEBGL_lose_context') ?? null, at: ++turn, past: pastOf(who), isOpen: true, isLetGo: false, isHeard: false, isWanted: false, isAsked: false, isGivenUp: false, asks: 0 };
     rooms.add(it); told.opened++;

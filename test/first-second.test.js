@@ -34,8 +34,8 @@ const opened = (...args) => new Promise((resolve, reject) => {
   child.on('close', (code) => (code ? reject(new Error(err || `exit ${code}`)) : resolve(JSON.parse(out))));
 });
 const PICTURE = 1000 / 60, longest = (stands) => Math.max(0, ...stands.map((s) => s.ms)), lost = (stands) => stands.reduce((n, { ms }) => n + Math.round(ms / PICTURE) - 1, 0);
-/** What the page asked of the card behind something that was being made there: the passes of a picture alone take it up to 15 ms here. (The size of a canvas is asked for behind the first step's as well.) */
-const asked = ({ waits }, from = -Infinity, to = Infinity) => waits.filter((w) => w.at >= from && w.at < to && w.ms > PICTURE && !(w.picture <= 0 && /size of the canvas/.test(w.asked))).map((w) => `${w.asked}: ${w.ms.toFixed(0)} ms at ${w.at.toFixed(0)}`);
+/** What the page asked of the card behind something that was being made there: the passes of a picture alone take it up to 15 ms here. */
+const asked = ({ waits }, from = -Infinity, to = Infinity) => waits.filter((w) => w.at >= from && w.at < to && w.ms > PICTURE).map((w) => `${w.asked}: ${w.ms.toFixed(0)} ms at ${w.at.toFixed(0)}`);
 const links = ({ told }, to = Infinity) => told.filter((x) => x.what === 'link' && x.at >= 0 && x.at < to);
 /** The long ones among those that no picture waits for. (What is asked for, as the meter's own are, comes in a batch: shader-compile.js.) */
 const long = (list) => list.filter((x) => x.size >= 3000 && !x.by.includes('stageSlice')).map((x) => `${x.on}, ${x.size} signs at ${x.at.toFixed(0)} ms`);
@@ -159,6 +159,18 @@ test('the first press of the Surface: a finger has its programs begun as it come
 
 // (out of the running Jets, which never rest, a press found nothing made until Sun 27 Dec 2026: the canvas's painter stood in for the print's own for 0.9 s on
 //  this card, softer, and then it jumped. LISTED in src/plan-pane.js names what the short list's prints are drawn with: a print that needs more than that shows here)
+// His Pixel 10 at every visit to the first of these, Tue 29 Dec 2026 (episodes 46816, 46841, 46972 and 46978): 0.12 s at the first picture, for the size of its canvas behind the first draws of forty programs, and twice within half a second of it 0.07 to 0.11 s, 4 to 10 pictures, for whether
+// a program had linked, behind the flow of a time reversal that was laid whole in one picture. This card has its pace: a fifth of a ms for a pass, and half a one for a thousand signs of what it is drawn with anew at each visit; the older page stood on it for 84 ms at the first picture, and for 109 and 100 ms 0.25 and 0.45 s
+// after it. With what it has drawn with kept as well, 87 and 78 ms.
+test('who comes back on a phone stands for no answer, and after the first picture none is later than two pictures\' time: the Jets that turn round in time on the plane, the disc, the ball, a strip and a rosette, and a still print; and the figure in front, whose large program has three of them late', async () => {
+  const views = { found: FOUND, home: '', plane: '#k=442&print=jets&tc=t2.r0.0', disc: '#k=*642&print=jets&tc=c2.0.0.1_t2.0.0.r0', ball: '#k=*532&print=jets&tc=t2.r0.r0.r0', strip: '#k=*22i&print=jets&tc=c2.0.0.1_t2.0.0.r0', rosette: '#k=*.&print=jets&tc=c2.1_t2.r0', quotient: '#k=442&print=quotient', figure: '#k=ooo&print=jets&tab=surface' };
+  // (the visits before are long ones, or some of what nobody waits for is new to the card; and in the last one what is said is of its first second)
+  const visit = (name, ...more) => opened('--first', '7', '--seconds', '1.2', '--visits', '3', '--pass', '0.2', ...more, '--address', views[name]), said = (name, { errors, stands, ...it }) => [name, errors, asked({ ...it }), stands.filter((s) => s.at < 1100 && s.ms > (name === 'figure' ? 3 : 2) * PICTURE + 1).map((s) => `${s.ms.toFixed(0)} ms at ${s.at.toFixed(0)}`)];
+  const names = Object.keys(views), [anew, kept] = await Promise.all([Promise.all(names.map((name) => visit(name, '--again', '0.5'))), Promise.all(['found', 'plane'].map((name) => visit(name)))]);
+  assert.deepEqual(names.map((name, i) => said(name, anew[i][2])), names.map((name) => [name, [], [], []]), 'with first draws anew');
+  assert.deepEqual(['found', 'plane'].map((name, i) => said(name, kept[i][2])), ['found', 'plane'].map((name) => [name, [], [], []]), 'with all of it kept');
+});
+
 test('another print out of the running Jets comes at once and by its own painter: what its first picture is drawn with is made while the list is open', async () => {
   const cases = [['*642', 'quotient'], ['*642', 'weave'], ['*642', 'clocks'], ['632', 'quotient'], ['632', 'weave'], ['*532', 'weave']];
   const runs = await Promise.all(cases.map(([sig, print]) => opened('--seconds', '3.6', '--device', 'laptop', '--links', 'beside', '--address', `#k=${sig}&print=jets`, '--press', '#print-pick@600', '--press', `.print-opt[data-print="${print}"]@3000`)));

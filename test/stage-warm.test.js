@@ -16,7 +16,7 @@ import { parseSignature } from '../src/signature.js';
 import { skinPrint } from '../src/skin-print.js';
 import { modelPose, posedAs } from '../src/gl3-model.js';
 import { VS_BALL, FS_BALL } from '../src/gl3-shaders.js';
-import { nameOfTexts } from '../src/first-draw.js';
+import { nameOfTexts, thePace } from '../src/first-draw.js';
 
 // (what the browser kept for the page: on an earlier visit its card made the first draw with the balls' program)
 const KNOWN = nameOfTexts(VS_BALL, FS_BALL) + '3d';
@@ -217,8 +217,21 @@ test('the first picture that is drawn in some way tells the page\'s line to its 
   let fences = 0; const picture = (at) => { fences = 0; stage.render(at); return fences; };
   gl.fenceSync = () => { fences++; return fenceSync(); };
   stage.setPose(modelPose('torus')); stage.render(900); await settled();
-  const more = [picture(2000), picture(2100), picture(2200)];
+  const more = Array.from({ length: 9 }, (_, i) => picture(2000 + 100 * i));
   assert.deepEqual([more.at(-1), Math.max(...more)], [1, 2], `the painter's own fence behind each, and one more: ${more}`);
+});
+
+// (a phone's card keeps the programs of a visit and builds what they draw with anew: the largest of them is 38,000 signs long, and the second picture of a figure, which tries every pass, had it into the shutter's frame with seven more, 0.05 s behind the first. Wed 30 Dec 2026)
+test('what a figure is smeared with has its first draws one behind each picture, once the card is through with the last, and the picture that tries every pass comes after them', async (t) => {
+  const isBack = t.mock.method(thePace, 'isBack', () => true), seen = async () => {
+    const { stage, gl } = openStage(t), grew = [];
+    stage.setPose(modelPose('torus')); stage.render(900); await settled();
+    for (let i = 0, had = gl.aside.size; i < 14; i++) { if (i === 2) gl.card.behind = 3; stage.render(1000 + 17 * i); grew.push(gl.aside.size - had); had = gl.aside.size; }
+    return [Math.max(...grew), grew.filter(Boolean).length];
+  };
+  assert.deepEqual(await seen(), [1, 3]);
+  isBack.mock.mockImplementation(() => false);
+  assert.deepEqual(await seen(), [1, 1], 'where they are new to the card it is all in that one picture: each is a quarter of a second then, and the pane beside waits for its own');
 });
 
 // ---- the first picture of a figure

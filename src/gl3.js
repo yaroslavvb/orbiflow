@@ -28,6 +28,7 @@
 //   S.aside()                 where a hand has put the figure in its pane: { at: how far from its usual place, middle: that place, r: its radius, size: the pane's }, CSS px; null: nowhere else
 //   S.slid()                  how a hand has what lies open, and how far it took it in that frame; null: nothing lies open there
 //   S.edges()                 how the edges of the tiles went through their shutter in that frame, where the stage has these alone, over the Pattern at the end of Unfold; null: it has none there
+//   S.askAhead()              what is asked of the card for it, at once: where the page opens on it
 //   S.warm(torus, free)       a little of what the stage is made of, ahead of its first figure (page-boot.js); true while there may be more. free: also what would hold a card that links in its line longer
 //                             than a picture;  S.isHeld(torus)  some of that is left;  S.isComing(torus)  some of its programs are not there yet;  S.near()  a hand is about to press the tab: all of it is begun
 //   S.awaiting()              the figure to be drawn waits for its programs, and the canvas shows what it showed
@@ -79,7 +80,8 @@ import { classifyGpu, readGlRenderer, detectGovernorDevice } from './governor.js
 import { GLSL_HEAD, QUAD_VS, createGlBuffer, sizeCanvas } from './gl-utils.js';
 import { askBack, openContext } from './rooms.js';
 import { createGpuFenceTracker, fenceMetrics, finishGl } from './gpu-monitor.js';
-import { cardIsBusy, nameOfTexts, turnsOf } from './first-draw.js';
+import { cardIsBusy, nameOfTexts, thePace, turnsOf } from './first-draw.js';
+import { theLine } from './card-line.js';
 import { openCanvasBounds, restingBox } from './open-space.js';
 import { boxOnItsWay, heldPlace, onItsWay } from './picture-place.js';
 import { createLastPicture, LAST_FRAGMENT, LAST_VERTEX } from './last-picture.js';
@@ -278,7 +280,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // (nor had it cuffs to set: there a press of the scissors threw, before the pattern was drawn anew and the address
   //  written, and so did an address with the scissors on, as the page opened: found on Sat 12 Dec 2026)
   S.setCuff = () => {}; S.cuff = () => ({ at: 0, to: 0, ms: CUFF_MS });
-  const blind = () => { S.setPose = S.frame = S.render = S.resetView = S.near = () => {}; S.pick = () => null; S.warm = S.firstDraw = S.isHeld = S.isComing = S.hasFirstDraws = () => false; return S; };
+  const blind = () => { S.setPose = S.frame = S.render = S.resetView = S.near = () => {}; S.pick = () => null; S.warm = S.askAhead = S.firstDraw = S.isHeld = S.isComing = S.hasFirstDraws = () => false; return S; };
   if (!gl) return blind();
   const IDENT3 = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
   /** The picture's own places, and its middle: for what is drawn on it and not in the figure's space. */
@@ -385,6 +387,17 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       gl.disable(gl.BLEND); gl.bindVertexArray(null);
     },
   });
+  /**
+   * Before the picture that goes through every pass (openShutter, warming), what it is drawn with for the first time: one behind each picture, once the card is through with the one before. A card that builds it anew at each visit has one program of 38,000 signs among it, and all of it in one picture
+   * held a phone's for 0.05 s, right behind the first picture of a figure (Wed 30 Dec 2026). Not where they are new to it: each is a quarter of a second then, and the pane beside waits for its own. true while there is any.
+   */
+  function isPreparing() {
+    const i = thePace.isBack() ? firsts.findIndex(({ key }) => key.endsWith('smeared')) : -1;
+    if (i < 0) return false;
+    if (!cardIsBusy()) { const [one] = firsts.splice(i, 1); one.make(); turnsOf(gl).sent(one.key); }
+    request();
+    return true;
+  }
   const firstWith = ({ p }, vao) => { gl.useProgram(p); gl.bindVertexArray(vao); gl.drawElements(gl.TRIANGLES, 3, gl.UNSIGNED_INT, 0); };
   const print = (n) => () => printPass?.first(wearing(false).wear, n), laid = () => { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); firstWith(patch, pvao); }, pale = () => { gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.CONSTANT_ALPHA); firstWith(bead, everywhere.vao); };
   const toDraw = () => [                         // (those of a torus last: it takes them from the end)
@@ -1798,7 +1811,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     names.look(cam, rectW, rectH, sheetFor(cam));
     names.tell(S.pose.named || S.pose, S.deco, radius, S.pose.named?.shade?.() ?? shade);
     const tDraw0 = performance.now();
-    const { open, warming } = openShutter(at, pace, hadMesh, moving);
+    const { open } = openShutter(at, pace, hadMesh, moving), warming = shut.warming = shut.warming && !isPreparing();
     slid = ref && ref.w === canvas.width && ref.h === canvas.height ? slidSince(ref.lay) : null;
     const slides = open || warming ? null : openOnSlide();
     edged = warming ? null : openOnEdges(at);
@@ -2331,8 +2344,12 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     for (const from = performance.now(); performance.now() - from < 1 && one(););
     return true;
   };
-  S.warm = (torus = false, free = true) => inTurn(() => behindIt(step(asks) || progsOf(torus).some((p) => p.begin(free)) || step(meshes)
+  // (what is asked of the card as the stage is made, five targets among it, is asked as a picture begins, and not behind one: card-line.js)
+  const askNext = () => { if (life && !glFailed) behindIt(step(asks)); }, askEarly = () => { theLine.early(askNext); return true; };
+  S.warm = (torus = false, free = true) => inTurn(() => (asks.length > 0 && askEarly()) || behindIt(progsOf(torus).some((p) => p.begin(free)) || step(meshes)
     || progsOf(torus).some((p) => p.linking()) || finishSome(torus)));
+  /** The page opens on the figure: all of it is asked before the card is given anything. Its first picture stood for the answers, behind the first draws of the forty programs of the pane beside it: 0.19 s on a phone's card (Wed 30 Dec 2026). */
+  S.askAhead = () => theLine.early(() => { while (life && !glFailed && step(asks)); });
   S.isHeld = (torus = false) => !glFailed && !!life && (asks.length > 0 || progsOf(torus).some((p) => !p.isBegun()));
   S.isComing = (torus = false) => !glFailed && !!life && (asks.length > 0 || progsOf(torus).some((p) => !p.isThere()));
   // (none is made where the browser cannot say when a program is linked, for then none is taken before a figure is to be seen; nor while the figure does not stand as it was drawn last)
@@ -2341,7 +2358,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const turns = turnsOf(gl), isMet = ({ key }) => turns.isMet(key), i = !free ? firsts.findIndex(isMet) : torus ? firsts.length - 1 : 0, [one] = i < 0 ? [] : firsts.splice(i, 1);
     if (!one) return false;
     one.make();
-    if (isMet(one)) gl.flush?.(); else turns.sent(one.key);
+    if (isMet(one)) { gl.flush?.(); turns.noted(one.key); } else turns.sent(one.key);
     return true;
   });
   S.hasFirstDraws = () => !!ball && firsts.length > 0;

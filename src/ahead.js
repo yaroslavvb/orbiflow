@@ -22,6 +22,8 @@ let clock = null, clockT = -1;    // (told of every frame in which the browser c
 let restFrom = 0, restedMs = 0;   // (since when no loop of the page waits for a frame, and how long that had lasted when one asked again)
 let inputRescueBound = false;
 let press = null;                 // (told of every press and lift, before the page's own listeners are)
+let begins = null, ends = null, begunT = -1;    // (told as the work of a picture begins, before any loop has given the card anything of it, and as all of it is done: card-line.js)
+function begin(t) { if (begins && t !== begunT) { begunT = t; try { begins(); } catch (err) { report(err); } } }
 function beat(t) { if (clock && t !== clockT) { clockT = t; clock(t, restedMs); restedMs = 0; } }
 function noteRest() { if (clock && !waiting.size && !looking.size) restFrom = performance.now(); }
 function endRest() { if (restFrom > 0) { restedMs += performance.now() - restFrom; restFrom = 0; } }
@@ -74,6 +76,7 @@ function flush() {
   const list = queue;
   queue = [];
   tellHandover(list);
+  if (list.some((e) => e.cb)) begin(list[0].t);
   for (let i = 0; i < list.length; i++) {
     const e = list[i], cb = e.cb;
     if (!cb) continue;
@@ -87,6 +90,7 @@ function flush() {
       continuation = saved;
     }
   }
+  if (ends) ends();
   noteRest();
 }
 /** The task after the browser's frame: its handover is told of, and what waited for it is drawn, at once or `ahead.wait` ms from now. Until then it can be asked for (flush), as by a press or an older beat's picture. */
@@ -171,7 +175,7 @@ export function requestFrame(cb, reserve = false) {
  */
 export function requestBeat(cb) {
   endRest();
-  const id = requestAnimationFrame((t) => { looking.delete(id); beat(t); cb(t); noteRest(); });
+  const id = requestAnimationFrame((t) => { looking.delete(id); beat(t); begin(t); cb(t); if (ends) ends(); noteRest(); });
   looking.add(id);
   return id;
 }
@@ -190,6 +194,8 @@ export function cancelFrame(id) {
   waiting.delete(e.id);
   noteRest();
 }
+/** `begun()` is called as the work of each picture begins, whichever loop draws it, before the first of them has drawn anything; and `done()` after the last of them. */
+export function onPicture(begun, done) { begins = begun; ends = done; }
 /** fn(ev) is told of every press and lift of a finger or a button as the browser tells the page of it, before any listener of the page's own (loop.js). */
 export function onPress(fn) { press = typeof fn === 'function' ? fn : null; }
 /** The browser is asked once more for the frame that a loop waits for: Chrome on Android gives one at the next refresh if it is asked while it tells the page of a finger. */

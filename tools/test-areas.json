@@ -67,6 +67,7 @@
     "src/camera-accumulator.js": "motion",
     "src/canvas-bytes.js": "sphere3d",
     "src/canvas-probe.js": "meters",
+    "src/card-line.js": "fluid",
     "src/card-pace.js": "meters",
     "src/card-programs.js": "fluid",
     "src/cards-data.js": "ui",

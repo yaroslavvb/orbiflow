@@ -14,7 +14,7 @@ import { createChainGpuTimer } from './gpu-monitor.js';
 import { nowMs, touchScreen } from './browser.js';
 import { createKagomeCells } from './kagome-geom.js';
 import {
-  createGlBuffer, createColorTex, uploadCanvasTex, attachTex2D, clearTarget, createLruPool, probeFormat, safeDel, sizeCanvas
+  createGlBuffer, createColorTex, uploadCanvasTex, attachTex2D, clearTarget, createLruPool, probeFormat, askKinds, safeDel, sizeCanvas
 } from './gl-utils.js';
 import { askBack, openContext as openRoom } from './rooms.js';
 import { drawFirst } from './first-draw.js';
@@ -93,7 +93,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
 
   const openContext = () => {
     try {
-      return openRoom(glCanvas, 'pattern', { antialias: false, alpha: true, premultipliedAlpha: true, depth: false, stencil: false }, { isUsed: () => active, isDear: true, lost: contextLost, back: contextBack, again: opts.onAway });
+      return askKinds(openRoom(glCanvas, 'pattern', { antialias: false, alpha: true, premultipliedAlpha: true, depth: false, stencil: false }, { isUsed: () => active, isDear: true, lost: contextLost, back: contextBack, again: opts.onAway }));
     } catch {
       return null;
     }

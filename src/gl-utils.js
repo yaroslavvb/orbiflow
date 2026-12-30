@@ -2,6 +2,7 @@
 
 import { RADIAL_GLSL } from './radial-chart.js';
 import { theLinks } from './card-programs.js';
+import { theLine } from './card-line.js';
 
 /** Standard WebGL2 / GLSL ES 3.00 highp shader header. */
 export const GLSL_HEAD = `#version 300 es
@@ -178,7 +179,7 @@ export function linkProgram(gl, vsOrSrc, fsOrSrc, label = '', beforeLink = null)
     gl.attachShader(prog, fs);
     if (beforeLink) beforeLink(prog);
     gl.linkProgram(prog);
-    if (typeof gl.getProgramParameter === 'function' && !gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    if (typeof gl.getProgramParameter === 'function' && !theLine.ask('linked', () => gl.getProgramParameter(prog, gl.LINK_STATUS))) {
       throw new Error(getLinkError(gl, prog, vs, fs, label));
     }
     if (ownsVs) safeDel(gl, 'deleteShader', vs);
@@ -223,7 +224,7 @@ export function stageProgramSpec(gl, spec) {
   gl.attachShader(prog, vs);
   gl.attachShader(prog, fs);
   gl.linkProgram(prog);
-  theLinks.begin(gl, prog, vsSrc, fsSrc);
+  theLinks.begin(gl, prog, vsSrc, fsSrc, () => { if (gl.isContextLost?.()) return false; said.set(prog, readProgram(gl, prog, blocksOf(vsSrc, fsSrc))); return true; });
   return { prog, vs, fs, usesWallUbo, usesSplatUbo, label };
 }
 
@@ -246,31 +247,22 @@ export function stageProgramSpecs(gl, specs) {
   return staged;
 }
 
-/** The program's block of that name, if it has one, reads the buffer at `slot`. */
-export function bindUbo(gl, prog, name, slot) {
+/** The program's block of that name, if it has one, reads the buffer at `slot`. (`blocks`: where each of its blocks is, if that was asked before.) */
+export function bindUbo(gl, prog, name, slot, blocks = null) {
   if (typeof gl.getUniformBlockIndex !== 'function' || typeof gl.uniformBlockBinding !== 'function') return;
-  const idx = gl.getUniformBlockIndex(prog, name);
+  const idx = blocks && name in blocks ? blocks[name] : theLine.ask('block', () => gl.getUniformBlockIndex(prog, name));
   if (idx !== gl.INVALID_INDEX && idx !== undefined) gl.uniformBlockBinding(prog, idx, slot);
 }
 
-/**
- * Finalize a staged program: verify link/compile status, delete intermediate shaders,
- * bind UBOs if configured, and collect active uniform locations into `{ prog, u }`.
- */
-export function finalizeStagedProgram(gl, st) {
-  const { prog, vs, fs, usesWallUbo, usesSplatUbo, label } = st;
-  const linked = typeof gl.getProgramParameter === 'function' ? gl.getProgramParameter(prog, gl.LINK_STATUS) : true;
-  theLinks.end(prog, linked);
-  if (!linked) throw new Error(getLinkError(gl, prog, vs, fs, label));
-  safeDel(gl, 'deleteShader', vs);
-  safeDel(gl, 'deleteShader', fs);
-  st.vs = null;
-  st.fs = null;
-  if (usesWallUbo) bindUbo(gl, prog, 'WallBlock', 0);
-  if (usesSplatUbo) bindUbo(gl, prog, 'SplatBlock', 1);
-  const u = {};
-  const types = {};
-  const count = typeof gl.getProgramParameter === 'function' ? (gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS) || 0) : 0;
+/** The names of the blocks that a program's texts declare. */
+const blocksOf = (...texts) => texts.flatMap((text) => [...text.matchAll(/\buniform\s+(\w+)\s*\{/g)].map((m) => m[1]));
+const said = new WeakMap();                    // (of a program that is linked and not taken yet, what the card said of it as a picture began: readProgram)
+/** All that a card is asked of a program that it has linked: whether it did, its uniforms with their types, and where the blocks of these names are. Each is a question that the page stands for (card-line.js). */
+function readProgram(gl, prog, names = []) {
+  const u = {}, types = {}, blocks = {};
+  const linked = typeof gl.getProgramParameter === 'function' ? theLine.ask('linked', () => gl.getProgramParameter(prog, gl.LINK_STATUS)) : true;
+  if (!linked) return { linked, u, types, blocks };
+  const count = typeof gl.getProgramParameter === 'function' ? (theLine.ask('uniforms', () => gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS)) || 0) : 0;
   if (typeof gl.getActiveUniform === 'function' && typeof gl.getUniformLocation === 'function') {
     for (let i = 0; i < count; i++) {
       const info = gl.getActiveUniform(prog, i);
@@ -281,7 +273,27 @@ export function finalizeStagedProgram(gl, st) {
       if (info.type) types[base] = info.type;
     }
   }
-  return { prog, u, types };
+  if (typeof gl.getUniformBlockIndex === 'function') for (const name of names) blocks[name] = theLine.ask('block', () => gl.getUniformBlockIndex(prog, name));
+  return { linked, u, types, blocks };
+}
+
+/**
+ * Finalize a staged program: verify link/compile status, delete intermediate shaders,
+ * bind UBOs if configured, and collect active uniform locations into `{ prog, u }`. (What the card said of it as a picture began is not asked again: said.)
+ */
+export function finalizeStagedProgram(gl, st) {
+  const { prog, vs, fs, usesWallUbo, usesSplatUbo, label } = st;
+  const { linked, u, types, blocks } = said.get(prog) || readProgram(gl, prog);
+  said.delete(prog);
+  theLinks.end(prog, linked);
+  if (!linked) throw new Error(getLinkError(gl, prog, vs, fs, label));
+  safeDel(gl, 'deleteShader', vs);
+  safeDel(gl, 'deleteShader', fs);
+  st.vs = null;
+  st.fs = null;
+  if (usesWallUbo) bindUbo(gl, prog, 'WallBlock', 0, blocks);
+  if (usesSplatUbo) bindUbo(gl, prog, 'SplatBlock', 1, blocks);
+  return { prog, u, types, blocks };
 }
 
 /** Finalize a staged batch once every program finishes parallel compilation; returns array or null while pending. */
@@ -429,7 +441,7 @@ export const createColorTex = (gl, w, h, srgb = false) => createTex2D(gl, w, h, 
 
 /** Give the canvas `cv` w x h pixels, where it has another size (setting one empties it). */
 export function sizeCanvas(cv, w, h) {
-  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  if (cv.width !== w || cv.height !== h) theLine.ask('size', () => { cv.width = w; cv.height = h; });
 }
 
 /** Put the 2D canvas `src` into `tex`, which has its size, with premultiplied colours (leaves it bound to unit 0). */
@@ -476,7 +488,7 @@ export const slantExtOf = (gl) => gl.getExtension?.('EXT_texture_filter_anisotro
 /** A card's own limits, asked once: the longest side of a texture, and along how many places of a slant one can be read (1: along none). */
 export function limitsOf(gl) {
   if (!limits.has(gl)) {
-    const ask = (what) => (typeof gl.getParameter === 'function' ? Number(gl.getParameter(what)) : 0), ext = slantExtOf(gl);
+    const ask = (what) => (typeof gl.getParameter === 'function' ? Number(theLine.ask('limit', () => gl.getParameter(what))) : 0), ext = slantExtOf(gl);
     limits.set(gl, { side: ask(gl.MAX_TEXTURE_SIZE) || 2048, slant: (ext && ask(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) || 1 });
   }
   return limits.get(gl);
@@ -492,6 +504,11 @@ export function askAhead(gl) {
   if (!gl || typeof gl.getExtension !== 'function' || gl.isContextLost?.()) return gl;
   for (const name of EXTENSIONS) gl.getExtension(name);
   limitsOf(gl);
+  return gl;
+}
+/** And by a painter that draws into pictures of its own, as it opens one: whether the card can draw into the two kinds that they are of, besides the canvas's. */
+export function askKinds(gl) {
+  if (gl && typeof gl.createFramebuffer === 'function' && !gl.isContextLost?.()) for (const [internal, type] of [[gl.SRGB8_ALPHA8, gl.UNSIGNED_BYTE], [gl.RGBA16F, gl.HALF_FLOAT]]) if (internal !== undefined) probeFormat(gl, internal, gl.RGBA, type);
   return gl;
 }
 
@@ -558,13 +575,15 @@ export function probeFormat(gl, internalFormat, format, type, filter = gl.LINEAR
   if (!gl.isContextLost?.()) known.set(key, can);     // (one that was lost meanwhile says no to all of it, and is asked again as it comes back)
   return can;
 }
+/** The card's error, if there is one since this was asked last. (A question: card-line.js) */
+export const errorOf = (gl) => theLine.ask('error', () => gl.getError());
+/** Can the card draw into the target that is bound? (Whether it has the room for one, or can draw into such a kind at all. A question: card-line.js) */
+export const isTargetWhole = (gl) => typeof gl.checkFramebufferStatus !== 'function' || theLine.ask('target', () => gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE);
 function askFormat(gl, internalFormat, format, type, filter) {
   const tex = createTex2D(gl, 4, 4, internalFormat, format, type, filter);
   const fbo = gl.createFramebuffer();
   attachTex2D(gl, fbo, tex);
-  const ok = typeof gl.checkFramebufferStatus === 'function'
-    ? gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE
-    : true;
+  const ok = isTargetWhole(gl);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.bindTexture(gl.TEXTURE_2D, null);
   safeDel(gl, 'deleteFramebuffer', fbo);

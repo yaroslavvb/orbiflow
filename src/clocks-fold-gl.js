@@ -508,6 +508,8 @@ export function createFoldStage(under, redraw = null, lines = false, isForPress 
     if (typeof document === 'undefined' || !under || !under.parentElement) return null;
     cv = document.createElement('canvas');
     cv.className = lines ? 'clocks clocks-lines' : 'clocks clocks-fold'; cv.setAttribute('aria-hidden', 'true'); cv.hidden = true;
+    // (a canvas has the size of the print's own before it has a context: from then on another size is a question to the card, and the first picture here stood for it, behind the first draws. Of a print that nobody has pressed yet it stays small)
+    if (!under.hidden) { cv.width = under.width; cv.height = under.height; }
     // (kept between pictures: the page's probe of what is shown looks when it has time. An iPad takes the contexts of a page that was put away: when it has this one again, the picture is this painter's again)
     g = openContext(cv, lines ? 'draw mirrors' : 'clocks fold', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true }, {
       isUsed: () => shown, letGo, again: redraw,
