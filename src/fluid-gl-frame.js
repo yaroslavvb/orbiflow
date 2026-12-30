@@ -31,9 +31,6 @@ function dprWithin(most, W, H, dpr) {
   return dpr * (rawArea > most ? Math.sqrt(most / rawArea) : 1.0);
 }
 
-/** Under a slider the piece is made anew once in nine or ten frames (slider-pace.js), and so long after the last the slider is over. */
-const SLIDES = 24;
-
 export function installFrame(ctx) {
   const { canvas } = ctx;
   let shutTurn = 0;                                      // (which of its 64 turns the shutter's jitter is at)
@@ -163,7 +160,6 @@ export function installFrame(ctx) {
     const asks = frame.kindNow === 'H' && args.worn > 0 ? args.worn : 0;
     if (!asks) ctx.windowHasAll = false;
     ctx.wornAsks = asks; ctx.wornWithin = args.wornWithin ?? 1; ctx.worn = asks && ctx.windowHasAll ? 1 : asks;
-    ctx.slides = args.slides ? SLIDES : Math.max(0, ctx.slides - 1);
     ctx.updateMovingTouchState(args);
     const surrogateOn = flag('fluid.motionSurrogate') !== false;
     S.playOrPaintR = !!(args.playing || args.painting);
@@ -186,9 +182,9 @@ export function installFrame(ctx) {
   const light = { domain: -1, chart: '', lod: 0, at: 0 };
   function weighLight() {
     const dye = frame.tierR > 0 || ctx.inkPart < 1 ? Math.max(ctx.DYE_RES, ctx.wholeDyeRes(ctx.currentDomain, frame.chart, frame.zoom, 0, ctx.dyeOnly, frame.fullW, frame.fullW * frame.H / frame.W)) : ctx.DYE_RES;
-    const lod = Math.log2(dye), isOther = light.domain !== ctx.domainSeq || light.chart !== frame.chart, may = Math.max(0, ctx.simTime - light.at) / LIGHT_S;
+    const lod = Math.log2(dye), isOther = light.domain !== ctx.inkSeq || light.chart !== frame.chart, may = Math.max(0, ctx.simTime - light.at) / LIGHT_S;
     light.lod = isOther ? lod : light.lod + Math.max(-may, Math.min(may, lod - light.lod));
-    light.domain = ctx.domainSeq; light.chart = frame.chart; light.at = ctx.simTime;
+    light.domain = ctx.inkSeq; light.chart = frame.chart; light.at = ctx.simTime;
     return light.lod === lod ? dye : 2 ** light.lod;
   }
 
@@ -340,7 +336,7 @@ export function installFrame(ctx) {
       ctx.ensureHypZoomGL();
     }
     if (frame.kindNow === 'E') renderEuclideanBranch(ctx, frame, drawn);
-    else renderHyperbolicBranch(ctx, frame, drawn);
+    else try { renderHyperbolicBranch(ctx, frame, drawn); } finally { ctx.undress(); }
     const done = finishTwoDRender(ctx, frame, drawn);
     if (done) {
       ctx.lastFidelityMetrics.regionPpt = drawn.fidelityRegionPpt;

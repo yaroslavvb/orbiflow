@@ -13,7 +13,6 @@ import { bindInks } from './fluid-display-uniforms.js';
 import { copiesOnGrid, sheetsOf, specksBetween } from './tc-inks.js';
 import { acrossOf, rowsOf } from './fluid-sheets.js';
 import { sheetSide } from './plan-sheets.js';
-import { goesWithShape } from './fluid-ring-round.js';
 import { uploadWalls, bakeFold, runRemap, runRemapE, runSyncVel, runSyncDye } from './fluid-gl-fold.js';
 
 /** The box of the disc (or of the torus) that the grids lie on: its centre and its half-widths. */
@@ -225,19 +224,22 @@ export function installDomain(ctx) {
     }
   }
 
-  function openHyperbolic(domain, oldDomain, { kept, remapM, remapWays, over, chart, burst, before }) {
+  function openHyperbolic(domain, oldDomain, { kept, slides, remapM, remapWays, over, burst, before }) {
     const { gl } = ctx, ways = remapWays || [{ M: remapM }];
-    if (kept) runRemap(ctx, oldDomain, domain, ways, before, goesWithShape(oldDomain, domain, over, chart));
+    if (slides) ctx.runSlide(oldDomain, domain, ways, over.slide);
+    else if (kept) runRemap(ctx, oldDomain, domain, ways, before);
     take(domain);
     ctx.setSimWrap(gl.CLAMP_TO_EDGE, gl.CLAMP_TO_EDGE);
     uploadWalls(ctx, domain.walls);
     bakeFold(ctx, domain);
     openFluid(kept, burst);
-    if (kept) ctx.sparks.remapH(oldDomain, domain, specksBetween(oldDomain, domain, ways[0]), ctx.mat3Scratch);
-    if (kept && over) ctx.hypZoomGL?.goesOver(domain, over);
+    if (slides) { ctx.slideRow(oldDomain, domain, over.slide); ctx.sparks.layAgain(); }
+    else if (kept) ctx.sparks.remapH(oldDomain, domain, specksBetween(oldDomain, domain, ways[0]), ctx.mat3Scratch);
+    if (kept && over) ctx.hypZoomGL?.goesOver(domain, slides ? over : { from: over.from, to: over.to });
     if (Array.isArray(domain.cusps) && domain.cusps.length > 0) {
       const cg = ctx.ensureCuspGL();
-      if (cg) { cg.setDomain(domain, { preserve: kept, remapM, box: domainBox(domain) }); ctx.setVp(0, 0); }
+      // (a cusp is the same in every shape, and its ink lies on it as it lay)
+      if (cg) { cg.setDomain(domain, { preserve: kept, remapM: slides ? null : remapM, box: domainBox(domain) }); ctx.setVp(0, 0); }
     } else if (ctx.cuspGL) {
       ctx.cuspGL.setDomain(null);
     }
@@ -290,10 +292,12 @@ export function installDomain(ctx) {
     if (kept && kind !== 'S') ctx.filmIntoInk();
     const fitted = kind === 'S' ? null : fitGrids(domain, kept);
     if (kind !== 'S' && !fitted) { wait(ctx.resources2DReady ? preserve : false); return; }
-    // (a slider keeps the specks where they are on the surface; the sparks it keeps on a flat one only)
-    const keepsRow = kept && kind === 'E' && !!oldDomain.frieze === !!domain.frieze;
+    // (a slider keeps the specks and the sparks where they are on the surface. Where a hyperbolic piece goes over by one motion the sparks go out)
+    const slides = kept && kind === 'H' && !fitted.before && ctx.canSlide(oldDomain, over), keepsRow = slides || (kept && kind === 'E' && !!oldDomain.frieze === !!domain.frieze);
     if (!keepsRow) ctx.sparks.kill(kept && kind === 'H');
     ctx.domainSeq++;
+    // (the piece from which the ink goes on, picture by picture, under a slider: fluid-gl-frame.js, weighLight)
+    if (!slides) ctx.inkSeq = ctx.domainSeq;
     ctx.rendersSinceDomain = 0;
     if (!kept) {
       ctx.resetPrevRenderInfo();
@@ -314,7 +318,8 @@ export function installDomain(ctx) {
     if (kind !== 'H' && ctx.cuspGL) ctx.cuspGL.setDomain(null);
     ctx.veil.set(ctx.gl, domain);
     ctx.invalidateZooms(kept ? kind : null);
-    const how = { kept, remapM, remapWays, over, chart: domainChart, burst, before: fitted?.before };
+    if (!kept) ctx.dropShown();
+    const how = { kept, slides, remapM, remapWays, over, burst, before: fitted?.before };
     if (kind === 'H') openHyperbolic(domain, oldDomain, how);
     else if (kind === 'S') openSphere(domain, how);
     else openFlat(domain, oldDomain, how);

@@ -77,7 +77,7 @@ export function createFluidRecord(overlayCanvas, opts) {
     dyeEpoch: 0,                                         // (how often the ink was begun anew)
 
     // ---- the piece of surface, and the engines made for it (fluid-gl-domain.js, fluid-gl-children.js)
-    currentDomain: null, pendingDomain: null, domainSeq: 0, rendersSinceDomain: 0,
+    currentDomain: null, pendingDomain: null, domainSeq: 0, inkSeq: 0, rendersSinceDomain: 0,
     domCx: 0, domCy: 0, domHx: 0.96, domHy: 0.96,
     inradiusCosh: 1.0,
     jetGrid: null, jetRadius: 0,
@@ -121,7 +121,6 @@ export function createFluidRecord(overlayCanvas, opts) {
     lastCanvasW: 0, lastCanvasH: 0,
     softer: SOFTER[0],                                      // (how much softer the page has made the picture for a card that is late: { size, ink }, plan-late.js)
     inkPart: 1,                                             // (what the ink's grid has of its side by that: it is given to it while the picture rests)
-    slides: 0,                                              // (for so many frames more a slider is taken to go on: fluid-gl-frame.js, SLIDES)
     wornAsks: 0, wornWithin: 1, windowHasAll: false,        // (what a figure that wears the picture asks for, and within how much of the disc's radius it reads that; and whether a window of finer ink has all of it: fluid-display-hyp-child.js)
     worn: 0, wornRes: 0,                                    // (how many cells a side a closed figure of the hyperbolic plane that wears the picture asks of the piece's ink: plan-surface.js, coatInk. 0: none does. And how many the grid was given for that: fluid-gl-frame.js, fitGrids)
     lastRenderArgs: null, lastRenderChart: 'disc', lastRenderZoom: 1, lastRenderTier: 0,

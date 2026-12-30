@@ -6,10 +6,13 @@ import { buildFluidDomain, domainShapeKey, shapeOfKey, tcKeySuffix, picToDomMatr
 import { jetVelocityGrid } from './jet-velocity-grid.js';
 import { tcTakeUp, tcToldFrom } from './tc-kernel.js';
 import { mul, inv } from './hyp.js';
-import { waysBetween } from './tc-inks.js';
+import { specksBetween, waysBetween } from './tc-inks.js';
+import { isSlid, middleOf, slideBetween } from './fluid-domain-slide.js';
 import { readRealNow } from './perf.js';
 import { flag } from './flags.js';
 import { SLIDER_SLOW_WAIT, sliderWait, sliceSharesTurn } from './slider-pace.js';
+import { createSlideShow } from './fluid-loop-slide.js';
+import { showsLength } from './fluid-ring-round.js';
 import { pieceBurst, jetsSlice } from './plan-fluid-loop.js';
 
 const SLIDER_DOMAIN_STRIDE = 4;
@@ -38,13 +41,24 @@ const sameShapeH = (a, b) => !!(a && b && a.kind === 'H' && b.kind === 'H' && sh
  * Length of 22222 with each new piece, once in nine pictures and as the slider was let go of.
  */
 const laidAt = (m, a, b) => { const { st } = m, held = st._held; return st.elementary ? st.heldAt : held && held.now === st.view && shapeOfKey(a.key) !== shapeOfKey(b.key) ? held.at : undefined; };
-// (how the ink goes over from the one to the other: `M`, from the new piece's frame to the old one's, and `ways`, the same with the colours and for every sheet of the new one, tc-inks.js, waysBetween; `from` and `to`, the ways from the
-// picture into either, by which the window of finer ink goes over)
-const computeRemapH = (prevDom, nextDom, oldPic, newPic = null, m = null) => {
-  if (!prevDom || prevDom.kind !== 'H' || !nextDom || nextDom.kind !== 'H' || !oldPic || !oldPic.M) return null;
-  const np = newPic || (m ? picToDomMatrix(m, nextDom, laidAt(m, prevDom, nextDom)) : null);
-  return np && np.M ? { M: mul(oldPic.M, inv(np.M)), ways: waysBetween(prevDom, oldPic, nextDom, np), from: oldPic.M, to: np.M } : null;
-};
+/**
+ * How the ink goes over from the piece `a` to the piece `b`, both under the picture as it stands: `M`, from b's frame to a's, and `ways`, the same with the colours and for every sheet of b (tc-inks.js, waysBetween); `from` and `to`, the ways from the
+ * picture into either, by which the window of finer ink goes over. Where a slider leads from the one to the other they are of two shapes, and one motion has the pattern right in the middle of the pane alone: `slide`, how they lie tile by tile
+ * (fluid-domain-slide.js). `pic`: where the picture lies on b. `was`: where it lay on `a`, for two that no slider leads between. null: there is no way.
+ */
+export function goesOver(m, a, b, was, isShown = false) {
+  const slid = isSlid(a, b);
+  if (a?.kind !== 'H' || b?.kind !== 'H' || !(slid || was?.M)) return null;
+  const at = laidAt(m, a, b), pa = slid ? picToDomMatrix(m, a, at) : was, pb = picToDomMatrix(m, b, at), ways = waysBetween(a, pa, b, pb);
+  return { M: mul(pa.M, inv(pb.M)), ways, from: pa.M, to: pb.M, pic: pb, slide: slid ? slidTo(m, a, pa, b, pb, ways, isShown) : null };
+}
+/** How the piece `b` lies over the piece `a` that a slider has made it of, and `back`: how that one lies over it, for the specks and the sparks, which stand on it. `isShown`: for a picture alone, which has none of them to carry. */
+function slidTo(m, a, pa, b, pb, ways, isShown) {
+  const mid = (a.middle ??= middleOf(m)), slide = slideBetween(m, a, pa, b, pb, ways, mid);
+  if (isShown) return slide;
+  const { ways: ofSpecks, spread } = specksBetween(a, b, ways[0]), back = ofSpecks.map((M) => ({ M }));
+  return { ...slide, back: { ...slideBetween(m, b, pb, a, pa, back, mid), ways: back, spread } };
+}
 // While the Jets run, a picture is carried into a piece under another assignment ("Time + Color") and the jets lay
 // the new one over it within seconds. While they are stopped nothing would: the picture would go on showing the old
 // offsets. It is then made anew, as a stopped print's first picture is (fluid-step.js).
@@ -66,6 +80,8 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
   let deferredDomainPending = false, pendingOldPicToDom = null, stagedRebuild = null, slackQueued = false;
   // (what the rebuild that is staged has taken so far, and what the last whole one took: slider-pace.js goes by it)
   let rebuildCostMs = 0, lastRebuildCostMs = null;
+  // (what a slider makes of a hyperbolic piece, shown at every picture while the fluid stays on that one)
+  const slides = createSlideShow({ loop, fluidGL, goesOver: (m, a, b) => goesOver(m, a, b, null, true), isApart: () => isWaves() || isClocksOverlay(), isByLength: () => !isWaves() && showsLength(loop.fluidDomain, deps.getChartKind?.()), getLevel: () => (typeof deps.getTier === 'function' ? deps.getTier() : 0) });
   // (for the meters)
   let pendingSlackMs = 0, slackSlices = 0, slackTotalMs = 0, slackMaxMs = 0, slackCommits = 0;
 
@@ -146,25 +162,20 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
     }
     const nextTopo = domainTopologyKey(m, nextKey);
     if (nextTopo !== fluidDomainTopo) return false;
-    const next = buildFluidDomain(m);
+    const next = slides.pieceOf(nextKey) || buildFluidDomain(m);
     if (!next) {
       resetDomainEmpty(nextKey);
       return false;
     }
-    let newPicToDom = null;
-    if (loop.fluidDomain.kind === 'H' && next.kind === 'H') {
-      const at = laidAt(m, loop.fluidDomain, next);
-      newPicToDom = picToDomMatrix(m, next, at);
-      // (the ink goes over from where it lies in this very picture. Until Sun 27 Dec 2026 it was taken as it had lain when the rebuild was put off, some nine pictures before: on the band it was not turned with its line, and where a hand
-      // had moved the picture meanwhile it fell back by as much)
-      pendingOldPicToDom = captureOldPicToDom(at) ?? pendingOldPicToDom;
-    }
+    // (the ink goes over from where it lies in this very picture. Until Sun 27 Dec 2026 it was taken as it had lain when the rebuild was put off, some nine pictures before: on the band it was not turned with its line, and where a hand
+    // had moved the picture meanwhile it fell back by as much)
+    const over = goesOver(m, loop.fluidDomain, next, captureOldPicToDom(laidAt(m, loop.fluidDomain, next)) ?? pendingOldPicToDom);
     sliceIn.printKind = deps.getPrintKind();
     stagedRebuild = {
       domain: next,
       key: nextKey,
       topo: nextTopo,
-      newPicToDom,
+      over,
       jets: null,
       needsJets: jetsSlice(devLoop, sliceIn),
     };
@@ -176,8 +187,9 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
     const staged = stagedRebuild;
     stagedRebuild = null;
     if (!loop.fluidDomain || loop.fluidDomain.kind !== staged.domain.kind || fluidDomainTopo !== staged.topo) return;
-    const remap = computeRemapH(loop.fluidDomain, staged.domain, pendingOldPicToDom, staged.newPicToDom);
-    commitDomain(m, staged.domain, staged.key, staged.topo, true, remap, staged.jets);
+    // (where the pictures show it as it goes the two are laid under that of now, which has gone on for two or three since the first slice)
+    const over = staged.over?.slide && slides.may() ? goesOver(m, loop.fluidDomain, staged.domain, null) : staged.over;
+    commitDomain(m, staged.domain, staged.key, staged.topo, true, over, staged.jets);
     if (ui.isStale()) ui.sync();
 
     if (domainShapeKey(m) !== staged.key) {
@@ -256,7 +268,7 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
       holdBack(oldPicToDom);
       // Start the next Ripples search as soon as the previous one is
       // done. It has no simulation texture to upload between searches.
-      if (!slackQueued && (isWaves() || sinceRebuild >= sliderWait(m.kind, lastRebuildCostMs) || sinceChange >= 1)) {
+      if (!slackQueued && (slides.may() ? slides.isDue(sinceChange) : isWaves() || sinceRebuild >= sliderWait(m.kind, lastRebuildCostMs) || sinceChange >= 1)) {
         slackQueued = true;
         scheduleLater('fluid.domain', runSliderSlackSlice, 0.01);
       }
@@ -283,7 +295,7 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
       // openDomainH, and the view may stand on another of the last piece's copies. So the ink goes over through the picture
       // as it stands. Taken over in the pieces' own coordinates, a press on fff or o∞ put another picture up in one frame)
       const stood = effectiveOldPicToDom || (keep && sameShapeH(prev, next) ? picToDomMatrix(m, prev) : null);
-      const remap = keep ? computeRemapH(prev, next, stood, null, m) : null;
+      const remap = keep ? goesOver(m, prev, next, stood) : null;
       const engage = !isClocksOverlay() || overlayEngaged();
       if (engage && !engineLive()) showEngine(true);
       commitDomain(m, next, nextKey, nextTopo, keep, remap);
@@ -339,6 +351,12 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
 
   return {
     ensure, captureOldPicToDom,
+    /** What the engine is to show in this picture in the place of its own piece, while a slider moves (fluid-loop-slide.js); null: that one. */
+    slideNow: () => { const m = deps.getModel(); return deferredDomainPending ? slides.now(m, domainShapeKey(m)) : slides.rest(); },
+    /** The fluid is on the piece of now, and the picture has yet to show all of its ink (fluid-loop-slide.js, rest). */
+    isComing: slides.isComing,
+    /** The picture is of another view than the last one, in the middle of a pull: the fluid is to go over with it (fluid-loop-slide.js). */
+    isOtherView: () => deferredDomainPending && slides.isOtherView(),
     /** A rebuild waits, or its next slice does. */
     isRebuilding: () => deferredDomainPending || slackQueued || !!stagedRebuild,
     /** A slider is at work, or was a few frames ago. */

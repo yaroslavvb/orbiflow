@@ -1110,6 +1110,9 @@ test('the piece under a slider is made within a time, whether or not the picture
       asked.length = 0;
       setLen(m, 1, 2.01);
       loop.ensureDomain(true);
+      // (under the Jets of a hyperbolic surface the pictures show the new shape at once, and the fluid goes over once the slider has stood: fluid-loop-slide.js)
+      const shows = m.kind === 'H' && print === 'jets';
+      if (shows) { assert.deepEqual(asked, [], sig); for (let i = 0; i < 40 && !asked.length; i++) loop.stepAndRender(1 / 60); }
       assert.deepEqual(asked.map(({ key, withinMs }) => [key, withinMs]), [['fluid.domain', 50]], `${sig} ${print}`);
       for (let j = 0; j < 4 && asked[0].fn(); j++);
       assert.equal(loop.getDomainKey(), domainShapeKey(m), `${sig} ${print}: and its slices make it`);
@@ -1233,7 +1236,8 @@ test('fluid-loop sliderDomainSlack runs deferred slider rebuilds in 2 post-frame
   const env = createMockWebGL2Env({ fboFloatComplete: true });
   try {
     resetFlags();
-    setFlags({ 'fluid.deferSliderDomain': true, 'fluid.sliderDomainSlack': true });
+    // (as where the pictures cannot show the shape of now: fluid-loop-slide.js)
+    setFlags({ 'fluid.deferSliderDomain': true, 'fluid.sliderDomainSlack': true, 'fluid.slideShown': false });
     const m = makeModel(parseSignature('o33'));
     const cid = cutsOf(m)[0].id;
     let syncDomainCalls = 0;

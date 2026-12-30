@@ -43,7 +43,7 @@
     "solver": {
       "src/fluid-shaders-sim.js": "f5c7d2871d",
       "src/fluid-shaders-common.js": "e8f0cf0a15",
-      "src/fluid-shaders-fold.js": "953f6608cd",
+      "src/fluid-shaders-fold.js": "22d2c9d53b",
       "src/fluid-shaders-parts-h.js": "87db5eef3c",
       "src/fluid-shaders-flow-h.js": "ffce37e6ae",
       "src/fluid-shaders-splat.js": "fa04a4ff97",
@@ -53,7 +53,7 @@
       "src/fluid-gl-step.js": "1eb917d8b3",
       "src/fluid-substeps.js": "5bbf50d2cb",
       "src/fluid-quality.js": "7a9e86e845",
-      "src/fluid-cusp-gl.js": "89815ce19a",
+      "src/fluid-cusp-gl.js": "692c564fda",
       "src/fluid-cusp-shaders.js": "26f7fcbefe",
       "src/fluid-cusp-splats.js": "3b23aaac10",
       "src/fluid-cusp-step.js": "93721e9a22",
@@ -580,6 +580,6 @@
         "change": 0.0177
       }
     },
-    "same": "the ink alone has changed (Wed 30 Dec 2026, Hub #633): two late programs carry and mend the ink that a closed shape wears, and its streams are laid as ribbons; no program that the velocity goes through is another, and those of before are the same letter for letter"
+    "same": "Wed 30 Dec 2026 (n-1218-100908): under a slider on a hyperbolic surface the ink and the flow go over to the next piece by a map of its own (src/fluid-slide-gl.js). So the words of a tube's Length are gone from src/fluid-shaders-fold.js again, and src/fluid-cusp-gl.js can stand a cusp for one picture where a slider has it; no step of the flow asks for either. Eight of these flows were solved once by this page and twice by the page before: 0 to 2.3 % from the page before, whose own two were 0 to 3.7 % apart (packing alone makes 2). And before them, the same day (Hub #633): the ink alone had changed: two late programs carry and mend the ink that a closed shape wears, and its streams are laid as ribbons; no program that the velocity goes through is another, and those of before are the same letter for letter"
   }
 }

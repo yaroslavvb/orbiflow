@@ -4,7 +4,6 @@
 import { MAX_FLUID_WALLS } from './fluid-shaders-sim.js';
 import { toColMajor3, packHypWallBuf } from './fluid-gl-programs.js';
 import { bindInks } from './fluid-display-uniforms.js';
-import { inv } from './hyp.js';
 
 const SAME_INK = [1, 0, 0, 0, 1, 0, 0, 0, 1], SAME_PLACE = SAME_INK;
 
@@ -68,6 +67,9 @@ export function setPlainCopy(gl, { prog, u }, isVel, res, from) {
   gl.uniform1i(u.uSrc, from.attach(0));
 }
 
+/** The pictures that the piece has now, as layOut (fluid-gl-grids.js) gives those that there were. */
+export const fieldsNow = ({ velFbo, dyeFbo, foldDyeFbo, across }) => ({ vel: velFbo.read, dye: dyeFbo.read, fold: foldDyeFbo, across });
+
 /** One field through the remap program, as it is set. */
 function carryField(ctx, u, field, res, isVel) {
   const { gl } = ctx;
@@ -77,15 +79,9 @@ function carryField(ctx, u, field, res, isVel) {
   blitSwap(ctx, field, res);
 }
 
-/**
- * `ways`: how the new piece comes by what the old one had, once, or for each of its sheets (tc-inks.js, waysBetween): `M`, from the new piece's frame to the old one's; `ink`, from the old one's colours to the new one's, where walls carry any; and `from`, the
- * sheet of the old one that it begins on, where that has some. `before`: the pictures there were, where those of the new piece are laid out another way (fluid-gl-grids.js, layOut). `held`: the ink goes with the shape (fluid-ring-round.js, goesWithShape), or null.
- */
-export function runRemap(ctx, oldDomain, newDomain, ways, before = null, held = null) {
-  const { gl } = ctx, { prog, u } = ctx.ensureRemapP(), { vel, dye, fold, across } = before || { vel: ctx.velFbo.read, dye: ctx.dyeFbo.read, fold: ctx.foldDyeFbo, across: ctx.across };
-  const oldBox = ctx.domainBox(oldDomain), newBox = ctx.domainBox(newDomain);
-  gl.useProgram(prog);
-  if (u.uMode != null) gl.uniform1i(u.uMode, 0);
+/** What a program is told of the piece before, whose fields it reads (pieceWasGLSL), and of the box of the new one. `across`: how many squares stood in a row of its pictures (fluid-sheets.js); `fold`: its table for the ink. */
+export function bindPieces(ctx, u, oldDomain, newDomain, { fold, across }) {
+  const { gl } = ctx, oldBox = ctx.domainBox(oldDomain), newBox = ctx.domainBox(newDomain);
   gl.uniform1i(u.uWallCount, wallCountOf(oldDomain));
   gl.uniform1i(u.uMaxFoldSteps, ctx.MAX_FOLD_STEPS);
   if (u.uOldInradiusCosh != null) gl.uniform1f(u.uOldInradiusCosh, ctx.inradiusCosh);
@@ -95,16 +91,32 @@ export function runRemap(ctx, oldDomain, newDomain, ways, before = null, held = 
   gl.uniform2f(u.uOldDomCenter, oldBox.cx, oldBox.cy);
   gl.uniform2f(u.uOldDomHalf, across * oldBox.hx, across * oldBox.hy);
   bindInks(gl, u, oldDomain.colorSym || null, null);
-  if (u.uHeldBy != null) gl.uniform1f(u.uHeldBy, held ? held.by : 0);
-  if (held) for (const [name, M] of [['uToPiece', held.to], ['uFromPiece', inv(held.to)]]) gl.uniformMatrix3fv(u[name], false, toColMajor3(M, ctx.mat3Scratch));
-  const carry = (field, was, res, isVel) => {
-    gl.uniform1i(u.uSrc, was.attach(0));
-    gl.uniform1i(u.uRes, was.w);
-    gl.uniform1i(u.uIsVel, isVel);
-    ways.forEach(({ M, ink, from }, s) => {
-      gl.uniformMatrix3fv(u.uRemapM, false, toColMajor3(M || SAME_PLACE, ctx.mat3Scratch));
-      if (u.uInkAfter != null) gl.uniformMatrix3fv(u.uInkAfter, false, ink || SAME_INK);
-      if (u.uOldSheet != null) gl.uniform1i(u.uOldSheet, from || 0);
+}
+/** … and of one of its fields, and of the way by which a sheet of the new piece comes by what is on it (tc-inks.js, waysBetween). */
+export function bindField({ gl }, u, was, isVel) {
+  gl.uniform1i(u.uSrc, was.attach(0));
+  gl.uniform1i(u.uRes, was.w);
+  gl.uniform1i(u.uIsVel, isVel);
+}
+export function bindWay({ gl }, u, { ink, from }) {
+  if (u.uInkAfter != null) gl.uniformMatrix3fv(u.uInkAfter, false, ink || SAME_INK);
+  if (u.uOldSheet != null) gl.uniform1i(u.uOldSheet, from || 0);
+}
+
+/**
+ * `ways`: how the new piece comes by what the old one had, once, or for each of its sheets (tc-inks.js, waysBetween): `M`, from the new piece's frame to the old one's; `ink`, from the old one's colours to the new one's, where walls carry any; and `from`, the
+ * sheet of the old one that it begins on, where that has some. `before`: the pictures there were, where those of the new piece are laid out another way (fluid-gl-grids.js, layOut).
+ */
+export function runRemap(ctx, oldDomain, newDomain, ways, before = null) {
+  const { gl } = ctx, { prog, u } = ctx.ensureRemapP(), was = before || fieldsNow(ctx);
+  gl.useProgram(prog);
+  if (u.uMode != null) gl.uniform1i(u.uMode, 0);
+  bindPieces(ctx, u, oldDomain, newDomain, was);
+  const carry = (field, from, res, isVel) => {
+    bindField(ctx, u, from, isVel);
+    ways.forEach((way, s) => {
+      gl.uniformMatrix3fv(u.uRemapM, false, toColMajor3(way.M || SAME_PLACE, ctx.mat3Scratch));
+      bindWay(ctx, u, way);
       const x = (s % ctx.across) * res, y = Math.floor(s / ctx.across) * res;
       if (u.uNewSquare != null) gl.uniform3f(u.uNewSquare, x, y, res);
       if (ways.length > 1) ctx.blitSquare(field.write.fbo, x, y, res, !s);
@@ -112,8 +124,8 @@ export function runRemap(ctx, oldDomain, newDomain, ways, before = null, held = 
     });
     field.swap();
   };
-  carry(ctx.velFbo, vel, ctx.SIM_RES, 1);
-  carry(ctx.dyeFbo, dye, ctx.DYE_RES, 0);
+  carry(ctx.velFbo, was.vel, ctx.SIM_RES, 1);
+  carry(ctx.dyeFbo, was.dye, ctx.DYE_RES, 0);
 }
 
 export function runRemapE(ctx, remap) {

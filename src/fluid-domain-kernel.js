@@ -7,7 +7,7 @@ import { acquireSeen, releaseSeen } from './fluid-domain-seen.js';
 import { foldPoint } from './fluid-domain-fold.js';
 import { tcLocate, tcHoldMoved, tcTurnMoved, tcFluidLimit } from './tc-kernel.js';
 import { valKey } from './tc-group.js';
-import { TIP_INK, FLARE_FADE } from './fluid-veil.js';
+import { TIP_INK, FLARE_FADE, FLARE_STEP } from './fluid-veil.js';
 import {
   Z_FAR, elementOf, clipKleinDomain, wallOwners, isCompactExactArea, polyBend, sideEnds, collectPolyWalls, polyMaxRadii, polyBoundingBox, gridRadius,
 } from './fluid-domain-poly.js';
@@ -19,13 +19,6 @@ import { timesOf, noTimesOf, withInks, withSheets, canHaveSheets } from './tc-in
 const KERNEL_RMAX = 0.93;
 /** And round the best point that is found, as far as a piece with a funnel may go (KERNEL_FLARE_RMAX, fluid-domain-ends.js): a texel is coarse there, and it is that or nothing. */
 const KERNEL_FAR_RMAX = 0.957;
-
-/**
- * How much farther out in a funnel the ink may be seen on a piece than on the one before it, while a slider reshapes the surface.
- * Where a piece takes another middle the grid reaches farther at once: on fff, half a period on one cuff, the ink went
- * from 1.0 to 1.5 beyond every cuff in one step of a Length, a band that lit up by 50 of 255.
- */
-const FLARE_STEP = 0.05;
 
 /**
  * The assignment, by its surface and its number, that the grid held no copies for last, and what was made of it in their place: `inks`, the colours over the walls, or `sheets`, each time on one of its own. A slider leaves it so, for a piece of copies

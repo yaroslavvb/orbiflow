@@ -262,9 +262,9 @@ export function createFluidCuspGL(gl, { dev = deviceView(), velFmt, dyeFmt, scal
 
   // (the display's: each cusp's frame, as a uniform takes it)
   const invMatsBuf = new Float32Array(MAX_CUSP_PATCHES * 9);
-  function writeFrames() {
+  function writeFrames(frames = cusps.active) {
     invMatsBuf.fill(0);
-    cusps.active.forEach((sl, i) => toColMajor3(sl.Finv, invMatsBuf.subarray(i * 9, i * 9 + 9)));
+    frames.forEach((sl, i) => toColMajor3(sl.Finv, invMatsBuf.subarray(i * 9, i * 9 + 9)));
   }
 
   function pollReady(maxLinks = 6) {
@@ -344,6 +344,14 @@ export function createFluidCuspGL(gl, { dev = deviceView(), velFmt, dyeFmt, scal
         if (stepsVel(pc)) stepVel(sl, pc && Number.isFinite(pc.dtVel) ? pc.dtVel : dt, mainVelRead, vt, iters, fuseFlag);
         if (stepsDye(pc)) stepDye(sl, pc && Number.isFinite(pc.dtDye) ? pc.dtDye : dt, mainDyeRead, mainDyeRes, dyeAdvect === 'semilag' || !!(pc && pc.dyeAdvect === 'semilag'), fuseFlag);
       }
+    },
+
+    /** For one picture the cusps stand as they do on the piece `domain`, of the same surface as a slider has it (fluid-slide-gl.js, dress), with the inks that they have; null: as on their own again. false: it has other cusps. */
+    standIn(domain) {
+      const { active } = cusps;
+      if (domain && !(active.length === (domain.cusps?.length || 0) && active.every((sl, i) => sl.key === domain.cusps[i].key))) return false;
+      writeFrames(domain ? domain.cusps : active);
+      return true;
     },
 
     bindBakeUniforms(u) {

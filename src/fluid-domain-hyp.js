@@ -4,6 +4,7 @@
 import { FLIP_X, FLIP_Y, ORIGIN, unitPt, mul, mulInto, apply, inv, invInto, det, toOrigin, tidy, tidyInto, tidyDistantInto, tx } from './hyp.js';
 import { geometry, areaOf, mirrorsIn, inCollar, cusped, star238cWallSwapsFromMats } from './tree.js';
 import { knownWithin } from './tile-set.js';
+import { shapeNow } from './slide-map.js';
 import { scrollIsometry } from './scroll-frame.js';
 import { SYM_INKS, inkBasis } from './color-sym.js';
 import { MAX_FLUID_WALLS } from './domain-capacity.js';
@@ -60,6 +61,7 @@ export function hyperbolicDomain(model, key, frame) {
     kind: 'H',
     key,
     geo,
+    shape: shapeNow(geo),
     domPants,
     p0,
     C0,
