@@ -11,9 +11,9 @@
 //
 // The tables (their places are told finely: a sampler that says nothing of itself may give a phone a tenth of a percent):
 //   uPlaces   where the mouths stand of the jets that blow, every copy that reaches the piece: on a flat piece (u, v), on the hyperbolic plane a point of the hyperboloid, on the
-//             ball a direction in the page's own frame; and which source it is, with how many copies stand there in sixteenths behind that number
+//             ball a direction in the page's own frame; and which source it is, with how many copies stand there in sixteenths behind that number. Three such lists, one under the other (placeOf)
 //   uNear     for each texel the copies near it, by number from 1, the nearest first, four at the most
-//   uLaid     what each source lays in the middle of each stretch: its colour, and how wide; below 0 a well's, which has a rim; a row to a source
+//   uLaid     what each source lays in the middle of each stretch: its colour, and how wide; below 0 a well's, which has a rim; a row to a source. (A red below 0 is that of a black ink whose nozzle stands so far open: jet-packets.js, inkAt)
 //   uHome     where a place comes home once the walk has left the piece: on the hyperbolic plane the hand's own table (fluid-hold-shaders.js, HOLD_LUT_H_FS), on the ball the number of the
 //             symmetry that brings it (uTurns has those); a flat piece begins again past its sides
 
@@ -73,8 +73,8 @@ const APART_GLSL = `
 uniform vec2 uE1, uE2;
 uniform int uFrieze;
 uniform highp sampler2D uPlaces;
-// (the j-th place of the mouths as the first film has them, or the second, whose list is under the first one's: fluid-mouths-gl.js, writePlaces)
-vec4 placeOf(int j, bool second) { return texelFetch(uPlaces, ivec2(j % ${PLACES_WIDE}, j / ${PLACES_WIDE} + (second ? textureSize(uPlaces, 0).y / 2 : 0)), 0); }
+// (the j-th place of the mouths, by the size of the nozzles where they lie beside a mirror: as the first film has them, 0, or the second, 1; and as they are at the full size, 2. The three lists are one under the other: fluid-mouths-gl.js, writePlaces)
+vec4 placeOf(int j, int list) { return texelFetch(uPlaces, ivec2(j % ${PLACES_WIDE}, j / ${PLACES_WIDE} + (list > 0 ? list * (textureSize(uPlaces, 0).y / 3) : 0)), 0); }
 vec3 lifted(vec2 x) { return uMode == 1 ? vec3(x, 0.0) : uMode == 2 ? pageDir((2.0 * x - 1.0) * uHalf) : fromDisc(uvToZ(x, uDomCenter, uDomHalf)); }
 float apart2(vec3 q, vec3 at) {
   if (uMode == 0) return 2.0 * max(0.0, q.z * at.z - q.x * at.x - q.y * at.y - 1.0);
@@ -95,7 +95,7 @@ void main() {
   float half_ = 0.71 / float(uRes) * (uMode == 1 ? length(uE1) + length(uE2) : uMode == 2 ? 2.4 * (uHalf.x + uHalf.y) : (uDomHalf.x + uDomHalf.y) * lamH(x, uDomCenter, uDomHalf));
   vec4 far = vec4(1e9); o = vec4(0.0);
   for (int j = 0; j < uCount; j++) {
-    float d = sqrt(apart2(q, placeOf(j, false).xyz)), n = float(j + 1);
+    float d = sqrt(apart2(q, placeOf(j, 0).xyz)), n = float(j + 1);
     if (d > uReach + half_ || d >= far.w) continue;
     if (d < far.x) { far = vec4(d, far.xyz); o = vec4(n, o.xyz); }
     else if (d < far.y) { far = vec4(far.x, d, far.yz); o = vec4(o.x, n, o.yz); }
@@ -185,18 +185,22 @@ void lay(vec2 m, vec2 a, vec2 b, vec2 when, int i, int row, float spots, float p
   if (rate > 1.0) { vec2 e = turns * (a + b - 2.0 * m) / (4.0 * spots * part); na = lifted(a - e); nb = lifted(b + e); bend = turns * (q - 0.5 * (na + nb)); long_ = sqrt(apartNear2(na, nb)); bends = length(bend); }
   for (int k = 0; k < 4; k++) {
     int j = int(near[k] + 0.5) - 1; if (j < 0) break;
-    vec4 place = placeOf(j, row > 0); float source = floor(place.w);
+    vec4 place = placeOf(j, row > 0 ? 1 : 0); float source = floor(place.w);
     vec4 l = texelFetch(uLaid, ivec2(i, row + int(source)), 0);
     if (abs(l.a) <= 0.0) continue;
+    // (a narrow nozzle that stands open, in the dark part of its round, is so far on its way to where one of the full size lays its ink)
+    float open = rate > 1.0 ? max(0.0, -l.r) : 0.0;
+    if (open > 0.0) { vec3 way = placeOf(j, 2).xyz - place.xyz; if (uMode == 1) { way.x -= floor(way.x + 0.5); if (uFrieze == 0) way.y -= floor(way.y + 0.5); } place.xyz += open * way; }
     float r = max(abs(l.a), least), d = apart2(q, place.xyz) / (r * r);
     // (a jet's mouth is even over its middle and ends within a third of its width, as Mini's: both inks have it, so the engine's own spots need not be matched, whose ends are twice as wide)
     // (the nearest that the way from a to b comes to the mouth, and the colours in the middles of the two stretches about that moment)
     float moment = clamp(mix(when.x, when.y, clamp(0.5 + (apart2(qa, place.xyz) - apart2(qb, place.xyz)) / way2, 0.0, 1.0)) - 0.5, 0.0, float(STRETCHES - 1)); int before = int(moment);
     vec4 one = texelFetch(uLaid, ivec2(before, row + int(source)), 0), next = texelFetch(uLaid, ivec2(min(STRETCHES - 1, before + 1), row + int(source)), 0);
+    one.rgb = max(one.rgb, vec3(0.0)); next.rgb = max(next.rgb, vec3(0.0));
     l.rgb = one.a == 0.0 ? next.rgb : next.a == 0.0 ? one.rgb : mix(one.rgb, next.rgb, moment - float(before));
     of[k] = source; lays[k] = l; w[k] = 16.0 * (place.w - source) * (l.a > 0.0 ? (d < 8.0 ? exp(-d * d / 2.89) : 0.0) : d < 1.0 ? 1.0 - smoothstep(0.42, 1.0, d) : 0.0);
     // (such a jet: NARROW_INK_GLSL)
-    if (rate > 1.0 && l.a > 0.0) { float faster = inkTimes(-rate, l.a, r); if (faster > 1.0) { times[k] = faster; w[k] = 16.0 * (place.w - source) * mouthOnWay(na, nb, bend, long_, bends, place.xyz, r); } }
+    if (rate > 1.0 && l.a > 0.0) { float faster = inkTimes(-rate / (1.0 + (rate - 1.0) * open), l.a, r); if (faster > 1.0) { times[k] = faster; w[k] = 16.0 * (place.w - source) * mouthOnWay(na, nb, bend, long_, bends, place.xyz, r); } }
   }
   // (the copies of one mouth count together, and for no more than a spot and a fifth: a jet and its image in a mirror are one plume)
   vec3 sum = vec3(0.0); float all = 0.0;

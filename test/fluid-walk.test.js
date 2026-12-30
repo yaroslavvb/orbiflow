@@ -49,7 +49,7 @@ const HALF_STEP = 1 / 120;
 const spot = (d) => (d < 8 ? Math.exp(-((d / 1.7) ** 2)) : 0);
 
 test('what the walk lays at a moment is what the engine\'s own splats are given in that step: the same mouths, colours and widths', () => {
-  let packets = 0, wells = 0;
+  let packets = 0, wells = 0, opened = 0;
   for (const look of ['glow', 'fill']) {
     setJetLook(look);
     for (const [sig, text] of VIEWS) {
@@ -66,12 +66,15 @@ test('what the walk lays at a moment is what the engine\'s own splats are given 
           const mine = well ? packetsNow.find((p) => p.inkOnly && (p.uv ? p.uv === o.uv : p.copies === o.copies)) : packetsNow[set.jets.indexOf(o)];
           if (!mine) { assert.ok(well, `${name}: a jet that blows gives a packet at every step`); return; }
           packets++; wells += well;
-          assert.ok(Math.abs(mine.dyeRadius - Math.abs(wide)) < 1e-6 && far(mine.color, [r, g, b]) < 1e-6, `${name} at ${t.toFixed(2)}: ${mine.color} of ${mine.dyeRadius}, and ${[r, g, b, wide]}`);
+          assert.ok(Math.abs(mine.dyeRadius - Math.abs(wide)) < 1e-6 && far(mine.color, [Math.max(0, r), g, b]) < 1e-6, `${name} at ${t.toFixed(2)}: ${mine.color} of ${mine.dyeRadius}, and ${[r, g, b, wide]}`);
+          // (the red of a black ink says how far its nozzle stands open to the full size in the dark half of its beat, and so how fast it is laid)
+          const open = Math.max(0, -r); if (!well) assert.ok(Math.abs(mine.inkRate * (TUNE.ink + (1 - TUNE.ink) * open) - 1) < 1e-6, `${name} at ${t.toFixed(2)}: ${mine.inkRate} times as fast, and open by ${open}`);
+          if (open > 0.999) opened++;                                                                      // (at the size that the page opens with, to the full one)
         });
       }
     }
   }
-  assert.ok(packets > 5000 && wells > 100, `${packets} packets, ${wells} of them of wells`);
+  assert.ok(packets > 5000 && wells > 100 && opened > 300, `${packets} packets, ${wells} of them of wells, ${opened} of nozzles that stand open`);
   setJetLook('glow');
   tcClear();
 });
@@ -265,6 +268,24 @@ test('a narrow mouth in a wind has a stream as full as that of one of the full s
   assert.ok(worst < 0.08 && sum / n < 0.015, `a stream's ink is off by ${worst.toFixed(3)} at the most, and by ${(sum / n).toFixed(4)} in the mean`);
   assert.ok(uneven < 0.015, `and goes up and down by ${uneven.toFixed(4)} along it`);
   assert.ok(dots > 0.15, `laid no faster it wants ${dots.toFixed(2)} of its ink`);
+});
+
+test('a narrow mouth that stands open lays in the walk what one of the full size lays there: black ink, as wide, as fast and at the place that this has; and half open it is half way there', () => {
+  // (three lists of places, one under the other: those of the narrow nozzles for each of the two films, and those of the full size)
+  const wind = { at: () => [0.45, 0.12, 0, 1] }, wide = 0.05, narrow = [0.99, 0.35], full = [1.03, 0.37], places = (...list) => table(PLACES_WIDE, 3, (i, j) => [...list[j].map(wrap), 0, 1 / 16]);
+  const lays = (at, rate, laid, of) => probe({ ...BARE, ...blows([wind, wind]), uNear: table(1, 1, () => [1, 0, 0, 0]), uPlaces: of, uLaid: table(STRETCHES, 1, () => laid), uInkRate: [rate, rate], uAt: at, uSince: 6 / 48 }, [0.5, 0.5]).o;
+  let inked = 0, half = 0;
+  for (let k = 0; k < 160; k++) {
+    const at = [0.95 + 0.2 * wrap(0.7548776662 * k), 0.28 + 0.2 * wrap(0.569840291 * k)], want = lays(at, 1, [0, 0, 0, wide], places(full, full, full));
+    for (const size of [0.8, 0.2]) {
+      assert.deepEqual(lays(at, 1 / size, [-1, 0, 0, wide], places(narrow, narrow, full)), want, `${at} at ${size}`);
+      // (half open: its place is half way, though the two lie on either side of where the piece begins again, and it is laid as fast as a nozzle so wide)
+      const mid = narrow.map((x, i) => (x + full[i]) / 2), its = 0.5 + 0.5 * size, a = lays(at, 1 / size, [-0.5, 0, 0, its * wide], places(narrow, narrow, full)), b = lays(at, 1 / its, [0, 0, 0, its * wide], places(mid, mid, mid));
+      assert.ok(far(a, b) < 1e-6, `${at} at ${size}, half open: ${a}, and ${b}`); half += b[3] > 0.1;
+    }
+    assert.ok(want[0] === 0 && want[1] === 0 && want[2] === 0); inked += want[3] > 0.1;
+  }
+  assert.ok(inked > 30 && half > 40, `${inked} places with black ink, ${half} half open`);
 });
 
 test('two copies of one mouth at one place lay a spot and a fifth and no more, two mouths their own colours by weight; and a well lays a flat spot with a rim, slowly', () => {
@@ -570,7 +591,7 @@ test('a hand on the size of the nozzles: the list of the mouths near a place is 
     const [list, reach] = [mouthPlaces(set, d).list, inkReach(mouths)], out = new Float32Array(4 * mouths.length);
     for (const size of [1, 0.5, 0.2, 0.1]) {
       TUNE.ink = size; assert.equal(inkReach(mouths), reach, `the reach at ${size}`); assert.deepEqual(mouthPlaces(set, d).list, list);
-      for (let k = 0; k < 40; k++) { inkAt(set, mouths, 1 + 0.17 * k, out); mouths.forEach((_, i) => assert.ok(Math.abs(out[4 * i + 3]) <= reach * size + 1e-6)); }
+      for (let k = 0; k < 40; k++) { inkAt(set, mouths, 1 + 0.17 * k, out); mouths.forEach((_, i) => assert.ok(Math.abs(out[4 * i + 3]) <= reach * (size + (1 - size) * Math.max(0, -out[4 * i])) + 1e-6)); }
     }
     // (the slider goes from one end to the other and back while the film runs. In the middle of it, right after the film has taken a picture of its ink, a well is taken away in the very step in which the slider moves: every table is told anew then)
     const others = { ...set, wells: set.wells.slice(1) }, inks = new Map(); let looks = 0, last = Infinity;
@@ -590,13 +611,15 @@ test('a hand on the size of the nozzles: the list of the mouths near a place is 
           const rate = told.uInkRate[n]; if (!rate) { assert.ok(k < 40 && !live.some((_, i) => reads.uLaid[4 * STRETCHES * (row + i) + 3]), `${k}: and nothing is`); continue; }
           rates.add(rate.toFixed(3));
           // (beside a mirror an ink is laid the nearer to that the narrower it is, so its place too goes by the size of the time after that picture, and not by that of now: told so, every plume there broke in two at each picture of the film, for a whole round after any move of the slider)
-          const at = laidAt(now, 1 / rate), from = (n * reads.uPlaces.length) / 2;
+          const at = laidAt(now, 1 / rate), third = reads.uPlaces.length / 3, from = n * third;
           assert.ok(at.every((x, i) => Math.abs(x - reads.uPlaces[from + i]) < 1e-6), `${k}: a jet beside a mirror lays its ink where one of the size does that it had after that picture`);
+          // (and under the two lists stand the places of the full size, to which such a nozzle goes in the dark half of its beat)
+          assert.ok(laidAt(now, 1).every((x, i) => Math.abs(x - reads.uPlaces[2 * third + i]) < 1e-6), `${k}: and in its dark half where one of the full size does`);
           // (a jet's row in the table of what the mouths laid says how wide it was: so many times narrower than it is at the full size as it was laid faster)
           live.forEach(({ o, well }, i) => {
             if (well) return;
-            const wide = Math.max(...Array.from({ length: STRETCHES }, (_, j) => reads.uLaid[4 * (STRETCHES * (row + i) + j) + 3])), [least, most] = [0.75 * o.radius, 1.26 * o.radius];
-            assert.ok(wide * rate >= least && wide * rate <= most, `${k}: a jet ${wide} wide is laid ${rate} times as fast, and its nozzle is ${o.radius}`); looks++;
+            const full = Math.max(...Array.from({ length: STRETCHES }, (_, j) => { const o4 = 4 * (STRETCHES * (row + i) + j); return (reads.uLaid[o4 + 3] * rate) / (1 + (rate - 1) * Math.max(0, -reads.uLaid[o4])); })), [least, most] = [0.75 * o.radius, 1.26 * o.radius];
+            assert.ok(full >= least && full <= most, `${k}: a jet laid ${rate} times as fast has the width ${full} at the full size, and its nozzle is ${o.radius}`); looks++;
           });
         }
       }

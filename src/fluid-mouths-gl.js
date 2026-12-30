@@ -85,7 +85,7 @@ export function createMouths({ gl, createFbo }) {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, w, h, 0, gl.RGBA, gl.FLOAT, numbers);
     sheets.set(name, Object.assign(sheet, { w, h }));
   }
-  /** The table of the places, of as many rows as it needs: one list, or as long a one for each of the two films that a frame may ask, one under the other (placeOf, fluid-walk-shaders.js). */
+  /** The table of the places, of as many rows as it needs: one list, or three as long, one under the other: for each of the two films that a frame may ask, and those of the full size (placeOf, fluid-walk-shaders.js). */
   function writePlaces(...lists) {
     const rows = Math.max(1, Math.ceil(lists[0].length / PLACES_WIDE)), numbers = new Float32Array(4 * PLACES_WIDE * rows * lists.length);
     lists.forEach((list, k) => list.forEach((p, i) => numbers.set(p, 4 * (PLACES_WIDE * rows * k + i))));
@@ -155,7 +155,7 @@ export function createMouths({ gl, createFbo }) {
       tables.forEach((t, k) => both.set(t, 4 * STRETCHES * n * k));
       write('laid', STRETCHES, 2 * n, both);
       const sizes = rates.map((r) => (r > 0 ? 1 / r : TUNE.ink)), what = sizes.join();
-      if (placedFor !== what) { writePlaces(...sizes.map(places)); placedFor = what; }
+      if (placedFor !== what) { writePlaces(...sizes.map(places), of.list); placedFor = what; }
       bind(u.uPlaces, 'places', unit); bind(u.uLaid, 'laid', unit + 1);
       if (u.uNear != null) gl.uniform1i(u.uNear, nearFbo.attach(unit + 2));
       const table = home || (homes ? homeFbo : null);

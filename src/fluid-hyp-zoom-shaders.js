@@ -469,7 +469,7 @@ uniform int uOnSheet;
 uniform int uAddOnly;
 uniform vec4 uSplatQR[48];
 uniform vec4 uPktColor[12];
-uniform vec2 uPktRange[12];
+uniform vec3 uPktRange[12];
 ${STREAM_INK_UNIFORMS}out vec4 o;
 ` + HYP_COMMON_GLSL + WALL_FOLD_GLSL + ZOOM_SPLAT_INK_GLSL + HYP_STREAM_GLSL + `
 void main() {${TEXEL_ON_CHART_GLSL}

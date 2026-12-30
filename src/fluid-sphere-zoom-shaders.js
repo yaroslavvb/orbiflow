@@ -445,7 +445,7 @@ uniform int uCopyCount;
 uniform int uPktCount;
 uniform vec4 uSplatPR[24];
 uniform vec4 uPktColor[8];
-uniform vec2 uPktRange[8];
+uniform vec3 uPktRange[8];
 out vec4 o;
 ` + OCT_ENCODE_DECODE_GLSL + SPHERE_COMMON_GLSL + SPHERE_HOME_GLSL + ZOOM_SPLAT_INK_GLSL + `
 vec2 spotPast(vec3 d, vec3 way, vec3 bend, float inv) {

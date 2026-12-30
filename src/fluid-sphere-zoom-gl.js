@@ -59,7 +59,7 @@ const MAX_PKTS = 8, MAX_COPIES = 24;
 function createSplatPack() {
   const pr = new Float32Array(MAX_COPIES * 4), ir = new Float32Array(MAX_COPIES * 4), v3 = new Float32Array(MAX_COPIES * 3);
   const pack = {
-    pr, ir, v3, scale: 1, color: new Float32Array(MAX_PKTS * 4), range: new Float32Array(MAX_PKTS * 2),
+    pr, ir, v3, scale: 1, color: new Float32Array(MAX_PKTS * 4), range: new Float32Array(MAX_PKTS * 3),
     // (a packet's copies, and one copy into the buffers: runSplatChunks of src/fluid-zoom-core.js)
     copiesOf: (pkt) => pkt.splats || pkt.copies || [],
     packCopy(slot, cp, push, r, dr) {
@@ -218,7 +218,7 @@ export function createFluidSphereZoomGL(
     gl.uniform1i(u.uPktCount, pktCount);
     gl.uniform4fv(u.uSplatPR, pack.ir);
     gl.uniform4fv(u.uPktColor, pack.color);
-    gl.uniform2fv(u.uPktRange, pack.range);
+    gl.uniform3fv(u.uPktRange, pack.range);
     rt.blit(dye.write.fbo, DYE_RES);
     dye.swap();
   }

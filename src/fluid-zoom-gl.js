@@ -137,7 +137,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
   let span = 0;
   let suppressedByMotion = false;
   let sinceInk = 0;   // (for how long the dye was carried since ink was last laid into it: a stream's ink asks, zStreamCut)
-  const splatUvrBuf = new Float32Array(MAX_SPLATS * 4), splatInkBuf = new Float32Array(MAX_SPLATS * 4);  // (where each blows, and where its ink is laid)
+  const splatUvrBuf = new Float32Array(MAX_SPLATS * 4), splatInkBuf = new Float32Array(MAX_SPLATS * 4);  // (where each blows, with its radius and the ink's; and where its ink is laid, how many times as fast, and that radius)
   const splatVelBuf = new Float32Array(MAX_SPLATS * 2);
   const splatColHBuf = new Float32Array(MAX_SPLATS * 4);
   let inkRate = 1;    // (how many times as fast the streams of the queue at hand are laid: streamInkRate)
@@ -219,7 +219,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
     const o2 = slot * 2;
     splatUvrBuf[o4] = uv[0]; splatUvrBuf[o4 + 1] = uv[1];
     splatUvrBuf[o4 + 2] = r; splatUvrBuf[o4 + 3] = pkt.dyeRadius || r;
-    splatInkBuf.set(pkt.inkUv || uv, o4); splatInkBuf[o4 + 2] = r; splatInkBuf[o4 + 3] = pkt.dyeRadius || r;
+    splatInkBuf.set(pkt.inkUv || uv, o4); splatInkBuf[o4 + 2] = pkt.inkRate || 1; splatInkBuf[o4 + 3] = pkt.dyeRadius || r;
     splatVelBuf[o2] = push ? v[0] : 0; splatVelBuf[o2 + 1] = push ? v[1] : 0;
     splatColHBuf[o4] = col[0]; splatColHBuf[o4 + 1] = col[1]; splatColHBuf[o4 + 2] = col[2];
     splatColHBuf[o4 + 3] = encodeSplatGain(pkt, push);

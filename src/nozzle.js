@@ -1,5 +1,5 @@
 // nozzle.js — how large the Jets' nozzles are, on one scale with Orbiflow Mini: at 1 a jet is a large soft ball of ink, and at 0.2 it comes from a very small nozzle. It is the
-// width of the ink alone, and beside a mirror how near to that it is laid (inkPlaces of jet-packets.js). The flow is the same at any size.
+// width of the ink alone, and beside a mirror how near to that it is laid (inkPlaces of jet-packets.js); black ink, in the dark half of a beat, is laid wider (BLACK_WIDE there). The flow is the same at any size.
 //
 // His word, typed Mon 28 Dec 2026, about 16:54, after Mini had got the small nozzle: "Can you make this a parameter to Jets, which appears on long press? I want to
 // experiment with it. Identify the relevant parameter which lets me get the old view and the new view". The page opened with 1 then and Mini with 0.2, until he had tried

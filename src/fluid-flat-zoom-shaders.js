@@ -339,7 +339,7 @@ void main() {${splatPlaceGLSL('vec4(0.0)')}
       vec3 acc = vec3(0.0), dom = vec3(0.0);
       vec2 mid = vec2(0.5);
       // (the plane's window has one texel's width everywhere: its own is its coarsest)
-      float times = inkTimes(-uInkRate, sr.w, rEff), coarse = zStreamCoarse(rEff, cell, times), cut = zStreamCut(rEff, back2, uInkGap, uInkLate, times);` +
+      float times = inkTimes(-sr.z, sr.w, rEff), coarse = zStreamCoarse(rEff, cell, times), cut = zStreamCut(rEff, back2, uInkGap, uInkLate, times);` +
     splatESymLoopGLSL('', 'eStreamCopy(acc, dom, mid, uv, uSpan, d, back, bend, back2, cut, r2Inv, times);') + `
       cur = zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, r2Inv, cell, coarse, uInkFlow, mid, friezeMask * rosMask, colH.rgb, -1.0 - colH.w, times);
       continue;
