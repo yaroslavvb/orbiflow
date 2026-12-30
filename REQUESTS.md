@@ -15904,6 +15904,8 @@ yet](https://yaroslavvb.github.io/orbiflow/#k=x&tab=surface&zip=0), and the key 
 Chrome, where he spoke at 12:28, the same address shows the disc's outline. The zipper's own motion, to compare: [the
 same view with the flag off](https://yaroslavvb.github.io/orbiflow/#k=x&tab=surface&zip=0&opt=zip.unfold:0).
 
+**Every other crosscap since Tue 29 Dec 2026** (the entry of that day, 11:35, n-1229-113513): each is joined by this fold, on the ball, round its own hole.
+
 ## Mon 14 Dec 2026, 10:14, spoken · A red line where an unfolding sheet passes through itself, n-1214-101442
 
 Mon 14 Dec 2026, 10:14:42, spoken, on ×'s unfolding
@@ -35024,6 +35026,8 @@ So the played card above, whose fourth step gives back three tenths, is the care
 
 **What was not tried.** His iPads and his phones, a device that is really warm, and WebKit on a screen, at 60 or 120 frames a second: that clock was played, not run. So the second's numbers above are a played card's. The first real ones will be his: episodes of the new build with a change of the kind `size`.
 
+**The first real ones** (his M4 iPad in Chrome, Tue 29 Dec 2026, 09:41 to 09:48, build 02bdba4; 33 episodes): 58 pictures lost of 22,682, 2.6 in a thousand, where the day before it was 3,174 of 20,498, 155 in a thousand. `∗442` in the Jets took the first step, .9 of the width, at 09:42:03, lost 7 of 1,723 pictures with it in half a minute, and was whole again with the next surface. `∗∞∞` was in front of him for five and a half minutes, whole, and lost 31 of 19,647. His `2222` was open for three seconds alone, so the view that he spoke of, on a warm iPad, is still to be seen.
+
 **What a second reader found and mended**, on Tue 29 Dec, 01:50 to 03:00. Each has a test that fails without it.
 
 1. *With the Surface alone in sight an iPad's late card was given nothing at all.* Its late times were not looked at there, so it passed for in time, and the level stayed for good. It has its level there as before (`src/governor.js`).
@@ -35974,3 +35978,158 @@ By principle: 0, the class above; 10, this entry; no picture changes.
 **Not tried**: his phone.
 
 **Waiting for his look** · the Pixel 10 Pro XL in Chrome: [Orbiflow Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/), as it opens, with ink in blue and orange, some of it running backwards.
+
+## Tue 29 Dec 2026, 13:14, spoken · n-1229-131425 · When the Mac is too busy to show a picture, the page and its reports say so · Hub #641
+
+> I'm looking at the orbital flow, and there are some hitches, and it's recorded in the telemetry.
+
+("Orbital flow" is how the recognition heard Orbiflow.) The day before, typed: *"before fixing the jitteriness make sure the telemetry is fixed"*.
+
+**Telemetry.** Chrome on the laptop, build `20f3851`, episodes 46344 to 46346: `44` on the globe in the Quotient, Play at speed 4, and then Orbiflow Mini. In 46346 the screen left out 18 pictures of 359. The page had taken 1 ms of script for each and handed it over within .6 ms.
+
+**What it was.** Not the page. Another program on that Mac had gone into a loop as a display was attached at 09:49, and asked for the screen 41 times a second. The compositor, the part of macOS that lays all windows together at every refresh, was then at work for 14 of the 16.7 ms that a refresh has, and left pictures out.
+
+| By half hours | The compositor, of a core | Pictures left out of a thousand |
+| --- | ---: | ---: |
+| 28 Dec, an ordinary day | about .3 | 1 to 2, 7 at the most |
+| 29 Dec, from 09:49 on | .85 | 48 to 61, 146 at the most |
+
+The page said "19 hitches", which was true, but not whose they were, and it took an hour to find out. The browser had called the load "nominal": one busy core of 18 is little.
+
+**Class.** Every picture that a page hands over in time and a busy Mac does not show: any print, chart and motion, by each way that the helper sees a loss, and in every place that tells of one: the note of the top line, an episode in all its forms, the agents' report, `repro-episode` and `notes-telemetry`.
+
+**Built.**
+
+- **The helper tells how busy the Mac is** ([`compositor.mjs`](tools/frame-truth/compositor.mjs)). While a page listens it reads every two seconds how much processor time the compositor has had, and sends its share of a core. It looks at no other program and names none.
+- **The note of the top line says whose the hitches are.** Behind the skips that are the screen's own it goes on: "while this Mac was busy (its compositor had 86 % of a core)". Where that was so for some of them only it says for how many: "12 of them while this Mac was busy". Busy is .6 of a core and more, twice an ordinary day's. What the note has said of them it goes on saying, at rest too, until the count begins again. Nothing new stands on the line.
+- **A visit keeps the mean and the highest**, and the collector says it: in the agents' report how many skips fell under a busy compositor, and in each episode's own.
+- **How to ask macOS itself** is in the helper's [README](tools/frame-truth/README.md): it keeps a record for about three days.
+
+No count has changed. A hitch that is the Mac's is still a hitch.
+
+**Two readers who had built none of it.** The first found that the note lost its words 14 s after Play had stopped, beside the same count, and that after five minutes at ease it gave a share that the Mac had never had. The second found that no test would have noticed a helper that tells nobody, and that on a busy Mac the browser's checks passed on the page before all this too. All four are mended.
+
+**Checked**, with main's build `b9582a2` joined in.
+
+| | |
+| --- | --- |
+| No helper, as on a phone or an iPad | 14 walks through the whole page beside the live one, 170,303 lines, all the same. In Chrome, six views at the iPad's and the phone's size: no further apart than two loads of the live page, and no error |
+| An older helper | the note and the episode of 20 made-up visits, the same to the letter |
+| The live page, and Mini, under the new word | as without it |
+| The real helper, Chrome and the mini's own compositor | at ease .23 of a core in the episode and .21 by a reading of our own. Kept busy by a small program, .76 and .84: the screen left out 31 and 5 refreshes in ten seconds, and the note said that the Mac was busy |
+| The counts under 23,820 made-up words of a Mac | 3,000 walks by lot beside a count that hears none: every number the same |
+| The new tests | 19, one of them the helper as a whole with stand-ins for its counters. On the source before 18 fail, and the one that holds Mini's end passes |
+| Faults planted one at a time | 70, each seen by a test |
+| In Chrome on the mini, nine sections of the top line and its note | 129 of 129, and 17 not judged on the busy Mac. On the live page four of the six new ones fail |
+| The 114 unit files that name what changed | 2,007 tests pass, 2 are left out on this Mac, none fails |
+| The collector | its unit tests, and its dashboard in Chrome |
+
+By principle: 0 and 1, the class above; 8, the costs below; 9, one clause in a note that was there; 10, the meter tells whose a hitch is and hides none; 11, below.
+
+**What it costs.** 5 to 10 ms of one core every two seconds while a page listens, and nothing while none does. 39 bytes an episode at the most. About a tenth more of the time of the one query that looks at every episode, at the collector, whenever a report is made anew (6 to 14 % in three measurements on a made table of 24,000 episodes).
+
+**Not tried.** The laptop itself, which has the old helper until that is installed anew, and so a busy compositor on a screen with 60 refreshes a second (the mini's has 25). The program that looks at the picture itself, for which a stand-in took its place. The live database. Safari cannot reach the helper.
+
+**Known.** Orbiflow Mini counts these hitches and does not say whose they are. The daily page does not read the new numbers, and the agents' hotspots still rank a view by the skips that a busy Mac made. That .6 of a core is busy rests on two days of the laptop.
+
+**Waiting for his look** · the laptop in Chrome, once it has the new helper: [his view](https://yaroslavvb.github.io/orbiflow/#k=44&print=quotient&marks=0&v=0.0402827_0.6721994_-0.648036_0.3557731&rate=4&play=1), and the pointer held on the top line. On a Mac at ease it says nothing new.
+
+## Tue 29 Dec 2026, 11:35, spoken · n-1229-113513 · In the zip proof every crosscap is joined as ×'s is: the rim loops over itself and lies twice round an oval · Hub #638
+
+> Feedback to Orbiflow for the zip proof of the FX. I think the cross handle is not being merged correctly. It needs to switch orientation. So I think, in the unfolding of X, I have, Yeah, I think I've had some correct visualizations, but the zip proof, something's missing
+
+(By "cross handle" he means the crosscap, the × of `f×`. Of × he had said it before. Sun 13 Dec, 09:06: *"It shows how the cross cap gets twisted … maybe in the zip proof, a similar kind of animation is needed."* Mon 14 Dec, 10:15: *"I want to reuse the unfolding motion; it looks nicer."*)
+
+**Telemetry.** The laptop in Chrome, build `e46931b`: `f×` in the third step of Zip it up (`zip=2.281`), episode 46320. Just before and after it he had × in Unfold.
+
+**What it was.** On 14 December × alone got the unfolding's motion: the case, and not the class. On every other surface the hole shut like a mouth. Its two edges met face to face, their arrows against one another, which is how a sphere is closed. That each point meets the opposite one was to be seen in the last tenth alone, end on.
+
+**Class.** Every zip that makes a crosscap: `×, 2×, 3×, 22×, 23×, 333×, ××, ×××, ∗×, ∗∗××, ∞×`, `f×`, and typed ones with up to twelve; first, in between or last; every place of the rail, both ways, played, by a link, under a hand; day and night; his screens' sizes; the words beside it.
+
+**Built** ([`src/vendor/zipper/geo/crosscap.js`](src/vendor/zipper/geo/crosscap.js)).
+
+- **The hole folds as the unfolding of × does.** One half of the rim swings through the other and makes a loop. Both edges come to run the same way round an oval, one on the other, and the pair's two corners are one point. The oval shuts into the seam.
+- **One sees the turn.** Where the swinging half begins to run the other way its arrowhead shrinks to nothing, and grows again pointing as the other one does. On × it leapt round in one picture, and that is mended too.
+- **A red line** stands where the sheet passes through itself, from the moment that it does. It pales into the gray seam.
+- **The ball turns while the rim folds**, so that one looks into the crosscap from the side. It stops where one sees best what else is on it, with the new crosscap clear of the keys under the view ([`lie.js`](src/vendor/zipper/zipper/lie.js), `standAfter`).
+- **Beside one crosscap the cone points lie under it.** Else one would stand behind it.
+
+| | before | now |
+| --- | ---: | ---: |
+| Crosscaps, × apart, whose two edges lie on one another round an open oval | 0 of 70 | 70 of 70 |
+| The finished crosscap from the eye's line: `2×`, `22×`, `23×`, `333×`; `f×`, `∗×`, `∞×` | 8°; 38° | 60° |
+| The red line at its longest, in radii of the ball | none | .57 |
+| How low a crosscap reaches, in radii of the ball: the first of `××`; the last of `∗∗××` (a phone's keys begin at 1.27) | 1.32; 1.51 | 1.20; 1.04 |
+| The step of `f×`, played | 3.1 s | 5.1 s |
+| Script for a picture of it: `f×`; `××`; `333×`; twelve crosscaps, ms | .37; .56; .52; .6 | .55; .51; .58; 1.6 |
+
+**Checked.**
+
+- `test/zip-cross.test.js`, new: 71 crosscaps on 38 surfaces, 13 checks. On the code before, 9 of them fail.
+- A second reader found three things that the fold had made worse, and they are mended with a check each. One of the two cone points of `22f×` and of `22∗×` stood behind the crosscap, and one crosscap of `×××` at the ball's far edge. On a phone the first crosscap of `××`, with its oval and the red line, was cut off by the keys. And the red line was gone for the last fifth of a second before the seam took over from it.
+- A zip with no crosscap is as it was: the card gets the same bytes on 153 surfaces, at every seventh of every step.
+- 415 places of the rail on 15 surfaces are the same bytes, walked to by lot or opened by a link. No leap where two steps meet. All 38,981 phases of 1,512 typed surfaces can be drawn.
+- With four things or fewer on the ball (cone points, funnels, mirrors, crosscaps), as on all that the page lists, no picture hides one that the live page showed: 2,560 typed surfaces, by the sheet itself. With handles, 100 surfaces: none is worse.
+- In Chrome on the mini 22 sections that see the zip or Unfold, 235 checks, all pass. A new one reads the painted picture on 12 surfaces at the laptop's size, and on two at the iPad's and at the phone's: sand on both sides of the red line.
+- By eye, in stills beside the live page: his own link; `f×` and × all through their step; `××` on the phone; six surfaces in Spacesheep's frame at the iPad's size, and six on the phone by day; five in the mini's own WebKit. And under a hand while it plays: `f×` by a mouse and a wheel, `××` and `×××` on the phone's layout by touches that the browser makes itself. No error on the page.
+
+By principle: 0, the class; 2, a hand while it plays; 3, the zip's own shutter, not touched; 4, the sizes; 5, a link into the middle; 7, while the rim folds nothing goes faster than .91 of the ball's radius in a second on the surfaces of the page's lists; 8, the table; 9, the words say what is done; 10, not touched; 11, below.
+
+**Known.** A link into the middle of such a step opens at another moment than it did, for the step is another. On × the red line is found by a search, and its upper end strays a little. A crosscap takes two seconds more than it did, so a surface with twelve plays for over a minute. With five things or more on the ball something can still stand behind the new crosscap, or behind the ball (`QUEUE.md`).
+
+**Not tried.** His laptop's own screen, his iPads and phones, Safari itself, real fingers, a pencil.
+
+**Waiting for his look** · the laptop in Chrome: [`f×` before its third step](https://yaroslavvb.github.io/orbiflow/#k=fx&c=2.4_0_1&chart=disc&print=clocks&tab=surface&zip=2), then the key; [the rim lying twice round](https://yaroslavvb.github.io/orbiflow/#k=fx&c=2.4_0_1&chart=disc&print=clocks&tab=surface&zip=2.6); [`333×`](https://yaroslavvb.github.io/orbiflow/#k=333x&print=clocks&tab=surface&zip=5) and [`××`](https://yaroslavvb.github.io/orbiflow/#k=xx&print=clocks&tab=surface&zip=1), and the key.
+
+## Tue 29 Dec 2026 · after n-1227-202320 and n-1227-202729, spoken Sun 27 Dec, 20:23 and 20:27 · On a ball too the dial of Play leads from center to center · Hub #639
+
+> I can't go to another six center … when I center on the six center, my little wheel there, should let me go to the … Should have all the other six centers
+
+> If I go at speed one and I select the dot to go to the next six center, the time to get to it at speed one should be exactly one period … when I have the flower blooming, I want every time I switch, it switches from one to another, and they both bloom in the center of the screen
+
+And of Play in the two apps, typed on 29 Dec, 07:14: *"match full and mini"*.
+
+**What was wrong.** On the plane and the hyperbolic plane the dial has dots that lead to the next centers, and Orbiflow Mini has them on balls too. On a ball of the full app it had the eight points of the compass, which lead over a center by chance.
+
+**Class.** Every ball, typed ones like `∗22(13)` and `7×` too, in each of its views. Each kind of center in the middle, and none. Without Time + Color, with halves, thirds and quarters, and with time turned round. Both ways; a mouse, a finger, a pencil and the arrow keys; at rest, as Play goes, under a hand, after a look at another view, and from a link.
+
+**Built** ([`src/play-ball.js`](src/play-ball.js), [`src/play-dial.js`](src/play-dial.js)).
+
+- **A larger dot for each way to a next center** like the one in the middle, at its own angle, and the compass's small dots where there is room. Both apps have the same dots, from any side of the ball.
+- **A press goes along that very circle**, and not along a whole degree of it. Each next center comes a period later, through the middle itself, and open. Without Time + Color the Jets have a round of their own, 4.6 s for a five.
+
+| in the middle, a center of | larger dots | at speed 1, in 6 s where no time stands |
+| --- | ---: | --- |
+| `532`, `∗532`: 5, 3, 2 | 5, 3, 4 | 63° and 117° by turns; 42°, and 138° in 12 s; 36° |
+| `432`, `∗432`: 4, 3, 2 | 4, 6, 6 | 90°; 71° and 109°; 60°, or 90° |
+| `332`, `∗332`: 3, 2 | 3, 4 | 109°, and 251° in 12 s; 90° |
+| `3∗2`: 3, 2 | 6, 4 | 71° and 109°; 90° |
+| `22n`, `∗22n`; `2∗n`: 2 | 2 | 360°/n; 180°/n |
+
+- **Where no center stands in the middle the dial is about the nearest**, and Play leads the ball over to the way, in up to two seconds, as Mini does. The disc's own rule, the lines that pass near the middle, does not do here: all ways of `22n` lie on one circle, which in 85 of 100 turns of that ball is nowhere near it. And each press that comes a little late would have the next centers go by farther aside.
+- **As Play goes the dial stays with one kind of center**, the one that it set out from. Where he brings another to the middle by Reload's list, it is that one's.
+- **A ball that he turns under Play keeps its way**, as he asked on 14 Dec. The lit dot says now where that goes, and so does the address once the picture rests; the lit dot, pressed again, leads the ball back. After Reload Play goes by the dot that he chose.
+- **It is the very same circle** after a stop and a start, another view or a map of the ball, the Surface, Unfold, another print and another pace, and straight by a point of the compass too.
+- **No dot leads nowhere.** `1`, `∗`, `×`, `nn`, `n∗`, `n×`, `222` and a rosette on Riemann's sphere have the compass alone. The maps of a ball keep the ways of the map.
+- **An old link goes as it did**, unless a way has its very number. (A number that is no point of the compass means a way within a degree and a half of it.) As the balls open, 0 and 180 are the numbers of a way on `225`, `∗225` and a few typed ones, `22(10)` for one: the ball is led over to that by 37° then.
+
+**Checked.** The film on the phone's page, `∗532` in the Jets, by a finger, a second dot pressed half way:
+
+| | the live page | now |
+| --- | --- | --- |
+| centers of five come | 2.2 and 4.0 s apart by turns | 4.6 s apart |
+| beside the middle by | 51 and 4 px by turns | at most 1.1 px |
+| the light there, of the most | 0.02 to 0.15, once 0.80 | 0.39 to 1.10 |
+
+- *Plain Node, a clock of 60 pictures a second*: by 156 rides over the balls of the catalogue and five typed ones, both ways, with a center in the middle and with none, the next one came after 6 s, to within 5 ms.
+- *Beside the live source, number for number*: Play on the 40 planes and strips and the 88 hyperbolic surfaces of the catalogue, in eight of their charts, is what it was, and so it is on the three maps of a ball. On the globe 4 696 of 4 760 old links go as before; the others mean a way.
+- *Units*: 20 new tests, and all fail on the live source. The files that name what changed pass, 3 400 tests and more.
+- *Chrome on the mini*: a new section, 26 of 26, and 5 of 26 on the live page (`b9582a2`); 18 sections on Play, its card, swipes and the maps beside it, 238 of 238, and one check that this machine cannot judge.
+
+By principle: 0, the class over 42 balls; 1, every round view and the three maps; 2, mouse, finger, pencil and arrows, over the page's own Play; 5, over 500 links made on the way open on the same circle; 6, a larger dot that comes to lie on the lit one's degree is no dead press; 7, no picture leaps, from any side and in the middle of a leg; 8, a new turn of `∗532` with the card open costs the dial 0.11 ms, 0.10 before, and `∗22(99)` 0.6 ms at the most; 9, no word was added.
+
+**Known.** Of the links made while the ball is still led over, 8 in 100 open on another circle; and of those made on a ride straight by a point of the compass 1 in 100, where a way has that very number. Where two distances come by turns with halves of the period, a center can come 0.2 s before its flower is full; and at speed 4 the two come 1.7 and 1.1 s apart, for Play takes 0.7 s to go over to another pace. Eight times nearer the ball is led over by up to 47 px a picture. As Play goes by a point of the compass Mini's dial is about the highest center, and here about the one that Play set out from.
+
+**Not tried**: his devices, Safari, a real finger, a pencil or a trackpad. Reload after a hand's turn was tried over the page's own way home, and not in a browser.
+
+**Waiting for his look** · the laptop, Chrome: [`∗532` in the Jets](https://yaroslavvb.github.io/orbiflow/#k=*532&print=jets&play=1&dir=143) goes from five to five. Hold Play and press another of the larger dots. [`∗432` with halves](https://yaroslavvb.github.io/orbiflow/#k=*432&print=jets&tc=c2.0.0.1_t2.0.0.1&play=1&dir=133) has a flower every 3 s, blue and orange by turns.

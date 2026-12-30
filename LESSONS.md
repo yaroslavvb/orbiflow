@@ -794,6 +794,8 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
 - **A browser's clock has its reasons in its source.** Chrome's scheduler is public. An hour with it said why the phone's frames come as they do, and a
   stand-in by its rules lost the same pictures as the phone, a whole and a half one, by the same milliseconds (`tools/lib/phone-clock.mjs`).
 - **What is measured at the middle of a chart is measured out of the window once somebody zooms in by the rim** (Mon 28 Dec 2026). A slow hand there was taken for a flick, for the disc's middle went ten and thirty times as far as what was seen (`stepAtMiddle`, `src/chain-gl-kept.js`).
+- **Before a hitch is looked for in the page, ask how busy the Mac's own compositor was.** On Tue 29 Dec 2026 the page took 1 ms a picture and the screen left out one in twenty. Another program kept the compositor at 85 % of a core. `cpuPeak` said "nominal", for it is of the whole machine. An episode says it since that day (`compositor` in `loadContext`), and macOS's own record goes back three days (`tools/frame-truth/README.md`, "When hitches are the Mac's").
+- **A check that is not judged on a busy machine passes with the fault put back.** The section "sync mark" was green on the live page, which had none of what it was to see, for each loss that it told of fell beside a late picture of the page's own. What does not hang on the machine's clock is a check by itself, and a loss is told once the page has been in time for ten pictures (`leftOut`, `tools/check/meters/sync-mark.mjs`).
 
 ## 4. Numbers on the hyperbolic plane
 

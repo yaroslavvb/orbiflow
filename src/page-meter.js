@@ -520,6 +520,7 @@ export function createPageMeter(deps) {
     },
     onHeld: (t, n, how, hz, picture) => { const counted = picture ? syncMon.pictureStood(t, n, hz) : syncMon.screen(t, n, how, hz); if (counted) syncChanged(); return counted; },
     onChange: () => { metaDirty = true; paintAll(); },
+    onMac: (share, sure) => { metaDirty = true; syncMon.macHad(share, sure); deps.getSkipLog()?.noteCompositor?.(share); },
   });
   // The opt-in WebKit lab stamps the actual submitted serial. An independent
   // animation callback would keep counting while the page had stopped.

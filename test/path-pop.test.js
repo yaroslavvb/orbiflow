@@ -4,6 +4,8 @@ import { swapGlobals } from './_dom.js';
 import { createPathPop, paceText } from '../src/path-pop.js';
 import { installPathPop } from '../src/page-pops.js';
 import { installKeyboard } from '../src/page-keyboard.js';
+import { stepSphere } from '../src/sphere.js';
+import { bring, createPlayRig, kindsOf } from './support/play-rig.js';
 
 function makeFakeDom() {
   const listeners = new Map();
@@ -524,5 +526,46 @@ test('n-1223-105453: Space after a click on a path is Play\'s key, as it is with
       assert.ok(c.key(' ', 'Space'));
       assert.equal(c.now(), 'orbit.6 off up', `${where}: and starts nothing there`);
     } finally { c.end(); }
+  }
+});
+
+// QUEUE.md, item 72, after his note of Sun 27 Dec 2026, 20:27: "I select the dot to go to the next six center". Which dots a ball has, and where Play goes by them: test/play-ball.test.js. Here the hand on them, and what the card shows of it, over the page's own Play.
+test('the dial of a ball under a mouse, a finger and a pencil, a drag round it and the arrow keys: each takes the dot that is nearest, that one is lit at its own angle, the arrow points at it, and Play goes; pressed again it leads back a ball that a hand has moved', () => {
+  const TURN = 360, off = (a, b) => Math.abs(((((a - b) % TURN) + 540) % TURN) - 180), angleOf = (x, y) => (Math.atan2(-y, x) * 180) / Math.PI;
+  for (const pointerType of ['mouse', 'touch', 'pen']) for (const sig of ['*532', '432', '223', '*']) {
+    const dom = makeFakeDom(), g = swapGlobals({ document: dom.doc, window: { addEventListener() {}, removeEventListener() {}, getComputedStyle: () => ({ getPropertyValue: () => '0' }), innerWidth: 443, innerHeight: 771 }, Element: Object, requestAnimationFrame: () => 1, cancelAnimationFrame: () => {} });
+    try {
+      const rig = createPlayRig(sig), { m, ctrl } = rig, kinds = kindsOf(m); if (kinds.length) bring(m, kinds.at(-1).p);
+      const { pathPop } = installPathPop({ $: (id) => (id === 'go2' ? dom.key : id === 'path-pop' ? dom.pop : null), still: false, playCtrl: ctrl, fullAddress: () => `k=${sig}`, framed: false, FULL: '' });
+      pathPop.open();
+      const shown = () => { pathPop.sync(); return dom.dial.children.find((c) => c.className === 'path-ticks-group').children.filter((c) => c.style.display !== 'none').map((c) => ({ at: angleOf(+c.getAttribute('cx'), +c.getAttribute('cy')), deg: +c.getAttribute('data-deg'), is: c.className.split(' ').slice(1) })); };
+      const arrow = () => { const [x, y] = dom.dial.children.find((c) => c.className === 'path-arrow').getAttribute('d').match(/L (\S+) (\S+)/).slice(1).map(Number); return angleOf(x, y); };
+      // (the dial's middle is at 250, 150 of this page)
+      const hand = (type, deg) => dom.dial.dispatch(type, { pointerId: 1, pointerType, clientX: 250 + 30 * Math.cos((deg * Math.PI) / 180), clientY: 150 - 30 * Math.sin((deg * Math.PI) / 180) });
+      const isOn = (dot, what) => {
+        const { dir } = ctrl.getPath(), lit = shown().filter(({ is }) => is.includes('on'));
+        // (by a point of the compass the middle may stand on a way of another kind of center, a degree beside it: 432 with a two in the middle, at 45)
+        assert.ok(lit.length === 1 && off(lit[0].at, dot.at) < (dot.is.includes('line') ? 0.2 : 1.5) && off(arrow(), lit[0].at) < 0.2, `${sig}, ${what}: ${JSON.stringify(lit)} is lit and the arrow at ${arrow()}, for ${JSON.stringify(dot)}`);
+        assert.equal(dir, dot.deg, `${sig}, ${what}`);
+        assert.ok(ctrl.isOn(), `${sig}, ${what}: Play goes`);
+      };
+      const large = shown().filter(({ is }) => is.includes('line'));
+      assert.equal(large.length, { '*532': 4, 432: 6, 223: 2, '*': 0 }[sig], `${sig}: ${JSON.stringify(shown())}`);
+      const first = shown();
+      for (const dot of first) { hand('pointerdown', dot.at + 3); hand('pointerup', dot.at + 3); isOn(dot, `a press beside the dot at ${dot.deg}`); }
+      hand('pointerdown', first[0].at); for (const dot of first) { hand('pointermove', dot.at - 2); isOn(dot, `a drag over the dot at ${dot.deg}`); }
+      hand('pointerup', 0);
+      hand('pointerdown', first[0].at); hand('pointerup', first[0].at);
+      for (const [key, way] of [['ArrowRight', 1], ['ArrowUp', 1], ['ArrowLeft', -1], ['ArrowDown', -1], ['ArrowLeft', -1]]) {
+        const dots = shown(), at = dots.findIndex(({ is }) => is.includes('on'));
+        dom.dial.dispatch('keydown', { key }); isOn(dots[(at + way + dots.length) % dots.length], key);
+      }
+      // (as Play goes and a hand turns the ball, the dot that is lit stands where the ball goes, and is no dead press)
+      hand('pointerdown', first.at(-1).at); hand('pointerup', 0); rig.run(100);
+      for (let i = 0; i < 20; i++) { stepSphere(m.st, 0.02, 0.013, 0); rig.run(1); }
+      const beside = ctrl.getPlay().axis[2], lit = shown().find(({ is }) => is.includes('on')); assert.ok(Math.abs(beside) > 0.01, `${sig}: ${beside}`);
+      hand('pointerdown', lit.at); hand('pointerup', lit.at); rig.run(200);
+      assert.ok(Math.abs(ctrl.getPlay().axis[2]) < 1e-9 && !ctrl.getPlay().over, `${sig}: ${ctrl.getPlay().axis}`);
+    } finally { g.restore(); }
   }
 });

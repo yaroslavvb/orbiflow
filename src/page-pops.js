@@ -116,7 +116,7 @@ export function installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, 
     goes: () => playCtrl.isOn(),
     onWayChosen: (dir) => { took = true; if (typeof onWayChosen === 'function') onWayChosen(dir); },
     onWayRight: (id) => { if (typeof onWayRight === 'function') onWayRight(id); },
-    onAimed: () => { took = true; if (!playCtrl.isOn()) playCtrl.toggleByHand(); },
+    onAimed: () => { took = true; playCtrl.aimAgain?.(); if (!playCtrl.isOn()) playCtrl.toggleByHand(); },
     // (what may not stand beside Play's card is put away as it opens)
     onOpen: () => { if (typeof onOpen === 'function') onOpen(); },
     onClose: () => { took = false; clearOverlay(); },

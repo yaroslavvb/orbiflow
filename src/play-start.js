@@ -13,6 +13,7 @@ import { computePlayDirDeg } from './play-meters.js';
 import { newSlide, newTurn } from './play-ride.js';
 import { tiltOf } from './play-view.js';
 import { straightRim } from './chart-kinds.js';
+import { kinOf } from './play-ball.js';
 
 export function createPlayStart({ deps, state, view, cusps, meters, isOn, canPlay, stopPlay, lineNow, riemannizeLine, applyUhpLeadToPlay, syncGo }) {
   const { playViewKey, playPoseSig, riemannViewOf, goSpeed } = view;
@@ -40,6 +41,7 @@ export function createPlayStart({ deps, state, view, cusps, meters, isOn, canPla
       riemannView: m.kind === 'E' && line.axis ? (riemannViewOf()?.slice() || null) : null,
     });
     state.play = q;
+    if (m.kind === 'S') q.about = kinOf(m, q);                                // (a center that Reload's list has just brought to the middle: its dial has the ways of that kind, however late he opens it)
     if (m.kind === 'H') applyUhpLeadToPlay(q, line.F, line.len, chartKind, uhpAngle);
     meters.watchMotion(q, 'start', isHalfPlane(chartKind) ? uhpAngle : 0);
     q.dirDeg = computePlayDirDeg(q, m.kind);
