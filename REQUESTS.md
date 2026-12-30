@@ -35924,3 +35924,55 @@ By principle: 0, the whole catalog and some 1,200 other symbols for names, place
 **Not tried**: his devices, Safari itself, the iPad app, which gets all of this when it is installed anew.
 
 **Waiting for his look** · the laptop: [the landing](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/), whose layers key held down has the nozzles; [`∗442` with small ones](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*442&nozzle=0.2), the one picture that looks otherwise; and Play on it, with a dot pressed, then another.
+
+## Tue 29 Dec 2026, 16:44, spoken · n-1229-164438 · Orbiflow Mini opens on his phone again: no shader asks for sixteen textures · Hub #648
+
+> Feedback to OrbiFlow Mini: when I open the default view, it says "Fragment shader texture image units counter exceeds max texture image units."
+
+**Telemetry.** The Pixel 10 Pro XL in Chrome, a PowerVR card, Orbiflow Mini in build `701ed0cd`. His screenshot has the number: `MAX_TEXTURE_IMAGE_UNITS(13)`. A view that could not be drawn leaves no episode. A little later he was in `∗642` with all jets in one direction of time, which ran at 59 pictures a second (episode 46843).
+
+**What it was.** The landing has jets that run forwards and jets that run backwards. The shader that draws their ink walks back along six winds and ahead along six, one of them shared, and each was a texture of its own: eleven, and five more for the ink, the pages and the jets. That makes sixteen. WebGL promises sixteen and our own tests allowed sixteen, but his phone has thirteen, and refuses that shader. So Mini could draw no view there in which time turns round, the landing among them, since it got one fluid for both directions on 24 December.
+
+**Class.** Every shader of Orbiflow Mini, and every view: 10 shaders on the landing. The full app was asked too, in `∗642` and `∗442` with a time reversal: eleven textures at the most in 65 shaders, and it runs on that phone.
+
+**Built.** The eleven winds are the layers of one texture ([`walk.js`](mini/prints/jets/walk.js), [`gpu.js`](mini/render/gpu.js)). The shader reads six textures now, and the one for a single direction of time four. A chain of six questions in it is one line.
+
+| Textures that a shader reads | before | now |
+| --- | ---: | ---: |
+| The ink where time turns round | 16 | 6 |
+| The ink where it does not | 9 | 4 |
+| Any other of the ten | 3 | 3 |
+
+**Checks.** The stand-in card of the tests takes thirteen at the most now, and refuses the shader as it was. A new test has both walks look for each wind in its layer. 271 unit tests pass, 28 of them beside the full app. The picture is the same to the byte as the live page's in nine views at three moments each: the landing, `∗642`, `∗442`, `632`, `∗2222`, `∗532`, `∗642` with three mirrors that turn time, `22∞` and `o`. Another session held fourteen views beside `main`, picture by picture through the solve, and found no pixel that differs. The browser's checks of the Jets and of the time that runs backwards pass in Chrome, and seven links are drawn in the Mac's own WebKit.
+
+By principle: 0, every shader; 3, the pictures are the same; 10, below.
+
+**Known.** When a view cannot be drawn the page says so to the one who looks at it and to nobody else, and so nobody knew of this for five days. It is being mended beside this one.
+
+**Not tried**: his phone, or any other PowerVR card.
+
+**Waiting for his look** · the phone in Chrome: [Orbiflow Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/), as it opens.
+
+## Tue 29 Dec 2026, about 16:45, typed · p-0a169b50-1229-1645 · The report of Orbiflow Mini says when a phone refuses a view · Hub #651
+
+> (a screenshot of Orbiflow Mini on his phone, with the notice "FRAGMENT shader texture image units count exceeds MAX_TEXTURE_IMAGE_UNITS(13)") I'm having this error when I open on my phone. … this was on pixel 10 xl
+
+The same fault as in the entry above, [n-1229-164438](#tue-29-dec-2026-1644-spoken--n-1229-164438--orbiflow-mini-opens-on-his-phone-again-no-shader-asks-for-sixteen-textures--hub-648), where the mend is. Two sessions had taken it within three seconds of each other, and one kept it. This entry is the other half: that nobody knew.
+
+**Telemetry.** Episodes 46843, 46844, 46846 and 46854 are his visit. They tell of `∗642` with plain Jets at 60 pictures a second in build `701ed0cd`, which is what the page showed instead, and of nothing else.
+
+**What it was.** Principle 10. From 24 to 29 December his phone was refused the view that Orbiflow Mini opens with, and every other view in which time turns round. The page said so in a notice to whoever looked at it, and its report was that of a good visit.
+
+**Class.** Whatever the graphics card refuses, whichever way it is asked for: a link, a choice in a menu, a symbol that is typed, the sheet of Time + Color. All of them pass one place in the renderer. A symbol that is none, or a link that only the full app can open, is no fault of the card and is not in it.
+
+**Built.** The renderer keeps what the card said of each view that it could not build ([`render.js`](mini/render.js)), and every report of the visit has it from then on ([`telemetry.js`](mini/meter/telemetry.js)), under the names that the collector has for errors, `jsErrors` and `jsErrorMsgs`. Six lines.
+
+**Checks.** 272 unit tests, one of them new, another longer. In Chrome, on a card that refuses a shader with more than thirteen textures: the page of that morning shows his notice word for word, and its report says nothing; with this change the page's own post tells of both refusals, that of the landing and that of a choice, and the collector's reader keeps them; with the mend of the entry above both live pages open the landing with its two directions of time, and no refusal is left to tell. In the full app a view of his phone reads eleven textures at the most, by the count of another session, which holds it to thirteen in a test of its own.
+
+By principle: 0, the class above; 10, this entry; no picture changes.
+
+**Known.** A page that can draw nothing at all, on a device without WebGL 2, says why to the visitor and sends no report, for a report is made of pictures.
+
+**Not tried**: his phone.
+
+**Waiting for his look** · the Pixel 10 Pro XL in Chrome: [Orbiflow Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/), as it opens, with ink in blue and orange, some of it running backwards.

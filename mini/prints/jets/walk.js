@@ -5,8 +5,8 @@ import { young } from '../../clock.js';
 import { mod, range } from '../../math.js';
 import { reach } from './time.js';
 
-// The winds of both walks. That of now is in the middle.
-const names = range(2 * reach + 1).map((i) => 'wind' + i);
+// The winds of both walks, with that of now in the middle. They are the layers of one sheet.
+const count = 2 * reach + 1;
 
 // A walk from p to a sheet, into the past for way 1 and into the future for way -1. It takes a
 // step for each stretch of time, or two where that leads past more than a texel of the flow. Near
@@ -17,13 +17,7 @@ const names = range(2 * reach + 1).map((i) => 'wind' + i);
 const walk = (name, way, sheet, lengths) => `
   uniform sampler2D ${sheet};
   uniform float ${lengths}[${reach + 1}]; // the seconds to go in each wind
-  vec2 ${name}Wind(int i, vec2 p) {
-    p = flowUV(p);
-    ${range(reach + 1)
-      .map((i) => `if (i == ${i}) return read(wind${reach - way * i},p).xy;`)
-      .join('\n    ')}
-    return vec2(0.);
-  }
+  vec2 ${name}Wind(int i, vec2 p) { return windOf(${way}*i,p); }
   // The clocks of the pages of that sheet are ahead, or have a constant sum with ours.
   vec4 ${name}(vec2 p, float clock) {
     const float way = ${way}.;
@@ -55,7 +49,13 @@ const walk = (name, way, sheet, lengths) => `
   }`;
 
 export const walkGLSL = `
-  uniform sampler2D ${names};
+  uniform sampler2DArray winds;
+  uniform int newest; // the layer of the wind of now
+  // The wind of so many stretches ago, or of one to come.
+  vec2 windOf(int ago, vec2 p) {
+    int layer = (newest-ago+${count})%${count};
+    return textureLod(winds,vec3(flowUV(p),float(layer)),0.).xy;
+  }
   // The cubic of Catmull and Rom leaves an edge as steep as it was. The corners of its
   // sixteen texels weigh next to nothing, so five looks do.
   vec4 sharp(sampler2D sheet, vec2 p) {
@@ -86,13 +86,14 @@ export const walkGLSL = `
 // The winds that these walks read, on a ring. The solver leaves those of the flow there, and the
 // others come from the film when they are needed.
 export function windsOf({ pass, flowSheet, film, stretch }) {
-  const ring = names.map(() => flowSheet({ format: 'RG16F' }));
-  const holds = []; // the stretch that each of them is of
+  const winds = flowSheet({ format: 'RG16F', layers: count });
+  const holds = []; // the stretch that each layer is of
   const replay = film && pass('blown(p)+caught(p)');
-  // The sheet for the wind of a stretch.
+  // The layer for the wind of a stretch.
   function next(i) {
-    holds[mod(i, ring.length)] = i;
-    return ring[mod(i, ring.length)];
+    const layer = mod(i, count);
+    holds[layer] = i;
+    return { ...winds, buffer: winds.buffers[layer] };
   }
   // What the walks of a moment read: the winds about it, and the seconds to go in each, back to
   // the moment of one sheet of ink and ahead to that of another.
@@ -102,13 +103,9 @@ export function windsOf({ pass, flowSheet, film, stretch }) {
     const ways = range(reach + 1);
     const past = ways.map((n) => within(from, now, here - n));
     const future = ways.map((n) => within(now, to, here + n));
-    const inputs = { seconds: young(now * stretch), past, future };
-    names.forEach((name, n) => {
-      const i = here + n - reach;
-      if (within(from, to, i) && holds[mod(i, ring.length)] !== i) replay(next(i), film.windOf(i));
-      inputs[name] = ring[mod(i, ring.length)];
-    });
-    return inputs;
+    for (const i of range(count).map((n) => here + n - reach))
+      if (within(from, to, i) && holds[mod(i, count)] !== i) replay(next(i), film.windOf(i));
+    return { seconds: young(now * stretch), past, future, winds, newest: mod(here, count) };
   }
   return { next, around };
 }
