@@ -494,7 +494,7 @@ export function openShutter({ kind, G, was: shown, motion, pointAt, before = 0, 
         const moved = parts.map((at) => lineOf(at, width, edge, !!dash, stands));
         // (a row that stands does so as a whole, for its ends to be as at rest)
         if (!moved.some(Boolean)) { kept.push(row); continue; }
-        moved.forEach((t, i) => { if (t) { t.alpha = set.alpha; t.arc = row.arc; things.push(t); } else kept.push(parts[i]); });
+        moved.forEach((t, i) => { if (t) { t.alpha = set.alpha; t.arc = row.arc; t.rim = row.rim; things.push(t); } else kept.push(parts[i]); });
       }
       if (kept.length) still.push({ ...set, rows: kept, part: set.part || kept.length < set.rows.length });
     }

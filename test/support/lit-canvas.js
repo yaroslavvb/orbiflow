@@ -64,7 +64,7 @@ export const litDocument = () => ({ createElement: () => {
 
 /**
  * The canvas: { ctx, clear(), ops, at(p, ground) }. `ops`: what was filled and stroked since the last clear(), { rows, line (its width; 0: filled), cap (how its ends are), dash, from (how far on its dashes begin), rgb, a, corners, out (it takes away what is there) };
- * at(p, ground): what it shows at the point p over a ground [r, g, b], stored values. `pictures`: a small picture may be laid on it (litDocument), { picture, box } among the ops; without, that is an error.
+ * at(p, ground, bytes): what it shows at the point p over a ground [r, g, b], stored values; `bytes`: as a real one keeps it, which has 255 steps of each and rounds to them whatever is laid. `pictures`: a small picture may be laid on it (litDocument), { picture, box } among the ops; without, that is an error.
  */
 export function litCanvas({ pictures = false } = {}) {
   let rows = [], ops = [];
@@ -85,10 +85,10 @@ export function litCanvas({ pictures = false } = {}) {
   const ctx = new Proxy(own, { get: (t, k) => (k in t ? t[k] : s[k]), set: (t, k, v) => { if (k !== 'globalAlpha' || (v >= 0 && v <= 1)) s[k] = v; return true; } });
   return {
     ctx, get ops() { return ops; }, clear() { ops = []; },
-    at(p, ground) {
+    at(p, ground, bytes = false) {
       // (what is laid is a picture by itself, over the ground as the page has it: a stroke may take away from it)
-      let c = [0, 0, 0], all = 0;
-      const lay = (rgb, a, out = false) => { c = c.map((x, i) => (1 - a) * x + (out ? 0 : a * rgb[i])); all = (1 - a) * all + (out ? 0 : a); };
+      let c = [0, 0, 0], all = 0; const kept = bytes ? (x) => Math.round(255 * x) / 255 : (x) => x;
+      const lay = (rgb, a, out = false) => { c = c.map((x, i) => kept((1 - a) * x + (out ? 0 : a * rgb[i]))); all = kept((1 - a) * all + (out ? 0 : a)); };
       for (const { rows: rs, line, cap, dash: d, from, rgb, a, out, picture, of, box } of ops) {
         if (picture) {
           const i = Math.floor(of[0] + ((p[0] - box[0]) * of[2]) / box[2]), j = Math.floor(of[1] + ((p[1] - box[1]) * of[3]) / box[3]), q = 4 * (j * picture.width + i);

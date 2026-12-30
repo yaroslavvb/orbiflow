@@ -251,7 +251,7 @@ export function forShare({ rgb, own }, ground, alpha, share) {
   return all ? (lightOut(G + share * (lightIn(ground + alpha * all) - G)) - ground) / all : alpha * share;
 }
 /**
- * Things of one colour, [{ places, round, rows, arc, alpha, far, size }…], at every height of their smears, one height over another. (`round`, `rows`, `arc`: outline; `far`: how far each went at
+ * Things of one colour, [{ places, round, rows, arc, rim, alpha, far, size }…], at every height of their smears, one height over another. (`round`, `rows`, `arc`: outline; `rim`: it goes with the chart, and with no point of the picture; `far`: how far each went at
  * the most, `size`: how large it is, px.) → was anything laid?
  *   dark     their dark edges are meant; else the yellow
  *   rgb      the colour, and `own`: how strong it is itself
@@ -280,7 +280,10 @@ export function fillSmears(ctx, things, { dark, rgb, own, ground, soft, dpr }) {
     }
     if (!(top > 0)) continue;
     // (no more heights than that has px, or pixels where it has few: what hardly goes is laid once, as the pen lays it; nor steps of light that an eye tells apart)
-    const count = i === 1 ? sets[i].length : 0, n = Math.min(many[i], count > 3 * MANY ? MOST_OF_DASHES : count > MANY ? MOST_OF_MANY : MOST_HEIGHTS, 3 + Math.ceil(px), 1 + Math.ceil(dpr * px), 3 + Math.ceil(40 * own * Math.abs(main - ground)));
+    // (nor, of a ring and of a rim, steps that a canvas of 255 has not: a height that shows less than one of those shows nothing, or takes from the page and gives nothing for it. Of the rim of a picture that a hand zooms fast all were such, since it
+    // is as faint all round: until Wed 30 Dec 2026 it was gone on his laptop in a zoom of more than a seventh a picture by night and a fourteenth by day, and came back at once as the hand held still)
+    const count = i === 1 ? sets[i].length : 0, steps = sets[i].every((t) => t.arc || t.rim) ? Math.max(2, Math.ceil(255 * Math.abs(lightOut(G + top * light(own)) - ground))) : MOST_HEIGHTS;
+    const n = Math.min(many[i], count > 3 * MANY ? MOST_OF_DASHES : count > MANY ? MOST_OF_MANY : MOST_HEIGHTS, 3 + Math.ceil(px), 1 + Math.ceil(dpr * px), 3 + Math.ceil(40 * own * Math.abs(main - ground)), steps);
     const heights = heightsOf(rgb, own, ground, n, top, [...by.values()].filter((g) => g.stands).map((g) => 1 / g.k));
     for (const { e, f, style } of heights) {
       let here = false;

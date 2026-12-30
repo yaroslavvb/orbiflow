@@ -86,8 +86,8 @@ export function rowsBy(trace, fine = 0.05, arcs = false) {
   });
   return rows.filter((r) => r.length > 1);
 }
-/** Rows of places as rows of vertices that go with no point of the picture: how each came over the step is `back` of it, or `back` itself for all of them. */
-export const cameBy = (rows, back) => rows.map((row) => Object.assign(row.map((at) => Object.assign(at, { back: typeof back === 'function' ? back(at) : back })), { arc: row.arc }));
+/** Rows of places as rows of vertices that go with no point of the picture: how each came over the step is `back` of it, or `back` itself for all of them. `rim`: they go with the chart (smear.js, fillSmears). */
+export const cameBy = (rows, back, rim = false) => rows.map((row) => Object.assign(row.map((at) => Object.assign(at, { back: typeof back === 'function' ? back(at) : back })), { arc: row.arc, rim }));
 /**
  * Strokes, `traces` = [(pen) => …, …], each a path. The look: `width` px wide in the ink `core`, in dashes where there is a `dash`, and under it a line `edge` px wider in the ink `halo`. `from`: the place [x, y] that a straight one is laid out from, its
  * ends always as far from it.
@@ -116,7 +116,7 @@ export function strokeWithChart(ctx, trace, width, ink) {
   const shut = chartWent(ctx);
   if (!shut) { ctx.beginPath(); trace(ctx); ctx.lineWidth = width; ctx.strokeStyle = ink; ctx.stroke(); return; }
   const { G, was } = shut, { came } = G, k = came ? came.by : was.Rpx / G.Rpx, [now, then] = came ? [[came.x, came.y], [came.x, came.y]] : [[G.cx, G.cy], [was.cx, was.cy]];
-  shut.stroke(ctx, cameBy(rowsBy(trace, 0.05, true), ([x, y]) => [then[0] + k * (x - now[0]) - x, then[1] + k * (y - now[1]) - y]), { width, core: ink, ground: shut.beside });
+  shut.stroke(ctx, cameBy(rowsBy(trace, 0.05, true), ([x, y]) => [then[0] + k * (x - now[0]) - x, then[1] + k * (y - now[1]) - y], true), { width, core: ink, ground: shut.beside });
 }
 
 // ---- marks

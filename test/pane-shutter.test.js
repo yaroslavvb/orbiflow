@@ -192,17 +192,31 @@ const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 
 // (how light it is under what is laid is told by the print, and a colour as light as that was laid with no strength at all: the grey outline of a round picture went out for the whole of a zoom over the Quotient and the
 //  Pants, by night, found before the release of Sun 27 Dec 2026. It lies on the page's own ground)
+/** How much of its light at rest the outline of a picture has in a zoom of so much a picture, all of it across its way: over the page, more than that has or less. `bytes`: on a canvas of 255 steps. */
+function lightOfOutline(sig, chart, { print, dark, zoom, bytes = false }) {
+  const A = posed(sig, chart, { zoom }, 0.7), S = shownBy(A), page = dark ? [0.0745, 0.0745, 0.09] : [1, 1, 1], ink = dark ? [0.365, 0.42, 0.408] : [0.49, 0.541, 0.529], o = { print, dark };
+  S.frame(null, null, o); for (let i = 0; i < 2; i++) { const { motion, own } = A.step(); S.canvas.clear(); S.frame(motion, own, o); shutterOn(S.ctx); }
+  const G = A.pane.hypGeom(), isBand = chart === 'band', at = (r) => (isBand ? [G.cx + 90, G.cy + (G.y0 - G.cy) * (1 + r / Math.abs(G.y0 - G.cy))] : [G.cx + 0.6 * (G.Rpx + r), G.cy + 0.8 * (G.Rpx + r)]), far = 40 + 900 * Math.abs(zoom);
+  strokeRim(S.ctx, G.cx, G.cy, G.Rpx, 1.3, dark, false, G.y0, W, isBand, G.yTop, !!G.upright, G.xLeft, G.xRight, H);
+  let got = 0; for (let r = -far; r < far; r += 0.1) got += 0.1 * (lin(S.canvas.at(at(r), page, bytes)[1]) - lin(page[1]));
+  return got / (1.3 * (lin(ink[1]) - lin(page[1])));
+}
 test('the outline of a round picture is there all through a zoom, with the light that it has at rest, whatever print is in it, by night and by day', () => {
   const far = [], seen = [];
   for (const [sig, chart] of [['3333', 'disc'], ['3333', 'klein'], ['632', 'riemann'], ['632', 'proj']]) for (const print of ['quotient', 'pants', 'pebbles', 'jets']) for (const dark of [true, false]) for (const zoom of [0.03, -0.03]) {
-    const A = posed(sig, chart, { zoom }, 0.7), S = shownBy(A), page = dark ? [0.0745, 0.0745, 0.09] : [1, 1, 1], ink = dark ? [0.365, 0.42, 0.408] : [0.49, 0.541, 0.529], o = { print, dark };
-    S.frame(null, null, o); for (let i = 0; i < 2; i++) { const { motion, own } = A.step(); S.canvas.clear(); S.frame(motion, own, o); shutterOn(S.ctx); }
-    const G = A.pane.hypGeom(); strokeRim(S.ctx, G.cx, G.cy, G.Rpx, 1.3, dark);
-    // (across it, from well inside to well outside: all the light that is there more than on the page, or less)
-    let got = 0; for (let r = -40; r < 40; r += 0.1) got += 0.1 * (lin(S.canvas.at([G.cx + 0.6 * (G.Rpx + r), G.cy + 0.8 * (G.Rpx + r)], page)[1]) - lin(page[1]));
-    const line = `${sig} ${chart}, ${print}, ${dark ? 'by night' : 'by day'}, ${zoom > 0 ? 'in' : 'out'}: ${(got / (1.3 * (lin(ink[1]) - lin(page[1])))).toFixed(2)} of its light`;
-    seen.push(line); if (!(parseFloat(line.split(': ')[1]) > 0.8 && parseFloat(line.split(': ')[1]) < 1.25)) far.push(line);
+    const got = lightOfOutline(sig, chart, { print, dark, zoom }), line = `${sig} ${chart}, ${print}, ${dark ? 'by night' : 'by day'}, ${zoom > 0 ? 'in' : 'out'}: ${got.toFixed(2)} of its light`;
+    seen.push(line); if (!(got > 0.8 && got < 1.25)) far.push(line);
   }
+  assert.deepEqual(far, [], seen.join('\n'));
+});
+// (each height of the smear was so faint that a canvas rounded it to nothing: by night the way of a rim that a hand zoomed fast was a hair darker than the page, by day it was the page, and the rim came back as the hand held still. Found on Wed 30 Dec 2026)
+test('… and in a fast zoom on a canvas that has 255 steps of a colour, as a real one has: never gone, a band\'s two edges neither', () => {
+  const far = [], seen = [];
+  for (const [sig, chart] of [['3333', 'disc'], ['3333', 'klein'], ['3333', 'band'], ['632', 'riemann'], ['632', 'proj']]) for (const dark of [true, false]) for (const zoom of dark ? [0.03, 0.12, -0.12, 0.2] : [0.03, 0.07, -0.07, 0.12]) {
+    const got = lightOfOutline(sig, chart, { print: 'pebbles', dark, zoom, bytes: true }), line = `${sig} ${chart}, ${dark ? 'by night' : 'by day'}, ${zoom}: ${got.toFixed(2)} of its light`;
+    seen.push(line); if (!(got > 0.5 && got < 1.6)) far.push(line);
+  }
+  if (process.env.SAY) console.log(seen.join('\n'));
   assert.deepEqual(far, [], seen.join('\n'));
 });
 test('a colour as light as the ground that is told is laid for as long as it was there, for the ground may be another one', () => {

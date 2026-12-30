@@ -80,6 +80,15 @@ test('of a rim that is larger than the window what is in sight is laid, in some 
   assert.deepEqual(far, []);
 });
 
+test('in a fast zoom the rim is there too, on a canvas whose colors have 255 steps: none of its heights shows less than one of them', () => {
+  for (const [R, k] of [[205, 0.96], [360, 0.9], [360, 0.85], [360, 0.78]]) {
+    const { canvas, steps } = rimOf(R, [k, 0, 0]), mean = average(R, [k, 0, 0], steps), line = [];
+    for (const s of [0.45, 0.5, 0.55]) { const r = R * (1 + s * steps * (k - 1)), x = W / 2 + 0.6 * r, y = H / 2 + 0.8 * r; line.push([255 * canvas.at([x, y], [PAGE, PAGE, PAGE], true)[1], 255 * overPx(mean)(x, y)]); }
+    const [is, was] = [0, 1].map((i) => line.reduce((n, v) => n + v[i], 0) / 3), words = `a radius of ${R}, ${(R * (1 - k) * steps).toFixed(0)} px a picture: ${(is - 255 * PAGE).toFixed(1)} of 255 lighter than the page, and the average of its circles ${(was - 255 * PAGE).toFixed(1)}`;
+    assert.ok(was - 255 * PAGE > 2 && Math.abs(is - was) < 2.5 && is - 255 * PAGE > 0.5 * (was - 255 * PAGE), words);
+  }
+});
+
 test('a line along a circle is laid by as few arcs as go near enough to its places, either way round; where it leaps it goes straight, and nowhere does an arc go round the other way', () => {
   const told = (p, i, j, round) => { const all = []; layArcs({ arc: (...a) => all.push(a), lineTo: (...a) => all.push(a) }, p, i, j, round); return all; }, swept = ([, , r, a, b, ccw]) => { const d = ccw ? a - b : b - a; return r * (d >= TAU - 1e-9 ? TAU : ((d % TAU) + TAU) % TAU); };
   for (const way of [1, -1]) for (const from of [0, 1]) for (const [n, span] of [[1, 0.4], [2, 0.4], [9, 2], [40, 6], [60, TAU]]) {
