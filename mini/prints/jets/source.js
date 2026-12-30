@@ -11,14 +11,15 @@ import { streamGLSL } from './stream.js';
 const colored = (tc) => tc.shifts.some(([shift]) => shift);
 const inksOf = (tc) => (colored(tc) ? palette(tc.n) : INKS);
 
-// Each jet blows from a place of its own, where a nozzle gives its ink, on a clock of its own.
-// A round starts with a flash, in which it blows harder.
+// Each jet blows from a place of its own, on a clock of its own. There a nozzle gives its ink, or beside a mirror
+// nearer to that, as stream.js says. A round starts with a flash, in which it blows harder.
 const jetsGLSL = (jets, copies) => `
   uniform vec3 tones[${2 * INKS.length}]; // the two of each ink
   // A jet has a radius, a push, a sway and a slower sway. Its slot is the place of its ink in the
   // palette, and its rhythm the number that sets its clock. A copy of it has a place with a direction,
   // the four numbers of copies.js and the jet that owns it.
   uniform vec4 jets[${jets}], places[${copies}], copies[${copies}];
+  uniform vec2 toMirror[${jets}]; // how far ahead of a jet and to its left its mirror is, in its radii
   uniform int slots[${jets}], rhythms[${jets}], owners[${copies}], copyCount;
 
   // The clock of a copy in periods, on a page with this clock.
@@ -95,6 +96,7 @@ export function sourceOf(scene, tc) {
     paletteSize: inks.length, // eight without a symmetry, where a palette would have one
     planes: colored(tc) ? tc.n : 1,
     jets: jets.flatMap(({ radius, push, sway, wander }) => [radius, push, sway, wander]),
+    toMirror: jets.flatMap(({ toMirror }) => toMirror),
     rhythms: jets.map((jet) => jet.rhythm),
     usual: jets[0].usual,
     slots: jets.map(({ feature, own }) => (scene.features.indexOf(feature) + own) % inks.length),

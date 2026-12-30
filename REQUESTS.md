@@ -35766,7 +35766,7 @@ By principle: 0, one number for each app and all that is made beforehand, and ev
 **Known.** What a slimmer stream leaves bare is there at 0.8 and not at 1. In the dark half of the beat two grey eyes stand beside each mouth of the opening view close up, and `∗442` has small grey-green commas beside its green ones. By day there are none, for there the beat has no dark half. In `∗632` and `∗442` the second stream of the violet jets is a bright thread with a small head. In `∗5•` the ring about the dot turns from blue to black close up. None of it is a fault of the rule, and the slider at 1 has none of it.
 At 0.2 a kaleidoscope has one fine line on its mirrors now, where it had two beside them since the night before.
 
-**What was his to say is settled.** Mini's jets had a step at 0.75, below which those of a mirrored corner stood on the mirror itself, in another flow. The pass over Orbiflow Mini of the same afternoon took it out (p-0a169b50-1229-1135), and its slider changes the ink alone now, as here. So Mini draws two fine lines beside a mirror at its small sizes, where the full app has one plume since this release. Mini could have the same rule (`QUEUE.md`, item 73).
+**What was his to say is settled.** Mini's jets had a step at 0.75, below which those of a mirrored corner stood on the mirror itself, in another flow. The pass over Orbiflow Mini of the same afternoon took it out (p-0a169b50-1229-1135), and its slider changes the ink alone now, as here. So Mini drew two fine lines beside a mirror at its small sizes, where the full app has one plume since this release. Mini has the rule since that evening, at his word (p-7b38f420-1229-1824).
 
 **Not tried**: his devices, Safari. The iPad app of Mini has the old size until it is installed anew.
 
@@ -35878,7 +35878,7 @@ By principle: 0 and 1, the class above, over the page's own lists; 2, a thumb, P
 
 | Gone | Lines | Its use, and what one notices |
 | --- | ---: | --- |
-| A second set of jets, for nozzles of 0.75 and less | 36 | From the hours of 28 Dec when 0.2 was the usual size. He made 0.8 the usual one on 29 Dec, and had looked at smaller ones for half a minute. The slider stays, but **a small nozzle looks otherwise on surfaces with mirrors**: two fine lines beside a mirror, as in the full app, where there was one on it. It has no step and no second solve now, and the landing plays at once at any size. Should he miss the lines on the mirrors, `09bcb96eb` shows what has to come back: other places for the jets below 0.75, and a flow of their own for them. It is some 40 lines, and no longer a plain revert |
+| A second set of jets, for nozzles of 0.75 and less | 36 | From the hours of 28 Dec when 0.2 was the usual size. He made 0.8 the usual one on 29 Dec, and had looked at smaller ones for half a minute. The slider stays, but **a small nozzle looks otherwise on surfaces with mirrors**: two fine lines beside a mirror, as in the full app, where there was one on it. It has no step and no second solve now, and the landing plays at once at any size. Should he miss the lines on the mirrors, `09bcb96eb` shows what has to come back: other places for the jets below 0.75, and a flow of their own for them. It is some 40 lines, and no longer a plain revert. (They are back since that evening, by the ink alone, without a second flow: p-7b38f420-1229-1824) |
 | The softer picture on a graphics card that cannot keep up | 31 | Never once in 1,261 episodes, and Safari and the iPad app cannot tell that a card is late. On such a card pictures now come late and sharp. He had said yes to it on 25 Dec |
 | Sending a report again that was refused | 62, with the rules that moved | It helped in none of 1,115 reports. One that is refused is lost |
 | The slots for another way to compute a stage (`mini/compute.js`) | 22 | From a “maybe” of 20 Dec. Nobody had filled one |
@@ -36133,3 +36133,28 @@ By principle: 0, the class over 42 balls; 1, every round view and the three maps
 **Not tried**: his devices, Safari, a real finger, a pencil or a trackpad. Reload after a hand's turn was tried over the page's own way home, and not in a browser.
 
 **Waiting for his look** · the laptop, Chrome: [`∗532` in the Jets](https://yaroslavvb.github.io/orbiflow/#k=*532&print=jets&play=1&dir=143) goes from five to five. Hold Play and press another of the larger dots. [`∗432` with halves](https://yaroslavvb.github.io/orbiflow/#k=*432&print=jets&tc=c2.0.0.1_t2.0.0.1&play=1&dir=133) has a flower every 3 s, blue and orange by turns.
+
+## Tue 29 Dec 2026, 18:25, typed · p-7b38f420-1229-1824 · In Orbiflow Mini too a jet beside a mirror is one stream with small nozzles · Hub #652
+
+> sure, same mirror fix in mini
+
+(His answer to a question of that afternoon. The full app has the rule since 15:33, p-7b38f420-1229-1106, and he was told that Mini had a thin dark line on its mirrors at 0.8, and two fine lines beside them at small sizes.)
+
+**Class.** Every jet of Mini that stands beside a mirror which takes nothing from it: at a mirrored corner, beside a mirror by itself and in a row along one, on every surface, at every size, with time running either way. And what else draws with Mini's Jets.
+
+**Built**, in 26 lines.
+
+1. **A jet beside a mirror knows the way to it** (`paired` in [`nozzles.js`](mini/prints/jets/nozzles.js)). 119 of the catalog's 516 jets do. They stand 1 to 1.24 of their radii off at a corner, 1.3 beside a mirror and 1.6 in a row along one.
+2. **A smaller nozzle gives its ink nearer to the mirror** (`fromNozzle` in [`stream.js`](mini/prints/jets/stream.js)), by the numbers of the full app: as much nearer as it is smaller, and a little more. The jet blows from where it did, so the flow is the same, and the film of the landing's flow stays.
+3. **It is a little longer there as well**, along its jet. The full app does not have this. A jet that looks away from a mirror by itself had its ink where the fluid is slow, and little went along: by the full app's rule alone the streams of `∗`, `∗∗` and `∗∗∗` were very thin at small sizes, and `∗∗` had curls of old ink beside its nozzles at 0.6. A reader of the pictures found that. Two other ways were tried first. A nozzle with two hard ends drew a bright thread through the stream, for the moment at which the fluid takes its ink jumps from one end to the other. One as long as the whole way to the place that the jet blows from made `∗∗` as full at 0.2 as at 0.8, and the slider made nothing finer there; the second reader of the pictures found that one.
+4. **Left alone** are a mirror that shifts the inks or the clock, for there the two sides are two streams, and the jets at a right angle on a ball, which are spread apart on purpose.
+
+**Checks.** In Node: Mini's own 236 tests, four of them new; the 56 that set Mini beside the full app and the collector, one new; the Motion Blur Lab's 87. Thirty-five faults planted in the rule, one at a time, are all found by the tests. In Chrome on the mini: Mini's seven browser checks. Without a browser, on the mini's graphics card and the lab machines': 24 surfaces with mirrors whole, beside the version before, lit over the same share of the picture at 0.8 (36 %) and over 38 % at 0.4, where it was 36; close to the mirrors `∗`, `∗∗`, `∗∗∗`, `∗442`, `∗632` and `∗532` at 0.2 to 0.9; views whose time turns round over a whole period. At size 1 ten links are the old pictures, but for at most 4 of 907,200 numbers, by one level. No texel's short list of jets lacks one whose ink reaches it (94,969 places on 64 surfaces). Five readers who had built none of it went over the code, the pictures and the motion, in two rounds; the longer nozzle, three of the tests and the plainer names are their finds.
+
+**Known.** On the ball `∗`, whose jets stand in a row along the mirror, the streams of small nozzles are thinner than before (under half the light at 0.2), and a short dark line is left above 0.8. Where time turns round, patches of faint old ink flash for single pictures at 0.3 more often than before (`∗442`), and not at 0.8. Both are in `QUEUE.md`, item 73, with the longer nozzle for the full app.
+
+By principle: 0, every surface of the catalog and every kind of place that a jet has, in all three geometries; 3, a move of the slider, with time running either way; 7, the landing plays from the same film; 9, no word is new.
+
+**Not tried**: his devices, Safari itself, and the iPad app, which gets this when it is installed anew. The Motion Blur Lab draws with Mini's Jets and has this once somebody builds it again.
+
+**Waiting for his look** · the laptop: [the opening view close up](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#z=3.5), [`∗442` with small nozzles](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*442&print=jets&nozzle=0.3) and [`∗∗` with them](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=**&print=jets&nozzle=0.3).

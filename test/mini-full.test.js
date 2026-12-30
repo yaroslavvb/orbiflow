@@ -13,7 +13,9 @@ import { LOOKS } from '../src/famous-signs.js';
 import { peekOf, traysOf } from '../src/famous-trays.js';
 import { JET_INKS, clockInk, tcInk } from '../src/ink-palette.js';
 import { JET_LOOKS, turnedVelFade } from '../src/jet-look.js';
+import { buildJets } from '../src/jets.js';
 import { decode as readModel, featuresOf, refreshView } from '../src/model.js';
+import { nearMirror } from '../src/nozzle.js';
 import { scene as patternOf } from '../src/pattern.js';
 import { printOf } from '../src/prints.js';
 import { skinInk, skinPrint } from '../src/skin-print.js';
@@ -55,6 +57,8 @@ import { own } from '../mini/meter/screen.js';
 import { COLORS as colors } from '../mini/palette.js';
 import clocks from '../mini/prints/clocks.js';
 import { flowGLSL } from '../mini/prints/jets/flow.js';
+import { nozzles } from '../mini/prints/jets/nozzles.js';
+import { withPage } from '../mini/prints/jets/page.js';
 import pebbles from '../mini/prints/pebbles.js';
 import quotient from '../mini/prints/quotient.js';
 import { surface } from '../mini/surface.js';
@@ -77,6 +81,7 @@ import {
   tick,
   visit,
 } from '../mini/test/kit.js';
+import { functionsOf } from '../mini/test/glsl.js';
 import { bring, createPlayRig, kindsOf } from './support/play-rig.js';
 import { trayFault } from './support/tray-says.js';
 
@@ -695,6 +700,26 @@ test('the flow of the Jets loses by the second what it loses in the full app, mo
     const drag = Number(flowGLSL(turned).match(/DRAG = ([\d.]+),/)[1]);
     const lost = -60 * Math.log(velFade);
     assert.ok(Math.abs(drag - lost) < 0.005, `${turned}: ${drag}, ${lost}`);
+  }
+});
+
+test('beside a mirror the ink of a jet stands where it does in the full app, at any size of the nozzles', () => {
+  // How far the jets are from their mirrors, in their radii: at a corner, at a mirror by itself and in a row along one.
+  for (const sig of ['*442', '*632', '*2222', '*642', '*2223', '*3333', '*532', '**', '22*', '*x', '***', '*']) {
+    const model = reference(sig), s = withPage(surface(sig));
+    const there = buildJets(model, baseFluidDomain(model)).jets.map(({ off = 0, radius }) => off / radius);
+    const here = nozzles(s, assign(s)).filter(({ push }) => push).map(({ toMirror, radius, usual }) => (radius > usual ? null : Math.hypot(...toMirror)));
+    const [full, mini] = [there, here].map((list) => [...new Set(list.filter(Boolean).map((x) => x.toFixed(1)))].sort());
+    assert.ok(mini.length > 0, sig);
+    assert.deepEqual(mini.filter((x) => !full.includes(x)), [], `${sig}: ${mini} here, ${full} there`);
+  }
+  // And how much nearer the middle of its ink is than that.
+  let code;
+  jets('#k=*642', { made: (name, text) => name.startsWith('finish') && (code = text) });
+  for (let size = 0.1; size < 1.01; size += 0.05) {
+    const { fromNozzle } = functionsOf(code, { toMirror: [0, 1], owners: [0], places: [0, 0, 1, 0], copies: [0, 0, 1, 1], wayTo: () => [0, 0], nozzle: size });
+    const [, y] = fromNozzle([0, 0], 0);
+    assert.ok(Math.abs(1 + y - nearMirror(size)) < 1e-12, `a nozzle of ${size} stands ${1 + y} as far off here, and ${nearMirror(size)} there`);
   }
 });
 
