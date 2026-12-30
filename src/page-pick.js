@@ -10,7 +10,7 @@
 import { playableNearH, pick, scene } from './pattern.js';
 import { dist, unitPt, horoDist, ORIGIN } from './hyp.js';
 import { markMost, marked } from './marks.js';
-import { featuresBy, cornerNo, mirrorCorners, ringOrderOf } from './scene-by-feature.js';
+import { featuresBy, cornerNo, idealBy, mirrorCorners, ringOrderOf } from './scene-by-feature.js';
 import { PLAY } from './play-numbers.js';
 import { mirrorUnder, placeUnder, sceneNear } from './place-target.js';
 import { specialPointsOf } from './centre-pop.js';
@@ -36,8 +36,8 @@ export function createPagePick({ page, ask, parts, dom: { still } }) {
    * found nothing at a quarter of the places at which a click plays there, and a click none either where the whole scene was at hand (QUEUE.md, item 58; until Tue 29 Dec 2026).
    */
   const standsRound = (p, reach) => { const m = page.view.m; return m.kind === 'H' && !m.st.elementary ? playableNearH(m, p, reach) : null; };
-  /** The scene sc with the cusps, and the corners at infinity, that stand there. */
-  const withCusps = (sc, p, reach) => { const own = sc && standsRound(p, reach); return own ? { ...sc, ideal: own.ideal, tips: own.tips } : sc; };
+  /** The scene sc with the cusps, and the corners at infinity, that stand there. (Those stand behind the cusps too, as in the page's own scene: a tap with the scissors on looks for its crown there. In the first hours of 30 Dec 2026 they did not, and it chose nothing) */
+  const withCusps = (sc, p, reach) => { const own = sc && standsRound(p, reach); return own ? { ...sc, ideal: idealBy(featuresBy(page.view.m, page.view.feats, page.view.featAt), own), tips: own.tips } : sc; };
 
   /** How near a point a tap has to be to choose it, px: on its mark it is, whose tip lies 18 px from it in a large picture (marks.js, markMost). */
   const nearPx = () => { const box = parts.disc?.rect?.(); return Math.max(15, 1.3 * markMost(box?.width, box?.height)); };
