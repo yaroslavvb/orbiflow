@@ -119,15 +119,15 @@ test('nor as another surface is chosen under the running Jets', async () => {
 });
 
 test('what that card has made is made ahead again on the next visit, and costs nothing; and one that links beside its line has all of it ahead on the first', async () => {
-  // (on the first the pattern is moved and the Surface is pressed, and what each is drawn with is made then)
-  const acts = ['--drag', '2500', '--press', '#tab-surface@6500'], [[first, next], [mac]] = await Promise.all([opened('--seconds', '8', '--visits', '2', ...acts), opened('--seconds', '2.5', '--device', 'laptop', '--links', 'beside')]);
+  // (on the first the pattern is moved and the Surface is pressed, and what each is drawn with is made then. The press comes once all is there that a motion is drawn with. At 6.5 s the last two of that were on their way, and the next visit had what was
+  //  left of them to make: a first draw, and both of them whole since the Jets' programs have some words more, of a tube's ring, on Tue 29 Dec 2026)
+  const acts = ['--drag', '2500', '--press', '#tab-surface@7500'], [[first, next], [mac]] = await Promise.all([opened('--seconds', '9', '--visits', '2', ...acts), opened('--seconds', '2.5', '--device', 'laptop', '--links', 'beside')]);
   const worn = (visit) => links(visit, 2400).filter((x) => x.on === 'c3'), isPrint = (x) => x.size > 25000;
   assert.ok(!worn(first).some(isPrint), 'the program by which the Surface wears a print');
   for (const [name, visit] of [['the next visit', next], ['a Mac', mac]]) assert.ok(worn(visit).some(isPrint) && worn(visit).length >= 13, `${name}: that one, and all others of the Surface`);
   assert.ok(links(mac).some((x) => x.on === 'fluid-gl' && isPrint(x)), 'and what a picture of the other geometry is drawn with');
-  // (but for a short one that no hand has asked for yet, by which the ink goes over to another grid: that comes unasked once the pictures have gone on for a second)
   const isAnew = (x) => x.at >= 0 && x.at < 2400 && x.ms >= 1;
-  assert.deepEqual(next.told.filter(isAnew).map((x) => [x.on, x.what, x.size < 12000, x.at > 900]), [['fluid-gl', 'draw', true, true]]);
+  assert.deepEqual(next.told.filter(isAnew).map((x) => [x.on, x.what, x.size, x.at]), []);
   assert.deepEqual([asked(next, -Infinity, 2400), lost(next.stands.filter((x) => x.at < 900))], [[], 0]);
 });
 

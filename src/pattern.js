@@ -17,13 +17,14 @@
 
 import { I3, FLIP_X, mul, apply, det, flipOf, mdot, mcross, dist, neg, tangentToward, frameAt, pointOn, posOf, footOf, tx, ORIGIN } from './hyp.js';
 import { describeIso } from './tc-group.js';
-import { cuspArms, tilesNear, tilesAroundPoint, cullByDirection, geoMaxHexR } from './tile-walk.js';
+import { cuspArms, tilesNear, tilesRound, tilesAroundPoint, cullByDirection, geoMaxHexR } from './tile-walk.js';
 import { tileHere } from './tile-locate.js';
 import { acrossCut, cuspMiddle, twinBorder, seamsMirror } from './tree.js';
 import { TileSet } from './tile-set.js';
 import { createIncrementalTiler } from './tiler.js';
 import { flag } from './flags.js';
 import { featureScene } from './feature-scene.js';
+import { alongRing, isOnceRound } from './ring-chart.js';
 import { neighboursFlat, modelOf } from './flat.js';
 import { collarsEuclid } from './euclid-collars.js';
 import { collarsSphere, clipHalfPlane } from './sphere.js';
@@ -1469,6 +1470,19 @@ function keptLines(out, kept, geo, st, tiles, rv, reach) {
   }
 }
 
+/**
+ * What a scene lists copy by copy, once round the ring of a tube (ring-chart.js): what stands within `half` a round of the picture's middle, along the waist. The lines are all the waist, and so are the cuffs, one to either side: the ring draws that once
+ * round by itself, and each is listed as the first tile has it, for far round its numbers are others from tile to tile.
+ */
+function onceRound(sc, half) {
+  const one = (list, keyOf) => { const seen = new Set(); return list.filter((l) => { const key = keyOf(l); return !seen.has(key) && seen.add(key); }); };
+  sc.lines = one(sc.lines, (l) => `${l.c} ${!!l.loop}`); sc.funnels = one(sc.funnels, (l) => `${l.c} ${l.s} ${l.n[1] > 0}`);
+  // (a rung stands across the waist: either end of it is as far along)
+  const is = (p) => isOnceRound(half, alongRing(p)), at = (q) => q.p, end = (q) => q.a, inTile = (t) => (t.cz === undefined ? posOf(t.M) : [t.cx, t.cy, t.cz]);
+  for (const [key, where] of [['cones', at], ['rows', at], ['corners', at], ['edges', at], ['rungs', end], ['tiles', inTile]]) if (sc[key]) sc[key] = sc[key].filter((q) => is(where(q)));
+  return sc;
+}
+
 export function scene(model, R, opts = null) {
   if (model.kind === 'B') {
     return { kind: 'B', cones: [], rows: [], lines: [], corners: [], segs: [], edges: [], cusps: [], ideal: [], tips: [], rims: [] };
@@ -1476,14 +1490,15 @@ export function scene(model, R, opts = null) {
   const useCache = !opts || opts.cache !== false;
   if (model.kind === 'S' || model.kind === 'E' || model.st.elementary) {
     if (useCache) protoStats.frames++;
-    return featureScene(model, opts && opts.beyond > 0 ? R + opts.beyond : R, opts);
+    const sc = featureScene(model, opts && opts.beyond > 0 ? R + opts.beyond : R, opts);
+    return opts?.round ? onceRound(sc, opts.round.half) : sc;
   }
-  const { st, geo } = model, onlyLines = !!(opts && opts.onlyLines), skipSegs = !!(opts && opts.skipSegs);
+  const { st, geo } = model, onlyLines = !!(opts && opts.onlyLines), skipSegs = !!(opts && opts.skipSegs), round = (opts && opts.round) || null;
   const win = windowOf(geo, opts), reach = reachOf(geo, R, opts, win.hasUhp);
   // (tiles: the walk itself, for what else is laid tile by tile: the weave's lines)
   // (funnels: the cuffs of the open funnels, each { c, n }: n towards the pattern)
   const out = { kind: 'H', cones: [], rows: [], lines: [], corners: [], segs: [], edges: [], cusps: [], ideal: [], tips: [], tiles: null, funnels: [] };
-  if (useCache && !passes(model, geo, opts)) {
+  if (useCache && !round && !passes(model, geo, opts)) {
     // (the copies walked and what was found in them are kept from frame to frame, with the model)
     const { tiles, relView: rv } = walkKept(model, geo, reach.rWalk, win.tileFrustum, onlyLines);
     out.tiles = tiles;
@@ -1491,8 +1506,8 @@ export function scene(model, R, opts = null) {
     else keptMarks(out, model, geo, st, tiles, rv, win, reach, skipSegs);
   } else {
     // (a kept walk leaves no tile out for the way the picture goes, so neither does the one that takes its place)
-    // (tiles: the copies that the caller has found himself, page-scene.js, sceneRound: none of them is left out for where its middle lies)
-    const found = opts && opts.tiles;
+    // (tiles: the copies that the caller has found himself, page-scene.js, sceneRound: none of them is left out for where its middle lies. round: those round a tube's ring, { half, len }, which are listed anew each time, for there are few)
+    const found = round ? tilesRound(geo, round) : opts && opts.tiles;
     if (found) reach.tileScaleZMax = Infinity;
     const tiles = out.tiles = found || tilesNear(geo, reach.rWalk, { from: opts && opts.from, dirCull: useCache ? null : reach.dirCull, uhpFrustum: win.tileFrustum });
     if (onlyLines) freshLines(out, geo, st, tiles, win, reach.shmax);
@@ -1503,6 +1518,7 @@ export function scene(model, R, opts = null) {
   // (arms: how far out the tiles that show by a cusp's arm alone are wanted, for a print that is laid tile by tile)
   const more = opts && opts.arms > 0 && out.tiles ? cuspArms(geo, out.tiles, opts.arms) : null;
   if (more && more.length) out.tiles = out.tiles.concat(more);
+  if (round) onceRound(out, round.half);
   if (out.tiles) _tilesGeoMap.set(out.tiles, geo);
   return out;
 }

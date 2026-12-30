@@ -51,16 +51,18 @@ export function createPlayWays({ deps, view, weaves, getTcBase }) {
 
   function makeWays(m, kind, named) {
     const w = begin(m, named), add = (...finds) => { for (const find of finds) if (!kind || (FINDS[kind] || []).includes(find)) find(w); };
-    if (m.kind === 'H') add(addOrbits, addHoros, addMirrors, addHandles, addSlides, addGlides, addCuts);
+    const round = () => w.moves.push(move('cw', 'Turn clockwise around ring', 'orbit', 'CW'), move('ccw', 'Turn counter-clockwise around ring', 'orbit', 'CCW'));
+    // (on a tube's ring the ways that keep it closed: along its waist, which is f∗'s mirror, and round)
+    if (view.onTubeRing()) { add(addMirrors, addCuts); round(); }
+    else if (m.kind === 'H') add(addOrbits, addHoros, addMirrors, addHandles, addSlides, addGlides, addCuts);
     else if (m.kind === 'S') {
       add(addOrbits, addMirrors);
       if (!view.onMap()) w.moves.push(move('spin', 'Spin around view center', 'orbit', 'Spin'));
     } else if (w.isRosette) {
       w.moves.push(move('ccw', 'Turn counter-clockwise', 'orbit', 'CCW'), move('cw', 'Turn clockwise', 'orbit', 'CW'));
       if (view.onBall()) add(addMirrors);
-    } else if (view.inRing()) {
-      w.moves.push(move('cw', 'Turn clockwise around ring', 'orbit', 'CW'), move('ccw', 'Turn counter-clockwise around ring', 'orbit', 'CCW'));
-    } else if (w.isFrieze) {
+    } else if (view.inRing()) round();
+    else if (w.isFrieze) {
       if (view.onBall()) add(addOrbits);
       add(addGlides, addMirrors);
       w.moves.push(move('ccw', 'Slide left along strip', 'line', 'Left'), move('cw', 'Slide right along strip', 'line', 'Right'));

@@ -7,7 +7,7 @@
 //   onBall(), onMap()           a flat surface on Riemann's sphere, which Play turns; a round one on a map that covers the plane (a sheet)
 //   onInverted()                a flat surface on the inverted plane: Play goes on the plane itself there, round infinity, and that stays where a hand has put it
 //   riemannViewOf()             how Riemann's sphere is turned; null where the pattern is on another chart
-//   inRing(), ringKappaNow()    a frieze closed to a ring, and how many of its units go to a radian there
+//   inRing(), ringKappaNow()    a frieze closed to a ring, and how many of its units go to a radian there; onTubeRing(): a tube on its own
 //   playPxPerUnit(m, line)      how many pixels the middle of the picture goes for one unit of a slide along the line
 //   goSpeed(line)               Play's pace along it, in units a second; paceNow(q, dt, free) that of a slide that goes, in this frame
 //   tiltOf(deps), turnOf(deps)  how far the half-plane stands turned in the picture's frame, and that frame on the screen, radians
@@ -30,6 +30,7 @@ import { goingSlide } from './play-state.js';
 import { createPlayLegs } from './play-legs.js';
 import { UHP_ID, PLANE_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
 import { isSheetChart, liesLevel } from './chart-kinds.js';
+import { isRingChart } from './ring-chart.js';
 
 export const tiltOf = (deps) => (typeof deps.getUhpAngle === 'function' ? deps.getUhpAngle() : deps.page.view.uhpAngle) || 0;
 export const turnOf = (deps) => (typeof deps.getFrameTurn === 'function' ? deps.getFrameTurn() : 0) || 0;
@@ -151,6 +152,9 @@ export function createPlayView({ deps, state, getTcBase = () => ({}) }) {
     return ge && ge.ringKappa > 0 ? ge.ringKappa : RING_KAPPA;
   };
 
+  /** Is it a surface that is all funnel, on its ring (ring-chart.js)? The picture goes round there and no other way, for under any other motion its repeats would not meet. */
+  const onTubeRing = () => deps.page.view.m?.kind === 'H' && isRingChart(deps.page.view.chartKind);
+
   function playPxPerUnit(m, line = null) {
     const disc = deps.getDisc();
     const pv = disc && typeof disc.paintView === 'function' ? disc.paintView() : null;
@@ -224,5 +228,5 @@ export function createPlayView({ deps, state, getTcBase = () => ({}) }) {
     return m && m.kind === 'E' && deps.isFluidy() && !deps.isRosette(m) ? PLAY.INK_FLAT : 1;
   }
 
-  return { playViewKey, euclidChart, onBall, onInverted, onMap, riemannViewOf, playPoseSig, inRing, ringKappaNow, playPxPerUnit, goSpeed, paceNow, forgetLegs: legs.forget };
+  return { playViewKey, euclidChart, onBall, onInverted, onMap, riemannViewOf, playPoseSig, inRing, ringKappaNow, onTubeRing, playPxPerUnit, goSpeed, paceNow, forgetLegs: legs.forget };
 }

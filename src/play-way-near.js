@@ -191,7 +191,8 @@ export function createWayPicks({ deps, view, weaves, getTcBase }) {
   /** The cut's own line in the scene: a seam's; else the waist of a tube, or a funnel's; else any line that has the cut's name. */
   function cutLineNear(sc, cuts, cut, id) {
     const lenOf = (c) => cuts.find((x) => x.id === c)?.len || 0;
-    const row = nearestOf(sc.rows, (x) => (!x.F || (id !== null && x.c !== id) ? Infinity : lineAt(x.F, inv(x.F)).d));
+    // (a tube has them all on one line, and of those the one whose own point is nearest: by the first of them, twenty-five units off, a step along the line had no digit left, and at ff from a Length of 4.2 on Play took the whole picture out of the band)
+    const row = nearestOf(sc.rows, (x) => (!x.F || (id !== null && x.c !== id) ? Infinity : lineAt(x.F, inv(x.F)).d + 1e-6 * Math.acosh(Math.max(1, x.F[8]))));
     if (row) return { F: row.F.slice(), Fi: inv(row.F), len: lenOf(row.c), isArc: false };
     const waist = nearestOf((sc.lines || []).concat(sc.funnels || []), (x) => (!x.n || x.mirror || (id !== null && x.c !== undefined && x.c !== id) ? Infinity : Math.abs(x.n[2])));
     if (waist) return { ...frameOfLine(waist.n), len: lenOf(waist.c) || cut?.len || 0, isArc: !!waist.arc };

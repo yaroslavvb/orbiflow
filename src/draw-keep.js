@@ -109,7 +109,7 @@ export function createDrawKeep({ ui, parts, store, view }) {
     if (isUp && !asksAnother(asked, ui.cur)) {
       // (a new piece of the same surface: a slider has given it another shape, or the assignment changed. The copy that
       // showed the chosen thing's two places was one of the old piece's: the copy he made shows them now)
-      if (fr.set !== ui.set) { ui.set = fr.set; ui.locate = fr.locate; ui.pickedM = null; parts.bar.soon(); }
+      if (fr.set !== ui.set) { ui.set = fr.set; ui.locate = fr.locate; ui.pickedM = null; ui.pickedBy = 0; parts.bar.soon(); }
       return;
     }
     if (ui.cur) saveNow();

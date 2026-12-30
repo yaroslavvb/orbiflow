@@ -6,8 +6,9 @@ import { projectInto, bandLineScale } from './chart.js';
 import { markTurn, marked, isRingOrder, MARK_UNIT, MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, MARK_FILL, markFadeBucket, markMost, markRefScale, markRim, largeMarkSize, plainMarkSize, isPort, isBend, litApart, LIT_MIRROR, glowInk, markGlowInk, rimInk } from './marks.js';
 import { commaRoundKeep } from './chain-gl-geom.js';
 import { UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, RIEMANN_ID } from './chart-ids.js';
-import { radialMost } from './radial-chart.js';
+import { goesByLine, radialMost } from './radial-chart.js';
 import { isStripGeom } from './strip-chart.js';
+import { holeRadius, isRingGeom } from './ring-chart.js';
 import { ballOf, edgeAt } from './ball-near.js';
 import { deepRimInSight, layDeepRim } from './hyp-deep-zoom.js';
 import { strokeWithChart } from './pane-shutter.js';
@@ -53,6 +54,8 @@ export function openChart(ctx, G, disc, ground) {
  * kept rim of the hyperbolic plane is written out still: test/pane-tape.test.js spoils that text to prove its tape;
  * sphere-gl.js lays the globe's rim with the same ink in GL.)
  */
+/** The other rim of a tube's ring, its hole's (ring-chart.js); of any other view G nothing. */
+export const strokeHole = (ctx, G, width, dark) => { if (isRingGeom(G)) strokeRim(ctx, G.cx, G.cy, holeRadius(G), width, dark); };
 export function strokeRim(ctx, cx, cy, Rpx, width, dark, isUhp = false, y0 = 0, W = 0, isBand = false, yTop = 0, bandUpright = false, xLeft = 0, xRight = 0, H = 0) {
   if (!isUhp && !isBand && Rpx > 1e6) return;
   // (it goes nowhere but where a hand zooms: then it goes through the shutter as the picture in it does, pane-shutter.js)
@@ -218,7 +221,7 @@ export function bandLeftOut(G, W, Rpx, n, half) {
   if (G.chartId === BAND_ID) return 2 * half * bandLineScale(G, n, 60) < BAND_MIN;
   if (G.chartId === UHP_ID) return uhpBandLeftOut(G, W, G.cosA * n[0] - G.sinA * n[1], G.sinA * n[0] + G.cosA * n[1], n[2], half);
   // (a radial view: at the line's point nearest the middle, where the way across it runs along the radius, or a little farther out)
-  if (isStripGeom(G)) return 2 * half * G.S < BAND_MIN;
+  if (goesByLine(G)) return 2 * half * G.S < BAND_MIN;                // (on its line)
   if (G.chartId === RADIAL_ID) return 2 * half * G.Rpx * radialMost(G.rk, G.ra, Math.asinh(Math.abs(n[2])), half) < BAND_MIN;
   return 2 * half * Rpx < BAND_MIN * ((G.chartId === KLEIN_ID ? 0 : 1) + Math.sqrt(1 + n[2] * n[2]));
 }

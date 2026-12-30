@@ -239,7 +239,7 @@ void main() {
 ${FLOW_DEEP_GLSL}
   bool bandUpright = uCssSize.y > uCssSize.x, zooms = uRect.w != 0.0;
   float bandRim = abs(bandUpright ? (cssPos.x - uRect.x) : (cssPos.y - uRect.y)) - 1.57079632679 * uUhp.y;
-  float distRim = uChart == 1 ? (uUhp.x - cssPos.y) : uChart == 4 ? bandRim : (length(cssPos - uRect.xy) - uRect.z);
+  float distRim = uChart == 1 ? (uUhp.x - cssPos.y) : uChart == 4 ? bandRim : roundBeyond(length(cssPos - uRect.xy), uRect.z);
   float rimCov = uApplyRim > 0.5 && !zooms ? clamp(0.5 - distRim * uDpr, 0.0, 1.0) : 1.0;
   if (rimCov <= 0.002) discard;
   vec2 srcScale = max(vec2(1e-4), uSrcScale);
@@ -292,7 +292,7 @@ ${FLOW_HALF_PLANE_GLSL}
       // A centred inner pass may re-enter the visible disc at later taps.
       vec2 qt = q * gain + uZoomOffset * (gain - 1.0);
       float rr = dot(qt, qt);
-      shown = rimShows((sqrt(rr) - 1.0) * uRect.z);
+      shown = rimShows(roundBeyond(sqrt(rr), 1.0) * uRect.z);
       gain *= uRadiusStep.y;
       // (what an earlier pass has laid outside of the rim goes as the rim beside it does)
       past = vec2(0.0);
