@@ -130,7 +130,8 @@ section('the picture first: phone', async () => {
     const sp = await spikeAt(P, 0);
     if (sp) { await P.touchscreen.tap(sp[0], sp[1]); await waitFrames(P, 2); }
     ok(sp && (await state(P)).sel.length === 0 && !(await state(P)).dec, 'and a tap on a feature of the figure chooses nothing either');
-    await P.evaluate(() => window.orbiflow.setPrint('quotient')); await rest(P);
+    // (the next tap on the figure lands on the same place, and two within 0.38 s are one double tap, which zooms: two-taps.js. No hand presses the scissors between them that fast; this one did, in half of its runs)
+    await P.evaluate(() => window.orbiflow.setPrint('quotient')); await rest(P); await P.waitForTimeout(400);
     await P.tap('#dec'); await P.waitForFunction(() => window.orbiflow.state().dec === true); await waitFrames(P, 2);
     const says = () => P.evaluate(() => ({ figure: document.getElementById('hint3').innerText.trim(), line: document.getElementById('sub3').innerText.trim() }));
     const asks = await says();
