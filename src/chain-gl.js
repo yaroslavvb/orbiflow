@@ -9,7 +9,7 @@ import { bindDeepUniforms } from './hyp-deep-zoom.js';
 import { bindRadialUniform, goesByLine } from './radial-chart.js';
 import { defineFlag, flag } from './flags.js';
 import { defineKnob, knob } from './knobs.js';
-import { createSphereCubemapPass } from './sphere-gl.js';
+import { createSphereCubemapPass, isBallMet } from './sphere-gl.js';
 import { createChainGpuTimer } from './gpu-monitor.js';
 import { nowMs, touchScreen } from './browser.js';
 import { createKagomeCells } from './kagome-geom.js';
@@ -1666,8 +1666,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
     /** The context opened and its programs begun, now, and the ball's if one is up: for a turn that draws no picture. */
     open: (ball = false) => ensureReady(true) && !!(!ball || !ready || ensureSpherePass()),
     isInitialized: () => inited && ready && !lost,
-    /** Has the ball's painter been begun? */
-    hasBall: () => !!spherePass,
+    /** Is the ball's painter still to be begun, and did the card make it on an earlier visit? */
+    lacksBall: () => !spherePass && isBallMet(),
     isActive: () => active,
     peekGL: () => (inited && ready && !lost ? gl : null),
     getGL: () => (ensureReady() ? gl : null),
@@ -1679,7 +1679,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     isOn: (kind) => programs.told()?.on === kind && !!programs.told().kind,
     keepForRest: programs.keepForRest,
     /** Every program that is still to be is begun. True while any is on its way. */
-    linkAll: () => programs.firstDraw([], { links: STRAND_PROGRAMS }),
+    linkAll: () => programs.firstDraw([], { links: STRAND_PROGRAMS, paintAgain: () => false }),
     firstDraw: programs.firstDraw, mayComeAhead: programs.mayComeAhead, hasFirstDraws: programs.hasMore,
     prepareShutter(kind, chart) {
       flickAsked = kind === 'H';

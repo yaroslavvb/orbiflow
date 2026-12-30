@@ -27,7 +27,7 @@ import { createDomainGLPass } from './domain-gl.js';
 import { shaderCompile } from './shader-compile.js';
 import { cardIsBusy } from './first-draw.js';
 import { theLinks } from './card-programs.js';
-import { isAtHand } from './programs-ahead.js';
+import { isBackAtHand } from './programs-ahead.js';
 import { loop, soon } from './loop.js';
 import { MARK_UNIT, beyondInk, isRingOrder, markMost, markRefScale, mirrorInk, plainMarkSize, themeOf } from './marks.js';
 import { psuMaxTravel, eMaxTravelPx, eExp, eLog, eMul } from './vendor/motion/motion-60hz.js';
@@ -2206,9 +2206,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (!chainGL) return false;
     if (!chainGL.isInitialized()) return D.awaitsPainter();
     const step = (how) => chainGL.firstDraw(firstOfPress(toList(how)), { links: linkedForPress(toList()), paintAgain });
-    if (step({}) || (whole && (!!domainGLPass?.prepare?.(D.kind) || step({ whole }) || !!domainGLPass?.isComing?.(D.kind)))) return true;
-    // (and for a surface of the other plane all that is left is linked, where the draws with it take next to nothing: they are made in its first picture)
-    return isAtHand() && (chainGL.linkAll() || !!domainGLPass?.prepare?.());
+    // (behind the short list all that is left is linked for a surface of the other plane, where the draws with it take next to nothing: they are made in its first picture)
+    if (step({}) || (isBackAtHand() && chainGL.linkAll())) return true;
+    return (whole && (!!domainGLPass?.prepare?.(D.kind) || step({ whole }) || !!domainGLPass?.isComing?.(D.kind))) || (isBackAtHand() && !!domainGLPass?.prepare?.());
   };
   /** One more first draw with a program that the picture up has no need of, for a page that rests (chain-gl.js). True while there may be more. */
   D.firstDraw = () => {
@@ -2221,9 +2221,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   D.firstDrawForPress = (how) => !!chainGL && chainGL.firstDraw(firstOfPress(toList(how)), { links: linkedForPress(toList()) });
   /** A step of that beside a print that runs by itself, which it may not hold up: the painter's context, and what a card that links beside its line makes without holding a picture. True while there may be more. */
   D.prepareAside = () => {
-    if (!chainGL || !(theLinks.isBeside() || isAtHand())) return false;
+    if (!chainGL || !(theLinks.isBeside() || isBackAtHand())) return false;
     // (a ball has a painter of its own on that context. Its programs come one after another by themselves, each drawn with at once: where that costs next to nothing)
-    if (!chainGL.isInitialized() || (D.kind === 'S' && isAtHand() && !chainGL.hasBall())) { D.prepareGL(); return true; }
+    if (!chainGL.isInitialized() || (D.kind === 'S' && chainGL.lacksBall())) { D.prepareGL(); return true; }
     return chainGL.firstDraw(firstOfPress(toList()), { links: linkedForPress(toList()), isAside: true });
   };
   /** May what a press near brings be made under a picture that moves? (chain-gl-programs.js) */

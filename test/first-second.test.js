@@ -178,22 +178,48 @@ test('another print out of the running Jets comes at once and by its own painter
 //  before that evening, three to seven for the others; eleven to thirteen in Chrome on an M4)
 test('a print that is pressed as the page rests is drawn by the card at once, and the 2D canvas has not one picture of it: a second and a half into a visit where the system has kept the programs, also out of the Jets and the Clocks; and three to five into the first of all', async () => {
   const kept = ['--device', 'laptop', '--links', 'beside', '--link', '0.3', '--draw', '0.1'], mac = ['--device', 'laptop', '--links', 'beside'], ways = [
-    ...[['2222', 'quotient', 'weave'], ['2222', 'weave', 'quotient'], ['2345', 'quotient', 'weave'], ['2345', 'weave', 'quotient'], ['22∞', 'quotient', 'weave'], ['2222', 'jets', 'weave'], ['2345', 'jets', 'quotient'], ['235', 'jets', 'weave'],
-      ['2222', 'clocks', 'quotient'], ['235', 'clocks', 'quotient'], ['2222', 'quotient', 'pebbles'], ['2345', 'weave', 'chain']].map((way) => [...way, 1500, kept]),
+    ...[['2222', 'quotient', 'weave'], ['2222', 'weave', 'quotient'], ['2345', 'quotient', 'weave'], ['2345', 'weave', 'quotient'], ['22∞', 'quotient', 'weave'], ['2222', 'jets', 'weave'], ['2345', 'jets', 'quotient'],
+      ['2222', 'clocks', 'quotient'], ['2222', 'quotient', 'pebbles'], ['2345', 'weave', 'chain']].map((way) => [...way, 1500, kept]),
     ...[['2222', 'quotient', 'weave'], ['2345', 'weave', 'quotient'], ['22∞', 'weave', 'quotient']].map((way) => [...way, 3000, mac]), ...[['2222', 'quotient', 'pebbles'], ['2345', 'weave', 'rings']].map((way) => [...way, 5000, mac]),
     ...[['2222', 'weave', 'quotient'], ['2345', 'quotient', 'weave']].map((way) => [...way, 4000, []]),
   ], said = [];
   while (ways.length) {
     said.push(...await Promise.all(ways.splice(0, 6).map(async ([sig, from, to, at, card]) => {
       const [{ painted, told, errors }] = await opened(...card, '--seconds', String((at + 700) / 1000), '--address', `#k=${sig}&print=${from}`, '--go', `#k=${sig}&print=${to}@${at}`), after = painted.filter((x) => x.at >= at);
-      // (a hyperbolic surface's Clocks have a painter with a context of its own: beside the Jets it is made too)
-      if (sig === '2345' && from === 'jets') assert.ok(told.some((x) => x.what === 'link' && x.on === 'clocks' && x.at < at), 'the painter of its Clocks');
       // (and the Surface's own programs are there as early as they were without all this: they waited for each of these links, and four of fifteen were still to come)
       if (from === 'jets') assert.ok(told.filter((x) => x.what === 'link' && x.on === 'c3' && x.at < at).length >= 14, `the Surface's programs on ${sig}`);
       return [`${sig}, ${from} to ${to} at ${at} ms`, errors, after.filter((x) => !x.isOnCard).length, after.length > 10];
     })));
   }
   assert.deepEqual(said, said.map(([way]) => [way, [], 0, true]));
+});
+
+// (his own visits: the same browser at the same address. All that such a visit opens with is in the page's record, nobody looks how long it takes, and so none of the above began there before its time; nor was what had been made under a picture in that record.
+//  Out of the Jets and the Clocks the 2D canvas had two to four pictures in each of these on the second visit, where the page without all this had none to two: Wed 30 Dec 2026)
+test('who comes back finds it so too, out of the Jets and the Clocks, and on a ball, whose painter is another', async () => {
+  const card = ['--device', 'laptop', '--links', 'beside', '--link', '0.3', '--draw', '0.1', '--visits', '2', '--seconds', '3.5'], ways = [
+    ['2222', 'jets', 'weave'], ['2222', 'jets', 'quotient'], ['2345', 'jets', 'quotient'], ['235', 'jets', 'weave'], ['2222', 'clocks', 'quotient'], ['2345', 'clocks', 'weave'], ['235', 'clocks', 'quotient'], ['2222', 'quotient', 'pebbles'], ['2222', 'pants', 'rings'],
+  ], said = [];
+  while (ways.length) {
+    said.push(...await Promise.all(ways.splice(0, 5).map(async ([sig, from, to]) => {
+      const [, { painted, told, errors }] = await opened(...card, '--address', `#k=${sig}&print=${from}`, '--go', `#k=${sig}&print=${to}@1500`), after = painted.filter((x) => x.at >= 1500);
+      // (a hyperbolic surface's Clocks have a painter with a context of its own: beside the Jets it is made too, where the last visit had it)
+      const isWhole = sig !== '2345' || from !== 'jets' || told.some((x) => x.what === 'link' && x.on === 'clocks' && x.at < 1500);
+      return [`${sig}, ${from} to ${to}`, errors, after.filter((x) => !x.isOnCard).length, after.length > 10 && isWhole];
+    })));
+  }
+  assert.deepEqual(said, said.map(([way]) => [way, [], 0, true]));
+});
+
+// (the page's record is each address's own, and the system's is not: what it has kept is what somebody has seen elsewhere. From the time that the Jets' opening took the page had drawn that the rest was kept too: 2345's lost 47 pictures and stood for 0.39 s)
+test('and where the system has what the Jets, or the Clocks, are opened with and nothing of the other prints, these run on as they do without: nothing is drawn with beside them that no visit has made', async () => {
+  const runs = await Promise.all(['2345&print=jets', '2222&print=jets', '3333&print=jets', '2345&print=clocks', '632&print=jets'].map(async (k) => [k, await opened('--device', 'laptop', '--links', 'beside', '--visits', '2', '--elsewhere', '--seconds', '3', '--address', `#k=${k}`)]));
+  for (const [k, [, visit]] of runs) {
+    const late = visit.stands.filter((x) => x.at > 100);
+    assert.deepEqual(visit.errors, [], k);
+    assert.ok(visit.told.some((x) => x.what === 'link' && x.on === 'chain-gl' && x.at > 100), `${k}: what a press may bring is linked beside it, or nothing is tried here`);
+    assert.ok(lost(late) <= 2, `${k}: ${lost(late)} lost, the longest stand ${longest(late).toFixed(0)} ms`);
+  }
 });
 
 test('and on a card that links in its line nothing is made for the open list but what it has made before, and the picture under it goes on', async () => {

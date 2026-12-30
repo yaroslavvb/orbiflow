@@ -941,8 +941,10 @@ test('for a press that is near only what a print at rest waits for is drawn with
 
 // (n-1229-164402, and what its mend left: the Weave out of the flat Quotient had the 2D canvas's picture for two to thirteen pictures, for no print was ever drawn with ahead at rest. Such a draw wipes the canvas, and the page had to be asked for its picture)
 test('at rest what the short list is drawn with has its first draws onto the canvas that is shown, each under the picture that stands, which is painted over it at once: then a press of any of them is drawn by the card in its first picture', async (t) => {
-  const { firstOfPress, linkedForPress } = await import('../src/plan-pane.js'), { theLinks } = await import('../src/card-programs.js');
+  const { firstOfPress, linkedForPress } = await import('../src/plan-pane.js'), { metBefore, theLinks } = await import('../src/card-programs.js'), { thePace } = await import('../src/first-draw.js'), known = new Set();
   t.mock.method(theLinks, 'isBeside', () => true);
+  t.mock.method(thePace, 'isKept', () => false);                                         // (a card that is new to all of them: what is looked at below is off its line before the fence)
+  t.mock.method(metBefore, 'add', (keys) => { for (const key of keys) known.add(key); });
   let asked = 0, hand = false, again = 0;
   const { gl, turns, next, chain } = onColdCard(t, { onReady: () => { asked++; }, isUnderHand: () => hand }), taken = () => { next(); return turns.splice(0).flatMap(({ drew }) => drew.map(({ into }) => into)); };
   const flat = { W: 900, H: 700, dpr: 1, cx: 450, cy: 350, Rpx: 330, scaleE: 100, kind: 'E', chart: 'disc', ground: '#000000', edge: '#333944', ink: '#dddddd', ribbon: 0.075, collar: [], byF: [], rims: [], colors: ['#335588'], selC: new Set(), selK: new Set(), n: 1, orders: [2], cones: [], lines: [], sceneR: 4, motion: null, drsTier: 0 };
@@ -962,6 +964,7 @@ test('at rest what the short list is drawn with has its first draws onto the can
   hand = false;
   await rests();
   assert.deepEqual([again, asked], [5, 0], 'the Weave\'s two, the flat Quotient\'s mesh, and the two of the other prints, a picture painted again for each; and the page is asked for none');
+  assert.equal([...known].filter((key) => key.endsWith('canvas')).length, 5 + 2, 'and the next visit knows of them, as of what was made for the picture itself: its ground, and what its shutter draws there');
   // each print of the short list, pressed: it is drawn by the card at once
   for (const [name, told] of [['the Weave', { weave: [{}] }], ['the Kagome', { weave: [{}], woven: true }], ['the Quotient', { collar: Object.assign([[{}]], { ofNone: false }) }]]) {
     chain.foresee({ kind: 'E', chart: 'plane', ...told });
@@ -975,7 +978,7 @@ test('at rest what the short list is drawn with has its first draws onto the can
   for (const until = Date.now() + 5000; !asked && Date.now() < until;) { chain.firstDraw(firstOfPress({ kind: 'H', chart: 'disc' }), { links: linkedForPress({ kind: 'H', chart: 'disc' }), paintAgain: () => false }); await new Promise((r) => setTimeout(r, 4)); }
   assert.equal(asked, 1);
 });
-test('and where the system has kept what is built of them they all go under one picture, and a press that comes before that waits for none of them', async (t) => {
+test('and where the system has kept what is built of them they go under a picture or two, as much source under each as tells whether it has, and a press that comes before that waits for none of them', async (t) => {
   const { firstOfPress, linkedForPress } = await import('../src/plan-pane.js'), { thePace } = await import('../src/first-draw.js');
   let isKept = true;
   t.mock.method(thePace, 'isKept', () => isKept);
@@ -995,8 +998,30 @@ test('and where the system has kept what is built of them they all go under one 
   isKept = true;
   let again = 0;
   const rests = (how) => upTo(() => chain.firstDraw(firstOfPress({ kind: 'E', chart: 'plane', ...how }), { links: linkedForPress({ kind: 'E', chart: 'plane' }), paintAgain(under) { again++; under(); return true; } }));
-  assert.deepEqual([await rests(), again], [Array(4).fill('canvas'), 1], 'those of the short list but the Weave\'s own, which its picture has made');
-  assert.deepEqual([(await rests({ whole: true })).sort(), again], [['canvas', 'canvas', 'light', 'light', 'light'], 2], 'and of the long one: the marks, and the three of the picture of one piece');
+  assert.deepEqual([await rests(), again], [Array(4).fill('canvas'), 3], 'those of the short list but the Weave\'s own, which its picture has made');
+  assert.deepEqual([(await rests({ whole: true })).sort(), again], [['canvas', 'canvas', 'light', 'light', 'light'], 7], 'and of the long one: the marks, and the three of the picture of one piece');
+});
+
+// (at the page's other address the system had what the Jets are opened with, and nothing of the prints that nobody had pressed there: by the time of the first the page took it to have the others, drew with them beside the Jets, and those stood for 0.39 s
+//  on the stand-in card. And on the next visit to the same address none of it was made ahead at all: Wed 30 Dec 2026)
+test('beside a print that runs only those are drawn with that the page\'s own record has, whatever the card\'s pace says; and under a picture that stands those go all at once', async (t) => {
+  const { firstOfPress, linkedForPress } = await import('../src/plan-pane.js'), { metBefore, theLinks } = await import('../src/card-programs.js'), { thePace } = await import('../src/first-draw.js');
+  let isKept = true, isMet = false, again = 0;
+  t.mock.method(theLinks, 'isBeside', () => true);
+  t.mock.method(thePace, 'isKept', () => isKept);
+  t.mock.method(metBefore, 'has', () => isMet);
+  const { turns, next, chain } = onColdCard(t), taken = () => { next(); return turns.splice(0).flatMap(({ drew }) => drew).length; };
+  chain.foresee({ kind: 'E', chart: 'plane' });
+  chain.open();
+  await isMade(chain);
+  taken();
+  const upTo = async (how) => { for (const until = Date.now() + 3000; chain.firstDraw(firstOfPress({ kind: 'E', chart: 'plane' }), { links: linkedForPress({ kind: 'E', chart: 'plane' }), ...how }) && Date.now() < until;) await new Promise((r) => setTimeout(r, 4)); return taken(); };
+  assert.equal(await upTo({ isAside: true }), 0, 'by the pace alone: linked, and drawn with by nobody');
+  isKept = false; isMet = true;
+  assert.equal(await upTo({ isAside: true }), 5, 'by the record: all of the short list but the ground, which the picture has');
+  chain.setVisible(true);
+  assert.ok(await upTo({ paintAgain(under) { again++; under(); return true; } }) >= 0);
+  assert.ok(again <= 1, `${again} pictures more`);
 });
 
 // (Mon 28 Dec 2026: with the list open the marks' two programs and the shutter were linked by the press itself, and the canvas's painter had the picture for 0.15 s more)

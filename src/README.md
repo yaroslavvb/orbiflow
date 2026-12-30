@@ -129,6 +129,7 @@ The largest engine, some hundred and forty files, from the page down to the card
   under a picture that moves once a hand is at a list (`isNear`; what a new print of the short list is drawn with goes into `LISTED`,
   `plan-pane.js`). Never one that opens a WebGL context of its own where the browser has no room for all of them (`hasRoomForAll`, `rooms.js`): Chrome on Android keeps eight.
   At rest it is drawn with as well, onto the canvas and under the picture that stands (`prepareList`, `disc.js`), or its first press shows the 2D canvas's picture; `node tools/cold-opening.mjs --go '#k=…@<ms>'` says for how many.
+  Beside a print that runs by itself only what the page's own record has from an earlier visit (`isMet`: `createMet`, `card-programs.js`): what the system has kept of one program says nothing of the next (`--visits 2`, and `--elsewhere`).
 - **A painter with a canvas and a WebGL context of its own** opens it by `openContext` (`rooms.js`), under a name that stands in that file's list, and says when its picture is in sight and how it lets go of what was made on it. Nobody else in `src/`
   opens one (`test/rooms.test.js`).
 - **What is kept on a 2D canvas from one picture to the next** goes with the browser's graphics process, as every context does: a phone ends that for a page that was put away. Such a canvas is handed to `whenEmptied`

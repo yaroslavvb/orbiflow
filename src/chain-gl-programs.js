@@ -172,7 +172,7 @@ export function createStrandPrograms({ gl: contextOf, asyncCompile, corners, tak
     // change with the next long picture, and the 2D canvas had the pane again for four of them, 0.3 s after the card had drawn a surface that was pressed)
     for (const one of hasStood ? laterDraws.filter((it) => isDue(it) && !turns.isMet(it.key)) : []) {
       laterDraws.splice(laterDraws.indexOf(one), 1);
-      if (turns.isKnown(one.key)) continue;
+      if (turns.isKnown(one.key)) { turns.noted(one.key); continue; }
       owed.add(one);
       turns.add({ ...one, last: false, draw: () => (one.way === 'canvas' && isShown() ? false : one.draw()) });     // (over a canvas that is shown the picture makes it itself)
     }
@@ -269,7 +269,7 @@ export function createStrandPrograms({ gl: contextOf, asyncCompile, corners, tak
    * (None is made by itself onto a canvas that is shown, for the browser would show the empty canvas: the picture is painted again, over that draw. What a shutter draws there goes under the page's next picture, which is asked for;
    * and what the prints of the list draw there, where they are `wanted` for a page that rests, under the one that stands.)
    * `wanted`: these and no other, the first of them first ('program picture', by the names and the ways above). `links`: programs that are linked with theirs before that, and not drawn with.
-   * isAside: beside a print that runs by itself, and may not hold it up: one program after another, on a card that links beside its line, and of the first draws those that it built on an earlier visit.
+   * isAside: beside a print that runs by itself, and may not hold it up: one program after another, on a card that links beside its line, and of the first draws those that it built on an earlier visit, by the page's own record.
    * isAsked: the picture that moves asks for them, a hand's too (askFor).
    * paintAgain(under): for a page that rests: paints the picture that stands on the canvas once more, at once, over what `under()` draws there; false where it cannot, and then nothing was drawn (disc.js).
    */
@@ -280,16 +280,18 @@ export function createStrandPrograms({ gl: contextOf, asyncCompile, corners, tak
     if ((isUnderHand() && !isAsked) || jobs.size || isComing() || (turns.busy() && !(isAsked && turns.isThrough()))) return true;
     const named = wanted ? [...new Set([...wanted.map(nameOfKey), ...links])].filter((name) => name in TEXTS) : [...likelyNext(told || {}), ...PIECE];
     const lacksOf = (names) => names.filter((name) => !isThere(name) && (!isAside || mayGoAhead(name))), lacks = lacksOf(named);
-    // (for a press that is near all of them at once, for that comes within the second)
-    if (lacks.length) { begin(wanted && !isAside && (!paintAgain || theLinks.isBeside() || isAtHand()) ? lacks : lacks.slice(0, 1), true); return true; }
-    const isFree = ({ way, key }) => (way !== 'canvas' || !isShown()) && (!isAside || turns.isKnown(key)), pick = (isOne) => { const i = laterDraws.findIndex(isOne); return i < 0 ? null : laterDraws.splice(i, 1)[0]; };
+    // (for a press that is near all of them at once, for that comes within the second; and for a page that rests where the card does that beside its line, or has them)
+    if (lacks.length) { begin(wanted && !isAside && (!paintAgain || lacks.every(mayGoAhead)) ? lacks : lacks.slice(0, 1), true); return true; }
+    const isFree = ({ way, key }) => (way !== 'canvas' || !isShown()) && (!isAside || turns.isMet(key)), pick = (isOne) => { const i = laterDraws.findIndex(isOne); return i < 0 ? null : laterDraws.splice(i, 1)[0]; };
     // (what the other plane's shutter draws on the canvas waits until such a surface is up: it asks for a picture, and a page at rest would have been drawn once more for it, twelve seconds after it had come to rest)
     const next = wanted?.find((key) => laterDraws.some((it) => keyOf(it) === key)), isFirst = (it) => (wanted ? keyOf(it) === next : isShutter(it.name) && !(it.way === 'canvas' && told && isShutterElsewhere(it.name, told.on)));
     let one = pick((it) => isFirst(it) && isFree(it));
     if (!one && !under.length && !isAside) {
-      // (all in one go where they take next to nothing: the picture is painted again once for them, and not once for each)
-      const isAll = !!paintAgain && isAtHand(), isOne = (it) => (isAll ? wanted.includes(keyOf(it)) : isFirst(it));
-      for (let it = pick(isOne); it; it = isAll ? pick(isOne) : null) under.push(it);
+      // (those that take next to nothing in one go: the picture is painted again once for them, and not once for each. Of the others one)
+      let sum = 0;
+      const isQuick = (it) => !!paintAgain && wanted.includes(keyOf(it)) && turns.isKnown(it.key, under.length ? sum + it.weight : 0);
+      for (let it = pick(isQuick); it; it = pick(isQuick)) { under.push(it); if (!turns.isMet(it.key)) sum += it.weight; }
+      if (!under.length) under.push(...[pick(isFirst)].filter(Boolean));
       if (under.length) { if (!paintAgain?.(underPicture)) onReady(); return true; }
     }
     if (!wanted) {
@@ -342,8 +344,9 @@ export function createStrandPrograms({ gl: contextOf, asyncCompile, corners, tak
   /** A picture begins, whole, on the canvas: the first draws that had to wait for one go under it. */
   function underPicture(isMoving) {
     if (!under.length || isMoving || isUnderHand() || turnsOf(contextOf()).busy()) return;
-    for (const one of under.splice(0)) one.draw(true);
-    turnsOf(contextOf()).sent();
+    // (by their names: unknown to the next visit, a press of each waited there again)
+    const drawn = under.splice(0).filter((one) => one.draw(true) !== false);
+    turnsOf(contextOf()).sent(drawn.map(({ key }) => key), drawn.reduce((n, { weight }) => n + weight, 0));
   }
 
   return {

@@ -67,12 +67,12 @@ async function through(file, at, change, comes, first = null, n = 40) {
 test('by an address and by the menu, nothing on the stage changes until the Jets, or the Ripples, have their first picture', async () => {
   const file = builtPage();
   const WAYS = [
-    ['#k=2345&print=weave', address('k=2222&print=jets'), FLUID, 'the Weave, and an address with the Jets on another surface'],
+    // (once all is linked that a press may bring: a program that is made paints nothing, and is a line of that canvas all the same)
+    ['#k=2345&print=weave', address('k=2222&print=jets'), FLUID, 'the Weave, and an address with the Jets on another surface', null, 60],
     ['#k=632&print=waves', address('k=632&print=jets'), FLUID, 'the Ripples, and an address with the Jets'],
     // (as soon as that: a flat surface that has stood for a moment has begun all of it, fluid-first-draws.test.js)
     ['#k=632&print=jets', address('k=3333&print=jets'), FLUID, 'the Jets on a flat surface just opened, and an address with one of negative curvature', null, 3],
-    // (once all is linked that a press may bring: a program that is made paints nothing, and is a line of that canvas all the same)
-    ['#k=3333&print=chain', menu('jets'), FLUID, 'the Chains, and the Jets from the menu', null, 50],
+    ['#k=3333&print=chain', menu('jets'), FLUID, 'the Chains, and the Jets from the menu', null, 60],
     ['#k=3333&print=jets', menu('waves'), RIPPLES, 'the Jets, and the Ripples from the menu'],
     ['#k=3333&print=jets', address('k=532&print=jets'), FLUID, 'the Jets, then the Clocks on a ball, and an address with the Jets there', address('k=532&print=clocks')],
   ];

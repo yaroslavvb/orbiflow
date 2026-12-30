@@ -91,16 +91,30 @@ const contexts = new WeakMap();
 /**
  * Has the system kept what is built at these draws, from a visit that the page has no record of: on the page's other address, in a private window, in a browser whose storage was emptied (createMet knows its own alone)? It shows by the
  * time. On an M4 a thousand signs of a program that is new to the card take 3 to 6 ms, and of one that the system had under 0.7 (Tue 29 Dec 2026). So much source tells; and only where it was looked at as the card was at it, for that it is through is seen at a look.
+ * Who comes back to the same address has all that a visit opens with in the page's record, nobody looks how long that takes, and by the time alone nothing was ever told there. So the record tells too, that a visit like the last one opens here (isBack), as long as
+ * nothing has taken long after all. It is no word on what is not in it: after a release that is new to the card.
+ * And the system may have kept a part: what the Jets are opened with, and nothing of the prints that nobody pressed there. So what was given to it last tells, and no more than that; and under a picture that moves nothing is drawn with by the time's word
+ * alone (2345's Jets stood there for 0.39 s, Wed 30 Dec 2026).
  */
 const TELLING = 12000, KEPT_MS = 1.8, LOOK_MS = 40;
 export function createPace() {
-  let signs = 0, ms = 0;
+  let signs = 0, ms = 0, met = 0;
+  const isQuick = () => 1000 * ms < KEPT_MS * Math.max(signs, TELLING);
   return {
-    /** So much source had the card for so long. */
-    note(weight, took) { signs += weight; ms += Math.max(0, took); },
+    /** So much source had the card for so long, ms; and for how long at least, as it was looked at before that. Where the one says quick and the other slow it tells nothing: a short program that was seen at the second look had passed for a slow one. */
+    note(weight, took, least = took) {
+      if (1000 * took >= KEPT_MS * weight && 1000 * least < KEPT_MS * weight) return;
+      const left = Math.min(1, TELLING / Math.max(1, signs));
+      signs = left * signs + weight; ms = left * ms + Math.max(0, took);
+    },
+    /** So much was given to it that it made on an earlier visit, by the page's record. */
+    noteMet(weight) { met += weight; },
     /** Is it known by now? */
-    isTold: () => signs >= TELLING,
-    isKept: () => signs >= TELLING && 1000 * ms < KEPT_MS * signs,
+    isTold: () => signs + met >= TELLING,
+    /** By the time: also of what no visit has met. */
+    isKept: () => signs >= TELLING && isQuick(),
+    /** By the time or by the record. */
+    isBack: () => signs + met >= TELLING && isQuick(),
   };
 }
 /** The card's, whichever context of the page they are for. */
@@ -137,18 +151,18 @@ export function createTurns(gl, { now = nowMs, card = theCard, met = metBefore, 
   const atCard = [];                           // (the keys of those that it was given)
   let given = 0, givenAt = 0, lookedAt = 0;    // (how much source it was given for the pace, and when; and when it was looked at last)
   const through = () => {
-    const { inFlight } = fence.poll(), isSeen = now() - lookedAt < LOOK_MS;
+    const { inFlight } = fence.poll(), before = lookedAt;
     lookedAt = now();
     if (gl.isContextLost?.()) { atCard.length = given = 0; return true; }   // (it has nothing at the card any more, and nobody knows what of it was built)
     if (inFlight) return false;
-    if (given && isSeen) pace.note(given, lookedAt - givenAt - TRIP_MS);
+    if (given && lookedAt - before < LOOK_MS) pace.note(given, lookedAt - givenAt - TRIP_MS, before - givenAt - TRIP_MS);
     given = 0;
     if (atCard.length) met.add(atCard.splice(0));
     return true;
   };
   const send = (weight = 0) => {
     given = weight; givenAt = lookedAt = now();
-    if (!fence.push()) { gl.flush?.(); return false; }   // (sent all the same: a canvas that is not shown yet keeps what it was told until its first picture)
+    if (!fence.push()) { given = 0; gl.flush?.(); return false; }   // (sent all the same: a canvas that is not shown yet keeps what it was told until its first picture. How long it takes nobody sees)
     card.add(through);
     return true;
   };
@@ -169,14 +183,14 @@ export function createTurns(gl, { now = nowMs, card = theCard, met = metBefore, 
     /** They wait, though the card is free, for as long as `fn` says so of the next: where nobody sees the picture that needs it, and another moves. */
     holdWhile(fn) { held = fn; },
     isHeld: () => waiting.length > 0 && through() && held(waiting[0]),
-    /** What was drawn on this context just now, by somebody who keeps his own order (programs-ahead.js), may be first draws too. `key`: as in add, of all that he made. `weight`: so much source, where it is known. */
-    sent(key = '', weight = 0) { if (key) atCard.push(key); send(weight); },
+    /** What was drawn on this context just now, by somebody who keeps his own order (programs-ahead.js), may be first draws too. `key`: as in add, of all that he made, or a list of such. `weight`: so much source, where it is known. */
+    sent(key = '', weight = 0) { atCard.push(...[key].flat().filter(Boolean)); send(weight); },
     /** The same where it takes the card next to nothing: nobody waits for it, and the next visit knows of it all the same. */
-    noted(key = '') { if (key && !met.has(key)) met.add([key]); },
+    noted(key = '', weight = 0) { pace.noteMet(weight); if (key && !met.has(key)) met.add([key]); },
     /** Whether the card made what goes by this key on an earlier visit. */
     isMet: (key) => met.has(key),
-    /** … or takes next to nothing for it all the same (createPace). */
-    isKnown: (key) => met.has(key) || pace.isKept(),
+    /** … or takes next to nothing for it all the same (createPace). `sum`: of so much source together, by the time's word no more than tells in one go. */
+    isKnown: (key, sum = 0) => met.has(key) || (sum <= TELLING && pace.isKept()),
     /** Whether the card is through with all that a picture waits for. (Nothing more is given to it here.) */
     isThrough: () => through() && !waiting.some((w) => !w.last),
     /**
@@ -197,7 +211,7 @@ export function createTurns(gl, { now = nowMs, card = theCard, met = metBefore, 
         waiting.shift();
         let isMade = false;
         try { isMade = draw() !== false; } catch { /* then the picture that needs it makes its first draw */ }
-        if (isMet) continue;
+        if (isMet) { pace.noteMet(weight); continue; }
         alone = running;
         sent += weight;
         if (key && isMade) atCard.push(key);

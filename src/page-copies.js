@@ -15,7 +15,7 @@ import { requestFrame, cancelFrame } from './ahead.js';
 import { usesScrollLayout } from './print-kinds.js';
 import { shaderCompile } from './shader-compile.js';
 import { thePace } from './first-draw.js';
-import { isAtHand } from './programs-ahead.js';
+import { isBackAtHand } from './programs-ahead.js';
 import { primsFor } from './draw-prims-gl.js';
 import { picToPieceRaw } from './fluid-domain.js';
 import { scrollToPiece } from './scroll-frame.js';
@@ -160,7 +160,7 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   // on an earlier visit.)
   const STILL_MS = 1000, CALM_MS = 3000, ASIDE_MS = 250;
   // Before all of it the page that rests draws with what the prints of the short list are drawn with, under its own picture (disc.js, prepareList). Until Tue 29 Dec 2026 none of that was made ahead, and the first press of each showed the 2D
-  // canvas's picture for two to thirteen pictures (n-1229-164402). Where the system has kept what is built of the programs (isAtHand) nobody need wait a second for that, nor three beside a print that runs by itself.
+  // canvas's picture for two to thirteen pictures (n-1229-164402). Where the system has kept what is built of the programs (isBackAtHand) nobody need wait a second for that, nor three beside a print that runs by itself.
   // (once a motion has ended the picture at rest is drawn within that: page-lod.js, untilRest)
   const SOON_MS = 200;
   /** The Clocks' own painters, of which one has a context of its own. */
@@ -178,7 +178,7 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   // (beside: how far that has come, 'soon', 'now' or 'done'; and since when nothing else has been made)
   const beside = { is: 'done', from: 0 };
   /** Is it for next to nothing here, and the card in time with the pictures as it is? */
-  const isLight = () => isAtHand() && !parts.meters.governor.tier;
+  const isLight = () => isBackAtHand() && !parts.meters.governor.tier;
   /** Has the print run by itself for a while, with no hand on the page and nothing else that moves? */
   const isCalm = () => !disc.hasHand() && !disc.moving() && !page.hand.glide && !parts.play.getPlay() && performance.now() - Math.max(beside.from, page.hand.lastInputAt || 0) >= (isLight() ? SOON_MS : CALM_MS);
   /** A step of what goes on beside it: how long until the next, ms. */
@@ -190,7 +190,7 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
     // (a hand at the Surface's tab has the programs of that figure drawn with, one after another, and each waits for what is being made here: page-boot.js, warmStageLater)
     if (isMaking || hand.figure || !isCalm()) return pause;
     beside.is = disc.prepareAside() ? 'now' : 'done';
-    if (beside.is === 'done' && isQuick && disc.kind === 'H') copies();         // (what a hyperbolic surface's Clocks are painted by, at every pixel)
+    if (beside.is === 'done' && isQuick && disc.kind === 'H' && clocksView.isMet()) copies();     // (what a hyperbolic surface's Clocks are painted by, at every pixel)
     return beside.is === 'done' ? STILL_MS : pause;
   }
   /** What the prints of the long list are drawn with, and then all else that a press or a hand may ask for. */
@@ -231,8 +231,8 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
     // (out of sight nothing is made ahead, nor while a fluid was put on and the card is at its programs)
     if (globalThis.document?.hidden || fluid.isAwaited()) { aheadIn(STILL_MS); return; }
     const isNow = isForPress(), rests = !isNow && !goesOn(), rested = performance.now() - drawnAt;
-    if (rests && !isListed && rested >= (isAtHand() ? SOON_MS : STILL_MS)) {
-      if (disc.prepareList(isAtHand())) { aheadIn(24); return; }
+    if (rests && !isListed && rested >= (isBackAtHand() ? SOON_MS : STILL_MS)) {
+      if (disc.prepareList(isBackAtHand())) { aheadIn(24); return; }
       isListed = true;
     }
     let wait = isNow ? 0 : rests ? STILL_MS - rested : beside.is === 'done' ? STILL_MS : goBeside(), more = false;
