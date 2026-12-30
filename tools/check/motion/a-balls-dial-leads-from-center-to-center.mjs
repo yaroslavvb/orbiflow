@@ -54,6 +54,10 @@ section('his notes of Sun 27 Dec 2026, 20:23 and 20:27, on a ball: the dial has 
       const back = await rideOf(P); await P.waitForFunction(() => { const p = window.orbiflow.play(); return p && !p.over; }, null, { timeout: 15000 }).catch(() => {});
       const there = await rideOf(P);
       ok(on.over > 0.1 && !still.goes && back.goes && back.over > 0 && back.over <= on.over && back.kin === on.kin && back.dir === on.dir && there.over === 0 && there.aside < 1e-9 && apart(there.to, on.dir) < 1.5, `${sig}: stopped while it is led over to another way, and set going, it goes on to that one`, JSON.stringify({ on, back, there }));
+      // (a flick turns Play into its own way, a while after the hand has gone: the bar of the browser has the angle of that)
+      await P.mouse.move(mx, my); await P.mouse.down(); await P.mouse.move(mx + 120, my - 30, { steps: 4 }); await P.mouse.up(); await waitFrames(P, 90); await P.waitForFunction(() => new RegExp(`dir=${window.orbiflow.path.get().dir}(&|$)`).test(location.hash), null, { timeout: 5000 }).catch(() => {});
+      const swiped = await rideOf(P), bar = await P.evaluate(() => Number(/dir=(\d+)/.exec(location.hash)?.[1]));
+      ok(!swiped.kin && apart(swiped.dir, on.dir) > 5 && apart(swiped.to, swiped.dir) <= 0.75 && bar === swiped.dir, `${sig}: after a flick the address says where Play goes now`, JSON.stringify({ swiped, bar }));
       // ("when I center on the six center, my little wheel there … should have all the other six centers": the three-center chosen in Reload's list while Play goes, and Play's card opened two seconds later)
       await P.evaluate(() => window.orbiflow.centre.open()); await waitFrames(P, 3); const name = (await P.locator('#centre-pop [data-centre-id]:nth-child(2)').textContent()).trim(); await P.click('#centre-pop [data-centre-id]:nth-child(2)'); await waitFrames(P, 120);
       const goes = (await rideOf(P)).goes; await P.evaluate(() => window.orbiflow.path.open()); await waitFrames(P, 3);
