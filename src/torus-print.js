@@ -887,6 +887,24 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const next = periodCell(laid.from ? seenBy(page.view.m, laid.from) : page.view.m, page.print.kind);
     return next && next.key !== laid.mark;
   }
+  /**
+   * With the scissors on the names of the ends stand in the small pane. A print that stands is painted for the shape once more without them (isApart). One that runs is read off that pane as it stands there, and until Wed 30 Dec 2026 the shape
+   * of 2222 had a letter on a dark plate at each of its tips in the Jets, the Fluid, the Ripples and Draw. So they come last on their canvas there, and the shape has it as it was before them (`unnamed`: a copy, made when that is painted);
+   * and where nobody sees the pane, as on a phone, none are laid. (In the hyperbolic plane the shape leaves that canvas out where the card has the print)
+   */
+  let unnamed = null;
+  function names() {
+    const reads = !!cell && !rule && page.print.torusMode === 'paint' && page.layout.decomposing && runsOn(page.print.kind), how = !reads ? '' : isPaneSeen() ? 'last' : 'none';
+    if (how !== 'last') unnamed = null;
+    return how;
+  }
+  function beforeNames(canvas) {
+    unnamed ??= document.createElement('canvas').getContext('2d');
+    if (!unnamed) return;
+    const { canvas: own } = unnamed;
+    if (own.width !== canvas.width || own.height !== canvas.height) { own.width = canvas.width; own.height = canvas.height; } else unnamed.clearRect(0, 0, own.width, own.height);
+    unnamed.drawImage(canvas, 0, 0);
+  }
   /** What stands on the stage: each canvas that has a picture, and where it lies there. */
   function piecesOf(box, inDisc) {
     let pitch = Infinity;
@@ -901,7 +919,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       const r = layer.getBoundingClientRect();
       if (!r.width || !r.height) continue;
       if (layer.classList.contains('fluid-gl')) pitch = Math.min(layer.width/r.width, layer.height/r.height) * disc.scaleE;
-      pieces.push([layer, r.left - box.left, r.top - box.top, r.width, r.height]);
+      pieces.push([layer.id === 'c2' && unnamed ? unnamed.canvas : layer, r.left - box.left, r.top - box.top, r.width, r.height]);
     }
     return { pieces, pitch };
   }
@@ -1248,7 +1266,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     // (while a hand slides the copies, the picture before this one is read where they lay then, and is right until this one comes)
     const asGood = !!as.cell.seen && !!worn?.cell.seen;
     // (a print that runs, in one canvas in WebGL with nothing over it: the card can lay it on the tile itself. The other prints are drawn anew where a hand has asked for another picture, and it is not to wait)
-    const [one, more] = pieces.filter(([l]) => !(l.id === 'c2' && fluidAlone())), [layer, ...where] = one && !more && (isFlow(page.print.kind) || asGood) && drawnInGl(one[0]) ? one : [];
+    const [one, more] = pieces.filter(([l]) => !((l.id === 'c2' || l === unnamed?.canvas) && fluidAlone())), [layer, ...where] = one && !more && (isFlow(page.print.kind) || asGood) && drawnInGl(one[0]) ? one : [];
     const how = layer && { size, to, mid: [box.width/2, box.height/2], where, ground: dark ? [20/255, 20/255, 24/255] : [1, 1, 1] };
     // (asked where the picture is painted apart, too, though with no layer: in WebKit the canvas is read again then, and not the bytes of what ran there before)
     if (late.take(tile, apart ? undefined : layer, how, [dark, as.from ?? page.view.m.st.view, near, as], () => { onWay = false; wearOrWait(); }, asGood)) onWay = true;
@@ -1277,6 +1295,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     inStrands: () => !!cell && !rule && page.print.torusMode === 'paint' && !!laid?.strands && (forShape || !isApart(laid)),
     /** Is it to be had in both, for Unfold is open and goes over from the one to the other? */
     inBoth: () => !!journey && !!laid && !rule && hasStrands(),
+    names, beforeNames,
     /** For the checks: the sharp pictures of a rest. */
     fine: () => fine.state(),
     /** How the figure opens has been made (page-print.js, makeOpening): it is to be read off them too. */
