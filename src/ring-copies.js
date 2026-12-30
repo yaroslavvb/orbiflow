@@ -60,31 +60,36 @@ export const wayOn = (set, T, len) => (isOnFrom(set.q, onH(apply3(invIso('H', T)
 
 /**
  * How far to either side of the piece's own middle a press is told, in the plane's unit: what stands there has its heading to the last digit, and nine units off it was turned round by the first hand that carried it. A line may go on from there as far as its
- * steps have their digits: a long surface has fewer, for its walls are told by larger numbers. And so far past that there are none left.
+ * steps have their digits, along the waist and off it: a long surface has fewer, for its walls are told by larger numbers. And so far past that there are none left. (Twelve units along, however far off, were too many for f× and f∗, of which one line in fifty
+ * leapt across the ring.)
  */
-const CLOSE = 4, roomFor = (len) => Math.min(12, 36 / len), BEYOND = 4;
+const CLOSE = 4, roomFor = (len) => Math.min(10, 36 / len), BEYOND = 4;
 
 /**
  * For a hand that draws on the ring (draw-hand.js). What it draws is told by its steps, and twenty units off the top no number of a step has a digit left; and over the seam a step was the whole way back round. So the hand's places are told from nearer, by as
  * many of the surface's repeats as that takes. The ring has the same lines there; but the copy may have other colors, or be at another time, so what is made keeps how many repeats farther on it was drawn (draw-model.js, locateOn).
  *   by(p)             so many repeats nearer a press at the place p of the picture is told, none where that is close enough
  *   isClose(p, by)    is it told close enough, or nearly, by so many
- *   goesOn(p)         a line, or a thing that is carried, has come to the place p, told so: how many more repeats nearer it goes on; none, as long as its steps have their digits
+ *   goesOn(p)         a line has come to the place p, told so: how many more repeats nearer it goes on; none, as long as its steps have their digits
  *   anew(p, was)      and how many more it is told by a press at the place p itself, where it was told as `was`: a round of the ring is more of them, or fewer
+ *   reaches(p, by, on)   how many more nearer a thing is told that a quick hand has carried to the place p, too far from the one before it, `on`, for p to be told so: both from the middle of that way; none, where p is told
  *   told(p, by, on)   it, so many repeats nearer; and on the side of the seam that is nearer to `on`, the place that was told before it. null: it is too far off for any numbers
  *   from(by, M)       the pattern's symmetry M (null: none) of what was told so many repeats nearer, as that stands in the picture
- *   on(by)            what a thing keeps of that, told by the way on that the piece's own frame has: 0 where the copy there has the same colors, at the same time; and way, 1 where that is the ring's own, as a clock goes, or -1
+ *   on(by, M)         what a thing keeps of that, told by the way on that the piece's own frame has: 0 where the copy there has the same colors, at the same time. M: it is a copy that this symmetry shows, and a half-turn has the thing itself go the other way
  * (Told by whole rounds of the colors and the times, after which the copy is the same, eight colors take all of the ring: from a Length of 4 on a fifth to two thirds of it took no mark)
  * set: the pattern's piece; toPicM, toPieceM: that to the picture, and back; tube: what goes round (chart-carrier.js).
  */
 export function handRound(set, { toPicM, toPieceM }, { len, repeats }) {
   const whole = repeats * len, mid = alongRing(onH(apply3(toPicM, set.q))), room = roomFor(len), most = room + BEYOND;
   const off = (p) => alongRing(p) - mid, nearest = (p, enough) => (Math.abs(off(p)) <= enough ? 0 : Math.round(off(p) / len));
-  const from = (by, M) => mul3(toPieceM, mul3(tx(by * len), M ? mul3(toPicM, M) : toPicM)), way = wayOn(set, toPicM, len);
+  const from = (by, M) => mul3(toPieceM, mul3(tx(by * len), M ? mul3(toPicM, M) : toPicM)), way = wayOn(set, toPicM, len), next = onH(apply3(from(1), set.q));
+  const alongFrom = (p, by, on) => { const x = alongRing(p) - by * len; return on ? x - whole * Math.round((x - alongRing(on)) / whole) : x; }, isTold = (x) => Math.abs(x - mid) <= most;
+  const along = (M, q) => alongRing(onH(apply3(toPicM, onH(apply3(M, q))))), turnsBack = (M) => !!M && along(M, next) < along(M, set.q);
   return {
-    by: (p) => nearest(p, CLOSE), isClose: (p, by) => Math.abs(off(p) - by * len) <= 1.5 * CLOSE, goesOn: (p) => nearest(p, room), anew: (p, was) => Math.round((alongRing(was) - alongRing(p)) / len) + nearest(p, CLOSE),
-    told: (p, by, on = null) => { let x = alongRing(p) - by * len; if (on) x -= whole * Math.round((x - alongRing(on)) / whole); return Math.abs(x - mid) <= most ? besideWaist(x, p[1]) : null; },
-    from, way, on: (by) => leastOn(set, way * by),
+    by: (p) => nearest(p, CLOSE), isClose: (p, by) => Math.abs(off(p) - by * len) <= 1.5 * CLOSE, goesOn: (p) => nearest(p, room - Math.asinh(Math.abs(p[1]))), anew: (p, was) => Math.round((alongRing(was) - alongRing(p)) / len) + nearest(p, CLOSE),
+    reaches: (p, by, on) => { const x = alongFrom(p, by, on); return isTold(x) ? 0 : Math.round(((x + alongRing(on)) / 2 - mid) / len); },
+    told: (p, by, on = null) => { const x = alongFrom(p, by, on); return isTold(x) ? besideWaist(x, p[1]) : null; },
+    from, on: (by, M = null) => leastOn(set, turnsBack(M) ? -way * by : way * by),
   };
 }
 

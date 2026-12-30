@@ -3,13 +3,13 @@
 
 import { toward, beginLine, extendLine, slide } from './draw-geom.js';
 import { undo, thinLine, makeStroke, makeElement, removeItems, foldItem, locateOn, hitItems, copyNear, gripOn, sameCopy, movedItem, sizedItem, toldNearer, movesByItself } from './draw-model.js';
-import { I3 } from './tc-group.js';
 import { nowMs } from './browser.js';
 
 const HIT_PX = 18;                  // how near a press must be to a thing to mean that thing
 const LEAST_MOVE_PX = 0.75;         // a pen's point nearer than this to the last one is not kept
 const THIN_PX = 0.35;               // a finished stroke keeps the points that stand farther than this from its line
 const BESIDE_PX = 0.5, LONG_PX = 24;   // in a radial view: the line may lie so far beside the hand's way between two places of it, told at the middle of them, and by that alone where they are nearer than LONG_PX (between)
+const HALVED = 9;                   // … and at the most so often in halves
 const TAP_PX = 4;                   // a press that moved less than this is a tap
 const TOUCH_TAP_PX = 10;            // and a finger's that moved less than this: a finger does not stand still on glass
 const GRIP_PX = 22;                 // how near a press must be to a chosen thing's middle or end to take it by that, on the screen
@@ -54,6 +54,8 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
   }
   /** How a press at that place is told: as the chosen thing's copy is that shows its two places, where that is near enough. */
   const pressed = (fr, at) => ({ by: !(at && at.p && fr.round) ? 0 : ui.pickedId && fr.round.isClose(at.p, ui.pickedBy) ? ui.pickedBy : fr.round.by(at.p), at: null });
+  /** Is the press told as the copy is that shows the chosen thing's two places? On the ring one that is told by more or fewer repeats is on another copy. (In any other view all are told alike, whatever the ring left there) */
+  const isToldSo = (fr) => !fr.round || nearer.by === ui.pickedBy;
   /** What a thing that is made now keeps of that (draw-model.js, `on`); and a line begun now at the point P of the piece's frame. */
   const onNow = (fr) => (fr.round ? fr.round.on(nearer.by) : 0);
   const lineFrom = (fr, P) => { const on = onNow(fr); return Object.assign(beginLine(fr.set, locateOn(fr.set, fr.locate, on), P), { on }); };
@@ -108,8 +110,7 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
    * there stands a new thing, as it did, however many copies the pattern has.
    */
   const gripOf = (fr, own, u) => {
-    // (on a tube's ring a press that is told by more or fewer repeats than that copy is on another one)
-    if (nearer.by !== ui.pickedBy) return null;
+    if (!isToldSo(fr)) return null;
     // (where the press and each place stand on the screen, as the picture shows them)
     const at = fr.screenAt(u.P);
     if (!at) return null;
@@ -174,39 +175,61 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
       if (hit) {
         // (what a tap here will do: `same`, it is on the copy that has the two places; `copy`, the copy under it)
         const near = on.near;
-        stand.same = hit.id === ui.pickedId && !!near && nearer.by === ui.pickedBy && sameCopy(fr.kind, hit, near.M, ui.pickedM, sameTol(fr.set));
+        stand.same = hit.id === ui.pickedId && !!near && isToldSo(fr) && sameCopy(fr.kind, hit, near.M, ui.pickedM, sameTol(fr.set));
         stand.copy = near ? near.M : null;
       } else { stand.item = standing(fr, stand, u.P); if (stand.item) showInHand(fr, stand.item); }
     }
   }
   /** One more place of the line under the pen; true where the line grew by it. */
   function lineTo(fr, at, xy) {
+    if (fr.round) return lineRound(fr, xy);
     const u = under(fr, at), d = Math.hypot(xy[0] - stroke.px[0], xy[1] - stroke.px[1]);
     if (!u || d < LEAST_MOVE_PX) return false;
     stroke.step = d;
-    const was = fr.round ? stroke.at : fr.radial?.placeAt(...stroke.px)?.p, to = { xy: [xy[0], xy[1]], u };
-    const grew = was ? between(fr, { p: was, xy: stroke.px }, to, 0) : growTo(fr, to.u, to.xy);
-    if (fr.round) goOnNearer(fr);
+    const was = fr.radial?.placeAt(...stroke.px)?.p, to = { xy: [xy[0], xy[1]], u };
+    return was ? between(fr, { p: was, xy: stroke.px }, to, 0) : growTo(fr, to.u, to.xy);
+  }
+  /**
+   * And of one on a tube's ring. The hand's way is gone there in parts, each told from the one before it: a quick hand goes ten units between two words of it, and that is as far as any numbers go on. Where it goes over the hole, or beside the ring, there is no line: that
+   * is begun anew where the hand comes back. (By the straight way between the two places of the surface it went half-way round the ring there.)
+   */
+  function lineRound(fr, xy) {
+    const [x0, y0] = stroke.px, d = Math.hypot(xy[0] - x0, xy[1] - y0), parts = Math.ceil(d / LONG_PX);
+    if (d < LEAST_MOVE_PX) return false;
+    let grew = false;
+    for (let i = 1; i <= parts; i++) {
+      const to = [x0 + ((xy[0] - x0) * i) / parts, y0 + ((xy[1] - y0) * i) / parts], at = fr.radial.placeAt(...to);
+      if (!at) { stroke.at = null; stroke.px = to; continue; }
+      if (!stroke.at) { nearer = pressed(fr, at); goOnFrom(fr, under(fr, at), to); continue; }
+      const u = under(fr, at); if (!u) continue;
+      stroke.step = d / parts;
+      grew = between(fr, { p: stroke.at, xy: stroke.px }, { xy: to, u }, HALVED - 5) || grew;      // (so short a part, in no more than thirty-two)
+      // (nor does it go on without end: past what its numbers carry it is another one from there, begun at the same place, told nearer. All of them are one step of undo)
+      const more = fr.round.goesOn(stroke.at), p = more ? fr.round.told(stroke.at, more) : null;
+      if (p) { nearer = { by: nearer.by + more, at: p }; goOnFrom(fr, { p, P: fr.toPiece(p), least: u.least }, to); }
+    }
     return grew;
   }
-  /** Round a tube's ring a line may go on and on. Past what its numbers carry it is another from there, begun at the same place, told nearer: one step of undo all the same. */
-  function goOnNearer(fr) {
-    const more = fr.round.goesOn(stroke.at), at = more ? fr.round.told(stroke.at, more) : null;
-    if (!at) return;
-    nearer = { by: nearer.by + more, at };
-    stroke.runs.push(stroke.line); stroke.line = lineFrom(fr, fr.toPiece(at)); stroke.at = at;
-  }
+  /** The line goes on as another one from the place `u` (under), where the hand is at `px`. */
+  const goOnFrom = (fr, u, px) => { if (u) { stroke.runs.push(stroke.line); Object.assign(stroke, { line: lineFrom(fr, u.P), at: u.p, least: u.least, px }); } };
   /**
    * Nor does a thing that is carried round it (`s`, as `stand` has it) stop there: its numbers are told `more` repeats nearer too, and it stands where it stood, the same copy of it in the hand. So it is once more as it is let go, told as a press there would be: carried over
    * the seam it was a whole round off by its numbers, and the next hand that took it moved it by another way than its own. `back` has the two places on the copy that had them, for a hand that leaves the thing where it was.
    */
   function carryNearer(fr, s, more, by = nearer.by + more) {
     if (!more && by === nearer.by) return;
-    const { pickedId, pickedM, pickedBy } = ui, { it, M } = toldNearer(fr.kind, s.item, pickedM, fr.round.from(-more), fr.round.way * more, fr.set);
+    const { pickedId, pickedM, pickedBy } = ui, at = fr.round.told(nearer.at, more), it = at && toldNearer(fr.kind, s.item ?? s.of, pickedM, fr.round.from(-more), fr.round.on(more, pickedM), fr.set);
+    if (!it) return;
     s.back ??= () => pick(pickedId, pickedM, pickedBy);
-    nearer = { ...nearer, by, at: fr.round.told(nearer.at, more) };
-    pick(pickedId, M, nearer.by);
-    Object.assign(s, { of: it, item: it, P: fr.toPiece(nearer.at), grip: { ...s.grip, M: M ?? I3 } });
+    nearer = { ...nearer, by, at };
+    pick(pickedId, pickedM, by);
+    Object.assign(s, { of: it, item: it, P: fr.toPiece(at) });
+  }
+  /** The place under a quick hand that has carried a thing too far round the ring to be told from where it was: the thing is told nearer first, so that both have their digits. Null where it is no such place, or too far for that too. */
+  function farOn(fr, at) {
+    const more = fr.round && at?.p && nearer.at ? fr.round.reaches(at.p, nearer.by, nearer.at) : 0;
+    if (more) carryNearer(fr, stand, more);
+    return more ? under(fr, at) : null;
   }
   /**
    * In a radial view the straight line of the surface between two places of the hand is no straight one on the screen: far out it swings in toward the middle and back, by many times as far as the two are
@@ -214,7 +237,7 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
    */
   function between(fr, a, b, depth) {
     const [x, y] = [0.5 * (a.xy[0] + b.xy[0]), 0.5 * (a.xy[1] + b.xy[1])], [mx, my] = fr.radial.midway(a.p, b.u.p);
-    const c = depth < 9 && (Math.hypot(mx - x, my - y) > BESIDE_PX || Math.hypot(b.xy[0] - a.xy[0], b.xy[1] - a.xy[1]) > LONG_PX) ? fr.radial.placeAt(x, y) : null, u = c && under(fr, c);
+    const c = depth < HALVED && (Math.hypot(mx - x, my - y) > BESIDE_PX || Math.hypot(b.xy[0] - a.xy[0], b.xy[1] - a.xy[1]) > LONG_PX) ? fr.radial.placeAt(x, y) : null, u = c && under(fr, c);
     if (!u) return growTo(fr, b.u, b.xy);
     const half = { p: u.p, xy: [x, y], u }, grew = between(fr, a, half, depth + 1);
     return between(fr, half, b, depth + 1) || grew;
@@ -252,9 +275,9 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
     }
     if (!stand || stand.id !== pointerId) return;
     // (an eraser goes where it likes: each place of it is a press of its own)
-    const u = under(fr, to, stand.type === 'eraser' ? pressed(fr, to) : nearer);
+    const isErasing = stand.type === 'eraser', u = under(fr, to, isErasing ? pressed(fr, to) : nearer) || (stand.grip?.what === 'move' ? farOn(fr, to) : null);
     if (!u) return;
-    if (stand.type === 'eraser') { stand.took += erase(fr, u); return; }
+    if (isErasing) { stand.took += erase(fr, u); return; }
     stand.moved = Math.max(stand.moved, Math.hypot(xy[0] - stand.at[0], xy[1] - stand.at[1]));
     if (stand.hit && stand.moved <= slopOf(stand.hand)) return;
     if (stand.grip) {
@@ -263,7 +286,7 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
       const g = stand.grip, next = g.what === 'move'
         ? movedItem(fr.kind, stand.of, g.M, slide(fr.kind, stand.P, u.P))
         : sizedItem(fr.kind, stand.of, g.M, u.P, SIZE_LEAST_PX / stand.scale);
-      if (next) { stand.item = next; if (fr.round && g.what === 'move') carryNearer(fr, stand, fr.round.goesOn(u.p)); showInHand(fr, stand.item, new Set([next.id])); }
+      if (next) { stand.item = next; if (fr.round && g.what === 'move') carryNearer(fr, stand, fr.round.by(u.p)); showInHand(fr, stand.item, new Set([next.id])); }
       return;
     }
     stand.hit = null;

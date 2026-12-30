@@ -366,22 +366,23 @@ export function sameCopy(kind, it, A, B, tol) {
  * it (draw-geom.js, slide: from where the hand took hold to where the hand is), and every other copy goes with it
  * as the pattern has it. So the thing as the drawing keeps it moves by M⁻¹·T·M, and no copy changes its colour or
  * its time: the copy in the hand is the one it was. Null where the numbers do not carry the place.
+ * (By one of the three after another, for their product has none of the digits: a wheel that a hand carried twelve units round a tube's ring by a copy three repeats on was let go 450 px from there.)
  */
 export function movedItem(kind, it, M, T) {
-  const by = mul3(invIso(kind, M), mul3(T, M));
-  const at = fixPoint(kind, apply3(by, it.at));
+  const back = invIso(kind, M), goes = (x) => apply3(back, apply3(T, apply3(M, x)));
+  const at = fixPoint(kind, goes(it.at));
   if (!at.every(Number.isFinite) || !carried(kind, at)) return null;
-  const aim = fixDir(kind, at, apply3(by, it.aim)) || someDir(kind, at);
+  const aim = fixDir(kind, at, goes(it.aim)) || someDir(kind, at);
   return { ...it, at, aim };
 }
 
 /**
- * The same thing, `on` repeats of a tube nearer by its numbers, and as many farther on by what it keeps of that (ring-copies.js, handRound): the motion `by` tells its places so, and the copy of it that the symmetry M showed (null: the one that he made)
- * is the one that M shows then: { it, M }.
+ * The same thing told some repeats of a tube nearer (ring-copies.js, handRound): the copy of it that the symmetry M shows (null: the one that he made) by the motion `by` of the plane, which is a symmetry of the surface; and `on` repeats farther on by what
+ * it keeps of that. So all its copies stand where they stood, and M shows the same one. (What is told nearer is the copy in the hand: one that a half-turn of 22f shows has the thing itself go the other way.)
  */
 export function toldNearer(kind, it, M, by, on, set) {
-  const at = fixPoint(kind, apply3(by, it.at)), aim = fixDir(kind, at, apply3(by, it.aim)) || someDir(kind, at);
-  return { it: { ...it, at, aim, on: leastOn(set, (it.on || 0) + on) }, M: M && mul3(by, mul3(M, invIso(kind, by))) };
+  const next = movedItem(kind, it, M || I3, by);
+  return next && { ...next, on: leastOn(set, (it.on || 0) + on) };
 }
 
 /**
