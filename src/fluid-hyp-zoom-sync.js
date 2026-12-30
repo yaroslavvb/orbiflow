@@ -22,7 +22,7 @@ const EXIT_PPT = 1.22;
  * Where a window lies: its chart (`mode`: WIN_DISC, WIN_UHP or WIN_BAND, fluid-hyp-window.js), its middle and the halves of its two sides
  * there, the longer half, how wide its picture fades at the border, the side of its texel; and the piece's camera under it
  * (M and its determinant's sign, and where walls change the colours those of the copy it stands on, ink) with the way from the screen back into the window's picture (Cinv). round: on a tube's ring, after how much of the band its picture
- * comes again (fluid-ring-round.js, windowRound), or 0; and goesRound says of it whether it lies over all of that. repeat: there too, how long the repeat of the surface is in the piece that it lies on, else 0.
+ * comes again (fluid-ring-round.js, windowRound), or 0; and goesRound says of it whether it lies over all of that. repeat: on both, how long the repeat of the surface is in the piece that it lies on, else 0.
  */
 export const newHypWin = () => ({ round: 0, repeat: 0, mode: 0, center: [0, 0], half: [0, 0], halfR: 0, feather: 0.085, pitch: 0, M: I3.slice(), MDet: 1, Cinv: I3.slice(), ink: null });
 
@@ -59,9 +59,9 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
     resized: false, was: null, halfX: 0, halfY: 0, halfR: 0, preserve: false, coldInit: false, octaveChanged: false, keepGrid: false, reproject: false,
   };
   // (what a filling starts from: the window's picture as it lay, `fresh` where there is none, the piece's shift since, and how
-  //  coarse its ink may have lain and still be the window's own; ink: that picture, where it is not the one that is filled; byPiece: each place has what stood at its image on the piece;
-  //  held: on a tube's ring, whose Length a slider has pulled, the place w along the new window has what stood at held[0] w + held[1] in the old one)
-  const from = { fresh: false, shiftM: I3, shiftDet: 1, mode: 0, center: win.center, half: win.half, w: 0, h: 0, ownTo: 0, round: 0, ink: null, byPiece: false, held: null };
+  //  coarse its ink may have lain and still be the window's own; ink: that picture, where it is not the one that is filled;
+  //  held: on the ring of a tube or its geodesic strip, whose Length a slider has pulled, the place w along the new window has what stood at held[0] w + held[1] in the old one)
+  const from = { fresh: false, shiftM: I3, shiftDet: 1, mode: 0, center: win.center, half: win.half, w: 0, h: 0, ownTo: 0, round: 0, ink: null, held: null };
 
   /** Whether the window opens, stays, fades or is shut: by the zoom, and by how many pixels a texel of the piece fills. */
   function askGate(parentPpt) {
@@ -269,12 +269,11 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
     from.fresh = f.coldInit;
     from.mode = win.mode; from.center = win.center; from.half = win.half; from.round = win.round;
     ({ ink: from.ink = null, w: from.w, h: from.h } = f.was || { w: grid.dyeW, h: grid.dyeH });
-    // (a slider has made another piece of the tube, and the repeats of a round stand farther apart than they did, or nearer. By its place alone what was laid beside a round's end lay there once more with every new piece: a ball was a row of balls. So all of it is told
-    //  by the image that a place has on the piece, as the piece's own ink is taken over. Not where the piece's walls change the inks)
-    // (on its ring every pixel shows the same share of the way round in the one piece as in the other, fluid-ring-round.js, ownScale. So each keeps what it showed: the ink goes with the shape, over no wall, whose Length is another by now, and in the inks that it has)
+    // (a slider has made another piece of a tube, and the repeats stand farther apart than they did, or nearer. By its place alone what was laid beside a repeat's end lay there once more with every new piece: a ball was a row of balls, and in colors a line a comb. But
+    //  on the ring and on the geodesic strip a pixel shows the same share of the way round in the one piece as in the other, fluid-ring-round.js, ownScale. So each keeps what it showed: the ink goes with the shape, over no wall, whose Length is another by now, and
+    //  in the inks that it has)
     const pulled = f.repeat / win.repeat;
     from.held = !from.fresh && !f.sameDomain && pulled > 0 && Math.abs(pulled - 1) > 1e-7 && Number.isFinite(pulled) ? [1 / pulled, alongOf(win.Cinv) - alongOf(f.Cinv) / pulled] : null;
-    from.byPiece = f.keepsInk && !from.held && !from.fresh && !f.sameDomain && !f.domain.colorSym && goesRound(from) && goesRound({ round: f.round, half: [f.halfX] });
     st.domainKey = f.domain.key; win.round = f.round; win.repeat = f.repeat;
     if (f.keepGrid) {
       win.Cinv = hypMul(from.shiftM, f.Cinv);

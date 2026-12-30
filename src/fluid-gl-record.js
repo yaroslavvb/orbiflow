@@ -71,7 +71,7 @@ export function createFluidRecord(overlayCanvas, opts) {
     velFbo: undefined, windFbo: null, pressureFbo: undefined, divFbo: undefined, curlFbo: undefined, foldSimFbo: undefined,
     dyeFbo: undefined, dyeTmpFbo: undefined, foldDyeFbo: undefined,
     shutSharpFbo: null, shutTmpFbo: null, shutTmpSrgb: false,
-    uvCache: { key: new Float64Array(30), uhpPeriod: 0, streak: 0, valid: false, bakedDomainSeq: -1, fbo: null },
+    uvCache: { key: new Float64Array(31), uhpPeriod: 0, streak: 0, valid: false, bakedDomainSeq: -1, fbo: null },
     curVpW: 0, curVpH: 0,                                // (the viewport as it was set last; 0: not known)
     lastWrittenFbo: null, lastWrittenIsFloat: false,
     dyeEpoch: 0,                                         // (how often the ink was begun anew)
@@ -87,7 +87,6 @@ export function createFluidRecord(overlayCanvas, opts) {
     lastViewE: null, lastViewH: null, lastViewS: null,
     // (whether a flat piece is so near, in whatever chart, that it would have a window of finer ink, film or no film: fluid-display-flat-child.js)
     flatNear: false,
-    isPulled: false, wasBehind: false,                   // (whether the geodesic strip's window lies over all of the pane for a slider, and whether the piece was of a moment ago at the last picture: fluid-display-hyp-child.js)
     skippedHypChildDt: 0, skippedFlatChildDt: 0,
 
     // ---- what the fluid runs on (setTuning)

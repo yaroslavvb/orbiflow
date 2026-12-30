@@ -4,13 +4,13 @@
 // was told by the inks of this one, and so each side showed its half in an ink of its own. The class (principle 0): every surface whose piece carries the colors or the times on its walls, each of its generators given a color, or a part of the period, by itself.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeModel, setLen } from '../src/model.js';
+import { makeModel, setLen, shift } from '../src/model.js';
 import { baseFluidDomain, buildFluidDomain, foldPoint, tcSetRetryMs, tcSigOf } from '../src/fluid-domain.js';
 import { tcClear, tcInfo, tcParse, tcSet } from '../src/tc-store.js';
 import { tcGens } from '../src/tc-kernel.js';
 import { inkOfCode, turnInk } from '../src/color-sym.js';
 import { buildJets } from '../src/jets.js';
-import { dist, frameAt, apply } from '../src/hyp.js';
+import { dist, frameAt, apply, tx } from '../src/hyp.js';
 import { precoded } from '../tools/jets-list.mjs';
 
 tcSetRetryMs(0);
@@ -91,4 +91,23 @@ test('and so it is at every Length, whether the piece has copies for the colors 
     }
     assert.equal(seen.size, 1, `${law}: ${[...seen]}`); if (law === 'c3.1') assert.equal(kinds.size, 2);
   }
+});
+
+// (the page lays the jets of the surface of now on a piece of a moment ago: slider-pace.js. Held to a piece of its own Length alone the rule above was true, and under the hand it was not: with the first new piece of a pull ff's ball on the wall, or the small ones far out, took the next
+//  repeat's color, and their streams had two until the slider stopped. On the page before it was so as the tube grew longer, on every chart. Seen in Chrome, Tue 29 Dec 2026)
+test('so it is while the slider moves too, when the piece is of a moment ago: each jet of a tube stands at its share of the way round, and has the color and the time that it has at rest', () => {
+  const along = (q) => Math.asinh(q[0] / Math.hypot(1, q[1])), off = (q) => Math.asinh(q[1]), LAWS = { ff: ['c2.1', 'c3.1', 't2.1', 't3.1'], fx: ['c2.1', 'c3.1', 't2.1'], 'f*': ['c2.1.0', 'c2.0.1', 'c3.0.1', 't2.0.1'] };
+  const all = (m, d) => buildJets(m, d).jets.flatMap((j) => j.copies.map((c) => ({ x: along(c.q), y: off(c.q), of: j.kind + j.fi, says: `${(d.times && j.hue ? turnInk(d.colorSym, j.hue.a, inkOfCode(d.colorSym, c.c)) : j.hue?.a ?? []).map((v) => v.toFixed(3))} ${j.tph ?? ''} ${c.on ?? ''}` })));
+  let n = 0;
+  for (const [sig, laws] of Object.entries(LAWS)) for (const law of laws) for (const len of [1.1, 1.9, 2.4, 3.7]) for (const slid of [0, 0.37]) for (const by of [-0.04, -0.01, 0.01, 0.04]) {
+    tcClear();
+    const m = makeModel(sig), cut = Number(Object.keys(m.st.cuts)[0]); setLen(m, cut, len); shift(m, tx(slid)); tcSet({ ...tcParse(law), sig: tcSigOf(m) });
+    const d = buildFluidDomain(m); if (!d.tc || tcInfo().problem) continue;
+    const rest = all(m, d); setLen(m, cut, len + by); const now = all(m, d);
+    for (const a of rest) {
+      const there = now.find((b) => b.of === a.of && Math.hypot(b.x - a.x, b.y - a.y) < 0.02 && b.says === a.says);
+      n++; assert.ok(there, `${sig} ${law}, ${len} long and by now ${(len + by).toFixed(2)}, slid by ${slid}: ${a.of} at ${a.x.toFixed(3)}, ${a.y.toFixed(3)} shows ${a.says}, and by now ${now.filter((b) => b.of === a.of && Math.hypot(b.x - a.x, b.y - a.y) < 0.1).map((b) => `${b.says} at ${b.x.toFixed(3)}`)}`);
+    }
+  }
+  tcClear(); assert.ok(n > 8000, `${n} places`);
 });

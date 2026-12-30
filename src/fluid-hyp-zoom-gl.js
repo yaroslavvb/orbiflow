@@ -22,7 +22,6 @@ import {
   HYP_ZOOM_PASSES, HYP_ZOOM_SPLAT_VEL_FS, HYP_ZOOM_SPLAT_DYE_FS, SPLAT_BLIT_FS, HYP_ZOOM_INK, HYP_ZOOM_TURN_SHOW_FS,
 } from './fluid-hyp-zoom-shaders.js';
 import { I3, WIN_UHP, shrinkAt } from './fluid-hyp-window.js';
-import { mul as hypMul, inv as hypInv } from './hyp.js';
 export { HYP_ZOOM_TAU_S };
 export { HYP_ZOOM_SHADERS, HYP_ZOOM_SPLAT_SHADERS, HYP_ZOOM_INK_SHADERS } from './fluid-hyp-zoom-shaders.js';
 export {
@@ -168,9 +167,7 @@ export function createFluidHypZoomGL(
     if (u.uJoin != null) gl.uniform2f(u.uJoin, joins && over > 0 ? win.round : 0, 0.5 - Math.min(0.2, 0.9 * over));
     gl.uniformMatrix3fv(u.uShiftM, false, from.shiftM === I3 ? IDENTITY_COL3 : toColMajor3(from.shiftM, mat3Scratch));
     gl.uniform1f(u.uShiftDet, from.shiftDet);
-    if (u.uByPiece != null) gl.uniform1i(u.uByPiece, from.byPiece ? 1 : 0);
     if (u.uHeldTo != null) gl.uniform2f(u.uHeldTo, from.held ? from.held[0] : 0, from.held ? from.held[1] : 0);
-    if (from.byPiece) gl.uniformMatrix3fv(u.uHomeThen, false, toColMajor3(hypMul(from.shiftM, hypInv(win.M)), mat3Scratch));
     bindCamera(u);
     gl.uniform1f(u.uMNowDet, win.MDet);
     bindZoomShiftExtras(gl, u, st, {

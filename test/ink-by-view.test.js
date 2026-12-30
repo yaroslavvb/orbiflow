@@ -275,48 +275,32 @@ function pulled(on, sig, from, to, n, rest, { zoom = 1, law = null, chart = 'geo
   }
   return out.slice(120);
 }
-// (Read by its round while the piece is of a moment ago, each repeat but the middle one leapt with every new piece; begun anew at the first picture of a pull and at the last, the picture was the piece's soft ink for a second. Both were seen on Tue 29 Dec 2026. In two colors,
-//  pulled from 4 to 4.8, the pane stops showing a whole round: the window took the round of a piece of a moment ago there, and the ink at the pane's sides was two repeats' at once)
-test('while a slider pulls the Length of a long tube the strip\'s window lies over all that the pane shows, and four seconds later over a round again; and it keeps its ink all the while', () => {
-  for (const [W, H, pulls] of [[1717, 908, [['ff', 2.4, 3.1], ['ff', 3, 2.3]]], [1376, 760, [['f*', 2.4, 3], ['ff', 4, 4.8, 'c2.1']]]]) {
-    const on = desk(W, H), half = W / (2 * chartGeom('geodesic', W, H, 0, 1).S);
+// (while the piece is of a moment ago the strip shows each repeat as long as it is by now, fluid-ring-round.js, ownScale. For its first day it lay over all of the pane through a pull, or leapt with every new piece; and shut for one it left the piece's own ink, which under a window is laid softer.
+//  In two colors, pulled from 4 to 4.8, the pane stops showing a whole round, and the window lies over what it shows)
+// (the places of a picture that stands are kept, and are asked again when it is another picture. Of the strip nothing but this is another while a slider moves: its far repeats stood still from one new piece to the next. Seen in Chrome, Tue 29 Dec 2026)
+test('and every picture of a pull is told how long a repeat is in the piece by now, on the ring and on the strip: none is painted from the places of the one before', () => {
+  const on = desk(1376, 760), { uniform1f } = on.gl; let own = null; on.gl.uniform1f = (at, v) => { if (at?.name === 'uRingOwn') own = v; return uniform1f.call(on.gl, at, v); };
+  try {
+    for (const chart of ['ring', 'geodesic']) for (const sig of TUBE_LIST) {
+      const m = makeModel(sig), cut = Number(Object.keys(m.st.cuts)[0]); tcClear(); setLen(m, cut, 2.4); standOnBand(m); setRingRound(2.4); const d = buildFluidDomain(m); on.f.setDomain(d, { preserve: false, burst: false, chart, jetGrid: jetVelocityGrid(d, buildJets(m, d)) });
+      const show = () => { own = null; on.f.step(1 / 60, { tier: 0 }); on.f.render({ W: on.W, H: on.H, dpr: on.dpr, chart, zoom: 1, uhpAngle: 0, picToDom: picToDomMatrix(m, d), tier: 0 }); return own; };
+      for (let i = 0; i < 30; i++) show(); assert.equal(show(), null, `${sig} on ${chart}: standing, its places are kept`);
+      for (let i = 1; i <= 8; i++) { const len = 2.4 + 0.02 * i; setLen(m, cut, len); setRingRound(len); const is = show(); assert.ok(is !== null && Math.abs(is - 2.4 / len) < 1e-6, `${sig} on ${chart}, ${len.toFixed(2)} long: it is told ${is}, for ${2.4 / len}`); }
+    }
+  } finally { on.close(); }
+});
+const TUBE_LIST = ['ff', 'fx', 'f*', '22f'];
+
+test('while a slider pulls the Length the strip\'s window stays over a round of the piece, whole in every picture, on a long tube and a short one, near and far', () => {
+  for (const [W, H, zoom, pulls] of [[1717, 908, 1, [['ff', 2.4, 3.1], ['ff', 3, 2.3]]], [1376, 760, 1, [['f*', 2.4, 3], ['ff', 4, 4.8, 'c2.1'], ['22f', 2.4, 1.9], ['fx', 2.4, 2.9], ['ff', 1.2, 1.8], ['ff', 0.8, 2.6], ['ff', 2.4, 1.2]]], [1376, 760, 0.6, [['ff', 2.4, 3.1], ['ff', 1.2, 0.9], ['22f', 2.4, 1.9], ['fx', 2.2, 2.7]]]]) {
+    const on = desk(W, H);
     try {
       for (const [sig, from, to, law = null] of pulls) {
-        const all = pulled(on, sig, from, to, 40, 300, { law }), what = `${sig}${law ? ` ${law}` : ''} from ${from} to ${to}`, repeats = law ? 2 : 1, isRound = ({ win }) => win.round > 0 && 2 * win.half[0] > win.round, last = all.findLastIndex((x, i) => i && x.piece !== all[i - 1].piece);
-        assert.ok(all.every(({ win, blend }) => win && blend > 0.9), `${what}: it is there in every picture, whole (${Math.min(...all.map((x) => x.blend ?? 0))})`);
-        const turn = all.findIndex((x, i) => i >= 40 && isRound(x));
-        assert.ok(all.slice(0, turn).every((x) => !isRound(x) && 0.912 * x.win.half[0] > half), `${what}: from the first picture of the pull it is over the pane, ${all[0].win.half}`);
-        assert.ok(turn - last >= 239 && turn - last <= 242 && all.slice(turn).every((x) => isRound(x) && Math.abs(x.win.round - repeats * to) < 1e-9), `${what}: ${turn - last} pictures after the last new piece it is over a round, ${all.at(-1).win.round}`);
+        const all = pulled(on, sig, from, to, 40, 60, { law, zoom }), what = `${sig}${law ? ` ${law}` : ''} from ${from} to ${to} at ${zoom}`, many = law ? 2 : 1;
+        assert.ok(all.every(({ win, blend, piece }) => win && blend > 0.9 && (law || (Math.abs(win.round - many * piece) < 1e-9 && 2 * win.half[0] > win.round))), `${what}: at the least ${Math.min(...all.map((x) => x.blend ?? 0))}, over ${all.at(-1).win?.half} for a round of ${all.at(-1).win?.round}`);
       }
     } finally { on.close(); }
   }
-});
-
-// (f×, 22f and a short tube had no window over all of the pane, for the piece's own ink is the finer there; and zoomed out to .6 a pane shows more than six units to either side, over which none may lie. For some hours of Tue 29 Dec 2026 one lay there as long as a slider was
-//  pulled, and for four seconds after: each repeat but the middle one had its balls side by side, one for every new piece, and the picture was a fifth less sharp than before. Shut for the pull it left the piece's ink, which under a window is laid softer. In both the window's ink
-//  was told place by place as well, and a ball that stands far from the piece's middle was a row of balls: it is told by the piece now, at every new piece and at no other picture)
-test('and where none over all of the pane is worth opening, or may lie there, it stays over a round of the piece while a slider pulls, whole in every picture, and with every new piece its ink is told by that one', () => {
-  const on = desk(1376, 760), { uniform1i } = on.gl; let byPiece = 0, fills = 0; on.gl.uniform1i = (at, v) => { if (at?.name === 'uByPiece') { fills++; byPiece += v; } return uniform1i.call(on.gl, at, v); };
-  try {
-    for (const [zoom, pulls] of [[1, [['22f', 2.4, 1.9], ['fx', 2.4, 2.9], ['fx', 2.2, 2.7], ['ff', 1.2, 1.8], ['ff', 0.8, 2.6]]], [0.6, [['ff', 2.4, 3.1], ['ff', 1.2, 0.9], ['22f', 2.4, 1.9], ['fx', 2.2, 2.7]]]]) for (const [sig, from, to] of pulls) {
-      byPiece = 0; const all = pulled(on, sig, from, to, 40, 60, { zoom }), what = `${sig} from ${from} to ${to} at ${zoom}`, pieces = all.filter((x, i) => x.piece !== (i ? all[i - 1].piece : from)).length;
-      assert.ok(all.every(({ win, blend, piece }) => win && blend > 0.9 && Math.abs(win.round - piece) < 1e-9 && 2 * win.half[0] > win.round), `${what}: ${Math.min(...all.map((x) => x.blend ?? 0))}, over ${all.at(-1).win?.half} for a round of ${all.at(-1).win?.round}`);
-      assert.ok(pieces >= 4 && byPiece >= pieces && byPiece <= 2 * pieces, `${what}: ${pieces} new pieces, and ${byPiece} fillings by them`);
-    }
-    // (a hand that slides the picture has it filled anew as well, and the piece is the same)
-    const frame = on.open('fx', 'geodesic'), { picToDom } = frame; for (let i = 0; i < 40; i++) frame(); fills = byPiece = 0; for (let i = 0; i < 40; i++) frame(1, { picToDom: { ...picToDom, M: mul(picToDom.M, tx(0.02 * i)) } }); assert.ok(fills > 10 && byPiece === 0, `a hand on f×: ${fills} fillings, ${byPiece} by the piece`);
-  } finally { on.close(); }
-});
-
-// (at a Length of 1.7 the wide window is worth no more than the piece's own ink. It fades there as it always did, and then the one over a round opens: held till the repeats were alike again it was four seconds of rows of balls)
-test('a pull that ends on a short tube has the window over a round within a second and a half', () => {
-  const on = desk(1376, 760);
-  try {
-    for (const [sig, from, to] of [['ff', 2.4, 1.2], ['ff', 2.4, 1.7]]) {
-      const all = pulled(on, sig, from, to, 40, 140), last = all.findLastIndex((x, i) => i && x.piece !== all[i - 1].piece), whole = all.findIndex(({ win, blend }, i) => i > last && win && Math.abs(win.round - to) < 1e-9 && 2 * win.half[0] > win.round && blend > 0.9);
-      assert.ok(whole > last && whole - last < 90, `${sig} from ${from} to ${to}: ${whole - last} pictures after the last new piece`);
-    }
-  } finally { on.close(); }
 });
 
 test('a zoom in and out again leaves the strip\'s window its ink, however often its grid is another', () => {
@@ -347,9 +331,9 @@ test('and the ring\'s window keeps its ink as well: through a zoom in and out, a
   } finally { on.close(); }
 });
 
-// (by the piece's images, as the strip's window takes it over, all of ff's ink went along by a step of the slider where the window's middle stood half a round from the top and came out on the other side of that: the wall between the two is the new piece's. And in colors it goes by no image, for
+// (by the piece's images, as the strip's window took it over for some hours, all of ff's ink went along by a step of the slider where the window's middle stood half a round from the top and came out on the other side of that: the wall between the two is the new piece's. And in colors it goes by no image, for
 //  a wall changes them, but by the place: there every new piece left a comb of the last one's lines. Seen in Chrome, Tue 29 Dec 2026)
-test('with every new piece a pixel of the ring keeps what it showed in the window, all the way round, in colors too, and wherever the window\'s middle comes out', () => {
+test('with every new piece a pixel of the ring, and of the strip, keeps what it showed in the window, however far round, in colors too, and wherever the window\'s middle comes out', () => {
   const on = desk(1376, 760), { uniform2f, uniform3f } = on.gl; let shown = null, was = null, fills = [];
   // (what the display is told of the window: how far along it the ring's top stands, its round, and how long a repeat is in the piece for one of the ring; and what a filling of it is told)
   on.gl.uniform3f = (at, ...v) => { if (at?.name === 'uHypChildRound') { if (fills.length && was) { fills.at(-1).now ??= v; } was = shown = v; } return uniform3f.call(on.gl, at, ...v); };
@@ -357,8 +341,8 @@ test('with every new piece a pixel of the ring keeps what it showed in the windo
   try {
     // (beside the page's panel ff's ring stands so that the pane's middle shows the place half a round on from the top, and a hair more with every picture)
     const beside = (i) => { const R = 3 * 0.47 * 760, a = (Math.PI / 8) * (0.985 + 0.0006 * i); return { cx: 688 - 0.62 * R * Math.sin(a), cy: 380 + 0.62 * R * Math.cos(a) }; };
-    for (const [sig, from, to, zoom, law, place] of [['ff', 2.4, 2.9, 3, null, beside], ['ff', 1.2, 1.05, 1, null], ['fx', 2.4, 2, 2.5, null], ['f*', 2.4, 2.9, 3, 'c2.0.1'], ['22f', 2.4, 2.1, 7, null]]) {
-      fills = []; was = null; const lens = pulled(on, sig, from, to, 50, 20, { zoom, law, chart: 'ring', ...(place ? { place } : null) }), what = `${sig}${law ? ` ${law}` : ''} from ${from} to ${to} at ${zoom}`, news = lens.filter((x, i) => i && x.piece !== lens[i - 1].piece).map((x) => x.piece);
+    for (const [sig, from, to, zoom, law, place, chart = 'ring'] of [['ff', 2.4, 2.9, 3, null, beside], ['ff', 1.2, 1.05, 1, null], ['fx', 2.4, 2, 2.5, null], ['f*', 2.4, 2.9, 3, 'c2.0.1'], ['22f', 2.4, 2.1, 7, null], ['ff', 2.4, 3.1, 1, null, null, 'geodesic'], ['f*', 2.4, 2, 1, 'c2.0.1', null, 'geodesic'], ['22f', 2.4, 2.1, 2, null, null, 'geodesic'], ['fx', 1.2, 1.5, 1, null, null, 'geodesic']]) {
+      fills = []; was = null; const lens = pulled(on, sig, from, to, 50, 20, { zoom, law, chart, ...(place ? { place } : null) }), what = `${sig}${law ? ` ${law}` : ''} on ${chart} from ${from} to ${to} at ${zoom}`, news = lens.filter((x, i) => i && x.piece !== lens[i - 1].piece).map((x) => x.piece);
       // (the flow's picture and the ink's)
       const dyes = fills.filter((x, i) => i % 2); assert.ok(news.length >= 4 && fills.length === 2 * news.length, `${what}: ${fills.length} fillings for ${news.length} new pieces`);
       let last = from; for (const [i, { held: [by, on_], was: w, now }] of dyes.entries()) {

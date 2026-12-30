@@ -147,6 +147,35 @@ for (const device of pickDevices('laptop,ipad-chrome,pixel-10')) section(`${NOTE
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 25);
 
+// (under a slider the fluid's piece is of a moment ago in most pictures, src/fluid-ring-round.js, ownScale. By the Length of now it did not go round: the ring was cut from rim to hole at its foot, and all but its top leapt with every new piece; and on the strip each repeat but the middle one
+//  leapt half as far as it is long, or left its balls behind in a row, until Tue 29 Dec 2026)
+section(`${NOTE}, and of the geodesic strip, under the slider of the Length in the Jets: in every picture of a pull each repeat is the likeness of the next, all the way round and out to both ends of the pane, and none leaps when the fluid has a new piece`, async () => {
+  const err0 = errors.length, rows = [], told = [];
+  for (const [sig, chart, to] of [['ff', 'ring', 2.9], ['ff', 'geodesic', 2.9], ['22f', 'ring', 2], ['fx', 'geodesic', 2]]) {
+    const { ctx, page } = await stepped(`k=${sig}&chart=${chart}&print=jets&marks=0&dec=0`, 'laptop');
+    const r = await page.evaluate(async (to) => {
+      const S = window.__step, K = window.__ink, fn = window.orbiflow, el = document.querySelector('.card input[type=range]'), from = Number(el.value), out = { from, steps: [], off: { max: 0 }, windows: 0 }; await S.frames(240);
+      const about = () => { const G = fn.paintView().geom, box = document.getElementById('c2').getBoundingClientRect(), stage = document.getElementById('stage2').getBoundingClientRect(); return G.len ? { turn: (2 * Math.PI) / G.repeats, cX: box.left - stage.left + G.cx - 0.5, cY: box.top - stage.top + G.cy - 0.5 } : { dx: Number(el.value) * G.S }; };
+      let A = K.grab();
+      for (let i = 1; i <= 44; i++) {
+        await S.frame(() => { if (i > 40) return; el.value = String(from + ((to - from) * i) / 40); el.dispatchEvent(new Event('input', { bubbles: true })); if (i === 40) el.dispatchEvent(new Event('change', { bubbles: true })); });
+        const B = K.grab(); let sum = 0; for (let k = 0; k < B.o.length; k += 7) sum += Math.abs(B.o[k] - A.o[k]); out.steps.push((7 * sum) / B.o.length); if (i % 4 === 1) { const d = K.beyond(B, B, about()); if (d.max > out.off.max) out.off = { ...d, at: i }; } A = B;
+      }
+      return { ...out, chart: fn.state().chart, to: Number(el.value) };
+    }, to);
+    await ctx.close();
+    const name = `${sig} on the ${chart === 'ring' ? 'ring' : 'strip'} from ${r.from} to ${r.to}`, pull = r.steps.slice(1, 40), middle = [...pull].sort((a, b) => a - b)[20], worst = Math.max(...pull), after = Math.max(...r.steps.slice(40));
+    told.push(`${name}: a repeat is ${pct(r.off.max)} off the next at the most; a picture changes by ${pct(middle)}, at the most ${pct(worst)}, and by ${pct(after)} once the slider stands`);
+    if (r.chart !== chart || !(Math.abs(r.to - to) < 0.02)) rows.push(`${name}: it shows ${r.chart}`);
+    // (the light on the ink comes from one side of the screen: on the ring it lies on another side of each repeat, up to 9 % of white in a few cells)
+    if (!(r.off.max <= (chart === 'ring' ? 0.15 : 0.07))) rows.push(`${name}: in picture ${r.off.at} a repeat is ${pct(r.off.max)} off the next one at (${r.off.x}, ${r.off.y})`);
+    // (the slider goes by hundredths, so one picture in three or four goes twice as far as the others)
+    if (!(worst < 2.6 * middle && after < 1.5 * middle)) rows.push(`${name}: a picture leaps, ${pct(worst)} for ${pct(middle)} in the pull, ${pct(after)} after it`);
+  }
+  ok(rows.length === 0 && told.length === 4, 'ff, 22f and f× in the Jets under the slider of the Length, on the ring and on the strip: in each picture every repeat is the next one\'s likeness, and none changes by much more than the others do', rows.length ? rows.slice(0, 7).join('; ') : `(${told.join('; ')})`);
+  ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
+}, 20);
+
 // (Play: round, as many px of the waist a second as along the band's; by a way of its list a repeat in a period at speed 1, either way round; and the waist stays on its circle)
 for (const sigs of [['ff', 'fx'], ['f*', '22f']]) section(`${NOTE}, on ${sigs.join(' and ')}: Play goes round, as fast on the screen as along the band, and by a way of its list a repeat in a period, either way; and nothing changes but the turn`, async () => {
   const err0 = errors.length, rows = [], told = [];

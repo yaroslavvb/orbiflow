@@ -28,7 +28,7 @@ import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, DEEP_H_PROJECT_GLSL, bindDeepU
 import { RADIAL_GLSL, bindRadialUniform } from './radial-chart.js';
 import { isStripGeom } from './strip-chart.js';
 import { isRingGeom } from './ring-chart.js';
-import { RING_STEP_GLSL, bindRingStep, pieceRound } from './fluid-ring-round.js';
+import { RING_STEP_GLSL, STRIP_TOLD_GLSL, bindRingStep, pieceRound } from './fluid-ring-round.js';
 import { WAVE_ROOM, WAVE_TUNE, packWaves } from './waves.js';
 import { JET_INKS } from './jets.js';
 import { inv3, mul3, toColMajor3, turnAngle } from './gl-math.js';
@@ -230,7 +230,7 @@ uniform mat3 uPicToDom;
 uniform int uWallCount;
 uniform int uMaxFoldSteps;
 uniform float uInradiusCosh;
-${HYP_SCREEN_TO_Q_GLSL}${RING_STEP_GLSL}
+${HYP_SCREEN_TO_Q_GLSL}${RING_STEP_GLSL}${STRIP_TOLD_GLSL}
 ${worstWallGLSL('worstWall', 'uWallCount', MAX_WALLS)}${overWallXYGLSL('overWall')}
 ` + ringsOf(
     '0.5 * (dot(x.xy - A.xy, x.xy - A.xy) - (dot(x.xy - A.xy, x.xy + A.xy) / (x.z + A.z)) * (dot(x.xy - A.xy, x.xy + A.xy) / (x.z + A.z)))',
@@ -274,7 +274,7 @@ void main() {
   }
   // (a pixel of the ring from as many repeats nearer as it has digits for: fluid-ring-round.js)
   vec2 k = vec2(pos.x - uCenter.x, uCenter.y - pos.y) / uRpx;
-  vec3 q = uPicToDom * (uRingStep.x > 0.0 ? ringNearer(k, ringSteps(k)) : screenToQPic(pos));
+  vec3 q = uPicToDom * (uRingStep.x > 0.0 ? ringNearer(k, ringSteps(k)) : uChart == 5 && isStrip() ? stripTold(k, uRingOwn) : screenToQPic(pos));
   q.z = sqrt(1.0 + q.x * q.x + q.y * q.y);
   for (int step = 0; step < 96; step++) {
     if (step >= uMaxFoldSteps || q.z <= uInradiusCosh) break;

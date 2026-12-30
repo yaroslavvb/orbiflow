@@ -2,8 +2,7 @@
 // pixel, the cusps' inks, the hyperbolic fine window and the inks of a colour symmetry.
 
 import { bindDeepUniforms, deepNear } from './hyp-deep-zoom.js';
-import { bindRadialUniform } from './radial-chart.js';
-import { isRingGeom } from './ring-chart.js';
+import { bindRadialUniform, goesByLine } from './radial-chart.js';
 import { ownScale } from './fluid-ring-round.js';
 import { ballOf, fromAnchor, setBall, turnFrom, turnPx } from './ball-near.js';
 import { I3, mul3 } from './gl-math.js';
@@ -68,7 +67,7 @@ export function bindHypChildDisplay(ctx, { G, W, H }, u, hypOn, nTaps, mAlphaR, 
       gl.uniformMatrix3fv(u.uHypChildInvC, false, toColMajor3(near ? mul3(invC, near.S, childPose) : E ? mul3(invC, E, childPose) : invC, mat3Scratch));
     }
     if (u.uHypChildRound != null) {
-      const invC = isRingGeom(G) ? hypZoomGL.childInvC() : null;
+      const invC = goesByLine(G) ? hypZoomGL.childInvC() : null;
       gl.uniform3f(u.uHypChildRound, invC ? Math.asinh((E ? mul3(invC, E, childPose) : invC)[2]) : 0, wi?.round || 0, ownScale(ctx.currentDomain, G));
     }
   } else {

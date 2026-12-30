@@ -238,9 +238,7 @@ uniform vec2 uJoin;               // after how much the new one is to, out of a 
 uniform vec2 uOwnTo;
 uniform mat3 uShiftM;
 uniform float uShiftDet;
-uniform int uByPiece;             // 1: each place has what its image on the piece had, and uHomeThen is the way from the piece into the old window
-uniform mat3 uHomeThen;
-uniform vec2 uHeldTo;             // on a tube's ring whose Length a slider has pulled: a place's way along the old window, by its way along this one, so many times that and so far on; else 0
+uniform vec2 uHeldTo;             // on a tube's ring or its strip, whose Length a slider has pulled: a place's way along the old window, by its way along this one, so many times that and so far on; else 0
 uniform float uMNowDet;
 uniform vec2 uDomCenter;
 uniform vec2 uDomHalf;
@@ -262,17 +260,7 @@ void main() {
   float own = 0.0;
   vec4 ownInk = vec4(0.0);
   if (uForceInit == 0 && uPrevWinHalf.x > 0.005 && uPrevWinHalf.y > 0.005) {
-    mat3 shiftM = uShiftM;
-    float shiftDet = uShiftDet;
-    if (uByPiece != 0) {
-      vec3 home;
-      mat3 toHome;
-      float detHome, off;
-      foldHypDomain(uMNow * fromWin(wNow, uWinMode), uWallTex, uWallCount, uMaxFoldSteps, uInradiusCosh, true, false, home, toHome, detHome, off);
-      shiftM = uHomeThen * toHome * uMNow;
-      shiftDet *= detHome;
-    }
-    vec3 pPrev = shiftM * fromWin(wNow, uWinMode);
+    vec3 pPrev = uShiftM * fromWin(wNow, uWinMode);
     pPrev.z = sqrt(1.0 + pPrev.x * pPrev.x + pPrev.y * pPrev.y);
     vec2 wPrev = uHeldTo.x > 0.0 ? vec2(uHeldTo.x * wNow.x + uHeldTo.y, wNow.y) : toWin(pPrev, uPrevWinMode);
     if (uPrevRound > 0.0) wPrev.x -= uPrevRound * round((wPrev.x - uPrevWinCenter.x) / uPrevRound);
@@ -301,7 +289,7 @@ void main() {
         }
       } else {
         vec2 vPrev = textureLod(uSelf, prevUv, 0.0).xy;
-        vec2 vel = uHeldTo.x > 0.0 ? vPrev : pullBackVelWin(shiftM, shiftDet, uWinMode, wNow, uPrevWinMode, wPrev, vPrev);
+        vec2 vel = uHeldTo.x > 0.0 ? vPrev : pullBackVelWin(uShiftM, uShiftDet, uWinMode, wNow, uPrevWinMode, wPrev, vPrev);
 ` + clampVelGLSL('vel') + `
         o = vec4(vel, 0.0, 1.0);
         return;

@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { chartGeom, project, scalesAt, unproject } from '../src/chart.js';
 import { RADIAL_GLSL, bindRadialUniform } from '../src/radial-chart.js';
 import { alongRing, holeRadius, ringInPane, setRingRound } from '../src/ring-chart.js';
-import { INKS_ROUND_GLSL, pieceRound, RING_STEP_GLSL, windowRound } from '../src/fluid-ring-round.js';
+import { goesWithShape, INKS_ROUND_GLSL, pieceRound, RING_STEP_GLSL, windowRound } from '../src/fluid-ring-round.js';
+import { REMAP_FS } from '../src/fluid-shaders-fold.js';
 import { repeatsUnder } from '../src/ring-copies.js';
 import { ringCopies } from '../src/euclid-chart.js';
 import { standOnBand, waistLength } from '../src/band-line.js';
@@ -205,6 +206,28 @@ test('under the slider of the Length, whose piece is of a moment ago, all the re
     }
   }
   tcClear(); assert.ok(n > 400 && windows > 12 && inked > 40, `${n} pixels, ${windows} windows, ${inked} in inks`);
+});
+
+// (the piece's own ink, which is all that there is where no window lies, stayed where it was on the plane as another piece came under it: a ball near the end of a repeat was left behind by half the pull, and stood beside the new one)
+test('and as the next piece comes its own ink goes with the shape: each place has what stood at the same share of the way round, on the ring and on the strip, and in any other view what stood there', () => {
+  const toss = tosses(97), sh = shader(REMAP_FS); let n = 0;
+  for (const sig of TUBES) for (const [then, next, now] of [[2.4, 2.49, 2.52], [2.4, 2.31, 2.28], [0.8, 0.88, 0.9], [5, 4.8, 4.75]]) for (const chart of ['ring', 'geodesic', 'band']) {
+    const m = makeModel(sig), cut = Object.keys(m.st.cuts)[0], set = (len) => { setLen(m, cut, len); return buildFluidDomain(m); }; tcClear(); setLen(m, cut, then); standOnBand(m); shift(m, tx(0.23)); const a = set(then), b = set(next); setLen(m, cut, now);
+    const pa = picToDomMatrix(m, a), pb = picToDomMatrix(m, b), held = goesWithShape(a, b, { from: pa.M, to: pb.M }, chart), what = `${sig} on ${chart}, ${then} to ${next}, by now ${now}`; assert.equal(!!held, chart !== 'band', what);
+    setRingRound(now); const { uWallW, uWallInv0, uWallInv1, uWallInv2, uWallCount, uInradiusCosh } = told(ring(LAPTOP, 1, [0, 0]), a, pa), res = 256;
+    sh.set({
+      uWallW, uWallInv0, uWallInv1, uWallInv2, uWallCount, uOldInradiusCosh: uInradiusCosh, uMaxFoldSteps: 24, uNewDomCenter: b.domCenter, uNewDomHalf: b.domHalf, uOldDomCenter: a.domCenter, uOldDomHalf: a.domHalf, uRes: res, uIsVel: 0, uMode: 0, uNewSquare: [0, 0, res], uOldSheet: 0, uColorSym: 0, uSheets: 0, uInkAfter: cols(I3),
+      uRemapM: cols(mul(pa.M, inv(pb.M))), uHeldBy: held ? held.by : 0, uToPiece: cols(pb.M), uFromPiece: cols(inv(pb.M)), uOldFoldDye: ([u, v]) => [u, v, 1, 1], uSrc: Object.assign(([u, v]) => [u, v, 0.5, 1], { size: [res, res] }),
+    });
+    for (let i = 0; i < 24; i++) {
+      const at = [Math.floor(res * toss()) + 0.5, Math.floor(res * toss()) + 0.5], z = [0, 1].map((k) => b.domCenter[k] + ((2 * at[k]) / res - 1) * b.domHalf[k]), r2 = z[0] * z[0] + z[1] * z[1]; if (r2 > 0.8) continue;
+      const y = [(2 * z[0]) / (1 - r2), (2 * z[1]) / (1 - r2), (1 + r2) / (1 - r2)]; if (foldPoint(b, y).steps) continue;
+      const p = mulv(inv(pb.M), y), stood = held ? bandPoint((alongRing(p) * then) / next, Math.atan(p[1])) : p, f = foldPoint(a, mulv(pa.M, stood), 400); if (f.steps || byWall(a, f.q, 0.01) || f.q[2] > 9) continue;
+      const w = f.q.map((v) => v / (1 + f.q[2])), want = [0, 1].map((k) => (w[k] - a.domCenter[k]) / (2 * a.domHalf[k]) + 0.5), got = sh.run({ gl_FragCoord: [...at, 0, 1] }).o;
+      n++; assert.ok(Math.hypot(got[0] - want[0], got[1] - want[1]) < 2e-3, `${what}: the place ${alongRing(p).toFixed(3)} along has the ink of ${got.slice(0, 2)}, for ${want}`);
+    }
+  }
+  assert.ok(n > 300, `${n} places`);
 });
 
 test('what comes into the window on the one side has gone out of it on the other: it is taken from there', () => {

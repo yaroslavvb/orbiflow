@@ -8,7 +8,7 @@ import { fluidGroundGLSL, buildCatmull5TapGLSL, CLAMP_TAPS_GLSL, worstWallGLSL, 
 import { LIN_MIP_HELPER_GLSL, fineEddiesGLSL } from './fluid-shaders-shade.js';
 import { starsAtGLSL } from './fluid-shaders-sparks.js';
 import { SHEETS_GLSL } from './fluid-sheets.js';
-import { INKS_ROUND_GLSL, RING_STEP_GLSL } from './fluid-ring-round.js';
+import { INKS_ROUND_GLSL, RING_STEP_GLSL, STRIP_TOLD_GLSL } from './fluid-ring-round.js';
 
 // (a copied piece of surface, "Time + Color", has no grids of its own for its cusps: uCuspCount is -1 there, and uCuspDye0
 // says how much of the ink is shown at each place of its box: fluid-veil.js)
@@ -296,6 +296,7 @@ vec3 screenToFoldQ(vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx) {
     gRound = ringSteps(k);
     return ringNearer(k, gRound);
   }
+  if (isStrip()) return stripTold(vec2(pos.x - center.x, center.y - pos.y) / rpx, uRingOwn);
   if (uUhpPeriod > 0.0) pos.x -= uUhpPeriod * round((pos.x - center.x) / uUhpPeriod);
   return screenToQPic(pos, chart, uhpParam, center, rpx);
 }
@@ -326,7 +327,7 @@ uniform vec2 uHypChildCenter;
 uniform vec2 uHypChildInv2Half;
 uniform float uHypChildFeather;
 uniform vec2 uHypChildDyeSize;
-uniform vec3 uHypChildRound;  // a tube's ring: how far along the waist its top stands from the window's middle, after how much of it the window's picture comes again (fluid-ring-round.js, windowRound), and how long a repeat is in the piece (ownScale)
+uniform vec3 uHypChildRound;  // a tube's ring: how far along the waist its top stands from the window's middle; there and on the strip after how much of it the window's picture comes again (fluid-ring-round.js, windowRound), and how long a repeat is in the piece (ownScale)
 `;
 export const HYP_CHILD_SAMPLE_GLSL = `
 // Only dye is simulated in the window. Composite the parent's current
@@ -360,7 +361,7 @@ vec4 applyHypChild(vec4 baseDye, vec2 pos, float mag) {
     // (a window that fades out where another chart has given way to the ring lies on that one's)
     if (isRing() && uHypChildMode != 2) return baseDye;
     vec2 cUv;
-    vec3 qChild = isRing() ? vec3(0.0) : screenToWindowH(pos, uChart, uUhp, uCenter, uRpx);
+    vec3 qChild = isRing() ? vec3(0.0) : isStrip() ? uHypChildInvC * stripTold(vec2(pos.x - uCenter.x, uCenter.y - pos.y) / uRpx, uHypChildRound.z) : screenToWindowH(pos, uChart, uUhp, uCenter, uRpx);
     if (isRing()) {
       // (the window lies on the band, and a pixel is on that by how far round it is and how far out: from no place of the plane, which has no digits twenty units on)
       vec2 k = vec2(pos.x - uCenter.x, uCenter.y - pos.y) / uRpx, at = vec2(uHypChildRound.z * uRadial.y * atan(k.x, k.y + 1e-12) + uHypChildRound.x, 1.57079633 + uRadial.y * log(max(length(k), 1e-9)));
@@ -401,7 +402,7 @@ uniform float uDpr;
 uniform vec2 uSize;
 uniform vec2 uInvPxScale;
 uniform vec2 uDomCenter;
-uniform vec2 uDomHalf;` + DEEP_H_UNIFORMS_GLSL + DEEP_H_FUNCS_GLSL + RADIAL_GLSL;
+uniform vec2 uDomHalf;` + DEEP_H_UNIFORMS_GLSL + DEEP_H_FUNCS_GLSL + RADIAL_GLSL + STRIP_TOLD_GLSL;
 
 // A colour symmetry (COLOR_TURN_GLSL): what each wall of the way home does to the copy's colours, and the ink of a place in the colours of its copy.
 export const COLOR_SYM_H_GLSL = COLOR_TURN_GLSL + INKS_ROUND_GLSL + `

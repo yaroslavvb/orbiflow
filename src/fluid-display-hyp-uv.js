@@ -13,7 +13,7 @@ import { inkCode, wallCode } from './color-sym.js';
 import { sheetsOf } from './tc-inks.js';
 import { countPasses } from './fluid-display-metrics.js';
 import { UHP_ID, RADIAL_ID } from './chart-ids.js';
-import { bindRingStep, pieceRound } from './fluid-ring-round.js';
+import { bindRingStep, ownScale, pieceRound } from './fluid-ring-round.js';
 
 // A horizontal screen shift is a symmetry only if UHP infinity is this
 // cusp's tip. In its frame the map is then (x,y) -> (±k*x+b,k*y):
@@ -58,7 +58,7 @@ export function bindPeriod(gl, u, domain, M, G, before = null) {
 }
 
 // (the picture of this frame, by every number that says where its pixels fall, on which sheet, and in whose colours)
-const staticUvCand = new Float64Array(30);
+const staticUvCand = new Float64Array(31);
 
 // Whether the picture stands where it stood a frame ago, by those numbers: kept in the cache's key, whose streak counts the
 // frames since it moved, and which is no longer good once it has.
@@ -80,8 +80,10 @@ function standsStill(ctx, frame, M) {
   }
   const colorSym = ctx.currentDomain?.colorSym, perm = frame.picToDom?.colorPerm;
   cand[29] = colorSym && perm ? wallCode(colorSym, inkCode(colorSym, perm), sheetsOf(ctx.currentDomain) && perm[2]) : 0;
+  // (the geodesic strip under a slider shows the piece longer or shorter with every picture, and nothing else of it is another; its far repeats stood still from one new piece to the next)
+  cand[30] = ownScale(ctx.currentDomain, G);
   let sameKey = !frame.shut;
-  for (let i = 0; sameKey && i < 30; i++) sameKey = staticUvKey[i] === cand[i];
+  for (let i = 0; sameKey && i < cand.length; i++) sameKey = staticUvKey[i] === cand[i];
   if (sameKey) {
     uvCache.streak++;
   } else {

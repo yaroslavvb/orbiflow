@@ -374,16 +374,15 @@ const STRIP_LONG = 6;
 // It lies about what of the strip the pane shows, from its foot to its head, wherever its line stands; and along the line over one round of the picture, `round` (fluid-ring-round.js, windowRound), which the strip shows again and again (`once`), or over as
 // much of it as the pane shows. (None of its places is far then, however long the pane is. It is never the longer of the two, for it begins where the pane shows a whole round: from nine tenths of one on, as the ring's does, its texels were up to a tenth larger. A
 // round that is too long for that, three colors at a Length of 4, has the window that the strip had before, where the pane shows no more than STRIP_LONG.)
-function stripWindow(g, W, H, round) {
-  const half = Math.max(W, H) / (2 * g.S), whole = round / 2 / HYP_WIN_OPAQUE, once = round > 0 && half >= round / 2 && whole < STRIP_LONG;
+function stripWindow(g, W, H, round, own) {
+  const half = (own * Math.max(W, H)) / (2 * g.S), whole = round / 2 / HYP_WIN_OPAQUE, once = round > 0 && half >= round / 2 && whole < STRIP_LONG;
   if (!once && half > STRIP_LONG) return noWindow(0.92);
   const win = bandWindow(g, W, H), [foot, head] = stripSides(g).map(bandHeight), room = ((head - foot) / 2) * (1 / HYP_WIN_OPAQUE - 1), lo = Math.max(-STRIP_MOST, foot - room), hi = Math.min(STRIP_MOST, head + room);
-  return hi - lo > 0.05 ? { ...win, winCenter: [0, (lo + hi) / 2], winHalf: [once ? whole : win.winHalf[0], (hi - lo) / 2], round, once } : noWindow(win.wantHalfR);
+  return hi - lo > 0.05 ? { ...win, winCenter: [0, (lo + hi) / 2], winHalf: [once ? whole : own * win.winHalf[0], (hi - lo) / 2], round, once } : noWindow(win.wantHalfR);
 }
 
 // A tube's ring is the band wound round (ring-chart.js), and so its window lies on the band: over one round of its picture along the waist, `round` (fluid-ring-round.js, windowRound), which the ring shows again and again, or over as much of it as the
 // pane shows; and as far out as the strip's, for toward its rim the ring is larger than the band, four times at a Length of .8. (It goes no farther from the top than STRIP_LONG says of the strip's. A piece that is longer has so few px to the unit that its own ink is as fine as the screen.)
-// own: how long a repeat is in the piece, for one of the ring (fluid-ring-round.js, ownScale). The window lies where the piece does.
 function ringWindow(g, W, H, round, own) {
   const shown = ringInPane(g, W, H), seen = shown && { ...shown, mid: own * shown.mid, half: own * shown.half };
   if (!seen || !(round > 0)) return noWindow(0.92);
@@ -399,7 +398,7 @@ function ringWindow(g, W, H, round, own) {
 /**
  * Compute optimal child frame (C, Cinv in SO+(2,1)) and Poincaré-disc half-extent `wantHalfR`
  * for any hyperbolic chart (`disc`, `uhp`, `klein`, `band`) so UHP biases onto the upper visible region
- * and Disc/Klein tightly frame the visible viewport without overshooting. `round`: on a tube's ring and on its geodesic strip, after how much of its waist the picture comes again; `own`: ringWindow.
+ * and Disc/Klein tightly frame the visible viewport without overshooting. `round`: on a tube's ring and on its geodesic strip, after how much of its waist the picture comes again; `own`: how long a repeat is in the piece, for one of the picture (fluid-ring-round.js, ownScale). The window lies where the piece does.
  */
 export function computeHypChildPlan(chart, { W = 800, H = 600, uhpAngle = 0, zoom = 1, G = null, lies = null, round = 0, own = 1 } = {}) {
   const g = G || chartGeom(chart, W, H, uhpAngle, zoom);
@@ -407,7 +406,7 @@ export function computeHypChildPlan(chart, { W = 800, H = 600, uhpAngle = 0, zoo
   if (g.chartId === UHP_ID) return uhpWindow(g, W, H);
   if (g.chartId === BAND_ID) return bandWindow(g, W, H);
   if (isRingGeom(g)) return ringWindow(g, W, H, round, own);
-  return isStripGeom(g) ? stripWindow(g, W, H, round) : discWindow(g, W, H);
+  return isStripGeom(g) ? stripWindow(g, W, H, round, own) : discWindow(g, W, H);
 }
 
 // view maps world to screen. Both the parent and zoom shaders sample
