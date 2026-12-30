@@ -32,8 +32,8 @@ const TURN = 0.18, LINE = 0.2, LEAST = 0.001;
 const RIM_TURN = 0.1, RIM_LEAST = 0.0003;
 /** No edge is halved that is shorter than this; and a half is asked again only if the whole was over by so much: a half bends a quarter as much. */
 const SHORT = 0.025, AGAIN = 2;
-/** But to set right what is turned over along the ways of the sliders sides are halved in so many rounds, down to this length: under two pixels of his laptop's. */
-const TIMES = 8, SHORTEST = 0.004;
+/** But to set right what is turned over along the ways of the sliders sides are halved in so many rounds, down to this length: under four pixels of his laptop's. (Down to half of it a line of 333*i had a notch in the mouth.) */
+const TIMES = 8, SHORTEST = 0.008;
 /**
  * Up to so many points, or this many times as many as the sheet came with, edges are halved for the figure and the print to look smooth: each has its place told anew at every step of a slider. (A
  * surface with four holes had as many before.) A pillow with 19 points would take more: there the edges go first that are farthest beside where they belong.

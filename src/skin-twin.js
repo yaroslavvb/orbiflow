@@ -212,8 +212,8 @@ function roundedHeight(pl, law) {
 }
 /** How round a plate is made where two of its mirrors meet, as a share of its size in its middle. */
 const ROUND = 0.2;
-/** The thorns of a plate, each with how far up it a point of the figure is (skin-ball.js, spikesOn). */
-const thorns = (p) => ((p.plate && p.plate.interiorCones) || []).map(({ u, v, r0 }) => ({ up: ([x, , z]) => Math.max(-0.5, 1 - Math.hypot(p.c[0] - x - u, z - p.c[2] - v) / r0) }));
+/** The thorns of a plate, each with how far up it a point of the figure is (skin-ball.js, spikesOn); `low`: a cone point's, no steeper than the plate can be told by a mesh there (skin-shown.js), and no cusp's horn. */
+const thorns = (p) => ((p.plate && p.plate.interiorCones) || []).map(({ u, v, r0, cusp }) => ({ low: !cusp, up: ([x, , z]) => Math.max(-0.5, 1 - Math.hypot(p.c[0] - x - u, z - p.c[2] - v) / r0) }));
 /** A plate is laid by the rays from its cone point to its rim (conedPlan), and beside one that ends in a corner of the rim the way over the plate turns: these rays, as lines of the cell. The sheet is to have edges along them, and none across. */
 function raysOf(W, read) {
   const { verts, ideal, xi } = W.cell, s = W.sides.findIndex((sd) => sd.cone >= 0), eye = ideal[s] ? xi[s] : verts[s], [{ firstSide, lastSide }] = W.mirrors, ends = [];

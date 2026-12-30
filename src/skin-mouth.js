@@ -49,7 +49,7 @@ export function* evenMouths(sheet, map, ends, size, rest = createRest()) {
   yield* rest();
   /** The figure's own point between some of the mesh, by where they are on the cell. */
   const amid = (v, as, leaf) => { const u = [0, 0, 1]; v.forEach((i, j) => { for (let k = 0; k < 2; k++) u[k] += (as[j] * crowns.U[3 * i + k]) / crowns.U[3 * i + 2]; }); return stand(unitPt(u), leaf); };
-  const shown = whereShown(crowns, Q, sewn, { amid, onto: sheet.onto, spikes: sheet.spikes }), now = (u, leaf) => { const c = crownAt(u), l = leafOf(u, leaf); return c < 0 ? stand(u, leaf) : shown(map.place(u, l, p), l, c); };
+  const shown = whereShown(crowns, Q, sewn, { amid, onto: sheet.onto, spikes: sheet.spikes.filter((x) => !x.low) }), now = (u, leaf) => { const c = crownAt(u), l = leafOf(u, leaf); return c < 0 ? stand(u, leaf) : shown(map.place(u, l, p), l, c); };
   // (the sheet's own points: where its ends are cut off, a little farther up than they were)
   const X = new Float64Array(3 * mesh.n), uv = new Float32Array(2 * mesh.n), pos = new Float32Array(3 * mesh.n);
   for (let v = 0; v < mesh.n; v++) {

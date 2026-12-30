@@ -6,7 +6,8 @@
 // test/fixtures/figure-sums.json has the lines of the code as it was before the figures were made faster (66cb0e6b, Wed 23 Dec 2026); and those of 632, 442, 333
 // and 2222 as they are since Thu 24 Dec 2026, when these four became painted figures: the same balls, point for point, turned and as large as the page has the others.
 // The light of ×, 2×, 3×, ∗×, 22× and ××× is that of src/seam-light.js, of the same day; and the side of the pattern that 18 figures with a mirror or a cross-cap face the eye with is that of
-// src/skin-hand.js: the word alone, for the sums are the same. The line of ∗∗×× is of Sun 27 Dec 2026, when it came into the catalogue.
+// src/skin-hand.js: the word alone, for the sums are the same. The line of ∗∗×× is of Sun 27 Dec 2026, when it came into the catalogue. Those of 22∗∞, o∗∞ and
+// 333∗∞ are of Tue 29 Dec 2026, when their prints lost the teeth by the mouth (src/skin-mouth.js).
 // A change that is meant to change a figure writes them anew: node test/_figure-sums.js > test/fixtures/figure-sums.json
 import { fileURLToPath } from 'node:url';
 import { CATALOGUE, cross, dot, len, sub } from './_unfold-start-helpers.js';

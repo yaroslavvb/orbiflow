@@ -13,8 +13,8 @@
 //                on; crown: for each triangle the number of the crown it is on (two may hang on two necks of a ball, with no way from the one to the other)
 //       Q        the places of its points
 //       sewn     its seams, [{ a, b, turn }] (skin-relax.js)
-//       figure   { amid, onto, spikes }   amid(v, as, leaf): the figure's own point between the points v of the mesh, each counting as `as` says; onto(p): what a place beside the figure is on it; spikes: each with how far up it a
-//                point is (skin-ball.js, spikesOn): there the mesh is far too coarse, and the figure's own points stand
+//       figure   { amid, onto, spikes }   amid(v, as, leaf): the figure's own point between the points v of the mesh, each counting as `as` says; onto(p): what a place beside the figure is on it; spikes: the steep ones, each with how far
+//                up it a point is (skin-ball.js, spikesOn): there the mesh is far too coarse, and the figure's own points stand
 
 import { FLIP_Y, apply, dist, frameToward, inv, mul, unitPt, windOf } from './hyp.js';
 import { between, wayTo } from './skin-relax.js';
@@ -22,6 +22,8 @@ import { between, wayTo } from './skin-relax.js';
 /** The cosh of how far two points of a seam are apart that tell which way it goes. */
 const APART = 1.005;
 const D = new Float64Array(9);
+/** Up a spike's side, from its foot to so far up it, what the mesh shows gives way to the figure's own points: farther up the figure is too steep to be told by a mesh as coarse. */
+const HIGH = 0.5;
 /** A triangle holds a place that is beyond one of its sides by no more than this share of its height. */
 const HOLDS = -0.01;
 
@@ -165,13 +167,18 @@ export function whereShown(mesh, Q, sewn, { amid, onto, spikes }) {
   };
   return ([x, y], leaf, crown) => {
     const t = walk.to(x, y, leaf, crown), v = [T[t], T[t + 1], T[t + 2]], m = bent(v, w, walk.at());
-    if (spikes.some(({ up }) => up(m) > 0)) return amid(v, w, leafAt(mesh, t));
+    let near = 0;
+    for (const { up } of spikes) near = Math.max(near, up(m) / HIGH);
+    if (near >= 1) return amid(v, w, leafAt(mesh, t));
     // (on the mesh's border, the rim and the seams, it is the figure's own point between two of them, and beside it as much the more as it is nearer)
     for (let i = 0; i < 3; i++) if (twin[t + ((i + 1) % 3)] < 0 && w[i] < 1 - 1e-9) {
       const a = (i + 1) % 3, b = (i + 2) % 3, on = 1 - w[i], ends = [v[a], v[b]], as = [w[a] / on, w[b] / on], x = amid(ends, as, leafAt(mesh, t)), had = bent(ends, as, unitPt([0, 1, 2].map((k) => as[0] * Q[3 * ends[0] + k] + as[1] * Q[3 * ends[1] + k])));
       for (let k = 0; k < 3; k++) m[k] += on * (x[k] - had[k]);
     }
-    return onto(m);
+    const p = onto(m);
+    if (!(near > 0)) return p;
+    const own = amid(v, w, leafAt(mesh, t)), s = near * near * (3 - 2 * near);
+    return onto(p.map((x, k) => x + s * (own[k] - x)));
   };
 }
 

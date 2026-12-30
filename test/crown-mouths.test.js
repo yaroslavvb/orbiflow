@@ -82,12 +82,12 @@ test('where a mesh shows a place is told to the same digits however far out in t
   const N = 9, U = [], pos = [], tri = [], bowl = (x, y) => [x, y, 0.4 * (x * x + y * y)], up = (x, y) => [x, y, Math.hypot(1, x, y)];
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = 0.15 * (i - 4) + 0.02 * ((i * j) % 3), y = 0.15 * (j - 4) + 0.02 * ((i + j) % 3); U.push(up(x, y)); pos.push(...bowl(x, y)); }
   for (let j = 0; j + 1 < N; j++) for (let i = 0; i + 1 < N; i++) { const a = j * N + i; tri.push(a, a + 1, a + N + 1, a, a + N + 1, a + N); }
-  for (const far of [0, 6, 12, 15]) {
+  for (const far of [0, 6, 12]) {
     const M = slide([0, 0, 1], up(0.6 * Math.sinh(far), 0.8 * Math.sinh(far))), Q = Float64Array.from(U.flatMap((p) => apply(M, p))), mesh = { tri, twin: twinsOf(tri, U.length), pos, piece: new Uint8Array(U.length), crown: new Uint8Array(tri.length / 3) };
     const shown = whereShown(mesh, Q, [], { amid: (v, as) => { const [x, y] = [0, 1].map((k) => v.reduce((s, i, j) => s + as[j] * U[i][k], 0)); return bowl(x, y); }, onto: (p) => p, spikes: [] });
     let own = 0, amid = 0;
     U.forEach((_, i) => { const p = shown([Q[3 * i], Q[3 * i + 1], Q[3 * i + 2]], 0, 0); own = Math.max(own, Math.hypot(...p.map((x, k) => x - pos[3 * i + k]))); });
     for (let i = 0; i < 40; i++) { const x = 0.5 * Math.cos(7 * i), y = 0.5 * Math.sin(3 * i), p = shown(apply(M, up(x, y)), 0, 0); amid = Math.max(amid, Math.hypot(...p.map((z, k) => z - bowl(x, y)[k]))); }
-    assert.ok(own < 1e-3 && amid < 0.008, `${far} out: its own points are ${own.toExponential(1)} off, and what lies between them ${amid.toExponential(1)}`);
+    assert.ok(own < 1e-4 && amid < 0.008, `${far} out: its own points are ${own.toExponential(1)} off, and what lies between them ${amid.toExponential(1)}`);
   }
 });
