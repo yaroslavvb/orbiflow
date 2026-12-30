@@ -92,8 +92,16 @@ function leastRadiusH(domain, half2, res, cells) {
 
 /** Is the piece's ink as fine as a figure asked for that wears it, or wears it now (plan-surface.js, coatInk)? */
 const isWornInk = (ctx) => ctx.currentDomain?.kind === 'H' && (ctx.worn > 0 || ctx.wornRes === ctx.DYE_RES);
-/** The program that lays the streams of such an ink as ribbons, where any is in the queue; null: there is none to be laid so, or the card has not made it yet. */
-const ribbonOf = (ctx, queue) => (isWornInk(ctx) && queue.some((pkt) => pkt?.stream) ? ctx.lateProgram?.('ink.ribbon') || null : null);
+const WORN = ['ink.ribbon', 'ink.carry', 'ink.mend'];
+/**
+ * The programs of such an ink: the one that lays its streams as ribbons, and the two that carry it, there and back (fluid-gl-step.js, carryDye). They go back by one way, and so all come at once; null: it is no such ink, or the card has not
+ * made them all yet.
+ */
+export function wornPrograms(ctx) {
+  if (!isWornInk(ctx) || !ctx.lateProgram) return null;
+  const [ribbon, carry, mend] = WORN.map((name) => ctx.lateProgram(name));
+  return ribbon && carry && mend ? { ribbon, carry, mend } : null;
+}
 
 /** The ink of these packets, read for the piece's own picture and for the window's (fluid-gl-ink.js). Gives how many draws it is. */
 export function packInk(ctx, queue, cusps) {
@@ -109,7 +117,7 @@ export function packInk(ctx, queue, cusps) {
 function layInk(ctx, inkP, queue, cusps) {
   const { gl, ink, currentDomain, DYE_RES, perfHooks } = ctx, n = packInk(ctx, queue, cusps);
   if (!n) return;
-  const ribbon = ribbonOf(ctx, queue), { prog, u } = ribbon || inkP;
+  const ribbon = queue.some((pkt) => pkt?.stream) ? wornPrograms(ctx)?.ribbon : null, { prog, u } = ribbon || inkP;
   const side = ctx.texSide(DYE_RES);
   gl.useProgram(prog);
   gl.uniform1i(u.uRes, side);

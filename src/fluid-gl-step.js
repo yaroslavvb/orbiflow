@@ -10,7 +10,7 @@ import { anyCuspZoomed, anyCuspVisible, buildCuspPacing } from './fluid-gl-cusps
 import { withClass } from './device-profile.js';
 import * as plan from './plan-fluid-step.js';
 import { prep2D, blitSwap, runSyncVel, runSyncDye } from './fluid-gl-fold.js';
-import { applySplatPacket, applySplatBatch } from './fluid-gl-splats.js';
+import { applySplatPacket, applySplatBatch, wornPrograms } from './fluid-gl-splats.js';
 import { stepHeldChild, stepHypWindow, stepFlatWindow, laySplatsInWindow, windowParts } from './fluid-gl-child-step.js';
 import { sixtiethsOf } from './stream-ink.js';
 import { stepSphereFrame } from './fluid-gl-sphere-step.js';
@@ -351,18 +351,20 @@ function carryDye(ctx) {
   const semilag = dyeOnly || S.dyeAdvect === 'semilag';
   const seep = (!dyeOnly && ctx.seepRate > 0 && ctx.seepCap > 0) ? (1.0 - Math.pow(1.0 - ctx.seepRate, dt2D * 60.0)) : 0.0;
   const reachScaled = Math.max(1, Math.round((ctx.seepReach * DYE_RES) / 512));
+  // (that of a piece that a closed figure wears by the flow at the middle of its way. The others are asked for where they are drawn with alone: one that the first picture did not wait for comes by that, fluid-gl-compile.js, askOwed)
+  const worn = wornPrograms(ctx);
 
   runDyeAdvectPass(
-    ctx, ctx.advectDyeP, dyeFbo.read, null, 2, fuse, dyeOnly ? 0.0 : dt2D,
+    ctx, worn?.carry ?? ctx.advectDyeP, dyeFbo.read, null, 2, fuse, dyeOnly ? 0.0 : dt2D,
     semilag ? dissip : 1.0,
     (semilag && fuse) ? seep : 0.0,
     reachScaled, !semilag && fuse ? dyeTmpFbo.fbo : dyeFbo.write.fbo
   );
   if (!semilag) {
-    if (fuse) runDyeAdvectPass(ctx, ctx.macCormackDyeP, dyeFbo.read, dyeTmpFbo, 3, true, dt2D, dissip, seep, reachScaled, dyeFbo.write.fbo);
+    if (fuse) runDyeAdvectPass(ctx, worn?.mend ?? ctx.macCormackDyeP, dyeFbo.read, dyeTmpFbo, 3, true, dt2D, dissip, seep, reachScaled, dyeFbo.write.fbo);
     else {
       runSyncDye(ctx, dyeFbo.write, dyeTmpFbo);
-      runDyeAdvectPass(ctx, ctx.macCormackDyeP, dyeFbo.read, dyeTmpFbo, -1, false, dt2D, dissip, 0.0, reachScaled, dyeFbo.write.fbo);
+      runDyeAdvectPass(ctx, worn?.mend ?? ctx.macCormackDyeP, dyeFbo.read, dyeTmpFbo, -1, false, dt2D, dissip, 0.0, reachScaled, dyeFbo.write.fbo);
     }
   }
   dyeFbo.swap();

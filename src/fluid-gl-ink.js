@@ -234,7 +234,7 @@ void main() {
 /**
  * The same with the streams of the jets as ribbons that have a side (STREAM_INK, stream-ink.js), as a window of finer ink lays them: for the grid of a piece whose ink is worn by a figure, which has no such window (plan-surface.js, coatInk).
  * A round soft spot is as soft as it is wide on a grid as fine as you like, and a jet left its nozzle on the figure with a glow of 40 px along its side, where the Pattern had an edge of three. The piece's texel is its own home, and its fluid
- * was, when ink was last laid, where the piece's own carrying takes it from. (A pencil's ink and a well's is laid as ever.)
+ * was, when ink was last laid, where the carrying of such an ink takes it from. (A pencil's ink and a well's is laid as ever.)
  */
 export const INK_H_RIBBON_VS = inkHVs('uInkLate');
 export const INK_H_RIBBON_FS = INK_FS_HEAD + `
@@ -254,15 +254,16 @@ void main() {
   vec2 corner = abs(uDomCenter) + uDomHalf / float(sheetsAcross());
   float texel = (uDomHalf.x + uDomHalf.y) / float(uRes), lam = lamOf(z), cell = texel * lam, minR = 0.85 * cell, wide = texel * 2.0 / (1.0 - min(0.36, dot(corner, corner)));
   vec3 q = fromDisc(z);
-  // (straight back by the flow at the texel itself, as the piece's own carrying looks for its ink, DYE_STEP_PREAMBLE_GLSL: the side of this lay joins what the last one's was carried to, within a cell. A window's carrying goes by the flow at the middle
-  //  of the way, and so does its ribbon; by that way the side was 1 to 4 cells beside it here where a fast stream turns, and had a comb along its outside, a tooth to a step: 237 at nozzles of 0.8, Tue 29 Dec 2026)
-  vec3 back = fromDisc(z - (uInkGap / lam) * texture(uInkFlow, uvDom).xy) - q;
+  // (back by the flow at the middle of the way, and round its bend, hStreamBack of the window's: as such an ink is carried, DYE_MIDWAY_GLSL, and by the same reading of the flow. So the side of this lay joins what the last one's was carried to. While the
+  //  piece was carried by the flow at the texel the two were 1 to 4 cells apart where a fast stream turns, and it had a comb along its outside, a tooth to a step: 237 at nozzles of 0.8, Tue 29 Dec 2026)
+  vec2 zMid = z - (0.5 * uInkGap / lam) * texture(uInkFlow, uvDom).xy, zWas = z - (uInkGap / lamOf(zMid)) * texture(uInkFlow, zToUv(zMid, uDomCenter, uDomHalf, sheet)).xy;
+  vec3 back = fromDisc(zWas) - q, bend = uInkRate > 1.0 ? back - 2.0 * (fromDisc(zMid) - q) : vec3(0.0);
   float back2 = max(0.0, mdot(back, back));` + inkLoopGLSL({
   hyperbolic: true, sheet: 'sheet',
   stream: {
     vars: 'vec2 rank = vec2(0.0);\n    vec3 acc = vec3(0.0), dom = vec3(0.0), domAt = vec3(0.0, 0.0, 1.0);\n    float cut = 1.0, coarse = 0.0;',
     open: 'acc = vec3(0.0); dom = vec3(0.0); coarse = zStreamCoarse(r, wide, times); cut = zStreamCut(r, back2, uInkGap, uInkLate, times);',
-    copy: 'hStreamCopy(acc, dom, domAt, q, at.xyz, back, vec3(0.0), back2, cut, r2Inv, times);',
+    copy: 'hStreamCopy(acc, dom, domAt, q, at.xyz, back, bend, back2, cut, r2Inv, times);',
     late: 'uInkLate',
   },
   lay: `          if (uInkHow[ink].z > 0.5) cur = zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, r2Inv, cell, coarse, uInkFlow, zToUv(toDisc(domAt), uDomCenter, uDomHalf, sheet), 1.0, uInkCol[ink].rgb, uInkHow[ink].w, times);

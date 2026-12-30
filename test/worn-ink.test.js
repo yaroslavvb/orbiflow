@@ -11,7 +11,7 @@ import { flatEngine, readTheirTarget } from './_fluid-card.js';
 import { shader } from './_glsl-card.js';
 import * as INK from '../src/fluid-gl-ink.js';
 import { SPARK_SHADERS } from '../src/fluid-gl.js';
-import { ADVECT_DYE_FS, MACCORMACK_DYE_FS } from '../src/fluid-shaders-sim.js';
+import * as STEP_TEXTS from '../src/fluid-shaders-sim.js';
 import { buildFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
 import { buildJets, jetPackets } from '../src/jets.js';
 import { cutsOf, makeModel, parseSignature } from '../src/model.js';
@@ -125,6 +125,7 @@ test('nothing of it is on a phone, a tablet or another card: there the figure as
     try {
       const { draws, grid } = J.frames(30, 1.29, { worn: 0 });
       assert.ok(grid <= 1024 && draws.some((d) => ends(d, INK.INK_H_FS)) && !draws.some((d) => ends(d, INK.INK_H_RIBBON_FS)), device);
+      assert.ok(draws.some((d) => ends(d, STEP_TEXTS.ADVECT_DYE_FS)) && !draws.some((d) => ends(d, STEP_TEXTS.ADVECT_DYE_MIDWAY_FS) || ends(d, STEP_TEXTS.MACCORMACK_DYE_MIDWAY_FS)), `${device}: and carries its ink as ever`);
       for (const d of paints(draws)) assert.ok(!d.u.uHypSparkOver, `${device}: the stars are in the ink`);
     } finally { J.end(); }
   }
@@ -149,10 +150,22 @@ test('a jet leaves its nozzle on a worn ink with a side of a few cells, where a 
   assert.ok(round.wide > 0.5 * nozzle && round.wide > 8 * ribbon.wide, `and ${round.wide} of a round spot, whose nozzle is ${nozzle.toFixed(0)} wide`);
 });
 
-test('where a fast stream turns, the side that a lay gives it stands within a cell of the one that the last lay gave it, as the piece\'s own carrying has taken that on: else it has a tooth to a step', () => {
+/** The two programs by which the engine carries the ink of a piece that a figure wears, back along the flow and then mended by the way on: their texts, as the card is handed them. */
+function carriersOf(sig) {
+  const J = jetsOn(sig);
+  try {
+    J.frames(4, 1.3, { worn: WORN }); J.draws.length = 0; J.f.step(1 / 60, { dyeAdvect: 'maccormack' });
+    const carry = J.draws.filter((d) => d.u.uDissip !== undefined && d.u.uDye !== undefined);
+    return [false, true].map((mended) => Object.values(STEP_TEXTS).find((text) => carry.some((d) => (d.u.uDyeHat !== undefined) === mended && ends(d, text))));
+  } finally { J.end(); }
+}
+
+test('where a fast stream turns its side goes on evenly from one step to the next: a lay follows the fluid round the bend, the ink is carried round it and not across, and what the way back lost the way on mends', () => {
+  // (each of them went straight, by the flow at the texel, and in a bend the way back and the way on are two: they missed each other by the step's square over its radius. The mending took that for ink that was lost, and the inner side of the bend beside
+  //  2223's nozzle had a tooth to a step, 4 px apart and 10 levels deep and more. Found Tue 29 Dec 2026; 237 at nozzles of 0.8 had had one on the outer side, by a lay that went another way than the ink)
   const RES = 1408, half = 0.8, cell = (2 * half) / RES, gap = 1 / 60, mix = (p, q, t) => p.map((v, k) => v + (q[k] - v) * t);
   const lam = (x, y) => 2 / (1 - x * x - y * y), home = Object.assign(() => [-1000, 0, 1, 0], { size: [RES, RES] }), run = (src) => { const sh = shader(plainInts(src)); return (more, [x, y]) => sh.run({ ...more, gl_FragCoord: [x, y, 0, 1] }).o[3]; };
-  const ribbon = run(INK.INK_H_RIBBON_FS), hat = run(ADVECT_DYE_FS), mended = run(MACCORMACK_DYE_FS);
+  const ribbon = run(INK.INK_H_RIBBON_FS), [hat, mended] = carriersOf('2223').map(run);
   /** A picture whose cells are `of`, read as a card reads one. */
   const picture = (of) => {
     const known = new Map(), at = (i, j) => { const k = i + j * RES; if (!known.has(k)) { const v = of(i + 0.5, j + 0.5); known.set(k, [v, v, v, v]); } return known.get(k); };
@@ -162,13 +175,13 @@ test('where a fast stream turns, the side that a lay gives it stands within a ce
   for (const [R, turn, r] of [[200, 0.15, 20], [120, 0.3, 14], [80, 0.35, 12]]) {
     const flow = Object.assign(([u, v]) => { const x = (2 * u - 1) * half, y = (2 * v - 1) * half, k = (lam(x, y) * turn) / gap; return [-k * y, k * x, 0, 0]; }, { size: [224, 224] });
     const piece = { uRes: RES, uFoldDye: home, uDomCenter: [0, 0], uDomHalf: [half, half], uColorSym: 0, uSheets: 0 }, x0 = R * cell, l = lam(x0, 0), wide = r * cell * l;
-    const lay = { ...piece, uInkCount: 1, uInkAt: [[l * x0, 0, l - 1, 0]], uInkCol: [[1, 1, 1, -1]], uInkHow: [[wide, wide, 1, 0]], uInkFlow: flow, uInkGap: gap, uInkLate: 1, uInkRate: 1, vAll: 1, vList: [0, 0, 0, 0] };
+    const lay = { ...piece, uInkCount: 1, uInkAt: [[l * x0, 0, l - 1, 0]], uInkCol: [[1, 1, 1, -1.25]], uInkHow: [[wide, wide, 1, 0]], uInkFlow: flow, uInkGap: gap, uInkLate: 1, uInkRate: 1.25, vAll: 1, vList: [0, 0, 0, 0] };
     const step = { ...piece, uVelocity: flow, uMode: 0, uDt: gap, uDissip: 1, uFrieze: 0, uFuseSync: 0, uInv: [1, 0, 0, 1], uSeepRate: 0, uSeepCap: 0, uSeepReach: 1, uHasFunnel: 0 };
-    /** How far out along a ray the ink falls to a half; by the mean of four rays by which the last lay's ends and this one's is whole. */
-    const sideOf = (ink, rays = [0.92, 0.94, 0.96, 0.98]) => rays.reduce((sum, k) => { const c = Math.cos(k * turn), s = Math.sin(k * turn); let was = 1; for (let d = R; ; d += 0.25) { const v = ink([RES / 2 + d * c, RES / 2 + d * s]); if (v < 0.5) return sum + (d - (0.25 * (0.5 - v)) / (was - v)) / rays.length; was = v; } }, 0);
-    const before = sideOf((at) => ribbon(lay, at), [0]), dye = picture((x, y) => { const v = Math.max(0, Math.min(1, 0.5 - (Math.hypot(x - RES / 2, y - RES / 2) - before) / 3)); return v * v * (3 - 2 * v); });
-    const there = picture((x, y) => hat({ ...step, uDye: dye }, [x, y])), after = picture((x, y) => mended({ ...step, uDye: dye, uDyeHat: there }, [x, y])), carried = sideOf(([x, y]) => after([x / RES, y / RES])[0]), laid = sideOf((at) => ribbon(lay, at));
-    assert.ok(before - carried > 1.5, `the grid takes a side ${(before - carried).toFixed(1)} cells in where it bends so much`);
-    assert.ok(Math.abs(laid - carried) < 1, `${R} cells out, ${(R * turn).toFixed(0)} a step: the next lay's side is ${(laid - carried).toFixed(2)} cells from there`);
+    /** How far out the ink falls to a half on a ray so many steps down the stream. */
+    const sideOf = (ink, k) => { const c = Math.cos(k * turn), s = Math.sin(k * turn); let was = 1; for (let d = R; ; d += 0.25) { const v = ink([RES / 2 + d * c, RES / 2 + d * s]); if (v < 0.5) return d - (0.25 * (0.5 - v)) / (was - v); was = v; } };
+    // (what one lay leaves, carried on for a step, and the next one over that: along the two steps the outline of both is as far out as the nozzle has it)
+    const at0 = (at) => ribbon(lay, at), nozzle = sideOf(at0, 0), dye = picture((x, y) => at0([x, y])), there = picture((x, y) => hat({ ...step, uDye: dye }, [x, y])), after = picture((x, y) => mended({ ...step, uDye: dye, uDyeHat: there }, [x, y]));
+    const both = (at) => { const now = at0(at); return now + (1 - now) * after([at[0] / RES, at[1] / RES])[0]; }, off = [0.3, 0.5, 0.7, 0.9, 1, 1.1, 1.3, 1.5, 1.7].map((k) => sideOf(both, k) - nozzle);
+    assert.ok(Math.max(...off.map(Math.abs)) < 0.3, `${R} cells out, ${(R * turn).toFixed(0)} a step: the side of two lays is ${off.map((v) => v.toFixed(2)).join(' ')} cells off along the two steps`);
   }
 });
