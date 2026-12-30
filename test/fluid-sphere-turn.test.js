@@ -15,7 +15,7 @@ import { makeModel } from '../src/model.js';
 import { buildFluidDomain, picToDomMatrix, tcSigOf } from '../src/fluid-domain.js';
 import { tcSet, tcClear, tcInfo, tcParse } from '../src/tc-store.js';
 import { turnFor, turnHues, inkStrength, turnMeet, turnSolveSteps, turnInkSteps, turnTimes, TURN_SHOTS } from '../src/tc-turn.js';
-import { inkMouths, inkAt } from '../src/jet-packets.js';
+import { inkMouths, inkAt, inkRate } from '../src/jet-packets.js';
 import { buildJets, jetPackets, jetRadius, JET_ENGINE, tcInk, tcRecolour } from '../src/jets.js';
 import { apply3, cross3, dot3, norm3, scale3, add3, sub3, transpose3 } from '../src/gl-math.js';
 import { createTurnGL } from '../src/fluid-turn-gl.js';
@@ -839,7 +839,7 @@ test('a nozzle that blows has on the ball the ink that it lays, one that catches
       const ink = [0, 0, 0, 0], before = pictureBefore(at); let bare = 1;
       for (let i = Math.ceil(48 * (at - before) - 1e-6) - 1; i >= 0; i--) {
         const part = Math.min(1 / 48, at - before - i / 48), sum = [0, 0, 0]; let all = 0;
-        mouths.forEach((m, k) => { const [r, g, b, w] = inkAt(set, [m], before + (i + 0.5) / 48 + 1 / 120, one), x = Math.min(...images[k].map((q) => dot3(sub3(q, y), sub3(q, y)))) / w ** 2, much = w > 0 ? 90 * part * (x < 8 ? Math.exp(-((x / 1.7) ** 2)) : 0) : w < 0 ? 8.4 * part * (1 - smooth((x - 0.42) / 0.58)) : 0; all += much; [r, g, b].forEach((c, j) => { sum[j] += much * c; }); });
+        mouths.forEach((m, k) => { const [r, g, b, w] = inkAt(set, [m], before + (i + 0.5) / 48 + 1 / 120, one), x = Math.min(...images[k].map((q) => dot3(sub3(q, y), sub3(q, y)))) / w ** 2, much = w > 0 ? 90 * inkRate() * part * (x < 8 ? Math.exp(-((x / 1.7) ** 2)) : 0) : w < 0 ? 8.4 * part * (1 - smooth((x - 0.42) / 0.58)) : 0; all += much; [r, g, b].forEach((c, j) => { sum[j] += much * c; }); });
         const take = bare * (1 - Math.exp(-all)); if (all > 0) [...sum.map((c) => c / all), 1].forEach((c, j) => { ink[j] += take * c; }); bare -= take;
       }
       return ink;

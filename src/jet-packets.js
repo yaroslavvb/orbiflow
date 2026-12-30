@@ -5,7 +5,7 @@ import { TAU } from './hyp.js';
 import { clamp, mix3 } from './gl-math.js';
 import { JET_INKS } from './ink-palette.js';
 import { MAX_JETS, TUNE } from './jet-look.js';
-import { NOZZLE_MOST } from './nozzle.js';
+import { nearMirror, NOZZLE_MOST } from './nozzle.js';
 import { toldOf } from './fluid-domain-copies.js';
 
 /** The ink a jet or a well is drawn in: its own of JET_INKS, or under a colour symmetry the ink of its slot (buildJets). */
@@ -252,10 +252,25 @@ function shadeOf(j) {
 /** How far a jet or a well that has just appeared has come up (0 to 1). */
 const liveOf = (o) => (o.live === undefined ? 1 : smooth(clamp(o.live, 0, 1)));
 
+/**
+ * Where the jet j lays its ink at each of its copies, in their order (on a flat piece at its one place), if that is not where it blows; else null.
+ * A nozzle beside a mirror and its image in that are one plume, whose two inks just meet on the mirror at the full size. Narrower ones left a dark line between them, and in the window of a zoom a hard black one: in the page's own opening view, at the
+ * size that it opens with (Tue 29 Dec 2026). So the ink stands as much nearer to the mirror as it is narrower, and a little more (`nearMirror`; `off`, `to`: jets.js, tellMirror). The plume is whole at every size then, and only slimmer. The push stays, for the flow is the same at any size. `size`: that of the nozzles, where another is asked than they have now (the film of time that runs backwards keeps what was laid before: fluid-mouths-gl.js).
+ */
+export function inkPlaces(j, size = TUNE.ink) {
+  if (!(j.off > 0 && size < 1)) return null;
+  if (j.laidFor !== size) {
+    const d = (1 - nearMirror(size)) * j.off, isH = !!j.q, [c, s] = j.uv ? [1, d] : isH ? [Math.cosh(d), Math.sinh(d)] : [Math.cos(d), Math.sin(d)];
+    const goTo = (p, way) => p.map((x, i) => c * x + s * way[i]);
+    j.laidFor = size;
+    j.laidAt = j.uv ? [goTo(j.uv, j.to)] : j.copies.map((o) => goTo(isH ? o.q : o.p, o.to));
+  }
+  return j.laidAt;
+}
 /** How wide a jet of the radius r lays its ink where its flash and its dark part stand (`beat`); `live`: how far it has come up. */
 const inkRadius = (r, live) => TUNE.ink * r * (0.34 + 0.66 * live) * (!now.flashing ? 1 : now.dark * beat.dark > 0 ? 0.84 + 0.26 * now.dark * beat.dark : 0.8 + 0.45 * beat.fl);
 /**
- * How many times as fast a jet lays its ink as one of the page's own size does (nozzle.js). The flow is the same at any size, so what passes a nozzle that is five times as narrow is under it for a fifth of the time: laid as fast as ever
+ * How many times as fast a jet lays its ink as one of the full size does (nozzle.js). The flow is the same at any size, so what passes a nozzle that is five times as narrow is under it for a fifth of the time: laid as fast as ever
  * its streams had so much less ink in them, and were dim. What a parcel of the fluid gets goes by the rate times the width, over its speed, and with this it is the same at any size.
  */
 export const inkRate = () => (TUNE.ink > 0 ? Math.max(1, 1 / TUNE.ink) : 1);
@@ -284,15 +299,17 @@ function jetPacket(j, ji) {
   const ang = TUNE.sway * j.sway * Math.sin(beat.sway) + (j.turn ? 0.25 * j.turn * Math.sin(beat.turn) : 0);
   const push = ((u * u) / (2 * r)) * step * wave * live;
   const ca = push * Math.cos(ang), sa = push * Math.sin(ang);
-  const dyeRadius = inkRadius(r, live), rate = inkRate();
+  const dyeRadius = inkRadius(r, live), rate = inkRate(), at = inkPlaces(j);
   let pkt;
   if (kind === 'E') {
     pkt = { kind: 'E', uv: j.uv, v: [ca * j.ahead[0] + sa * j.left[0], ca * j.ahead[1] + sa * j.left[1]], color, colorWas, radius: r, dyeRadius, inkRate: rate, stream: true };
+    if (at) pkt.inkUv = at[0];
   } else {
     const jc = j.copies, nc = jc.length, copies = new Array(nc), isH = kind === 'H';
     for (let ci = 0; ci < nc; ci++) {
       const c = jc[ci], vx = ca * c.a[0] + sa * c.l[0], vy = ca * c.a[1] + sa * c.l[1];
       copies[ci] = isH ? toldOf(c, { q: c.q, v: [vx, vy] }) : { p: c.p, v: [vx, vy, ca * c.a[2] + sa * c.l[2]] };
+      if (at) copies[ci].ink = at[ci];
     }
     // (the sphere's window keeps its soft spot: STREAM_INK's note, fluid-zoom-core.js, has what a ribbon did there)
     pkt = isH ? { kind: 'H', copies, color, colorWas, radius: r, dyeRadius, inkRate: rate, stream: true } : { kind: 'S', splats: copies, copies, color, radius: r, dyeRadius, inkRate: rate };

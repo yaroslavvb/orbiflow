@@ -1,12 +1,18 @@
-// nozzle.js — how large the Jets' nozzles are, on one scale with Orbiflow Mini: at 1 a jet is a large soft ball of ink, as the page opens, and at 0.2 it comes from the
-// very small nozzle that Mini opens with. It is the width of the ink alone. The flow is the same at any size.
+// nozzle.js — how large the Jets' nozzles are, on one scale with Orbiflow Mini: at 1 a jet is a large soft ball of ink, and at 0.2 it comes from a very small nozzle. It is the
+// width of the ink alone, and beside a mirror how near to that it is laid (inkPlaces of jet-packets.js). The flow is the same at any size.
 //
 // His word, typed Mon 28 Dec 2026, about 16:54, after Mini had got the small nozzle: "Can you make this a parameter to Jets, which appears on long press? I want to
-// experiment with it. Identify the relevant parameter which lets me get the old view and the new view". An address says `nozzle=` only where the slider stands elsewhere
-// than here.
-export const JETS_NOZZLE = 1;
+// experiment with it. Identify the relevant parameter which lets me get the old view and the new view". The page opened with 1 then and Mini with 0.2, until he had tried
+// them. Typed Tue 29 Dec 2026, about 11:06: "make the 0.8 nozzle size the default for mini and full". An address says `nozzle=` only where the slider stands elsewhere than
+// here, and Mini has the same number in mini/viewer/link.js.
+export const JETS_NOZZLE = 0.8;
 /** The slider's ends and its step. */
 export const NOZZLE_LEAST = 0.1, NOZZLE_MOST = 1, NOZZLE_STEP = 0.05;
+/**
+ * How far from a mirror a nozzle of that size lays its ink, as a part of how far off it blows, which is where one of the full size lays it: as much nearer as it is narrower, and a little more. For nearer to the mirror the
+ * fluid is faster, and a stream so much thinner. With the first alone every stem at the corners of order 7 of ∗732 had a dark line down its middle on his laptop, from 6 times on, and none at the full size.
+ */
+export const nearMirror = (size) => size * (1 - 0.25 * (1 - size));
 
 /** The size that `v` means, on a step of the slider; what is no size means the one that the page opens with. */
 export function nozzleOf(v) {

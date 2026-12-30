@@ -5,7 +5,7 @@
 // fluid is under a narrow nozzle for a shorter time, and laid as fast as ever its streams were dim; and it goes several of its widths in a step, and they were strings of beads. Such a
 // nozzle lays its ink as many times as fast as it is narrower, along the way that the fluid goes from one lay to the next (NARROW_INK_GLSL, fluid-shaders-common.js).
 //
-// Held here: at the page's own size nothing is another; at any other the jets' ink alone is laid so, by every program there is for it, each run by its own text with the numbers that
+// Held here: at the full size nothing is another; at any other the jets' ink alone is laid so, by every program there is for it, each run by its own text with the numbers that
 // the engine handed it; and a stream has the same ink in it at any size. What a zoom window makes of it is in stream-ink.test.js too, and the film of time that runs backwards in
 // fluid-walk.test.js.
 import { createFluidStep } from '../src/fluid-step.js';
@@ -14,26 +14,33 @@ import assert from 'node:assert/strict';
 import { makeModel, parseSignature } from '../src/model.js';
 import { buildFluidDomain, starterSplats, strokeSplats } from '../src/fluid-domain.js';
 import { buildJets, jetPackets, setJetLook, TUNE } from '../src/jets.js';
-import { JETS_NOZZLE, NOZZLE_LEAST } from '../src/nozzle.js';
+import { inkPlaces } from '../src/jet-packets.js';
+import { JETS_NOZZLE, nearMirror, NOZZLE_LEAST } from '../src/nozzle.js';
 import { inkKind, NARROW_INK_GLSL } from '../src/fluid-shaders-common.js';
 import { encodeSplatGain } from '../src/fluid-zoom-core.js';
-import { fluidSubstepsForQueue } from '../src/fluid-substeps.js';
+import { buildSubstepSplatQueue, fluidSubstepsForQueue } from '../src/fluid-substeps.js';
 import { INK_TILE } from '../src/fluid-gl-ink.js';
+import { createSparkBirths } from '../src/fluid-spark-births.js';
 import { resetFlags, setFlags } from '../src/flags.js';
-import { fromDisc, mul, rot, tx } from '../src/hyp.js';
-import { TC_PERIOD } from '../src/tc-store.js';
+import { dist, fromDisc, mul, rot, toDisc, tx } from '../src/hyp.js';
+import { tcClear, tcParse, TC_PERIOD, tcSet } from '../src/tc-store.js';
+import { tcSigOf, tcSetRetryMs } from '../src/fluid-domain.js';
+import { tangentBasis } from '../src/fluid-domain-copies.js';
 import { flatEngine } from './_fluid-card.js';
 import { shader } from './_glsl-card.js';
 
-const SIZES = [1, 0.5, 0.2, NOZZLE_LEAST];
+/** The full size first, beside which every other is set, and among those the one that the page opens with. */
+const SIZES = [1, JETS_NOZZLE, 0.5, 0.2, NOZZLE_LEAST];
 /** What `go` gives with the nozzles at that size. */
 function at(size, go) { const was = TUNE.ink; TUNE.ink = size; try { return go(); } finally { TUNE.ink = was; } }
 const pieceOf = (sig) => { const m = makeModel(parseSignature(sig)), d = buildFluidDomain(m); return { m, d, set: buildJets(m, d) }; };
+/** A packet but for where its ink is laid, if that is elsewhere than it blows (inkPlaces). */
+const bare = ({ inkUv, copies, splats, ...rest }) => { const of = copies?.map(({ ink, ...c }) => c); return { ...rest, ...(copies && { copies: of }), ...(splats && { splats: of }) }; };
 const near = (a, b, by = 1e-12) => Math.abs(a - b) <= by * Math.max(1e-9, Math.abs(b));
 
 test('at another size a jet lays a narrower spot as many times as fast, a well is a smaller ball that is laid as fast as ever, and nothing else of a step is another', () => {
-  assert.deepEqual([JETS_NOZZLE, TUNE.ink], [1, 1], 'the page opens with the large soft ball');
-  let jets = 0, wells = 0, sparks = 0;
+  assert.deepEqual([JETS_NOZZLE, TUNE.ink], [0.8, 0.8], 'the page opens a little below the large soft ball');
+  let jets = 0, wells = 0, sparks = 0, elsewhere = 0;
   for (const look of ['glow', 'fill']) {
     setJetLook(look);
     // (a wallpaper, a strip, a rosette, the disc with corners, cusps and funnels, and balls)
@@ -44,7 +51,9 @@ test('at another size a jet lays a narrower spot as many times as fast, a well i
         assert.equal(packets.length, steps[0][k].length);
         packets.forEach((pkt, i) => {
           const { radius, dyeRadius, inkRate, ...rest } = pkt, { radius: radius1, dyeRadius: dyeRadius1, inkRate: rate1, ...own } = steps[0][k][i], name = `${look}, ${sig} at ${size}`;
-          assert.deepEqual(rest, own, `${name}: the pushes, the places, the colours and the sparks`);
+          assert.deepEqual(bare(rest), own, `${name}: the pushes, the places, the colours and the sparks`);
+          const isElsewhere = !!(pkt.inkUv || pkt.copies?.[0].ink); elsewhere += isElsewhere;
+          assert.ok(!isElsewhere || (size < 1 && !pkt.inkOnly), `${name}: only a jet's ink is laid elsewhere than it blows, and none at the full size`);
           assert.ok(near(dyeRadius, size * dyeRadius1), `${name}: ${dyeRadius} wide, for ${dyeRadius1}`);
           if (pkt.inkOnly) { assert.ok(near(radius, size * radius1) && inkRate === undefined, `${name}: a well`); wells++; } else { assert.equal(radius, radius1, `${name}: a jet pushes as wide as ever`); assert.ok(near(inkRate, 1 / size) && rate1 === 1, `${name}: a jet's ink ${inkRate} times as fast`); jets++; }
           sparks += pkt.sparks || 0;
@@ -53,11 +62,60 @@ test('at another size a jet lays a narrower spot as many times as fast, a well i
     }
   }
   setJetLook('glow');
-  assert.ok(jets > 5000 && wells > 500 && sparks > 100, `${jets} jets, ${wells} wells, ${sparks} sparks`);
+  assert.ok(jets > 5000 && wells > 500 && sparks > 100 && elsewhere > 500, `${jets} jets, ${elsewhere} beside a mirror, ${wells} wells, ${sparks} sparks`);
   // (a jet that is narrow of itself has two steps of the fluid to a frame, and one where it is slow. How many it has is not to go by its ink)
   const steps = SIZES.map((size) => at(size, () => ['*238', '*248', '238', '*642', '2222'].flatMap((sig) => { const { d, set } = pieceOf(sig); return [0.15, 0.3, 0.6, 1].map((part) => Array.from({ length: 20 }, (_, k) => fluidSubstepsForQueue(jetPackets(set, 1 + 0.21 * k, 1 / 60, part * TUNE.speed), d)).join('')); })));
   assert.ok(steps[0].some((x) => x.includes('2')) && steps[0].some((x) => x.includes('1')), String(steps[0]));
   for (const other of steps) assert.deepEqual(other, steps[0]);
+});
+
+// ---- beside a mirror
+
+/** How far apart two places are on a piece's surface. */
+const apart = (d) => (d.kind === 'H' ? dist : d.kind === 'S' ? (a, b) => 2 * Math.asin(Math.min(1, Math.hypot(...a.map((x, i) => x - b[i])) / 2)) : (a, b) => { const u = a[0] - b[0] - Math.round(a[0] - b[0]), v = a[1] - b[1] - (d.frieze ? 0 : Math.round(a[1] - b[1])); return Math.hypot(u * d.e1[0] + v * d.e2[0], u * d.e1[1] + v * d.e2[1]); });
+/** Every copy of the jets of `set`: { j, at: where it blows, ink: where its ink is laid at the size that the nozzles have }. On a flat piece the images under its own turns and mirrors. */
+function copiesOfJets(d, set) {
+  const images = (uv) => d.syms.map(({ M, t }) => [M[0] * uv[0] + M[1] * uv[1] + t[0], M[2] * uv[0] + M[3] * uv[1] + t[1]]);
+  return set.jets.flatMap((j) => { const laid = inkPlaces(j), at = j.uv ? images(j.uv) : j.copies.map((c) => c.q || c.p), ink = !laid ? at : j.uv ? images(laid[0]) : laid; return at.map((p, i) => ({ j, at: p, ink: ink[i], laid: !!laid })); });
+}
+
+// The jets of a mirrored corner blow along the mirror, each beside its image, and those of a mirror by itself away from it, back to back. At the full size the two inks just meet on it. When the page came to open at 0.8 (Tue 29 Dec 2026) a dark line stood between them in its own opening view, and in the window of a zoom a hard black slit.
+test('a jet beside a mirror and its image in that are one plume at any size: their inks go as much nearer to the mirror as they are narrower and a little more, straight towards each other, and the pushes stay', () => {
+  // (the little more: 5 % at the size that the page opens with, none at the full size, and never so much that the two are one spot. Without it ∗732 had a dark line down each stem from 6 times on, 249 px of it on his laptop at 3.4 s of the round where the full size has 34)
+  assert.deepEqual([1, 0.8, 0.5].map((size) => +nearMirror(size).toFixed(6)), [1, 0.76, 0.4375]);
+  for (let size = 1; size > 0.1; size -= 0.05) { const a = nearMirror(size), b = nearMirror(size - 0.05); assert.ok(b < a && a <= size && a > 0.75 * size, `${size.toFixed(2)}: ${a}`); }
+  tcSetRetryMs(0);
+  let pairs = 0;
+  try {
+    for (const [sig, text] of [['*442'], ['*632'], ['*2222'], ['3*3'], ['4*2'], ['2*22'], ['*22i'], ['*642'], ['*238'], ['*732'], ['*3333'], ['2*33'], ['*432'], ['*532'], ['2*3'], ['*66'], ['**'], ['22*'], ['*x'], ['***'], ['2*'], ['i*'], ['*ii'], ['*.'], ['*22*'], ['o**'], ['*3*'], ['*2*'], ['*i*'], ['f*'], ['*'], ['*3*', 't2.r0.0'], ['*2*', 't2.0.0.r0'], ['**', 't2.1.0.1'], ['22*', 't2.0.1.1'], ['*442', 't2.0.0.r0'], ['*442', 'c2.0.0.1_t2.0.0.1'], ['*642', 'c2.0.0.1_t2.0.0.1'], ['*642', 't2.r0.0.0'], ['*432', 't2.0.0.1']]) {
+      const m = makeModel(parseSignature(sig)); tcClear(); if (text) tcSet({ ...tcParse(text), sig: tcSigOf(m) });
+      const d = buildFluidDomain(m), set = buildJets(m, d), far = apart(d), name = `${sig} ${text || ''}`, beside = set.jets.filter((j) => j.off);
+      assert.ok(beside.length > 0 && !!d.tc === !!text, `${name}: ${beside.length} stand beside a mirror${d.tc ? '' : ', and no law'}`);
+      // (all of them, but where a mirror costs time or a colour: there the two sides are of two kinds)
+      if (!text) assert.deepEqual(set.jets.filter((j) => j.kind === 'mirror' && !j.off).map((j) => j.name), [], `${name}: every mirror's own jet is told`);
+      // (near enough for their inks to meet, which end some 1.3 of a nozzle's radii out and are soft there: those of a row, which are farthest, just touch)
+      for (const j of beside) assert.ok(/^(corner|mirror)$/.test(j.kind) && j.off > 0.95 * j.radius && j.off < 1.61 * j.radius, `${name}: ${j.name} is ${(j.off / j.radius).toFixed(2)} of its radii from the mirror`);
+      for (const size of SIZES) at(size, () => {
+        const all = copiesOfJets(d, set);
+        for (const a of all) {
+          assert.equal(a.laid, !!a.j.off && size < 1, `${name} at ${size}: ${a.j.name}`);
+          if (!a.laid) continue;
+          // (its image is a copy of the same jet, or where colours or times are on of another; and near the piece's rim it may be none of those that are listed)
+          const b = all.find((o) => o !== a && Math.abs(far(o.at, a.at) - 2 * a.j.off) < 1e-6 && Math.abs(far(o.ink, a.ink) - 2 * nearMirror(size) * a.j.off) < 1e-6);
+          // (and the two are of one kind: where a mirror costs time or a colour its two sides are two plumes, and stand where they stood)
+          if (b) {
+            pairs++; assert.ok(Math.abs(far(a.at, a.ink) - (1 - nearMirror(size)) * a.j.off) < 1e-6, `${name} at ${size}: ${a.j.name} goes the shortest way`);
+            assert.deepEqual([b.j.tph, !!b.j.tback, b.j.tccNow], [a.j.tph, !!a.j.tback, a.j.tccNow], `${name}: ${a.j.name} and its image ${b.j.name} are of one time and one colour`);
+          }
+          else assert.ok(all.filter((o) => o.j === a.j).indexOf(a) > 0, `${name} at ${size}: the first copy of ${a.j.name} has its image, and their inks are ${2 * nearMirror(size)} times as far apart as the mirror is`);
+        }
+        // Every way in which a step is handed on keeps the places: whole, and as the half of a frame's step (fluid-substeps.js). There a copy was made anew without its own once, and the ink was laid where the jet blows.
+        const packets = jetPackets(set, 2.3, 1 / 60), halves = [false, true].map((last) => buildSubstepSplatQueue(packets, 0.5, last)), places = (p) => p.inkUv || p.copies?.map((c) => c.ink);
+        set.jets.forEach((j, i) => { const its = inkPlaces(j), want = !its ? (d.kind === 'E' ? undefined : j.copies.map(() => undefined)) : d.kind === 'E' ? its[0] : its; for (const list of [packets, ...halves]) assert.deepEqual(places(list[i]), want, `${name} at ${size}: the packet of ${j.name}`); });
+      });
+    }
+  } finally { tcClear(); tcSetRetryMs(400); }
+  assert.ok(pairs > 1000, `${pairs} pairs`);
 });
 
 test('only the ink of a jet is laid faster: a stroke of the pencil, a well, and the splats of the prints that are no Jets are told to the programs as ever, whatever size the nozzles have', () => {
@@ -70,9 +128,9 @@ test('only the ink of a jet is laid faster: a stroke of the pencil, a well, and 
       const strokes = [{}, { inkScale: 0.4, zoom: 6 }].flatMap((o) => strokeSplats(m, d, from, to, [0.3, 0.8, 0.8], o));
       assert.ok(strokes.length > 1 && strokes.some((p) => p.alphaGain !== 1) && wells.length && jets.length, `${sig}: strokes, wells and jets`);
       const mine = { strokes: told(strokes), starters: told(starterSplats(d, 2)), wells: told(wells, false) };
-      assert.deepEqual(mine, (kinds[sig] ||= mine), `${sig} at ${size}: these are told what they are told at the page's own size`);
+      assert.deepEqual(mine, (kinds[sig] ||= mine), `${sig} at ${size}: these are told what they are told at the full size`);
       assert.deepEqual(mine.wells, ['1 1.00']); for (const s of [...mine.strokes, ...mine.starters]) assert.ok(s.startsWith('0 '), `${sig}: ${s}`);
-      // (a jet's: 0 at the page's own size, as a soft spot always was; and below that minus so many times as fast. On the ball its window is told so too, and in the others by a number of their own)
+      // (a jet's: 0 at the full size, as a soft spot always was; and below that minus so many times as fast. On the ball its window is told so too, and in the others by a number of their own)
       const rate = 1 / size, kind = size === 1 ? 0 : -rate;
       assert.deepEqual(told(jets), [`${kind} ${d.kind === 'S' ? kind.toFixed(2) : 'stream'}`], `${sig} at ${size}`);
     }
@@ -88,11 +146,11 @@ function onWay(d, way, wide, from = -0.5) {
   for (let i = 0; i < parts; i++) { const t = from + (i + 0.5) / parts, w = Math.exp(-d.reduce((s, x, k) => s + (x + t * way[k]) ** 2, 0) / (wide * wide)); sum += w / parts; most = Math.max(most, w); }
   return [sum, most];
 }
-/** How many times as fast a nozzle is laid that is `rate` times narrower than the page's own and asks to be `r` wide, where nothing is laid narrower than `least`. */
+/** How many times as fast a nozzle is laid that is `rate` times narrower than the full size and asks to be `r` wide, where nothing is laid narrower than `least`. */
 const timesOf = (rate, r, least) => (rate > 1 ? Math.max(1, (rate * r) / Math.max(r, least)) : 1);
 
 test('a stream has the same ink in it at any size, whole along its length: what fluid gets on its way past a nozzle is one number', () => {
-  // (the ink that a place y beside the middle of a stream has once it is past, laid once a step on fluid that goes `pace` of the page's own radii in one; `phase`: where in a step it comes by)
+  // (the ink that a place y beside the middle of a stream has once it is past, laid once a step on fluid that goes `pace` of a full size's radii in one; `phase`: where in a step it comes by)
   const laid = (size, pace, y, phase) => {
     let depth = 0; const steps = Math.ceil(4 / pace) + 1, r = size, times = law.call('inkTimes', size < 1 ? -1 / size : 0, r, r);
     for (let k = -steps; k <= steps; k++) { const x = (k + phase) * pace; depth += 1.5 * times * (times > 1 ? law.call('spotOnWay', x * x + y * y, x * pace, pace * pace, 1 / (r * r)) : Math.exp(-(x * x + y * y) / (r * r))); }
@@ -117,7 +175,7 @@ test('a stream has the same ink in it at any size, whole along its length: what 
   for (const long of [0, 0.003, 0.1, 0.4, 0.63, 0.64, 1, 4, 16]) for (const x of [0, 0.4, 1.5, 6, 9, 14]) for (const y of [0, 0.6, 1.7, 3]) off = Math.max(off, Math.abs(law.call('spotOnWay', x * x + y * y, x * long, long * long, 1) - onWay([x, y], [long, 0], 1)[0]));
   assert.ok(off < 1.5e-3, `the mean is off by ${off}`);
   assert.equal(law.call('spotOnWay', 0.25, 0, 0, 4), Math.fround(Math.exp(-1)));
-  // How many times as fast: by the width that is really laid, and one outright at the page's own size, whatever a card finds in a division of two like numbers.
+  // How many times as fast: by the width that is really laid, and one outright at the full size, whatever a card finds in a division of two like numbers.
   assert.deepEqual([[0, 1, 1], [-1, 1.0000001, 1], [1, 1, 1], [0.48, 1, 1], [-5, 1, 1], [-5, 1, 2], [-5, 1, 9]].map((a) => law.call('inkTimes', ...a)), [1, 1, 1, 1, 5, 2.5, 1]);
 });
 
@@ -156,11 +214,19 @@ const VIEWS = {
   'the plane\'s window, by tiles': ['o', 'plane', 7, {}], 'the plane\'s window, by passes': ['o', 'plane', 7, { 'fluid.inkTiles': false }],
   'the disc\'s window, by tiles': ['3333', 'disc', 6, {}], 'the disc\'s window, by passes': ['3333', 'disc', 6, { 'fluid.inkTiles': false }], 'the ball\'s window': ['1', 'globe', 4, {}],
 };
-const isWindow = (name) => name.includes('window');
+/** And pieces with mirrors, for jets of their own. */
+const MIRRORED = {
+  'the plane with mirrors, by tiles': ['*442', 'plane', 1, {}], 'the plane with mirrors, by a pass for all': ['*442', 'plane', 1, { 'fluid.inkTiles': false }], 'the plane with mirrors, by a pass for each': ['*442', 'plane', 1, { 'fluid.batchSplat': false }],
+  'the disc with mirrors, by tiles': ['*642', 'disc', 1, {}], 'the disc with mirrors, by a pass for all': ['*642', 'disc', 1, { 'fluid.inkTiles': false }], 'the disc with mirrors, by a pass for each': ['*642', 'disc', 1, { 'fluid.batchSplat': false }],
+};
+const CUSPED = { 'a cusp between mirrors': ['*23i', 'disc', 1, {}] };
+const isWindow = (name) => name.includes('window'), isCusp = (name) => name.startsWith('a cusp');
+/** Whether a draw that is told the numbers `u` lays ink, and whether it pushes the fluid. */
+const LAYS = { ink: (u) => 'uInkWay' in u || 'uInkRate' in u, push: (u) => ['uBatchCount', 'uSplatVelE', 'uSplatV', 'uSplatXYV', 'uSplatV3'].some((k) => k in u) };
 
-/** The draws of a step of the engine that lay the ink of the splats `queue`, of the view of that name: those of the window where it is one's, of the cusps where it is theirs. */
-function draw(name, queue) {
-  const [sig, chart, zoom, flags] = VIEWS[name];
+/** The draws of a step of the engine that lay the ink of the splats `queue`, or that push for them (`what`), of the view of that name: those of the window where it is one's, of the cusps where it is theirs. */
+function draw(name, queue, what = 'ink') {
+  const [sig, chart, zoom, flags] = VIEWS[name] || MIRRORED[name] || CUSPED[name];
   resetFlags(); setFlags(flags);
   const { f, gl, draws, size: [W, H], wait, restore } = flatEngine('desktop'), kept = [];
   try {
@@ -177,10 +243,10 @@ function draw(name, queue) {
     f.setTuning({ multiscale: false }); f.setDomain(d, { burst: false, preserve: false, chart });
     // (a window opens, and its programs come, within some frames)
     for (let i = 0; i < (isWindow(name) ? 40 : 3); i++) { wait(1000 / 60); f.render(view); for (const pkt of queue(d.kind)) f.queueSplat(pkt); draws.length = 0; f.step(1 / 60, { playing: true, gpuClass: 'desktop_high' }); }
-    for (const x of draws) if ('uInkWay' in x.u || 'uInkRate' in x.u) kept.push(x);
+    for (const x of draws) if (LAYS[what](x.u)) kept.push(x);
   } finally { restore(); resetFlags(); }
-  const own = kept.filter((x) => (isWindow(name) ? 'uInkRate' in x.u || 'uHalfR' in x.u : name === 'a cusp' ? 'uYRange' in x.u : !('uInkRate' in x.u) && !('uHalfR' in x.u) && !('uYRange' in x.u)));
-  assert.ok(own.length > 0, `${name}: the engine lays ink`);
+  const own = kept.filter((x) => (isWindow(name) ? 'uInkRate' in x.u || 'uHalfR' in x.u : isCusp(name) ? 'uYRange' in x.u : !('uInkRate' in x.u) && !('uHalfR' in x.u) && !('uYRange' in x.u)));
+  assert.ok(own.length > 0, `${name}: the engine lays its ${what}`);
   return own.map(ready);
 }
 
@@ -236,14 +302,14 @@ function inkAt(draws, texel, v) {
   return most;
 }
 
-test('every program lays a narrow nozzle\'s ink along the fluid\'s way, as many times as fast as it is really narrower; and at the page\'s own size the round spot that it laid, and asks for no flow', () => {
+test('every program lays a narrow nozzle\'s ink along the fluid\'s way, as many times as fast as it is really narrower; and at the full size the round spot that it laid, and asks for no flow', () => {
   let inked = 0; const dt = 1 / 60;
   for (const name of Object.keys(VIEWS).filter((n) => !isWindow(n))) {
     const own = draw(name, (kind) => threeOf(kind, 1)), ownGrid = gridOf(name, own[0], 0);
-    for (const { told } of own) assert.equal(told.uInkWay, 0, `${name}: at the page's own size`);
+    for (const { told } of own) assert.equal(told.uInkWay, 0, `${name}: at the full size`);
     for (const x of [0, 0.5, 1.1, 1.9]) for (const y of [0, 0.7, 1.6]) {
       const t = texelAt(ownGrid, [x * R, y * R]), d = ownGrid.off(t), got = inkAt(own, t, null), want = 1 - Math.exp(-1.5 * Math.exp(-dot(d, d) / (R * R)));
-      assert.ok(Math.abs(got - want) < 2e-3, `${name} at the page's own size, ${x}, ${y}: ${got} for ${want}`);
+      assert.ok(Math.abs(got - want) < 2e-3, `${name} at the full size, ${x}, ${y}: ${got} for ${want}`);
     }
     for (const size of SIZES.slice(1)) {
       const laid = draw(name, (kind) => threeOf(kind, size)), grid = gridOf(name, laid[0], 0), r = size * R;
@@ -265,7 +331,75 @@ test('every program lays a narrow nozzle\'s ink along the fluid\'s way, as many 
   assert.ok(inked > 400, `${inked} places with ink`);
 });
 
-test('in the same passes a well and a stroke of the pencil are laid as they are beside nozzles of the page\'s own size, however the fluid goes', () => {
+test('every program lays a jet\'s ink where its packet says that it is laid, and pushes where the jet stands', () => {
+  const placeOf = (kind, x, y) => { const n = Math.hypot(2 * x, 2 * y, 1); return kind === 'E' ? [0.5 + 1.5 * x, 0.5 + 1.5 * y] : kind === 'H' ? fromDisc(x, y) : [(2 * x) / n, (2 * y) / n, 1 / n]; };
+  /** One jet that stands at `at`, with its ink laid at `ink`. */
+  const jet = (at, ink = null) => (kind) => {
+    const [one] = threeOf(kind, 0.8), p = placeOf(kind, ...at), q = ink && placeOf(kind, ...ink);
+    if (kind === 'E') return [{ ...one, uv: p, ...(q && { inkUv: q }) }];
+    const copies = [{ ...one.copies[0], [kind === 'H' ? 'q' : 'p']: p, ...(q && { ink: q }) }];
+    return [{ ...one, copies, ...(one.splats && { splats: copies }) }];
+  };
+  const NAMES = ['uInkAt', 'uBatchQ', 'uSplatUVR', 'uSplatQR', 'uSplatPR', 'uSplatXS', 'uSplatXYV', 'uSplatUV', 'uSplatQ'];
+  const told = (name, queue, what) => { const [{ told: u }] = draw(name, queue, what), k = NAMES.find((n) => u[n]), at = Array.isArray(u[k][0]) ? u[k][0] : u[k]; return [k, ...Array.from(at).slice(0, k === 'uSplatXYV' || name.startsWith('the plane') ? 2 : 3)]; };
+  const [HERE, THERE] = [[0, 0], [0.03, 0.02]], off = (a, b) => Math.max(...a.slice(1).map((x, i) => Math.abs(x - b[i + 1])));
+  for (const name of Object.keys(VIEWS)) {
+    const ink = told(name, jet(HERE, THERE), 'ink');
+    assert.deepEqual(ink, told(name, jet(THERE), 'ink'), `${name}: the ink`);
+    assert.ok(off(ink, told(name, jet(HERE), 'ink')) > 0.01, `${name}: which is another place than the jet's`);
+    // (a window has the piece's own flow, and pushes nothing)
+    if (!isWindow(name)) assert.deepEqual(told(name, jet(HERE, THERE), 'push'), told(name, jet(HERE), 'push'), `${name}: the push`);
+  }
+});
+
+test('beside a cusp a jet lays its ink in as many places at any size as at the full one, though two that lie across a mirror come nearer to each other', () => {
+  const NAME = 'a cusp between mirrors', { set } = pieceOf('*23i'), count = (size) => at(size, () => set.jets.map((_, k) => draw(NAME, () => jetPackets(set, 2.3, 1 / 60).slice(k, k + 1)).map(({ told }) => told.uPktRange.slice(0, told.uPktCount).reduce((n, [from, to]) => n + to - from, 0)).join()));
+  const full = count(1); assert.ok(set.jets.some((j) => j.off) && full.some((n) => +n > 1), `${full}`);
+  for (const size of SIZES.slice(1)) assert.deepEqual(count(size), full, `at ${size}`);
+});
+
+test('a jet\'s sparks come up where its ink is laid', () => {
+  let n = 0;
+  for (const sig of ['*442', '*2222', '*22i', '**', '*642', '***', '3333']) for (const size of SIZES) at(size, () => {
+    const { d, set } = pieceOf(sig), c = d.domCenter || [0, 0], h = d.domHalf || [d.rBox, d.rBox], packets = jetPackets(set, 2.3, 1 / 60);
+    set.jets.forEach((j, k) => {
+      const births = createSparkBirths({ getDomain: () => d, getDomBox: () => ({ domCx: c[0], domCy: c[1], domHx: h[0], domHy: h[1], cx: c[0], cy: c[1], hx: h[0], hy: h[1] }) });
+      // (one, with no way off the middle)
+      births.spawn({ ...packets[k], sparks: 1, sparkFrom: 0, sparkRho: 0 });
+      if (!births.count()) return;
+      const [u, w] = births.rows, its = inkPlaces(j), want = d.kind === 'E' ? (its ? its[0] : j.uv).map((x, i) => (i && d.frieze ? x : x - Math.floor(x))) : toDisc(its ? its[0] : j.copies[0].q).map((x, i) => (x - c[i]) / (2 * h[i]) + 0.5);
+      assert.ok(Math.abs(u - want[0]) < 1e-6 && Math.abs(w - want[1]) < 1e-6, `${sig} at ${size}: ${j.name}: ${[u, w]} for ${want}`); n += !!its;
+    });
+  });
+  assert.ok(n > 40, `${n} of jets beside a mirror`);
+});
+
+test('the fluid that goes past a jet along its mirror has as much ink on the mirror itself at any size as at the full one', () => {
+  const PACE = 1.2, dt = 1 / 60, PHASES = 3;   // (radii of the jet in a step)
+  let n = 0;
+  for (const name of Object.keys(MIRRORED)) for (const k of [0, 1, 2]) {
+    // (all that is laid on a parcel of the fluid while it goes past, each step's lay over the one before: at the place on the mirror that is nearest to the jet, and at some that the parcel has before and after)
+    const depth = (size) => at(size, () => {
+      const { d, set } = pieceOf(MIRRORED[name][0]), j = set.jets[k], r = j.radius, draws = draw(name, () => jetPackets(set, 3, dt).slice(k, k + 1)), { told } = draws[0], res = told.uRes;
+      let texel, flow;
+      if (d.kind === 'E') {
+        const [a, b, c, e] = d.inv, away = [j.to[0] * d.e1[0] + j.to[1] * d.e2[0], j.to[0] * d.e1[1] + j.to[1] * d.e2[1]], on = [-away[1], away[0]], foot = j.uv.map((x, i) => x + j.off * j.to[i]);
+        flow = on.map((x) => (x * PACE * r) / dt); texel = (s) => [foot[0] + s * (a * on[0] + b * on[1]), foot[1] + s * (c * on[0] + e * on[1])].map((x) => (x - Math.floor(x)) * res - 0.5);
+      } else {
+        const { q, to } = j.copies[0], go = (p, w, s) => p.map((x, i) => Math.cosh(s) * x + Math.sinh(s) * w[i]), foot = go(q, to, j.off), dotH = (u, v) => u[0] * v[0] + u[1] * v[1] - u[2] * v[2], z = toDisc(foot), { e1, e2 } = tangentBasis(z);
+        const w = to.map((x, i) => Math.sinh(j.off) * q[i] + Math.cosh(j.off) * x), [x, y] = [dotH(w, e1), dotH(w, e2)], on = e1.map((v, i) => -y * v + x * e2[i]), c = told.uDomCenter, h = told.uDomHalf;
+        flow = [-y, x].map((v) => (v * PACE * r) / dt); texel = (s) => toDisc(go(foot, on, s)).map((v, i) => ((v - c[i]) / (2 * h[i]) + 0.5) * res - 0.5);
+      }
+      let sum = 0; for (let p = 0; p < PHASES; p++) for (let i = -3; i <= 3; i++) sum -= Math.log(1 - inkAt(draws, texel((i + p / PHASES) * PACE * r), size < 1 ? flow : null)) / PHASES;
+      return sum;
+    }), full = depth(1);
+    assert.ok(full > 0.5, `${name}, jet ${k}: at the full size ${full.toFixed(2)}`);
+    for (const size of SIZES.slice(1)) { const got = depth(size); assert.ok(got > 0.93 * full, `${name}, jet ${k}: of a nozzle of ${size} ${got.toFixed(2)}, and of the full size ${full.toFixed(2)}`); n++; }
+  }
+  assert.equal(n, 72);
+});
+
+test('in the same passes a well and a stroke of the pencil are laid as they are beside nozzles of the full size, however the fluid goes', () => {
   for (const name of Object.keys(VIEWS)) {
     const own = draw(name, (kind) => threeOf(kind, 1)), small = draw(name, (kind) => threeOf(kind, 0.2)), v = [2.4, 1.3, ...(name === 'the ball' ? [0] : [])];
     // (a pass for each: the splats are the draws' own, one to each)
@@ -289,7 +423,7 @@ test('a window lays a narrow nozzle as a ribbon as much narrower, at the same li
       const laid = draw(name, (kind) => threeOf(kind, size)), grid = gridOf(name, laid[0], 0), r = size * R, long = Math.hypot(...grid.off(texelAt(grid, [0, 0])).map((x, i) => x - grid.off(texelAt(grid, [0, 0]).map((c, k) => c + (k ? 0 : 1)))[i]));
       if (!isBall) {
         for (const { told } of laid) assert.ok(near(told.uInkRate, 1 / size, 1e-6), `${name}: how many times as fast`);
-        // (how far out the ribbon goes across a stream of 0.6 of the page's own radii a step, in the nozzle's own radii. The texels are many to the nozzle)
+        // (how far out the ribbon goes across a stream of 0.6 of a full size's radii a step, in the nozzle's own radii. The texels are many to the nozzle)
         const v = [(0.6 * R) / dt, 0], ends = [1, -1].map((side) => { let y = 0; while (y < 3 * R && inkAt(laid, texelAt(grid, [0, side * y]), v) >= 0.5) y += 0.25 * long; return y; });
         out.push([size, ((ends[0] + ends[1]) / 2) / r, long / r]);
       }
@@ -297,7 +431,7 @@ test('a window lays a narrow nozzle as a ribbon as much narrower, at the same li
       // (the same program with so few texels that the nozzle has no side to keep: its text is told another number of them)
       const few = isBall ? 200 : 60, more = isBall ? null : { uRes: few, uSize: [few, few], uRes2: [few, few] }, told = laid.map(({ sh, told }) => ({ sh, told: { ...told, ...more } })), coarse = gridOf(name, told[0], 0), softly = (w) => { const s = Math.min(1, Math.max(0, (w - 0.24) / 0.56)); return 0.42 + 1.13 * s * s * (3 - 2 * s); };
       let inked = 0;
-      // (fluid that goes straight on, and fluid that turns by a part of a radian in a step: as it goes past the nozzle's middle, `pace` of the page's own radii)
+      // (fluid that goes straight on, and fluid that turns by a part of a radian in a step: as it goes past the nozzle's middle, `pace` of a full size's radii)
       for (const turn of [0, 0.35]) for (const pace of [0.3, 1.1]) for (const along of [-0.1, 0.3, 0.5, 0.9, 1.1]) for (const beside of [0, 0.6, -1.1]) {
         const past = [0.8 * pace * R, 0.6 * pace * R], goes = ([x, y]) => [past[0] - turn * y, past[1] + turn * x], t = texelAt(coarse, [0, 1].map((i) => along * past[i] + beside * r * (i ? 0.8 : -0.6))), d = coarse.off(t), least = coarse.least(t), wide = Math.max(r, least), times = timesOf(1 / size, r, least);
         if (times <= 1.01) continue;
@@ -311,11 +445,11 @@ test('a window lays a narrow nozzle as a ribbon as much narrower, at the same li
       }
       assert.ok(inked > 25, `${name} at ${size}: ${inked} places with ink`);
     }
-    for (const [size, far, texel] of out) assert.ok(Math.abs(far - out[0][1]) < Math.max(0.03, 0.6 * texel), `${name}: the ribbon of a nozzle of ${size} ends ${far.toFixed(3)} of its radii out, and that of the page's own ${out[0][1].toFixed(3)}`);
+    for (const [size, far, texel] of out) assert.ok(Math.abs(far - out[0][1]) < Math.max(0.03, 0.6 * texel), `${name}: the ribbon of a nozzle of ${size} ends ${far.toFixed(3)} of its radii out, and that of the full size ${out[0][1].toFixed(3)}`);
   }
 });
 
-test('the copies of a narrow nozzle are listed as far out as those of one of the page\'s own size: the way past it may be as long', () => {
+test('the copies of a narrow nozzle are listed as far out as those of one of the full size: the way past it may be as long', () => {
   // (what the engine hands the programs for the jets of a step: how many copies there are, and for the tiles how wide the widest is taken. The ball has its own in fluid-sphere-splats.test.js)
   const seen = {};
   for (const size of SIZES) at(size, () => {
@@ -329,7 +463,7 @@ test('the copies of a narrow nozzle are listed as far out as those of one of the
 });
 
 test('a tile names a narrow nozzle wherever the fluid brings its ink in a step: by the tile\'s own list a texel has what it has when every copy is asked', () => {
-  const dt = 1 / 60, SPEED = 1.2;   // (radii of the page's own nozzle in a step: about the fastest there is)
+  const dt = 1 / 60, SPEED = 1.2;   // (radii of a nozzle of the full size in a step: about the fastest there is)
   for (const name of Object.keys(VIEWS).filter((n) => n.endsWith('by tiles'))) for (const size of SIZES.slice(1)) {
     const [{ sh, corner, told }] = draw(name, (kind) => threeOf(kind, size).slice(0, 1)), grid = gridOf(name, { sh, told }, 0), across = Math.ceil(grid.res[0] / INK_TILE), down = Math.ceil(grid.res[1] / INK_TILE);
     const v = [0.8, 0.6].map((c) => (c * SPEED * R) / dt), flow = Object.assign(() => [...v, 0, 0], { size: [512, 512] }), numbers = { ...told, uFoldDye: HOME, uWallCount: 0, uWallTex: NOTHING, uInkFlow: flow };

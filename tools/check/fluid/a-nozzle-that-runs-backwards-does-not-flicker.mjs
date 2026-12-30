@@ -38,8 +38,10 @@ async function beatOn(views, words) {
     // which show the film under their own ink beside a wall. Thin ink that goes by fast swings in every rhythm: 432 in its stereographic window, whose ink is sharper since
     // Sun 27 Dec 2026, has 1.4 % both ways in the film's, and 1.0 to 1.7 % in those beside it: so half as many again is no beat.
     // Since Mon 28 Dec 2026 the film keeps 24 pictures a period and not 36, and what goes by swings more in the slower rhythm: on 23∞ the page of before has 0.0 % at 36 rounds a period and 1.1 % at 24,
-    // 7 % at 18, with nothing in it that beats. There the two kinds of copies had 2.3 and 2.0 %, and 2.1 and 1.8 % in the rhythms beside: so a quarter more than the copies that run forwards is none either)
-    if (!(r && r.back.n > 5000 && r.forth.n > 5000 && r.back.over <= 1.25 * r.forth.over + 0.002 && r.back.over <= 1.5 * r.back.beside + 0.002 && r.forth.over <= 1.5 * r.forth.beside + 0.002)) bad.push(line);
+    // 7 % at 18, with nothing in it that beats. There the two kinds of copies had 2.3 and 2.0 %, and 2.1 and 1.8 % in the rhythms beside: so a quarter more than the copies that run forwards is none either.
+    // Since Tue 29 Dec 2026 the page opens with nozzles of 0.8, and a slimmer stream has finer sides, which swing more as they go by: in the Pixel 10's window 0.31 % of the places do in the film's rhythm where 0.19 % did, and of the copies
+    // that run forwards 0.28 % where 0.15 % did. So 0.3 % is allowed over those beside it, and not 0.2. The flicker itself had 0.4 % at the least)
+    if (!(r && r.back.n > 5000 && r.forth.n > 5000 && r.back.over <= 1.25 * r.forth.over + 0.002 && r.back.over <= 1.5 * r.back.beside + 0.003 && r.forth.over <= 1.5 * r.forth.beside + 0.003)) bad.push(line);
     await ctx.close();
   }
   ok(bad.length === 0, `the stopped Jets stepped through a period: the light of the copies that run backwards does not come and go with the pictures of their film, any more than that of the copies that run forwards; ${words}`,

@@ -432,7 +432,7 @@ test('a jet that appears comes up from nothing, and one that was streaming goes 
   for (const j of first.jets) { assert.equal(j.live, 0); assert.equal(j.wide, j.radius); }
   for (const p of jetPackets(first, 0, 1 / 60)) {
     assert.equal(Math.hypot(...p.copies[0].v), 0);
-    assert.ok(p.dyeRadius > 0.3 * p.radius && p.dyeRadius < 0.4 * p.radius);
+    assert.ok(p.dyeRadius > 0.3 * TUNE.ink * p.radius && p.dyeRadius < 0.4 * TUNE.ink * p.radius);
   }
   // it comes up smoothly, and is full after FADE_SEC
   let last = 0;
@@ -716,7 +716,7 @@ test('a well gives ink and no push, once in TUNE.every frames, and comes up from
     assert.ok(wells.length <= Math.ceil(set.wells.length / TUNE.every), `frame ${f}: ${wells.length} wells at once`);
     for (const p of wells) {
       const w = set.wells.find((x) => x.copies === p.copies);
-      assert.ok(w && p.inkOnly === true && p.radius === w.radius && p.dyeRadius === w.radius, `frame ${f}: a well's packet`);
+      assert.ok(w && p.inkOnly === true && p.radius === TUNE.ink * w.radius && p.dyeRadius === p.radius, `frame ${f}: a well's packet`);
       for (const c of p.copies) assert.equal(Math.hypot(...c.v), 0, 'no push');
       turns.set(w.name, (turns.get(w.name) || 0) + 1);
     }

@@ -1,7 +1,7 @@
 // jet-nozzles.js — where a surface's nozzles stand and which way they blow, by the kind of feature (cones, corners, cusps, handles,
 // mirrors, crosscaps, funnels, rosette dots, bare surfaces), aiming asymmetrically; and how wide they are.
 
-import { mul, apply, toDisc, horo, rot, coordOn, tx, dist, posOf, TAU } from './hyp.js';
+import { mul, apply, mdot, toDisc, horo, rot, coordOn, tx, dist, posOf, TAU } from './hyp.js';
 import { clamp, det3, dot3 } from './gl-math.js';
 import { sigOf } from './model.js';
 import { awayFrom, countOf, placesBetween } from './jet-between.js';
@@ -301,6 +301,19 @@ function coneNozzle(s) {
   push(polar(D, rho, phi, 4 * TUNE.tilt / (n * n)), { radius: rj, sway: 0.4, turn: 1, wells: wellOn(s) });
 }
 
+/**
+ * A nozzle at the frame J that stands beside a mirror, and its image in that, which is at the point x: { to, off }, which way the mirror is from it, in parts of the frame's heading and of its left, and how far. Their inks just
+ * meet on the mirror at the full size: at a corner the two are one plume along it, about a mirror by itself one ball, out of which they blow apart, and in a row along one a V. jet-packets.js keeps them one at every other size (inkPlaces). Null where the two are apart at
+ * the full size too.
+ */
+function plumeWith(K, J, x, r) {
+  const p = [J[2], J[5], J[8]], dot = K === 'H' ? mdot : dot3, long = K === 'E' ? Math.hypot(x[0] - p[0], x[1] - p[1]) : K === 'S' ? Math.acos(clamp(dot3(p, x), -1, 1)) : dist(p, x), off = long / 2;
+  if (!(off > 1e-6 && off < 1.7 * r)) return null;
+  // (the way there, a unit long: along the shortest line)
+  const [c, s] = K === 'H' ? [Math.cosh(long), Math.sinh(long)] : K === 'S' ? [Math.cos(long), Math.sin(long)] : [1, long], way = x.map((v, i) => (v - c * p[i]) / s);
+  return { to: [dot(way, [J[0], J[3], J[6]]), dot(way, [J[1], J[4], J[7]])], off };
+}
+
 function cornerNozzle(s) {
   const { K, domain, tc, a, D, r, push, at, polar } = s;
   const n = a.order, w = Math.PI / n, probe = Math.max(2.5 * r, 0.02);
@@ -316,7 +329,8 @@ function cornerNozzle(s) {
     else if (costs.hi) turned = false;
   }
   const { rj, rho } = fit(s, Math.sin((1 - effLean) * w), slim(s, n));
-  push(polar(D, rho, lo + (turned ? 1 - effLean : effLean) * w, (turned ? -1 : 1) * (effLean < 0.5 ? TUNE.slant : 0)), { radius: rj, sway: Math.min(0.55, 0.42 * w + 0.12), gain: 1, wells: wellOn(s), wedge: [lo, w] });
+  const J = polar(D, rho, lo + (turned ? 1 - effLean : effLean) * w, (turned ? -1 : 1) * (effLean < 0.5 ? TUNE.slant : 0));
+  push(J, { radius: rj, sway: Math.min(0.55, 0.42 * w + 0.12), gain: 1, wells: wellOn(s), wedge: [lo, w], plume: effLean < 0.5 ? plumeWith(K, J, at(D, rho, lo + (turned ? 1 + effLean : -effLean) * w), rj) : null });
 }
 
 /**
@@ -334,13 +348,18 @@ function cornerNozzle(s) {
  * the corner that are of two kinds are then a wedge apart or more, and take turns in plain sight.
  */
 function wedgeCosts({ tc, D, at }, lo, w, near) {
-  const own = tcLocate(tc, at(D, near, lo + w / 2)).vi;
-  // (what the mirror between this wedge and the next one costs a plume along it: the next copy's value, as
-  // this copy sees it. A colour that the mirror keeps costs nothing: such a plume is given it, tcNozzles.)
-  // (and a mirror that turns time round costs too: the plume's two halves would run opposite ways in time)
-  // (what it costs is what the copies do within a beat: half of the period may be another colour and no other time, and with one colour on besides nothing at all. So one law that is said in two ways has its jets in the same places)
-  const costs = (ang) => { const v = flowOf(tc)[tc.mul[tc.inv[own] * tc.N + tcLocate(tc, at(D, near, ang)).vi]]; return !!v.r || v.t !== 0 || !v.p.some((x, c) => x === c); };
-  return { lo: costs(lo - w / 2), hi: costs(lo + 1.5 * w) };
+  const own = at(D, near, lo + w / 2);
+  return { lo: isOther(tc, own, at(D, near, lo - w / 2)), hi: isOther(tc, own, at(D, near, lo + 1.5 * w)) };
+}
+/**
+ * Whether the copy that the place q is in is of another kind than that of p, so that a mirror between them costs a plume along it something: the one copy's value, as the other sees it.
+ * (A colour that the mirror keeps costs nothing: such a plume is given it, tcNozzles.)
+ * (And a mirror that turns time round costs too: the plume's two halves would run opposite ways in time.)
+ * (What it costs is what the copies do within a beat: half of the period may be another colour and no other time, and with one colour on besides nothing at all. So one law that is said in two ways has its jets in the same places.)
+ */
+function isOther(tc, p, q) {
+  const v = flowOf(tc)[tc.mul[tc.inv[tcLocate(tc, p).vi] * tc.N + tcLocate(tc, q).vi]];
+  return !!v.r || v.t !== 0 || !v.p.some((x, c) => x === c);
 }
 
 function cuspNozzles(s) {
@@ -382,12 +401,20 @@ function handleNozzle({ a, D, push, beside }) {
 
 /** A mirror or a crosscap: one jet beside it, or where the surface has nothing else a row of them. */
 function lineNozzles(s) {
-  const { K, domain, a, D, r, r0, out, push, at, beside } = s, n = onLine(s, a);
+  const { K, domain, tc, a, D, r, r0, out, push, at, beside } = s, n = onLine(s, a);
+  /** The jet so far along the line and beside it, turned by `th` from straight away, with what it has with its image across a mirror. */
+  const jet = (along, off, th) => {
+    const J = beside(D, along, off, th), x = at(beside(D, along, -off, 0), 0, 0);
+    return { J, plume: a.kind === 'mirror' && !(tc && isOther(tc, [J[2], J[5], J[8]], x)) ? plumeWith(K, J, x, r) : null };
+  };
   if (n > 1) {
     const off = 1.6 * r, home = at(beside(D, 0, off, 0), 0, 0);
     const whole = K === 'S' ? TAU : [0.5, 1, 2].map((k) => k * (a.len || 2)).find((w) => sameOrbit(domain, home, at(beside(D, w, off, 0), 0, 0))) || a.len || 2;
-    for (let k = 0; k < n; k++) out.push({ kind: a.kind, fi: a.fi + k, order: a.order, J: beside(D, (whole * k) / n, off, 0.55), radius: r, base: r0, sway: 0.5, gain: 1 });
-  } else push(beside(D, 0, 1.3 * r, 0), { sway: a.kind === 'mirror' ? 0.75 : 0.55 });
+    for (let k = 0; k < n; k++) out.push({ kind: a.kind, fi: a.fi + k, order: a.order, ...jet((whole * k) / n, off, 0.55), radius: r, base: r0, sway: 0.5, gain: 1 });
+  } else {
+    const { J, plume } = jet(0, 1.3 * r, 0);
+    push(J, { sway: a.kind === 'mirror' ? 0.75 : 0.55, plume });
+  }
 }
 
 function funnelNozzles(s) {
