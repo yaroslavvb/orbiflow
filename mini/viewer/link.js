@@ -62,7 +62,6 @@ export function decode(hash) {
       zoom: seen && within(z, zoomRange) ? +z : link.v ? 1 : undefined,
       pan: seen && pan.length === 2 && pan.every((x) => within(x, [-256, 256])) ? pan : undefined,
       ball: turnOf(numbers(link.ball)),
-      // The way that Play takes the picture, as in play/course.js.
       way: way.length === 3 && Math.abs(Math.hypot(...way) - 1) < 1e-3 ? way : undefined,
     },
   };

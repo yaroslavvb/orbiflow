@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { catalog } from '../catalog.js';
 import { PERIOD } from '../clock.js';
-import { mod } from '../math.js';
+import { bearingOf, degrees, mod } from '../math.js';
 import { prints } from '../prints.js';
 import { decode, encode, fullLink } from '../viewer/link.js';
 import { update } from '../viewer/state.js';
@@ -175,6 +175,21 @@ test('a link tells on which copy of its path Play goes along', () => {
     }
     again.change({ playing: false });
     assert.equal(wayOf(again.link()), undefined);
+  }
+});
+
+test('Play goes straight the way of a link that its path does not go', () => {
+  for (const [sig, dir, way, angle] of [
+    ['*642', 'mirror.0', '0.7986355_0.601815_0', '37'],
+    ['*532', '', '0.7808688_0.5884275_-0.2096', '37'],
+    ['442', '90', '0.7986355_0.601815_0', '37'],
+    ['22i', 'cw', '-1_0_0', 'ccw'],
+  ]) {
+    const { state, step, play } = stand(`#k=${sig}&dir=${dir}&play=1&way=${way}`);
+    step(3);
+    const [x, y] = play.wayNow();
+    assert.equal(state.dir, angle, sig);
+    close(degrees(bearingOf([x, y])), angle === 'ccw' ? 180 : 37, sig);
   }
 });
 

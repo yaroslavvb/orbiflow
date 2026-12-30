@@ -1,7 +1,8 @@
 // mini-same-size.test.js — M and "Full" from views by lot: what stands at a px in the one app stands at the same px in the other, as large and in the same ink at the same moment, and Play goes on along the same copy of its line.
 //
 // His words, typed Mon 28 Dec 2026: "When I press M, it should take me to Orbiflow Mini with the same screen." Until Tue 29 Dec 2026 a flat plane opened there 2.4 to 5.8 times as large and "Full" made it as much smaller, a stereographic ball, Peirce's
-// squares, Mercator's map and a band were off as well, a view past 16 times opened at 1, a drag over a wall that shifts the inks gave other inks, and every third named way of Play went on along another copy of its line.
+// squares, Mercator's map and a band were off as well, a view past 16 times opened at 1, a drag over a wall that shifts the inks gave other inks, and every third named way of Play went on along another copy of its line. After a flick, which
+// turns Play off that line, four of five went on another way altogether.
 //
 // The full app opens an address by its own load (test/_pattern-hand.js) and writes Mini's by its own page-url.js; Mini is the viewer that its page has (mini/test/kit.js). In both the picture has the whole window: how much of it the two toolbars take is a matter of the
 // pages, which a browser is asked (REQUESTS.md has that).
@@ -11,8 +12,8 @@ import { readFileSync } from 'node:fs';
 import { catalog } from '../mini/catalog.js';
 import { fold, homeOf } from '../mini/fold.js';
 import { cardIn } from '../mini/full.js';
-import { through } from '../mini/lens.js';
-import { I3, apply, clamp, inv, mul, placeOf, range, rotation, spaces, unit } from '../mini/math.js';
+import { onScreen, through } from '../mini/lens.js';
+import { I3, angleBetween, apply, bearingOf, clamp, inv, mul, placeOf, range, rotation, spaces, unit } from '../mini/math.js';
 import { prints } from '../mini/prints.js';
 import { surface } from '../mini/surface.js';
 import { assign } from '../mini/time-color.js';
@@ -30,7 +31,7 @@ import { pathOf } from '../src/play-path.js';
 import { valDir, valTime } from '../src/tc-group.js';
 import { tcLocate, tcViewInto } from '../src/tc-kernel.js';
 import { tcClear, tcGet } from '../src/tc-store.js';
-import { opens, patternUnder } from './_pattern-hand.js';
+import { along, line, opens, patternUnder } from './_pattern-hand.js';
 import { createPlayRig } from './support/play-rig.js';
 import { DEVICES } from '../tools/lib/devices.mjs';
 
@@ -273,4 +274,53 @@ test('a named way of Play goes on along the same copy of its line, in the other 
     app.step(1);
     return apartWays(goesHere(app), way);
   }), none(views), 'M');
+  // (an address tells it for the first ride. A hand that has moved the picture before that has put it elsewhere)
+  const [told, put, bare] = [[true, false], [true, true], [false, false]].map(([says, hand]) => {
+    const { ctrl } = createPlayRig('*642');
+    ctrl.setPath({ rate: 1, dir: 'mirror.1', ...(says ? { way: unit([0.5, 0.4, 0.3]) } : null) }, true); if (hand) ctrl.handOnPlay(); ctrl.goOn(true);
+    return ctrl.wayNow();
+  });
+  assert.ok(apartWays(told, unit([0.5, 0.4, 0.3])) < 1e-6 && apartWays(told, bare) > 0.1 && apartWays(put, bare) < 1e-9, JSON.stringify([told, put, bare]));
+});
+
+/** The full app's own Play has gone from an address for so many frames. */
+function playing(words, frames = 20) { const S = full(words, { plays: true }); S.parts.play.takeUp({}); S.frames(frames); return S; }
+/** Where the place in the middle of the window goes in the next frame, right and up: there, and here in one that stays on its tile. */
+function goesOnThere(S) { const at = S.hold([W / 2, H / 2]); S.frames(1); const [x, y] = at(); return [x - W / 2, H / 2 - y]; }
+function goesOnHere({ state: { chart, scene: { G } }, eye, step }) {
+  for (;;) {
+    const was = eye.view(), there = apply(was.matrix, chart.toModel(through(was, [W / 2, H / 2]), was.ball)); step(1); const now = eye.view();
+    if (now.copy === was.copy) { const [x, y] = onScreen(now, chart.fromModel(apply(G.inverse(now.matrix), there), now.ball)); return [x - W / 2, H / 2 - y]; }
+  }
+}
+/** By how many degrees the one goes beside the other. */
+const beside = (a, b) => angleBetween(bearingOf(a), bearingOf(b));
+const idsOf = (sig) => surface(sig).paths.map(({ id }) => id).filter((id) => id !== 'spin' || surface(sig).kind === 'S');
+/** A stroke of so many px any way from the middle; and the hand stays at its end, or it is a flick. */
+function stroke(S, px, stays) { const to = 6 * roll(); along(S, line([W / 2, H / 2], [W / 2 + px * Math.cos(to), H / 2 + px * Math.sin(to)], 8), { type: 'mouse', stay: stays ? 20 : 0 })(); }
+
+const by = (sigs, more, how) => sigs.flatMap((sig) => idsOf(sig).map((id) => ({ words: `k=${sig}&dir=${id}${more}`, how, toString: () => `${sig} ${id}${more}, ${how}` })));
+// (a flick turns Play into its own way, and the path keeps the name that it had: play-swipe.js)
+test('M goes on the way that Play goes: after a flick, where nobody has aimed it, on Riemann\'s sphere and past 16 times', () => {
+  const views = [
+    ...by(['*632', '442', '*532', '*642', '3333', '23i', '*22i'], '', 'a flick'), ...by(['442', '*632', 'xx'], '&chart=riemann', 'a stroke'), ...by(['*642', '23i'], '&z=30', 'a stroke'), ...by(['3333'], '&chart=band&z=30', 'a stroke'),
+    ...['*532', '332', '*642', '3333', '23i', 'oo'].map((sig) => ({ words: 'k=' + sig, how: 'nothing', toString: () => sig + ', nobody aimed it' })),
+  ];
+  assert.deepEqual(farOff(views, 3, ({ words, how }) => {
+    const S = playing(words + '&print=jets&play=1');
+    if (how !== 'nothing') { stroke(S, how === 'a flick' ? 60 : 90, how !== 'a flick'); S.frames(how === 'a flick' ? 240 : 40); }
+    const app = mini(press(S, S.parts.play).miniAddress());
+    app.step(1);
+    return beside(goesOnHere(app), goesOnThere(S));
+  }), none(views));
+});
+
+// (a flick in Mini turns Play into its own way by an angle, `dir=37`, which on a flat surface means the nearest closed line here: up to twenty degrees beside it)
+test('and "Full" goes on the way that Mini goes: by an angle, round a cusp, on Riemann\'s sphere and past 16 times', () => {
+  const views = [...by(['23i', '*22i'], '', 1), ...by(['442', '*632', 'xx'], '&chart=riemann', 1), ...by(['*642', '23i'], '', 30), ...by(['3333'], '&chart=band', 30), ...['442', '*632', '2222', 'o', '442&chart=riemann', '*532', '*642'].map((sig) => ({ words: `k=${sig}&dir=37`, how: 1, toString: () => sig + ' by an angle' }))];
+  assert.deepEqual(farOff(views, 3, ({ words, how }) => {
+    const app = mini(`#${words}&play=1`), { eye, state, step } = app, { chart, scene } = state, { G } = chart.ball ?? scene, [far, to, turn] = [0.8 * roll(), 6 * roll(), 2 * roll()];
+    eye.transform((t) => (chart.level ? G.slide(t * far, 0) : mul(G.slide(t * far, to), rotation(t * turn))), 'drag'); if (how > 1) eye.zoom(how); step(60);
+    return beside(goesOnThere(playing(new URL(app.fullAddress()).hash.slice(1), 40)), goesOnHere(app));
+  }), none(views));
 });

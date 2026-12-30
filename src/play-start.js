@@ -61,11 +61,11 @@ export function createPlayStart({ deps, state, view, cusps, meters, isOn, canPla
     if (disc) disc.stop(but);
   }
 
-  /** The path's line, on the copy of it that an address tells: for the first ride after that, while no hand has moved the picture. (Where nobody has chosen a way, Orbiflow Mini goes one of its own in the hyperbolic plane) */
+  /** The path's line, on the copy of it that an address tells: for the first ride after that, while no hand has moved the picture. (Where nobody has chosen a way, Orbiflow Mini goes one of its own in the hyperbolic plane. And an angle says enough there and on a ball) */
   function lineOfAddress(m) {
     const { told, path: { dir } } = state;
     state.told = null;
-    return told && (typeof dir === 'string' || (dir === null && m.kind !== 'H')) ? lineTold(m, lineNow(), told, deps.getDisc()) : null;
+    return told && (typeof dir === 'string' || m.kind === 'E' || (dir === null && m.kind === 'S')) ? lineTold(m, lineNow(), told, deps.getDisc(), typeof dir === 'number') : null;
   }
 
   function lineToStart(m) {

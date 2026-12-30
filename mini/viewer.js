@@ -4,7 +4,7 @@ import { camera } from './camera.js';
 import { PERIOD } from './clock.js';
 import { inFull, poseIn } from './full.js';
 import { input } from './input.js';
-import { angleBetween, degrees } from './math.js';
+import { angleBetween, bearingOf, degrees } from './math.js';
 import { player } from './play.js';
 import { decode, encode, fullApp, fullLink } from './viewer/link.js';
 import { pictureOf } from './viewer/picture.js';
@@ -79,9 +79,11 @@ export function viewer(canvas, display, changed) {
     const requested = decode(location.hash);
     complaint = '';
     try {
+      const { way } = requested.camera;
       adopt(requested);
       state.path = play.wayHere() ?? state.path;
-      play.take(requested.camera.way);
+      // After a flick the full app goes along no copy of its path, and then we go straight that way.
+      if (!play.take(way) && way) adopt({ dir: String(degrees(bearingOf(way))) });
     } catch ({ message }) {
       try {
         adopt({ ...requested, tc: '' });

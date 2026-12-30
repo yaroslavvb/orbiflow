@@ -159,10 +159,12 @@ export function wayOf({ path, scene: { G } }, course) {
   const by = minus(change(G, path, course, -1e-4), change(G, path, course, 1e-4));
   return unit([by[2], by[5], by[3]]);
 }
-// The course on which the picture goes that way, or back, if there is one. A ball can spin about any point.
-export function courseAlong(state, { matrix }, [x, y, turn]) {
+// The course on which the picture goes that way or back, by an angle only ahead. A ball can spin about any point.
+export function courseAlong(state, { matrix }, way) {
   const { path, scene } = state;
+  const [x, y, turn] = way;
+  if (path.bearing != null) return size(minus(wayOf(state, I3), way)) < tolerance ? I3 : undefined;
   if (path.id === 'spin' && scene.kind === 'S') return scene.G.inverse(scene.G.lift([-y, x, turn]));
-  const { course, off } = nearest(state, matrix, (c) => size(cross(wayOf(state, c), [x, y, turn])));
+  const { course, off } = nearest(state, matrix, (c) => size(cross(wayOf(state, c), way)));
   return off < tolerance ? course : undefined;
 }

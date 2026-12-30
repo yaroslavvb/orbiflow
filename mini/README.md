@@ -223,7 +223,7 @@ Only the two published pages and the iPad app report, under `orbiflow-mini`, and
 | `nozzle` | How large the nozzles of the Jets are, from `0.1` to `1` for a ball of ink | `0.8` |
 | `camera` | The whole pose but its ball, as `readCamera` in [link.js](viewer/link.js) reads it | the opening |
 | `ball` | The turn of Riemann’s sphere, a quaternion as in the full app | leaning back, for a rosette upright |
-| `way` | Where the picture goes while Play is on a path with a name: to the right, up and counterclockwise, of length one. That tells one copy of the path from another, here and in the full app | the nearest copy |
+| `way` | Where the picture goes while Play is on: to the right, up and counterclockwise, of length one. That tells one copy of the path from another, here and in the full app. If no copy goes that way, as after a flick there, Play goes straight that way | the nearest copy |
 | `v`, `copy`, `z`, `pan` | The place in a link of the full app, the tile that it is told from and the lens, in the measures of that app. Read and never written | |
 
 ## What is left out

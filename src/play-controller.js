@@ -287,7 +287,7 @@ export function createPlayController(deps) {
       if (q && !q.customV) { forgetLegs(q); q.v = goSpeed(q); }
     },
     playSummary: () => (state.play ? rideSummary(state.play, deps.page.view.m?.kind) : null),
-    wayNow: () => { const q = goingSlide(state); return q && !q.lead && !q.blend && !q.resync && !q.over ? wayOf(q, deps.page.view.m, deps.getDisc()) : null; },
+    wayNow: () => { const q = goingSlide(state); return q && wayOf(q, deps.page.view.m, deps.getDisc()); },
     goLine,
     getPath,
     setPath,

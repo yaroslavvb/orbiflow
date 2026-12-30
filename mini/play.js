@@ -26,15 +26,16 @@ export function player(state, eye) {
     const [x] = velocityOf(headingOf(state, courseNow()));
     sense = state.path.toLeft && x < -1e-6 ? -1 : 1;
   }
-  // Take up the path that was just chosen, and of its copies the one that goes the way of a link.
+  // Take up the path that was just chosen, and of its copies the one that goes the way of a link. Tell whether one does.
   function take(way) {
     const { path } = state;
     if (onto?.path !== path) onto = null;
-    const told = way && path.frame && courseAlong(state, eye.pose(), way);
+    const told = way && courseAlong(state, eye.pose(), way);
     if (path.frame) eye.onCourse(told ?? courseOn(path));
     lost = !told;
     if (told) sense = Math.sign(dot(wayOf(state, told), way));
     else setOut();
+    return !!told;
   }
   // Begin anew where the view was put.
   function begin() {
@@ -106,8 +107,7 @@ export function player(state, eye) {
   // Where the picture goes on the copy of its path that Play is on, for a link.
   function wayNow() {
     const { course, loose } = eye.pose();
-    if (state.playing && state.path.frame && !(lost || loose || onto))
-      return times(sense, wayOf(state, course));
+    if (state.playing && !(lost || loose || onto)) return times(sense, wayOf(state, course));
   }
   // The direction for a link. A hand that turns the view turns the ways of the dial with it.
   const dirNow = () => (state.path.angle == null ? state.dir : String(degrees(bearing() + 1e-6)));
