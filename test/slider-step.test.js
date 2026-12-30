@@ -223,6 +223,16 @@ test('the cells of the other flat surfaces are the ones that they were: how far 
   assert.ok(rays > 5000 && walls > 15, `${rays} rays and ${walls} polygons`);
 });
 
+test('what lies round a feature is put in order for rays alone: a cell that is a polygon, as on the torus and on 442, asks for none', () => {
+  const { from } = Float64Array, made = (sig, len) => {
+    let rows = 0;
+    Float64Array.from = (...of) => { rows++; return from.apply(Float64Array, of); };
+    try { assert.ok(collarsEuclid({ ...makeModel(sig).st, len }).some((c) => c?.length)); return rows; } finally { Float64Array.from = from; }
+  };
+  assert.deepEqual([made('o', 1.71), made('442', 1.72), made('632', 1.73)], [0, 0, 0]);
+  assert.ok(made('22*', 1.71) >= 2);
+});
+
 test('a rail of the figure is laid as it was, and goes into the mesh point by point through one list', () => {
   const rnd = drawn(4), laid = (way, r, pts) => { const V = [], T = []; let much = 0; way({ put: (p, n, c, t, kind) => { V.push(p[0], p[1], p[2], n[0], n[1], n[2], ...c, t, kind); return V.length / 12 - 1; }, tri: (...t) => T.push(...t), room: (v, t) => { much += v + t; }, pn: () => V.length / 12 }, pts, r % 2 === 0, r % 3 ? 0.03 : pts.map((_, i) => 0.02 + 0.001 * i), [0.1, 0.2, 0.3], [6, 8, 12][r % 3], r % 4 ? null : pts.map((_, i) => i / pts.length)); return [V, T, much]; };
   for (let r = 0; r < 1200; r++) {

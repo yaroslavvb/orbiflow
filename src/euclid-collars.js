@@ -73,7 +73,9 @@ function gathered(m, F0, selfFeature, selfKind, rad) {
       }
     }
   }
-  return { pts, lines, byWay: [byWay(pts.filter((p) => p.own)), byWay(pts.filter((p) => !p.own))] };
+  // (in order for rays alone, when the first one asks: a cell that is a polygon, as each is on o, has none)
+  let ways = null;
+  return { pts, lines, get byWay() { return (ways ??= [byWay(pts.filter((p) => p.own)), byWay(pts.filter((p) => !p.own))]); } };
 }
 /** Points by how far they lie from the middle, the nearest first: three numbers each, x, y and that. */
 function byWay(pts) {
