@@ -34,7 +34,7 @@ export function miniHome(href, elsewhere = false) {
 
 /** words: this page's address (page-address.js, fullAddress); chart, v, marks: how it stands, whether the address says so or not; tc: the assignment by the usual
  *  generators, where the address has others or a step of Coupled, which Mini does not know; null: without that nothing is on. stands: how the picture stands in
- *  its pane, in words that take the place of the address's (mini-view.js). */
+ *  its pane and which way it goes, in words that take the place of the address's (mini-view.js). */
 export function miniLink(words, { chart = '', v = '', marks = false, tc = '', stands = {} } = {}, home = 'orbiflow-mini/') {
   const said = new URLSearchParams(words), link = new URLSearchParams();
   for (const key of TAKES) if (said.has(key)) link.set(key, said.get(key));

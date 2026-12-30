@@ -24,6 +24,7 @@ export function createPlayState() {
     // sees a motion; the key and the address, which say what was asked for, say that Play is on (isOn).
     held: null,
     path: PATH0,                            // Play's path, { rate, dir }: how fast, and along what: an angle on the screen, a way of the surface, or null, the page's own choice (play-path.js)
+    told: null,                             // which copy of the path's line an address told, for the ride that sets out on it: play-told.js
     lastPlayHeading: null,                  // which way the last slide went, for the record of headings that flip: { viewKey, viewSigAtStop, dirDeg, hadDrag }
     lastStoppedLine: null,                  // the line a hyperbolic slide stopped on, for the next press: { dir, viewKey, gone, F, Fi, len, genLen, lockKind }
     pendingStop: null,                      // what a stop outside a frame has left to do: it is done before the next thing Play does (flushPendingStop)

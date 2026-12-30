@@ -46,6 +46,7 @@ import { createPlayKeys } from './play-keys.js';
 import { createPlayStop } from './play-stop.js';
 import { createSetPath } from './play-set-path.js';
 import { createPlayStart } from './play-start.js';
+import { wayOf } from './play-told.js';
 
 export function createPlayController(deps) {
   const state = createPlayState();
@@ -80,7 +81,7 @@ export function createPlayController(deps) {
   function handOnPlay() {
     flushPendingStop();
     if (state.lastPlayHeading) state.lastPlayHeading.hadDrag = true;
-    state.lastStoppedLine = null;
+    state.lastStoppedLine = state.told = null;
     const q = state.play;
     if (!q) return;
     q.hadDrag = true;
@@ -286,6 +287,7 @@ export function createPlayController(deps) {
       if (q && !q.customV) { forgetLegs(q); q.v = goSpeed(q); }
     },
     playSummary: () => (state.play ? rideSummary(state.play, deps.page.view.m?.kind) : null),
+    wayNow: () => { const q = goingSlide(state); return q && !q.lead && !q.blend && !q.resync ? wayOf(q, deps.page.view.m, deps.getDisc()) : null; },
     goLine,
     getPath,
     setPath,

@@ -36,6 +36,7 @@ export function decode(hash) {
   const link = { ...usual, ...read(hash) };
   const { k, tc, chart, dir, rate, nozzle, z } = link;
   const pan = numbers(link.pan);
+  const way = numbers(link.way);
   const pose = readCamera(link.camera);
   // How far the picture was panned says nothing without the chart that it was panned in.
   if (pose && chart && !charts.some((c) => c.id === chart)) pose.pan = [0, 0];
@@ -61,18 +62,21 @@ export function decode(hash) {
       zoom: seen && within(z, zoomRange) ? +z : link.v ? 1 : undefined,
       pan: seen && pan.length === 2 && pan.every((x) => within(x, [-256, 256])) ? pan : undefined,
       ball: turnOf(numbers(link.ball)),
+      // The way that Play takes the picture, as in play/course.js.
+      way: way.length === 3 && Math.abs(Math.hypot(...way) - 1) < 1e-3 ? way : undefined,
     },
   };
 }
 
 export function encode(state, pose) {
-  const { scene, print, chart, tc, dir, playing, paused, marks, rate, nozzle } = state;
+  const { scene, print, chart, tc, dir, way, playing, paused, marks, rate, nozzle } = state;
   const link = {
     k: scene.sig,
     print: print.id,
     chart: chart.id,
     tc: tc.token,
     dir,
+    way: way && words(way),
     play: +playing,
     paused: +paused,
     marks: +marks,

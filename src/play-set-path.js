@@ -17,6 +17,7 @@ export function createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flush
   /** Set Play's path. A slide that goes on takes it at once: its pace now, its line when the picture is at rest. */
   function setPath(p, quiet = false) {
     const next = normPath(p);
+    state.told = p?.way ?? null;
     if (next.rate === state.path.rate && next.dir === state.path.dir) return false;
     // (what of a path changes the line itself: its sense, where the picture can be turned round, and the selected
     // direction/trajectory. A pace alone is the same line gone along faster or slower.)

@@ -22,7 +22,7 @@ export function viewer(canvas, display, changed) {
   const eye = camera(canvas, state, tell);
   const play = player(state, eye);
   const hand = input(canvas, state, eye, { reset, aim });
-  const said = () => ({ ...state, dir: play.dirNow() });
+  const said = () => ({ ...state, dir: play.dirNow(), way: play.wayNow() });
   const link = () => encode(said(), eye.pose());
   // The full app may have what is missing here, so it gets a link that was refused as it is.
   const fullAddress = () =>
@@ -81,7 +81,7 @@ export function viewer(canvas, display, changed) {
     try {
       adopt(requested);
       state.path = play.wayHere() ?? state.path;
-      play.take();
+      play.take(requested.camera.way);
     } catch ({ message }) {
       try {
         adopt({ ...requested, tc: '' });

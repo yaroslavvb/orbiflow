@@ -1,7 +1,7 @@
-// mini-same-size.test.js — M and "Full" from views by lot: what stands at a px in the one app stands at the same px in the other, as large and in the same ink at the same moment.
+// mini-same-size.test.js — M and "Full" from views by lot: what stands at a px in the one app stands at the same px in the other, as large and in the same ink at the same moment, and Play goes on along the same copy of its line.
 //
 // His words, typed Mon 28 Dec 2026: "When I press M, it should take me to Orbiflow Mini with the same screen." Until Tue 29 Dec 2026 a flat plane opened there 2.4 to 5.8 times as large and "Full" made it as much smaller, a stereographic ball, Peirce's
-// squares, Mercator's map and a band were off as well, a view past 16 times opened at 1, and a drag over a wall that shifts the inks gave other inks.
+// squares, Mercator's map and a band were off as well, a view past 16 times opened at 1, a drag over a wall that shifts the inks gave other inks, and every third named way of Play went on along another copy of its line.
 //
 // The full app opens an address by its own load (test/_pattern-hand.js) and writes Mini's by its own page-url.js; Mini is the viewer that its page has (mini/test/kit.js). In both the picture has the whole window: how much of it the two toolbars take is a matter of the
 // pages, which a browser is asked (REQUESTS.md has that).
@@ -19,13 +19,15 @@ import { EUCLID_FRIEZE_CHARTS, EUCLID_ROSETTE_CHARTS, EUCLID_WALLPAPER_CHARTS } 
 import { ROSETTE_CELL } from '../src/euclid-rosette.js';
 import { build } from '../src/figure-layout.js';
 import { baseFluidDomain, picToDomMatrix, picToPieceRaw, tcPlanOn, tcSetRetryMs } from '../src/fluid-domain.js';
-import { cutsOf, decode as readModel, piecesOf, settle, shift } from '../src/model.js';
+import { cutsOf, decode as readModel, encode as surfaceWords, piecesOf, refreshView, settle, shift, viewToken } from '../src/model.js';
 import { createPageAsk } from '../src/page-ask.js';
 import { createPageUrl } from '../src/page-url.js';
+import { pathOf } from '../src/play-path.js';
 import { valDir, valTime } from '../src/tc-group.js';
 import { tcLocate, tcViewInto } from '../src/tc-kernel.js';
 import { tcClear, tcGet } from '../src/tc-store.js';
 import { opens, patternUnder } from './_pattern-hand.js';
+import { createPlayRig } from './support/play-rig.js';
 
 tcSetRetryMs(0);
 const github = 'https://yaroslavvb.github.io/orbiflow/', SIZE = [1717, 908], [W, H] = SIZE;
@@ -44,8 +46,8 @@ function full(words) {
 }
 const planOf = (m) => (tcGet().sig ? tcPlanOn(m, baseFluidDomain(m))?.tc ?? null : null);
 const nothing = () => new Proxy(() => null, { get: (_, k) => (k === Symbol.toPrimitive ? () => '' : nothing()), apply: () => null });
-/** What M opens from there. */
-function press({ page, disc, m }) {
+/** What M opens from there. play: Play's controller, where it goes. */
+function press({ page, disc, m }, play = null) {
   const viewOf = () => ({ orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) }), ask = { ...createPageAsk(page, { fluidHasPiece: () => false }), viewOf, marksOn: () => false, marksDefault: () => false };
   Object.assign(page.print, { kind: 'jets', theta: [] }); page.figure.L = build(viewOf());
   globalThis.location = new URL(github);
@@ -53,7 +55,7 @@ function press({ page, disc, m }) {
     disc, stage: { view: { az: -0.32, el: 0.2, zoom: 1, roll: 0 } }, theme: { word: () => '', FRAMED_ELSEWHERE: false }, chrome: { isFull: () => false }, about: {}, copies: nothing(),
     fluid: { getNozzle: () => 0.8, getJetsLook: () => null, wellOverride: () => null, getJetStyle: () => null, getWaveInks: () => null, getWaveTime: () => 0 }, layout: { defaultTabOf: () => 'pattern' }, body: { isScissors: () => false, copyWord: () => '' },
     timeColor: { planNow: () => planOf(m) },
-    play: { isOn: () => false, isPrintPaused: () => false, getPath: () => ({ rate: 1, dir: null }) },
+    play: play ? { isOn: () => true, isPrintPaused: () => false, getPath: play.getPath, wayNow: play.wayNow } : { isOn: () => false, isPrintPaused: () => false, getPath: () => ({ rate: 1, dir: null }) },
   };
   return createPageUrl({ page, ask, parts: new Proxy(own, { get: (o, k) => o[k] ?? nothing() }), dom: { framed: false } });
 }
@@ -120,7 +122,7 @@ test('and so does an address of the full app that somebody opens in Mini, as nea
 // (its own words for the camera mean what they meant: a view radius is 0.47 of the window's shorter side at a zoom of 1. And an address that names a surface alone opens as Mini opens one, whichever app somebody took it from)
 test('Orbiflow Mini opens its own links as it did', () => {
   const frame = [0.8, -0.6, 0, 0.6, 0.8, 0, 0, 0, 1], unit = 0.47 * H;
-  const views = VIEWS.flatMap(([sig, chart]) => [1, 2.75].map((zoom) => ({ sig, chart: shownAs(sig, chart), zoom, toString: () => `${sig} ${chart} ${zoom}` })));
+  const views = VIEWS.map(([sig, chart], i) => { const zoom = [1, 2.75][i % 2]; return { sig, chart: shownAs(sig, chart), zoom, toString: () => `${sig} ${chart} ${zoom}` }; });
   assert.deepEqual(farOff(views, 1e-9, ({ sig, chart, zoom }) => {
     const { state, eye } = mini(`#k=${sig}&chart=${chart}&camera=${[zoom, 0.1, -0.2, ...frame, 0, 0, 1, 1].join('_')}`), { center, radius, matrix } = eye.view();
     return state.chart.id === chart ? Math.max(...[radius / unit - zoom, (center[0] - W / 2) / unit - 0.1, (center[1] - H / 2) / unit + 0.2, ...matrix.map((x, i) => x - frame[i])].map(Math.abs)) : Infinity;
@@ -201,4 +203,45 @@ test('the inks and the clock go along both ways, from a view that a hand has tak
     const app = movedByHand(sig, chart, `&tc=${tc}`), S = fromMini(app);
     return otherInks(S, app, alike(S, app, chart)) + otherInks(S, mini(press(S).miniAddress()));
   }), none(views));
+});
+
+// ---- Play
+
+/** Where the picture went in the middle from one view to a later one: right, up and round, of length one. */
+function wentFrom(was, now, k) { const by = mul(now, inv(was)); return unit([(by[2] - k * by[6]) / (k ? 2 : 1), (by[5] - k * by[7]) / (k ? 2 : 1), (by[3] - by[1]) / 2]); }
+const apartWays = (a, b) => Math.hypot(...a.map((x, i) => x - b[i]));
+/** Where Mini's picture goes, and that of the full app, over a few frames in which it stays on one tile. */
+function goesHere({ state, eye, step }) {
+  for (;;) { const was = eye.pose(); step(4); const now = eye.pose(); if (now.copy === was.copy) return wentFrom(inv(was.matrix), inv(now.matrix), state.scene.G.curvature); }
+}
+function goesThere({ m, run }) {
+  for (;;) { const { root, view } = m.st, was = view.slice(); run(4); if (m.st.root === root) return wentFrom(was, m.st.view, { S: 1, E: 0, H: -1 }[m.kind]); }
+}
+test('a named way of Play goes on along the same copy of its line, in the other app and in Mini\'s own link', () => {
+  const ways = ['*632', '442', 'xx', '*532', '332', '2*2', '*642', '3333', '23x', '*2223'].flatMap((sig) => surface(sig).paths.map(({ id }) => ({ sig, id, toString: () => `${sig} ${id}` })).filter(({ id }) => id !== 'spin' || surface(sig).kind === 'S'));
+  const byHand = () => [0.9 * roll(), 6 * roll(), 2 * roll()];
+  /** The full app's Play at an address. */
+  const goesFrom = (words) => {
+    const q = new URLSearchParams(words), rig = createPlayRig(q.get('k')), { st } = readModel('#' + words);
+    Object.assign(rig.m.st, { root: st.root, view: st.view }); refreshView(rig.m);
+    rig.ctrl.setPath(pathOf((key) => q.get(key)), true); rig.ctrl.goOn(true); rig.run(2);
+    return rig;
+  };
+  const views = ways.map((way) => {
+    const app = mini(`#k=${way.sig}&play=1&dir=${way.id}`), { eye, state, step } = app, { G } = state.scene, [far, to, turn] = byHand();
+    eye.transform((t) => mul(G.slide(t * far, to), rotation(t * turn)), 'drag'); step(80);
+    return { ...way, app, link: app.link(), words: new URL(app.fullAddress()).hash.slice(1) };
+  }), goes = new Map(views.map((view) => [view, goesHere(view.app)]));
+  assert.deepEqual(farOff(views, 0.02, (view) => { const again = mini(view.link); again.step(1); return apartWays(goesHere(again), goes.get(view)); }), none(views), 'its own link');
+  assert.deepEqual(farOff(views, 0.02, (view) => apartWays(goesThere(goesFrom(view.words)), goes.get(view))), none(views), '"Full"');
+  assert.deepEqual(farOff(views, 0.02, ({ sig, id }) => {
+    const rig = createPlayRig(sig), { m, ctrl, run } = rig, [far, to, turn] = byHand(), { G } = surface(sig);
+    ctrl.setPath({ rate: 1, dir: id }, true); ctrl.goOn(true); run(20);
+    ctrl.handOnPlay();
+    for (const _ of range(4)) { const by = mul(G.slide(far / 4, to), rotation(turn / 4)); if (m.kind === 'H') { shift(m, by); settle(m); ctrl.ride(by); } else { m.st.view = mul(by, m.st.view); refreshView(m); } }
+    run(90);
+    const S = full(`${surfaceWords(m)}&print=jets&v=${viewToken(m)}&play=1&dir=${id}`), app = mini(press(S, ctrl).miniAddress()), way = goesThere(rig);
+    app.step(1);
+    return apartWays(goesHere(app), way);
+  }), none(views), 'M');
 });

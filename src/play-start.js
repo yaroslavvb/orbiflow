@@ -11,6 +11,7 @@ import { cuspDepth } from './model.js';
 import { nearCusp, runsTooDeep } from './play-cusp.js';
 import { computePlayDirDeg } from './play-meters.js';
 import { newSlide, newTurn } from './play-ride.js';
+import { lineTold } from './play-told.js';
 import { tiltOf } from './play-view.js';
 import { straightRim } from './chart-kinds.js';
 
@@ -58,8 +59,15 @@ export function createPlayStart({ deps, state, view, cusps, meters, isOn, canPla
     if (disc) disc.stop(but);
   }
 
+  /** The path's line, on the copy of it that an address tells: for the first ride after that, while no hand has moved the picture. (Where nobody has chosen a way, Orbiflow Mini goes one of its own in the hyperbolic plane) */
+  function lineOfAddress(m) {
+    const { told, path: { dir } } = state;
+    state.told = null;
+    return told && (typeof dir === 'string' || (dir === null && m.kind !== 'H')) ? lineTold(m, lineNow(), told, deps.getDisc()) : null;
+  }
+
   function lineToStart(m) {
-    const line = lineOfStop(m) || lineNow() || (m.kind === 'H' ? { F: I3.slice(), Fi: I3.slice(), len: 0 } : riemannizeLine({ t: [-1, 0], len: 0 }, m));
+    const line = lineOfStop(m) || lineOfAddress(m) || lineNow() || (m.kind === 'H' ? { F: I3.slice(), Fi: I3.slice(), len: 0 } : riemannizeLine({ t: [-1, 0], len: 0 }, m));
     if (m.kind === 'H' && !straightRim(deps.page.view.chartKind) && cusped(m.st) && line.F) {
       const depth = cuspDepth(m);
       if (nearCusp(depth) && runsTooDeep(m, line, depth)) return cusps.pickCuspSafeLine(m, line.F) || line;

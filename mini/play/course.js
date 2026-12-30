@@ -5,7 +5,7 @@
 // does not.
 import { PERIOD } from '../clock.js';
 import { depthOf, fold, homeOf } from '../fold.js';
-import { I3, ORIGIN, TAU, apply, compose, matDiff, minus, mod, mul, placeOf } from '../math.js';
+import { I3, ORIGIN, TAU, apply, compose, cross, matDiff, minus, mod, mul, placeOf } from '../math.js';
 import { sum, times, transpose, unit, velocityOf } from '../math.js';
 
 // How a moment on the path changes a view on this course, beyond the view itself.
@@ -120,32 +120,49 @@ function strandsOf(state) {
   return list;
 }
 
-// The course from where the view stands now. Two lines that differ in the last digit run
-// apart, and after a hundred seconds they would be two ways. So take the very copy that
-// the view has followed so far, out of those that run through the cells around it. When
-// the hand has left that one too far behind, take the one that goes most nearly the same
-// way at the usual pace.
-export function courseOf(state, { matrix, course }, most = limit) {
-  const { path, scene } = state;
-  if (path.bearing != null) return I3;
-  const { G, walls } = scene;
+// Of the courses from the copies of the path that run through the cells around a view, the one that is least off by some
+// measure, and by how much it is.
+function nearest(state, matrix, offOf) {
+  const { G, walls } = state.scene;
   const tiles = [matrix];
   for (const tile of tiles)
     for (const { inward } of walls) {
       const next = mul(inward, tile);
       if (tiles.length < 40 && !tiles.some((other) => same(other, next))) tiles.push(next);
     }
-  const stray = strayOf(G, path, course);
-  const lost = !(stray <= most);
-  const goal = times(lost ? 1 / stray : 1, change(G, path, course));
-  let best = { course, off: Infinity };
-  for (const strand of strandsOf(state)) {
-    const back = G.inverse(strand);
-    for (const tile of tiles) {
-      const other = mul(back, tile);
-      const off = size(minus(change(G, path, other), goal));
-      if (off < 0.999 * best.off) best = { course: other, off };
-    }
+  const all = strandsOf(state).flatMap((strand) => tiles.map((tile) => mul(G.inverse(strand), tile)));
+  let best = { off: Infinity };
+  for (const course of all) {
+    const off = offOf(course);
+    if (off < 0.999 * best.off) best = { course, off };
   }
+  return best;
+}
+
+// The course from where the view stands now. Two lines that differ in the last digit run
+// apart, and after a hundred seconds they would be two ways. So take the very copy that
+// the view has followed so far. When the hand has left that one too far behind, take the
+// one that goes most nearly the same way at the usual pace.
+export function courseOf(state, { matrix, course }, most = limit) {
+  const { path, scene } = state;
+  if (path.bearing != null) return I3;
+  const stray = strayOf(scene.G, path, course);
+  const lost = !(stray <= most);
+  const goal = times(lost ? 1 / stray : 1, change(scene.G, path, course));
+  const best = nearest(state, matrix, (other) => size(minus(change(scene.G, path, other), goal)));
   return lost || best.off < tolerance * size(goal) ? best.course : course;
+}
+
+// Where the picture goes in the middle of a view on this course: right, up and counterclockwise, of length one. That is
+// the same all along the path and tells its copies apart, so the links of both apps have it.
+export function wayOf({ path, scene: { G } }, course) {
+  const by = minus(change(G, path, course, -1e-4), change(G, path, course, 1e-4));
+  return unit([by[2], by[5], by[3]]);
+}
+// The course on which the picture goes that way, or back, if there is one. A ball can spin about any point.
+export function courseAlong(state, { matrix }, [x, y, turn]) {
+  const { path, scene } = state;
+  if (path.id === 'spin' && scene.kind === 'S') return scene.G.inverse(scene.G.lift([-y, x, turn]));
+  const { course, off } = nearest(state, matrix, (c) => size(cross(wayOf(state, c), [x, y, turn])));
+  return off < tolerance ? course : undefined;
 }

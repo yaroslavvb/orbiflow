@@ -16,6 +16,7 @@ import { refoot, tooFar } from './play-keep.js';
 import { rideAlong } from './play-blend.js';
 import { lapInFrame } from './play-laps.js';
 import { leadInFrame } from './play-lead.js';
+import { wayFrom } from './play-told.js';
 import { apply, inv, unitPt, mul } from './hyp.js';
 
 /** Is the view V another than W, the one that Play left? */
@@ -107,6 +108,7 @@ export function createPlayCarry({ deps, state, view }) {
    */
   function reframe(S) {
     const q = state.play, m = deps.page.view.m;
+    if (state.told && S && m?.kind === 'H') state.told = wayFrom(state.told, S);
     if (!q || !S || m?.kind !== 'H') return;
     // (what is left of the motion before, and the last step, are motions told in it)
     const Si = inv(S), was = q.coast;

@@ -147,6 +147,33 @@ test('a link of the full app opens by the room that its picture has beside the t
   }
 });
 
+test('a link tells on which copy of its path Play goes along', () => {
+  const wayOf = (link) => decode(link).camera.way;
+  for (const [sig, dir] of [
+    ['*642', 'mirror.0'],
+    ['442', 'orbit.4.0'],
+    ['*532', 'spin'],
+    ['xx', 'glide.0'],
+  ]) {
+    const { state, eye, link, step } = stand(`#k=${sig}&dir=${dir}&play=1`);
+    assert.equal(state.dir, dir);
+    eye.turn([0.3, 0.2, 1], 2);
+    eye.transform((t) => state.scene.G.slide(t, 1), 'drag');
+    assert.equal(wayOf(link()), undefined); // the hand has it still
+    step(60);
+    const way = wayOf(link());
+    const again = stand(link());
+    close(wayOf(again.link()), way, sig);
+    // It is the same all along the path.
+    for (const app of [{ link, step }, again]) {
+      app.step(100);
+      close(wayOf(app.link()), way, sig, 1e-6);
+    }
+    again.change({ playing: false });
+    assert.equal(wayOf(again.link()), undefined);
+  }
+});
+
 test('a change moves the link and the address, and one that fails moves nothing', () => {
   const app = stand('#k=*442&print=pebbles');
   assert.match(location.hash, /k=\*442.*print=pebbles/);
