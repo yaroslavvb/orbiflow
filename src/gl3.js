@@ -516,9 +516,10 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (s >= 1) moves = null;
     stands = moves?.since >= 0 ? onItsWay(moves.from, to, s) : to;
     if (!kept) return;
-    if (kept.since < 0) kept.since = at;
-    // (and of one that goes by the way, so much as the way leaves: all of it at the end, and none from `until` on)
-    kept.much = (1 - share(kept.since, kept.goes)) * (kept.until === undefined ? 1 : soft(((torusUnfold?.tile ?? 0) - kept.until) / (1 - kept.until)));
+    const { until } = kept, tile = torusUnfold?.tile ?? 0;
+    if (kept.since < 0) { kept.since = at; kept.from = tile; }
+    // (one that goes by the way as well is all there in its first picture, however far that has come by then, and has gone by `until`)
+    kept.much = (1 - share(kept.since, kept.goes)) * (until === undefined ? 1 : kept.from > until ? soft((tile - until) / (kept.from - until)) : 0);
     // (a hand that turns the figure meanwhile turns the new one alone)
     if (!kept.much || kept.q !== turner.q) letGo();
   }

@@ -49,7 +49,7 @@ async function walk(address, steps) {
 /** Each geometry in a chart that Unfold ends in and in one that it does not; and a tile that is not cut, a strip, and the donut, which rolls out by a way of its own. until: where the copies begin to leave; on the globe, where they are seen to. */
 const VIEWS = [
   ['k=3333&print=quotient', 0.8], ['k=3333&print=quotient&chart=uhp', 0.8], ['k=*642&print=weave', 0.8], ['k=442&print=quotient&chart=riemann', 0.8], ['k=2*i&print=quotient&chart=plane', 0.8], ['k=o&print=weave', 0.8],
-  ['k=532&print=quotient', 0.9], ['k=*432&print=weave&chart=mercator', 0.9],
+  ['k=532&print=quotient', 0.85], ['k=*432&print=weave&chart=mercator', 0.85],
 ];
 const told = (list) => list.map(({ tile, over, isDrawn }) => `${tile.toFixed(3)}: ${isDrawn ? over.toFixed(2) : 'none'}`).join('  ');
 
@@ -57,7 +57,7 @@ test('under Play the picture of the end goes over the first ones of the way back
   for (const [address, until] of VIEWS) {
     const way = await walk(address, [run("o.unfold.play('pattern')"), pictures(26)]), back = way.filter(({ tile, isDrawn }) => isDrawn && tile < 1), says = `${address}: ${told(way)}`;
     assert.ok(back.length > 20 && back.at(-1).tile < 0.3, `it goes back: ${says}`);
-    assert.ok(back[0].over > 0.9, `the first picture of the way is as the last one at the end, its marks with it: ${says}`);
+    assert.equal(back[0].over, 1, `the first picture of the way is as the last one at the end, its marks with it: ${says}`);
     back.forEach(({ over }, i) => assert.ok(!i || (over <= back[i - 1].over && back[i - 1].over - over < 0.4), `it goes a little at a time: ${says}`));
     for (const { tile, over } of back) if (tile <= until) assert.equal(over, 0, `and nothing of it lies over the copies on their way: ${says}`);
   }
@@ -67,6 +67,6 @@ test('a press on the rail from the end in among the copies shows them alone, in 
   for (const [address] of VIEWS.filter((_, i) => i % 3 === 0)) {
     const all = await walk(address, [run('o.unfold.to(0.7)'), pictures(4), run('o.unfold.to(1)'), rest(60), run('o.unfold.to(0.985)'), pictures(30)]), [among, near] = [all.slice(0, 4), all.slice(4)].map((l) => l.filter(({ isDrawn }) => isDrawn));
     assert.ok(among.length && among.every(({ tile, over }) => tile < 0.7 && over === 0), `${address}: ${told(among)}`);
-    assert.ok(near[0].over > 0.7 && near[12].over > 0.2 && near[12].over < near[0].over && near.at(-1).over === 0, `${address}: ${told(near)}`);
+    assert.ok(near[0].over === 1 && near[12].over > 0.2 && near[12].over < 0.7 && near.at(-1).over === 0, `${address}: ${told(near)}`);
   }
 });
