@@ -112,8 +112,8 @@ function gainOf(ctx, frame, M, hypPlan, reach, wantRes, isUhp) {
     { mode, invC: hypPlan.Cinv, center: hypPlan.winCenter || [0, 0], feather: hypPlan.feather || 0.085, round: hypPlan.round, ...win }, hypPlan.once));
 }
 
-/** So many pictures after a slider's last new piece the repeats of the strip are one another's likeness again, but for what a glance does not see; and so many times as fine as the piece's own ink a window opens (plan-fluid-render.js, hypChildEnter). */
-const ALIKE = 240, OPENS = 1.05;
+/** So many pictures after a slider's last new piece the repeats of the strip are one another's likeness again, but for what a glance does not see. And so many times as fine as the piece's own ink a window over all of the pane is to be for a slider to have it: a little more than one opens at (1.05), for f× in a pane of 1376 by 760 has 1.04 to 1.06 by where a hand has left it. */
+const ALIKE = 240, LEAVES = 1.1;
 /**
  * Where the window is to lie (fluid-child-plan.js); `standing`: where it lies now (winInfo), or null. ctx.isPulled: a slider has the strip's over all of the pane, or has left it so.
  *
@@ -132,7 +132,7 @@ function placeWindow(ctx, frame, M, standing) {
   const wide = computeHypChildPlan(chart, ask), isWide = wide.visible !== false, worth = (plan) => gainOf(ctx, frame, M, plan, plan.wantHalfR, winResAtOne(G, W, H, plan.wantHalfR, wholeDpr, plan.round), false);
   const behind = isBehind(ctx.currentDomain, G), begins = behind && !ctx.wasBehind, isApart = !!standing && !goesRound(standing);
   ctx.wasBehind = behind;
-  ctx.isPulled = isWide && (ctx.isPulled ? behind || (isApart && ctx.rendersSinceDomain < ALIKE) : begins && worth(wide) > (isApart ? 1 : OPENS));
+  ctx.isPulled = isWide && (ctx.isPulled ? behind || (isApart && ctx.rendersSinceDomain < ALIKE) : begins && worth(wide) > (isApart ? 1 : LEAVES));
   if (ctx.isPulled) return wide;
   if (over.once) over.gain = Math.max(worth(over), isWide ? worth(wide) : 0);
   return over;

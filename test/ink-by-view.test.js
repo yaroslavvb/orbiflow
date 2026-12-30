@@ -273,7 +273,7 @@ test('while a slider pulls the Length of a long tube the strip\'s window lies ov
 test('and where none over all of the pane is worth opening, or may lie there, it stays over a round of the piece while a slider pulls, whole in every picture, and with every new piece its ink is told by that one', () => {
   const on = desk(1376, 760), { uniform1i } = on.gl; let byPiece = 0, fills = 0; on.gl.uniform1i = (at, v) => { if (at?.name === 'uByPiece') { fills++; byPiece += v; } return uniform1i.call(on.gl, at, v); };
   try {
-    for (const [zoom, pulls] of [[1, [['22f', 2.4, 1.9], ['fx', 2.4, 2.9], ['ff', 1.2, 1.8], ['ff', 0.8, 2.6]]], [0.6, [['ff', 2.4, 3.1], ['ff', 1.2, 0.9], ['22f', 2.4, 1.9], ['fx', 2.2, 2.7]]]]) for (const [sig, from, to] of pulls) {
+    for (const [zoom, pulls] of [[1, [['22f', 2.4, 1.9], ['fx', 2.4, 2.9], ['fx', 2.2, 2.7], ['ff', 1.2, 1.8], ['ff', 0.8, 2.6]]], [0.6, [['ff', 2.4, 3.1], ['ff', 1.2, 0.9], ['22f', 2.4, 1.9], ['fx', 2.2, 2.7]]]]) for (const [sig, from, to] of pulls) {
       byPiece = 0; const all = pulled(on, sig, from, to, 40, 60, { zoom }), what = `${sig} from ${from} to ${to} at ${zoom}`, pieces = all.filter((x, i) => x.piece !== (i ? all[i - 1].piece : from)).length;
       assert.ok(all.every(({ win, blend, piece }) => win && blend > 0.9 && Math.abs(win.round - piece) < 1e-9 && 2 * win.half[0] > win.round), `${what}: ${Math.min(...all.map((x) => x.blend ?? 0))}, over ${all.at(-1).win?.half} for a round of ${all.at(-1).win?.round}`);
       assert.ok(pieces >= 4 && byPiece >= pieces && byPiece <= 2 * pieces, `${what}: ${pieces} new pieces, and ${byPiece} fillings by them`);
