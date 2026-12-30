@@ -21,6 +21,8 @@ import { tcGet, tcText } from './tc-store.js';
 import { tcEachWord } from './jet-copies.js';
 import { miniHome, miniLink } from './mini-link.js';
 import { miniView } from './mini-view.js';
+import { deepToTold } from './hyp-deep-zoom.js';
+import { wayFrom } from './play-told.js';
 import { fullAddress as buildFullAddress, lookOf as parseLookOf, undrawn } from './page-address.js';
 
 export function createPageUrl({ page, ask, parts, dom: { framed } }) {
@@ -31,6 +33,11 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
   let fresh = { key: '', v: '', g: '' };
   /** A surface opened with no address: how it stands now (`v`, its view as it opened) is what a bare address would show. */
   function noteFresh(v) { fresh = { key: encode(page.view.m), v, g: layoutToken(page.figure.L, endTokens(page.view.m).of) }; }
+  /** Play's path, and which copy of its line it goes along where a page opened there would not take it: in the frame that the address tells the picture in. */
+  function pathTold(deep) {
+    const path = parts.play.pathTold(), S = path.way && deepToTold(deep);
+    return S ? { ...path, way: wayFrom(path.way, S) } : path;
+  }
   function fullAddress() {
     parts.cuts.ensureLayoutFresh();
     const toplineOnNow = typeof document !== 'undefined' ? !document.documentElement.classList.contains('no-topline') : true, stands = parts.disc.placed(), hand = parts.guests.unfNow() ? parts.openHand.part() : null, tc = tcAddressText(page.view.m), plan = tc ? parts.timeColor.planNow() : null;   // (first: what is said below is what the last plan has)
@@ -50,7 +57,7 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
       guestKind: parts.guests.guestKinds.kind(),
       zipPos: parts.guests.zipNow() ? parts.guests.zipNow().pos() : null,
       unfPos: parts.guests.unfNow() ? parts.guests.unfNow().posAnew() : null, hand, copy: tcCopyWord(hand ? hand.stood : tcStanding(page.view.m.st), plan, !!tc),
-      playPath: parts.play.getPath(), centreAt: parts.places.keptPlace()?.id ?? null, isPlayingGo: parts.play.isOn(),
+      playPath: pathTold(stands.deep), centreAt: parts.places.keptPlace()?.id ?? null, isPlayingGo: parts.play.isOn(),
       printPaused: parts.play.isPrintPaused(),
       printTime: print.kind === 'clocks' ? parts.copies.clocksView.pausedAt() : print.kind === 'draw' ? parts.copies.drawView.pausedAt() : parts.fluid.getWaveTime(),
       debugParam: page.layout.urlDebug !== null && page.layout.urlDebug === toplineOnNow ? page.layout.urlDebug : null,

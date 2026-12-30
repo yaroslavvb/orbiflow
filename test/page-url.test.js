@@ -39,7 +39,7 @@ function pageAt(run) {
       fluid: { getJetsLook: () => null, getNozzle: () => says.nozzle, wellOverride: () => null, getJetStyle: () => null, getWaveInks: () => null, getWaveTime: () => 0 },
       printMenu: { getViscosity: () => null }, surfaceViews: { addressId: () => '' },
       guests: { guestKinds: { kind: () => 'unf' }, zipNow: () => null, unfNow: () => says.unfolds }, openHand: { part: () => null }, timeColor: { planNow: () => null },
-      play: { getPath: () => ({ kind: 'line', dir: 0 }), isOn: () => false, isPrintPaused: () => false },
+      play: { getPath: () => ({ kind: 'line', dir: 0 }), pathTold: () => ({ kind: 'line', dir: 0 }), isOn: () => false, isPrintPaused: () => false },
       places: { keptPlace: () => null }, copies: nothing(), theme: { word: () => '' },
     };
     const viewOf = () => ({ orders: page.view.m.st.orders, pieces: piecesOf(page.view.m), cuts: cutsOf(page.view.m) });

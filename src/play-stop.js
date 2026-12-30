@@ -12,8 +12,8 @@ import { computePlayDirDeg } from './play-meters.js';
 import { rideLine } from './play-ride.js';
 import { standNow } from './play-ball.js';
 
-export function createPlayStop({ deps, state, view, meters, syncGo }) {
-  const { playViewKey, playPoseSig } = view;
+export function createPlayStop({ deps, state, view, meters, carryPlay, syncGo }) {
+  const { playViewKey, playPoseSig, standsAt } = view;
   const repaint = () => { deps.refreshPreview(); deps.fluidMarkDirty(); deps.markDirty2(); };
   const writeAddress = () => { if (deps.deferAddress) deps.deferAddress(); else deps.address(); };
 
@@ -32,6 +32,8 @@ export function createPlayStop({ deps, state, view, meters, syncGo }) {
     meters.finishMotion(q);
     const m = deps.page.view.m;
     state.play = null;
+    // (what a hand has done to the picture since the last frame, its line has yet to go along with)
+    if (m && q.kind === 'go' && !q.pan) carryPlay(q);
     if (m && m.kind === 'E' && m.euclid) deps.fenceFlat();
     // (the picture is settled before the line is kept: it is then told from the tile under its middle, other numbers
     // for the same picture, and those are the numbers it rests with)
@@ -61,23 +63,12 @@ export function createPlayStop({ deps, state, view, meters, syncGo }) {
       hadDrag: !!q.hadDrag,
     };
     keepWay(q, m);
-    if (m.kind !== 'H' || !q.F || q.hadDrag) return;
-    // (the line is one of the screen's: it holds for as long as the picture has not moved. What says so is the
-    // page's record of the picture's motion, which only a motion changes. Until Wed 9 Dec 2026 it was the
-    // picture's own numbers, root and view, read before the stop settled them: on 433 every stop told the
-    // picture from another tile, the line was let go, and the next press looked for a line anew. His note of
-    // Tue 8 Dec 2026, 13:35: "Every time I press play and stop, it starts scrolling in a different direction".)
-    const F = q.lead?.prev || q.F;
-    state.lastStoppedLine = {
-      dir: state.path.dir,
-      viewKey,
-      gone: deps.page.view.gone.slice(),
-      F: F.slice(),
-      Fi: inv(F),
-      len: q.len || 0,
-      genLen: q.genLen || 0,
-      lockKind: q.lockKind || null,
-    };
+    if (q.resync || q.blend || (q.steered && m.kind !== 'E')) return;
+    // (the line is one of the screen's: it holds for as long as the picture has not moved. His note of Tue 8 Dec 2026, 13:35: "Every time I press play and stop, it starts scrolling in a different direction". Until Wed 30 Dec 2026 it was kept on the hyperbolic plane alone, and only
+    // where no hand had moved the picture under Play: after a drag a stop and a start took the nearest line, and after a swipe over a wallpaper the picture went back to the way of before)
+    // (on a plane it is still turning into the way of a swipe, and goes straight that way then)
+    const line = { ...rideLine(q), ...(q.steered ? { t: q.swipeDir.slice(), len: 0 } : null) }, F = q.lead?.prev || q.F;
+    state.lastStoppedLine = { dir: state.path.dir, viewKey, at: standsAt(m), line: { ...line, ...(F ? { F: F.slice(), Fi: inv(F) } : null), legs: null } };
   }
 
   /**

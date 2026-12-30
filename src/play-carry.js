@@ -6,14 +6,16 @@
 //   reframe(S)      and that the picture is told in another frame from now on, which no hand and no Play has moved
 //   carryTurn(M)    and of every motion M of any surface: a turn that was tapped goes on about its own mark
 //   carryPlay(q)    a flat or a round slide, asked at each frame how the view was turned since the last
-//   leaveView(q, m) and at the end of the frame the view it leaves, to ask that by at the next
+//   leaveView(q, m) and at the end of the frame the view it leaves, to ask that by at the next; and the number of the path says where it goes
 
 import { isHalfPlane } from './plan-pattern.js';
 import { isOfTubes } from './chart-kinds.js';
 import { stripPlayLine } from './band-line.js';
 import { apply3, transpose3 } from './gl-math.js';
 import { refoot, tooFar } from './play-keep.js';
-import { numberOf } from './play-ball.js';
+import { apart, numberOf } from './play-ball.js';
+import { computePlayDirDeg } from './play-meters.js';
+import { isAngled, turnOf } from './play-view.js';
 import { sheetOf } from './sphere-chart.js';
 import { rideAlong } from './play-blend.js';
 import { lapInFrame } from './play-laps.js';
@@ -111,7 +113,7 @@ export function createPlayCarry({ deps, state, view }) {
    */
   function reframe(S) {
     const q = state.play, m = deps.page.view.m;
-    if (state.told && S && m?.kind === 'H') state.told = wayFrom(state.told, S);
+    if (state.told && S && m?.kind === 'H') state.told = { ...state.told, way: wayFrom(state.told.way, S) };
     if (!q || !S || m?.kind !== 'H') return;
     // (what is left of the motion before, and the last step, are motions told in it)
     const Si = inv(S), was = q.coast;
@@ -158,10 +160,27 @@ export function createPlayCarry({ deps, state, view }) {
     }
   }
 
+  /**
+   * The path's angle while Play goes along q on the disc or on a plane: what it was for as long as Play goes the way that it went when it was told, and where Play goes now once a hand has turned the picture, or a swipe that way. The card lights its dot by it, and the address says it:
+   * until Wed 30 Dec 2026 both had the angle of before, and opened again, or stopped and set going, the picture went another way. (On a ball they say it since the day before.) What counts is how far the heading has turned, for an angle means the closed line that runs nearest to it;
+   * once it has turned the number goes with it, also while the picture still runs on from a swipe.
+   * And Left and Right of a strip change places as a swipe turns it about. (On Riemann's sphere the angle is that of a line of the plane, which a hand on the ball leaves as it is)
+   */
+  function pathNow(q, m, { dir, rate }) {
+    if ((dir === 'cw' || dir === 'ccw') && q.t && deps.isFrieze(m)) return q.t[0] > 0 === rate > 0 ? 'cw' : 'ccw';
+    if (typeof dir !== 'number' || !isAngled(deps, m) || q.axis || q.lead || q.blend || (q.resync && !q.steered)) return dir;
+    const way = computePlayDirDeg(q, m.kind), now = way === null ? null : way + (m.kind === 'H' ? (turnOf(deps) * 180) / Math.PI : 0) + (rate < 0 ? 180 : 0);
+    q.heads ??= now;
+    if (now === null || (q.heads !== false && apart(now, q.heads) <= 0.75)) return dir;
+    q.heads = false;
+    return Math.round((now + 720) % 360) % 360;
+  }
+  /** The same on a ball, whose ways lead from center to center (play-ball.js). */
+  const ballPathNow = (q, path) => (typeof path.dir === 'number' && !q.over ? numberOf(q, path, q.pan ? sheetOf(deps.getSphereChart()) : null) : path.dir);
+
   function leaveView(q, m) {
-    // (a ball that a hand has turned, or a swipe, goes another way over the screen, and the path has the angle of that: play-ball.js)
-    const { path } = state;
-    if (m.kind === 'S' && !q.over && typeof path.dir === 'number') { const dir = numberOf(q, path, q.pan ? sheetOf(deps.getSphereChart()) : null); if (dir !== path.dir) state.path = { ...path, dir }; }
+    const { path } = state, dir = m.kind === 'S' ? ballPathNow(q, path) : pathNow(q, m, path);
+    if (dir !== path.dir) state.path = { ...path, dir };
     if (m.kind === 'E' && q.axis) {
       const rv = riemannViewOf();
       if (rv) q.riemannWas = rv.slice();

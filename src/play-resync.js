@@ -97,8 +97,7 @@ export function createPlayResync({ deps, state, view, weaves, cusps, meters, lin
     }
     if (!line) return 'taken';
     q.anew = (q.anew || 0) + 1;
-    Object.assign(q, rideLine(line));
-    q.anchor = null; q.plan = null;
+    Object.assign(q, rideLine(line), { anchor: null, plan: null, heads: null });
     if (!q.customV) q.v = goSpeed(q);
     q.dirDeg = computePlayDirDeg(q, m.kind);
     if (m.kind === 'E' || m.kind === 'S') {

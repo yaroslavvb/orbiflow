@@ -22,7 +22,7 @@ import { lineAt } from './play-keep.js';
 import { inv } from './hyp.js';
 import { cuspDepth, encode } from './model.js';
 import { createPlayState, goingSlide, slideOf } from './play-state.js';
-import { rideSummary } from './play-ride.js';
+import { rideLine, rideSummary } from './play-ride.js';
 import { createPlayView, tiltOf } from './play-view.js';
 import { createPlayWeave } from './play-weave.js';
 import { createPlayCusp } from './play-cusp.js';
@@ -46,7 +46,7 @@ import { createPlayKeys } from './play-keys.js';
 import { createPlayStop } from './play-stop.js';
 import { createSetPath } from './play-set-path.js';
 import { createPlayStart } from './play-start.js';
-import { wayOf } from './play-told.js';
+import { isSameWay, lengthOf, lineItself, lineTold, wayOf } from './play-told.js';
 
 export function createPlayController(deps) {
   const state = createPlayState();
@@ -74,9 +74,32 @@ export function createPlayController(deps) {
   const seen = () => { const m = deps.page.view.m; return !!m && m.kind !== 'B' && deps.isShown2() && !deps.page.layout.decomposing && !(deps.isCovered && deps.isCovered()); };
   const canPlay = () => !deps.isStill() && seen();
   const { syncAnimPause, syncGo, setPrintPaused, togglePrintPaused, isPrintPaused, restAsleep } = createPlayKeys({ deps, isOn, isAimed: () => state.path.dir !== null });
-  const { stopPlay, flushPendingStop, clearPlay } = createPlayStop({ deps, state, view, meters, syncGo });
+  const { stopPlay, flushPendingStop, clearPlay } = createPlayStop({ deps, state, view, meters, carryPlay, syncGo });
   const { getPath, setPath, aimAgain, asChosen } = createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flushPendingStop, syncGo });
-  const { goOn, playAt } = createPlayStart({ deps, state, view, cusps, meters, isOn, canPlay, stopPlay, lineNow, riemannizeLine, applyUhpLeadToPlay, syncGo });
+  const { goOn, playAt } = createPlayStart({ deps, state, view, cusps, meters, isOn, canPlay, stopPlay, lineNow, lineAsTold, riemannizeLine, applyUhpLeadToPlay, syncGo });
+
+  /**
+   * The path's `line` as an address tells it (play-told.js): the copy of it that goes that way, or the very line there, `isItself`. (By three numbers alone, as Orbiflow Mini writes them, an angle says enough in the hyperbolic plane and on a ball; and where nobody has chosen a way
+   * Mini goes one of its own in the hyperbolic plane)
+   */
+  function lineAsTold(m, line, { way, isItself }) {
+    const { dir } = state.path;
+    if (isItself) return lineItself(m, line, way, { weaves, picks, orderAt: deps.orderAt });
+    return typeof dir === 'string' || m.kind === 'E' || (dir === null && m.kind === 'S') ? lineTold(m, line, way, deps.getDisc(), typeof dir === 'number') : line;
+  }
+
+  /**
+   * The path for the page's address, { rate, dir }; and `way`, where Play goes along another line than a page opened there would take by these: a hand has carried it aside or turned it about, or a swipe has led off it (QUEUE.md, item 72, until Wed 30 Dec 2026: a reload took the nearest).
+   * So a short address stays short. It is tried as that page will read it, where nothing goes yet.
+   */
+  function pathTold() {
+    const path = getPath(), m = deps.page.view.m, { play, held } = state, isThere = held && held.gone === deps.page.view.gone && (m?.kind === 'H' || held.q?.viewWas?.every((v, i) => v === m.st.view[i])), q = play?.kind === 'go' ? play : isThere ? held.q : null;
+    const disc = deps.getDisc(), way = q && m && m.kind !== 'B' ? wayOf(q, m, disc) : null;
+    if (!way) return path;
+    const isIts = (line) => !!line && Math.abs(lengthOf(line) - lengthOf(q)) < 1e-5 && isSameWay(wayOf(rideLine(line), m, disc), way), had = { play, stoppedWay: state.stoppedWay };
+    Object.assign(state, { play: null, stoppedWay: null });
+    try { const plain = lineNow(); return isIts(plain) ? path : isIts(lineAsTold(m, plain, { way })) ? { ...path, way } : { ...path, way, isItself: true }; } finally { Object.assign(state, had); }
+  }
 
   function handOnPlay() {
     flushPendingStop();
@@ -290,6 +313,7 @@ export function createPlayController(deps) {
     wayNow: () => { const q = goingSlide(state); return q && wayOf(q, deps.page.view.m, deps.getDisc()); },
     goLine,
     getPath,
+    pathTold,
     setPath,
     aimAgain,
     asChosen,

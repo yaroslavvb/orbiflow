@@ -15,6 +15,7 @@
 //     leastOf(line)    the pace that a dot of a ball's dial goes at the least where it has no legs, at speed 1 and a zoom of 1; 0: it goes by the pixels alone
 //     keepStep(q, …)   the pace of a slide that goes, frame by frame: so that it is at each place as the print is in bloom there
 //     forget(q)        its legs are looked for anew: a hand has moved the picture, it goes along another way, the print is another one
+//   alongLine(m, line)   a picture of its own that goes along a hyperbolic way
 //
 // The places are the points of one kind that the way leads over, all of them in the whole of its length: those of the point in the
 // middle, or of the one of the highest order; and along a ball's way from center to center those that it names (play-ball.js). Any symmetry of the surface may lead from one to the next, a mirror too: on ∗732 a
@@ -96,7 +97,7 @@ function acrossWay({ t: [ux, uy], p: axis }, p) {
  * A picture of its own that goes along a hyperbolic way: its line level through the middle, and there at first the foot of the page's own middle on it. → to(s): the picture once it is `s` on from there. (A picture as wide as a way is long holds
  * thousands of points, and the farther one is, the fewer digits say where: so a way is looked over from place to place.)
  */
-function alongLine(m, { Fi }) {
+export function alongLine(m, { Fi }) {
   const { view, colorPerm } = m.st, o = apply(Fi, ORIGIN), own = refresh({ kind: 'H', st: { ...m.st, view: view.slice(), ...(colorPerm && { colorPerm: colorPerm.slice() }) } }), go = (S) => { shift(own, S); settle(own); };
   tcStandAgain(own.st, tcStanding(m.st));
   go(mul(tx(-Math.atanh(o[0] / o[2])), Fi));

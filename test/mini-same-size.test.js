@@ -62,7 +62,7 @@ function press({ page, disc, m }, play = null) {
     disc, stage: { view: { az: -0.32, el: 0.2, zoom: 1, roll: 0 } }, theme: { word: () => '', FRAMED_ELSEWHERE: false }, chrome: { isFull: () => false }, about: {}, copies: nothing(),
     fluid: { getNozzle: () => 0.8, getJetsLook: () => null, wellOverride: () => null, getJetStyle: () => null, getWaveInks: () => null, getWaveTime: () => 0 }, layout: { defaultTabOf: () => 'pattern' }, body: { isScissors: () => false, copyWord: () => '' },
     timeColor: { planNow: () => planOf(m) },
-    play: play ? { isOn: () => true, isPrintPaused: () => false, getPath: play.getPath, wayNow: play.wayNow } : { isOn: () => false, isPrintPaused: () => false, getPath: () => ({ rate: 1, dir: null }) },
+    play: play ? { isOn: () => true, isPrintPaused: () => false, getPath: play.getPath, pathTold: play.pathTold, wayNow: play.wayNow } : { isOn: () => false, isPrintPaused: () => false, getPath: () => ({ rate: 1, dir: null }), pathTold: () => ({ rate: 1, dir: null }) },
   };
   return createPageUrl({ page, ask, parts: new Proxy(own, { get: (o, k) => o[k] ?? nothing() }), dom: { framed: false } });
 }

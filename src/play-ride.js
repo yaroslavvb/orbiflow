@@ -49,6 +49,7 @@
 //   kept, anew, off  how often it stayed on its line after a hand, and took another; how far the kept one was from the
 //                    pattern's own (-1: there was none to hold it to)
 //   steered, swipeSeq, swipeDir    it turns into the way of a swipe, that one and that way (play-swipe.js)
+//   heads            H and E: its heading, in degrees on the screen, as the number of the path was told; null: a line just taken by that number; false: it has turned since, and the number goes with it (play-carry.js, pathNow)
 //   handledSwipeSeq  the last swipe it has turned into
 //   activeSwipe, measuredSwipeSeq    a swipe that the meter has still to compare with the slide's heading, and the last it has
 //

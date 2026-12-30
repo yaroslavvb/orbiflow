@@ -17,7 +17,7 @@ export function createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flush
   /** Set Play's path. A slide that goes on takes it at once: its pace now, its line when the picture is at rest. */
   function setPath(p, quiet = false) {
     const next = normPath(p);
-    state.told = p?.way ?? null;
+    state.told = p?.way ? { way: p.way, isItself: !!p.isItself } : null;
     if (next.rate === state.path.rate && next.dir === state.path.dir) return false;
     // (what of a path changes the line itself: its sense, where the picture can be turned round, and the selected
     // direction/trajectory. A pace alone is the same line gone along faster or slower.)
@@ -33,7 +33,7 @@ export function createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flush
     // Tue 8 Dec 2026, 13:35: "Every time I press play and stop, it starts scrolling in a different direction".
     flushPendingStop();
     if (aimed) state.lastStoppedLine = null;
-    else if (state.lastStoppedLine && turned) state.lastStoppedLine = { ...state.lastStoppedLine, ...turnedRound(state.lastStoppedLine) };
+    else if (state.lastStoppedLine && turned) { const { line } = state.lastStoppedLine; state.lastStoppedLine = line.F ? { ...state.lastStoppedLine, line: { ...line, ...turnedRound(line) } } : null; }
     // (a heading the visitor has changed himself is no flip for the record of Play's headings)
     if (state.lastPlayHeading && (turned || aimed)) state.lastPlayHeading.dirDeg = null;
     const q = slideOf(state);                                                // (a slide that waits takes it too)
@@ -95,13 +95,13 @@ export function createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flush
    */
   function aimAgain() {
     const q = goingSlide(state), m = deps.page.view.m;
-    if (!q && !state.stoppedWay?.line.kin) state.stoppedWay = null;
+    if (!q && m?.kind === 'S') { if (!state.stoppedWay?.line.kin) state.stoppedWay = null; state.lastStoppedLine = null; }
     if (!q || q.resync || q.over || m?.kind !== 'S' || (q.kin && Math.abs(q.axis[2]) < 1e-3)) return;
     goAlong(q, m, false, true);
     deps.request();
   }
 
-  /** Reload has brought the view home, or a place of its list to the middle (page-places.js): from there Play goes by the angle that he chose, a way from center to center, say, and not by what a hand on the ball had made of it. */
+  /** Reload has brought the view home, or a place of its list to the middle (page-places.js): from there Play goes by the angle that he chose, a way from center to center, say, and not by what a hand had made of it. */
   function asChosen() { state.path = { ...state.path, dir: state.chosen }; }
 
   return { getPath, setPath, aimAgain, asChosen };

@@ -59,7 +59,8 @@ export function createPagePlaces({ page, ask, parts, dom: { $, still, p2El, stag
     disc.stop(); disc.resetNames();
     parts.camera.standAnew();
     recentre(page.view.m);
-    if (page.view.m.kind === 'S') { disc.setPeircePan(page.view.m.st.peircePan); parts.play.asChosen(); }
+    if (page.view.m.kind === 'S') disc.setPeircePan(page.view.m.st.peircePan);
+    parts.play.asChosen();
     if (page.view.m.kind === 'H') { page.view.uhpAngle = uhpAngleFor(page.view.m, page.view.chartKind); parts.charts.openAxis(); disc.setChart(page.view.chartKind, page.view.uhpAngle); }
     if (page.view.m.kind === 'E') {
       const sub = euclidSubtype(page.view.m) || 'wallpaper';

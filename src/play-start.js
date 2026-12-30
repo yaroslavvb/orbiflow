@@ -11,12 +11,11 @@ import { cuspDepth } from './model.js';
 import { nearCusp, runsTooDeep } from './play-cusp.js';
 import { computePlayDirDeg } from './play-meters.js';
 import { newSlide, newTurn } from './play-ride.js';
-import { lineTold } from './play-told.js';
 import { tiltOf } from './play-view.js';
 import { straightRim } from './chart-kinds.js';
 import { kinOf } from './play-ball.js';
 
-export function createPlayStart({ deps, state, view, cusps, meters, isOn, canPlay, stopPlay, lineNow, riemannizeLine, applyUhpLeadToPlay, syncGo }) {
+export function createPlayStart({ deps, state, view, cusps, meters, isOn, canPlay, stopPlay, lineNow, lineAsTold, riemannizeLine, applyUhpLeadToPlay, syncGo }) {
   const { playViewKey, playPoseSig, riemannViewOf, goSpeed } = view;
 
   function goOn(on = !isOn(), until = Infinity, speed = 0) {
@@ -61,30 +60,23 @@ export function createPlayStart({ deps, state, view, cusps, meters, isOn, canPla
     if (disc) disc.stop(but);
   }
 
-  /** The path's line, on the copy of it that an address tells: for the first ride after that, while no hand has moved the picture. (Where nobody has chosen a way, Orbiflow Mini goes one of its own in the hyperbolic plane. And an angle says enough there and on a ball) */
+  /** The path's line, on the copy of it that an address tells: for the first ride after that, while no hand has moved the picture. */
   function lineOfAddress(m) {
-    const { told, path: { dir } } = state;
+    const { told } = state;
     state.told = null;
-    return told && (typeof dir === 'string' || m.kind === 'E' || (dir === null && m.kind === 'S')) ? lineTold(m, lineNow(), told, deps.getDisc(), typeof dir === 'number') : null;
+    return told && lineAsTold(m, lineNow(), told);
   }
 
   function lineToStart(m) {
-    const line = lineOfStop(m) || lineOfAddress(m) || lineNow() || (m.kind === 'H' ? { F: I3.slice(), Fi: I3.slice(), len: 0 } : riemannizeLine({ t: [-1, 0], len: 0 }, m));
+    // (the line Play stopped on is taken up again where the surface, the chart and the picture are what they were)
+    const stopped = view.lineStopped(m);
+    state.lastStoppedLine = null;
+    const line = stopped || lineOfAddress(m) || lineNow() || (m.kind === 'H' ? { F: I3.slice(), Fi: I3.slice(), len: 0 } : riemannizeLine({ t: [-1, 0], len: 0 }, m));
     if (m.kind === 'H' && !straightRim(deps.page.view.chartKind) && cusped(m.st) && line.F) {
       const depth = cuspDepth(m);
       if (nearCusp(depth) && runsTooDeep(m, line, depth)) return cusps.pickCuspSafeLine(m, line.F) || line;
     }
     return line;
-  }
-
-  // (the line Play stopped on is taken up again where the surface, the chart and the picture are what they were:
-  // the picture has not moved if the page's record of its motion is the one of the stop, number for number)
-  function lineOfStop(m) {
-    const was = state.lastStoppedLine, goneNow = deps.page.view.gone;
-    state.lastStoppedLine = null;
-    if (!(m.kind === 'H' && was && was.dir === state.path.dir && was.viewKey === playViewKey(m)
-      && was.gone.every((v, i) => v === goneNow[i]) && !(state.lastPlayHeading && state.lastPlayHeading.hadDrag))) return null;
-    return { F: was.F.slice(), Fi: was.Fi.slice(), len: was.len, genLen: was.genLen, lockKind: was.lockKind };
   }
 
   /** The start, told to the record of what was done, and whether the slide heads the way the last one did where nobody has touched the picture since. */
