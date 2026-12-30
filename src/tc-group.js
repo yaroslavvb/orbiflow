@@ -610,6 +610,18 @@ const nullVec = (M, lam) => {
   for (const [i, j] of [[0, 1], [0, 2], [1, 2]]) { const c = cross3(r[i], r[j]), l = Math.hypot(c[0], c[1], c[2]); if (l > bl) { bl = l; best = c; } }
   return best;
 };
+/**
+ * Of a motion of the hyperbolic plane that leads far: its trace, the vector that it keeps (or turns over, where it turns the plane over), and whether it turns to the `left`. Its own numbers have no digits left for these: a turn twelve units
+ * off was one of no order in one browser and of the 688th part of a round in the next, and a mirror's trace was not 1. But the way that it goes, the way that it comes from and how high it leads are known to their last ones, and say them all:
+ * the nearer the first two are to one another's opposite, the less it moves beside its point or its line. (Until Wed 30 Dec 2026 its own numbers were asked)
+ */
+function farOf(M, flip) {
+  const side = flip ? -1 : 1, s = Math.hypot(M[2], M[5]), t = Math.hypot(M[6], M[7]), u = M[2] / s, v = M[5] / s, a = M[6] / t, b = M[7] / t;
+  // (what it keeps lies across the sum of the two ways, along their difference: whichever of these is the longer tells the direction)
+  const x = u + a, y = v + b, dx = u - a, dy = v - b, sum = x * x + y * y, l = Math.sqrt(sum > 2 ? sum : dx * dx + dy * dy), [p, q] = sum > 2 ? [-y / l, x / l] : [dx / l, dy / l];
+  const k = [p, q, ((dx * p + dy * q) * (M[8] + side)) / (2 * s)], n = nullVec(M, side), up = k[0] * n[0] + k[1] * n[1] + k[2] * n[2] < 0 ? -1 : 1;
+  return { tr: ((M[8] + side) * sum) / 2 - side, kept: k.map((z) => up * z), left: v * a - u * b >= 0 };
+}
 /** The angle a motion of the sphere turns by about the axis `ax`. */
 function angleAbout(M, ax) {
   const u = squareTo(ax), v = cross3(ax, u), Mu = apply3(M, u);
@@ -664,24 +676,23 @@ export function describeIso(kind, M) {
   //  turn by a 99th of a round, the least there is, stands 4e-3 under it, and a slide of 0.05, the shortest that a cut may be, 2.5e-3
   //  over it. Until Fri 25 Dec 2026 a billionth made a plain turn of it, and those stand first in a list: of o∞∞∞ and ∞∞∞∞ after a Cut
   //  the page that made a link had other generators than the one that it opened)
-  const tr = M[0] + M[4] + M[8], CUSP = 2e-3;
-  // (what leads more than 14 units off has no digits left for its angle, and from 18 on a mirror's trace is not 1 either. But what undoes itself is still known to ten, by where it and its inverse carry the origin: a mirror, or half a turn)
-  if (M[8] > 1e6 && Math.hypot(M[2] + M[6], M[5] + M[7]) < 1e-10 * M[8]) return flip ? { type: 'mirror', flip, axis: unitLn([M[2], M[5], M[8] - 1]) } : { type: 'turn', flip, angle: Math.PI, order: 2, centre: unitPt([M[2], M[5], M[8] + 1]) };
+  const far = M[8] > 1e3 ? farOf(M, flip) : null, tr = far ? far.tr : M[0] + M[4] + M[8], CUSP = 2e-3;
   // (the vector the matrix keeps, or turns over, for the form x² + y² − z²: a null vector of Mᵀ J − lam J is not needed —
   //  M N = lam N is asked for directly)
   if (!flip) {
     if (tr < 3 - CUSP) {
-      const kept = nullVec(M, 1);
+      const kept = far ? far.kept : nullVec(M, 1);
       if (mdot(kept, kept) < 0) {
         // the turn's angle, in the frame that has the centre at the origin
-        const c = unitPt(kept), T = toMiddleH(c), Q = mul3(mul3(T, M), invIso('H', T)), angle = Math.atan2(Q[3], Q[0]);
+        const c = unitPt(kept), T = toMiddleH(c), Q = far || mul3(mul3(T, M), invIso('H', T)), angle = far ? (far.left ? 1 : -1) * Math.acos(Math.max(-1, (tr - 1) / 2)) : Math.atan2(Q[3], Q[0]);
         return { type: 'turn', flip, angle, order: orderOfAngle(angle), centre: c };
       }
     }
-    if (tr > 3 + CUSP) return { type: 'slide', flip, length: Math.acosh(Math.max(1, (tr - 1) / 2)), axis: unitLn(nullVec(M, 1)) };
-    return { type: 'limit', flip, at: nullVec(M, 1) };
+    const kept = far ? far.kept : nullVec(M, 1);
+    if (tr > 3 + CUSP) return { type: 'slide', flip, length: Math.acosh(Math.max(1, (tr - 1) / 2)), axis: unitLn(kept) };
+    return { type: 'limit', flip, at: kept };
   }
-  const n = unitLn(nullVec(M, -1));
+  const n = unitLn(far ? far.kept : nullVec(M, -1));
   if (tr < 1 + 1e-7) return { type: 'mirror', flip, axis: n };
   return { type: 'glide', flip, length: Math.acosh(Math.max(1, (tr + 1) / 2)), axis: n };
 }

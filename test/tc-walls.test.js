@@ -103,9 +103,11 @@ test('and of names as long as they may be, with eight corners on a mirror and hi
   // (their last walls stand 19 to 22 units off, where two of them are all but one line. Until Wed 30 Dec 2026 where they cross was told by the place of one of them alone, a twentieth of a unit beside itself: 62 of 290 such names had one list in
   // one browser and another in the next. And on *3333333333*2222222222, whose walls stand 40 units off, the search for one that was missing held the page for ten seconds and more)
   const other = [];
-  for (const [name, gens] of [['*7666646*iix', 12], ['o76*7643(19)(29)(23)3', 13], ['i6564664(28)4*(16)(19)36666(29)', 19], ['4353i726*i63262(16)5*5ii44*55', 27], ['*22222222*22222222', 19], ['ooo25*36*i2(29)*6(13)5(16)7i23', 26], ['iiiiiiiiiiiiiii', 19]]) {
-    const here = listOf(makeModel(parseSignature(name)));
-    if (here.length !== gens || !tcRelations(pieceOf(name)).whole) other.push(`${name}: ${here.length} for ${gens}`);
+  for (const [name, gens] of [['*7666646*iix', 12], ['o76*7643(19)(29)(23)3', 13], ['i6564664(28)4*(16)(19)36666(29)', 19], ['4353i726*i63262(16)5*5ii44*55', 27], ['*22222222*22222222', 19], ['ooo25*36*i2(29)*6(13)5(16)7i23', 26], ['iiiiiiiiiiiiiii', 19], ['oo54i274637i*6i5ix', 30], ['oi335(26)333634*i6*6467i', 29]]) {
+    const base = pieceOf(name), own = [...base.geo.st.orders, ...base.geo.st.corners], here = listOf(makeModel(parseSignature(name)));
+    if (here.length !== gens || !tcRelations(base).whole) other.push(`${name}: ${here.length} for ${gens}`);
+    // (and each turn is of an order that the surface has)
+    for (const { what: { type, order } } of tcGroup(base).std) if (type === 'turn' && !own.some((n) => order > 1 && n % order === 0)) other.push(`${name}: a turn of the order ${order}`);
     for (const seed of [1, 2, 3, 4, 5]) { const there = elsewhere(seed, () => listOf(makeModel(parseSignature(name))), 2); if (!alike(here, there)) other.push(`${name}: ${told(here)}; there ${told(there)}`); }
   }
   assert.deepEqual(other, []);

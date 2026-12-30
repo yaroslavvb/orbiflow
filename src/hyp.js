@@ -377,3 +377,8 @@ export function tidyDistantInto(out, g, flip) {
   out[6] = s * a; out[7] = s * b; out[8] = h;
   return out;
 }
+/**
+ * What a few products have left a hair beside the group, back on it, however far it leads: tidy, or where that would divide by what far out has no digits left, by the two ways of a far motion. So a generator that is seen from another place is
+ * of the kind that it is. (Until Wed 30 Dec 2026 tidy did it all, and on the surfaces that one may type one mirror in six was a glide in the picture: asked to go along it, Play took another line, or none)
+ */
+export const tidyFar = (M) => (M[8] < 50 ? tidy(M) : tidyDistantInto([], M, flipOf(M) < 0));
