@@ -187,7 +187,9 @@ test('Unfold\'s sheet of paper lies in one place of the pattern, and has a pictu
 test('the closed figure asks for a finer ink under a flow, with the scissors on too; not under what stands, nor on another card, nor as it opens, nor where its copies have times of their own', () => {
   for (const sig of ['oo', '22f', '23i']) {
     const { print, told, page } = stand(sig, 'jets'); assert.equal(print.inkAsked(), 1408, sig);
-    page.layout.decomposing = true; print.paint(true); print.paint(true); assert.equal(print.inkAsked(), 1408, `${sig}, with the scissors on`); page.layout.decomposing = false; print.paint(true); print.paint(true);
+    // (and it says within how much of the picture it reads that, by which a window of finer ink may stay over it: fluid-display-hyp-child.js)
+    print.paint(true); const { near, cell } = told.frames.at(-1), within = print.inkWithin(); assert.ok(near && within > 0.3 && within < 1 && Math.abs(within * cell.lens - 0.985) < 0.02, `${sig}: ${within}, ${cell.lens} times nearer`);
+    page.layout.decomposing = true; print.paint(true); print.paint(true); assert.equal(print.inkAsked(), 1408, `${sig}, with the scissors on`); assert.equal(print.inkWithin(), 1, `${sig}: anywhere in the small pane's`); page.layout.decomposing = false; print.paint(true); print.paint(true);
     told.level = 1; assert.equal(print.inkAsked(), 1024, `${sig}, on a lower level`); told.level = 0;
     told.piece = { ...told.piece, tc: {} }; assert.equal(print.inkAsked(), 0, `${sig}, by an assignment`);
     assert.equal(stand(sig, 'chain').print.inkAsked(), 0, sig); assert.equal(stand(sig, 'jets', { card: 'tablet_high' }).print.inkAsked(), 0, sig);

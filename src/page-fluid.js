@@ -51,6 +51,8 @@ export function createPageFluid({ page, ask: { renderChart }, parts, dom: { $, s
     isToBeWorn: () => print.torusMode === 'coming',
     /** How many cells a side the closed figure that wears the flow asks of the piece's ink; 0: none does. */
     getWornInk: () => parts.loop?.torusPrint?.inkAsked?.() || 0,
+    /** And within how much of the picture's disc it reads that: 1, anywhere. */
+    getWornWithin: () => parts.loop?.torusPrint?.inkWithin?.() ?? 1,
     isDecomposing: () => page.layout.decomposing,
     // (is a hand where one press asks for programs that no picture has had need of: fluid-gl-compile.js, mayComeAhead)
     handNear: (what) => (what === 'sliders' ? page.layout.decomposing : what === 'views' || what === 'figure' ? !!parts.copies?.isNear(what) : what === 'else' ? isElsewhere() : isChoosing()),

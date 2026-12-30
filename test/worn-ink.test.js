@@ -11,6 +11,7 @@ import { flatEngine, readTheirTarget } from './_fluid-card.js';
 import { shader } from './_glsl-card.js';
 import * as INK from '../src/fluid-gl-ink.js';
 import { SPARK_SHADERS } from '../src/fluid-gl.js';
+import { ADVECT_DYE_FS, MACCORMACK_DYE_FS } from '../src/fluid-shaders-sim.js';
 import { buildFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
 import { buildJets, jetPackets } from '../src/jets.js';
 import { cutsOf, makeModel, parseSignature } from '../src/model.js';
@@ -102,6 +103,21 @@ test('while a slider goes the figure has the window, whose ink does not break wh
   }
 });
 
+test('the window stays where it has all that the figure reads and is three times as fine as the piece\'s own ink could be: f×, whose funnel takes most of the piece\'s box; and nowhere else', () => {
+  // (as near as the page has the picture, and within how much of the disc's radius the figure reads that: coat-place.js)
+  for (const [sig, zoom, has] of [['fx', 2.29, true], ['23f', 1.96, false], ['3333', 1.69, false], ['2223', 1.95, false], ['o2', 1.83, false], ['oo', 1.29, false], ['22f', 1.22, false]]) {
+    const J = jetsOn(sig), square = { W: 1024, H: 1024 }, worn = { ...square, worn: WORN, wornWithin: 0.985 / zoom };
+    try {
+      const { draws, window, grid } = J.frames(90, zoom, worn);
+      if (!has) { assert.ok(window === 0 && grid === WORN, `${sig}: a window, ${window}, over ${grid} cells`); continue; }
+      assert.ok(window > 0.97 && grid <= 1024, `${sig}: ${window} of its window, over ${grid} cells`);
+      assert.deepEqual(readTheirTarget(draws), [], `${sig}: no draw reads what it writes`);
+      // (and a figure that reads all of the disc has none)
+      assert.equal(J.frames(120, zoom, { ...square, worn: WORN, wornWithin: 1 }).window, 0, `${sig}, all of the disc`);
+    } finally { J.end(); }
+  }
+});
+
 test('nothing of it is on a phone, a tablet or another card: there the figure asks for none, and the engine is as it was', () => {
   for (const [device, gpuClass] of [['phone'], ['tablet'], ['desktop', 'desktop_igpu']]) {
     assert.equal(coatInk({ phone: 'mobile_mid', tablet: 'tablet_high', desktop: 'desktop_igpu' }[device], device === 'tablet', 0, 4000), 0);
@@ -131,4 +147,28 @@ test('a jet leaves its nozzle on a worn ink with a side of a few cells, where a 
   const ribbon = side(INK.INK_H_RIBBON_FS), round = side(INK.INK_H_FS), nozzle = r / 2 / cell;
   assert.ok(ribbon.whole > 0.9 && ribbon.wide <= 5, `a side of ${ribbon.wide} cells`);
   assert.ok(round.wide > 0.5 * nozzle && round.wide > 8 * ribbon.wide, `and ${round.wide} of a round spot, whose nozzle is ${nozzle.toFixed(0)} wide`);
+});
+
+test('where a fast stream turns, the side that a lay gives it stands within a cell of the one that the last lay gave it, as the piece\'s own carrying has taken that on: else it has a tooth to a step', () => {
+  const RES = 1408, half = 0.8, cell = (2 * half) / RES, gap = 1 / 60, mix = (p, q, t) => p.map((v, k) => v + (q[k] - v) * t);
+  const lam = (x, y) => 2 / (1 - x * x - y * y), home = Object.assign(() => [-1000, 0, 1, 0], { size: [RES, RES] }), run = (src) => { const sh = shader(plainInts(src)); return (more, [x, y]) => sh.run({ ...more, gl_FragCoord: [x, y, 0, 1] }).o[3]; };
+  const ribbon = run(INK.INK_H_RIBBON_FS), hat = run(ADVECT_DYE_FS), mended = run(MACCORMACK_DYE_FS);
+  /** A picture whose cells are `of`, read as a card reads one. */
+  const picture = (of) => {
+    const known = new Map(), at = (i, j) => { const k = i + j * RES; if (!known.has(k)) { const v = of(i + 0.5, j + 0.5); known.set(k, [v, v, v, v]); } return known.get(k); };
+    return Object.assign((uv, lod, exact) => { if (exact) return at(uv[0], uv[1]); const x = uv[0] * RES - 0.5, y = uv[1] * RES - 0.5, i = Math.floor(x), j = Math.floor(y); return mix(mix(at(i, j), at(i + 1, j), x - i), mix(at(i, j + 1), at(i + 1, j + 1), x - i), y - j); }, { size: [RES, RES] });
+  };
+  // (fluid that turns as a whole, so many cells from the middle that it turns about, by such an angle a step, past a nozzle so many cells wide)
+  for (const [R, turn, r] of [[200, 0.15, 20], [120, 0.3, 14], [80, 0.35, 12]]) {
+    const flow = Object.assign(([u, v]) => { const x = (2 * u - 1) * half, y = (2 * v - 1) * half, k = (lam(x, y) * turn) / gap; return [-k * y, k * x, 0, 0]; }, { size: [224, 224] });
+    const piece = { uRes: RES, uFoldDye: home, uDomCenter: [0, 0], uDomHalf: [half, half], uColorSym: 0, uSheets: 0 }, x0 = R * cell, l = lam(x0, 0), wide = r * cell * l;
+    const lay = { ...piece, uInkCount: 1, uInkAt: [[l * x0, 0, l - 1, 0]], uInkCol: [[1, 1, 1, -1]], uInkHow: [[wide, wide, 1, 0]], uInkFlow: flow, uInkGap: gap, uInkLate: 1, uInkRate: 1, vAll: 1, vList: [0, 0, 0, 0] };
+    const step = { ...piece, uVelocity: flow, uMode: 0, uDt: gap, uDissip: 1, uFrieze: 0, uFuseSync: 0, uInv: [1, 0, 0, 1], uSeepRate: 0, uSeepCap: 0, uSeepReach: 1, uHasFunnel: 0 };
+    /** How far out along a ray the ink falls to a half; by the mean of four rays by which the last lay's ends and this one's is whole. */
+    const sideOf = (ink, rays = [0.92, 0.94, 0.96, 0.98]) => rays.reduce((sum, k) => { const c = Math.cos(k * turn), s = Math.sin(k * turn); let was = 1; for (let d = R; ; d += 0.25) { const v = ink([RES / 2 + d * c, RES / 2 + d * s]); if (v < 0.5) return sum + (d - (0.25 * (0.5 - v)) / (was - v)) / rays.length; was = v; } }, 0);
+    const before = sideOf((at) => ribbon(lay, at), [0]), dye = picture((x, y) => { const v = Math.max(0, Math.min(1, 0.5 - (Math.hypot(x - RES / 2, y - RES / 2) - before) / 3)); return v * v * (3 - 2 * v); });
+    const there = picture((x, y) => hat({ ...step, uDye: dye }, [x, y])), after = picture((x, y) => mended({ ...step, uDye: dye, uDyeHat: there }, [x, y])), carried = sideOf(([x, y]) => after([x / RES, y / RES])[0]), laid = sideOf((at) => ribbon(lay, at));
+    assert.ok(before - carried > 1.5, `the grid takes a side ${(before - carried).toFixed(1)} cells in where it bends so much`);
+    assert.ok(Math.abs(laid - carried) < 1, `${R} cells out, ${(R * turn).toFixed(0)} a step: the next lay's side is ${(laid - carried).toFixed(2)} cells from there`);
+  }
 });

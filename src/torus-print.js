@@ -1224,6 +1224,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   return {
     reset, paint, unfold, changes, chart, through, painterCame, warms,
     inkAsked,
+    /** Within how much of the disc's radius lies all that the figure reads of the picture of a flow; 1: nobody has asked. */
+    inkWithin: () => (spot && worn?.way === 'spot' ? Math.tanh(spot.near.reach / 2) : 1),
     /** How wide the painters' px is in the picture that is drawn next (penOf). */
     px: () => (cell && !rule && page.print.torusMode === 'paint' && laid?.pen) || null,
     /** And is a weave there strand by strand, each in one colour? */

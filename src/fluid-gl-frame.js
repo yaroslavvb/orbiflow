@@ -159,7 +159,10 @@ export function installFrame(ctx) {
   function readMotion(args) {
     if (typeof args.dyeOnly === 'boolean') ctx.dyeOnly = args.dyeOnly;
     // (a closed figure wears this picture, and asks so many cells a side of the ink: torus-print.js, inkAsked)
-    ctx.worn = frame.kindNow === 'H' && args.worn > 0 ? args.worn : 0;
+    // (and no more of them than the Pattern has where it has a window over all that it reads: fluid-display-hyp-child.js, hasAll)
+    const asks = frame.kindNow === 'H' && args.worn > 0 ? args.worn : 0;
+    if (!asks) ctx.windowHasAll = false;
+    ctx.wornAsks = asks; ctx.wornWithin = args.wornWithin ?? 1; ctx.worn = asks && ctx.windowHasAll ? 1 : asks;
     ctx.slides = args.slides ? SLIDES : Math.max(0, ctx.slides - 1);
     ctx.updateMovingTouchState(args);
     const surrogateOn = flag('fluid.motionSurrogate') !== false;
@@ -207,8 +210,8 @@ export function installFrame(ctx) {
     S.wantDyeRes = wantDyeRes; S.DYE_RES = prevDye;
     // (a softer picture gives up its part of the ink's grid, and has it back, under a zoom's window too)
     const turns = ctx.softer.ink !== ctx.inkPart;
-    // (what the figure asks for it has at once, whether a window is still going or not. And where none wears the picture any more, the ink that was finer for it stays until the Pattern has its window: plan-surface.js, inkAfterWorn)
-    if (!turns && ctx.wornRes === prevDye && !ctx.worn && wantDyeRes < prevDye) wantDyeRes = inkAfterWorn(wantDyeRes, prevDye, child?.isActive() ? child.blendWeight() : 0, tierR);
+    // (what the figure asks for it has at once, whether a window is still going or not. And where none wears the picture any more, or the window has all that it reads, the ink that was finer for it stays until the window is there: plan-surface.js, inkAfterWorn)
+    if (!turns && ctx.wornRes === prevDye && ctx.worn < 2 && wantDyeRes < prevDye) wantDyeRes = inkAfterWorn(wantDyeRes, prevDye, child?.isActive() ? child.blendWeight() : 0, tierR);
     else if (!turns && !ctx.worn && !(kind === 'H' && (chart === 'uhp' || copiesOnGrid(currentDomain) >= 2) && wantDyeRes > prevDye)) wantDyeRes = fluidPlan.dyeResUnderChild(ctx.dev, S);
     const simAnew = wantSimRes !== prevSim, dyeAnew = wantDyeRes !== prevDye;
     // (in the first moments of a visit the program that brings the ink over to another grid may be still to come. The picture stays on the grid it has until then: asked for here it held that of a phone for 0.14 s on the tests' card, two seconds in)
