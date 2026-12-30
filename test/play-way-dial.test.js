@@ -235,6 +235,27 @@ test('a glide of a flat surface is followed where it runs now, however the pictu
   }
 });
 
+test('a glide that is lit takes the pattern onto itself, and is the shortest along its axis: of every wallpaper and frieze that has one, at every Length, from Play\'s list and from a crosscap of Reload\'s', () => {
+  // (`QUEUE.md`, item 65. Until Tue 29 Dec 2026 a glide that the group does not name went as far as the next axis lies beside it: on 4∗2 twice too far, on 22∗ anywhere at any Length but its own; and × of 22×, drawn out by half, lit nothing)
+  const seen = {};
+  for (const sig of ['o', '2222', '333', '442', '632', '*2222', '*333', '*442', '*632', '2*22', '3*3', '4*2', '22*', '22x', '**', 'xx', '*x', 'ii', 'ix', 'i*', '*ii', '22i', '2*i', '*22i']) for (const by of [1, 0.5, 0.7, 1.2, 1.6, 2]) {
+    const { m, ctrl } = makeRig(sig), cut = cutsOf(m).find((c) => c.len);
+    if (by !== 1 && !cut) continue;
+    if (cut) setLen(m, cut.id, cut.len * by);
+    const its = tcGroup(baseFluidDomain(m)).els.map((M) => ({ M, what: describeIso('E', M) })).filter(({ what }) => what.type === 'glide');
+    const rows = [...ctrl.pathWays().filter((w) => w.name.kind === 'glide').map((w) => [w.id, ctrl.wayMatrix(w.id)]), ...namedPlaces(m).filter((pl) => pl.kind === 'cross').map((pl) => [pl.label, ctrl.placeMatrix(pl.id)])];
+    for (const [id, M] of rows) {
+      const at = `${sig}, ${id}, its Length times ${by}`;
+      assert.ok(M, `${at}: something is lit`);
+      assert.ok(its.some((el) => el.M.every((v, i) => Math.abs(v - M[i]) < 1e-6)), `${at}: what is lit is one of the group's glides`);
+      const { axis: { at: [x, y], dir: [ux, uy] }, length } = describeIso('E', M), onAxis = ({ what: { axis: { at: q, dir } } }) => Math.hypot(dir[0] * uy - dir[1] * ux, (q[0] - x) * uy - (q[1] - y) * ux) < 1e-6;
+      assert.ok(length < Math.min(...its.filter(onAxis).map(({ what }) => what.length)) + 1e-6, `${at}: none is shorter there`);
+      (seen[sig] ??= new Set()).add(id);
+    }
+  }
+  assert.deepEqual(Object.fromEntries(Object.entries(seen).map(([sig, ids]) => [sig, [...ids].join(' ')])), { '4*2': 'glide.0 glide.1', '22*': 'glide', '22x': 'glide ×', xx: 'glide.0 glide.1 ×₁ ×₂', '*x': 'glide ×', ix: 'glide ×', '2*i': 'glide' });
+});
+
 test('n-1214-161411 / n-1214-221857: 23∞ horocycle glides along infinity endlessly at constant cusp depth across disc, klein, uhp', () => {
   for (const ch of ['disc', 'klein', 'uhp']) {
     const rig = makeRig('23i', { chartKind: ch });

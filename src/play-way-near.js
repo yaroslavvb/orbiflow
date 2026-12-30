@@ -9,10 +9,11 @@
 //   pickMirrorLine, pickOrbitTarget, pickCutTarget   the mirror, the point, the cut
 //   mirrorNear(m), glideNear(m, item), cuspNear(m, f)   the picture's own, where the surface's group names no generator for the way
 //   horoStep(m, X)                       how far it is round a point at infinity until the pattern stands as it stood
+//   stepsAlong(m, { base, grp }, line)   the slides and the glides of a flat surface along a line of the picture
 
 import { findLocalPatternLine, frameOfLine, findGeodesicPeriod, UPRIGHT } from './play-line.js';
 import { inSenseOf, lineAt } from './play-keep.js';
-import { apply, inv, mcross, mul, unitLn } from './hyp.js';
+import { apply, inv, mcross, mul, ORIGIN, unitLn } from './hyp.js';
 import { tilesWithin } from './tile-walk.js';
 import { seamsMirror } from './tree.js';
 import { featuresOf, encode, cutsOf } from './model.js';
@@ -20,7 +21,8 @@ import { scene } from './pattern.js';
 import { marked, isPort } from './marks.js';
 import { cuspReach } from './weave.js';
 import { picToDomMatrix } from './fluid-domain.js';
-import { seenIso } from './play-iso.js';
+import { seenIso, toPicIso } from './play-iso.js';
+import { flipsIso } from './tc-group.js';
 import { linesAbout } from './play-weave.js';
 import { copyNear } from './place-target.js';
 
@@ -113,6 +115,19 @@ export function horoStep(m, X) {
   return Number.isFinite(best) ? best : 0;
 }
 
+/**
+ * The slides of a flat surface that go along the line { t, p } of the picture (p: a point of it; none where it goes through the middle), and the glides whose axis it is: { d, isGlide }, d how far each goes. Told by the group itself
+ * (getTcBase), for the pace of Play (play-legs.js) and for the glide that is lit.
+ */
+export function stepsAlong(m, { base, grp }, { t, p }) {
+  const P = grp && picToDomMatrix(m, base), [x, y] = p || ORIGIN, NIL = 1e-4;
+  return (grp?.els ?? []).map((el) => {
+    const M = toPicIso(m, P, el), dx = M[0] * x + M[1] * y + M[2] - x, dy = M[3] * x + M[4] * y + M[5] - y;
+    const keeps = Math.hypot(M[0] * t[0] + M[1] * t[1] - t[0], M[3] * t[0] + M[4] * t[1] - t[1], dx * t[1] - dy * t[0]) < NIL;
+    return { d: keeps ? Math.abs(dx * t[0] + dy * t[1]) : 0, isGlide: flipsIso('E', M) };
+  }).filter(({ d }) => d > NIL);
+}
+
 export function createWayPicks({ deps, view, weaves, getTcBase }) {
   const periodCache = new Map();
 
@@ -186,13 +201,17 @@ export function createWayPicks({ deps, view, weaves, getTcBase }) {
 
   /**
    * The axis of the glide nearest the middle: { n, len } on a hyperbolic surface, the line's normal and how far the glide
-   * goes; { t, p, step } on a flat one, of those along the way's own heading (item.t, on the surface) where it has one.
+   * goes; { t, p, step } on a flat one, of those along the way's own heading (item.t, on the surface) where it has one, or of
+   * the crosscap's own (item.line, its cut).
    */
   function glideNear(m, item) {
     if (m.kind === 'E') {
       const V = m.st.view, t = item?.t && [V[0] * item.t[0] + V[1] * item.t[1], V[3] * item.t[0] + V[4] * item.t[1]];
-      const g = nearestOf(scene(m, 4, { cache: false }).glides, (x) => (!x.t || (t && Math.abs(x.t[0] * t[0] + x.t[1] * t[1]) < 0.9) ? Infinity : offMiddle(x)));
-      return g && { t: unitDir(g.t), p: g.p, step: g.step };
+      const g = nearestOf(scene(m, 4, { cache: false }).glides, (x) => (!x.t || (t && Math.abs(x.t[0] * t[0] + x.t[1] * t[1]) < 0.9) || (item?.line !== undefined && x.c !== item.line) ? Infinity : offMiddle(x)));
+      if (!g) return null;
+      // (the least by which the group glides along it. Until Tue 29 Dec 2026 it was the line's own `step`, which is how far its next copy is beside it: what was lit on 4∗2 went twice too far, and on 22∗ anywhere at every Length but the one it opens with)
+      const axis = { t: unitDir(g.t), p: g.p }, glides = stepsAlong(m, getTcBase(m), axis).filter((x) => x.isGlide);
+      return { ...axis, step: glides.length ? Math.min(...glides.map((x) => x.d)) : 0 };
     }
     const W = m.kind === 'H' && !m.st.elementary ? weaves.weaveNow(m) : null;
     if (!W) return null;
