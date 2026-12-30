@@ -35866,6 +35866,32 @@ By principle: 0 and 1, the class above, over the page's own lists; 2, a thumb, P
 
 **Not tried.** Films without the symmetry in time. Fifteen of each came once in seven tries of about a minute, and is not on the page.
 
+## Tue 29 Dec 2026, about 16:20, typed · Tenet's balls: a still quicker search, and larger films · Hub #643
+
+*"Continue figuring out more efficient ways of solving this problem, then, try to get a larger example, use at most $5 on modal"*
+
+**The class.** The search behind Tenet's box of balls and the films it can show, from few balls to many; not one lucky film.
+
+**Built, the search** ([`tenet/lab/grow.cpp`](tenet/lab/grow.cpp), [`film.hpp`](tenet/lab/film.hpp)). A film grows from its middle: red runs forward and blue backward from their triangles, which cannot go wrong, and then both go on through each other. A film is kept as its list of knocks, for which it is the least of a convex function, so that chaos does not matter to the search. Ten and ten take 0.09 s of one core in place of 7, though red and blue meet less often in such a film; for as many meetings as in the annealed ones it takes 25 s and those took 11. 78 and 78 take 2 s where the balls are small; 171 and 171 came in 51 of 60 tries of a minute. [`tenet/README.md`](tenet/README.md#how-the-balls-were-found) has the table, what made it fast, and what did not do. The search before it, `bounce-search.mjs`, is gone.
+
+**Built, the page.** The box has three films to choose from: 20 balls, 156 (the one it begins with) and 342.
+
+| Balls | Knocks | Of red and blue | The red one that matters most nudged by a fiftieth of its radius: blue balls that miss their places by more than a radius |
+| ---: | ---: | ---: | --- |
+| 20 | 52 | 22 | 10 of 10 |
+| 156 | 723 | 58 | 78 of 78 |
+| 342 | 2,224 | 32 | 171 of 171 |
+
+The page works each out from its start alone, in whole numbers of 38 digits ([`bounce.js`](tenet/tutorial/bounce.js)), for the 16 of a browser do not last: with them blue ends askew in the two larger ones. A wide ring marks where red and blue meet. The text says how such a film is found.
+
+**Modal:** about $3.30 of the $5, most of it for finding out what helps; the three films themselves took 34 cents.
+
+**Known, left.** In the large film the nudged blue balls still drift into a crowd where the triangle should be, and of its 171 red balls only one spoils them all (the middle one 163, thirteen none). Red and blue get out of each other's way more than nature has it: with the nudge the middle film has 82 knocks of red and blue in place of 58, and the large one 84 in place of 32. In the large one the colours hardly mix.
+
+**Not tried.** Safari, and his devices.
+
+**Waiting for his look:** https://spacesheep.dev/@yaroslavvb/tenet, under "What is it that runs backward?".
+
 ## Tue 29 Dec 2026, about 11:35, typed · p-0a169b50-1229-1135 · Orbiflow Mini: a refactoring for simplicity, modularity and maintainability · Hub #637
 
 > Do a full refactoring pass on the orbiflow mini. Find opportunities for code reuse or refactoring the code to be more maintainable. If you find some features which significantly add to complexity or code size without being used much, feel free to drop them. The goal is code simplicity, modularity, and maintainability.
