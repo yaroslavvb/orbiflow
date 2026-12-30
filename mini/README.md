@@ -80,7 +80,7 @@ A folder holds the private parts of the module that it is named after: only `sur
 | The generators on the picture | [marks.js](surface/marks.js) for what stands for them, [marks.js](render/marks.js) for how it is drawn |
 | The pieces in Quotient | [tiles.js](surface/tiles.js), and [tiles.js](surface/hyperbolic/tiles.js) for pairs of pants |
 | Jets | [jets.js](prints/jets.js) is the print, and [fluid.js](prints/jets/fluid.js) goes on from picture to picture. [nozzles.js](prints/jets/nozzles.js) places the jets, [source.js](prints/jets/source.js) says when and how they push, [stream.js](prints/jets/stream.js) what their ink looks like. [flow.js](prints/jets/flow.js), [pressure.js](prints/jets/pressure.js) and [far.js](prints/jets/far.js) move the fluid, [walk.js](prints/jets/walk.js) finds the ink in it, [ink.js](prints/jets/ink.js) keeps that, and [film.js](prints/jets/film.js) lets time run backwards. [time.js](prints/jets/time.js) has the steps, ticks and periods, [page.js](prints/jets/page.js) and [atlas.js](prints/jets/atlas.js) the pages, [image.js](prints/jets/image.js) the picture of the landing |
-| Links, and what a bare address opens | [link.js](viewer/link.js), [landing.js](landing.js) |
+| Links, and what a bare address opens | [link.js](viewer/link.js), [landing.js](landing.js), and [full.js](full.js) for what the full app measures in another way |
 | Controls | [ui.js](ui.js) for the toolbar, [panels.js](ui/panels.js) for what opens and shuts under it, [cards.js](ui/cards.js) and [time-color.js](ui/time-color.js) for what stands there, [book.js](ui/book.js) for the catalog, [elements.js](ui/elements.js) for how it is written |
 | What is measured and reported | [stopwatch.js](render/stopwatch.js) for the graphics card, [screen.js](meter/screen.js) for the screen, [skips.js](meter/skips.js) for the account, [telemetry.js](meter/telemetry.js) and [delivery.js](meter/delivery.js) for the report |
 
@@ -89,7 +89,7 @@ A folder holds the private parts of the module that it is named after: only `sur
 | | Touch | What fails when a step is missing |
 | --- | --- | --- |
 | A print | A module in [prints/](prints/), and the list in [prints.js](prints.js) | `build.test.js` finds a module that is not in the list. `render.test.js` finds a name that no shader declares and asks for a value of each uniform, in every chart and on every surface of the catalog. In a browser `node test/mini-prints.browser.mjs` in the repository holds the pixels of Pebbles and Quotient to their rules, and the marks over every print. The M key of the full app has a list of these prints, `PRINTS` in its `src/mini-link.js`, and `test/mini-link.test.js` fails until a new one stands there |
-| A chart | An entry in the file of its geometry in [charts/](charts/), and an icon with the same id in [icons.js](ui/icons.js). A surface opens in the first chart of its kind | `ui.test.js` asks for the icon, `charts.test.js` for the inverse and for the same map in its shader, `camera.test.js` for the blur, `feel.test.js` for a hand and `input.test.js` for the wheel. `test/mini-full.test.js` in the repository holds the charts and their order against the menu of the full app |
+| A chart | An entry in the file of its geometry in [charts/](charts/), and an icon with the same id in [icons.js](ui/icons.js). A surface opens in the first chart of its kind | `ui.test.js` asks for the icon, `charts.test.js` for the inverse and for the same map in its shader, `camera.test.js` for the blur, `feel.test.js` for a hand and `input.test.js` for the wheel. `test/mini-full.test.js` in the repository holds the charts and their order against the menu of the full app, and `test/mini-same-size.test.js` a view against the same one there. If the full app shows a chart larger or smaller at the same zoom, [full.js](full.js) says how much |
 | A setting in the link | `usual`, `decode` and `encode` in [link.js](viewer/link.js). `update` in [state.js](viewer/state.js) makes a number of its text and keeps that in its limits, and `pictureOf` in [picture.js](viewer/picture.js) hands it to the shaders. A row in the table of [links](#links). `fullLink` only if another value is usual in the full app | `viewer.test.js` has a list of every setting and sends them through a link. Nothing finds a number without limits, or a row that is missing |
 | A symbol | A tray in [catalog.js](catalog.js), then `WRITE=1 node --test test/catalog.test.js` | `test/mini-full.test.js` in the repository holds the trays against those of the full app. Some thirty tests go through the whole catalog. [catalog.txt](test/catalog.txt) has a line for each surface, with its generators, relations, places and paths, so a change of any of them shows up as a difference to read |
 | A number in the report | `summary` in [telemetry.js](meter/telemetry.js), and `collector/src/stats-ingest.js`, which drops a name that it does not know | `test/mini-full.test.js` in the repository reads a report as the collector does, and finds a name that it drops |
@@ -223,7 +223,7 @@ Only the two published pages and the iPad app report, under `orbiflow-mini`, and
 | `nozzle` | How large the nozzles of the Jets are, from `0.1` to `1` for a ball of ink | `0.8` |
 | `camera` | The whole pose but its ball, as `readCamera` in [link.js](viewer/link.js) reads it | the opening |
 | `ball` | The turn of Riemann’s sphere, a quaternion as in the full app | leaning back, for a rosette upright |
-| `v`, `z`, `pan` | The place in a link of the full app, read and never written | |
+| `v`, `copy`, `z`, `pan` | The place in a link of the full app, the tile that it is told from and the lens, in the measures of that app. Read and never written | |
 
 ## What is left out
 
@@ -235,6 +235,6 @@ The full app has all of this.
 - **Play.** On its dial the closed lines that pass near the middle, so that a surface without centers has the compass alone.
 - **Centre.** Two places on the waist of a handle, o⁻ and o⁺, one for each side. A handle is one place here.
 - **Prints.** Of its Jets the glow, the swirl that it adds to the fluid, the sparks, the fluid of its own inside a cusp, the second grid under a deep zoom and the brighter rim. In Pebbles the bands along a handle, a crosscap, a plain mirror or a funnel, where single stones lie here. In Quotient the ends of the strips on a tube, which run to the rim.
-- **Links.** The history of the fluid, the deep zoom and the extra Peirce offsets.
+- **Links.** The history of the fluid, and the words that the address of the full app has for a zoom past 16 times. The M key there says such a view in the words above.
 
 A small [teaching example](../docs/orbiflow-mini/README.md) of ∗642 alone stands beside the published page and shares no code with this folder.

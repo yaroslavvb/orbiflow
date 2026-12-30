@@ -1,0 +1,55 @@
+// The full app beside this one, for the links between the two. At the same zoom it shows some charts larger or smaller
+// than we do. And where a map repeats it tells the slide of that with the turn of the ball, in the numbers of v.
+import { fold } from './fold.js';
+import { TAU, times } from './math.js';
+import { copyOf } from './time-color.js';
+
+// So many cells of a surface lie around its highest center, one for each turn and twice as many with a mirror or a glide.
+function cellsAround({ features, walls }) {
+  const turns = Math.max(1, ...features.map((f) => f.order ?? 1));
+  return walls.some((w) => w.what.flip) ? 2 * turns : turns;
+}
+// It has so many `units` of a plane in a view radius for 2222, and more where the lattice is larger, so that a cell of
+// it looks as large on every surface.
+export const wideIn = (scene, units = 2.35) => units * Math.sqrt(Math.max(1, cellsAround(scene) / 2));
+
+// How large it shows a chart, beside ours at the same zoom, in a window of so many pixels.
+function largerIn([width, height], { scene, chart }) {
+  const least = Math.min(width, height);
+  const cells = cellsAround(scene);
+  // It lays a rosette by 3.2 of its units to the nearer side, but one with many cells, and the plane around a mere dot,
+  // by 2.88 to a corner. 1.65 of them are one of ours.
+  const across = cells > 1 && cells < 13 ? 6.4 : (5.76 * least) / Math.hypot(width, height);
+  const sizes = {
+    plane: scene.figure ? 1.65 / 0.47 / across : 1 / wideIn(scene),
+    stereo: 0.65,
+    peirce: 0.39 / 0.47,
+    mercator: Math.min((4.7 * width) / TAU, height) / least, // all of its length in a high window
+    band: chart.start,
+  };
+  return sizes[chart.id] ?? 1;
+}
+
+// The pose of a link, or as much of it as that tells, our own or in the words of the full app. In the hyperbolic plane
+// those tell a view from a piece of the surface, which can lie some walls away. So it goes home over them, and takes
+// the inks and the clock along.
+export function poseIn(room, state, { pose, v, copy, zoom, pan, ball } = {}) {
+  if (pose) return { ...pose, ball };
+  const { scene, chart, tc } = state;
+  const matrix = v && scene.savedView(v.numbers, v.turned);
+  const [, shift = 0, time = 0, reverse] = copy ?? [];
+  const told = matrix && { matrix, copy: copyOf(tc, { shift, time, reverse }, scene.G.hand(matrix)) };
+  const place = told && scene.kind === 'H' ? fold(scene, tc, told) : told;
+  const near = zoom && zoom * largerIn(room, state);
+  const [x, y] = v?.numbers.slice(4) ?? [];
+  const slide = chart.sheet && isFinite(x + y) && times(near / chart.sheet, [x, -y]);
+  return { ...place, zoom: near, pan: slide || pan, ball };
+}
+// A pose as the full app has it.
+export function inFull(room, state, pose) {
+  const { sheet } = state.chart;
+  const zoom = pose.zoom / largerIn(room, state);
+  if (!sheet) return { ...pose, zoom };
+  const [x, y] = times(sheet / pose.zoom, pose.pan);
+  return { ...pose, zoom, pan: [0, 0], slide: [x, -y] };
+}

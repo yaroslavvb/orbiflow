@@ -52,11 +52,13 @@ export function decode(hash) {
     marks: link.marks === '1',
     rate,
     nozzle,
-    // Where the camera is to stand, in our own words or in those of the full app.
+    // Where the camera is to stand, in our own words or in those of the full app, which leaves out a zoom of one.
     camera: {
       pose,
       v: readView(link.v),
-      zoom: seen && within(z, zoomRange) ? +z : undefined,
+      // By how much the inks and the clock are shifted on the tile that this is told from, and an r where time runs back.
+      copy: link.copy?.match(/^(\d)[\d.]*_(\d+)(r?)$/),
+      zoom: seen && within(z, zoomRange) ? +z : link.v ? 1 : undefined,
       pan: seen && pan.length === 2 && pan.every((x) => within(x, [-256, 256])) ? pan : undefined,
       ball: turnOf(numbers(link.ball)),
     },
@@ -92,15 +94,15 @@ export const fullApp = ({ href, hostname, pathname }) =>
     : /spacesheep\./.test(hostname)
       ? 'https://spacesheep.dev/@yaroslavvb/orbiflow'
       : 'https://yaroslavvb.github.io/orbiflow/';
-// The same view there. It keeps the place as a saved view, and has no word for the inks and the clock of its tile.
+// The same view there, for a pose as in full.js. It has the place as a saved view, and no word for how its tile is shifted.
 export function fullLink(state, pose, here) {
   const link = new URLSearchParams(encode(state).slice(1));
   const v = state.scene.viewOf(unshifted(state.scene, state.tc, pose));
   // What is usual there may change before it does here.
   if (state.print.id === 'jets') link.set('nozzle', state.nozzle);
   if (v) {
-    link.set('v', words(v.numbers) + (v.turned ? '_f' : ''));
-    if (Math.abs(pose.zoom - 1) > 5e-4) link.set('z', +pose.zoom.toFixed(3));
+    link.set('v', words([...v.numbers, ...(pose.slide ?? [])]) + (v.turned ? '_f' : ''));
+    if (Math.abs(pose.zoom - 1) > 1e-6) link.set('z', +pose.zoom.toFixed(6));
     if (pose.pan.some((x) => Math.abs(x) > 5e-4)) link.set('pan', words(pose.pan, 4));
     if (state.chart.ball) link.set('ball', ballOf(state, pose));
   }

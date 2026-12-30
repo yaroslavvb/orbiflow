@@ -29,7 +29,7 @@ take a bag of named functions in place of `parts`, because a test or a tool buil
 | **The page** | |
 | `page-boot.js`, `page-sleep.js` | the page opens, and rests while it is out of sight; it sleeps when no hand is on it |
 | `page-load.js` | a surface is opened: `load()`, a list of named steps |
-| `page-url.js`, `page-address.js`, `ball-words.js`, `draw-word.js`, `mini-link.js` | the address is kept to what is on the screen; its words, written and read; those of a picture far in on Riemann's sphere, and the one of what he drew; and the same view in Orbiflow Mini |
+| `page-url.js`, `page-address.js`, `ball-words.js`, `draw-word.js`, `mini-link.js`, `mini-view.js` | the address is kept to what is on the screen; its words, written and read; those of a picture far in on Riemann's sphere, and the one of what he drew; and the same view in Orbiflow Mini, as large and at the same place |
 | `page-layout.js` | which picture is in front, the scissors, the compact page |
 | `page-theme.js`, `page-chrome.js` | dark or light; the picture on the whole screen |
 | `page-popups.js` | one card, menu or list is up at a time |

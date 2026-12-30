@@ -133,6 +133,20 @@ test('the full app gets the same view, in its own words, wherever this page stan
   assert.match(at('http://localhost:8000/dist/'), /^https:\/\/yaroslavvb\.github\.io\/orbiflow\/#/);
 });
 
+test('a link of the full app opens by the room that its picture has beside the toolbar', () => {
+  // That lays a rosette with many cells by the corners of its room, and one with a few by the nearer side.
+  for (const [sig, radius] of [
+    ['*7.', (width) => Math.hypot(width, 908) / 5.76],
+    ['5.', () => 908 / 6.4],
+  ]) {
+    const { eye, open } = stand(`#k=${sig}&v=-3.2_-3.2_0&z=2`, { width: 1717, height: 908 });
+    close(eye.view().radius, 2 * 1.65 * radius(1717), sig);
+    eye.resize(362);
+    open();
+    close([eye.view().radius, eye.view().center[0]], [2 * 1.65 * radius(1355), 1355 / 2], sig);
+  }
+});
+
 test('a change moves the link and the address, and one that fails moves nothing', () => {
   const app = stand('#k=*442&print=pebbles');
   assert.match(location.hash, /k=\*442.*print=pebbles/);

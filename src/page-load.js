@@ -84,8 +84,9 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     disc.setChart(activeChart(), page.view.uhpAngle);
     disc.takeBack(page.view.patZoom);
     disc.setDeep(null);
-    // (with the address's own zoom, for the disc has the one before yet: openZoom)
-    disc.setViewOffset(...(look?.viewOffset ?? [0, 0]), look ? clampPatZoom(look.zoom) : 0);
+    // (with the address's own zoom, for the disc has the one before yet: openZoom. A link from Orbiflow Mini can be nearer than this chart goes, and what is in the middle there is to stay in it)
+    const near = look ? clampPatZoom(look.zoom) : 0, part = look ? near / look.zoom : 1;
+    disc.setViewOffset(...(look?.viewOffset ?? [0, 0]).map((v) => v * part), near);
     if (m.kind === 'S') disc.setPeircePan(m.st.peircePan);
   }
 

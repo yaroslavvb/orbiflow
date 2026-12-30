@@ -2,8 +2,8 @@
 import { times } from '../math.js';
 
 // The zooms that a link can hold, and a chart without an end.
-export const zoomRange = [0.18, 128];
-export const infinite = { zoom: zoomRange, edge: () => 1, edgeGLSL: '1.' };
+export const zoomRange = [0.05, 128];
+export const infinite = { zoom: [0.18, 128], edge: () => 1, edgeGLSL: '1.' };
 
 export const length = (p) => Math.hypot(...p);
 // The point as far as r in the direction of p.
