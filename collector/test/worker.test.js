@@ -5298,6 +5298,8 @@ test('how busy a Mac\'s compositor was follows the episode, and the reports coun
   assert.match(await one(0), /- \*\*How busy the Mac was\*\* · 19 of 19 skips are the screen's own, the Mac's compositor at 86 % of a core \(92 at the most\)\. That is busy: such a Mac leaves out/);
   assert.match(await one(2), /- \*\*How busy the Mac was\*\* · 4 of 4 skips are the screen's own, the Mac's compositor at 31 % of a core \(80 at the most\)\.\n/);
   assert.match(await one(3), /- \*\*How busy the Mac was\*\* · the Mac's compositor at 70 % of a core\. That is busy/);
+  // (the browser measured none of that, and its own line does not say so)
+  assert.match(await one(0), /- \*\*Browser measurements\*\* · v=1, cpuStatus=observed, logicalCores=18, cpuPeak=nominal, cpuLast=nominal\n/);
   assert.doesNotMatch(await one(4), /compositor|How busy/);
   const csv = (await text('/api/export?format=csv')).split('\n'), column = csv[0].split(',').indexOf('compositor');
   assert.equal(csv[0].split(',')[column + 1], 'compositorMax');

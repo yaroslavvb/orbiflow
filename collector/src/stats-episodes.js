@@ -1315,7 +1315,7 @@ export function formatEpisodeMarkdown(ep) {
     `- **Device:** ${ep.deviceLabel} (\`${ep.deviceId}\`, ${ep.deviceClass}, ${ep.os} / ${ep.browser}, ${ep.vp || '?'} @${ep.dpr}x)`,
     `- **GPU:** ${ep.gpu || 'unknown'}`,
     ...(load ? [
-      `- **Browser measurements** · ${Object.entries(load).map(([k, v]) => `${k}=${v}`).join(', ')}`,
+      `- **Browser measurements** · ${Object.entries(load).filter(([k]) => !k.startsWith('compositor')).map(([k, v]) => `${k}=${v}`).join(', ')}`,
       cpuPressureCode(load) === 2
         ? '- **High CPU pressure during this episode.** Compare with lighter load before attributing skips. The source of pressure is unknown.'
         : cpuPressureCode(load) === 1 ? '- CPU pressure did not reach serious during observations.' : '- CPU pressure unknown.',
