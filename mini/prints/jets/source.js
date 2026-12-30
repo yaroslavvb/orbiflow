@@ -5,21 +5,14 @@ import { INKS, palette } from '../../palette.js';
 import { imagesOf, nozzles } from './nozzles.js';
 import { streamGLSL } from './stream.js';
 
-// The features take the inks in turn, in the order of their list. A symmetry shifts
-// these inks and never gives a whole cell one of them. Without one, or with a timing
-// alone, there are all eight to take.
-const colored = (tc) => tc.shifts.some(([shift]) => shift);
-const inksOf = (tc) => (colored(tc) ? palette(tc.n) : INKS);
-
-// Each jet blows from a place of its own, on a clock of its own. There a nozzle gives its ink, or beside a mirror
-// nearer to that, as stream.js says. A round starts with a flash, in which it blows harder.
+// Each jet has a place and a clock of its own. A round starts with a flash, in which it blows harder.
 const jetsGLSL = (jets, copies) => `
   uniform vec3 tones[${2 * INKS.length}]; // the two of each ink
   // A jet has a radius, a push, a sway and a slower sway. Its slot is the place of its ink in the
   // palette, and its rhythm the number that sets its clock. A copy of it has a place with a direction,
   // the four numbers of copies.js and the jet that owns it.
   uniform vec4 jets[${jets}], places[${copies}], copies[${copies}];
-  uniform vec3 mirrors[${jets}]; // the one beside each jet, as a line that it sees, in its radii. None begins with 0, 0
+  uniform vec3 mirrors[${jets}]; // the one beside each jet, as a line that it sees, or 0, 0 and any number
   uniform int slots[${jets}], rhythms[${jets}], owners[${copies}], copyCount;
 
   // The clock of a copy in periods, on a page with this clock.
@@ -46,7 +39,7 @@ const jetsGLSL = (jets, copies) => `
     return times(z-at,bar(m))/(dot(m,m)*jets[owners[i]].x);
   }
   // The same as it sees that, when it does not sway.
-  vec2 seenFrom(int i, vec2 z) { return times(wayTo(z,i),bar(places[i].zw)); }
+  vec2 seenFrom(vec2 z, int i) { return times(wayTo(z,i),bar(places[i].zw)); }
   // Where a jet looks at a time of its clock. Its image across a wall looks there as in a mirror.
   vec2 aheadOf(int i, float time) {
     vec4 jet = jets[owners[i]];
@@ -89,17 +82,20 @@ const jetsGLSL = (jets, copies) => `
 
   ${streamGLSL}`;
 
-// All of it as GLSL and its uniforms.
+// All of it as GLSL and its uniforms. The features take the inks in turn, in the order of their list. A symmetry
+// shifts these inks and never gives a whole cell one of them. Without one, or with a timing alone, there are all
+// eight to take.
 export function sourceOf(scene, tc) {
-  const inks = inksOf(tc);
+  const colored = tc.shifts.some(([shift]) => shift);
+  const inks = colored ? palette(tc.n) : INKS;
   const jets = nozzles(scene, tc);
   const copies = jets.flatMap((jet, owner) => imagesOf(scene, tc, jet).map((copy) => ({ ...copy, owner })));
   const uniforms = {
     tones: inks.flatMap(({ deep, light }) => [...deep, ...light]),
     paletteSize: inks.length, // eight without a symmetry, where a palette would have one
-    planes: colored(tc) ? tc.n : 1,
+    planes: colored ? tc.n : 1,
     jets: jets.flatMap(({ radius, push, sway, wander }) => [radius, push, sway, wander]),
-    mirrors: jets.flatMap(({ mirror }) => mirror),
+    mirrors: jets.flatMap(({ mirror: [ahead, aside, off], radius }) => [ahead, aside, off / radius]),
     rhythms: jets.map((jet) => jet.rhythm),
     usual: jets[0].usual,
     slots: jets.map(({ feature, own }) => (scene.features.indexOf(feature) + own) % inks.length),

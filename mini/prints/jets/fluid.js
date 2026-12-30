@@ -18,9 +18,7 @@ import { sourceOf } from './source.js';
 import { clocksOf, periods, stepsIn } from './time.js';
 import { walkGLSL, windsOf } from './walk.js';
 
-// The steps of a launch that is paused, or the page would stand at the round heads with which the
-// streams begin. And those after which a film is whole.
-const launch = stepsIn(1 / 2);
+// The steps after which a film is whole.
 const whole = stepsIn(periods.ink);
 // The oldest sheet of ink on a film is a period older than the last one, and has to be new too. So after
 // so many steps all of them are.
@@ -55,9 +53,8 @@ export function fluid(gpu, surface, tc) {
   const context = { pass, inkSheet, winds };
   const ink = turned ? filmed({ ...context, clocks, span, shape }) : flowing(context, size);
   const image = flowOf(scene, tc); // the flow of the landing is solved already
-  let solve = () => {};
   if (image) develop(film, pass, gpu.load(image));
-  else solve = solver({ span, pass, sheetsOf, flowSheet, film, winds, dt: stretch / 4 });
+  const solve = image ? () => {} : solver({ span, pass, sheetsOf, flowSheet, film, winds, dt: stretch / 4 });
   given.lists = flowSheet();
   pass('nearby(uv)')(given.lists);
 
@@ -76,15 +73,13 @@ export function fluid(gpu, surface, tc) {
   }
 
   // Go on to a picture where time only runs forwards. A page that is paused takes some steps too, at its
-  // launch, and after a change of the nozzles until their older ink has gone.
+  // launch, or it would stand at the round heads with which the streams begin, and after a change of the
+  // nozzles until their older ink has gone.
   let rest = 0; // that it still takes
   function flowOn({ delta, paused, older }) {
-    if (paused && !steps) return goOn(launch);
-    if (!paused) rest = 0;
-    else if (older) rest = stepsIn(1);
-    if (!rest) return goOn(delta * pictureHz);
-    rest--;
-    goOn(1);
+    if (paused && !steps) return goOn(stepsIn(1 / 2));
+    rest = !paused ? 0 : older ? stepsIn(1) : Math.max(0, rest - 1);
+    goOn(rest ? 1 : delta * pictureHz);
   }
   // Go on to a picture on film. The pattern stands still during a solve. The flow takes most of that
   // time, and once it is known the ink of the last periods follows at once. After a change of the nozzles
@@ -104,16 +99,13 @@ export function fluid(gpu, surface, tc) {
   let dye; // the sheet on show
   let shown = -Infinity; // and its step
   return function advance({ delta, step: way = 0, paused, nozzle, scale }) {
-    given.nozzle ??= nozzle;
-    const older = nozzle !== given.nozzle; // whether the ink that is there came from nozzles of another size
+    const older = nozzle !== given.nozzle; // whether what ink there is came from nozzles of another size
     given.nozzle = nozzle;
     // The ink on show follows the view, but not under the bar of a solve. Nor does ink that flows
     // while the page is paused, for the sheet that it is kept on gains nothing from the zoom.
     const present = size;
     if (film ? film.known() : !paused) size = inkSize(shape[0], scale * Math.max(...span), present);
-    let wet = false; // whether ink was laid anew beside this picture
-    if (film) wet = playFilm({ delta, older });
-    else flowOn({ delta, paused, older });
+    const wet = film ? playFilm({ delta, older }) : flowOn({ delta, paused, older });
     // At 120 steps a second every other one is enough while the picture moves.
     const late = steps - shown > (pictureHz > 60 && way > 2 ? 1 : 0);
     const anew = size !== present || older || wet || late;
@@ -123,8 +115,7 @@ export function fluid(gpu, surface, tc) {
       gpu.mipmap(dye);
       shown = steps;
     }
-    const uniforms = { ...dye.layout, dye };
     const solved = film ? Math.min(1, steps / whole) : 1;
-    return { uniforms, grid: { simRes, dyeRes: dye.width }, solved, anew };
+    return { uniforms: { ...dye.layout, dye }, grid: { simRes, dyeRes: dye.width }, solved, anew };
   };
 }

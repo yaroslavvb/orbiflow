@@ -24,7 +24,7 @@ const usual = {
   ...{
     phases: 1,
     spotOf: same,
-    spotFrom: (_, q) => q,
+    ...{ side: [1, 1], span: [1, 1] },
     wayTo: same,
     grain: () => 0.04,
     clockAt: () => [0.3, 1],
@@ -211,7 +211,7 @@ test('at every copy of a jet beside a mirror a very small nozzle stands on that 
     const { G, walls, world } = scene;
     const { fromNozzle, seenFrom } = functions;
     for (const { i, at, mirror, radius } of told) {
-      const [x, y] = zeroOf((z) => fromNozzle(seenFrom(i, z), mirror), at, 1e-3 * radius);
+      const [x, y] = zeroOf((z) => fromNozzle(seenFrom(z, i), mirror), at, 1e-3 * radius);
       const f = 1 / (1 + (G.curvature * (x * x + y * y)) / 4);
       const middle = placeOf(homeOf(scene, compose(world, G.lift([x * f, y * f, 2 * f - 1]))));
       const off = Math.min(...walls.map((w) => Math.abs(dot(w.normal, middle)))) / radius;
@@ -222,7 +222,7 @@ test('at every copy of a jet beside a mirror a very small nozzle stands on that 
 });
 
 test('a jet that leans away from its mirror and its image give one stream, and none reaches over to the other', () => {
-  const given = { spotOf: same, spotFrom: (_, q) => q, grain: () => 0.02, clockAt: () => [0, 1] };
+  const given = { spotOf: same, side: [1, 1], span: [1, 1], grain: () => 0.02, clockAt: () => [0, 1] };
   for (const sig of ['*', 'f*'])
     for (const nozzle of sizes) {
       const { functions, told } = mirrored(sig, { ...given, nozzle, progress: () => 0.2 });
@@ -233,8 +233,8 @@ test('a jet that leans away from its mirror and its image give one stream, and n
       const others = told.filter(({ i, id }) => i !== one.i && id === one.id);
       const image = leastBy(others, ({ at }) => Math.hypot(...minus(at, one.at)));
       const [mine, other] = [one, image].map(({ i, at, mirror, radius }) => {
-        const middle = zeroOf((z) => fromNozzle(seenFrom(i, z), mirror), at, 1e-3 * radius);
-        const way = seenFrom(i, middle);
+        const middle = zeroOf((z) => fromNozzle(seenFrom(z, i), mirror), at, 1e-3 * radius);
+        const way = seenFrom(middle, i);
         // The nozzle went back along the line of its jet, and a ball stands no farther off than it is wide.
         assert.ok(way[0] <= 0 && Math.abs(way[1]) < 1e-3, `${sig} has a nozzle of ${nozzle} at ${way}`);
         assert.ok(dot(mirror, [...way, 1]) < 1.36, `${dot(mirror, [...way, 1])} radii off`);
@@ -247,7 +247,7 @@ test('a jet that leans away from its mirror and its image give one stream, and n
       }
       for (const k of range(900)) {
         const at = sum(one.at, times(one.radius / 4, [(k % 30) - 15, Math.floor(k / 30) - 15]));
-        if (dot(one.mirror, [...seenFrom(one.i, at), 1]) < -0.02)
+        if (dot(one.mirror, [...seenFrom(at, one.i), 1]) < -0.02)
           assert.equal(inkAt([one], at), 0, `${sig} ${at}`);
       }
     }

@@ -1,7 +1,5 @@
-// Ink that stays sharp. Ink that goes from sheet to sheet at every step gets softer each time, and
-// its thin threads are lost. So one sheet is kept for a sixth of a second, with the winds since then,
-// and the ink of now is found by a walk back to it. Where time turns round, the ink that is going to
-// be caught is found by a walk ahead.
+// Ink that stays sharp. From sheet to sheet at every step it would get softer each time and lose its thin
+// threads. So one sheet is kept for a sixth of a second, and the ink of now is found from there, see walk.js.
 import { clamp, mod, range } from '../../math.js';
 import { touch } from './atlas.js';
 import { reach } from './time.js';
@@ -32,8 +30,7 @@ export const inkGLSL = `
     return mix(other,ink,smoothstep(-soft,soft,lead));
   }`;
 
-// Ink that flows on. Each picture is drawn from the sheet that is kept, and one is kept in its place
-// before the walk gets too long. A sheet gets another size when it is next drawn on.
+// Ink that flows on. A sheet gets another size when it is next drawn on.
 export function flowing({ pass, inkSheet, winds }, size) {
   const laid = pass('finish(past[0]>0. ? laid(p,0.) : read(kept,p))');
   let [dye, kept] = range(2).map(() => inkSheet({ size, mipmaps: true }));
@@ -53,9 +50,8 @@ export function flowing({ pass, inkSheet, winds }, size) {
   };
 }
 
-// Ink on film. While a view is solved every sheet that is kept goes on a reel, which holds a
-// tick of the clock in 40 million texels, or 24 on a touch screen. From then on a picture is
-// two walks, back to one of them and ahead to the one that has the ink of the mirrored moment.
+// Ink on film. While a view is solved every sheet that is kept goes on a reel for a tick of the clock. From
+// then on a picture is two walks, back to one of them and ahead to the one of the mirrored moment.
 export function filmed({ clocks, span, shape: [columns, rows], ...context }) {
   const { pass, inkSheet, winds } = context;
   const { tick, ahead, sum, mirror } = clocks;

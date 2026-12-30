@@ -8,25 +8,23 @@ import { reach } from './time.js';
 // The winds of both walks, with that of now in the middle. They are the layers of one sheet.
 const count = 2 * reach + 1;
 
-// A walk from p to a sheet, into the past for way 1 and into the future for way -1. It takes a
-// step for each stretch of time, or two where that leads past more than a texel of the lookup. Near
-// a nozzle the flow turns sharply, and a fast one takes eight. All of them end at parts of the
-// stretch that stay the same as it goes by. With steps that change from picture to picture the
-// mouth of a jet would flicker.
-// The last wind tells where the middle of the next step is.
+// A walk from p to a sheet, into the past for way 1 and into the future for way -1. It takes a step for each
+// stretch of time, or two where that leads past more than a texel of the lookup. Near a nozzle the flow turns
+// sharply, and a fast one takes eight. All of them end at parts of the stretch that stay the same as it goes
+// by. With steps that change from picture to picture the mouth of a jet would flicker. The last wind tells
+// where the middle of the next step is.
 const walk = (name, way, sheet, lengths) => `
   uniform sampler2D ${sheet};
   uniform float ${lengths}[${reach + 1}]; // the seconds to go in each wind
-  vec2 ${name}Wind(int i, vec2 p) { return windOf(${way}*i,p); }
   // The clocks of the pages of that sheet are ahead, or have a constant sum with ours.
   vec4 ${name}(vec2 p, float clock) {
     const float way = ${way}.;
     vec4 ink = vec4(0.);
     float faded = 1., trip = 0., time = seconds;
-    vec2 v = ${name}Wind(${lengths}[0]>0.?0:1,p);
+    vec2 v = windOf(${lengths}[0]>0.?0:${way},p);
     mat2 turn;
     for (int i = 0; i < ${reach + 1}; i++) {
-      if (${lengths}[i] <= 0.) continue;
+      if (${lengths}[i] <= 0.) continue; // or an empty stretch would cost too, in software a fifth of a picture
       vec2 far = drift(v,p,${lengths}[i])*vec2(textureSize(lookup,0));
       for (float left = ${lengths}[i], part; left > 0.; left -= part) {
         // The jets beside the way of the next 60th of a second.
@@ -34,7 +32,7 @@ const walk = (name, way, sheet, lengths) => `
         float size = swift(list,v) ? 1./240. : dot(far,far) > 1. ? 1./60. : left;
         part = left-size*max(0.,ceil(left/size-.2)-1.);
         vec2 middle = p-drift(v,p,.5*way*part);
-        v = ${name}Wind(i,middle);
+        v = windOf(${way}*i,middle);
         vec2 from = p-drift(v,middle,way*part);
         faded *= exp(-mix(.18,.27,ball())*part); // the ink of balls is gone sooner
         trip += length((from-p)*vec2(textureSize(${sheet},0)));

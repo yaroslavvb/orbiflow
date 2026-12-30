@@ -4,10 +4,11 @@
 //   p = lift(z), z = project(p), z = fromPage(uv), uv = toPage(z)
 import { TAU, apply, azimuth, dot, range } from '../../math.js';
 
-// The low corner of the page and how long its sides are, with a margin of six percent. Look out from
-// the center in many directions, and at every corner, for the nearest wall or the rim. Only the far side
-// of a bare sphere is left out.
-function pageOf({ G, center, vertices, walls, local, world }) {
+// A surface with its page, as all of the fluid takes it: the low corner of the page and how long its sides
+// are, with a margin of six percent. Look out from the center in many directions, and at every corner, for
+// the nearest wall or the rim. Only the far side of a bare sphere is left out.
+export function withPage(scene) {
+  const { G, center, vertices, walls, local, world } = scene;
   const rim = { H: 1.95, E: Infinity, S: 4.5 }[G.kind];
   function outlook(angle) {
     const ahead = apply(world, [Math.cos(angle), Math.sin(angle), 0]);
@@ -37,10 +38,8 @@ function pageOf({ G, center, vertices, walls, local, world }) {
   // farthest corner the flow of a very wide cell can run away.)
   const finite = vertices.filter((v) => !v.ideal).map(project);
   const limit = Math.max(3.8, ...finite.map(([x, y]) => x * x + y * y));
-  return { low, span, limit, project };
+  return { ...scene, low, span, limit, project };
 }
-// A surface with its page, as all of the fluid takes it.
-export const withPage = (scene) => ({ ...scene, ...pageOf(scene) });
 
 // A short way at z is conformal(z) times as long on the model.
 export const pageGLSL = `

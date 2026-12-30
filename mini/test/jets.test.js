@@ -77,7 +77,7 @@ test('a jet that makes one stream with its image sees the mirror between them, a
         const [ahead, aside, off] = mirror;
         assert.equal(!!(ahead || aside), !!paired, `${sig} has a ${feature.kind} that is told of a mirror`);
         if (!paired) continue;
-        close({ H: Math.asinh, E: (a) => a, S: Math.asin }[G.kind](off * radius), near, sig, 1e-6);
+        close({ H: Math.asinh, E: (a) => a, S: Math.asin }[G.kind](off), near, sig, 1e-6);
         assert.ok(ahead > 0, `${sig} has a ${feature.kind} that looks at its mirror`);
         told[feature.kind]++;
         const there = placeOf(homeOf(s, compose(frame, G.slide(near, azimuth([-ahead, -aside])))));

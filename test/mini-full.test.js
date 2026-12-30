@@ -708,7 +708,7 @@ test('beside a mirror the ink of a jet stands where it does in the full app, at 
   for (const sig of ['*442', '*632', '*2222', '*642', '*2223', '*3333', '*532', '**', '22*', '*x', '***', '*']) {
     const model = reference(sig), s = withPage(surface(sig));
     const there = buildJets(model, baseFluidDomain(model)).jets.map(({ off = 0, radius }) => off / radius);
-    const here = nozzles(s, assign(s)).filter(({ push }) => push).map(({ mirror: [ahead, aside, off], radius, usual }) => (radius > usual || (!ahead && !aside) ? null : off));
+    const here = nozzles(s, assign(s)).filter(({ push }) => push).map(({ mirror: [ahead, aside, off], radius, usual }) => (radius > usual || (!ahead && !aside) ? null : off / radius));
     const [full, mini] = [there, here].map((list) => [...new Set(list.filter(Boolean).map((x) => x.toFixed(1)))].sort());
     assert.ok(mini.length > 0, sig);
     assert.deepEqual(mini.filter((x) => !full.includes(x)), [], `${sig}: ${mini} here, ${full} there`);
