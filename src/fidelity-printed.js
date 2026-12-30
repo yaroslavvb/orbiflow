@@ -12,12 +12,17 @@
 //        sharp pictures that it is read off in the place of that one, each as large (fine-coat.js). W, H: the canvas,
 //        px. ppt: over the figure in sight, by area, across the way a texel is stretched most; worstPpt: 19 parts in 20 of it
 //        are under that (its few most stretched triangles say nothing of what an eye sees)
+//        laid: how often the stage has laid the mesh whose corners these are: another figure's stood there for the first look at a surface that came after the donut, and what that said (156 px to a texel, on ff) stayed until
+//        the eye moved
+//        ink: { piece, side, toPiece(view) }, of a flow, whose picture is made of ink on a grid of its own over one piece of the surface (fluid-domain.js), `side` texels a side: toPiece is the motion from the picture that is seen
+//        by that view to the piece. Each place is as sharp as the coarser of the two is there. Until Tue 29 Dec 2026 the Jets on 23∞ had the picture's 7.6 px to a texel by this count whatever their ink was
 //        or, of one that lies open: { lies, frame, size, high }, how it lies in the pane (printed-unfold.js, printFrame), and the picture's two sides, texels. (Until Fri 25 Dec 2026 only where a hand was on it. What came back soft
 //        from the end of Unfold, with no hand on it any more, had one pixel to a texel by the page's count, and twelve in sight)
 //
 // Pure: no DOM, no GL.
 
 import { apply, mul } from './hyp.js';
+import { foldPoint } from './fluid-domain-fold.js';
 import { sightOf } from './open-picture.js';
 import { isDiscShape } from './printed-shapes.js';
 import { PLANES } from './three-planes.js';
@@ -72,19 +77,38 @@ function reader({ shape, near, view, cell }, size, uv, fine) {
   return (i) => { const x = uv[2 * i], y = uv[2 * i + 1], r = x * x + y * y, q = apply(shape.view, [2 * x, 2 * y, 1 + r]); return laid(q, q[2] + 1 - r); };
 }
 
-/** Some of the triangles, nine numbers to each: its three corners, and the three places they are read at. */
-function take({ frame, size, fine }) {
-  const { shape, near, view } = frame, { uv, tri } = shape.mesh.at(1), at = reader(frame, size, uv, fine), step = 3 * Math.max(1, Math.round(tri.length / 3 / SEEN)), out = [];
-  const add = (list, i, base, M, lens) => { const c = [list[i], list[i + 1], list[i + 2]]; out.push(...c, ...c.flatMap((j) => at(j, base + 3 * j, M, lens))); };
+/** Where the three corners of a triangle have their ink, in texels, that stand at `q` as the piece has them: all three by the way home of its middle. */
+function inkUnder({ piece, side }, q) {
+  const F = foldPoint(piece, [0, 1].map((k) => q[0][k] + q[1][k] + q[2][k]).map((v, _, [x, y]) => v / Math.sqrt(Math.max(1e-12, (q[0][2] + q[1][2] + q[2][2]) ** 2 - x * x - y * y)))).M;
+  return q.flatMap((p) => { const [x, y, z] = apply(F, p); return [x, y].map((v, k) => (v / (1 + z) / (2 * piece.domHalf[k])) * side); });
+}
+
+/** So many numbers there are to a triangle: its three corners, the three places they are read at, and the three that their ink has. */
+const EACH = 15;
+/** Some of the triangles. (With no ink to be asked for its places are all one) */
+function take({ frame, size, fine, ink }) {
+  const { shape, near, view } = frame, { uv, tri } = shape.mesh.at(1), at = reader(frame, size, uv, fine), step = 3 * Math.max(1, Math.round(tri.length / 3 / SEEN)), out = [], NONE = [0, 0, 0, 0, 0, 0];
+  const add = (list, i, base, M, lens, places = null, toPiece = null) => {
+    const c = [list[i], list[i + 1], list[i + 2]];
+    out.push(...c, ...c.flatMap((j) => at(j, base + 3 * j, M, lens)), ...(toPiece ? inkUnder(ink, c.map((j) => { const o = base + 3 * j; return apply(toPiece, apply(M, [places[o], places[o + 1], places[o + 2]])); })) : NONE));
+  };
   // (until Sun 27 Dec 2026 a figure at rest was judged by the one picture that it has while it moves: oo in the Chain was blurry by the page's count, at 2.7 px to a texel, where the four that it wears are laid for 1.15, fine-coat.js)
-  if (fine) for (const p of fine.parts) for (let i = p.first; i < p.first + p.count; i += step) add(fine.tri, i, 3 * p.from, p.read, fine.pictures[p.picture].lens);
-  else if (near) for (const p of near.parts) { const M = mul(view, p.at); for (let i = p.first; i < p.first + p.count; i += step) add(near.tri, i, 3 * p.from, M); }
+  if (fine) { const to = ink && fine.pictures.map(({ from }) => ink.toPiece(from)); for (const p of fine.parts) for (let i = p.first; i < p.first + p.count; i += step) add(fine.tri, i, 3 * p.from, p.read, fine.pictures[p.picture].lens, fine.places, to?.[p.picture]); }
+  else if (near) { const to = ink?.toPiece(view); for (const p of near.parts) { const M = mul(view, p.at); for (let i = p.first; i < p.first + p.count; i += step) add(near.tri, i, 3 * p.from, M, 1, near.places, to); } }
   else for (let i = 0; i < tri.length; i += step) add(tri, i, 0, null);
   return Float64Array.from(out);
 }
 
 /** The areas by how far a texel is stretched there, eight to an octave from a sixteenth of a pixel on. */
-const BINS = 120, binOf = (far) => Math.max(0, Math.min(BINS - 1, Math.round(8 * (Math.log2(far) + 4)))), farOf = (bin) => 2 ** (bin / 8 - 4);
+const BINS = 120;
+/** So many px of the screen a texel covers, the way it is drawn out most, in the triangle whose two sides are (ux, uy) and (vx, vy) there and have the places at `o` and after it in the picture. 0: it has no width in that. */
+function stretched(taken, o, ux, uy, vx, vy) {
+  const px = taken[o + 2] - taken[o], py = taken[o + 3] - taken[o + 1], qx = taken[o + 4] - taken[o], qy = taken[o + 5] - taken[o + 1], D = px * qy - py * qx;
+  if (!(Math.abs(D) > 1e-12)) return 0;
+  const a = (ux * qy - vx * py) / D, b = (vx * px - ux * qx) / D, c = (uy * qy - vy * py) / D, d = (vy * px - uy * qx) / D, s = a * a + b * b + c * c + d * d, det = a * d - b * c;
+  return Math.sqrt((s + Math.sqrt(Math.max(0, s * s - 4 * det * det))) / 2);
+}
+const binOf = (far) => Math.max(0, Math.min(BINS - 1, Math.round(8 * (Math.log2(far) + 4)))), farOf = (bin) => 2 ** (bin / 8 - 4);
 
 export function createPrintMeter() {
   const eye = new Float64Array(16), P = new Float64Array(6), bins = new Float64Array(BINS);
@@ -92,17 +116,17 @@ export function createPrintMeter() {
   return (sample, W, H) => {
     if (!sample || !(W > 0 && H > 0 && sample.size > 0)) return null;
     if (sample.lies) { const ppt = openPpt(sample, W, H); return ppt > 0 && ppt < Infinity ? { ppt, worstPpt: ppt } : null; }
-    const { vp, corners, stride, frame, size, fine = null } = sample, same = of.shape === frame.shape && of.near === frame.near && of.view === frame.view && of.cell === frame.cell && of.size === size && of.fine === fine;
-    let still = same && W === W0 && H === H0;
+    const { vp, corners, stride, frame, size, fine = null, laid = 0, ink = null } = sample, same = of.shape === frame.shape && of.near === frame.near && of.view === frame.view && of.cell === frame.cell && of.size === size && of.fine === fine && of.piece === ink?.piece && of.side === ink?.side;
+    let still = same && of.laid === laid && W === W0 && H === H0;
     for (let i = 0; still && i < 16; i++) still = eye[i] === vp[i];
     if (still) return reading;
-    if (!same) { taken = take(sample); of = { shape: frame.shape, near: frame.near, view: frame.view, cell: frame.cell, size, fine }; }
-    eye.set(vp); W0 = W; H0 = H;
+    if (!same) { taken = take(sample); of = { shape: frame.shape, near: frame.near, view: frame.view, cell: frame.cell, size, fine, piece: ink?.piece, side: ink?.side }; }
+    of.laid = laid; eye.set(vp); W0 = W; H0 = H;
     // (a figure of the disc is laid the other way round: gl3-shaders.js, front)
     const front = isDiscShape(frame.shape.id) ? -1 : 1;
     let all = 0, sum = 0;
     bins.fill(0);
-    triangle: for (let t = 0; t < taken.length; t += 9) {
+    triangle: for (let t = 0; t < taken.length; t += EACH) {
       for (let c = 0; c < 3; c++) {
         const o = stride * taken[t + c], x = corners[o], y = corners[o + 1], z = corners[o + 2], w = vp[3] * x + vp[7] * y + vp[11] * z + vp[15];
         if (!(w > 0)) continue triangle;
@@ -110,12 +134,10 @@ export function createPrintMeter() {
         if (Math.abs(P[2 * c]) > 1 || Math.abs(P[2 * c + 1]) > 1) continue triangle;
       }
       const ux = (P[2] - P[0]) * W / 2, uy = (P[3] - P[1]) * H / 2, vx = (P[4] - P[0]) * W / 2, vy = (P[5] - P[1]) * H / 2, area = front * (ux * vy - uy * vx);
-      const px = taken[t + 5] - taken[t + 3], py = taken[t + 6] - taken[t + 4], qx = taken[t + 7] - taken[t + 3], qy = taken[t + 8] - taken[t + 4], D = px * qy - py * qx;
-      if (!(area > 0) || !(Math.abs(D) > 1e-12)) continue;
-      // (from the picture to the screen: its longer stretch)
-      const a = (ux * qy - vx * py) / D, b = (vx * px - ux * qx) / D, c = (uy * qy - vy * py) / D, d = (vy * px - uy * qx) / D, s = a * a + b * b + c * c + d * d, det = a * d - b * c;
-      const far = Math.sqrt((s + Math.sqrt(Math.max(0, s * s - 4 * det * det))) / 2);
-      all += area; sum += far * area; bins[binOf(far)] += area;
+      // (from the picture to the screen, and from the ink)
+      const far = area > 0 ? stretched(taken, t + 3, ux, uy, vx, vy) : 0; if (!far) continue;
+      const seen = Math.max(far, stretched(taken, t + 9, ux, uy, vx, vy));
+      all += area; sum += seen * area; bins[binOf(seen)] += area;
     }
     if (!(all > 0)) return (reading = null);
     let past = 0, k = 0;

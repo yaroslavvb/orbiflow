@@ -318,6 +318,7 @@ export const HYP_CHILD_UNIFORMS_GLSL = `
 uniform sampler2D uHypChildDye;
 uniform sampler2D uHypSpark;
 uniform float uHypSparkGain;
+uniform float uHypSparkOver; // 1: they are to be laid over the piece's own ink too, which comes without them
 uniform vec2 uHypChildParams; // (halfR > 0 ? 1/(2*halfR) : 0, blendWeight)
 uniform float uHypChildDyeRes;
 uniform mat3 uHypChildInvC;
@@ -353,7 +354,13 @@ vec2 childRoundUv(vec2 at) {
   if (uHypChildRound.y > 0.0) at.x -= uHypChildRound.y * round((at.x - uHypChildCenter.x) / uHypChildRound.y);
   return (at - uHypChildCenter) * uHypChildInv2Half + 0.5;
 }
+vec4 starsHere() { return gHypSparkCount > 0.0 ? gHypSparkSum / gHypSparkCount : hypSpark(gHypSparkUv); }
 vec4 applyHypChild(vec4 baseDye, vec2 pos, float mag) {
+  if (uHypSparkOver > 0.5 && uHypSparkGain > 0.0) {
+    // (a cusp's own ink, which is laid over the piece's, has none)
+    vec4 s = starsHere() * (1.0 - cuspInkShare());
+    baseDye = baseDye * (1.0 - s.a) + s;
+  }
   if (uHypChildParams.y > 0.001 && uHypChildParams.x > 0.0 && uHypChildDyeRes > 1.0) {
     // Yield to cusp shader ink inside cusps so parent-fed zoom window stays invisible above cusp blend seam.
     float keep = 1.0 - cuspInkShare();
@@ -383,7 +390,7 @@ vec4 applyHypChild(vec4 baseDye, vec2 pos, float mag) {
       float cPpt = uFilter == 0 ? viewPptFromUv2(cUv, cSize) : 0.0;
       vec4 childCol = sampleDyeClamped(uHypChildDye, cUv, cSize, uFilter, cMag, cPpt, uSimTime);
       if (uHypSparkGain > 0.0) {
-        vec4 s = gHypSparkCount > 0.0 ? gHypSparkSum / gHypSparkCount : hypSpark(gHypSparkUv);
+        vec4 s = starsHere();
         childCol = childCol * (1.0 - s.a) + s;
       }
       return mix(baseDye, childCol, edge * uHypChildParams.y * keep);
@@ -477,7 +484,7 @@ const LIGHT_FROM = '1.2', LIGHT_ALONE = '2.6';
 export const SAMPLE_TAP_H_GLSL = DOM_UV_H_GLSL + `
 vec4 sampleTapRawH(vec2 pos, vec3 qTap, ivec3 perm) {
   vec2 uvTap = domUvOf(qTap, perm);
-  if (uHypSparkGain > 0.0 && uHypChildParams.y > 0.001) {
+  if (uHypSparkGain > 0.0 && (uHypSparkOver > 0.5 || uHypChildParams.y > 0.001)) {
     vec4 s = hypSpark(uvTap);
     gHypSparkSum += uColorSym != 0 ? applyColorSym3(s, perm) : s;
     gHypSparkCount += 1.0;

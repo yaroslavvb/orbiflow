@@ -6,6 +6,7 @@ import { createFbo as createFboGl, createDoubleFbo as createDoubleFboGl, deleteF
 import { bakeFold, setPlainCopy } from './fluid-gl-fold.js';
 import { acrossOf, rowsOf } from './fluid-sheets.js';
 import { sheetsOf } from './tc-inks.js';
+import { STARS } from './fluid-sparks-gl.js';
 
 export function installGrids(ctx) {
   let wrapNowS = 0, wrapNowT = 0;                        // (how the fields are read past their sides, setSimWrap)
@@ -36,6 +37,8 @@ export function installGrids(ctx) {
 
   /** How many cells a side a picture has in which the piece itself has `res`, and how many of its rows have anything of it: where that has sheets (fluid-sheets.js) it lies in the square of one of them. */
   const texSide = (res) => res * ctx.across, usedRows = (res) => res * ctx.down;
+  /** And how many the stars' own layer has, over an ink of `res`: as many, but where that is finer for the figure that wears it (fluid-sparks-gl.js, `apart`). */
+  const starsSide = (res) => texSide(ctx.worn > 0 ? Math.min(STARS, res) : res);
 
   /** All the grids of the plane's and the hyperbolic plane's fluid, at the sizes the engine has now. */
   function makeGrids() {
@@ -119,6 +122,7 @@ export function installGrids(ctx) {
     const { canKeep, oldRead, hit } = swapGrid(dyeGridPool, ctx.DYE_RES, res, held, dyeFbo, preserve);
     ctx.uvCache.valid = false;
     ctx.DYE_RES = res;
+    ctx.wornRes = ctx.worn > 0 ? res : 0;
     ctx.fbosClean2D = false;
     if (hit) Object.assign(ctx, hit);
     else {
@@ -127,11 +131,11 @@ export function installGrids(ctx) {
       ctx.dyeTmpFbo = grid(side, ctx.dyeFmt);
       ctx.foldDyeFbo = foldDyeGrid(side);
     }
-    const oldSparkInk = ctx.sparks.resizeGridFbos(canKeep, texSide(res), ctx.dyeFmt);
+    const oldSparkInk = ctx.sparks.resizeGridFbos(canKeep, texSide(res), ctx.dyeFmt, false, starsSide(res));
     wrapAnew();
     if (canKeep && oldRead) {
       blitResized(false, res, oldRead, ctx.dyeFbo.read.fbo);
-      ctx.sparks.remapOldInk(oldSparkInk, ctx.programs.remapP, texSide(res));
+      ctx.sparks.remapOldInk(oldSparkInk, ctx.programs.remapP);
       bakeFold(ctx, ctx.currentDomain, { sim: false, dye: true });
       ctx.sparks.layAgain();
     } else if (!hit) {
@@ -180,11 +184,11 @@ export function installGrids(ctx) {
     if (across === ctx.across && down === ctx.down) return null;
     const { velFbo, pressureFbo, divFbo, curlFbo, foldSimFbo, dyeFbo, dyeTmpFbo, foldDyeFbo } = ctx, were = [velFbo, pressureFbo, dyeFbo].flatMap((d) => [d.read, d.write]).concat(divFbo, curlFbo, foldSimFbo, dyeTmpFbo, foldDyeFbo);
     const before = { vel: velFbo.read, dye: dyeFbo.read, fold: foldDyeFbo, across: ctx.across, letGo: () => free(...were) };
-    Object.assign(ctx, { across, down, SIM_RES: simRes, DYE_RES: dyeRes, fbosClean2D: false });
+    Object.assign(ctx, { across, down, SIM_RES: simRes, DYE_RES: dyeRes, wornRes: ctx.worn > 0 ? dyeRes : 0, fbosClean2D: false });
     ctx.uvCache.valid = false;
     ctx.setLastWritten(null, false);
     makeGrids();
-    ctx.sparks.resizeGridFbos(false, texSide(dyeRes), ctx.dyeFmt, keepSpecks);
+    ctx.sparks.resizeGridFbos(false, texSide(dyeRes), ctx.dyeFmt, keepSpecks, starsSide(dyeRes));
     wrapAnew();
     clearFboList(fields());
     return before;
@@ -310,6 +314,6 @@ export function installGrids(ctx) {
     mark2DFbosDirty() { ctx.fbosClean2D = false; },
     /** The fields of a card's first grids are made clamped (createFbo). */
     wrapFromTheFirst() { wrapNowS = wrapNowT = ctx.gl.CLAMP_TO_EDGE; },
-    createFbo, makeGrids, ensureShutFbos, acquireUvCacheFbo, setDyeGrid, setSimGrid, layOut, setSimWrap, clearAllFbos, forgetPictures, setPassState, blit, blitSquare, blitPiece, texSide, usedRows,
+    createFbo, makeGrids, ensureShutFbos, acquireUvCacheFbo, setDyeGrid, setSimGrid, layOut, setSimWrap, clearAllFbos, forgetPictures, setPassState, blit, blitSquare, blitPiece, texSide, usedRows, starsSide,
   });
 }

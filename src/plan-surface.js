@@ -8,6 +8,10 @@
 //                                        the Pattern's own painters, on a square stage, and the figure reads it there
 //                                        (torus-print.js): how many pixels the stage has to its side, for a screen with two
 //                                        to a CSS pixel (0: the screen's own to each of the stage's CSS pixels)
+//   coatInk(gpuClass, webkit, tier, asks)   and where the print is a flow, whose picture is made of the piece's own ink: how many
+//                                        cells a side that ink has for the closed figure, which asks for `asks` of them to have one
+//                                        to a pixel of the screen (coat-place.js); 0: as many as the Pattern has
+//   inkAfterWorn(want, has, shown, tier)   how many it has once no figure wears it any more
 //   coatGround(print, dark)              the color that such a print begins on, and that a figure wears until its first picture
 //   edgesSwift(gpuClass, step, was)      do the edges of the tiles go so fast at the end of Unfold, CSS px a picture, that they are
 //                                        drawn a pixel to a CSS pixel for their shutter, and not as fine as the canvas? was: they
@@ -44,6 +48,26 @@ const MOMENT = Object.freeze({
  */
 const COAT = Object.freeze({ desktop_high: 2048 });
 export const coatPixels = (gpuClass, webkit = false) => (webkit ? 0 : COAT[gpuClass] || 0);
+
+/**
+ * The ink of the Jets and the Fluid lies on a grid over one piece of the surface, and the Pattern has a window of finer ink over what it shows. No figure can read that: it is read off several copies of the piece, and the window
+ * lies over one (fluid-display-hyp-child.js). On 23∞ a cell of the ink was 7 px of the laptop's screen wide, on 22f 13, and on oo 4, where the picture that is made of it has 2 to a pixel. So on a card of the first class
+ * the piece itself is all that there is, and has the more of them where the fewer would leave more than SOFT px to one on half of the figure. With 1408 a picture of oo and ooo takes the M4's
+ * card 1 to 2 ms more than it took with the window, one of 22f as much and one of 3333 three less; with 1536 it is 2 to 3 ms for oo and ooo, and with 2048 four to five. (Not in WebKit, whose picture has 1160 px: COAT)
+ * On a lower level of the quality it has the fewer. The ink goes to the coarser grid, and is laid and read as before, so nobody sees the step.
+ */
+const INK = Object.freeze({ desktop_high: Object.freeze([1024, 1408]) }), SOFT = 1.2;
+export function coatInk(gpuClass, webkit, tier, asks) {
+  const [few, more] = (!webkit && INK[gpuClass]) || [0, 0];
+  return !(asks > 0) ? 0 : tier > 0 || asks <= SOFT * few ? few : more;
+}
+
+/**
+ * The Pattern has its window again where it is brought nearer, and that takes the ink that it begins with from the piece: so the piece has its finer ink until the window is as good as whole (`shown`: how much of it is there, 0 to 1). Where
+ * there is none it stays: on the coarser grid the streams are laid as round soft spots, and every nozzle had a glow about it from one picture to the next.
+ */
+const WINDOW_WHOLE = 0.97;
+export const inkAfterWorn = (want, has, shown, tier) => (shown >= WINDOW_WHOLE || tier > 0 ? want : has);
 
 /**
  * [from so many CSS px a picture on, and until it is no more than so many]. The coarser picture costs less: on an M4, at the laptop's size, 1.1 to 1.8 ms over the sharp edges, where the finer one is 1.8 to 2.2 (442, Sun 27 Dec 2026). Beside
