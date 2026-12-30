@@ -227,8 +227,9 @@ function halvesOf(neck, ring, feet, P) {
  * (body-map.js) gives them, in the frame of the crown's neck, which is the line along the band's middle.
  * It is so narrow for all that the pattern has across it that the print is drawn out many times along it; there the middle of its neighbours takes a point farther still from where it belongs, and with corners enough and
  * short Lengths the slivers of the mesh turned over, in shards along the rim. Laid, no triangle ever turns over, and the print is drawn out half as much (seen by a reader on ∗22222×, Thu 24 Dec 2026).
- * But by the mouth of an open end what is laid so has a bend all the way from the rim to the middle line, where the pattern's own rim turns up to the corner. So a band with a corner at infinity has its places at rest on the surface as
- * it opens, as the other crowns that have one (skin-mouth.js); and from there they go with the laid ones, each with the triangle that it is in.
+ * But by the mouth of an open end what is laid so has a bend all the way from the rim to the middle line, where the pattern's own rim turns up to the corner. So the band with one corner, at infinity, has its places at rest on the
+ * surface as it opens, as the other crowns that have one (skin-mouth.js); and from there they go with the laid ones, each with the triangle that it is in. (With a second corner that turned over up to a tenth of the print along the slider,
+ * and with less of the way to where they rest the bend was as it was: those are as they were laid.)
  */
 function* bandMesh({ shape }, m) {
   const ring = ringOn(shape), chart = crownChart(m, 0), ways = chart ? [1, -1].map((dir) => ring.fit(chart, 0, dir)).filter(Boolean) : [], fit = ways.find((w) => w.own) || ways[0];
@@ -237,7 +238,7 @@ function* bandMesh({ shape }, m) {
   const pos = Float32Array.from(ring.pos), tri = Uint16Array.from(ring.tri), piece = ring.points.map((p) => p.h), n = piece.length, relaxer = yield* createRelaxer({ pos, tri, sewn: ring.sewn, mirrors: ring.sides.map((s) => s.points), still: ring.still });
   const laid = (chart) => ring.places(chart, fit, I3, null, new Float64Array(3 * n), 0);
   let rested = (places) => places;
-  if (shape.rim.far.some(Boolean)) {
+  if (shape.rim.far.length === 1 && shape.rim.far[0]) {
     yield;
     const P = laid(chart), Q = yield* relaxer.settleSmall(P);
     yield;

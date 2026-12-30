@@ -71,7 +71,7 @@ const STRAIGHT = 1e-4, BESIDE = 2e-2;
  * but a product of two places loses as many of them as both have before the point: at the end of a long slider that is all of them. So this is told by how much farther out the one is than the other,
  * and by the angle between them, and nothing is lost.
  */
-function between(P, a, b, D) {
+export function between(P, a, b, D) {
   const x = P[a], y = P[a + 1], z = P[a + 2], p = P[b], q = P[b + 1], w = P[b + 2], r = Math.hypot(x, y), l = Math.hypot(p, q);
   const u = r > 0 ? x / r : 1, v = r > 0 ? y / r : 0, e = l > 0 ? p / l : 1, f = l > 0 ? q / l : 0, s = u * f - v * e, c = u * e + v * f, k = c > 0 ? (s * s) / (1 + c) : 1 - c;
   // (A and B: e to the way out from the middle. ch and sh: of how much farther the one is)
@@ -96,7 +96,7 @@ export function turnedOver(P, tri, ended) {
 }
 /** The frame at the point j as the one at the point i sees it, and the way from i to j there: a cosine and a sine. */
 const seen = (P, i, j) => { between(P, 3 * i, 3 * j, D); return [...D]; };
-const wayTo = (P, i, j) => { between(P, 3 * i, 3 * j, D); const l = Math.hypot(D[2], D[5]); return l > 0 ? [D[2] / l, D[5] / l] : [1, 0]; };
+export const wayTo = (P, i, j) => { between(P, 3 * i, 3 * j, D); const l = Math.hypot(D[2], D[5]); return l > 0 ? [D[2] / l, D[5] / l] : [1, 0]; };
 
 export function* createRelaxer({ pos, tri, sewn = [], mirrors = [], creases = [], still = [], one = [] }) {
   const n = pos.length / 3;

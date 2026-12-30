@@ -355,9 +355,16 @@ export function slidesOf(shift, most = 0, times = 1, extra = 0) {
   for (let k = last; k >= 0; k--) rows[k] = rows[k + 1] + between(steep(more, k), k / ROWS, (k + 1) / ROWS);
   return (r) => { const k = Math.min(last, Math.floor(r * ROWS)); return (shift / S) * (rows[k + 1] + between(steep(more, k), r, (k + 1) / ROWS)); };
 }
+/**
+ * How much of a slide is left at the share r of the way to a collar's rim, for a crown that has a corner at infinity and is laid out once more (skin-mouth.js; the scene says so: `slips`). Its rows cannot bear a slide at other Lengths: they
+ * lean by up to 17 to the unit (22*233i at 2.9 times as long), and the map itself was turned over beside the necks of 22*i, 22*233i, 23*46i and o*2i4i at some places of the sliders. So its print slides by how far from the cut each place is
+ * now, whatever that was as the sheet was cut: every line that runs as far from the cut all along goes by one amount, and the map runs back on itself nowhere. The triangles are proofed for that all along the sliders (skin-smooth.js, unbent).
+ * It begins and ends without a bend, for a triangle that lies over a bend is the first to go over. (Tue 29 Dec 2026)
+ */
+export const slipsBy = (r) => 1 - (r * (15 - 10 * r * r + 3 * r ** 4)) / 8;
 const _l = new Float64Array(64), _w = new Float64Array(64);
-/** The point U of the cell, in the patch of the table, as a point of the surface's patch in its own coordinates. */
-function through({ m, src, T, keep }, U, out) {
+/** How much each corner of the table's patch counts for the point U of the cell, into _w: by the cell alone, and so the same at every shape of the surface. */
+function weigh({ m, src }, U) {
   // (a point of a side lies on it but for the last digit, and near a corner at infinity, where the next side is as near, that digit would be seen: there it is on the side)
   for (let j = 0; j < m; j++) { const h = mdot(U, src[j]); _l[j] = h > 1e-14 * U[2] ? h : 0; }
   let total = 0;
@@ -374,6 +381,9 @@ function through({ m, src, T, keep }, U, out) {
     total = 1;
   }
   for (let k = 0; k < m; k++) _w[k] /= total;
+}
+/** The point that so much of each corner makes, as one of the surface's patch in its own coordinates. */
+function gather({ m, T, keep }, out) {
   // On a side only its two corners count, and their weighted sum is the point atanh(b sinh d / (a + b cosh d)) from the first:
   // it is given the same share of the new side's length, and the correction fades with the side's own weight inside.
   for (let k = 0; k < m; k++) {
@@ -390,6 +400,7 @@ function through({ m, src, T, keep }, U, out) {
   out[0] = x * s; out[1] = y * s; out[2] = z * s;
   return out;
 }
+const through = (table, U, out) => { weigh(table, U); return gather(table, out); };
 
 /**
  * The map from Unfold's sheet to the pattern.
@@ -545,14 +556,14 @@ export function skinMap(model, scene, prefer = () => 0, as = null) {
     if (!over || st.cuts[c].mir !== undefined || st.cuts[c].cross !== undefined) return [];
     const width = room(q, i), r = patches.findIndex((g) => g.y === over.y), extra = shape === CROWN ? A_CORNER * (st.crowns[patches[q].crown].corners.length - 1) + uneven[q] : 0, part = (end.len * bears(q, i)) / (bears(q, i) + bears(r, over.i)), twist = twistAt(q, i);
     // (what turns the pattern there: a slider, a twist left in a cut that was joined again, or a crown beside it, by as much as its shape asks)
-    return [{ id: many++, K: end.K, Ki: inv(end.K), n: end.n, turn: part, shift: twist * part, len: end.len, extra, width, slides: !!st.cuts[c].vis || Math.abs(twist) > 1e-9 || shape === CROWN || patches[r].shape === CROWN }];
+    return [{ id: many++, K: end.K, Ki: inv(end.K), n: end.n, turn: part, shift: twist * part, len: end.len, extra, width, slips: !!scene.slips && shape === CROWN && st.crowns[patches[q].crown].corners.some((k) => st.corners[k] === Infinity), slides: !!st.cuts[c].vis || Math.abs(twist) > 1e-9 || shape === CROWN || patches[r].shape === CROWN }];
   }))), collars = all.map((list) => list.filter((x) => Math.abs(x.shift) > 1e-12 * x.turn));
   /** How the collar x slides a sheet that was cut in rows where the cut was `len` long. (The slider goes half a turn either way.) */
   const by = (x, len) => { if (x.of !== len) { x.of = len; x.by = slidesOf(x.shift, x.turn / 2, x.len / len, x.extra); } return x.by; };
   const twisted = (q, p, back, deep) => {
     for (const x of collars[q]) {
-      const r = deep === undefined ? Math.abs(Math.asinh(mdot(p, x.n))) / x.width : deep && deep.id === x.id ? deep.r : 1;
-      if (r < 1) return apply(x.K, apply(tx(by(x, deep ? deep.len : x.len)(r) * (back ? -1 : 1)), apply(x.Ki, p)));
+      const r = deep === undefined || x.slips ? Math.abs(Math.asinh(mdot(p, x.n))) / x.width : deep && deep.id === x.id ? deep.r : 1;
+      if (r < 1) return apply(x.K, apply(tx((x.slips ? x.shift * slipsBy(r) : by(x, deep ? deep.len : x.len)(r)) * (back ? -1 : 1)), apply(x.Ki, p)));
     }
     return p;
   };
@@ -583,6 +594,11 @@ export function skinMap(model, scene, prefer = () => 0, as = null) {
     }
     return applyInto(out, M[q], p || twisted(q, through(table, U, tmp), back, deep));
   }
+  // (for placesAt: the patch that the point U is in, with how much each of its corners counts told; −1 beyond a funnel's waist; is it on a crown that slips by lines of its own, or on the cut that one hangs on; what the corners make,
+  // before any Twist; and the place of that)
+  const slips = all.map((list) => list.some((x) => x.slips)), onSlip = (q, U) => slips[q] || doors[q].some((x) => slips[x.to] && Math.abs(mdot(U, x.n)) < 1e-9 * U[2]);
+  const weighed = (U) => { const q = patchOf(U), [table] = tables[q]; if (mouths[q].some(({ line }) => mdot(U, table.src[line]) < 0)) return -1; weigh(table, U); return q; };
+  const gathered = (q, piece, out) => gather(tables[q][lifts[piece].back], out), slidTo = (q, piece, p, out, deep) => { const { back, at: M } = lifts[piece]; return applyInto(out, M[q], twisted(q, p, back, deep)); };
   /** The collar of a cut that the point U of the cell is in, on the piece `piece`: { id: its number, r: how deep, from 0 on the cut to 1 at the collar's rim, rows: how many rows it is slid in, len: how long the cut is }, or null. With an id: how deep in that one, beyond its rim too. */
   function deepIn(U, piece, id = -1) {
     const q = patchOf(U);
@@ -597,5 +613,23 @@ export function skinMap(model, scene, prefer = () => 0, as = null) {
   }
   const crowns = ends.map((e, i) => (e.kind === 'crown' ? parted(e, cell.ends[at[i]], turn, flip).j : null));
   const sliding = all.flat().filter((x) => x.slides).map((x) => x.id);
-  return { place, deepIn, sliding, frame: atHome[mid], lifts, patchOf, patches, lines, turn, fit: { at, turn, flip, crowns, mid }, ends: ends.map((e, i) => ({ ...e, to: cell.ends[at[i]] })) };
+  return { place, weighed, onSlip, gathered, slidTo, deepIn, sliding, frame: atHome[mid], lifts, patchOf, patches, lines, turn, fit: { at, turn, flip, crowns, mid }, ends: ends.map((e, i) => ({ ...e, to: cell.ends[at[i]] })) };
+}
+
+/**
+ * One point of a sheet at many shapes of its surface at once, by their maps, which are made on one scene and by one `fit`: `rows`, each the maps at one Length and at some Twists. Which patch the point is in, and how much each corner of
+ * that counts there, is told once for them all, and that is most of the work; and what the corners make of it once for each Length. → (U, piece, deep, tell): tell(i, p) is handed its place at the i-th map; of a point on none of the crowns
+ * that slip by lines of their own (slipsBy) it is told that at every third Length, and of one beyond a funnel's waist not at all.
+ */
+export function placesAt(rows) {
+  const p = [0, 0, 0], laid = [0, 0, 0], counts = new Float64Array(64), [[one]] = rows, first = [];
+  let many = 0;
+  for (const maps of rows) { first.push(many); many += maps.length; }
+  return (U, piece, deep, tell) => {
+    const q = one.weighed(U);
+    if (q < 0) return;
+    const by = one.onSlip(q, U) ? 1 : 3;
+    counts.set(_w);
+    for (let k = 0; k < rows.length; k += by) { _w.set(counts); rows[k][0].gathered(q, piece, laid); rows[k].forEach((map, i) => tell(first[k] + i, map.slidTo(q, piece, laid, p, deep))); }
+  };
 }

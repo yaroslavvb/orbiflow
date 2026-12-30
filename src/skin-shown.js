@@ -13,10 +13,17 @@
 //                on; crown: for each triangle the number of the crown it is on (two may hang on two necks of a ball, with no way from the one to the other)
 //       Q        the places of its points
 //       sewn     its seams, [{ a, b, turn }] (skin-relax.js)
-//       figure   { between, onto, spikes }   between(v, as, leaf): the figure's own point between the points v of the mesh, each counting as `as` says; onto(p): what a place beside the figure is on it; spikes: each with how far up it a
+//       figure   { amid, onto, spikes }   amid(v, as, leaf): the figure's own point between the points v of the mesh, each counting as `as` says; onto(p): what a place beside the figure is on it; spikes: each with how far up it a
 //                point is (skin-ball.js, spikesOn): there the mesh is far too coarse, and the figure's own points stand
 
 import { FLIP_Y, apply, dist, frameToward, inv, mul, unitPt, windOf } from './hyp.js';
+import { between, wayTo } from './skin-relax.js';
+
+/** The cosh of how far two points of a seam are apart that tell which way it goes. */
+const APART = 1.005;
+const D = new Float64Array(9);
+/** A triangle holds a place that is beyond one of its sides by no more than this share of its height. */
+const HOLDS = -0.01;
 
 const next = (h) => (h % 3 === 2 ? h - 2 : h + 1), last = (h) => (h % 3 ? h - 1 : h + 2);
 const spot = (A, v) => [A[3 * v], A[3 * v + 1], A[3 * v + 2]];
@@ -41,27 +48,36 @@ const crossings = (sewn, Q) => sewn.flatMap(({ a, b, turn }) => {
   return [{ to: new Map(a.map((v, i) => [v, b[i]])), M, turn }, { to: new Map(b.map((v, i) => [v, a[i]])), M: inv(M), turn }];
 });
 
+/** The point of a seam that tells which way it goes on from its point x: the nearest one along it that stands well apart. */
+function onward(Q, list, x) {
+  let best = x, most = 1 + 1e-12;
+  for (let k = 1; k < list.length && most < APART; k++) for (const y of [x + k, x - k]) { if (!(y >= 0 && y < list.length)) continue; between(Q, 3 * list[x], 3 * list[y], D); if (D[8] > most) { most = D[8]; best = y; } }
+  return best;
+}
 /**
- * How the figure runs on from each point of the mesh, nine numbers each: a way in the pattern, as a difference of two places, goes to a way on the figure. It is the mean of what the triangles round the point say, on both sides of a
- * seam. (Where two seams meet the pattern goes round a cone point or a corner, and the mean over the way round is nothing.)
+ * How the figure runs on from each point of the mesh, six numbers each: a way in the pattern, as one sees it who stands at the point (skin-relax.js, between), goes to a way on the figure. It is the mean of what the triangles round the
+ * point say, on both sides of a seam. (Where two seams meet the pattern goes round a cone point or a corner, and the mean over the way round is nothing.)
  */
-function slopesOf({ tri: T, pos }, Q, seams, sense) {
-  const n = pos.length / 3, J = new Float64Array(9 * n), broad = new Float64Array(n), met = new Uint8Array(n);
-  for (let t = 0; t < T.length; t += 3) {
-    const a = 3 * T[t], b = 3 * T[t + 1], c = 3 * T[t + 2], ex = Q[b] - Q[a], ey = Q[b + 1] - Q[a + 1], ez = Q[b + 2] - Q[a + 2], fx = Q[c] - Q[a], fy = Q[c + 1] - Q[a + 1], fz = Q[c + 2] - Q[a + 2];
-    // (m: the triangle's middle, and what lies along that is no way in the plane. E and F: how much of e and of f there is in a way, as many times as the triangle is large)
-    const [mx, my, mz] = unitPt([Q[a] + Q[b] + Q[c], Q[a + 1] + Q[b + 1] + Q[c + 1], Q[a + 2] + Q[b + 2] + Q[c + 2]]), E = [sense * (fy * mz - fz * my), sense * (fz * mx - fx * mz), sense * (fx * my - fy * mx)], F = [sense * (my * ez - mz * ey), sense * (mz * ex - mx * ez), sense * (mx * ey - my * ex)], all = ex * E[0] + ey * E[1] + ez * E[2];
+function slopesOf({ tri: T, pos }, Q, sewn, sense) {
+  const n = pos.length / 3, J = new Float64Array(6 * n), broad = new Float64Array(n), met = new Uint8Array(n);
+  for (let h = 0; h < T.length; h++) {
+    const v = T[h], b = 3 * T[next(h)], c = 3 * T[last(h)], a = 3 * v;
+    between(Q, a, b, D); const x = D[2], y = D[5];
+    between(Q, a, c, D); const p = D[2], q = D[5], all = sense * (x * q - y * p);
     if (!(all > 0)) continue;
-    for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) { const x = (pos[b + k] - pos[a + k]) * E[j] + (pos[c + k] - pos[a + k]) * F[j]; J[3 * a + 3 * k + j] += x; J[3 * b + 3 * k + j] += x; J[3 * c + 3 * k + j] += x; }
-    broad[a / 3] += all; broad[b / 3] += all; broad[c / 3] += all;
+    for (let k = 0; k < 3; k++) { const e = pos[b + k] - pos[a + k], f = pos[c + k] - pos[a + k]; J[6 * v + 2 * k] += sense * (q * e - y * f); J[6 * v + 2 * k + 1] += sense * (x * f - p * e); }
+    broad[v] += all;
   }
-  for (const { to } of seams) for (const v of to.keys()) met[v]++;
-  for (let s = 0; s < seams.length; s += 2) for (const [v, w] of seams[s].to) if (met[v] < 2) {
-    const A = J.slice(9 * v, 9 * v + 9), B = J.slice(9 * w, 9 * w + 9), over = mul(B, seams[s].M), back = mul(A, seams[s + 1].M);
-    for (let j = 0; j < 9; j++) { J[9 * v + j] = A[j] + over[j]; J[9 * w + j] = B[j] + back[j]; }
+  for (const { a, b } of sewn) for (const v of [...a, ...b]) met[v]++;
+  for (const { a, b, turn } of sewn) a.forEach((v, x) => {
+    const w = b[x];
+    if (met[v] > 1 || met[w] > 1) return;
+    // (one way along the seam, and square to it, as it is seen from either point)
+    const y = onward(Q, a, x), [c, s] = wayTo(Q, v, a[y]), [e, f] = wayTo(Q, w, b[y]), R = [e * c + turn * f * s, e * s - turn * f * c, f * c - turn * e * s, f * s + turn * e * c], A = J.slice(6 * v, 6 * v + 6), B = J.slice(6 * w, 6 * w + 6);
+    for (let k = 0; k < 6; k += 2) { J[6 * v + k] += B[k] * R[0] + B[k + 1] * R[2]; J[6 * v + k + 1] += B[k] * R[1] + B[k + 1] * R[3]; J[6 * w + k] += A[k] * R[0] + A[k + 1] * R[1]; J[6 * w + k + 1] += A[k] * R[2] + A[k + 1] * R[3]; }
     broad[v] = broad[w] = broad[v] + broad[w];
-  }
-  for (let v = 0; v < n; v++) for (let j = 0; j < 9; j++) J[9 * v + j] = met[v] > 1 || !broad[v] ? 0 : J[9 * v + j] / broad[v];
+  });
+  for (let v = 0; v < n; v++) for (let j = 0; j < 6; j++) J[6 * v + j] = met[v] > 1 || !broad[v] ? 0 : J[6 * v + j] / broad[v];
   return J;
 }
 
@@ -89,7 +105,14 @@ function walkOn(mesh, Q, sewn) {
     const a = onLeft(T[t]), b = onLeft(T[t + 1]), c = onLeft(T[t + 2]);
     return !a && b ? t : !b && c ? t + 1 : t + 2;
   }
-  /** The same from the triangle t on, into `found` and w. → does it hold it? */
+  /** How much each corner of the triangle t counts at the place in G, into w: → the least of the three, less than nought where the place is not in it. */
+  function countIn(t) {
+    const a = T[t], b = T[t + 1], c = T[t + 2], all = sense * windOf(R, a, b, c), x0 = (sense * windOf(R, G, b, c)) / all, x1 = (sense * windOf(R, a, G, c)) / all, x2 = (sense * windOf(R, a, b, G)) / all, s = Math.max(0, x0) + Math.max(0, x1) + Math.max(0, x2);
+    if (!(all > 0)) { w.fill(1 / 3); return -Infinity; }
+    w[0] = Math.max(0, x0) / s; w[1] = Math.max(0, x1) / s; w[2] = Math.max(0, x2) / s;
+    return Math.min(x0, x1, x2);
+  }
+  /** The same from the triangle t on, into `found` and w. → by how much it holds it (countIn) */
   function find(x, y, t) {
     put(G, x, y); crossed.length = 0;
     let h = begin(t);
@@ -106,31 +129,46 @@ function walkOn(mesh, Q, sewn) {
       h = onLeft(T[last(g)]) ? next(g) : last(g);
     }
     found = h - (h % 3);
-    const a = T[found], b = T[found + 1], c = T[found + 2], all = sense * windOf(R, a, b, c), x0 = (sense * windOf(R, G, b, c)) / all, x1 = (sense * windOf(R, a, G, c)) / all, x2 = (sense * windOf(R, a, b, G)) / all, s = Math.max(0, x0) + Math.max(0, x1) + Math.max(0, x2);
-    if (!(all > 0)) { w.fill(1 / 3); return false; }
-    w[0] = Math.max(0, x0) / s; w[1] = Math.max(0, x1) / s; w[2] = Math.max(0, x2) / s;
-    return Math.min(x0, x1, x2) > -0.01;
+    return countIn(found);
   }
   // (at an end's last stretch a few triangles have no width, and none is to be begun from; nor one that is over a seam, whose places are told in another frame)
-  const to = (x, y, leaf, crown) => { const door = 2 * crown + leaf, holds = find(x, y, from[door]); if (!holds) find(x, y, large[door]); else if (!crossed.length) from[door] = found; return found; };
+  const to = (x, y, leaf, crown) => {
+    const door = 2 * crown + leaf;
+    if (find(x, y, from[door]) > HOLDS) { if (!crossed.length) from[door] = found; return found; }
+    const far = find(x, y, large[door]);
+    if (far > HOLDS) return found;
+    // (a place at the very end of a needle may be by its last digits outside the mesh, and the way to it leaves the mesh too soon: of all the triangles of that leaf the one that has it the most)
+    put(G, x, y);
+    let most = far, at = -1;
+    for (let t = 0; t < T.length; t += 3) if (mesh.crown[t / 3] === crown && leafAt(mesh, t) === leaf) { const much = countIn(t); if (much > most) { most = much; at = t; } }
+    if (at < 0) { find(x, y, large[door]); return found; }
+    crossed.length = 0; found = at; countIn(at);
+    return found;
+  };
   return { to, w, at: () => spot(R, G), crossed, seams, sense };
 }
 
 /** As the head of this file says. (A seam is another line on the figure now than it was, and a place that a leaf has may be shown beyond it.) */
-export function whereShown(mesh, Q, sewn, { between, onto, spikes }) {
-  const { tri: T, twin, pos } = mesh, walk = walkOn(mesh, Q, sewn), { w } = walk, J = slopesOf(mesh, Q, walk.seams, walk.sense);
+export function whereShown(mesh, Q, sewn, { amid, onto, spikes }) {
+  const { tri: T, twin, pos } = mesh, walk = walkOn(mesh, Q, sewn), { w } = walk, J = slopesOf(mesh, Q, sewn, walk.sense), two = new Float64Array(6);
   /** Where the mesh has the place p between its points v, each counting as `as` says: straight between, and half of the way on that the figure runs from each (where a map bends alike all over a triangle that leaves nothing out). */
   const bent = (v, as, p) => {
     const m = [0, 0, 0];
-    for (let j = 0; j < v.length; j++) { const i = 3 * v[j], x = p[0] - Q[i], y = p[1] - Q[i + 1], z = p[2] - Q[i + 2]; for (let k = 0; k < 3; k++) { const o = 3 * i + 3 * k; m[k] += as[j] * (pos[i + k] + (J[o] * x + J[o + 1] * y + J[o + 2] * z) / 2); } }
+    for (let k = 0; k < 3; k++) two[3 + k] = p[k];
+    for (let j = 0; j < v.length; j++) {
+      const i = 3 * v[j];
+      for (let k = 0; k < 3; k++) two[k] = Q[i + k];
+      between(two, 0, 3, D);
+      for (let k = 0; k < 3; k++) m[k] += as[j] * (pos[i + k] + (J[2 * i + 2 * k] * D[2] + J[2 * i + 2 * k + 1] * D[5]) / 2);
+    }
     return m;
   };
   return ([x, y], leaf, crown) => {
     const t = walk.to(x, y, leaf, crown), v = [T[t], T[t + 1], T[t + 2]], m = bent(v, w, walk.at());
-    if (spikes.some(({ up }) => up(m) > 0)) return between(v, w, leafAt(mesh, t));
+    if (spikes.some(({ up }) => up(m) > 0)) return amid(v, w, leafAt(mesh, t));
     // (on the mesh's border, the rim and the seams, it is the figure's own point between two of them, and beside it as much the more as it is nearer)
     for (let i = 0; i < 3; i++) if (twin[t + ((i + 1) % 3)] < 0 && w[i] < 1 - 1e-9) {
-      const a = (i + 1) % 3, b = (i + 2) % 3, on = 1 - w[i], two = [v[a], v[b]], as = [w[a] / on, w[b] / on], x = between(two, as, leafAt(mesh, t)), had = bent(two, as, unitPt([0, 1, 2].map((k) => as[0] * Q[3 * two[0] + k] + as[1] * Q[3 * two[1] + k])));
+      const a = (i + 1) % 3, b = (i + 2) % 3, on = 1 - w[i], ends = [v[a], v[b]], as = [w[a] / on, w[b] / on], x = amid(ends, as, leafAt(mesh, t)), had = bent(ends, as, unitPt([0, 1, 2].map((k) => as[0] * Q[3 * ends[0] + k] + as[1] * Q[3 * ends[1] + k])));
       for (let k = 0; k < 3; k++) m[k] += on * (x[k] - had[k]);
     }
     return onto(m);

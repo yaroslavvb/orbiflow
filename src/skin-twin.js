@@ -10,7 +10,9 @@
 // cell is then one corner of the surface on the one leaf and another on the other. Any corner or any middle of a side may be q; the one is taken at which the
 // surface's own seams meet the mirror with the least lean (skin-map.js, partCrown): at home that is the middle of its longest side.
 //
-//   twinSheet(home, pose, rest) -> in steps (in-steps.js), { scene, pos, rails, stand } | null     home: the surface as it opens; pose: the page's figure of it; stand: skin-ball.js, ballSheet
+//   twinSheet(home, pose, rest, plain) -> in steps (in-steps.js), { scene, pos, rails, stand } | null     home: the surface as it opens; pose: the page's figure of it; stand: skin-ball.js, ballSheet; plain: without what is next
+//
+// Where one of its mirrors has a corner at infinity the crown is then laid out once more, for its print to lie without a bend by the mouth of the end that runs up there (skin-mouth.js).
 //
 // The figure is a ball (skin-ball.js), a plate, bare or with a cone point or a cusp on it, or a tube; of the last two the ways onto the figure are Unfold's own
 // (unfold-lead-hyp.js, mirrorsStart, conedPlan and sleevePlan), asked with this cell. A bare plate is a polygon of mirrors, which has one leaf (`leaf`).
@@ -223,8 +225,8 @@ const ccw = ({ tri, U, piece }) => { for (let t = 0; t < tri.length; t += 3) { c
 /** The cell's corner s, or a point well down the needle that ends there. */
 const cornerAt = ({ cell }, s) => cell.verts[s % cell.k];
 
-/** So many rings of the number that Unfold's has the sheet starts with where a crown is laid out once more (skin-mouth.js; the others: skin-ball.js, SHARE): it bends by so little then that the last stage finds less to cut, and a figure is made in no more time than it was. */
-const ROUGH = +(globalThis.process?.env.ROUGH ?? 0.5);
+/** So many of the rings that Unfold's sheet has are enough where a crown is laid out once more (the others: skin-ball.js, SHARE): its print bends by so little then that the last stage finds less to cut, and the figure takes no longer to make than it did. */
+const ROUGH = 0.5;
 /** What a surface's sheet is made from: { parts, ways, names } (partsOf), its cell W, and whether it is a polygon of mirrors (leaf), which is one leaf of the cell, with all the sides mirrors. null for a surface that has none. */
 function cellFor(home, front) {
   const had = front && partsOf(home, front), W = had && makeWorld('twin', had.parts);
@@ -242,7 +244,7 @@ export function hasSheet(home) {
   return !!front && front.patches.some(({ y, crown }) => crown >= 0 || !home.geo.hex[y].flat) && !!cellFor(home, front);
 }
 /** The sheet of a surface made for it, from a cell with as many corners as it has ends. */
-export function* twinSheet(home, pose, rest = createRest()) {
+export function* twinSheet(home, pose, rest = createRest(), plain = false) {
   const p = pose.pieces.length === 1 ? pose.pieces[0] : null, had = p && cellFor(home, frontOf(home));
   if (!had || (had.leaf && !p.plate)) return null;
   yield* rest();
@@ -258,7 +260,7 @@ export function* twinSheet(home, pose, rest = createRest()) {
     yield* rest();
   }
   // (does a mirror have a corner at infinity? A polygon of mirrors wears its horns as they are)
-  const mouths = !leaf && W.sides.some(({ cornerOrder }) => cornerOrder === Infinity), made = mouths ? { share: ROUGH } : {};
+  const mouths = !plain && !leaf && W.sides.some(({ cornerOrder }) => cornerOrder === Infinity), made = mouths ? { share: ROUGH } : {};
   const sheet = leaf ? yield* onLeaf(W, pose, names, rest, patterns) : p.shape ? (p.plate || p.tube ? yield* byPlan(W, pose, ways, orderOf, rest, patterns, made) : null) : yield* onBall(W, pose, names, ways, rest, patterns, made);
   if (!sheet || !sheet.pos.every(Number.isFinite)) return null;
   // (its cone points, as Unfold's own scenes list theirs: where each is on the flat tile, and its number)
@@ -266,7 +268,9 @@ export function* twinSheet(home, pose, rest = createRest()) {
   sheet.scene.told = toldOf(sheet.flip, sheet.halves);
   sheet.featOf = (cls) => (names[cls] && names[cls].k !== undefined ? { k: names[cls].k } : { f: cls });
   if (!mouths) return sheet;
+  // (its print slides by lines of its own from here on: skin-map.js, slipsBy)
+  sheet.scene.slips = true;
   const map = skinMap(home, sheet.scene, named(sheet.featOf)), even = map && (yield* evenMouths(sheet, map, openEndsOf(pose), pose.radius, rest));
   // (the rays that a plate was laid by are no lines of it any more)
-  return even ? { ...even, rails: rimLines(W, even.scene.hyp.mesh, even.pos), folds: [] } : sheet;
+  return even ? { ...even, rails: rimLines(W, even.scene.hyp.mesh, even.pos), folds: [] } : yield* twinSheet(home, pose, rest, true);
 }

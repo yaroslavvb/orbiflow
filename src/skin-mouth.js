@@ -17,7 +17,7 @@ import { ORIGIN, apply, footOn, mdot, unitPt, windOf } from './hyp.js';
 import { createRest } from './in-steps.js';
 import { sewnOf } from './skin-cross.js';
 import { createSheet } from './skin-cut.js';
-import { createRelaxer } from './skin-relax.js';
+import { between, createRelaxer } from './skin-relax.js';
 import { leafAt, twinsOf, whereShown } from './skin-shown.js';
 import { towardRim } from './vendor/folding/hyperbolic/kaleido.js';
 
@@ -48,8 +48,8 @@ export function* evenMouths(sheet, map, ends, size, rest = createRest()) {
   const relaxer = yield* createRelaxer({ pos: crowns.pos, tri: crowns.tri, sewn, mirrors: mirrors.map(({ points }) => points), still }), Q = yield* relaxer.settleSmall(P);
   yield* rest();
   /** The figure's own point between some of the mesh, by where they are on the cell. */
-  const between = (v, as, leaf) => { const u = [0, 0, 1]; v.forEach((i, j) => { for (let k = 0; k < 2; k++) u[k] += (as[j] * crowns.U[3 * i + k]) / crowns.U[3 * i + 2]; }); return stand(unitPt(u), leaf); };
-  const shown = whereShown(crowns, Q, sewn, { between, onto: sheet.onto, spikes: sheet.spikes }), now = (u, leaf) => { const c = crownAt(u), l = leafOf(u, leaf); return c < 0 ? stand(u, leaf) : shown(map.place(u, l, p), l, c); };
+  const amid = (v, as, leaf) => { const u = [0, 0, 1]; v.forEach((i, j) => { for (let k = 0; k < 2; k++) u[k] += (as[j] * crowns.U[3 * i + k]) / crowns.U[3 * i + 2]; }); return stand(unitPt(u), leaf); };
+  const shown = whereShown(crowns, Q, sewn, { amid, onto: sheet.onto, spikes: sheet.spikes }), now = (u, leaf) => { const c = crownAt(u), l = leafOf(u, leaf); return c < 0 ? stand(u, leaf) : shown(map.place(u, l, p), l, c); };
   // (the sheet's own points: where its ends are cut off, a little farther up than they were)
   const X = new Float64Array(3 * mesh.n), uv = new Float32Array(2 * mesh.n), pos = new Float32Array(3 * mesh.n);
   for (let v = 0; v < mesh.n; v++) {
@@ -123,7 +123,7 @@ function* crownsOf(sheet, crownAt, stand, size, rest) {
  * the corner and the more the farther up they are, until the last row is level, as far up as its farthest point was. (Of a point on a seam both leaves say the same.)
  */
 function endsLevel({ scene: { hyp: { mesh, handle: { W } } }, pos }, { place }, ends, leafOf) {
-  const { sides, cell: { ideal, xi, normals, k } } = W, isSeam = (s) => sides[s].type === 'outer' || sides[s].type === 'inner';
+  const { sides, cell: { ideal, xi, normals, k } } = W, two = new Float64Array(6), D = new Float64Array(9), isSeam = (s) => sides[s].type === 'outer' || sides[s].type === 'inner';
   // (a point far up beside each corner, on the seam that runs there, for that is one line on both leaves, or on a mirror: in the cell, and in the pattern on either leaf. How low another point is in the end is told by how far it is from there)
   const tips = sides.flatMap((_, s) => {
     if (!ideal[s]) return [];
@@ -131,7 +131,7 @@ function endsLevel({ scene: { hyp: { mesh, handle: { W } } }, pos }, { place }, 
     return [{ xi: xi[s], u, p: [place(u, 0), place(u, 1)], first: 0, last: Infinity, least: Infinity, part: 1 }];
   }), of = (u) => tips.reduce((a, b) => (mdot(u, b.xi) > mdot(u, a.xi) ? b : a)), on = [];
   /** How much farther from there the point is in the pattern than in the cell. */
-  const drawn = (u, leaf, end) => { const l = leafOf(u, leaf); return mdot(place(u, l), end.p[l]) / mdot(u, end.u); };
+  const drawn = (u, leaf, end) => { const l = leafOf(u, leaf); two.set(place(u, l)); two.set(end.p[l], 3); between(two, 0, 3, D); return -D[8] / mdot(u, end.u); };
   for (let v = 0; v < mesh.n; v++) if (ends.some((e) => isAlong(e, spot(pos, v)))) { const u = spot(mesh.U, v), end = of(u), low = -mdot(u, end.u); on.push([v, u, end, low]); end.first = Math.max(end.first, low); end.last = Math.min(end.last, low); }
   for (const [v, u, end, low] of on) if (low < 1.05 * end.last) end.least = Math.min(end.least, drawn(u, mesh.piece[v], end));
   const level = (u, leaf) => {
