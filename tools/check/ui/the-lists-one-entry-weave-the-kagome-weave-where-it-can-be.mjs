@@ -72,24 +72,28 @@ section('the list\'s one entry "Weave": the Kagome weave where it can be drawn, 
   const a237 = await state(M);
   ok(back3333 === 'kagome' && a3333.print === 'kagome' && /&print=kagome(&|$)/.test(a3333.address) && chain237 === 'chain' && a237.print === 'weave' && /&print=weave(&|$)/.test(a237.address) && (await checkedPrint(M)) === 'weave', '"Weave" pressed from another print gives the Kagome weave on 3333 and the Weave on the triangle group 237, and each address names what is shown', `(3333: ${a3333.print}; 237: ${a237.print})`);
 
-  // (a slider changes no print: 3333 cut, its cuff drawn short, has no two Kagome bands that cross)
+  // (a slider changes no print: o3 with its cut drawn long has no two Kagome bands that cross. Until Tue 29 Dec 2026 it was 3333 that stood here, cut, with its cuff drawn short: there two cross now, src/weave-across.js)
   await to('3333');
   await M.evaluate(() => { window.orbiflow.setDecompose(true); window.orbiflow.choose({ f: 0 }); window.orbiflow.choose({ f: 1 }); window.orbiflow.cut(); }); await rest(M);
   await M.evaluate(() => window.orbiflow.choose(null)); await waitFrames(M, 2);
-  const cut0 = await state(M);
   await setRange(M, 0, 0.6); await rest(M);
+  const cut3 = await state(M);
+  await to('o3');
+  const cut0 = await state(M);
+  await setRange(M, 0, 7); await rest(M);
   // (the line under the picture is written with the next picture)
   await M.waitForFunction(() => /bands cross here/.test(document.getElementById('status').textContent), null, { timeout: 5000 }).catch(() => null);
-  const short = await state(M), shortNote = await note();
+  const drawn = await state(M), drawnNote = await note();
   await pickWeave(M); await rest(M);
-  const shortW = await state(M);
-  await setRange(M, 0, 2.63); await rest(M);
-  const long = await state(M);
+  const drawnW = await state(M);
+  await setRange(M, 0, 2.4); await rest(M);
+  const home = await state(M);
   await pickWeave(M); await rest(M);
-  const longW = await state(M);
-  ok(cut0.print === 'kagome' && cut0.cuts.length === 1 && short.print === 'kagome' && !short.kagomeOk && short.kagomeReason === 'no-crossings' && /bands cross here/.test(shortNote) && !/Kagome/.test(shortNote),
-    'a slider changes no print: 3333 with its cuff drawn short, where no two bands of the Kagome weave cross, stays in the Kagome weave, and the line under the picture says so in the weave\'s name', `(at 0.6: ${short.print}, ${short.kagomeReason}; "${shortNote}")`);
-  ok(shortW.print === 'weave' && /&print=weave(&|$)/.test(shortW.address) && long.print === 'weave' && long.kagomeOk && longW.print === 'kagome', 'the entry pressed there gives the Weave, which stays while the cuff is drawn long again, where the Kagome weave can be drawn; pressed once more, it gives the Kagome weave', `(short, pressed: ${shortW.print}; long: ${long.print}; pressed: ${longW.print})`);
+  const homeW = await state(M);
+  ok(cut0.print === 'kagome' && cut0.cuts.length === 1 && drawn.print === 'kagome' && !drawn.kagomeOk && drawn.kagomeReason === 'no-crossings' && /bands cross here/.test(drawnNote) && !/Kagome/.test(drawnNote),
+    'a slider changes no print: o3 with its cut drawn long, where no two bands of the Kagome weave cross, stays in the Kagome weave, and the line under the picture says so in the weave\'s name', `(at 7: ${drawn.print}, ${drawn.kagomeReason}; "${drawnNote}")`);
+  ok(drawnW.print === 'weave' && /&print=weave(&|$)/.test(drawnW.address) && home.print === 'weave' && home.kagomeOk && homeW.print === 'kagome', 'the entry pressed there gives the Weave, which stays while the cut is drawn short again, where the Kagome weave can be drawn; pressed once more, it gives the Kagome weave', `(long, pressed: ${drawnW.print}; at 2.4: ${home.print}; pressed: ${homeW.print})`);
+  ok(cut3.print === 'kagome' && cut3.kagomeOk, 'and 3333 with its cuff drawn short, 0.6 long, has a Kagome weave: its cuff and the band that crosses it', `(${cut3.print}, ${cut3.kagomeOk ? 'it can be drawn' : cut3.kagomeReason})`);
   await mc.close();
 
   // (an address names either one, and is shown as it says: the Weave where the Kagome weave could be drawn, the

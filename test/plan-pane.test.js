@@ -491,7 +491,7 @@ test('strandsShutter: the flat plane has a shutter of its own and the disc one, 
 test('likelyNext: what the picture at hand is drawn with, and moves through, comes first; then the short list of its plane, the marks and the other charts', () => {
   const from = (told) => [...new Set(plan_.likelyNext(told))];
   assert.deepEqual(from({ on: 'H', kind: 'H', chart: 'uhp', names: new Set(['ground', 'cone']) }).slice(0, 6), ['ground', 'cone', 'flowChart', 'meshCopy', 'gather', 'weave']);
-  assert.deepEqual(from({ on: 'E' }), ['ground', 'weave', 'kagomePoly', 'comma', 'ribbon', 'cone', 'line', 'meshCopy', 'gather', 'flowPlaneFast']);
+  assert.deepEqual(from({ on: 'E' }), ['ground', 'weave', 'kagomePoly', 'flatSheet', 'comma', 'ribbon', 'cone', 'line', 'meshCopy', 'gather', 'flowPlaneFast']);
   assert.ok(from({ on: 'H' }).indexOf('sheetFill') < from({ on: 'H' }).indexOf('flowDiscFast') && !from({ on: 'H' }).includes('flowPlaneFast'));
   // (and what is linked where a press may be near: what the prints of the short list are drawn with, at rest and as they move)
   assert.deepEqual(plan_.linkedForPress('H', 'klein'), ['ground', 'weave', 'kagomePoly', 'sheetFill', 'sheetLine', 'cone', 'line', 'flowChart', 'meshCopy', 'gather']);

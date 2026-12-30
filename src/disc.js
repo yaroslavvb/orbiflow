@@ -47,15 +47,17 @@ import { createSpherePainter } from './disc-paint-sphere.js';
 import { createDiscPaint2D, layPlane } from './disc-paint-2d.js';
 import { createPaneShutter, chartWent } from './pane-shutter.js';
 import { nameAhead, hasNamesToCome } from './copy-labels.js';
-import { computeMarkStatsFromArgs, featureCount, BAND_MIN, strokeRim, strokeDeepRim, strokeDisc, NONE } from './paint-2d.js';
+import { computeMarkStatsFromArgs, featureCount, BAND_MIN, strokeRim, strokeHole, strokeDeepRim, strokeDisc, NONE } from './paint-2d.js';
 import { isOutlineOnlyCollar } from './prints.js';
 import { filterMarksForOmit, sphereSceneWithout } from './gen-omit.js';
 import { isChosenLine } from './scene-by-feature.js';
-import { openCanvasBounds, isOpenCenteredView } from './open-space.js';
+import { openCanvasBounds, isOpenCenteredView, restingBox } from './open-space.js';
 import { cornerFrom } from './chart-common.js';
-import { GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
-import { straightRim, liesLevel, roundRim, flatSphereDisc, isSphereDiscChart, asBall } from './chart-kinds.js';
+import { GLOBE_ID, PROJDISC_ID, LAMBERT_ID, RIEMANN_ID } from './chart-ids.js';
+import { straightRim, isOfTubes, liesLevel, roundRim, flatSphereDisc, isSphereDiscChart, asBall } from './chart-kinds.js';
 import { isStripChart, isStripGeom, lineAside } from './strip-chart.js';
+import { holeOfRing, isRingChart, ringHeld, ringKeptIn, ringRest, ringTurn, setRingRound } from './ring-chart.js';
+import { goesByLine } from './radial-chart.js';
 import { deepInPane, deepViewport } from './hyp-deep-zoom.js';
 import { isHalfPlane } from './plan-pattern.js';
 import { cusped, funnelled } from './tree.js';
@@ -225,7 +227,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const folded = folds && !isProjected && P.get('folding').caps(), st = folded && !flat ? o.model?.st : null, hasMarks = folded && !f.marksOff, or = (list, is) => (list?.length || !is ? list : SOMETHING);
     chainGL.foresee({
       kind: o.kind, chart: f.chart, alone, folds: !folds ? '' : isProjected ? 'first' : 'after',
-      collar: o.collar, weave: o.weave, woven: o.woven, commas: o.commas, funnels: or(f.sc.funnels, st && funnelled(st)),
+      collar: o.collar, isChosen: f.selC?.size > 0, weave: o.weave, woven: o.woven, commas: o.commas, funnels: or(f.sc.funnels, st && funnelled(st)),
       cones: or(f.conesShown, hasMarks), lines: or(f.linesShown, hasMarks), segs: f.segsShown, glides: f.glidesShown, sceneIdeal: or(f.sc.ideal, st && cusped(st)),
     });
   }
@@ -332,6 +334,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   const isStrip = () => D.kind === 'E' && D.euclidChart === 'plane' && D.euclidSubtype === 'frieze';
   /** Or the geodesic strip (strip-chart.js)? Its line has such a place too, or one to the sides where it stands upright; along itself it goes by a motion of the plane. */
   const isGeodesic = () => D.kind === 'H' && isStripChart(D.chart);
+  const isRing = () => D.kind === 'H' && isRingChart(D.chart);
   // (the sheets of the ball, a flat pattern, the half-plane and the band fill the pane from rim to rim, and have no place of their own in it)
   const hasViewOffset = () => !!aside || (D.kind === 'H' && !straightRim(D.chart)) || (D.kind === 'S' && !isSheetChart(D.sphereChart))
     || (D.kind === 'E' && (D.euclidChart !== 'plane' || D.euclidSubtype !== 'wallpaper'));
@@ -361,8 +364,10 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     // (so much of it above the line, or to its left: the same in a pane of another shape)
     if (isGeodesic()) { const [right, down] = lineAside(W, H, D.zoom, (viewOffX + viewOffY) * base); return [x + right, y + down]; }
     const at = [x + (isStrip() ? 0 : viewOffX * base), y + viewOffY * base];
-    return aside || elsewhere || deepState ? at : keptInSight(at, mostOut(base), [W, H]);
+    return aside || elsewhere || deepState ? at : inSight(at, base);
   };
+  /** A picture's middle that would stand at c, or as near to that as leaves some of it in the pane: of a tube's ring, some of the ring round its hole. */
+  const inSight = (c, base = RpxBase) => { const at = keptInSight(c, mostOut(base), [W, H]); return isRing() ? ringKeptIn(at, holeOfRing() * base * D.zoom, IN_SIGHT, [W, H]) : at; };
   /** How many times larger than the picture the ball is that it is drawn from (euclid-chart.js, FLAT_BALL). */
   const ballSize = () => (D.kind === 'E' && D.euclidChart === 'inverted' ? FLAT_BALL : 1);
   /**
@@ -379,7 +384,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    * nearer to one that is far off that strip's line: strip-chart.js, lineAside)
    */
   const standAt = (c, slides = null) => {
-    const [x, y] = middleAt(), at = isGeodesic() ? null : keptInSight(c, mostOut(RpxBase), [W, H]), lineOf = ([a, b]) => (W < H ? a - x : b - y);
+    const [x, y] = middleAt(), at = isGeodesic() ? null : inSight(c), lineOf = ([a, b]) => (W < H ? a - x : b - y);
     const [right, down] = at ? [at[0] - x, at[1] - y] : lineAside(W, H, D.zoom, lineOf(c), slides && { from: lineOf([cx, cy]), far: slides.far });
     viewOffX = right / RpxBase; viewOffY = down / RpxBase;
     bumpLayout();
@@ -432,6 +437,13 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const v = Number.isFinite(copies) && copies >= 1 ? Math.round(copies) : EUCLID_RING_COPIES;
     if (v === D.ringCopies) return;
     D.ringCopies = v;
+    bumpLayout();
+  };
+  /** And what goes round the ring of a tube: `repeats` of `len` units each (ring-chart.js). `held`: a slider has changed that, and what stands in the middle of the pane stays there. */
+  D.setRingRound = (len, repeats, held = false) => {
+    const rn = ringTurn();
+    if (!setRingRound(len, repeats) || !isRing()) return;
+    if (held) { const by = ringHeld(Math.hypot(viewOffX, viewOffY) / D.zoom, rn); viewOffX *= by; viewOffY *= by; }
     bumpLayout();
   };
   /** The picture's half-width and half-height in a flat pattern's own measure, as it now stands. */
@@ -533,7 +545,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   D.setZoom = (z) => {
     const nz = clampPatZoom(z);
     if (Math.abs(nz - D.zoom) < 1e-9 && (!deepState || Math.abs(Math.log(nz) - logZoom) < 1e-9)) return D.zoom;
+    const rests = isRing() && !viewOffX && Math.abs(viewOffY - ringRest(D.zoom)) < 1e-9;
     D.zoom = nz;
+    if (rests) viewOffY = ringRest(nz);
     logZoom = Math.log(nz);
     bumpLayout();
     syncUhpViewport();
@@ -708,7 +722,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const off = hasViewOffset();
     byHand = off && linked > 0 && Math.hypot(ox, oy) > Math.max(1, linked) + 1e-3;
     const nx = off && Number.isFinite(ox) ? ox : 0;
-    const ny = off && Number.isFinite(oy) ? oy : 0;
+    // (a tube's ring that no hand has put aside stands so that some of it is in the middle: ring-chart.js, ringRest)
+    const ny = off && Number.isFinite(oy) && (nx || oy) ? oy : isRing() ? ringRest(D.zoom) : 0;
     if (Math.abs(nx - viewOffX) < 1e-12 && Math.abs(ny - viewOffY) < 1e-12) return;
     viewOffX = nx;
     viewOffY = ny;
@@ -722,7 +737,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (isSphereChartName(chart)) {
       D.sphereChart = chart;
       syncCenter();
-    } else if (EUCLID_CHARTS.includes(chart)) {
+    } else if (EUCLID_CHARTS.includes(chart) && !(D.kind === 'H' && isRingChart(chart))) {
       setEuclidChart(chart);
     } else {
       D.chart = normChart(chart);
@@ -735,7 +750,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   };
   function syncRect() {
     if (elsewhere) { sizeDirty = rectDirty = false; return; }
-    const r = canvas.getBoundingClientRect();
+    const r = restingBox(canvas);
     rectLeft = r.left; rectTop = r.top;
     rectDirty = false;
     const nextOpenW = openCanvasBounds(canvas, r.width, r.height).openW;
@@ -1075,7 +1090,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     drew.lod = lod;
     drew.drsTier = drsTier;
     drew.coarseCollar = collarFast || !!o.coarseCollar;
-    const chart = hypChart(), uhpAngle = hypAngle(), isUhp = chart === 'uhp', isBand = chart === 'band', isKlein = chart === 'klein', isRadial = isRadialChart(chart) || isStripChart(chart);
+    const chart = hypChart(), uhpAngle = hypAngle(), isUhp = chart === 'uhp', isBand = chart === 'band', isKlein = chart === 'klein', isRadial = isRadialChart(chart) || isOfTubes(chart);
     // (isDisc: a point's place is the plain disc's. Past 16 times the picture has a camera of its own)
     const isDisc = !isUhp && !isKlein && !isBand && !isRadial && !G.deep;
     const { dark, ground, ink, edge } = themePalette(o);
@@ -1596,7 +1611,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    * Until Sat 26 Dec 2026 these stood as sharp in every motion as at rest: his question of that day, 13:41, "I thought there was a shared way of doing motion blur, or why do I keep finding new cases?"
    */
   function blurRound(o, f, { mesh }) {
-    const { underPaint, lod, drsTier, euclidBaseOpts, marksAlone } = f, blur = { ...roundShutter(), past: o.underPast || 0 };
+    const { underPaint, lod, drsTier, euclidBaseOpts, marksAlone } = f, blur = { ...roundShutter(), past: o.underPast || 0, shade: !underPaint && f.Ge.chartId === RIEMANN_ID };
     let patScale = 1, told = null;
     if (!mesh || !chainGL.blurCanvas2D({ ...blur, paintMesh: o.underMesh })) {
       patScale = underPaint ? prep2DPool(0, 0) : prep2DPool(lod, drsTier);
@@ -1616,10 +1631,10 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     return true;
   }
 
-  /** Over such a picture, on g: the ball's shade, its edge, the names and a cut in hand, none of which goes with it; and its marks, if the folding pass was to lay them and could not. */
+  /** Over such a picture, on g: the ball's edge, the names and a cut in hand, none of which goes with it; and its marks, if the folding pass was to lay them and could not. */
   function layOverRound(g, o, f) {
     const laid = !f.marksAlone;
-    drawEuclidProjected(g, { ...f.euclidBaseOpts, isFluid: !!f.underPaint, overlayOnly: true, shade: !f.underPaint, glDrewCones: laid, glDrewLines: laid, glDrewSegs: laid, onGeneratorDraw: laid ? null : o.onGeneratorDraw });
+    drawEuclidProjected(g, { ...f.euclidBaseOpts, isFluid: !!f.underPaint, overlayOnly: true, glDrewCones: laid, glDrewLines: laid, glDrewSegs: laid, onGeneratorDraw: laid ? null : o.onGeneratorDraw });
   }
 
   /**
@@ -1968,6 +1983,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
           else if (isUhp) { baseCtx.moveTo(0, G.y0); baseCtx.lineTo(W, G.y0); } else baseCtx.arc(cx, cy, Rpx, 0, TAU);
           baseCtx.lineWidth = 1.2; baseCtx.strokeStyle = dark ? '#5d6b68' : '#7d8a87'; baseCtx.stroke();
         }
+        if (hasRim) strokeHole(baseCtx, G, 1.2, dark);
         c2RimKey = cusps ? '' : rimKey;
       }
       if (cusps) layCusps(f, idealShown);
@@ -2009,12 +2025,12 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     drew.patScale = patScale;
 
     if (!glDrewCones) drew.markStats = { n: {}, big: {}, dots: 0 };
-    // (the geodesic strip has no rim: its own is beside every pane, strip-chart.js. baseR: the measure of a disc whose middle has as many px to the unit)
+    // (the geodesic strip has no rim: its own is beside every pane, strip-chart.js. baseR: the measure of a disc whose middle has as many px to the unit, there and on the ring)
     const isOpen = isStripGeom(G);
     const p2d = {
       o, G, W, H, cx, cy, Rpx: isOpen ? G.Rpx : Rpx, scaleE: D.scaleE, zoom: D.zoom, finer: D.finer,
       chart, uhpAngle, isUhp, isBand, isKlein, isRadial, isDisc, chartScale,
-      baseS: G.SBase || G.S, baseR: isOpen ? 2 * G.SBase : G.RpxBase || Rpx, collarWmax,
+      baseS: G.SBase || G.S, baseR: goesByLine(G) ? 2 * G.SBase : G.RpxBase || Rpx, collarWmax,
       dark, ground, ink, edge, isFluid, over, marksOff, lod, fastLod,
       sc, n, byF, collarByF: usedGL ? null : copiesByTile(o, sc), selC, selK, RIB,
       conesShown, linesShown, segsShown, glidesShown, idealShown,
@@ -2100,8 +2116,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     // (a radial view, radial-chart.js: the folding painter turns a pixel into its point by the disc's, Klein's, the
     //  half-plane's or the band's formula, and has none for these. The strands painter draws them, by proj().)
     if (D.kind === 'H' && isRadialChart(D.chart)) return false;
-    // (nor has it the geodesic strip's)
-    if (D.kind === 'H' && isStripChart(D.chart)) return false;
+    // (nor has it the geodesic strip's, or the ring's)
+    if (D.kind === 'H' && isOfTubes(D.chart)) return false;
     ensureDomainGLPass();
     return !!(domainGLPass && domainGLPass.canRender && domainGLPass.canRender(opts));
   };
@@ -2272,7 +2288,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const cusps = drew.shownRef?.ideal || NONE;
     if (cusps.length || c2RimKey !== rimKey) {
       resetBaseCtx();
-      if (!deepState) strokeRim(baseCtx, cx, cy, Rpx, 1.2, dark);
+      if (!deepState) { strokeRim(baseCtx, cx, cy, Rpx, 1.2, dark); strokeHole(baseCtx, geom(), 1.2, dark); }
       c2RimKey = cusps.length ? '' : rimKey;
     }
     // (the marks of its cusps lie where that picture has moved them to)

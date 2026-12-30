@@ -113,7 +113,8 @@ function createZoomTargets(gl, { simRes, dyeRes, velFmt, dyeFmt, scalarFmt, mult
   }
 
   // A quick pinch can cross the same size boundary twice within two
-  // frames. Keep only the previous allocation, never the previous field.
+  // frames. Keep only the previous allocation, never the previous field:
+  // whoever wants what it held reads it in the frame of the change (spareDye).
   let spareDye = null;
   function takeSpareDye() {
     const spare = spareDye;
@@ -186,9 +187,10 @@ function createZoomTargets(gl, { simRes, dyeRes, velFmt, dyeFmt, scalarFmt, mult
 
   return {
     makeNext, resizeGrid, releaseSpareDye,
+    /** The ink on the grid of before, as it was left there, while that is kept (resizeGrid's keepMs); null: it is not. */
+    spareDye: () => spareDye?.pair.read ?? null,
     getDyeRes: () => Math.max(curDyeW, curDyeH),
     getDyeSize: () => [curDyeW, curDyeH],
-    getSpareSize: () => (spareDye ? [spareDye.w, spareDye.h] : null),
     getSimSize: () => [curSimW, curSimH],
     getFbos: () => pics,
     dispose() {
@@ -419,10 +421,10 @@ export function createZoomRuntime(gl, { emptyVao = null, perf = null, ...spec })
   const targets = createZoomTargets(gl, spec);
   const programs = createZoomPrograms(gl, { ...spec, makeNextTarget: targets.makeNext });
   const { hasParallelCompile, startBatch, linkCompiledItem, drawnFirst, mayBegin, pollReady, warmStep, ensureSplatProgs, isReady, splatFailed } = programs;
-  const { getDyeRes, getDyeSize, getSpareSize, getSimSize, getFbos, releaseSpareDye } = targets;
+  const { getDyeRes, getDyeSize, getSimSize, getFbos, releaseSpareDye, spareDye } = targets;
   return {
     vao, hasParallelCompile, startBatch, linkCompiledItem, drawnFirst, mayBegin, pollReady, warmStep, ensureSplatProgs, isReady, splatFailed,
-    getDyeRes, getDyeSize, getSpareSize, getSimSize, getFbos, releaseSpareDye,
+    getDyeRes, getDyeSize, getSimSize, getFbos, releaseSpareDye, spareDye,
     setPerf(p) { perfHooks = p || null; },
     getLastFbo: () => lastFbo,
     setLastFbo(f) { lastFbo = f; },

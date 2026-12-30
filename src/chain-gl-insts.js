@@ -10,6 +10,7 @@ import { rgbToLin } from './gl-math.js';
 import { DEEP_ENTER_LOG_Z } from './hyp-deep-zoom.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
 import { isStripGeom, stripToPx } from './strip-chart.js';
+import { goesByLine } from './radial-chart.js';
 
 export const DEFAULT_RING_HALF = 0.5 * EUCLID_RING_COPIES * FRIEZE_PERIOD;
 
@@ -71,7 +72,7 @@ export function fadeZ(G, sceneR) {
   // (in a radial view it ends inside the picture, where a tile is a few px wide, page-scene-reach.js, radialReach: a dark ring,
   //  and half as wide so. By a pixel's own place, not a copy's: nothing comes or goes at it as the picture moves)
   const radial = G.chartId === RADIAL_ID, end = sceneEnds(G, sceneR);
-  if (G.chartId === UHP_ID || G.chartId === BAND_ID || isStripGeom(G) || !(radial ? end > 1 : end > 2.5)) return null;
+  if (G.chartId === UHP_ID || G.chartId === BAND_ID || goesByLine(G) || !(radial ? end > 1 : end > 2.5)) return null;
   return [Math.cosh(end - (radial ? 0.35 : FADE_FROM)), Math.cosh(end - FADE_TO)];
 }
 export function setFadeZUniform(gl, uFadeZ, isEuclid, G, sceneR, open = false) {
@@ -80,11 +81,21 @@ export function setFadeZUniform(gl, uFadeZ, isEuclid, G, sceneR, open = false) {
   gl.uniform2f(uFadeZ, z ? z[0] : 0.0, z ? z[1] : 0.0);
 }
 
+/**
+ * A program that a layer draws with next, told of the chart. All of that but the fade toward the scene's end is the same in the whole picture, and a program keeps what it was told: so it is told once in a picture (frame.told: chain-gl-layers.js,
+ * renderSceneContent), however often it is bound. (Until Tue 29 Dec 2026 before each draw: 228 of the 724 calls for a picture of ××'s Pebbles.)
+ */
 export function bindChartProgram(ctx, frame, progObj, vao = null, isEuclid = frame.isEuclid, rpx = frame.chartRpx, open = false) {
-  const { gl } = ctx;
-  const { W, H, G, fboDpr, sceneR } = frame;
+  const { gl } = ctx, plane = isEuclid ? `flat ${rpx}` : rpx;
   gl.useProgram(progObj.prog);
   if (vao) gl.bindVertexArray(vao);
+  if (frame.told?.get(progObj) !== plane) tellChart(ctx, frame, progObj, isEuclid, rpx);
+  frame.told?.set(progObj, plane);
+  setFadeZUniform(gl, progObj.u.uFadeZ, isEuclid, frame.G, frame.sceneR, open);
+}
+function tellChart(ctx, frame, progObj, isEuclid, rpx) {
+  const { gl } = ctx;
+  const { W, H, G, fboDpr } = frame;
   gl.uniform2f(progObj.u.uSize, W, H);
   gl.uniform2f(progObj.u.uCenter, G.cx, G.cy);
   gl.uniform1f(progObj.u.uRpx, !isEuclid && G.deep ? 1 : rpx);
@@ -93,7 +104,6 @@ export function bindChartProgram(ctx, frame, progObj, vao = null, isEuclid = fra
   if (progObj.u.uPen) gl.uniform2f(progObj.u.uPen, frame.px ? frame.px[0] : 0, frame.px ? frame.px[1] : 1);
   if (progObj.u.uLineRoom) gl.uniform1f(progObj.u.uLineRoom, frame.lineRoom > 0 ? Math.min(1e6, frame.lineRoom) : 1e6);
   if (progObj.u.uLinePen) gl.uniform2f(progObj.u.uLinePen, ...(frame.linePen || ONE_PX));
-  setFadeZUniform(gl, progObj.u.uFadeZ, isEuclid, G, sceneR, open);
 }
 
 export function uploadSubBuf(gl, vbo, buf, floatCount, byteOff = 0) {

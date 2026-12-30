@@ -18,6 +18,7 @@ import { drawRibbonsLayer, drawBandField, drawLineField, comesInSight, largestPx
 import { drawLinesLayer } from './chain-gl-lines.js';
 import { isBareByRim, tellRim } from './chain-gl-rim.js';
 import { drawWeaveLayer } from './chain-gl-weaves.js';
+import { isLaidFlat } from './chain-gl-flat.js';
 import { FINE_PX } from './smooth.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
 
@@ -344,7 +345,7 @@ const some = (list) => !!(list && list.length);
  * The programs that a picture of these parts is drawn with, by their names in chain-gl.js: so that each has made its first draw before the
  * picture that needs it, and what it has no need of does not keep it waiting. `alone`: the marks, over a pattern that another painter has.
  */
-export function programsOfScene({ kind, alone = false, collar, weave, woven, commas, funnels, cones, lines, segs, glides, sceneIdeal }) {
+export function programsOfScene({ kind, alone = false, collar, isChosen = false, weave, woven, commas, funnels, cones, lines, segs, glides, sceneIdeal }) {
   const names = new Set();
   if (some(cones)) names.add('cone');
   if (some(segs) || some(glides) || (some(lines) && lines.some((l) => !l.open))) names.add('line');
@@ -356,6 +357,7 @@ export function programsOfScene({ kind, alone = false, collar, weave, woven, com
   if (some(weave)) { names.add('weave'); if (woven) names.add('kagomePoly'); }
   if (!some(collar)) return names;
   if (collar.byTile && kind !== 'E') { if (collar.some((e) => e?.cusps?.length)) names.add('cuspFill'); return names.add('sheetFill').add('sheetLine'); }
+  if (kind === 'E' && isLaidFlat(collar)) { names.add('flatSheet'); if (!isChosen || collar.ofNone) return names; }      // (what is chosen of the stones has a light about it, which the strands lay)
   for (const got of collar) for (const poly of got ? strandsOf(got) : []) {
     if (!poly) continue;
     if (poly.look !== 'fill') names.add(isCollapsedPoly(poly) ? 'dot' : 'ribbon');
@@ -389,7 +391,7 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
     rimByF = buckets;
   }
 
-  const penHere = params.px && !isEuclid && !G.deep ? params.px : null, { finer = 1, folded = false } = params, whole = Number.isFinite(zoom) && zoom > 0 ? zoom / finer : 1;
+  const penHere = params.px && (isEuclid || !G.deep) ? params.px : null, { finer = 1, folded = false } = params, whole = Number.isFinite(zoom) && zoom > 0 ? zoom / finer : 1;
   Object.assign(frame, {
     W: params.W, H: params.H, targetW: params.targetW, targetH: params.targetH,
     fboDpr: params.fboDpr, G, isEuclid,
@@ -406,7 +408,7 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
     // unit to a px, and how far that has gone over to one width all over the picture, which is what it is in the middle.
     // finer: a part of such a picture, painted so many times as large as the picture, disc.js, setPart: its pixels are the picture's. linePen: so is a px of the lines that go by no other rule, chain-gl-shaders.js; and
     // where the folding painter drew that picture, it is as wide by the plane's measure as in its cell, torus-print.js, foldedPen)
-    finer, linePen: folded && penHere ? [penHere[0], 0] : [0, finer], px: penHere && [(1 - penHere[1]) * penHere[0], penHere[1] * penHere[0] * middleScale(G)], pxUnit: penHere ? penHere[0] : 0,
+    finer, linePen: folded && penHere ? [penHere[0], 0] : [0, finer], px: penHere && [(1 - penHere[1]) * penHere[0], penHere[1] ? penHere[1] * penHere[0] * middleScale(G) : 0], pxUnit: penHere ? penHere[0] : 0,
     sharpLinear, laid: params.laid ?? 1, pen: penHere ? 1 : params.magnify ? whole * finer : finer, zWmax: params.wholeBands ? 1e4 : penHere ? 1 : (params.magnify ? whole : Math.max(1, whole)) * finer,
     chartScale: isEuclid ? scaleE : (G.chartId === UHP_ID || G.chartId === BAND_ID ? G.S : G.Rpx), chartRpx: isEuclid ? scaleE : G.Rpx,
     gRgb, gCol, edgeRgb, hiCol, inkRgb, inkLin, rimByF,
@@ -422,7 +424,7 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
     // (nearer: 0 where the picture stands as it opens, or from farther off; else how many times nearer than its own pixels it is looked at: 1, and more for a field)
     lod: params.lod || 0, sceneR: params.sceneR || 0, nearer: params.nearer || 0,
     useBlur: !!params.useBlur, travel: params.travel || 0,
-    fluidMarks, submitted: false, generatorLine: null,
+    fluidMarks, submitted: false, generatorLine: null, told: new Map(),
     drawGround: !fluidMarks && params.drawGround !== false, drawCones: !!params.drawCones,
     drawLines, useCull: params.useCull !== false, noLines: !!params.noLines, marksOff: !!params.marksOff,
   });

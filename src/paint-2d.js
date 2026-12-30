@@ -6,11 +6,13 @@ import { projectInto, bandLineScale } from './chart.js';
 import { markTurn, marked, isRingOrder, MARK_UNIT, MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, MARK_FILL, markFadeBucket, markMost, markRefScale, markRim, largeMarkSize, plainMarkSize, isPort, isBend, litApart, LIT_MIRROR, glowInk, markGlowInk, rimInk } from './marks.js';
 import { commaRoundKeep } from './chain-gl-geom.js';
 import { UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, RIEMANN_ID } from './chart-ids.js';
-import { radialMost } from './radial-chart.js';
+import { goesByLine, radialMost } from './radial-chart.js';
 import { isStripGeom } from './strip-chart.js';
+import { holeRadius, isRingGeom } from './ring-chart.js';
 import { ballOf, edgeAt } from './ball-near.js';
 import { deepRimInSight, layDeepRim } from './hyp-deep-zoom.js';
 import { strokeWithChart } from './pane-shutter.js';
+import { globeShade } from './gl-utils.js';
 
 export const TAU = 2 * Math.PI;
 
@@ -52,6 +54,8 @@ export function openChart(ctx, G, disc, ground) {
  * kept rim of the hyperbolic plane is written out still: test/pane-tape.test.js spoils that text to prove its tape;
  * sphere-gl.js lays the globe's rim with the same ink in GL.)
  */
+/** The other rim of a tube's ring, its hole's (ring-chart.js); of any other view G nothing. */
+export const strokeHole = (ctx, G, width, dark) => { if (isRingGeom(G)) strokeRim(ctx, G.cx, G.cy, holeRadius(G), width, dark); };
 export function strokeRim(ctx, cx, cy, Rpx, width, dark, isUhp = false, y0 = 0, W = 0, isBand = false, yTop = 0, bandUpright = false, xLeft = 0, xRight = 0, H = 0) {
   if (!isUhp && !isBand && Rpx > 1e6) return;
   // (it goes nowhere but where a hand zooms: then it goes through the shutter as the picture in it does, pane-shutter.js)
@@ -70,19 +74,26 @@ export function strokeDeepRim(ctx, { deep, W, H }, width, dark) {
   if (deepRimInSight(deep, W, H)) strokeWithChart(ctx, (pen) => layDeepRim(pen, deep, W, H), width, rimInk(dark));
 }
 
-/** The soft shade towards a ball's limb: the globe's, and the Riemann sphere's of the plane. seen: how large the picture is, [W, H], for a ball so large that a canvas has no digits for its circles: there all of the picture is as dark as its middle. */
-export function shadeLimb(ctx, cx, cy, Rpx, dark, seen = null) {
+/** The shade of a ball, in steps from its middle to its limb; how much of it leans toward the light; and the gray that brightens all of it at the end ('color-dodge' divides by what is left of one). */
+const LIMB_STEPS = 16, LEAN = 0.0495, BRIGHTER = 18, BRIGHT = 255 / (255 - BRIGHTER);
+/**
+ * The shade of Riemann's sphere over what is painted on it, by the one law that the card has (gl-utils.js, GLOBE_SHADE_GLSL), to a 255th of it: each colour is a third of a tenth brighter toward the upper left, and a fifth to a tenth darker at
+ * the limb, by night and by day. It is black over the ball, by how far out a place lies and then by the way across, and all of it brighter after that. seen: how large the picture is, [W, H], for a ball so large that a canvas
+ * has no digits for its circles: there all of the picture is as its middle.
+ * (Until Tue 29 Dec 2026 a law of its own had a third of black at the limb by night. This canvas has the first pictures after a press, while the card's programs are made, and the ball grew lighter as the card took over)
+ */
+export function shadeLimb(ctx, cx, cy, Rpx, seen = null) {
+  const black = (left) => `rgba(0,0,0,${Math.max(0, 1 - left).toFixed(4)})`, lay = (ink) => { ctx.fillStyle = ink; if (seen && Rpx > CIRCLE_MOST) ctx.fillRect(0, 0, ...seen); else ctx.fillRect(cx - Rpx, cy - Rpx, 2 * Rpx, 2 * Rpx); };
   if (seen && Rpx > CIRCLE_MOST) {
-    // (which of the circles from that of 0.55 to the ball's own goes through the middle: the larger root)
-    const [u, v] = [(seen[0] / 2 - cx) / Rpx + 0.18, (seen[1] / 2 - cy) / Rpx + 0.18], a = 2 * 0.18 ** 2 - 0.45 ** 2, b = -0.18 * (u + v) - 0.55 * 0.45, c = u * u + v * v - 0.55 ** 2;
-    const t = Math.max(0, Math.min(1, (-b - Math.sqrt(Math.max(0, b * b - a * c))) / a));
-    ctx.fillStyle = dark ? `rgba(0,0,0,${0.34 * t})` : `rgba(20,40,38,${0.14 * t})`; ctx.fillRect(0, 0, ...seen);
-    return;
+    const x = (seen[0] / 2 - cx) / Rpx, y = (cy - seen[1] / 2) / Rpx;
+    lay(black(globeShade(x, y, Math.sqrt(Math.max(0, 1 - x * x - y * y))) / BRIGHT));
+  } else {
+    const out = ctx.createRadialGradient(cx, cy, 0, cx, cy, Rpx), d = Rpx * Math.SQRT1_2, across = ctx.createLinearGradient(cx + d, cy + d, cx - d, cy - d);
+    for (let k = 0; k <= LIMB_STEPS; k++) { const a = (k / LIMB_STEPS) * (Math.PI / 2); out.addColorStop(Math.sin(a), black((globeShade(0, 0, Math.cos(a)) * (1 + LEAN)) / BRIGHT)); }
+    across.addColorStop(0, black((1 - LEAN) / (1 + LEAN))); across.addColorStop(1, black(1));
+    lay(out); lay(across);
   }
-  const shade = ctx.createRadialGradient(cx - 0.18 * Rpx, cy - 0.18 * Rpx, 0.55 * Rpx, cx, cy, Rpx);
-  shade.addColorStop(0, 'rgba(0,0,0,0)');
-  shade.addColorStop(1, dark ? 'rgba(0,0,0,0.34)' : 'rgba(20,40,38,0.14)');
-  ctx.fillStyle = shade; ctx.fillRect(cx - Rpx, cy - Rpx, 2 * Rpx, 2 * Rpx);
+  ctx.save(); ctx.globalCompositeOperation = 'color-dodge'; lay(`rgb(${BRIGHTER},${BRIGHTER},${BRIGHTER})`); ctx.restore();
 }
 
 const beyond = (room, ax, ay, bx, by, W, H) => (ax < -room && bx < -room) || (ax > W + room && bx > W + room) || (ay < -room && by < -room) || (ay > H + room && by > H + room);
@@ -210,7 +221,7 @@ export function bandLeftOut(G, W, Rpx, n, half) {
   if (G.chartId === BAND_ID) return 2 * half * bandLineScale(G, n, 60) < BAND_MIN;
   if (G.chartId === UHP_ID) return uhpBandLeftOut(G, W, G.cosA * n[0] - G.sinA * n[1], G.sinA * n[0] + G.cosA * n[1], n[2], half);
   // (a radial view: at the line's point nearest the middle, where the way across it runs along the radius, or a little farther out)
-  if (isStripGeom(G)) return 2 * half * G.S < BAND_MIN;
+  if (goesByLine(G)) return 2 * half * G.S < BAND_MIN;                // (on its line)
   if (G.chartId === RADIAL_ID) return 2 * half * G.Rpx * radialMost(G.rk, G.ra, Math.asinh(Math.abs(n[2])), half) < BAND_MIN;
   return 2 * half * Rpx < BAND_MIN * ((G.chartId === KLEIN_ID ? 0 : 1) + Math.sqrt(1 + n[2] * n[2]));
 }

@@ -452,6 +452,10 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
 - **What is dealt out by a number in a list is a coin toss for the eye.** The strands of the Weave had their colors by the numbers of their lines, and three surfaces were looked at on the way through Unfold. On `∗2222`, which had been right before, the
   two diagonals had traded theirs for nothing, and 99 % of the ink of `532` took another color in the fold where 39 % do now. Ask of every surface how much changes, and beside it how little could (`test/weave-strands.test.js`; Tue 29 Dec 2026).
 
+- **Of two that are equally near the last digit takes one, and Node takes another than Chrome** (Tue 29 Dec 2026). On the solids the Quotient's light triangle was the nearer of two mirror images that are equally near. A test in Node had the page and Orbiflow Mini alike on `∗532`,
+  and on the two pages in Chrome light and deep had changed places. Choose by a sense or a side, never by a tie, and ask as another browser does: `elsewhere` (`test/_other-browser.js`) gives every sine another last digit. A comparison with the built page comes before a list of exceptions.
+- **Two ways to draw one picture can be held to each other in plain Node (Tue 29 Dec 2026).** `test/_soft-card.js` takes the buffers and the programs' own texts and draws a picture of a hundred pixels in a second or less. It had the class of the flat Quotient within 2 of 255 while no browser was to be had, and Chrome and WebKit said the same afterwards.* *Hold the two to each other at both ends of every slider and from the least zoom: "stones never touch" had been read off the shapes that the pages open with, and was wrong at a Length of .8 and of 5.
+
 ## 3. Measuring motion
 
 `AGENTS.md` has the invariants and the commands. These are the ways a measurement went wrong.
@@ -961,6 +965,8 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
   - A test that tells cuts one after another by their numbers tells others once a tie is broken otherwise, by another lane's rule
     or by WebKit's last digit. Try it on the joined tree, and in WebKit's own engine, which every Mac has without a browser
     (`jsc -m`, as in `test/color-address.test.js`).
+- **Two pieces of lines on the hyperbolic plane may be nearest between their ends, both of them** (Tue 29 Dec 2026). `polyGap` (`src/weave.js`) measures from corners. That is right where every kind of tile starts the search, and wrong for a search round one long line: the Weave lost
+  lines at some Lengths and had them again at the next. Give the long line points along its way.
 - **A bound on the numbers of a cusp is a ratio** (Mon 28 Dec 2026). Deep in a cusp all of them are small, so a cusp six degrees off the top of the half-plane passed a test for "at the top" that asked for less than a fixed number, and its strips lay up to 16 px
   beside their tiles' (`putDisc`, `src/chain-gl-cusps.js`). Ask how far out the foot lies beside how wide the picture is.
 

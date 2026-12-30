@@ -2184,6 +2184,50 @@ test('a held finger keeps its speed through missed, uneven and paired deliveries
   }
 });
 
+// The smear of a moving picture goes by its step, so steps that fall by jolts give the sharpness back by jolts: the browser's check of a drag's end (tools/check/quality, "a drag that slows to a stand") was over its bound from
+// Tue 29 Dec 2026 on, when the Jets had got finer streams. The steps were 1, 0.89, 0.43, 0.34, 0.14 of the finger's pace.
+test('a picture slows evenly to a stand under a finger that stops, brakes or lifts, turns round with one that goes back, and keeps its pace after a late frame', t => {
+  let now = 1000;
+  t.mock.method(performance, 'now', () => now);
+  // How far the picture goes in each frame, in parts of the finger's `pace`, px, where that goes `way` of its pace. late: this frame lasts two; lifts: the finger is up from this frame on; says: it tells where it is while it stands, too
+  const steps = (way, { kind = 'E', pointerType = 'touch', hz = 60, pace = 4, late = -1, lifts = -1, says = false } = {}) => {
+    const { canvas, D, pans } = makeGestureRig({ kind }), out = [];
+    let x = 0;
+    const send = (type) => canvas.emit(type, { type, button: 0, target: canvas, pointerId: 1, pointerType, timeStamp: now, clientX: 210 + x, clientY: 220 });
+    send('pointerdown');
+    way.forEach((part, i) => {
+      const dt = (i === late ? 2000 : 1000) / hz;
+      x += pace * part * (i === late ? 2 : 1);
+      if (lifts < 0 || i <= lifts) { if (part || says) send('pointermove'); if (i === lifts) send('pointerup'); }
+      now += dt;
+      D.step(now, dt);
+      out.push(pans.reduce((s, { from, to }) => s + 100 * (to[0] - from[0]), 0) / pace);
+      pans.length = 0;
+    });
+    return out;
+  };
+  const goes = Array(30).fill(1), stands = Array(40).fill(0), said = (s) => s.map((v) => v.toFixed(2)).join(' '), sum = (s) => s.reduce((a, b) => a + b, 0);
+  // (the largest fall from one frame to the next; before, at 60 pictures a second, it was 0.46, 0.40, 0.39 and 0.37)
+  for (const [name, brakes, more, most60, most120] of [['stops dead', [], {}, 0.35, 0.21], ['brakes in one frame', [0.5], {}, 0.3, 0.2], ['brakes in three', [0.75, 0.5, 0.25], {}, 0.29, 0.2], ['brakes and lifts', [0.75, 0.5, 0.25, 0.08], { lifts: 33 }, 0.28, 0.2]]) {
+    for (const kind of ['E', 'S', 'H']) for (const pointerType of ['touch', 'pen']) for (const hz of [60, 120]) for (const pace of [1, 4, 30]) for (const says of [false, true]) {
+      if (more.lifts && pace > 1) continue;                                                       // (thrown faster it would run on)
+      const way = [...goes, ...brakes, ...stands], all = steps(way, { kind, pointerType, hz, pace, says, ...more }), got = all.slice(29), falls = got.slice(1).map((v, i) => got[i] - v);
+      const label = `${name}, ${kind}, ${pointerType}, ${hz} Hz, ${pace} px a frame: ${said(got.slice(0, 12))}`;
+      assert.ok(Math.max(...falls) <= (hz === 60 ? most60 : most120), label);
+      assert.ok(Math.min(...falls) > -0.005, 'never faster again: ' + label);
+      assert.ok(Math.abs(sum(all) - sum(way)) < 1e-6, 'all of the way is made: ' + label);
+    }
+  }
+  // (one that goes back is followed at once: half its pace in the first frame and none in the second is what the two filters alone give)
+  const back = steps([...goes, ...goes.map((v) => -v)]).slice(29, 33);
+  assert.ok(Math.abs(back[1] - 0.5) < 0.01 && Math.abs(back[2]) < 0.01 && back[3] < -0.35, 'back: ' + said(back));
+  // (a frame twice as long goes twice as far, and the next one is not held to that. Slowly, where no bound on a step hides it)
+  for (const hz of [60, 120]) {
+    const after = steps(Array(60).fill(1), { hz, pace: 1, late: 30 }).slice(31);
+    assert.ok(Math.min(...after) > 0.8 && Math.max(...after) < 1.06, `after a late frame at ${hz} Hz: ${said(after.slice(0, 10))}`);
+  }
+});
+
 test('Safari trackpad two-finger twist and pinch release inertia matches iPad across E, H, S, lockY, B, seams, catch, and rest (n-1214-141808)', (t) => {
   let now = 2000;
   t.mock.method(globalThis.performance, 'now', () => now);

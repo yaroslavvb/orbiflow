@@ -4,19 +4,22 @@ import { heldIn, lean } from './charts.js';
 import { identity } from './copies.js';
 import { depthOf, fold } from './fold.js';
 import { through } from './lens.js';
-import { I3, blend, clamp, inReach, mul, sum, times } from './math.js';
+import { I3, blend, clamp, inReach, minus, mul, sum, times } from './math.js';
 import { shutter } from './shutter.js';
 
-// Only the surface knows what the numbers of a saved view mean, the v of a link. One
-// that lies too far out to draw opens in the middle of the cell.
-function openingOf(scene, v) {
-  const frame = (v && scene.savedView(v.numbers, v.turned)) || scene.opening;
-  return inReach(frame) ? frame : scene.world;
-}
+// A view opens at the place that was chosen, at the start of a path or where its surface does.
+const openingOf = ({ scene, place, path, dir }) => (place ?? (dir && path))?.frame ?? scene.opening;
 
 // A pose after a motion M of the model, which takes the course along, or of the ball that it lies on.
 const carry = (p, M) => ({ ...p, matrix: mul(p.matrix, M), course: mul(p.course, M), loose: true });
 const roll = (p, M) => ({ ...p, ball: mul(p.ball, M) });
+// The same pose with less of a pan. The point that comes to the middle of the window for it was there before, and as large.
+function centered(G, { toModel }, p, by = p.pan) {
+  const place = through({ center: by, radius: p.zoom }, [0, 0]);
+  const at = (dx) => toModel(sum(place, [dx, 0]));
+  const zoom = (p.zoom * scaleOf(G, { toModel, middle: place }, 1)) / scaleOf(G, { toModel }, 1);
+  return { ...carry(p, G.frame(at(0), at(1e-4))), zoom, pan: minus(p.pan, by) };
+}
 
 // The matrix of a pose leads from the chart into the cell, and its copy
 // is what the walls crossed on the way there do. Its ball leads from the picture to a ball
@@ -30,7 +33,7 @@ export function camera(canvas, state, tell) {
   let size;
   let beside = 0; // how much of the width the toolbar takes from a round picture
   const zoomFor = (z) => clamp(z, ...state.chart.zoom);
-  const startOf = (chart) => (chart.fits ? 1 / (state.scene.radius * 3.4) : 1);
+  const startOf = (chart) => chart.start ?? (chart.fits ? 1 / (state.scene.radius * 3.4) : 1);
   function panFor([x, y], zoom) {
     const most = (state.chart.pans ?? Infinity) * zoom;
     return [x, clamp(y, -most, most)];
@@ -66,33 +69,32 @@ export function camera(canvas, state, tell) {
     const { scene, chart, tc } = state;
     const { G } = scene;
     let p = pose;
-    if ((last.pans && !chart.pans) || (last.fits && !chart.fits)) {
-      const at = (dx) => last.toModel(through({ center: p.pan, radius: p.zoom }, [dx, 0]));
-      p = fold(scene, tc, { ...carry(p, G.frame(at(0), at(1e-4))), pan: [0, 0] });
-    }
+    if ((last.pans && !chart.pans) || (last.fits && !chart.fits))
+      p = fold(scene, tc, { ...centered(G, last, p), zoom: p.zoom });
     if (chart.level) p = { ...p, pan: [0, 0] }; // nothing would move it back
     stand(zoomed(p, zoomFor((p.zoom * startOf(chart)) / startOf(last))));
     blur.clear();
   }
-  // Take up a saved pose. Else go to the place that was chosen, to the v of a link, to the start of a
-  // path, or to the opening of the surface.
-  function reset({ pose: saved, v, zoom, pan, ball } = {}) {
-    const { scene, chart, place, path, dir } = state;
-    const { G } = scene;
-    const chosen = place ?? (dir && !v && path);
-    const matrix = saved?.matrix ?? chosen?.frame ?? openingOf(scene, v);
-    const p = {
-      matrix,
-      copy: identity.with(3, G.hand(matrix)),
-      zoom: zoom ?? startOf(chart),
-      pan: pan ?? [0, 0],
-      ball: ball ?? (scene.figure ? I3 : lean),
-      course: I3,
-      ...saved,
-    };
-    resize();
-    stand(zoomed(p, zoomFor(p.zoom)));
+  // Take up a saved pose, or as much of one as there is. One too far out to draw gives way to the middle of the cell.
+  function reset({
+    matrix = openingOf(state),
+    copy = identity.with(3, state.scene.G.hand(matrix)),
+    zoom = startOf(state.chart),
+    pan = [0, 0],
+    ball = state.scene.figure ? I3 : lean,
+    course = I3,
+    loose,
+  } = {}) {
+    const at = inReach(matrix) ? { matrix, copy } : { matrix: state.scene.world, copy: identity };
+    stand(zoomed({ ...at, zoom, pan, ball, course, loose }, zoomFor(zoom)));
+    blur.clear();
     tell('reset');
+  }
+  // The same view without its pan, where a slide of the model does that.
+  function unpanned() {
+    const { scene, chart } = state;
+    if (!chart.fits && !chart.level) return pose;
+    return centered(scene.G, chart, pose, scene.figure ? [pose.pan[0], 0] : pose.pan);
   }
 
   // A move is how the pose goes from one picture to the next, as t runs from 0 to 1.
@@ -151,6 +153,7 @@ export function camera(canvas, state, tell) {
       size,
     };
   }
+  resize();
   return {
     edit,
     onCourse,
@@ -163,6 +166,8 @@ export function camera(canvas, state, tell) {
     reset,
     refit,
     resize,
+    room,
     pose: () => pose,
+    unpanned,
   };
 }

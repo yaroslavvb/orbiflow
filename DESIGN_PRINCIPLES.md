@@ -651,6 +651,8 @@ did not come with the move).
   Not built: what a picture may take on his devices.
 
 <a id="why-9"></a>
+- Tue 29 Dec 2026, `∗333` in the Quotient on his phone: the page had halved the picture's size and went on losing one in six, for the card was late with 1,650 calls and not with pixels. A print that is laid copy by copy is one mesh, and is counted in draws and calls on the phone's class before it ships (`tools/perf/budget.mjs --class phone`).
+
 ### Why 9. Names, not paragraphs
 
 33 notes on words, on all 10 days, mostly the same sentence taken off one control at a time.
@@ -831,8 +833,14 @@ One more came with the notes, and is kept here because it is a rule of the pictu
 The notes disagree here, or a rule above goes past his words. Do not settle these by guessing; ask, or keep what
 stands and say so.
 
+- **Four of the evening of Tue 29 Dec 2026** (Hub #644, #645 and #647; `REQUESTS.md`, the entries of that day). (a) **What `fff` and its kind weave with.** `fff`, `ff∞` and `∗|∗|∗` are all ends, and no two simple closed lines of theirs cross. The Weave takes the shortest lines
+  that cross themselves there now, on `fff` three figures of eight, each round two of the ends. Is that what he wants, or the three bands round the ends alone, as it was? (b) **The card of Time + Color: small, or still under the finger?** With the period in three or finer a press on ◀ or ▶
+  can put a line more above the pressed row, and the key goes from under the finger, by up to 180 px (78 to 108 of 682 presses, by the screen). Built and left out again: room for every offset from the start. Then nothing moves, and the card on the laptop is 374 px high for 266, on a phone by 43
+  to 88 px. The third way: the card stays small, and the pressed row is held where it is while the rest of the card goes up. (c) **Shall "Full" open a surface without the scissors?** Fourteen surfaces of the catalog open with them on in the full app, `22×`, `××` and `∗2222` among them, also from
+  Orbiflow Mini unless Play is on. Their card takes 360 px, so the picture moves by 180 px to the left, and M moves it back. (d) **Shall Orbiflow Mini open a flat plane as large as the full app does?** An address that names a surface alone opens there 0.85 times (`2222`) to 2.9 times (`∗632`) as large. M is not
+  touched by this, for it says the zoom.
 - **Where Play goes in Orbiflow Mini when nobody picked a way: answered for the plane.** Asked whether it should slide along the shortest line there, as the full app does; typed, Tue 29 Dec 2026, 11:15: *"yes"*. It does since that day, by the same rule as the ball over a plane (`pathOf`, `mini/viewer/state.js`; `test/mini-full.test.js`).
-  In the hyperbolic plane the two still differ: the full app slides along the shortest closed line near the middle, and Mini goes along a glide or turns about the highest cone. There it needs a search for that line, or the shortest of the generators in its place.
+  In the hyperbolic plane the two still differ: the full app slides along the shortest closed line near the middle, and Mini goes along a glide or turns about the highest cone. Since the evening of that day M carries the way over on every surface, and "Full" on all but the hyperbolic plane (Hub #645), so the question is left for that and for an address that names a surface alone. There it needs a search for that line, or the shortest of the generators in its place.
 - **An angle on the dial, for a plane that lies on a ball in Orbiflow Mini** (Tue 29 Dec 2026, Hub #637). Play rolls Riemann's sphere about an axis that stays in place on it. Once a hand has turned the ball, the arrow of the dial and an angle that is
   pressed there still tell the way in the plane, and the picture goes another way on the screen. In the full app they tell the way of the picture. Shall they in Mini too? The arrow alone would take three lines. A press would change what `dir` means beside `ball` in a link.
 - **Three small ones of the release of Sun 27 Dec 2026** (Hub #576, #577 and #578; `REQUESTS.md`, the entries of Sat 26 Dec). (a) **A half-open figure under a hand that turns it past half a turn.** It comes to face the eye by the shorter way

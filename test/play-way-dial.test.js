@@ -11,7 +11,8 @@ import { createPlayController } from '../src/play-controller.js';
 import { installPathPop } from '../src/page-pops.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
 import { PATH } from '../src/play-path.js';
-import { baseFluidDomain } from '../src/fluid-domain.js';
+import { baseFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
+import { toPicIso } from '../src/play-iso.js';
 import { tcGroup, tcGenSets } from '../src/tc-kernel.js';
 import { describeIso } from '../src/tc-group.js';
 import { createGenNamer, namedPlaces, namesOf, placeIcon, KIND_WORDS, capital } from '../src/gen-names.js';
@@ -233,6 +234,45 @@ test('a glide of a flat surface is followed where it runs now, however the pictu
     assert.ok(was && now, `${name}: its generator is known, to be lit`);
     assert.ok(now[0] * now[4] - now[1] * now[3] < 0, `${name}: and it is a glide`);
   }
+});
+
+test('a glide that is lit takes the pattern onto itself, and is the shortest along its axis: of every wallpaper and frieze that has one, at every Length, from Play\'s list and from a crosscap of Reload\'s', () => {
+  // (`QUEUE.md`, item 65. Until Tue 29 Dec 2026 a glide that the group does not name went as far as the next axis lies beside it: on 4∗2 twice too far, on 22∗ anywhere at any Length but its own; and × of 22×, drawn out by half, lit nothing)
+  const seen = {};
+  for (const sig of ['o', '2222', '333', '442', '632', '*2222', '*333', '*442', '*632', '2*22', '3*3', '4*2', '22*', '22x', '**', 'xx', '*x', 'ii', 'ix', 'i*', '*ii', '22i', '2*i', '*22i']) for (const by of [1, 0.5, 0.7, 1.2, 1.6, 2]) {
+    const { m, ctrl } = makeRig(sig), cut = cutsOf(m).find((c) => c.len);
+    if (by !== 1 && !cut) continue;
+    if (cut) setLen(m, cut.id, cut.len * by);
+    const its = tcGroup(baseFluidDomain(m)).els.map((M) => ({ M, what: describeIso('E', M) })).filter(({ what }) => what.type === 'glide');
+    const rows = [...ctrl.pathWays().filter((w) => w.name.kind === 'glide').map((w) => [w.id, ctrl.wayMatrix(w.id)]), ...namedPlaces(m).filter((pl) => pl.kind === 'cross').map((pl) => [pl.label, ctrl.placeMatrix(pl.id)])];
+    for (const [id, M] of rows) {
+      const at = `${sig}, ${id}, its Length times ${by}`;
+      assert.ok(M, `${at}: something is lit`);
+      assert.ok(its.some((el) => el.M.every((v, i) => Math.abs(v - M[i]) < 1e-6)), `${at}: what is lit is one of the group's glides`);
+      const { axis: { at: [x, y], dir: [ux, uy] }, length } = describeIso('E', M), onAxis = ({ what: { axis: { at: q, dir } } }) => Math.hypot(dir[0] * uy - dir[1] * ux, (q[0] - x) * uy - (q[1] - y) * ux) < 1e-6;
+      assert.ok(length < Math.min(...its.filter(onAxis).map(({ what }) => what.length)) + 1e-6, `${at}: none is shorter there`);
+      (seen[sig] ??= new Set()).add(id);
+    }
+  }
+  assert.deepEqual(Object.fromEntries(Object.entries(seen).map(([sig, ids]) => [sig, [...ids].join(' ')])), { '4*2': 'glide.0 glide.1', '22*': 'glide', '22x': 'glide ×', xx: 'glide.0 glide.1 ×₁ ×₂', '*x': 'glide ×', ix: 'glide ×', '2*i': 'glide' });
+});
+
+test('and it is the same glide in the picture however far a hand has pulled that by whole steps of the pattern', () => {
+  // (the glides are looked for in a list of the group's elements that ends two pieces out. Until Tue 29 Dec 2026 none was found three steps away, and one of the length 1 was lit that is none of the group's)
+  let glides = 0;
+  for (const sig of ['4*2', '22*', '22x', 'xx', '*x', 'ix', '2*i']) for (const by of [1, 1.6]) {
+    const told = (steps) => {
+      const { m, ctrl } = makeRig(sig), cut = cutsOf(m).find((c) => c.len), V = m.st.view;
+      if (cut) setLen(m, cut.id, cut.len * by);
+      const d = baseFluidDomain(m), [x, y] = [0, 1].map((i) => steps * (d.e1[i] + (d.frieze ? 0 : d.e2[i])));
+      pan(m, [0, 0], [V[0] * x + V[1] * y, V[3] * x + V[4] * y]);
+      const P = picToDomMatrix(m, d);
+      return [...ctrl.pathWays().filter((w) => w.name.kind === 'glide').map((w) => [w.id, ctrl.wayMatrix(w.id)]), ...namedPlaces(m).filter((pl) => pl.kind === 'cross').map((pl) => [pl.label, ctrl.placeMatrix(pl.id)])].map(([id, M]) => [id, describeIso('E', toPicIso(m, P, M)).length]);
+    };
+    const here = told(0);
+    for (const steps of [1, 3, 8, -5]) told(steps).forEach(([id, length], i) => { assert.ok(Math.abs(length - here[i][1]) < 1e-6, `${sig}, ${id}, its Length times ${by}, ${steps} steps away: ${length} and as it opens ${here[i][1]}`); glides++; });
+  }
+  assert.ok(glides > 60, `${glides} glides`);
 });
 
 test('n-1214-161411 / n-1214-221857: 23∞ horocycle glides along infinity endlessly at constant cusp depth across disc, klein, uhp', () => {

@@ -17,13 +17,14 @@
 
 import { I3, FLIP_X, mul, apply, det, flipOf, mdot, mcross, dist, neg, tangentToward, frameAt, pointOn, posOf, footOf, tx, ORIGIN } from './hyp.js';
 import { describeIso } from './tc-group.js';
-import { cuspArms, tilesNear, tilesAroundPoint, cullByDirection, geoMaxHexR } from './tile-walk.js';
+import { cuspArms, tilesNear, tilesRound, tilesAroundPoint, cullByDirection, geoMaxHexR } from './tile-walk.js';
 import { tileHere } from './tile-locate.js';
 import { acrossCut, cuspMiddle, twinBorder, seamsMirror } from './tree.js';
 import { TileSet } from './tile-set.js';
 import { createIncrementalTiler } from './tiler.js';
 import { flag } from './flags.js';
 import { featureScene } from './feature-scene.js';
+import { alongRing, isOnceRound } from './ring-chart.js';
 import { neighboursFlat, modelOf } from './flat.js';
 import { collarsEuclid } from './euclid-collars.js';
 import { collarsSphere, clipHalfPlane } from './sphere.js';
@@ -1469,6 +1470,19 @@ function keptLines(out, kept, geo, st, tiles, rv, reach) {
   }
 }
 
+/**
+ * What a scene lists copy by copy, once round the ring of a tube (ring-chart.js): what stands within `half` a round of the picture's middle, along the waist. The lines are all the waist, and so are the cuffs, one to either side: the ring draws that once
+ * round by itself, and each is listed as the first tile has it, for far round its numbers are others from tile to tile.
+ */
+function onceRound(sc, half) {
+  const one = (list, keyOf) => { const seen = new Set(); return list.filter((l) => { const key = keyOf(l); return !seen.has(key) && seen.add(key); }); };
+  sc.lines = one(sc.lines, (l) => `${l.c} ${!!l.loop}`); sc.funnels = one(sc.funnels, (l) => `${l.c} ${l.s} ${l.n[1] > 0}`);
+  // (a rung stands across the waist: either end of it is as far along)
+  const is = (p) => isOnceRound(half, alongRing(p)), at = (q) => q.p, end = (q) => q.a, inTile = (t) => (t.cz === undefined ? posOf(t.M) : [t.cx, t.cy, t.cz]);
+  for (const [key, where] of [['cones', at], ['rows', at], ['corners', at], ['edges', at], ['rungs', end], ['tiles', inTile]]) if (sc[key]) sc[key] = sc[key].filter((q) => is(where(q)));
+  return sc;
+}
+
 export function scene(model, R, opts = null) {
   if (model.kind === 'B') {
     return { kind: 'B', cones: [], rows: [], lines: [], corners: [], segs: [], edges: [], cusps: [], ideal: [], tips: [], rims: [] };
@@ -1476,14 +1490,15 @@ export function scene(model, R, opts = null) {
   const useCache = !opts || opts.cache !== false;
   if (model.kind === 'S' || model.kind === 'E' || model.st.elementary) {
     if (useCache) protoStats.frames++;
-    return featureScene(model, opts && opts.beyond > 0 ? R + opts.beyond : R, opts);
+    const sc = featureScene(model, opts && opts.beyond > 0 ? R + opts.beyond : R, opts);
+    return opts?.round ? onceRound(sc, opts.round.half) : sc;
   }
-  const { st, geo } = model, onlyLines = !!(opts && opts.onlyLines), skipSegs = !!(opts && opts.skipSegs);
+  const { st, geo } = model, onlyLines = !!(opts && opts.onlyLines), skipSegs = !!(opts && opts.skipSegs), round = (opts && opts.round) || null;
   const win = windowOf(geo, opts), reach = reachOf(geo, R, opts, win.hasUhp);
   // (tiles: the walk itself, for what else is laid tile by tile: the weave's lines)
   // (funnels: the cuffs of the open funnels, each { c, n }: n towards the pattern)
   const out = { kind: 'H', cones: [], rows: [], lines: [], corners: [], segs: [], edges: [], cusps: [], ideal: [], tips: [], tiles: null, funnels: [] };
-  if (useCache && !passes(model, geo, opts)) {
+  if (useCache && !round && !passes(model, geo, opts)) {
     // (the copies walked and what was found in them are kept from frame to frame, with the model)
     const { tiles, relView: rv } = walkKept(model, geo, reach.rWalk, win.tileFrustum, onlyLines);
     out.tiles = tiles;
@@ -1491,8 +1506,8 @@ export function scene(model, R, opts = null) {
     else keptMarks(out, model, geo, st, tiles, rv, win, reach, skipSegs);
   } else {
     // (a kept walk leaves no tile out for the way the picture goes, so neither does the one that takes its place)
-    // (tiles: the copies that the caller has found himself, page-scene.js, sceneRound: none of them is left out for where its middle lies)
-    const found = opts && opts.tiles;
+    // (tiles: the copies that the caller has found himself, page-scene.js, sceneRound: none of them is left out for where its middle lies. round: those round a tube's ring, { half, len }, which are listed anew each time, for there are few)
+    const found = round ? tilesRound(geo, round) : opts && opts.tiles;
     if (found) reach.tileScaleZMax = Infinity;
     const tiles = out.tiles = found || tilesNear(geo, reach.rWalk, { from: opts && opts.from, dirCull: useCache ? null : reach.dirCull, uhpFrustum: win.tileFrustum });
     if (onlyLines) freshLines(out, geo, st, tiles, win, reach.shmax);
@@ -1503,6 +1518,7 @@ export function scene(model, R, opts = null) {
   // (arms: how far out the tiles that show by a cusp's arm alone are wanted, for a print that is laid tile by tile)
   const more = opts && opts.arms > 0 && out.tiles ? cuspArms(geo, out.tiles, opts.arms) : null;
   if (more && more.length) out.tiles = out.tiles.concat(more);
+  if (round) onceRound(out, round.half);
   if (out.tiles) _tilesGeoMap.set(out.tiles, geo);
   return out;
 }
@@ -1511,7 +1527,7 @@ export function scene(model, R, opts = null) {
  * Local playable-generator lookup around a single hyperbolic point `pt` (used on hover/tap
  * when the full scene is stale or skipped, e.g. bare Jets in UHP, so hovering or clicking a
  * generator never triggers a full viewport scene walk; and for how the mark at a point lies: commas.js, markHeadingAt).
- * Returns `{ cones, corners, ideal }` within `reach` of `pt`, a point with its frame `T` as scene() has it, or `null` if
+ * Returns `{ cones, corners, ideal, tips }` within `reach` of `pt`, a point with its frame `T` as scene() has it, or `null` if
  * the local walk cannot complete and callers should fall back.
  */
 export function playableNearH(model, pt, reach) {
@@ -1521,9 +1537,14 @@ export function playableNearH(model, pt, reach) {
   const tiles = tilesAroundPoint(geo, pt, rClamped + 0.35, 320);
   if (!tiles) return null;
   const meta = geo._sceneMeta || getSceneMeta(geo, st);
-  const cones = [], corners = [], ideal = [];
+  const cones = [], corners = [], ideal = [], tips = [];
   const sc = acquireSceneScratch();
-  const { seenP, seenK, seenI, v3, hm } = sc;
+  const { seenP, seenK, seenI, seenJ, v3, hm } = sc;
+  /** Where the copy Ma has the ideal point X of the cusp, or the corner, numbered `key`; null: it is told already. */
+  const newIdeal = (seen, key, X, Ma) => {
+    v3[0] = Ma[0] * X[0] + Ma[1] * X[1] + Ma[2] * X[2]; v3[1] = Ma[3] * X[0] + Ma[4] * X[1] + Ma[5] * X[2]; v3[2] = Ma[6] * X[0] + Ma[7] * X[1] + Ma[8] * X[2];
+    return seen.add(key, 0, horoMarkInto(hm, v3)) ? [v3[0], v3[1], v3[2]] : null;
+  };
   const zNear = Math.cosh(rClamped + 0.05);
   const px0 = pt[0], py0 = pt[1], pz0 = pt[2];
   try {
@@ -1534,7 +1555,7 @@ export function playableNearH(model, pt, reach) {
       for (let i = 0; i < activeEnds.length; i++) {
         const em = activeEnds[i];
         if (em.isCorner) {
-          if (em.isCornerCusp) continue;
+          if (em.isCornerCusp) { const X = newIdeal(seenJ, em.k, em.cornerX, Ma); if (X) tips.push({ k: em.k, X }); continue; }
           const cp = par === 0 ? em.cornerP0 : em.cornerP1;
           const px = m0 * cp[0] + m1 * cp[1] + m2 * cp[2];
           const py = m3 * cp[0] + m4 * cp[1] + m5 * cp[2];
@@ -1553,18 +1574,13 @@ export function playableNearH(model, pt, reach) {
             if (seenP.addXYZ(em.f, 0, px, py, pz, TileSet.slack(pz))) cones.push({ f: em.f, T: par === 1 ? mul9(Ma, em.T1) : em.T0 ? mul9(Ma, em.T0) : Ma.slice(), p: [px, py, pz] });
           }
         } else if (em.kind === CUSP) {
-          const Xv = par === 0 ? em.X0 : em.X1;
-          const ix = m0 * Xv[0] + m1 * Xv[1] + m2 * Xv[2];
-          const iy = m3 * Xv[0] + m4 * Xv[1] + m5 * Xv[2];
-          const iz = m6 * Xv[0] + m7 * Xv[1] + m8 * Xv[2];
-          v3[0] = ix; v3[1] = iy; v3[2] = iz;
-          horoMarkInto(hm, v3);
-          if (seenI.add(em.f, 0, hm)) ideal.push({ f: em.f, X: [ix, iy, iz] });
+          const X = newIdeal(seenI, em.f, par === 0 ? em.X0 : em.X1, Ma);
+          if (X) ideal.push({ f: em.f, X });
         }
       }
     }
   } finally {
     _scenePool.push(sc);
   }
-  return { cones, corners, ideal };
+  return { cones, corners, ideal, tips };
 }

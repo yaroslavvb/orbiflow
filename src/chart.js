@@ -1,6 +1,7 @@
 // chart.js — Poincaré disc, upper half-plane, Beltrami-Klein disc and band projections, and their exact motions; and the
 // radial views (radial-chart.js): the equidistant, the log-radial, the equal-area and the soft disc; and the geodesic strip
-// (strip-chart.js), which goes with those: wherever a view has two scales at a place, it is one of them (RADIAL_ID).
+// (strip-chart.js), which goes with those: wherever a view has two scales at a place, it is one of them (RADIAL_ID). So does
+// the ring (ring-chart.js), the band wound round: it has one scale at a place, and a rule of its own for where that lies.
 // Pure ES module with no DOM dependencies.
 //
 // THE BAND (his note of Sat 12 Dec 2026, 22:03, at `of`: "maybe add some extra interesting views for weird surfaces like
@@ -20,12 +21,13 @@ import {
   deepIdeal, deepProjectInto, deepUnproject, deepPixelScale, deepViewRadius, deepCornerRadius, deepMarkAngle,
 } from './hyp-deep-zoom.js';
 import {
-  RADIAL_CHARTS, isRadialChart, radialIndex, radialParam, radialNorm, radialR, radialRho, radialDr, radialAcross, radialEnds, radialRoom,
+  RADIAL_CHARTS, goesByLine, isRadialChart, radialIndex, radialParam, radialNorm, radialR, radialRho, radialDr, radialAcross, radialEnds, radialRoom,
 } from './radial-chart.js';
 import { STRIP_ZOOM_MIN, isStripChart, isStripGeom, stripAt, stripGeom, stripOfPx, stripPoint, stripSeen, stripToPx } from './strip-chart.js';
+import { alongRing, isRingChart, isRingGeom, ringGeom, ringOfPx, ringRun, ringScaleAt, ringToPx, ringTurn, waysOf } from './ring-chart.js';
 import { chartNamed, clampZoom, farCorner, insidePoly, ZOOM_MIN, ZOOM_MAX } from './chart-common.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
-import { straightRim } from './chart-kinds.js';
+import { isOfTubes, straightRim } from './chart-kinds.js';
 
 const HALF_PI = Math.PI / 2;
 export const CHARTS = ['disc', 'uhp', 'klein', 'band'];
@@ -43,15 +45,17 @@ export const CHARTS_OFFERED = ['disc', 'log', 'band'];
  * are not among CHARTS: the sweeps, the canaries and the night's lab go through that list, print by print.
  */
 export const CHARTS_MORE = ['klein', ...RADIAL_CHARTS.filter((c) => c !== 'log')];
-/** Is this the name of a chart of the hyperbolic plane: one of CHARTS, a radial view, or the geodesic strip? */
-export const isHypChart = (chart) => CHARTS.includes(chart) || isRadialChart(chart) || isStripChart(chart);
+/** Is this the name of a chart of the hyperbolic plane: one of CHARTS, a radial view, the geodesic strip or the ring? (A flat strip's ring has that name too.) */
+export const isHypChart = (chart) => CHARTS.includes(chart) || isRadialChart(chart) || isOfTubes(chart);
 /** Is all of the surface what flares out from one closed line, with no body beside it: ff, f×, f∗, 22f? */
 export const isAllFunnel = (model) => model?.kind === 'H' && !!model.st && areaOfState(model.st) < 1e-9;
+/** The views that are made for those alone (chart-kinds.js, isOfTubes), in the order the short list has them. */
+const TUBE_CHARTS = ['geodesic', 'ring'];
 /**
- * Has the surface this view? All of them have all but one: the geodesic strip is made for those that are all funnel (his comment of Mon 28 Dec 2026, 12:38: "a specialized view for this kind of surface"). On one with a body the line it lies along
- * would be one of many, and the body beside it is pressed to threads.
+ * Has the surface this view? All of them have all but two: the geodesic strip is made for those that are all funnel (his comment of Mon 28 Dec 2026, 12:38: "a specialized view for this kind of surface"), and so is the ring (his note of Mon 14 Dec
+ * 2026, 15:52: "it could make sense for FX, FF, and F*, the siblings"). On one with a body the line that either lies along would be one of many, the body beside it is pressed to threads, and only a tube's copies stand in a row that can go round.
  */
-export const hasHypChart = (chart, model) => !isStripChart(chart) || isAllFunnel(model);
+export const hasHypChart = (chart, model) => !isOfTubes(chart) || isAllFunnel(model);
 /**
  * The chart a hyperbolic surface opens in, where nothing else is asked: Poincaré's disc; the band where all of the surface
  * goes round one closed line. His note of Mon 14 Dec 2026, 15:51, at ×f: "a best view would be a conformal [band] … wire
@@ -61,8 +65,8 @@ export const hasHypChart = (chart, model) => !isStripChart(chart) || isAllFunnel
  * it beside the line alone, small at the band's edge, and opens in the disc.
  */
 export const defaultHypChart = (model) => (isAllFunnel(model) ? 'band' : 'disc');
-/** The charts that the page offers for this surface: the three, and the geodesic strip after them where it is made for it. */
-export const chartsOffered = (model) => (isAllFunnel(model) ? [...CHARTS_OFFERED, 'geodesic'] : CHARTS_OFFERED);
+/** The charts that the page offers for this surface: the three, and after them the two that are made for a tube where it is one. */
+export const chartsOffered = (model) => (isAllFunnel(model) ? [...CHARTS_OFFERED, ...TUBE_CHARTS] : CHARTS_OFFERED);
 /** The list for a surface whose chart in front is `now`: the charts offered, and the one in front where it is another. */
 export const chartsListed = (now, model = null) => { const list = chartsOffered(model); return isHypChart(now) && !list.includes(now) ? [...list, now] : list; };
 export const CHART_NAMES = {
@@ -75,6 +79,7 @@ export const CHART_NAMES = {
   area: 'Equal-area disc',
   soft: 'Soft disc',
   geodesic: 'Geodesic strip',
+  ring: 'Conformal ring',
 };
 export { isRadialChart, uhpTranslate, bandPoint, ZOOM_MIN, ZOOM_MAX, clampZoom };
 
@@ -84,10 +89,10 @@ export const UHP_ZOOM_MIN = 1;
 export const chartZoomMin = (chart) => (isStripChart(chart) ? STRIP_ZOOM_MIN : straightRim(normChart(chart)) ? UHP_ZOOM_MIN : ZOOM_MIN);
 /**
  * The most a chart is zoomed. Poincaré's disc, Klein's, the half-plane and the band go on without end (past 16 the deep
- * camera takes over, hyp-deep-zoom.js, which knows those four); a radial view ends at 8, as a flat and a round one do, and so does the
- * geodesic strip, where a tube has nothing smaller to show.
+ * camera takes over, hyp-deep-zoom.js, which knows those four); a radial view ends at 8, as a flat and a round one do, and so do the
+ * geodesic strip and the ring, where a tube has nothing smaller to show.
  */
-export const chartZoomMax = (chart) => (isRadialChart(chart) || isStripChart(chart) ? ZOOM_MAX : Infinity);
+export const chartZoomMax = (chart) => (isRadialChart(chart) || isOfTubes(chart) ? ZOOM_MAX : Infinity);
 
 /**
  * Next UHP chart zoom so an optical zoom anchored at screen height `y` dilates screen pixels uniformly by `factor`
@@ -103,7 +108,7 @@ export function uhpAnchorZoom(G, zoom, factor, y) {
 }
 
 /** One of CHARTS for a chart's name or number; the disc for anything else. */
-export const normChart = (chart) => (chart === 'uhp' || chart === UHP_ID ? 'uhp' : chart === 'klein' || chart === KLEIN_ID ? 'klein' : chart === 'band' || chart === BAND_ID ? 'band' : isRadialChart(chart) || isStripChart(chart) ? chart : 'disc');
+export const normChart = (chart) => (chart === 'uhp' || chart === UHP_ID ? 'uhp' : chart === 'klein' || chart === KLEIN_ID ? 'klein' : chart === 'band' || chart === BAND_ID ? 'band' : isRadialChart(chart) || isOfTubes(chart) ? chart : 'disc');
 
 /** The hyperbolic chart that `chart=` names in URL search/hash text, or `none` where it names none. */
 export const chartOf = (text, none = 'disc') => chartNamed(text, (v) => isHypChart(v) && v) || none;
@@ -280,6 +285,7 @@ export function chartGeom(chart, W, H, uhpAngle = 0, zoom = 1, fitW = W, panX = 
   const c = normChart(chart);
   // (of the two ways that a picture stands aside the strip has one, off its line: disc.js, shiftedTo)
   if (isStripChart(c)) return stripGeom(W, H, clampZoom(zoom), H > W ? panX || 0 : panY || 0);
+  if (isRingChart(c)) return ringGeom(W, H, clampZoom(zoom), Number.isFinite(fitW) && fitW > 0 ? fitW : W, panX || 0, panY || 0);
   const rk = radialIndex(c);
   const chartId = c === 'uhp' ? UHP_ID : c === 'klein' ? KLEIN_ID : c === 'band' ? BAND_ID : rk >= 0 ? RADIAL_ID : DISC_ID;
   const fw = !straightRim(c) && Number.isFinite(fitW) && fitW > 0 ? fitW : W;
@@ -333,8 +339,8 @@ export function chartGeom(chart, W, H, uhpAngle = 0, zoom = 1, fitW = W, panX = 
 const RADIAL_RHO_HELD = 7.6;
 /** The largest radius a point of a radial view is drawn at, in the rim's radii (beyond the rim it is clipped anyway). */
 const RADIAL_R_MOST = 64;
-/** How far from the middle a radial view shows the plane: its reach, or where the soft disc's hand ends. (The strip goes on: as far as its pane does.) */
-export const radialSeen = (G) => (isStripGeom(G) ? cornerRadius(G) : radialEnds(G.rk) ? G.ra : RADIAL_RHO_HELD);
+/** How far from the middle a radial view shows the plane: its reach, or where the soft disc's hand ends. (The strip goes on: as far as its pane does; and the ring as far as half a round.) */
+export const radialSeen = (G) => (goesByLine(G) ? cornerRadius(G) : radialEnds(G.rk) ? G.ra : RADIAL_RHO_HELD);
 
 /**
  * chartGeom laid where a painter lays its picture: a centre (cx, cy) or a radius handed in stands in for the chart's own
@@ -392,6 +398,12 @@ export function projectInto(G, p, out) {
     out[2] = G.S / Math.sqrt(Math.cosh(d));                          // (what an area takes, as below)
     return out;
   }
+  if (G.chartId === RADIAL_ID && isRingGeom(G)) {
+    const y = Math.atan(p[1]);
+    ringToPx(G, alongRing(p), y, out);
+    out[2] = ringScaleAt(G, y);
+    return out;
+  }
   if (G.chartId === RADIAL_ID) {
     // (the point's own direction, at the radius f(rho); the scale told is the mean of the two, along the radius and
     //  across it, as Klein's is: what an area takes)
@@ -442,6 +454,7 @@ export function scaleMax(G, p) {
   }
   if (G.chartId === BAND_ID) return G.S / Math.sqrt(1 + p[1] * p[1]);
   if (G.chartId === RADIAL_ID && isStripGeom(G)) return G.S;         // (straight off the line, everywhere)
+  if (G.chartId === RADIAL_ID && isRingGeom(G)) return ringScaleAt(G, Math.atan(p[1]));
   if (G.chartId === RADIAL_ID) {
     const rho = Math.asinh(Math.hypot(p[0], p[1]));
     return G.Rpx * Math.max(radialDr(G.rk, G.ra, rho), radialAcross(G.rk, G.ra, rho));
@@ -460,7 +473,7 @@ export function scalesAt(G, p, out = [0, 0]) {
     return out;
   }
   if (G.chartId === RADIAL_ID && isStripGeom(G)) { out[0] = G.S; out[1] = G.S / Math.sqrt(1 + p[1] * p[1]); return out; }
-  if (G.chartId === RADIAL_ID) {
+  if (G.chartId === RADIAL_ID && !isRingGeom(G)) {
     const rho = Math.asinh(Math.hypot(p[0], p[1]));
     out[0] = G.Rpx * radialDr(G.rk, G.ra, rho); out[1] = G.Rpx * radialAcross(G.rk, G.ra, rho);
     return out;
@@ -525,6 +538,13 @@ export function unproject(G, x, y) {
     const p = stripPoint(...stripOfPx(G, x, y));
     return Number.isFinite(p[0] + p[2]) ? { z: toDisc(p), p } : null;
   }
+  if (G.chartId === RADIAL_ID && isRingGeom(G)) {
+    // (between the hole and the rim, but for the last hair before either)
+    const [along, high] = ringOfPx(G, x, y);
+    if (!(Math.abs(high) < HALF_PI - 0.004)) return null;
+    const p = bandPoint(along, high);
+    return { z: toDisc(p), p };
+  }
   if (G.chartId === RADIAL_ID) {
     const u = (x - G.cx) / G.Rpx;
     const v = -(y - G.cy) / G.Rpx;
@@ -565,7 +585,7 @@ export function unprojectNearRim(G, x, y, padPx = 8) {
     const p = bandPoint(bx, Math.sign(by || 1) * (HALF_PI - 0.005));
     return { z: toDisc(p), p };
   }
-  if (!(G.Rpx > 0) || isStripGeom(G)) return null;                    // (the strip has no rim)
+  if (!(G.Rpx > 0) || goesByLine(G)) return null;                     // (the strip has no rim, and no surface that the ring is for has a cusp)
   const u = (x - G.cx) / G.Rpx;
   const v = -(y - G.cy) / G.Rpx;
   const r2 = u * u + v * v;
@@ -620,6 +640,11 @@ export function projectIdeal(G, X) {
     const up = X[1] >= 0 ? 1 : -1, [x, y] = stripToPx(G, Math.asinh(X[0] / Math.max(Math.abs(X[1]), 1e-9 * X[2])), up * 1e6 / G.S, [0, 0]);
     return { x, y, atInf: false, rad: 0, up };
   }
+  if (isRingGeom(G)) {
+    // (on the rim or on the hole's, in the direction of the place of the waist that is nearest to it)
+    const up = X[1] >= 0 ? 1 : -1, den = Math.max(Math.abs(X[1]), 1e-9 * X[2]), [x, y] = ringToPx(G, Math.asinh(X[0] / den), up * HALF_PI, [0, 0]);
+    return { x, y, atInf: false, rad: (G.Rpx * (up > 0 ? 1 : G.hole) * G.rn) / den, up };
+  }
   let rad;
   if (G.chartId === RADIAL_ID) {
     // (the point of the rim in the cusp's direction. Its horodisc, <q, X> = -1, comes as near the middle as ln X[2]:
@@ -662,6 +687,8 @@ export function markAngleChart(chart, uhpAngle, T, C, p, upright = false, deep =
     const ds = (v0 * p[2] - p[0] * v2) / Math.sqrt(1 + p[1] * p[1]);
     return upright ? Math.atan2(-ds, -v1) : Math.atan2(-v1, ds);
   }
+  // (as on the band, and turned as the place lies)
+  if (isRingChart(c)) { const [along, off] = waysOf(p, [v0, v1, v2]); return Math.atan2(-off, along) + ringTurn() * alongRing(p); }
   if (isRadialChart(c)) {
     // (the heading's part along the radius is scaled by f', its part across by f / sinh)
     const rk = radialIndex(c), ra = radialParam(c), sh = Math.hypot(p[0], p[1]);
@@ -713,6 +740,7 @@ export function cornerRadius(G) {
     return y < HALF_PI - 0.01 ? Math.acosh(Math.cosh(x) / Math.cos(y)) : Infinity;
   }
   if (isStripGeom(G)) { const [s, d] = stripSeen(G); return Math.acosh(Math.cosh(s) * Math.cosh(d)); }
+  if (isRingGeom(G)) return G.half;                                  // (of the waist, on which every copy stands, the ring shows half a round to either side)
   const r = farCorner(G) / G.Rpx;
   if (G.chartId === RADIAL_ID) return r < 0.99 ? radialRho(G.rk, G.ra, r) : (radialEnds(G.rk) ? G.ra : Infinity);
   return r < 0.99 ? (G.chartId === KLEIN_ID ? 1 : 2) * Math.atanh(r) : Infinity;
@@ -729,8 +757,17 @@ export const radialLineEnd = (G) => Math.min(isStripGeom(G) ? Infinity : radialE
  * sides of it goes on being drawn: until both of its edges are out there. 0: none of it is seen.
  */
 export function radialRunEnd(G, n, wide = 0) {
+  if (isRingGeom(G)) { const run = ringRun(G, n, wide); return run ? Math.max(-run[0], run[1]) : 0; }
   const C = (Math.cosh(radialLineEnd(G)) + Math.abs(n[2]) * Math.sinh(wide)) / Math.max(1e-9, Math.hypot(n[0], n[1]) * Math.cosh(wide));
   return C > 1 ? Math.acosh(C) : 0;
+}
+
+/** From where to where along that line, [s0, s1], the view shows it and the curve that lies `far` to its side; null: nowhere. (The ring's waist goes once round, and any other line there from edge to edge: ring-chart.js, ringRun) */
+export function radialSpan(G, n, far = 0) {
+  if (isRingGeom(G)) return ringRun(G, n, Math.abs(far));
+  const seen = isStripGeom(G) ? radialLineEnd(G) : radialEnds(G.rk) ? G.ra + 0.06 : radialRho(G.rk, G.ra, 0.9997);
+  const C = (Math.cosh(seen) - Math.sinh(far) * n[2]) / (Math.cosh(far) * Math.hypot(n[0], n[1])), T = C > 1 ? Math.acosh(C) : 0;
+  return T > 0 ? [-T, T] : null;
 }
 
 /**
@@ -746,10 +783,9 @@ export function radialCurve(G, n, far = 0, tol = 0.25) {
   const ch = Math.cosh(far), sh = Math.sinh(far);
   // (the line's point nearest the middle, c, and its direction there, d: q(t) = (c cosh t + d sinh t) ch + n sh)
   const c0 = (n[2] * n[0]) / h, c1 = (n[2] * n[1]) / h, c2 = h, d0 = -n[1] / h, d1 = n[0] / h;
-  const seen = isStripGeom(G) ? radialLineEnd(G) : radialEnds(G.rk) ? G.ra + 0.06 : radialRho(G.rk, G.ra, 0.9997);
-  const C = (Math.cosh(seen) - sh * n[2]) / (ch * c2);
-  if (!(C > 1)) return [];
-  const T = Math.acosh(C), out = [0, 0, 0], q = [0, 0, 0];
+  const span = radialSpan(G, n, far), out = [0, 0, 0], q = [0, 0, 0];
+  if (!span) return [];
+  const [T0, T1] = span;
   const at = (t) => {
     const ct = Math.cosh(t) * ch, st = Math.sinh(t) * ch;
     q[0] = c0 * ct + d0 * st + sh * n[0]; q[1] = c1 * ct + d1 * st + sh * n[1]; q[2] = c2 * ct + sh * n[2];
@@ -772,10 +808,10 @@ export function radialCurve(G, n, far = 0, tol = 0.25) {
       lay(t0, p0, tm, pm, depth + 1); lay(tm, pm, t1, p1, depth + 1);
     } else pts.push(p1);
   };
-  let tPrev = -T, pPrev = at(-T);
+  let tPrev = T0, pPrev = at(T0);
   pts.push(pPrev);
   for (let i = 1; i <= N; i++) {
-    const t = -T + (2 * T * i) / N, pt = at(t);
+    const t = T0 + ((T1 - T0) * i) / N, pt = at(t);
     lay(tPrev, pPrev, t, pt, 0);
     tPrev = t; pPrev = pt;
   }
@@ -797,6 +833,7 @@ export function radialStretch(G, a, b) {
  * turn is no longer than `long`. X: the cusp, as its null vector. null where all of that is within a px and a half of the rim. (In Poincaré's disc and in the half-plane it is a circle about the cusp's place on the rim.)
  */
 export function closesIn(G, X, px, long) {
+  if (isRingGeom(G)) return null;                                    // (a tube has no cusp)
   const isKlein = G.chartId === KLEIN_ID, isBand = G.chartId === BAND_ID, T = X[2], h = Math.hypot(X[0], X[1]) || 1, ex = X[0] / h, ey = X[1] / h, end = G.chartId === RADIAL_ID ? radialLineEnd(G) : 6, C = Math.cosh(end), LINES = T < 2 ? 24 : 10;
   const q = [0, 0, 0], at = [0, 0, 0], pts = [], rim = isBand ? (G.S * Math.PI) / 2 : G.Rpx, [outX, outY] = isBand ? (G.upright ? [1.05, 1] : [1, 1.05]) : [1.05, 1.05];
   // (each line by the way it passes the middle at, c and w the sinh and the cosh of that, and a place on it by the way u from there toward the cusp. There are cusps by the hundred, and few of them are large)
@@ -836,10 +873,11 @@ export function radialBand(G, n, half) {
   return edge.length ? edge.concat([[G.cx + (4 * side * G.Rpx * n[0]) / h, G.cy - (4 * side * G.Rpx * n[1]) / h]]) : null;
 }
 /** Does the line with the unit normal n come into a radial view's picture? (asinh |n z| is how near the middle it comes.) */
-export const radialLineSeen = (G, n) => Math.asinh(Math.abs(n[2])) < (isStripGeom(G) ? radialLineEnd(G) : radialEnds(G.rk) ? G.ra : radialRho(G.rk, G.ra, 0.9997));
+export const radialLineSeen = (G, n) => isRingGeom(G) || Math.asinh(Math.abs(n[2])) < (isStripGeom(G) ? radialLineEnd(G) : radialEnds(G.rk) ? G.ra : radialRho(G.rk, G.ra, 0.9997));
 /** The scale of a radial view at the place (x, y) px of its picture: what an area takes there, px to the plane's unit. 0 beyond the rim. */
 export function radialScaleAtPx(G, x, y) {
   if (isStripGeom(G)) return G.S / Math.sqrt(Math.cosh(stripOfPx(G, x, y)[1]));
+  if (isRingGeom(G)) { const high = ringOfPx(G, x, y)[1]; return Math.abs(high) < HALF_PI ? ringScaleAt(G, high) : 0; }
   const r = Math.hypot(x - G.cx, y - G.cy) / Math.max(1, G.Rpx);
   if (!(r < 1)) return 0;
   const rho = radialRho(G.rk, G.ra, r);
@@ -871,6 +909,7 @@ export function viewRadius(G) {
   }
   // (as far as the pane goes along the line: every copy stands on that)
   if (isStripGeom(G)) return Math.max(1.8, stripSeen(G)[0] + 0.4);
+  if (isRingGeom(G)) return G.half + 0.4;
   if (G.chartId === RADIAL_ID) {
     // (out to the picture's corner or its rim, and no farther than where a unit across the radius has under a third of
     //  a px: there nothing of a tile is told apart)
@@ -917,6 +956,7 @@ export function sightOf(G, half, bandMin = 0.6) {
   }
   if (G.chartId === BAND_ID) return Math.acosh(Math.max(1.01, (2 * Math.cosh((G.upright ? G.H : G.W) / (2 * G.S)) * half * G.S) / bandMin));
   if (isStripGeom(G)) return cornerRadius(G);
+  if (isRingGeom(G)) return Infinity;                                // (all that stands round it is in sight)
   if (G.chartId === RADIAL_ID) {
     // (the band is narrowest across the radius: out to where that is still bandMin px, within the picture)
     const seen = radialSeen(G), wide = (rho) => 2 * half * G.Rpx * radialAcross(G.rk, G.ra, rho);
@@ -951,7 +991,7 @@ export function funnelView(G, n, Rpx, out) {
     a = n[2] - (G.sinA * n[0] + G.cosA * n[1]);
     rho = G.S / Math.max(1e-9, Math.abs(a));
   } else if (onBand) rho = G.S / Math.max(1, Math.abs(n[1]));
-  else if (isStripGeom(G)) rho = G.S;                                 // (the cuff is the strip's own line)
+  else if (goesByLine(G)) rho = G.S;                                  // (the cuff is the strip's own line, or the ring's waist)
   else if (G.chartId === RADIAL_ID) {
     // (the cuff's line comes as near the middle as asinh |n z|: what lies beyond it of the radius is its size here, and
     //  nothing where it lies beyond a rim that ends the picture)

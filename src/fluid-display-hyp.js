@@ -18,6 +18,7 @@ import { bindCommonDisplayHUniforms, drawHypPicture, prepareDeepSlide } from './
 import { setFidelityOut } from './fluid-display-metrics.js';
 import { UHP_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
 import { isStripGeom } from './strip-chart.js';
+import { pieceRound } from './fluid-ring-round.js';
 import { sheetsOf } from './tc-inks.js';
 
 /**
@@ -47,7 +48,7 @@ function measureWithWindow(ctx, frame, M, hypPlan, hypZoomGL, blendWeight) {
     hypChild: {
       active: true, halfR: hypZoomGL.halfR(), dyeRes: hypZoomGL.dyeRes, simRes: hypZoomGL.simRes, blendWeight,
       invC: typeof hypZoomGL.childInvC === 'function' ? hypZoomGL.childInvC() : hypPlan.Cinv,
-      ...(wi ? { mode: wi.mode, center: wi.center, half: wi.half, dyeW: wi.dyeW, dyeH: wi.dyeH, simW: wi.simW, simH: wi.simH, feather: wi.feather } : null),
+      ...(wi ? { mode: wi.mode, center: wi.center, half: wi.half, dyeW: wi.dyeW, dyeH: wi.dyeH, simW: wi.simW, simH: wi.simH, feather: wi.feather, round: wi.round } : null),
     },
   });
 }
@@ -67,6 +68,7 @@ function paintShockVelocity(ctx, frame, out, F) {
     size: [W, H],
     picToDom: F.M,
     uhpPeriod: frame.uhpPeriod || 0,
+    round: pieceRound(ctx.currentDomain, F.M, G),
     wallCount: F.wallCount,
     maxFoldSteps: ctx.MAX_FOLD_STEPS,
     inradiusCosh: ctx.inradiusCosh,

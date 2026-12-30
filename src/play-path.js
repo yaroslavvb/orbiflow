@@ -53,8 +53,11 @@ export function pathTokens(p) {
   return out;
 }
 
-/** The path an address names (get: a name → its value or null). */
-export const pathOf = (get) => normPath({ rate: get('rate'), dir: get('dir') });
+/** The path an address names (get: a name → its value or null), and `way`, which copy of its line that is (play-told.js), where it says so. */
+export function pathOf(get) {
+  const way = (get('way') || '').split('_').map(Number), path = normPath({ rate: get('rate'), dir: get('dir') });
+  return way.length === 3 && Math.abs(Math.hypot(...way) - 1) < 1e-3 ? { ...path, way } : path;
+}
 
 /**
  * The pace slider: every half of its unit doubles the pace. It runs from -1, a quarter of the page's pace, to 2,

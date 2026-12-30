@@ -23,11 +23,17 @@ const SHAPE_AHEAD = 0.16, PICTURES_AHEAD = 4, HELD_MS = 1000;
 /**
  * Where a window lies: its chart (`mode`: WIN_DISC, WIN_UHP or WIN_BAND, fluid-hyp-window.js), its middle and the halves of its two sides
  * there, the longer half, how wide its picture fades at the border, the side of its texel; and the piece's camera under it
- * (M and its determinant's sign, and where walls change the colours those of the copy it stands on, ink) with the way from the screen back into the window's picture (Cinv).
+ * (M and its determinant's sign, and where walls change the colours those of the copy it stands on, ink) with the way from the screen back into the window's picture (Cinv). round: on a tube's ring, after how much of the band its picture
+ * comes again (fluid-ring-round.js, windowRound), or 0; and goesRound says of it whether it lies over all of that. repeat: on both, how long the repeat of the surface is in the piece that it lies on, else 0.
  */
-export const newHypWin = () => ({ mode: 0, center: [0, 0], half: [0, 0], halfR: 0, feather: 0.085, pitch: 0, M: I3.slice(), MDet: 1, Cinv: I3.slice(), ink: null });
+export const newHypWin = () => ({ round: 0, repeat: 0, mode: 0, center: [0, 0], half: [0, 0], halfR: 0, feather: 0.085, pitch: 0, M: I3.slice(), MDet: 1, Cinv: I3.slice(), ink: null });
+
+/** Does a window lie over a whole round of its picture? What flows out of it on the one side comes in on the other then. */
+export const goesRound = ({ round, half }) => round > 0 && 2 * half[0] > round;
 
 const isMat3 = (m) => Array.isArray(m) && m.length === 9;
+/** How far along the waist of a tube the slide M goes. */
+const alongOf = (M) => Math.asinh(M[2]);
 const signOf = (M) => (hypDet(M) < 0 ? -1 : 1);
 /** The surface and its form in a piece's key: two pieces of one family differ in their sliders alone. */
 const familyOf = (key) => key.split('|').slice(0, 3).join('|');
@@ -50,13 +56,14 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
     wantHalfR: 0.5, curHalfR: 0, wantRes: 0, even: false, paneAr: 0,
     // … the piece and the camera of this frame, and where the frame wants the window (aim)
     domain: null, dt: 0, kin: false, wasActive: false, hasPrev: false, shrink: false, M: I3, MDet: 1, Cinv: I3, ink: null,
-    mode: 0, custom: false, wantHalfX: 0, wantHalfY: 0, wantAr: 1, center: null, feather: 0.085,
-    // … and what becomes of it (fitGrid, snapSides, judgeMove)
-    resized: false, halfX: 0, halfY: 0, halfR: 0, preserve: false, coldInit: false, octaveChanged: false, keepGrid: false, reproject: false,
+    round: 0, repeat: 0, keepsInk: false, mode: 0, custom: false, wantHalfX: 0, wantHalfY: 0, wantAr: 1, center: null, feather: 0.085,
+    // … and what becomes of it (fitGrid, snapSides, judgeMove). was: the picture that a window has kept whose grid is another now
+    resized: false, was: null, halfX: 0, halfY: 0, halfR: 0, preserve: false, coldInit: false, octaveChanged: false, keepGrid: false, reproject: false,
   };
   // (what a filling starts from: the window's picture as it lay, `fresh` where there is none, the piece's shift since, and how
-  //  coarse its ink may have lain and still be the window's own)
-  const from = { fresh: false, shiftM: I3, shiftDet: 1, mode: 0, center: win.center, half: win.half, w: 0, h: 0, ownTo: 0 };
+  //  coarse its ink may have lain and still be the window's own; ink: that picture, where it is not the one that is filled;
+  //  held: on the ring of a tube or its geodesic strip, whose Length a slider has pulled, the place w along the new window has what stood at held[0] w + held[1] in the old one)
+  const from = { fresh: false, shiftM: I3, shiftDet: 1, mode: 0, center: win.center, half: win.half, w: 0, h: 0, ownTo: 0, round: 0, ink: null, held: null };
 
   /** Whether the window opens, stays, fades or is shut: by the zoom, and by how many pixels a texel of the piece fills. */
   function askGate(parentPpt) {
@@ -102,7 +109,7 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
   }
 
   /** Where this frame wants the window: the camera under it, the piece's shift since the window was filled, its chart and sides. aside: it is about a place beside the chart's middle, or in the picture of a camera by the rim (fluid-child-plan.js). */
-  function aim(camera, { C = I3, Cinv = null, isUhp = false, isBand = false, aside = C?.[8] > 1, winMode = 0, winCenter = null, winHalf = null, feather = 0.085, perm = null, paneAr = 0 }) {
+  function aim(camera, { C = I3, Cinv = null, isUhp = false, isBand = false, aside = C?.[8] > 1, winMode = 0, winCenter = null, winHalf = null, feather = 0.085, perm = null, round = 0, repeat = 0, keepsInk = false, paneAr = 0 }) {
     const childC = isMat3(C) ? C : I3;
     lastCamera = camera.slice(); lastMiddle = childC;
     f.Cinv = isMat3(Cinv) ? Cinv.slice() : hypInv(childC);
@@ -130,6 +137,9 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
     f.custom = !!(winHalf && winHalf[0] > 0 && winHalf[1] > 0);
     f.mode = f.custom ? winMode : WIN_DISC;
     f.even = f.mode === WIN_BAND;
+    f.round = f.even ? round : 0;
+    f.repeat = f.even ? repeat : 0;
+    f.keepsInk = f.even && keepsInk;
     f.wantHalfX = f.custom ? winHalf[0] : f.wantHalfR;
     f.wantHalfY = f.custom ? winHalf[1] : f.wantHalfR;
     f.center = (f.custom && winCenter) ? [winCenter[0], winCenter[1]] : [0, 0];
@@ -161,17 +171,22 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
   }
 
   /**
-   * The grids the frame wants (the ink's, capped: hypZoomDyeRes of src/plan-fluid-parts.js), and their pictures at that size. One that is made anew begins from the piece's ink, soft, and a desktop's three pictures of ink are 157 MB. So a grid stays while
-   * it is of about the size and the shape that are wanted; one made under a zoom has the shape ahead, for the window grows wider as one comes nearer; and the grid of a moment ago is taken back where that will do. Until Tue 29 Dec 2026 a zoom of Klein's
-   * disc in and out had six new ones, 687 MB in 24 pictures.
+   * The grids the frame wants (the ink's, capped: hypZoomDyeRes of src/plan-fluid-parts.js), and their pictures at that size.
+   *
+   * A window over a round of the picture has another shape than one over all that the pane shows, which the geodesic strip has while a slider pulls (fluid-display-hyp-child.js, placeWindow), and its shape goes more with a zoom, for it stays as long as it is. Begun
+   * anew at each change it was the piece's ink again, soft at a stroke and for a second: at the first picture of a pull, and three times on the way to a zoom of 4. So on the strip, and on a tube's ring (`keepsInk`), its picture is kept, and laid into the new grid. (Not that of one that
+   * was on its way out.)
+   *
+   * And one that is made anew is so much memory asked of the browser, for a desktop's three pictures of ink 157 MB, and in the disc it begins from the piece's ink still. So a grid stays while it is of about the size and the shape that are wanted; one made under
+   * a zoom has the shape a little ahead; and the grid of a moment ago is taken back where that will do. Until Tue 29 Dec 2026 a zoom of Klein's disc in and out had six new ones, 687 MB in 24 pictures.
    */
   function fitGrid() {
-    const { custom, wantAr, highWall } = f, { SIM_RES } = base;
+    const { custom, wantAr, highWall } = f, { SIM_RES } = base, keeps = f.keepsInk && f.wasActive && st.targetBlend > 0.5 && win.halfR > 0;
     // (the grid as it stands, in the lever's own terms: a side of the square with as many texels. By the longer side of a window that is wider than high
     // the grid was made anew at 1.45 times and again at 1.60)
     f.DYE_RES = stood;
     const budget = hypZoomDyeRes(dev, f);
-    f.resized = false;
+    f.resized = false; f.was = null;
     const sideCap = highWall && !f.even ? Math.min(maxTexSize, budget) : maxTexSize;
     // (as many texels as a grid of this shape may have: a long one of twelve walls or more, whose side is capped, has fewer than the budget. Asked by
     // the budget alone it was made anew each time its shape changed by a texel block, and the window began again from the piece's ink)
@@ -192,15 +207,20 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
     if (f.sameDomain && willDo([grid.dyeW, grid.dyeH])) return;
     // (one that is made anew has the shape a little on the way there, and on the way out it has that shape at once)
     const way = comes - shape, ahead = pace > 1 ? Math.max(-SHAPE_AHEAD, Math.min(SHAPE_AHEAD, way)) : Math.abs(way) < 0.55 ? way : 0;
-    const spare = rt.getSpareSize?.(), [dyeW, dyeH] = spare && willDo(spare) ? spare : custom ? rectGridSize(budget, Math.exp(shape + ahead), sideCap, 256, 64) : [budget, budget];
+    const last = f.sameDomain ? rt.spareDye?.() : null, spare = last && [last.w, last.h], [dyeW, dyeH] = spare && willDo(spare) ? spare : custom ? rectGridSize(budget, Math.exp(shape + ahead), sideCap, 256, 64) : [budget, budget];
     const [simW, simH] = custom ? rectGridSize(SIM_RES, dyeW / dyeH, Math.max(256, SIM_RES * 2), 64, 16) : [SIM_RES, SIM_RES];
     if (dyeW === grid.dyeW && dyeH === grid.dyeH && simW === grid.simW && simH === grid.simH) return;
     // (a pinch goes over such a size and back: a desktop holds the last grid for as long as that takes. Phones, tablets and the smaller high-wall cap opt out)
     const keepDye = !dev.isPhone && !base.isTabletHigh && !highWall;
-    if (!rt.resizeGrid(dyeW, dyeH, simW, simH, keepDye ? HELD_MS : 0)) return;
+    if (!rt.resizeGrid(dyeW, dyeH, simW, simH, keepDye ? HELD_MS : keeps ? 120 : 0)) return;
     const [nw, nh] = rt.getDyeSize();
     const [sw, sh] = rt.getSimSize();
     f.resized = nw !== grid.dyeW || nh !== grid.dyeH || sw !== grid.simW || sh !== grid.simH;
+    if (keeps && f.resized) {
+      // (where its flow's grid alone is another its ink lies where it lay: `ink` null)
+      const isMoved = nw !== grid.dyeW || nh !== grid.dyeH, ink = isMoved ? rt.spareDye() : null;
+      if (ink || !isMoved) f.was = { ink, w: grid.dyeW, h: grid.dyeH, spare: keepDye };
+    }
     stood = budget;
     grid.dyeW = nw; grid.dyeH = nh; grid.dyeRes = Math.max(nw, nh);
     grid.simW = sw; grid.simH = sh;
@@ -215,7 +235,9 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
     }
     // (by the pitch, 2 * half / res, which its two sides have alike)
     const allowHyst = !f.shrink && f.kin && f.mode === win.mode && !f.resized && win.pitch > 0;
-    const pitch = snapPitch(wantPitch(), allowHyst ? win.pitch : 0);
+    let pitch = snapPitch(wantPitch(), allowHyst ? win.pitch : 0);
+    // (a whole number of texels goes into a round of the picture: a texel past its end is one of the window's own again, and no mean of two)
+    if (f.round > 0 && 2 * f.wantHalfX > f.round) pitch = f.round / Math.ceil(f.round / pitch - 1e-6);
     f.halfX = 0.5 * pitch * grid.dyeW;
     f.halfY = 0.5 * pitch * grid.dyeH;
     // Clamp disc mode corners strictly inside the unit disc while preserving equal texel pitch.
@@ -232,14 +254,14 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
 
   /** Whether the picture can stay as it lies, or is to be filled anew: from itself, or (coldInit) from the piece alone. */
   function judgeMove() {
-    f.preserve = f.kin && !f.resized;
+    f.preserve = f.kin && (!f.resized || !!f.was);
     f.coldInit = !f.preserve || !(win.half[0] > 0 && win.half[1] > 0);
     const modeChanged = f.preserve && f.mode !== win.mode;
     f.octaveChanged = f.preserve && (Math.abs(f.halfX - win.half[0]) > 1e-6 || Math.abs(f.halfY - win.half[1]) > 1e-6);
     const centerChanged = f.preserve && (Math.abs(f.center[0] - win.center[0]) > 0.04 * f.halfX || Math.abs(f.center[1] - win.center[1]) > 0.04 * f.halfY);
     // In a moving window, let the lookup follow small camera
     // steps without filtering the whole dye grid on each step.
-    const changed = f.coldInit || modeChanged || f.octaveChanged || centerChanged;
+    const changed = f.coldInit || f.resized || modeChanged || f.octaveChanged || centerChanged;
     f.keepGrid = f.sameDomain && !changed && maxWinTravel(from.shiftM, win) < 0.016;
     f.reproject = !f.keepGrid && (changed || maxAbsDiff3(from.shiftM, I3) > leastShift());
     if (f.reproject || !f.sameDomain) anchorS.anchorDirty = true;
@@ -261,8 +283,14 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
   function take() {
     const wasHalfR = win.halfR;
     from.fresh = f.coldInit;
-    from.mode = win.mode; from.center = win.center; from.half = win.half; from.w = grid.dyeW; from.h = grid.dyeH;
-    st.domainKey = f.domain.key;
+    from.mode = win.mode; from.center = win.center; from.half = win.half; from.round = win.round;
+    ({ ink: from.ink = null, w: from.w, h: from.h } = f.was || { w: grid.dyeW, h: grid.dyeH });
+    // (a slider has made another piece of a tube, and the repeats stand farther apart than they did, or nearer. By its place alone what was laid beside a repeat's end lay there once more with every new piece: a ball was a row of balls, and in colors a line a comb. But
+    //  on the ring and on the geodesic strip a pixel shows the same share of the way round in the one piece as in the other, fluid-ring-round.js, ownScale. So each keeps what it showed: the ink goes with the shape, over no wall, whose Length is another by now, and
+    //  in the inks that it has)
+    const pulled = f.repeat / win.repeat;
+    from.held = !from.fresh && !f.sameDomain && pulled > 0 && Math.abs(pulled - 1) > 1e-7 && Number.isFinite(pulled) ? [1 / pulled, alongOf(win.Cinv) - alongOf(f.Cinv) / pulled] : null;
+    st.domainKey = f.domain.key; win.round = f.round; win.repeat = f.repeat;
     if (f.keepGrid) {
       win.Cinv = hypMul(from.shiftM, f.Cinv);
     } else {
@@ -307,14 +335,20 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
       take();
       if (f.reproject && parentVelTex && parentDyeTex) {
         const { vel, dye } = rt.getFbos();
-        from.ownTo = ownInkTo(walls.texelOf(parentDyeRes), unitPx);
+        const ownTo = ownInkTo(walls.texelOf(parentDyeRes), unitPx);
+        // (all that goes into another grid is laid where it lay, as coarse as it was there)
+        from.ownTo = f.was ? 1e3 : ownTo;
         finishZoomReproject(
           rt, st, Math.max(grid.simW, grid.simH), f.coldInit, f.coldInit,
-          dyeOnly ? null : () => fill(vel, parentVelTex, grid.simW, grid.simH, true, parentDyeRes, from, simTime),
-          () => fill(dye, parentDyeTex, grid.dyeW, grid.dyeH, false, parentDyeRes, from, simTime),
+          // (another grid of the flow is empty: that is the piece's until the window's next step)
+          dyeOnly ? null : () => { from.fresh = f.coldInit || f.resized; fill(vel, parentVelTex, grid.simW, grid.simH, true, parentDyeRes, from, simTime); from.fresh = f.coldInit; },
+          () => fill(dye, parentDyeTex, grid.dyeW, grid.dyeH, false, parentDyeRes, from, simTime, false, from.ink || dye.read),
         );
+        from.ownTo = ownTo;
         grain.fill(from, win);
       }
+      if (f.was && !f.was.spare) rt.releaseSpareDye();
+      from.ink = f.was = null;
       st.valid = true;
       return true;
     },

@@ -230,7 +230,7 @@ function famsOf(memo, opts) {
 }
 /**
  * The colour of class k by what it is (memo keeps it): a feature's own (opts.own), by its place in the list
- * (opts.loose), gray for a mirror, its handles' colour (THROUGH) for a band through handles, gray for a waist
+ * (opts.loose, and a line that crosses itself among others that do not: it parts nothing), gray for a mirror, its handles' colour (THROUGH) for a band through handles, gray for a waist
  * (opts.plain), else by what it parts (partOf, colorOf). Undefined is never returned; a colour that could not be told
  * yet (no copy of a feature in sight) is not kept, and is asked again at the next picture. opts.sure: what a class
  * parts is kept only where this says of it that no wider scene can say otherwise (tellColours).
@@ -241,7 +241,7 @@ function kindColour(W, k, lines, pts, nF, memo, opts, famOf) {
   const keep = (color) => { memo.set(c.key, color); return color; };
   const own = opts.own ? opts.own(c) : null;
   if (own) return keep(own);                                               // (a funnel's cuff, a mirror: the feature's own colour)
-  if (opts.loose) return keep(PARTS[k % PARTS.length]);
+  if (opts.loose || c.simple === false) return keep(PARTS[k % PARTS.length]);
   if (c.mirror && !opts.side) return keep(PLAIN);                          // (a mirror with no colour of its own: its two sides are one)
   if (c.mirror) {
     // (a polygon of mirrors: a side between two right angles has the colour of what it parts, opts.side)
@@ -684,7 +684,7 @@ export function kagomeOf(W, lines, pts, nF, memo, opts = {}) {
   out.status = noKagome('no-simple');
   if (!(W.lmin > 0)) return out;
   const cut = W.cut > 1 ? W.cut : W.CUT || 1.9, f0 = 1 + (cut - 1) * K.FULL;
-  // (`least`: what a flat weave needs to cross itself, however long its cell is drawn: euclid-prints.js, waysAcross)
+  // (`least`: what a weave needs so that its bands cross, however long its cell is drawn or short a line: euclid-prints.js, waysAcross; weave-across.js)
   const fadeOf = (c) => { const x = c.len / W.lmin; return Math.max(c.least ?? 0, 1 - smooth((x - f0) / (cut - f0))); };
   // every class with a colour, by colour (a class not yet told stays out until it is), in sight or not where it was told before: which bands are drawn may not go by what a window shows. (Until Fri 25 Dec 2026
   // it did. Far into a zoom a band came that is hidden by another one of its colour, which does not run through the window, and with one band in sight the page said that there is no Kagome.)
@@ -693,7 +693,7 @@ export function kagomeOf(W, lines, pts, nF, memo, opts = {}) {
   const fams = new Map(), items = [];
   let inferredHandles = !!(opts.hasHandles || (opts.wit && opts.wit.length));
   W.classes.forEach((c, k) => {
-    if (!c || c.lost || (!seenK.has(k) && (opts.loose || !memo.has(c.key)))) return;
+    if (!c || c.lost || (c.simple === false && !opts.loose) || (!seenK.has(k) && (opts.loose || !memo.has(c.key)))) return;
     const f = fadeOf(c) * (opts.born ? opts.born(c, k) : 1);
     if (!(f > 0)) return;
     const color = kindColour(W, k, lines, pts, nF, memo, opts, famOf);

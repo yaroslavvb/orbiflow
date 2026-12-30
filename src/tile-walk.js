@@ -2,10 +2,11 @@
 // distance, near the middle of the picture, or round a point; and what a walk need not go to, beyond a cut-off by
 // direction or outside the half-plane's window.
 
-import { mul, apply, inv, tx, FLIP_Y, toOrigin, ORIGIN } from './hyp.js';
+import { mul, apply, inv, tx, FLIP_Y, footOn, toOrigin, ORIGIN } from './hyp.js';
 import { flag } from './flags.js';
 import { TileSet, knownWithin } from './tile-set.js';
 import { locate, tileHere, barred } from './tile-locate.js';
+import { isOnceRound } from './ring-chart.js';
 
 /** How far along the waist of an elementary surface (the line y = 0) the foot of the point p lies. */
 export const alongWaist = (p) => Math.asinh(p[0] / Math.hypot(1, p[1]));
@@ -447,6 +448,20 @@ export function tilesNear(geo, R, { from = null, max = 60000, dirCull = null, uh
 }
 
 /**
+ * The tiles that stand round the conformal ring of a tube (ring-chart.js), `half` to either side of its top along the waist, and a repeat of the length `len` farther, for what a tile at the seam has on it. Those of the one repeat at the top are walked to, and
+ * each is carried from there to the others at once. (By a walk all the way round, 22f's tiles at Lengths of 5 to 7 had no digits left twenty units on: one of them was told from itself over another wall, and at some turns of the picture
+ * the walk went on to sixty thousand, for half a minute. Found Tue 29 Dec 2026, before anybody had the ring.)
+ */
+export function tilesRound(geo, { half, len }) {
+  const along = ({ Mc }) => alongWaist([Mc[2], Mc[5], Mc[8]]), top = tilesNear(geo, len / 2 + 1).filter((t) => isOnceRound(len / 2, along(t))), out = top.slice();
+  for (const t of top) {
+    const at = along(t);
+    for (let k = Math.ceil((-half - at) / len) - 1; at + k * len < half + len; k++) if (k) out.push({ y: t.y, par: t.par, M: mul(tx(k * len), t.M), Mc: mul(tx(k * len), t.Mc) });
+  }
+  return out;
+}
+
+/**
  * Local tile walk around an arbitrary hyperboloid point `pt` (radius `R`, up to `max` tiles).
  * Read-only on `geo`: uses `toOrigin(pt)` so BFS distance checks and `TileSet` dedup operate
  * near the origin with full precision even near the UHP real axis. Returns `null` if `pt`
@@ -454,8 +469,11 @@ export function tilesNear(geo, R, { from = null, max = 60000, dirCull = null, uh
  */
 export function tilesAroundPoint(geo, pt, R, max = 320) {
   if (!geo || !pt || geo.st.elementary) return null;
-  const outFun = geo.open ? {} : null;
-  const start = locate(geo, pt, null, 2000, null, 1e-9, false, null, outFun) || (outFun && outFun.funnel) || null;
+  const by = geo.open ? {} : null;
+  let start = locate(geo, pt, null, 2000, null, 1e-9, false, null, by);
+  // (out in an open funnel no tile holds the place. Then the walk begins at the one by its foot on the cuff, as the page stands on that: tree.js, reroot. `funnel` is the first along the cuff that the search met, and from there the walk
+  //  found nothing where that lay farther off than R: on 22f, whose points of order 2 stand on the cuff itself, half of a mark near the rim did not play. Until Tue 29 Dec 2026)
+  if (!start && by?.funnel) { const t = by.funnel; start = locate(geo, footOn(pt, apply(t.M, geo.hex[t.y].end[by.end].n)), t, 2000, null, 1e-7, true, null, {}) || t; }
   if (!start) return null;
   const T = toOrigin(pt), Ti = inv(T);
   const zR = Math.cosh(R), shR = Math.sinh(R);

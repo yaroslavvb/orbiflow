@@ -160,7 +160,7 @@ export function createClocksView(deps) {
     const deepNow = kind === 'H' && typeof disc.deep === 'function' ? disc.deep() : null;
     pic.set = set; pic.kind = kind; pic.disc = disc; pic.chart = kind === 'S' ? disc.sphereChart : ''; pic.C = C; pic.F = F; pic.T = F.toPicM;
     pic.W = W; pic.H = H; pic.mesh = mesh; pic.still = still; pic.rests = resting; pic.closed = closed; pic.rehearsing = rehearsing;
-    pic.chartKey = (disc.chart || '') + '|' + (disc.sphereChart || '') + '|' + (disc.euclidChart || '') + '|' + projection + (deepNow ? '|' + deepKey(deepNow) : '') + (C.both ? '|' + C.rim.view.ra : '') + (disc.finer > 1 ? '|' + disc.viewOffset() : '');
+    pic.chartKey = (disc.chart || '') + '|' + (disc.sphereChart || '') + '|' + (disc.euclidChart || '') + '|' + projection + (deepNow ? '|' + deepKey(deepNow) : '') + '|' + C.number + (disc.finer > 1 ? '|' + disc.viewOffset() : '');
     pic.zoom = deepNow ? deepNow.logZ : (disc.zoom || 1); pic.ox = peirce ? peirce.ox : 0; pic.oy = peirce ? peirce.oy : 0;
     pic.onDisc = kind === 'H' && disc.chart === 'disc' && !deepNow;
     pic.travel = kind === 'H' && deps.cameraTravel ? deps.cameraTravel() : null;

@@ -8,6 +8,7 @@ import { fluidGroundGLSL, buildCatmull5TapGLSL, CLAMP_TAPS_GLSL, worstWallGLSL, 
 import { LIN_MIP_HELPER_GLSL, fineEddiesGLSL } from './fluid-shaders-shade.js';
 import { starsAtGLSL } from './fluid-shaders-sparks.js';
 import { SHEETS_GLSL } from './fluid-sheets.js';
+import { INKS_ROUND_GLSL, RING_STEP_GLSL, STRIP_TOLD_GLSL } from './fluid-ring-round.js';
 
 // (a copied piece of surface, "Time + Color", has no grids of its own for its cusps: uCuspCount is -1 there, and uCuspDye0
 // says how much of the ink is shown at each place of its box: fluid-veil.js)
@@ -173,7 +174,9 @@ float hypPixelLength(vec2 pos, int chart, vec4 uhp, vec2 center, float rpx, floa
     // (the strip's two: S straight off its line, and S / cosh d along it)
     vec2 p = (pos - center) / max(1.0, rpx);
     float along, across;
-    if (isStrip()) { along = uRadial.z; across = along / cosh(uRadial.y * (uRadial.w > 0.5 ? p.x : p.y)); }
+    // (a tube's ring has one: rn r / cosh d, r of the rim's radius from its middle)
+    if (isRing()) { float r = clamp(length(p), uRadial.w, 1.0); along = across = uRadial.z * r * cos(1.57079633 + uRadial.y * log(r)); }
+    else if (isStrip()) { along = uRadial.z; across = along / cosh(uRadial.y * (uRadial.w > 0.5 ? p.x : p.y)); }
     else {
       float r = min(length(p), 0.9995);
       float rho = radialRho(r);
@@ -282,11 +285,18 @@ const FOLD_ARGS = { most: 'maxFoldSteps', inradius: 'inradiusCosh', count: 'wall
 
 // … brought home to the piece (foldHypQ), and where it lies in the piece's pictures (computeHypUvDom).
 export const FOLD_H_DISPLAY_GLSL = SCREEN_TO_QPIC_GLSL + `
-` + worstWallGLSL('worstWallFast', 'wallCount') + overWallXYGLSL('overWallFast') + `
+` + worstWallGLSL('worstWallFast', 'wallCount') + overWallXYGLSL('overWallFast') + RING_STEP_GLSL + `
 uniform float uUhpPeriod;
+int gRound = 0;                 // (how many repeats of the piece nearer to its own middle a pixel of a tube's ring was told than it is)
 vec3 screenToFoldQ(vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx) {
   // Only the base ink repeats. The child window, horizon and lighting
   // still use the original pixel. Reduce before constructing large q.
+  if (uRingStep.x > 0.0) {
+    vec2 k = vec2(pos.x - center.x, center.y - pos.y) / rpx;
+    gRound = ringSteps(k);
+    return ringNearer(k, gRound);
+  }
+  if (isStrip()) return stripTold(vec2(pos.x - center.x, center.y - pos.y) / rpx, uRingOwn);
   if (uUhpPeriod > 0.0) pos.x -= uUhpPeriod * round((pos.x - center.x) / uUhpPeriod);
   return screenToQPic(pos, chart, uhpParam, center, rpx);
 }
@@ -317,6 +327,7 @@ uniform vec2 uHypChildCenter;
 uniform vec2 uHypChildInv2Half;
 uniform float uHypChildFeather;
 uniform vec2 uHypChildDyeSize;
+uniform vec3 uHypChildRound;  // a tube's ring: how far along the waist its top stands from the window's middle; there and on the strip after how much of it the window's picture comes again (fluid-ring-round.js, windowRound), and how long a repeat is in the piece (ownScale)
 `;
 export const HYP_CHILD_SAMPLE_GLSL = `
 // Only dye is simulated in the window. Composite the parent's current
@@ -336,16 +347,27 @@ vec2 hypToLocalUhpH(vec3 q) {
   den = max(1e-6, den);
   return vec2(q.x / den, 1.0 / den);
 }
-vec2 hypToLocalBandH(vec3 q) { return vec2(asinh(q.x / sqrt(1.0 + q.y * q.y)), atan(q.y)); }
+vec2 hypToLocalBandH(vec3 q) { return vec2(arsinh(q.x / sqrt(1.0 + q.y * q.y)), atan(q.y)); }
+// (a place of the window's chart in its picture, which comes again and again along a tube's waist)
+vec2 childRoundUv(vec2 at) {
+  if (uHypChildRound.y > 0.0) at.x -= uHypChildRound.y * round((at.x - uHypChildCenter.x) / uHypChildRound.y);
+  return (at - uHypChildCenter) * uHypChildInv2Half + 0.5;
+}
 vec4 applyHypChild(vec4 baseDye, vec2 pos, float mag) {
   if (uHypChildParams.y > 0.001 && uHypChildParams.x > 0.0 && uHypChildDyeRes > 1.0) {
     // Yield to cusp shader ink inside cusps so parent-fed zoom window stays invisible above cusp blend seam.
     float keep = 1.0 - cuspInkShare();
     if (keep <= 0.002) return baseDye;
+    // (a window that fades out where another chart has given way to the ring lies on that one's)
+    if (isRing() && uHypChildMode != 2) return baseDye;
     vec2 cUv;
-    vec3 qChild = screenToWindowH(pos, uChart, uUhp, uCenter, uRpx);
-    if (uHypChildMode != 0) {
-      cUv = ((uHypChildMode == 1 ? hypToLocalUhpH(qChild) : hypToLocalBandH(qChild)) - uHypChildCenter) * uHypChildInv2Half + 0.5;
+    vec3 qChild = isRing() ? vec3(0.0) : isStrip() ? uHypChildInvC * stripTold(vec2(pos.x - uCenter.x, uCenter.y - pos.y) / uRpx, uHypChildRound.z) : screenToWindowH(pos, uChart, uUhp, uCenter, uRpx);
+    if (isRing()) {
+      // (the window lies on the band, and a pixel is on that by how far round it is and how far out: from no place of the plane, which has no digits twenty units on)
+      vec2 k = vec2(pos.x - uCenter.x, uCenter.y - pos.y) / uRpx, at = vec2(uHypChildRound.z * uRadial.y * atan(k.x, k.y + 1e-12) + uHypChildRound.x, 1.57079633 + uRadial.y * log(max(length(k), 1e-9)));
+      cUv = childRoundUv(at);
+    } else if (uHypChildMode != 0) {
+      cUv = childRoundUv(uHypChildMode == 1 ? hypToLocalUhpH(qChild) : hypToLocalBandH(qChild));
     } else {
       vec2 zChild = qChild.xy / max(1.0, 1.0 + qChild.z);
       vec2 inv2H = uHypChildInv2Half.x > 0.0 ? uHypChildInv2Half : vec2(uHypChildParams.x);
@@ -380,17 +402,19 @@ uniform float uDpr;
 uniform vec2 uSize;
 uniform vec2 uInvPxScale;
 uniform vec2 uDomCenter;
-uniform vec2 uDomHalf;` + DEEP_H_UNIFORMS_GLSL + DEEP_H_FUNCS_GLSL + RADIAL_GLSL;
+uniform vec2 uDomHalf;` + DEEP_H_UNIFORMS_GLSL + DEEP_H_FUNCS_GLSL + RADIAL_GLSL + STRIP_TOLD_GLSL;
 
 // A colour symmetry (COLOR_TURN_GLSL): what each wall of the way home does to the copy's colours, and the ink of a place in the colours of its copy.
-export const COLOR_SYM_H_GLSL = COLOR_TURN_GLSL + `
+export const COLOR_SYM_H_GLSL = COLOR_TURN_GLSL + INKS_ROUND_GLSL + `
+// (the inks of the copy that a pixel's way home begins at, once screenToFoldQ has told it)
+ivec3 inkFrom() { ivec3 perm = ivec3(uColorPerm0 + 0.5); return isRing() && wallsTell() ? inksRound(perm, gRound) : perm; }
 ivec3 stepColorPerm(ivec3 perm, int wallIdx) { return crossInk(perm, int(uWallInv0[wallIdx].w + 0.5)); }
 vec4 applyColorSym3(vec4 dye, ivec3 perm) { return vec4(inkTurned(dye.rgb, perm), dye.a); }
 vec3 foldHypQColor(vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx, mat3 picToDom, int wallCount, int maxFoldSteps, float inradiusCosh, out ivec3 permOut) {
   vec3 qPic = screenToFoldQ(pos, chart, uhpParam, center, rpx);
   vec3 q = picToDom * qPic;
   q.z = sqrt(1.0 + q.x * q.x + q.y * q.y);
-  ivec3 perm = ivec3(uColorPerm0 + 0.5);
+  ivec3 perm = inkFrom();
 ${foldHomeGLSL('  ', 'q', ['q = overWallFast(q, best);', 'if (wallsTell()) perm = stepColorPerm(perm, best);'], FOLD_ARGS)}
   permOut = perm;
   return q;
@@ -491,7 +515,7 @@ vec2 mobiusApplyH(vec4 g, vec2 w) {
 export const rimSetupH = (opaque = false, needSoft = true) => `
   vec2 pos = vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y);
   float bandRim = abs(uSize.y > uSize.x ? (pos.x - uCenter.x) : (pos.y - uCenter.y)) - 1.57079632679 * uUhp.y;
-  float distRim = uDeepAxis.z > 0.5 ? deepDistRimAt(pos, uSize) : (uChart == 1 ? (pos.y - uUhp.x) : uChart == 4 ? bandRim : (length(pos - uCenter) - uRpx));
+  float distRim = uDeepAxis.z > 0.5 ? deepDistRimAt(pos, uSize) : (uChart == 1 ? (pos.y - uUhp.x) : uChart == 4 ? bandRim : roundBeyond(length(pos - uCenter), uRpx));
   float rimCov = ${opaque ? 'uOpaqueRim > 0.5 ? (distRim < 2.0 / max(1.0, uDpr) ? 1.0 : 0.0) : ' : ''}clamp(0.5 - distRim * uDpr, 0.0, 1.0);
   if (rimCov <= 0.002) discard;${needSoft ? `
   float rimSoft = (uChart == 0 || uChart == 2) ? 1.0 : ${opaque ? 'uOpaqueRim > 0.5 ? 1.0 : ' : ''}smoothstep(0.0, 2.0, -distRim * uDpr);

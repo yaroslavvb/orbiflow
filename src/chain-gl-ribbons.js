@@ -7,9 +7,10 @@ import { inkAsInLight, rimRgb } from './chain-gl-geom.js';
 import { colorAt, parseHexRgb } from './gl-math.js';
 import { ringStep } from './paint-2d.js';
 import { FINE_PX } from './smooth.js';
-import { radialDr } from './radial-chart.js';
+import { goesByLine, radialDr } from './radial-chart.js';
 import { DISC_ID, UHP_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
 import { isStripGeom } from './strip-chart.js';
+import { isRingGeom, ringLargest } from './ring-chart.js';
 import { toColor3, setFadeZUniform, bindChartProgram, uploadSubBuf, writeInstMat3, cullHypBall } from './chain-gl-insts.js';
 import { drawStoneDiscs } from './chain-gl-cusps.js';
 
@@ -28,6 +29,7 @@ export function largestPx(G, p, { maxR, maxScaleMul }) {
   if (G.chartId === UHP_ID) return Math.min(Math.max(1, G.y0), scaleMax(G, p) * maxScaleMul);
   if (G.chartId === BAND_ID) return Math.min(G.S, scaleMax(G, p) * maxScaleMul);
   if (isStripGeom(G)) return G.S;
+  if (isRingGeom(G)) return ringLargest(G);
   const way = Math.acosh(Math.max(1, p[2])), at = (d) => scaleMax(G, [Math.sinh(d), 0, Math.cosh(d)]), near = at(Math.max(0, way - maxR));
   return G.chartId === RADIAL_ID ? Math.max(near, at(way + maxR)) : near;
 }
@@ -75,7 +77,7 @@ function comesInto(poly, T, sight) {
 }
 
 /** Where a unit of the plane has fewer of the picture's pixels than this, no strand's pieces stand off by FINE_PX: they are cut to a thousandth of the unit or so (smooth.js, sagTarget). */
-const LEAST_ASKED = 60;
+export const LEAST_ASKED = 60;
 /** A stone's fill has the pieces of its line's coarser strip and ends under the line, a px and a half wide: so far inside of the line's middle it may, CSS px at zoom 1. */
 const FILL_SHORT = 0.4;
 /**
@@ -254,8 +256,8 @@ function runRibbonPassList(ctx, frame, batches, look, minAdd, mulAdd, r, g, b, a
   }
 }
 
-/** How many px the plane's unit has in the middle of a round picture, and on the geodesic strip's line; 0 of any other. */
-export const middleScale = (G) => (G.chartId === DISC_ID ? G.Rpx / 2 : isStripGeom(G) ? G.S : G.chartId === RADIAL_ID ? G.Rpx * radialDr(G.rk, G.ra, 0) : 0);
+/** How many px the plane's unit has in the middle of a round picture, and on the geodesic strip's line and a ring's waist; 0 of any other. */
+export const middleScale = (G) => (G.chartId === DISC_ID ? G.Rpx / 2 : goesByLine(G) ? G.S : G.chartId === RADIAL_ID ? G.Rpx * radialDr(G.rk, G.ra, 0) : 0);
 /** The light about the bands of a chosen end is so wide at the least, px. */
 const LIT_LEAST = 0.8;
 /**
@@ -281,6 +283,7 @@ export function drawRibbonsLayer(ctx, frame) {
   const { collar, n, byF, collarByF = null, rimByF, isEuclid, lod, useBlur, colors, sharpLinear, edgeRgb, gRgb, dark, selC, litBands = selC, hiCol } = frame;
   if (!collar || !collar.length) return;
   if (collar.byTile && ctx.sheets && ctx.sheets.draw(ctx, frame)) return;
+  if (ctx.flats?.draw(ctx, frame)) return;
   const tileMode = !!(collarByF && collar.byTile);
   const activeByF = tileMode ? collarByF : byF;
   const activeRimByF = tileMode ? null : rimByF;

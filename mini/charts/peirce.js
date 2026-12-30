@@ -34,6 +34,7 @@ export function toModel([x, y]) {
 // central square from the infinitely many preimages. The angle of the pair
 // grows almost evenly, at the rate K dn, so Newton's method takes four steps.
 const K = 1.8540746773013719;
+export { K as sheet };
 function inverse(c) {
   const angle = Math.acos(Math.min(1, c));
   let t = (2 * angle) / Math.PI;

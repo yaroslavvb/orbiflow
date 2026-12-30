@@ -19,7 +19,7 @@ class Path { rows = []; moveTo(x, y) { this.rows.push([[x, y]]); } lineTo(x, y) 
 /** What was filled in a colour. */
 function painted(t, opts) {
   const was = globalThis.Path2D; globalThis.Path2D = Path; t.after(() => { globalThis.Path2D = was; });
-  const fills = [], noop = () => {}, ctx = new Proxy({ measureText: () => ({ width: 24 }), createRadialGradient: () => ({ addColorStop: noop }), fill(path) { if (path instanceof Path) fills.push({ path, color: this.fillStyle }); } }, { get: (o, k) => o[k] ?? noop, set: (o, k, v) => { o[k] = v; return true; } });
+  const fills = [], noop = () => {}, ctx = new Proxy({ measureText: () => ({ width: 24 }), createRadialGradient: () => ({ addColorStop: noop }), createLinearGradient: () => ({ addColorStop: noop }), fill(path) { if (path instanceof Path) fills.push({ path, color: this.fillStyle }); } }, { get: (o, k) => o[k] ?? noop, set: (o, k, v) => { o[k] = v; return true; } });
   createEuclidDrawer(null)(ctx, { marksOff: true, dark: true, colors: ['#ff0000'], names: [''], ...opts, scene: { cones: [], ...opts.scene } });
   return fills.filter((f) => f.color === '#ff0000').map((f) => f.path);
 }

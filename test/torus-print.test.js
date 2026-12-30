@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel } from '../src/model.js';
 import { modelOfEuclid } from '../src/euclid-model.js';
+import { flatFit } from '../src/euclid-rosette.js';
 import { createTorusPrint, stripCell, torusCell } from '../src/torus-print.js';
 import { createBodyFigure } from '../src/body-figure.js';
 import { density } from '../src/browser.js';
@@ -390,7 +391,8 @@ function strandIn({ G, look = 'mail', ...more }) {
   const buf = () => new Float32Array(90), ctx = { gl, _frame: {}, _sceneRes: {}, _rimByF: [], _p3: [0, 0, 0], _strandCounts: {}, instVbo: {}, loInstVbo: {}, midInstVbo: {}, tinyInstVbo: {}, instBuf: buf(), loInstBuf: buf(), midInstBuf: buf(), tinyInstBuf: buf(), ensureInstCap() {}, setChartUniforms() {}, bindInstAttrib() {}, bindCommaInstAttrib() {}, ribbonP: prog, dotP: prog, commaP: prog, ribbonWmax: (q, z) => (q.wmax || 11) * z, strandWmaxPad: (q, z) => (q.wmax || 11) * z, getPolyEntry: () => entry, getFillPolyEntry: () => entry };
   renderSceneContent(ctx, { W: 900, H: 900, targetW: 900, targetH: 900, fboDpr: 1, G, ground: '#000000', edge: '#0c1211', dark: true, collar: [poly], byF: [[{ f: 0, T: [1, 0, 0, 0, 1, 0, 0, 0, 1], p: [0, 0, 1] }]], colors: ['#0072b2'], selC: new Set(), n: 1, ribbon: 0.075, drawGround: false, drawCones: false, drawLines: false, useCull: false, ...more });
   assert.ok(told.uWmax && told.uPen && told.uPass, 'a strand was drawn');
-  return (K) => told.uPass.map((_, i) => { const now = Object.fromEntries(names.map((n) => [n, told[n][i].length > 1 ? told[n][i] : told[n][i][0]])), { halfW, vis } = glsl(RIBBON_WIDTH_GLSL, { ...now, uDpr: 1, uChart: 0, uFadeZ: [0, 0] })('ribbonWidthAndVis', K, 1); return [halfW, vis]; });
+  // (what a px of the picture is, a program is told once in it and keeps: chain-gl-insts.js, bindChartProgram)
+  return (K) => told.uPass.map((_, i) => { const now = Object.fromEntries(names.map((n) => { const v = told[n][i] ?? told[n].at(-1); return [n, v.length > 1 ? v : v[0]]; })), { halfW, vis } = glsl(RIBBON_WIDTH_GLSL, { ...now, uDpr: 1, uChart: 0, uFadeZ: [0, 0] })('ribbonWidthAndVis', K, 1); return [halfW, vis]; });
 }
 
 /** What a program that draws a funnel is told of its lines' px: so much of the plane's unit, and so many px. */
@@ -415,6 +417,29 @@ test('a line in a finer part of the picture that an open tile wears is as wide o
   globalThis.Path2D ??= class {}; const pen = (finer) => { const widths = [], g = new Proxy({}, { get: (_t, k) => () => {}, set: (_t, k, v) => { if (k === 'lineWidth') widths.push(v); return true; } }), path = { both: {}, fill: null, edge: null, poled: false, body: 1, line: 1, sizes: [Object.assign({ both: {}, body: 0.5, line: 0.4 })] };
     createClocksPaint({ width: 900, height: 900 })(g, { W: 900, H: 900, dark: true, still: true, finer, laid: { paths: [path], items: [], flats: [], slid: [], dots: [], faint: [], frames: 0, rimRing: null } }, [], { dPhi: 0, soft: 0 }, null, false); return widths; };
   assert.deepEqual(pen(1).map((w) => +w.toFixed(3)), [1, 0.85]); for (const k of [2, 5.5]) assert.deepEqual(pen(k).map((w) => +(w / k).toFixed(3)), [1, 0.85], `${k} times finer`);
+});
+
+// (`QUEUE.md`, item 65: Voronoi's band on o doubled in width as the scissors came on, and halved as they went. The shape's own picture is painted in their small pane then, and its lines were held to that pane's px. By the stills with 2.6 times
+//  as much ink on o, and 1.4 times on 2222, 2∗22, ∗2222 and ∗∗)
+test('the lines of a print are as wide on a flat shape with the scissors on as without them, and the picture in their pane keeps its own', () => {
+  globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }) }) };
+  const wide = (sig, kind, decomposing) => {
+    const m = makeModel(sig), size = decomposing ? 328 : 1082, page = { view: { m, chartKind: 'disc' }, print: { kind, cut: 'own', torusMode: 'paint' }, layout: { decomposing, mainTab: 'surface' }, pane: {} };
+    const at = { zoom: 0 }, disc = { cellScale: 0.8, whole: 0, cover: 0, get scaleE() { return flatFit(size, size, { cellScale: 0.8 }) * at.zoom; }, setChart() {}, setZoom(z) { at.zoom = z; }, invalidateSize() {} };
+    const stage = { setTorusUnfold() {}, setSkin() {}, setTorusTile() {}, setFine() {}, card: () => 'desktop_high', side: () => 1082 }, stage2 = { getBoundingClientRect: () => ({ left: 0, top: 0, width: decomposing ? 334 : size, height: size }), querySelectorAll: () => [] }, apart = [];
+    const print = createTorusPrint({ stage, stage2, disc, page, isDark: () => true, drawApart: (plain) => { if (plain) apart.push(print.px()); return true; } });
+    if (decomposing) giveFigure(m, createBodyFigure(m));
+    print.reset('paint', 1); print.paint(true);
+    assert.equal(apart.length > 0, decomposing, `${sig}, ${kind}: the shape has a picture of its own beside the pane's`);
+    assert.equal(print.px(), null, `${sig}, ${kind}: the pane's own picture has its own px`);
+    const px = apart.at(-1) ?? null, K = disc.scaleE, seen = (look) => strandIn({ kind: 'E', isEuclid: true, magnify: true, zoom: at.zoom, scaleE: K, G: { chartId: 0, cx: size / 2, cy: size / 2, Rpx: K }, look, px })(K).map(([half]) => half / K);
+    return { mail: seen('mail'), edge: seen('edge') };
+  };
+  for (const sig of ['o', '2222', '**', 'xx', '*x', '22x', '22*', '2*22', '*2222']) for (const kind of ['chain', 'rings', 'drops', 'pebbles']) {
+    const was = wide(sig, kind, false), is = wide(sig, kind, true);
+    // (a thin one has 0.8 px of the small pane's at the least, by which it is half as wide again at the most, where it was 3.3 times)
+    for (const [look, most] of [['mail', 0.01], ['edge', 0.5]]) was[look].forEach((w, i) => assert.ok(Math.abs(is[look][i] / w - 1) < most, `${sig}, ${kind}, ${look}: a line of ${w.toFixed(4)} of the plane's unit is ${(is[look][i] / w).toFixed(2)} times as wide with the scissors on`));
+  }
 });
 
 test('the finer parts lie side by side in one texture on the card, which gives way to the next ones when all of those are there, and each is given back', () => {

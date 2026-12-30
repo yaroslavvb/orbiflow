@@ -5,9 +5,8 @@ import { createFlowBlurPass, setLatticeUniforms } from './vendor/motion/flow-blu
 import { psuMaxTravel, eMaxTravelPx, genDelta } from './vendor/motion/motion-60hz.js';
 import { finerKept, isNearer, subdivideH2, subdivideE2 } from './smooth.js';
 import { chartGeom, chartGeomAt } from './chart.js';
-import { isStripGeom } from './strip-chart.js';
 import { bindDeepUniforms } from './hyp-deep-zoom.js';
-import { bindRadialUniform } from './radial-chart.js';
+import { bindRadialUniform, goesByLine } from './radial-chart.js';
 import { defineFlag, flag } from './flags.js';
 import { defineKnob, knob } from './knobs.js';
 import { createSphereCubemapPass } from './sphere-gl.js';
@@ -34,6 +33,7 @@ import {
 import { CONE_FLOATS, LINE_FLOATS, WEAVE_FLOATS, WEAVE_SEGS, WEAVE_VERTS, LINE_STRIP_SEGS, LINE_STRIP_VERTS } from './chain-gl-insts.js';
 import { renderSceneContent } from './chain-gl-layers.js';
 import { createTileSheets } from './chain-gl-sheets.js';
+import { createFlatSheets } from './chain-gl-flat.js';
 import { FLOW_DEEP_FS, bindDeepWay, deepTravelPx } from './chain-gl-deep.js';
 import { KEPT_FS, KEPT_DEEP_FS, createKeptPictures, stepAtMiddle } from './chain-gl-kept.js';
 import { createPixelProbe } from './chain-gl-probe.js';
@@ -266,7 +266,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     _strandCounts: { tinyCount: 0, midCount: 0, loCount: 0, hiCount: 0, fineCount: 0, finePx: 0 },
     setChartUniforms,
     ensureInstCap, ensureWeaveCap, ensureConeCap, ensureFunnelCap, ensureCuspCap, ensureLineCap, ensureFlatCap, ensureKagomeCap,
-    getPolyEntry, standsOff, finerStrip, finerFill, getFillPolyEntry, getCommaEntry, finerFigure, sheets: createTileSheets(),
+    getPolyEntry, standsOff, finerStrip, finerFill, getFillPolyEntry, getCommaEntry, finerFigure, sheets: createTileSheets(), flats: createFlatSheets(),
     bindInstAttrib, bindDotInstAttrib, bindCommaInstAttrib,
     ribbonWmax: (poly, zWmax) => (poly.wmax || 11.0) * zWmax,
     strandWmaxPad: (poly, zWmax) => (poly.wmax || 11) * zWmax,
@@ -490,7 +490,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const useFast = gate <= 0 && u.uFast !== undefined && u.uTapsMat;
     if (u.uFast !== undefined && u.uFast !== null) gl.uniform1i(u.uFast, useFast ? 1 : 0);
     if (useFast) {
-      const straight = G.chartId === UHP_ID || G.chartId === BAND_ID, part = straight ? besideZoom : isStripGeom(G) ? afterZoom : null;
+      const straight = G.chartId === UHP_ID || G.chartId === BAND_ID, part = straight ? besideZoom : goesByLine(G) ? afterZoom : null;
       const zoomed = part && motion.zoomLog && motion.step > 1e-6 ? { stepT: motion.step, grown: motion.zoomLog, part } : null;
       gl.uniform4fv(u.uTapsMat, fillHypTapMats(X, tau0, tau1, taps, jit, straight, G.cosA, G.sinA, reprojPsu, phase, zoomed));
     }
@@ -705,7 +705,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
 
   // The planned blur (runPlannedBlur) of the sharp picture in the active slot onto the screen, by the pass runPass:
   // the chart's, the fast disc's or the plane's. The picture is made linear first when it is not.
-  function applyPlannedBlur(runPass, { G, gW, gH, scalePx, dstW, dstH, dpr = poolDpr, motion, travelPx = 0, reprojPsu = null, srcRect = null, baseTheta = 0, echart = null, seen = null }) {
+  function applyPlannedBlur(runPass, { G, gW, gH, scalePx, dstW, dstH, dpr = poolDpr, motion, travelPx = 0, reprojPsu = null, srcRect = null, baseTheta = 0, echart = null, shade = false, seen = null }) {
     const s = activeChartSlot || chartSlots[0];
     if (!s || !s.sharpTex || !s.tmpTex || !motion || !(motion.open > 0)) return false;
     const plan = blurPlanFor(motion, travelPx, Math.min(gW, gH));
@@ -714,7 +714,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const res = runPlannedBlur(
       runPass, srcTex, null, dstW, dstH,
       { fbo: s.tmpFbo, tex: s.tmpTex, w: s.w, h: s.h, srgb: s.tmpSrgb },
-      { G, gW, gH, scalePx, motion, echart, srcFlipY: chartSrcFlipped ? 1 : 0, srcLinear, dstLinear: 0, dpr, reprojPsu, srcRect, baseTheta, seen },
+      { G, gW, gH, scalePx, motion, echart, shade, srcFlipY: chartSrcFlipped ? 1 : 0, srcLinear, dstLinear: 0, dpr, reprojPsu, srcRect, baseTheta, seen },
       plan,
     );
     gl.bindVertexArray(null);
@@ -779,7 +779,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     emptyVao = gl.createVertexArray();
     instVbo = createGlBuffer(gl, gl.ARRAY_BUFFER, instBuf.byteLength);
     sheetInstVbo = createGlBuffer(gl, gl.ARRAY_BUFFER, 4);
-    layerCtx.sheets.forget();
+    layerCtx.sheets.forget(); layerCtx.flats.forget();
     fineInstVbo = createGlBuffer(gl, gl.ARRAY_BUFFER, fineInstBuf.byteLength);
     loInstVbo = createGlBuffer(gl, gl.ARRAY_BUFFER, loInstBuf.byteLength);
     midInstVbo = createGlBuffer(gl, gl.ARRAY_BUFFER, midInstBuf.byteLength);
@@ -862,6 +862,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       draw(mesh.vao);
       gl.deleteVertexArray(mesh.vao); gl.deleteBuffer(mesh.vbo);
     } else if (name === 'sheetFill' || name === 'sheetLine') layerCtx.sheets.withCorners(gl, draw);
+    else if (name === 'flatSheet') layerCtx.flats.withCorners(gl, draw);
     else {
       draw({
         dot: dotSlot.vao, cone: coneVao, funnel: funnelVao, funnelCuff: funnelVao, cuspFill: cuspVao, line: lineStripVao, flat: flatVao,
@@ -1633,7 +1634,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     }
     if (useChartBlur || useFastBlur) {
       if (!native && !hasRingSlot && !(isRingE && ringAnchorKey) && !uploadChartCanvas(sourceCanvas)) return failBlur2D(true);
-      info = applyFastBlur({ isEuclid: kind === 'E', G, gW: W, gH: H, scalePx: kind === 'E' ? scaleE : G.Rpx, dstW: wPx, dstH: hPx, dpr, motion: motion2d, travelPx: effTravel2d, baseTheta, echart, seen: kind === 'H' ? shown(args.pictureKey) : null });
+      info = applyFastBlur({ isEuclid: kind === 'E', G, gW: W, gH: H, scalePx: kind === 'E' ? scaleE : G.Rpx, dstW: wPx, dstH: hPx, dpr, motion: motion2d, travelPx: effTravel2d, baseTheta, echart, shade: !!args.shade, seen: kind === 'H' ? shown(args.pictureKey) : null });
     } else {
       if (!flowBlur.uploadCanvas(sourceCanvas)) return failBlur2D(true);
       info = flowBlur.applyBlur({ kind, gW: W, gH: H, cxL: G.cx, cyL: G.cy, scalePx: kind === 'E' ? scaleE : G.Rpx, dstW: wPx, dstH: hPx, motion: { ...motion2d, open: exposureSpan(motion2d) } });

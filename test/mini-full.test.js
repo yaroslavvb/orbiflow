@@ -13,7 +13,9 @@ import { LOOKS } from '../src/famous-signs.js';
 import { peekOf, traysOf } from '../src/famous-trays.js';
 import { JET_INKS, clockInk, tcInk } from '../src/ink-palette.js';
 import { JET_LOOKS, turnedVelFade } from '../src/jet-look.js';
+import { buildJets } from '../src/jets.js';
 import { decode as readModel, featuresOf, refreshView } from '../src/model.js';
+import { nearMirror } from '../src/nozzle.js';
 import { scene as patternOf } from '../src/pattern.js';
 import { printOf } from '../src/prints.js';
 import { skinInk, skinPrint } from '../src/skin-print.js';
@@ -55,6 +57,8 @@ import { own } from '../mini/meter/screen.js';
 import { COLORS as colors } from '../mini/palette.js';
 import clocks from '../mini/prints/clocks.js';
 import { flowGLSL } from '../mini/prints/jets/flow.js';
+import { nozzles } from '../mini/prints/jets/nozzles.js';
+import { withPage } from '../mini/prints/jets/page.js';
 import pebbles from '../mini/prints/pebbles.js';
 import quotient from '../mini/prints/quotient.js';
 import { surface } from '../mini/surface.js';
@@ -77,6 +81,7 @@ import {
   tick,
   visit,
 } from '../mini/test/kit.js';
+import { functionsOf } from '../mini/test/glsl.js';
 import { bring, createPlayRig, kindsOf } from './support/play-rig.js';
 import { trayFault } from './support/tray-says.js';
 
@@ -698,6 +703,26 @@ test('the flow of the Jets loses by the second what it loses in the full app, mo
   }
 });
 
+test('beside a mirror the ink of a jet stands where it does in the full app, at any size of the nozzles', () => {
+  // How far the jets are from their mirrors, in their radii: at a corner, at a mirror by itself and in a row along one.
+  for (const sig of ['*442', '*632', '*2222', '*642', '*2223', '*3333', '*532', '**', '22*', '*x', '***', '*']) {
+    const model = reference(sig), s = withPage(surface(sig));
+    const there = buildJets(model, baseFluidDomain(model)).jets.map(({ off = 0, radius }) => off / radius);
+    const here = nozzles(s, assign(s)).filter(({ push }) => push).map(({ toMirror, radius, usual }) => (radius > usual ? null : Math.hypot(...toMirror)));
+    const [full, mini] = [there, here].map((list) => [...new Set(list.filter(Boolean).map((x) => x.toFixed(1)))].sort());
+    assert.ok(mini.length > 0, sig);
+    assert.deepEqual(mini.filter((x) => !full.includes(x)), [], `${sig}: ${mini} here, ${full} there`);
+  }
+  // And how much nearer the middle of its ink is than that.
+  let code;
+  jets('#k=*642', { made: (name, text) => name.startsWith('finish') && (code = text) });
+  for (let size = 0.1; size < 1.01; size += 0.05) {
+    const { fromNozzle } = functionsOf(code, { toMirror: [0, 1], owners: [0], places: [0, 0, 1, 0], copies: [0, 0, 1, 1], wayTo: () => [0, 0], nozzle: size });
+    const [, y] = fromNozzle([0, 0], 0);
+    assert.ok(Math.abs(1 + y - nearMirror(size)) < 1e-12, `a nozzle of ${size} stands ${1 + y} as far off here, and ${nearMirror(size)} there`);
+  }
+});
+
 test('Pebbles use Orbiflow’s colors', () => assert.deepEqual(colors, COLORS));
 
 test('the stones of Pebbles are as large as those of the full app', () => {
@@ -740,7 +765,8 @@ test('Quotient is the picture of the full app on every surface of the catalog', 
     for (const hex of [light, deep])
       assert.ok(quotient.glsl.includes(`vec3(${hex.match(/\w\w/g).map((x) => parseInt(x, 16) / 255)})`));
   // The strips along a waist end in the full app where its other prints do, and here at the rim.
-  for (const sig of others.filter((sig) => !['ff', '22f'].includes(sig))) {
+  const typed = ['*44', '*55', '2*7', '2*(10)', '243', '*352', '244', '*424', '253'];
+  for (const sig of [...others, ...typed].filter((sig) => !['ff', '22f'].includes(sig))) {
     const scene = surface(sig);
     const { G } = scene;
     const model = reference(sig, sig === 'o' ? { e: '1.41421_0' } : {});
@@ -749,7 +775,6 @@ test('Quotient is the picture of the full app on every surface of the catalog', 
     // (the piece of ooooooo has another middle there: Mini's own camera stands at the same place)
     const camera = sig === 'ooooooo' ? stand('#k=' + sig).eye.pose().matrix : (M ?? Vi ?? inv(view));
     let same = 0;
-    let swapped = 0;
     const count = 200;
     for (let i = 0; i < count; i++) {
       const u = (i + 0.5) / count;
@@ -760,11 +785,8 @@ test('Quotient is the picture of the full app on every surface of the catalog', 
       const color = skinInk(rule, apply(inv(model.st.view), place));
       const [light, deep] = hue == null ? [[], []] : tones[hue];
       if (color[3] < 0.5 ? hue == null : near(side > 0 ? light : deep, color)) same++;
-      else if (hue != null && near(side > 0 ? deep : light, color)) swapped++;
     }
-    // On a few round and flat surfaces the other triangles are the light ones. The full app
-    // itself has them one way on 532 and the other way on *532.
-    assert.ok(Math.max(same, scene.kind === 'H' ? 0 : swapped) > 0.99 * count, `${sig} ${same} ${swapped}`);
+    assert.ok(same > 0.99 * count, `${sig} ${same}`);
   }
 });
 

@@ -80,7 +80,7 @@ import { GLSL_HEAD, QUAD_VS, createGlBuffer, sizeCanvas } from './gl-utils.js';
 import { askBack, openContext } from './rooms.js';
 import { createGpuFenceTracker, fenceMetrics, finishGl } from './gpu-monitor.js';
 import { cardIsBusy, nameOfTexts, turnsOf } from './first-draw.js';
-import { openCanvasBounds } from './open-space.js';
+import { openCanvasBounds, restingBox } from './open-space.js';
 import { boxOnItsWay, heldPlace, onItsWay } from './picture-place.js';
 import { createLastPicture, LAST_FRAGMENT, LAST_VERTEX } from './last-picture.js';
 import { createGlobeShutter, FAR, GLOBE_GATHER } from './globe-shutter.js';
@@ -510,14 +510,16 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   /** Where it stands in the picture at the time `at`, and how much of the last picture is there still. */
   function standAt(at) {
     const to = placeInPane(), far = moves && Math.max(Math.abs(moves.from.x - to.x), Math.abs(moves.from.y - to.y), Math.abs(moves.from.r - to.r));
-    const share = (since, ms) => { const u = Math.min(1, Math.max(0, (at - since) / ms)); return u * u * (3 - 2 * u); };
+    const soft = (x) => { const u = Math.min(1, Math.max(0, x)); return u * u * (3 - 2 * u); }, share = (since, ms) => soft((at - since) / ms);
     if (moves && moves.since < 0 && far > 0.5) moves.since = at;
     const s = moves ? (moves.since < 0 ? +(at - moves.asked > MOVES_WITHIN_MS) : share(moves.since, MOVES_MS)) : 1;
     if (s >= 1) moves = null;
     stands = moves?.since >= 0 ? onItsWay(moves.from, to, s) : to;
     if (!kept) return;
-    if (kept.since < 0) kept.since = at;
-    kept.much = 1 - share(kept.since, kept.goes);
+    const { until } = kept, tile = torusUnfold?.tile ?? 0;
+    if (kept.since < 0) { kept.since = at; kept.from = tile; }
+    // (one that goes by the way as well is all there in its first picture, however far that has come by then, and has gone by `until`)
+    kept.much = (1 - share(kept.since, kept.goes)) * (until === undefined ? 1 : kept.from > until ? soft((tile - until) / (kept.from - until)) : 0);
     // (a hand that turns the figure meanwhile turns the new one alone)
     if (!kept.much || kept.q !== turner.q) letGo();
   }
@@ -562,8 +564,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   /**
    * What stands on the stage is about to become another picture of the figure: the one of now goes over the next ones, and does not make place for them at a stroke. moving: its pane becomes another one, too,
    * and the figure goes from here to its place in that. It is asked before anything is changed, and may be asked again while the last one goes: the two together are the picture that goes then. goes: the ms
-   * that it takes to go, less where the copies are on their way, which would be seen twice. under: { lay(g, box, k), alone }: what is seen under the stage goes with it, as `lay` puts it on a canvas, `box` of the page at k of its pixels to a CSS
-   * px; alone: the stage has nothing over it that is seen.
+   * that it takes to go, less where the copies are on their way, which would be seen twice. under: { lay(g, box, k), alone, until }: what is seen under the stage goes with it, as `lay` puts it on a canvas, `box` of the page at k of its pixels to a CSS
+   * px; alone: the stage has nothing over it that is seen; until: it goes by the way back from the end as well, and has gone by that place of the copies' way, however quick that is.
    */
   S.keepLast = (moving = false, goes = GOES_OVER_MS, under = null) => {
     if (!cam || !S.pose || unseen || veiled || awaited || glFailed || gl.isContextLost() || calmMotion()) return;
@@ -585,7 +587,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       o.width = o.height = 0;
     }
     lastPicture.take(canvas.width, canvas.height);
-    kept = { box: { left: rectLeft, top: rectTop, width: rectW, height: rectH }, stood: stands, lies: under?.alone ? null : lies(), q: turner.q, since: -1, much: 1, goes };
+    kept = { box: { left: rectLeft, top: rectTop, width: rectW, height: rectH }, stood: stands, lies: under?.alone ? null : lies(), q: turner.q, since: -1, much: 1, goes, until: under?.until };
     request();
   };
   S.dropLast = () => { letGo(); moves = null; request(); };
@@ -679,7 +681,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   /** Is the picture that stands drawn for another size of the pane? It then stands where it stood, in its own shape, until the next one is there (picture-place.js). (Nothing is said at rest: there the two are the same but for a part of a pixel, over which "contain" would draw the whole picture anew.) */
   let otherSize = false;
   function standAsDrawn(on) {
-    const held = on ? heldPlace({ left: rectLeft, top: rectTop, width: rectW, height: rectH }, canvas.getBoundingClientRect(), [openW / (2 * rectW), 0.5]) : null;
+    const held = on ? heldPlace({ left: rectLeft, top: rectTop, width: rectW, height: rectH }, restingBox(canvas), [openW / (2 * rectW), 0.5]) : null;
     if (!held && !otherSize) return;
     otherSize = !!held;
     canvas.style.objectFit = held ? held.fit : ''; canvas.style.objectPosition = held ? `${held.x.toFixed(2)}px ${held.y.toFixed(2)}px` : '';
@@ -689,7 +691,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // them the Surface stood empty until they had come, found Sun 27 Dec 2026)
   function syncRect() {
     if (awaited && draws) { rectDirty = true; return; }
-    const rect = canvas.getBoundingClientRect(), isPutOff = awaited && cardIsBusy();
+    const rect = restingBox(canvas), isPutOff = awaited && cardIsBusy();
     rectLeft = rect.left; rectTop = rect.top;
     rectDirty = isPutOff;
     if (isPutOff) { if (rectW <= 2) { rectW = rect.width; rectH = rect.height; sizeDirty = true; } }

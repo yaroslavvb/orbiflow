@@ -167,8 +167,9 @@ section('open funnels', async () => {
   {
     await F.fill('#custom-in', 'fff'); await F.waitForFunction(() => window.orbiflow.state().sig === 'fff' && !window.orbiflow.state().moving);
     await pickPrint(F, 'weave'); await F.waitForFunction(() => window.orbiflow.state().print === 'weave' && !!window.orbiflow.weave() && !window.orbiflow.state().moving); await waitFrames(F, 2);
-    const w = await F.evaluate(() => { const w = window.orbiflow.weave(), cols = window.orbiflow.scene().funnels.map((l) => l.f); return w ? { n: w.classes.length, cols: w.classes.map((c) => c.color), cuts: w.classes.map((c) => c.cut), feats: [...new Set(cols)].length } : null; });
-    ok(w && w.n === 3 && new Set(w.cols).size === 3 && w.cols.every(Boolean) && w.feats === 3 && (await state(F)).feats.join() === 'c1,c2,c3' && (await F.locator('.feat').allTextContents()).join(' ') === 'f₁ f₂ f₃', 'fff, a pair of pants with three funnels: named f₁ f₂ f₃, and in the weave each cuff is a band in its funnel\'s colour', w ? `(${w.cols.join(' ')})` : '');
+    const w = await F.evaluate(() => { const w = window.orbiflow.weave(), cols = window.orbiflow.scene().funnels.map((l) => l.f); return w ? { cuffs: w.classes.filter((c) => c.cut !== undefined).map((c) => c.color), across: w.classes.filter((c) => c.cut === undefined && c.half > 0).map((c) => c.color), feats: [...new Set(cols)].length } : null; });
+    // (three bands that never meet were all of it until Tue 29 Dec 2026: src/weave-across.js)
+    ok(w && w.cuffs.length === 3 && new Set(w.cuffs).size === 3 && w.cuffs.every(Boolean) && w.across.length === 3 && w.across.every(Boolean) && w.feats === 3 && (await state(F)).feats.join() === 'c1,c2,c3' && (await F.locator('.feat').allTextContents()).join(' ') === 'f₁ f₂ f₃', 'fff, a pair of pants with three funnels: named f₁ f₂ f₃, and in the weave each cuff is a band in its funnel\'s colour, and three more run across between them', w ? `(${w.cuffs.join(' ')}; across: ${w.across.join(' ')})` : '');
     await pickPrint(F, 'chain'); await F.waitForFunction(() => window.orbiflow.state().print === 'chain' && !window.orbiflow.state().moving);
   }
   {

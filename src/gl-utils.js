@@ -129,6 +129,8 @@ float lawInk(float t, float w, float g) {
 
 /** How light a globe is at the place pScreen of its face (z towards the eye): lit from the upper left. */
 export const GLOBE_SHADE_GLSL = 'mix(0.80, 1.04, clamp(0.32 + 0.62 * pScreen.z + 0.14 * (-pScreen.x + pScreen.y), 0.0, 1.0))';
+/** The same in numbers, for the 2D canvas (paint-2d.js, shadeLimb). */
+export const globeShade = (x, y, z) => 0.80 + 0.24 * Math.min(1, Math.max(0, 0.32 + 0.62 * z + 0.14 * (y - x)));
 
 /** Delete a GL object by the context's own method, if there is one. */
 export function safeDel(gl, method, obj) {

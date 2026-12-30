@@ -36,15 +36,13 @@ import { apply, mul, tx, ORIGIN } from './hyp.js';
 import { apply3, clamp, combine3, cross3, dot3, mod, norm3, rodrigues, wrapPi } from './gl-math.js';
 import { sheetCopies, sheetOf } from './sphere-chart.js';
 import { rosetteMiddle } from './euclid-rosette.js';
-import { picToDomMatrix, tcPlaceOf } from './fluid-domain.js';
+import { tcPlaceOf } from './fluid-domain.js';
 import { refresh, settle, shift } from './model.js';
 import { tcLocate, tcStandAgain, tcStanding } from './tc-kernel.js';
-import { flipsIso } from './tc-group.js';
 import { TC_PERIOD } from './tc-store.js';
 import { PLAY_RISE_MS } from './play.js';
 import { motionOf } from './play-ride.js';
-import { toPicIso } from './play-iso.js';
-import { pointsIn } from './play-way-near.js';
+import { pointsIn, stepsAlong } from './play-way-near.js';
 import { placeOver } from './play-ball.js';
 
 const TURN = 2 * Math.PI;
@@ -176,18 +174,8 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
   function roundOf(m, line, mark) {
     const { len, genLen } = line, isNamed = genLen > 0;
     if (m.kind === 'H') return isNamed && Math.abs(2 * genLen - len) < SAME ? { d: genLen, isGlide: true } : { d: len };
-    const steps = m.kind === 'E' && (isNamed || !mark) ? stepsAlong(m, line).filter(({ isGlide }) => isGlide || !isNamed) : [];
+    const steps = m.kind === 'E' && (isNamed || !mark) ? stepsAlong(m, getTcBase(m), line).filter(({ isGlide }) => isGlide || !isNamed) : [];
     return least(steps, ({ d }) => d) ?? { d: isNamed ? genLen : len, isGlide: isNamed };
-  }
-
-  /** The slides and the glides of a flat surface that go along the way, the glides whose axis it is: { d, isGlide }. */
-  function stepsAlong(m, { t, p }) {
-    const { base, grp } = getTcBase(m), P = grp && picToDomMatrix(m, base), [x, y] = p || ORIGIN;
-    return (grp?.els ?? []).map((el) => {
-      const M = toPicIso(m, P, el), dx = M[0] * x + M[1] * y + M[2] - x, dy = M[3] * x + M[4] * y + M[5] - y;
-      const keeps = Math.hypot(M[0] * t[0] + M[1] * t[1] - t[0], M[3] * t[0] + M[4] * t[1] - t[1], dx * t[1] - dy * t[0]) < SAME;
-      return { d: keeps ? Math.abs(dx * t[0] + dy * t[1]) : 0, isGlide: flipsIso('E', M) };
-    }).filter(({ d }) => d > SAME);
   }
 
   /** What the assignment `tc` says of the copy that stands at one spot of the screen, close beside the point, as each of the `stops` has come there; after a glide, at that spot in the mirror. */
