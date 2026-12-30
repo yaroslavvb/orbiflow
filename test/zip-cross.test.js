@@ -103,7 +103,8 @@ test('where the sheet passes through itself it is red, from the moment that it d
   let searched = 0;
   for (const z of MADE) {
     const { ph, over } = making(z), red = (u) => { ph.step(u); ph.scene.update(); return ph.scene.lines().filter((l) => l.cross); }, shows = z.seen.map((q) => q.red), first = shows.indexOf(1);
-    assert.ok(first > 4 && first < 12 && shows.slice(first, -1).every((n) => n === 1) && shows.slice(0, first).every((n) => n === 0), `${z.name}: ${shows.join('')}`);
+    // (the last moment too: it stands for a fifth of a second before the seam takes over, and the line was gone for so long)
+    assert.ok(first > 4 && first < 12 && shows.slice(first).every((n) => n === 1) && shows.slice(0, first).every((n) => n === 0), `${z.name}: ${shows.join('')}`);
     const [line] = red(0.78);
     assert.ok(line.color === PAGE_MIRROR && line.width === CROSS_LINE.width && line.xray === CROSS_LINE.xray && line.alpha === 1, `${z.name}: as Unfold draws it`);
     assert.ok(long(line.points) > 0.45 && long(line.points) < 0.6, `${z.name}: from the top of the oval it goes down behind its foot (${long(line.points).toFixed(3)})`);
@@ -140,15 +141,49 @@ test('a crosscap that has just been made is seen from the side, and into its cle
   assert.equal(bad.length, 0, `${bad.length} of ${CROSSED.length} crosscaps: ${bad.slice(0, 8).join('; ')}`);
 });
 
+/** As the view opens: the camera, and how far down on the screen a point is from the ball's middle, in the ball's radii there. */
+const M = cameraMatrices(viewFromAzEl().q, 1, [0, 0, 0], 1.42, 1, makeCamera()), downTo = (p) => -(M.pv[1] * p[0] + M.pv[5] * p[1] + M.pv[9] * p[2] + M.pv[13]) / (M.pv[3] * p[0] + M.pv[7] * p[1] + M.pv[11] * p[2] + M.pv[15]), RADIUS = downTo([0, -Math.sin((55 * Math.PI) / 180), -Math.cos((55 * Math.PI) / 180)]);
+/** The tips of the cone points and cusps that a picture of a patch has after its first k steps. */
+function tipsOf(patch, { hist, steps }, k) {
+  const ring = coneRing(patch), { site } = ballOf(SLOT, 20, hist[k].looks[0]).sites[0], made = new Set(steps.slice(0, k).map((s) => s.id));
+  return [...patch.zips.values()].filter((z) => made.has(z.id) && (z.kind === 'cone' || z.kind === 'cusp')).map((z) => { const far = 1 + spikeDims(z.kind === 'cusp' ? Infinity : z.order, 1, ring.k).h; return coneDir(site, ring, z.index, z.of).map((x) => far * x); });
+}
+/** Are they hidden in that picture? */
+const hiddenIn = (patch, all, k, points) => { const { scene } = buildScene(all.hist[k].state, all.hist[k].looks, { colorOf }), { positions, indices } = scene.finish(); return hiddenBehind(positions, scene.count, indices, indices.length / 3, M.pv, points); };
+
+test('and it is clear of the keys under the view on a phone, all the way: what is zipped is never cut off', () => {
+  // (on the Pixel the keys begin 1.27 of the ball's radii under its middle, on the iPad 1.33, on the laptop 1.46. The first crosscap of ×× reached down to 1.35 and more, and the oval with its red line was half under them)
+  const bad = [];
+  for (const z of CROSSED) {
+    // (of twelve crosscaps one is always down there: the one that is being made counts)
+    const { ph } = making(z), [look] = z.s.looksAfter, { site } = ballOf(SLOT, 20, look).sites[look.caps.at(-1)];
+    for (const u of [0.78, 1]) {
+      ph.step(u); ph.scene.update();
+      const P = ph.scene.positions; let low = 0;
+      for (let i = 0; i < P.length; i += 3) { const p = [P[i], P[i + 1], P[i + 2]]; if (dot(p, site.n) > 0.9 * len(p)) low = Math.max(low, downTo(p) / RADIUS); }
+      if (low > 1.27) bad.push(`${z.name} at ${u}: ${low.toFixed(2)}`);
+    }
+  }
+  assert.equal(bad.length, 0, `${bad.length} of ${2 * CROSSED.length}: ${bad.slice(0, 12).join('; ')}`);
+});
+
+test('nor does it hide what stands on the ball already: a cone point beside a mirror, a funnel or another crosscap is seen after every step, and of three crosscaps the other two are on the side of the ball that one sees', () => {
+  // (behind the crosscap that had just been made stood one of the two points of 22∗× and of 22f×, and the one point of 2××××; and of ×××, the second crosscap was 96 degrees from the eye's line)
+  const bad = [];
+  for (const sig of ['22*x', '22fx', '333*x', '2*x', '2*xx', '2xx', '22xx', '222xx', '333xx', '2xxx', '22xxx', '2xxxx', 'ixxxx', '22*xx', '22*23x', '2**x', '2**xx', '22ff**xx']) {
+    const patch = patchFor(sig), all = stepsOf(patch);
+    all.steps.forEach((s, e) => { if (s.info.kind !== 'crosscap') return; const n = hiddenIn(patch, all, e + 1, tipsOf(patch, all, e + 1)).filter(Boolean).length; if (n) bad.push(`${sig}, zip ${s.id}: ${n} hidden`); });
+  }
+  for (const sig of ['xx', 'xxx', '*xx', '**xx', 'fxx']) { const [look] = stepsOf(patchFor(sig)).hist.at(-1).looks, { sites } = ballOf(SLOT, 20, look), far = look.caps.map((q) => deg(sites[q].site.n, EYE)); if (!far.every((x) => x < 70)) bad.push(`${sig}: its crosscaps ${far.map((x) => x.toFixed(0)).join(', ')} degrees from the eye's line`); }
+  assert.equal(bad.length, 0, `${bad.length}: ${bad.slice(0, 12).join('; ')}`);
+});
+
 test('beside one crosscap no cone point stands behind it in the end, however many there are', () => {
-  const M = cameraMatrices(viewFromAzEl().q, 1, [0, 0, 0], 1.42, 1, makeCamera());
   for (const sig of ['2x', '3x', '5x', '22x', '23x', 'ix', '222x', '333x', '23ix', '2222x', '22222x', '2222222222x', '22222222222222x']) {
-    const patch = patchFor(sig), { hist } = stepsOf(patch), { state, looks } = hist.at(-1), ring = coneRing(patch), points = [...patch.zips.values()].filter((z) => z.kind === 'cone' || z.kind === 'cusp');
-    if (!points.length) continue;
-    assert.equal(ring.under, true, sig);
-    const { scene } = buildScene(state, looks, { colorOf }), { site } = ballOf(SLOT, 20, looks[0]).sites[0], { positions, indices } = scene.finish();
-    const tips = points.map((z) => { const d = coneDir(site, ring, z.index, z.of), far = 1 + spikeDims(z.kind === 'cusp' ? Infinity : z.order, 1, ring.k).h; return d.map((x) => far * x); });
-    assert.deepEqual(hiddenBehind(positions, scene.count, indices, indices.length / 3, M.pv, tips), tips.map(() => false), sig);
+    const patch = patchFor(sig), all = stepsOf(patch), tips = tipsOf(patch, all, all.steps.length);
+    if (!tips.length) continue;
+    assert.equal(coneRing(patch).under, true, sig);
+    assert.deepEqual(hiddenIn(patch, all, all.steps.length, tips), tips.map(() => false), sig);
   }
   // (with a handle, a mirror or another crosscap beside it the points are where they were)
   for (const sig of ['2*x', '2xx', 'o2x', 'o33', '237', '2*32']) assert.equal(coneRing(patchFor(sig)).under, false, sig);

@@ -69,58 +69,60 @@ export function rimsOf(s) {
 const ASIDE = Math.PI / 3;
 /** How far from the eye's line what stands in the direction n of the ball is. */
 const farFrom = (n) => Math.acos(Math.max(-1, Math.min(1, dot(n, EYE))));
-/** How well the eye sees what is `far` from its line: a hole from above, and not much better from straight above; a crosscap from the side, and not end on. */
+/** How well the eye sees what is `far` from its line: a hole from above, and not much better from straight above; a crosscap from the side, and not end on, nor from behind the ball's edge. */
 const holeSeen = (far) => 1.4 * Math.min(0.8, Math.cos(far)), crosscapSeen = (far) => Math.cos((far < 1.1 ? 1.4 : 1.9) * (far - 1.1));
-/** So much counts what the eye does not see at all, and so much a cone point that it does see. A hole that is farther than that from the eye's line is seen edge on, and so not at all. */
-const UNSEEN = -2, POINT_SEEN = 0.8, EDGE_ON = 1.37;
-/** The eye is so far from the ball's middle, and the view's strip of keys begins so far below it, in the ball's radii (view.js, slots; on the smallest screen). */
-const EYE_FAR = 6.46, STRIP = 1.15;
-/** A crosscap as it hides what is behind it: so far from the ball's middle it is so wide, to either side. */
+/** So much counts what it does not see at all. A hole that is farther from its line than EDGE_ON is seen edge on, and so not at all. */
+const UNSEEN = -2, EDGE_ON = 1.37;
+/** In the ball's radii: so far is the eye from its middle, and so far below that a crosscap may reach, or it goes under a phone's strip of keys (view.js, slots). */
+const EYE_FAR = 6.46, LOWEST = 1.15;
+/** A crosscap as it hides what is behind it: balls so far from the middle of its own, and so large. */
 const BODY = [[0.95, 0.44], [1.08, 0.4], [1.2, 0.34], [1.3, 0.26]];
-/** Is the point p, in the ball's radii from its middle, behind the ball for the eye, or behind a crosscap that stands in one of the directions `caps`, or nearer to its edge than `clear`? (Asked some ten thousand times as a patch opens: no arrays here) */
-function isHidden([x, y, z], caps, clear = 0) {
+/** Is the point p behind the ball for the eye, or behind a crosscap that stands in one of the directions `caps`? */
+function isHidden([x, y, z], caps) {
   const u = EYE_FAR * EYE[0] - x, v = EYE_FAR * EYE[1] - y, w = EYE_FAR * EYE[2] - z, l = Math.hypot(u, v, w);
-  /** Does the way from p to the eye go through the ball of that radius about p + (a, b, c)? */
+  /** Does the way from p to the eye go through the ball of that radius about p + (a, b, c)? (Asked some thousand times as a patch opens: no arrays here) */
   const through = (a, b, c, radius) => { const d = (a * u + b * v + c * w) / l; return d > 0.05 && a * a + b * b + c * c - d * d < radius * radius; };
-  return through(-x, -y, -z, 1) || caps.some((n) => BODY.some(([far, wide]) => through(far * n[0] - x, far * n[1] - y, far * n[2] - z, wide + clear)));
+  return through(-x, -y, -z, 1) || caps.some((n) => BODY.some(([far, radius]) => through(far * n[0] - x, far * n[1] - y, far * n[2] - z, radius)));
 }
-/** How far a crosscap in the direction n reaches down past the strip of keys. */
-const underStrip = (n) => Math.max(0, ...BODY.map(([far, wide]) => ((wide - far * dot(n, UP)) * EYE_FAR) / (EYE_FAR - far * dot(n, EYE)) - STRIP));
-/** How well the eye sees all that stands on a ball: site(q), the direction of the site q; own: the site 0 of it, for the cone points. The crosscap that has just been zipped counts for three. */
-function seenOf(s, { rims, caps }, site, own) {
-  const all = caps.map(site), points = s.points ? s.points(own) : [];
-  const holes = [...rims.values()].map(site).reduce((sum, n) => sum + (farFrom(n) > EDGE_ON || isHidden(n, all) ? UNSEEN : holeSeen(farFrom(n))), 0);
-  const crosscaps = all.reduce((sum, n, i) => sum + (isHidden(scale(n, 1.45), all.filter((_, j) => j !== i)) ? UNSEEN : crosscapSeen(farFrom(n))) * (i === all.length - 1 ? 3 : 1) - 5 * underStrip(n), 0);
-  // (a cone point that reaches far out on the screen takes room, below most of all, and the ball of every picture is smaller for it: zipspike.js, roomFor)
-  const room = Math.max(1, ...points.map((p) => 1.1 * Math.max(-dot(p, UP), 0.75 * dot(p, UP), 0.75 * Math.abs(dot(p, RIGHT)))));
-  return holes + crosscaps + points.reduce((sum, p) => sum + (isHidden(p, all, 0.12) ? UNSEEN : POINT_SEEN), 0) - 5 * (room - 1);
+/** How much lower than LOWEST a crosscap in the direction n reaches on the screen. */
+const tooLow = (n) => Math.max(0, ...BODY.map(([far, radius]) => ((radius - far * dot(n, UP)) * EYE_FAR) / (EYE_FAR - far * dot(n, EYE)) - LOWEST));
+/** How well the eye sees what is on a ball: holes and crosscaps in these directions, and the tips of cone points. */
+function seenOf(holes, caps, points) {
+  const sum = (list, of) => list.reduce((all, one) => all + of(one), 0);
+  return sum(holes, (n) => (farFrom(n) > EDGE_ON || isHidden(n, caps) ? UNSEEN : holeSeen(farFrom(n)))) + sum(points, (p) => (isHidden(p, caps) ? UNSEEN : 0))
+    + sum(caps, (n) => (isHidden(scale(n, 1.45), caps.filter((m) => m !== n)) ? UNSEEN : crosscapSeen(farFrom(n))));
 }
-/** The sites whose holes the pair of the step after s is on, as `aim` has them, each of its two edges `times` times. */
-const aimAt = (s, look, times) => { const keys = rimKeys(s.after.comps[0]); return Array.from({ length: times }, () => zips(s.after).get(s.next).map((q) => look.rims.get(keys[q.r]))).flat(); };
-/** The turn that takes the crosscap in the direction `from` aside, in the direction a on the screen, by the shortest way. */
+/** The turn that takes the crosscap in the direction `from` ASIDE by the shortest way, to where it is in the direction a on the screen from the eye's line. */
 function asideBy(from, a) {
   const to = [0, 1, 2].map((k) => Math.cos(ASIDE) * EYE[k] + Math.sin(ASIDE) * (Math.cos(a) * RIGHT[k] + Math.sin(a) * UP[k])), x = cross(from, to), l = len(x);
   return { axis: l > 1e-9 ? scale(x, 1 / l) : EYE, angle: Math.atan2(l, dot(from, to)) };
 }
+/** The sites whose holes the pair of the step after s is on, each of its two edges `times` times: what the ball turns to have in front (view.js, ballOf). */
+const aimAt = (s, look, times) => { const keys = rimKeys(s.after.comps[0]); return Array.from({ length: times }, () => zips(s.after).get(s.next).map((q) => look.rims.get(keys[q.r]))).flat(); };
+/** The directions on the screen, and the turns about the eye's line, that are tried. */
+const ROUND = Array.from({ length: 24 }, (_, i) => (TAU * i) / 24);
+/** Of a list the one that is worth most; of several as good the first. */
+const best = (list, worth) => list.map((one) => [worth(one), one]).reduce((a, b) => (b[0] > a[0] + 1e-6 ? b : a))[1];
 /**
  * How the ball stands in the picture after a crosscap has been zipped: { aim, tips }, as a look has them. The pair's hole was in front, and there one would see the crosscap end on, as on every surface until
- * Tue 29 Dec 2026. If another pair comes, that is in front now and has the crosscap beside it, the farther aside the more it counts. If none does, the ball stands as it did, or with the middle of all that is
- * on it in front, but the crosscap goes aside from there. In either case it could stand in any direction on the screen. Of 48 the ball takes the one in which all that is on it is seen best, cone points too,
- * and the crosscap is clear of the strip of keys; it turns no farther than that is worth, and has the crosscap rather up than down, and not at the upper left, where the view's name is.
+ * Tue 29 Dec 2026. If another pair comes, that is in front now, and by so much as has the crosscap stand aside. If none does, the middle of all that is on the ball is, and the crosscap goes aside from there, to
+ * where one sees the rest of it best. In either case the picture is turned about the eye's line then, to where the crosscap is clear of the keys and no cone point is behind it (they are laid by the screen:
+ * zipspike.js, coneDir); rather up than down, but not up on the left, where the view has its name, and no farther than that is worth.
  */
 function standAfter(s, look) {
-  const [slot] = slots(1).list, was = ballLook(s.looks0[0], s.before.comps[0]), stood = ballOf(slot, 20, was).sites[0].site, round = Array.from({ length: 48 }, (_, i) => (TAU * i) / 48);
-  let most = -Infinity, best = null;
-  for (const way of s.next ? [2, 4, 6].map((times) => ({ aim: aimAt(s, look, times), tips: [] })) : [{ aim: was.aim, tips: was.tips }, { aim: [], tips: [] }]) {
-    const { sites } = ballOf(slot, 20, { ...look, ...way }), { n, e1 } = sites[0].site, from = sites[look.caps.at(-1)].site.n;
-    for (const tip of [...(s.next || !way.aim.length ? round.map((angle) => ({ axis: EYE, angle })) : []), ...(s.next ? [] : round.map((a) => asideBy(from, a)))]) {
-      const turned = (v) => rotate(v, tip.axis, tip.angle), own = { n: turned(n), e1: turned(e1) };
-      const turn = Math.acos(Math.max(-1, Math.min(1, (dot(own.n, stood.n) + dot(own.e1, stood.e1) + dot(cross(own.n, own.e1), stood.e2) - 1) / 2)));
-      const at = turned(from), worth = seenOf(s, look, (q) => turned(sites[q].site.n), own) + 0.1 * (dot(at, UP) + Math.min(0, dot(at, RIGHT))) - 0.3 * turn - 2 * Math.max(0, turn - 1.6);
-      if (worth > most + 1e-6) { most = worth; best = { aim: way.aim, tips: [...way.tips, tip] }; }
-    }
-  }
-  return best;
+  const [slot] = slots(1).list, holes = [...look.rims.values()], newest = look.caps.at(-1), was = ballOf(slot, 20, ballLook(s.looks0[0], s.before.comps[0])).sites[0].site;
+  const stand = (aim) => ({ aim, tips: [], sites: ballOf(slot, 20, { ...look, aim, tips: [] }).sites }), and = (one, tip) => ({ ...one, tips: [...one.tips, tip] }), capOf = ({ sites }) => sites[newest].site.n, off = (one) => Math.abs(farFrom(capOf(one)) - ASIDE);
+  /** Where the site q is in a stand, and the first axis of its site 0. */
+  const turned = ({ tips }, v) => tips.reduce((p, { axis, angle }) => rotate(p, axis, angle), v), at = (one, q) => turned(one, one.sites[q].site.n), axisOf = (one) => turned(one, one.sites[0].site.e1);
+  /** How well one sees all that is on it; and the crosscap stands rather up than down, but not up on the left, where the view has its name, and the ball has not turned farther than that is worth. */
+  const worth = (one) => {
+    const n = at(one, 0), e1 = axisOf(one), cap = at(one, newest), turn = Math.acos(Math.max(-1, Math.min(1, (dot(n, was.n) + dot(e1, was.e1) + dot(cross(n, e1), was.e2) - 1) / 2)));
+    return seenOf(holes.map((q) => at(one, q)), look.caps.map((q) => at(one, q)), s.points({ n, e1 })) + 0.1 * (dot(cap, UP) + Math.min(0, dot(cap, RIGHT))) - 0.3 * turn - 2 * Math.max(0, turn - 1.6);
+  };
+  const middle = s.next ? null : stand([]);
+  const one = middle ? best(ROUND.map((a) => and(middle, asideBy(capOf(middle), a))), worth) : [2, 4, 6].map((times) => stand(aimAt(s, look, times))).sort((a, b) => off(a) - off(b))[0];
+  const { aim, tips } = best(ROUND.map((angle) => and(one, { axis: EYE, angle })), (all) => worth(all) - 10 * look.caps.reduce((sum, q) => sum + tooLow(at(all, q)), 0));
+  return { aim, tips };
 }
 /** Where the pair's two edges meet when a purse has shut, on the ball L that the step begins on: a site there. */
 export const cornerOf = (s, L) => { const [g] = rimsOf(s); return siteBeside(L.sites[g.site].site, g.r1 * L.R, g.a1 + Math.PI); };
@@ -160,6 +162,6 @@ export function arrived(s) {
   }
   g.loops.forEach((loop, i) => look.turns.set(keys[i], beginsAt(s, g, loop, look.rims.get(keys[i])) / TAU));
   if (s.info.kind === 'crosscap') look.axes.set(g.site, seamAxis(g));
-  else if (s.next) look.aim = aimAt(s, look, 2);             // (each of the pair's two edges counts twice, and all that stands on the ball once)
+  else if (s.next) Object.assign(look, { aim: aimAt(s, look, 2), tips: [] });      // (each of the pair's two edges counts twice, and all that stands on the ball once)
   return look;
 }
