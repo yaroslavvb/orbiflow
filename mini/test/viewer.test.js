@@ -134,17 +134,23 @@ test('the full app gets the same view, in its own words, wherever this page stan
 });
 
 test('a link of the full app opens by the room that its picture has beside the toolbar', () => {
-  // That lays a rosette with many cells by the corners of its room, and one with a few by the nearer side.
-  for (const [sig, radius] of [
-    ['*7.', (width) => Math.hypot(width, 908) / 5.76],
-    ['5.', () => 908 / 6.4],
-  ]) {
-    const { eye, open } = stand(`#k=${sig}&v=-3.2_-3.2_0&z=2`, { width: 1717, height: 908 });
-    close(eye.view().radius, 2 * 1.65 * radius(1717), sig);
-    eye.resize(362);
-    open();
-    close([eye.view().radius, eye.view().center[0]], [2 * 1.65 * radius(1355), 1355 / 2], sig);
-  }
+  // That lays a rosette with many cells by the corners of its room, and one with a few by the nearer side. In
+  // Spacesheep's frame on the laptop the room is a little higher than wide.
+  for (const [width, height, beside] of [
+    [1717, 908, 362],
+    [1325, 1082, 316],
+  ])
+    for (const [sig, radius] of [
+      ['*7.', (width) => Math.hypot(width, height) / 5.76],
+      ['5.', (width) => Math.min(width, height) / 6.4],
+    ]) {
+      const { eye, open } = stand(`#k=${sig}&v=-3.2_-3.2_0&z=2`, { width, height });
+      close(eye.view().radius, 2 * 1.65 * radius(width), sig);
+      eye.resize(beside);
+      open();
+      const room = width - beside;
+      close([eye.view().radius, eye.view().center[0]], [2 * 1.65 * radius(room), room / 2], sig);
+    }
   // The plane around a mere dot fills the window, as a wallpaper does.
   const { eye } = stand('#k=.', { width: 1717, height: 908 });
   eye.resize(362);
