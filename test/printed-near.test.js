@@ -167,14 +167,20 @@ test('where an assignment gives the copies colours of their own, each place is r
 });
 
 test('a slide of the pattern moves the places read with it, and other copies are sought once it has gone some way', () => {
-  const { print, frame, page, told, m } = stand(HIS_OO, 'jets'), near = frame().near, zoom = told.zoom;
-  const slide = (d) => { const next = decode(HIS_OO); shift(next, tx(d)); page.view.m = { ...m, st: { ...m.st, view: next.st.view } }; print.paint(true); };
+  const slid = (kind) => {
+    const s = stand(HIS_OO, kind);
+    return { ...s, slide(d) { const next = decode(HIS_OO); shift(next, tx(d)); s.page.view.m = { ...s.m, st: { ...s.m.st, view: next.st.view } }; s.print.paint(true); } };
+  };
+  const { frame, page, told, slide } = slid('chain'), near = frame().near, zoom = told.zoom;
   slide(0.1);
   assert.equal(frame().near, near, 'a tenth of a unit: the same copies');
   assert.equal(frame().view, page.view.m.st.view, 'read by the view of now');
   assert.equal(told.zoom, zoom);
   slide(0.5);
   assert.notEqual(frame().near, near, 'half a unit: others');
+  // (a flow is read off a picture about a place of the surface's own, wherever the Pattern has gone: coat-place.js)
+  const flow = slid('jets'), had = flow.frame(), lens = flow.told.zoom;
+  for (const d of [0.1, 0.5, 1.5]) { flow.slide(d); assert.ok(flow.frame().near === had.near && flow.frame().view === had.view && flow.told.zoom === lens, `${d}`); }
 });
 
 test('slid while it stood closed, the figure opens onto the pattern as it stands now, and not as it stood before', () => {

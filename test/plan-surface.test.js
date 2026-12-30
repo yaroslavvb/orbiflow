@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { coatGround, coatPixels, edgesSwift, momentSize } from '../src/plan-surface.js';
+import { coatGround, coatInk, coatPixels, edgesSwift, inkAfterWorn, momentSize } from '../src/plan-surface.js';
 import { GPU_CLASSES } from '../src/device-profile.js';
 import { DEVICES } from '../tools/lib/devices.mjs';
 
@@ -37,6 +37,19 @@ test('the stage off the screen has the most pixels its texture takes on the lapt
   assert.equal(coatPixels(undefined), 0);
   // (no more than a picture that the device draws anyway: its own screen's Pattern)
   for (const d of DEVICES.filter((d) => !d.touch)) assert.ok(coatPixels('desktop_high') ** 2 <= d.viewport.width * d.viewport.height * d.dpr ** 2, d.id);
+});
+
+test('the ink that a figure wears has more cells on the laptop and nowhere else, where it asks for more than the fewer; on a lower level of the quality it has those', () => {
+  for (const gpu of [...GPU_CLASSES, 'another', undefined, '']) for (const webkit of [false, true]) for (const tier of [0, 1, 2, 3]) {
+    const got = [0, 400, 1200, 1300, 9000].map((asks) => coatInk(gpu, webkit, tier, asks)), name = `${gpu}${webkit ? ' in WebKit' : ''} on level ${tier}`;
+    if (gpu !== 'desktop_high' || webkit) assert.deepEqual(got, [0, 0, 0, 0, 0], name); else assert.deepEqual(got, tier ? [0, 1024, 1024, 1024, 1024] : [0, 1024, 1024, 1408, 1408], name);
+  }
+});
+
+test('and once no figure wears it the ink keeps those cells until the Pattern\'s window is as good as whole, or the quality goes down', () => {
+  for (const window of [0, 0.3, 0.9]) assert.equal(inkAfterWorn(1024, 1408, window, 0), 1408, String(window));
+  assert.equal(inkAfterWorn(1024, 1408, 0.98, 0), 1024);
+  for (const window of [0, 0.5, 1]) assert.equal(inkAfterWorn(512, 1408, window, 1), 512);
 });
 
 test('a figure without a picture yet wears the ground that its print begins on: black under the Jets in the dark, as the stage has it', () => {

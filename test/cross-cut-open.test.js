@@ -68,6 +68,8 @@ test('with the scissors on, Unfold\'s sheet of paper has its print from the figu
     const disc = { cellScale: 1, whole: true, cover: 1, scaleE: 200, setChart() {}, setZoom() {}, invalidateSize() {} }, stage = { setTorusUnfold() {}, setSkin() {}, setTorusTile() {}, card: () => 'desktop_high' };
     const print = createTorusPrint({ stage, stage2: { querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, top: 0, width: 580, height: 580 }) }, disc, page, isDark: () => true });
     print.reset('paint', 1); print.paint();
+    // (the Jets are read off several copies while the figure is shut, coat-place.js, and the paper lies in one place of the pattern: it is asked for, and there with the next picture)
+    if (kind === 'jets' && wears) { assert.ok(!print.worn(), why); print.paint(); print.paint(); }
     const worn = print.worn();
     assert.equal(!!worn, wears, why);
     if (!worn) continue;

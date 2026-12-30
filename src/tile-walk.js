@@ -150,6 +150,14 @@ export function uhpFrustumEqual(a, b) {
     && Math.abs((a.coreZ || 0) - (b.coreZ || 0)) <= 0.02 * Math.max(1, a.coreZ || 0);
 }
 
+/** The same tiles (tilesWithin) as they stand in the picture whose view is `from`, told from the tile that the page stands on: those whose middles are within zmax of that picture's. null: in the page's own. */
+export function tilesAbout({ geo, st }, zmax, from = null, max = 60000) {
+  if (!from) return tilesWithin(geo, zmax, { max });
+  if (!st.elementary) return tilesWithin(geo, zmax, { from: { y: st.root, par: 0, M: from }, max });
+  const T = mul(from, inv(st.view)), far = Math.acosh(Math.max(1, T[8]));
+  return tilesWithin(geo, Math.cosh(Math.min(12, Math.acosh(Math.max(1, zmax)) + far)), { max }).map((t) => ({ ...t, M: mul(T, t.M) })).filter((t) => t.M[8] <= zmax * (1 + 1e-9));
+}
+
 /**
  * The tiles whose centre has height at most zmax (cosh of its distance from the picture's centre), walking from the
  * tile `from` (default: the standing root). `cross` (optional) says which cuts the walk may cross.

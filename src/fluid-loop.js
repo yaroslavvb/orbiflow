@@ -38,7 +38,7 @@ import { createFluidPaint } from './fluid-paint.js';
 import { createFluidFeed } from './fluid-feed.js';
 import { createFluidStep } from './fluid-step.js';
 import { createFluidTold } from './fluid-told.js';
-import { density } from './browser.js';
+import { coatGain, density } from './browser.js';
 import { restedFor } from './ahead.js';
 import { engineDraws } from './print-kinds.js';
 
@@ -61,6 +61,7 @@ const STILL_MS = 500;
  *   canvas, stage2, fluidBarEl, fluidBtns
  *   getModel(), getPrintKind(), getChartKind(), getUhpAngle(), isDark(), isShown2(), isDecomposing()
  *   isToBeWorn()?     is the Surface about to wear the print, and the figure for it still to come (page-print.js, takeUp)?
+ *   getWornInk()?     how many cells a side the closed figure that wears the picture asks of the piece's ink (plan-surface.js, coatInk); 0: as many as the Pattern has. getWornWithin()?: within how much of the disc's radius it reads the picture
  *   getProgramme()?   what the Jets' engine is fed while getPrintKind() says `jets`: `jets` (where there is none),
  *                     or `waves`, the Ripples print (waves.js), which has the Jets' place on the page and a renderer
  *                     of its own (waves-gl.js): the engine rests
@@ -245,6 +246,7 @@ export function createFluidLoop(deps) {
       cellScale: deps.getCellScale ? deps.getCellScale() : 1,
       subtype: euclidSubtype(m),
       deep: m.kind === 'H' && disc && typeof disc.deep === 'function' ? disc.deep() : null,
+      worn: deps.getWornInk?.() ?? 0, wornWithin: deps.getWornWithin?.() ?? 1, slides: domain.isRebuilding(), finer: coatGain(),
       ...(extra || {}),
     };
   }

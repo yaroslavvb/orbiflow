@@ -21,6 +21,8 @@ export const screenDensity = () => Math.min(2, (typeof window !== 'undefined' &&
 let coat = 0, share = 1;
 /** The Pattern's canvases are to have so many while they are painted off the screen and the Surface wears them (torus-print.js, fill). 0: as the screen has it. */
 export const setCoatDensity = (k) => { coat = k; };
+/** So many times as many, each way, as the screen has: a meter asks, where the Pattern is in sight as well, in the small pane beside the scissors. */
+export const coatGain = () => (coat ? coat / screenDensity() : 1);
 /** They are to have this part of them, each way: all, but while a print moves on a small card at the lowest level (page-lod.js). */
 export const setDensityShare = (k) => { share = k; };
 export const densityShare = () => share;

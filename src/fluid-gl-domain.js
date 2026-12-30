@@ -78,7 +78,9 @@ export function installDomain(ctx) {
   const wantAdaptiveDyeRes = (domain, ...how) => shared(domain, 'ink', inkSide(wantDyeOf(domain, ...how), ctx.softer.ink));
   /** The same for a picture that is not softer. */
   const wholeDyeRes = (domain, ...how) => shared(domain, 'ink', wantDyeOf(domain, ...how));
-  const wantDyeOf = (domain, chart = 'disc', zoom = 1, tier = ctx.lastRenderTier, dyeOnlyNow = ctx.dyeOnly, lastCanvasW = ctx.lastCanvasW / ctx.softer.size, lastCanvasH = ctx.lastCanvasH / ctx.softer.size) => {
+  // (and no fewer than the closed figure asks for that wears a hyperbolic piece: plan-surface.js, coatInk)
+  const wantDyeOf = (domain, ...how) => Math.max(shownDyeOf(domain, ...how), domain?.kind === 'H' ? ctx.worn : 0);
+  const shownDyeOf = (domain, chart = 'disc', zoom = 1, tier = ctx.lastRenderTier, dyeOnlyNow = ctx.dyeOnly, lastCanvasW = ctx.lastCanvasW / ctx.softer.size, lastCanvasH = ctx.lastCanvasH / ctx.softer.size) => {
     const { isPhone, isTouch } = ctx.dev, { domHx, domHy } = ctx;
     const stepRate = ctx.readKnob('fluid.stepRate');
     const displayFilter = adaptiveGridDisplayFilter(stepRate);
@@ -187,6 +189,7 @@ export function installDomain(ctx) {
    */
   function fitGrids(domain, preserve) {
     seedCanvasDimsFromOverlay();
+    if (domain.kind !== 'H') ctx.worn = 0;
     const was = { cx: ctx.domCx, cy: ctx.domCy, hx: ctx.domHx, hy: ctx.domHy };
     setBox(domainBox(domain));
     const wantSimRes = wantAdaptiveSimRes(domain, ctx.lastRenderChart);

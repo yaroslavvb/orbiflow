@@ -10,28 +10,29 @@
 // nearest the middle, and the picture is drawn only as large as those reach: oo 2.5 to 2.7, ooo 4.1 to 4.5. (Not where the
 // copies differ, by an assignment of colours and times: torus-print.js asks.)
 //
-//   nearCopies(model, rule, mesh, home, ready, handed)   -> { tri, places, parts: [{ first, count, start, from, at }], reach }
+//   nearCopies(model, rule, mesh, home, ready, handed, seen, within)   -> { tri, places, parts: [{ first, count, start, from, at }], reach }
 //        the mesh in parts, as skinParts lays it (ready: it is in parts already, as a shape that is cut is: body-figure.js) (from: where a part's places begin), its triangles sorted by the copy they are
 //        read off. at: from the part's own frame to the model's home frame, at that copy. reach: how far from the middle of
-//        the picture, as the view stands, the farthest of them lies. handed: no copy is read that is a mirror image, for such a one has other colours (pebbles.js, turnsInk)
+//        the picture, as the view stands, the farthest of them lies. handed: no copy is read that is a mirror image, for such a one has other colours (pebbles.js, turnsInk).
+//        seen: the view by which the picture is drawn, where that is none of the Pattern's (coat-place.js);  within: how far from its middle the copies are to be looked for first, where it is known that none is needed from farther off
 //
 // Pure: no DOM, no GL.
 
 import { apply, det, inv, mul } from './hyp.js';
-import { tilesWithin } from './tile-walk.js';
+import { tilesAbout } from './tile-walk.js';
 import { skinParts } from './skin-print.js';
 
 /** The copies that are asked, by how far from the middle of the picture they stand. More are sought where one of the hexagons has none so near. */
 const FAR = [3.6, 4.6, 5.6, 6.6];
 
-export function nearCopies(model, rule, mesh, home, ready = null, handed = false) {
-  const made = ready || skinParts(rule, mesh, home), { tri, places } = made, back = inv(model.st.view);
+export function nearCopies(model, rule, mesh, home, ready = null, handed = false, seen = null, within = 0) {
+  const made = ready || skinParts(rule, mesh, home), { tri, places } = made, back = inv(seen ?? model.st.view);
   // (of which hand the surface's own copy is there is told by where its way begins, with the view in it as the copies have it: fine-pictures.js, copiesOf)
   const key = (y, side, over) => 4 * y + 2 * side + (handed && over ? 1 : 0), wanted = made.parts.map(({ start }) => key(start.at[0], start.at[2] & 1, start.at[1]));
   let by = null;
-  for (const R of FAR) {
+  for (const R of within > 0 ? [within, ...FAR] : FAR) {
     by = new Map();
-    for (const t of tilesWithin(model.geo, Math.cosh(R))) if (t && t.y >= 0) { const k = key(t.y, t.par ? 1 : 0, det(t.M) < 0), l = by.get(k); if (l) l.push(t.M); else by.set(k, [t.M]); }
+    for (const t of tilesAbout(model, Math.cosh(R), seen)) if (t && t.y >= 0) { const k = key(t.y, t.par ? 1 : 0, det(t.M) < 0), l = by.get(k); if (l) l.push(t.M); else by.set(k, [t.M]); }
     if (wanted.every((k) => by.has(k))) break;
   }
   if (!wanted.every((k) => by.has(k))) return null;

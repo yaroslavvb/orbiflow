@@ -301,6 +301,14 @@ const DYE_STEP_PREAMBLE_GLSL = `
   vec2 vel = texture(uVelocity, uv).xy;
   vec2 stepUv = uMode == 1 ? (uDt * vec2(uInv.x * vel.x + uInv.y * vel.y, uInv.z * vel.x + uInv.w * vel.y)) : ((uDt / (2.0 * uDomHalf * lamH(uv, uDomCenter, uDomHalf))) * vel);`;
 
+// The same way by the flow at its middle, and the way on (onUv) by that at its own, as a window's carrying has them (fluid-zoom-shaders.js): for the ink of a hyperbolic piece that a closed figure wears, which has a side a few cells wide (fluid-gl-ink.js,
+// INK_H_RIBBON_FS). By the flow at the texel the way back and the way on do not meet where a stream turns: they miss each other by the step's square over the bend's radius, on the inside of a bend by several cells. The mending took that for ink that was
+// lost, and wrote it into the side at each step: a comb, a tooth to a step, in the bend of the magenta stream of 2223 beside its nozzle (Tue 29 Dec 2026).
+const DYE_MIDWAY_GLSL = `
+  vec2 halfBack = heldIn(uv, uv - 0.5 * stepUv), halfOn = heldIn(uv, uv + 0.5 * stepUv), span = uDt / (2.0 * uDomHalf);
+  stepUv = (span / lamH(halfBack, uDomCenter, uDomHalf)) * texture(uVelocity, halfBack).xy;
+  vec2 onUv = (span / lamH(halfOn, uDomCenter, uDomHalf)) * texture(uVelocity, halfOn).xy;`;
+
 // Both end with this: the soaking of bare ground, the ends of the ink at a strip's sides, a rosette's rim and a funnel's, and
 // the colours of the copy.
 function dyePostGLSL(seepTex) {
@@ -324,23 +332,24 @@ function dyePostGLSL(seepTex) {
 }
 
 // The ink carried back along the flow for a step, in one pass.
-export const ADVECT_DYE_FS = GLSL_HDR + DYE_STEP_UNIFORMS_GLSL + `
+const advectDyeFS = (midway = '') => GLSL_HDR + DYE_STEP_UNIFORMS_GLSL + `
 out vec4 o;` + HYP_MINKOWSKI_GLSL + HELD_IN_GLSL + ROSETTE_GLSL + SAMPLE_IDX_GLSL + COLOR_TWIST_GLSL + FOLD_DYE_GLSL + `
-void main() {` + DYE_STEP_PREAMBLE_GLSL + `
+void main() {` + DYE_STEP_PREAMBLE_GLSL + midway + `
   vec2 uvPrev = uMode == 1 ? (uv - stepUv) : heldIn(uv, uv - stepUv);
   if (uMode == 1 && uFrieze != 0) uvPrev.y = clamp(uvPrev.y, 0.001, 0.999);
   vec4 outC = uDissip * textureLod(uDye, uvPrev, 0.0);
   outC = clamp(outC, vec4(0.0), vec4(1.0));
 ` + dyePostGLSL('uDye') + `
 }`;
+export const ADVECT_DYE_FS = advectDyeFS(), ADVECT_DYE_MIDWAY_FS = advectDyeFS(DYE_MIDWAY_GLSL);
 
 // The same, mended by the way on (MacCormack): uDyeHat is the ink as ADVECT_DYE_FS carried it.
-export const MACCORMACK_DYE_FS = GLSL_HDR + DYE_STEP_UNIFORMS_GLSL + `
+const macCormackDyeFS = (midway = '', onUv = 'stepUv') => GLSL_HDR + DYE_STEP_UNIFORMS_GLSL + `
 uniform sampler2D uDyeHat;
 out vec4 o;` + HYP_MINKOWSKI_GLSL + HELD_IN_GLSL + ROSETTE_GLSL + SAMPLE_IDX_GLSL + COLOR_TWIST_GLSL + FOLD_DYE_GLSL + `
-void main() {` + DYE_STEP_PREAMBLE_GLSL + `
+void main() {` + DYE_STEP_PREAMBLE_GLSL + midway + `
   vec2 uvBack = uMode == 1 ? (uv - stepUv) : heldIn(uv, uv - stepUv);
-  vec2 uvFwd = uMode == 1 ? (uv + stepUv) : heldIn(uv, uv + stepUv);
+  vec2 uvFwd = uMode == 1 ? (uv + ${onUv}) : heldIn(uv, uv + ${onUv});
   if (uMode == 1 && uFrieze != 0) {
     uvBack.y = clamp(uvBack.y, 0.001, 0.999);
     uvFwd.y = clamp(uvFwd.y, 0.001, 0.999);
@@ -356,6 +365,7 @@ void main() {` + DYE_STEP_PREAMBLE_GLSL + `
   outC = clamp(outC, vec4(0.0), vec4(1.0));
 ` + dyePostGLSL('uDyeHat') + `
 }`;
+export const MACCORMACK_DYE_FS = macCormackDyeFS(), MACCORMACK_DYE_MIDWAY_FS = macCormackDyeFS(DYE_MIDWAY_GLSL, 'onUv');
 
 // Bare ground soaks up thin ink from about it, in a pass of its own: the two above do it as they carry.
 export const SEEP_DYE_FS = GLSL_HDR + `
