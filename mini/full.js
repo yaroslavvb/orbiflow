@@ -1,7 +1,7 @@
 // The full app beside this one, for the links between the two. At the same zoom it shows some charts larger or smaller
 // than we do. And where a map repeats it tells the slide of that with the turn of the ball, in the numbers of v.
 import { fold } from './fold.js';
-import { TAU, times } from './math.js';
+import { TAU, clamp, times } from './math.js';
 import { copyOf } from './time-color.js';
 
 // So many cells of a surface lie around its highest center, one for each turn and twice as many with a mirror or a glide.
@@ -12,6 +12,10 @@ function cellsAround({ features, walls }) {
 // It has so many `units` of a plane in a view radius for 2222, and more where the lattice is larger, so that a cell of
 // it looks as large on every surface.
 export const wideIn = (scene, units = 2.35) => units * Math.sqrt(Math.max(1, cellsAround(scene) / 2));
+
+// How much of a wide window its card takes from a round picture. In a narrow one we leave as much as our toolbar has.
+export const cardIn = (width, height) =>
+  width < 900 ? 360 : clamp(Math.min(0.27 * width, 0.5 * width - 0.32 * height), 300, 360);
 
 // How large it shows a chart, beside ours at the same zoom, in a window of so many pixels.
 function largerIn([width, height], { scene, chart }) {
@@ -30,9 +34,8 @@ function largerIn([width, height], { scene, chart }) {
   return sizes[chart.id] ?? 1;
 }
 
-// The pose of a link, or as much of it as that tells, our own or in the words of the full app. In the hyperbolic plane
-// those tell a view from a piece of the surface, which can lie some walls away. So it goes home over them, and takes
-// the inks and the clock along.
+// The pose of a link, or as much of it as that tells, our own or in the words of the full app. A piece of a hyperbolic
+// surface can lie some walls away, and what is told from it goes home over them with its inks and its clock.
 export function poseIn(room, state, { pose, v, copy, zoom, pan, ball } = {}) {
   if (pose) return { ...pose, ball };
   const { scene, chart, tc } = state;

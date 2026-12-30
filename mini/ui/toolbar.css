@@ -29,7 +29,7 @@
 #dock {
   --top: max(8px, env(safe-area-inset-top));
   top: var(--top);
-  width: 352px; /* with the 8 beside it as much as the card of the full app has */
+  width: 354px;
   max-width: calc(100vw - var(--right) - max(8px, env(safe-area-inset-left)));
   max-height: calc(100dvh - var(--top) - var(--bottom) - var(--key) - 8px);
   display: flex;

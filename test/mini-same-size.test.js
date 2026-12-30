@@ -7,10 +7,12 @@
 // pages, which a browser is asked (REQUESTS.md has that).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { catalog } from '../mini/catalog.js';
 import { fold, homeOf } from '../mini/fold.js';
+import { cardIn } from '../mini/full.js';
 import { through } from '../mini/lens.js';
-import { I3, apply, inv, mul, placeOf, range, rotation, spaces, unit } from '../mini/math.js';
+import { I3, apply, clamp, inv, mul, placeOf, range, rotation, spaces, unit } from '../mini/math.js';
 import { prints } from '../mini/prints.js';
 import { surface } from '../mini/surface.js';
 import { assign } from '../mini/time-color.js';
@@ -23,12 +25,14 @@ import { baseFluidDomain, picToDomMatrix, picToPieceRaw, tcPlanOn, tcSetRetryMs 
 import { cutsOf, decode as readModel, encode as surfaceWords, piecesOf, refreshView, settle, shift, viewToken } from '../src/model.js';
 import { createPageAsk } from '../src/page-ask.js';
 import { createPageUrl } from '../src/page-url.js';
+import { looseWeave } from '../src/page-weave.js';
 import { pathOf } from '../src/play-path.js';
 import { valDir, valTime } from '../src/tc-group.js';
 import { tcLocate, tcViewInto } from '../src/tc-kernel.js';
 import { tcClear, tcGet } from '../src/tc-store.js';
 import { opens, patternUnder } from './_pattern-hand.js';
 import { createPlayRig } from './support/play-rig.js';
+import { DEVICES } from '../tools/lib/devices.mjs';
 
 tcSetRetryMs(0);
 const github = 'https://yaroslavvb.github.io/orbiflow/', SIZE = [1717, 908], [W, H] = SIZE;
@@ -36,13 +40,14 @@ const SPOTS = range(20).map((i) => [(W * ((i % 5) + 0.5)) / 5, (H * (Math.floor(
 
 // ---- the full app
 
-/** It opens an address (its words without #), and stands there. */
-function full(words) {
+/** It opens an address (its words without #), and stands there. plays: with its own Play (page-play.js), S.parts.play. */
+function full(words, { plays = false, size = SIZE } = {}) {
   tcClear();
-  const m = readModel('#' + words), S = patternUnder(m.sig ?? '', { model: m, size: SIZE, chart: new URLSearchParams(words).get('chart') });
+  const m = readModel('#' + words), S = patternUnder(m.sig ?? '', { model: m, size, chart: new URLSearchParams(words).get('chart'), plays });
   opens(S, words);
   // (the ring closes where the colours and the times meet)
-  S.parts.timeColor = { tcFluidDomain: () => (tcGet().sig ? tcPlanOn(m, baseFluidDomain(m)) : null), tcBase: () => null }; S.parts.charts.syncRingCopies();
+  S.parts.timeColor = { tcFluidDomain: () => (tcGet().sig ? tcPlanOn(m, baseFluidDomain(m)) : null), tcBase: () => null, planNow: () => null }; S.parts.charts.syncRingCopies();
+  Object.assign(S.parts.scene, { looseWeave: () => looseWeave(m), wv: null });
   return S;
 }
 const planOf = (m) => (tcGet().sig ? tcPlanOn(m, baseFluidDomain(m))?.tc ?? null : null);
@@ -60,8 +65,8 @@ function press({ page, disc, m }, play = null) {
   };
   return createPageUrl({ page, ask, parts: new Proxy(own, { get: (o, k) => o[k] ?? nothing() }), dom: { framed: false } });
 }
-const mini = (link) => stand(link.slice(link.indexOf('#')), { width: W, height: H });
-const fromMini = (app) => full(new URL(app.fullAddress()).hash.slice(1));
+const mini = (link, [width, height] = SIZE) => stand(link.slice(link.indexOf('#')), { width, height });
+const fromMini = (app, size) => full(new URL(app.fullAddress()).hash.slice(1), { size });
 
 // ---- the two beside one another
 
@@ -111,13 +116,29 @@ function wordsByLot(sig, chart) {
 const farOff = (views, much, far) => { const off = views.map((view) => [view, far(view)]).filter(([, d]) => !(d <= much)); return [`${off.length} of ${views.length}`, ...off.slice(0, 5).map(([view, d]) => `${d.toFixed(2)}: ${view}`)]; };
 const none = (views) => [`0 of ${views.length}`];
 
-const atHome = VIEWS.map(([sig, chart]) => `k=${sig}&chart=${chart}&print=jets`), byLot = VIEWS.map((view) => wordsByLot(...view));
+const atHome = VIEWS.map(([sig, chart]) => `k=${sig}&chart=${chart}&print=jets`), byLot = VIEWS.map((view) => wordsByLot(...view)), slid = ['k=.&chart=plane&print=jets&v=1.8480898_0.8461006_5.7914336&z=2.235&pan=0.093031_0.2724403']; // (the plane around a mere dot goes anywhere under a hand)
 test('M opens a view as large as it was and at the same place, on every chart and wherever it stands', () => {
-  assert.deepEqual(farOff([...atHome, ...byLot], 0.1, (words) => { const S = full(words); return most(apart(S, mini(press(S).miniAddress()))); }), none([...atHome, ...byLot]));
+  const views = [...atHome, ...byLot, ...slid];
+  assert.deepEqual(farOff(views, 0.1, (words) => { const S = full(words); return most(apart(S, mini(press(S).miniAddress()))); }), none(views));
 });
 test('and so does an address of the full app that somebody opens in Mini, as near as its digits tell; and with no word for the zoom that is one', () => {
   const views = byLot.map((words, i) => (i % 2 ? words : words.replace(/&(z|pan)=[^&]*/g, '')));
   assert.deepEqual(farOff(views, 1.6, (words) => { const S = full(words); return most(apart(S, mini('#' + press(S).fullAddress()))); }), none(views));
+});
+
+// (Mercator's map goes by the shorter side of its window, and a rosette with many cells by its corners. In a pane of another shape than the window, as on a phone, a picture is as large as each page has room for it)
+test('and in an upright window, both ways', () => {
+  const size = [443, 771], spots = SPOTS.map(([x, y]) => [(x * size[0]) / W, (y * size[1]) / H]), views = VIEWS.filter(([sig, chart]) => ['peirce', 'mercator', 'riemann', 'plane'].includes(chart)).map((view) => wordsByLot(...view));
+  assert.deepEqual(farOff(views, 0.1, (words) => {
+    const S = full(words, { size }), app = mini(press(S).miniAddress(), size);
+    return Math.max(most(apart(S, app, spots)), most(apart(fromMini(app, size), app, spots)));
+  }), none(views));
+});
+test('beside the toolbar here a round picture has the room that it has beside the card there, in every wide window', () => {
+  const css = readFileSync(new URL('../src/page.css', import.meta.url), 'utf8'), wide = /@media \(min-width: (\d+)px\) and \(min-aspect-ratio: 6\/5\) and \(min-height: (\d+)px\) \{\s*html\.bleed:not\(\.toy\) \{ --col: clamp\((\d+)px, min\((\d+)vw, (\d+)vw - (\d+)vh\), (\d+)px\)/;
+  const [, across, high, least, part, half, less, most] = css.match(wide).map(Number), sizes = [...DEVICES.map(({ viewport }) => [viewport.width, viewport.height]), [1200, 800], [1000, 700], [2560, 1080]].filter(([w, h]) => w >= across && h >= high && w / h >= 1.2);
+  assert.ok(sizes.length > 7);
+  for (const [w, h] of sizes) assert.ok(Math.abs(cardIn(w, h) - clamp(Math.min(part * w, half * w - less * h) / 100, least, most)) < 1e-9, `${w} by ${h}: ${cardIn(w, h)}`);
 });
 
 // (its own words for the camera mean what they meant: a view radius is 0.47 of the window's shorter side at a zoom of 1. And an address that names a surface alone opens as Mini opens one, whichever app somebody took it from)
@@ -160,13 +181,15 @@ test('"Full" shows the marks of the group where Mini has them on, and only there
   for (const print of prints.map(({ id }) => id)) for (const on of [false, true]) assert.equal(fromMini(mini(`#k=*442&print=${print}&marks=${+on}`)).page.choice.marksHis, on, print);
 });
 
-// Three links that the page made past 16 times (test/open-from-link.test.js), nearer still, and views of Mini nearer than a flat or a round chart of the full app goes.
+// Three links that the page made past 16 times (test/open-from-link.test.js) and two bands, nearer still, and views of Mini nearer than a flat or a round chart of the full app goes. (There a strip's line and a rosette's point stay in the pane, disc.js,
+// mostOut: from five times on, what lies far beside them is not kept.)
 test('nearer than the other app goes the middle of the window stays in the middle, and past 16 times the whole view stays as it was', () => {
   const deep = [
     'k=4444&v=1_-3.1340995548_0.3561310658_2.9390040386&lz=3.778713&dr=26.015105&da=-0.77953&dm=1.043813_0.206747_-0.363716_-10.171838_16.819773_19.63087_-10.176238_16.791292_19.659688',
     'k=222222&v=1_3.0265626139_1.2639725321_-0.9781781777&lz=3.303304&dr=10.571945&da=-0.589595&dm=-0.965104_-1.638757_-1.617699_12.178836_6.349954_13.698393_12.176021_6.481314_13.829784',
     'k=ooo&v=3_0.6473693969_0.4288017878_-0.214303565&lz=3.778713&dr=26.015105&da=-0.77953&dm=0.980449_-0.403813_0.352627_16.781633_18.773746_25.161016_16.780479_18.751442_25.183349',
-  ], nearer = deep.map((words) => words.replace(/lz=[^&]*/, 'lz=5.7'));
+    'k=*642&chart=band&v=0_1.2_0.7_2&z=40', 'k=23i&chart=band&v=0_-2_0.4_0.3&z=22',
+  ], nearer = deep.map((words) => words.replace(/lz=[^&]*/, 'lz=5.7').replace(/&z=.*/, '&z=300'));
   assert.deepEqual(farOff(deep, 1, (words) => { const S = full(words); return most(apart(S, mini(press(S).miniAddress()))); }), none(deep));
   assert.deepEqual(farOff(nearer, 0.1, (words) => { const S = full(words); return most(apart(S, mini(press(S).miniAddress()), [[W / 2, H / 2]])); }), none(nearer));
   const near = VIEWS.filter(([sig, chart]) => surface(sig).kind !== 'H' && !['strip', 'ring'].includes(shownAs(sig, chart)) && !(chart === 'plane' && surface(sig).figure)).map(([sig, chart]) => {

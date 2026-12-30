@@ -113,8 +113,7 @@ export function ui(viewer, fit, recount) {
     el('div.bar.row', form, play, centre, bare),
     el('div.tools', layers, view, time),
   );
-  const dock = document.querySelector('#dock');
-  dock.append(toolbar, notice, sheet);
+  const dock = el('aside#dock', { ariaLabel: 'Pattern controls' }, toolbar, notice, sheet);
   const pause = el('button#pause.floating', () => icon(state.paused ? 'play' : 'pause'), {
     label: () => (state.paused ? 'Resume' : 'Pause') + ' animation (Space)',
     onclick: () => flip('paused'),
@@ -124,7 +123,7 @@ export function ui(viewer, fit, recount) {
     hidden: true,
     onclick: () => pictureOnly(false),
   });
-  document.body.append(pause, exit, bar, catalog.dialog);
+  document.body.append(dock, pause, exit, bar, catalog.dialog);
 
   function pictureOnly(on) {
     dismiss();

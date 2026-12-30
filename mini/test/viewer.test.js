@@ -145,6 +145,10 @@ test('a link of the full app opens by the room that its picture has beside the t
     open();
     close([eye.view().radius, eye.view().center[0]], [2 * 1.65 * radius(1355), 1355 / 2], sig);
   }
+  // The plane around a mere dot fills the window, as a wallpaper does.
+  const { eye } = stand('#k=.', { width: 1717, height: 908 });
+  eye.resize(362);
+  close(eye.view().center, [1717 / 2, 908 / 2]);
 });
 
 test('a link tells on which copy of its path Play goes along', () => {
