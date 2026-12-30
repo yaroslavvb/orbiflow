@@ -11,7 +11,7 @@
 //   coatInk(gpuClass, webkit, tier, asks)   and where the print is a flow, whose picture is made of the piece's own ink: how many
 //                                        cells a side that ink has for the closed figure, which asks for `asks` of them to have one
 //                                        to a pixel of the screen (coat-place.js); 0: as many as the Pattern has
-//   inkAfterWorn(want, has, window, tier)   how many it has once no figure wears it any more
+//   inkAfterWorn(want, has, shown, tier)   how many it has once no figure wears it any more
 //   coatGround(print, dark)              the color that such a print begins on, and that a figure wears until its first picture
 //   edgesSwift(gpuClass, step, was)      do the edges of the tiles go so fast at the end of Unfold, CSS px a picture, that they are
 //                                        drawn a pixel to a CSS pixel for their shutter, and not as fine as the canvas? was: they
@@ -63,11 +63,11 @@ export function coatInk(gpuClass, webkit, tier, asks) {
 }
 
 /**
- * The Pattern has its window again where it is brought nearer, and that takes the ink that it begins with from the piece: so the piece has its finer ink until the window is as good as whole (`window`: how much of it is shown, 0 to 1). Where
+ * The Pattern has its window again where it is brought nearer, and that takes the ink that it begins with from the piece: so the piece has its finer ink until the window is as good as whole (`shown`: how much of it is there, 0 to 1). Where
  * there is none it stays: on the coarser grid the streams are laid as round soft spots, and every nozzle had a glow about it from one picture to the next.
  */
 const WINDOW_WHOLE = 0.97;
-export const inkAfterWorn = (want, has, window, tier) => (window >= WINDOW_WHOLE || tier > 0 ? want : has);
+export const inkAfterWorn = (want, has, shown, tier) => (shown >= WINDOW_WHOLE || tier > 0 ? want : has);
 
 /**
  * [from so many CSS px a picture on, and until it is no more than so many]. The coarser picture costs less: on an M4, at the laptop's size, 1.1 to 1.8 ms over the sharp edges, where the finer one is 1.8 to 2.2 (442, Sun 27 Dec 2026). Beside

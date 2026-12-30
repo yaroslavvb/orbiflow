@@ -12,6 +12,7 @@ const FILES = fs.readdirSync(SRC).filter((f) => f.endsWith('.js') && f !== 'page
 /** Those that use what the reader in Node does not know: whole numbers of the card's own kind and its shifts, isnan, inverse, centroid, and the older language of `varying`. All of them were built by a real card that day. */
 const NOT_READ = new Set([
   'clocks-ball-gl.js BALL_FS', 'clocks-shutter-gl.js FRAG', 'fidelity-math.js TC_INK_FS', 'fluid-gl-ink.js INK_E_FS', 'fluid-gl-ink.js INK_E_VS', 'fluid-gl-ink.js INK_H_FS', 'fluid-gl-ink.js INK_H_VS',
+  'fluid-gl-ink.js INK_H_RIBBON_FS', 'fluid-gl-ink.js INK_H_RIBBON_VS',
   'gl3-printed.js PRINTED_VERTEX', 'open-plain.js PLAIN_VERTEX',
 ]);
 
