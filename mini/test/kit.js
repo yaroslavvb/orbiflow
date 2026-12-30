@@ -196,8 +196,9 @@ export function jets(hash, { seen = () => {}, made = () => {} } = {}) {
       if (old?.width === width && old.height === height) return old;
       old?.release();
       const texture = { live: true }; // a copy of the field shares it
+      const buffers = range(options?.layers ?? 1).map(() => ({}));
       const release = () => (live--, (texture.live = false));
-      return (live++, { width, height, ...options, texture, release });
+      return (live++, { width, height, ...options, texture, buffers, buffer: buffers[0], release });
     },
     load: ({ width, height }) => gpu.field(width, height),
     mipmap: ({ mipmaps }) => assert.ok(mipmaps, 'only a field with mip levels can be shown'),
@@ -271,6 +272,7 @@ export function record(id, now, hz = 60) {
     action: 'pan',
     beat: { nominalMs: 1000 / hz, hz, div: hz / 60, drawHz: 60, refresh: Math.round((now * hz) / 1000) },
     gpu: { simRes: 160, dyeRes: 640, renderW: 800, renderH: 600 },
+    refused: [],
     cpuMs: 4,
     work: { ms: 9, done: now + 9 },
     step: 8,
