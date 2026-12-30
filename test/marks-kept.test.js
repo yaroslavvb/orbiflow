@@ -397,6 +397,22 @@ test('what a click plays round a right click brings to the middle, and a tap wit
   assert.ok(said.plays > 2000 && said.past > 150 && said.corners > 150, JSON.stringify(said));
 });
 
+// Found by a second reader, Tue 29 Dec 2026: with the click asking the copies round the hand everywhere, half of a mark near the rim of 22f and of 23f was dead. A place out in a funnel lies in no tile, and the walk round it began at whichever tile of the cuff
+// the search for it had met first. Before, a click missed them so where the scene was not at hand, as under the Jets.
+test('a point that stands on the cuff of an open funnel, or near it, is found from every side, as far out as the picture has it', () => {
+  let places = 0, out = 0;
+  for (const sig of ['22f', '222f', '23f', '2ff', '22ff', '2f*', 'o2f']) for (const [d, dir] of [[0, 0], [1.5, 0.7], [2.5, 2]]) {
+    const m = makeModel(parseSignature(sig));
+    if (d) { shift(m, mul(rot(dir), mul(tx(d), rot(-dir)))); settle(m); }
+    for (const c of scene(m, 3.4, { cache: false }).cones) for (let k = 0; !c.port && k < 8; k++) {
+      const F = mul(rot(Math.atan2(c.p[1], c.p[0])), tx(dist(ORIGIN, c.p))), a = (k * Math.PI) / 4, p = apply(F, [Math.sinh(0.12) * Math.cos(a), Math.sinh(0.12) * Math.sin(a), Math.cosh(0.12)]);
+      assert.ok(playableNearH(m, p, 0.2)?.cones.some((x) => x.f === c.f && dist(x.p, c.p) < 1e-4), `${sig}, ${d} toward ${dir}: the point ${c.f} at ${c.p.map((v) => v.toFixed(2))}, from ${k * 45} degrees`);
+      places++; if (!locate(m.geo, p)) out++;
+    }
+  }
+  assert.ok(places > 1000 && out > 90, `${places} places, ${out} of them in a funnel`);
+});
+
 test('whoever asks for more than the marks has the whole scene: a thing chosen, the scissors, a slider, a place asked for, a name that shows or fades', () => {
   const whole = (sc) => Array.isArray(sc.tiles) && sc.tiles.length > 0;
   const v = jetsOver('*642', 'disc'), { choice, layout, hand } = v.page, { disc } = v;
