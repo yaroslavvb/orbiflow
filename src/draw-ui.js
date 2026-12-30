@@ -96,8 +96,10 @@ export function createDrawUi(deps) {
   const parts = {};                       // (the parts by name, each made below: a part takes another's function where it uses it)
 
   // ---- what is chosen, and the thing the counts belong to ---------------------------------------------------
-  const pick = (id, M = null, by = 0) => { ui.pickedId = id || null; ui.pickedM = ui.pickedId ? M : null; ui.pickedBy = ui.pickedId ? by : 0; };
+  const pick = (id, M = null, by = 0) => { ui.pickedId = id || null; ui.pickedM = ui.pickedId ? M : null; ui.pickedBy = ui.pickedId ? by : 0; noteBy(); };
   const pickedItem = () => (ui.cur && ui.pickedId ? ui.cur.items.find((x) => x.id === ui.pickedId) || null : null);
+  // (how far round a tube's ring the copy with the two places stood of each thing as it was: a thing is never changed, only replaced. So a step back has the two where he took it, and one on where he left it)
+  const stoodBy = new WeakMap(), noteBy = () => { const it = pickedItem(); if (it) stoodBy.set(it, ui.pickedBy); };
   /** A count of the thing that is chosen, or of the next one made: read, and changed (one step of undo). */
   const optOf = (type, key, own) => { const it = pickedItem(); return it && it.type === type ? it[own] : chosen[key]; };
   const setOpt = (type, key, own, v) => {
@@ -143,8 +145,8 @@ export function createDrawUi(deps) {
   /** A thing he has made goes into the drawing, and is the one that is chosen: one step of undo. (A line may come in two, and `by`: how many repeats nearer it was told: draw-hand.js) */
   function addMade(items, by = 0) { const last = items.at(-1); mine(); addItems(ui.cur, items); pick(last.id, null, by); changed(last.type); }
   /** `next` in the place of the thing of this id: one step of undo. */
-  function putInPlace(id, next, what) { mine(); replaceItem(ui.cur, id, next); changed(what); }
-  const afterHistory = () => { if (ui.pickedId && !ui.cur.items.some((x) => x.id === ui.pickedId)) pick(null); };
+  function putInPlace(id, next, what) { mine(); replaceItem(ui.cur, id, next); noteBy(); changed(what); }
+  const afterHistory = () => { const it = pickedItem(); if (!it) pick(null); else ui.pickedBy = stoodBy.get(it) ?? ui.pickedBy; };
   const doUndo = () => { if (ui.cur && !ui.solving && undo(ui.cur)) { stepped(); afterHistory(); changed('undo'); } };
   const doRedo = () => { if (ui.cur && !ui.solving && redo(ui.cur)) { stepped(); afterHistory(); changed('redo'); } };
   const doClear = () => { if (ui.cur && !ui.solving && clearDrawing(ui.cur)) { mine(); pick(null); changed('clear'); } };

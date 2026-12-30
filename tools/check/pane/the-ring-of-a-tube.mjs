@@ -191,7 +191,9 @@ section(`${NOTE}, in Draw with three colors at a Length of 7: every place all th
   const other = await inkAt(P, at(inks.at(-1)?.[0] + 3 + 40));
   if (inks.length && !(other?.[3] > 200 && Math.max(...other.map((v, i) => Math.abs(v - inks[0][1][i]))) > 40)) rows.push(`the next copy of the last mark is ${other}`);
   await act('clear'); await act('tool', 'wheel'); await drag(turn(20, 5));
-  for (const [from, by] of [[20, 200], [220, -310]]) { await drag(turn(from, by)); const said = await act('grip', at(from + by)); if ((await many()) !== 1 || said !== 'move') rows.push(`carried from ${from} degrees by ${by}: ${await many()} wheels, and the place under the hand takes it by "${said}"`); }
+  for (const [from, by] of [[20, 200], [220, -310]]) { await drag(turn(from, by)); const said = await act('grip', at(from + by)); if ((await many()) !== 1 || said !== 'move') rows.push(`carried from ${from} degrees by ${by}: ${await many()} wheels, and the place under the hand takes it by "${said}"`);
+    // (one step back it has its two places where he took it, and one on where he left it)
+    for (const [step, deg] of [['undo', from], ['redo', from + by]]) { await act(step); const is = await act('grip', at(deg)); if (is !== 'move') rows.push(`${step} after that: the wheel's place at ${deg} degrees takes it by "${is}"`); } }
   // (and by the next copy, that a tap has chosen)
   await P.mouse.click(...at(-50)); await waitFrames(P, 3); await drag(turn(-50, 240)); { const said = await act('grip', at(190)); if ((await many()) !== 1 || said !== 'move') rows.push(`its next copy carried from -50 degrees by 240: ${await many()} wheels, and the place under the hand takes it by "${said}"`); }
   // (a line that goes in to the hole and out on the other side: two lines, and nothing half-way round the ring between them, where 125 degrees is between two copies of either)

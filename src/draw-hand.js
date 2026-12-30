@@ -218,11 +218,11 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
    */
   function carryNearer(fr, s, more, by = nearer.by + more) {
     if (!more && by === nearer.by) return;
-    const { pickedId, pickedM, pickedBy } = ui, at = fr.round.told(nearer.at, more), it = at && toldNearer(fr.kind, s.item ?? s.of, pickedM, fr.round.from(-more), fr.round.on(more, pickedM), fr.set);
+    const { pickedM, pickedBy } = ui, at = fr.round.told(nearer.at, more), it = at && toldNearer(fr.kind, s.item ?? s.of, pickedM, fr.round.from(-more), fr.round.on(more, pickedM), fr.set);
     if (!it) return;
-    s.back ??= () => pick(pickedId, pickedM, pickedBy);
+    s.back ??= () => { ui.pickedBy = pickedBy; };
     nearer = { ...nearer, by, at };
-    pick(pickedId, pickedM, by);
+    ui.pickedBy = by;
     Object.assign(s, { of: it, item: it, P: fr.toPiece(at) });
   }
   /** The place under a quick hand that has carried a thing too far round the ring to be told from where it was: the thing is told nearer first, so that both have their digits. Null where it is no such place, or too far for that too. */
