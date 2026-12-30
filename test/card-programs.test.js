@@ -296,6 +296,15 @@ test('what the card has to say of a program is asked as a picture begins, and un
   links.end(third.prog, true); links.learn(); assert.equal(asked.length, 2, 'and one that was taken is asked about no more');
 });
 
+test('of many that are through at once a picture has as many as a millisecond of its script has room for, after the first, and the next ones the rest', () => {
+  const it = createCard(), links = createLinks({ now: it.now, met: createMet({ storage: () => drawer(), browser: 'one' }), line: { isClear: () => false } }), all = [];
+  let took = 9;                                                                            // (the first waits for the rest of the last picture; the others are answered at once, and take the script their time)
+  for (let i = 0; i < 14; i++) { const prog = { at: 5 }; links.begin(it.gl, prog, 'v', 'f' + i, () => { it.card.at += took; took = 0.4; return true; }); all.push({ prog }); }
+  it.card.at = 30;
+  const there = () => { took = 9; links.learn(); return all.filter((st) => links.isLinked(it.gl, st)).length; };
+  assert.deepEqual([there(), there(), there(), there()], [4, 8, 12, 14]);
+});
+
 test('beside its line each is asked for as a picture begins, as soon as it is through; and one of a context that went, not before it has come back', () => {
   const it = createCard({ inLine: false }), links = createLinks({ now: it.now, met: createMet({ storage: () => drawer(), browser: 'one' }), line: { isClear: () => false } }), asked = [];
   let isThere = false;

@@ -53,6 +53,8 @@ const BESIDE = 'beside';
 const SHORT = 3000, TELLING = 20000, PICTURE_MS = 1000 / 60;
 /** One that the card goes on saying nothing of keeps the others waiting no longer than this after the last word of any, ms (as a fence does: first-draw.js). */
 const GIVEN_UP_MS = 8000;
+/** So long is a picture's script at what the card has to say of its programs, ms, after the first of them (learn). */
+const LEARN_MS = 1;
 
 export function createLinks({ now = nowMs, met = metBefore, line = theLine } = {}) {
   // those at the card, in the order in which they were begun: { gl, prog, status, vs, fs, learn }; and, for the next visit, the names of those that it is through with in its line
@@ -107,6 +109,7 @@ export function createLinks({ now = nowMs, met = metBefore, line = theLine } = {
   /**
    * A picture begins: what the card has to say of each program that it is through with is asked now, before it is given anything of that picture (card-line.js). Until Wed 30 Dec 2026 each was asked as it was taken, in the middle of a picture or in the turn behind one: a phone's page stood for all the passes
    * of that picture, 4 to 9 ms for each of some twenty programs in a visit's first two seconds.
+   * The first may wait for the rest of the last picture; and then as many more as LEARN_MS has room for, for each has some forty uniforms to be told of, and the finer window's come fourteen at a time.
    */
   function learn() {
     if (isInLine()) return;
@@ -114,7 +117,13 @@ export function createLinks({ now = nowMs, met = metBefore, line = theLine } = {
       const says = saysOf(begun[i]);
       if (says === null) leave(...begun.splice(i, 1)); else if (says) through(i);
     }
-    for (const one of untold.values()) if (!one.isTold) one.isTold = one.learn() !== false;
+    let from = NaN;
+    for (const one of untold.values()) {
+      if (one.isTold) continue;
+      if (now() - from > LEARN_MS) return;
+      one.isTold = one.learn() !== false;
+      if (Number.isNaN(from)) from = now();
+    }
   }
   return {
     isInLine, learn,

@@ -118,10 +118,11 @@ test('an episode carries it as a note, which the collector keeps to the last let
   assert.equal(formatCardWaits([{ what: 'linked', at: NaN, ms: 40 }]), 'stood for its card: linked 40 ms as it opened', 'before any picture');
 });
 
-test('nobody in src/ asks the card past it: whether a program linked, what it has, where its blocks are, whether a target is whole, an error', () => {
-  const root = fileURLToPath(new URL('../src/', import.meta.url)), raw = /\.(?:checkFramebufferStatus|getError|getUniformBlockIndex)\(|\b(?:LINK_STATUS|ACTIVE_UNIFORMS)\b/;
-  // (the engine of the still patterns that Orbiflow has from elsewhere asks where its four blocks are, once, right behind the question whether its program linked: gl-utils.js, linkProgram)
-  const isLetOff = (file, line) => file === 'vendor/motion/pattern-gl.js' && /getUniformBlockIndex\(mainProg, name\)/.test(line);
+test('nobody in src/ asks the card past it: whether a program linked, what it has, where its blocks are, whether a target is whole, another size of its canvas, an error', () => {
+  const root = fileURLToPath(new URL('../src/', import.meta.url)), raw = /\.(?:checkFramebufferStatus|getError|getUniformBlockIndex)\(|\b(?:LINK_STATUS|ACTIVE_UNIFORMS)\b|\b(?:gl|chainGL)\.canvas\.width = |canvas\.width = wPx/;
+  // (the engine of the still patterns that Orbiflow has from elsewhere asks where its four blocks are, once, right behind the question whether its program linked: gl-utils.js, linkProgram.
+  //  And a check's own picture of Draw, whose pixels are read at once: draw-beside.js)
+  const isLetOff = (file, line) => (file === 'vendor/motion/pattern-gl.js' && /getUniformBlockIndex\(mainProg, name\)/.test(line)) || (file === 'draw-beside.js' && /gl\.canvas\.width = w;/.test(line));
   const found = [];
   let through = 0;
   for (const file of fs.readdirSync(root, { recursive: true }).map(String).filter((name) => /\.js$/.test(name) && !/worker-data\.js$/.test(name))) {

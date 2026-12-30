@@ -9,6 +9,7 @@ import { flag } from './flags.js';
 import { knobDefs } from './knobs.js';
 import { withClass, POWERVR_D_RE } from './device-profile.js';
 import { turnAngle } from './gl-math.js';
+import { theLine } from './card-line.js';
 import * as fluidPlan from './plan-fluid.js';
 import { SOFTER } from './plan-late.js';
 import { inkAfterWorn } from './plan-surface.js';
@@ -108,8 +109,7 @@ export function installFrame(ctx) {
     const wPx = Math.max(2, Math.round(W * effDpr));
     const hPx = Math.max(2, Math.round(H * effDpr));
     if (canvas.width !== wPx || canvas.height !== hPx || ctx.lastCanvasW !== wPx || ctx.lastCanvasH !== hPx) {
-      canvas.width = wPx;
-      canvas.height = hPx;
+      theLine.ask('size', () => { canvas.width = wPx; canvas.height = hPx; });
       ctx.lastCanvasW = wPx;
       ctx.lastCanvasH = hPx;
     }
