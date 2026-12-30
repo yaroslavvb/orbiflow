@@ -36080,3 +36080,56 @@ By principle: 0, the class; 2, a hand while it plays; 3, the zip's own shutter, 
 **Not tried.** His laptop's own screen, his iPads and phones, Safari itself, real fingers, a pencil.
 
 **Waiting for his look** · the laptop in Chrome: [`f×` before its third step](https://yaroslavvb.github.io/orbiflow/#k=fx&c=2.4_0_1&chart=disc&print=clocks&tab=surface&zip=2), then the key; [the rim lying twice round](https://yaroslavvb.github.io/orbiflow/#k=fx&c=2.4_0_1&chart=disc&print=clocks&tab=surface&zip=2.6); [`333×`](https://yaroslavvb.github.io/orbiflow/#k=333x&print=clocks&tab=surface&zip=5) and [`××`](https://yaroslavvb.github.io/orbiflow/#k=xx&print=clocks&tab=surface&zip=1), and the key.
+
+## Tue 29 Dec 2026 · after n-1227-202320 and n-1227-202729, spoken Sun 27 Dec, 20:23 and 20:27 · On a ball too the dial of Play leads from center to center · Hub #639
+
+> I can't go to another six center … when I center on the six center, my little wheel there, should let me go to the … Should have all the other six centers
+
+> If I go at speed one and I select the dot to go to the next six center, the time to get to it at speed one should be exactly one period … when I have the flower blooming, I want every time I switch, it switches from one to another, and they both bloom in the center of the screen
+
+And of Play in the two apps, typed on 29 Dec, 07:14: *"match full and mini"*.
+
+**What was wrong.** On the plane and the hyperbolic plane the dial has dots that lead to the next centers, and Orbiflow Mini has them on balls too. On a ball of the full app it had the eight points of the compass, which lead over a center by chance.
+
+**Class.** Every ball, typed ones like `∗22(13)` and `7×` too, in each of its views. Each kind of center in the middle, and none. Without Time + Color, with halves, thirds and quarters, and with time turned round. Both ways; a mouse, a finger, a pencil and the arrow keys; at rest, as Play goes, under a hand, after a look at another view, and from a link.
+
+**Built** ([`src/play-ball.js`](src/play-ball.js), [`src/play-dial.js`](src/play-dial.js)).
+
+- **A larger dot for each way to a next center** like the one in the middle, at its own angle, and the compass's small dots where there is room. Both apps have the same dots, from any side of the ball.
+- **A press goes along that very circle**, and not along a whole degree of it. Each next center comes a period later, through the middle itself, and open. Without Time + Color the Jets have a round of their own, 4.6 s for a five.
+
+| in the middle, a center of | larger dots | at speed 1, in 6 s where no time stands |
+| --- | ---: | --- |
+| `532`, `∗532`: 5, 3, 2 | 5, 3, 4 | 63° and 117° by turns; 42°, and 138° in 12 s; 36° |
+| `432`, `∗432`: 4, 3, 2 | 4, 6, 6 | 90°; 71° and 109°; 60°, or 90° |
+| `332`, `∗332`: 3, 2 | 3, 4 | 109°, and 251° in 12 s; 90° |
+| `3∗2`: 3, 2 | 6, 4 | 71° and 109°; 90° |
+| `22n`, `∗22n`; `2∗n`: 2 | 2 | 360°/n; 180°/n |
+
+- **Where no center stands in the middle the dial is about the nearest**, and Play leads the ball over to the way, in up to two seconds, as Mini does. The disc's own rule, the lines that pass near the middle, does not do here: all ways of `22n` lie on one circle, which in 85 of 100 turns of that ball is nowhere near it. And each press that comes a little late would have the next centers go by farther aside.
+- **As Play goes the dial stays with one kind of center**, the one that it set out from. Where he brings another to the middle by Reload's list, it is that one's.
+- **A ball that he turns under Play keeps its way**, as he asked on 14 Dec. The lit dot says now where that goes, and so does the address once the picture rests; the lit dot, pressed again, leads the ball back. After Reload Play goes by the dot that he chose.
+- **It is the very same circle** after a stop and a start, another view or a map of the ball, the Surface, Unfold, another print and another pace, and straight by a point of the compass too.
+- **No dot leads nowhere.** `1`, `∗`, `×`, `nn`, `n∗`, `n×`, `222` and a rosette on Riemann's sphere have the compass alone. The maps of a ball keep the ways of the map.
+- **An old link goes as it did**, unless a way has its very number. (A number that is no point of the compass means a way within a degree and a half of it.) As the balls open, 0 and 180 are the numbers of a way on `225`, `∗225` and a few typed ones, `22(10)` for one: the ball is led over to that by 37° then.
+
+**Checked.** The film on the phone's page, `∗532` in the Jets, by a finger, a second dot pressed half way:
+
+| | the live page | now |
+| --- | --- | --- |
+| centers of five come | 2.2 and 4.0 s apart by turns | 4.6 s apart |
+| beside the middle by | 51 and 4 px by turns | at most 1.1 px |
+| the light there, of the most | 0.02 to 0.15, once 0.80 | 0.39 to 1.10 |
+
+- *Plain Node, a clock of 60 pictures a second*: by 156 rides over the balls of the catalogue and five typed ones, both ways, with a center in the middle and with none, the next one came after 6 s, to within 5 ms.
+- *Beside the live source, number for number*: Play on the 40 planes and strips and the 88 hyperbolic surfaces of the catalogue, in eight of their charts, is what it was, and so it is on the three maps of a ball. On the globe 4 696 of 4 760 old links go as before; the others mean a way.
+- *Units*: 20 new tests, and all fail on the live source. The files that name what changed pass, 3 400 tests and more.
+- *Chrome on the mini*: a new section, 26 of 26, and 5 of 26 on the live page (`b9582a2`); 18 sections on Play, its card, swipes and the maps beside it, 238 of 238, and one check that this machine cannot judge.
+
+By principle: 0, the class over 42 balls; 1, every round view and the three maps; 2, mouse, finger, pencil and arrows, over the page's own Play; 5, over 500 links made on the way open on the same circle; 6, a larger dot that comes to lie on the lit one's degree is no dead press; 7, no picture leaps, from any side and in the middle of a leg; 8, a new turn of `∗532` with the card open costs the dial 0.11 ms, 0.10 before, and `∗22(99)` 0.6 ms at the most; 9, no word was added.
+
+**Known.** Of the links made while the ball is still led over, 8 in 100 open on another circle; and of those made on a ride straight by a point of the compass 1 in 100, where a way has that very number. Where two distances come by turns with halves of the period, a center can come 0.2 s before its flower is full; and at speed 4 the two come 1.7 and 1.1 s apart, for Play takes 0.7 s to go over to another pace. Eight times nearer the ball is led over by up to 47 px a picture. As Play goes by a point of the compass Mini's dial is about the highest center, and here about the one that Play set out from.
+
+**Not tried**: his devices, Safari, a real finger, a pencil or a trackpad. Reload after a hand's turn was tried over the page's own way home, and not in a browser.
+
+**Waiting for his look** · the laptop, Chrome: [`∗532` in the Jets](https://yaroslavvb.github.io/orbiflow/#k=*532&print=jets&play=1&dir=143) goes from five to five. Hold Play and press another of the larger dots. [`∗432` with halves](https://yaroslavvb.github.io/orbiflow/#k=*432&print=jets&tc=c2.0.0.1_t2.0.0.1&play=1&dir=133) has a flower every 3 s, blue and orange by turns.
