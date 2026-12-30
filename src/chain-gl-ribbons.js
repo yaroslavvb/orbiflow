@@ -75,7 +75,7 @@ function comesInto(poly, T, sight) {
 }
 
 /** Where a unit of the plane has fewer of the picture's pixels than this, no strand's pieces stand off by FINE_PX: they are cut to a thousandth of the unit or so (smooth.js, sagTarget). */
-const LEAST_ASKED = 60;
+export const LEAST_ASKED = 60;
 /** A stone's fill has the pieces of its line's coarser strip and ends under the line, a px and a half wide: so far inside of the line's middle it may, CSS px at zoom 1. */
 const FILL_SHORT = 0.4;
 /**

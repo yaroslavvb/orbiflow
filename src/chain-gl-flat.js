@@ -23,6 +23,7 @@ import { NDC_GLSL, RIBBON_WIDTH_GLSL } from './chain-gl-shaders.js';
 import { cutFill, rimRgb } from './chain-gl-geom.js';
 import { colorAt, parseHexRgb } from './gl-math.js';
 import { bindChartProgram, toColor3 } from './chain-gl-insts.js';
+import { LEAST_ASKED } from './chain-gl-ribbons.js';
 import { FINE_PX, subdivideE2 } from './smooth.js';
 
 /** The most inks and kinds of line a print may have: the lengths of the shader's lists. */
@@ -153,8 +154,8 @@ export function flatSheetOf(collar, px = 0) {
   }
   const had = kept.get(collar), step = Math.ceil(Math.log2(px));
   // (a picture that has been brought nearer than it opens: of which curves would one see the pieces that they come in? Those are cut finer, by steps of a doubling, as the strands are: smooth.js, finerKept)
-  if (px >= 60) had.offs ??= had.curves.map((s) => subdivideE2(s, { within: 0 }).off);
-  const finer = new Set(px >= 60 ? had.curves.filter((_, i) => had.offs[i] * px > FINE_PX) : []), name = finer.size ? `${step} ${had.curves.map((s) => (finer.has(s) ? 1 : 0)).join('')}` : '';
+  if (px >= LEAST_ASKED) had.offs ??= had.curves.map((s) => subdivideE2(s, { within: 0 }).off);
+  const finer = new Set(px >= LEAST_ASKED ? had.curves.filter((_, i) => had.offs[i] * px > FINE_PX) : []), name = finer.size ? `${step} ${had.curves.map((s) => (finer.has(s) ? 1 : 0)).join('')}` : '';
   if (!had.by.has(name)) had.by.set(name, had.isIt ? makeSheet(collar, (s) => (finer.has(s) ? FINE_PX / 2 ** step : 0)) : null);
   return had.by.get(name);
 }
