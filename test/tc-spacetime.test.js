@@ -296,7 +296,9 @@ function halvesBy(rows, k) {
 test('halves of the period go to the generators of a closed surface in as many ways as its group has, however far out the corners of its piece stand', () => {
   const at = (sig, id, len) => { const s = baseOf(sig); if (!id) return s; setLen(s.m, id, len); const base = baseFluidDomain(s.m); return { m: s.m, base, grp: tcGroup(base) }; };
   for (const [sig, id, len] of [['*25*45'], ['*44*45'], ['*222*45'], ['*234*25'], ['*234*45'], ['*234*234'], ['*345*45'], ['*2222*45'], ['*2222*234'], ['*22*45', '1', 0.8], ['*24*45', '1', 4.2], ['*45*55', '3', 1.3],
-    ['*23*45'], ['22*22'], ['2*345'], ['*2345'], ['o*22'], ['23*x'], ['oooo2'], ['ooooooo'], ['oooooo2'], ['oooooo22'], ['xxxxxxxxxxxxx'], ['**********']]) {
+    ['*23*45'], ['22*22'], ['2*345'], ['*2345'], ['o*22'], ['23*x'], ['oooo2'], ['ooooooo'], ['oooooo2'], ['oooooo22'], ['xxxxxxxxxxxxx'], ['**********'],
+    // (and since Tue 29 Dec 2026, tc-walls.js, those whose farthest mirror had no word, and spheres with many cone points of one order)
+    ['*234*333'], ['*333*345'], ['*2222*345'], ['*345*345'], ['*345*444'], ['*2345*2345'], ['*4243*8348'], ['33333333'], ['222222222'], ['333333333'], ['2222222222222'], ['3333333333333'], ['ooooooooo']]) {
     const { m, base, grp } = at(sig, id, len), k = grp.std.length;
     assert.equal(halvesBy(tcRows(base, 0), k), halvesOf(sigOf(m)), `${sig}${id ? ` with cut ${id} at ${len}` : ''}, ${k} generators`);
   }

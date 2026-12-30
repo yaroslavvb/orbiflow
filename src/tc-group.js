@@ -60,18 +60,31 @@ export function inSteps(work) {
   return { on, get() { while (on()); return found; } };
 }
 
-/** Whether an isometry turns the surface over. */
-export const flipsIso = (kind, M) => (kind === 'E' ? M[0] * M[4] - M[1] * M[3] < 0 : det3(M) < 0);
+/**
+ * Whether an isometry turns the surface over. (Of a motion of the hyperbolic plane that leads twelve units off and more the determinant has no digit left, and not even its sign: a mirror 13.9 away was a turn about a cusp. What lies
+ * to the left across the way that it comes from has to be to the left across the way that it goes: that is told by the same numbers to their last digits)
+ */
+export const flipsIso = (kind, M) => (kind === 'E' ? M[0] * M[4] - M[1] * M[3] < 0
+  : kind === 'H' && M[8] > 50 ? (M[0] * M[7] - M[1] * M[6]) * M[5] + (M[4] * M[6] - M[3] * M[7]) * M[2] < 0 : det3(M) < 0);
 /** A point of the model, put back on it exactly (tc-kernel.js and tc-copies.js take it). */
 export const fixOf = (kind) => (kind === 'H' ? onH : kind === 'S' ? unit3 : (x) => [x[0], x[1], 1]);
 /** How far apart the points a and b of the model are (in the geometry's own measure). */
 export const gapOf = (kind, a, b) => (kind === 'H' ? Math.acosh(Math.max(1, a[2] * b[2] - a[0] * b[0] - a[1] * b[1]))
   : kind === 'S' ? Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])))
     : Math.hypot(a[0] - b[0], a[1] - b[1]));
+/**
+ * Whether the place (x, y) of the hyperboloid and the one that is so much farther on lie no farther apart than a way whose square is `near2` (a short one), to the last digits however far out they are: what is across the way out counts
+ * as it is, and what is along it as a share of the height.
+ */
+export function isBesideH(x, y, dx, dy, near2) {
+  const h2 = 1 + x * x + y * y, d2 = dx * dx + dy * dy, along = x * dx + y * dy;
+  return d2 < near2 * h2 && d2 * h2 - along * along < near2 * h2;
+}
 /** How far an isometry carries the point p (in the geometry's own measure). */
 export function moveOf(kind, M, p) { return gapOf(kind, apply3(M, p), p); }
 
-const F = new Float64Array(1), W = new Int32Array(F.buffer), ONE = 0x3ff00000, NEAR2 = 4e-12;
+const F = new Float64Array(1), W = new Int32Array(F.buffer), ONE = 0x3ff00000, NEAR2 = 4e-12, NEAR_H2 = 1e-6;
+const LOST = 1e-15, SURE = 4e-3;   // (what rounding takes of a product of two motions, as a share of both their heights; and how far beside its place one may come out at the most)
 const STEP = 250;   // (the motions looked at in one step of a walk, or of what is read off a ball)
 /**
  * A number told by a whole one that grows with it, evenly near 0 and by its logarithm far out, as asinh does: a
@@ -84,19 +97,26 @@ const stepOf = (x) => { F[0] = 1 + Math.abs(x); return x < 0 ? ONE - 1 - W[1] : 
  * for `most`. Each is held in a frame where p0 is (0, 0, 1), and on the plane the piece's length is 1: its last
  * column is then the place it carries p0 to, in all three geometries, and one loop walks them all.
  *
- * Two places are one when they agree to two millionths, of asinh x and asinh y on the hyperbolic plane: these change
- * by about the distance the place moves, near and far. They are looked up by a cell of a thousandth, in one flat
- * table of numbers: a walk asks it tens of thousands of times while a hand waits. (Until 23 Dec 2026 a Map of lists,
- * by the two asinh themselves. Those and the Map were most of what a walk cost.)
+ * Two places are one when they agree to two millionths, and on the hyperbolic plane when they are no farther apart than a
+ * thousandth, by the way between them: no two copies of a place are so near, and two words for one far motion come out as
+ * far apart as that. (Until Tue 29 Dec 2026 two millionths of x and of y were asked there too: on an axis ten units out a
+ * millionth, across it a tenth, so that which of two words were one motion was another matter in every browser.) They are
+ * looked up by a cell of a thousandth, there a sixteenth, in one flat table of numbers: a walk asks it tens of thousands
+ * of times while a hand waits. (Until 23 Dec 2026 a Map of lists, by the two asinh themselves. Those and the Map were most
+ * of what a walk cost.)
  */
 class Motions {
-  constructor(kind, p0, scale, most) {
+  constructor(kind, p0, scale, most, tell = null) {
     const [x, y] = p0, u = kind === 'S' ? squareTo(p0) : null;
-    this.kind = kind; this.scale = scale; this.most = most; this.ball = kind === 'S';
+    this.kind = kind; this.scale = scale; this.most = most; this.ball = kind === 'S'; this.curved = kind === 'H';
+    // (a cell is so many steps wide, as a power of two, and a place may be known from the cell beside its own where it is no farther than `edge` steps from it)
+    this.wide = this.curved ? 16 : 10; this.edge = this.curved ? 3000 : 6;
     this.into = u ? [...u, ...cross3(p0, u), ...p0] : kind === 'H' ? toMiddleH(p0) : [1 / scale, 0, -x / scale, 0, 1 / scale, -y / scale, 0, 0, 1];
     this.out = kind === 'E' ? [scale, 0, x, 0, scale, y, 0, 0, 1] : invIso(kind, this.into);
     this.M = new Float64Array(9 * most); this.flip = new Uint8Array(most);
     this.par = new Int32Array(most).fill(-1, 0, 1); this.via = new Uint8Array(most);
+    // (how to tell a motion again to its last digits, tc-walls.js; how far off the numbers of each may be by now; and how many could not be told)
+    this.tell = tell; this.off = tell && new Float64Array(most); this.vain = 0;
     // (a slot holds the number of a motion, `gone` and 1 more; `free`: the slot that `put` takes)
     this.slot = new Int32Array(2 ** Math.ceil(Math.log2(2 * most + 2))); this.n = 0; this.gone = 0; this.free = 0;
   }
@@ -107,22 +127,27 @@ class Motions {
   add({ M, flip }) { this.M.set(M, 9 * this.n); return this.put(flip); }
   /** The number of the motion that carries p0 to (x, y, z), or -1: then it can be `put` in. */
   find(x, y, z, flip) {
-    const u = stepOf(x), v = stepOf(y), m = this._in(u >> 10, v >> 10, x, y, z, flip);
+    const { wide, edge } = this, side = (1 << wide) - 1, u = stepOf(x), v = stepOf(y), m = this._in(u >> wide, v >> wide, x, y, z, flip);
     // (hard by the edge of its cell it may be known from the cell beside it)
-    return m >= 0 || (((u + 6) & 1023) > 11 && ((v + 6) & 1023) > 11) ? m : this._beside(u, v, x, y, z, flip);
+    return m >= 0 || (((u + edge) & side) >= 2 * edge && ((v + edge) & side) >= 2 * edge) ? m : this._beside(u, v, x, y, z, flip);
   }
   _in(i, j, x, y, z, flip) {
-    const { slot, gone, M, ball } = this, mask = slot.length - 1;
+    const { slot, gone, M } = this, mask = slot.length - 1;
     let s = tsHash(i, j, flip) & mask;
     for (let t = slot[s]; t > gone; s = (s + 1) & mask, t = slot[s]) {
-      const m = t - gone - 1, o = 9 * m, dx = M[o + 2] - x, dy = M[o + 5] - y;
-      if (dx * dx < NEAR2 * (1 + x * x) && dy * dy < NEAR2 * (1 + y * y) && this.flip[m] === flip && (!ball || M[o + 8] * z > 0 || Math.abs(M[o + 8] - z) < 1e-6)) return m;
+      const m = t - gone - 1;
+      if (this.flip[m] === flip && this.isOne(M, 9 * m, x, y, z)) return m;
     }
     this.free = s;
     return -1;
   }
+  /** Whether the motion that stands at `o` in the list M carries p0 to (x, y, z). */
+  isOne(M, o, x, y, z) {
+    const dx = M[o + 2] - x, dy = M[o + 5] - y;
+    return this.curved ? isBesideH(x, y, dx, dy, NEAR_H2) : dx * dx < NEAR2 * (1 + x * x) && dy * dy < NEAR2 * (1 + y * y) && (!this.ball || M[o + 8] * z > 0 || Math.abs(M[o + 8] - z) < 1e-6);
+  }
   _beside(u, v, x, y, z, flip) {
-    const free = this.free, i = u >> 10, j = v >> 10, a = ((u + 6) >> 10) - i || ((u - 6) >> 10) - i, b = ((v + 6) >> 10) - j || ((v - 6) >> 10) - j;
+    const { wide, edge, free } = this, i = u >> wide, j = v >> wide, a = ((u + edge) >> wide) - i || ((u - edge) >> wide) - i, b = ((v + edge) >> wide) - j || ((v - edge) >> wide) - j;
     let m = a ? this._in(i + a, j, x, y, z, flip) : -1;
     if (m < 0 && b) m = this._in(i, j + b, x, y, z, flip);
     if (m < 0 && a && b) m = this._in(i + a, j + b, x, y, z, flip);
@@ -139,24 +164,43 @@ class Motions {
    * it is not `full`, and nothing more can be come to. Returns the numbers of `want`'s, -1 for one not come to. (In
    * steps: some hundred motions each.)
    */
-  *walk(gens, { maxDepth, reach = Infinity, want = [] }) {
-    const { kind, M, flip, par, via, most } = this, H = kind === 'H', far = H ? Math.cosh(reach) : this.ball ? Infinity : (reach / this.scale) ** 2;
-    const steps = this.steps = [], goals = want.map((G) => this.held(G));
+  *walk(gens, { maxDepth, reach, want = [] }) { this.from(gens, { maxDepth, reach }); return yield* this.on(want); }
+  /** Such a walk stands at its beginning. */
+  from(gens, { maxDepth, reach = Infinity }) {
+    const { kind } = this, steps = this.steps = [];
     gens.forEach((G, g) => {
-      steps.push({ M: G, g, sgn: 1, flip: flipsIso(kind, G) });
-      if (mul3(G, G).some((x, i) => Math.abs(x - I3[i]) > 1e-7)) steps.push({ M: invIso(kind, G), g, sgn: -1, flip: flipsIso(kind, G) });
+      const flip = flipsIso(kind, G), back = invIso(kind, G), { M: [, , x, , , y, , , z] } = this.held(G);
+      steps.push({ M: G, g, sgn: 1, flip });
+      if (!this.isOne(this.held(back).M, 0, x, y, z)) steps.push({ M: back, g, sgn: -1, flip });
     });
-    const S = steps.map((s) => this.held(s.M)), ns = steps.length, L = Float64Array.from(S.flatMap((s) => s.M)), fl = Uint8Array.from(S, (s) => s.flip);
+    const S = steps.map((s) => this.held(s.M));
+    this.L = Float64Array.from(S.flatMap((s) => s.M)); this.fl = Uint8Array.from(S, (s) => s.flip); this.high = Math.max(...S.map((s) => s.M[8]));
     // (none is known any more: the numbers go on from the last ones, so what those left in the table counts as nothing)
     this.gone += this.n; this.n = 0; if (this.gone > 1e9) { this.slot.fill(0); this.gone = 0; }
-    this.full = true;
+    this.full = true; this.maxDepth = maxDepth; this.far = kind === 'H' ? Math.cosh(reach) : this.ball ? Infinity : (reach / this.scale) ** 2;
     const one = { M: I3, flip: 0 }; this.has(one); this.add(one);
-    let goal = 0, depth = 0, ring = 1;
+    this.at = this.depth = 0; this.ring = 1;
+  }
+  /**
+   * The motion `e` is told again where a step from it could come out beside its place. (Out to a wall ten units off and home again is a product of numbers of ten thousand that comes to one, and after two such ways no digit is
+   * left. Where some twenty cannot be told the walls are beyond all digits, and no more are asked: a search over two hundred tiles for each of six thousand held the card up for three seconds)
+   */
+  sure(e) {
+    if (!this.tell || this.off[e] * this.high < SURE || this.vain > 20) return;
+    const o = 9 * e, M = this.tell(this.M.subarray(o, o + 9));
+    if (M) { this.M.set(M, o); this.off[e] = LOST * M[8]; } else this.vain++;
+  }
+  /** It goes on from where it stands, for the motions of `want`. (What it has come to for others is known: the generators of a surface are asked for one after another, over the same words) */
+  *on(want) {
+    const { M, flip, par, via, off, most, L, fl, far, maxDepth, curved: H } = this, ns = fl.length, goals = want.map((G) => this.held(G));
+    let goal = 0;
     const come = () => { while (goal < goals.length && this.has(goals[goal]) >= 0) goal++; return goal > 0 && goal === goals.length; };
-    for (let e = 0; e < this.n && this.full && !come(); e++) {
-      if (e === ring) { depth++; ring = this.n; }
-      if (depth >= maxDepth) break;
+    for (; this.at < this.n && this.full && !come(); this.at++) {
+      const e = this.at;
+      if (e === this.ring) { this.depth++; this.ring = this.n; }
+      if (this.depth >= maxDepth) break;
       if (e % STEP === STEP - 1) yield;
+      this.sure(e);
       const o = 9 * e, a = M[o], b = M[o + 1], c = M[o + 2], d = M[o + 3], f = M[o + 4], g = M[o + 5], h = M[o + 6], i = M[o + 7], j = M[o + 8], fe = flip[e];
       for (let s = 0; s < ns; s++) {
         const q = 9 * s, l = L[q + 2], m = L[q + 5], n = L[q + 8], x = a * l + b * m + c * n, y = d * l + f * m + g * n, z = h * l + i * m + j * n, t = 9 * this.n;
@@ -168,6 +212,7 @@ class Motions {
         M[t + 3] = d * p + f * r + g * u; M[t + 4] = d * p1 + f * r1 + g * u1; M[t + 5] = y;
         M[t + 6] = h * p + i * r + j * u; M[t + 7] = h * p1 + i * r1 + j * u1; M[t + 8] = z;
         par[this.n] = e; via[this.n] = s;
+        if (off) off[this.n] = (off[e] + LOST * j) * n;
         this.put(fe ^ fl[s]);
       }
     }
@@ -199,10 +244,14 @@ function newMotions(kind, p0, scale, most) {
  */
 export const cayleyBall = (...asked) => inSteps(cayleyBallBy(...asked)).get();
 /** The same in steps. */
-export function* cayleyBallBy(kind, p0, gens, { maxDepth = 6, maxCount = 6000, reach = Infinity, want = null, scale = 1 } = {}) {
-  const known = new Motions(kind, p0, scale, maxCount), got = yield* known.walk(gens, { maxDepth, reach, want: want || [] });
+export function* cayleyBallBy(kind, p0, gens, { maxDepth = 6, maxCount = 6000, reach = Infinity, want = null, scale = 1, tell = null } = {}) {
+  const known = new Motions(kind, p0, scale, maxCount, tell), got = yield* known.walk(gens, { maxDepth, reach, want: want || [] });
   const { n, steps, par, via, full, M: at, flip } = known, ns = steps.length, list = [{ M: I3.slice(), par: -1, via: -1, depth: 0, flip: false }];
-  for (let e = 1; e < n; e++) { const from = list[par[e]]; list.push({ M: mul3(from.M, steps[via[e]].M), par: par[e], via: via[e], depth: from.depth + 1, flip: flip[e] === 1 }); }
+  for (let e = 1; e < n; e++) {
+    const from = list[par[e]];
+    known.sure(e);
+    list.push({ M: kind === 'H' ? Array.from(at.subarray(9 * e, 9 * e + 9)) : mul3(from.M, steps[via[e]].M), par: par[e], via: via[e], depth: from.depth + 1, flip: flip[e] === 1 });
+  }
   yield;
   const edge = new Int32Array(n * ns), S = steps.map((s) => known.held(s.M));
   for (let e = 0; e < n; e++) {
@@ -246,6 +295,19 @@ export function latticeAdd(basis, vIn) {
     basis[ri].v = b;
   }
   return false;
+}
+
+/** Whether a vector is in the lattice of a basis kept in echelon form (latticeAdd). */
+export function latticeHas(basis, vIn) {
+  const v = Array.from(vIn);
+  for (let c = 0; c < v.length; c++) {
+    if (!v[c]) continue;
+    const row = basis.find((r) => r.piv === c);
+    if (!row || v[c] % row.v[c]) return false;
+    const q = v[c] / row.v[c];
+    for (let i = c; i < v.length; i++) v[i] -= q * row.v[i];
+  }
+  return true;
 }
 
 /**
@@ -600,6 +662,8 @@ export function describeIso(kind, M) {
   //  over it. Until Fri 25 Dec 2026 a billionth made a plain turn of it, and those stand first in a list: of o∞∞∞ and ∞∞∞∞ after a Cut
   //  the page that made a link had other generators than the one that it opened)
   const tr = M[0] + M[4] + M[8], CUSP = 2e-3;
+  // (what leads more than 14 units off has no digits left for its angle, and from 18 on a mirror's trace is not 1 either. But what undoes itself is still known to ten, by where it and its inverse carry the origin: a mirror, or half a turn)
+  if (M[8] > 1e6 && Math.hypot(M[2] + M[6], M[5] + M[7]) < 1e-10 * M[8]) return flip ? { type: 'mirror', flip, axis: unitLn([M[2], M[5], M[8] - 1]) } : { type: 'turn', flip, angle: Math.PI, order: 2, centre: unitPt([M[2], M[5], M[8] + 1]) };
   // (the vector the matrix keeps, or turns over, for the form x² + y² − z²: a null vector of Mᵀ J − lam J is not needed —
   //  M N = lam N is asked for directly)
   if (!flip) {
@@ -770,6 +834,24 @@ function placesOf(list, slack) {
 const ROUND = { E: [4.05, -1], S: [4.25, 1], H: [5.75, -1] };
 
 /**
+ * The numbers of each motion of a list in the group with its order forgotten, where a word is no more than how often each letter is in it. What no sum of the others comes to there no word of theirs gives either, and nothing has to
+ * be walked over to know it: so are fourteen of the nineteen generators of seven handles, and a walk that finds nothing is the longest there is. `mate`: the place of each one's inverse in the list; `rounds`: the relations, as words
+ * of their places (tc-walls.js, groupOf). `of(i)`: those numbers; `rows`: what is nothing among them.
+ */
+function sumsOf({ mate, rounds }) {
+  const at = [], sign = [], rows = [];
+  let k = 0;
+  mate.forEach((j, i) => { at[i] = j < i ? at[j] : k++; sign[i] = j < i ? -1 : 1; });
+  const sum = (word) => { const v = new Array(k).fill(0); for (const i of word) v[at[i]] += sign[i]; return v; };
+  mate.forEach((j, i) => { if (j === i) latticeAdd(rows, sum([i, i])); });
+  for (const word of rounds) latticeAdd(rows, sum(word));
+  // (a relation that has a letter once says it by the others: that letter goes)
+  const said = rows.filter((r) => r.v[r.piv] === 1), left = Array.from({ length: k }, (_, c) => c).filter((c) => !said.some((r) => r.piv === c));
+  const short = (v) => { for (const r of said) { const q = v[r.piv]; if (q) v = v.map((x, c) => x - q * r.v[c]); } return left.map((c) => v[c]); };
+  return { of: (i) => short(sum([i])), rows: rows.filter((r) => !said.includes(r)).map((r) => short(r.v)) };
+}
+
+/**
  * The surface's standard generators, from the elements across the walls of the piece of surface round p0 (`faces`:
  * matrices; with each, its inverse is among them or is itself). Mirrors first, then the turns, the greatest order
  * first, then turns about points at infinity, glides, slides, the shortest first; of a turn and its inverse the
@@ -783,13 +865,15 @@ const ROUND = { E: [4.05, -1], S: [4.25, 1], H: [5.75, -1] };
  * period on its first mirror had it on another one on the iPad, and the square torus's own link had its colours turned
  * by a quarter.)
  *
+ * `told`: of the hyperbolic plane what is known of `faces` besides (tc-walls.js, wallsTold): the relations between them, how to tell a motion again, and how far off (`within`) one stands last of all, behind those that were in the list
+ * before it was found.
  * Returns [{ M, what: describeIso(…), move: how far it carries p0 }…].
  */
 export const standardGens = (...asked) => inSteps(standardGensBy(...asked)).get();
 /** The same in steps. */
-export function* standardGensBy(kind, p0, faces, { scale = 1, reach = Infinity, otherWay = false } = {}) {
-  const cands = [], isNew = newMotions(kind, p0, scale, faces.length), slack = slackOf(kind, scale);
-  faces.forEach((M0) => {
+export function* standardGensBy(kind, p0, faces, { scale = 1, reach = Infinity, otherWay = false, told = null } = {}) {
+  const cands = [], within = told?.within ?? Infinity, sums = told?.mate ? sumsOf(told) : null, numbers = new Map(), isNew = newMotions(kind, p0, scale, faces.length), slack = slackOf(kind, scale);
+  faces.forEach((M0, i) => {
     let M = M0, what = describeIso(kind, M);
     if (what.type === 'identity') return;
     const Mi = invIso(kind, M);
@@ -798,7 +882,10 @@ export function* standardGensBy(kind, p0, faces, { scale = 1, reach = Infinity, 
       const a = apply3(M, p0), b = apply3(Mi, p0);
       if (b[0] > a[0] + 1e-9 || (Math.abs(b[0] - a[0]) <= 1e-9 && b[1] > a[1])) { M = Mi; what = describeIso(kind, M); }
     }
-    if (isNew(M)) cands.push({ M, what, move: moveOf(kind, M, p0) });
+    if (!isNew(M)) return;
+    const c = { M, what, move: moveOf(kind, M, p0) };
+    cands.push(c);
+    if (sums) numbers.set(c, sums.of(i));
   });
   // (told by their places and not by the differences: with a slack one can be as long as the next, and that as the next but one, and those
   //  two not as long as one another)
@@ -811,17 +898,26 @@ export function* standardGensBy(kind, p0, faces, { scale = 1, reach = Infinity, 
   cands.sort((a, b) => (TYPE_RANK[a.what.type] - TYPE_RANK[b.what.type])
     || ((a.what.type === 'turn' || a.what.type === 'roto') ? (b.what.order || 1e9) - (a.what.order || 1e9) : 0)
     || at.get(a).length - at.get(b).length || at.get(a).move - at.get(b).move || at.get(a).round - at.get(b).round);
-  const kept = [];
   let far = 0;
   for (const c of cands) far = Math.max(far, c.move);
-  const known = new Motions(kind, p0, scale, 4000);
-  const gives = function* (set, c) { return set.length > 0 && (yield* known.walk(set.map((g) => g.M), { maxDepth: 8, reach: Math.min(reach, 2.5 * far + 1), want: [c.M] }))[0] >= 0; };
-  for (const c of cands) if (!(yield* gives(kept, c))) kept.push(c);
+  const known = new Motions(kind, p0, scale, 4000, told?.tell), room = { maxDepth: 8, reach: Math.min(reach, 2.5 * far + 1) };
+  // (whether the motions of `set` give c: by their sums, where these say that they do not, else by a walk, which goes on where the last one stood if the set is the same)
+  let over = null;
+  const sumsBy = (set) => { const rows = []; if (sums) for (const v of [...sums.rows, ...set.map((g) => numbers.get(g))]) latticeAdd(rows, v); return rows; };
+  const gives = function* (set, rows, c) {
+    if (!set.length || (sums && !latticeHas(rows, numbers.get(c)))) return false;
+    if (over !== set) { known.from(set.map((g) => g.M), room); over = set; }
+    return (yield* known.on([c.M]))[0] >= 0;
+  };
+  let kept = [], rows = sumsBy(kept);
+  for (const c of cands) if (c.move <= within && !(yield* gives(kept, rows, c))) { kept = [...kept, c]; if (sums) latticeAdd(rows, numbers.get(c)); }
   // (and one that the others give, the later ones first: of the two mirrors of 3∗2 the turn carries one onto the
   //  other, so one mirror and the turn are enough)
   for (let i = kept.length - 1; i >= 0 && kept.length > 1; i--) {
-    if (yield* gives(kept.filter((_, j) => j !== i), kept[i])) kept.splice(i, 1);
+    const others = kept.filter((_, j) => j !== i);
+    if (yield* gives(others, sumsBy(others), kept[i])) kept = others;
   }
+  for (const c of cands) if (c.move > within && !(yield* gives(kept, sumsBy(kept), c))) kept = [...kept, c];
   return kept;
 }
 
@@ -872,7 +968,7 @@ export function rankBound(rows, k) {
  */
 export const smallerSets = (...asked) => inSteps(smallerSetsBy(...asked)).get();
 /** The same in steps. */
-export function* smallerSetsBy(kind, p0, gens, { scale = 1, reach = Infinity, max = 1, budget = 80, work = 60000, stats = null } = {}) {
+export function* smallerSetsBy(kind, p0, gens, { scale = 1, reach = Infinity, max = 1, budget = 80, work = 60000, stats = null, tell = null } = {}) {
   const k = gens.length;
   if (k < 2) return [];
   const inv = gens.map((M) => invIso(kind, M));
@@ -900,7 +996,7 @@ export function* smallerSetsBy(kind, p0, gens, { scale = 1, reach = Infinity, ma
   };
   for (let sum = 0; sum < size * N && sets.length < budget; sum++) list([], 0, sum);
   // (whether a set gives every generator; if it does, each generator as a word in the set)
-  const known = new Motions(kind, p0, scale, 9000), out = [];
+  const known = new Motions(kind, p0, scale, 9000, tell), out = [];
   let tries = 0, walked = 0;
   for (const at of sets) {
     if (out.length >= max || walked >= work) break;

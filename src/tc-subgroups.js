@@ -14,10 +14,10 @@ function relations(group, gens) {
     const steps = w.map(([g, s]) => 2 * g + +(s < 0)).reverse();
     words.set(steps.join(','), steps);
   };
-  for (const { w, n } of orderWords(group.kind, mats)) {
+  for (const { w, n } of orderWords(group.kind, mats, group.walls.tell)) {
     if (n <= 24) add(new Array(n).fill(w).flat());
   }
-  const ball = cayleyBall(group.kind, group.p0, mats, { maxDepth: 5, maxCount: 420, reach: group.reach, scale: group.scale });
+  const ball = cayleyBall(group.kind, group.p0, mats, { maxDepth: 5, maxCount: 420, reach: group.reach, scale: group.scale, tell: group.walls.tell });
   const size = ball.steps.length;
   for (let i = 0; i < ball.edge.length; i++) {
     const t = ball.edge[i];

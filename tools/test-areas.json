@@ -759,6 +759,7 @@
     "src/tc-subgroups.js": "model",
     "src/tc-turn.js": "fluid",
     "src/tc-ui.js": "model",
+    "src/tc-walls.js": "model",
     "src/telemetry-transport.js": "meters",
     "src/third-refresh.js": "motion",
     "src/three-planes.js": "unfold",

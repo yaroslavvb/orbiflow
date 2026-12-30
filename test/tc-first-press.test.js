@@ -285,8 +285,9 @@ test('it is worked out as well once the page has rested with a new surface, and 
 // search or the names faster still has all of them (his word of Thu 17 Dec 2026: "I should use the same names everywhere").
 // A name that he asks to have changed is changed there.
 // (Fri 25 Dec 2026: the order hangs no more on a last digit, tc-group.js, standardGens. The two of `o` have changed places
-//  for it, and four handles, whose far walls are inexact, have another list. Those of seven handles are new: until that day
-//  the piece they are read off was not whole, and three of the seven had a name of theirs. Hub #570.)
+//  for it. Those of seven handles are new: until that day the piece they are read off was not whole, and three of the seven had
+//  a name of theirs. Hub #570. And on Tue 29 Dec four handles got a list of ten for one of thirteen, three of which the
+//  others gave: tc-walls.js.)
 test('the sets of generators and their names are those of Wed 23 Dec 2026 on 201 surfaces, wherever the picture has been moved to', () => {
   tcClear();
   const was = JSON.parse(readFileSync(new URL('./fixtures/generators-2026-12-23.json', import.meta.url), 'utf8'));

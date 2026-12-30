@@ -479,9 +479,15 @@ test('saved assignments keep the same ordered generators wherever the old list w
     const scene = surface(sig);
     const domain = scrollLayoutDomain(reference(sig));
     const previous = tcGens(domain);
-    if (sig === 'oooo' || sig === 'ooooooo') {
-      // (the full app's far walls are inexact there: its list is longer than it need be, and another in each browser; and
-      // its piece of ooooooo stands about another middle than Mini's cell since Fri 25 Dec 2026, when it became whole there too)
+    if (sig === 'oooo') {
+      // (since Tue 29 Dec 2026 as many, and the same ones but for two necks at the end: of those that are as good either app takes others, and no offset without a reversal moves a neck)
+      assert.deepEqual([previous.length, scene.generators.length], [10, 10]);
+      const same = scene.generators.map((g, i) => matDiff(g.matrix, previous[i].M) < 1e-4 * Math.max(...g.matrix.map(Math.abs)));
+      assert.deepEqual(same, [...new Array(8).fill(true), false, false]);
+      continue;
+    }
+    if (sig === 'ooooooo') {
+      // (the full app's piece stands about another middle than Mini's cell since Fri 25 Dec 2026, when it became whole there too: its list is longer)
       assert.ok(previous.length > scene.generators.length, sig);
       assert.equal(scene.walls.length, 12 * sig.length - 6, sig);
       const token = 'c2.' + previous.map((_, i) => (i === 1 ? 1 : 0)).join('.');

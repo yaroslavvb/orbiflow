@@ -1,0 +1,256 @@
+// tc-walls.js — the walls of a hyperbolic surface's piece as "Time + Color" reads the generators off them (tc-kernel.js): each told by the steps of the way to its copy, and none of them missing.
+//
+// The fluid's own piece (fluid-domain-hyp.js) has its far walls as products of two others, and the walk for it ends once the area is right to a thousandth, or 8.2 units out where there is a cusp or a funnel. That is plenty for a
+// picture: such a wall stands a hundred-thousandth beside its place, and what is short is a corner a tenth of a unit wide. But the generators were told apart by the last digits of those walls, and every engine has last digits of
+// its own: until Tue 29 Dec 2026 `oooo` had 12 or 13 generators in Chrome, by its version, and 10 in the iPad's WebKit, and a link with Time + Color that the one had made was refused by the other. So was one of `ooo` after a Cut, on nearly every
+// second shape (QUEUE.md, item 60). Now the generators go by the walls told here, which are the surface's own. The fluid's piece stays what it was, to the last bit.
+//
+// A motion of the group is known here by the place `w` to which it carries the piece's own point, and by whether it turns the plane over (`over`).
+// Pure: no DOM, no WebGL.
+
+import { FLIP_X, I3, ORIGIN, apply, inv, mul } from './hyp.js';
+import { cusped } from './tree.js';
+import { knownWithin } from './tile-set.js';
+import { acquireTileSet, releaseTileSet } from './fluid-domain-seen.js';
+import { fixOf, flipsIso, isBesideH } from './tc-group.js';
+
+/** So many tiles are looked at for one copy. (Fifteen were the most on 3,800 names) */
+const MOST = 200;
+/** A side shorter than this is none, whatever the last digits say. */
+const LEAST = 1e-4;
+/**
+ * What leads farther than this, on a surface with a cusp or a funnel and on one without, comes last among the generators. They were named by the fluid's own piece, which has hardly a wall out there: so a link from before says what it
+ * said. (The nearest one that it lacked for being so far: 8.16 on 800 typed names, 14.36 on 2,100)
+ */
+const NEAR_ENDS = 8.15, NEAR = 14;
+
+const placeOf = (g) => [g[2], g[5], g[8]], isOver = (g) => flipsIso('H', g), backOf = (g) => ({ w: [-g[6], -g[7], g[8]], over: isOver(g) });
+const isOneOf = (p, q, near) => isBesideH(p[0], p[1], q[0] - p[0], q[1] - p[1], near * near);
+const onH = fixOf('H');
+/** How far apart the places p and q are, as cosh less 1, to some digits where they are 20 units off and near to one another. (Their product has none left there) */
+function apart([a, b, c], [x, y, z]) {
+  const r = Math.hypot(a, b), s = Math.hypot(x, y), k = (r + c) / (s + z), dot = a * x + b * y, cross = a * y - b * x;
+  return (k - 1) ** 2 / (2 * k) + (dot > 0 ? (cross * cross) / (r * s + dot) : r * s - dot);
+}
+/**
+ * Where the motions of a list, one after another, carry the place p, the last of them first. Step by step: of the product of two that lead 18 units off and nearly home again no digit is left, but the way from step to step is as long
+ * at each of them as the place is far off by then.
+ */
+const carried = (way, p) => way.reduceRight((at, g) => onH(apply(g, at)), p), home = (way) => way.map(inv).reverse();
+
+/**
+ * The pattern of the piece `base` by the steps from tile to tile, from middle to middle (tree.js, geo.nb): { tell, trips }
+ *   tell({ w, over })   that motion to its last digits, however far it leads and however rough w is: { g, way }, the steps from the piece's own tile to where it leads and their product. null where no copy stands there, to within `near`
+ *   trips()             trips round the surface, each as its steps, of which all motions of the group are made: with a way known to every tile of it, out to one, a step on to the next, and home by the way of that one
+ */
+function stepsOf({ geo, domPants, C0 }, near) {
+  const { C, Ci, nb, st } = geo, A = mul(C0, C[domPants]), Ai = inv(A);
+  // (which tiles of that pair of pants are copies: fluid-domain-hyp.js, createHomeTile)
+  const hasTwin = st.mirrorDouble === 'cone-crown' || st.mirrorDouble === 'two-border', both = st.mirrorDouble === 'poly' || st.mirrorDouble === 'half-funnel' || (hasTwin && !st.pants[domPants][1].twin);
+  // (a collar's top pair of pants is turned over in its own mirror, which is no step to another tile: tile-locate.js, wayTo)
+  const turned = st.pants[domPants].some((e) => e.twin) ? mul(mul(Ci[domPants], FLIP_X), C[domPants]) : null;
+  /** Whether the piece's own tile stands at F as that motion carries it. */
+  function copyAt(F, { w, over }, way) {
+    for (const end of turned ? [[Ai], [turned, Ai]] : [[Ai]]) { const g = end.reduce(mul, F); if (isOneOf(w, placeOf(g), near) && isOver(g) === over) return { g, way: [A, ...way, ...end] }; }
+    return null;
+  }
+  /** From tile to tile, each time to the one whose middle is the nearest to where the motion leads: a dozen steps to the farthest there is. */
+  function straightTo(to) {
+    const [x, y, z] = to.w, way = [];
+    let at = domPants, par = 0, F = A, least = z * A[8] - x * A[2] - y * A[5];
+    for (let n = 0; n < 40; n++) {
+      const list = nb[at][par];
+      let best = null;
+      for (let k = 0; k < list.length; k++) {
+        const b = list[k].Mc, p = b[2], q = b[5], r = b[8], off = z * (F[6] * p + F[7] * q + F[8] * r) - x * (F[0] * p + F[1] * q + F[2] * r) - y * (F[3] * p + F[4] * q + F[5] * r);
+        if (off < least) { least = off; best = list[k]; }
+      }
+      if (!best) return at === domPants ? copyAt(F, to, way) : null;
+      at = best.y; par = best.par; F = mul(F, best.Mc); way.push(best.Mc);
+    }
+    return null;
+  }
+  /** Where that ends beside it: over all the tiles that were met on the way, always from the nearest on. */
+  function searchFor(to) {
+    const seen = acquireTileSet(256, knownWithin(geo)), open = [];
+    const put = (at, par, F, way) => { const c = placeOf(F); if (seen.add(at, par, c)) open.push({ at, par, F, way, off: apart(to.w, c) }); };
+    try {
+      put(domPants, 0, A, []);
+      for (let n = 0; open.length && n < MOST; n++) {
+        let k = 0;
+        for (let i = 1; i < open.length; i++) if (open[i].off < open[k].off) k = i;
+        const { at, par, F, way } = open[k], last = open.pop(), got = at === domPants ? copyAt(F, to, way) : null;
+        if (got) return got;
+        if (k < open.length) open[k] = last;
+        for (const r of nb[at][par]) put(r.y, r.par, mul(F, r.Mc), [...way, r.Mc]);
+      }
+      return null;
+    } finally { releaseTileSet(seen); }
+  }
+  function trips() {
+    const at = ({ y, par }) => 2 * y + par, tiles = [{ y: domPants, par: 0 }], way = [], list = [];
+    way[at(tiles[0])] = [];
+    for (const t of tiles) for (const r of nb[t.y][t.par]) if (!way[at(r)]) { way[at(r)] = [...way[at(t)], r.Mc]; tiles.push(r); }
+    for (const t of tiles) for (const r of nb[t.y][t.par]) list.push([...way[at(t)], r.Mc, ...home(way[at(r)])]);
+    if (both && way[2 * domPants + 1]) list.push(way[2 * domPants + 1]);
+    if (turned) list.push([turned]);
+    return list.map((trip) => [A, ...trip, Ai]);
+  }
+  return { tell: (to) => straightTo(to) || searchFor(to), trips };
+}
+
+/** The line half way from the middle to the place w, in Klein's disc: the way there, how far out the line's foot lies, and half of its chord. */
+const lineTo = ([a, b, c]) => { const r = Math.hypot(a, b); return { x: a / r, y: b / r, out: Math.sqrt((c - 1) / (c + 1)), half: Math.sqrt(2 / (c + 1)) }; };
+/**
+ * Where that line is cut by the one half way to w, as the way along it from its foot, to the left of the way out: all that lies farther along is nearer to w (`up`), or all before it. At the rim, and beyond, to within what rounding
+ * leaves of w: ten units along and more there still are corners, and the two walls of a cusp meet at the rim itself.
+ */
+function cutOf(l, w) {
+  const k = l.half * (l.x * w[1] - l.y * w[0]), n = w[2] - 1 - l.out * (l.x * w[0] + l.y * w[1]);
+  return { at: Math.abs(n) < Math.abs(k) - Math.min(1e-11 * w[2], 1e-6 * Math.abs(k)) ? Math.atanh(n / k) : (n < 0) === (k < 0) ? Infinity : -Infinity, up: k >= 0 };
+}
+
+/** The sides of the piece that those motions leave round the middle: what of each one's line is nearer to none of the others, `from` and `to` along it, and the one that it ends at there (`next`). */
+function sidesOf(els) {
+  const sides = leftBy(els);
+  // (one with no side may go through a corner all the same, and would be the next one there)
+  return sides.length < els.length ? leftBy(sides.map(({ e }) => e)) : sides;
+}
+function leftBy(els) {
+  const out = [];
+  for (const e of els) {
+    let from = -Infinity, to = Infinity, next = null;
+    for (const f of els) {
+      if (f === e) continue;
+      const { at, up } = cutOf(e.line, f.w);
+      if (up) { if (at < to) { to = at; next = f; } } else if (at > from) from = at;
+    }
+    if (to - from > LEAST) out.push({ e, from, to, next });
+  }
+  return out;
+}
+
+/**
+ * The motions whose walls are missing among the `sides` (Poincaré's theorem of the polygon). The inverse of a wall's motion carries its side onto its partner's: what of it a wall f cuts off there is nearer to the copy beyond f,
+ * and so the copy that the two make together has a wall here.
+ */
+function missingOf(sides, near) {
+  const out = [];
+  for (const { e, from, to } of sides) {
+    const back = backOf(e.g).w, l = lineTo(back), [a, b] = e.over ? [from, to] : [-to, -from];
+    for (const { e: f } of sides) {
+      if (isOneOf(back, f.w, near)) continue;
+      const { at, up } = cutOf(l, f.w);
+      if ((up ? b - Math.max(at, a) : Math.min(at, b) - a) > LEAST) out.push({ w: carried(e.way, f.w), over: e.over !== f.over });
+    }
+  }
+  return out;
+}
+
+/**
+ * What the motions across the `sides` do not make of the group: each of the trips round the surface is made step by step, and brought as near home as they can. (Where the walls alone say nothing of what is missing, for the piece is
+ * open to the rim)
+ */
+function restOf(trips, sides, near) {
+  const broughtHome = (way) => {
+    let w = carried(way, ORIGIN), all = way;
+    for (let n = 0; n < 100; n++) {
+      let best = null, least = w[2] * (1 - 1e-9);
+      for (const { e } of sides) { const off = w[2] * e.w[2] - w[0] * e.w[0] - w[1] * e.w[1]; if (off < least) { least = off; best = e; } }
+      if (!best) break;
+      const back = home(best.way);
+      w = carried(back, w); all = [...back, ...all];
+    }
+    return all;
+  };
+  return trips.map((trip) => trip.reduce((way, step) => broughtHome([...way, step]), []))
+    .map((way) => ({ w: carried(way, ORIGIN), over: way.reduce((over, g) => over !== isOver(g), false) })).filter(({ w }) => !isOneOf(ORIGIN, w, near));
+}
+
+/** The angle of the piece where the side of the wall to v follows that of the wall to w. */
+function angleAt(w, v) {
+  const m = 1 / (2 * Math.sqrt((w[2] - 1) * (v[2] - 1)));
+  return Math.acos(Math.max(-1, Math.min(1, m * ((w[2] - 1) * (v[2] - 1) - w[0] * v[0] - w[1] * v[1]))));
+}
+
+/** Where a side of a piece that is open there comes to the rim, as an angle: at its end (1) or where it begins (-1). */
+const rimAt = ({ e: { line: l } }, s) => Math.atan2(l.out * l.y + s * l.half * l.x, l.out * l.x - s * l.half * l.y);
+/** The number of the side that comes next after the side s, round the piece: where s runs to the rim the one that begins there, or across a funnel. */
+function sideAfter(s, sides) {
+  if (s.next) return sides.findIndex(({ e }) => e === s.next);
+  const gap = (t) => (t.from === -Infinity ? (rimAt(t, -1) - rimAt(s, 1) + 4 * Math.PI + 1e-6) % (2 * Math.PI) : Infinity);
+  return sides.reduce((best, t, j) => (gap(t) < gap(sides[best]) ? j : best), 0);
+}
+
+/**
+ * What the sides round the piece say of the group (Poincaré): { mate, rounds, bend, ends }
+ *   mate     for each side the number of the one that its motion's inverse has: its own for a mirror and for half a turn
+ *   rounds   the relations: at each corner the copies that meet there are walked through, and once round the walls that were crossed make nothing together. Words of the sides' numbers. A corner of which only an n-th part is
+ *            in the piece, a cone point's or two mirrors', is walked round n times. (By the angles alone. The product of the motions was asked until Tue 29 Dec 2026, and round a corner seven units off it has no digits)
+ *   bend, ends   of the surface that the sides close up to -2π times its Euler characteristic, which is (sides - 2) π less the angles, and how many cusps and funnels it has: the places at the rim that are one, walked through like a corner
+ * null where the sides are no such piece.
+ */
+function groupOf(sides, near) {
+  const n = sides.length, after = sides.map((s) => sideAfter(s, sides)), before = new Array(n).fill(-1);
+  after.forEach((j, i) => { if (j >= 0) before[j] = i; });
+  const angle = sides.map(({ e, next }) => (next ? angleAt(e.w, next.w) : 0)), mate = sides.map(({ e }) => { const { w } = backOf(e.g); return sides.findIndex(({ e: f }) => f.over === e.over && isOneOf(w, f.w, near)); });
+  if ([after, before, mate].some((list) => list.includes(-1))) return null;
+  // (a corner is known by the side that ends there, `after` which the next one begins. Across a side the walk is in the next copy: there it stands at the other end of the partner, and goes the other way round behind one that turns the plane over)
+  const walked = new Array(n).fill(false), rounds = [];
+  let ends = 0;
+  for (let i = 0; i < n; i++) {
+    if (walked[i]) continue;
+    const word = [];
+    let side = after[i], left = true, sum = 0;
+    do {
+      word.push(side);
+      if (!sides[side].e.over) left = !left;
+      side = mate[side];
+      const corner = left ? before[side] : side;
+      if (word.length > 2 * n || !sides[corner].next !== !sides[i].next) return null;
+      walked[corner] = true; sum += angle[corner];
+      side = left ? corner : after[side];
+      left = !left;
+    } while (side !== after[i] || !left);
+    if (!sides[i].next) { ends++; continue; }
+    const times = Math.round((2 * Math.PI) / sum);
+    if (!(Math.abs(times * sum - 2 * Math.PI) < 0.01)) return null;
+    rounds.push(Array.from({ length: times }, () => word).flat());
+  }
+  return { mate, rounds, bend: angle.reduce((sum, a) => sum - a, (n - 2) * Math.PI), ends };
+}
+
+/**
+ * The walls of the surface's own piece `base`, told: { all, own, mate, rounds, whole, within, tell }
+ *   all     a motion for each wall of `base`, in their order, and after them those of the walls that it lacks
+ *   own     the numbers of those that the piece has a side for, each motion once. (base may have a far mirror twice, or a wall whose side another one took)
+ *   mate, rounds   what groupOf says of them, by their places in `own`; mate null where it says nothing
+ *   whole   they make all of the surface's group
+ *   within  what leads farther than this comes last among the generators
+ *   tell    tells any motion of the group again (stepsOf)
+ */
+export function wallsTold(base) {
+  // (no two copies of the piece's own point are nearer to one another than it is to the nearest)
+  const near = Math.min(0.2, Math.acosh(Math.min(...base.walls.map(({ g }) => g[8]))) / 2), { tell, trips } = stepsOf(base, near), told = (g) => tell({ w: placeOf(g), over: isOver(g) });
+  const here = base.walls.map(({ g }) => told(g) || { g: Array.from(g), way: [Array.from(g)] }), els = [];
+  const isKnown = ({ w, over }) => els.some((e) => e.over === over && isOneOf(e.w, w, near));
+  const know = (e, at = -1) => { const w = placeOf(e.g); els.push({ ...e, w, over: isOver(e.g), line: lineTo(w), at }); };
+  const add = (to) => { const e = isKnown(to) ? null : tell(to); if (e) know(e); return e; };
+  /** Those of a list that are not known yet, and what undoes them. Whether there were any. */
+  const addAll = (list) => { const had = els.length; for (const to of list) { const e = add(to); if (e) add(backOf(e.g)); } return els.length > had; };
+  here.forEach((e, at) => { if (!isKnown({ w: placeOf(e.g), over: isOver(e.g) })) know(e, at); });
+  addAll(els.map((e) => backOf(e.g)));
+  const first = els.slice();
+  // (without one of its walls the piece has another bend, by half a unit and more, or one more way out)
+  const { st } = base.geo, ends = [...st.orders, ...(st.corners || [])].filter((n) => n === Infinity).length + (st.F || 0) + (st.halfFunnels || 0), isWhole = (said) => !!said && said.ends === ends && Math.abs(said.bend - base.bend) < 0.01;
+  let sides, said;
+  for (let n = 0, more = true; more && n < 12; n++) {   // (six rounds were the most that any of 3,800 names and 700 shapes took, and one is what most take)
+    sides = sidesOf(els); said = null;
+    more = addAll(missingOf(sides, near)) || (!isWhole(said = groupOf(sides, near)) && addAll(restOf(trips(), sides, near)));
+  }
+  // (what cannot be made whole keeps to the fluid's own walls: which more were found hangs on the last digits there)
+  const whole = isWhole(said);
+  if (!whole) { sides = sidesOf(first); said = groupOf(sides, near); }
+  const all = here.map(({ g }) => g), own = sides.map(({ e }) => (e.at < 0 ? all.push(e.g) - 1 : e.at));
+  return { all, own, mate: said ? said.mate : null, rounds: said ? said.rounds : [], whole, within: base.hasFunnel || cusped(base.geo.st) ? NEAR_ENDS : NEAR, tell: (g) => told(g)?.g };
+}
