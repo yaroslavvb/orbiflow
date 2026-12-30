@@ -281,7 +281,9 @@ function liesPlain({ pts }, M) {
 function layKept(path, it, M, lo, hi) {
   const last = M.rl.length - 1, { runs } = it, fromFoot = !(lo > 0);
   if (it.kept === undefined || it.back || runs.length !== 2 || runs[1] - runs[0] !== last || !(fromFoot || hi >= last)) return false;
-  if (it.kept === null) { it.kept = liesPlain(it, M) && { to: 0, part: null }; return false; }
+  // (`kept`: null, it is seen for the first time; 1, for the second; and then its part, or false where it has none)
+  if (it.kept === null) { it.kept = 1; return false; }
+  if (it.kept === 1) it.kept = liesPlain(it, M) && { to: 0, part: null };
   const at = PART_RUNGS * (fromFoot ? Math.floor((hi - 1) / PART_RUNGS) : Math.ceil((lo + 1) / PART_RUNGS)), to = fromFoot ? at : -at;
   if (!it.kept || !(at > 0 && at < last)) return false;
   if (it.kept.to !== to) { it.kept = { to, part: new Path2D() }; band(it.kept.part, it, M, fromFoot ? 0 : at, fromFoot ? at : last, 0, last); }

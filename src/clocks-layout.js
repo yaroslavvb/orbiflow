@@ -53,7 +53,7 @@ export function createClocksLayout() {
   const f = new Float64Array(14), co = new Float64Array(12), pm = new Float64Array(9), o4 = [0, 0, 0, 0], q3 = [0, 0, 0], zb = [0, 0], two = [0, 0];
   // (the picture being laid, as lay sets it: from `pic`, and what is worked out once for all its copies)
   let set = null, C = null, T = null, W = 0, H = 0, kind = '', chart = '', mesh = false, audit = null;
-  let rim = 0, drawsPaths = false, still = false, rests = false, canon = null, tiles = null, here = null, uhpDownL = 0, uhpUpL = 0, uhpXL = 0;
+  let rim = 0, drawsPaths = false, still = false, rests = false, isAllIn = false, canon = null, tiles = null, here = null, uhpDownL = 0, uhpUpL = 0, uhpXL = 0;
 
   const spare = new Map(), take = (len) => { const b = spare.get(len); return b && b.length ? b.pop() : new Float32Array(len); };
   const putBack = (a) => { const b = spare.get(a.length); if (b) b.push(a); else spare.set(a.length, [a]); };
@@ -130,6 +130,10 @@ export function createClocksLayout() {
     // (what is traced in this picture is of this size and stands about this middle. `at`, `of`: by which matrix it comes into a later one, and which)
     const G = kind === 'S' ? pic.disc.sphereGeom() : null;
     here = G && { S: G.S, x: G.cx, y: G.cy, at: null, of: 0 };
+    // (a ball that stands in the picture from limb to limb: none of its scrolls is beside it)
+    isAllIn = kind === 'S' && !!limb && limb.cx >= limb.R && limb.cx + limb.R <= W && limb.cy >= limb.R && limb.cy + limb.R <= H;
+    // (and in a motion no place of a scroll before such a limb stands further from its middle than this, px: by that alone most of those are known that a zoom has left beside the picture. The scales of the equal-area disc have no such end)
+    const reach = kind === 'S' && drawsPaths && !rests && !isAllIn && byLimb() ? 1.02 * set.r * limb.k + 2 : Infinity;
     // Cull only wholly hidden caps.
     const behind = capAt(kind, limb, set.r);
     for (let ci = 0; ci < copies.length; ci++) {
@@ -149,6 +153,7 @@ export function createClocksLayout() {
       const P = mulInto(pm, T, c.M);
       if (laid.instances) layRigid(c, ci, P, sx, sy, px, dot);
       else if (!pieces) layWhole(c, ci, P, sx, sy, px);
+      else if (st0 === 1 && (sx < -reach || sx > W + reach || sy < -reach || sy > H + reach)) noteDrawn(px);
       else {
         // (one that fills the picture is drawn with the finest outline: a chart that hides and tears also bends)
         const lod = (px > 240 || (mesh && kind === 'S' && set.r >= 0.45 && px > 80)) ? 0 : lodOf(px);
@@ -422,7 +427,7 @@ export function createClocksLayout() {
     const at = broughtFrom(it.from);
     // (the stereographic chart goes on for ever, and a zoom takes most of a ball out of the picture. At rest these are laid all the same: Chrome smooths the edges of a path in one of two ways, by how many points it has for its size,
     // and with fewer of them a few dozen pixels came out otherwise)
-    if (!rests && !inSight(at ? at[0] : IN_PLACE, it.box, 2)) return;
+    if (!rests && !isAllIn && !inSight(at ? at[0] : IN_PLACE, (it.box ||= reachOf(it)), 2)) return;
     it.own ||= partlyTraced(it);
     stampScroll(c.vi, px, it, at);
   }
@@ -434,11 +439,11 @@ export function createClocksLayout() {
     if (from.of !== laid.stamp) { const k = grown(from); from.of = laid.stamp; from.at = [{ a: k, b: 0, c: 0, d: k, e: here.x - k * from.x, f: here.y - k * from.y }]; }
     return from.at;
   }
-  /** What the chart shows of such a scroll in this picture: its places, the stretches of its ladder that are seen (none: nothing of it is), and how far it reaches. */
+  /** What the chart shows of such a scroll in this picture: its places, and the stretches of its ladder that are seen (none: nothing of it is). `box`: how far it reaches, once that is asked for (reachOf). */
   function partlyShown(P, px, lod) {
     const M = SCROLLS[lod], n = M.n, { pts, back, shown } = carriedPartly(P, set.bodies[lod], n, false);
     const runs = !shown ? [] : byLimb() ? [0, M.rl.length - 1] : runsOf(M, pts, back, tornFrom(px)), isWhole = kind === 'S' && shown === n;
-    const it = { lod, px, pts, runs, box: runs.length ? reachOf(pts, back, n) : null, back: isWhole ? null : back, limb: byLimb() ? C.limb : undefined, own: null, at: null, kept: null, from: here };
+    const it = { lod, px, pts, runs, box: null, back: isWhole ? null : back, limb: byLimb() ? C.limb : undefined, own: null, at: null, kept: null, from: here };
     if (isWhole) putBackBytes(back);
     return it;
   }
@@ -450,15 +455,15 @@ export function createClocksLayout() {
     return own;
   }
   /** The box that such an outline stays in: of its places, and as far beyond them as a line between two of them may bend aside. That is a curve of the outline (less than half of the longest step), or the limb between the two ends of a front that it hides. */
-  function reachOf(pts, back, n) {
-    const seen = []; let long = 0, cut = false;
-    for (let i = 0; i < n; i++) {
-      if (back[i] === 2) continue;
-      const j = i + 1 < n ? i + 1 : 0;
-      seen.push(pts[2 * i], pts[2 * i + 1]); cut ||= back[i] === 1;
-      if (back[j] !== 2) long = Math.max(long, Math.abs(pts[2 * j] - pts[2 * i]) + Math.abs(pts[2 * j + 1] - pts[2 * i + 1]));
+  function reachOf({ lod, pts, back }) {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, long = 0, cut = false;
+    for (let i = 0, { n } = SCROLLS[lod]; i < n; i++) {
+      const how = back ? back[i] : 0, j = i + 1 < n ? i + 1 : 0, x = pts[2 * i], y = pts[2 * i + 1];
+      if (how === 2) continue;
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); cut ||= how === 1;
+      if (!back || back[j] !== 2) long = Math.max(long, Math.abs(pts[2 * j] - x) + Math.abs(pts[2 * j + 1] - y));
     }
-    const [x0, x1, y0, y1] = boxOf(seen), more = 0.5 * (cut ? x1 - x0 + y1 - y0 : long);
+    const more = 0.5 * (cut ? x1 - x0 + y1 - y0 : long);
     return [x0 - more, x1 + more, y0 - more, y1 + more];
   }
   /** … for the mesh. */
