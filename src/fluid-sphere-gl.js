@@ -184,7 +184,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
   let tentWarmDone = false;
   /**
    * The idle step: the two passes of a turning globe's shutter; the tables of Peirce's square and Lee's triangle, where this card has made them on an earlier visit or
-   * a hand is at the list of the views (isAtViews); and then the hand's program, so that an offset put on a generator finds it made.
+   * a hand is at the list of the views (isAtViews); then the ink's cubes that a step of the quality wants; and the hand's program, so that an offset put on a generator finds it made.
    */
   function warmIdleStep(budget = 1) {
     if (!tent.hasFailed() && !tentWarmDone) {
@@ -192,7 +192,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
       return tentWarmDone;
     }
     picture.prepareTables(isAtViews());
-    return hand.warm(formats.mrtWidth());
+    return targets.dyeAhead(BASE_DYE_RES) && hand.warm(formats.mrtWidth());
   }
 
   const api = {
