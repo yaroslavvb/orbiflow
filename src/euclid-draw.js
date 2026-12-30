@@ -817,14 +817,17 @@ export function createEuclidDrawer(labelTracker) {
     if (p.isFluid || p.overlayOnly || p.over || !o.collar || !o.collar.length) return;
     const bucketStep = (o.lod || 0) >= 0.25 ? 4 : 6, invLn2 = bucketStep / Math.LN2;
     const bucketIn = (map, w) => bucketInMap(map, w, invLn2, bucketStep);
-    const emitBucketSeg = (map, prevEntry, prevEnd, a, ax, ay, bx, by, kk, look, wFloor, wmax, rib) => {
-      const w = look === 'edge' ? Math.max(EDGE_FLOOR, Math.min(wmax, rib * 2 * kk)) : Math.max(wFloor, Math.min(wmax, rib * 2 * kk));
+    const emitBucketSeg = (map, prevEntry, prevEnd, a, ax, ay, bx, by, w) => {
       const entry = bucketIn(map, w);
       if (entry === prevEntry && prevEnd === a) entry.d.lineTo(bx, by);
       else { entry.d.moveTo(ax, ay); entry.d.lineTo(bx, by); }
       return entry;
     };
     const kMinMail = 1.0;
+    // (how many px the plane's unit has, where a wallpaper lies on Riemann's sphere or the projective disc: a band is as wide there as the plane has it, and the chart makes that larger in the middle and smaller by the rim. So the card has
+    // it, whose picture of one piece is the plane's own: domain-cell.js, flatCell. This canvas has the first pictures, and until Tue 29 Dec 2026 it held a band to its px on the plane everywhere: Voronoi's of 442 doubled in the middle of
+    // the ball as the card came. On the inverted plane a stretch of a band grows from px to screens, which no stroke does)
+    const plane = chartId !== RING_ID && G.subtype === 'wallpaper' && !isInverted(G) && o.scaleE > 0 ? o.scaleE / (o.zoom || G.zoom || 1) : 0;
     const viewFlipE = !!(o.view && (o.view[0] * o.view[4] - o.view[1] * o.view[3] < 0));
     for (let f = n - 1; f >= 0; f--) {
       const got = o.collar[f];
@@ -841,7 +844,9 @@ export function createEuclidDrawer(labelTracker) {
         const rib = poly.rib || RIB;
         const wmax = (poly.wmax || 11) * Math.max(1, o.zoom || G.zoom || 1);
         const look = poly.look || 'mail';
-        const wFloor = poly.fine && look === 'mail' ? 0.06 : 0.5;
+        const wFloor = poly.fine && look === 'mail' ? 0.06 : 0.5, own = plane && look === 'mail' ? Math.max(wFloor, Math.min(poly.wmax || 11, rib * 2 * plane)) / plane : 0;
+        // (across: how many px the plane's unit has across the stretch, which the chart may draw out along it. By a ball's rim a stretch that heads over it is as wide as ever and next to nothing long: laid so, the round ends of its pen stood there as a blob)
+        const widthAt = (kk, across) => (own ? own * across() : Math.max(look === 'edge' ? EDGE_FLOOR : wFloor, Math.min(wmax, rib * 2 * kk)));
         const spE = subE2.getPts(poly);
         const smE = spE.length;
         const radE = subE2.getRad(spE);
@@ -896,9 +901,9 @@ export function createEuclidDrawer(labelTracker) {
                   const sxB = cx + Rpx * b[0], syB = cy - Rpx * b[1];
                   const dPx = Math.hypot(sxB - sxA, syB - syA);
                   const qzA = G.riemannView[2] * a[0] + G.riemannView[5] * a[1] + G.riemannView[8] * a[2];
-                  const kk = ((G.Rpx / G.stereoR) * (1 + qzA)) * (0.82 + 0.18 * pzAvg);
+                  const k = (G.Rpx / G.stereoR) * (1 + qzA), kk = k * (0.82 + 0.18 * pzAvg);
                   if (kk < kMinMail && dPx < 0.2) { prevEntry = null; prevEnd = -1; continue; }
-                  prevEntry = emitBucketSeg(map, prevEntry, prevEnd, j, sxA, syA, sxB, syB, kk, look, wFloor, wmax, rib);
+                  prevEntry = emitBucketSeg(map, prevEntry, prevEnd, j, sxA, syA, sxB, syB, widthAt(kk, () => k * Math.min(1, (pzAvg * Rpx * Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])) / Math.max(1e-9, dPx), pzAvg + (4 * dPx) / (own * k))));
                   prevEnd = (j + 1) % rm;
                 }
               }
@@ -929,7 +934,10 @@ export function createEuclidDrawer(labelTracker) {
               const a = j, b2 = (j + 1) % smE;
               const kk = 0.5 * (scK[a] + scK[b2]);
               if (kk < kMinMail && chartId === PROJ_ID) { prevEntry = null; prevEnd = -1; continue; }
-              prevEntry = emitBucketSeg(map, prevEntry, prevEnd, a, scX[a], scY[a], scX[b2], scY[b2], kk, look, wFloor, wmax, rib);
+              prevEntry = emitBucketSeg(map, prevEntry, prevEnd, a, scX[a], scY[a], scX[b2], scY[b2], widthAt(kk, () => {
+                const qa = spE[a], qb = spE[b2], u = (0.5 * (scX[a] + scX[b2]) - cx) / Rpx, v = (0.5 * (scY[a] + scY[b2]) - cy) / Rpx, in2 = (Rpx / G.projR) * Math.max(0, 1 - u * u - v * v);
+                return (in2 * in2 * Math.hypot(qb[0] - qa[0], qb[1] - qa[1])) / Math.max(1e-9, Math.hypot(scX[b2] - scX[a], scY[b2] - scY[a]));
+              }));
               prevEnd = b2;
             }
           }

@@ -10,8 +10,9 @@ import { createSphereCubemapPass } from '../src/sphere-gl.js';
 import { GLOBE_LIGHT_GLSL } from '../src/sphere-gl-shaders.js';
 import { globeLightInk } from '../src/marks.js';
 import { GLOBE_SHADE_GLSL } from '../src/gl-utils.js';
+import { draw, pane, surface } from './support/pane-2d.js';
 import { createEuclidDrawer } from '../src/euclid-draw.js';
-import { defaultRiemannView, euclidChartGeom, stepRiemannView } from '../src/euclid-chart.js';
+import { defaultRiemannView, euclidChartGeom, stepRiemannView, unprojectEuclid } from '../src/euclid-chart.js';
 import { CUBE_FACES } from '../src/sphere-cube-faces.js';
 import { createSpherePainter } from '../src/disc-paint-sphere.js';
 import { SPHERE_CHARTS, sphereChartGeom, unprojectSphere, sheetOf, sheetScreen } from '../src/sphere-chart.js';
@@ -215,6 +216,27 @@ test('Riemann\'s sphere: the canvas lays on what is painted there the shade that
     }
     assert.ok(n > 200 && far < 1, `${dark ? 'by night' : 'by day'}, at ${zoom} times: ${far.toFixed(1)} of 255 from the card's on a gray, at ${n} places`);
   }
+});
+
+// The card has one piece of the plane's own picture and lays it on the ball, so that a band is larger in the middle and smaller by the rim, and thin where it runs along the rim. The canvas held Voronoi's to its px on the plane until Tue 29 Dec 2026: on 442
+// they were half as wide in the middle of Riemann's sphere for the first pictures after a press, and doubled as the card came; on the projective disc they were up to 1.9 times as wide halfway out. (The pens of a print go by twelfths, and past there the chart bends
+// too much over a band for its two sides to be told from its middle)
+test('Riemann\'s sphere and the projective disc: a band of the Voronoi is as wide in the canvas\'s picture as on the plane, wherever the chart lays it and whichever way it runs', (t) => {
+  const W = 900, H = 700, P = pane(t, W, H); let seen = 0;
+  for (const chart of ['riemann', 'proj']) for (const sig of ['442', '632', 'o', '2222', '∗442']) for (const zoom of [1, 3]) {
+    const S = surface(sig), { strokes } = draw(P, S, chart, { marks: false, collar: collars(S.m, undefined, S.feats.map(() => 0)) }, zoom), G = P.D.euclidGeom(), flat = P.D.scaleE / P.D.zoom, on = (x, y) => unprojectEuclid(G, x, y)?.z;
+    // (as the card's piece has it: 0.15 of a unit, and no wider than 11 px on the plane as it opens)
+    const own = Math.min(0.15, 11 / flat); let n = 0;
+    for (const { row, ink, width } of strokes) if (ink === '#8899aa') for (let i = 1; i < row.length; i++) {
+      const [ax, ay] = row[i - 1], [bx, by] = row[i], long = Math.hypot(bx - ax, by - ay), x = 0.5 * (ax + bx), y = 0.5 * (ay + by), far = Math.hypot(x - G.cx, y - G.cy) / G.Rpx;
+      if (!(long > 1.5) || far > 0.6 || width < 2 || x < 0 || x > W || y < 0 || y > H) continue;
+      // (a px to either side of the stretch, for the chart bends over the width of a band)
+      const u = [-(by - ay) / long, (bx - ax) / long], p = on(x + u[0], y + u[1]), q = on(x - u[0], y - u[1]), across = (Math.hypot(p[0] - q[0], p[1] - q[1]) / 2) * width;
+      assert.ok(across > 0.9 * own && across < 1.17 * own, `${sig} on the ${chart} at ${zoom} times, ${far.toFixed(2)} of the way out: ${across.toFixed(3)} of a unit across, ${own.toFixed(3)} on the plane`); n++;
+    }
+    assert.ok(n > 10, `${sig} on the ${chart} at ${zoom} times: ${n} stretches`); seen += n;
+  }
+  assert.ok(seen > 2000, `${seen} stretches`);
 });
 
 test('and the marks of a flat chart have the same inks and pens under the canvas\'s picture as over the card\'s, by night and by day', () => {
