@@ -13,7 +13,7 @@ export const jetsReady = (pg) => pg.waitForFunction(() => { const fl = window.or
 export const saidOf = (pg) => pg.evaluate(() => {
   const t = window.orbiflow.tc(), card = document.getElementById('tc-pop');
   return { text: t.text, index: t.index, problem: t.info.problem, address: window.orbiflow.state().address, jets: window.orbiflow.jets().jets.length, words: card && !card.hidden ? card.textContent.replace(/\s+/g, ' ') : '',
-    offers: [...document.querySelectorAll('#tc-pop .tc-gen .tc-chip')].filter((b) => !b.disabled && b.getAttribute('aria-disabled') !== 'true' && b.dataset.val !== '0').length, look: card && !card.hidden };
+    offers: [...document.querySelectorAll('#tc-pop .tc-gen .tc-chip:not(.tc-gone)')].filter((b) => !b.disabled && b.getAttribute('aria-disabled') !== 'true' && b.dataset.val !== '0').length, look: card && !card.hidden };
 });
 /** A key of the card pressed. (One that is grey, or not there, is left: what should have come of it is then missing.) */
 export const pressKey = async (pg, act, gen, val) => {

@@ -202,7 +202,7 @@ section('his note of Thu 17 Dec 2026, 11:48: a generator has one name and one ch
       await waitFrames(P, 3);
       const g = await P.evaluate(() => {
         const pop = document.getElementById('tc-pop'), all = [...pop.querySelectorAll('.tc-gen')];
-        return { n: all.length, four: all.filter((r) => r.querySelectorAll('.tc-chip').length === 4).length, wide: pop.scrollWidth > pop.clientWidth + 1, cut: all.map((r) => r.querySelector('.tc-what')).filter((w) => w.scrollWidth > w.clientWidth).map((w) => `"${w.textContent}" has ${w.clientWidth} of ${w.scrollWidth} px`) };
+        return { n: all.length, four: all.filter((r) => r.querySelectorAll('.tc-chip:not(.tc-gone)').length === 4).length, wide: pop.scrollWidth > pop.clientWidth + 1, cut: all.map((r) => r.querySelector('.tc-what')).filter((w) => w.scrollWidth > w.clientWidth).map((w) => `"${w.textContent}" has ${w.clientWidth} of ${w.scrollWidth} px`) };
       });
       rows += g.n;
       if (!g.four || g.wide || g.cut.length) bad.push(`${sig}: ${JSON.stringify(g)}`);

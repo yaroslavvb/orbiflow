@@ -1449,7 +1449,8 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
   .tc-gens-tight > .tc-gen-stack > .tc-chips, .tc-gens-apart > .tc-gen-stack > .tc-chips { grid-row: 3; flex-wrap: wrap; }
 }
 .tc-part { font-size: 1.12em; line-height: 1; }
-.tc-gone { visibility: hidden; font-weight: 650; }   /* (the place of a chip that went with a press, as wide as that was while it was lit: no other key goes from under the hand) */
+/* (the place of a chip that is not there now and may come with a press: no key goes from under the hand. Under Coupled that of one that went with a press, as wide as it was while it was lit) */
+.tc-gone { visibility: hidden; } .tc-gen-pair .tc-gone { font-weight: 650; }
 .tc-wheel { flex: none; display: block; margin: 0 -2px; }   /* (in the column of the generators' marks, which are 16 px wide) */
 .tc-what .tc-dirmark { display: inline-block; width: 13px; height: 13px; margin-left: 5px; vertical-align: -2px; }
 @media (pointer: coarse) { .tc-adv { min-height: 46px; } }
