@@ -37057,3 +37057,33 @@ By principle: 0 and 1, all 237 lines; 6, the star answers a tap, 44 px wide; 7, 
 **Not tried**: his devices, and Safari itself.
 
 **Waiting for his look** · the laptop in Chrome: [Jacob's ladder on `oo`](https://yaroslavvb.github.io/orbiflow/#k=oo&tab=surface&sv=jacobs_ladder), the pointer on the star · [the board of `237`](https://yaroslavvb.github.io/orbiflow/#k=237&tab=surface&sv=eightfold_way) · [the wall](https://yaroslavvb.github.io/orbiflow/surfaces/#infinity).
+
+## Wed 30 Dec 2026, 14:49, typed · "yes to both" · p-a87f4f8c-1230-1449 · Orbiflow Mini's two inks keep their sharp border, and a dot of Play's dial is to lead the picture over in the full app too · Hub #655 and #661
+
+> 1. Where time turns round, Mini's two inks meet at a sharp border, while in the full app they melt into each other. Should Mini stay that way?
+> 2. If you press a dot on Play's dial a little late, on the disc or a plane, the next centers pass beside the middle. Mini moves the picture over so they pass through it. Should the full app do the same? -- yes to both
+
+The first asks for nothing: each app stays as it is. The second is work, in the lane that has Play in hand (branch `claude/beat`); its entry says when it is built. Both stand in `DESIGN_PRINCIPLES.md` as answered.
+
+## Wed 30 Dec 2026 · after the sliders of the hyperbolic Jets (Hub #646) · The check of the specks goes by the map that the ink goes by, and judges on slow machines too · found by session 3f311235 (Hub #628), no note of his
+
+**What was seen.** `sec:161793fc5bdd`, the specks afloat in the Jets (his note of Sat 5 Dec, 17:22: "little solid specks which are floating in the liquid"), failed on the live build of 13:50 and had passed before it: under a Length a speck was said to stand up to .28 of a unit from its place, under a Twist up to .17.
+
+**What it was.** The page was right and the ruler was of before. Until that build the ink went over to a new shape by one stiff motion, which leaves everything where it lies in the picture, and so the check asked that a speck keep its place in the picture. Now the ink goes tile by tile, and the specks with it; and while a slider is pulled the fluid stays on its old piece, which the ruler laid under the new shape.
+
+**Why nobody had seen it before the release.** On the lab machines and on a card at Google's this section had failed on `main` too, and was taken for one of theirs. There the page had gone down to its lowest level of quality in the middle of it, where the Jets have no specks: nothing was counted, on the page of before and on the new one alike. A check that fails on both sides for want of anything to count says nothing of either.
+
+**Built.** A speck's place is told by the map ([`src/fluid-feed.js`](src/fluid-feed.js), `placesOnH`; [`src/fluid-domain-slide.js`](src/fluid-domain-slide.js), `byTiles`, which the tests had), the check holds the level of quality, and it asks that the fluid did go over. No picture of the page is another.
+
+| under the whole way of a Length and back, 101 moves, the flow stilled | by the ruler of before | by the map |
+| --- | ---: | ---: |
+| the farthest that a speck stands from its place, a card at Google's; a lab machine | .13 | .0049; .0033 |
+| under a Twist, 52 moves | .17 (the mini) | .0021; .0014 |
+
+(.005 of a unit is 1 or 2 px on his laptop. The card has the places on the new piece in half floats, and by a piece's rim they are no finer.)
+
+One thing was looked for beside it: the specks go from the old piece to the new by a map, and the ink is read by the one that leads back, and the two undo one another on the sides of the tiles alone. Where the ink is drawn out by a quarter, which is as far as it goes, they part by .008 at the most: a pixel or two, once, as the fluid goes over. A test holds it under .01.
+
+And in the picture itself, in the middle of a pull with the fluid still on its old piece: the picture with the specks, less the same one without them, is light within 2 px of the place that the map gives, for 173 of the 174 specks in sight, on `oo`, `o2`, `ooo`, `22∞∗`, `ff` and `∗2223` under a Length and a Twist. (The one gave no light just then.) They had gone up to 29 px from where they stood. The section looks at three of these cases now.
+
+**Not tried**: his devices.
