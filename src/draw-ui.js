@@ -89,7 +89,7 @@ export function createDrawUi(deps) {
     // as the drawing keeps it to that copy. null: the copy he made. The copy the hand last touched: where he stood the
     // thing, where he tapped it, where he left it)
     pickedM: null,
-    pickedBy: 0,                          // on a tube's ring: that copy was told so many rounds nearer than it stands (ring-copies.js, handRound)
+    pickedBy: 0,                          // on a tube's ring: that copy was told so many repeats nearer than it stands (ring-copies.js, handRound)
     solving: null,                        // a Solve that is being shown
     liveRev: 0,                           // a new number for each thing the view is shown in the hand
   });
@@ -140,7 +140,7 @@ export function createDrawUi(deps) {
   }
   /** Another thing is chosen, or none, and the drawing is as it was: the bar, and the ring in the picture. */
   function showPicked() { parts.bar.sync(); view.touch(); redraw(); retell(); }
-  /** A thing he has made goes into the drawing, and is the one that is chosen: one step of undo. (A line may come in two, and `by`: how many rounds nearer it was told: draw-hand.js) */
+  /** A thing he has made goes into the drawing, and is the one that is chosen: one step of undo. (A line may come in two, and `by`: how many repeats nearer it was told: draw-hand.js) */
   function addMade(items, by = 0) { const last = items.at(-1); mine(); addItems(ui.cur, items); pick(last.id, null, by); changed(last.type); }
   /** `next` in the place of the thing of this id: one step of undo. */
   function putInPlace(id, next, what) { mine(); replaceItem(ui.cur, id, next); changed(what); }

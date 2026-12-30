@@ -15,6 +15,7 @@
 //                period), life (periods a ball lasts), phase }
 //   a pulse    { type: 'pulse', ink, w, a, at, aim, n (rings a period), speed (a ring's growth in a period), life }
 // Each has a name besides, its `id`, and keeps it whatever is done to it: at another visit, and in another tab of the browser (joinDrawing).
+// And one that was drawn far round a tube's ring has `on`: so many of the surface's repeats farther on it was drawn than its numbers say, which have no digits there (ring-copies.js, handRound). In that copy it has the colour he chose.
 // So a drawing knows nothing of the surface's symmetries, and stays what it is when a slider gives the surface another
 // shape or "Time + Color" another assignment: it is the same line in the plane, wrapped onto the surface anew.
 //
@@ -31,6 +32,7 @@
 import { I3, apply3, mul3, invIso } from './tc-group.js';
 import { fixPoint, fixDir, someDir, dist, step, turned, toward, foldLine, runLength, distToStretch, carried } from './draw-geom.js';
 import { roomAt } from './clocks.js';
+import { leastOn, valueOn } from './ring-copies.js';
 import { closedOf, CANNON, cannonLifeMost, PULSE, pulseLifeMost } from './draw-motion.js';
 
 const DRAW_VERSION = 1;
@@ -88,9 +90,11 @@ export function thinLine(kind, pts, tol) {
 export const movesByItself = (type) => type === 'wheel' || type === 'cannon' || type === 'pulse';
 const cleanInk = (ink) => (typeof ink === 'string' && (/^c[0-7]$/.test(ink) || /^#[0-9a-f]{6}$/i.test(ink)) ? ink.toLowerCase() : 'c0');
 const num = (x, d, lo, hi) => { const v = Number(x); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
+/** How many repeats farther on a thing was drawn, where that is told of it. */
+const farOn = ({ on }) => { const n = Math.round(num(on, 0, -99, 99)); return n ? { on: n } : null; };
 const strokeOf = (o, raw) => ({
   id: nextId(), type: 'stroke', ink: cleanInk(o.ink), w: num(o.w, 0.02, 1e-5, 10), a: num(o.a, 1, 0.02, 1),
-  beads: Math.round(num(o.beads, 0, 0, 12)), speed: num(o.speed, 1, -16, 16), r: num(o.r, 0, 0, 10), raw,
+  beads: Math.round(num(o.beads, 0, 0, 12)), speed: num(o.speed, 1, -16, 16), r: num(o.r, 0, 0, 10), raw, ...farOn(o),
 });
 /** The counts of a moving thing as the drawing keeps them (the cannon's and the pulse's limits: draw-motion.js). */
 function countsOf(type, o) {
@@ -103,7 +107,7 @@ function countsOf(type, o) {
   return { n, speed: num(o.speed, 1, PULSE.speedLeast, PULSE.speedMost), life: num(o.life, 1, PULSE.lifeLeast, pulseLifeMost(n)) };
 }
 function elementOf(type, o, at, aim) {
-  return { id: nextId(), type, ink: cleanInk(o.ink), w: num(o.w, 0.02, 1e-5, 10), a: num(o.a, 1, 0.02, 1), at, aim, phase: num(o.phase, 0, -64, 64), ...countsOf(type, o) };
+  return { id: nextId(), type, ink: cleanInk(o.ink), w: num(o.w, 0.02, 1e-5, 10), a: num(o.a, 1, 0.02, 1), at, aim, phase: num(o.phase, 0, -64, 64), ...countsOf(type, o), ...farOn(o) };
 }
 /**
  * A thing as the drawing keeps it: a moving thing with its counts within what the model reads, so that what is put
@@ -170,6 +174,11 @@ export function removeItems(dr, ids) {
 
 // ---- folded for the piece as it is -------------------------------------------------------------------------------
 const folds = new WeakMap();             // a thing → { set, folded }: a thing is never changed, only replaced
+/** `locate` for what was drawn `on` repeats of a tube farther on than its numbers say: the copy that they say, with the value of the one there. */
+export function locateOn(set, locate, on) {
+  const v = valueOn(set, on);
+  return v ? (x) => { const { g, f, vi } = locate(x); return { g, f, vi: set.mul[v * set.N + vi] }; } : locate;
+}
 /**
  * The thing as the piece `set` has it: a stroke with its `parts` ([{ h, hv, pts }], draw-geom.js, foldLine); a
  * moving thing with `q` and `dir` (its place and heading in the piece), `h` and `hv` (the symmetry of the copy it
@@ -179,11 +188,11 @@ const folds = new WeakMap();             // a thing → { set, folded }: a thing
 export function foldItem(it, set, locate) {
   const had = folds.get(it);
   if (had && had.set === set) return had.folded;
-  const kind = set.kind;
+  const kind = set.kind, there = locateOn(set, locate, it.on);
   let folded;
-  if (it.type === 'stroke') folded = { ...it, parts: foldLine(set, locate, it.raw) };
+  if (it.type === 'stroke') folded = { ...it, parts: foldLine(set, there, it.raw) };
   else {
-    const loc = locate(it.at), q = fixPoint(kind, apply3(loc.f, it.at));
+    const loc = there(it.at), q = fixPoint(kind, apply3(loc.f, it.at));
     folded = { ...it, q, dir: fixDir(kind, q, apply3(loc.f, it.aim)) || someDir(kind, q), h: Array.from(loc.g), hv: loc.vi };
     if (it.type === 'cannon') folded.closed = closedOf(set, locate, folded);
   }
@@ -367,6 +376,15 @@ export function movedItem(kind, it, M, T) {
 }
 
 /**
+ * The same thing, `on` repeats of a tube nearer by its numbers, and as many farther on by what it keeps of that (ring-copies.js, handRound): the motion `by` tells its places so, and the copy of it that the symmetry M showed (null: the one that he made)
+ * is the one that M shows then: { it, M }.
+ */
+export function toldNearer(kind, it, M, by, on, set) {
+  const at = fixPoint(kind, apply3(by, it.at)), aim = fixDir(kind, at, apply3(by, it.aim)) || someDir(kind, at);
+  return { it: { ...it, at, aim, on: leastOn(set, (it.on || 0) + on) }, M: M && mul3(by, mul3(M, invIso(kind, by))) };
+}
+
+/**
  * The thing with its end where the hand has put it: P is the hand's place, by the copy the symmetry M shows. The
  * middle stays; the length from it to P is the thing's size again (a wheel's radius, a quarter of a ball's way, a
  * pulse's widest ring) and the way there its heading. `least`: the shortest such length (a hand on the middle
@@ -428,13 +446,13 @@ function packItem(kind, it) {
   return asKept.get(it);
 }
 function packed(kind, it) {
-  if (it.type === 'stroke') return { t: 's', id: it.id, ink: it.ink, w: r9(it.w), a: r6(it.a), b: it.beads || 0, sp: it.speed, r: r9(it.r || 0), p: packPts(kind, it.raw, r6) };
+  if (it.type === 'stroke') return { t: 's', id: it.id, ink: it.ink, w: r9(it.w), a: r6(it.a), b: it.beads || 0, sp: it.speed, r: r9(it.r || 0), p: packPts(kind, it.raw, r6), ...farOn(it) };
   // (a moving thing's place to nine places: a cannon that Solve has closed is still closed when it is read again)
   const o = { t: it.type[0], id: it.id, ink: it.ink, w: r9(it.w), a: r6(it.a), q: packPts(kind, it.at, r9), d: [r9(it.aim[0]), r9(it.aim[1]), r9(it.aim[2])], n: it.n, sp: it.speed, ph: it.phase };
   if (it.type === 'wheel') o.r = it.r;
   if (it.type === 'cannon') { o.r = it.r; o.life = it.life; }
   if (it.type === 'pulse') o.life = it.life;
-  return o;
+  return Object.assign(o, farOn(it));
 }
 
 /** What a thing is called that has no name in the store (until the evening of Fri 25 Dec 2026 none was kept), and one that a surface comes with: by its place, which is the same in every tab. */
@@ -452,14 +470,14 @@ export function unpackDrawing(o, kind) {
     if (it.t === 's') {
       if (!nums(it.p)) continue;
       const raw = unpackPts(kind, it.p);
-      if (raw.length >= 3) read(it, strokeOf({ ink: it.ink, w: it.w, a: it.a, beads: it.b, speed: it.sp, r: it.r }, raw));
+      if (raw.length >= 3) read(it, strokeOf({ ink: it.ink, w: it.w, a: it.a, beads: it.b, speed: it.sp, r: it.r, on: it.on }, raw));
       continue;
     }
     const type = it.t === 'w' ? 'wheel' : it.t === 'c' ? 'cannon' : it.t === 'p' ? 'pulse' : '';
     if (!type || !nums(it.q) || !nums(it.d) || it.d.length < 3) continue;
     const at = unpackPts(kind, it.q);
     if (at.length < 3) continue;
-    const el = makeElement(kind, type, at.slice(0, 3), it.d.slice(0, 3), { ink: it.ink, w: it.w, a: it.a, phase: it.ph, r: it.r, n: it.n, speed: it.sp, life: it.life });
+    const el = makeElement(kind, type, at.slice(0, 3), it.d.slice(0, 3), { ink: it.ink, w: it.w, a: it.a, phase: it.ph, r: it.r, n: it.n, speed: it.sp, life: it.life, on: it.on });
     if (el) read(it, el);
   }
   return dr;

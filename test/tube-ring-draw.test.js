@@ -1,5 +1,6 @@
 // tube-ring-draw.test.js — a hand that draws on the conformal ring of a tube (src/ring-chart.js). What it draws is told by its steps, and a place of the ring may stand twenty-eight units from the top, where the numbers of a step have no digit left; and over
-// the seam below a step was the whole way back round. So its places are told from nearer, by whole rounds of the pattern (src/ring-copies.js, handRound), and the pen, the things that stand and their two places go by those (src/draw-hand.js).
+// the seam below a step was the whole way back round. So its places are told from nearer, by whole repeats of the surface (src/ring-copies.js, handRound), and the pen, the things that stand and their two places go by those (src/draw-hand.js); and what is made
+// keeps how many repeats farther on that was, for the copy there may have other colors, or be at another time (src/draw-model.js, locateOn).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { standOnBand, waistLength } from '../src/band-line.js';
@@ -7,12 +8,13 @@ import { carrier, underHand } from '../src/chart-carrier.js';
 import { chartGeom, scalesAt, unproject } from '../src/chart.js';
 import { dist, distToStretch, fixPoint, foldLine, runLength } from '../src/draw-geom.js';
 import { createDrawHand } from '../src/draw-hand.js';
-import { addItems, createDrawing, endOf, foldedItems, replaceItem } from '../src/draw-model.js';
+import { addItems, createDrawing, endOf, foldItem, foldedItems, locateOn, packDrawing, replaceItem, unpackDrawing } from '../src/draw-model.js';
+import { drawnFrom, drawnWord } from '../src/draw-word.js';
 import { ringCopies } from '../src/euclid-chart.js';
 import { picToPieceRaw } from '../src/fluid-domain.js';
 import { makeModel, setLen } from '../src/model.js';
 import { alongRing, besideWaist, ringRadiusAt, setRingRound, shorterRound } from '../src/ring-chart.js';
-import { handRound, repeatsUnder } from '../src/ring-copies.js';
+import { copiesRound, handRound, repeatsUnder } from '../src/ring-copies.js';
 import { apply3, invIso, mul3 } from '../src/tc-group.js';
 import { tcClear } from '../src/tc-store.js';
 import { lay, rnd } from './_draw-helpers.js';
@@ -36,7 +38,9 @@ function bench(sig, len, [w, h] = SIZES[0], law = '') {
   const home = ([x, y]) => { const { p } = placeAt(x, y), s = alongRing(p); return onPiece(fixPoint('H', apply3(toPieceM, besideWaist(s - G.len * Math.round(s / G.len), p[1])))); }, onPiece = (q) => fixPoint('H', apply3(on.locate(q).f, q));
   /** How far a place of the piece lies from another one of it, over a wall too. */
   const apart = (a, b) => Math.min(...[a, ...on.set.walls.map((wl) => fixPoint('H', apply3(wl.g, a)))].map((x) => dist('H', x, b)));
-  return { m, on, G, ui, frame, round, goes, home, onPiece, apart, at: (turn, r) => [G.cx + r * Math.sin(turn * DEG), G.cy - r * Math.cos(turn * DEG)], pxAt: ([x, y]) => scalesAt(G, placeAt(x, y).p)[0], placeAt };
+  /** Which copies the picture has at a place of it, by their values, of the places `pts` of the piece: those that show one of them within a px of there. */
+  const copies = copiesRound(on.set, toPicM, C.tube, () => 1), showsAt = ([x, y], pts) => copies.filter(({ M }) => { const PM = mul3(toPicM, M); return pts.some((q) => C.put(PM, q, o) === 1 && Math.hypot(o[0] - x, o[1] - y) < 1); }).map(({ vi }) => vi);
+  return { m, on, G, ui, hand, frame, round, goes, home, onPiece, apart, showsAt, at: (turn, r) => [G.cx + r * Math.sin(turn * DEG), G.cy - r * Math.cos(turn * DEG)], pxAt: ([x, y]) => scalesAt(G, placeAt(x, y).p)[0], placeAt };
 }
 const eachBench = (go, law) => { for (const sig of TUBES) for (const len of LENGTHS) for (const size of SIZES) go(bench(sig, len, size, law), `${sig} ${len} long on ${size.join(' by ')}`); };
 
@@ -90,17 +94,64 @@ test('a wheel, a cannon and a pulse stand where the hand stood them, over the se
   assert.deepEqual(said, []); assert.ok(n > 150);
 });
 
-test('a place that is told nearer is the same place of the piece, in the same colors and at the same time', () => {
+test('a place that is told nearer is the same place of the piece; and with what is kept of that, in the same colors and at the same time', () => {
   const R = rnd(31); let n = 0, laws = 0;
-  for (const [sig, law] of [['ff', 'c2.1'], ['ff', 'c3.1'], ['ff', 't3.1'], ['ff', 'c2.1_t2.1'], ['fx', 'c2.1'], ['fx', 't4.1'], ['f*', 'c2.1.0'], ['f*', 'c2.1.1_t2.1.0'], ['22f', 'c2.1.0'], ['22f', 'c2.0.1_t2.1.1']]) for (const len of [0.6, 1]) {
-    const B = bench(sig, len, SIZES[0], law), { G, on, round } = B, seen = (p) => { const q = B.frame().toPiece(p), { f, vi } = on.locate(q); return { vi, q: fixPoint('H', apply3(f, q)) }; };
+  for (const [sig, law] of [['ff', 'c2.1'], ['ff', 'c3.1'], ['ff', 't3.1'], ['ff', 'c2.1_t2.1'], ['ff', 't2.r0'], ['fx', 'c2.1'], ['fx', 't4.1'], ['f*', 'c2.1.0'], ['f*', 'c2.1.1_t2.1.0'], ['22f', 'c2.1.0'], ['22f', 'c2.0.1_t2.1.1'], ['22f', 't2.r0.r0']]) for (const len of [0.6, 1, 2.4]) {
+    const B = bench(sig, len, SIZES[0], law), { on, round } = B, seen = (p, more = 0) => { const q = B.frame().toPiece(p), { f, vi } = locateOn(on.set, on.locate, more)(q); return { vi, q: fixPoint('H', apply3(f, q)) }; };
     laws++;
     for (let i = 0; i < 40; i++) {
-      const p = besideWaist((R() - 0.5) * G.repeats * len, 2 * R() - 1), by = Math.round(3 * R() - 1.5), to = round.told(p, by); if (!to || !by) continue;
-      const a = seen(p), b = seen(to); if (on.set.walls.some(({ g }) => dist('H', fixPoint('H', apply3(g, a.q)), a.q) < 1e-3)) continue;
-      n++; assert.ok(B.apart(a.q, b.q) < 1e-6 && a.vi === b.vi, `${sig} ${law}, ${len} long: ${by} rounds nearer it is the copy ${b.vi}, for ${a.vi}, ${B.apart(a.q, b.q)} off`);
+      const p = besideWaist((R() - 0.5) * 8, 2 * R() - 1), by = Math.round(5 * R() - 2.5), to = round.told(p, by); if (!to || !by) continue;
+      const a = seen(p), b = seen(to, round.on(by)); if (on.set.walls.some(({ g }) => dist('H', fixPoint('H', apply3(g, a.q)), a.q) < 1e-3)) continue;
+      n++; assert.ok(B.apart(a.q, b.q) < 1e-6 && a.vi === b.vi, `${sig} ${law}, ${len} long: ${by} repeats nearer it is the copy ${b.vi}, for ${a.vi}, ${B.apart(a.q, b.q)} off`);
     }
   }
-  assert.ok(n > 200 && laws === 20, `${n} places`);
+  assert.ok(n > 600 && laws === 36, `${n} places`);
+});
+
+// (told by whole rounds of the colors, of eight of them at a Length of 7 two thirds of the ring took no mark, and of three an eighth)
+/** The longest that a tube's assignment along its waist goes to: past 6.5 the page has none of f∗'s, whose walls' numbers do not say there that two of them are one. */
+const lengthsOf = (sig, law, list) => list.map((len) => (sig === 'f*' && law ? Math.min(len, 6.5) : len));
+const LAWS = [['ff', 'c2.1'], ['ff', 'c3.1'], ['ff', 'c4.1'], ['ff', 'c6.1'], ['ff', 'c8.1'], ['ff', 't3.1'], ['ff', 't8.1'], ['ff', 't2.r0'], ['ff', 'c2.1_t2.1'], ['fx', 'c8.1'], ['fx', 't4.1'], ['f*', 'c3.0.1'], ['f*', 'c4.0.1'], ['22f', 'c2.1.0'], ['22f', 't2.r0.r0']];
+test('with colors and times, at every Length, the pen and all that stands make their mark all the way round, and the copy under the hand has it in the ink that was chosen and at its own time; so it does once the drawing has been kept, and in a link', () => {
+  const said = []; let n = 0, far = 0;
+  for (const [sig, law] of LAWS) for (const len of lengthsOf(sig, law, [2.4, 4, 5.5, 7])) {
+    const B = bench(sig, len, SIZES[0], law), { ui, on } = B, r = ringRadiusAt(B.G, 0.2);
+    for (const type of ['pen', 'wheel', 'cannon', 'pulse']) for (let turn = -172; turn < 180; turn += 16) {
+      Object.assign(ui, { cur: createDrawing(), pickedId: null, pickedM: null, pickedBy: 0 }); Object.assign(ui.chosen, { tool: type, ink: 'c1' });
+      const at = B.at(turn, r), is = `${sig} ${law}, ${len} long, a ${type} at ${turn} degrees`; B.goes([at, B.at(turn + 1.5, r), B.at(turn + 3, r)]); n++;
+      if (ui.cur.items.length !== 1) { said.push(`${is}: ${ui.cur.items.length} made`); continue; }
+      const packed = packDrawing(ui.cur, 'H'), again = [packed, drawnFrom(drawnWord(packed), 'H')].map((o) => unpackDrawing(o, 'H').items[0]); far += !!ui.cur.items[0].on;
+      for (const it of [ui.cur.items[0], ...again]) {
+        const f = foldItem(it, on.set, on.locate), [pts, hv] = type === 'pen' ? [[f.parts[0].pts.slice(0, 3)], f.parts[0].hv] : [[f.q], f.hv], there = B.showsAt(at, pts);
+        if (!there.includes(hv)) said.push(`${is}: made in the copy ${hv}, and the picture has ${there.join(' and ') || 'none'} there${it === ui.cur.items[0] ? '' : ', read again'}`);
+      }
+    }
+  }
+  assert.deepEqual(said.slice(0, 12), [], `${said.length} of ${n}`); assert.ok(far > 1000, `${far} of ${n} drawn in another copy than their numbers say`);
+});
+
+// (past what its numbers carry a thing stopped, 59 degrees round of a Length of 7, and the hand went on without it)
+test('a thing is carried all the way round and back, the same copy of it in the hand, in one step of undo; and a second finger has it back where it stood', () => {
+  const said = [], near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]); let n = 0;
+  for (const [sig, law] of [['ff', ''], ['ff', 'c3.1'], ['fx', 't4.1'], ['f*', 'c4.0.1'], ['22f', 't2.r0.r0'], ['22f', 'c2.1.0']]) for (const len of lengthsOf(sig, law, LENGTHS)) for (const type of ['wheel', 'cannon']) for (const [from, by] of [[20, 350], [-100, -400], [150, 170]]) {
+    const B = bench(sig, len, SIZES[0], law), { ui, on } = B, r = ringRadiusAt(B.G, 0.2), is = `${sig} ${law || 'as it is'}, ${len} long, a ${type} from ${from} degrees by ${by}`; Object.assign(ui.chosen, { tool: type, ink: 'c1' });
+    B.goes([B.at(from, r), B.at(from + 2, r), B.at(from + 4, r)]);
+    if (!ui.cur.items.length) { said.push(`${is}: none is made`); continue; }
+    const it = () => ui.cur.items[0], shown = () => B.frame().screenAt(fixPoint('H', apply3(ui.pickedM || I, it().at)), ui.pickedBy), place = (x) => shown(it()) && near(shown(), x), was = it(), had = { at: shown(), M: ui.pickedM, by: ui.pickedBy }, steps = ui.cur.past.length, sizeOf = (x) => (type === 'wheel' ? x.r : x.speed); n++;
+    const parts = Math.ceil(Math.abs(by) / 3), way = Array.from({ length: parts + 1 }, (_, i) => B.at(from + (by * i) / parts, r));
+    B.goes(way);
+    if (ui.cur.items.length !== 1 || !(place(way.at(-1)) < 0.6)) { said.push(`${is}: ${ui.cur.items.length} there, ${place(way.at(-1))} px from the hand`); continue; }
+    // (the copy in the hand is the one that shows it in its own ink and at its own time, as it was where it stood)
+    const f = foldItem(it(), on.set, on.locate), there = B.showsAt(way.at(-1), [f.q]);
+    if (!there.includes(f.hv) || sizeOf(it()) !== sizeOf(was) || it().ink !== was.ink) said.push(`${is}: in the copy ${f.hv}, and the picture has ${there} there`);
+    if (ui.cur.past.length !== steps + 1) said.push(`${is}: ${ui.cur.past.length - steps} steps of undo`);
+    B.goes(way.slice().reverse());
+    if (!(place(way[0]) < 0.6)) said.push(`${is}: carried back it is ${place(way[0])} px from where it was`);
+    // (two fingers: what the first had begun to carry is where it stood, and so are its two places)
+    replaceItem(ui.cur, was.id, was); Object.assign(ui, { pickedM: had.M, pickedBy: had.by });
+    const p = way.map(([x, y]) => B.placeAt(x, y)); B.hand.start(p[0], 2, way[0], 0, { pointerType: 'touch' }); for (let i = 1; i < way.length; i++) B.hand.move(p[i - 1], p[i], 2, way[i], 0, null); B.hand.end(2, false, null, 0, null);
+    if (near(shown(), had.at) > 1e-6 || ui.pickedBy !== had.by) said.push(`${is}: left by a second finger it is shown at ${shown()}, for ${had.at}`);
+  }
+  assert.deepEqual(said.slice(0, 12), [], `${said.length} of ${n}`); assert.equal(n, 144);
 });
 test.after(() => { tcClear(); setRingRound(2.4); });

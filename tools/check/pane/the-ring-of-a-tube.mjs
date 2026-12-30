@@ -1,5 +1,6 @@
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import { section, errors, ok, waitFrames, openBare, rest, state, viewsKeyOf } from '../harness.mjs';
+import { inkAt } from '../helpers/drawing-seen.mjs';
 import { pct } from '../helpers/pct.mjs';
 import { stepped } from '../helpers/stepped.mjs';
 
@@ -173,3 +174,25 @@ for (const sigs of [['ff', 'fx'], ['f*', '22f']]) section(`${NOTE}, on ${sigs.jo
     rows.length ? `${rows.length}: ${rows.slice(0, 7).join('; ')}` : `(${told.join('; ')})`);
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 25);
+
+// (what is drawn is told by its steps, and twenty units round those have no digits left: a third of a long ring took no mark, and a wheel stopped at 59 degrees with the hand gone on; and the copy under the hand has a color of its own. test/tube-ring-draw.test.js has it at every
+// Length, under every assignment)
+section(`${NOTE}, in Draw with three colors at a Length of 7: every place all the way round takes a mark, in the ink that was chosen, and a wheel goes round with the hand that carries it, and back`, async () => {
+  const err0 = errors.length, rows = [], { ctx, page: P } = await openBare(contextOf(pickDevices('laptop')[0]), 'k=ff&c=7_0_1&chart=ring&print=draw&marks=0&dec=0&tc=c3.1');
+  await P.waitForFunction(() => window.orbiflow.draw().on, null, { timeout: 15000 }); await rest(P);
+  const act = (what, arg) => P.evaluate(([w, v]) => window.orbiflow.drawDo(w, v), [what, arg]), many = async () => (await act('items')).length, g = await P.evaluate(() => { const { cx, cy, S, rn } = window.orbiflow.paintView().geom, b = document.getElementById('c2').getBoundingClientRect(); return [b.x + cx, b.y + cy, S / rn]; });
+  const at = (deg) => [g[0] + g[2] * Math.sin((deg * Math.PI) / 180), g[1] - g[2] * Math.cos((deg * Math.PI) / 180)], turn = (from, by, n = Math.ceil(Math.abs(by) / 4)) => Array.from({ length: n + 1 }, (_, i) => at(from + (by * i) / n));
+  const drag = async (way) => { await P.mouse.move(...way[0]); await P.mouse.down(); for (const p of way.slice(1)) { await P.mouse.move(...p); await waitFrames(P, 1); } await P.mouse.up(); await waitFrames(P, 3); };
+  await act('clear'); await act('tool', 'pen'); await act('ink', 'c1'); await act('set', { sizePx: 16 });
+  // (each by itself: the copies of a mark have the other two colors. At 60 and at 180 degrees the places are the farthest from where the colors come again)
+  const inks = [];
+  for (let deg = -180; deg < 180; deg += 30) { await act('clear'); await drag(turn(deg, 6)); const ink = await inkAt(P, at(deg + 3)); if ((await many()) !== 1 || !(ink?.[3] > 200)) rows.push(`at ${deg} degrees ${await many()} marks are made, and there is ${ink} there`); else inks.push([deg, ink]); }
+  for (const [deg, ink] of inks) if (Math.max(...ink.map((v, i) => Math.abs(v - inks[0][1][i]))) > 6) rows.push(`the mark at ${deg} degrees is ${ink}, and the one at ${inks[0][0]} is ${inks[0][1]}`);
+  const other = await inkAt(P, at(inks.at(-1)?.[0] + 3 + 40));
+  if (inks.length && !(other?.[3] > 200 && Math.max(...other.map((v, i) => Math.abs(v - inks[0][1][i]))) > 40)) rows.push(`the next copy of the last mark is ${other}`);
+  await act('clear'); await act('tool', 'wheel'); await drag(turn(20, 5));
+  for (const [from, by] of [[20, 200], [220, -310]]) { await drag(turn(from, by)); const said = await act('grip', at(from + by)); if ((await many()) !== 1 || said !== 'move') rows.push(`carried from ${from} degrees by ${by}: ${await many()} wheels, and the place under the hand takes it by "${said}"`); }
+  await ctx.close();
+  ok(rows.length === 0 && inks.length === 12, 'ff at a Length of 7 with three colors: the pen makes its mark at each of twelve places round the ring, in the color that was chosen and with the next copy in another; and a wheel is under the hand that has carried it 200 degrees round, and 310 back', rows.length ? `${rows.length}: ${rows.slice(0, 7).join('; ')}` : `(${inks[0][1].slice(0, 3)}, and beside it ${other.slice(0, 3)})`);
+  ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
+}, 12);

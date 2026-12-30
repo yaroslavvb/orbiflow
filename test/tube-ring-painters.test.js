@@ -16,10 +16,12 @@ import { makeModel, setLen, settle, shift } from '../src/model.js';
 import { scene } from '../src/pattern.js';
 import { createPageSceneReach } from '../src/page-scene-reach.js';
 import { baseFluidDomain, picToPieceRaw, tcSetRetryMs } from '../src/fluid-domain.js';
+import { tcClear } from '../src/tc-store.js';
 import { tcGroup, tcLocate } from '../src/tc-kernel.js';
-import { apply3, invIso } from '../src/tc-group.js';
+import { apply3, invIso, mul3, onH } from '../src/tc-group.js';
 import { clocksOn, inScroll } from '../src/clocks.js';
-import { copiesRound } from '../src/ring-copies.js';
+import { copiesRound, repeatsUnder } from '../src/ring-copies.js';
+import { ringCopies } from '../src/euclid-chart.js';
 import { createClocksWalk } from '../src/clocks-walk.js';
 import { scrollToPiece } from '../src/scroll-frame.js';
 import { pieceFrames } from '../src/print-canvas.js';
@@ -34,6 +36,7 @@ import { createDrawInk } from '../src/draw-ink.js';
 import { stripSeen } from '../src/strip-chart.js';
 import { apply, bandPoint, dist, mdot, mul, posOf, rot, tx, ty } from '../src/hyp.js';
 import { genLog, so21StepToPSU } from '../src/vendor/motion/motion-60hz.js';
+import { lay } from './_draw-helpers.js';
 import { foldCard } from './_fold-card.js';
 import { shader } from './_glsl-card.js';
 
@@ -236,6 +239,28 @@ test('the canvas walks to the copies of the ring from the place of the waist nea
     }
     assert.deepEqual(pops, []);
   }
+});
+
+// (by a far copy's own large numbers those of f∗ at a Length of 6.5 were another's from three repeats on, and two of one color stood side by side)
+test('the colors and the times go round as the walls between the copies say, from each to the next and over the seam, at every Length; and a pixel of the card is folded into the copy that the list has there', () => {
+  const said = [], toss = tosses(17); let n = 0, px = 0;
+  for (const [sig, law] of [['ff', 'c3.1'], ['ff', 'c8.1'], ['ff', 't2.r0'], ['fx', 'c3.1'], ['fx', 't4.1'], ['f*', 'c3.0.1'], ['f*', 't4.0.1'], ['f*', 'c2.1.1'], ['22f', 'c2.1.0'], ['22f', 't2.r0.r0']]) for (const len of [0.8, 2.4, 5, sig === 'f*' ? 6.5 : 7]) {
+    const m = tubeOf(sig, len), what = `${sig} ${law}, ${len} long`; standOnBand(m);
+    const on = lay(sig, law, m), toPieceM = picToPieceRaw(m, on.base), T = invIso('H', toPieceM), { set } = on;
+    setRingRound(waistLength(m), ringCopies(repeatsUnder(on.tc, toPieceM, waistLength(m))));
+    const G = chartGeom('ring', ...LAPTOP, 0, 1), C = carrier({ hypGeom: () => G }, 'H'), o = [0, 0, 0, 0], place = (M, q) => { C.put(mul3(T, M), q, o); return [o[0], o[1]]; }, list = copiesRound(set, T, C.tube, () => 1).map((c) => ({ ...c, at: place(c.M, set.q) }));
+    for (const c of list) for (const w of set.walls) {
+      // (the copy next door, over that wall: by where it stands on the screen, to a few px, for so is a far one told by its motion; and no two stand nearer than forty)
+      const [x, y] = place(c.M, onH(apply3(w.g, set.q))), next = list.filter(({ at }) => Math.hypot(at[0] - x, at[1] - y) < 8); n++;
+      if (next.length !== 1 || next[0].vi !== set.mul[c.vi * set.N + w.vi]) said.push(`${what}: beside a copy of the kind ${c.vi}, over a wall that takes it to ${set.mul[c.vi * set.N + w.vi]}, stands ${next.map(({ vi }) => vi).join(' and ') || 'none'}`);
+    }
+    const pic = foldPicture({ set, G, T: toPieceM, W: G.W, H: G.H, dark: true, bg: BG, still: true, cls: kindsAt(set, true, 0), expo: NO_EXPO, closed: false, mirrors: true });
+    for (const c of list) {
+      const [x, y] = [c.at[0] + 4 * toss() - 2, c.at[1] + 4 * toss() - 2], it = pic && x > 0 && x < G.W && y > 0 && y < G.H ? foldAt(pic, x, y) : null; if (!it?.home) continue;
+      px++; if (it.kind !== c.vi) said.push(`${what}: a pixel by a copy of the kind ${c.vi} is folded into one of the kind ${it.kind}`);
+    }
+  }
+  assert.deepEqual(said.slice(0, 12), [], `${said.length} of ${n} and ${px}`); assert.ok(n > 1400 && px > 500, `${n} walls and ${px} pixels`); tcClear();
 });
 
 test('f∗\'s mirror is the waist, one circle as wide as every mirror and nowhere paler; the others have none', () => {

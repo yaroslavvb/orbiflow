@@ -29,7 +29,7 @@ import { SCREEN_TO_Q_GLSL, DOMAIN_MAX_FOLD_STEPS } from './domain-gl-shaders.js'
 import { RADIAL_GLSL, RADIAL_PIXEL_GLSL, bindRadialUniform, goesByLine, radialPlaceAt, radialR } from './radial-chart.js';
 import { isStripGeom, stripOfPx, stripPoint } from './strip-chart.js';
 import { holeRadius, isRingGeom, ringOfPx } from './ring-chart.js';
-import { kindOn } from './ring-copies.js';
+import { kindOn, wayOn } from './ring-copies.js';
 import { packDomainWalls } from './domain-bake.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL } from './hyp-deep-zoom.js';
 import { WALL_UBO_GLSL, worstWallGLSL } from './fluid-shaders-common.js';
@@ -243,17 +243,17 @@ function reachOfNumbers(G, p) {
  * picture large: so a cell's way is taken from as far out as costs a fiftieth of a pixel, and a pixel goes the rest by itself.
  * The geodesic strip goes on along its line, and how far a point goes for a pixel is lost to those seven places ten units along it, which his wide frame shows at half its size: there the scrolls had a fringe of noise, and two units on they were a gray cloud. So there a
  * cell's way starts at the place of the line that is under its middle (underCell), and every cell is as near then as the one in the middle of the picture. And so on a tube's ring, which
- * has up to twenty-eight of them on either side: there not even the page has the digits for a cell's way home, and it is told from the place as many whole repeats nearer by (ring-copies.js, kindOn).
+ * has up to twenty-eight of them on either side: there not even the page has the digits for a cell's way home, and it is told from the place as many whole repeats nearer by, with what those do to its colors (ring-copies.js, kindOn).
  */
 function seedsOf(set, G, T, W, H) {
-  const nx = Math.min(32, Math.max(3, Math.round(W / SEED_PX))), ny = Math.min(32, Math.max(3, Math.round(H / SEED_PX))), at = new Float32Array(12 * nx * ny), o = [0, 0, 1], byLine = goesByLine(G), ring = isRingGeom(G) ? G : null, fromPiece = ring && invIso('H', T);
+  const nx = Math.min(32, Math.max(3, Math.round(W / SEED_PX))), ny = Math.min(32, Math.max(3, Math.round(H / SEED_PX))), at = new Float32Array(12 * nx * ny), o = [0, 0, 1], byLine = goesByLine(G), ring = isRingGeom(G) ? G : null, way = ring && set.N > 1 ? wayOn(set, invIso('H', T), ring.len) : 1;
   for (let j = 0, k = 0; j < ny; j++) for (let i = 0; i < nx; i++, k += 12) {
     const x = ((i + 0.5) * W) / nx, y = ((j + 0.5) * H) / ny; if (ring && isBesideRing(ring, x, y, W / nx + H / ny)) continue;
-    const along = byLine ? alongUnder(G, x, y) : 0, on = ring ? ring.len * Math.round(along / ring.len) : 0, from = byLine ? mul3(T, tx(along - on)) : T, p = byLine ? underCell(G, x, y, along) : pointToward(G, x, y), far = Math.max(1.5, 1.3e5 / reachOfNumbers(G, p));
+    const along = byLine ? alongUnder(G, x, y) : 0, on = ring ? Math.round(along / ring.len) : 0, from = byLine ? mul3(T, tx(on ? along - on * ring.len : along)) : T, p = byLine ? underCell(G, x, y, along) : pointToward(G, x, y), far = Math.max(1.5, 1.3e5 / reachOfNumbers(G, p));
     if (p[2] > far) { const s = Math.sqrt((far * far - 1) / (p[2] * p[2] - 1)); o[0] = s * p[0]; o[1] = s * p[1]; o[2] = far; } else { o[0] = p[0]; o[1] = p[1]; o[2] = p[2]; }
     const loc = tcLocate(set.tc, apply3(from, o)), M = mul3(loc.f, from);
     for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) at[k + 4 * c + r] = M[3 * r + c];
-    at[k + 3] = on ? kindOn(set, fromPiece, loc.g, on) : loc.vi;
+    at[k + 3] = kindOn(set, way * on, loc.vi);
   }
   return { nx, ny, at };
 }

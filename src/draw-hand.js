@@ -2,7 +2,8 @@
 // head of draw-ui.js says which does what).
 
 import { toward, beginLine, extendLine, slide } from './draw-geom.js';
-import { undo, thinLine, makeStroke, makeElement, removeItems, foldItem, hitItems, copyNear, gripOn, sameCopy, movedItem, sizedItem, movesByItself } from './draw-model.js';
+import { undo, thinLine, makeStroke, makeElement, removeItems, foldItem, locateOn, hitItems, copyNear, gripOn, sameCopy, movedItem, sizedItem, toldNearer, movesByItself } from './draw-model.js';
+import { I3 } from './tc-group.js';
 import { nowMs } from './browser.js';
 
 const HIT_PX = 18;                  // how near a press must be to a thing to mean that thing
@@ -38,7 +39,7 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
   let stand = null;                     // the thing being stood: { id, type, P, scale, at, hit, item, moved }; or
                                         // the chosen thing in the hand: the same with { grip, of } (see start)
   let penId = null, penUpAt = -Infinity;   // the pencil that is down, and when the last one lifted
-  let nearer = { by: 0, at: null };     // on a tube's ring: by how many rounds nearer the hand's places are told, and the last of them, as it was told (ring-copies.js, handRound)
+  let nearer = { by: 0, at: null };     // on a tube's ring: by how many repeats nearer the hand's places are told, and the last of them, as it was told, and `p`, as the picture has it (ring-copies.js, handRound)
 
   /**
    * The picture's point under the hand, p, and as a point of the piece's frame, P, and how many pixels a length is there; `two`: in a radial view the two scales there, along the radius and across it, and `least` and `most` of them. On a tube's ring the point is
@@ -47,12 +48,15 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
   function under(fr, at, how = nearer) {
     const p = at && at.p && fr.round ? fr.round.told(at.p, how.by, how.at) : at?.p;
     if (!p) return null;
-    how.at = p;
+    how.at = p; how.p = at.p;
     const P = fr.toPiece(p), scale = fr.scaleAt(at.p), two = fr.radial?.scalesAt ? fr.radial.scalesAt(at.p) : null;
     return scale > 0 && Number.isFinite(scale) && P.every(Number.isFinite) ? { p, P, scale, two, least: two ? Math.min(...two) : scale, most: two ? Math.max(...two) : scale } : null;
   }
   /** How a press at that place is told: as the chosen thing's copy is that shows its two places, where that is near enough. */
   const pressed = (fr, at) => ({ by: !(at && at.p && fr.round) ? 0 : ui.pickedId && fr.round.isClose(at.p, ui.pickedBy) ? ui.pickedBy : fr.round.by(at.p), at: null });
+  /** What a thing that is made now keeps of that (draw-model.js, `on`); and a line begun now at the point P of the piece's frame. */
+  const onNow = (fr) => (fr.round ? fr.round.on(nearer.by) : 0);
+  const lineFrom = (fr, P) => { const on = onNow(fr); return Object.assign(beginLine(fr.set, locateOn(fr.set, fr.locate, on), P), { on }); };
   const styleNow = (scale) => ({ ink: chosen.ink, w: chosen.sizePx / scale, a: chosen.alpha, beads: chosen.beads, speed: 1, r: 0 });
 
   function endStroke(keep) {
@@ -61,7 +65,7 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
     if (!s) return;
     view.setLive(null);
     if (!keep || !ui.cur) return;
-    const items = [...s.runs, s.line].filter((l, i) => !i || l.raw.length > 3).map((l) => makeStroke(ui.kind, thinLine(ui.kind, l.raw, THIN_PX / s.most), s.style)).filter(Boolean);
+    const items = [...s.runs, s.line].filter((l, i) => !i || l.raw.length > 3).map((l) => makeStroke(ui.kind, thinLine(ui.kind, l.raw, THIN_PX / s.most), { ...s.style, on: l.on })).filter(Boolean);
     if (items.length) addMade(items, nearer.by);
   }
   /** The line under the pen, as it is shown. */
@@ -80,7 +84,7 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
   /** The thing that is being stood, as the hand has it now: from the press at s.P to the point P1. */
   function standing(fr, s, P1) {
     const kind = fr.kind, way = toward(kind, s.P, P1), far = way.d ? way.s : 0, tap = !(far * s.scale > slopOf(s.hand));
-    const w = chosen.sizePx / s.scale, base = { ink: chosen.ink, a: chosen.alpha }, D = tap ? null : way.d;
+    const w = chosen.sizePx / s.scale, base = { ink: chosen.ink, a: chosen.alpha, on: onNow(fr) }, D = tap ? null : way.d;
     if (s.type === 'wheel') {
       const r = tap ? WHEEL_TAP_PX / s.scale : far;
       return makeElement(kind, 'wheel', s.P, D, { ...base, w: Math.min(w, 0.4 * r), r, n: chosen.spokes, speed: chosen.turns });
@@ -104,7 +108,7 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
    * there stands a new thing, as it did, however many copies the pattern has.
    */
   const gripOf = (fr, own, u) => {
-    // (on a tube's ring a press that is told by other rounds than that copy is on another one)
+    // (on a tube's ring a press that is told by more or fewer repeats than that copy is on another one)
     if (nearer.by !== ui.pickedBy) return null;
     // (where the press and each place stand on the screen, as the picture shows them)
     const at = fr.screenAt(u.P);
@@ -126,7 +130,7 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
    */
   function letGo() {
     if (stroke) endStroke(true);
-    if (stand) { const s = stand; stand = null; view.setLive(null); if (s.type !== 'eraser') redraw(); }
+    if (stand) { const s = stand; stand = null; view.setLive(null); s.back?.(); if (s.type !== 'eraser') redraw(); }
     penId = null;
   }
   function start(at, pointerId, xy, t, ev) {
@@ -151,7 +155,7 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
     if (tool === 'eraser') { const { starter, lent, loan, known } = ui.cur; stroke = null; stand = { id: pointerId, hand, type: 'eraser', took: 0, was: { starter, lent, loan, known } }; stand.took += erase(fr, u); return; }
     if (tool === 'pen') {
       // (a press that goes nowhere leaves a round dot, by the lesser scale: draw-ink.js)
-      stroke = { id: pointerId, hand, runs: [], line: beginLine(fr.set, fr.locate, u.P), at: u.p, px: [xy[0], xy[1]], style: styleNow(u.least), least: u.least, most: u.most, far: 0, t0: nowMs(), pen: chosen.sizePx, two: u.two, gone: 0, wide: 0 };
+      stroke = { id: pointerId, hand, runs: [], line: lineFrom(fr, u.P), at: u.p, px: [xy[0], xy[1]], style: styleNow(u.least), least: u.least, most: u.most, far: 0, t0: nowMs(), pen: chosen.sizePx, two: u.two, gone: 0, wide: 0 };
       pick(null);
       view.setLive({ parts: partsNow(), style: stroke.style, rev: ++ui.liveRev });
       return;
@@ -190,7 +194,19 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
     const more = fr.round.goesOn(stroke.at), at = more ? fr.round.told(stroke.at, more) : null;
     if (!at) return;
     nearer = { by: nearer.by + more, at };
-    stroke.runs.push(stroke.line); stroke.line = beginLine(fr.set, fr.locate, fr.toPiece(at)); stroke.at = at;
+    stroke.runs.push(stroke.line); stroke.line = lineFrom(fr, fr.toPiece(at)); stroke.at = at;
+  }
+  /**
+   * Nor does a thing that is carried round it (`s`, as `stand` has it) stop there: its numbers are told `more` repeats nearer too, and it stands where it stood, the same copy of it in the hand. So it is once more as it is let go, told as a press there would be: carried over
+   * the seam it was a whole round off by its numbers, and the next hand that took it moved it by another way than its own. `back` has the two places on the copy that had them, for a hand that leaves the thing where it was.
+   */
+  function carryNearer(fr, s, more, by = nearer.by + more) {
+    if (!more && by === nearer.by) return;
+    const { pickedId, pickedM, pickedBy } = ui, { it, M } = toldNearer(fr.kind, s.item, pickedM, fr.round.from(-more), fr.round.way * more, fr.set);
+    s.back ??= () => pick(pickedId, pickedM, pickedBy);
+    nearer = { ...nearer, by, at: fr.round.told(nearer.at, more) };
+    pick(pickedId, M, nearer.by);
+    Object.assign(s, { of: it, item: it, P: fr.toPiece(nearer.at), grip: { ...s.grip, M: M ?? I3 } });
   }
   /**
    * In a radial view the straight line of the surface between two places of the hand is no straight one on the screen: far out it swings in toward the middle and back, by many times as far as the two are
@@ -247,7 +263,7 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
       const g = stand.grip, next = g.what === 'move'
         ? movedItem(fr.kind, stand.of, g.M, slide(fr.kind, stand.P, u.P))
         : sizedItem(fr.kind, stand.of, g.M, u.P, SIZE_LEAST_PX / stand.scale);
-      if (next) { stand.item = next; showInHand(fr, next, new Set([next.id])); }
+      if (next) { stand.item = next; if (fr.round && g.what === 'move') carryNearer(fr, stand, fr.round.goesOn(u.p)); showInHand(fr, stand.item, new Set([next.id])); }
       return;
     }
     stand.hit = null;
@@ -283,9 +299,14 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
       if (taken && cur && s.took) { for (let i = 0; i < s.took; i++) undo(cur); cur.future.length = Math.max(0, cur.future.length - s.took); if (cur.known === s.was.known) Object.assign(cur, s.was); changed('erase-back'); }
       return;
     }
-    if (!cur || taken) { redraw(); return; }
+    if (!cur || taken) { s.back?.(); redraw(); return; }
     // (the chosen thing where the hand left it: one step of undo. What Solve had found for it is to find again)
-    if (s.grip && s.item) { putInPlace(s.of.id, s.item, s.grip.what); return; }
+    if (s.grip && s.item) {
+      const fr = frame();
+      if (fr?.round && s.grip.what === 'move') carryNearer(fr, s, fr.round.anew(nearer.p, nearer.at), fr.round.by(nearer.p));
+      putInPlace(s.of.id, s.item, s.grip.what);
+      return;
+    }
     // (a press that did not move: on a thing of this kind it chooses that thing, with its two places on the copy
     // under the press; on the copy of the chosen one that has them it lets the thing go, so that the ring and the two
     // places leave the picture. No press on a thing does nothing)
@@ -294,8 +315,8 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
     if (s.item) addMade([s.item], nearer.by);
   }
 
-  const drop = () => { endStroke(false); stand = null; };
-  /** For a check: a press at this place of the window, { fr (the piece), pl (the place in the picture), u (under the hand, or null), by (by how many rounds nearer it is told) }. */
+  const drop = () => { endStroke(false); stand?.back?.(); stand = null; };
+  /** For a check: a press at this place of the window, { fr (the piece), pl (the place in the picture), u (under the hand, or null), by (by how many repeats nearer it is told) }. */
   function pressAt(clientX, clientY) {
     const fr = frame(), pl = fr && placeOf ? placeOf({ clientX, clientY }) : null, how = pl ? pressed(fr, pl.at) : null;
     return { fr, pl, u: pl ? under(fr, pl.at, how) : null, by: how ? how.by : 0 };
