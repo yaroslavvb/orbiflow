@@ -267,9 +267,8 @@ export function createCardLook(gl) {
     open = null;
     ask();
   }
-  // (isHeard: what others left on this context has been asked for, and what is wrong from now on is wrong with a look)
-  let isHeard = false;
-  function hear() { while (!gl.isContextLost() && errorOf(gl) !== gl.NO_ERROR) { /* what others left */ } isHeard = true; }
+  // (isTried: a look has been taken into the texture of now, and whether the card refused it has been asked for)
+  let isTried = true;
   function refuses() { if (!off && !gl.isContextLost() && errorOf(gl) !== gl.NO_ERROR) stop(); }
   /** The texture for a picture of cw by ch px: as large as that where it is antialiased, for WebGL gives such a one in no other size, or else FIRST px whatever its size. */
   const textureFor = (cw, ch) => (antialias || Math.min(cw, ch) < FIRST ? { all: true, a: cw, b: ch } : { all: false, a: FIRST, b: FIRST });
@@ -290,6 +289,20 @@ export function createCardLook(gl) {
     fbo = attach(gl.READ_FRAMEBUFFER, fbo || gl.createFramebuffer(), level);
     if (!whole) into = attach(gl.DRAW_FRAMEBUFFER, into || gl.createFramebuffer(), 0);
   }
+  const isFitting = ({ a, b }) => !!tex && tw === a && th === b;
+  /**
+   * The texture for the picture as large as it is now, behind what others have left wrong on this context: what is wrong from there on is wrong with a look. Both are for a quiet moment (card-line.js, early): a question in the middle of a picture stands
+   * for all that the card was given before it, and a texture that is left for the look after this one is made in a hand's stroke.
+   */
+  function ready() {
+    if (off || gl.isContextLost()) return;
+    const cw = gl.drawingBufferWidth, ch = gl.drawingBufferHeight, its = textureFor(cw, ch);
+    if (!(Math.min(cw, ch) >= SIZE) || isFitting(its)) return;
+    while (!gl.isContextLost() && errorOf(gl) !== gl.NO_ERROR) { /* what others left */ }
+    close();
+    keeping(() => fit(its));
+    isTried = false;
+  }
   return {
     close,
     look(done, ground = null, last = true) {
@@ -297,16 +310,12 @@ export function createCardLook(gl) {
       if (gl.isContextLost()) { forget(); return false; }
       const cw = gl.drawingBufferWidth, ch = gl.drawingBufferHeight;
       if (!(Math.min(cw, ch) >= SIZE)) return false;
-      const its = textureFor(cw, ch), fresh = !tex || tw !== its.a || th !== its.b;
+      const its = textureFor(cw, ch);
       if (cardIsBusy()) return true;                         // (at a program's first draw: this look is let go)
-      // (whether the card refuses a step of the first look at such a size is asked as the next picture begins, and so is what others had left before it: a question in the middle of a picture stands for all of that, card-line.js. Until the
-      //  first is answered a look is let go)
-      if (fresh && !isHeard) theLine.early(hear);
-      if (fresh && !isHeard) return true;
-      if (fresh) close();
+      if (!isFitting(its)) theLine.early(ready);
+      if (!isFitting(its)) return true;                      // (it is ready as the next picture begins, and this look is let go)
       if (!open && waiting.length >= MOST) return true;      // (the card is far behind: so is this one)
       keeping(() => {
-        if (fresh) fit(its);
         W = cw; H = ch;
         if (!open) {
           open = spare.find((x) => x.w === w && x.h === h) || { buffer: null, w, h };
@@ -328,7 +337,7 @@ export function createCardLook(gl) {
         open.looks.push({ done, ground });
       });
       // (once for each size. A card that refused a step would show the meter a black picture)
-      if (fresh) { isHeard = false; theLine.early(refuses); if (off) return false; }
+      if (!isTried) { isTried = true; theLine.early(refuses); if (off) return false; }
       for (let i = spare.length - 1; i >= 0; i--) if (spare[i].w !== w || spare[i].h !== h) gl.deleteBuffer(spare.splice(i, 1)[0].buffer);
       if (last || open.looks.length === STRIP) close();
       return true;
