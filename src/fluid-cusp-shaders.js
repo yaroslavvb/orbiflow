@@ -182,9 +182,9 @@ export const CUSP_SPLAT_VEL_FS = buildCuspMirrorFS(true,
 ` + velOut('vel'));
 
 // (uInkFlow, over uYRange, and uInkWay: the cusp's flow, and for how long it carries the ink from one lay to the next, seconds, which only a nozzle narrower than the full size asks: NARROW_INK_GLSL. `way` is in lengths of the surface, x round
-// the cusp and s up it, as the line from a copy to the texel is)
+// the cusp and s up it, as the line from a copy to the texel is; and so is uSplatLong, by what each copy of a narrow nozzle is longer than wide: asRound)
 export const CUSP_SPLAT_DYE_FS = buildCuspMirrorFS(false,
-  'uniform sampler2D uTarget;\nuniform sampler2D uInkFlow;\nuniform vec2 uYRange;\nuniform float uInkWay;\nuniform vec2 uSRange;\nuniform float uTime;\nuniform int uPktCount;\nuniform vec4 uPktRange[12];\nuniform vec3 uPktColor[12];\nuniform vec2 uSplatXS[32];\n',
+  'uniform sampler2D uTarget;\nuniform sampler2D uInkFlow;\nuniform vec2 uYRange;\nuniform float uInkWay;\nuniform vec2 uSRange;\nuniform float uTime;\nuniform int uPktCount;\nuniform vec4 uPktRange[12];\nuniform vec3 uPktColor[12];\nuniform vec2 uSplatXS[32];\nuniform vec2 uSplatLong[32];\n',
   `  vec2 uv = (vec2(ij) + 0.5) / uSize;
   float x = uv.x, s = mix(uSRange.x, uSRange.y, uv.y);
   vec4 cur = texelFetch(uTarget, ij, 0);
@@ -202,8 +202,8 @@ export const CUSP_SPLAT_DYE_FS = buildCuspMirrorFS(false,
         float up = 2.0 * sinh(0.5 * (s - ss)), about = exp(-0.5 * (s + ss));
         for (int mir = 0; mir < 2; mir++) {
           if (mir == 1 && uIdeal == 0) break;
-          float dx0 = fract(x - (mir == 0 ? xs : 1.0 - xs) + 0.5) - 0.5;
-          for (int m = -2; m <= 2; m++) { vec2 d = vec2(about * (dx0 + float(m)), up); wSum += spotOnWay(dot(d, d), dot(d, way), dot(way, way), r2Inv); }
+          float dx0 = fract(x - (mir == 0 ? xs : 1.0 - xs) + 0.5) - 0.5; vec2 l = mir == 0 ? uSplatLong[i] : vec2(-uSplatLong[i].x, uSplatLong[i].y);
+          for (int m = -2; m <= 2; m++) wSum += spotAlong(vec2(about * (dx0 + float(m)), up), way, l, r2Inv);
         }
       } else if (dyTerm * r2Inv < cut) {
         float eSum = exp(-(s + ss));

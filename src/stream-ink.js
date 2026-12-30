@@ -196,22 +196,23 @@ float zNarrowInk(float spot, float near, float times, float alike) { return 1.0 
 //   acc, of one ink at one texel: x the level, each copy's where the fluid's way since ink was last laid came nearest
 //       to it; y the soft spots' sum at the texel itself (what fluid at rest takes); z the level as x, by the way
 //       the fluid came in the step before that, were the stream steady: what the last step laid on this fluid.
-//   dom: the copy that gives most of the level: its share, the square of the texel's distance from it, and the
-//       product of the way back with the texel's offset from it.
+//   dom: the copy that gives most of the level: its share, the square of the texel's distance from it, the
+//       product of the way back with the texel's offset from it, and one over how many times it is as long along
+//       its jet as wide (asRound; the caller's): past so long a nozzle the jet's fluid is as many times slower.
 //   rank, of one texel through the inks of a step: x how deep the deepest stream's ink lies there so far (its level
 //       over its side's), y how much of the texel the streams have painted.
 // One copy of the nozzle. e2: the square of the texel's distance from it. back: the way to where the texel's fluid
 // was when ink was last laid; eb its product with the texel's offset from the nozzle, b2 the square of its length.
 // times: how many times as fast the nozzle lays its ink as one of the full size (inkTimes).
 // True where this copy now gives most of the level: the caller keeps where it stands (zStreamInk's \`mid\`).
-bool zStreamCopy(inout vec3 acc, inout vec3 dom, float e2, float eb, float b2, float inv, float times) {
+bool zStreamCopy(inout vec3 acc, inout vec4 dom, float e2, float eb, float b2, float inv, float times) {
   float at = b2 > 1e-16 ? -eb / b2 : 0.0, t = clamp(at, 0.0, 1.0), u = clamp(at, 1.0, 2.0);
   float level = exp(-min(40.0, max(0.0, e2 + t * (2.0 * eb + t * b2)) * inv));
   acc.x += level;
   acc.y += times > 1.0 ? spotOnWay(e2 + eb + 0.25 * b2, eb + 0.5 * b2, b2, inv) : exp(-min(40.0, e2 * inv));   // (all of the way back: its middle is half of it from the texel)
   acc.z += exp(-min(40.0, max(0.0, e2 + u * (2.0 * eb + u * b2)) * inv));
   if (level <= dom.x) return false;
-  dom = vec3(level, e2, eb);
+  dom.xyz = vec3(level, e2, eb);
   return true;
 }
 // The fluid's way back is no straight line. For a wide nozzle that is all one; past a narrow one the streams had a tooth to a step along their sides wherever the flow drew them out in width, each lay's piece being straight. So its way is taken for
@@ -278,13 +279,13 @@ vec3 zInkWas(float packed) {
 // (zStreamCoarse); flow: the flow that carried the dye; mid: in that flow's square, where the copy that gives most of the
 // level stands; mask: what a window's own edge leaves of it; was: the ink's change of colour since the step before (packInkWas);
 // times: how many times as fast the nozzle lays its ink as one of the full size (inkTimes); alike: zStreamAlike's.
-vec4 zStreamInk(vec4 cur, inout vec2 rank, vec3 acc, vec3 dom, float b2, float cut, float inv, float cell, float coarse, sampler2D flow, vec2 mid, float mask, vec3 rgb, float was, float times, float alike) {
+vec4 zStreamInk(vec4 cur, inout vec2 rank, vec3 acc, vec4 dom, float b2, float cut, float inv, float cell, float coarse, sampler2D flow, vec2 mid, float mask, vec3 rgb, float was, float times, float alike) {
   if (acc.x <= 1e-5) return cur;
   // One line for the nozzle, by the pace of the flow at its own middle, which is the same for all of its fluid and for every
   // copy of it. So its outline is one round line, however the fluid beside it turns, and fluid that goes one way past it is
   // held to one line in whichever step it passes and wherever a step finds it. What each other way of asking left in
   // the picture is listed at STREAM_INK.
-  float pace = coarse < 1.0 ? ${STREAM_INK.beside.toFixed(3)} * length(zInkFlow(flow, clamp(mid, vec2(0.0), vec2(1.0)))) * sqrt(inv) / 60.0 / times : 0.0;
+  float pace = coarse < 1.0 ? ${STREAM_INK.beside.toFixed(3)} * length(zInkFlow(flow, clamp(mid, vec2(0.0), vec2(1.0)))) * sqrt(inv) / 60.0 / times * dom.w : 0.0;
   float rest = max(coarse, 1.0 - smoothstep(${STREAM_INK.still[0].toFixed(3)}, ${STREAM_INK.still[1].toFixed(3)}, pace));   // (how much of the ink is the soft spot's)
   float brink = zStreamLevel(zStreamAsked(pace, alike)), side = brink * clamp(${(2 * STREAM_INK.rim).toFixed(3)} * sqrt(log(1.0 / brink)) * cell * sqrt(inv), 0.05, 0.9), depth = acc.x / brink;
   float cover = smoothstep(brink - side, brink + side, acc.x);

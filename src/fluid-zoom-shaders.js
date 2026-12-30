@@ -66,7 +66,7 @@ export function buildZoomSplatPktLoopGLSL({ maxPkt, maxCopy, copies, argExpr, bo
     float radius = max(${copies}[iStart].w, minR);
     float r2 = max(1e-9, radius * radius);${stream ? `
     if (colH.w < ${STREAM_GAIN_CUT}) {
-      vec3 acc = vec3(0.0), dom = vec3(0.0);
+      vec3 acc = vec3(0.0); vec4 dom = vec4(0.0, 0.0, 0.0, 1.0);
       ${streamVars}
       float times = inkTimes(-rng.z, ${copies}[iStart].w, radius);
       float inv = 1.0 / r2, coarse = zStreamCoarse(radius, ${streamWide}, times), alike = zStreamAlike(uInkRate), cut = zStreamCut(radius, back2, uInkGap, uInkLate, times, alike);

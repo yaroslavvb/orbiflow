@@ -382,7 +382,7 @@ function inkByShader(sh, flow, p, cell) {
   sh.set({ uInkFlow: sampler, uInkGap: gap, uInkLate: 1, uInkRate: 1 });
   const [back, bend] = sh.call('eStreamBack', p.map((c) => c / span + 0.5), span, [0, 0]), b2 = back[0] ** 2 + back[1] ** 2, cut = sh.call('zStreamCut', 1, b2, gap, 1, 1, 0);
   assert.deepEqual(bend, [0, 0], 'the way\'s bend is not asked for');
-  const [, acc, dom] = sh.call('zStreamCopy', [0, 0, 0], [0, 0, 0], p[0] ** 2 + p[1] ** 2, cut * (p[0] * back[0] + p[1] * back[1]), cut * cut * b2, 1, 1);
+  const [, acc, dom] = sh.call('zStreamCopy', [0, 0, 0], [0, 0, 0, 1], p[0] ** 2 + p[1] ** 2, cut * (p[0] * back[0] + p[1] * back[1]), cut * cut * b2, 1, 1);
   return sh.call('zStreamInk', [0, 0, 0, 0], [0, 0], [acc[0], acc[1], 0], dom, cut * cut * b2, cut, 1, cell, sh.call('zStreamCoarse', 1, cell, 1), sampler, [0.5, 0.5], 1, [1, 1, 1], 0, 1, 0)[0][3];
 }
 /** The same in JavaScript, with the line by the pace at the place `asked` (of the foot of the nozzle's middle on the line of the fluid's way), and by `share` of it. */
@@ -405,10 +405,10 @@ function outline(inkAt) {
 // it. (Until Sat 26 Dec 2026: "One line" at STREAM_INK.)
 test('a nozzle has one line for all of its fluid: its side is one even line round it, however the fluid turns beside it', () => {
   for (const line of [
-    `float pace = coarse < 1.0 ? ${STREAM_INK.beside.toFixed(3)} * length(zInkFlow(flow, clamp(mid, vec2(0.0), vec2(1.0)))) * sqrt(inv) / 60.0 / times : 0.0;`,
+    `float pace = coarse < 1.0 ? ${STREAM_INK.beside.toFixed(3)} * length(zInkFlow(flow, clamp(mid, vec2(0.0), vec2(1.0)))) * sqrt(inv) / 60.0 / times * dom.w : 0.0;`,
     'float zStreamLevel(float pace) {',
     // (a copy says when it comes to give most of the level, and the window keeps where it stands)
-    'bool zStreamCopy(inout vec3 acc, inout vec3 dom, float e2, float eb, float b2, float inv, float times) {',
+    'bool zStreamCopy(inout vec3 acc, inout vec4 dom, float e2, float eb, float b2, float inv, float times) {',
     'if (level <= dom.x) return false;',
     // (the flow is read as a smooth surface, by four reads, in every window)
     'vec2 zInkFlow(sampler2D flow, vec2 uv) {',
@@ -498,7 +498,7 @@ test('a narrow nozzle with few texels to it leaves a stream what the round spots
   const left = (size, pace, y, phase) => {
     let keep = 1; const steps = Math.ceil(4 / pace) + 2, inv = 1 / (size * size);
     for (let k = -steps; k <= steps; k++) {
-      const x = (k + phase) * pace, [, acc] = sh.call('zStreamCopy', [0, 0, 0], [0, 0, 0], x * x + y * y, -x * pace, pace * pace, inv, 1 / size), w = Math.min(1.2, acc[1]);
+      const x = (k + phase) * pace, [, acc] = sh.call('zStreamCopy', [0, 0, 0], [0, 0, 0, 1], x * x + y * y, -x * pace, pace * pace, inv, 1 / size), w = Math.min(1.2, acc[1]);
       keep *= size < 1 ? 1 - sh.call('zNarrowInk', acc[1], acc[0], 1 / size, 0) : Math.exp(-w * sh.call('zSoftRate', w));
     }
     return 1 - keep;
@@ -551,7 +551,7 @@ test('past a narrow nozzle the fluid is followed round the bend of its way: by a
         const a = turn * (2 + phase), l = wide - y * size, sums = [0, 0]; let p = [wide - l * Math.cos(a), -l * Math.sin(a)];
         for (let k = 0; k < 6; k++) {
           const uv = p.map((c) => c / span + 0.5), [back, bend] = sh.call('eStreamBack', uv, span, [0, 0]);
-          [bend, [0, 0]].forEach((by, i) => { sums[i] += sh.call('eStreamCopy', [0, 0, 0], [0, 0, 0], [0.5, 0.5], uv, span, p, back, by, back[0] ** 2 + back[1] ** 2, 1, 1 / (size * size), 1 / size)[1][1]; });
+          [bend, [0, 0]].forEach((by, i) => { sums[i] += sh.call('eStreamCopy', [0, 0, 0], [0, 0, 0, 1], [0.5, 0.5], uv, span, p, back, by, back[0] ** 2 + back[1] ** 2, 1, 1 / (size * size), 1 / size, [0, 0])[1][1]; });
           p = p.map((c, i) => c + back[i]);
         }
         return sums;

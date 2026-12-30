@@ -10,6 +10,7 @@ const MAX_CUSP_SPLATS = 4;
 const MAX_CUSP_VEL_BATCH = 12;
 const MAX_CUSP_DYE_PKTS = 12;
 const MAX_CUSP_DYE_HITS = 32;
+const ROUND = [0, 0];
 
 /** Where a point q of the plane is in the cusp `sl`: x round it, wrapped, and s along it; or null where that is nowhere. */
 function placeIn(sl, q) {
@@ -42,7 +43,8 @@ function collectHitsForSlot(sl, pkt) {
   for (const cp of copies) {
     // (where it pushes, and where its ink is laid: jet-packets.js, inkPlaces)
     const at = placeIn(sl, cp.q), inked = cp.ink ? placeIn(sl, cp.ink) : at, by = at || inked;
-    if (isIn(inked) && isNew(dyeHits, by)) dyeHits.push({ ...inked, by });
+    // (and by what its nozzle is longer than wide, inkLongs of jet-packets.js, in the cusp's own directions)
+    if (isIn(inked) && isNew(dyeHits, by)) { const l = cp.long && domainVelToCusp(sl.Finv, cp.ink, cp.long); dyeHits.push({ ...inked, by, long: l ? [l.vx, l.vy] : ROUND }); }
     if (push && isIn(at) && at.ss >= sVelMin && at.ss <= sVelMax && isNew(velHits, at)) {
       const tr = domainVelToCusp(sl.Finv, cp.q, cp.v || [0, 0]);
       velHits.push({ xs: wrap01(tr.xs), ss: at.ss, ys: tr.ys, vx: tr.vx, vy: tr.vy, by });
@@ -58,7 +60,7 @@ export function createCuspSplats(gl, cusps, { programs, passes }) {
   const splatRBuf = new Float32Array(MAX_CUSP_VEL_BATCH);
   const pktRangeBuf = new Float32Array(MAX_CUSP_DYE_PKTS * 4);
   const pktColorBuf = new Float32Array(MAX_CUSP_DYE_PKTS * 3);
-  const splatXSBuf = new Float32Array(MAX_CUSP_DYE_HITS * 2);
+  const splatXSBuf = new Float32Array(MAX_CUSP_DYE_HITS * 2), splatLongBuf = new Float32Array(MAX_CUSP_DYE_HITS * 2);
   // (how many are in the buffers for the cusp at hand)
   let vCnt = 0, dPkts = 0, dHits = 0;
 
@@ -89,6 +91,7 @@ export function createCuspSplats(gl, cusps, { programs, passes }) {
       gl.uniform4fv(u.uPktRange, pktRangeBuf);
       gl.uniform3fv(u.uPktColor, pktColorBuf);
       gl.uniform2fv(u.uSplatXS, splatXSBuf);
+      gl.uniform2fv(u.uSplatLong, splatLongBuf);
       passes.intoDye(sl);
       if (!fuseFlag) passes.syncDye(sl);
     }
@@ -111,6 +114,7 @@ export function createCuspSplats(gl, cusps, { programs, passes }) {
     for (let i = 0; i < dyeHits.length; i++, dHits++) {
       splatXSBuf[dHits * 2] = dyeHits[i].xs;
       splatXSBuf[dHits * 2 + 1] = dyeHits[i].ss;
+      splatLongBuf.set(dyeHits[i].long, dHits * 2);
     }
     const p4 = dPkts * 4, p3 = dPkts * 3;
     pktRangeBuf[p4] = start; pktRangeBuf[p4 + 1] = dHits; pktRangeBuf[p4 + 2] = dyeRadius;

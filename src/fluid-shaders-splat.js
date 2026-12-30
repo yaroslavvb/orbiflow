@@ -82,6 +82,7 @@ void main() {
 export const SPLAT_DYE_FS = GLSL_HDR + SPLAT_SYMS_UNIFORMS_GLSL + `
 uniform vec3 uSplatColor;
 uniform float uSplatHard;
+uniform vec2 uSplatLong[12];             // (by what each copy of a narrow nozzle is longer than wide: asRound)
 out vec4 o;` + HYP_MINKOWSKI_GLSL + SPLAT_W_GLSL + NARROW_INK_GLSL + INK_WAY_GLSL + `
 float splatW(float x) { return splatW(x, uSplatHard); }
 void main() {
@@ -89,10 +90,10 @@ void main() {
   vec4 cur = texture(uTarget, uv);` + SPLAT_TEXSIZE_GLSL + `
   float rEff = max(uSplatRadius, 0.85 * texSize), r2Inv = 1.0 / max(1e-9, rEff * rEff), wSum = 0.0, times = inkTimes(uSplatHard, uSplatRadius, rEff);
   vec2 way = inkWay(uv);
-  if (uMode == 1) {` + splatSymLoopGLSL('wSum += times > 1.0 ? spotOnWay(dot(d, d), dot(d, way), dot(way, way), r2Inv) : splatW(dot(d, d) * r2Inv);') + `
+  if (uMode == 1) {` + splatSymLoopGLSL('wSum += times > 1.0 ? spotAlong(d, way, uSplatLong[k], r2Inv) : splatW(dot(d, d) * r2Inv);') + `
     wSum = min(1.2, wSum);
     if (uFrieze != 0) wSum *= smoothstep(0.0, 0.05, uv.y) * smoothstep(1.0, 0.95, uv.y);
-  } else {${splatDiscLoopGLSL('vec2 d = lineOnDisc(qk, z);\n        wSum += times > 1.0 ? spotOnWay(dot(d, d), dot(d, way), dot(way, way), r2Inv) : splatW(2.0 * max(0.0, ch - 1.0) * r2Inv);', 'wSum = min(1.2, wSum);')}
+  } else {${splatDiscLoopGLSL('wSum += times > 1.0 ? spotAlong(lineOnDisc(qk, z), way, uSplatLong[i], r2Inv) : splatW(2.0 * max(0.0, ch - 1.0) * r2Inv);', 'wSum = min(1.2, wSum);')}
   }
 ` + blendInkIntoCurGLSL('wSum', 'uSplatColor', 'uSplatHard', '  ', 'times') + `
   o = cur;
@@ -174,6 +175,11 @@ void main() {
   o = vec4(vel, 0.0, 1.0);
 }`;
 
+// By what the i-th copy of the batch is longer than wide (asRound). It stands in the place of its push, in a block that pushes nothing (uInkLongs; layBlock, fluid-gl-splats.js).
+const BATCH_LONG_GLSL = `
+uniform int uInkLongs;
+vec2 batchLong(int i) { return uInkLongs != 0 ? uBatchV[i].xy : vec2(0.0); }`;
+
 // The j-th jet of the batch: its copies, from iStart to iEnd, one over its radius squared, and how its ink is laid (isHard: inkKind; times: inkTimes).
 const JET_OF_BATCH_GLSL = `      if (j >= uJetCount) break;
       vec4 jr = uJetRange[j];
@@ -193,7 +199,7 @@ ${JET_OF_BATCH_GLSL}
         duv.x -= floor(duv.x + 0.5);
         if (uFrieze == 0) duv.y -= floor(duv.y + 0.5);
         vec2 d = duv.x * uE1 + duv.y * uE2;
-        wSum += times > 1.0 ? spotOnWay(dot(d, d), dot(d, way), dot(way, way), r2Inv) : batchSplatW(dot(d, d) * r2Inv, isHard);
+        wSum += times > 1.0 ? spotAlong(d, way, batchLong(i), r2Inv) : batchSplatW(dot(d, d) * r2Inv, isHard);
       }
       wSum = min(1.2, wSum) * friezeMask;
       if (wSum > 1e-5) {
@@ -207,14 +213,15 @@ ${JET_OF_BATCH_GLSL}
 // The ink of all of a step's jets at once, one after another in their order, each in the colours of its copy.
 export const BATCH_SPLAT_DYE_FS = BATCH_COMMON_UNIFORMS_GLSL + `
 uniform sampler2D uFoldDye;
-out vec4 o;` + HYP_MINKOWSKI_GLSL + SHEET_RANGE_GLSL + COLOR_TWIST_GLSL + FOLD_DYE_GLSL + NARROW_INK_GLSL + INK_WAY_GLSL + `
+out vec4 o;` + HYP_MINKOWSKI_GLSL + SHEET_RANGE_GLSL + COLOR_TWIST_GLSL + FOLD_DYE_GLSL + NARROW_INK_GLSL + INK_WAY_GLSL + BATCH_LONG_GLSL + `
 float batchSplatW(float arg, float hard) {
   if (hard > 0.5) return arg < 1.0 ? (1.0 - smoothstep(0.42, 1.0, arg)) : 0.0;
   return arg < 14.0 ? exp(-arg) : 0.0;
 }
-// How much there is of the spot at qk at the place q of the hyperboloid, z of the disc: along the way that the fluid goes there, where the nozzle is narrow.
-float spotOnH(vec3 q, vec2 z, vec3 qk, vec2 way, float r2Inv, float hard, float times) {
-  if (times > 1.0) { vec2 d = lineOnDisc(qk, z); return spotOnWay(dot(d, d), dot(d, way), dot(way, way), r2Inv); }
+// How much there is of the spot of the i-th copy at the place q of the hyperboloid, z of the disc: along the way that the fluid goes there, where the nozzle is narrow.
+float spotOnH(vec3 q, vec2 z, int i, vec2 way, float r2Inv, float hard, float times) {
+  vec3 qk = uBatchQ[i].xyz;
+  if (times > 1.0) return spotAlong(lineOnDisc(qk, z), way, batchLong(i), r2Inv);
   float arg = 2.0 * max(0.0, q.z * qk.z - q.x * qk.x - q.y * qk.y - 1.0) * r2Inv;
   return batchSplatW(arg, hard);
 }
@@ -240,7 +247,7 @@ ${JET_OF_BATCH_GLSL}
         float wOf[${INK_CODES}];
         for (int c = 0; c < ${INK_CODES}; c++) wOf[c] = 0.0;
         for (int i = iStart; i < iEnd && i < ${MAX_BATCH_COPIES}; i++) {
-          wOf[clamp(int(uBatchV[i].w + 0.5), 0, ${INK_CODES - 1})] += spotOnH(q, z, uBatchQ[i].xyz, way, r2Inv, isHard, times);
+          wOf[clamp(int(uBatchV[i].w + 0.5), 0, ${INK_CODES - 1})] += spotOnH(q, z, i, way, r2Inv, isHard, times);
         }
         for (int c = 0; c < ${INK_CODES}; c++) {
           if (wOf[c] > 1e-5) {
@@ -251,7 +258,7 @@ ${JET_OF_BATCH_GLSL}
       }
       float wSum = 0.0;
       for (int i = iStart; i < iEnd && i < ${MAX_BATCH_COPIES}; i++) {
-        wSum += spotOnH(q, z, uBatchQ[i].xyz, way, r2Inv, isHard, times);
+        wSum += spotOnH(q, z, i, way, r2Inv, isHard, times);
       }
       if (wSum > 1e-5) {
 ` + blendInkIntoCurGLSL('min(1.2, wSum)', 'uJetColor[j].rgb', 'isHard', '  ', 'times') + `

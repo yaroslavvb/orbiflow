@@ -22,6 +22,7 @@ import { createTurnGL } from '../src/fluid-turn-gl.js';
 import { BATCH_SPLAT_DYE_FS } from '../src/fluid-shaders-splat.js';
 import { buildJets, setJetLook, jetPackets, TUNE } from '../src/jets.js';
 import { inkMouths, inkReach, inkAt, inkRate, inkPlaces } from '../src/jet-packets.js';
+import { nearMirror } from '../src/nozzle.js';
 import { mouthPlaces, createMouths } from '../src/fluid-mouths-gl.js';
 import { WALK_GLSL, TURN_NEAR_FS, TURN_HOME_FS, PLACES_WIDE, STRETCH, STRETCHES } from '../src/fluid-walk-shaders.js';
 import { TURN_PROGRAMS } from '../src/fluid-turn-shaders.js';
@@ -165,6 +166,8 @@ const blows = (two, whole = 1 / 6, before = two, stretch = 1 / 48) => ({
   uWindAt: [0, 2].flatMap((n) => Array.from({ length: STRETCHES }, (_, i) => [n, n + 1, Math.min(1, ((i + 0.5) * stretch) / whole)]).flat()),
 });
 const STILL = { size: [64, 64], at: () => [0, 0, 0, 1] };
+/** The five lists of the mouths' places of a walk whose nozzles are narrow: `of(list, i)` the i-th place of the first film's, the second's and the full size's, and `long(i)` by what it is longer than wide in the two films, a round one where nothing is said. */
+const fiveLists = (of, long = () => [0, 0, 0]) => table(PLACES_WIDE, 5, (i, j) => (j < 3 ? of(j, i) : [...long(i), 0]));
 const probe = glsl(GLSL_HDR + 'uniform vec2 uAt; uniform float uSince; out vec4 o; out vec4 home_;' + WALK_GLSL + `
 void main() { vec2 p; float bare; vec4 ink = walk(uAt, uSince, 1.0, 0, p, bare); o = ink; home_ = vec4(p, bare, 1.0); }`);
 
@@ -251,7 +254,7 @@ test('a narrow mouth in a wind has a stream as full as that of one of the full s
   // (how far the wind goes in a stretch, in radii of a mouth of the full size; and round a place how far beside it, or straight on)
   for (const pace of [0.2, 0.4, 0.6]) for (const round of [Infinity, 4]) {
     const speed = pace * wide * 48, turn = speed / (round * wide), wind = { at: ([x, y]) => [speed + turn * (y - mouth[1]), -turn * (x - mouth[0]), 0, 1] };
-    const lays = (size, at, rate = 1 / size) => probe({ ...BARE, ...blows([wind, wind]), uNear: table(1, 1, () => [1, 0, 0, 0]), uPlaces: table(PLACES_WIDE, 1, () => [...mouth, 0, 1 / 16]), uLaid: table(STRETCHES, 1, () => [...colour, size * wide]), uInkRate: [rate, rate], uAt: at, uSince: since }, [0.5, 0.5]).o[3];
+    const lays = (size, at, rate = 1 / size) => probe({ ...BARE, ...blows([wind, wind]), uNear: table(1, 1, () => [1, 0, 0, 0]), uPlaces: fiveLists(() => [...mouth, 0, 1 / 16]), uLaid: table(STRETCHES, 1, () => [...colour, size * wide]), uInkRate: [rate, rate], uAt: at, uSince: since }, [0.5, 0.5]).o[3];
     // (a place so far down the stream, `t` seconds from the mouth, and `y` of the mouth's own radii beside its middle)
     const place = (t, y) => { const a = turn * t, l = round * wide; return round === Infinity ? [mouth[0] + speed * t, mouth[1] + y] : [mouth[0] + (l + y) * Math.sin(a), mouth[1] - l + (l + y) * Math.cos(a)]; };
     for (const y of [0, 0.4, 0.8, 1.2, 1.6]) {
@@ -272,7 +275,7 @@ test('a narrow mouth in a wind has a stream as full as that of one of the full s
 
 test('a narrow mouth that stands open lays in the walk what one of the full size lays there: black ink, as wide, as fast and at the place that this has; and half open it is half way there', () => {
   // (three lists of places, one under the other: those of the narrow nozzles for each of the two films, and those of the full size)
-  const wind = { at: () => [0.45, 0.12, 0, 1] }, wide = 0.05, narrow = [0.99, 0.35], full = [1.03, 0.37], places = (...list) => table(PLACES_WIDE, 3, (i, j) => [...list[j].map(wrap), 0, 1 / 16]);
+  const wind = { at: () => [0.45, 0.12, 0, 1] }, wide = 0.05, narrow = [0.99, 0.35], full = [1.03, 0.37], places = (...list) => fiveLists((j) => [...list[j].map(wrap), 0, 1 / 16]);
   const lays = (at, rate, laid, of) => probe({ ...BARE, ...blows([wind, wind]), uNear: table(1, 1, () => [1, 0, 0, 0]), uPlaces: of, uLaid: table(STRETCHES, 1, () => laid), uInkRate: [rate, rate], uAt: at, uSince: 6 / 48 }, [0.5, 0.5]).o;
   let inked = 0, half = 0;
   for (let k = 0; k < 160; k++) {
@@ -286,6 +289,54 @@ test('a narrow mouth that stands open lays in the walk what one of the full size
     assert.ok(want[0] === 0 && want[1] === 0 && want[2] === 0); inked += want[3] > 0.1;
   }
   assert.ok(inked > 30 && half > 40, `${inked} places with black ink, ${half} half open`);
+});
+
+// Beside a mirror a narrow nozzle is longer along its jet (jet-packets.js, inkLongs). In the walk it is a round one, about which all that lies along the jet is as many times nearer.
+test('a mouth that is longer along its jet lays in the walk what a round one would, were all that lies along the jet as many times nearer: the place, and the way that the wind goes; so it is on each kind of piece', () => {
+  const mouth = [0.2, 0.35], wide = 0.05, colour = [0.2, 0.9, 0.45], since = 6 / 48, LONG = 1.8, jet = [0.6, -0.8], l = jet.map((x) => x * Math.sqrt(1 - 1 / LONG)), dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0), asRound = (d) => d.map((x, i) => x - dot(d, l) * l[i]);
+  assert.ok(far(asRound(jet), jet.map((x) => x / LONG)) < 1e-12 && far(asRound([0.8, 0.6]), [0.8, 0.6]) < 1e-12);
+  let inked = 0, worst = 0;
+  for (const along of [0.5, 0.2, 0, -0.3]) for (const across of [0, 0.45]) {
+    const wind = jet.map((x, i) => along * x + across * [0.8, 0.6][i]), lays = (off, w, long) => { const v = { at: () => [...w, 0, 1] }; return probe({ ...BARE, ...blows([v, v]), uNear: table(1, 1, () => [1, 0, 0, 0]), uPlaces: fiveLists(() => [...mouth, 0, 1 / 16], () => [...long, 0]), uLaid: table(STRETCHES, 1, () => [...colour, 0.4 * wide]), uInkRate: [2.5, 2.5], uAt: mouth.map((x, i) => x + off[i]), uSince: since }, [0.5, 0.5]).o[3]; };
+    for (let k = 0; k < 60; k++) { const off = [wrap(0.7548776662 * k), wrap(0.569840291 * k)].map((x, i) => 0.12 * (x - 0.5) + 0.5 * since * wind[i]), got = lays(off, wind, l), want = lays(asRound(off), asRound(wind), [0, 0]); worst = Math.max(worst, Math.abs(got - want)); inked += want > 0.1; }
+  }
+  assert.ok(inked > 60 && worst < 0.02, `${inked} places with ink, off by ${worst.toFixed(4)} at the most`);
+  // (the same on the plane of a piece whose cell is aslant, on the hyperbolic plane and on the ball: a place a little way along the jet, and a little way across it)
+  const apart = glsl(GLSL_HDR + 'uniform vec3 uQ, uAtP, uL; out vec4 o;' + WALK_GLSL + 'void main() { o = vec4(apartRound2(uQ, uAtP, uL)); }'), q = [0.6, -0.4, Math.sqrt(1 + 0.36 + 0.16)], p = norm3([0.3, 0.5, 0.8]), p1 = norm3([0.8, 0, -0.3]), p2 = [p[1] * p1[2] - p[2] * p1[1], p[2] * p1[0] - p[0] * p1[2], p[0] * p1[1] - p[1] * p1[0]];
+  // (two ways a unit long and square to each other at the place, as each kind measures)
+  const lift = ([x, y]) => { const up = x * q[0] + y * q[1], k = up / (1 + q[2]); return [x + k * q[0], y + k * q[1], up]; };
+  for (const [name, mode, at, e1, e2, told] of [['a flat piece', 1, [0.98, 0.3, 0], [0.5, 0, 0], [-0.25, 0.5, 0], { uE1: [2, 0], uE2: [1, 2] }], ['the hyperbolic plane', 0, q, lift([1, 0]), lift([0, 1]), {}], ['the ball', 2, p, p1, p2, {}]]) for (const [x, y] of [[0.02, 0], [0, 0.02], [0.013, -0.011], [-0.02, 0.01]]) {
+    const go = (u, v) => at.map((c, i) => c + u * e1[i] + v * e2[i]), way = jet.map((c) => c * Math.sqrt(1 - 1 / LONG)), here = go(x * jet[0] - y * jet[1], x * jet[1] + y * jet[0]), long = go(way[0], way[1]).map((c, i) => c - at[i]);
+    if (mode === 0) here[2] = Math.sqrt(1 + here[0] ** 2 + here[1] ** 2);
+    // (a flat piece's places are told in its own coordinates, and what a nozzle is longer by in the plane's)
+    const got = apart({ ...BARE, ...told, uMode: mode, uQ: here, uAtP: at, uL: mode === 1 ? [...way, 0] : long }, [0.5, 0.5]).o[0], want = (x / LONG) ** 2 + y * y;
+    assert.ok(Math.abs(got - want) < 0.03 * want + 1e-9, `${name}, ${x} along the jet and ${y} across: ${got}, and ${want}`);
+  }
+});
+
+test('beside a mirror by itself each mouth of the walk\'s table is long the way that its image in the mirror lies, by as many of its widths as its ink went back; at a corner less, and nowhere else at all', () => {
+  const was = TUNE.ink; let straight = 0, aslant = 0, round = 0; const kinds = new Set();
+  try {
+    for (const [sig, text] of [['*∞∞', 't2.r0.0'], ['22*', 't2.r0.0.0'], ['**', 't2.r0.0.r0'], ['**', 't2.0.r0.0'], ['***', 't2.r0.0.0.0.0'], ['∞*', 't2.r0.0'], ['*642', 't2.r0.0.0'], ['*442', 't2.0.0.r0'], ['2*', 't2.0.r0'], ['2*3', 't2.0.r0'], ['*432', 't2.0.0.r0'], ['3333', 't2.r0.r0.r0']]) for (const size of [0.8, 0.5, 0.2]) {
+      TUNE.ink = size;
+      const { d, set, page } = lay(sig, text), { inked, longs, mouths } = mouthPlaces(set, d, page), name = `${sig} ${text} at ${size}`;
+      assert.equal(longs.length, inked.length, name);
+      longs.forEach((l, i) => {
+        const { o, well } = mouths[Math.floor(inked[i][3])], k2 = l[0] ** 2 + l[1] ** 2 + (d.kind === 'H' ? -1 : 1) * l[2] ** 2, off = o.off;
+        if (well || !off) { assert.ok(k2 === 0, `${name}: ${o.name} is round`); round++; return; }
+        const long = 1 / (1 - k2), back = (1 - nearMirror(size)) * off / o.radius;
+        assert.ok(long > 1 + 0.2 * back && long < 1 + back + 1e-6, `${name}: ${o.name} is ${long.toFixed(3)} times as long as wide`);
+        if (long < 1 + back - 1e-6) { aslant++; return; }
+        // (from where its ink is laid straight back against the jet, as far behind the mirror as it is before it: there its image is laid)
+        const s = -2 * nearMirror(size) * off, u = l.slice(0, 3).map((x) => x / Math.sqrt(k2)), p = inked[i];
+        const at = d.kind === 'E' ? [p[0] + s * (d.inv[0] * u[0] + d.inv[1] * u[1]), p[1] + s * (d.inv[2] * u[0] + d.inv[3] * u[1]), 0] : [0, 1, 2].map((c) => (d.kind === 'H' ? Math.cosh(s) * p[c] + Math.sinh(s) * u[c] : Math.cos(s) * p[c] + Math.sin(s) * u[c]));
+        const there = inked.some((q) => Math.hypot(...[0, 1, 2].map((c) => { const e = q[c] - at[c]; return d.kind === 'E' && c < (d.frieze ? 1 : 2) ? e - Math.round(e) : e; })) < 1e-5);
+        // (one near the edge of what the table has may have none there)
+        if (there) { straight++; kinds.add(d.kind); } else assert.ok(inked.filter((q) => Math.floor(q[3]) === Math.floor(p[3])).indexOf(p) > 0, `${name}: ${o.name}: its image is not behind it`);
+      });
+    }
+  } finally { TUNE.ink = was; tcClear(); }
+  assert.ok(straight > 60 && aslant > 100 && round > 40 && kinds.size === 3, `${straight} straight before a mirror on ${[...kinds]}, ${aslant} at corners, ${round} round`);
 });
 
 test('two copies of one mouth at one place lay a spot and a fifth and no more, two mouths their own colours by weight; and a well lays a flat spot with a rim, slowly', () => {
@@ -595,8 +646,8 @@ test('a hand on the size of the nozzles: the list of the mouths near a place is 
     }
     // (the slider goes from one end to the other and back while the film runs. In the middle of it, right after the film has taken a picture of its ink, a well is taken away in the very step in which the slider moves: every table is told anew then)
     const others = { ...set, wells: set.wells.slice(1) }, inks = new Map(); let looks = 0, last = Infinity;
-    /** Where the ink of each mouth of `jets` is laid at that size. */
-    const laidAt = (jets, size) => { const key = `${jets === set}${size.toFixed(3)}`; if (!inks.has(key)) inks.set(key, mouthPlaces(jets, d, null, [], size).inked.flat()); return inks.get(key); };
+    /** Where the ink of each mouth of `jets` is laid at that size, and by what its nozzle is longer than wide there. */
+    const longsAt = (jets, size) => mouthPlaces(jets, d, null, [], size).longs.flat(), laidAt = (jets, size) => { const key = `${jets === set}${size.toFixed(3)}`; if (!inks.has(key)) inks.set(key, mouthPlaces(jets, d, null, [], size).inked.flat()); return inks.get(key); };
     for (let k = 1; k <= 900; k++) {
       TUNE.ink = k < 200 ? 1 : k < 400 ? 0.2 : k <= last ? 0.55 : k < last + 200 ? 0.1 : 1;
       const now = k <= last ? set : others, { near, grow, blown, caught } = p.go(now, 1 / 60, 1);
@@ -611,10 +662,12 @@ test('a hand on the size of the nozzles: the list of the mouths near a place is 
           const rate = told.uInkRate[n]; if (!rate) { assert.ok(k < 40 && !live.some((_, i) => reads.uLaid[4 * STRETCHES * (row + i) + 3]), `${k}: and nothing is`); continue; }
           rates.add(rate.toFixed(3));
           // (beside a mirror an ink is laid the nearer to that the narrower it is, so its place too goes by the size of the time after that picture, and not by that of now: told so, every plume there broke in two at each picture of the film, for a whole round after any move of the slider)
-          const at = laidAt(now, 1 / rate), third = reads.uPlaces.length / 3, from = n * third;
+          const at = laidAt(now, 1 / rate), fifth = reads.uPlaces.length / 5, from = n * fifth;
           assert.ok(at.every((x, i) => Math.abs(x - reads.uPlaces[from + i]) < 1e-6), `${k}: a jet beside a mirror lays its ink where one of the size does that it had after that picture`);
           // (and under the two lists stand the places of the full size, to which such a nozzle goes in the dark half of its beat)
-          assert.ok(laidAt(now, 1).every((x, i) => Math.abs(x - reads.uPlaces[2 * third + i]) < 1e-6), `${k}: and in its dark half where one of the full size does`);
+          assert.ok(laidAt(now, 1).every((x, i) => Math.abs(x - reads.uPlaces[2 * fifth + i]) < 1e-6), `${k}: and in its dark half where one of the full size does`);
+          // (and by what its nozzle is longer than wide there, along its jet: it went back to the mirror)
+          assert.ok(longsAt(now, 1 / rate).every((x, i) => Math.abs(x - reads.uPlaces[3 * fifth + from + i]) < 1e-6), `${k}: as long as one of that size is there`);
           // (a jet's row in the table of what the mouths laid says how wide it was: so many times narrower than it is at the full size as it was laid faster)
           live.forEach(({ o, well }, i) => {
             if (well) return;

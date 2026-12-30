@@ -420,12 +420,16 @@ void main() {${TEXEL_ON_CHART_GLSL}
 // come home by the texel's own element, and the nozzle's copies are asked there, by differences: a product of two
 // places on the hyperboloid loses a rim of three texels where the window is small.
 const HYP_STREAM_GLSL = `
-// domAt: the copy that gives most of the level, where the texel's own element has it. bend: zStreamBent's.
-void hStreamCopy(inout vec3 acc, inout vec3 dom, inout vec3 domAt, vec3 q, vec3 at, vec3 back, vec3 bend, float back2, float cut, float inv, float times) {
+// domAt: the copy that gives most of the level, where the texel's own element has it. bend: zStreamBent's; l: by what the nozzle is longer than wide, by the disc's two directions at its place (asRound).
+void hStreamCopy(inout vec3 acc, inout vec4 dom, inout vec3 domAt, vec3 q, vec3 at, vec3 back, vec3 bend, float back2, float cut, float inv, float times, vec2 l) {
   vec3 e = q - at;
   float e2 = max(0.0, mdot(e, e)), eb = mdot(e, back), b2 = back2;
-  if (times > 1.0) zStreamBent(e2, eb, b2, mdot(e, bend), mdot(back, bend), mdot(bend, bend));
-  if (zStreamCopy(acc, dom, e2, cut * eb, cut * cut * b2, inv, times)) domAt = at;
+  if (times > 1.0) {
+    float up = dot(l, at.xy); vec3 on = vec3(l + at.xy * (up / (1.0 + at.z)), up), w = back - mdot(back, on) * on, n = bend - mdot(bend, on) * on;
+    e -= mdot(e, on) * on; e2 = max(0.0, mdot(e, e)); eb = mdot(e, w); b2 = max(0.0, mdot(w, w));
+    zStreamBent(e2, eb, b2, mdot(e, n), mdot(w, n), mdot(n, n));
+  }
+  if (zStreamCopy(acc, dom, e2, cut * eb, cut * cut * b2, inv, times)) { domAt = at; dom.w = 1.0 - dot(l, l); }
 }
 // Where a place that came home by \`home\` lies in the window's square: back by that element (the inverse of an
 // element of the group is its transpose between two turns of the time axis), and through the window's chart.
@@ -470,6 +474,7 @@ uniform int uAddOnly;
 uniform vec4 uSplatQR[48];
 uniform vec4 uPktColor[12];
 uniform vec3 uPktRange[12];
+uniform vec2 uSplatLong[48];
 ${STREAM_INK_UNIFORMS}out vec4 o;
 ` + HYP_COMMON_GLSL + WALL_FOLD_GLSL + ZOOM_SPLAT_INK_GLSL + HYP_STREAM_GLSL + `
 void main() {${TEXEL_ON_CHART_GLSL}
@@ -489,7 +494,7 @@ void main() {${TEXEL_ON_CHART_GLSL}
   argExpr: '2.0 * max(0.0, q.z * uSplatQR[i].z - q.x * uSplatQR[i].x - q.y * uSplatQR[i].y - 1.0) / r2',
   boostScale: '1.05',
   boostCap: '0.50',
-  stream: 'hStreamCopy(acc, dom, domAt, q, uSplatQR[i].xyz, back, bend, back2, cut, inv, times);',
+  stream: 'hStreamCopy(acc, dom, domAt, q, uSplatQR[i].xyz, back, bend, back2, cut, inv, times, uSplatLong[i]);',
   streamVars: 'vec3 domAt = vec3(0.0, 0.0, 1.0);',
   streamMid: 'hStreamUv(homeWin, domAt)',
   streamWide: 'hStreamWide(resF)',
@@ -617,9 +622,9 @@ void main() {
   vec3 bend, back = hStreamBack(home, q, wNow, uvNow, lam, back2, bend);` + inkLoopGLSL({
   hyperbolic: true, sheet: 'gInk.z',
   stream: {
-    vars: 'vec2 rank = vec2(0.0);\n    vec3 acc = vec3(0.0), dom = vec3(0.0), domAt = vec3(0.0, 0.0, 1.0);\n    float cut = 1.0, coarse = 0.0, alike = zStreamAlike(uInkRate);',
-    open: 'acc = vec3(0.0); dom = vec3(0.0); coarse = zStreamCoarse(r, hStreamWide(resF), times); cut = zStreamCut(r, back2, uInkGap, uInkLate, times, alike);',
-    copy: 'hStreamCopy(acc, dom, domAt, q, at.xyz, back, bend, back2, cut, r2Inv, times);',
+    vars: 'vec2 rank = vec2(0.0);\n    vec3 acc = vec3(0.0), domAt = vec3(0.0, 0.0, 1.0); vec4 dom = vec4(0.0, 0.0, 0.0, 1.0);\n    float cut = 1.0, coarse = 0.0, alike = zStreamAlike(uInkRate);',
+    open: 'acc = vec3(0.0); dom = vec4(0.0, 0.0, 0.0, 1.0); coarse = zStreamCoarse(r, hStreamWide(resF), times); cut = zStreamCut(r, back2, uInkGap, uInkLate, times, alike);',
+    copy: 'hStreamCopy(acc, dom, domAt, q, at.xyz, back, bend, back2, cut, r2Inv, times, inkLong(i));',
     late: 'uInkLate',
   },
   lay: '          cur = uInkHow[ink].z > 0.5 ? zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, r2Inv, cell, coarse, uInkFlow, hStreamUv(home, domAt), 1.0, uInkCol[ink].rgb, uInkHow[ink].w, times, alike) : zBlendSplatInk(cur, min(1.2, wSum), uInkCol[ink], 1.05, 0.50);',
