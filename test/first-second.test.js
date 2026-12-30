@@ -211,7 +211,7 @@ test('who comes back finds it so too, out of the Jets and the Clocks, and on a b
   assert.deepEqual(said, said.map(([way]) => [way, [], 0, true]));
 });
 
-// (the page's record is each address's own, and the system's is not: what it has kept is what somebody has seen elsewhere. From the time that the Jets' opening took the page had drawn that the rest was kept too: 2345's lost 47 pictures and stood for 0.39 s)
+// (the page's record is each address's own, and the system's is not: what it has kept is what somebody has seen elsewhere. From the time that the Jets' opening took the page had drawn that the rest was kept too: 2345's lost 57 pictures in three seconds, and stood for 0.2 s)
 test('and where the system has what the Jets, or the Clocks, are opened with and nothing of the other prints, these run on as they do without: nothing is drawn with beside them that no visit has made', async () => {
   const runs = await Promise.all(['2345&print=jets', '2222&print=jets', '3333&print=jets', '2345&print=clocks', '632&print=jets'].map(async (k) => [k, await opened('--device', 'laptop', '--links', 'beside', '--visits', '2', '--elsewhere', '--seconds', '3', '--address', `#k=${k}`)]));
   for (const [k, [, visit]] of runs) {

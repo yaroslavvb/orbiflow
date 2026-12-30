@@ -94,7 +94,7 @@ const contexts = new WeakMap();
  * Who comes back to the same address has all that a visit opens with in the page's record, nobody looks how long that takes, and by the time alone nothing was ever told there. So the record tells too, that a visit like the last one opens here (isBack), as long as
  * nothing has taken long after all. It is no word on what is not in it: after a release that is new to the card.
  * And the system may have kept a part: what the Jets are opened with, and nothing of the prints that nobody pressed there. So what was given to it last tells, and no more than that; and under a picture that moves nothing is drawn with by the time's word
- * alone (2345's Jets stood there for 0.39 s, Wed 30 Dec 2026).
+ * alone (2345's Jets lost 57 pictures so in their first three seconds, on the tests' card, and stood for 0.2 s: Wed 30 Dec 2026).
  */
 const TELLING = 12000, KEPT_MS = 1.8, LOOK_MS = 40;
 /** By the time's word alone so much source goes to it in one, and no more: as much as the longest of the painter's programs has by itself. Where the word is wrong the page stands no longer than for that one. */

@@ -1002,7 +1002,7 @@ test('and where the system has kept what is built of them they go under a pictur
   assert.deepEqual([(await rests({ whole: true })).sort(), again], [['canvas', 'canvas', 'light', 'light', 'light'], 5], 'and of the long one: the marks, and the three of the picture of one piece');
 });
 
-// (at the page's other address the system had what the Jets are opened with, and nothing of the prints that nobody had pressed there: by the time of the first the page took it to have the others, drew with them beside the Jets, and those stood for 0.39 s
+// (at the page's other address the system had what the Jets are opened with, and nothing of the prints that nobody had pressed there: by the time of the first the page took it to have the others, drew with them beside the Jets, and 2345's lost 57 pictures in three seconds
 //  on the stand-in card. And on the next visit to the same address none of it was made ahead at all: Wed 30 Dec 2026)
 test('beside a print that runs only those are drawn with that the page\'s own record has, whatever the card\'s pace says; and under a picture that stands those go all at once', async (t) => {
   const { firstOfPress, linkedForPress } = await import('../src/plan-pane.js'), { metBefore, theLinks } = await import('../src/card-programs.js'), { thePace } = await import('../src/first-draw.js');
