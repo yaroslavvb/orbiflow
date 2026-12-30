@@ -2,7 +2,7 @@
 // faces of a cube one pass may write.
 
 import { flag } from './flags.js';
-import { probeFormat, setTexParams } from './gl-utils.js';
+import { probeFormat, setTexParams, isTargetWhole } from './gl-utils.js';
 
 /** Whether the card completes a target of `facesPerPass` faces of a small cube, or layers of an array, of that format. */
 function probeMrtTarget(gl, isArray, facesPerPass, fmt, filter, useDrawBuffers) {
@@ -31,7 +31,7 @@ function probeMrtTarget(gl, isArray, facesPerPass, fmt, filter, useDrawBuffers) 
   } else {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X, tex, 0);
   }
-  const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+  const ok = isTargetWhole(gl);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.bindTexture(target, null);
   gl.deleteFramebuffer(fbo);

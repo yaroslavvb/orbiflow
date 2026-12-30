@@ -2,7 +2,8 @@
 // and how a frame's moments are read from it (riemann-sheet.js has the geometry, fluid-shaders-chart-shut.js the shaders).
 
 import { defineFlag } from './flags.js';
-import { deleteFbo } from './gl-utils.js';
+import { deleteFbo, isTargetWhole } from './gl-utils.js';
+import { theLine } from './card-line.js';
 import { sheetMargin, sheetZMin, sheetSpanUp, sheetReach, sheetSeen, sheetLayout, sheetShutterTaps, SHEET_MAX_TURN, SHEET_MIN_RADIUS_PX } from './riemann-sheet.js';
 import { ballOf, turnFrom, turnPx, turnWay } from './ball-near.js';
 import { readMaxTexSize } from './device-profile.js';
@@ -46,8 +47,8 @@ function ensureRiemannSheetFbo(ctx, item, wPx, hPx, out, atRest) {
     releaseRiemannSheetFbos(gl, item);
     item.fbo = makeSheetFbo(ctx, needW, needH);
   } else if (!item.fbo2) item.fbo2 = makeSheetFbo(ctx, have.w, have.h);
-  else if (isWhole(gl, have) && isWhole(gl, item.fbo2)) { item.whole = true; item.noW = item.noH = 0; }
-  else { releaseRiemannSheetFbos(gl, item); item.noW = needW; item.noH = needH; }
+  else if (!ctx.asyncCompile) seeWhole(gl, item, needW, needH);
+  else if (item.asked !== item.fbo2) { item.asked = item.fbo2; theLine.early(() => { if (item.asked && item.asked === item.fbo2) seeWhole(gl, item, needW, needH); }); }     // (a question: as the next picture begins, card-line.js)
   if (!ctx.asyncCompile && item.fbo && !item.whole) return ensureRiemannSheetFbo(ctx, item, wPx, hPx, out, atRest);
   gl.bindFramebuffer(gl.FRAMEBUFFER, out); ctx.setVp(0, 0); ctx.syncViewport(wPx, hPx);
   return item.whole ? item.fbo : null;
@@ -57,15 +58,16 @@ function makeSheetFbo(ctx, w, h) {
   f.srgb = srgb;
   return f;
 }
-function isWhole(gl, f) {
-  if (typeof gl.checkFramebufferStatus !== 'function') return true;
-  gl.bindFramebuffer(gl.FRAMEBUFFER, f.fbo);
-  return gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+/** Has the card the room for the two? Else they go, and that size is not asked for again. */
+function seeWhole(gl, item, needW, needH) {
+  const isWhole = (f) => { gl.bindFramebuffer(gl.FRAMEBUFFER, f.fbo); return isTargetWhole(gl); };
+  if (isWhole(item.fbo) && isWhole(item.fbo2)) { item.whole = true; item.noW = item.noH = 0; } else { releaseRiemannSheetFbos(gl, item); item.noW = needW; item.noH = needH; }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 }
 function releaseRiemannSheetFbos(gl, item) {
   if (item.fbo) { deleteFbo(gl, item.fbo); item.fbo = null; }
   if (item.fbo2) { deleteFbo(gl, item.fbo2); item.fbo2 = null; }
-  item.whole = false;
+  item.whole = false; item.asked = null;
 }
 /** Another chart has no use for them. */
 export function releaseRiemannSheet(ctx) {

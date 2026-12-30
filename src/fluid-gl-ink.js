@@ -20,6 +20,7 @@ import {
 } from './fluid-shaders-common.js';
 import { COLOR_TWIST_GLSL } from './fluid-shaders-sim.js';
 import { createGlBuffer } from './gl-utils.js';
+import { theLine } from './card-line.js';
 import { isPureCuspWell } from './fluid-gl-cusps.js';
 import { DEFAULT_E_SYMS } from './fluid-gl-programs.js';
 import { turnInk, inkCodes, inkOfCode } from './color-sym.js';
@@ -531,7 +532,7 @@ const seated = new WeakSet();
 export function bindInkBlock(gl, p) {
   if (p && p.prog && !seated.has(p.prog) && typeof gl.getUniformBlockIndex === 'function' && typeof gl.uniformBlockBinding === 'function') {
     seated.add(p.prog);
-    const at = gl.getUniformBlockIndex(p.prog, 'InkBlock');
+    const at = p.blocks?.InkBlock ?? theLine.ask('block', () => gl.getUniformBlockIndex(p.prog, 'InkBlock'));
     if (at !== undefined && at !== gl.INVALID_INDEX) gl.uniformBlockBinding(p.prog, at, 2);
   }
   return p;

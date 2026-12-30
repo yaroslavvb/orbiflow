@@ -21,7 +21,7 @@
 
 import { nowMs } from './browser.js';
 import { TILE_WALLS_MOST, TILE_BAND_PX } from './draw-tile.js';
-import { setTexParams, setAnisotropy, fitTarget, sizeCanvas } from './gl-utils.js';
+import { setTexParams, setAnisotropy, fitTarget, sizeCanvas, errorOf } from './gl-utils.js';
 import { noteUse, openContext } from './rooms.js';
 import { onSmallPicture, programsAhead } from './programs-ahead.js';
 import { nearOf, setBall, BALL_GLSL, BALL_STEPS_GLSL } from './ball-near.js';
@@ -230,7 +230,7 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
    * An upload went well. The card is asked whether it had room for a texture that is new or of another size, and not at the
    * others: it answers only when it is through with all it was told, and under Play the pole's cell is new in every picture.
    */
-  const wentWell = (fresh) => !gl.isContextLost() && (!fresh || gl.getError() === gl.NO_ERROR);
+  const wentWell = (fresh) => !gl.isContextLost() && (!fresh || errorOf(gl) === gl.NO_ERROR);
   const ok = (atOnce = false) => { noteUse(gl); return !doc || (ext && ext.isContextLost()) ? false : tilesMade.ask(ready, atOnce) && !gl.isContextLost(); };
   const canPole = () => ok() && poleMade.ask(ready) && true;
 

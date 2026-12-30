@@ -214,7 +214,8 @@ export function createShaderCompileManager({
    * `firstDraws(idx, program)`: the draws by which the driver builds what the idx-th program draws with, as first-draw.js
    * takes them (its turnsOf). They are made while the others still link, and the batch is done when the card is through with all of
    * its own. `patient`: no picture waits for them, or another painter draws it meanwhile: a card that links in its line is given them one at
-   * a time (card-programs.js, hasRoom).
+   * a time (card-programs.js, hasRoom). `atOnce()`: the first picture of a canvas waits for them. There is none yet that a question would hold up, and it is asked behind what an earlier visit made as well: to hear by a fence that the card is through with that takes
+   * two pictures more on a phone, and the first picture of a figure that wears the Jets came so much later (Wed 30 Dec 2026).
    */
   function compileBatchAsync(gl, specs, {
     label = 'Compiling shaders',
@@ -227,6 +228,7 @@ export function createShaderCompileManager({
     allowItemError = false,
     isCancelled = null,
     firstDraws = null,
+    atOnce = () => false,
     onItem = null,
     onDone = null,
     onError = null,
@@ -305,7 +307,7 @@ export function createShaderCompileManager({
 
     /** The card is at a first draw, whichever context's: a question would wait there with the page. (As it would behind a link: isLinked.) */
     function cardAway() {
-      if (!isAtFirstDraw()) return false;
+      if (!isAtFirstDraw(undefined, atOnce())) return false;
       scheduleNext(4);
       return true;
     }
@@ -444,7 +446,7 @@ export function createShaderCompileManager({
           const entry = staged[i];
           let readyNow;
           try {
-            readyNow = isLinked(gl, entry.st);
+            readyNow = isLinked(gl, entry.st, atOnce());
           } catch (err) {
             staged.splice(i, 1);
             if (!handleItemFailure(entry.idx, entry.st, err)) return;

@@ -4,7 +4,7 @@
 // Coordinates:
 
 import { defineFlag, flag } from './flags.js';
-import { QUAD_VS, linkProgram } from './gl-utils.js';
+import { QUAD_VS, linkProgram, isTargetWhole } from './gl-utils.js';
 import { chartMeant, chartNamed } from './chart-common.js';
 import { GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID, LEE_ID, MERCATOR_ID } from './chart-ids.js';
 import { LEE, MERCATOR, LEE_SIDE, LEE_GLSL, MERC_GLSL, SHEET_REACH_GLSL, MERC_END, COMPLEX_GLSL, rowGLSL, LEE_FROM_GLSL, MERC_FROM_GLSL } from './sphere-sheet.js';
@@ -1039,12 +1039,12 @@ export function createPeirceLut(gl, emptyVao = null, lutCache = peirceLutCache, 
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, PEIRCE_LUT_SIZE, PEIRCE_LUT_SIZE, 0, gl.RGBA, gl.HALF_FLOAT, null);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
     // (where its program was made ahead the page does not ask: such a picture is one that a card with the extension draws into, and the answer comes when it is through with all it has)
-    ok = !!made || gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    ok = !!made || isTargetWhole(gl);
   }
   if (!ok && extFloat && extFloatLinear && gl.RGBA32F && gl.FLOAT) {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, PEIRCE_LUT_SIZE, PEIRCE_LUT_SIZE, 0, gl.RGBA, gl.FLOAT, null);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-    ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    ok = isTargetWhole(gl);
   }
   if (!ok) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);

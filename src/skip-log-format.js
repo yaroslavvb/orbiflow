@@ -786,6 +786,16 @@ export function formatSkipAccount(st, before = null, deltaFrames = null) {
   };
 }
 
+/**
+ * What the page stood for, of the questions that it had to its graphics card (card-line.js, takeWaits): the longest three since the last report, each with its question, how long, and when, in seconds after the visit's first picture; and the longest one before that. A line among the notes, which
+ * the collector keeps as they are. The stands of a visit on his Pixel 10 said how long the page's script was at a picture, and not what it was waiting for: that took a day to find (Wed 30 Dec 2026).
+ *   linked, uniforms, block   of a program, whether it linked and what it has    target   whether the card can draw into one    size   a canvas is given another size    limit, error, read   a limit of the card, an error, pixels
+ */
+export function formatCardWaits(waits) {
+  const told = (Array.isArray(waits) ? waits : []).filter((w) => w?.ms > 0).map(({ what, at, ms }) => `${String(what).slice(0, 8)} ${Math.round(ms)} ms${Number.isFinite(at) ? ` at ${(at / 1000).toFixed(2)}` : ' as it opened'}`);
+  return told.length ? `stood for its card: ${told.join(', ')}`.slice(0, 120) : '';
+}
+
 const UNCOUNTED = ['onsetPictures', 'freezePictures', 'coveredPictures'];
 /**
  * What no count of skips holds, in the same pictures' times and each a number of its own, so that an episode can be added

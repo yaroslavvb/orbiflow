@@ -18,7 +18,7 @@ import { linChanToSrgb, srgbChanToLin } from './gl-math.js';
 import { MARK_FILL, MARK_MAX, mirrorInk, glideInk, glowInk, rimInk, globeLightInk, dashPen, markMost, markRim, markInks, markRimInk, markRefScale, markGlow, markGlowInk, CHOSEN_FROM, CHOSEN_LEAST } from './marks.js';
 import { createSheetLut, LUT_SPECS, isSheetChart, sheetOf, onKnot, sphereChartGeom, sphereScaleAt, unprojectSphere } from './sphere-chart.js';
 import { apply3, colorAt, parseHexRgb, rgbToLin, toColMajor3, transpose3, cross3, dot3, norm3 } from './gl-math.js';
-import { compileProgramBatch, createColorTex, setTexParams, attachTex2D, createGlBuffer, deletePrograms, limitsOf, slantExtOf } from './gl-utils.js';
+import { compileProgramBatch, createColorTex, setTexParams, attachTex2D, createGlBuffer, deletePrograms, limitsOf, slantExtOf, isTargetWhole } from './gl-utils.js';
 import { nowMs } from './browser.js';
 import { shaderCompile } from './shader-compile.js';
 import { programsAhead, programsAtOnce, onSmallPicture } from './programs-ahead.js';
@@ -549,7 +549,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     tmpFbo = gl.createFramebuffer();
     attachTex2D(gl, tmpFbo, tmpTex);
     if (wantSrgb && srgbFboCap === null) {
-      srgbFboCap = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+      srgbFboCap = isTargetWhole(gl);
     }
     if (srgbFboCap) {
       tmpSrgb = true;
@@ -597,7 +597,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     zoomFbo = gl.createFramebuffer();
     attachTex2D(gl, zoomFbo, zoomTex);
     // (the page does not ask: both targets are complete by the specification, and the answer comes when the card is through)
-    const complete = () => asyncCompile || typeof gl.checkFramebufferStatus !== 'function' || gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    const complete = () => asyncCompile || isTargetWhole(gl);
     const completeSrgb = complete();
     if (wantSrgb && srgbFboCap === null) srgbFboCap = completeSrgb;
     if (wantSrgb && !completeSrgb) {

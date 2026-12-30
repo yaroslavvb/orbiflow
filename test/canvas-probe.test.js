@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createProbeReader, createPatientReader, createCardLook, createLooker, createShrinker, shrink, laid, STRIP } from '../src/canvas-probe.js';
 import { createFidelityTracker } from '../src/fidelity.js';
 import { turnsOf } from '../src/first-draw.js';
+import { theLine } from '../src/card-line.js';
 
 function setup(t) {
   const oldCanvas = globalThis.OffscreenCanvas, oldWorker = globalThis.Worker;
@@ -299,6 +300,35 @@ test('the card\'s own copy of a WebGL picture comes some frames later, and leave
   assert.equal(gl.alive.size, 3, 'one texture, one framebuffer and one buffer: what the old size had is given back');
   assert.equal(createCardLook(card(S, { w: 31, h: 900 })).look(assert.fail), false, 'too small to look at');
   const solid = card(S, { alpha: false }); createCardLook(solid).look(() => {}); assert.equal(solid.sizes[0][1], 'rgb8', 'a canvas with no alpha is copied to a texture with none');
+});
+
+// The browser check "a stroke over the ball at the iPad's size makes no texture" (Clocks, Wed 30 Dec 2026): the first look at the ball in its size was let go, so that nothing was asked in the middle of a picture, and the texture was left to
+// the look after it, which came in the hand's stroke.
+test('what a look at a new size needs is made as the next picture begins, and not at the next look, which may come in a hand\'s stroke', (t) => {
+  const S = screen(t), seen = [];
+  globalThis.WebGL2RenderingContext = class { drawArrays() {} };
+  t.after(() => { delete globalThis.WebGL2RenderingContext; theLine.cameTo(theLine.end()); });
+  const pane = new WebGL2RenderingContext(); theLine.hears(pane);
+  const picture = (inIt = () => {}) => { S.frame(); theLine.pictureBegins(); pane.drawArrays(4, 0, 3); inIt(); theLine.pictureEnds(); };
+  const see = (look) => () => assert.ok(look.look((p) => seen.push(p[0])));
+  for (const antialias of [true, false]) {
+    const gl = card(S, { antialias }), look = createCardLook(gl); seen.length = 0; gl.gray = 40; gl.errors = ['left by others'];
+    picture(see(look)); assert.deepEqual([gl.sizes.length, gl.asked], [0, 0], 'in the middle of a picture nothing is asked, and the look is let go');
+    picture(); assert.deepEqual([gl.sizes.length, gl.bound], [1, THEIRS], 'the next begins with it');
+    const asked = gl.asked, alive = gl.alive.size;
+    for (let i = 0; i < 30; i++) picture();
+    picture(see(look)); picture(see(look)); assert.deepEqual([gl.sizes.length, gl.asked], [1, asked + 1], 'the hand finds it there; whether the card took the first look is asked once, as the picture after that begins');
+    for (let i = 0; i < 4; i++) picture();
+    assert.deepEqual([seen, gl.asked], [[40, 40], asked + 1]); assert.ok(gl.alive.size > alive, 'a buffer for the strips');
+    // another size, and one more before the next picture has begun: made once, for the picture as large as it is by then
+    gl.drawingBufferWidth = 1376; gl.drawingBufferHeight = 1032;
+    picture(() => { see(look)(); gl.drawingBufferWidth = 1032; gl.drawingBufferHeight = 1376; see(look)(); });
+    picture(); assert.deepEqual(gl.sizes.slice(1), antialias ? [[6, 'rgba8', 1032, 1376]] : [], 'the small picture is as large as before');
+  }
+  // one that the card refuses is known at the next picture's beginning, and that canvas is looked at the old way from then on
+  const no = card(S), refused = createCardLook(no);
+  picture(see(refused)); picture(() => { no.errors = ['INVALID_OPERATION']; see(refused)(); }); picture();
+  assert.equal(refused.look(assert.fail), false); assert.equal(no.alive.size, 0);
 });
 
 test('a picture that is not antialiased is made small as it is copied, and the painter has all of its state again', (t) => {

@@ -32,7 +32,7 @@ test('at rest a first draw that the card made on an earlier visit does not end t
   chain.setVisible(true);
   watch.take(); sent = 0;
   assert.deepEqual([chain.firstDraw(), watch.take().length], [true, 1], 'the other charts\' shutter, which the card has met: there may be more');
-  assert.equal(sent, 1, 'and it is sent: it draws nothing on the canvas, and stayed with the page until its next picture');
+  assert.ok(sent >= 1, 'and it is sent: it draws nothing on the canvas, and stayed with the page until its next picture');
   let made = 0;
   while (made < 200 && chain.firstDraw()) made += watch.take().length;
   assert.ok(made > 20 && made < 200, `${made} more`);

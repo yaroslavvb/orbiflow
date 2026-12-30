@@ -11,6 +11,7 @@ import { nowMs } from './browser.js';
 import { createGpuFenceTracker } from './gpu-monitor.js';
 import { attachTex2D, createTex2D, setTexParams } from './gl-utils.js';
 import { metBefore, theLinks } from './card-programs.js';
+import { theLine } from './card-line.js';
 
 export { createMet, nameOfTexts } from './card-programs.js';
 
@@ -96,13 +97,30 @@ const contexts = new WeakMap();
  * And the system may have kept a part: what the Jets are opened with, and nothing of the prints that nobody pressed there. So what was given to it last tells, and no more than that; and under a picture that moves nothing is drawn with by the time's word
  * alone (2345's Jets lost 57 pictures so in their first three seconds, on the tests' card, and stood for 0.2 s: Wed 30 Dec 2026).
  */
-const TELLING = 12000, KEPT_MS = 1.8, LOOK_MS = 40;
+const TELLING = 12000, KEPT_MS = 1.8, LOOK_MS = 40, LONG = 30000;
 /** By the time's word alone so much source goes to it in one, and no more: as much as the longest of the painter's programs has by itself. Where the word is wrong the page stands no longer than for that one. */
 const IN_ONE = 24000;
+/** Beside a picture that moves the card has so long for what an earlier visit made, ms: a quarter of the picture's time. */
+const BESIDE_MS = 4;
+/** And under one that stands, painted again over them, a picture's. */
+const REST_MS = 16;
 export function createPace() {
-  let signs = 0, ms = 0, met = 0;
-  const isQuick = () => 1000 * ms < KEPT_MS * Math.max(signs, TELLING);
+  let signs = 0, ms = 0, met = 0, againSigns = 0, againMs = 0;
+  const isQuick = () => 1000 * ms < KEPT_MS * Math.max(signs, TELLING), isSlowAgain = () => 1000 * againMs >= KEPT_MS * againSigns && againSigns > 0;
   return {
+    /**
+     * What the page's record has takes next to nothing on a Mac. A phone's driver keeps the program, and builds some of it anew when it is first drawn with: his Pixel 10 has half a ms for a thousand signs, as its first pictures say (0.08 to 0.12 s for the forty of a visit, for which the page
+     * stood until Wed 30 Dec 2026, given to it in one and behind no fence). So the time is looked at here as well. `took`: how long at least. (A phone's browser hears of a fence two or three pictures after its card was through: a short batch that took long tells nothing.)
+     */
+    noteAgain(weight, took) {
+      if (1000 * took >= KEPT_MS * weight && weight < LONG) return;
+      const left = Math.min(1, TELLING / Math.max(1, againSigns));
+      againSigns = left * againSigns + weight; againMs = left * againMs + Math.max(0, took);
+    },
+    /** So much source of such takes the card so long, ms; none, until it is known. */
+    roomAgain: (forMs) => (againSigns ? (forMs * againSigns) / Math.max(1e-9, againMs) : 0),
+    /** Does it take as long as on the first visit, on this card? null: nobody knows yet. */
+    isSlowAgain: () => (againSigns ? isSlowAgain() : null),
     /** So much source had the card for so long, ms; and for how long at least, as it was looked at before that. Where the one says quick and the other slow it tells nothing: a short program that was seen at the second look had passed for a slow one. */
     note(weight, took, least = took) {
       if (1000 * took >= KEPT_MS * weight && 1000 * least < KEPT_MS * weight) return;
@@ -116,7 +134,7 @@ export function createPace() {
     /** By the time: also of what no visit has met. */
     isKept: () => signs >= TELLING && isQuick(),
     /** By the time or by the record. */
-    isBack: () => signs + met >= TELLING && isQuick(),
+    isBack: () => signs + met >= TELLING && isQuick() && !isSlowAgain(),
   };
 }
 /** The card's, whichever context of the page they are for. */
@@ -128,16 +146,18 @@ export const thePace = createPace();
  */
 const theCard = new Set();
 
-/** Is the card at a first draw now, whichever context of the page it is for? */
-export function isAtFirstDraw(card = theCard) {
+/** Is the card at a first draw now, whichever context of the page it is for? `awaited`: at one that some picture waits for, and not at what an earlier visit made. */
+export function isAtFirstDraw(card = theCard, awaited = false) {
   for (const through of card) if (through()) card.delete(through);
-  return card.size > 0;
+  return awaited ? [...card].some((through) => !through.isUnawaited?.()) : card.size > 0;
 }
 /**
  * Is it at one, or at a program that it links in its line (card-programs.js)? What is asked of it meanwhile, whether a program has linked or
  * where its uniforms are, it answers when it is through, and the page stands until then: who has such a question comes again.
  */
 export const cardIsBusy = (card = theCard) => isAtFirstDraw(card) || theLinks.isInLine();
+theLine.holdWhile(() => cardIsBusy());
+theLine.everyTime(() => theLinks.learn());
 
 /** The first draws that wait on a context, whoever asked for them, and whether its card is at one. */
 export function turnsOf(gl) {
@@ -151,20 +171,27 @@ export function forgetTurns(gl) { contexts.delete(gl); }
 export function createTurns(gl, { now = nowMs, card = theCard, met = metBefore, pace = thePace } = {}) {
   const fence = createGpuFenceTracker(gl, { maxInFlight: 2, staleMs: 8000, now }), waiting = [];
   const atCard = [];                           // (the keys of those that it was given)
-  let given = 0, givenAt = 0, lookedAt = 0;    // (how much source it was given for the pace, and when; and when it was looked at last)
+  let isUnawaited = false, sentTo = 0;         // (what it was given last nobody waits for; and how far the page's line went behind that)
+  let given = 0, givenAgain = 0, givenAt = 0, lookedAt = 0;    // (how much source it was given for the pace, new to it and not, and when; and when it was looked at last)
   const through = () => {
     const { inFlight } = fence.poll(), before = lookedAt;
     lookedAt = now();
-    if (gl.isContextLost?.()) { atCard.length = given = 0; return true; }   // (it has nothing at the card any more, and nobody knows what of it was built)
+    if (gl.isContextLost?.()) { atCard.length = given = givenAgain = 0; return true; }   // (it has nothing at the card any more, and nobody knows what of it was built)
     if (inFlight) return false;
-    if (given && lookedAt - before < LOOK_MS) pace.note(given, lookedAt - givenAt - TRIP_MS, before - givenAt - TRIP_MS);
-    given = 0;
+    if (lookedAt - before < LOOK_MS) {
+      if (given && !givenAgain) pace.note(given, lookedAt - givenAt - TRIP_MS, before - givenAt - TRIP_MS);
+      if (givenAgain && !given) pace.noteAgain(givenAgain, before - givenAt);
+    }
+    given = givenAgain = 0;
     if (atCard.length) met.add(atCard.splice(0));
+    theLine.cameTo(sentTo);
     return true;
   };
-  const send = (weight = 0) => {
-    given = weight; givenAt = lookedAt = now();
-    if (!fence.push()) { given = 0; gl.flush?.(); return false; }   // (sent all the same: a canvas that is not shown yet keeps what it was told until its first picture. How long it takes nobody sees)
+  through.isUnawaited = () => isUnawaited;
+  const send = (weight = 0, again = 0) => {
+    given = weight; givenAgain = again; givenAt = lookedAt = now(); isUnawaited = false;
+    if (!fence.push()) { given = givenAgain = 0; gl.flush?.(); return false; }   // (sent all the same: a canvas that is not shown yet keeps what it was told until its first picture. How long it takes nobody sees)
+    sentTo = theLine.end();
     card.add(through);
     return true;
   };
@@ -187,14 +214,14 @@ export function createTurns(gl, { now = nowMs, card = theCard, met = metBefore, 
     isHeld: () => waiting.length > 0 && through() && held(waiting[0]),
     /** What was drawn on this context just now, by somebody who keeps his own order (programs-ahead.js), may be first draws too. `key`: as in add, of all that he made, or a list of such. `weight`: so much source, where it is known. */
     sent(key = '', weight = 0) { atCard.push(...[key].flat().filter(Boolean)); send(weight); },
-    /** The same where it takes the card next to nothing: nobody waits for it, and the next visit knows of it all the same. */
-    noted(key = '', weight = 0) { pace.noteMet(weight); if (key && !met.has(key)) met.add([key]); },
+    /** The same where it takes the card next to nothing: nobody waits for it, and the next visit knows of it all the same. (On a card that builds it anew at each visit it is waited for as any other.) */
+    noted(key = '', weight = 0) { pace.noteMet(weight); if (key && !met.has(key)) met.add([key]); if (pace.isSlowAgain()) send(0, weight); },
     /** Whether the card made what goes by this key on an earlier visit. */
     isMet: (key) => met.has(key),
-    /** … or takes next to nothing for it all the same (createPace). `sum`: of so much source together. */
-    isKnown: (key, sum = 0) => met.has(key) || (sum <= IN_ONE && pace.isKept()),
-    /** Whether the card is through with all that a picture waits for. (Nothing more is given to it here.) */
-    isThrough: () => through() && !waiting.some((w) => !w.last),
+    /** … or takes next to nothing for it all the same (createPace). `sum`: of so much source together; `again`: and of so much that it has met, which is no more than takes it a picture's time. */
+    isKnown: (key, sum = 0, again = 0) => (met.has(key) ? !again || again <= pace.roomAgain(REST_MS) : sum <= IN_ONE && pace.isKept()),
+    /** Whether the card is through with all that a picture waits for: not for what an earlier visit made. (Nothing more is given to it here.) */
+    isThrough: () => (through() || isUnawaited) && !waiting.some((w) => !w.last),
     /**
      * Whether the card is still at them. Where it is through with those it had, and with every other context's, it is given the next:
      * one, and before the picture as many more as the turn has room for. While this is true nobody asks the card anything else, for the
@@ -207,18 +234,24 @@ export function createTurns(gl, { now = nowMs, card = theCard, met = metBefore, 
       if (sent && !alone) room = sent * Math.min(8, TURN_MS / Math.max(1, now() - sentAt - TRIP_MS));
       sent = 0; sentAt = now(); alone = false;
       const others = waiting.length > 0 && cardIsBusy(card);
+      let again = 0, isBeside = false;             // (so much of it was made on an earlier visit, and whether under a picture that moves)
       while (waiting.length && !others && !alone && !held(waiting[0])) {
-        const { draw, weight, running = false, key = '' } = waiting[0], isMet = met.has(key);
-        if (!isMet && sent && (running || sent + weight > room)) break;
+        const { draw, weight, running = false, key = '' } = waiting[0], isMet = met.has(key), isBesideOne = running || theLine.isPlaying();
+        // (all of the ones that it has met while a first picture is waited for; beside pictures that move, whoever's, what takes BESIDE_MS, and one at a time until it is known how long that is)
+        if (isMet ? isBesideOne && again && again + weight > pace.roomAgain(BESIDE_MS) : sent && (running || sent + weight > room)) break;
         waiting.shift();
         let isMade = false;
         try { isMade = draw() !== false; } catch { /* then the picture that needs it makes its first draw */ }
-        if (isMet) { pace.noteMet(weight); continue; }
+        if (isMet) { pace.noteMet(weight); again += weight; isBeside = isBesideOne; continue; }
         alone = running;
         sent += weight;
         if (key && isMade) atCard.push(key);
       }
-      return (!!sent && send(alone ? 0 : sent)) || waiting.length > 0;
+      // (what an earlier visit made nobody waits for, and the picture that needs it is given to the card right behind it; but it has its fence, by which others know that the card is at it: cardIsBusy. None where it takes next to nothing beside a picture that moves, for the look at one comes
+      // a picture later, or three. And on a card that builds it anew it is waited for as any other)
+      if (again && !sent && !(isBeside && pace.isSlowAgain() === false)) { send(0, again); isUnawaited = !isBeside; }
+      if (isBeside && pace.isSlowAgain() !== false) return true;
+      return (!!sent && send(alone ? 0 : sent, again)) || waiting.length > 0;
     },
   };
 }

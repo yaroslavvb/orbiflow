@@ -44,6 +44,7 @@ export function createFluidRecord(overlayCanvas, opts) {
     asyncCompile: !!(opts && opts.asyncCompile),
     onShadersReady: opts && typeof opts.onReady === 'function' ? opts.onReady : null,
     holdOff: opts && typeof opts.holdOff === 'function' ? opts.holdOff : null,   // (whether the programs' first draws wait, though the card is free: first-draw.js)
+    pictureNow: opts && typeof opts.pictureNow === 'function' ? opts.pictureNow : null,   // (how large the picture is that comes: fluid-gl-frame.js, sizeAhead)
     // (whether a hand is where one press asks for what no picture needs yet: at the 'surfaces' to choose from, at the 'views', at the 'sliders', or at the tab of the 'figure'; and whether it is at anything 'else' than the picture)
     handNear: opts && typeof opts.handNear === 'function' ? opts.handNear : () => false,
     onGlChange: opts && typeof opts.onGl === 'function' ? opts.onGl : null,

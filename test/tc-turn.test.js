@@ -242,6 +242,7 @@ test('the ring has room for what the film needs, at every period', () => {
 test('the solve takes as many steps a frame as its frames bear', () => {
   const desk = createTurnPace(false), phone = createTurnPace(true);
   assert.equal(desk.n, 3); assert.equal(phone.n, 2);
+  for (const touch of [false, true]) { const gentle = createTurnPace(touch, true), seen = Array.from({ length: 13 }, () => gentle.next(16.7)); assert.deepEqual([seen[0], seen[4], seen[5], seen[11]], [1, 1, 2, 3], 'where the first pictures of a visit are drawn beside it: one, and more as they come on time'); }
   assert.equal(desk.next(NaN), 3, 'the first frame is no reading');
   assert.equal(desk.next(900), 3, 'nor is a frame after a rest');
   for (let i = 0; i < 5; i++) assert.equal(desk.next(16.7), 3);

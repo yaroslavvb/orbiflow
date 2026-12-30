@@ -105,6 +105,7 @@ export function installContext(ctx) {
     ctx.wrapFromTheFirst();
     ctx.setVp(0, 0);
     ctx.ready = true;
+    ctx.sizeAhead();
     if (ctx.perfHooks && typeof ctx.perfHooks.registerGl === 'function') ctx.perfHooks.registerGl('fluid', gl);
     if (ctx.onGlChange) ctx.onGlChange(gl);
     return true;

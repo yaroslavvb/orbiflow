@@ -271,7 +271,7 @@ export const turnFirstSteps = (period) => Math.ceil(TURN_SOLVE.first * period * 
 /**
  * How many steps of the fluid a frame of the solve takes: it begins with a few, takes one more after six frames that
  * came on time, and one fewer after a frame that came late. `touch`: a phone or a tablet, which begins with fewer and
- * stops at fewer.
+ * stops at fewer. `gently`: it begins with one.
  *   next(frameMs, dueMs)   the time since the last frame of the solve, and the time a picture is given (ms; a sixtieth
  *                          of a second where it is not said). Gives the steps to take. No reading for the first
  *                          frame, or for one after a rest.
@@ -280,9 +280,9 @@ export const turnFirstSteps = (period) => Math.ceil(TURN_SOLVE.first * period * 
  * asks of it, and a solve that took that for its own doing went at one step a frame, half as fast as the fluid itself
  * (39 s where a screen of 60 took 3; Sun 20 Dec 2026).
  */
-export function createTurnPace(touch = false) {
+export function createTurnPace(touch = false, gently = false) {
   const most = touch ? 4 : 8;
-  let n = touch ? 2 : 3, good = 0, least = Infinity;
+  let n = gently ? 1 : touch ? 2 : 3, good = 0, least = Infinity;
   return {
     get n() { return n; },
     next(frameMs, dueMs = 1000 / 60) {

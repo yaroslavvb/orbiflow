@@ -14,7 +14,7 @@
 //      next frame even out. It costs nothing: the same eight moments. The two passes are as they were.
 
 import {
-  ENCODE_PREMUL_GLSL, LAB_FLOW_GLSL, tapNoiseGlsl, compileProgramBatch, createColorTex, attachTex2D, clearTarget, uploadCanvasTex,
+  ENCODE_PREMUL_GLSL, LAB_FLOW_GLSL, tapNoiseGlsl, compileProgramBatch, createColorTex, attachTex2D, clearTarget, uploadCanvasTex, isTargetWhole,
 } from '../../gl-utils.js';
 import { genDelta } from './motion-60hz.js';
 
@@ -261,7 +261,7 @@ export function createFlowBlurPass(gl) {
     const fbo = gl.createFramebuffer();
     const tex = createColorTex(gl, 2, 2, true);
     attachTex2D(gl, fbo, tex);
-    srgbFboCap = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    srgbFboCap = isTargetWhole(gl);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.bindTexture(gl.TEXTURE_2D, null);
     gl.deleteFramebuffer(fbo);

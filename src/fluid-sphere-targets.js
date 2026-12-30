@@ -86,11 +86,12 @@ export function createSphereTargets(gl, ball, formats) {
     };
   }
 
-  function createDoubleCubeFbo(res, fmt, alsoMrt3 = false) {
-    let a = createCubeFbo(res, fmt, alsoMrt3);
-    let b = createCubeFbo(res, fmt, alsoMrt3);
+  const createDoubleCubeFbo = (res, fmt, alsoMrt3 = false) => pairOf(createCubeFbo(res, fmt, alsoMrt3), createCubeFbo(res, fmt, alsoMrt3));
+
+  /** Two cubes that take turns. */
+  function pairOf(a, b) {
     return {
-      res,
+      res: a.res,
       get read() { return a; },
       get write() { return b; },
       swap() { const t = a; a = b; b = t; },
@@ -196,16 +197,26 @@ export function createSphereTargets(gl, ball, formats) {
   }
 
   const dyePool = new Map();
+  let begun = { side: 0, cubes: [] };           // (cubes of a side that is not whole yet: dyeAhead)
+  /**
+   * One more of the ink's three cubes at such a side. -> are they all there?
+   * While the ball rests that is asked for the side which a step of the quality wants, for that step comes in the hand. (Until Wed 30 Dec 2026 they were there by luck: the page made each ball for a canvas that had no size yet, 300 by 150, and
+   * then once more. Since the canvas has its size first they were made in the frame of the step, nine framebuffers.)
+   */
+  function dyeAhead(side) {
+    if (dyePool.has(side)) return true;
+    if (begun.side !== side) { begun.cubes.forEach(deleteCube); begun = { side, cubes: [] }; }
+    begun.cubes.push(createCubeFbo(side, vecFmt, true));
+    if (begun.cubes.length < 3) return false;
+    const [a, b, dyeTmpCube] = begun.cubes;
+    dyePool.set(side, { dyeCube: pairOf(a, b), dyeTmpCube });
+    begun = { side: 0, cubes: [] };
+    return true;
+  }
   /** The cubes of the ink at the side ball.dyeRes, put on `ball`. */
   function ensureDye() {
-    let entry = dyePool.get(ball.dyeRes);
-    if (!entry) {
-      entry = {
-        dyeCube: createDoubleCubeFbo(ball.dyeRes, vecFmt, true),
-        dyeTmpCube: createCubeFbo(ball.dyeRes, vecFmt, true),
-      };
-      dyePool.set(ball.dyeRes, entry);
-    }
+    while (!dyeAhead(ball.dyeRes)) { /* (a picture wants them: all in one go) */ }
+    const entry = dyePool.get(ball.dyeRes);
     ball.dyeCube = entry.dyeCube;
     ball.dyeTmpCube = entry.dyeTmpCube;
   }
@@ -269,7 +280,7 @@ export function createSphereTargets(gl, ball, formats) {
   }
 
   return {
-    countPass, createCubeFbo, createDoubleCubeFbo, deleteCube, blitCube, clearCubes, leave, ensureSim, ensureDye,
+    countPass, createCubeFbo, createDoubleCubeFbo, deleteCube, blitCube, clearCubes, leave, ensureSim, ensureDye, dyeAhead,
     /** A fold table of the flow's cube, or of the ink's: an array for passes of several faces, or six pictures. */
     simArray: () => acquireFaceArrayFbo(ball.simRes, foldSimFmt, foldSimArrMrtW),
     dyeArray: () => acquireFaceArrayFbo(ball.dyeRes, foldDyeFmt, foldDyeArrMrtW),
@@ -290,6 +301,7 @@ export function createSphereTargets(gl, ball, formats) {
         deleteCube(entry.dyeTmpCube);
       }
       dyePool.clear();
+      begun.cubes.forEach(deleteCube); begun = { side: 0, cubes: [] };
       for (const faces of face2DPool.values()) for (const f of faces) deleteFbo(gl, f);
       face2DPool.clear();
       for (const bucket of faceArrayPool.values()) for (const arr of bucket) deleteFaceArrayFbo(arr);
