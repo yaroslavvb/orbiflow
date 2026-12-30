@@ -11,7 +11,8 @@
 //   corner next to it: it says nothing, neither of the piece nor of the soft edge round it, which turns within the first of those points beside a corner. A line that bends has the points that the strands have, finer as a zoom brings it near.
 //   The order. Of two pieces that share a side the later one has the pixels between them. The strands lay one ink after another, in each the copies as they stand and then those that are mirror
 //   images, whose ink it is not; two pieces of one ink share no side. So the parts of a mesh are its inks, and the places are in that order too: first the copies as they stand. Then the thin lines, and then the
-//   cuts. Where no two copies of a feature touch (`apart`: the Pants, pants-flat.js; and stones never do) all that it has is one part.
+//   cuts. Stones have their line right after them: at the end of a Length, looked at from afar, the lines of two neighbours lie over each other, and there too the later ink has the pixels. (With all that a feature has in one part 5,600
+//   of a phone's 709,000 pixels were another ink's in 22∗ at Length .8, up to 46 of 255: a second reader, Tue 29 Dec 2026.) Where no two copies of a feature touch (`apart`: the Pants, pants-flat.js) all that it has is one part.
 //
 //   isLaidFlat(collar)      is this print laid so? One whose entries stand for no feature (ofNone), or that has a strand with an ink of its own, all of it pieces and lines
 //   flatSheetOf(collar, px)   -> { bytes, index, inks: [{ kind, hex, f }], looks: [{ look, rib, wmax }], parts: [for each entry { reach, laid: [{ from, many }] }, or null] }, or null. px: how many of the picture's the plane's unit has, once that
@@ -52,16 +53,18 @@ void main() {
   vec2 p = turn * aPos + aAt, way = turn * aWay, pos = vec2(uCenter.x + uRpx * p.x, uCenter.y - uRpx * p.y);
   float far = aTag.x * 0.65 / uDpr;
   vAcrossPx = 0.0; vHalfW = 4.0; vVis = 1.0 - aTag.x;
+  bool isImage = aTurn.x * aTurn.w < aTurn.z * aTurn.y;
   if (aTag.x > 1.5) {
     vec4 look = uLook[int(aTag.w + 0.5)];
     float aaPad;
     uRib2 = look.x; uWmax = look.y; uThin = look.z;
     ribbonWidthAndVis(uRpx, 1.0, vHalfW, aaPad, vVis);
-    far = (aTag.x - 3.0) * aaPad;
+    // (the two corners change places in a mirror image, so that a stretch of the line is halved from its left to its right in every copy, as the strands' strips are: at the tip of a long stone one sees which way)
+    far = (isImage ? 3.0 - aTag.x : aTag.x - 3.0) * aaPad;
     vAcrossPx = far;
   }
   pos += far * vec2(way.x, -way.y);
-  vInk = uInk[int((aTurn.x * aTurn.w < aTurn.z * aTurn.y ? aTag.z : aTag.y) + 0.5)];
+  vInk = uInk[int((isImage ? aTag.z : aTag.y) + 0.5)];
   gl_Position = toNdc(pos, uSize);
 }`;
 export const FLAT_SHEET_FS = `${GLSL_HEAD}flat in vec3 vInk;
@@ -123,20 +126,20 @@ function makeSheet(collar, withinOf) {
     for (const { p, out, far } of way) for (const side of [2, 4]) put(p, [far * out[0], far * out[1]], [side, ink, flip, look]);
     for (let i = 0; i < (strand.open ? n - 1 : n); i++) { const a = first + 2 * i, b = first + 2 * ((i + 1) % n); index.push(a, a + 1, b, b, a + 1, b + 1); }
   }
-  /** One entry's strands by the way that they lie over one another: the pieces, the thin lines, the bold ones, and of each those of one ink and one in a mirror image. */
+  /** One entry's strands by the way that they lie over one another: the pieces, the thin lines, the bold ones, and of each those of one ink and one in a mirror image; and stones by their inks alone, each with its line. */
   function layEntry(entry, f) {
     const parts = new Map();
     let reach = 0;
     for (const s of entry) {
       const kind = ['fill', 'edge', 'plain'].indexOf(s?.look), hex = s?.color || null, flip = s?.flipColor || entry.flipColor || hex;
       if (kind < 0 || s.level !== undefined || s.prev || s.next || entry.cosetColors) { isWhole = false; return null; }
-      const name = `${kind} ${hex} ${flip}`, ink = inkOf(s.look, hex, f), other = inkOf(s.look, flip, f);
+      const name = `${collar.ofNone ? kind : ''} ${hex} ${flip}`, ink = inkOf(s.look, hex, f), other = inkOf(s.look, flip, f);
       const lay = kind ? () => layLine(s, ink, other, numberIn(looks, { look: s.look, rib: s.rib, wmax: s.wmax }, (a, b) => a.look === b.look && a.rib === b.rib && a.wmax === b.wmax)) : () => layPiece(s, ink, other);
       parts.set(name, [...(parts.get(name) || []), lay]);
       for (const p of s) reach = Math.max(reach, Math.hypot(p[0], p[1]));
     }
     const laid = [...parts].sort(([a], [b]) => a[0] - b[0]).map(([, lays]) => { const from = index.length; for (const lay of lays) lay(); return { from, many: index.length - from }; });
-    return { reach, laid: entry.apart || !collar.ofNone ? [{ from: laid[0].from, many: index.length - laid[0].from }] : laid };
+    return { reach, laid: entry.apart ? [{ from: laid[0].from, many: index.length - laid[0].from }] : laid };
   }
   const parts = Array.from(collar, (entry, f) => (entry?.length ? layEntry(entry, f) : null));
   if (!isWhole || inks.length > INKS || looks.length > LOOKS || !parts.some(Boolean)) return null;

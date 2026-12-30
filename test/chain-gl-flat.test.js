@@ -18,6 +18,7 @@ import { FINE_PX, subdivideE2 } from '../src/smooth.js';
 import { subtilingOf } from '../src/subtiling.js';
 import { fakeCanvas, swapGlobals } from './_dom.js';
 import { createProxyMockGl } from './_gl-mock.js';
+import { FLAT_LEN_MAX, FLAT_LEN_MIN } from '../src/flat.js';
 import { softCard } from './_soft-card.js';
 
 const WALLPAPERS = ['o', '2222', '**', '*x', 'xx', '22*', '22x', '*2222', '2*22', '442', '*442', '4*2', '632', '*632', '333', '*333', '3*3'], STRIPS = ['ii', 'ix', 'i*', '*ii', '22i', '2*i', '*22i'];
@@ -34,11 +35,11 @@ function painterOn(t, canvas) {
 }
 const FLICK = { kind: 'E', X: { k: 0, br: 14, bi: 3 }, open: 1 / 30, step: 1 / 60, frameT: 1 / 60, tent: true };
 /** A picture as disc.js hands it over; `scale`: how many px the plane's unit has, zoom: how many times as near that is as the page opens it. */
-function pictureOf(m, collar, { W, H, dpr, scale, zoom = 1, marks = false, motion = null, dark = true }) {
+function pictureOf(m, collar, { W, H, dpr, scale, zoom = 1, marks = false, motion = null, dark = true, chosen = [] }) {
   const sc = scene(m, Math.hypot(W, H) / 2 / scale + 0.5), n = collar.length, its = (list) => (marks ? list : []);
   return {
     W, H, dpr, cx: W / 2, cy: H / 2, Rpx: W / 2, scaleE: scale, zoom, kind: 'E', chart: 'plane', ground: dark ? '#000000' : '#ffffff', edge: dark ? '#111817' : '#1d1d24', dark, ribbon: 0.075, collar, byF: conesByFeature(sc, n), rims: sc.rims,
-    colors: ['#4A89B8', '#D99445', '#8869B0', '#7AA36B'], selC: new Set(), selK: new Set(), n, scene: sc, model: m, marksOff: !marks, cones: its(sc.cones), lines: its(sc.lines), segs: its(sc.segs), glides: its(sc.glides), magnify: true, rest: !motion, motion,
+    colors: ['#4A89B8', '#D99445', '#8869B0', '#7AA36B'], selC: new Set(chosen), selK: new Set(), n, scene: sc, model: m, marksOff: !marks, cones: its(sc.cones), lines: its(sc.lines), segs: its(sc.segs), glides: its(sc.glides), magnify: true, rest: !motion, motion,
   };
 }
 
@@ -122,6 +123,35 @@ test('and near by, where one kind of stone is cut finer and the other is not, as
   }
 });
 
+// (A second reader, that evening: at the least Length and at the greatest the stones are so long and thin that from afar the lines of two neighbours lie over each other, and the tip of each is a sharp bend. With all that a feature has in one part of
+// the mesh, and a mirror image's line halved the other way, up to 5,600 of a phone's 709,000 pixels were up to 104 of 255 off)
+test('and the stones at both ends of a Length, looked at from afar, where the lines of two of them lie over each other', (t) => {
+  ['**', 'xx', '22*', '22x'].forEach((sig, i) => [FLAT_LEN_MIN, FLAT_LEN_MAX].forEach((len) => {
+    const m = makeModel(parseSignature(sig)), how = { W: 40, H: 31, dpr: 1.5, scale: 20 + 3 * i, dark: i % 2 > 0 };
+    m.st.len = len;
+    pan(m, [0, 0], [0.21, -0.17]);
+    const collar = printOf(m, {}, 'pebbles');
+    assert.equal(apart(drawn(t, m, asStrands(collar), how), drawn(t, m, collar, how)).over, 0, `${sig} at Length ${len}, ${how.scale} px to the unit`);
+  }));
+});
+
+test('a stone that has gone out of the picture but for its line is there still', (t) => {
+  // (2∗∞'s stone about its cone point is longest straight up and down. The end of it is to be one px above the picture, where its line is some five px wide)
+  const m = makeModel(parseSignature('2*i')), collar = printOf(m, {}, 'pebbles'), how = { W: 60, H: 46, dpr: 1, scale: 200, zoom: 4 }, up = Math.max(...collar[0].flat().map(([, y]) => Math.abs(y))), { T } = conesByFeature(scene(m, 1), collar.length)[0][0];
+  assert.ok(Math.abs(up - Math.max(...collar[0].flat().map(([x, y]) => Math.hypot(x, y)))) < 1e-9);
+  pan(m, [0, 0], [-T[2], (how.H / 2 + 1) / how.scale + up - T[5]]);
+  const was = drawn(t, m, asStrands(collar), how), top = was.slice(4 * how.W * (how.H - 1));
+  assert.ok(top.some((v, i) => i % 4 < 3 && v > 24), 'some of its line is seen at the top');
+  assert.equal(apart(was, drawn(t, m, collar, how)).over, 0);
+});
+
+test('a stone that is chosen has its light, which the strands lay, and the Quotient has none', (t) => {
+  const m = makeModel(parseSignature('22x')), how = { ...SMALL, scale: 31 }, stones = printOf(m, {}, 'pebbles'), pieces = subtilingOf(m);
+  assert.ok(apart(drawn(t, m, stones, how), drawn(t, m, stones, { ...how, chosen: [0] })).over > 100);
+  assert.equal(apart(drawn(t, m, asStrands(stones), { ...how, chosen: [0] }), drawn(t, m, stones, { ...how, chosen: [0] })).over, 0);
+  assert.equal(apart(drawn(t, m, pieces, how), drawn(t, m, pieces, { ...how, chosen: [0] })).most, 0, 'its pieces are no part of a feature');
+});
+
 test('and that is seen: with the inks laid in another order, or one line left out, the pictures part', (t) => {
   const m = makeModel(parseSignature('*333')), collar = subtilingOf(m), how = { W: 64, H: 52, dpr: 2, scale: 30 }, was = drawn(t, m, asStrands(collar), how), sheet = flatSheetOf(collar), part = sheet.parts.find(Boolean), laid = part.laid.slice();
   assert.equal(apart(was, drawn(t, m, collar, how)).over, 0);
@@ -193,4 +223,61 @@ test('a program that draws many times in a picture is told of the chart once, an
   chain.render(args); calls.clear(); chain.render(args);
   const many = [...calls].reduce((sum, [k, n]) => sum + (/^uniform/.test(k) ? n : 0), 0);
   assert.ok(calls.get('drawArraysInstanced') >= 32 && many < 230, `the Pebbles of ××: ${calls.get('drawArraysInstanced')} draws, ${many} numbers told`);
+});
+
+/** A card on which every buffer and array is known by when it was made: { gl, made: those that are there, heard: the canvas's listeners, old: what a loss took, refused: how often one of those was asked for }. */
+function watchedCard() {
+  const got = { made: new Set(), old: new Set(), refused: 0, heard: {}, told: [], wrote: [] };
+  got.gl = new Proxy(createProxyMockGl(), { get: (it, k) => {
+    const f = it[k];
+    if (typeof f !== 'function') return f;
+    if (/^create(Buffer|VertexArray)$/.test(k)) return (...a) => { const one = f(...a); got.made.add(one); return one; };
+    if (/^(delete|bind)(Buffer|VertexArray)$/.test(k)) return (...a) => { const one = a.at(-1); if (got.old.has(one)) got.refused++; if (k.startsWith('delete')) got.made.delete(one); return f(...a); };
+    if (/^uniform[234]fv?$/.test(k)) return (loc, ...v) => { got.told.push([loc?.name, ...v.flatMap((x) => (typeof x === 'number' ? [x] : Array.from(x)))]); return f(loc, ...v); };
+    if (k === 'bufferSubData') return (what, off, data) => { got.wrote.push(data.length); return f(what, off, data); };
+    return f;
+  } });
+  got.canvas = fakeCanvas({ gl: got.gl, width: 1080, height: 1880, className: 'chain-gl' });
+  got.canvas.addEventListener = (what, f) => { got.heard[what] = f; };
+  return got;
+}
+const PHONE = { W: 443, H: 771, dpr: 2.4375, scale: 100 };
+
+test('a card that is lost and comes back has the mesh and its places anew', (t) => {
+  const card = watchedCard(), chain = painterOn(t, card.canvas), m = makeModel(parseSignature('*333')), args = () => pictureOf(m, subtilingOf(m), PHONE);
+  assert.equal(chain.render(args()), true);
+  card.heard.webglcontextlost({ preventDefault() {} });
+  for (const one of card.made) card.old.add(one);
+  card.heard.webglcontextrestored();
+  for (let i = 0; i < 4; i++) assert.equal(chain.render(args()), true, `picture ${i} after it`);
+  assert.equal(card.refused, 0, 'nothing that went with it is asked for');
+});
+
+test('under a slider, which makes another print at every step, the card keeps the last few', (t) => {
+  const card = watchedCard(), chain = painterOn(t, card.canvas), m = makeModel(parseSignature('2222')), many = [];
+  for (let i = 0; i < 24; i++) {
+    m.st.len = 1 + 0.05 * i;
+    assert.equal(chain.render(pictureOf(m, subtilingOf(m), PHONE)), true);
+    many.push(card.made.size);
+  }
+  assert.ok(many[23] === many[8] && many[8] <= many[0] + 9, `buffers and arrays of corners: ${many}`);
+});
+
+test('a wide pane looked at from afar has more copies than the list of places begins with, and all of them are sent', (t) => {
+  const card = watchedCard(), chain = painterOn(t, card.canvas), m = makeModel(parseSignature('2222'));
+  assert.equal(chain.render(pictureOf(m, pantsOfFlat(m, 'own'), { W: 1100, H: 1000, dpr: 2, scale: 60 })), true);
+  assert.ok(Math.max(...card.wrote) > 6 * 256, `${Math.max(...card.wrote) / 6} places in one go`);
+});
+
+test('the inks are the strands\' in stored colours and in light, by night and by day, and another size of the picture is told', (t) => {
+  const m = makeModel(parseSignature('*2222')), collar = subtilingOf(m), round = (l) => l.map((v) => v.toFixed(4)).join(' ');
+  for (const dark of [true, false]) for (const srgb of [true, false]) {
+    const card = watchedCard(), chain = painterOn(t, card.canvas), sc = scene(m, 4), of = (it, W = 200) => { card.told.length = 0; assert.equal(chain.renderToFbo({}, 2 * W, 300, { ...pictureOf(m, it, { ...PHONE, W, H: 150, dark }), scene: sc, dpr: 2, srgb }), true); return card.told.slice(); };
+    of(collar);
+    const mesh = of(collar).filter(([name]) => name === 'uInk').at(-1).slice(1), inks = new Set(), strands = new Set(of(asStrands(collar)).filter(([name]) => name === 'uColor').map(([, r, g, b]) => round([r, g, b])));
+    for (let i = 0; i < 3 * flatSheetOf(collar).inks.length; i += 3) inks.add(round(mesh.slice(i, i + 3)));
+    for (const one of inks) assert.ok(strands.has(one), `${one} is one of the strands' ${[...strands].join(', ')}`);
+    assert.ok(inks.size >= 5, `${inks.size} inks`);
+    assert.deepEqual([200, 240].map((W) => of(collar, W).filter(([name, w]) => name === 'uSize' && w === W).length > 0), [true, true], 'the size');
+  }
 });
