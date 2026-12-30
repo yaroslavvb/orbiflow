@@ -239,6 +239,16 @@ export function subdivideH2(poly, opts = {}) {
   return { pts: out, sub: true, maxDs, maxZ };
 }
 
+const drawn = new WeakMap(), isOneLine = (a, b) => a.length === b.length && !a.open === !b.open && a.prev === b.prev && a.next === b.next && a.every((p, i) => p === b[i]);
+/** The curve that a strand is drawn by in every picture (subdivideH2 with nothing asked), made once for the line of a stone and for the fill within it, which have the same points. (Known by the first of these) */
+export function curveOf(poly) {
+  const had = drawn.get(poly[0]);
+  if (had && isOneLine(had.poly, poly)) return had.curve;
+  const curve = subdivideH2(poly);
+  drawn.set(poly[0], { poly, curve });
+  return curve;
+}
+
 /**
  * Adaptively subdivide a closed or open Euclidean polyline in E^2 ([x, y, 1]) using centripetal Catmull-Rom
  * interpolation (alpha = 0.5) so non-uniform segment lengths never produce cusps or spikes. Returns { pts, sub }, and with opts.within what subdivideH2 does.

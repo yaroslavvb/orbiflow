@@ -3,7 +3,7 @@
 
 import { createFlowBlurPass, setLatticeUniforms } from './vendor/motion/flow-blur.js';
 import { psuMaxTravel, eMaxTravelPx, genDelta } from './vendor/motion/motion-60hz.js';
-import { finerKept, isNearer, subdivideH2, subdivideE2 } from './smooth.js';
+import { curveOf, finerKept, isNearer, subdivideH2, subdivideE2 } from './smooth.js';
 import { chartGeom, chartGeomAt } from './chart.js';
 import { bindDeepUniforms } from './hyp-deep-zoom.js';
 import { bindRadialUniform, goesByLine } from './radial-chart.js';
@@ -1123,7 +1123,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       const sub = subdivideE2(poly);
       if (sub.sub) { hi = createStripVao(sub.pts); hiFactor = 1; }
     } else {
-      const sub = subdivideH2(poly);
+      const sub = curveOf(poly);
       let maxZ = sub.maxZ || 1, sx = 0, sy = 0, sz = 0;
       for (let i = 0; i < poly.length; i++) {
         if (poly[i][2] > maxZ) maxZ = poly[i][2];

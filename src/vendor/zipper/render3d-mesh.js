@@ -111,6 +111,16 @@ export function probeSheets(pos, n, tri, m, pv, want, s) {
   return hits;
 }
 
+/** Of the probes of hiddenBehind: a table of cells, and which of them a place lies in along one way (of two places the one farther on never lies in one before the other's). */
+const CELLS = 24, ROW = CELLS + 1, _upTo = new Uint16Array(ROW * ROW);
+const cellOf = (x, least, scale) => { const c = (x - least) * scale; return c > 0 ? (c < CELLS ? c | 0 : CELLS - 1) : 0; };
+/** How many probes stand in the cells before each corner of the table, both ways. */
+function countProbes(qx, qy, qw, minX, minY, wide, high) {
+  _upTo.fill(0);
+  for (let i = 0; i < qx.length; i++) if (qw[i] >= 0) _upTo[ROW * (cellOf(qy[i], minY, high) + 1) + cellOf(qx[i], minX, wide) + 1]++;
+  for (let r = 1; r < ROW; r++) for (let c = 1; c < ROW; c++) _upTo[ROW * r + c] += _upTo[ROW * r + c - 1] + _upTo[ROW * (r - 1) + c] - _upTo[ROW * (r - 1) + c - 1];
+  return _upTo;
+}
 /**
  * Which of these points the surface hides from the eye: true where a triangle lies between the eye and the point,
  * nearer by more than `slack` (world units along the eye's axis: a point ON a sheet, or a hair under a flap that
@@ -145,6 +155,8 @@ export function hiddenBehind(pos, n, tri, m, pv, points, slack = 0, scratch = nu
       }
     } else for (let j = 0; j < per; j++) qw[o + j] = -1;
   }
+  // (and most triangles inside it have none of them near: how many stand to the left of a cell and above it, in CELLS x CELLS cells over the query. A slider asks this of the whole mesh in each picture)
+  const wide = CELLS / Math.max(1e-30, maxX - minX), high = CELLS / Math.max(1e-30, maxY - minY), upTo = countProbes(qx, qy, qw, minX, minY, wide, high);
   for (let j = 0, e = 3 * m; j < e && left > 0; j += 3) {
     const a = 3 * tri[j], b = 3 * tri[j + 1], c = 3 * tri[j + 2];
     const ax = H[a], bx = H[b], cx = H[c];
@@ -152,6 +164,8 @@ export function hiddenBehind(pos, n, tri, m, pv, points, slack = 0, scratch = nu
     if (!(x1 >= x0) || x0 > maxX || x1 < minX) continue;                     // (a vertex behind the eye: NaN)
     const ay = H[a + 1], by = H[b + 1], cy = H[c + 1], y0 = Math.min(ay, by, cy), y1 = Math.max(ay, by, cy);
     if (y0 > maxY || y1 < minY) continue;
+    const c0 = cellOf(x0, minX, wide), c1 = cellOf(x1, minX, wide) + 1, r0 = ROW * cellOf(y0, minY, high), r1 = ROW * (cellOf(y1, minY, high) + 1);
+    if (upTo[r1 + c1] - upTo[r0 + c1] - upTo[r1 + c0] + upTo[r0 + c0] === 0) continue;
     for (let i = 0; i < k; i++) {
       if (out[i] || qw[i] < 0) continue;
       const px = qx[i], py = qy[i];

@@ -276,7 +276,7 @@ function recordCopy({ make = 'facade', wire = {}, rows = ROWS, skip = [], after 
   return treeWith([...pageEdits, ['page-state.js', null, PAGE_STATE(rows)], ...after.map(([from, to, file = 'page-loop.js']) => [file, from, to])]);
 }
 // (the loop's write of dirty2 where the pattern is drawn at rest; and its read of glide in the governor's rest timer)
-const WRITE_AT_REST = ['    } else if ((page.pane.dirty2 || fstate.restSnap) && shown2()) {\n      page.pane.dirty2 = false;', '    } else if ((page.pane.dirty2 || fstate.restSnap) && shown2()) {\n      page.pane.dirty3 = false;'];
+const WRITE_AT_REST = ['    } else if (isDue()) {\n      page.pane.dirty2 = false;', '    } else if (isDue()) {\n      page.pane.dirty3 = false;'];
 const GATE_READ = ['if (!page.view.m || page.figure.phases.length > 0 || !!page.hand.glide ||', 'if (!page.view.m || page.figure.phases.length > 0 || !!page.hand.pendingSlide ||', 'page-lod.js'];
 
 test('the record as page.js makes it: a façade rightly wired is one tape in every run, reads and writes through it alike', async () => {

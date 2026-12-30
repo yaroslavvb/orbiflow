@@ -36872,3 +36872,55 @@ By principle: 0, the class above; 7, the landing plays as before; 9, no word is 
 **Not tried**: his devices, Safari, the iPad app itself (its page was, in Chrome).
 
 **Waiting for his look** · the laptop: [`∗442` with small nozzles and a reversal](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*442&print=jets&tc=t2.0.0.r0&nozzle=0.3), [`∗` with small ones](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*&print=jets&tc=&nozzle=0.3) and [with the largest](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*&print=jets&tc=&nozzle=1), [the mouths of `22`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=22&print=jets&tc=t2.r0).
+
+## Wed 23 Dec 2026, 17:18, his phone's telemetry · no note of his · Under the scissors the Pattern is drawn once in a picture on a phone, not three times · his ask of Sat 26 Dec, "go through requests and keep improving the main orbiflow app" · Hub #656
+
+The Twist of `2222` in the Pebbles went at 19 to 25 pictures a second on the Pixel 10, the worst hand of that week.
+
+**Class.** The scissors on: each print on each kind of surface; one pane in sight or two; a slider, a cut, its target, a print, the theme, the tab, Unfold, Zip it up, a hand on the pane, another window.
+
+**What it was.** A flat shape has a picture of its own then, with no names, painted on the small pane's stage. Each frame drew the pane's, the shape's, and the pane's again, on a phone too, which shows no pane. Behind a print that the shape wears as a rule (Quotient, Pants, Swirls, Scrolls) the Pattern was drawn once, for nobody.
+
+**Built** (`takePatternsTurn`, [`src/page-loop.js`](src/page-loop.js); [`src/torus-print.js`](src/torus-print.js)). The shape's picture first, then the pane's, which stays. On a phone the shape's alone; behind a rule none, but one in a pull, which tells whether something in sight moved.
+
+| under a slider | before | now |
+| --- | ---: | ---: |
+| drawings in a picture, `2222`: phone, Pebbles, Weave … | 3 | 1 |
+| phone, Quotient, Pants, Swirls, Scrolls | 1 | 0 |
+| laptop, iPad, beside the pane | 3 | 2 |
+| script, ms (two runs, Chrome on the mini, a phone's size), Pebbles | 3.0, 3.2 | 2.6, 3.0 |
+| Quotient | 2.2, 2.4 | 1.2, 1.3 |
+| script and card, laptop, Pebbles | 12.3, 12.7 | 11.6, 12.5 |
+
+**Checked**, by principle. 0, 1: both pages under one hand: 190 walks and 580 by lot in Node, 81 in Chrome to the byte, four in WebKit: the shape wears the same, but 8 px of `222∞`'s sheet by one level. 3: the pane of a strip has its shutter again under a hand. 7: the Pattern comes to the front with all its names, where after a long pull they were missing until the rest. 8: the table. Twelve tests; one passes on the page before.
+
+**Known.** In the Pebbles the drawings were the smaller part; what a slider's step works out anew is another change's. In the Jets and Draw the ends' names stand on a flat shape as before.
+
+**Not tried.** His devices.
+
+**Waiting for his look** · the Pixel 10: [`2222` in the Pebbles](https://yaroslavvb.github.io/orbiflow/#k=2222&e=01.32_2_0_1&print=pebbles&marks=0&tab=surface), the Twist pulled.
+
+## Wed 30 Dec 2026 · A picture under a slider of the shape takes a quarter to a half less of the page's script · no note of his · the telemetry's episodes 39947 to 39949 (his phone, Wed 23 Dec, 17:18), under his ask of Sat 26 Dec, "go through requests and keep improving the main orbiflow app" · Hub #656
+
+Under the Twist of `2222`, in the Pebbles, his Pixel 10 showed 19 to 25 pictures a second: the page's script took 50 to 80 ms of each.
+
+**Class.** Length and Twist of every cut, in every print, Surface and Pattern. Counted: 55 views under the Length, 37 under the Twist.
+
+**What was wrong.** Each step makes the shape, its stones, the figure's points and its names anew, and did more than they need. For a pillow's collars it looked at up to 105,000 copies of its cone points; 356 do. Each name asked every triangle of the figure whether it hides it. The telemetry counted all triangles after each mesh, and read the top line at each event.
+
+**Built.** The same answers, with less asked. Copies are listed only where they can lie near ([`src/flat.js`](src/flat.js), [`src/euclid-collars.js`](src/euclid-collars.js), [`src/printed-near.js`](src/printed-near.js)), stones are written into rows that stay ([`src/chain-gl-geom.js`](src/chain-gl-geom.js)), a name asks the triangles by it, a Twist leaves alone what it does not move, and what only an episode wants waits for one.
+
+| A picture, Pebbles, Surface in front | main | now |
+| --- | ---: | ---: |
+| `5555`, Length; Twist: thousand lines of script run | 2,075; 2,150 | 1,571; 1,545 |
+| `2222`, Length; Twist | 795; 1,213 | 411; 552 |
+| `5555`: ms of script, in Chrome on the mini by turns | 4.8; 4.8 | 3.5; 3.6 |
+| `2222` | 3.3; 4.5 | 2.1; 2.2 |
+
+**Checked**, by principle. 0, 1: the middle view runs 19 % less, `22∗` half; one, the Scrolls of `o`, 0.2 % more. 7: each changed function beside main's to the last bit; all 164 walks of the page's twin and 519 drawn ones, line for line; twenty views in Chrome, to the byte. 8: [`test/slider-work.test.js`](test/slider-work.test.js) counts the lines, and a tenth more fails; six faults that no check told have one now. 10: the meters read the same texels. 240 unit files and 22 browser sections pass.
+
+**Known.** `5555` has a quarter less, by time and by lines, for the third that was aimed at. The page holds 2 MB more there.
+
+**Not tried.** His devices, and Safari itself: the Mac's WebKit shows five views as before.
+
+**Waiting for his look** · the Pixel 10: [`2222`, Pebbles, scissors on](https://yaroslavvb.github.io/orbiflow/#k=2222&e=01.32_2_0_1&print=pebbles&tab=surface), the Twist pulled.

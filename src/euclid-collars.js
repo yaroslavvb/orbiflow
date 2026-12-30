@@ -1,9 +1,8 @@
 // euclid-collars.js — the collar of each feature of a flat group: how far it reaches in every direction before it
 // meets a neighbour's, by rays to the walls between them, its corners rounded.
 
-import { apply } from './hyp.js';
 import { AREA } from './flat.js';
-import { TAU, OVERLAP, OWN, RING_N, ribOf, softenLoop, clipHalfPlane, finishCollar } from './sphere.js';
+import { TAU, OVERLAP, OWN, RING_N, ribOf, softenLoop, clipHalfPlane, farthest, finishCollar } from './sphere.js';
 import { frameE, invE, modelOfEuclid } from './euclid-model.js';
 import { latticeRange } from './euclid-scene.js';
 
@@ -17,12 +16,30 @@ const RMAX = 5;
 // ---------------------------------------------------------------------------------------------------------------
 // Unified Euclidean ray-Voronoi engine
 
+/** What was gathered last: a slider's picture asks twice for one state of the surface, for its print and for its marks. */
+let asked = { word: '', made: new Map() };
+/**
+ * What lies round a feature within `rad` of it, as that sees it: { pts: [{ x, y, own }], lines: [{ nx, ny, c, own }] }, and the points once more by themselves (byWay), those of its own copies and the others, each as rays ask for them.
+ */
 function gatherNeighbors(m, F0, selfFeature, selfKind, rad) {
+  const word = `${m.key}|${m.L}|${m.tw}`, name = `${selfFeature}|${selfKind}|${rad}|${F0}`;
+  if (asked.word !== word) asked = { word, made: new Map() };
+  if (!asked.made.has(name)) asked.made.set(name, gathered(m, F0, selfFeature, selfKind, rad));
+  return asked.made.get(name);
+}
+function gathered(m, F0, selfFeature, selfKind, rad) {
   const Fi = invE(F0);
   const o = [F0[2], F0[5]];
   const { a0, na, b0, nb } = latticeRange(m, o, rad);
   const pts = [], lines = [];
-  const seenL = new Set();
+  // (a line by its feature, its normal and how far off it is, in ten-thousandths, as one whole number)
+  const seenL = new Set(), whole = (x) => Math.round(x * 1e4);
+  // Each band site represents the straight line passing through (b.x + tx, b.y + ty) with tangent (cos b.ang, sin b.ang).
+  const bands = m.bandSites.map((b) => {
+    const ca = Math.cos(b.ang), sa = Math.sin(b.ang);
+    const dx = Fi[0] * ca + Fi[1] * sa, dy = Fi[3] * ca + Fi[4] * sa, dl = Math.hypot(dx, dy) || 1;
+    return { b, nx: -(dy / dl), ny: dx / dl };
+  });
 
   for (let i = a0 - na; i <= a0 + na; i++) {
     for (let j = b0 - nb; j <= b0 + nb; j++) {
@@ -30,53 +47,49 @@ function gatherNeighbors(m, F0, selfFeature, selfKind, rad) {
       const ty = i * m.v1[1] + (m.v2 ? j * m.v2[1] : 0);
 
       for (const s of m.pointSites) {
-        const q = apply(Fi, [s.x + tx, s.y + ty, 1]);
-        const d2 = q[0] * q[0] + q[1] * q[1];
+        const px = s.x + tx, py = s.y + ty, x = Fi[0] * px + Fi[1] * py + Fi[2], y = Fi[3] * px + Fi[4] * py + Fi[5];
+        const d2 = x * x + y * y;
         if (d2 > rad * rad) continue;
         if (selfKind === 'point' && d2 < 1e-10) continue;
-        pts.push({ x: q[0], y: q[1], own: s.f === selfFeature });
+        pts.push({ x, y, own: s.f === selfFeature });
       }
 
-      for (const b of m.bandSites) {
-        // Each band site represents the straight line passing through (b.x + tx, b.y + ty) with tangent (cos b.ang, sin b.ang).
-        // Deduplicate identical lines (since two-sided bands share the same line!).
-        const p1 = apply(Fi, [b.x + tx, b.y + ty, 1]);
-        const ca = Math.cos(b.ang), sa = Math.sin(b.ang);
-        let dx = Fi[0] * ca + Fi[1] * sa, dy = Fi[3] * ca + Fi[4] * sa;
-        const dl = Math.hypot(dx, dy) || 1;
-        dx /= dl; dy /= dl;
+      // Deduplicate identical lines (since two-sided bands share the same line!).
+      for (const { b, nx: nx0, ny: ny0 } of bands) {
+        const px = b.x + tx, py = b.y + ty;
         // Normal n pointing toward the origin (or +y if through origin)
-        let nx = -dy, ny = dx;
-        let off = nx * p1[0] + ny * p1[1];
+        let nx = nx0, ny = ny0;
+        let off = nx * (Fi[0] * px + Fi[1] * py + Fi[2]) + ny * (Fi[3] * px + Fi[4] * py + Fi[5]);
         if (off < -1e-9 || (Math.abs(off) <= 1e-9 && (ny < -1e-9 || (Math.abs(ny) <= 1e-9 && nx < 0)))) {
           nx = -nx; ny = -ny; off = -off;
         }
         // Ignore the feature's own base line (y = 0 in local band frame)
         if (selfKind === 'band' && Math.abs(off) < 1e-7 && Math.abs(nx) < 1e-7 && b.f === selfFeature) continue;
         if (off > rad) continue;
-        const lKey = `${b.f}:${Math.round(nx * 1e4)},${Math.round(ny * 1e4)},${Math.round(off * 1e4)}`;
+        const lKey = ((b.f * 20001 + whole(nx) + 10000) * 20001 + whole(ny) + 10000) * 2097152 + whole(off);
         if (seenL.has(lKey)) continue;
         seenL.add(lKey);
         lines.push({ nx, ny, c: off, own: b.f === selfFeature });
       }
     }
   }
-  return { pts, lines };
+  // (in order for rays alone, when the first one asks: a cell that is a polygon, as each is on o, has none)
+  let ways = null;
+  return { pts, lines, get byWay() { return (ways ??= [byWay(pts.filter((p) => p.own)), byWay(pts.filter((p) => !p.own))]); } };
+}
+/** Points by how far they lie from the middle, the nearest first: three numbers each, x, y and that. */
+function byWay(pts) {
+  const far = pts.map((p) => Math.hypot(p.x, p.y)), order = far.map((_, i) => i).sort((a, b) => far[a] - far[b]);
+  return Float64Array.from(order.flatMap((i) => [pts[i].x, pts[i].y, far[i]]));
 }
 
 /**
  * Evaluate exact Euclidean Voronoi distance along a ray from (ax, ay) in unit direction (vx, vy)
- * against competing points `pts` and lines `lines` (where line is { nx, ny, c } with nx*x + ny*y = c).
+ * against competing points `byWay` and lines `lines` (where line is { nx, ny, c } with nx*x + ny*y = c). → [to its own, to the others]
  */
-function rayDistance(ax, ay, vx, vy, pts, lines) {
-  let rOwn = RMAX, rOth = RMAX;
-  for (let i = 0; i < pts.length; i++) {
-    const p = pts[i], dx = p.x - ax, dy = p.y - ay;
-    const B = dx * vx + dy * vy;
-    if (!(B > 1e-9)) continue;
-    const r = (dx * dx + dy * dy) / (2 * B);
-    if (p.own) { if (r < rOwn) rOwn = r; } else { if (r < rOth) rOth = r; }
-  }
+function rayDistance(ax, ay, vx, vy, { byWay: [own, others], lines }) {
+  const from = Math.hypot(ax, ay);
+  let rOwn = nearestPoint(ax, ay, vx, vy, own, from), rOth = nearestPoint(ax, ay, vx, vy, others, from);
   for (let i = 0; i < lines.length; i++) {
     const ln = lines[i];
     // Signed distance from (ax, ay) to line ln: d = c - (nx*ax + ny*ay) (or flipped so d >= 0)
@@ -90,6 +103,17 @@ function rayDistance(ax, ay, vx, vy, pts, lines) {
     if (ln.own) { if (r < rOwn) rOwn = r; } else { if (r < rOth) rOth = r; }
   }
   return [rOwn, rOth];
+}
+/** How far along the ray it is to where one of these points is as near as the ray's foot, which lies `from` from the middle. A point holds it back at half its way from the foot at the soonest: those that lie farther than that are not asked. */
+function nearestPoint(ax, ay, vx, vy, pts, from) {
+  let best = RMAX;
+  for (let i = 0; i < pts.length && pts[i + 2] <= (2 * best + from) * (1 + 1e-9); i += 3) {
+    const dx = pts[i] - ax, dy = pts[i + 1] - ay, B = dx * vx + dy * vy;
+    if (!(B > 1e-9)) continue;
+    const r = (dx * dx + dy * dy) / (2 * B);
+    if (r < best) best = r;
+  }
+  return best;
 }
 
 /**
@@ -110,11 +134,15 @@ function voronoiPolyE(pts, hold, overlap, big) {
     poly.push([big * Math.cos(a), big * Math.sin(a)]);
   }
   const sorted = pts.slice().sort((a, b) => (a.x * a.x + a.y * a.y) - (b.x * b.x + b.y * b.y));
+  // (held: how far it goes by now. The wall to a neighbour that passes beyond that cuts nothing off, nor does any after it)
+  let held = Infinity;
   for (let i = 0; i < sorted.length; i++) {
     const p = sorted[i], d = Math.hypot(p.x, p.y);
     if (!(d > 1e-9)) continue;
+    if (held * (1 + 1e-9) < (Math.min(hold, overlap) * d) / 2) break;
     poly = clipHalfPlane(poly, p.x / d, p.y / d, ((p.own ? hold : overlap) * d) / 2, 0);
     if (poly.length < 3) break;
+    held = farthest(poly);
   }
   // Each corner once. Where the walls of three neighbours meet in one point (a square cell on 442, a hexagon's on 632) the last of them cuts a hair off that corner or nothing, as the last digits have it, and a
   // side of no length left that corner sharp: until Thu 24 Dec 2026 a stone about a centre of order 4 had one round corner, or three, and no two copies of a tile the same stones.
@@ -293,7 +321,7 @@ export function collarsEuclid(st, overlap = OVERLAP, starts = null, opts = {}) {
       const s0 = m.pointSites.find((s) => s.f === f);
       if (!s0) return null;
       const F0 = frameE(s0.x, s0.y, s0.ang, s0.flip);
-      const { pts, lines } = gatherNeighbors(m, F0, f, 'point', searchR);
+      const round = gatherNeighbors(m, F0, f, 'point', searchR), { pts, lines } = round;
       const ord = feat.order && Number.isFinite(feat.order) ? feat.order : 1;
       const phi0 = (starts && (Array.isArray(starts) ? starts[f] : starts[feat.key])) || 0;
       let minOwn = RMAX, minOth = RMAX;
@@ -337,7 +365,7 @@ export function collarsEuclid(st, overlap = OVERLAP, starts = null, opts = {}) {
       }
       const n = ord * Math.max(1, Math.round(RING_N / ord)), w = TAU / n, rs = new Array(n);
       for (let k = 0; k < n; k++) {
-        const a = phi0 + w * k, [rOwn, rOth] = rayDistance(0, 0, Math.cos(a), Math.sin(a), pts, lines);
+        const a = phi0 + w * k, [rOwn, rOth] = rayDistance(0, 0, Math.cos(a), Math.sin(a), round);
         if (rOwn < minOwn) minOwn = rOwn;
         if (rOth < minOth) minOth = rOth;
         rs[k] = Math.min(hold * rOwn, overlap * rOth);
@@ -356,11 +384,11 @@ export function collarsEuclid(st, overlap = OVERLAP, starts = null, opts = {}) {
 
     const b0 = m.bandSites.find((b) => b.f === f);
     if (!b0) return null;
-    const F0 = frameE(b0.x, b0.y, b0.ang, b0.flip), { pts, lines } = gatherNeighbors(m, F0, f, 'band', searchR);
+    const F0 = frameE(b0.x, b0.y, b0.ang, b0.flip), round = gatherNeighbors(m, F0, f, 'band', searchR);
     const N = BAND_N, span = b0.span, h = span / N, u0 = -0.5 * span, rs = new Array(N + (b0.bounded ? 1 : 0));
     let minOwn = RMAX, minOth = RMAX;
     for (let k = 0; k < rs.length; k++) {
-      const [rOwn, rOth] = rayDistance(u0 + k * h, 0, 0, 1, pts, lines);
+      const [rOwn, rOth] = rayDistance(u0 + k * h, 0, 0, 1, round);
       if (rOwn > 1e-6 && rOwn < minOwn) minOwn = rOwn;
       if (rOth > 1e-6 && rOth < minOth) minOth = rOth;
       rs[k] = Math.min(hold * rOwn, overlap * rOth);

@@ -151,7 +151,7 @@ test('clamped animating frame keeps Clocks and Draw synced without drawing stati
     getModel: () => sphere, getFeats: empty, getFeatAt: nil,
     getPrint: () => ({ kind: printKind, size: [1], cornerSize: [] }),
     getSel: empty, getActive: nil, carvedSide: empty, isFeat: no,
-    getPv: nil, getProbe: nil, setProbe: noop, shown2: () => true, shown3: no,
+    getPv: nil, getProbe: nil, setProbe: noop, shown2: () => true, isPaneSeen: () => true, shown3: no,
     getMoves: zero, getMovedAt: () => -1000, getSlideUntil: zero,
     getPendingSlide: nil, getGlide: nil, getPhases: empty, getChartKind: () => 'disc', activeChart: () => 'globe',
     activeEuclidChart: () => 'plane', getSphereChart: () => 'globe', getUhpAngle: zero, getRiemannView: nil,
@@ -223,7 +223,7 @@ test('a page whose Surface wears the print as a rule comes to rest, though the l
     fluid: others({ isRunning: no, isActive: no, hasDomain: no, getNeedsRender: no, isAwaited: no }),
     getModel: () => ground, getFeats: empty, getPrint: () => ({ kind: 'quotient', size: [1], cornerSize: [] }), getSel: empty, getMoves: zero, getMovedAt: () => -1000,
     getPhases: empty, getPendingSlide: () => null, getGlide: () => null, getPatZoom: () => 1, isDecomposing: () => pane.scissors,
-    shown2: () => true, shown3: no, isDark: () => true, activeChart: () => 'disc', getSphereChart: () => 'globe', getCollar: empty, figureTheta: empty,
+    shown2: () => true, isPaneSeen: () => pane.scissors, shown3: no, isDark: () => true, activeChart: () => 'disc', getSphereChart: () => 'globe', getCollar: empty, figureTheta: empty,
     getTimes: () => ({}), getSc: () => ({ cones: [], lines: [] }), fluidy: no, stepHand: () => pane.moves, stepGlide: no, stepPlay: no,
   })));
   /** The frames that the page asks for, one after the other, 40 at most. */

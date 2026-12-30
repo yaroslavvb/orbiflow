@@ -133,6 +133,21 @@ export class TileSet {
     this.n++;
     return true;
   }
+  /** Is the tile in the set, or its place none at all? If not, addAsked puts it there: for a walk that has something to ask of a tile only where it is new. */
+  isKnown(y, par, c0, c1, c2, near = 1e-6) {
+    this._asked = this._probeXYZ(y, par, c0, c1, c2, near);
+    return this._asked >= 0 || this._asked === -2147483648;
+  }
+  /** (What addIdxXYZ does once it has asked, written out again: a picture's list of copies adds some ten thousand tiles that way, and a function between the two made it a thirtieth dearer) */
+  addAsked() {
+    const g = this.gen;
+    let s0 = ~this._asked;
+    if (this.n >= this.limit) { this._grow(); s0 = this._ph0 & this.mask; while (this.slotGen[s0] === g) s0 = (s0 + 1) & this.mask; }
+    this.slotGen[s0] = g;
+    this.slotIx[s0] = this._pix; this.slotIy[s0] = this._piy; this.slotTag[s0] = this._ptag; this.slotIdx[s0] = 0;
+    this.slotX[s0] = this._px; this.slotW[s0] = this._pw;
+    this.n++;
+  }
 
   /**
    * true if the tile was new (and is now remembered). Two places are the same if they are within about `near` of each

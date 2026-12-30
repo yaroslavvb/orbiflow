@@ -202,15 +202,23 @@ export function* makingPillow(model, pause) {
     const word = `${mark}|${pillowWord(now)}`;
     if (word === said) return;
     said = word;
-    const { w, s, h } = stepsOf(now.st), { Q, n } = cut, P = new Float64Array(3 * n), uv = new Float32Array(2 * n), low = [Infinity, Infinity], high = [-Infinity, -Infinity];
+    // (the middle is that of the shape as he found it, whose points come first)
+    const { w, s, h } = stepsOf(now.st), { Q, n } = cut, P = new Float64Array(3 * n), uv = new Float32Array(2 * n), [a, b, c, d, x0, y0] = mark;
+    let [left, top, right, foot, wide] = [Infinity, Infinity, -Infinity, -Infinity, 0];
     for (let i = 0; i < n; i++) {
-      const [u, v] = marked(mark, Q[2 * i], Q[2 * i + 1]), x = u * w + v * s, y = v * h;
+      const p = Q[2 * i], q = Q[2 * i + 1], u = a * p + b * q + x0, v = c * p + d * q + y0, x = u * w + v * s, y = v * h;
       P[3 * i] = x; P[3 * i + 1] = y; P[3 * i + 2] = 1;
-      if (i < base.n) { low[0] = Math.min(low[0], x); low[1] = Math.min(low[1], y); high[0] = Math.max(high[0], x); high[1] = Math.max(high[1], y); }
+      if (i >= base.n) continue;
+      if (x < left) left = x;
+      if (x > right) right = x;
+      if (y < top) top = y;
+      if (y > foot) foot = y;
     }
-    const mx = (low[0] + high[0]) / 2, my = (low[1] + high[1]) / 2;
-    let wide = 0;
-    for (let i = 0; i < n; i++) { uv[2 * i] = P[3 * i] -= mx; uv[2 * i + 1] = P[3 * i + 1] -= my; wide = Math.max(wide, Math.hypot(uv[2 * i], uv[2 * i + 1])); }
+    const mx = (left + right) / 2, my = (top + foot) / 2;
+    for (let i = 0; i < n; i++) {
+      const x = uv[2 * i] = P[3 * i] -= mx, y = uv[2 * i + 1] = P[3 * i + 1] -= my;
+      if (x * x + y * y > wide * wide * (1 - 1e-6)) wide = Math.max(wide, Math.hypot(uv[2 * i], uv[2 * i + 1]));
+    }
     told = { P, home: [1, 0, mx, 0, 1, my, 0, 0, 1], from: [1, 0, -mx, 0, 1, -my, 0, 0, 1], wide };
     parts = null; loopFor = '';
     // (places: those of the shape as it was found, whose points come first: Unfold knows by them how the pattern has moved since. body-figure.js, lifted)
