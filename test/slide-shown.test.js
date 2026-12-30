@@ -8,9 +8,9 @@ import { pageOf } from './_tc-page.js';
 import { createFluidLoop } from '../src/fluid-loop.js';
 import { cutsOf, doCut, makeModel, parseSignature, piecesOf, refresh, setLen, setTw, shift } from '../src/model.js';
 import { chartGeom } from '../src/chart.js';
-import { tx } from '../src/hyp.js';
+import { dist, tx } from '../src/hyp.js';
 import { buildFluidDomain, domainShapeKey, tcSetRetryMs, tcSigOf } from '../src/fluid-domain.js';
-import { isSlid, slideBetween } from '../src/fluid-domain-slide.js';
+import { isSlid, middleOf, slideBetween } from '../src/fluid-domain-slide.js';
 import { picToDomMatrix } from '../src/fluid-domain-frame.js';
 import { waysBetween } from '../src/tc-inks.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
@@ -127,6 +127,17 @@ test('a cut and a join that come right after a slider begin from the piece of th
       assert.ok(was.length > 1 && was.slice(1).every(([key]) => key !== made) && fluid.getDomainKey() === domainShapeKey(m), `${what}: and then to its own: ${was.length} pieces`);
     } finally { it.end(); }
   }
+});
+
+test('a Twist that goes on from the piece that it had been taken back to leaves what stands in the middle of the pane then, and not what stood there before a hand slid the picture', () => {
+  const S = jetsOn('oo'), own = () => S.loop.getDomain();
+  try {
+    for (let i = 0; i < 6; i++) S.picture();
+    const piece = own(); for (const tw of [0.004, 0.008, S.c.tw || 0]) { S.slide('Twist', tw); S.picture(); }
+    const was = piece.middle; assert.ok(was && own() === piece && S.isAtRest());
+    shift(S.m, tx(0.5)); refresh(S.m); S.picture(); S.slide('Twist', 0.004); assert.equal(S.picture().shows, 1); assert.equal(own(), piece);
+    const now = middleOf(S.m); assert.ok(piece.middle.y !== was.y || dist(piece.middle.p, was.p) > 0.1); assert.ok(piece.middle.y === now.y && dist(piece.middle.p, now.p) < 0.05, 'and it is that of now');
+  } finally { S.restore(); }
 });
 
 test('a pencil and a snapshot have the piece of now', () => {

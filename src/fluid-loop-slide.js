@@ -47,6 +47,8 @@ export function createSlideShow({ loop, fluidGL, goesOver, isApart, getLevel }) 
       const from = loop.fluidDomain, isNew = shown?.from !== from;
       if (key === loop.fluidDomainKey || !may()) return forget();
       const began = readRealNow();
+      // (a Twist leaves what stands in the middle of the pane as it begins: goesOver. One that had been taken back to where the fluid is goes on from the same piece, and a hand may have slid the picture since)
+      if (isNew) from.middle = null;
       if (isNew || (shown.key !== key && ++pictures > (slideWait(costMs) ?? 2))) {
         const domain = buildFluidDomain(m);
         if (!isSlid(from, domain) || !sameCusps(from, domain)) { barred = from; return forget(); }
