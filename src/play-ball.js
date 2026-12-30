@@ -28,10 +28,15 @@ import { centersSphere, sdist } from './sphere.js';
 
 /** The half of a way to a next center is shorter than this. (A quarter round: to the point at its back every way leads.) */
 const HALF = 1.57;
-/** An angle of the path means a way that goes no more than so many degrees beside it, as on the hyperbolic disc (play-way-angle.js); the middle stands on a way that is no farther from it than ON, and in a center no farther than IN. */
-const OFF = 1.5, ON = 1e-3, IN = 0.03;
+/**
+ * An angle of the path means a way that goes no more than so many degrees beside it, as on the hyperbolic disc (play-way-angle.js); and a point of the compass means itself, but where a way has that very number, whose larger dot stands in its place then: Play goes straight by such a
+ * point too, and a link that is made on that ride is to go on so. The middle stands on a way that is no farther from it than ON, and in a center no farther than IN.
+ */
+const OFF = 1.5, OWN = 0.5 + 1e-6, ON = 1e-3, IN = 0.03;
 
 export const apart = (a, b) => Math.abs(mod(a - b + 180, 360) - 180);
+/** Does the path's angle `deg`, a whole number, mean a way that goes by `angle`? */
+const means = (deg, angle) => apart(angle, deg) <= (deg % 45 ? OFF : OWN);
 const isKin = (kin) => ({ f }) => 'f' + f === kin;
 const turned = ({ about, by }) => rodrigues(...scale3(about, by));
 
@@ -75,7 +80,7 @@ export function waysHere(m, kin = null) {
  */
 export function wayOfAngle(m, deg, kin = null) {
   const { view: V } = m.st, e = V.slice(6), all = centersSphere(m.st), ux = Math.cos((deg * Math.PI) / 180), uy = Math.sin((deg * Math.PI) / 180);
-  const fits = (way) => [way, back(way)].filter(({ angle }) => apart(angle, deg) <= OFF);
+  const fits = (way) => [way, back(way)].filter(({ angle }) => means(deg, angle));
   const rank = (a, b) => 8 * isKin(kin)(a) + 4 * (sdist(a.p, e) < IN) + 2 * (sdist(a.p, e) + sdist(e, b.p) < sdist(a.p, b.p) + ON) + a.order / 100;
   // (only the centers that lie that way from the middle can have one)
   const ahead = all.filter(({ p }) => { const [x, y] = apply3(V, p); return Math.abs(x * uy - y * ux) < 0.1 * Math.hypot(x, y) + 0.01; });
@@ -104,7 +109,7 @@ export const headingOf = ({ axis, over, pan, t }) => goes(pan ? [-t[1], t[0]] : 
 export function numberOf(q, { dir, rate }, sheet = null) {
   // (Mercator's strip has two ways, and each number means one of them: so it keeps the number of the way that the globe had, which goes on by that when he comes back to it)
   const deg = headingOf(q), now = rate < 0 ? deg + 180 : deg, a = (dir * Math.PI) / 180, meant = sheet ? headingOf({ ...sheet.lap(dir, Math.cos(a), Math.sin(a)), pan: true }) : dir;
-  return deg === null || apart(now, meant) <= (q.kin ? OFF : 0.75) ? dir : Math.round(now) % 360;
+  return deg === null || (q.kin ? means(dir, now) : apart(now, meant) <= 0.75) ? dir : Math.round(now) % 360;
 }
 
 export const standNow = (m, view = m.st.view) => `${encode(m)}|${view.map((v) => Math.round(v * 1e9))}`;

@@ -240,17 +240,26 @@ test('a link takes the way up again, wherever on it the ball stood as it was mad
   assert.ok(links > 500 && kin > 0.6 * links, `${links} links, ${kin} of them by the same kind of center`);
 });
 
-test('an old link with a point of the compass goes as it did: straight that way from the middle, unless a way to a next center lies within a degree and a half of it', () => {
+test('an old link with a point of the compass goes as it did: straight that way from the middle, unless a way to a next center has that very number; and so does a link that is made on such a ride', () => {
   const caught = []; let straight = 0;
   for (const sig of BALLS) for (const mid of [null, ...kindsOf(createPlayRig(sig).m).map(({ id }) => id)]) for (const dir of [0, 45, 90, 135, 180, 225, 270, 315, 20, 300]) {
-    const rig = mid ? withIn(sig, mid) : createPlayRig(sig), near = larger(rig).find(({ angle }) => apart(angle, dir) <= 1.5 || apart(angle, dir + 180) <= 1.5), q = go(rig, dir), a = dir / DEG;
+    const rig = mid ? withIn(sig, mid) : createPlayRig(sig), by = dir % 45 ? 1.5 : 0.5 + 1e-6, near = larger(rig).find(({ angle }) => apart(angle, dir) <= by || apart(angle, dir + 180) <= by), q = go(rig, dir), a = dir / DEG;
     if (near) { assert.ok(q.kin && apart((Math.atan2(-q.axis[0], q.axis[1]) * 180) / Math.PI, dir) < 25, `${sig} ${mid} ${dir}`); caught.push(`${sig} ${mid ?? 'as it opens'} ${dir}`); continue; }
-    if (q.kin) continue;                                                   // (the middle stands on a way of another kind of center: that one, a hair aside)
+    if (q.kin) continue;                                                   // (the middle stands on a way of another kind of center: that one, half a degree aside at the most)
     assert.ok(Math.hypot(q.axis[0] + Math.sin(a), q.axis[1] - Math.cos(a), q.axis[2]) < 1e-12 && !q.over, `${sig} ${mid ?? 'as it opens'} ${dir}: ${q.axis}`); straight++;
   }
   // (as they open these are all: a link made at the page's own first view of a ball, with a point of the compass)
-  assert.deepEqual(caught.filter((x) => x.includes('opens')).sort(), ['225', '*225', '22(10)', '22(13)', '*22(13)', '2*4', '532', '*532'].flatMap((sig) => [`${sig} as it opens 0`, `${sig} as it opens 180`]).sort());
+  assert.deepEqual(caught.filter((x) => x.includes('opens')).sort(), ['225', '*225', '22(10)'].flatMap((sig) => [`${sig} as it opens 0`, `${sig} as it opens 180`]).sort());
   assert.ok(straight > 1000, `${straight} went straight, ${caught.length} along a way: ${caught.join(', ')}`);
+  // (until a point of the compass meant itself within half a degree and no farther 38 of 1419 such links opened on another circle, with the ball led over by up to 39 degrees. On the page of before none did)
+  const roll = lot(47); let links = 0, other = 0;
+  for (const sig of ['332', '*332', '3*2', '432', '*432', '532', '*532', '223', '2*3']) for (let i = 0; i < 80; i++) {
+    const rig = createPlayRig(sig), { m, ctrl } = rig; if (i % 3) anyhow(m, roll); else { const k = kindsOf(m); bring(m, k[(i / 3) % k.length].p); }
+    const small = dialOf(rig).filter(({ line }) => !line); if (go(rig, small[Math.floor(small.length * roll())].deg).kin) continue; rig.run(10 + Math.floor(600 * roll()));
+    const twin = createPlayRig(sig); applyViewSphere(twin.m.st, viewTokenSphere(m.st)); const on = (r) => apply3(transpose3(r.m.st.view), r.ctrl.getPlay().axis); go(twin, ctrl.getPath().dir);
+    links++; if (len3(cross3(on(twin), on(rig))) > 1e-3) { other++; assert.ok(larger(twin).some(({ deg }) => deg === ctrl.getPath().dir), `${sig}, ${ctrl.getPath().dir}: ${on(twin)}, and it was ${on(rig)}`); }
+  }
+  assert.ok(links > 500 && other < 0.02 * links, `${other} of ${links} links`);
 });
 
 test('a hand that turns the ball under Play takes its way along, as he asked on 14 Dec, and the dial and the address say where it goes then; the dot that is lit, pressed again, leads the ball back to its way, and so does any other', () => {
