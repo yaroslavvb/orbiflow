@@ -5,12 +5,15 @@
 
 import { PLAY_RISE_MS, slideTime } from './play.js';
 import { motionOf } from './play-ride.js';
+import { leadOver } from './play-ball.js';
 import { rodrigues } from './gl-math.js';
 import { so21StepToPSU } from './vendor/motion/motion-60hz.js';
 import { lockModelToLine } from './play-line.js';
 import { standAt } from './model.js';
 import { slideRound, turnAbout, mul, inv, matDiff, TAU, tidyHigh } from './hyp.js';
 import { rosetteMiddle } from './euclid-rosette.js';
+import { slideLevel } from './band-line.js';
+import { ringTurn } from './ring-chart.js';
 
 /** Pair of S^2 unit vectors (from, to) such that stepRiemannView(R, from, to) = rodrigues(axis, by) * R. */
 export function riemannAxisStep(axis, by) {
@@ -35,7 +38,7 @@ export function riemannAxisStep(axis, by) {
 const across = (t, d, ring, rk) => (ring ? [(t[0] * d) / rk, 0] : [t[0] * d, t[1] * d]);
 
 export function createPlayStep({ deps, state, view, ownStep, syncPaneRebase }) {
-  const { inRing, ringKappaNow, onInverted } = view;
+  const { inRing, ringKappaNow, onTubeRing, onInverted } = view;
 
   function playStep(q, by) {
     const m = deps.page.view.m;
@@ -45,7 +48,10 @@ export function createPlayStep({ deps, state, view, ownStep, syncPaneRebase }) {
     if (m.kind === 'H') return stepHyperbolic(q, m, by, ready);
     if (m.kind === 'E') stepFlat(q, m, by, ready, ring, rk);
     else if (q.kind === 'go' && q.pan) deps.movePattern([0, 0], ready?.to || across(q.t, by), true);
-    else deps.turnPattern(q.kind === 'go' ? q.axis : q.p, by, false, false, ready?.rotation);
+    else {
+      deps.turnPattern(q.kind === 'go' ? q.axis : q.p, by, false, false, ready?.rotation);
+      if (q.over) deps.turnPattern(...leadOver(q, q.lastMs, Math.abs(state.path.rate)));
+    }
     return true;
   }
 
@@ -68,7 +74,8 @@ export function createPlayStep({ deps, state, view, ownStep, syncPaneRebase }) {
 
   function stepHyperbolic(q, m, by, ready) {
     const viewBefore = m.st.view.slice(), rootBefore = m.st.root;
-    let S = ready ? ready.S : q.kind === 'turn' ? turnAbout(q.p, by) : q.kind === 'round' ? slideRound(q.X, by) : motionOf(q, by);
+    // (under a tap on a point of a tube's ring the ring turns by as much, as the flat strips' does: page-camera.js, turnFlat)
+    let S = ready ? ready.S : q.kind === 'turn' ? (onTubeRing() ? slideLevel(m, -by / ringTurn()) : turnAbout(q.p, by)) : q.kind === 'round' ? slideRound(q.X, by) : motionOf(q, by);
     if (q.coast) {                                                           // (no step is laid out ahead for a ride that still has another motion in it)
       S = mul(q.coast(q.rise), mul(inv(q.coast(q.rise - q.lastMs)), S));
       if (q.rise >= PLAY_RISE_MS) q.coast = null;
@@ -105,7 +112,7 @@ export function createPlayStep({ deps, state, view, ownStep, syncPaneRebase }) {
   // step repeated at speed. A new line always replaces its frame, axis or vector.
   // Store no image or absolute pose: the hand and the live print still go first.
   function preparedStep(q, m, by, ring, rk) {
-    if (!deps.deferPlay || q.coast || q.resync || q.blend || q.blocked) return null;
+    if (!deps.deferPlay || q.coast || q.over || q.resync || q.blend || q.blocked) return null;
     const plan = q.plan, sense = q.sense || 1;
     if (plan && plan.m === m && plan.F === q.F && plan.Fi === q.Fi && plan.t === q.t && plan.axis === q.axis &&
         plan.spin === q.spin && plan.pan === q.pan && plan.horo === !!q.horo && plan.X === q.X &&
@@ -118,7 +125,7 @@ export function createPlayStep({ deps, state, view, ownStep, syncPaneRebase }) {
       q.preparing = true;
       deps.deferPlay(() => {
         q.preparing = false;
-        if (state.play !== q || m !== deps.page.view.m || q.coast || q.resync || q.blend || q.lead || q.blocked) return;
+        if (state.play !== q || m !== deps.page.view.m || q.coast || q.over || q.resync || q.blend || q.lead || q.blocked) return;
         q.plan = layOut(q, m, sense);
       });
     }

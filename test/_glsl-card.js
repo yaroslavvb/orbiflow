@@ -7,7 +7,8 @@
 //   sh.run({ aStrip: [-1, 1] })                        a corner, or a pixel (gl_FragCoord): { gl_Position, every `out` by its name, the depth where the text tells it }, or null where it is thrown away
 //   sh.call('proj', [x, y, z], 0)                      a function of it alone, with the uniforms as they stand: what it returns; where it has `out` places, [that, ...those]
 //
-// (What a card may do otherwise: its sine and its logarithm are off by a few of the last digits, and these are not.)
+// (What a card may do otherwise: its sine and its logarithm are off by a few of the last digits, and these are not. Its asinh is the logarithm of x + sqrt(x x + 1), which has no digit left where x is a large number below nothing, and so is this one:
+// two readers of a number on the band had noise there, Tue 29 Dec 2026.)
 
 const f = Math.fround, DISCARD = { discard: true };
 const SIZE = { float: 1, int: 1, uint: 1, bool: 1, vec2: 2, vec3: 3, vec4: 4, ivec2: 2, ivec3: 3, ivec4: 4, bvec2: 2, bvec3: 3, bvec4: 4, mat2: 2, mat3: 3, mat4: 4 };
@@ -34,7 +35,7 @@ const matVec = (M, v) => M[0].map((_, r) => { let s = f(M[0][r] * v[0]); for (le
 const MATHS = Object.fromEntries(['abs', 'sign', 'floor', 'ceil', 'sqrt', 'exp', 'log', 'log2', 'sin', 'cos', 'tan', 'asin', 'acos', 'sinh', 'cosh', 'tanh', 'asinh', 'acosh', 'atanh'].map((n) => { const by = Math[n]; return [n, each((x) => f(by(x)))]; }));
 /** What the language has built in: how it is worked out. What it returns is the kind of its first vector, unless RETURNS says. */
 const BUILT = {
-  ...MATHS, dot, length, pow: each((x, y) => f(x ** y)), exp2: each((x) => f(2 ** x)), round: each((x) => Math.floor(x + 0.5)),
+  ...MATHS, asinh: each((x) => f(Math.log(f(x + f(Math.sqrt(f(f(x * x) + 1))))))), dot, length, pow: each((x, y) => f(x ** y)), exp2: each((x) => f(2 ** x)), round: each((x) => Math.floor(x + 0.5)),
   fract: each((x) => f(x - Math.floor(x))), inversesqrt: each((x) => f(1 / Math.sqrt(x))), atan: each((y, x) => f(x === undefined ? Math.atan(y) : Math.atan2(y, x))),
   mod: each((x, y) => f(x - f(y * Math.floor(f(x / y))))), min: each((a, b) => (b < a ? b : a)), max: each((a, b) => (a < b ? b : a)), clamp: each((x, a, b) => Math.min(Math.max(x, a), b)),
   mix: each((a, b, t) => (typeof t === 'boolean' ? (t ? b : a) : f(f(a * f(1 - t)) + f(b * t)))), step: each((e, x) => (x < e ? 0 : 1)), smoothstep: each(smooth),

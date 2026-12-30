@@ -10,6 +10,7 @@ import { SPHERE_CHART_IDS } from './sphere-chart.js';
 import { PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 import { flatSphereDisc, isSheetChart, liesLevel, asBall } from './chart-kinds.js';
 import { isStripChart } from './strip-chart.js';
+import { isRingChart, waistRadius } from './ring-chart.js';
 
 /** Where the middle's point of the band comes to that goes sx along the strip and sy up, in the plane's own unit. */
 const bandStep = (sx, sy) => [sx, Math.atan(Math.sinh(sy))];
@@ -61,7 +62,9 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
   // the last place short of them.
   // THE GEODESIC STRIP (strip-chart.js) is to a hand what the band is, and its places are the same everywhere: so far along the
   // line and so far off it, told from the pane's middle, for the line itself goes with the hand (page-camera.js, slideStrip).
-  const onHalfPlane = () => D.kind === 'H' && D.chart === 'uhp', onBand = () => D.kind === 'H' && liesLevel(D.chart), onStrip = () => D.kind === 'H' && isStripChart(D.chart);
+  // A RING, a frieze's (euclid-chart.js) or a tube's (ring-chart.js), goes round and no other way: a place of it is its angle from the top, and a hand has it go round by as much as it goes round the middle itself, wherever it is.
+  const ofTube = () => D.kind === 'H' && isRingChart(D.chart), onRing = () => ofTube() || (D.kind === 'E' && D.euclidChart === 'ring');
+  const onHalfPlane = () => D.kind === 'H' && D.chart === 'uhp', onBand = () => D.kind === 'H' && liesLevel(D.chart) && !ofTube(), onStrip = () => D.kind === 'H' && isStripChart(D.chart);
   // THE DEEP CAMERA (hyp-deep-zoom.js). Past 16 times a chart is held by the places of that camera, whichever chart it is, and
   // every step of a hand is the way of one of them over the screen: the camera's own unit is as long as it says only where
   // the camera stands, and with the rim in the picture that is another place than the hand's.
@@ -75,7 +78,6 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
     const from = D.toPoint(x, y), to = D.toPoint(x + dx, y + dy);
     return !from || !to || onPan(from.z, to.z, more, true, source) !== false;
   };
-  const onRing = () => D.kind === 'E' && D.euclidChart === 'ring';
   // THE RADIAL VIEWS (radial-chart.js). Far from the middle such a picture is pressed thin across its radius: a point
   // held there and carried a finger's width sideways would go many of the plane's units, and the whole picture would
   // whirl. So in them every hand slides the picture as if it held the middle (a wheel's step and a coast's are the
@@ -99,7 +101,8 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
   });
   /** The geometry of a chart that bends the plane (proj, riemann, the ring); null in the plain one, and off the plane. */
   const bentGeom = () => (D.kind === 'E' && D.euclidChart && D.euclidChart !== 'plane' ? getEuclidGeom() : null);
-  const ringMid = (Ge) => Ge.ringMid || 0.54 * getRpx();
+  /** The ring that is up, by its geometry; and the radius that it has where the strip that is laid round it has its middle line. */
+  const ringNow = () => (ofTube() ? geom() : getEuclidGeom()), ringMid = (Ge) => (Ge.ringMid ?? (ofTube() ? waistRadius(Ge) : 0)) || 0.54 * getRpx();
   /** Px of the screen for one of the plane's units at the picture's middle (Ge: bentGeom's), and for one of the sphere's (on a sheet of it: anywhere). */
   const planePx = (Ge) => (Ge && Ge.originScale) || D.scaleE;
   const spherePx = (Gs) => (isSheetChart(Gs.chartId) ? Gs.S : Gs.originScale || getRpx());
@@ -124,6 +127,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
   const bandAt = (x, y) => { if (onStrip()) return stripAt(x, y); const G = geom(); return G.upright ? [(G.cy - y) / G.S, Math.max(-BAND_EDGE, Math.min(BAND_EDGE, (G.cx - x) / G.S))] : [(x - G.cx) / G.S, Math.max(-BAND_EDGE, Math.min(BAND_EDGE, (G.cy - y) / G.S))]; };
   const coordAt = (at, x, y) => {
     if (!at) return null;
+    if (ofTube()) return [Math.atan2(x - getCx(), -(y - getCy())), 0];
     if (deepNow()) return at.z;
     if (onHalfPlane()) { const G = geom(); return [(x - G.cx) / G.S, (G.y0 - y) / G.S]; }
     if (onBand()) return bandAt(x, y);
@@ -190,7 +194,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
       return Math.hypot(b[0] - a[0], b[1] - a[1]) / c;
     }
     const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (D.kind === 'H' && !(plain && onStrip())) {
+    if (D.kind === 'H' && !(plain && (onStrip() || onRing()))) {
       const r2 = Math.max(a[0] * a[0] + a[1] * a[1], b[0] * b[0] + b[1] * b[1]);
       return (2 * d) / Math.max(1e-4, 1 - r2);
     }
@@ -216,7 +220,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
   };
 
   /**
-   * How far a hand at that place turns a frieze's ring as it goes by (vx, vy). Two fingers with that place between them, r px from either, turn the line between them by w as well: a ring goes round and no other way, and
+   * How far a hand at that place turns a ring as it goes by (vx, vy). Two fingers with that place between them, r px from either, turn the line between them by w as well: a ring goes round and no other way, and
    * this is the turn that comes nearest to what both of them did.
    */
   const ringTangentW = (localX, localY, vx, vy, Ge, r = 0, w = 0) => {
@@ -399,7 +403,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
   };
 
   return {
-    onBand, onStrip, onRing, deepNow, deepPx, radialNow, activeChart, getSphereGeom, getEuclidGeom, bentGeom, ringMid, planePx, spherePx, ownBall, holdAt,
+    onBand, onStrip, onRing, ofTube, ringNow, deepNow, deepPx, radialNow, activeChart, getSphereGeom, getEuclidGeom, bentGeom, ringMid, planePx, spherePx, ownBall, holdAt,
     local, bandAt, coordAt, edgePoint, stepCoord, distCoord, lerpCoord,
     ringTangentW, stepAnchoredHyp, stepAnchoredS2, stepAnchoredProj, slideBy,
   };

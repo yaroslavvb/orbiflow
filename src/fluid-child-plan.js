@@ -4,8 +4,9 @@
 import { chartGeom, unproject as unprojectHyp, scaleMax } from './chart.js';
 import { radialRho } from './radial-chart.js';
 import { bandHeight, isStripGeom, stripSides } from './strip-chart.js';
+import { isRingGeom, ringInPane } from './ring-chart.js';
 import { sphereChartGeom, sheetOf } from './sphere-chart.js';
-import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv, toOrigin, toDisc as hypToDisc } from './hyp.js';
+import { mul as hypMul, rot as hypRot, tx as hypTx, ty as hypTy, inv as hypInv, toOrigin, toDisc as hypToDisc } from './hyp.js';
 import { DEEP_ENTER_LOG_Z, deepMiddle } from './hyp-deep-zoom.js';
 import { I3, apply3, dot3, norm3, transpose3 } from './gl-math.js';
 import { hypToUhp, poincareToHyp, WIN_UHP, WIN_BAND } from './fluid-hyp-window.js';
@@ -331,9 +332,11 @@ const bandHalves = (S, W, H) => [Math.max(W, H) / (2 * S * HYP_WIN_OPAQUE), Math
  * How many texels a side the window of a chart has to have for that, `half` the half of its side in Poincaré's disc (the band's has halves of its own):
  * at a zoom of 1, whatever the zoom, for a grid that went with it would be made anew all the way.
  */
-export function winResAtOne(g, W, H, half, dpr) {
+export function winResAtOne(g, W, H, half, dpr, round = 0) {
+  if (isRingGeom(g)) return 64 * Math.ceil((Math.sqrt(W * H) * dpr) / (64 * WIN_PX * HYP_WIN_OPAQUE) - 1e-6);       // (a tube's ring brought nearer fills the pane, and its window lies over that: ringWindow)
   const strip = isStripGeom(g), unitPx = (g.originScale / g.zoom) * dpr, [hx, hy] = g.chartId === BAND_ID ? bandHalves(g.S / g.zoom, W, H) : strip ? stripHalves(g.S / g.zoom, W, H) : [2 * half, 2 * half];
-  return 64 * Math.ceil((2 * Math.sqrt(hx * hy) * unitPx) / (64 * (strip ? STRIP_PX : WIN_PX)) - 1e-6);
+  const texels = (along, px) => 64 * Math.ceil((2 * Math.sqrt(along * hy) * unitPx) / (64 * px) - 1e-6), all = texels(hx, strip ? STRIP_PX : WIN_PX);
+  return strip && goesRound(hx * HYP_WIN_OPAQUE, round) ? Math.min(all, texels(round / 2 / HYP_WIN_OPAQUE, ROUND_PX)) : all;
 }
 // The band's.
 function bandWindow(g, W, H) {
@@ -354,6 +357,13 @@ function bandWindow(g, W, H) {
 const STRIP_MOST = 1.54;
 /** The px of a texel in its middle. The unit takes less of the pane here than on the band, and what lies d off the line is cosh d times as tall, its texels with it: with these the window has as many as the band's on the same pane, and up to a fifth more. */
 const STRIP_PX = 1.1;
+/**
+ * The same of a window that lies over one round of the picture (stripWindow). It has as many texels as one from side to side of the pane has, and no more, on two fifths of the length at the laptop's size: so they are half as large, each way. Out in the funnels they were 4.7 px tall on
+ * his laptop (`ff`, Tue 29 Dec 2026, 08:59), under a middle that was crisp, and are 2.3.
+ */
+const ROUND_PX = 0.55;
+/** Does a pane that shows `half` of the line to either side of its middle show all but a tenth of a round? A window over the whole of one has all of it then: what flows out of it on the one side comes in on the other (fluid-zoom-shaders.js). */
+const goesRound = (half, round) => round > 0 && half > 0.45 * round;
 /** The halves of that window where the line is in the pane's middle. */
 const stripHalves = (S, W, H) => [bandHalves(S, W, H)[0], Math.min(STRIP_MOST, bandHeight(Math.min(W, H) / (2 * S)) / HYP_WIN_OPAQUE)];
 /**
@@ -361,24 +371,42 @@ const stripHalves = (S, W, H) => [bandHalves(S, W, H)[0], Math.min(STRIP_MOST, b
  * the last two units to either side were noise (Mon 28 Dec 2026). A pane that shows more has the piece's own ink from side to side, and zoomed out so far that is as fine as the screen.
  */
 const STRIP_LONG = 6;
-// It lies about what of the strip the pane shows, from its foot to its head, wherever its line stands.
-function stripWindow(g, W, H) {
-  if (Math.max(W, H) / (2 * g.S) > STRIP_LONG) return noWindow(0.92);
+// It lies about what of the strip the pane shows, from its foot to its head, wherever its line stands; and along the line over one round of the picture, `round` (fluid-ring-round.js, windowRound), which the strip shows again and again (`once`), or over as
+// much of it as the pane shows. (None of its places is far then, however long the pane is. It is never the longer of the two, for it begins where the pane shows a whole round: from nine tenths of one on, as the ring's does, its texels were up to a tenth larger. A
+// round that is too long for that, three colors at a Length of 4, has the window that the strip had before, where the pane shows no more than STRIP_LONG.)
+function stripWindow(g, W, H, round, own) {
+  const half = (own * Math.max(W, H)) / (2 * g.S), whole = round / 2 / HYP_WIN_OPAQUE, once = round > 0 && half >= round / 2 && whole < STRIP_LONG;
+  if (!once && half > STRIP_LONG) return noWindow(0.92);
   const win = bandWindow(g, W, H), [foot, head] = stripSides(g).map(bandHeight), room = ((head - foot) / 2) * (1 / HYP_WIN_OPAQUE - 1), lo = Math.max(-STRIP_MOST, foot - room), hi = Math.min(STRIP_MOST, head + room);
-  return hi - lo > 0.05 ? { ...win, winCenter: [0, (lo + hi) / 2], winHalf: [win.winHalf[0], (hi - lo) / 2] } : noWindow(win.wantHalfR);
+  return hi - lo > 0.05 ? { ...win, winCenter: [0, (lo + hi) / 2], winHalf: [once ? whole : own * win.winHalf[0], (hi - lo) / 2], round, once } : noWindow(win.wantHalfR);
+}
+
+// A tube's ring is the band wound round (ring-chart.js), and so its window lies on the band: over one round of its picture along the waist, `round` (fluid-ring-round.js, windowRound), which the ring shows again and again, or over as much of it as the
+// pane shows; and as far out as the strip's, for toward its rim the ring is larger than the band, four times at a Length of .8. (It goes no farther from the top than STRIP_LONG says of the strip's. A piece that is longer has so few px to the unit that its own ink is as fine as the screen.)
+function ringWindow(g, W, H, round, own) {
+  const shown = ringInPane(g, W, H), seen = shown && { ...shown, mid: own * shown.mid, half: own * shown.half };
+  if (!seen || !(round > 0)) return noWindow(0.92);
+  // (where the pane shows all but a tenth of a round it lies over the whole of it: what flows out of it on the one side comes in on the other then, fluid-zoom-shaders.js)
+  const mid = seen.mid - round * Math.round(seen.mid / round), hx = (goesRound(seen.half, round) ? round / 2 : seen.half) / HYP_WIN_OPAQUE, room = ((seen.high - seen.low) / 2) * (1 / HYP_WIN_OPAQUE - 1), lo = Math.max(-BAND_MOST, seen.low - room), hi = Math.min(STRIP_MOST, seen.high + room);
+  if (hx + Math.abs(mid) > STRIP_LONG || !(hi - lo > 0.05)) return noWindow(0.92);
+  return {
+    C: hypTx(mid), Cinv: hypTx(-mid), aside: false, wantHalfR: Math.max(0.015, Math.min(0.92, Math.tanh(hx / 2) / 0.78)), vCenter: 1,
+    winMode: WIN_BAND, winCenter: [0, (lo + hi) / 2], winHalf: [hx, (hi - lo) / 2], feather: HYP_RIM_FEATHER, round,
+  };
 }
 
 /**
  * Compute optimal child frame (C, Cinv in SO+(2,1)) and Poincaré-disc half-extent `wantHalfR`
  * for any hyperbolic chart (`disc`, `uhp`, `klein`, `band`) so UHP biases onto the upper visible region
- * and Disc/Klein tightly frame the visible viewport without overshooting.
+ * and Disc/Klein tightly frame the visible viewport without overshooting. `round`: on a tube's ring and on its geodesic strip, after how much of its waist the picture comes again; `own`: how long a repeat is in the piece, for one of the picture (fluid-ring-round.js, ownScale). The window lies where the piece does.
  */
-export function computeHypChildPlan(chart, { W = 800, H = 600, uhpAngle = 0, zoom = 1, G = null, lies = null } = {}) {
+export function computeHypChildPlan(chart, { W = 800, H = 600, uhpAngle = 0, zoom = 1, G = null, lies = null, round = 0, own = 1 } = {}) {
   const g = G || chartGeom(chart, W, H, uhpAngle, zoom);
   if (g.deep) return deepWindow(g, W, H, lies);
   if (g.chartId === UHP_ID) return uhpWindow(g, W, H);
   if (g.chartId === BAND_ID) return bandWindow(g, W, H);
-  return isStripGeom(g) ? stripWindow(g, W, H) : discWindow(g, W, H);
+  if (isRingGeom(g)) return ringWindow(g, W, H, round, own);
+  return isStripGeom(g) ? stripWindow(g, W, H, round, own) : discWindow(g, W, H);
 }
 
 // view maps world to screen. Both the parent and zoom shaders sample

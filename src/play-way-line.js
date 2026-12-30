@@ -10,6 +10,7 @@ import { reversed } from './play-keep.js';
 import { tiltOf } from './play-view.js';
 import { slideOn, matDiff, unitPt } from './hyp.js';
 import { cusped } from './tree.js';
+import { bandPlayLine } from './band-line.js';
 import { picToDomMatrix } from './fluid-domain.js';
 import { describeIso } from './tc-group.js';
 import { rosetteLap } from './play-own-line.js';
@@ -27,14 +28,16 @@ function normVec3(v) {
 export function createWayLine({ deps, state, view, weaves, picks, goLine, getTcBase, buildOrbifoldWays }) {
   const { riemannViewOf, onBall, onInverted } = view;
   const { cachedGeodesicPeriod, pickMirrorLine, pickOrbitTarget, pickCutTarget, glideNear } = picks;
-  const { lineAtAngle } = createWayAngle({ deps, view, weaves, picks });
+  const { lineAtAngle } = createWayAngle({ deps, state, view, weaves, picks });
   const onHalfPlane = (m) => m.kind === 'H' && isHalfPlane(deps.page.view.chartKind);
 
   /** The line of a path's way or angle (play-path.js, parseWayDir). baseLine: the page's own. Null where the way is none of this surface's. */
   function lineOfPath(way, baseLine) {
     const m = deps.page.view.m;
     if (!m || m.kind === 'B' || !way) return null;
-    const { kind, param } = way, { meta } = buildOrbifoldWays(m, kind, false);
+    const { kind, param } = way;
+    if (view.onTubeRing() && !/^(deg|cut|mirror)$/.test(kind)) return roundTheRing(m, kind);
+    const { meta } = buildOrbifoldWays(m, kind, false);
     switch (kind) {
       case 'deg': return lineAtAngle(m, way.deg, baseLine);
       case 'horo': return lineOfHoro(m, horoFeature(meta, param));
@@ -46,6 +49,12 @@ export function createWayLine({ deps, state, view, weaves, picks, goLine, getTcB
       case 'cut': return pickCutTarget(m, meta, param);
       default: return lineOfSpin(m, kind, baseLine);
     }
+  }
+
+  /** A tube's ring goes round, against the clock as the band goes to the left, which is Play's own way there: and so under a turn about a point of 22f, which would open it. (The flat strips' ring goes round under theirs too: page-camera.js, turnFlat) */
+  function roundTheRing(m, kind) {
+    const { F, Fi, len } = bandPlayLine(m);
+    return (kind === 'cw') === (F[0] < 0) ? { ...reversed(F, Fi), len } : { F, Fi, len };
   }
 
   /** How long a flat slide the way t is until the pattern stands as it stood, if a closed line runs that way; else `otherwise`. */

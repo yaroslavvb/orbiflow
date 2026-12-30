@@ -9,10 +9,12 @@
 //   leaveView(q, m) and at the end of the frame the view it leaves, to ask that by at the next
 
 import { isHalfPlane } from './plan-pattern.js';
-import { isStripChart } from './strip-chart.js';
+import { isOfTubes } from './chart-kinds.js';
 import { stripPlayLine } from './band-line.js';
 import { apply3, transpose3 } from './gl-math.js';
 import { refoot, tooFar } from './play-keep.js';
+import { numberOf } from './play-ball.js';
+import { sheetOf } from './sphere-chart.js';
 import { rideAlong } from './play-blend.js';
 import { lapInFrame } from './play-laps.js';
 import { leadInFrame } from './play-lead.js';
@@ -77,7 +79,7 @@ export function createPlayCarry({ deps, state, view }) {
     if (!q.F || !(q.len > 0) || q.slipped || isHalfPlane(deps.page.view.chartKind)) return;
     // (named from the foot of the middle at each step: a long slide along the line, two fingers going on and on,
     // would otherwise take the frame's own point far off, where a step along the line loses its digits)
-    const r = isStripChart(deps.page.view.chartKind) ? stripPlayLine(q.F) : refoot(mul(S, q.F));
+    const r = isOfTubes(deps.page.view.chartKind) ? stripPlayLine(q.F) : refoot(mul(S, q.F));
     if (!r) return;
     if (tooFar(r.d, q.farWas)) { q.slipped = true; return; }
     q.F = r.F;
@@ -91,7 +93,8 @@ export function createPlayCarry({ deps, state, view }) {
    */
   function carryTurn(M) {
     const q = state.play;
-    if (!q || q.kind === 'go') return;
+    // (on a tube's ring it is the ring that turns, about its own middle: play-step.js)
+    if (!q || q.kind === 'go' || view.onTubeRing()) return;
     if (q.kind === 'round') {
       const x = apply(M, q.X), r = Math.hypot(x[0], x[1]);
       if (r > 1e-12 && Number.isFinite(r)) q.X = [x[0], x[1], r];
@@ -134,7 +137,8 @@ export function createPlayCarry({ deps, state, view }) {
     }
     const W = q.viewWas, V = m && m.st && m.st.view;
     if (!turned(W, V)) return;
-    if (m.kind === 'S' && q.axis) q.axis = axisWith(q.axis, W, V);
+    // (and a ball that he moves is his to place: it is led over to its way no farther)
+    if (m.kind === 'S' && q.axis) { q.axis = axisWith(q.axis, W, V); q.over = null; }
     else if (m.kind === 'E' && q.orbit && q.orbitAt) {
       const dt = W[0] * W[4] - W[1] * W[3];
       if (Math.abs(dt) > 1e-12) {
@@ -153,6 +157,9 @@ export function createPlayCarry({ deps, state, view }) {
   }
 
   function leaveView(q, m) {
+    // (a ball that a hand has turned, or a swipe, goes another way over the screen, and the path has the angle of that: play-ball.js)
+    const { path } = state;
+    if (m.kind === 'S' && !q.over && typeof path.dir === 'number') { const dir = numberOf(q, path, q.pan ? sheetOf(deps.getSphereChart()) : null); if (dir !== path.dir) state.path = { ...path, dir }; }
     if (m.kind === 'E' && q.axis) {
       const rv = riemannViewOf();
       if (rv) q.riemannWas = rv.slice();

@@ -36,6 +36,7 @@
 import { apply3, mul3 } from './tc-group.js';
 import { tcGroup, tcLocate } from './tc-kernel.js';
 import { clocksOn, clockCopies, walkPlaces } from './clocks.js';
+import { copiesRound, handRound } from './ring-copies.js';
 import { carrier, isOutside, underHand } from './chart-carrier.js';
 import { fix0, clock, inThisFrame, printStage, BAKED_MOST, layGround, sized, wipe, whenEmptied, pieceFrames, chartMiddle, deepKey, exposeSphere, stepOnBall } from './print-canvas.js';
 import { createClocksShutter } from './clocks-shutter-gl.js';
@@ -194,7 +195,7 @@ export function createDrawView(deps) {
     const turnsOn = planDrawWalk({ kind, chart: disc.chart, euclidChart: disc.euclidChart }), projection = turnsOn ? disc[turnsOn] : '';
     const peirce = C.peirce;
     const deepNow = kind === 'H' && typeof disc.deep === 'function' ? disc.deep() : null;
-    const key = [W, H, ...chartMiddle(disc).map((x) => x.toFixed(2)), deepKey(deepNow) || (disc.zoom || 1), disc.chart || '', disc.sphereChart || '', disc.euclidChart || '', projection, C.both ? C.rim.view.ra : '', F.toPicM.map((x) => x.toFixed(5)).join(','), peirce ? peirce.ox.toFixed(4) + ',' + peirce.oy.toFixed(4) : ''].join('|');
+    const key = [W, H, ...chartMiddle(disc).map((x) => x.toFixed(2)), deepKey(deepNow) || (disc.zoom || 1), disc.chart || '', disc.sphereChart || '', disc.euclidChart || '', projection, C.number, F.toPicM.map((x) => x.toFixed(5)).join(','), peirce ? peirce.ox.toFixed(4) + ',' + peirce.oy.toFixed(4) : ''].join('|');
     if (key === copiesKey) return;
     copiesKey = key;
     const T = F.toPicM, w3 = [0, 0, 0, 0], taken = new Set(), limb = C.limb;
@@ -221,13 +222,13 @@ export function createDrawView(deps) {
     // the plane's far point may stand in the middle, where every copy is too small to draw, and a walk begun
     // there alone ends where it began. clocks.js, walkPlaces)
     const seeds = [];
-    if (kind !== 'S') for (const [x, y] of walkPlaces(W, H, limb)) {
+    if (kind !== 'S' && !C.tube) for (const [x, y] of walkPlaces(W, H, limb)) {
       const mid = disc.toPoint(x, y);
       if (!mid || !mid.p) continue;
       const ref = fixPoint(kind, apply3(F.toPieceM, mid.p)), loc = tcLocate(set.tc, ref);
       seeds.push({ M: loc.g, vi: loc.vi });
     }
-    const list = clockCopies(set, wanted, seeds, DRAW_MOST, kind === 'H' ? neighbourhood : null);
+    const list = C.tube ? copiesRound(set, T, C.tube, wanted, neighbourhood) : clockCopies(set, wanted, seeds, DRAW_MOST, kind === 'H' ? neighbourhood : null);
     poleCut = list.cut ? Math.max(LEAST_PX, list.least) : LEAST_PX;
     copies = new Array(list.length);
     const once = !peirce && typeof C.reach === 'function';
@@ -591,20 +592,21 @@ export function createDrawView(deps) {
     /**
      * For the hand: the piece and its frames as they are now, { kind, set, locate, sig (the surface's name, whatever
      * its shape), base, tc, loop, toPiece(p) (a point of the picture as a point of the piece's frame), scaleAt(p)
-     * (pixels to a length of the surface at a point of the picture), screenAt(X) (where the picture shows the point X
+     * (pixels to a length of the surface at a point of the picture), screenAt(X, by) (where the picture shows the point X
      * of the piece's frame, [x, y] in its pixels, or null where the chart does not show it: a press takes the chosen
-     * thing by a place that stands within GRIP_PX of it there), radial (chart-carrier.js, underHand) }, or null.
+     * thing by a place that stands within GRIP_PX of it there), radial (chart-carrier.js, underHand), round
+     * (on a tube's ring, else null: how a hand's place is told from nearer, ring-copies.js, handRound) }, or null.
      */
     frame: () => {
       const gr = ground();
       if (!gr) return null;
-      const { kind } = state.set, Cc = carrier(gr.disc, kind), o = [0, 0, 0, 0], { scaleAt, radial } = underHand(Cc, gr.disc.toPoint);
+      const { kind } = state.set, Cc = carrier(gr.disc, kind), o = [0, 0, 0, 0], { scaleAt, radial } = underHand(Cc, gr.disc.toPoint), round = Cc?.tube ? handRound(state.set, gr.F, Cc.tube) : null;
       return {
         ...lite(gr),
         toPiece: (p) => fixPoint(kind, apply3(gr.F.toPieceM, fix0(kind, p))),
         scaleAt: (p) => scaleAt(fix0(kind, p)),
-        screenAt: (X) => (Cc && Cc.put(gr.F.toPicM, X, o) === 1 ? [o[0], o[1]] : null),
-        radial,
+        screenAt: (X, by = 0) => (Cc && Cc.put(by ? mul3(gr.F.toPicM, round.from(by)) : gr.F.toPicM, X, o) === 1 ? [o[0], o[1]] : null),
+        radial, round,
       };
     },
     /** Which way the strokes are laid: 'auto' (from tiles where the drawing is heavy), or 'on' and 'off' for a check. */

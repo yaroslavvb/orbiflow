@@ -1,6 +1,7 @@
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import { ballAt } from '../helpers/ball-at.mjs';
 import { section, errors, ok, openBare, rest, waitFrames } from '../harness.mjs';
+import { markMost } from '../../../src/marks.js';
 
 // His notes of Sat 19 Dec 2026, 12:59 ("If I do shift-drag, it should rotate the circle, and it should snap to points of interest. So if there are points of symmetry, it should automatically snap to them"), and Tue 22 Dec, 17:24 ("maybe a
 // command drag will rotate around a center. and also add snapping"). Until Sun 27 Dec the stops stood at 45, 60, 90 … degrees from where the hand began, whatever the pattern was, and Cmd slid the picture. Here a mouse turns eight pictures; which
@@ -23,13 +24,13 @@ const seenFrom = (P, what) => P.evaluate((what) => {
 /** How many degrees off from upright or level that is. */
 const askew = (a) => Math.abs(a - 90 * Math.round(a / 90));
 /** How many pixels of the sign's yellow stand on the canvas over the picture, and how many of them at the ring round each of these places. */
-const yellow = (P, at) => P.evaluate((at) => {
+const yellow = async (P, at) => P.evaluate(([at, R]) => {
   const c = document.getElementById('tc-over'), ring = at.map(() => 0); if (c.hidden || !c.width) return { all: 0, ring };
-  // (a ring goes round the mark there, 2.4 times as large as the picture's largest one, which is 10 px or a hundredth of the picture: src/turn-sign.js. Until Mon 28 Dec 2026 it was 13 px in every picture)
-  const b = c.getBoundingClientRect(), k = c.width / b.width, R = 0.024 * Math.max(1000, Math.min(b.width, b.height)), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let all = 0;
+  const b = c.getBoundingClientRect(), k = c.width / b.width, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let all = 0;
   for (let j = 0, i = 0; j < c.height; j++) for (let l = 0; l < c.width; l++, i += 4) if (d[i + 3] > 60 && d[i] > 180 && d[i + 1] > 140 && d[i + 2] < 120) { all++; at.forEach(([x, y], q) => { const r = Math.hypot(l / k - x + b.left, j / k - y + b.top); if (Math.abs(r - R) < 3) ring[q]++; }); }
   return { all, ring };
-}, at);
+  // (a ring goes round the mark there, 2.4 times as large as the picture's largest one: src/turn-sign.js. That size is asked of the page's own rule, for it has changed twice, on 28 and on 29 Dec 2026)
+}, [at, 2.4 * markMost(...await P.evaluate(() => { const c = document.getElementById('tc-over'); return [c.clientWidth, c.clientHeight]; }))]);
 
 section('his notes of Sat 19 and Tue 22 Dec 2026: Shift and a drag, or Cmd and a drag, turn the Pattern about its middle, and it comes to rest where a mirror or two points of symmetry stand upright or level, or one straight above the middle; what stands so is shown while the hand is down, and it stays as it is let go', async () => {
   const err0 = errors.length, front = ballAt(0.5);
