@@ -154,8 +154,8 @@ export function createZipView(els, { isDark = () => false, figurePlace = undefin
   const markEls = [];
   // (auto: the key's play is on, step after step; restTimer: the rest between two of its steps is running)
   let auto = false, restTimer = 0;
-  // (making: what the patch's first picture still waits for (comeUp), under the Surface's own figure; goesOn: the key's play then begins)
-  let making = null, goesOn = false;
+  // (making: what the patch's first picture still waits for (comeUp), under the Surface's own figure; goesOn: the key's play then begins;  gone: that figure has given way to it, and is out of sight)
+  let making = null, goesOn = false, gone = false;
   /** A hand asks for the patch: what is still being made for it is waited for. Is there one? */
   const up = () => { making?.now(); return open && !!all; };
   /** How long one picture takes to give way to the other in the box, ms. */
@@ -760,7 +760,8 @@ export function createZipView(els, { isDark = () => false, figurePlace = undefin
     const under = (stage.R.ok ? els.under || [] : []).filter(Boolean);
     lieUnder(stage.R.ok);
     if (was) fade([{ els: under, from: 0, to: 0 }], 0);
-    else endFade = fade([{ els: [els.stageEl], from: 0, to: 1 }, { els: under, from: 1, to: 0 }], stage.R.reducedMotion ? 0 : SWAP_MS, () => { endFade = null; });
+    // (and once it has gone the page hears of it, and takes the print off it: covers)
+    else endFade = fade([{ els: [els.stageEl], from: 0, to: 1 }, { els: under, from: 1, to: 0 }], stage.R.reducedMotion ? 0 : SWAP_MS, () => { endFade = null; gone = true; if (open) onChange(); });
     if (goesOn) toggle();
   }
 
@@ -787,6 +788,7 @@ export function createZipView(els, { isDark = () => false, figurePlace = undefin
     open(p, { name: nm = '', at: from0 = null, from = null } = {}) {
       const was = open && !making;
       making?.drop(); making = null; goesOn = false;
+      if (!was) gone = false;
       stopAuto();
       if (busy) busy.halt();                                 // (a step of the patch before this one: it ends where it is)
       patch = p; name = nm; back = from;
@@ -849,6 +851,11 @@ export function createZipView(els, { isDark = () => false, figurePlace = undefin
     isOpen: () => open,
     /** Is the patch there? (Not yet, while it is made: the Surface's own figure is still the picture.) */
     shows: () => open && !making,
+    /** And is it all there is to be seen? Until then the figure stands under it, on its way out, as it stood before. (Until Wed 30 Dec 2026 it dropped its print as the patch began to come: a pillow in the Weave was a teal ball from one picture
+     * to the next, and that one faded) */
+    covers: () => open && gone,
+    /** How much of the figure stands there again while the patch goes, 0 to 1 (Unfold, which has come in its place, says how much of it is seen as well, and by this as much) */
+    uncovered: () => (closing ? 1 - (els.stageEl.style.opacity === '' ? 1 : Number(els.stageEl.style.opacity)) : 1),
     /** Is something under way: the patch that comes, a step, a play, a hand on the rail? */
     busy: () => !!making || playing() || held,
     /** How many steps are done, and how far the next one has come, to a thousandth (the address says it). */
