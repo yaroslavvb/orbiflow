@@ -6,7 +6,7 @@
 //   pane.sync       20   the companion pane is told of a move (page-pane.js)
 //   surface.render  30   the Surface (page-draw3.js)
 //   fluid.step      40   the painted fluid (page-fluid-step.js)
-//   pattern.render  50   the Pattern (page-draw2.js), or what stands over the fluid (page-bare-fluid.js, or draw2 again)
+//   pattern.render  50   the Pattern (page-draw2.js), or what stands over the fluid (page-bare-fluid.js, or draw2 again); under the scissors first the picture that the shape has for itself (torus-print.js, paintsApart)
 //   pattern.lit     52   the generator that is lit, over the Pattern just drawn (tc-over.js), or what stands upright under a hand that turns it (turn-sign.js)
 //   surface.torus   55   the donut, painted with the Pattern just drawn (torus-print.js)
 
@@ -61,6 +61,7 @@ export function createPageLoop(deps) {
     activeEuclidChart,
     isDark,
     shown2,
+    isPaneSeen,
     shown3,
     fluidy,
     marksOn,
@@ -109,9 +110,9 @@ export function createPageLoop(deps) {
   // What the last picture was: exposed to its motion, the sharp one moved (planReproject), and in which theme.
   const last = { blurred: false, reproj: false, dark: isDark() };
   // What the Pattern is drawn for, where the Surface wears it. apart: outside of a frame, for a picture that the Surface alone has (drawApart, below;
-  // 'plain': with no names). px: how wide its painters' px is there (torus-print.js, penOf). inStrands: a weave has one colour to a strand there (weave-strands.js);  inBoth: and is wanted in the Pattern's as well, for Unfold is open and goes over
-  // from the one to the other.
-  const coat = { apart: '', px: null, inStrands: false, inBoth: false };
+  // 'plain': with no names). alone: and that picture is all that is drawn in this frame. px: how wide its painters' px is there (torus-print.js, penOf). inStrands: a weave has one colour to a strand there (weave-strands.js);  inBoth: and is
+  // wanted in the Pattern's as well, for Unfold is open and goes over from the one to the other.
+  const coat = { apart: '', alone: false, px: null, inStrands: false, inBoth: false };
   // What the Jets and the Fluid show, in a word: their settings, how often their ink was begun anew, and in how many frames they have run. With the same word it is the same picture, however often the page draws it (torus-print.js, another).
   // None where the figure is not to be read off pictures from nearer by (subject). The Ripples' rings are so many px wide in every picture, whatever that shows, and would all be half as wide at a stroke. And a finer window of the ink
   // lies over one copy of the pattern alone, with streams of a shape of its own: read off other copies as well the print of o∞, stopped after eight seconds, had saw-toothed tears across it, and a tenth of it another color.
@@ -126,7 +127,7 @@ export function createPageLoop(deps) {
   let slideSettleFrames = 0;
 
   // (the donut, painted: its print has a chart of its own)
-  const torusPrint = createTorusPrint({ stage, stage2, disc, page, isDark, paneDraws: () => paneBridge.on, fluidAlone: () => isFluidBare(), isAwaited: () => !!fluid.isAwaited?.(), onCellChange: () => { fluid.invalidateSize(); fluid.markDirty(); page.pane.dirty2 = true; request(); }, onPaint, onLines: () => { page.pane.dirty2 = true; request(); }, busy, drawApart: (plain) => drawApart(plain), ownChart: activeChart, marked: () => marksOn() && !(fluidy() && stepIn.playing), inks: () => (fluidy() ? flowWord() : ''), scrollReach, scrollsWorn, layPattern: (g, box, k) => lay(g, box, k), flowPiece: () => fluid.getDomain?.() ?? null, level: () => governor.tier });
+  const torusPrint = createTorusPrint({ stage, stage2, disc, page, isDark, paneDraws: () => paneBridge.on, fluidAlone: () => isFluidBare(), isAwaited: () => !!fluid.isAwaited?.(), onCellChange: () => { fluid.invalidateSize(); fluid.markDirty(); page.pane.dirty2 = true; request(); }, onPaint, onLines: () => { page.pane.dirty2 = true; request(); }, busy, drawApart: (plain) => drawApart(plain), ownChart: activeChart, marked: () => marksOn() && !(fluidy() && stepIn.playing), inks: () => (fluidy() ? flowWord() : ''), scrollReach, scrollsWorn, layPattern: (g, box, k) => lay(g, box, k), flowPiece: () => fluid.getDomain?.() ?? null, level: () => governor.tier, isPaneSeen });
   const chartOnDisc = () => torusPrint.chart() || activeChart();
   const turnOnDisc = (uhpAngle) => (torusPrint.chart() ? 0 : uhpAngle);
   /** The pane is told what it is about to draw: the surface's kind, the chart and its turn, and what the view is by. */
@@ -360,6 +361,12 @@ export function createPageLoop(deps) {
    * asked for one with every frame, for as long as the Surface was up.
    */
   const isPrintRuled = () => torusPrint.ruled && !page.layout.decomposing;
+  const isDue = () => (page.pane.dirty2 || fstate.restSnap) && shown2();
+  /** As the view goes in this frame. */
+  function drawPattern() {
+    draw2(page.view.moves === fstate.moved0 ? fstate.preScene : null, fstate.motion);
+    fstate.drewPattern2 = true;
+  }
   function renderPattern() {
     if (!page.view.m) return;
     if (isPrintRuled()) { page.pane.dirty2 = last.reproj = false; page.pane.scStale = true; return; }
@@ -367,10 +374,9 @@ export function createPageLoop(deps) {
     if (fluid.isAwaited?.()) { page.pane.scStale = true; return; }
     if (fluidy() && fluid.hasDomain() && fluid.isActive()) {
       renderOverFluid();
-    } else if ((page.pane.dirty2 || fstate.restSnap) && shown2()) {
+    } else if (isDue()) {
       page.pane.dirty2 = false;
-      draw2(page.view.moves === fstate.moved0 ? fstate.preScene : null, fstate.motion);
-      fstate.drewPattern2 = true;
+      drawPattern();
     } else if (fstate.animating && shown2() && page.view.m?.kind !== 'B' && usesScrollLayout(page.print.kind) && !isMotif(page.print.kind)) {
       // Animated scroll-layout prints yield their own tick while paneAnimating() is true.
       // When a gesture hits a wall (zoom limit, cusp fence, frieze lockY) so dirty2 stays false,
@@ -402,6 +408,25 @@ export function createPageLoop(deps) {
     return drawn;
   }
 
+  /**
+   * The Pattern's turn of the frame. Where the shape that the scissors cut has a picture of its own to come, the print is put on it here (torus-print.js, paint): its picture first, and then the pane's, once, as in any frame; or that alone
+   * where nobody sees the pane. (Not while a guest stands there, whose sheet is drawn once for the print and the eye together: surface.torus)
+   */
+  let isPainted = false;
+  function takePatternsTurn() {
+    isPainted = !!page.view.m && isDue() && !page.figure.guestFrame && torusPrint.paintsApart();
+    if (!isPainted) { asSeen(renderPattern); return; }
+    page.pane.dirty2 = false;                              // (and what asks for another picture from here on has it in the next frame)
+    let isOwed = true;
+    const pane = () => { if (isOwed) { isOwed = false; asSeen(drawPattern); } };
+    coat.alone = !isPaneSeen();
+    // (nobody puts up a name then. In the first picture of the pane that is seen again they stand at once, as on a page that opens)
+    if (coat.alone) { page.pane.tagsSeeded = false; disc.resetNames(); }
+    try { torusPrint.paint(true, pane); } finally { coat.alone = false; }
+    if (isPaneSeen()) pane();
+    fstate.drewPattern2 = true;
+  }
+
   const paintingTorus = () => page.print.torusMode === 'paint';
   loop.registerStage('input.step', stepInput, { order: 10, perfSpan: false });
   loop.registerStage('pane.sync', syncPane, { order: 20, perfSpan: false });
@@ -417,7 +442,7 @@ export function createPageLoop(deps) {
     if (fstate.fluidRunning) ran++;
     asSeen(() => stepFluid(ctx));
   }, { order: 40, perfSpan: false });
-  loop.registerStage('pattern.render', () => asSeen(renderPattern), { order: 50, perfSpan: false });
+  loop.registerStage('pattern.render', takePatternsTurn, { order: 50, perfSpan: false });
   // The pattern stands while a fluid that was put on is awaited (renderPattern), and what is lit over it stands too. When a
   // motion is over it is drawn sharp with the pattern and not before: a hand that holds still for a moment has the last
   // exposed picture of both (frame-state.js, afterStep).
@@ -430,7 +455,7 @@ export function createPageLoop(deps) {
   function paintSurface(ctx) {
     // (the Commas' pane draws when the view has moved, or its own place has: where neither has, it draws here. On a phone neither has as the Surface comes from the Pattern, and the figure stood black until Fri 25 Dec 2026)
     if (fstate.drewPattern2 && paneBridge.on && !paneDrawn) paneBridge.pane.draw();
-    torusPrint.paint(fstate.drewPattern2);
+    if (!isPainted) torusPrint.paint(fstate.drewPattern2);
     renderSurface(ctx);
   }
   loop.registerStage('surface.torus', (ctx) => {
