@@ -17,6 +17,7 @@ import { baseFluidDomain, tcPlaceOf, tcPlanOn, tcSigOf } from '../src/fluid-doma
 import { tcGens, tcLocate, tcRows, tcTurnings } from '../src/tc-kernel.js';
 import { offsetsNear, offsetsWith } from '../src/tc-group.js';
 import { TC_PERIOD, tcClear, tcFresh, tcParse, tcSet } from '../src/tc-store.js';
+import { createPagePlaces } from '../src/page-places.js';
 
 /** The balls of the catalogue, and what it leaves out of the families of one axis, or of none. */
 const BALLS = [...new Set([...precoded().filter((sig) => createPlayRig(sig).m.kind === 'S'), '1', '*', 'x', '22', '33', '55', '77', '(13)(13)', '*22', '*33', '*55', '*(13)(13)', '2*', '3*', '5*', '2x', '3x', '5x', '7x', '222', '223', '225', '22(10)', '22(13)', '*222', '*223', '*225', '*22(13)',
@@ -285,6 +286,28 @@ test('a hand that turns the ball under Play takes its way along, as he asked on 
     assert.ok(Math.abs(now.axis[2]) < 1e-12 && !now.over, `${what}: ${now.axis}`); if (now.kin && now.legs.list) { assert.ok(atEnd(rig) < 1e-6, what); back++; }
   }
   assert.ok(hands === 60 && back > 10, `${hands} hands, ${back} led back to a way from center to center`);
+});
+
+test('a hand turns the ball under Play, and then he presses Reload, or chooses a place of its list: Play goes on from there by the dot that he chose, and not by the angle that the hand had made of it, whatever its pace is by then', () => {
+  globalThis.requestAnimationFrame ??= () => 0;
+  // (the page's own way home, page-places.js; whatever else of the page it speaks to does nothing)
+  const nobody = new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : nobody), apply: () => nobody });
+  const homeOf = ({ m, ctrl }) => createPagePlaces({
+    page: { view: { m, chartKind: 'disc' }, pane: {}, hand: {}, choice: { centreAt: null }, layout: {} }, dom: { $: () => null }, ask: { hasPattern: () => true, onBand: () => false, activeEuclidChart: () => 'plane' },
+    parts: { disc: nobody, fluid: nobody, meters: nobody, loop: nobody, charts: nobody, cuts: nobody, words: nobody, url: { address() {}, touch() {} }, pane: { pane: null, paneBuild() {}, panePush() {}, settleAll() {} }, aim: { uhpAngleFor: () => 0, aim: {}, aimNow() {}, aimedDisc: () => false }, camera: { standAnew() {} }, timeColor: { tcCardBase: () => null }, play: ctrl },
+  });
+  let ways = 0, changed = 0;
+  for (const sig of ['332', '432', '*532', '223', '1', 'x']) for (const goes of [true, false]) for (const swiped of [false, true]) {
+    let hand = false, swipe = null;
+    const rig = createPlayRig(sig, { deps: { getDisc: () => ({ stop() {}, hasHand: () => hand, moving: () => false, swipeInfo: () => swipe, euclidGeom: () => null, paintView: rig.paintView }) } }), { m, ctrl } = rig, dir = larger(rig)[0]?.deg ?? 45, kin = go(rig, dir).kin, home = m.st.view.slice(); rig.run(150);
+    hand = true; if (swiped) swipe = { steering: true, dir: [0.6, 0.8], seq: 1, kind: 'flick' }; for (let k = 0; k < 20; k++) { stepSphere(m.st, 0.012, 0.016, 0.003); rig.run(1); } hand = false; rig.run(60);
+    const what = `${sig}, ${dir}, ${goes ? 'as it goes' : 'stopped'}${swiped ? ', after a swipe' : ''}`; if (ctrl.getPath().dir !== dir) changed++;
+    ctrl.setPath({ ...ctrl.getPath(), rate: 2 }, true); rig.run(10);
+    if (!goes) ctrl.stopPlay();
+    homeOf(rig).wayHome(); assert.ok(goes || len3(m.st.view.map((v, i) => v - home[i])) < 1e-9, `${what}: ${m.st.view}`); if (!goes) ctrl.goOn(true);
+    assert.ok(ctrl.isOn() && ctrl.getPath().dir === dir && ctrl.getPlay().kin === kin, `${what}: ${ctrl.getPath().dir}, on a way of ${ctrl.getPlay().kin}`); if (kin) ways++;
+  }
+  assert.ok(ways > 10 && changed > 15, `${ways} ways, and the hand had changed ${changed} numbers`);
 });
 
 test('another pace is the same way gone along faster or slower, on a ball that a hand has turned too, and while it is still led over', () => {

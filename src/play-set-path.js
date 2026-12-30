@@ -1,4 +1,4 @@
-// play-set-path.js — Play is given another path (play-path.js), at rest or while it goes: setPath, getPath; or the angle that it goes by once more, aimAgain.
+// play-set-path.js — Play is given another path (play-path.js), at rest or while it goes: setPath, getPath; or the angle that it goes by once more, aimAgain; or, with the view brought home, the one that he chose, asChosen.
 
 import { isHalfPlane } from './plan-pattern.js';
 import { exactRate, normPath, pathCan } from './play-path.js';
@@ -24,6 +24,7 @@ export function createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flush
     const prevRate = state.path.rate;
     const turned = (can.reverse || (deps.page.view.m?.kind === 'H' && isHalfPlane(deps.page.view.chartKind) && next.dir !== null)) && (next.rate < 0) !== (prevRate < 0);
     const aimed = can.dir && next.dir !== state.path.dir;
+    if (next.dir !== state.path.dir) state.chosen = next.dir;                // (a pace hands back the angle that is there)
     state.path = next;
     // The line of a stop (a hyperbolic surface's) is kept: turned round where the path now goes the other way.
     // Until Wed 9 Dec 2026 any change of the path let it go, and so did every pace but the page's own (goOn): at
@@ -99,5 +100,8 @@ export function createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flush
     deps.request();
   }
 
-  return { getPath, setPath, aimAgain };
+  /** Reload has brought the view home, or a place of its list to the middle (page-places.js): from there Play goes by the angle that he chose, a way from center to center, say, and not by what a hand on the ball had made of it. */
+  function asChosen() { state.path = { ...state.path, dir: state.chosen }; }
+
+  return { getPath, setPath, aimAgain, asChosen };
 }

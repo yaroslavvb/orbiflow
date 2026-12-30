@@ -74,7 +74,7 @@ export function createPlayController(deps) {
   const canPlay = () => !deps.isStill() && seen();
   const { syncAnimPause, syncGo, setPrintPaused, togglePrintPaused, isPrintPaused, restAsleep } = createPlayKeys({ deps, isOn, isAimed: () => state.path.dir !== null });
   const { stopPlay, flushPendingStop, clearPlay } = createPlayStop({ deps, state, view, meters, syncGo });
-  const { getPath, setPath, aimAgain } = createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flushPendingStop, syncGo });
+  const { getPath, setPath, aimAgain, asChosen } = createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flushPendingStop, syncGo });
   const { goOn, playAt } = createPlayStart({ deps, state, view, cusps, meters, isOn, canPlay, stopPlay, lineNow, riemannizeLine, applyUhpLeadToPlay, syncGo });
 
   function handOnPlay() {
@@ -290,6 +290,7 @@ export function createPlayController(deps) {
     getPath,
     setPath,
     aimAgain,
+    asChosen,
     pathCan: () => pathCan(pathCtx(false)),
     pathTicks,
     pathLineTicks,
