@@ -23,6 +23,7 @@ import {
   FLOW_CHART_VS, FLOW_CHART_FS, FLOW_DISC_FAST_FS, FLOW_PLANE_FAST_FS,
 } from './chain-gl-shaders.js';
 import { SHEET_FILL_VS, SHEET_FILL_FS, SHEET_LINE_VS, SHEET_LINE_FS } from './chain-gl-sheets.js';
+import { FLAT_SHEET_VS, FLAT_SHEET_FS } from './chain-gl-flat.js';
 import { programsOfScene } from './chain-gl-layers.js';
 import { theLinks } from './card-programs.js';
 import { drawFirst, nameOfTexts, turnsOf } from './first-draw.js';
@@ -36,7 +37,7 @@ const TEXTS = {
   funnel: [FUNNEL_VS, FUNNEL_FS], funnelCuff: [FUNNEL_VS, FUNNEL_CUFF_FS], cuspFill: [CUSP_FILL_VS, CUSP_FILL_FS], line: [LINE_VS, LINE_FS], flat: [FLAT_VS, FLAT_FS],
   weave: [WEAVE_VS, WEAVE_FS], comma: [COMMA_VS, COMMA_FS], kagomePoly: [KAGOME_POLY_VS, KAGOME_POLY_FS],
   flowChart: [FLOW_CHART_VS, FLOW_CHART_FS], flowDiscFast: [FLOW_CHART_VS, FLOW_DISC_FAST_FS], flowPlaneFast: [FLOW_CHART_VS, FLOW_PLANE_FAST_FS],
-  sheetFill: [SHEET_FILL_VS, SHEET_FILL_FS], sheetLine: [SHEET_LINE_VS, SHEET_LINE_FS],
+  sheetFill: [SHEET_FILL_VS, SHEET_FILL_FS], sheetLine: [SHEET_LINE_VS, SHEET_LINE_FS], flatSheet: [FLAT_SHEET_VS, FLAT_SHEET_FS],
   // Two more, which put a picture blended in display colours into light (linearizeTex): `meshCopy` pixel for pixel, `gather`
   // where it is drawn together in fewer, larger ones, each of which has the light of those it covers. Where a card refuses
   // them the shutter decodes the raw colour samples itself.

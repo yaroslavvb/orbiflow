@@ -31,9 +31,9 @@ mouth and will go into a backward one is claimed by both. It belongs to the one 
 | `stage/pace.js` | how finely the ink is drawn, so that every picture comes in time |
 | `stage/solver.js`, `worker.js`, `make-worker.js` | films solved away from the page's own thread |
 | `app/` | the app; `app/mine.js` says what waits under "My jets"; `app/try.mjs` tries it as a visitor would |
-| `tutorial/` | the tutorial: its text (`index.src.html`), live figures, the balls (`bounce.js` is their law, `particles.js` their start and their figure), the chart; `posters.mjs` makes `posters/`, and `try.mjs` tries the page as a reader would |
+| `tutorial/` | the tutorial: its text (`index.src.html`), live figures, the box of balls (`bounce.js` is their law, `balls.js` how its three films begin, `particles.js` the figure), the chart; `posters.mjs` makes `posters/`, and `try.mjs` tries the page as a reader would |
 | `lab/measure.mjs` | every number the tutorial quotes, kept in `lab/numbers.json`; `lab/spectral.mjs` is the grid solver it compares with |
-| `lab/bounce-search.mjs` | finds a start from which hard balls make the film of the tutorial's box: seconds on one core for ten of each colour, a fraction of a second for six |
+| `lab/grow.cpp`, `lab/film.hpp` | find the films of the tutorial's box of balls, in which red begins as a triangle and blue ends as one: the search, and the solver under it. `lab/judge.mjs` runs what they find by the page's own law, and writes `tutorial/balls.js` |
 | `test/` | the tests: the engine, the solver's queue, the links, the beat, the glide, the pace, the particles, what waits under "My jets", the made pictures' names and shapes, and that the tutorial's sentences say what `lab/numbers.json` says |
 | `build.mjs` | the two pages, each in one file |
 
@@ -46,7 +46,7 @@ links from one page to the other lead somewhere only in the built ones.
 
 ## Test, measure, build, publish
 
-    node --test tenet/test/*.test.js     # ten seconds
+    node --test tenet/test/*.test.js     # a quarter of a minute; the search for films of balls is tried where there is a C++ compiler
     node tenet/app/try.mjs               # the app in a headless browser at several screens, under a minute
     node tenet/tutorial/try.mjs          # and the tutorial; --page docs/tenet/index.html tries the built one
     node tenet/lab/measure.mjs           # all numbers, some eight minutes; name parts to measure only those: measure.mjs odds stir
@@ -61,21 +61,60 @@ would ask for anything but its own pictures, and says when the numbers came from
 
 ## How the balls were found
 
-A start of hard balls after which one colour comes together by itself is very rare, and `lab/bounce-search.mjs` anneals towards one. All times are of one
-core of an Intel Mac, on 29 Dec 2026, for balls of 0.045 at a speed of 0.33.
+A start of hard balls after which one colour comes together by itself is very rare, and a bad thing to search by: an error in it grows, in
+the larger films, by as many as fourteen digits until the end. `lab/grow.cpp` looks for the film instead.
 
-| Way | Six of each | Ten of each |
-| --- | --- | --- |
-| Pair by pair, a new pair weightless at first and then heavier; a throw that cannot be mended is thrown away | 1.9 s a film | 1 film in 162 s |
-| Pair by pair at full weight, where it spoils least, and then **annealed** (this one) | 0.2 s | 15 films in 108 s, 7 s a film |
+- **A film is its list of knocks** (`lab/film.hpp`): who meets whom, in which order. For a given list, and given speeds with which the balls
+  fly on after their last knocks, there is at most one film, the least of a convex function. From one that is nearly it, it is found in two or three steps, however
+  wildly the balls would throw an error about. What can go wrong: the list has no film (two knocks are pressed into one moment), a knock lies in a wall, or two balls run
+  through each other that do not meet in the list.
+- **It grows from its middle.** Red from its triangle to the middle, and blue from its own, backward, are two ordinary runs. The two are never there at
+  the same time, so together they are a film already. Then red goes on forward and blue backward, through each other. Two that touch bounce, or a few
+  balls are turned a little so that they miss: the turn that stirs least what is settled, by linear algebra.
+- **It undoes only what hangs on a mistake.** Where nothing helps, a knock before gets another angle. What came of that knock goes, and all the rest stays.
+- **In the end red and blue are made to meet more often** (`--more`). Two that just missed are made to bounce, and what hangs on that grows again.
 
-Fifteen of each came once in seven tries of about a minute. What did not do, and why:
+On one thread of a 32-core machine at Modal, 29 Dec 2026, built as the head of `grow.cpp` says, 60 tries each:
 
-- **To pull any film towards the triangle by its slope.** It stands still where a knock comes or goes, for there the film it follows ends. Only a shake gets it past.
-- **To anneal all balls at once from any film.** Good for six (often under half a second), but none of 24 tries came for ten: too many knocks have to fall into place together.
-- **To begin with small balls and let them swell.** Small balls scatter each other more wildly, not less.
-- **To begin with a film of no length and draw it out.** It always comes, by a trick: the balls slow down until red and blue never meet. With their energy held it is slow.
-- **To measure a step in the middle of the film alone.** One too small to see there throws everyone about at the ends. It is measured over the whole film.
+| Balls | Radius | Speed | Home | Films | Within | Seconds a film | Red with blue |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 10 and 10 | 0.045 | 0.33 | 0.62 | 60 | 5 s | 0.1 | 6 |
+| 28 and 28 | 0.03 | 0.22 | 0.62 | 56 | 10 s | 2 | 6 |
+| 36 and 36 | 0.03 | 0.2 | 0.62 | 42 | 15 s | 11 | 6 |
+| 78 and 78 | 0.01 | 0.2 | 0.62 | 60 | 20 s | 2 | 12 |
+| 78 and 78 | 0.0125 | 0.18 | 0.45 | 54 | 60 s | 25 | 18 |
+| 78 and 78 | 0.02 | 0.17 | 0.62 | 24 | 40 s | 71 | 5 |
+| 171 and 171 | 0.01 | 0.15 | 0.62 | 51 | 60 s | 28 | 7 |
+
+"Home" is how far from the middle the triangles stand, and "Red with blue" how often the colours knock together in such a film, before `--more`.
+
+What makes it hard is not the number of balls as such, but how often each of them has to get past the other colour. That grows with their number, their size and
+their speed, and the nearer the triangles stand to each other. A run glides through or gets lost, and several short ones do better than a long one.
+
+Ten and ten take 0.09 s on one core of the Intel, where the two ways before this one took 162 s (pair by pair, `7f0b9f7a0`) and 7 s (annealed, `5165050a2`). But their films
+were fuller: red and blue met 14 times in an annealed one, and do so 6 times in one of these. Where they are to meet as often as that, annealing is still the quicker way for few
+balls: some 11 s a film, and 25 with `--more`. It came no further than fifteen and fifteen.
+
+What made it fast, once it worked:
+
+- **To give up soon.** Of the time spent on turns 95 % had gone into ones that came to nothing. Most of those that succeed do so within three rounds, and how much stir the first asks for tells most of it.
+- **To solve only round a change,** with an exact factor, and to take more in only where the rim is still pulled.
+- **Hardly to try a trouble again that was in vain before.** More than half of the failures were an encounter that had come back as it was.
+- **To let red and blue bounce, and not only dodge.** That alone gives two to three times as many films.
+- **To forget what was promised for a way that is no more.** Two balls that have just missed each other have to keep clear for a moment longer. While that was held against them after one of them had gone another
+  way, right films were called wrong in one step out of five, and half as many came of the hard ones.
+
+What did not do, so that nobody tries it again without a new idea: to walk from film to film, a knock more or less at a time (slow, and the colours hardly
+meet); to weigh the lists as nature would (a hard knock is hardly ever drawn); to take a natural film and draw its ends home (the ways tangle); to let balls overlap
+and push them apart (good for ten and ten, one in four for fifteen); to rate hundreds of soft turns by how the film would give way (no better than a few at random); to
+keep a colour away from where the other one gathers (no difference).
+
+**The page's three films.** `--n 10 --r 0.045 --speed 0.36 --seed 29 --secs 5 --more 50 --each 2`, `--n 78 --r 0.0125 --speed 0.18 --home 0.45 --seed 8 --secs 200 --more 380`
+and `--n 171 --r 0.01 --speed 0.15 --seed 10 --secs 250 --more 330 --each 8`, the best of 60 tries (30 seeds at each of two speeds), of 15 and of 16, for 34 cents in all. A clock ends each try, so another machine finds other films.
+`lab/judge.mjs` runs each from its start alone, by the page's own law in whole numbers of 38 digits: every knock of the list happens, and no other, and blue
+misses its places by a billionth of a radius at most. It also picks the red ball to be nudged, the one that spoils most: in these films all of the blue balls, where the middle
+one of the red spoils 10 of 10, 74 of 78 and 163 of 171. In a browser's own 16 digits the middle film gets one knock too many and blue ends up to 0.4 radii
+askew, and in the large one up to 1.3.
 
 ## What the engine promises
 

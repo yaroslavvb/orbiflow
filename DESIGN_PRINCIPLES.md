@@ -651,6 +651,8 @@ did not come with the move).
   Not built: what a picture may take on his devices.
 
 <a id="why-9"></a>
+- Tue 29 Dec 2026, `∗333` in the Quotient on his phone: the page had halved the picture's size and went on losing one in six, for the card was late with 1,650 calls and not with pixels. A print that is laid copy by copy is one mesh, and is counted in draws and calls on the phone's class before it ships (`tools/perf/budget.mjs --class phone`).
+
 ### Why 9. Names, not paragraphs
 
 33 notes on words, on all 10 days, mostly the same sentence taken off one control at a time.
