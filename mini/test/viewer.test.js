@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { catalog } from '../catalog.js';
 import { PERIOD } from '../clock.js';
-import { mod } from '../math.js';
+import { bearingOf, degrees, mod } from '../math.js';
 import { prints } from '../prints.js';
 import { decode, encode, fullLink } from '../viewer/link.js';
 import { update } from '../viewer/state.js';
@@ -79,7 +79,7 @@ test('a link holds how a ball is turned, and one from before opens with the usua
     const { ball, matrix } = app.eye.pose();
     close(ball[8], -0.9294184862, sig, 1e-8); // its farthest point is nearly in front
     assert.match(app.link(), RegExp(`&ball=${turned}$`));
-    assert.match(app.fullAddress(), RegExp(`&chart=riemann&v=[^&]*&ball=${turned}$`));
+    assert.match(app.fullAddress(), RegExp(`&chart=riemann&marks=0&v=[^&]*&ball=${turned}$`));
     // Another assignment leaves it as it is, and only its own chart tells of it.
     app.change({ tc });
     app.step();
@@ -131,6 +131,66 @@ test('the full app gets the same view, in its own words, wherever this page stan
   assert.doesNotMatch(fullLink(clocks, pose, new URL('http://localhost/')), /nozzle/);
   assert.match(at('https://some.spacesheep.app/'), /^https:\/\/spacesheep\.dev\/@yaroslavvb\/orbiflow#/);
   assert.match(at('http://localhost:8000/dist/'), /^https:\/\/yaroslavvb\.github\.io\/orbiflow\/#/);
+});
+
+test('a link of the full app opens by the room that its picture has beside the toolbar', () => {
+  // That lays a rosette with many cells by the corners of its room, and one with a few by the nearer side.
+  for (const [sig, radius] of [
+    ['*7.', (width) => Math.hypot(width, 908) / 5.76],
+    ['5.', () => 908 / 6.4],
+  ]) {
+    const { eye, open } = stand(`#k=${sig}&v=-3.2_-3.2_0&z=2`, { width: 1717, height: 908 });
+    close(eye.view().radius, 2 * 1.65 * radius(1717), sig);
+    eye.resize(362);
+    open();
+    close([eye.view().radius, eye.view().center[0]], [2 * 1.65 * radius(1355), 1355 / 2], sig);
+  }
+  // The plane around a mere dot fills the window, as a wallpaper does.
+  const { eye } = stand('#k=.', { width: 1717, height: 908 });
+  eye.resize(362);
+  close(eye.view().center, [1717 / 2, 908 / 2]);
+});
+
+test('a link tells on which copy of its path Play goes along', () => {
+  const wayOf = (link) => decode(link).camera.way;
+  for (const [sig, dir] of [
+    ['*642', 'mirror.0'],
+    ['442', 'orbit.4.0'],
+    ['*532', 'spin'],
+    ['xx', 'glide.0'],
+  ]) {
+    const { state, eye, link, step } = stand(`#k=${sig}&dir=${dir}&play=1`);
+    assert.equal(state.dir, dir);
+    eye.turn([0.3, 0.2, 1], 2);
+    eye.transform((t) => state.scene.G.slide(t, 1), 'drag');
+    assert.equal(wayOf(link()), undefined); // the hand has it still
+    step(60);
+    const way = wayOf(link());
+    const again = stand(link());
+    close(wayOf(again.link()), way, sig);
+    // It is the same all along the path.
+    for (const app of [{ link, step }, again]) {
+      app.step(100);
+      close(wayOf(app.link()), way, sig, 1e-6);
+    }
+    again.change({ playing: false });
+    assert.equal(wayOf(again.link()), undefined);
+  }
+});
+
+test('Play goes straight the way of a link that its path does not go', () => {
+  for (const [sig, dir, way, angle] of [
+    ['*642', 'mirror.0', '0.7986355_0.601815_0', '37'],
+    ['*532', '', '0.7808688_0.5884275_-0.2096', '37'],
+    ['442', '90', '0.7986355_0.601815_0', '37'],
+    ['22i', 'cw', '-1_0_0', 'ccw'],
+  ]) {
+    const { state, step, play } = stand(`#k=${sig}&dir=${dir}&play=1&way=${way}`);
+    step(3);
+    const [x, y] = play.wayNow();
+    assert.equal(state.dir, angle, sig);
+    close(degrees(bearingOf([x, y])), angle === 'ccw' ? 180 : 37, sig);
+  }
 });
 
 test('a change moves the link and the address, and one that fails moves nothing', () => {

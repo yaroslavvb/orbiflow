@@ -1,4 +1,5 @@
 // Start here. Join the parts, and draw 60 pictures a second, or 120 in the iPad app.
+import { cardIn } from './full.js';
 import { meter } from './meter.js';
 import { renderer } from './render.js';
 import { handover, pacing } from './timing.js';
@@ -12,9 +13,13 @@ const counter = meter(__BUILD__, (picture) => page.report(picture));
 const display = renderer(canvas, counter.rest);
 const app = viewer(canvas, display, () => page.sync(''));
 
+// In a wide window a disc stands beside the toolbar, where the full app has it. A view opens by the room that is left.
+const wide = matchMedia('(min-width: 640px) and (min-aspect-ratio: 6/5)');
+const bare = () => document.querySelector('#dock')?.hidden;
+const fit = () => app.eye.resize(wide.matches && !bare() ? cardIn(innerWidth, innerHeight) : 0);
+fit();
 const complaint = app.open();
-const page = ui(app, counter.recount);
-page.fit();
+const page = ui(app, fit, counter.recount);
 page.sync(complaint);
 window.addEventListener('hashchange', () => page.sync(app.open()));
 function leave(reason) {
@@ -27,7 +32,7 @@ document.addEventListener('visibilitychange', () => {
   app.hand.stop(true);
   leave('hidden');
 });
-new ResizeObserver(page.fit).observe(canvas);
+new ResizeObserver(fit).observe(canvas);
 // The system can take the graphics context away with every texture in it, for instance from an
 // app in the background. Open the page again at the same view, but not twice in five seconds.
 canvas.addEventListener('webglcontextlost', () => {

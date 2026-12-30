@@ -8,15 +8,18 @@ import { makeModel, decode, parseSignature, featuresOf, refresh, shift, settle, 
 import { setLength, setTwist } from '../src/tree.js';
 import { createSceneHelper } from '../src/page-scene.js';
 import { createPagePick } from '../src/page-pick.js';
-import { FUNNEL, LINE, endLine, getSceneMeta, protoStats, scene, setUhpViewport, tileFunnel, tileLine } from '../src/pattern.js';
+import { FUNNEL, LINE, endLine, getSceneMeta, playableNearH, protoStats, scene, setUhpViewport, tileFunnel, tileLine } from '../src/pattern.js';
 import { ordersWith, mirrorCorners, sceneByFeature } from '../src/scene-by-feature.js';
 import { framesOf } from '../src/commas.js';
-import { chartGeom, cornerRadius, projectIdeal, projectInto, scaleAt, unproject, viewRadius } from '../src/chart.js';
+import { CHARTS, chartGeom, cornerRadius, projectIdeal, projectInto, scaleAt, unproject, viewRadius } from '../src/chart.js';
+import { RADIAL_CHARTS } from '../src/radial-chart.js';
+import { namedPlaces } from '../src/gen-names.js';
 import { MARK_SHAPE_MIN, MARK_UNIT, getHypLineAnchors, hypArrowSpec, hypBasePx, hypLineArrowPlacements, hypLinePhase, isBend, isPort, markRefScale, markTurn, markUnits, marked, plainMarkSize } from '../src/marks.js';
-import { ORIGIN, apply, det, dist, footOf, inv, mcross, mdot, mul, rot, tx, unitPt } from '../src/hyp.js';
+import { ORIGIN, apply, det, dist, footOf, horoDist, horoFoot, inv, mcross, mdot, mul, rot, tx, unitPt } from '../src/hyp.js';
 import { locate } from '../src/tile-locate.js';
 import { precoded } from '../tools/jets-list.mjs';
 import { pick } from '../tools/lib/devices.mjs';
+import { PLAY } from '../src/play-numbers.js';
 
 const no = () => false, yes = () => true, noop = () => {};
 const { width: W, height: H } = pick('ipad-chrome')[0].viewport;
@@ -360,6 +363,54 @@ test('a right click over marks listed alone finds what the whole scene has there
     }
   }
   assert.ok(places > 1000 && mirrors > 100, `${places} presses on a place, ${mirrors} on a mirror`);
+});
+
+// QUEUE.md, item 58: a click far up in a wide cusp of the half-plane plays round it, and a right click there did nothing. The scene of the half-plane and of the band has no cusp whose own point is past the picture's sides. Until Tue 29 Dec 2026, over
+// eight surfaces in six charts: of 55,560 places at which a click plays a right click found nothing at 6,367, and at 569 another thing than the one that plays (beside the point of order 2 of 23∞ the cusp); and with the whole scene at hand the click itself played
+// nothing at 6,426.
+test('what a click plays round a right click brings to the middle, and a tap with the scissors on chooses something where a cusp is, however wide it comes in: on every chart, with the whole scene at hand or none', () => {
+  const said = { plays: 0, past: 0, corners: 0 }, isIn = (x, X) => horoDist(x, X) <= 0, near = (a, b) => a.every((q, i) => Math.abs(q - b[i]) < 1e-6 * Math.max(1, Math.abs(q)));
+  for (const chart of [...CHARTS, ...RADIAL_CHARTS]) for (const sig of ['23∞', '∞∞∞', '222∞', 'o∞', '∗2∞3∞', '∞∞f']) for (const [d, dir] of [[0.4, 0.7], [2, 1.57], [3, 4.7]]) {
+    const v = jetsOver(sig, chart), { m, page, helper, G } = v;
+    v.step(d, dir); v.make(false, true);
+    const whole = { ...page.pane }, there = createPagePick({ page, ask: { marksOn: yes, activeSphereChart: noop }, parts: { scene: helper }, dom: {} });
+    /** The named place that a click turns about, or goes round, by where that stands. */
+    const placeOf = ({ X, p }) => { const own = playableNearH(m, p ?? horoFoot(ORIGIN, X), 0.12); return namedPlaces(m).find((x) => (X ? own.ideal.some((c) => c.f === x.f && near(c.X, X)) : own.cones.some((c) => c.f === x.f && near(c.p, p)) || (x.k !== undefined && own.corners.some((c) => c.k === x.k && near(c.p, p))))); };
+    for (let i = 0; i < 9; i++) for (let j = 0; j < 7; j++) {
+      const p = unproject(G, ((i + 0.5) * W) / 9, ((j + 0.5) * H) / 7)?.p;
+      if (!p) continue;
+      const unit = 1 / scaleAt(G, p), where = `${sig} on ${chart}, ${d} toward ${dir}, ${i} across and ${j} down`;
+      const [none, at] = [{ scStale: true }, {}].map((more) => { Object.assign(page.pane, whole, more); return { plays: there.playable(p, unit), place: there.placeAt(p, unit) }; });
+      Object.assign(page.pane, whole);
+      const own = playableNearH(m, p, 0.12), [cusp, corner] = [own?.ideal, own?.tips].map((l) => l?.find((c) => isIn(p, c.X)));
+      // (a cusp so far off that all of the picture would swing is not gone round)
+      if (cusp) assert.ok((at.plays || cusp.X[2] > PLAY.SWING_MAX) && at.place && there.hitAt(p, unit), `${where}: in a cusp a click plays, a right click finds it and a tap with the scissors on chooses`);
+      if (corner) { said.corners++; assert.ok(at.place, `${where}: a corner at infinity is found`); }
+      assert.deepEqual([at.plays && placeOf(at.plays).id, at.place?.id], [none.plays && placeOf(none.plays).id, none.place?.id], `${where}: a press does not go by whether the scene is at hand`);
+      if (!at.plays) continue;
+      assert.equal(at.place.label, placeOf(at.plays).label, `${where}: the one that is brought is the one that plays`);
+      said.plays++;
+      const x = at.plays.X ? projectIdeal(G, at.plays.X).x : 0; if (x < 0 || x > W) said.past++;
+    }
+  }
+  setUhpViewport(null);
+  assert.ok(said.plays > 2000 && said.past > 150 && said.corners > 150, JSON.stringify(said));
+});
+
+// Found by a second reader, Tue 29 Dec 2026: with the click asking the copies round the hand everywhere, half of a mark near the rim of 22f and of 23f was dead. A place out in a funnel lies in no tile, and the walk round it began at whichever tile of the cuff
+// the search for it had met first. Before, a click missed them so where the scene was not at hand, as under the Jets.
+test('a point that stands on the cuff of an open funnel, or near it, is found from every side, as far out as the picture has it', () => {
+  let places = 0, out = 0;
+  for (const sig of ['22f', '222f', '23f', '2ff', '22ff', '2f*', 'o2f']) for (const [d, dir] of [[0, 0], [1.5, 0.7], [2.5, 2]]) {
+    const m = makeModel(parseSignature(sig));
+    if (d) { shift(m, mul(rot(dir), mul(tx(d), rot(-dir)))); settle(m); }
+    for (const c of scene(m, 3.4, { cache: false }).cones) for (let k = 0; !c.port && k < 8; k++) {
+      const F = mul(rot(Math.atan2(c.p[1], c.p[0])), tx(dist(ORIGIN, c.p))), a = (k * Math.PI) / 4, p = apply(F, [Math.sinh(0.12) * Math.cos(a), Math.sinh(0.12) * Math.sin(a), Math.cosh(0.12)]);
+      assert.ok(playableNearH(m, p, 0.2)?.cones.some((x) => x.f === c.f && dist(x.p, c.p) < 1e-4), `${sig}, ${d} toward ${dir}: the point ${c.f} at ${c.p.map((v) => v.toFixed(2))}, from ${k * 45} degrees`);
+      places++; if (!locate(m.geo, p)) out++;
+    }
+  }
+  assert.ok(places > 1000 && out > 90, `${places} places, ${out} of them in a funnel`);
 });
 
 test('whoever asks for more than the marks has the whole scene: a thing chosen, the scissors, a slider, a place asked for, a name that shows or fades', () => {

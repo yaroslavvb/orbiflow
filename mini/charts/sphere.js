@@ -49,6 +49,7 @@ export default [
     kind: 'S',
     pans: 0.94,
     ...infinite,
+    sheet: wide,
     toModel([x, y]) {
       const c = 1 / Math.cosh(wide * y);
       return [Math.sin(wide * x) * c, Math.tanh(wide * y), Math.cos(wide * x) * c];

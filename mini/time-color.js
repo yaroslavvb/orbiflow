@@ -15,6 +15,11 @@ function column(values, k, modulus, name) {
   return values ?? Array(k).fill(0);
 }
 
+// What a motion that does this to the inks and the clock does to a copy, as the four numbers of copies.js.
+export function copyOf({ n, m }, { shift, time, reverse }, hand) {
+  return [shift / n, (reverse ? time : -time) / m, reverse ? -1 : 1, hand];
+}
+
 // Take an assignment, or the token of one, that agrees with every relation of the group.
 export function assign(scene, input = '') {
   const { n = 1, m = 1, ...a } = typeof input === 'string' ? decode(input) : input;
@@ -30,10 +35,6 @@ export function assign(scene, input = '') {
   const tc = { n, m, col: column(a.col, k, n, 'color'), time: column(a.time, k, m, 'time'), rev };
   const act = action(tc);
   verify(scene, act);
-  // What each wall does to a copy, as the four numbers of copies.js.
-  const shifts = scene.walls.map(({ word, what }) => {
-    const { shift, time, reverse } = act(word);
-    return [shift / n, (reverse ? time : -time) / m, reverse ? -1 : 1, what.flip ? -1 : 1];
-  });
+  const shifts = scene.walls.map(({ word, what }) => copyOf(tc, act(word), what.flip ? -1 : 1));
   return { ...tc, token: encode(tc), shifts };
 }

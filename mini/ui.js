@@ -13,7 +13,7 @@ import { status } from './ui/status.js';
 import { symbolForm } from './ui/symbol.js';
 import { timeColorSheet } from './ui/time-color.js';
 
-export function ui(viewer, recount) {
+export function ui(viewer, fit, recount) {
   const { state, change, reset, fullAddress } = viewer;
   const flip = (name) => change({ [name]: !state[name] });
 
@@ -125,9 +125,6 @@ export function ui(viewer, recount) {
   });
   document.body.append(dock, pause, exit, bar, catalog.dialog);
 
-  // In a wide window the toolbar stands beside a disc and not over it.
-  const wide = matchMedia('(min-width: 640px) and (min-aspect-ratio: 6/5)');
-  const fit = () => viewer.eye.resize(wide.matches && !dock.hidden ? innerWidth - dock.offsetLeft : 0);
   function pictureOnly(on) {
     dismiss();
     dock.hidden = pause.hidden = on;
@@ -167,5 +164,5 @@ export function ui(viewer, recount) {
     if (action !== 'ambient') refresh(sheet.querySelector('#direction'));
     solving(solved);
   }
-  return { sync, report, drawn, fit };
+  return { sync, report, drawn };
 }

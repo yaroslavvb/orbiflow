@@ -143,8 +143,8 @@ export function waysAcross(v1, v2, share, twists = false) {
 }
 /** The share of a full band that a way has which is x times as long as the shortest: all of it up to fade0, narrowing smoothly to nothing at cut. */
 export const shareOf = ({ cut, fade0 }, x) => 1 - smooth((x - fade0) / (cut - fade0));
-/** Half the width of the band along the way `c` of the weave W; no less than what a flat surface's weave needs of it (waysAcross). */
-export const halfOf = (W, c) => W.W0 * Math.max(c.least ?? 0, shareOf(W, c.len / W.lmin));
+/** Half the width of the band along the way `c` of the weave W; no less than what the weave needs of it so that it is one (waysAcross; weave-across.js), and no more where the way crosses itself among others that do not. */
+export const halfOf = (W, c) => W.W0 * Math.max(c.least ?? 0, c.simple === false && W.opt?.simple ? 0 : shareOf(W, c.len / W.lmin));
 
 export function weaveEuclid(st, opts = {}) {
   const m = modelOfEuclid(st);

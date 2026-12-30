@@ -30,6 +30,11 @@ const BRAKES = 120;
 const HOMING = 130;
 
 const maxSoftStep = previous => Math.max(4, previous * 1.5);
+/**
+ * The step, px, that is as much shorter than the `last` as the next will be than it, if nothing more comes: of the finger's two filters the second has `left` px yet to go and the first `behind`,
+ * and a frame plays out the part `a` of each. (Something of the way is left for the next in any case.)
+ */
+const evenStep = (a, last, left, behind) => Math.min(0.8 * left, (last + a * (left + a * behind)) / (2 + a));
 const softLeadMs = (lag, vx, vy) => {
   if (!lag) return 0;
   const v2 = vx * vx + vy * vy;
@@ -902,12 +907,12 @@ export function attachPatternGestures(
   // so touch and pen keep the exact grabbed point under the pointer on every chart, matching mouse with zero slip.
   const SOFT_EPS = 1e-3;
   const softPend = { dx: 0, dy: 0 }, softCarry = { dx: 0, dy: 0, left: 0 };
-  const softPos = { has: false, active: false, fresh: false, close: false, seenInside: false, x: 0, y: 0, rx: 0, ry: 0, lx: 0, ly: 0, prev: 0, prevMag: 0, lastX: 0, lastY: 0, frames: 0 };
+  const softPos = { has: false, active: false, fresh: false, close: false, seenInside: false, x: 0, y: 0, rx: 0, ry: 0, lx: 0, ly: 0, prev: 0, prevMag: 0, prevMs: 0, inX: 0, inY: 0, lastX: 0, lastY: 0, frames: 0 };
   let softMoveAt = -1e9, softGapMs = 0, softStepPrev = 0;
   const restSoftPos = () => {
     softPos.active = false;
     softPos.rx = 0; softPos.ry = 0; softPos.lx = 0; softPos.ly = 0;
-    softPos.prev = 0; softPos.prevMag = 0; softPos.lastX = 0; softPos.lastY = 0; softPos.frames = 0;
+    softPos.prev = 0; softPos.prevMag = 0; softPos.inX = 0; softPos.inY = 0; softPos.lastX = 0; softPos.lastY = 0; softPos.frames = 0;
   };
   const initSoftPos = (x, y) => {
     restSoftPos();
@@ -986,6 +991,7 @@ export function attachPatternGestures(
   const pushSoftDelta = (sx, sy) => {
     if (!sx && !sy) return;
     if (D.lockY) { sy = 0; if (!sx) return; }
+    softPos.inX += sx; softPos.inY += sy;
     if (!softPos.active) {
       // Prime the second filter stage on the first move from rest so frame 0 -> frame 1 accelerates smoothly without a 3x jump.
       softPos.lx += sx;
@@ -1014,6 +1020,19 @@ export function attachPatternGestures(
       applySoftScreenStep(oldX, oldY, softPos.x, softPos.y);
     }
   };
+  /**
+   * The step (sx, sy) of a frame of `dt` ms, longer where the picture would slow by a jolt. What evens out a finger's late moves (stepSoftPos) takes that from the way that is left, and lets go where a step is under half of the last. So under
+   * a finger that stopped dead the picture went 4 px, 3.6, 1.7, 1.4 and 0.6, and as its smear goes by the step, one frame was an eighth sharper than the one before it (until Tue 29 Dec 2026).
+   * A finger that goes back is taken to go on so: the picture turns round with it as soon as it can.
+   */
+  const slowEvenly = (sx, sy, a, dt) => {
+    const step = Math.hypot(sx, sy), last = softPos.prevMs > 0 ? softPos.prevMag * dt / softPos.prevMs : 0;
+    const lx = softPos.lx + sx, ly = softPos.ly + sy, left = Math.hypot(lx, ly), back = Math.min(0, softPos.inX * lx + softPos.inY * ly);
+    const part = step < last && left > 0 ? evenStep(a, last, left, (softPos.rx * lx + softPos.ry * ly + back) / left) / left : 0;
+    if (!(part * left > step)) return [sx, sy];
+    softPos.lx = lx * (1 - part); softPos.ly = ly * (1 - part);
+    return [lx * part, ly * part];
+  };
   const stepSoftPos = (now, dtOverrideMs = NaN) => {
     if (!softPos.active) return false;
     const dt = clock.step(now, softPos.prev, dtOverrideMs);
@@ -1041,6 +1060,8 @@ export function attachPatternGestures(
     } else {
       softPos.lastX = softPos.lastY = softPos.frames = 0;
     }
+    if (pts.size < 2 && !twin && !close) [sx, sy] = slowEvenly(sx, sy, a, dt);
+    softPos.inX = softPos.inY = 0;
     // Bound abrupt per-frame acceleration during fast strokes so motion-blur shutters keep a full soft end,
     // returning any excess to softPos.lx/ly so zero displacement is lost and final pointer lock remains exact.
     if (softPos.prevMag > 0 && pts.size === 1 && !twin && !close) {
@@ -1054,7 +1075,7 @@ export function attachPatternGestures(
         sy *= keep;
       }
     }
-    softPos.prevMag = Math.hypot(sx, sy);
+    softPos.prevMag = Math.hypot(sx, sy); softPos.prevMs = dt;
     const more = Math.hypot(softPos.rx, softPos.ry) >= SOFT_EPS || Math.hypot(softPos.lx, softPos.ly) >= SOFT_EPS;
     if (!more) {
       sx += softPos.rx + softPos.lx; sy += softPos.ry + softPos.ly;

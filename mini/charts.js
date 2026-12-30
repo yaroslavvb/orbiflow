@@ -12,9 +12,11 @@
 //   on         (scene, tc) => what of it depends on the surface, such as its map and its uniforms
 //   opposite   only for surfaces with a symmetry to the opposite point
 // The lens, camera.js and camera/travel.js:
-//   round      an end at a circle. It stands beside the toolbar and not under it
+//   round      it stands beside the toolbar and not under it, as what ends at a circle does
+//   start      its zoom at the start, if that is not 1
 //   fits       a zoom at the start that shows a few cells, where others show a whole ball
 //   middle     a place to tell its scale by, where that is not its center
+//   sheet      of a map that repeats, how many units a view radius has in the numbers that tell its slide, see full.js
 // The hand, input.js:
 //   slide      (a, b, { depth }) => { motion, depth }, its own way to move the model for a drag from a to b, and how
 //              deep the picture stands then

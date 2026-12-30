@@ -705,7 +705,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
 
   // The planned blur (runPlannedBlur) of the sharp picture in the active slot onto the screen, by the pass runPass:
   // the chart's, the fast disc's or the plane's. The picture is made linear first when it is not.
-  function applyPlannedBlur(runPass, { G, gW, gH, scalePx, dstW, dstH, dpr = poolDpr, motion, travelPx = 0, reprojPsu = null, srcRect = null, baseTheta = 0, echart = null, seen = null }) {
+  function applyPlannedBlur(runPass, { G, gW, gH, scalePx, dstW, dstH, dpr = poolDpr, motion, travelPx = 0, reprojPsu = null, srcRect = null, baseTheta = 0, echart = null, shade = false, seen = null }) {
     const s = activeChartSlot || chartSlots[0];
     if (!s || !s.sharpTex || !s.tmpTex || !motion || !(motion.open > 0)) return false;
     const plan = blurPlanFor(motion, travelPx, Math.min(gW, gH));
@@ -714,7 +714,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const res = runPlannedBlur(
       runPass, srcTex, null, dstW, dstH,
       { fbo: s.tmpFbo, tex: s.tmpTex, w: s.w, h: s.h, srgb: s.tmpSrgb },
-      { G, gW, gH, scalePx, motion, echart, srcFlipY: chartSrcFlipped ? 1 : 0, srcLinear, dstLinear: 0, dpr, reprojPsu, srcRect, baseTheta, seen },
+      { G, gW, gH, scalePx, motion, echart, shade, srcFlipY: chartSrcFlipped ? 1 : 0, srcLinear, dstLinear: 0, dpr, reprojPsu, srcRect, baseTheta, seen },
       plan,
     );
     gl.bindVertexArray(null);
@@ -1634,7 +1634,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     }
     if (useChartBlur || useFastBlur) {
       if (!native && !hasRingSlot && !(isRingE && ringAnchorKey) && !uploadChartCanvas(sourceCanvas)) return failBlur2D(true);
-      info = applyFastBlur({ isEuclid: kind === 'E', G, gW: W, gH: H, scalePx: kind === 'E' ? scaleE : G.Rpx, dstW: wPx, dstH: hPx, dpr, motion: motion2d, travelPx: effTravel2d, baseTheta, echart, seen: kind === 'H' ? shown(args.pictureKey) : null });
+      info = applyFastBlur({ isEuclid: kind === 'E', G, gW: W, gH: H, scalePx: kind === 'E' ? scaleE : G.Rpx, dstW: wPx, dstH: hPx, dpr, motion: motion2d, travelPx: effTravel2d, baseTheta, echart, shade: !!args.shade, seen: kind === 'H' ? shown(args.pictureKey) : null });
     } else {
       if (!flowBlur.uploadCanvas(sourceCanvas)) return failBlur2D(true);
       info = flowBlur.applyBlur({ kind, gW: W, gH: H, cxL: G.cx, cyL: G.cy, scalePx: kind === 'E' ? scaleE : G.Rpx, dstW: wPx, dstH: hPx, motion: { ...motion2d, open: exposureSpan(motion2d) } });

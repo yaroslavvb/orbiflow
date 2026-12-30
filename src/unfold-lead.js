@@ -638,6 +638,14 @@ export function crownWay(a, scene, ball, ends, cell, N) {
     const [h, r] = line(m), c = r * Math.cos(phi), n = r * Math.sin(phi);
     return [0, 1, 2].map((i) => D[i] * h + ey[i] * c + N[i] * n);
   };
+  /** What the place q beside the crown is on it: straight out from its axis on the gap, the cup's wall and an open end (and beside them as far out as they are), from the ball's middle on the neck; null for one nearer to the ball or to another end. */
+  a.onto = (q) => {
+    const h = dot(q, D), w = addScaled(q, D, -h), r = Math.max(1e-12, Math.hypot(...w)), g = Math.atan2(r, h);
+    if (!(g < far)) return null;
+    if (!(h > e.rimH)) return g < prof.foot ? scale(q, prof.at(g) / Math.hypot(h, r)) : null;
+    const up = (h - cup.h0) / cup.topAt(Math.atan2(dot(w, cup.out(TAU / 4)), dot(w, cup.e1)));
+    return addScaled(scale(D, h), w, (up <= 0 ? e.rimR : up < 1 ? cup.rho * (1 + 0.42 * up ** 1.5) : rim.r + cup.lean * Math.max(0, h - cup.h0 - cup.body - rim.high)) / r);
+  };
   const slope = R * (far - prof.rim);                                         // (the ball's own way, where the one meets the other)
   a.put = (d, s, out) => {
     const g = Math.acos(clampNum(dot(d, D), -1, 1)), x = Math.max(0, g - prof.rim) / (far - prof.rim);

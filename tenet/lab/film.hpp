@@ -24,8 +24,9 @@ using std::min;
 using std::vector;
 
 const int PARTS = 32; // parts of the film, for each of which a way knows its bounds and the piece it is on as that part begins
-/** The way of a ball as it is seen: straight pieces from t[k] to t[k + 1], each with the leg it belongs to (the side of the knock at its outer end, or −1 − ball for a free end). */
-struct Way { int n = 0; R t[260], x[260], y[260], u[260], w[260]; int leg[260]; float x0[PARTS], x1[PARTS], y0[PARTS], y1[PARTS]; short at[PARTS]; };
+/** The way of a ball as it is seen: straight pieces from t[k] to t[k + 1], each with the leg it belongs to (the side of the knock at its outer end, or −1 − ball for a free end). It has room for 250; one that
+ *  has more is cut short and not whole. */
+struct Way { int n = 0; bool whole = true; R t[260], x[260], y[260], u[260], w[260]; int leg[260]; float x0[PARTS], x1[PARTS], y0[PARTS], y1[PARTS]; short at[PARTS]; };
 struct Saved { int E = 0; vector<R> px, py, t, cx, cy, nx, ny, lam; vector<int> first, last, ball, prv, nxt, kx, ky; };
 
 /** A number of 32 digits, as the sum of two. */
@@ -232,7 +233,7 @@ struct Film {
       for (int q = 0; q < 2 * E; q++) { const int i = ball[q], p = prv[q]; const Two dt = Two(s[i]) * (t_[q >> 1] - (p < 0 ? Two(th[i]) : t_[p >> 1])); u[q] = (Two(2.0 * kx[q]) * A + turned(kx[q], PX(q)) - (p < 0 ? Two(hx[i]) : PX(p))) / dt; w[q] = (Two(2.0 * ky[q]) * B + turned(ky[q], PY(q)) - (p < 0 ? Two(hy[i]) : PY(p))) / dt; }
       R most = 0; for (int e = 0; e < E; e++) { Two g[4]; for (int q = 2 * e; q < 2 * e + 2; q++) { const int i = ball[q], o = nxt[q]; const Two a_ = turned(kx[q], u[q]), b_ = turned(ky[q], w[q]), c = o < 0 ? Two(px[i]) : u[o], d_ = o < 0 ? Two(py[i]) : w[o], h = n[e] * (b_ - d_) - m[e] * (a_ - c); g[0] = g[0] + Two(s[i] / 2) * (c * c + d_ * d_ - a_ * a_ - b_ * b_); g[1] = g[1] + a_ - c; g[2] = g[2] + b_ - d_; g[3] = q & 1 ? g[3] - h : g[3] + h; }
         for (int k = 0; k < 4; k++) { rhs[4 * e + k] = -(k ? g[k].h : g[k].h / v0); most = max(most, fabs(rhs[4 * e + k])); } }
-      if (round > 2 && most > 0.1 * left) { left = min(left, most); break; } left = most; vector<R> in(4 * E); for (int e = 0; e < E; e++) for (int k = 0; k < 4; k++) in[4 * at[e] + k] = rhs[4 * e + k]; if (E) linear(in.data(), z.data(), 1e-24);
+      const bool enough = round > 2 && most > 0.1 * left; left = most; if (enough) break; vector<R> in(4 * E); for (int e = 0; e < E; e++) for (int k = 0; k < 4; k++) in[4 * at[e] + k] = rhs[4 * e + k]; if (E) linear(in.data(), z.data(), 1e-24);
       for (int e = 0; e < E; e++) { const R *o = &z[4 * at[e]]; t_[e] = t_[e] + Two(o[0]) / Two(v0); x[e] = x[e] + Two(o[1]); y[e] = y[e] + Two(o[2]); const Two h = Two(o[3]) / Two(r), p = n[e] - h * m[e], q = m[e] + h * n[e], l = root(p * p + q * q); n[e] = p / l; m[e] = q / l; }
     }
     X.assign(2 * N, Two()); V = X; auto fold = [](Two z, Two h, Two &way) { for (;;) { if ((z - h).h > 0) { z = h + h - z; way = -way; } else if ((z + h).h < 0) { z = -(h + h) - z; way = -way; } else return z; } };
@@ -257,7 +258,7 @@ struct Film {
   }
   void path(int i) { // the whole way of ball i; beyond its last knock it flies on to the end of time
     qx[i] = px[i]; qy[i] = py[i]; Way &W = way[i]; int n = 0, q = first[i]; R t0 = th[i], x = hx[i], y = hy[i]; while (q >= 0 && n < 240) { n = fly(W, n, t0, t[q >> 1], x, y, vx[q], vy[q], a, b, s[i], q); t0 = t[q >> 1]; x = sx(q); y = sy(q); q = nxt[q]; }
-    n = fly(W, n, t0, s[i] > 0 ? T : 0, x, y, px[i], py[i], a, b, s[i], -1 - i); if (s[i] < 0) forward(W, n, 0); W.n = n; W.t[n] = T; bounds(W);
+    n = fly(W, n, t0, s[i] > 0 ? T : 0, x, y, px[i], py[i], a, b, s[i], -1 - i); W.whole = q < 0 && n <= 250; if (s[i] < 0) forward(W, n, 0); W.n = n; W.t[n] = T; bounds(W);
   }
   void paths() { for (int i = 0; i < N; i++) path(i); }
   void bounds(Way &W) const { // of a way that goes from W.t[0] to W.t[W.n]: in each part of the film

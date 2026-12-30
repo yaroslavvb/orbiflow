@@ -86,7 +86,8 @@ On one thread of a 32-core machine at Modal, 29 Dec 2026, built as the head of `
 | 78 and 78 | 0.02 | 0.17 | 0.62 | 24 | 40 s | 71 | 5 |
 | 171 and 171 | 0.01 | 0.15 | 0.62 | 51 | 60 s | 28 | 7 |
 
-"Home" is how far from the middle the triangles stand, and "Red with blue" how often the colours knock together in such a film, before `--more`.
+"Home" is how far from the middle the triangles stand, and "Red with blue" how often the colours knock together in such a film, before `--more`. (Measured at `c7f277ad3`. What was
+mended since has done it some good: 145 films in 176 tries where that one had 133.)
 
 What makes it hard is not the number of balls as such, but how often each of them has to get past the other colour. That grows with their number, their size and
 their speed, and the nearer the triangles stand to each other. A run glides through or gets lost, and several short ones do better than a long one.
@@ -99,7 +100,7 @@ What made it fast, once it worked:
 
 - **To give up soon.** Of the time spent on turns 95 % had gone into ones that came to nothing. Most of those that succeed do so within three rounds, and how much stir the first asks for tells most of it.
 - **To solve only round a change,** with an exact factor, and to take more in only where the rim is still pulled.
-- **Hardly to try a trouble again that was in vain before.** More than half of the failures were an encounter that had come back as it was.
+- **To try a trouble that was in vain before less and less often.** More than half of the failures were an encounter that had come back as it was.
 - **To let red and blue bounce, and not only dodge.** That alone gives two to three times as many films.
 - **To forget what was promised for a way that is no more.** Two balls that have just missed each other have to keep clear for a moment longer. While that was held against them after one of them had gone another
   way, right films were called wrong in one step out of five, and half as many came of the hard ones.

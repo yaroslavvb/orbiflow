@@ -36,6 +36,7 @@ export function mirrored(G, corners, orders = []) {
     length > 3
       ? [[corners[1]], [corners[3]]]
       : [between.map(at), between.map((i) => G.mix(at(i + 1), at(i + 2), 0.5))];
+  if (!G.curvature && orders[0] === 4) flags.reverse(); // on 442 and *442, as in the full app
   const tile = (hue) => ({
     hue,
     sides: lines.map((line, i) => reflecting(G, line, i < 3 ? hue : 1 - hue)),

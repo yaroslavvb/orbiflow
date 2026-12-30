@@ -12,7 +12,7 @@ import { frameOfLine, repeatOf, UPRIGHT } from './play-line.js';
 import { snapTo, headingAt, reversed, lineAt } from './play-keep.js';
 import { encode } from './model.js';
 import { scene } from './pattern.js';
-import { weave, linesOf, cuspReach } from './weave.js';
+import { weave, linesOf, cuspReach, isLone, plainOf } from './weave.js';
 
 export const linesAbout = (m, W) => linesOf(m, W, scene(m, 3.6, { cache: false }).tiles || [], 3.2);
 
@@ -23,21 +23,17 @@ function bothWays(t, F, Fi, len, d, genLen = 0) {
 }
 
 export function createPlayWeave({ deps }) {
-  let cachedWeave = null;
+  let kept = { at: null, of: null, W: null };
 
   /** The closed lines of the surface as its numbers stand (the picture's weave, or one made for Play): null if it knows none. */
   function weaveNow(m) {
-    const wv = deps.getWeave();
-    const WEAVE = deps.getWeaveOpts();
-    const atKey = encode(m);
-    let W = wv && wv.W && wv.at === atKey && wv.W.classes
-      ? wv.W
-      : cachedWeave && cachedWeave.at === atKey && cachedWeave.W && cachedWeave.W.classes
-        ? cachedWeave.W
-        : weave(m, null, WEAVE);
-    if (!(W.lmin > 0)) W = deps.looseWeave();
-    if (W && W.classes && W.classes.length) cachedWeave = { at: atKey, W };
-    if (!W.classes || !W.classes.length) return null;
+    const wv = deps.getWeave(), at = encode(m), of = wv?.W?.classes && wv.at === at ? wv.W : null;
+    if (kept.at === at && (!of || kept.of === of)) return kept.W;
+    // (the picture's own has lines besides so that its bands cross, and those are not Play's)
+    let W = of ? plainOf(of) : weave(m, null, deps.getWeaveOpts());
+    if (!(W.lmin > 0) || (of && isLone(W))) W = deps.looseWeave();
+    if (!W?.classes?.length) return null;
+    kept = { at, of, W };
     return W;
   }
 

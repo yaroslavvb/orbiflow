@@ -10,7 +10,7 @@
 // crowd of balls a hair's breadth earlier is enough to send one anywhere: the turn that stirs least what is settled is found by linear algebra (push).
 //
 // Where nothing helps, a knock before gets another angle. Only what came of THAT knock is undone (unwind); everybody else keeps his way. So trouble stays local. Two things decide
-// how far this comes: how fast it is, for each failure costs some nine knocks and each bounce wins one; and that a trouble which was in vain before is seldom tried again (vain). A
+// how far this comes: how fast it is, for each failure costs five to nine knocks and a bounce wins one; and that a trouble which was in vain before is tried less and less often (vain). A
 // run glides through or gets lost: several short ones do better than one long one.
 //
 // In the end (--more) red and blue are made to bounce where they had only just missed: what hangs on that is undone and grown again. The film goes on from there if they meet as often
@@ -48,9 +48,9 @@ struct Grow {
 
   /** The balls at home: triangles of rows of 1, 2, 3 …, 2.3 radii apart, red's middle at −home and blue's at home. The tutorial works out the same places (particles.js), and to the last digit, for both round them. */
   void init(int n_, R r_, R T_, R v, R home, long seed) {
-    n = n_; N = 2 * n; r = r_; T = T_; speed = v; D = 2 * r; rng.seed(seed); f.make(N, r, T, v, 200 * n + 400); front[0] = 0; front[1] = T;
-    const R pitch = 2.3 * r, across = pitch * sqrt(3.0) / 2; const int rows = (int)lround((sqrt(8.0 * n + 1) - 1) / 2); int k = 0; auto on = [](R z) { return std::round(z * 0x1p30) / 0x1p30; };
-    if (n < 1 || rows * (rows + 1) / 2 != n || !(r > 0) || !(v > 0) || fabs(home) + (rows - 1) * across / 2 > f.a || (rows - 1) * pitch / 2 > f.b) { fprintf(stderr, "no triangle of %d balls of radius %g fits in the box about %g: n has to be 1, 3, 6, 10, 15 …, and r, speed and home such that they have room\n", n, r, home); exit(2); }
+    n = n_; N = 2 * n; r = r_; T = T_; speed = v; D = 2 * r; rng.seed(seed); const R pitch = 2.3 * r, across = pitch * sqrt(3.0) / 2; const int rows = n > 0 ? (int)lround((sqrt(8.0 * n + 1) - 1) / 2) : 0; int k = 0; auto on = [](R z) { return std::round(z * 0x1p30) / 0x1p30; };
+    if (n < 1 || rows * (rows + 1) / 2 != n || !(r > 0) || !(v > 0) || fabs(home) + (rows - 1) * across / 2 > Film::WIDE - r || (rows - 1) * pitch / 2 > Film::HIGH - r) { fprintf(stderr, "no triangle of %d balls of radius %g fits in the box about %g: n has to be 1, 3, 6, 10, 15 …, and r, speed and home such that they have room\n", n, r, home); exit(2); }
+    f.make(N, r, T, v, 200 * n + 400);
     for (int c = 0; c < rows; c++) for (int j = 0; j < rows - c; j++, k++) for (int b = 0; b < 2; b++) { int i = b * n + k; f.s[i] = b ? -1 : 1; f.th[i] = b ? T : 0; f.hx[i] = (b ? -1 : 1) * on(-home - (rows - 1) * across / 2 + c * across); f.hy[i] = on((j - (rows - c - 1) / 2.0) * pitch); }
   }
   void ready() { f.all1(); f.paths(); }
@@ -102,7 +102,7 @@ struct Grow {
 
   // ==== what is settled, and what comes next ==============================================================================================================================================
   bool sound() const { for (int e = 0; e < f.E; e++) { if (!(f.lam[e] > 1e-7) || !(f.t[e] > 0 && f.t[e] < T)) return false; for (int q = 2 * e; q < 2 * e + 2; q++) if (fabs(f.sx(q)) > f.a || fabs(f.sy(q)) > f.b) return false; } return true; }
-  bool valid() const { if (!sound()) return false; for (int i = 0; i < N; i++) for (int j = 0; j < i; j++) { R lo, hi; span(i, j, lo, hi); if (lo < hi && touch(i, j, lo, hi) >= 0) return false; } return true; }
+  bool valid() const { if (!sound()) return false; for (int i = 0; i < N; i++) if (!f.way[i].whole) return false; for (int i = 0; i < N; i++) for (int j = 0; j < i; j++) { R lo, hi; span(i, j, lo, hi); if (lo < hi && touch(i, j, lo, hi) >= 0) return false; } return true; }
   /** Who touches first beyond a front (0: red's, 1: blue's). */
   Event next(int side) const {
     const R t0 = front[side], t1 = side ? 0 : T, both = side ? min(front[0], front[1]) : max(front[0], front[1]); const int s = side ? -1 : 1; Event best;
@@ -124,7 +124,7 @@ struct Grow {
 
   // ==== turning balls with the least stir ===============================================================================================================================================
   static constexpr R WRONG = -1e-6, SPARE = 0.04; // radii: from when on two balls are said to overlap; and how much wider than needed a gap is opened
-  /** By how much something may come nearer: what is wrong is to be mended, and what is only near may lose half of the room there is. */
+  /** By how much something may come nearer: what is wrong is to be mended, and what is only near has to keep a thousandth of a radius, or half of the room there is where that is less. */
   R room(R g) const { return g < 0 ? g : max(g - 1e-3 * r, 0.5 * g); }
   void strains(vector<Strain> &out, const vector<char> *some) const { // all that is wrong or nearly so; or for some balls only
     out.clear(); auto add = [&](int kind, R gap) -> Strain & { Strain c; c.kind = decltype(c.kind)(kind); c.gap = gap; out.push_back(c); return out.back(); };
@@ -249,7 +249,8 @@ struct Grow {
   /** The velocities (v: of its first ball, then of its second) with which the balls of a knock leave it, outward, if it is turned by the angle c; they come with a and b. False where they would not meet. */
   bool leave(const R *a, const R *b, R x, R y, R c, R *v) const { R X = cos(c) * x - sin(c) * y, Y = sin(c) * x + cos(c) * y, k = (a[0] - b[0]) * X + (a[1] - b[1]) * Y; v[0] = a[0] - k * X; v[1] = a[1] - k * Y; v[2] = b[0] + k * X; v[3] = b[1] + k * Y; v[4] = X; v[5] = Y; return k < -0.03 * speed; }
   void put(int e, const R *v) { int i = f.ball[2 * e], j = f.ball[2 * e + 1]; f.px[i] = v[0]; f.py[i] = v[1]; f.px[j] = v[2]; f.py[j] = v[3]; f.nx[e] = v[4]; f.ny[e] = v[5]; }
-  /** Two of one colour have met, in knock e, and are free from there on; they came with a and b. One of `most` other angles for it, of which the best are tried: those that look better than `now`. */
+  /** Two of one colour have met, in knock e, and are free from there on; they came with a and b. `tries` other angles for it are
+   *  rated, and the best of them tried, `most` at the most, if they look better than `now`. */
   bool turned(int e, const R *a, const R *b, int tries, R least_, R widest, int power, R dear, R luck, int most, R now) {
     const int i = f.ball[2 * e], j = f.ball[2 * e + 1]; const R x = f.sx(2 * e), y = f.sy(2 * e), X = f.sx(2 * e + 1), Y = f.sy(2 * e + 1), t = f.t[e], nx = f.nx[e], ny = f.ny[e]; R v[6]; vector<Plan> plans;
     for (int z = 0; z < tries; z++) { const R c = (u() < 0.5 ? -1 : 1) * (least_ + widest * pow(u(), power)); if (leave(a, b, nx, ny, c, v)) plans.push_back({price(i, x, y, t, v[0], v[1], j) + price(j, X, Y, t, v[2], v[3], i) + dear * fabs(c) + luck * u(), c, 0, 0, 0, 0, 0}); } cheapest(plans);
@@ -257,7 +258,8 @@ struct Grow {
   }
   /** Two of one colour meet at a front: they bounce. If what comes of that looks like trouble, the knock is turned a little, by what happened before, to an angle that looks better. */
   void bounce(int side, const Event &ev, bool aimed) {
-    const int i = ev.i, j = ev.j; const R t = ev.t; if (!open(i, t) || !open(j, t)) unwind({{i, t}, {j, t}}); R a[4], b[4], v[6]; f.where(i, t - f.s[i] * 1e-9, a); f.where(j, t - f.s[j] * 1e-9, b);
+    const int i = ev.i, j = ev.j; const R t = ev.t; if (!open(i, t) || !open(j, t)) { unwind({{i, t}, {j, t}}); return; } // look again who meets next: what hung on them may reach back, by way of the other colour, to before this moment
+    R a[4], b[4], v[6]; f.where(i, t - f.s[i] * 1e-9, a); f.where(j, t - f.s[j] * 1e-9, b);
     const int e = f.insert(i, j, t); leave(a + 2, b + 2, f.nx[e], f.ny[e], 0, v); put(e, v); front[side] = t; forget(i, t); forget(j, t); ready(); if (!aimed) return; const R now = later(i) + later(j); if (now >= 0.25) turned(e, a + 2, b + 2, 60, 0.02, 1.2, 3, 0.25, 0, 4, now - 0.1);
   }
   /** Plans for a knock of i and j at t, whose centres then lie along (x, y): how hard, and on which side. `free`: j's way beyond is open too. */
@@ -274,11 +276,11 @@ struct Grow {
     const int e = f.insert(i, j, t); if (p.side < 0) { f.nx[e] *= -1; f.ny[e] *= -1; } f.px[i] = p.u; f.py[i] = p.w; forget(i, t); if (free) { f.px[j] = p.U; f.py[j] = p.V; forget(j, t); } if (!solve() || f.lam[e] < softest * speed) return false;
     if (free) for (int side = 0; side < 2; side++) pullBack(side, f.t[e]); return valid() || (push(rounds) && f.lam[e] > softest * speed);
   }
-  /** Red and blue meet at a front. They bounce, or the one that comes is turned so that they miss, on this side or on the other. */
+  /** Red and blue meet at a front. They bounce, or the one that comes is turned so that they miss, on this side or on the other. False if nothing helps. */
   bool meet(int side, const Event &ev) {
-    const int i = ev.i, j = ev.j; const R s = side ? -1 : 1; if (!open(i, ev.t)) unwind({{i, ev.t}}); Near m; if (!nearestTo(i, j, ev.t, side ? 0 : ev.t, side ? ev.t : T, D, m)) { front[side] = ev.t; return true; }
+    const int i = ev.i, j = ev.j; const R s = side ? -1 : 1; if (!open(i, ev.t)) { unwind({{i, ev.t}}); return true; } Near m; if (!nearestTo(i, j, ev.t, side ? 0 : ev.t, side ? ev.t : T, D, m)) { front[side] = ev.t; return true; }
     const R t = m.t, sg = m.i == i ? 1 : -1; Kept was, got; keep(was); R score = 1e9; auto take = [&](R c) { c += 0.1 * u(); if (c < score) { score = c; keep(got); } }; const bool free = open(j, t), loose = free || cone(j, t) <= 4;
-    if (u() < 0.95 && (loose || u() < 0.3)) { vector<Plan> plans; knocks(i, j, t, sg * m.x, sg * m.y, loose, 0.12, 120, plans); for (int k = 0; k < min(2, (int)plans.size()) && score > 1e8; k++) { if (loose && !free) unwind({{j, t}}); if (hit(i, j, t, plans[k], loose, 0.05, 5)) take(later(i) + (loose ? later(j) : 0.3) - 0.4); back(was); } }
+    if (u() < 0.95 && (loose || u() < 0.3)) { vector<Plan> plans; knocks(i, j, t, sg * m.x, sg * m.y, loose, 0.12, 120, plans); for (int k = 0; k < min(2, (int)plans.size()) && score > 1e8; k++) { if (loose && !free) unwind({{j, t}}); Near z; if (nearestTo(i, j, t, t - 0.01, t + 0.01, 1.01 * D, z) && hit(i, j, t, plans[k], loose, 0.05, 5)) take(later(i) + (loose ? later(j) : 0.3) - 0.4); back(was); } } // unless what came of j had moved i as well
     if (score > 1e8 || (score > 0.8 && u() < 0.2)) for (int far = 0; far < 2 && (score > 1.2 || u() < 0.2); far++) {
       const R past = min(T, max(0.0, t + s * 0.05)); promised[key(i, j)] = s > 0 ? pair<R, R>(min(t, front[1]), past) : pair<R, R>(past, max(t, front[0])); Pass p; p.i = i; p.j = j; p.t = t; p.x = m.x; p.y = m.y; p.far = far; if (push(14, Aim(), p)) take(later(i) + 0.1 * far); back(was);
     }
@@ -300,7 +302,8 @@ struct Grow {
   }
 
   // ==== the film ==========================================================================================================================================================================
-  void halves() { // each colour alone, to the middle
+  void halves() { // from nothing: each colour alone, to the middle
+    f.E = 0; std::fill(f.first.begin(), f.first.end(), -1); f.last = f.first; promised.clear(); vain.clear(); front[0] = 0; front[1] = T;
     for (int side = 0; side < 2; side++) {
       R q = 0; for (int i = side * n; i < side * n + n; i++) { f.px[i] = gauss(); f.py[i] = gauss(); q += f.px[i] * f.px[i] + f.py[i] * f.py[i]; } q = speed * sqrt(n / q); for (int i = side * n; i < side * n + n; i++) { f.px[i] *= q; f.py[i] *= q; } ready();
       for (;;) { Event b; for (int i = side * n; i < side * n + n; i++) for (int j = side * n; j < i; j++) { R t = touch(i, j, front[side], b.any ? b.t : T / 2); if (t >= 0 && (!b.any || (side ? t > b.t : t < b.t))) b = {true, true, i, j, t}; } if (!b.any) break; bounce(side, b, false); } front[side] = T / 2;
@@ -312,7 +315,7 @@ struct Grow {
     vector<int> trouble(N, 0); for (long k = 0; !done() && !over(); k++) {
       const int side = front[0] >= T || (front[1] > 0 && T / 2 - front[1] < front[0] - T / 2) ? 1 : 0; Event e = next(side); if (!e.any) { front[side] = side ? 0 : T; continue; } if (k % 64 == 63) for (int &z : trouble) z -= z / 4;
       if (e.same) { bounce(side, e, true); if (!sound()) again(e.i, e.t, 1); continue; }
-      R o[4]; f.where(e.i, e.t, o); int &known = vain[{e.i, e.j, (int)lround(e.t * 500), (int)lround(o[0] * 1000), (int)lround(o[1] * 1000)}]; const int c = known; if (u() * (c + 1) <= 1 && meet(side, e)) { trouble[e.i]++; continue; } // what was in vain before is hardly tried again
+      R o[4]; f.where(e.i, e.t, o); int &known = vain[{e.i, e.j, (int)lround(e.t * 500), (int)lround(o[0] * 1000), (int)lround(o[1] * 1000)}]; const int c = known; if (u() * (c + 1) <= 1 && meet(side, e)) { trouble[e.i]++; continue; } // what was in vain before is tried less and less often
       known++; trouble[e.i] += 2; for (int z = 0; z < 3 && !upstream(e, 3 + 0.4 * trouble[e.i] + c + z); z++) ;
     }
     return done();
@@ -337,11 +340,12 @@ template <class V> void take(const string &text, const char *name, V &v) { size_
 #define LIST(DO) DO(px, f.N) DO(py, f.N) DO(first, f.N) DO(last, f.N) DO(t, f.E) DO(cx, f.E) DO(cy, f.E) DO(nx, f.E) DO(ny, f.E) DO(ball, 2 * f.E) DO(prv, 2 * f.E) DO(nxt, 2 * f.E) DO(kx, 2 * f.E) DO(ky, 2 * f.E)
 
 int main(int argc, char **argv) {
-  std::map<string, string> a; for (int i = 1; i + 1 < argc; i += 2) a[string(argv[i]).substr(2)] = argv[i + 1]; auto num = [&](const char *k, double d) { return a.count(k) ? atof(a[k].c_str()) : d; };
-  string given; if (a.count("in")) { std::stringstream s; s << std::ifstream(a["in"]).rdbuf(); given = s.str(); } auto head = [&](const char *k, double d) { size_t p = given.find("\"" + string(k) + "\":"); return p == string::npos ? num(k, d) : atof(given.c_str() + p + strlen(k) + 3); };
-  Grow G; Film &f = G.f; const int n = (int)head("n", 10); const long seed = (long)num("seed", 1); const double home = head("home", 0.62); G.init(n, head("r", 0.045), 6, head("speed", 0.33), home, seed);
+  std::map<string, string> a; for (int i = 1; i < argc; i += 2) { const string k = argv[i]; bool known = false; for (const char *z : {"--n", "--r", "--speed", "--home", "--seed", "--secs", "--more", "--each", "--in", "--out"}) known = known || k == z; if (!known || i + 1 == argc) { fprintf(stderr, "%s: %s\n", k.c_str(), known ? "its value is missing" : "not known here"); return 2; } a[k.substr(2)] = argv[i + 1]; }
+  auto num = [&](const char *k, double d) { return a.count(k) ? atof(a[k].c_str()) : d; };
+  string given; if (a.count("in")) { std::stringstream s; s << std::ifstream(a["in"]).rdbuf(); given = s.str(); if (given.empty()) { fprintf(stderr, "%s: nothing to read there\n", a["in"].c_str()); return 1; } } auto head = [&](const char *k, double d) { size_t p = given.find("\"" + string(k) + "\":"); return p == string::npos ? num(k, d) : atof(given.c_str() + p + strlen(k) + 3); };
+  Grow G; Film &f = G.f; const int n = (int)head("n", 10); const long seed = (long)(a.count("seed") ? num("seed", 1) : head("seed", 1)); const double home = head("home", 0.62); G.init(n, head("r", 0.045), 6, head("speed", 0.33), home, seed);
   const auto t0 = std::chrono::steady_clock::now(); auto sec = [&] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(); }; const double secs = num("secs", 20), more = num("more", 0), each = num("each", 4); bool done;
-  if (given.empty()) { G.halves(); done = G.grow([&] { return sec() > secs; }) && G.finish(); }
+  if (given.empty()) do { G.halves(); done = G.grow([&] { return sec() > secs; }) && G.finish(); } while (!done && sec() < secs); // it grew, and two balls graze each other: from the beginning
   else { f.E = (int)head("E", 0);
 #define TAKE(name, m) take(given, #name, f.name);
     LIST(TAKE) G.front[0] = G.T; G.front[1] = 0; G.ready(); done = G.finish(); }

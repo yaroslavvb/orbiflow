@@ -12,6 +12,7 @@ import { createChainGL } from '../src/chain-gl.js';
 import { resetFlags } from '../src/flags.js';
 import { MIRROR_INK } from '../src/marks.js';
 import { createTape, createTapeGL } from '../tools/lib/gl-tape.mjs';
+import { euclidChartGeom } from '../src/euclid-chart.js';
 
 function chainOnTape() {
   resetFlags();
@@ -66,6 +67,21 @@ test('and in the flat plane: a mirror of a mesh print\'s marks is sampled for th
   assert.equal(chain.blurCanvas2D({ paintMesh: () => true, marks, W, H, dpr: 2, cx: W / 2, cy: H / 2, Rpx: 300, scaleE: 120, kind: 'E', chart: 'plane', zoom: 1, motion }), true);
   assert.equal(seen.length, 1);
   assert.ok(seen[0].drawn && seen[0].line && seen[0].line.kind === 'mirror', 'the plane\'s mirror is drawn and sampled');
+  assert.deepEqual(tape.refusals, []);
+});
+
+// The ball stands in its light, and what is painted on it goes by under that: it is laid on the exposed picture, in the screen's own values, by the law that the card has at rest (QUEUE.md, item 65; until Tue 29 Dec 2026 the canvas laid a law of its own over it).
+test('a painted picture that goes through the shutter on Riemann\'s sphere has the ball\'s shade from the pass that comes to the screen, and once; where nobody asks for it there is none', () => {
+  const { chain, tape } = chainOnTape(), W = 900, H = 700, motion = { kind: 'E', X: { k: 0, br: 1.5, bi: 0 }, open: 1 / 30, step: 1 / 60, frameT: 1 / 60, passes: 2, taps: 12 };
+  chain.prepareChartShutter();
+  const told = (more) => {
+    const G = euclidChartGeom('riemann', W, H, { subtype: 'wallpaper' }), from = tape.lines.length;
+    assert.equal(chain.blurCanvas2D({ paintMesh: () => true, W, H, dpr: 2, cx: G.cx, cy: G.cy, Rpx: G.Rpx, scaleE: 140, kind: 'E', chart: 'plane', euclidChart: 'riemann', euclidGeom: G, zoom: 1, motion, ...more }), true);
+    return tape.lines.slice(from).flatMap((l) => { const at = /uniform1f\(uShade@[^,]*, ([\d.]+)\)/.exec(l); return at ? [Number(at[1])] : []; });
+  };
+  const lit = told({ shade: true });
+  assert.ok(lit.length >= 1 && lit.at(-1) === 1 && lit.slice(0, -1).every((v) => v === 0), `with it: ${lit}`);
+  assert.ok(told({}).every((v) => v === 0), 'without');
   assert.deepEqual(tape.refusals, []);
 });
 

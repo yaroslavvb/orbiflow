@@ -80,7 +80,7 @@ const families = {
   x: () => row(anywhere, [mul(rotation(PI), level)], [crosscap], cube),
   nn: (n) => row(S.polar(0.95, 0.27), [rotation(TAU / n)], poles('cone', n), lune(n)),
   '*nn': (n) =>
-    row(S.polar(1.05, PI / (1.9999 * n)), [meridian(0), meridian(PI / n)], poles('corner', n), lune(n)),
+    row(S.polar(1.05, PI / (1.9999 * n)), [meridian(0), meridian(PI / n)], poles('corner', n), lune(n, PI)),
   'n*': (n) => row(beside(n), [rotation(TAU / n), level], [feature('cone', north, n), mirror], lune(n)),
   nx: (n) =>
     row(beside(n), [mul(rotation(PI / n), level)], [feature('cone', north, n), crosscap], lune(2 * n)),
@@ -88,7 +88,7 @@ const families = {
   'n*n'(_, n) {
     const cone = equator(PI / (2 * n));
     const features = [feature('cone', cone, 2), feature('corner', north, n)];
-    return row(beside(n), [meridian(0), S.turn(cone)], features, lune(2 * n));
+    return row(beside(n), [meridian(0), S.turn(cone)], features, lune(2 * n, PI / (2 * n)));
   },
   // The pyritohedral group has the three coordinate mirrors of a cube. A
   // third-turn about its body diagonal cycles them.
@@ -103,7 +103,7 @@ const families = {
       ...solid,
       steps: [S.reflect(dual[0]), cycle],
       features: [feature('cone', cone, 3), feature('corner', apply(cycle, dual[0]), 2)],
-      tiles: mirrored(S, dual),
+      tiles: mirrored(S, dual.map((p) => apply(S.reflect(dual[0]), p))), // the light one of the full app
     };
   },
   '.': () => rosette([], 0, feature('free', north)),
@@ -120,12 +120,13 @@ const families = {
   '*nnn': (...orders) => polyhedral(orders, true),
 };
 
-// A saved view is a turn.
+// A saved view is a turn, and on a map that repeats a slide of its sheet.
+const savedView = (numbers) => turnOf(numbers.slice(0, 4));
 const viewOf = (m) => ({ numbers: quaternionOf(m) });
 
 export function sphere({ sig, type, orders, corners }) {
   const family = families[sig] ?? families[type];
-  const found = { opening: lateral, savedView: turnOf, viewOf, ...family(...orders, ...corners) };
+  const found = { opening: lateral, savedView, viewOf, ...family(...orders, ...corners) };
   // The full app never stands on a sphere behind a mirror, and both sides of one have
   // the same view.
   const mirror = found.steps.find((M) => S.hand(M) < 0);
