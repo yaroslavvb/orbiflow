@@ -227,6 +227,8 @@ test('and where a tube is taken from its ring or its strip to another view in th
       const row = [], over = []; for (let i = 1; i <= 12; i++) { geom = i % 6 < 3 ? one : other; if (i % 3) S.slide('Length', S.c.len * (1 + 0.012 * i)); setRingRound(waistLength(S.m), ringRound().repeats); const p = S.picture(); row.push(p.shows); over.push(+p.wentOver); }
       assert.deepEqual(row, [0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0], says); assert.deepEqual(over, [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], says);
       const piece = S.loop.getDomain(); assert.ok(S.isAtRest(), says); for (let i = 0; i < 30; i++) S.picture(); assert.equal(S.loop.getDomain(), piece, says);
+      // (and a picture that is drawn once more, for where another view stands, has the piece of now made for it there and then: page-loop.js, drawApart)
+      S.slide('Length', S.c.len); assert.equal(S.picture().shows, 0, says); geom = other; const { slidPictures } = S.loop.stats(); assert.ok(S.loop.drawAgain(), says); assert.equal(S.loop.stats().slidPictures, slidPictures + 1, says);
     } finally { S.restore(); setRingRound(2.4); }
   }
 });
@@ -261,6 +263,18 @@ test('on those two a piece of several copies shows its ink as far out in the fun
       }
       assert.ok(over === 2 && S.isAtRest() && row[45] < first.flare - 0.2 && row.at(-1) > first.flare - 1e-3 && row.at(-1) === S.loop.getDomain().flare, `${says}: it went over ${over} times, and the ink goes out to ${row.at(-1)}, from ${row[45]}, as it did to ${first.flare}`);
       if (stopped) assert.equal(S.loop.isRunning(), false, `${says}: and it rests`);
+    } finally { S.restore(); setRingRound(2.4); }
+  }
+});
+
+test('and what is still to come of that ink is there at once where the view changes meanwhile, or the colors do', () => {
+  for (const what of ['view', 'colors']) {
+    let geom = strip, told = null; const S = jetsOn('ff', { tc: 'c2.1', geom: () => geom(), stopped: true }), { render } = S.loop.gl; S.loop.gl.render = (frame) => { told = frame.slide?.flare; return render(frame); };
+    try {
+      standOnBand(S.m); refresh(S.m); for (let i = 1; i <= 80; i++) { if (i <= 12) S.slide('Length', S.c.len * (1 + 0.015 * i)); else if (i > 45 && i <= 57) S.slide('Length', S.c.len * (1.18 - 0.015 * (i - 45))); setRingRound(waistLength(S.m), ringRound().repeats); S.picture(); }
+      const { flare } = S.loop.getDomain(); assert.ok(S.isAtRest() && told < flare - 0.05, `${what}: ${told} of ${flare}`);
+      if (what === 'view') geom = () => chartGeom('band', 1300, 800); else { tcSet({ ...tcParse('c3.1'), sig: tcSigOf(S.m) }); S.loop.ensureDomain(true, S.loop.captureOldPicToDom()); assert.ok(S.loop.getDomain().flare > told, what); }
+      S.picture(); assert.equal(told, undefined, what);
     } finally { S.restore(); setRingRound(2.4); }
   }
 });
