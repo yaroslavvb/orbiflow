@@ -31,11 +31,11 @@ export function createPagePick({ page, ask, parts, dom: { still } }) {
   /** Is it a tube on its ring? A place of that is told at its top, where the same stands: ring-chart.js, nearTop. */
   const onTubeRing = () => page.view.m?.kind === 'H' && isRingChart(page.view.chartKind), near = (p) => (p && onTubeRing() ? nearTop(p) : p);
   /**
-   * What stands at the place p of a hyperbolic picture, or so near it, by the copies of the surface round p (pattern.js, playableNearH); null where the scene has to say: on a flat surface and a round one, on a tube's ring, whose scene is a few dozen tiles, and where those copies are too many.
+   * What stands at the place p of a hyperbolic picture, or so near it, by the copies of the surface round p (pattern.js, playableNearH); null where the scene has to say: on a flat surface and a round one, and where those copies are too many.
    * Whoever asks after a cusp asks this. A cusp holds all that lies within its horocycle, and the scene of the half-plane and of the band has no cusp whose own point is past the picture's sides, however wide it comes in: a right click
    * found nothing at a quarter of the places at which a click plays there, and a click none either where the whole scene was at hand (QUEUE.md, item 58; until Tue 29 Dec 2026).
    */
-  const standsRound = (p, reach) => { const m = page.view.m; return m.kind === 'H' && !m.st.elementary && !onTubeRing() ? playableNearH(m, p, reach) : null; };
+  const standsRound = (p, reach) => { const m = page.view.m; return m.kind === 'H' && !m.st.elementary ? playableNearH(m, p, reach) : null; };
   /** The scene sc with the cusps, and the corners at infinity, that stand there. */
   const withCusps = (sc, p, reach) => { const own = sc && standsRound(p, reach); return own ? { ...sc, ideal: own.ideal, tips: own.tips } : sc; };
 
