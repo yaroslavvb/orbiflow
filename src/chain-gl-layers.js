@@ -16,7 +16,7 @@ import { colorAt, parseHexRgb, safeHexRgb } from './gl-math.js';
 import { DEFAULT_RING_HALF, faded, inkOf, MARK_RIM, LIT_MARK, LIT_LINE, GLOW, BEYOND_FLUID, BEYOND, ZERO4, toColor3, toColor4Over, bindChartProgram, uploadSubBuf, drawConeInsts, writeInstMat3, writeConeInst, projectPointCulled, funnelSeen } from './chain-gl-insts.js';
 import { drawRibbonsLayer, drawBandField, drawLineField, comesInSight, largestPx, middleScale, strandsOf } from './chain-gl-ribbons.js';
 import { drawLinesLayer } from './chain-gl-lines.js';
-import { isBareByRim, tellRim } from './chain-gl-rim.js';
+import { isBareByRim, smallOf, tellRim } from './chain-gl-rim.js';
 import { drawWeaveLayer } from './chain-gl-weaves.js';
 import { isLaidFlat } from './chain-gl-flat.js';
 import { FINE_PX } from './smooth.js';
@@ -428,6 +428,7 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
     drawGround: !fluidMarks && params.drawGround !== false, drawCones: !!params.drawCones,
     drawLines, useCull: params.useCull !== false, noLines: !!params.noLines, marksOff: !!params.marksOff,
   });
+  frame.small = smallOf(frame);
 
   gl.disable(gl.DEPTH_TEST);
   gl.disable(gl.CULL_FACE);
