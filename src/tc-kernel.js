@@ -26,12 +26,12 @@
 // fluid-domain.js what it needs to build the kernel's piece, and jets.js what it needs to lay the copies.
 // Pure: no DOM, no WebGL.
 
-import { ORIGIN, mulInto, tx } from './hyp.js';
+import { ORIGIN, isBesideH, mulInto, tx } from './hyp.js';
 import { invMove, isMark, markOf, modelOf } from './flat.js';
 import { stepOf } from './tree.js';
 import { wayTo } from './tile-locate.js';
 import {
-  I3, mul3, apply3, invIso, flipsIso, moveOf, fixOf, gapOf, isBesideH, inSteps, cayleyBall, cayleyBallBy, wordOf, mapBall, relationLatticeBy, latticeAdd, latticeHas, dirichletFaces, dirichletCell,
+  I3, mul3, apply3, invIso, flipsIso, moveOf, fixOf, gapOf, inSteps, cayleyBall, cayleyBallBy, wordOf, mapBall, relationLatticeBy, latticeAdd, latticeHas, dirichletFaces, dirichletCell,
   standardGensBy, smallerSetsBy, rankBound, describeIso, imageOf, valKey, valMul, valInv, valIsId, flowValue, flowOf, permId, permShift, permCycles, offsetsWith, offsetsFit, twistSums, turningsOf, wordText, reduceWord, gcd, mod,
 } from './tc-group.js';
 import { shapeOfKey, tcGet, tcImages, tcInfo, tcIsPlain, tcText, tcSetInfo, tcLive, tcUid, tcRewrite, tcEffective, tcStep, tcBeats, TC_PERIOD } from './tc-store.js';
@@ -1032,12 +1032,15 @@ export const slideValue = (mul, N, pa, pb) => (i, j) => mul[pa[mod(i, pa.length)
 /**
  * The walls of the surface's own piece, each with the value `vi` of the symmetry across it (undefined where the
  * generators do not give it), and after them those that the fluid's piece lacks (tc-walls.js), without which no piece of
- * its copies closes. `words`: wallWords; `std`: the values of the standard generators (tcCheck).
+ * its copies closes. Where one of the fluid's is right to eleven digits it stands here as it is, and else as it was told.
+ * (Over a far one with seven, until Wed 30 Dec 2026, the way home from a far copy ended up to a unit beside the piece's own
+ * point: after such a step of a slider the offsets were another map's, or fitted no more. It was so on 1,610 of 32,768
+ * steps, over 55 surfaces, and is on none.) `words`: wallWords; `std`: the values of the standard generators (tcCheck).
  */
-export const valuedWalls = (grp, base, words, std, Q, m) => [...grp.faces, ...grp.walls.all.slice(grp.faces.length)].map((M, i) => ({
-  g: M, gInv: grp.kind === 'H' && base.walls[i] ? Array.from(base.walls[i].gInv) : invIso(grp.kind, M), w: apply3(M, grp.p0),
-  vi: Q.index.get(valKey(valueOfWord(words[i], std, m))),
-}));
+export const valuedWalls = (grp, base, words, std, Q, m) => grp.walls.all.map((M, i) => {
+  const own = grp.kind === 'H' && base.walls[i], isRight = own && M.every((x, k) => Math.abs(x - own.g[k]) <= 1e-11 * M[8]), g = isRight ? Array.from(own.g) : M;
+  return { g, gInv: isRight ? Array.from(own.gInv) : invIso(grp.kind, M), w: apply3(g, grp.p0), vi: Q.index.get(valKey(valueOfWord(words[i], std, m))) };
+});
 
 /** One symmetry of each of the N values, a near one: a walk over the walls. Null where the walls do not reach them all. */
 function repsOf(walls, mulTab, N) {

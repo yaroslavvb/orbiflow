@@ -64,8 +64,11 @@ export function invInto(out, M) {
   return out;
 }
 export const det = (M) => M[0] * (M[4] * M[8] - M[5] * M[7]) - M[1] * (M[3] * M[8] - M[5] * M[6]) + M[2] * (M[3] * M[7] - M[4] * M[6]);
-/** -1 for a motion that turns the plane over, 1 for any other. */
-export const flipOf = (M) => (det(M) < 0 ? -1 : 1);
+/**
+ * -1 for a motion that turns the plane over, 1 for any other. (Of one that leads twelve units off and more the determinant has no digit left, and not even its sign: a mirror 13.9 away was a turn about a cusp. What lies to the left across
+ * the way that it comes from has to be to the left across the way that it goes: that is told by the same numbers to their last digits)
+ */
+export const flipOf = (M) => ((M[8] > 50 ? (M[0] * M[7] - M[1] * M[6]) * M[5] + (M[4] * M[6] - M[3] * M[7]) * M[2] : det(M)) < 0 ? -1 : 1);
 
 export const rot = (a) => { const c = Math.cos(a), s = Math.sin(a); return [c, -s, 0, s, c, 0, 0, 0, 1]; };
 export const ROT_PI = [-1, 0, 0, 0, -1, 0, 0, 0, 1];
@@ -116,6 +119,14 @@ export function turnAbout(p, a) {
 // ---- measuring
 /** The distance between two points (from the difference of the two, so that it is exact for near points too). */
 export function dist(p, q) { const a = p[0] - q[0], b = p[1] - q[1], c = p[2] - q[2], m = a * a + b * b - c * c; return 2 * Math.asinh(Math.sqrt(m > 0 ? m : 0) / 2); }
+/**
+ * Whether the place (x, y) of the hyperboloid and the one that is so much farther on lie no farther apart than a way whose square is `near2` (a short one), to the last digits however far out they are: what is across the way out counts
+ * as it is, and what is along it as a share of the height.
+ */
+export function isBesideH(x, y, dx, dy, near2) {
+  const h2 = 1 + x * x + y * y, d2 = dx * dx + dy * dy, along = x * dx + y * dy;
+  return d2 < near2 * h2 && d2 * h2 - along * along < near2 * h2;
+}
 /** The signed distance of the point p from the line n (positive on the side n points to). */
 export const side = (p, n) => Math.asinh(mdot(p, n));
 /** The foot of the perpendicular from p on the line n. */

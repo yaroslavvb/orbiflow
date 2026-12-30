@@ -24,7 +24,7 @@
 // are linear equations again, with those signs in them (relationLattice with `signs`).
 // Pure: no DOM, no WebGL.
 
-import { I3, mul as mul3, apply as apply3, det as det3, mdot, unitPt, unitLn } from './hyp.js';
+import { I3, mul as mul3, apply as apply3, det as det3, flipOf, isBesideH, mdot, unitPt, unitLn } from './hyp.js';
 import { dot3, cross3, norm3 as unit3, invIso, mod } from './gl-math.js';
 import { solveOffsets } from './tc-offset-solve.js';
 import { tsHash } from './tile-set.js';
@@ -60,26 +60,14 @@ export function inSteps(work) {
   return { on, get() { while (on()); return found; } };
 }
 
-/**
- * Whether an isometry turns the surface over. (Of a motion of the hyperbolic plane that leads twelve units off and more the determinant has no digit left, and not even its sign: a mirror 13.9 away was a turn about a cusp. What lies
- * to the left across the way that it comes from has to be to the left across the way that it goes: that is told by the same numbers to their last digits)
- */
-export const flipsIso = (kind, M) => (kind === 'E' ? M[0] * M[4] - M[1] * M[3] < 0
-  : kind === 'H' && M[8] > 50 ? (M[0] * M[7] - M[1] * M[6]) * M[5] + (M[4] * M[6] - M[3] * M[7]) * M[2] < 0 : det3(M) < 0);
+/** Whether an isometry turns the surface over. */
+export const flipsIso = (kind, M) => (kind === 'E' ? M[0] * M[4] - M[1] * M[3] < 0 : kind === 'H' ? flipOf(M) < 0 : det3(M) < 0);
 /** A point of the model, put back on it exactly (tc-kernel.js and tc-copies.js take it). */
 export const fixOf = (kind) => (kind === 'H' ? onH : kind === 'S' ? unit3 : (x) => [x[0], x[1], 1]);
 /** How far apart the points a and b of the model are (in the geometry's own measure). */
 export const gapOf = (kind, a, b) => (kind === 'H' ? Math.acosh(Math.max(1, a[2] * b[2] - a[0] * b[0] - a[1] * b[1]))
   : kind === 'S' ? Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])))
     : Math.hypot(a[0] - b[0], a[1] - b[1]));
-/**
- * Whether the place (x, y) of the hyperboloid and the one that is so much farther on lie no farther apart than a way whose square is `near2` (a short one), to the last digits however far out they are: what is across the way out counts
- * as it is, and what is along it as a share of the height.
- */
-export function isBesideH(x, y, dx, dy, near2) {
-  const h2 = 1 + x * x + y * y, d2 = dx * dx + dy * dy, along = x * dx + y * dy;
-  return d2 < near2 * h2 && d2 * h2 - along * along < near2 * h2;
-}
 /** How far an isometry carries the point p (in the geometry's own measure). */
 export function moveOf(kind, M, p) { return gapOf(kind, apply3(M, p), p); }
 

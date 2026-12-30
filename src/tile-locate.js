@@ -1,6 +1,6 @@
 // tile-locate.js — which tile of a surface (tree.js) holds a point, walking from one to the next.
 
-import { FLIP_X, I3, apply, flipOf, matDiff, mul, mulInto, applyInto, invInto, mdot, ORIGIN, tidyHigh } from './hyp.js';
+import { FLIP_X, I3, apply, flipOf, isBesideH, matDiff, mul, mulInto, applyInto, invInto, mdot, ORIGIN, tidyHigh } from './hyp.js';
 import { TileSet } from './tile-set.js';
 
 /** Is this step of a walk (its name, an entry's `via`) across a cut that `cross` does not let it cross? */
@@ -137,10 +137,11 @@ export function stepsTo(geo, from, goal, is, max = 300) {
  * 3∗33, and after one long step of a slider the two half turns of 22∗3 had changed places)
  */
 export function wayTo(geo, y, G, max = 300) {
-  const hand = flipOf(G), isTop = geo.st.pants[y].some((e) => e.twin);
-  // (a motion that leads far is known to four places: it may put the tile beside its spot)
-  const is = (M) => flipOf(M) === hand && matDiff(M, G) <= 1e-2 * G[8];
-  return stepsTo(geo, { y, par: 0, M: I3 }, apply(G, geo.hex[y].centre), (t) => (t.y !== y ? null : isTop && !is(t.M) && is(mul(t.M, FLIP_X)) ? [{ flip: 1 }] : is(t.M) ? [] : null), max);
+  const hand = flipOf(G), isTop = geo.st.pants[y].some((e) => e.twin), { centre } = geo.hex[y], goal = apply(G, centre), onSpot = ([a, b]) => isBesideH(goal[0], goal[1], a - goal[0], b - goal[1], 0.05 ** 2);
+  const first = (is) => stepsTo(geo, { y, par: 0, M: I3 }, goal, (t) => (t.y !== y ? null : isTop && !is(t.M) && is(mul(t.M, FLIP_X)) ? [{ flip: 1 }] : is(t.M) ? [] : null), max);
+  // (to its last digits, as the generators are since Tue 29 Dec 2026, it puts the tile on its spot. And else it leads far, and is known to four places: it may put the tile beside that. Until Wed 30 Dec 2026 all were asked so, and a mirror eight
+  //  units off was taken for one a unit beside it, which the walk came by first: after a step of a slider the colors were another map's)
+  return first((M) => flipOf(M) === hand && onSpot(apply(M, centre))) || first((M) => flipOf(M) === hand && matDiff(M, G) <= 1e-2 * G[8]);
 }
 
 /** The tile under the middle of the picture, mirror image or not (the walks that list what is drawn set out from it), or null (in an open funnel there is none: funnelAt). */

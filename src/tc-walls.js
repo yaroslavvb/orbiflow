@@ -9,11 +9,11 @@
 // piece is laid from: the Scrolls, the Swirls and Draw keep their own point through a Cut (scroll-frame.js), and that tile may be eight units off then.
 // Pure: no DOM, no WebGL.
 
-import { FLIP_X, I3, ORIGIN, apply, inv, mul, tidyDistantInto } from './hyp.js';
+import { FLIP_X, I3, ORIGIN, apply, inv, isBesideH, mul, tidyDistantInto } from './hyp.js';
 import { cusped } from './tree.js';
 import { knownWithin } from './tile-set.js';
 import { acquireTileSet, releaseTileSet } from './fluid-domain-seen.js';
-import { fixOf, flipsIso, isBesideH } from './tc-group.js';
+import { fixOf, flipsIso } from './tc-group.js';
 
 /** So many tiles are looked at for one copy. */
 const MOST = 200;
