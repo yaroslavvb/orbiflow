@@ -133,11 +133,11 @@ function foldJet(domain, J) {
 
 /**
  * A jet that is one plume with its image in a mirror (`plume`: jet-nozzles.js, plumeWith) told how far that mirror is, `off`, and which way it is from each of its copies, or on a flat piece from its one place in the piece's own coordinates: `to`, a unit
- * long on the surface. For its ink goes that way where it is narrow (jet-packets.js, inkPlaces).
+ * long on the surface. For its ink goes that way where it is narrow (jet-packets.js, inkPlaces). And `behind`: how much of that way lies behind the jet, in its own radii: all of it beside a mirror by itself, from which it blows away, and little at a corner.
  */
 function tellMirror(domain, jet, { to: [x, y], off }) {
   const way = ({ a, l }) => a.map((v, i) => x * v + y * l[i]);
-  jet.off = off;
+  jet.off = off; jet.behind = (Math.max(0, -x) * off) / jet.radius;
   if (domain.kind === 'E') { const [a, b, c, d] = domain.inv, [u, v] = way({ a: jet.ahead, l: jet.left }); jet.to = [a * u + b * v, c * u + d * v]; return; }
   for (const c of jet.copies) {
     const to = way(c);

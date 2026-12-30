@@ -97,6 +97,15 @@ export const SOFT_RATE = Object.freeze({ skirt: 0.42, core: 1.55, from: 0.24, to
  * Narrow nozzles (nozzle.js: since Mon 28 Dec 2026 a jet's nozzle may be a tenth as wide as the full size). The line is told by the stream's pace in radii of the full size, so the ribbon is as much narrower as the nozzle is, and as
  * whole; by the pace in its own radii it would have closed. The way back is followed as far as at that size, and a tile lists a copy as far. And the window's own soft spot, for a nozzle with few texels to it, is laid as the piece's own is
  * there: so many times as fast, along the way that the fluid has gone since the lay before (NARROW_INK_GLSL); here round the bend of that way (zStreamBent), and at a rate that goes by how near it came (zNarrowInk).
+ * Alike (Wed 30 Dec 2026; QUEUE.md, item 73). The line stands for the soft spots that a window laid (SOFT_RATE), and those leave a stream a quarter narrower than the piece's own spots do (rate 1.5, blendInkIntoCurGLSL): so
+ * under a zoom every stream gets thinner as the window comes in. At the full size nobody saw what that took away. At 0.8 the whirls beside the mouths of 23∞ stayed hollow, blue rims round old brown ink, where the piece has them full, and its
+ * picture had 83 of a hundred of the piece's light (91 at the full size); the second arms of ∗442 were threads. So the narrower the nozzles are set, the nearer the line goes to the one inside which a ribbon has the ink of the piece's own stream:
+ *   alike: that is the line of a slower stream, of a + b p of the pace p of this one's side: to a hundredth of the ribbon's width for paces of 0.15 to 2.2. Two fifths of the way there at 0.8, all of it from a half on (zStreamAlike), and none at the
+ *     full size, whose picture stays to the bit: the line's own words are as they were, for a compiler that finds others there rounds otherwise. By degrees, for under the slider a ribbon has to get narrower with the nozzle all the way: at 0.8 wholly
+ *     alike it was wider than at 1. Each ink's own rate tells it, so black ink that is laid as one of the full size lays it (jet-packets.js, BLACK_WIDE) has the line of that too. By the size that is set it was an eighth wider than there: a mouth in the dark half of
+ *     its beat stood in a window as so much larger a black hole, which shrank before one's eyes as the nozzle closed (∗4• at 3 times), and within 1.7 radii of it there was less light than at the full size, 2.3 of a hundred for 4.3 over 16 surfaces at 4 times; and 3.9 since.
+ *   On the ball, whose window has the soft spot alone, that spot's rate goes over to the piece's own by the same degrees (zNarrowInk). The rate goes by the spot's level, and where a jet and its image meet, on the mirror, that is two thirds of what each
+ *     has in its middle: a dark line went down the front of the plumes of ∗432 at 0.8 and 4 times, at 24 of a hundred places along them, where the ball's own picture has one at 10; and since then the window at 10. ∗332 had it at 17, and has it at 1.
  * What was tried on Sat 19 Dec 2026 before this, each measured at his view (∗238 in the band at 9.2×), and why it went:
  *   - a line by the piece's rate of 1.5 (blendInkIntoCurGLSL): twice as wide as the streak a window drew, with half
  *     as much light again;
@@ -128,7 +137,7 @@ export const SOFT_RATE = Object.freeze({ skirt: 0.42, core: 1.55, from: 0.24, to
 export const STREAM_INK = Object.freeze({
   rise: 1.36, half: 1.53, beside: 0.55, rim: 1.5, whole: 0.85, reach: 3.5,
   pace: Object.freeze([0.04, 2.5]), still: Object.freeze([0.04, 0.08]), fine: Object.freeze([3, 6]),
-  late: Object.freeze([1, 3]), slim: 1.25,
+  late: Object.freeze([1, 3]), slim: 1.25, alike: Object.freeze([0.266, 0.126]),
 });
 
 /** For how long a window's dye was carried since ink was last laid into it, as a stream's ink is told: at most a twentieth of a second. */
@@ -154,7 +163,7 @@ export function packetsAt(queue, k, n) {
   return queue.flatMap((pkt) => (!pkt?.stream ? (k === 1 ? [pkt] : []) : [pkt.colorWas ? { ...pkt, color: then(pkt, k / n), colorWas: then(pkt, (k - 1) / n) } : pkt]));
 }
 
-/** How many times as fast a queue's streams are laid as from nozzles of the full size (jet-packets.js, inkRate): one number, for all of the Jets have one size. */
+/** How many times as fast the fastest laid of a queue's streams is, as from a nozzle of the full size (jet-packets.js, inkRate). A window asks round which bend the fluid came where it is more than one; how fast each is laid, and by which line, the ink's own rate says. */
 export const streamInkRate = (queue) => queue.reduce((most, pkt) => Math.max(most, (pkt?.stream && pkt.inkRate) || 1), 1);
 
 /** Shared splat dye ink blend GLSL helper (used across E^2, H^2, and S^2 splat shaders). */
@@ -173,7 +182,8 @@ vec4 zBlendSplatInk(vec4 cur, float wSum, vec4 colH, float boostScale, float boo
 }
 // How much ink a lay of a narrow nozzle's soft spot leaves (NARROW_INK_GLSL): \`spot\` of it on the fluid's way, laid \`times\` as fast, at the rate of the window's own spots. That goes by the spot's level, which along such a way is none of the
 // texel's: asked at four fifths of the level where the way comes nearest to the nozzle, \`near\`, a stream has what the round spots of a nozzle of the full size leave in it, to a hundredth in the mean (test/stream-ink.test.js).
-float zNarrowInk(float spot, float near, float times) { return 1.0 - exp(-min(1.2, spot) * zSoftRate(0.8 * min(1.2, near)) * times); }
+// (\`alike\`: how far that goes over to the rate of the piece's own spots, as a ribbon's line does: zStreamAlike.)
+float zNarrowInk(float spot, float near, float times, float alike) { return 1.0 - exp(-min(1.2, spot) * mix(zSoftRate(0.8 * min(1.2, near)), 1.5, alike) * times); }
 // The ink of a nozzle that stands still in a stream (STREAM_INK), in a window whose texels are many to the nozzle's
 // width (where they are few it lays the soft spot it always did: zStreamCoarse).
 // A round soft spot laid whole at every step showed there as a row of spots, one to a step, each as soft as the spot
@@ -189,46 +199,57 @@ float zNarrowInk(float spot, float near, float times) { return 1.0 - exp(-min(1.
 //   acc, of one ink at one texel: x the level, each copy's where the fluid's way since ink was last laid came nearest
 //       to it; y the soft spots' sum at the texel itself (what fluid at rest takes); z the level as x, by the way
 //       the fluid came in the step before that, were the stream steady: what the last step laid on this fluid.
-//   dom: the copy that gives most of the level: its share, the square of the texel's distance from it, and the
-//       product of the way back with the texel's offset from it.
+//   dom: the copy that gives most of the level: its share, the square of the texel's distance from it, the
+//       product of the way back with the texel's offset from it, and one over how many times it is as long along
+//       its jet as wide (asRound; the caller's): past so long a nozzle the jet's fluid is as many times slower.
 //   rank, of one texel through the inks of a step: x how deep the deepest stream's ink lies there so far (its level
 //       over its side's), y how much of the texel the streams have painted.
 // One copy of the nozzle. e2: the square of the texel's distance from it. back: the way to where the texel's fluid
 // was when ink was last laid; eb its product with the texel's offset from the nozzle, b2 the square of its length.
 // times: how many times as fast the nozzle lays its ink as one of the full size (inkTimes).
 // True where this copy now gives most of the level: the caller keeps where it stands (zStreamInk's \`mid\`).
-bool zStreamCopy(inout vec3 acc, inout vec3 dom, float e2, float eb, float b2, float inv, float times) {
+bool zStreamCopy(inout vec3 acc, inout vec4 dom, float e2, float eb, float b2, float inv, float times) {
   float at = b2 > 1e-16 ? -eb / b2 : 0.0, t = clamp(at, 0.0, 1.0), u = clamp(at, 1.0, 2.0);
   float level = exp(-min(40.0, max(0.0, e2 + t * (2.0 * eb + t * b2)) * inv));
   acc.x += level;
   acc.y += times > 1.0 ? spotOnWay(e2 + eb + 0.25 * b2, eb + 0.5 * b2, b2, inv) : exp(-min(40.0, e2 * inv));   // (all of the way back: its middle is half of it from the texel)
   acc.z += exp(-min(40.0, max(0.0, e2 + u * (2.0 * eb + u * b2)) * inv));
   if (level <= dom.x) return false;
-  dom = vec3(level, e2, eb);
+  dom.xyz = vec3(level, e2, eb);
   return true;
 }
 // The fluid's way back is no straight line. For a wide nozzle that is all one; past a narrow one the streams had a tooth to a step along their sides wherever the flow drew them out in width, each lay's piece being straight. So its way is taken for
 // the straight one that touches it where it comes nearest to the nozzle: e2, eb and b2 (zStreamCopy's, of the whole way) as they are for that. The way's bend is all of it less twice its first half as the flow at the texel has that, and at the
 // part t of the way the fluid was t (1 - t) of the bend short of the straight one: en and bn are its products with the texel's offset and with the way, n2 its square.
-void zStreamBent(inout float e2, inout float eb, inout float b2, float en, float bn, float n2) {
-  float t = clamp(-eb / max(b2, 1e-16), 0.0, 1.0), k, d;
-  // (nearest on the straight way; and from there on the bent one, by two of Newton's steps with the bend itself in them. Until Tue 29 Dec 2026 there was one step, which knew the way's direction alone: where the bend was as long as the nozzle is wide it
-  // ended beside the nearest place, by as much as the fluid was on in its step, and the streams of ∗2223 at 8 times had a tooth to a step along both sides, 2 px deep on his laptop. So they are 0.3 at the most)
+// (zStreamNearest: at which part of the way, from \`lo\` to one more, that is. Nearest on the straight way; and from there on the bent one, by two of Newton's steps with the bend itself in them. Until Tue 29 Dec 2026 there was one step, which knew the
+// way's direction alone: where the bend was as long as the nozzle is wide it ended beside the nearest place, by as much as the fluid was on in its step, and the streams of ∗2223 at 8 times had a tooth to a step along both sides, 2 px deep on his laptop.
+// So they are 0.3 at the most)
+float zStreamNearest(float eb, float b2, float en, float bn, float n2, float lo) {
+  float t = clamp(-eb / max(b2, 1e-16), lo, lo + 1.0);
   for (int i = 0; i < 2; i++) {
-    k = t * (1.0 - t); d = 1.0 - 2.0 * t;
-    float to = en + t * bn - k * n2, on = b2 - d * (2.0 * bn - d * n2);
-    t = clamp(t - (eb + t * b2 - k * bn - d * to) / max(on + 2.0 * to, 0.25 * on + 1e-16), 0.0, 1.0);
+    float k = t * (1.0 - t), d = 1.0 - 2.0 * t, to = en + t * bn - k * n2, on = b2 - d * (2.0 * bn - d * n2);
+    t = clamp(t - (eb + t * b2 - k * bn - d * to) / max(on + 2.0 * to, 0.25 * on + 1e-16), lo, lo + 1.0);
   }
+  return t;
+}
+// Gives also how near it came in the step before that, squared: from the one end of the way to as far again, along the same bend.
+float zStreamBent(inout float e2, inout float eb, inout float b2, float en, float bn, float n2) {
+  float t = zStreamNearest(eb, b2, en, bn, n2, 1.0), k = t * (1.0 - t), before2 = e2 + t * (2.0 * eb + t * b2) - k * (2.0 * (en + t * bn) - k * n2), d;
+  t = zStreamNearest(eb, b2, en, bn, n2, 0.0);
   k = t * t; d = 1.0 - 2.0 * t;
   e2 = max(0.0, e2 - k * (2.0 * en - k * n2));
   eb -= d * en + k * (bn - d * n2);
   b2 -= d * (2.0 * bn - d * n2);
+  return max(0.0, before2);
 }
 // The level of the nozzle's line where the stream's side goes at \`pace\`, in spot radii a sixtieth of a second (of the spot that a nozzle of the full size lays there: \`times\` those of a narrower one).
 float zStreamLevel(float pace) {
   float paced = clamp(pace, ${STREAM_INK.pace[0].toFixed(3)}, ${STREAM_INK.pace[1].toFixed(3)});
   return ${STREAM_INK.rise.toFixed(3)} * paced / (paced + ${STREAM_INK.half.toFixed(3)});
 }
+// The narrower the nozzles are set (\`rate\` times narrower than the full size), the nearer the line comes to the one inside which a ribbon has the ink of the piece's own stream: how far (0 to 1), and the pace whose line that is (STREAM_INK.alike).
+float zStreamAlike(float rate) { return clamp(2.0 - 2.0 / max(1.0, rate), 0.0, 1.0); }
+float zStreamAsked(float pace, float alike) { return pace * mix(1.0, ${STREAM_INK.alike[0].toFixed(3)} + ${STREAM_INK.alike[1].toFixed(3)} * min(pace, ${STREAM_INK.pace[1].toFixed(3)}), alike); }
 // How far a nozzle of radius r is from having a side to keep, in a window whose coarsest texel is \`wide\` across: 0
 // where the texels are many to its radius, 1 where they are few (STREAM_INK.fine), and there it lays the window's own
 // soft spot, whole, as fluid at rest takes it. By the coarsest texel, so that one window lays a jet's copies by one law.
@@ -241,9 +262,9 @@ float zStreamCoarse(float r, float wide, float times) {
 // seconds since ink was last laid: as far as leaves the nozzle's width within reach, and \`late\` times as far as after a
 // sixtieth of a second (streamInkLate). (The width is told by the texel's own pace here, for the nozzle is not found yet. A
 // nozzle by itself has its side sqrt(ln(1 / level)) spot radii out; two that meet have it ln 2 further, squared)
-float zStreamCut(float r, float b2, float gap, float late, float times) {
+float zStreamCut(float r, float b2, float gap, float late, float times, float alike) {
   float pace = ${STREAM_INK.beside.toFixed(3)} * sqrt(b2) / max(r * 60.0 * gap, 1e-12) / times;
-  return min(1.0, max(0.0, ${STREAM_INK.reach.toFixed(3)} * late * times - sqrt(log(1.0 / zStreamLevel(pace)) + 0.6931472)) * r * inversesqrt(max(b2, 1e-24)));
+  return min(1.0, max(0.0, ${STREAM_INK.reach.toFixed(3)} * late * times - sqrt(log(1.0 / zStreamLevel(zStreamAsked(pace, alike))) + 0.6931472)) * r * inversesqrt(max(b2, 1e-24)));
 }
 // The flow that carried the dye, at a texel of the ink. The fluid's grid is several times coarser than the ink's, and
 // a read between its values has a corner at each of its cells, where a ribbon's side stands by what the flow says of
@@ -267,16 +288,16 @@ vec3 zInkWas(float packed) {
 // whole; cell: how wide the window's texel is; coarse: how far the nozzle is from having a side to keep in this window
 // (zStreamCoarse); flow: the flow that carried the dye; mid: in that flow's square, where the copy that gives most of the
 // level stands; mask: what a window's own edge leaves of it; was: the ink's change of colour since the step before (packInkWas);
-// times: how many times as fast the nozzle lays its ink as one of the full size (inkTimes).
-vec4 zStreamInk(vec4 cur, inout vec2 rank, vec3 acc, vec3 dom, float b2, float cut, float inv, float cell, float coarse, sampler2D flow, vec2 mid, float mask, vec3 rgb, float was, float times) {
+// times: how many times as fast the nozzle lays its ink as one of the full size (inkTimes); alike: zStreamAlike's.
+vec4 zStreamInk(vec4 cur, inout vec2 rank, vec3 acc, vec4 dom, float b2, float cut, float inv, float cell, float coarse, sampler2D flow, vec2 mid, float mask, vec3 rgb, float was, float times, float alike) {
   if (acc.x <= 1e-5) return cur;
   // One line for the nozzle, by the pace of the flow at its own middle, which is the same for all of its fluid and for every
   // copy of it. So its outline is one round line, however the fluid beside it turns, and fluid that goes one way past it is
   // held to one line in whichever step it passes and wherever a step finds it. What each other way of asking left in
   // the picture is listed at STREAM_INK.
-  float pace = coarse < 1.0 ? ${STREAM_INK.beside.toFixed(3)} * length(zInkFlow(flow, clamp(mid, vec2(0.0), vec2(1.0)))) * sqrt(inv) / 60.0 / times : 0.0;
+  float pace = coarse < 1.0 ? ${STREAM_INK.beside.toFixed(3)} * length(zInkFlow(flow, clamp(mid, vec2(0.0), vec2(1.0)))) * sqrt(inv) / 60.0 / times * dom.w : 0.0;
   float rest = max(coarse, 1.0 - smoothstep(${STREAM_INK.still[0].toFixed(3)}, ${STREAM_INK.still[1].toFixed(3)}, pace));   // (how much of the ink is the soft spot's)
-  float brink = zStreamLevel(pace), side = brink * clamp(${(2 * STREAM_INK.rim).toFixed(3)} * sqrt(log(1.0 / brink)) * cell * sqrt(inv), 0.05, 0.9), depth = acc.x / brink;
+  float brink = zStreamLevel(zStreamAsked(pace, alike)), side = brink * clamp(${(2 * STREAM_INK.rim).toFixed(3)} * sqrt(log(1.0 / brink)) * cell * sqrt(inv), 0.05, 0.9), depth = acc.x / brink;
   float cover = smoothstep(brink - side, brink + side, acc.x);
   float soft = max(1e-4, min(0.9, 2.0 * side / brink) * max(depth, rank.x));
   float ribbon = cover * (1.0 - rank.y * (1.0 - smoothstep(rank.x - soft, rank.x + soft, depth)));
@@ -290,7 +311,7 @@ vec4 zStreamInk(vec4 cur, inout vec2 rank, vec3 acc, vec3 dom, float b2, float c
   rank = vec2(max(rank.x, depth), 1.0 - (1.0 - rank.y) * (1.0 - cover));
   // (fluid at rest, and a nozzle too small in this window to have a side, take the window's own soft spot at the
   // window's own rate: one spot a lay, however long the dye was carried between two)
-  float spot = min(1.2, acc.y), laid = times > 1.0 ? zNarrowInk(acc.y, acc.x, times) : 1.0 - exp(-spot * zSoftRate(spot));
+  float spot = min(1.2, acc.y), laid = times > 1.0 ? zNarrowInk(acc.y, acc.x, times, alike) : 1.0 - exp(-spot * zSoftRate(spot));
   float alpha = clamp(mask * mix(fresh, laid, rest), 0.0, 1.0);
   // (when the fluid left: by the copy that gives most of the level, the nozzle's side is a circle round that copy)
   float out2 = log(max(acc.x, 1e-9) / (brink * max(dom.x, 1e-9))) / inv;
@@ -301,12 +322,24 @@ vec4 zStreamInk(vec4 cur, inout vec2 rank, vec3 acc, vec3 dom, float b2, float c
 `;
 
 /** One copy of the nozzle on the hyperbolic plane, for a texel at q whose fluid was `back` from there when ink was last laid: for a window of it, and for the piece's own ink where that is laid as ribbons (fluid-gl-ink.js, INK_H_RIBBON_FS). */
-export const H_STREAM_COPY_GLSL = `// domAt: the copy that gives most of the level, where the texel's own element has it. bend: zStreamBent's.
-void hStreamCopy(inout vec3 acc, inout vec3 dom, inout vec3 domAt, vec3 q, vec3 at, vec3 back, vec3 bend, float back2, float cut, float inv, float times) {
+export const H_STREAM_COPY_GLSL = `// domAt: the copy that gives most of the level, where the texel's own element has it. bend: zStreamBent's; l: by what the nozzle is longer than wide, by the disc's two directions at its place (asRound).
+// (What lies along such a nozzle's jet is measured on the plane that touches the surface where it stands. The line to a far place is none of that plane's: shortened along the jet as it was, its square went below nothing from one or two units on. That was taken for no
+// distance at all, and whole ink was laid there. In a window laid by passes, which asks for every copy at every texel, *** at 3 times was one flood of ink at 0.8, and in one laid by tiles o** at 0.2 had white patches far from any mouth after a late picture: Wed 30 Dec 2026)
+void hStreamCopy(inout vec3 acc, inout vec4 dom, inout vec3 domAt, vec3 q, vec3 at, vec3 back, vec3 bend, float back2, float cut, float inv, float times, vec2 l) {
   vec3 e = q - at;
-  float e2 = max(0.0, mdot(e, e)), eb = mdot(e, back), b2 = back2;
-  if (times > 1.0) zStreamBent(e2, eb, b2, mdot(e, bend), mdot(back, bend), mdot(bend, bend));
-  if (zStreamCopy(acc, dom, e2, cut * eb, cut * cut * b2, inv, times)) domAt = at;
+  float e2 = max(0.0, mdot(e, e)), eb = mdot(e, back), b2 = back2, before2 = -1.0, had = acc.z;
+  if (times > 1.0) {
+    vec3 w = back, n = bend;
+    if (dot(l, l) > 0.0) {
+      float up = dot(l, at.xy); vec3 on = vec3(l + at.xy * (up / (1.0 + at.z)), up);
+      e += mdot(e, at) * at; w += mdot(w, at) * at; n += mdot(n, at) * at;
+      e -= mdot(e, on) * on; w -= mdot(w, on) * on; n -= mdot(n, on) * on;
+      e2 = max(0.0, mdot(e, e)); eb = mdot(e, w); b2 = max(0.0, mdot(w, w));
+    }
+    before2 = zStreamBent(e2, eb, b2, mdot(e, n), mdot(w, n), mdot(n, n));
+  }
+  if (zStreamCopy(acc, dom, e2, cut * eb, cut * cut * b2, inv, times)) { domAt = at; dom.w = 1.0 - dot(l, l); }
+  if (before2 >= 0.0) acc.z = had + exp(-min(40.0, before2 * inv));
 }
 `;
 

@@ -17,7 +17,7 @@ import {
 } from './fluid-zoom-core.js';
 import { createZoomRuntime, createZoomFilm, bindFilm } from './fluid-zoom-runtime.js';
 import {
-  zoomPasses, bindZoomShiftExtras, prepareZoomStep, finishZoomReproject, runZoomPdeStep,
+  zoomPasses, bindZoomShiftExtras, tellLongs, prepareZoomStep, finishZoomReproject, runZoomPdeStep,
 } from './fluid-zoom-step.js';
 import { createHomeTable, createCubeSlots } from './fluid-sphere-zoom-parts.js';
 import {
@@ -55,11 +55,11 @@ const ANCHOR_RATE = 0.85, PARENT_CRISP = 0.45;
 // (at most 8 packets and 24 copies a chunk of splats)
 const MAX_PKTS = 8, MAX_COPIES = 24;
 
-/** The numbers of a chunk of splats: its copies (pr: their place and the ink's radius; ir: where their ink is laid, and that radius; v3: their push, `scale` times) and its packets. */
+/** The numbers of a chunk of splats: its copies (pr: their place and the ink's radius; ir: where their ink is laid, and that radius; long: by what each nozzle is longer than wide, inkLongs of jet-packets.js; v3: their push, `scale` times) and its packets. */
 function createSplatPack() {
-  const pr = new Float32Array(MAX_COPIES * 4), ir = new Float32Array(MAX_COPIES * 4), v3 = new Float32Array(MAX_COPIES * 3);
+  const pr = new Float32Array(MAX_COPIES * 4), ir = new Float32Array(MAX_COPIES * 4), v3 = new Float32Array(MAX_COPIES * 3), long = new Float32Array(MAX_COPIES * 3), round = [0, 0, 0];
   const pack = {
-    pr, ir, v3, scale: 1, color: new Float32Array(MAX_PKTS * 4), range: new Float32Array(MAX_PKTS * 2),
+    pr, ir, v3, long, scale: 1, color: new Float32Array(MAX_PKTS * 4), range: new Float32Array(MAX_PKTS * 3),
     // (a packet's copies, and one copy into the buffers: runSplatChunks of src/fluid-zoom-core.js)
     copiesOf: (pkt) => pkt.splats || pkt.copies || [],
     packCopy(slot, cp, push, r, dr) {
@@ -67,6 +67,7 @@ function createSplatPack() {
       const o3 = slot * 3;
       pr[o4] = cp.p[0]; pr[o4 + 1] = cp.p[1]; pr[o4 + 2] = cp.p[2]; pr[o4 + 3] = dr;
       ir.set(cp.ink || cp.p, o4); ir[o4 + 3] = dr;
+      long.set(cp.long || round, o3);
       v3[o3] = push ? cp.v[0] * pack.scale : 0;
       v3[o3 + 1] = push ? cp.v[1] * pack.scale : 0;
       v3[o3 + 2] = push ? cp.v[2] * pack.scale : 0;
@@ -218,7 +219,8 @@ export function createFluidSphereZoomGL(
     gl.uniform1i(u.uPktCount, pktCount);
     gl.uniform4fv(u.uSplatPR, pack.ir);
     gl.uniform4fv(u.uPktColor, pack.color);
-    gl.uniform2fv(u.uPktRange, pack.range);
+    gl.uniform3fv(u.uPktRange, pack.range);
+    tellLongs(gl, u, pack.long, copyCount, 3);
     rt.blit(dye.write.fbo, DYE_RES);
     dye.swap();
   }

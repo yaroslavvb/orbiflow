@@ -36,10 +36,10 @@ export const INK_TILE = 16;
 export const INK_COPIES = 240;
 export const INK_INKS = 240;
 export const INK_LIST = 16;
-const INK_FLOATS = (INK_COPIES + 2 * INK_INKS) * 4;
+const INK_FLOATS = (INK_COPIES + 2 * INK_INKS) * 4 + 2 * INK_COPIES;
 const OFF_COL = INK_COPIES * 4;
-const OFF_HOW = OFF_COL + INK_INKS * 4;
-const MAX_COPIES_OF_ONE = 12;
+const OFF_HOW = OFF_COL + INK_INKS * 4, OFF_LONG = OFF_HOW + INK_INKS * 4;
+const MAX_COPIES_OF_ONE = 12, ROUND = [0, 0];
 const keepH = [];
 
 const INK_BLOCK_GLSL = `
@@ -47,9 +47,12 @@ layout(std140) uniform InkBlock {
   vec4 uInkAt[${INK_COPIES}];
   vec4 uInkCol[${INK_INKS}];
   vec4 uInkHow[${INK_INKS}];
+  vec4 uInkLong[${INK_COPIES / 2}];
 };
 uniform int uInkCount;
 uniform int uRes;
+// (by what the nozzle of a copy is longer along its jet than wide, asRound: two copies to a row)
+vec2 inkLong(int i) { vec4 l = uInkLong[i >> 1]; return (i & 1) == 0 ? l.xy : l.zw; }
 // (how wide an ink is as far as a copy of it is listed: the way on which a narrow nozzle's is laid reaches no farther than the spot of the full size, NARROW_INK_GLSL)
 float inkFar(int of) { return uInkHow[of].x * max(1.0, -uInkCol[of].w); }
 `;
@@ -224,7 +227,7 @@ void main() {
   vec3 q = fromDisc(z);
   vec2 way = inkWay(uvDom);` + inkLoopGLSL({
   hyperbolic: true, sheet: 'sheetAt(uvDom)',
-  narrow: 'vec2 d = lineOnDisc(at.xyz, z); wSum += spotOnWay(dot(d, d), dot(d, way), dot(way, way), r2Inv);',
+  narrow: 'wSum += spotAlong(lineOnDisc(at.xyz, z), way, inkLong(i), r2Inv);',
   lay: blendInkIntoCurGLSL('min(1.2, wSum)', 'uInkCol[ink].rgb', 'uInkCol[ink].w', '          ', 'times'),
 }) + `
   if (uColorSym != 0 && !isHome) cur.rgb = inkTwist(cur.rgb, foldCode(f));
@@ -261,12 +264,12 @@ void main() {
   float back2 = max(0.0, mdot(back, back));` + inkLoopGLSL({
   hyperbolic: true, sheet: 'sheet',
   stream: {
-    vars: 'vec2 rank = vec2(0.0);\n    vec3 acc = vec3(0.0), dom = vec3(0.0), domAt = vec3(0.0, 0.0, 1.0);\n    float cut = 1.0, coarse = 0.0;',
-    open: 'acc = vec3(0.0); dom = vec3(0.0); coarse = zStreamCoarse(r, wide, times); cut = zStreamCut(r, back2, uInkGap, uInkLate, times);',
-    copy: 'hStreamCopy(acc, dom, domAt, q, at.xyz, back, bend, back2, cut, r2Inv, times);',
+    vars: 'vec2 rank = vec2(0.0);\n    vec3 acc = vec3(0.0), domAt = vec3(0.0, 0.0, 1.0); vec4 dom = vec4(0.0, 0.0, 0.0, 1.0);\n    float cut = 1.0, coarse = 0.0, alike = 0.0;',
+    open: 'acc = vec3(0.0); dom = vec4(0.0, 0.0, 0.0, 1.0); coarse = zStreamCoarse(r, wide, times); alike = zStreamAlike(-uInkCol[of].w); cut = zStreamCut(r, back2, uInkGap, uInkLate, times, alike);',
+    copy: 'hStreamCopy(acc, dom, domAt, q, at.xyz, back, bend, back2, cut, r2Inv, times, inkLong(i));',
     late: 'uInkLate',
   },
-  lay: `          if (uInkHow[ink].z > 0.5) cur = zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, r2Inv, cell, coarse, uInkFlow, zToUv(toDisc(domAt), uDomCenter, uDomHalf, sheet), 1.0, uInkCol[ink].rgb, uInkHow[ink].w, times);
+  lay: `          if (uInkHow[ink].z > 0.5) cur = zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, r2Inv, cell, coarse, uInkFlow, zToUv(toDisc(domAt), uDomCenter, uDomHalf, sheet), 1.0, uInkCol[ink].rgb, uInkHow[ink].w, times, alike);
           else {
 ${blendInkIntoCurGLSL('min(1.2, wSum)', 'uInkCol[ink].rgb', 'uInkCol[ink].w', '            ', 'times')}
           }`,
@@ -333,7 +336,7 @@ void main() {
   float mask = uFrieze != 0 ? (smoothstep(0.0, 0.05, uv.y) * smoothstep(1.0, 0.95, uv.y)) : 1.0;
   vec2 way = inkWay(uv);` + inkLoopGLSL({
   arg: 'norm2(offUv(uv, at.xy)) * r2Inv',
-  narrow: 'vec2 d = offUv(uv, at.xy); wSum += spotOnWay(dot(d, d), dot(d, way), dot(way, way), r2Inv);',
+  narrow: 'wSum += spotAlong(offUv(uv, at.xy), way, inkLong(i), r2Inv);',
   lay: blendInkIntoCurGLSL('min(1.2, wSum) * mask', 'uInkCol[ink].rgb', 'uInkCol[ink].w', '          ', 'times'),
 }) + `
   o = cur;
@@ -341,18 +344,19 @@ void main() {
 
 /** The draw of one step's ink. `pack` reads the queue once, for the piece's picture and for the child's. */
 export function createFluidInk(gl) {
-  let ubo = null, onCard = -1;
+  // (longTo: how many of the nozzles that the card has in the block may be longer than wide)
+  let ubo = null, onCard = -1, longTo = 0;
   const chunks = [];
   const pack = { n: 0, kind: '', copies: 0, listed: 0, inks: 0 };
 
   const chunkAt = (i) => {
-    while (chunks.length <= i) chunks.push({ buf: new Float32Array(INK_FLOATS), copies: 0, inks: 0, range: sheetRange() });
+    while (chunks.length <= i) { const buf = new Float32Array(INK_FLOATS); chunks.push({ buf, round: buf.subarray(0, OFF_LONG), isLong: false, copies: 0, inks: 0, range: sheetRange() }); }
     return chunks[i];
   };
   // (`sheet`: the one of the `sheets` whose copies are packed, on a piece that has any: fluid-sheets.js)
   let cur = null, sheet = 0, sheets = 1;
   const endSheet = () => { if (cur) cur.range.end(sheet, cur.copies); };
-  const openChunk = () => { endSheet(); cur = chunkAt(pack.n++); cur.copies = 0; cur.inks = 0; cur.range.begin(sheet); };
+  const openChunk = () => { endSheet(); cur = chunkAt(pack.n++); cur.copies = 0; cur.inks = 0; cur.isLong = false; cur.range.begin(sheet); };
   const closeEmpty = () => { if (cur && !cur.copies) pack.n--; cur = null; };
   function openInk(need, r, g, b, gain, radius, stream, was) {
     if (!cur || cur.inks >= INK_INKS || cur.copies + need > INK_COPIES) openChunk();
@@ -365,9 +369,11 @@ export function createFluidInk(gl) {
     f[OFF_HOW + 1] = Math.max(o ? f[OFF_HOW + 1] : 0, farOf(radius, gain));
     return cur.inks++;
   }
-  function addCopy(x, y, z, ink) {
-    const o = cur.copies++ * 4, f = cur.buf;
+  // (`lx`, `ly`: inkLong)
+  function addCopy(x, y, z, ink, lx, ly) {
+    const n = cur.copies++, o = 4 * n, f = cur.buf;
     f[o] = x; f[o + 1] = y; f[o + 2] = z; f[o + 3] = ink;
+    f[OFF_LONG + 2 * n] = lx; f[OFF_LONG + 2 * n + 1] = ly; cur.isLong ||= lx !== 0 || ly !== 0;
   }
 
   /** The block that the ink's programs read, on its slot. It is there before any ink is: they are drawn with once ahead (fluid-gl-warm.js). */
@@ -411,7 +417,11 @@ export function createFluidInk(gl) {
       if (onCard === i) return;
       seat();
       gl.bindBuffer(gl.UNIFORM_BUFFER, ubo);
-      gl.bufferSubData(gl.UNIFORM_BUFFER, 0, chunks[i].buf);
+      // (most pieces have no nozzle that is longer than wide: that part of the block is sent where one is, of as many as there are, and once more where one was)
+      const { buf, round, isLong, copies } = chunks[i], to = isLong ? copies : longTo;
+      if (!isLong && longTo) buf.fill(0, OFF_LONG, OFF_LONG + 2 * longTo);
+      gl.bufferSubData(gl.UNIFORM_BUFFER, 0, to ? buf.subarray(0, OFF_LONG + 2 * to) : round);
+      longTo = isLong ? Math.max(longTo, copies) : 0;
       gl.bindBufferBase(gl.UNIFORM_BUFFER, 2, ubo);
       gl.bindBuffer(gl.UNIFORM_BUFFER, null);
       onCard = i;
@@ -419,7 +429,7 @@ export function createFluidInk(gl) {
 
     dispose() {
       if (ubo && typeof gl.deleteBuffer === 'function') gl.deleteBuffer(ubo);
-      ubo = null; onCard = -1;
+      ubo = null; onCard = -1; longTo = 0;
     },
   };
 
@@ -429,7 +439,7 @@ export function createFluidInk(gl) {
     for (let qi = 0; qi < queue.length; qi++) {
       const pkt = queue[qi];
       if (!pkt || pkt.kind !== 'E') continue;
-      const col = pkt.color || [0.3, 0.85, 0.8], uv = pkt.inkUv || pkt.uv || [0.5, 0.5];
+      const col = pkt.color || [0.3, 0.85, 0.8], uv = pkt.inkUv || pkt.uv || [0.5, 0.5], [lx, ly] = pkt.inkLong || ROUND;
       const ink = openInk(n, col[0], col[1], col[2], inkGain(pkt), pkt.dyeRadius || pkt.radius || domain.splatRadius || 0.14, !!pkt.stream, packInkWas(col, pkt.colorWas));
       pack.listed += n;
       for (let k = 0; k < n; k++) {
@@ -437,7 +447,7 @@ export function createFluidInk(gl) {
         let x = s.M[0] * uv[0] + s.M[1] * uv[1] + s.t[0], y = s.M[2] * uv[0] + s.M[3] * uv[1] + s.t[1];
         x -= Math.floor(x);
         if (!strip) y -= Math.floor(y);
-        addCopy(x, y, 0, ink);
+        addCopy(x, y, 0, ink, s.A[0] * lx + s.A[1] * ly, s.A[2] * lx + s.A[3] * ly);
       }
     }
   }
@@ -468,8 +478,8 @@ export function createFluidInk(gl) {
         const was = code && pkt.colorWas ? turnInk(sym, pkt.colorWas, inkOfCode(sym, code)) : pkt.colorWas;
         const ink = openInk(keepH.length, rgb[0], rgb[1], rgb[2], gain, radius, !!pkt.stream, packInkWas(rgb, was));
         for (let i = 0; i < keepH.length; i++) {
-          const q = keepH[i].ink || keepH[i].q;
-          addCopy(q[0], q[1], q[2], ink);
+          const q = keepH[i].ink || keepH[i].q, l = keepH[i].long || ROUND;
+          addCopy(q[0], q[1], q[2], ink, l[0], l[1]);
         }
       }
     }

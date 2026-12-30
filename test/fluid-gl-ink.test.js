@@ -64,6 +64,19 @@ function readDraws(gl, ink) {
   return draws;
 }
 
+// (Wed 30 Dec 2026: the block got a list more, by what each nozzle is longer than wide beside its mirror, and sent whole at every step it was a sixth more bytes on every piece)
+test('how long the nozzles are is sent to the card where one is longer than wide, of as many as there are, and once more where one was: the programs read what was packed, and a piece with none sends what it sent before', () => {
+  const gl = fakeCard(), ink = createFluidInk(gl), before = 4 * (INK_COPIES + 2 * INK_INKS), card = new Float32Array(before + 2 * INK_COPIES), sent = [];
+  gl.bufferSubData = (_t, at, data) => { sent.push(data.length); card.set(data, at / 4); };
+  const none = () => null, all = (i) => [0.1 + 0.01 * i, -0.3], some = (i) => (i % 2 ? [0.2, 0.02 * i] : null);
+  for (const [n, long, more] of [[6, none, 0], [30, all, 60], [8, none, 60], [40, none, 0], [20, some, 40], [5, all, 10], [60, none, 40], [60, none, 0]]) {
+    const queue = Array.from({ length: n }, (_, i) => ({ kind: 'E', uv: [i / n, 0.5], color: [1, 0, 0], radius: 0.05, dyeRadius: 0.04, inkRate: 1.25, stream: true, ...(long(i) && { inkUv: [i / n, 0.4], inkLong: long(i) }) }));
+    assert.equal(ink.pack(queue, { kind: 'E', syms: [{ M: [1, 0, 0, 1], t: [0, 0], A: [1, 0, 0, 1] }] }), 1); ink.upload(0);
+    assert.equal(sent.at(-1), before + more, `${n} nozzles`);
+    for (let i = 0; i < n; i++) assert.deepEqual(Array.from(card.subarray(before + 2 * i, before + 2 * i + 2)), Array.from(Float32Array.from(long(i) || [0, 0])), `the ${i}-th of ${n}`);
+  }
+});
+
 /** Every surface of the list that has a fluid on a plane or on the hyperbolic plane, with each of its offsets. */
 function* surfaces(kind) {
   tcSetRetryMs(0);

@@ -301,11 +301,12 @@ ${EDGE_FLOW_GLSL}
 // back along the flow that carried the dye since, and on the plane that is one vector for every copy of the nozzle.
 const E_STREAM_GLSL = `
 // e: from the copy to the texel, on the plane. mid: where the copy that gives most of the level stands in the
-// window's square (uv: where the texel does; span: the window's side). bend: zStreamBent's.
-void eStreamCopy(inout vec3 acc, inout vec3 dom, inout vec2 mid, vec2 uv, float span, vec2 e, vec2 back, vec2 bend, float back2, float cut, float inv, float times) {
-  float e2 = dot(e, e), eb = dot(e, back), b2 = back2;
-  if (times > 1.0) zStreamBent(e2, eb, b2, dot(e, bend), dot(back, bend), dot(bend, bend));
-  if (zStreamCopy(acc, dom, e2, cut * eb, cut * cut * b2, inv, times)) mid = uv - e / span;
+// window's square (uv: where the texel does; span: the window's side). bend: zStreamBent's; l: by what the nozzle is longer than wide (asRound).
+void eStreamCopy(inout vec3 acc, inout vec4 dom, inout vec2 mid, vec2 uv, float span, vec2 e, vec2 back, vec2 bend, float back2, float cut, float inv, float times, vec2 l) {
+  float e2 = dot(e, e), eb = dot(e, back), b2 = back2, before2 = -1.0, had = acc.z;
+  if (times > 1.0) { vec2 a = asRound(e, l), w = asRound(back, l), n = asRound(bend, l); e2 = dot(a, a); eb = dot(a, w); b2 = dot(w, w); before2 = zStreamBent(e2, eb, b2, dot(a, n), dot(w, n), dot(n, n)); }
+  if (zStreamCopy(acc, dom, e2, cut * eb, cut * cut * b2, inv, times)) { mid = uv - e / span; dom.w = 1.0 - dot(l, l); }
+  if (before2 >= 0.0) acc.z = had + exp(-min(40.0, before2 * inv));
 }
 // The way to where a texel's fluid was when ink was last laid, by the flow at the middle of that way, as the dye's own
 // trace goes (runZoomPdeStep).
@@ -321,6 +322,8 @@ export const ZOOM_SPLAT_DYE_FS = E_SPLAT_HEADER + `
 uniform int uSplatCount;
 uniform vec4 uSplatUVR[16];
 uniform vec4 uSplatColH[16];
+uniform vec2 uSplatLong[16];
+uniform vec4 uSymA[12];
 ${STREAM_INK_UNIFORMS}out vec4 o;
 ` + ZOOM_DOMAIN_GLSL + ZOOM_SPLAT_INK_GLSL + E_STREAM_GLSL + `
 void main() {${splatPlaceGLSL('vec4(0.0)')}
@@ -336,12 +339,12 @@ void main() {${splatPlaceGLSL('vec4(0.0)')}
     vec4 sr = uSplatUVR[i], colH = uSplatColH[i];
     float isHard = colH.w >= 0.5 ? 1.0 : 0.0, rEff = max(sr.w, minR), r2Inv = 1.0 / max(1e-9, rEff * rEff), wSum = 0.0;
     if (colH.w < -0.6) {
-      vec3 acc = vec3(0.0), dom = vec3(0.0);
+      vec3 acc = vec3(0.0); vec4 dom = vec4(0.0, 0.0, 0.0, 1.0);
       vec2 mid = vec2(0.5);
       // (the plane's window has one texel's width everywhere: its own is its coarsest)
-      float times = inkTimes(-uInkRate, sr.w, rEff), coarse = zStreamCoarse(rEff, cell, times), cut = zStreamCut(rEff, back2, uInkGap, uInkLate, times);` +
-    splatESymLoopGLSL('', 'eStreamCopy(acc, dom, mid, uv, uSpan, d, back, bend, back2, cut, r2Inv, times);') + `
-      cur = zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, r2Inv, cell, coarse, uInkFlow, mid, friezeMask * rosMask, colH.rgb, -1.0 - colH.w, times);
+      float times = inkTimes(-sr.z, sr.w, rEff), coarse = zStreamCoarse(rEff, cell, times), alike = zStreamAlike(sr.z), cut = zStreamCut(rEff, back2, uInkGap, uInkLate, times, alike);` +
+    splatESymLoopGLSL(' vec4 A = uSymA[k]; vec2 l = uSplatLong[i];', 'eStreamCopy(acc, dom, mid, uv, uSpan, d, back, bend, back2, cut, r2Inv, times, vec2(dot(A.xy, l), dot(A.zw, l)));') + `
+      cur = zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, r2Inv, cell, coarse, uInkFlow, mid, friezeMask * rosMask, colH.rgb, -1.0 - colH.w, times, alike);
       continue;
     }` +
     splatESymLoopGLSL('', 'if (isHard > 0.5) { if (arg < 1.0) wSum += 1.0 - smoothstep(0.42, 1.0, arg); } else if (arg < 14.0) wSum += exp(-arg);') + `
@@ -399,11 +402,11 @@ void main() {
   float back2 = dot(back, back);` + inkLoopGLSL({
   arg: 'far2(uvDom, at.xy) * r2Inv',
   stream: {
-    vars: 'vec2 rank = vec2(0.0), mid = vec2(0.5);\n    vec3 acc = vec3(0.0), dom = vec3(0.0);\n    float cut = 1.0, coarse = 0.0;',
-    open: 'acc = vec3(0.0); dom = vec3(0.0); coarse = zStreamCoarse(r, cell, times); cut = zStreamCut(r, back2, uInkGap, uInkLate, times);',
-    copy: 'eStreamCopy(acc, dom, mid, uvNow, uSpan, farE(uvDom, at.xy), back, bend, back2, cut, r2Inv, times);',
+    vars: 'vec2 rank = vec2(0.0), mid = vec2(0.5);\n    vec3 acc = vec3(0.0); vec4 dom = vec4(0.0, 0.0, 0.0, 1.0);\n    float cut = 1.0, coarse = 0.0, alike = 0.0;',
+    open: 'acc = vec3(0.0); dom = vec4(0.0, 0.0, 0.0, 1.0); coarse = zStreamCoarse(r, cell, times); alike = zStreamAlike(-uInkCol[of].w); cut = zStreamCut(r, back2, uInkGap, uInkLate, times, alike);',
+    copy: 'eStreamCopy(acc, dom, mid, uvNow, uSpan, farE(uvDom, at.xy), back, bend, back2, cut, r2Inv, times, inkLong(i));',
   },
-  lay: '          cur = uInkHow[ink].z > 0.5 ? zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, r2Inv, cell, coarse, uInkFlow, mid, mask, uInkCol[ink].rgb, uInkHow[ink].w, times) : zBlendSplatInk(cur, min(1.2, wSum) * mask, uInkCol[ink], 1.05, 0.50);',
+  lay: '          cur = uInkHow[ink].z > 0.5 ? zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, r2Inv, cell, coarse, uInkFlow, mid, mask, uInkCol[ink].rgb, uInkHow[ink].w, times, alike) : zBlendSplatInk(cur, min(1.2, wSum) * mask, uInkCol[ink], 1.05, 0.50);',
 }) + `
   o = cur;
 }`;

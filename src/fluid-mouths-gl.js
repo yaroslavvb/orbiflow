@@ -5,7 +5,7 @@
 // The first two and the last are of the piece and its jets, and made once for them; but where a mouth beside a mirror lays its ink goes by the size of the nozzles too (jet-packets.js, inkPlaces): each picture of the film has the places of the size that they had then, as it has how wide and how fast the ink was laid. What the mouths lay goes by the time alone (jet-packets.js, inkAt), so a picture of the film has a
 // table of its own for the stretches that come after it, and that is the same when the next picture is made and in every frame that is shown from the first.
 
-import { inkMouths, inkPlaces, inkReach, inkAt } from './jet-packets.js';
+import { inkMouths, inkLongs, inkPlaces, inkReach, inkAt } from './jet-packets.js';
 import { TUNE } from './jet-look.js';
 import { PLACES_WIDE, STRETCH, STRETCHES, HALF_STEP } from './fluid-walk-shaders.js';
 import { freeTargets } from './fluid-kept-gl.js';
@@ -15,53 +15,54 @@ import { apply3, mul3, transpose3, len3, sub3 } from './gl-math.js';
 const REACH = 3;
 /** A jet of the hyperbolic plane has so many copies in the engine's passes (fluid-shaders-splat.js, MAX_SPLAT_COPIES), the nearest: the film lays as many. */
 const COPIES_H = 12;
-const IDENTITY = [{ M: [1, 0, 0, 1], t: [0, 0] }];
+const IDENTITY = [{ M: [1, 0, 0, 1], t: [0, 0], A: [1, 0, 0, 1] }], ROUND = [0, 0, 0];
 
 /**
  * The places of `list`, each once, with how many of the list stand there: a mouth on a mirror is its own image, and the engine's splats count both. `apart(a, b)`: the square of how far two are apart. `inked`: where the ink of each is laid at the size that
- * the nozzles have now, if that is elsewhere (jet-packets.js, inkPlaces).
+ * the nozzles have now, if that is elsewhere (jet-packets.js, inkPlaces), and `longs`: by what each nozzle is longer than wide there (inkLongs).
  */
-function onceEach(list, inked, apart) {
+function onceEach(list, inked, longs, apart) {
   const out = [];
-  list.forEach((p, i) => { const there = out.find((e) => apart(e.p, p) < 1e-8); if (there) there.times++; else out.push({ p, ink: inked ? inked[i] : p, times: 1 }); });
+  list.forEach((p, i) => { const there = out.find((e) => apart(e.p, p) < 1e-8); if (there) there.times++; else out.push({ p, ink: inked ? inked[i] : p, long: longs ? longs[i] : ROUND, times: 1 }); });
   return out;
 }
 /** The places of the mouths on a flat piece: each at every image under the piece's own turns and mirrors, (u, v) in its own coordinates. */
-function placesE({ o }, { syms, frieze }, ink) {
-  const wrap = (x) => x - Math.floor(x), off = (x) => x - Math.round(x);
-  const all = (uv) => (Array.isArray(syms) && syms.length ? syms : IDENTITY).map(({ M, t }) => { const u = M[0] * uv[0] + M[1] * uv[1] + t[0], v = M[2] * uv[0] + M[3] * uv[1] + t[1]; return [wrap(u), frieze ? v : wrap(v), 0]; });
-  return onceEach(all(o.uv), ink && all(ink[0]), (a, b) => off(a[0] - b[0]) ** 2 + (frieze ? a[1] - b[1] : off(a[1] - b[1])) ** 2);
+function placesE({ o }, { syms, frieze }, ink, long) {
+  const wrap = (x) => x - Math.floor(x), off = (x) => x - Math.round(x), images = Array.isArray(syms) && syms.length ? syms : IDENTITY;
+  const all = (uv) => images.map(({ M, t }) => { const u = M[0] * uv[0] + M[1] * uv[1] + t[0], v = M[2] * uv[0] + M[3] * uv[1] + t[1]; return [wrap(u), frieze ? v : wrap(v), 0]; });
+  return onceEach(all(o.uv), ink && all(ink[0]), long && images.map(({ A }) => [A[0] * long[0][0] + A[1] * long[0][1], A[2] * long[0][0] + A[3] * long[0][1], 0]), (a, b) => off(a[0] - b[0]) ** 2 + (frieze ? a[1] - b[1] : off(a[1] - b[1])) ** 2);
 }
-/** On the hyperbolic plane: the copies that the engine's splats have. */
-const placesH = ({ o }, ink) => onceEach(o.copies.slice(0, COPIES_H).map((c) => c.q), ink, (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 - (a[2] - b[2]) ** 2);
+/** On the hyperbolic plane: the copies that the engine's splats have. (A way that is told by the disc's two directions at the point q, as one of the hyperboloid's) */
+const onHyperboloid = ([x, y], q) => { const up = x * q[0] + y * q[1], k = up / (1 + q[2]); return [x + k * q[0], y + k * q[1], up]; };
+const placesH = ({ o }, ink, long) => onceEach(o.copies.slice(0, COPIES_H).map((c) => c.q), ink, long && long.map((l, i) => onHyperboloid(l, ink[i])), (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 - (a[2] - b[2]) ** 2);
 /**
  * On the ball: the directions, in the page's own frame, at which the page shows the mouth: the place d of the page has the film's ink of G B d (tc-turn.js), so a mouth at p, or at any
  * of its images under the piece's symmetries, is seen at Bᵀ Gᵀ p. Those outside of the page's box by more than a mouth's reach are left out.
  */
-function placesS({ o }, { group, B, half, G }, reach, ink) {
+function placesS({ o }, { group, B, half, G }, reach, ink, long) {
   const back = transpose3(mul3(G, B)), out = [], seen = (g, p) => apply3(back, apply3(g, p));
   for (const g of group) {
     const d = seen(g, o.copies[0].p), n = Math.sqrt(Math.max(1e-12, 1 + d[2]));
     if (d[2] > -0.999 && (Math.abs(d[0] / n) > half[0] + reach || Math.abs(d[1] / n) > half[1] + reach)) continue;
-    if (!out.some((e) => len3(sub3(e.p, d)) < 1e-4)) out.push({ p: d, ink: ink ? seen(g, ink[0]) : d, times: 1 });
+    if (!out.some((e) => len3(sub3(e.p, d)) < 1e-4)) out.push({ p: d, ink: ink ? seen(g, ink[0]) : d, long: long ? seen(g, long[0]) : ROUND, times: 1 });
   }
   return out;
 }
 
 /**
- * The mouths of the jets `set` as the walk's table of places has them: { list: [[x, y, z, source and how many stand there]…], inked, mouths, reach }. `page`: the ball's { B, half, G, group }.
- * `gone`: mouths that are no more, and in the film still. `inked`: the same list with the places where their ink is laid with nozzles of the size `size`; asked for again at another size it is given the `reach` of the first time, by which the
- * list is made, and so has the same rows.
+ * The mouths of the jets `set` as the walk's table of places has them: { list: [[x, y, z, source and how many stand there]…], inked, longs, mouths, reach }. `page`: the ball's { B, half, G, group }.
+ * `gone`: mouths that are no more, and in the film still. `inked`: the same list with the places where their ink is laid with nozzles of the size `size`, and `longs` with what each is longer by there than wide; asked for again at another size it is given
+ * the `reach` of the first time, by which the list is made, and so has the same rows.
  */
 export function mouthPlaces(set, domain, page = null, gone = [], size = TUNE.ink, reach = null) {
-  const mouths = [...inkMouths(set), ...gone], list = [], inked = [];
+  const mouths = [...inkMouths(set), ...gone], list = [], inked = [], longs = [];
   reach ??= REACH * inkReach(mouths);
   mouths.forEach((m, k) => {
-    const ink = m.well ? null : inkPlaces(m.o, size), at = domain.kind === 'E' ? placesE(m, domain, ink) : domain.kind === 'S' ? placesS(m, page, reach, ink) : placesH(m, ink);
+    const ink = m.well ? null : inkPlaces(m.o, size), long = m.well ? null : inkLongs(m.o, size), at = domain.kind === 'E' ? placesE(m, domain, ink, long) : domain.kind === 'S' ? placesS(m, page, reach, ink, long) : placesH(m, ink, long);
     // (the source's number, and the count in sixteenths behind it)
-    for (const { p, ink: q, times } of at) { const of = k + Math.min(times, 15) / 16; list.push([p[0], p[1], p[2], of]); inked.push([q[0], q[1], q[2], of]); }
+    for (const { p, ink: q, long: l, times } of at) { const of = k + Math.min(times, 15) / 16; list.push([p[0], p[1], p[2], of]); inked.push([q[0], q[1], q[2], of]); longs.push([l[0], l[1], l[2], 0]); }
   });
-  return { list, inked, mouths, reach };
+  return { list, inked, longs, mouths, reach };
 }
 
 const placeOf = ({ o }) => o.uv || o.copies[0].q || o.copies[0].p;
@@ -85,7 +86,7 @@ export function createMouths({ gl, createFbo }) {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, w, h, 0, gl.RGBA, gl.FLOAT, numbers);
     sheets.set(name, Object.assign(sheet, { w, h }));
   }
-  /** The table of the places, of as many rows as it needs: one list, or as long a one for each of the two films that a frame may ask, one under the other (placeOf, fluid-walk-shaders.js). */
+  /** The table of the places, of as many rows as it needs: one list, or five as long, one under the other: for each of the two films that a frame may ask, those of the full size, and by what the mouths of the two films are longer than wide (placeOf, fluid-walk-shaders.js). */
   function writePlaces(...lists) {
     const rows = Math.max(1, Math.ceil(lists[0].length / PLACES_WIDE)), numbers = new Float32Array(4 * PLACES_WIDE * rows * lists.length);
     lists.forEach((list, k) => list.forEach((p, i) => numbers.set(p, 4 * (PLACES_WIDE * rows * k + i))));
@@ -131,7 +132,7 @@ export function createMouths({ gl, createFbo }) {
       const n = of.list.length;
       writePlaces(of.list); placedFor = '';
       const { reach } = of;
-      places = (size) => mouthPlaces(jets, domain, page, gone, size, reach).inked;
+      places = (size) => mouthPlaces(jets, domain, page, gone, size, reach);
       const { internal, format, type } = ctx.dyeFmt, { prog, u } = near;
       nearFbo = createFbo(res, res, internal, format, type, gl.NEAREST);
       gl.useProgram(prog); setPiece(u); gl.uniform1i(u.uRes, res); gl.uniform1i(u.uCount, n); gl.uniform1f(u.uReach, of.reach); bind(u.uPlaces, 'places', 1);
@@ -155,7 +156,7 @@ export function createMouths({ gl, createFbo }) {
       tables.forEach((t, k) => both.set(t, 4 * STRETCHES * n * k));
       write('laid', STRETCHES, 2 * n, both);
       const sizes = rates.map((r) => (r > 0 ? 1 / r : TUNE.ink)), what = sizes.join();
-      if (placedFor !== what) { writePlaces(...sizes.map(places)); placedFor = what; }
+      if (placedFor !== what) { const [a, b] = sizes.map(places); writePlaces(a.inked, b.inked, of.list, a.longs, b.longs); placedFor = what; }
       bind(u.uPlaces, 'places', unit); bind(u.uLaid, 'laid', unit + 1);
       if (u.uNear != null) gl.uniform1i(u.uNear, nearFbo.attach(unit + 2));
       const table = home || (homes ? homeFbo : null);

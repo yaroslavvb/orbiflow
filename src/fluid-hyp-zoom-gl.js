@@ -14,7 +14,7 @@ import { createZoomInk } from './fluid-gl-ink.js';
 import { streamInkGap, streamInkLate, streamInkRate } from './stream-ink.js';
 import { createZoomState, runSplatChunks, lockFactorNow, smoothCurlScale } from './fluid-zoom-core.js';
 import { createSquareFbo, createZoomRuntime, createZoomFilm, bindFilm } from './fluid-zoom-runtime.js';
-import { zoomPasses, bindZoomShiftExtras, bindStreamInk, prepareZoomStep, runZoomPdeStep } from './fluid-zoom-step.js';
+import { zoomPasses, bindZoomShiftExtras, bindStreamInk, tellLongs, prepareZoomStep, runZoomPdeStep } from './fluid-zoom-step.js';
 import { createHypSync, goesRound, newHypWin, HYP_ZOOM_TAU_S, HYP_ZOOM_MIN_DWELL_S } from './fluid-hyp-zoom-sync.js';
 import { createHypWalls, createCoarseSplat, createFilmFrame } from './fluid-hyp-zoom-parts.js';
 import { createInkGrain, OWN_FADE } from './fluid-hyp-grain.js';
@@ -38,11 +38,11 @@ const ANCHOR_RATE = 0.85, ANCHOR_LOCK = 2.6, PARENT_CRISP = 0.45;
 // (at most 12 packets and 48 copies a chunk of splats)
 const MAX_PKTS = 12, MAX_COPIES = 48;
 
-/** The numbers of a chunk of splats: its copies (q; vr: their push and radius; qr: their place and the ink's radius) and its packets. */
+/** The numbers of a chunk of splats: its copies (q; vr: their push and radius; qr: their place and the ink's radius; long: by what each nozzle is longer than wide, inkLongs of jet-packets.js) and its packets. */
 function createSplatPack() {
-  const q = new Float32Array(MAX_COPIES * 3), vr = new Float32Array(MAX_COPIES * 3), qr = new Float32Array(MAX_COPIES * 4);
+  const q = new Float32Array(MAX_COPIES * 3), vr = new Float32Array(MAX_COPIES * 3), qr = new Float32Array(MAX_COPIES * 4), long = new Float32Array(MAX_COPIES * 2);
   return {
-    q, vr, qr, color: new Float32Array(MAX_PKTS * 4), range: new Float32Array(MAX_PKTS * 2),
+    q, vr, qr, long, color: new Float32Array(MAX_PKTS * 4), range: new Float32Array(MAX_PKTS * 3),
     // (a packet's copies, and one copy into the buffers: runSplatChunks of src/fluid-zoom-core.js)
     copiesOf: (pkt) => pkt.copies || [],
     packCopy(slot, cp, push, r, dr) {
@@ -52,6 +52,7 @@ function createSplatPack() {
       vr[o3] = push ? cp.v[0] : 0; vr[o3 + 1] = push ? cp.v[1] : 0; vr[o3 + 2] = r;
       const at = cp.ink || cp.q;
       qr[o4] = at[0]; qr[o4 + 1] = at[1]; qr[o4 + 2] = at[2]; qr[o4 + 3] = dr;
+      long[slot * 2] = cp.long?.[0] || 0; long[slot * 2 + 1] = cp.long?.[1] || 0;
     },
   };
 }
@@ -214,7 +215,8 @@ export function createFluidHypZoomGL(
     if (u.uAddOnly !== undefined && u.uAddOnly !== null) gl.uniform1i(u.uAddOnly, coarsely ? 1 : 0);
     gl.uniform4fv(u.uSplatQR, pack.qr);
     gl.uniform4fv(u.uPktColor, pack.color);
-    gl.uniform2fv(u.uPktRange, pack.range);
+    gl.uniform3fv(u.uPktRange, pack.range);
+    tellLongs(gl, u, pack.long, copyCount, 2);
     bindStreamInk(gl, u, flowOfInk(), 2, sinceInk, inkRate);
     if (coarsely) {
       rt.blit(small.fbo, w, h);

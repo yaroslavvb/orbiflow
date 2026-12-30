@@ -574,13 +574,14 @@ test('createFluidHypZoomGL batches up to 48 copies / 12 packets per chunk (222f 
 test('zoom dye splats visit only the copies in each packet, in order', () => {
   // 24∞ has four jets and two wells. The two one-copy packets would overlap if the end were inclusive.
   const counts = [2, 4, 3, 4, 1, 1];
-  const colors = new Float32Array(4 * counts.length), ranges = new Float32Array(2 * counts.length);
+  // (behind the two ends how many times as fast its ink is laid, for of two jets one may stand open and the other be narrow)
+  const colors = new Float32Array(4 * counts.length), ranges = new Float32Array(3 * counts.length);
   let start = 0;
   counts.forEach((count, p) => {
-    packSplatPktMeta(colors, ranges, p, {}, p < 4, start, start + count);
+    packSplatPktMeta(colors, ranges, p, p === 1 ? { inkRate: 5 } : {}, p < 4, start, start + count);
     start += count;
   });
-  assert.deepEqual([...ranges], [0, 2, 2, 6, 6, 9, 9, 13, 13, 14, 14, 15]);
+  assert.deepEqual([...ranges], [0, 2, 1, 2, 6, 5, 6, 9, 1, 9, 13, 1, 13, 14, 1, 14, 15, 1]);
   for (const fs of [HYP_ZOOM_SPLAT_SHADERS.HYP_ZOOM_SPLAT_DYE_FS, SPHERE_ZOOM_SPLAT_SHADERS.SPHERE_ZOOM_SPLAT_DYE_FS]) {
     const capacity = fs.match(/uniform vec4 uSplat[QP]R\[(\d+)\]/)[1];
     assert.ok(fs.includes(`int iStart = max(i0, 0), iEnd = min(i1, min(uCopyCount, ${capacity}));`));

@@ -505,7 +505,7 @@ test('the finer window of a zoom has every place from the sheet that the walls l
       assert.ok(near(fill.run(frag).o, [u, v, to / 16, 1], 6e-3), `${what}: the window at ${p} has ${fill.run(frag).o}, and ${[u, v, to / 16]} is asked`);
       // (a push and a spot of ink laid at that very place, on each of the sheets)
       for (let k = 0; k < N; k++) {
-        push.set({ uSplatCount: 1, uOnSheet: k, uSplatQ: [f.q], uSplatVR: [[0.7, 0.2, 0.1]] }); spot.set({ uCopyCount: 1, uPktCount: 1, uOnSheet: k, uSplatQR: [[...f.q, 0.1]], uPktColor: [[0.9, 0.5, 0.2, 0]], uPktRange: [[0, 1]] });
+        push.set({ uSplatCount: 1, uOnSheet: k, uSplatQ: [f.q], uSplatVR: [[0.7, 0.2, 0.1]] }); spot.set({ uCopyCount: 1, uPktCount: 1, uOnSheet: k, uSplatQR: [[...f.q, 0.1]], uPktColor: [[0.9, 0.5, 0.2, 0]], uPktRange: [[0, 1, 1]] });
         const flow = Math.hypot(...push.run(frag).o.slice(0, 2)), ink = spot.run(frag).o[3];
         assert.ok(k === to ? flow > 0.1 && ink > 0.05 : flow === 0 && ink === 0, `${what}: laid on the sheet ${k}, and the place is on ${to}: ${flow}, ${ink}`);
       }

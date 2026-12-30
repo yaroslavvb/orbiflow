@@ -51,18 +51,16 @@ export const FLASH_SEC = 4.6, FLASH_UP = 0.07, FLASH_DOWN = 0.2, WELL_FLASH_SEC 
 const GOLD = 0.6180339887498949, frac = (x) => x - Math.floor(x);
 /** A flash, by how far through its round the jet is (0 to 1): 0 between two flashes, 1 at the peak. */
 const flashAt = (ph) => (ph < FLASH_UP ? smooth(ph / FLASH_UP) : Math.exp(-(ph - FLASH_UP) / FLASH_DOWN));
-/** How far into its flash the jet of number k is at the time t (seconds): 0 between two flashes, 1 at the peak. */
-export function jetFlash(k, t) {
-  return flashAt(frac(t / (FLASH_SEC + 0.43 * (k % 5)) + GOLD * k));
-}
+/** How far through its round the jet of number k is at the time t (seconds), 0 to 1. */
+const roundAt = (k, t) => frac(t / (FLASH_SEC + 0.43 * (k % 5)) + GOLD * k);
+/** How far into its flash that jet is: 0 between two flashes, 1 at the peak. */
+export const jetFlash = (k, t) => flashAt(roundAt(k, t));
 /**
  * Out-of-sync dark-ink contrast phase in [0, 1] for jet `k` at time `t`.
  * Cycles black and non-black fluid in balanced proportions (ph in [0.46, 0.94],
  * integral 0.44; avoiding sub-texel stereo edge clipping on S while clearing H/E ponds).
  */
-export function jetDarkMix(k, t) {
-  return darkAt(frac(t / (FLASH_SEC + 0.43 * (k % 5)) + GOLD * k));
-}
+export const jetDarkMix = (k, t) => darkAt(roundAt(k, t));
 /** The same, by how far through its round the jet is (0 to 1). */
 function darkAt(ph) {
   if (ph <= 0.46 || ph >= 0.94) return 0;
@@ -70,6 +68,17 @@ function darkAt(ph) {
   if (ph > 0.90) return smooth((0.94 - ph) / 0.04);
   return 1;
 }
+/**
+ * How far a nozzle narrower than the full size stands open meanwhile (0 to 1): only while its ink is black, for black ink on a black ground widens no stream. With narrow black ink the ink of the beat before stayed bare at its sides: two grey eyes
+ * beside each mouth of the page's own opening view close up, grey-green commas beside the green ones of *442, blue strips along the yellow stem of *2222 (QUEUE.md, item 73; Wed 30 Dec 2026).
+ * It opens and shuts in 0.04 of the round each, and takes longer where it has farther to go than at 0.8: 0.1 from 0.6 on. In 0.04 the mouths of *4• at 0.5, black in the middle of bright ink, shrank to half their width in a sixth of a second.
+ */
+const openAt = (ph) => { const edge = 0.04 * clamp(4 * (Math.min(BLACK_WIDE, NOZZLE_MOST / TUNE.ink) - 1), 1, 2.5); return darkAt(ph) < 1 ? 0 : smooth(Math.min(1, (ph - 0.5) / edge, (0.9 - ph) / edge)); };
+/**
+ * Black ink is laid so many times as wide as the ink with light in it, up to the full size, which it has from a nozzle of a half on. Beside a very small nozzle nothing stays bare: there black as wide as at the full size cut the thin old threads that
+ * run past the mouth, and nobody could see by what (at 0.2 the outlines of the petals of *442).
+ */
+const BLACK_WIDE = 2;
 
 /**
  * The jets' time under a colouring or a timing ("Time + Color"). Everything a jet does in time (its flash, its sway,
@@ -208,16 +217,19 @@ function openStep(set, t, dt, speed, turned) {
   now.tick = set.tick = ((set.tick || 0) + 1) % 1048576;
 }
 
-// Where a jet is in its round: `ph` through its bands (0 to 2), `fl` its flash, `dark` its dark part; the angles of its slow
-// waves, of its push, its sway and its turn; and which round it is by its ink (readRound).
-const beat = { ph: 0, fl: 0, dark: 0, push: 0, sway: 0, turn: 0, round: 0, over: 1 };
+// Where a jet is in its round: `ph` through its bands (0 to 2), `fl` its flash, `dark` its dark part and `open` how far its nozzle is open in that;
+// the angles of its slow waves, of its push, its sway and its turn; and which round it is by its ink (readRound).
+const beat = { ph: 0, fl: 0, dark: 0, open: 0, push: 0, sway: 0, turn: 0, round: 0, over: 1 };
 /** That, for the jet j at the time t. `back`: its round runs backwards ("Time + Color"). */
 function readBeat(j, t, back) {
+  // (by day, and in Fill, nothing is black)
+  const opens = now.dark >= 1;
   if (now.period > 0) {
     const s = j.beatBy || 0, ck = tcClock(now.period, j.tph, t, back), fph = frac(ck.ph + GOLD * s);
     beat.ph = frac(0.5 * (now.bands * ck.ph + 0.37 * s)) * 2;
     beat.fl = now.flashing ? flashAt(fph) : 0;
     beat.dark = now.flashing ? darkAt(fph) : 0;
+    beat.open = opens ? openAt(fph) : 0;
     beat.push = ck.a + 1.7 * s; beat.sway = ck.a + 2.4 * s; beat.turn = 2 * ck.a + s;
     // (counted from its own place in the round, and not from all that its number comes to: so all of the picture is in one round, or in two that follow each other)
     if (j.hues) readRound(beat, ck.tl / now.period + frac(GOLD * s), fph);
@@ -227,6 +239,7 @@ function readBeat(j, t, back) {
   beat.ph = (t * (1 / TUNE.band) + 0.37 * k) % 2;
   beat.fl = now.flashing ? jetFlash(k, t) : 0;
   beat.dark = now.flashing ? jetDarkMix(k, t) : 0;
+  beat.open = opens ? openAt(roundAt(k, t)) : 0;
   beat.push = tauT / (WAVE_SEC + 0.61 * k) + 1.7 * k; beat.sway = tauT / (SWAY_SEC + 0.83 * k) + 2.4 * k; beat.turn = tauT * (1 / (2.6 * SWAY_SEC)) + k;
 }
 
@@ -261,19 +274,35 @@ export function inkPlaces(j, size = TUNE.ink) {
   if (!(j.off > 0 && size < 1)) return null;
   if (j.laidFor !== size) {
     const d = (1 - nearMirror(size)) * j.off, isH = !!j.q, [c, s] = j.uv ? [1, d] : isH ? [Math.cosh(d), Math.sinh(d)] : [Math.cos(d), Math.sin(d)];
-    const goTo = (p, way) => p.map((x, i) => c * x + s * way[i]);
+    const goTo = (p, way) => p.map((x, i) => c * x + s * way[i]), long = 1 + (1 - nearMirror(size)) * (j.behind || 0), k = Math.sqrt(1 - 1 / long);
     j.laidFor = size;
     j.laidAt = j.uv ? [goTo(j.uv, j.to)] : j.copies.map((o) => goTo(isH ? o.q : o.p, o.to));
+    j.longBy = (j.uv ? [j.ahead] : j.copies.map((o, i) => aheadAt(o, j.laidAt[i]))).map((a) => a.map((x) => k * x));
   }
   return j.laidAt;
 }
+/** The way that the copy `o` of a jet blows, taken along the shortest line to the place p: on the ball a way of space, on the hyperbolic plane by the disc's two directions at the place, which turn as one goes. */
+function aheadAt({ a, p: s, q }, p) {
+  if (s) { const by = (a[0] * p[0] + a[1] * p[1] + a[2] * p[2]) / (1 + s[0] * p[0] + s[1] * p[1] + s[2] * p[2]); return a.map((x, i) => x - by * (s[i] + p[i])); }
+  const x = (1 + q[2]) * (1 + p[2]) - q[0] * p[0] - q[1] * p[1], y = q[1] * p[0] - q[0] * p[1], n = x * x + y * y, c = (x * x - y * y) / n, on = (2 * x * y) / n;
+  return [c * a[0] - on * a[1], on * a[0] + c * a[1]];
+}
+/**
+ * And how much longer than wide the nozzle is there, along its jet, by as many of its widths as it went back by radii (`behind`): before a mirror by itself the fluid goes away from the mirror, slowly near to it, and what goes through a nozzle so near takes little ink along. With the
+ * place alone the streams of ** at 0.2 were lit over 10.3 % of a fine picture, and they are over 14.6 (Wed 30 Dec 2026); at 0.8 its picture has 12 of a hundred more light, and is lit over 40.4 % for 38.5. It is Orbiflow Mini's rule (fromNozzle, mini/prints/jets/stream.js), whose entry
+ * says what else was tried: two hard ends drew a bright thread through the stream, and as long as the whole way back it got no finer under the slider.
+ * As the programs are told it (asRound, fluid-shaders-common.js), at each copy: the jet's way where its ink is laid, whose length squared is 1 - 1 / (how many times as long as wide).
+ */
+export const inkLongs = (j, size = TUNE.ink) => (inkPlaces(j, size) ? j.longBy : null);
+/** How large a jet's nozzle is where its dark part stands (`beat`): the size that is set, and more while its ink is black (openAt, BLACK_WIDE). */
+const sizeNow = () => TUNE.ink + Math.max(0, Math.min(NOZZLE_MOST, BLACK_WIDE * TUNE.ink) - TUNE.ink) * beat.open;
 /** How wide a jet of the radius r lays its ink where its flash and its dark part stand (`beat`); `live`: how far it has come up. */
-const inkRadius = (r, live) => TUNE.ink * r * (0.34 + 0.66 * live) * (!now.flashing ? 1 : now.dark * beat.dark > 0 ? 0.84 + 0.26 * now.dark * beat.dark : 0.8 + 0.45 * beat.fl);
+const inkRadius = (r, live) => sizeNow() * r * (0.34 + 0.66 * live) * (!now.flashing ? 1 : now.dark * beat.dark > 0 ? 0.84 + 0.26 * now.dark * beat.dark : 0.8 + 0.45 * beat.fl);
 /**
  * How many times as fast a jet lays its ink as one of the full size does (nozzle.js). The flow is the same at any size, so what passes a nozzle that is five times as narrow is under it for a fifth of the time: laid as fast as ever
  * its streams had so much less ink in them, and were dim. What a parcel of the fluid gets goes by the rate times the width, over its speed, and with this it is the same at any size.
  */
-export const inkRate = () => (TUNE.ink > 0 ? Math.max(1, 1 / TUNE.ink) : 1);
+export const inkRate = (size = TUNE.ink) => (size > 0 ? Math.max(1, 1 / size) : 1);
 
 /** How many whole sparks `o` throws in this step, of `rate` a step: what is over is kept for the next. */
 function sparksDue(o, rate) {
@@ -299,17 +328,17 @@ function jetPacket(j, ji) {
   const ang = TUNE.sway * j.sway * Math.sin(beat.sway) + (j.turn ? 0.25 * j.turn * Math.sin(beat.turn) : 0);
   const push = ((u * u) / (2 * r)) * step * wave * live;
   const ca = push * Math.cos(ang), sa = push * Math.sin(ang);
-  const dyeRadius = inkRadius(r, live), rate = inkRate(), at = inkPlaces(j);
+  const size = sizeNow(), dyeRadius = inkRadius(r, live), rate = inkRate(size), at = inkPlaces(j, size), long = inkLongs(j, size);
   let pkt;
   if (kind === 'E') {
     pkt = { kind: 'E', uv: j.uv, v: [ca * j.ahead[0] + sa * j.left[0], ca * j.ahead[1] + sa * j.left[1]], color, colorWas, radius: r, dyeRadius, inkRate: rate, stream: true };
-    if (at) pkt.inkUv = at[0];
+    if (at) { pkt.inkUv = at[0]; pkt.inkLong = long[0]; }
   } else {
     const jc = j.copies, nc = jc.length, copies = new Array(nc), isH = kind === 'H';
     for (let ci = 0; ci < nc; ci++) {
       const c = jc[ci], vx = ca * c.a[0] + sa * c.l[0], vy = ca * c.a[1] + sa * c.l[1];
       copies[ci] = isH ? toldOf(c, { q: c.q, v: [vx, vy] }) : { p: c.p, v: [vx, vy, ca * c.a[2] + sa * c.l[2]] };
-      if (at) copies[ci].ink = at[ci];
+      if (at) { copies[ci].ink = at[ci]; copies[ci].long = long[ci]; }
     }
     // (the sphere's window keeps its soft spot: STREAM_INK's note, fluid-zoom-core.js, has what a ribbon did there)
     pkt = isH ? { kind: 'H', copies, color, colorWas, radius: r, dyeRadius, inkRate: rate, stream: true } : { kind: 'S', splats: copies, copies, color, radius: r, dyeRadius, inkRate: rate };
@@ -412,15 +441,16 @@ export function inkMouths(set) {
 export const inkReach = (mouths) => Math.max(NOZZLE_MOST, TUNE.ink) * mouths.reduce((most, { o, well }) => Math.max(most, well ? o.radius : 1.25 * Math.max(o.radius, o.wide || 0)), 0);
 /**
  * What each of them lays at the time t: into `out`, from `at` on and `stride` numbers apart, the ink's colour and how wide it is laid; below 0 a well's, which has a rim and fills
- * slowly, and 0 where nothing is laid.
+ * slowly, and 0 where nothing is laid. The ink of a nozzle that stands open (openAt) is black, and its red says how far that has come on its way to the full size: minus so much of it. For the walk is told of one size for all the time after
+ * a picture of the film, and has to know how fast such an ink is laid, and where.
  */
 export function inkAt(set, mouths, t, out, at = 0, stride = 4) {
   openMoment(set, t, 1 / 60, TUNE.speed, true);
   for (let i = 0; i < mouths.length; i++) {
     const { o, well } = mouths[i], k = at + i * stride;
-    let color = null, wide = 0;
-    if (!well) { readBeat(o, t, o.tback); color = shadeOf(o); wide = inkRadius(o.wide === undefined ? o.radius : o.wide, liveOf(o)); } else if (readWell(o)) { color = spring.color; wide = -spring.R; }
-    out[k] = color ? color[0] : 0; out[k + 1] = color ? color[1] : 0; out[k + 2] = color ? color[2] : 0; out[k + 3] = wide;
+    let color = null, wide = 0, open = 0;
+    if (!well) { readBeat(o, t, o.tback); color = shadeOf(o); wide = inkRadius(o.wide === undefined ? o.radius : o.wide, liveOf(o)); open = TUNE.ink < NOZZLE_MOST ? (sizeNow() - TUNE.ink) / (NOZZLE_MOST - TUNE.ink) : 0; } else if (readWell(o)) { color = spring.color; wide = -spring.R; }
+    out[k] = open > 0 ? -open : color ? color[0] : 0; out[k + 1] = color ? color[1] : 0; out[k + 2] = color ? color[2] : 0; out[k + 3] = wide;
   }
   return out;
 }

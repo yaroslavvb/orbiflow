@@ -231,7 +231,7 @@ test('where time runs backwards too: the film stands a whole number of beats fro
     }
     // and what the walk of the film lays is what the engine's own splats are given in that step
     const mouths = inkMouths(set), out = inkAt(set, mouths, 9.4, new Float32Array(4 * mouths.length)), splats = jetPackets(set, 9.4, 1 / 60, undefined, true);
-    mouths.forEach(({ o, well }, i) => { if (!well) assert.ok(far(Array.from(out.subarray(4 * i, 4 * i + 3)), splats[set.jets.indexOf(o)].color) < 1e-6, `${name}: ${o.name} in the walk`); });
+    mouths.forEach(({ o, well }, i) => { if (!well) assert.ok(far(Array.from(out.subarray(4 * i, 4 * i + 3), (x) => Math.max(0, x)), splats[set.jets.indexOf(o)].color) < 1e-6, `${name}: ${o.name} in the walk`); });
   });
   assert.ok(pairs > 400 && moved > 100, `${pairs} looks, ${moved} of them an odd number of beats off`);
   tcClear();
@@ -360,7 +360,7 @@ test('a flower opens once in a beat, whatever colour it has then: what the Jets 
   for (const [sig, text] of [['*642', 'g0.1_c2'], ['*642', 'g0.1_c2.0.0.1_t2.0.0.1'], ['*642', 'g0.1_c3_t2.0.0.1'], ['632', 'g0.1_c2_t3.1.2'], ['442', 'g0.1_c4_t4.1.1'], ['3333', 'g0.1_c2_t3.1.1.1'], ['*642', 'g0.1_c2_t2.0.0.r0'], ['237', 'g0.1_c3']]) {
     const { d, set } = jetsOf(sig, text), { tc } = d;
     set.jets.forEach((j) => {
-      const { every, at } = jetBloom(set, j, tc.vals[j.tcv]), wide = (t) => gives(set, j, false, t).dyeRadius, peak = at + (j.tback ? 0.13 : -0.13) * every;
+      const { every, at } = jetBloom(set, j, tc.vals[j.tcv]), wide = (t) => { const p = gives(set, j, false, t); return p.color.some((x) => x > 0) ? p.dyeRadius : 0; }, peak = at + (j.tback ? 0.13 : -0.13) * every;
       assert.equal(every, TC_PERIOD);
       assert.ok(wide(peak) >= Math.max(...[0.2, 0.4, 0.6, 0.8].map((x) => wide(peak + x * every))), `${sig} ${text}, the copy ${j.tcv} of the jet ${j.src}: ${wide(peak)} at ${peak}`);
       copies++;

@@ -80,10 +80,10 @@ export function encodeSplatGain(pkt, push) {
 
 export function packSplatPktMeta(colBuf, rngBuf, pktIdx, pkt, push, start, end) {
   const col = pkt.color || [0.3, 0.85, 0.8];
-  const p4 = pktIdx * 4, p2 = pktIdx * 2;
+  const p4 = pktIdx * 4, p3 = pktIdx * 3;
   colBuf[p4] = col[0]; colBuf[p4 + 1] = col[1]; colBuf[p4 + 2] = col[2];
   colBuf[p4 + 3] = encodeSplatGain(pkt, push);
-  rngBuf[p2] = start; rngBuf[p2 + 1] = end;
+  rngBuf[p3] = start; rngBuf[p3 + 1] = end; rngBuf[p3 + 2] = pkt.inkRate || 1;
 }
 
 /**
