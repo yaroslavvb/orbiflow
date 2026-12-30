@@ -6,6 +6,7 @@ import { perf } from './perf.js';
 import { flag } from './flags.js';
 import { scene, ribOf } from './pattern.js';
 import { weave } from './weave.js';
+import { weaveStrands } from './weave-strands.js';
 import { commasSphere } from './commas.js';
 import { I3 } from './hyp.js';
 import { sceneSphere } from './sphere.js';
@@ -21,7 +22,7 @@ const NOOP_GPU = () => {};
 
 export function createPageDraw2Sphere(deps, {
   fstate, answers, finishRestTimer, recordConesTiming, onGeneratorDraw, omitGenOf, omitKeyOf, chosenFeatures, firstRestOf, warmSoon, warmPlay,
-}, { wv }) {
+}, { wv, coat }) {
   const { page, disc, spans, finishChainGl, woven, styleOf, marksOn, isDark } = deps;
   const { spanDiscDraw, spanScene, spanWeave } = spans;
   const { moving, holding, play } = answers;
@@ -55,7 +56,7 @@ export function createPageDraw2Sphere(deps, {
     const omitGen = marksOn() ? omitGenOf(marks) : marks ? { omit: allBut(sel) } : null;
     const drawOpts = {
       kind: 'S', sphereChart, peircePan: m.st.peircePan, scene: spherePlan.skipViewScene ? null : sc, sphereCanonScene: sphereCanonCache.canonScene,
-      sphereView: m.st.view, sphereCommas, sphereWeave,
+      sphereView: m.st.view, sphereCommas, sphereWeave: (sphereWeave && coat.inStrands && weaveStrands(m, sphereWeave)) || sphereWeave,
       woven: spherePlan.kagome,
       collar: base.wantCollar ? collars.inHand : [],
       ribbon: ribOf(m),
@@ -78,6 +79,7 @@ export function createPageDraw2Sphere(deps, {
     const tEnd = performance.now();
     finishRestTimer(rest, tEnd, base.fluidOn);
     if (planSphereWarm(base, { flows: isFlow(f.print.kind), marks, canWarmMarks: !!disc.warmSphereMarks }, rest).marks) warmMarks(f, omitGen, drawOpts);
+    if (coat.inBoth && sphereWeave) warmOther(f, { ...drawOpts, sphereWeave: coat.inStrands ? sphereWeave : weaveStrands(m, sphereWeave), marks: false });
     warmPlay(rest, m);
     times.paint = tEnd - t2;
   }
@@ -159,6 +161,11 @@ export function createPageDraw2Sphere(deps, {
       try { if (disc.warmSphereMarks && disc.warmSphereMarks(drawOpts) === 'more') warmSoon(warmKey, make); } catch { /* ignore */ }
     };
     warmSoon(warmKey, make);
+  }
+  /** Of a weave that is to be had with one colour to a strand and with the Pattern's own, the set of faces that is not worn now is painted while the page rests, and not in the middle of the fold. */
+  function warmOther({ encKey }, drawOpts) {
+    const warmKey = `${encKey}|the other weave|${isDark() ? 1 : 0}|${density()}|${!!drawOpts.sphereWeave.strands}`;
+    if (firstRestOf(warmKey)) warmSoon(warmKey, () => { try { disc.warmSphereMarks?.(drawOpts); } catch { /* ignore */ } });
   }
 
   return { drawSphere, invalidateSphereCaches };

@@ -34,7 +34,7 @@ addEventListener('load', async () => {
       skips: judged.at(-1)?.skips - judged[0]?.skips,
       causes,
       handedMs: [0.5, 0.95, 1].map((part) => +middle(judged.map((p) => p.taken.ms), part).toFixed(1)),
-      status: document.querySelector('[class*=status]')?.textContent,
+      status: document.querySelector('#meter')?.textContent,
       beat: picture.beat,
       gpu: picture.gpu,
     });

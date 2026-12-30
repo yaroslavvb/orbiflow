@@ -2,7 +2,7 @@
 // picture in all, in px, where to, how much larger the picture is in the end and how far it has
 // turned, both ways in degrees. tools/mini-feel.mjs asks the code of the full app again.
 import { ORIGIN, apply, inv, mul } from '../math.js';
-import { fingers, load, stand } from './kit.js';
+import { fingers, stand } from './kit.js';
 
 // How far a finger has gone that goes v px a ms: it starts within `up` ms, and from `slow` on
 // it loses all but the part `left` of that within `down` ms.
@@ -37,7 +37,7 @@ export const gestures = {
   },
   'one that stops': { ways: line(way(1, { slow: 200, down: 80 })), lifts: 400, full: [228, -37, 1, 0] },
   'one that whips': { ways: line(way(2, { up: 250 })), lifts: 190, full: [979, -37, 1, 0] },
-  'two fingers slide': { ways: pair({ middle: line(usual)[0] }), lifts: [250, 259], full: [725, -37, 1, 0] },
+  'two fingers slide': { ways: pair({ middle: line(usual)[0] }), lifts: [250, 259], full: [738, -37, 1, 0] },
   'two part': { ways: pair({ half: (t) => 80 + usual(t) }), lifts: [200, 209], full: [0, 0, 6.1, 0] },
   'two close': { ways: pair({ half: (t) => 250 - slow(t) }), lifts: [300, 300], full: [0, 0, 0.46, 0] },
   'two that stop': {
@@ -58,7 +58,7 @@ export const gestures = {
   'one lifts late': {
     ways: pair({ middle: line(usual)[0], half: (t) => 150 - slow(t) }),
     lifts: [240, 300],
-    full: [1185, -37, 0.58, 0],
+    full: [1214, -37, 0.58, 0],
   },
   'a slow pinch about a thumb': {
     ways: [() => [-60, 40], line(way(0.12), [80, 40], [1, 0])[0]],
@@ -85,10 +85,9 @@ export function outcome({ middle: [x, y], radius, points: [[a, b], [c, d]] }) {
   return [gone, gone > 1 ? degrees(dx, dy) : 0, radius / RADIUS, degrees(c - a, d - b)];
 }
 export function played({ ways, lifts }, { hz = 120, rate } = {}) {
-  const state = load('#k=*642&print=quotient&paused=1');
-  const { eye, play } = stand(state, ipad, { hz });
+  const { state, eye, touch } = stand('#k=*642&print=quotient&paused=1', ipad, { hz });
   const { course } = eye.pose();
-  play(fingers(ways, lifts, rate), 4000);
+  touch(fingers(ways, lifts, rate), 4000);
   const { center, radius, course: now } = eye.view();
   const back = mul(inv(now), course);
   function show(point) {

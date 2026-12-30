@@ -9,6 +9,7 @@
 // test/notes-telemetry.test.js. Nothing here prints what the collector knows of a visitor (address, place, ids).
 
 import { episodeLoad, loadGroup, slimLoad } from '../jerk-daily/lib/load-context.mjs';
+import { compositorWords, screensOwn } from '../../collector/src/load-context.js';
 import { tailSkipsOf } from '../jerk-daily/lib/hidden-tail.mjs';
 import { readTcTabs, describeTcTabs } from '../jerk-daily/lib/tc-tabs.mjs';
 import { describeFringe } from '../jerk-daily/lib/fringe.mjs';
@@ -645,6 +646,9 @@ export function formatNote(note, summary, { tz = DEFAULT_TZ, padSec = DEFAULT_PA
     if (evidence.tcTabs) lines.push(fold(`- Episode ${n.id} · ${describeTcTabs(evidence.tcTabs)}`, width));
     const pressure = loadGroup(evidence.loadContext) === 'pressure' ? '. System load may have contributed.' : '';
     lines.push(fold(`- Episode ${n.id} · ${episodeLoad(evidence.loadContext)}${pressure}`, width));
+    // (whose the skips are, where a helper on that Mac told how busy its compositor was: tools/frame-truth)
+    const mac = screensOwn(n) || compositorWords(n.diagnostics?.loadContext ?? n.loadContext);
+    if (mac) lines.push(fold(`- Episode ${n.id} · ${mac}.`, width));
     if (evidence.tailSkips) {
       lines.push(fold(`- Episode ${n.id} · ${evidence.tailSkips} of ${n.skips} skips in the final second before hiding or closing. ` +
         'The daily score sets these aside as possible tab-switch effects.', width));

@@ -345,8 +345,11 @@ test('no other browser is asked for anything', () => {
   }
 });
 
+/** The painter goes by a clock of the test's, a sixtieth of a second to a picture: by the machine's own, a busy one (a load of 180, Tue 29 Dec 2026) takes a tenth of a second over a picture, and that is the end of a run. */
+const clock = { at: 1000 };
+function onTheClock(f) { performance.now = () => clock.at; try { f(); } finally { delete performance.now; } }
 /** The painter of the figure (torus-print.js) with a stage, a disc and canvases that write down what they are told; `above`: is something drawn over the fluid? */
-function painter(sig, { above = false, kind = 'jets', by = 'fluid-gl' } = {}) {
+function painter(sig, { above = false, kind = 'jets', by = 'fluid-gl', drawApart } = {}) {
   const drawn = [], worn = [], told = { paints: 0 }, box = { left: 10, top: 20, width: 60, height: 60 }, size = () => box;
   const layer = (canvas, id, name) => Object.assign(canvas, { id, hidden: false, style: { display: 'block', visibility: 'visible' }, classList: { contains: (c) => c === name }, getBoundingClientRect: size });
   const c = card(60, 60, { lays: false }), fluid = layer(c.canvas, '', by), marks = layer({ width: 60, height: 60 }, 'c2', '');
@@ -358,15 +361,15 @@ function painter(sig, { above = false, kind = 'jets', by = 'fluid-gl' } = {}) {
   const stage = { setTorusUnfold() {}, setSkin() {}, setTorusTile: (t, w, h) => { if (t) worn.push([bytesOf(t) ? 'bytes' : 'canvas', t === fluid ? 'the fluid' : 'the tile', w, h]); }, card: () => 'desktop' };
   // (of a class whose pictures are as large in the one browser as in the other: plan-surface.js, coatPixels)
   const stage2 = { querySelectorAll: () => [fluid, marks], querySelector: () => fluid, getBoundingClientRect: size };
-  const print = createTorusPrint({ stage, stage2, disc, page, isDark: () => true, fluidAlone: () => !above, onPaint: () => { told.paints++; } });
+  const print = createTorusPrint({ stage, stage2, disc, page, isDark: () => true, fluidAlone: () => !above, onPaint: () => { told.paints++; }, drawApart });
   print.reset('paint', 1);
   let k = 0;
-  const next = () => { c.show(picture(++k)); drawn.length = worn.length = told.paints = 0; print.paint(true); c.over(); return { drawn: drawn.slice(), worn: worn.slice(), paints: told.paints }; };
+  const next = () => { clock.at += 1000 / 60; c.show(picture(++k)); drawn.length = worn.length = told.paints = 0; print.paint(true); c.over(); return { drawn: drawn.slice(), worn: worn.slice(), paints: told.paints }; };
   const rest = (by = () => print.paint(false)) => { drawn.length = worn.length = told.paints = 0; by(); return { drawn: drawn.slice(), worn: worn.slice(), paints: told.paints }; };
-  return { print, next, rest, c };
+  return { print, page, next, rest, c };
 }
 
-test('the figure\'s painter: an engine\'s canvas that has the picture to itself goes by the card, two are painted as they were', () => {
+test('the figure\'s painter: an engine\'s canvas that has the picture to itself goes by the card, two are painted as they were', () => onTheClock(() => {
   const vendor = Object.getOwnPropertyDescriptor(globalThis.navigator, 'vendor'), had = { document: globalThis.document, getComputedStyle: globalThis.getComputedStyle };
   const inWebKit = (on) => Object.defineProperty(globalThis.navigator, 'vendor', { value: on ? 'Apple Computer, Inc.' : 'Google Inc.', configurable: true });
   try {
@@ -418,4 +421,22 @@ test('the figure\'s painter: an engine\'s canvas that has the picture to itself 
     if (vendor) Object.defineProperty(globalThis.navigator, 'vendor', vendor); else delete globalThis.navigator.vendor;
     Object.assign(globalThis, had);
   }
-});
+}));
+
+test('a still print whose picture is painted apart, beside the scissors, is read from its canvas after one that ran there, and not from what that has left', () => onTheClock(() => {
+  // (a link followed in the same tab, from the Jets to a Weave with the scissors on: until Tue 29 Dec 2026 the shape kept the last picture of the Jets, in WebKit, for as long as the scissors were on. Seen by a reader before it was live)
+  const vendor = Object.getOwnPropertyDescriptor(globalThis.navigator, 'vendor'), had = { document: globalThis.document, getComputedStyle: globalThis.getComputedStyle };
+  Object.defineProperty(globalThis.navigator, 'vendor', { value: 'Apple Computer, Inc.', configurable: true });
+  try {
+    for (const [sig, kind] of [['2222', 'weave'], ['*442', 'pebbles'], ['xx', 'weave']]) {
+      const s = painter(sig, { drawApart: () => true });
+      assert.deepEqual([s.next(), s.next(), s.next(), s.next()].at(-1).worn.map(([how]) => how), ['bytes'], `${sig}: the Jets run`);
+      s.page.view.m = decode(`k=${sig}`); s.page.print.kind = kind; s.page.layout.decomposing = true; s.print.reset('paint', 1);
+      const [a, b] = [s.next(), s.next()];
+      assert.deepEqual([...a.worn, ...b.worn].map(([how]) => how), ['canvas', 'canvas'], `${sig}: and then ${kind}, with the scissors on`);
+    }
+  } finally {
+    if (vendor) Object.defineProperty(globalThis.navigator, 'vendor', vendor); else delete globalThis.navigator.vendor;
+    Object.assign(globalThis, had);
+  }
+}));

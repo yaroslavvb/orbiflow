@@ -2,7 +2,7 @@
 // way into the cell.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fold, homeOf } from '../fold.js';
+import { fold, homeOf, unshifted } from '../fold.js';
 import {
   I3,
   ORIGIN,
@@ -10,7 +10,6 @@ import {
   TIP,
   apply,
   compose,
-  det,
   dot,
   flip,
   horo,
@@ -25,6 +24,7 @@ import {
 import { describeIso } from '../motions.js';
 import { surface } from '../surface.js';
 import { assign } from '../time-color.js';
+import { functionsOf } from './glsl.js';
 import { close } from './kit.js';
 
 test('a step along a horocycle keeps its ideal point, and the opposite step undoes it', () => {
@@ -95,33 +95,60 @@ test('a point comes home from all round a corner of the highest order', () => {
   }
 });
 
-test('the camera crosses a wall as the shader does, with its shift, its delay and both signs', () => {
+// So the full app, which has every link on the first copy, opens the inks and the clock that are here.
+test('a view told from a tile of the first copy comes home with the copy that it has', () => {
+  for (const [sig, token] of [
+    ['*642', 'c2.0.0.1_t2.0.0.r1'],
+    ['o', 'c5.3.1_t3.0.1'],
+    ['*532', 't2.1.1.1'],
+    ['3333', 'c3.1.1.1'],
+    ['ii', 't3.1'],
+  ]) {
+    const scene = surface(sig);
+    const { G, figure, radius, opening } = scene;
+    const tc = assign(scene, token);
+    let pose = fold(scene, tc, { matrix: opening });
+    for (let i = 0; i < 12; i++) {
+      pose = fold(scene, tc, { ...pose, matrix: mul(pose.matrix, G.slide(0.9 * radius, figure ? 0 : i)) });
+      const home = fold(scene, tc, { matrix: unshifted(scene, tc, pose) });
+      close(home.matrix, pose.matrix, `${sig} ${i}`, 1e-6);
+      const [ink, delay, ...signs] = minus(home.copy, pose.copy);
+      close([ink - Math.round(ink), delay - Math.round(delay), ...signs], [0, 0, 0, 0], `${sig} ${i}`, 1e-6);
+    }
+  }
+});
+
+test('a shader folds a frame as the camera does, with the shift, the delay and both signs of its copy', () => {
   for (const [sig, token] of [
     ['*642', 'c2.0.0.1_t2.0.0.1'],
     ['*532', 'c2.1.1.1_t12.6.6.6'],
     ['o', 'c3.1.2_t4.r2.2'],
     ['**', 't6.0.0.1'],
+    ['22x', 't2.r0.0'],
   ]) {
     const scene = surface(sig);
-    const { G, center, world } = scene;
+    const { G, world } = scene;
     const tc = assign(scene, token);
-    const { inward, shifts, walls } = scene.uniforms(tc);
-    const copy = [0.17, -0.23, -1, 1];
-    for (const [i, { inward: M }] of scene.walls.entries()) {
-      const neighbor = mul(G.inverse(M), world);
-      assert.ok(dot(walls.slice(3 * i, 3 * i + 3), placeOf(neighbor)) > 0, sig);
-      close(inward.slice(4 * i, 4 * i + 4), G.spinor(M), sig);
-      const [shift, delay, way, hand] = shifts.slice(4 * i, 4 * i + 4);
-      // A wall that is a generator does what the assignment says of it.
-      const [letter, ...rest] = scene.wallWords[i];
+    const shader = functionsOf(scene.glsl, scene.uniforms(tc));
+    const start = [0.17, -0.23, -1, 1];
+    for (let i = 0; i < 60; i++) {
+      const matrix = mul(world, G.slide(0.07 * i, 2.4 * i));
+      const [frame, copy] = [{ v: G.spinor(matrix) }, { v: start }];
+      close(shader.placeOf(frame.v), placeOf(matrix), sig);
+      shader.fold(frame, copy);
+      const home = fold(scene, tc, { matrix, copy: start });
+      close(shader.placeOf(frame.v), placeOf(home.matrix), sig, 1e-6);
+      const off = copy.v.map((x, k) =>
+        k < 2 ? x - home.copy[k] - Math.round(x - home.copy[k]) : x - home.copy[k],
+      );
+      close(off, [0, 0, 0, 0], sig);
+    }
+    // A wall that is a generator does what the assignment says of it.
+    for (const [i, [letter, ...rest]] of scene.walls.map((w) => w.word).entries()) {
+      if (rest.length || letter < 0) continue;
       const [inks, time, reverse] = [tc.col, tc.time, tc.rev].map((column) => column[letter - 1]);
       const action = [inks / tc.n, ((reverse ? 1 : -1) * time) / tc.m, reverse ? -1 : 1];
-      if (letter > 0 && !rest.length) close([shift, delay, way], action, sig);
-      assert.equal(hand, Math.sign(det(M)), sig);
-      const home = fold(scene, tc, { matrix: neighbor, copy });
-      close(placeOf(home.matrix), center, sig);
-      const [ink, clock, sign, side] = copy;
-      close(home.copy, [(ink + shift) % 1, (clock * way + delay) % 1, sign * way, side * hand], sig);
+      close(tc.shifts[i].slice(0, 3), action, sig);
     }
   }
 });

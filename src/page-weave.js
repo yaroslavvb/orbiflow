@@ -3,7 +3,7 @@
 //
 //   wv                        the weave in hand (W), the surface it was made for (at), which of its bands are growing in
 //                             (born), and the points it is told apart by, which page-load.js counts with the features
-//   weaveOf(raw, lit)         the ribbons in the scene `raw`, those of the cuts in `lit` lit
+//   weaveOf(raw, lit, inStrands)   the ribbons in the scene `raw`, those of the cuts in `lit` lit;  inStrands: as the closed shape wears them (weave-strands.js)
 //   evalKagomeStatus(quiet)   has the surface a Kagome, and if not, why not
 //   looseWeave(m)             a weave for a surface with no simple closed geodesic, or one alone: lines that cross themselves
 //                             are let in
@@ -15,6 +15,7 @@ import { scene } from './pattern.js';
 import { listedRound } from './euclid-chart.js';
 import { weave, linesOf, bandOf, crossingsOf, rateOf } from './weave.js';
 import { WEAVE, euclidGroupsOf, linesBetween } from './flat-weave.js';
+import { weaveStrands } from './weave-strands.js';
 import { funnelled } from './tree.js';
 import { groupsOf, kagomeOf, kagomeStaticStatus, kagomeStatus, rightRun, tellColours, KAGOME } from './weaving.js';
 
@@ -177,7 +178,7 @@ export function createPageWeave({ page, getDisc, getTimes, ensureGeoFresh, woven
     return kagomeStatus(m, W, kagomeIn(m, W, strands, R, memo, kinds));
   }
 
-  function weaveOf(raw, lit) {
+  function weaveOf(raw, lit, inStrands = false) {
     const m = page.view.m;
     const print = page.print;
     const disc = getDisc();
@@ -194,7 +195,7 @@ export function createPageWeave({ page, getDisc, getTimes, ensureGeoFresh, woven
       const lines = linesOf(m, W, flat ? null : [], disc.radius(), listedAt(m));
       emptyKagome(print, key, kagomeStaticStatus(m, W));
       times.bands = lines.length;
-      return flat ? euclidGroupsOf(W, lines, litBy(lit)) : oneBand(W, lines, lit);
+      return flat ? euclidGroupsOf(W, lines, litBy(lit), inStrands ? weaveStrands(m, W) : null) : oneBand(W, lines, lit);
     }
     W = lookedForAnew(m, W, now);
     const wide = hyp0(W) ? Math.min(1, (WEAVE_NARROW * W.lmin) / (W.W0 || WEAVE.W0)) : 1;

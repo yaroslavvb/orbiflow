@@ -20,7 +20,7 @@ import { createRenderer } from '../src/vendor/zipper/render3d.js';
 import { SURF_VS, SURF_FS, DEPTH_VS, DEPTH_FS, MOST_CUTS, withCuts } from '../src/vendor/zipper/render3d-shaders.js';
 
 /** Beside the catalogue, whose list this is: what it has not, and larger ones. */
-const TYPED = ['o33', '33*23', '2*2*2', 'o*23', 'oo2*', 'o2222', '*23*', '*23*45', 'of*2', 'xff', 'o2x', '2x*', '333*', '(12).', 'oxx', 'ooo**', 'xxxx', 'oo2222', 'f**2*', 'off*23**23', 'xxxxxxxxxxxx', '************'];
+const TYPED = ['o33', '33*23', '2*2*2', 'o*23', 'oo2*', 'o2222', '*23*', '*23*45', 'of*2', 'xff', 'o2x', '2x*', '333*', '(12).', 'oxx', 'ooo**', 'xxxx', 'oo2222', 'f**2*', 'off*23**23', 'xxxxxxxxxxxx', '************', '22fx', '22*x', '333xx', '2**xx', '2xxxx'];
 /** One surface or two of each kind, to be followed from picture to picture: handles, cone points beside them, cusps, funnels, mirrors with and without corners, crosscaps. */
 const SOME = ['oo', 'oooo', 'o33', 'oiii', '2222', '23i', 'fff', 'off', '*22*', '2*32', '333*i', '*23*45', 'xx', 'xxx', 'o2x'];
 const patchFor = (sig) => { const s = parseSignature(sig); return s.orders ? patchOf(featuresOf(makeModel(s))) : null; };

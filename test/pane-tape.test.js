@@ -50,6 +50,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 
+import { partsWithSrc } from '../tools/lib/parts-with-src.mjs';
 import { feed, createHasher, digestOf, textOf, label, countCanUse, CAN_USE_DEF } from '../tools/lib/pane-tape.mjs';
 import { paneScript, probeSteps, RUNS, QUICK, PANES } from '../tools/lib/pane-cells.mjs';
 import { runsOf, clocksBlockOf, drawSpanOf, spoilingsOfSpan, recordTree, playAll, firstDifference, textDigest, takeOut } from '../tools/pane-tape.mjs';
@@ -1060,7 +1061,7 @@ test('the command, as a lane runs it: --disc of a spoiled copy ends 1 at the fir
     fs.mkdirSync(other);
     // (by a file, not a child's stdin: see the corpus's command test)
     const tarFile = path.join(dir, 'head.tar');
-    execFileSync('git', ['-C', ROOT, 'archive', '--format=tar', '-o', tarFile, 'HEAD', 'src', 'package.json'], { stdio: ['ignore', 'ignore', 'pipe'] });
+    execFileSync('git', ['-C', ROOT, 'archive', '--format=tar', '-o', tarFile, 'HEAD', ...partsWithSrc(ROOT, 'HEAD')], { stdio: ['ignore', 'ignore', 'pipe'] });
     execFileSync('tar', ['-x', '-f', tarFile, '-C', other], { stdio: ['ignore', 'ignore', 'pipe'] });
     const headDisc = fs.readFileSync(path.join(other, 'src', 'disc.js'), 'utf8');
     fs.writeFileSync(path.join(other, 'src', 'disc.js'), spoilText(headDisc, '} else baseCtx.arc(cx, cy, Rpx, 0, TAU);', '} else baseCtx.arc(cx, cy, Rpx + 1, 0, TAU);'));

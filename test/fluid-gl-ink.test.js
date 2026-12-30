@@ -53,9 +53,12 @@ function readDraws(gl, ink) {
     const f = gl.sent[0], at = (o) => Array.from(f.subarray(o, o + 4)), copies = [];
     for (let c = 0; c < ink.copiesOf(i); c++) {
       const [x, y, z, of] = at(4 * c);
-      copies.push({ x, y, z, of, color: at(4 * (INK_COPIES + of)), radius: f[4 * (INK_COPIES + INK_INKS + of)] });
+      const color = at(4 * (INK_COPIES + of)), radius = f[4 * (INK_COPIES + INK_INKS + of)];
+      // (beside the colour stands how the ink is laid. That of a nozzle under the full size goes along the way of the fluid, as far as a spot of that size would reach: inkKind, NARROW_INK_GLSL)
+      copies.push({ x, y, z, of, color, radius, far: radius * Math.max(1, -color[3]) });
     }
-    assert.equal(f[4 * (INK_COPIES + INK_INKS) + 1], Math.max(...copies.map((c) => c.radius)), 'widest radius of this draw');
+    const widest = Math.max(...copies.map((c) => c.far));
+    assert.ok(Math.abs(f[4 * (INK_COPIES + INK_INKS) + 1] / widest - 1) < 1e-6, 'widest radius of this draw');
     draws.push(copies);
   }
   return draws;
@@ -112,9 +115,10 @@ test('every copy of a jet that the tiles leave out has no weight anywhere on the
         ink.pack(queue, d, { least: 0.004 });
         const kept = new Set(readDraws(gl, ink).flat().map((c) => `${c.x},${c.y}`));
         for (const pkt of queue) {
-          const r = Math.max(pkt.dyeRadius, 0.004), cut = pkt.inkOnly ? 1 : 14;
-          pkt.copies.slice(0, 12).forEach(({ q }) => {
-            listed++;
+          // (a narrow nozzle's ink is listed as far out as that of the full size; and beside a mirror it is laid nearer to that than the jet blows: jet-packets.js, inkPlaces)
+          const r = Math.max(pkt.dyeRadius * (pkt.inkRate || 1), 0.004), cut = pkt.inkOnly ? 1 : 14;
+          pkt.copies.slice(0, 12).forEach((c) => {
+            const q = c.ink || c.q; listed++;
             if (kept.has(`${Math.fround(q[0])},${Math.fround(q[1])}`)) return;
             dropped++;
             const key = `${q[0]},${q[1]},${r.toFixed(3)}`;
@@ -156,7 +160,7 @@ test('on the plane every image of a spot is named, round the cell both ways, and
     queue.forEach((pkt, i) => {
       for (let k = 0; k < per; k++) {
         const s = syms[k], c = got[i * per + k];
-        const x = s.M[0] * pkt.uv[0] + s.M[1] * pkt.uv[1] + s.t[0], y = s.M[2] * pkt.uv[0] + s.M[3] * pkt.uv[1] + s.t[1];
+        const uv = pkt.inkUv || pkt.uv, x = s.M[0] * uv[0] + s.M[1] * uv[1] + s.t[0], y = s.M[2] * uv[0] + s.M[3] * uv[1] + s.t[1];
         const off = (a, b) => Math.abs(a - b - Math.round(a - b));
         assert.ok(off(c.x, x) < 1e-5 && c.x >= 0 && c.x <= 1, `${name}: across`);
         assert.ok(d.frieze ? Math.abs(c.y - y) < 1e-5 : off(c.y, y) < 1e-5, `${name}: up`);

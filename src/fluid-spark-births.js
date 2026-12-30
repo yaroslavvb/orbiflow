@@ -59,18 +59,18 @@ export function createSparkBirths(deps) {
     kick[e] = Number.isFinite(pkt.sparkKick) ? pkt.sparkKick : 0;
     tint[4 * e] = rgb[0]; tint[4 * e + 1] = rgb[1]; tint[4 * e + 2] = rgb[2]; tint[4 * e + 3] = 1;
     size[e] = Number.isFinite(pkt.sparkSize) && pkt.sparkSize > 0 ? pkt.sparkSize : 0.19 * (pkt.radius || d.splatRadius || 0.1);
-    // (the nozzle's place on the grid's own plane, and the way its stream goes)
+    // (the place on the grid's own plane where the ink is laid, jet-packets.js, inkPlaces, and the way its stream goes)
     const flat = d.kind === 'E';
     let x0, y0, v;
     if (flat) {
       if (!pkt.uv) return;
-      [x0, y0] = pkt.uv;
+      [x0, y0] = pkt.inkUv || pkt.uv;
       v = pkt.v;
     } else {
-      const c0 = pkt.copies && pkt.copies[0];
-      if (!c0 || !c0.q) return;
-      const k = 1 / (1 + c0.q[2]);
-      x0 = c0.q[0] * k; y0 = c0.q[1] * k; v = c0.v;
+      const c0 = pkt.copies && pkt.copies[0], q = c0 && (c0.ink || c0.q);
+      if (!q) return;
+      const k = 1 / (1 + q[2]);
+      x0 = q[0] * k; y0 = q[1] * k; v = c0.v;
     }
     // (a well throws them outwards, all round)
     const th0 = !pkt.sparkRadial && v && Math.hypot(v[0], v[1]) > 1e-9 ? Math.atan2(v[1], v[0]) : null;

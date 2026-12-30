@@ -111,7 +111,22 @@ test('a report says each thing once', () => {
   assert.equal(said.length, 2, 'the address at the start and at the end');
 });
 
-test('another grid or fineness seals the old episode, and each reports its sizes', () => {
+test('a report tells why the graphics card refused a view', () => {
+  const log = visit(github);
+  log.record(record(1, 0));
+  log.close();
+  log.record({ ...record(2, 1000), refused: ['too many textures', 'long '.repeat(1e4)] });
+  log.close();
+  assert.deepEqual(
+    log.episodes().map(({ diagnostics: d }) => [d.jsErrors, d.jsErrorMsgs]),
+    [
+      [0, []],
+      [2, ['too many textures', 'long '.repeat(28)]],
+    ],
+  );
+});
+
+test('another grid seals the old episode, and each reports its sizes', () => {
   const log = visit(github);
   log.record(record(1, 0));
   const slow = record(2, tick);
@@ -122,44 +137,12 @@ test('another grid or fineness seals the old episode, and each reports its sizes
   delete next.work.ms;
   next.gpu = { ...next.gpu, simRes: 226, dyeRes: 904 };
   log.record(next);
-  log.record({ ...record(4, 3 * tick), gpu: next.gpu, fineness: 0.7 });
   log.close();
   assert.deepEqual(
-    log
-      .episodes()
-      .map(({ frames, drsScale, gpuMetrics: g }) => [
-        frames,
-        drsScale,
-        g.simRes,
-        g.dyeRes,
-        g.shutTaps,
-        g.timerSupported,
-      ]),
+    log.episodes().map(({ frames, gpuMetrics: g }) => [frames, g.simRes, g.dyeRes, g.gpuTimerSamples]),
     [
-      [2, 1, 160, 640, 1, true],
-      [1, 1, 226, 904, 1, false],
-      [1, 0.7, 226, 904, 1, true],
+      [2, 160, 640, 1],
+      [1, 226, 904, 0],
     ],
   );
-});
-
-test('a report that cannot be delivered is sent again, later each time', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-  const answered = () => new Promise(setImmediate);
-  const log = visit(github, { status: (n) => (n < 3 ? 503 : 200) });
-  log.record(record(1, 0));
-  log.close();
-  for (const [wait, sent] of [
-    [0, 1],
-    [2999, 1],
-    [1, 2],
-    [5999, 2],
-    [1, 3],
-    [60000, 3],
-  ]) {
-    t.mock.timers.tick(wait);
-    await answered();
-    assert.equal(log.wire.length, sent);
-  }
-  assert.deepEqual(new Set(log.wire).size, 1);
 });

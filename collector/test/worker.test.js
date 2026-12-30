@@ -5241,6 +5241,79 @@ test('device load context follows the episode through compact, detail and bulk r
   assert.match(await (await callApi(worker, env, '/api/export?format=md')).text(), /3 skips already in totals/);
 });
 
+// His note of Tue 29 Dec 2026, 13:14: "there are some hitches, and it's recorded in the telemetry". The page was in time, and that Mac's
+// own compositor had 85 % of a core. Where the helper of tools/frame-truth told of it, the reports say whose the skips are.
+test('how busy a Mac\'s compositor was follows the episode, and the reports count the skips that fell under a busy one', async () => {
+  const now = 1798578900000;
+  const { worker, env } = makeTestEnv(now);
+  const base = { sessionId: 'mac', deviceId: 'mac_browser', app: 'orbiflow', sig: '44', print: 'quotient', kind: 'S', chart: 'globe',
+    frames: 300, hz: 60, fps: 57, primaryAction: 'play' };
+  const nominal = { v: 1, logicalCores: 18, cpuStatus: 'observed', cpuPeak: 'nominal', cpuLast: 'nominal' };
+  const cases = [      // [the Mac's word, all skips, those of them the screen's, what is kept of the word]
+    [{ compositor: 0.86, compositorMax: 0.92 }, 19, 19, { compositor: 0.86, compositorMax: 0.92 }],
+    [{ compositor: 0.6, compositorMax: 0.6 }, 5, 2, { compositor: 0.6, compositorMax: 0.6 }],
+    [{ compositor: 0.31, compositorMax: 0.8 }, 4, 4, { compositor: 0.31, compositorMax: 0.8 }],
+    [{ compositor: 0.7049, compositorMax: 0.2 }, 0, 0, { compositor: 0.7, compositorMax: 0.7 }],      // (the highest is no less than the mean)
+    [{}, 7, 3, {}],
+    [{ compositor: '0.9', compositorMax: 0.9 }, 1, 1, {}],
+    [{ compositor: -1 }, 1, 1, {}],
+    [{ compositor: 400, compositorMax: 400 }, 1, 1, {}],
+    [{ compositor: 0.5, compositorMax: 'another program' }, 1, 1, { compositor: 0.5 }],
+  ];
+  const sent = await callApi(worker, env, '/api/ingest', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ episodes: cases.map(([word, skips, screen], i) => ({
+      ...base, skips, ts: now - 5000 + i, causes: { screen, handover: skips - screen },
+      diagnostics: { loadContext: { ...nominal, ...word }, skipBreakdown: { displayExternal: screen, unknown: skips - screen } },
+    })) }),
+  });
+  assert.equal(sent.status, 200);
+  const { ids } = await sent.json();
+  const get = async path => callApi(worker, env, path);
+  const json = async path => (await get(path)).json(), text = async path => (await get(path)).text();
+  const lists = [await json('/api/episodes'), await json('/api/episodes?compact=1'), await json('/api/export?format=json')];
+  for (const [i, [, skips, , kept]] of cases.entries()) {
+    const detail = await json('/api/episodes/' + ids[i]);
+    assert.deepEqual(detail.diagnostics.loadContext, { ...nominal, ...kept });
+    for (const { episodes } of lists) {
+      const ep = episodes.find(e => e.id === ids[i]);
+      assert.deepEqual([ep.loadContext, ep.skips], [{ ...nominal, ...kept }, skips]);
+    }
+  }
+  const expected = { toldEpisodes: 4, busyEpisodes: 2, busySkips: 24, busyScreenSkips: 21 };      // (of those with skips)
+  for (const { kpis } of [await json('/api/summary'), await json('/api/summary?useSql=0'), await json('/agent.json'), await json('/agent.json?useSql=0'), lists[2].summary]) {
+    assert.deepEqual(kpis.macCompositor, expected);
+    assert.equal(kpis.totalSkips, 39);
+  }
+  const line = /- \*\*CPU pressure\*\* · .*\n- \*\*The Mac's compositor\*\* · told in 4 episodes with skips\. 2 had it at 60 % of a core or more and contain 24 skips already in totals\. Of these 21 are the screen's own: the page had handed the picture over in time, and a busy Mac left it out\.\n/;
+  const md = await text('/agent.md?recent=20');
+  assert.match(md, line);
+  assert.match(await text('/agent.md?useSql=0'), line);
+  assert.match(await text('/api/export?format=md'), line);
+  // each episode in the list of those that skipped says it, with the share, busy or at ease
+  assert.match(md, new RegExp(`#${ids[0]}\\*\\*.*19 skips\\*\\*/300f.*\\[19 of 19 skips are the screen's own, the Mac's compositor at 86 % of a core \\(92 at the most\\)\\]`));
+  assert.match(md, new RegExp(`#${ids[2]}\\*\\*.*\\[4 of 4 skips are the screen's own, the Mac's compositor at 31 % of a core \\(80 at the most\\)\\]`));
+  assert.doesNotMatch(md.split('\n').find(row => row.startsWith(`- **#${ids[4]}**`)), /compositor|the screen's own/);
+  const one = async i => text('/api/episodes/' + ids[i] + '?format=md');
+  assert.match(await one(0), /- \*\*How busy the Mac was\*\* · 19 of 19 skips are the screen's own, the Mac's compositor at 86 % of a core \(92 at the most\)\. That is busy: such a Mac leaves out/);
+  assert.match(await one(2), /- \*\*How busy the Mac was\*\* · 4 of 4 skips are the screen's own, the Mac's compositor at 31 % of a core \(80 at the most\)\.\n/);
+  assert.match(await one(3), /- \*\*How busy the Mac was\*\* · the Mac's compositor at 70 % of a core\. That is busy/);
+  // (the browser measured none of that, and its own line does not say so)
+  assert.match(await one(0), /- \*\*Browser measurements\*\* · v=1, cpuStatus=observed, logicalCores=18, cpuPeak=nominal, cpuLast=nominal\n/);
+  assert.doesNotMatch(await one(4), /compositor|How busy/);
+  const csv = (await text('/api/export?format=csv')).split('\n'), column = csv[0].split(',').indexOf('compositor');
+  assert.equal(csv[0].split(',')[column + 1], 'compositorMax');
+  const cells = id => csv.find(row => row.startsWith(id + ',')).split(',').slice(-(csv[0].split(',').length - column)).slice(0, 2);
+  assert.deepEqual([cells(ids[0]), cells(ids[4])], [['0.86', '0.92'], ['', '']]);
+  // a window in which every Mac was at ease, and one in which nobody told
+  const eased = await makeTestEnv(now), send = (list) => callApi(eased.worker, eased.env, '/api/ingest', { method: 'POST', body: JSON.stringify({ episodes: list }) });
+  const mdOf = async () => (await callApi(eased.worker, eased.env, '/agent.md?_fresh=' + Math.random())).text();
+  await send([{ ...base, skips: 7, ts: now - 900 }]);
+  assert.doesNotMatch(await mdOf(), /compositor/);
+  await send([{ ...base, skips: 1, ts: now - 800, diagnostics: { loadContext: { ...nominal, compositor: 0.3, compositorMax: 0.3 } } }]);
+  assert.match(await mdOf(), /- \*\*The Mac's compositor\*\* · told in 1 episode with skips, under 60 % of a core in each\.\n/);
+});
+
 test('external machine load flags M5 scheduler-lag and Safari/Firefox timer-lag without hiding visual faults', async () => {
   const now = 1796750000000;
   const { worker, env } = makeTestEnv(now);

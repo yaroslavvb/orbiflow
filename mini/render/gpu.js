@@ -15,6 +15,7 @@ void main() {
 const preamble = `#version 300 es
 precision highp float;
 precision highp sampler2D;
+precision highp sampler2DArray;
 precision highp int;
 in vec2 uv;
 out vec4 result;
@@ -36,12 +37,13 @@ export function gpu(canvas, programs = {}) {
   const owned = new Set(); // what releases each field
   // A field has half floats unless it asks for something else. Not every device can filter full
   // ones. It ends at its sides or `repeats` beyond them. It takes the place of an old one, and is
-  // that one if it has the same size.
-  function field(width, height, { format = 'RGBA16F', mipmaps, repeats } = {}, old) {
+  // that one if it has the same size. With layers it is a pile of fields in one texture, and has a
+  // buffer for each. A shader that reads many has them so, for a phone takes no more than thirteen textures.
+  function field(width, height, { format = 'RGBA16F', mipmaps, repeats, layers } = {}, old) {
     if (old?.width === width && old.height === height) return old;
     old?.release();
+    const T = layers ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D;
     const texture = gl.createTexture();
-    const buffer = gl.createFramebuffer();
     const sampler = format === 'RGBA32F' ? gl.NEAREST : gl.LINEAR;
     gl.bindTexture(T, texture);
     gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, sampler);
@@ -53,16 +55,22 @@ export function gpu(canvas, programs = {}) {
     // of them a rim is sharper at rest, and flickers when it moves.
     const slant = repeats && gl.getExtension('EXT_texture_filter_anisotropic');
     if (slant) gl.texParameterf(T, slant.TEXTURE_MAX_ANISOTROPY_EXT, 2);
-    gl.texStorage2D(T, levels, gl[format], width, height);
-    gl.bindFramebuffer(F, buffer);
-    gl.framebufferTexture2D(F, gl.COLOR_ATTACHMENT0, T, texture, 0);
+    if (layers) gl.texStorage3D(T, levels, gl[format], width, height, layers);
+    else gl.texStorage2D(T, levels, gl[format], width, height);
+    const buffers = range(layers ?? 1).map((layer) => {
+      const buffer = gl.createFramebuffer();
+      gl.bindFramebuffer(F, buffer);
+      if (layers) gl.framebufferTextureLayer(F, gl.COLOR_ATTACHMENT0, texture, 0, layer);
+      else gl.framebufferTexture2D(F, gl.COLOR_ATTACHMENT0, T, texture, 0);
+      return buffer;
+    });
     function release() {
-      gl.deleteFramebuffer(buffer);
+      buffers.forEach((buffer) => gl.deleteFramebuffer(buffer));
       gl.deleteTexture(texture);
       owned.delete(release);
     }
     owned.add(release);
-    return { width, height, texture, buffer, release };
+    return { width, height, texture, buffers, buffer: buffers[0], release };
   }
   // Two pictures between passes, so fine beside the canvas and of its size. They keep light, in
   // the eight bits of a screen.
@@ -112,15 +120,16 @@ export function gpu(canvas, programs = {}) {
     let uniforms;
     return { program, reads: () => (uniforms ??= uniformsOf(program, shader)) };
   }
-  // A pass fills a field, the picture between two passes or the canvas. It takes each
-  // uniform by name from the draw or its own constants. A list that is empty stays as it was,
-  // and has a count beside it. A pass with a weight below one is laid over what is there, by so much.
+  // A pass fills a field, the picture between two passes or the canvas. It takes each uniform
+  // by name from the draw, or from what was given with the pass. That is read at each draw,
+  // so its owner can change it in between. A list that is empty stays as it was, and has a
+  // count beside it. A pass with a weight below one is laid over what is there, by so much.
   //
   // Programs are built side by side as long as nobody asks for one. So a view makes all of its
   // passes and then calls build(), which fails if one of their shaders does. What was drawn
   // before that waits until then.
   let waiting = [];
-  function pass(fragment, constants) {
+  function pass(fragment, given) {
     const { program, reads } = (programs[fragment] ??= programOf(fragment));
     waiting?.push(reads);
     function draw(target, values) {
@@ -130,12 +139,12 @@ export function gpu(canvas, programs = {}) {
       gl.useProgram(program);
       let unit = 0;
       for (const { type, key, at } of reads()) {
-        const value = values[key] ?? constants[key];
+        const value = values[key] ?? given[key];
         if (value == null) throw Error('Missing uniform ' + key);
         if (value.length === 0) continue;
-        if (type === gl.SAMPLER_2D) {
+        if (type === gl.SAMPLER_2D || type === gl.SAMPLER_2D_ARRAY) {
           gl.activeTexture(gl.TEXTURE0 + unit);
-          gl.bindTexture(T, value.texture);
+          gl.bindTexture(type === gl.SAMPLER_2D ? T : gl.TEXTURE_2D_ARRAY, value.texture);
           gl.uniform1i(at, unit++);
         } else if (type === gl.FLOAT_MAT3) gl.uniformMatrix3fv(at, true, value.flat());
         else gl[setterOf(type)](at, value.length ? value : [value]);

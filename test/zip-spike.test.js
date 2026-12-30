@@ -67,7 +67,7 @@ test('the cone points of a patch stand far out on a ball they have to themselves
   for (const sig of ['237', '2222', '333', '2222222222222', 'o33', '22x', '236']) {
     const patch = patchFor(sig), r = coneRing(patch), pts = [...patch.zips.values()].filter((z) => z.kind === 'cone' || z.kind === 'cusp');
     const slot = slots(1).list[0], site = ballOf(slot, 20, { kind: 'ball', rims: new Map(), tubes: [], caps: [], aim: [0] }).sites[0].site;
-    const dirs = pts.map((z) => coneDir(site, r.psi, z.index, z.of));
+    const dirs = pts.map((z) => coneDir(site, r, z.index, z.of));
     for (const d of dirs) { near(len(d), 1, 1e-12, `${sig}: a unit direction`); near(Math.acos(dot(d, site.n)), r.psi, 1e-9, `${sig}: on the ring`); }
     for (let i = 0; i < dirs.length; i++) for (let j = i + 1; j < dirs.length; j++) {
       const apart = Math.acos(Math.max(-1, Math.min(1, dot(dirs[i], dirs[j]))));
@@ -143,7 +143,7 @@ test('between two directions the way is along the great circle', () => {
 test('the zip view draws every zipped cone point as a spike: in the tidy picture, in the steps after, and as it is zipped', () => {
   const src = fs.readFileSync(new URL('../src/zipview.js', import.meta.url), 'utf8');
   assert.match(src, /const spikes = cones\.map\(\(cn\) => spikeOn\(built\.scene, cn\)\)/, 'the tidy picture');
-  assert.match(src, /prev: ph\.over \? landed\.map\(.*\) : prev\.map\(\(cn\) => \(\{ cn, spike: spikeOn\(sc, cn\) \}\)\),/, 'the points zipped before, in a step\'s phases, or all of them on the way over to the next picture: each once');
+  assert.match(src, /prev: ph\.over \|\| ph\.ride \? landed\.map\(.*\) : prev\.map\(\(cn\) => \(\{ cn, spike: spikeOn\(sc, cn\) \}\)\),/, 'the points zipped before, in a step\'s phases, or all of them on the way over to the next picture and round with the ball as a crosscap is made: each once');
   assert.match(src, /own: own && .* \{ cn: own, spike: spikeOn\(sc, own, \(\) => corner, \(\) => smooth\(/, 'the point a step zips, rising where its edges meet');
   assert.match(src, /p: spike\.beyond\(\)/, 'its mark stands beyond the tip');
   assert.match(src, /all = stepsOf\(patch\); eye = ballFrame\(\);/, 'the frame has room for the spikes, and is the same for every picture of the ball');
@@ -155,12 +155,12 @@ test('the zip view draws every zipped cone point as a spike: in the tidy picture
 test('the edges of a cone point meet on the way to the place where its spike is to stand, which goes straight out there from them', () => {
   let points = 0;
   for (const sig of ['732', '2222', '333', '23i', '3*3', 'o33', '22x', '222222', '5.']) {
-    const patch = patchFor(sig), { psi } = coneRing(patch);
+    const patch = patchFor(sig), ring = coneRing(patch);
     for (const s of stepsOf(patch).steps) {
       const z = patch.zips.get(s.id), L = ballOf(slots(1).list[0], 20, ballLook(s.looks0[0], s.before.comps[0])), { site } = L.sites[0];
       if (z.kind !== 'cone' && z.kind !== 'cusp') { assert.equal(s.stand, null); continue; }
-      const meet = cornerOf(s, L).n, place = coneDir(site, psi, z.index, z.of), angle = (a, b) => Math.acos(Math.min(1, dot(a, b)));
-      near(angle(site.n, meet) + angle(meet, place), psi, 1e-6, `${sig}, point ${z.id}: they meet between the rim's middle and its place`);
+      const meet = cornerOf(s, L).n, place = coneDir(site, ring, z.index, z.of), angle = (a, b) => Math.acos(Math.min(1, dot(a, b)));
+      near(angle(site.n, meet) + angle(meet, place), ring.psi, 1e-6, `${sig}, point ${z.id}: they meet between the rim's middle and its place`);
       assert.ok(angle(site.n, meet) > 0.2 && angle(site.n, meet) < 0.45, `${sig}, point ${z.id}: at the rim of the hole that the pair has`);
       points++;
     }

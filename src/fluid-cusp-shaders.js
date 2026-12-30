@@ -181,7 +181,7 @@ export const CUSP_SPLAT_VEL_FS = buildCuspMirrorFS(true,
   }
 ` + velOut('vel'));
 
-// (uInkFlow, over uYRange, and uInkWay: the cusp's flow, and for how long it carries the ink from one lay to the next, seconds, which only a nozzle narrower than the page's own asks: NARROW_INK_GLSL. `way` is in lengths of the surface, x round
+// (uInkFlow, over uYRange, and uInkWay: the cusp's flow, and for how long it carries the ink from one lay to the next, seconds, which only a nozzle narrower than the full size asks: NARROW_INK_GLSL. `way` is in lengths of the surface, x round
 // the cusp and s up it, as the line from a copy to the texel is)
 export const CUSP_SPLAT_DYE_FS = buildCuspMirrorFS(false,
   'uniform sampler2D uTarget;\nuniform sampler2D uInkFlow;\nuniform vec2 uYRange;\nuniform float uInkWay;\nuniform vec2 uSRange;\nuniform float uTime;\nuniform int uPktCount;\nuniform vec4 uPktRange[12];\nuniform vec3 uPktColor[12];\nuniform vec2 uSplatXS[32];\n',

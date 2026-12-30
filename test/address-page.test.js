@@ -231,10 +231,10 @@ test('the size of the Jets\' nozzles, set on the long list: the fluid and the ad
   const SIZE = { act: 'run', js: `const s = o.state(), row = document.getElementById('print-nozzle'), log = o.skipLog.flush('manual'); return JSON.stringify({ size: s.jetsNozzle, api: o.fluid.nozzle(), row: !row.hidden && !row.parentElement.hidden, shown: document.getElementById('nozzle-range').value + ' ' + document.getElementById('nozzle-out').textContent, sig: s.sig, bar: decodeURIComponent(location.hash), log: (log?.trace ?? []).filter((x) => x.op === 'nozzle').map((x) => [x.from, x.to]), session: Object.fromEntries(Array.from({ length: sessionStorage.length }, (_, i) => [sessionStorage.key(i), sessionStorage.getItem(sessionStorage.key(i))])) });` };
   const said = (s) => new URLSearchParams(s.bar.slice(1)).get('nozzle'), its = (s) => [s.size, s.api, s.shown, said(s)];
   const [opens, held, slid, other, bare, link, api, away, back] = await walk('#k=3333&print=jets', SIZE, hold, SIZE, slide(0.8, 0.5, 0.3, 0.11), SIZE, typed('*642'), SIZE, type('k=532&print=jets'), SIZE, type('k=3333&print=jets&nozzle=0.35'), SIZE, set(0.5), SIZE, run("o.setPrint('weave')"), rest(25), SIZE, run("o.setPrint('jets')"), rest(25), SIZE);
-  assert.deepEqual([its(opens), opens.row], [[1, 1, '1 1.00', null], false]); assert.ok(held.row, 'a hold of the key brings the row');
-  assert.deepEqual([its(slid), slid.log], [[0.2, 0.2, '0.2 0.20', '0.2'], [[1, 0.2]]], 'four steps of one slide, and one entry of the log');
+  assert.deepEqual([its(opens), opens.row], [[0.8, 0.8, '0.8 0.80', null], false]); assert.ok(held.row, 'a hold of the key brings the row');
+  assert.deepEqual([its(slid), slid.log], [[0.2, 0.2, '0.2 0.20', '0.2'], [[0.8, 0.2]]], 'four steps of one slide, and one entry of the log');
   assert.deepEqual([other.sig, ...its(other)], ['*642', 0.2, 0.2, '0.2 0.20', '0.2'], 'another surface, typed');
-  assert.deepEqual([bare.sig, ...its(bare)], ['532', 1, 1, '1 1.00', null], 'an address that does not say it');
+  assert.deepEqual([bare.sig, ...its(bare)], ['532', 0.8, 0.8, '0.8 0.80', null], 'an address that does not say it');
   assert.deepEqual([its(link), its(api)], [[0.35, 0.35, '0.35 0.35', '0.35'], [0.5, 0.5, '0.5 0.50', '0.5']]);
   // (it is the Jets', whatever other print is in front for a while: principle 5)
   assert.deepEqual([away.size, said(away), ...its(back)], [0.5, null, 0.5, 0.5, '0.5 0.50', '0.5']);
