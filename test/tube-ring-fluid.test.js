@@ -229,12 +229,12 @@ test('and as the fluid goes over to its next piece all the ink goes with the sha
       const got = sh.run({ ...hexagonTold(over.slide.map.hexes[t.y]), ...tileTold(t), gl_FragCoord: [...px, 0, 1] })?.o;
       n++; assert.ok(got && Math.hypot(got[0] - want[0], got[1] - want[1]) < 2e-3, `${what}: the place ${alongRing(p).toFixed(3)} along has the ink of ${got?.slice(0, 2)}, for ${want}`);
     }
-    // the window, over a round of the piece before: its own ink, a round nearer where that is
-    const G = ring(LAPTOP, 3, [0.1, 1.1]), { winMode: mode, winCenter: center, winHalf: half, Cinv } = computeHypChildPlan('ring', { W: G.W, H: G.H, zoom: 3, G, round: then, own: then / now }), laid = slideInWindow(over.slide, { mode, center, half, Cinv }), into = tileAt(laid), top = Math.asinh(Cinv[2]);
-    lit.set({ ...was, uOwn: Object.assign(([u, v]) => [u, v, 0.25, 1], { size: [res, res] }), uWinSize: [res, res], uWinMode: mode, uWinCenter: center, uWinHalf: half, uWinRound: goesRound({ round: then, half }) ? then : 0, uToWin: cols(mul(Cinv, inv(over.slide.pa.M))) });
+    // the band's window: its own ink, as far as that goes. (On the ring and the strip it is drawn out with the waist, texel by texel: test/ink-by-view.test.js)
+    const { winMode: mode, winCenter: center, winHalf: half, Cinv } = computeHypChildPlan('band', { W: LAPTOP[0], H: LAPTOP[1], zoom: 3, G: chartGeom('band', ...LAPTOP, 0, 3) }), laid = slideInWindow(over.slide, { mode, center, half, Cinv }), into = tileAt(laid), held = Math.asinh(Cinv[2]);
+    lit.set({ ...was, uOwn: Object.assign(([u, v]) => [u, v, 0.25, 1], { size: [res, res] }), uWinSize: [res, res], uWinMode: mode, uWinCenter: center, uWinHalf: half, uToWin: cols(mul(Cinv, inv(over.slide.pa.M))) });
     for (let i = 0; i < 30; i++) {
       const px = [0, 1].map(() => Math.floor(res * toss()) + 0.5), w = [0, 1].map((k) => center[k] + ((2 * px[k]) / res - 1) * half[k]), it = into(fromWin(mode, ...w, [0, 0, 1])); assert.ok(it, what); if (Math.abs(w[1]) > 1.3) continue;
-      const x = top + ((w[0] - top) * then) / next, want = [(x - (goesRound({ round: then, half }) ? then * Math.round((x - center[0]) / then) : 0) - center[0]) / (2 * half[0]) + 0.5, px[1] / res]; if (want.some((v) => v < 0.02 || v > 0.98)) continue;
+      const want = [(held + ((w[0] - held) * then) / next - center[0]) / (2 * half[0]) + 0.5, px[1] / res]; if (want.some((v) => v < 0.02 || v > 0.98)) continue;
       const got = lit.run({ ...hexagonTold(laid.map.hexes[it[0].y]), ...tileTold(it[0]), gl_FragCoord: [...px, 0, 1] })?.o;
       windows++; assert.ok(got && got[2] === 0.25 && Math.hypot(got[0] - want[0], got[1] - want[1]) < 3e-3, `${what}: ${w[0].toFixed(3)} along the window has the ink of ${got}, for ${want}`);
     }

@@ -130,7 +130,7 @@ export function installSlide(ctx) {
   }
 
   /** The window's picture, from its own and from the ink of the piece before (`was`): into `to`, as large. */
-  function layWindow(oldDomain, slide, was, { win, size, round, own, laid }, to) {
+  function layWindow(oldDomain, slide, was, { win, size, own, laid }, to) {
     const { gl } = ctx, { prog, u } = ctx.slideProgram('window');
     gl.useProgram(prog);
     bindPieces(ctx, u, oldDomain, oldDomain, was);
@@ -142,7 +142,6 @@ export function installSlide(ctx) {
     gl.uniform2f(u.uWinCenter, win.center[0], win.center[1]);
     gl.uniform2f(u.uWinHalf, win.half[0], win.half[1]);
     gl.uniform2f(u.uWinSize, size[0], size[1]);
-    gl.uniform1f(u.uWinRound, round);
     gl.uniformMatrix3fv(u.uToWin, false, toColMajor3(mul(win.Cinv, inv(slide.pa.M)), ctx.mat3Scratch));
     // (at the very rim of a disc the tiles go on without end, as small as its texels: there it stays as it was)
     open(to, own);

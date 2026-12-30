@@ -267,14 +267,14 @@ const atTop = ({ W, H }, zoom) => ({ cx: W / 2, cy: H / 2 + ringRest(zoom) * 0.4
  */
 function pulled(on, sig, from, to, n, rest, { zoom = 1, law = null, chart = 'geodesic', place = isRingChart(chart) ? atTop(on, zoom) : null } = {}) {
   const m = makeModel(sig), cut = Number(Object.keys(m.st.cuts)[0]), out = [], lens = []; setLen(m, cut, from); standOnBand(m); setRingRound(from); tcClear(); if (law) { tcSetRetryMs(0); tcSet({ ...tcParse(law), sig: tcSigOf(m) }); }
-  let d = buildFluidDomain(m), had = from, over = null; on.f.setDomain(d, { preserve: false, burst: false, chart, jetGrid: jetVelocityGrid(d, buildJets(m, d)) });
-  const show = (len) => { on.f.step(1 / 60, { tier: 0 }); on.f.render({ W: on.W, H: on.H, dpr: on.dpr, chart, zoom, uhpAngle: 0, picToDom: picToDomMatrix(m, d), tier: 0, ...(typeof place === 'function' ? place(out.length - 120) : place) }); out.push({ len, piece: had, over, win: on.f.stats().hypZoomWin, blend: on.f.getFidelityMetrics().childBlend, slid: on.f.stats().slid, told: on.told?.() }); over = null; };
+  let d = buildFluidDomain(m), had = from, over = null, went = null; on.f.setDomain(d, { preserve: false, burst: false, chart, jetGrid: jetVelocityGrid(d, buildJets(m, d)) });
+  const show = (len) => { on.f.step(1 / 60, { tier: 0 }); on.f.render({ W: on.W, H: on.H, dpr: on.dpr, chart, zoom, uhpAngle: 0, picToDom: picToDomMatrix(m, d), tier: 0, ...(typeof place === 'function' ? place(out.length - 120) : place) }); out.push({ len, piece: had, over, went, win: on.f.stats().hypZoomWin, blend: on.f.getFidelityMetrics().childBlend, slid: on.f.stats().slid, told: on.told?.() }); over = went = null; };
   for (let i = 0; i < 120; i++) { on.f.canDress(); show(from); }
   for (let i = 1; i <= n + rest; i++) {
     const len = from + ((to - from) * Math.min(i, n)) / n; if (i <= n) { setLen(m, cut, len); setRingRound(len); } lens.push(len);
     if (i % 9 === 0 && had !== lens[i - 4]) {
       had = lens[i - 4]; setLen(m, cut, had); const next = buildFluidDomain(m); setLen(m, cut, len); over = goesOver(m, d, next, picToDomMatrix(m, d));
-      on.f.setDomain(next, { preserve: true, remapM: over.M, remapWays: over.ways, over, burst: false, chart, jetGrid: jetVelocityGrid(next, buildJets(m, next)) }); d = next;
+      on.f.setDomain(next, { preserve: true, remapM: over.M, remapWays: over.ways, over, burst: false, chart, jetGrid: jetVelocityGrid(next, buildJets(m, next)) }); d = next; went = on.f.stats().hypZoomWin;
     }
     show(len);
   }
@@ -349,12 +349,13 @@ test('with every new piece a pixel of the ring, and of the strip, keeps what it 
       const all = pulled(on, sig, from, to, 50, 20, { zoom, law, chart, ...(place ? { place } : null) }), what = `${sig}${law ? ` ${law}` : ''} on ${chart} from ${from} to ${to} at ${zoom}`; let news = 0;
       // (every repeat of the picture stands where the surface has it by now, whatever the piece has)
       for (const { len, told: [, round, own] } of all) { const many = round / own / len; assert.ok(Math.abs(many - Math.round(many)) < 1e-6 && many > 0.5, `${what}, at ${len}: the window's picture comes again after ${round / own}`); }
-      for (const [i, { over, piece, slid, told: now }] of all.entries()) {
+      for (const [i, { over, went, piece, slid, told: now }] of all.entries()) {
         if (!over) continue;
         const { win, piece: had, slid: before, told: [top, round] } = all[i - 1]; news++; assert.ok(over.slide && slid === before + 1, `${what}: the ink goes over tile by tile`); assert.ok(Math.abs(now[1] - (round * piece) / had) < 1e-9, `${what}, to ${piece}: a round of ${now[1]}, and it was ${round}`);
-        // (the window's ink goes over as it lies on the picture then, slideInWindow. A pixel k repeats from the top stands so many times the piece's own repeat along it)
+        // (a pixel k repeats from the top stands so many times the piece's own repeat along it: at the same texel as before, for the window is drawn out with the waist, fluid-hyp-zoom-sync.js. And that is where the piece's own ink goes, by the map)
         const onto = byTiles(slideInWindow(over.slide, { mode: WIN_BAND, center: win.center, half: win.half, Cinv: tx(top) })), back = mul(tx(top), inv(over.slide.pa.M));
         for (const h of [0.6, -0.4]) for (const k of [-3.9, -2.2, -0.4, 0, 0.7, 1.5, 3.8]) {
+          const at = ({ center, half }, len) => (top + k * len - center[0]) / (2 * half[0]) + 0.5; assert.ok(Math.abs(at(went, piece) - at(win, had)) < 1e-9 && went.center[1] === win.center[1] && went.half[1] === win.half[1], `${what}, to ${piece}, ${k} repeats from the top: at ${at(went, piece)} of the window, and it was at ${at(win, had)}`);
           const it = onto(fromWin(WIN_BAND, top + k * piece, h, [0, 0, 0])); if (!it) { assert.ok(Math.abs(k * piece) > win.half[0], `${what}, to ${piece}, ${k} repeats from the top: no tile of the window holds it`); continue; }
           const then = top + k * had, [read, high] = toWin(WIN_BAND, ...apply(back, it), [0, 0]), off = then - read - round * Math.round((then - read) / round);
           assert.ok(Math.abs(off) < 1e-6 && Math.abs(high - h) < 1e-6, `${what}, to ${piece}, ${k} repeats from the top: it stood at ${then.toFixed(4)} and is read at ${read.toFixed(4)}, ${off.toFixed(4)} off, for a round of ${round}`);

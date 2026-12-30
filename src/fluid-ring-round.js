@@ -60,8 +60,8 @@ export const ownNow = (domain) => { const { len } = ringRound(), own = waistOf(d
 export const ownScale = (domain, G) => (domain && goesByLine(G) ? ownNow(domain) : 1);
 /** Does the view `chart` show the piece so, as long as the surface is by now? Then no picture is made of its ink under a slider: it is read where it lies, as fine as it is (fluid-loop-slide.js). */
 export const showsLength = (domain, chart) => (isStripChart(chart) || isRingChart(chart)) && waistOf(domain) > 0;
-/** The round `round` of a picture (windowRound) on the piece `b` that a slider has made of the piece `a`: as many of its repeats. */
-export const roundOver = (round, a, b) => (round > 0 ? (round * waistOf(b)) / waistOf(a) : 0);
+/** How many times as long the waist of a tube is in the piece `b` as in the piece `a`, of which a slider has made it. */
+export const longerBy = (a, b) => waistOf(b) / waistOf(a);
 
 /**
  * How the piece goes round the ring of the geometry G: { turn, the angle after which it comes again, radians, and len, the same along the waist (both 0: it does not, or not near enough); from, the angle at which the piece's own middle stands; there,

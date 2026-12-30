@@ -164,7 +164,6 @@ const SLIDE_WINDOW_VS = slideVS(WINDOW_CHARTS_GLSL, 'onWindow');
 export const SLIDE_WINDOW_FS = GLSL_HDR + WALL_UBO_GLSL + `
 uniform sampler2D uOwn;
 uniform vec2 uWinSize;                   // (its picture's, in texels)
-uniform float uWinRound;                 // (after how much of the band the picture comes again, or 0: a tube's ring)
 uniform mat3 uToWin;                     // (from the frame of the piece before into the window's)
 out vec4 o;` + HYP_MINKOWSKI_GLSL + pieceWasGLSL(true) + SLIDE_MAP_GLSL + HERE_GLSL + WINDOW_CHARTS_GLSL + buildSampleCrispGLSL({ fnName: 'ownInk', resType: 'vec2' }) + `
 vec3 fromWindow(vec2 w) {
@@ -178,7 +177,6 @@ void main() {
   if (uWinMode == 0 && dot(w, w) > 1.02) discard;` + FROM_GLSL('fromWindow(w)') + `
   if (isBeside(p)) discard;
   vec2 was = toWindow(onSheetOfOne(uToWin * q));
-  if (uWinRound > 0.0) was.x -= uWinRound * round((was.x - uWinCenter.x) / uWinRound);
   vec2 uv = 0.5 * ((was - uWinCenter) / uWinHalf + 1.0), rim = 1.5 / uWinSize;
   o = all(greaterThan(uv, rim)) && all(lessThan(uv, 1.0 - rim)) ? ownInk(uOwn, uv, uWinSize, 0.15) : inkWas(q);
 }`;

@@ -166,20 +166,24 @@ test('on a tube\'s strip and on its ring every repeat stands where the surface h
   // film was given up with each. Wed 30 Dec 2026)
   const waistOf = (d) => { const own = d.tc ? d.tc.base : d; return own.waist ?? own.len; };
   for (const [sig, geom, how = {}] of [['ff', strip], ['fx', strip], ['f*', strip], ['22f', strip], ['ff', strip, { tc: 'c3.1', rounds: 3 }], ['ff', strip, { level: 2 }], ['ff', ring1], ['22f', ring1], ['ff', ring(2.2)], ['f*', ring(3)], ['fx', ring(2.2), { tc: 'c2.1' }], ['ff', ring1, { tc: 't2.r0' }], ['f*', strip, { tc: 't2.r0.0' }], ['ff', ring1, { print: 'clocks' }], ['fx', strip, { print: 'clocks' }]]) for (const stopped of [true, false]) {
-    const S = jetsOn(sig, { ...how, geom }), says = `${sig}${how.tc ? ` ${how.tc}` : ''}${how.level ? ', the lowest level' : ''}${how.print ? ', over Swirls' : ''} ${geom === strip ? 'on its strip' : `on its ring at ${geom().zoom}`}, ${stopped ? 'stopped' : 'running'}`, { uniform1f, uniform2f, uniform3f } = S.gl; let own = 0, round = null, weight = 0;
-    S.gl.uniform1f = (l, x) => { if (l?.name === 'uRingOwn') own = x; uniform1f(l, x); }; S.gl.uniform2f = (l, x, y) => { if (l?.name === 'uHypChildParams') weight = y; uniform2f(l, x, y); }; S.gl.uniform3f = (l, x, y, z) => { if (l?.name === 'uHypChildRound') round = y / z; uniform3f(l, x, y, z); };
+    const S = jetsOn(sig, { ...how, geom }), says = `${sig}${how.tc ? ` ${how.tc}` : ''}${how.level ? ', the lowest level' : ''}${how.print ? ', over Swirls' : ''} ${geom === strip ? 'on its strip' : `on its ring at ${geom().zoom}`}, ${stopped ? 'stopped' : 'running'}`, { uniform1f, uniform2f, uniform3f } = S.gl; let own = 0, round = null, weight = 0, anew = 0;
+    S.gl.uniform1f = (l, x) => { if (l?.name === 'uRingOwn') own = x; uniform1f(l, x); }; S.gl.uniform2f = (l, x, y) => { if (l?.name === 'uHypChildParams') weight = y; if (l?.name === 'uWinSize') anew++; uniform2f(l, x, y); }; S.gl.uniform3f = (l, x, y, z) => { if (l?.name === 'uHypChildRound') round = y / z; uniform3f(l, x, y, z); };
     const waist = () => { const len = waistLength(S.m); setRingRound(len, ringRound().repeats); return len; };
     try {
       standOnBand(S.m); refresh(S.m); waist(); if (how.tc) assert.ok(S.loop.getDomain().tc && !!S.loop.getDomain().tc.turn === /r/.test(how.tc), says);
       if (how.print) drawnOver(S); for (let i = 0; i < 90; i++) S.picture();
-      S.at.stopped = stopped; round = null; S.picture(); const many = round === null ? 0 : Math.round(round / waist()), first = S.loop.getDomain(); let over = 0;
+      S.at.stopped = stopped; round = null; S.picture(); const many = round === null ? 0 : Math.round(round / waist()), first = S.loop.getDomain(), share = () => { const { half, round } = S.loop.stats().hypZoomWin; return (2 * half[0]) / round; }, had = many && share(); let over = 0;
       for (let i = 1; i <= 45; i++) {
         if (i <= 14) S.slide('Length', S.c.len * (1 + 0.012 * i)); waist(); own = 0;
         const piece = S.loop.getDomain(), p = S.picture(); over += p.wentOver; assert.equal(p.shows, 0, `${says}: a picture has something made for it`);
         if (i <= 14) assert.ok(piece === first && Math.abs(own * waist() - waistOf(piece)) < 1e-6 && own < 1, `${says}, step ${i}: a repeat is told as ${own} of the surface's`);
         // (and so is the window of finer ink, where there is one: it lies over a round of the piece that the fluid is on, and is there all the time)
         if (many) assert.ok(weight > 0.999 && Math.abs(round - many * waist()) < 1e-6, `${says}, picture ${i}: the window, there at ${weight}, comes again after ${round}, and the surface after ${waist()}`);
+        // (over as much of a round as before: a stopped print lacked the two ends of it once the fluid had gone over, for as long as it was stopped)
+        if (many && stopped) assert.ok(Math.abs(share() - had) < 1e-9, `${says}, picture ${i}: the window lies over ${share()} of a round, and lay over ${had}`);
       }
+      // (its window is drawn out with the waist, and no ink of it is sampled)
+      assert.equal(anew, 0, `${says}: the window is laid anew`);
       assert.ok(over === 1 && S.isAtRest() && Math.abs(waistOf(S.loop.getDomain()) - waistLength(S.m)) < 1e-9 && waistLength(S.m) > 1.15 * waistOf(first), `${says}: it went over ${over} times`);
       if (!how.level && !how.print && !how.tc?.startsWith('t') && geom !== ring1) assert.equal(many, how.rounds ?? 1, `${says}: so many repeats in a round of the window`);
     } finally { S.restore(); }
@@ -187,11 +191,23 @@ test('on a tube\'s strip and on its ring every repeat stands where the surface h
   setRingRound(2.4);
 });
 
+test('and in a long pull the fluid goes over there as well once the ink is drawn out by a quarter: its jets are never seen much farther from round', () => {
+  for (const [geom, by] of [[ring1, 0.02], [strip, -0.014]]) {
+    const S = jetsOn('ff', { geom }), { uniform1f } = S.gl; let own = 1, most = 1, over = 0; S.gl.uniform1f = (l, x) => { if (l?.name === 'uRingOwn') own = x; uniform1f(l, x); };
+    try {
+      standOnBand(S.m); refresh(S.m); setRingRound(waistLength(S.m)); for (let i = 0; i < 12; i++) S.picture();
+      for (let i = 1; i <= 30; i++) { S.slide('Length', S.c.len * (1 + by * i)); setRingRound(waistLength(S.m), ringRound().repeats); over += S.picture().wentOver; most = Math.max(most, own, 1 / own); }
+      assert.ok(over >= 1 && over <= 3 && most > SLIDE_DRAWN && most < 1.12 * SLIDE_DRAWN, `${geom === strip ? 'its strip' : 'its ring'}: ${over} times, and drawn out by ${most.toFixed(3)} at the most`);
+    } finally { S.restore(); setRingRound(2.4); }
+  }
+});
+
 test('and where a tube is taken from its ring to another view in the middle of a pull that one is shown the shape of now, from the next picture on; and back again', () => {
+  // (the slider stands as the view is changed: nothing has been made for the piece of that shape yet)
   let geom = ring(1); const S = jetsOn('ff', { geom: () => geom() });
   try {
     standOnBand(S.m); refresh(S.m); for (let i = 0; i < 12; i++) S.picture();
-    const row = []; for (let i = 1; i <= 12; i++) { geom = i % 6 < 3 ? ring(1) : () => chartGeom('band', 1300, 800); S.slide('Length', S.c.len * (1 + 0.012 * i)); setRingRound(waistLength(S.m), ringRound().repeats); row.push(S.picture().shows); }
+    const row = []; for (let i = 1; i <= 12; i++) { geom = i % 6 < 3 ? ring(1) : () => chartGeom('band', 1300, 800); if (i % 3) S.slide('Length', S.c.len * (1 + 0.012 * i)); setRingRound(waistLength(S.m), ringRound().repeats); row.push(S.picture().shows); }
     assert.deepEqual(row, [0, 0, 1, 1, 1, 0, 0, 0, 1, 1, 1, 0]);
   } finally { S.restore(); setRingRound(2.4); }
 });
