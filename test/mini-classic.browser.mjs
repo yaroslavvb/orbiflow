@@ -1,4 +1,4 @@
-// node test/mini-shutter.browser.mjs --probe
+// The teaching example in docs/orbiflow-mini, not Orbiflow Mini: node test/mini-classic.browser.mjs --probe
 // Offline measurement. Compare a pan of frozen dye with 64 sharp views along
 // the same path. Drive ordinary wheel events and read the actual canvas.
 import assert from 'node:assert/strict';

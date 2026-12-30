@@ -5,11 +5,12 @@
 import assert from 'node:assert/strict';
 import { apply, dot, range } from '../mini/math.js';
 import { PERIOD, pictureHz } from '../mini/clock.js';
-import { periods } from '../mini/prints/jets/film.js';
+import { withPage } from '../mini/prints/jets/page.js';
+import { periods } from '../mini/prints/jets/time.js';
 import { load } from '../mini/test/kit.js';
 import { probe, share } from './mini-probe.mjs';
 
-// Some with very small nozzles. Their ink stands in thin lines, and at a corner of mirrors they make another flow.
+// Some with very small nozzles. Their ink stands in thin lines.
 const views = [
   '*442&tc=t2.0.0.r0&z=.4',
   '*244&tc=t2.0.0.r0&z=.4',
@@ -74,7 +75,7 @@ await probe(async (open) => {
     const page = await open(hash, { viewport: { width: 900, height: 900 }, deviceScaleFactor: 2 });
     // The camera of the opening view, and points of the cell beside their
     // images behind each wall that turns time.
-    const { G, low, span, world, walls } = scene;
+    const { G, low, span, world, walls } = withPage(scene);
     const { matrix, radius } = await page.evaluate(() => draw().pose),
       back = G.inverse(matrix);
     const edge = { H: 0.95, E: 445 / radius, S: 0.93 }[G.kind];

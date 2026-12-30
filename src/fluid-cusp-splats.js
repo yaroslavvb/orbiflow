@@ -11,6 +11,12 @@ const MAX_CUSP_VEL_BATCH = 12;
 const MAX_CUSP_DYE_PKTS = 12;
 const MAX_CUSP_DYE_HITS = 32;
 
+/** Where a point q of the plane is in the cusp `sl`: x round it, wrapped, and s along it; or null where that is nowhere. */
+function placeIn(sl, q) {
+  const [x, y, t] = apply(sl.Finv, q), den = y + t, ys = 1 / den;
+  return den > 1e-9 ? { xs: wrap01(x * ys), ss: Math.log(ys) } : null;
+}
+
 /** The places of a packet's copies in the cusp `sl`: { velHits, dyeHits, … }, or null for a packet of no copies. */
 function collectHitsForSlot(sl, pkt) {
   const copies = pkt.copies || [];
@@ -22,36 +28,24 @@ function collectHitsForSlot(sl, pkt) {
   const isDeep = deepKind > 0;
   const sVelMin = CUSP_S_MIN - 3.5 * radius;
   const sVelMax = Math.log(CUSP_Y_MAX) + 3.5 * radius;
-  // (the way on which a narrow nozzle's ink is laid reaches no farther than the spot of the page's own size)
+  // (the way on which a narrow nozzle's ink is laid reaches no farther than the spot of the full size)
   const inkFar = 3.5 * dyeRadius * Math.max(1, -inkKind(pkt));
   const sDyeMin = CUSP_S_MIN - inkFar;
   const sDyeMax = CUSP_S_MAX + inkFar;
   const velHits = [];
   const dyeHits = [];
-  for (let k = 0; k < copies.length; k++) {
-    const cp = copies[k];
-    const pLoc = apply(sl.Finv, cp.q);
-    const den = pLoc[1] + pLoc[2];
-    if (!(den > 1e-9)) continue;
-    const ys = 1 / den;
-    const ss = Math.log(ys);
-    // By Shimizu's lemma, horocycles of length 1 (s > 0) around distinct cusps are pairwise disjoint,
-    // so a deep cusp well (always at s > 0.5 in its own cusp) can only belong to the cusp where ss > 0.25.
-    if (isDeep && !(ss > 0.25)) continue;
-    if (!(ss >= sDyeMin && ss <= sDyeMax)) continue;
-    const xs = pLoc[0] * ys;
-    const xu = wrap01(xs);
-    const isDup = (arr) => arr.some((h) => {
-      if (Math.abs(h.ss - ss) >= 0.04) return false;
-      if (isDeep) return true;
-      if (wrapDist(h.xs, xu) < 0.04) return true;
-      if (sl.ideal && wrapDist(1 - h.xs, xu) < 0.04) return true;
-      return false;
-    });
-    if (!isDup(dyeHits) && dyeHits.length < MAX_CUSP_SPLATS) dyeHits.push({ xs: xu, ss });
-    if (push && ss >= sVelMin && ss <= sVelMax && !isDup(velHits) && velHits.length < MAX_CUSP_SPLATS) {
+  // By Shimizu's lemma, horocycles of length 1 (s > 0) around distinct cusps are pairwise disjoint,
+  // so a deep cusp well (always at s > 0.5 in its own cusp) can only belong to the cusp where ss > 0.25.
+  const isIn = (at) => !!at && !(isDeep && !(at.ss > 0.25)) && at.ss >= sDyeMin && at.ss <= sDyeMax;
+  // (told apart by where they blow, `by`: the inks of a jet beside a mirror and of its image may be laid nearer to each other than that)
+  const isNew = (arr, { xs, ss }) => arr.length < MAX_CUSP_SPLATS && !arr.some(({ by: h }) => Math.abs(h.ss - ss) < 0.04 && (isDeep || wrapDist(h.xs, xs) < 0.04 || (sl.ideal && wrapDist(1 - h.xs, xs) < 0.04)));
+  for (const cp of copies) {
+    // (where it pushes, and where its ink is laid: jet-packets.js, inkPlaces)
+    const at = placeIn(sl, cp.q), inked = cp.ink ? placeIn(sl, cp.ink) : at, by = at || inked;
+    if (isIn(inked) && isNew(dyeHits, by)) dyeHits.push({ ...inked, by });
+    if (push && isIn(at) && at.ss >= sVelMin && at.ss <= sVelMax && isNew(velHits, at)) {
       const tr = domainVelToCusp(sl.Finv, cp.q, cp.v || [0, 0]);
-      velHits.push({ xs: wrap01(tr.xs), ss, ys: tr.ys, vx: tr.vx, vy: tr.vy });
+      velHits.push({ xs: wrap01(tr.xs), ss: at.ss, ys: tr.ys, vx: tr.vx, vy: tr.vy, by });
     }
   }
   return { velHits, dyeHits, radius, dyeRadius, kind: deepKind > 0 ? 1 + deepKind : inkKind(pkt), color: pkt.color || [0.3, 0.85, 0.8] };

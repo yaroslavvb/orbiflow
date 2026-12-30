@@ -41,7 +41,7 @@ export function createSphereSplats(gl, ball, { targets, folds, programs }) {
   const pktRangeBuf = new Float32Array(MAX_SPHERE_SPLAT_BATCH * 4);
   const pktColorBuf = new Float32Array(MAX_SPHERE_SPLAT_BATCH * 3);
 
-  /** The splats in the buffers laid on a cube: `isVel`, on the flow, else on the ink. `way`: for how long the flow carries the ink from this lay to the next, where a nozzle is narrower than the page's own (NARROW_INK_GLSL), else 0. `beside`: how far beside the piece the ink is read then (SPLAT_DYE_SPEC). */
+  /** The splats in the buffers laid on a cube: `isVel`, on the flow, else on the ink. `way`: for how long the flow carries the ink from this lay to the next, where a nozzle is narrower than the full size (NARROW_INK_GLSL), else 0. `beside`: how far beside the piece the ink is read then (SPLAT_DYE_SPEC). */
   function layBatch(pktCount, isVel, mrtW, way, beside) {
     const p = isVel ? programs.sim(mrtW).splatVelP : programs.dye(mrtW).splatDyeP;
     const cube = isVel ? ball.velCube : ball.dyeCube, table = isVel ? folds.simTable(mrtW) : folds.dyeTable(mrtW);
@@ -88,18 +88,18 @@ export function createSphereSplats(gl, ball, { targets, folds, programs }) {
       const start = nCopies;
       const push = pkt.radius || ball.domain.splatRadius || 0.14;
       const radius = isVel ? push : (pkt.dyeRadius || push), kind = isVel ? 0 : inkKind(pkt), hard = kind > 0;
-      // (the shaders cut a spot's weight at arg 14, or 1 with an edge; and a little over. The way on which a narrow nozzle's ink is laid reaches no farther than the spot of the page's own size)
+      // (the shaders cut a spot's weight at arg 14, or 1 with an edge; and a little over. The way on which a narrow nozzle's ink is laid reaches no farther than the spot of the full size)
       const reach = Math.max(radius * Math.max(1, -kind), least) * (hard ? 1 : Math.sqrt(14)) * 1.002 + 1e-4;
       // Advection dt already scales jet motion by velPace; scale only pointer strokes inversely
       // so finger velocity stays locked to screen pointer speed without squaring jet pace.
       const vScale = isVel && pkt.isBrush ? 1 / Math.max(1e-3, velPace) : 1;
       for (let j = 0; j < cnt; j++) {
-        const cp = copies[j], q = cp.p;
+        const cp = copies[j], q = (!isVel && cp.ink) || cp.p;
         if (walls.some((n) => n[0] * q[0] + n[1] * q[1] + n[2] * q[2] < -reach)) continue;
         const o3 = nCopies * 3;
-        splatQBuf[o3] = cp.p[0];
-        splatQBuf[o3 + 1] = cp.p[1];
-        splatQBuf[o3 + 2] = cp.p[2];
+        splatQBuf[o3] = q[0];
+        splatQBuf[o3 + 1] = q[1];
+        splatQBuf[o3 + 2] = q[2];
         if (isVel) {
           splatV3Buf[o3] = cp.v[0] * vScale;
           splatV3Buf[o3 + 1] = cp.v[1] * vScale;

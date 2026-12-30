@@ -3,7 +3,19 @@
 // outside the disc is replaced by its polar line, the geodesic cuff. Work in the
 // hyperboloid throughout. Here a line is the direction across it, pointing out, which
 // moves like a point does. `dual` gives its covector.
-import { ORIGIN, apply, compose, cross, flip, horo, placeOf, sum, times, transpose } from '../../math.js';
+import {
+  ORIGIN,
+  apply,
+  compose,
+  cross,
+  flip,
+  horo,
+  leastBy,
+  placeOf,
+  sum,
+  times,
+  transpose,
+} from '../../math.js';
 import { H, dual, inverse, slide } from './plane.js';
 
 const perpendicular = (a, b) => dual(cross(a, b));
@@ -137,7 +149,5 @@ function spread(start, value, next) {
 export const placements = (start, map) => spread(start, map, (m, end) => compose(m, across(end, 1)[0].map));
 
 // The first piece from which every other is reached in the fewest steps.
-export function innermost(pieces) {
-  const reach = (piece) => Math.max(...spread(piece, 0, (n) => n + 1).values());
-  return pieces.toSorted((a, b) => reach(a) - reach(b))[0];
-}
+export const innermost = (pieces) =>
+  leastBy(pieces, (piece) => Math.max(...spread(piece, 0, (n) => n + 1).values()));

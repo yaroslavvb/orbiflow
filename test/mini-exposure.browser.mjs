@@ -106,7 +106,7 @@ const views = [
   ['k=2222&print=pebbles&chart=proj', [30, 100]],
   ['k=2222&print=pebbles&chart=riemann', [30, 100]],
   // A ball that rolls with its farthest point in front, where stones are smaller than a pixel.
-  ['k=*442&print=pebbles&chart=riemann', [30, 100], 1, { sig: '*442', ball: [1, 0, 0, 0, -1, 0, 0, 0, -1] }],
+  ['k=*442&print=pebbles&chart=riemann', [30, 100], 1, { sig: '*442', camera: { ball: [1, 0, 0, 0, -1, 0, 0, 0, -1] } }],
   ['k=5.&print=pebbles&chart=riemann', [100]],
   ['k=*532&print=quotient&chart=projdisc', [100]],
   ['k=332&print=pebbles&chart=mercator', [100]],

@@ -430,7 +430,7 @@ void main() {
   o = vec4(vel, 0.0, 1.0);
 }`;
 
-// The ink of a chunk of splats. uInkFlow, uInkWay: the window's flow, and for how long it has carried the ink since the lay before (seconds), which only a nozzle narrower than the page's own asks (NARROW_INK_GLSL). The way of the fluid at a texel,
+// The ink of a chunk of splats. uInkFlow, uInkWay: the window's flow, and for how long it has carried the ink since the lay before (seconds), which only a nozzle narrower than the full size asks (NARROW_INK_GLSL). The way of the fluid at a texel,
 // half of it to either side, comes home with the place, and so does its bend: how much of it turns from its one end to the other.
 // spotPast: how much of a narrow nozzle's spot that fluid gets (spotOnWay), and the spot's level where it comes nearest (zNarrowInk); d: the line from the nozzle to the texel. The way is taken for the straight one that touches it there, for in a
 // window the one through its middle left a tooth to a step along a stream's sides (zStreamBent of stream-ink.js has the same of the way back).
@@ -462,20 +462,22 @@ void main() {
   vec3 r0, r1, r2, home = sphereHome(normalize(uBNow * stereoToS2(w)), r0, r1, r2);
   vec4 cur = texelFetch(uTarget, ij, 0);
   float minR = 0.85 * (2.0 * uHalfR / float(uRes)) * lamSW(w);
-  vec3 way = vec3(0.0), bend = vec3(0.0);
+  vec3 way = vec3(0.0), bend = vec3(0.0); float wayLong = 0.0;
   if (uInkWay > 0.0) {
     vec3 e1 = normalize(uBNow * sE1Vec(w)), e2 = normalize(uBNow * sE2Vec(w));
     e1 = vec3(dot(r0, e1), dot(r1, e1), dot(r2, e1)); e2 = vec3(dot(r0, e2), dot(r1, e2), dot(r2, e2));
     vec2 v = uInkWay * textureLod(uInkFlow, uv, 0.0).xy, to = 0.25 * v / (uHalfR * lamSW(w));
     vec2 turn = uInkWay * (textureLod(uInkFlow, uv + to, 0.0).xy - textureLod(uInkFlow, uv - to, 0.0).xy);
     way = v.x * e1 + v.y * e2; bend = turn.x * e1 + turn.y * e2;
+    wayLong = 0.5 * length(way) + 0.4 * length(bend);
   }
 ` + buildZoomSplatPktLoopGLSL({
   maxPkt: 8,
   maxCopy: 24,
   copies: 'uSplatPR',
   argExpr: 'dot(home - uSplatPR[i].xyz, home - uSplatPR[i].xyz) / r2',
-  narrow: 'vec2 spot = spotPast(home - uSplatPR[i].xyz, way, bend, 1.0 / r2); wSum += spot.x; near += spot.y;',
+  // (most copies are too far away for any place of the way: asked for all of them the ink of a ball drawn near took the card twice as long)
+  narrow: 'vec3 off = home - uSplatPR[i].xyz; float far = 3.75 * radius + wayLong; if (dot(off, off) < far * far) { vec2 spot = spotPast(off, way, bend, 1.0 / r2); wSum += spot.x; near += spot.y; }',
   boostScale: '0.35',
   boostCap: '0.14',
 }) + `

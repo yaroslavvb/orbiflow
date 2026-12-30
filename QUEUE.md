@@ -884,7 +884,6 @@ What infinity itself shows is his to say (`DESIGN_PRINCIPLES.md`, "His to decide
 
 ### 41. Small ones of 22 December
 
-- On a ball or a flat cone the Weave's strands have the Pattern's three colours, which the surface's own turns change among themselves: in the Surface a strand that comes round a cone point meets itself in another colour. One colour for each class of strands would be right there (`sphere.js` weaveSphere, `euclid-prints.js` weaveEuclid).
 - On the closed figure the prints that are pictures are sharp at rest since 24 December, and the Clocks and the Scrolls are worked out at every pixel of it since 27 December, while they run too (`src/skin-scrolls.js`). Still soft there: the Jets, by their ink's own grid (3 to 8 px of the screen to a cell on a laptop; windows of ink twice as fine would show on `oo` and `532`, for up to 3 ms of an M4's time); Draw's wheels and pulses, which are read off one picture (1 to 6 px of a laptop's screen to one of its own: its painter in the figure's own canvas would do); and the woven prints for as long as a slider is held.
 - In Orbiflow Mini the two half turns of a typed ball such as `2.2.10` stand equally far, and the last digit of a number still puts them in order (`preference` in `mini/surface/presentation.js`). On 28 of the 98 names `22n` up to 99 it has them the other way round than the full app, so a link with Time + Color says something else there. The full app has one order for every browser since 25 December, by which way they stand round the piece's point (`standardGens` in `src/tc-group.js`).
 
@@ -1294,6 +1293,26 @@ Met while the generators were made larger (`REQUESTS.md`, n-1228-121802), and ol
 - **In the tab Coupled a press can give a row above the pressed one a chip more**, and on the laptop and the iPad a line more, by which the pressed row goes down by 22 px (5,544 of 625,045 presses, all from states in which both halves were set apart). Its place could be kept from the start, for a taller card. And on a phone a press on another count of colors makes the sheet taller under the finger, by up to 43 px on the Pixel 10 and 91 on the Pixel 9, as before the tab was there: the sheet could keep the room of the tallest count, or the row of the counts could stand at its foot.
 - **On a flow that is stopped the first drag of a visit has no blur, on a card that never met the page** (or whose shaders a release has changed). What a motion is drawn with comes by itself after sixty pictures (`bringOwed`, `src/fluid-gl-compile.js`), and a stopped flow draws none. Done when a page that rests makes them at rest, for whoever was here before. (With the flow going it has its blur since Tue 29 Dec 2026: `REQUESTS.md`, that entry.)
 
+- **Two of a view on its way between Orbiflow Mini and the full app, or back to itself** (Tue 29 Dec 2026, Hub #637; `REQUESTS.md`, p-0a169b50-1229-1135). M does not hand over which copy of the pattern a view is on (`copy=`, `src/mini-link.js`, `TAKES`), so after a drag over a wall that shifts them the inks and the clock are others in Mini; "Full" is mended the other way (`unshifted`, `mini/fold.js`). And a link of a Mini view that plays along a named line does not say which copy of the line it is on: opened again, 47 of 186 went another way. The nine numbers of `pose.course` in the word `camera` would do, some 120 letters more in the address while Play goes along a line.
+- **What the readers of the strands' one color found beside it** (Tue 29 Dec 2026, Hub #627), all of it older. On `2222` the two sides of the glued border differ over 2.35 % of its length in the Voronoi and over 1.11 % in the Drops; on every other surface that was asked they agree to half a percent. The Weave's band round the neck of a crown has a wavy, notched edge, on `333∗∞` and `o∗∞`.
+- **As Unfold passes the middle of the fold in the Weave of a ball or a flat surface, the picture in the Pattern's colors is painted and sent to the card in that very frame** (`src/torus-print.js`, `wear`): 9 to 16 ms of the thread on the busy mini, where the frames about it take 3 to 5. On the card there is room for two by then (`recolour`, `src/gl3.js`). Painted ahead, while the shape rests or begins to open, the change itself would cost nothing. In WebKit, where each such picture is dearest, nobody has measured it.
+
+**Done when** each is mended, or tried and found right.
+
+### 73. What nozzles of 0.8 left (29 December)
+
+Found while the Jets were given nozzles of 0.8 to open with (`REQUESTS.md`, p-7b38f420-1229-1106). The first five come with a slimmer stream, the others are older.
+
+- **Two grey eyes beside each mouth in the dark half of the beat.** A slimmer stream leaves ink of the beat before bare at its sides. The opening view has them close up on the laptop, `∗442` as grey-green commas, and `∗2222` as blue strips along the yellow stem. (By day the beat has no dark half.) One way that nobody tried: the dark part of the beat laid as wide as at the full size, for black on black does not widen a stream.
+- **The ring about the dot of `∗5•` turns from blue to black as one comes nearer**, with ragged ends at 4 times. At 1 it stays blue.
+- **The end of a dark eye beside a stem of `∗2223` has teeth**, at 8 times on the laptop: seven or eight, 2 to 3 px deep, 1.1 s into the round and not at 2.2 or 3.4 s. The stems themselves are smooth. It looks like one tooth to a step of the fluid where the stream widens (`zStreamBent`, `src/stream-ink.js`).
+- **The middle nozzle of `∗∗`** stands 1.64 of its radii from a mirror, and its image and it part a little at 0.8 where at 1 they touch. It goes by the shape of the surface, so a rule by its distance would switch on and off under a slider (`plumeWith`, `src/jet-nozzles.js`).
+- **In the window of a zoom thin arms of `∗442` and the hearts of `23∞` are thinner and darker** than without a window.
+- **With time running backwards a stopped picture keeps half of the old size** after a move of the slider: it grows on by one round (`growOn`, `src/fluid-step.js`) and wants two. By the code, not tried on the page.
+- **The window on a ball lays soft spots alone**, so a dark line runs down the plumes of `∗432` and `∗532` at 4 times, at 1 as at 0.8. The windows on the plane and the disc draw a stream with sides there.
+- **In Orbiflow Mini a ball of `ooooooo` is cut straight near a wall** at large sizes.
+- **Orbiflow Mini draws two fine lines beside a mirror at its small sizes**, and a hairline on the mirror at 0.8, since its jets have one set of places for every size (Hub #637). The full app lays the ink of such a jet nearer to the mirror (`nearMirror`, `src/nozzle.js`; `inkPlaces`, `src/jet-packets.js`) and leaves the push where it is. In Mini the same would go into `lay()` of `mini/prints/jets/stream.js`, if he wants it.
+
 **Done when** each is mended, or tried and found right.
 
 ## Waits on his word
@@ -1312,6 +1331,11 @@ Met while the generators were made larger (`REQUESTS.md`, n-1228-121802), and ol
     and the Pixel 9 with it); the Pixel 10 at night (`labs.pixel10: "night"` in his private file; on demand
     otherwise); the iPad (Auto-Lock Never and his OK for a run to open a browser on it, and no iPad lab before a
     lock check that fails closed); and which machine runs item 2 after every push.
+  - *Partly answered,* his typed word of Tue 29 Dec 2026, 00:39: *"also the laptop should allow batch jobs when inactive,
+    so overnight is fine"*. So tests, sweeps and builds may run on the laptop while nobody uses it, through `run_remote
+    --host m5` (`AGENTS.md`, the verification commands). The night lab is another question: it looks at his real display,
+    its own approval above stays his, and it wants the laptop alone from 01:15 to 04:45. When he approves it, it has to
+    take the three places of `~/.local/state/run_capped/` for that time, or refuse while one is taken.
 - **An iPad without the laptop** (his typed ask of Sat 12 Dec 2026, 20:18: *"all the devices should be testable
   there"*, on the Intel). The iPad tools need Xcode (`devicectl` comes with it), on a machine that stays at home, and
   each iPad plugged into it once and trusted. Xcode 27 runs on Apple silicon only. The mini could take it, with more

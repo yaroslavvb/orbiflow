@@ -14,7 +14,7 @@ section('his note of Sat 12 Dec 2026, 19:50, in Unfold on the laptop ("the slide
     ['Unfold, over a key of its strip', 'k=442&tab=surface&unf=0.5', null, 'unf-range', '#unf-next', '#unf-scrub'],
     ['Unfold, a hyperbolic surface', 'k=*2223&tab=surface&unf=0.5', null, 'unf-range', '#unf-scrub', '#unf-scrub'],
     ['Zip it up', 'k=x&tab=surface&zip=0.5', null, 'zip-range', '#zip-scrub', '#zip-scrub'],
-    // (from the middle of its way: the page opens with the nozzles at the slider's right end)
+    // (from the middle of its way: the page opens with the nozzles near the slider's right end)
     ['the nozzles', 'k=3333&print=jets&nozzle=0.4', 'prints', 'nozzle-range', '#nozzle-range', '#nozzle-range'],
     ['the viscosity', 'k=3333&print=jets', 'prints', 'visc-range', '#visc-range', '#visc-range'],
     ['Play\'s pace', 'k=442&print=chain', 'pace', 'path-rate', '#path-rate', '#path-rate'],

@@ -88,7 +88,7 @@ button {
   }
 }
 /* Among other controls it stands on a ground of its own. */
-:where(.card, #tc-panel, .tc-foot) button {
+:where(#play-card, #tc-panel, .tc-foot) button {
   border-radius: 8px;
   background: var(--raised);
   box-shadow: var(--hair);
@@ -116,7 +116,6 @@ svg {
 /* A name and what it is the name of. */
 .line {
   display: grid;
-  grid-template-columns: 46px minmax(0, 1fr);
   align-items: center;
   gap: 0 8px;
 }

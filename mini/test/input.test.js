@@ -6,7 +6,7 @@ import { trail } from '../input/trail.js';
 import { ORIGIN, mul, near, placeOf, total } from '../math.js';
 import { pacing } from '../timing.js';
 import { decode, encode } from '../viewer/link.js';
-import { close, dice, heldBy, load, sampleFor, screens, shaped, spaceOf, stand, tick } from './kit.js';
+import { close, dice, heldBy, sampleFor, screens, shaped, spaceOf, stand, tick } from './kit.js';
 
 // One notch of a mouse's wheel, away from the hand, as Chrome on a Mac tells of it.
 const notch = { deltaY: -4.000244140625, wheelDeltaY: 120 };
@@ -19,7 +19,7 @@ const slide = [1, 3, 8, 15, 22, 30, 40, 36, 24, 12, 5, 2];
 
 // What some events do, each so many ms after the one before.
 function deed(events, { gap = 16, more = {} } = {}) {
-  const { eye, step, send, turned } = stand(load('#k=*642&paused=1'));
+  const { eye, step, send, turned } = stand('#k=*642&paused=1');
   const start = eye.pose();
   const zooms = [];
   let time = 0;
@@ -88,7 +88,7 @@ test('a key that comes down while a slide runs out is not about it, and a pinch 
 });
 
 // Where a hand is on the picture. The middle of a ring is a hole, and a rosette goes round its own.
-function middleOf({ id, along, middle = [0, along && id === 'plane' ? 0.5 : 0] }, eye) {
+function middleOf({ id, turns, middle = [0, turns && id === 'plane' ? 0.5 : 0] }, eye) {
   const { radius } = eye.view();
   return [middle[0] * radius, -middle[1] * radius];
 }
@@ -96,7 +96,7 @@ function middleOf({ id, along, middle = [0, along && id === 'plane' ? 0.5 : 0] }
 test('wheel and trackpad actions stay distinct across all projections', () => {
   for (const chart of shaped) {
     const { id } = chart;
-    const { eye, step, send, turned } = stand(load(`#k=${sampleFor(chart)}&chart=${id}&paused=1`));
+    const { eye, step, send, turned } = stand(`#k=${sampleFor(chart)}&chart=${id}&paused=1`);
     const start = eye.pose();
     send('wheel', { deltaX: 12, deltaY: 3, at: middleOf(chart, eye) });
     step(1);
@@ -129,13 +129,12 @@ test('wheel and trackpad actions stay distinct across all projections', () => {
 
 test('a scroll twice as long goes twice as far, in every chart', () => {
   for (const chart of shaped) {
-    const { id, kind, pans, along } = chart;
-    if (pans || (along && kind === 'rosette')) continue;
+    const { id, kind, pans, turns } = chart;
+    if (pans || (turns && kind === 'rosette')) continue;
     // How far one scroll of so many pixels takes the middle of the view. The course is
     // that of the hand alone, over all walls.
     function way(deltaX, deltaY) {
-      const state = load(`#k=${sampleFor(chart)}&chart=${id}&paused=1`);
-      const { eye, step, send } = stand(state);
+      const { state, eye, step, send } = stand(`#k=${sampleFor(chart)}&chart=${id}&paused=1`);
       const G = spaceOf(state);
       const seen = () => (chart.ball ? eye.pose().ball : eye.pose().course);
       const before = seen();
@@ -149,9 +148,8 @@ test('a scroll twice as long goes twice as far, in every chart', () => {
 });
 
 test('wheel zoom settles at the pointer on all screens, even when paused', () => {
-  const state = load('#k=*642&paused=1');
   for (const screen of screens) {
-    const { eye, step, send } = stand(state, screen);
+    const { eye, step, send } = stand('#k=*642&paused=1', screen);
     const { width, height } = screen;
     const { radius, center } = eye.view();
     const at = [-0.06 * width, -0.01 * height];
@@ -166,8 +164,7 @@ test('wheel zoom settles at the pointer on all screens, even when paused', () =>
 
 test('a diagonal fling at either end of a narrow band keeps a restorable pose', () => {
   for (const side of [-1, 1]) {
-    const state = load('#k=*642&chart=band&paused=1');
-    const { eye, step, send } = stand(state, screens[3]);
+    const { state, eye, step, send } = stand('#k=*642&chart=band&paused=1', screens[3]);
     const { radius } = eye.view();
     eye.reset({ zoom: 0.18 });
     const finger = (type, i) =>
@@ -182,7 +179,7 @@ test('a diagonal fling at either end of a narrow band keeps a restorable pose', 
     const moving = eye.pose();
     for (let i = 0; i < 45; ++i) {
       step();
-      assert.ok(decode(encode(state, eye.pose())).pose);
+      assert.ok(decode(encode(state, eye.pose())).camera.pose);
     }
     assert.notDeepEqual(eye.pose().matrix, moving.matrix);
   }
@@ -248,7 +245,7 @@ test('a press takes over from a pinch on a trackpad, and one whose end got lost 
     assert.ok(eye.view().zoom > zoom);
   };
   for (const ends of [true, false]) {
-    const page = stand(load('#k=*642&paused=1&print=quotient'));
+    const page = stand('#k=*642&paused=1&print=quotient');
     const { eye, step, send } = page;
     send('gesturestart', { scale: 1.02, rotation: 0 });
     step(2);
@@ -270,8 +267,7 @@ test('a press takes over from a pinch on a trackpad, and one whose end got lost 
 test('a scroll at the rim leaves the numbers of the view sound', () => {
   for (const id of ['disc', 'log'])
     for (const deltaX of [-240, 240]) {
-      const state = load(`#k=*642&chart=${id}&paused=1`);
-      const { eye, step, send } = stand(state);
+      const { state, eye, step, send } = stand(`#k=*642&chart=${id}&paused=1`);
       const at = [eye.view().radius - 3, 0];
       for (let i = 0; i < 40; i++) {
         send('wheel', { at, deltaX: deltaX * Math.exp(-i / 14), deltaY: 0.01 });

@@ -112,15 +112,16 @@ export function gpu(canvas, programs = {}) {
     let uniforms;
     return { program, reads: () => (uniforms ??= uniformsOf(program, shader)) };
   }
-  // A pass fills a field, the picture between two passes or the canvas. It takes each
-  // uniform by name from the draw or its own constants. A list that is empty stays as it was,
-  // and has a count beside it. A pass with a weight below one is laid over what is there, by so much.
+  // A pass fills a field, the picture between two passes or the canvas. It takes each uniform
+  // by name from the draw, or from what was given with the pass. That is read at each draw,
+  // so its owner can change it in between. A list that is empty stays as it was, and has a
+  // count beside it. A pass with a weight below one is laid over what is there, by so much.
   //
   // Programs are built side by side as long as nobody asks for one. So a view makes all of its
   // passes and then calls build(), which fails if one of their shaders does. What was drawn
   // before that waits until then.
   let waiting = [];
-  function pass(fragment, constants) {
+  function pass(fragment, given) {
     const { program, reads } = (programs[fragment] ??= programOf(fragment));
     waiting?.push(reads);
     function draw(target, values) {
@@ -130,7 +131,7 @@ export function gpu(canvas, programs = {}) {
       gl.useProgram(program);
       let unit = 0;
       for (const { type, key, at } of reads()) {
-        const value = values[key] ?? constants[key];
+        const value = values[key] ?? given[key];
         if (value == null) throw Error('Missing uniform ' + key);
         if (value.length === 0) continue;
         if (type === gl.SAMPLER_2D) {

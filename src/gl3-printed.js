@@ -220,7 +220,8 @@ uniform bool uSheet, uCopies, uTurning;
 uniform mat3 uSource;
 uniform float uDiscReach, uLens, uNear, uPole, uFineLens;
 uniform vec2 uHeld;                                       // 1 where a flat picture ends at its edge, across a strip and round a rosette, and does not begin again there
-uniform highp sampler2D uFine;
+uniform highp sampler2D uFine, uBefore;
+uniform float uOld;                                       // how much there is still of the picture that was worn before this one, of the same tile (gl3.js, recolour)
 // The finer parts of that picture, of what lies open and has been brought nearer (open-picture.js, finerParts), the finest first: how many; the middle of each in the picture, and in uFine; from there to the
 // part, of its own two sides, by columns; those sides in uFine, and between which distances from the picture's middle it gives way to that (open-picture.js, endsOf; 0 0: nowhere).
 uniform int uParts;
@@ -445,14 +446,16 @@ vec4 printTile() {
   if (uScOn.x > 0) return scrollTile();
   vec3 q = uSheet && uFrame.z < 0. ? ballAt(vPic) : vec3(0.);
   vec2 p = readAt(uSheet && uFrame.z < 0. ? q.xy/(1. + q.z) : vCol.rg), at = laid(p);
-  vec4 there = finely(texture(uTorus, at), p, at);
+  vec4 ink = texture(uTorus, at);
+  if (uOld > 0.) ink = mix(ink, texture(uBefore, at), uOld);
+  vec4 there = finely(ink, p, at);
   if (max(uNear, uCrisp) <= 0.) return there;
   // (a triangle's inside is a mix of its corners' vectors here as well: of their places in the picture, a line had teeth far from the picture's middle, one to a triangle)
   vec2 near = vNear.xy/(vNear.z + sqrt(max(0., vNear.z*vNear.z - dot(vNear.xy, vNear.xy))));
   // (once it rests, off one of several pictures, each from nearer by: fine-coat.js)
   if (uFineLens > 0.) return mix(there, texture(uFine, vec2(.5) + vec2(.47,-.47)*uFineLens*near), uNear);
   // (the Jets, which run on, and have one picture for all of the figure: gl3-shaders.js, torusInk)
-  vec4 ink = torusInk(uNear > 0. ? sampleAt(near) : at);
+  ink = torusInk(uNear > 0. ? sampleAt(near) : at);
   return uNear > 0. ? mix(there, ink, uNear) : ink;
 }
 /** The colour of a pixel of an open sheet, that no light of the figure's falls on any more. The globe has its own, and a rim. */
@@ -680,11 +683,12 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
   // finer: the texture of the finer parts of what lies open (frame.parts: where each lies in the picture, the finest first;  frame.partsIn: in which one, where that is not the picture that is worn: open-picture.js, sightOf;
   // frame.partsMuch: how much there is of them, 1 where that is not said)
   // over: how much of the bare figure is to stand over this one. runs: the picture is the Jets' own canvas
+  // old: { unit, much }, the picture that was worn before this one, and how much of it there is still; null: nothing
   // through: the edges alone go through a shutter, which has them drawn as they lay in another frame, for a pane so large (edge-shutter.js, expose); null: they are sharp
-  function draw(frame, c, w, h, common, openW = w, { wear = null, px = 1, near = 1, behind = null, theme = null, chosen = () => false, sharp = null, scrolls = null, finer = null, over = 0, runs = false, through = null } = {}) {
+  function draw(frame, c, w, h, common, openW = w, { wear = null, px = 1, near = 1, behind = null, theme = null, chosen = () => false, sharp = null, scrolls = null, finer = null, over = 0, runs = false, through = null, old = null } = {}) {
     const { shape, t, tile, plain } = frame, copy = tile > 0, opens = !!shape.opens, shut = shutLeft(frame);
     if (shut) {
-      draw({ ...frame, shape: shape.closed, t: 1 }, c, w, h, common, openW, { wear, px, near, theme, chosen, runs });
+      draw({ ...frame, shape: shape.closed, t: 1 }, c, w, h, common, openW, { wear, px, near, theme, chosen, runs, old });
       if (shut === 1) return;
       gl.clear(gl.DEPTH_BUFFER_BIT);
     }
@@ -717,6 +721,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     if (u.uSide) gl.uniform1i(u.uSide, shape.side || 0);
     if (u.uTurning) gl.uniform1i(u.uTurning, 0);
     gl.uniform1i(u.uTorus, unit);
+    if (u.uBefore) { gl.uniform1i(u.uBefore, old ? old.unit : unit); gl.uniform1f(u.uOld, old ? old.much : 0); }
     const parts = !plain && !wear?.on && finer?.places && frame.parts?.length ? frame.parts : null, before = parts && frame.partsIn;
     if (u.uFine) { gl.uniform1i(u.uFine, parts ? finer.unit : unit); gl.uniform1f(u.uFineLens, 0); gl.uniform1i(u.uParts, parts ? parts.length : 0); }
     if (parts) {

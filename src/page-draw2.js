@@ -32,7 +32,7 @@ export function createPageDraw2(deps, {
   const shared = {
     fstate, answers, finishRestTimer, recordConesTiming, onGeneratorDraw, omitGenOf, omitKeyOf, chosenFeatures, firstRestOf, warmSoon, warmPlay,
   };
-  const { drawSphere, invalidateSphereCaches } = createPageDraw2Sphere(deps, shared, { wv });
+  const { drawSphere, invalidateSphereCaches } = createPageDraw2Sphere(deps, shared, { wv, coat });
   const { protoStats, drawPlane, invalidateMarkUnits } = createPageDraw2Plane(deps, shared, {
     lodGov, last, coat, scheduleRestRedraw, tendTiler, chartOnDisc, turnOnDisc,
   });

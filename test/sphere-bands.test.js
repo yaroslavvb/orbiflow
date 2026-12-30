@@ -18,6 +18,7 @@ import { sceneSphere } from '../src/sphere.js';
 import { collars } from '../src/pattern.js';
 import { printOf } from '../src/prints.js';
 import { weave } from '../src/weave.js';
+import { weaveStrands } from '../src/weave-strands.js';
 import { I3, apply3, dot3, transpose3, cross3, norm3, sub3, combine3, parseHexRgb, rgbToLin } from '../src/gl-math.js';
 
 const COLORS = ['#0072b2', '#d55e00', '#009e73', '#cc79a7', '#e69f00', '#56b4e9'], GROUND = '#000000', EDGE = '#070b0b';
@@ -66,6 +67,8 @@ const inkAt = (laid, x, y) => laid.findLast(({ path, wide }) => (wide ? isBy(pat
 const PRINTS = {
   chain: (m) => ({ collar: collars(m) }), rings: (m) => ({ collar: printOf(m, null, 'rings') }), ripples: (m) => ({ collar: printOf(m, null, 'ripples') }), pebbles: (m) => ({ collar: printOf(m, null, 'pebbles') }),
   weave: (m) => ({ sphereWeave: weave(m) }), kagome: (m) => ({ sphereWeave: weave(m), woven: true }),
+  // (as the closed shape wears them: one colour to a strand, all of its edges under all of it)
+  strands: (m) => ({ sphereWeave: weaveStrands(m, weave(m)) }), 'strands, kagome': (m) => ({ sphereWeave: weaveStrands(m, weave(m)), woven: true }),
 };
 /** What each of the two paints of that ball in that chart, as a question: (x, y) => the ink there, null beside the ball. turned: how the ball stands, of its model. */
 function painted(sig, print, chart, { width: W, height: H }, zoom, turned = null) {
@@ -87,7 +90,8 @@ function painted(sig, print, chart, { width: W, height: H }, zoom, turned = null
     const canvas = keeping(), painter = createSpherePainter(null), told = { ground: GROUND, edge: EDGE, ink: '#eef7f4', dark: true, isFluid: false, marksOff: true, commaStats: { round: 0, plain: 0 }, markStats: { n: {}, big: {}, dots: 0 } };
     if (chart === 'globe') painter.paintSphereGlobe(canvas.getContext('2d'), { ...told, o, scS: scene, viewS, nS: o.collar.length, W, H, cx: G.cx, cy: G.cy, Rpx: G.Rpx });
     else painter.paintSphereProjected(canvas.getContext('2d'), G, o, told);
-    return { byCard, byCanvas: (x, y) => (unprojectSphere(G, x, y) ? inkAt(canvas.laid, x, y) : null) };
+    // (at: which place of the ball stands there, as the print has it)
+    return { byCard, byCanvas: (x, y) => (unprojectSphere(G, x, y) ? inkAt(canvas.laid, x, y) : null), at: (x, y) => { const q = unprojectSphere(G, x, y); return q && apply3(back, q.p); }, weave: o.sphereWeave, R: bandRadius(G.RpxBase) };
   } finally { page.restore(); }
 }
 /** Over a net of places, of the whole picture or of `box` of it: how much of them each of the two inks, and at how many of those that either inks the other has no such ink within a px. */
@@ -106,13 +110,28 @@ function compared(sig, print, chart, { viewport: size }, zoom = 1, { turned = nu
 const SCREENS = pick('laptop,ipad-chrome,pixel-10'), told = (r) => `${(100 * r.card).toFixed(1)} % inked by the card, ${(100 * r.canvas).toFixed(1)} by the canvas, ${(100 * r.other).toFixed(0)} % of it another ink`;
 
 for (const chart of SPHERE_CHARTS) test(`${chart}: the canvas lays the bands of every print as wide as the card does, at each of his screens and at every zoom`, (t) => {
-  for (const [sig, print] of [['*532', 'chain'], ['33', 'chain'], ['*532', 'weave'], ['432', 'kagome'], ['2*2', 'rings'], ['*332', 'ripples'], ['3*2', 'pebbles']]) {
+  for (const [sig, print] of [['*532', 'chain'], ['33', 'chain'], ['*532', 'weave'], ['432', 'kagome'], ['*532', 'strands'], ['432', 'strands'], ['432', 'strands, kagome'], ['2*2', 'rings'], ['*332', 'ripples'], ['3*2', 'pebbles']]) {
     for (const screen of SCREENS) for (const zoom of screen === SCREENS[0] ? [1, 3] : [1]) {
       const r = compared(sig, print, chart, screen, zoom);
       if (process.env.TOLD) t.diagnostic(`${sig} ${print} on ${screen.id} at ${zoom}: ${told(r)}`);
       if (sig === '33' && zoom > 1) continue;                                          // (so near by there is hardly a band in sight)
       assert.ok(r.card > 0.005 && r.other < 0.03 && Math.abs(r.canvas - r.card) < 0.04 * r.card + 0.003, `${chart}, ${sig} ${print} on ${screen.id} at zoom ${zoom}: ${told(r)}`);
     }
+  }
+});
+
+test('where the bands of one strand cross they run into one another, in both painters: no edge of the one lies over the other', () => {
+  for (const chart of ['globe', 'lambert']) for (const [sig, print] of [['532', 'strands'], ['332', 'strands'], ['532', 'strands, kagome']]) {
+    const { width: W, height: H } = SCREENS[0].viewport, { byCard, byCanvas, at, weave: { bands }, R } = painted(sig, print, chart, { width: W, height: H }, 1); let crossed = 0;
+    const within = bands.map((b) => 0.85 * weaveCoats(b, print !== 'strands', R).body);
+    for (let y = 1; y < H; y += 3) for (let x = 1; x < W; x += 3) {
+      // (by the rim of the equal-area disc all the ball's far side lies in a few px, and the canvas has it in short straight pieces)
+      const p = Math.hypot(x - W / 2, y - H / 2) < 0.4 * Math.min(W, H) && at(x, y); if (!p) continue;
+      const on = bands.filter(({ n }, i) => Math.abs(Math.asin(dot3(n, p))) < within[i]); if (on.length < 2) continue;
+      crossed++;
+      for (const [painter, ink] of [['the card', byCard(x, y)], ['the canvas', byCanvas(x, y)]]) assert.equal(ink.toLowerCase(), on[0].color.toLowerCase(), `${chart}, ${sig}, ${print}: ${painter} has ${ink} where ${on.length} bands of the strand cross`);
+    }
+    assert.ok(crossed > 10, `${chart}, ${sig}, ${print}: ${crossed} places`);
   }
 });
 

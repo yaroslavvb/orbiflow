@@ -80,9 +80,9 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
   const inPlace = async (pg) => { await pg.waitForTimeout(260); let was = -1; for (let i = 0; i < 40; i++) { const y = await pg.evaluate(() => window.scrollY + document.getElementById('print-menu').getBoundingClientRect().height); if (y === was) break; was = y; await pg.waitForTimeout(80); } await waitFrames(pg, 3); };
   await whole(P); await inPlace(P);
   const a = await look(P);
-  ok(a.open && !a.tuning && a.rows.length === MENU_IDS.length && seenRows(a) === MENU_IDS.length && a.line.seen && a.label.trim() === 'Viscosity' && a.out === '0.75' && a.visc === 0.75 && a.nozzle.seen && a.nozzle.y >= a.rows.at(-1).b - 0.5 && a.nozzleOut === '1.00' && a.size === 1 && a.line.y >= a.nozzle.b - 0.5 && a.line.b <= a.menu.b + 0.5
+  ok(a.open && !a.tuning && a.rows.length === MENU_IDS.length && seenRows(a) === MENU_IDS.length && a.line.seen && a.label.trim() === 'Viscosity' && a.out === '0.75' && a.visc === 0.75 && a.nozzle.seen && a.nozzle.y >= a.rows.at(-1).b - 0.5 && a.nozzleOut === '0.80' && a.size === 0.8 && a.line.y >= a.nozzle.b - 0.5 && a.line.b <= a.menu.b + 0.5
       && a.nozzle.h >= 43.5 && a.nozzleRange.h >= 43.5 && a.line.h >= 43.5 && a.range.h >= 43.5 && a.over === 0 && a.menu.y >= a.slot.b && a.atRow === 'list' && a.atPen === 'pencil',
-    'on a phone (390 by 844) the list of prints of the Jets has all its prints and under them the Nozzle line, at 1.00, and the Viscosity line, at 0.75 (the viscosity the Jets open with since Fri 11 Dec 2026; a drop stands for the word, which is there for a reader of the screen), the line and its slider as high as a finger needs (44 px), and so are those of the nozzles; and the list stands under the picture and its bar, over none of it, the pencil in reach',
+    'on a phone (390 by 844) the list of prints of the Jets has all its prints and under them the Nozzle line, at 0.80, and the Viscosity line, at 0.75 (the viscosity the Jets open with since Fri 11 Dec 2026; a drop stands for the word, which is there for a reader of the screen), the line and its slider as high as a finger needs (44 px), and so are those of the nozzles; and the list stands under the picture and its bar, over none of it, the pencil in reach',
     `(${names(a)}; "${a.label}" ${a.out}; the line ${R(a.line.w)} by ${R(a.line.h)} px, its slider ${R(a.range.w)} by ${R(a.range.h)}; the list ${R(a.menu.w)} by ${R(a.menu.h)} px over ${pc(a.over)} in a hundred of the picture)`);
 
   const touch = await finger(P), fx = a.range.x + a.range.w / 2, fy = a.range.y + a.range.h / 2;
@@ -109,8 +109,8 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
     'a finger on the picture closes the list and chooses no print; opened again it is whole, where it stood, the slider where it was left',
     `(after the press: open ${d.open}, print ${d.print}; opened again: ${seenRows(e)} prints in sight, "${e.out}")`);
 
-  // -- the Nozzle line (his ask, typed Mon 28 Dec 2026: "Can you make this a parameter to Jets, which appears on long press? I want to experiment with it"): a finger goes from the large
-  // soft ball that the page opens with to the very small nozzle of Orbiflow Mini, 0.2. (The knob is 16 px wide: its middle goes from 8 px inside the one end to 8 px inside the other)
+  // -- the Nozzle line (his ask, typed Mon 28 Dec 2026: "Can you make this a parameter to Jets, which appears on long press? I want to experiment with it"): a finger goes from the middle
+  // of the line to the very small nozzle, 0.2. (The knob is 16 px wide: its middle goes from 8 px inside the one end to 8 px inside the other)
   const nx = (v) => e.nozzleRange.x + 8 + ((e.nozzleRange.w - 16) * (v - 0.1)) / 0.9, ny = e.nozzleRange.y + e.nozzleRange.h / 2;
   await touch('touchStart', [{ x: nx(0.6), y: ny, id: 1 }]); await waitFrames(P, 3);
   const z0 = await look(P);

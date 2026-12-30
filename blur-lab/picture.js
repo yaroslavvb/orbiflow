@@ -6,7 +6,6 @@
 //
 // Each side is exposed onto its part of a board when it gets a picture. The board goes to the screen at every refresh,
 // with the dots on it, which are never blurred.
-import { compute } from '../mini/compute.js';
 import jets from '../mini/prints/jets.js';
 import { gpu } from '../mini/render/gpu.js';
 import { bleedOf } from './aim.js';
@@ -44,7 +43,7 @@ const inkGLSL = `
   }`;
 
 const sharpGLSL = `
-  struct Sample { vec3 p; vec2 xy, uv, clock; float phase, shift, hand, pixel; };
+  struct Sample { vec3 p; vec2 xy, clock; float phase, shift, hand, pixel; };
   uniform int lines, wallCount;
   PRINT
   // The walls in gray, two pixels wide. Near a rim they thin out before they run together.
@@ -60,13 +59,11 @@ const sharpGLSL = `
       cover = clamp((1.-length(w))*lens.z*dpr,0.,1.);
       if (cover == 0.) { result = vec4(0.); return; }
     }
-    vec4 frame = stood(w), way = here;
+    vec4 frame = stood(w), there = copy;
     Sample s;
-    s.p = fold(frame,way);
-    vec4 there = act(copy,way);
+    s.p = fold(frame,there);
     s.pixel = 2.*HALF/(lens.z*dpr*(1.+curvature*dot(w,w))*inradius);
     s.xy = tangent(local*s.p);
-    s.uv = toPage(project(s.p));
     s.shift = there.x; s.clock = there.yz; s.hand = there.w; s.phase = 0.;
     result = vec4(cover*lightOf(lines == 1 ? wall(s) : paint(s)),cover);
   }`;
@@ -213,7 +210,6 @@ const presentGLSL = `
 export function painter(canvas) {
   const view = gpu(canvas);
   const { gl } = view;
-  const run = compute();
   const [crispen, collect, develop, put] = [crispGLSL, addGLSL, developGLSL, presentGLSL].map((code) => view.pass(code, {}));
   view.build();
   let shown; // the surface, its fluid and the passes made for it
@@ -226,11 +222,11 @@ export function painter(canvas) {
   function show(scene, tc) {
     const [memory, passes] = [gpu(canvas), gpu(canvas)];
     try {
-      const constants = { ...scene.uniforms(tc), ...jets.uniforms(scene, tc), wallCount: scene.walls.length };
+      const constants = { ...scene.uniforms(tc), wallCount: scene.walls.length };
       const looking = scene.glsl + lensGLSL;
       const next = {
         ...{ scene, memory, passes },
-        fluid: jets.create(memory, scene, run, tc),
+        fluid: jets.create(memory, scene, tc),
         sharp: passes.pass(looking + sharpGLSL.replace('PRINT', jets.glsl), constants),
         shutter: passes.pass(looking + shutterGLSL, constants),
       };
@@ -261,14 +257,13 @@ export function painter(canvas) {
 
   /** Let the ink go on for so many seconds. */
   function flow(delta, { lens, dpr }) {
-    ink = shown.fluid({ delta, view: { paused: false }, nozzle: 0.2, scale: (lens[2] * dpr) / (shown.scene.G.curvature ? 2 : 1) });
+    ink = shown.fluid({ delta, nozzle: 0.2, scale: (lens[2] * dpr) / (shown.scene.G.curvature ? 2 : 1) });
   }
   const looking = ({ size, dpr, lens, pose }) => ({ size, dpr, lens, camera: shown.scene.G.spinor(pose.matrix), copy: pose.copy });
   const inPixels = (size) => [(bleed[0] * size[0]) / canvas.width, (bleed[1] * size[1]) / canvas.height];
 
   /** Draw the sharp picture of a view, and as much around it as these shutters will read. */
   function sharp(look, lines, shutters) {
-    const { grid, solved, ...held } = ink;
     const full = [canvas.width, canvas.height];
     const wants = shutters.map((how) => bleedOf(how, look));
     let need = full.map((n, i) => (n / look.size[i]) * Math.max(...wants.map((want) => want[i])));
@@ -287,7 +282,7 @@ export function painter(canvas) {
     // Only what is needed is drawn, unless it is too little.
     need = cut ? bleed : need.map(Math.ceil);
     gl.scissor(bleed[0] - need[0], bleed[1] - need[1], full[0] + 2 * need[0], full[1] + 2 * need[1]);
-    within(() => shown.sharp(wide('sharp'), { ...held, ...looking(look), bleed: inPixels(look.size), lines: +lines }));
+    within(() => shown.sharp(wide('sharp'), { ...ink.uniforms, ...looking(look), bleed: inPixels(look.size), lines: +lines }));
   }
   function within(draw) {
     gl.enable(gl.SCISSOR_TEST);

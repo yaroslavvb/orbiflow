@@ -209,7 +209,7 @@ test('the telemetry\'s question does not have a slider\'s figure made before its
 
 test('the address says how large the Jets\' nozzles are where that is not as they open, and under the Jets alone', () => pageAt(({ page, url, says }) => {
   const said = (kind, size) => { page.print.kind = kind; says.nozzle = size; return new URLSearchParams(url.fullAddress()).get('nozzle'); };
-  assert.deepEqual([0.1, 0.2, 0.95, 1].map((size) => said('jets', size)), ['0.1', '0.2', '0.95', null]);
+  assert.deepEqual([0.1, 0.2, 0.8, 0.95, 1].map((size) => said('jets', size)), ['0.1', '0.2', null, '0.95', '1']);
   assert.deepEqual(['fluid', 'waves', 'clocks', 'weave'].map((kind) => said(kind, 0.2)), [null, null, null, null]);
 }));
 

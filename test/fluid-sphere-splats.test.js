@@ -65,7 +65,7 @@ function allOf(domain, splats) {
   const lay = (of, list, r, hard) => {
     let pass = null, copies = 0;
     for (const k of list) {
-      const its = (k.splats || k.copies).slice(0, MAX_SPHERE_SPLAT_COPIES).map((c) => ({ p: f3(c.p), v: of === 'push' ? f3(c.v) : null }));
+      const its = (k.splats || k.copies).slice(0, MAX_SPHERE_SPLAT_COPIES).map((c) => ({ p: f3((of === 'ink' && c.ink) || c.p), v: of === 'push' ? f3(c.v) : null }));
       if (!pass || pass.packets.length >= MAX_SPHERE_SPLAT_BATCH || copies + its.length > MAX_SPHERE_BATCH_COPIES) { passes.push(pass = { of, packets: [] }); copies = 0; }
       pass.packets.push({ copies: its, r: Math.fround(r(k)), hard: hard(k) });
       copies += its.length;
@@ -198,24 +198,31 @@ test('a spot narrower than a texel is laid as wide as the shaders lay it, and is
   assert.deepEqual([0.98, 1.1].map((f) => laid('ink', f * leastInk, { inkOnly: true })), [1, 0], 'the ink with an edge of a thin spot');
 });
 
-// His ask of Mon 28 Dec 2026, about 16:54: the size of the Jets' nozzles is a row of the menu (src/nozzle.js). A narrow one's ink is laid along the way of the fluid past it, which may be as long as a spot of the page's own size reaches.
-test('of a jet with a narrow nozzle the same copies are laid as at the page\'s own size, and only its ink is laid faster, along a way that the pass is told', () => {
-  const was = TUNE.ink; let copies = 0, wells = 0;
+// His ask of Mon 28 Dec 2026, about 16:54: the size of the Jets' nozzles is a row of the menu (src/nozzle.js). A narrow one's ink is laid along the way of the fluid past it, which may be as long as a spot of the full size reaches.
+// (A jet beside a mirror lays it nearer to that, jet-packets.js, inkPlaces: which of its copies come into the piece goes by where their ink is, and those that are left out no place of the piece feels.)
+test('of a jet with a narrow nozzle the same copies are laid as at the full size, and only its ink is laid faster, along a way that the pass is told', () => {
+  const was = TUNE.ink; let copies = 0, wells = 0, pairs = 0, left = 0;
   try {
     for (const sig of ['432', '*532', '3*2', '222', '22(40)']) {
-      const m = makeModel(parseSignature(sig)), d = buildFluidDomain(m), at = (size) => { TUNE.ink = size; const set = buildJets(m, d), told = []; return { told, passes: [0, 1, 2, 3].flatMap((i) => laidOf(d, jetPackets(set, 0.4 + 0.93 * i, 1 / 60), true, 1 / 60, told)) }; };
-      const own = at(1), jets = (passes, told) => passes.filter((p) => p.of === 'ink').map((p, i) => p.packets.filter((_, k) => told[i].kinds[k] <= 0).map((k) => k.copies));
-      assert.ok(own.told.every(({ way, kinds }) => way === 0 && kinds.every((k) => k === 0 || k === 1)), `${sig}: the page's own size`);
+      const m = makeModel(parseSignature(sig)), d = buildFluidDomain(m), piece = placesOf(d, 300), at = (size) => { TUNE.ink = size; const set = buildJets(m, d), told = [], lists = [0, 1, 2, 3].map((i) => jetPackets(set, 0.4 + 0.93 * i, 1 / 60)); return { told, jets: lists.flatMap((l) => set.jets.map((j, k) => ({ j, pkt: l[k] }))), passes: lists.flatMap((l) => laidOf(d, l, true, 1 / 60, told)) }; };
+      const own = at(1), jets = (passes, told) => passes.filter((p) => p.of === 'ink').flatMap((p, i) => p.packets.filter((_, k) => told[i].kinds[k] <= 0).map((k) => k.copies)), ownJets = jets(own.passes, own.told);
+      assert.ok(own.told.every(({ way, kinds }) => way === 0 && kinds.every((k) => k === 0 || k === 1)), `${sig}: the full size`);
       for (const size of [0.5, 0.2, 0.1]) {
-        const { passes, told } = at(size);
-        assert.deepEqual(jets(passes, told), jets(own.passes, own.told), `${sig} at ${size}: the copies of its jets`);
+        const { passes, told, jets: list } = at(size), mine = jets(passes, told);
+        assert.equal(mine.length, list.length, `${sig} at ${size}: every jet`);
+        list.forEach(({ j, pkt }, k) => {
+          if (!j.off) { assert.deepEqual(mine[k], ownJets[k], `${sig} at ${size}: the copies of the jet ${j.name}`); return; }
+          const places = pkt.copies.map((c) => Float32Array.from(c.ink)), at = mine[k].map(({ p }) => places.findIndex((q) => q.every((x, i) => x === p[i]))), r = Math.max(pkt.dyeRadius * pkt.inkRate, leastInk);
+          assert.ok(at.length && at.every((i) => i >= 0), `${sig} at ${size}: the copies of the jet ${j.name}, beside a mirror`); pairs++;
+          places.forEach((p, i) => { if (!at.includes(i)) { left++; assert.ok(piece.every((q) => (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 + (q[2] - p[2]) ** 2 >= 14 * r * r), `${sig} at ${size}: a copy of ${j.name} that is left out reaches no place of the piece`); } });
+        });
         assert.deepEqual(passes.filter((p) => p.of === 'push'), own.passes.filter((p) => p.of === 'push'), `${sig} at ${size}: and the pushes`);
         for (const { way, kinds } of told) { assert.equal(way, 1 / 60, `${sig}: for how long`); for (const k of kinds) { assert.ok(k === 1 || Math.abs(k + 1 / size) < 1e-5, `${sig} at ${size}: ${k}`); wells += k === 1; } }
-        copies += jets(passes, told).flat(2).length;
+        copies += mine.flat().length;
       }
     }
   } finally { TUNE.ink = was; }
-  assert.ok(copies > 300 && wells > 20, `${copies} copies, ${wells} wells`);
+  assert.ok(copies > 300 && wells > 20 && pairs > 20 && left > 100, `${copies} copies, ${wells} wells, ${pairs} jets beside a mirror, ${left} copies of those left out`);
 });
 
 test('a piece with no other copies of itself has no walls, and takes every spot', () => {

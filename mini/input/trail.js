@@ -2,6 +2,7 @@
 // own, and some while later. One picture would get two reports and the next one three.
 // So keep its last marks, and read its place at an even distance behind them.
 import { blend, minus, mix, near, sum, times } from '../math.js';
+import { none, pixels } from './grip.js';
 
 // A mark has a time and a place, a list of numbers, in pixels. Keep those of the last `kept` ms.
 export function trail(kept = 100) {
@@ -52,11 +53,6 @@ export function trail(kept = 100) {
     },
   };
 }
-
-// A way goes across and down in pixels, by an angle and in log scale. How far that takes a
-// point out in a corner of the screen.
-export const none = [0, 0, 0, 0];
-export const pixels = ([x, y, angle, zoom]) => Math.hypot(x, y, 800 * angle, 800 * zoom);
 
 // The picture comes after the hand through some stages, and each holds back a part of the
 // way. So the picture starts, stops and turns round softly, and its steps are even where

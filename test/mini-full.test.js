@@ -50,8 +50,9 @@ import { charts } from '../mini/charts.js';
 import { PERIOD } from '../mini/clock.js';
 import { identity } from '../mini/copies.js';
 import { fold, homeOf } from '../mini/fold.js';
-import { I3, ORIGIN, TAU, apply, compose, dot, inv, matDiff, mod, mul, placeOf, range, rotation, shortest, spaces, sum, times, total, transpose } from '../mini/math.js';
+import { I3, ORIGIN, TAU, angleBetween, apply, compose, dot, inv, matDiff, mod, mul, placeOf, range, spaces, sum, times, total, transpose } from '../mini/math.js';
 import { own } from '../mini/meter/screen.js';
+import { COLORS as colors } from '../mini/palette.js';
 import clocks from '../mini/prints/clocks.js';
 import { flowGLSL } from '../mini/prints/jets/flow.js';
 import pebbles from '../mini/prints/pebbles.js';
@@ -195,9 +196,7 @@ test('a link of the full app opens at the same place, and Full leads back to it'
     '#k=*532&v=0_0_0_1',
     '#k=*532&v=0_.6_0_.8',
   ]) {
-    const state = load(hash),
-      { eye } = stand(state);
-    eye.reset(decode(hash));
+    const { state, eye } = stand(hash);
     // Construct both models independently. Only the final camera matrices
     // should agree, even when their internal domains have different shapes.
     const pose = eye.pose();
@@ -287,14 +286,12 @@ test('a ball that a hand has turned in the one app stands so in the other', () =
   const view = ballOf('-0.9679895_0.16645_0.0789551_0.1704607');
   for (const sig of ['*442', '632', '2222', 'o', '22x', '5.', '*3.', '.']) {
     const hash = `#k=${sig}&chart=riemann&v=${sig.endsWith('.') ? '3.2_3.2_.4' : '.3_-.2_.4'}&ball=${ballToken(view)}&z=1.5&pan=.2_-.1`;
-    const state = load(hash);
-    const { eye } = stand(state);
-    eye.reset(decode(hash));
+    const { state, eye } = stand(hash);
     const { matrix, ball, zoom, pan } = eye.pose();
     close(ball, transpose(view), sig, 1e-6);
     close([zoom, ...pan], [1.5, 0.2, -0.1], sig);
     // Its own link holds that, and Full hands it back.
-    const again = decode(encode(state, eye.pose()));
+    const again = decode(encode(state, eye.pose())).camera;
     close([...again.ball, ...again.pose.matrix], [...ball, ...matrix], sig, 1e-9);
     const there = new URLSearchParams(new URL(fullLink(state, eye.pose(), new URL(github))).hash.slice(1));
     close(ballOf(there.get('ball')), view, sig, 1e-6);
@@ -308,8 +305,7 @@ test('a view that plays goes on in the full app, on every surface of the catalog
   const opts = { prints: ['quotient'], eye0: {}, flatChartOf: () => 'plane', defaultTabOf: () => 'pattern' };
   const withScissors = [];
   for (const sig of catalog) {
-    const state = load(`#k=${sig}&print=quotient&play=1`);
-    const { hash } = new URL(fullLink(state, stand(state).eye.pose(), new URL(github)));
+    const { hash } = new URL(stand(`#k=${sig}&print=quotient&play=1`).fullAddress());
     const model = readModel(hash);
     const { go, dec } = lookOf(hash, model, opts);
     assert.deepEqual([go, dec], [true, false], hash);
@@ -339,8 +335,7 @@ test('by its name a way of Play takes the picture there where it takes it here',
     // its two ends.
     for (const { id } of [...paths, ...(['222', '*23i'].includes(sig) ? [] : [{ id: '' }])]) {
       if (id === 'spin' && kind !== 'S') continue; // the full app has it on balls alone
-      const state = load(`#k=${sig}&play=1&dir=${id}`);
-      const { eye, step } = stand(state);
+      const { state, eye, step } = stand(`#k=${sig}&play=1&dir=${id}`);
       const there = () => readModel(new URL(fullLink(state, eye.pose(), new URL(github))).hash).st;
       step(60);
       const { root, view } = there();
@@ -371,7 +366,7 @@ test('on a ball the dial of Play has the same dots in both apps, whichever way i
   const typed = ['(13)(13)', '*55', '3*', '5x', '7x', '22(13)', '*22(13)', '2*7', '223', '*225'];
   const balls = catalog.filter((sig) => surface(sig).kind === 'S' && !surface(sig).figure);
   let [dots, centers] = [0, 0];
-  for (const sig of [...balls, ...typed]) {
+  for (const sig of new Set([...balls, ...typed])) {
     const { m, ctrl } = createPlayRig(sig);
     // As it opens, turned anyhow, and with each kind of center in the middle.
     const opening = m.st.view.slice();
@@ -388,28 +383,23 @@ test('on a ball the dial of Play has the same dots in both apps, whichever way i
       ctrl.setPath({ rate: 1, dir: null }, true);
       const said = `${sig} ${i}`;
       const link = `#k=${sig}&v=${viewTokenSphere(m.st)}`;
-      const { eye } = stand(load(link));
-      eye.reset(decode(link));
-      const mine = eye.ways().map(({ angle }) => angle);
+      const mine = stand(link).play.ways().map(({ angle }) => angle);
       const { ticks, tickPoints } = ctrl.pathDial();
       const full = tickPoints.filter(({ line }) => line);
       assert.equal(full.length, mine.length, `${said}: ${mine} here, ${full.map(({ deg }) => deg)} there`);
       // And the compass beside them, where Mini has room for it (mini/ui/dial.js).
-      const free = range(8).map((i) => 45 * i).filter((tick) => mine.every((way) => Math.abs(shortest(way - tick)) > 9));
+      const free = range(8).map((i) => 45 * i).filter((tick) => mine.every((way) => angleBetween(way, tick) > 9));
       assert.deepEqual(ticks, [...mine, ...free].sort((a, b) => a - b), said);
       // Mini tells them in whole degrees.
-      for (const { angle } of full) assert.ok(mine.some((x) => Math.abs(shortest(x - angle)) < 0.501), `${said}: ${angle}, ${mine}`);
+      for (const { angle } of full) assert.ok(mine.some((x) => angleBetween(x, angle) < 0.501), `${said}: ${angle}, ${mine}`);
       dots += full.length;
       if (i < sides.length || !full.length) continue;
       const { deg, angle } = full[i % full.length];
-      const played = `${link}&play=1&dir=${mine.find((x) => Math.abs(shortest(x - angle)) < 0.501)}`;
-      const view = stand(load(played));
-      view.eye.reset(decode(played));
-      view.eye.resume();
+      const view = stand(`${link}&play=1&dir=${mine.find((x) => angleBetween(x, angle) < 0.501)}`);
       view.step(60);
       ctrl.setPath({ rate: 1, dir: deg }, true);
       ctrl.goOn(true);
-      close([shortest(view.eye.bearing() - angle), shortest(ctrl.playSummary().dirDeg - angle)], [0, 0], played, 0.06);
+      close([angleBetween(view.play.bearing(), angle), angleBetween(ctrl.playSummary().dirDeg, angle)], [0, 0], said, 0.06);
       ctrl.stopPlay();
       centers++;
     }
@@ -417,13 +407,14 @@ test('on a ball the dial of Play has the same dots in both apps, whichever way i
   assert.ok(dots > 300 && centers > 20, `${dots} dots, and Play from ${centers} centers`);
 });
 
-// His “yes” of that day to the shortest line of a plane. From a mirrored tile the full app may take another one, of
-// several as short.
+// His “yes” of that day to the shortest line of a plane. It turns with the view, and either way of it takes the picture to
+// the left when Play begins.
 test('when nobody picked a way a plane slides along its shortest line, as in the full app, and so does the ball over it', () => {
   for (const sig of Object.keys(WALLPAPER_INFO))
-    for (const view of ['', '&v=.31_-.22_.4']) {
-      const state = load(`#k=${sig}&play=1${view}`);
-      const { hash } = new URL(fullLink(state, stand(state).eye.pose(), new URL(github)));
+    for (const view of ['', '&v=.31_-.22_.4', '&v=.1_.2_-1.3', '&v=.1_.2_2.9']) {
+      const link = `#k=${sig}&play=1${view}`;
+      const [on, over] = [link, link + '&chart=riemann'].map((link) => stand(link));
+      const { hash } = new URL(on.fullAddress());
       const { m, ctrl, run } = createPlayRig(sig);
       Object.assign(m.st, { view: readModel(hash).st.view.slice() });
       refreshView(m);
@@ -433,10 +424,10 @@ test('when nobody picked a way a plane slides along its shortest line, as in the
       const before = m.st.view.slice();
       run(4);
       const [, x, y] = moved(before, m.st.view, 0);
-      const angle = (state.path.bearing * TAU) / 360;
+      const angle = (on.play.bearing() * TAU) / 360;
       close([x, y], [Math.cos(angle), Math.sin(angle)], sig + view, 1e-3);
-      const ball = load(`#k=${sig}&play=1&chart=riemann`);
-      assert.equal(ball.path.bearing, state.path.bearing, sig);
+      assert.ok(x < 1e-6, sig + view);
+      assert.equal(over.play.bearing(), on.play.bearing(), sig + view);
     }
 });
 
@@ -462,11 +453,11 @@ test('the two charts of a strip are those of the full app, whatever the colors m
 test('the log-radial disc maps the screen as the full app does, on every surface', (t) => {
   t.after(resetRadialParams);
   for (const sig of ['*642', '3333', 'oo', 'oooooo', 'ff']) {
-    const state = load(`#k=${sig}&chart=log`);
+    const { state } = stand(`#k=${sig}&chart=log`);
     setRadialParam('log', radialStart('log', TAU * (state.scene.cost - 2)));
     for (const { viewport } of DEVICES) {
       const G = chartGeom('log', viewport.width, viewport.height);
-      const { eye } = stand(state, viewport);
+      const { eye } = stand(`#k=${sig}&chart=log`, viewport);
       const { center, radius } = eye.view();
       assert.deepEqual(center, [G.cx, G.cy]);
       close(radius, G.Rpx);
@@ -501,7 +492,7 @@ test('saved assignments keep the same ordered generators wherever the old list w
     for (const [i, g] of scene.generators.entries()) {
       const scale = Math.max(...g.matrix.map(Math.abs));
       const hair = scene.kind === 'E' ? 1e-5 : 1e-9; // Mini's flat square has one side a hair longer
-      assert.ok(matDiff(g.matrix, previous[i].M) < hair * scale, sig + ' ' + g.name);
+      assert.ok(matDiff(g.matrix, previous[i].M) < hair * scale, `${sig} ${g.name.label}`);
     }
   }
 });
@@ -609,14 +600,13 @@ test('a rosette has the names, the group, the inks and the view of the full app'
       }
     }
     // Turned by a hand, it stands as far round in the full app, with its point in the middle.
-    const state = load('#k=' + sig);
-    const { eye, step } = stand(state);
+    const { state, eye, step } = stand('#k=' + sig);
     eye.turn(ORIGIN, 0.7);
     step();
     const { view } = readModel(new URL(fullLink(state, eye.pose(), new URL(github))).hash).st;
     close(apply(view, middle), ORIGIN, sig);
     close(linear(view), linear(inv(eye.pose().matrix)), sig);
-    const back = decode(encode(state, eye.pose()));
+    const back = decode(encode(state, eye.pose())).camera;
     close(back.pose.matrix, eye.pose().matrix, sig);
   }
   tcClear();
@@ -663,7 +653,7 @@ test('mirrors that turn time round keep their order across a fold, a saved camer
       // Stop in A, reload, then cross B. Exactly on the mirror the camera stays in A.
       // Just beyond it the clock is A(B(time)), once only.
       const first = fold(scene, tc, { ...home, matrix: compose(A, world) });
-      const saved = decode(encode(state, first)).pose;
+      const saved = decode(encode(state, first)).camera.pose;
       check(saved, images[i]);
       for (const t of [0.49, 0.5, 0.51]) {
         const point = G.mix(center, apply(B, center), t);
@@ -708,15 +698,7 @@ test('the flow of the Jets loses by the second what it loses in the full app, mo
   }
 });
 
-test('Pebbles use Orbiflow’s colors', () => {
-  for (const sig of catalog) {
-    const { stones } = pebbles.uniforms(surface(sig));
-    for (let i = 3; i < stones.length; i += 4) {
-      assert.ok(COLORS[stones[i] % COLORS.length]);
-      assert.ok(COLORS[Math.floor(stones[i] / COLORS.length)]);
-    }
-  }
-});
+test('Pebbles use Orbiflow’s colors', () => assert.deepEqual(colors, COLORS));
 
 test('the stones of Pebbles are as large as those of the full app', () => {
   // How far an outline is from its own middle, on average.
@@ -765,7 +747,7 @@ test('Quotient is the picture of the full app on every surface of the catalog', 
     const rule = skinPrint(model, 'quotient');
     const { M, Vi, view } = picToDomMatrix(model, baseFluidDomain(model));
     // (the piece of ooooooo has another middle there: Mini's own camera stands at the same place)
-    const camera = sig === 'ooooooo' ? stand(load('#k=' + sig)).eye.pose().matrix : (M ?? Vi ?? inv(view));
+    const camera = sig === 'ooooooo' ? stand('#k=' + sig).eye.pose().matrix : (M ?? Vi ?? inv(view));
     let same = 0;
     let swapped = 0;
     const count = 200;
@@ -773,7 +755,7 @@ test('Quotient is the picture of the full app on every surface of the catalog', 
       const u = (i + 0.5) / count;
       const far = { S: Math.acos(1 - 2 * u), E: 5 * Math.sqrt(u), H: 2 * Math.atanh(0.9 * Math.sqrt(u)) };
       const place = G.polar(far[G.kind], 2.399963 * i);
-      if (scene.rims) place[1] /= 5; // into the strip
+      if (scene.figure === 'strip') place[1] /= 5; // into the strip
       const { hue, side } = pieceAt(scene, homeOf(scene, compose(camera, G.lift(place))));
       const color = skinInk(rule, apply(inv(model.st.view), place));
       const [light, deep] = hue == null ? [[], []] : tones[hue];
@@ -793,8 +775,7 @@ test('the collector opens Orbiflow Mini for its tag and keeps the other viewer a
     [space, 'spacesheep'],
   ]) {
     const log = visit(url);
-    for (let n = 0; n < 60; n++)
-      log.record({ ...record(n + 1, (n + (n > 40)) * tick), fineness: 0.7 }, 0.5 + n / 60);
+    for (let n = 0; n < 60; n++) log.record(record(n + 1, (n + (n > 40)) * tick), 0.5 + n / 60);
     log.close();
     assert.equal(log.wire.length, 1);
     const result = normalizeIngestPayload(log.wire[0]);
@@ -807,12 +788,11 @@ test('the collector opens Orbiflow Mini for its tag and keeps the other viewer a
     assert.deepEqual(Object.keys(sent).filter((name) => !(name in kept)), []);
     const { simRes, dyeRes, renderW, renderH, shutTaps } = ep.gpuMetrics;
     assert.deepEqual([simRes, dyeRes, renderW, renderH, shutTaps], [160, 640, 800, 600, 1]);
-    // The collector keeps a zero for whatever is missing, or a one for the size, and a reader
-    // would take it for a good result. So every number of motion has to be there.
+    // The collector keeps a zero for whatever is missing, and a reader would take it for a good
+    // result. So every number of motion has to be there.
     const near = (key, value, from = ep) =>
       assert.ok(Math.abs(from[key] - value) < 0.05, key + ' ' + from[key]);
     for (const [key, value] of Object.entries({
-      drsScale: 0.7,
       intervalP50Ms: tick,
       intervalP95Ms: tick,
       intervalWorstMs: 2 * tick,

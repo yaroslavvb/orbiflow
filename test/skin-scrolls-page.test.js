@@ -77,3 +77,12 @@ test('the Scrolls taken where the Clocks stand stopped are full in every copy, w
   assert.ok(said[1].full.every(Boolean), JSON.stringify(said[1]));
   assert.deepEqual(said[2].full, said[0].full);
 });
+
+test('chosen while the small Pattern still goes beside the scissors, they are on the figure at once, and not when that has come to rest', async () => {
+  // (a figure that wears a picture waits there for one of the place where the repeat lies by now. These read none, and until Tue 29 Dec 2026, 13:00, they waited as well: 1.6 s after a flick. Seen by a reader before it was live)
+  const slip = { type: 'mouse', dy: 0 }, flick = [{ act: 'pointerdown', on: '#c2', type: 'mouse' }, ...[8, 26, 48, 72, 98].map((dx) => ({ act: 'pointerslip', ...slip, dx })), { act: 'pointerup', ...slip, dx: 98 }];
+  for (const [address, print] of [['#k=442&print=weave&tab=surface&dec=1', 'clocks'], ['#k=xx&print=pebbles&tab=surface', 'scrolls']]) {
+    const got = await play(address, [['goes', [...flick, ...rest(3), run('return o.state().moving')]], ['chosen', [run(`o.setPrint("${print}")`), ...rest(6)]], ['still goes', rest(2)]]);
+    assert.deepEqual(got['still goes'].told, [`closed, shut, ${print === 'clocks' ? 'runs' : 'stands'}`], `${address}, then the ${print}: ${JSON.stringify(got)}`);
+  }
+});

@@ -10,7 +10,7 @@ import { createPlayController } from '../src/play-controller.js';
 import { riemannAxisStep } from '../src/play-step.js';
 import { rodrigues, mul3, apply3 } from '../src/gl-math.js';
 import { TC_PERIOD } from '../src/tc-store.js';
-import { load, stand } from '../mini/test/kit.js';
+import { stand } from '../mini/test/kit.js';
 
 const WEAVE = { W0: 0.055, CUT: 2.2, FADE0: 2.1, simple: true };
 
@@ -263,7 +263,7 @@ test('a way that has a name goes once round the ball in a period, a glide too, a
 test('Orbiflow Mini rolls its ball about the same axis and as fast, unasked and by the same link', () => {
   const ways = [...WALLPAPERS.map((sig) => [sig, null]), ['442', 0], ['442', 90], ['2222', 180], ['*442', 270], ['*442', 'mirror.0'], ['22x', 'glide'], ['o', 'handle.0']];
   for (const [sig, dir] of ways) {
-    const name = `${sig} ${dir ?? 'unasked'}`, full = wayOf(sig, dir), state = load(`#k=${sig}&chart=riemann&play=1${dir === null ? '' : `&dir=${dir}`}`), { eye, step } = stand(state);
+    const name = `${sig} ${dir ?? 'unasked'}`, full = wayOf(sig, dir), { eye, step } = stand(`#k=${sig}&chart=riemann&play=1${dir === null ? '' : `&dir=${dir}`}`);
     step(30);
     const was = eye.pose().ball;
     step(6);

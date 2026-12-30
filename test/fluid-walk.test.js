@@ -21,7 +21,7 @@ import { tellHues, turnFor, turnOdd, turnPage, turnTimes, TURN_SHOTS, TURN_FLOWS
 import { createTurnGL } from '../src/fluid-turn-gl.js';
 import { BATCH_SPLAT_DYE_FS } from '../src/fluid-shaders-splat.js';
 import { buildJets, setJetLook, jetPackets, TUNE } from '../src/jets.js';
-import { inkMouths, inkReach, inkAt, inkRate } from '../src/jet-packets.js';
+import { inkMouths, inkReach, inkAt, inkRate, inkPlaces } from '../src/jet-packets.js';
 import { mouthPlaces, createMouths } from '../src/fluid-mouths-gl.js';
 import { WALK_GLSL, TURN_NEAR_FS, TURN_HOME_FS, PLACES_WIDE, STRETCH, STRETCHES } from '../src/fluid-walk-shaders.js';
 import { TURN_PROGRAMS } from '../src/fluid-turn-shaders.js';
@@ -77,26 +77,30 @@ test('what the walk lays at a moment is what the engine\'s own splats are given 
 });
 
 test('the mouths stand in the walk\'s table where the engine\'s splats stand, each place once and with how many of them are there; and none that lays much is left out of a place\'s list of four', () => {
-  for (const [sig, text] of VIEWS) {
-    const { d, set, page, turn } = lay(sig, text), { list, mouths, reach } = mouthPlaces(set, d, page), name = `${sig} ${text}`;
+  const was = TUNE.ink; let beside = 0;
+  // (at every size of the nozzles: which are near a place goes by where they blow, `list`, and what each lays there by where its ink is laid, `inked`. Beside a mirror these are two places)
+  for (const [sig, text] of VIEWS) for (const size of [was, 1, 0.2]) {
+    TUNE.ink = size;
+    const { d, set, page, turn } = lay(sig, text), { list, inked, mouths, reach } = mouthPlaces(set, d, page), name = `${sig} ${text} at ${size}`;
     assert.ok(list.length <= 4 * PLACES_WIDE, `${name}: ${list.length} places`);
-    mouths.forEach(({ o }, k) => {
-      const mine = list.filter((p) => Math.floor(p[3]) === k), count = (p) => Math.round(16 * (p[3] - k));
+    assert.deepEqual(inked.map((p) => p[3]), list.map((p) => p[3]), `${name}: a row of the one is that of the other`);
+    for (const [rows, elsewhere] of [[list, () => null], [inked, inkPlaces]]) mouths.forEach(({ o }, k) => {
+      const mine = rows.filter((p) => Math.floor(p[3]) === k), count = (p) => Math.round(16 * (p[3] - k)), its = elsewhere(o); beside += !!its;
       if (d.kind === 'S') {
         // (the page shows at the place s what stands at the partner's of B s)
-        const GB = mul3(turn.G, page.B), at = mine.map((p) => norm3(apply3(GB, p))), images = d.group.map((g) => apply3(g, o.copies[0].p));
+        const GB = mul3(turn.G, page.B), at = mine.map((p) => norm3(apply3(GB, p))), images = d.group.map((g) => apply3(g, its ? its[0] : o.copies[0].p));
         for (const p of at) assert.ok(images.some((q) => far(p, q) < 1e-6), `${name}: a place that is no image of its mouth`);
         for (const q of images) { const s = apply3(transpose3(GB), q), r = Math.sqrt(Math.max(1e-9, 1 + s[2])); if (Math.abs(s[0] / r) < page.half[0] && Math.abs(s[1] / r) < page.half[1]) assert.ok(at.some((p) => far(p, q) < 1e-3), `${name}: an image on the page that is not in the table`); }
         return;
       }
-      const splats = d.kind === 'H' ? o.copies.slice(0, 12).map((c) => c.q) : (d.syms?.length ? d.syms : [{ M: [1, 0, 0, 1], t: [0, 0] }]).map(({ M, t }) => [M[0] * o.uv[0] + M[1] * o.uv[1] + t[0], M[2] * o.uv[0] + M[3] * o.uv[1] + t[1]].map((x, i) => (i && d.frieze ? x : wrap(x))));
+      const uv = its ? its[0] : o.uv, splats = d.kind === 'H' ? (its || o.copies.map((c) => c.q)).slice(0, 12) : (d.syms?.length ? d.syms : [{ M: [1, 0, 0, 1], t: [0, 0] }]).map(({ M, t }) => [M[0] * uv[0] + M[1] * uv[1] + t[0], M[2] * uv[0] + M[3] * uv[1] + t[1]].map((x, i) => (i && d.frieze ? x : wrap(x))));
       const near = (p, q) => (d.kind === 'H' ? far(p.slice(0, 3), q) : Math.hypot(...q.map((x, i) => { const e = x - p[i]; return i && d.frieze ? e : e - Math.round(e); }))) < 1e-4;
       assert.equal(mine.reduce((n, p) => n + count(p), 0), splats.length, `${name}: as many as there are splats`);
       for (const p of mine) assert.equal(splats.filter((q) => near(p, q)).length, count(p), `${name}: and at each place as many as stand there`);
     });
     // (the list of a place has the nearest four. What a fifth would lay there, of a whole spot: beside each mouth, out to where it lays nothing)
     const [e1, e2, I] = [d.e1, d.e2, d.inv], apart2 = d.kind === 'H' ? (a, b) => 2 * Math.max(0, a[2] * b[2] - a[0] * b[0] - a[1] * b[1] - 1) : d.kind === 'E' ? (a, b) => { const u = a[0] - b[0] - Math.round(a[0] - b[0]), v = a[1] - b[1] - (d.frieze ? 0 : Math.round(a[1] - b[1])); return (u * e1[0] + v * e2[0]) ** 2 + (u * e1[1] + v * e2[1]) ** 2; } : (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
-    const wide = mouths.map((m) => inkReach([m])), step = (p, x, y) => {
+    const wide = mouths.map((m) => size * inkReach([m])), step = (p, x, y) => {
       if (d.kind === 'E') return [p[0] + I[0] * x + I[1] * y, p[1] + I[2] * x + I[3] * y, 0];
       if (d.kind === 'S') return norm3([p[0] + x, p[1] + y, p[2] - (p[0] * x + p[1] * y) / (Math.abs(p[2]) > 0.2 ? p[2] : 1)]);
       const q = [p[0] + x * p[2], p[1] + y * p[2]]; return [q[0], q[1], Math.sqrt(1 + q[0] ** 2 + q[1] ** 2)];
@@ -104,12 +108,13 @@ test('the mouths stand in the walk\'s table where the engine\'s splats stand, ea
     let most = 0;
     for (const p of list) for (let k = 0; k < 24; k++) {
       const a = 2.399963 * k, r = reach * Math.sqrt(k / 24), x = step(p, r * Math.cos(a), r * Math.sin(a));
-      const lays = list.map((q) => [apart2(x, q), wide[Math.floor(q[3])]]).sort((u, v) => u[0] - v[0]).slice(4).reduce((s, [d2, w]) => s + spot(d2 / (w * w)), 0);
+      const lays = list.map((q, i) => [apart2(x, q), i]).sort((u, v) => u[0] - v[0]).slice(4).reduce((s, [, i]) => s + spot(apart2(x, inked[i]) / wide[Math.floor(inked[i][3])] ** 2), 0);
       most = Math.max(most, lays);
     }
     assert.ok(most < 0.03, `${name}: the fifth and on would lay ${most.toFixed(3)} of a spot`);
   }
-  tcClear();
+  TUNE.ink = was; tcClear();
+  assert.ok(beside > 10, `${beside} jets beside a mirror`);
 });
 
 test('another number of wells under a running film: those that are no more keep what they laid in its pictures, and lay nothing after', () => {
@@ -237,10 +242,10 @@ test('a jet at rest in an even wind has a stream with no dents in it, as wide an
 
 // His ask of Mon 28 Dec 2026, about 16:54, that the size of the Jets' nozzles be a row of the menu (src/nozzle.js): the ink that is blown and the ink that is going to be caught are both found by this walk, so a narrow mouth has to have a stream as
 // full as a wide one's here too. Asked in the middle of each stretch of time alone it had a row of dots.
-test('a narrow mouth in a wind has a stream as full as that of one of the page\'s own size, whole along its length, straight and round a bend', () => {
+test('a narrow mouth in a wind has a stream as full as that of one of the full size, whole along its length, straight and round a bend', () => {
   const mouth = [0.2, 0.35], wide = 0.05, colour = [0.2, 0.9, 0.45], since = 8 / 48;
   let worst = 0, sum = 0, n = 0, uneven = 0, dots = 0;
-  // (how far the wind goes in a stretch, in radii of the page's own mouth; and round a place how far beside it, or straight on)
+  // (how far the wind goes in a stretch, in radii of a mouth of the full size; and round a place how far beside it, or straight on)
   for (const pace of [0.2, 0.4, 0.6]) for (const round of [Infinity, 4]) {
     const speed = pace * wide * 48, turn = speed / (round * wide), wind = { at: ([x, y]) => [speed + turn * (y - mouth[1]), -turn * (x - mouth[0]), 0, 1] };
     const lays = (size, at, rate = 1 / size) => probe({ ...BARE, ...blows([wind, wind]), uNear: table(1, 1, () => [1, 0, 0, 0]), uPlaces: table(PLACES_WIDE, 1, () => [...mouth, 0, 1 / 16]), uLaid: table(STRETCHES, 1, () => [...colour, size * wide]), uInkRate: [rate, rate], uAt: at, uSince: since }, [0.5, 0.5]).o[3];
@@ -510,11 +515,13 @@ test('each picture of the film, and both inks of each frame, are told what stand
       if (k === STROKE) fresh = true;
       assert.equal(has, fresh, `${name}: what a hand has drawn is carried until the film has it`);
       if (near) {
-        const { list, reach } = k < CHANGE ? mouthPlaces(set, d) : mouthPlaces(others, d, null, [rows.at(-1)]);
-        places = near.reads.uPlaces;
-        assert.ok(alike([near.told.uCount, near.told.uReach], [list.length, reach]) && alike(places.slice(0, 4 * list.length), list.flat()), `${name}: where the mouths stand, at ${clock.toFixed(3)}`);
+        // (which are near a place goes by where they blow; and the walk is told where each lays its ink, which beside a mirror is nearer to that)
+        const { list, inked, reach } = k < CHANGE ? mouthPlaces(set, d) : mouthPlaces(others, d, null, [rows.at(-1)]);
+        places = inked.flat();
+        assert.ok(alike([near.told.uCount, near.told.uReach], [list.length, reach]) && alike(near.reads.uPlaces.slice(0, 4 * list.length), list.flat()), `${name}: where the mouths stand, at ${clock.toFixed(3)}`);
+        assert.ok(places.some((x, i) => Math.abs(x - list.flat()[i]) > 1e-4), `${name}: some of them stand beside a mirror`);
       }
-      for (const pass of [grow, blown, caught]) if (pass?.told.uStretch) assert.ok(pass.reads.uPlaces === places && pass.reads.uTurns === places && pass.reads.uNear.of === 'near', `${name}: the tables of the mouths, at ${clock.toFixed(3)}`);
+      for (const { told, reads } of [grow, blown, caught].filter(Boolean)) if (told.uStretch) assert.ok(alike(reads.uPlaces.slice(0, places.length), places) && reads.uTurns === reads.uPlaces && reads.uNear.of === 'near', `${name}: the tables of the mouths, at ${clock.toFixed(3)}`);
       if (grow) {
         const { reads, told } = grow, isDrawn = fresh && kept.length > 0;
         assert.equal(flows.length % TURN_FLOWS, 1, `${name}: an ink to every ${TURN_FLOWS} pictures of the flow`);
@@ -566,7 +573,9 @@ test('a hand on the size of the nozzles: the list of the mouths near a place is 
       for (let k = 0; k < 40; k++) { inkAt(set, mouths, 1 + 0.17 * k, out); mouths.forEach((_, i) => assert.ok(Math.abs(out[4 * i + 3]) <= reach * size + 1e-6)); }
     }
     // (the slider goes from one end to the other and back while the film runs. In the middle of it, right after the film has taken a picture of its ink, a well is taken away in the very step in which the slider moves: every table is told anew then)
-    const others = { ...set, wells: set.wells.slice(1) }; let looks = 0, last = Infinity;
+    const others = { ...set, wells: set.wells.slice(1) }, inks = new Map(); let looks = 0, last = Infinity;
+    /** Where the ink of each mouth of `jets` is laid at that size. */
+    const laidAt = (jets, size) => { const key = `${jets === set}${size.toFixed(3)}`; if (!inks.has(key)) inks.set(key, mouthPlaces(jets, d, null, [], size).inked.flat()); return inks.get(key); };
     for (let k = 1; k <= 900; k++) {
       TUNE.ink = k < 200 ? 1 : k < 400 ? 0.2 : k <= last ? 0.55 : k < last + 200 ? 0.1 : 1;
       const now = k <= last ? set : others, { near, grow, blown, caught } = p.go(now, 1 / 60, 1);
@@ -580,7 +589,10 @@ test('a hand on the size of the nozzles: the list of the mouths near a place is 
           // (a film that has just begun has a picture that nothing was laid after yet)
           const rate = told.uInkRate[n]; if (!rate) { assert.ok(k < 40 && !live.some((_, i) => reads.uLaid[4 * STRETCHES * (row + i) + 3]), `${k}: and nothing is`); continue; }
           rates.add(rate.toFixed(3));
-          // (a jet's row in the table of what the mouths laid says how wide it was: so many times narrower than it is at the page's own size as it was laid faster)
+          // (beside a mirror an ink is laid the nearer to that the narrower it is, so its place too goes by the size of the time after that picture, and not by that of now: told so, every plume there broke in two at each picture of the film, for a whole round after any move of the slider)
+          const at = laidAt(now, 1 / rate), from = (n * reads.uPlaces.length) / 2;
+          assert.ok(at.every((x, i) => Math.abs(x - reads.uPlaces[from + i]) < 1e-6), `${k}: a jet beside a mirror lays its ink where one of the size does that it had after that picture`);
+          // (a jet's row in the table of what the mouths laid says how wide it was: so many times narrower than it is at the full size as it was laid faster)
           live.forEach(({ o, well }, i) => {
             if (well) return;
             const wide = Math.max(...Array.from({ length: STRETCHES }, (_, j) => reads.uLaid[4 * (STRETCHES * (row + i) + j) + 3])), [least, most] = [0.75 * o.radius, 1.26 * o.radius];
@@ -592,6 +604,7 @@ test('a hand on the size of the nozzles: the list of the mouths near a place is 
     assert.ok(looks > 5000 && EVERY > 0, `${looks} looks`);
     assert.deepEqual([...rates].sort(), ['1.000', '1.818', '10.000', '5.000'], 'every size of the way is in the film');
     assert.ok(lists.size <= 2, `the list was made for ${[...lists]}`);
+    assert.ok(new Set([...inks.values()].map(String)).size >= 5, 'and at each size the inks stand elsewhere');
     TUNE.ink = 0.25; assert.equal(inkRate(), 4);
   } finally { TUNE.ink = was; tcClear(); }
 });

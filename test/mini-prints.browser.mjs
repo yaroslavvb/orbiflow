@@ -72,7 +72,7 @@ await probe(async (open) => {
     const scene = surface(sig);
     const { G } = scene;
     const pose = up ? poseUp(scene, up) : undefined;
-    const { matrix, center, radius } = await page.evaluate(show, { sig, print, chart: id, pose });
+    const { matrix, center, radius } = await page.evaluate(show, { sig, print, chart: id, camera: { pose } });
     const { chart } = load(`#k=${sig}${id ? '&chart=' + id : ''}`);
     const rule = ruleOf(scene);
     // One fold ends after a hundred steps, and up there a pixel can be thousands away.
@@ -210,7 +210,7 @@ await probe(async (open) => {
   ])
     for (const { id: print, animated } of prints) {
       if (tc && !animated) continue;
-      const patch = { sig, tc, print, chart: 'riemann', ball: half, paused: false };
+      const patch = { sig, tc, print, chart: 'riemann', camera: { ball: half }, paused: false };
       const { center, radius } = await page.evaluate(turn, [patch, print === 'jets' ? 240 : 3]);
       const ring = async (low, high) => {
         const at = (i) => from(center, radius * Math.sqrt(mix(low * low, high * high, i / 2e4)), 2.4 * i);
@@ -250,7 +250,7 @@ await probe(async (open) => {
     ['*442', 'clocks', 'c2.1.1.0_t2.0.r1.1'],
     ['22x', 'pebbles', ''],
   ]) {
-    const patch = { sig, tc, print, chart: 'plane', ball: half, paused: false, playing: true, rate: 4 };
+    const patch = { sig, tc, print, chart: 'plane', camera: { ball: half }, paused: false, playing: true, rate: 4 };
     await page.evaluate(turn, [patch, 200]);
     const onto = { chart: 'riemann', playing: false, paused: true };
     const { center, radius } = await page.evaluate(turn, [onto, 3]);
@@ -352,7 +352,7 @@ await probe(async (open) => {
   const sizes = [];
   for (const r of [0, 0.7]) {
     const matrix = mul(G.lift(marks.points[0].at), G.slide(2 * Math.atanh(r)));
-    const view = { sig: '*642', print: 'clocks', pose: { matrix } };
+    const view = { sig: '*642', print: 'clocks', camera: { pose: { matrix } } };
     const { center, radius } = await phone.evaluate(show, view);
     sizes.push(litOf(await around([center[0] - r * radius, center[1]])));
   }
@@ -360,7 +360,7 @@ await probe(async (open) => {
   // On a ball they go by the largest copies in sight. With the farthest point in front those are at its rim.
   {
     const { scene, chart } = load('#k=*442&chart=riemann');
-    const view = { sig: '*442', print: 'clocks', chart: 'riemann', ball: half };
+    const view = { sig: '*442', print: 'clocks', chart: 'riemann', camera: { ball: half } };
     const { matrix, center, radius } = await phone.evaluate(show, view);
     const far = ([x, y]) => Math.hypot(x, y);
     const spots = copiesOf(scene, scene.marks.points[0].at, far, 9)
