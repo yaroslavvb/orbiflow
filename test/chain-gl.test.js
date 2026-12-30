@@ -929,7 +929,7 @@ test('for a press that is near only what a print at rest waits for is drawn with
   assert.deepEqual(taken(), [], 'they need none of it');
   const forPress = async (how) => { for (const until = Date.now() + 3000; chain.firstDraw(firstOfPress({ kind: 'H', chart: 'disc', ...how })) && Date.now() < until;) await new Promise((r) => setTimeout(r, 4)); return taken(); };
   assert.deepEqual(await forPress(), Array(5).fill('canvas'), 'the ground, the Weave\'s two and the Quotient\'s two');
-  assert.deepEqual([await forPress(), await forPress({ whole: true })], [[], ['canvas', 'canvas', 'light', 'light', 'light']], 'no more; and with the long list open its bands and its figures, on the canvas and in the picture of one piece, for the painter that folds it');
+  assert.deepEqual([await forPress(), await forPress({ whole: true })], [[], ['canvas', 'canvas', 'canvas', 'canvas', 'light', 'light', 'light']], 'no more; and with the long list open its bands, its figures and the marks over them on the canvas, and the ground, the bands and the figures in the picture of one piece, for the painter that folds it');
   // (the Quotient is pressed)
   chain.foresee({ kind: 'H', chart: 'disc', collar: Object.assign([[{}]], { byTile: true }) });
   chain.setVisible(true);
@@ -937,6 +937,43 @@ test('for a press that is near only what a print at rest waits for is drawn with
   const made = []; for (const until = Date.now() + 3000; made.length < 6 && Date.now() < until;) { await new Promise((r) => setTimeout(r, 5)); made.push(...taken()); }
   assert.deepEqual(made, ['shown', 'shown', 'shown', 'light', 'light', 'light'], 'its three programs into a picture that moves, its shutter and the two copies: what that one draws on the canvas waits for the next picture');
   assert.ok(chain.hasFirstDraws(), 'and the rest is for a page that rests');
+});
+
+// (n-1229-164402, and what its mend left: the Weave out of the flat Quotient had the 2D canvas's picture for two to thirteen pictures, for no print was ever drawn with ahead at rest. Such a draw wipes the canvas, and the page had to be asked for its picture)
+test('at rest what the short list is drawn with has its first draws onto the canvas that is shown, each under the picture that stands, which is painted over it at once: then a press of any of them is drawn by the card in its first picture', async (t) => {
+  const { firstOfPress, linkedForPress } = await import('../src/plan-pane.js'), { theLinks } = await import('../src/card-programs.js');
+  t.mock.method(theLinks, 'isBeside', () => true);
+  let asked = 0, hand = false, again = 0;
+  const { gl, turns, next, chain } = onColdCard(t, { onReady: () => { asked++; }, isUnderHand: () => hand }), taken = () => { next(); return turns.splice(0).flatMap(({ drew }) => drew.map(({ into }) => into)); };
+  const flat = { W: 900, H: 700, dpr: 1, cx: 450, cy: 350, Rpx: 330, scaleE: 100, kind: 'E', chart: 'disc', ground: '#000000', edge: '#333944', ink: '#dddddd', ribbon: 0.075, collar: [], byF: [], rims: [], colors: ['#335588'], selC: new Set(), selK: new Set(), n: 1, orders: [2], cones: [], lines: [], sceneR: 4, motion: null, drsTier: 0 };
+  chain.foresee({ kind: 'E', chart: 'plane' });                                          // (its ground alone)
+  chain.open();
+  await isMade(chain);
+  assert.ok(chain.render(flat));
+  assert.ok(chain.hasPicture());
+  taken(); asked = 0;
+  const { clear } = gl, row = [];
+  gl.clear = (...a) => { row.push(...taken().map((into) => `drawn on ${into}`), 'wiped'); return clear.apply(gl, a); };
+  // (as the pane has it: disc.js, paintAgain)
+  const paintAgain = (under) => { again++; row.length = 0; under(); chain.redraw(); assert.deepEqual([row[0], row[1], row.length > 2], ['drawn on canvas', 'wiped', true], 'the draw, its own pixel wiped, and the picture over it, in one go'); return true; };
+  const rests = async () => { for (const until = Date.now() + 5000; chain.firstDraw(firstOfPress({ kind: 'E', chart: 'plane' }), { links: linkedForPress('E', 'plane'), paintAgain }) && Date.now() < until;) await new Promise((r) => setTimeout(r, 4)); };
+  hand = true;
+  assert.deepEqual([chain.firstDraw(firstOfPress({ kind: 'E', chart: 'plane' }), { links: linkedForPress('E', 'plane'), paintAgain }), again], [true, 0], 'none under a hand');
+  hand = false;
+  await rests();
+  assert.deepEqual([again, asked], [5, 0], 'the Weave\'s two, the flat Quotient\'s mesh, and the two of the other prints; and the page is asked for no picture');
+  // each print of the short list, pressed: it is drawn by the card at once
+  for (const [name, told] of [['the Weave', { weave: [{}] }], ['the Kagome', { weave: [{}], woven: true }], ['the Quotient', { collar: Object.assign([[{}]], { ofNone: false }) }]]) {
+    chain.foresee({ kind: 'E', chart: 'plane', ...told });
+    assert.ok(chain.isReady(), name);
+  }
+  // … and where nobody can paint it again the page is asked, as before
+  chain.foresee({ kind: 'H', chart: 'disc', cones: [{}] });
+  await isMade(chain); for (const until = Date.now() + 5000; !chain.isReady() && Date.now() < until;) await new Promise((r) => setTimeout(r, 5));
+  chain.setVisible(true); asked = 0;
+  chain.firstDraw(firstOfPress({ kind: 'H', chart: 'disc' }), { links: linkedForPress('H', 'disc'), paintAgain: () => false });
+  for (const until = Date.now() + 5000; !asked && Date.now() < until;) { chain.firstDraw(firstOfPress({ kind: 'H', chart: 'disc' }), { links: linkedForPress('H', 'disc'), paintAgain: () => false }); await new Promise((r) => setTimeout(r, 4)); }
+  assert.equal(asked, 1);
 });
 
 // (Mon 28 Dec 2026: with the list open the marks' two programs and the shutter were linked by the press itself, and the canvas's painter had the picture for 0.15 s more)
@@ -1093,7 +1130,7 @@ test('the card makes what the picture at hand is drawn with, and that picture wa
 
 // (Mon 28 Dec 2026: by need alone the Weave, 0.9 s after the first picture of 3333's Quotient, had the canvas's painter for 0.4 s, until its programs were linked)
 test('on a card that links beside its line what a quick press may bring is linked as soon as the first picture stands, each by itself, and drawn with by nobody; not beside the Jets, and not on one that links in its line', async (t) => {
-  const { theLinks } = await import('../src/card-programs.js'), { shaderCompile } = await import('../src/shader-compile.js'), more = ['flow_chart', 'kagome_poly', 'line', 'weave'];
+  const { theLinks } = await import('../src/card-programs.js'), { shaderCompile } = await import('../src/shader-compile.js'), more = ['flow_chart', 'kagome_poly', 'kagome_poly', 'line', 'ribbon', 'weave'];     // (the figures' program has the Kagome's fragments: the second of that name)
   let isBeside = true;
   t.mock.method(theLinks, 'isBeside', () => isBeside);
   for (const [told, beside, after] of [[BY_TILE, true, more], [BY_TILE, false, []], [{ kind: '', on: 'H', alone: true }, true, []]]) {

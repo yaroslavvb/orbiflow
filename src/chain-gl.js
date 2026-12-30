@@ -1666,6 +1666,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
     /** The context opened and its programs begun, now, and the ball's if one is up: for a turn that draws no picture. */
     open: (ball = false) => ensureReady(true) && !!(!ball || !ready || ensureSpherePass()),
     isInitialized: () => inited && ready && !lost,
+    /** Has the ball's painter been begun? */
+    hasBall: () => !!spherePass,
     isActive: () => active,
     peekGL: () => (inited && ready && !lost ? gl : null),
     getGL: () => (ensureReady() ? gl : null),
@@ -1676,6 +1678,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
     /** Is it this kind of plane that the pane shows, whoever draws it? */
     isOn: (kind) => programs.told()?.on === kind && !!programs.told().kind,
     keepForRest: programs.keepForRest,
+    /** Every program that is still to be is begun. True while any is on its way. */
+    linkAll: () => programs.firstDraw([], { links: STRAND_PROGRAMS }),
     firstDraw: programs.firstDraw, mayComeAhead: programs.mayComeAhead, hasFirstDraws: programs.hasMore,
     prepareShutter(kind, chart) {
       flickAsked = kind === 'H';
@@ -1867,6 +1871,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
     /** … or exposed in the pass that drew it (the marks alone): one pass, whose moments lie as close as one likes. */
     noteExposedFrame: () => { resetBlurMeta(); setBlurMetaFromInfo(null, 1, FLOW_MAX_TAPS); },
     clearDefaultFboDrawn,
+    /** Is it a picture of its own that stands on its canvas, and not one that it was handed or that another has drawn there? */
+    hasPicture: () => active && inited && ready && !lost && !!(lastArgs || (lastSphereArgs && spherePass)),
     redraw() {
       if (!active || !inited || !ready || lost) return;
       if (lastSphereArgs && spherePass) {

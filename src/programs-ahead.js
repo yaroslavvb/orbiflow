@@ -7,9 +7,15 @@
 // begun in the turns between pictures (loop.js, soon), by the first who asks, be it that draw or whoever saw it coming.
 
 import { shaderCompile } from './shader-compile.js';
-import { cardIsBusy, nameOfTexts, turnsOf } from './first-draw.js';
+import { cardIsBusy, nameOfTexts, thePace, turnsOf } from './first-draw.js';
 import { attachTex2D, compileProgramBatch, createColorTex } from './gl-utils.js';
 import { soon as soonInTheLoop } from './loop.js';
+import { hasRoomForAll } from './rooms.js';
+
+/**
+ * Are a painter's programs there for next to nothing, and its context too? Where the system has kept what is built of them, and the browser has room for every painter. Then they may be made beside a picture that moves.
+ */
+export const isAtHand = () => thePace.isKept() && hasRoomForAll();
 
 const NO_MORE = () => [];
 let makings = 0;
@@ -43,13 +49,13 @@ export function programsAhead({ context, specs, furnish = NO_MORE }, { soon = so
     if (now !== it) { settle(it, false); return false; }
     if (cardIsBusy()) return true;                       // (at the first draw of the step before, or of another painter: what is asked of it now, it answers after that)
     try {
-      if (!it.steps) it.steps = furnish(programs);
+      if (!it.steps) { it.steps = furnish(programs); it.weight = it.steps.length ? it.size / it.steps.length : 0; }
       else if (it.steps.length && it.steps[0]() !== true) it.steps.shift();
       // (sent, each in its own turn: what a canvas that nobody sees is told stays with the page until its first picture, and
       // the driver built there what these steps had been to build before it, 125 to 145 ms on an M4. What the card made on an
       // earlier visit takes next to nothing, and no step waits for it: the look at the card comes a picture later, for each)
       const turns = turnsOf(it.gl);
-      if (turns.isMet(it.name)) it.gl.flush?.(); else turns.sent(it.steps.length ? '' : it.name);
+      if (turns.isMet(it.name)) it.gl.flush?.(); else turns.sent(it.steps.length ? '' : it.name, it.weight);
     } catch (err) { refuse(it, err); return false; }
     if (it.steps.length) return true;
     settle(it, programs);
@@ -60,7 +66,9 @@ export function programsAhead({ context, specs, furnish = NO_MORE }, { soon = so
     try { if (now === it) gl = context(); } catch { /* as if there were none */ }
     if (!gl) { settle(it, false); return; }
     it.gl = gl;
-    it.name = nameOfTexts(...specs.flat().filter((text) => typeof text === 'string'));
+    const texts = specs.flat().filter((text) => typeof text === 'string');
+    it.name = nameOfTexts(...texts);
+    it.size = texts.reduce((n, text) => n + text.length, 0);
     compiler.compileBatchAsync(gl, specs, {
       label, quiet: true, stageSliceMs: 0,               // (one to a turn)
       isCancelled: () => now !== it,

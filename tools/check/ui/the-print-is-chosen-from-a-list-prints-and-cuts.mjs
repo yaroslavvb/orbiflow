@@ -1,8 +1,11 @@
 import { MENU_IDS, MENU_LABELS, shortIdsWith } from '../helpers/print-menu.mjs';
+import { painterCame } from '../helpers/painter-came.mjs';
 import {
   section, ok, waitFrames, settled, open, state, pictured, pickPrint, entryOf, checkedPrint, rest, snap, diff, inked, setRange,
 } from '../harness.mjs';
 
+// (the 2D canvas stands in for a print's painter until that is there: on a busy machine for some tenths of a second. Until Tue 29 Dec 2026 two of these checks read the picture two frames after the press, and failed now and then for that)
+const MOST_BY_CANVAS = 60;
 // ---- the print is chosen from a list
 section('the print is chosen from a list: prints and cuts', async () => {
   const { ctx: lc, page: L } = await open({ viewport: { width: 1280, height: 900 } }, 'k=2345', true);
@@ -28,9 +31,10 @@ section('the print is chosen from a list: prints and cuts', async () => {
     ok(held === MENU_IDS.join() && left === held && short === shortIdsWith('chain').join(), 'the print key held opens every print, and the list stays whole when the finger leaves; a press is the short list, with Voronoi, the print in front, in it', `(held ${held}; let go ${left}; pressed ${short})`);
   }
   let allDrawn = true, why = '';
-  const glUsed = {};
+  const glUsed = {}, byCanvas = {};
   for (const k of kinds) {
-    await pickPrint(L, k); await L.waitForFunction((k) => window.orbiflow.state().print === k && !window.orbiflow.state().moving, k); await waitFrames(L, 2);
+    await pickPrint(L, k); await L.waitForFunction((k) => window.orbiflow.state().print === k && !window.orbiflow.state().moving, k);
+    byCanvas[k] = (await painterCame(L)).pictures; await waitFrames(L, 2);
     // (Jets opens on a clean ground and its jets come up from nothing: two seconds of them before the picture is taken)
     if (k === 'jets') { await L.waitForFunction(() => window.orbiflow.fluid().ready && !!window.orbiflow.jets()); await L.evaluate(() => window.orbiflow.jetsStep(120)); await waitFrames(L, 2); }
     // (and the Ripples, which have a renderer of their own: two seconds on, the first pebble's rings are well out)
@@ -46,7 +50,8 @@ section('the print is chosen from a list: prints and cuts', async () => {
     if (!good) { allDrawn = false; why += ` ${k}: ${s.print}, ${s.address}, menu ${s.listed.join()}`; }
   }
   ok(allDrawn, 'every print, chosen from the list or by name, is drawn, and the address names it (the chainmail too, since Sat 5 Dec 2026)', why);
-  ok(!glUsed.chain || (glUsed.rings && glUsed.pebbles && glUsed.ripples && glUsed.weave && !glUsed.commas), 'rings, pebbles, ripples and the weave share WebGL2 rendering with chainmail while pane-drawn commas stay off chain-gl', `(chain=${glUsed.chain}, rings=${glUsed.rings}, pebbles=${glUsed.pebbles}, ripples=${glUsed.ripples}, weave=${glUsed.weave}, commas=${glUsed.commas})`);
+  const SHARED = ['chain', 'rings', 'pebbles', 'ripples', 'weave'], told = (list) => list.map((k) => `${k}=${glUsed[k]}${byCanvas[k] ? ` after ${byCanvas[k]} pictures of the 2D canvas` : ''}`).join(', ');
+  ok(!glUsed.chain || (SHARED.every((k) => glUsed[k] && byCanvas[k] <= MOST_BY_CANVAS) && !glUsed.commas), 'rings, pebbles, ripples and the weave share WebGL2 rendering with chainmail while pane-drawn commas stay off chain-gl', `(${told([...SHARED, 'commas'])})`);
   let least = 1, which = '';
   for (let i = 0; i < kinds.length; i++) for (let j = i + 1; j < kinds.length; j++) { const d = await diff(L, 'pr_' + kinds[i], 'pr_' + kinds[j]); if (d < least) { least = d; which = kinds[i] + ' and ' + kinds[j]; } }
   // (the black ground of Fri 18 Dec 2026, n-1218-145816: two prints that both leave most of the ground bare now share it; the Jets and the Clocks
@@ -95,16 +100,18 @@ section('the print is chosen from a list: prints and cuts', async () => {
     if (k === 'draw') await L.evaluate(() => window.orbiflow.draw(null));
   }
   {
-    let bad = '';
+    let bad = '', most = { pictures: 0, of: '' };
     for (const sig of ['2222', 'o33', '23i', '333*', '22*i']) for (const k of kinds.filter((x) => x !== 'commas' && x !== 'chain')) {
       await L.evaluate((h) => { location.hash = h; }, `k=${sig}&print=${k}`);
       await L.waitForFunction(([sig, k]) => { const s = window.orbiflow.state(); return s.sig.replace(/∞/g, 'i').replace(/∗/g, '*') === sig && s.print === k && !s.moving; }, [sig, k]);
+      const { pictures, isThere } = await painterCame(L);
       await waitFrames(L, 2);
       await pictured(L);
       const s = await state(L), ink = await inked(L, 'c2');
-      if (!(s.print === k && ink > 6 && !s.pane)) bad += ` ${sig} in ${k}: ${s.print}, ${ink} inks`;
+      if (pictures > most.pictures) most = { pictures, of: `${sig} in ${k}` };
+      if (!(s.print === k && ink > 6 && !s.pane && isThere)) bad += ` ${sig} in ${k}: ${s.print}, ${ink} inks${isThere ? '' : ', and its painter has not come'}`;
     }
-    ok(!bad, 'every print draws the other kinds of surface too: 2222, a handle, a cusp, a mirror, a corner at infinity', bad);
+    ok(!bad && most.pictures <= MOST_BY_CANVAS, 'every print draws the other kinds of surface too: 2222, a handle, a cusp, a mirror, a corner at infinity', `${bad} (the 2D canvas had one for ${most.pictures} pictures at the most${most.of && `, ${most.of}`})`);
   }
   await lc.close();
 }, 24);

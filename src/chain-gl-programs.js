@@ -27,6 +27,7 @@ import { FLAT_SHEET_VS, FLAT_SHEET_FS } from './chain-gl-flat.js';
 import { programsOfScene } from './chain-gl-layers.js';
 import { theLinks } from './card-programs.js';
 import { drawFirst, nameOfTexts, turnsOf } from './first-draw.js';
+import { isAtHand } from './programs-ahead.js';
 import { QUAD_VS, SRGB_GLSL, compileProgramBatch } from './gl-utils.js';
 import { PIECE, isShutterElsewhere, likelyNext, moversOf, strandsShutter } from './plan-pane.js';
 import { shaderCompile } from './shader-compile.js';
@@ -96,7 +97,7 @@ export function createStrandPrograms({ gl: contextOf, asyncCompile, corners, tak
   let isOpen = false, isReady = false, hasStood = false, isRefused = false, isToBring = false, waiting = null, underNext = null;
   const bringKey = 'chain-gl.bring-' + (++painters);
   let asked = null;           // what a picture that moves lacks for its shutter, as it said last (askFor)
-  const isThere = (name) => made.has(name);
+  const isThere = (name) => made.has(name), mayGoAhead = (name) => theLinks.mayBeAhead(...TEXTS[name]) || isAtHand();
 
   /** The kind of picture that a way draws into, as drawFirst takes it. */
   const kindOf = (way) => { const gl = contextOf(); return way === 'canvas' ? null : { internal: way === 'light' && isLight() ? gl.SRGB8_ALPHA8 : gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE }; };
@@ -168,7 +169,7 @@ export function createStrandPrograms({ gl: contextOf, asyncCompile, corners, tak
     if (!isOpen || isRefused) { isReady = false; return; }
     const turns = turnsOf(contextOf()), was = isReady;
     // (what the card built on an earlier visit takes it next to nothing now, and is made in the picture)
-    for (const one of hasStood ? laterDraws.filter((it) => isDue(it) && !turns.isMet(it.key)) : []) {
+    for (const one of hasStood ? laterDraws.filter((it) => isDue(it) && !turns.isKnown(it.key)) : []) {
       laterDraws.splice(laterDraws.indexOf(one), 1);
       owed.add(one);
       turns.add({ ...one, last: false, draw: () => (one.way === 'canvas' && isShown() ? false : one.draw()) });     // (over a canvas that is shown the picture makes it itself)
@@ -190,11 +191,11 @@ export function createStrandPrograms({ gl: contextOf, asyncCompile, corners, tak
   }
   /**
    * The first picture stands, and a press may come within the second. On a card that links beside its line no picture waits for a link, so what the prints of the short list, the marks and the other charts are
-   * drawn with is linked now, each by itself, and a press finds all but the first draws. (Not beside the Jets or a ball, where nothing of it is up: page-copies.js, goBeside. The others come at rest.)
+   * drawn with is linked now, and the long list's, each by itself, and a press finds all but the first draws. (Not beside the Jets or a ball, where nothing of it is up: page-copies.js, goBeside. The others come at rest.)
    */
   function linkNext() {
     if (!told?.kind || !theLinks.isBeside()) return;
-    for (const name of new Set(likelyNext(told))) if (!isThere(name) && !begun.has(name)) begin([name], true);
+    for (const name of new Set([...likelyNext(told), ...PIECE])) if (!isThere(name) && !begun.has(name)) begin([name], true);
   }
   /** The card is at first draws that a picture waits for, and at no program. */
   function wait() {
@@ -268,19 +269,20 @@ export function createStrandPrograms({ gl: contextOf, asyncCompile, corners, tak
    * isAside: beside a print that runs by itself, and may not hold it up: one program after another, on a card that links beside its line, and of the first draws those that it built on an earlier visit.
    * isAsked: the picture that moves asks for them, a hand's too (askFor).
    */
-  function firstDraw(wanted = null, { links = [], isAside = false, isAsked = false } = {}) {
+  function firstDraw(wanted = null, { links = [], isAside = false, isAsked = false, paintAgain = null } = {}) {
     if (!hasStood) return false;
     const turns = turnsOf(contextOf());
-    if ((isUnderHand() && !isAsked) || jobs.size || (turns.busy() && !(isAsked && turns.isThrough()))) return true;     // (isThrough: what is held under a hand is behind these)
+    // (nor while the picture that is up waits for its own. isThrough: what is held under a hand is behind these)
+    if ((isUnderHand() && !isAsked) || jobs.size || isComing() || (turns.busy() && !(isAsked && turns.isThrough()))) return true;
     const named = wanted ? [...new Set([...wanted.map(nameOfKey), ...links])].filter((name) => name in TEXTS) : [...likelyNext(told || {}), ...PIECE];
-    const lacksOf = (names) => names.filter((name) => !isThere(name) && (!isAside || theLinks.mayBeAhead(...TEXTS[name]))), lacks = lacksOf(named);
+    const lacksOf = (names) => names.filter((name) => !isThere(name) && (!isAside || mayGoAhead(name))), lacks = lacksOf(named);
     // (for a press that is near all of them at once, for that comes within the second)
-    if (lacks.length) { begin(wanted && !isAside ? lacks : lacks.slice(0, 1), true); return true; }
-    const isFree = ({ way, key }) => (way !== 'canvas' || !isShown()) && (!isAside || turns.isMet(key)), pick = (isOne) => { const i = laterDraws.findIndex(isOne); return i < 0 ? null : laterDraws.splice(i, 1)[0]; };
+    if (lacks.length) { begin(wanted && !isAside && (!paintAgain || theLinks.isBeside() || isAtHand()) ? lacks : lacks.slice(0, 1), true); return true; }
+    const isFree = ({ way, key }) => (way !== 'canvas' || !isShown()) && (!isAside || turns.isKnown(key)), pick = (isOne) => { const i = laterDraws.findIndex(isOne); return i < 0 ? null : laterDraws.splice(i, 1)[0]; };
     // (what the other plane's shutter draws on the canvas waits until such a surface is up: it asks for a picture, and a page at rest would have been drawn once more for it, twelve seconds after it had come to rest)
     const next = wanted?.find((key) => laterDraws.some((it) => keyOf(it) === key)), isFirst = (it) => (wanted ? keyOf(it) === next : isShutter(it.name) && !(it.way === 'canvas' && told && isShutterElsewhere(it.name, told.on)));
     let one = pick((it) => isFirst(it) && isFree(it));
-    if (!one && !underNext && !isAside && (underNext = pick(isFirst))) { onReady(); return true; }
+    if (!one && !underNext && !isAside && (underNext = pick(isFirst))) { if (!paintAgain?.(underPicture)) onReady(); return true; }
     if (!wanted) {
       one ||= pick((it) => isFolding(it.name) && isFree(it)) || pick(isFree);
       const [rare] = one ? [] : lacksOf(STRAND_PROGRAMS);
@@ -300,6 +302,7 @@ export function createStrandPrograms({ gl: contextOf, asyncCompile, corners, tak
     const wanted = moversOf({ ...told, kind, chart });
     if (hasStood && wanted.some(isToCome)) soon('chain-gl.shutter', () => firstDraw(wanted));
   }
+  const isComing = () => isOpen && !isReady && !isRefused;
   const isToCome = (key) => (nameOfKey(key) in TEXTS && !isThere(nameOfKey(key))) || laterDraws.some((one) => keyOf(one) === key);
   const hasMore = () => hasStood && (laterDraws.length > 0 || made.size < STRAND_PROGRAMS.length);
   /**
@@ -346,13 +349,13 @@ export function createStrandPrograms({ gl: contextOf, asyncCompile, corners, tak
     /** Has any been? From then on its targets and what is baked for it may be made. */
     hasStood: () => hasStood,
     /** Is something on its way that the picture at hand waits for? */
-    isComing: () => isOpen && !isReady && !isRefused,
+    isComing,
     told: () => told,
     keepForRest: (draws) => { laterDraws.push(...draws); },
     /** Is that first draw ('program picture') still to be made, and no picture asked for that it goes under? */
     isKept: (key) => laterDraws.some((one) => keyOf(one) === key),
     canBlur, hasMore,
     /** May those of these names be begun under a picture that moves, before one needs them? On a card that links in its line they would hold each picture: there only what it has made before (card-programs.js). */
-    mayComeAhead: (names) => names.every((name) => isThere(name) || theLinks.mayBeAhead(...TEXTS[name])),
+    mayComeAhead: (names) => names.every((name) => isThere(name) || mayGoAhead(name)),
   };
 }

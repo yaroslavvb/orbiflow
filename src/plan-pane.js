@@ -189,8 +189,8 @@ const LISTED = { H: ['ground', 'weave', 'kagomePoly', 'sheetFill', 'sheetLine'],
 const SHUTTERS = { H: ['flowDiscFast', 'flowChart'], E: ['flowPlaneFast'] }, COPIES = ['meshCopy', 'gather'], MARKS = ['cone', 'line'];
 /** Is it the shutter of a kind of plane that is not the one that is up (`on`: a ball is neither)? */
 export const isShutterElsewhere = (name, on) => Object.entries(SHUTTERS).some(([kind, names]) => kind !== on && names.includes(name));
-/** All that such a print is drawn with, at rest and then as it moves, the marks over it too: what is linked where one may be about to be pressed. */
-export const linkedForPress = (kind, chart) => (LISTED[kind] ? [...LISTED[kind], ...MARKS, strandsShutter(kind, chart), ...COPIES] : []);
+/** All that such a print is drawn with, at rest and then as it moves, the marks over it too: what is linked where one may be about to be pressed. (With the marks of a strip goes the tint beyond its two edges) */
+export const linkedForPress = (kind, chart, isStrip = false) => (LISTED[kind] ? [...LISTED[kind], ...MARKS, strandsShutter(kind, chart), ...COPIES, ...(isStrip ? ['flat'] : [])] : []);
 /**
  * The strands' programs (chain-gl-programs.js) in the order in which a hand is likely to ask for them where a picture stands: what that one needs as it moves; another print of the short list; the marks, and
  * another chart. (The rest, behind these, are what a print of the long list, another surface or a cusp brings.) on: the kind of surface, whoever draws it; kind, chart, names: the picture, where this painter does.
@@ -209,7 +209,7 @@ export const PIECE = ['ground', 'ribbon', 'comma'];
  */
 export function firstOfPress({ kind, chart, moves = false, whole = false }) {
   if (!LISTED[kind]) return [];
-  const names = [...new Set([...LISTED[kind], ...(whole ? PIECE : [])])];     // (the strands have a print of the long list until the painter that folds it is there)
+  const names = [...new Set([...LISTED[kind], ...(whole ? [...PIECE, ...MARKS] : [])])];     // (the strands have a print of the long list until the painter that folds it is there; and its marks)
   return [...(moves ? moversOf({ kind, chart, names }) : names.map((name) => `${name} canvas`)), ...(whole ? [`fold${kind} ${FOLDED[+moves]}`, ...PIECE.map((name) => `${name} light`)] : [])];
 }
 

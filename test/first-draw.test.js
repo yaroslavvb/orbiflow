@@ -4,7 +4,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cardIsBusy, createMet, createTurns, drawFirst, forgetTurns, nameOfTexts, turnsOf } from '../src/first-draw.js';
+import { cardIsBusy, createMet, createPace, createTurns, drawFirst, forgetTurns, nameOfTexts, thePace, turnsOf } from '../src/first-draw.js';
 import { createShaderCompileManager } from '../src/shader-compile.js';
 import { createZoomRuntime } from '../src/fluid-zoom-runtime.js';
 import { createMockGl } from './_gl-mock.js';
@@ -113,6 +113,28 @@ test('who keeps an order of his own has one key for all that he made: known on t
   assert.deepEqual([turns.busy(), turns.isMet('all of it'), box.kept], [true, false, {}]);
   card.through = true; turns.busy();
   assert.deepEqual([turns.isMet('all of it'), visit().turns.isMet('all of it'), visit().turns.isMet('')], [false, true, false]);
+});
+
+// (the paces of an M4 in Chrome, Tue 29 Dec 2026: 3.4 to 6 ms for a thousand signs that it had never met, .1 to .7 for those that macOS had kept from another browser. The page's own record knows nothing of these)
+test('by the time that its first draws take it is known whether the system has kept what is built at them, though no visit of the page\'s told: then none of them is waited for', () => {
+  /** So many programs of ten thousand signs, at so many ms a thousand; looked at every `look` ms. */
+  const take = (msPerThousand, { n = 4, look = 4, running = false, own = false } = {}) => {
+    const { gl, card, now } = slowCard(), pace = createPace(), turns = createTurns(gl, { now, card: new Set(), met: createMet({ storage: () => drawer(), browser: 'one' }), pace });
+    let until = 0, all = 0;
+    const draw = () => { until = Math.max(until, card.at) + 10 * msPerThousand; all++; };
+    const step = () => { card.through = card.at >= until; };
+    if (own) for (let i = 0; i < n; i++) { draw(); turns.sent('', 10000); while (step(), !turns.isThrough()) card.at += look; }
+    else { for (let i = 0; i < n; i++) turns.add({ weight: 10000, draw, running }); while (step(), turns.busy()) card.at += look; }
+    assert.equal(all, n);
+    return [pace.isKept(), turns.isKnown('a program that no visit has met'), turns.isMet('a program that no visit has met')];
+  };
+  for (const ms of [0.1, 0.4, 0.7]) for (const how of [{}, { look: 17 }, { own: true }]) assert.deepEqual(take(ms, how), [true, true, false], `${ms} ms, ${JSON.stringify(how)}`);
+  for (const ms of [3.4, 6, 20]) for (const how of [{}, { look: 17 }, { own: true }]) assert.deepEqual(take(ms, how), [false, false, false], `${ms} ms, ${JSON.stringify(how)}`);
+  assert.equal(take(0.1, { n: 1 })[0], false, 'one short program tells nothing');
+  assert.equal(take(0.1, { running: true })[0], false, 'nor do those under a picture that moves: that the card is through is seen with the next one');
+  assert.equal(take(3.4, { look: 400 })[0], false, 'and a page that looked away for long knows nothing of how long it was');
+  assert.equal(take(0.1, { look: 400 })[0], false);
+  assert.equal(thePace.isKept(), false, 'the page has one pace for all its contexts');
 });
 
 test('under a picture that moves it makes one at a time, however quick it is', () => {

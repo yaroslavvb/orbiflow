@@ -318,7 +318,7 @@ test('a picture that the folding painter has tells of all that the strands\' pai
   let asked = 0; const ends = new Set();
   for (const sig of ['23∞', '*23∞', '22*∞', '23f', '3f*', '*|*|*', '*2|*3', '∞∞∞', '∞ff', 'o∞', '*2223', '237', 'oo', 'o**', '2222', '*442', '3*3', 'xx', '**']) {
     const m = makeModel(parseSignature(sig)), feats = featuresOf(m), flat = m.kind === 'E';
-    const lists = flat ? { cones: [{}], lines: [{ open: true }] } : sceneByFeature(scene(m, 5, { cache: false, skipSegs: true }), m, feats, new Map(feats.map((x) => [x.key, x])), feats.map(() => null));
+    const lists = flat ? { cones: [{}], lines: [{}] } : sceneByFeature(scene(m, 5, { cache: false, skipSegs: true }), m, feats, new Map(feats.map((x) => [x.key, x])), feats.map(() => null));
     const whole = names({ kind: m.kind, collar, cones: lists.cones, lines: lists.lines, funnels: lists.funnels, sceneIdeal: lists.ideal });
     for (const chart of flat ? ['plane'] : ['disc', 'uhp', 'band', 'klein']) {
       const got = tell(m, chart, makeEmptyScene(m.kind)), lacks = whole.filter((name) => !got.includes(name));
@@ -331,5 +331,5 @@ test('a picture that the folding painter has tells of all that the strands\' pai
     }
   }
   assert.ok(asked > 50, `${asked} views`);
-  assert.deepEqual(['cone', 'cuspFill', 'flat', 'funnel', 'funnelCuff', 'line'].filter((name) => !ends.has(name)), []);
+  assert.deepEqual(['cone', 'cuspFill', 'funnel', 'funnelCuff', 'line'].filter((name) => !ends.has(name)), []);
 });

@@ -497,6 +497,7 @@ test('likelyNext: what the picture at hand is drawn with, and moves through, com
   assert.deepEqual(plan_.linkedForPress('H', 'klein'), ['ground', 'weave', 'kagomePoly', 'sheetFill', 'sheetLine', 'cone', 'line', 'flowChart', 'meshCopy', 'gather']);
   for (const [kind, chart] of [['H', 'disc'], ['H', 'band'], ['E', 'plane']]) assert.ok(plan_.linkedForPress(kind, chart).every((name) => from({ on: kind }).includes(name)));
   assert.deepEqual(plan_.linkedForPress('S', 'globe'), []);
+  assert.deepEqual(['flat', undefined], [plan_.linkedForPress('E', 'plane', true).at(-1), plan_.linkedForPress('E', 'plane').find((name) => name === 'flat')], 'a strip has the tint beyond its edges with its marks');
 });
 
 test('planPlane, planStrands and planShutter read the facts they are said to read, and no others; they write none', () => {

@@ -174,6 +174,24 @@ test('another print out of the running Jets comes at once and by its own painter
   }
 });
 
+// (n-1229-164402, and what its mend left: the first press of a print showed the 2D canvas's picture, coarser and with hard edges, until the card had been drawn with its programs once. Two to six pictures here for each of the first twelve
+//  before that evening, three to seven for the others; eleven to thirteen in Chrome on an M4)
+test('a print that is pressed as the page rests is drawn by the card at once, and the 2D canvas has not one picture of it: a second and a half into a visit where the system has kept the programs, also out of the Jets and the Clocks; and three to five into the first of all', async () => {
+  const kept = ['--device', 'laptop', '--links', 'beside', '--link', '0.3', '--draw', '0.1'], mac = ['--device', 'laptop', '--links', 'beside'], ways = [
+    ...[['2222', 'quotient', 'weave'], ['2222', 'weave', 'quotient'], ['2345', 'quotient', 'weave'], ['2345', 'weave', 'quotient'], ['22∞', 'quotient', 'weave'], ['2222', 'jets', 'weave'], ['2345', 'jets', 'quotient'], ['235', 'jets', 'weave'],
+      ['2222', 'clocks', 'quotient'], ['235', 'clocks', 'quotient'], ['2222', 'quotient', 'pebbles'], ['2345', 'weave', 'chain']].map((way) => [...way, 1500, kept]),
+    ...[['2222', 'quotient', 'weave'], ['2345', 'weave', 'quotient'], ['22∞', 'weave', 'quotient']].map((way) => [...way, 3000, mac]), ...[['2222', 'quotient', 'pebbles'], ['2345', 'weave', 'rings']].map((way) => [...way, 5000, mac]),
+    ...[['2222', 'weave', 'quotient'], ['2345', 'quotient', 'weave']].map((way) => [...way, 4000, []]),
+  ], said = [];
+  while (ways.length) {
+    said.push(...await Promise.all(ways.splice(0, 6).map(async ([sig, from, to, at, card]) => {
+      const [{ painted, errors }] = await opened(...card, '--seconds', String((at + 700) / 1000), '--address', `#k=${sig}&print=${from}`, '--go', `#k=${sig}&print=${to}@${at}`), after = painted.filter((x) => x.at >= at);
+      return [`${sig}, ${from} to ${to} at ${at} ms`, errors, after.filter((x) => !x.isOnCard).length, after.length > 10];
+    })));
+  }
+  assert.deepEqual(said, said.map(([way]) => [way, [], 0, true]));
+});
+
 test('and on a card that links in its line nothing is made for the open list but what it has made before, and the picture under it goes on', async () => {
   const [[first, next], [alone]] = await Promise.all([opened('--seconds', '2.5', '--visits', '2', '--press', '#print-pick@600'), opened('--seconds', '2.5')]), late = (visit) => lost(visit.stands.filter((x) => x.at > 600));
   const since = (visit, what) => visit.told.filter((x) => x.what === what && x.at > 600 && /^(chain-gl|clocks)/.test(x.on));
