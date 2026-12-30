@@ -35922,3 +35922,31 @@ By principle: 0, the whole catalog and some 1,200 other symbols for names, place
 **Not tried**: his devices, Safari itself, the iPad app, which gets all of this when it is installed anew.
 
 **Waiting for his look** · the laptop: [the landing](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/), whose layers key held down has the nozzles; [`∗442` with small ones](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*442&nozzle=0.2), the one picture that looks otherwise; and Play on it, with a dot pressed, then another.
+
+## Tue 29 Dec 2026, 16:44, spoken · n-1229-164438 · Orbiflow Mini opens on his phone again: no shader asks for sixteen textures · Hub #648
+
+> Feedback to OrbiFlow Mini: when I open the default view, it says "Fragment shader texture image units counter exceeds max texture image units."
+
+**Telemetry.** The Pixel 10 Pro XL in Chrome, a PowerVR card, Orbiflow Mini in build `701ed0cd`. His screenshot has the number: `MAX_TEXTURE_IMAGE_UNITS(13)`. A view that could not be drawn leaves no episode. A little later he was in `∗642` with all jets in one direction of time, which ran at 59 pictures a second (episode 46843).
+
+**What it was.** The landing has jets that run forwards and jets that run backwards. The shader that draws their ink walks back along six winds and ahead along six, one of them shared, and each was a texture of its own: eleven, and five more for the ink, the pages and the jets. That makes sixteen. WebGL promises sixteen and our own tests allowed sixteen, but his phone has thirteen, and refuses that shader. So Mini could draw no view there in which time turns round, the landing among them, since it got one fluid for both directions on 24 December.
+
+**Class.** Every shader of Orbiflow Mini, and every view: 10 shaders on the landing. The full app was asked too, in `∗642` and `∗442` with a time reversal: eleven textures at the most in 65 shaders, and it runs on that phone.
+
+**Built.** The eleven winds are the layers of one texture ([`walk.js`](mini/prints/jets/walk.js), [`gpu.js`](mini/render/gpu.js)). The shader reads six textures now, and the one for a single direction of time four. A chain of six questions in it is one line.
+
+| Textures that a shader reads | before | now |
+| --- | ---: | ---: |
+| The ink where time turns round | 16 | 6 |
+| The ink where it does not | 9 | 4 |
+| Any other of the ten | 3 | 3 |
+
+**Checks.** The stand-in card of the tests takes thirteen at the most now, and refuses the shader as it was. A new test has both walks look for each wind in its layer. 271 unit tests pass, 28 of them beside the full app. The picture is the same to the byte as the live page's in nine views at three moments each: the landing, `∗642`, `∗442`, `632`, `∗2222`, `∗532`, `∗642` with three mirrors that turn time, `22∞` and `o`. Another session held fourteen views beside `main`, picture by picture through the solve, and found no pixel that differs. The browser's checks of the Jets and of the time that runs backwards pass in Chrome, and seven links are drawn in the Mac's own WebKit.
+
+By principle: 0, every shader; 3, the pictures are the same; 10, below.
+
+**Known.** When a view cannot be drawn the page says so to the one who looks at it and to nobody else, and so nobody knew of this for five days. It is being mended beside this one.
+
+**Not tried**: his phone, or any other PowerVR card.
+
+**Waiting for his look** · the phone in Chrome: [Orbiflow Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/), as it opens.

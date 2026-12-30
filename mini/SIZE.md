@@ -1,6 +1,6 @@
 # The size of Orbiflow Mini
 
-The whole viewer has **9,350 lines in 109 files** on 29 December 2026, about 1,570 of them comments. Every runtime input is under this directory, and the browser loads one HTML file of about 320,000 characters, 126,000 of them the picture that the landing plays from.
+The whole viewer has **9,355 lines in 109 files** on 29 December 2026, about 1,570 of them comments. Every runtime input is under this directory, and the browser loads one HTML file of about 320,000 characters, 126,000 of them the picture that the landing plays from.
 
 | Modules, each with its folder | Files | Lines |
 | --- | ---: | ---: |
@@ -8,12 +8,12 @@ The whole viewer has **9,350 lines in 109 files** on 29 December 2026, about 1,5
 | Geometry and names: `math`, `lens`, `motions`, `fold`, `copies`, `names` | 6 | 482 |
 | Time + Color: `time-color` | 5 | 237 |
 | Camera, charts, hand, Play, exposure and timing: `camera`, `charts`, `input`, `play`, `shutter`, `timing`, `clock` | 23 | 1,934 |
-| Prints and inks: `prints`, `palette` | 20 | 1,568 |
-| Renderer: `render` | 6 | 635 |
+| Prints and inks: `prints`, `palette` | 20 | 1,565 |
+| Renderer: `render` | 6 | 643 |
 | Account of the skips, and the report: `meter` | 5 | 476 |
 | State, links and start: `main`, `viewer`, `landing`, `page.html` | 7 | 418 |
 | Controls and styles: `ui` | 17 | 1,896 |
-| **Viewer** | **109** | **9,350** |
+| **Viewer** | **109** | **9,355** |
 
 The build script adds 53 lines and `test/` about 6,200. Package metadata, documentation and generated output are not counted. esbuild and Prettier are development tools. No third-party code ships in the page.
 

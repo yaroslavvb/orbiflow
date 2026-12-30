@@ -196,8 +196,9 @@ export function jets(hash, { seen = () => {}, made = () => {} } = {}) {
       if (old?.width === width && old.height === height) return old;
       old?.release();
       const texture = { live: true }; // a copy of the field shares it
+      const buffers = range(options?.layers ?? 1).map(() => ({}));
       const release = () => (live--, (texture.live = false));
-      return (live++, { width, height, ...options, texture, release });
+      return (live++, { width, height, ...options, texture, buffers, buffer: buffers[0], release });
     },
     load: ({ width, height }) => gpu.field(width, height),
     mipmap: ({ mipmaps }) => assert.ok(mipmaps, 'only a field with mip levels can be shown'),
