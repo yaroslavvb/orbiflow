@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-const MOST = 13, SRC = new URL('../src/', import.meta.url), isText = (v) => typeof v === 'string' && /void\s+main\s*\(/.test(v);
+const SRC = new URL('../src/', import.meta.url), MOST = 13, isText = (v) => typeof v === 'string' && /void\s+main\s*\(/.test(v);
 const DECLARED = /uniform\s+(?:(?:lowp|mediump|highp)\s+)?[iu]?sampler\w+\s+([^;]+);/g;
 
 /** The textures that a shader's text declares: each of a list counts as so many. NaN: a list as long as nobody can tell from the text. */
