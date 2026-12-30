@@ -202,6 +202,17 @@ test('and in a long pull the fluid goes over there as well once the ink is drawn
   }
 });
 
+test('nor does the fluid go over there before the card has the programs for it, however long the slider stands: by one stiff motion, as without them, what stands aside would leap', () => {
+  // (they are made once the scissors are on, and who pulls the slider at once may be before them. Elsewhere the old way does till then: fluid-gl.js, canDress)
+  const S = jetsOn('ff', { geom: strip, stopped: true }); let awaited = true, over = 0; S.loop.gl.slidesAwaited = () => awaited;
+  try {
+    standOnBand(S.m); refresh(S.m); setRingRound(waistLength(S.m)); for (let i = 0; i < 12; i++) S.picture();
+    for (let i = 1; i <= 60; i++) { if (i <= 30) S.slide('Length', S.c.len * (1 + 0.012 * i)); setRingRound(waistLength(S.m), ringRound().repeats); over += S.picture().wentOver; }
+    assert.equal(over, 0); awaited = false; const { slid } = S.loop.stats(); for (let i = 0; i < 8; i++) over += S.picture().wentOver;
+    assert.deepEqual([over, S.loop.stats().slid, S.isAtRest()], [1, slid + 1, true]);
+  } finally { S.restore(); setRingRound(2.4); }
+});
+
 test('and where a tube is taken from its ring to another view in the middle of a pull that one is shown the shape of now, from the next picture on; and back again', () => {
   // (the slider stands as the view is changed: nothing has been made for the piece of that shape yet)
   let geom = ring(1); const S = jetsOn('ff', { geom: () => geom() });

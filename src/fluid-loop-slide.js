@@ -46,8 +46,14 @@ export function createSlideShow({ loop, fluidGL, goesOver, isApart, isByLength, 
 
   return {
     may, forget,
-    /** Is it time for the fluid to go over? `still`: for how many pictures the slider has stood. (Where the machine turns out to have no room for it that is at once, and the old way goes on from there: in the middle of it the picture would leap back.) */
-    isDue: (still) => still >= SLIDE_REST || (shown?.from === loop.fluidDomain && (shown.drawn > SLIDE_DRAWN || (!isByLength() && slideWait(costMs, getLevel()) === null))),
+    /**
+     * Is it time for the fluid to go over? `still`: for how many pictures the slider has stood. (Where the machine turns out to have no room for it that is at once, and the old way goes on from there: in the middle of it the picture would leap back. But where the
+     * view shows its piece by the Length itself not before the card has the programs for it: by one stiff motion, as without them, all that stands aside would leap by its share of what the waist has grown.)
+     */
+    isDue(still) {
+      if (isByLength()) return !fluidGL.slidesAwaited?.() && (still >= SLIDE_REST || (shown?.from === loop.fluidDomain && shown.drawn > SLIDE_DRAWN));
+      return still >= SLIDE_REST || (shown?.from === loop.fluidDomain && (shown.drawn > SLIDE_DRAWN || slideWait(costMs, getLevel()) === null));
+    },
     /** The piece of that shape, where it was made for the picture. */
     pieceOf: (key) => (shown?.key === key ? shown.domain : null),
     /** What the engine is to show in this picture, { domain, over }: the piece of the surface as it is now, whose key is `key`, and how it comes by the fluid's ink. null: the fluid's own piece is shown as it lies. */
