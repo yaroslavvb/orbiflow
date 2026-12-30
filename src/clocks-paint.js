@@ -6,6 +6,7 @@ import { SCROLLS, clockPhase, clockBack, clockColour, clockColours, clockMeanInk
 import { clockInk } from './ink-palette.js';
 import { SIZES, FADES, FLAT_PX, sizeOf, sizePx } from './clocks-layout.js';
 import { band, stamp, canonPoints } from './clocks-outline.js';
+import { roundPiece } from './clocks-pieces.js';
 import { sized, whenEmptied } from './print-canvas.js';
 
 const TAU = 2 * Math.PI;
@@ -263,13 +264,8 @@ function fullCells(path, it, solids) {
 const PART_RUNGS = 4;
 /** Do all the pieces of the band, from rung to rung, lie the same way round, so that it is what its parts are together? (By the rim of the equal-area disc a scroll may fold over itself, and where it does its outline goes round nothing.) */
 function liesPlain({ pts }, M) {
-  const at = (i) => 2 * (((i % M.n) + M.n) % M.n);
   let way = 0;
-  for (let k = 0; k < M.rl.length - 1; k++) {
-    const a = at(M.tip + k), b = at(M.tip + k + 1), c = at(M.tip - k - 1), d = at(M.tip - k), area = (pts[c] - pts[a]) * (pts[d + 1] - pts[b + 1]) - (pts[d] - pts[b]) * (pts[c + 1] - pts[a + 1]);
-    if (area * way < 0) return false;
-    way ||= area;
-  }
+  for (let k = 0; k < M.rl.length - 1; k++) { const area = roundPiece(M, pts, k); if (area * way < 0) return false; way ||= area; }
   return true;
 }
 /**

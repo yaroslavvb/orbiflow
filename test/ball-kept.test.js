@@ -183,12 +183,13 @@ test('a scroll that the stereographic map tears by its far point is torn in a mo
   }
 });
 
-test('a scroll that lies over a globe\'s far point is laid as itself and not as all that is outside it, its full part too: the inks are where the stereographic map of that ball has them', (t) => {
+test('a scroll that lies over the point of the ball farthest from the eye is laid as itself and not as all that is outside it: on the globe, its full part too, and on the stereographic map, that goes on round this point for ever', (t) => {
   const page = swapGlobals(PAGE()); t.after(() => page.restore());
   const inks = ({ fills }, x, y) => [...new Set(fills.filter((f) => isIn(f.rows, x, y, f.odd)).map((f) => f.ink))].sort().join();
-  for (const [name, a, b, at] of [['33', 0.41, 1.43, 1.9], ['2x', 0.41, 5.03, 0.4], ['1*', 2.81, 0.23, 1.9], ['*', 0.41, 3.83, 1.9]]) for (const rest of [true, false]) {
+  // (`round`: the full part of one goes over the globe's far point. In the others the map's own lies in a piece of one, which took the whole window until Wed 30 Dec 2026)
+  for (const [name, a, b, at, round] of [['33', 0.41, 1.43, 1.9, true], ['2x', 0.41, 5.03, 0.4, true], ['1*', 2.81, 0.23, 1.9, true], ['*', 0.41, 3.83, 1.9, true], ['33', 3.86, 1.47, 1.1], ['222', 5.561, -0.578, 0.9], ['223', 3.353, 0.793, 0.9], ['432', 5.277, -0.292, 0.9], ['332', 4.042, 0.068, 2], ['*222', 3.701, -0.829, 0.9]]) for (const rest of [true, false]) {
     const step = [turned(a, b), [0, 0], 1, at], globe = scrolls('globe', false, name)(...step, rest), flat = scrolls('stereo', false, name)(...step, rest);
-    assert.ok(globe.fills.filter((f) => f.odd).length > 1, `${name}: the full part of one goes over the far point`);
+    if (round) assert.ok(globe.fills.filter((f) => f.odd).length > 1, `${name}: the full part of one goes over the far point`);
     let otherwise = 0;
     // (places of the half that is turned to the eye, as far from one another as may be)
     for (let i = 0; i < 400; i++) {
@@ -196,6 +197,8 @@ test('a scroll that lies over a globe\'s far point is laid as itself and not as 
       if (inks(globe, globe.G.cx + globe.G.Rpx * u, globe.G.cy - globe.G.Rpx * v) !== inks(flat, flat.G.cx + k * u, flat.G.cy - k * v)) otherwise++;
     }
     assert.ok(otherwise < 4, `${name} turned by ${a}, ${b}, ${rest ? 'at rest' : 'in a motion'}: another ink at ${otherwise} of 400 places`);
+    // (… and of a globe of a few px, whose scrolls are laid by their size)
+    if (round) assert.ok(scrolls('globe', false, name)(turned(a, b), [0, 0], 0.03, at, rest).fills.some((f) => f.odd), `${name} on a globe of six px`);
   }
 });
 

@@ -316,7 +316,7 @@ export function createClocksLayout() {
     it.px = px; it.at = at;
     stamp(L.edge, edge, at);
     // (a scroll of the still print is full from end to end, and has no empty part to lay under it)
-    if (!still) { stamp(poled ? L.pole : L.fill, poled ? pole : fill, at); L.poled ||= poled; }
+    if (!still) { stamp(poled ? (L.pole ??= mk()) : L.fill, poled ? pole : fill, at); L.poled ||= poled; }
     itemsOf(vi, px).push(it);
   }
   /** A scroll in Peirce's square: its outline as it lies in the square's own plane (clocks-square.js), in every tile that shows some of it. */
@@ -414,6 +414,8 @@ export function createClocksLayout() {
   const byLimb = () => !!C.limb && chart !== 'lambert';
   /** How long a side of a piece may be there, px, before the chart is taken to tear it. */
   const tornFrom = (px) => (chart === 'lambert' ? 0.65 * C.limb.R : Math.max(4 * rim, 2 * px));
+  /** The stretches of a scroll's ladder that such a chart shows, of a scroll whose places it has at `pts`. */
+  const seenOf = (M, pts, back, px) => runsOf(M, pts, back, tornFrom(px), null, C.endless);
   /** A scroll of which the chart may hide a part. */
   function layPartly(c, ci, P, px, lod) {
     if (!drawsPaths) { meshPartly(c, P, px, lod); return; }
@@ -442,7 +444,7 @@ export function createClocksLayout() {
   /** What the chart shows of such a scroll in this picture: its places, and the stretches of its ladder that are seen (none: nothing of it is). `box`: how far it reaches, once that is asked for (reachOf). */
   function partlyShown(P, px, lod) {
     const M = SCROLLS[lod], n = M.n, { pts, back, shown } = carriedPartly(P, set.bodies[lod], n, false);
-    const runs = !shown ? [] : byLimb() ? [0, M.rl.length - 1] : runsOf(M, pts, back, tornFrom(px)), isWhole = kind === 'S' && shown === n;
+    const runs = !shown ? [] : byLimb() ? [0, M.rl.length - 1] : seenOf(M, pts, back, px), isWhole = kind === 'S' && shown === n;
     const it = { lod, px, pts, runs, box: null, back: isWhole ? null : back, limb: byLimb() ? C.limb : undefined, own: null, at: null, kept: null, from: here };
     if (isWhole) putBackBytes(back);
     return it;
@@ -475,7 +477,7 @@ export function createClocksLayout() {
       if (pts3 && !use3d) putBack(pts3);
       itemsOf(c.vi, px).push({ lod, px, pts, pts3: use3d ? pts3 : null, runs: [0, M.rl.length - 1], back: whole ? null : back, limb });
     } else {
-      const runs = runsOf(M, pts, back, tornFrom(px));
+      const runs = seenOf(M, pts, back, px);
       if (!runs.length) return;
       itemsOf(c.vi, px).push({ lod, px, pts, runs });
     }

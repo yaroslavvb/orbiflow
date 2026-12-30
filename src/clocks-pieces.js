@@ -6,18 +6,26 @@ import { smoothRun, limbRun, turnTo, band } from './clocks-outline.js';
 
 const TAU = 2 * Math.PI;
 
+/** Twice the area that the piece of a scroll's band from the rung k to the next goes round on the screen: below nought where that is the other way round. */
+export function roundPiece(M, pts, k) {
+  const at = (i) => 2 * (((i % M.n) + M.n) % M.n), a = at(M.tip + k), b = at(M.tip + k + 1), c = at(M.tip - k - 1), d = at(M.tip - k);
+  return (pts[c] - pts[a]) * (pts[d + 1] - pts[b + 1]) - (pts[d] - pts[b]) * (pts[c + 1] - pts[a + 1]);
+}
 /**
  * A scroll drawn in pieces: which stretches of its ladder the chart shows, as pairs of rungs [from, to, from, to…]
  * (`runs`). `back`: for each point of the outline, 0 shown, 1 behind a limb (its place is then on the limb), 2 nowhere; null: all shown.
  * `far`: a piece of the band with a side longer than this is torn by the chart, and left out (0: none is; `runs.long`: how long the longest side is that was asked).
  * `skip`: the pieces that are drawn some other way (Peirce's square: in cells, round a branch point).
+ * `endless`: the chart goes on for ever, round a far point. A piece that holds it, or lies against it, goes the other way round than the rest of its scroll and would be laid as all that is outside it: it is left out too. Until Wed 30 Dec 2026
+ * the whole window took such a scroll's ink, with the other scrolls cut out of it, in two views of a hundred of the ball 432 on the stereographic map and in four or five of 33.
  * A piece of the band, between a rung and the next, is drawn where one of its corners at least is shown and none
  * is nowhere; a side of it, where one of its two ends is shown.
  */
-export function runsOf(M, pts, back, far, skip = null) {
+export function runsOf(M, pts, back, far, skip = null, endless = false) {
   const n = M.n, tip = M.tip, last = M.rl.length - 1, runs = [];
   const at = (i) => ((i % n) + n) % n;
-  let from = -1, long = 0;
+  let from = -1, long = 0, way = 0;
+  if (endless) for (let k = 0; k < last; k++) way += Math.sign(roundPiece(M, pts, k));
   for (let k = 0; k <= last; k++) {
     let ok = k < last && !(skip && skip[k] === 1);
     if (ok) {
@@ -27,7 +35,7 @@ export function runsOf(M, pts, back, far, skip = null) {
         const ax = pts[2 * a], ay = pts[2 * a + 1], bx = pts[2 * b], by = pts[2 * b + 1], cx = pts[2 * c], cy = pts[2 * c + 1], dx = pts[2 * d], dy = pts[2 * d + 1];
         const most = Math.max(Math.abs(ax - bx) + Math.abs(ay - by), Math.abs(ax - dx) + Math.abs(ay - dy), Math.abs(cx - bx) + Math.abs(cy - by), Math.abs(cx - dx) + Math.abs(cy - dy));
         if (most > long) long = most;
-        if (most > far) ok = false;
+        if (most > far || (endless && roundPiece(M, pts, k) * way < 0)) ok = false;
       }
     }
     if (ok) { if (from < 0) from = k; } else if (from >= 0) { runs.push(from, k); from = -1; }
