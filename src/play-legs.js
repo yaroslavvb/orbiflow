@@ -127,11 +127,12 @@ const waysOf = (on) => on.map(({ d }, i) => d - (i ? on[i - 1].d : 0));
  */
 function legsBy(on, times, every, most, isTurned) {
   const ways = waysOf(on), late = ways.map((_, i) => (isTurned ? 0 : mod((times[i + 1] - times[i]) / every + 1e-9, 1) - 1e-9)), slowest = Math.min(...ways.map((way, i) => way / timeOf(late[i], 1)));
-  const legs = ways.map((way, i) => ({ way, time: every * timeOf(late[i], way / Math.min(every * most, EVEN * slowest)) }));
-  // (a far one that is late by a half had half a period for it: 2.3 times as fast as the near one on ∗332, from three to three, once round its back)
-  const near = Math.min(...ways), slow = Math.min(...legs.map(({ way, time }) => way / time));
-  for (const leg of legs) if (leg.way > near + SAME && leg.way / leg.time > 2 * slow + SAME) leg.time += every;
-  return legs;
+  return ways.map((way, i) => ({ way, time: every * timeOf(late[i], way / Math.min(every * most, EVEN * slowest)) }));
+}
+/** On a ball a far leg that is late by a half had half a period for it: 2.3 times as fast as the near one on ∗332, from three to three, once round its back. It takes a period more. (The hyperbolic surfaces keep their times: ∗552 has 3 s for the near one and for the far one.) */
+function slowFar(legs, every) {
+  const near = Math.min(...legs.map(({ way }) => way)), slow = Math.min(...legs.map(({ way, time }) => way / time));
+  return legs.map(({ way, time }) => ({ way, time: way > near + SAME && way / time > 2 * slow + SAME ? time + every : time }));
 }
 
 export function createPlayLegs({ deps, state, onBall, getTcBase }) {
@@ -218,7 +219,7 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
     const values = tc ? valuesAt(m, line, tc, mark, stops) : stops.map(() => null), blooms = values.map((v) => (mark && tact?.bloomAt(mark, v)) || null);
     const every = blooms[0]?.every ?? tc?.period ?? TC_PERIOD, times = blooms.map((b, i) => (b ? b.at : values[i] ? (every * (tact.beats ?? 1) * values[i].t) / tc.m : 0));
     // (time runs the other way at the next place: none puts the two in step, and Play goes from one to the other in a period. And so does a turn)
-    const isTurned = isTurn(line) || values.some((v) => !!v?.r !== !!values[0]?.r), list = legsBy(on, times, every, isNamed ? Infinity : FAST, isTurned);
+    const isTurned = isTurn(line) || values.some((v) => !!v?.r !== !!values[0]?.r), legs = legsBy(on, times, every, isNamed ? Infinity : FAST, isTurned), list = m.kind === 'S' ? slowFar(legs, every) : legs;
     // (the point may be ahead of the middle: the picture is then on the round before)
     const past = mark && !(Math.abs(mark.at) < SAME) ? -mark.at : 0, rounds = Math.floor(past / whole), round = list.reduce((sum, x) => sum + x.time, 0);
     let k = 0, left = list[0].way - (past - rounds * whole);
