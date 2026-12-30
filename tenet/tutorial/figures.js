@@ -12,7 +12,7 @@ import { T, real, toLink } from '../stage/model.js';
 import { FILMS, MEETINGS, STRIPS, stripFile } from './films.js';
 import { RECIPES } from './recipes.js';
 import { settleChart } from './charts.js';
-import { particles } from './particles.js';
+import { grains } from './particles.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function make(tag, name, attrs = {}, ...kids) {
@@ -234,7 +234,7 @@ const EXTRA = {
 
 const recipe = ({ id, name, of, link }) =>
   make('a', 'recipe', { href: `play/#${link}` }, picture(`recipe-${id}`), make('b', '', {}, name), make('span', '', {}, plain(of)));
-const ONLY = { settle: settleChart, particles: () => { const p = particles(), b = make('button', 'chip', { type: 'button', 'aria-pressed': 'false' }, 'Nudge one ball'); b.onclick = () => p.nudge(!p.state.nudged); p.on(() => b.setAttribute('aria-pressed', p.state.nudged)); return make('div', '', {}, p.el, make('div', 'fig-under', {}, deck(p), b)); }, recipes: () => make('div', 'recipes', {}, ...RECIPES.map(recipe)) };
+const ONLY = { settle: settleChart, particles: () => grains(), recipes: () => make('div', 'recipes', {}, ...RECIPES.map(recipe)) };
 
 for (const el of document.querySelectorAll('figure[data-fig]')) {
   const id = el.dataset.fig, caption = el.querySelector('figcaption');

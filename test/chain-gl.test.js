@@ -15,6 +15,7 @@ import { createMockGl } from './_gl-mock.js';
 import { watchFirstDraws } from '../tools/lib/first-draws.mjs';
 import * as STRANDS from '../src/chain-gl-shaders.js';
 import * as SHEETS from '../src/chain-gl-sheets.js';
+import * as FLATS from '../src/chain-gl-flat.js';
 
 function makeChainMock() {
   let currentProg = null;
@@ -769,7 +770,7 @@ test('the first picture that wants the painter opens no context and links nothin
 
 // The same ask. Some 24 of its programs were drawn with for the first time in one step, 1.0 to 1.25 s of the card on an M5 that had never
 // seen them: nothing of any page was shown meanwhile, and the page stood for all of it in the next question that anybody asked.
-const NAME_OF = new Map(Object.entries({ ...STRANDS, ...SHEETS }).filter(([name]) => name.endsWith('_FS')).map(([name, text]) => [text, name.slice(0, -3).toLowerCase()]));
+const NAME_OF = new Map(Object.entries({ ...STRANDS, ...SHEETS, ...FLATS }).filter(([name]) => name.endsWith('_FS')).map(([name, text]) => [text, name.slice(0, -3).toLowerCase()]));
 /** A painter on a card that never saw its programs, by a clock that goes on as it is asked: `turns`, what was drawn for the first time between two fences, and the ms of it, as on an M5; `links`, the programs it was given, by name.
  * Its canvas is a test's own, whose context is there at once; or, with `onWanted`, one of the page, which opens it after the pane has told of its picture. */
 function onColdCard(t, opts = {}) {
@@ -1087,7 +1088,7 @@ test('the card makes what the picture at hand is drawn with, and that picture wa
   assert.ok(Math.max(...most) <= 1, 'one between two turns');
   assert.deepEqual(first, ['weave', 'kagome_poly', 'line', 'flow_chart', 'ribbon', 'kagome_poly'], 'what a list of prints or of charts can bring (the figures\' fragments are the Kagome\'s); a cusp\'s and a funnel\'s come behind what those are drawn with');
   assert.deepEqual(links.slice(had, had + 4), ['weave', 'kagome_poly', 'line', 'flow_chart'], 'another print of the short list, the marks, and what another chart goes through');
-  assert.deepEqual([links.length, chain.firstDraw()], [19, false], 'and in the end all of them are there');
+  assert.deepEqual([links.length, chain.firstDraw()], [20, false], 'and in the end all of them are there');
 });
 
 // (Mon 28 Dec 2026: by need alone the Weave, 0.9 s after the first picture of 3333's Quotient, had the canvas's painter for 0.4 s, until its programs were linked)

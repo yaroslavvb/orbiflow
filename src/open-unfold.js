@@ -70,10 +70,8 @@ const MOST = 40;
  * sees are asked, some of them by lot, on how many copies each lies: by the disc's rim two may lie on one another and nobody sees it.
  */
 function* sideBySide({ plane, ring, reach }, copies, rest) {
-  const O = [0, 0, 1], n = ring.length, N = copies.count, mid = new Float64Array(3 * N), back = [];
-  let room = Infinity, sure = true;
-  ring.forEach((p, i) => { const q = ring[(i + 1) % n]; for (let k = 0; k < 8; k++) room = Math.min(room, plane.dist(O, plane.unit(p.map((v, c) => v + (k / 8) * (q[c] - v))))); });
-  const least = Math.cosh(room);
+  const N = copies.count, mid = new Float64Array(3 * N), back = [], least = Math.min(...ring.map((p, i) => lowestOn(p, ring[(i + 1) % ring.length])));
+  let sure = true;
   for (let i = 0; i < N; i++) {
     const g = copies.at(i, 1), x = g[2], y = g[5], z = g[8];
     if (!(z > 0.999 && Math.abs(z * z - x * x - y * y - 1) < ASTRAY * z * z)) return false;
@@ -94,6 +92,11 @@ function* sideBySide({ plane, ring, reach }, copies, rest) {
     yield* rest();
   }
   return odd <= ODD * ASKED;
+}
+/** The cosine (cosh) of how near the way from p to q comes to the middle: a mirror may run on for nine units between two points of a border. */
+function lowestOn(p, q) {
+  const c = p[2] * q[2] - p[0] * q[0] - p[1] * q[1];
+  return c > 1 + 1e-9 && q[2] < c * p[2] && p[2] < c * q[2] ? Math.sqrt((2 * c * p[2] * q[2] - p[2] ** 2 - q[2] ** 2) / (c * c - 1)) : Math.min(p[2], q[2]);
 }
 /** Is the place p inside the border, a ring of places? */
 function within(ring, [x, y, z]) {

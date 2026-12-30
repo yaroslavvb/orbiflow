@@ -9,7 +9,9 @@ import { DEVICES, contextOf } from '../../tools/lib/devices.mjs';
 import { REPO_ROOT, loadPlaywright, resolveChromeBin } from '../../tools/lib/playwright.mjs';
 import { serveFolder, servePage } from '../../tools/lib/serve.mjs';
 import { CHOICES, filmKey, fromLink, real, toLink, why } from '../stage/model.js';
+import { BALLS } from './balls.js';
 import { FILMS, STRIPS } from './films.js';
+import { solveParticles } from './particles.js';
 import { RECIPES } from './recipes.js';
 
 const args = process.argv.slice(2), take = (flag) => { const i = args.indexOf(flag); return i < 0 ? '' : args.splice(i, 2)[1]; };
@@ -163,8 +165,17 @@ async function walk(browser, device, url) {
       const c = await ask(() => Try.chart()), { mouse } = me.page; await ask(() => addEventListener('pointerup', () => setTimeout(() => { Try.then = Try.time('particles'); }, 120), { once: true }));
       await mouse.move(c.cx, c.y + c.h / 2); await mouse.down(); await mouse.move(c.x + c.w + 12, c.y + c.h + 30, { steps: 3 }); const end = await ask(() => Try.time('particles')); await mouse.up(); await wait(() => Try.then !== undefined); const then = await ask(() => Try.then);
       ok('drawn to their end from beside it, and let go, they stand there a moment', end === 6 && then === 6, [end, then]); }
-    const nudge = () => ask(() => { const b = document.querySelector('[data-fig="particles"] .fig-under > .chip'), was = Try.time('particles'); b.click(); return [b.getAttribute('aria-pressed'), Try.time('particles'), document.querySelector('.grains-says-b').textContent, was]; });
-    const off = await nudge(), goes = await me.runs('particles'), on = await nudge(); ok('the nudge shows its film from the start and says that blue should have ended tidy, and a second press brings the first film back', off[0] === 'true' && off[1] === 0 && /^should end/.test(off[2]) && goes && on[0] === 'false' && on[1] === 0 && /^ends/.test(on[2]), [off, goes, on]);
+    const nudge = async (says) => { // the words beside the curve follow when the other film has been worked out
+      const pressed = await ask(() => { const b = document.querySelector('[data-fig="particles"] .fig-under > .chip'); b.click(); return [b.getAttribute('aria-pressed'), Try.time('particles')]; });
+      return [...pressed, await wait((s) => document.querySelector('.grains-says-b')?.textContent.startsWith(s), says).then(() => says, () => 'something else')];
+    };
+    const off = await nudge('should end tidy'), goes = await me.runs('particles'), on = await nudge('ends tidy'); ok('the nudge shows its film from the start and says that blue should have ended tidy, and a second press brings the first film back', `${off}` === 'true,0,should end tidy' && goes && `${on}` === 'false,0,ends tidy', [off, goes, on]);
+    const row = () => ask(() => { const f = document.querySelector('[data-fig="particles"]'); return [[...f.querySelectorAll('.choice .chip')].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent).join(), f.querySelector('.choicelaw').textContent, Try.time('particles')]; });
+    for (const size of [2, 0, 1]) { // the one that it begins with comes last
+      const { n } = BALLS[size], { knocks, mixed } = solveParticles(BALLS[size]), says = `${knocks.length.toLocaleString('en')} knocks, ${mixed.length} of them between red and blue`;
+      const at = await ask((name) => { [...document.querySelectorAll('[data-fig="particles"] .choice .chip')].find((b) => b.textContent === name).click(); return Try.time('particles'); }, `${2 * n}`);
+      await wait((s) => document.querySelector('[data-fig="particles"] .choicelaw').textContent === s, says).catch(() => {}); const now = await row(); ok(`${2 * n} balls: their film begins from its start, says how often they knock together, and plays`, at === 0 && now[0] === `${2 * n}` && now[1] === says && await me.runs('particles'), [at, now, says]);
+    }
     await ask(() => document.querySelector('[data-fig="particles"] .grains-box').click()); ok('a press holds the discs', !await me.runs('particles', 1500));
   });
   await me.step('the curves of the discs', async () => { // the discs stand here

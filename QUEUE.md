@@ -435,8 +435,7 @@ Offsets in time have a sheet of the fluid's pictures each where their copies do 
 - The Ripples are drawn at 0.8 of their size at the second quality and 0.62 at the third (`src/waves-gl.js`): the class of
   his note of Fri 11 Dec, 17:57. The tablet's third quality halves the Jets' pixels in one frame
   (`resolveMaxRenderArea`). On a phone the globe's flow takes every second step at the second quality.
-- The end of a fast drag of the Jets in the half-plane gives the picture back in two steps, 10 to 12 % and 6 % of its
-  sharpness in one frame each (the checks' "no frame is an eighth sharper"); the disc's and the plane's stay under a tenth.
+- The end of a fast drag of the Jets in the half-plane by a **mouse** gives the picture back in two steps: one of them 14 % sharper than the one before (12.8 without a third of a period, 10.8 on the disc). A finger's comes to a stand evenly since Tue 29 Dec 2026 (`slowEvenly`, `src/pattern-gestures.js`); a mouse has a filter of its own, which follows the hand closely on purpose. The last step of the Quotient under a finger is 22 %, of the Clocks 16 and of the Scrolls 15.
 - A cusp's own ink and the globe's are still laid by passes over the whole picture, not by tiles (`src/fluid-gl-ink.js`).
 - The Jets' window of finer ink follows the screen, not the picture's width: on the whole window its grain is coarser.
   It and the tablet's limit of 3.25 million pixels should be written in pixels to the CSS pixel.
@@ -1100,19 +1099,6 @@ infinity). A name whose piece closes today has to keep its old way, or its links
 **Done when** Chrome, WebKit and the page that a link opens list the same generators on `oooo`, `ooooooo`, 400 typed closed names and
 `ooo` after a Cut, all in a test.
 
-### 61. Round a crown's mouth the Surface's print has kinks
-
-Met on 25 December, in the pass over the prints (`REQUESTS.md`, Hub #570), and older than it. On `333∗∞` and `o∗∞` the mirror's loop
-narrows toward its corner at infinity, and there a line of the print runs over the Surface in spikes: the lines of the Quotient, and since
-that day the edges of the Pebbles' stones, which end in teeth
-([`333∗∞`](https://yaroslavvb.github.io/orbiflow/#k=333*i&print=pebbles&tab=surface),
-[`o∗∞`](https://yaroslavvb.github.io/orbiflow/#k=o*i&print=pebbles&tab=surface)). Until then the Pebbles were black at that place, so
-nobody had seen it. In the Pattern the same stones have smooth edges: what is at fault is which place of the pattern each point of the
-figure shows (`src/skin-map.js`, on the sheet of `src/skin-twin.js`).
-
-**Done when** in stills of the Quotient and of the Pebbles on `333∗∞`, `o∗∞` and `22∗∞`, at the laptop's size and close to the mouth, no
-line and no edge of a stone has a spike.
-
 ### 62. Small ones of the pass for faults (26 December)
 
 Found while the full app was gone over (`REQUESTS.md`, Hub #570). All of them are older than it.
@@ -1344,8 +1330,8 @@ Found while the Jets were given nozzles of 0.8 to open with (`REQUESTS.md`, p-7b
 - **Orbiflow Mini does not say that the Mac was busy**, neither in its note nor in its reports (`hear`, `mini/meter/screen.js`; `mini/meter/telemetry.js`). It ignores the helper's word `{"t":"mac","compositor":S}`. The collector takes it from an episode whose `diagnostics.loadContext` has `v: 1` and a `cpuStatus`, "unsupported" for one that does not ask. Done when a visit of Mini under a compositor at .8 says so in both.
 - **The daily page does not read `compositor`** (`slimLoad`, `tools/jerk-daily/lib/load-context.mjs`), so a day like Tue 29 Dec 2026 counts against the page there. That file is device code: a change of it waits for his approval of the lab.
 - **The agents' hotspots do not know a busy Mac** (`assessMachineLoad`, `collector/src/load-context.js`, and its copy in `tools/jerk-daily/lib/load-context.mjs`). The line at the head of the report and each episode say it. Done when a view whose skips are all a busy Mac's stands apart from those that are the page's, as the views under high CPU pressure do.
-- **As a drag slows to a stand one picture of the half-plane is 12.5 % sharper than the one before, where the check allows an eighth** (`sec:2e4b57b2056e`; 100 100 103 116 120 of a hundred). Met before the release of the evening of 29 December, on main itself, on the mini and on the lab machines alike; on 28 December it passed. Done when the step is found that brought it, and is mended there.
-- **On its way back an unfolding pillow does not show the picture of its way out** (`sec:c89457d32ec4`, `ooo`, `3333`, `2223` and `237`: 1 to 9 levels apart where less than 1 is allowed). So on main and on the page of that release alike, two runs in two on a busy mini, each time on other surfaces. Done when it is known whether the page or the clock of the check does it.
+- **The bands x∗2∞ and x∗∞∞ still have teeth by the mouth of their open end** (Tue 29 Dec 2026, Hub #640): laid out like the others they turned over along the sliders, by up to a tenth.
+- **Under Plain with the scissors on, a tube with corners on both its mirrors shows its white ring at the middle beside the cut** (Tue 29 Dec 2026, Hub #640), wherever the cut does not lie there (∗∞∗2, ∗2∞∗3, ∗∞∗∞): the ring is the bare figure's, and has to go as the cut opens (`src/body-tints.js`, `rimOf`).
 
 **Done when** each is mended, or tried and found right.
 
@@ -1355,6 +1341,17 @@ Found while the Jets were given nozzles of 0.8 to open with (`REQUESTS.md`, p-7b
 - *Why.* The figure wears one picture of the Pattern, 2,048 px a side at the most (`FINEST`, `src/torus-print.js`), drawn anew in every frame, and a long neck, a funnel or a cusp shows a small part of it large. At rest a print that does not flow has up to eight finer ones (`src/fine-coat.js`); one that flows has none. On eight surfaces (`ff`, `f∗`, `23∞`, `∗23∞`, `o2222`, `oof`, `oooo`, `ooooooo`) the ink itself has only 512 texels a side besides.
 - *What may do.* In each frame one more picture, small, about the place that the figure enlarges most on the side that is seen (`finePlaces`, `src/fine-pictures.js`, knows such places). A larger picture for all would cost the card four times as much, and a busier card loses more pictures on his laptop (Hub #624).
 - *Done when* no figure of the catalogue has more than 2 px to a texel there where it is seen, for no more than 2 ms of the card a frame.
+
+### 76. What a picture asks the card for (29 December)
+
+Found while the flat Quotient was made one mesh (`REQUESTS.md`, n-1229-164402).
+
+- **Places written into a buffer that the card may still read.** The flat Quotient did it 37 times a picture; `src/chain-gl-flat.js` has three buffers in turn now. The other prints of the strands' painter still do it, counted at the phone's size: the Kagome 6 to 11 times a picture, the Pebbles of `o` and `2222` 8 and of the other wallpapers 6, Drops and the Weave 6 to 8, the Ripples 2 to 8, Rings and the Chainmail 3 or 4; and the Pebbles of `∗∗` and its like while a stone is chosen. The sheets of the hyperbolic plane (`src/chain-gl-sheets.js`) write once a picture, always into the same buffer. Nobody has seen any of these stand on a phone. Begin with a visit to them on the Pixel 10, and the telemetry's draws and queue of the card.
+- **What asks for the most calls now**, by `data/budgets.json` on the phone's class: Unfold's open copies of `23∞` in the Jets, 9,700 a frame under a hand; Draw on `3333` with three colors 5,800 under Play, 2,400 without, and 2,500 on `o3×`; the Surface and the scissors on it under a hand 500 to 2,000, in up to 330 passes a frame; Zip it up 500 to 1,300. By the count of 29 Dec the Jets on the ball of `432` with halves and time turned round, 1,750 in 106 draws.
+- **Every other view makes one program more than its budget says.** Clean main at `b9582a2` was two over, just under what may be; with `flatSheet` it is three. The views of the gate's sample that go over have new numbers; the night's run over all of them will name the others, and they are to be set then.
+- **The canvas's softer picture between two prints that share no program.** The first time that a device draws with a program on the canvas, the print that needs it is the 2D canvas's for one to seven pictures. The shutters have a way round it (`chain-gl-programs.js`, `underPicture`: a page at rest paints its picture once more over that draw), the prints have not. On the flat plane it is `flatSheet`, `comma` and `ribbon`; on the hyperbolic one the sheets'. He has not named it, and a second visit that has come to rest has none.
+
+**Done when** each is mended, or tried on the Pixel 10 and found right.
 
 ## Waits on his word
 

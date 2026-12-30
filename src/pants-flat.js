@@ -234,7 +234,8 @@ function cellEntry(cell) {
   let reach = 0;
   for (const s of strands) for (const x of s) { const r = Math.hypot(x[0] - c[0], x[1] - c[1]); if (r > reach) reach = r; }
   for (const s of strands) s.reach = reach;
-  return { entry: Object.assign(strands, { strands: true, reach }), pieces };
+  // (apart: between two copies of a cell stands another feature's. But the cone point's of 2∗22 lies beside its own mirror image: chain-gl-flat.js)
+  return { entry: Object.assign(strands, { strands: true, reach, apart: cell.mirrors !== 'walls' }), pieces };
 }
 
 // ---- the layer
