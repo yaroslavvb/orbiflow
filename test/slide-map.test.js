@@ -205,6 +205,27 @@ test('the shader has the same place as the map, to the digits of a card: inside,
   for (const kind of [COLLAR, CUSP, FUNNEL]) assert.ok(seen.has(kind), `no end of the kind ${kind}`);
 });
 
+test('where two tiles lie over one place, a hair to either side of a line that they share, both have the same ink for it: which of them is drawn last is a matter of the list', () => {
+  // (a tile is laid a little over its sides, for the numbers of a card are not to leave a gap between two. 22f's has nothing in it but what lies beyond its waist, and took a place on this side of that for its own, which does not change: a row of texels along the waist had
+  // the ink of up to a tenth of a unit from there, a dashed line through the plumes on the band, for good on a print that is stopped. The tests of the map left such a tile out. Found by eye, Wed 30 Dec 2026)
+  const card = shader(SLIDE_FS), R = rng(12); let twice = 0;
+  for (const sig of ['22f', 'oo', 'o2', '*2223', 'oi', '22*i', 'off', '23x', 'oof', '***']) for (const way of ['Length', 'Twist']) {
+    const m = makeModel(parseSignature(sig)); refresh(m); const c = { ...cutsOf(m)[0] }, a = buildFluidDomain(m), mid = middleOf(m); if (way === 'Twist' && !twists(c)) continue;
+    if (way === 'Twist') setTw(m, c.id, (c.tw || 0) + 0.06, true); else setLen(m, c.id, c.len * 1.2, true); refresh(m);
+    const b = buildFluidDomain(m), pa = picToDomMatrix(m, a), pb = picToDomMatrix(m, b), { map: { hexes }, tiles: [all] } = slideBetween(m, a, pa, b, pb, waysBetween(a, pa, b, pb), mid), told = hexes.map(hexagonTold), laid = hexes.map((h) => coverOf(h).length > 0), near = all.filter((t) => t.A[8] < Math.cosh(2)); let n = 0;
+    for (let i = 0; i < 120; i++) {
+      const t = near[Math.floor(R() * near.length)], h = hexes[t.y]; if (!laid[t.y]) continue; const k = Math.floor(R() * h.m), on = onSide(h, k, 0.05 + 0.9 * R()), by = 0.0038 * (R() - 0.5), P = apply(t.A, unitPt([0, 1, 2].map((j) => on[j] + by * h.lines[k][j]))), read = [];
+      for (const q of all) {
+        if (!laid[q.y] || q.A[8] * P[2] > 80) continue; const p = apply(inv(q.A), P); if (p[2] > 12) continue;
+        card.set(told[q.y]); if (!card.call('isBeside', p)) read.push(unitPt(apply(q.B, card.call('slideOnto', p, q.par ? -1 : 1))));
+      }
+      if (read.length > 1) n++; for (const q of read) assert.ok(dist(q, read[0]) < (sig === '22f' ? 2e-5 : 2.6e-3), `${sig}, a ${way}: ${by.toFixed(4)} over side ${k} two tiles have the ink of two places, ${(230 * dist(q, read[0])).toFixed(1)} px apart`);
+    }
+    twice += n; assert.ok(n > 15, `${sig}, a ${way}: ${n} places under two tiles`);
+  }
+  assert.ok(twice > 700, `${twice} places`);
+});
+
 test('and the shader of the window has its charts as the window has them', () => {
   const card = shader(SLIDE_WINDOW_FS), R = rng(4);
   for (const mode of [WIN_DISC, WIN_UHP, WIN_BAND]) for (let i = 0; i < 20; i++) {

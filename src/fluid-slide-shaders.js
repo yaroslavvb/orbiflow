@@ -35,10 +35,12 @@ void main() {
   gl_Position = vec4(at * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
+/** So far over its sides a tile has its places still: a card's numbers leave no gap between two then. */
+const OVER_SIDE = 2e-3;
 /** The hexagon that a tile is of (slide-map.js, hexOf), and the map of a place `p` in its middle's frame, on the front (way 1) or the back (-1), into the hexagon that was. isBeside: the place is another tile's. */
 export const SLIDE_MAP_GLSL = `
 uniform int uSides;                      // (0: a tube, which has none)
-uniform int uRigid;                      // (the hexagon is the same in both shapes)
+uniform int uRigid;                      // (the hexagon is the same in both shapes, or has nothing in it)
 uniform vec4 uLine[${MOST_SIDES}];                  // a side's line, the hexagon on its positive side; and the sine of the angle at its first corner
 uniform vec4 uCorner[${MOST_SIDES}];                // that corner in the hexagon that was; and how many times as long the side was
 uniform vec3 uSide[${MOST_SIDES}];                  // cosh and sinh of how long the side is, and how long it was
@@ -49,11 +51,13 @@ float slideDot(vec3 a, vec3 b) { return a.x * b.x + a.y * b.y - a.z * b.z; }
 // (a card's own asinh has no digit left far to the left)
 float slideArsinh(float x) { float a = abs(x); return sign(x) * log(a + sqrt(a * a + 1.0)); }
 int endSide(int i) { return int(uEnd[i].y + (uEnd[i].y < 0.0 ? -0.5 : 0.5)); }
-bool isPast(int i, vec3 p) { int k = endSide(i); return uEnd[i].x > ${COLLAR}.5 && (k < 0 || slideDot(p, uLine[k].xyz) < 1e-6); }
+// (a hexagon with nothing in it, 22f's, is laid a hair over its waist too, as every tile is over its sides (isBeside), and has the ink there by what lies beyond alone: it is drawn along the waist on either side of that alike. Taken as the hexagon's own, which does
+//  not change, a row of texels along the waist had the ink of up to a tenth of a unit from there: a dashed line through the plumes wherever no window of finer ink hid it, Wed 30 Dec 2026. In one that is the same in both shapes the two ways are one)
+bool isPast(int i, vec3 p) { int k = endSide(i); return uEnd[i].x > ${COLLAR}.5 && (k < 0 || slideDot(p, uLine[k].xyz) < (uRigid != 0 ? ${2 * OVER_SIDE} : 1e-6)); }
 bool isBeside(vec3 p) {
   for (int k = 0; k < ${MOST_SIDES}; k++) {
     if (k >= uSides) break;
-    if (slideDot(p, uLine[k].xyz) >= -2e-3) continue;
+    if (slideDot(p, uLine[k].xyz) >= -${OVER_SIDE}) continue;
     bool goesOn = false;
     for (int i = 0; i < 3; i++) if (uEnd[i].x > ${COLLAR}.5 && endSide(i) == k) goesOn = true;
     if (!goesOn) return true;
