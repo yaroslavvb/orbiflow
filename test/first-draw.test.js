@@ -149,7 +149,7 @@ test('by the time that its first draws take it is known whether the system has k
   assert.equal(blind.isTold(), false, 'a card without fences never says');
   t.mock.method(pace, 'isKept', () => true);
   const turns = createTurns(slowCard().gl, { card: new Set(), met: createMet({ storage: () => drawer({ 'orbiflow.card': JSON.stringify({ browser: 'one', met: ['met'] }) }), browser: 'one' }), pace });
-  assert.deepEqual([turns.isKnown('met', 1e6), turns.isKnown('new', 12000), turns.isKnown('new', 12001)], [true, true, false], 'and by that word no more goes in one than tells');
+  assert.deepEqual([turns.isKnown('met', 1e6), turns.isKnown('new', 24000), turns.isKnown('new', 24001)], [true, true, false], 'and by that word no more goes in one than the longest program has');
   assert.equal(thePace.isKept(), false, 'the page has one pace for all its contexts');
 });
 

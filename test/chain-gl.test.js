@@ -978,7 +978,7 @@ test('at rest what the short list is drawn with has its first draws onto the can
   for (const until = Date.now() + 5000; !asked && Date.now() < until;) { chain.firstDraw(firstOfPress({ kind: 'H', chart: 'disc' }), { links: linkedForPress({ kind: 'H', chart: 'disc' }), paintAgain: () => false }); await new Promise((r) => setTimeout(r, 4)); }
   assert.equal(asked, 1);
 });
-test('and where the system has kept what is built of them they go under a picture or two, as much source under each as tells whether it has, and a press that comes before that waits for none of them', async (t) => {
+test('and where the system has kept what is built of them they go under a picture or two, as much source under each as the longest of them has, and a press that comes before that waits for none of them', async (t) => {
   const { firstOfPress, linkedForPress } = await import('../src/plan-pane.js'), { thePace } = await import('../src/first-draw.js');
   let isKept = true;
   t.mock.method(thePace, 'isKept', () => isKept);
@@ -998,8 +998,8 @@ test('and where the system has kept what is built of them they go under a pictur
   isKept = true;
   let again = 0;
   const rests = (how) => upTo(() => chain.firstDraw(firstOfPress({ kind: 'E', chart: 'plane', ...how }), { links: linkedForPress({ kind: 'E', chart: 'plane' }), paintAgain(under) { again++; under(); return true; } }));
-  assert.deepEqual([await rests(), again], [Array(4).fill('canvas'), 3], 'those of the short list but the Weave\'s own, which its picture has made');
-  assert.deepEqual([(await rests({ whole: true })).sort(), again], [['canvas', 'canvas', 'light', 'light', 'light'], 7], 'and of the long one: the marks, and the three of the picture of one piece');
+  assert.deepEqual([await rests(), again], [Array(4).fill('canvas'), 2], 'those of the short list but the Weave\'s own, which its picture has made');
+  assert.deepEqual([(await rests({ whole: true })).sort(), again], [['canvas', 'canvas', 'light', 'light', 'light'], 5], 'and of the long one: the marks, and the three of the picture of one piece');
 });
 
 // (at the page's other address the system had what the Jets are opened with, and nothing of the prints that nobody had pressed there: by the time of the first the page took it to have the others, drew with them beside the Jets, and those stood for 0.39 s

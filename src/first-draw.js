@@ -97,6 +97,8 @@ const contexts = new WeakMap();
  * alone (2345's Jets stood there for 0.39 s, Wed 30 Dec 2026).
  */
 const TELLING = 12000, KEPT_MS = 1.8, LOOK_MS = 40;
+/** By the time's word alone so much source goes to it in one, and no more: as much as the longest of the painter's programs has by itself. Where the word is wrong the page stands no longer than for that one. */
+const IN_ONE = 24000;
 export function createPace() {
   let signs = 0, ms = 0, met = 0;
   const isQuick = () => 1000 * ms < KEPT_MS * Math.max(signs, TELLING);
@@ -189,8 +191,8 @@ export function createTurns(gl, { now = nowMs, card = theCard, met = metBefore, 
     noted(key = '', weight = 0) { pace.noteMet(weight); if (key && !met.has(key)) met.add([key]); },
     /** Whether the card made what goes by this key on an earlier visit. */
     isMet: (key) => met.has(key),
-    /** … or takes next to nothing for it all the same (createPace). `sum`: of so much source together, by the time's word no more than tells in one go. */
-    isKnown: (key, sum = 0) => met.has(key) || (sum <= TELLING && pace.isKept()),
+    /** … or takes next to nothing for it all the same (createPace). `sum`: of so much source together. */
+    isKnown: (key, sum = 0) => met.has(key) || (sum <= IN_ONE && pace.isKept()),
     /** Whether the card is through with all that a picture waits for. (Nothing more is given to it here.) */
     isThrough: () => through() && !waiting.some((w) => !w.last),
     /**
