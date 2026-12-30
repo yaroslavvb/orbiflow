@@ -183,5 +183,8 @@ test('where a fast stream turns its side goes on evenly from one step to the nex
     const at0 = (at) => ribbon(lay, at), nozzle = sideOf(at0, 0), dye = picture((x, y) => at0([x, y])), there = picture((x, y) => hat({ ...step, uDye: dye }, [x, y])), after = picture((x, y) => mended({ ...step, uDye: dye, uDyeHat: there }, [x, y]));
     const both = (at) => { const now = at0(at); return now + (1 - now) * after([at[0] / RES, at[1] / RES])[0]; }, off = [0.3, 0.5, 0.7, 0.9, 1, 1.1, 1.3, 1.5, 1.7].map((k) => sideOf(both, k) - nozzle);
     assert.ok(Math.max(...off.map(Math.abs)) < 0.3, `${R} cells out, ${(R * turn).toFixed(0)} a step: the side of two lays is ${off.map((v) => v.toFixed(2)).join(' ')} cells off along the two steps`);
+    // (the way on ends where the way back began: on ink that only rises across the picture nothing is lost by the way back, and nothing is there to mend. By the way back's own flow the way on missed that by 10 cells here, and the side above did not tell)
+    const mends = [[1, 0], [0, 1]].flatMap(([a, b]) => { const rise = 1 / (4 * R), ramp = picture((x, y) => 0.5 + rise * (a * (x - RES / 2) + b * (y - RES / 2))), went = picture((x, y) => hat({ ...step, uDye: ramp }, [x, y])); return [0, 0.4, 0.8, 1.2].map((k) => { const at = [RES / 2 + R * Math.cos(k), RES / 2 + R * Math.sin(k)]; return (mended({ ...step, uDye: ramp, uDyeHat: went }, at) - went(at.map((v) => v / RES))[0]) / rise; }); });
+    assert.ok(Math.max(...mends.map(Math.abs)) < 0.25, `${R} cells out, ${(R * turn).toFixed(0)} a step: ink that has lost nothing is mended by ${mends.map((v) => v.toFixed(2)).join(' ')} cells`);
   }
 });
