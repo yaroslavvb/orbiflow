@@ -183,7 +183,8 @@ test("no ground shows between a stone and its line, whose finer pieces the fill 
     const m = makeModel(sig), det = m.euclid && !isFrieze(m) ? modelOfEuclid(m.st).det : 0, cellScale = det > 4.01 ? 2 / Math.sqrt(det) : 1;
     for (const { stone, line } of stonesOf(sig)) for (const { W, H, dpr } of sizes.slice(0, -1)) {
       const scaleE = flatFit(W, H, { cellScale });
-      draw([stone], { W, H, dpr, scaleE });
+      // (without its inks, for the strands to draw it: a stone with one of its own is in a mesh of the same corners, chain-gl-flat.test.js)
+      draw([Object.assign(stone.map((p) => Object.assign(p.slice(), p, { color: undefined, flipColor: undefined })), { strands: true })], { W, H, dpr, scaleE });
       const shows = groundBetween(beyondFill('E', fills[0], line) * scaleE, dpr);
       assert.ok(shows < 0.05, `${sig}, ${W} x ${H}: ${shows} of the ground is seen`);
     }
