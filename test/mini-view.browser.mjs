@@ -486,5 +486,15 @@ await probe({
     assert.equal(await focusOf(page), 'log');
     await page.keyboard.press('Escape');
     assert.equal(await focusOf(page), 'view');
+    // F opens this view in the full app, but in the field of the symbol it is a letter of fff.
+    const full = 'https://yaroslavvb.github.io/orbiflow/';
+    await page.route(full + '**', (route) => route.fulfill({ contentType: 'text/html', body: 'the full app' }));
+    await page.locator('#symbol').fill('');
+    await page.press('#symbol', 'f');
+    assert.equal(await page.inputValue('#symbol'), 'f');
+    await page.press('#symbol', 'Escape');
+    await page.press('#play', 'f');
+    await page.waitForURL((url) => url.href.startsWith(full));
+    assert.match(page.url(), /#k=\*642&print=clocks&chart=disc&.*marks=1&dec=0&v=/);
   },
 });

@@ -37057,3 +37057,23 @@ By principle: 0 and 1, all 237 lines; 6, the star answers a tap, 44 px wide; 7, 
 **Not tried**: his devices, and Safari itself.
 
 **Waiting for his look** · the laptop in Chrome: [Jacob's ladder on `oo`](https://yaroslavvb.github.io/orbiflow/#k=oo&tab=surface&sv=jacobs_ladder), the pointer on the star · [the board of `237`](https://yaroslavvb.github.io/orbiflow/#k=237&tab=surface&sv=eightfold_way) · [the wall](https://yaroslavvb.github.io/orbiflow/surfaces/#infinity).
+
+## Wed 30 Dec 2026, 14:04, spoken · n-1230-140457 · F in Orbiflow Mini opens the same view in the full app · Hub #665
+
+> Feedback to Orbiflow: in the full version, pressing M takes me to Mini. In the Mini, pressing F should take me to full.
+
+**Telemetry**, 14:00 to 14:09: the laptop in Chrome, on `∗532` on the globe, in the full app (builds `944da6d`, `51e1f77`) and in Orbiflow Mini (build `a064e7e0`) by turns. The nearest episode, 47225, is Mini's Quotient there, ended 14:04:28; `node tools/repro-episode.mjs 47225`.
+
+**What it was.** M in the full app opens the view in Mini since 28 December. The way back was only the word "Full" beside Mini's title, for the mouse or a finger.
+
+**Class.** The two keys that lead from one app to the other, wherever each page stands: on GitHub Pages, and in Spacesheep's frame.
+
+**Built.** F in Mini presses "Full" ([`mini/ui.js`](mini/ui.js)), so it opens what that opens: the same surface, print, chart, place, zoom, inks and marks. In the field of the symbol it stays a letter, for `fff`. It does nothing while the book is open, and Cmd or Ctrl with F is still the browser's search. The words over "Full" name the key.
+
+By principle: 0, both ways and both hosts; 6, the tap on "Full" is as before; 9, one word in the hint and one in the README.
+
+**Checked.** The browser test of Mini's keys presses F over the picture and in the field, and reads the address that it leads to; all 14 parts of that file, Mini's 240 tests and 46 beside them pass. In Spacesheep's frame, on the live page with this line put in, F led to the full app's space.
+
+**Not tried**: his devices, Safari, and a keyboard on the iPad.
+
+**Waiting for his look** · the laptop: [`∗532` on Mini's globe](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*532&print=quotient&chart=globe), then F, then M.

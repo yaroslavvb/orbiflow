@@ -194,7 +194,7 @@ In Chrome and in the iPad app a picture is drawn right after the browser has tak
 
 **A mouse drags the picture and its wheel zooms.** With Shift the wheel turns it. On a trackpad two fingers slide it and a pinch zooms. There a slide with Shift turns the picture, and one with Cmd, Ctrl or Alt zooms.
 
-**The keyboard has four keys.** Space pauses, R goes to the middle, G shows the generators on the picture, and Esc brings the toolbar back.
+**The keyboard has five keys.** Space pauses, R goes to the middle, G shows the generators on the picture, and Esc brings the toolbar back. F opens the same view in the full app, and M there opens it here.
 
 **Play goes on under the hand.** It gathers its pace in a third of a second, and a flick gives it a new direction. An angle, on the dial and in a link, tells where the picture goes, and a path with a name takes it the same way as in the full app. When nobody has picked one, a plane slides to the left along its shortest line, and the other surfaces go along a glide, or round the first cone, corner or cusp of their symbol. On Riemann’s sphere a flick only rolls the ball, and Play keeps its axis on it, so an angle there is that of the plane that lies on it. A motion that is chosen in its card starts it at once.
 

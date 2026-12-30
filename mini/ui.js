@@ -39,7 +39,7 @@ export function ui(viewer, fit, recount) {
   const fullApp = el('a#full-app', 'Full', {
     href: fullAddress(),
     target: '_top',
-    title: 'Open this view in the full Orbiflow',
+    title: 'Open this view in the full Orbiflow (F)',
     onpointerenter: address,
     onfocus: address,
     onclick: address,
@@ -147,6 +147,7 @@ export function ui(viewer, fit, recount) {
     if (event.target.id === 'symbol') return;
     if (event.code === 'KeyG') flip('marks');
     if (event.code === 'KeyR') reset();
+    if (event.code === 'KeyF') fullApp.click();
     if (event.code === 'Space' && !event.target.closest('button')) {
       event.preventDefault();
       flip('paused');
