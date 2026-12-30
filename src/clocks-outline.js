@@ -125,6 +125,9 @@ export function limbRun(g, pts, n, a, b, start, back, limb) {
   }
 }
 
+/** Into the path `to` what was traced into another one, `path`: by one call at each of its places `at` (the matrices that addPath takes), or as it stands (null). */
+export function stamp(to, path, at) { if (!at) to.addPath(path); else for (const m of at) to.addPath(path, m); }
+
 /** The scroll's own outline in its own frame, for each fineness: its points as one array (x, y pairs), and as a closed path with straight sides. */
 let canonPts = null, canonP = null;
 export function canonPoints() {

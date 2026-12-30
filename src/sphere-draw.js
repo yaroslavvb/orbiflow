@@ -10,7 +10,7 @@ import {
   MARK_FILL, MARK_REACH, MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale,
   mirrorInk, glideInk, dashPen, glowInk, plateInk, markInks, markGlowInk, markGlow, markShape, CHOSEN_FROM, CHOSEN_LEAST,
 } from './marks.js';
-import { sphereMarkAxes, rotatedAxes, appendSphereMark, appendMarkRim, globeMarkRadius, chartMarkSize, roomOnBall } from './sphere-marks.js';
+import { sphereMarkAxes, rotatedAxes, appendSphereMark, appendMarkRim, layMark, globeMarkRadius, chartMarkSize, roomOnBall } from './sphere-marks.js';
 import { sphereDashBucket, sphereDashSpec, traceSphereProjectedDashes, sliceLiftedPeirceDashes, stampPeirceDashes } from './sphere-dashes.js';
 import { edgeInk, fillBand, featureCount, conesByFeature, collarPlaces, outlinesFirst, recordMarkStat, openChart, shutAt, strokeRim, GLOW_WIDE } from './paint-2d.js';
 import { litEntries } from './scene-by-feature.js';
@@ -44,6 +44,8 @@ const NOT_ONE = new Set();
 export const chosenOn = (o) => (o.sel && o.sel.cones) || NOT_ONE;
 export const chosenLine = (o) => !!(o.sel && o.sel.cuts && o.sel.cuts.size);
 
+/** Is it a picture of a motion, and no more than that? What lies on the ball is laid by the browser then, one call for all of a kind, and point by point where it stands. */
+export const movesNow = (o) => o.rest === false;
 /** How the sphere is turned in a draw. */
 const viewOf = (o) => o.sphereView || (o.scene && o.scene.view) || [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
@@ -267,9 +269,9 @@ export function recordSphereMark(markStats, list, most, c, ord, px, py, r, axes,
 /**
  * Lay the marks of a picture of the ball (recordSphereMark): in three steps of strength, those that are lit apart, and of each first the lines round them all and then themselves; and over them the badges of the high orders. most: the picture's largest mark.
  * The line is laid as the ball has it, wide where the mark is and thin where the ball turns away, as the card's six faces have it. Under all of them lies the glow of those that are chosen, `sel`, as it does on the plane (marks.js, markGlow):
- * until Mon 28 Dec 2026 a ball said what was chosen by its name alone.
+ * until Mon 28 Dec 2026 a ball said what was chosen by its name alone. In a picture that `moves` each goes by one call (sphere-marks.js, layMark).
  */
-export function laySphereMarks(ctx, list, { ink, ground, dark, most, colors, sel = NOT_ONE }) {
+export function laySphereMarks(ctx, list, { ink, ground, dark, most, colors, sel = NOT_ONE, moves = false }) {
   if (sel.size) for (const { f, n, x, y, r, axes } of list) {
     if (!sel.has(f) || !(r >= CHOSEN_FROM * most)) continue;
     const large = Math.max(CHOSEN_LEAST * most, r);
@@ -277,15 +279,15 @@ export function laySphereMarks(ctx, list, { ink, ground, dark, most, colors, sel
     if (marked(n)) markShape(ctx, n, 0, 0, large, 0); else ctx.arc(0, 0, large, 0, TAU);
     ctx.lineJoin = 'round'; ctx.lineWidth = markGlow(large, most); ctx.strokeStyle = markGlowInk(dark); ctx.stroke(); ctx.restore();
   }
+  const fillAll = (some, append) => {
+    if (moves) { const path = new Path2D(); for (const m of some) append(path, m, layMark); ctx.fill(path); return; }
+    ctx.beginPath(); for (const m of some) append(ctx, m, appendSphereMark); ctx.fill();
+  };
   for (let step = 0; step < MARK_FADE_MULTS.length; step++) for (const lit of [false, true]) {
     const some = list.filter((m) => !m.isBadge && m.lit === lit && markFadeBucket(m.alpha) === step), inks = markInks(lit, ink, dark);
     if (!some.length) continue;
-    ctx.beginPath();
-    for (const { n, x, y, r, axes } of some) appendMarkRim(ctx, n, x, y, r, axes, markRim(r, most) / 2);
-    ctx.fillStyle = inks.rim; ctx.globalAlpha = MARK_FADE_MULTS[step]; ctx.fill();
-    ctx.beginPath();
-    for (const { n, x, y, r, axes } of some) appendSphereMark(ctx, n, x, y, r, axes);
-    ctx.fillStyle = inks.ink; ctx.globalAlpha = MARK_FILL * MARK_FADE_MULTS[step]; ctx.fill();
+    ctx.fillStyle = inks.rim; ctx.globalAlpha = MARK_FADE_MULTS[step]; fillAll(some, (path, { n, x, y, r, axes }, append) => appendMarkRim(path, n, x, y, r, axes, markRim(r, most) / 2, append));
+    ctx.fillStyle = inks.ink; ctx.globalAlpha = MARK_FILL * MARK_FADE_MULTS[step]; fillAll(some, (path, { n, x, y, r, axes }, append) => append(path, n, x, y, r, axes));
     ctx.globalAlpha = 1;
   }
   for (const b of list) {
@@ -708,7 +710,7 @@ function paintStereoMarks(ctx, { G, o, ground, ink, dark, markStats, zCut }, sc)
     if (!(rRes.alpha > 0)) continue;
     recordSphereMark(markStats, list, most, c, o.orders ? o.orders[c.f] : (c.order || 0), px, py, Math.min(rRes.r, room[c.f] * k), sphereMarkAxes(G, c.T, c.p), 1, rRes.alpha);
   }
-  laySphereMarks(ctx, list, { ink, ground, dark, most, colors: o.colors, sel: chosenOn(o) });
+  laySphereMarks(ctx, list, { ink, ground, dark, most, colors: o.colors, sel: chosenOn(o), moves: movesNow(o) });
   return list.length > 0;
 }
 
@@ -955,13 +957,16 @@ function peirceViewKey(o, viewS, isFluid, marksOff, rBucket = 0) {
   return vk;
 }
 
-/** The sphere's curves lifted into the chart: lifted again when the view, the print or a collar changed, never by a pan. */
+/**
+ * The sphere's curves lifted into the chart: lifted again when the view, the print or a collar changed, never by a pan. (A print with no collars hands over an empty list, another one with every picture: until Tue 29 Dec 2026
+ * that was taken for other collars, and in the Jets, the Scrolls, the Clocks and Draw every mirror went through an elliptic integral anew in each picture of a slide, a fifth to a third of all their script on his phone.)
+ */
 function peirceLifts(cache, { G, o, viewS, isFluid, marksOff }) {
-  const most = markMost(G.W, G.H), sheet = sheetOf(G.chartId), vk = sheet.name + '|' + peirceViewKey(o, viewS, isFluid, marksOff, `${sphereDashBucket(G.RpxBase)}/${bandRadius(G.RpxBase)}/${most}`);
-  if (cache.key !== vk || cache.collar !== o.collar || cache.commas !== o.sphereCommas || cache.weave !== o.sphereWeave) {
+  const most = markMost(G.W, G.H), sheet = sheetOf(G.chartId), vk = sheet.name + '|' + peirceViewKey(o, viewS, isFluid, marksOff, `${sphereDashBucket(G.RpxBase)}/${bandRadius(G.RpxBase)}/${most}`), collar = o.collar?.length ? o.collar : null;
+  if (cache.key !== vk || cache.collar !== collar || cache.commas !== o.sphereCommas || cache.weave !== o.sphereWeave) {
     cache.data = buildPeirceCache(sheet, o, viewS, isFluid, marksOff, G.RpxBase, most);
     cache.key = vk;
-    cache.collar = o.collar;
+    cache.collar = collar;
     cache.commas = o.sphereCommas;
     cache.weave = o.sphereWeave;
   }
@@ -1019,11 +1024,11 @@ function stampPeirceFill(path, lifted, tiles, G, roundOutline, wantRound = false
 }
 
 /** Stamp the mirrors, or the glides, of the sphere's scene over the tiles and stroke their dashes. Was any seen? */
-function strokePeirceLines(ctx, lines, tiles, G, width, ink, glow = null) {
+function strokePeirceLines(ctx, lines, tiles, G, width, ink, glow, moves) {
   if (!lines.length) return false;
   const path = new Path2D();
   let any = false;
-  for (const l of lines) if (stampPeirceDashes(path, l, tiles, G, tileBBoxVisible)) any = true;
+  for (const l of lines) if (stampPeirceDashes(path, l, tiles, G, tileBBoxVisible, moves)) any = true;
   if (any) strokeSphereDashes(ctx, path, width, ink, glow);
   return any;
 }
@@ -1103,7 +1108,7 @@ function paintPeirceCones(ctx, { G, o, ground, ink, dark, markStats }, cones, ti
       recordSphereMark(own ? markStats : null, list, most, c, o.orders ? o.orders[c.f] : c.order, px, py, Math.min(rRes.r, room[c.f] * S * c.kScale), rotatedAxes(s > 0 ? c.ang : c.ang + Math.PI), 1, rRes.alpha);
     }
   }
-  if (ctx) laySphereMarks(ctx, list, { ink, ground, dark, most, colors: o.colors, sel: chosenOn(o) });
+  if (ctx) laySphereMarks(ctx, list, { ink, ground, dark, most, colors: o.colors, sel: chosenOn(o), moves: movesNow(o) });
   return list.length > 0;
 }
 
@@ -1121,10 +1126,11 @@ function layPeirceOverlay(ctx, p, C, cache) {
   const tW = Math.max(16, Math.round(periodPx * tileDpr));
   const colKey = Array.isArray(o.colors) ? o.colors.join(',') : '';
   const ordKey = Array.isArray(o.orders) ? o.orders.join(',') : '';
-  const glow = chosenLine(o) ? glowInk(dark) : null, most = markMost(W, H), oKey = `${cache.key}|${Math.round(S * 4)}|${tW}|${most}|${dark ? 1 : 0}|${ink}|${ground}|${o.mirrorInk || ''}|${colKey}|${ordKey}|${[...chosenOn(o)].join()}`;
+  const moves = movesNow(o), glow = chosenLine(o) ? glowInk(dark) : null, most = markMost(W, H), oKey = `${cache.key}|${Math.round(S * 4)}|${tW}|${most}|${dark ? 1 : 0}|${ink}|${ground}|${o.mirrorInk || ''}|${colKey}|${ordKey}|${[...chosenOn(o)].join()}`;
   if (!cache.overlayCanvas) cache.overlayCanvas = whenEmptied(document.createElement('canvas'), () => { cache.overlayKey = ''; });
   const oc = cache.overlayCanvas;
-  if (cache.overlayKey !== oKey || oc.width !== tW || oc.height !== tW) {
+  // (one that was laid in a motion is laid anew, point by point, once the picture stands)
+  if (cache.overlayKey !== oKey || oc.width !== tW || oc.height !== tW || (cache.overlayMoved && !moves)) {
     if (oc.width !== tW || oc.height !== tW) { oc.width = tW; oc.height = tW; }
     const octx = oc.getContext('2d');
     octx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1136,10 +1142,10 @@ function layPeirceOverlay(ctx, p, C, cache) {
     const tileG = { W: periodPx, H: periodPx, cx: 0, cy: periodPx, S, ox: 0, oy: 0 };
     const pTiles = [];
     for (let m = -1; m <= 3; m++) for (let n = -1; n <= 3; n++) pTiles.push({ s: ((m + n) & 1) === 0 ? 1 : -1, u: m * PEIRCE_TILE, v: n * PEIRCE_TILE, even: ((m + n) & 1) === 0 });
-    strokePeirceLines(octx, C.mirrors, pTiles, tileG, dashPen(AS_OVER_FLUID, most), o.mirrorInk || mirrorInk(dark, AS_OVER_FLUID), glow);
-    strokePeirceLines(octx, C.glides, pTiles, tileG, dashPen(AS_OVER_FLUID, most), glideInk(dark, AS_OVER_FLUID), glow);
+    strokePeirceLines(octx, C.mirrors, pTiles, tileG, dashPen(AS_OVER_FLUID, most), o.mirrorInk || mirrorInk(dark, AS_OVER_FLUID), glow, moves);
+    strokePeirceLines(octx, C.glides, pTiles, tileG, dashPen(AS_OVER_FLUID, most), glideInk(dark, AS_OVER_FLUID), glow, moves);
     paintPeirceCones(octx, p, C.cones, pTiles, tileG);
-    cache.overlayKey = oKey;
+    cache.overlayKey = oKey; cache.overlayMoved = moves;
   }
   const baseLeft = cx + S * ox, baseBot = cy - S * oy;
   const pMin = Math.floor(-baseLeft / periodPx), pMax = Math.floor((W - baseLeft) / periodPx);
@@ -1168,8 +1174,8 @@ function drawPeirce(ctx, p, cache) {
     seen = C.mirrors.length > 0 || C.glides.length > 0 || C.cones.length > 0;
   } else if (!marksOff) {
     const lineW = dashPen(AS_OVER_FLUID, markMost(W, H)), glow = chosenLine(o) ? glowInk(dark) : null;
-    if (strokePeirceLines(ctx, C.mirrors, tiles, G, lineW, o.mirrorInk || mirrorInk(dark, AS_OVER_FLUID), glow)) seen = true;
-    if (strokePeirceLines(ctx, C.glides, tiles, G, lineW, glideInk(dark, AS_OVER_FLUID), glow)) seen = true;
+    if (strokePeirceLines(ctx, C.mirrors, tiles, G, lineW, o.mirrorInk || mirrorInk(dark, AS_OVER_FLUID), glow, movesNow(o))) seen = true;
+    if (strokePeirceLines(ctx, C.glides, tiles, G, lineW, glideInk(dark, AS_OVER_FLUID), glow, movesNow(o))) seen = true;
     if (C.cones.length && paintPeirceCones(ctx, p, C.cones, markTiles, G)) seen = true;
   }
   o.onGeneratorDraw?.(seen, !!o.marksExposed);

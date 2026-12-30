@@ -719,7 +719,7 @@ test('autonomous Clocks follow the display setting and leave motion, hidden pane
   assert.equal(view.state().t, view.state().period / 2, 'an unsaved pause opens on full scrolls');
 });
 
-test('532 globe shares only fully visible scrolls between the empty fill and the edge', async t => {
+test('532 globe: a scroll is traced once for its empty part and its outline where all of it is seen, and only there', async t => {
   const { createClocksView } = await import('../src/clocks-view.js');
   const { sphereChartGeom } = await import('../src/sphere-chart.js');
   class Path {
@@ -740,7 +740,7 @@ test('532 globe shares only fully visible scrolls between the empty fill and the
   let fill, edge;
   const ctx = Object.assign(new Path(), {
     setTransform() {}, clearRect() {}, beginPath() {},
-    fill(p) { if (p?.arcs.length) fill = p; }, stroke(p) { if (p.points.length) edge = p; },
+    fill(p) { if (p?.shared.length) fill ??= p; }, stroke(p) { if (p.shared.length) edge = p; },
   });
   const view = createClocksView({
     canvas: { getContext: () => ctx }, getModel: () => m, getBase: () => base, getPlan: () => null, getDisc: () => disc,
@@ -752,13 +752,16 @@ test('532 globe shares only fully visible scrolls between the empty fill and the
     m.st.view = [c, 0, s, 0, 1, 0, -s, 0, c];
     fill = edge = null;
     view.sync();
-    assert.ok(fill && edge && fill.arcs.length > 0 && edge.points.length > 0);
-    assert.equal(edge.arcs.length, 0, 'the hidden side closes along the horizon without outlining it');
-    for (const arc of fill.arcs) assert.deepEqual(arc, [G.cx, G.cy, G.Rpx]);
+    assert.ok(fill && edge);
+    // (those that the limb cuts have a path for each: the hidden side is shut along the horizon, and is not outlined there)
+    const cut = fill.shared.filter((path) => !edge.shared.includes(path)), sides = edge.shared.filter((path) => !fill.shared.includes(path)), seen = fill.shared.filter((path) => edge.shared.includes(path));
+    assert.ok(cut.length > 0 && cut.length === sides.length, `${cut.length} scrolls that the limb cuts`);
+    for (const path of cut) for (const arc of path.arcs) assert.deepEqual(arc, [G.cx, G.cy, G.Rpx]);
+    assert.ok(cut.some((path) => path.arcs.length) && sides.every((path) => !path.arcs.length));
     // (which fineness of the scroll's outline the view draws goes by the scroll's size on the screen, and the
     // scroll's size by its piece's room: it is read off the first shared path, not written down here)
-    assert.ok(fill.shared.length > 0);
-    const lod = SCROLLS.findIndex((S) => S.n + 1 === fill.shared[0].points.length), M = SCROLLS[lod];
+    assert.ok(seen.length > 0);
+    const lod = SCROLLS.findIndex((S) => S.n + 1 === seen[0].points.length), M = SCROLLS[lod];
     assert.ok(lod >= 0, 'the shared outline is one of the scroll\'s own');
     const whole = [];
     for (const copy of copies) {
@@ -766,16 +769,11 @@ test('532 globe shares only fully visible scrolls between the empty fill and the
       if (body.every(p => p[2] >= 0)) whole.push(body);
     }
     assert.ok(whole.length > 0);
-    assert.equal(fill.shared.length, whole.length);
-    assert.equal(edge.shared.length, whole.length);
-    whole.forEach((body, i) => {
-      const path = fill.shared[i];
-      assert.equal(path, edge.shared[i]);
-      assert.deepEqual(path.points, Array.from({ length: M.n + 1 }, (_, j) => {
-        const [x, y] = body[(M.tip + j) % M.n];
-        return [Math.fround(G.cx + G.Rpx * x), Math.fround(G.cy - G.Rpx * y)];
-      }));
-    });
+    assert.equal(seen.length, whole.length);
+    whole.forEach((body, i) => assert.deepEqual(seen[i].points, Array.from({ length: M.n + 1 }, (_, j) => {
+      const [x, y] = body[(M.tip + j) % M.n];
+      return [Math.fround(G.cx + G.Rpx * x), Math.fround(G.cy - G.Rpx * y)];
+    })));
   }
 });
 

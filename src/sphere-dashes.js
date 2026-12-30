@@ -1,7 +1,7 @@
 // sphere-dashes.js — Body-fixed spherical dash specifications and geometry helpers for mirrors and antipodal glides.
 // Pure math module (no DOM, no circular imports).
 
-import { PEIRCE_TILE, peirceLiftNext } from './sphere-chart.js';
+import { peirceLiftNext, onSheet } from './sphere-chart.js';
 import { dot3, cross3, norm3, apply3 } from './gl-math.js';
 import { hypDashBucket, MARK_MAX } from './marks.js';
 
@@ -160,13 +160,9 @@ function traceGlobeDashSeg(path, ax, ay, az, bx, by, bz, cx, cy, Rpx, splitDepth
   return true;
 }
 
-/**
- * Trace body-fixed spherical dashes on the orthographic 3D globe (clipped at z >= 0).
- */
-export function traceSphereGlobeDashes(path, circles, viewM, cx, cy, Rpx, spec) {
-  if (!circles || !circles.length || !spec) return false;
-  const { count, trig, dash } = spec;
-  const splitDepth = Rpx * dash > 14 ? (Rpx * dash > 36 ? 2 : 1) : 0;
+/** The dashes of the circles on the half of the ball that is turned to the eye, into the path. `split`: each is laid in 2^split straight pieces. Was any seen? */
+function globeDashes(path, circles, viewM, cx, cy, Rpx, spec, split) {
+  const { count, trig } = spec;
   let drew = false;
   for (let ci = 0; ci < circles.length; ci++) {
     const item = circles[ci];
@@ -188,7 +184,7 @@ export function traceSphereGlobeDashes(path, circles, viewM, cx, cy, Rpx, spec) 
         const ay = c0 * e1y + s0 * e2y;
         const bx = c1 * e1x + s1 * e2x;
         const by = c1 * e1y + s1 * e2y;
-        if (traceGlobeDashSeg(path, ax, ay, az, bx, by, bz, cx, cy, Rpx, splitDepth)) drew = true;
+        if (traceGlobeDashSeg(path, ax, ay, az, bx, by, bz, cx, cy, Rpx, split)) drew = true;
       }
     } else {
       const pts = Array.isArray(item) ? item : item.pts;
@@ -196,11 +192,25 @@ export function traceSphereGlobeDashes(path, circles, viewM, cx, cy, Rpx, spec) 
       const ends = runDashEnds(pts, viewM, spec);
       for (let i = 0; i < ends.length; i += 2) {
         const p0 = ends[i], p1 = ends[i + 1];
-        if (traceGlobeDashSeg(path, p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], cx, cy, Rpx, splitDepth)) drew = true;
+        if (traceGlobeDashSeg(path, p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], cx, cy, Rpx, split)) drew = true;
       }
     }
   }
   return drew;
+}
+const onGlobe = new WeakMap();
+/**
+ * Trace body-fixed spherical dashes on the orthographic 3D globe (clipped at z >= 0). In a picture that `moves` they are kept in the ball's own unit as they were traced for these `circles` as they stand, and laid by one call: a ball that only
+ * grows, or that a hand takes along, has them once.
+ */
+export function traceSphereGlobeDashes(path, circles, viewM, cx, cy, Rpx, spec, moves = false) {
+  if (!circles || !circles.length || !spec) return false;
+  const { dash } = spec, split = Rpx * dash > 14 ? (Rpx * dash > 36 ? 2 : 1) : 0, view = viewM ? viewM.join() : '';
+  if (!moves) return globeDashes(path, circles, viewM, cx, cy, Rpx, spec, split);
+  let kept = onGlobe.get(circles);
+  if (!kept || kept.spec !== spec || kept.split !== split || kept.view !== view) { const one = new Path2D(); onGlobe.set(circles, (kept = { spec, split, view, one, any: globeDashes(one, circles, viewM, 0, 0, 1, spec, split) })); }
+  if (kept.any) path.addPath(kept.one, { a: Rpx, b: 0, c: 0, d: Rpx, e: cx, f: cy });
+  return kept.any;
 }
 
 const _pA = [0, 0, 0];
@@ -418,34 +428,29 @@ export function sliceLiftedPeirceDashes(lifted, circle, spec, near = peirceLiftN
   return { polylines, evenOnly: !!evenOnly, bbox: [uMin, uMax, vMin, vMax] };
 }
 
+const IN_PLACE = { a: 1, d: 1, e: 0, f: 0 };
+/** The dashes of a line on a sheet, brought to a tile (sphere-chart.js, onSheet), or in the sheet's own unit, v up. */
+function traceDashes(path, polylines, { a, d, e, f }) {
+  for (const poly of polylines) {
+    if (poly.length < 4) continue;
+    path.moveTo(e + a * poly[0], f + d * poly[1]);
+    for (let k = 2; k < poly.length; k += 2) path.lineTo(e + a * poly[k], f + d * poly[k + 1]);
+  }
+  return path;
+}
 /**
- * Stamp sliced Peirce dashes across visible tiles onto `path`. A tile is a copy of the ball as sheetCopies gives it,
- * { s, u, v, even } (what is at Z of the first copy is at s Z + [u, v] of this one), or Peirce's own { m, n, even }.
+ * Lay the dashes of a line (sliceLiftedPeirceDashes) in every copy of the ball that shows some of them, onto `path`. A tile is a copy as sheetCopies gives it, { s, u, v, even }: what is at Z of the first copy is at s Z + [u, v] of
+ * this one. So in a picture that `moves` they are traced once, and each copy takes them by one call. Until Tue 29 Dec 2026 they were laid dash by dash in each: 77,000 calls of the canvas a picture of Lee's triangle on his laptop, 46,000 of
+ * Peirce's square on his phone. (A picture that stands is painted once, and has every point where the page's own numbers have it: laid by the browser's a line's edge falls now and then on the other side of a pixel's quarter.)
  */
-export function stampPeirceDashes(path, dashed, tiles, G, tileBBoxVisibleFn) {
+export function stampPeirceDashes(path, dashed, tiles, G, tileBBoxVisibleFn, moves = false) {
   if (!dashed || !dashed.polylines || !dashed.polylines.length) return false;
-  const { cx, cy, S, ox, oy } = G;
-  const { polylines, evenOnly, bbox } = dashed;
   let drew = false;
-  for (let ti = 0; ti < tiles.length; ti++) {
-    const tile = tiles[ti];
-    if (evenOnly && !tile.even) continue;
-    if (tileBBoxVisibleFn && !tileBBoxVisibleFn(bbox, tile, G, 16)) continue;
-    const mu = tile.u !== undefined ? tile.u : tile.m * PEIRCE_TILE;
-    const nv = tile.v !== undefined ? tile.v : tile.n * PEIRCE_TILE;
-    const s = tile.s !== undefined ? tile.s : tile.even ? 1 : -1;
-    const tx = cx + S * (mu + ox);
-    const ty = cy - S * (nv + oy);
-    const sS = s * S;
-    for (let pi = 0; pi < polylines.length; pi++) {
-      const poly = polylines[pi];
-      if (poly.length < 4) continue;
-      path.moveTo(tx + sS * poly[0], ty - sS * poly[1]);
-      for (let k = 2; k < poly.length; k += 2) {
-        path.lineTo(tx + sS * poly[k], ty - sS * poly[k + 1]);
-      }
-      drew = true;
-    }
+  for (const tile of tiles) {
+    if ((dashed.evenOnly && !tile.even) || (tileBBoxVisibleFn && !tileBBoxVisibleFn(dashed.bbox, tile, G, 16))) continue;
+    const at = onSheet(G, tile);
+    if (moves) path.addPath((dashed.path ??= traceDashes(new Path2D(), dashed.polylines, IN_PLACE)), at); else traceDashes(path, dashed.polylines, at);
+    drew = true;
   }
   return drew;
 }
