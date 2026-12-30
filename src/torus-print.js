@@ -147,7 +147,7 @@ const slackOf = (D) => Math.min(0.3, 0.2 * D);
 const GOES = 420, COMES = 150;
 /**
  * On the way back from there the picture of the end goes by the way too, and has gone by this place of the copies' way, however quick Play or the thumb is: where they begin to leave. Over copies on their way it was seen beside them, for a
- * third of a second under Play, and a press on the rail showed the whole Pattern over a few copies (28 and 29 Dec 2026). The last copies of a globe leave at once, by its rim and behind it: there it has six pictures under Play, as HANDS_OVER.
+ * third of a second under Play, and a press on the rail showed the whole Pattern over a few copies (28 and 29 Dec 2026). The last copies of a globe leave at once, by its rim and behind it: there it has four to six pictures under Play, about as HANDS_OVER.
  */
 const GONE_BY = Object.freeze({ H: ALL_OUT, E: ALL_OUT, S: 0.85 });
 /** How long the page has to have stood still, ms, before the Pattern's painter draws a picture to be warm; and how many it draws. And so long after it was last asked for them nothing else moves (warms). */
