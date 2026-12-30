@@ -51,11 +51,12 @@ function goesOver(m, a, b, was, isShown = false) {
   const at = laidAt(m, a, b), pa = slid ? picToDomMatrix(m, a, at) : was, pb = picToDomMatrix(m, b, at), ways = waysBetween(a, pa, b, pb);
   return { M: mul(pa.M, inv(pb.M)), ways, from: pa.M, to: pb.M, pic: pb, slide: slid ? slidTo(m, a, pa, b, pb, ways, isShown) : null };
 }
-/** How the piece `b` lies over the piece `a` that a slider has made it of, and `back`: how that one lies over it, for the specks and the sparks, which stand on it. `isShown`: for a picture alone, which has all that its pictures of the piece hold, and no specks to carry. */
+/** How the piece `b` lies over the piece `a` that a slider has made it of, and `back`: how that one lies over it, for the specks and the sparks, which stand on it. `isShown`: for a picture alone, which has none of them to carry. */
 function slidTo(m, a, pa, b, pb, ways, isShown) {
-  const mid = (a.middle ??= middleOf(m)), specks = isShown ? null : specksBetween(a, b, ways[0]), back = specks?.ways.map((M) => ({ M }));
-  if (isShown) return slideBetween(m, a, pa, b, pb, ways, { mid, all: true });
-  return { ...slideBetween(m, a, pa, b, pb, ways, { mid }), back: { ...slideBetween(m, b, pb, a, pa, back, { mid }), ways: back, spread: specks.spread } };
+  const mid = (a.middle ??= middleOf(m)), slide = slideBetween(m, a, pa, b, pb, ways, mid);
+  if (isShown) return slide;
+  const { ways: ofSpecks, spread } = specksBetween(a, b, ways[0]), back = ofSpecks.map((M) => ({ M }));
+  return { ...slide, back: { ...slideBetween(m, b, pb, a, pa, back, mid), ways: back, spread } };
 }
 // While the Jets run, a picture is carried into a piece under another assignment ("Time + Color") and the jets lay
 // the new one over it within seconds. While they are stopped nothing would: the picture would go on showing the old

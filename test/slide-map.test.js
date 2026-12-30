@@ -125,7 +125,7 @@ test('the walls of the new piece go into the group of the one before, a place in
       const a = buildFluidDomain(m); if (way === 'Twist') setTw(m, c.id, (c.tw || 0) + 0.06, true); else setLen(m, c.id, c.len * 1.12, true); refresh(m);
       if (way === 'let go') { settle(m); refresh(m); pan(m, [0, 0], [0.12, 0.05]); }
       const b = buildFluidDomain(m), pa = picToDomMatrix(m, a), pb = picToDomMatrix(m, b), says = `${sig} ${tc || ''}${cut ? ', cut' : ''}, ${way}`; assert.ok(isSlid(a, b) && !isSlid(b, b), says);
-      const ways = waysBetween(a, pa, b, pb), mid = middleOf(m), on = slideBetween(m, a, pa, b, pb, ways, { mid }), all = slideBetween(m, a, pa, b, pb, ways, { mid, all: true }); cases++;
+      const ways = waysBetween(a, pa, b, pb), mid = middleOf(m), on = slideBetween(m, a, pa, b, pb, ways, mid), all = { map: on.map, tiles: ways.map(({ M }) => on.map.tiles({ ...on.one, A: mul(inv(M), mul(pa.M, on.one.A)) }, (_, A) => A[8] < Math.cosh(5.2))) }; cases++;
       // (a place on another copy has the ink of its like: the two come home to one place of the piece that was, or to two that a wall of it leads between)
       for (let s = 0; s < ways.length; s++) for (let i = 0; i < 40; i++) {
         const r = 2 * Math.atanh(Math.min(0.96, Math.sqrt(R()) * b.rMaxP)), w = 6.2832 * R(), P = foldPoint(b, [Math.sinh(r) * Math.cos(w), Math.sinh(r) * Math.sin(w), Math.cosh(r)]).q; if (P[2] > Math.cosh(3.4)) continue;

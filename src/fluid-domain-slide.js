@@ -19,10 +19,10 @@ export function middleOf({ st, geo }) {
   return t && { y: t.y, p: apply(geo.Ci[t.y], apply(inv(t.M), at)) };
 }
 
-/** Whether a tile comes near the piece `d`, or, `all`, near anything that its pictures show: (y, A), the hexagon y with its middle at A. */
-function nearTo({ walls, domCenter: c, domHalf: h, shape }, all) {
+/** Whether a tile comes near the piece `d`: (y, A), the hexagon y with its middle at A. */
+function nearTo({ walls, domCenter: c, domHalf: h, shape }) {
   const far = 2 * Math.atanh(Math.min(0.98, Math.hypot(Math.abs(c[0]) + h[0], Math.abs(c[1]) + h[1]))), { hc } = shape;
-  const most = hc.map(({ radius }) => Math.cosh(far + radius)), past = hc.map(({ radius }) => Math.sinh(radius + 0.02)), lines = all ? [] : walls.map(({ w }) => [w[0], w[1], w[2] - 1, 1 / Math.sqrt(2 * (w[2] - 1))]);
+  const most = hc.map(({ radius }) => Math.cosh(far + radius)), past = hc.map(({ radius }) => Math.sinh(radius + 0.02)), lines = walls.map(({ w }) => [w[0], w[1], w[2] - 1, 1 / Math.sqrt(2 * (w[2] - 1))]);
   return (y, A) => A[8] <= most[y] && lines.every(([a, b, z, k]) => (A[2] * a + A[5] * b - A[8] * z) * k <= past[y]);
 }
 
@@ -56,11 +56,11 @@ function nearWindow({ mode, center: [cx, cy], half: [hx, hy] }, { hexes }, { hc 
 
 /**
  * How the piece `b` comes by what the piece `a` has, which was of the same surface in another shape: { from: a, map: slideMap, tiles: for each of `ways` (tc-inks.js, waysBetween) those over the piece b, { y, par, A, B }, how one stands in b's frame and its like
- * in a's; pa; one: a tile, with A in the frame of the picture, for whoever has the tiles over something else }. pa, pb: where the picture lies on either (picToDomMatrix). `mid`: middleOf; `all`: tiles over all that b's pictures show, and not over the piece alone.
+ * in a's; pa; one: a tile, with A in the frame of the picture, for whoever has the tiles over something else }. pa, pb: where the picture lies on either (picToDomMatrix). `mid`: middleOf.
  */
-export function slideBetween(model, a, pa, b, pb, ways, { mid = null, all = false } = {}) {
+export function slideBetween(model, a, pa, b, pb, ways, mid = null) {
   const tube = isTube(b), y = tube ? 0 : b.domPants, map = tube ? tubeMap(b.len, a.len) : slideMap(b.shape, a.shape, mid);
-  const at = (d) => (tube ? standsAt(model, d) : mul(standsAt(model, d), d.shape.C[y])), one = { y, par: 0, A: at(b), B: mul(pa.M, at(a)) }, A = mul(pa.M, one.A), isNear = tube ? null : nearTo(b, all);
+  const at = (d) => (tube ? standsAt(model, d) : mul(standsAt(model, d), d.shape.C[y])), one = { y, par: 0, A: at(b), B: mul(pa.M, at(a)) }, A = mul(pa.M, one.A), isNear = tube ? null : nearTo(b);
   return { from: a, map, pa, one, shape: b.shape, tiles: ways.map(({ M }) => map.tiles({ ...one, A: mul(inv(M || I3), A) }, isNear)) };
 }
 

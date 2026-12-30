@@ -108,10 +108,10 @@ export function installSlide(ctx) {
     ctx.perfHooks?.addCount?.('fboPasses', 1);
   }
 
-  /** What is on the piece before, drawn into the picture `to` of the new one, `res` cells to a side of it: each of its sheets by its own list. */
-  function lay(u, laid, ways, to, res) {
+  /** What is on the piece before, drawn into the picture `to` of the new one, `res` cells to a side of it: each of its sheets by its own list. `over`: open's. */
+  function lay(u, laid, ways, to, res, over) {
     const { gl } = ctx;
-    open(to);
+    open(to, over);
     ways.forEach((way, s) => {
       const x = (s % ctx.across) * res, y = Math.floor(s / ctx.across) * res;
       bindWay(ctx, u, way);
@@ -151,11 +151,14 @@ export function installSlide(ctx) {
     close(to);
   }
 
-  /** One picture of a piece over to the next, by the program in use: the flow (1) or an ink (0) `from`, into `to`. */
-  function carry(u, slide, ways, from, to, res, asks) {
+  /**
+   * One picture of a piece over to the next, by the program in use: the flow (1) or an ink (0) `from`, into `to`. `isShown`: for a picture alone. Then nobody makes what lies outside the piece anew from it (openFluid), of which the display's coarser copies have a
+   * little: it is what lay there on the piece before.
+   */
+  function carry(u, slide, ways, from, to, res, asks, isShown = false) {
     bindField(ctx, u, from, 0);
     ctx.gl.uniform1i(u.uAsk, asks);
-    lay(u, slide, ways, to, res);
+    lay(u, slide, ways, to, res, isShown ? from : null);
   }
 
   const isMade = () => ['over', ...(ctx.hypZoomGL ? ['window'] : [])].map(ctx.slideProgram).every(Boolean);
@@ -192,8 +195,8 @@ export function installSlide(ctx) {
     const lit = ctx.displayDye(), ink = target('ink', side, side), drawn = stars && target('stars', side, side);
     if (window) layWindow(from, slide, was, window, target('window', ...window.size));
     const u = useOver(from, domain, was);
-    carry(u, slide, ways, lit, ink, ctx.DYE_RES, 0);
-    if (stars) carry(u, slide, ways, stars, drawn, ctx.DYE_RES, 0);
+    carry(u, slide, ways, lit, ink, ctx.DYE_RES, 0, true);
+    if (stars) carry(u, slide, ways, stars, drawn, ctx.DYE_RES, 0, true);
 
     own = { frame, F, picToDom: frame.picToDom, M: F.M, wallCount: F.wallCount, ...Object.fromEntries(WORN.map((key) => [key, ctx[key]])) };
     // (a number that no piece of the engine's own has: what is kept of a picture that stands is this piece's. And where its ink goes out in a cusp or a funnel)
