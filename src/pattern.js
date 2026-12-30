@@ -27,7 +27,7 @@ import { featureScene } from './feature-scene.js';
 import { alongRing, isOnceRound } from './ring-chart.js';
 import { neighboursFlat, modelOf } from './flat.js';
 import { collarsEuclid } from './euclid-collars.js';
-import { collarsSphere, clipHalfPlane } from './sphere.js';
+import { collarsSphere, clipHalfPlane, farthest } from './sphere.js';
 import {
   OVERLAP, OWN, RMAX, ROUND, CUSP_DEEP, FUNNEL_DEEP, NECK_SHARE,
   ringCount, softenArr, cornerFrame, cornerBase, neckDepth, rims, pick,
@@ -84,8 +84,6 @@ function countFrom(nbrs) {
 }
 /** So little of the way to a neighbour the collar goes, at the least, and the cell half of it. */
 const leastShare = (overlap, own) => Math.min(1, overlap, own) / 2;
-/** How far a convex polygon goes from the origin. */
-const farthest = (poly) => { let far = 0; for (const [x, y] of poly) far = Math.max(far, x * x + y * y); return Math.sqrt(far); };
 /**
  * The collar round the origin of a chart in which straight lines are geodesics (the Klein disc of the hyperbolic
  * plane, or the plane itself), given the other cone points there, the nearest first, as { f, u: unit direction, d: distance }.
