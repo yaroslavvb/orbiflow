@@ -9,6 +9,9 @@ import { pick } from '../tools/lib/devices.mjs';
 import { createSphereCubemapPass } from '../src/sphere-gl.js';
 import { GLOBE_LIGHT_GLSL } from '../src/sphere-gl-shaders.js';
 import { globeLightInk } from '../src/marks.js';
+import { GLOBE_SHADE_GLSL } from '../src/gl-utils.js';
+import { createEuclidDrawer } from '../src/euclid-draw.js';
+import { defaultRiemannView, euclidChartGeom, stepRiemannView } from '../src/euclid-chart.js';
 import { CUBE_FACES } from '../src/sphere-cube-faces.js';
 import { createSpherePainter } from '../src/disc-paint-sphere.js';
 import { SPHERE_CHARTS, sphereChartGeom, unprojectSphere, sheetOf, sheetScreen } from '../src/sphere-chart.js';
@@ -21,6 +24,14 @@ import { weave } from '../src/weave.js';
 import { weaveStrands } from '../src/weave-strands.js';
 import { I3, apply3, dot3, transpose3, cross3, norm3, sub3, combine3, parseHexRgb, rgbToLin } from '../src/gl-math.js';
 
+/** For a canvas that keeps its fills: a stop of a gradient, and the ink [r, g, b, a] that a fill has at a place of it. */
+function stopped(t, ink) { this.stops.push([t, parts(ink)]); }
+const parts = (ink) => ink.match(/[\d.]+/g).map(Number);
+function fillAt(ink, x, y) {
+  if (typeof ink === 'string') return parts(ink);
+  const t = Math.max(ink.stops[0][0], Math.min(ink.stops.at(-1)[0], ink.at(x, y))), i = Math.max(1, ink.stops.findIndex(([s]) => s >= t)), [[a, was], [b, is]] = [ink.stops[i - 1], ink.stops[i]];
+  return was.map((q, k) => q + ((is[k] - q) * (t - a)) / (b - a));
+}
 const COLORS = ['#0072b2', '#d55e00', '#009e73', '#cc79a7', '#e69f00', '#56b4e9'], GROUND = '#000000', EDGE = '#070b0b';
 
 /** A path that keeps its rounds, each with the box round it. */
@@ -180,6 +191,29 @@ test('globe: the canvas lays on its bands the light that the card does, by night
       }
       assert.ok(all / n < 0.02, `${ink}, ${dark ? 'night' : 'day'}: ${((100 * all) / n).toFixed(1)} % of white apart on the average`);
     }
+  }
+});
+
+// And Riemann's sphere of the plane has one shade, by night and by day. The canvas has the first pictures after a press, while the card's programs are made: it had a law of its own until Tue 29 Dec 2026, a third of black at the limb by night and a seventh by
+// day and none of the light at the upper left, and the ball grew lighter as the card came, by 7 of 255 on the average and by 16 beside the limb (QUEUE.md, item 65).
+test('Riemann\'s sphere: the canvas lays on what is painted there the shade that the card does, by night and by day, a ball that is far larger than the picture among them', (t) => {
+  const [W, H] = [900, 700], HALF = [128, 128, 128], page = swapGlobals({ Path2D: Path }); t.after(() => page.restore());
+  for (const dark of [true, false]) for (const zoom of [1, 3, 3e4]) {
+    const G = euclidChartGeom('riemann', W, H, { zoom, riemannView: stepRiemannView(defaultRiemannView('wallpaper', 'riemann'), [0, 0], [0.2, -0.1]) }), laid = [], ways = [], state = {
+      globalCompositeOperation: 'source-over', fillStyle: '', save: () => ways.push(state.globalCompositeOperation), restore: () => { state.globalCompositeOperation = ways.pop(); },
+      createRadialGradient: (x, y, a, u, v, b) => ({ at: (p, q) => (Math.hypot(p - u, q - v) - a) / (b - a), stops: [], addColorStop: stopped }), createLinearGradient: (x, y, u, v) => ({ at: (p, q) => ((p - x) * (u - x) + (q - y) * (v - y)) / ((u - x) ** 2 + (v - y) ** 2), stops: [], addColorStop: stopped }),
+      fillRect: () => laid.push({ way: state.globalCompositeOperation, ink: state.fillStyle }),
+    };
+    createEuclidDrawer(null)(new Proxy(state, { get: (o, k) => (k in o ? o[k] : () => {}) }), { euclidGeom: G, W, H, dark, ground: '#101010', marksOff: true, colors: [], names: [], scene: { cones: [], lines: [] } });
+    // (what is over the ground: of the first fill, which is that, nothing is asked)
+    const shade = laid.filter(({ ink }) => ink !== '#101010'), card = glsl(`float shade(vec3 pScreen) { return ${GLOBE_SHADE_GLSL}; }`, {});
+    let far = 0, n = 0;
+    for (let i = 0.5; i < 30; i++) for (let j = 0.5; j < 24; j++) {
+      const x = (i * W) / 30, y = (j * H) / 24, u = (x - G.cx) / G.Rpx, v = (G.cy - y) / G.Rpx, r2 = u * u + v * v; if (r2 > 0.99) continue;
+      const [is] = shade.reduce((c, { way, ink }) => { const [r, g, b, a = 1] = fillAt(ink, x, y); return way === 'color-dodge' ? c.map((q, k) => Math.min(255, q / (1 - (a * [r, g, b][k]) / 255))) : c.map((q, k) => q + (([r, g, b][k]) - q) * a); }, HALF);
+      far = Math.max(far, Math.abs(is - 128 * card('shade', [u, v, Math.sqrt(1 - r2)]))); n++;
+    }
+    assert.ok(n > 200 && far < 1, `${dark ? 'by night' : 'by day'}, at ${zoom} times: ${far.toFixed(1)} of 255 from the card's on a gray, at ${n} places`);
   }
 });
 

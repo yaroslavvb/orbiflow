@@ -1471,10 +1471,10 @@ export function createEuclidDrawer(labelTracker) {
     if (woven) paintFar(ctx, p, underFar);
     paintPrint(ctx, p);
     if (!woven && !mean) paintFar(ctx, p, coverFar);
-    // (the Riemann sphere's limb, where no fluid runs. It stands still while what is under it moves: of a picture that goes through a shutter it is laid on what comes out, disc.js, blurRound)
-    if (chartId === RIEMANN_ID && (o.shade ?? (!isFluid && !overlayOnly && !o.skipShade)) && !over) shadeLimb(ctx, cx, cy, Rpx, dark, [p.W, p.H]);
     paintLines(ctx, p);
     paintCones(ctx, p);
+    // (the Riemann sphere's limb, where no fluid runs: over the marks too, as the card has it. It stands still while what is under it moves: a picture that goes through a shutter has it from the pass that comes to the screen, disc.js, blurRound)
+    if (chartId === RIEMANN_ID && !isFluid && !overlayOnly && !o.skipShade && !over) shadeLimb(ctx, cx, cy, Rpx, [p.W, p.H]);
     paintPreview(ctx, p);
     paintNames(ctx, p);
     ctx.restore();

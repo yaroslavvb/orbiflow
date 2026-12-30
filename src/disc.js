@@ -53,7 +53,7 @@ import { filterMarksForOmit, sphereSceneWithout } from './gen-omit.js';
 import { isChosenLine } from './scene-by-feature.js';
 import { openCanvasBounds, isOpenCenteredView, restingBox } from './open-space.js';
 import { cornerFrom } from './chart-common.js';
-import { GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
+import { GLOBE_ID, PROJDISC_ID, LAMBERT_ID, RIEMANN_ID } from './chart-ids.js';
 import { straightRim, liesLevel, roundRim, flatSphereDisc, isSphereDiscChart, asBall } from './chart-kinds.js';
 import { isStripChart, isStripGeom, lineAside } from './strip-chart.js';
 import { deepInPane, deepViewport } from './hyp-deep-zoom.js';
@@ -1596,7 +1596,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    * Until Sat 26 Dec 2026 these stood as sharp in every motion as at rest: his question of that day, 13:41, "I thought there was a shared way of doing motion blur, or why do I keep finding new cases?"
    */
   function blurRound(o, f, { mesh }) {
-    const { underPaint, lod, drsTier, euclidBaseOpts, marksAlone } = f, blur = { ...roundShutter(), past: o.underPast || 0 };
+    const { underPaint, lod, drsTier, euclidBaseOpts, marksAlone } = f, blur = { ...roundShutter(), past: o.underPast || 0, shade: !underPaint && f.Ge.chartId === RIEMANN_ID };
     let patScale = 1, told = null;
     if (!mesh || !chainGL.blurCanvas2D({ ...blur, paintMesh: o.underMesh })) {
       patScale = underPaint ? prep2DPool(0, 0) : prep2DPool(lod, drsTier);
@@ -1616,10 +1616,10 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     return true;
   }
 
-  /** Over such a picture, on g: the ball's shade, its edge, the names and a cut in hand, none of which goes with it; and its marks, if the folding pass was to lay them and could not. */
+  /** Over such a picture, on g: the ball's edge, the names and a cut in hand, none of which goes with it; and its marks, if the folding pass was to lay them and could not. */
   function layOverRound(g, o, f) {
     const laid = !f.marksAlone;
-    drawEuclidProjected(g, { ...f.euclidBaseOpts, isFluid: !!f.underPaint, overlayOnly: true, shade: !f.underPaint, glDrewCones: laid, glDrewLines: laid, glDrewSegs: laid, onGeneratorDraw: laid ? null : o.onGeneratorDraw });
+    drawEuclidProjected(g, { ...f.euclidBaseOpts, isFluid: !!f.underPaint, overlayOnly: true, glDrewCones: laid, glDrewLines: laid, glDrewSegs: laid, onGeneratorDraw: laid ? null : o.onGeneratorDraw });
   }
 
   /**
