@@ -7,14 +7,19 @@ import * as was from './_step-as-it-was.js';
 import { buildHypFillMeshData, hypOutwardPt } from '../src/chain-gl-geom.js';
 import { createBodyFigure } from '../src/body-figure.js';
 import { placesOf } from '../src/body-map.js';
+import { collarsEuclid } from '../src/euclid-collars.js';
+import { frameE, modelOfEuclid } from '../src/euclid-model.js';
 import { createPrintMeter } from '../src/fidelity-printed.js';
-import { neighboursFlat } from '../src/flat.js';
-import { tx } from '../src/hyp.js';
+import { move, neighboursFlat, sceneFlat, stepsOf } from '../src/flat.js';
+import { extrudeCurve } from '../src/gl3-mesh.js';
+import { mul, rot, tx } from '../src/hyp.js';
 import { cutsOf, doCut, featuresOf, makeModel, refresh, setLen, setTw } from '../src/model.js';
 import { collars, OVERLAP } from '../src/pattern.js';
 import { nearCopies } from '../src/printed-near.js';
 import { printOf } from '../src/prints.js';
 import { skinPrint } from '../src/skin-print.js';
+import { wornShape } from '../src/skin-sheet.js';
+import { tcPillowMark } from '../src/tc-kernel.js';
 import { hiddenBehind } from '../src/vendor/zipper/render3d-mesh.js';
 
 /** Numbers between 0 and 1, the same in every run. */
@@ -129,19 +134,63 @@ test('the meter reads of the figure what it read: how many pixels one texel of i
   }
 });
 
-test('the collars of a pillow are the ones that they were, at every Length and Twist, and a step looks at a few hundred copies of its cone points for them and not at a hundred thousand', () => {
-  const rnd = drawn(2), m = makeModel('2222'), { hypot } = Math;
-  let asked = 0, most = 0, before = 0;
-  const counted = (f) => { asked = 0; Math.hypot = (...v) => { asked++; return hypot(...v); }; try { return f(); } finally { Math.hypot = hypot; } };
+test('the pillow of 2222 has its points where it had them, and its picture the copies that it had, at every Length and Twist; and to list those a step looks at a few hundred copies of its cone points and not at a hundred thousand', () => {
+  const rnd = drawn(2), m = makeModel('2222'), { hypot } = Math, counts = { was: 0, is: 0 };
+  const counted = (key, f) => { let n = 0; Math.hypot = (...v) => { n++; return hypot(...v); }; try { return f(); } finally { Math.hypot = hypot; counts[key] = Math.max(counts[key], n); } };
+  doCut(m, { f: 0 }, { f: 1 }); refresh(m);
+  const figure = createBodyFigure(m), mark = tcPillowMark(m.st), { n, Q: of } = figure.cut, square = wornShape(makeModel('2222')).mesh.at(1).pos.length / 3;
   for (let k = 0; k < 144; k++) {
-    Object.assign(m.st, { vis: 1, len: k % 10 ? 0.8 + 4.2 * rnd() : [0.8, 2, 5][k % 3], tw: k % 4 ? rnd() - 0.5 : [0, 0.5, -0.5, 0.25][k % 16 >> 2] });
+    Object.assign(m.st, { len: k % 10 ? 0.8 + 4.2 * rnd() : [0.8, 2, 5][k % 3], tw: k % 4 ? rnd() - 0.5 : [0, 0.5, -0.5, 0.25][k % 16 >> 2], view: mul(rot(7 * rnd()), move(6 * rnd() - 3, k % 3 ? 6 * rnd() - 3 : 0)) });
+    // its points: where the steps have them, about the middle of those that the shape has uncut
+    const { w, s, h } = stepsOf(m.st), P = Array.from({ length: n }, (_, i) => { const [a, b, c, d, x, y] = mark, u = a * of[2 * i] + b * of[2 * i + 1] + x, v = c * of[2 * i] + d * of[2 * i + 1] + y; return [u * w + v * s, v * h]; }), found = P.slice(0, square);
+    const [mx, my] = [0, 1].map((q) => (Math.min(...found.map((p) => p[q])) + Math.max(...found.map((p) => p[q]))) / 2), uv = Float32Array.from(P.flatMap(([x, y]) => [x - mx, y - my])), shape = figure.record(refresh(m));
+    assert.equal(partsAt(uv, shape.mesh.at(1).uv), '');
+    assert.deepEqual([shape.home[2], shape.home[5], shape.wide], [mx, my, Math.max(...Array.from({ length: n }, (_, i) => hypot(uv[2 * i], uv[2 * i + 1])))]);
+    // its picture, and the collars of its cone points
     const f = k % 4, r = 0.3 + 15 * rnd(), overlap = [undefined, 1, 0.85][k % 3], starts = k % 2 ? [rnd(), rnd(), rnd(), rnd()] : null, print = { make: (info) => ({ ...info, at: [0, 7, 30].map((i) => info.pt(i, info.rs[i])), round: info.round(info.rs) }), ...(k % 3 === 1 ? { own: 1, raw: true } : k % 3 ? { own: 0.85 } : null) };
     assert.deepEqual(neighboursFlat(m.st, f, r), was.neighboursFlat(m.st, f, r));
-    for (const opts of [{}, print]) {
-      const had = counted(() => was.collarsE(m, overlap ?? OVERLAP, starts, opts)), then = asked, got = counted(() => collars(m, overlap, starts, opts)), plain = (list) => list.map((x) => (Array.isArray(x) ? { points: [...x], room: x.room } : { ...x, gap: x.gap(1), reach: x.reach(1), pt: x.pt(3, 0.5) }));
-      assert.deepEqual(plain(got), plain(had), `${m.st.len} long, turned ${m.st.tw}`);
-      most = Math.max(most, asked); before = Math.max(before, then);
-    }
+    const look = k % 2 ? { coneR: 3 + rnd(), at: [rnd(), -rnd()], reach: 2 * rnd() } : null;
+    assert.deepEqual(counted('is', () => sceneFlat(m.st, 2 + 3 * rnd(), look)).cones.length > 0, true);
+    for (const R of [1.5, 4.2]) assert.deepEqual(sceneFlat(m.st, R, look), was.sceneFlat(m.st, R, look));
+    const plain = (list) => list.map((x) => (Array.isArray(x) ? { points: [...x], room: x.room } : { ...x, gap: x.gap(1), reach: x.reach(1), pt: x.pt(3, 0.5) }));
+    for (const opts of [{}, print]) assert.deepEqual(plain(counted('is', () => collars(m, overlap, starts, opts))), plain(counted('was', () => was.collarsE(m, overlap ?? OVERLAP, starts, opts))), `${m.st.len} long, turned ${m.st.tw}`);
   }
-  assert.ok(before > 100000 && most < 3000, `${most} places at the most, and ${before} before`);
+  assert.ok(counts.was > 100000 && counts.is < 3000, `${counts.is} places at the most, and ${counts.was} before`);
+});
+
+test('the cells of the other flat surfaces are the ones that they were: how far a ray goes from a feature among all that lies round it, and the walls of a cell that is a polygon', () => {
+  const rnd = drawn(9), OWNS = [[1, 1], [0.84, 1.08], [0.85, 0.85]];
+  let rays = 0, walls = 0;
+  for (const sig of ['22*', '22x', 'xx', '**', '*x', '*2222', '2*22', 'o', '442', '*632', '3*3', '*ii', '2*i']) for (let k = 0; k < 5; k++) {
+    const m = makeModel(sig), [own, overlap] = OWNS[k % 3], hold = Math.min(own, overlap);
+    if (cutsOf(m).length) slid(m, rnd);
+    const e = modelOfEuclid(m.st), far = e.frieze ? 3 * e.L : 3.5 * Math.max(Math.hypot(...e.v1), Math.hypot(...e.v2));
+    // (raw: a cell as it is measured, its corners as they are)
+    collarsEuclid(m.st, overlap, null, { own, raw: true, make: (info) => {
+      const f = e.features.findIndex((x) => x.key === info.key), kind = e.features[f].siteKind, site = (kind === 'point' ? e.pointSites : e.bandSites).find((x) => x.f === f), round = was.gatherNeighbors(e, frameE(site.x, site.y, site.ang, site.flip), f, kind, far);
+      if (kind === 'point' && !round.lines.length && round.pts.length >= 3) {
+        const poly = was.voronoiPolyE(round.pts, hold, overlap, Math.max(5, far)), n = info.n;
+        for (let i = 0; i < n; i++) { const a = 2 * Math.PI * i / n, dx = Math.cos(a), dy = Math.sin(a); let best = 5; for (let q = 0; q < poly.length; q++) { const p = poly[q], r = poly[(q + 1) % poly.length], ex = r[0] - p[0], ey = r[1] - p[1], den = dx * ey - dy * ex; if (Math.abs(den) < 1e-14) continue; const t = (p[0] * ey - p[1] * ex) / den, u = (p[0] * dy - p[1] * dx) / den; if (t > 0 && u >= -1e-7 && u <= 1 + 1e-7 && t < best) best = t; } assert.equal(info.rs[i], best, `${sig}: the wall ${i} of ${info.key}`); }
+        walls++;
+      } else {
+        const n = info.n, span = site.span, at = (i) => (kind === 'point' ? was.rayDistance(0, 0, Math.cos((2 * Math.PI / n) * i), Math.sin((2 * Math.PI / n) * i), round.pts, round.lines) : was.rayDistance(-0.5 * span + i * (span / n), 0, 0, 1, round.pts, round.lines));
+        for (let i = 0; i < n; i++) { const [a, b] = at(i); assert.equal(info.rs[i], Math.min(hold * a, overlap * b), `${sig}: the ray ${i} of ${info.key}`); }
+        rays += n;
+      }
+      return Object.assign([], { rs: info.rs });
+    } });
+  }
+  assert.ok(rays > 5000 && walls > 15, `${rays} rays and ${walls} polygons`);
+});
+
+test('a rail of the figure is laid as it was, and goes into the mesh point by point through one list', () => {
+  const rnd = drawn(4), laid = (way, r, pts) => { const V = [], T = []; let much = 0; way({ put: (p, n, c, t, kind) => { V.push(p[0], p[1], p[2], n[0], n[1], n[2], ...c, t, kind); return V.length / 12 - 1; }, tri: (...t) => T.push(...t), room: (v, t) => { much += v + t; }, pn: () => V.length / 12 }, pts, r % 2 === 0, r % 3 ? 0.03 : pts.map((_, i) => 0.02 + 0.001 * i), [0.1, 0.2, 0.3], [6, 8, 12][r % 3], r % 4 ? null : pts.map((_, i) => i / pts.length)); return [V, T, much]; };
+  for (let r = 0; r < 1200; r++) {
+    // (some with a point twice, some that turn back on themselves, some all in one line)
+    const pts = Array.from({ length: 1 + Math.floor(30 * rnd()) }, (_, i) => [Math.cos(i / 5) + 0.2 * rnd(), r % 7 ? Math.sin(i / 4) : 0, r % 5 ? 0.3 * rnd() : 0]);
+    for (let i = 1; i < pts.length; i++) if (rnd() < 0.1) pts[i] = pts[i - 1].slice(); else if (rnd() < 0.05 && i > 1) pts[i] = pts[i - 2].slice();
+    const a = laid(was.extrudeCurve, r, pts), b = laid(extrudeCurve, r, pts);
+    for (const q of [0, 1]) assert.equal(partsAt(a[q], b[q]), '', `rail ${r}`);
+    assert.equal(a[2], b[2]);
+  }
 });

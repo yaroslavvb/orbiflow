@@ -7,8 +7,12 @@ import { tilesAbout } from '../src/tile-walk.js';
 import { skinParts } from '../src/skin-print.js';
 import { asItStands, standOn } from '../src/body-map.js';
 import { hexagonsOf, pointIn } from '../src/body-places.js';
-import { AREA, modelOf } from '../src/flat.js';
+import { invMove, modelOf, move } from '../src/flat.js';
 import { isDiscShape } from '../src/printed-shapes.js';
+import { latticeRange } from '../src/euclid-scene.js';
+import { invE } from '../src/euclid-model.js';
+import { safeNorm, sectorTable } from '../src/gl3-mesh.js';
+import { cross3 as cross, dot3 as dot, scale3 as scale, sub3 as sub } from '../src/gl-math.js';
 import { clipHalfPlane } from '../src/sphere.js';
 import { OVERLAP, OWN, ringCount, ROUND, softenArr } from '../src/collars-h.js';
 
@@ -439,6 +443,37 @@ export function createPrintMeter() {
 
 // ---- the pillow's collars (flat.js, pattern.js)
 const copyOf = (m, f, i, j) => [m.pts[f][0] + i * m.v1[0] + j * m.v2[0], m.pts[f][1] + i * m.v1[1] + j * m.v2[1]];
+export function sceneFlat(st, R, opts = null) {
+  const m = modelOf(st), V = st.view, Vi = invMove(V), at = opts?.at || [0, 0], o = apply(Vi, [at[0], at[1], 1]);
+  const coneR = Number.isFinite(opts?.coneR) && opts.coneR > R ? opts.coneR : R;
+  const lineR = Number.isFinite(opts?.lineR) && opts.lineR > R ? opts.lineR : R;
+  const cones = [], lines = [];
+  // lattice coordinates of the picture's centre, and how far to go
+  const det = m.v1[0] * m.v2[1] - m.v1[1] * m.v2[0];
+  const reach = (rad, v, w) => Math.ceil((rad * Math.hypot(w[0], w[1])) / Math.abs(det)) + 1;      // steps along v to cover a disc of radius rad
+  // (pad: how far from its own point a figure comes into the picture, at the most: a tile of the Quotient, corner to corner. No point of a cell lies farther from its lattice point. See sceneEuclid, euclid-scene.js)
+  const pad = Math.max(1, Math.hypot((Math.abs(st.tw) + 0.5) * m.L, m.h)), far = Math.max(pad, opts?.reach || 0), na = reach(coneR + far + pad, m.v1, m.v2), nb = reach(coneR + far + pad, m.v2, m.v1);
+  const a0 = Math.round((o[0] * m.v2[1] - o[1] * m.v2[0]) / det), b0 = Math.round((m.v1[0] * o[1] - m.v1[1] * o[0]) / det);
+  for (let i = a0 - na; i <= a0 + na; i++) for (let j = b0 - nb; j <= b0 + nb; j++) {
+    const tx = i * m.v1[0] + j * m.v2[0], ty = i * m.v1[1] + j * m.v2[1];
+    for (let f = 0; f < 4; f++) {
+      const q = [m.pts[f][0] + tx, m.pts[f][1] + ty, 1];
+      if (Math.hypot(q[0] - o[0], q[1] - o[1]) > coneR + far) continue;
+      cones.push({ f, T: mul(V, move(tx, ty)), p: apply(V, q) });
+    }
+  }
+  if (st.vis) {
+    const dir = [V[0], V[3]];
+    const j0 = Math.round(o[1] / m.h);
+    const nj = Math.ceil((lineR + 1) / m.h) + 1;
+    for (let j = j0 - nj; j <= j0 + nj; j++) {
+      // the waists: half-way between the rows of cone points, y = (j + 1/2) h
+      const p = apply(V, [o[0], (j + 0.5) * m.h, 1]);
+      if (Math.hypot(p[0] - at[0], p[1] - at[1]) <= lineR + 1) lines.push({ c: 1, p, t: dir, step: m.h });
+    }
+  }
+  return { kind: 'E', cones, lines };
+}
 export function neighboursFlat(st, f, r) {
   const m = modelOf(st), c = m.pts[f], out = [];
   const n = Math.ceil(r / Math.min(m.L / 2, m.h)) + 2;
@@ -527,4 +562,152 @@ export function collarsE(model, overlap, starts, opts = {}) {
   }
   Object.defineProperty(out, 'fast', { value: !!(opts && opts.fast), enumerable: false, configurable: true, writable: true });
   return out;
+}
+
+// ---- what lies round a feature of another flat surface, and how far a ray goes among it (euclid-collars.js)
+const RMAX = 5, TAU = 2 * Math.PI;
+export function gatherNeighbors(m, F0, selfFeature, selfKind, rad) {
+  const Fi = invE(F0);
+  const o = [F0[2], F0[5]];
+  const { a0, na, b0, nb } = latticeRange(m, o, rad);
+  const pts = [], lines = [];
+  const seenL = new Set();
+
+  for (let i = a0 - na; i <= a0 + na; i++) {
+    for (let j = b0 - nb; j <= b0 + nb; j++) {
+      const tx = i * m.v1[0] + (m.v2 ? j * m.v2[0] : 0);
+      const ty = i * m.v1[1] + (m.v2 ? j * m.v2[1] : 0);
+
+      for (const s of m.pointSites) {
+        const q = apply(Fi, [s.x + tx, s.y + ty, 1]);
+        const d2 = q[0] * q[0] + q[1] * q[1];
+        if (d2 > rad * rad) continue;
+        if (selfKind === 'point' && d2 < 1e-10) continue;
+        pts.push({ x: q[0], y: q[1], own: s.f === selfFeature });
+      }
+
+      for (const b of m.bandSites) {
+        // Each band site represents the straight line passing through (b.x + tx, b.y + ty) with tangent (cos b.ang, sin b.ang).
+        // Deduplicate identical lines (since two-sided bands share the same line!).
+        const p1 = apply(Fi, [b.x + tx, b.y + ty, 1]);
+        const ca = Math.cos(b.ang), sa = Math.sin(b.ang);
+        let dx = Fi[0] * ca + Fi[1] * sa, dy = Fi[3] * ca + Fi[4] * sa;
+        const dl = Math.hypot(dx, dy) || 1;
+        dx /= dl; dy /= dl;
+        // Normal n pointing toward the origin (or +y if through origin)
+        let nx = -dy, ny = dx;
+        let off = nx * p1[0] + ny * p1[1];
+        if (off < -1e-9 || (Math.abs(off) <= 1e-9 && (ny < -1e-9 || (Math.abs(ny) <= 1e-9 && nx < 0)))) {
+          nx = -nx; ny = -ny; off = -off;
+        }
+        // Ignore the feature's own base line (y = 0 in local band frame)
+        if (selfKind === 'band' && Math.abs(off) < 1e-7 && Math.abs(nx) < 1e-7 && b.f === selfFeature) continue;
+        if (off > rad) continue;
+        const lKey = `${b.f}:${Math.round(nx * 1e4)},${Math.round(ny * 1e4)},${Math.round(off * 1e4)}`;
+        if (seenL.has(lKey)) continue;
+        seenL.add(lKey);
+        lines.push({ nx, ny, c: off, own: b.f === selfFeature });
+      }
+    }
+  }
+  return { pts, lines };
+}
+export function rayDistance(ax, ay, vx, vy, pts, lines) {
+  let rOwn = RMAX, rOth = RMAX;
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i], dx = p.x - ax, dy = p.y - ay;
+    const B = dx * vx + dy * vy;
+    if (!(B > 1e-9)) continue;
+    const r = (dx * dx + dy * dy) / (2 * B);
+    if (p.own) { if (r < rOwn) rOwn = r; } else { if (r < rOth) rOth = r; }
+  }
+  for (let i = 0; i < lines.length; i++) {
+    const ln = lines[i];
+    // Signed distance from (ax, ay) to line ln: d = c - (nx*ax + ny*ay) (or flipped so d >= 0)
+    let nx = ln.nx, ny = ln.ny, d = ln.c - (nx * ax + ny * ay);
+    if (d < 0) { nx = -nx; ny = -ny; d = -d; }
+    // Ray point (ax + r vx, ay + r vy) has distance |d - r*(nx*vx + ny*vy)| to the line.
+    // Equidistant from foot (distance r) when d - r*(nx*vx + ny*vy) = r => r = d / (1 + nx*vx + ny*vy).
+    const D = 1 + nx * vx + ny * vy;
+    if (!(D > 1e-9)) continue;
+    const r = d < 1e-12 ? 0 : d / D;
+    if (ln.own) { if (r < rOwn) rOwn = r; } else { if (r < rOth) rOth = r; }
+  }
+  return [rOwn, rOth];
+}
+export function voronoiPolyE(pts, hold, overlap, big) {
+  let poly = [];
+  for (let i = 0; i < 16; i++) {
+    const a = (TAU * i) / 16;
+    poly.push([big * Math.cos(a), big * Math.sin(a)]);
+  }
+  const sorted = pts.slice().sort((a, b) => (a.x * a.x + a.y * a.y) - (b.x * b.x + b.y * b.y));
+  for (let i = 0; i < sorted.length; i++) {
+    const p = sorted[i], d = Math.hypot(p.x, p.y);
+    if (!(d > 1e-9)) continue;
+    poly = clipHalfPlane(poly, p.x / d, p.y / d, ((p.own ? hold : overlap) * d) / 2, 0);
+    if (poly.length < 3) break;
+  }
+  // Each corner once. Where the walls of three neighbours meet in one point (a square cell on 442, a hexagon's on 632) the last of them cuts a hair off that corner or nothing, as the last digits have it, and a
+  // side of no length left that corner sharp: until Thu 24 Dec 2026 a stone about a centre of order 4 had one round corner, or three, and no two copies of a tile the same stones.
+  return poly.filter(([x, y], i) => { const [a, b] = poly[(i + poly.length - 1) % poly.length]; return Math.hypot(x - a, y - b) > 1e-6 * big; });
+}
+
+// ---- a rail or a cord of the figure, as a mesh (gl3-mesh.js)
+const perp3 = (a) => safeNorm(cross(a, Math.abs(a[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]), [1, 0, 0]);
+function triGrid(G, base, rows, cols, closedU = false, closedV = false, flip = false) {
+  const maxI = closedU ? rows : rows - 1;
+  const maxJ = closedV ? cols : cols - 1;
+  for (let i = 0; i < maxI; i++) {
+    const i1 = closedU ? (i + 1) % rows : i + 1;
+    for (let j = 0; j < maxJ; j++) {
+      const j1 = closedV ? (j + 1) % cols : j + 1;
+      const p00 = base + i * cols + j, p01 = base + i * cols + j1;
+      const p10 = base + i1 * cols + j, p11 = base + i1 * cols + j1;
+      if (flip) { G.tri(p00, p01, p10); G.tri(p01, p11, p10); }
+      else { G.tri(p00, p10, p01); G.tri(p01, p10, p11); }
+    }
+  }
+}
+export function extrudeCurve(G, rawPts, closed, r, col, sides = 8, left = null) {
+  // (r: one thickness, or one for every point of rawPts: a mirror thins along an open end. left: how much of it is
+  // left to see at each point: it fades there)
+  const pts = [], rs = Array.isArray(r) ? [] : null, ls = left ? [] : null;
+  for (let qi = 0; qi < rawPts.length; qi++) {
+    const q = rawPts[qi];
+    if (!pts.length || Math.hypot(q[0] - pts[pts.length - 1][0], q[1] - pts[pts.length - 1][1], q[2] - pts[pts.length - 1][2]) > 1e-6) { pts.push(q); if (rs) rs.push(r[qi]); if (ls) ls.push(left[qi]); }
+  }
+  if (closed && pts.length > 2) {
+    const first = pts[0], last = pts[pts.length - 1];
+    if (Math.hypot(first[0] - last[0], first[1] - last[1], first[2] - last[2]) < 1e-6) pts.pop();
+  }
+  const n = pts.length;
+  if (n < 2) return;
+  const T = [];
+  for (let i = 0; i < n; i++) {
+    const a = closed ? pts[(i + n - 1) % n] : pts[Math.max(0, i - 1)];
+    const b = closed ? pts[(i + 1) % n] : pts[Math.min(n - 1, i + 1)];
+    T.push(safeNorm(sub(b, a), [1, 0, 0]));
+  }
+  const rings = n + (closed ? 1 : 0), N = [perp3(T[0])];
+  for (let i = 1; i < rings; i++) { const tg = T[i % n], from = N[i - 1]; N.push(safeNorm(sub(from, scale(tg, dot(from, tg))), perp3(tg))); }
+  // (carried once round a closed line, a frame comes home turned, by up to half a side of the tube: it stood open there, and one saw through. The turn is taken back evenly on the way)
+  const side = (2 * Math.PI) / sides, turned = closed ? Math.atan2(dot(cross(N[0], N[n]), T[0]), dot(N[0], N[n])) : 0, back = turned - side * Math.round(turned / side);
+  G.room(rings * sides, (rings - 1) * sides * 6);
+  const base = G.pn();
+  const { cs: csTab, sn: snTab } = sectorTable(sides);
+  const c4 = [col[0], col[1], col[2], 1];
+  for (let i = 0; i < rings; i++) {
+    const k = i % n, tg = T[k];
+    if (ls) c4[3] = ls[k];
+    let nv = N[i], bv = safeNorm(cross(tg, nv), perp3(tg));
+    if (back) { const a = (-back * i) / n, c = Math.cos(a), s = Math.sin(a), x = nv; nv = [c * x[0] + s * bv[0], c * x[1] + s * bv[1], c * x[2] + s * bv[2]]; bv = [c * bv[0] - s * x[0], c * bv[1] - s * x[1], c * bv[2] - s * x[2]]; }
+    const p = pts[k], rk = rs ? rs[k] : r;
+    for (let j = 0; j < sides; j++) {
+      const cs = csTab[j], sn = snTab[j];
+      const u = [nv[0] * cs + bv[0] * sn, nv[1] * cs + bv[1] * sn, nv[2] * cs + bv[2] * sn];
+      G.put([p[0] + u[0] * rk, p[1] + u[1] * rk, p[2] + u[2] * rk], u, c4, 0, 3);
+    }
+  }
+  triGrid(G, base, rings, sides, false, true, true);
 }

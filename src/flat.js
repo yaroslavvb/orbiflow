@@ -35,6 +35,17 @@ export function modelOf(st) {
   pts[st.other[0]] = [s, h, 1]; pts[st.other[1]] = [s + L / 2, h, 1];
   return { L, h, pts, v1: [L, 0], v2: [2 * s, 2 * h] };
 }
+/**
+ * Of the column of the lattice that is i steps along v1: from which step along v2 to which one a cone point of it can lie within r of the place [x, y], among the steps `from` to `to`; the second is less than the first where none can. Where the
+ * pillow is long and low, or turned, that is one step in thirty. (Until Wed 30 Dec 2026 a slider that had come to a Length of 5 looked at 100,000 copies for the four collars of each picture)
+ */
+function columnWithin({ L, h, v2: [across, up] }, i, [x, y], r, from, to) {
+  // (+ 0: a step of minus nought would give its sign to a place)
+  const low = Math.max(from, Math.floor((y - r - h) / up)) + 0, high = Math.min(to, Math.ceil((y + r) / up)), left = x - r - L / 2 - Math.max(0, across / 2) - i * L, right = x + r - Math.min(0, across / 2) - i * L;
+  if (Math.abs(across) < 1e-9) return left > 1e-6 || right < -1e-6 ? [0, -1] : [low, high];
+  const [a, b] = across > 0 ? [left / across, right / across] : [right / across, left / across];
+  return [Math.max(low, Math.floor(a)) + 0, Math.min(high, Math.ceil(b))];
+}
 /** The cone point f of the model m, moved i steps along v1 and j along v2. */
 const copyOf = (m, f, i, j) => [m.pts[f][0] + i * m.v1[0] + j * m.v2[0], m.pts[f][1] + i * m.v1[1] + j * m.v2[1]];
 
@@ -54,12 +65,13 @@ export function sceneFlat(st, R, opts = null) {
   // (pad: how far from its own point a figure comes into the picture, at the most: a tile of the Quotient, corner to corner. No point of a cell lies farther from its lattice point. See sceneEuclid, euclid-scene.js)
   const pad = Math.max(1, Math.hypot((Math.abs(st.tw) + 0.5) * m.L, m.h)), far = Math.max(pad, opts?.reach || 0), na = reach(coneR + far + pad, m.v1, m.v2), nb = reach(coneR + far + pad, m.v2, m.v1);
   const a0 = Math.round((o[0] * m.v2[1] - o[1] * m.v2[0]) / det), b0 = Math.round((m.v1[0] * o[1] - m.v1[1] * o[0]) / det);
-  for (let i = a0 - na; i <= a0 + na; i++) for (let j = b0 - nb; j <= b0 + nb; j++) {
+  const lim = coneR + far, most = lim * lim * (1 + 1e-9);
+  for (let i = a0 - na; i <= a0 + na; i++) for (let [j, to] = columnWithin(m, i, o, lim, b0 - nb, b0 + nb); j <= to; j++) {
     const tx = i * m.v1[0] + j * m.v2[0], ty = i * m.v1[1] + j * m.v2[1];
     for (let f = 0; f < 4; f++) {
-      const q = [m.pts[f][0] + tx, m.pts[f][1] + ty, 1];
-      if (Math.hypot(q[0] - o[0], q[1] - o[1]) > coneR + far) continue;
-      cones.push({ f, T: mul(V, move(tx, ty)), p: apply(V, q) });
+      const x = m.pts[f][0] + tx, y = m.pts[f][1] + ty, dx = x - o[0], dy = y - o[1];
+      if (dx * dx + dy * dy > most || Math.hypot(dx, dy) > lim) continue;
+      cones.push({ f, T: mul(V, move(tx, ty)), p: apply(V, [x, y, 1]) });
     }
   }
   if (st.vis) {
@@ -75,23 +87,14 @@ export function sceneFlat(st, R, opts = null) {
   return { kind: 'E', cones, lines };
 }
 
-/**
- * The cone points round a model point, for its collar: every copy of every cone point within r of the model point of f. Of each column of the lattice only so many copies are asked as can be that near: where the pillow is long and low
- * that is one in thirty. (Until Wed 30 Dec 2026 a slider that had come to a Length of 5 looked at 100,000 of them in each picture)
- */
+/** The cone points round a model point, for its collar: every copy of every cone point within r of the model point of f. */
 export function neighboursFlat(st, f, r) {
-  const { L, h, pts, v1, v2 } = modelOf(st), [cx, cy] = pts[f], out = [], most = r * r * (1 + 1e-9);
-  const n = Math.ceil(r / Math.min(L / 2, h)) + 2, wide = r + L / 2 + Math.abs(v2[0]) / 2, up = Math.min(n, Math.ceil((r + h) / v2[1]));
-  for (let i = -n; i <= n; i++) {
-    const x0 = i * v1[0], a = (-wide - x0) / v2[0], b = (wide - x0) / v2[0], isStraight = Math.abs(v2[0]) < 1e-9;
-    if (isStraight && Math.abs(x0) > wide + 1e-6) continue;
-    const from = isStraight ? -up : Math.max(-up, Math.floor(Math.min(a, b))), to = isStraight ? up : Math.min(up, Math.ceil(Math.max(a, b)));
-    for (let j = from; j <= to; j++) for (let g = 0; g < 4; g++) {
-      const x = pts[g][0] + x0 + j * v2[0], y = pts[g][1] + i * v1[1] + j * v2[1], dx = x - cx, dy = y - cy;
-      if (dx * dx + dy * dy > most) continue;
-      const d = Math.hypot(dx, dy);
-      if (d > 1e-9 && d <= r) out.push({ f: g, p: [x, y], d });
-    }
+  const m = modelOf(st), c = m.pts[f], out = [], n = Math.ceil(r / Math.min(m.L / 2, m.h)) + 2, most = r * r * (1 + 1e-9);
+  for (let i = -n; i <= n; i++) for (let [j, to] = columnWithin(m, i, c, r, -n, n); j <= to; j++) for (let g = 0; g < 4; g++) {
+    const x = m.pts[g][0] + i * m.v1[0] + j * m.v2[0], y = m.pts[g][1] + i * m.v1[1] + j * m.v2[1], dx = x - c[0], dy = y - c[1];
+    if (dx * dx + dy * dy > most) continue;
+    const d = Math.hypot(dx, dy);
+    if (d > 1e-9 && d <= r) out.push({ f: g, p: [x, y], d });
   }
   return out;
 }
