@@ -320,5 +320,20 @@ vec4 zStreamInk(vec4 cur, inout vec2 rank, vec3 acc, vec4 dom, float b2, float c
 }
 `;
 
+/** One copy of the nozzle on the hyperbolic plane, for a texel at q whose fluid was `back` from there when ink was last laid: for a window of it, and for the piece's own ink where that is laid as ribbons (fluid-gl-ink.js, INK_H_RIBBON_FS). */
+export const H_STREAM_COPY_GLSL = `// domAt: the copy that gives most of the level, where the texel's own element has it. bend: zStreamBent's; l: by what the nozzle is longer than wide, by the disc's two directions at its place (asRound).
+void hStreamCopy(inout vec3 acc, inout vec4 dom, inout vec3 domAt, vec3 q, vec3 at, vec3 back, vec3 bend, float back2, float cut, float inv, float times, vec2 l) {
+  vec3 e = q - at;
+  float e2 = max(0.0, mdot(e, e)), eb = mdot(e, back), b2 = back2, before2 = -1.0, had = acc.z;
+  if (times > 1.0) {
+    float up = dot(l, at.xy); vec3 on = vec3(l + at.xy * (up / (1.0 + at.z)), up), w = back - mdot(back, on) * on, n = bend - mdot(bend, on) * on;
+    e -= mdot(e, on) * on; e2 = max(0.0, mdot(e, e)); eb = mdot(e, w); b2 = max(0.0, mdot(w, w));
+    before2 = zStreamBent(e2, eb, b2, mdot(e, n), mdot(w, n), mdot(n, n));
+  }
+  if (zStreamCopy(acc, dom, e2, cut * eb, cut * cut * b2, inv, times)) { domAt = at; dom.w = 1.0 - dot(l, l); }
+  if (before2 >= 0.0) acc.z = had + exp(-min(40.0, before2 * inv));
+}
+`;
+
 /** What a window's ink asks of the step besides its spots: the flow that last carried its dye, and for how long; and how many times as fast the streams are laid (streamInkRate). */
 export const STREAM_INK_UNIFORMS = 'uniform sampler2D uInkFlow;\nuniform float uInkGap;\nuniform float uInkLate;\nuniform float uInkRate;\n';

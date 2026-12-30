@@ -70,6 +70,14 @@ test('a flow that is stopped on the Surface comes to rest: the Jets and the Flui
   }
 });
 
+test('on a surface that is all funnel a print that stands is read off the one picture that it has: its rings are so many px wide in every picture, as the Ripples\' are', async () => {
+  // (for some hours of Tue 29 Dec 2026 the ring at the waist of ff in the Chain went from 11 px of the laptop's screen to 2 as the page came to rest. A surface with an area of its own has its sharp pictures in the same print)
+  for (const [sig, look] of [['ff', /^soft 0 of 0$/], ['f*', /^soft 0 of 0$/], ['3333', /^sharp ([1-9]\d*) of \1$/]]) {
+    const { left } = await parts(`#k=${sig}&print=chain`, 'laptop', [['left', looks(60)]]);
+    assert.equal(left.said.length, 1, `${sig}: ${left.said.slice(0, 6).join(', ')}`); assert.match(left.said[0], look, sig);
+  }
+});
+
 test('it stays sharp as Unfold opens it, and is painted anew when it has run or has another look', async () => {
   const until = 60, UNFOLD = [run('o.unfold.open(0)'), ...looks(12), ...[0.1, 0.2, 0.3, 0.4].flatMap((j) => [run(`o.unfold.to(${j})`), ...looks(14)])];
   const jets = await parts('#k=3333&print=jets', 'laptop', [

@@ -62,7 +62,9 @@ section('his note of Sat 26 Dec 2026, 13:41, on o3× unfolded ("After unfolding,
       }
       const rest = await page.evaluate(() => window.__edges.rests()), told = [...all, ...rest], end = rest.at(-1);
       // (as a hand sets out, and as a run ends, the shutter comes on and goes by and by over a px or two, and the Pattern's painter does not say how far it is)
-      const bad = told.filter((x) => !x.there || (x.pattern !== null && (!x.edges !== !x.pattern || (x.step > 2 && Math.abs(x.edges - x.pattern) > 0.25))));
+      // (A twentieth of a step and less is none: since Tue 29 Dec 2026 a finger's picture slows evenly to its stand, pattern-gestures.js, slowEvenly, and its last step is a third of a px. There the Pattern says 0 and the edges 0.02,
+      // a hundredth of a px)
+      const bad = told.filter((x) => !x.there || (x.pattern !== null && ((x.pattern ? !x.edges : x.edges > 0.05) || (x.step > 2 && Math.abs(x.edges - x.pattern) > 0.25))));
       if (bad.length || end.edges || end.pattern || told.filter((x) => x.edges).length < 6) apart.push(`${name}, ${how}: in ${bad.length} of ${told.length} pictures not as the Pattern (${bad.slice(0, 3).map((x) => `${x.edges.toFixed(2)} steps for ${x.pattern}`).join(', ')}), ${told.filter((x) => x.edges).length} exposed, and at rest ${end.edges}`);
     }
     await ctx.close();

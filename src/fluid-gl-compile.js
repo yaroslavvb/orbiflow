@@ -11,7 +11,7 @@ import { atOneScale } from './fluid-shaders-common.js';
 import {
   BAKE_FOLD_LUT_FS, REMAP_FS, SPLAT_VEL_FS, SPLAT_DYE_FS, BATCH_SPLAT_VEL_FS, BATCH_SPLAT_DYE_FS,
   SYNC_VEL_FS, SYNC_DYE_FS, CURL_FS, VORTICITY_FS, DIVERGENCE_FS, CLEAR_PRESSURE_FS,
-  PRESSURE_FS, GRAD_SUB_FS, ADVECT_VEL_FS, ADVECT_DYE_FS, MACCORMACK_DYE_FS, SEEP_DYE_FS,
+  PRESSURE_FS, GRAD_SUB_FS, ADVECT_VEL_FS, ADVECT_DYE_FS, MACCORMACK_DYE_FS, SEEP_DYE_FS, ADVECT_DYE_MIDWAY_FS, MACCORMACK_DYE_MIDWAY_FS,
 } from './fluid-shaders-sim.js';
 import {
   DISPLAY_VS, DISPLAY_H_FS, DISPLAY_H_FAST_FS, FLOW_FLUID_H_FS, BAKE_DISPLAY_UV_FS, DISPLAY_CACHED_H_FS, DISPLAY_E_FS,
@@ -24,7 +24,7 @@ import { CHART_PROGRAMS } from './fluid-shaders-chart-shut.js';
 import { LIGHT_PROGRAM } from './fluid-display-mip.js';
 import { turnFor } from './tc-turn.js';
 import { euclidChartsFor, normEuclidChart } from './euclid-chart.js';
-import { INK_H_VS, INK_H_FS, INK_E_VS, INK_E_FS, createFluidInk, bindInkBlock, inkTilesOn } from './fluid-gl-ink.js';
+import { INK_H_VS, INK_H_FS, INK_H_RIBBON_VS, INK_H_RIBBON_FS, INK_E_VS, INK_E_FS, createFluidInk, bindInkBlock, inkTilesOn } from './fluid-gl-ink.js';
 import { firstDrawsOf, isMetWith } from './fluid-gl-warm.js';
 import { holdOf } from './fluid-gl-film.js';
 import { BLOOM_PROGRAMS } from './fluid-bloom-gl.js';
@@ -48,6 +48,10 @@ const SPECS = {
   batchSplatDyeP: [QUAD_VS, BATCH_SPLAT_DYE_FS, { splat: true, into: 'dye' }],
   inkHP: [INK_H_VS, INK_H_FS, { wall: true, into: 'ink', label: 'fluid-gl ink H' }],
   inkEP: [INK_E_VS, INK_E_FS, { into: 'ink', label: 'fluid-gl ink E' }],
+  // (the same with the streams as ribbons, for a figure that wears the ink, and the two that carry such an ink: made when one first does. fluid-gl-splats.js, wornPrograms)
+  'ink.ribbon': [INK_H_RIBBON_VS, INK_H_RIBBON_FS, { wall: true, into: 'ink', label: 'fluid-gl ink H, ribbons' }],
+  'ink.carry': [QUAD_VS, ADVECT_DYE_MIDWAY_FS, { into: 'dye' }],
+  'ink.mend': [QUAD_VS, MACCORMACK_DYE_MIDWAY_FS, { into: 'dye' }],
   splatVelP: [QUAD_VS, SPLAT_VEL_FS, { into: 'vel' }],
   splatDyeP: [QUAD_VS, SPLAT_DYE_FS, { into: 'dye' }],
   syncVelP: [QUAD_VS, SYNC_VEL_FS, { into: 'vel' }],
@@ -95,7 +99,7 @@ function specFor(key, isOneScale, isLight) {
   return told.get(name);
 }
 
-const isInk = (key) => key === 'inkHP' || key === 'inkEP';
+const isInk = (key) => key === 'inkHP' || key === 'inkEP' || key === 'ink.ribbon';
 /** Those that a picture can do without, where the card will not have them: a step then lays its ink by the passes, and so on. */
 const canSpare = (key) => isInk(key) || key === 'flowPlaneFastP' || key.includes('.');
 
@@ -454,7 +458,7 @@ export function installPrograms(ctx) {
   /** The grids and the sparks' pictures. (The shutter's are made in the first frames, which know the picture's size: finishTwoDRender.) */
   function finish2D(skipSparks) {
     ctx.makeGrids();
-    if (!skipSparks) ctx.sparks.initFbos(ctx.texSide(ctx.DYE_RES), ctx.dyeFmt);
+    if (!skipSparks) ctx.sparks.initFbos(ctx.texSide(ctx.DYE_RES), ctx.dyeFmt, ctx.starsSide(ctx.DYE_RES));
     ctx.resources2DReady = true;
   }
 

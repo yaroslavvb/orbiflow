@@ -229,7 +229,7 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
           if (nowOpen !== wasUnfOpen) {
             wasUnfOpen = nowOpen;
             parts.views.syncChartUI();
-            if (!nowOpen) { parts.popups.closeViewsNote(false); parts.print.fromUnfold(); }
+            if (!nowOpen) { parts.popups.closeViewsNote(false); parts.print.fromUnfold(); parts.loop.torusPrint.paperGone(); }
           }
           if (page.view.m && !page.figure.addrQuiet) parts.url.address();
         }, onFrame: (at2, pace) => parts.meters.recordFrame('surface', at2, pace), onIdle: () => parts.meters.endStreak('surface'),
