@@ -264,9 +264,33 @@ test('a picture leaves out the thin ink of small nozzles, a kept sheet does not,
   close(shown.finish(ink(0.8)), ink(0.8));
   // That of balls fades away.
   close(shader({ show: 1, nozzle: 1 }).finish(ink(0.04)), ink(0.04));
-  const strengths = [0.1, 0.3, 0.6, 0.9, 1].map((a) => shown.strength(ink(a)));
+  const strengths = [0.1, 0.3, 0.6, 0.9, 1].map((a) => shown.finish(ink(a))[3]);
   assert.equal(strengths[0], 0);
   assert.ok(strengths.every((s, i) => !i || s > strengths[i - 1]));
+});
+
+test('of two inks the one that shows more has the place, whatever lies round about', () => {
+  // The ink that was laid is blue and the one that will be caught red. Round about there is only red.
+  const read = () => [0, 1, 0, 0];
+  const at = ([blue, red], nozzle) => {
+    const inks = { laid: () => [0, 0, blue, blue], coming: () => [red, 0, 0, red] };
+    return shader({ ...inks, read, strong: 0, show: 1, dawn: 1, clocks: [0, 0], nozzle }).meet([0, 0]);
+  };
+  for (const nozzle of [0.2, 0.5, 1]) {
+    for (const [blue, red] of [
+      [0.5, 0],
+      [0.5, 0.35],
+      [0.9, 0.8],
+    ]) {
+      const [r, , b, a] = at([blue, red], nozzle);
+      assert.ok(r < 1e-9 && b > 0.9 * blue && a === b, `${blue} beside ${red} gives ${r}, ${b}`);
+      const [other, , none] = at([red, blue], nozzle);
+      close([other, none], [b, r]);
+    }
+    // Where both are the same it goes over from the one to the other.
+    const [r, , b] = at([0.8, 0.8], nozzle);
+    close(r, b);
+  }
 });
 
 test('a jet and its image look alike from both sides of the wall between them', () => {

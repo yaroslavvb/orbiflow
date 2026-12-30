@@ -443,7 +443,7 @@ test('where time turns round, two moments of the ink and of the flow add up to a
     // The pattern then goes on from there.
     close(reel.at(-1), 30);
     assert.ok(times.at(-2) < 18.1 && period(times.at(-1) - times.at(-2)) < 1e-9);
-    // From then on a picture is one pass and a small one, and every other one has a wind to find.
+    // From then on a picture is one pass, and every other one has a wind to find.
     const before = { ...count };
     for (let i = 0; i < 1500; i++) draw();
     // It goes on at the usual pace, and does not make up for the time of the solve.
@@ -453,8 +453,8 @@ test('where time turns round, two moments of the ink and of the flow add up to a
       hash,
     );
     const passes = Object.keys(count).filter((name) => count[name] > before[name]);
-    assert.deepEqual(passes.sort(), ['blown(p)+caught(p)', 'finish(meet(p))', 'spread(p)']);
-    assert.equal(count['finish(meet(p))'] - before['finish(meet(p))'], 3000);
+    assert.deepEqual(passes.sort(), ['blown(p)+caught(p)', 'meet(p)']);
+    assert.equal(count['meet(p)'] - before['meet(p)'], 1500);
     assert.ok(count['blown(p)+caught(p)'] - before['blown(p)+caught(p)'] < 900);
     assert.ok(longest() < 0.172, `${hash} walks for ${longest()} s`);
     // After a change of the nozzles all of the ink on film is laid anew, two sheets at a picture or
@@ -470,7 +470,7 @@ test('where time turns round, two moments of the ink and of the flow add up to a
     const anew = reel.slice(old.sheets - 1);
     anew.slice(1).forEach((time, i) => close(time - anew[i], pause, hash));
     close(anew.at(-1) - anew[0], 3 * PERIOD, hash);
-    assert.equal(count['finish(meet(p))'] - old['finish(meet(p))'], 2 * (takes + 60));
+    assert.equal(count['meet(p)'] - old['meet(p)'], takes + 60);
     assert.equal(live(), fields);
   }
   // A paused launch is solved too, and the picture then follows the zoom.

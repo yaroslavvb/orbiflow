@@ -19,28 +19,16 @@ export function inkSize(side, pixels, present) {
 export const inkGLSL = `
   uniform vec2 clocks; // for the two walks
   uniform float dawn; // how much of the ink to come shows yet
-  // How much of an ink a picture shows. Thin ink ends, or old threads would lie about like a cloth. That
-  // of large nozzles fades away.
-  float visible(vec4 ink) { return mix(smoothstep(.12,.4,ink.a),1.,ball()); }
-  float strength(vec4 ink) { return visible(ink)*ink.a; }
-  // Two inks never share a place. Ink fades with its age, so the stronger one is nearer in
-  // time to its own jet, and has the place. The one that is stronger round about has a start,
-  // or threads of the two would cross. What is not visible takes no place from the other.
-  // A small sheet has the squares of both, spread twice. It comes from the same program, for two
-  // of that size would take long to build.
-  uniform sampler2D strong;
   uniform float show; // one for a picture, and zero for the sheets that others are made from
-  vec4 spread(vec2 p) {
-    vec2 a = 1.5*(dx+dy), b = 1.5*(dx-dy);
-    return .25*(read(strong,p+a)+read(strong,p-a)+read(strong,p+b)+read(strong,p-b));
-  }
-  vec4 finish(vec4 ink) { return show == 0. ? ink : visible(ink)*ink; }
+  // A picture leaves out thin ink, or old threads would lie about like a cloth. That of large nozzles
+  // fades away.
+  vec4 finish(vec4 ink) { return show == 0. ? ink : mix(smoothstep(.12,.4,ink.a),1.,ball())*ink; }
+  // Two inks never share a place. Ink fades with its age, so the one of which more shows is nearer in
+  // time to its own jet, and has the place. Nothing round about has a say in that. Where the kind that is
+  // stronger there had a start, pieces of thin old threads came and went from picture to picture.
   vec4 meet(vec2 p) {
-    vec4 ink = laid(p,clocks.x), other = dawn*coming(p,clocks.y);
-    float a = strength(ink), b = strength(other);
-    if (show == 0.) return vec4(a*a,b*b,0.,1.);
-    vec2 about = sqrt(read(strong,p).xy);
-    float lead = a-b+4.*(about.x-about.y), soft = clamp(fwidth(lead),.03,.15);
+    vec4 ink = finish(laid(p,clocks.x)), other = finish(dawn*coming(p,clocks.y));
+    float lead = ink.a-other.a, soft = clamp(fwidth(lead),.03,.15);
     return mix(other,ink,smoothstep(-soft,soft,lead));
   }`;
 
@@ -78,8 +66,7 @@ export function filmed({ clocks, span, shape: [columns, rows], ...context }) {
   // Eight bits do for a look, but they would never let the last of an ink fade.
   const sheet = () => inkSheet({ size, format: 'SRGB8_ALPHA8' });
   const reel = range(count).map((i) => ({ sheet: sheet(), time: (i + 1 - count) * pause }));
-  const [copy, meet, spread] = ['read(kept,p)', 'finish(meet(p))', 'spread(p)'].map(pass);
-  const [strong, spare] = range(2).map(() => inkSheet({ size: 64 * columns, format: 'RG16F' }));
+  const [copy, meet] = ['read(kept,p)', 'meet(p)'].map(pass);
   const ink = flowing(context, size);
   let dye;
   // The newest sheet from which a walk leads to a moment, on whatever tick: how long the way
@@ -104,12 +91,9 @@ export function filmed({ clocks, span, shape: [columns, rows], ...context }) {
       const clocks = [kept.ahead, sum(later.ahead)];
       // The film has the mirrored moment for good after a tick. Then its ink fades in.
       const dawn = clamp((4 * now) / tick - 4, 0, 1);
+      const inks = { kept: kept.sheet, later: later.sheet, clocks, dawn, show: 1 };
       const walks = winds.around(now, now - kept.way, now + later.way);
-      const inputs = { kept: kept.sheet, later: later.sheet, clocks, dawn, ...walks };
-      meet(strong, { ...inputs, strong: spare, show: 0 });
-      spread(spare, { strong });
-      spread(strong, { strong: spare });
-      meet(dye, { ...inputs, strong, show: 1, weight: dye.texture === old?.texture ? weight : 1 });
+      meet(dye, { ...inks, ...walks, weight: dye.texture === old?.texture ? weight : 1 });
       return dye;
     },
   };
