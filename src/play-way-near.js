@@ -23,6 +23,7 @@ import { cuspReach } from './weave.js';
 import { picToDomMatrix } from './fluid-domain.js';
 import { seenIso, toPicIso } from './play-iso.js';
 import { flipsIso } from './tc-group.js';
+import { homeSteps, slideOf } from './gen-names.js';
 import { linesAbout } from './play-weave.js';
 import { copyNear } from './place-target.js';
 
@@ -120,8 +121,11 @@ export function horoStep(m, X) {
  * (getTcBase), for the pace of Play (play-legs.js) and for the glide that is lit.
  */
 export function stepsAlong(m, { base, grp }, { t, p }) {
-  const P = grp && picToDomMatrix(m, base), [x, y] = p || ORIGIN, NIL = 1e-4;
-  return (grp?.els ?? []).map((el) => {
+  if (!grp) return [];
+  // (its list of elements lies about its own piece, which a hand may have pulled far out of the picture: they are told of the copy of that which stands nearest the middle. Until Tue 29 Dec 2026 none was found two or three pieces away, and
+  //  Play went twice as fast there along the glides of 4∗2, and up and down on 22×)
+  const far = homeSteps(m, base, grp.p0), { Vi } = picToDomMatrix(m, base), P = { Vi: far ? mul(slideOf(base, far.map((n) => -n)), Vi) : Vi }, [x, y] = p || ORIGIN, NIL = 1e-4;
+  return grp.els.map((el) => {
     const M = toPicIso(m, P, el), dx = M[0] * x + M[1] * y + M[2] - x, dy = M[3] * x + M[4] * y + M[5] - y;
     const keeps = Math.hypot(M[0] * t[0] + M[1] * t[1] - t[0], M[3] * t[0] + M[4] * t[1] - t[1], dx * t[1] - dy * t[0]) < NIL;
     return { d: keeps ? Math.abs(dx * t[0] + dy * t[1]) : 0, isGlide: flipsIso('E', M) };

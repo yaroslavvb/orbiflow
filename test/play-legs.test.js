@@ -159,6 +159,21 @@ test('after the time of a leg the print round the middle is what it was before: 
   assert.ok(seen.slides > 60 && seen.turns > 20 && seen.turned > 5 && seen.late > 25, JSON.stringify(seen));
 });
 
+test('a flat picture that a hand has pulled by whole steps of its pattern is the same picture, and every way goes there as it goes where the surface opens', () => {
+  // (a way that leads over no point goes by the steps of the group along it, whose list ended two pieces out. Three steps away Play went twice as fast along the glides of 4∗2 and up and down on 22×: 4 units in a period for 2. Found by a second reader, Tue 29 Dec 2026)
+  let ways = 0;
+  for (const sig of ['o', 'xx', '*x', 'ix', '2*i', '22x', '4*2', '22*', '**', '2222', 'ii']) {
+    const told = (steps) => {
+      const rig = createPlayRig(sig), { m, ctrl } = rig, d = baseFluidDomain(m), V = m.st.view, [x, y] = [0, 1].map((i) => steps * (d.e1[i] + (d.frieze ? 0 : d.e2[i])));
+      rig.movePattern([0, 0], [V[0] * x + V[1] * y, V[3] * x + V[4] * y]);
+      return waysOf(rig).map((dir) => { const { legs } = go(rig, dir), out = `${dir}: ${legs.list ? legs.list.map(({ way, time }) => `${way.toFixed(3)} in ${time.toFixed(2)} s`).join(', ') : 'none'}`; ctrl.stopPlay(); return out; });
+    };
+    const here = told(0);
+    for (const steps of [1, 3, -7]) { assert.deepEqual(told(steps), here, `${sig}, ${steps} steps away`); ways += here.length; }
+  }
+  assert.ok(ways > 250, `${ways} ways`);
+});
+
 test('a way that leads over no point goes by its own slide, or by its glide, which leaves the picture as in a mirror: the print is as it was at every place of it after the time of a leg', () => {
   const seen = { slides: 0, glides: 0, late: 0 };
   for (const sig of ['o', 'oo', 'xx', '*x', 'ix', '2*i', '22x', '4*2', '22*', 'xxx', '3x', 'o3']) for (const text of ['', ...timesOf(createPlayRig(sig).m).filter((x) => !x.includes('r'))]) {
