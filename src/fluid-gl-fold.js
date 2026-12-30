@@ -80,7 +80,7 @@ function carryField(ctx, u, field, res, isVel) {
   blitSwap(ctx, field, res);
 }
 
-/** What a program is told of the piece before, whose fields it reads (PIECE_WAS_GLSL), and of the box of the new one. `across`: how many squares stood in a row of its pictures (fluid-sheets.js); `fold`: its table for the ink. */
+/** What a program is told of the piece before, whose fields it reads (pieceWasGLSL), and of the box of the new one. `across`: how many squares stood in a row of its pictures (fluid-sheets.js); `fold`: its table for the ink. */
 export function bindPieces(ctx, u, oldDomain, newDomain, { fold, across }) {
   const { gl } = ctx, oldBox = ctx.domainBox(oldDomain), newBox = ctx.domainBox(newDomain);
   gl.uniform1i(u.uWallCount, wallCountOf(oldDomain));

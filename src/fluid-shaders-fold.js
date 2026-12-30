@@ -172,7 +172,10 @@ const REMAP_SPARKS_GLSL = `  if (uIsVel == 2) {
 
 // The piece before, from which that of now has its pictures: inkWas, its ink at a place `q` of its plane, in the colours of this one; and flowWas, its flow there, by its own two directions at the place where q comes home to, which q then is; Mfold and
 // detSign: the way there, on top of what they were. By REMAP_FS, and where a slider makes another shape of the piece by SLIDE_FS (fluid-slide-shaders.js).
-export const PIECE_WAS_GLSL = `
+//
+// A place outside the piece comes home by the table of its fold, which says it for the middles of the texels alone: beside the piece's far corners, where a texel is as wide as a dozen in its middle, that is a picture in squares. REMAP_FS takes it so, for what lies
+// outside is made again from the piece after it (runSyncDye). `isExact`: it goes over the walls.
+export const pieceWasGLSL = (isExact) => `
 uniform sampler2D uSrc;
 uniform sampler2D uOldFoldDye;
 uniform float uOldInradiusCosh;
@@ -197,8 +200,11 @@ vec4 inkWas(vec3 q) {
   if (uv1.x >= 0.002 && uv1.x <= 0.998 && uv1.y >= 0.002 && uv1.y <= 0.998) {
     uv1 = onSheet(uv1, uOldSheet);
     vec4 f = foldDye(texture(uOldFoldDye, uv1));
-    c = sampleDyeCrispClamp(uSrc, f.z > 0.5 ? uv1 : f.xy, float(uRes));
-    return vec4(uInkAfter * (uColorSym != 0 && f.z <= 0.5 ? inkTwist(c.rgb, foldCode(f)) : c.rgb), c.a);
+${isExact ? `    if (f.z > 0.5) {
+      c = sampleDyeCrispClamp(uSrc, uv1, float(uRes));
+      return vec4(uInkAfter * c.rgb, c.a);
+    }` : `    c = sampleDyeCrispClamp(uSrc, f.z > 0.5 ? uv1 : f.xy, float(uRes));
+    return vec4(uInkAfter * (uColorSym != 0 && f.z <= 0.5 ? inkTwist(c.rgb, foldCode(f)) : c.rgb), c.a);`}
   }
   ivec3 perm = inkHome();
   if (uSheets != 0) perm.z = uOldSheet;
@@ -244,7 +250,7 @@ uniform vec3 uOldSquare;
 uniform sampler2D uPlaces;
 uniform int uByPlaces;
 uniform int uSpread;
-out vec4 o;` + HYP_MINKOWSKI_GLSL + PIECE_WAS_GLSL + `
+out vec4 o;` + HYP_MINKOWSKI_GLSL + pieceWasGLSL(false) + `
 void main() {
 ${REMAP_PLANE_GLSL}
 ${REMAP_SPARKS_GLSL}

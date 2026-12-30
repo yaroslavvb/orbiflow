@@ -2,7 +2,7 @@
 // the hexagon that it lies in, and what is there read once.
 
 import { GLSL_HDR, WALL_UBO_GLSL, HYP_MINKOWSKI_GLSL, clampVelGLSL } from './fluid-shaders-common.js';
-import { PIECE_WAS_GLSL } from './fluid-shaders-fold.js';
+import { pieceWasGLSL } from './fluid-shaders-fold.js';
 import { buildSampleCrispGLSL } from './fluid-zoom-shaders.js';
 import { MOST_SIDES, COLLAR, CUSP, FUNNEL } from './slide-map.js';
 
@@ -123,7 +123,7 @@ uniform vec2 uNewDomCenter;
 uniform vec2 uNewDomHalf;
 uniform vec3 uNewSquare;                 // (the square of the sheet that is made: its corner and its side, in texels. fluid-sheets.js)
 uniform int uAsk;
-out vec4 o;` + HYP_MINKOWSKI_GLSL + PIECE_WAS_GLSL + SLIDE_MAP_GLSL + HERE_GLSL + `
+out vec4 o;` + HYP_MINKOWSKI_GLSL + pieceWasGLSL(true) + SLIDE_MAP_GLSL + HERE_GLSL + `
 void main() {
   vec2 z = uNewDomCenter + ((gl_FragCoord.xy - uNewSquare.xy) / uNewSquare.z * 2.0 - 1.0) * uNewDomHalf;
   float r2 = dot(z, z);
@@ -166,7 +166,7 @@ uniform sampler2D uOwn;
 uniform vec2 uWinSize;                   // (its picture's, in texels)
 uniform float uWinRound;                 // (after how much of the band the picture comes again, or 0: a tube's ring)
 uniform mat3 uToWin;                     // (from the frame of the piece before into the window's)
-out vec4 o;` + HYP_MINKOWSKI_GLSL + PIECE_WAS_GLSL + SLIDE_MAP_GLSL + HERE_GLSL + WINDOW_CHARTS_GLSL + buildSampleCrispGLSL({ fnName: 'ownInk', resType: 'vec2' }) + `
+out vec4 o;` + HYP_MINKOWSKI_GLSL + pieceWasGLSL(true) + SLIDE_MAP_GLSL + HERE_GLSL + WINDOW_CHARTS_GLSL + buildSampleCrispGLSL({ fnName: 'ownInk', resType: 'vec2' }) + `
 vec3 fromWindow(vec2 w) {
   if (uWinMode == 0) return fromDisc(w);
   if (uWinMode == 1) { float v = max(1e-4, w.y), r = dot(vec2(w.x, v), vec2(w.x, v)); return vec3(w.x, 0.5 * (r - 1.0), 0.5 * (r + 1.0)) / v; }
