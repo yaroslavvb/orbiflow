@@ -335,16 +335,23 @@ const MIRRORED = {
   'the ball with mirrors': ['*432', 'globe', 1, {}], 'the ball\'s window with mirrors': ['*432', 'globe', 4, {}],
 };
 const CUSPED = { 'a cusp between mirrors': ['*23i', 'disc', 1, {}] };
+/** And flat pieces with turns and mirrors, on which each splat has as many images. */
+const IMAGED = Object.fromEntries(['*632', '22*'].flatMap((sig) => [
+  ...[['by tiles', {}], ['by a pass for all', { 'fluid.inkTiles': false }], ['by a pass for each', { 'fluid.batchSplat': false }]].map(([how, flags]) => [`the plane of ${sig}, ${how}`, [sig, 'plane', 1, flags]]),
+  ...[['by tiles', {}], ['by passes', { 'fluid.inkTiles': false }]].map(([how, flags]) => [`the plane's window of ${sig}, ${how}`, [sig, 'plane', 2.4, flags]]),
+]));
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 /** A view of the ball that has the place p in the middle: its two ways on the screen, and p. */
 const facing = (p) => { const x = cross(Math.abs(p[2]) < 0.9 ? [0, 0, 1] : [0, 1, 0], p).map((c, _, v) => c / Math.hypot(...v)); return [...x, ...cross(p, x), ...p]; };
 const isWindow = (name) => name.includes('window'), isCusp = (name) => name.startsWith('a cusp');
+/** The rate at which a window lays a round soft spot, by its level (SOFT_RATE, stream-ink.js). */
+const softRate = (w) => { const s = Math.min(1, Math.max(0, (w - 0.24) / 0.56)); return 0.42 + 1.13 * s * s * (3 - 2 * s); };
 /** Whether a draw that is told the numbers `u` lays ink, and whether it pushes the fluid. */
 const LAYS = { ink: (u) => 'uInkWay' in u || 'uInkRate' in u, push: (u) => ['uBatchCount', 'uSplatVelE', 'uSplatV', 'uSplatXYV', 'uSplatV3'].some((k) => k in u) };
 
 /** The draws of a step of the engine that lay the ink of the splats `queue`, or that push for them (`what`), of the view of that name: those of the window where it is one's, of the cusps where it is theirs. `mid`: the place of a ball that stands in the middle, if not the first. */
 function draw(name, queue, what = 'ink', mid = null) {
-  const [sig, chart, zoom, flags] = VIEWS[name] || MIRRORED[name] || CUSPED[name];
+  const [sig, chart, zoom, flags] = VIEWS[name] || MIRRORED[name] || CUSPED[name] || IMAGED[name];
   resetFlags(); setFlags(flags);
   const { f, gl, draws, size: [W, H], wait, restore } = flatEngine('desktop'), kept = [];
   try {
@@ -483,6 +490,40 @@ test('a program is told how long the nozzles are where one is longer than wide, 
   tellLongs({ uniform2fv: () => assert.fail('another program knows of none') }, { uSplatLong: 'its' }, new Float32Array(8), 4, 2);
 });
 
+// (Wed 30 Dec 2026: the views above have a nozzle's own copy alone. With each image as long the way that the first one is, or a cusp's image as long the way that its copy is, every check passed)
+test('at every image of a nozzle that is longer than wide it is long the way that its jet has there: under the turns and the mirrors of a flat piece, by every program, and across the mirrors of a cusp', () => {
+  const size = 0.5, r = size * R, uv = [0.31, 0.17], long = longOf('E'), wrap = (x) => x - Math.round(x);
+  for (const name of Object.keys(IMAGED)) {
+    const { e1, e2, syms } = buildFluidDomain(makeModel(parseSignature(IMAGED[name][0]))), [{ sh, told }] = draw(name, () => [{ ...threeOf('E', size)[0], uv, inkUv: uv, inkLong: long }]), draws = [{ sh, told }], res = told.uSize?.[0] || told.uRes, { least } = gridOf(name, draws[0], 0);
+    const plane = ([u, v]) => [u * e1[0] + v * e2[0], u * e1[1] + v * e2[1]], [a, b, c, e] = [e2[1], -e2[0], -e1[1], e1[0]].map((x) => x / (e1[0] * e2[1] - e1[1] * e2[0])), images = syms.map(({ M, t, A }) => ({ at: [M[0] * uv[0] + M[1] * uv[1] + t[0], M[2] * uv[0] + M[3] * uv[1] + t[1]], l: [A[0] * long[0] + A[1] * long[1], A[2] * long[0] + A[3] * long[1]], A }));
+    // (the texel whose middle is nearest to a place of the plane, and the place of that middle; null where a window does not have it)
+    const texelOf = (p) => { const c0 = isWindow(name) ? p.map((x, i) => (x - told.uOrigin[i]) / told.uSpan) : [a * p[0] + b * p[1], c * p[0] + e * p[1]].map((x) => x - Math.floor(x)), t = c0.map((x) => Math.round(x * res - 0.5)); return t.some((x) => x < 2 || x > res - 3) ? null : { t, p: isWindow(name) ? t.map((x, i) => told.uOrigin[i] + ((x + 0.5) / res) * told.uSpan) : plane(t.map((x) => (x + 0.5) / res)) }; };
+    const seen = new Set(); let inked = 0;
+    images.forEach(({ at: [u, v], A }, k) => { for (const du of [-2, -1, 0, 1]) for (const dv of [-2, -1, 0, 1]) for (const [along, across] of [[0, 0], [1.6, 0], [-1.6, 0.4], [0.3, 1.1], [0.9, -0.8], [0.2, 2]]) {
+      // (places beside this image as they lie in its own frame, along its jet and across it)
+      const o = [AIM[0] * along - AIM[1] * across, AIM[1] * along + AIM[0] * across].map((x) => x * r), from = plane([u + du, v + dv]), it = texelOf([from[0] + A[0] * o[0] + A[1] * o[1], from[1] + A[2] * o[0] + A[3] * o[1]]); if (!it) continue;
+      const sum = images.reduce((s, { at, l }) => { const w = [a * it.p[0] + b * it.p[1] - at[0], c * it.p[0] + e * it.p[1] - at[1]].map(wrap), d = asRound(plane(w), l); return s + Math.exp(-dot(d, d) / (r * r)); }, 0);
+      const want = 1 - Math.exp(-1.5 * timesOf(1 / size, r, least(it.t)) * Math.min(1.2, sum)), got = inkAt(draws, it.t, [0, 0]);
+      assert.ok(Math.abs(got - want) < 0.01, `${name}, the image ${k}, ${along} along its jet and ${across} across: ${got.toFixed(4)} for ${want.toFixed(4)}`); seen.add(k); inked += want > 0.05 && want < 0.9;
+    } });
+    assert.ok(seen.size > 2 && inked > 4 * seen.size, `${name}: ${seen.size} images, ${inked} places at their sides`);
+  }
+  // (a cusp between mirrors: the engine tells the copy on the one side of its mirror, at x = 0, and the program lays that and its image, which is as long the other way round the cusp)
+  const { set } = pieceOf('*23i'); let sides = 0;
+  set.jets.forEach((j, k) => at(size, () => {
+    if (!j.off) return;
+    const draws = draw('a cusp between mirrors', () => jetPackets(set, momentOf(j, 0.3), 1 / 60).slice(k, k + 1)), { told } = draws[0], [w, h] = told.uSize, [S0, S1] = told.uSRange, [, many, wide] = told.uPktRange[0], least = (0.85 * (S1 - S0)) / h, lie = Math.max(wide, least);
+    const both = told.uSplatXS.slice(0, many).flatMap(([x, s0], n) => { const [a, b] = told.uSplatLong[n]; return [{ x, s0, l: [a, b] }, { x: 1 - x, s0, l: [-a, b] }]; });
+    for (const { x, s0 } of both) for (const [dx, ds] of [[0, 0], [1.2, 0.9], [-1.2, 0.9], [0.9, -0.9], [-0.9, -0.9], [0.4, 1.6], [-0.4, -1.6]]) {
+      const i = Math.round((((x + dx * wide * Math.exp(s0)) % 1) + 1) % 1 * w - 0.5), m = Math.round(((s0 + ds * wide - S0) / (S1 - S0)) * h - 0.5); if (i < 0 || i >= w || m < 0 || m >= h) continue;
+      const u = (i + 0.5) / w, s = S0 + ((m + 0.5) / h) * (S1 - S0), sum = both.reduce((all, o) => { const d = asRound([Math.exp(-0.5 * (s + o.s0)) * wrap(u - o.x), 2 * Math.sinh(0.5 * (s - o.s0))], o.l); return all + Math.exp(-dot(d, d) / (lie * lie)); }, 0);
+      const want = 1 - Math.exp(-1.5 * timesOf(1 / size, wide, least) * Math.min(1.2, sum)), got = inkAt(draws, [i, m], [0, 0]);
+      assert.ok(Math.abs(got - want) < 0.01, `${j.name}, ${dx} and ${ds} from a place of its in the cusp: ${got.toFixed(4)} for ${want.toFixed(4)}`); sides += want > 0.05 && want < 0.9 && Math.min(x, Math.abs(x - 0.5), 1 - x) < 3 * wide;
+    }
+  }));
+  assert.ok(sides > 5, `${sides} places by a cusp's mirror`);
+});
+
 test('beside a cusp a jet lays its ink in as many places at any size as at the full one, though two that lie across a mirror come nearer to each other', () => {
   const NAME = 'a cusp between mirrors', { set } = pieceOf('*23i'), count = (size) => at(size, () => set.jets.map((_, k) => draw(NAME, () => jetPackets(set, 2.3, 1 / 60).slice(k, k + 1)).map(({ told }) => told.uPktRange.slice(0, told.uPktCount).reduce((n, [from, to]) => n + to - from, 0)).join()));
   const full = count(1); assert.ok(set.jets.some((j) => j.off) && full.some((n) => +n > 1), `${full}`);
@@ -566,7 +607,12 @@ test('beside narrow nozzles one that stands open in the dark half of its beat is
   for (const name of Object.keys(VIEWS)) {
     const two = (size) => (kind) => { const [one, other] = threeOf(kind, 1), { inkOnly: _, ...place } = other, set = kind === 'S' ? null : { setRate: 5 }; return [{ ...one, dyeRadius: size * R, inkRate: 1 / size, ...set }, { ...one, ...place, dyeRadius: R, color: [0, 0, 0], ...(one.colorWas && { colorWas: [0, 0, 0] }), inkRate: 1, ...set }]; };
     const own = draw(name, two(1)), beside = draw(name, two(0.2)), v = [1.4, 0.8, ...(name.startsWith('the ball') ? [0] : [])], n = name.endsWith('for each') ? [1, 0] : [0, 1], grid = gridOf(name, beside[n[0]], n[1]);
-    for (const [x, y] of [[0, 0], [0.5, 0.4], [-0.9, 0.3], [0.2, -1.2], [1.4, 0.6]]) { const t = texelAt(grid, [x * R, y * R]), want = inkAt(own, t, v), got = inkAt(beside, t, v); assert.ok(Math.abs(got - want) < 1e-6, `${name}, at ${x}, ${y}: ${got} for ${want}`); most = Math.max(most, want); }
+    for (const [x, y] of [[0, 0], [0.5, 0.4], [-0.9, 0.3], [0.2, -1.2], [1.4, 0.6]]) {
+      const t = texelAt(grid, [x * R, y * R]), want = inkAt(own, t, v), got = inkAt(beside, t, v); assert.ok(Math.abs(got - want) < 1e-6, `${name}, at ${x}, ${y}: ${got} for ${want}`); most = Math.max(most, want);
+      // (and by the law itself, for a wrong number may be told both times: on fluid at rest one lay of the full size's round spot, at the rate of the piece's spots or of a window's)
+      if (name === 'the ball\'s window') continue;
+      const d = grid.off(t), w = Math.exp(-dot(d, d) / (R * R)), still = 1 - Math.exp(-w * (isWindow(name) ? softRate(w) : 1.5)), at0 = inkAt(beside, t, v.map(() => 0)); assert.ok(Math.abs(at0 - still) < 3e-3, `${name}, at ${x}, ${y}, at rest: ${at0} for ${still}`);
+    }
   }
   assert.ok(most > 0.7, `${most}: there is ink`);
 });
@@ -594,7 +640,7 @@ test('a window lays a narrow nozzle as a ribbon as much narrower, at the same li
       // (the same program with so few texels that the nozzle has no side to keep: its text is told another number of them)
       const few = isBall ? 200 : 60, more = isBall ? null : { uRes: few, uSize: [few, few], uRes2: [few, few] }, coarsely = (of) => of.map(({ sh, told }) => ({ sh, told: { ...told, ...more } })), coarse = gridOf(name, coarsely(laid)[0], 0);
       // (at the rate of the window's own spots, and the narrower the nozzles the nearer to the piece's: stream-ink.test.js)
-      const alike = Math.min(1, 2 - 2 * size), softly = (w) => { const s = Math.min(1, Math.max(0, (w - 0.24) / 0.56)), own = 0.42 + 1.13 * s * s * (3 - 2 * s); return own + alike * (1.5 - own); };
+      const alike = Math.min(1, 2 - 2 * size), softly = (w) => softRate(w) + alike * (1.5 - softRate(w));
       let inked = 0;
       // (fluid that goes straight on, and fluid that turns by a part of a radian in a step: as it goes past the nozzle's middle, `pace` of a full size's radii)
       for (const [told, l] of [[coarsely(laid), null], [coarsely(longer), lies]]) for (const turn of [0, 0.35]) for (const pace of [0.3, 1.1]) for (const along of [-0.1, 0.3, 0.5, 0.9, 1.1]) for (const beside of [0, 0.6, -1.1]) {
@@ -607,6 +653,12 @@ test('a window lays a narrow nozzle as a ribbon as much narrower, at the same li
         const want = 1 - Math.exp(-Math.min(1.2, spot) * softly(0.8 * nearest) * times), got = inkAt(told, t, ([u, v]) => goes(coarse.off([u * coarse.res[0] - 0.5, v * coarse.res[1] - 0.5])).map((c) => c / dt));
         assert.ok(Math.abs(got - want) < (turn ? 0.035 : 0.02), `${name}, few texels to a ${l ? 'long ' : ''}nozzle of ${size}, ${pace} radii and ${turn} radians a step, ${along} of the way on and ${beside} beside: ${got.toFixed(4)} for ${want.toFixed(4)}`);
         if (want > 0.15) inked++;
+      }
+      // (and as far out along its jet as a long one has ink: on fluid at rest, one lay)
+      const u = lies.map((x) => x / Math.hypot(...lies));
+      for (const out of [1.5, 2.6, 3.4, 3.9, 4.3]) {
+        const t = texelAt(coarse, u.map((x) => x * out * r)), d = asRound(coarse.off(t), lies), wide = Math.max(r, coarse.least(t)), w = Math.exp(-dot(d, d) / (wide * wide)), want = 1 - Math.exp(-w * softly(0.8 * w) * timesOf(1 / size, r, coarse.least(t))), got = inkAt(coarsely(longer), t, u.map(() => 0));
+        assert.ok(Math.abs(got - want) < 0.015, `${name}, ${out} radii out along the jet of a long nozzle of ${size}: ${got.toFixed(4)} for ${want.toFixed(4)}`);
       }
       assert.ok(inked > 50, `${name} at ${size}: ${inked} places with ink`);
     }
