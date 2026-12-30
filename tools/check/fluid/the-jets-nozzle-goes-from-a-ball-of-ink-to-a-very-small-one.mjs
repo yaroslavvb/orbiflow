@@ -28,13 +28,13 @@ section('The Jets\' nozzle goes from a large ball of ink to a very small one: th
     await page.evaluate(() => window.__step.frames(240)); r.small = await look(page);
     await page.evaluate(async () => { window.orbiflow.fluid.nozzle(1); await window.__step.frames(480); }); r.ball = await look(page);
     await page.evaluate(async () => { window.orbiflow.fluid.nozzle(0.2); await window.__step.frames(480); }); r.again = await look(page);
-    // (a page that is stopped, told of balls: it grows on for six seconds, two steps to a picture, and ends at the moment at which it stood, or with a time reversal once round its period, which is as long)
+    // (a page that is stopped, told of balls: it grows on for six seconds, two steps to a picture, and ends at the moment at which it stood; with a time reversal twice round its period, which is as long, for half of its picture is the ink of a round before)
     if (name === '2222' || name.startsWith('442')) r.stopped = await page.evaluate(async () => {
       const o = window.orbiflow, S = window.__step, lit = () => { const { data } = o.shot(); let on = 0; for (let i = 0; i < data.length; i += 4) on += Math.max(data[i], data[i + 1], data[i + 2]) > 70; return on / data.length; };
       const jumps = () => { const f = o.fidelity.get(); return (f.pops || 0) + (f.events || []).filter((e) => e.kind === 'visual-jump').length; };
       o.setPrintPaused(true); await S.frames(10); const was = lit(), { clock, wanted } = o.jetsTurn(), before = jumps();
       o.fluid.nozzle(1); await S.frames(380); const now = o.jetsTurn(), then = lit(); await S.frames(20);
-      return { times: then / was, off: Math.abs(now.clock - clock - (wanted ? 6 : 0)), film: !!now.ready === wanted, rests: o.jetsTurn().clock === now.clock, jumps: jumps() - before };
+      return { times: then / was, off: Math.abs(now.clock - clock - (wanted ? 12 : 0)), film: !!now.ready === wanted, rests: o.jetsTurn().clock === now.clock, jumps: jumps() - before };
     });
     r.film = await page.evaluate(() => { const t = window.orbiflow.jetsTurn(); return !!t?.ready && t.shown >= 1; });
     await ctx.close(); return r;
