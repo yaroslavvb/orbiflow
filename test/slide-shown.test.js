@@ -8,8 +8,8 @@ import { pageOf } from './_tc-page.js';
 import { createFluidLoop } from '../src/fluid-loop.js';
 import { cutsOf, doCut, makeModel, parseSignature, piecesOf, refresh, setLen, setTw, shift } from '../src/model.js';
 import { chartGeom } from '../src/chart.js';
-import { dist, tx } from '../src/hyp.js';
-import { buildFluidDomain, domainShapeKey, tcSetRetryMs, tcSigOf } from '../src/fluid-domain.js';
+import { ORIGIN, apply, dist, tx } from '../src/hyp.js';
+import { buildFluidDomain, domainShapeKey, foldPoint, tcSetRetryMs, tcSigOf } from '../src/fluid-domain.js';
 import { isSlid, middleOf, slideBetween } from '../src/fluid-domain-slide.js';
 import { picToDomMatrix } from '../src/fluid-domain-frame.js';
 import { waysBetween } from '../src/tc-inks.js';
@@ -194,6 +194,41 @@ test('and where a tube is taken from its ring to another view in the middle of a
     const row = []; for (let i = 1; i <= 12; i++) { geom = i % 6 < 3 ? ring(1) : () => chartGeom('band', 1300, 800); S.slide('Length', S.c.len * (1 + 0.012 * i)); setRingRound(waistLength(S.m), ringRound().repeats); row.push(S.picture().shows); }
     assert.deepEqual(row, [0, 0, 1, 1, 1, 0, 0, 0, 1, 1, 1, 0]);
   } finally { S.restore(); setRingRound(2.4); }
+});
+
+test('what lies beside the ink goes the same way: in every picture a copied piece has the veil of its own cuffs, and beyond what is laid there is what lay there; and as the fluid goes over the sparks and the specks go by where each place has gone, while a cusp\'s own ink lies as it lay', () => {
+  // (each of them left out was seen by no other check. Found Wed 30 Dec 2026)
+  for (const [sig, kind, how] of [['oo', 'Length'], ['oi', 'Length'], ['oi', 'Twist'], ['oof', 'Length', { tc: 'c2.0.1.0.0' }]]) {
+    const S = jetsOn(sig, how), says = `${sig}, a ${kind}`, { uniform1i, uniform1f, blitFramebuffer } = S.gl; let told = [], laid = 0, under = 0, over = 0;
+    S.gl.uniform1i = (l, x) => { if (l?.name === 'uAsk') laid++; if (l?.name) told.push(`${l.name} ${x}`); uniform1i.call(S.gl, l, x); };
+    S.gl.uniform1f = (l, x) => { if (l?.name === 'uShiftX') told.push('a cusp is turned'); uniform1f.call(S.gl, l, x); };
+    S.gl.blitFramebuffer = (...a) => { under++; blitFramebuffer?.(...a); };
+    try {
+      for (let i = 0; i < 40; i++) { told = []; S.picture(); }
+      const { cuffs, cusps } = S.loop.getDomain(), isVeiled = () => told.includes('uCuspCount -1'), v0 = kind === 'Length' ? S.c.len : S.c.tw || 0; assert.deepEqual([!!cusps?.length, !!cuffs?.length, isVeiled()], [sig === 'oi', sig === 'oof', sig === 'oof'], says);
+      for (let i = 1; i <= 40; i++) {
+        if (i <= 6) S.slide(kind, v0 + 0.01 * i);
+        told = []; laid = under = 0; const p = S.picture();
+        assert.equal(isVeiled(), sig === 'oof', `${says}, picture ${i}: the veil`);
+        if (p.shows) assert.ok(laid > 0 && under >= laid - (p.wentOver ? 4 : 0), `${says}, picture ${i}: ${laid} pictures laid, ${under} of them over what lay there`);
+        if (p.wentOver) { over++; assert.ok(told.includes('uByPlaces 1'), `${says}: the sparks and the specks are left behind`); }
+        assert.ok(!told.includes('a cusp is turned'), `${says}, picture ${i}`);
+      }
+      assert.equal(over, 1, says);
+    } finally { S.restore(); }
+  }
+});
+
+test('the fluid goes over from where the picture lies then, also where a hand has slid it between the slices in which the new piece is made', () => {
+  // (two or three pictures go by between the two, and the ink fell back by as much as the hand had gone)
+  const S = jetsOn('oo'), { setDomain } = S.loop.gl; let far = null;
+  S.loop.gl.setDomain = (d, how) => { const a = S.loop.getDomain(), [told, is] = [how.over.from, S.loop.captureOldPicToDom().M].map((M) => foldPoint(a, apply(M, ORIGIN)).q); far = dist(told, is); return setDomain(d, how); };
+  try {
+    for (let i = 0; i < 8; i++) S.picture();
+    for (let i = 1; i <= 5; i++) { S.slide('Length', S.c.len + 0.01 * i); S.picture(); }
+    for (let i = 0; i < 40; i++) { shift(S.m, tx(0.02)); refresh(S.m); S.picture(); }
+    assert.ok(far !== null && far < 0.02, `the picture lies ${far} away from where it is taken to lie`);
+  } finally { S.restore(); }
 });
 
 test('a pencil and a snapshot have the piece of now', () => {

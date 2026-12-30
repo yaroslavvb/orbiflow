@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { shader } from './_glsl-card.js';
+import { glsl } from './_glsl.js';
 import { byTiles, hexagonTold } from './_slid.js';
 import { rng } from './support.js';
 import { precoded } from '../tools/jets-list.mjs';
@@ -18,6 +19,8 @@ import { WIN_BAND, WIN_DISC, WIN_UHP, fromWin, toWin } from '../src/fluid-hyp-wi
 import { waysBetween } from '../src/tc-inks.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { SLIDE_FS, SLIDE_WINDOW_FS } from '../src/fluid-slide-shaders.js';
+import { MAX_FLUID_WALLS } from '../src/domain-capacity.js';
+import { packHypWallBuf } from '../src/fluid-gl-programs.js';
 
 /** The catalogue's, and typed ones: every kind of end that has a slider beside every other. */
 const TYPED = ['ooox', 'ooxx', 'xxxx', 'x*23', '22xx', 'ooooo', 'oooo', 'xxx', '33x', '*23x', 'o*23', '**2', '***', 'fff', 'off', 'o2f', '23f', '2ff', '*2223', '*22222', '*iii', '2i3i', 'iiii', 'o3i', 'ooi', '3*22', '22*i', '2*33', '*2*3', '*33*', '*|*|*', 'o33x', 'o3', 'ox', 'o*', 'xx3', 'xx*', 'xxf', '222f', '45*', '2if'];
@@ -209,4 +212,32 @@ test('and the shader of the window has its charts as the window has them', () =>
     const p = fromWin(mode, ...w, [0, 0, 1]), q = card.call('fromWindow', w), v = card.call('toWindow', p), u = toWin(mode, ...p, [0, 0]);
     assert.ok(Math.hypot(q[0] - p[0], q[1] - p[1]) < 1e-4 * p[2] && Math.hypot(v[0] - u[0], v[1] - u[1]) < 1e-5 && Math.hypot(u[0] - w[0], u[1] - w[1]) < 1e-9, `chart ${mode}: ${w}`);
   }
+});
+
+test('the flow goes over with the ink: a short step along it on the new piece is, where the map takes it, one along the flow of the piece before, and as long', () => {
+  // (turned some other way each plume would set off askew as the fluid goes over, and no picture of a stopped print has it. The pass is read as a whole, at the pixels of a sieve, with a flow on the old piece that is another at each of its places)
+  const run = glsl(SLIDE_FS.replace(/flat in/g, 'uniform')), RES = 2048, cols = (M) => [0, 3, 6, 1, 4, 7, 2, 5, 8].map((i) => M[i]), full = (l, n, z) => Array.from({ length: n }, (_, i) => l[i] || z).flat(), on = (z) => fromWin(WIN_DISC, ...z, [0, 0, 1]), flow = ([u, v]) => [0.25 + 0.3 * u - 0.2 * v, 0.5 * u * v - 0.3, 0, 1];
+  /** The two ways of the disc at a place of it, a unit long on the plane. */
+  const across = (z) => [[1e-5, 0], [0, 1e-5]].map(([x, y]) => { const a = on([z[0] + x, z[1] + y]), b = on([z[0] - x, z[1] - y]); return a.map((v, i) => ((v - b[i]) * (1 - z[0] ** 2 - z[1] ** 2)) / 4e-5); });
+  let n = 0;
+  for (const sig of ['oo', 'o2', '*2223', 'oi', 'off', '23x', 'ff']) for (const way of ['Length', 'Twist']) {
+    const m = makeModel(parseSignature(sig)); refresh(m); const c = { ...cutsOf(m)[0] }, a = buildFluidDomain(m), mid = middleOf(m); if (way === 'Twist' && (m.st.elementary || !twists(c))) continue;
+    if (way === 'Twist') setTw(m, c.id, (c.tw || 0) + 0.06, true); else setLen(m, c.id, c.len * 1.15, true); refresh(m);
+    const b = buildFluidDomain(m), pa = picToDomMatrix(m, a), pb = picToDomMatrix(m, b), s = slideBetween(m, a, pa, b, pb, waysBetween(a, pa, b, pb), mid), onto = byTiles(s), says = `${sig}, a ${way}`;
+    const buf = new Float32Array(16 * MAX_FLUID_WALLS), w4 = 4 * MAX_FLUID_WALLS, { count, inradiusCosh } = packHypWallBuf(a.walls, MAX_FLUID_WALLS, w4, buf), walls = (k) => Array.from(buf.subarray(k * w4, (k + 1) * w4));
+    for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) {
+      const at = [i, j].map((k) => Math.floor(((k + 0.5) * RES) / 9) + 0.5), z = [0, 1].map((k) => b.domCenter[k] + ((at[k] / RES) * 2 - 1) * b.domHalf[k]), P = on(z); if (!(Math.hypot(...z) < 0.9)) continue;
+      const t = s.tiles[0].find((t) => { const h = s.map.hexes[t.y], p = apply(inv(t.A), P); return !h.m || (!h.isFlat && h.lines.every((l) => mdot(p, l) > 0.05)); }); if (!t) continue;
+      const h = s.map.hexes[t.y], I = cols(I3), told = {
+        uSrc: { at: flow, size: [256, 256] }, uOldInradiusCosh: inradiusCosh, uWallCount: count, uMaxFoldSteps: 24, uOldDomCenter: a.domCenter, uOldDomHalf: a.domHalf, uRes: 256, uNewDomCenter: b.domCenter, uNewDomHalf: b.domHalf, uNewSquare: [0, 0, RES], uWallW: walls(0), uWallInv0: walls(1), uWallInv1: walls(2), uWallInv2: walls(3),
+        uSides: h.m, uRigid: h.isRigid ? 1 : 0, uLine: full(h.lines.map((l, k) => [...l, h.sines[k]]), MOST_SIDES, [0, 0, 0, 0]), uCorner: full(h.corners.map((v, k) => [...v, h.sides[k].ratio]), MOST_SIDES, [0, 0, 0, 0]), uSide: full(h.sides.map((v) => [v.ch, v.sh, v.whole]), MOST_SIDES, [0, 0, 0]),
+        uEnd: full(h.ends.map((e) => [e.kind, e.side, e.by, e.wide]), 3, [0, 0, 0, 0]), uEndTo: full(h.ends.map((e) => cols(e.K)), 3, I), uEndFrom: full(h.ends.map((e) => cols(e.Ki)), 3, I), vHome: cols(inv(t.A)), vStood: cols(t.B), vWay: t.par ? -1 : 1,
+      };
+      const Q = onto(P), place = run({ ...told, uAsk: 2 }, at).o, stood = toWin(WIN_DISC, ...Q, [0, 0]); assert.ok(Math.hypot(place[0] - stood[0], place[1] - stood[1]) < 1e-5, `${says}: the place ${z} was at ${stood}, and is read at ${place}`);
+      const { o } = run({ ...told, uAsk: 1 }, at), w = across(z), next = onto(unitPt(P.map((x, k) => x + 1e-4 * (o[0] * w[0][k] + o[1] * w[1][k])))), { q, M } = foldPoint(a, Q, 60), step = apply(M, next).map((x, k) => (x - q[k]) * 1e4);
+      const zq = toWin(WIN_DISC, ...q, [0, 0]), want = flow([0, 1].map((k) => (zq[k] - a.domCenter[k]) / (2 * a.domHalf[k]) + 0.5)), got = across(zq).map((v) => mdot(step, v)); n++;
+      assert.ok(Math.hypot(got[0] - want[0], got[1] - want[1]) < 0.01, `${says}, at ${z}: the ink goes by ${got}, where it went by ${want}`);
+    }
+  }
+  assert.ok(n > 500, `${n} places`);
 });
