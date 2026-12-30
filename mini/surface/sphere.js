@@ -80,7 +80,7 @@ const families = {
   x: () => row(anywhere, [mul(rotation(PI), level)], [crosscap], cube),
   nn: (n) => row(S.polar(0.95, 0.27), [rotation(TAU / n)], poles('cone', n), lune(n)),
   '*nn': (n) =>
-    row(S.polar(1.05, PI / (1.9999 * n)), [meridian(0), meridian(PI / n)], poles('corner', n), lune(n)),
+    row(S.polar(1.05, PI / (1.9999 * n)), [meridian(0), meridian(PI / n)], poles('corner', n), lune(n, PI)),
   'n*': (n) => row(beside(n), [rotation(TAU / n), level], [feature('cone', north, n), mirror], lune(n)),
   nx: (n) =>
     row(beside(n), [mul(rotation(PI / n), level)], [feature('cone', north, n), crosscap], lune(2 * n)),
@@ -88,7 +88,7 @@ const families = {
   'n*n'(_, n) {
     const cone = equator(PI / (2 * n));
     const features = [feature('cone', cone, 2), feature('corner', north, n)];
-    return row(beside(n), [meridian(0), S.turn(cone)], features, lune(2 * n));
+    return row(beside(n), [meridian(0), S.turn(cone)], features, lune(2 * n, PI / (2 * n)));
   },
   // The pyritohedral group has the three coordinate mirrors of a cube. A
   // third-turn about its body diagonal cycles them.
@@ -99,11 +99,12 @@ const families = {
     // Use the dual tetrahedron in the same Coxeter chamber. It has the pole of a mirror first, and
     // there the two others meet.
     const dual = chamber.map((p) => apply(S.turn(cone), p));
+    const over = S.reflect(dual[0]);
     return {
       ...solid,
-      steps: [S.reflect(dual[0]), cycle],
+      steps: [over, cycle],
       features: [feature('cone', cone, 3), feature('corner', apply(cycle, dual[0]), 2)],
-      tiles: mirrored(S, dual),
+      tiles: mirrored(S, dual.map((p) => apply(over, p))), // the light one of the full app
     };
   },
   '.': () => rosette([], 0, feature('free', north)),

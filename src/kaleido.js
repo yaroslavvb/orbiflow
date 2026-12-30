@@ -283,21 +283,25 @@ const ang3 = (a, b) => Math.acos(Math.max(-1, Math.min(1, dot3(a, b))));
 function mirror3(p, a, b) { const n = norm3(cross3(a, b)), d = 2 * dot3(p, n); return [p[0] - d * n[0], p[1] - d * n[1], p[2] - d * n[2]]; }
 const tApply = (T, p) => [T[0] * p[0] + T[3] * p[1] + T[6] * p[2], T[1] * p[0] + T[4] * p[1] + T[7] * p[2], T[2] * p[0] + T[5] * p[1] + T[8] * p[2]];
 
-/** The bigger group's triangle on a round surface, in the model's own frame: { tri: [three points], sign }. sc: its scene, unturned. */
+/**
+ * The bigger group's triangle on a round surface, in the model's own frame: { tri: [three points], sign }. sc: its scene, unturned.
+ * This one is light and its mirror images are deep. On the solids two lie equally near, each the other's mirror image, and one of them it is by its sense: from the corner of 5 or 4 by that of 3 to that of 2 it goes round counterclockwise,
+ * seen from outside. Until Tue 29 Dec 2026 the nearer of the two by the last digit was light, so that Chrome had the one and Node the other on six of the seven, and 532 not as ∗532.
+ */
 function roundBase(spec, sc) {
   const fam = spec.family, n = spec.n || 1, pts = sc.cones.map((c) => ({ p: c.p, order: c.order }));
   const of = (order) => pts.filter((c) => c.order === order).map((c) => c.p);
-  const nearest = (list, to) => list.reduce((best, p) => (!best || ang3(p, to) < ang3(best, to) ? p : best), null);
+  const nearest = (list, to) => list.reduce((best, p) => (!best || ang3(p, to) < ang3(best, to) ? p : best), null), isLeft = (a, b, p) => dot3(cross3(a, b), p) > 1e-6;
   if (fam === '532' || fam === '*532' || fam === '432' || fam === '*432') {
     const big = fam.includes('5') ? 5 : 4, P = of(big)[0], Q = nearest(of(2), P);
-    const R = of(3).reduce((best, p) => (!best || ang3(p, P) + ang3(p, Q) < ang3(best, P) + ang3(best, Q) ? p : best), null);
+    const R = of(3).filter((p) => isLeft(Q, P, p)).reduce((best, p) => (!best || ang3(p, P) + ang3(p, Q) < ang3(best, P) + ang3(best, Q) ? p : best), null);
     return { tri: [P, Q, R], sign: big === 5 ? '∗532' : '∗432' };
   }
   if (fam === '332' || fam === '*332' || fam === '3*2') {
     // the tetrahedral ones are made of the cube's triangles: a 2-fold point of theirs is a 4-fold point of the cube's
     // group, their 3-fold points its 3-fold points, and the middle between two neighbouring 3-fold points a 2-fold one
     const P = of(2)[0], threes = of(3), R = nearest(threes, P);
-    const R2 = threes.filter((p) => ang3(p, R) > 1e-6 && Math.abs(ang3(p, P) - ang3(R, P)) < 1e-6).reduce((best, p) => (!best || ang3(p, R) < ang3(best, R) ? p : best), null);
+    const R2 = nearest(threes.filter((p) => isLeft(P, R, p) && Math.abs(ang3(p, P) - ang3(R, P)) < 1e-6), R);
     return { tri: [P, norm3(add3(R, R2)), R], sign: '∗432' };
   }
   if (fam === '1' || fam === '*' || fam === 'x') return { tri: [[0, 0, 1], norm3([1, 0, 1]), norm3([1, 1, 1])], sign: '∗432' };
