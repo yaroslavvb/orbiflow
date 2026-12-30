@@ -89,6 +89,7 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     if (previous && previous !== 'beside' && !(previous === 'coming' && beside) && !(mode && !beside)) parts.printMenu.closePrintMenu(false);
     if (/^(paint|coming)$/.test(previous) && !paintingTorus()) {
       disc.setChart(activeChart(), page.view.uhpAngle);
+      if (isKind('S')) parts.charts.keepZoomWithin();
       disc.takeBack(page.view.patZoom);
     }
     if (mode === 'tiled' && previous !== mode) parts.charts.afterSheet(parts.loop.torusPrint.hand);

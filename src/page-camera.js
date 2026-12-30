@@ -89,13 +89,13 @@ export function stridesOf(M) {
 
 export function createPageCamera({ page, ask, parts }) {
   const { fluid, disc, pane: { pane } } = parts;
-  const { patZoomMin } = ask;
   // (a hand on the open tile of Unfold and its copies is on a disc, on the globe or on the plane, whichever chart he has the Pattern in: page-open-hand.js)
   const onSheet = () => disc.isElsewhere(), chartKind = () => (onSheet() ? 'disc' : page.view.chartKind);
   const activeSphereChart = () => (onSheet() ? 'globe' : ask.activeSphereChart()), activeEuclidChart = () => (onSheet() ? 'plane' : ask.activeEuclidChart());
   const lockedRosette = () => (onSheet() ? isRosette(page.view.m) && rosetteLocked(page.view.m.st.rosette) : ask.lockedRosette());
-  // (and the deep camera is the Pattern's alone, and so is what Riemann's sphere has beyond the plane's nearest: torus-print.js, endOf)
-  const patZoomMax = () => (onSheet() ? Math.min(ask.patZoomMax(), page.view.m.kind === 'E' ? ZOOM_MAX : Math.exp(DEEP_ENTER_LOG_Z)) : ask.patZoomMax()), clampPatZoom = (z) => Math.min(patZoomMax(), ask.clampPatZoom(z));
+  // (and the deep camera is the Pattern's alone, and so is what Riemann's sphere has beyond the plane's nearest: torus-print.js, endOf. Of a ball the two ends are the open one's own, as those of the globe)
+  const patZoomMin = () => ask.patZoomMin(activeSphereChart());
+  const patZoomMax = () => (onSheet() ? Math.min(ask.patZoomMax(activeSphereChart()), page.view.m.kind === 'E' ? ZOOM_MAX : Math.exp(DEEP_ENTER_LOG_Z)) : ask.patZoomMax()), clampPatZoom = (z) => Math.min(patZoomMax(), ask.clampPatZoom(z, activeSphereChart()));
   const { railUhp, aimedDisc, railAlong, aims, aim, aimKept, aimNow } = parts.aim;
 
   // (the hyperbolic picture's own motion since the Clocks last looked: clocks-view.js tells by it which copy of one

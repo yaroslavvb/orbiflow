@@ -147,6 +147,8 @@ function printWords({ print, marksOn, marksDefault, jetsLook, jetsNozzle, jetsVi
 
 /** What `z=` says of a view that stands as it opens: 1, but of three maps of a ball, whose zoom a link tells by the size that they opened with before (sphere-chart.js, openingZ). */
 const zoomUnit = (m, sphereChart, paneSize) => (m.kind === 'S' ? openingZ(sphereChart, paneSize) : 1);
+/** Does an address say it, or does the view stand as it opens? exact: beside a hand's word (placeWords). */
+const saysZoom = (patZoom, exact) => Math.abs(patZoom - 1) > (exact ? 5e-8 : 5e-4);
 /** Where the pattern stands in the view: its place (`home`: where it opens), the ball's turn, and how near it is. exact: beside a hand's word, for what that has done begins from there. */
 function placeWords({ m, sphereChart, activeEuclidChart, paneSize, riemannView, patZoom, viewOffset, deepZoom = null, deepView = null, deepPerm = null, copy = '' }, home, exact = false) {
   // (past 16 times the view is told by the deep camera's own words, and v= as those have it: until Fri 25 Dec 2026 it was another in its last digits at each reopening)
@@ -164,7 +166,7 @@ function placeWords({ m, sphereChart, activeEuclidChart, paneSize, riemannView, 
   // (the three colours of *238c go with the tile that the view is told from. Until Fri 25 Dec 2026 the deep camera's address alone said so, and a link made after a drag opened in other colours)
   const inks = m.st.colorPerm?.join('');
   if (inks && inks !== '012') words.push('dp=' + inks);
-  if (Math.abs(patZoom - 1) > (exact ? 5e-8 : 5e-4)) words.push('z=' + (exact ? fine : r3)(patZoom * zoomUnit(m, sphereChart, paneSize)));
+  if (saysZoom(patZoom, exact)) words.push('z=' + (exact ? fine : r3)(patZoom * zoomUnit(m, sphereChart, paneSize)));
   // Pointer zoom can move the chart on screen even at 1×. Save that
   // displacement in units of the unzoomed radius, independent of device size.
   const pan = viewOffset?.map(fine).join('_');
@@ -257,8 +259,10 @@ function asBefore(state) {
 
 /** The page as it stands (page-url.js gives it) as an address's hash, without its '#'. */
 export function fullAddress(state) {
-  // (the hand's way is told where the view is: past 16 times from the pane's radius over the rim)
-  const { m, viewOf, fresh, chartKind, hand, print, tc } = state, slid = handToken(hand && { ...hand, by: deepMotionTold((hand.own ?? hand).deep, hand.by) }, KAPPA[m.kind]);
+  // (the hand's way is told where the view is: past 16 times from the pane's radius over the rim. And how near it has brought what lies open by the measure of the `z=` beside it: a page asks how many times as near as that it is, openHand.put. So a link of
+  //  before Wed 30 Dec 2026 that says both opens as it did, on a map of a ball too, and one that says no `z=`, whose map opens larger since)
+  const { m, viewOf, fresh, chartKind, hand, print, tc } = state, stood = hand && (hand.own ?? hand), unit = hand && saysZoom(stood.zoom, true) ? zoomUnit(m, state.sphereChart, state.paneSize) : 1;
+  const slid = handToken(hand && { ...hand, zoom: hand.zoom * unit, now: { ...hand.now, zoom: hand.now.zoom * unit }, by: deepMotionTold(stood.deep, hand.by) }, KAPPA[m.kind]);
   // (to the last digit with "Time + Color" too: the offsets are said in the generators of the surface's piece, and those go by such digits. With five decimals 30 of 510 surfaces that had been cut had others in the page of their link, `ooo` among them, and that took no assignment)
   const base = encode(m, !!slid || (takesTc(print.kind) && !!tc)), tok = endTokens(m), home = freshOf(fresh, base, tok, viewOf);
   const placeHome = m.kind === 'H' && liesLevel(chartKind) ? bandHomeOf(home, base) : home.v;

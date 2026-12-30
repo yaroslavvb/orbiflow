@@ -13,6 +13,7 @@ import { skinInk, skinPrint } from '../src/skin-print.js';
 import { createPageReport } from '../src/page-report.js';
 import { createPageAsk } from '../src/page-ask.js';
 import { DEVICES } from '../tools/lib/devices.mjs';
+import { notches, openSheet } from './_open-hand-helpers.js';
 import { opens, patternUnder, urlOf } from './_pattern-hand.js';
 
 const TAU = 2 * Math.PI, MAPS = ['stereo', 'peirce', 'mercator'], least = ([w, h]) => Math.min(w, h);
@@ -85,6 +86,35 @@ test('from one chart of a ball to another the picture keeps its zoom, and one th
   }
 });
 
+// (what lies open of a ball is a globe, whichever map he has the Pattern on. For some hours of Wed 30 Dec 2026 it had the ends of the map: beside the stereographic one a hand brought it 5.2 times as near as it opens, and not 8, and out to a radius of 88 px for 135)
+test('what Unfold has laid open of a ball comes as near and as far under a hand as ever, on whichever map the Pattern is; and that one stands within its own two ends once it is seen again, and goes on from there', () => {
+  const at = [640, 460], asked = {};
+  for (const chart of ['globe', ...MAPS]) for (const way of [14, -14]) {
+    const S = openSheet('532', { tile: 0.6, chart }), { page, disc, parts: { camera } } = S;
+    notches(S, way, at); (asked[way] ??= []).push([chart, S.picture().r]);
+    S.toEnd(); S.frames(4);
+    const [out, near] = sphereZoomEnds(chart), now = stands({ page, disc }) && page.view.patZoom;
+    assert.ok(now >= out && now <= near, `${chart}: ${now}`);
+    camera.zoomPattern(way > 0 ? 1 / 1.01 : 1.01); close(page.view.patZoom, now * (way > 0 ? 1 / 1.01 : 1.01), `${chart}, the next step`);
+  }
+  for (const [[, r], ...maps] of Object.values(asked)) for (const [chart, its] of maps) close(its, r, chart);
+});
+test('and another chart taken meanwhile leaves it as near as it is', () => {
+  for (const [from, to] of [['globe', 'stereo'], ['mercator', 'peirce'], ['stereo', 'globe']]) for (const [zoom, way] of [[1, 14], [1, -14], [sphereZoomEnds(from)[1], -2]]) {
+    const S = openSheet('532', { tile: 0.6, chart: from, zoom }); notches(S, way, [640, 460]); S.frames(20);
+    const { r } = S.picture(); S.parts.charts.setChart(to); S.frames(4); close(S.picture().r, r, `${from} to ${to}, from ${zoom} by ${way}`, 1e-6);
+  }
+});
+
+// (such a link says how near the Pattern stood, `z=`, and how near a hand had brought what lay open, in `hand=`: what one sees is how many times as near)
+test('a link that says how near a hand has brought what Unfold has laid open has it as many times as near as it says of the two, whichever day it was made', () => {
+  for (const chart of ['globe', ...MAPS]) for (const pane of [[1717, 908], [443, 443]]) for (const [z, near, times] of [['&z=2', 3, 1.5], ['&z=0.8', 2, 2.5], ['', 2, 2]]) {
+    const S = patternUnder('532', { chart, size: pane }); let told = null; S.parts.openHand.put = (part) => { told = part; };
+    opens(S, `k=532&chart=${chart}${z}&tab=surface&unf=0.5&hand=0.1_0.2_0.3_0.9_${near}_0_0`, { unfoldUp: () => true });
+    close(told.zoom / S.page.view.patZoom, times, `${chart}${z} in ${pane}`);
+  }
+});
+
 test('a window that is turned round leaves the strip where it stands, at an end of its zoom too', () => {
   const S = patternUnder('*532', { chart: 'mercator', size: [443, 443] });
   let size = [443, 443];
@@ -119,22 +149,28 @@ test('the telemetry tells a zoom as the address beside it does', () => {
   }
 });
 
+// ---- the first picture, which the canvas lays until the card's painter is there
+
+const BALLS = '1 * x 22 33 55 *22 *33 *55 2* 3* 4* 2x 3x 4x 2*2 2*3 2*4 222 223 225 *222 *223 *225 332 432 532 *332 *432 *532 3*2'.split(' '), HELP = { ground: '#0b0c10', edge: '#1d1d24', ink: '#d6deeb', dark: true, marksOff: true, roundOutline: null };
+class Path { constructor() { this.lines = []; } moveTo(x, y) { this.lines.push([[x, y]]); } lineTo(x, y) { this.lines.at(-1).push([x, y]); } closePath() {} }
+const holds = ({ lines }, x, y) => { let n = 0; for (const l of lines) for (let i = 0, [ax, ay] = l.at(-1); i < l.length; i++) { const [bx, by] = l[i]; if (ay <= y !== by <= y && ax + ((y - ay) / (by - ay)) * (bx - ax) > x) n += by > ay ? 1 : -1; [ax, ay] = l[i]; } return n !== 0; };
+/** What it fills, [ink, path] in turn, on the picture G of the ball m. */
+const filled = (draw, m, G, more) => { const fills = [], ctx = new Proxy({}, { get: (t, k) => t[k] ?? (k === 'fill' ? (path) => path && fills.push([t.fillStyle, path]) : () => {}) }); draw(ctx, G, { kind: 'S', colors: ['#111111', '#222222', '#333333'], names: null, orders: [], scene: scene(m, 1), model: m, zoom: 1, ...more }, { ...HELP, commaStats: { round: 0, plain: 0 }, markStats: { dots: 0 } }); return fills; };
+const SOME = Array.from({ length: 90 }, (_, i) => [0.02 + 0.96 * ((i * 0.7548776662) % 1), 0.02 + 0.96 * ((i * 0.5698402909) % 1)]);
+
 test('the first picture of such a map, which the canvas lays until the card\'s painter is there, has every place of the Quotient in the shade that the surface\'s own law gives it, and in no other', () => {
   // (a tile that the edge of the stereographic picture cuts twice lay over all of it: at this size on 24 of the 31 balls in the laptop's window, at that of before on 13 there and on 24 of a phone's: sphere-draw.js, traceStereoFill)
-  class Path { constructor() { this.lines = []; } moveTo(x, y) { this.lines.push([[x, y]]); } lineTo(x, y) { this.lines.at(-1).push([x, y]); } closePath() {} }
-  const holds = ({ lines }, x, y) => { let n = 0; for (const l of lines) for (let i = 0, [ax, ay] = l.at(-1); i < l.length; i++) { const [bx, by] = l[i]; if (ay <= y !== by <= y && ax + ((y - ay) / (by - ay)) * (bx - ax) > x) n += by > ay ? 1 : -1; [ax, ay] = l[i]; } return n !== 0; };
   const { Path2D } = globalThis, draw = createSphereDrawer(null), wrong = [], [LIGHT, DEEP] = ['#4A89B8', '#1F5580'], turned = [0.36, 0.48, -0.8, -0.8, 0.6, 0, 0.48, 0.64, 0.6];
   globalThis.Path2D = Path;
   try {
-    for (const sig of '1 * x 22 33 55 *22 *33 *55 2* 3* 4* 2x 3x 4x 2*2 2*3 2*4 222 223 225 *222 *223 *225 332 432 532 *332 *432 *532 3*2'.split(' ')) for (const view of [null, turned]) {
+    for (const sig of BALLS) for (const view of [null, turned]) {
       const m = makeModel(parseSignature(sig)); if (view) m.st.view = view;
-      const V = m.st.view, o = { kind: 'S', colors: ['#111111', '#222222', '#333333'], names: null, orders: [], collar: printOf(m, {}, 'quotient'), scene: scene(m, 1), model: m, zoom: 1 }, law = skinPrint(m, 'quotient');
+      const V = m.st.view, collar = printOf(m, {}, 'quotient'), law = skinPrint(m, 'quotient');
       for (const chart of sphereChartsFor(sphereSubtype(m)).filter((c) => !['globe', 'lee'].includes(c))) for (const [W, H] of [[1705, 1082], [443, 443]]) for (const z of chart === 'stereo' ? [1, 0.65, 0.3, 3, 5.2] : [1]) {
-        const G = sphereChartGeom(chart, W, H, [0, 0], z), fills = [], ctx = new Proxy({}, { get: (t, k) => t[k] ?? (k === 'fill' ? (path) => path && fills.push([t.fillStyle, path]) : () => {}) });
-        draw(ctx, G, o, { ground: '#0b0c10', edge: '#1d1d24', ink: '#d6deeb', dark: true, marksOff: true, roundOutline: null, commaStats: { round: 0, plain: 0 }, markStats: { dots: 0 } });
+        const G = sphereChartGeom(chart, W, H, [0, 0], z), fills = filled(draw, m, G, { collar });
         let off = 0;
-        for (let i = 0; i < 90; i++) {
-          const x = (0.02 + 0.96 * ((i * 0.7548776662) % 1)) * W, y = (0.02 + 0.96 * ((i * 0.5698402909) % 1)) * H, p = unprojectSphere(G, x, y)?.p, has = (shade) => fills.some(([ink, path]) => ink === shade && holds(path, x, y));
+        for (const [u, v] of SOME) {
+          const [x, y] = [u * W, v * H], p = unprojectSphere(G, x, y)?.p, has = (shade) => fills.some(([ink, path]) => ink === shade && holds(path, x, y));
           if (!p || (chart === 'lambert' && p[2] < -0.95)) continue;                    // (beside the disc, or on its rim)
           const light = skinInk(law, [0, 1, 2].map((k) => V[k] * p[0] + V[3 + k] * p[1] + V[6 + k] * p[2]))[0] > 0.2;
           if (has(LIGHT) !== light || has(DEEP) === light) off++;

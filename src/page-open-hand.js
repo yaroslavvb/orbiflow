@@ -146,7 +146,8 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   function chartTaken() {
     const { hand } = print();
     aside = null;
-    if (hand && on()) print().standsAt(ask.clampPatZoom(hand.zoom), [0, 0]); else if (!hand && told && told.tile !== 1) print().stoodAnew();
+    // (a ball is as near as it was until it is seen in that chart: page-charts.js, keepZoomWithin)
+    if (hand && on()) print().standsAt(kappaOf() < 0 ? hand.zoom : ask.clampPatZoom(hand.zoom), [0, 0]); else if (!hand && told && told.tile !== 1) print().stoodAnew();
     if (home) { home = null; comeBack(); }
   }
   /**
@@ -337,7 +338,7 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     putAside();
     // (which copy of the tile lies open is asked while the Pattern still stands as before the hand: nothing has been drawn of it yet, and from sixteen times on another one lay open, 80 px aside)
     isLaid();
-    under(() => { parts.camera.carryBy(by); if (zoom) parts.camera.placeAt(Math.min(ask.clampPatZoom(zoom), Math.exp(DEEP_ENTER_LOG_Z)), off); });
+    under(() => { parts.camera.carryBy(by); if (zoom) parts.camera.placeAt(Math.min(ask.clampPatZoom(zoom, 'globe'), Math.exp(DEEP_ENTER_LOG_Z)), off); });
     // (with Time + Color the copies are counted from the tile that the Pattern is told from as its first picture is drawn. That is to be the one of before: two units away it was another, and all had other colours)
     if (kappaOf() > 0 && tcAddressText(page.view.m)) { parts.pane.nameAgain({ view: mul(by, view), root, perm }); tcStandAgain(page.view.m.st, stood); print().stoodAnew(); }
     // (the commas are drawn by a pane of their own, page-pane.js, which follows in a frame that something moves in)

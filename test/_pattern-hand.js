@@ -127,10 +127,10 @@ export function patternUnder(sig, { chart = null, size: [width, height] = [1200,
 /** Has a cut a Twist? (cut-card.js, kindOfCut) */
 const turns = (m, c) => (m.kind === 'E' ? !m.euclid || c.hasTwist : c.mir === undefined && c.cross === undefined && c.arc === undefined && c.halfFunnel === undefined && !c.open && !c.elementary);
 
-/** The page opens a link's words where S stands, by its own load (page-load.js): what that tells the disc, the camera and the charts is the page's own, and the rest of an opening does nothing. */
-export function opens(S, words) {
+/** The page opens a link's words where S stands, by its own load (page-load.js): what that tells the disc, the camera and the charts is the page's own, and the rest of an opening does nothing. guests: what Unfold and Zip answer it */
+export function opens(S, words, guests = {}) {
   const { page, parts, m } = S, paneSize = paneOf(page, parts), ask = createPageAsk(page, { fluidHasPiece: no, paneSize }), more = (own = {}) => quiet(own), el = () => quiet({ dataset: {} });
-  Object.assign(parts, { play: more({ ...parts.play }), loop: more({ ...parts.loop }), scene: more({ wv: {} }), figures: more(), cards: more(), surfaceViews: more(), playWarm: more(), about: more({ about: more() }), guests: more({ guestKinds: more() }), timeColor: more({ tcDialog: more() }) });
+  Object.assign(parts, { play: more({ ...parts.play }), loop: more({ ...parts.loop }), scene: more({ wv: {} }), figures: more(), cards: more(), surfaceViews: more(), playWarm: more(), about: more({ about: more() }), guests: more({ guestKinds: more(), ...guests }), timeColor: more({ tcDialog: more() }) });
   createPageLoad({ page, ask, parts, dom: { $: el } }).load(m, { look: lookOf('#' + words, m, { prints: ['pebbles'], eye0: { az: 0, el: 0, zoom: 1, roll: 0 }, flatChartOf: () => ask.activeEuclidChart(), defaultTabOf: () => 'pattern', paneSize }) });
   S.frames(2);
 }

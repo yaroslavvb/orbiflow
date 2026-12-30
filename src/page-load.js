@@ -138,6 +138,9 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     if (near !== page.view.patZoom) { parts.camera.setZoom(near, true); parts.meters.resetFidelityZoom(near); }
   }
 
+  /** How near a hand has brought what lies open, by an address: of a ball so many times as near as the Pattern stands as that says of the two, for a map of it tells its zoom by another size than the page counts by (page-address.js, fullAddress). */
+  const nearerBy = ({ hand, zoomSaid }) => (hand.zoom && zoomSaid && page.view.m.kind === 'S' ? (hand.zoom / zoomSaid) * page.view.patZoom : hand.zoom);
+
   /** The band opens on its line, and so does the geodesic strip, unless an address says where the picture stands: its line is then where it lies. */
   function openBand(look) {
     const m = page.view.m;
@@ -330,7 +333,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     // what an address opened over it, and what was going goes on
     if (look && look.zip !== null) parts.guests.zipUp(look.zip, true); else if (parts.guests.zipNow()) parts.guests.hushed(() => parts.guests.zipNow().close({ focus: false }));
     // (and the card that it has open over Unfold says what lies open: it was written before that did, about-html.js, unfoldedOn)
-    if (look && look.unf !== null && parts.guests.unfoldUp(look.unf, true)) { parts.about?.about?.refresh(); if (look.hand) parts.openHand.put({ ...look.hand, by: deepMotionTold(disc.placed().deep, look.hand.by, true) }); } else if (parts.guests.unfNow()) parts.guests.hushed(() => parts.guests.unfNow().close({ focus: false, now: true }));
+    if (look && look.unf !== null && parts.guests.unfoldUp(look.unf, true)) { parts.about?.about?.refresh(); if (look.hand) parts.openHand.put({ ...look.hand, zoom: nearerBy(look), by: deepMotionTold(disc.placed().deep, look.hand.by, true) }); } else if (parts.guests.unfNow()) parts.guests.hushed(() => parts.guests.unfNow().close({ focus: false, now: true }));
     // (page-url.js: where nobody had chosen that print the Surface and the scissors bring their own again from here on)
     if (look?.whose) page.choice.printExplicit = look.whose.chosen;
     // (and the print that waited there while Unfold was open waits again)

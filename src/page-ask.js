@@ -55,11 +55,14 @@ export function createPageAsk(page, { fluidHasPiece, paneSize }) {
   const renderMarks = () => !paintingTorus() && marksOn();
   /** Whether `chart` is a radial view that does not draw the print that is up: which do is the plan's to say (plan-views.js, radialViewDraws). */
   const radialRefused = (chart) => isKind('H') && isRadialChart(chart) && !radialViewDraws(page.print.kind);
-  /** The least and the most that the pattern is magnified in the chart it is in, and a number brought between the two. (Where a hand's own zoom of a flat pattern ends goes by the place it zooms about: page-camera.js, zoomEnd.) */
-  const ballZoomEnds = () => (isKind('S') ? sphereZoomEnds(activeSphereChart()) : [ZOOM_MIN, ZOOM_MAX]);
-  const patZoomMin = () => (isRosette(page.view.m) ? Math.max(ZOOM_MIN, ROSETTE_ZOOM_MIN) : isKind('H') ? Math.max(ZOOM_MIN, chartZoomMin(page.view.chartKind)) : ballZoomEnds()[0]);
-  const patZoomMax = () => (isKind('H') ? chartZoomMax(page.view.chartKind) : isKind('E') ? euclidZoomMax(activeEuclidChart(), euclidSubtype(page.view.m)) : ballZoomEnds()[1]);
-  const clampPatZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(patZoomMin(), Math.min(patZoomMax(), z)) : 1);
+  /**
+   * The least and the most that the pattern is magnified in the chart it is in, and a number brought between the two. (Where a hand's own zoom of a flat pattern ends goes by the place it zooms about: page-camera.js, zoomEnd.)
+   * ball: the chart whose ends a ball has, where that is another one: what Unfold has laid open of it is a globe, whichever map he has the Pattern on
+   */
+  const ballZoomEnds = (ball) => (isKind('S') ? sphereZoomEnds(ball ?? activeSphereChart()) : [ZOOM_MIN, ZOOM_MAX]);
+  const patZoomMin = (ball) => (isRosette(page.view.m) ? Math.max(ZOOM_MIN, ROSETTE_ZOOM_MIN) : isKind('H') ? Math.max(ZOOM_MIN, chartZoomMin(page.view.chartKind)) : ballZoomEnds(ball)[0]);
+  const patZoomMax = (ball) => (isKind('H') ? chartZoomMax(page.view.chartKind) : isKind('E') ? euclidZoomMax(activeEuclidChart(), euclidSubtype(page.view.m)) : ballZoomEnds(ball)[1]);
+  const clampPatZoom = (z, ball) => (Number.isFinite(z) && z > 0 ? Math.max(patZoomMin(ball), Math.min(patZoomMax(ball), z)) : 1);
   /** A zoom, the one in hand or z, as an address and the telemetry tell it: that of a ball's map by the size at which it opened until Wed 30 Dec 2026 (sphere-chart.js, openingZ). */
   const zoomTold = (z = page.view.patZoom) => z * (isKind('S') ? openingZ(activeSphereChart(), paneSize) : 1);
   /** A rosette that a hand turns about its middle and does not slide (euclid-rosette.js, rosetteLocked). */

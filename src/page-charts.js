@@ -204,7 +204,10 @@ export function createPageCharts({ page, ask, parts }) {
     // (while Unfold is on its way the disc paints what the figure wears, as near as that wants it)
     if (print.torusMode !== 'paint') disc.setZoom(page.view.patZoom);
   }
-  /** The zoom is brought between the new chart's two ends: on a flat surface, between those of the place that is in its middle now; and the maps of a ball end each at a number of its own (sphere-chart.js, sphereZoomEnds). */
+  /**
+   * The zoom is brought between the new chart's two ends: on a flat surface, between those of the place that is in its middle now; and the maps of a ball end each at a number of its own (sphere-chart.js, sphereZoomEnds). Of a ball that is done
+   * once the disc is the Pattern's again (page-print.js, syncTorus), for what lies open of it on the Surface is a globe in any of them, and may be nearer than the map comes
+   */
   function keepZoomWithin() {
     const was = page.view.patZoom, now = Math.max(patZoomMin(), Math.min(parts.camera.zoomEnd(), was));
     if (now !== was) { parts.camera.setZoom(now, true); parts.meters.resetFidelityZoom(page.view.patZoom); }
@@ -294,7 +297,7 @@ export function createPageCharts({ page, ask, parts }) {
     if (hyp && !radialRefused(now())) page.choice.chartHis = chart === defaultHypChart(page.view.m) ? null : chart;
     take(chart, changed, stood);
     // (its zoom first: what lies open under a hand stayed as near as the plane had been when the ring was taken, and shrank at the hand's next motion)
-    if (changed) { disc.setViewOffset(0, 0); if (isKind('E') || isKind('S')) keepZoomWithin(); parts.openHand.chartTaken(); }
+    if (changed) { disc.setViewOffset(0, 0); if (isKind('E') || (isKind('S') && print.torusMode !== 'paint')) keepZoomWithin(); parts.openHand.chartTaken(); }
     parts.views.syncChartUI();
     parts.play.syncGo();
     if (hyp && isKind('H') && parts.guests.unfNow()) parts.guests.unfNow().setChart(page.view.chartKind);
@@ -325,6 +328,6 @@ export function createPageCharts({ page, ask, parts }) {
 
   return {
     openIn, openAxis, setActiveEuclidChart, syncRingCopies, activeEuclidGeom, syncLockY, placeInMiddle, bandNow, bandState, noteLine, holdBand,
-    whyNotView, setChart, stepView, leaveDeep, afterSheet,
+    whyNotView, setChart, stepView, leaveDeep, afterSheet, keepZoomWithin,
   };
 }
