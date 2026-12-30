@@ -276,7 +276,7 @@ test('a hand that turns the ball under Play takes its way along, as he asked on 
     assert.ok(apart(heading, dir) <= (q.kin ? 1.5 : 0.75) + 1e-9 && !q.over, `${what}: it goes to ${heading}, and says ${dir}`);
     const lit = dialOf(rig).reduce((best, x) => (apart(x.deg, dir) < apart(best.deg, dir) ? x : best)); assert.ok(apart(lit.angle, heading) < 1.6, `${what}: ${JSON.stringify(lit)} is lit`);
     hands++;
-    // (the key for the other way takes it back along the very circle, and that key again on)
+    // (a pace below nought, as an address can have it, takes it back along the very circle, and one above it on again)
     for (const sense of [-1, 1]) { ctrl.setPath({ rate: sense, dir }, true); rig.run(1); const now = apply3(transpose3(m.st.view), ctrl.getPlay().axis); assert.ok(len3(cross3(now, on)) < 1e-9 && sense * dot3(now, on) > 0 && ctrl.getPath().dir === dir, `${what}: turned about, about ${now} for ${on}`); }
     // (pressed again: ctrl.aimAgain, which the dial calls)
     if (Math.abs(q.axis[2]) < 1e-3) continue;
@@ -300,7 +300,7 @@ test('another pace is the same way gone along faster or slower, on a ball that a
   }
 });
 
-test('"Every time I press play and stop, it starts scrolling in a different direction" (his note of 8 Dec 2026), on a ball: stopped and set going it is on the same circle, and by the key for the other way it goes back along that; on its way, while it is still led over to it, and by a point of the compass', () => {
+test('"Every time I press play and stop, it starts scrolling in a different direction" (his note of 8 Dec 2026), on a ball: stopped and set going it is on the same circle, and with a pace below nought it goes back along that; on its way, while it is still led over to it, and by a point of the compass', () => {
   const roll = lot(17), seen = { led: 0, way: 0, straight: 0, beside: 0 };
   for (const sig of ['332', '*332', '3*2', '432', '*432', '532', '*532', '223', '*225', '2*3', '22(13)', '1', '55', 'x']) for (let i = 0; i < 40; i++) {
     const rig = createPlayRig(sig), { m, ctrl } = rig, rate = i % 3 ? 1 : -1; anyhow(m, roll);
