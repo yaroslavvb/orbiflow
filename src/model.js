@@ -816,9 +816,11 @@ export function viewToken(m) {
   if (!V.every(Number.isFinite)) return '';
   const flip = flipOf(V) < 0, P = flip ? mul(V, FLIP_Y) : V;
   const p = posOf(P), d = Math.acosh(Math.max(1, p[2])), phi = d > 1e-9 ? Math.atan2(p[1], p[0]) : 0;
-  const R = mul(inv(mul(rot(phi), tx(d))), P);
+  // (how the tile lies turned: far off, by which way the picture's middle lies from it. By what is left of the view once it is slid home that had no digit any more eleven units on: a link made as deep in a cusp of ∞∞∞ opened turned by up to
+  // half a turn, and no swipe up led out. Until Wed 30 Dec 2026)
+  const R = d > 8 ? null : mul(inv(mul(rot(phi), tx(d))), P), turn = R ? Math.atan2(R[3], R[0]) : Math.atan2(-P[7], P[6]);
   const finer = (v) => String(Math.round(v * 1e10) / 1e10);
-  return `${m.st.root}_${finer(phi)}_${finer(d)}_${finer(Math.atan2(R[3], R[0]))}` + (flip ? '_f' : '');
+  return `${m.st.root}_${finer(phi)}_${finer(d)}_${finer(turn)}` + (flip ? '_f' : '');
 }
 
 export function applyView(m, token) {

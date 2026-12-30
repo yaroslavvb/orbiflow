@@ -1,9 +1,9 @@
-// cusp-deep.test.js — a view that stands far from the tile it is told from, as deep in a cusp of the half-plane, where a finger may go twelve units in (model.js, CUSP_DEPTH_MAX_UHP): its hand (hyp.js, flipOf), and which copy holds a
-// place down there (tile-locate.js, roundCusp), on which the page stands anew (tree.js, reroot).
+// cusp-deep.test.js — a view that stands far from the tile it is told from, as deep in a cusp of the half-plane, where a finger may go twelve units in (model.js, CUSP_DEPTH_MAX_UHP): its hand (hyp.js, flipOf), which copy holds a place
+// down there (tile-locate.js, roundCusp) and what the page makes of the view as it stands anew on it (tree.js, reroot), and its word in a link (model.js, viewToken).
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { FLIP_X, FLIP_Y, I3, ORIGIN, apply, flipOf, horo, horoFoot, horoFrame, inv, matDiff, mul, rot, slide, tidy, tidyHigh, tidyInto, tx } from '../src/hyp.js';
-import { cuspDepth, CUSP_DEPTH_MAX_UHP, deepestCusp, makeModel, parseSignature, placed, refreshView, ROOT_NEAR, rootAt, settle, shift } from '../src/model.js';
+import { cuspDepth, CUSP_DEPTH_MAX_UHP, decode, deepestCusp, encode, makeModel, parseSignature, placed, refreshView, ROOT_NEAR, rootAt, settle, shift, viewToken } from '../src/model.js';
 import { beyondSides, locate } from '../src/tile-locate.js';
 import { holdOf } from '../src/slider-hold.js';
 
@@ -113,5 +113,17 @@ test('and it is the same picture: come out of the cusp again, each place is on t
     const seen = (view, r) => { const q = makeModel(parseSignature(name)); q.st.root = r; q.st.view = tidyHigh(mul(out, view)); refreshView(q); return [ORIGIN, [0.6, 0, Math.hypot(1, 0.6)], [-0.4, 0.7, Math.hypot(1, 0.4, 0.7)]].map((p) => locate(q.geo, p, null, 4000, null, 1e-9, false, null, {})); };
     const before = seen(was, root), after = seen(m.st.view, m.st.root);
     before.forEach((t, k) => { const now = after[k], says = `${name}, tile ${y}, ${along} along, place ${k}`; assert.deepEqual([now.y, now.par], [t.y, t.par], says); assert.ok(matDiff(now.M, t.M) < 1e-3, `${says}: ${matDiff(now.M, t.M)}`); });
+  }
+});
+
+test('a link that is made deep in a cusp opens the picture that it was made in', () => {
+  // (∞∞∞ and 25∞ came back turned by up to half a turn from eleven deep: there how the tile lies turned was told by numbers that had no digit left)
+  for (const name of ['iii', '25i', '9i9', '2*i3', 'oooi']) for (const [y, i] of cuspsOf(name)) for (const deep of [3.2, 7, 10, 11, 11.7]) for (const turn of [0.4, 2.9, 5.1]) {
+    const { m, X } = standing(name, y, i, deep, 0.31, turn, /[*x]/.test(name) && turn > 3), o = decode(`#${encode(m)}&chart=uhp&v=${viewToken(m)}`), says = `${name}, tile ${y}, ${deep} deep, turned by ${turn}`;
+    const to = apply(m.st.view, X), now = cuspHere(o);
+    assert.ok(now, `${says}: it opens there`);
+    const beside = Math.hypot(now[0] / now[2] - to[0] / to[2], now[1] / now[2] - to[1] / to[2]);
+    assert.ok(beside < 1e-2 && Math.abs(Math.log(now[2] / to[2])) < 1e-2, `${says}: the cusp lies ${beside.toExponential(1)} of its way off, ${-Math.log(now[2])} deep`);
+    assert.equal(flipOf(o.st.view), flipOf(m.st.view), says);
   }
 });
