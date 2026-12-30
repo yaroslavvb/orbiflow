@@ -8,6 +8,8 @@ import { tcGroup } from '../src/tc-kernel.js';
 
 /** The generators in their order: of what kind each is, and where it takes the piece's own point. (Told as a text to WebKit's shell too, with what it calls: color-address.test.js) */
 export const listOf = (m) => { const grp = m.kind === 'B' ? null : tcGroup(baseFluidDomain(m)); return grp ? grp.std.map((g) => [g.what.type + (g.what.order || ''), ...apply(g.M, grp.p0)]) : []; };
+/** The same of a piece that is there. */
+export const gensOf = (base) => { const grp = tcGroup(base); return grp ? grp.std.map((g) => [g.what.type + (g.what.order || ''), ...apply(g.M, grp.p0)]) : []; };
 /** Whether two such places lie no farther apart than a thirtieth, by the way between them. (No two copies are so near) */
 const isNear = ([, x, y], [, u, v]) => { const dx = u - x, dy = v - y, h = 1 + x * x + y * y, along = x * dx + y * dy; return dx * dx + dy * dy < 1e-3 * h && (dx * dx + dy * dy) * h - along * along < 1e-3 * h; };
 export const alike = (a, b) => a.length === b.length && a.every((g, i) => g[0] === b[i][0] && isNear(g, b[i]));

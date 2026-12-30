@@ -352,3 +352,17 @@ export function tidyInto(out, M) {
   out[6] = t2; out[7] = n2; out[8] = p2;
   return out;
 }
+/**
+ * The motion g, which leads two units off and more, brought back onto the group in `out` (alias-safe). A long walk leaves a small error on a far tile, and tidy, which divides the position by sqrt(z² - x² - y²), magnifies it, enough to
+ * split one image into several. This keeps the spatial column, of the length sinh(d), and the directions of travel in the two frames: a boost along them, which carries what is across them over with the tile's parity (`flip`: it turns the
+ * plane over).
+ */
+export function tidyDistantInto(out, g, flip) {
+  const s = Math.hypot(g[2], g[5]), h = Math.hypot(1, s), t = Math.hypot(g[6], g[7]);
+  const u = g[2] / s, v = g[5] / s, a = g[6] / t, b = g[7] / t;
+  const k = flip ? -1 : 1;
+  out[0] = h * u * a + k * v * b; out[1] = h * u * b - k * v * a; out[2] = g[2];
+  out[3] = h * v * a - k * u * b; out[4] = h * v * b + k * u * a; out[5] = g[5];
+  out[6] = s * a; out[7] = s * b; out[8] = h;
+  return out;
+}

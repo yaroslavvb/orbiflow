@@ -379,10 +379,10 @@ test('the card names a generator by the feature it belongs to now: a slider that
 });
 
 test('where not all generators of a surface could be found the card says so, in the way it says what the fluid cannot do; and on no other surface', async (t) => {
-  // (a cone in a ring of three corners, 13 round at one place and a fifth of a unit at another: no slider goes there, but a link may. On no name and after no Cut of the tests is any of them missing: gens-after-cuts.test.js, tc-walls.test.js)
+  // (two mirrors of four corners each, slid so that a wall is 32 units off: a double has no digits left for it. On no name and after no Cut of the tests is any of them missing: gens-after-cuts.test.js, tc-walls.test.js)
   const { createTcDialog } = await import('../src/tc-ui.js'), { pop } = cardPage(t);
   tcClear();
-  for (const [words, lacks] of [['k=.12*498&p=k0-k1-c1.c1-k2-c2.f0-f0t-c2&c=12.660485432272658_0_1_a0/0.19563959343076376_0.25_2_a0', true], ['k=oooo', false], ['k=*345*345', false], ['k=*632', false], ['k=x', false], ['k=532', false], ['k=ff', false]]) {
+  for (const [words, lacks] of [['k=*4243*8348&p=k0-k1-c2.c2-k2-c3.c3-k3-c4.c1-c1t-c4.k4-k5-c5.c5-k6-c6.c6-k7-c7.c1-c1t-c7&c=2.4_0_1_c0/2.4_0_2_a0/0.6116_0_3_a0/3.31457_0.25_4_a0/6.12583_0_5_a1/0.60039_0_6_a1/1.21538_0.25_7_a1', true], ['k=oooo', false], ['k=*345*345', false], ['k=*632', false], ['k=x', false], ['k=532', false], ['k=ff', false]]) {
     const m = decode(words), base = baseFluidDomain(m), card = createTcDialog({ pop, page: { view: { m } }, getBase: () => base, overlay: null, still: () => false });
     try {
       card.open('color');

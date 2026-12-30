@@ -5,26 +5,31 @@
 // its own: until Tue 29 Dec 2026 `oooo` had 12 or 13 generators in Chrome, by its version, and 10 in the iPad's WebKit, and a link with Time + Color that the one had made was refused by the other. So was one of `ooo` after a Cut, on nearly every
 // second shape (QUEUE.md, item 60). Now the generators go by the walls told here, which are the surface's own. The fluid's piece stays what it was, to the last bit.
 //
-// A motion of the group is known here by the place `w` to which it carries the piece's own point, and by whether it turns the plane over (`over`).
+// A motion of the group is known here by the place `w` to which it carries the piece's own point, and by whether it turns the plane over (`over`). It is found again by the place `c` to which it carries the middle of the tile that the
+// piece is laid from: the Scrolls, the Swirls and Draw keep their own point through a Cut (scroll-frame.js), and that tile may be eight units off then.
 // Pure: no DOM, no WebGL.
 
-import { FLIP_X, I3, ORIGIN, apply, inv, mul } from './hyp.js';
+import { FLIP_X, I3, ORIGIN, apply, inv, mul, tidyDistantInto } from './hyp.js';
 import { cusped } from './tree.js';
 import { knownWithin } from './tile-set.js';
 import { acquireTileSet, releaseTileSet } from './fluid-domain-seen.js';
 import { fixOf, flipsIso, isBesideH } from './tc-group.js';
 
-/** So many tiles are looked at for one copy. (Fifteen were the most on 3,800 names) */
+/** So many tiles are looked at for one copy. */
 const MOST = 200;
-/** A side shorter than this is none, whatever the last digits say. */
-const LEAST = 1e-4;
+/** A side shorter than this is none, whatever the last digits say, on the line half way to a copy that stands so high. (24 units off a corner of three lines had one of 1.1e-4 by its rounding alone) */
+const leastOf = (z) => 1e-4 + 1e-14 * z;
 /**
  * What leads farther than this, on a surface with a cusp or a funnel and on one without, comes last among the generators. They were named by the fluid's own piece, which has hardly a wall out there: so a link from before says what it
  * said. (The nearest one that it lacked for being so far: 8.16 on 800 typed names, 14.36 on 2,100)
  */
 const NEAR_ENDS = 8.15, NEAR = 14;
 
-const placeOf = (g) => [g[2], g[5], g[8]], isOver = (g) => flipsIso('H', g), backOf = (g) => ({ w: [-g[6], -g[7], g[8]], over: isOver(g) });
+const placeOf = (g) => [g[2], g[5], g[8]], isOver = (g) => flipsIso('H', g);
+/** Where the inverse of the motion g carries the piece's own point. */
+const backTo = (g) => [-g[6], -g[7], g[8]];
+/** A product of motions that leads far, put right: with its inverse it makes nothing again, to the last digits. (Of one 13 units off, told from a tile 5 units off, that was a motion to 0.65 beside it) */
+const neat = (g) => (g[8] < 50 ? g : tidyDistantInto(g, g, isOver(g)));
 const isOneOf = (p, q, near) => isBesideH(p[0], p[1], q[0] - p[0], q[1] - p[1], near * near);
 const onH = fixOf('H');
 /** How far apart the places p and q are, as cosh less 1, to some digits where they are 20 units off and near to one another. (Their product has none left there) */
@@ -39,24 +44,26 @@ function apart([a, b, c], [x, y, z]) {
 const carried = (way, p) => way.reduceRight((at, g) => onH(apply(g, at)), p), home = (way) => way.map(inv).reverse();
 
 /**
- * The pattern of the piece `base` by the steps from tile to tile, from middle to middle (tree.js, geo.nb): { tell, trips }
- *   tell({ w, over })   that motion to its last digits, however far it leads and however rough w is: { g, way }, the steps from the piece's own tile to where it leads and their product. null where no copy stands there, to within `near`
+ * The pattern of the piece `base` by the steps from tile to tile, from middle to middle (tree.js, geo.nb): { mid, tell, trips }
+ *   mid                 the middle of the piece's own tile
+ *   tell({ w, c, over })   that motion to its last digits, however far it leads and however rough w and c are: { g, way }, the steps from the piece's own tile to where it leads and their product. null where no copy stands there, to within
+ *                       `near`
  *   trips()             trips round the surface, each as its steps, of which all motions of the group are made: with a way known to every tile of it, out to one, a step on to the next, and home by the way of that one
  */
 function stepsOf({ geo, domPants, C0 }, near) {
-  const { C, Ci, nb, st } = geo, A = mul(C0, C[domPants]), Ai = inv(A);
+  const { C, Ci, nb, st } = geo, A = neat(mul(C0, C[domPants])), Ai = inv(A), mid = placeOf(A);
   // (which tiles of that pair of pants are copies: fluid-domain-hyp.js, createHomeTile)
   const hasTwin = st.mirrorDouble === 'cone-crown' || st.mirrorDouble === 'two-border', both = st.mirrorDouble === 'poly' || st.mirrorDouble === 'half-funnel' || (hasTwin && !st.pants[domPants][1].twin);
   // (a collar's top pair of pants is turned over in its own mirror, which is no step to another tile: tile-locate.js, wayTo)
   const turned = st.pants[domPants].some((e) => e.twin) ? mul(mul(Ci[domPants], FLIP_X), C[domPants]) : null;
   /** Whether the piece's own tile stands at F as that motion carries it. */
   function copyAt(F, { w, over }, way) {
-    for (const end of turned ? [[Ai], [turned, Ai]] : [[Ai]]) { const g = end.reduce(mul, F); if (isOneOf(w, placeOf(g), near) && isOver(g) === over) return { g, way: [A, ...way, ...end] }; }
+    for (const end of turned ? [[Ai], [turned, Ai]] : [[Ai]]) { const g = neat(end.reduce(mul, F)); if (isOneOf(w, placeOf(g), near) && isOver(g) === over) return { g, way: [A, ...way, ...end] }; }
     return null;
   }
-  /** From tile to tile, each time to the one whose middle is the nearest to where the motion leads: a dozen steps to the farthest there is. */
-  function straightTo(to) {
-    const [x, y, z] = to.w, way = [];
+  /** From tile to tile, each time to the one whose middle is the nearest to c: a dozen steps to the farthest there is. Where that ends: { at, par, F, way }. */
+  function straightTo([x, y, z]) {
+    const way = [];
     let at = domPants, par = 0, F = A, least = z * A[8] - x * A[2] - y * A[5];
     for (let n = 0; n < 40; n++) {
       const list = nb[at][par];
@@ -65,28 +72,30 @@ function stepsOf({ geo, domPants, C0 }, near) {
         const b = list[k].Mc, p = b[2], q = b[5], r = b[8], off = z * (F[6] * p + F[7] * q + F[8] * r) - x * (F[0] * p + F[1] * q + F[2] * r) - y * (F[3] * p + F[4] * q + F[5] * r);
         if (off < least) { least = off; best = list[k]; }
       }
-      if (!best) return at === domPants ? copyAt(F, to, way) : null;
+      if (!best) break;
       at = best.y; par = best.par; F = mul(F, best.Mc); way.push(best.Mc);
     }
-    return null;
+    return { at, par, F, way };
   }
-  /** Where that ends beside it: over all the tiles that were met on the way, always from the nearest on. */
-  function searchFor(to) {
+  /** From the tile `from` on over those beside it, always from the one that is the nearest to c, `most` of them. (Along a thin pair of pants some twenty are looked at: the motion to one is made when it is its turn) */
+  function searchFor(to, from, most) {
     const seen = acquireTileSet(256, knownWithin(geo)), open = [];
-    const put = (at, par, F, way) => { const c = placeOf(F); if (seen.add(at, par, c)) open.push({ at, par, F, way, off: apart(to.w, c) }); };
+    const put = (at, par, c, F, way, step) => { if (seen.add(at, par, c)) open.push({ at, par, F, way, step, off: apart(to.c, c) }); };
     try {
-      put(domPants, 0, A, []);
-      for (let n = 0; open.length && n < MOST; n++) {
+      put(from.at, from.par, placeOf(from.F), from.F, from.way, null);
+      for (let n = 0; open.length && n < most; n++) {
         let k = 0;
         for (let i = 1; i < open.length; i++) if (open[i].off < open[k].off) k = i;
-        const { at, par, F, way } = open[k], last = open.pop(), got = at === domPants ? copyAt(F, to, way) : null;
+        const { at, par, step, ...e } = open[k], last = open.pop(), F = step ? mul(e.F, step) : e.F, way = step ? [...e.way, step] : e.way, got = at === domPants ? copyAt(F, to, way) : null;
         if (got) return got;
         if (k < open.length) open[k] = last;
-        for (const r of nb[at][par]) put(r.y, r.par, mul(F, r.Mc), [...way, r.Mc]);
+        for (const { y, par: to, Mc } of nb[at][par]) put(y, to, apply(F, placeOf(Mc)), F, way, Mc);
       }
       return null;
     } finally { releaseTileSet(seen); }
   }
+  // (nearly all are where the straight way ends, or close by. The others are looked for from the beginning on: a way to one 18 units off may turn aside far before that end)
+  const tell = (to) => searchFor(to, straightTo(to.c), 40) || searchFor(to, { at: domPants, par: 0, F: A, way: [] }, MOST);
   function trips() {
     const at = ({ y, par }) => 2 * y + par, tiles = [{ y: domPants, par: 0 }], way = [], list = [];
     way[at(tiles[0])] = [];
@@ -96,7 +105,7 @@ function stepsOf({ geo, domPants, C0 }, near) {
     if (turned) list.push([turned]);
     return list.map((trip) => [A, ...trip, Ai]);
   }
-  return { tell: (to) => straightTo(to) || searchFor(to), trips };
+  return { mid, tell, trips };
 }
 
 /** The line half way from the middle to the place w, in Klein's disc: the way there, how far out the line's foot lies, and half of its chord. */
@@ -125,23 +134,23 @@ function leftBy(els) {
       const { at, up } = cutOf(e.line, f.w);
       if (up) { if (at < to) { to = at; next = f; } } else if (at > from) from = at;
     }
-    if (to - from > LEAST) out.push({ e, from, to, next });
+    if (to - from > leastOf(e.w[2])) out.push({ e, from, to, next });
   }
   return out;
 }
 
 /**
  * The motions whose walls are missing among the `sides` (Poincaré's theorem of the polygon). The inverse of a wall's motion carries its side onto its partner's: what of it a wall f cuts off there is nearer to the copy beyond f,
- * and so the copy that the two make together has a wall here.
+ * and so the copy that the two make together has a wall here. (`mid`: stepsOf)
  */
-function missingOf(sides, near) {
+function missingOf(sides, near, mid) {
   const out = [];
   for (const { e, from, to } of sides) {
-    const back = backOf(e.g).w, l = lineTo(back), [a, b] = e.over ? [from, to] : [-to, -from];
+    const back = backTo(e.g), l = lineTo(back), [a, b] = e.over ? [from, to] : [-to, -from];
     for (const { e: f } of sides) {
       if (isOneOf(back, f.w, near)) continue;
       const { at, up } = cutOf(l, f.w);
-      if ((up ? b - Math.max(at, a) : Math.min(at, b) - a) > LEAST) out.push({ w: carried(e.way, f.w), over: e.over !== f.over });
+      if ((up ? b - Math.max(at, a) : Math.min(at, b) - a) > leastOf(back[2])) out.push({ w: carried(e.way, f.w), c: carried([...e.way, ...f.way], mid), over: e.over !== f.over });
     }
   }
   return out;
@@ -151,7 +160,7 @@ function missingOf(sides, near) {
  * What the motions across the `sides` do not make of the group: each of the trips round the surface is made step by step, and brought as near home as they can. (Where the walls alone say nothing of what is missing, for the piece is
  * open to the rim)
  */
-function restOf(trips, sides, near) {
+function restOf(trips, sides, near, mid) {
   const broughtHome = (way) => {
     let w = carried(way, ORIGIN), all = way;
     for (let n = 0; n < 100; n++) {
@@ -164,7 +173,7 @@ function restOf(trips, sides, near) {
     return all;
   };
   return trips.map((trip) => trip.reduce((way, step) => broughtHome([...way, step]), []))
-    .map((way) => ({ w: carried(way, ORIGIN), over: way.reduce((over, g) => over !== isOver(g), false) })).filter(({ w }) => !isOneOf(ORIGIN, w, near));
+    .map((way) => ({ w: carried(way, ORIGIN), c: carried(way, mid), over: way.reduce((over, g) => over !== isOver(g), false) })).filter(({ w }) => !isOneOf(ORIGIN, w, near));
 }
 
 /** The angle of the piece where the side of the wall to v follows that of the wall to w. */
@@ -193,7 +202,7 @@ function sideAfter(s, sides) {
 function groupOf(sides, near) {
   const n = sides.length, after = sides.map((s) => sideAfter(s, sides)), before = new Array(n).fill(-1);
   after.forEach((j, i) => { if (j >= 0) before[j] = i; });
-  const angle = sides.map(({ e, next }) => (next ? angleAt(e.w, next.w) : 0)), mate = sides.map(({ e }) => { const { w } = backOf(e.g); return sides.findIndex(({ e: f }) => f.over === e.over && isOneOf(w, f.w, near)); });
+  const angle = sides.map(({ e, next }) => (next ? angleAt(e.w, next.w) : 0)), mate = sides.map(({ e }) => { const w = backTo(e.g); return sides.findIndex(({ e: f }) => f.over === e.over && isOneOf(w, f.w, near)); });
   if ([after, before, mate].some((list) => list.includes(-1))) return null;
   // (a corner is known by the side that ends there, `after` which the next one begins. Across a side the walk is in the next copy: there it stands at the other end of the partner, and goes the other way round behind one that turns the plane over)
   const walked = new Array(n).fill(false), rounds = [];
@@ -231,22 +240,23 @@ function groupOf(sides, near) {
  */
 export function wallsTold(base) {
   // (no two copies of the piece's own point are nearer to one another than it is to the nearest)
-  const near = Math.min(0.2, Math.acosh(Math.min(...base.walls.map(({ g }) => g[8]))) / 2), { tell, trips } = stepsOf(base, near), told = (g) => tell({ w: placeOf(g), over: isOver(g) });
+  const near = Math.min(0.2, Math.acosh(Math.min(...base.walls.map(({ g }) => g[8]))) / 2), { mid, tell, trips } = stepsOf(base, near), told = (g) => tell({ w: placeOf(g), c: onH(apply(g, mid)), over: isOver(g) });
   const here = base.walls.map(({ g }) => told(g) || { g: Array.from(g), way: [Array.from(g)] }), els = [];
   const isKnown = ({ w, over }) => els.some((e) => e.over === over && isOneOf(e.w, w, near));
-  const know = (e, at = -1) => { const w = placeOf(e.g); els.push({ ...e, w, over: isOver(e.g), line: lineTo(w), at }); };
-  const add = (to) => { const e = isKnown(to) ? null : tell(to); if (e) know(e); return e; };
+  const know = ({ g, way }, at = -1) => { const w = placeOf(g), e = { g, way, w, over: isOver(g), line: lineTo(w), at }; els.push(e); return e; };
+  const backOf = ({ g, way, over }) => ({ w: backTo(g), c: carried(home(way), mid), over });
+  const add = (to) => { const e = isKnown(to) ? null : tell(to); return e && know(e); };
   /** Those of a list that are not known yet, and what undoes them. Whether there were any. */
-  const addAll = (list) => { const had = els.length; for (const to of list) { const e = add(to); if (e) add(backOf(e.g)); } return els.length > had; };
+  const addAll = (list) => { const had = els.length; for (const to of list) { const e = add(to); if (e) add(backOf(e)); } return els.length > had; };
   here.forEach((e, at) => { if (!isKnown({ w: placeOf(e.g), over: isOver(e.g) })) know(e, at); });
-  addAll(els.map((e) => backOf(e.g)));
+  addAll(els.map(backOf));
   const first = els.slice();
   // (without one of its walls the piece has another bend, by half a unit and more, or one more way out)
   const { st } = base.geo, ends = [...st.orders, ...(st.corners || [])].filter((n) => n === Infinity).length + (st.F || 0) + (st.halfFunnels || 0), isWhole = (said) => !!said && said.ends === ends && Math.abs(said.bend - base.bend) < 0.01;
   let sides, said;
-  for (let n = 0, more = true; more && n < 12; n++) {   // (six rounds were the most that any of 3,800 names and 700 shapes took, and one is what most take)
+  for (let n = 0, more = true; more && n < 40; n++) {   // (one round is what most take, and six the most of 3,800 names and 700 shapes. The scrolls' piece after a cut, of which the fluid's walls may lack two in three, took up to fourteen)
     sides = sidesOf(els); said = null;
-    more = addAll(missingOf(sides, near)) || (!isWhole(said = groupOf(sides, near)) && addAll(restOf(trips(), sides, near)));
+    more = addAll(missingOf(sides, near, mid)) || (!isWhole(said = groupOf(sides, near)) && addAll(restOf(trips(), sides, near, mid)));
   }
   // (what cannot be made whole keeps to the fluid's own walls: which more were found hangs on the last digits there)
   const whole = isWhole(said);
