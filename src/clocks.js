@@ -907,6 +907,11 @@ function nextWalk(cache, set, most) {
 }
 
 /**
+ * How far the place p of the hyperbolic plane lies from another one, by Poincaré's disc, where that is (u, v) and z1 its third coordinate and 1: the same number as the difference of the two squared, |p − q|². From shell FAR on it is asked so: the squares are
+ * some 10^12 there, and round a tube's ring (ring-chart.js), up to twenty-eight units from its top, 10^23, and what they leave of one another is no number. Two copies a repeat apart were taken for one there, and the ring stood open below.
+ */
+const FAR = 19, farOff = (p, u, v, z1) => { const z = 1 + p[2], du = p[0] / z - u, dv = p[1] / z - v; return (du * du + dv * dv) * z * z1; };
+/**
  * The copies of the piece to draw, by walking over the walls from one copy: [{ M, vi, p, rank }], where M carries
  * the home copy onto the copy, vi is its value, and p is where it carries the scroll's place. `seed`: the copy to
  * start from ({ M, vi }; the home copy if left out), or a list of them: the wanted copies may lie in parts of the
@@ -966,13 +971,13 @@ export function clockCopies(set, keep, seed = null, most = 3000, cache = null, p
         if ((ax | ay) === 0) {
           for (let s = seen.get(key); s; s = s.next) {
             const sp = s.p, rx = sp[0] - x, ry = sp[1] - y, rz = sp[2] - z;
-            if (rx * rx + ry * ry - rz * rz <= hTol) return s;
+            if ((b < FAR ? rx * rx + ry * ry - rz * rz : farOff(sp, u, v, z1)) <= hTol) return s;
           }
         } else {
           for (let a = 0; a <= (ax ? 1 : 0); a++) for (let c = 0; c <= (ay ? 1 : 0); c++) {
             for (let s = seen.get(keyOf(ix + a * ax, iy + c * ay, sh)); s; s = s.next) {
               const sp = s.p, rx = sp[0] - x, ry = sp[1] - y, rz = sp[2] - z;
-              if (rx * rx + ry * ry - rz * rz <= hTol) return s;
+              if ((b < FAR ? rx * rx + ry * ry - rz * rz : farOff(sp, u, v, z1)) <= hTol) return s;
             }
           }
         }

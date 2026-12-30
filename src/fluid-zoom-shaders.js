@@ -188,8 +188,8 @@ export function buildDyeAnchorBlock({
       cur = clamp(cur + min(bare, uSeepRate * parentCol.a) * vec4(parentCol.rgb / parentCol.a, 1.0), vec4(0.0), vec4(1.0));${postMask ? '\n' + postMask : ''}`;
 }
 
-/** The hyperbolic window's place on its chart, as its shaders are told it: the chart, the middle, and half of each side. */
-export const WIN_UNIFORMS_GLSL = 'uniform int uWinMode;\nuniform vec2 uWinCenter;\nuniform vec2 uWinHalf;\n';
+/** The hyperbolic window's place on its chart, as its shaders are told it: the chart, the middle, and half of each side; and after how much of its first side its picture comes again (0: it does not). */
+export const WIN_UNIFORMS_GLSL = 'uniform int uWinMode;\nuniform vec2 uWinCenter;\nuniform vec2 uWinHalf;\nuniform float uWinRound;\n';
 
 /**
  * What tells the three windows apart in the passes below: how long a place of the window is. On the plane (no lamFn) it is
@@ -309,13 +309,20 @@ ${CLAMP_VEL_GLSL}
 }`;
 }
 
+/**
+ * On a tube's ring the window's picture comes again after one round, and the window is a little longer than that (fluid-child-plan.js, ringWindow). A texel past the round's end is the one that stands a round nearer: so the ink that flows out of
+ * the picture on the one side comes in on the other. (Each side had its own way with what came in from beyond the window, and after a few seconds the two did not meet: a cut went through every stream there.)
+ */
+const onceRound = (m) => (m.uniforms === WIN_UNIFORMS_GLSL ? `
+  if (uWinRound > 0.0) uv.x -= uWinRound * round((uv.x - 0.5) / uWinRound);` : '');
+
 // (the two passes that carry the ink: `parentSampler` is the piece's own ink, declared, `dyeUniforms` what the anchor reads
 // besides, and `anchorBody` the anchor's lines, buildDyeAnchorBlock, which stand under `anchorIf` where there is one)
 const SEEP_UNIFORMS = 'uniform float uSeepRate;\nuniform float uSeepCap;\n';
 
 function buildZoomAdvectDyeFS(m, { glsl, parentSampler, dyeUniforms, anchorIf, anchorBody }) {
   return `${GLSL_HDR}uniform sampler2D uVelocity;\nuniform sampler2D uDye;\nuniform ${parentSampler};\nuniform vec2 uTexelSize;\nuniform float uDt;\n${m.extent}uniform float uDissip;\nuniform int uAnchorParent;\n${SEEP_UNIFORMS}${dyeUniforms}out vec4 o;\n${glsl}void main() {
-  vec2 uv = gl_FragCoord.xy * uTexelSize, uvLo = 0.5 * uTexelSize, uvHi = vec2(1.0) - 0.5 * uTexelSize;
+  vec2 uv = gl_FragCoord.xy * uTexelSize, uvLo = 0.5 * uTexelSize, uvHi = vec2(1.0) - 0.5 * uTexelSize;${onceRound(m)}
 ${m.trace}
   vec2 v0 = texture(uVelocity, uv).xy;
 ${rk2TraceGLSL(m)}
@@ -329,7 +336,8 @@ function buildZoomMacCormackDyeFS(m, { glsl, parentSampler, dyeUniforms, anchorI
   const anchored = anchorBody('uDyeHat') + cameIn(m, 'B');
   return `${GLSL_HDR}uniform sampler2D uVelocity;\nuniform sampler2D uDye;\nuniform sampler2D uDyeHat;\nuniform ${parentSampler};\nuniform vec2 uTexelSize;\nuniform ${sizeUniform};\nuniform float uDt;\n${m.extent}uniform float uDissip;\n${SEEP_UNIFORMS}${dyeUniforms}out vec4 o;\n${glsl}void main() {
   ivec2 ij = ivec2(gl_FragCoord.xy);
-  vec2 uv = (vec2(ij) + 0.5) * uTexelSize, uvLo = 0.5 * uTexelSize, uvHi = vec2(1.0) - 0.5 * uTexelSize;
+  vec2 uv = (vec2(ij) + 0.5) * uTexelSize, uvLo = 0.5 * uTexelSize, uvHi = vec2(1.0) - 0.5 * uTexelSize;${onceRound(m)}${onceRound(m) && `
+  ij = ivec2(floor(uv / uTexelSize));`}
 ${m.trace}
   vec2 v0 = texture(uVelocity, uv).xy;
 ${rk2TraceGLSL(m, 'B', '-')}

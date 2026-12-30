@@ -5,7 +5,6 @@
 import { picToDomBefore, picToDomBeforeExact } from './fluid-domain.js';
 import { chartGeom } from './chart.js';
 import { isRadialChart } from './radial-chart.js';
-import { isStripChart } from './strip-chart.js';
 import { riemannTurnPx, seenScale } from './euclid-chart.js';
 import { coarsePointer } from './browser.js';
 import { flag } from './flags.js';
@@ -14,7 +13,7 @@ import { intoPane, radialTravelPx, wentAt, zoomOrSlide } from './exposure.js';
 import { deepStepPx } from './hyp-deep-zoom.js';
 import { inv, mul } from './hyp.js';
 import { shutterMostNext, belowBlur, shutterTaps } from './plan-fluid-loop.js';
-import { isSphereDiscChart, roundRim, asBall } from './chart-kinds.js';
+import { isSphereDiscChart, isOfTubes, roundRim, asBall } from './chart-kinds.js';
 
 function isIdentityStep(s, absFirst = true) {
   if (!s) return true;
@@ -146,8 +145,8 @@ export function createFluidShutter({ deps, loop, isWaves, devLoop }) {
     const deepNow = pic.kind === 'H' && disc && typeof disc.deep === 'function' ? disc.deep() : null;
     // (past 16 times: by what is in the window. The camera's own middle, by which `travel` goes, may lie outside of it by the rim, and many a step was taken for one too short to blur)
     if (deepNow) return deepStepPx(deepNow, W, H, mul(inv(before.M), pic.M)).far + camPx;
-    // (the band's middle line is drawn as a disc's of twice its unit is, and so is the geodesic strip's)
-    const chartScale = pic.kind === 'H' && (chart === 'klein' || isRadialChart(chart)) ? 2.0 : pic.kind === 'H' && (chart === 'band' || isStripChart(chart)) ? (2 * chartGeom(chart, W, H, 0, zoom).S) / radius : 1.0;
+    // (the band's middle line is drawn as a disc's of twice its unit is, and so are the geodesic strip's and a tube's ring's)
+    const chartScale = pic.kind === 'H' && (chart === 'klein' || isRadialChart(chart)) ? 2.0 : pic.kind === 'H' && (chart === 'band' || isOfTubes(chart)) ? (2 * chartGeom(chart, W, H, 0, zoom).S) / radius : 1.0;
     if (pic.kind === 'E' && chart === 'ring') {
       const Ge = disc && typeof disc.euclidGeom === 'function' ? disc.euclidGeom() : null;
       const rk = Ge && Ge.ringKappa > 0 ? Ge.ringKappa : (8 / Math.PI);

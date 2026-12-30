@@ -1,13 +1,14 @@
 // jet-nozzles.js — where a surface's nozzles stand and which way they blow, by the kind of feature (cones, corners, cusps, handles,
 // mirrors, crosscaps, funnels, rosette dots, bare surfaces), aiming asymmetrically; and how wide they are.
 
-import { mul, apply, mdot, toDisc, horo, rot, coordOn, tx, dist, posOf, TAU } from './hyp.js';
+import { ORIGIN, mul, apply, inv, mdot, toDisc, horo, rot, coordOn, tx, dist, posOf, TAU } from './hyp.js';
 import { clamp, det3, dot3 } from './gl-math.js';
 import { sigOf } from './model.js';
-import { awayFrom, countOf, placesBetween } from './jet-between.js';
+import { awayFrom, countOf, isBetween, placesBetween } from './jet-between.js';
 import { nearbySplatCopies } from './fluid-domain-copies.js';
 import { chiOf } from './signature.js';
 import { foldPoint, foldSpherePoint } from './fluid-domain-fold.js';
+import { alongWaist } from './tile-walk.js';
 import { wrap01 } from './fluid-domain-flat.js';
 import { tcLocate } from './tc-kernel.js';
 import { flowOf, invIso } from './tc-group.js';
@@ -236,7 +237,19 @@ function nozzlesAt(model, domain, { anchors: features, P2D }, tc, between) {
     const F = home?.(a, D), way = F ? mul(D, invIso(K, F)) : null;
     if (home) for (let i = first; i < out.length; i++) Object.assign(out[i], { id: a.id ?? `${a.fi}.${a.sub || 0}.${i - first}`, on: D, way });
   }
-  return out;
+  return model.st?.elementary ? atItsShare(model.st, domain, P2D, out) : out;
+}
+/**
+ * The nozzles `out` of a tube as the fluid's piece has their places: each at the same share of the way round its waist as it has on the surface. Under a slider at the Length the piece is of a moment ago (fluid-domain-frame.js, pantsIn), and what stands half a
+ * round on stands on its wall. By the Length of now it was a hair within that wall, or beyond it, and so of another copy: with colors or times on, one set of ff's balls had another color for as long as the slider moved, on every chart (Tue 29 Dec 2026).
+ */
+function atItsShare(st, { len, C0 }, P2D, out) {
+  const own = len / st.cuts[1].len;
+  if (!(Math.abs(own - 1) > 1e-9)) return out;
+  // (`ahead`: how much farther along the piece than along the surface a feature stands, for the place that the slider holds is the same in both. The places between the features are told on the piece itself: jet-between.js)
+  const ahead = (own - 1) * alongWaist(apply(inv(st.view), st.heldAt ?? ORIGIN)), feature = [mul(mul(P2D, st.view), tx(-ahead)), ahead], between = [C0, 0];
+  const put = (F, [tube, by]) => { const at = mul(inv(tube), F), x = alongWaist([at[2], at[5], at[8]]); return mul(tube, mul(tx(own * (x - by) - x), at)); };
+  return out.map((nz) => { const its = isBetween(nz) ? between : feature; return { ...nz, J: put(nz.J, its), ...(nz.on ? { on: put(nz.on, its) } : null) }; });
 }
 
 const isFunnel = (a) => a.kind === 'funnel' || a.kind === 'halfFunnel';

@@ -35162,7 +35162,7 @@ Three things came with it:
 
 **The strip or the ring.** Both were made as a quick drawing first: `ff` at Lengths .8, 2.4 and 5 in the Chain, the Pebbles and the Jets. The strip is the better one for what he asks here. The ring is the band wound round, so that a repeat meets itself and the tube is there once and whole. It is conformal, so its waist has no choice of size: at those three Lengths its radius is .000004, .016 and .14 of the picture's. At the Length that `ff` opens with, all of its Pebbles are a spot in the middle, a sixteenth as wide as the disc round them, and the disc is empty. With eight repeats wound round, as the ring of the flat strips has them, it is a handsome picture, but no longer the tube itself.
 
-He had asked for that ring two weeks before, and it is not built (n-1214-155235, Mon 14 Dec, 15:52: *"also maybe add the conformal ring. Uh, it could make sense for FX, FF, and F\*, the siblings."*; the entry of Wed 16 Dec, Hub #320). The strip does not carry it. On the strip straight off the line is one way on the screen for the whole picture, and a slide is a slide. On the ring each place has a way of its own, a slide is a turn, and there are two rims, the outer one and the hole. The strands and ribbons bend with it. That is one more branch in the shaders of the strands, of the fluid with its fine window and its shutter, of the Ripples, the Clocks, Draw and the marks, and in the hand, in Play's dial and in the address: a lane of its own, once he has said how many repeats (`DESIGN_PRINCIPLES.md`, "His to decide").
+He had asked for that ring two weeks before, and it is built since Tue 29 Dec 2026, with eight repeats (the entry of that day, 07:14; n-1214-155235, Mon 14 Dec, 15:52: *"also maybe add the conformal ring. Uh, it could make sense for FX, FF, and F\*, the siblings."*; the entry of Wed 16 Dec, Hub #320). The strip does not carry it. On the strip straight off the line is one way on the screen for the whole picture, and a slide is a slide. On the ring each place has a way of its own, a slide is a turn, and there are two rims, the outer one and the hole. The strands and ribbons bend with it. That is one more branch in the shaders of the strands, of the fluid with its fine window and its shutter, of the Ripples, the Clocks, Draw and the marks, and in the hand, in Play's dial and in the address: a lane of its own, once he has said how many repeats (`DESIGN_PRINCIPLES.md`, "His to decide").
 
 **Met on the way, and mended.** Both are on the live page's band too.
 
@@ -35626,7 +35626,7 @@ Two parts, the lit marks (n-1228-121802, above) and the first motion (above), jo
 | Should Play also roll Mini's ball? | *"match full and mini"*, their behavior |
 | The ring for `ff`, `f×` and `f∗`: one repeat, which is the true tube with a dot for a waist, or eight, which make a better picture? | *"better picture"* |
 
-**Coupled** stays as it is. **The ring** is being built with eight repeats round (Hub #630), and has an entry of its own when it is live.
+**Coupled** stays as it is. **The ring** has eight repeats round, and an entry of its own since that evening (07:14, Hub #630).
 
 **Mini's ball** (Hub #631, after #618).
 
@@ -35766,7 +35766,7 @@ By principle: 0, one number for each app and all that is made beforehand, and ev
 **Known.** What a slimmer stream leaves bare is there at 0.8 and not at 1. In the dark half of the beat two grey eyes stand beside each mouth of the opening view close up, and `∗442` has small grey-green commas beside its green ones. By day there are none, for there the beat has no dark half. In `∗632` and `∗442` the second stream of the violet jets is a bright thread with a small head. In `∗5•` the ring about the dot turns from blue to black close up. None of it is a fault of the rule, and the slider at 1 has none of it.
 At 0.2 a kaleidoscope has one fine line on its mirrors now, where it had two beside them since the night before.
 
-**What was his to say is settled.** Mini's jets had a step at 0.75, below which those of a mirrored corner stood on the mirror itself, in another flow. The pass over Orbiflow Mini of the same afternoon took it out (p-0a169b50-1229-1135), and its slider changes the ink alone now, as here. So Mini draws two fine lines beside a mirror at its small sizes, where the full app has one plume since this release. Mini could have the same rule (`QUEUE.md`, item 73).
+**What was his to say is settled.** Mini's jets had a step at 0.75, below which those of a mirrored corner stood on the mirror itself, in another flow. The pass over Orbiflow Mini of the same afternoon took it out (p-0a169b50-1229-1135), and its slider changes the ink alone now, as here. So Mini drew two fine lines beside a mirror at its small sizes, where the full app has one plume since this release. Mini has the rule since that evening, at his word (p-7b38f420-1229-1824).
 
 **Not tried**: his devices, Safari. The iPad app of Mini has the old size until it is installed anew.
 
@@ -35866,6 +35866,32 @@ By principle: 0 and 1, the class above, over the page's own lists; 2, a thumb, P
 
 **Not tried.** Films without the symmetry in time. Fifteen of each came once in seven tries of about a minute, and is not on the page.
 
+## Tue 29 Dec 2026, about 16:20, typed · Tenet's balls: a still quicker search, and larger films · Hub #643
+
+*"Continue figuring out more efficient ways of solving this problem, then, try to get a larger example, use at most $5 on modal"*
+
+**The class.** The search behind Tenet's box of balls and the films it can show, from few balls to many; not one lucky film.
+
+**Built, the search** ([`tenet/lab/grow.cpp`](tenet/lab/grow.cpp), [`film.hpp`](tenet/lab/film.hpp)). A film grows from its middle: red runs forward and blue backward from their triangles, which cannot go wrong, and then both go on through each other. A film is kept as its list of knocks, for which it is the least of a convex function, so that chaos does not matter to the search. Ten and ten take 0.09 s of one core in place of 7, though red and blue meet less often in such a film; for as many meetings as in the annealed ones it takes 25 s and those took 11. 78 and 78 take 2 s where the balls are small; 171 and 171 came in 51 of 60 tries of a minute. [`tenet/README.md`](tenet/README.md#how-the-balls-were-found) has the table, what made it fast, and what did not do. The search before it, `bounce-search.mjs`, is gone.
+
+**Built, the page.** The box has three films to choose from: 20 balls, 156 (the one it begins with) and 342.
+
+| Balls | Knocks | Of red and blue | The red one that matters most nudged by a fiftieth of its radius: blue balls that miss their places by more than a radius |
+| ---: | ---: | ---: | --- |
+| 20 | 52 | 22 | 10 of 10 |
+| 156 | 723 | 58 | 78 of 78 |
+| 342 | 2,224 | 32 | 171 of 171 |
+
+The page works each out from its start alone, in whole numbers of 38 digits ([`bounce.js`](tenet/tutorial/bounce.js)), for the 16 of a browser do not last: with them blue ends askew in the two larger ones. A wide ring marks where red and blue meet. The text says how such a film is found.
+
+**Modal:** about $3.30 of the $5, most of it for finding out what helps; the three films themselves took 34 cents.
+
+**Known, left.** In the large film the nudged blue balls still drift into a crowd where the triangle should be, and of its 171 red balls only one spoils them all (the middle one 163, thirteen none). Red and blue get out of each other's way more than nature has it: with the nudge the middle film has 82 knocks of red and blue in place of 58, and the large one 84 in place of 32. In the large one the colours hardly mix.
+
+**Not tried.** Safari, and his devices.
+
+**Waiting for his look:** https://spacesheep.dev/@yaroslavvb/tenet, under "What is it that runs backward?".
+
 ## Tue 29 Dec 2026, about 11:35, typed · p-0a169b50-1229-1135 · Orbiflow Mini: a refactoring for simplicity, modularity and maintainability · Hub #637
 
 > Do a full refactoring pass on the orbiflow mini. Find opportunities for code reuse or refactoring the code to be more maintainable. If you find some features which significantly add to complexity or code size without being used much, feel free to drop them. The goal is code simplicity, modularity, and maintainability.
@@ -35878,7 +35904,7 @@ By principle: 0 and 1, the class above, over the page's own lists; 2, a thumb, P
 
 | Gone | Lines | Its use, and what one notices |
 | --- | ---: | --- |
-| A second set of jets, for nozzles of 0.75 and less | 36 | From the hours of 28 Dec when 0.2 was the usual size. He made 0.8 the usual one on 29 Dec, and had looked at smaller ones for half a minute. The slider stays, but **a small nozzle looks otherwise on surfaces with mirrors**: two fine lines beside a mirror, as in the full app, where there was one on it. It has no step and no second solve now, and the landing plays at once at any size. Should he miss the lines on the mirrors, `09bcb96eb` shows what has to come back: other places for the jets below 0.75, and a flow of their own for them. It is some 40 lines, and no longer a plain revert |
+| A second set of jets, for nozzles of 0.75 and less | 36 | From the hours of 28 Dec when 0.2 was the usual size. He made 0.8 the usual one on 29 Dec, and had looked at smaller ones for half a minute. The slider stays, but **a small nozzle looks otherwise on surfaces with mirrors**: two fine lines beside a mirror, as in the full app, where there was one on it. It has no step and no second solve now, and the landing plays at once at any size. Should he miss the lines on the mirrors, `09bcb96eb` shows what has to come back: other places for the jets below 0.75, and a flow of their own for them. It is some 40 lines, and no longer a plain revert. (They are back since that evening, by the ink alone, without a second flow: p-7b38f420-1229-1824) |
 | The softer picture on a graphics card that cannot keep up | 31 | Never once in 1,261 episodes, and Safari and the iPad app cannot tell that a card is late. On such a card pictures now come late and sharp. He had said yes to it on 25 Dec |
 | Sending a report again that was refused | 62, with the rules that moved | It helped in none of 1,115 reports. One that is refused is lost |
 | The slots for another way to compute a stage (`mini/compute.js`) | 22 | From a “maybe” of 20 Dec. Nobody had filled one |
@@ -36133,3 +36159,151 @@ By principle: 0, the class over 42 balls; 1, every round view and the three maps
 **Not tried**: his devices, Safari, a real finger, a pencil or a trackpad. Reload after a hand's turn was tried over the page's own way home, and not in a browser.
 
 **Waiting for his look** · the laptop, Chrome: [`∗532` in the Jets](https://yaroslavvb.github.io/orbiflow/#k=*532&print=jets&play=1&dir=143) goes from five to five. Hold Play and press another of the larger dots. [`∗432` with halves](https://yaroslavvb.github.io/orbiflow/#k=*432&print=jets&tc=c2.0.0.1_t2.0.0.1&play=1&dir=133) has a flower every 3 s, blue and orange by turns.
+
+## Tue 29 Dec 2026, 18:25, typed · p-7b38f420-1229-1824 · In Orbiflow Mini too a jet beside a mirror is one stream with small nozzles · Hub #652
+
+> sure, same mirror fix in mini
+
+(His answer to a question of that afternoon. The full app has the rule since 15:33, p-7b38f420-1229-1106, and he was told that Mini had a thin dark line on its mirrors at 0.8, and two fine lines beside them at small sizes.)
+
+**Class.** Every jet of Mini that stands beside a mirror which takes nothing from it: at a mirrored corner, beside a mirror by itself and in a row along one, on every surface, at every size, with time running either way. And what else draws with Mini's Jets.
+
+**Built**, in 26 lines.
+
+1. **A jet beside a mirror knows the way to it** (`paired` in [`nozzles.js`](mini/prints/jets/nozzles.js)). 119 of the catalog's 516 jets do. They stand 1 to 1.24 of their radii off at a corner, 1.3 beside a mirror and 1.6 in a row along one.
+2. **A smaller nozzle gives its ink nearer to the mirror** (`fromNozzle` in [`stream.js`](mini/prints/jets/stream.js)), by the numbers of the full app: as much nearer as it is smaller, and a little more. The jet blows from where it did, so the flow is the same, and the film of the landing's flow stays.
+3. **It is a little longer there as well**, along its jet. The full app does not have this. A jet that looks away from a mirror by itself had its ink where the fluid is slow, and little went along: by the full app's rule alone the streams of `∗`, `∗∗` and `∗∗∗` were very thin at small sizes, and `∗∗` had curls of old ink beside its nozzles at 0.6. A reader of the pictures found that. Two other ways were tried first. A nozzle with two hard ends drew a bright thread through the stream, for the moment at which the fluid takes its ink jumps from one end to the other. One as long as the whole way to the place that the jet blows from made `∗∗` as full at 0.2 as at 0.8, and the slider made nothing finer there; the second reader of the pictures found that one.
+4. **Left alone** are a mirror that shifts the inks or the clock, for there the two sides are two streams, and the jets at a right angle on a ball, which are spread apart on purpose.
+
+**Checks.** In Node: Mini's own 236 tests, four of them new; the 56 that set Mini beside the full app and the collector, one new; the Motion Blur Lab's 87. Thirty-five faults planted in the rule, one at a time, are all found by the tests. In Chrome on the mini: Mini's seven browser checks. Without a browser, on the mini's graphics card and the lab machines': 24 surfaces with mirrors whole, beside the version before, lit over the same share of the picture at 0.8 (36 %) and over 38 % at 0.4, where it was 36; close to the mirrors `∗`, `∗∗`, `∗∗∗`, `∗442`, `∗632` and `∗532` at 0.2 to 0.9; views whose time turns round over a whole period. At size 1 ten links are the old pictures, but for at most 4 of 907,200 numbers, by one level. No texel's short list of jets lacks one whose ink reaches it (94,969 places on 64 surfaces). Five readers who had built none of it went over the code, the pictures and the motion, in two rounds; the longer nozzle, three of the tests and the plainer names are their finds.
+
+**Known.** On the ball `∗`, whose jets stand in a row along the mirror, the streams of small nozzles are thinner than before (under half the light at 0.2), and a short dark line is left above 0.8. Where time turns round, patches of faint old ink flash for single pictures at 0.3 more often than before (`∗442`), and not at 0.8. Both are in `QUEUE.md`, item 73, with the longer nozzle for the full app.
+
+By principle: 0, every surface of the catalog and every kind of place that a jet has, in all three geometries; 3, a move of the slider, with time running either way; 7, the landing plays from the same film; 9, no word is new.
+
+**Not tried**: his devices, Safari itself, and the iPad app, which gets this when it is installed anew. The Motion Blur Lab draws with Mini's Jets and has this once somebody builds it again.
+
+**Waiting for his look** · the laptop: [the opening view close up](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#z=3.5), [`∗442` with small nozzles](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*442&print=jets&nozzle=0.3) and [`∗∗` with them](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=**&print=jets&nozzle=0.3).
+
+## Tue 29 Dec 2026, 07:14, typed · n-1214-155235 (spoken Mon 14 Dec 2026, 15:52) · The conformal ring of `ff`, `f×`, `f∗` and `22f`: their band wound round, eight repeats · Hub #320 and #630
+
+> also maybe add the conformal ring. Uh, it could make sense for FX, FF, and F\*, the siblings.
+
+And on 29 December, asked whether one repeat should go round (the true tube, whose waist is a dot) or eight (a better picture): *"better picture"*.
+
+**Telemetry.** None for the answer. The note of 14 December stands with the band's entry (Wed 16 Dec 2026, Hub #320).
+
+**Class.** Every surface that is one closed line, its waist, and what flares out from it, at every Length: `ff`, `f×`, `f∗`, `22f`. On it:
+
+- every print, those that only a link brings too;
+- the marks, what is lit, chosen and named; colors, times, a time reversal, Coupled;
+- Play, its list and its dial, and a tap;
+- each hand, the keys and the sliders; Draw's pen, and its wheels, cannons and pulses by any of their copies;
+- the exposure under all of these; the zoom;
+- the lists, the address, a reload, the next surface; night and day; his screens' sizes.
+
+**Built** ([`src/ring-chart.js`](src/ring-chart.js)).
+
+- **The picture** is the band through an exponential. One end flares out to the rim, the other in to a hole, and an angle is what it is on the surface. Eight repeats go round and meet; where colors or times come back only after some of them, as near to eight as closes them (nine for three colors, six for six). Each painter draws it itself, sharp at every zoom.
+- **Where.** Last in the short list of these four, by the words and the drawing of a frieze's ring. They still open on the band. A link that names it elsewhere opens that surface's own view. Who chose it has it on the next tube. M opens the band in Orbiflow Mini.
+- **A hand** turns it by the angle that it goes round the middle. A pull straight out does nothing. A pinch, a wheel and two taps bring it nearer about the place under them, and in the hole about the nearest place of the waist.
+- **Play** goes round, 100 pixels a second like every view, and by a way of its list a repeat in a period. A turn about a point of `22f` would open the ring: that way goes round instead, and a tap on such a point turns the ring by half, as on `22∞`.
+- **The Length's slider** changes how wide the ring is. All eight repeats stay one another's likeness through a pull, and what is in the middle of the pane stays there. The Jets' ink goes with the shape: every ball stays whole, and keeps its color.
+- **Draw** makes its mark all the way round, at every Length and under every assignment that the page has there, in the ink that is chosen and at the time of the copy under the hand. A wheel goes round with the hand that carries it, by whichever copy, slow or quick. A line over the hole is two. Undo has the two places of a wheel where he took it.
+
+| `ff` on the laptop's picture, 1705 × 1082 | Length .8 | 2.4 | 5 | 7 |
+| --- | ---: | ---: | ---: | ---: |
+| the hole, the rim being 1 | .05 | .36 | .61 | .70 |
+| the waist | .21 | .60 | .78 | .84 |
+| a repeat along the waist, px | 85 | 239 | 312 | 335 |
+
+**Met on the way, and mended.** The live page has all of them. *On the band and the geodesic strip both ends of Play's dial went the same way*: each goes its own now, so a link with `dir=0` goes to the right there. *Play along the cut of a long tube stood still on the band* (`ff` at Length 5). *Far to the left on the geodesic strip, seen from far off, a line's dashes lay in disorder.* And two of the slider's, which stand in the entry of the strip's Jets above: its far repeats leapt, and in colors a set of balls took another one on every chart.
+
+**Checks.** All by machine: 64 tests in seven new files, twelve sections in Chrome (`tools/check/pane/the-ring-of-a-tube.mjs`), and by eye every print beside the band's.
+
+| | |
+| --- | ---: |
+| What a cell of 8 px changes beyond the turn under a finger, 64 pictures on three screens' sizes; and after a stop | 1.7 % of white at most; 0 |
+| How far what a hand took is from its way out, 36 strokes | 0.00 px |
+| Hands drawn from a seed, on the whole page in Node: walks; that say anything wrong | 213; 0 |
+| A flick beside the mean of its sharp pictures: squares off by a twentieth of white | 0 of 1,000 |
+| 72 other views beside `main`'s, at rest, in a drag and in a zoom | 201 the same to the last bit, 15 within 2 of 255 |
+| What a drag asks the card for on a desktop, the Jets and the Quotient (the geodesic strip) | 24 and 41 million px (48 and 56) |
+| A pull of the Length in the Jets, `ff` from 2.4 to 2.9: what a picture changes by, in the middle and at the worst, of white | .15 % and .29 % |
+| Links with `chart=ring` beside the live page: friezes and surfaces that are no tube; that open otherwise | 223; 0 |
+| In Draw a thing carried round and back by any copy, 256 carries: from the hand as it is let go; a quick line, 128 of them: from the hand's way | under .6 px; under 1.5 px |
+
+The worst that they found, all mended before anybody had the ring: at Lengths of 5 to 7 the list of `22f`'s copies could take half a minute; in Draw a wheel taken by a copy that a tap had chosen was let go up to 840 px from the hand; and while the Length was pulled in the Jets the ring was cut from rim to hole at its foot, and most of it leapt every ninth picture.
+
+By principle: 0 and 1, the class; 2, the hand of a frieze's ring; 3, every layer through the shutter that it had; 5, the address, a reload; 6, no print is gray; 7, the row of the other views; 8, budgets of its own, and the first picture of a phone that never met the page is .02 s later, of 2.28 in the model; 9, two words in the list; 10, the meter reads a turn as one; 11, below.
+
+**Known.** The zoom ends at eight (a frieze's ring at 3.2). Six times nearer the outermost ink of the Jets is up to a third coarser than the band's. A line of the pen that goes on past ten units, about half round at Length 2.4, is kept as two or three, in one step of undo; and a quick one stops up to 24 px short of the hole.
+
+**Not tried.** His laptop's own card and trackpad, his iPads and phones, Safari itself, a pencil, real fingers.
+
+**Waiting for his look** · the laptop in Chrome: [`ff` in the Pebbles on its ring](https://yaroslavvb.github.io/orbiflow/#k=ff&c=2.4_0_1&chart=ring&print=pebbles&marks=0), then [`f×` in the Jets](https://yaroslavvb.github.io/orbiflow/#k=fx&c=2.4_0_1&chart=ring&print=jets&marks=0&dec=0) and [`f∗` in the Swirls](https://yaroslavvb.github.io/orbiflow/#k=f*&c=2.4_0_1&chart=ring&print=clocks&marks=0).
+
+## Tue 29 Dec 2026 · The Jets on the geodesic strip are finer out in the funnels, and each of their balls has one color · found in the page's own measure of his visit of 08:59, no note of his
+
+He played `ff` on the geodesic strip in the Jets that morning, eight minutes on the laptop, at build `02bdba4`. The page itself called the picture blurry: 4.8 px of the screen to a texel of ink, where one is crisp. No note came. It was taken up under his ask of Sat 26 Dec 2026, *"go through requests and keep improving the main orbiflow app"*.
+
+**Class.** The Jets and the Fluid on the geodesic strip, for `ff`, `f×`, `f∗` and `22f`, at every Length and zoom, on every screen, at rest, under a hand and under the Length's slider; and every jet that stands on a wall of the fluid's piece over which the colors or the times change, on every surface and in every view.
+
+**Found.**
+
+1. *The ink was spread over the wrong part of the strip.* The finer window lay over all that the pane shows, nine and a half units of the line, though the picture comes again after 2.4. So it had too few texels for the funnels, where the strip is stretched two and a half times and more. In a window of 1376 by 760 it did not open at all on a short `ff` (Length .8), on `f×` and on `22f`, and nowhere zoomed out to half the size.
+2. *Some balls had two colors.* In three colors one ball in each of `ff`'s funnels was half green and half blue, cut by a straight line, and so was its stream. It stood just where one repeat of the surface ends and the next begins, and each side told it by its own color. `f∗` had one too. In two colors, and on a short tube in three, that ball of `ff` was whole, in the color of the repeat beside its own; and as the slider made the tube longer it took another color at one Length (3.5 in two colors, 2.28 in three, 1.7 in four).
+3. *Under the Length's slider the far repeats leapt.* The fluid's piece is made anew at every ninth picture or so, and is of a moment ago in the others. The strip showed it as long as it was, so each repeat but the middle one leapt with every new piece, by as many times the pull as it stands repeats away; or, with the window over all of the pane, each ball was left behind as a fence of six to eight. And the jets were laid by the surface of now: in colors or times one set of the balls of `ff`, `f×` or `f∗` came to lie a hair within the piece's wall, or beyond it, and had the next repeat's color for as long as the slider moved, on every chart.
+
+**Built.**
+
+- *The window lies over one round of the picture*, and is read again and again as far as the pane goes, as the ring's is (`stripWindow` in `src/fluid-child-plan.js`, `windowRound` in `src/fluid-ring-round.js`). What flows out of it on one side comes in on the other. With three colors or three times a round is three repeats. It does so only where the ink is the finer for it (`placeWindow`, `src/fluid-display-hyp-child.js`): on an iPad at home, where the piece's own ink has more texels than a window may have, there is none, as before; and a round of more than ten and a half units is too long for it, and has the window that it had.
+- *Its ink is kept* as a zoom gives it a grid of another shape (`fitGrid`, `src/fluid-hyp-zoom-sync.js`).
+- *Under the Length's slider* the strip shows each repeat as long as it is by now, whatever the piece has, as the conformal ring does (`ownScale`, `src/fluid-ring-round.js`). The window stays over its round, and the ink goes over to each new piece with the shape, so that every pixel keeps what it showed (`goesWithShape`; `held`, `src/fluid-hyp-zoom-sync.js`).
+- *A jet on such a wall is of the copy that it blows into*, in color and in time, at every Length (`placeAhead`, `src/jet-copies.js`; `foldJet`, `src/jets.js`), and while the slider moves it stands on the piece at its share of the way round, on every chart (`atItsShare`, `src/jet-nozzles.js`). Of 53,260 jets and wells, those of the catalogue's surfaces and some more under 5,696 assignments, 81 are other than before, all of them on `ff`, on `f∗` and, under one of its assignments, on `f×`.
+
+| In Chrome on the mini | before | now |
+| --- | ---: | ---: |
+| `ff` at 1717 by 908: px to a texel, at the worst | 4.24 | 2.38 |
+| the same in three colors | 4.24 | 3.77 |
+| At 1376 by 760: `ff` with a Length of .3; `22f` | 2.49; 3.12 | 1.25; 2.23 |
+| `ff` on a phone; on an iPad; on an iPad twice as near | 5.15; 3.37; 3.67 | 3.63; 3.37; 3.26 |
+| How steep an edge is out in the funnels, `ff` | 1 | 1.3 to 1.5 |
+| The time of a picture, `ff` | 12.2 ms | 10.9 ms |
+| the same where no window opened before: `f×`; `22f`; Length .8 | 8.2; 7.9; 7.6 | 13.8; 11.4; 11.3 |
+
+| A pull of the Length, by a clock that takes one step a picture: how much of 255 a picture is from the one before, the middle one and the worst | before | now |
+| --- | ---: | ---: |
+| `ff` from .8 to 2.6 | 4 and 79 | 27 and 63 |
+| `f×` from 2.4 to 3; `22f` to 1.7 | 2 and 52; 3 and 84 | 13 and 17; 22 and 31 |
+| `ff` to 3.1 on an iPad's size, where no window opens at home | 2 and 42 | 9 and 11 |
+| Pops that the page counts in these four | 12 | 0 |
+
+**The price** is the last row of the first table: such a view costs what `ff` always did. A phone has a window now on a short `f×`, `f∗` and `22f`, where it had none, and an iPad on a short tube in two colors; they are small, of a quarter of a million texels on the one and .6 million on the other.
+
+**Seen on the way, and mended before it went out.**
+
+- Zoomed out, the first build of this was noise from seven units out to the left. A card works out `asinh(x)` as the logarithm of x + √(x² + 1), which has no digit left where x is a large number below nothing. The strip's own places were told right for that reason, and the window's were not.
+- With three times on `ff`, two of the three jets on one wall came to the same time and none to the third: which side of the wall a jet came to was a matter of rounding.
+- On an iPad a window opened at home that was coarser out in the funnels than the piece's own ink (4.8 px to a texel for 3.4), and a round too long for a window had none at all (three colors at a Length of 3.6, a little zoomed out: 11.4 px for 6.7).
+- At each step of a zoom that gave the window another grid it began again from the piece's soft ink: at 1.6 times the picture lost 23% of its sharpness from one picture to the next, for 6% before.
+- Under the slider the window was first told by the Length of now, while the piece is of a moment ago, and lost a tenth of its sharpness. Then it lay over all of the pane, on every tube and later on a long one alone, and each repeat but the middle one had its balls side by side, for the pull and four seconds more. None of that is there any more.
+- The rule that a jet on a wall is of the copy that it blows into held for a piece of the surface's own Length. Under the hand it did not, and one set of balls changed color as the tube grew shorter, for another as it grew longer.
+
+**Checks.** `test/strip-round.test.js` holds the window, and every pixel's place in it, on the four surfaces, at 14 looks and under their laws, and what it takes over when the piece is another; `test/ink-by-view.test.js` that it is never coarser than the piece's own ink on three of his screens, and that it is whole through 13 pulls and a zoom, with every pixel keeping what it showed; `test/jet-on-a-wall.test.js` the jets of 80 pieces, all that carry colors or times on their walls, that ball of `ff` at 56 Lengths in two colors, in three and in two times, and the jets of three tubes on a piece of a moment ago under eleven assignments. Of the rules each fails a check when it is taken out. The stand-in card of the tests (`test/_glsl-card.js`) now has the real card's `asinh`: with the first build's words the noise fails a test that stood already. Joined with the ring and with `main` of that evening, the 464 unit files that name a changed file pass (5,526 tests, of which 12 are skipped). A new section of the browser's checks sets each repeat of the strip, zoomed out, beside the next: in the noise 527 cells were off by more than 5% of white, and now none is. Another pulls the slider on the ring and on the strip: in no picture is a repeat off the next one, and none leaps.
+
+The page's own engine, on a card that draws nothing, went through 18,408 views on seven screens beside the page before: no window is lost, and none is coarser both at the worst and in the middle (32 are coarser at the worst, all with the line a unit and a half aside). In Chrome, on a clock that takes one step for every picture, 21 views were looked at beside the page before, standing, and nine under the same hand; then the pulls of the table and more, zooms in and out, a throw, 40 seconds of Play, a law put on and off, three sizes of the pane, full screen, a phone's and an iPad's size and both themes: no error, no seam, and no more pops than before.
+
+By principle: 0, the class, and the slider that belongs to it; 2, the same hand on both pages; 7, a ball's color is all that changed; 8, the table; 10, the page had counted the blur itself; 11, below.
+
+**Known.**
+
+- Zoomed out, what lies more than two and a half units out in a funnel is as coarse as it was: the window ends there. In four colors a round of `ff` is as long as the pane, and nothing is finer.
+- On the band the far repeats still leap with every new piece while the slider moves, as before: it shows the piece as long as that is.
+- In colors or times two of the balls on the waist of `f×` still change theirs as the slider passes a Length of 1.4, and the one in the middle of `22f` has its neighbor's at one Length in seven or so, by rounding: under the slider it flickers. Both as before.
+- In three colors the funnels of a short `ff` end dark half way out, as before, and have their ink at a stroke as the slider passes 2.28.
+- In the Fluid on `f×` and `22f` the first puffs of ink, laid before the window opens, are a fifth less steep at their edges than they were. It takes twice the size to see it.
+
+**Not tried.** His laptop's own screens, his iPads, his phones, Safari, and a pull of the slider on a clock that runs by itself.
+
+**Waiting for his look** · the laptop: [`ff` on the geodesic strip, in the Jets](https://yaroslavvb.github.io/orbiflow/#k=ff&c=2.4_0_1&chart=geodesic&print=jets), out in the funnels · [the same in three colors](https://yaroslavvb.github.io/orbiflow/#k=ff&c=2.4_0_1&chart=geodesic&print=jets&tc=c3.1) · [`f×`](https://yaroslavvb.github.io/orbiflow/#k=fx&chart=geodesic&print=jets), with its Length pulled.

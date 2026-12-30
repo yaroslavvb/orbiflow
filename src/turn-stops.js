@@ -10,11 +10,12 @@
 // the rows alone. In the half-plane, which has one place above all others, its infinity at the top, a cusp there says it before the rest (atTop).
 //
 //   uprightTurns(kind, sc, at, x, y, seen)   the turns of the picture, from how it stands now, that bring it there: [{ by, of }]
-//   ringTurns(sc, kappa)                     the same for a frieze that is bent into a ring
+//   ringTurns(sc, kappa)                     the same for a frieze that is bent into a ring, and tubeTurns(sc, rn) for a tube whose band is (ring-chart.js)
 //   onTheBall(sc, c, S, R)                   the scene of a flat surface as Riemann's sphere has it, for the first of these
 //   signOf(pic, of, a)                       where what stands upright is in the picture, to be shown (turn-sign.js)
 
 import { apply, footOn, mcross, mdot, toOrigin, turnAbout } from './hyp.js';
+import { alongRing, besideWaist } from './ring-chart.js';
 import { cross3, dot3, squareTo, unit3 } from './tc-group.js';
 import { clamp, rodrigues, smoothstep, wrapTurn } from './gl-math.js';
 
@@ -195,8 +196,14 @@ export function uprightTurns(kind, sc, at, x, y, seen = null) {
 
 /** A frieze that is bent into a ring: its points and the mirrors across it, `across`, by their two ends, stand round the ring, `kappa` of the strip's units to a radian, and all of them as far from its middle. */
 export function ringTurns(sc, kappa) {
-  const screen = { right: 0, up: QUARTER }, round = (p) => QUARTER - p[0] / kappa;
-  return stopsOf([...(sc.segs || []).flatMap(([a, b]) => fourOf(round(a), MIRROR, screen, { across: [a, b] })), ...pointsOf('E', sc).flatMap((p) => fourOf(round(p), POINT, screen, { p }))]);
+  return roundTurns((sc.segs || []).map(([a, b]) => [a[0] / kappa, { across: [a, b] }]), pointsOf('E', sc).map((p) => [p[0] / kappa, { p }]));
+}
+/** And a tube's (ring-chart.js): by where its points stand along the waist, `rn` radians to a unit. (No mirror crosses that: f∗'s one is the waist itself) */
+export const tubeTurns = (sc, rn) => roundTurns([], pointsOf('H', sc).map((p) => [rn * alongRing(p), { p }]));
+/** By the angles from the ring's top, as a clock goes, at which its mirrors and its points stand, each with what it is. */
+function roundTurns(mirrors, points) {
+  const screen = { right: 0, up: QUARTER };
+  return stopsOf([...mirrors.flatMap(([a, of]) => fourOf(QUARTER - a, MIRROR, screen, of)), ...points.flatMap(([a, of]) => fourOf(QUARTER - a, POINT, screen, of))]);
 }
 
 /** The scene of a flat surface about the place c of the plane as it lies on Riemann's sphere, S the plane's measure there and R the ball's turn (euclid-chart.js; ball-near.js, nearOf): its points on the ball, its lines and its rows (`lined`) as circles, and for its
@@ -215,17 +222,19 @@ const STEP_PX = 12, STEPS = 240, ENDS_PX = 0.25;
 /**
  * Where the thing `of` of a stop is in the picture once that has turned by `a` since the stops were asked for: { rings, rows }, the places of its points, and its lines, each as a row of places, px.
  *   pic     { kind, c, on(p, near), unit, sees(s) }: the geometry it turns in and the place that it turns about; where a place of the model is drawn (on a sheet that has it over and over, nearest to `near`), null: nowhere; how much of the
- *           model's own length a px has in the middle; and whether a place of the pane is in the pane or hard by it.  kind 'ring': a frieze's, and c its kappa
+ *           model's own length a px has in the middle; and whether a place of the pane is in the pane or hard by it.  kind 'ring': a frieze's, and c its kappa; 'tube': a tube's, and c the turn that a unit makes there
  */
 export function signOf({ kind, c, on, unit, sees }, of, a) {
   if (of.ends) { const both = of.ends.map((one) => signOf({ kind, c, on, unit, sees }, one, a)); return { rings: both.flatMap((s) => s.rings), rows: both.flatMap((s) => s.rows) }; }
-  const T = kind === 'ring' ? [1, 0, -a * c, 0, 1, 0, 0, 0, 1] : GEOMETRY[kind].turn(c, a), at = (p, near) => { const s = on(apply(T, p), near); return s && sees(s) ? s : null; };
+  const T = kind === 'ring' ? [1, 0, -a * c, 0, 1, 0, 0, 0, 1] : kind === 'tube' ? null : GEOMETRY[kind].turn(c, a);
+  // (round a tube's ring by no product of two large numbers: a place twenty units off has its digits so)
+  const to = T ? (p) => apply(T, p) : (p) => besideWaist(alongRing(p) - a / c, p[1]), at = (p, near) => { const s = on(to(p), near); return s && sees(s) ? s : null; };
   if (of.across) { const row = of.across.map((p) => at(p)); return { rings: [], rows: row.every(Boolean) ? [row] : [] }; }
   if (!of.n) {
     // (a cusp is where the way there ends: at the rim)
     const [x, y] = of.X ? of.X.map((v) => (v * 1e5) / of.X[2]) : of.p, p = of.X ? [x, y, Math.hypot(1, x, y)] : of.p, s = at(p);
     // (with the picture's own point there, where that is one of the model's: nothing under the rim tells how a cusp came, lit-exposure.js)
-    return { rings: s ? [kind === 'H' ? [s[0], s[1], apply(T, p)] : s] : [], rows: [] };
+    return { rings: s ? [kind === 'H' || kind === 'tube' ? [s[0], s[1], to(p)] : s] : [], rows: [] };
   }
   const way = GEOMETRY[kind].along(c, of.n), half = (dir) => {
     const row = [];

@@ -9,6 +9,7 @@ import { sphereScaleAt } from './sphere-chart.js';
 import { scaleAt as chartScaleAt } from './chart.js';
 import { computeBrushNormalization } from './fluid-quality.js';
 import { euclidScaleAt, ringCopies, ringPeriodOf } from './euclid-chart.js';
+import { strokeNearer } from './fluid-ring-round.js';
 import { invE } from './euclid-model.js';
 import { tcMoves, tcLocate } from './tc-kernel.js';
 import { flowOf, permMul, permShift } from './tc-group.js';
@@ -239,10 +240,10 @@ function strokeOnPlane(model, domain, pFrom, pTo) {
   return out;
 }
 
-function strokeOnHyperboloid(model, domain, p0, p1) {
-  const { o, color, forceScale, alphaGain, inkOf } = brush;
+function strokeOnHyperboloid(model, domain, from, to) {
+  const { o, color, forceScale, alphaGain, inkOf } = brush, { M: picM, colorPerm } = picToDomMatrix(model, domain);
+  const { p0, p1, perm: perm0 } = o.geom ? strokeNearer(domain, picM, o.geom, from, to, colorPerm) : { p0: from, p1: to, perm: colorPerm };
   const d = dist(p0, p1), nSteps = stepsOver(d), out = [];
-  const { M: picM, colorPerm: perm0 } = picToDomMatrix(model, domain);
   // Color-symmetric H domains store ink in home-triangle permutation order and carry symPerm for sparks.
   const sym = domain.colorSym && domain.colorSym.basis ? domain.colorSym : null;
 

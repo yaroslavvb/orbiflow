@@ -10,6 +10,7 @@ import { rgbToLin } from './gl-math.js';
 import { DEEP_ENTER_LOG_Z } from './hyp-deep-zoom.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
 import { isStripGeom, stripToPx } from './strip-chart.js';
+import { goesByLine } from './radial-chart.js';
 
 export const DEFAULT_RING_HALF = 0.5 * EUCLID_RING_COPIES * FRIEZE_PERIOD;
 
@@ -71,7 +72,7 @@ export function fadeZ(G, sceneR) {
   // (in a radial view it ends inside the picture, where a tile is a few px wide, page-scene-reach.js, radialReach: a dark ring,
   //  and half as wide so. By a pixel's own place, not a copy's: nothing comes or goes at it as the picture moves)
   const radial = G.chartId === RADIAL_ID, end = sceneEnds(G, sceneR);
-  if (G.chartId === UHP_ID || G.chartId === BAND_ID || isStripGeom(G) || !(radial ? end > 1 : end > 2.5)) return null;
+  if (G.chartId === UHP_ID || G.chartId === BAND_ID || goesByLine(G) || !(radial ? end > 1 : end > 2.5)) return null;
   return [Math.cosh(end - (radial ? 0.35 : FADE_FROM)), Math.cosh(end - FADE_TO)];
 }
 export function setFadeZUniform(gl, uFadeZ, isEuclid, G, sceneR, open = false) {
