@@ -23,7 +23,7 @@ import { TWICE_SAYS } from './two-taps.js';
 export { AIM, isAimedModel, aimedStep, funnelDragStep, createFunnelAim } from './funnel-aim.js';
 
 /** A view's name in the middle of a sentence ("The pattern, in the upper half-plane"); the flat ones': euclidChartNext. */
-export const CHART_NEXT = { disc: 'Poincaré disc', uhp: 'upper half-plane', klein: 'Klein disc', band: 'band', geodesic: 'geodesic strip', equi: 'equidistant disc', log: 'log-radial disc', area: 'equal-area disc', soft: 'soft disc' };
+export const CHART_NEXT = { disc: 'Poincaré disc', uhp: 'upper half-plane', klein: 'Klein disc', band: 'band', geodesic: 'geodesic strip', ring: 'conformal ring', equi: 'equidistant disc', log: 'log-radial disc', area: 'equal-area disc', soft: 'soft disc' };
 export const SPHERE_CHART_NEXT = {
   globe: '3D globe',
   stereo: 'stereographic projection',
@@ -33,7 +33,7 @@ export const SPHERE_CHART_NEXT = {
   lee: 'Lee tetrahedral map',
   mercator: 'Mercator map',
 };
-/** The chart the key steps to from `kind`: the next of those the surface is offered in (disc -> log -> band -> disc, with the geodesic strip after the band where it has that; from uhp/klein/unknown, disc). */
+/** The chart the key steps to from `kind`: the next of those the surface is offered in (disc -> log -> band -> disc, with the geodesic strip and the ring after the band where it has those; from uhp/klein/unknown, disc). */
 export const nextChart = (kind, model = null) => {
   const list = chartsOffered(model);
   return list[(list.indexOf(kind) + 1) % list.length];

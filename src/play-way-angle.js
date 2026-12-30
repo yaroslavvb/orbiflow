@@ -36,7 +36,8 @@ export function createWayAngle({ deps, state, view, weaves, picks }) {
     if (!liesLevel(deps.page.view.chartKind)) return onDisc(m, ux, uy);
     const line = bandPlayLine(m);
     if (!line || !line.F) return null;
-    return ux >= 0 ? line : { ...reversed(line.F, line.Fi || inv(line.F)), len: line.len };
+    // (by itself it goes to the left. Until Tue 29 Dec 2026 the dial's right end had it do that here too, and its left end to the right, where on every other chart each goes its own way)
+    return (ux >= 0) === (line.F[0] < 0) ? { ...reversed(line.F, line.Fi || inv(line.F)), len: line.len } : line;
   }
 
   function onHalfPlane(m, ux, uy) {

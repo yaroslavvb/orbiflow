@@ -3,8 +3,8 @@
 
 import { markArrowOpts, mirrorInk4, transInk4, mirrorPen, dashPen, arcPen, crowdedAt, DASH_LAP, clipSegmentRect, hypLineScreenRuns, polylineArrowPlacements, generatorLineSample, hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase, hypLineArrowPlacements, euclidLineArrowPlacements } from './marks.js';
 import { projectInto, projectIdeal, funnelView, bandLineScale, radialRunEnd } from './chart.js';
-import { radialAcross } from './radial-chart.js';
-import { isStripGeom } from './strip-chart.js';
+import { goesByLine, radialAcross } from './radial-chart.js';
+import { isRingGeom, lineAtTop } from './ring-chart.js';
 import { projectEuclidInto, ringRadius } from './euclid-chart.js';
 import { discLine } from './arcs.js';
 import { deepRadius, deepSight, pointAlong, runIn, stretchBetween } from './hyp-deep-zoom.js';
@@ -213,7 +213,7 @@ function deepRecord(G, n, s0, s1) {
  * page-scene-reach.js, radialReach. The marks over a print with a canvas of its own have no such end, and are all there.)
  */
 export function axisSeen(G, sceneR, n) {
-  if (!(sceneR > 0) || isStripGeom(G)) return 1;
+  if (!(sceneR > 0) || goesByLine(G)) return 1;
   const t = Math.max(0, Math.min(1, radialAcross(G.rk, G.ra, Math.asinh(Math.abs(n[2]))) / radialAcross(G.rk, G.ra, sceneR - 0.15) / 5 - 1));
   return t * t * (3 - 2 * t);
 }
@@ -260,8 +260,10 @@ function layHypLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
       return;
     }
     if (isRadial) {
-      const run = radialRun(G, n0, n1);
-      if (run) pushLineInst(n0, n1, n2, halfW, run[0], run[1], 0, 0, col, dashOn, dashOff, 0, 1, dashTip);
+      // (on a tube's ring a line is told as it stands at the top, and turned from there: LINE_VS)
+      const top = isRingGeom(G) ? lineAtTop(G, [n0, n1, n2]) : null, end = top && radialRunEnd(G, top.n), run = top ? [-end, end] : radialRun(G, n0, n1);
+      if (top) [n0, n1, n2] = top.n;
+      if (run && run[1] > 0) pushLineInst(n0, n1, n2, halfW, run[0], run[1], top ? top.turn : 0, 0, col, dashOn, dashOff, 0, 1, dashTip);
       return;
     }
     if (isKlein) {

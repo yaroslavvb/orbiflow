@@ -4,6 +4,7 @@
 import { projectEuclidInto, seenScale, isInverted, invertedAt } from './euclid-chart.js';
 import { bandCurve, bandLineScale, markAngleChart, project, projectIdeal, radialCurve, radialLineEnd, radialLineSeen, radialScaleAtPx } from './chart.js';
 import { isStripGeom } from './strip-chart.js';
+import { isRingGeom, isWaist, onWaist, ringLargest, ringRun } from './ring-chart.js';
 import { straightRim } from './chart-kinds.js';
 import { radialRho } from './radial-chart.js';
 import { deepLine, deepPixelScale, deepSight, runIn } from './hyp-deep-zoom.js';
@@ -1071,6 +1072,8 @@ function hypLineSeen(G, flags, rawN) {
   const nn = Math.sqrt(n0 * n0 + n1 * n1 - n2 * n2);
   if (!(nn > 1e-9)) return null;
   n0 /= nn; n1 /= nn; n2 /= nn;
+  const onRing = !!G && isRingGeom(G);
+  if (onRing) [n0, n1, n2] = onWaist([n0, n1, n2]);
   const w = Math.hypot(n0, n1);
   if (!(w > 1e-9)) return null;
   const p0 = [(n2 * n0) / w, (n2 * n1) / w, w];
@@ -1082,6 +1085,11 @@ function hypLineSeen(G, flags, rawN) {
     const run = runIn(deepSight(G.deep, W, H), n0, n1, n2);
     if (!run) return null;
     [sMin, sMax] = run;
+  } else if (onRing) {
+    // (a tube's ring counts it the other way, ring-chart.js, ringRun; and the two ends of its waist are one place: what stands there is laid once)
+    const n = [n0, n1, n2], run = ringRun(G, n);
+    if (!run) return null;
+    sMin = -run[1]; sMax = -run[0] - (isWaist(n) ? 1e-6 : 0);
   } else if (G && G.chartId === RADIAL_ID) {
     if (!radialLineSeen(G, [n0, n1, n2])) return null;
     const seen = isStripGeom(G) ? radialLineEnd(G) : G.rk !== 3 ? G.ra : 2 * G.ra * Math.atanh(0.9997);
@@ -1245,6 +1253,7 @@ function lineReachOver(G, p0, v0, least) {
   const { chartId, S, Rpx } = G;
   if (!(least > 0) || G.deep) return [-Infinity, Infinity];                   // (the deep camera's frame is not the chart's)
   if (isStripGeom(G)) return reachOfCosh(p0[1], v0[1], Math.sqrt(Math.max(0, (S / least) ** 4 - 1)));
+  if (isRingGeom(G)) return ringLargest(G) >= least ? [-Infinity, Infinity] : null;      // (it falls off to both sides of the waist, and one and the same along it: each arrow is asked)
   if (chartId === RADIAL_ID) return reachOfCosh(p0[2], v0[2], radialReachOver(G, least));
   if (chartId === UHP_ID) return reachOfCosh(p0[2] - G.sinA * p0[0] - G.cosA * p0[1], v0[2] - G.sinA * v0[0] - G.cosA * v0[1], S / least);
   if (chartId === BAND_ID) return reachOfCosh(p0[1], v0[1], Math.sqrt((S / least) ** 2 - 1));

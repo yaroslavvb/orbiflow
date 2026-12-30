@@ -7,7 +7,8 @@ import { chartGeom, projectInto, scalesAt, unproject } from './chart.js';
 import { bandMaxTravelPx, discMaxTravelPx } from './chain-gl-geom.js';
 import { sphereChartGeom, isSheetChart, sheetStep, projectSphereInto, unprojectSphere } from './sphere-chart.js';
 import { euclidChartGeom, FLAT_BALL, projectEuclidInto, riemannTurnPx, unprojectEuclid } from './euclid-chart.js';
-import { onBall } from './chart-common.js';
+import { cornerFrom, onBall } from './chart-common.js';
+import { isRingGeom } from './ring-chart.js';
 import { wentAt } from './exposure.js';
 import { apply } from './hyp.js';
 import { deepStepPx } from './hyp-deep-zoom.js';
@@ -848,11 +849,12 @@ export function computeCameraFidelityMotion({
     if (way && way.far > 1e-3) { ({ dx, dy, far: flowPx } = way); rotRad = Math.abs(way.turn) < 1e-5 ? 0 : way.turn; }
   } else if (kind === 'H') {
     if (frameAccH && (Math.abs(frameAccH[1]) + Math.abs(frameAccH[2]) + Math.abs(frameAccH[3]) > 1e-12)) {
-      const G = chartGeom(chart, safeW, safeH, uhpAngle, safeZoom, fitW), S = psuToSO21Mat(frameAccH);
+      const G = chartGeom(chart, safeW, safeH, uhpAngle, safeZoom, fitW), S = psuToSO21Mat(frameAccH), isRing = isRingGeom(G);
       let p0 = [0, 0, 1];
       if (G.chartId === UHP_ID) { const u0 = unproject(G, G.cx, G.cy); if (u0?.p) p0 = u0.p; }
       const out = projectInto(G, apply(S, p0), [0, 0, 0]);
-      if (Number.isFinite(out[0]) && Number.isFinite(out[1])) { dx = out[0] - G.cx; dy = out[1] - G.cy; }
+      // (a tube's ring turns about its own middle, as the flat strips' does, and the plane's middle stands at the top of it: ring-chart.js)
+      if (!isRing && Number.isFinite(out[0]) && Number.isFinite(out[1])) { dx = out[0] - G.cx; dy = out[1] - G.cy; }
       const Xv = genLog(frameAccH, safeDt), hypTravelPx = G.chartId === BAND_ID ? bandMaxTravelPx(G, safeW, safeH, Xv, safeDt) : G.chartId === RADIAL_ID ? discMaxTravelPx(G, safeW, safeH, Xv, safeDt) : psuMaxTravel(Xv, safeDt) * effRpx;
       if (G.chartId === UHP_ID) {
         const eps = Math.max(0.5, 0.01 * G.S), ux = unproject(G, G.cx + eps, G.cy);
@@ -868,9 +870,10 @@ export function computeCameraFidelityMotion({
           }
         }
       } else {
-        rotRad = Xv.k * safeDt;
+        rotRad = isRing ? -G.rn * Math.asinh(S[2]) : Xv.k * safeDt;
       }
-      flowPx = Math.max(Math.hypot(dx, dy), hypTravelPx, Math.abs(rotRad) * effRpx);
+      // (of a ring nothing goes farther than what is farthest from its middle in the pane)
+      flowPx = isRing ? Math.abs(rotRad) * Math.min(effRpx, cornerFrom(G.cx + (aside?.[0] ?? 0), G.cy + (aside?.[1] ?? 0), safeW, safeH)) : Math.max(Math.hypot(dx, dy), hypTravelPx, Math.abs(rotRad) * effRpx);
     }
   } else if (kind === 'E') {
     const Ge = euclidChartGeom(chart, safeW, safeH, { subtype: euclidSubtype, zoom: safeZoom, scaleE, cellScale, riemannView, fitW });
