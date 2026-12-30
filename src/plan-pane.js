@@ -180,8 +180,11 @@ export function moversOf({ kind, chart, names = [], folds = '' }) {
   const shutter = strandsShutter(kind, chart);
   return [...(folds ? [`fold${kind} light`] : [...names].map((name) => `${name} shown`)), `${shutter} light`, `${shutter} canvas`, 'meshCopy light', 'gather light'];
 }
-/** What the prints of the short list are drawn with, by the kind of plane: the Weave, the Quotient (chain-gl-layers.js, programsOfScene). */
-const LISTED = { H: ['ground', 'weave', 'kagomePoly', 'sheetFill', 'sheetLine'], E: ['ground', 'weave', 'kagomePoly', 'flatSheet'] };
+/**
+ * What the prints of the short list are drawn with, by the kind of plane: the Weave, the Quotient (chain-gl-layers.js, programsOfScene). In the flat plane also what the first pictures of all others there are drawn with. (Its Quotient itself
+ * was until Tue 29 Dec 2026, and so they were always at hand. Without them here the Pebbles or the Rings of 632, called for a second into a visit, had the canvas's painter for three to six pictures.)
+ */
+const LISTED = { H: ['ground', 'weave', 'kagomePoly', 'sheetFill', 'sheetLine'], E: ['ground', 'weave', 'kagomePoly', 'flatSheet', 'comma', 'ribbon'] };
 /** The shutters of a kind of plane, the copies that each of them is given, and the marks. */
 const SHUTTERS = { H: ['flowDiscFast', 'flowChart'], E: ['flowPlaneFast'] }, COPIES = ['meshCopy', 'gather'], MARKS = ['cone', 'line'];
 /** Is it the shutter of a kind of plane that is not the one that is up (`on`: a ball is neither)? */
