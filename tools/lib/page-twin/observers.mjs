@@ -8,7 +8,7 @@ import { Rect, boxOf, mediaHolds } from './layout.mjs';
 import { watchers } from './nodes.mjs';
 
 let ofBoxes = new Set(), queries = [];
-export function forgetObservers() { ofBoxes = new Set(); queries = []; watchers.clear(); }
+export function forgetObservers() { ofBoxes = new Set(); ofTimes = new Set(); queries = []; watchers.clear(); }
 
 /** One who watches boxes: `seen` is what of a box it goes by, `entry` what it is told of one. */
 class BoxObserver {
@@ -96,13 +96,17 @@ export class MutationObserver {
     if (records.length) guarded(this.fn_, records, this);
   }
 }
-/** The browser's timing: nothing here is slow, so it is never told anything. */
+let ofTimes = new Set();
+/** The browser's timing. Nothing in the twin is slow, and it is told nothing there: on a card with time in it (timed.mjs) it hears when its marks were shown (tellTimes). */
 export class PerformanceObserver {
   static supportedEntryTypes = ['longtask', 'element', 'event', 'long-animation-frame'];
-  observe(o) { say(`observe PerformanceObserver ${text(o)}`); }
-  disconnect() { say('disconnect PerformanceObserver'); }
+  constructor(fn) { this.fn_ = fn; }
+  observe(o) { say(`observe PerformanceObserver ${text(o)}`); this.type_ = o?.type ?? o?.entryTypes?.[0]; ofTimes.add(this); }
+  disconnect() { say('disconnect PerformanceObserver'); ofTimes.delete(this); }
   takeRecords() { return []; }
 }
+/** Those who watch for entries of that type are told of these. */
+export function tellTimes(type, entries) { for (const one of ofTimes) if (one.type_ === type && entries.length) guarded(one.fn_, { getEntries: () => entries }, one); }
 
 /** How busy the processor is, which Chrome on a computer tells: at its ease, and it stays so. */
 export class PressureObserver {
