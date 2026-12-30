@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { catalog } from '../catalog.js';
 import { AGE, PERIOD, young } from '../clock.js';
 import { homeOf } from '../fold.js';
-import { apply, dot, mod, placeOf, range, total } from '../math.js';
+import { apply, azimuth, compose, dot, mod, placeOf, range, total } from '../math.js';
 import { imagesOf, nozzles } from '../prints/jets/nozzles.js';
 import { withPage } from '../prints/jets/page.js';
 import { clocksOf, stretchesOf } from '../prints/jets/time.js';
@@ -53,6 +53,42 @@ test('a jet of a corner makes one plume with its image, or stands alone where mi
       assert.ok(gaps[0] > 5.4 && gaps[0] < 6.1, `${gaps}`);
     }
   }
+});
+
+test('a jet that makes one stream with its image knows the way to the mirror between them, and no other does', () => {
+  const told = { corner: 0, mirror: 0 };
+  for (const sig of [...catalog, '*(12)(12)(12)']) {
+    const s = withPage(surface(sig));
+    const { G, walls } = s;
+    const plain = assign(s);
+    const timed = { ...plain, shifts: plain.shifts.map((w) => w.with(1, 0.5)) };
+    // The clock at every wall, or the inks at every other one.
+    const inked = { ...plain, shifts: plain.shifts.map((w, i) => (i % 2 ? w : w.with(0, 0.5))) };
+    for (const tc of [plain, timed, inked]) {
+      const whole = walls.filter((_, i) => !tc.shifts[i][0] && !tc.shifts[i][1]);
+      for (const { feature, frame, radius, push, toMirror } of nozzles(s, tc)) {
+        const home = homeOf(s, frame);
+        // How far the nearest mirror is. The one beside the cusp of *23i has the jet blow against it, and
+        // needs no more than that.
+        const mirrors = whole.map(({ inward }) => inward).filter((inward) => G.hand(inward) < 0);
+        const gap = (inward) => G.dist(placeOf(home), placeOf(compose(inward, home)));
+        const near = Math.min(...mirrors.map(gap)) / 2;
+        const paired = push && near < 1.7 * radius && feature.order !== Infinity;
+        const [x, y] = toMirror.map((a) => a * radius);
+        const long = { H: Math.asinh, E: (a) => a, S: Math.asin }[G.kind](Math.hypot(x, y));
+        close(long, paired ? near : 0, `${sig} has a ${feature.kind} that is told of a mirror`, 1e-6);
+        if (!paired) continue;
+        assert.ok(x < 0, `${sig} has a ${feature.kind} that looks at its mirror`);
+        told[feature.kind]++;
+        const there = placeOf(homeOf(s, compose(frame, G.slide(long, azimuth([x, y])))));
+        assert.ok(
+          Math.min(...walls.map((w) => Math.abs(dot(w.normal, there)))) < 1e-6,
+          sig + ' leads astray',
+        );
+      }
+    }
+  }
+  assert.ok(told.corner > 90 && told.mirror > 15, JSON.stringify(told));
 });
 
 test('the jets of a corner stand beside a mirror, with a light in the middle of each flower', () => {
