@@ -9,7 +9,7 @@ import { reach } from './time.js';
 const count = 2 * reach + 1;
 
 // A walk from p to a sheet, into the past for way 1 and into the future for way -1. It takes a
-// step for each stretch of time, or two where that leads past more than a texel of the flow. Near
+// step for each stretch of time, or two where that leads past more than a texel of the lookup. Near
 // a nozzle the flow turns sharply, and a fast one takes eight. All of them end at parts of the
 // stretch that stay the same as it goes by. With steps that change from picture to picture the
 // mouth of a jet would flicker.

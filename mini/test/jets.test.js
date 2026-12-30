@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { catalog } from '../catalog.js';
 import { AGE, PERIOD, young } from '../clock.js';
 import { homeOf } from '../fold.js';
-import { apply, azimuth, compose, dot, mod, placeOf, range, total } from '../math.js';
+import { TAU, apply, azimuth, compose, dot, mod, placeOf, range, total } from '../math.js';
 import { imagesOf, nozzles } from '../prints/jets/nozzles.js';
 import { withPage } from '../prints/jets/page.js';
 import { clocksOf, stretchesOf } from '../prints/jets/time.js';
@@ -157,9 +157,13 @@ test('the features take the inks in the order of the symbol, wherever the polygo
 // The fluid reads across a wall at the home of each texel. A home outside the page
 // answers with the ink of its border, and iff, iif, of, oof and 2f* blew up.
 test('the page of a surface holds its whole cell, funnels and lunes included', () => {
-  for (const sig of [...catalog, 'fx', 'f*', '*66']) {
+  for (const sig of [...catalog, 'fx', 'f*', '*66', 'ooooooooo']) {
     const scene = withPage(surface(sig));
-    const { G, low, span } = scene;
+    const { G, vertices, low, span, limit, project } = scene;
+    // Up a cusp it ends before infinity, but never before a corner. A ball was cut there on ooooooo. Nor does
+    // it go on beyond that, where the flow of a wide cell can run away.
+    const corners = vertices.filter((v) => !v.ideal).map((v) => Math.hypot(...project(v)) ** 2);
+    if (G.kind === 'H') close(limit, Math.max(3.8, ...corners), sig);
     const homes = range(900).map((i) => {
       const u = (i + 0.5) / 900;
       const far = { S: Math.acos(1 - 2 * u), E: 4 * Math.sqrt(u), H: 2 * Math.atanh(0.99 * Math.sqrt(u)) };
@@ -173,6 +177,43 @@ test('the page of a surface holds its whole cell, funnels and lunes included', (
     if (['1', '.'].includes(sig)) assert.ok(outside.length < 150);
     else assert.equal(outside.length, 0, sig);
   }
+});
+
+test('a place of the ink finds its home by the far corner of a wide cell too', () => {
+  let layout;
+  const codes = {};
+  const { draw, scene, tc, uniforms } = jets('#k=ooooooo&tc=', {
+    made: (name, text) => (codes[name.slice(0, 6)] = text),
+    seen: (target, _, name) => name.startsWith('finish') && ({ layout } = target),
+  });
+  draw();
+  const given = { ...uniforms, ...layout };
+  // The shader of the lookup gives the texel of a place, which it would write into it.
+  const text = codes[''].replace('void main() {', 'vec4 seam(vec2 uv) { vec4 result;');
+  const { seam } = functionsOf(
+    text.replaceAll('return;', 'return result;').replace(/}\s*$/, 'return result; }'),
+    given,
+  );
+  const { width, height } = layout.lookup;
+  const look = { textureSize: () => [width, height], textureLod: (_, p) => seam(p) };
+  const { home } = functionsOf(codes.finish, { ...given, ...look });
+  const page = withPage(scene);
+  const { G, low, span, project, world } = page;
+  let [all, astray] = [0, 0];
+  for (const { frame, radius } of nozzles(page, tc).filter(({ push }) => push))
+    for (const i of range(144)) {
+      const around = G.slide(0.2 * radius * (1 + (i % 9)), (i * TAU) / 16);
+      const place = placeOf(homeOf(page, compose(homeOf(page, frame), around)));
+      const p = { v: project(place).map((x, k) => (x - low[k]) / span[k]) };
+      assert.ok(home(p, {}), 'a place in the cell has a home');
+      const [x, y] = p.v.map((u, k) => low[k] + u * span[k]);
+      const f = 1 / (1 + (G.curvature * (x * x + y * y)) / 4);
+      const there = placeOf(homeOf(page, G.lift(apply(world, [x * f, y * f, 2 * f - 1]))));
+      all++;
+      astray += G.dist(place, there) > radius / 4;
+    }
+  // With a lookup as fine as the flow 13 of them got a home up to 13 radii off, and a ball lacked a piece.
+  assert.ok(all > 2000 && astray <= 3, `${astray} of ${all} places are led astray`);
 });
 
 test('three inks take more pages of the ink and none of the flow', () => {

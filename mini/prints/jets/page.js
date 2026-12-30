@@ -33,7 +33,11 @@ function pageOf({ G, center, vertices, walls, local, world }) {
     const f = 2 / Math.max(1e-6, 1 + z);
     return [f * x, f * y];
   }
-  return { low, span, project };
+  // Up a cusp the page ends before infinity, but not before a corner that lies farther out. (Beyond its
+  // farthest corner the flow of a very wide cell can run away.)
+  const finite = vertices.filter((v) => !v.ideal).map(project);
+  const limit = Math.max(3.8, ...finite.map(([x, y]) => x * x + y * y));
+  return { low, span, limit, project };
 }
 // A surface with its page, as all of the fluid takes it.
 export const withPage = (scene) => ({ ...scene, ...pageOf(scene) });
@@ -42,6 +46,7 @@ export const withPage = (scene) => ({ ...scene, ...pageOf(scene) });
 export const pageGLSL = `
   uniform mat3 world;
   uniform vec2 low, span;
+  uniform float limit; // of the square of z, in the hyperbolic plane
   float conformal(vec2 z) { return 1./max(1e-4,1.+curvature*dot(z,z)*.25); }
   vec3 lift(vec2 z) {
     float f = conformal(z);

@@ -49,7 +49,7 @@ const seams = `
     bool lost = pageId(uv) >= phases*float(planes);
     // The rectangular grid can extend past infinity for cusped pieces.
     // Keep those texels out of every pressure and transport stencil.
-    lost = lost || curvature < 0. && dot(z,z) > 3.8;
+    lost = lost || curvature < 0. && dot(z,z) > limit;
     // Nothing looks far beyond a wall either, and half of a page can lie there.
     vec3 p = lift(z);
     for (int i = 0; i < WALLS; i++) lost = lost || dot(walls[i],p) > .05*(span.x+span.y)*conformal(z);
@@ -119,8 +119,8 @@ export function atlas(gpu, scene, { first, divisions, phases }, functions, given
     return [columns, Math.ceil((phases * planes) / columns)];
   }
   // What all sheets have in common: where a page lies on the surface, and the clocks of the pages.
-  const { world, low, span } = scene;
-  const common = { world, low, span, divisions, phases, first, flowSide: sideOf(1) };
+  const { world, low, span, limit } = scene;
+  const common = { world, low, span, limit, divisions, phases, first, flowSide: sideOf(1) };
   const code = scene.glsl + atlasGLSL;
   const bake = gpu.pass(code + seams, given);
 

@@ -44,7 +44,10 @@ export function fluid(gpu, surface, tc) {
   const shape = sideOf(planes); // those of the ink, and the rows
   const simRes = flowSize(scene, side);
   const flowSheet = sheetsOf(1, simRes / side);
-  const inkSheet = planes > 1 ? sheetsOf(planes, simRes / side) : flowSheet;
+  // By a corner so far out that the page had to grow for it, a texel of the flow is three radii of a jet long.
+  // There the ink looks up its homes twice as finely.
+  const fine = scene.kind === 'H' && scene.limit > 3.8 ? 2 : 1;
+  const inkSheet = planes * fine > 1 ? sheetsOf(planes, (fine * simRes) / side) : flowSheet;
 
   const film = turned ? filmOf(clocks, flowSheet) : null;
   const winds = windsOf({ pass, flowSheet, film, stretch });
