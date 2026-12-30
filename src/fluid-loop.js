@@ -649,6 +649,8 @@ export function createFluidLoop(deps) {
     getNeedsRender: () => loop.fluidNeedsRender, setNeedsRender: (v) => { loop.fluidNeedsRender = !!v; },
     markDirty() { loop.fluidOverlayDirty = true; loop.fluidNeedsRender = true; },
     invalidateSize: () => fluidGL.invalidateSize(), captureOldPicToDom: domain.captureOldPicToDom, ensureDomain: ensureFluidDomain,
+    /** A slider has moved, and the fluid goes over to the piece of that shape now, if it has not yet: a cut or a join is to follow, whose ink goes over by one motion, from the picture as it is shown. (The Ripples have none.) */
+    takeShape: () => { if (!isWaves() && domain.isRebuilding()) ensureFluidDomain(true, null, { force: true }); },
     feedJets: feed.run, stepAndRender, stepForShot, drawAgain, burst: fluidBurst,
     resetOnLoad, applyOnLoad, applyOnPrintChange, syncUI: ui.sync, onPaintStart: paint.onPaintStart, onPaintMove: paint.onPaintMove, onPaintEnd: paint.onPaintEnd,
     stats: engineStats, state: fluidState,

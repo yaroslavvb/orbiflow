@@ -4,8 +4,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMockGl, mountCanvas } from './_gl-mock.js';
+import { pageOf } from './_tc-page.js';
 import { createFluidLoop } from '../src/fluid-loop.js';
-import { cutsOf, doCut, makeModel, parseSignature, refresh, setLen, setTw, shift } from '../src/model.js';
+import { cutsOf, doCut, makeModel, parseSignature, piecesOf, refresh, setLen, setTw, shift } from '../src/model.js';
 import { chartGeom } from '../src/chart.js';
 import { tx } from '../src/hyp.js';
 import { buildFluidDomain, domainShapeKey, tcSetRetryMs, tcSigOf } from '../src/fluid-domain.js';
@@ -108,6 +109,23 @@ test('a print that is stopped comes to rest under the scissors: the Jets once wh
       for (let i = 0; i < 12; i++) S.picture();
       assert.equal(S.loop.isRunning(), false, `${programme}: and it rests`);
     } finally { S.restore(); }
+  }
+});
+
+test('a cut and a join that come right after a slider begin from the piece of the shape that it has made, on which the ink was shown already', (t) => {
+  // (the ink goes over with them by one motion. From the piece of the shape before it leapt by 8 to 12 levels of 255 in the picture of the press, and again a few pictures later: the slider is a third of a second ahead of the fluid. Found Tue 29 Dec 2026)
+  for (const what of ['join', 'cut']) {
+    const it = pageOf(t, '22222', 'c2.0.1.1.0', true), { m, fluid } = it, was = [];
+    try {
+      it.take('jets'); const [{ id, len }] = cutsOf(m), set = fluid.gl.setDomain, ends = piecesOf(m).find((p) => p.ends.length > 3).ends;
+      for (let i = 1; i <= 5; i++) { const stood = fluid.captureOldPicToDom(); setLen(m, id, len * (1 + 0.02 * i), true); refresh(m); fluid.ensureDomain(true, stood); }
+      const made = domainShapeKey(m); assert.notEqual(fluid.getDomainKey(), made, `${what}: the fluid is behind`);
+      fluid.gl.setDomain = (d, how) => { was.push([d.key, !!how.over?.slide]); return set(d, how); };
+      if (what === 'join') it.join(); else it.cutRound(ends[0], ends[1]);
+      assert.deepEqual(was[0], [made, true], `${what}: first it goes over to the slider's shape, tile by tile`);
+      fluid.ensureDomain(true, null, { force: true });
+      assert.ok(was.length > 1 && was.slice(1).every(([key]) => key !== made) && fluid.getDomainKey() === domainShapeKey(m), `${what}: and then to its own: ${was.length} pieces`);
+    } finally { it.end(); }
   }
 });
 

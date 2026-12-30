@@ -220,8 +220,8 @@ export function createPageCuts({ page, ask, parts }) {
     return null;
   }
 
-  /** The surface stands as its sliders have it, with nothing left for later. */
-  function settleSlide() { flushSlide(false); ensureGeoFresh(); ensureLayoutFresh(); }
+  /** The surface stands as its sliders have it, with nothing left for later: nor for the fluid, which goes over to a slider's shape a third of a second after it (fluid-loop-slide.js). On the piece of the shape before, the ink leapt with a cut made at once. */
+  function settleSlide() { flushSlide(false); ensureGeoFresh(); ensureLayoutFresh(); fluid.takeShape(); }
   /** A cut is about to be made or healed: the figure's animation ends, and the view is held to no cut. */
   function letGo() { finishMoves(); page.hand.farCut = null; page.view.zoomAxis = null; aim.loose = true; }
   function finishTopologyEdit() {
