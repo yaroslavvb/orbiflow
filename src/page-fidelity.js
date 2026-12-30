@@ -14,6 +14,7 @@ import { createGpuReport } from './gpu-report.js';
 import { createPatternQuality } from './pattern-quality.js';
 import { createSurfaceQuality } from './surface-quality.js';
 import { createSceneSample } from './scene-sample.js';
+import { onScreen } from './fluid-display-metrics.js';
 import { createPatternGhost } from './pattern-ghost.js';
 import { startPageTelemetry } from './page-telemetry.js';
 import { forFingers } from './device-profile.js';
@@ -298,7 +299,7 @@ export function createPageFidelity(deps) {
     // (a flow says how its picture is made once it has one: the programs of the look at it would be made before the flow's own)
     if (fm) ensureFidelityGlAttached(fluid);
     if (gpuMFrame) noteGpuMetrics(gpuMFrame, t);
-    if (fm) fidelity.sampleMetrics(fm, exposurePx);
+    if (fm) fidelity.sampleMetrics(onScreen(fm), exposurePx);
     else if (isWavesNow) waves.sample(fluid, exposurePx);
     else patternQuality.sampleNonFluidFidelity(f);
     noteFlowSwitches(f);
@@ -405,8 +406,8 @@ export function createPageFidelity(deps) {
     else if (!fluidy()) patternQuality.sampleNonFluidFidelity();
     else if (fluid?.isWaves?.()) waves.sample(fluid);
     else {
-      fidelity.sampleMetrics(fluid?.getFidelityMetrics?.()
-        || { ppt: 1, simPpt: 1, drsScale: 1, source: page.print.kind || 'fluid', canvasW: c2El?.width || 0, canvasH: c2El?.height || 0 });
+      const fm = fluid?.getFidelityMetrics?.();
+      fidelity.sampleMetrics(fm ? onScreen(fm) : { ppt: 1, simPpt: 1, drsScale: 1, source: page.print.kind || 'fluid', canvasW: c2El?.width || 0, canvasH: c2El?.height || 0 });
     }
   }
 

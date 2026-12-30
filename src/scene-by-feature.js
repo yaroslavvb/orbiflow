@@ -91,7 +91,7 @@ function conesBy(by, { cones, rows, cusps, corners }, frames) {
 }
 
 /** The ideal points, and behind them those that a corner runs out to (tips). */
-function idealBy(by, { ideal, tips }) {
+export function idealBy(by, { ideal, tips }) {
   if (!(tips && tips.length)) return ideal || [];
   const out = (ideal || []).slice();
   for (let i = 0; i < tips.length; i++) {

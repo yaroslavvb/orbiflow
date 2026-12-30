@@ -8,6 +8,8 @@ import { isPureCuspWell } from './fluid-gl-cusps.js';
 import { blitSwap } from './fluid-gl-fold.js';
 import { sheetRange } from './fluid-sheets.js';
 import { inkKind } from './fluid-shaders-common.js';
+import { bindStreamInk } from './fluid-zoom-step.js';
+import { streamInkGap, streamInkLate, streamInkRate } from './stream-ink.js';
 
 const COLOR = [0.3, 0.85, 0.8];                          // (a packet that names none)
 const radiusOf = (pkt, domain) => pkt.radius || domain.splatRadius || 0.14;
@@ -88,27 +90,42 @@ function leastRadiusH(domain, half2, res, cells) {
   return (cells * half2 / res) * (2 / (1 - Math.min(out, 0.985)));
 }
 
+/** Is the piece's ink as fine as a figure asked for that wears it, or wears it now (plan-surface.js, coatInk)? */
+const isWornInk = (ctx) => ctx.currentDomain?.kind === 'H' && (ctx.worn > 0 || ctx.wornRes === ctx.DYE_RES);
+const WORN = ['ink.ribbon', 'ink.carry', 'ink.mend'];
+/**
+ * The programs of such an ink: the one that lays its streams as ribbons, and the two that carry it, there and back (fluid-gl-step.js, carryDye). They go back by one way, and so all come at once; null: it is no such ink, or the card has not
+ * made them all yet.
+ */
+export function wornPrograms(ctx) {
+  if (!isWornInk(ctx) || !ctx.lateProgram) return null;
+  const [ribbon, carry, mend] = WORN.map((name) => ctx.lateProgram(name));
+  return ribbon && carry && mend ? { ribbon, carry, mend } : null;
+}
+
 /** The ink of these packets, read for the piece's own picture and for the window's (fluid-gl-ink.js). Gives how many draws it is. */
 export function packInk(ctx, queue, cusps) {
   const { ink, currentDomain, DYE_RES, hypZoomGL } = ctx;
   const isH = currentDomain.kind === 'H', windowOn = isH && hypZoomGL && hypZoomGL.isActive();
   const child = windowOn && typeof hypZoomGL.leastInk === 'function' ? hypZoomGL.leastInk() : 0;
   const least = isH ? Math.max(leastRadiusH(currentDomain, ctx.domHx + ctx.domHy, DYE_RES, 0.85), child) : 0;
-  const late = windowOn && typeof hypZoomGL.inkLate === 'function' ? hypZoomGL.inkLate() : 1;
+  const late = Math.max(windowOn && typeof hypZoomGL.inkLate === 'function' ? hypZoomGL.inkLate() : 1, isWornInk(ctx) ? streamInkLate(streamInkGap(ctx.sinceInk)) : 1);
   return ink.pack(queue, currentDomain, { cusps, least, late });
 }
 
 /** The step's ink, in one draw over the tiles that it falls on. */
-function layInk(ctx, { prog, u }, queue, cusps) {
+function layInk(ctx, inkP, queue, cusps) {
   const { gl, ink, currentDomain, DYE_RES, perfHooks } = ctx, n = packInk(ctx, queue, cusps);
   if (!n) return;
+  const ribbon = queue.some((pkt) => pkt?.stream) ? wornPrograms(ctx)?.ribbon : null, { prog, u } = ribbon || inkP;
   const side = ctx.texSide(DYE_RES);
   gl.useProgram(prog);
   gl.uniform1i(u.uRes, side);
   if (u.uFoldDye != null) gl.uniform1i(u.uFoldDye, ctx.foldDyeFbo.attach(0));
   if (u.uWallCount != null) gl.uniform1i(u.uWallCount, Math.min(MAX_FLUID_WALLS, currentDomain.walls ? currentDomain.walls.length : 0));
   ctx.setDomainModeUniforms(u);
-  tellInkWay(ctx, u, 1, queue);
+  if (ribbon) bindStreamInk(gl, u, ctx.carrier(), 1, ctx.sinceInk, streamInkRate(queue)); else tellInkWay(ctx, u, 1, queue);
+  ctx.sinceInk = 0;
   ctx.syncViewport(side, side);
   for (let i = 0; i < n; i++) {
     ink.upload(i);

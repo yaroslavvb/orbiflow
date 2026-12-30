@@ -1,7 +1,8 @@
 import { section, errors, ok, openBare, rest, waitFrames, pickPrint, checkedPrint } from '../harness.mjs';
 import { pick, contextOf } from '../../lib/devices.mjs';
 import { boxOf } from '../helpers/opens.mjs';
-import { endPlaces, sewnPlaces } from '../helpers/sewn-places.mjs';
+import { endPlaces, seamsOf } from '../helpers/sewn-places.mjs';
+import { steppedAt } from '../helpers/stepped-at.mjs';
 
 // His notes of Tue 22 Dec 2026. 12:23, of o*333: "I'm looking at the O*333 orbifold, and I don't see the pattern, uh, selector in the 3D view." 12:55,
 // of o2223: "When I switch to a different surface, I want it to keep the same pattern as the last one. Right now it's jumping, it's showing 02223 and it's
@@ -167,35 +168,6 @@ section('his notes of Tue 22 Dec 2026, 12:23, 12:28 and 12:55: every surface tha
     ok(asked.drawn > 3 && asked.n === 0, 'the Jets move on the open sheet, and the graphics card is not asked what it was set to', `(${asked.drawn} pictures, ${asked.n} questions)`);
     await ctx.close();
   }
-  // -- the Jets go on over the seams: the picture the figure wears has one ink at the two places of the sheet that are one point of the surface
-  // (it is laid out in the equidistant disc on these two, and the fluid was drawn in Poincaré's until then: 61 of 242 places differed on of)
-  for (const sig of ['of', 'o2223']) {
-    const { ctx, page } = await openBare(contextOf(pick('laptop')[0]), `k=${sig}&print=jets&tab=surface`);
-    await page.addInitScript(() => {
-      const P = WebGL2RenderingContext.prototype, names = new WeakMap(), { getUniformLocation, uniform1f, texSubImage2D } = P, seen = (window.__worn = { pictures: 0 });
-      P.getUniformLocation = function (p, n) { const l = getUniformLocation.call(this, p, n); if (l) names.set(l, n); return l; };
-      P.uniform1f = function (l, v) { if (this.canvas.id === 'c3' && l) seen[names.get(l)] = v; return uniform1f.call(this, l, v); };
-      P.texSubImage2D = function (...a) { if (this.canvas.id === 'c3' && a[6] instanceof HTMLCanvasElement) { seen.tile = a[6]; seen.pictures++; } return texSubImage2D.apply(this, a); };
-    });
-    await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.__worn && window.__worn.tile, null, { timeout: 60000 });
-    // (till the streams have come to the seams: 12 s, and no fewer than 60 pictures. Since 23 Dec 2026 the first of them does not wait for all that the page
-    // has begun: on a machine that draws in software it comes 17 s sooner, and 12 s after it there have been ten)
-    await page.waitForTimeout(12000);
-    await page.waitForFunction(() => window.__worn.pictures >= 60, null, { timeout: 60000 }).catch(() => null);
-    const r = await page.evaluate((pairs) => {
-      const { tile, uDiscReach: reach, uLens: lens } = window.__worn, { width: w, height: h } = tile, d = tile.getContext('2d').getImageData(0, 0, w, h).data;
-      // (as the figure's program reads it: gl3-printed.js, sampleAt)
-      const ink = ([x, y]) => {
-        const p = Math.hypot(x, y), k = reach > 0 && p > 1e-6 ? Math.min(1, (2 * Math.atanh(Math.min(p, 0.999999))) / reach) / p : 1, i = 4 * (Math.floor((0.5 - 0.47 * lens * k * y) * h) * w + Math.floor((0.5 + 0.47 * lens * k * x) * w));
-        return [d[i], d[i + 1], d[i + 2]];
-      };
-      let lit = 0, apart = 0;
-      for (const [a, b] of pairs) { const p = ink(a), q = ink(b); if (Math.max(...p, ...q) > 60) lit++; if (Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2]) > 90) apart++; }
-      return { n: pairs.length, lit, apart, reach };
-    }, await sewnPlaces(page, 3000));
-    ok(r.lit > 10 && r.apart <= 0.04 * r.n, `${sig}: the Jets on the figure go on over the seams of its sheet`, `(of ${r.n} places on a seam ${r.lit} are lit and ${r.apart} differ from the other side; the disc's reach ${r.reach})`);
-    await ctx.close();
-  }
   // -- his notes of Sat 5 Dec 2026, 23:40, and Fri 11 Dec, 20:43, hold for the painted figure too: an end at infinity fades out, no hair and no tongue cut off square
   for (const [sig, many] of [['*23i', 1], ['*iii', 3], ['23i', 1], ['oii', 2], ['o*i', 1], ['*i*', 1]]) {
     const { ctx, page } = await openBare({ viewport: { width: 1000, height: 800 }, deviceScaleFactor: 2 }, `k=${sig}&tab=surface`);
@@ -214,3 +186,22 @@ section('his notes of Tue 22 Dec 2026, 12:23, 12:28 and 12:55: every surface tha
   }
   ok(errors.length === err0, 'no console errors', errors.slice(err0, err0 + 3).join(' | '));
 }, 24);
+
+// Until Wed 23 Dec 2026 the sheets of `of` and o2223 were laid out in the disc whose radii are true, and the fluid was drawn in Poincaré's: 61 of 242 places on a seam of `of` had other ink than the other side. Since Tue 29 Dec 2026 a figure on
+// a card of the first class reads a flow off several copies of the surface, about another place than its own sheet's middle (src/coat-place.js); on other cards it is read as it was. So both are asked, and every edge between two copies
+// with the seams, once the streams have come to them: 8 s of the page's own clock.
+section('the Jets on the figure go on over the seams of its sheet, and from one copy of the surface to the next', async () => {
+  const err0 = errors.length;
+  for (const [id, card, sigs] of [['laptop', 'Apple M5 Max', ['of', 'o2223', 'oo', '22f', '23i']], ['pixel-10', 'PowerVR D-Series DXT-48-1536', ['of', 'o2223', 'oo']]]) {
+    const said = [], torn = [];
+    for (const sig of sigs) {
+      const { ctx, page } = await steppedAt(pick(id)[0], `k=${sig}&print=jets&tab=surface&dec=0`, '', true, card);
+      await page.evaluate(() => window.__step.frames(480));
+      const { n, lit, apart: other, how } = await seamsOf(page);
+      said.push(`${sig}: of ${n} pairs of places ${lit} have ink and ${other} differ, ${how}`); if (!(n > 60 && lit > 10 && other <= 0.04 * n)) torn.push(sig);
+      await ctx.close();
+    }
+    ok(!torn.length, `${id}: at all the places of the picture where one point of the figure is read there is one ink, on ${sigs.join(', ')}`, `(${torn.length ? `not on ${torn.join(', ')}; ` : ''}${said.join('; ')})`);
+  }
+  ok(errors.length === err0, 'no console errors on the way', errors.slice(err0, err0 + 3).join(' | '));
+}, 12);

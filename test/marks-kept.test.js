@@ -9,7 +9,7 @@ import { setLength, setTwist } from '../src/tree.js';
 import { createSceneHelper } from '../src/page-scene.js';
 import { createPagePick } from '../src/page-pick.js';
 import { FUNNEL, LINE, endLine, getSceneMeta, playableNearH, protoStats, scene, setUhpViewport, tileFunnel, tileLine } from '../src/pattern.js';
-import { ordersWith, mirrorCorners, sceneByFeature } from '../src/scene-by-feature.js';
+import { cornerNo, featuresBy, ordersWith, mirrorCorners, sceneByFeature } from '../src/scene-by-feature.js';
 import { framesOf } from '../src/commas.js';
 import { CHARTS, chartGeom, cornerRadius, projectIdeal, projectInto, scaleAt, unproject, viewRadius } from '../src/chart.js';
 import { RADIAL_CHARTS } from '../src/radial-chart.js';
@@ -395,6 +395,26 @@ test('what a click plays round a right click brings to the middle, and a tap wit
   }
   setUhpViewport(null);
   assert.ok(said.plays > 2000 && said.past > 150 && said.corners > 150, JSON.stringify(said));
+});
+
+test('a tap with the scissors on, inside the horocycle of a mirror\'s corner at infinity, chooses the crown that the corner is of, on every chart', () => {
+  // (his ask of Tue 1 Dec 2026, ∞ after a ∗. When the tap came to ask the copies round the hand, on 29 Dec, it was told of the cusps and not of these: found by the other session's run of the whole browser suite)
+  let said = 0;
+  for (const chart of [...CHARTS, ...RADIAL_CHARTS]) for (const sig of ['o∗∞', '22∗∞', '333∗∞', 'o∗∞∞', '23∗2∞']) {
+    const v = jetsOver(sig, chart), { m, page, helper, G } = v, { feats, featAt } = page.view;
+    v.make(false, true);
+    const there = createPagePick({ page, ask: { marksOn: yes, activeSphereChart: noop }, parts: { scene: helper }, dom: {} });
+    for (let i = 0; i < 24; i++) for (let j = 0; j < 18; j++) {
+      const p = unproject(G, ((i + 0.5) * W) / 24, ((j + 0.5) * H) / 18)?.p, corner = p && playableNearH(m, p, 0.12)?.tips.find((c) => horoDist(p, c.X) < 0);
+      if (!corner) continue;
+      const crown = feats.find((x) => x.kind === 'crown' && x.corners.includes(cornerNo(featuresBy(m, feats, featAt), corner.k) - feats.length));
+      assert.ok(crown?.end, `${sig}: the corner is one of a crown`);
+      assert.equal(there.hitAt(p, 1 / scaleAt(G, p)), crown.end, `${sig} on ${chart}, ${i} across and ${j} down`);
+      said++;
+    }
+  }
+  setUhpViewport(null);
+  assert.ok(said > 200, `${said} places`);
 });
 
 // Found by a second reader, Tue 29 Dec 2026: with the click asking the copies round the hand everywhere, half of a mark near the rim of 22f and of 23f was dead. A place out in a funnel lies in no tile, and the walk round it began at whichever tile of the cuff

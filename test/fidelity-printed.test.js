@@ -10,11 +10,22 @@ import { torusCell } from '../src/torus-print.js';
 import { skinParts, skinPrint } from '../src/skin-print.js';
 import { nearCopies } from '../src/printed-near.js';
 import { createPrintMeter } from '../src/fidelity-printed.js';
+import { createSurfaceQuality } from '../src/surface-quality.js';
 import { finePlaces, fineParts } from '../src/fine-pictures.js';
 import { whole } from '../src/in-steps.js';
 import { finerParts, sightOf } from '../src/open-picture.js';
+import { buildFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
+import { createFluidLoop } from '../src/fluid-loop.js';
+import { createPageFidelity } from '../src/page-fidelity.js';
+import { createCameraAccumulator } from '../src/camera-accumulator.js';
+import { setCoatDensity } from '../src/browser.js';
+import { chartGeom } from '../src/chart.js';
+import { resetFlags } from '../src/flags.js';
 import { shapeOf } from './_open-helpers.js';
 import { drag, notches, openSheet } from './_open-hand-helpers.js';
+import { recordingGL } from './_fluid-card.js';
+import { mountCanvas } from './_gl-mock.js';
+import { withPage } from './support/page-of.js';
 
 const HIS_OO = 'k=oo&p=aAc.cbB&c=2_0_1_o0/2_0_2_o1/3.6_0_0';
 /** A camera on the closed figure, straight on: `px` of the canvas to one of the figure's own units, `turn` about the upright. */
@@ -66,6 +77,43 @@ test('it goes by the picture and the screen: twice the texels halve it, twice th
   assert.ok(turned.ppt > 0 && turned.ppt !== d.ppt, 'another eye is');
 });
 
+test('the Jets are as sharp as the coarser of two: the picture that the figure is read off, and the ink that this is made of', () => {
+  // (until Tue 29 Dec 2026 the meter went by the picture alone: the ink of 23∞ was seven px of the screen to a cell, and the page counted what its picture had)
+  for (const sig of ['oo', '3333', '23i']) {
+    const m = makeModel(sig), shape = printedUnfold(m, { disc: true }), mesh = shape.mesh.at(1), made = shape.partsOf ? shape.partsOf(skinPrint(m, 'quotient', { dark: true })) : skinParts(skinPrint(m, 'quotient', { dark: true }), mesh, shape.home), near = nearCopies(m, null, mesh, shape.home, made);
+    const piece = buildFluidDomain(m), toPiece = (view) => mul(picToDomMatrix(m, piece).M, mul(m.st.view, PLANES[1].inv(view))), read = createPrintMeter(), bare = sampleOf(m, 2048, { near, cell: { disc: true, reach: 0, lens: 1 / Math.tanh((near.reach + 0.3) / 2) } }), at = (side) => read({ ...bare, ink: { piece, side, toPiece } }, 3164, 1770);
+    const picture = read(bare, 3164, 1770), [fine, plain, coarse, more] = [65536, 1024, 128, 64].map(at);
+    assert.ok(Math.abs(fine.ppt / picture.ppt - 1) < 0.02, `${sig}: ink that is finer than any picture takes nothing from it, ${JSON.stringify({ picture, fine })}`);
+    // (the picture of 23∞, which runs up its horn, is coarser yet than an ink of 1024)
+    assert.ok(plain.ppt >= (sig === '23i' ? 1 : 1.1) * picture.ppt && coarse.ppt > 3.5 * plain.ppt, `${sig}: ${JSON.stringify({ picture, plain, coarse })}`);
+    assert.ok(Math.abs(more.ppt / coarse.ppt - 2) < 0.03, `${sig}: with half as many cells a side each is twice as wide, ${more.ppt / coarse.ppt}`);
+    assert.deepEqual(read(bare, 3164, 1770), picture, `${sig}: and without any ink to go by, by the picture`);
+  }
+});
+
+test('and by the ink on a card alone that has finer ink for a figure: a phone and a tablet are asked nothing of it, and count as they did', () => {
+  // (the way home of its 700 triangles was worked out there for every picture of Play and of a slider)
+  const m = makeModel('oo'), shape = printedUnfold(m, { disc: true }), mesh = shape.mesh.at(1), near = nearCopies(m, skinPrint(m, 'quotient', { dark: true }), mesh, shape.home), piece = buildFluidDomain(m), said = [];
+  const bare = sampleOf(m, 2048, { near, cell: { disc: true, reach: 0, lens: 1 / Math.tanh((near.reach + 0.3) / 2) } }), picture = createPrintMeter()(bare, 3164, 1770).ppt;
+  let asked = 0;
+  const fluid = { isActive: () => true, hasDomain: () => true, getFidelityMetrics: () => ({ childActive: false, dyeRes: 256, source: 'fluid-h' }), getDomain: () => { asked++; return piece; } };
+  const count = (card) => {
+    asked = 0;
+    const quality = createSurfaceQuality({ page: { view: { m } }, c3El: { width: 3164, height: 1770 }, getStage: () => null, guests: { active: () => false }, meter: { fidelity: { sampleMetrics: ({ ppt }) => said.push(ppt) } } });
+    quality.sample({ stage: { card: () => card, printSampling: () => bare }, m, print: { kind: 'jets', torusMode: 'paint' }, fluid }); return said.pop();
+  };
+  const laptop = count('desktop_high'); assert.ok(asked > 0 && laptop > 2 * picture, `${laptop} by an ink of 256 cells, and ${picture} by the picture`);
+  for (const card of ['tablet_high', 'mobile_mid', 'mobile_low', 'desktop_igpu']) { assert.equal(count(card), picture, card); assert.equal(asked, 0, card); }
+});
+
+test('and the figure is looked at again once the stage has laid its mesh, though neither it nor the eye is another', () => {
+  // (the first look at ff after the donut was of the donut's corners: 156 px of the screen to one, and it stood there until the eye moved)
+  const m = makeModel('3333'), read = createPrintMeter(), sample = sampleOf(m, 2048, { cell: { disc: true, reach: 0, lens: 1.4 } }), others = { ...sample, corners: sample.corners.map((v) => 9 * v), laid: 1 };
+  const wrong = read(others, 3164, 1770), right = read({ ...sample, laid: 2 }, 3164, 1770);
+  assert.ok(wrong.ppt > 3 * right.ppt, JSON.stringify({ wrong, right }));
+  assert.equal(read({ ...sample, laid: 2 }, 3164, 1770), right);
+});
+
 test('the flat pillows and the cylinder are read by their own repeat; off the screen, and with no picture, there is nothing to say', () => {
   const read = createPrintMeter();
   const m = makeModel('o');
@@ -78,6 +126,42 @@ test('the flat pillows and the cylinder are read by their own repeat; off the sc
   assert.equal(read(away, 3164, 1770), null);
   assert.equal(read({ ...oo, size: 0 }, 3164, 1770), null);
   assert.equal(read(null, 3164, 1770), null);
+});
+
+// ---- beside the scissors, where the Pattern is in sight too and the shape wears the picture that stands there
+/** The page's count of a flow on `sig` in a pane of W by H CSS px, as the page's own loop draws it and its host reads it, on a screen with two px to one of those. `wide`: how many the picture has across it (0: the screen's); `worn`: the cells of ink that the shape asks for. */
+function countOfPane(sig, kind, [W, H], { wide = 0, worn = 0, zoom = 1 } = {}) {
+  const canvas = mountCanvas(recordingGL().gl), was = globalThis.window, m = makeModel(sig), none = () => null, no = () => false, zero = () => 0, noop = () => {};
+  canvas.overlayCanvas.setAttribute = noop; globalThis.window = { devicePixelRatio: 2, innerWidth: 1717, innerHeight: 908 }; resetFlags(); setCoatDensity(wide / W);
+  try {
+    const size = { width: W, height: H }, disc = {
+      zoom, get scaleE() { return 200 * zoom; }, Rpx: () => chartGeom('disc', W, H, 0, zoom).Rpx, rect: () => size, stop: noop, paintView: () => ({ W, H, targetPx: 20, originScale: 200 }),
+      moving: no, holding: no, renderPath: () => '', lodState: none, lodInfo: () => ({ drsScale: 1, patScale: 1 }), blurInfo: none, marksShown: () => ({}), names: () => [], isGlActive: no,
+    };
+    const loop = createFluidLoop({ canvas: canvas.overlayCanvas, getModel: () => m, getPrintKind: () => kind, getChartKind: () => 'disc', getUhpAngle: zero, isDark: () => true, isShown2: () => true, isDecomposing: () => true, getDisc: () => disc, getWornInk: () => worn, request: noop, later: noop, cancelLater: noop });
+    loop.applyOnLoad(); for (let i = 0; i < 3; i++) assert.equal(loop.stepAndRender(1 / 60, { openSec: 1 / 60, stepSec: 1 / 60 }), true, `${sig}: a picture`);
+    const host = createPageFidelity(withPage({
+      rootEl: { classList: { toggle: noop, add: noop, contains: no } }, c2El: size, c3El: size, isDark: () => true, getModel: () => m, getPrint: () => ({ kind, torusMode: 'paint' }), getDisc: () => disc, getChainGl: none, getMotionPacer: none, getStage: none, getPaneBridge: () => ({ on: false, getGl: none }), getPane: none,
+      getFluid: () => ({ hasDomain: () => true, isActive: () => true, isWaves: no, isPainting: no, isRunning: () => true, getGlContext: none, getSceneTex: none, getGpuMetrics: none, consumeTransitions: () => [], stats: () => ({}), getFidelityMetrics: () => loop.getFidelityMetrics() }),
+      getPlayCtrl: () => ({ getPlay: none }), getFluidInitStats: () => ({}), getFstate: () => ({ fluidRunning: true }), getLodGov: () => ({}), getSlideSettleFrames: zero, decSlideSettleFrames: noop, getFrameDrawCount: zero, getLastFrameBlurred: no, isShown2: () => true, isShown3: () => true,
+      fluidy: () => true, activeChart: () => 'disc', isRosette: no, getTimes: () => ({}), fitMain: noop, request: noop,
+    }));
+    host.afterFrameFidelity({ t: performance.now(), dtSec: 1 / 60 }, { blurNow: false, activeDraw: false, camAcc: createCameraAccumulator(), cameraSnap: { view: m.st.view } });
+    const { ppt, worstPpt, simPpt, grade } = host.fidelity.get(); return { ppt, worstPpt, simPpt, grade };
+  } finally { setCoatDensity(0); resetFlags(); canvas.restore(); if (was === undefined) delete globalThis.window; else globalThis.window = was; }
+}
+
+test('with the scissors on a flow is counted by the px of the screen: in the small pane it is as sharp as it would be with no shape that wears it, however many px the picture has for that', () => {
+  // (the shape has a picture of 2048 px, and with the scissors on that is in sight itself, across 334 CSS px of his laptop's window: 6 px to one of those, where the screen has two. By them the ink of ooo and oooo had 2.8 px to a cell in the page's count,
+  // blurry, and 0.9 by the screen's. Found Tue 29 Dec 2026; until then a window of finer ink hid it)
+  const SMALL = [334, 307], LARGE = [1357, 908], near = (a, b) => Math.abs(a / b - 1) < 1e-3;
+  for (const kind of ['jets', 'fluid']) for (const sig of ['ooo', 'oooo', 'oo', '22f', '3333', '2223']) for (const zoom of [0.5, 1, 3]) {
+    const more = { worn: 1408, zoom }, fine = countOfPane(sig, kind, SMALL, { ...more, wide: 2048 }), plain = countOfPane(sig, kind, SMALL, more), name = `${sig} in the ${kind}, ${zoom} times as near: ${JSON.stringify({ fine, plain })}`;
+    assert.ok(plain.ppt > 0 && near(fine.ppt, plain.ppt) && near(fine.worstPpt, plain.worstPpt) && near(fine.simPpt, plain.simPpt) && fine.grade === plain.grade, name);
+    if (zoom === 1) assert.equal(fine.grade, 'sharp', name);
+    // (and in the large pane, where the picture has the screen's own px, the same ink is as many times wider as the pane is larger)
+    const large = countOfPane(sig, kind, LARGE, more).ppt / plain.ppt; assert.ok(Math.abs(large / (LARGE[1] / SMALL[1]) - 1) < 0.03, `${name}, and ${large} times that in the large pane`);
+  }
 });
 
 // ---- what lies open and a hand brings nearer

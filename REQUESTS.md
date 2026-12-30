@@ -36553,6 +36553,7 @@ A seventh, the key of Time + Color that goes from under the finger that presses 
 **Checked.** By principle: 0, the lists above. 3, a Kagome that moves has the light of the one at rest. 6, places where a press was dead, 1 and 6. 7, changes that he did not make, 1 and 3 to 5; the ink of a flat shape has no step as the scissors come and go. 4, his screens' sizes, in Chrome. 9, no word was added.
 
 - *Read a second time*, by a reader who had built none of it. The pull in 1 and the funnels in 6 are his, and by his stills the card was left out. Clicks, right clicks and a tap by both sources at some 880,000 places of sixteen surfaces with funnels: none lost. The conformal ring of `ff`, `f×`, `f∗` and `22f` under a real mouse, 2,400 places each: as before to the letter.
+- *Mended the same night* (Wed 30 Dec, `9839c47b3`): from 23:57 on a tap with the scissors on, inside the horocycle of a mirror's corner at infinity, chose nothing (`o∗∞`; his ask of 1 Dec, ∞ after a ∗). The way of asking what stands round the hand, 6, had the cusps and not these corners. The whole browser suite of the next release found it, and `test/marks-kept.test.js` holds it on every chart now.
 - *Unit tests*: twelve new, three of them the reader's. Each fails on the source before. The one of `∗22∗` had nothing to fail on, and catches two planted faults. Seventeen faults put back one by one: fifteen seen by the unit tests, the arrow's in the Surface by its browser section, and the same in the Pattern by nothing, where nothing was wrong before.
 - *Chrome on a lab machine*: 29 browser sections. Where one fails, clean main fails it there too, by its wider fonts or its pace. Two have something new, which the page before fails. Time + Color's card is clean main's in every word and place at four of his screens.
 - *Stills* of all but the second, before and after, looked at.
@@ -36562,3 +36563,46 @@ A seventh, the key of Time + Color that goes from under the finger that presses 
 **Known.** On the inverted plane Voronoi's bands are still too thin in the first pictures (11 of 255), and on the projective disc 3 to 4 are left. In those first pictures a band's edge goes in small steps.
 
 **Waiting for his look** · the laptop: [`4∗2`](https://yaroslavvb.github.io/orbiflow/#k=4*2&print=chain), pulled far to one side, then Play along a glide; [`3∗2`](https://yaroslavvb.github.io/orbiflow/#k=3*2&print=chain&tab=surface) and the left arrow; [`o`](https://yaroslavvb.github.io/orbiflow/#k=o&print=chain&tab=surface) and the scissors; [`442` on Riemann's sphere](https://yaroslavvb.github.io/orbiflow/#k=442&print=kagome&chart=riemann), then Voronoi; [`222∞` in the half-plane](https://yaroslavvb.github.io/orbiflow/#k=222i&print=chain&chart=uhp&marks=1), a right click in the black at the top.
+
+## Tue 29 Dec 2026 · A flow that runs is worn by the closed shape sharper than it was · no note of his · the Surface's part of Tue 22 Dec, 12:02, and Wed 23 Dec, 19:36, under his ask of Sat 26 Dec, "go through requests and keep improving the main orbiflow app" · Hub #633
+
+**The fault.** On the Surface the running Jets were softer than in the Pattern, on some shapes much softer. He had said it twice of the same class: "it's actually quite blurry and pixelated" (22 Dec) and, of `ooo` at the cuts, "the rendering feels of low quality" (23 Dec). Both were answered for prints that stand still, which are read off up to six pictures. A flow has one.
+
+**Class.** The Jets and the Fluid that run, on every closed shape: 100 hyperbolic ones and 63 flat and round ones, at his laptop's window, on a graphics card of the first class.
+
+**What was wrong.**
+
+- *The picture stood in the wrong place*, about the Pattern's middle or the shape's own sheet. That of `22f` runs far out, and one pixel of it lay over twelve of the screen.
+- *The window of finer ink did harm.* It lies over one copy of the surface, and a shape is read off several. Where it ended a stream was broken, or its side had teeth, and beside it the ink was smeared.
+- *The ink was coarse*, 512 cells a side on `22f`, `ff`, `oof` and `23∞`.
+
+**What was built.**
+
+- The picture stands where the shape has the most pixels of all that the eye sees (`src/coat-place.js`). The pattern is the same in every copy, so each triangle is read in the nearest. (With the scissors on it is the small pane's picture, as before.)
+- A hyperbolic shape that wears a flow has no window. Its ink has up to 1,408 cells a side, laid with a window's sharp sides and carried as a window's is, by the flow at the middle of each step. (By the flow at its end, as other ink is, a stream that turns has a comb at this fineness: `2223`.) `f×` and `23f` lie wholly under their window and keep it. Under a slider there is one too, from its first step, for the ink breaks where the surface is made anew.
+- On a first-class card the page's count of sharpness goes by the ink too, and no longer measures the shape before (it had said 156 of `ff`). It does not compare with earlier builds. With the scissors on it goes by the small pane, as before, now in px of the screen: `ooo` 0.9. (Main has the picture's own there, and calls `22f` soft.)
+- Jets that stand get the sharp pictures of a print that stands. (Not so still prints on `ff`, `f∗` and `f×`, whose rings would be thinner.)
+
+| px of the screen to one of what is worn, over what is seen as the shape opens | the picture | the ink |
+| --- | ---: | ---: |
+| `oo` | 2.3 → 1.3 | 3.7 → 3.1 |
+| `ooo` | 4.4 → 1.8 | 3.9 → 3.4 |
+| `22f` | 11.8 → 2.8 | 5.1 → 4.8 |
+| `ff` | 3.2 → 1.2 | 1.7 → 1.8 |
+| `3333` | 1.4 → 1.1 | 2.3 → 1.8 |
+| `23∞` | 7.6 → 7.5 | 7.2 → 2.6 |
+| `oof` | 6.4 → 2.0 | 12.7 → 4.6 |
+| `oooo` | 17.7 → 2.9 | 21.0 → 7.7 |
+| hyperbolic surfaces over 2, of 100 | 54 → 32 | 62 → 58 |
+
+By the coarser of the two 44 are better by a tenth and more, and 33 are worse, mostly small shapes that their window had covered (`2223` 1.4 → 1.7, `∗222222` 0.9 → 1.3). There the streams are crisp where main's are smeared, but old ones hold less ink: three seconds in 71 to 82 % of main's light on `245`, `2223` and `237`, 97 % on `oo`. With the scissors on, where only the ink is another, 19 of 39 are better and five worse (`f×` 5.9 → 7.0, `23f` 6.1 → 7.0, `ffff` 2.9 → 3.8, `fff`, `of`). Flat and round ones are as they were.
+
+**What it takes**, in ms of the mini's card a picture, at his laptop's window, both pages by turns, the middle one of 288: `oo` 13.6 → 15.2, `ooo` 14.5 → 14.9, `3333` 18.7 → 14.0, `22f` 14.8 → 15.2; the last mend added 0.2. A card that is late gets a coarser ink in the governor's own steps. A phone, a tablet, an integrated card and Safari ask for none of it: every picture of films under their names is main's to the bit, and so is the Pattern alone on the laptop.
+
+**Checked**, by principle. 0 and 1, the whole catalogue, above. 3 and 7, films beside main's, picture by picture: a turn, a zoom, a slider, Play, Unfold, the scissors, other prints, surfaces and drawings, a stop, the themes, Time + Color. Nothing leaps that did not before but one: as the scissors go a small shape is soft for one picture (`237`: the next is 47 levels from it, for main's 13; as they come 39 for 58). An assignment put on or taken off no longer leaps. Thirty-six walks by lot found one, since mended: a print chosen as Unfold goes came under broken streams. (Those were before the last mend, of how the ink is carried. Eighteen films after it leap where they did, and 47 shapes have no more teeth than on main, but `∗237` at the widest nozzles and `642` a few.) Where a slider makes the surface anew `ooo` changes by 27 levels for the live page's 20, and by as much more between; and half a second after the slider its window fades. 8, the time above; the script under a Length as before, within half a ms. 10, the page's count, beside one made anew over all that is seen, the small pane too. Checks ask that a stream goes on over every seam and has an even side where it turns; each fails with the fault put back.
+
+**Known.** Where a browser cannot make programs beside the pictures the window is late for a visit's first slider, and the first new piece of `22f` changes the shape by 36 levels for 5.
+
+**Not tried**: his devices, and Safari itself, only the page told that it is Safari.
+
+**Waiting for his look** · the laptop: [`22f`](https://yaroslavvb.github.io/orbiflow/#k=22f&print=jets&tab=surface&dec=0), [`oo`](https://yaroslavvb.github.io/orbiflow/#k=oo&print=jets&tab=surface&dec=0) and [`ooo`](https://yaroslavvb.github.io/orbiflow/#k=ooo&print=jets&tab=surface&dec=0), the shape large, turned by hand.

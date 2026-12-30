@@ -3,6 +3,9 @@
 // All of them are texels of one row (`state`): the sparks, thrown by the jets and wells (fluid-spark-births.js), then the specks
 // afloat. A step carries the row with the flow, draws its points into a layer of their own (`ink`) that fades, and
 // lays that layer over the dye for the display (`lit`).
+//
+// Where the dye has a finer grid because a figure wears it (plan-surface.js, coatInk), the layer has STARS cells a side still, as fine as they were seen there before, and is not laid over the dye by a pass of its own (`apart`): the
+// display reads the two (fluid-shaders-parts-h.js, uHypSparkOver). At 2048 cells a side that pass and the fading took the M4's card 2.2 to 3 ms of a frame, more than the dye's own way did (Tue 29 Dec 2026).
 
 import { QUAD_VS, compileProgramBatch as glCompileProgramBatch, createFbo, createDoubleFbo, deleteFbo } from './gl-utils.js';
 import { MAX_FLUID_WALLS, SPARK_N, SPARK_EMITTERS, SPECK_N } from './fluid-shaders-sim.js';
@@ -24,6 +27,8 @@ export const SPARK_LOOK = { life: 1.0, tau: 0.25, size: 0.88, trail: 0.45, halo:
 const SPARK_LEAVE = 0.6;
 
 const SPARK_ROW = SPARK_N + SPECK_N;
+/** So many cells a side their layer has at the most under a figure that wears the print. */
+export const STARS = 1024;
 /** The specks as the engine opens: none (the page asks for them in the Jets; setSpecks says what each number is). */
 export const SPECK_LOOK = { n: 0, life: 40, size: 0.011, rest: 0.7, halo: 0.3, tint: [1, 0.97, 0.86] };
 /** How long the speck k stays, as a part of the engine's `life` (the shaders say the same). */
@@ -39,7 +44,8 @@ export function createSparkSystem(deps) {
   let progs = null;
   let stateFbo = null, inkFbo = null, litFbo = null;
   let ok = false;                                // the programs and the targets are there
-  let lit = false;                               // the last step drew into litFbo
+  let lit = false;                               // the last step laid the layer over the dye, or it is to be seen over it (apart)
+  let apart = false;                             // the layer has a grid of its own, and there is no litFbo
   let head = 0;                                  // the slot of the row that the next spark takes
   let born = 0, aliveUntil = 0, glowUntil = 0;   // how many there have been, and until when one is alive or its trail is seen
   let inkDirty = false;                          // there is something in the layer
@@ -162,9 +168,9 @@ export function createSparkSystem(deps) {
 
   /** The layer opened, and what was drawn before in it faded: `keep`, the part that is left. */
   function fadeInk(keep) {
-    const gl = deps.getGl(), res = deps.getDyeRes();
+    const gl = deps.getGl(), res = inkFbo.w;
     gl.bindFramebuffer(gl.FRAMEBUFFER, inkFbo.fbo);
-    gl.viewport(0, 0, res, deps.getDyeRows());
+    gl.viewport(0, 0, res, apart ? res : deps.getDyeRows());
     gl.enable(gl.BLEND);
     gl.blendColor(keep, keep, keep, keep);
     gl.blendFunc(gl.ZERO, gl.CONSTANT_COLOR);
@@ -178,8 +184,8 @@ export function createSparkSystem(deps) {
 
   /** The points drawn into the layer: the living sparks (`alive`) with their halos, and the specks; each with its images over the piece's walls (SPARK_DRAW_VS). */
   function drawPoints(alive) {
-    const gl = deps.getGl(), d = deps.getDomain(), res = deps.getDyeRes(), { domHx, domHy } = deps.getDomBox(), across = deps.getAcross(), p = progs.draw, u = p.u;
-    // (a texel of the ink as two steps on the surface, and the shorter way across it, by which a point is no smaller)
+    const gl = deps.getGl(), d = deps.getDomain(), res = inkFbo.w, { domHx, domHy } = deps.getDomBox(), across = deps.getAcross(), p = progs.draw, u = p.u;
+    // (a texel of the layer as two steps on the surface, and the shorter way across it, by which a point is no smaller)
     let ta = (2 * across * domHx) / res, tb = 0, tc = 0, td = (2 * across * domHy) / res;
     if (d.kind === 'E') { ta = d.e1[0] / res; tb = d.e1[1] / res; tc = d.e2[0] / res; td = d.e2[1] / res; }
     const det = Math.abs(ta * td - tb * tc);
@@ -226,6 +232,8 @@ export function createSparkSystem(deps) {
 
   /** The dye with the layer over it, for the display. */
   function layOverDye() {
+    lit = true;
+    if (apart) return;
     const gl = deps.getGl(), res = deps.getDyeRes(), p = progs.lit, u = p.u;
     gl.useProgram(p.prog);
     deps.setDomainModeUniforms(u, true);
@@ -234,7 +242,6 @@ export function createSparkSystem(deps) {
     gl.uniform1i(u.uFoldDye, deps.attachFoldDye(2));
     gl.uniform1f(u.uShown, shown);
     deps.blit(litFbo.fbo, res, deps.getDyeRows());
-    lit = true;
   }
 
   function step(dt, to = 1) {
@@ -295,27 +302,28 @@ export function createSparkSystem(deps) {
     applyCompiledPrograms(list);
   }
 
-  /** The layer and the lit dye at the ink's size. */
-  function createGridFbos(gl, res, fmt) {
-    inkFbo = createFbo(gl, res, res, fmt.internal, fmt.format, fmt.type, fmt.filter);
-    litFbo = createFbo(gl, res, res, fmt.internal, fmt.format, fmt.type, fmt.filter);
+  /** The layer, of `own` cells a side, and the lit dye at the ink's size, where the two have one grid. */
+  function createGridFbos(gl, res, fmt, own) {
+    apart = own !== res;
+    inkFbo = createFbo(gl, own, own, fmt.internal, fmt.format, fmt.type, fmt.filter);
+    litFbo = apart ? null : createFbo(gl, res, res, fmt.internal, fmt.format, fmt.type, fmt.filter);
   }
 
-  function initFbos(dyeRes, dyeFmt) {
+  function initFbos(dyeRes, dyeFmt, own = dyeRes) {
     const gl = deps.getGl();
     stateFbo = inkFbo = litFbo = null;
     if (!ok) return;
     try {
       stateFbo = createDoubleFbo(gl, SPARK_ROW, 1, gl.RGBA32F, gl.RGBA, gl.FLOAT, gl.NEAREST);
-      createGridFbos(gl, dyeRes, dyeFmt);
+      createGridFbos(gl, dyeRes, dyeFmt, own);
       kill();
     } catch {
       ok = lit = false;
     }
   }
 
-  /** The layer at another size. Gives the old one where it is worth carrying over (remapOldInk), after which the ink has it over it again (layAgain). (`keepSpecks`: they stay where the layer does not, for they are carried over by themselves: remapH) */
-  function resizeGridFbos(canKeep, dyeRes, dyeFmt, keepSpecks = false) {
+  /** The layer at another size. Gives the old one where it is worth carrying over (remapOldInk), after which the ink has it over it again (layAgain). (`keepSpecks`: they stay where the layer does not, for they are carried over by themselves: remapH;  own: how many cells a side the layer has) */
+  function resizeGridFbos(canKeep, dyeRes, dyeFmt, keepSpecks = false, own = dyeRes) {
     const gl = deps.getGl();
     const old = (canKeep && ok && inkFbo && (glowUntil > 0 || (inkDirty && shown > 0))) ? inkFbo : null;
     if (!ok) return old;
@@ -323,7 +331,7 @@ export function createSparkSystem(deps) {
       deleteFbo(gl, litFbo);
       if (inkFbo && inkFbo !== old) deleteFbo(gl, inkFbo);
       inkFbo = litFbo = null;
-      createGridFbos(gl, dyeRes, dyeFmt);
+      createGridFbos(gl, dyeRes, dyeFmt, own);
       if (!canKeep) kill(keepSpecks);
     } catch {
       ok = lit = false;
@@ -333,11 +341,12 @@ export function createSparkSystem(deps) {
 
   // ---- a new piece of surface, or a new size: what is there carried over by the engine's remap program
 
-  function remapOldInk(oldInk, remapP, dyeRes) {
+  function remapOldInk(oldInk, remapP) {
     const gl = deps.getGl();
     if (oldInk && ok && inkFbo) {
       gl.uniform1i(remapP.u.uSrc, oldInk.attach(0));
-      deps.blit(inkFbo.fbo, dyeRes, dyeRes);
+      gl.uniform1i(remapP.u.uRes, inkFbo.w);
+      deps.blit(inkFbo.fbo, inkFbo.w, inkFbo.w);
     }
     deleteFbo(gl, oldInk);
   }
@@ -399,7 +408,7 @@ export function createSparkSystem(deps) {
    * new torus as it lay on the old: after a Cut of 2222, and where a slider changed the two sides. And where the ink goes to another grid, as a zoom begins or ends, the picture comes before the next step:
    * until Sun 27 Dec 2026 that one had no star in it)
    */
-  const layAgain = () => { if (lit && litFbo) layOverDye(); };
+  const layAgain = () => { if (lit && (litFbo || apart)) layOverDye(); };
 
   // ---- what may be set, and what is said
 
@@ -449,11 +458,11 @@ export function createSparkSystem(deps) {
   }
 
   function resetState() {
-    ok = lit = false;
+    ok = lit = apart = false;
     progs = stateFbo = inkFbo = litFbo = null;
   }
   /** Whether the picture shows the dye with the layer over it. */
-  const showsLit = () => look.show && lit && !!litFbo;
+  const showsLit = () => look.show && lit && !!(apart ? inkFbo : litFbo);
 
   return {
     getProgramSpecs,
@@ -483,6 +492,8 @@ export function createSparkSystem(deps) {
     // transient layer and governor fade as the already-lit parent.
     get ink() { return showsLit() ? inkFbo : null; },
     get inkGain() { return shown; },
+    /** Is the layer to be laid over the dye by the display itself, on the piece's own ink too? */
+    get apart() { return apart && showsLit(); },
     /** The same for a program that lays the layer over the ink of a flat surface's window (fluid-shaders-display-e.js, withStarsE). `on`: the window is shown. (Units 0 to 4 are the ink, the window's, a sheet's two and the light's average) */
     bindOver(u, on) {
       if (u.uChildStars == null) return;
@@ -490,7 +501,7 @@ export function createSparkSystem(deps) {
       gl.uniform1i(u.uChildStars, has ? inkFbo.attach(5) : 0);
       gl.uniform1f(u.uChildStarGain, has ? shown : 0);
     },
-    shownDye: (dyeRead) => (showsLit() ? litFbo : dyeRead),
+    shownDye: (dyeRead) => (showsLit() && !apart ? litFbo : dyeRead),
     isOk: () => ok,
     getStats: (currentDomain) => ({
       sparks: { on: ok, alive: count(), born, lit },
