@@ -77,7 +77,7 @@ export function createFluidRecord(overlayCanvas, opts) {
     dyeEpoch: 0,                                         // (how often the ink was begun anew)
 
     // ---- the piece of surface, and the engines made for it (fluid-gl-domain.js, fluid-gl-children.js)
-    currentDomain: null, pendingDomain: null, domainSeq: 0, rendersSinceDomain: 0,
+    currentDomain: null, pendingDomain: null, domainSeq: 0, inkSeq: 0, rendersSinceDomain: 0,
     domCx: 0, domCy: 0, domHx: 0.96, domHy: 0.96,
     inradiusCosh: 1.0,
     jetGrid: null, jetRadius: 0,

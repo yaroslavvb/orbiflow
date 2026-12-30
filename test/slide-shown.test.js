@@ -19,7 +19,7 @@ import { SLIDE_DRAWN, SLIDE_MS, SLIDE_REST, slideWait } from '../src/slider-pace
 
 /** The Jets on a surface: slide(kind, value), and picture() → what that picture showed. The slack after a picture is worked off, one slice of it. `slow`: the clock goes so many ms from one look at it to the next, else it stands. */
 function jetsOn(sig, { cut = false, tc = '', stopped = false, level = 0, print = 'jets', programme = print, slow = 0, shutter = 0 } = {}) {
-  const env = mountCanvas(createMockGl({ own: () => ({ uniformBlockBinding() {}, bufferSubData() {}, blitFramebuffer() {}, generateMipmap() {}, READ_FRAMEBUFFER: 0x8ca8, DRAW_FRAMEBUFFER: 0x8ca9 }) }).gl), m = makeModel(parseSignature(sig)), at = { stopped, level, programme, scissors: true, queue: null };
+  const { gl } = createMockGl({ own: () => ({ uniformBlockBinding() {}, bufferSubData() {}, blitFramebuffer() {}, generateMipmap() {}, READ_FRAMEBUFFER: 0x8ca8, DRAW_FRAMEBUFFER: 0x8ca9 }) }), env = mountCanvas(gl), m = makeModel(parseSignature(sig)), at = { stopped, level, programme, scissors: true, queue: null };
   env.overlayCanvas.setAttribute = () => {};
   const clock = performance.now; let time = 1000; performance.now = () => (time += slow);
   tcSetRetryMs(0); tcClear(); if (cut) doCut(m, { f: 0 }, { f: 1 }); refresh(m); if (tc) tcSet({ ...tcParse(tc), sig: tcSigOf(m) });
@@ -31,7 +31,7 @@ function jetsOn(sig, { cut = false, tc = '', stopped = false, level = 0, print =
   loop.applyOnLoad();
   const c = { ...cutsOf(m)[0] };
   return {
-    m, at, loop, c, restore() { performance.now = clock; tcClear(); resetFlags(); env.restore(); },
+    m, at, loop, c, gl, restore() { performance.now = clock; tcClear(); resetFlags(); env.restore(); },
     slide(kind, v) { const was = loop.captureOldPicToDom(); (kind === 'Length' ? setLen : setTw)(m, c.id, v, true); refresh(m); loop.ensureDomain(true, was); },
     /** One picture: whether the shape of now was shown in the place of the fluid's own piece, and whether the fluid went over after it. */
     picture() {
@@ -137,6 +137,20 @@ test('a Twist that goes on from the piece that it had been taken back to leaves 
     const was = piece.middle; assert.ok(was && own() === piece && S.isAtRest());
     shift(S.m, tx(0.5)); refresh(S.m); S.picture(); S.slide('Twist', 0.004); assert.equal(S.picture().shows, 1); assert.equal(own(), piece);
     const now = middleOf(S.m); assert.ok(piece.middle.y !== was.y || dist(piece.middle.p, was.p) > 0.1); assert.ok(piece.middle.y === now.y && dist(piece.middle.p, now.p) < 0.05, 'and it is that of now');
+  } finally { S.restore(); }
+});
+
+test('where the ink goes to a finer grid with its new piece, the share that its average light has goes over in a second of the print, as at the end of a zoom, and is not another from one picture to the next', () => {
+  // (that average is the brighter of the two where the ink is thin. On a desk, in a window that is not large, the grid goes by how large the piece is, and the picture leapt as the fluid went over: by 2.65 levels of 255 between pictures of 1.64 on
+  // 3∗22 at a Length of 1.3 at the laptop's window, and by 2.8 between pictures of .6 on ∗2223 at 6.8 in one of a pixel to a CSS px. Found Tue 29 Dec 2026)
+  const S = jetsOn('22*i', { stopped: true }); let share = null; const { uniform1f } = S.gl, rest = () => { for (let i = 0; i < 30; i++) S.picture(); return [S.loop.stats().dyeRes, share]; };
+  S.gl.uniform1f = (l, x) => { if (l?.name === 'uCoarser') share = x; uniform1f(l, x); };
+  try {
+    for (let i = 0; i < 6; i++) S.picture();
+    S.slide('Length', 5.4); const [had, was] = rest(); for (let i = 1; i <= 10; i++) { S.slide('Length', 5.4 + 0.1 * i); S.picture(); }
+    const [has, now] = rest(); assert.deepEqual([had, has], [512, 1024]); assert.ok(Math.abs(now - was - 1) < 1e-6, `a stopped print keeps the share of 512 texels: ${was}, then ${now}`);
+    S.at.stopped = false; const row = [now]; for (let i = 0; i < 70; i++) { S.picture(); row.push(share); }
+    assert.ok(row.every((x, i) => !i || (x <= row[i - 1] && row[i - 1] - x < 0.05)) && Math.abs(row.at(-1) - was) < 1e-6, `and one that runs goes over by and by: ${row.filter((_, i) => i % 10 === 0).map((x) => x.toFixed(2))}`);
   } finally { S.restore(); }
 });
 

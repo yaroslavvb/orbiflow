@@ -186,9 +186,9 @@ export function installFrame(ctx) {
   const light = { domain: -1, chart: '', lod: 0, at: 0 };
   function weighLight() {
     const dye = frame.tierR > 0 || ctx.inkPart < 1 ? Math.max(ctx.DYE_RES, ctx.wholeDyeRes(ctx.currentDomain, frame.chart, frame.zoom, 0, ctx.dyeOnly, frame.fullW, frame.fullW * frame.H / frame.W)) : ctx.DYE_RES;
-    const lod = Math.log2(dye), isOther = light.domain !== ctx.domainSeq || light.chart !== frame.chart, may = Math.max(0, ctx.simTime - light.at) / LIGHT_S;
+    const lod = Math.log2(dye), isOther = light.domain !== ctx.inkSeq || light.chart !== frame.chart, may = Math.max(0, ctx.simTime - light.at) / LIGHT_S;
     light.lod = isOther ? lod : light.lod + Math.max(-may, Math.min(may, lod - light.lod));
-    light.domain = ctx.domainSeq; light.chart = frame.chart; light.at = ctx.simTime;
+    light.domain = ctx.inkSeq; light.chart = frame.chart; light.at = ctx.simTime;
     return light.lod === lod ? dye : 2 ** light.lod;
   }
 

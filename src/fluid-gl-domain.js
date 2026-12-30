@@ -297,6 +297,8 @@ export function installDomain(ctx) {
     const slides = kept && kind === 'H' && !fitted.before && ctx.canSlide(oldDomain, over), keepsRow = slides || (kept && kind === 'E' && !!oldDomain.frieze === !!domain.frieze);
     if (!keepsRow) ctx.sparks.kill(kept && kind === 'H');
     ctx.domainSeq++;
+    // (the piece from which the ink goes on, picture by picture, under a slider: fluid-gl-frame.js, weighLight)
+    if (!slides) ctx.inkSeq = ctx.domainSeq;
     ctx.rendersSinceDomain = 0;
     if (!kept) {
       ctx.resetPrevRenderInfo();
