@@ -14,7 +14,8 @@ import { SPARK_SHADERS } from '../src/fluid-gl.js';
 import * as STEP_TEXTS from '../src/fluid-shaders-sim.js';
 import { buildFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
 import { buildJets, jetPackets } from '../src/jets.js';
-import { cutsOf, makeModel, parseSignature } from '../src/model.js';
+import { cutsOf, makeModel, parseSignature, refresh, setLen } from '../src/model.js';
+import { goesOver } from '../src/fluid-loop-domain.js';
 import { I3 } from '../src/hyp.js';
 import { coatInk } from '../src/plan-surface.js';
 import { resetFlags, setFlags } from '../src/flags.js';
@@ -99,6 +100,29 @@ test('while a slider goes the figure has the window, whose ink does not break wh
       const after = J.frames(110, 1, { worn: WORN }); assert.equal(after.window, 0, `${sig}: and then ${after.window}`);
       // (a piece that comes by a cut, or by an assignment, brings none)
       anew('cut'); assert.equal(J.frames(20, 1, { worn: WORN }).window, 0, sig);
+    } finally { J.end(); }
+  }
+});
+
+test('under a slider the figure wears the shape of now in every picture: the ink of the piece is read over to it once, and the stars beside it, in a layer as large as theirs is; and as the fluid goes over each has a spare of its own size', () => {
+  // (where the two came together, Wed 30 Dec 2026, that layer was taken for one as large as the ink: a slider put the stars out for as long as it moved, and as the fluid went over the two changed places, a picture of 1408 cells a side and one of 1024)
+  for (const sig of ['oo', 'ooo', '***']) {
+    const J = jetsOn(sig), { m, f } = J, [{ id, len }] = cutsOf(m), passes = (draws) => draws.filter((d) => d.u.uAsk === 0), sizes = (draws) => [...new Set(passes(draws).map((d) => `${read(d, 'uSrc').w} to ${d.into.w}, a square of ${d.u.uNewSquare[2]}`))];
+    try {
+      J.frames(20, 1, { worn: WORN }); for (let i = 0; i < 20 && !f.canDress(); i++) J.frame(1, { worn: WORN }); assert.ok(f.canDress(), sig);
+      let next = null; const each = [`${WORN} to ${WORN}, a square of ${WORN}`, '1024 to 1024, a square of 1024'];
+      for (let i = 1; i <= 5; i++) {
+        setLen(m, id, len * (1 + 0.02 * i), true); refresh(m); next = buildFluidDomain(m);
+        const { draws, window } = J.frame(1, { worn: WORN, slide: { domain: next, over: goesOver(m, J.piece, next, null, true) }, picToDom: picToDomMatrix(m, J.piece) }), says = `${sig}, step ${i}`;
+        assert.deepEqual(sizes(draws), each, says); assert.deepEqual(readTheirTarget(draws), [], `${says}: no draw reads what it writes`);
+        const [ink, stars] = [WORN, 1024].map((w) => passes(draws).find((d) => d.into.w === w).into), all = paints(draws); assert.ok(all.length && window === 0, says);
+        for (const d of all) { assert.ok(read(d, 'uDye') === ink && read(d, 'uHypSpark') === stars, `${says}: the picture has both of now`); assert.deepEqual([d.u.uHypSparkOver, d.u.uHypSparkGain], [1, 1], says); }
+        for (const d of draws.filter((d) => d.u.uStarGain !== undefined)) assert.ok(read(d, 'uSrc') === ink && read(d, 'uStars') === stars, `${says}: and so has its light`);
+      }
+      const over = goesOver(m, J.piece, next, null); J.draws.length = 0;
+      f.setDomain(next, { preserve: true, remapM: over.M, remapWays: over.ways, over, burst: false, chart: 'disc' });
+      assert.deepEqual(sizes(J.draws), each, `${sig}: as the fluid goes over`); assert.deepEqual(readTheirTarget(J.draws), [], sig); const layer = passes(J.draws).at(-1).into;
+      const { draws } = J.frame(1, { worn: WORN, picToDom: picToDomMatrix(m, next) }); for (const d of paints(draws)) assert.ok(read(d, 'uDye').w === WORN && read(d, 'uHypSpark') === layer, `${sig}: and the stars are there`);
     } finally { J.end(); }
   }
 });

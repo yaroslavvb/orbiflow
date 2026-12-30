@@ -118,6 +118,8 @@ export function installFilm(ctx) {
     turnMade: () => !!turnGL?.made(),
     // (under a slider that is shown at every picture it is the ink on the piece of now: fluid-slide-gl.js, dress)
     displayDye: () => ctx.slid?.ink || turnPicture || ctx.shownDye(),
+    /** And the layer of the sparks and the specks, where the display lays them over that itself: over the window's ink, and over the piece's own where that comes without them (fluid-sparks-gl.js, apart). null: there is none to be seen. */
+    displayStars: () => (ctx.slid ? ctx.slid.stars : ctx.sparks?.ink ?? null),
     /** Whether that is a film's: its edges are a pixel or two wide, and the display reads the ink beside each pixel for its relief. */
     filmShown: () => !!turnPicture,
     /** How many texels a side the picture of a hyperbolic piece has that is shown: as many as the fluid's own ink, or a film's, which may have fewer (plan-film.js, shownSides). */

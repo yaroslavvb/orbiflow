@@ -187,16 +187,18 @@ export function installSlide(ctx) {
    */
   function dress(frame, F) {
     const { domain, over } = frame.args?.slide || {}, from = ctx.currentDomain;
-    if (!domain && shown.ink && ctx.renderCount - wornAt > KEPT) dropShown();
+    if (!domain && (shown.ink || shown.stars) && ctx.renderCount - wornAt > KEPT) dropShown();
     if (!domain || over.slide.from !== from || !ctx.canDress() || (ctx.cuspGL && !ctx.cuspGL.standIn(domain))) return false;
-    const { gl } = ctx, { slide, ways, pic } = over, was = fieldsNow(ctx), side = ctx.texSide(ctx.DYE_RES), window = F.hypChildOn ? ctx.hypZoomGL?.slides(slide) : null, stars = window && ctx.sparks.ink;
+    const { gl, sparks } = ctx, { slide, ways, pic } = over, was = fieldsNow(ctx), side = ctx.texSide(ctx.DYE_RES), window = F.hypChildOn ? ctx.hypZoomGL?.slides(slide) : null;
+    // (the stars by themselves where the display lays them over the ink: the window's, and the piece's own where a figure wears that, whose layer may be of another size: fluid-sparks-gl.js, apart)
+    const stars = window || sparks.apart ? sparks.ink : null;
     ctx.setPassState();
     // (the pictures first: one that is made takes the place of another on the card's units)
-    const lit = ctx.displayDye(), ink = target('ink', side, side), drawn = stars && target('stars', side, side);
+    const lit = ctx.displayDye(), ink = target('ink', side, side), drawn = stars && target('stars', stars.w, stars.h);
     if (window) layWindow(from, slide, was, window, target('window', ...window.size));
     const u = useOver(from, domain, was);
     carry(u, slide, ways, lit, ink, ctx.DYE_RES, 0, true);
-    if (stars) carry(u, slide, ways, stars, drawn, ctx.DYE_RES, 0, true);
+    if (stars) carry(u, slide, ways, stars, drawn, stars.w / ctx.across, 0, true);
 
     const { picToDom, before } = frame;
     own = { frame, F, picToDom, before, M: F.M, wallCount: F.wallCount, ...Object.fromEntries(WORN.map((key) => [key, ctx[key]])) };
@@ -238,13 +240,17 @@ export function installSlide(ctx) {
      * piece before till here, and the new one's from here on.
      */
     runSlide(oldDomain, newDomain, ways, slide) {
-      const was = fieldsNow(ctx), { sparks } = ctx, window = ctx.hypZoomGL?.slides(slide);
+      const was = fieldsNow(ctx), { sparks } = ctx, window = ctx.hypZoomGL?.slides(slide), drawn = sparks.drawn();
+      // (what the sparks have drawn goes over to a spare picture as large, and that one is spare from then on: the ink's own, or where the stars have a grid of another size the one that they are shown on)
+      const isApart = !!drawn && drawn.w !== ctx.dyeTmpFbo.w, spare = isApart ? target('stars', drawn.w, drawn.h) : ctx.dyeTmpFbo;
       ctx.slidPieces++;
       if (window) { layWindow(oldDomain, slide, was, window, window.to); window.took(); }
-      const u = useOver(oldDomain, newDomain, was), drawn = sparks.drawn();
+      const u = useOver(oldDomain, newDomain, was);
       carry(u, slide, ways, was.vel, ctx.velFbo.write, ctx.SIM_RES, 1); ctx.velFbo.swap();
       carry(u, slide, ways, was.dye, ctx.dyeFbo.write, ctx.DYE_RES, 0); ctx.dyeFbo.swap();
-      if (drawn) { carry(u, slide, ways, drawn, ctx.dyeTmpFbo, ctx.DYE_RES, 0); ctx.dyeTmpFbo = sparks.takeDrawn(ctx.dyeTmpFbo); }
+      if (!drawn) return;
+      carry(u, slide, ways, drawn, spare, drawn.w / ctx.across, 0);
+      if (isApart) { shown.stars = sparks.takeDrawn(spare); wornAt = ctx.renderCount; } else ctx.dyeTmpFbo = sparks.takeDrawn(spare);
     },
     /** And the sparks and the specks themselves, once the new piece has its walls: each asks on a picture of the old piece where that place lies on the new one. */
     slideRow(oldDomain, newDomain, { back }) {
