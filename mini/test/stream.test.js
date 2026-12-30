@@ -340,13 +340,13 @@ test('a picture leaves out the thin ink of small nozzles, a kept sheet does not,
   assert.ok(strengths.every((s, i) => !i || s > strengths[i - 1]));
 });
 
-test('of two inks the one that shows more has the place, whatever lies round about', () => {
-  // The ink that was laid is blue and the one that will be caught red. Round about there is only red.
-  const read = () => [0, 1, 0, 0];
-  const at = ([blue, red], nozzle) => {
+test('of two inks the one that shows more has the place, but balls give a start to what is round about', () => {
+  // The ink that was laid is blue and the one that will be caught red. So strong are both round about.
+  function at([blue, red], nozzle, about = [0.6, 0.6]) {
     const inks = { laid: () => [0, 0, blue, blue], coming: () => [red, 0, 0, red] };
+    const read = () => [...about.map((a) => a * a), 0, 0];
     return shader({ ...inks, read, strong: 0, show: 1, dawn: 1, clocks: [0, 0], nozzle }).meet([0, 0]);
-  };
+  }
   for (const nozzle of [0.2, 0.5, 1]) {
     for (const [blue, red] of [
       [0.5, 0],
@@ -362,6 +362,17 @@ test('of two inks the one that shows more has the place, whatever lies round abo
     const [r, , b] = at([0.8, 0.8], nozzle);
     close(r, b);
   }
+  // Thin streams fall between the texels that tell what is round about. Where that had a say, pieces of them
+  // came and went. The border of two balls has teeth without it, for both are nearly as strong there.
+  close(at([0.9, 0.8], 0.2, [0, 1]), at([0.9, 0.8], 0.2));
+  const [blues, reds] = [
+    [0.7, 0.5],
+    [0.5, 0.7],
+  ].map((about) => at([0.8, 0.8], 1, about));
+  close([blues[0], blues[2], reds[0], reds[2]], [0, 0.8, 0.8, 0]);
+  // The small sheet has the squares of how strong both are.
+  const small = { laid: () => [0, 0, 0.9, 0.9], coming: () => [0.8, 0, 0, 0.8], dawn: 1, clocks: [0, 0] };
+  close(shader({ ...small, show: 0, nozzle: 1 }).meet([0, 0]), [0.81, 0.64, 0, 1]);
   // Thin old ink of either kind is left out where the nozzles are small.
   for (const inks of [
     [0.1, 0],

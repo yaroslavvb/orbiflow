@@ -7,7 +7,7 @@ import { homeOf } from '../fold.js';
 import { TAU, apply, azimuth, compose, dot, mod, placeOf, range, total } from '../math.js';
 import { imagesOf, nozzles } from '../prints/jets/nozzles.js';
 import { withPage } from '../prints/jets/page.js';
-import { clocksOf, stretchesOf } from '../prints/jets/time.js';
+import { clocksOf } from '../prints/jets/time.js';
 import { walkGLSL } from '../prints/jets/walk.js';
 import { surface } from '../surface.js';
 import { assign } from '../time-color.js';
@@ -378,6 +378,11 @@ function clockwork(hash) {
     }
     if (/laid|meet|read\(kept/.test(name))
       assert.equal((target.width / target.layout.side[0]) % 2, 0, `a page of ${hash} has odd texels`);
+    // How strong both inks are round about. With half as many texels to a page the border of two balls
+    // jumped for single pictures ten times as often.
+    const [columns, rows] = target.layout?.side ?? [];
+    if (name === 'spread(p)')
+      assert.equal(Math.max(target.width / columns, target.height / rows), 128, `the small sheet of ${hash}`);
     if (!/laid|meet/.test(name)) return;
     // Each walk leads to the moment of its sheet, through the middle of each stretch of time.
     const { kept, later, past, future, winds, newest, clocks = [0, 0] } = inputs;
@@ -456,7 +461,7 @@ test('the steps of a walk end at the same parts of a stretch, however much of it
     return nothing();
   }
   for (const m of [1, 7, 8, 11]) {
-    const stretches = stretchesOf(m);
+    const { period: stretches } = clocksOf({ m, time: [0], rev: [0] });
     const stretch = PERIOD / stretches;
     const { laid } = functionsOf(walkGLSL, {
       ...{ past, stretch, seconds: 0, listAt: () => [1, 0, 0, 0], lay, textureSize: () => [1, 1] },
@@ -504,7 +509,7 @@ test('where time turns round, two moments of the ink and of the flow add up to a
     // The pattern then goes on from there.
     close(reel.at(-1), 30);
     assert.ok(times.at(-2) < 18.1 && period(times.at(-1) - times.at(-2)) < 1e-9);
-    // From then on a picture is one pass, and every other one has a wind to find.
+    // From then on a picture is one pass and a small one, and every other one has a wind to find.
     const before = { ...count };
     for (let i = 0; i < 1500; i++) draw();
     // It goes on at the usual pace, and does not make up for the time of the solve.
@@ -514,8 +519,8 @@ test('where time turns round, two moments of the ink and of the flow add up to a
       hash,
     );
     const passes = Object.keys(count).filter((name) => count[name] > before[name]);
-    assert.deepEqual(passes.sort(), ['blown(p)+caught(p)', 'meet(p)']);
-    assert.equal(count['meet(p)'] - before['meet(p)'], 1500);
+    assert.deepEqual(passes.sort(), ['blown(p)+caught(p)', 'meet(p)', 'spread(p)']);
+    for (const name of ['meet(p)', 'spread(p)']) assert.equal(count[name] - before[name], 3000, name);
     assert.ok(count['blown(p)+caught(p)'] - before['blown(p)+caught(p)'] < 900);
     assert.ok(longest() < 0.172, `${hash} walks for ${longest()} s`);
     // After a change of the nozzles all of the ink on film is laid anew, two sheets at a picture or
@@ -531,7 +536,7 @@ test('where time turns round, two moments of the ink and of the flow add up to a
     const anew = reel.slice(old.sheets - 1);
     anew.slice(1).forEach((time, i) => close(time - anew[i], pause, hash));
     close(anew.at(-1) - anew[0], 3 * PERIOD, hash);
-    assert.equal(count['meet(p)'] - old['meet(p)'], takes + 60);
+    assert.equal(count['meet(p)'] - old['meet(p)'], 2 * (takes + 60));
     assert.equal(live(), fields);
   }
   // A paused launch is solved too, and the picture then follows the zoom.
@@ -565,7 +570,7 @@ test('with delays alone the fluid flows on, with a pass for each picture and eac
   for (const hash of ['#k=*642&tc=t2.0.0.1', '#k=**&tc=t7.0.0.1', '#k=**&tc=t11.0.0.2']) {
     const { draw, count, tc } = clockwork(hash);
     for (let i = 0; i < 1200; i++) assert.equal(draw().solved, 1);
-    const stretches = stretchesOf(tc.m) / 360; // in a step
+    const stretches = clocksOf(tc).period / 360; // in a step
     assert.equal(count['freed(p)'], Math.ceil(4 * 1200 * stretches));
     const kept = Math.floor(1200 / Math.floor(5 / stretches));
     assert.equal(count['finish(past[0]>0. ? laid(p,0.) : read(kept,p))'], 1200 + kept);

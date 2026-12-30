@@ -18,15 +18,21 @@ export const inkGLSL = `
   uniform vec2 clocks; // for the two walks
   uniform float dawn; // how much of the ink to come shows yet
   uniform float show; // one for a picture, and zero for the sheets that others are made from
-  // A picture leaves out thin ink, or old threads would lie about like a cloth. That of large nozzles
-  // fades away.
+  uniform sampler2D strong; // a small one of those, with the squares of how strong both inks are
+  // A picture leaves out thin ink, or old threads would lie about like a cloth. That of balls fades away.
   vec4 finish(vec4 ink) { return show == 0. ? ink : mix(smoothstep(.12,.4,ink.a),1.,ball())*ink; }
-  // Two inks never share a place. Ink fades with its age, so the one of which more shows is nearer in
-  // time to its own jet, and has the place. Nothing round about has a say in that. Where the kind that is
-  // stronger there had a start, pieces of thin old threads came and went from picture to picture.
+  vec4 spread(vec2 p) {
+    vec2 a = 3.5*(dx+dy), b = 3.5*(dx-dy);
+    return .25*(read(strong,p+a)+read(strong,p-a)+read(strong,p+b)+read(strong,p-b));
+  }
+  // Two inks never share a place. Ink fades with its age, so the one of which more shows is nearer in time
+  // to its own jet, and has the place. Among balls the kind that is stronger round about has a start, or
+  // their border would have teeth. Thin streams fall between the texels that tell it, and would flash.
   vec4 meet(vec2 p) {
     vec4 ink = finish(laid(p,clocks.x)), other = finish(dawn*coming(p,clocks.y));
-    float lead = ink.a-other.a, soft = clamp(fwidth(lead),.03,.15);
+    if (show == 0.) return vec4(ink.a*ink.a,other.a*other.a,0.,1.);
+    vec2 about = sqrt(read(strong,p).xy);
+    float lead = ink.a-other.a+4.*ball()*(about.x-about.y), soft = clamp(fwidth(lead),.03,.15);
     return mix(other,ink,smoothstep(-soft,soft,lead));
   }`;
 
@@ -62,7 +68,8 @@ export function filmed({ clocks, span, shape: [columns, rows], ...context }) {
   // Eight bits do for a look, but they would never let the last of an ink fade.
   const sheet = () => inkSheet({ size, format: 'SRGB8_ALPHA8' });
   const reel = range(count).map((i) => ({ sheet: sheet(), time: (i + 1 - count) * pause }));
-  const [copy, meet] = ['read(kept,p)', 'meet(p)'].map(pass);
+  const [copy, meet, spread] = ['read(kept,p)', 'meet(p)', 'spread(p)'].map(pass);
+  const [strong, spare] = range(2).map(() => inkSheet({ size: 128 * columns, format: 'RG16F' }));
   const ink = flowing(context, size);
   let dye;
   // The newest sheet from which a walk leads to a moment, on whatever tick: how long the way
@@ -87,9 +94,12 @@ export function filmed({ clocks, span, shape: [columns, rows], ...context }) {
       const clocks = [kept.ahead, sum(later.ahead)];
       // The film has the mirrored moment for good after a tick. Then its ink fades in.
       const dawn = clamp((4 * now) / tick - 4, 0, 1);
-      const inks = { kept: kept.sheet, later: later.sheet, clocks, dawn, show: 1 };
       const walks = winds.around(now, now - kept.way, now + later.way);
-      meet(dye, { ...inks, ...walks, weight: dye.texture === old?.texture ? weight : 1 });
+      const inputs = { kept: kept.sheet, later: later.sheet, clocks, dawn, ...walks };
+      meet(strong, { ...inputs, strong: spare, show: 0 });
+      spread(spare, { strong });
+      spread(strong, { strong: spare });
+      meet(dye, { ...inputs, strong, show: 1, weight: dye.texture === old?.texture ? weight : 1 });
       return dye;
     },
   };
