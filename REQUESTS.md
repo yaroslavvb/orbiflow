@@ -36606,3 +36606,32 @@ By the coarser of the two 44 are better by a tenth and more, and 33 are worse, m
 **Not tried**: his devices, and Safari itself, only the page told that it is Safari.
 
 **Waiting for his look** · the laptop: [`22f`](https://yaroslavvb.github.io/orbiflow/#k=22f&print=jets&tab=surface&dec=0), [`oo`](https://yaroslavvb.github.io/orbiflow/#k=oo&print=jets&tab=surface&dec=0) and [`ooo`](https://yaroslavvb.github.io/orbiflow/#k=ooo&print=jets&tab=surface&dec=0), the shape large, turned by hand.
+
+## Tue 29 Dec 2026, 16:44, spoken · n-1229-164402, what its mend left · The first press of a print is drawn by the card at once · Hub #649
+
+Since the flat Quotient is one mesh, the first press of another print out of it showed the 2D canvas's picture, coarser, with hard edges, for two to thirteen pictures.
+
+**Class.** Each pair of prints of both lists on a plane, disc, strip and ball; changes of surface and chart; first visits and returns; 1.5, 4, 10 s in; a laptop's size and a phone's.
+
+**What it was.** A card builds what a program draws with at its first draw, and for the canvas apart. The shutters had that made ahead; the prints had not, for it wipes the picture that stands.
+
+**Built** ([`src/page-copies.js`](src/page-copies.js); `prepareList`, [`src/disc.js`](src/disc.js)). A page that has rested for a second makes these draws under its own picture, painted over them at once; not under a hand, Play or out of sight. Where its record of earlier visits, or the first draws' time, says that the system has kept the programs (`createPace`, [`src/first-draw.js`](src/first-draw.js)), that is after 0.2 s, and beside the Jets and the Clocks too, where only what the record names is drawn with.
+
+| Pictures of the canvas at a press, Chrome on the mini | before the mesh | with it | now |
+| --- | ---: | ---: | ---: |
+| `2222`: Quotient → Pebbles; Pants → Rings | 2, 3; 0 to 6 | 2 to 13; 2 to 10 | 0; 0 |
+| `2222`: Weave → Quotient; Clocks → Quotient | 2; 4 | 2 to 4, once 39; 2, 3 | 0; 0 |
+| a ball: Clocks → Quotient, first visit; coming back | 10; – | 8 to 11; 3 to 6 | 9; 0 |
+| coming back, eight others, twice | | 0 to 4 | 0 |
+| the phone's size and card's name: six at rest; four out of the Jets or Clocks | 1 to 4; 3 to 8 | 1 to 5; 1 to 9 | 0; 3 to 8 |
+| twelve after 4 and 10 s; eight with programs new to the card | | 1 to 4; 1 to 19 | 0; 0 |
+
+**Checks.** 147 pairs on a card played in Node: 309 pictures of the canvas, now 19, none worse. Six in the Mac's WebKit: 1 or 2, now none but a ball's first. No frame of eleven views at rest shows a first draw. Thirteen unit tests; the two checks that wavered wait for the painter.
+
+By principle: 0, 1, the class; 7, the picture stands; 8, first picture and drag as before, nothing asked for at rest; 10, the meters count none of it; 11, below.
+
+**Known.** On a card new to the programs a press out of the Jets waits as before (20 pictures), a change of surface in the first seconds up to 0.3 s longer. Where the system has kept the Jets' programs alone, the first press holds them up to 0.44 s (in Node). Beside the Jets the Pattern's painter, 31 MB, comes three seconds sooner.
+
+**Not tried.** His devices.
+
+**Waiting for his look** · the laptop, Chrome, just opened: [`2222` in the Quotient](https://yaroslavvb.github.io/orbiflow/#k=2222&print=quotient), then the Weave.
