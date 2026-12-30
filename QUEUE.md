@@ -1356,6 +1356,17 @@ Found while the Jets were given nozzles of 0.8 to open with (`REQUESTS.md`, p-7b
 - *What may do.* In each frame one more picture, small, about the place that the figure enlarges most on the side that is seen (`finePlaces`, `src/fine-pictures.js`, knows such places). A larger picture for all would cost the card four times as much, and a busier card loses more pictures on his laptop (Hub #624).
 - *Done when* no figure of the catalogue has more than 2 px to a texel there where it is seen, for no more than 2 ms of the card a frame.
 
+### 76. What a picture asks the card for (29 December)
+
+Found while the flat Quotient was made one mesh (`REQUESTS.md`, n-1229-164402).
+
+- **Places written into a buffer that the card may still read.** The flat Quotient did it 37 times a picture; `src/chain-gl-flat.js` has three buffers in turn now. The other prints of the strands' painter still do it, counted at the phone's size: the Kagome 6 to 11 times a picture, the Pebbles of `o` and `2222` 8 and of the other wallpapers 6, Drops and the Weave 6 to 8, the Ripples 2 to 8, Rings and the Chainmail 3 or 4; and the Pebbles of `∗∗` and its like while a stone is chosen. The sheets of the hyperbolic plane (`src/chain-gl-sheets.js`) write once a picture, always into the same buffer. Nobody has seen any of these stand on a phone. Begin with a visit to them on the Pixel 10, and the telemetry's draws and queue of the card.
+- **What asks for the most calls now**, by `data/budgets.json` on the phone's class: Unfold's open copies of `23∞` in the Jets, 9,700 a frame under a hand; Draw on `3333` with three colors 5,800 under Play, 2,400 without, and 2,500 on `o3×`; the Surface and the scissors on it under a hand 500 to 2,000, in up to 330 passes a frame; Zip it up 500 to 1,300. By the count of 29 Dec the Jets on the ball of `432` with halves and time turned round, 1,750 in 106 draws.
+- **Every other view makes one program more than its budget says.** Clean main at `b9582a2` was two over, just under what may be; with `flatSheet` it is three. The views of the gate's sample that go over have new numbers; the night's run over all of them will name the others, and they are to be set then.
+- **The canvas's softer picture between two prints that share no program.** The first time that a device draws with a program on the canvas, the print that needs it is the 2D canvas's for one to seven pictures. The shutters have a way round it (`chain-gl-programs.js`, `underPicture`: a page at rest paints its picture once more over that draw), the prints have not. On the flat plane it is `flatSheet`, `comma` and `ribbon`; on the hyperbolic one the sheets'. He has not named it, and a second visit that has come to rest has none.
+
+**Done when** each is mended, or tried on the Pixel 10 and found right.
+
 ## Waits on his word
 
 - **Targets** (the report's decision 1). His latest words set zero skips and pops except in the Jets, on the
