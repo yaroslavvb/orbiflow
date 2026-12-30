@@ -7,7 +7,7 @@ import { shader } from './_glsl-card.js';
 import { byTiles } from './_slid.js';
 import { rng } from './support.js';
 import { precoded } from '../tools/jets-list.mjs';
-import { cutsOf, doCut, makeModel, pan, parseSignature, refresh, setLen, setTw, settle } from '../src/model.js';
+import { cutsOf, doCut, makeModel, pan, parseSignature, piecesOf, refresh, setLen, setTw, settle } from '../src/model.js';
 import { FLIP_X, I3, ORIGIN, apply, dist, inv, mdot, mul, toOrigin, unitPt } from '../src/hyp.js';
 import { COLLAR, CUSP, FUNNEL, MOST_SIDES, coverOf, shapeNow, slideMap } from '../src/slide-map.js';
 import { coshGapLe } from '../src/tile-walk.js';
@@ -77,6 +77,25 @@ test('a slider pulled from end to end turns no place over either', () => {
   }
 });
 
+test('nothing is torn: two places side by side, one on either side of a tile\'s side or of the segment between two cone points of order 2, were side by side before, under a Length and a Twist from the view that a surface opens in', () => {
+  // (the tiles beside one another are asked for above, but for one with nothing in it, two cone points of order 2 and their cut. 22∗∞ opens with that line through the middle of the pane, which was to stay: so the ink on either side of it stayed too, and was
+  // cut in two along the line, by .14 of the plane's unit under a Twist of .06. Found Tue 29 Dec 2026)
+  let places = 0, flat = 0; const e = 1e-5;
+  for (const [sig, ends] of [...HYP.map((s) => [s]), ['22*2'], ['22*3'], ['22xx', 1], ['22**', 1], ['o22', 1], ['222f', 1], ['222x', 1], ['22222', 1], ['3333', 1]]) {
+    const m = makeModel(parseSignature(sig)); if (ends) { const [x, y] = piecesOf(m).find((p) => p.ends.length > 3).ends; doCut(m, x, y); } refresh(m);
+    const cuts = cutsOf(m).map((c) => ({ ...c }));
+    for (const [set, id, from, to] of [[setLen, cuts[0].id, cuts[0].len, 1.1 * cuts[0].len], ...cuts.filter(twists).map((c) => [setTw, c.id, c.tw || 0, (c.tw || 0) + 0.06])]) {
+      const mid = middleOf(m), was = shapeNow(m.geo); set(m, id, to, true); refresh(m); const { geo } = m, map = slideMap(geo, was, mid), one = { y: m.st.root, par: 0, A: geo.C[m.st.root], B: was.C[m.st.root] }, far = (R) => (_, A) => A[8] < Math.cosh(R), onto = byTiles({ map, tiles: [map.tiles(one, far(3.4))] });
+      for (const { y, A } of map.tiles(one, far(1.5))) for (let k = 0; k < map.hexes[y].m; k++) for (const t of [0.2, 0.7]) {
+        const h = map.hexes[y], at = onSide(h, k, t), [p, q] = [1, -1].map((by) => onto(apply(A, unitPt([0, 1, 2].map((i) => at[i] + by * e * h.lines[k][i]))))); if (!p || !q) continue;
+        places++; if (h.isFlat) flat++; assert.ok(dist(p, q) < 10 * e, `${sig}${ends ? ', cut' : ''}, the ${set === setTw ? 'Twist' : 'Length'} of ${id}: torn by ${dist(p, q).toFixed(3)}`);
+      }
+      set(m, id, from, true); refresh(m);
+    }
+  }
+  assert.ok(places > 6000 && flat > 1000, `${places} places, ${flat} of them on such a segment`);
+});
+
 test('it carries the one group of the pattern into the other: two ways to one tile lead to one place', () => {
   const near = (A, B) => { const p = unitPt([0.11, 0.07, 1.01]); return Math.max(dist(apply(A, ORIGIN), apply(B, ORIGIN)), dist(apply(A, p), apply(B, p))); };
   let laws = 0;
@@ -135,7 +154,9 @@ test('the walls of the new piece go into the group of the one before, a place in
           const q = foldPoint(a, Q2, 60).q; assert.ok(Math.min(dist(home, q), ...a.walls.map((v) => dist(apply(v.g, home), q))) < 2e-4, `${says}: over a wall the ink is another`); over++;
         }
       }
-      if (way !== 'let go') { const P = apply(pb.M, ORIGIN), Q = byTiles(all)(P); assert.ok(Q && dist(Q, apply(pa.M, ORIGIN)) < (way === 'Twist' ? 1e-6 : 0.04), `${says}: the middle has gone ${Q && dist(Q, apply(pa.M, ORIGIN))}`); }
+      // (on or close by a line that a Twist slides along with nothing on its other side the middle goes too, no farther than the two cone points on that line)
+      const goes = way === 'Twist' && a.shape.sides[c.id].some(({ y }) => a.shape.hex[y].flat) ? 0.06 * c.len : 0;
+      if (way !== 'let go') { const P = apply(pb.M, ORIGIN), Q = byTiles(all)(P); assert.ok(Q && dist(Q, apply(pa.M, ORIGIN)) < goes + (way === 'Twist' ? 1e-6 : 0.04), `${says}: the middle has gone ${Q && dist(Q, apply(pa.M, ORIGIN))}`); }
       if (way === 'Twist') setTw(m, c.id, c.tw, true); else setLen(m, c.id, c.len, true); refresh(m);
     }
   }

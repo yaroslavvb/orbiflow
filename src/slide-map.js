@@ -27,6 +27,8 @@ export const NO_END = 0, COLLAR = 1, CUSP = 2, FUNNEL = 3;
 const NEAR_NOUGHT = 1e-9;
 /** A collar goes no farther than this share of the way to what is beside it: it must not reach a cone point, a mirror or the next collar (skin-map.js, SHORT_OF). */
 const SHORT_OF = 0.95;
+/** The collars are made narrower for what stands in the middle of the pane, but to no less than this share of their room. */
+const SPARED = 0.4;
 /** By which part of the whole a Twist slides the ink at the depth r of a collar, from the cut (0) to the rim (1), where it begins from nothing without a bend. All of the way in nearly even steps, for the steepest one draws the ink out the most. */
 export const slid = (r) => (r < 1 ? 1 - 1.25 * r + 0.25 * r ** 5 : 0);
 const STEEPEST = 1.25;
@@ -119,17 +121,18 @@ function roomAt({ hex }, y, i) {
 
 /**
  * The collars of each hexagon where a Twist slides something between the two shapes: [y] → [{ i, K, Ki, by, wide }], as in hexOf. The two sides of a cut take of the way what their collars are wide.
- * `mid`: the place in the middle of the pane, { y, p }, in the hexagon of the shape that was. What stands there does not go, so the collar ends short of it.
+ * `mid`: the place in the middle of the pane, { y, p }, in the hexagon of the shape that was. What stands there does not go, so the collar ends short of it, where there is room for the ink to go all the same.
  */
 function collarsOf(now, was, mid) {
   const { st, hex, sides, Ci } = was, out = st.pants.map(() => []);
   for (const [c, { len, tw }] of Object.entries(st.cuts)) {
     const by = ((tw || 0) - (now.st.cuts[c].tw || 0)) * len, [a, b] = sides[c] || [];
     if (!(Math.abs(by) > 1e-12) || !a || !b) continue;
-    const wide = [a, b].map(({ y, i }) => {
-      const room = roomAt(was, y, i);
-      return mid?.y === y ? Math.min(room, 0.9 * Math.asinh(Math.abs(mdot(mid.p, apply(Ci[y], hex[y].end[i].n))))) : room;
-    });
+    const rooms = [a, b].map(({ y, i }) => roomAt(was, y, i)), sum = (l) => l[0] + l[1];
+    let wide = [a, b].map(({ y, i }, side) => (mid?.y === y ? Math.min(rooms[side], 0.9 * Math.asinh(Math.abs(mdot(mid.p, apply(Ci[y], hex[y].end[i].n))))) : rooms[side]));
+    // (two cone points of order 2 have nothing in their own piece, whose cut runs from the one to the other and back: there all of the way is the other side's. With the middle of the pane on that line, as 22∗∞ opens, or close by it, the
+    // ink had no room left to go along in, and was cut in two along the line. So the middle goes with it there, as the two cone points do)
+    if (sum(wide) < SPARED * sum(rooms)) wide = rooms;
     [a, b].forEach(({ y, i }, side) => {
       if (!(wide[side] > 1e-6)) return;
       const add = (at, K) => out[y].push({ i: at, K, Ki: inv(K), by: (by * wide[side]) / (wide[0] + wide[1]), wide: wide[side] }), { K } = hex[y].end[i];
