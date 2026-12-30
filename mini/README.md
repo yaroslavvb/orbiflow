@@ -208,7 +208,7 @@ In Chrome and in the iPad app a picture is drawn right after the browser has tak
 
 The star marks what a page cannot know. A browser can lose a picture that came in time, on the M5 up to fifteen in a second, and nothing in the page tells of it. A [small program](https://github.com/yaroslavvb/orbiflow/tree/main/tools/frame-truth) on the same Mac can look at the middle of the picture (`--picture`) and tell us. Then the star goes, and the line counts those too. Without that word it keeps two squares of its own on the screen, which see only some of them, and the star stays. The Macs that [screen.js](meter/screen.js) names listen in Chrome without being asked, and any other browser after one visit with `#sync=screen`. `#sync=noscreen` stops it. Click the line to count from zero.
 
-Only the two published pages and the iPad app report, under `orbiflow-mini`, and never a driven browser. A report has the numbers of the pictures that moved and the link of the view, which says where the camera stood. It never has a picture.
+Only the two published pages and the iPad app report, under `orbiflow-mini`, and never a driven browser. A report has the numbers of the pictures that moved, the link of the view, which says where the camera stood, and what the graphics card said of a view that it refused. It never has a picture.
 
 ## Links
 

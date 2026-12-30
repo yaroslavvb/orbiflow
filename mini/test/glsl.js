@@ -94,7 +94,8 @@ const card = 'true false uv result gl_FragCoord texture textureLod textureGrad t
 
 function read(text, given) {
   const code = Array.from(text.matchAll(pattern), ([, token]) => token).filter(Boolean);
-  const types = new Set(['float', 'int', 'bool', 'void', 'sampler2D', 'ivec2', ...Object.keys(lists)]);
+  const samplers = ['sampler2D', 'sampler2DArray'];
+  const types = new Set(['float', 'int', 'bool', 'void', 'ivec2', ...samplers, ...Object.keys(lists)]);
   const known = new Set([...card, ...types, ...Object.keys(library), ...Object.keys(given)]);
   const uniforms = [];
   const reads = {}; // the names from outside that a function reads, by those that have a body
