@@ -20,6 +20,7 @@ import { FLOW_PLANE_FAST_FS } from './chain-gl-shaders.js';
 import { HOLD_PROGRAMS } from './fluid-hold-shaders.js';
 import { TURN_PROGRAMS, TURN_ON, turnOnBall } from './fluid-turn-shaders.js';
 import { FAR_PROGRAMS, FAR_ON, farOnBall } from './fluid-far-shaders.js';
+import { SLIDE_PROGRAMS } from './fluid-slide-shaders.js';
 import { CHART_PROGRAMS } from './fluid-shaders-chart-shut.js';
 import { LIGHT_PROGRAM } from './fluid-display-mip.js';
 import { turnFor } from './tc-turn.js';
@@ -81,6 +82,7 @@ const SPECS = {
   ...under('hold', HOLD_PROGRAMS),
   ...under('turn', TURN_PROGRAMS),
   ...under('far', FAR_PROGRAMS),
+  ...under('slide', SLIDE_PROGRAMS),
 };
 
 /**
@@ -114,7 +116,7 @@ const coreList = () => [
 
 const named = (head, parts) => Object.values(parts).map((name) => `${head}.${name}`);
 /** Those of the pressure's far part, on a flat and on a hyperbolic piece; and those of time that runs backwards, on either. */
-const FAR = Object.fromEntries(Object.entries(FAR_ON).map(([kind, parts]) => [kind, named('far', parts)])), FILM = named('turn', TURN_ON);
+const FAR = Object.fromEntries(Object.entries(FAR_ON).map(([kind, parts]) => [kind, named('far', parts)])), FILM = named('turn', TURN_ON), SLIDE = Object.keys(SLIDE_PROGRAMS).map((name) => `slide.${name}`);
 
 const typeOf = (d) => (d?.frieze ? 'frieze' : d?.rosette ? 'rosette' : 'wallpaper');
 
@@ -330,19 +332,29 @@ export function installPrograms(ctx) {
     return p;
   }
 
+  /** Whether one of those that show a slider at every picture (fluid-slide-gl.js) is still to come, once the scissors are on: then the sliders are there to be pulled. */
+  const slidesAwaited = () => !gone() && ctx.currentDomain?.kind === 'H' && ctx.handNear('sliders') && SLIDE.some(lacks);
+  /** A step of making them, before all else that is made at idle, and on any card. False: none is to be made. */
+  function bringSlides() {
+    if (!slidesAwaited()) return false;
+    waitedProgram(SLIDE.find(lacks));
+    return true;
+  }
+
   /**
    * One step of making them, for an idle moment: the card is given one to link, and is asked nothing. Not in the page where the card
    * does not say when a program is linked: there the picture would stand until it is.
    */
   function warmLazyProgramsStep() {
     if (gone()) return;
+    if (bringSlides()) return;
     if (ctx.hasParallelCompile) {
       // (one is begun in a step, and not all of them at once: where the surface had just been changed under Play, a frame
       //  had ten to begin. One that failed is not begun again)
-      const views = forViews(), isNew = (key) => !lazyBegun.has(key) && !programs[key] && !lazyPending.some((it) => it.key === key) && mayComeAhead(specOf(key));
-      const next = views.find(isNew) ?? LAZY_WARM_LIST.find((entry) => isNew(entry.key) && !notNow(entry))?.key;
+      const near = forViews(), isNew = (key) => !lazyBegun.has(key) && !programs[key] && !lazyPending.some((it) => it.key === key) && mayComeAhead(specOf(key));
+      const next = near.find(isNew) ?? LAZY_WARM_LIST.find((entry) => isNew(entry.key) && !notNow(entry))?.key;
       if (next) { if (mayBegin()) { lazyBegun.add(next); lazyPending.push({ key: next, st: stage(next), made: null }); } }
-      else if (views.length) waitedProgram(views[0]);      // (they are linked, and drawn with one after another)
+      else if (near.length) waitedProgram(near[0]);      // (they are linked, and drawn with one after another)
       else drawPutOff();
       return;
     }
@@ -677,6 +689,10 @@ export function installPrograms(ctx) {
     /** One of the pressure's far part (fluid-gl-far.js), and one of the film run backwards (fluid-turn-gl.js), whose table on a hyperbolic piece is the hand's: both for a step too. */
     farProgram: (name) => orRefused('far.' + name),
     turnProgram: (name) => orRefused(name === 'table' ? 'hold.table' : 'turn.' + name),
+    /** One by which the pictures of a piece go over to the shape that a slider gives it (fluid-slide-gl.js), or null while it is being made. */
+    slideProgram: (name) => waitedProgram('slide.' + name, 1),
+    /** (Whether one is still to come the loop asks too: a print that sleeps draws no picture, and none would ever be made there before the slider is pulled.) */
+    slidesAwaited, bringSlides,
     /** Those of the far part on a ball, and of the film where it opens with a time reversal, for the ball's own first batch (fluid-sphere-gl.js): each with its first draws, and what takes it. */
     ballPrograms(d, flowW, inkW) {
       const keys = [...(ctx.farOn ? named('far', farOnBall(flowW)) : []), ...(turnFor(d) ? named('turn', turnOnBall(flowW, inkW)) : [])].filter(lacks);

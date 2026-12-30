@@ -2,7 +2,7 @@
 // of a place: what a wrong sign, a matrix the wrong way round or a missing factor does to the picture is seen without a card.
 //
 //   const run = glsl(source);                       // the text of a fragment shader (#version 300 es)
-//   run({ uGain: 1, uMask: picture, … }, [x, y])    // the uniforms by name, gl_FragCoord.xy; gives { o: [r, g, b, a] }, each output by its name
+//   run({ uGain: 1, uMask: picture, … }, [x, y])    // the uniforms by name, gl_FragCoord.xy; gives { o: [r, g, b, a] }, each output by its name, or {}: it lays nothing there
 //   run.uniforms                                   // what it declares: [{ type, name, many }]
 //
 // A number is a number, a vector an array, a matrix { m } with its nine numbers by columns, as a uniform is given. A sampler is an object
@@ -14,7 +14,7 @@
 import { saidOnce } from './_glsl-card.js';
 
 const TOKEN = /\s+|(\d+\.\d*(?:[eE][-+]?\d+)?|\.\d+(?:[eE][-+]?\d+)?|\d+(?:[eE][-+]?\d+)?)|([A-Za-z_]\w*)|(\+\+|--|[-+*/]=|[=!<>]=|&&|\|\||[-+*/%^<>=!?:;,.(){}[\]])/gy;
-const TYPES = new Set(['void', 'float', 'int', 'bool', 'vec2', 'vec3', 'vec4', 'ivec2', 'ivec3', 'mat3', 'mat4', 'sampler2D', 'samplerCube', 'sampler2DArray']);
+const TYPES = new Set(['void', 'float', 'int', 'bool', 'vec2', 'vec3', 'vec4', 'ivec2', 'ivec3', 'mat2', 'mat3', 'mat4', 'sampler2D', 'samplerCube', 'sampler2DArray']);
 const PRECEDENCE = { '||': 1, '&&': 2, '^': 3, '==': 4, '!=': 4, '<': 5, '>': 5, '<=': 5, '>=': 5, '+': 6, '-': 6, '*': 7, '/': 7, '%': 7 };
 const PLACES = { x: 0, y: 1, z: 2, w: 3, r: 0, g: 1, b: 2, a: 3 };
 
@@ -40,10 +40,11 @@ function times(a, b) {
 
 /** What the made functions call by $: the arithmetic, and the language's own functions. */
 const LIB = {
+  GONE: Symbol('discard'),
   add: each((a, b) => a + b), sub: each((a, b) => a - b), mul: times, div: each((a, b) => a / b), rest: each((a, b) => a % b), neg: each((a) => -a),
   get: (v, names) => (names.length === 1 ? v[PLACES[names]] : [...names].map((n) => v[PLACES[n]])),
   put(v, names, x) { const out = v.slice(); [...names].forEach((n, i) => { out[PLACES[n]] = names.length === 1 ? x : x[i]; }); return out; },
-  float: (x) => +x, int: (x) => Math.trunc(x), dFdx: null, dFdy: null, mat3: (...v) => ({ m: v.flat() }), mat4: (x) => [0, 1, 2, 3].map((c) => [0, 1, 2, 3].map((r) => (r === c ? x : 0))), greaterThan: each((a, b) => a > b), any: (v) => v.some(Boolean), vec2: made(2), vec3: made(3), vec4: made(4), ivec2: made(2, true), ivec3: made(3, true),
+  float: (x) => +x, int: (x) => Math.trunc(x), dFdx: null, dFdy: null, mat2: (a, b, c, d) => [[a, b], [c, d]], mat3: (...v) => ({ m: v.length === 1 ? [v[0], 0, 0, 0, v[0], 0, 0, 0, v[0]] : v.flat() }), mat4: (x) => [0, 1, 2, 3].map((c) => [0, 1, 2, 3].map((r) => (r === c ? x : 0))), greaterThan: each((a, b) => a > b), any: (v) => v.some(Boolean), vec2: made(2), vec3: made(3), vec4: made(4), ivec2: made(2, true), ivec3: made(3, true),
   dot, length, normalize: (a) => { const l = length(a); return a.map((x) => x / l); },
   cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
   inversesqrt: each((x) => 1 / Math.sqrt(x)), fract: each(fract), mod: each((x, y) => x - y * Math.floor(x / y)), clamp: each(clamp),
@@ -146,6 +147,7 @@ function translate(source) {
     if (has('return')) { const value = has(';') ? '' : (() => { const e = expression(); eat(';'); return e; })(); return `return ${given(value)};`; }
     if (has('break')) { eat(';'); return 'break;'; }
     if (has('continue')) { eat(';'); return 'continue;'; }
+    if (has('discard')) { eat(';'); return 'throw $.GONE;'; }
     has('const');
     const out = isType() ? declaration() : assignment();
     eat(';');
@@ -188,7 +190,7 @@ function translate(source) {
 
 /** What a uniform is, of the numbers a card is given for it: an array of vectors by their size, a matrix by its columns. */
 function given({ type, many }, value) {
-  if (type === 'mat3') return { m: Array.from(value.m || value) };
+  if (type === 'mat3') return many ? Array.from({ length: value.length / 9 }, (_, i) => ({ m: Array.from(value.slice(9 * i, 9 * i + 9)) })) : { m: Array.from(value.m || value) };
   const size = { vec2: 2, vec3: 3, vec4: 4 }[type];
   if (!many || !size) return value;
   return Array.from({ length: value.length / size }, (_, i) => Array.from(value.slice(size * i, size * i + size)));
@@ -197,7 +199,7 @@ function given({ type, many }, value) {
 export function glsl(source) {
   const { uniforms, outs, code } = translate(source);
   const names = uniforms.map((u) => u.name), body = `let $r, gl_FragCoord${outs.map((o) => `, ${o} = [0, 0, 0, 0]`).join('')};\nlet ${names.join(', ')};\n${code.join('\n')}
-return ($u, $at) => { ({ ${names.join(', ')} } = $u); gl_FragCoord = [$at[0], $at[1], 0, 1]; main(); return { ${outs.join(', ')} }; };`;
+return ($u, $at) => { ({ ${names.join(', ')} } = $u); gl_FragCoord = [$at[0], $at[1], 0, 1]; try { main(); } catch (e) { if (e !== $.GONE) throw e; return {}; } return { ${outs.join(', ')} }; };`;
   // (a picture may be drawn by the same program as the one it is read for: each call that comes within another has a copy of its own)
   const make = new Function('$', body), copies = [], sloped = /\bdFd[xy]\b/.test(plain(source));
   let within = 0;

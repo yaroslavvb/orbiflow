@@ -361,9 +361,19 @@ export function createSparkSystem(deps) {
     stateFbo.swap();
   }
 
-  /** `ways`: from the old piece's frame to that of the new one's first sheet, for each of the sheets that the old one had, or once; `spread`: over all of the new one's sheets (tc-inks.js, specksBetween). */
-  function remapH(oldDomain, newDomain, { ways, spread }, mat3Scratch) {
-    if (!ok || !stateFbo || !(specks.n > 0)) return;
+  /** Is there anything in the row: a speck, or a spark that is alive? */
+  const hasRow = () => !!(ok && stateFbo && (specks.n > 0 || deps.getSimTime() < aliveUntil));
+  /** What the sparks have drawn, where any of it is seen; and another picture as large for it, in exchange for that one (fluid-slide-gl.js). */
+  const drawn = () => (ok && inkFbo && (glowUntil > 0 || inkDirty) ? inkFbo : null);
+  function takeDrawn(fbo) { const was = inkFbo; inkFbo = fbo; return was; }
+
+  /**
+   * `ways`: from the old piece's frame to that of the new one's first sheet, for each of the sheets that the old one had, or once; `spread`: over all of the new one's sheets (tc-inks.js, specksBetween). `places`: instead of those, a picture laid out as the old
+   * piece's, with where each of its places lies on the disc of the new one (fluid-slide-gl.js): by that the living sparks go over too.
+   */
+  function remapH(oldDomain, newDomain, { ways, spread }, mat3Scratch, places = null) {
+    if (places) births.forget();                 // (they were to be born on the old piece)
+    if (!ok || !stateFbo || !(places ? hasRow() : specks.n > 0)) return;
     const gl = deps.getGl();
     const remapP = deps.ensureRemapP();
     if (!remapP || remapP.u.uRemapInv == null) return;
@@ -378,6 +388,8 @@ export function createSparkSystem(deps) {
     gl.uniform2f(u.uOldDomHalf, oldBox.hx, oldBox.hy);
     bindInks(gl, u, newDomain.colorSym || null, null);
     if (u.uSpread != null) gl.uniform1i(u.uSpread, spread ? 1 : 0);
+    if (u.uByPlaces != null) gl.uniform1i(u.uByPlaces, places ? 1 : 0);
+    if (places) { gl.uniform1i(u.uPlaces, places.attach(2)); remapState(u); return; }
     remapState(u, ways.length, (s) => {
       gl.uniformMatrix3fv(u.uRemapInv, false, deps.toColMajor3(ways[s], mat3Scratch));
       if (u.uOldSquare != null) gl.uniform3f(u.uOldSquare, s % was, Math.floor(s / was), was);
@@ -471,7 +483,7 @@ export function createSparkSystem(deps) {
     initFbos,
     resizeGridFbos,
     remapOldInk,
-    remapH,
+    remapH, hasRow, drawn, takeDrawn,
     remapE,
     layAgain,
     resetOnInit: resetState,

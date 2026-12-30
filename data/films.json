@@ -42,22 +42,22 @@
     "flow": 1,
     "solver": {
       "src/fluid-shaders-sim.js": "f5c7d2871d",
-      "src/fluid-shaders-common.js": "e8f0cf0a15",
-      "src/fluid-shaders-fold.js": "953f6608cd",
+      "src/fluid-shaders-common.js": "a8f377923b",
+      "src/fluid-shaders-fold.js": "22d2c9d53b",
       "src/fluid-shaders-parts-h.js": "87db5eef3c",
       "src/fluid-shaders-flow-h.js": "ffce37e6ae",
-      "src/fluid-shaders-splat.js": "fa04a4ff97",
+      "src/fluid-shaders-splat.js": "b7e8a2cbb6",
       "src/fluid-far-gl.js": "b8d949bbdd",
       "src/fluid-far-shaders.js": "3e0977df33",
       "src/fluid-gl-far.js": "1c49ffd3a6",
       "src/fluid-gl-step.js": "1eb917d8b3",
       "src/fluid-substeps.js": "5bbf50d2cb",
       "src/fluid-quality.js": "7a9e86e845",
-      "src/fluid-cusp-gl.js": "89815ce19a",
-      "src/fluid-cusp-shaders.js": "26f7fcbefe",
-      "src/fluid-cusp-splats.js": "3b23aaac10",
+      "src/fluid-cusp-gl.js": "692c564fda",
+      "src/fluid-cusp-shaders.js": "8597b95e62",
+      "src/fluid-cusp-splats.js": "d5726b211f",
       "src/fluid-cusp-step.js": "93721e9a22",
-      "src/fluid-gl-splats.js": "1108a87980",
+      "src/fluid-gl-splats.js": "9f1bb3b155",
       "src/fluid-hold-gl.js": "9cb6da0c24",
       "src/fluid-hold-shaders.js": "8d08f68d36",
       "src/plan-fluid-step.js": "f6df345040",
@@ -66,7 +66,7 @@
       "src/fluid-turn-shaders.js": "63fcf06865",
       "src/fluid-feed.js": "c938fb854e",
       "src/fluid-domain-copies.js": "5b084c5036",
-      "src/jet-packets.js": "13f3932b16",
+      "src/jet-packets.js": "155e454c7e",
       "src/jet-look.js": "69141f5a82",
       "src/tc-turn.js": "8a9841bef6"
     },
@@ -580,6 +580,6 @@
         "change": 0.0177
       }
     },
-    "same": "the ink alone has changed (Wed 30 Dec 2026, Hub #633): two late programs carry and mend the ink that a closed shape wears, and its streams are laid as ribbons; no program that the velocity goes through is another, and those of before are the same letter for letter"
+    "same": "the ink alone has changed (Wed 30 Dec 2026, Hub #646 and #655): under a slider it has another way to the next shape, and a narrow nozzle lays it elsewhere, longer, and wider where it is black. The flow of sixteen views with a time reversal, solved and then run for 150 steps on one graphics card, is main's to the last bit"
   }
 }

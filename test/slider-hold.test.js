@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { patternUnder } from './_pattern-hand.js';
+import { byTiles } from './_slid.js';
 import { rng } from './support.js';
 import { precoded } from '../tools/jets-list.mjs';
 import { cutsOf, deepestCusp, doCut, makeModel, pan, parseSignature, rangeOf, refresh, setLen, setTw, settle, shift, turnHeld } from '../src/model.js';
@@ -323,6 +324,33 @@ test('a speck of ink stays on its place of the pattern while its piece is made a
     n++;
   }
   assert.ok(n > 50, `${n} runs`);
+});
+test('a speck of ink three units off the middle stays on its cone point, or on the foot of its seam, through a stroke of a Length and of a Twist: each new piece has the ink of the last one tile by tile', () => {
+  // (On the cut that a Twist slides along the ink of the two sides meets half-way. QUEUE.md, 62: until Tue 29 Dec 2026 a piece had it by one motion, which is right in the middle of the pane alone: three units off the ink had left its cone point by up to 1.3 with one new piece)
+  let n = 0, byOne = 0;
+  for (const [sig, cut] of [['oo'], ['o33'], ['x*23'], ['2i3i'], ['3333', 1], ['22222', 1], ['*2223'], ['off']]) for (const twist of [false, true]) {
+    const m = makeModel(parseSignature(sig)); if (cut) doCut(m, { f: 0 }, { f: 1 });
+    const [set, id, v, by] = slidersOf(m).find(([set]) => set === (twist ? setTw : setLen)) || []; if (!set) continue;
+    let queue = null, came = 0;
+    const loop = { fluidDomain: null, fluidDomainKey: '', stepFrame: 0, jetSet: null }, dom = createLoopDomain({
+      deps: quiet({ getModel: () => m, getPrintKind: () => 'jets' }), host: quiet({ perf: quiet(), spans: {}, scheduleLater: (_, f) => { queue = f; }, unscheduleLater: () => { queue = null; }, isPrintPaused: no }), loop, devLoop: {}, showEngine() {}, ui: quiet({ isStale: no }),
+      ask: { isWaves: no, isJetsOn: yes, isClocksOverlay: no, usesFluidLayer: yes, overlayEngaged: no, engineLive: yes }, settings: quiet({ buildSet: () => null }), solve: quiet(), strokeRound: quiet(),
+      fluidGL: quiet({ setDomain(piece, { over, remapM }) {
+        if (!over) return;
+        const { slide, from, to } = over, onto = byTiles(slide), was = slide.from, middles = (d, y) => d.shape.hex[y].end.filter((e, k) => e.kind !== 'cusp' && !(twist && m.st.pants[y][k].c === id)).map((e) => apply(d.shape.Ci[y], e.kind === 'cone' ? e.P : e.a)); came++;
+        // (the same tiles of the picture as the slider has it now, and as the shape of the last piece has it: from tile to tile by the same steps)
+        for (const t of slide.map.tiles({ ...slide.one, B: mul(inv(from), slide.one.B) }, (_, A) => A[8] < Math.cosh(4))) middles(piece, t.y).forEach((p, i) => {
+          const at = apply(t.A, p), far = dist(ORIGIN, at); if (far < 2.5 || far > 3.5) return;
+          const q = foldPoint(piece, apply(to, at)).q, stood = apply(mul(from, t.B), middles(was, t.y)[i]), off = apartIn(was, onto(q), stood); n++; byOne = Math.max(byOne, apartIn(was, apply(remapM, q), stood));
+          assert.ok(off < 2e-5, `${sig}, ${twist ? 'a Twist' : 'a Length'}: ${off.toFixed(4)} from its place, ${far.toFixed(1)} off the middle`);
+        });
+      } }),
+    });
+    dom.ensure();
+    for (let i = 1; i <= 24; i++) { loop.stepFrame++; set(m, id, v + i * by * (twist ? 1 : 0.5)); refresh(m); dom.ensure(true); const f = queue; queue = null; if (f?.()) queue = f; }
+    assert.ok(came >= 2, `${sig}: ${came} pieces`);
+  }
+  assert.ok(n > 600 && byOne > 0.3, `${n} places; by one motion up to ${byOne.toFixed(2)} off`);
 });
 test('and it goes on with the picture as Play does after the slider\'s last step, as Play tries its way on the surface itself and takes it back, and as a step that led too deep into a cusp is taken back', () => {
   // (Play stands for whoever moves the picture, as above. These are the ways in which the page puts its view, and by each of them the slider's hold had lost the picture: till the next piece came the ink stood aside by up to 0.12. A step into a cusp is

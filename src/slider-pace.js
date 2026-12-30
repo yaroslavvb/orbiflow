@@ -16,7 +16,9 @@
 // coordinates: it shears with the twist and is not sampled again. Such a piece is made whole in one turn, and follows
 // every frame while a whole rebuild stays under SLIDER_FAST_MS[0]; every second or third frame where a slower machine
 // takes longer. A hyperbolic piece takes 1.7 to 2.1 ms on the same machine, and each time its ink is sampled again into
-// the new piece, which softens it a little: it keeps the six frames (QUEUE.md, item 23).
+// the new piece, which softens it a little. So there the fluid stays on the piece that the stroke began on, and every picture
+// shows it in the shape of now (fluid-loop-slide.js); it goes over to a new piece once the slider rests, or its ink is drawn
+// out too far. What cannot be shown so keeps the six frames.
 
 /**
  * Frames the loop lets pass after a rebuild before it begins the next, for a piece that is dear to make or whose ink is
@@ -44,4 +46,18 @@ export function sliderWait(kind, costMs) {
 /** May the next slice of a rebuild run in the turn that has already taken `turnMs`? Where it may not, it waits a frame. */
 export function sliceSharesTurn(kind, turnMs) {
   return kind === 'E' && typeof turnMs === 'number' && turnMs >= 0 && turnMs < SLIDER_TURN_MS;
+}
+
+// ---- a hyperbolic surface, whose fluid stays where it is under the slider (fluid-loop-slide.js)
+
+/** Frames that the slider has stood before the fluid goes over to the piece of its shape: nobody sees it, but it is a sampling more, and a slow hand rests between two steps of the slider for a tenth of a second. */
+export const SLIDE_REST = 18;
+/** How many times as long the slider may make a line of the ink before the fluid goes over: beyond that its jets would be seen to blow in another shape than the picture's, and a texel of it would be that much coarser. */
+export const SLIDE_DRAWN = 1.25;
+/** What the shape of now took to be made, ms, for every picture to have a new one, every second, every third. */
+export const SLIDE_MS = Object.freeze([4, 8, 12]);
+/** Pictures that go by with one shape before the next is made, by what one takes; null where the machine has no room for it, or its card is late (`level` 2, the lowest). */
+export function slideWait(costMs, level = 0) {
+  const i = level >= 2 ? -1 : SLIDE_MS.findIndex((most) => costMs <= most);
+  return i < 0 ? null : i;
 }

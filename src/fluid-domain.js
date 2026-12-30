@@ -113,7 +113,7 @@ export function buildFluidDomain(model) {
     return d;
   }
   const out = kernelDomainH(base, plan);
-  return typeof out === 'string' ? refuse(out) : out;
+  return typeof out === 'string' ? refuse(out) : Object.assign(out, { shape: base.shape });
 }
 
 /** The surface's own piece for the fluid, whatever colouring or timing is on (the dialog reads the generators off it). */

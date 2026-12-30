@@ -356,6 +356,8 @@ export const inkKind = (pkt) => (pkt.inkOnly ? 1 : pkt.inkRate > 1 ? -pkt.inkRat
  *   spotOnWay   how much of a soft spot fluid gets that goes past it, the mean over its way, half of it to either side of the place where it is now. The place is `d2` (squared) from the middle of the spot, `dw` is the product
  *               of the line from there with the way, and `w2` the square of the way's length; `inv`: one over the square of the spot's width. (By the error function, Abramowitz and Stegun's 7.1.27, and over a short way by two terms of the
  *               series: to 1.5 parts in 1000 of a whole spot. It is asked for only where the way comes as near to the spot as a round one is ink at all, for most copies are far from most places)
+ *   asRound     a line from a nozzle that is longer along its jet, or the fluid's way past it, as it lies about a round one: shorter along `l`, the jet's way, which says by its length how much (jet-packets.js, inkLongs; none for a round one).
+ *               `spotAlong`: how much of such a spot the fluid gets
  */
 export const NARROW_INK_GLSL = `
 float inkTimes(float kind, float r, float wide) { return kind < -1.0 ? max(1.0, -kind * r / wide) : 1.0; }
@@ -369,6 +371,8 @@ float spotOnWay(float d2, float dw, float w2, float inv) {
   vec2 part = sign(end) * (1.0 - 1.0 / (q * q));
   return exp(mid * mid - d2 * inv) * 0.8862269 * (part.x - part.y) / l;
 }
+vec2 asRound(vec2 d, vec2 l) { return d - dot(d, l) * l; }
+float spotAlong(vec2 d, vec2 way, vec2 l, float inv) { vec2 a = asRound(d, l), w = asRound(way, l); return spotOnWay(dot(a, a), dot(a, w), dot(w, w), inv); }
 `;
 
 /**

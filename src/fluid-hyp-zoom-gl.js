@@ -14,7 +14,7 @@ import { createZoomInk } from './fluid-gl-ink.js';
 import { streamInkGap, streamInkLate, streamInkRate } from './stream-ink.js';
 import { createZoomState, runSplatChunks, lockFactorNow, smoothCurlScale } from './fluid-zoom-core.js';
 import { createSquareFbo, createZoomRuntime, createZoomFilm, bindFilm } from './fluid-zoom-runtime.js';
-import { zoomPasses, bindZoomShiftExtras, bindStreamInk, prepareZoomStep, runZoomPdeStep } from './fluid-zoom-step.js';
+import { zoomPasses, bindZoomShiftExtras, bindStreamInk, tellLongs, prepareZoomStep, runZoomPdeStep } from './fluid-zoom-step.js';
 import { createHypSync, goesRound, newHypWin, HYP_ZOOM_TAU_S, HYP_ZOOM_MIN_DWELL_S } from './fluid-hyp-zoom-sync.js';
 import { createHypWalls, createCoarseSplat, createFilmFrame } from './fluid-hyp-zoom-parts.js';
 import { createInkGrain, OWN_FADE } from './fluid-hyp-grain.js';
@@ -22,6 +22,7 @@ import {
   HYP_ZOOM_PASSES, HYP_ZOOM_SPLAT_VEL_FS, HYP_ZOOM_SPLAT_DYE_FS, SPLAT_BLIT_FS, HYP_ZOOM_INK, HYP_ZOOM_TURN_SHOW_FS,
 } from './fluid-hyp-zoom-shaders.js';
 import { I3, WIN_UHP, shrinkAt } from './fluid-hyp-window.js';
+import { slideInWindow } from './fluid-domain-slide.js';
 export { HYP_ZOOM_TAU_S };
 export { HYP_ZOOM_SHADERS, HYP_ZOOM_SPLAT_SHADERS, HYP_ZOOM_INK_SHADERS } from './fluid-hyp-zoom-shaders.js';
 export {
@@ -37,11 +38,11 @@ const ANCHOR_RATE = 0.85, ANCHOR_LOCK = 2.6, PARENT_CRISP = 0.45;
 // (at most 12 packets and 48 copies a chunk of splats)
 const MAX_PKTS = 12, MAX_COPIES = 48;
 
-/** The numbers of a chunk of splats: its copies (q; vr: their push and radius; qr: their place and the ink's radius) and its packets. */
+/** The numbers of a chunk of splats: its copies (q; vr: their push and radius; qr: their place and the ink's radius; long: by what each nozzle is longer than wide, inkLongs of jet-packets.js) and its packets. */
 function createSplatPack() {
-  const q = new Float32Array(MAX_COPIES * 3), vr = new Float32Array(MAX_COPIES * 3), qr = new Float32Array(MAX_COPIES * 4);
+  const q = new Float32Array(MAX_COPIES * 3), vr = new Float32Array(MAX_COPIES * 3), qr = new Float32Array(MAX_COPIES * 4), long = new Float32Array(MAX_COPIES * 2);
   return {
-    q, vr, qr, color: new Float32Array(MAX_PKTS * 4), range: new Float32Array(MAX_PKTS * 2),
+    q, vr, qr, long, color: new Float32Array(MAX_PKTS * 4), range: new Float32Array(MAX_PKTS * 3),
     // (a packet's copies, and one copy into the buffers: runSplatChunks of src/fluid-zoom-core.js)
     copiesOf: (pkt) => pkt.copies || [],
     packCopy(slot, cp, push, r, dr) {
@@ -51,6 +52,7 @@ function createSplatPack() {
       vr[o3] = push ? cp.v[0] : 0; vr[o3 + 1] = push ? cp.v[1] : 0; vr[o3 + 2] = r;
       const at = cp.ink || cp.q;
       qr[o4] = at[0]; qr[o4 + 1] = at[1]; qr[o4 + 2] = at[2]; qr[o4 + 3] = dr;
+      long[slot * 2] = cp.long?.[0] || 0; long[slot * 2 + 1] = cp.long?.[1] || 0;
     },
   };
 }
@@ -167,7 +169,6 @@ export function createFluidHypZoomGL(
     if (u.uJoin != null) gl.uniform2f(u.uJoin, joins && over > 0 ? win.round : 0, 0.5 - Math.min(0.2, 0.9 * over));
     gl.uniformMatrix3fv(u.uShiftM, false, from.shiftM === I3 ? IDENTITY_COL3 : toColMajor3(from.shiftM, mat3Scratch));
     gl.uniform1f(u.uShiftDet, from.shiftDet);
-    if (u.uHeldTo != null) gl.uniform2f(u.uHeldTo, from.held ? from.held[0] : 0, from.held ? from.held[1] : 0);
     bindCamera(u);
     gl.uniform1f(u.uMNowDet, win.MDet);
     bindZoomShiftExtras(gl, u, st, {
@@ -214,7 +215,8 @@ export function createFluidHypZoomGL(
     if (u.uAddOnly !== undefined && u.uAddOnly !== null) gl.uniform1i(u.uAddOnly, coarsely ? 1 : 0);
     gl.uniform4fv(u.uSplatQR, pack.qr);
     gl.uniform4fv(u.uPktColor, pack.color);
-    gl.uniform2fv(u.uPktRange, pack.range);
+    gl.uniform3fv(u.uPktRange, pack.range);
+    tellLongs(gl, u, pack.long, copyCount, 2);
     bindStreamInk(gl, u, flowOfInk(), 2, sinceInk, inkRate);
     if (coarsely) {
       rt.blit(small.fbo, w, h);
@@ -280,6 +282,14 @@ export function createFluidHypZoomGL(
       return 0.85 * step / Math.max(0.04, mode === WIN_UHP ? center[1] - half[1] : shrinkAt(mode, half[0], half[1]));
     },
     childInvC: () => win.Cinv,
+    /**
+     * Under a slider: the window as it lies on the picture, its ink (`own`; `shown`: the picture that shownTex gives), the picture that is to have it as the surface has gone on, and the tiles that lie over the window (fluid-slide-gl.js, layWindow); took: that is its ink from now on. null: there is none, or
+     * it lies along the waist of a tube, and is drawn out with that (fluid-hyp-zoom-sync.js, goesOver).
+     */
+    slides(slide) {
+      const { dye } = rt.getFbos();
+      return stands() && win.halfR > 0 && !(win.round > 0) && dye ? { win, size: [grid.dyeW, grid.dyeH], own: dye.read, shown: film.tex(dye.read), to: dye.write, laid: slideInWindow(slide, win), took: () => dye.swap() } : null;
+    },
     /** The part of the window's picture, 0 to 1, whose ink is coarse: what the page's meter asks (fluid-hyp-grain.js). */
     coarseInk: grain.coarse,
     /**

@@ -512,7 +512,7 @@ test('the Jets say when a flower is full: by the flash of its own jet, in each c
     for (const [sig, text] of [['*642', HIS_TIME], ['632', 't3.1.2'], ['442', 't4.1.1'], ['2222', 't2.1.0.0'], ['*642', 't2.r0.0.0'], ['3333', 't3.1.0.0']]) {
       const { set, tc } = jetsOf(sig, text);
       set.jets.forEach((j, ji) => {
-        const { every, at } = jetBloom(set, j, tc.vals[j.tcv]), wide = (t) => jetPackets(set, t)[ji].dyeRadius, peak = at + (j.tback ? 0.13 : -0.13) * every;
+        const { every, at } = jetBloom(set, j, tc.vals[j.tcv]), wide = (t) => { const p = jetPackets(set, t)[ji]; return p.color.some((x) => x > 0) ? p.dyeRadius : 0; }, peak = at + (j.tback ? 0.13 : -0.13) * every;
         assert.equal(every, TC_PERIOD);
         assert.ok(wide(peak) >= Math.max(...[0.2, 0.4, 0.6, 0.8].map((x) => wide(peak + x * every))), `${sig} ${text}, the copy ${j.tcv} of the jet ${j.src}: ${wide(peak)} at ${peak}`);
         copies++;

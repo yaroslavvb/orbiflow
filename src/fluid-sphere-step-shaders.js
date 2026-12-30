@@ -218,7 +218,7 @@ uniform vec4 uPktRange[8];`,
 
 // The spots of ink of a batch of splats. uInkFlow, uInkWay: the flow that carries the ink, and for how long it does from one lay to the next (seconds), which only a nozzle narrower than the full size asks (NARROW_INK_GLSL).
 // uBeside: how far beside the piece the pass that carries this ink reads it, as the sine of it (readBeside of fluid-sphere-step.js); 2, where all of it is read. Farther beyond the wall between the piece and the copy that a texel is of none is laid, for the
-// texel's own ink comes from home in that pass. (The last texel of the group's texture in a row is where its element takes the middle of the piece, so the line between two of them stands on their wall.)
+// texel's own ink comes from home in that pass. uSplatLong: by what each copy of a narrow nozzle is longer than wide (asRound). (The last texel of the group's texture in a row is where its element takes the middle of the piece, so the line between two of them stands on their wall.)
 export const SPLAT_DYE_SPEC = {
   usesFold: true,
   uniforms: `uniform samplerCube uTarget;
@@ -232,6 +232,7 @@ uniform vec3 uSplatQ[64];
 uniform int uPktCount;
 uniform vec4 uPktRange[8];
 uniform vec3 uPktColor[8];
+uniform vec3 uSplatLong[64];
 uniform float uBeside;`,
   helpers: GROUP_GLSL + SPLAT_W_GLSL + NARROW_INK_GLSL,
   evalBody: `  vec3 p = cubeUnitPre(face, st, invLen);
@@ -253,7 +254,7 @@ uniform float uBeside;`,
     float wSum = 0.0;
     for (int j = iStart; j < iEnd && j < 64; j++) {
       vec3 d = q - uSplatQ[j];
-      if (times > 1.0) { wSum += spotOnWay(dot(d, d), dot(d, way), dot(way, way), r2Inv); continue; }
+      if (times > 1.0) { vec3 l = uSplatLong[j], a = d - dot(d, l) * l, w = way - dot(way, l) * l; wSum += spotOnWay(dot(a, a), dot(a, w), dot(w, w), r2Inv); continue; }
       float arg = dot(d, d) * r2Inv;
       if (hard > 0.5 ? arg < 1.0 : arg < 14.0) {
         wSum += splatW(arg, hard);

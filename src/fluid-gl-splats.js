@@ -8,7 +8,7 @@ import { isPureCuspWell } from './fluid-gl-cusps.js';
 import { blitSwap } from './fluid-gl-fold.js';
 import { sheetRange } from './fluid-sheets.js';
 import { inkKind } from './fluid-shaders-common.js';
-import { bindStreamInk } from './fluid-zoom-step.js';
+import { bindStreamInk, tellLongs } from './fluid-zoom-step.js';
 import { streamInkGap, streamInkLate, streamInkRate } from './stream-ink.js';
 
 const COLOR = [0.3, 0.85, 0.8];                          // (a packet that names none)
@@ -26,14 +26,22 @@ function tellInkWay(ctx, u, unit, queue) {
 /** Whether a packet lays its ink at other places than those it pushes at (jet-packets.js, inkPlaces): a pass of the one is told the ones, and a pass of the other the others. */
 const isInkApart = (pkt) => !!pkt && !!(pkt.inkUv || pkt.copies?.[0]?.ink);
 
-/** The copies of a packet on the hyperbolic plane, for the uniforms of its passes; `forInk`: where its ink is laid. Gives how many. */
+/** (a nozzle that is as long as wide: inkLongs, jet-packets.js) */
+const ROUND = [0, 0];
+/** The copies of a packet on the hyperbolic plane, for the uniforms of its passes; `forInk`: where its ink is laid, and in the place of each push by what the nozzle is longer than wide (inkLongs). Gives how many. */
 function fillCopies(ctx, copies, forInk = false) {
   const count = Math.min(MAX_SPLAT_COPIES, copies.length), { splatQBuf, splatVBuf } = ctx;
   for (let i = 0; i < count; i++) {
-    const cp = copies[i], q = (forInk && cp.ink) || cp.q;
+    const cp = copies[i], q = (forInk && cp.ink) || cp.q, v = forInk ? cp.long || ROUND : cp.v;
     splatQBuf[i * 3] = q[0]; splatQBuf[i * 3 + 1] = q[1]; splatQBuf[i * 3 + 2] = q[2];
-    splatVBuf[i * 2] = cp.v[0]; splatVBuf[i * 2 + 1] = cp.v[1];
+    splatVBuf[i * 2] = v[0]; splatVBuf[i * 2 + 1] = v[1];
   }
+  return count;
+}
+/** That of a nozzle on a flat piece, `l`, at each of its images under the piece's turns and mirrors. Gives how many. */
+function fillLongsE({ splatVBuf }, { syms }, l = ROUND) {
+  const all = Array.isArray(syms) && syms.length ? syms : DEFAULT_E_SYMS, count = Math.min(MAX_SPLAT_COPIES, all.length);
+  for (let k = 0; k < count; k++) { const { A } = all[k]; splatVBuf[2 * k] = A[0] * l[0] + A[1] * l[1]; splatVBuf[2 * k + 1] = A[2] * l[0] + A[3] * l[1]; }
   return count;
 }
 
@@ -69,12 +77,14 @@ export function applySplatPacket(ctx, pkt, dyeOnly = false, velOnly = false) {
   }
   if (!velOnly) {
     const u = begin(dyeP, ctx.dyeFbo.read.attach(0), ctx.DYE_RES, pkt.dyeRadius || radius), at = pkt.inkUv || uv;
-    if (isE) gl.uniform2f(u.uSplatUV, at[0], at[1]);
-    else {
-      if (isInkApart(pkt)) fillCopies(ctx, pkt.copies, true);
+    let laid;
+    if (isE) { gl.uniform2f(u.uSplatUV, at[0], at[1]); laid = fillLongsE(ctx, currentDomain, pkt.inkLong); } else {
+      laid = fillCopies(ctx, pkt.copies, true);
       gl.uniform3fv(u.uSplatQ, ctx.splatQBuf);
       gl.uniform1i(u.uSplatCount, count);
     }
+    // (the pushes are laid by now)
+    tellLongs(gl, u, ctx.splatVBuf, laid, 2);
     gl.uniform3f(u.uSplatColor, color[0], color[1], color[2]);
     gl.uniform1f(u.uSplatHard, inkKind(pkt));
     tellInkWay(ctx, u, 1, [pkt]);
@@ -171,8 +181,8 @@ const range = sheetRange();
 const sheetsToPack = (domain) => domain.colorSym?.sheets || 1;
 const isOn = (cp, sheet) => (cp.s || 0) === sheet;
 
-/** One pass of the block; `pushed`: how many of its copies push (the ink's pass is not told that, but the queue that the block is of, `queue`). */
-function runBatch(ctx, { prog, u }, field, foldLoc, foldFbo, res, fuseSync, jetCount, pushed = -1, queue = null) {
+/** One pass of the block; `pushed`: how many of its copies push (the ink's pass is not told that, but the queue that the block is of, `queue`, and whether by what each nozzle is longer than wide stands in the place of its push, `longs`). */
+function runBatch(ctx, { prog, u }, field, foldLoc, foldFbo, res, fuseSync, jetCount, pushed = -1, queue = null, longs = false) {
   const { gl } = ctx;
   gl.useProgram(prog);
   gl.uniform1i(u.uTarget, field.read.attach(0));
@@ -184,6 +194,7 @@ function runBatch(ctx, { prog, u }, field, foldLoc, foldFbo, res, fuseSync, jetC
   if (u.uSheetFrom != null && ctx.across > 1) gl.uniform1iv(u.uSheetFrom, range.from);
   ctx.setDomainModeUniforms(u);
   if (queue) tellInkWay(ctx, u, 2, queue);
+  if (u.uInkLongs != null) gl.uniform1i(u.uInkLongs, longs ? 1 : 0);
   blitSwap(ctx, field, res);
 }
 
@@ -198,7 +209,7 @@ function layBlock(ctx, how, jetCount, copyCount, hasPush) {
   // (the ink first: it asks for the flow that has carried it until now, before this step's pushes)
   if (!how.inkP && !how.velOnly) {
     const p = ctx.batchSplatDyeP;
-    runBatch(ctx, p, ctx.dyeFbo, p.u.uFoldDye, ctx.foldDyeFbo, ctx.DYE_RES, how.fuseSync, jetCount, -1, how.queue);
+    runBatch(ctx, p, ctx.dyeFbo, p.u.uFoldDye, ctx.foldDyeFbo, ctx.DYE_RES, how.fuseSync, jetCount, -1, how.queue, how.dyeOnly);
   }
   if (hasPush && !how.dyeOnly) {
     const p = ctx.batchSplatVelP;
@@ -228,7 +239,8 @@ function batchE(ctx, queue, how) {
     const radius = radiusOf(pkt, currentDomain);
     const dyeRadius = pkt.dyeRadius || radius;
     const uv = (dyeOnly && pkt.inkUv) || pkt.uv || [0.5, 0.5];
-    const v = pkt.v || [0, 0];
+    // (a block for the ink alone has no pushes: runBatch)
+    const v = (dyeOnly ? pkt.inkLong : push && pkt.v) || null;
     const startIdx = copyCount;
     for (let k = 0; k < symCount; k++) {
       const s = syms[k];
@@ -236,8 +248,8 @@ function batchE(ctx, queue, how) {
       let uvy = s.M[2] * uv[0] + s.M[3] * uv[1] + s.t[1];
       uvx -= Math.floor(uvx);
       if (!isFrieze) uvy -= Math.floor(uvy);
-      const vx = push ? (s.A[0] * v[0] + s.A[1] * v[1]) : 0;
-      const vy = push ? (s.A[2] * v[0] + s.A[3] * v[1]) : 0;
+      const vx = v ? (s.A[0] * v[0] + s.A[1] * v[1]) : 0;
+      const vy = v ? (s.A[2] * v[0] + s.A[3] * v[1]) : 0;
       const o4 = copyCount * 4;
       splatUboBuf[o4] = uvx;
       splatUboBuf[o4 + 1] = uvy;
@@ -318,9 +330,9 @@ function batchH(ctx, queue, how, cusps) {
       if (pushes) hasPush = true;
       const startIdx = copyCount;
       for (let i = 0; i < count; i++) {
-        const cp = copies[i];
+        const cp = copies[i], v = dyeOnly ? cp.long || ROUND : pushes ? cp.v : ROUND;
         if (!isOn(cp, sheet)) continue;
-        packCopyH(splatUboBuf, copyCount++, cp, (dyeOnly && cp.ink) || cp.q, pushes ? cp.v[0] : 0, pushes ? cp.v[1] : 0, radius, dyeRadius);
+        packCopyH(splatUboBuf, copyCount++, cp, (dyeOnly && cp.ink) || cp.q, v[0], v[1], radius, dyeRadius);
       }
       if (copyCount === startIdx) continue;
       packBatchJetHeader(splatUboBuf, jetCount, pkt.color || COLOR, inkKind(pkt), startIdx, copyCount, radius, dyeRadius);

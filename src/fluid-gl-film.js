@@ -116,11 +116,14 @@ export function installFilm(ctx) {
     turnStands: () => turnStands,
     /** Whether the film's own programs are there: the ball's window begins its own after them, so that no frame begins two. */
     turnMade: () => !!turnGL?.made(),
-    displayDye: () => turnPicture || ctx.shownDye(),
+    // (under a slider that is shown at every picture it is the ink on the piece of now: fluid-slide-gl.js, dress)
+    displayDye: () => ctx.slid?.ink || turnPicture || ctx.shownDye(),
+    /** And the layer of the sparks and the specks, where the display lays them over that itself: over the window's ink, and over the piece's own where that comes without them (fluid-sparks-gl.js, apart). null: there is none to be seen. */
+    displayStars: () => (ctx.slid ? ctx.slid.stars : ctx.sparks?.ink ?? null),
     /** Whether that is a film's: its edges are a pixel or two wide, and the display reads the ink beside each pixel for its relief. */
     filmShown: () => !!turnPicture,
     /** How many texels a side the picture of a hyperbolic piece has that is shown: as many as the fluid's own ink, or a film's, which may have fewer (plan-film.js, shownSides). */
-    shownSide: () => turnPicture?.w || ctx.texSide(ctx.DYE_RES),
+    shownSide: () => (ctx.slid?.ink || turnPicture)?.w || ctx.texSide(ctx.DYE_RES),
     /**
      * How fine the ink of a film is on a piece `long` = [along, up] on the surface: so many texels to a unit of it as this frame's two inks have, whose pictures may be older than a zoom (layers(), `cells`). Before the frame's picture is made, which a zoom's window asks: as many as the film may have at the most. 0: no film is wanted, or this card is known to have none (its own ink is on show then, and has a zoom's window as anywhere).
      * Until Mon 28 Dec 2026 the page's meter was told the fluid's own grid for it, and called a strip sharp whose film had a texel to 2.4 pixels.

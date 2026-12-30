@@ -3,8 +3,9 @@
 
 import { MAX_SPHERE_SPLAT_COPIES, MAX_SPHERE_SPLAT_BATCH, MAX_SPHERE_BATCH_COPIES, MAX_SPHERE_GROUP } from './fluid-sphere-shaders.js';
 import { inkKind } from './fluid-shaders-common.js';
+import { tellLongs } from './fluid-zoom-step.js';
 
-const copiesOf = (pkt) => pkt.splats || pkt.copies || [];
+const copiesOf = (pkt) => pkt.splats || pkt.copies || [], ROUND = [0, 0, 0];
 
 // The least radius a spot is laid with, on a face of so many texels a side: minR of fluid-sphere-step-shaders.js where a texel is widest.
 const LEAST_PUSH = 2.3, LEAST_INK = 1.7;
@@ -37,12 +38,12 @@ function wallsOf(domain) {
 /** `ball`: what the engine's parts share (fluid-sphere-gl.js). Gives lay(splats, …), and by itself lay.strokes(splats, …). */
 export function createSphereSplats(gl, ball, { targets, folds, programs }) {
   const splatQBuf = new Float32Array(MAX_SPHERE_BATCH_COPIES * 3);
-  const splatV3Buf = new Float32Array(MAX_SPHERE_BATCH_COPIES * 3);
+  const splatV3Buf = new Float32Array(MAX_SPHERE_BATCH_COPIES * 3);               // (the pushes; of the ink, by what each nozzle is longer than wide: inkLongs, jet-packets.js)
   const pktRangeBuf = new Float32Array(MAX_SPHERE_SPLAT_BATCH * 4);
   const pktColorBuf = new Float32Array(MAX_SPHERE_SPLAT_BATCH * 3);
 
   /** The splats in the buffers laid on a cube: `isVel`, on the flow, else on the ink. `way`: for how long the flow carries the ink from this lay to the next, where a nozzle is narrower than the full size (NARROW_INK_GLSL), else 0. `beside`: how far beside the piece the ink is read then (SPLAT_DYE_SPEC). */
-  function layBatch(pktCount, isVel, mrtW, way, beside) {
+  function layBatch(pktCount, copies, isVel, mrtW, way, beside) {
     const p = isVel ? programs.sim(mrtW).splatVelP : programs.dye(mrtW).splatDyeP;
     const cube = isVel ? ball.velCube : ball.dyeCube, table = isVel ? folds.simTable(mrtW) : folds.dyeTable(mrtW);
     gl.useProgram(p.prog);
@@ -55,6 +56,7 @@ export function createSphereSplats(gl, ball, { targets, folds, programs }) {
     if (isVel) gl.uniform3fv(p.u.uSplatV3, splatV3Buf);
     else {
       gl.uniform3fv(p.u.uPktColor, pktColorBuf);
+      tellLongs(gl, p.u, splatV3Buf, copies, 3);
       gl.uniform1i(p.u.uInkFlow, (ball.wind || ball.velCube.read).attach(3));
       gl.uniform1f(p.u.uInkWay, way);
       gl.uniform1f(p.u.uBeside, beside);
@@ -79,7 +81,7 @@ export function createSphereSplats(gl, ball, { targets, folds, programs }) {
       const cnt = Math.min(MAX_SPHERE_SPLAT_COPIES, copies.length);
       // (the far ones count here too, so that a step keeps its passes: each pass of pushes also damps the flow at a mirror and a pole)
       if (nPkts >= MAX_SPHERE_SPLAT_BATCH || nListed + cnt > MAX_SPHERE_BATCH_COPIES) {
-        if (nPkts > 0) layBatch(nPkts, isVel, mrtW, way, beside);
+        if (nPkts > 0) layBatch(nPkts, nCopies, isVel, mrtW, way, beside);
         nPkts = 0;
         nCopies = 0;
         nListed = 0;
@@ -100,11 +102,10 @@ export function createSphereSplats(gl, ball, { targets, folds, programs }) {
         splatQBuf[o3] = q[0];
         splatQBuf[o3 + 1] = q[1];
         splatQBuf[o3 + 2] = q[2];
-        if (isVel) {
-          splatV3Buf[o3] = cp.v[0] * vScale;
-          splatV3Buf[o3 + 1] = cp.v[1] * vScale;
-          splatV3Buf[o3 + 2] = cp.v[2] * vScale;
-        }
+        const v = isVel ? cp.v : cp.long || ROUND, by = isVel ? vScale : 1;
+        splatV3Buf[o3] = v[0] * by;
+        splatV3Buf[o3 + 1] = v[1] * by;
+        splatV3Buf[o3 + 2] = v[2] * by;
         nCopies++;
       }
       const o4 = nPkts * 4, o3 = nPkts * 3;
@@ -117,7 +118,7 @@ export function createSphereSplats(gl, ball, { targets, folds, programs }) {
       }
       nPkts++;
     }
-    if (nPkts > 0) layBatch(nPkts, isVel, mrtW, way, beside);
+    if (nPkts > 0) layBatch(nPkts, nCopies, isVel, mrtW, way, beside);
   }
 
   const isOne = (pkt) => !!pkt && pkt.kind === 'S' && copiesOf(pkt).length > 0;

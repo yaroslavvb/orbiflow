@@ -37,7 +37,7 @@ export function bindHypChildDisplay(ctx, { G, W, H }, u, hypOn, nTaps, mAlphaR, 
   // Reset the sampler when inactive so a previous window cannot leak.
   if (u.uHypSpark != null) {
     // (over: the piece's own ink has none of them either, for they have a grid of their own: fluid-sparks-gl.js, apart. A film's picture has them)
-    const over = !!ctx.sparks?.apart && !ctx.filmShown?.(), ink = (active || over) && ctx.sparks?.ink;
+    const over = !!ctx.sparks?.apart && !ctx.filmShown?.(), ink = (active || over) && ctx.displayStars?.();
     gl.uniform1i(u.uHypSpark, ink ? ink.attach(7) : 0);
     gl.uniform1f(u.uHypSparkGain, ink ? ctx.sparks.inkGain : 0);
     if (u.uHypSparkOver != null) gl.uniform1f(u.uHypSparkOver, over ? 1 : 0);
@@ -55,7 +55,7 @@ export function bindHypChildDisplay(ctx, { G, W, H }, u, hypOn, nTaps, mAlphaR, 
     const hx = wi?.half?.[0] > 0 ? wi.half[0] : hr;
     const hy = wi?.half?.[1] > 0 ? wi.half[1] : hr;
     ctx.lastHypEffBlend = bw;
-    if (u.uHypChildDye != null) gl.uniform1i(u.uHypChildDye, hypZoomGL.shownTex().attach(6));
+    if (u.uHypChildDye != null) gl.uniform1i(u.uHypChildDye, (ctx.slid?.window || hypZoomGL.shownTex()).attach(6));
     if (u.uHypChildParams != null) gl.uniform2f(u.uHypChildParams, hr > 0 ? 0.5 / hr : 0, bw);
     if (u.uHypChildDyeRes != null) gl.uniform1f(u.uHypChildDyeRes, hypZoomGL.dyeRes);
     if (u.uHypChildMode != null) gl.uniform1i(u.uHypChildMode, wi?.mode || 0);

@@ -169,6 +169,8 @@ export function renderHyperbolicBranch(ctx, frame, out) {
   const asked = ctx.turnWanted?.() ? inkPitchH(chart, W * wholeDpr, H * wholeDpr, zoom, Math.max(ctx.domHx, ctx.domHy), 1) : 0;
   showTurnFilm(ctx, ctx.hypZoomGL, hypChildOn, asked > 0 ? [asked, asked] : null);
 
+  ctx.dress?.(frame, F);          // (under a slider the rest of the picture is of the surface as it is now, and the fluid on its piece of a moment ago: fluid-slide-gl.js. It has its own again once this returns: fluid-gl-frame.js, drawTwoD)
+
   // (the whole pane, where the picture has no rim: past 16 times, and in the geodesic strip)
   const isUhp = F.isUhp = G.chartId === UHP_ID || G.chartId === BAND_ID, whole = !!G.deep || isStripGeom(G);
   F.meshMode = whole ? 0 : (isUhp ? 2 : 1);
@@ -183,7 +185,7 @@ export function renderHyperbolicBranch(ctx, frame, out) {
     ? (Number.isFinite(ctx.lastHypEffBlend) && ctx.lastHypEffBlend > 0 ? ctx.lastHypEffBlend : hypZoomGLPre.blendWeight())
     : 0;
   const hPreActive = !!(hypChildOn && hypZoomGLPre && hypZoomGLPre.isActive() && isChildActiveNow(ctx.prevRenderInfo.childActive, hPreBlend));
-  const preGridH = hPreActive ? measureWithWindow(ctx, frame, M, hypPlan, hypZoomGLPre, hPreBlend) : parentGridH;
+  const preGridH = hPreActive ? measureWithWindow(ctx, frame, F.M, hypPlan, hypZoomGLPre, hPreBlend) : parentGridH;
   const paints = !isUhp || F.meshYMax > 0;
   if (paints) mipHypDye(ctx, frame, F);
   beginTwoDBloomScene(ctx, frame, out, true, preGridH.centerPpt);
@@ -199,7 +201,7 @@ export function renderHyperbolicBranch(ctx, frame, out) {
     ? (Number.isFinite(ctx.lastHypEffBlend) ? ctx.lastHypEffBlend : hypZoomGL.blendWeight())
     : 0;
   const hChildActive = !!(hypChildOn && hypZoomGL && hypZoomGL.isActive() && isChildActiveNow(ctx.prevRenderInfo.childActive, hChildBlendRaw));
-  const fidelityGridH = hChildActive ? measureWithWindow(ctx, frame, M, hypPlan, hypZoomGL, hChildBlendRaw) : parentGridH;
+  const fidelityGridH = hChildActive ? measureWithWindow(ctx, frame, F.M, hypPlan, hypZoomGL, hChildBlendRaw) : parentGridH;
   setFidelityOut(out, fidelityGridH, parentGridH, hChildActive, hChildActive ? 2 * hypZoomGL.halfR() : 0, W, H);
   sampleFold(ctx, frame, out, F);
 }

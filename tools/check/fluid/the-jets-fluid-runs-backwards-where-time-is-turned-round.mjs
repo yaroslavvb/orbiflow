@@ -321,9 +321,9 @@ section('his word of Sat 19 Dec 2026, 23:21 ("It\'s fine to have a delay when so
     await ctx.close();
   }
 
-  // ---- under a slider the piece is another at every step: no film is shown and nothing is solved until it stands
+  // ---- under a slider nothing is solved until it stands. A torus has another piece at every step, and no film is shown on it. On a hyperbolic surface the fluid stays on its piece (fluid-loop-slide.js), and the film with it until that goes over; not where the machine is too slow for that
   const slBad = [], slSaid = [];
-  for (const [what, hash] of [['a torus', 'k=o&print=jets&tc=t2.r0.r1&dec=1'], ['a hyperbolic handle', 'k=o2&print=jets&tc=t2.r0&dec=1']]) {
+  for (const [what, hash, goes] of [['a torus', 'k=o&print=jets&tc=t2.r0.r1&dec=1', true], ['a hyperbolic handle', 'k=o2&print=jets&tc=t2.r0&dec=1', false]]) {
     const { ctx, page } = await open(desk, hash, true, true);
     const first = await solvedFilm(page);
     const under = await page.evaluate(async () => {
@@ -343,10 +343,10 @@ section('his word of Sat 19 Dec 2026, 23:21 ("It\'s fine to have a delay when so
     const t = await filmOf(page);
     const line = `${what}: ${under ? `under ${under.id} the film was shown ${Math.max(...under.seen.map((s) => s.shown)).toFixed(2)} at most and ${Math.max(...under.seen.map((s) => s.left))} steps of a solve were left at most (${under.seen.length} readings)` : 'no slider'}; once it stood the film was ${after && t.ready ? 'solved again' : 'NOT solved again'}`;
     slSaid.push(line);
-    if (!(first && under && under.seen.length >= 8 && under.seen.every((s) => s.shown === 0 && s.left === 0) && after && t.ready && t.shown >= 1)) slBad.push(line);
+    if (!(first && under && under.seen.length >= 8 && under.seen.every((s) => (!goes || s.shown === 0) && s.left === 0) && after && t.ready && t.shown >= 1)) slBad.push(line);
     await ctx.close();
   }
-  ok(slBad.length === 0, 'under a slider of the surface no film is shown and nothing is solved (every step is another piece); once the slider stands, the film is solved again', slBad.length ? slBad.join(' | ') : slSaid.join(' | '));
+  ok(slBad.length === 0, 'under a slider of the surface nothing is solved, and on a flat one, where every step is another piece, no film is shown; once the slider stands, the film is solved again', slBad.length ? slBad.join(' | ') : slSaid.join(' | '));
 
   // ---- a zoom's window: the copies that run backwards show the film there too
   const zoomed = await underZoom([['∗442 in the plane', 'laptop', 'k=*442&print=jets&tc=t4.r1.0.r2'], ['∗642 in the disc', 'laptop', 'k=*642&print=jets&tc=t4.r1.0.r2']]);

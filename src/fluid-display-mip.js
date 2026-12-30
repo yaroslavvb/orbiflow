@@ -96,7 +96,7 @@ export function prepareLinMip(ctx, srcObj, darkMode, wrapMode) {
     gl.clear(gl.COLOR_BUFFER_BIT);
     ctx.syncViewport(side, (side / ctx.across) * ctx.down);
     gl.useProgram(prog);
-    const stars = ctx.sparks?.apart && !ctx.filmShown?.() ? ctx.sparks.ink : null;
+    const stars = ctx.sparks?.apart && !ctx.filmShown?.() ? ctx.displayStars() : null;
     gl.uniform1i(u.uSrc, srcObj.attach(0));
     gl.uniform1i(u.uStars, stars ? stars.attach(1) : 0);
     gl.uniform1f(u.uStarGain, stars ? ctx.sparks.inkGain : 0);

@@ -445,10 +445,12 @@ uniform int uCopyCount;
 uniform int uPktCount;
 uniform vec4 uSplatPR[24];
 uniform vec4 uPktColor[8];
-uniform vec2 uPktRange[8];
+uniform vec3 uPktRange[8];
+uniform vec3 uSplatLong[24];             // (by what each copy of a narrow nozzle is longer than wide: asRound)
 out vec4 o;
 ` + OCT_ENCODE_DECODE_GLSL + SPHERE_COMMON_GLSL + SPHERE_HOME_GLSL + ZOOM_SPLAT_INK_GLSL + `
-vec2 spotPast(vec3 d, vec3 way, vec3 bend, float inv) {
+vec2 spotPast(vec3 d, vec3 way, vec3 bend, vec3 l, float inv) {
+  d -= dot(d, l) * l; way -= dot(way, l) * l; bend -= dot(bend, l) * l;
   float t = clamp(-dot(d, way) / max(dot(way, way), 1e-16), -0.5, 0.5);
   vec3 on = way + t * bend;
   t = clamp(t - dot(d + t * way + 0.5 * t * t * bend, on) / max(dot(on, on), 1e-16), -0.5, 0.5);
@@ -477,7 +479,7 @@ void main() {
   copies: 'uSplatPR',
   argExpr: 'dot(home - uSplatPR[i].xyz, home - uSplatPR[i].xyz) / r2',
   // (most copies are too far away for any place of the way: asked for all of them the ink of a ball drawn near took the card twice as long)
-  narrow: 'vec3 off = home - uSplatPR[i].xyz; float far = 3.75 * radius + wayLong; if (dot(off, off) < far * far) { vec2 spot = spotPast(off, way, bend, 1.0 / r2); wSum += spot.x; near += spot.y; }',
+  narrow: 'vec3 off = home - uSplatPR[i].xyz; float far = 3.75 * radius / (1.0 - dot(uSplatLong[i], uSplatLong[i])) + wayLong; if (dot(off, off) < far * far) { vec2 spot = spotPast(off, way, bend, uSplatLong[i], 1.0 / r2); wSum += spot.x; near += spot.y; }',
   boostScale: '0.35',
   boostCap: '0.14',
 }) + `

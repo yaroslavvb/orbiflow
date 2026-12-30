@@ -238,7 +238,6 @@ uniform vec2 uJoin;               // after how much the new one is to, out of a 
 uniform vec2 uOwnTo;
 uniform mat3 uShiftM;
 uniform float uShiftDet;
-uniform vec2 uHeldTo;             // on a tube's ring or its strip, whose Length a slider has pulled: a place's way along the old window, by its way along this one, so many times that and so far on; else 0
 uniform float uMNowDet;
 uniform vec2 uDomCenter;
 uniform vec2 uDomHalf;
@@ -262,7 +261,7 @@ void main() {
   if (uForceInit == 0 && uPrevWinHalf.x > 0.005 && uPrevWinHalf.y > 0.005) {
     vec3 pPrev = uShiftM * fromWin(wNow, uWinMode);
     pPrev.z = sqrt(1.0 + pPrev.x * pPrev.x + pPrev.y * pPrev.y);
-    vec2 wPrev = uHeldTo.x > 0.0 ? vec2(uHeldTo.x * wNow.x + uHeldTo.y, wNow.y) : toWin(pPrev, uPrevWinMode);
+    vec2 wPrev = toWin(pPrev, uPrevWinMode);
     if (uPrevRound > 0.0) wPrev.x -= uPrevRound * round((wPrev.x - uPrevWinCenter.x) / uPrevRound);
     vec2 prevUv = (wPrev - uPrevWinCenter) / (2.0 * uPrevWinHalf) + 0.5;
     vec2 prevResF = vec2(max(ivec2(1), uPrevRes2));
@@ -289,7 +288,7 @@ void main() {
         }
       } else {
         vec2 vPrev = textureLod(uSelf, prevUv, 0.0).xy;
-        vec2 vel = uHeldTo.x > 0.0 ? vPrev : pullBackVelWin(uShiftM, uShiftDet, uWinMode, wNow, uPrevWinMode, wPrev, vPrev);
+        vec2 vel = pullBackVelWin(uShiftM, uShiftDet, uWinMode, wNow, uPrevWinMode, wPrev, vPrev);
 ` + clampVelGLSL('vel') + `
         o = vec4(vel, 0.0, 1.0);
         return;
@@ -462,7 +461,8 @@ uniform int uOnSheet;
 uniform int uAddOnly;
 uniform vec4 uSplatQR[48];
 uniform vec4 uPktColor[12];
-uniform vec2 uPktRange[12];
+uniform vec3 uPktRange[12];
+uniform vec2 uSplatLong[48];
 ${STREAM_INK_UNIFORMS}out vec4 o;
 ` + HYP_COMMON_GLSL + WALL_FOLD_GLSL + ZOOM_SPLAT_INK_GLSL + HYP_STREAM_GLSL + `
 void main() {${TEXEL_ON_CHART_GLSL}
@@ -482,7 +482,7 @@ void main() {${TEXEL_ON_CHART_GLSL}
   argExpr: '2.0 * max(0.0, q.z * uSplatQR[i].z - q.x * uSplatQR[i].x - q.y * uSplatQR[i].y - 1.0) / r2',
   boostScale: '1.05',
   boostCap: '0.50',
-  stream: 'hStreamCopy(acc, dom, domAt, q, uSplatQR[i].xyz, back, bend, back2, cut, inv, times);',
+  stream: 'hStreamCopy(acc, dom, domAt, q, uSplatQR[i].xyz, back, bend, back2, cut, inv, times, uSplatLong[i]);',
   streamVars: 'vec3 domAt = vec3(0.0, 0.0, 1.0);',
   streamMid: 'hStreamUv(homeWin, domAt)',
   streamWide: 'hStreamWide(resF)',
@@ -610,12 +610,12 @@ void main() {
   vec3 bend, back = hStreamBack(home, q, wNow, uvNow, lam, back2, bend);` + inkLoopGLSL({
   hyperbolic: true, sheet: 'gInk.z',
   stream: {
-    vars: 'vec2 rank = vec2(0.0);\n    vec3 acc = vec3(0.0), dom = vec3(0.0), domAt = vec3(0.0, 0.0, 1.0);\n    float cut = 1.0, coarse = 0.0;',
-    open: 'acc = vec3(0.0); dom = vec3(0.0); coarse = zStreamCoarse(r, hStreamWide(resF), times); cut = zStreamCut(r, back2, uInkGap, uInkLate, times);',
-    copy: 'hStreamCopy(acc, dom, domAt, q, at.xyz, back, bend, back2, cut, r2Inv, times);',
+    vars: 'vec2 rank = vec2(0.0);\n    vec3 acc = vec3(0.0), domAt = vec3(0.0, 0.0, 1.0); vec4 dom = vec4(0.0, 0.0, 0.0, 1.0);\n    float cut = 1.0, coarse = 0.0, alike = 0.0;',
+    open: 'acc = vec3(0.0); dom = vec4(0.0, 0.0, 0.0, 1.0); coarse = zStreamCoarse(r, hStreamWide(resF), times); alike = zStreamAlike(-uInkCol[of].w); cut = zStreamCut(r, back2, uInkGap, uInkLate, times, alike);',
+    copy: 'hStreamCopy(acc, dom, domAt, q, at.xyz, back, bend, back2, cut, r2Inv, times, inkLong(i));',
     late: 'uInkLate',
   },
-  lay: '          cur = uInkHow[ink].z > 0.5 ? zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, r2Inv, cell, coarse, uInkFlow, hStreamUv(home, domAt), 1.0, uInkCol[ink].rgb, uInkHow[ink].w, times) : zBlendSplatInk(cur, min(1.2, wSum), uInkCol[ink], 1.05, 0.50);',
+  lay: '          cur = uInkHow[ink].z > 0.5 ? zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, r2Inv, cell, coarse, uInkFlow, hStreamUv(home, domAt), 1.0, uInkCol[ink].rgb, uInkHow[ink].w, times, alike) : zBlendSplatInk(cur, min(1.2, wSum), uInkCol[ink], 1.05, 0.50);',
 }) + `
   o = inPictureInk(cur);
 }`;
