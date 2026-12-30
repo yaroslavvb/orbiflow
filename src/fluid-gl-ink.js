@@ -264,8 +264,8 @@ void main() {
   float back2 = max(0.0, mdot(back, back));` + inkLoopGLSL({
   hyperbolic: true, sheet: 'sheet',
   stream: {
-    vars: 'vec2 rank = vec2(0.0);\n    vec3 acc = vec3(0.0), domAt = vec3(0.0, 0.0, 1.0); vec4 dom = vec4(0.0, 0.0, 0.0, 1.0);\n    float cut = 1.0, coarse = 0.0, alike = zStreamAlike(uInkRate);',
-    open: 'acc = vec3(0.0); dom = vec4(0.0, 0.0, 0.0, 1.0); coarse = zStreamCoarse(r, wide, times); cut = zStreamCut(r, back2, uInkGap, uInkLate, times, alike);',
+    vars: 'vec2 rank = vec2(0.0);\n    vec3 acc = vec3(0.0), domAt = vec3(0.0, 0.0, 1.0); vec4 dom = vec4(0.0, 0.0, 0.0, 1.0);\n    float cut = 1.0, coarse = 0.0, alike = 0.0;',
+    open: 'acc = vec3(0.0); dom = vec4(0.0, 0.0, 0.0, 1.0); coarse = zStreamCoarse(r, wide, times); alike = zStreamAlike(-uInkCol[of].w); cut = zStreamCut(r, back2, uInkGap, uInkLate, times, alike);',
     copy: 'hStreamCopy(acc, dom, domAt, q, at.xyz, back, bend, back2, cut, r2Inv, times, inkLong(i));',
     late: 'uInkLate',
   },

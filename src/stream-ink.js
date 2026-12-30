@@ -102,7 +102,8 @@ export const SOFT_RATE = Object.freeze({ skirt: 0.42, core: 1.55, from: 0.24, to
  * picture had 83 of a hundred of the piece's light (91 at the full size); the second arms of ∗442 were threads. So the narrower the nozzles are set, the nearer the line goes to the one inside which a ribbon has the ink of the piece's own stream:
  *   alike: that is the line of a slower stream, of a + b p of the pace p of this one's side: to a hundredth of the ribbon's width for paces of 0.15 to 2.2. Two fifths of the way there at 0.8, all of it from a half on (zStreamAlike), and none at the
  *     full size, whose picture stays to the bit: the line's own words are as they were, for a compiler that finds others there rounds otherwise. By degrees, for under the slider a ribbon has to get narrower with the nozzle all the way: at 0.8 wholly
- *     alike it was wider than at 1. The size that is set tells it, for black ink too (jet-packets.js, BLACK_WIDE).
+ *     alike it was wider than at 1. Each ink's own rate tells it, so black ink that is laid as one of the full size lays it (jet-packets.js, BLACK_WIDE) has the line of that too. By the size that is set it was an eighth wider than there: a mouth in the dark half of
+ *     its beat stood in a window as so much larger a black hole, which shrank before one's eyes as the nozzle closed (∗4• at 3 times), and within 1.7 radii of it there was less light than at the full size, 2.3 of a hundred for 4.3 over 16 surfaces at 4 times; and 3.9 since.
  *   On the ball, whose window has the soft spot alone, that spot's rate goes over to the piece's own by the same degrees (zNarrowInk). The rate goes by the spot's level, and where a jet and its image meet, on the mirror, that is two thirds of what each
  *     has in its middle: a dark line went down the front of the plumes of ∗432 at 0.8 and 4 times, at 24 of a hundred places along them, where the ball's own picture has one at 10; and since then the window at 10. ∗332 had it at 17, and has it at 1.
  * What was tried on Sat 19 Dec 2026 before this, each measured at his view (∗238 in the band at 9.2×), and why it went:
@@ -162,8 +163,8 @@ export function packetsAt(queue, k, n) {
   return queue.flatMap((pkt) => (!pkt?.stream ? (k === 1 ? [pkt] : []) : [pkt.colorWas ? { ...pkt, color: then(pkt, k / n), colorWas: then(pkt, (k - 1) / n) } : pkt]));
 }
 
-/** How many times as fast a queue's streams are laid as from nozzles of the full size, at the size that is set (jet-packets.js, inkRate): one number, for all of the Jets have one size. (`setRate`; a jet's own `inkRate` is less while its black ink is laid wider) */
-export const streamInkRate = (queue) => queue.reduce((most, pkt) => Math.max(most, (pkt?.stream && (pkt.setRate || pkt.inkRate)) || 1), 1);
+/** How many times as fast the fastest laid of a queue's streams is, as from a nozzle of the full size (jet-packets.js, inkRate). A window asks round which bend the fluid came where it is more than one; how fast each is laid, and by which line, the ink's own rate says. */
+export const streamInkRate = (queue) => queue.reduce((most, pkt) => Math.max(most, (pkt?.stream && pkt.inkRate) || 1), 1);
 
 /** Shared splat dye ink blend GLSL helper (used across E^2, H^2, and S^2 splat shaders). */
 export const ZOOM_SPLAT_INK_GLSL = NARROW_INK_GLSL + `

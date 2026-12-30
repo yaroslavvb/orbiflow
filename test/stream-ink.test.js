@@ -79,7 +79,7 @@ test('what the passes read of a spot besides its colour: a well, a strength, or 
   // is asked. A window that keeps no such copy has the middle of the flow's square.)
   assert.ok(loop.includes('zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, inv, cell, coarse, uInkFlow, vec2(0.5), 1.0, colH.rgb,'));
   // (and whether the window's texels are many to the nozzle: by the texel's own width where the window names no other)
-  assert.ok(loop.includes('float inv = 1.0 / r2, coarse = zStreamCoarse(radius, cell, times), alike = zStreamAlike(uInkRate), cut = zStreamCut(radius, back2, uInkGap, uInkLate, times, alike);'));
+  assert.ok(loop.includes('float inv = 1.0 / r2, coarse = zStreamCoarse(radius, cell, times), alike = zStreamAlike(rng.z), cut = zStreamCut(radius, back2, uInkGap, uInkLate, times, alike);'));
   const kept = buildZoomSplatPktLoopGLSL({ maxPkt: 12, maxCopy: 48, copies: 'uSplat', argExpr: 'd2 / r2', boostScale: '1.0', boostCap: '0.5', stream: 'copy(i);', streamVars: 'vec3 domAt = vec3(0.0);', streamMid: 'uvOf(domAt)', streamWide: 'wideOf()' });
   assert.ok(kept.includes('zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, inv, cell, coarse, uInkFlow, uvOf(domAt), 1.0, colH.rgb,'));
   assert.ok(kept.includes('coarse = zStreamCoarse(radius, wideOf(), times),') && !kept.includes('zStreamCoarse(radius, cell'));

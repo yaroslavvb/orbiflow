@@ -342,7 +342,7 @@ void main() {${splatPlaceGLSL('vec4(0.0)')}
       vec3 acc = vec3(0.0); vec4 dom = vec4(0.0, 0.0, 0.0, 1.0);
       vec2 mid = vec2(0.5);
       // (the plane's window has one texel's width everywhere: its own is its coarsest)
-      float times = inkTimes(-sr.z, sr.w, rEff), coarse = zStreamCoarse(rEff, cell, times), alike = zStreamAlike(uInkRate), cut = zStreamCut(rEff, back2, uInkGap, uInkLate, times, alike);` +
+      float times = inkTimes(-sr.z, sr.w, rEff), coarse = zStreamCoarse(rEff, cell, times), alike = zStreamAlike(sr.z), cut = zStreamCut(rEff, back2, uInkGap, uInkLate, times, alike);` +
     splatESymLoopGLSL(' vec4 A = uSymA[k]; vec2 l = uSplatLong[i];', 'eStreamCopy(acc, dom, mid, uv, uSpan, d, back, bend, back2, cut, r2Inv, times, vec2(dot(A.xy, l), dot(A.zw, l)));') + `
       cur = zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, r2Inv, cell, coarse, uInkFlow, mid, friezeMask * rosMask, colH.rgb, -1.0 - colH.w, times, alike);
       continue;
@@ -402,8 +402,8 @@ void main() {
   float back2 = dot(back, back);` + inkLoopGLSL({
   arg: 'far2(uvDom, at.xy) * r2Inv',
   stream: {
-    vars: 'vec2 rank = vec2(0.0), mid = vec2(0.5);\n    vec3 acc = vec3(0.0); vec4 dom = vec4(0.0, 0.0, 0.0, 1.0);\n    float cut = 1.0, coarse = 0.0, alike = zStreamAlike(uInkRate);',
-    open: 'acc = vec3(0.0); dom = vec4(0.0, 0.0, 0.0, 1.0); coarse = zStreamCoarse(r, cell, times); cut = zStreamCut(r, back2, uInkGap, uInkLate, times, alike);',
+    vars: 'vec2 rank = vec2(0.0), mid = vec2(0.5);\n    vec3 acc = vec3(0.0); vec4 dom = vec4(0.0, 0.0, 0.0, 1.0);\n    float cut = 1.0, coarse = 0.0, alike = 0.0;',
+    open: 'acc = vec3(0.0); dom = vec4(0.0, 0.0, 0.0, 1.0); coarse = zStreamCoarse(r, cell, times); alike = zStreamAlike(-uInkCol[of].w); cut = zStreamCut(r, back2, uInkGap, uInkLate, times, alike);',
     copy: 'eStreamCopy(acc, dom, mid, uvNow, uSpan, farE(uvDom, at.xy), back, bend, back2, cut, r2Inv, times, inkLong(i));',
   },
   lay: '          cur = uInkHow[ink].z > 0.5 ? zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, r2Inv, cell, coarse, uInkFlow, mid, mask, uInkCol[ink].rgb, uInkHow[ink].w, times, alike) : zBlendSplatInk(cur, min(1.2, wSum) * mask, uInkCol[ink], 1.05, 0.50);',

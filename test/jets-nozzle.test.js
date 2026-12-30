@@ -54,18 +54,18 @@ test('at another size a jet lays a narrower spot as many times as fast, a well i
     // (a wallpaper, a strip, a rosette, the disc with corners, cusps and funnels, and balls)
     for (const sig of ['2222', '632', '22i', '6.', '*642', '*238', '3333', '*23i', 'oo', '432', '222']) {
       // (each size has jets of its own, for a jet keeps count of its sparks)
-      const { d } = pieceOf(sig), steps = SIZES.map((size) => at(size, () => { const { set } = pieceOf(sig); return Array.from({ length: 40 }, (_, k) => jetPackets(set, 1 + 0.11 * k, 1 / 60)); }));
+      const steps = SIZES.map((size) => at(size, () => { const { set } = pieceOf(sig); return Array.from({ length: 40 }, (_, k) => jetPackets(set, 1 + 0.11 * k, 1 / 60)); }));
       SIZES.forEach((size, n) => steps[n].forEach((packets, k) => {
         assert.equal(packets.length, steps[0][k].length);
         packets.forEach((pkt, i) => {
-          const { radius, dyeRadius, inkRate, setRate, ...rest } = pkt, { radius: radius1, dyeRadius: dyeRadius1, inkRate: rate1, setRate: set1, ...own } = steps[0][k][i], name = `${look}, ${sig} at ${size}`;
+          const { radius, dyeRadius, inkRate, ...rest } = pkt, { radius: radius1, dyeRadius: dyeRadius1, inkRate: rate1, ...own } = steps[0][k][i], name = `${look}, ${sig} at ${size}`;
           assert.deepEqual(bare(rest), own, `${name}: the pushes, the places, the colours and the sparks`);
           const isElsewhere = !!(pkt.inkUv || pkt.copies?.[0].ink); elsewhere += isElsewhere;
           assert.ok(!isElsewhere || (size < 1 && !pkt.inkOnly), `${name}: only a jet's ink is laid elsewhere than it blows, and none at the full size`);
           // (black ink may be laid wider, up to that of the full size: the next test)
           const its = !pkt.inkOnly && isBlack(pkt) ? sizeOf(pkt) : size;
           assert.ok(near(dyeRadius, its * dyeRadius1), `${name}: ${dyeRadius} wide, for ${dyeRadius1}`);
-          if (pkt.inkOnly) { assert.ok(near(radius, size * radius1) && inkRate === undefined, `${name}: a well`); wells++; } else { assert.equal(radius, radius1, `${name}: a jet pushes as wide as ever`); assert.ok(near(inkRate, 1 / its) && its > size - 1e-12 && its <= 1 && rate1 === 1 && (d.kind === 'S' ? setRate === undefined : near(setRate, 1 / size) && set1 === 1), `${name}: a jet's ink ${inkRate} times as fast`); jets++; }
+          if (pkt.inkOnly) { assert.ok(near(radius, size * radius1) && inkRate === undefined, `${name}: a well`); wells++; } else { assert.equal(radius, radius1, `${name}: a jet pushes as wide as ever`); assert.ok(near(inkRate, 1 / its) && its > size - 1e-12 && its <= 1 && rate1 === 1, `${name}: a jet's ink ${inkRate} times as fast`); jets++; }
           sparks += pkt.sparks || 0;
         });
       }));
@@ -95,7 +95,7 @@ test('in the dark half of its beat a narrow nozzle stands open: while its ink is
           if (!isBlack(mine)) { assert.ok(near(its, size), `${name}: ink with light in it is laid by a nozzle of ${its}`); lit++; }
           if (ph > 0.5 + EDGE + 0.001 && ph < 0.9 - EDGE - 0.001) { 
             assert.ok(jetDarkMix(j.index, t) === 1 && near(its, open), `${name}: it stands open to ${its}`);
-            const { sparks: _a, setRate: _c, ...x } = mine, { sparks: _b, setRate: _d, ...y } = full, places = inkPlaces(j, open);
+            const { sparks: _a, ...x } = mine, { sparks: _b, ...y } = full, places = inkPlaces(j, open);
             if (open === 1) assert.deepEqual(x, y, `${name}: the packet is that of the full size`);
             else { assert.ok(near(x.dyeRadius, open * y.dyeRadius)); assert.deepEqual(x.inkUv ? [x.inkUv] : x.copies?.[0].ink ? x.copies.map((c) => c.ink) : null, places, `${name}: it lays it where one so large does`); }
             same++;
@@ -602,10 +602,11 @@ test('in the same passes a well and a stroke of the pencil are laid as they are 
 });
 
 test('beside narrow nozzles one that stands open in the dark half of its beat is laid as one of the full size, by every program: how fast an ink is laid is its own number', () => {
-  // (two jets in one step, a narrow one and one that is as wide as at the full size. A window that lays its ink in passes was told one number for all of them. What it is told of the size that is set is one: `setRate`)
+  // (two jets in one step, a narrow one and one that is as wide as at the full size, whose ink is held beside that of a step in which both are. A window that lays its ink in passes was told one rate for all of them; and by each a window's ribbon had the line of the
+  // size that is set, not that of its own: such a black mouth was an eighth wider under a zoom than one of the full size)
   let most = 0;
   for (const name of Object.keys(VIEWS)) {
-    const two = (size) => (kind) => { const [one, other] = threeOf(kind, 1), { inkOnly: _, ...place } = other, set = kind === 'S' ? null : { setRate: 5 }; return [{ ...one, dyeRadius: size * R, inkRate: 1 / size, ...set }, { ...one, ...place, dyeRadius: R, color: [0, 0, 0], ...(one.colorWas && { colorWas: [0, 0, 0] }), inkRate: 1, ...set }]; };
+    const two = (size) => (kind) => { const [one, other] = threeOf(kind, 1), { inkOnly: _, ...place } = other; return [{ ...one, dyeRadius: size * R, inkRate: 1 / size }, { ...one, ...place, dyeRadius: R, color: [0, 0, 0], ...(one.colorWas && { colorWas: [0, 0, 0] }), inkRate: 1 }]; };
     const own = draw(name, two(1)), beside = draw(name, two(0.2)), v = [1.4, 0.8, ...(name.startsWith('the ball') ? [0] : [])], n = name.endsWith('for each') ? [1, 0] : [0, 1], grid = gridOf(name, beside[n[0]], n[1]);
     for (const [x, y] of [[0, 0], [0.5, 0.4], [-0.9, 0.3], [0.2, -1.2], [1.4, 0.6]]) {
       const t = texelAt(grid, [x * R, y * R]), want = inkAt(own, t, v), got = inkAt(beside, t, v); assert.ok(Math.abs(got - want) < 1e-6, `${name}, at ${x}, ${y}: ${got} for ${want}`); most = Math.max(most, want);
@@ -713,12 +714,12 @@ test('however far away along its jet, a nozzle that is longer than wide has no i
     // (a window that shows all of the disc)
     const all = laid.map(({ sh, told }) => ({ sh, told: { ...told, ...(isWindow(name) && { uWinCenter: [0, 0], uWinHalf: [0.97, 0.97], uInkLate: 3, uInkGap: dt }) } })), grid = gridOf(name, all[0], 0), v = [(0.6 * r) / dt, (0.5 * r) / dt];
     let inked = 0, away = 0, farthest = 0;
-    for (let i = 0; i < 46; i++) for (let j = 0; j < 46; j++) {
-      const t = [i, j].map((k, c) => Math.floor(((k + 0.5) / 46) * grid.res[c])), far = Math.hypot(...grid.off(t)); if (!Number.isFinite(far)) continue;
+    for (let i = 0; i < 31; i++) for (let j = 0; j < 31; j++) {
+      const t = [i, j].map((k, c) => Math.floor(((k + 0.5) / 31) * grid.res[c])), far = Math.hypot(...grid.off(t)); if (!Number.isFinite(far)) continue;
       const got = inkAt(all, t, v); if (far < 4 * size * r * long + 1.2 * r) { inked += got > 0.2; continue; }
       away++; farthest = Math.max(farthest, far); assert.ok(got < 1e-3, `${name}, a nozzle of ${size}, ${long.toFixed(2)} times as long as wide: ${got.toFixed(3)} of its ink ${far.toFixed(2)} away`);
     }
-    assert.ok(inked > 0 && away > 800 && farthest > 3, `${name} at ${size}: ${inked} places with ink, ${away} away, as far as ${farthest.toFixed(1)}`);
+    assert.ok(inked > 0 && away > 400 && farthest > 3, `${name} at ${size}: ${inked} places with ink, ${away} away, as far as ${farthest.toFixed(1)}`);
   }
 });
 

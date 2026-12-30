@@ -327,11 +327,10 @@ function jetPacket(j, ji) {
   const ang = TUNE.sway * j.sway * Math.sin(beat.sway) + (j.turn ? 0.25 * j.turn * Math.sin(beat.turn) : 0);
   const push = ((u * u) / (2 * r)) * step * wave * live;
   const ca = push * Math.cos(ang), sa = push * Math.sin(ang);
-  // (how fast this nozzle lays its ink, and how fast at the size that is set: a window's ribbon asks for both, stream-ink.js)
-  const size = sizeNow(), dyeRadius = inkRadius(r, live), rate = inkRate(size), setRate = inkRate(), at = inkPlaces(j, size), long = inkLongs(j, size);
+  const size = sizeNow(), dyeRadius = inkRadius(r, live), rate = inkRate(size), at = inkPlaces(j, size), long = inkLongs(j, size);
   let pkt;
   if (kind === 'E') {
-    pkt = { kind: 'E', uv: j.uv, v: [ca * j.ahead[0] + sa * j.left[0], ca * j.ahead[1] + sa * j.left[1]], color, colorWas, radius: r, dyeRadius, inkRate: rate, setRate, stream: true };
+    pkt = { kind: 'E', uv: j.uv, v: [ca * j.ahead[0] + sa * j.left[0], ca * j.ahead[1] + sa * j.left[1]], color, colorWas, radius: r, dyeRadius, inkRate: rate, stream: true };
     if (at) { pkt.inkUv = at[0]; pkt.inkLong = long[0]; }
   } else {
     const jc = j.copies, nc = jc.length, copies = new Array(nc), isH = kind === 'H';
@@ -341,7 +340,7 @@ function jetPacket(j, ji) {
       if (at) { copies[ci].ink = at[ci]; copies[ci].long = long[ci]; }
     }
     // (the sphere's window keeps its soft spot: STREAM_INK's note, fluid-zoom-core.js, has what a ribbon did there)
-    pkt = isH ? { kind: 'H', copies, color, colorWas, radius: r, dyeRadius, inkRate: rate, setRate, stream: true } : { kind: 'S', splats: copies, copies, color, radius: r, dyeRadius, inkRate: rate };
+    pkt = isH ? { kind: 'H', copies, color, colorWas, radius: r, dyeRadius, inkRate: rate, stream: true } : { kind: 'S', splats: copies, copies, color, radius: r, dyeRadius, inkRate: rate };
   }
   if (now.sparkRate > 0 && kind !== 'S' && fl > 0.15 && live > 0.5 && ji < now.jetSparkSlots) {
     const n = sparksDue(j, now.sparkRate * fl * fl * step);

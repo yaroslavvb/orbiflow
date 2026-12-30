@@ -153,13 +153,15 @@ test('a jet leaves its nozzle on a worn ink with a side of a few cells, where a 
 // (Wed 30 Dec 2026: with a round nozzle laid for each here every check passed)
 test('beside a mirror by itself a narrow nozzle is longer along its jet on a worn ink too: as many times farther out that way, by the line of a stream as many times slower, as in a window', () => {
   const RES = 1408, half = 0.8, cell = (2 * half) / RES, r = 0.12, size = 0.5, LONG = 1.9, gap = 1 / 60, k = Math.sqrt(1 - 1 / LONG), sh = shader(plainInts(INK.INK_H_RIBBON_FS));
-  /** How many cells out the ink of one lay falls to a half along `u`, the mean of both ways, by a nozzle that is longer than wide by `l`, on fluid that goes so many radii of the full size in a step. */
-  const reach = (u, l, pace) => {
+  /** How many cells out the ink of one lay falls to a half along `u`, the mean of both ways, by a nozzle of the size `its` that is longer than wide by `l`, on fluid that goes so many radii of the full size in a step; `most`: how fast the fastest ink of that step is laid. */
+  const reach = (u, l, pace, its = size, most = 1 / its) => {
     const flow = Object.assign(() => [...pace.map((x) => (x * r) / gap), 0, 0], { size: [224, 224] }), home = Object.assign(() => [-1000, 0, 1, 0], { size: [RES, RES] });
-    const at = (d) => sh.run({ uRes: RES, uInkCount: 1, uInkAt: [[0, 0, 1, 0]], uInkCol: [[1, 1, 1, -1 / size]], uInkHow: [[size * r, r, 1, 0]], uInkLong: [[...l, 0, 0]], uFoldDye: home, uDomCenter: [0, 0], uDomHalf: [half, half], uColorSym: 0, uSheets: 0, uInkFlow: flow, uInkGap: gap, uInkLate: 1, uInkRate: 1 / size, vAll: 1, vList: [0, 0, 0, 0], gl_FragCoord: [RES / 2 + d * u[0], RES / 2 + d * u[1], 0, 1] }).o[3];
+    const at = (d) => sh.run({ uRes: RES, uInkCount: 1, uInkAt: [[0, 0, 1, 0]], uInkCol: [[1, 1, 1, its < 1 ? -1 / its : 0]], uInkHow: [[its * r, r, 1, 0]], uInkLong: [[...l, 0, 0]], uFoldDye: home, uDomCenter: [0, 0], uDomHalf: [half, half], uColorSym: 0, uSheets: 0, uInkFlow: flow, uInkGap: gap, uInkLate: 1, uInkRate: most, vAll: 1, vList: [0, 0, 0, 0], gl_FragCoord: [RES / 2 + d * u[0], RES / 2 + d * u[1], 0, 1] }).o[3];
     return [1, -1].reduce((sum, way) => { let [a, b] = [0, 200]; while (b - a > 0.1) { const m = (a + b) / 2; if (at(way * m) >= 0.5) a = m; else b = m; } return sum + (a + b) / 4; }, 0);
   };
   const [along, across] = [[1, 0], [0, 1]], round = [0, 0], long = [k, 0], out = (size * r) / 2 / cell;
+  // (and one of the full size, as black ink has it, is as wide beside narrow ones as by itself)
+  assert.equal(reach(across, round, [0.6, 0], 1, 1 / size), reach(across, round, [0.6, 0], 1));
   for (const [what, got, want] of [['along its jet, the fluid across', reach(along, long, [0, 0.6]), LONG * reach(along, round, [0, 0.6 / LONG])], ['across its jet, the fluid along', reach(across, long, [0.9, 0]), reach(across, round, [0.9 / LONG, 0])]]) assert.ok(want > 0.6 * out && Math.abs(got - want) < 1 + 0.02 * want, `${what}: ${got.toFixed(1)} cells for ${want.toFixed(1)}, of a nozzle ${out.toFixed(1)} wide`);
 });
 
