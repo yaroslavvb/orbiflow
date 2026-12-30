@@ -344,7 +344,7 @@ const upNeedle = (nd, at) => { const { t, w } = acrossNeedle(nd, at), h = 1 / t 
  * -> scene   what skin-map.js and skin-cut.js read of a scene: { hyp: { mesh, handle: { W } }, M: { xy, tri } }
  *    pos     where every point of the mesh is, in the figure's world
  *    rails   the lines along the mirrors' rims, through the sheet's own points
- *    stand   (u, piece) => where the point u of the cell is, on the leaf `piece`
+ *    stand   (u, piece) => where the point u of the cell is, on the leaf `piece`; onto   (p) => what the place p beside the figure is on it
  *    spikes  each with how far up it a point of the figure is (spikesOn)
  * null for a figure that is no such ball.
  */
@@ -548,9 +548,15 @@ export function* ballSheet(pose, W, names, marks, rest = createRest(), patterns 
     return add(c0, outTo(flat ? d : onBall(d), s));
   };
 
+  /** What the place p beside the figure is on it. */
+  const onto = (p) => {
+    const q = [p[0] - c0[0], p[1] - c0[1], p[2] - c0[2]], l = Math.hypot(...q) || 1;
+    for (const a of crowns) { const x = a.onto(q); if (x) return add(c0, x); }
+    return add(c0, scale(q, reach(scale(q, 1 / l)) / l));
+  };
   const at = [];
   for (let v = 0; v < mesh.n; v++) { if (!(v & 31)) yield* rest(); at.push(...stand([mesh.U[3 * v], mesh.U[3 * v + 1], mesh.U[3 * v + 2]], mesh.piece[v])); }
   if (!at.every(Number.isFinite)) return null;
   const pos = Float32Array.from(at);
-  return { scene: { n: mesh.n, hyp: { mesh, handle: { W } }, M: { xy: mesh.uv, tri: mesh.tri } }, pos, rails: rimLines(W, mesh, pos), stand, spikes: spikesOn(ball) };
+  return { scene: { n: mesh.n, hyp: { mesh, handle: { W } }, M: { xy: mesh.uv, tri: mesh.tri } }, pos, rails: rimLines(W, mesh, pos), stand, onto, spikes: spikesOn(ball) };
 }

@@ -35544,7 +35544,7 @@ Ten parts, each built by one and read by another who had built none of it, joine
 
 **Built.**
 
-1. **Unfold's end.** On the way back all marks were gone from one picture to the next. Now the picture of the end goes out over the next ones in 420 ms, as on the way there since 24 Dec.
+1. **Unfold's end.** On the way back all marks were gone from one picture to the next. Now the picture of the end goes out over the next ones in 420 ms at the most, as on the way there since 24 Dec.
 2. **What is lit.** The pattern left out the marks of a lit kind, and only those copies were yellow that stand far enough apart. Now it lays each of them itself, in the yellow: *"highlight all the copies"* (12 Dec), *"it should replace the generator"* (13 Dec). Other mirrors on a line with a lit one are drawn again. What lies over a mark is no smaller, however near the plane is brought.
 3. **The first picture of a visit** has the glow round a chosen mark, and a chosen mirror or cross-cap as the same line as the card's.
 4. **What is chosen** has its glow on a ball in every chart and print. A chosen mirror or cross-cap, seen in the Chain alone before, has its line lit in all. With P4 of `442` chosen every side of every tile in the Quotient was yellow; none is now.
@@ -36347,6 +36347,79 @@ By principle: 0, the class above; 3 and 4, the same shutter and the same widths;
 **Not tried**: his phone, his iPads, Safari itself, a real finger; the whole suites and the ratchet, which are the joined tree's.
 
 **Waiting for his look** · the Pixel 10, Chrome: [`∗333` in the Quotient](https://yaroslavvb.github.io/orbiflow/#k=*333&print=quotient&marks=0), scrolled as on 29 December. Beside it [`22×`](https://yaroslavvb.github.io/orbiflow/#k=22x&print=quotient&marks=0), and the stones of [`××`](https://yaroslavvb.github.io/orbiflow/#k=xx&print=pebbles&marks=0).
+
+## Tue 29 Dec 2026: the teeth by the mouths of 333∗∞, o∗∞ and 22∗∞ (QUEUE.md, item 61) · Hub #640
+
+**The ask.** Found on Fri 25 Dec 2026 while another fault was mended, and taken up under his ask of Sat 26 Dec, "go through requests and keep improving the main orbiflow app". Inside the mouth of such a surface's open end, and below it on the neck, the stones of the Pebbles ended in teeth and the lines of the Quotient came to a point and ran back.
+
+**The class.** Every figure with a mirror's loop that has a corner at infinity: balls with one such crown (333∗∞, 22∗∞, 22∗2∞, 64∗2∞) and with cusps beside it (∞2∗∞, 3∞∗3∞); with two and three crowns (∗∗∞, ∗∗∗∞, ∗∞∗∞, ∗2∞∗3∞); with handles (o∗∞, oo∗∞, o∗2∞) and funnels (f∗∞, f∗2∞); plates with one more thing in them (3∗∞, 5∗∞∞, 3∗3∞, ∞∗∞, ∞∗2∞); and the Möbius band x∗∞.
+
+**What was wrong.** A figure's print is told from its rim, and there the rim turns by a quarter within a hundredth of the figure at each side of the mouth. That bend was carried in over the whole crown, as far as its neck: a line of the pattern turned by up to 170 degrees within three pixels. And along the Length and the Twist the print was turned over beside such a neck, on ∗∞∗∞∞ over 1.9 % of the figure at the worst place.
+
+**What was built.** The crown's part of the print is laid out once more: each of its points goes to the middle of its neighbours in the pattern until they rest, a point of a mirror along the mirror, with the cone points, the corners and the line that the crown hangs on held (`src/skin-mouth.js`, `src/skin-shown.js`). Toward the tip of an end the print goes back to where it was, and Unfold cuts it there as before. A crown of this kind slides by its actual distance from the cut, which folds nowhere (`src/skin-map.js`), and its triangles are asked all along the sliders, moved together and one at a time (`src/skin-sheet.js`, `src/skin-smooth.js`). On 22∗∞ the crown is the whole figure, so there the print lies otherwise all over the ball.
+
+| | a line turns by the mouths, 99 places in 100 are under (degrees) | triangles | turned over, the sum of 18 places of the sliders (ten-thousandths of the figure) |
+|---|---|---|---|
+| 333∗∞ | 146 → 20 | 8,992 → 7,996 | 3.4 → 0 |
+| o∗∞ | 153 → 23 | 11,643 → 11,295 | 4.2 → 0.9 |
+| 22∗∞ | 120 → 24 | 8,129 → 7,737 | 24 → 0 |
+| 22∗2∞ | 123 → 29 | 10,095 → 9,151 | 276 → 28 |
+| 64∗2∞ | 141 → 26 | 12,743 → 12,102 | 363 → 50 |
+| ∗∞∗∞ | 97 → 40 | 6,794 → 5,390 | 0 → 0 |
+| 3∗∞ | 102 → 15 | 3,452 → 2,991 | 0 → 0 |
+
+A plate of mirrors, which never had the fault, stands at 20 to 30 degrees. Over 38 names of the class what the sliders turn over is a seventh of what it was.
+
+**How it was checked.**
+- Principle 0, the class: 21 of these figures are held by `test/crown-mouths.test.js`. Of 189 catalogue and typed figures all but those of the class are the same to the last digit, at home and with the sliders at two places.
+- The picture: stills beside the live page at the laptop's size, one at the iPad's and one at the phone's, in the Quotient, the Pebbles, the Weave, Plain and the Jets.
+- Principle 7, no change he did not make: of 60 names of the class every one that opened in Unfold still does, and with the sliders moved ten more do. The 116 others with a mirror or a cross-cap open to the last digit as they did.
+
+**Known.**
+- 22∗2∞3∞, 22∗233∞ and ∗∗∞ open in one sheet now, the first two with the figure turned by 75 degrees, where their front fell open in petals. The tile of f∗∞ lies the other way round.
+- With one slider alone at its end a little more is turned over on o∗∞ (11 ten-thousandths, it was 6) and on ∗3∞3224∗ (8, it was 2).
+- By the lower mouth of ∗2∞∗3∞ and its like a line still turns hard at 2 places in 100, and such a tube has up to 30 % more triangles.
+- These figures take longer to make: on this Mac 333∗∞ 0.22 s for 0.18, o∗∞ 0.34 for 0.31, 22∗∞ 0.29 for 0.18, in steps between which the page goes on.
+- A band with a second corner beside the one at infinity (x∗2∞, x∗∞∞) keeps its old print, teeth and all.
+
+**Not tried.** No device ran it, nor Safari. The numbers are of this Mac's own Chrome and of plain Node.
+
+**Waiting for his look:** <https://yaroslavvb.github.io/orbiflow/#k=333*i&print=pebbles&tab=surface&eye=-0.32_0.9_2.6&put=1_0.7>, on his laptop, close to the mouth; and the same with `k=o*i` and `k=22*i`, and with `print=quotient`.
+
+## Tue 29 Dec 2026, evening · Two faults of the page that its own checks told: a drag that stopped by jolts, and Unfold's end seen twice on the way back · no note of his · Hub #630
+
+Two sections of the browser's suite failed on `main` before the ring went out that evening. Both passed on 28 December, and in both the page was at fault, not the check.
+
+**One frame of a drag's end was an eighth sharper than the one before (`sec:2e4b57b2056e`)**
+
+- *What failed.* The Jets of 3333 in the half-plane, a third of a period, a finger that stops: sharpness 100, 103, 116, 120.
+- *Which commit.* `b9582a2ff` (Tue 29 Dec, 15:31), smaller nozzles, his ask: 12.0 % before, 12.5 after. With `nozzle=1` main says 12.0. Thinner streams lose more edges in a smear.
+- *Page or check.* The page. What evens out a finger's late moves (12 December) borrowed from the way left and let go at half the last step, so the picture stopped by jolts: 4 px, 3.6, 1.7, 1.4, 0.6.
+- *What was changed.* `slowEvenly`, `src/pattern-gestures.js`: a step falls no farther short of the last than the next will of it: 4 px, 3.6, 2.2, 1.3, 0.6. The check is untouched.
+- *How it was checked.* The section six times on the mini: 8.7 % at most, 12.5 on main's page. Jets that no check asks: the band 13.4 to 9.3, a quick finger in the half-plane 17.0 to 11.8. A unit test fails without the mend.
+- *What is left.* A mouse has its own filter: 14.1 %, as on main. The Quotient's last step is 22 % (main 25), the Scrolls' 15 (14). No device ran it.
+
+**On its way back an unfolding pillow did not show the picture of its way out** (`sec:c89457d32ec4`)
+
+*What failed.* The check leaps from Unfold's end in among the copies and looks four frames later: up to 12 levels of 255 apart, 1 allowed.
+
+*Which commit.* 4e2eddc91 (28 Dec, 23:54): on the mini all six surfaces fail with it, twice out of two, none with its parent. It lays the end's picture over the next ones for 420 ms, so that the marks do not go at a stroke.
+
+*The page, not the check.* The copies leave before that picture has gone, so each is seen twice for a third of a second: under Play, the scissors, a press on the rail.
+
+*Built.* It goes by the way too, and has gone where the copies begin to leave (`GONE_BY`, `src/torus-print.js`): four to nine pictures under Play. The check is as strict as before.
+
+| Light of the end over the copies, of 255 | before | now |
+| --- | ---: | ---: |
+| `532`, Play, after 0.23 s | 13.9 | 0 |
+| `3333` in the half-plane, the same | 29.2 | 0 |
+| the check, six surfaces | 1.0 to 12.3 | 0 |
+
+*Checked.* The section, six of six on the mini; 40 views under Play and a thumb. New: `test/open-way-back.test.js`.
+
+*Not tried.* His devices, Safari.
+
+**Waiting for his look** · the iPad or the phone: [`3333` in the half-plane, in the Jets](https://yaroslavvb.github.io/orbiflow/#k=3333&chart=uhp&print=jets), dragged slowly and stopped with the finger still down · any device: [`532` in the Jets](https://yaroslavvb.github.io/orbiflow/#k=532&print=jets&tab=surface&dec=0), Unfold to its end and back.
 
 ## Tue 29 Dec 2026 · Left over from the entry of Sun 27 Dec (`QUEUE.md`, item 64) · The Weave of a hyperbolic surface is a weave too, at every Length and every Twist · Hub #644
 

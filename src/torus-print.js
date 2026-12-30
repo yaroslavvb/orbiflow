@@ -46,6 +46,7 @@ import { torusSheet } from './torus-unfold.js';
 import { weaveKeeps, wovenOn } from './weave-copies.js';
 import { weaveStrands } from './weave-strands.js';
 import { everyMirror } from './gen-omit.js';
+import { ALL_OUT } from './vendor/folding/journey.js';
 
 // True when all hexagons of the oo/ooo fundamental domain sit inside 92% of the equidistant disc radius,
 // so switching the offscreen texture to `equi` gives uniform texel density on all handles without clipping
@@ -144,6 +145,11 @@ const ROOM = 0.35;
 const slackOf = (D) => Math.min(0.3, 0.2 * D);
 /** So long the stage's last picture takes to go, ms; and where the Pattern stands in another chart than the one it unfolded onto, so long it first stands there while that comes up round it. */
 const GOES = 420, COMES = 150;
+/**
+ * On the way back from there the picture of the end goes by the way too, and has gone by this place of the copies' way, however quick Play or the thumb is: where they begin to leave. Over copies on their way it was seen beside them, for a
+ * third of a second under Play, and a press on the rail showed the whole Pattern over a few copies (28 and 29 Dec 2026). The last copies of a globe leave at once, by its rim and behind it: there it has four to six pictures under Play, about as HANDS_OVER.
+ */
+const GONE_BY = Object.freeze({ H: ALL_OUT, E: ALL_OUT, S: 0.85 });
 /** How long the page has to have stood still, ms, before the Pattern's painter draws a picture to be warm; and how many it draws. And so long after it was last asked for them nothing else moves (warms). */
 const REST = 600, WARM = 2, HELD = 500;
 /** So little of the copies' way is behind the tile where a hand has moved it, before any of them comes. */
@@ -458,7 +464,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (page.print.torusMode === 'tiled' && frame?.tile === 1) { if (told?.tile < 1) edgesOver(true, false); return; }
     // (the way back from its end: the Pattern makes place for the stage, and nothing there wears the marks of the group, nor has the chart that the Pattern may stand in. So the picture of now goes over the next ones, the Pattern in it, as the
     //  stage's own last one went over the Pattern on the way there. Until Mon 28 Dec 2026 all marks were gone from one picture to the next)
-    if (page.print.torusMode === 'tiled' && frame?.tile < 1 && !(told?.tile < 1) && layPattern && (marked() || !met)) stage.keepLast?.(false, GOES, { lay: layPattern, alone: !met });
+    if (page.print.torusMode === 'tiled' && frame?.tile < 1 && !(told?.tile < 1) && layPattern && (marked() || !met)) stage.keepLast?.(false, GOES, { lay: layPattern, alone: !met, until: GONE_BY[page.view.m.kind] });
     if (frame) standShape();
     updateRoll();
     layAnew();
