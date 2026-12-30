@@ -14,6 +14,7 @@ import { loop, request, pictureDue } from './loop.js';
 import { requestFrame, cancelFrame } from './ahead.js';
 import { usesScrollLayout } from './print-kinds.js';
 import { shaderCompile } from './shader-compile.js';
+import { thePace } from './first-draw.js';
 import { isAtHand } from './programs-ahead.js';
 import { primsFor } from './draw-prims-gl.js';
 import { picToPieceRaw } from './fluid-domain.js';
@@ -160,9 +161,8 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   const STILL_MS = 1000, CALM_MS = 3000, ASIDE_MS = 250;
   // Before all of it the page that rests draws with what the prints of the short list are drawn with, under its own picture (disc.js, prepareList). Until Tue 29 Dec 2026 none of that was made ahead, and the first press of each showed the 2D
   // canvas's picture for two to thirteen pictures (n-1229-164402). Where the system has kept what is built of the programs (isAtHand) nobody need wait a second for that, nor three beside a print that runs by itself.
-  const SOON_MS = 150;
-  /** So long the page has to rest for that, ms. */
-  const listAfter = () => (isAtHand() || (isNear('prints') && disc.mayComeAhead()) ? SOON_MS : STILL_MS);
+  // (once a motion has ended the picture at rest is drawn within that: page-lod.js, untilRest)
+  const SOON_MS = 200;
   /** The Clocks' own painters, of which one has a context of its own. */
   const copies = () => clocksView.prepareAhead(usesScrollLayout(print.kind) && print.kind !== 'draw');
   /** Does the picture go on, by the page's loop or by a view that draws alone? */
@@ -177,12 +177,15 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   const up = { kind: '', chart: '', print: '' };
   // (beside: how far that has come, 'soon', 'now' or 'done'; and since when nothing else has been made)
   const beside = { is: 'done', from: 0 };
+  /** Is it for next to nothing here, and the card in time with the pictures as it is? */
+  const isLight = () => isAtHand() && !parts.meters.governor.tier;
   /** Has the print run by itself for a while, with no hand on the page and nothing else that moves? */
-  const isCalm = () => !disc.hasHand() && !disc.moving() && !page.hand.glide && !parts.play.getPlay() && performance.now() - Math.max(beside.from, page.hand.lastInputAt || 0) >= (isAtHand() ? SOON_MS : CALM_MS);
+  const isCalm = () => !disc.hasHand() && !disc.moving() && !page.hand.glide && !parts.play.getPlay() && performance.now() - Math.max(beside.from, page.hand.lastInputAt || 0) >= (isLight() ? SOON_MS : CALM_MS);
   /** A step of what goes on beside it: how long until the next, ms. */
   function goBeside() {
     // (the Surface's own go first: they are finished one after another between the pictures, and each waits for whatever is being linked. Joined as they were, the print of the Surface was drawn with 0.6 s after a mouse had come to its tab, for 0.2)
-    const isQuick = isAtHand(), pause = isQuick ? 24 : ASIDE_MS, isMaking = shaderCompile.getState().active || (!isQuick && parts.stage.isComing(page.view.m?.st?.key === 'o'));
+    // (whether it need not wait shows with the first programs of the print that is up)
+    const isQuick = isLight(), pause = isQuick ? 24 : beside.is === 'now' || !thePace.isTold() ? ASIDE_MS : STILL_MS, isMaking = shaderCompile.getState().active || (!isQuick && parts.stage.isComing(page.view.m?.st?.key === 'o'));
     if (isMaking && beside.is === 'soon') beside.from = performance.now();
     // (a hand at the Surface's tab has the programs of that figure drawn with, one after another, and each waits for what is being made here: page-boot.js, warmStageLater)
     if (isMaking || hand.figure || !isCalm()) return pause;
@@ -225,8 +228,9 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
     aheadTimer = 0;
     if (!parts.layout.shown2()) { up.kind = ''; return; }
     if (loop.isPaused() || globalThis.document?.hidden) return;                 // (the page sleeps, and nothing in it wakes by itself, or is out of sight: its next picture asks again)
+    if (fluid.isAwaited()) { aheadIn(ASIDE_MS); return; }                       // (a fluid was put on, and the card is at its programs)
     const isNow = isForPress(), rests = !isNow && !goesOn(), rested = performance.now() - drawnAt;
-    if (rests && !isListed && rested >= listAfter()) {
+    if (rests && !isListed && rested >= (isAtHand() ? SOON_MS : STILL_MS)) {
       if (disc.prepareList(isAtHand())) { aheadIn(24); return; }
       isListed = true;
     }

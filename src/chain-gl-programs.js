@@ -222,7 +222,7 @@ export function createStrandPrograms({ gl: contextOf, asyncCompile, corners, tak
       isReady = hasStood = true;
       return;
     }
-    turnsOf(contextOf()).holdWhile((one) => !!one.last && isUnderHand());     // (what the folding painter needs: the strands are up, and nobody waits for it)
+    turnsOf(contextOf()).holdWhile((one) => !!one.last && (isUnderHand() || isComing()));     // (what the folding painter needs, and a ball: the strands are up, or it is they that are waited for)
     for (const name of STRAND_PROGRAMS) if (waysOf(name).some((way) => isNeeded({ name, way }))) opensWith.add(name);
     // (a ball, and a fluid without marks, are drawn with none of them: the painter is ready in the turn after this one)
     if (STRAND_PROGRAMS.some(isAwaited)) bring(); else soon('chain-gl.open', () => { bring(); return false; });

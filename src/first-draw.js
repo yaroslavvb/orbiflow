@@ -98,6 +98,8 @@ export function createPace() {
   return {
     /** So much source had the card for so long. */
     note(weight, took) { signs += weight; ms += Math.max(0, took); },
+    /** Is it known by now? */
+    isTold: () => signs >= TELLING,
     isKept: () => signs >= TELLING && 1000 * ms < KEPT_MS * signs,
   };
 }

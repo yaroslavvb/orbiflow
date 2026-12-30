@@ -185,7 +185,9 @@ test('a print that is pressed as the page rests is drawn by the card at once, an
   ], said = [];
   while (ways.length) {
     said.push(...await Promise.all(ways.splice(0, 6).map(async ([sig, from, to, at, card]) => {
-      const [{ painted, errors }] = await opened(...card, '--seconds', String((at + 700) / 1000), '--address', `#k=${sig}&print=${from}`, '--go', `#k=${sig}&print=${to}@${at}`), after = painted.filter((x) => x.at >= at);
+      const [{ painted, told, errors }] = await opened(...card, '--seconds', String((at + 700) / 1000), '--address', `#k=${sig}&print=${from}`, '--go', `#k=${sig}&print=${to}@${at}`), after = painted.filter((x) => x.at >= at);
+      // (a hyperbolic surface's Clocks have a painter with a context of its own: beside the Jets it is made too)
+      if (sig === '2345' && from === 'jets') assert.ok(told.some((x) => x.what === 'link' && x.on === 'clocks' && x.at < at), 'the painter of its Clocks');
       return [`${sig}, ${from} to ${to} at ${at} ms`, errors, after.filter((x) => !x.isOnCard).length, after.length > 10];
     })));
   }

@@ -11,7 +11,7 @@ import { loop } from '../src/loop.js';
 /** The page round a pane of a ball that says what it is asked to begin; its clock goes by `to(ms)`. */
 function page(t) {
   let now = 0;
-  const begun = [], timers = [], turns = [], is = { front: true, moves: false, asleep: false, making: false, figure: false, left: 0, ball: 0, forPress: 0, beside: 0, names: 0, list: '', fluid: false, quick: true, hand: false, play: false, short: 0, kept: false, hidden: false }, nothing = new Proxy({}, { get: () => () => null });
+  const begun = [], timers = [], turns = [], is = { front: true, moves: false, asleep: false, making: false, figure: false, left: 0, ball: 0, forPress: 0, beside: 0, names: 0, list: '', fluid: false, quick: true, hand: false, play: false, short: 0, kept: false, told: true }, nothing = new Proxy({}, { get: () => () => null });
   const keys = Object.fromEntries(['print-pick', 'views-key', 'tab-surface'].map((id) => [id, { heard: {}, addEventListener(type, fn) { this.heard[type] = fn; } }]));
   t.mock.method(performance, 'now', () => now);
   let made = 0;
@@ -22,12 +22,13 @@ function page(t) {
   for (const way of ['afterPicture', 'soon']) t.mock.method(loop, way, (key, fn) => { turns.push({ key, fn }); });
   t.mock.method(shaderCompile, 'getState', () => ({ active: is.making }));
   t.mock.method(thePace, 'isKept', () => is.kept);
+  t.mock.method(thePace, 'isTold', () => is.told);
   const disc = { kind: 'S', sphereChart: 'globe', draw() {}, mayComeAhead: () => is.quick, prepareGL: () => begun.push('pane'), prepareAhead: () => begun.push(disc.sphereChart), getChainGL: () => null, firstDraw: () => is.left > 0 && !!begun.push('draw' + is.left--), firstDrawForPress: ({ moves, whole }) => begun.includes('pane') && is.forPress > 0 && !!begun.push((moves ? 'move' : 'rest') + (whole ? 'all' : '') + is.forPress--), hasFirstDraws: () => is.left > 0,
     prepareBall: () => is.ball > 0 && !!begun.push('ball' + is.ball--), prepareList: () => is.short > 0 && !!begun.push('short' + is.short--),
     hasHand: () => is.hand, moving: () => false, prepareAside: () => is.beside > 0 && !!begun.push('beside' + is.beside--),
     nameAhead: () => is.names > 0 && !!is.names--, hasNamesToCome: () => is.names > 0 };
-  const parts = Object.fromEntries(['fluid', 'timeColor', 'play', 'loop', 'meters', 'pacer', 'cuts', 'pick'].map((k) => [k, nothing]));
-  Object.assign(parts, { stage: { isComing: () => is.figure }, play: { getPlay: () => is.play }, printMenu: { isPrintMenuOpen: () => is.list.startsWith('prints'), isWholeListOpen: () => is.list === 'prints, all' }, views: { isNoteOpen: () => is.list === 'views' } });
+  const parts = Object.fromEntries(['fluid', 'timeColor', 'play', 'loop', 'meters', 'pacer', 'cuts', 'pick'].map((k) => [k, nothing])), governor = { get tier() { return is.late ? 1 : 0; } };
+  Object.assign(parts, { meters: new Proxy({}, { get: (_, name) => (name === 'governor' ? governor : () => null) }), stage: { isComing: () => is.figure }, play: { getPlay: () => is.play }, printMenu: { isPrintMenuOpen: () => is.list.startsWith('prints'), isWholeListOpen: () => is.list === 'prints, all' }, views: { isNoteOpen: () => is.list === 'views' } });
   const copies = createPageCopies({
     page: { print: { kind: 'quotient' }, view: { m: { kind: 'S' } }, pane: {}, hand: {}, choice: { sel: [] }, layout: {} }, ask: { paintingTorus: () => false, fluidy: () => is.fluid },
     parts: { ...parts, disc, camera: { clocksCam: {} }, layout: { shown2: () => is.front }, theme: { isDark: () => false } }, dom: { $: (id) => keys[id] ?? null, stage2: null },
@@ -60,11 +61,9 @@ test('then the first draws that another print or chart would wait for, one at a 
   p.is.moves = true;
   assert.deepEqual(p.to(8000), ['pane globe draw3', 1], 'none under a hand');
   p.is.moves = false;
-  let at = 8000; while (p.to(at)[0] === 'pane globe draw3') at += 10;
-  assert.ok(at > 8000 && at <= 8250, `${at}: it is looked for four times a second`);
-  assert.deepEqual(p.to(at), ['pane globe draw3 draw2', 1]);
+  assert.deepEqual(p.to(8430), ['pane globe draw3 draw2', 1]);
   p.draw();
-  assert.deepEqual(p.to(at + 100), ['pane globe draw3 draw2 draw1', 0], 'a picture that they asked for is no end of the rest');
+  assert.deepEqual(p.to(8500), ['pane globe draw3 draw2 draw1', 0], 'a picture that they asked for is no end of the rest');
   p.is.left = 1; p.disc.sphereChart = 'lee'; p.draw();
   assert.deepEqual(p.to(16000), ['pane globe draw3 draw2 draw1 pane lee draw1', 0]);
 });
@@ -182,11 +181,11 @@ test('the letters of the names in a picture are made between two pictures, and w
 
 // (the price of the flat Quotient's one mesh, n-1229-164402: it shares no program with another print any more, and the 2D canvas had the first press of each. None of them was ever drawn with ahead at rest)
 test('before all of that a page that rests draws with what the prints of the short list are drawn with, whatever else is being made; and where the system has kept those programs it does not wait a second for it', (t) => {
-  for (const [how, kept, list, first] of [['a card that is new to them', false, '', 1000], ['one that has them', true, '', 150], ['a mouse at the key of the list', false, 'prints', 150]]) {
+  for (const [how, kept, list, first] of [['a card that is new to them', false, '', 1000], ['one that has them', true, '', 200], ['a hand at the list, and a card that would hold it up', false, 'prints', 1000]]) {
     const p = page(t);
     Object.assign(p.is, { short: 3, making: true, kept, list }); p.draw();
     assert.equal(p.to(first - 10)[0], '', `${how}: the picture has just come`);
-    assert.equal(p.to(first + 170)[0], 'short3 short2 short1', how);
+    assert.equal(p.to(first + 220)[0], 'short3 short2 short1', how);
     assert.equal(p.to(first + 900)[0], 'short3 short2 short1', 'the others wait until nothing is being made');
     p.is.making = false;
     assert.deepEqual(p.to(4000), ['short3 short2 short1 pane globe', 0], 'and come after that; then nothing waits');
@@ -214,7 +213,7 @@ test('none of it under a hand, under Play, under a print that runs by itself, or
   assert.match(p.to(21_000)[0], /short1/, 'its next picture asks again');
 });
 
-test('beside a print that runs by itself it does not wait for three seconds, nor for the Surface\'s programs, where the system has kept all of them; and then a hyperbolic surface\'s Clocks have their painter', (t) => {
+test('beside a print that runs by itself it does not wait for three seconds, nor for the Surface\'s programs, where the system has kept all of them', (t) => {
   const p = page(t);
   Object.assign(p.is, { moves: true, fluid: true, beside: 3, kept: true, figure: true, making: true });
   assert.equal(p.runTo(400), '', 'not while anything is being made');
@@ -222,6 +221,14 @@ test('beside a print that runs by itself it does not wait for three seconds, nor
   assert.equal(p.runTo(900), 'beside3 beside2 beside1');
   p.is.hand = true; p.is.beside = 1; p.disc.sphereChart = 'lee';
   assert.equal(p.runTo(3000), 'beside3 beside2 beside1', 'none under a hand');
-  p.is.hand = false;
-  assert.equal(p.runTo(5000), 'beside3 beside2 beside1 beside1');
+  p.is.hand = false; p.is.late = true; p.is.figure = false;
+  assert.equal(p.runTo(4000), 'beside3 beside2 beside1', 'and a card that is late with the pictures has it after three, as one that is new to them');
+  assert.equal(p.runTo(9000), 'beside3 beside2 beside1 beside1');
+  t.mock.restoreAll();
+  // (what that is told by comes with the print's own first programs)
+  const q = page(t);
+  Object.assign(q.is, { moves: true, fluid: true, beside: 1, told: false });
+  assert.equal(q.runTo(600), '');
+  Object.assign(q.is, { told: true, kept: true });
+  assert.equal(q.runTo(900), 'beside1', 'it is looked for four times a second until then');
 });

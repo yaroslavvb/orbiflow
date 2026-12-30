@@ -127,7 +127,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   let domainGLPass = null, foldingAsked = false, glTask = null, isTold = false;
   /** The picture that stands on chain-gl's canvas, once more, over what `under` draws there. False where none stands there that could be: a picture painted on the 2D canvas has gone through the shutter onto it. */
   function paintAgain(under) {
-    if (loop.isActive() || !(drew.domainOpts || marksOver || chainGL.hasPicture())) return false;
+    if (loop.isActive() || aside || !(drew.domainOpts || marksOver || chainGL.hasPicture())) return false;
     under();
     D.redrawGL();
     return true;
