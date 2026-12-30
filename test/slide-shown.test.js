@@ -210,12 +210,13 @@ test('a pencil and a snapshot have the piece of now', () => {
 });
 
 test('what cannot be shown so keeps the old way: a time that runs backwards, the lowest level of quality, the ink over Swirls, the Ripples; and a machine that has no room for it', () => {
-  for (const [says, sig, how] of [['a time reversal', 'o2', { tc: 't2.r0' }], ['the lowest level', 'oo', { level: 2 }], ['the Ripples', 'oo', { programme: 'waves' }], ['the flag', 'oo', { flag: false }]]) {
+  for (const [says, sig, how] of [['a time reversal', 'o2', { tc: 't2.r0' }], ['the lowest level', 'oo', { level: 2 }], ['the Ripples', 'oo', { programme: 'waves' }], ['the ink over Swirls', 'oo', { print: 'clocks' }], ['the flag', 'oo', { flag: false }]]) {
     if (how.flag === false) setFlags({ 'fluid.slideShown': false });
     const S = jetsOn(sig, how);
     try {
       if (how.flag === false) setFlags({ 'fluid.slideShown': false });
       if (says === 'a time reversal') assert.ok(S.loop.getDomain().tc.turn);
+      if (says === 'the ink over Swirls') { const at = (x) => [x, 0.05, Math.hypot(1, x, 0.05)]; S.loop.setMode('draw'); S.loop.onPaintStart(at(0.1), 1, [10, 10], 1000); S.picture(); S.loop.onPaintMove(at(0.1), at(0.14), 1, [18, 10], 1016); S.picture(); S.loop.onPaintEnd(1, false); }
       for (let i = 0; i < 8; i++) S.picture();
       let shown = 0, over = 0; for (let i = 1; i <= 36; i++) { S.slide('Length', S.c.len + 0.01 * i); const p = S.picture(); shown += p.shows; over += p.wentOver; }
       assert.equal(shown, 0, says); assert.ok(over >= 2, `${says}: ${over} pieces`);
