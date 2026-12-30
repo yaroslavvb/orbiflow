@@ -103,9 +103,9 @@ test('while a slider goes the figure has the window, whose ink does not break wh
   }
 });
 
-test('the window stays where it has all that the figure reads and is three times as fine as the piece\'s own ink could be: f×, whose funnel takes most of the piece\'s box; and nowhere else', () => {
+test('the window stays where it has all that the figure reads and is much finer than the piece\'s own ink could be: f× and 23f, whose funnels take most of the piece\'s box; and nowhere else', () => {
   // (as near as the page has the picture, and within how much of the disc's radius the figure reads that: coat-place.js)
-  for (const [sig, zoom, has] of [['fx', 2.29, true], ['23f', 1.96, false], ['3333', 1.69, false], ['2223', 1.95, false], ['o2', 1.83, false], ['oo', 1.29, false], ['22f', 1.22, false]]) {
+  for (const [sig, zoom, has] of [['fx', 2.29, true], ['23f', 1.96, true], ['3333', 1.69, false], ['2223', 1.95, false], ['o2', 1.83, false], ['oo', 1.29, false], ['22f', 1.22, false]]) {
     const J = jetsOn(sig), square = { W: 1024, H: 1024 }, worn = { ...square, worn: WORN, wornWithin: 0.985 / zoom };
     try {
       const { draws, window, grid } = J.frames(90, zoom, worn);
