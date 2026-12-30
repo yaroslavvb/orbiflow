@@ -355,6 +355,8 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
     slideNow: () => { const m = deps.getModel(); return deferredDomainPending ? slides.now(m, domainShapeKey(m)) : slides.rest(); },
     /** The fluid is on the piece of now, and the picture has yet to show all of its ink (fluid-loop-slide.js, rest). */
     isComing: slides.isComing,
+    /** The picture is of another view than the last one, in the middle of a pull: the fluid is to go over with it (fluid-loop-slide.js). */
+    isOtherView: () => deferredDomainPending && slides.isOtherView(),
     /** A rebuild waits, or its next slice does. */
     isRebuilding: () => deferredDomainPending || slackQueued || !!stagedRebuild,
     /** A slider is at work, or was a few frames ago. */

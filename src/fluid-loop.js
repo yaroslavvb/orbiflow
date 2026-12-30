@@ -398,8 +398,8 @@ export function createFluidLoop(deps) {
     if ((!isFluidPrint() && !(clocksOver && isInked())) || !loop.fluidDomain || !engineLive()) return false;
     if (!deps.isShown2()) return false;
     domain.countSlack();
-    // (what a pencil draws lies on the piece of now)
-    ensureFluidDomain(true, null, paint.isDown() && domain.isRebuilding() ? { force: true } : null);
+    // (what a pencil draws lies on the piece of now, and so does what another view shows)
+    ensureFluidDomain(true, null, (paint.isDown() && domain.isRebuilding()) || domain.isOtherView() ? { force: true } : null);
     if (!loop.fluidDomain) return false;
     return isWaves() ? renderWaves(stepSec, pace, frameMotion) : renderFluid(stepSec, pace, frameMotion, clocksOver);
   }

@@ -8,7 +8,7 @@
 // late; and a machine on which the shape of now takes longer than a picture has room for.
 //
 // The ring of a tube and its geodesic strip show the fluid's own piece as long as the surface is by now, whatever lies on it (fluid-ring-round.js, ownScale). There no ink is read over for a picture, and all of those have the new pace too. What a longer waist leaves less room
-// for is no longer shown (showOwn).
+// for is no longer shown (showOwn); and from one of these two to another view, or back, the fluid goes over with the view (isOtherView).
 
 import { buildFluidDomain } from './fluid-domain.js';
 import { isSlid } from './fluid-domain-slide.js';
@@ -71,6 +71,8 @@ export function createSlideShow({ loop, fluidGL, goesOver, isApart, isByLength, 
 
   return {
     may, isComing, rest,
+    /** Has the picture gone over since the last one from a view that shows the Length itself to one that does not, or back? What the one has shown so far, its window of finer ink above all, is no use to the other: so the fluid goes over with it, and nobody sees that, for all of the picture is another. */
+    isOtherView: () => !!shown && !shown.domain !== isByLength(),
     /**
      * Is it time for the fluid to go over? `still`: for how many pictures the slider has stood. (Where the machine turns out to have no room for it that is at once, and the old way goes on from there: in the middle of it the picture would leap back. But where the
      * view shows its piece by the Length itself not before the card has the programs for it: by one stiff motion, as without them, all that stands aside would leap by its share of what the waist has grown.)

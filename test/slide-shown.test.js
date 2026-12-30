@@ -217,14 +217,18 @@ test('nor does the fluid go over there before the card has the programs for it, 
   } finally { S.restore(); setRingRound(2.4); }
 });
 
-test('and where a tube is taken from its ring to another view in the middle of a pull that one is shown the shape of now, from the next picture on; and back again', () => {
-  // (the slider stands as the view is changed: nothing has been made for the piece of that shape yet)
-  let geom = ring(1); const S = jetsOn('ff', { geom: () => geom() });
-  try {
-    standOnBand(S.m); refresh(S.m); for (let i = 0; i < 12; i++) S.picture();
-    const row = []; for (let i = 1; i <= 12; i++) { geom = i % 6 < 3 ? ring(1) : () => chartGeom('band', 1300, 800); if (i % 3) S.slide('Length', S.c.len * (1 + 0.012 * i)); setRingRound(waistLength(S.m), ringRound().repeats); row.push(S.picture().shows); }
-    assert.deepEqual(row, [0, 0, 1, 1, 1, 0, 0, 0, 1, 1, 1, 0]);
-  } finally { S.restore(); setRingRound(2.4); }
+test('and where a tube is taken from its ring or its strip to another view in the middle of a pull, or back, the fluid goes over with the view, and has nothing to go over to once the slider has stood', () => {
+  // (its window of finer ink lies over a round of the waist on those two, and over what is seen on the others. Shown on another view before the fluid had gone over it was as long as before the pull, and the stars were out: a stopped picture leapt by 1.7 levels of 255 a
+  // third of a second after the press, on f× from its band to its strip by .45. Found Wed 30 Dec 2026)
+  for (const [one, other] of [[ring1, () => chartGeom('band', 1300, 800)], [strip, () => chartGeom('disc', 1300, 800)], [strip, () => chartGeom('uhp', 1300, 800)]]) for (const sig of ['ff', 'fx']) {
+    let geom = one; const S = jetsOn(sig, { geom: () => geom() }), says = `${sig}, ${one().chart} and ${other().chart}`;
+    try {
+      standOnBand(S.m); refresh(S.m); for (let i = 0; i < 12; i++) S.picture();
+      const row = [], over = []; for (let i = 1; i <= 12; i++) { geom = i % 6 < 3 ? one : other; if (i % 3) S.slide('Length', S.c.len * (1 + 0.012 * i)); setRingRound(waistLength(S.m), ringRound().repeats); const p = S.picture(); row.push(p.shows); over.push(+p.wentOver); }
+      assert.deepEqual(row, [0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0], says); assert.deepEqual(over, [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], says);
+      const piece = S.loop.getDomain(); assert.ok(S.isAtRest(), says); for (let i = 0; i < 30; i++) S.picture(); assert.equal(S.loop.getDomain(), piece, says);
+    } finally { S.restore(); setRingRound(2.4); }
+  }
 });
 
 /** How far out in the funnels the display is told that the ink goes: { shown, own }, the bytes of the veil that it asks for in a picture, and of the one that the fluid's own steps have. */
