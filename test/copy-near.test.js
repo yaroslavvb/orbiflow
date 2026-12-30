@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { CARDS } from '../src/cards.js';
 import { FAMOUS } from '../src/famous-data.js';
 import { makeModel, parseSignature, sigText, recentre, shift, settle, refreshView, cutsOf, setLen, setTw, rangeOf } from '../src/model.js';
-import { I3, ORIGIN, dist, footOn, slide, slideOn, unitPt } from '../src/hyp.js';
+import { I3, ORIGIN, apply, dist, footOn, slide, slideOn, unitPt } from '../src/hyp.js';
 import { scene } from '../src/pattern.js';
 import { namedPlaces } from '../src/gen-names.js';
 import { copyNear, findSpecialTarget } from '../src/place-target.js';
@@ -17,6 +17,9 @@ import { nearestOf } from '../src/play-way-near.js';
 import { frameOfLine } from '../src/play-line.js';
 import { createPlayController } from '../src/play-controller.js';
 import { createPagePlaces } from '../src/page-places.js';
+import { baseFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
+import { tcGroup } from '../src/tc-kernel.js';
+import { seenIso } from '../src/play-iso.js';
 import { playState } from './support/play-state.js';
 
 /** Every hyperbolic surface of the cards, of the famous ones and of the list of supported ones, once each. */
@@ -73,8 +76,8 @@ function wayHomeOf(m, play, { told = [], on = false } = {}) {
       play: { ...play, asked: () => (on ? {} : null), takeUp: () => on, stopPlay() {}, clearPlay() {}, getPath: () => path },
     },
   });
-  /** Reload is pressed, with that place kept or that way chosen: the motion it makes from home; null: home itself. */
-  return ({ place = null, way = null }) => { page.choice.centreAt = place; path.dir = way; made = null; places.wayHome(); return made; };
+  /** Reload is pressed, with that place kept or that way chosen: the motion it makes from home; null: home itself. Or the row of a generator of Time + Color has a right press: { base, gen: which of the usual set }. */
+  return ({ place = null, way = null, base = null, gen = 0 }) => { page.choice.centreAt = place; path.dir = way; made = null; if (base) assert.ok(places.centreOnGen(base, 0, gen)); else places.wayHome(); return made; };
 }
 
 /** The most tiles that one press or one hover may walk. */
@@ -99,6 +102,22 @@ test('a press on Reload walks few tiles, whatever place or generator it goes to,
   }
   assert.ok(presses > 1000, `${presses} presses`);
   assert.ok(most[0] <= FEW, `the most: ${most[0]} tiles, ${most[1]}`);
+});
+
+test('a right press on a generator\'s row in Time + Color brings its point or its line to the middle, however far off that is', () => {
+  let presses = 0;
+  for (const sig of ['3333', '*642', 'ooo', 'oof', '23x', '(12)*498', '*7*3722x', '*(12)449*23', 'o4*23*47xx']) {
+    const m = makeModel(parseSignature(sig)), base = baseFluidDomain(m), press = wayHomeOf(m, playOf(m));
+    tcGroup(base).std.forEach(({ M, move }, gen) => {
+      recentre(m);
+      const { type, centre, axis } = seenIso(m, picToDomMatrix(m, base), M);
+      drag(m, 0.7, 0.9);
+      const S = press({ base, gen }) || I3, off = centre ? dist(ORIGIN, apply(S, centre)) : Math.asinh(Math.abs(apply(S, axis)[2]));
+      assert.ok(off < 1e-3, `${sig}: the ${type} that leads ${move.toFixed(1)} off is ${off} from the middle`);
+      presses++;
+    });
+  }
+  assert.ok(presses > 50, `${presses} presses`);
 });
 
 test('the first press of a visit is as quick: to go to the point one way goes round, the ways of the surface are not all looked up', () => {

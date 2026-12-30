@@ -26,16 +26,17 @@
 // fluid-domain.js what it needs to build the kernel's piece, and jets.js what it needs to lay the copies.
 // Pure: no DOM, no WebGL.
 
-import { ORIGIN, mulInto, tx } from './hyp.js';
+import { ORIGIN, isBesideH, mulInto, tx } from './hyp.js';
 import { invMove, isMark, markOf, modelOf } from './flat.js';
 import { stepOf } from './tree.js';
 import { wayTo } from './tile-locate.js';
 import {
-  I3, mul3, apply3, invIso, flipsIso, moveOf, fixOf, gapOf, inSteps, cayleyBall, cayleyBallBy, wordOf, mapBall, relationLatticeBy, latticeAdd, dirichletFaces, dirichletCell,
+  I3, mul3, apply3, invIso, flipsIso, moveOf, fixOf, gapOf, inSteps, cayleyBall, cayleyBallBy, wordOf, mapBall, relationLatticeBy, latticeAdd, latticeHas, dirichletFaces, dirichletCell,
   standardGensBy, smallerSetsBy, rankBound, describeIso, imageOf, valKey, valMul, valInv, valIsId, flowValue, flowOf, permId, permShift, permCycles, offsetsWith, offsetsFit, twistSums, turningsOf, wordText, reduceWord, gcd, mod,
 } from './tc-group.js';
-import { tcGet, tcImages, tcInfo, tcIsPlain, tcText, tcSetInfo, tcLive, tcUid, tcRewrite, tcEffective, tcStep, tcBeats, TC_PERIOD } from './tc-store.js';
+import { shapeOfKey, tcGet, tcImages, tcInfo, tcIsPlain, tcText, tcSetInfo, tcLive, tcUid, tcRewrite, tcEffective, tcStep, tcBeats, TC_PERIOD } from './tc-store.js';
 import { TURN_MAX_WALLS } from './tc-turn.js';
+import { wallsTold } from './tc-walls.js';
 import { inksCanCross } from './color-sym.js';
 import { nowMs } from './browser.js';
 
@@ -87,22 +88,22 @@ const groups = new Map(), GROUPS_KEPT = 6;
  * across the walls of the piece round p0 (`faces`), and the standard generators. Kept on the domain; a hyperbolic
  * piece built again has the group it had.
  *   { kind, p0, scale, reach, els (E: the elements near p0, S: all; H: null), faces: [M…], std: [{ M, what, move }…],
- *     small: the smaller sets of generators, found: how far each of the two and the relations between `std` are found }
+ *     small: the smaller sets of generators, found: how far each of the two and the relations between `std` are found,
+ *     walls: { all, own, whole }, the walls that the generators and their relations are read off (tc-walls.js): on the
+ *     hyperbolic plane each of `faces` told to its last digits, and those that the fluid's piece lacks }
  */
 export function tcGroup(base) {
   if (!base || base.tc) return null;
   if (base._tcGroup) return base._tcGroup;
   const kind = base.kind;
-  let p0, scale = 1, reach = Infinity, els = null, faces, walls = '';
+  let p0, scale = 1, far = Infinity, els = null, faces, walls = '';
   if (kind === 'H') {
     if (!base.walls || !base.walls.length) return null;
     p0 = [0, 0, 1];
     faces = base.walls.map((w) => Array.from(w.g));
-    walls = String(faces);
+    // (by its shape too: the fluid's piece of ff∗33∞ has the walls of that of ff∗4∞∞, to the last bit, and lacks those in which the two are not one)
+    walls = `${shapeOfKey(base.key)} ${faces}`;
     if (groups.has(walls)) return keptOn(base, groups.get(walls));
-    let far = 0;
-    for (const M of faces) far = Math.max(far, moveOf('H', M, p0));
-    reach = Math.min(13, 2.5 * far + 2);
   } else if (kind === 'S') {
     if (!base.group || !base.group.length) return null;
     p0 = base.p0.slice();
@@ -145,14 +146,20 @@ export function tcGroup(base) {
       }
     }
     faces = dirichletFaces('E', p0, els).map((i) => els[i]);
-    reach = 12 * scale;
+    far = 12 * scale;
   } else return null;
   // (the standard generators are found when they are first asked for: the Clocks with no assignment on need the
   // walls alone, and on a surface of handles the generators took a third of a second to find, `ooo`, or most of
   // one, `oooo`: every step of a slider there waited that long for a print that never read them. The relations and the
   // smaller sets too; or each a step at a time before anybody asks, tcAhead, and it is gone on with from there)
-  const found = { std: inSteps(standardGensBy(kind, p0, faces, { scale, reach, otherWay: OTHER_WAY.test(base.key) })) };
-  const grp = { kind, p0, scale, reach, els, faces, rows: new Map(), words: null, found, get std() { return found.std.get(); }, get small() { return found.small.get(); } };
+  let told = null;
+  const found = {}, grp = {
+    kind, p0, scale, els, faces, rows: new Map(), words: null, found,
+    get walls() { return (told ||= base.geo ? wallsTold(base) : { all: faces, own: faces.map((_, i) => i), whole: true }); },
+    get reach() { return kind === 'H' ? reachOf(grp) : far; },
+    get std() { return found.std.get(); }, get small() { return found.small.get(); },
+  };
+  found.std = inSteps((function* () { return yield* standardGensBy(kind, p0, ownWalls(grp), { scale, reach: grp.reach, otherWay: OTHER_WAY.test(base.key), told: grp.walls }); })());
   found.rows = inSteps(rowsBy(grp));
   found.small = inSteps(smallBy(grp, base.tcSig || ''));
   if (walls) {
@@ -161,6 +168,10 @@ export function tcGroup(base) {
   }
   return keptOn(base, grp);
 }
+/** The motions across the sides of the group's piece, each once. */
+const ownWalls = ({ walls: { all, own } }) => own.map((i) => all[i]);
+/** How far a walk over the words goes on the hyperbolic plane: by the farthest of those walls. */
+const reachOf = (grp) => Math.min(13, 2.5 * Math.max(...ownWalls(grp).map((M) => moveOf('H', M, grp.p0))) + 2);
 const keptOn = (base, grp) => { Object.defineProperty(base, '_tcGroup', { value: grp, enumerable: false, writable: true }); return grp; };
 
 /**
@@ -173,19 +184,17 @@ const keptOn = (base, grp) => { Object.defineProperty(base, '_tcGroup', { value:
  * far as the walls are. In steps.
  */
 function* wallWordsBy(grp) {
-  const far = Math.max(...grp.faces.map((M) => moveOf(grp.kind, M, grp.p0))) + 0.1, tries = [[2000, grp.reach], [8000, grp.reach], ...(far > grp.reach ? [[8000, far]] : [])];
+  const { all } = grp.walls, far = Math.max(...all.map((M) => moveOf(grp.kind, M, grp.p0))) + 0.1, tries = [[2000, grp.reach], [8000, grp.reach], ...(far > grp.reach ? [[8000, far]] : [])];
   let words = grp.words;
   for (const [most, reach] of words ? [] : tries) {
     const had = words, ball = yield* cayleyBallBy(grp.kind, grp.p0, grp.std.map((g) => g.M), {
-      maxDepth: grp.kind === 'S' ? 60 : 12, maxCount: most, reach, scale: grp.scale, want: grp.faces,
+      maxDepth: grp.kind === 'S' ? 60 : 12, maxCount: most, reach, scale: grp.scale, want: all, tell: grp.walls.tell, words: true,
     });
-    words = grp.faces.map((M, i) => {
+    words = all.map((M, i) => {
       if (had && had[i]) return had[i];
       if (ball.wantIdx[i] >= 0) return wordOf(ball, ball.wantIdx[i]);
-      for (let e = 1; e < ball.list.length; e++) {
-        const rest = ball.find(mul3(invIso(grp.kind, ball.list[e].M), M));
-        if (rest >= 0) return wordOf(ball, e).concat(wordOf(ball, rest));
-      }
+      const left = ball.left(M);
+      for (let e = 1; e < ball.n; e++) { const rest = left(e); if (rest >= 0) return wordOf(ball, e).concat(wordOf(ball, rest)); }
       return null;
     });
     if (words.every(Boolean)) break;
@@ -196,7 +205,7 @@ function* wallWordsBy(grp) {
 const wallWords = (grp) => inSteps(wallWordsBy(grp)).get();
 
 /** The same for a piece, by its walls' order (for the checks: the product of each word is the wall). */
-export const tcWallWords = (base) => { const grp = tcGroup(base); return grp && wallWords(grp); };
+export const tcWallWords = (base) => { const grp = tcGroup(base); return grp && wallWords(grp).slice(0, grp.faces.length); };
 
 /** Whether a motion is the one that moves nothing, to within `tol` in each of its entries (a plane's slide by `scale`). */
 const isNothing = (kind, D, tol, scale = 1) => {
@@ -211,8 +220,7 @@ const isNothing = (kind, D, tol, scale = 1) => {
  * across a wall and the one across the wall it is paired with undo one another; and round each corner of the piece
  * the copies that meet there are walked through, wall by wall, until the walk is home. With the walls said in the
  * standard generators' letters, and each standard generator being the wall it is, these are all the relations there
- * are: every other is made of them. Each is a word in the standard generators, and true as it stands: the product of
- * its motions was multiplied out, and is nothing.
+ * are: every other is made of them. Each is a word in the standard generators.
  *
  * Why not the relations a ball of the group shows alone (tcRows, tcChecker): a ball of a few thousand elements does
  * not reach round a long relation. On 33∗23 a relation of eighteen letters holds the two mirrors' offsets together,
@@ -222,53 +230,43 @@ const isNothing = (kind, D, tol, scale = 1) => {
  * the turn's own order, but where a slide turns time round it says more, and offsets that break it went through
  * (24 of the 1260 assignments in 2, 3, 4 and 6 parts).
  *
- *   { words, whole }   whole: every wall is a side of the piece as the chart has it and has its word, so no corner
- *                      was missed. (A sphere's piece can reach beyond the chart; its ball is the whole group.)
+ *   { words, whole }   whole: every wall has its word, and no corner was missed, nor a wall: the generators make all of
+ *                      the group. (Not where the fluid's piece of a hyperbolic surface is open, for a wall stands too far
+ *                      off: tc-walls.js. A sphere's piece can reach beyond the chart; its ball is the whole group.)
  */
 export const tcRelations = (base) => { const grp = tcGroup(base); return grp ? relationsOf(grp) : { words: [], whole: false }; };
-/** The two mirrors A and B of the hyperbolic plane meet at the angle π/n: n, or 0. Told by the angle between them, for a corner 5 away and more has no digits left after 2n mirrorings. */
-function mirrorTurns(A, B) {
-  const n = Math.PI / Math.acos(Math.max(-1, Math.min(1, ((A[8] - 1) * (B[8] - 1) - A[2] * B[2] - A[5] * B[5]) / (2 * Math.sqrt((A[8] - 1) * (B[8] - 1)))))), k = Math.round(n);
-  return k > 1 && Math.abs(n - k) < 1e-4 ? k : 0;
-}
 function relationsOf(grp) {
   if (grp.rels) return grp.rels;
-  const kind = grp.kind, F = grp.faces, nF = F.length, std = grp.std, scale = grp.scale;
-  const words = [];
-  // (how near to nothing a product must come to be nothing: another symmetry carries p0 a wall away at the least,
-  //  and its entries are then that far from nothing's; the far walls of a large piece of the hyperbolic plane are
-  //  known to a few thousandths of that, their entries being hundreds)
-  let least = Infinity;
-  for (const M of F) least = Math.min(least, moveOf(kind, M, grp.p0));
-  const tol = kind === 'E' ? 1e-6 : 0.05 * Math.min(1, Math.sinh(Math.max(0, least)));
-  const nothing = (D) => isNothing(kind, D, tol, scale);
-  // (a wall's word is taken only where its letters' motions, multiplied out, are the wall: on a piece of seven
-  //  handles, whose far walls are told apart by a hair, the walk that finds the words took one wall for another)
-  const stdInv = std.map((g) => invIso(kind, g.M));
-  const wallW = wallWords(grp).map((w, i) => {
-    if (!w) return null;
-    let G = invIso(kind, F[i]);
-    for (const [g, e] of w) G = mul3(G, e > 0 ? std[g].M : stdInv[g]);
-    return nothing(G) ? w : null;
-  });
-  let whole = wallW.every(Boolean);
-  const pair = F.map((M) => F.findIndex((X) => nothing(mul3(M, X))));
-  if (pair.some((j) => j < 0)) whole = false;
-  const flips = F.map((M) => flipsIso(kind, M));
+  const { kind, std, walls } = grp, F = ownWalls(grp), nothing = nothingOf(grp, F), { mate, rounds, whole } = walls.mate ? walls : roundsBy(grp, F, nothing), said = wallWords(grp), of = walls.own.map((at) => said[at]), words = [];
   const cat = (list) => { const out = []; for (const w of list) { if (!w) return null; for (const x of w) out.push(x); } return out; };
   const add = (w) => { if (w && w.length) words.push(w); };
   // a wall and its partner
-  for (let i = 0; i < nF; i++) if (pair[i] >= i) add(cat([wallW[i], wallW[pair[i]]]));
+  mate.forEach((j, i) => { if (j >= i) add(cat([of[i], of[j]])); });
   // each standard generator is a wall
-  std.forEach((g, si) => {
-    const gi = invIso(kind, g.M), j = F.findIndex((X) => nothing(mul3(gi, X)));
-    if (j < 0) { whole = false; return; }
-    const w = wallW[j];
-    if (w && !(w.length === 1 && w[0][0] === si && w[0][1] === 1)) add(w.concat([[si, -1]]));
-  });
-  // the corners: the sides of the piece in order round it (a wall each; the chart's own far edges left out), the far ones too: a ring with corners on both its edges
-  // has them 7 away, and without them a mirror beyond was free of the others in the card
-  const cell = dirichletCell(kind, grp.p0, F, true), side = [];
+  const isOne = (M, X) => (kind === 'H' ? isBesideH(M[2], M[5], X[2] - M[2], X[5] - M[5], 1e-6) && flipsIso(kind, M) === flipsIso(kind, X) : nothing(mul3(invIso(kind, M), X)));
+  const at = std.map(({ M }) => F.findIndex((X) => isOne(M, X)));
+  at.forEach((i, g) => { const w = of[i]; if (w && !(w.length === 1 && w[0][0] === g && w[0][1] === 1)) add(w.concat([[g, -1]])); });
+  // the corners
+  for (const word of rounds) add(cat(word.map((i) => of[i])));
+  return (grp.rels = { words, whole: whole && walls.whole && of.every(Boolean) && !at.includes(-1) });
+}
+
+/** Whether a product of the motions across the walls F is nothing: another symmetry carries p0 a wall away at the least, and its entries are then that far from nothing's. */
+function nothingOf({ kind, p0, scale }, F) {
+  let least = Infinity;
+  for (const M of F) least = Math.min(least, moveOf(kind, M, p0));
+  const tol = kind === 'E' ? 1e-6 : 0.05 * Math.min(1, Math.sinh(Math.max(0, least)));
+  return (D) => isNothing(kind, D, tol, scale);
+}
+
+/**
+ * What the sides of the piece of a flat surface, a round one or a tube say of the group: { mate, rounds, whole }, as of the other hyperbolic ones (tc-walls.js, groupOf). `rounds` has a corner once for each of the piece's own that
+ * it is. By the products of the motions, which lead nowhere far there.
+ */
+function roundsBy({ kind, p0 }, F, nothing) {
+  const nF = F.length, mate = F.map((M) => F.findIndex((X) => nothing(mul3(M, X)))), flips = F.map((M) => flipsIso(kind, M)), rounds = [];
+  // (the sides of the piece in order round it, a wall each; the chart's own far edges left out)
+  const cell = dirichletCell(kind, p0, F, true), side = [];
   if (cell) {
     const P = cell.poly, own = cell.own, n = P.length;
     for (let i = 0; i < n; i++) {
@@ -279,32 +277,27 @@ function relationsOf(grp) {
     }
     if (side.length > 1 && side[0] === side[side.length - 1]) side.pop();
   }
-  const at = new Array(nF).fill(-1);
+  const at = new Array(nF).fill(-1), nS = side.length;
   side.forEach((b, e) => { at[b] = e; });
-  if (at.some((e) => e < 0) || new Set(side).size !== side.length) whole = false;
-  const nS = side.length;
   for (let u0 = 0; u0 < nS && nS > 1; u0++) {
-    const a = side[(u0 + nS - 1) % nS], b = side[u0], n = kind === 'H' && a !== b && [a, b].every((x) => flips[x] && pair[x] === x) ? mirrorTurns(F[a], F[b]) : 0;
-    if (n) { add(cat(Array.from({ length: 2 * n }, (_, i) => wallW[i & 1 ? b : a]))); continue; }
     // (round the corner between the sides u0 − 1 and u0, across u0 first: in each copy the corner is one of the
     //  piece's own, `u`, and the walk goes on across the other side there; `d`: which way round, in that copy)
     let u = u0, d = 1, G = I3.slice();
     const walk = [];
     for (let step = 0; step < 720; step++) {
-      const e = (((d > 0 ? u : u - 1) % nS) + nS) % nS, b = side[e], bp = pair[b];
+      const e = (((d > 0 ? u : u - 1) % nS) + nS) % nS, b = side[e], bp = mate[b];
       if (bp < 0 || at[bp] < 0) break;
       walk.push(b);
       G = mul3(G, F[b]);
       const ep = at[bp];
       if (flips[b]) { u = d > 0 ? ep : ep + 1; d = -d; } else u = d > 0 ? ep + 1 : ep;
       u = ((u % nS) + nS) % nS;
-      if (u === u0 && d === 1 && nothing(G)) { add(cat(walk.map((x) => wallW[x]))); break; }
-      // (no corner there: the walk runs off, round a cusp or out along a funnel)
+      if (u === u0 && d === 1 && nothing(G)) { rounds.push(walk); break; }
+      // (no corner there: the walk runs off, out along a funnel)
       if (!(Math.abs(G[0]) < 1e7 && Math.abs(G[8]) < 1e7)) break;
     }
   }
-  grp.rels = { words, whole };
-  return grp.rels;
+  return { mate, rounds, whole: !mate.includes(-1) && !at.includes(-1) && new Set(side).size === side.length };
 }
 
 // (the surfaces on which a long search found no smaller set, and those on which one was found: a search that ran to
@@ -316,7 +309,7 @@ function* smallBy(grp, sig) {
   // (no use looking where the maps into Z/p already ask for every generator: a torus, ∗2222, a surface of handles)
   const k = grp.std.length, least = k >= 2 && k <= 5 ? rankBound(grp.found.rows.get(), k) : k;
   if (!(least < k) || (sig && noSmall.has(sig))) return [];
-  const stats = {}, small = yield* smallerSetsBy(grp.kind, grp.p0, grp.std.map((g) => g.M), { scale: grp.scale, reach: grp.reach, max: 1, stats });
+  const stats = {}, small = yield* smallerSetsBy(grp.kind, grp.p0, grp.std.map((g) => g.M), { scale: grp.scale, reach: grp.reach, max: 1, stats, tell: grp.walls.tell });
   if (sig && small.length) someSmall.add(sig);
   else if (sig && stats.capped && !someSmall.has(sig)) noSmall.add(sig);
   return small;
@@ -361,10 +354,15 @@ export function tcGens(base, set = 0) {
   return tcGenSets(base)[set] || null;
 }
 
-/** The relations that single generators and pairs of them show by what they are: a turn by 1/n, n times, is nothing. As words with a count. */
-export function orderWords(kind, gens) {
-  const out = [], k = gens.length;
-  const take = (M, w) => {
+/**
+ * The relations that single generators and pairs of them show by what they are: a turn by 1/n, n times, is nothing. As words with a count. `tell`: how a product of two is told again (tc-walls.js), for of two far ones no digit of the
+ * angle is left. And where the two lead more than 14 units off together it is left out: what they make is said by the piece's corners, tcRelations. (Two mirrors of `∗4243∗8348` were a 569th of a turn)
+ */
+export function orderWords(kind, gens, tell = null) {
+  const out = [], k = gens.length, told = (M) => { const T = tell(M); return T && T[8] < 1e6 ? T : null; };
+  const take = (M0, w) => {
+    const M = w.length > 1 && tell ? told(M0) : M0;
+    if (!M) return;
     const d = describeIso(kind, M);
     if (d.type === 'mirror') out.push({ w, n: 2 });
     else if ((d.type === 'turn' || d.type === 'roto') && d.order > 0) out.push({ w, n: d.order });
@@ -377,31 +375,22 @@ export function orderWords(kind, gens) {
   return out;
 }
 
-/** Whether a vector is in the lattice of a basis kept in echelon form (latticeAdd). */
-function latticeHas(basis, vIn) {
-  const v = Array.from(vIn);
-  for (let c = 0; c < v.length; c++) {
-    if (!v[c]) continue;
-    const row = basis.find((r) => r.piv === c);
-    if (!row || v[c] % row.v[c]) return false;
-    const q = v[c] / row.v[c];
-    for (let i = c; i < v.length; i++) v[i] -= q * row.v[i];
-  }
-  return true;
-}
-
 /** The rows of the standard generators (tcRows says of what). `signs`: +1 for each, and −1 for one that turns time round. In steps. */
 function* rowsBy(grp, signs = null) {
   const basis = [], mats = grp.std.map((g) => g.M), k = mats.length;
-  const ball = yield* cayleyBallBy(grp.kind, grp.p0, mats, { maxDepth: grp.kind === 'S' ? 40 : 9, maxCount: 6000, reach: grp.reach, scale: grp.scale });
-  for (const v of yield* relationLatticeBy(ball, signs)) basis.push({ piv: v.findIndex((x) => x), v });
-  for (const { w, n } of orderWords(grp.kind, mats)) {
-    latticeAdd(basis, signs ? twistSums(Array.from({ length: n }, () => w).flat(), signs, k).c : twistSums(w, null, k).c.map((x) => x * n));
+  yield* wallWordsBy(grp);
+  const { words, whole } = relationsOf(grp);
+  // (where the walls are told, tc-walls.js, the piece's corners say all the relations there are: no ball is made to look for them. On 586 surfaces the rows were the same, and a ball of six thousand took half of what the card asks)
+  if (!whole || !grp.walls.mate) {
+    const ball = yield* cayleyBallBy(grp.kind, grp.p0, mats, { maxDepth: grp.kind === 'S' ? 40 : 9, maxCount: 6000, reach: grp.reach, scale: grp.scale, tell: grp.walls.tell });
+    for (const v of yield* relationLatticeBy(ball, signs)) basis.push({ piv: v.findIndex((x) => x), v });
+    for (const { w, n } of orderWords(grp.kind, mats, grp.walls.tell)) {
+      latticeAdd(basis, signs ? twistSums(Array.from({ length: n }, () => w).flat(), signs, k).c : twistSums(w, null, k).c.map((x) => x * n));
+    }
   }
   // (and the relations the piece itself shows, tcRelations: a ball does not reach round the long ones. One that the
   //  rows have already is not put to them again: where nothing was missing they stay as they were)
-  yield* wallWordsBy(grp);
-  for (const w of relationsOf(grp).words) {
+  for (const w of words) {
     const v = twistSums(w, signs, k).c;
     if (!latticeHas(basis, v)) latticeAdd(basis, v);
   }
@@ -410,9 +399,9 @@ function* rowsBy(grp, signs = null) {
 
 /**
  * The lattice of relations between a set of generators, counted off (tc-group.js, relationLattice): offsets d fit
- * the group when r · d = 0 (mod n) for every row r. For the standard set: from a ball of the group and from what the
- * generators and their products are. For a smaller set: the standard set's rows, carried over by the words that
- * give each set in the other's letters. Rows of k numbers.
+ * the group when r · d = 0 (mod n) for every row r. For the standard set: from the corners of the piece (tcRelations), and
+ * where those may not be all, from a ball of the group and from what the generators and their products are. For a
+ * smaller set: the standard set's rows, carried over by the words that give each set in the other's letters. Rows of k numbers.
  *
  * `rev`: which generators of the set turn time round (tc-store.js; nothing, or none: the rows above). The rows are then
  * those of the offsets in time under these turnings: a word's offset is made of its letters' with a sign for each,
@@ -484,7 +473,7 @@ export function tcCheck(base, set, images, m) {
 // Keep the validation ball only for the duration of a batch of colourings.
 export function tcChecker(base, set) {
   const grp = tcGroup(base), gens = tcGens(base, set);
-  const mats = grp ? grp.std.map(g => g.M) : [], orders = grp ? orderWords(grp.kind, mats) : [];
+  const mats = grp ? grp.std.map(g => g.M) : [], orders = grp ? orderWords(grp.kind, mats, grp.walls.tell) : [];
   return (images, m) => {
     if (!grp || !gens || images.length !== gens.length) return { ok: false, bad: 'the generators are not these', std: null };
     const n = images.length ? images[0].p.length : 1;
@@ -506,12 +495,15 @@ export function tcChecker(base, set) {
     }
     // (the relations the piece itself shows, tcRelations: the ball below does not reach round the long ones. On 33∗23
     //  a half of the period for one mirror alone went through it, against a relation of eighteen letters)
-    for (const w of tcRelations(base).words) {
+    const { words, whole } = tcRelations(base);
+    for (const w of words) {
       if (!valIsId(valueOfWord(w, std, m))) return { ok: false, bad: said(reduceWord(w)) + ' would not come back to where it began', std: null };
     }
+    // (and where its corners say them all, rowsBy, no ball is made: it was most of the first press on a color)
+    if (whole && grp.walls.mate) return { ok: true, bad: '', std };
     let ball = grp._checkBall;
     if (!ball) {
-      ball = cayleyBall(grp.kind, grp.p0, mats, { maxDepth: grp.kind === 'S' ? 40 : 8, maxCount: 5000, reach: grp.reach, scale: grp.scale });
+      ball = cayleyBall(grp.kind, grp.p0, mats, { maxDepth: grp.kind === 'S' ? 40 : 8, maxCount: 5000, reach: grp.reach, scale: grp.scale, tell: grp.walls.tell });
       grp._checkBall = ball;
     }
     const r = mapBall(ball, std, m);
@@ -570,7 +562,7 @@ export function tcMend(base, set, images, m, gen, { most = 720, tries = 60000, c
   const first = verify(images, m);
   if (first.ok) return { ok: true, perms: images.map((v) => v.p.slice()), moved: 0, changed: [] };
   const n = images[0].p.length, mats = grp.std.map((g) => g.M), small = set ? grp.small[set - 1] : null;
-  const orders = orderWords(grp.kind, mats), id = { p: permId(n), t: 0 };
+  const orders = orderWords(grp.kind, mats, grp.walls.tell), id = { p: permId(n), t: 0 };
   // (what the generators and their products of two show by what they are: cheap, and no set that fails it fits)
   const quick = (vals) => {
     let std = vals;
@@ -1039,12 +1031,16 @@ export function powersOf(v, N, mul) { const out = [0]; for (let x = v; x !== 0 &
 export const slideValue = (mul, N, pa, pb) => (i, j) => mul[pa[mod(i, pa.length)] * N + pb[mod(j, pb.length)]];
 /**
  * The walls of the surface's own piece, each with the value `vi` of the symmetry across it (undefined where the
- * generators do not give it). `words`: wallWords; `std`: the values of the standard generators (tcCheck).
+ * generators do not give it), and after them those that the fluid's piece lacks (tc-walls.js), without which no piece of
+ * its copies closes. Where one of the fluid's is right to eleven digits it stands here as it is, and else as it was told.
+ * (Over a far one with seven, until Wed 30 Dec 2026, the way home from a far copy ended up to a unit beside the piece's own
+ * point: after such a step of a slider the offsets were another map's, or fitted no more. It was so on 1,610 of 32,768
+ * steps, over 55 surfaces, and is on none.) `words`: wallWords; `std`: the values of the standard generators (tcCheck).
  */
-export const valuedWalls = (grp, base, words, std, Q, m) => grp.faces.map((M, i) => ({
-  g: M, gInv: grp.kind === 'H' ? Array.from(base.walls[i].gInv) : invIso(grp.kind, M), w: apply3(M, grp.p0),
-  vi: Q.index.get(valKey(valueOfWord(words[i], std, m))),
-}));
+export const valuedWalls = (grp, base, words, std, Q, m) => grp.walls.all.map((M, i) => {
+  const own = grp.kind === 'H' && base.walls[i], isRight = own && M.every((x, k) => Math.abs(x - own.g[k]) <= 1e-11 * M[8]), g = isRight ? Array.from(own.g) : M;
+  return { g, gInv: isRight ? Array.from(own.gInv) : invIso(grp.kind, M), w: apply3(g, grp.p0), vi: Q.index.get(valKey(valueOfWord(words[i], std, m))) };
+});
 
 /** One symmetry of each of the N values, a near one: a walk over the walls. Null where the walls do not reach them all. */
 function repsOf(walls, mulTab, N) {

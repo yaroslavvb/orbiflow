@@ -13,8 +13,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { cutsOf, decode, encode, makeModel, pan, refresh, setLen, setTw } from '../src/model.js';
-import { baseFluidDomain } from '../src/fluid-domain.js';
+import { cutsOf, decode, encode, makeModel, pan, parseSignature, refresh, setLen, setTw, settle } from '../src/model.js';
+import { baseFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
+import { seenIso } from '../src/play-iso.js';
 import { tcGroup, tcGenSets } from '../src/tc-kernel.js';
 import { createGenNamer, namedPlaces, namesOf, tellApart, wordName, placeIcon, handleName, KIND_WORDS } from '../src/gen-names.js';
 import { genChipHtml, genIconHtml, genChipEl } from '../src/gen-chip.js';
@@ -22,6 +23,8 @@ import { FAMOUS } from '../src/famous-data.js';
 import { createTcLook } from '../src/tc-look.js';
 import { panelHtml } from '../src/tc-panel.js';
 import { genLabel } from '../src/tc-marks.js';
+import { elsewhere } from './_tc-lists.js';
+import { rng } from './support.js';
 import { tcClear, tcFresh, tcSet } from '../src/tc-store.js';
 import { catalog } from '../mini/catalog.js';
 import { motionName, motionTitle } from '../mini/names.js';
@@ -139,6 +142,40 @@ test('a name is the surface\'s and not the view\'s: it is the same wherever the 
     const m0 = makeModel(sig), list = m0.kind === 'E' && m0.st.frieze ? moves.F : moves[m0.kind];
     list.forEach((move, i) => assert.deepEqual(namesAt(sig, move).labels, sets, `${sig}: after move ${i + 1}`));
   }
+});
+
+// [a surface that one may type, the names of its usual set]: its far mirrors stand five to fourteen units off, and a side of one may be eleven units long
+const TYPED = [
+  ['(12)*498', '∗4–∗8 ∗9–∗8 ∗4–∗9 P(12)'],
+  ['774*94', '∗9–∗4 ∗9–∗4′ ∗9–∗4″ Q7 P7 R4'],
+  ['*7*3722x', '∗ ∗3–∗2₂ ∗3–∗2₂′ ∗2₁–∗2₂ ∗7₂–∗2₁ ∗3–∗7₂ × Translation'],
+  ['*(12)449*23', '∗(12)–∗4₁ ∗(12)–∗9 ∗4₁–∗4₂ ∗4₂–∗9 ∗2–∗3 ∗2–∗3′ Translation ∗2–∗3″'],
+  ['o4*23*47xx', '∗2–∗3 ∗4–∗7 ∗2–∗3′ ∗4–∗7′ P4 ×₁ ×₂ o Translation 1 Translation 2 Translation 3 Translation 4'],
+  ['*4243*8348', '∗4₁–∗2 ∗4₁–∗3₁ ∗2–∗4₂ ∗4₂–∗3₁ ∗8₁–∗8₂ Translation ∗4₃–∗8₂ ∗4₃–∗8₂′ ∗3₂–∗4₃ ∗8₁–∗3₂'],
+  ['2iff*97', '∗9–∗7 ∗9–∗7′ P2 Q∞ Translation f₂'],
+  ['*68*ii3', '∗6–∗8 ∗6–∗8′ ∗∞₁–∗3 Translation ∗∞₂–∗3 ∗∞₁–∗∞₂'],
+];
+test('far generators have the names of their features too, wherever a hand has carried the picture, in every browser, and while a slider is ahead of the piece', () => {
+  // (until Wed 30 Dec 2026 the marks that tell a name were looked for as far as six units from the middle of the picture. Of 400 closed surfaces by names that one may type 150 had other names after a hand, so the page that a link opens called
+  //  the generators otherwise than the page that made it, and ∗ was said of a mirror with several corners of which one was seen. And in the picture ten mirrors in a thousand were taken for glides: Play took the next one then)
+  const wrong = [], lot = rng(12), namesOn = (m, d) => { const grp = tcGroup(d); return namesOf(createGenNamer(m, d, grp.p0), grp.std).map((n) => n.label).join(' '); };
+  const kindOf = ({ type, order, length }) => [type, order || '', length ? length.toFixed(4) : ''].join(' ');
+  for (const [sig, names] of TYPED) {
+    const m = makeModel(parseSignature(sig)), d = baseFluidDomain(m), P = () => picToDomMatrix(m, d), own = tcGroup(d).std.map((g) => kindOf(g.what)).join();
+    const look = (when, got) => { if (got !== names) wrong.push(`${sig} ${when}: ${got}`); };
+    look('as it opens', namesOn(m, d));
+    for (const seed of [1, 2, 3]) look('elsewhere', elsewhere(seed, () => { const there = makeModel(parseSignature(sig)); return namesOn(there, baseFluidDomain(there)); }, 2));
+    for (let i = 0; i < 6; i++) {
+      const r = 0.8 * lot(), a = 6.3 * lot();
+      pan(m, [r * Math.cos(a), r * Math.sin(a)], [0, 0]); settle(m);
+      look(`after ${i + 1} hands`, namesOn(m, d));
+      const seen = tcGroup(d).std.map((g) => kindOf(seenIso(m, P(), g.M))).join();
+      if (seen !== own) wrong.push(`${sig}, in the picture: ${seen}; and they are ${own}`);
+    }
+    const [{ id, len }] = cutsOf(m); setLen(m, id, 1.02 * len, true); refresh(m);
+    look('as the slider is ahead', namesOn(m, d));
+  }
+  assert.deepEqual(wrong, []);
 });
 
 // (a long torus with a twist has two slides that are shorter than its waist, and then neither row is o)

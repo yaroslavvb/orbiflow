@@ -64,8 +64,11 @@ export function invInto(out, M) {
   return out;
 }
 export const det = (M) => M[0] * (M[4] * M[8] - M[5] * M[7]) - M[1] * (M[3] * M[8] - M[5] * M[6]) + M[2] * (M[3] * M[7] - M[4] * M[6]);
-/** -1 for a motion that turns the plane over, 1 for any other. */
-export const flipOf = (M) => (det(M) < 0 ? -1 : 1);
+/**
+ * -1 for a motion that turns the plane over, 1 for any other. (Of one that leads twelve units off and more the determinant has no digit left, and not even its sign: a mirror 13.9 away was a turn about a cusp. What lies to the left across
+ * the way that it comes from has to be to the left across the way that it goes: that is told by the same numbers to their last digits)
+ */
+export const flipOf = (M) => ((M[8] > 50 ? (M[0] * M[7] - M[1] * M[6]) * M[5] + (M[4] * M[6] - M[3] * M[7]) * M[2] : det(M)) < 0 ? -1 : 1);
 
 export const rot = (a) => { const c = Math.cos(a), s = Math.sin(a); return [c, -s, 0, s, c, 0, 0, 0, 1]; };
 export const ROT_PI = [-1, 0, 0, 0, -1, 0, 0, 0, 1];
@@ -116,6 +119,14 @@ export function turnAbout(p, a) {
 // ---- measuring
 /** The distance between two points (from the difference of the two, so that it is exact for near points too). */
 export function dist(p, q) { const a = p[0] - q[0], b = p[1] - q[1], c = p[2] - q[2], m = a * a + b * b - c * c; return 2 * Math.asinh(Math.sqrt(m > 0 ? m : 0) / 2); }
+/**
+ * Whether the place (x, y) of the hyperboloid and the one that is so much farther on lie no farther apart than a way whose square is `near2` (a short one), to the last digits however far out they are: what is across the way out counts
+ * as it is, and what is along it as a share of the height.
+ */
+export function isBesideH(x, y, dx, dy, near2) {
+  const h2 = 1 + x * x + y * y, d2 = dx * dx + dy * dy, along = x * dx + y * dy;
+  return d2 < near2 * h2 && d2 * h2 - along * along < near2 * h2;
+}
 /** The signed distance of the point p from the line n (positive on the side n points to). */
 export const side = (p, n) => Math.asinh(mdot(p, n));
 /** The foot of the perpendicular from p on the line n. */
@@ -352,3 +363,22 @@ export function tidyInto(out, M) {
   out[6] = t2; out[7] = n2; out[8] = p2;
   return out;
 }
+/**
+ * The motion g, which leads two units off and more, brought back onto the group in `out` (alias-safe). A long walk leaves a small error on a far tile, and tidy, which divides the position by sqrt(z² - x² - y²), magnifies it, enough to
+ * split one image into several. This keeps the spatial column, of the length sinh(d), and the directions of travel in the two frames: a boost along them, which carries what is across them over with the tile's parity (`flip`: it turns the
+ * plane over).
+ */
+export function tidyDistantInto(out, g, flip) {
+  const s = Math.hypot(g[2], g[5]), h = Math.hypot(1, s), t = Math.hypot(g[6], g[7]);
+  const u = g[2] / s, v = g[5] / s, a = g[6] / t, b = g[7] / t;
+  const k = flip ? -1 : 1;
+  out[0] = h * u * a + k * v * b; out[1] = h * u * b - k * v * a; out[2] = g[2];
+  out[3] = h * v * a - k * u * b; out[4] = h * v * b + k * u * a; out[5] = g[5];
+  out[6] = s * a; out[7] = s * b; out[8] = h;
+  return out;
+}
+/**
+ * What a few products have left a hair beside the group, back on it, however far it leads: tidy, or where that would divide by what far out has no digits left, by the two ways of a far motion. So a generator that is seen from another place is
+ * of the kind that it is. (Until Wed 30 Dec 2026 tidy did it all, and on the surfaces that one may type one mirror in six was a glide in the picture: asked to go along it, Play took another line, or none)
+ */
+export const tidyFar = (M) => (M[8] < 50 ? tidy(M) : tidyDistantInto([], M, flipOf(M) < 0));
