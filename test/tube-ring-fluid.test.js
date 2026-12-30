@@ -59,7 +59,7 @@ function told(G, d, P) {
     uChart: G.chartId, uUhp: [G.y0, G.S, 1, 0], uCenter: [G.cx, G.cy], uRpx: G.Rpx, uSize: [G.W, G.H], uDpr: 2, uInvPxScale: [0.5, 0.5], uDeepAxis: [0, 0, 0, 0], uPicToDom: cols(P.M), uColorPerm0: P.colorPerm || inkHome(d.colorSym),
     uWallW: four(buf, 0, MAX_FLUID_WALLS), uWallInv0: four(buf, W, MAX_FLUID_WALLS), uWallInv1: four(buf, 2 * W, MAX_FLUID_WALLS), uWallInv2: four(buf, 3 * W, MAX_FLUID_WALLS), uWallCount: count, uMaxFoldSteps: 24, uInradiusCosh: inradiusCosh,
     uColorSym: d.colorSym?.mode || 0, uSheets: d.colorSym?.sheets || 0, ...(M ? { uInk: [0, 1, 2].map((c) => M.M.slice(3 * c, 3 * c + 3)), uInkInv: [0, 1, 2].map((c) => M.Minv.slice(3 * c, 3 * c + 3)) } : null),
-    uUhpPeriod: 0, uRingStep: [round.turn, round.from, round.there, round.back], uDomCenter: d.domCenter, uDomHalf: d.domHalf, uDyeRes: 1024,
+    uUhpPeriod: 0, uRingStep: [round.turn, round.from, round.there, round.back], uRingOwn: round.own, uDomCenter: d.domCenter, uDomHalf: d.domHalf, uDyeRes: 1024,
   };
   bindRadialUniform({ uniform4f: (loc, ...v) => { u[loc] = v; } }, { uRadial: 'uRadial' }, G);
   return u;
@@ -154,7 +154,7 @@ test('the fine window lies on the band, over what the pane shows of one round of
     assert.ok(plan.winHalf[0] <= round / 2 / 0.87 && Math.abs(plan.winCenter[1]) + plan.winHalf[1] <= Math.PI / 2, `${what}: ${plan.winHalf}`);
     // (the window's picture says where each of its texels lies on it, in the first two colors)
     const u = told(G, d, P), top = Math.asinh(plan.Cinv[2]);
-    sh.set({ ...u, uHypChildDye: Object.assign(([a, b]) => [a, b, 0, 1], { size: [512, 512] }), uFilter: 1, uHypChildParams: [1, 1], uHypChildDyeRes: 512, uHypChildInvC: cols(I3), uHypChildMode: plan.winMode, uHypChildCenter: plan.winCenter, uHypChildInv2Half: plan.winHalf.map((h) => 0.5 / h), uHypChildFeather: plan.feather, uHypChildDyeSize: [512, 512], uHypChildRound: [top, round] });
+    sh.set({ ...u, uHypChildDye: Object.assign(([a, b]) => [a, b, 0, 1], { size: [512, 512] }), uFilter: 1, uHypChildParams: [1, 1], uHypChildDyeRes: 512, uHypChildInvC: cols(I3), uHypChildMode: plan.winMode, uHypChildCenter: plan.winCenter, uHypChildInv2Half: plan.winHalf.map((h) => 0.5 / h), uHypChildFeather: plan.feather, uHypChildDyeSize: [512, 512], uHypChildRound: [top, round, 1] });
     for (const [x, y, p] of pxOn(G, toss, 8)) {
       const s = alongRing(p) + top, k = Math.round(s / round), want = [(s - k * round) / (2 * plan.winHalf[0]) + 0.5, (Math.atan(p[1]) - plan.winCenter[1]) / (2 * plan.winHalf[1]) + 0.5];
       if (Math.abs(Math.atan(p[1])) > 1.27 || Math.abs(Math.abs(s / round - k) - 0.5) < 1e-3) continue;
@@ -165,6 +165,46 @@ test('the fine window lies on the band, over what the pane shows of one round of
     assert.ok(winResAtOne(G, G.W, G.H, 0.9, 2) > 256, what);
   });
   assert.ok(on > 60 && n > 300 && turned > 10, `${on} windows, ${n} pixels, ${turned} pieces that have other inks a repeat on`);
+});
+
+// (the piece is made anew at every ninth picture or so while a slider moves, and is of a moment ago in the others: slider-pace.js. Found on Tue 29 Dec 2026, before anybody had the ring: it was asked whether it goes round by the ring's repeat of now, which it has
+//  not, and so it was read from the top all the way down. There the ring was cut from rim to hole, with two halves of a ball side by side, and all but its top leapt with every new piece; and brought nearer it lost its window for as long as the slider moved)
+test('under the slider of the Length, whose piece is of a moment ago, all the repeats of the ring are one another\'s likeness, the seam is none, and what stands at the top and half a repeat from there stays: in the fine window too', () => {
+  const toss = tosses(91), sh = shader(DISPLAY_H_FAST_FS), lit = shader(DISPLAY_CACHED_H_FS); let n = 0, windows = 0, inked = 0, least = 9;
+  for (const sig of TUBES) for (const law of [null, LAWS[sig][0], LAWS[sig][1]]) for (const [size, zoom, aside, then, now] of [[LAPTOP, 1, [0, 0], 2.4, 2.52], [LAPTOP, 1, [0, 0], 1.3, 1.2], [LAPTOP, 3, [0.1, 1.1], 2.4, 2.3], [PHONE, 1, [0, 0], 5, 5.3], [LAPTOP, 8, [0, -2.9], 2.4, 2.55], [LAPTOP, 1, [0, 0], 7, 6.7]]) {
+    const was = pieceOf(sig, then, law, 0.37 * then), what = `${sig}${law ? ` ${law}` : ''}, ${then} long and by now ${now}, ${size.join(' by ')} at ${zoom}`; if (!was) continue;
+    const { m, d } = was, cut = Object.keys(m.st.cuts)[0], own = waistLength(m); setLen(m, cut, now); setRingRound(waistLength(m), ringCopies(was.many));
+    const P = picToDomMatrix(m, d), G = ring(size, zoom, aside), round = pieceRound(d, P.M, G), u = told(G, d, P), sym = d.colorSym;
+    if (!(was.many * then < 17)) continue;
+    assert.ok(Math.abs(round.own - own / waistLength(m)) < 1e-9 && Math.abs(round.len / waistLength(m) - Math.round(round.len / waistLength(m))) < 1e-9 && Math.abs(round.turn - G.rn * round.len) < 1e-12, `${what}: ${JSON.stringify(round)}`);
+    sh.set(u);
+    const fold = (x, y) => sh.call('foldHypQColor', [x, y], u.uChart, u.uUhp, u.uCenter, u.uRpx, u.uPicToDom, u.uWallCount, u.uMaxFoldSteps, u.uInradiusCosh, [0, 0, 0]), turned = (x, y, a) => { const c = Math.cos(a), s = Math.sin(a), X = x - G.cx, Y = y - G.cy; return [G.cx + X * c - Y * s, G.cy + X * s + Y * c]; };
+    for (const [x, y, p] of pxOn(G, toss, 6)) {
+      const [a, inks] = fold(x, y), far = scalesAt(G, p)[0]; if (byWall(d, a)) continue;
+      // (from as many of the piece's repeats nearer, and as far from the top as the piece has it)
+      const s = alongRing(p), k = Math.round((s - round.from / G.rn) / round.len), near = bandPoint(round.own * (s - k * round.len), Math.atan(p[1])); let perm = P.colorPerm ? [...P.colorPerm] : null; for (let i = 0; perm && i < Math.abs(k); i++) perm = crossInk(sym, perm, k > 0 ? round.there : round.back);
+      const want = foldPoint(d, mulv(P.M, near), 400, perm); if (byWall(d, want.q)) continue;
+      assert.ok(farH(a, want.q) * far < 0.15, `${what}: ${x.toFixed(1)}, ${y.toFixed(1)}, ${s.toFixed(2)} round, is ${a}, for ${want.q}`); if (sym) { inked++; assert.deepEqual([...inks], [...want.colorPerm], what); }
+      // (the same a repeat of the piece on, and seven)
+      for (const on of [1, 3, -2]) { const [b] = fold(...turned(x, y, on * round.turn)); if (byWall(d, b)) continue; n++; assert.ok(farH(a, b) * far < 0.2, `${what}: ${x.toFixed(1)}, ${y.toFixed(1)}, and ${on} repeats on it is ${b}, for ${a}`); }
+    }
+    // (the two sides of the seam, a tenth of a px apart: the same place, or two over one wall from one another. It was another place by as many times the pull as the seam is repeats away)
+    for (const f of [0.2, 0.5, 0.8]) {
+      const r = holeRadius(G) + f * (G.Rpx - holeRadius(G)), [a, b] = [-0.05, 0.05].map((dx) => foldPoint(d, fold(G.cx + dx, G.cy + r)[0], 400).q), unit = scalesAt(G, unproject(G, G.cx + 0.05, G.cy + r).p)[0], apart = Math.min(farH(a, b), ...d.walls.map(({ gInv }) => farH(mulv(gInv, a), b)));
+      assert.ok(apart * unit < 0.5, `${what}: at the seam, ${f} of the way out, its sides are ${(apart * unit).toFixed(1)} px from one another`);
+    }
+    // the window: over the piece's own round, and every pixel is read in it where the piece has that pixel
+    const whole = windowRound(d, P.M, G), plan = computeHypChildPlan('ring', { W: G.W, H: G.H, zoom: G.zoom, G, round: whole, own: round.own }); assert.ok(whole > 0 && Math.abs(whole / own - Math.round(whole / own)) < 1e-9, `${what}: ${whole}`);
+    if (plan.visible === false) continue;
+    windows++; const top = Math.asinh(plan.Cinv[2]);
+    lit.set({ ...u, uHypChildDye: Object.assign(([a, b]) => [a, b, 0, 1], { size: [512, 512] }), uFilter: 1, uHypChildParams: [1, 1], uHypChildDyeRes: 512, uHypChildInvC: cols(I3), uHypChildMode: plan.winMode, uHypChildCenter: plan.winCenter, uHypChildInv2Half: plan.winHalf.map((h) => 0.5 / h), uHypChildFeather: plan.feather, uHypChildDyeSize: [512, 512], uHypChildRound: [top, whole, round.own] });
+    for (const [x, y, p] of pxOn(G, toss, 6)) {
+      const s = round.own * alongRing(p) + top, want = [(s - whole * Math.round(s / whole)) / (2 * plan.winHalf[0]) + 0.5, (Math.atan(p[1]) - plan.winCenter[1]) / (2 * plan.winHalf[1]) + 0.5]; if (Math.abs(Math.atan(p[1])) > 1.27 || Math.abs(Math.abs(s / whole - Math.round(s / whole)) - 0.5) < 1e-3) continue;
+      const got = lit.call('applyHypChild', [0, 0, 0, 0], [x, y], 0); least = Math.min(least, got[3]);
+      assert.ok(got[3] > 0.999 && Math.abs(got[0] - want[0]) < 2e-3 && Math.abs(got[1] - want[1]) < 2e-3, `${what}: ${x.toFixed(0)}, ${y.toFixed(0)} is read in the window at ${got}, for ${want}`);
+    }
+  }
+  tcClear(); assert.ok(n > 400 && windows > 12 && inked > 40, `${n} pixels, ${windows} windows, ${inked} in inks`);
 });
 
 test('what comes into the window on the one side has gone out of it on the other: it is taken from there', () => {

@@ -326,7 +326,7 @@ uniform vec2 uHypChildCenter;
 uniform vec2 uHypChildInv2Half;
 uniform float uHypChildFeather;
 uniform vec2 uHypChildDyeSize;
-uniform vec2 uHypChildRound;  // a tube's ring: how far along the waist its top stands from the window's middle, and after how much of it the window's picture comes again (fluid-ring-round.js, windowRound)
+uniform vec3 uHypChildRound;  // a tube's ring: how far along the waist its top stands from the window's middle, after how much of it the window's picture comes again (fluid-ring-round.js, windowRound), and how long a repeat is in the piece (ownScale)
 `;
 export const HYP_CHILD_SAMPLE_GLSL = `
 // Only dye is simulated in the window. Composite the parent's current
@@ -363,7 +363,7 @@ vec4 applyHypChild(vec4 baseDye, vec2 pos, float mag) {
     vec3 qChild = isRing() ? vec3(0.0) : screenToWindowH(pos, uChart, uUhp, uCenter, uRpx);
     if (isRing()) {
       // (the window lies on the band, and a pixel is on that by how far round it is and how far out: from no place of the plane, which has no digits twenty units on)
-      vec2 k = vec2(pos.x - uCenter.x, uCenter.y - pos.y) / uRpx, at = vec2(uRadial.y * atan(k.x, k.y + 1e-12) + uHypChildRound.x, 1.57079633 + uRadial.y * log(max(length(k), 1e-9)));
+      vec2 k = vec2(pos.x - uCenter.x, uCenter.y - pos.y) / uRpx, at = vec2(uHypChildRound.z * uRadial.y * atan(k.x, k.y + 1e-12) + uHypChildRound.x, 1.57079633 + uRadial.y * log(max(length(k), 1e-9)));
       cUv = childRoundUv(at);
     } else if (uHypChildMode != 0) {
       cUv = childRoundUv(uHypChildMode == 1 ? hypToLocalUhpH(qChild) : hypToLocalBandH(qChild));

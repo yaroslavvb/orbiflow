@@ -383,8 +383,9 @@ function stripWindow(g, W, H, round) {
 
 // A tube's ring is the band wound round (ring-chart.js), and so its window lies on the band: over one round of its picture along the waist, `round` (fluid-ring-round.js, windowRound), which the ring shows again and again, or over as much of it as the
 // pane shows; and as far out as the strip's, for toward its rim the ring is larger than the band, four times at a Length of .8. (It goes no farther from the top than STRIP_LONG says of the strip's. A piece that is longer has so few px to the unit that its own ink is as fine as the screen.)
-function ringWindow(g, W, H, round) {
-  const seen = ringInPane(g, W, H);
+// own: how long a repeat is in the piece, for one of the ring (fluid-ring-round.js, ownScale). The window lies where the piece does.
+function ringWindow(g, W, H, round, own) {
+  const shown = ringInPane(g, W, H), seen = shown && { ...shown, mid: own * shown.mid, half: own * shown.half };
   if (!seen || !(round > 0)) return noWindow(0.92);
   // (where the pane shows all but a tenth of a round it lies over the whole of it: what flows out of it on the one side comes in on the other then, fluid-zoom-shaders.js)
   const mid = seen.mid - round * Math.round(seen.mid / round), hx = (goesRound(seen.half, round) ? round / 2 : seen.half) / HYP_WIN_OPAQUE, room = ((seen.high - seen.low) / 2) * (1 / HYP_WIN_OPAQUE - 1), lo = Math.max(-BAND_MOST, seen.low - room), hi = Math.min(STRIP_MOST, seen.high + room);
@@ -398,14 +399,14 @@ function ringWindow(g, W, H, round) {
 /**
  * Compute optimal child frame (C, Cinv in SO+(2,1)) and Poincaré-disc half-extent `wantHalfR`
  * for any hyperbolic chart (`disc`, `uhp`, `klein`, `band`) so UHP biases onto the upper visible region
- * and Disc/Klein tightly frame the visible viewport without overshooting. `round`: on a tube's ring and on its geodesic strip, after how much of its waist the picture comes again.
+ * and Disc/Klein tightly frame the visible viewport without overshooting. `round`: on a tube's ring and on its geodesic strip, after how much of its waist the picture comes again; `own`: ringWindow.
  */
-export function computeHypChildPlan(chart, { W = 800, H = 600, uhpAngle = 0, zoom = 1, G = null, lies = null, round = 0 } = {}) {
+export function computeHypChildPlan(chart, { W = 800, H = 600, uhpAngle = 0, zoom = 1, G = null, lies = null, round = 0, own = 1 } = {}) {
   const g = G || chartGeom(chart, W, H, uhpAngle, zoom);
   if (g.deep) return deepWindow(g, W, H, lies);
   if (g.chartId === UHP_ID) return uhpWindow(g, W, H);
   if (g.chartId === BAND_ID) return bandWindow(g, W, H);
-  if (isRingGeom(g)) return ringWindow(g, W, H, round);
+  if (isRingGeom(g)) return ringWindow(g, W, H, round, own);
   return isStripGeom(g) ? stripWindow(g, W, H, round) : discWindow(g, W, H);
 }
 

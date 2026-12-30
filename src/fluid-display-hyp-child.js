@@ -3,7 +3,8 @@
 
 import { chartGeom, unproject as unprojectHyp, projectInto } from './chart.js';
 import { isStripGeom } from './strip-chart.js';
-import { isBehind, windowRound } from './fluid-ring-round.js';
+import { goesByLine } from './radial-chart.js';
+import { isBehind, ownScale, windowRound } from './fluid-ring-round.js';
 import { goesRound } from './fluid-hyp-zoom-sync.js';
 import { flag } from './flags.js';
 import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv } from './hyp.js';
@@ -127,7 +128,7 @@ const ALIKE = 240, LEAVES = 1.1;
  * showed. Under a wide one there each of them but the middle one had its balls side by side, one for every new piece, and the picture was a fifth less sharp, for the pull and four seconds more.
  */
 function placeWindow(ctx, frame, M, standing) {
-  const { W, H, chart, uhpAngle, zoom, G, wholeDpr } = frame, ask = { W, H, uhpAngle, zoom, G, lies: standing ? standing.mode : null }, over = computeHypChildPlan(chart, { ...ask, round: windowRound(ctx.currentDomain, M, G) });
+  const { W, H, chart, uhpAngle, zoom, G, wholeDpr } = frame, ask = { W, H, uhpAngle, zoom, G, lies: standing ? standing.mode : null }, over = computeHypChildPlan(chart, { ...ask, round: windowRound(ctx.currentDomain, M, G), own: ownScale(ctx.currentDomain, G) });
   if (!isStripGeom(G)) { ctx.isPulled = ctx.wasBehind = false; return over; }
   const wide = computeHypChildPlan(chart, ask), isWide = wide.visible !== false, worth = (plan) => gainOf(ctx, frame, M, plan, plan.wantHalfR, winResAtOne(G, W, H, plan.wantHalfR, wholeDpr, plan.round), false);
   const behind = isBehind(ctx.currentDomain, G), begins = behind && !ctx.wasBehind, isApart = !!standing && !goesRound(standing);
@@ -224,7 +225,7 @@ export function syncHyperbolicChild(ctx, frame, M, lowTierH) {
       unitPx: projectInto(G, [hypPlan.C[2], hypPlan.C[5], hypPlan.C[8]], middle)[2],
       wantRes: winResAtOne(G, W, H, wantHalfR, frame.wholeDpr, hypPlan.round),
       perm: frame.picToDom?.colorPerm || null,
-      round: hypPlan.round || 0, keepsInk: isStripGeom(G),
+      round: hypPlan.round || 0, keepsInk: goesByLine(G),
     };
     const parentPpt = isFade ? 0 : gridOfWhole(ctx, parentGridH).worstPpt;
     hypChildOn = applyChildStep(

@@ -10,6 +10,8 @@ import {
 import { I3, apply3 } from './gl-math.js';
 import { visibleDisc, HYP_CHILD_FEATHER, screenToWorld } from './fluid-child-plan.js';
 import { toWin, shrinkAt } from './fluid-hyp-window.js';
+import { alongRing, besideWaist } from './ring-chart.js';
+import { ownScale } from './fluid-ring-round.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 
 function computePercentile95(values) {
@@ -149,14 +151,14 @@ function deepPxPerHyp({ mode, scalePx, nx, ny, h0Px, kap: bend }, dx, dy) {
 }
 
 // The point of the hyperboloid that a pixel of the picture shows, and how many px a unit of length takes there: one record,
-// written again at each pixel. Null where the pixel is off the picture.
+// written again at each pixel. Null where the pixel is off the picture. own: on a tube's ring, how long a repeat is in the piece for one of the ring (fluid-ring-round.js, ownScale).
 const hypPlace = { q: null, pxPerHyp: 0 };
-function placeOnHyp(G, sx, sy) {
+function placeOnHyp(G, sx, sy, own) {
   const at = hypPlace;
   if (G.deep || G.chartId === RADIAL_ID) {
     const hit = unprojectHyp(G, sx, sy);
     if (!hit) return null;
-    at.q = hit.p;
+    at.q = own === 1 ? hit.p : besideWaist(own * alongRing(hit.p), hit.p[1]);
     // (a radial view, radial-chart.js: the larger of its two scales, along the radius or across it, as Klein's below)
     at.pxPerHyp = G.deep ? deepPxPerHyp(G.deep, sx - 0.5 * G.W, sy - 0.5 * G.H) : scaleMax(G, hit.p);
     return at;
@@ -198,8 +200,8 @@ function placeOnHyp(G, sx, sy) {
   return at;
 }
 
-function sampleHyperbolicPptAt(sx, sy, G, M, walls, maxFoldSteps, texDisc, hypChild, flow) {
-  const at = placeOnHyp(G, sx, sy);
+function sampleHyperbolicPptAt(sx, sy, G, M, walls, maxFoldSteps, texDisc, hypChild, flow, own) {
+  const at = placeOnHyp(G, sx, sy, own);
   if (!at) return null;
   const { q, pxPerHyp } = at;
 
@@ -418,7 +420,7 @@ function hypPptGrid(domain, chart, opts) {
   const texDisc = (2 * Math.max(dh[0], dh[1])) / dyeRes;
   const M = opts.M || (opts.picToDom && opts.picToDom.M) || null;
   const walls = domain && Array.isArray(domain.walls) ? domain.walls : null;
-  const maxFoldSteps = Number.isFinite(opts.maxFoldSteps) ? opts.maxFoldSteps : 24;
+  const maxFoldSteps = Number.isFinite(opts.maxFoldSteps) ? opts.maxFoldSteps : 24, own = ownScale(domain, G);
   const hypChild = opts.hypChild || null;
   const flow = opts.simRes > 0 && hypChild?.active && hypChild.simRes > 0
     ? {
@@ -438,7 +440,7 @@ function hypPptGrid(domain, chart, opts) {
   const { left, right, top, bottom } = crop || {};
   const centerX = clipped ? (left + right) / 2 : G.cx;
   const centerY = clipped ? (top + bottom) / 2 : G.chartId === UHP_ID ? G.y0 - G.S : G.cy;
-  const rawCenter = sampleHyperbolicPptAt(centerX, centerY, G, M, walls, maxFoldSteps, texDisc, hypChild, flow);
+  const rawCenter = sampleHyperbolicPptAt(centerX, centerY, G, M, walls, maxFoldSteps, texDisc, hypChild, flow, own);
   const centerPpt = (rawCenter ?? (clipped ? 0 : texDisc * 2 * G.originScale)) * dpr;
   const centerFlow = flow?.ppt;
 
@@ -458,7 +460,7 @@ function hypPptGrid(domain, chart, opts) {
         sx = G.cx + ux * G.Rpx; sy = G.cy - uy * G.Rpx;
         if (sx < 0 || sx > W || sy < 0 || sy > H) continue;
       }
-      const val = sampleHyperbolicPptAt(sx, sy, G, M, walls, maxFoldSteps, texDisc, hypChild, flow);
+      const val = sampleHyperbolicPptAt(sx, sy, G, M, walls, maxFoldSteps, texDisc, hypChild, flow, own);
       if (val === null) continue;
       samples.push({ sx, sy, ppt: val * dpr });
       if (flow) flow.samples.push(flow.ppt);

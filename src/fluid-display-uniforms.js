@@ -4,6 +4,7 @@
 import { bindDeepUniforms, deepNear } from './hyp-deep-zoom.js';
 import { bindRadialUniform } from './radial-chart.js';
 import { isRingGeom } from './ring-chart.js';
+import { ownScale } from './fluid-ring-round.js';
 import { ballOf, fromAnchor, setBall, turnFrom, turnPx } from './ball-near.js';
 import { I3, mul3 } from './gl-math.js';
 import { toColMajor3 } from './fluid-gl-programs.js';
@@ -68,7 +69,7 @@ export function bindHypChildDisplay(ctx, { G, W, H }, u, hypOn, nTaps, mAlphaR, 
     }
     if (u.uHypChildRound != null) {
       const invC = isRingGeom(G) ? hypZoomGL.childInvC() : null;
-      gl.uniform2f(u.uHypChildRound, invC ? Math.asinh((E ? mul3(invC, E, childPose) : invC)[2]) : 0, wi?.round || 0);
+      gl.uniform3f(u.uHypChildRound, invC ? Math.asinh((E ? mul3(invC, E, childPose) : invC)[2]) : 0, wi?.round || 0, ownScale(ctx.currentDomain, G));
     }
   } else {
     ctx.lastHypEffBlend = 0;

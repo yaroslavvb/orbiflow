@@ -257,17 +257,20 @@ test('and where the window over all that the pane shows would stand, the one ove
   } finally { on.close(); }
 });
 
-/** A tube on the strip through a pull of its Length, as the page goes through it: the lines are of now at every picture, and the piece is made anew at every ninth, of the shape of three pictures ago. What is told of each picture. */
-function pulled(on, sig, from, to, n, rest, { zoom = 1, law = null } = {}) {
+/** Where the ring stands in the pane as the page brings it `zoom` times as near by a key: about the top of its waist. */
+const atTop = ({ W, H }, zoom) => ({ cx: W / 2, cy: H / 2 + ringRest(zoom) * 0.47 * Math.min(W, H) });
+/** A tube on the strip, or on its ring, through a pull of its Length, as the page goes through it: the lines are of now at every picture, and the piece is made anew at every ninth, of the shape of three pictures ago. What is told of each picture. */
+function pulled(on, sig, from, to, n, rest, { zoom = 1, law = null, chart = 'geodesic' } = {}) {
+  const place = isRingChart(chart) ? atTop(on, zoom) : null;
   const at = (len) => { const m = makeModel(sig); setLen(m, Number(Object.keys(m.st.cuts)[0]), len); standOnBand(m); return m; }, m = at(from), out = [], lens = []; setRingRound(from); tcClear(); if (law) { tcSetRetryMs(0); tcSet({ ...tcParse(law), sig: tcSigOf(m) }); }
-  let d = buildFluidDomain(m), had = from; on.f.setDomain(d, { preserve: false, burst: false, chart: 'geodesic', jetGrid: jetVelocityGrid(d, buildJets(m, d)) });
-  const show = (len) => { on.f.step(1 / 60, { tier: 0 }); on.f.render({ W: on.W, H: on.H, dpr: on.dpr, chart: 'geodesic', zoom, uhpAngle: 0, picToDom: picToDomMatrix(m, d), tier: 0 }); out.push({ len, piece: had, win: on.f.stats().hypZoomWin, blend: on.f.getFidelityMetrics().childBlend }); };
+  let d = buildFluidDomain(m), had = from; on.f.setDomain(d, { preserve: false, burst: false, chart, jetGrid: jetVelocityGrid(d, buildJets(m, d)) });
+  const show = (len) => { on.f.step(1 / 60, { tier: 0 }); on.f.render({ W: on.W, H: on.H, dpr: on.dpr, chart, zoom, uhpAngle: 0, picToDom: picToDomMatrix(m, d), tier: 0, ...place }); out.push({ len, piece: had, win: on.f.stats().hypZoomWin, blend: on.f.getFidelityMetrics().childBlend }); };
   for (let i = 0; i < 120; i++) show(from);
   for (let i = 1; i <= n + rest; i++) {
     const len = from + ((to - from) * Math.min(i, n)) / n; if (i <= n) { setLen(m, Number(Object.keys(m.st.cuts)[0]), len); setRingRound(len); } lens.push(len);
     if (i % 9 === 0 && had !== lens[i - 4]) {
       had = lens[i - 4]; const then = at(had), next = buildFluidDomain(then), a = picToDomMatrix(m, d), b = picToDomMatrix(m, next), over = { M: mul(a.M, inv(b.M)), ways: waysBetween(d, a, next, b), from: a.M, to: b.M };
-      on.f.setDomain(next, { preserve: true, remapM: over.M, remapWays: over.ways, over, burst: false, chart: 'geodesic', jetGrid: jetVelocityGrid(next, buildJets(then, next)) }); d = next;
+      on.f.setDomain(next, { preserve: true, remapM: over.M, remapWays: over.ways, over, burst: false, chart, jetGrid: jetVelocityGrid(next, buildJets(then, next)) }); d = next;
     }
     show(len);
   }
@@ -324,6 +327,23 @@ test('a zoom in and out again leaves the strip\'s window its ink, however often 
       const frame = on.open(sig, 'geodesic'), sizes = new Set(); let least = 1; for (let i = 0; i < 120; i++) frame();
       for (let i = 0; i <= 160; i++) { const got = frame(6 ** (1 - Math.abs(i / 80 - 1)), { zooming: true }), w = on.f.stats().hypZoomWin; least = Math.min(least, got.childBlend); sizes.add(`${w?.dyeW} x ${w?.dyeH}`); }
       assert.ok(sizes.size >= 3 && least > 0.95, `${sig}: on ${[...sizes].join(', ')}, and at the least ${least.toFixed(2)} of it is there`);
+    }
+  } finally { on.close(); }
+});
+
+// (joined with the strip's on the evening of that day the ring still began its window anew at each of these. A zoom in and out lost it at every grid; and a slider shut it, for it was asked for a round of the ring's own repeat of now, which the piece of a moment ago has not. Asked by the
+//  piece's, it began again with every new one: on a short tube the ink was soft and sharp and soft again, nine pictures apart)
+test('and the ring\'s window keeps its ink as well: through a zoom in and out, and while a slider pulls the Length, when it lies over a round of the piece', () => {
+  const on = desk(1376, 760);
+  try {
+    for (const sig of ['k=ff&c=1.2_0_1', '22f', 'fx']) {
+      const frame = on.open(sig, 'ring'), sizes = new Set(), at = (z) => frame(z, { zooming: true, ...atTop(on, z) }); let least = 1; for (let i = 0; i < 160; i++) frame(2.2, atTop(on, 2.2));
+      for (let i = 0; i <= 160; i++) { const got = at(2.2 * 3 ** (1 - Math.abs(i / 80 - 1))), w = on.f.stats().hypZoomWin; least = Math.min(least, got.childBlend); sizes.add(`${w?.dyeW} x ${w?.dyeH}`); }
+      assert.ok(least > 0.95, `${sig}: on ${[...sizes].join(', ')}, and at the least ${least.toFixed(2)} of it is there`);
+    }
+    for (const [sig, from, to, zoom] of [['ff', 1.2, 1.35, 1], ['ff', 1.2, 1.05, 1], ['ff', 2.4, 2.8, 3], ['22f', 2.4, 2.1, 3], ['fx', 1.6, 1.9, 3], ['f*', 2.4, 2, 6]]) {
+      const all = pulled(on, sig, from, to, 40, 40, { zoom, chart: 'ring' }), whole = all.filter(({ win, blend, piece }) => win && blend > 0.9 && Math.abs(win.round - piece) < 1e-9);
+      assert.ok(all.some((x) => x.piece !== x.len) && whole.length === all.length, `${sig} from ${from} to ${to} at ${zoom}: whole in ${whole.length} of ${all.length}, ${all.filter((x) => !x.win).length} have none, and the least is ${Math.min(...all.map((x) => x.blend ?? 0)).toFixed(2)}`);
     }
   } finally { on.close(); }
 });

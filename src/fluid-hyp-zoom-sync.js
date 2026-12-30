@@ -167,7 +167,7 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
    * The grids the frame wants (the ink's, capped: hypZoomDyeRes of src/plan-fluid-parts.js), and their pictures at that size.
    *
    * A window over a round of the picture has another shape than one over all that the pane shows, which the geodesic strip has while a slider pulls (fluid-display-hyp-child.js, placeWindow), and its shape goes more with a zoom, for it stays as long as it is. Begun
-   * anew at each change it was the piece's ink again, soft at a stroke and for a second: at the first picture of a pull, and three times on the way to a zoom of 4. So on the strip (`keepsInk`) its picture is kept, and laid into the new grid. (Not that of one that
+   * anew at each change it was the piece's ink again, soft at a stroke and for a second: at the first picture of a pull, and three times on the way to a zoom of 4. So on the strip, and on a tube's ring (`keepsInk`), its picture is kept, and laid into the new grid. (Not that of one that
    * was on its way out.)
    */
   function fitGrid() {
