@@ -36983,3 +36983,49 @@ By principle: 0, the class, swept over some 60 views, 62 strokes at random and 6
 **Not tried.** His laptop, iPads and phones, Safari, and a time on any of them.
 
 **Waiting for his look** · the laptop: [`oo` in the Jets, scissors on](https://yaroslavvb.github.io/orbiflow/#k=oo&print=jets&dec=1), a slow pull of a Length and of a Twist; [`o2`](https://yaroslavvb.github.io/orbiflow/#k=o2&print=jets&dec=1), and [with a time reversal](https://yaroslavvb.github.io/orbiflow/#k=o2&print=jets&dec=1&tc=t2.r0); [`ff` on its strip](https://yaroslavvb.github.io/orbiflow/#k=ff&print=jets&dec=1&chart=geodesic); and [`f×` on the Surface](https://yaroslavvb.github.io/orbiflow/#k=fx&print=jets&tab=surface&dec=1).
+
+## Wed 30 Dec 2026, night · What nozzles of 0.8 left, from his ask of Tue 29 Dec, 11:06 (p-7b38f420-1229-1106) · `QUEUE.md`, item 73 · The slim streams of the Jets are whole, and as bright as the broad ones · Hub #655
+
+> make the 0.8 nozzle size the default for mini and full
+
+(Of the look he had said "instead of a large ball thing, have a very small ball thing", and of a zoom "I want to avoid blur and keep edges sharp".)
+
+**Class.** The ink of every jet, by every program that lays it: cones, mirrored corners, mirrors by themselves and rows along them, cusps, handles, crosscaps, funnels, rosettes, strips; the plane, the disc, the ball; the piece itself, a zoom's window on each, the cusps' own grids, the film of a time reversal, the ink that a closed shape wears; sizes from 1 to 0.2; night and day; his laptop, the iPad, the Pixel 10. The surfaces are the 148 of the page's lists.
+
+**What was wrong, and what was built.** The flow is the same at every size and only the ink gets slimmer. Six things had not come along.
+
+1. *Two grey eyes stood beside each mouth in the dark half of the beat.* The black ink was as slim as the bright, and the whirls at a mouth are as large as ever. While its ink is black a nozzle now stands open to the full size, or to twice its own below a half: black on black widens no stream ([`src/jet-packets.js`](src/jet-packets.js), `BLACK_WIDE`). It opens and shuts by degrees, and takes the longer the farther it has to go. In bright ink its mouth is as large a black hole then as at the full size, most of all in a rosette (`∗4•`).
+2. *Under a zoom the hearts of `23∞` were hollow, and the second arms of `∗442` threads.* A window draws a stream as a ribbon, whose side stood for an older soft spot, a quarter narrower than the piece's own. The slimmer the nozzles, the nearer the ribbon now comes to the piece's stream ([`src/stream-ink.js`](src/stream-ink.js), `alike`).
+3. *Before a mirror by itself the streams were thin.* Its jet blows away from it, and close to a mirror the fluid is slow. A nozzle that stands nearer to its mirror is now as much longer along its jet, as in Orbiflow Mini (`inkLongs`, in the first file).
+4. *On a ball drawn near a dark line ran down the plumes.* Its window lays soft spots, and too little ink where two of them meet. Their rate now goes over to the ball's own. A ribbon, tried there on 19 December, had left the copies of one jet unlike, so it was not tried again.
+5. *With time running backwards a stopped picture kept grey remains of the old size.* It now grows on for two rounds, for half of it is the ink of a round before. So it runs on for six to nine seconds after a pull of the slider, where it ran for three to six.
+6. *The end of a dark eye beside a stem of `∗2223` had teeth.* The ribbon asked what the last step had laid along a straight line, where the fluid had come round a bend.
+
+*A second reader mended three things of this.* On the disc a long nozzle laid whole ink far out along its jet, one or two units of the surface away: `∗∗∗` at 3 times was one flood of ink wherever a card has the window's ink laid by passes, and `o∗∗` at 0.2 had white patches after a late picture ([`src/stream-ink.js`](src/stream-ink.js), `hStreamCopy`). And under a zoom the black ink was an eighth wider than one of the full size lays it, a black hole that shrank as the nozzle closed (`∗4•` at 3 times): each ink goes by its own rate now. And at 0.5 a mouth went to twice its width and back in a sixth of a second each: there a square of the picture leapt by 79 of 255, for 26 before. It takes two and a half times as long from 0.6 down, and leaps by 32, as at the full size; the grey eyes stay away as well (2.2 of a hundred at 0.5, before this 9.1, ten surfaces at 4 times). At 0.8 that changes nothing.
+
+At size 1 every picture is what it was, to the last bit.
+
+**Checked** without a browser, on a lab machine's own chip and on an NVIDIA card, at 0.8 where nothing else is said.
+
+| | before | now |
+| --- | ---: | ---: |
+| Light about the mouths in the dark half, 145 surfaces, of a hundred | 4.8 | 2.3 |
+| All the light of their pictures | 16.9 | 16.8 |
+| The same about the mouths under a zoom, 22 surfaces at 4 times (4.9 at size 1) | 9.7 | 4.6 |
+| A window's light, of the piece's own, 24 views at 3 to 8 times (0.97 at size 1) | 0.92 | 0.95 |
+| `∗∗` at 0.2, how much of the picture is lit | 10.3 % | 14.6 % |
+| Fifteen surfaces with a mirror by itself, of the light at size 1: at 0.8, 0.5, 0.2 | 0.87, 0.54, 0.26 | 0.90, 0.57, 0.28 |
+| A dark line down the plume at 4 times, of a hundred places: `∗432`, `∗332` | 24, 17 | 10, 1 |
+| A stopped `∗442` with a time reversal, off what it comes to, of 255 | 5.7 | 0.8 |
+| Teeth at the eye's end of `∗2223`, 8 times | 5 to 8 | none, or one faint one |
+
+- *Nothing he did not ask for:* at size 1 thirty-seven cases are the same to the bit, by every way of laying ink, day and night, time either way, on three grids, and so are 38 views of the page itself in Chrome, on the Surface, in Unfold and with Fill, after a cut, after another print and back, under Play and on a reload. The flow of sixteen views at 0.8 is main's at size 1 to the bit, so the 72 kept flows stay.
+- *What it costs:* 86 views of the Jets, 416 budgets each on a desktop, a tablet and a phone: the same 19, 39 and 14 are over as on main. No pass and no pixel more.
+- *Motion:* the most that a small square changes from one picture to the next is in the mean what it was on 114 views, 57 whole, 37 at three times and 20 with a time reversal; at the most it is a ninth more (`∗632`, 20.8 of 255 for 18.8). Under eighteen pulls of the slider, twelve of them close up, it is within a seventh of before, but on `∗2223` at 6 times pulled to 0.4: 44 for 21, for the front of its plume is whole there now (43 at the full size). The page's own meter counts no pop in fifteen seconds of ten views.
+- *By eye*, in Chrome at the laptop's window beside main's page: the opening view, `∗442`, `∗2222`, `23∞`, `∗∗` and `333`, whole and close up, and four shapes on the Surface. By the second reader the engine's pictures at 0.8, 0.5, 0.4, 0.3 and 0.2, in both themes, with Fill, on the Surface and in Unfold, with time running backwards, and close up to 12 times.
+
+Thirteen checks are new, and nine that stood are sharper. The builder planted nineteen faults one at a time, and all were seen; the second reader planted thirty more, of which eight passed unseen, and are seen now. The 81 unit files that name what changed pass. So do 22 sections of the browser's checks, fourteen of them run after the second reader's mends; one wanted one round of a stopped picture whose time turns round, and asks for two now.
+
+**Not tried.** His devices, Safari, the whole suites.
+
+**Waiting for his look** · the laptop: [the opening view](https://yaroslavvb.github.io/orbiflow/) · [`∗442` at four times](https://yaroslavvb.github.io/orbiflow/#k=*442&print=jets&z=4) · [`23∞` at three](https://yaroslavvb.github.io/orbiflow/#k=23i&print=jets&z=3) · [`∗∗`](https://yaroslavvb.github.io/orbiflow/#k=**&print=jets) · [`∗432` at four](https://yaroslavvb.github.io/orbiflow/#k=*432&print=jets&z=4) · [`∗442` with time running backwards](https://yaroslavvb.github.io/orbiflow/#k=*442&print=jets&tc=t2.0.0.r0): stop it, then pull the size of the nozzles.
