@@ -15904,6 +15904,8 @@ yet](https://yaroslavvb.github.io/orbiflow/#k=x&tab=surface&zip=0), and the key 
 Chrome, where he spoke at 12:28, the same address shows the disc's outline. The zipper's own motion, to compare: [the
 same view with the flag off](https://yaroslavvb.github.io/orbiflow/#k=x&tab=surface&zip=0&opt=zip.unfold:0).
 
+**Every other crosscap since Tue 29 Dec 2026** (the entry of that day, 11:35, n-1229-113513): each is joined by this fold, on the ball, round its own hole.
+
 ## Mon 14 Dec 2026, 10:14, spoken · A red line where an unfolding sheet passes through itself, n-1214-101442
 
 Mon 14 Dec 2026, 10:14:42, spoken, on ×'s unfolding
@@ -36031,3 +36033,50 @@ By principle: 0 and 1, the class above; 8, the costs below; 9, one clause in a n
 **Known.** Orbiflow Mini counts these hitches and does not say whose they are. The daily page does not read the new numbers, and the agents' hotspots still rank a view by the skips that a busy Mac made. That .6 of a core is busy rests on two days of the laptop.
 
 **Waiting for his look** · the laptop in Chrome, once it has the new helper: [his view](https://yaroslavvb.github.io/orbiflow/#k=44&print=quotient&marks=0&v=0.0402827_0.6721994_-0.648036_0.3557731&rate=4&play=1), and the pointer held on the top line. On a Mac at ease it says nothing new.
+
+## Tue 29 Dec 2026, 11:35, spoken · n-1229-113513 · In the zip proof every crosscap is joined as ×'s is: the rim loops over itself and lies twice round an oval · Hub #638
+
+> Feedback to Orbiflow for the zip proof of the FX. I think the cross handle is not being merged correctly. It needs to switch orientation. So I think, in the unfolding of X, I have, Yeah, I think I've had some correct visualizations, but the zip proof, something's missing
+
+(By "cross handle" he means the crosscap, the × of `f×`. Of × he had said it before. Sun 13 Dec, 09:06: *"It shows how the cross cap gets twisted … maybe in the zip proof, a similar kind of animation is needed."* Mon 14 Dec, 10:15: *"I want to reuse the unfolding motion; it looks nicer."*)
+
+**Telemetry.** The laptop in Chrome, build `e46931b`: `f×` in the third step of Zip it up (`zip=2.281`), episode 46320. Just before and after it he had × in Unfold.
+
+**What it was.** On 14 December × alone got the unfolding's motion: the case, and not the class. On every other surface the hole shut like a mouth. Its two edges met face to face, their arrows against one another, which is how a sphere is closed. That each point meets the opposite one was to be seen in the last tenth alone, end on.
+
+**Class.** Every zip that makes a crosscap: `×, 2×, 3×, 22×, 23×, 333×, ××, ×××, ∗×, ∗∗××, ∞×`, `f×`, and typed ones with up to twelve; first, in between or last; every place of the rail, both ways, played, by a link, under a hand; day and night; his screens' sizes; the words beside it.
+
+**Built** ([`src/vendor/zipper/geo/crosscap.js`](src/vendor/zipper/geo/crosscap.js)).
+
+- **The hole folds as the unfolding of × does.** One half of the rim swings through the other and makes a loop. Both edges come to run the same way round an oval, one on the other, and the pair's two corners are one point. The oval shuts into the seam.
+- **One sees the turn.** Where the swinging half begins to run the other way its arrowhead shrinks to nothing, and grows again pointing as the other one does. On × it leapt round in one picture, and that is mended too.
+- **A red line** stands where the sheet passes through itself, from the moment that it does. It pales into the gray seam.
+- **The ball turns while the rim folds**, so that one looks into the crosscap from the side. It stops where one sees best what else is on it, with the new crosscap clear of the keys under the view ([`lie.js`](src/vendor/zipper/zipper/lie.js), `standAfter`).
+- **Beside one crosscap the cone points lie under it.** Else one would stand behind it.
+
+| | before | now |
+| --- | ---: | ---: |
+| Crosscaps, × apart, whose two edges lie on one another round an open oval | 0 of 70 | 70 of 70 |
+| The finished crosscap from the eye's line: `2×`, `22×`, `23×`, `333×`; `f×`, `∗×`, `∞×` | 8°; 38° | 60° |
+| The red line at its longest, in radii of the ball | none | .57 |
+| How low a crosscap reaches, in radii of the ball: the first of `××`; the last of `∗∗××` (a phone's keys begin at 1.27) | 1.32; 1.51 | 1.20; 1.04 |
+| The step of `f×`, played | 3.1 s | 5.1 s |
+| Script for a picture of it: `f×`; `××`; `333×`; twelve crosscaps, ms | .37; .56; .52; .6 | .55; .51; .58; 1.6 |
+
+**Checked.**
+
+- `test/zip-cross.test.js`, new: 71 crosscaps on 38 surfaces, 13 checks. On the code before, 9 of them fail.
+- A second reader found three things that the fold had made worse, and they are mended with a check each. One of the two cone points of `22f×` and of `22∗×` stood behind the crosscap, and one crosscap of `×××` at the ball's far edge. On a phone the first crosscap of `××`, with its oval and the red line, was cut off by the keys. And the red line was gone for the last fifth of a second before the seam took over from it.
+- A zip with no crosscap is as it was: the card gets the same bytes on 153 surfaces, at every seventh of every step.
+- 415 places of the rail on 15 surfaces are the same bytes, walked to by lot or opened by a link. No leap where two steps meet. All 38,981 phases of 1,512 typed surfaces can be drawn.
+- With four things or fewer on the ball (cone points, funnels, mirrors, crosscaps), as on all that the page lists, no picture hides one that the live page showed: 2,560 typed surfaces, by the sheet itself. With handles, 100 surfaces: none is worse.
+- In Chrome on the mini 22 sections that see the zip or Unfold, 235 checks, all pass. A new one reads the painted picture on 12 surfaces at the laptop's size, and on two at the iPad's and at the phone's: sand on both sides of the red line.
+- By eye, in stills beside the live page: his own link; `f×` and × all through their step; `××` on the phone; six surfaces in Spacesheep's frame at the iPad's size, and six on the phone by day; five in the mini's own WebKit. And under a hand while it plays: `f×` by a mouse and a wheel, `××` and `×××` on the phone's layout by touches that the browser makes itself. No error on the page.
+
+By principle: 0, the class; 2, a hand while it plays; 3, the zip's own shutter, not touched; 4, the sizes; 5, a link into the middle; 7, while the rim folds nothing goes faster than .91 of the ball's radius in a second on the surfaces of the page's lists; 8, the table; 9, the words say what is done; 10, not touched; 11, below.
+
+**Known.** A link into the middle of such a step opens at another moment than it did, for the step is another. On × the red line is found by a search, and its upper end strays a little. A crosscap takes two seconds more than it did, so a surface with twelve plays for over a minute. With five things or more on the ball something can still stand behind the new crosscap, or behind the ball (`QUEUE.md`).
+
+**Not tried.** His laptop's own screen, his iPads and phones, Safari itself, real fingers, a pencil.
+
+**Waiting for his look** · the laptop in Chrome: [`f×` before its third step](https://yaroslavvb.github.io/orbiflow/#k=fx&c=2.4_0_1&chart=disc&print=clocks&tab=surface&zip=2), then the key; [the rim lying twice round](https://yaroslavvb.github.io/orbiflow/#k=fx&c=2.4_0_1&chart=disc&print=clocks&tab=surface&zip=2.6); [`333×`](https://yaroslavvb.github.io/orbiflow/#k=333x&print=clocks&tab=surface&zip=5) and [`××`](https://yaroslavvb.github.io/orbiflow/#k=xx&print=clocks&tab=surface&zip=1), and the key.

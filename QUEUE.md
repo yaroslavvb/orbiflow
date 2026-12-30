@@ -594,12 +594,19 @@ under a surface it is not; `src/surface-level.js` makes it from an equation, `su
 
 His words, Mon 14 Dec 2026, 10:15: "try to reuse unfoldings between unfolding and the zip proof as much as possible."
 Built for × (`REQUESTS.md`, "× is zipped by the unfolding's own motion"): `src/zip-unfold.js` plays the unfolding's
-fold on the unfolding's sheet where `isCrossDisc` says the zip is a cross on one flat disc of two edges. Next, in the
-same family:
+fold on the unfolding's sheet where `isCrossDisc` says the zip is a cross on one flat disc of two edges; and since Tue
+29 Dec 2026 for the crosscap of every other surface, `n×` included, on the ball round its own hole
+(`src/vendor/zipper/geo/crosscap.js`; his note of that day, 11:35, n-1229-113513). What is left of the family: the handles.
 
-- **n×** (`2×`, `3×`, …). Its cross-cap is the second zip, on a patch the first zip has made a cone, and Unfold's
-  fold of n× (`projectiveSheet(n)`) starts from a wedge of the disc. It needs the way from the zipper's cone to that
-  wedge, a first leg as `rounded` is for ×, and its own line in the predicate.
+- **A crowded ball after a crosscap.** `standAfter` (`src/vendor/zipper/zipper/lie.js`) tries 24 ways for the crosscap to go
+  aside and 24 turns of the picture. With four things or fewer on the ball nothing is hidden that was seen before 29 Dec 2026.
+  With more of them something can be: a hole behind the ball from five on (`f∗∗∗×`), a cone point behind the new crosscap from
+  six (`7f∗∗∗×`), another crosscap from ten. Over 2,560 typed surfaces the last picture has 114 hidden cone points (30 before),
+  1,078 holes out of sight (975) and 63 hidden crosscaps (1). The ball is more than 3 in a hundred smaller on 203 of 1,620 and
+  larger on 182 (`2ff∗222××` .73 of what it was), for cone points and corners that point down take room. Done when none of
+  these is worse than before.
+- **Twelve crosscaps take 1.6 ms of script a picture, .6 before**: a finished one has 1,440 points of sheet, where it had 560,
+  and all of them turn with the ball.
 
 To add one: a predicate for the zip beside `isCrossDisc`, a film beside `crossFilm` whose first frame is the picture
 the view rests on before the zip and whose last is the Surface's own figure, and `filmOf` in `src/zipview.js` hands
@@ -625,6 +632,9 @@ line where an unfolding sheet passes through itself"): `src/self-cross.js` finds
 - **A found line comes in two triangles long**, because a shorter crossing cannot be told from the specks a pinch
   point makes. It could grow from a point if the place where it will begin were known beforehand (×: the top of the
   oval).
+- **The line has a formula where the fold is ×'s** (`crossingOf`, `src/vendor/zipper/geo/crosscap.js`): the two halves are mirror
+  images, so they meet at cos a = −far / (2 · round). ×'s film and the unfoldings of ×, 2× and 3× still find theirs by a
+  search, and its ends stray. Done when they have it from the formula.
 
 **Done when** the bottle has its line all the way, and a found line begins at a point and ends on the rim.
 

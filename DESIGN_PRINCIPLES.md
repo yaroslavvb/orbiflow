@@ -1041,10 +1041,11 @@ stands and say so.
   ring round infinity are brighter than the ink there would be. The true average keeps the light through any zoom, and rims at rest would be darker than he is used to.
 - **How far Zip it up plays an unfolding's motion.** 13 Dec 09:06, on ×: *"the unfolding animation is actually nice …
   maybe in the zip proof, a similar kind of animation is needed."* 14 Dec 10:15: *"try to reuse unfoldings between
-  unfolding and the zip proof as much as possible."* Built for × alone, where both views make the same cross-cap from
-  the same disc: the zip is the unfolding's own fold, and it rests on the Surface's own figure, the cap up, where
-  every other finished cross-cap of Zip it up still faces the eye on its ball. It plays 6.1 s, where the zipper's own
-  motion took 3.4 s. The flag `zip.unfold` puts the zipper's own back. On the other surfaces Zip it up ends on a ball
+  unfolding and the zip proof as much as possible."* 29 Dec 11:35, on `f×`: *"the cross handle is not being merged
+  correctly. It needs to switch orientation."* On × both views make the same cross-cap from the same disc: the zip is
+  the unfolding's own fold, and it rests on the Surface's own figure, the cap up. Since 29 Dec every other cross-cap is
+  joined by that fold too, on the ball round its own hole, and stands aside at the end. × plays 6.1 s, where the
+  zipper's own motion took 3.4 s, and each of the others two seconds more than it did; whether that is too many is his to say. The flag `zip.unfold` puts the zipper's own back. On the other surfaces Zip it up ends on a ball
   and Unfold on the Surface's figure, so an unfolding can be reused there only if Zip it up ends on the Surface's
   figure too. Whether it should, he has not said. (`REQUESTS.md`, the entry of Sun 13 Dec, 09:06 & 12:28.)
   18 Dec 13:33, on 732: *"when I'm doing the zip proof, I want the endpoints to be more pointed, like in the original
@@ -1054,7 +1055,7 @@ stands and say so.
   (`REQUESTS.md`, the entry of Fri 18 Dec, "In the zip proof a cone point is a spike".)
 - **The red line where a sheet passes through itself.** 14 Dec 10:14: *"mark it with a red line so I can see a red
   line indicating where the self-intersection is happening."* Built for every unfolding whose sheet does (×, 2×, 3×,
-  22×, ××) and for the zip of × that plays its unfolding. His to say: whether the seam Zip it up rests on, gray like
+  22×, ××) and for every zip that makes a cross-cap. His to say: whether the seam Zip it up rests on, gray like
   every finished cross-cap there, should be red too; whether the two folds' own lines, dashed ink until now, are
   right in plain red; whether a handle's feet, where the drawn sheet goes into the ball, should carry the line; and
   its width, 5.2 px. (`REQUESTS.md`, the entry of Mon 14 Dec, 10:14.)
