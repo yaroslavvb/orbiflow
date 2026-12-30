@@ -566,6 +566,22 @@ test('CUSP_BAKE_COUPLE_FS uses uCoupleHi rather than hardcoded 1.25 / 0.20 early
   }
 });
 
+test('the veil of a copied piece has at every texel the byte that its formula gives there, though most of them are read off a table', () => {
+  // (under a slider it is made anew for every picture. By the formula alone that took 4 to 5 ms on the Intel for a tube of two colours, and 2 to 3 so. Wed 30 Dec 2026)
+  try {
+    for (const [sig, tc] of [['ff', 'c2.1'], ['fx', 'c3.1'], ['oof', 'c2.0.1.0.0'], ['ff∞', 'c2.1.0'], ['*23∞', 'c2.1.1.1']]) {
+      tcClear(); const m = makeModel(parseSignature(sig)); tcSet({ ...tcParse(tc), sig: tcSigOf(m) });
+      const res = 200, d = buildFluidDomain(m), map = veilMap(d, res), [cx, cy] = d.domCenter, [hx, hy] = d.domHalf; let off = 0, fades = 0;
+      for (let j = 0; j < res; j++) for (let i = 0; i < res; i++) {
+        const x = cx + ((2 * (i + 0.5)) / res - 1) * hx, y = cy + ((2 * (j + 0.5)) / res - 1) * hy, r2 = x * x + y * y; if (r2 >= 0.9999) continue;
+        const byte = Math.round(255 * veilAt(d, [(2 * x) / (1 - r2), (2 * y) / (1 - r2), (1 + r2) / (1 - r2)]));
+        if (map[j * res + i] !== byte) off++; if (byte > 0 && byte < 255) fades++;
+      }
+      assert.ok(off === 0 && fades > 200, `${sig} ${tc}: ${off} texels have another, and ${fades} lie where the ink goes out`);
+    }
+  } finally { tcClear(); }
+});
+
 test('n-1216-095156: createFluidCuspGL stages non-blocking parallel compiles via KHR_parallel_shader_compile without LINK_STATUS waits', () => {
   const env = createMockWebGL2();
   const gl = globalThis.document.createElement('canvas').getContext('webgl2');

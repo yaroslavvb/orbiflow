@@ -29,6 +29,9 @@ export const FLARE_FADE = 0.5;
 /** How many texels a side the veil has. */
 const VEIL_RES = 512;
 
+/** Into how many steps the way of a row's value is laid along which the ink goes out (fadeOf). */
+const FADE_STEPS = 2048;
+
 /** The value of the row `l` at the point p of the hyperboloid. */
 export const rowAt = (l, p) => l[0] * p[0] + l[1] * p[1] + l[2] * p[2];
 
@@ -56,40 +59,51 @@ export function besideCuff(r, far, m) {
 }
 
 /**
+ * The byte of the veil at a row's value v, which falls from `all` to `none` as the ink goes out by `shows`. Most of the steps
+ * between the two are of one byte from end to end, and there it is read off; only in the others is it worked out. (Under a slider
+ * the veil of a copied tube is made anew for every picture: by the formula at each texel that took 4 to 5 ms on the Intel, and 2 to
+ * 3 so. Wed 30 Dec 2026)
+ */
+function fadeOf(all, none, shows) {
+  const k = FADE_STEPS / (all - none), byte = (v) => Math.round(255 * shows(v)), ends = Uint8Array.from({ length: FADE_STEPS + 1 }, (_, n) => byte(none + n / k));
+  return (v) => { const n = Math.floor(k * (v - none)); return ends[n] === ends[n + 1] ? ends[n] : byte(v); };
+}
+
+/**
  * The veil over the box of the fluid's grid: res × res bytes, the rows upwards, 255 where all of the ink is shown. Only
  * the texels where it goes out are looked at: in the disc the points above one height of a cusp are a round disc that
  * touches the rim at the tip, and those beyond one distance from a cuff are what an arc cuts off.
  */
 export function veilMap(d, res = VEIL_RES) {
   const out = new Uint8Array(res * res).fill(255);
-  const [cx, cy] = d.domCenter, [hx, hy] = d.domHalf;
+  const [cx, cy] = d.domCenter, [hx, hy] = d.domHalf, along = Float64Array.from({ length: res }, (_, i) => cx + ((2 * (i + 0.5)) / res - 1) * hx);
   // (a row's value falls from `all`, from where on up all of the ink is shown, to `none`, from where on down none is. Most
   // places lie above or below the two, and need no more than that: the map is made anew at every step of a slider)
-  const lay = (l, x0, x1, y0, y1, all, none, shows) => {
+  const lay = (l, x0, x1, y0, y1, all, none, fade) => {
     const i0 = Math.max(0, Math.floor(((x0 - cx) / hx * 0.5 + 0.5) * res)), i1 = Math.min(res - 1, Math.ceil(((x1 - cx) / hx * 0.5 + 0.5) * res));
     const j0 = Math.max(0, Math.floor(((y0 - cy) / hy * 0.5 + 0.5) * res)), j1 = Math.min(res - 1, Math.ceil(((y1 - cy) / hy * 0.5 + 0.5) * res));
     for (let j = j0; j <= j1; j++) {
-      const y = cy + ((2 * (j + 0.5)) / res - 1) * hy;
+      const y = cy + ((2 * (j + 0.5)) / res - 1) * hy, yy = y * y, a = 2 * l[0], b = 2 * l[1] * y + l[2], c = l[2], row = j * res;
       for (let i = i0; i <= i1; i++) {
-        const x = cx + ((2 * (i + 0.5)) / res - 1) * hx, r2 = Math.min(0.9999, x * x + y * y);
-        const v = (2 * l[0] * x + 2 * l[1] * y + l[2] * (1 + r2)) / (1 - r2);
+        const x = along[i], r2 = Math.min(0.9999, x * x + yy), v = (a * x + b + c * r2) / (1 - r2);
         if (v >= all) continue;
-        const left = v <= none ? 0 : Math.round(255 * shows(v));
-        if (left < out[j * res + i]) out[j * res + i] = left;
+        const left = v <= none ? 0 : fade(v);
+        if (left < out[row + i]) out[row + i] = left;
       }
     }
   };
-  const top = Math.exp(-TIP_INK[0]), tip = Math.exp(-TIP_INK[1]);
+  const top = Math.exp(-TIP_INK[0]), tip = Math.exp(-TIP_INK[1]), inTip = d.tips.length ? fadeOf(top, tip, tipShows) : null;
   for (const l of d.tips) {
     const k = 1 / (l[2] + top), x = -l[0] * k, y = -l[1] * k, r = top * k;
-    lay(l, x - r, x + r, y - r, y + r, top, tip, tipShows);
+    lay(l, x - r, x + r, y - r, y + r, top, tip, inTip);
   }
+  const near = -Math.sinh(d.flare - FLARE_FADE), far = -Math.sinh(d.flare), inCuff = d.cuffs.length ? fadeOf(near, far, (v) => cuffShows(v, d.flare)) : null;
   for (const r of d.cuffs) {
     let x0 = 1, x1 = -1, y0 = 1, y1 = -1;
     const hold = (x, y) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); };
     for (const p of besideCuff(r, d.flare - FLARE_FADE, 48)) hold(p[0] / (1 + p[2]), p[1] / (1 + p[2]));
     for (let i = 0; i < 64; i++) { const a = (Math.PI * i) / 32, x = Math.cos(a), y = Math.sin(a); if (r[0] * x + r[1] * y + r[2] < 0) hold(x, y); }
-    lay(r, x0 - 0.01, x1 + 0.01, y0 - 0.01, y1 + 0.01, -Math.sinh(d.flare - FLARE_FADE), -Math.sinh(d.flare), (v) => cuffShows(v, d.flare));
+    lay(r, x0 - 0.01, x1 + 0.01, y0 - 0.01, y1 + 0.01, near, far, inCuff);
   }
   return out;
 }
