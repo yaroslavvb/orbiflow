@@ -59,13 +59,16 @@ export function picToDomMatrix(model, domain, at = ORIGIN) {
  * 2026 it went with the frame of its pants, some 11 px in ten pictures of a quick Length.) So it does as a hand takes the picture along meanwhile, or the page turns it on the band, and as the slider is let go of: the page has the
  * picture told from the tile at its own middle then, and in one that is zoomed in that is another than the one that stands in the middle of the pane.
  */
-function pantsIn(st, geo, { geo: its, domPants, len }) {
+function pantsIn(st, geo, { geo: its, domPants, len, waist, tc }) {
   if (len !== undefined) { const now = st.cuts[1].len; return { M: len === now ? geo.M[domPants] : tubeAt(st, st.heldAt ?? ORIGIN, len, now), on: st }; }
-  const held = st._held;
+  const held = st._held, round = tc ? tc.base.waist : waist;
   if (held?.now !== st.view || !its || its.st !== st || its._cutsVer === geo._cutsVer) return { M: geo.M[domPants], on: st };
-  const S = goneSince(held), view = heldView(held, its.hex[held.root]), on = held.step ? (held.on ??= {}) : st;
+  const S = goneSince(held), on = held.step ? (held.on ??= {}) : st;
   if (held.step) tcStandAgain(on, held.stood);
-  return { M: pantsFrom(its, held.root, S ? mul(S, view) : view)[domPants], on };
+  // (22f is all funnel too: its one tile stands on the waist, with its middle at the same share of the way round in every shape. So it lies as a tube does, and what a hand slides the picture by is the same share of the round on the piece as on the surface: so the
+  //  ring and the strip show it, fluid-ring-round.js, ownScale. By the hand's own way a slide of 140 px, right after a pull by a fifth, left the ink 27 px beside the cone points, and there the window's stayed on a print that is stopped. Found Wed 30 Dec 2026)
+  const view = round ? tubeAt({ view: S ? mul(S, held.view) : held.view }, held.at, round, Object.values(st.cuts)[0].len) : heldView(held, its.hex[held.root]);
+  return { M: pantsFrom(its, held.root, S && !round ? mul(S, view) : view)[domPants], on };
 }
 
 /**

@@ -13,7 +13,7 @@ import { goesOver } from '../src/fluid-loop-domain.js';
 import { repeatsUnder } from '../src/ring-copies.js';
 import { ringCopies } from '../src/euclid-chart.js';
 import { standOnBand, waistLength } from '../src/band-line.js';
-import { makeModel, setLen, shift } from '../src/model.js';
+import { makeModel, setLen, settle, shift } from '../src/model.js';
 import { baseFluidDomain, buildFluidDomain, foldPoint, picToDomMatrix, picToPieceRaw, strokeSplats, tcSetRetryMs, tcSigOf } from '../src/fluid-domain.js';
 import { tcClear, tcInfo, tcParse, tcSet } from '../src/tc-store.js';
 import { crossInk, inkCode, inkHome } from '../src/color-sym.js';
@@ -33,7 +33,7 @@ import { genExp4 } from '../src/chain-gl-geom.js';
 import { bandPoint, det, inv, mul, tx } from '../src/hyp.js';
 import { I3, lightIn, lightOut } from '../src/gl-math.js';
 import { shader } from './_glsl-card.js';
-import { hexagonTold, tileAt, tileTold } from './_slid.js';
+import { byTiles, hexagonTold, tileAt, tileTold } from './_slid.js';
 
 tcSetRetryMs(0);
 const TUBES = ['ff', 'fx', 'f*', '22f'], LAPTOP = [1427, 963], PHONE = [443, 771];
@@ -209,6 +209,28 @@ test('under the slider of the Length, whose piece is of a moment ago, all the re
     }
   }
   tcClear(); assert.ok(n > 400 && windows > 12 && inked > 40, `${n} pixels, ${windows} windows, ${inked} in inks`);
+});
+
+// (both views tell every place by how far it stands from the middle of the picture, so many times as far on the piece as on the surface: so the middle has to be right. 22f's piece went with a hand by the hand's own way, and not by its share of the way round: a slide of 140 px right
+//  after a pull by a fifth, before the fluid has gone over, left its ink 27 px beside its cone points. Found Wed 30 Dec 2026)
+test('in the middle of the picture, from where the ring and the strip tell every other place, the piece has the very place that the surface has there, under a pull, as a hand slides the picture before the fluid has gone over, and told from another tile', () => {
+  let n = 0;
+  for (const sig of TUBES) for (const law of [null, ...LAWS[sig]]) for (const [then, now] of [[2.4, 2.95], [2.4, 1.95], [1.2, 1.5], [5, 4.1]]) {
+    const was = pieceOf(sig, then, law, 0.37 * then); if (!was) continue;
+    const { m, d } = was, cut = Object.keys(m.st.cuts)[0], sym = d.colorSym;
+    const stands = (when) => {
+      const b = buildFluidDomain(m), over = goesOver(m, d, b, picToDomMatrix(m, d)), what = `${sig}${law ? ` ${law}` : ''}, ${then} long and by now ${waistLength(m).toFixed(2)}, ${when}`; assert.ok(over?.slide, what);
+      const [own, its] = [mulv(over.from, [0, 0, 1]), byTiles(over.slide, sym?.sheets ? over.pic.colorPerm[2] : 0)(mulv(over.to, [0, 0, 1]))].map((q) => foldPoint(d, q, 400, over.slide.pa.colorPerm)), apart = Math.min(farH(own.q, its.q), ...d.walls.map(({ gInv }) => farH(mulv(gInv, own.q), its.q)));
+      n++; assert.ok(apart < 1e-6, `${what}: the piece has a place there ${(230 * apart).toFixed(1)} px from the surface's`);
+      // (and where colors go over the walls, or each time has a sheet of its own, it is the same copy)
+      if (sym && !byWall(d, own.q)) assert.deepEqual(own.colorPerm, its.colorPerm, `${what}: in other inks`);
+    };
+    for (const part of [0.3, 0.7, 1]) setLen(m, cut, then + part * (now - then)); stands('pulled');
+    for (const by of [0.2, 0.25, 0.15]) shift(m, tx(by)); stands('slid by a hand');
+    settle(m); stands('and told from the tile that is in the middle by then'); for (const by of [-0.7, -0.6]) shift(m, tx(by)); stands('slid back, and on');
+    setLen(m, cut, now * 1.02); stands('pulled on');
+  }
+  tcClear(); setRingRound(2.4); assert.ok(n > 300, `${n} looks`);
 });
 
 // (the piece's own ink, which is all that there is where no window lies, stayed where it was on the plane as another piece came under it: a ball near the end of a repeat was left behind by half the pull, and stood beside the new one. For some hours of Tue 29 Dec 2026
