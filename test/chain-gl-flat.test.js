@@ -42,12 +42,14 @@ function pictureOf(m, collar, { W, H, dpr, scale, marks = false, motion = null, 
 }
 
 test('a picture of the Quotient or the Pants under a flick is a dozen draws, and its places are sent once, on every flat surface, near or far, with the marks and without', (t) => {
-  const calls = new Map(), gl = new Proxy(createProxyMockGl(), { get: (it, k) => { const f = it[k]; return typeof f === 'function' ? (...a) => { calls.set(k, (calls.get(k) || 0) + 1); return f(...a); } : f; } });
+  const calls = new Map(), wrote = [], note = (k, a) => { calls.set(k, (calls.get(k) || 0) + 1); if (k === 'bindBuffer') bound = a[1]; if (k === 'bufferSubData') wrote.push(bound); }, gl = new Proxy(createProxyMockGl(), { get: (it, k) => { const f = it[k]; return typeof f === 'function' ? (...a) => { note(k, a); return f(...a); } : f; } });
+  let bound = null;
   const chain = painterOn(t, fakeCanvas({ gl, width: 1080, height: 1880, className: 'chain-gl' })), many = (is) => [...calls].reduce((sum, [k, n]) => sum + (is(k) ? n : 0), 0), over = [];
   let views = 0;
   for (const [name, m, collar] of PRINTS) for (const scale of [60, 100, 300]) for (const marks of [false, true]) {
     const how = { W: 443, H: 771, dpr: 2.4375, scale, marks, motion: FLICK };
-    chain.render(pictureOf(m, collar, how));
+    for (let i = 0; i < 4; i++) { wrote.length = 0; chain.render(pictureOf(m, collar, how)); }
+    const before = wrote.splice(0);
     pan(m, [0, 0], [0.11, -0.05]);
     const next = pictureOf(m, collar, how), laid = marks ? 4 : 0;                        // (the marks and the lines of the group have four draws of their own at the most, and the copies' places are not theirs)
     calls.clear();
@@ -55,6 +57,7 @@ test('a picture of the Quotient or the Pants under a flick is a dozen draws, and
     const drawn = many((k) => /^draw(Arrays|Elements)/.test(k)), asked = many(() => true), sent = many((k) => k === 'bufferSubData') + many((k) => k === 'bufferData');
     views++;
     if (drawn < 5 || drawn > 12 + laid || asked > 150 + 20 * laid || sent > 1 + laid) over.push(`${name}, ${scale} px to the unit${marks ? ', with the marks' : ''}: ${drawn} draws, ${asked} calls, ${sent} times places sent`);
+    if (!marks) assert.ok(before.length === 1 && wrote.length === 1 && wrote[0] !== before[0], `${name}: they are not written over those that the card still draws the picture before from`);
   }
   assert.ok(views >= 180, `${views} views`);
   assert.deepEqual(over, []);
@@ -66,7 +69,7 @@ test('a picture of the Quotient or the Pants under a flick is a dozen draws, and
 
 /** The same print under no name that it is laid by: the strands' painter has it, each piece and each line by itself. */
 const asStrands = (collar) => Array.from(collar);
-const SMALL = { W: 64, H: 52, dpr: 2 };
+const SMALL = { W: 52, H: 40, dpr: 2 };
 /** What the painter has on its canvas of such a picture, at rest. */
 function drawn(t, m, collar, how) {
   const { canvas, begin, picture } = softCard(how.W * how.dpr, how.H * how.dpr), chain = painterOn(t, canvas);
@@ -91,7 +94,7 @@ test('it is the picture that the strands are: piece by piece and line by line, o
 });
 
 test('and that is seen: with the inks laid in another order, or one line left out, the pictures part', (t) => {
-  const m = makeModel(parseSignature('*333')), collar = subtilingOf(m), how = { ...SMALL, scale: 30 }, was = drawn(t, m, asStrands(collar), how), sheet = flatSheetOf(collar), part = sheet.parts.find(Boolean), laid = part.laid.slice();
+  const m = makeModel(parseSignature('*333')), collar = subtilingOf(m), how = { W: 64, H: 52, dpr: 2, scale: 30 }, was = drawn(t, m, asStrands(collar), how), sheet = flatSheetOf(collar), part = sheet.parts.find(Boolean), laid = part.laid.slice();
   assert.equal(apart(was, drawn(t, m, collar, how)).over, 0);
   part.laid = [laid[1], laid[0], laid[2]];
   assert.ok(apart(was, drawn(t, m, collar, how)).over > 100, 'the deep pieces under the light ones');

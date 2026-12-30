@@ -149,7 +149,7 @@ export const isLaidFlat = (collar) => !!flatSheetOf(collar);
 
 // ---- the card
 
-/** The buffer that is bound holds the mesh's corners; or the copies' places, one for each, from the one numbered `from` on. */
+/** The buffer that is bound holds the mesh's corners; or the copies' places, from the one numbered `from` on. */
 function layCorners(gl) {
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, CORNER, 0);
   gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, CORNER, 8);
@@ -167,22 +167,21 @@ function layPlaces(gl) {
 export function createFlatSheets() {
   // (a slider makes another print at every step: the last few are kept)
   const cards = createLruPool(3, free), ink = new Float32Array(3 * INKS), looks = new Float32Array(4 * LOOKS);
-  let places = new Float32Array(PLACE * 256), placesVbo = null;
+  // (three buffers for the places, picture by picture in turn: what the card still draws the one before from is not written over)
+  let places = new Float32Array(PLACE * 256), sent = null, room = 0, turn = 0;
 
   function free({ gl, vao, vbo, ibo }) { safeDel(gl, 'deleteVertexArray', vao); safeDel(gl, 'deleteBuffer', vbo); safeDel(gl, 'deleteBuffer', ibo); }
 
   function cardOf(gl, sheet) {
     const got = cards.get(sheet);
     if (got) return got;
-    placesVbo ||= createGlBuffer(gl, gl.ARRAY_BUFFER, 4 * PLACE);
     const vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
     const vbo = createGlBuffer(gl, gl.ARRAY_BUFFER, sheet.bytes, gl.STATIC_DRAW);
     layCorners(gl);
     const ibo = createGlBuffer(gl, gl.ELEMENT_ARRAY_BUFFER, sheet.index, gl.STATIC_DRAW);
-    gl.bindBuffer(gl.ARRAY_BUFFER, placesVbo);
-    layPlaces(gl);
-    const card = { gl, vao, vbo, ibo, from: 0, type: sheet.index.BYTES_PER_ELEMENT === 4 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT };
+    layPlaces(gl);                                         // (from which buffer, each picture says: sendPlaces)
+    const card = { gl, vao, vbo, ibo, type: sheet.index.BYTES_PER_ELEMENT === 4 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT };
     cards.set(sheet, card);
     cards.trim(sheet);
     return card;
@@ -208,6 +207,14 @@ export function createFlatSheets() {
     return { n, runs };
   }
 
+  /** The first n of the places, sent to the card in one go. The buffer that has them stays bound. */
+  function sendPlaces(gl, n) {
+    sent ||= [0, 1, 2].map(() => gl.createBuffer());
+    if (room < n) { room = places.length / PLACE; for (const vbo of sent) { gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, 4 * PLACE * room, gl.DYNAMIC_DRAW); } }
+    gl.bindBuffer(gl.ARRAY_BUFFER, sent[(turn = (turn + 1) % 3)]);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, places.subarray(0, PLACE * n));
+  }
+
   function draw(ctx, frame) {
     const { isEuclid, noLines, collar, sharpLinear, edgeRgb, ribbon, zWmax } = frame, sheet = isEuclid && !noLines && ctx.flatSheetP ? flatSheetOf(collar) : null;
     if (!sheet) return false;
@@ -219,11 +226,9 @@ export function createFlatSheets() {
     // (a thin line is 0.8 px wide at the least and pales below that, a cut half a px: RIBBON_WIDTH_GLSL, uThin)
     sheet.looks.forEach((q, i) => looks.set([2 * (q.rib || ribbon), ctx.ribbonWmax(q, zWmax), q.look === 'edge' ? 3 : 0, 0], 4 * i));
     gl.uniform4fv(flatSheetP.u.uLook, looks);
-    // (all of them once, and as a buffer of their own: what the card still draws the picture before with is not written over)
-    gl.bindBuffer(gl.ARRAY_BUFFER, placesVbo);
-    gl.bufferData(gl.ARRAY_BUFFER, places.subarray(0, PLACE * n), gl.STREAM_DRAW);
+    sendPlaces(gl, n);
     for (const { laid, from, many } of runs) {
-      if (card.from !== from) pointPlaces(gl, (card.from = from));
+      pointPlaces(gl, from);
       for (const part of laid) gl.drawElementsInstanced(gl.TRIANGLES, part.many, card.type, part.from * sheet.index.BYTES_PER_ELEMENT, many);
     }
     return true;
@@ -242,5 +247,5 @@ export function createFlatSheets() {
     free({ gl, vao, vbo, ibo: at });
   }
 
-  return { draw, withCorners, forget() { cards.clear(); placesVbo = null; } };
+  return { draw, withCorners, forget() { cards.clear(); sent = null; room = 0; } };
 }
