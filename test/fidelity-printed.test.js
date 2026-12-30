@@ -10,6 +10,7 @@ import { torusCell } from '../src/torus-print.js';
 import { skinParts, skinPrint } from '../src/skin-print.js';
 import { nearCopies } from '../src/printed-near.js';
 import { createPrintMeter } from '../src/fidelity-printed.js';
+import { createSurfaceQuality } from '../src/surface-quality.js';
 import { finePlaces, fineParts } from '../src/fine-pictures.js';
 import { whole } from '../src/in-steps.js';
 import { finerParts, sightOf } from '../src/open-picture.js';
@@ -79,6 +80,21 @@ test('the Jets are as sharp as the coarser of two: the picture that the figure i
     assert.ok(Math.abs(more.ppt / coarse.ppt - 2) < 0.03, `${sig}: with half as many cells a side each is twice as wide, ${more.ppt / coarse.ppt}`);
     assert.deepEqual(read(bare, 3164, 1770), picture, `${sig}: and without any ink to go by, by the picture`);
   }
+});
+
+test('and by the ink on a card alone that has finer ink for a figure: a phone and a tablet are asked nothing of it, and count as they did', () => {
+  // (the way home of its 700 triangles was worked out there for every picture of Play and of a slider)
+  const m = makeModel('oo'), shape = printedUnfold(m, { disc: true }), mesh = shape.mesh.at(1), near = nearCopies(m, skinPrint(m, 'quotient', { dark: true }), mesh, shape.home), piece = buildFluidDomain(m), said = [];
+  const bare = sampleOf(m, 2048, { near, cell: { disc: true, reach: 0, lens: 1 / Math.tanh((near.reach + 0.3) / 2) } }), picture = createPrintMeter()(bare, 3164, 1770).ppt;
+  let asked = 0;
+  const fluid = { isActive: () => true, hasDomain: () => true, getFidelityMetrics: () => ({ childActive: false, dyeRes: 256, source: 'fluid-h' }), getDomain: () => { asked++; return piece; } };
+  const count = (card) => {
+    asked = 0;
+    const quality = createSurfaceQuality({ page: { view: { m } }, c3El: { width: 3164, height: 1770 }, getStage: () => null, guests: { active: () => false }, meter: { fidelity: { sampleMetrics: ({ ppt }) => said.push(ppt) } } });
+    quality.sample({ stage: { card: () => card, printSampling: () => bare }, m, print: { kind: 'jets', torusMode: 'paint' }, fluid }); return said.pop();
+  };
+  const laptop = count('desktop_high'); assert.ok(asked > 0 && laptop > 2 * picture, `${laptop} by an ink of 256 cells, and ${picture} by the picture`);
+  for (const card of ['tablet_high', 'mobile_mid', 'mobile_low', 'desktop_igpu']) { assert.equal(count(card), picture, card); assert.equal(asked, 0, card); }
 });
 
 test('and the figure is looked at again once the stage has laid its mesh, though neither it nor the eye is another', () => {
