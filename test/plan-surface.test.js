@@ -39,17 +39,16 @@ test('the stage off the screen has the most pixels its texture takes on the lapt
   for (const d of DEVICES.filter((d) => !d.touch)) assert.ok(coatPixels('desktop_high') ** 2 <= d.viewport.width * d.viewport.height * d.dpr ** 2, d.id);
 });
 
-test('the ink that a figure wears has more cells on the laptop and nowhere else, where it asks for more than the fewer; on a lower level of the quality it has those', () => {
-  for (const gpu of [...GPU_CLASSES, 'another', undefined, '']) for (const webkit of [false, true]) for (const tier of [0, 1, 2, 3]) {
-    const got = [0, 400, 1200, 1300, 9000].map((asks) => coatInk(gpu, webkit, tier, asks)), name = `${gpu}${webkit ? ' in WebKit' : ''} on level ${tier}`;
-    if (gpu !== 'desktop_high' || webkit) assert.deepEqual(got, [0, 0, 0, 0, 0], name); else assert.deepEqual(got, tier ? [0, 1024, 1024, 1024, 1024] : [0, 1024, 1024, 1408, 1408], name);
-  }
+test('the ink that a figure wears has more cells on the laptop and nowhere else, as many as leave one of them no more than 1.4 px of the screen wide, or the most; on a lower level of the quality it has fewer', () => {
+  const asks = [0, 400, 1400, 1500, 1900, 2100, 2600, 9000], by = [[0, 1024, 1024, 1408, 1408, 1792, 2048, 2048], [0, 1024, 1024, 1408, 1408, 1408, 1408, 1408], [0, 1024, 1024, 1024, 1024, 1024, 1024, 1024]];
+  for (const gpu of [...GPU_CLASSES, 'another', undefined, '']) for (const webkit of [false, true]) for (const tier of [0, 1, 2, 3])
+    assert.deepEqual(asks.map((n) => coatInk(gpu, webkit, tier, n)), gpu !== 'desktop_high' || webkit ? asks.map(() => 0) : by[Math.min(tier, 2)], `${gpu}${webkit ? ' in WebKit' : ''} on level ${tier}`);
 });
 
-test('and once no figure wears it the ink keeps those cells until the Pattern\'s window is as good as whole, or the quality goes down', () => {
-  for (const window of [0, 0.3, 0.9]) assert.equal(inkAfterWorn(1024, 1408, window, 0), 1408, String(window));
-  assert.equal(inkAfterWorn(1024, 1408, 0.98, 0), 1024);
-  for (const window of [0, 0.5, 1]) assert.equal(inkAfterWorn(512, 1408, window, 1), 512);
+test('and once no figure wears it the ink keeps 1408 of those cells until the Pattern\'s window is as good as whole, or the quality goes down', () => {
+  for (const window of [0, 0.3, 0.9]) for (const [has, stays] of [[1408, 1408], [1792, 1408], [2048, 1408], [1200, 1200]]) assert.equal(inkAfterWorn(1024, has, window, 0), stays, `${has} under ${window} of the window`);
+  assert.equal(inkAfterWorn(1024, 2048, 0.98, 0), 1024); assert.equal(inkAfterWorn(1536, 2048, 0, 0), 1536, 'never fewer than it has that nobody wore');
+  for (const window of [0, 0.5, 1]) assert.equal(inkAfterWorn(512, 2048, window, 1), 512);
 });
 
 test('a figure without a picture yet wears the ground that its print begins on: black under the Jets in the dark, as the stage has it', () => {

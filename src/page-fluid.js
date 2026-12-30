@@ -53,6 +53,9 @@ export function createPageFluid({ page, ask: { renderChart }, parts, dom: { $, s
     getWornInk: () => parts.loop?.torusPrint?.inkAsked?.() || 0,
     /** And within how much of the picture's disc it reads that: 1, anywhere. */
     getWornWithin: () => parts.loop?.torusPrint?.inkWithin?.() ?? 1,
+    /** Where the fluid's piece is to lie for it, or null; and whether a piece there has the finer ink for it (torus-print.js). */
+    getFlowPlace: () => parts.loop?.torusPrint?.flowPlace?.() ?? null,
+    isFinerThere: (piece) => parts.loop.torusPrint.isFinerThere(piece),
     isDecomposing: () => page.layout.decomposing,
     // (is a hand where one press asks for programs that no picture has had need of: fluid-gl-compile.js, mayComeAhead)
     handNear: (what) => (what === 'sliders' ? page.layout.decomposing : what === 'views' || what === 'figure' ? !!parts.copies?.isNear(what) : what === 'else' ? isElsewhere() : isChoosing()),

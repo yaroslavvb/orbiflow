@@ -247,17 +247,29 @@ uniform vec3 uOldSquare;
 uniform sampler2D uPlaces;
 uniform int uByPlaces;
 uniform int uSpread;
+uniform int uParts;                      // (the ink of a texel is that of so many parts of it a side: 1, its middle)
 out vec4 o;` + HYP_MINKOWSKI_GLSL + pieceWasGLSL(false) + `
+// (a place of the picture, in texels, on the disc of the new piece; and a place there on the plane of the one before)
+vec2 onNew(vec2 at) {
+  vec2 z = uNewDomCenter + ((at - uNewSquare.xy) / uNewSquare.z * 2.0 - 1.0) * uNewDomHalf;
+  float r2 = dot(z, z);
+  return r2 >= 0.996 ? z * inversesqrt(r2) * sqrt(0.996) : z;
+}
+vec3 onOld(vec2 z) {
+  vec3 q = uRemapM * fromDisc(z);
+  return vec3(q.xy, sqrt(1.0 + q.x * q.x + q.y * q.y));
+}
 void main() {
 ${REMAP_PLANE_GLSL}
 ${REMAP_SPARKS_GLSL}
-  vec2 uv = (gl_FragCoord.xy - uNewSquare.xy) / uNewSquare.z;
-  vec2 zNew = uNewDomCenter + (uv * 2.0 - 1.0) * uNewDomHalf;
-  float r2 = dot(zNew, zNew);
-  if (r2 >= 0.996) zNew *= inversesqrt(r2) * sqrt(0.996);
-  vec3 q = uRemapM * fromDisc(zNew);
-  q.z = sqrt(1.0 + q.x * q.x + q.y * q.y);
-  if (uIsVel == 0) { o = inkWas(q); return; }
+  if (uIsVel == 0) {
+    o = vec4(0.0);
+    for (int i = 0; i < uParts * uParts; i++) o += inkWas(onOld(onNew(gl_FragCoord.xy + (vec2(i % uParts, i / uParts) + 0.5) / float(uParts) - 0.5)));
+    o /= float(uParts * uParts);
+    return;
+  }
+  vec2 zNew = onNew(gl_FragCoord.xy);
+  vec3 q = onOld(zNew);
   mat3 Mfold = uRemapM;
   float detSign = determinant(uRemapM) < 0.0 ? -1.0 : 1.0;
   vec2 u = flowWas(q, Mfold, detSign), zOld = toDisc(q);

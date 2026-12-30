@@ -76,9 +76,9 @@ test('the Pattern has its own ink again once its window is as good as whole, and
   try {
     J.frames(20, 1.29, { worn: WORN });
     // (in front, as it opens, it has no window, and its picture stays as the figure had it)
-    for (let i = 0; i < 200; i++) { const { draws, grid } = J.frame(1); assert.ok(grid === WORN && draws.some((d) => ends(d, INK.INK_H_RIBBON_FS)), `picture ${i}`); }
+    for (let i = 0; i < 200; i++) { const { draws, grid } = J.frame(1); assert.ok(grid === 1408 && draws.some((d) => ends(d, INK.INK_H_RIBBON_FS)), `picture ${i}: on ${grid} cells`); }
     let went = 0;
-    for (let i = 0; i < 200; i++) { const { grid, window } = J.frame(2.4); if (grid !== WORN && !went) { went = i; assert.ok(window > 0.95, `the ink goes under ${window} of the window`); } }
+    for (let i = 0; i < 200; i++) { const { grid, window } = J.frame(2.4); if (grid !== 1408 && !went) { went = i; assert.ok(window > 0.95, `the ink goes under ${window} of the window`); } }
     assert.ok(went > 0, 'the window is whole'); own.frames(220, 1); const { grid } = own.frames(200, 2.4);
     assert.equal(J.frame(2.4).grid, grid, 'as many cells as it has that was never worn');
     const back = J.frame(2.4).draws; assert.ok(back.some((d) => ends(d, INK.INK_H_FS)) && !back.some((d) => ends(d, INK.INK_H_RIBBON_FS)));

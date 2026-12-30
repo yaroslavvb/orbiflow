@@ -369,11 +369,12 @@ export function createSparkSystem(deps) {
 
   /**
    * `ways`: from the old piece's frame to that of the new one's first sheet, for each of the sheets that the old one had, or once; `spread`: over all of the new one's sheets (tc-inks.js, specksBetween). `places`: instead of those, a picture laid out as the old
-   * piece's, with where each of its places lies on the disc of the new one (fluid-slide-gl.js): by that the living sparks go over too.
+   * piece's, with where each of its places lies on the disc of the new one (fluid-slide-gl.js): by that the living sparks go over too. So they do by one motion that has every place right (`isWhole`).
    */
-  function remapH(oldDomain, newDomain, { ways, spread }, mat3Scratch, places = null) {
-    if (places) births.forget();                 // (they were to be born on the old piece)
-    if (!ok || !stateFbo || !(places ? hasRow() : specks.n > 0)) return;
+  function remapH(oldDomain, newDomain, { ways, spread }, mat3Scratch, places = null, isWhole = false) {
+    const all = !!places || isWhole;
+    if (all) births.forget();                 // (they were to be born on the old piece)
+    if (!ok || !stateFbo || !(all ? hasRow() : specks.n > 0)) return;
     const gl = deps.getGl();
     const remapP = deps.ensureRemapP();
     if (!remapP || remapP.u.uRemapInv == null) return;

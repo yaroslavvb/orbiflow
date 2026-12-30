@@ -10,7 +10,7 @@ import { sphereGroup } from './sphere.js';
 import { scrollIsometry } from './scroll-frame.js';
 import { tcPlan, tcApplies, tcToldFrom, tcViewInto } from './tc-kernel.js';
 import { tcSetInfo, tcInfo, tcUid } from './tc-store.js';
-import { tcSigOf, domainShapeKey } from './fluid-domain-key.js';
+import { ABOUT, tcSigOf, domainShapeKey } from './fluid-domain-key.js';
 import { flatDomain, euclidGinv } from './fluid-domain-flat.js';
 import { hyperbolicDomain } from './fluid-domain-hyp.js';
 import { kernelDomainH } from './fluid-domain-kernel.js';
@@ -18,7 +18,7 @@ import { picToDomMatrix } from './fluid-domain-frame.js';
 import { nowMs } from './browser.js';
 
 export { MAX_FLUID_WALLS, star238cWallSwapsFromMats, applyColorSwap };
-export { tcSigOf, tcKeySuffix, tcAddressText, domainShapeKey, shapeOfKey } from './fluid-domain-key.js';
+export { ABOUT, tcSigOf, tcKeySuffix, tcAddressText, domainShapeKey, shapeOfKey } from './fluid-domain-key.js';
 export { ROSETTE_RIM, ROSETTE_FADE, ROSETTE_SYMS } from './fluid-domain-flat.js';
 export { MAX_FLUID_CUSPS } from './fluid-domain-cusps.js';
 export { foldPoint, foldSpherePoint } from './fluid-domain-fold.js';
@@ -114,6 +114,21 @@ export function buildFluidDomain(model) {
   }
   const out = kernelDomainH(base, plan);
   return typeof out === 'string' ? refuse(out) : Object.assign(out, { shape: base.shape });
+}
+
+/**
+ * The surface's own piece about another of its places: `C0` takes the hexagon of the piece's home pair of pants there (coat-place.js, for a closed figure that is read off the copies nearest that place). It is the same surface, with other walls, and the fluid
+ * goes over from the one to the other by one motion. `own`: the surface's own piece, which has the say in how the print looks: how large a brush is, and which nozzles there are and how wide (jets.js); `mid`: the motion from that one's frame to this one's, and
+ * `midInv` back. Null where there is none.
+ */
+export function pieceAbout(model, C0) {
+  const own = buildBaseDomain(model);
+  if (own?.kind !== 'H' || own.len !== undefined) return null;
+  const at = hyperbolicDomain(model, own.key + ABOUT, null, C0);
+  // (the cusps in the order that they have there: their inks go by it)
+  if (!at || at.cusps.length !== own.cusps.length) return null;
+  const mid = mul(C0, own.C0inv);
+  return { ...at, own, mid, midInv: inv(mid), splatRadius: own.splatRadius, _inradius: own._inradius, tcSig: tcSigOf(model) };
 }
 
 /** The surface's own piece for the fluid, whatever colouring or timing is on (the dialog reads the generators off it). */

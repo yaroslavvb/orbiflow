@@ -62,6 +62,7 @@ const STILL_MS = 500;
  *   getModel(), getPrintKind(), getChartKind(), getUhpAngle(), isDark(), isShown2(), isDecomposing()
  *   isToBeWorn()?     is the Surface about to wear the print, and the figure for it still to come (page-print.js, takeUp)?
  *   getWornInk()?     how many cells a side the closed figure that wears the picture asks of the piece's ink (plan-surface.js, coatInk); 0: as many as the Pattern has. getWornWithin()?: within how much of the disc's radius it reads the picture
+ *   getFlowPlace()?   the place that the fluid's piece is to lie about for that figure (fluid-domain.js, pieceAbout), or null; isFinerThere(piece): has the piece that lies there the finer ink for it? (torus-print.js)
  *   getProgramme()?   what the Jets' engine is fed while getPrintKind() says `jets`: `jets` (where there is none),
  *                     or `waves`, the Ripples print (waves.js), which has the Jets' place on the page and a renderer
  *                     of its own (waves-gl.js): the engine rests

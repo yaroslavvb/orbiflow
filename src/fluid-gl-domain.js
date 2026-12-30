@@ -5,6 +5,7 @@ import { flag } from './flags.js';
 import * as fluidPlan from './plan-fluid.js';
 import { inkPitchH } from './fluid-ppt.js';
 import { inkSide } from './plan-late.js';
+import { inkAfterWorn } from './plan-surface.js';
 import { jetVelocityRes } from './jet-velocity-grid.js';
 import { cutRemap, unimodularLatticeRemap, tcLatticeRemap, shapeOfKey } from './fluid-domain.js';
 import { ROSETTE_INK_OUT } from './fluid-sparks-gl.js';
@@ -13,7 +14,7 @@ import { bindInks } from './fluid-display-uniforms.js';
 import { copiesOnGrid, sheetsOf, specksBetween } from './tc-inks.js';
 import { acrossOf, rowsOf } from './fluid-sheets.js';
 import { sheetSide } from './plan-sheets.js';
-import { uploadWalls, bakeFold, runRemap, runRemapE, runSyncVel, runSyncDye } from './fluid-gl-fold.js';
+import { fieldsNow, uploadWalls, bakeFold, runRemap, runRemapE, runSyncVel, runSyncDye } from './fluid-gl-fold.js';
 
 /** The box of the disc (or of the torus) that the grids lie on: its centre and its half-widths. */
 export function domainBox(domain) {
@@ -56,7 +57,8 @@ export function installDomain(ctx) {
   const wantAdaptiveSimRes = (domain, chart = 'disc') => {
     const stepRate = ctx.readKnob('fluid.stepRate');
     const displayFilter = adaptiveGridDisplayFilter(stepRate);
-    simS.domain = domain; simS.chart = chart; simS.domHx = ctx.domHx; simS.domHy = ctx.domHy;
+    // (a piece about another place, fluid-domain.js, pieceAbout, has the flow grid of the surface's own: the flow that goes over to it is no coarser there)
+    simS.domain = domain?.own ?? domain; simS.chart = chart; simS.domHx = ctx.domHx; simS.domHy = ctx.domHy;
     simS.displayFilter = displayFilter; simS.stepRate = stepRate; simS.tier = ctx.lastRenderTier;
     simS.lastCanvasW = ctx.lastCanvasW / ctx.softer.size; simS.lastCanvasH = ctx.lastCanvasH / ctx.softer.size;      // (as many pixels as the whole picture has: fluid-gl-frame.js, sizePicture)
     const base = fluidPlan.simRes(ctx.dev, simS);
@@ -83,7 +85,7 @@ export function installDomain(ctx) {
     const { isPhone, isTouch } = ctx.dev, { domHx, domHy } = ctx;
     const stepRate = ctx.readKnob('fluid.stepRate');
     const displayFilter = adaptiveGridDisplayFilter(stepRate);
-    dyeS.domain = domain; dyeS.chart = chart; dyeS.zoom = zoom; dyeS.tier = tier; dyeS.dyeOnlyNow = dyeOnlyNow;
+    dyeS.domain = domain?.own ?? domain; dyeS.chart = chart; dyeS.zoom = zoom; dyeS.tier = tier; dyeS.dyeOnlyNow = dyeOnlyNow;
     dyeS.DYE_RES = ctx.DYE_RES / ctx.inkPart; dyeS.domHx = domHx; dyeS.domHy = domHy; dyeS.displayFilter = displayFilter; dyeS.stepRate = stepRate;
     dyeS.lastCanvasW = lastCanvasW; dyeS.lastCanvasH = lastCanvasH; dyeS.powerVrD = ctx.isPowerVrD;
     dyeS.inkPitch = domain?.kind === 'H' ? inkPitchH(chart, lastCanvasW, lastCanvasH, zoom, Math.max(domHx, domHy), ctx.DYE_RES_FLAT) : 0;
@@ -182,22 +184,27 @@ export function installDomain(ctx) {
     ctx.lastViewE = null;
   }
 
+  /** Two pieces of one surface in one shape that lie about two places (fluid-domain.js, pieceAbout). Over one motion each place of the one lies on the same place of the other, and what is on it with it. */
+  const isMovedTo = (a, b) => !!(a.own || b.own) && !a.tc && !b.tc && shapeOfKey(a.key) === shapeOfKey(b.key);
+
   /**
    * The grids for the piece `domain`, sized by its own box and not by that of the piece there still is. Null while they, or its programs, are not there; else `before`, the pictures there were, where the new piece's are laid out another way
-   * (fluid-gl-grids.js, layOut).
+   * (fluid-gl-grids.js, layOut), or have another size and the piece `isMoved`: read first into a grid of that size and then again into the piece the ink was softer by each.
+   * (And the piece that the surface goes back to has the ink of a figure for as long as a frame leaves it that: plan-surface.js, inkAfterWorn)
    */
-  function fitGrids(domain, preserve) {
+  function fitGrids(domain, preserve, isMoved) {
     seedCanvasDimsFromOverlay();
     if (domain.kind !== 'H') ctx.worn = 0;
     const was = { cx: ctx.domCx, cy: ctx.domCy, hx: ctx.domHx, hy: ctx.domHy };
     setBox(domainBox(domain));
     const wantSimRes = wantAdaptiveSimRes(domain, ctx.lastRenderChart);
-    const wantDyeRes = wantAdaptiveDyeRes(domain, ctx.lastRenderChart, ctx.lastRenderZoom);
+    const least = wantAdaptiveDyeRes(domain, ctx.lastRenderChart, ctx.lastRenderZoom), wantDyeRes = isMoved && ctx.worn < 2 && ctx.wornRes === ctx.DYE_RES ? inkAfterWorn(least, ctx.DYE_RES, 0, ctx.lastRenderTier) : least;
     ctx.inkPart = ctx.softer.ink;
     const sheets = sheetsOf(domain);
     if (!ctx.resources2DReady) {
       ctx.SIM_RES = wantSimRes;
       ctx.DYE_RES = wantDyeRes;
+      ctx.wornRes = ctx.worn > 0 ? wantDyeRes : 0;
       ctx.across = acrossOf(sheets);
       ctx.down = rowsOf(sheets);
     }
@@ -205,11 +212,11 @@ export function installDomain(ctx) {
     if (!ctx.ensure2DResources(domain.kind, domain) || !ctx.ensureKindProgramsAsync(domain.kind, domain)) return null;
     ctx.stageCorePending(domain.kind);
     const before = ctx.layOut(sheets, wantSimRes, wantDyeRes, preserve && domain.kind === 'H');
-    if (!before) {
-      ctx.setSimGrid(wantSimRes, preserve);
-      ctx.setDyeGrid(wantDyeRes, preserve);
-    }
-    return { before };
+    if (before) return { before };
+    const were = isMoved && (wantSimRes !== ctx.SIM_RES || wantDyeRes !== ctx.DYE_RES) ? { ...fieldsNow(ctx), letGo() {} } : null;
+    ctx.setSimGrid(wantSimRes, preserve);
+    ctx.setDyeGrid(wantDyeRes, preserve, ctx.worn > 0 || wantDyeRes > least, !!were);
+    return { before: were };
   }
 
   /** The fluid of the piece that was, made whole on the piece that is; or a clean ground, with starter ink if it is asked for. */
@@ -224,17 +231,17 @@ export function installDomain(ctx) {
     }
   }
 
-  function openHyperbolic(domain, oldDomain, { kept, slides, remapM, remapWays, over, burst, before }) {
+  function openHyperbolic(domain, oldDomain, { kept, slides, isMoved, remapM, remapWays, over, burst, before }) {
     const { gl } = ctx, ways = remapWays || [{ M: remapM }];
     if (slides) ctx.runSlide(oldDomain, domain, ways, over.slide);
-    else if (kept) runRemap(ctx, oldDomain, domain, ways, before);
+    else if (kept) runRemap(ctx, oldDomain, domain, ways, before, isMoved);
     take(domain);
     ctx.setSimWrap(gl.CLAMP_TO_EDGE, gl.CLAMP_TO_EDGE);
     uploadWalls(ctx, domain.walls);
     bakeFold(ctx, domain);
     openFluid(kept, burst);
     if (slides) { ctx.slideRow(oldDomain, domain, over.slide); ctx.sparks.layAgain(); }
-    else if (kept) ctx.sparks.remapH(oldDomain, domain, specksBetween(oldDomain, domain, ways[0]), ctx.mat3Scratch);
+    else if (kept) { ctx.sparks.remapH(oldDomain, domain, specksBetween(oldDomain, domain, ways[0]), ctx.mat3Scratch, null, isMoved); if (isMoved) ctx.sparks.layAgain(); }
     if (kept && over) ctx.hypZoomGL?.goesOver(domain, slides ? over : { from: over.from, to: over.to });
     if (Array.isArray(domain.cusps) && domain.cusps.length > 0) {
       const cg = ctx.ensureCuspGL();
@@ -273,7 +280,8 @@ export function installDomain(ctx) {
   }
 
   // (burst: false opens on a clean ground, with no starter ink: the Jets print brings its own)
-  function setDomain(domain, { preserve = false, remapM = null, remapWays = null, over = null, burst = true, chart: domainChart, jetGrid = null } = {}) {
+  // (worn: how many cells of ink a side a closed figure asks of this piece, 0 where none wears it: known here, and not with the next picture, for the ink goes over once. null: as it was)
+  function setDomain(domain, { preserve = false, remapM = null, remapWays = null, over = null, burst = true, chart: domainChart, jetGrid = null, worn = null } = {}) {
     if (!domain) return;
     // A sphere or an already compiled geometry can be accepted while a
     // previous batch is still linking. Only the newest request may replay.
@@ -282,7 +290,7 @@ export function installDomain(ctx) {
     ctx.jetRadius = 0;
     if (domainChart) ctx.lastRenderChart = domainChart;
     const wait = (keep) => {
-      ctx.pendingDomain = { domain, opts: { preserve: keep, remapM, remapWays, over, burst, chart: domainChart, jetGrid } };
+      ctx.pendingDomain = { domain, opts: { preserve: keep, remapM, remapWays, over, burst, chart: domainChart, jetGrid, worn } };
       take(domain);
     };
     if (!ctx.ready || ctx.lost) { wait(preserve); return; }
@@ -290,14 +298,16 @@ export function installDomain(ctx) {
     // (on a ball the ink stays where it is, whatever assignment is on: the same ball by its key without that one's number)
     const kept = !!(preserve && oldDomain && oldDomain.kind === kind && (kind !== 'S' || shapeOfKey(oldDomain.key) === shapeOfKey(domain.key)));
     if (kept && kind !== 'S') ctx.filmIntoInk();
-    const fitted = kind === 'S' ? null : fitGrids(domain, kept);
+    const isMoved = kept && kind === 'H' && isMovedTo(oldDomain, domain);
+    if (worn !== null) ctx.worn = worn > 0 && ctx.windowHasAll ? 1 : worn;
+    const fitted = kind === 'S' ? null : fitGrids(domain, kept, isMoved);
     if (kind !== 'S' && !fitted) { wait(ctx.resources2DReady ? preserve : false); return; }
-    // (a slider keeps the specks and the sparks where they are on the surface. Where a hyperbolic piece goes over by one motion the sparks go out)
-    const slides = kept && kind === 'H' && !fitted.before && ctx.canSlide(oldDomain, over), keepsRow = slides || (kept && kind === 'E' && !!oldDomain.frieze === !!domain.frieze);
+    // (a slider keeps the specks and the sparks where they are on the surface. Where a hyperbolic piece goes over by one motion the sparks go out: but not to one of the same shape about another place, where that motion has each of them right)
+    const slides = kept && kind === 'H' && !fitted.before && ctx.canSlide(oldDomain, over), keepsRow = slides || isMoved || (kept && kind === 'E' && !!oldDomain.frieze === !!domain.frieze);
     if (!keepsRow) ctx.sparks.kill(kept && kind === 'H');
     ctx.domainSeq++;
-    // (the piece from which the ink goes on, picture by picture, under a slider: fluid-gl-frame.js, weighLight)
-    if (!slides) ctx.inkSeq = ctx.domainSeq;
+    // (the piece from which the ink goes on, picture by picture, under a slider and to another place: fluid-gl-frame.js, weighLight)
+    if (!slides && !isMoved) ctx.inkSeq = ctx.domainSeq;
     ctx.rendersSinceDomain = 0;
     if (!kept) {
       ctx.resetPrevRenderInfo();
@@ -319,7 +329,7 @@ export function installDomain(ctx) {
     ctx.veil.set(ctx.gl, domain);
     ctx.invalidateZooms(kept ? kind : null);
     if (!kept) ctx.dropShown();
-    const how = { kept, slides, remapM, remapWays, over, burst, before: fitted?.before };
+    const how = { kept, slides, isMoved, remapM, remapWays, over, burst, before: fitted?.before };
     if (kind === 'H') openHyperbolic(domain, oldDomain, how);
     else if (kind === 'S') openSphere(domain, how);
     else openFlat(domain, oldDomain, how);

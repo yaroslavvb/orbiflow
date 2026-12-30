@@ -230,8 +230,8 @@ html.no-topline .fps-row { display: none; }
 /* (two canvases that have the keyboard and nothing to show themselves: the stage's where the Pattern lies under it with no edges, and the one that the Commas' lines are drawn on beside. The ring that says where the keyboard is
    stands over their picture. Until Sat 26 Dec 2026 it was as clear as they are) */
 .work[data-torus="tiled"]:not([data-lines]) #stage3:has(> #c3:focus-visible)::after, #stage2:has(> #p2:focus-visible)::after { content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none; outline: 2px solid var(--accent); outline-offset: -3px; }
-/* (--worn: as large as the pane that the Pattern will stand in, torus-print.js, widen) */
-.work[data-torus="paint"] .slot-small { --is: var(--worn, min(100vw, 580px)); width: var(--is); height: var(--is); visibility: visible; opacity: 0; }
+/* (--worn: as large as the pane that the Pattern will stand in; and --worn-high where a flow's picture is no square: torus-print.js, widen) */
+.work[data-torus="paint"] .slot-small { --is: var(--worn, min(100vw, 580px)); width: var(--is); height: var(--worn-high, var(--is)); visibility: visible; opacity: 0; }
 .work[data-torus="paint"][data-dec="1"] .slot-small { opacity: 1; }
 /* The row of keys: the scissors, the layers, the views, the colors, the ⓘ. Each has one place, on both tabs, at every step of Unfold and Zip it up, with the scissors on or off, on every surface: what is
    not offered goes out of sight and leaves its place empty, or a press on a place he remembers would be a press on another key (principle 7). His notes: "layers, views, colors, and then information" (Sun
@@ -434,7 +434,7 @@ html.no-topline .fps-row { display: none; }
     }
     html:not(.toy) .work[data-dec="1"] .slot-small { position: absolute; left: -200vw; top: 0; width: 340px; height: 320px; visibility: hidden; pointer-events: none; border: 0; margin: 0; }
     /* (out of sight, the pattern still paints the surface: a hidden canvas is not read) */
-    html:not(.toy) .work[data-torus="paint"][data-dec="1"] .slot-small { --is: var(--worn, min(100vw, 580px)); width: var(--is); height: var(--is); visibility: visible; opacity: 0; }
+    html:not(.toy) .work[data-torus="paint"][data-dec="1"] .slot-small { --is: var(--worn, min(100vw, 580px)); width: var(--is); height: var(--worn-high, var(--is)); visibility: visible; opacity: 0; }
     html:not(.toy) .ctrl-bar[data-main="surface"][data-dec="1"] .bar-keys { visibility: hidden; }
     html:not(.toy) .work[data-main="surface"][data-dec="1"] :is(#print-pick, #print-tc, #views-key) { visibility: hidden; }
   }

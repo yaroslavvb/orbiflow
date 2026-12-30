@@ -488,7 +488,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.setTorusTile = (source, w = source?.width, h = source?.height) => {
     tileWidth = source ? Math.min(source.width, w) : 0;
     tileHeight = source ? Math.min(source.height, h) : 0;
-    tileSide = source ? source.width : 0;
+    tileSide = source ? Math.sqrt(source.width * source.height) : 0;
     fluidInk = fluidTile(source);
     // (veiled: nobody sees the figure, and under the Jets each picture was sent to the card all the same, with its mipmaps, until Wed 23 Dec 2026. The
     //  canvas keeps its picture, and is taken as the veil lifts, below. The fluid's own does not, and is taken at once)

@@ -256,7 +256,7 @@ export function renderSphericalBranch(ctx, frame) {
   F.lowTierS = plan.sphereLowTier(ctx.dev, sLow);
 
   // the zoom window
-  const spPlan = F.spPlan = computeSphereChildPlan(chart, { W, H, zoom, peircePan, view, Gs });
+  const spPlan = F.spPlan = computeSphereChildPlan(chart, { W, H, zoom, peircePan, view, Gs, at: [F.cx, F.cy] });
   const dyeFaceRes = sg.dyeFaceRes || ctx.SPHERE_DYE_FACE_RES;
   const pptGridOptsS = { W, H, fitW, zoom, dpr: curDpr, dyeRes: 2 * dyeFaceRes, dyeFaceRes, peircePan, view };
   const parentGridS = computeViewportPptGrid(ctx.currentDomain, chart, pptGridOptsS);

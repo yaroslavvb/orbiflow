@@ -207,7 +207,8 @@ export function installFrame(ctx) {
     // (a softer picture gives up its part of the ink's grid, and has it back, under a zoom's window too)
     const turns = ctx.softer.ink !== ctx.inkPart;
     // (what the figure asks for it has at once, whether a window is still going or not. And where none wears the picture any more, or the window has all that it reads, the ink that was finer for it stays until the window is there: plan-surface.js, inkAfterWorn)
-    if (!turns && ctx.wornRes === prevDye && ctx.worn < 2 && wantDyeRes < prevDye) wantDyeRes = inkAfterWorn(wantDyeRes, prevDye, child?.isActive() ? child.blendWeight() : 0, tierR);
+    const least = wantDyeRes, stays = !turns && ctx.wornRes === prevDye && ctx.worn < 2 && wantDyeRes < prevDye;
+    if (stays) wantDyeRes = inkAfterWorn(wantDyeRes, prevDye, child?.isActive() ? child.blendWeight() : 0, tierR);
     else if (!turns && !ctx.worn && !(kind === 'H' && (chart === 'uhp' || copiesOnGrid(currentDomain) >= 2) && wantDyeRes > prevDye)) wantDyeRes = fluidPlan.dyeResUnderChild(ctx.dev, S);
     const simAnew = wantSimRes !== prevSim, dyeAnew = wantDyeRes !== prevDye;
     // (in the first moments of a visit the program that brings the ink over to another grid may be still to come. The picture stays on the grid it has until then: asked for here it held that of a phone for 0.14 s on the tests' card, two seconds in)
@@ -215,7 +216,7 @@ export function installFrame(ctx) {
     ctx.inkPart = ctx.softer.ink;
     if (simAnew) ctx.setSimGrid(wantSimRes, true);
     if (dyeAnew) {
-      ctx.setDyeGrid(wantDyeRes, true);
+      ctx.setDyeGrid(wantDyeRes, true, ctx.worn > 0 || (stays && wantDyeRes > least));
       ctx.pendingTransitions.push({ kind: 'dye-res', fromRes: prevDye, toRes: ctx.DYE_RES, tier: tierR, abrupt: false });
     }
     if (simAnew || dyeAnew) { frame.resized2D = true; ctx.setPassState(); }

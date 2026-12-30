@@ -413,9 +413,21 @@ export function computeHypChildPlan(chart, { W = 800, H = 600, uhpAngle = 0, zoo
 // dye at the inverse rotation of the direction under a screen pixel.
 export const screenToWorld = view => view?.length === 9 ? transpose3(view) : I3;
 
+/**
+ * Where a globe is seen in the middle of a picture that it stands beside the middle of, `at` (its own middle, CSS px), and how far all that is seen of it reaches from there, in the stereographic picture about that place: so a closed round figure wears one
+ * (torus-print.js, overSheet). null: it stands in the middle, as the Pattern has it.
+ */
+function seenAside(g, W, H, at) {
+  if (!at || g.chartId !== PROJDISC_ID || Math.abs(at[0] - W / 2) + Math.abs(at[1] - H / 2) < 1e-6) return null;
+  const on = (i, j) => { const u = (W / 2 + i * W - at[0]) / g.Rpx, v = (at[1] - H / 2 - j * H) / g.Rpx, r = Math.hypot(u, v), k = r > 0.98 ? 0.98 / r : 1; return [k * u, k * v, Math.sqrt(1 - (k * r) ** 2)]; };
+  const L = on(0, 0); let low = 1;
+  for (const i of [-0.5, 0, 0.5]) for (const j of [-0.5, 0, 0.5]) low = Math.min(low, dot3(L, on(i, j)));
+  return { L, reach: Math.tan(Math.acos(low) / 2) };
+}
+
 /** Stereographic half-extent and world-space tangent basis for a spherical chart. */
-export function computeSphereChildPlan(chart, { W = 800, H = 600, zoom = 1, peircePan = null, view = null, Gs = null } = {}) {
-  const g = Gs || sphereChartGeom(chart, W, H, peircePan, zoom);
+export function computeSphereChildPlan(chart, { W = 800, H = 600, zoom = 1, peircePan = null, view = null, Gs = null, at = null } = {}) {
+  const g = Gs || sphereChartGeom(chart, W, H, peircePan, zoom), aside = seenAside(g, W, H, at);
   const inverse = screenToWorld(view);
   let Lscr, e1Scr, e2Scr;
   const sheet = sheetOf(g.chartId), peirceToS2 = sheet && sheet.toBall;
@@ -431,6 +443,10 @@ export function computeSphereChildPlan(chart, { W = 800, H = 600, zoom = 1, peir
       Lscr[2] * e1Scr[0] - Lscr[0] * e1Scr[2],
       Lscr[0] * e1Scr[1] - Lscr[1] * e1Scr[0],
     ]);
+  } else if (aside) {
+    Lscr = aside.L;
+    e1Scr = norm3([1 - Lscr[0] * Lscr[0], -Lscr[0] * Lscr[1], -Lscr[0] * Lscr[2]]);
+    e2Scr = [Lscr[1] * e1Scr[2] - Lscr[2] * e1Scr[1], Lscr[2] * e1Scr[0] - Lscr[0] * e1Scr[2], Lscr[0] * e1Scr[1] - Lscr[1] * e1Scr[0]];
   } else {
     Lscr = [0, 0, 1];
     e1Scr = [1, 0, 0];
@@ -454,6 +470,8 @@ export function computeSphereChildPlan(chart, { W = 800, H = 600, zoom = 1, peir
     wantHalfR = uMax / (1 + Math.sqrt(Math.max(1e-4, 1 - uMax * uMax)));
   } else if (g.chartId === STEREO_ID) {
     wantHalfR = (0.52 * Math.max(W, H)) / Math.max(10, g.S);
+  } else if (aside) {
+    wantHalfR = 1.1 * aside.reach;
   } else if (g.chartId === PROJDISC_ID) {
     wantHalfR = Math.min(0.95, (0.52 * Math.max(W, H)) / Math.max(10, g.Rpx));
   } else if (g.chartId === LAMBERT_ID) {

@@ -3,7 +3,7 @@
 // Where they stand, what they emit and how they look have files of their own, given out here too. Pure ES module (zero
 // DOM/WebGL).
 
-import { apply, dist, mdot, toDisc } from './hyp.js';
+import { apply, dist, mdot, mul, toDisc } from './hyp.js';
 import { clamp } from './gl-math.js';
 import { foldPoint } from './fluid-domain-fold.js';
 import { codeCopies, nearbySplatCopies, nearbySplatCopiesS, nearbySplatCopies2, nearbySplatCopiesS2, tangentBasis, MAX_SPLAT_COPIES } from './fluid-domain-copies.js';
@@ -34,25 +34,35 @@ export function buildJets(model, domain, sc = null) {
   // (a colouring or a timing is on: the nozzles are those of the surface's own piece, each laid once in every copy
   // of it that the fluid's piece holds)
   // (or once, where one copy is all that it holds and its walls carry the colours, tc-inks.js: then they are the jets of the surface without the colours)
-  const tc = domain.tc || null, copies = copiesOn(domain);
-  const sources = jetNozzles(model, tc ? tc.base : domain, sc, tc);
+  // (and a piece about another place than the surface's own has the nozzles of that one, each as wide as there: toldAbout)
+  const tc = domain.tc || null, copies = copiesOn(domain), own = tc ? tc.base : domain.own ?? domain;
+  const sources = jetNozzles(model, own, sc, tc);
   const most = budgetOf(sources, isAlone(domain) ? null : tc, copies);
   // (a place between the features that has no nozzle just now is told what it would have, and is not laid)
-  const nozzles = tc ? onPiece(domain, tcNozzles(tc, sources, domain.mid, (most.jets * tc.N) / copies)).filter((nz) => nz.share !== 0) : sources;
+  const nozzles = tc ? onPiece(domain, tcNozzles(tc, sources, domain.mid, (most.jets * tc.N) / copies)).filter((nz) => nz.share !== 0) : domain.own ? toldAbout(domain, sources) : sources;
 
   const jets = layJets(domain, nozzles, most.jets);
   evenSpeeds(domain, jets);
   if (domain.kind === 'H') keepNear(domain, jets);
-  const own = inkJets(jets, tc);
+  const inks = inkJets(jets, tc);
   nameJets(jets, tc);
   const wells = layWells(domain, nozzles, most.wells);
-  nameWells(jets, wells, own);
+  nameWells(jets, wells, inks);
   if (domain.kind === 'H' && !tc && domain.colorSym && domain.colorSym.inks) inkBySlots(domain, jets, wells);
   // (two steps may wait together, and the engine's queue keeps room for that many of a surface that says so: fluid-gl.js, queueSplat)
   if (!tc && jets.length + wells.length > 24) domain.jetPacketsPerStep = jets.length + wells.length;
-  const set = { kind: domain.kind, key: domain.key || '', radius: jetRadius(tc ? tc.base : domain), jets, wells };
+  const set = { kind: domain.kind, key: domain.key || '', radius: jetRadius(own), jets, wells };
   return tc ? timedJets(domain, set, sources.filter((nz) => nz.share !== 0).length) : set;
 }
+
+/**
+ * The nozzles `sources` of the surface's own piece as a piece of it about another place has them (fluid-domain.js, pieceAbout): as wide as there, and with a jet and a well where that one's grid has room for them (`dry`: it has none for this jet). Asked of the
+ * new grid a jet of the Pattern would be missing on the closed shape, or stand elsewhere there: on oo the widest differed by half, for how wide one is goes by the cells about it.
+ */
+const toldAbout = ({ own, mid }, sources) => sources.map((nz) => ({
+  ...nz, J: mul(mid, nz.J), dry: !(nz.J.every(Number.isFinite) && isCarried(own, toDisc(foldJet(own, nz.J).q))),
+  wells: (nz.wells || []).filter((wl) => holdsWell(own, wl)).map((wl) => ({ ...wl, J: mul(mid, wl.J) })),
+}));
 
 /** What each jet has is told on the piece of a plan that no jets are laid for, as the Scrolls' or the Clocks' is, right before a cut and right after it: the next piece looks it up there (page-time-color.js, countOn). */
 export function tellJets(model, tc) {
@@ -147,6 +157,9 @@ function tellMirror(domain, jet, { to: [x, y], off }) {
   }
 }
 
+/** Can the grid carry a stream from the place z of the piece's disc? Among copies one out where it is coarse stays too: its jet is blurred there, and it is there. (And a piece about another place takes what the surface's own has: toldAbout) */
+const isCarried = (domain, z) => z[0] * z[0] + z[1] * z[1] < 0.985 && (!isAlone(domain) || !!domain.own || gridCarries(domain, z));
+
 /** The nozzles laid on the fluid's piece, but for those that stand where its grid cannot carry a stream. */
 function layJets(domain, nozzles, maxJets) {
   const K = domain.kind, tc = domain.tc, jets = [];
@@ -157,8 +170,7 @@ function layJets(domain, nozzles, maxJets) {
     if (nz.ink !== undefined) Object.assign(base, { ink: nz.ink, id: nz.id });
     if (K === 'H') {
       const f = foldJet(domain, J), q = f.q, z = toDisc(q);
-      // (among copies one out where the grid is coarse stays too: its jet is blurred there, and it is there)
-      if (!(z[0] * z[0] + z[1] * z[1] < 0.985) || (isAlone(domain) && !gridCarries(domain, z))) continue;
+      if (nz.dry || !isCarried(domain, z)) continue;
       const { ahead, left } = pushesAt(z, apply(f.M, [J[0], J[3], J[6]]), apply(f.M, [J[1], J[4], J[7]]));
       jets.push({ ...base, q, ahead, left, ...(domain.times ? { inkAt: f.colorPerm } : null), copies: codeCopies(domain, distinctH(nearbySplatCopies2(domain, q, ahead, left, r, MAX_SPLAT_COPIES), r, q), f.colorPerm?.[2]) });
     } else if (K === 'E') {
@@ -250,16 +262,20 @@ function nameJets(jets, tc) {
 /** The feature a nozzle, a jet or a well belongs to. */
 const keyOf = (o) => `${o.kind}:${o.fi}:${o.part || 0}`;
 
+/**
+ * Has the piece a place for a well at z of its disc? Shallow ones are dropped where a cell of the grid is wider than wellCoarse times their radius (that avoids slider hopping); deep cusp wells are kept. (Not among copies: there every one of a well stays, or
+ * the copies would not be one another's images. And a piece about another place takes what the surface's own has: toldAbout)
+ */
+const takesWell = (domain, z, wl) => z[0] * z[0] + z[1] * z[1] < 0.9955 && !(!wl.deep && isAlone(domain) && !domain.own && cellAt(domain, z) > TUNE.wellCoarse * wl.radius);
+const holdsWell = (domain, { J, ...wl }) => takesWell(domain, toDisc(foldPoint(domain, [J[2], J[5], J[8]]).q), wl);
+
 /** One well on the fluid's piece, or null where it has no place there. Wells sit at point features / cusp tips where advection carries zero net ink onto the point itself. */
 function layWell(domain, wl) {
   const K = domain.kind, J = wl.J, R = wl.radius;
   if (!(R > 0) || !(Number.isFinite(J[2]) && Number.isFinite(J[5]) && Number.isFinite(J[8]))) return null;
   if (K === 'H') {
-    const { q, colorPerm: inkAt } = foldPoint(domain, [J[2], J[5], J[8]]), z = toDisc(q);
-    if (!(z[0] * z[0] + z[1] * z[1] < 0.9955)) return null;
-    // Drop shallow wells where grid cells exceed wellCoarse * R (avoids slider hopping); keep deep cusp wells.
-    // (not among copies: there every one of a well stays, or the copies would not be one another's images)
-    if (!wl.deep && isAlone(domain) && cellAt(domain, z) > TUNE.wellCoarse * R) return null;
+    const { q, colorPerm: inkAt } = foldPoint(domain, [J[2], J[5], J[8]]);
+    if (!takesWell(domain, toDisc(q), wl)) return null;
     const cs = nearbySplatCopies(domain, q, [0, 0], R, MAX_SPLAT_COPIES);
     // Deep cusp wells need tiny dedup threshold so parabolic copies across the Dirichlet wall stay paired.
     const dedupR = wl.deep ? 2e-3 : R;

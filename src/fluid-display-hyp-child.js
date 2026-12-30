@@ -129,8 +129,8 @@ function placeWindow(ctx, frame, M, standing) {
 /** The pane's shape as the window has it, which the window comes to as one zooms in (fluid-hyp-zoom-sync.js, fitGrid): its width by its height, and of a band that stands upright, on a phone or in a high window, its height by its width. 0: it comes to no such shape, as on a tube's strip and ring, where it lies over a round of the picture. */
 export const shapeOfPane = (G, W, H) => (goesByLine(G) ? 0 : G.upright ? H / W : W / H);
 
-/** So many times as fine as the ink that a worn piece may have (plan-surface.js, coatInk) a window has to be to stay over it: that takes the M4's card some five ms more than none. (f× has 3.6 times and 23f 2.9; o2, the next, has 1.8) */
-const MUCH_FINER = 2.5;
+/** So many times as fine as the ink that a worn piece may have (plan-surface.js, coatInk) a window has to be to stay over it: that takes the M4's card some five ms more than none. (f× has 2.5 times and 23f 2; o2, the next, has 1.2) */
+const MUCH_FINER = 1.7;
 
 // Whether the picture asks for the window, or keeps the one it has (hypChildEnterOut), by the plan's thresholds for this
 // chart, device and surface (hypChildEnterPptOut). Gives the window's reach, the plan's or less where detail needs less.

@@ -61,22 +61,33 @@ export function createSurfaceQuality({
     const fm = engineDraws(print.kind) && m?.kind === 'H' && (worn.frame?.near || worn.fine) && fluid?.isActive?.() && fluid.getFidelityMetrics?.(), piece = fm && !fm.childActive && fluid.getDomain?.();
     return piece?.kind === 'H' && piece.domHalf && !piece.colorSym?.sheets ? { piece, side: fm.dyeRes, toPiece: (view) => mul(picToDomMatrix(m, piece).M, mul(m.st.view, inv(view))) } : null;
   }
-  /** Its resolution: one texel to a pixel, but where a printed flow is stretched over the torus, or any picture over another printed figure. */
-  function sample({ stage, m, print, fluid }) {
+  /** So many of its pixels to one of what it wears, { ppt, worstPpt }: of a printed flow that is stretched over the torus, or of any picture over another printed figure. null: a texel is a pixel. */
+  function wornPpt({ stage, m, print, fluid }) {
     const canvasW = c3El?.width || 0, canvasH = c3El?.height || 0;
     const printedFluid = engineDraws(print.kind) && print.torusMode === 'paint' && m?.kind === 'E' && m.st?.key === 'o';
     const tile = printedFluid && !guests.active() && stage?.torusSampling?.();
     // (what lies open says so itself, `lies`, and the donut under a flow is asked nothing else here: until Fri 25 Dec 2026 its open tile was one pixel to a texel at any zoom, and sharp)
     const worn = !tile && print.torusMode === 'paint' && !guests.active() && stage?.printSampling?.();
-    const detail = (tile && torusMeter(tile, canvasW, canvasH)) || (worn && (worn.lies || !printedFluid) && printMeter({ ...worn, ink: inkOf(stage, worn, m, print, fluid) }, canvasW, canvasH));
+    return (tile && torusMeter(tile, canvasW, canvasH)) || (worn && (worn.lies || !printedFluid) && printMeter({ ...worn, ink: inkOf(stage, worn, m, print, fluid) }, canvasW, canvasH)) || null;
+  }
+  /** Its resolution. */
+  function sample(f) {
+    const detail = wornPpt(f), { fluid } = f;
     const fm = detail && fluid?.hasDomain?.() && fluid.isActive?.() && fluid.getFidelityMetrics?.();
     // The hidden Pattern canvas supplies the solver's grid sizes. The
     // visible Surface supplies the display size and texel magnification.
     fidelity.sampleMetrics({
-      source: 'surface', canvasW, canvasH, drsScale: 1,
+      source: 'surface', canvasW: c3El?.width || 0, canvasH: c3El?.height || 0, drsScale: 1,
       ...(detail || { ppt: 1, simPpt: 1 }),
       ...(fm?.source === 'fluid-e' && { simRes: fm.simRes, dyeRes: fm.dyeRes, displayFilter: fm.displayFilter, bloomLevels: fm.bloomLevels }),
     });
+  }
+  /**
+   * What is told of the small Pattern's picture, with the scissors on, while the shape stands beside it: as sharp as the coarser of the two is. (Until Wed 30 Dec 2026 the shape was not asked: the top line said sharp, where oo had 2.9 px of the screen to one)
+   */
+  function withShape(picture, f) {
+    const shape = wornPpt(f);
+    return shape?.ppt > (picture.ppt ?? 0) ? { ...picture, ppt: shape.ppt, worstPpt: Math.max(shape.worstPpt ?? 0, picture.worstPpt ?? 0) } : picture;
   }
 
   /** What lies open, flat, and goes so many CSS px in one picture though nothing has moved it, has leapt: a pop, which no look at 32 px of the picture would tell. */
@@ -139,5 +150,5 @@ export function createSurfaceQuality({
     }
   }
 
-  return { rest, getStats, sample, look };
+  return { rest, getStats, sample, withShape, look };
 }

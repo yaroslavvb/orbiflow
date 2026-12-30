@@ -68,13 +68,14 @@ const SEEN = 700;
  */
 function reader({ shape, near, view, cell }, size, uv, fine) {
   const V = shape.view;
-  if (!isDiscShape(shape.id)) return (out, o, i) => { const u = uv[2 * i], v = uv[2 * i + 1]; out[o] = size * (V[0] * u + V[1] * v + V[2]); out[o + 1] = size * (V[3] * u + V[4] * v + V[5]); };
-  const { reach = 0, lens = 1 } = cell || {}, wide = 0.47 * lens;
+  // (a picture that is no square has as many texels as one of `size` a side: torus-print.js, laid by its `sides`)
+  const { reach = 0, lens = 1, sides: [across, down] = [1, 1], aside: [ax, ay] = [0, 0] } = cell || {}, wide = 0.47 * lens;
+  if (!isDiscShape(shape.id)) return (out, o, i) => { const u = uv[2 * i], v = uv[2 * i + 1]; out[o] = size * across * (V[0] * u + V[1] * v + V[2]); out[o + 1] = size * down * (V[3] * u + V[4] * v + V[5]); };
   const laid = (out, o, X, Y, w) => {
     let x = X / w, y = Y / w;
     const r = reach > 0 ? Math.hypot(x, y) : 0;
     if (r > 1e-6) { const k = Math.min(1, (2 * Math.atanh(Math.min(0.99999, r))) / reach) / r; x *= k; y *= k; }
-    out[o] = size * (0.5 + wide * x); out[o + 1] = size * (0.5 - wide * y);
+    out[o] = size * (across * (0.5 + ax) + wide * x); out[o + 1] = size * (down * (0.5 + ay) - wide * y);
   };
   if (fine) {
     const { places } = fine;
