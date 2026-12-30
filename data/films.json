@@ -42,11 +42,11 @@
     "flow": 1,
     "solver": {
       "src/fluid-shaders-sim.js": "f5c7d2871d",
-      "src/fluid-shaders-common.js": "e8f0cf0a15",
+      "src/fluid-shaders-common.js": "a8f377923b",
       "src/fluid-shaders-fold.js": "953f6608cd",
       "src/fluid-shaders-parts-h.js": "87db5eef3c",
       "src/fluid-shaders-flow-h.js": "ffce37e6ae",
-      "src/fluid-shaders-splat.js": "fa04a4ff97",
+      "src/fluid-shaders-splat.js": "b7e8a2cbb6",
       "src/fluid-far-gl.js": "b8d949bbdd",
       "src/fluid-far-shaders.js": "3e0977df33",
       "src/fluid-gl-far.js": "1c49ffd3a6",
@@ -54,10 +54,10 @@
       "src/fluid-substeps.js": "5bbf50d2cb",
       "src/fluid-quality.js": "7a9e86e845",
       "src/fluid-cusp-gl.js": "89815ce19a",
-      "src/fluid-cusp-shaders.js": "26f7fcbefe",
-      "src/fluid-cusp-splats.js": "3b23aaac10",
+      "src/fluid-cusp-shaders.js": "8597b95e62",
+      "src/fluid-cusp-splats.js": "03459bc8d3",
       "src/fluid-cusp-step.js": "93721e9a22",
-      "src/fluid-gl-splats.js": "1108a87980",
+      "src/fluid-gl-splats.js": "60573c0044",
       "src/fluid-hold-gl.js": "9cb6da0c24",
       "src/fluid-hold-shaders.js": "8d08f68d36",
       "src/plan-fluid-step.js": "f6df345040",
@@ -66,7 +66,7 @@
       "src/fluid-turn-shaders.js": "63fcf06865",
       "src/fluid-feed.js": "c938fb854e",
       "src/fluid-domain-copies.js": "5b084c5036",
-      "src/jet-packets.js": "13f3932b16",
+      "src/jet-packets.js": "7ec80d1b13",
       "src/jet-look.js": "69141f5a82",
       "src/tc-turn.js": "8a9841bef6"
     },
@@ -580,6 +580,6 @@
         "change": 0.0177
       }
     },
-    "same": "the ink alone has changed (Wed 30 Dec 2026, Hub #633): two late programs carry and mend the ink that a closed shape wears, and its streams are laid as ribbons; no program that the velocity goes through is another, and those of before are the same letter for letter"
+    "same": "the ink alone has changed (Wed 30 Dec 2026, QUEUE.md, item 73): where a narrow nozzle lays it, how long the nozzle is there, and how wide black ink is. The pushes are what they were. The flow of sixteen views, eleven of them with a time reversal, is at 0.8 what it is on main at the full size, to the last bit"
   }
 }
