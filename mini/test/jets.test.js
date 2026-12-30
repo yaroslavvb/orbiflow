@@ -55,7 +55,7 @@ test('a jet of a corner makes one plume with its image, or stands alone where mi
   }
 });
 
-test('a jet that makes one stream with its image knows the way to the mirror between them, and no other does', () => {
+test('a jet that makes one stream with its image sees the mirror between them, and no other jet has one', () => {
   const told = { corner: 0, mirror: 0 };
   for (const sig of [...catalog, '*(12)(12)(12)']) {
     const s = withPage(surface(sig));
@@ -66,7 +66,7 @@ test('a jet that makes one stream with its image knows the way to the mirror bet
     const inked = { ...plain, shifts: plain.shifts.map((w, i) => (i % 2 ? w : w.with(0, 0.5))) };
     for (const tc of [plain, timed, inked]) {
       const whole = walls.filter((_, i) => !tc.shifts[i][0] && !tc.shifts[i][1]);
-      for (const { feature, frame, radius, push, toMirror } of nozzles(s, tc)) {
+      for (const { feature, frame, radius, push, mirror } of nozzles(s, tc)) {
         const home = homeOf(s, frame);
         // How far the nearest mirror is. The one beside the cusp of *23i has the jet blow against it, and
         // needs no more than that.
@@ -74,13 +74,13 @@ test('a jet that makes one stream with its image knows the way to the mirror bet
         const gap = (inward) => G.dist(placeOf(home), placeOf(compose(inward, home)));
         const near = Math.min(...mirrors.map(gap)) / 2;
         const paired = push && near < 1.7 * radius && feature.order !== Infinity;
-        const [x, y] = toMirror.map((a) => a * radius);
-        const long = { H: Math.asinh, E: (a) => a, S: Math.asin }[G.kind](Math.hypot(x, y));
-        close(long, paired ? near : 0, `${sig} has a ${feature.kind} that is told of a mirror`, 1e-6);
+        const [ahead, aside, off] = mirror;
+        assert.equal(!!(ahead || aside), !!paired, `${sig} has a ${feature.kind} that is told of a mirror`);
         if (!paired) continue;
-        assert.ok(x < 0, `${sig} has a ${feature.kind} that looks at its mirror`);
+        close({ H: Math.asinh, E: (a) => a, S: Math.asin }[G.kind](off * radius), near, sig, 1e-6);
+        assert.ok(ahead > 0, `${sig} has a ${feature.kind} that looks at its mirror`);
         told[feature.kind]++;
-        const there = placeOf(homeOf(s, compose(frame, G.slide(long, azimuth([x, y])))));
+        const there = placeOf(homeOf(s, compose(frame, G.slide(near, azimuth([-ahead, -aside])))));
         assert.ok(
           Math.min(...walls.map((w) => Math.abs(dot(w.normal, there)))) < 1e-6,
           sig + ' leads astray',

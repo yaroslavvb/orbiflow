@@ -25,14 +25,17 @@ export const streamGLSL = `
     return vec2(min(2.6,wide),1.-smoothstep(dark,dark+.04,x)*(1.-smoothstep(.9,.94,x)));
   }
 
-  // The way from a nozzle to a place of the disc, as its jet looks. A jet beside a mirror makes one stream with
-  // its image. So a smaller nozzle is as much nearer to the mirror as it is smaller, and a little more, or a
-  // gap would open between the two. The jet blows from the same place at any size. Near the mirror the fluid is
-  // slow and takes little ink along, so a nozzle that went back there is longer too. (None goes ahead.)
-  vec2 fromNozzle(vec2 z, int i) {
-    vec2 nearer = (1.-nozzle*(.75+.25*nozzle))*toMirror[owners[i]];
-    vec2 way = times(wayTo(z,i),bar(places[i].zw))-vec2(nearer.x,copies[i].w*nearer.y);
-    return way/vec2(1.-nearer.x,1.);
+  // The way from a nozzle to a place, from the way of its jet to there. A jet beside a mirror makes one stream
+  // with its image. So a smaller nozzle is as much nearer to the mirror as it is smaller, and a little more, or
+  // a gap would open between the two. For that a ball may not stand farther off than it is wide either. The jet
+  // blows from the same place at any size. If it looks along the mirror its nozzle goes straight there, and
+  // if it looks away from that back along the jet's own line. Near the mirror the fluid is slow and takes
+  // little ink along, so a nozzle that went back is longer too.
+  vec2 fromNozzle(vec2 way, vec3 mirror) {
+    vec2 there = mirror.x > .7 ? vec2(-mirror.z/mirror.x,0.) : -mirror.z*mirror.xy;
+    float full = nozzle*(.75+.25*nozzle);
+    vec2 nearer = (1.-full*min(1.,1.35/mirror.z))*there;
+    return (way-nearer)/vec2(1.-(1.-full)*there.x,1.);
   }
 
   // The ink that the jets of one kind give to what came from q to p in dt seconds. What passes under a
@@ -45,9 +48,14 @@ export const streamGLSL = `
     for (int n = 0; n < 4 && list[n] > 0.; n++) {
       int i = int(list[n])-1, id = owners[i];
       bool light = jets[id].y == 0.; // it gives its ink slowly, for the fluid there hardly moves
+      vec2 here = seenFrom(i,spotOf(p)), before = seenFrom(i,spotFrom(p,q));
+      vec3 mirror = mirrors[id]*vec3(1.,copies[i].w,1.);
+      // Beyond its mirror, which bends in a disc about the jet, there is the ink of its image.
+      float bend = .25*curvature*dot(here,here)*jets[id].x*jets[id].x;
+      if (dot(mirror,vec3(here,1.-bend)) < -.01) continue;
       // The part of this step that has gone by since it was nearest. Where that was before q, another step of
       // the walk tells of it.
-      vec2 a = fromNozzle(spotOf(p),i), b = a-fromNozzle(spotFrom(p,q),i);
+      vec2 a = fromNozzle(here,mirror), b = a-fromNozzle(before,mirror);
       float ago = dot(a,b)/max(dot(b,b),1e-9);
       if (ago > 1. && !light) continue;
       ago = clamp(ago,0.,1.);

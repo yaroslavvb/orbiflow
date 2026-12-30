@@ -19,7 +19,7 @@ const jetsGLSL = (jets, copies) => `
   // palette, and its rhythm the number that sets its clock. A copy of it has a place with a direction,
   // the four numbers of copies.js and the jet that owns it.
   uniform vec4 jets[${jets}], places[${copies}], copies[${copies}];
-  uniform vec2 toMirror[${jets}]; // how far ahead of a jet and to its left its mirror is, in its radii
+  uniform vec3 mirrors[${jets}]; // the one beside each jet, as a line that it sees, in its radii. None begins with 0, 0
   uniform int slots[${jets}], rhythms[${jets}], owners[${copies}], copyCount;
 
   // The clock of a copy in periods, on a page with this clock.
@@ -45,6 +45,8 @@ const jetsGLSL = (jets, copies) => `
     vec2 at = places[i].xy, m = vec2(1.,0.)+.25*curvature*times(bar(at),z);
     return times(z-at,bar(m))/(dot(m,m)*jets[owners[i]].x);
   }
+  // The same as it sees that, when it does not sway.
+  vec2 seenFrom(int i, vec2 z) { return times(wayTo(z,i),bar(places[i].zw)); }
   // Where a jet looks at a time of its clock. Its image across a wall looks there as in a mirror.
   vec2 aheadOf(int i, float time) {
     vec4 jet = jets[owners[i]];
@@ -96,7 +98,7 @@ export function sourceOf(scene, tc) {
     paletteSize: inks.length, // eight without a symmetry, where a palette would have one
     planes: colored(tc) ? tc.n : 1,
     jets: jets.flatMap(({ radius, push, sway, wander }) => [radius, push, sway, wander]),
-    toMirror: jets.flatMap(({ toMirror }) => toMirror),
+    mirrors: jets.flatMap(({ mirror }) => mirror),
     rhythms: jets.map((jet) => jet.rhythm),
     usual: jets[0].usual,
     slots: jets.map(({ feature, own }) => (scene.features.indexOf(feature) + own) % inks.length),

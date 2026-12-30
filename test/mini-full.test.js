@@ -708,7 +708,7 @@ test('beside a mirror the ink of a jet stands where it does in the full app, at 
   for (const sig of ['*442', '*632', '*2222', '*642', '*2223', '*3333', '*532', '**', '22*', '*x', '***', '*']) {
     const model = reference(sig), s = withPage(surface(sig));
     const there = buildJets(model, baseFluidDomain(model)).jets.map(({ off = 0, radius }) => off / radius);
-    const here = nozzles(s, assign(s)).filter(({ push }) => push).map(({ toMirror, radius, usual }) => (radius > usual ? null : Math.hypot(...toMirror)));
+    const here = nozzles(s, assign(s)).filter(({ push }) => push).map(({ mirror: [ahead, aside, off], radius, usual }) => (radius > usual || (!ahead && !aside) ? null : off));
     const [full, mini] = [there, here].map((list) => [...new Set(list.filter(Boolean).map((x) => x.toFixed(1)))].sort());
     assert.ok(mini.length > 0, sig);
     assert.deepEqual(mini.filter((x) => !full.includes(x)), [], `${sig}: ${mini} here, ${full} there`);
@@ -717,9 +717,9 @@ test('beside a mirror the ink of a jet stands where it does in the full app, at 
   let code;
   jets('#k=*642', { made: (name, text) => name.startsWith('finish') && (code = text) });
   for (let size = 0.1; size < 1.01; size += 0.05) {
-    const { fromNozzle } = functionsOf(code, { toMirror: [0, 1], owners: [0], places: [0, 0, 1, 0], copies: [0, 0, 1, 1], wayTo: () => [0, 0], nozzle: size });
-    const [, y] = fromNozzle([0, 0], 0);
-    assert.ok(Math.abs(1 + y - nearMirror(size)) < 1e-12, `a nozzle of ${size} stands ${1 + y} as far off here, and ${nearMirror(size)} there`);
+    const { fromNozzle } = functionsOf(code, { nozzle: size });
+    const [, y] = fromNozzle([0, 0], [0, 1, 1]);
+    assert.ok(Math.abs(1 - y - nearMirror(size)) < 1e-12, `a nozzle of ${size} stands ${1 - y} as far off here, and ${nearMirror(size)} there`);
   }
 });
 

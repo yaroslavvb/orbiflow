@@ -17,18 +17,13 @@ function jetsOf(scene, tc, radius) {
   const right = -left;
   const back = TAU / 2;
   const along = (frame, distance) => compose(frame, G.slide(distance));
-  // From a frame of its feature a jet turns on the spot, steps out and then
-  // turns its stream. Its own frame stands there and looks along the stream.
-  function jet(from, turn, out, tilt = 0, more) {
-    const frame = compose(from, rotation(turn), G.slide(out), rotation(tilt));
-    return { frame, own: 0, radius, sway: 0.5, wander: 0, toMirror: [0, 0], ...more };
-  }
-  // Beside a mirror, along which the frame looks, a jet makes one stream with its image. For its ink, see
-  // stream.js, it knows how far ahead of it and how far to its left the mirror is.
-  function paired(from, ...rest) {
-    const one = jet(from, ...rest);
-    const over = G.about(compose(G.inverse(one.frame), from), flip(1, -1)); // to the image, as the jet sees it
-    return { ...one, toMirror: G.middle([ORIGIN, placeOf(over)]).slice(0, 2) };
+  // From a frame of its feature a jet turns on the spot, steps out and then turns its stream. Its own
+  // frame stands there and looks along the stream. The line along which the first one looks can be a
+  // mirror in which the jet is paired with its image. Then it knows that line, as a covector of its own frame.
+  function jet(from, turn, out, tilt = 0, { paired, ...more } = {}) {
+    const way = compose(rotation(turn), G.slide(out), rotation(tilt));
+    const mirror = paired ? way.slice(3, 6) : ORIGIN;
+    return { frame: compose(from, way), own: 0, radius, sway: 0.5, wander: 0, mirror, ...more };
   }
   // Six radii between the streams about a point leave room for the fluid to come back.
   function apart(r, angle) {
@@ -62,8 +57,8 @@ function jetsOf(scene, tc, radius) {
     const r = radius * clamp(3.2 / order, 0.45, 1);
     const sway = Math.min(0.55, 0.42 * wedge + 0.12);
     const out = apart(r, (1 - share) * wedge);
-    const stand = alone || spread ? jet : paired;
-    return [stand(mirror, share * wedge, out, alone ? 0 : 0.2, { radius: r, sway })];
+    const paired = !alone && !spread;
+    return [jet(mirror, share * wedge, out, alone ? 0 : 0.2, { radius: r, sway, paired })];
   }
   const cusp = ({ home }) => [jet(home, right, 0.25, 0.6), jet(compose(home, horo(0.5)), left, 0.12, 0.35)];
   function idealCorner({ home }) {
@@ -75,10 +70,11 @@ function jetsOf(scene, tc, radius) {
   // equator. Elsewhere it is as long as its cut.
   function line({ home, kind: type, length = TAU }) {
     const line = kind === 'S' ? compose(home, rotation(left)) : home;
-    const stand = type === 'mirror' && !splits(scene, tc, placeOf(home)) ? paired : jet;
+    const paired = type === 'mirror' && !splits(scene, tc, placeOf(home));
     if (features.length > 1)
-      return [stand(line, left, 1.3 * radius, 0, { sway: type === 'mirror' ? 0.75 : 0.55 })];
-    return [0, 1, 2].map((own) => stand(along(line, (own * length) / 3), left, 1.6 * radius, 0.55, { own }));
+      return [jet(line, left, 1.3 * radius, 0, { sway: type === 'mirror' ? 0.75 : 0.55, paired })];
+    const place = (own) => along(line, (own * length) / 3);
+    return [0, 1, 2].map((own) => jet(place(own), left, 1.6 * radius, 0.55, { own, paired }));
   }
   const port = ({ home, length }) => [jet(along(home, 0.14 * length), left, 0.75, 0.35)];
   const round = ({ home, length }) => [jet(along(home, 0.2 * length), right, 0.64, 0.42)];
@@ -125,11 +121,12 @@ export function nozzles(scene, tc) {
     const fine = (span[0] + span[1]) / 240 / (1 + (G.curvature * (x * x + y * y)) / 4);
     const wide = clamp(fine, jet.radius, 2.2 * jet.radius);
     const push = speed ** 2 / (2 * jet.radius);
-    return { ...jet, rhythm, radius: wide, usual: radius, push, toMirror: unit(jet.toMirror, wide) };
+    const [ahead, aside, off] = jet.mirror;
+    return { ...jet, rhythm, radius: wide, usual: radius, push, mirror: [ahead, aside, off / wide] };
   });
   // The streams about a cone or a corner leave its point still. So there is a light, a jet without a push,
   // in their rhythm. A wall there that moves the clock or an ink would split it.
-  const light = { radius: 1.1 * radius, push: 0, toMirror: [0, 0] };
+  const light = { radius: 1.1 * radius, push: 0, mirror: ORIGIN };
   const lights = jets
     .filter(({ feature: { order, home } }) => isFinite(order) && !splits(scene, tc, placeOf(home)))
     .map((jet) => ({ ...jet, ...light, frame: jet.feature.home }));
