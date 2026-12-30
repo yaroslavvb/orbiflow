@@ -59,8 +59,8 @@ export function weaveOn(m, prev = null) {
   const all = looseWeave(m);
   return all.lmin > 0 ? all : W;
 }
-/** Has one simple closed line a band in the weave W, or none, on a surface of one pair of pants? Then there is no Kagome. */
-const isLoose = (W) => W.kind === 'H' && !W.elementary && (!(W.lmin > 0) || (W.single && W.classes.filter((c, k) => c.simple && bandOf(W, k).half > 0).length <= 1));
+/** Are the lines of the weave W such as cross themselves, all of them (looseWeave)? Then there is no Kagome. (Not where one simple line alone has a band at the moment: a slider brings the second, and until it was so on Tue 29 Dec 2026 the Kagome of 23∗ went black at a stroke between Lengths 2.34 and 2.9) */
+const isLoose = (W) => W.kind === 'H' && !W.elementary && (!(W.lmin > 0) || W.opt.simple === false);
 
 /** Which handles a class of the weave runs through, as bits: it crosses that handle's waist an odd number of times. */
 export function throughOf(m, c) {

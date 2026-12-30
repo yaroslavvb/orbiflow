@@ -6,8 +6,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FAMOUS } from '../src/famous-data.js';
 import { WEAVE } from '../src/flat-weave.js';
-import { cutsOf, doCut, makeModel, parseSignature, piecesOf, rangeOf, setLen, setTw } from '../src/model.js';
-import { looseWeave, weaveOn } from '../src/page-weave.js';
+import { cutsOf, doCut, featuresOf, makeModel, parseSignature, piecesOf, rangeOf, setLen, setTw } from '../src/model.js';
+import { createPageWeave, looseWeave, weaveOn } from '../src/page-weave.js';
+import { scene } from '../src/pattern.js';
 import { areaOfState, funnelled } from '../src/tree.js';
 import { turnOf } from '../src/weave-across.js';
 import { bandOf, isLone, plainOf, weave } from '../src/weave.js';
@@ -185,6 +186,19 @@ test('to find them takes no more than half as much again as it did, in the middl
   }
   more.sort((a, b) => a - b);
   assert.ok(more[more.length >> 1] <= 1.5, `in the middle ${more[more.length >> 1].toFixed(2)} times as many tiles`);
+});
+
+test('the Kagome, which goes by the same lines, does not go black at a stroke where one of its two bands has no width for a while', () => {
+  // (23∗ between Lengths 2.34 and 2.9, where the line that is pulled has no band, and ff∞ from 6.12 on. The page took such a weave for one of lines that cross themselves alone, which has no Kagome, and drew none of it)
+  for (const [sig, from, to] of [['23∗', 2, 3.2], ['ff∞', 5.8, 6.5]]) {
+    const m = made(sig), { id } = cutsOf(m)[0], feats = featuresOf(m), noop = () => {}, drawn = [];
+    const { wv, weaveOf } = createPageWeave({ page: { view: { m, feats, featAt: new Map(feats.map((x) => [x.key, x])) }, print: { kind: 'kagome' } }, getDisc: () => ({ sightOf: () => Infinity }), getTimes: () => ({}), ensureGeoFresh: noop, woven: noop, say: noop, markDirty2AndRequest: noop }, { sceneRadius: () => 4 });
+    for (const L of steps(from, to, 0.02)) { setLen(m, id, L); weaveOf(scene(m, 4), new Set()); drawn.push(new Map(wv.picked.flatMap((p) => p.classes).map((c) => [c.key, c.drawn]))); }
+    drawn.forEach((now, i) => {
+      assert.ok(Math.max(0, ...now.values()) > 0.9, `${sig}, step ${i}: no band at all`);
+      if (i) for (const k of new Set([...now.keys(), ...drawn[i - 1].keys()])) assert.ok(Math.abs((now.get(k) ?? 0) - (drawn[i - 1].get(k) ?? 0)) < 0.2, `${sig}, step ${i}: a band from ${drawn[i - 1].get(k)} to ${now.get(k)}`);
+    });
+  }
 });
 
 test('a line that crosses a short one is hardly longer with a turn more round it, and by how much is known: so of a fan one line is chosen, and by degrees', () => {
