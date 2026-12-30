@@ -35614,44 +35614,58 @@ Two parts, the lit marks (n-1228-121802, above) and the first motion (above), jo
 
 **Not tried**, for all of it: his laptop's own card and its screens, his iPads and his phones, Safari itself, a pencil, real fingers.
 
-## Tue 29 Dec 2026 · The Jets on the geodesic strip are as crisp out in the funnels as in the middle, and each of their balls has one color · found in the page's own measure of his visit of 08:59, no note of his
+## Tue 29 Dec 2026 · The Jets on the geodesic strip are finer out in the funnels, and each of their balls has one color · found in the page's own measure of his visit of 08:59, no note of his
 
 He played `ff` on the geodesic strip in the Jets that morning, eight minutes on the laptop, at build `02bdba4`. The page itself called the picture blurry: 4.8 px of the screen to a texel of ink, where one is crisp. No note came. It was taken up under his ask of Sat 26 Dec 2026, *"go through requests and keep improving the main orbiflow app"*.
 
-**Class.** The Jets and the Fluid on the geodesic strip, for `ff`, `f×`, `f∗` and `22f`, at every Length and zoom, on every screen; and every jet that stands on a wall of the fluid's piece over which the colors or the times change, on every surface and in every view.
+**Class.** The Jets and the Fluid on the geodesic strip, for `ff`, `f×`, `f∗` and `22f`, at every Length and zoom, on every screen, at rest, under a hand and under the Length's slider; and every jet that stands on a wall of the fluid's piece over which the colors or the times change, on every surface and in every view.
 
 **Found.**
 
-1. *The ink was spread over the wrong part of the strip.* The finer window lay over all that the pane shows, nine and a half units of the line, though the picture comes again after 2.4. So it had too few texels for the funnels, where the strip is stretched two and a half times and more. On a short tube (Length .8), on `f×`, on `22f` and in a picture zoomed out it did not open at all.
-2. *Some balls had two colors.* In three colors one ball in each of `ff`'s funnels was half green and half blue, cut by a straight line, and so was its stream. It stood just where one repeat of the surface ends and the next begins, and each side told it by its own color. `f∗` had one too.
+1. *The ink was spread over the wrong part of the strip.* The finer window lay over all that the pane shows, nine and a half units of the line, though the picture comes again after 2.4. So it had too few texels for the funnels, where the strip is stretched two and a half times and more. In a window of 1376 by 760 it did not open at all on a short `ff` (Length .8), on `f×` and on `22f`, and nowhere zoomed out to half the size.
+2. *Some balls had two colors.* In three colors one ball in each of `ff`'s funnels was half green and half blue, cut by a straight line, and so was its stream. It stood just where one repeat of the surface ends and the next begins, and each side told it by its own color. `f∗` had one too. In two colors, and on a short tube in three, that ball of `ff` was whole, in the color of the repeat beside its own; and as the slider made the tube longer it took another color at one Length (3.5 in two colors, 2.28 in three, 1.7 in four).
 
 **Built.**
 
-- *The window lies over one round of the picture*, and is read again and again as far as the pane goes, as the ring's is (`stripWindow` in `src/fluid-child-plan.js`, `windowRound` in `src/fluid-ring-round.js`). What flows out of it on one side comes in on the other. With three colors or three times a round is three repeats.
-- *A jet on such a wall is of the copy that it blows into*, in color and in time (`foldJet`, `src/jets.js`). No other jet moved.
+- *The window lies over one round of the picture*, and is read again and again as far as the pane goes, as the ring's is (`stripWindow` in `src/fluid-child-plan.js`, `windowRound` in `src/fluid-ring-round.js`). What flows out of it on one side comes in on the other. With three colors or three times a round is three repeats. It does so only where the ink is the finer for it (`placeWindow`, `src/fluid-display-hyp-child.js`): on an iPad at home, where the piece's own ink has more texels than a window may have, there is none, as before; and a round of more than ten and a half units is too long for it, and has the window that it had.
+- *Its ink is kept* as a zoom gives it a grid of another shape (`fitGrid`, `src/fluid-hyp-zoom-sync.js`).
+- *Under the Length's slider* it lies over all of the pane where it did before, and for four seconds after: on a long `ff` or `f∗`, and in a large window of the browser on a long `f×` or `22f`. Everywhere else it stays over its round, and with each new piece every place of it has the ink of its image on that piece (`uByPiece`, `src/fluid-hyp-zoom-shaders.js`).
+- *A jet on such a wall is of the copy that it blows into*, in color and in time, at every Length (`placeAhead`, `src/jet-copies.js`; `foldJet`, `src/jets.js`). Of 53,260 jets and wells, those of the catalogue's surfaces and some more under 5,696 assignments, 81 are other than before, all of them on `ff`, on `f∗` and, under one of its assignments, on `f×`.
 
-| | before | now |
+| In Chrome on the mini | before | now |
 | --- | ---: | ---: |
-| His view, his laptop's window: px to a texel, at the worst | 4.77 | 2.67 |
-| the same in the middle | 1.91 | 1.07 |
-| `ff` at Length .3; `22f`; `ff` on a phone, at the worst | 2.49; 3.12; 5.15 | 1.25; 2.23; 3.63 |
-| How steep an edge is, his view, in the funnels | 1 | 1.3 to 1.5 |
-| The time of a picture on the mini, `ff` | 12.2 ms | 10.9 ms |
+| `ff` at 1717 by 908: px to a texel, at the worst | 4.24 | 2.38 |
+| the same in three colors | 4.24 | 3.77 |
+| At 1376 by 760: `ff` with a Length of .3; `22f` | 2.49; 3.12 | 1.25; 2.23 |
+| `ff` on a phone; on an iPad; on an iPad twice as near | 5.15; 3.37; 3.67 | 3.63; 3.37; 3.26 |
+| How steep an edge is out in the funnels, `ff` | 1 | 1.3 to 1.5 |
+| The time of a picture, `ff` | 12.2 ms | 10.9 ms |
 | the same where no window opened before: `f×`; `22f`; Length .8 | 8.2; 7.9; 7.6 | 13.8; 11.4; 11.3 |
 
-**The price** is that last row: such a view costs what `ff` always did. On a phone's window they cost what they did.
+**The price** is that last row: such a view costs what `ff` always did. A phone has a window now on a short `f×`, `f∗` and `22f`, where it had none, and an iPad on a short tube in two colors; they are small, of a quarter of a million texels on the one and .6 million on the other.
 
 **Seen on the way, and mended before it went out.**
 
 - Zoomed out, the first build of this was noise from seven units out to the left. A card works out `asinh(x)` as the logarithm of x + √(x² + 1), which has no digit left where x is a large number below nothing. The strip's own places were told right for that reason, and the window's were not.
 - With three times on `ff`, two of the three jets on one wall came to the same time and none to the third: which side of the wall a jet came to was a matter of rounding.
+- On an iPad a window opened at home that was coarser out in the funnels than the piece's own ink (4.8 px to a texel for 3.4), and a round too long for a window had none at all (three colors at a Length of 3.6, a little zoomed out: 11.4 px for 6.7).
+- At each step of a zoom that gave the window another grid it began again from the piece's soft ink: at 1.6 times the picture lost 23% of its sharpness from one picture to the next, for 6% before.
+- Under the slider the window was first told by the Length of now, while the piece is of a moment ago, and lost a tenth of its sharpness. Then it lay over all of the pane on every tube. In a window of 1376 by 760 on `f×` and `22f`, and on a short tube in any, each repeat but the middle one had its balls side by side, one for every new piece, and the picture was up to a fifth less sharp, for the pull and four seconds more. Each of these is mended, and there the pull looks as it does on the page before, with the finer ink.
 
-**Checks.** `test/strip-round.test.js` holds the window, and every pixel's place in it, on the four surfaces, at 12 looks and under their laws; `test/jet-on-a-wall.test.js` holds the jets of 80 pieces, all that carry colors or times on their walls. The stand-in card of the tests (`test/_glsl-card.js`) now has the real card's `asinh`: with the first build's words the noise fails a test that stood already. A new section of the browser's checks sets each repeat of the strip, zoomed out, beside the next. In the noise 527 cells were off by more than 5% of white, and now none is. 21 views were looked at beside the page before, standing, and nine under the same hand: no pop, no seam.
+**Checks.** `test/strip-round.test.js` holds the window, and every pixel's place in it, on the four surfaces, at 14 looks and under their laws, and what it takes over when the piece is another; `test/ink-by-view.test.js` that it is never coarser than the piece's own ink on three of his screens, and where it lies and what it keeps through 14 pulls and a zoom; `test/jet-on-a-wall.test.js` the jets of 80 pieces, all that carry colors or times on their walls, and that ball of `ff` at 56 Lengths in two colors, in three and in two times. Of the rules each fails a check when it is taken out. The stand-in card of the tests (`test/_glsl-card.js`) now has the real card's `asinh`: with the first build's words the noise fails a test that stood already. The unit files that lay jets pass, 53 with 693 tests, and those that touch the window or a slider, 37 with 507 (some are among both). A new section of the browser's checks sets each repeat of the strip, zoomed out, beside the next: in the noise 527 cells were off by more than 5% of white, and now none is. Of the strip's other eleven sections ten pass, and one waits for the ring's name in the list of views.
 
-By principle: 0, the class; 2, nine views under the same hand; 7, a ball's color is all that changed; 8, the table; 10, the page had counted the blur itself; 11, below.
+The page's own engine, on a card that draws nothing, went through 18,408 views on seven screens beside the page before: no window is lost, and none is coarser both at the worst and in the middle (32 are coarser at the worst, all with the line a unit and a half aside). In Chrome, on a clock that takes one step for every picture, 21 views were looked at beside the page before, standing, and nine under the same hand; then 12 pulls of the slider (and 15 on the rules before these), zooms in and out, a throw, 40 seconds of Play, a law put on and off, three sizes of the pane, full screen, a phone's and an iPad's size and both themes: no error, no seam, and no more pops than before.
 
-**Known.** Zoomed out, what lies more than two and a half units out in a funnel is as coarse as it was: the window ends there.
+By principle: 0, the class, and the slider that belongs to it; 2, the same hand on both pages; 7, a ball's color is all that changed; 8, the table; 10, the page had counted the blur itself; 11, below.
 
-**Not tried.** His laptop's own screens, his iPads, his phones, Safari.
+**Known.**
 
-**Waiting for his look** · the laptop: [`ff` on the geodesic strip, in the Jets](https://yaroslavvb.github.io/orbiflow/#k=ff&c=2.4_0_1&chart=geodesic&print=jets), out in the funnels · [the same in three colors](https://yaroslavvb.github.io/orbiflow/#k=ff&c=2.4_0_1&chart=geodesic&print=jets&tc=c3.1).
+- Zoomed out, what lies more than two and a half units out in a funnel is as coarse as it was: the window ends there. In four colors a round of `ff` is as long as the pane, and nothing is finer.
+- Under the slider the repeats of a long `ff` or `f∗` still have their balls side by side, but for the middle one, and where the window stays over its round they still leap with every new piece, as before. Both would go if each repeat stood where the Length has it by now.
+- In colors or times two of the balls on the waist of `f×` still change theirs as the slider passes a Length of 1.4, and the one in the middle of `22f` has its neighbor's at one Length in seven or so, by rounding: under the slider it flickers. Both as before.
+- In three colors the funnels of a short `ff` end dark half way out, as before, and have their ink at a stroke as the slider passes 2.28.
+- In the Fluid on `f×` and `22f` the first puffs of ink, laid before the window opens, are a fifth less steep at their edges than they were. It takes twice the size to see it.
+
+**Not tried.** His laptop's own screens, his iPads, his phones, Safari, and a pull of the slider on a clock that runs by itself.
+
+**Waiting for his look** · the laptop: [`ff` on the geodesic strip, in the Jets](https://yaroslavvb.github.io/orbiflow/#k=ff&c=2.4_0_1&chart=geodesic&print=jets), out in the funnels · [the same in three colors](https://yaroslavvb.github.io/orbiflow/#k=ff&c=2.4_0_1&chart=geodesic&print=jets&tc=c3.1) · [`f×`](https://yaroslavvb.github.io/orbiflow/#k=fx&chart=geodesic&print=jets), with its Length pulled.
