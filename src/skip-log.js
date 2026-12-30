@@ -1802,7 +1802,7 @@ export function createSkipLogger(deps = {}) {
 
   return {
     recordAction, recordEvent, recordPlayControl, recordPlayMotion, noteNoopClick, recordZoom, recordViscosity, onSkipsChanged, onSkipMeterSubmitted, onPopsChanged, onAnomalyChanged,
-    recordGhosting, recordTierChange, recordViewSwitchMs, recordMarker, noteGrade, onMotionEnd, onViewChange, onAddressChange, onSyncReset,
+    recordGhosting, recordTierChange, recordViewSwitchMs, recordMarker, noteGrade, noteCompositor: loadContext.noteCompositor, onMotionEnd, onViewChange, onAddressChange, onSyncReset,
     refreshDevice, tick, sampleGpuMetrics, noteVisiblePanes, noteFrameRendered, noteFrameHanded, noteFrameShown,
     getInputSeq: () => inputSeq, getPaneDrawSerial, retryEpisode, flush, report, clear,
     setEndpoint: transport.setEndpoint, getEndpoint: transport.getEndpoint,

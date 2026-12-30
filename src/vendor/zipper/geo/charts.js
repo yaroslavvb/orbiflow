@@ -8,8 +8,9 @@
 //   chart.turn          where psi 0 is on the ball: the direction psi has the angle chart.turn + psi round the feature's site
 
 import { TAU } from './vec.js';
-import { tubeWall, putOnCap } from './scene.js';
-import { capAt, handleLine } from './features.js';
+import { tubeWall } from './scene.js';
+import { handleLine } from './features.js';
+import { putOnCap, CLOSED } from './crosscap.js';
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
@@ -29,12 +30,12 @@ export function handleChart(L, foot, other) {
   return { at, rim, turn, end: (g) => -upTo(g * meet) };
 }
 
-/** The crosscap at the site s (features.js, capAt), as far shut as shut() says. The rim that is zipped, and then its seam, is at q = chart.seam. */
-export function crosscapChart(L, s, { axis, rh, shut = () => 1 }) {
+/** A crosscap (crosscap.js: cap) at a moment of its making. psi 0 looks to where a is 0. The rim that is zipped, and then its seam, is at q = chart.seam. */
+export function crosscapChart(cap, moment = CLOSED) {
   // (q is the way down the cleft between the two lobes, which is nearly straight)
-  const cap = capAt(L, s, { axis, rh }), long = Math.hypot(cap.rc, cap.H - cap.k);
-  const at = (q, psi) => { if (q >= 0) return onBall(cap.site, cap.rc + q, psi); const o = [0, 0, 0]; putOnCap(cap, 1 + q / long, psi, shut(), o, 0); return o; };
-  return { at, rim: cap.rc, turn: 0, seam: -long };
+  const long = Math.hypot(cap.rc, cap.H - cap.k), turn = cap.axis - TAU / 4;
+  const at = (q, psi) => { if (q >= 0) return onBall(cap.site, cap.rc + q, turn + psi); const o = [0, 0, 0]; putOnCap(cap, 1 + q / long, psi, moment, o, 0); return o; };
+  return { at, rim: cap.rc, turn, seam: -long };
 }
 
 /** Where f, which grows from less than nothing at 0, is nothing: looked for from `near` on. */

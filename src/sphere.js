@@ -624,6 +624,9 @@ export function featuresSphere(st) {
   return getGroupData(st.spec).features;
 }
 
+/** The points of symmetry of a ball as they stand on it, however it is turned: [{ f, p, order }]. (sceneSphere has them as they are seen.) */
+export const centersSphere = (st) => getGroupData(st.spec).pointSites.filter(({ order }) => order > 1);
+
 /**
  * Symmetry group & generic interior point on S^2 for fluid-domain.js:
  *   { group: [mat3...], p0: [x, y, z] }

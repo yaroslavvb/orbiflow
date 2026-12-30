@@ -5,6 +5,7 @@
 
 import { PLAY_RISE_MS, slideTime } from './play.js';
 import { motionOf } from './play-ride.js';
+import { leadOver } from './play-ball.js';
 import { rodrigues } from './gl-math.js';
 import { so21StepToPSU } from './vendor/motion/motion-60hz.js';
 import { lockModelToLine } from './play-line.js';
@@ -47,7 +48,10 @@ export function createPlayStep({ deps, state, view, ownStep, syncPaneRebase }) {
     if (m.kind === 'H') return stepHyperbolic(q, m, by, ready);
     if (m.kind === 'E') stepFlat(q, m, by, ready, ring, rk);
     else if (q.kind === 'go' && q.pan) deps.movePattern([0, 0], ready?.to || across(q.t, by), true);
-    else deps.turnPattern(q.kind === 'go' ? q.axis : q.p, by, false, false, ready?.rotation);
+    else {
+      deps.turnPattern(q.kind === 'go' ? q.axis : q.p, by, false, false, ready?.rotation);
+      if (q.over) deps.turnPattern(...leadOver(q, q.lastMs, Math.abs(state.path.rate)));
+    }
     return true;
   }
 
@@ -108,7 +112,7 @@ export function createPlayStep({ deps, state, view, ownStep, syncPaneRebase }) {
   // step repeated at speed. A new line always replaces its frame, axis or vector.
   // Store no image or absolute pose: the hand and the live print still go first.
   function preparedStep(q, m, by, ring, rk) {
-    if (!deps.deferPlay || q.coast || q.resync || q.blend || q.blocked) return null;
+    if (!deps.deferPlay || q.coast || q.over || q.resync || q.blend || q.blocked) return null;
     const plan = q.plan, sense = q.sense || 1;
     if (plan && plan.m === m && plan.F === q.F && plan.Fi === q.Fi && plan.t === q.t && plan.axis === q.axis &&
         plan.spin === q.spin && plan.pan === q.pan && plan.horo === !!q.horo && plan.X === q.X &&
@@ -121,7 +125,7 @@ export function createPlayStep({ deps, state, view, ownStep, syncPaneRebase }) {
       q.preparing = true;
       deps.deferPlay(() => {
         q.preparing = false;
-        if (state.play !== q || m !== deps.page.view.m || q.coast || q.resync || q.blend || q.lead || q.blocked) return;
+        if (state.play !== q || m !== deps.page.view.m || q.coast || q.over || q.resync || q.blend || q.lead || q.blocked) return;
         q.plan = layOut(q, m, sense);
       });
     }

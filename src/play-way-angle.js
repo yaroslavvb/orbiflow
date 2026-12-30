@@ -1,5 +1,5 @@
 // play-way-angle.js — the line Play goes along when its path is an angle of the dial: a closed line that runs that way near
-// the middle, or, where there is none, straight that way through it.
+// the middle, or, where there is none, straight that way through it; on a ball a way from center to center (play-ball.js).
 //
 //   lineAtAngle(m, deg, baseLine)    baseLine: the page's own line, for a frieze, which has one heading and its reverse
 //   horoUp(angle, sense)             the half-plane's horocycles about its own point at infinity: level on the screen
@@ -13,6 +13,8 @@ import { reversed, inSenseOf, lineAt, flowAt, headingAt } from './play-keep.js';
 import { inv, frameAt, apply, dist, mcross, unitLn, ORIGIN } from './hyp.js';
 import { horoStep, pointsIn } from './play-way-near.js';
 import { tiltOf, turnOf } from './play-view.js';
+import { goingSlide } from './play-state.js';
+import { kinOf, standNow, wayOfAngle } from './play-ball.js';
 import { bandPlayLine } from './band-line.js';
 import { rosetteLap, verticalPeriodAtOrigin } from './play-own-line.js';
 
@@ -25,10 +27,10 @@ const AHEAD = [2.5, 4.2];
 
 export const horoUp = (angle, sense = 1) => ({ horo: true, X: [Math.sin(angle), Math.cos(angle), 1], sense, len: 0 });
 
-export function createWayAngle({ deps, view, weaves, picks }) {
+export function createWayAngle({ deps, state, view, weaves, picks }) {
   function lineAtAngle(m, deg, baseLine) {
     const rad = (deg * Math.PI) / 180 - (m.kind === 'H' ? turnOf(deps) : 0), ux = Math.cos(rad), uy = Math.sin(rad);
-    if (m.kind === 'S') return onSphere(deg, ux, uy);
+    if (m.kind === 'S') return onSphere(m, deg, ux, uy);
     if (m.kind === 'E') return onPlane(m, deg, ux, uy, baseLine);
     if (isHalfPlane(deps.page.view.chartKind)) return onHalfPlane(m, ux, uy);
     if (!liesLevel(deps.page.view.chartKind)) return onDisc(m, ux, uy);
@@ -97,9 +99,12 @@ export function createWayAngle({ deps, view, weaves, picks }) {
     return { F: own.F, Fi: own.Fi, len: picks.cachedGeodesicPeriod(m, own.F, lockKind), lockKind };
   }
 
-  function onSphere(deg, ux, uy) {
-    if (!view.onMap()) return { axis: [-uy, ux, 0], len: 2 * Math.PI };
-    return { ...sheetOf(deps.getSphereChart()).lap(deg, ux, uy), pan: true };
+  function onSphere(m, deg, ux, uy) {
+    if (view.onMap()) return { ...sheetOf(deps.getSphereChart()).lap(deg, ux, uy), pan: true };
+    // (at rest, and as the ball stood when Play stopped, it is what that was on: "Every time I press play and stop, it starts scrolling in a different direction", his note of Tue 8 Dec 2026, 13:35)
+    const q = goingSlide(state), was = !q && state.stoppedWay;
+    if (was && was.dir === deg && was.at === standNow(m)) return { ...was.line };
+    return { axis: [-uy, ux, 0], ...wayOfAngle(m, deg, kinOf(m, q)), len: 2 * Math.PI };
   }
 
   function onPlane(m, deg, ux, uy, baseLine) {

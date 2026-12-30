@@ -594,12 +594,19 @@ under a surface it is not; `src/surface-level.js` makes it from an equation, `su
 
 His words, Mon 14 Dec 2026, 10:15: "try to reuse unfoldings between unfolding and the zip proof as much as possible."
 Built for × (`REQUESTS.md`, "× is zipped by the unfolding's own motion"): `src/zip-unfold.js` plays the unfolding's
-fold on the unfolding's sheet where `isCrossDisc` says the zip is a cross on one flat disc of two edges. Next, in the
-same family:
+fold on the unfolding's sheet where `isCrossDisc` says the zip is a cross on one flat disc of two edges; and since Tue
+29 Dec 2026 for the crosscap of every other surface, `n×` included, on the ball round its own hole
+(`src/vendor/zipper/geo/crosscap.js`; his note of that day, 11:35, n-1229-113513). What is left of the family: the handles.
 
-- **n×** (`2×`, `3×`, …). Its cross-cap is the second zip, on a patch the first zip has made a cone, and Unfold's
-  fold of n× (`projectiveSheet(n)`) starts from a wedge of the disc. It needs the way from the zipper's cone to that
-  wedge, a first leg as `rounded` is for ×, and its own line in the predicate.
+- **A crowded ball after a crosscap.** `standAfter` (`src/vendor/zipper/zipper/lie.js`) tries 24 ways for the crosscap to go
+  aside and 24 turns of the picture. With four things or fewer on the ball nothing is hidden that was seen before 29 Dec 2026.
+  With more of them something can be: a hole behind the ball from five on (`f∗∗∗×`), a cone point behind the new crosscap from
+  six (`7f∗∗∗×`), another crosscap from ten. Over 2,560 typed surfaces the last picture has 114 hidden cone points (30 before),
+  1,078 holes out of sight (975) and 63 hidden crosscaps (1). The ball is more than 3 in a hundred smaller on 203 of 1,620 and
+  larger on 182 (`2ff∗222××` .73 of what it was), for cone points and corners that point down take room. Done when none of
+  these is worse than before.
+- **Twelve crosscaps take 1.6 ms of script a picture, .6 before**: a finished one has 1,440 points of sheet, where it had 560,
+  and all of them turn with the ball.
 
 To add one: a predicate for the zip beside `isCrossDisc`, a film beside `crossFilm` whose first frame is the picture
 the view rests on before the zip and whose last is the Surface's own figure, and `filmOf` in `src/zipview.js` hands
@@ -625,6 +632,9 @@ line where an unfolding sheet passes through itself"): `src/self-cross.js` finds
 - **A found line comes in two triangles long**, because a shorter crossing cannot be told from the specks a pinch
   point makes. It could grow from a point if the place where it will begin were known beforehand (×: the top of the
   oval).
+- **The line has a formula where the fold is ×'s** (`crossingOf`, `src/vendor/zipper/geo/crosscap.js`): the two halves are mirror
+  images, so they meet at cos a = −far / (2 · round). ×'s film and the unfoldings of ×, 2× and 3× still find theirs by a
+  search, and its ends stray. Done when they have it from the formula.
 
 **Done when** the bottle has its line all the way, and a found line begins at a point and ends on the rim.
 
@@ -1275,7 +1285,11 @@ Met while the generators were made larger (`REQUESTS.md`, n-1228-121802), and ol
 
 ### 72. What the night of 28 December found and left
 
-- **The dial of a ball has no dot for the next centers.** On the plane and the hyperbolic plane the dial has dots along the lines of the pattern, which lead from the center in the middle to the next one like it, and Orbiflow Mini has them on balls too. On a ball of the full app it has the eight points of the compass alone (`stopsOf`, `src/play-dial.js`), so "select the dot to go to the next six center" (27 Dec) cannot be done there. With such dots the legs of `src/play-legs.js` would bring each flower to the middle open, as they do elsewhere.
+- **On the disc and the planes a late press leaves the next centers beside the middle.** A dot is a line that passes near the middle there, and Play follows it as it lies. Pressed half a second after a center has passed, eight times over, the next ones went by up to 0.84 units aside on `∗642` and `3333`, 0.78 on `∗632` and 0.34 on `442`; on a ball by nothing. Orbiflow Mini leads the picture over there too. It waits on his word (DESIGN_PRINCIPLES.md, "His to decide").
+- **There, after a hand has turned the picture under Play, the lit dot and the address still have the angle of before.** On a ball they say where Play goes now (`numberOf`, `src/play-ball.js`).
+- **On a few hyperbolic surfaces one leg is 2 to 2.5 times as fast as the other**: `∗552` with halves of the period along two of its mirrors (1.68 and 4.19 units in 3 s each), `335` with thirds, `∗335` with halves. On a ball a far leg that is late by a half takes a period more (`slowFar`, `src/play-legs.js`); there each keeps the time that it had.
+- **At speeds above 1 two unlike distances do not take the same time**: a five of `∗532` comes 1.73 and 1.07 s apart by turns at speed 4, not 1.5. Play goes over from one pace to the other in 0.7 s (`EASE`, `src/play-legs.js`), whatever the speed. So it is on every surface.
+- **On the three maps of a ball the two apps go otherwise**: the full app slides the map, and Mini turns the ball under it. So their dots differ there.
 - **The ring for `ff`, `f×` and `f∗`** (n-1214-155235, Mon 14 Dec, 15:52, Hub #320; the entry of Mon 28 Dec 2026, 12:38). Asked for and never built. Eight repeats go round, by his word of Tue 29 Dec 2026, and it is being built (Hub #630). What it takes: a kind of its own among the views with two scales (`src/radial-chart.js`), whose way out is another at each place, with an outer rim and a hole; lines, ribbons and funnel tints that bend; a slide that is a turn, in the hand, the shutters and the fluid's window; a round picture's place in the pane; the dial, the address, a drawing, the lists and the checks. One repeat is `r = e^(2π y / Length)`, y the band's height; eight are the eighth root of that.
 - **On the band a line that lies level comes to lean** after long slides, on every surface that is told by its tiles: 10,200 px along it left `22f`'s .075 off level, and 8,160 px left `642`'s .24, `of`'s .088 and `oo`'s .004 off. What a slide is off by grows e times with every unit of the way. The geodesic strip lays it level again at each step (`slideLevel`, `src/band-line.js`). The band holds by a line that he may have left behind, so it wants its own rule.
 - **The line of a funnel's cuff is shaded over all of its side.** On the band `ff`'s two cuffs cost as much as their tints, 15 million pixels a frame of 63 under Play, for two lines of 2 px; on the strip half of that. A thin box about the line would do (`FUNNEL_VS`, which both share, `src/chain-gl-shaders.js`; `drawFunnelCuffsLayer`).
@@ -1297,6 +1311,8 @@ Met while the generators were made larger (`REQUESTS.md`, n-1228-121802), and ol
 - **What the readers of the strands' one color found beside it** (Tue 29 Dec 2026, Hub #627), all of it older. On `2222` the two sides of the glued border differ over 2.35 % of its length in the Voronoi and over 1.11 % in the Drops; on every other surface that was asked they agree to half a percent. The Weave's band round the neck of a crown has a wavy, notched edge, on `333∗∞` and `o∗∞`.
 - **As Unfold passes the middle of the fold in the Weave of a ball or a flat surface, the picture in the Pattern's colors is painted and sent to the card in that very frame** (`src/torus-print.js`, `wear`): 9 to 16 ms of the thread on the busy mini, where the frames about it take 3 to 5. On the card there is room for two by then (`recolour`, `src/gl3.js`). Painted ahead, while the shape rests or begins to open, the change itself would cost nothing. In WebKit, where each such picture is dearest, nobody has measured it.
 
+- **The outer part of the inverted plane is soft in the Jets**, and so is the projective disc from near by. On his laptop, in his own views of Tue 29 Dec 2026: 2.0 px of the screen to a texel of ink on [`∗442`](https://yaroslavvb.github.io/orbiflow/#k=*442&chart=inverted&print=jets&tc=c2.1.0.0_t2.r0.0.0&v=-2_0_0&ball=0.999999_0.0000044_-0.0014253_0.0001451&z=1.751&pan=-0.2133567_-0.0049849&at=k2) (1.1 without its reversal), 9.7 at the corners of [`2∗22`](https://yaroslavvb.github.io/orbiflow/#k=2*22&e=2&chart=inverted&print=jets&v=1.4092602_-3.5146765_0&z=0.923&dec=0) (8.6 without one), and 3.2 on `2∗22` in the projective disc at 5.7 times. There the plane grows with the square of the distance from the middle, so what is seen large is a disc of the plane one or two pieces wide, and one far smaller spot in it is seen the largest. The window of finer ink lies on the plane, a square with its texels evenly spaced (`placeRiemannWindow`, `src/fluid-display-flat-child.js`): over such a disc it is no finer than the piece's own ink, 1,024 a side. A window in the picture's own chart, w = 1/z, would have a texel to a pixel all over, as the hyperbolic one has on the band and in the half-plane (`WIN_BAND`, `WIN_UHP`, `src/fluid-hyp-zoom-shaders.js`); under a reversal it would show the film as it does, whose pictures are the bound then (2,048 a side). Tried that day and dropped: the window's `steepen` in the display itself, where a texel is wider than a pixel. At 2.0 nothing changed that one sees, and at 9 the blur gave way to teeth and ripples.
+
 **Done when** each is mended, or tried and found right.
 
 ### 73. What nozzles of 0.8 left (29 December)
@@ -1315,7 +1331,15 @@ Found while the Jets were given nozzles of 0.8 to open with (`REQUESTS.md`, p-7b
 
 **Done when** each is mended, or tried and found right.
 
-### 73. The flowing Jets are softer on the Surface than on the Pattern
+### 74. Small ones of the evening of 29 December
+
+- **Orbiflow Mini does not say that the Mac was busy**, neither in its note nor in its reports (`hear`, `mini/meter/screen.js`; `mini/meter/telemetry.js`). It ignores the helper's word `{"t":"mac","compositor":S}`. The collector takes it from an episode whose `diagnostics.loadContext` has `v: 1` and a `cpuStatus`, "unsupported" for one that does not ask. Done when a visit of Mini under a compositor at .8 says so in both.
+- **The daily page does not read `compositor`** (`slimLoad`, `tools/jerk-daily/lib/load-context.mjs`), so a day like Tue 29 Dec 2026 counts against the page there. That file is device code: a change of it waits for his approval of the lab.
+- **The agents' hotspots do not know a busy Mac** (`assessMachineLoad`, `collector/src/load-context.js`, and its copy in `tools/jerk-daily/lib/load-context.mjs`). The line at the head of the report and each episode say it. Done when a view whose skips are all a busy Mac's stands apart from those that are the page's, as the views under high CPU pressure do.
+
+**Done when** each is mended, or tried and found right.
+
+### 75. The flowing Jets are softer on the Surface than on the Pattern
 
 - *Measured* Tue 29 Dec 2026 by the page's own number, on 157 surfaces at his laptop's window (1717 by 908, `tab=surface`, an M5's class of card); no note of his. In the middle of the list a texel of what the figure wears takes 1.6 px of the screen, on 64 surfaces more than 2, on 26 more than 4: `oo` 2.2, `ooo` 4.5, `o33` 4.9, `23∞` 7.9, `22f` 12.4, and two balls, `226` 6.6 and `225` 4.8. The Pattern has 1.5 or less nearly everywhere (item 33). He had `oo`, `ooo` and `22f` there that morning.
 - *Why.* The figure wears one picture of the Pattern, 2,048 px a side at the most (`FINEST`, `src/torus-print.js`), drawn anew in every frame, and a long neck, a funnel or a cusp shows a small part of it large. At rest a print that does not flow has up to eight finer ones (`src/fine-coat.js`); one that flows has none. On eight surfaces (`ff`, `f∗`, `23∞`, `∗23∞`, `o2222`, `oof`, `oooo`, `ooooooo`) the ink itself has only 512 texels a side besides.

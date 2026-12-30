@@ -35,6 +35,8 @@ async function fakeScreenHelper() {
     pages: () => clients.size,
     /** A refresh `agoMs` back at which the display did not show the frame that was due. */
     skip: (how = 'held', { agoMs = 45, n = 1, seen = of, display = D.id } = {}) => send({ t: 'skip', how, display, atMs: clock() - agoMs, n, seen, of }),
+    /** How much of a core this Mac's own compositor had since the last such word. */
+    mac: (compositor) => send({ t: 'mac', compositor }),
     judging: (k) => { of = k; },
     close: () => new Promise((done) => { clearInterval(beat); for (const res of clients) res.destroy(); clients.clear(); srv.close(() => done()); if (srv.closeAllConnections) srv.closeAllConnections(); }),
   };
@@ -281,6 +283,48 @@ section('sync mark', async () => {
     await X.waitForTimeout(1900);
     const x7 = await read();
     ok(x7.skips > x6.skips || (x7.mark.dot === 'warn' && x7.mark.skipTone !== 'screen'), 'the blue goes to amber with the rest once the skip is a second and a half old', `(${x7.mark.dot}, ${x7.mark.skipTone})`);
+    // His note of Tue 29 Dec 2026, 13:14, "there are some hitches, and it's recorded in the telemetry": the page was in time, and that Mac's own
+    // compositor had 85 % of a core. The helper tells of it, the note says behind the screen's own that the Mac was busy, and the visit keeps it.
+    // A refresh left out once the page itself has been in time for ten pictures. (Within four of a late one of its own it is the page's, and on a
+    // busy machine most are that are told at any moment: then nothing here was judged, on a page without all this too.)
+    const leftOut = async () => {
+      await X.waitForFunction(() => { const s = window.orbiflow.sync.get(); return performance.now() - Math.max(s.lastSkipAt, ...s.events.map((e) => e.at)) > 170; }, null, { polling: 20, timeout: 1500 }).catch(() => {});
+      fake.skip('held');
+      await X.waitForTimeout(60);
+    };
+    // (`from`: what was read before, whose count goes on; else it begins again)
+    const lostUnder = async (share, from = null) => {
+      for (let i = 0; ; i++) {
+        await X.evaluate((anew) => { window.orbiflow.skipLog.flush('manual'); if (anew) window.orbiflow.sync.reset(); }, !from);
+        await X.waitForTimeout(700);
+        for (let k = 0; k < 3; k++) { fake.mac(share); await leftOut(); }      // (as the helper does, every two seconds: a word is of the time since the one before)
+        await X.waitForTimeout(100);
+        fake.mac(share);
+        await X.waitForTimeout(150);
+        const r = { ...(await read()), load: await X.evaluate(() => window.orbiflow.skipLog.flush('manual')?.diagnostics.loadContext) };
+        r.said = /the screen's own: [^.]*\./.exec(r.title)?.[0] || '';
+        if (r.screenSkips > (from?.screenSkips ?? 0) || i === 3) return r;
+      }
+    };
+    const eased = await lostUnder(0.31), busy = await lostUnder(0.86), judge = eased.screenSkips > 0 && busy.screenSkips > 0 ? ok : okT;
+    ok(busy.screen.compositor === 0.86 && busy.load?.compositor === 0.86 && busy.load.compositorMax === 0.86 && eased.load?.compositor === 0.31, 'the visit\'s report has how much of a core this Mac\'s own compositor had, busy or at ease', `(${busy.load?.compositor}, ${eased.load?.compositor})`);
+    judge(busy.said.endsWith('left it out, while this Mac was busy (its compositor had 86 % of a core).'), 'where it is busy the note says so behind the screen\'s own skips', `("${busy.said}")`);
+    judge(eased.said.endsWith('left it out.') && !/busy/.test(eased.title), 'of a Mac at ease it says nothing', `("${eased.said}")`);
+    const both = await lostUnder(0.31, busy);
+    (judge === ok && both.screenSkips > busy.screenSkips ? ok : okT)(both.said.endsWith(`left it out, ${both.mac?.busy} of them while this Mac was busy (its compositor had 86 % of a core).`) && both.mac.busy > 0 && both.mac.told - both.mac.busy > 0,
+      'where the Mac is at ease again and more is lost, it says how many of them came while it was busy', `(${both.screenSkips} the screen's; "${both.said}")`);
+    // (at rest the helper's squares go on missing refreshes, which are no skips of the page's: what is said of those that are stands)
+    await X.click('#go2');
+    await rest(X);
+    await X.waitForTimeout(500);
+    const still = await read();
+    for (let k = 0; k < 45; k++) fake.skip('held');
+    fake.mac(0.31);
+    await X.waitForTimeout(300);
+    const rested = await read(), ownOf = (r) => /[^.]*the screen's own: [^.]*\./.exec(r.title)?.[0];
+    judge(/while this Mac was busy/.test(ownOf(still)) && ownOf(rested) === ownOf(still) && rested.screen.atRest >= still.screen.atRest + 40, 'and at rest it goes on saying that, whatever the helper tells', `(${rested.screen.atRest - still.screen.atRest} more told at rest; "${ownOf(rested)}")`);
+    await X.click('#go2');
+    ok(shortLine.test(eased.mark.face) && shortLine.test(busy.mark.face) && shortLine.test(both.mark.face), 'and the line itself has no word of it', `("${eased.mark.face}", "${busy.mark.face}")`);
     fake.judging(0);
     await X.waitForFunction(() => window.orbiflow.sync.get().screen.state === 'blind', null, { timeout: 5000 }).catch(() => {});
     const x8 = await read();

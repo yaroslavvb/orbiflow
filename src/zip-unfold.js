@@ -6,8 +6,10 @@
 // plane, there's a very nice unfolding where it shows how the cross cup is created. And the zip proof uses a different
 // motion, so I want to reuse the unfolding motion; it looks nicer."
 //
-// ×: the patch is a disc with two edges, the same edge twice and the same way round. Until now it was blown up into a
-// ball with a small hole that faced the eye, and the hole's rim rose and shut (moves.js): one saw the cap end on.
+// ×: the patch is a disc with two edges, the same edge twice and the same way round. Until Mon 14 Dec 2026 it was blown up
+// into a ball with a small hole that faced the eye, and the hole's rim rose and shut (moves.js): one saw the cap end on.
+// (Every other crosscap was made so until Tue 29 Dec. Those have this fold too since, on the ball round their own hole:
+// vendor/zipper/geo/crosscap.js.)
 // Unfold makes the same surface from a bowl, half a ball (unfold-projective.js): the bowl's rim closes while every
 // point of it goes to the opposite one, so that it comes to lie twice round an oval that stands on the ball, and the
 // oval is drawn into the seam of the cross-cap the Surface draws. Here the zip is that motion, on the unfolding's
@@ -154,8 +156,6 @@ function shaper(R, center) {
   return { shape, mesh, staging: S };
 }
 
-/** How far the rim has closed at this moment of the fold (unfold-projective.js: its `zip`), 0 before it and 1 after. */
-const closedAt = (st) => (st.leg === 0 ? 0 : st.leg === 1 ? smooth(st.u) : 1);
 /** How far the seam has settled into the finished figure's: only at the end of the last leg. */
 const settledAt = (st) => (st.leg === 2 ? ramp(smooth(st.u), 0.7, 1) : 0);
 /**
@@ -166,8 +166,10 @@ const CROSS_WARM = 8;
 
 /**
  * The sheet as a scene of the zipper's stage, at the moment `st` says (read at every draw).
- * The rim is the patch's word: two edges in the pair's colour, bold while they are the pair to zip, their arrows going
- * as the rim closes; then the seam, which pales to the gray of a finished cross-cap (view.js, drawBallStatic).
+ * The rim is the patch's word: two edges in the pair's colour, bold while they are the pair to zip; then the seam, which
+ * pales to the gray of a finished cross-cap (view.js, drawBallStatic). Their arrows stay until the two run the same way
+ * round, side by side, and go as the oval shuts (moves.js, crosscap, has the same for every other crosscap: his note of
+ * Tue 29 Dec 2026, 11:35, on f×: "It needs to switch orientation").
  */
 function sheetScene(st, { id, sense, color, R, center, sh = shaper(R, center) }) {
   const scene = new Scene(), { mesh, shape } = sh, { rows, cols } = mesh;
@@ -183,8 +185,9 @@ function sheetScene(st, { id, sense, color, R, center, sh = shaper(R, center) })
   const rim0 = base + 1 + (rows - 1) * (cols + 1), ring = (c) => rim0 + ((((3 * cols) / 4 - c) % cols) + cols) % cols;
   const size = 0.11 * R, edges = () => [0, 1].map((k) => ({ id, s: sense, f0: k / 2, f1: (k + 1) / 2, color: color() }));
   scene.addLines((sc) => {
-    if (st.leg < 2) return wordLines(sc, ring, cols, edges(), { size, hot: () => id, arrows: () => smooth((0.92 - closedAt(st)) / 0.3) });
-    const k = settledAt(st), c0 = color(), c1 = THEME.soft, col = [c0[0] + (c1[0] - c0[0]) * k, c0[1] + (c1[1] - c0[1]) * k, c0[2] + (c1[2] - c0[2]) * k];
+    const k = settledAt(st);
+    if (k === 0) return wordLines(sc, ring, cols, edges(), { size, hot: () => id, turning: true, arrows: () => (st.leg === 2 ? 1 - ramp(smooth(st.u), 0, 0.5) : 1) });
+    const c0 = color(), c1 = THEME.soft, col = [c0[0] + (c1[0] - c0[0]) * k, c0[1] + (c1[1] - c0[1]) * k, c0[2] + (c1[2] - c0[2]) * k];
     return [0, 1].map((e) => ({ points: arcPoints(sc, ring, cols, e / 2, (e + 1) / 2), color: col, width: 2.6 + 2.2 * (1 - k), alpha: 1 - 0.55 * k, xray: 0.4 }));
   });
   // Where the sheet passes through itself: the red line, found on the sheet as it stands (the header). One moment is

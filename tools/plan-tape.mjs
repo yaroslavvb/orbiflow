@@ -50,6 +50,7 @@ import path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { partsWithSrc } from './lib/parts-with-src.mjs';
 import { allCells, pickCells } from './lib/tape-cells.mjs';
 import { diffTapes, TAPE_FORMAT } from './lib/gl-tape.mjs';
 
@@ -174,7 +175,7 @@ function checkoutBase(rev) {
     // archive's end marker, and the zeros git archive pads its last record with, written after that, met a closed pipe:
     // "spawnSync tar EPIPE" now and then under load, Mon 14 Dec 2026; test/take-tree.test.js makes it certain)
     const tarFile = path.join(dir, '.plan-tape-src.tar');
-    execFileSync('git', ['-C', REPO, 'archive', '--format=tar', '-o', tarFile, full, 'src', 'package.json']);
+    execFileSync('git', ['-C', REPO, 'archive', '--format=tar', '-o', tarFile, full, ...partsWithSrc(REPO, full)]);
     execFileSync('tar', ['-x', '-f', tarFile, '-C', dir]);
     fs.rmSync(tarFile, { force: true });
   } catch (e) {
