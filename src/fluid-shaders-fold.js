@@ -146,9 +146,14 @@ const REMAP_PLANE_GLSL = `  if (uMode == 1) {
 const REMAP_SPARKS_GLSL = `  if (uIsVel == 2) {
     vec4 s = texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0);
     if (s.z >= 1.0e5) { o = s; return; }
-    vec2 at = s.xy * uOldSquare.z - uOldSquare.xy;
-    if (any(greaterThan(abs(at - 0.5), vec2(0.5)))) discard;
-    vec3 qs = uRemapInv * fromDisc(uOldDomCenter + (at * 2.0 - 1.0) * uOldDomHalf);
+    vec3 qs;
+    // (the pieces lie over one another by one motion, or place by place: fluid-slide-gl.js)
+    if (uByPlaces != 0) qs = fromDisc(texture(uPlaces, s.xy).xy);
+    else {
+      vec2 at = s.xy * uOldSquare.z - uOldSquare.xy;
+      if (any(greaterThan(abs(at - 0.5), vec2(0.5)))) discard;
+      qs = uRemapInv * fromDisc(uOldDomCenter + (at * 2.0 - 1.0) * uOldDomHalf);
+    }
     qs.z = sqrt(1.0 + qs.x * qs.x + qs.y * qs.y);
     ivec3 perm = ivec3(0);
     for (int step = 0; step < 48; step++) {
@@ -165,19 +170,66 @@ const REMAP_SPARKS_GLSL = `  if (uIsVel == 2) {
     return;
   }`;
 
-// The flow, the ink or the sparks of the piece before, read into the pictures of the piece that has taken its place. Where this one has sheets (fluid-sheets.js) a pass fills the square of one of them, uNewSquare: its corner, in texels, and its side. The
-// place that it begins from in the piece before is another one for each, and so is the sheet there, uOldSheet; uSheets is how many that piece had.
-export const REMAP_FS = GLSL_HDR + WALL_UBO_GLSL + `
+// The piece before, from which that of now has its pictures: inkWas, its ink at a place `q` of its plane, in the colours of this one; and flowWas, its flow there, by its own two directions at the place where q comes home to, which q then is; Mfold and
+// detSign: the way there, on top of what they were. By REMAP_FS, and where a slider makes another shape of the piece by SLIDE_FS (fluid-slide-shaders.js).
+export const PIECE_WAS_GLSL = `
 uniform sampler2D uSrc;
 uniform sampler2D uOldFoldDye;
 uniform float uOldInradiusCosh;
 uniform int uWallCount;
 uniform int uMaxFoldSteps;
-uniform vec2 uNewDomCenter;
-uniform vec2 uNewDomHalf;
 uniform vec2 uOldDomCenter;
 uniform vec2 uOldDomHalf;
 uniform int uRes;
+uniform mat3 uInkAfter;                  // (from the colours of the piece before to those of this one, where walls carry any: tc-inks.js, inkBetween)
+uniform int uOldSheet;` + WORST_WALL_GLSL + COLOR_TWIST_GLSL + FOLD_DYE_GLSL + `
+vec4 sampleDyeCrispClamp(sampler2D tex, vec2 uv, float res) {
+` + REMAP_CATMULL_GLSL + `
+  return clamp(resCol, vec4(0.0), vec4(1.0));
+}
+vec4 inkWas(vec3 q) {
+  vec4 c;
+  if (q.z <= uOldInradiusCosh) {
+    c = sampleDyeCrispClamp(uSrc, zToUv(toDisc(q), uOldDomCenter, uOldDomHalf, uOldSheet), float(uRes));
+    return vec4(uInkAfter * c.rgb, c.a);
+  }
+  vec2 uv1 = atOf(toDisc(q), uOldDomCenter, uOldDomHalf);
+  if (uv1.x >= 0.002 && uv1.x <= 0.998 && uv1.y >= 0.002 && uv1.y <= 0.998) {
+    uv1 = onSheet(uv1, uOldSheet);
+    vec4 f = foldDye(texture(uOldFoldDye, uv1));
+    c = sampleDyeCrispClamp(uSrc, f.z > 0.5 ? uv1 : f.xy, float(uRes));
+    return vec4(uInkAfter * (uColorSym != 0 && f.z <= 0.5 ? inkTwist(c.rgb, foldCode(f)) : c.rgb), c.a);
+  }
+  ivec3 perm = inkHome();
+  if (uSheets != 0) perm.z = uOldSheet;
+  for (int step = 0; step < 48; step++) {
+    if (step >= uMaxFoldSteps || q.z <= uOldInradiusCosh) break;
+    int best = worstWallSim(q);
+    if (best < 0) break;
+    if (wallsTell()) perm = crossInk(perm, int(uWallInv0[best].w + 0.5));
+    q = overWallSim(q, best);
+  }
+  c = sampleDyeCrispClamp(uSrc, zToUv(toDisc(q), uOldDomCenter, uOldDomHalf, perm.z), float(uRes));
+  return vec4(uInkAfter * (uColorSym != 0 ? inkTurned(c.rgb, perm) : c.rgb), c.a);
+}
+vec2 flowWas(inout vec3 q, inout mat3 Mfold, inout float detSign) {
+  ivec3 perm = inkHome();
+  if (uSheets != 0) perm.z = uOldSheet;
+  for (int step = 0; step < 48; step++) {
+    if (step >= uMaxFoldSteps || q.z <= uOldInradiusCosh) break;
+    int best = worstWallSim(q);
+    if (best < 0) break;
+    if (wallsTell()) perm = crossInk(perm, int(uWallInv0[best].w + 0.5));
+${OVER_WALL_KEPT_GLSL}
+  }
+  return texture(uSrc, zToUv(toDisc(q), uOldDomCenter, uOldDomHalf, perm.z)).xy;
+}`;
+
+// The flow, the ink or the sparks of the piece before, read into the pictures of the piece that has taken its place. Where this one has sheets (fluid-sheets.js) a pass fills the square of one of them, uNewSquare: its corner, in texels, and its side. The
+// place that it begins from in the piece before is another one for each, and so is the sheet there, uOldSheet; uSheets is how many that piece had.
+export const REMAP_FS = GLSL_HDR + WALL_UBO_GLSL + `
+uniform vec2 uNewDomCenter;
+uniform vec2 uNewDomHalf;
 uniform int uIsVel;
 uniform int uMode;
 uniform vec4 uEuclidU;
@@ -187,16 +239,12 @@ uniform mat3 uRemapInv;
 uniform float uHeldBy;                   // a tube on its ring or its strip, whose Length a slider has pulled: a place goes so many times as far along the waist as it stands from the place that is held, in the picture (fluid-ring-round.js, goesWithShape); else 0
 uniform mat3 uToPiece;                   // … the picture to this piece, and back
 uniform mat3 uFromPiece;
-uniform mat3 uInkAfter;                  // (from the colours of the piece before to those of this one, where walls carry any: tc-inks.js, inkBetween)
 uniform vec3 uNewSquare;
-uniform int uOldSheet;
 uniform vec3 uOldSquare;
+uniform sampler2D uPlaces;
+uniform int uByPlaces;
 uniform int uSpread;
-out vec4 o;` + HYP_MINKOWSKI_GLSL + WORST_WALL_GLSL + COLOR_TWIST_GLSL + FOLD_DYE_GLSL + `
-vec4 sampleDyeCrispClamp(sampler2D tex, vec2 uv, float res) {
-` + REMAP_CATMULL_GLSL + `
-  return clamp(resCol, vec4(0.0), vec4(1.0));
-}
+out vec4 o;` + HYP_MINKOWSKI_GLSL + PIECE_WAS_GLSL + `
 void main() {
 ${REMAP_PLANE_GLSL}
 ${REMAP_SPARKS_GLSL}
@@ -212,44 +260,10 @@ ${REMAP_SPARKS_GLSL}
   }
   vec3 q = way * fromDisc(zNew);
   q.z = sqrt(1.0 + q.x * q.x + q.y * q.y);
-  if (uIsVel == 0) {
-    if (q.z <= uOldInradiusCosh) {
-      o = sampleDyeCrispClamp(uSrc, zToUv(toDisc(q), uOldDomCenter, uOldDomHalf, uOldSheet), float(uRes));
-      o.rgb = uInkAfter * o.rgb;
-      return;
-    }
-    vec2 uv1 = atOf(toDisc(q), uOldDomCenter, uOldDomHalf);
-    if (uv1.x >= 0.002 && uv1.x <= 0.998 && uv1.y >= 0.002 && uv1.y <= 0.998) {
-      uv1 = onSheet(uv1, uOldSheet);
-      vec4 f = foldDye(texture(uOldFoldDye, uv1));
-      o = sampleDyeCrispClamp(uSrc, f.z > 0.5 ? uv1 : f.xy, float(uRes));
-      o.rgb = uInkAfter * (uColorSym != 0 && f.z <= 0.5 ? inkTwist(o.rgb, foldCode(f)) : o.rgb);
-      return;
-    }
-  }
+  if (uIsVel == 0) { o = inkWas(q); return; }
   mat3 Mfold = way;
   float detSign = determinant(way) < 0.0 ? -1.0 : 1.0;
-  ivec3 perm = inkHome();
-  if (uSheets != 0) perm.z = uOldSheet;
-  for (int step = 0; step < 48; step++) {
-    if (step >= uMaxFoldSteps || q.z <= uOldInradiusCosh) break;
-    int best = worstWallSim(q);
-    if (best < 0) break;
-    if (wallsTell()) perm = crossInk(perm, int(uWallInv0[best].w + 0.5));
-    if (uIsVel == 0) {
-      q = overWallSim(q, best);
-    } else {
-${OVER_WALL_KEPT_GLSL}
-    }
-  }
-  vec2 zOld = toDisc(q);
-  vec2 uvOld = zToUv(zOld, uOldDomCenter, uOldDomHalf, perm.z);
-  if (uIsVel == 0) {
-    o = sampleDyeCrispClamp(uSrc, uvOld, float(uRes));
-    o.rgb = uInkAfter * (uColorSym != 0 ? inkTurned(o.rgb, perm) : o.rgb);
-    return;
-  }
-  vec2 u = texture(uSrc, uvOld).xy;
+  vec2 u = flowWas(q, Mfold, detSign), zOld = toDisc(q);
   vec3 w1 = Mfold * e1Vec(zNew);
   vec2 cs = vec2(mdot(w1, e1Vec(zOld)), mdot(w1, e2Vec(zOld)));
   float clen = length(cs);

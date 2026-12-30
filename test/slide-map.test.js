@@ -1,19 +1,23 @@
 // slide-map.test.js — how the pattern of a hyperbolic surface lies in that of the shape that it had before a slider's step (src/slide-map.js, src/fluid-domain-slide.js), by which the fluid's ink goes with a slider. His note of Fri 18 Dec 2026, 10:09: "the
 // jets are moving nice, but they're jerky. Find a way to move this motion with less jerkiness". The class: every Length and every Twist, of the catalogue's surfaces and of forty typed names, a small step, a wide one, and from end to end; the pieces of
-// the fluid on every kind of end, cut by a hand, under Time + Color, on sheets and on tubes.
+// the fluid on every kind of end, cut by a hand, under Time + Color, on sheets and on tubes; and the card's own words for the map beside these.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { shader } from './_glsl-card.js';
+import { byTiles } from './_slid.js';
 import { rng } from './support.js';
 import { precoded } from '../tools/jets-list.mjs';
 import { cutsOf, doCut, makeModel, pan, parseSignature, refresh, setLen, setTw, settle } from '../src/model.js';
 import { FLIP_X, I3, ORIGIN, apply, dist, inv, mdot, mul, toOrigin, unitPt } from '../src/hyp.js';
-import { CUSP, coverOf, shapeNow, slideMap } from '../src/slide-map.js';
+import { COLLAR, CUSP, FUNNEL, MOST_SIDES, coverOf, shapeNow, slideMap } from '../src/slide-map.js';
 import { coshGapLe } from '../src/tile-walk.js';
 import { buildFluidDomain, picToDomMatrix, tcSetRetryMs, tcSigOf } from '../src/fluid-domain.js';
 import { foldPoint } from '../src/fluid-domain-fold.js';
-import { isSlid, middleOf, slideBetween } from '../src/fluid-domain-slide.js';
+import { isSlid, middleOf, slideBetween, slideInWindow } from '../src/fluid-domain-slide.js';
+import { WIN_BAND, WIN_DISC, WIN_UHP, fromWin, toWin } from '../src/fluid-hyp-window.js';
 import { waysBetween } from '../src/tc-inks.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
+import { SLIDE_FS, SLIDE_WINDOW_FS } from '../src/fluid-slide-shaders.js';
 
 /** The catalogue's, and typed ones: every kind of end that has a slider beside every other. */
 const TYPED = ['ooox', 'ooxx', 'xxxx', 'x*23', '22xx', 'ooooo', 'oooo', 'xxx', '33x', '*23x', 'o*23', '**2', '***', 'fff', 'off', 'o2f', '23f', '2ff', '*2223', '*22222', '*iii', '2i3i', 'iiii', 'o3i', 'ooi', '3*22', '22*i', '2*33', '*2*3', '*33*', '*|*|*', 'o33x', 'o3', 'ox', 'o*', 'xx3', 'xx*', 'xxf', '222f', '45*', '2if'];
@@ -107,17 +111,6 @@ test('what lies over a tile holds all of it, into its cusps and its funnels too'
 
 // ---- the pieces of the fluid
 
-/** Where a place of the piece that is now lies on the plane of the one that was, by the tiles over it. null: no tile holds it. */
-function by({ map, tiles }, s = 0) {
-  return (P) => {
-    let best = null, off = -1e-6;
-    for (const t of tiles[s]) {
-      const h = map.hexes[t.y], p = apply(inv(t.A), P), on = h.ends.filter((e) => e.kind >= CUSP); if (h.isFlat && h.m && !(on.length && mdot(p, h.lines[on[0].side]) < 1e-7)) continue;
-      const least = Math.min(Infinity, ...h.lines.filter((_, k) => !on.some((e) => e.side === k)).map((l) => mdot(p, l))); if (h.isFlat || least > off) { off = h.isFlat ? off : least; best = [t, p]; if (h.isFlat) break; }
-    }
-    return best && apply(best[0].B, map.hexes[best[0].y].onto(best[0].par, best[1], [0, 0, 1]));
-  };
-}
 /** [name, its assignment of Time + Color, whether a hand has cut it] */
 const PIECES = [['oo'], ['o2'], ['*2223'], ['oi'], ['22*i'], ['off'], ['23x'], ['ooo'], ['3333', '', 1], ['22222', '', 1], ['*23x'], ['22f'], ['ff'], ['f*'], ['fx'], ['*|*|*'], ['222i', '', 1], ['oo', 'c2.1.0.0.0'], ['3333', 'c3.0.1.2', 1], ['22222', 'c2.0.1.1.0', 1], ['ooo', 't2.1.0.0.0.0.0.0'], ['oof', 'c2.0.1.0.0'], ['o33', 't4.0.1.0'], ['222f', 'c2.1.0.1', 1]];
 
@@ -136,16 +129,66 @@ test('the walls of the new piece go into the group of the one before, a place in
       // (a place on another copy has the ink of its like: the two come home to one place of the piece that was, or to two that a wall of it leads between)
       for (let s = 0; s < ways.length; s++) for (let i = 0; i < 40; i++) {
         const r = 2 * Math.atanh(Math.min(0.96, Math.sqrt(R()) * b.rMaxP)), w = 6.2832 * R(), P = foldPoint(b, [Math.sinh(r) * Math.cos(w), Math.sinh(r) * Math.sin(w), Math.cosh(r)]).q; if (P[2] > Math.cosh(3.4)) continue;
-        const Q = by(on, s)(P), home = Q && foldPoint(a, Q, 60).q; assert.ok(home, `${says}: a place of the piece has no tile`);
+        const Q = byTiles(on, s)(P), home = Q && foldPoint(a, Q, 60).q; assert.ok(home, `${says}: a place of the piece has no tile`);
         for (const { g } of b.walls) {
-          const P2 = apply(g, P), Q2 = P2[2] < Math.cosh(3.6) && by(all, s)(P2); if (!Q2) continue;
+          const P2 = apply(g, P), Q2 = P2[2] < Math.cosh(3.6) && byTiles(all, s)(P2); if (!Q2) continue;
           const q = foldPoint(a, Q2, 60).q; assert.ok(Math.min(dist(home, q), ...a.walls.map((v) => dist(apply(v.g, home), q))) < 2e-4, `${says}: over a wall the ink is another`); over++;
         }
       }
-      if (way !== 'let go') { const P = apply(pb.M, ORIGIN), Q = by(all)(P); assert.ok(Q && dist(Q, apply(pa.M, ORIGIN)) < (way === 'Twist' ? 1e-6 : 0.04), `${says}: the middle has gone ${Q && dist(Q, apply(pa.M, ORIGIN))}`); }
+      if (way !== 'let go') { const P = apply(pb.M, ORIGIN), Q = byTiles(all)(P); assert.ok(Q && dist(Q, apply(pa.M, ORIGIN)) < (way === 'Twist' ? 1e-6 : 0.04), `${says}: the middle has gone ${Q && dist(Q, apply(pa.M, ORIGIN))}`); }
       if (way === 'Twist') setTw(m, c.id, c.tw, true); else setLen(m, c.id, c.len, true); refresh(m);
     }
   }
   tcClear();
   assert.ok(cases > 60 && over > 6000, `${cases} cases, ${over} places over walls`);
+});
+
+/** A motion of the picture: turned by w, then moved by u along. */
+const motion = (w, u) => mul([Math.cosh(u), 0, Math.sinh(u), 0, 1, 0, Math.sinh(u), 0, Math.cosh(u)], [Math.cos(w), -Math.sin(w), 0, Math.sin(w), Math.cos(w), 0, 0, 0, 1]);
+
+test('and over the window of finer ink, on whichever of its charts and wherever it lies, no place is without its tile, nor into a cusp or a funnel', () => {
+  const R = rng(9); let places = 0, most = 0;
+  for (const sig of ['oo', 'oi', '22*i', 'off', '22f', '***', '2i3i', 'ff']) {
+    const m = makeModel(parseSignature(sig)), [c] = cutsOf(m), a = buildFluidDomain(m); if (!c) continue; setLen(m, c.id, c.len * 1.1, true); refresh(m);
+    const b = buildFluidDomain(m), pa = picToDomMatrix(m, a), pb = picToDomMatrix(m, b), slide = slideBetween(m, a, pa, b, pb, waysBetween(a, pa, b, pb));
+    for (const [mode, center, half] of [[WIN_DISC, [0, 0], [0.9, 0.6]], [WIN_DISC, [0, 0], [0.05, 0.05]], [WIN_UHP, [0.3, 1.4], [2, 1.3]], [WIN_BAND, [0, 0], [2.4, 1.3]], [WIN_BAND, [0.4, 0.2], [0.3, 0.2]]]) for (const far of [0, 1.5, 3]) {
+      const win = { mode, center, half, Cinv: motion(6.28 * R(), far) }, laid = slideInWindow(slide, win), onto = byTiles(laid);
+      most = Math.max(most, laid.tiles[0].length);
+      for (let i = 0; i < 30; i++) {
+        const x = center[0] + (2 * R() - 1) * half[0], y = center[1] + (2 * R() - 1) * half[1]; if (mode === WIN_DISC && Math.hypot(x, y) > 0.985) continue;
+        assert.ok(onto(fromWin(mode, x, y, [0, 0, 1])), `${sig}, chart ${mode}, ${far} off, ${x.toFixed(2)}, ${y.toFixed(2)}`); places++;
+      }
+    }
+  }
+  assert.ok(places > 2400 && most < 1500, `${places} places, ${most} tiles at the most`);
+});
+
+// ---- the card's own words
+
+test('the shader has the same place as the map, to the digits of a card: inside, in a collar, past a cusp\'s horocycle and past a funnel\'s waist', () => {
+  const card = shader(SLIDE_FS), cols = (M) => [[M[0], M[3], M[6]], [M[1], M[4], M[7]], [M[2], M[5], M[8]]], full = (l, n, z) => Array.from({ length: n }, (_, i) => l[i] || z), seen = new Set(); let n = 0, worst = 0;
+  for (const sig of ['oo', '*2223', 'oi', '22*i', 'off', '23x', '***']) everySlider(sig, STEPS.wide[0], ({ was, now }) => {
+    for (const h of slideMap(now, was).hexes) {
+      if (h.isFlat) continue;
+      card.set({
+        uSides: h.m, uRigid: h.isRigid ? 1 : 0, uLine: full(h.lines.map((l, k) => [...l, h.sines[k]]), MOST_SIDES, [0, 0, 0, 0]), uCorner: full(h.corners.map((c, k) => [...c, h.sides[k].ratio]), MOST_SIDES, [0, 0, 0, 0]), uSide: full(h.sides.map((s) => [s.ch, s.sh, s.whole]), MOST_SIDES, [0, 0, 0]),
+        uEnd: h.ends.map((e) => [e.kind, e.side, e.by, e.wide]), uEndTo: h.ends.map((e) => cols(e.K)), uEndFrom: h.ends.map((e) => cols(e.Ki)),
+      });
+      const places = [...inside(h, 2, 1)];
+      for (const { kind, side } of h.ends) if (kind >= CUSP) for (const t of [0.2, 0.7]) { const p = onSide(h, side, t), l = h.lines[side]; places.push([0, unitPt([0, 1, 2].map((i) => Math.cosh(0.6) * p[i] - Math.sinh(0.6) * l[i]))]); }
+      for (const [par, p] of places) { const q = card.call('slideOnto', p, par ? -1 : 1), want = h.onto(par, p, [0, 0, 1]); worst = Math.max(worst, Math.hypot(q[0] - want[0], q[1] - want[1]) / want[2]); n++; }
+      for (const e of h.ends) seen.add(e.kind);
+    }
+  });
+  assert.ok(worst < 2e-5 && n > 400, `${n} places, the farthest ${worst.toExponential(1)} off`);
+  for (const kind of [COLLAR, CUSP, FUNNEL]) assert.ok(seen.has(kind), `no end of the kind ${kind}`);
+});
+
+test('and the shader of the window has its charts as the window has them', () => {
+  const card = shader(SLIDE_WINDOW_FS), R = rng(4);
+  for (const mode of [WIN_DISC, WIN_UHP, WIN_BAND]) for (let i = 0; i < 20; i++) {
+    const w = mode === WIN_UHP ? [3 * R() - 1.5, 0.1 + 2 * R()] : mode === WIN_BAND ? [4 * R() - 2, 2.6 * R() - 1.3] : [1.2 * R() - 0.6, 1.2 * R() - 0.6]; card.set({ uWinMode: mode });
+    const p = fromWin(mode, ...w, [0, 0, 1]), q = card.call('fromWindow', w), v = card.call('toWindow', p), u = toWin(mode, ...p, [0, 0]);
+    assert.ok(Math.hypot(q[0] - p[0], q[1] - p[1]) < 1e-4 * p[2] && Math.hypot(v[0] - u[0], v[1] - u[1]) < 1e-5 && Math.hypot(u[0] - w[0], u[1] - w[1]) < 1e-9, `chart ${mode}: ${w}`);
+  }
 });

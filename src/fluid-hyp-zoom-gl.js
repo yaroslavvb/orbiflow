@@ -22,6 +22,7 @@ import {
   HYP_ZOOM_PASSES, HYP_ZOOM_SPLAT_VEL_FS, HYP_ZOOM_SPLAT_DYE_FS, SPLAT_BLIT_FS, HYP_ZOOM_INK, HYP_ZOOM_TURN_SHOW_FS,
 } from './fluid-hyp-zoom-shaders.js';
 import { I3, WIN_UHP, shrinkAt } from './fluid-hyp-window.js';
+import { slideInWindow } from './fluid-domain-slide.js';
 export { HYP_ZOOM_TAU_S };
 export { HYP_ZOOM_SHADERS, HYP_ZOOM_SPLAT_SHADERS, HYP_ZOOM_INK_SHADERS } from './fluid-hyp-zoom-shaders.js';
 export {
@@ -280,6 +281,13 @@ export function createFluidHypZoomGL(
       return 0.85 * step / Math.max(0.04, mode === WIN_UHP ? center[1] - half[1] : shrinkAt(mode, half[0], half[1]));
     },
     childInvC: () => win.Cinv,
+    /**
+     * Under a slider: the window as it lies on the picture, its ink and the picture that is to have it as the surface has gone on, and the tiles that lie over the window (fluid-slide-gl.js, layWindow); took: that is its ink from now on. null: there is none.
+     */
+    slides(slide) {
+      const { dye } = rt.getFbos();
+      return stands() && win.halfR > 0 && dye ? { win, size: [grid.dyeW, grid.dyeH], round: goesRound(win) ? win.round : 0, own: dye.read, to: dye.write, laid: slideInWindow(slide, win), took: () => dye.swap() } : null;
+    },
     /** The part of the window's picture, 0 to 1, whose ink is coarse: what the page's meter asks (fluid-hyp-grain.js). */
     coarseInk: grain.coarse,
     /**

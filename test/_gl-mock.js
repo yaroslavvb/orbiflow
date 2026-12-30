@@ -197,6 +197,7 @@ export function createMockGl({
       events.drawsByTag.set(tag, (events.drawsByTag.get(tag) || 0) + 1);
       if (kept && curProg && lastUniforms.has(curProg)) events.uniformsByTag.set(tag, { ...lastUniforms.get(curProg) });
     },
+    drawArraysInstanced: () => gl.drawArrays(),
     drawElementsInstanced: () => {},
     uniform1i: (l, x) => { if (l && l.name === 'uDisplayUv') events.lastDisplayUvUnit = x; scalar(l, x); },
     uniform1iv: (l, v) => vector(l, kept ? Array.from(v) : v),

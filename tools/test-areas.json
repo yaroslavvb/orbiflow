@@ -317,6 +317,8 @@
     "src/fluid-shutter.js": "fluid",
     "src/fluid-spark-births.js": "fluid",
     "src/fluid-sparks-gl.js": "fluid",
+    "src/fluid-slide-gl.js": "fluid",
+    "src/fluid-slide-shaders.js": "fluid",
     "src/fluid-sphere-cube.js": "fluid",
     "src/fluid-sphere-display-shaders.js": "fluid",
     "src/fluid-sphere-far.js": "fluid",

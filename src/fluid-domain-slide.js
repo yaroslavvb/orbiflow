@@ -1,9 +1,10 @@
 // fluid-domain-slide.js — the piece of a hyperbolic surface that a slider has reshaped, laid over the piece of the shape that its ink is still on: which place of the one lies where on the other (slide-map.js), tile by tile, over all that
 // the pictures of the new one show.
 
-import { I3, ORIGIN, apply, inv, mul } from './hyp.js';
-import { slideMap, tubeMap } from './slide-map.js';
+import { I3, ORIGIN, apply, inv, mdot, mul } from './hyp.js';
+import { outerParts, slideMap, tubeMap } from './slide-map.js';
 import { standsAt } from './fluid-domain-frame.js';
+import { WIN_DISC, WIN_UHP, fromWin, toWin } from './fluid-hyp-window.js';
 import { locate } from './tile-locate.js';
 
 const isTube = (d) => d.len !== undefined;
@@ -25,12 +26,45 @@ function nearTo({ walls, domCenter: c, domHalf: h, shape }, all) {
   return (y, A) => A[8] <= most[y] && lines.every(([a, b, z, k]) => (A[2] * a + A[5] * b - A[8] * z) * k <= past[y]);
 }
 
+/** What lies farther than this from a window's middle is as small in it as a texel or two, by the rim of the disc, and there is no end to it: that is not laid (fluid-slide-gl.js, layWindow). */
+const RIM = 5.3;
+/**
+ * … and near a window of finer ink, a rectangle of one of three charts (fluid-hyp-window.js), with A in the window's own frame: by the disc that holds the hexagon, as that chart shows it. What lies beyond a hexagon's end, in a cusp or a funnel, is its tile's
+ * too, and may fill the window with no hexagon in sight: by the corners of that part (outerParts), and as much more as a line between two of them is bent there.
+ */
+function nearWindow({ mode, center: [cx, cy], half: [hx, hy] }, { hexes }, { hc }) {
+  const w = [0, 0], mid = fromWin(mode, cx, cy, [0, 0, 1]), most = hc.map(({ radius }) => Math.cosh(RIM + radius)), beside = hc.map(({ radius }) => Math.cosh(1.2 + radius)), beyond = hexes.map(outerParts), meets = (x0, x1, y0, y1) => x1 >= cx - hx && x0 <= cx + hx && y1 >= cy - hy && y0 <= cy + hy;
+  const isPartNear = (corners, A) => {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const p of corners) { const q = apply(A, p); toWin(mode, q[0], q[1], q[2], w); x0 = Math.min(x0, w[0]); x1 = Math.max(x1, w[0]); y0 = Math.min(y0, w[1]); y1 = Math.max(y1, w[1]); }
+    // (on the half-plane a cusp may stand upright, as high as it is deep)
+    const bent = (mode === WIN_DISC ? Math.max(x1 - x0, y1 - y0) : x1 - x0) / 2;
+    return meets(x0 - bent, x1 + bent, y0 - bent, y1 + bent);
+  };
+  return (y, A) => {
+    // (all that is round its middle, so that the walk from tile to tile comes by what the window lies in; and far off only what has the window's middle in such a part, however deep, or beside it)
+    const cosh = mid[2] * A[8] - mid[0] * A[2] - mid[1] * A[5], isFar = cosh > most[y], holds = ({ sides }) => sides.every((n) => mdot(mid, apply(A, n)) > -3);
+    if (cosh <= beside[y]) return true;
+    if (isFar) return beyond[y].some((part) => holds(part) && isPartNear(part.corners, A));
+    const r = hc[y].radius + 0.05, [u, v] = toWin(mode, A[2], A[5], A[8], w); let x = u, z = v, far = 0, up = 0;
+    if (mode === WIN_DISC) { const t = Math.tanh(r / 2) ** 2, k = 1 / (1 - t * (u * u + v * v)); x *= (1 - t) * k; z *= (1 - t) * k; far = up = Math.sqrt(t) * (1 - u * u - v * v) * k; }
+    else if (mode === WIN_UHP) { z = v * Math.cosh(r); far = up = v * Math.sinh(r); }
+    else { const h = Math.asinh(Math.tan(v)), hi = Math.atan(Math.sinh(h + r)), lo = Math.atan(Math.sinh(h - r)); z = (hi + lo) / 2; up = (hi - lo) / 2; far = r / Math.cosh(Math.max(0, Math.abs(h) - r)); }
+    return meets(x - far, x + far, z - up, z + up) || beyond[y].some((part) => isPartNear(part.corners, A));
+  };
+}
+
 /**
  * How the piece `b` comes by what the piece `a` has, which was of the same surface in another shape: { from: a, map: slideMap, tiles: for each of `ways` (tc-inks.js, waysBetween) those over the piece b, { y, par, A, B }, how one stands in b's frame and its like
- * in a's }. pa, pb: where the picture lies on either (picToDomMatrix). `mid`: middleOf; `all`: tiles over all that b's pictures show, and not over the piece alone.
+ * in a's; pa; one: a tile, with A in the frame of the picture, for whoever has the tiles over something else }. pa, pb: where the picture lies on either (picToDomMatrix). `mid`: middleOf; `all`: tiles over all that b's pictures show, and not over the piece alone.
  */
 export function slideBetween(model, a, pa, b, pb, ways, { mid = null, all = false } = {}) {
   const tube = isTube(b), y = tube ? 0 : b.domPants, map = tube ? tubeMap(b.len, a.len) : slideMap(b.shape, a.shape, mid);
-  const at = (d, p) => { const M = mul(p.M, standsAt(model, d)); return tube ? M : mul(M, d.shape.C[y]); }, A = mul(mul(pa.M, inv(pb.M)), at(b, pb)), B = at(a, pa), isNear = tube ? null : nearTo(b, all);
-  return { from: a, map, tiles: ways.map(({ M }) => map.tiles({ y, par: 0, A: mul(inv(M || I3), A), B }, isNear)) };
+  const at = (d) => (tube ? standsAt(model, d) : mul(standsAt(model, d), d.shape.C[y])), one = { y, par: 0, A: at(b), B: mul(pa.M, at(a)) }, A = mul(pa.M, one.A), isNear = tube ? null : nearTo(b, all);
+  return { from: a, map, pa, one, shape: b.shape, tiles: ways.map(({ M }) => map.tiles({ ...one, A: mul(inv(M || I3), A) }, isNear)) };
+}
+
+/** The same over a window that lies on the picture, `win` (newHypWin): { map, tiles }, A in the window's frame and B in that of the piece before. */
+export function slideInWindow({ map, one, shape }, win) {
+  return { map, tiles: [map.tiles({ ...one, A: mul(win.Cinv, one.A) }, shape ? nearWindow(win, map, shape) : null)] };
 }

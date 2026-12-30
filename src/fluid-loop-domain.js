@@ -6,7 +6,8 @@ import { buildFluidDomain, domainShapeKey, shapeOfKey, tcKeySuffix, picToDomMatr
 import { jetVelocityGrid } from './jet-velocity-grid.js';
 import { tcTakeUp, tcToldFrom } from './tc-kernel.js';
 import { mul, inv } from './hyp.js';
-import { waysBetween } from './tc-inks.js';
+import { specksBetween, waysBetween } from './tc-inks.js';
+import { isSlid, middleOf, slideBetween } from './fluid-domain-slide.js';
 import { readRealNow } from './perf.js';
 import { flag } from './flags.js';
 import { SLIDER_SLOW_WAIT, sliderWait, sliceSharesTurn } from './slider-pace.js';
@@ -38,13 +39,22 @@ const sameShapeH = (a, b) => !!(a && b && a.kind === 'H' && b.kind === 'H' && sh
  * Length of 22222 with each new piece, once in nine pictures and as the slider was let go of.
  */
 const laidAt = (m, a, b) => { const { st } = m, held = st._held; return st.elementary ? st.heldAt : held && held.now === st.view && shapeOfKey(a.key) !== shapeOfKey(b.key) ? held.at : undefined; };
-// (how the ink goes over from the one to the other: `M`, from the new piece's frame to the old one's, and `ways`, the same with the colours and for every sheet of the new one, tc-inks.js, waysBetween; `from` and `to`, the ways from the
-// picture into either, by which the window of finer ink goes over)
-const computeRemapH = (prevDom, nextDom, oldPic, newPic = null, m = null) => {
-  if (!prevDom || prevDom.kind !== 'H' || !nextDom || nextDom.kind !== 'H' || !oldPic || !oldPic.M) return null;
-  const np = newPic || (m ? picToDomMatrix(m, nextDom, laidAt(m, prevDom, nextDom)) : null);
-  return np && np.M ? { M: mul(oldPic.M, inv(np.M)), ways: waysBetween(prevDom, oldPic, nextDom, np), from: oldPic.M, to: np.M } : null;
-};
+/**
+ * How the ink goes over from the piece `a` to the piece `b`, both under the picture as it stands: `M`, from b's frame to a's, and `ways`, the same with the colours and for every sheet of b (tc-inks.js, waysBetween); `from` and `to`, the ways from the
+ * picture into either, by which the window of finer ink goes over. Where a slider leads from the one to the other they are of two shapes, and one motion has the pattern right in the middle of the pane alone: `slide`, how they lie tile by tile
+ * (fluid-domain-slide.js). `was`: where the picture lay on `a`, for two that no slider leads between. null: there is no way.
+ */
+function goesOver(m, a, b, was) {
+  const slid = isSlid(a, b);
+  if (a?.kind !== 'H' || b?.kind !== 'H' || !(slid || was?.M)) return null;
+  const at = laidAt(m, a, b), pa = slid ? picToDomMatrix(m, a, at) : was, pb = picToDomMatrix(m, b, at), ways = waysBetween(a, pa, b, pb);
+  return { M: mul(pa.M, inv(pb.M)), ways, from: pa.M, to: pb.M, slide: slid ? slidTo(m, a, pa, b, pb, ways) : null };
+}
+/** How the piece `b` lies over the piece `a` that a slider has made it of, and `back`: how that one lies over it, for the specks and the sparks, which stand on it. */
+function slidTo(m, a, pa, b, pb, ways) {
+  const mid = (a.middle ??= middleOf(m)), specks = specksBetween(a, b, ways[0]), back = specks.ways.map((M) => ({ M }));
+  return { ...slideBetween(m, a, pa, b, pb, ways, { mid }), back: { ...slideBetween(m, b, pb, a, pa, back, { mid }), ways: back, spread: specks.spread } };
+}
 // While the Jets run, a picture is carried into a piece under another assignment ("Time + Color") and the jets lay
 // the new one over it within seconds. While they are stopped nothing would: the picture would go on showing the old
 // offsets. It is then made anew, as a stopped print's first picture is (fluid-step.js).
@@ -151,20 +161,15 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
       resetDomainEmpty(nextKey);
       return false;
     }
-    let newPicToDom = null;
-    if (loop.fluidDomain.kind === 'H' && next.kind === 'H') {
-      const at = laidAt(m, loop.fluidDomain, next);
-      newPicToDom = picToDomMatrix(m, next, at);
-      // (the ink goes over from where it lies in this very picture. Until Sun 27 Dec 2026 it was taken as it had lain when the rebuild was put off, some nine pictures before: on the band it was not turned with its line, and where a hand
-      // had moved the picture meanwhile it fell back by as much)
-      pendingOldPicToDom = captureOldPicToDom(at) ?? pendingOldPicToDom;
-    }
+    // (the ink goes over from where it lies in this very picture. Until Sun 27 Dec 2026 it was taken as it had lain when the rebuild was put off, some nine pictures before: on the band it was not turned with its line, and where a hand
+    // had moved the picture meanwhile it fell back by as much)
+    const over = goesOver(m, loop.fluidDomain, next, captureOldPicToDom(laidAt(m, loop.fluidDomain, next)) ?? pendingOldPicToDom);
     sliceIn.printKind = deps.getPrintKind();
     stagedRebuild = {
       domain: next,
       key: nextKey,
       topo: nextTopo,
-      newPicToDom,
+      over,
       jets: null,
       needsJets: jetsSlice(devLoop, sliceIn),
     };
@@ -176,8 +181,7 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
     const staged = stagedRebuild;
     stagedRebuild = null;
     if (!loop.fluidDomain || loop.fluidDomain.kind !== staged.domain.kind || fluidDomainTopo !== staged.topo) return;
-    const remap = computeRemapH(loop.fluidDomain, staged.domain, pendingOldPicToDom, staged.newPicToDom);
-    commitDomain(m, staged.domain, staged.key, staged.topo, true, remap, staged.jets);
+    commitDomain(m, staged.domain, staged.key, staged.topo, true, staged.over, staged.jets);
     if (ui.isStale()) ui.sync();
 
     if (domainShapeKey(m) !== staged.key) {
@@ -283,7 +287,7 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
       // openDomainH, and the view may stand on another of the last piece's copies. So the ink goes over through the picture
       // as it stands. Taken over in the pieces' own coordinates, a press on fff or o∞ put another picture up in one frame)
       const stood = effectiveOldPicToDom || (keep && sameShapeH(prev, next) ? picToDomMatrix(m, prev) : null);
-      const remap = keep ? computeRemapH(prev, next, stood, null, m) : null;
+      const remap = keep ? goesOver(m, prev, next, stood) : null;
       const engage = !isClocksOverlay() || overlayEngaged();
       if (engage && !engineLive()) showEngine(true);
       commitDomain(m, next, nextKey, nextTopo, keep, remap);

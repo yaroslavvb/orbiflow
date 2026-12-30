@@ -7,7 +7,7 @@
 //   fluid-gl-context.js    the GL context, and what the card can keep
 //   fluid-gl-compile.js    the programs, and their first draws (fluid-gl-warm.js)
 //   fluid-gl-grids.js      the pictures of the fluid
-//   fluid-gl-domain.js     the piece of surface (its walls and its copies on the grids: fluid-gl-fold.js)
+//   fluid-gl-domain.js     the piece of surface (its walls and its copies on the grids: fluid-gl-fold.js; under a slider: fluid-slide-gl.js)
 //   fluid-gl-children.js   the sphere's engine, the cusps', the zoom windows, the bloom, the shock filter
 //   fluid-gl-film.js       "Time + Color": the hand on the flow, and the film run backwards
 //   fluid-gl-step.js       a step (fluid-gl-splats.js, fluid-gl-sphere-step.js, fluid-gl-child-step.js)
@@ -32,6 +32,7 @@ import { installGrids } from './fluid-gl-grids.js';
 import { installDomain } from './fluid-gl-domain.js';
 import { filmStub, installFilm } from './fluid-gl-film.js';
 import { installFar } from './fluid-gl-far.js';
+import { installSlide } from './fluid-slide-gl.js';
 import { stepFluidFrame } from './fluid-gl-step.js';
 import { installFrame } from './fluid-gl-frame.js';
 import { installPace } from './fluid-gl-pace.js';
@@ -223,6 +224,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
   installGrids(ctx);
   installChildren(ctx);
   installFar(ctx);
+  installSlide(ctx);
   const film = installFilm(ctx);
   installFrame(ctx);
   installContext(ctx);

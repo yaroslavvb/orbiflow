@@ -164,32 +164,36 @@ export const shapeNow = (geo) => ({ ...geo, st: { ...geo.st, cuts: Object.fromEn
  *   hexes                       hexOf, for each pair of pants
  *   drawn                       drawnOut
  *   tiles(first, isNear)        the tiles of now that isNear lets in, { y, par, A, B }: how the tile stands, by the frame at its middle, and how its like stands in the shape that was. `first`: one of them all, from which the
- *                               walk goes to the one nearest to the origin and out from there. isNear(y, A)
+ *                               walk goes to the one that holds the origin and out from there. isNear(y, A)
  */
 export function slideMap(now, was, mid = null) {
   const collars = collarsOf(now, was, mid), hexes = now.hc.map((_, y) => hexOf(now, was, y, collars[y])), steps = now.nb.map(() => [null, null]);
   /** The steps from a tile to those beside it, in the one shape and in the other. */
   const stepsFrom = (y, par) => (steps[y][par] ??= now.nb[y][par].map((r) => ({ y: r.y, par: r.par, a: r.Mc, b: stepOf(was, y, par, r.via).Mc })));
-  function nearest(t) {
-    for (let k = 0; k < 400; k++) {
-      const { A } = t;
-      let best = null, z = A[8] * (1 - 1e-9);
-      for (const r of stepsFrom(t.y, t.par)) { const far = A[6] * r.a[2] + A[7] * r.a[5] + A[8] * r.a[8]; if (far < z) { z = far; best = r; } }
-      if (!best) return t;
-      t = { y: best.y, par: best.par, A: mul(A, best.a), B: mul(t.B, best.b) };
+  /** Whether a tile holds the origin, what lies beyond its cusps and its funnels with it. (A flat one holds nothing beside that.) */
+  function isHome({ y, A }) {
+    const { isFlat, lines, ends } = hexes[y], p = apply(inv(A), ORIGIN), goesOn = (k) => ends.some((e) => e.side === k && e.kind >= CUSP);
+    return lines.every((l, k) => mdot(p, l) >= 0 || goesOn(k)) && (!isFlat || lines.some((_, k) => goesOn(k)));
+  }
+  const seen = new TileSet(512), isNew = ({ y, par, A }) => seen.addXYZ(y, par, A[2], A[5], A[8], TileSet.slack(A[8])), next = (t, r, A) => ({ y: r.y, par: r.par, A, B: mul(t.B, r.b) });
+  /** From a tile to the one that holds the origin: each time by the one of all that were met whose middle is the nearest. (Where a flat hexagon lies between two others the way goes over it, though the next is no nearer.) */
+  function homeFrom(first) {
+    const met = [first];
+    seen.clear(knownWithin(now)); isNew(first);
+    for (let k = 0; k < 800 && met.length; k++) {
+      let i = 0; for (let j = 1; j < met.length; j++) if (met[j].A[8] < met[i].A[8]) i = j;
+      const t = met[i]; if (isHome(t)) return t;
+      met[i] = met.at(-1); met.pop();
+      for (const r of stepsFrom(t.y, t.par)) { const to = next(t, r, mul(t.A, r.a)); if (isNew(to)) met.push(to); }
     }
-    return t;
+    return first;
   }
   function tiles(first, isNear) {
-    const from = nearest(first), out = [from], seen = new TileSet(512), known = (y, par, A) => !seen.addXYZ(y, par, A[2], A[5], A[8], TileSet.slack(A[8]));
-    seen.clear(knownWithin(now));
-    known(from.y, from.par, from.A);
-    for (let q = 0; q < out.length && out.length < 4000; q++) {
-      const t = out[q];
-      for (const r of stepsFrom(t.y, t.par)) {
-        const A = mul(t.A, r.a);
-        if (isNear(r.y, A) && !known(r.y, r.par, A)) out.push({ y: r.y, par: r.par, A, B: mul(t.B, r.b) });
-      }
+    const out = [homeFrom(first)];
+    seen.clear(knownWithin(now)); isNew(out[0]);
+    for (let q = 0; q < out.length && out.length < 4000; q++) for (const r of stepsFrom(out[q].y, out[q].par)) {
+      const A = mul(out[q].A, r.a);
+      if (isNear(r.y, A) && isNew({ y: r.y, par: r.par, A })) out.push(next(out[q], r, A));
     }
     return out;
   }
@@ -211,26 +215,34 @@ const OVER = 0.04, LONG = 0.36;
 const OUT = [0, 0.35, 0.7, 1.05, 1.4, 1.9, 2.6, 3.6, 7], NARROW = 0.08;
 /** The place x along a side of the polygon, and h over it, on the polygon's side. */
 const besideSide = (corners, line, x, h) => { const v = corners, F = frameAt(v, mcross(line, v)); return apply(F, offAxis(x, h)); };
+/** Into the cusp at the end `side` of a hexagon: (p, far), the place so far on from p towards its tip, along the lines that end there, as those of the seams on either side do. */
+function intoCusp({ m, lines }, side) {
+  const X = mcross(lines[(side + m - 1) % m], lines[(side + 1) % m]), tip = X[2] < 0 ? neg(X) : X;
+  return (p, far) => { const k = Math.sinh(far) / -mdot(p, tip), e = Math.exp(-far); return [e * p[0] + k * tip[0], e * p[1] + k * tip[1], e * p[2] + k * tip[2]]; };
+}
+/** What lies beyond each end of a hexagon in a cusp or a funnel: { corners, the farthest of them as good as on the rim; sides: the lines about it, with it on their positive side }, in the frame of the hexagon's middle. */
+export function outerParts(h) {
+  const DEEP = 12, { m, lines } = h;
+  return h.ends.filter((e) => e.kind >= CUSP && e.side >= 0).map(({ kind, side }) => {
+    const { d } = h.sides[side], at = (x, far) => besideSide(h.from[side], lines[side], x, -far);
+    const deep = kind === FUNNEL ? [at(0, DEEP), at(d / 2, DEEP), at(d, DEEP)] : [intoCusp(h, side)(at(d / 2, 0), DEEP)];
+    return { corners: [at(0, 0), at(d, 0), ...deep], sides: [neg(lines[side]), lines[(side + m - 1) % m], lines[(side + 1) % m]] };
+  });
+}
 /**
  * Triangles that hold all of a hexagon (hexOf), and what lies beyond its ends in a cusp or a funnel, with some room round it: three numbers to a corner, in the frame of its middle. Which places are the tile's own is told by its
  * sides' lines: here none is to be missed. (A tube's one tile is the whole plane, and has none.)
  */
-export function coverOf({ m, from, lines, sides, ends, isFlat }) {
-  const out = [], put = (...corners) => { for (const c of corners) out.push(c[0], c[1], c[2]); }, parts = (d, long = LONG) => Math.max(1, Math.ceil(d / long));
+export function coverOf(h) {
+  const { from, lines, sides, ends, isFlat } = h, out = [], put = (...corners) => { for (const c of corners) out.push(c[0], c[1], c[2]); }, parts = (d, long = LONG) => Math.max(1, Math.ceil(d / long));
   if (!isFlat) {
     const rim = lines.flatMap((line, k) => { const { d } = sides[k], n = parts(d); return Array.from({ length: n + 1 }, (_, j) => besideSide(from[k], line, (d * j) / n, -OVER)); });
     rim.forEach((c, j) => put(ORIGIN, c, rim[(j + 1) % rim.length]));
   }
   for (const { kind, side } of ends) {
     if (kind < CUSP || side < 0) continue;
-    const { d } = sides[side], line = lines[side], n = kind === CUSP ? 1 : parts(d, NARROW), at = (j) => -OVER + ((d + 2 * OVER) * j) / n;
-    // (into a cusp along the lines that end there, those of the seams on either side)
-    const X = mcross(lines[(side + m - 1) % m], lines[(side + 1) % m]), up = X[2] < 0 ? -1 : 1;
-    const row = (far) => Array.from({ length: n + 1 }, (_, j) => {
-      if (kind === FUNNEL) return besideSide(from[side], line, at(j), OVER - far);
-      const p = besideSide(from[side], line, j ? d + 0.2 : -0.2, 0.05), k = Math.sinh(far) / (up * -mdot(p, X)), e = Math.exp(-far);
-      return [e * p[0] + k * up * X[0], e * p[1] + k * up * X[1], e * p[2] + k * up * X[2]];
-    });
+    const { d } = sides[side], line = lines[side], n = kind === CUSP ? 1 : parts(d, NARROW), into = kind === CUSP && intoCusp(h, side);
+    const row = (far) => Array.from({ length: n + 1 }, (_, j) => (into ? into(besideSide(from[side], line, j ? d + 0.2 : -0.2, 0.05), far) : besideSide(from[side], line, -OVER + ((d + 2 * OVER) * j) / n, OVER - far)));
     OUT.map(row).reduce((was, now) => { for (let j = 0; j < n; j++) put(was[j], now[j], now[j + 1], was[j], now[j + 1], was[j + 1]); return now; });
   }
   return Float32Array.from(out);
