@@ -2,9 +2,10 @@
 // more once the picture is right. Until Tue 29 Dec 2026 the generators went by the fluid's: one in ten of the typed names with a cusp or a funnel, and every ring with four corners and more on both its edges, lacked one or some of them.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decode, makeModel, parseSignature } from '../src/model.js';
+import { cutsOf, decode, makeModel, parseSignature, setLen } from '../src/model.js';
 import { I3, mul } from '../src/hyp.js';
-import { baseFluidDomain } from '../src/fluid-domain.js';
+import { baseFluidDomain, tcPlanOn, tcSetRetryMs, tcSigOf } from '../src/fluid-domain.js';
+import { tcClear, tcInfo, tcParse, tcSet } from '../src/tc-store.js';
 import { orderWords, tcChecker, tcGroup, tcMend, tcRelations, tcRows, tcTurnings, tcWallWords } from '../src/tc-kernel.js';
 import { cayleyBall, latticeAdd, latticeHas, mapBall, permId, relationLattice, twistSums } from '../src/tc-group.js';
 import { wallsTold } from '../src/tc-walls.js';
@@ -116,4 +117,27 @@ test('and of names as long as they may be, with eight corners on a mirror and hi
   Math.hypot = (...a) => { asked++; return hypot(...a); };
   try { assert.equal(wallsTold(base).whole, false); } finally { Math.hypot = hypot; }
   assert.ok(asked < 3e6, `${asked} lengths taken`);
+});
+
+test('a tube has its walls to the last digits as well, whatever its Length: the way back over one undoes the way there, and what fits at one Length fits at all', () => {
+  // (a tube has no tiles that its walls could be told by, and needs none: each is a slide along its waist, seen from the piece's own point. They were put right twice over, and past a Length of 6.3 that took their last digits: on f∗ the
+  // two ways lay a ten-thousandth apart, and at one Length in a hundred the page said that the generators do not reach every wall, one in twenty until Tue 29 Dec 2026. So under the slider the colours came and went)
+  const lengths = Array.from({ length: 161 }, (_, i) => 0.6 + i / 25), off = {}, plain = {};
+  tcSetRetryMs(0);
+  for (const [sig, texts] of [['ff', ['c3.1', 't4.1']], ['f*', ['c3.0.1', 'c2.1.0', 't4.2.1']], ['fx', ['c3.1', 't4.1']], ['22f', ['c2.1.0', 't2.1.1']]]) {
+    const m = makeModel(parseSignature(sig)), [{ id }] = cutsOf(m);
+    for (const len of lengths) {
+      setLen(m, id, len);
+      const base = baseFluidDomain(m);
+      for (const { g } of base.walls) off[sig] = Math.max(off[sig] || 0, Math.min(...base.walls.map(({ g: h }) => Math.max(...mul(g, h).map((x, i) => Math.abs(x - I3[i]))))));
+      for (const text of texts) {
+        tcClear(); tcSet({ ...tcParse(text), sig: tcSigOf(m) });
+        if (!tcPlanOn(m, base)) (plain[sig] ??= []).push(`${text} at ${len.toFixed(2)}: ${tcInfo().problem}`);
+      }
+    }
+  }
+  tcClear();
+  assert.deepEqual(plain, {});
+  // (4.3e-3 on f∗ before)
+  for (const sig of ['ff', 'f*', 'fx']) assert.ok(off[sig] < 1e-8, `${sig}: the way there and back ends ${off[sig].toExponential(1)} beside nothing`);
 });

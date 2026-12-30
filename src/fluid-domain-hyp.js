@@ -121,7 +121,9 @@ function tubeDomain(st, key) {
   const seen = new Seen(2e-3);
   seen.add([0, 0, 1], false);
   const takeElem = (G) => {
-    const g = tidy(mul(mul(C0, G), C0inv));
+    // (a far one is kept as it is made, and so is its wall below: it is right to its last digits. Until Wed 30 Dec 2026 both were made neat, which far out costs the last seven of them, and twice over more: past a Length of 6.3 the way back
+    // over a wall of f∗ ended a ten-thousandth beside the way there, and at some Lengths no colour fitted)
+    const made = mul(mul(C0, G), C0inv), g = made[8] < FAR_KEPT ? tidy(made) : made;
     const w = [g[2], g[5], g[8]];
     if (!(w[2] > 1 + 1e-6) || !(w[2] <= Z_FAR) || !Number.isFinite(w[0] + w[1] + w[2])) return;
     const flip = det(g) < 0;
@@ -140,7 +142,7 @@ function tubeDomain(st, key) {
     }
   }
   const poly = clipKleinDomain(els);
-  const walls = collectPolyWalls(els, poly, true);
+  const walls = collectPolyWalls(els, poly, true, FAR_KEPT);
   if (!walls) return null;
 
   let rMaxP = polyMaxRadii(poly)[1];
