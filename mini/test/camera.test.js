@@ -49,18 +49,19 @@ test('the globe opens where the endless squares of Peirce were left', () => {
 });
 
 test('a plane and the balls it goes on show the pattern as near as the other did', () => {
-  const { eye, change, step } = stand('#k=*442&paused=1');
-  const start = eye.view().zoom;
-  eye.zoom(2, [30, 40]);
-  step();
-  for (const [id, zoom, middle] of [
-    ['proj', 2, true],
-    ['riemann', 2, true],
-    ['plane', 2 * start],
-  ]) {
-    change({ chart: id });
-    close(eye.pose().zoom, zoom, id);
-    if (middle) assert.deepEqual(eye.pose().pan, [0, 0], id);
+  // The plane around a mere dot goes on under the toolbar, and its ball stands beside that.
+  for (const sig of ['*442', '.', '*7.']) {
+    const { state, eye, change, reset, step } = stand(`#k=${sig}&paused=1`, wide);
+    eye.resize(362);
+    reset();
+    const start = eye.view().zoom;
+    eye.zoom(2, [30, 40]);
+    step();
+    for (const { id } of [...state.charts.slice(1), state.charts[0]]) {
+      change({ chart: id });
+      close(eye.pose().zoom, id === 'plane' ? 2 * start : 2, `${sig} ${id}`);
+      if (sig === '*442' && id !== 'plane') assert.deepEqual(eye.pose().pan, [0, 0], id);
+    }
   }
 });
 

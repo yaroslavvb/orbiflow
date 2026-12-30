@@ -35,7 +35,7 @@ export function camera(canvas, state, tell) {
   let beside = 0; // how much of the width the toolbar takes from a round picture
   const zoomFor = (z) => clamp(z, ...state.chart.zoom);
   // A view opens as large as in the full app.
-  const startOf = (chart) => chart.start ?? largerIn(room(), { ...state, chart });
+  const startOf = (chart) => chart.start ?? largerIn(room(chart), { ...state, chart });
   function panFor([x, y], zoom) {
     const most = (state.chart.pans ?? Infinity) * zoom;
     return [x, clamp(y, -most, most)];
@@ -43,7 +43,7 @@ export function camera(canvas, state, tell) {
 
   // A round picture stands in the middle of the room beside the toolbar, and one without
   // an end in the middle of the window.
-  const room = () => [size[0] - (state.chart.round ? beside : 0), size[1]];
+  const room = ({ round } = state.chart) => [size[0] - (round ? beside : 0), size[1]];
   const unit = () => Math.max(10, 0.47 * Math.min(...room()));
 
   // Stand still at a pose, until something moves it on.
