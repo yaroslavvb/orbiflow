@@ -205,9 +205,9 @@ function* layOf(plane, O, pole, rest) {
     const Q = turnNear(M), roll = Math.atan2(Q[3] - Q[1], Q[0] + Q[4]), co = Math.cos(roll), si = Math.sin(roll), up = mul([co, si, 0, -si, co, 0, 0, 0, 1], Q), tilt = tiltOf(up);
     if (!best || tilt < best.tilt - 1e-6) best = { over, up, tilt, co, si: -si, M, near: nearTo(Q, M) };
   }
-  // (on a plate with a horn and a cone point as much of the sheet rolls the one way as the other: the mean hardly tells which way up the tile lies, and it turned over in the picture as it opened. Then it lies as its pattern stands)
+  // (on a plate with a horn and a cone point as much of the sheet rolls the one way as the other: the mean hardly tells which way up the tile lies, and it turned over in the picture as it opened. Then it lies as its pattern stands, if the figure leans by no more for that: f∗∞ would go over by 177 degrees)
   const { M, co, si } = best, round = mul([-co, si, 0, -si, -co, 0, 0, 0, 1], M);
-  if (best.tilt > LEANS && nearTo(turnNear(round, true), round) > HARDLY * best.near) { const up = turnNear(M, true); best = { over: best.over, up, tilt: tiltOf(up), co: 1, si: 0 }; }
+  if (best.tilt > LEANS && nearTo(turnNear(round, true), round) > HARDLY * best.near) { const up = turnNear(M, true), tilt = tiltOf(up); if (tilt < best.tilt) best = { over: best.over, up, tilt, co: 1, si: 0 }; }
   return { lay: mul(turnBy(best.co, best.si, best.over), T), turn3: best.tilt > 1e-3 ? best.up : null, scale };
 }
 

@@ -17,8 +17,8 @@
 //   smoothed(cut, on, rest)   -> in steps (in-steps.js), a sheet of the same form, and { together, up, wrong }: for each point the number of the one it stands with (its own where it stands alone), and
 //                                whether it is on a spike (lightOf); and with `again` how much of its print is turned over at home, as a share
 //                                cut: what skin-even.js made;  on: { stand, spikes, W (skin-ball.js, ballSheet), places: the map here and at the other shapes, lines: what the sheet was cut along,
-//                                deepIn (skin-map.js), size: the figure's, again: is it a crown's that is laid out once more (skin-mouth.js), slid: the shapes all along the sliders' ways that such a one is proofed at, { many, at } (skin-map.js,
-//                                placesAt), or null where no slider moves it }
+//                                deepIn (skin-map.js), size: the figure's, again: is it a crown's that is laid out once more (skin-mouth.js), slid: the shapes all along the sliders' ways that such a one is proofed at, and home, { many, at } (skin-map.js,
+//                                placesAt), or null }
 //   lightOf(pos, tri, together, up, rest)  -> in steps too, the way out at every point, for the light
 
 import { apply, footOn, form, onSheet } from './vendor/folding/hyperbolic/h2.js';

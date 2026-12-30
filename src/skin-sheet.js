@@ -280,7 +280,11 @@ const others = (m) => {
 
 /** So long, every Length alike, and with half a turn either way, is a surface proofed at whose print slides by no rows of its sheet (skin-map.js, slipsBy). A triangle that is upright at both Twists is so between them; and the longer the cut the nearer together the Lengths, for the collar beside it is as much the narrower. */
 const LENGTHS = [LEN_MAX, 6.3, 5.5, 4.5, 3.2, 2.2, 1.5, 0.95, 0.72, LEN_MIN];
-const slidden = (m) => (Object.values(m.st.cuts).some((c) => c.vis) ? LENGTHS.map((len) => [0.5, -0.5].map((tw) => recut(m, (c) => (c.vis ? { len, tw } : {})))) : []);
+/** Those shapes; and where there are several sliders each of them moved alone, as a hand does it: to both ends of its way and a little way from home. */
+const slidden = (m) => {
+  const own = Object.values(m.st.cuts).filter((c) => c.vis), row = (len, by, one = null) => [by, -by].map((tw) => recut(m, (c) => (c.vis && (!one || c === one) ? { len, tw } : {})));
+  return [...(own.length ? LENGTHS : []).map((len) => row(len, 0.5)), ...(own.length > 1 ? own : []).flatMap((o) => [row(LEN_MAX, 0.5, o), row(1.3 * o.len, 0.2, o), row(LEN_MIN, 0.5, o)])];
+};
 
 /** More of a print than this turned over at home, as a share of it, could be seen. */
 const WRONG = 1e-7;
@@ -303,9 +307,12 @@ function* sheetPlaces(model, sheet, key, rest) {
     const by = alike ? f : skinMap(on, sheet.scene, prefer, as) || map, shapes = [], { slips } = sheet.scene;
     const maps = function* (list) { const out = []; for (const x of list) { yield* rest(); const other = skinMap(x, sheet.scene, prefer, as); if (other) out.push(other); } return out; };
     // (where the whole way of the sliders is proofed at the end, two of the four near by do to thin the sheet out)
-    for (const x of yield* maps(slips ? others(on).slice(0, 2) : others(on))) shapes.push(x.place);
+    const near = yield* maps(others(on));
+    for (const x of slips ? near.slice(0, 2) : near) shapes.push(x.place);
     const far = [];
     for (const row of slips ? slidden(on) : []) { const got = yield* maps(row); if (got.length) far.push(got); }
+    // (and at the four near by, whose Lengths are not alike, and at home itself)
+    if (slips) far.push(...near.map((x) => [x]), [by]);
     yield* rest();
     mesh = keep(meshes, at, yield* cutMesh(sheet, by, map.sliding, shapes, far.length ? { many: far.flat().length, at: placesAt(far) } : null, rest));
     // (a crown laid out once more (skin-mouth.js) whose print is turned over anywhere at home, as where the map itself runs back on itself between corners of large orders, is not: the surface has the sheet that it had without)

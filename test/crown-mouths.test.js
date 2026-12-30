@@ -51,6 +51,16 @@ test('along the sliders less of its print is turned over than was, at the worst 
   }
 });
 
+test('and so with one slider moved alone, as a hand does it: to the ends of its way and near home', () => {
+  // (the most at one place, in ten-thousandths of the figure: now, as it was until Tue 29 Dec 2026, and as it was with the sheet proofed at Lengths that are all alike only)
+  for (const [name, most, was, alike] of [['*i*ii', 15, 52, 44], ['*2i*3i', 70, 151, 107]]) {
+    const over = cutsOf(model(name)).flatMap((_, k) => [[7, 0.5], [7, -0.5], [5.5, 0.5], [5.5, -0.5], [0.6, 0.5], [0.6, -0.5]].map(([len, turn]) => { const m = model(name), c = cutsOf(m)[k]; setLen(m, c.id, len); setTw(m, c.id, turn); return 1e4 * turnedOver(wornShape(m)); })), worst = Math.max(...over);
+    assert.ok(worst < most, `${name}: ${worst.toFixed(1)} at the worst place, where it had ${was}, and ${alike}`);
+  }
+  // (with the first Length 1.3 times as long and the last Twist at 0.2 a triangle of either lay turned over)
+  for (const name of ['*3i3224*', '*2*3i5i']) { const m = model(name), ids = cutsOf(m).map((c) => c.id), last = ids.at(-1); setLen(m, ids[0], 1.3 * m.st.cuts[ids[0]].len); setTw(m, last, (m.st.cuts[last].tw || 0) + 0.2); assert.equal(turnedOver(wornShape(m)), 0, name); }
+});
+
 test('the map of such a crown runs back on itself at no place of the sliders', () => {
   // (asked of a triangle a hundredth as large about the middle of each of the mesh's own. At a Length of 4 and half a turn back 0.28 % of 22*233i lay where it did)
   for (const [name, len, turn] of [['22*233i', 4, -0.5], ['22*233i', 5.5, -0.5], ['23*46i', 5.5, -0.5], ['o*2i4i', 7, -0.5], ['22*i', 7, 0.5]]) {
@@ -108,6 +118,8 @@ test('and it opens as it did: the tile is as large as the surface, for the end o
   // (and so does one with a funnel beside it, where a mirror runs on for seven units between two points of the tile's border: its middle was thought to have more room than it has. And those whose corners lie so far out that the
   // border's points do not tell the tile's area to a tenth)
   for (const name of ['f*2i', '22*2i3i', '22*233i', 'oo*23ii', 'o66*23ii']) { const m = model(name); whole(makeOpen(m)); assert.ok(openOf(m), `${name} opens`); }
+  // (nor does the figure go over as it opens. The rule for a plate whose tile hardly tells which way up it lies, open-shape.js, was asked of the two with a funnel too, and turned them by the last number of degrees)
+  for (const [name, was] of [['f*i', 177], ['f*2i', 126], ['3*i', 29], ['i*i', 45]]) { const m = model(name); whole(makeOpen(m)); const [a, , , , b, , , , c] = openOf(m).turn3 ?? [1, 0, 0, 0, 1, 0, 0, 0, 1], turn = (Math.acos(Math.max(-1, Math.min(1, (a + b + c - 1) / 2))) * 180) / Math.PI; assert.ok(turn < 50, `${name}: the figure turns by ${turn.toFixed(0)} degrees as it opens (${was})`); }
 });
 
 test('where a mesh shows a place is told to the same digits however far out in the pattern the mesh lies', () => {
