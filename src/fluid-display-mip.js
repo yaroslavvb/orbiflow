@@ -19,6 +19,8 @@ const LIN_MIP_RES = 512;
 const lightSide = (across) => (across > 2 ? across * (LIN_MIP_RES >> 1) : across * LIN_MIP_RES);
 const LIN_MIP_FS = GLSL_HDR + `
 uniform sampler2D uSrc;
+uniform sampler2D uStars;                // (the sparks and the specks, where the ink comes without them: fluid-sparks-gl.js, apart; and how much of them is shown)
+uniform float uStarGain;
 uniform float uSide;
 uniform float uDarkMode;
 uniform float uSubStep;
@@ -31,6 +33,7 @@ void main() {
     for (int ix = 0; ix < 2; ix++) {
       vec2 uv = cellCenter + (vec2(float(ix), float(iy)) - 0.5) * uSubStep;
       vec4 c = clamp(textureLod(uSrc, uv, 0.0), vec4(0.0), vec4(1.0));
+      if (uStarGain > 0.0) { vec4 s = clamp(textureLod(uStars, uv, 0.0), vec4(0.0), vec4(1.0)) * uStarGain; c = c * (1.0 - s.a) + s; }
       float a = c.a;
       if (a > 1e-4) {
         vec3 ink = clamp(c.rgb / a, 0.0, 1.0);
@@ -93,7 +96,10 @@ export function prepareLinMip(ctx, srcObj, darkMode, wrapMode) {
     gl.clear(gl.COLOR_BUFFER_BIT);
     ctx.syncViewport(side, (side / ctx.across) * ctx.down);
     gl.useProgram(prog);
+    const stars = ctx.sparks?.apart && !ctx.filmShown?.() ? ctx.sparks.ink : null;
     gl.uniform1i(u.uSrc, srcObj.attach(0));
+    gl.uniform1i(u.uStars, stars ? stars.attach(1) : 0);
+    gl.uniform1f(u.uStarGain, stars ? ctx.sparks.inkGain : 0);
     gl.uniform1f(u.uSide, side);
     gl.uniform1f(u.uDarkMode, darkMode);
     if (u.uSubStep != null) {
