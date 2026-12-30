@@ -439,6 +439,12 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
   the live page's as well as the change's, and a small graphics card shared by several jobs gave empty ones (the same
   day). Lay the reference beside every still, and draw an outlier again on another machine before you believe it.
 - **A test of one pass is no test of the shutter** (Mon 28 Dec 2026). The first pass laid the disc's edge as it should, the second cut it off again, and every test was green. Read the picture that comes out at the end.
+- **WebGL 2 promises a shader sixteen textures, and his Pixel 10 has thirteen** (Tue 29 Dec 2026). Orbiflow Mini read
+  sixteen where time turns round. Its stand-in card allowed sixteen, every Mac drew them, and the phone refused the
+  opening view for five days: the page said so to him alone, and its report was that of a good visit. Give a stand-in
+  card the smallest number that one of his devices has told, not the one that the standard promises, and have a page
+  that falls back say so in its report. To see a view as such a phone does, answer `LINK_STATUS` with false for a
+  program that reads more, in an init script.
 - **A stand-in card counts by the length of a program's text, and a real one does not** (Mon 28 Dec 2026). The time offsets made the fluid's texts an eighth longer, and on the tape the first picture came 0.3 s later. An M4 that never saw them builds the 27 programs that differ in 2.6 and 1.3 s, where it was 3.0 and 1.4. Give the texts to a real card before a mend is built for the tape.
 - **A clean merge can make a program that no card builds, and nothing says so** (Mon 28 Dec 2026). One lane gave a shared part of the strands' shaders a call of `proj`, another had taken that part into a program without it. Git saw no clash, no error was logged,
   and every print of the joined page was painted on the 2D canvas. `test/painter-texts.test.js` reads all the texts now. After a join look at `orbiflow.disc.renderPath()` before you look at a picture.
