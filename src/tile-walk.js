@@ -6,6 +6,7 @@ import { mul, apply, inv, tx, FLIP_Y, toOrigin, ORIGIN } from './hyp.js';
 import { flag } from './flags.js';
 import { TileSet, knownWithin } from './tile-set.js';
 import { locate, tileHere, barred } from './tile-locate.js';
+import { isOnceRound } from './ring-chart.js';
 
 /** How far along the waist of an elementary surface (the line y = 0) the foot of the point p lies. */
 export const alongWaist = (p) => Math.asinh(p[0] / Math.hypot(1, p[1]));
@@ -450,6 +451,20 @@ export function tilesNear(geo, R, { from = null, max = 60000, dirCull = null, uh
     }
   } finally {
     if (_tnSeenPool.length < 4) _tnSeenPool.push(seen);
+  }
+  return out;
+}
+
+/**
+ * The tiles that stand round the conformal ring of a tube (ring-chart.js), `half` to either side of its top along the waist, and a repeat of the length `len` farther, for what a tile at the seam has on it. Those of the one repeat at the top are walked to, and
+ * each is carried from there to the others at once. (By a walk all the way round, 22f's tiles at Lengths of 5 to 7 had no digits left twenty units on: one of them was told from itself over another wall, and at some turns of the picture
+ * the walk went on to sixty thousand, for half a minute. Found Tue 29 Dec 2026, before anybody had the ring.)
+ */
+export function tilesRound(geo, { half, len }) {
+  const along = ({ Mc }) => alongWaist([Mc[2], Mc[5], Mc[8]]), top = tilesNear(geo, len / 2 + 1).filter((t) => isOnceRound(len / 2, along(t))), out = top.slice();
+  for (const t of top) {
+    const at = along(t);
+    for (let k = Math.ceil((-half - at) / len) - 1; at + k * len < half + len; k++) if (k) out.push({ y: t.y, par: t.par, M: mul(tx(k * len), t.M), Mc: mul(tx(k * len), t.Mc) });
   }
   return out;
 }

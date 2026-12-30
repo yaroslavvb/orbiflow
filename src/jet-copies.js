@@ -122,6 +122,13 @@ function eachIn(word, { n, m }) {
 }
 
 /**
+ * The place by which a nozzle of the hyperbolic plane is told to a copy: a hair ahead of the frame J, or to its left where it blows along a wall. For one that stands on a wall is in two copies at once, and it is of the one that it blows into. By its place alone it
+ * was a matter of rounding, and of what the fluid's piece is made of: where a slider takes ff in three colors past a Length of 2.28 its copies give way to walls that carry the colors, and one ball in each funnel went from blue to green (seen Tue 29 Dec 2026).
+ */
+const HAIR = 2e-4;
+export const placeAhead = (J) => [2, 5, 8].map((i) => J[i] + HAIR * (J[i - 2] + 0.3 * J[i - 1]));
+
+/**
  * Each of the nozzles of the surface's own piece in the home copy: [{ nz, moves, its }], its place there the first of `moves`, `its` what it has. It is written down on the piece (`tc.laid`), for the piece after a Cut to look it up, and with
  * the assignment (`tc.each`), for every other. No jet is laid by this. `most`: so many of them will be, the first ones.
  */
@@ -132,7 +139,7 @@ export function tellNozzles(tc, nozzles, most = Infinity) {
   for (const nz of nozzles) {
     const J = nz.J;
     if (!J.every(Number.isFinite)) continue;
-    const at = [J[2], J[5], J[8]], { vi } = tcLocate(tc, at), moves = tcMoves(tc, at), J0 = mul(moves[0].M, J), on = mul(moves[0].M, nz.on), way = homeward(tc, nz, vi), to = (x) => (way ? had(tc, way, x) : x), from = (x) => (way ? had(tc, valInv(way, tc.m), x) : x);
+    const at = tc.kind === 'H' ? placeAhead(J) : placeOf(J), { vi } = tcLocate(tc, at), moves = tcMoves(tc, at), J0 = mul(moves[0].M, J), on = mul(moves[0].M, nz.on), way = homeward(tc, nz, vi), to = (x) => (way ? had(tc, way, x) : x), from = (x) => (way ? had(tc, valInv(way, tc.m), x) : x);
     const key = nz.id, first = firstOf(tc, nz, J0);
     if (!each.of.has(key)) { const was = carriedLabel(tc, nz, on, J0); each.of.set(key, said ? said(out.length) : was ? from(was) : sharing(each, key, from(first))); }
     const its = to(each.of.get(key));

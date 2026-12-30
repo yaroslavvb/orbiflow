@@ -3,7 +3,7 @@
 
 import { bindDeepUniforms, deepAsChart, deepStepPx } from './hyp-deep-zoom.js';
 import { inv as hypInv, mul as hypMul } from './hyp.js';
-import { bindRadialUniform } from './radial-chart.js';
+import { bindRadialUniform, goesByLine } from './radial-chart.js';
 import { fluidDarkMode } from './fluid-shaders-common.js';
 import { movingScale, onePassMoments, softFlowPlan } from './fluid-quality.js';
 import { so21StepToPSU, genLog } from './vendor/motion/motion-60hz.js';
@@ -25,7 +25,7 @@ import {
 import * as plan from './plan-fluid-render.js';
 import { COS_PI_12, setMeshUniforms, bindHypChildDisplay, bindHypScreenUniforms, bindInks, bindCuspDisplay } from './fluid-display-uniforms.js';
 import { bindLinMipUniforms } from './fluid-display-mip.js';
-import { uhpPeriodPx } from './fluid-display-hyp-uv.js';
+import { bindPeriod, uhpPeriodPx } from './fluid-display-hyp-uv.js';
 import { frameShutStep, softEndOf, bindTapLight } from './fluid-display-exposure.js';
 import { countPasses } from './fluid-display-metrics.js';
 import { sourceAt, strayLight, wayBack } from './fluid-hyp-source.js';
@@ -77,8 +77,7 @@ function drawDisplayHPass(ctx, frame, F, dispH, p) {
   // (past 16 times the fine window is the picture, and the whole grid under it has a texel of many px: there no smear fades it out)
   bindHypChildDisplay(ctx, frame, u, F.hypChildOn, G.deep ? 0 : nTaps, G.deep ? 0 : p.mAlphaR, p.activePlay, source?.back ? source.E : null);
   gl.uniformMatrix3fv(u.uPicToDom, false, toColMajor3(M, ctx.mat3Scratch));
-  frame.uhpPeriod = uhpPeriodPx(currentDomain, M, G, nTaps > 1 ? prevM : null);
-  gl.uniform1f(u.uUhpPeriod, frame.uhpPeriod);
+  frame.uhpPeriod = bindPeriod(gl, u, currentDomain, M, G, nTaps > 1 ? prevM : null);
   // (what is asked of the fold once the picture is painted is asked at this frame's own pose)
   if (source?.back) frame.uhpPeriod = uhpPeriodPx(currentDomain, F.M, G);
   gl.uniform1i(u.uTaps, nTaps);
@@ -320,7 +319,7 @@ function runHypPasses(ctx, frame, F, f, p, source) {
   const { W, H, wPx, hPx, G, camera } = frame, { mainOutFbo } = F;
   const { gl, shutSharpFbo, shutTmpFbo, shutTmpSrgb } = ctx;
   const { radial, flowX, shutW, shutH } = f, { n0, n1, n2, reachT, soft } = p;
-  const fp = ctx.flowFluidHP, fu = fp.u, isUhpF = G.chartId === UHP_ID || G.chartId === BAND_ID, onStrip = isStripGeom(G), flowTapsBuf = ctx.flowTapsBuf;
+  const fp = ctx.flowFluidHP, fu = fp.u, isUhpF = G.chartId === UHP_ID || G.chartId === BAND_ID, byLine = goesByLine(G), flowTapsBuf = ctx.flowTapsBuf;
   gl.useProgram(fp.prog);
   const boundDisc = bindFlowProgram(ctx, frame, F, f, fu, source);
   let averaged = false;                    // (the sharp picture's own texture has the second of three passes later on)
@@ -353,7 +352,7 @@ function runHypPasses(ctx, frame, F, f, p, source) {
     gl.uniform1i(fu.uTaps, tapsCount);
     const dt = (tau1 - tau0) / tapsCount;
     gl.uniform1f(fu.uFirstSpan, Math.min(2, dt / Math.abs(tau0 + dt / 2)));
-    fillFlowTapMatsH(flowTapsBuf, flowX, tau0, tau1, tapsCount, isUhpF, G.cosA, G.sinA, (isUhpF || onStrip) && !camera ? radial : 0, onStrip ? afterZoom : besideZoom);
+    fillFlowTapMatsH(flowTapsBuf, flowX, tau0, tau1, tapsCount, isUhpF, G.cosA, G.sinA, (isUhpF || byLine) && !camera ? radial : 0, byLine ? afterZoom : besideZoom);
     if (rim && f.before) {
       // (beyond this step the picture is followed along the one before, as it really came)
       for (let j = Math.ceil(1 / dt - 0.5); j < tapsCount; j++) {

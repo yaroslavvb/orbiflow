@@ -20,14 +20,16 @@
 // himself (Sun 20 Dec 2026, 11:24: "I think the log radial disk should replace the client disk"), and until Sun 27 Dec the Clocks and the
 // Scrolls had none of the four: taking one of them threw him back into Poincaré's disc.
 
-import { apply3, mul3 } from './tc-group.js';
+import { apply3, invIso, mul3 } from './tc-group.js';
 import { tcLocate } from './tc-kernel.js';
 import { CLOCK_DOT, CLOCK_WHOLE, CLOCK_EDGE, CLOCK_EDGED, clockRimColor, clockRimRing, outFrom, roomAt } from './clocks.js';
 import { BAKE_HALF, KIND_WIDE, SCROLL_LAID_GLSL, bakeStep, edgeAt, fillScrollTextures, inksOf, packKinds, tellFronts } from './clocks-ball-gl.js';
-import { radialSeen, unproject } from './chart.js';
+import { bandPoint, radialSeen, unproject } from './chart.js';
 import { SCREEN_TO_Q_GLSL, DOMAIN_MAX_FOLD_STEPS } from './domain-gl-shaders.js';
-import { RADIAL_GLSL, RADIAL_PIXEL_GLSL, bindRadialUniform, radialPlaceAt, radialR } from './radial-chart.js';
+import { RADIAL_GLSL, RADIAL_PIXEL_GLSL, bindRadialUniform, goesByLine, radialPlaceAt, radialR } from './radial-chart.js';
 import { isStripGeom, stripOfPx, stripPoint } from './strip-chart.js';
+import { holeRadius, isRingGeom, ringOfPx } from './ring-chart.js';
+import { kindOn, wayOn } from './ring-copies.js';
 import { packDomainWalls } from './domain-bake.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL } from './hyp-deep-zoom.js';
 import { WALL_UBO_GLSL, worstWallGLSL } from './fluid-shaders-common.js';
@@ -108,6 +110,7 @@ float dotOn(float s, float t, float h, float size) {
 void main() {
   vec2 pos = vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y);
   float beyond = uChart == 1 ? pos.y - uUhp.x : uChart == 4 ? abs(uSize.y > uSize.x ? pos.x - uCenter.x : pos.y - uCenter.y) - 1.57079632679 * uUhp.y : length(pos - uCenter) - uRpx;
+  if (isRing()) beyond = max(beyond, uRadial.w * uRpx - length(pos - uCenter));      // (it has a hole)
   vec4 c = vec4(uGround.rgb, 1.0) * uGround.a;
   if (uRingN > 0) {
     float r = beyond + uRpx, w = 0.0;
@@ -120,11 +123,14 @@ void main() {
   if (inside <= 0.0) { o = c; return; }
   ivec2 cell = ivec2(clamp(pos / uSize, vec2(0.0), vec2(0.999)) * vec2(uSeedN));
   vec3 qPic, vx, vy;
-  // (a pixel of the geodesic strip is told from the place of its line under the cell's middle, where its way home starts: seedsOf)
-  vec2 from = uCenter, mid = (vec2(cell) + 0.5) * uSize / vec2(uSeedN);
+  // (a pixel of the geodesic strip, and of a tube's ring, is told from the place of its line under the cell's middle, where its way home starts: seedsOf. The ring is turned till that place stands at its top: up, the way out to it, is upright then)
+  vec2 from = uCenter, mid = (vec2(cell) + 0.5) * uSize / vec2(uSeedN), up = vec2(0.0, 1.0);
   if (isStrip()) from = uRadial.w > 0.5 ? vec2(from.x, mid.y) : vec2(mid.x, from.y);
-  if (uChart == 5) radialPixel(vec2(pos.x - from.x, from.y - pos.y) / uRpx, uRpx, qPic, vx, vy);
+  vec2 k = vec2(pos.x - from.x, from.y - pos.y) / uRpx, way = vec2(mid.x - uCenter.x, uCenter.y - mid.y);
+  if (isRing() && dot(way, way) > 1e-6) { up = normalize(way); k = vec2(k.x * up.y - k.y * up.x, dot(k, up)); }
+  if (uChart == 5) radialPixel(k, uRpx, qPic, vx, vy);
   else screenToQPicWithDeriv(pos, uChart, uUhp, uCenter, uRpx, qPic, vx, vy);
+  if (isRing()) { vec3 right = vx; vx = up.y * vx - up.x * vy; vy = up.x * right + up.y * vy; }
   // (a pixel by the rim, whose copy is too small to draw, is not folded: it is the ground, or nothing but mirrors)
   float mine = form(qPic, uSizeBy), unit = unitBy(mine);
   // (toward the rim of the disc the mirrors crowd in its last few px, and are the gray of one line there. A radial view has a tenth of its
@@ -212,7 +218,7 @@ export const canFoldPiece = ({ kind, walls }, G) => !!(kind === 'H' && walls && 
 export const canFold = (set, G) => !!(set && set.r > 0 && set.N < 256 && canFoldPiece(set, G));
 
 /** What the scale of a chart goes by, as a vector of the picture's model: its product with a place says how many px a unit has there (unitBy). */
-export const sizeVector = (G) => (G.chartId === BAND_ID || isStripGeom(G) ? [0, 1, 0] : G.chartId === UHP_ID ? [G.sinA, G.cosA, 1] : [0, 0, 1]);
+export const sizeVector = (G) => (G.chartId === BAND_ID || goesByLine(G) ? [0, 1, 0] : G.chartId === UHP_ID ? [G.sinA, G.cosA, 1] : [0, 0, 1]);
 /** css px to the plane's unit where that product is s. */
 function unitBy(G, s) {
   if (G.chartId === BAND_ID) return G.S / Math.sqrt(1 + s * s);
@@ -236,22 +242,31 @@ function reachOfNumbers(G, p) {
  * The card's numbers have seven places, and what they lose in a far cell's matrix is as many pixels as the cell is far (cosh) and the
  * picture large: so a cell's way is taken from as far out as costs a fiftieth of a pixel, and a pixel goes the rest by itself.
  * The geodesic strip goes on along its line, and how far a point goes for a pixel is lost to those seven places ten units along it, which his wide frame shows at half its size: there the scrolls had a fringe of noise, and two units on they were a gray cloud. So there a
- * cell's way starts at the place of the line that is under its middle (underCell), and every cell is as near then as the one in the middle of the picture.
+ * cell's way starts at the place of the line that is under its middle (underCell), and every cell is as near then as the one in the middle of the picture. And so on a tube's ring, which
+ * has up to twenty-eight of them on either side: there not even the page has the digits for a cell's way home, and it is told from the place as many whole repeats nearer by, with what those do to its colors (ring-copies.js, kindOn).
  */
 function seedsOf(set, G, T, W, H) {
-  const nx = Math.min(32, Math.max(3, Math.round(W / SEED_PX))), ny = Math.min(32, Math.max(3, Math.round(H / SEED_PX))), at = new Float32Array(12 * nx * ny), o = [0, 0, 1], isStrip = isStripGeom(G);
+  const nx = Math.min(32, Math.max(3, Math.round(W / SEED_PX))), ny = Math.min(32, Math.max(3, Math.round(H / SEED_PX))), at = new Float32Array(12 * nx * ny), o = [0, 0, 1], byLine = goesByLine(G), ring = isRingGeom(G) ? G : null, way = ring && set.N > 1 ? wayOn(set, invIso('H', T), ring.len) : 1;
   for (let j = 0, k = 0; j < ny; j++) for (let i = 0; i < nx; i++, k += 12) {
-    const x = ((i + 0.5) * W) / nx, y = ((j + 0.5) * H) / ny, along = isStrip ? stripOfPx(G, x, y)[0] : 0, from = isStrip ? mul3(T, tx(along)) : T, p = isStrip ? underCell(G, x, y, along) : pointToward(G, x, y), far = Math.max(1.5, 1.3e5 / reachOfNumbers(G, p));
+    const x = ((i + 0.5) * W) / nx, y = ((j + 0.5) * H) / ny; if (ring && isBesideRing(ring, x, y, W / nx + H / ny)) continue;
+    const along = byLine ? alongUnder(G, x, y) : 0, on = ring ? Math.round(along / ring.len) : 0, from = byLine ? mul3(T, tx(on ? along - on * ring.len : along)) : T, p = byLine ? underCell(G, x, y, along) : pointToward(G, x, y), far = Math.max(1.5, 1.3e5 / reachOfNumbers(G, p));
     if (p[2] > far) { const s = Math.sqrt((far * far - 1) / (p[2] * p[2] - 1)); o[0] = s * p[0]; o[1] = s * p[1]; o[2] = far; } else { o[0] = p[0]; o[1] = p[1]; o[2] = p[2]; }
     const loc = tcLocate(set.tc, apply3(from, o)), M = mul3(loc.f, from);
     for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) at[k + 4 * c + r] = M[3 * r + c];
-    at[k + 3] = loc.vi;
+    at[k + 3] = kindOn(set, way * on, loc.vi);
   }
   return { nx, ny, at };
 }
+/** Is nothing of a tube's ring in a cell so large about the place (x, y)? */
+const isBesideRing = (G, x, y, size) => { const far = Math.hypot(x - G.cx, y - G.cy); return far > G.Rpx + size || far < holeRadius(G) - size; };
 const SEED_PX = 64;
-/** The point under the place (x, y) of the geodesic strip, told from the place of its line that is `along` it. */
-const underCell = (G, x, y, along) => { const [s, d] = stripOfPx(G, x, y); return stripPoint(s - along, d); };
+/** How far along its line the place (x, y) of the geodesic strip lies, or of a tube's ring; and the point there, told from the place of that line that is `along` it. (Of the ring, in its hole or beside its rim, the last one there is that way.) */
+const alongUnder = (G, x, y) => (isRingGeom(G) ? ringOfPx(G, x, y) : stripOfPx(G, x, y))[0];
+function underCell(G, x, y, along) {
+  if (isStripGeom(G)) { const [s, d] = stripOfPx(G, x, y); return stripPoint(s - along, d); }
+  const [s, high] = ringOfPx(G, x, y), by = s - along, round = 2 * G.half;
+  return bandPoint(by - round * Math.round(by / round), Math.max(-1.5707, Math.min(1.5707, high)));
+}
 /** The point of the plane under a place of the picture, or, of one that lies off it, a point inside towards it. */
 function pointToward(G, x, y) {
   const u = unproject(G, x, y);
@@ -379,12 +394,12 @@ export function createFoldPainter(gl, P) {
     gl.uniform1i(u.uWallCount, F.wallCount); gl.uniform1f(u.uInradiusCosh, F.inradiusCosh);
     gl.uniform1i(u.uN, set.N); gl.uniform3fv(u.uSizeBy, sizeVector(G));
     gl.uniform3fv(u.uAt, set.q); gl.uniform3fv(u.uAlong, set.fr[0]); gl.uniform3fv(u.uAcross, set.fr[1]);
-    gl.uniform1f(u.uReach, over ? 0 : set.r); gl.uniform1f(u.uGrow, Math.exp((G.chartId === KLEIN_ID ? 1.5 : 1) * set.r));
+    gl.uniform1f(u.uReach, over ? 0 : set.r); gl.uniform1f(u.uGrow, Math.exp((G.chartId === KLEIN_ID ? 1.5 : isRingGeom(G) ? 1 + G.rn : 1) * set.r));
     gl.uniform4f(u.uGround, bg[0] / 255, bg[1] / 255, bg[2] / 255, backed ? 1 : 0); gl.uniform2f(u.uBack, tellFronts(gl, u, pic), 0);
     const { faint, tint: [red, green, blue, much] } = inksOf(dark);
     gl.uniform1f(u.uFaint, faint); gl.uniform3f(u.uTint, red, green, blue); gl.uniform1f(u.uLineA, much);
     const ink = pic.mirrors && F.mirrors ? mirrorInk4(dark, true) : null;
-    gl.uniform4f(u.uMirror, ink ? ink[0] : 0, ink ? ink[1] : 0, ink ? ink[2] : 0, ink ? ink[3] : 0); const most = markMost(pic.W, pic.H), half = 0.5 * mirrorPen(true, most), isRadial = G.chartId === RADIAL_ID, crowds = isRadial && !isStripGeom(G);      // (the strip has no rim that they could crowd to)
+    gl.uniform4f(u.uMirror, ink ? ink[0] : 0, ink ? ink[1] : 0, ink ? ink[2] : 0, ink ? ink[3] : 0); const most = markMost(pic.W, pic.H), half = 0.5 * mirrorPen(true, most), isRadial = G.chartId === RADIAL_ID, crowds = isRadial && !goesByLine(G);      // (the strip has no rim that they could crowd to, and the one mirror of a tube is the ring's waist)
     // (a triangle's mirrors, so wide of the plane's own measure, leave the middle of it bare: as much as its inner circle, that much smaller, is of the whole one)
     const room = Math.min(1e6, pic.lineRoom || 1e6) / 2, bare = Math.max(0, 1 - Math.min(room, half / Math.max(1e-6, 0.55 / F.inner)) / F.inner);
     gl.uniform3f(u.uMirrorLaw, half, crowdedAt(most).lo, room);
@@ -438,7 +453,7 @@ export function foldAt(pic, x, y) {
   const { set, G, seeds } = pic, F = foldOf(set), u = unproject(G, x, y);
   if (!u) return null;
   const part = (at, n) => Math.floor(Math.min(0.999, Math.max(0, at)) * n), i = part(x / pic.W, seeds.nx), j = part(y / pic.H, seeds.ny), cell = 12 * (seeds.nx * j + i), S = 4 * MAX_FLUID_WALLS;
-  const p = isStripGeom(G) ? underCell(G, x, y, stripOfPx(G, ((i + 0.5) * pic.W) / seeds.nx, ((j + 0.5) * pic.H) / seeds.ny)[0]) : u.p;
+  const p = goesByLine(G) ? underCell(G, x, y, alongUnder(G, ((i + 0.5) * pic.W) / seeds.nx, ((j + 0.5) * pic.H) / seeds.ny)) : u.p;
   const by3 = (at, i, v) => [0, 1, 2].map((r) => at[i + r] * v[0] + at[i + 4 + r] * v[1] + at[i + 8 + r] * v[2]), onto = (v, i) => [0, 1, 2].map((r) => F.buf[S + 4 * i + r] * v[0] + F.buf[2 * S + 4 * i + r] * v[1] + F.buf[3 * S + 4 * i + r] * v[2]);
   let q = by3(seeds.at, cell, p), by = by3(seeds.at, cell, sizeVector(G)), kind = seeds.at[cell + 3], home = false;
   q[2] = Math.sqrt(1 + q[0] * q[0] + q[1] * q[1]);

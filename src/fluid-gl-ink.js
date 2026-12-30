@@ -512,9 +512,14 @@ export function drawInkTiles(gl, fbo, w, h = w) {
 
 export const inkTilesOn = () => !!flag('fluid.inkTiles') && !!flag('fluid.batchSplat') && !!flag('fluid.fusePasses');
 
-/** Give a program of the ink its block (slot 2: the walls have 0, the passes' spots 1). */
+const seated = new WeakSet();
+/**
+ * Give a program of the ink its block (slot 2: the walls have 0, the passes' spots 1). Which of its blocks that is the card is asked once, as the program is taken: what it is told of a program stays, and an answer comes behind all that the card has been
+ * given by then. (Asked again as the last of them was put in its place, behind another painter's program, it held a first picture for 50 ms: Tue 29 Dec 2026.)
+ */
 export function bindInkBlock(gl, p) {
-  if (p && p.prog && typeof gl.getUniformBlockIndex === 'function' && typeof gl.uniformBlockBinding === 'function') {
+  if (p && p.prog && !seated.has(p.prog) && typeof gl.getUniformBlockIndex === 'function' && typeof gl.uniformBlockBinding === 'function') {
+    seated.add(p.prog);
     const at = gl.getUniformBlockIndex(p.prog, 'InkBlock');
     if (at !== undefined && at !== gl.INVALID_INDEX) gl.uniformBlockBinding(p.prog, at, 2);
   }

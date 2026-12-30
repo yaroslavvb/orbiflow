@@ -74,7 +74,7 @@ test('a surface has it whose ends flare out from one line and that is all, and n
   assert.ok(PAGE.length > 85, `${PAGE.length} surfaces`);
   for (const sig of PAGE) {
     const m = makeModel(parseSignature(sig)), is = TUBES.includes(sig), list = chartsOffered(m), way = ['disc'];
-    assert.deepEqual(list, is ? ['disc', 'log', 'band', 'geodesic'] : ['disc', 'log', 'band'], sig);
+    assert.deepEqual(list, is ? ['disc', 'log', 'band', 'geodesic', 'ring'] : ['disc', 'log', 'band'], sig);     // (and after it, since Tue 29 Dec 2026, the ring: tube-ring.test.js)
     assert.equal(defaultHypChart(m), areaOfState(m.st) < 1e-9 ? 'band' : 'disc', `${sig} opens as it did`);
     while (way.length < list.length + 1) way.push(nextChart(way.at(-1), m));
     assert.deepEqual(way, [...list, 'disc'], `${sig}: the key's round`);

@@ -184,6 +184,9 @@ uniform vec4 uEuclidU;
 uniform vec3 uEuclidT;
 uniform mat3 uRemapM;
 uniform mat3 uRemapInv;
+uniform float uHeldBy;                   // a tube on its ring or its strip, whose Length a slider has pulled: a place goes so many times as far along the waist as it stands from the place that is held, in the picture (fluid-ring-round.js, goesWithShape); else 0
+uniform mat3 uToPiece;                   // … the picture to this piece, and back
+uniform mat3 uFromPiece;
 uniform mat3 uInkAfter;                  // (from the colours of the piece before to those of this one, where walls carry any: tc-inks.js, inkBetween)
 uniform vec3 uNewSquare;
 uniform int uOldSheet;
@@ -201,7 +204,13 @@ ${REMAP_SPARKS_GLSL}
   vec2 zNew = uNewDomCenter + (uv * 2.0 - 1.0) * uNewDomHalf;
   float r2 = dot(zNew, zNew);
   if (r2 >= 0.996) zNew *= inversesqrt(r2) * sqrt(0.996);
-  vec3 q = uRemapM * fromDisc(zNew);
+  mat3 way = uRemapM;
+  if (uHeldBy != 0.0) {
+    vec3 p = uFromPiece * fromDisc(zNew);
+    float x = p.x * inversesqrt(1.0 + p.y * p.y), on = uHeldBy * sign(x) * log(abs(x) + sqrt(x * x + 1.0));
+    way = way * uToPiece * mat3(cosh(on), 0.0, sinh(on), 0.0, 1.0, 0.0, sinh(on), 0.0, cosh(on)) * uFromPiece;
+  }
+  vec3 q = way * fromDisc(zNew);
   q.z = sqrt(1.0 + q.x * q.x + q.y * q.y);
   if (uIsVel == 0) {
     if (q.z <= uOldInradiusCosh) {
@@ -218,8 +227,8 @@ ${REMAP_SPARKS_GLSL}
       return;
     }
   }
-  mat3 Mfold = uRemapM;
-  float detSign = determinant(uRemapM) < 0.0 ? -1.0 : 1.0;
+  mat3 Mfold = way;
+  float detSign = determinant(way) < 0.0 ? -1.0 : 1.0;
   ivec3 perm = inkHome();
   if (uSheets != 0) perm.z = uOldSheet;
   for (int step = 0; step < 48; step++) {

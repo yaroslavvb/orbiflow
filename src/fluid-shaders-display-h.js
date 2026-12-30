@@ -80,7 +80,7 @@ const zoomSampleH = `float ratio = exp(-uZoomLogDelta * t);
         } else {
           float radius = uRpx * ratio;
           vec2 center = uCenter + uZoomOffset * (ratio - 1.0);
-          if (length(pos - center) > radius) {
+          if (roundBeyond(length(pos - center), radius) > 0.0) {
             if (j > 0) break;
             t = 0.0;
             radius = uRpx;
@@ -113,7 +113,7 @@ void main() {` + rimSetupH(false, true) + `
 ${foldHomeGLSL('      ', 'q', ['way[wayLen++] = best;', 'q = overWallFast(q, best);'])}
     }
     vec3 qBefore = isZoom ? vec3(0.0) : uPicToDomPrev * qPic;
-    ivec3 perm0 = ivec3(uColorPerm0 + 0.5);
+    ivec3 perm0 = inkFrom();
     int used = 0;
     for (int j = 0; j < 8; j++) {
       if (j >= taps) break;
@@ -122,6 +122,7 @@ ${foldHomeGLSL('      ', 'q', ['way[wayLen++] = best;', 'q = overWallFast(q, bes
       ivec3 permTap = perm0;
       if (isZoom) {
         ${zoomSampleH}
+        permTap = inkFrom();
         qTap = mix(uPicToDom * p, uPicToDomPrev * p, t);
         qTap.z = sqrt(1.0 + dot(qTap.xy, qTap.xy));
       } else {
@@ -150,6 +151,7 @@ ${SHUT_LIGHT_GLSL}
 // line, folded on as it leaves the piece; 4 the far rim, where the walls ran out: this frame's end alone)
 const FOLD_BOTH_ENDS_GLSL = `    if (uZoomLogDelta == 0.0) {
       vec3 qPic = screenToFoldQ(pos, uChart, uUhp, uCenter, uRpx);
+      permFast = inkFrom();
       q = uPicToDom * qPic;
       q.z = sqrt(1.0 + dot(q.xy, q.xy));
       qp = uPicToDomPrev * qPic;
@@ -180,7 +182,7 @@ const QUICK_MOMENT_GLSL = `      if (tapMode == 0) {
         ${zoomSampleH}
         qTap = mix(uPicToDom * p, uPicToDomPrev * p, t);
         qTap.z = sqrt(1.0 + dot(qTap.xy, qTap.xy));
-        permTap = ivec3(uColorPerm0 + 0.5);
+        permTap = inkFrom();
       } else if (tapMode == 1) {
         float a = (float(j) + ph) * invTaps;
         vec3 v = mix(q, qp, a);
@@ -192,7 +194,7 @@ const QUICK_MOMENT_GLSL = `      if (tapMode == 0) {
         if (r2j >= 0.9995) zj *= inversesqrt(r2j) * sqrt(0.9995);
         qTap = uPicToDom * fromDisc(zj);
         qTap.z = sqrt(1.0 + dot(qTap.xy, qTap.xy));
-        permTap = ivec3(uColorPerm0 + 0.5);
+        permTap = inkFrom();
       } else if (tapMode == 3) {
         float frac = (j == 0) ? (ph * invTaps) : (1.0 / max(1e-4, float(taps - j + 1) - ph));
         vec3 v = mix(q, qp, frac);
