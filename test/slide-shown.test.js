@@ -172,7 +172,7 @@ test('on a tube\'s strip and on its ring every repeat stands where the surface h
     try {
       standOnBand(S.m); refresh(S.m); waist(); if (how.tc) assert.ok(S.loop.getDomain().tc && !!S.loop.getDomain().tc.turn === /r/.test(how.tc), says);
       if (how.print) drawnOver(S); for (let i = 0; i < 90; i++) S.picture();
-      S.at.stopped = stopped; round = null; S.picture(); const many = round === null ? 0 : Math.round(round / waist()), first = S.loop.getDomain(), share = () => { const { half, round } = S.loop.stats().hypZoomWin; return (2 * half[0]) / round; }, had = many && share(); let over = 0;
+      S.at.stopped = stopped; round = null; S.picture(); const many = round === null ? 0 : Math.round(round / waist()), first = S.loop.getDomain(), share = () => { const { half, round } = S.loop.stats().hypZoomWin; return (2 * half[0]) / round; }, high = () => { const { half, dyeH } = S.loop.stats().hypZoomWin; return (2 * half[1]) / dyeH; }, had = many && share(), fine = many && high(); let over = 0;
       for (let i = 1; i <= 45; i++) {
         if (i <= 14) S.slide('Length', S.c.len * (1 + 0.012 * i)); waist(); own = 0;
         const piece = S.loop.getDomain(), p = S.picture(); over += p.wentOver; assert.equal(p.shows, 0, `${says}: a picture has something made for it`);
@@ -184,6 +184,8 @@ test('on a tube\'s strip and on its ring every repeat stands where the surface h
       }
       // (its window is drawn out with the waist, and no ink of it is sampled)
       assert.equal(anew, 0, `${says}: the window is laid anew`);
+      // (a running print's is laid as the page lays any, in the next picture: by texels as small as before, or by one of the steps in which they go larger with a longer round)
+      if (many) assert.ok(high() < 1.13 * fine, `${says}: a texel of the window is ${(high() / fine).toFixed(3)} times as high as it was, for a waist ${(waistOf(S.loop.getDomain()) / waistOf(first)).toFixed(3)} times as long`);
       assert.ok(over === 1 && S.isAtRest() && Math.abs(waistOf(S.loop.getDomain()) - waistLength(S.m)) < 1e-9 && waistLength(S.m) > 1.15 * waistOf(first), `${says}: it went over ${over} times`);
       if (!how.level && !how.print && !how.tc?.startsWith('t') && geom !== ring1) assert.equal(many, how.rounds ?? 1, `${says}: so many repeats in a round of the window`);
     } finally { S.restore(); }

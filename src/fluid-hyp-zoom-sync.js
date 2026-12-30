@@ -283,12 +283,12 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
   /**
    * On a tube's ring and on its strip, where the waist is so many times as long by now, the window lies as much longer along it, about the place that the slider holds, which stands in the middle of the picture: so each texel of its ink is where its like has
    * gone, as the picture had it before (fluid-ring-round.js, ownScale), and none is sampled. (Laid anew over as much of the waist as it had, as the window of any other view is, it lacked what the pull had made room for: at the ends of a round there was the piece's
-   * own ink, soft, and on a stopped print it stayed: four edges in ten were gone there with a Length of 2.4 made 4.5. Wed 30 Dec 2026)
+   * own ink, soft, and on a stopped print it stayed: four edges in ten were gone there with a Length of 2.4 made 4.5. Wed 30 Dec 2026) Its texels are longer along the waist then, and as high as they were: `pitch` stays, and by that a print that runs has its window
+   * laid in the next picture. By the longer side each new piece of a pull had it coarser, both ways, for as long as the pull went on.
    */
   function drawOut(by) {
     const held = Math.asinh(win.Cinv[2]);
-    win.round *= by; win.center = [held + by * (win.center[0] - held), win.center[1]]; win.half = [by * win.half[0], win.half[1]];
-    win.halfR = Math.max(...win.half); win.pitch = Math.max((2 * win.half[0]) / grid.dyeW, (2 * win.half[1]) / grid.dyeH);
+    win.round *= by; win.center = [held + by * (win.center[0] - held), win.center[1]]; win.half = [by * win.half[0], win.half[1]]; win.halfR = Math.max(...win.half);
   }
 
   return {
