@@ -157,13 +157,16 @@ test('the features take the inks in the order of the symbol, wherever the polygo
 // The fluid reads across a wall at the home of each texel. A home outside the page
 // answers with the ink of its border, and iff, iif, of, oof and 2f* blew up.
 test('the page of a surface holds its whole cell, funnels and lunes included', () => {
-  for (const sig of [...catalog, 'fx', 'f*', '*66', 'ooooooooo']) {
+  const typed = ['fx', 'f*', '*66', 'ooooooooo', 'ooooooi', '(75)(30)(99)f', 'f*(50)(99)(99)'];
+  for (const sig of [...catalog, ...typed]) {
     const scene = withPage(surface(sig));
-    const { G, vertices, low, span, limit, project } = scene;
+    const { G, walls, vertices, low, span, limit, project } = scene;
     // Up a cusp it ends before infinity, but never before a corner. A ball was cut there on ooooooo. Nor does
-    // it go on beyond that, where the flow of a wide cell can run away.
+    // it go on beyond that, where the flow of a wide cell can run away. When it went on to a far corner in a
+    // cell with a funnel, the flow of the last two of these did.
     const corners = vertices.filter((v) => !v.ideal).map((v) => Math.hypot(...project(v)) ** 2);
-    if (G.kind === 'H') close(limit, Math.max(3.8, ...corners), sig);
+    const open = vertices.length < walls.length;
+    if (G.kind === 'H') close(limit, open ? 3.8 : Math.max(3.8, ...corners), sig);
     const homes = range(900).map((i) => {
       const u = (i + 0.5) / 900;
       const far = { S: Math.acos(1 - 2 * u), E: 4 * Math.sqrt(u), H: 2 * Math.atanh(0.99 * Math.sqrt(u)) };

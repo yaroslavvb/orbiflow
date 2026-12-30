@@ -34,10 +34,10 @@ export function withPage(scene) {
     const f = 2 / Math.max(1e-6, 1 + z);
     return [f * x, f * y];
   }
-  // Up a cusp the page ends before infinity, but not before a corner that lies farther out. (Beyond its
-  // farthest corner the flow of a very wide cell can run away.)
-  const finite = vertices.filter((v) => !v.ideal).map(project);
-  const limit = Math.max(3.8, ...finite.map(([x, y]) => x * x + y * y));
+  // Up a cusp and out in a funnel the page ends before infinity. Without a funnel it goes on to a corner that
+  // lies farther out. (Beyond that, and out in a funnel, the flow of a very wide cell can run away.)
+  const far = vertices.length < walls.length ? [] : vertices.filter((v) => !v.ideal).map(project);
+  const limit = Math.max(3.8, ...far.map(([x, y]) => x * x + y * y));
   return { ...scene, low, span, limit, project };
 }
 
