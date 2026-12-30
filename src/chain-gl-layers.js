@@ -424,7 +424,7 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
     // (nearer: 0 where the picture stands as it opens, or from farther off; else how many times nearer than its own pixels it is looked at: 1, and more for a field)
     lod: params.lod || 0, sceneR: params.sceneR || 0, nearer: params.nearer || 0,
     useBlur: !!params.useBlur, travel: params.travel || 0,
-    fluidMarks, submitted: false, generatorLine: null,
+    fluidMarks, submitted: false, generatorLine: null, told: new Map(),
     drawGround: !fluidMarks && params.drawGround !== false, drawCones: !!params.drawCones,
     drawLines, useCull: params.useCull !== false, noLines: !!params.noLines, marksOff: !!params.marksOff,
   });

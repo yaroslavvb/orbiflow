@@ -5,12 +5,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createChainGL } from '../src/chain-gl.js';
+import { bindChartProgram } from '../src/chain-gl-insts.js';
 import { flatSheetOf, isLaidFlat } from '../src/chain-gl-flat.js';
 import { programsOfScene } from '../src/chain-gl-layers.js';
 import { makeModel, pan } from '../src/model.js';
 import { hasPantsFlat, pantsCutNamesFlat, pantsOfFlat } from '../src/pants-flat.js';
 import { conesByFeature } from '../src/paint-2d.js';
 import { scene } from '../src/pattern.js';
+import { printOf } from '../src/prints.js';
 import { parseSignature } from '../src/signature.js';
 import { subtilingOf } from '../src/subtiling.js';
 import { fakeCanvas, swapGlobals } from './_dom.js';
@@ -59,7 +61,7 @@ test('a picture of the Quotient or the Pants under a flick is a dozen draws, and
   // (each strand by itself, as it was: what is counted here is what was too much)
   const [, m, collar] = PRINTS.find(([name]) => name.startsWith('*333 ')), was = pictureOf(m, asStrands(collar), { W: 443, H: 771, dpr: 2.4375, scale: 100, motion: FLICK });
   chain.render(was); calls.clear(); chain.render(was);
-  assert.ok(many((k) => /^draw(Arrays|Elements)/.test(k)) >= 100 && many(() => true) > 1500 && many((k) => k === 'bufferSubData') >= 30, `the strands of ∗333: ${many(() => true)} calls`);
+  assert.ok(many((k) => /^draw(Arrays|Elements)/.test(k)) >= 100 && many(() => true) > 800 && many((k) => k === 'bufferSubData') >= 30, `the strands of ∗333: ${many(() => true)} calls`);
 });
 
 /** The same print under no name that it is laid by: the strands' painter has it, each piece and each line by itself. */
@@ -137,4 +139,20 @@ test('the other prints of the flat plane are the strands\' as before, and a pict
   assert.equal(isLaidFlat(Object.assign([Object.assign([Object.assign([[0, 0, 1], [1, 0, 1], [1, 1, 1]], { open: true, look: 'edge', color: '#ffffff' })], { strands: true })], { ofNone: true })), false, 'a line that bends');
   assert.deepEqual([...programsOfScene({ kind: 'E', collar: subtilingOf(m) })], ['ground', 'flatSheet']);
   assert.deepEqual([...programsOfScene({ kind: 'E', collar: subtilingOf(m), cones: [{}], lines: [{}] })], ['cone', 'line', 'ground', 'flatSheet']);
+});
+
+// (The class of his note is each print that the strands lay with many draws. The Pebbles of the plane's five groups that have bands are 36 of them, in colours that the folding painter does not take: 434 numbers told of a picture for 32 of
+// them, 206 since a program is told of the chart once in it)
+test('a program that draws many times in a picture is told of the chart once, and of a picture that is another, anew', (t) => {
+  const told = [], gl = new Proxy({}, { get: (_t, k) => (/^uniform/.test(String(k)) ? (name, ...v) => told.push([name, ...v]) : () => {}) }), u = new Proxy({}, { get: (_t, k) => k }), ctx = { gl, setChartUniforms: () => told.push(['uChart']) };
+  const G = { cx: 10, cy: 20, chartId: 0 }, frame = { W: 100, H: 80, G, fboDpr: 2, sceneR: 3, chartRpx: 40, isEuclid: false, lineRoom: 5, told: new Map() }, a = { prog: 'a', u }, b = { prog: 'b', u }, bind = (...v) => { told.length = 0; bindChartProgram(ctx, ...v); return told.map(([name]) => name); };
+  const whole = ['uSize', 'uCenter', 'uRpx', 'uDpr', 'uChart', 'uPen', 'uLineRoom', 'uLinePen', 'uFadeZ'];
+  assert.deepEqual([bind(frame, a), bind(frame, a), bind(frame, b), bind(frame, a, null, false, 40, true)], [whole, ['uFadeZ'], whole, ['uFadeZ']], 'the fade goes by the strand too, and is told each time');
+  assert.deepEqual([bind(frame, a, null, true, 40), bind(frame, a)], [whole, whole], 'on the other plane, and back');
+  assert.deepEqual([bind({ ...frame, told: new Map() }, a), bind({ ...frame, told: undefined }, a), bind({ ...frame, told: undefined }, a)], [whole, whole, whole]);
+  const m = makeModel(parseSignature('xx')), collar = Object.values(printOf(m, {}, 'pebbles')), calls = new Map(), card = new Proxy(createProxyMockGl(), { get: (it, k) => { const f = it[k]; return typeof f === 'function' ? (...v) => { calls.set(k, (calls.get(k) || 0) + 1); return f(...v); } : f; } });
+  const chain = painterOn(t, fakeCanvas({ gl: card, width: 1080, height: 1880, className: 'chain-gl' })), args = pictureOf(m, collar, { W: 443, H: 771, dpr: 2.4375, scale: 100, motion: FLICK });
+  chain.render(args); calls.clear(); chain.render(args);
+  const many = [...calls].reduce((sum, [k, n]) => sum + (/^uniform/.test(k) ? n : 0), 0);
+  assert.ok(calls.get('drawArraysInstanced') >= 32 && many < 230, `the Pebbles of ××: ${calls.get('drawArraysInstanced')} draws, ${many} numbers told`);
 });
