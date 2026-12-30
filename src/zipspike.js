@@ -7,8 +7,8 @@
 // the point's colour, its mark beyond the tip.
 //
 //   spikeDims(order, R, k)        the spike of a cone point of that order on a ball of radius R, k times the figure's
-//   coneRing(patch)               where the cone points of a patch stand on their ball: { psi, k }
-//   coneDir(site, psi, index, of) the direction of point `index` of `of` from the ball's middle
+//   coneRing(patch)               where the cone points of a patch stand on their ball: { psi, k, under }
+//   coneDir(site, ring, index, of) the direction of point `index` of `of` from the ball's middle
 //   roomFor(cones)                how much room a ball with those spikes needs in its frame
 //   addSpike(scene, opts)         the spike as a part of a zipper Scene (vendor/zipper/geo/scene.js)
 
@@ -38,16 +38,20 @@ export const MARK_BEYOND = 0.07;
  * the eye sees them from the side, as on the Surface's figure. With handles or crosscaps to come, the five sites round
  * site 0 are theirs (view.js, freeSite), so the points keep to the ring between, 0.62 out, and their spikes are
  * smaller. More points than have room on their ring are smaller still.
+ * under: beside one crosscap and nothing else they lie along the lower side of the ring. The crosscap stands up on the
+ * screen in the end (vendor/zipper/zipper/lie.js, standAfter), and a point above it would stand behind it.
  */
 export function coneRing(patch) {
   const zips = patch && patch.zips ? [...patch.zips.values()] : [];
   const points = zips.filter((z) => z.kind === 'cone' || z.kind === 'cusp'), n = points.length;
-  const alone = !zips.some((z) => z.kind === 'tube' || z.kind === 'waist' || z.kind === 'cross');
+  const alone = !zips.some((z) => z.kind === 'tube' || z.kind === 'waist' || z.kind === 'cross'), under = zips.length === n + 1 && zips.some((z) => z.kind === 'cross');
   const psi = alone ? 1.2 : 0.62;
   // (the widest foot among them, at the figure's size: 0.26 of the radius; each has 2.3 feet of the ring to itself)
-  const room = n > 0 ? (2 * Math.PI * Math.sin(psi)) / n / (2.3 * 0.26) : 1;
-  return { psi, k: Math.min(alone ? 1 : 0.62, room), alone };
+  const room = n > 0 ? (stepOf({ under }, n) * Math.sin(psi)) / (2.3 * 0.26) : 1;
+  return { psi, k: Math.min(alone ? 1 : 0.62, room), alone, under };
 }
+/** How far apart two neighbours of so many points are round the ring: evenly all round it, or, if they lie under a crosscap, from its left to its right, and higher up on both sides where there are many of them. */
+const stepOf = ({ under }, of) => (under ? Math.max(Math.PI, Math.min(1.4 * Math.PI, 0.56 * (of - 1))) / Math.max(1, of - 1) : (2 * Math.PI) / of);
 
 /**
  * The screen's right and up in the world as the view opens (zipview.js: the eye at azimuth 0, 55 degrees up). The points
@@ -56,18 +60,20 @@ export function coneRing(patch) {
 export const EYE_EL = (55 * Math.PI) / 180, SCREEN_RIGHT = Object.freeze([1, 0, 0]), SCREEN_UP = Object.freeze([0, Math.sin(EYE_EL), Math.cos(EYE_EL)]);
 
 /**
- * The unit direction, from the ball's middle, of point `index` of `of` on the ring psi about a site (sites.js: its
+ * The unit direction, from the ball's middle, of point `index` of `of` on the ring (coneRing) about a site (sites.js: its
  * normal n). Round the ring they are evenly apart, and laid by the screen: straight down falls between two of them
- * (one point alone stands up; two stand left and right; three up, down left and down right).
+ * (one point alone stands up; two stand left and right; three up, down left and down right). Under a crosscap one stands
+ * to the right, two left and right, three left, down and right.
  */
-export function coneDir(site, psi, index, of) {
+export function coneDir(site, ring, index, of) {
   const n = site.n, q = n[0] * SCREEN_RIGHT[0] + n[1] * SCREEN_RIGHT[1] + n[2] * SCREEN_RIGHT[2];
   // (the site's own axes nearest the screen's: to the right, and up, which is n x right for a site that faces the eye)
   let t1 = [SCREEN_RIGHT[0] - q * n[0], SCREEN_RIGHT[1] - q * n[1], SCREEN_RIGHT[2] - q * n[2]], l1 = Math.hypot(t1[0], t1[1], t1[2]);
   if (l1 < 1e-6) { t1 = [site.e1[0], site.e1[1], site.e1[2]]; l1 = Math.hypot(t1[0], t1[1], t1[2]) || 1; }
   t1 = [t1[0] / l1, t1[1] / l1, t1[2] / l1];
   const t2 = [n[1] * t1[2] - n[2] * t1[1], n[2] * t1[0] - n[0] * t1[2], n[0] * t1[1] - n[1] * t1[0]];
-  const th = -Math.PI / 2 + ((index + 0.5) * 2 * Math.PI) / Math.max(1, of), c = Math.cos(psi), s = Math.sin(psi), ct = Math.cos(th), st = Math.sin(th);
+  const count = Math.max(1, of), th = -Math.PI / 2 + (ring.under ? (count === 1 ? Math.PI / 2 : (index - (count - 1) / 2) * stepOf(ring, count)) : ((index + 0.5) * 2 * Math.PI) / count);
+  const c = Math.cos(ring.psi), s = Math.sin(ring.psi), ct = Math.cos(th), st = Math.sin(th);
   const d = [c * n[0] + s * (ct * t1[0] + st * t2[0]), c * n[1] + s * (ct * t1[1] + st * t2[1]), c * n[2] + s * (ct * t1[2] + st * t2[2])];
   const l = Math.hypot(d[0], d[1], d[2]) || 1;
   return [d[0] / l, d[1] / l, d[2] / l];

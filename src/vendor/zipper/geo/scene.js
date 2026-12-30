@@ -5,7 +5,7 @@
 // hole it grows from are welded) and registers a function that writes the part's positions for the current state.
 //
 //   const S = new Scene();
-//   const cell = addCell(S, {...});  addTubeHalf(S, {...});  addCrosscap(S, {...});
+//   const cell = addCell(S, {...});  addTubeHalf(S, {...});
 //   const { positions, indices, round } = S.finish();   // first full update, boundary welds applied; round: what stands on a ball
 //   S.update()  -> positions                        // every animation frame
 //   S.lines()   -> line specs for R.setLines        // built from the CURRENT positions, so rims ride the mesh
@@ -228,37 +228,6 @@ export function addTubeHalf(scene, { curve, W, rt, f, n, from, meet, foot, grow,
   });
   return { end: (c) => idx(m, c) };
 }
-
-// ---------------------------------------------------------------------------------------------------------------
-// A CROSSCAP in the making: the collar of sheet round a hole, whose rim rises and is zipped to itself crosswise.
-// Chart point of (t, theta), t = 0 the rim being zipped, t = 1 the cell's rim at radius rc:
-//   open  (e = 0):  radius rh + (rc - rh) t, height 0                       a flat collar round a hole of radius rh
-//   shut  (e = 1):  radius rc t, height (1 - t^2)^2 (H + k cos 2 theta)     the cross-cap: the rim lies on the vertical
-//                   segment from H - k to H + k, each point of it met by FOUR rim points (two zipped pairs, crossing)
-// In between the two are blended; the surface is a graph over the sheet until the last instant, when it meets itself.
-/** The point (t, th) of that surface, shut so far (e: 0 .. 1), into P[q .. q + 2]; `cap`: { site, rc, rh, H, k, axis }. */
-export function putOnCap({ site, rc, rh, H, k, axis }, t, th, e, P, q) {
-  const rad = (1 - e) * (rh + (rc - rh) * t) + e * rc * t;
-  site.toWorld(rad * Math.cos(th), rad * Math.sin(th), e * Math.pow(1 - t * t, 1.6) * (H + k * crossProfile(th - axis)), P, q);
-}
-export function addCrosscap(scene, { cap, n, rim, progress }) {
-  const m = 14, base = scene.alloc(m * n);
-  const idx = (i, j) => (i === m ? rim(mod(j, n)) : base + i * n + mod(j, n));
-  for (let i = 0; i < m; i++) for (let j = 0; j < n; j++) scene.quad(idx(i, j), idx(i + 1, j), idx(i + 1, j + 1), idx(i, j + 1));
-  scene.onUpdate((P) => {
-    const e = Math.min(1, Math.max(0, progress()));
-    for (let i = 0; i < m; i++) for (let j = 0; j < n; j++) putOnCap(cap, i / m, (TAU * j) / n, e, P, 3 * idx(i, j));
-  });
-  return { seam: (j) => idx(0, j) };
-}
-
-/**
- * Height of the crosscap's seam in the chart direction th, from +1 (th = 0 or pi: the top of the crossing segment)
- * to -1 (th = +-pi/2: its bottom). cos 2 th would do; this one stays high over a wider fan of directions, so the two
- * lobes are full and the cleft between them is narrow, as in the book's drawing. Even and pi-periodic, as it must be:
- * th, -th, th + pi and pi - th land on the same point of the segment (two zipped pairs, crossing).
- */
-export function crossProfile(th) { return 1 - 2 * Math.pow(Math.abs(Math.sin(th)), 3.2); }
 
 // ---------------------------------------------------------------------------------------------------------------
 // Lines that ride the mesh.

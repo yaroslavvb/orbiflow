@@ -86,7 +86,7 @@ test('no corner and no sign of one stands on anything else, in any picture that 
       scene.finish();
       /** What stands on this ball: [what, the direction of its middle, half its width as an angle, the rim that it is]. */
       const things = [
-        ...zips.filter((z) => z.kind === 'cone' || z.kind === 'cusp').map((z) => ['a cone point', coneDir(sites[0].site, ring.psi, z.index, z.of), spikeDims(z.kind === 'cusp' ? Infinity : z.order, 1, ring.k).th0]),
+        ...zips.filter((z) => z.kind === 'cone' || z.kind === 'cusp').map((z) => ['a cone point', coneDir(sites[0].site, ring, z.index, z.of), spikeDims(z.kind === 'cusp' ? Infinity : z.order, 1, ring.k).th0]),
         ...comp.rims.map((rim, i) => ['a hole', at(look.rims.get(keys[i])), holeRadius(rim.length), rim]), ...look.caps.map((s) => ['a crosscap', at(s), SIZES.rc]),
         ...look.tubes.flatMap(({ a, b }) => [['a handle', at(a), SIZES.rt + SIZES.f], ['a handle', at(b), SIZES.rt + SIZES.f], ['a handle\'s arch', at(a).map((x, i) => x + at(b)[i]), SIZES.rt]]),
         ...crowns.flatMap(({ rim, crown }) => crown.points.map((p) => ['a corner', p.tip(), 0.1, rim])),

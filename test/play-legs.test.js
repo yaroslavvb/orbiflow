@@ -259,6 +259,15 @@ test('where they come at very unlike distances the far one takes a period more: 
   assert.ok(new Set(q.legs.list.map(({ way, time }) => (way / time).toFixed(3))).size > 1 && paces.slice(2).every((v, i) => Math.abs(v / paces[i + 1] - 1) < 0.03), paces.map((v) => v.toFixed(2)).join(' '));
 });
 
+test('on a ball a far leg that is late by a half of the period takes a whole one more, and goes no more than twice as fast as the near one; every hyperbolic surface keeps its times', () => {
+  const legs = (sig, text, dir, id = '') => { const rig = withTime(sig, text); if (id) bring(rig.m, kindsOf(rig.m).find((x) => x.id === id).p); return go(rig, dir ?? rig.ctrl.pathLineTicks()[0]).legs.list.map(({ way, time }) => `${way.toFixed(2)} in ${Math.round(100 * time) / 100}`); };
+  // (∗332 from three to three: 110 degrees the near way, and 250 once round its back, which had taken 3 s too)
+  assert.deepEqual(legs('*332', 't2.1.1.1', null, 'f0').slice(0, 2).sort(), ['1.91 in 3', '4.37 in 9']);
+  // (as on the page of before the ball's dial: ∗552 with halves by two of its mirrors, 335 with thirds by one of its dots)
+  for (const dir of ['mirror.0', 'mirror.1']) assert.deepEqual(legs('*552', 't2.1.1.1', dir).slice(0, 2).sort(), ['1.68 in 3', '4.19 in 3'], dir);
+  assert.deepEqual(legs('335', 't3.0.1', 133).sort(), ['2.87 in 6', '2.87 in 6', '3.82 in 4', '3.82 in 8']);
+});
+
 test('a dot leads from a center to the next one like it, and not past it: also where the weave knows no line there', () => {
   let dots = 0, lines = 0;
   for (const [sig, id] of [['334', 'f2'], ['3333', 'f0'], ['732', 'f0'], ['2223', 'f3'], ['22222', 'f0'], ['248', 'f1'], ['3*4', 'k0'], ['23x', 'f0'], ['*245', 'k2']]) {
@@ -415,7 +424,8 @@ test('a dot along a mirror of a ball goes as fast as the list\'s own key for tha
 });
 
 test('a swipe turns a ball into another way, and Play goes over to the pace of that one with no jump; and a rosette on Riemann\'s sphere, whose one axis has two unlike ends, goes once round in a period too', () => {
-  for (const [sig, dir, turned] of [['1', 0, 60], ['33', 90, 60], ['x', 45, 30], ['532', 0, 0]]) {
+  // (532 at 45 degrees: its dot at 0 is a way from center to center since Tue 29 Dec 2026, test/play-ball.test.js)
+  for (const [sig, dir, turned] of [['1', 0, 60], ['33', 90, 60], ['x', 45, 30], ['532', 45, 0]]) {
     let hand = false, swipe = null;
     const rig = createPlayRig(sig, { W: 1331, H: 900, deps: { getDisc: () => ({ stop() {}, hasHand: () => hand, moving: () => false, swipeInfo: () => swipe, euclidGeom: () => null, paintView: rig.paintView }) } }), q = go(rig, dir), paces = [], secs = (n) => rig.run(Math.round(60 * n), () => paces.push(q.v));
     const own = turned ? (turned * Math.PI) / 180 : PLAY.PX_PER_SEC / rig.paintView().originScale;

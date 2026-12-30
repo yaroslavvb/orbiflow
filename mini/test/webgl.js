@@ -1,14 +1,15 @@
 // A stand-in for WebGL 2, on which the renderer runs in Node. It draws nothing. But
 // it reads the text of a program, and lists the uniforms that its main() can reach, as a
 // driver does. It refuses a text that is no GLSL, a name that nobody declares, a value that does not fit, a
-// texture that is read while it is drawn into, and more textures than a card may have.
+// texture that is read while it is drawn into, and more textures than a phone takes.
 import assert from 'node:assert/strict';
 import { encode } from '../viewer/link.js';
 import { uniformsOf } from './glsl.js';
 import { stand } from './kit.js';
 
 globalThis.devicePixelRatio = 2;
-const types = { float: 'FLOAT', int: 'INT', mat3: 'FLOAT_MAT3', sampler2D: 'SAMPLER_2D' };
+const samplers = { sampler2D: 'SAMPLER_2D', sampler2DArray: 'SAMPLER_2D_ARRAY' };
+const types = { float: 'FLOAT', int: 'INT', mat3: 'FLOAT_MAT3', ...samplers };
 const lengths = { FLOAT_MAT3: 9, FLOAT_VEC2: 2, FLOAT_VEC3: 3, FLOAT_VEC4: 4 };
 // What linking makes of the text of a shader.
 function linked(code) {
@@ -54,15 +55,17 @@ export function screen() {
     useProgram: (next) => (program = next),
     bindFramebuffer: (_, buffer) => (target = buffer),
     framebufferTexture2D: (_, __, ___, texture) => (target.texture = texture),
+    framebufferTextureLayer: (_, __, texture) => (target.texture = texture),
     activeTexture: (n) => (unit = n),
     bindTexture: (_, texture) => (bound[unit] = texture),
     uniform1i: (at, n) => (at.unit = n),
     uniformMatrix3fv: (at, _, value) => fill(at, value),
     drawArrays() {
       drawn++;
-      const samplers = program.uniforms.filter((u) => u.type === 'SAMPLER_2D');
-      assert.ok(samplers.length <= 16, 'a card may have no more than 16 textures for a shader');
-      for (const { name, unit } of samplers)
+      const textures = program.uniforms.filter((u) => u.type.startsWith('SAMPLER'));
+      // WebGL promises sixteen textures for a shader, and a phone has thirteen.
+      assert.ok(textures.length <= 13, `${textures.length} textures are too many for a phone`);
+      for (const { name, unit } of textures)
         assert.ok(!target?.texture || bound['TEXTURE0' + unit] !== target.texture, name + ' is drawn into');
     },
   };

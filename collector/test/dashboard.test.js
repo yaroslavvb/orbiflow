@@ -210,7 +210,7 @@ function makeMockStore() {
         maxLongTaskMs: 88.4,
         loadContext: { v: 1, logicalCores: 8, memoryGiB: 8, cpuStatus: 'observed', cpuPeak: 'serious',
           cpuLast: 'fair', cpuUpdates: 2, cpuAgeMs: 440, lagSamples: 6, lagLate: 2, lagMaxMs: 128.5,
-          longTaskSupported: true, longTaskTotalMs: 88.4 },
+          longTaskSupported: true, longTaskTotalMs: 88.4, compositor: 0.86, compositorMax: 0.92 },
         jsErrors: 1,
         jsErrorMsgs: ['TypeError: cannot read x @page.js:123'],
         pacerDiv: 2,
@@ -1496,6 +1496,7 @@ async function run() {
     assert.match(loadText, /serious peak.*fair last/);
     assert.match(loadText, /2 of 6 late.*128.5 ms max/);
     assert.match(loadText, /1 measured.*88.4 ms total/);
+    assert.match(loadText, /The Mac’s compositor.*86 % of a core.*92 at the most/s);
     assert.doesNotMatch(await page.textContent('#inspector-body'), /Full trace unavailable/);
     const vcText = await page.textContent('#inspector-voice-context');
     assert.ok(vcText.includes('tab=pattern'), 'Voice-note context must display mainTab');
@@ -1639,6 +1640,7 @@ async function run() {
     const freeze = page.locator('#inspector-body .trace-item', { hasText: 'visual-stall' });
     await freeze.waitFor();
     assert.match(await page.textContent('#inspector-load'), /CPU pressure unknown/);
+    assert.doesNotMatch(await page.textContent('#inspector-load'), /compositor/);
     assert.equal(await page.textContent('#inspector-gpu-timing'), 'GPU timer unsupported');
     assert.match(await page.textContent('#inspector-body'), /80\.0 ms \/ 3f/);
     assert.match(await page.textContent('#inspector-pan'), /Unknown.*no pan coverage/);

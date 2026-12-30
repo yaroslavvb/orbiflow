@@ -97,6 +97,7 @@ export function renderer(canvas, rebuilt) {
   let current = {};
   let small; // whether the passes before the last one draw fewer pixels
   let sheet; // the swatch
+  const refused = []; // why views could not be built since the page opened, for the report
   // Another chart replaces only the shaders of the display. Another assignment of
   // colors or times changes the neighbors in the atlas and restarts the fluid.
   function configure({ scene, print, chart, tc }) {
@@ -131,6 +132,7 @@ export function renderer(canvas, rebuilt) {
       current = next;
     } catch (error) {
       owner.dispose();
+      refused.push(error.message);
       throw error;
     }
     rebuilt();
@@ -158,7 +160,7 @@ export function renderer(canvas, rebuilt) {
     const [width, height] = size.map((n) => Math.round(n * dpr));
     if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
     const { drawingBufferWidth: renderW, drawingBufferHeight: renderH } = gl;
-    Object.assign(picture, { solved, gpu: { ...grid, renderW, renderH } });
+    Object.assign(picture, { solved, refused, gpu: { ...grid, renderW, renderH } });
     // At rest the picture that is on the screen stays there, and the card can rest too. But draw
     // it once a second, for a browser may lose it while the page is out of sight.
     const second = Math.floor(picture.now / 1000);

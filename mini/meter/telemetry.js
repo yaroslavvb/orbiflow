@@ -97,6 +97,9 @@ function summary(pictures) {
       shutTaps: 1, // instants in a picture. The collector takes a number that is missing for a zero
     },
     diagnostics: {
+      // A phone can refuse the shaders of a view, and the page then shows another one.
+      jsErrors: last.refused.length,
+      jsErrorMsgs: last.refused.map((text) => text.slice(0, 140)), // as much as the collector keeps
       skipBreakdown: { gpuBackpressure: causes.gpu ?? 0, displayExternal: causes.screen ?? 0 },
       ui: { pageTimingOnly: !last.watched },
       zoomRange: { start: zooms[0], min: Math.min(...zooms), max: Math.max(...zooms), end: view.zoom },

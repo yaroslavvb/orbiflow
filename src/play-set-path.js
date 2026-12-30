@@ -1,4 +1,4 @@
-// play-set-path.js — Play is given another path (play-path.js), at rest or while it goes: setPath, getPath.
+// play-set-path.js — Play is given another path (play-path.js), at rest or while it goes: setPath, getPath; or the angle that it goes by once more, aimAgain; or, with the view brought home, the one that he chose, asChosen.
 
 import { isHalfPlane } from './plan-pattern.js';
 import { exactRate, normPath, pathCan } from './play-path.js';
@@ -6,7 +6,7 @@ import { reversed } from './play-keep.js';
 import { inv } from './hyp.js';
 import { computePlayDirDeg } from './play-meters.js';
 import { letGoSwipe } from './play-swipe.js';
-import { slideOf } from './play-state.js';
+import { goingSlide, slideOf } from './play-state.js';
 
 export function createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flushPendingStop, syncGo }) {
   const getPath = () => ({ rate: state.path.rate, dir: state.path.dir });
@@ -25,6 +25,7 @@ export function createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flush
     const prevRate = state.path.rate;
     const turned = (can.reverse || (deps.page.view.m?.kind === 'H' && isHalfPlane(deps.page.view.chartKind) && next.dir !== null)) && (next.rate < 0) !== (prevRate < 0);
     const aimed = can.dir && next.dir !== state.path.dir;
+    if (next.dir !== state.path.dir) state.chosen = next.dir;                // (a pace hands back the angle that is there)
     state.path = next;
     // The line of a stop (a hyperbolic surface's) is kept: turned round where the path now goes the other way.
     // Until Wed 9 Dec 2026 any change of the path let it go, and so did every pace but the page's own (goOn): at
@@ -68,7 +69,9 @@ export function createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flush
       q.sense = -(q.sense || 1);
       if (q.axis) q.axis = q.axis.map((v) => -v + 0);
       q.plan = null;
-    } else if (m && m.kind === 'E' && q.axis && !turned && !aimed) {
+    } else if (m && m.kind !== 'H' && q.axis && (!turned || m.kind === 'S') && !aimed) {
+      // (Riemann's sphere, and a ball. That one goes back along the very circle; until Tue 29 Dec 2026 it took one through its middle anew here at another pace too, and left the one that a hand had turned with it)
+      if (turned) { q.axis = q.axis.map((v) => -v + 0); q.dirDeg = computePlayDirDeg(q, m.kind); }
       q.plan = null;
     } else {
       if (aimed) {
@@ -86,5 +89,20 @@ export function createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flush
     }
   }
 
-  return { getPath, setPath };
+  /**
+   * The dot of the dial that Play goes by is pressed again. A ball that a hand has moved aside is led back to its way then (play-ball.js); and one that went straight by a point of the compass takes the way from center to center that lies there by now, whose larger dot was
+   * meant: they have one number. So it does where it had stopped. Any other picture is on its line.
+   */
+  function aimAgain() {
+    const q = goingSlide(state), m = deps.page.view.m;
+    if (!q && !state.stoppedWay?.line.kin) state.stoppedWay = null;
+    if (!q || q.resync || q.over || m?.kind !== 'S' || (q.kin && Math.abs(q.axis[2]) < 1e-3)) return;
+    goAlong(q, m, false, true);
+    deps.request();
+  }
+
+  /** Reload has brought the view home, or a place of its list to the middle (page-places.js): from there Play goes by the angle that he chose, a way from center to center, say, and not by what a hand on the ball had made of it. */
+  function asChosen() { state.path = { ...state.path, dir: state.chosen }; }
+
+  return { getPath, setPath, aimAgain, asChosen };
 }

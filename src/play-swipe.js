@@ -57,6 +57,7 @@ export function createPlaySwipe({ deps, meters, view }) {
       if (!isUhp && !liesLevel(chartKind) && !q.lead && q.resync && q.why === 'hand') { follow(q, sw); q.slipped = false; }
     } else if (m.kind === 'S') {
       follow(q, sw);
+      if (q.kin) Object.assign(q, { kin: null, over: null, about: q.kin });     // (it leaves its way from center to center: play-ball.js)
     } else if (m.kind === 'E' && !q.spin && !q.axis) {
       if (!deps.isFrieze(m)) { if (q.t) follow(q, sw); }
       else if (Math.abs(sw.dir[0]) >= 0.4) {

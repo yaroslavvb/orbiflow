@@ -74,8 +74,8 @@ export function createPlayController(deps) {
   const seen = () => { const m = deps.page.view.m; return !!m && m.kind !== 'B' && deps.isShown2() && !deps.page.layout.decomposing && !(deps.isCovered && deps.isCovered()); };
   const canPlay = () => !deps.isStill() && seen();
   const { syncAnimPause, syncGo, setPrintPaused, togglePrintPaused, isPrintPaused, restAsleep } = createPlayKeys({ deps, isOn, isAimed: () => state.path.dir !== null });
-  const { stopPlay, flushPendingStop } = createPlayStop({ deps, state, view, meters, syncGo });
-  const { getPath, setPath } = createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flushPendingStop, syncGo });
+  const { stopPlay, flushPendingStop, clearPlay } = createPlayStop({ deps, state, view, meters, syncGo });
+  const { getPath, setPath, aimAgain, asChosen } = createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flushPendingStop, syncGo });
   const { goOn, playAt } = createPlayStart({ deps, state, view, cusps, meters, isOn, canPlay, stopPlay, lineNow, riemannizeLine, applyUhpLeadToPlay, syncGo });
 
   function handOnPlay() {
@@ -275,7 +275,7 @@ export function createPlayController(deps) {
   return {
     getPlay: () => state.play,
     pausePattern, togglePrintPaused, setPrintPaused, isPrintPaused, syncAnimPause, restAsleep,
-    clearPlay: () => { state.pendingStop = null; state.play = null; state.held = null; state.lastStoppedLine = null; },
+    clearPlay,
     isOn,
     isWaiting: () => !!state.held,
     asked,
@@ -287,10 +287,12 @@ export function createPlayController(deps) {
       if (q && !q.customV) { forgetLegs(q); q.v = goSpeed(q); }
     },
     playSummary: () => (state.play ? rideSummary(state.play, deps.page.view.m?.kind) : null),
-    wayNow: () => { const q = goingSlide(state); return q && !q.lead && !q.blend && !q.resync ? wayOf(q, deps.page.view.m, deps.getDisc()) : null; },
+    wayNow: () => { const q = goingSlide(state); return q && !q.lead && !q.blend && !q.resync && !q.over ? wayOf(q, deps.page.view.m, deps.getDisc()) : null; },
     goLine,
     getPath,
     setPath,
+    aimAgain,
+    asChosen,
     pathCan: () => pathCan(pathCtx(false)),
     pathTicks,
     pathLineTicks,
