@@ -34,6 +34,7 @@ export const FILES = [
   'ripples/the-kagome-weave-one-band-of-each-colour-over-and-under-by.mjs',
   'ui/the-lists-one-entry-weave-the-kagome-weave-where-it-can-be.mjs',
   'ripples/the-weave-on-a-polygon-of-mirrors-the-corners-are-what-a.mjs',
+  'ripples/the-weave-is-one-at-every-length.mjs',
   'model/open-funnels.mjs',
   'pane/his-question-22-star-22-rings.mjs',
   'ui/the-pattern-as-the-main-window.mjs',

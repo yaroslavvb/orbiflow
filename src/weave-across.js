@@ -38,7 +38,7 @@ const WALKED = 2.4;
 const OVER_OUT = [7.3, 8.4], OWN_IN = [7, 8.3], PAIR_OUT = [7.9, 9.1];
 /** But it comes in by no more than the weave is none by the shortest line alone: by how many times the first two that cross are as long as that, on the way from a full band to none and past it. */
 const NONE = [0.2, 1.1];
-/** On a surface of one pair of pants a line that crosses itself has a band from the second length down, all of it from the first; and from the second of the others down the pair goes, once it is far longer than the shortest line. */
+/** On a surface of one pair of pants a line that crosses itself has a band from the second length down, all of it from the first; and from the second of the others down the pair goes, once it is far longer than the shortest line (and comes back where that is tiny: it runs through the middle of the picture then, and little else). */
 const OWN_SHORT = [1.4, 2], OWN_TINY = [1.15, 1.4];
 /** What crosses a line is looked for no farther than this, a pair's and a short one's: 0.3 more than it has a band, which the sliders may take from it before the next walk. */
 export const LONGEST = PAIR_OUT[1] + 0.3, LONGEST_OVER = OVER_OUT[1] + 0.3;
@@ -46,8 +46,8 @@ export const LONGEST = PAIR_OUT[1] + 0.3, LONGEST_OVER = OVER_OUT[1] + 0.3;
 const CUT_TO = 0.3, BEST_FROM = 0.5;
 /** ... if the cut is no longer than so many times the width of the short line's collar, its two sides together: nothing much shorter crosses it. From the first number to the second, by degrees. */
 const CUT_LONG = [1.5, 1.9];
-/** A small surface's bands are narrower (page-weave.js, WEAVE_NARROW), by its shortest line; where the measure is longer, by that one, but by no more than so many times the shortest: a comb of bands across a short line stays one. */
-const WIDER = 4;
+/** A small surface's bands are narrower (page-weave.js, WEAVE_NARROW), by its shortest line; where the measure is longer, by that one, but by no more than so many times the shortest: so a comb of bands across a tiny line still has gaps. */
+const WIDER = 6;
 /** Of the lines that cross themselves those no more than this many times as long as the shortest have a full band, and from the second number on none has any. (As f∞∞ opens: page-weave.js, LOOSE_NEXT) */
 const OWN = [1.02, 1.12];
 
@@ -120,7 +120,7 @@ export function fansOf(W, cs, by, lenOf, times) {
 export function measuresOf(W, first, own) {
   const least = own < Infinity ? own / OWN_AT : 0;
   if (first === Infinity) return { pair: 0, long: W.lmin, less: Math.max(W.lmin, least) };
-  const by = first / onWay(W, AT), tiny = W.single ? farBy(W, first / W.lmin) * (1 - gone(own, OWN_TINY)) : 0;
+  const by = first / onWay(W, AT), tiny = W.single ? farBy(W, first / W.lmin) * (1 - gone(own, OWN_TINY)) * gone(W.lmin, [CUT_TO, BEST_FROM]) : 0;
   return { pair: (1 - tiny) * (1 - gone(first, PAIR_OUT)), long: Math.max(W.lmin, by), less: Math.max(W.lmin, Math.min(by, least)) };
 }
 /** How far a line that crosses itself is in. clear: how much of a band two have that cross on no tiny line. (Wherever the pair goes this one has all of its band by then: one of the two makes the weave at any time) */
@@ -170,4 +170,4 @@ export const ownReach = (own, margin) => own * (OWN[1] + margin);
 /** Are lines that cross themselves in the weave, or nearly, where the first two that cross are so long, and the shortest that crosses itself `own`? */
 export const wantsOwn = (W, first, short, own) => first > OWN_IN[0] - 0.4 || wantsCut(short) || (W.single && 0.95 * own < OWN_SHORT[1]);
 /** And how long the first two may be there and have anything of the weave: they are looked for no farther. */
-export const pairReach = (W, own) => (W.single && own < OWN_TINY[0] ? 1.05 * (onWay(W, NONE[1]) + 1.1) * W.lmin : LONGEST);
+export const pairReach = (W, own) => (W.single && own < OWN_TINY[0] && W.lmin > 1.1 * BEST_FROM ? 1.05 * (onWay(W, NONE[1]) + 1.1) * W.lmin : LONGEST);
