@@ -1,6 +1,6 @@
 # The size of Orbiflow Mini
 
-The whole viewer has **9,449 lines in 110 files** on 30 December 2026, about 1,630 of them comments. Every runtime input is under this directory, and the browser loads one HTML file of about 320,000 characters, 126,000 of them the picture that the landing plays from.
+The whole viewer has **9,448 lines in 110 files** on 30 December 2026, about 1,630 of them comments. Every runtime input is under this directory, and the browser loads one HTML file of about 320,000 characters, 126,000 of them the picture that the landing plays from.
 
 | Modules, each with its folder | Files | Lines |
 | --- | ---: | ---: |
@@ -8,12 +8,12 @@ The whole viewer has **9,449 lines in 110 files** on 30 December 2026, about 1,6
 | Geometry and names: `math`, `lens`, `motions`, `fold`, `copies`, `names` | 6 | 483 |
 | Time + Color: `time-color` | 5 | 238 |
 | Camera, charts, hand, Play, exposure and timing: `camera`, `charts`, `input`, `play`, `shutter`, `timing`, `clock` | 23 | 1,967 |
-| Prints and inks: `prints`, `palette` | 20 | 1,557 |
+| Prints and inks: `prints`, `palette` | 20 | 1,556 |
 | Renderer: `render` | 6 | 645 |
 | Account of the skips, and the report: `meter` | 5 | 479 |
 | State, links and start: `main`, `viewer`, `full`, `landing`, `page.html` | 8 | 493 |
 | Controls and styles: `ui` | 17 | 1,891 |
-| **Viewer** | **110** | **9,449** |
+| **Viewer** | **110** | **9,448** |
 
 The build script adds 53 lines and `test/` about 6,600. Package metadata, documentation and generated output are not counted. esbuild and Prettier are development tools. No third-party code ships in the page.
 
@@ -84,6 +84,6 @@ The build script adds 53 lines and `test/` about 6,600. Package metadata, docume
 | 29 Dec 2026 | 9,361 | | The eleven winds of the Jets are the layers of one texture, for a phone may refuse a shader that reads sixteen, and the report says when a card has refused a view |
 | 29 Dec 2026 | 9,387 | | A jet beside a mirror and its image are one stream with small nozzles too, as in the full app. The jet knows the way to its mirror. A smaller nozzle gives its ink nearer to that and is a little longer along the jet, while the jet blows from where it did |
 | 29 Dec 2026 | 9,499 | | M and Full keep the size, the place and the inks of a view, and Play goes on along the same copy of its line, or straight on where a flick has turned it off that. One module knows how large the full app shows a chart and how much of a window its card takes. It makes a pose of a link from there and a pose for a link to it, and the camera knows nothing of links any more. While Play is on a link says in three numbers where the picture goes, which tells one copy of the path from another. That took 112 lines |
-| 30 Dec 2026 | 9,449 | | The slim streams of the Jets keep still and keep their ink. Where time turns round, the ink of which more shows has a place. The kind that is stronger round about has a start among balls alone, and a sheet twice as fine tells it, for thin streams fell between its texels and flashed. A jet beside a mirror sees it as a line, so a row of jets makes one stream with its images too, and a ball no longer stands off a mirror. The page of a cell without a funnel reaches as far as its farthest corner, and by such a corner the ink looks up its homes more finely, for the balls of ooooooo were cut there. A step of a walk that has only begun gives less ink than a whole one, for the mouths shimmered in every other picture. The first of these gave back 6 lines, and the others took 18. A pass over the Jets saved 45: a jet and its mirror are one function, the copies of a jet come from the search that Pebbles has, and what was said or done twice is said and done once. A filter and two names that were used once took 6 in the pacer and the toolbar. The other 11 are the names of an import, which stood one to a line |
+| 30 Dec 2026 | 9,448 | | The slim streams of the Jets keep still and keep their ink. Where time turns round, the ink of which more shows has a place. The kind that is stronger round about has a start among balls alone, and a sheet twice as fine tells it, for thin streams fell between its texels and flashed. A jet beside a mirror sees it as a line, so a row of jets makes one stream with its images too, and a ball reaches its image there. The page of a cell without a funnel reaches as far as its farthest corner, and by such a corner the ink looks up its homes more finely, for the balls of ooooooo were cut there. A step of a walk that has only begun gives less ink than a whole one, for the mouths shimmered in every other picture. The first of these gave back 6 lines, and the others took 17. A pass over the Jets saved 45: a jet and its mirror are one function, the copies of a jet come from the search that Pebbles has, and what was said or done twice is said and done once. A filter and two names that were used once took 6 in the pacer and the toolbar. The other 11 are the names of an import, which stood one to a line |
 
 The limit is 10,000 lines since 22 December 2026, when Minimal Slow became Orbiflow Mini, a playground for simple code that takes a feature from the full Orbiflow now and then. `npm test` fails above it. The [audit and design budget](https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/minimal/SIZE.md#earlier-audit-and-design-budget) of the rewrite, which aimed at 15,000, are in the history of this file.

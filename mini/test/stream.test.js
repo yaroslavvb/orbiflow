@@ -230,18 +230,22 @@ test('a jet that leans away from its mirror and its image give one stream, and n
   for (const sig of ['*', 'f*'])
     for (const nozzle of sizes) {
       const { functions, told } = mirrored(sig, { ...given, nozzle, progress: () => 0.2 });
-      const { fromNozzle, seenFrom, lay } = functions;
+      const { fromNozzle, mouth, seenFrom, lay } = functions;
       const inkAt = (list, at) =>
         lay([...list.map(({ i }) => i + 1), 0, 0, 0].slice(0, 4), at, at, 1, 0, 0, 1, { v: 1 })[3];
       const [one] = told;
       const others = told.filter(({ i, id }) => i !== one.i && id === one.id);
       const image = leastBy(others, ({ at }) => Math.hypot(...minus(at, one.at)));
-      const [mine, other] = [one, image].map(({ i, at, mirror, radius }) => {
+      const [mine, other] = [one, image].map(({ i, id, at, mirror, radius }) => {
         const middle = zeroOf((z) => fromNozzle(seenFrom(z, i), mirror), at, 1e-3 * radius);
         const way = seenFrom(middle, i);
-        // The nozzle went back along the line of its jet, and a ball stands no farther off than it is wide.
+        // The nozzle went back along the line of its jet, as far as its ball needs to reach its image.
         assert.ok(way[0] <= 0 && Math.abs(way[1]) < 1e-3, `${sig} has a nozzle of ${nozzle} at ${way}`);
-        assert.ok(dot(mirror, [...way, 1]) < 1.36, `${dot(mirror, [...way, 1])} radii off`);
+        assert.ok(dot(mirror, [...way, 1]) < 1.45, `${dot(mirror, [...way, 1])} radii off`);
+        // The front of a ball is still where it is when the ball stands in the place of its jet. Farther back
+        // it would not reach the ink of the round before, and a dark seam would lie between the two.
+        const [wide] = mouth(id, 0);
+        if (nozzle > 0.7) assert.ok(fromNozzle([wide, 0], mirror)[0] < 1.02 * wide, `${sig} at ${nozzle}`);
         return middle;
       });
       // From the middle of the one to that of the other there is no gap.
