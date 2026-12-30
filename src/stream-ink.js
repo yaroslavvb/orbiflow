@@ -220,19 +220,26 @@ bool zStreamCopy(inout vec3 acc, inout vec4 dom, float e2, float eb, float b2, f
 // The fluid's way back is no straight line. For a wide nozzle that is all one; past a narrow one the streams had a tooth to a step along their sides wherever the flow drew them out in width, each lay's piece being straight. So its way is taken for
 // the straight one that touches it where it comes nearest to the nozzle: e2, eb and b2 (zStreamCopy's, of the whole way) as they are for that. The way's bend is all of it less twice its first half as the flow at the texel has that, and at the
 // part t of the way the fluid was t (1 - t) of the bend short of the straight one: en and bn are its products with the texel's offset and with the way, n2 its square.
-void zStreamBent(inout float e2, inout float eb, inout float b2, float en, float bn, float n2) {
-  float t = clamp(-eb / max(b2, 1e-16), 0.0, 1.0), k, d;
-  // (nearest on the straight way; and from there on the bent one, by two of Newton's steps with the bend itself in them. Until Tue 29 Dec 2026 there was one step, which knew the way's direction alone: where the bend was as long as the nozzle is wide it
-  // ended beside the nearest place, by as much as the fluid was on in its step, and the streams of ∗2223 at 8 times had a tooth to a step along both sides, 2 px deep on his laptop. So they are 0.3 at the most)
+// (zStreamNearest: at which part of the way, from \`lo\` to one more, that is. Nearest on the straight way; and from there on the bent one, by two of Newton's steps with the bend itself in them. Until Tue 29 Dec 2026 there was one step, which knew the
+// way's direction alone: where the bend was as long as the nozzle is wide it ended beside the nearest place, by as much as the fluid was on in its step, and the streams of ∗2223 at 8 times had a tooth to a step along both sides, 2 px deep on his laptop.
+// So they are 0.3 at the most)
+float zStreamNearest(float eb, float b2, float en, float bn, float n2, float lo) {
+  float t = clamp(-eb / max(b2, 1e-16), lo, lo + 1.0);
   for (int i = 0; i < 2; i++) {
-    k = t * (1.0 - t); d = 1.0 - 2.0 * t;
-    float to = en + t * bn - k * n2, on = b2 - d * (2.0 * bn - d * n2);
-    t = clamp(t - (eb + t * b2 - k * bn - d * to) / max(on + 2.0 * to, 0.25 * on + 1e-16), 0.0, 1.0);
+    float k = t * (1.0 - t), d = 1.0 - 2.0 * t, to = en + t * bn - k * n2, on = b2 - d * (2.0 * bn - d * n2);
+    t = clamp(t - (eb + t * b2 - k * bn - d * to) / max(on + 2.0 * to, 0.25 * on + 1e-16), lo, lo + 1.0);
   }
+  return t;
+}
+// Gives also how near it came in the step before that, squared: from the one end of the way to as far again, along the same bend.
+float zStreamBent(inout float e2, inout float eb, inout float b2, float en, float bn, float n2) {
+  float t = zStreamNearest(eb, b2, en, bn, n2, 1.0), k = t * (1.0 - t), before2 = e2 + t * (2.0 * eb + t * b2) - k * (2.0 * (en + t * bn) - k * n2), d;
+  t = zStreamNearest(eb, b2, en, bn, n2, 0.0);
   k = t * t; d = 1.0 - 2.0 * t;
   e2 = max(0.0, e2 - k * (2.0 * en - k * n2));
   eb -= d * en + k * (bn - d * n2);
   b2 -= d * (2.0 * bn - d * n2);
+  return max(0.0, before2);
 }
 // The level of the nozzle's line where the stream's side goes at \`pace\`, in spot radii a sixtieth of a second (of the spot that a nozzle of the full size lays there: \`times\` those of a narrower one).
 float zStreamLevel(float pace) {

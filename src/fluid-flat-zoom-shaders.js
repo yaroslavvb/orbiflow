@@ -303,9 +303,10 @@ const E_STREAM_GLSL = `
 // e: from the copy to the texel, on the plane. mid: where the copy that gives most of the level stands in the
 // window's square (uv: where the texel does; span: the window's side). bend: zStreamBent's; l: by what the nozzle is longer than wide (asRound).
 void eStreamCopy(inout vec3 acc, inout vec4 dom, inout vec2 mid, vec2 uv, float span, vec2 e, vec2 back, vec2 bend, float back2, float cut, float inv, float times, vec2 l) {
-  float e2 = dot(e, e), eb = dot(e, back), b2 = back2;
-  if (times > 1.0) { vec2 a = asRound(e, l), w = asRound(back, l), n = asRound(bend, l); e2 = dot(a, a); eb = dot(a, w); b2 = dot(w, w); zStreamBent(e2, eb, b2, dot(a, n), dot(w, n), dot(n, n)); }
+  float e2 = dot(e, e), eb = dot(e, back), b2 = back2, before2 = -1.0, had = acc.z;
+  if (times > 1.0) { vec2 a = asRound(e, l), w = asRound(back, l), n = asRound(bend, l); e2 = dot(a, a); eb = dot(a, w); b2 = dot(w, w); before2 = zStreamBent(e2, eb, b2, dot(a, n), dot(w, n), dot(n, n)); }
   if (zStreamCopy(acc, dom, e2, cut * eb, cut * cut * b2, inv, times)) { mid = uv - e / span; dom.w = 1.0 - dot(l, l); }
+  if (before2 >= 0.0) acc.z = had + exp(-min(40.0, before2 * inv));
 }
 // The way to where a texel's fluid was when ink was last laid, by the flow at the middle of that way, as the dye's own
 // trace goes (runZoomPdeStep).

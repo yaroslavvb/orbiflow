@@ -166,10 +166,13 @@ const blows = (two, whole = 1 / 6, before = two, stretch = 1 / 48) => ({
   uWindAt: [0, 2].flatMap((n) => Array.from({ length: STRETCHES }, (_, i) => [n, n + 1, Math.min(1, ((i + 0.5) * stretch) / whole)]).flat()),
 });
 const STILL = { size: [64, 64], at: () => [0, 0, 0, 1] };
-/** The five lists of the mouths' places of a walk whose nozzles are narrow: `of(list, i)` the i-th place of the first film's, the second's and the full size's, and `long(i)` by what it is longer than wide in the two films, a round one where nothing is said. */
-const fiveLists = (of, long = () => [0, 0, 0]) => table(PLACES_WIDE, 5, (i, j) => (j < 3 ? of(j, i) : [...long(i), 0]));
+/** The five lists of the mouths' places of a walk whose nozzles are narrow: `of(list, i)` the i-th place of the first film's, the second's and the full size's, and `long(i, film)` by what it is longer than wide in each of the two, a round one where nothing is said. */
+const fiveLists = (of, long = () => [0, 0, 0]) => table(PLACES_WIDE, 5, (i, j) => (j < 3 ? of(j, i) : [...long(i, j - 3), 0]));
 const probe = glsl(GLSL_HDR + 'uniform vec2 uAt; uniform float uSince; out vec4 o; out vec4 home_;' + WALK_GLSL + `
 void main() { vec2 p; float bare; vec4 ink = walk(uAt, uSince, 1.0, 0, p, bare); o = ink; home_ = vec4(p, bare, 1.0); }`);
+/** The same walk over the film a period before, which stands under the first in every table: of one mouth. */
+const probeBefore = glsl(GLSL_HDR + 'uniform vec2 uAt; uniform float uSince; out vec4 o;' + WALK_GLSL + `
+void main() { vec2 p; float bare; o = walk(uAt, uSince, 1.0, 1, p, bare); }`);
 
 test('the list of the mouths that are near each place: the nearest four, the nearest first, and none where none reaches', () => {
   for (const [sig, text] of [['*442', 't2.0.0.r0'], ['*642', 't2.r0.0.0'], ['432', 't2.r0.0'], ['*∞∞', 't2.r0.0']]) {
@@ -275,15 +278,16 @@ test('a narrow mouth in a wind has a stream as full as that of one of the full s
 
 test('a narrow mouth that stands open lays in the walk what one of the full size lays there: black ink, as wide, as fast and at the place that this has; and half open it is half way there', () => {
   // (three lists of places, one under the other: those of the narrow nozzles for each of the two films, and those of the full size)
-  const wind = { at: () => [0.45, 0.12, 0, 1] }, wide = 0.05, narrow = [0.99, 0.35], full = [1.03, 0.37], places = (...list) => fiveLists((j) => [...list[j].map(wrap), 0, 1 / 16]);
+  const wind = { at: () => [0.45, 0.12, 0, 1] }, wide = 0.05, narrow = [0.99, 0.35], full = [1.03, 0.37], long = [0.4, 0.3], places = (of, by = 0) => fiveLists((j) => [...of[j].map(wrap), 0, 1 / 16], () => [...long.map((x) => by * x), 0]);
   const lays = (at, rate, laid, of) => probe({ ...BARE, ...blows([wind, wind]), uNear: table(1, 1, () => [1, 0, 0, 0]), uPlaces: of, uLaid: table(STRETCHES, 1, () => laid), uInkRate: [rate, rate], uAt: at, uSince: 6 / 48 }, [0.5, 0.5]).o;
   let inked = 0, half = 0;
   for (let k = 0; k < 160; k++) {
-    const at = [0.95 + 0.2 * wrap(0.7548776662 * k), 0.28 + 0.2 * wrap(0.569840291 * k)], want = lays(at, 1, [0, 0, 0, wide], places(full, full, full));
+    const at = [0.95 + 0.2 * wrap(0.7548776662 * k), 0.28 + 0.2 * wrap(0.569840291 * k)], want = lays(at, 1, [0, 0, 0, wide], places([full, full, full]));
     for (const size of [0.8, 0.2]) {
-      assert.deepEqual(lays(at, 1 / size, [-1, 0, 0, wide], places(narrow, narrow, full)), want, `${at} at ${size}`);
-      // (half open: its place is half way, though the two lie on either side of where the piece begins again, and it is laid as fast as a nozzle so wide)
-      const mid = narrow.map((x, i) => (x + full[i]) / 2), its = 0.5 + 0.5 * size, a = lays(at, 1 / size, [-0.5, 0, 0, its * wide], places(narrow, narrow, full)), b = lays(at, 1 / its, [0, 0, 0, its * wide], places(mid, mid, mid));
+      // (though the narrow one is longer than wide: open, it is as round as that)
+      assert.deepEqual(lays(at, 1 / size, [-1, 0, 0, wide], places([narrow, narrow, full], 1)), want, `${at} at ${size}`);
+      // (half open: its place is half way, though the two lie on either side of where the piece begins again, it is laid as fast as a nozzle so wide, and it is told half of what the narrow one is longer by)
+      const mid = narrow.map((x, i) => (x + full[i]) / 2), its = 0.5 + 0.5 * size, a = lays(at, 1 / size, [-0.5, 0, 0, its * wide], places([narrow, narrow, full], 1)), b = lays(at, 1 / its, [0, 0, 0, its * wide], places([mid, mid, mid], 0.5));
       assert.ok(far(a, b) < 1e-6, `${at} at ${size}, half open: ${a}, and ${b}`); half += b[3] > 0.1;
     }
     assert.ok(want[0] === 0 && want[1] === 0 && want[2] === 0); inked += want[3] > 0.1;
@@ -297,8 +301,8 @@ test('a mouth that is longer along its jet lays in the walk what a round one wou
   assert.ok(far(asRound(jet), jet.map((x) => x / LONG)) < 1e-12 && far(asRound([0.8, 0.6]), [0.8, 0.6]) < 1e-12);
   let inked = 0, worst = 0;
   for (const along of [0.5, 0.2, 0, -0.3]) for (const across of [0, 0.45]) {
-    const wind = jet.map((x, i) => along * x + across * [0.8, 0.6][i]), lays = (off, w, long) => { const v = { at: () => [...w, 0, 1] }; return probe({ ...BARE, ...blows([v, v]), uNear: table(1, 1, () => [1, 0, 0, 0]), uPlaces: fiveLists(() => [...mouth, 0, 1 / 16], () => [...long, 0]), uLaid: table(STRETCHES, 1, () => [...colour, 0.4 * wide]), uInkRate: [2.5, 2.5], uAt: mouth.map((x, i) => x + off[i]), uSince: since }, [0.5, 0.5]).o[3]; };
-    for (let k = 0; k < 60; k++) { const off = [wrap(0.7548776662 * k), wrap(0.569840291 * k)].map((x, i) => 0.12 * (x - 0.5) + 0.5 * since * wind[i]), got = lays(off, wind, l), want = lays(asRound(off), asRound(wind), [0, 0]); worst = Math.max(worst, Math.abs(got - want)); inked += want > 0.1; }
+    const wind = jet.map((x, i) => along * x + across * [0.8, 0.6][i]), lays = (off, w, long, film = 0) => { const v = { at: () => [...w, 0, 1] }; return (film ? probeBefore : probe)({ ...BARE, ...blows([v, v]), uNear: table(1, 1, () => [1, 0, 0, 0]), uPlaces: fiveLists(() => [...mouth, 0, 1 / 16], (_, k) => (k === film ? [...long, 0] : [0, 0.9, 0])), uLaid: table(STRETCHES, 2, () => [...colour, 0.4 * wide]), uInkRate: [2.5, 2.5], uAt: mouth.map((x, i) => x + off[i]), uSince: since }, [0.5, 0.5]).o[3]; };
+    for (let k = 0; k < 60; k++) { const off = [wrap(0.7548776662 * k), wrap(0.569840291 * k)].map((x, i) => 0.12 * (x - 0.5) + 0.5 * since * wind[i]), got = lays(off, wind, l), want = lays(asRound(off), asRound(wind), [0, 0]); worst = Math.max(worst, Math.abs(got - want)); inked += want > 0.1; if (k < 20) assert.equal(lays(off, wind, l, 1), got, 'each of the two films has its own lengths'); }
   }
   assert.ok(inked > 60 && worst < 0.02, `${inked} places with ink, off by ${worst.toFixed(4)} at the most`);
   // (the same on the plane of a piece whose cell is aslant, on the hyperbolic plane and on the ball: a place a little way along the jet, and a little way across it)

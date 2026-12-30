@@ -566,6 +566,31 @@ test('past a narrow nozzle the fluid is followed round the bend of its way: by a
   assert.ok(most.bent < 0.25 && sum / n < 0.04 && most.straight > 0.6, `a sharp one, of half a radian in a step: ${says(most)}`);
 });
 
+// What the last step laid on the fluid was asked along the straight line on which the fluid came: where it turned that is another place, and a side was laid twice at the one step and not at all at the next. (Wed 30 Dec 2026; the teeth of QUEUE.md, item 73, at 1.1 s of the
+// round, where the stream of ∗2223 goes round a dark eye. They were 1 to 3 px deep on his laptop at 8 times, and 4 with the line of STREAM_INK's `alike`, which lies farther out, where the fluid turns more.)
+test('fluid that turns beside a narrow nozzle is painted once too: the steps together lay on it the cover that it had where it came nearest', () => {
+  const sh = shader(ZOOM_SPLAT_SHADERS.ZOOM_SPLAT_DYE_FS), span = 12, gap = 1 / 60, cell = 0.02; let worst = 0, sum = 0, n = 0;
+  for (const size of [0.8, 0.5]) for (const pace of [0.3, 0.6]) for (const wide of [1.2, 2, 4]) {
+    // (fluid that turns round a place `wide` radii of a nozzle of the full size beside this one, which stands at 0, `pace` of them a step in its middle)
+    const turn = -pace / wide, rate = 1 / size, inv = rate * rate, alike = Math.min(1, 2 - 2 * size), sampler = Object.assign(([u, v]) => [(-turn * span * (v - 0.5)) / gap, (turn * (span * (u - 0.5) - wide)) / gap, 0, 0], { size: [2048, 2048] });
+    sh.set({ uInkFlow: sampler, uInkGap: gap, uInkLate: 1, uInkRate: rate });
+    const brink = sh.call('zStreamLevel', sh.call('zStreamAsked', STREAM_INK.beside * pace, alike)), side = brink * Math.max(0.05, Math.min(0.9, 2 * STREAM_INK.rim * Math.sqrt(Math.log(1 / brink)) * cell * rate));
+    for (const hand of [1, -1]) for (let k = 0; k < 30; k++) for (const phase of [0.1, 0.35, 0.6, 0.85]) {
+      // (a parcel that passes on the side of the stream; found six steps on, and followed back by the way that the dye is carried)
+      const l = wide - hand * size * Math.sqrt(Math.log(1 / brink)) * (0.9 + k / 145), a = turn * (6 + phase); let p = [wide - l * Math.cos(a), -l * Math.sin(a)], keep = 1, want = 0;
+      for (let i = 0; i < 13; i++) {
+        const uv = p.map((c) => c / span + 0.5), [back, bend] = sh.call('eStreamBack', uv, span, [0, 0]), b2 = back[0] ** 2 + back[1] ** 2, cut = sh.call('zStreamCut', size, b2, gap, 1, rate, alike);
+        const [, acc, dom] = sh.call('eStreamCopy', [0, 0, 0], [0, 0, 0, 1], [0.5, 0.5], uv, span, p, back, bend, b2, cut, inv, rate, [0, 0]);
+        keep *= 1 - sh.call('zStreamInk', [0, 0, 0, 0], [0, 0], acc, dom, cut * cut * b2, cut, inv, cell, sh.call('zStreamCoarse', size, cell, rate), sampler, [0.5, 0.5], 1, [1, 1, 1], 0, rate, alike)[0][3];
+        want = Math.max(want, smooth(brink - side, brink + side, acc[0])); p = p.map((c, j) => c + back[j]);
+      }
+      // (nearer the middle it is laid again whole)
+      if (want > 0.05 && want < STREAM_INK.whole) { const off = Math.abs(1 - keep - want); worst = Math.max(worst, off); sum += off; n++; }
+    }
+  }
+  assert.ok(n > 500 && worst < 0.1 && sum / n < 0.002, `off by ${worst.toFixed(3)} at the most, and by ${(sum / n).toFixed(4)} in the mean of ${n}`);
+});
+
 test('each window knows a stream in both ways it lays ink, and the piece\'s own picture lays it as it did', () => {
   const windows = {
     'the hyperbolic window, by passes': HYP_ZOOM_SPLAT_SHADERS, 'the hyperbolic window, by tiles': HYP_ZOOM_INK_SHADERS,
