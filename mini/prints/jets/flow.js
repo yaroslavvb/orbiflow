@@ -1,7 +1,5 @@
-// The flow of a fluid that nothing can squeeze. Local velocity is measured in an
-// orthonormal frame. In conformal coordinates its flux carries one factor of the metric
-// scale. The pressure Poisson equation therefore uses an ordinary flat stencil.
-// So a sheet of the flow holds the flux, and the pressure beside it.
+// The flow of a fluid that nothing can squeeze. A sheet of it holds the flux, which is the velocity in an
+// orthonormal frame times the scale of the disc, and the pressure, which has the ordinary flat stencil then.
 import { young } from '../../clock.js';
 import { range } from '../../math.js';
 import { touch } from './atlas.js';
@@ -64,21 +62,16 @@ export function solver({ span, pass, sheetsOf, flowSheet, film, winds, dt }) {
   const farSheet = sheetsOf(1, ...coarse(span));
   const [surplus, far] = range(2).map(() => farSheet({ format: 'RG16F' }));
 
-  // Take the divergence out of the flow. What little is left makes the far pressure, which the
-  // next step feels.
-  function relax() {
-    press(spare, { velocity });
-    free(velocity, { velocity: spare });
-    sift(surplus, { velocity });
-    gather(far, { surplus });
-  }
   function march(quarter) {
     const here = Math.floor(quarter / 4); // the stretch that goes on
     const part = quarter % 4;
-    const inputs = { velocity, far, dt, seconds: young((quarter + 1) * dt), ...film?.mirrorOf(here) };
-    blow(spare, inputs);
+    blow(spare, { velocity, far, dt, seconds: young((quarter + 1) * dt), ...film?.mirrorOf(here) });
+    // Take the divergence out of the flow. The little that is left makes the far pressure of the next step.
+    press(velocity, { velocity: spare });
+    free(spare, { velocity });
     [velocity, spare] = [spare, velocity];
-    relax();
+    sift(surplus, { velocity });
+    gather(far, { surplus });
     if (film && part === 1) {
       hold(spare, { velocity, ...film.shotOf(here), pull: film.pullOf(here) });
       [velocity, spare] = [spare, velocity];

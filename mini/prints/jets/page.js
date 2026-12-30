@@ -4,10 +4,11 @@
 //   p = lift(z), z = project(p), z = fromPage(uv), uv = toPage(z)
 import { TAU, apply, azimuth, dot, range } from '../../math.js';
 
-// The low corner of the page and how long its sides are, with a margin of six percent. Look out from
-// the center in many directions, and at every corner, for the nearest wall or the rim. Only the far side
-// of a bare sphere is left out.
-function pageOf({ G, center, vertices, walls, local, world }) {
+// A surface with its page, as all of the fluid takes it: the low corner of the page and how long its sides
+// are, with a margin of six percent. Look out from the center in many directions, and at every corner, for
+// the nearest wall or the rim. Only the far side of a bare sphere is left out.
+export function withPage(scene) {
+  const { G, center, vertices, walls, local, world } = scene;
   const rim = { H: 1.95, E: Infinity, S: 4.5 }[G.kind];
   function outlook(angle) {
     const ahead = apply(world, [Math.cos(angle), Math.sin(angle), 0]);
@@ -33,15 +34,18 @@ function pageOf({ G, center, vertices, walls, local, world }) {
     const f = 2 / Math.max(1e-6, 1 + z);
     return [f * x, f * y];
   }
-  return { low, span, project };
+  // Up a cusp and out in a funnel the page ends before infinity. Without a funnel it goes on to a corner that
+  // lies farther out. (Beyond that, and out in a funnel, the flow of a very wide cell can run away.)
+  const far = vertices.length < walls.length ? [] : vertices.filter((v) => !v.ideal).map(project);
+  const limit = Math.max(3.8, ...far.map(([x, y]) => x * x + y * y));
+  return { ...scene, low, span, limit, project };
 }
-// A surface with its page, as all of the fluid takes it.
-export const withPage = (scene) => ({ ...scene, ...pageOf(scene) });
 
 // A short way at z is conformal(z) times as long on the model.
 export const pageGLSL = `
   uniform mat3 world;
   uniform vec2 low, span;
+  uniform float limit; // of the square of z, in the hyperbolic plane
   float conformal(vec2 z) { return 1./max(1e-4,1.+curvature*dot(z,z)*.25); }
   vec3 lift(vec2 z) {
     float f = conformal(z);

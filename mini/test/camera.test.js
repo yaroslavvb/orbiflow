@@ -49,18 +49,19 @@ test('the globe opens where the endless squares of Peirce were left', () => {
 });
 
 test('a plane and the balls it goes on show the pattern as near as the other did', () => {
-  const { eye, change, step } = stand('#k=*442&paused=1');
-  const start = eye.view().zoom;
-  eye.zoom(2, [30, 40]);
-  step();
-  for (const [id, zoom, middle] of [
-    ['proj', 2, true],
-    ['riemann', 2, true],
-    ['plane', 2 * start],
-  ]) {
-    change({ chart: id });
-    close(eye.pose().zoom, zoom, id);
-    if (middle) assert.deepEqual(eye.pose().pan, [0, 0], id);
+  // The plane around a mere dot goes on under the toolbar, and its ball stands beside that.
+  for (const sig of ['*442', '.', '*7.']) {
+    const { state, eye, change, reset, step } = stand(`#k=${sig}&paused=1`, wide);
+    eye.resize(362);
+    reset();
+    const start = eye.view().zoom;
+    eye.zoom(2, [30, 40]);
+    step();
+    for (const { id } of [...state.charts.slice(1), state.charts[0]]) {
+      change({ chart: id });
+      close(eye.pose().zoom, id === 'plane' ? 2 * start : 2, `${sig} ${id}`);
+      if (sig === '*442' && id !== 'plane') assert.deepEqual(eye.pose().pan, [0, 0], id);
+    }
   }
 });
 
@@ -119,6 +120,13 @@ test('a round picture stands beside the toolbar, and one without an end in the w
   const { eye } = stand('#k=*642', { width: 956, height: 660 });
   eye.resize(beside);
   close(eye.view().radius, 0.47 * (956 - beside));
+});
+
+test('a page that opens in a frame out of sight has its view when that comes into sight', () => {
+  for (const hash of ['#k=.', '#k=*7.', '#k=*632', '#k=*532&chart=mercator&z=1']) {
+    const { zoom, pan } = stand(hash, { width: 0, height: 0 }).eye.pose();
+    assert.ok(zoom > 0.1 && zoom < 2 && pan.every((x) => x === 0), `${hash} at ${zoom}, ${pan}`);
+  }
 });
 
 test("Mercator's map keeps its equator on the screen", () => {

@@ -1,7 +1,6 @@
-// The sheets of a fluid. Each has a page for every clock that a copy of the cell can have, and a
-// sheet of ink has them for every shift of the inks too. A page shows the cell as such a copy
-// does. A wall crossing changes the page in the boundary stencil exactly as it does in the final
-// picture.
+// The sheets of a fluid. Each has a page for every clock that a copy of the cell can have, and a sheet of ink has
+// them for every shift of the inks too. A page shows the cell as such a copy does, and beyond a wall it goes on as
+// the page of the next copy, as in the picture.
 import { pageGLSL } from './page.js';
 
 // A touch screen goes with a smaller graphics card.
@@ -45,13 +44,10 @@ export const atlasGLSL = `${pageGLSL}
 const seams = `
   void main() {
     vec2 z = fromPage(fract(uv*side));
-    // Three pages take two rows of two, and one place is left over.
-    bool lost = pageId(uv) >= phases*float(planes);
-    // The rectangular grid can extend past infinity for cusped pieces.
-    // Keep those texels out of every pressure and transport stencil.
-    lost = lost || curvature < 0. && dot(z,z) > 3.8;
-    // Nothing looks far beyond a wall either, and half of a page can lie there.
     vec3 p = lift(z);
+    // Three pages take two rows of two, and one place is left over. Up a cusp a page goes on past infinity.
+    // Nothing looks far beyond a wall either, and half of a page can lie there.
+    bool lost = pageId(uv) >= phases*float(planes) || curvature < 0. && dot(z,z) > limit;
     for (int i = 0; i < WALLS; i++) lost = lost || dot(walls[i],p) > .05*(span.x+span.y)*conformal(z);
     if (lost) { result = vec4(0.); return; }
     // The derivative of stereographic projection in the x direction.
@@ -77,9 +73,7 @@ const texels = `
     if (planes==1) return p;
     return (page(mod(pageId(p),phases),flowSide)+fract(p*side))/flowSide;
   }
-  // The place of p in the disc, and that of a q near it, also where the way leaves the page of p.
-  vec2 spotOf(vec2 p) { return fromPage(fract(p*side)); }
-  vec2 spotFrom(vec2 p, vec2 q) { return spotOf(p)+(q-p)*side*span; }
+  vec2 spotOf(vec2 p) { return fromPage(fract(p*side)); } // in the disc
   // How long a short way on the page is on the surface, and the sides of a texel in the disc.
   float scale(vec2 p) { return conformal(spotOf(p)); }
   vec2 texel() { return (dx+dy)*side*span; }
@@ -119,8 +113,8 @@ export function atlas(gpu, scene, { first, divisions, phases }, functions, given
     return [columns, Math.ceil((phases * planes) / columns)];
   }
   // What all sheets have in common: where a page lies on the surface, and the clocks of the pages.
-  const { world, low, span } = scene;
-  const common = { world, low, span, divisions, phases, first, flowSide: sideOf(1) };
+  const { world, low, span, limit } = scene;
+  const common = { world, low, span, limit, divisions, phases, first, flowSide: sideOf(1) };
   const code = scene.glsl + atlasGLSL;
   const bake = gpu.pass(code + seams, given);
 
@@ -138,7 +132,6 @@ export function atlas(gpu, scene, { first, divisions, phases }, functions, given
       return { ...gpu.field(width, height, options, old), layout };
     };
   }
-  // A pass that fills a sheet with an expression of p.
   function pass(expression) {
     const fill = gpu.pass(code + texels + functions + evaluate(expression), given);
     return (target, inputs) => fill(target, { ...inputs, ...target.layout });

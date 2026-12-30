@@ -362,7 +362,7 @@ test('a rosette goes round with a finger, and its point stays in the middle', ()
   touch([...events.slice(0, -1), [1200, 'move', 1, ...round(1200)]], 300);
   close(under(round(1200)), held, 'the point under it', 0.01);
   touch([[0, 'up', 1, ...round(1200)]], 2000);
-  const { matrix } = eye.pose();
+  const { matrix, zoom } = eye.pose();
   close(placeOf(matrix), ORIGIN, 'the middle');
   // Two fingers with the point between them bring it nearer and turn it, and still it stands there.
   const parted = pinch(
@@ -371,7 +371,7 @@ test('a rosette goes round with a finger, and its point stays in the middle', ()
     (t) => t / 900,
   );
   touch(fingers(parted, 300), 1000);
-  assert.ok(eye.view().zoom > 1.4 && !same(eye.pose().matrix, matrix, 0.1));
+  assert.ok(eye.view().zoom > 1.4 * zoom && !same(eye.pose().matrix, matrix, 0.1));
   close(lens().slice(0, 2), [0, 0]);
   close(placeOf(eye.pose().matrix), ORIGIN);
   // On its ball it goes any way, and is turned about its point as it was before. Back on the plane that is in the

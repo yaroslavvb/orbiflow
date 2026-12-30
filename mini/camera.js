@@ -3,6 +3,7 @@ import { scaleOf, travel } from './camera/travel.js';
 import { heldIn, lean } from './charts.js';
 import { identity } from './copies.js';
 import { depthOf, fold } from './fold.js';
+import { largerIn } from './full.js';
 import { through } from './lens.js';
 import { I3, blend, clamp, inReach, minus, mul, sum, times } from './math.js';
 import { shutter } from './shutter.js';
@@ -33,7 +34,8 @@ export function camera(canvas, state, tell) {
   let size;
   let beside = 0; // how much of the width the toolbar takes from a round picture
   const zoomFor = (z) => clamp(z, ...state.chart.zoom);
-  const startOf = (chart) => chart.start ?? (chart.fits ? 1 / (state.scene.radius * 3.4) : 1);
+  // A view opens as large as in the full app.
+  const startOf = (chart) => chart.start ?? largerIn(room(chart), { ...state, chart });
   function panFor([x, y], zoom) {
     const most = (state.chart.pans ?? Infinity) * zoom;
     return [x, clamp(y, -most, most)];
@@ -41,7 +43,7 @@ export function camera(canvas, state, tell) {
 
   // A round picture stands in the middle of the room beside the toolbar, and one without
   // an end in the middle of the window.
-  const room = () => [size[0] - (state.chart.round ? beside : 0), size[1]];
+  const room = ({ round } = state.chart) => [size[0] - (round ? beside : 0), size[1]];
   const unit = () => Math.max(10, 0.47 * Math.min(...room()));
 
   // Stand still at a pose, until something moves it on.
@@ -55,7 +57,7 @@ export function camera(canvas, state, tell) {
   }
   function resize(taken = beside) {
     beside = taken;
-    size = [canvas.clientWidth, canvas.clientHeight];
+    size = [canvas.clientWidth, canvas.clientHeight].map((n) => n || 1); // a frame out of sight has none yet
     blur.clear();
   }
   // The pose at another zoom, about a place of the screen or else about the middle of the room.
