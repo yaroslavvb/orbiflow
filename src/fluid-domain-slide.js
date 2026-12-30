@@ -2,7 +2,7 @@
 // the pictures of the new one show.
 
 import { I3, ORIGIN, apply, inv, mdot, mul } from './hyp.js';
-import { outerParts, slideMap, tubeMap } from './slide-map.js';
+import { CUSP, outerParts, slideMap, tubeMap } from './slide-map.js';
 import { standsAt } from './fluid-domain-frame.js';
 import { WIN_DISC, WIN_UHP, fromWin, toWin } from './fluid-hyp-window.js';
 import { locate } from './tile-locate.js';
@@ -67,4 +67,26 @@ export function slideBetween(model, a, pa, b, pb, ways, mid = null) {
 /** The same over a window that lies on the picture, `win` (newHypWin): { map, tiles }, A in the window's frame and B in that of the piece before. */
 export function slideInWindow({ map, one, shape }, win) {
   return { map, tiles: [map.tiles({ ...one, A: mul(win.Cinv, one.A) }, shape ? nearWindow(win, map, shape) : null)] };
+}
+
+// ---- one place, as the card has it for a pixel: for the checks
+
+/** The tile of the s-th list that holds a place in the frame of the tiles' A, and the place in the frame of its middle: [t, p]. null: none does. */
+export function tileAt({ map, tiles }, s = 0) {
+  return (P) => {
+    let best = null, off = -1e-6;
+    for (const t of tiles[s]) {
+      const h = map.hexes[t.y], p = apply(inv(t.A), P), on = h.ends.filter((e) => e.kind >= CUSP);
+      // (a flat hexagon has nothing in it but the funnel beyond, and of that what lies between its two sides)
+      if (h.isFlat && h.m) { if (on.length && mdot(p, h.lines[on[0].side]) < 1e-7 && h.lines.every((l, k) => k === on[0].side || mdot(p, l) > -1e-6)) return [t, p]; continue; }
+      const least = Math.min(Infinity, ...h.lines.filter((_, k) => !on.some((e) => e.side === k)).map((l) => mdot(p, l)));
+      if (least > off) { off = least; best = [t, p]; }
+    }
+    return best;
+  };
+}
+/** Where such a place lies in the frame of the tiles' B. null: no tile holds it. */
+export function byTiles(slide, s = 0) {
+  const at = tileAt(slide, s);
+  return (P) => { const it = at(P); return it && apply(it[0].B, slide.map.hexes[it[0].y].onto(it[0].par, it[1], [0, 0, 1])); };
 }

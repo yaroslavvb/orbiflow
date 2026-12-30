@@ -1,7 +1,7 @@
 // fluid-feed.js — what streams into the fluid before each of its steps: the specks afloat in the Jets, the jets' packets and
 // the strokes that come again; the Ripples' clock, which is all they have; and the first burst of a print that begins.
 
-import { foldPoint, picToDomMatrix, starterSplats } from './fluid-domain.js';
+import { buildFluidDomain, foldPoint, picToDomMatrix, starterSplats } from './fluid-domain.js';
 import { SPECK_N } from './fluid-gl.js';
 import { easeJets, jetPackets, jetRadius, TUNE as JET_TUNE } from './jets.js';
 import { stepWaves } from './waves.js';
@@ -9,6 +9,8 @@ import { fromDisc, inv, apply, dist } from './hyp.js';
 import { specksOn, sparkOff } from './plan-fluid-loop.js';
 import { copiesOn, sheetsOf, wayToSheet } from './tc-inks.js';
 import { offSheet } from './fluid-sheets.js';
+import { byTiles, isSlid } from './fluid-domain-slide.js';
+import { goesOver } from './fluid-loop-domain.js';
 
 const NOOP_GPU = () => {};
 const JET_HOT = JET_TUNE.hot;      // (how white the ink of a jet's flash is on a dark ground: jet-look.js, TUNE.hot)
@@ -40,22 +42,35 @@ export function speckCount(domain, perArea = JET_TUNE.specks) {
 
 // ---- where the specks stand, for the checks
 
-// On a hyperbolic piece `d`, seen as `m` stands: in the picture, and how far each is, on the surface, from the place it had
-// in the picture a moment ago (`prev`): that place is brought onto the piece as it is now, and its copies across each wall
-// are tried too, since the same place may be another copy's now.
+/** The piece that a state of the specks was told of, and where on it they stood: for the next time that they are asked for. */
+const stood = new WeakMap();
+
+// On a hyperbolic piece `d`, seen as `m` stands: in the picture, and how far each is, on the surface, from the place it had a moment ago (`prev`). On the same piece that is where it stood on it. On one that a slider has made of that piece it is where the map has
+// that place now, tile by tile, as the ink has it (fluid-domain-slide.js): the fluid goes over to it once in many pictures, and stays on its piece meanwhile, whatever shape the surface has by then. On any other the place that it had in the picture is brought onto
+// the piece. Its copies across each wall are tried too, since the same place may be another copy's now. (Until Wed 30 Dec 2026 the ink went by one motion, which leaves all as it lies in the picture, and so did this: under a slider the specks were
+// said to stand up to .28 from their places.)
 function placesOnH(m, d, at, prev) {
   const P = picToDomMatrix(m, d);
   if (!(P && P.M)) return null;
-  const Pi = inv(P.M), c = d.domCenter || [0, 0], r = d.rBox || 0.96, h = d.domHalf || [r, r], sheets = sheetsOf(d);
+  const Pi = inv(P.M), c = d.domCenter || [0, 0], r = d.rBox || 0.96, h = d.domHalf || [r, r], sheets = sheetsOf(d), was = prev && stood.get(prev);
   const on = at.map((a) => (sheets ? offSheet(sheets, a[0], a[1]) : a));                // (and the sheet that it is on)
-  const qs = on.map((a) => fromDisc(c[0] + (2 * a[0] - 1) * h[0], c[1] + (2 * a[1] - 1) * h[1]));
-  const pic = qs.map((q0, i) => { const q = apply(Pi, sheets ? apply(wayToSheet(d, P, on[i][2]).g, q0) : q0), k = 1 / (1 + q[2]); return [q[0] * k, q[1] * k]; });
-  if (!(prev && Array.isArray(prev.pic))) return { pic, seat: null, off: null };
+  const qs = on.map((a) => fromDisc(c[0] + (2 * a[0] - 1) * h[0], c[1] + (2 * a[1] - 1) * h[1])), told = { d, qs, on };
+  // (in the picture: while a slider is pulled the fluid stays on its piece, and what is seen of it lies on that of the shape by now)
+  const next = buildFluidDomain(m), ahead = isSlid(d, next) ? goesOver(m, d, next) : null, seen = ahead && ahead.slide.back, Ni = ahead && inv(ahead.to);
+  const pic = qs.map((q0, i) => { const s = seen && byTiles(seen, seen.tiles.length > 1 ? on[i][2] : 0)(q0), q = s ? apply(Ni, s) : apply(Pi, sheets ? apply(wayToSheet(d, P, on[i][2]).g, q0) : q0), k = 1 / (1 + q[2]); return [q[0] * k, q[1] * k]; });
+  if (!(prev && Array.isArray(prev.pic))) return { pic, seat: null, off: null, told };
+  const back = was && was.d !== d && isSlid(was.d, d) ? goesOver(m, was.d, d).slide.back : null;
+  const before = (k) => {
+    if (was?.d === d) return was.qs[k];
+    if (back) return byTiles(back, back.tiles.length > 1 ? was.on[k][2] : 0)(was.qs[k]);
+    const p = prev.pic[k];
+    return p && p[0] * p[0] + p[1] * p[1] < 1 ? apply(P.M, fromDisc(p[0], p[1])) : null;
+  };
   const across = (g, q) => { const n0 = g[0] * q[0] + g[1] * q[1] + g[2] * q[2], n1 = g[3] * q[0] + g[4] * q[1] + g[5] * q[2]; return [n0, n1, Math.hypot(1, n0, n1)]; };
   const off = qs.map((q0, k) => {
-    const was = prev.pic[k];
-    if (!was || !(was[0] * was[0] + was[1] * was[1] < 1)) return null;
-    const f = foldPoint(d, apply(P.M, fromDisc(was[0], was[1]))).q;
+    const p = before(k);
+    if (!p) return null;
+    const f = foldPoint(d, p).q;
     let best = dist(q0, f);
     // (two walls deep: at a corner of the piece the same place may be the copy after next)
     for (const wall of d.walls || []) {
@@ -65,7 +80,7 @@ function placesOnH(m, d, at, prev) {
     }
     return best;
   });
-  return { pic, seat: null, off };
+  return { pic, seat: null, off, told };
 }
 
 // On a flat piece: in the plane, and in the basis the surface itself gives (`seat`), [e1, e2] = [v1, v2] G, since the grid
@@ -182,8 +197,10 @@ export function createFluidFeed({ deps, loop, ask, strokeRound, fluidGL, devLoop
     const at = typeof fluidGL.readSpecks === 'function' ? fluidGL.readSpecks() : [];
     const d = loop.fluidDomain, m = deps.getModel();
     const placed = d && m && at.length ? (d.kind === 'H' ? placesOnH(m, d, at, prev) : d.kind === 'E' ? placesOnE(d, at, prev) : null) : null;
-    const { pic = null, seat = null, off = null } = placed || {};
-    return { look, at, pic, seat, off, kind: d ? d.kind : null, grid: d && d.kind === 'H' ? { walls: (d.walls || []).length, c: d.domCenter || [0, 0], h: d.domHalf || [d.rBox || 0.96, d.rBox || 0.96] } : null };
+    const { pic = null, seat = null, off = null, told } = placed || {};
+    const state = { look, at, pic, seat, off, kind: d ? d.kind : null, grid: d && d.kind === 'H' ? { walls: (d.walls || []).length, c: d.domCenter || [0, 0], h: d.domHalf || [d.rBox || 0.96, d.rBox || 0.96] } : null };
+    if (told) stood.set(state, told);
+    return state;
   }
 
   return { run, echoes, seedBurst, specksState };

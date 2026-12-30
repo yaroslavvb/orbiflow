@@ -170,6 +170,16 @@ test('the walls of the new piece go into the group of the one before, a place in
 /** A motion of the picture: turned by w, then moved by u along. */
 const motion = (w, u) => mul([Math.cosh(u), 0, Math.sinh(u), 0, 1, 0, Math.sinh(u), 0, Math.cosh(u)], [Math.cos(w), -Math.sin(w), 0, Math.sin(w), Math.cos(w), 0, 0, 0, 1]);
 
+test('the specks go where the ink of their place goes: they are taken from the piece before to the new one, and the ink is read the other way, and where a slider has drawn it out by a quarter, or slid it by a tenth of a cut, the two part by less than a hundredth of a unit', () => {
+  // (a hexagon's map there and the one back undo one another on its sides alone. The fluid goes over no later than that, src/slider-pace.js, SLIDE_DRAWN; at twice the Length they part by up to .08)
+  let places = 0, most = 0;
+  for (const sig of ['oo', 'o2', 'oi', 'off', '*2223', '*2*3', '***', 'ooo', '23x', '22*i']) everySlider(sig, [1.25, 0.1], ({ says, was, now }) => {
+    const ink = slideMap(now, was), specks = slideMap(was, now), q = [0, 0, 1], r = [0, 0, 1];
+    specks.hexes.forEach((h, y) => { if (!h.isFlat) for (const [par, p] of inside(h, 4, 3)) { const off = dist(p, ink.hexes[y].onto(par, h.onto(par, p, q), r)); assert.ok(off < 0.01, `${says}: ${off.toFixed(4)}`); most = Math.max(most, off); places++; } });
+  });
+  assert.ok(places > 10000 && most > 1e-4, `${places} places, at most ${most}`);
+});
+
 test('and over the window of finer ink, on whichever of its charts and wherever it lies, no place is without its tile, nor into a cusp or a funnel', () => {
   const R = rng(9); let places = 0, most = 0;
   for (const sig of ['oo', 'oi', '22*i', 'off', '22f', '***', '2i3i', 'ff']) {
