@@ -171,6 +171,13 @@ test('who comes back on a phone stands for no answer, and after the first pictur
   assert.deepEqual(['found', 'plane'].map((name, i) => said(name, kept[i][2])), ['found', 'plane'].map((name) => [name, [], [], []]), 'with all of it kept');
 });
 
+test('and the visit\'s own episode says what the page stood for', async () => {
+  const [visit] = await opened('--seconds', '2', '--pass', '0.2', '--seen', '--address', '#k=*532&print=jets&tc=t2.r0.r0.r0&z=1.75'), notes = visit.episodes.flatMap((e) => e.slowNotes).filter((n) => n.startsWith('stood for its card: ')), after = visit.waits.filter((w) => w.at > 0 && w.ms >= 4);
+  assert.ok(after.length > 0 && notes.length > 0, `${after.length} waits, and in the notes ${notes}`);
+  const told = notes.join(', '), most = Math.max(...after.map((w) => w.ms));
+  assert.ok(told.includes(` ${Math.round(most)} ms at `), `the longest, ${most.toFixed(0)} ms: ${told}`);
+});
+
 test('another print out of the running Jets comes at once and by its own painter: what its first picture is drawn with is made while the list is open', async () => {
   const cases = [['*642', 'quotient'], ['*642', 'weave'], ['*642', 'clocks'], ['632', 'quotient'], ['632', 'weave'], ['*532', 'weave']];
   const runs = await Promise.all(cases.map(([sig, print]) => opened('--seconds', '3.6', '--device', 'laptop', '--links', 'beside', '--address', `#k=${sig}&print=jets`, '--press', '#print-pick@600', '--press', `.print-opt[data-print="${print}"]@3000`)));

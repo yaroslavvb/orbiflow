@@ -124,6 +124,7 @@ const beatAfter = (t) => OPENED + Math.ceil((t - OPENED) / BEAT - 1e-6) * BEAT;
  *        stands       each time that a picture came later than the next beat after the one before it: { at, ms, picture }
  *        painted      who has the pane at each picture: { at, by (plan-pane.js, the path of its row), isOnCard }
  *        address      where the page has come to
+ *        episodes     what it wrote of the visit for the telemetry, where it hears when its pictures were seen (`seenAfter`): { reason, frames, skips, slowNotes }
  *        errors, left }
  */
 export async function openOnCard(html, { device = 'pixel-10', address = '', theme = 'dark', links = 'line', linkMs = 6, drawMs = 6, seconds = 3, acts = [], before = null, most = 1200, each = null, beside = null, seenAfter = 0, person = false, passMs = 0.02, fenceMs = 0 } = {}) {
@@ -164,8 +165,10 @@ export async function openOnCard(html, { device = 'pixel-10', address = '', them
       const ms = Math.max(shown[i].until - shown[i - 1].until, shown[i].asked - Math.max(shown[i - 1].asked, shown[from].until));
       if (ms > 1.6 * BEAT) stands.push({ at: shown[i - 1].asked - firstAt, ms, picture: i - from });
     }
-    const address = String(world.window.orbiflow?.state().address ?? '');
-    return { firstAt: firstAt - OPENED, seenAt: (shown[from]?.until ?? NaN) - OPENED, told: after(card.told), waits: after(card.waits), stands, painted: after(painted), address, errors: [...errors], left: { kept: kept(), known: card.known } };
+    const address = String(world.window.orbiflow?.state().address ?? ''), log_ = seenAfter ? world.window.orbiflow?.skipLog : null;
+    log_?.flush?.('visit');
+    const episodes = (log_?.list?.() ?? []).map(({ reason, frames, skips, slowNotes }) => ({ reason, frames, skips, slowNotes }));
+    return { episodes, firstAt: firstAt - OPENED, seenAt: (shown[from]?.until ?? NaN) - OPENED, told: after(card.told), waits: after(card.waits), stands, painted: after(painted), address, errors: [...errors], left: { kept: kept(), known: card.known } };
   } finally { card = null; Error.stackTraceLimit = stackTraceLimit; }
 }
 /** What a card has kept that knows the programs that it linked, and builds at each visit anew what it draws with: a phone's (`left` of a visit). */
