@@ -14,7 +14,8 @@
 //   cuts. Where no two copies of a feature touch (`apart`: the Pants, pants-flat.js; and stones never do) all that it has is one part.
 //
 //   isLaidFlat(collar)      is this print laid so? One whose entries stand for no feature (ofNone), or that has a strand with an ink of its own, all of it pieces and lines
-//   flatSheetOf(collar, step)   -> { bytes, index, inks: [{ kind, hex, f }], looks: [{ look, rib, wmax }], parts: [for each entry { reach, laid: [{ from, many }] }, or null] }, or null. step: how fine its curves are, 0 as they come
+//   flatSheetOf(collar, px)   -> { bytes, index, inks: [{ kind, hex, f }], looks: [{ look, rib, wmax }], parts: [for each entry { reach, laid: [{ from, many }] }, or null] }, or null. px: how many of the picture's the plane's unit has, once that
+//                              is nearer than it opens; 0: the curves are as they come
 //   createFlatSheets()      -> { draw(ctx, frame), withCorners(gl, draw), forget() }: draw, false where it is not laid so, or what is chosen has a light about it; the other two as those of chain-gl-sheets.js
 
 import { GLSL_HEAD, createGlBuffer, createLruPool, safeDel } from './gl-utils.js';
@@ -102,7 +103,8 @@ const isCurve = (strand) => !strand.open || strand.some((p, i) => i > 1 && turns
 /** The number that `one` has in the list, where it is put if it was not there. */
 const numberIn = (list, one, isSame) => { const i = list.findIndex((q) => isSame(q, one)); return i < 0 ? list.push(one) - 1 : i; };
 
-function makeSheet(collar, within) {
+/** withinOf(strand): how far the pieces of a curve may stand off it; 0: they are as they come. */
+function makeSheet(collar, withinOf) {
   const num = [], small = [], index = [], inks = [], looks = [];
   let isWhole = true;
   // (an ink of its feature's, where a strand has none, is not known before the picture: hex null)
@@ -116,7 +118,7 @@ function makeSheet(collar, within) {
     for (let i = 0; i < n; i++) { const a = first + 2 * i, b = first + 2 * ((i + 1) % n); index.push(a, b, b + 1, a, b + 1, a + 1); }
   }
   function layLine(strand, ink, flip, look) {
-    const way = pointsOf(isCurve(strand) ? subdivideE2(strand, within ? { within } : {}).pts : strand, strand.open), n = way.length, first = small.length;
+    const within = withinOf(strand), way = pointsOf(isCurve(strand) ? subdivideE2(strand, within ? { within } : {}).pts : strand, strand.open), n = way.length, first = small.length;
     for (const { p, out, far } of way) for (const side of [2, 4]) put(p, [far * out[0], far * out[1]], [side, ink, flip, look]);
     for (let i = 0; i < (strand.open ? n - 1 : n); i++) { const a = first + 2 * i, b = first + 2 * ((i + 1) % n); index.push(a, a + 1, b, b, a + 1, b + 1); }
   }
@@ -142,25 +144,21 @@ function makeSheet(collar, within) {
   return { bytes, index: new (small.length > 65535 ? Uint32Array : Uint16Array)(index), inks, looks, parts };
 }
 
-const sheets = new WeakMap();
-export function flatSheetOf(collar, step = 0) {
+const kept = new WeakMap();
+export function flatSheetOf(collar, px = 0) {
   if (!collar?.length || collar.byTile) return null;
-  if (!sheets.has(collar)) sheets.set(collar, new Map());
-  const by = sheets.get(collar);
-  if (!by.has(step)) by.set(step, collar.ofNone || strandsOf(collar).some((s) => s?.color) ? makeSheet(collar, step ? FINE_PX / 2 ** step : 0) : null);
-  return by.get(step);
+  if (!kept.has(collar)) {
+    const all = Array.from(collar, (entry) => Array.from(entry || [])).flat(), isIt = !!collar.ofNone || all.some((s) => s?.color);
+    kept.set(collar, { isIt, curves: isIt ? all.filter((s) => s && s.look !== 'fill' && isCurve(s)) : [], offs: null, by: new Map() });
+  }
+  const had = kept.get(collar), step = Math.ceil(Math.log2(px));
+  // (a picture that has been brought nearer than it opens: of which curves would one see the pieces that they come in? Those are cut finer, by steps of a doubling, as the strands are: smooth.js, finerKept)
+  if (px >= 60) had.offs ??= had.curves.map((s) => subdivideE2(s, { within: 0 }).off);
+  const finer = new Set(px >= 60 ? had.curves.filter((_, i) => had.offs[i] * px > FINE_PX) : []), name = finer.size ? `${step} ${had.curves.map((s) => (finer.has(s) ? 1 : 0)).join('')}` : '';
+  if (!had.by.has(name)) had.by.set(name, had.isIt ? makeSheet(collar, (s) => (finer.has(s) ? FINE_PX / 2 ** step : 0)) : null);
+  return had.by.get(name);
 }
-const strandsOf = (collar) => Array.from(collar, (entry) => Array.from(entry || [])).flat();
 export const isLaidFlat = (collar) => !!flatSheetOf(collar);
-
-const standsOff = new WeakMap();
-/** How fine the curves of a print have to be: 0, as they come, unless the picture has been brought nearer than it opens and one sees their pieces there; then as the strands have them, by steps of a doubling (smooth.js, finerKept). */
-function stepFor({ collar, nearer, fboDpr, scaleE }) {
-  const px = nearer * fboDpr * scaleE;
-  if (px < 60) return 0;
-  if (!standsOff.has(collar)) standsOff.set(collar, strandsOf(collar).reduce((most, s) => (s && s.look !== 'fill' && isCurve(s) ? Math.max(most, subdivideE2(s, { within: 0 }).off) : most), 0));
-  return standsOff.get(collar) * px > FINE_PX ? Math.ceil(Math.log2(px)) : 0;
-}
 
 // ---- the card
 
@@ -231,7 +229,7 @@ export function createFlatSheets() {
   }
 
   function draw(ctx, frame) {
-    const { isEuclid, noLines, collar, colors, litBands, sharpLinear, edgeRgb, ribbon, zWmax } = frame, sheet = isEuclid && !noLines && !litBands?.size && ctx.flatSheetP && isLaidFlat(collar) ? flatSheetOf(collar, stepFor(frame)) : null;
+    const { isEuclid, noLines, collar, colors, litBands, sharpLinear, edgeRgb, ribbon, zWmax, nearer, fboDpr, scaleE } = frame, sheet = isEuclid && !noLines && !litBands?.size && ctx.flatSheetP ? flatSheetOf(collar, nearer * fboDpr * scaleE) : null;
     if (!sheet) return false;
     const { gl, flatSheetP } = ctx, card = cardOf(gl, sheet), { n, runs } = listPlaces(frame, sheet);
     if (!n) return true;

@@ -14,6 +14,7 @@ import { conesByFeature } from '../src/paint-2d.js';
 import { scene } from '../src/pattern.js';
 import { printOf } from '../src/prints.js';
 import { parseSignature } from '../src/signature.js';
+import { FINE_PX, subdivideE2 } from '../src/smooth.js';
 import { subtilingOf } from '../src/subtiling.js';
 import { fakeCanvas, swapGlobals } from './_dom.js';
 import { createProxyMockGl } from './_gl-mock.js';
@@ -91,6 +92,18 @@ test('it is the picture that the strands are: piece by piece and line by line, o
     assert.ok(new Set(new Uint32Array(was.buffer)).size > 3, `${name}: there is a picture, of pieces and lines`);
     assert.deepEqual(apart(was, is).over, 0, `${name}, ${how.scale} px to the unit: ${JSON.stringify(apart(was, is))}`);
   });
+});
+
+test('and near by, where one kind of stone is cut finer and the other is not, as it is under the strands', (t) => {
+  // (22∗ has stones of two kinds. In a mesh with one fineness for all a picture at rest was up to 28 of 255 off along those whose pieces nobody sees yet)
+  const m = makeModel(parseSignature('22*')), collar = printOf(m, {}, 'pebbles'), at = (px) => flatSheetOf(collar, px).bytes.byteLength;
+  const [one, other] = [...new Set(collar.flat().filter((s) => s.look === 'edge').map((s) => Math.round(FINE_PX / subdivideE2(s, { within: 0 }).off)))].sort((a, b) => a - b);
+  assert.ok(one > 60 && other > 1.05 * one, `their pieces come in sight from ${one} px to the unit on, and from ${other}`);
+  assert.ok(at(0) === at(0.98 * one) && at(1.02 * one) > at(0) && at(1.02 * other) > at(0.98 * other), 'finer once, and then for the others too');
+  for (const px of [0.98 * one, 1.02 * one, 0.98 * other, 1.02 * other]) {
+    const how = { W: 104, H: 80, dpr: 1, scale: px, zoom: 3 }, was = drawn(t, m, asStrands(collar), how), is = drawn(t, m, collar, how);
+    assert.equal(apart(was, is).over, 0, `${Math.round(px)} px to the unit: ${JSON.stringify(apart(was, is))}`);
+  }
 });
 
 test('and that is seen: with the inks laid in another order, or one line left out, the pictures part', (t) => {
