@@ -175,6 +175,50 @@ test('and by the page\'s own record: a visit whose first draws are all in it ope
   assert.deepEqual(['one', 'two', 'three', 'a'].map((key) => next.has(key)), [true, true, true, true]);
 });
 
+// (his Pixel 10 keeps the programs of a visit, and builds some of what it draws with anew: half a ms for a thousand signs, by the first pictures of three visits of Tue 29 Dec 2026, 0.12 to 0.13 s for the forty of an opening. All of them went to it in one, behind no fence, and
+//  whoever had a question then stood for them all)
+test('what an earlier visit made is given in one go before the first picture, and nobody waits for it, but everybody knows that the card is at it; beside a picture that moves so much of it as takes a quarter of one, by how long the last took, and one until that is known', () => {
+  const box = drawer(), record = createMet({ storage: () => box, browser: 'one' }), keys = [...'abcdefghij'];
+  record.add(keys);
+  /** Ten of them of so many signs, at so many ms a thousand; how many had been given at each picture's beginning, 17 ms apart, and whether the card was known to be at one. `lag`: the page hears of a fence so long after. */
+  const visit = (ms, running, { pace = createPace(), weight = 1000, lag = 0 } = {}) => {
+    const { gl, card, now } = slowCard(), its = new Set(), turns = createTurns(gl, { now, card: its, met: record, pace }), given = [];
+    let until = 0;
+    const look = () => { card.through = card.at >= until + (card.made.length ? lag : 0); };
+    for (const key of keys) turns.add({ weight, key, running, draw() { card.made.push(key); until = Math.max(until, card.at) + (ms * weight) / 1000; } });
+    for (let n = 0; n < 24; n++) { look(); const more = turns.busy(); look(); given.push([card.made.length, more, turns.isThrough(), its.size > 0]); card.at += 17; }
+    return { given, pace };
+  };
+  const { given: opening, pace } = visit(0.5, false);
+  assert.deepEqual(opening[0], [10, false, true, true], 'all of them, and the picture is drawn behind them');
+  assert.deepEqual(visit(12, false).given.slice(0, 2), [[10, false, true, true], [10, true, true, true]], 'and whoever comes with another while it is at them waits for his turn');
+  assert.deepEqual([visit(6, false, { weight: 5000 }).pace.isSlowAgain(), pace.isSlowAgain()], [true, false]);
+  // (his phone's browser hears of a fence some 40 ms after the card was through. By a long batch that is nothing, and a short one tells nothing then: one that has kept them was taken for a slow one, and as somebody who comes for the first time)
+  assert.deepEqual([visit(0.5, false, { lag: 40 }).pace.isSlowAgain(), visit(0.5, false, { lag: 40, weight: 5000 }).pace.isSlowAgain()], [null, false]);
+  const { given: beside } = visit(0.1, true);
+  assert.deepEqual(beside.slice(0, 4).map(([n]) => n), [1, 10, 10, 10], 'one, and nobody knows how long; then the rest');
+  const slow = createPace(); slow.noteAgain(40_000, 80);                                       // (2 ms for a thousand signs)
+  const { given: few } = visit(2, true, { pace: slow });
+  assert.deepEqual(few.map(([n]) => n).slice(0, 5), [2, 4, 6, 8, 10], 'two of them are 4 ms, a quarter of a picture');
+  assert.ok(few.slice(0, 4).every(([, more]) => more), 'and whoever waits for them is told so');
+});
+
+test('and by that time a card that builds them all anew at each visit is found out: they are waited for as on the first, and it is not taken for one that has kept them', () => {
+  const box = drawer(), record = createMet({ storage: () => box, browser: 'one' }), { gl, card, now } = slowCard(), its = new Set(), pace = createPace(), turns = createTurns(gl, { now, card: its, met: record, pace });
+  record.add(['a', 'b']);
+  assert.deepEqual([pace.isSlowAgain(), pace.roomAgain(4)], [null, 0], 'nobody knows yet');
+  pace.noteMet(20_000); pace.noteAgain(12_000, 72); assert.deepEqual([pace.isSlowAgain(), pace.isBack()], [null, true], 'by the record it has them, and a short batch that took long says nothing');
+  pace.noteAgain(40_000, 240);
+  assert.deepEqual([pace.isSlowAgain(), pace.isBack(), Math.round(pace.roomAgain(6))], [true, false, 1000]);
+  card.through = false; turns.noted('c', 3000);
+  assert.deepEqual([its.size, turns.busy(), turns.isThrough()], [1, true, false], 'one that was drawn under a picture has its fence too');
+  card.through = true; assert.deepEqual([turns.busy(), turns.isThrough(), its.size], [false, true, 0]);
+  assert.deepEqual([turns.isKnown('a', 0, 3000), turns.isKnown('a', 0, 4000)], [true, false], 'of what it has met no more goes under one picture than takes it a picture\'s time');
+  for (let i = 0; i < 12; i++) pace.noteAgain(4000, 1);
+  assert.deepEqual([pace.isSlowAgain(), pace.isBack()], [false, true], 'what was given to it last tells');
+  card.through = false; turns.noted('d', 3000); assert.equal(turns.busy(), false, 'where it takes next to nothing there is none');
+});
+
 test('under a picture that moves it makes one at a time, however quick it is', () => {
   const { gl, card, now } = slowCard(), turns = createTurns(gl, { now });
   for (const one of [...some(card, 3, { running: true }), ...some(card, 2)]) turns.add(one);
@@ -386,7 +430,9 @@ test('a batch whose first draws the card has made on an earlier visit is done as
     firstDraws: (idx) => [{ weight: 1000, key: String(idx), draw() { drawn.push(idx); card.through = false; } }], onDone(all) { made = all; },
   });
   for (let n = 0; n < 4; n++) clock.step();
-  assert.deepEqual([made?.length, drawn], [3, [0, 1, 2]], 'though the card has not come to them yet');
+  assert.deepEqual([made?.length, drawn, cardIsBusy()], [3, [0, 1, 2], true], 'though the card has not come to them yet, as everybody else is told');
+  card.through = true;
+  assert.equal(cardIsBusy(), false);
 });
 
 test('a batch that is let go draws with nothing more', () => {

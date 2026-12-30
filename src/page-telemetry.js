@@ -7,6 +7,7 @@ import { mountBuildWatch, STILL_MS } from './build-watch.js';
 import { isLocalDevHost } from './page-meter.js';
 import { createPageReport } from './page-report.js';
 import { whenTaken } from './rooms.js';
+import { theLine } from './card-line.js';
 import { createPageSleep } from './page-sleep.js';
 
 /**
@@ -50,7 +51,7 @@ export function startPageTelemetry(deps, host, given) {
       if (opts?.reset && opts.endView) latencyMeter.breakStreak();
       return null;
     },
-    getPerfStages: () => perf.summary(180).stages,
+    getPerfStages: () => perf.summary(180).stages, getCardWaits: () => theLine.takeWaits(),
     getFidelity: () => fidelity.get({ episode: true }),
     readFidelityGrade: fidelity.readFidelityGrade,
     resetImageWindow: fidelity.resetImageWindow,

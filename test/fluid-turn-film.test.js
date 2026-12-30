@@ -73,13 +73,17 @@ test('the ink is walked round and round the ring: each walk is of the moment aft
 
 /** The film's engine on a card that writes down each pass, with the numbers that are put on it. */
 function onPaper(d, set) {
-  const units = [], passes = [], sent = []; let prog = '', told = {};
+  const units = [], passes = [], sent = [], layers = new Map(), copied = new Map(), ends = {}; let prog = '', told = {}, tex = null;     // (layers: of a target that is a layer of a stack, which; copied: what a picture has that was copied into it)
   const gl = new Proxy({}, { get(_, k) {
     if (/^[A-Z][A-Z0-9_]*$/.test(k)) return k;
     if (k === 'useProgram') return (p) => { prog = p; told = {}; };
     if (k === 'checkFramebufferStatus') return () => 'FRAMEBUFFER_COMPLETE';
-    if (k === 'texSubImage2D') return (...a) => { sent.push(a.at(-1)[0]); };
-    if (/^uniform/.test(k)) return (at, ...v) => { told[at] = v.length === 1 ? v[0] : v; };
+    if (k === 'texSubImage2D') return (...a) => { if (a[4] === 2 && a[5] === 2) sent.push(a.at(-1)[0]); };      // (a picture of the known film, 2 by 2; the mouths' tables are others)
+    if (k === 'bindTexture') return (_, t) => { tex = t; };
+    if (k === 'bindFramebuffer') return (what, f) => { ends[what] = f; };
+    if (k === 'framebufferTextureLayer') return (what, at, stack, level, layer) => { layers.set(ends.FRAMEBUFFER, { stack, layer }); };
+    if (k === 'blitFramebuffer') return () => { copied.set(ends.DRAW_FRAMEBUFFER, layers.get(ends.READ_FRAMEBUFFER)); };
+    if (/^uniform/.test(k)) return (at, ...v) => { told[at] = ArrayBuffer.isView(v[0]) ? Array.from(v[0]) : v.length === 1 ? v[0] : v; if (/^u(?:Winds|Flows)$/.test(at)) told[at] = tex; };
     return () => ({});
   } });
   const u = new Proxy({}, { get: (_, k) => k }), createFbo = (w, h, internal) => { const f = { w, h, internal, attach(unit) { units[unit] = f; return unit; } }; f.fbo = f; return f; };
@@ -87,38 +91,61 @@ function onPaper(d, set) {
   const ctx = {
     SIM_RES: 128, DYE_RES: 512, inradiusCosh: 1.2, dev: deviceView({}, 'desktop_high'), lutFmt: fmt('RGBA32F', 'FLOAT'), dyeFmt: fmt('RGBA16F', 'HALF_FLOAT'), velFmt: fmt('RGBA16F', 'HALF_FLOAT'), domainBox: () => ({ cx: c[0], cy: c[1], hx: h[0], hy: h[1] }),
     foldSimFbo: createFbo(128, 128), velFbo: pair(128), dyeFbo: pair(512), dyeFade: 1, farRefused: () => false, texSide: (res) => res, setPassState() {},
-    blit(target, w) { passes.push({ prog, target, w, told: { ...told }, pictures: Object.fromEntries(Object.entries(told).filter(([, v]) => Number.isInteger(v) && units[v]).map(([k, v]) => [k, units[v]])) }); },
+    blit(target, w) { passes.push({ prog, target, w, layer: layers.get(target), of: told.uVelocity !== undefined ? copied.get(units[told.uVelocity]) : null, told: { ...told }, pictures: Object.fromEntries(Object.entries(told).filter(([, v]) => Number.isInteger(v) && units[v]).map(([k, v]) => [k, units[v]])) }); },
   };
   const film = createTurnGL({ gl, createFbo, program: (name) => ({ prog: name, u }) });
   film.setNozzle(0.05); film.setGain(1); film.setJets(set);
   return { film, ctx, passes, sent, turn: turnFor(d) };
 }
+/** Of each pass that reads the film's flows or winds, those that were not there yet: `passes` from the film's beginning on. And what the known film (2 by 2) was laid over. */
+function unlaid(passes) {
+  const there = new Map(), has = (stack, k) => there.get(stack)?.has(k), missing = [];
+  for (const [i, { prog, layer, of, told, pictures }] of passes.entries()) {
+    const isKnown = prog === 'shot' && (pictures.uSrc?.w === 2 || (passes[i - 1]?.prog === 'wind' && passes[i - 1].of));
+    if (isKnown && layer && has(layer.stack, layer.layer)) missing.push(`the picture ${layer.layer} is laid over one that was there`);
+    if (layer) { if (!there.has(layer.stack)) there.set(layer.stack, new Set()); there.get(layer.stack).add(layer.layer); }
+    if (prog === 'wind') for (const k of [told.uAt[0], told.uAt[1], ...(told.uW2 > 0 ? told.uAt2.slice(0, 2) : []), ...(of ? [of.layer] : [])]) if (!has(told.uFlows, k)) missing.push(`${prog} reads the flow ${k}`);
+    if (prog === 'grow' || prog === 'layer') for (const [row, since] of prog === 'grow' ? [[0, told.uDt]] : [[0, told.uT1[1]], ...(told.uW2 > 0 ? [[24, told.uT2[1]]] : [])]) {
+      for (let i = 0; i < 24 && i * told.uStretch < since - 1e-6; i++) for (const k of told.uWindAt.slice(3 * (row + i), 3 * (row + i) + 2)) if (!has(told.uWinds, k)) missing.push(`${prog} reads the wind ${k}`);
+    }
+  }
+  return missing;
+}
 
-test('a film that is given has the flow and the wind of every moment, the fluid has the flow of now, and the walks give the film its ink and the fluid the ink that was blown', () => {
-  for (const [sig, text] of [['*442', 'c2.1.0.0_t2.r0.0.0'], ['2222', 't2.r0.r0.r0'], ['*642', 't4.r1.0.r2'], ['*∞∞', 't2.r0.r0']]) {
-    const { d, set } = lay(sig, text), p = onPaper(d, set), { film, ctx, passes, sent, turn } = p, T = turn.period, slots = turnSlots(T), clock = 17.3;
+// (they were all laid within one frame, 262 passes behind 87 pictures handed over, and once more some pictures later: on his phone the page stood for 0.1 s at each, twice in the first second of every visit. The telemetry of Tue 29 Dec 2026)
+test('a film that is given has the flow and the wind of every moment, each laid when it is first read and a few at a time; the fluid has the flow of now, and the walks give the film its ink and the fluid the ink that was blown', () => {
+  for (const [sig, text, round] of [['*442', 'c2.1.0.0_t2.r0.0.0'], ['2222', 't2.r0.r0.r0'], ['*642', 't4.r1.0.r2', true], ['*∞∞', 't2.r0.r0'], ['*442', 'c2.1.0.0_t2.r0.0.0', true]]) {
+    // (`round`: the mirrored moment comes round in the steps that follow, and there the film of a period before is read as well)
+    const { d, set } = lay(sig, text), p = onPaper(d, set), { film, ctx, passes, sent, turn } = p, T = turn.period, slots = turnSlots(T), clock = round ? 0.5 * turn.at * turn.part + 3 * T - 0.2 : 17.3;
     film.setClock(clock);
     assert.equal(film.give(ctx, turn, d, numbered(T + 1, 36)), false, 'a film of another period is none');
     const flowWas = ctx.velFbo.read;
     assert.equal(film.give(ctx, turn, d, numbered(T, 72, 0.4)), true, sig);
     assert.ok(ctx.velFbo.read !== flowWas, 'the fluid has another flow');
-    const now = mod(clock - 0.4, T) / T * 72;
-    // (between the last picture of the film and the first the numbers go down)
-    assert.ok(now > 71 || Math.abs(sent.at(-1) - now) < 1e-3, `${sig}: that of now, ${sent.at(-1)} for ${now}`);
+    const now = mod(clock - 0.4, T) / T * 72, isNow = (x) => now > 71 || Math.abs(x - now) < 1e-3;    // (between the last picture of the film and the first the numbers go down)
+    assert.ok(sent.length === 1 && isNow(sent[0]), `${sig}: that of now, ${sent} for ${now}, and nothing else is laid yet`);
+    // (the steps that bring the pressure: they read the film's flow at the mirrored moments, and none of its winds)
+    const steps = []; let s0 = clock;
+    for (let k = 0; k < TURN_WARM; k++) { const from = passes.length; s0 += 1 / 60; film.setClock(s0); assert.ok(film.wind(ctx, turn, d, true, true), 'a wind'); film.ink(ctx, turn, d, false); steps.push(passes.length - from); }
+    assert.deepEqual([Math.max(...steps) <= 6 + 4, unlaid(passes), passes.some((x) => x.prog === 'wind' && x.told.uW2 > 0)], [true, [], !!round], `${sig}: ${steps}`);
+    // ---- and once more as it has come
+    const clock2 = s0, now2 = mod(clock2 - 0.4, T) / T * 72; passes.length = sent.length = 0;
+    assert.equal(film.give(ctx, turn, d, numbered(T, 72, 0.4)), true, sig);
+    const inkWas = ctx.dyeFbo.read, each = [];
+    for (let k = 0; k < TURN_WALKS; k++) { const from = passes.length; assert.equal(film.walk(ctx, turn, d, k, TURN_WALKS), true); each.push(passes.length - from); assert.equal(ctx.dyeFbo.read !== inkWas, k === TURN_WALKS - 1, 'the fluid\'s ink stands until the last'); }
+    assert.deepEqual(unlaid(passes), [], sig);
+    assert.ok(each.every((n) => n <= 32), `${sig}: passes in a walk ${each}`);
     // (the pictures of the ring stand at the film's own times)
-    assert.ok(sent.slice(0, -2).every((x, i) => Math.abs(x - Math.round(x)) < 1e-6 && (!i || mod(x - sent[i - 1], 72) === 1)), `${sig}: ${sent.slice(0, 6)}`);
-    const winds = passes.filter((x) => x.prog === 'wind');
-    assert.equal(winds.length, TURN_FLOWS * slots, 'a wind for each');
+    assert.ok(sent.every((x) => Math.abs(x - Math.round(x)) < 1e-6 || now2 > 71 || Math.abs(x - now2) < 1e-3), `${sig}: ${sent.filter((x) => Math.abs(x - Math.round(x)) > 1e-6)} at ${now2}`);
+    const winds = passes.flatMap((x, i) => (x.prog === 'wind' ? [{ ...x, i: passes[i + 1].layer.layer }] : []));
+    assert.ok(winds.length > 0.8 * TURN_FLOWS * slots && new Set(winds.map((x) => x.i)).size === winds.length, `${sig}: ${winds.length} winds, one for each`);
     // (the film's flow in the wind of the time s is that of the time τ − s: by the numbers of the film's pictures, the places of the ring being the flows' own order)
-    const timeOf = (i) => (i < TURN_FLOWS * slots - 1 ? clock - mod(clock - 0.4, T / 72) - (TURN_FLOWS * slots - 2 - i) * (T / 72) : clock);
-    winds.forEach(({ told: { uAt: [a, b, mix], uW2, uGain } }, i) => {
-      assert.deepEqual([uW2, uGain], [0, 1]);
+    const timeOf = (i) => (i < TURN_FLOWS * slots - 1 ? clock2 - mod(clock2 - 0.4, T / 72) - (TURN_FLOWS * slots - 2 - i) * (T / 72) : clock2);
+    winds.forEach(({ i, of, told: { uAt: [a, b, mix], uW2, uGain } }) => {
+      assert.deepEqual([uW2, uGain, of.layer], [0, 1, i]);
       const t = timeOf(a) + mix * (timeOf(b) - timeOf(a)), off = mod(t + timeOf(i) - turn.at * turn.part + T / 2, T) - T / 2;
       assert.ok(Math.abs(off) < 1e-6, `${sig}: the wind ${i} is ${off} s off its mirrored moment`);
     });
-    passes.length = 0;
-    const inkWas = ctx.dyeFbo.read;
-    for (let k = 0; k < TURN_WALKS; k++) { assert.equal(film.walk(ctx, turn, d, k, TURN_WALKS), true); assert.equal(ctx.dyeFbo.read !== inkWas, k === TURN_WALKS - 1, 'the fluid\'s ink stands until the last'); }
     const grown = passes.filter((x) => x.prog === 'grow');
     assert.deepEqual(grown.map((x) => x.told.uDt > 0), Array.from({ length: TURN_WALKS }, (_, k) => k > 0), 'the first begins with the fluid\'s ink, and every other is of the one before');
     assert.ok(grown.every((x, k) => !k || (Math.abs(x.told.uDt - turnEvery(T)) < 1e-6 && x.pictures.uWas === grown[k - 1].target)), sig);
@@ -128,18 +155,27 @@ test('a film that is given has the flow and the wind of every moment, the fluid 
     const shown = film.layers() || (film.show(ctx, turn, d, { need: null, near: false, own: ctx.dyeFbo.read, stars: null, shine: 0 }), film.layers()), last = passes.filter((x) => x.prog === 'shot').at(-1);
     assert.deepEqual([last.target, last.pictures.uSrc], [ctx.dyeFbo.read, shown.blown], 'the fluid\'s ink is the film\'s that was blown, and nothing of the other');
     // (and the film goes on from there)
-    const before = passes.length; let s = clock;
+    const before = passes.length; let s = clock2;
     for (let k = 0; k < 60; k++) { s += 1 / 60; film.setClock(s); film.wind(ctx, turn, d, true, true); film.ink(ctx, turn, d, true); assert.ok(film.stats().ready, `${sig}: ${k} steps on it is whole`); }
     assert.ok(passes.slice(before).filter((x) => x.prog === 'grow').every((x) => x.told.uDt > 0), 'by walks from what there is');
+    // (and in a frame of any moment, for a whole period, both inks find all that they are read off; and then nothing of the known film is left to be laid)
+    for (let k = 0; k < Math.ceil(1.25 * T * 60); k++) { s += 1 / 60; film.setClock(s); film.wind(ctx, turn, d, true, true); film.ink(ctx, turn, d, true); if (k % 7 === 0) film.show(ctx, turn, d, { need: null, near: false, own: ctx.dyeFbo.read, stars: null, shine: 0 }); }
+    assert.deepEqual(unlaid(passes), [], `${sig}: a period on`);
+    const sentBy = sent.length; for (let k = 0; k < 60; k++) { s += 1 / 60; film.setClock(s); film.wind(ctx, turn, d, true, true); film.ink(ctx, turn, d, true); }
+    assert.equal(sent.length, sentBy, 'it is the fluid\'s own film from there on');
+    // ---- where the ink follows by steps of the fluid and by no walk, as on a piece with a cusp: what a step has written over is the fluid's own
+    passes.length = 0; assert.equal(film.give(ctx, turn, d, numbered(T, 72, 0.4)), true);
+    for (let k = 0; k < Math.ceil(1.5 * T * 60); k++) { s += 1 / 60; film.setClock(s); film.wind(ctx, turn, d, true, true); film.ink(ctx, turn, d, true); if (k % 7 === 0) film.show(ctx, turn, d, { need: null, near: false, own: ctx.dyeFbo.read, stars: null, shine: 0 }); }
+    assert.deepEqual(unlaid(passes), [], `${sig}: by steps`);
   }
   tcClear();
 });
 
 test('a solve ends with walks and no steps, but on a piece with a cusp; a film that is given leaves out the search for the flow, and the clock is where it would have been', () => {
   const { d } = lay('*442', 't4.r1.0.r2'), T = turnFor(d).period, period = numbered(T, 12);
-  const open = (walks, takes = true) => {
+  const open = (walks, takes = true, touch = false) => {
     const loop = { fluidDomain: d, jetClock: 0, jetSet: null, turnGain: 0, turnCatches: false }, did = { walks: [], given: [] }, heard = [];
-    const solve = createTurnSolve({ deps: {}, loop, turnWanted: () => true, fluidGL: { turnStats: () => ({ touch: false, ready: false }), turnAwaited: () => false, setTurn(o) { Object.assign(did, o); }, canWalkTurn: () => walks, walkTurn(k, all) { did.walks.push([k, all, loop.jetClock]); return true; }, giveTurnFilm(f) { did.given.push([f, did.clock]); return takes; }, readTurnFilm: () => period } });
+    const solve = createTurnSolve({ deps: {}, loop, turnWanted: () => true, fluidGL: { turnStats: () => ({ touch, ready: false }), turnAwaited: () => false, setTurn(o) { Object.assign(did, o); }, canWalkTurn: () => walks, walkTurn(k, all) { did.walks.push([k, all, loop.jetClock]); return true; }, giveTurnFilm(f) { did.given.push([f, did.clock]); return takes; }, readTurnFilm: () => period } });
     solve.onFilm((w) => heard.push(w));
     solve.arm(true);
     return { solve, loop, did, heard, run() { let steps = 0, sixtieths = 0; solve.takeFilm(); while (solve.left() > 0) { if (solve.isWalking()) solve.walk(); else { const n = solve.stepOf(); steps++; sixtieths += n; loop.jetClock += n / 60; solve.drive(); solve.took(n); } } solve.told(); return { steps, sixtieths }; } };
@@ -166,6 +202,8 @@ test('a solve ends with walks and no steps, but on a piece with a cusp; a film t
     assert.deepEqual([b.did.walks.length, ...b.did.given.map(([f, t]) => [f === period, +t.toFixed(9)])], [TURN_WALKS, [true, +((flow - TURN_WARM) / 60).toFixed(9)], [true, +(flow / 60).toFixed(9)]], 'the engine has it at the clock that it is told of, and once more when the pressure has come');
     assert.equal(b.solve.giveFilm(period), false, 'a solve that has ended takes none');
   }
+  // (its few steps are the first pictures of a visit: a phone begins them with one a frame, and a desk's card with as many as ever. With one there too his view was whole 0.08 s later on an M4 that had lost no picture: Wed 30 Dec 2026)
+  assert.deepEqual([[true, true], [true, false], [false, true], [false, false]].map(([touch, isGiven]) => { const p = open(true, true, touch); if (isGiven) p.solve.giveFilm(period); p.solve.begin(); p.solve.takeFilm(); return p.solve.stats().steps; }), [1, 2, 3, 3]);
   // ---- what is none, and one that the card would not take
   const c = open(true); assert.equal(c.solve.giveFilm({ ...period, period: T + 1 }), false); assert.equal(c.solve.giveFilm(null), false);
   const no = open(true, false); no.solve.giveFilm(period); no.solve.begin(); assert.equal(no.run().sixtieths, flow, 'the flow is found as ever'); assert.ok(Math.abs(no.loop.jetClock - flow / 60) < 1e-9);

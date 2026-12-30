@@ -81,7 +81,10 @@ section('past 16 times a moving picture is the mean of the sharp ones that it we
     ['k=2224&chart=band&print=quotient&z=8', 28, 'slide', 14], ['k=2224&chart=band&print=quotient&z=8', 28, 'zoom', -4], [`k=3333&chart=disc&print=clocks&${RIM}`, 28, 'zoom', 4], [`k=*642&chart=disc&print=pebbles&${FAR}`, 1e4, 'slide', 14], [`k=3333&chart=disc&print=kagome&${FAR}`, 1e4, 'zoom', 4],
     [`k=2224&chart=disc&print=jets&${RIM}`, 28, 'zoom', -4],
   ]) {
-    const is = await page.evaluate((a) => window.__deep.stand(...a), [hash + rest, zoom]), a = Math.PI / 6, r = await page.evaluate((a) => window.__deep.go(...a), does === 'zoom' ? [does, 0, px] : [does, -px * Math.cos(a), px * Math.sin(a)]), share = Array.from(exposureWeights(N, r.steps - 1));
+    const a = Math.PI / 6, way = does === 'zoom' ? [does, 0, px] : [does, -px * Math.cos(a), px * Math.sin(a)], stand = () => page.evaluate((a) => window.__deep.stand(...a), [hash + rest, zoom]), go = () => page.evaluate((a) => window.__deep.go(...a), way);
+    // (a flick is averaged from the pictures before it too, by a program that the first of them asks for: chain-gl-kept.js. It comes under that very hand, in the fifth picture or the sixth, and the first picture that is made with it has none before it: 3.6 of 9.6 off. So the hand has gone that way once)
+    if (px > 100) { await stand(); await go(); }
+    const is = await stand(), r = await go(), share = Array.from(exposureWeights(N, r.steps - 1));
     const poses = share.map((_, i) => poseOf(does, r, ((i + 0.5) / N) * r.steps));
     if (new Set(r.stood.map(([, root]) => root)).size > 1) { away.push(`${is}: the picture went over to another tile`); continue; }
     const got = await page.evaluate((a) => window.__deep.beside(...a), [poses, share]), line = `${is}, ${does === 'zoom' ? `a zoom by ${n1(100 * r.by[0])} %` : `a slide by ${px} px`}: ${n1(got.shown)} of ${n1(got.sharp)}, light ${n1(got.light)} %`;

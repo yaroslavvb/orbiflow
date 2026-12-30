@@ -288,9 +288,9 @@ export function createStrandPrograms({ gl: contextOf, asyncCompile, corners, tak
     let one = pick((it) => isFirst(it) && isFree(it));
     if (!one && !under.length && !isAside) {
       // (those that take next to nothing in one go: the picture is painted again once for them, and not once for each. Of the others one)
-      let sum = 0;
-      const isQuick = (it) => !!paintAgain && wanted.includes(keyOf(it)) && turns.isKnown(it.key, under.length ? sum + it.weight : 0);
-      for (let it = pick(isQuick); it; it = pick(isQuick)) { under.push(it); if (!turns.isMet(it.key)) sum += it.weight; }
+      let sum = 0, again = 0;
+      const isQuick = (it) => !!paintAgain && wanted.includes(keyOf(it)) && turns.isKnown(it.key, under.length ? sum + it.weight : 0, under.length ? again + it.weight : 0);
+      for (let it = pick(isQuick); it; it = pick(isQuick)) { under.push(it); if (turns.isMet(it.key)) again += it.weight; else sum += it.weight; }
       if (!under.length) under.push(...[pick(isFirst)].filter(Boolean));
       if (under.length) { if (!paintAgain?.(underPicture)) onReady(); return true; }
     }

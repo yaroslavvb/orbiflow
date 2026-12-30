@@ -304,10 +304,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   };
   const syncChainGLSize = () => {
     const wPx = screenPx(W), hPx = screenPx(H);
-    if (chainGL && chainGL.canvas && (chainGL.canvas.width !== wPx || chainGL.canvas.height !== hPx)) {
-      chainGL.canvas.width = wPx;
-      chainGL.canvas.height = hPx;
-    }
+    if (chainGL && chainGL.canvas) sizeCanvas(chainGL.canvas, wPx, hPx);
     return [wPx, hPx];
   };
   const themePalette = (o) => {

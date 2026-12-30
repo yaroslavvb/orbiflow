@@ -15,8 +15,9 @@ import { openPage } from './window.mjs';
 import { WebGL2RenderingContext } from './card.mjs';
 import { placeOf, withoutName } from './play.mjs';
 import { ACTS, emptyHand } from './hand.mjs';
-import { runFrames, runIdle, runTasks, runTimers, settle } from './clock.mjs';
-import { tellBoxes } from './observers.mjs';
+import { RANK, putTask, runFrames, runIdle, runTasks, runTimers, settle } from './clock.mjs';
+import { tellBoxes, tellTimes } from './observers.mjs';
+import { watchers } from './nodes.mjs';
 import { EXTENSION_CONSTANTS, GL_CONSTANTS as GL } from '../gl-constants.mjs';
 
 const BEAT = 1000 / 60, OPENED = 1000, WAITED = 1;       // (a wait shorter than that, ms, is none)
@@ -51,7 +52,7 @@ const hear = (name, note) => over(name, function (own, args) { const answer = ow
 
 over('linkProgram', function (own, [program]) {
   own(program);
-  const size = sizeOf(program), ms = costOf(Math.max(1, (card.linkMs * size) / 1000), textsOf(program).join('\n'));
+  const size = sizeOf(program), ms = costOf(Math.max(1, (card.linkMs * size) / 1000), `link ${textsOf(program).join('\n')}`);
   if (card.links === 'line') program.throughAt_ = give(ms);
   else { const i = card.beside.indexOf(Math.min(...card.beside)); program.throughAt_ = card.beside[i] = Math.max(card.beside[i], world.now) + ms; }
   program.isKnown_ = false;
@@ -64,14 +65,16 @@ over('getProgramParameter', function (own, [program, what]) {
   return own(program, what);
 });
 over('fenceSync', (own, args) => Object.assign(own(...args), { throughAt_: card.until }));
-over('clientWaitSync', (own, [sync]) => (world.now >= (sync?.throughAt_ ?? 0) ? GL.CONDITION_SATISFIED : GL.TIMEOUT_EXPIRED));
+over('clientWaitSync', (own, [sync]) => (world.now >= (sync?.throughAt_ ?? 0) + card.fenceMs ? GL.CONDITION_SATISFIED : GL.TIMEOUT_EXPIRED));
 for (const name of ['getUniformBlockIndex', 'getError', 'checkFramebufferStatus']) over(name, (own, args) => { stand(name); return own(...args); });
 // (what is read into a buffer of the card is there once the card has come to it, whatever it has been given since: who asks for it after its fence waits for nothing)
 const packOf = new WeakMap(), PACK = 0x88EB;
 over('bindBuffer', function (own, args) { if (args[0] === PACK) packOf.set(this, args[1]); return own(...args); });
 over('readPixels', function (own, args) { if (args[6] && typeof args[6] === 'object') stand('readPixels'); else if (packOf.get(this)) packOf.get(this).readAt_ = card.until; return own(...args); });
 over('getBufferSubData', function (own, args) { if (args[0] !== PACK || !packOf.get(this) || world.now < (packOf.get(this).readAt_ ?? Infinity)) stand('getBufferSubData'); return own(...args); });
-over('sized_', () => stand('the size of the canvas'));
+// (one that is given the size it has is asked nothing: Chrome and WebKit leave its buffers alone then)
+const sizes = new WeakMap();
+over('sized_', function () { const { width, height } = this.canvas, size = `${width}x${height}`; if (sizes.get(this) !== size) stand('the size of the canvas'); sizes.set(this, size); });
 
 hear('bindTexture', (s, [, texture]) => { s.tex = texture; });
 hear('bindRenderbuffer', (s, [, buffer]) => { s.buffer = buffer; });
@@ -93,10 +96,10 @@ for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawEl
     if (!program) return;
     const into = target ? [...(s.hangs.get(target) ?? new Map()).values()].map((thing) => colourNames.get(s.kinds.get(thing)) ?? '?').join('+') : 'the canvas';
     const way = `${into}${s.isLaid ? ` ${s.how}` : ''}`, key = `${program.hash_()} ${way}`, by = s.seen.has(key) && (target || card.first) ? null : whoNow(), isAhead = !!by?.some((x) => /drawFirst|firstWith|rehears|\.first\b/.test(x));
-    let ms = 0.02 + 5e-7 * w * h;
+    let ms = card.passMs + 5e-7 * w * h;
     if (!s.seen.has(key)) {
       s.seen.add(key);
-      const first = costOf((card.drawMs * sizeOf(program)) / 1000, `${textsOf(program).join('\n')} ${way}`);
+      const first = costOf((card.drawMs * sizeOf(program)) / 1000, `draw ${textsOf(program).join('\n')} ${way}`);
       card.told.push({ what: 'draw', at: world.now, ms: first, size: sizeOf(program), picture: card.picture, on: canvasOf(this), texts: textsOf(program), into, isAhead, by });
       ms += first;
     }
@@ -106,27 +109,34 @@ for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawEl
   });
 }
 
+// (what is handed over, and a picture laid into another, take it as long as a small draw)
+for (const name of ['texSubImage2D', 'texSubImage3D', 'blitFramebuffer']) hear(name, () => { give(card.passMs); });
+
 const beatAfter = (t) => OPENED + Math.ceil((t - OPENED) / BEAT - 1e-6) * BEAT;
 
 /**
  * One visit: the page `html` opened on a device at an address, on such a card, and played for so many `seconds` after its first picture. `acts`: { after, act, … }, what a hand
  * does so many ms after that picture (hand.mjs, ACTS). `before`: what a visit before it gave back as `left`: what the browser kept for the page, and what the card met.
  *   -> { firstAt      ms from the opening to the first picture; NaN: none came
+ *        seenAt       … and until the card was through with it
  *        told         each program that was linked, and each first draw with one: { what, at (ms after the first picture), ms, size, picture, on, texts, into, isAhead, by }
  *        waits        each time that the page stood for an answer: { at, ms, asked, picture, by }
  *        stands       each time that a picture came later than the next beat after the one before it: { at, ms, picture }
  *        painted      who has the pane at each picture: { at, by (plan-pane.js, the path of its row), isOnCard }
  *        address      where the page has come to
+ *        episodes     what it wrote of the visit for the telemetry, where it hears when its pictures were seen (`seenAfter`): { reason, frames, skips, slowNotes }
  *        errors, left }
  */
-export async function openOnCard(html, { device = 'pixel-10', address = '', theme = 'dark', links = 'line', linkMs = 6, drawMs = 6, seconds = 3, acts = [], before = null, most = 1200 } = {}) {
-  card = { links, linkMs, drawMs, until: 0, beside: Array(4).fill(0), known: before?.known ?? new Set(), told: [], waits: [], picture: -1, first: '' };
-  const place = placeOf({ device, address, theme }), shown = [], painted = [], errors = new Set(), due = [...acts].sort((a, b) => a.after - b.after), { stackTraceLimit } = Error;
+export async function openOnCard(html, { device = 'pixel-10', address = '', theme = 'dark', links = 'line', linkMs = 6, drawMs = 6, seconds = 3, acts = [], before = null, most = 1200, each = null, beside = null, seenAfter = 0, person = false, passMs = 0.02, fenceMs = 0 } = {}) {
+  card = { links, linkMs, drawMs, passMs, fenceMs, until: 0, beside: Array(4).fill(0), known: before?.known ?? new Set(), told: [], waits: [], picture: -1, first: '' };
+  const place = placeOf({ device, address, theme, person }), shown = [], marks = [], painted = [], errors = new Set(), due = [...acts].sort((a, b) => a.after - b.after), { stackTraceLimit } = Error;
   Error.stackTraceLimit = 40;
   Object.assign(log, { lines: [], looked: [], where: null });
   try {
-    const { kept } = await openPage(withoutName(html), { ...place, screen: { ...place.screen, beats: 1 } }, before?.kept ?? {});
+    const { kept } = await openPage(withoutName(html), { ...place, beside, screen: { ...place.screen, beats: 1 } }, before?.kept ?? {});
     emptyHand();
+    // (the marks by which the page asks when a picture was seen: vsync.js, createPresentationProbe)
+    if (seenAfter) watchers.add(({ type, attributeName, target }) => { if (type === 'attributes' && attributeName === 'elementtiming') marks.push({ identifier: target.getAttribute(attributeName), until: 0 }); });
     let firstAt = NaN;
     for (let n = 0; n < most && !(world.now - firstAt > 1000 * seconds); n++) {
       const free = shown.length > 1 ? shown.at(-2).until : 0, at = beatAfter(Math.max(world.now + 0.01, free));
@@ -134,25 +144,34 @@ export async function openOnCard(html, { device = 'pixel-10', address = '', them
       world.now = beatAfter(Math.max(world.now, at));
       const asked = world.now;
       if (firstAt <= asked) card.picture++;
+      // (a picture goes on its way with the frame after the one that it was drawn in, and is seen some time after the card is through with it)
+      for (const { identifier, until } of marks.splice(0)) { const at = beatAfter(Math.max(asked, until)) + seenAfter; putTask(() => tellTimes('element', [{ identifier, presentationTime: at }]), RANK.task, at + 4); }
       while (due.length && asked - firstAt >= due[0].after) { const { act, ...step } = due.shift(); ACTS[act]({ act, ...step }); await settle(); await runTasks(); }
       await runFrames(); await tellBoxes(); await runTasks(); await runIdle(); await runTasks();
       for (const l of log.lines) if (/^(?:ERROR|REJECTED|console\.(?:error|warn)|  none: )/.test(l)) errors.add(l.trim());   // (none: nothing to press there)
       log.lines.length = log.looked.length = 0;
       shown.push({ asked, until: Math.max(card.until, asked) });
+      for (const mark of marks) mark.until ||= card.until;
       const pane = world.window.orbiflow?.disc;
       if (pane) painted.push({ at: asked, by: pane.renderPath(), isOnCard: pane.chainGL() });
+      each?.(world.window.orbiflow, { asked, until: shown.at(-1).until, picture: card.picture });
       // (the Clocks are laid on a 2D canvas on a flat surface and on a ball, and on the hyperbolic plane until their painter is there: that is their first picture)
       if (!Number.isFinite(firstAt) && (card.first || world.window.orbiflow?.clocks().drawn > 0)) { firstAt = asked; card.picture = 0; }
     }
     const after = (list) => list.map((x) => ({ ...x, at: x.at - (Number.isFinite(firstAt) ? firstAt : OPENED) })), stands = [];
     const from = shown.findIndex((s) => s.asked >= firstAt);
     for (let i = Math.max(1, from + 1); from >= 0 && i < shown.length; i++) {
-      const ms = Math.max(shown[i].until - shown[i - 1].until, shown[i].asked - shown[i - 1].asked);
+      // (nothing stands before the first is there)
+      const ms = Math.max(shown[i].until - shown[i - 1].until, shown[i].asked - Math.max(shown[i - 1].asked, shown[from].until));
       if (ms > 1.6 * BEAT) stands.push({ at: shown[i - 1].asked - firstAt, ms, picture: i - from });
     }
-    const address = String(world.window.orbiflow?.state().address ?? '');
-    return { firstAt: firstAt - OPENED, told: after(card.told), waits: after(card.waits), stands, painted: after(painted), address, errors: [...errors], left: { kept: kept(), known: card.known } };
+    const address = String(world.window.orbiflow?.state().address ?? ''), log_ = seenAfter ? world.window.orbiflow?.skipLog : null;
+    log_?.flush?.('visit');
+    const episodes = (log_?.list?.() ?? []).map(({ reason, frames, skips, slowNotes }) => ({ reason, frames, skips, slowNotes }));
+    return { episodes, firstAt: firstAt - OPENED, seenAt: (shown[from]?.until ?? NaN) - OPENED, told: after(card.told), waits: after(card.waits), stands, painted: after(painted), address, errors: [...errors], left: { kept: kept(), known: card.known } };
   } finally { card = null; Error.stackTraceLimit = stackTraceLimit; }
 }
+/** What a card has kept that knows the programs that it linked, and builds at each visit anew what it draws with: a phone's (`left` of a visit). */
+export const linksOf = ({ known, ...left }) => ({ ...left, known: new Set([...known].filter((key) => key.startsWith('link '))) });
 /** How many pictures of 60 a second a stand cost. */
 export const lostIn = (stands) => stands.reduce((n, { ms }) => n + Math.round(ms / BEAT) - 1, 0);

@@ -28,7 +28,7 @@
 import { SCROLLS, SCROLL, clockCopies, cellOn, cellOfCopies, copiesInCell, placeIn, fillSpan, CLOCK_FAINT } from './clocks.js';
 import { apply3, invIso } from './tc-group.js';
 import { unitWay } from './motifs.js';
-import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, SHUTTER_LIGHT_GLSL, bindTex2D, setTexParams, setAnisotropy, attachTex2D, probeFormat, sizeCanvas } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, SHUTTER_LIGHT_GLSL, bindTex2D, setTexParams, setAnisotropy, attachTex2D, probeFormat, askKinds, sizeCanvas } from './gl-utils.js';
 import { askBack, noteUse, openContext } from './rooms.js';
 import { programsAhead } from './programs-ahead.js';
 import { I3 } from './hyp.js';
@@ -578,9 +578,9 @@ export function createBallPainter(under, { scrolls = () => null, ready = null } 
     cv = document.createElement('canvas');
     cv.className = 'clocks clocks-gl clocks-ball'; cv.setAttribute('aria-hidden', 'true'); cv.hidden = true;
     // (kept between pictures: the page's probe of what is shown looks when it has time. Where it is taken, as an iPad does with a page that was put away, the scrolls are laid until it is given back)
-    gl = openContext(cv, 'clocks ball', { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true }, {
+    gl = askKinds(openContext(cv, 'clocks ball', { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true }, {
       isUsed: () => shown, letGo, again: ready, lost() { shown = false; cv.hidden = true; if (fence) fence.onContextLost(); anew(); }, back: anew,
-    });
+    }));
     return gl;
   }
   function furnish() {

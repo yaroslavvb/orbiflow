@@ -132,6 +132,7 @@ export function createFluidLoop(deps) {
       if (isPrintPaused()) loop.needsSeed = true;
     },
     holdOff: () => !deps.isShown2() && restedFor() < STILL_MS,
+    pictureNow() { const r = deps.getDisc?.()?.rect?.(); return r?.width > 0 && r.height > 0 ? { W: r.width, H: r.height, dpr: density(), tier: deps.getTier?.() ?? 0 } : null; },
     isKept: () => !!aside,
     handNear: deps.handNear,
   });

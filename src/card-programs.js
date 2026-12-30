@@ -14,6 +14,7 @@
 // has kept them all from a visit that the page has forgotten, they are through too quickly to show it, and then nobody need know.
 
 import { nowMs } from './browser.js';
+import { theLine } from './card-line.js';
 
 const KEPT = 'orbiflow.card', MOST_MET = 1500;
 /** A short name for the texts of a program. */
@@ -52,10 +53,14 @@ const BESIDE = 'beside';
 const SHORT = 3000, TELLING = 20000, PICTURE_MS = 1000 / 60;
 /** One that the card goes on saying nothing of keeps the others waiting no longer than this after the last word of any, ms (as a fence does: first-draw.js). */
 const GIVEN_UP_MS = 8000;
+/** So long is a picture's script at what the card has to say of its programs, ms, after the first of them (learn). */
+const LEARN_MS = 1;
 
-export function createLinks({ now = nowMs, met = metBefore } = {}) {
-  // those at the card, in the order in which they were begun: { gl, prog, status, vs, fs }; and, for the next visit, the names of those that it is through with in its line
+export function createLinks({ now = nowMs, met = metBefore, line = theLine } = {}) {
+  // those at the card, in the order in which they were begun: { gl, prog, status, vs, fs, learn }; and, for the next visit, the names of those that it is through with in its line
   const begun = [], linked = [], names = new Map(), silent = new WeakMap();     // (silent: one that was given up, by its program. Who began it goes on asking)
+  // (those that it is through with and nobody has finished yet, by their programs: { learn, isTold }. isTold: what it has to say of the program was asked for as a picture began)
+  const untold = new Map();
   let sawBeside = false, changedAt = 0;
   // (since when it is at them, and how many signs of theirs it had not made before; and how long it took for a sign of such the last time, ms)
   let rowAt = 0, rowSigns = 0, perSign = Infinity;
@@ -74,6 +79,7 @@ export function createLinks({ now = nowMs, met = metBefore } = {}) {
   function through(i) {
     const [one] = begun.splice(i, 1);
     changedAt = now();
+    if (one.learn) untold.set(one.prog, { learn: one.learn, isTold: false });
     // (of a context that was lost meanwhile it says that it is through with all of them, and has made none)
     if (!isBeside() && !one.gl.isContextLost?.()) linked.push(nameOf(one.vs, one.fs));
     if (!begun.length && linked.length) met.add(linked.splice(0));
@@ -100,24 +106,44 @@ export function createLinks({ now = nowMs, met = metBefore } = {}) {
     }
     return false;
   }
+  /**
+   * A picture begins: what the card has to say of each program that it is through with is asked now, before it is given anything of that picture (card-line.js). Until Wed 30 Dec 2026 each was asked as it was taken, in the middle of a picture or in the turn behind one: a phone's page stood for all the passes
+   * of that picture, 4 to 9 ms for each of some twenty programs in a visit's first two seconds.
+   * The first may wait for the rest of the last picture; and then as many more as LEARN_MS has room for, for each has some forty uniforms to be told of, and the finer window's come fourteen at a time.
+   */
+  function learn() {
+    if (isInLine()) return;
+    for (let i = begun.length - 1; i >= 0; i--) {                       // (beside its line: whichever it is through with)
+      const says = saysOf(begun[i]);
+      if (says === null) leave(...begun.splice(i, 1)); else if (says) through(i);
+    }
+    let from = NaN;
+    for (const one of untold.values()) {
+      if (one.isTold) continue;
+      if (now() - from > LEARN_MS) return;
+      one.isTold = one.learn() !== false;
+      if (Number.isNaN(from)) from = now();
+    }
+  }
   return {
-    isInLine,
-    /** One is begun on `gl` (gl-utils.js, stageProgramSpec). Of a card that never says when one is through nothing is kept. */
-    begin(gl, prog, vs, fs) {
+    isInLine, learn,
+    /** One is begun on `gl` (gl-utils.js, stageProgramSpec). `learn()`: what the card has to say of it is asked, and kept; false: its context is lost. Of a card that never says when one is through nothing is kept. */
+    begin(gl, prog, vs, fs, learn = null) {
       const status = gl.getExtension?.('KHR_parallel_shader_compile')?.COMPLETION_STATUS_KHR;
       if (status === undefined || !gl.getProgramParameter) return;
       if (!begun.length) { rowAt = now(); rowSigns = 0; }
       if (!isBeside() && !met.has(nameOf(vs, fs))) rowSigns += vs.length + fs.length;
-      begun.push({ gl, prog, status, vs, fs });
+      begun.push({ gl, prog, status, vs, fs, learn });
       changedAt = now();
     },
     /** Nobody asks any more whether it is through: it was finished (`isMade`), or let go of. */
     end(prog, isMade = false) {
       const i = begun.findIndex((one) => one.prog === prog);
       if (i >= 0) { if (isMade) through(i); else begun.splice(i, 1); }
+      untold.delete(prog);
     },
-    /** Is the card through with that program of `gl`, and can it be finished without a wait? In its line, once it is through with them all. null: it knows of none such any more. */
-    isLinked(gl, { prog }) {
+    /** Is the card through with that program of `gl`, and can it be finished without a wait? In its line, once it is through with them all; and under pictures that move from the next one on that begins (learn), but `atOnce`, where the first picture of its canvas waits for it. null: it knows of none such any more. */
+    isLinked(gl, { prog }, atOnce = false) {
       giveUp();
       const i = begun.findIndex((one) => one.prog === prog);
       if (i >= 0) {
@@ -128,11 +154,13 @@ export function createLinks({ now = nowMs, met = metBefore } = {}) {
         const before = isBeside() ? -1 : begun.findIndex((one) => one.gl === gl);
         if (before >= 0 && before < i && saysOf(begun[before]) === false) noteBeside();
       } else if (silent.has(prog)) {
-        const says = saysOf(silent.get(prog));
+        const one = silent.get(prog), says = saysOf(one);
         if (!says) return says;
         silent.delete(prog);
+        if (one.learn) untold.set(prog, { learn: one.learn, isTold: false });
       }
-      return !isInLine();
+      const its = untold.get(prog);
+      return !!its?.isTold || (!isInLine() && (atOnce || !its || line.isClear()));
     },
     isBeside,
     /**

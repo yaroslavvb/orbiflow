@@ -4,6 +4,7 @@ import { setFramesAhead, framesAhead, isFrameHandoverPending, requestBeat } from
 import { loop, later } from './loop.js';
 import { isTypingTarget, nowMs, screenDensity } from './browser.js';
 import { perf } from './perf.js';
+import { errorOf } from './gl-utils.js';
 import { protoStats as sceneStats } from './pattern.js';
 import { meterParts, placeLine } from './meter-line.js';
 import { createSkipMeterAudit } from './skip-meter-audit.js';
@@ -260,7 +261,7 @@ export function createPageMeter(deps) {
     for (const g of new Set([g2, g3])) {
       if (!g || g.isContextLost?.()) continue;
       try {
-        const err = g.getError();
+        const err = errorOf(g);
         if (err && err !== g.NO_ERROR) fidelity.recordAnomaly('gl-error', { code: err, source: g === g3 && g3 !== g2 ? 'gl3' : printKind() });
       } catch { /* ignore */ }
     }

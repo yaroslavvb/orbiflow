@@ -14,7 +14,7 @@ import {
   round1, round2, round3, round1OrNull, round2OrNull, wholeMs, wholeCount, wholeOr, pptOr, firstPositive, newSeries, grownBy, handoverOf, ghostGenOf, ghostMaxOf,
   shortGpuLabel, collectDeviceInfo, deviceViewport, normalizeViewSnapshot,
   formatUiEventStep, formatTopStages, resolvePrimaryAction, relMsFromEventTime, countsSince, latestHandover, formatSwipeEntry, formatTierEventEntry,
-  createSlowNotesCollector, formatSkipEventsBatch, formatSkipAccount, formatUncounted, formatPopAndNearMissBatch, gpuSkipTimerMs,
+  createSlowNotesCollector, formatSkipEventsBatch, formatSkipAccount, formatUncounted, formatCardWaits, formatPopAndNearMissBatch, gpuSkipTimerMs,
   formatAnomaliesBatch, resolutionWindow, zoomWindow, formatFidelityAndDiagnostics, summarizeSkipReports, limitWheelPaths,
 } from './skip-log-format.js';
 import { GRADE_RANK, GHOST_COUNTED, ghostGradeOf } from './meter-words.js';
@@ -1124,7 +1124,7 @@ export function createSkipLogger(deps = {}) {
       ...(schedLagCount > 0 ? { schedLagCount, schedLagMaxMs } : {}),
     };
 
-    slowNotes.push(...[account.note, uncounted.note].filter(Boolean));      // (beyond the notes' own number, so that they push none of them out)
+    slowNotes.push(...[account.note, uncounted.note, formatCardWaits(tryCall(deps.getCardWaits))].filter(Boolean));      // (beyond the notes' own number, so that they push none of them out)
     const traceOut = episodeTrace.concat(openMotions.slice(0, maxPointerObservations - pointerObservations));
     // An entire later gesture can fall outside the cap. No unmatched
     // contact remains in that case to tell the reader what is missing.

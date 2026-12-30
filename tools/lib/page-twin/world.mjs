@@ -17,14 +17,16 @@ export const world = {
                         // motion; beats: how often it is drawn in a 60th of a second
   card: { renderer: '', vendor: '', compilesBeside: false, timesItself: false },            // (card.mjs)
   isAnswered: false,    // what the page fetches is taken, by an answer made up here (network.mjs)
+  beside: null,         // (address) => the bytes of a file that stands beside the page, or null (network.mjs)
 };
 
 /** A new visit: no page yet. */
-export function emptyWorld({ screen, card, isAnswered = false }) {
+export function emptyWorld({ screen, card, isAnswered = false, beside = null }) {
   world.window = world.document = null;
   world.now = 1000;
   world.version++;
   Object.assign(world.screen, screen);
   Object.assign(world.card, card);
   world.isAnswered = isAnswered;
+  world.beside = beside;
 }

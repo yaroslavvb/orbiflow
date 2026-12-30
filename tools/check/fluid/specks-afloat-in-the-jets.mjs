@@ -115,6 +115,8 @@ section('his note of Sat 5 Dec 2026, 17:22: specks afloat in the Jets', async ()
     out.dye = window.orbiflow.fluid().dyeRes; out.quality = window.orbiflow.state().quality;
     return out;
   }, [sel, part]);
+  // (the scissors on, the page has the card make what a slider is shown with. One that is pulled before that is there goes over by one stiff motion, and the specks and the ink with it: the first of a hundred moves did on a busy machine)
+  const slidersMade = (pg) => pg.waitForFunction(() => !window.orbiflow.fluid().slidesAwaited, null, { timeout: 20000 });
   const still = async (pg) => { await pg.evaluate(() => window.orbiflow.jetsTune({ jets: { speed: 0 }, engine: { velFade: 0.9 } })); await run(pg, 240); };
   const flowing = async (pg) => { await pg.evaluate(() => window.orbiflow.jetsTune({ jets: { speed: 28 }, engine: { velFade: 0.992 } })); await run(pg, 240); };
 
@@ -156,6 +158,7 @@ section('his note of Sat 5 Dec 2026, 17:22: specks afloat in the Jets', async ()
   await G.waitForFunction(() => document.querySelectorAll('.card input[type=range]').length >= 2 && !window.orbiflow.state().moving);
   await upJ(G);
   await run(G, 240);
+  await slidersMade(G);
   const s0 = await sweep(G, 0, 0.02), s1 = await sweep(G, 1, 0.04);
   ok(s0.moves >= 100 && s0.places && s0.relaid === 0 && s0.counted >= 0.9 * s0.moves * 21 && s0.most < 0.008 && s1.places && s1.relaid === 0 && s1.counted >= 0.9 * s1.moves * 21 && s1.most < 0.008 && s0.pieces > 2 && s1.pieces > 0, 'a slider reshapes the surface and every speck holds its place on it, as the ink does: the Length over its whole way and back in a hundred moves, then the Twist, the flow stilled: none is laid again, none leaves its place', `(Length ${s0.lo}–${s0.hi} in ${s0.moves} moves, over ${s0.pieces} pieces: the farthest ${s0.most.toExponential(1)} (the speck ${s0.mostJ} at ${s0.mostAt.toFixed(2)}, from ${(s0.mostUv || []).map((x) => x.toFixed(4)).join(' ')}; ${s0.over} measures over 0.02; grid ${s0.dye}, ${s0.quality} quality), ${s0.relaid} laid again, the slowest move ${Math.round(s0.slow)} ms; Twist in ${s1.moves}, over ${s1.pieces}: ${s1.most.toExponential(1)} in ${s1.counted} measures, ${s1.relaid} laid again)`);
   // (and with the flow on: none is laid again, and what each moves is the flow's)
@@ -172,6 +175,7 @@ section('his note of Sat 5 Dec 2026, 17:22: specks afloat in the Jets', async ()
     await upJ(P);
     await P.evaluate(() => window.orbiflow.jetsTune({ jets: { sparks: 0, sparkWell: 0, speckLife: 600 } }));
     await run(P, 420);
+    await slidersMade(P);
     seen.push({ what: `${hash.slice(2, hash.indexOf('&'))}, ${slider === 'tw' ? 'a Twist' : 'a Length'}`, ...await P.evaluate(async ([slider, part]) => {
       const O = window.orbiflow, frame = () => new Promise((r) => requestAnimationFrame(r)); O.setPrintPaused(true); for (let i = 0; i < 40; i++) await frame();
       const flow = document.querySelector('#stage2 canvas.fluid-gl'), W = flow.width, H = flow.height, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true });

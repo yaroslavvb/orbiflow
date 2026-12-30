@@ -819,6 +819,37 @@ test('sphere fluid motion surrogate: dyeTex, highResTouch iters, half-cadence st
   }
 });
 
+// The ink's cubes are 768 px a face on a strong tablet and 512 a step of the quality lower, and that step comes in the hand. Until Wed 30 Dec 2026 those
+// of 512 were there by luck: the page made each ball for a canvas of 300 by 150 first. Since the canvas has its size first the step made nine framebuffers.
+test('a step of the quality on a ball finds the ink\'s smaller cubes made: one a picture, while the ball rests', async () => {
+  const { gl } = createMockSphereGL({ maxDrawBuffers: 8, maxColorAttachments: 8 });
+  const sides = [], store = gl.texImage2D;
+  let cubes = 0;
+  gl.texImage2D = (...a) => { if (a[0] === gl.TEXTURE_CUBE_MAP_POSITIVE_X && a[3] === a[4] && a[3] >= 512) { cubes++; sides.push(a[3]); } return store(...a); };
+  gl.getExtension = (name) => (name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: 0x91B1 } : null);
+  const own = gl.getProgramParameter.bind(gl);
+  gl.getProgramParameter = (p, pname) => (pname === 0x91B1 ? true : own(p, pname));
+  const S = createSphereFluidGL(gl, { isPhone: false, isTouch: true, highResTouch: true, gpuClass: 'tablet_high', asyncCompile: true });
+  const seen = { chart: 'globe', wPx: 1800, hPx: 1400, tier: 0 }, view = { wPx: 1800, hPx: 1400, W: 900, H: 700, cx: 450, cy: 350, Rpx: 300, chart: 'globe' };
+  S.setDomain(buildFluidDomain(makeModel(parseSignature('222'))), { preserve: false, seen });
+  for (let i = 0; i < 400 && !S.isReady(); i++) await new Promise((go) => setTimeout(go, 1));
+  assert.ok(S.isReady(), 'its programs came');
+  assert.equal(S.render({ ...view, tier: 0 }), true);
+  assert.equal(S.dyeFaceRes, 768);
+  assert.deepEqual(sides, [768, 768, 768], 'the opening makes the cubes that it shows, and no others');
+
+  const each = [];
+  for (let i = 0; i < 40; i++) { const was = cubes; S.warmStep(1); each.push(cubes - was); }
+  assert.equal(Math.max(...each), 1, 'one cube a picture');
+  assert.deepEqual(sides.slice(3), [512, 512, 512]);
+
+  const was = cubes;
+  assert.equal(S.render({ ...view, tier: 1 }), true);
+  assert.equal(S.dyeFaceRes, 512);
+  assert.equal(cubes, was, 'the step itself makes none');
+  S.destroy();
+});
+
 test('sphere fluid warmStep compiles TENT_PASS1_FS + TENT_PASS2_FS non-blockingly via KHR_parallel_shader_compile', () => {
   const { gl, stats } = createMockSphereGL({ maxDrawBuffers: 0, maxColorAttachments: 0 });
   let compileDone = false;

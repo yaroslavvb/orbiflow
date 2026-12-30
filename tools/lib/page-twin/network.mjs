@@ -18,6 +18,8 @@ const taken = (url) => ({
 export function fetch(resource, o = {}) {
   const url = String(resource?.url ?? resource);
   say(`fetch ${o.method || 'GET'} ${text(url)} ${bodyOf(o.body)}`);
+  const bytes = world.beside?.(url);
+  if (bytes) return new Promise((resolve) => { putTask(() => resolve({ ...taken(url), arrayBuffer: async () => Uint8Array.from(bytes).buffer }), RANK.task, world.now + ANSWER_MS); });
   if (!world.isAnswered) return Promise.reject(new world.window.TypeError('Failed to fetch'));
   return new Promise((resolve) => { putTask(() => resolve(taken(url)), RANK.task, world.now + ANSWER_MS); });
 }

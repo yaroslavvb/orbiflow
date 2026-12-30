@@ -37058,6 +37058,76 @@ By principle: 0 and 1, all 237 lines; 6, the star answers a tap, 44 px wide; 7, 
 
 **Waiting for his look** · the laptop in Chrome: [Jacob's ladder on `oo`](https://yaroslavvb.github.io/orbiflow/#k=oo&tab=surface&sv=jacobs_ladder), the pointer on the star · [the board of `237`](https://yaroslavvb.github.io/orbiflow/#k=237&tab=surface&sv=eightfold_way) · [the wall](https://yaroslavvb.github.io/orbiflow/surfaces/#infinity).
 
+## Wed 30 Dec 2026, 14:04, spoken · n-1230-140457 · F in Orbiflow Mini opens the same view in the full app · Hub #665
+
+> Feedback to Orbiflow: in the full version, pressing M takes me to Mini. In the Mini, pressing F should take me to full.
+
+**Telemetry**, 14:00 to 14:09: the laptop in Chrome, on `∗532` on the globe, in the full app (builds `944da6d`, `51e1f77`) and in Orbiflow Mini (build `a064e7e0`) by turns. The nearest episode, 47225, is Mini's Quotient there, ended 14:04:28; `node tools/repro-episode.mjs 47225`.
+
+**What it was.** M in the full app opens the view in Mini since 28 December. The way back was only the word "Full" beside Mini's title, for the mouse or a finger.
+
+**Class.** The two keys that lead from one app to the other, wherever each page stands: on GitHub Pages, and in Spacesheep's frame.
+
+**Built.** F in Mini presses "Full" ([`mini/ui.js`](mini/ui.js)), so it opens what that opens: the same surface, print, chart, place, zoom, inks and marks. In the field of the symbol it stays a letter, for `fff`. It does nothing while the book is open, and Cmd or Ctrl with F is still the browser's search. The words over "Full" name the key.
+
+By principle: 0, both ways and both hosts; 6, the tap on "Full" is as before; 9, one word in the hint and one in the README.
+
+**Checked.** The browser test of Mini's keys presses F over the picture and in the field, and reads the address that it leads to; all 14 parts of that file, Mini's 240 tests and 46 beside them pass. In Spacesheep's frame, on the live page with this line put in, F led to the full app's space.
+
+**Not tried**: his devices, Safari, and a keyboard on the iPad.
+
+**Waiting for his look** · the laptop: [`∗532` on Mini's globe](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*532&print=quotient&chart=globe), then F, then M.
+
+## Wed 30 Dec 2026 · The first second of a visit on his phone · from the telemetry of Tue 29 Dec (episodes 46816, 46841, 46972, 46978), no note of his · `QUEUE.md`, item 55 · Hub #659
+
+His Pixel 10 opens the page many times a day at one view: `∗442`, the Jets, the inverted plane, time turned round. Each time the picture stood twice, 0.07 to 0.11 s.
+
+**Class.** 46 views: his, the page's own, the Jets on five kinds of surface at three zooms with and without a reversal, eight prints, the figure in front; five visits each, on a phone's card and a Mac's.
+
+**What it was.** The kept flow of a reversal was laid whole in one picture, twice: 87 copies, 262 passes (as all four episodes have it). And a question to the card (has it linked, is a target whole) is answered when it comes to it, behind all it was given.
+
+**Built.** The film is laid as it is read. Questions go through [`src/card-line.js`](src/card-line.js), and wait for the next picture's beginning where they can. What an earlier visit drew with has a quarter of each picture that moves. An episode says what the page stood for: "stood for its card: linked 109 ms at 0.25".
+
+| A card played in Node at his phone's pace | before | now |
+| --- | ---: | ---: |
+| his view, coming back: pictures lost; longest stand, ms | 22; 120 | 0; none |
+| 46 views, coming back: lost; with a stand over two pictures | 480; 36 | 98; 10 |
+| the same where the card keeps all | 332; 15 | 50; 1 |
+| in both the page stood for answers, s | 8.6 | 0.4 |
+| second visits; first visits: lost | 2757; 3079 | 2341; 2797 |
+
+First pictures come when they came. In Chrome on a busy M4, twenty returns by turns, two views lost 28 and 23; now 14 and 11.
+
+**Checks.** A test plays nine of the views: the page of before fails on all nine. Another finds questions past the one place: 28 before, now two. The unit suite, and all browser sections on the join. A second reader mended three things that were worse: the first press of the Surface's tab, a figure's first picture, a Mac's solve. The browser's checks found two more, both made in the hand and now before it: a tablet's step of the quality on a ball made nine targets, and the first stroke there the meter's texture.
+
+By principle: 0, 1, the class; 8, first pictures; 10, the note; 11, below.
+
+**Known.** On the first visit after a release the finer window's programs hold the card as before, 1.04 s first. In some views the window comes 0.1 s later. Coming back, the Pebbles stand 0.1 s and the Clocks 0.05. Nine first and second visits lose one to five pictures more. The first flick past 16 times has its finer shutter one picture later.
+
+**Not tried.** His phone.
+
+**Waiting for his look** · the Pixel 10: [his view](https://yaroslavvb.github.io/orbiflow/#k=*442&chart=inverted&print=jets&tc=c2.1.0.0_t2.r0.0.0&z=1.751), opened twice.
+
+## Wed 30 Dec 2026, 14:41, spoken · n-1230-144138 · The lines of Orbiflow Mini keep their width up to the edge of the ball · Hub #666
+
+> Feedback for Orbiflow: looking at ∗532 in the full version, the geodesic lines are fine, but in the mini version they funnel out toward the edges, so basically the equator line looks funneled, looks wider along the edges.
+
+**Telemetry**, 14:37 to 14:46: the laptop in Chrome, `∗532` in the Quotient on the globe, under Play, in Mini (build `a064e7e0`) and in the full app (`51e1f77`) by turns. The nearest episode, 47234, is Mini's, ended 14:41:31; `node tools/repro-episode.mjs 47234`.
+
+**What it was.** Mini knew one size of a pixel, the mean of its two steps on the surface. By the edge of a ball the step outward grows without end and the one along the edge does not. So a line that runs into the edge was measured by the long one, and drawn 1.3 px wide in the middle and 4 at 0.98 of the radius. Its marks were measured the right way already.
+
+**Class.** Every line and every change of tone in the Quotient, on the charts that stretch a pixel: the globe, Riemann's sphere and the projective disc of the plane, and the log-radial disc.
+
+**Built** ([`mini/prints/quotient.js`](mini/prints/quotient.js)). Each edge is measured across itself, by how fast its distance changes from one pixel to the next. On the globe a line is now as wide at 0.98 of the radius as in the middle, to 2 %. On the log-radial disc and the plane's projective disc the lines were blurred by the same fault, and are sharp. A picture takes 0.1 ms more of an M4's card. Ten lines more, 9,465.
+
+By principle: 0, the class above; 4, the two apps by turns on one screen; 8, the test.
+
+**Checked.** A new test goes along the mirrors of `∗532`, `∗432` and `∗632` on three charts and measures the line on the screen, by the print's own shader; the source of before fails it. 28 views in Chrome beside the live page: on the charts that stretch nothing 0.02 % of the pixels change by more than 4 of 255. Clocks and Pebbles were looked at by the edge and hold their outlines. The browser test of the prints found a first form of this wrong up a cusp, where a pixel is wider than a unit, and passes. Two views in the Mac's own WebKit. Mini's 241 tests.
+
+**Not tried**: his devices, and Safari.
+
+**Waiting for his look** · the laptop: [`∗532` on Mini's globe](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*532&print=quotient&chart=globe).
+
 ## Wed 30 Dec 2026, 14:49, typed · "yes to both" · p-a87f4f8c-1230-1449 · Orbiflow Mini's two inks keep their sharp border, and a dot of Play's dial is to lead the picture over in the full app too · Hub #655 and #661
 
 > 1. Where time turns round, Mini's two inks meet at a sharp border, while in the full app they melt into each other. Should Mini stay that way?

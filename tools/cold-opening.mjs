@@ -8,13 +8,19 @@
 //     --address '#k=…'   the page's own opening without one
 //     --links line       the card links in its line, as a phone's does (default); beside: next to it, as a Mac's
 //     --link <ms>, --draw <ms>   what it takes for a thousand signs of a program's texts, to link and at a first draw (6 and 6)
+//     --pass <ms>        and for a pass, a copy or a picture handed over, however small (0.02; a phone's browser: 0.2)
+//     --fence <ms>       and the page hears of a fence so long after the card was through (0; a phone's browser: two or three pictures, 40)
+//     --again <ms>       on the visits after the first it has kept the programs, and builds anew what it draws with: so long for a thousand signs (his Pixel 10: a quarter to half a ms)
 //     --seconds <n>      after the first picture (3)
 //     --press '<selector>@<ms>'   a finger's tap, so long after the first picture (--hover: a mouse that comes to it; --go '#k=…@<ms>': another address); each as often as wanted
 //     --drag <ms>        a finger that goes over the picture for half a second, so long after the first picture
-//     --visits 2         and once more, by the same browser on the same card
+//     --visits 2         and once more, by the same browser on the same card (--first <n>: those before the last one take so many seconds. What nobody waits for is made over some seven)
 //     --elsewhere        … at the page's other address: the card has met what the visit before made, and the browser knows of no visit
 //     --back             somebody who was here before, with another build of the page: the browser knows of an earlier visit, and every text is new to the card
+//     --seen             the page hears when each picture was seen, and says so in an episode of its own, which goes nowhere: `episodes`
 //     --json             the whole account, for a test or another tool
+//
+// The flows that are kept beside the page (docs/films/) are found there.
 //
 // Its use: before and after a change to what the page makes ahead (src/card-programs.js, first-draw.js, fluid-gl-compile.js, gl3.js, page-boot.js).
 import fs from 'node:fs';
@@ -22,19 +28,20 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { lostIn, openOnCard } from './lib/page-twin/timed.mjs';
+import { linksOf, lostIn, openOnCard } from './lib/page-twin/timed.mjs';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url)), argv = process.argv.slice(2), KNOWN = ['device', 'address', 'links', 'link', 'draw', 'seconds', 'visits'];
+const HERE = path.dirname(fileURLToPath(import.meta.url)), argv = process.argv.slice(2), KNOWN = ['device', 'address', 'links', 'link', 'draw', 'pass', 'fence', 'again', 'seconds', 'visits', 'first'];
 const given = {}, files = [], acts = [], ACTS = { press: 'tap', hover: 'over', go: 'address' };
 for (let i = 0; i < argv.length; i++) {
   const name = argv[i].replace(/^--/, '');
   if (argv[i] === '--json') given.json = true;
   else if (argv[i] === '--back') given.back = true;
   else if (argv[i] === '--elsewhere') given.elsewhere = true;
+  else if (argv[i] === '--seen') given.seen = true;
   else if (argv[i].startsWith('--') && name in ACTS) { const [, on, after] = /^(.*)@(\d+)$/.exec(argv[++i]); acts.push({ act: ACTS[name], on, hash: on, after: Number(after) }); }
   else if (name === 'drag') { const from = Number(argv[++i]); for (let k = 0; k <= 30; k++) acts.push({ act: !k ? 'down' : k < 30 ? 'move' : 'up', after: from + 17 * k, x: 0.42 + 0.008 * k, y: 0.5 + 0.004 * k, type: 'touch' }); }
   else if (argv[i].startsWith('--') && KNOWN.includes(name)) given[name] = argv[++i];
-  else if (argv[i].startsWith('--')) { console.error(`cold-opening: what is ${argv[i]}? (${[...KNOWN, ...Object.keys(ACTS), 'drag', 'back', 'elsewhere'].map((k) => `--${k}`).join(', ')}, --json)`); process.exit(2); }
+  else if (argv[i].startsWith('--')) { console.error(`cold-opening: what is ${argv[i]}? (${[...KNOWN, ...Object.keys(ACTS), 'drag', 'back', 'elsewhere', 'seen'].map((k) => `--${k}`).join(', ')}, --json)`); process.exit(2); }
   else files.push(argv[i]);
 }
 /** This tree's page, readable. */
@@ -48,15 +55,20 @@ function build() {
 }
 const html = files.length ? fs.readFileSync(files[0], 'utf8') : build();
 const visit = {
-  device: given.device, address: given.address, links: given.links, linkMs: Number(given.link ?? 6), drawMs: Number(given.draw ?? 6), seconds: Number(given.seconds ?? 3), acts,
+  device: given.device, address: given.address, links: given.links, linkMs: Number(given.link ?? 6), drawMs: Number(given.draw ?? 6), passMs: Number(given.pass ?? 0.02), fenceMs: Number(given.fence ?? 0), seconds: Number(given.seconds ?? 3), acts,
+  ...(given.seen && { seenAfter: 50, person: true }),
+  beside: (url) => { const [, name] = /\/films\/(\w+\.bin)$/.exec(url) ?? []; try { return name ? fs.readFileSync(path.join(HERE, '../docs/films', name)) : null; } catch { return null; } },
 };
 /** What the browser of --back has kept: a visit's own record, with the names of another build's texts in it. */
 async function beenHere() {
   const { kept } = (await openOnCard(html, { ...visit, acts: [], seconds: 0.5 })).left, card = JSON.parse(kept.local['orbiflow.card'] ?? '{}');
   return { kept: { ...kept, local: { ...kept.local, 'orbiflow.card': JSON.stringify({ ...card, met: ['of another build'] }) } } };
 }
-const visits = [];
-for (let n = 0, before = given.back ? await beenHere() : null; n < Number(given.visits ?? 1); n++) { const got = await openOnCard(html, { ...visit, before }); before = given.elsewhere ? { known: got.left.known, kept: {} } : got.left; visits.push(got); }
+const visits = [], many = Number(given.visits ?? 1);
+for (let n = 0, before = given.back ? await beenHere() : null; n < many; n++) {
+  const got = await openOnCard(html, { ...visit, before, ...(n && given.again && { drawMs: Number(given.again), before: linksOf(before) }), ...(n < many - 1 && given.first && { seconds: Number(given.first) }) });
+  before = given.elsewhere ? { known: got.left.known, kept: {} } : got.left; visits.push(got);
+}
 
 const f = (x) => (Number.isFinite(x) ? x.toFixed(0) : '-'), sum = (list) => list.reduce((n, { ms }) => n + ms, 0);
 /** What one program is called here: the first name of its own that its fragments declare last. */

@@ -9,6 +9,7 @@ import { flag } from './flags.js';
 import { knobDefs } from './knobs.js';
 import { withClass, POWERVR_D_RE } from './device-profile.js';
 import { turnAngle } from './gl-math.js';
+import { theLine } from './card-line.js';
 import * as fluidPlan from './plan-fluid.js';
 import { SOFTER } from './plan-late.js';
 import { inkAfterWorn } from './plan-surface.js';
@@ -105,8 +106,7 @@ export function installFrame(ctx) {
     const wPx = Math.max(2, Math.round(W * effDpr));
     const hPx = Math.max(2, Math.round(H * effDpr));
     if (canvas.width !== wPx || canvas.height !== hPx || ctx.lastCanvasW !== wPx || ctx.lastCanvasH !== hPx) {
-      canvas.width = wPx;
-      canvas.height = hPx;
+      theLine.ask('size', () => { canvas.width = wPx; canvas.height = hPx; });
       ctx.lastCanvasW = wPx;
       ctx.lastCanvasH = hPx;
     }
@@ -374,5 +374,8 @@ export function installFrame(ctx) {
     }
   }
 
-  Object.assign(ctx, { render });
+  /** The canvas has its size as the context is opened, before the card is given anything: that is a question to it, and the first picture stood for it behind the first draws of forty programs, 0.1 s on a phone at every visit. */
+  function sizeAhead() { const args = ctx.pictureNow?.(); if (args) sizePicture(args); }
+
+  Object.assign(ctx, { render, sizeAhead });
 }

@@ -23,7 +23,7 @@
 
 import { begunLate } from './rhythm.js';
 import { nowMs } from './browser.js';
-import { GLSL_HEAD, QUAD_VS, cleanupStagedPrograms, createGlBuffer, deletePrograms, finalizeReadyBatch, fitTarget, safeDel, stageProgramSpecs } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, cleanupStagedPrograms, createGlBuffer, deletePrograms, finalizeReadyBatch, fitTarget, safeDel, stageProgramSpecs, errorOf } from './gl-utils.js';
 
 const RUN_MS = 100;        // pictures no farther apart than this are a run, and with no other for so long the last one is fetched by itself (no sooner: the page draws the print once more in the frame that this wakes, and were that still the run, it would wake itself for ever)
 
@@ -105,7 +105,7 @@ export function createCanvasBytes({ webkit = begunLate(), now = nowMs } = {}) {
     if (!px || layer.width !== w || layer.height !== h || tw !== W || th !== H || !lay !== !tile) {
       drop();
       w = layer.width; h = layer.height; W = tw; H = th; untried = true;
-      while (gl.getError() !== gl.NO_ERROR && !gl.isContextLost()) { /* what others left */ }
+      while (errorOf(gl) !== gl.NO_ERROR && !gl.isContextLost()) { /* what others left */ }
       keeping(() => {
         fitTarget(gl, turned = {}, w, h);
         if (lay) {
@@ -142,7 +142,7 @@ export function createCanvasBytes({ webkit = begunLate(), now = nowMs } = {}) {
     gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px);
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, p);
     // (asked once for each size: a card that refused a step would dress the figure in black)
-    if (untried && gl.getError() !== gl.NO_ERROR) { off = true; leave(); return null; }
+    if (untried && errorOf(gl) !== gl.NO_ERROR) { off = true; leave(); return null; }
     untried = false;
     held.set(it.worn, { w: W, h: H, px });
     return it.wear;
