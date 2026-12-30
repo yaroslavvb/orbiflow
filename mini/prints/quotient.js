@@ -36,30 +36,32 @@ export default {
     const vec2 flagLine = vec2(.016,1.6), sideLine = curvature < 0. ? vec2(.028,2.6) : flagLine;
     const vec2 cutLine = vec2(.056,4.2);
 
-    // How much of a pixel a line covers that runs so far away.
-    float line(vec2 look, float far, float pixel) {
-      float wide = min(look.x/pixel,look.y*dpr);
-      return clamp(min(wide,.5*wide-far/pixel+.5),0.,1.);
+    // How far away an edge runs, and how long a unit of the surface is there, both in pixels across
+    // the edge. Where a ball turns away from us that is not the same as along it.
+    vec2 across(vec3 edge, mat3 frame, mat2 steps) {
+      vec3 seen = edge*frame;
+      vec2 way = seen.xy/max(1e-6,length(seen.xy)); // straight to it
+      return vec2(edgeDistance(abs(seen.z)),1.)*dpr/max(1e-9,length(way*steps));
+    }
+    // How much of a pixel the line on such an edge covers.
+    float line(vec2 look, vec2 far) {
+      float wide = min(look.x*far.y,look.y*dpr);
+      return clamp(min(wide,.5*wide-far.x+.5),0.,1.);
     }
     vec3 paint(Sample s) {
-      float pixel = max(1e-6,s.pixel*inradius), side = s.hand;
+      float side = s.hand;
+      mat2 steps = mat2(within(s.p,s.right),within(s.p,s.up));
       vec4 at = after(entry,1.,stand(s.p));
       vec3 p = placeOf(at);
       // Cross the first side that p lies beyond, and look at all again, until there is none.
-      // Then the nearest of the first three is known, and the nearest of the cuts. Each loop
-      // counts to a constant, or Apple's compiler makes it many times slower.
+      // Each loop counts to a constant, or Apple's compiler makes it many times slower.
       int tile = 0, look = 0;
-      float seam = 1e5, cut = 1e5;
       for (int n = 0; n < 100; n++) {
         if (look == sizes[tile]) break;
         vec4 wall = sides[6*tile+look];
         float beyond = dot(wall.xyz,p);
-        if (beyond < 1e-6*max(1.,p.z)) {
-          if (look < 3) seam = min(seam,-beyond); else cut = min(cut,-beyond);
-          look++;
-          continue;
-        }
-        if (wall.w == 0.) return mix(paper,ink,line(cutLine,edgeDistance(beyond),pixel));
+        if (beyond < 1e-6*max(1.,p.z)) { look++; continue; }
+        if (wall.w == 0.) return mix(paper,ink,line(cutLine,across(wall.xyz,matrixOf(at,side*s.hand),steps)));
         vec4 over = motions[6*tile+look];
         // Up a cusp hundreds of mirror images can lie on the way. The motion over two sides that
         // meet there is 1 + m with m m = 0, so n times that is 1 + n m. Take them in one leap.
@@ -75,27 +77,35 @@ export default {
         side *= sign(wall.w);
         tile = int(abs(wall.w)) - 1;
         look = 0;
-        seam = cut = 1e5;
       }
-      // Where the numbers cannot tell one image from the next, each is narrower than its lines.
-      if (look < sizes[tile]) seam = 0.;
+      // The nearest of the first three sides, and of the cuts. Where the numbers cannot tell one image
+      // from the next, each is narrower than its lines.
+      mat3 frame = matrixOf(at,side*s.hand);
+      vec2 seam = vec2(1e5,1.), cut = seam;
+      for (int i = 0; i < 6; i++) {
+        if (i == sizes[tile]) break;
+        vec2 far = across(sides[6*tile+i].xyz,frame,steps);
+        if (i < 3) { if (far.x < seam.x) seam = far; } else if (far.x < cut.x) cut = far;
+      }
+      if (look < sizes[tile]) seam.x = 0.;
       // The ray next to p tells the tone. Light turns to deep across it, and across a seam.
-      float nearest = 0., off = 1e5;
+      float nearest = 0., off = 1.;
+      vec3 next = vec3(0.);
       for (int i = 0; i < 12; i++) {
         vec3 ray = rays[12*tile+i];
         if (ray.z == 0.) break;
         float along = dot(ray.xy,p.xy);
         if (along <= nearest) continue;
         nearest = along;
-        off = ray.z*(ray.x*p.y-ray.y*p.x);
+        next = vec3(-ray.y,ray.x,0.);
+        off = ray.z*dot(next,p);
       }
-      float ray = edgeDistance(abs(off));
-      seam = edgeDistance(seam);
-      float thin = max(line(flagLine,ray,pixel),line(sideLine,seam,pixel));
+      vec2 ray = nearest > 0. ? across(next,frame,steps) : vec2(1e5,1.);
+      float thin = max(line(flagLine,ray),line(sideLine,seam));
       int hue = hues[tile];
-      float shade = .5+.5*side*sign(off)*min(1.,2.*min(ray,seam)/pixel);
+      float shade = .5+.5*side*sign(off)*min(1.,2.*min(ray.x,seam.x));
       vec3 color = mix(mix(deepTone[hue],lightTone[hue],shade),.5*deepTone[hue],thin);
-      return mix(color,ink,line(cutLine,edgeDistance(cut),pixel));
+      return mix(color,ink,line(cutLine,cut));
     }
   `,
 };

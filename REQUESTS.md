@@ -37107,3 +37107,23 @@ By principle: 0, 1, the class; 8, first pictures; 10, the note; 11, below.
 **Not tried.** His phone.
 
 **Waiting for his look** · the Pixel 10: [his view](https://yaroslavvb.github.io/orbiflow/#k=*442&chart=inverted&print=jets&tc=c2.1.0.0_t2.r0.0.0&z=1.751), opened twice.
+
+## Wed 30 Dec 2026, 14:41, spoken · n-1230-144138 · The lines of Orbiflow Mini keep their width up to the edge of the ball · Hub #666
+
+> Feedback for Orbiflow: looking at ∗532 in the full version, the geodesic lines are fine, but in the mini version they funnel out toward the edges, so basically the equator line looks funneled, looks wider along the edges.
+
+**Telemetry**, 14:37 to 14:46: the laptop in Chrome, `∗532` in the Quotient on the globe, under Play, in Mini (build `a064e7e0`) and in the full app (`51e1f77`) by turns. The nearest episode, 47234, is Mini's, ended 14:41:31; `node tools/repro-episode.mjs 47234`.
+
+**What it was.** Mini knew one size of a pixel, the mean of its two steps on the surface. By the edge of a ball the step outward grows without end and the one along the edge does not. So a line that runs into the edge was measured by the long one, and drawn 1.3 px wide in the middle and 4 at 0.98 of the radius. Its marks were measured the right way already.
+
+**Class.** Every line and every change of tone in the Quotient, on the charts that stretch a pixel: the globe, Riemann's sphere and the projective disc of the plane, and the log-radial disc.
+
+**Built** ([`mini/prints/quotient.js`](mini/prints/quotient.js)). Each edge is measured across itself, by how fast its distance changes from one pixel to the next. On the globe a line is now as wide at 0.98 of the radius as in the middle, to 2 %. On the log-radial disc and the plane's projective disc the lines were blurred by the same fault, and are sharp. A picture takes 0.1 ms more of an M4's card. Ten lines more, 9,465.
+
+By principle: 0, the class above; 4, the two apps by turns on one screen; 8, the test.
+
+**Checked.** A new test goes along the mirrors of `∗532`, `∗432` and `∗632` on three charts and measures the line on the screen, by the print's own shader; the source of before fails it. 28 views in Chrome beside the live page: on the charts that stretch nothing 0.02 % of the pixels change by more than 4 of 255. Clocks and Pebbles were looked at by the edge and hold their outlines. The browser test of the prints found a first form of this wrong up a cusp, where a pixel is wider than a unit, and passes. Two views in the Mac's own WebKit. Mini's 241 tests.
+
+**Not tried**: his devices, and Safari.
+
+**Waiting for his look** · the laptop: [`∗532` on Mini's globe](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*532&print=quotient&chart=globe).

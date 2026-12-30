@@ -6,7 +6,21 @@ import { catalog } from '../catalog.js';
 import { charts } from '../charts.js';
 import { PERIOD } from '../clock.js';
 import { homeOf } from '../fold.js';
-import { I3, apply, compose, dot, mix, mul, near, placeOf, range } from '../math.js';
+import {
+  I3,
+  apply,
+  compose,
+  dot,
+  minus,
+  mix,
+  mul,
+  near,
+  placeOf,
+  range,
+  times,
+  total,
+  unit,
+} from '../math.js';
 import { describeIso } from '../motions.js';
 import { COLORS, INKS } from '../palette.js';
 import { prints } from '../prints.js';
@@ -16,6 +30,7 @@ import marks, { dark, light } from '../render/marks.js';
 import { surface } from '../surface.js';
 import { pictureOf } from '../viewer/picture.js';
 import { update } from '../viewer/state.js';
+import { functionsOf } from './glsl.js';
 import { load, outlineOf, pieceAt, sampleFor, stoneAt } from './kit.js';
 
 test('each registered view and pattern supplies one exposure to its visible layers', () => {
@@ -85,6 +100,73 @@ test('Quotient has a hue for each pair of pants, and flags from the middle of ea
     [0, 2],
     [1, 2],
   ]);
+});
+
+// On *532 the equator widened towards the edge of the globe like a funnel (his note of 30 December 2026). A line is
+// so many pixels wide on the screen, wherever the surface leaves it that room, and that counts across the line.
+test('a line of Quotient is as wide where a ball turns away as in the middle', () => {
+  const head = 'uniform float dpr; const vec3 paper = vec3(.07);';
+  const ground = 0x55 / 255; // the green of the deep tone. A line has half as much
+  // The pixels to the radius of the picture, and how near to its edge there is a line to look at.
+  for (const [sig, id, R, far] of [
+    ['*532', 'globe', 400, 0.97],
+    ['*432', 'globe', 400, 0.97],
+    ['*632', 'proj', 1600, 0.7],
+    ['*632', 'riemann', 1600, 0.8],
+  ]) {
+    const { scene, tc, chart } = load(`#k=${sig}&chart=${id}&print=quotient`);
+    const { G, center, inradius, walls } = scene;
+    const given = { ...scene.uniforms(tc), ...quotient.uniforms(scene), dpr: 1 };
+    const { paint } = functionsOf(scene.glsl + head + quotient.glsl, given);
+    const place = ([x, y]) => chart.toModel([x / R, y / R], I3);
+    const seen = (p) => chart.fromModel(p, I3).map((x) => R * x);
+    // The green of a pixel, whose steps to its neighbors go home with it.
+    function green([x, y]) {
+      const frame = G.lift(place([x, y]));
+      const home = homeOf(scene, frame);
+      const there = mul(home, G.inverse(frame));
+      const step = (dx, dy) => {
+        const [a, b] = [0.5, -0.5].map((k) => place([x + k * dx, y + k * dy]));
+        return apply(there, minus(a, b));
+      };
+      const [right, up] = [step(1, 0), step(0, 1)];
+      const pixel = Math.hypot(...right, ...up) / Math.SQRT2 / inradius; // its size all round
+      return paint({ p: placeOf(home), hand: G.hand(home), right, up, pixel })[1];
+    }
+    const widths = [];
+    for (const { normal, outward } of walls) {
+      // Go along the mirror from the foot of the middle of the cell, and look across it on the screen.
+      const foot = G.lift(G.mix(center, apply(outward, center), 0.5));
+      const [u, v] = [0, 1].map((i) => dot(normal, apply(foot, I3.slice(3 * i, 3 * i + 3))));
+      const go = (t, off = 0) => mul(mul(foot, G.slide(t, Math.atan2(u, -v))), G.slide(off, Math.PI / 2));
+      const at = (...way) => seen(placeOf(go(...way)));
+      const reach = G.curvature ? 1.4 : 8;
+      for (let t = -reach; t < reach; t += reach / 70) {
+        const home = placeOf(homeOf(scene, go(t, 1e-6)));
+        if (walls.filter((w) => Math.abs(dot(w.normal, home)) < 0.3 * inradius).length > 1) continue; // a corner
+        const spot = at(t);
+        if (!near(place(spot), placeOf(go(t)), 1e-3)) continue; // behind the ball
+        const [dx, dy] = unit(minus(at(t + 1e-4), at(t - 1e-4)));
+        const aside = minus(at(t, 1e-4), at(t, -1e-4));
+        const room = Math.abs(aside[0] * dy - aside[1] * dx) / 2e-4; // pixels to a unit across it
+        const r = Math.hypot(...spot);
+        // In the last pixels before the edge of a ball one covers too much for a slope to tell.
+        if (!(0.016 * room > 1.8) || r > R - 6) continue;
+        const row = range(25).map((i) => green(minus(spot, times(i / 4 - 3, [-dy, dx]))));
+        widths.push([r / R, total(row.map((g) => Math.max(0, 1 - g / ground) / 2))]);
+      }
+    }
+    const [, middle] = widths.toSorted((a, b) => a[0] - b[0])[0];
+    assert.ok(
+      widths.some(([r]) => r > far),
+      `${sig} ${id}: a line by the edge`,
+    );
+    for (const [r, wide] of widths)
+      assert.ok(
+        Math.abs(wide - middle) < 0.1 * middle,
+        `${sig} ${id}: ${middle}, and ${wide} at ${r} of the radius`,
+      );
+  }
 });
 
 test('Pebbles has a stone on every cone, corner and cusp, and no wall cuts one', () => {
