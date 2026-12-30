@@ -1,7 +1,8 @@
 // weave.js — the weave: a band along every short SIMPLE closed geodesic of the surface, "every cut one could make".
 //
 // The bands belong to the surface alone: a closed geodesic is a conjugacy class of the surface's group, and neither
-// the way the surface is cut into pairs of pants nor where the picture stands has a say in it. No DOM here, and no
+// the way the surface is cut into pairs of pants nor where the picture stands has a say in it (but for one thing: what
+// crosses a line under 0.5 long is the page's cut, where one does, weave-across.js). No DOM here, and no
 // drawing: what is drawn, and how, is the caller's.
 //
 //   weave(model, prev, opts) -> W     the classes, their lengths, and where their lines cross each kind of tile
@@ -28,18 +29,20 @@
 // WHICH classes: the simple ones no longer than CUT times the shortest simple one, lmin (so the measure is the
 // surface's own: 2223 is tiny, 3333 is not). A band is as wide as W0 up to FADE0 * lmin and narrows smoothly to
 // nothing at CUT * lmin, so a class comes into sight and leaves it with no width; classes up to (CUT + MARGIN) * lmin
-// are kept and followed, so that one about to come into sight is already known.
+// are kept and followed, so that one about to come into sight is already known. Where that leaves no two bands that
+// cross, because a slider has made one line very short, the page's weave has others besides (opts.woven, weave-across.js).
 //
 // FLAT (2222). The closed geodesics of the pillow run in the directions of the pattern's lattice; the lines of a
 // class are the straight lines in one primitive direction through the cone points (each the segment between two cone
 // points, there and back), its length the length of that lattice vector. The same rule says which are shown.
 
-import { mul, inv, apply, mdot, mcross, det, reflect, matDiff, footOf, posOf } from './hyp.js';
+import { mul, inv, apply, mdot, mcross, neg, det, reflect, matDiff, footOf, posOf } from './hyp.js';
 import { geometry, stepOf, acrossCut, seamsMirror } from './tree.js';
 import { locate } from './tile-locate.js';
 import { TileSet, tsHash } from './tile-set.js';
 import { modelOf } from './flat.js';
 import { halfOf, linesWeaveEuclid, shareOf, waysAcross, weaveEuclid } from './euclid-prints.js';
+import { LONGEST, LONGEST_OVER, SOUGHT, bandsAcross, cutHas, fansOf, firstAcross, hardlyMore, measuresOf, ownReach, pairReach, shortness, walkedTo, wantsCut, wantsOwn } from './weave-across.js';
 import { weaveSphere } from './sphere.js';
 import { gcd } from './tc-group.js';
 import { nowMs } from './browser.js';
@@ -53,6 +56,8 @@ export const W0 = 0.03;
  * surfaces whose shortest class is longer than 4.09, less is shown: classes shorter than LMAX - MARGIN * lmin.
  */
 export const LMAX = 8.6;
+/** And none for the first line that crosses itself, where no two others cross, longer than this. (So long it is only where the surface is all ends, and has few: 14 on 23f at Length 7) */
+const LONGEST_OWN = 14.6;
 const L_FIRST = 3.2, GROW = 1.5, MAX_CLASSES = 240;
 /** Search safety limits (BFS tiles, candidate motions, word trace steps, per-class trace, linesOf tries/lines). */
 const MAX_TILES = 2400, MAX_DROPPED = 200, MAX_TRACE = 400, MAX_TRIES = 2e7, MAX_LINES = 150000;
@@ -63,7 +68,7 @@ const I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 const blankW = (kind, o) => ({ kind, opt: o, CUT: o.CUT, MARGIN: o.MARGIN, W0: o.W0, cut: o.CUT, fade0: o.FADE0, stale: 0, capped: null, fresh: true });
 /** W.walk of a weave whose classes were known without a search: L, how long they may be. */
 const noWalk = (L = 0, passes = 0) => ({ L, tiles: 0, round: 0, passes, ms: 0, dropped: 0, rough: 0 });
-const optsOf = (o = {}) => { const maxTiles = o.maxTiles || MAX_TILES; return { CUT: o.CUT || CUT, FADE0: o.FADE0 || FADE0, MARGIN: o.MARGIN === undefined ? MARGIN : o.MARGIN, W0: o.W0 || W0, LMAX: o.LMAX || LMAX, maxTiles, maxMotions: Math.round(2.5 * maxTiles), maxSteps: 25 * maxTiles, maxClasses: o.maxClasses || MAX_CLASSES, simple: o.simple !== false, between: !!o.between }; };
+const optsOf = (o = {}) => { const maxTiles = o.maxTiles || MAX_TILES; return { CUT: o.CUT || CUT, FADE0: o.FADE0 || FADE0, MARGIN: o.MARGIN === undefined ? MARGIN : o.MARGIN, W0: o.W0 || W0, LMAX: o.LMAX || LMAX, maxTiles, maxMotions: Math.round(2.5 * maxTiles), maxSteps: 25 * maxTiles, maxClasses: o.maxClasses || MAX_CLASSES, simple: o.simple !== false, between: !!o.between, woven: !!o.woven }; };
 
 // ---------------------------------------------------------------------------------------------------------------
 // what a geometry gives the weave: its tiles as polygons round their own centres, the kinds of tile, the steps
@@ -250,8 +255,9 @@ function polyGap(A, B, M, stop) {
     const v = B.V[k], z = gapPt(A, [M[0] * v[0] + M[1] * v[1] + M[2] * v[2], M[3] * v[0] + M[4] * v[1] + M[5] * v[2], M[6] * v[0] + M[7] * v[1] + M[8] * v[2]]);
     if (z < best) { best = z; if (best <= stop) return best; }
   }
-  for (let k = 0; k < A.V.length; k++) {
-    const u = A.V[k], z = gapPt(B, [M[0] * u[0] + M[3] * u[1] - M[6] * u[2], M[1] * u[0] + M[4] * u[1] - M[7] * u[2], -M[2] * u[0] - M[5] * u[1] + M[8] * u[2]]);
+  const U = A.points ?? A.V;
+  for (let k = 0; k < U.length; k++) {
+    const u = U[k], z = gapPt(B, [M[0] * u[0] + M[3] * u[1] - M[6] * u[2], M[1] * u[0] + M[4] * u[1] - M[7] * u[2], -M[2] * u[0] - M[5] * u[1] + M[8] * u[2]]);
     if (z < best) { best = z; if (best <= stop) return best; }
   }
   return best;
@@ -318,9 +324,10 @@ class Spots {
 /**
  * The tiles within rho of the tile (y0, par0), measured tile to tile, exactly (tiles can be long): each with its
  * motion in that tile's frame, and with the step it was reached by, so that its motion can be written as a word.
+ * A: what they are to be near to, if not the whole tile (roundOf).
  */
-function near(geo, kit, y0, par0, rho, maxTiles) {
-  const A = kit.poly[y0], nb = geo.nb, zR = Math.cosh(rho) * (1 + 1e-9), zIn = Math.cosh(rho);
+function near(geo, kit, y0, par0, rho, maxTiles, A = kit.poly[y0]) {
+  const nb = geo.nb, zR = Math.cosh(rho) * (1 + 1e-9), zIn = Math.cosh(rho);
   const zFar = kit.poly.map((P) => Math.cosh(rho + A.radius + P.radius + 0.01));
   const nodes = [{ y: y0, par: par0, Mc: I, up: -1, r: null, rev: false }], seen = new Spots(), eps = exactOf(geo, kit).eps;
   seen.add(y0, par0, [0, 0, 1], eps);
@@ -348,13 +355,14 @@ function near(geo, kit, y0, par0, rho, maxTiles) {
  * thousands. (Where the group has more in it than the walk's labels say, kitOf: a collar's top pants may be turned
  * over in between, and of a collar's other pants the front and the back are one kind.)
  */
-function motions(kit, base, L, nodes, most) {
-  const A = kit.poly[base.y], zL = Math.cosh(L) * (1 + 1e-9), groups = new Map(), cands = [];
+function motions(kit, base, L, nodes, most, A = kit.poly[base.y]) {
+  const zL = Math.cosh(L) * (1 + 1e-9), groups = new Map(), cands = [];
   // (an axis that touches the base tile passes within the tile's radius of its centre, and a motion of length len
   // moves a point at the distance r from its axis by d, cosh d - 1 = cosh^2 r (cosh len - 1); a glide, turning the
   // plane over: cosh d + 1 = cosh^2 r (cosh len + 1). So most pairs are let go by one number more, how far the centre
   // is moved. A tile that runs into a cusp has no radius.)
-  const zA = A.real.length < A.V.length ? Infinity : Math.cosh(A.radius) ** 2 * (1 + 1e-9);
+  // (round another shape than a tile: from that shape's own middle, where that is as small as it is)
+  const zA = A.real.length < A.V.length ? Infinity : Math.cosh(A.half ?? A.radius) ** 2 * (1 + 1e-9), seen = A.mid ? nodes.map((t) => apply(inv(t.Mc), A.mid)) : nodes.map(({ Mc }) => [-Mc[6], -Mc[7], Mc[8]]);
   nodes.forEach((t, q) => { if (kit.skipFlat && kit.poly[t.y].flat) return; const k = kit.typeOf(t.y, t.par); let g = groups.get(k); if (!g) groups.set(k, g = []); g.push(q); });
   // (one motion comes of many pairs of tiles. A motion is known by where it carries the base tile's centre, and by
   // whether it turns the plane over: no two tiles' centres are as near as the cells here are wide, 1 / 65536.)
@@ -393,15 +401,15 @@ function motions(kit, base, L, nodes, most) {
   for (const list of groups.values()) {
     const F = kit.flip[nodes[list[0]].y];
     for (let i = 0; i < list.length && !over; i++) {
-      const t = nodes[list[i]], X = t.Mc, Y = F ? mul(X, F) : null;
+      const t = nodes[list[i]], X = t.Mc, Y = F ? mul(X, F) : null, p = seen[list[i]], pF = F ? apply(F, p) : null;
       for (let j = i + 1; j < list.length; j++) {
-        const u = nodes[list[j]], Z = u.Mc, rev = t.rev !== u.rev;
+        const u = nodes[list[j]], Z = u.Mc, rev = t.rev !== u.rev, q = seen[list[j]];
         // (the trace of X Z^-1, and with it the length, before anything else is made of the pair)
         const tr = X[0] * Z[0] + X[1] * Z[1] - X[2] * Z[2] + X[3] * Z[3] + X[4] * Z[4] - X[5] * Z[5] - X[6] * Z[6] - X[7] * Z[7] + X[8] * Z[8], ch = rev ? (tr + 1) / 2 : (tr - 1) / 2;
-        if (ch > 1 + 1e-6 && ch <= zL) { const d = X[8] * Z[8] - X[6] * Z[6] - X[7] * Z[7]; if (rev ? d + 1 <= zA * (ch + 1) : d - 1 <= zA * (ch - 1)) take(list[i], list[j], false, mul(X, inv(Z))); }
+        if (ch > 1 + 1e-6 && ch <= zL) { const d = p[2] * q[2] - p[0] * q[0] - p[1] * q[1]; if (rev ? d + 1 <= zA * (ch + 1) : d - 1 <= zA * (ch - 1)) take(list[i], list[j], false, mul(X, inv(Z))); }
         if (Y) {
           const tf = Y[0] * Z[0] + Y[1] * Z[1] - Y[2] * Z[2] + Y[3] * Z[3] + Y[4] * Z[4] - Y[5] * Z[5] - Y[6] * Z[6] - Y[7] * Z[7] + Y[8] * Z[8], cf = rev ? (tf - 1) / 2 : (tf + 1) / 2;
-          if (cf > 1 + 1e-6 && cf <= zL) { const d = Y[8] * Z[8] - Y[6] * Z[6] - Y[7] * Z[7]; if (rev ? d - 1 <= zA * (cf - 1) : d + 1 <= zA * (cf + 1)) take(list[i], list[j], true, mul(Y, inv(Z))); }
+          if (cf > 1 + 1e-6 && cf <= zL) { const d = pF[2] * q[2] - pF[0] * q[0] - pF[1] * q[1]; if (rev ? d - 1 <= zA * (cf - 1) : d + 1 <= zA * (cf + 1)) take(list[i], list[j], true, mul(Y, inv(Z))); }
         }
       }
     }
@@ -496,56 +504,167 @@ function chordsOf(geo, kit, c) {
   return tr ? tr.chords : null;
 }
 
+/** What a search has found so far: the classes, their lines to know them by, and what it took. */
+const nothingYet = (tol) => ({ idx: new Lines(tol), classes: [], tiles: 0, most: 0, capped: false, dropped: 0, steps: 0 });
+
 /**
- * Every class no longer than L: from each kind of tile the motions whose axes touch it, the shortest first, and each
- * class followed once, when it is first met. A motion's word is read back before it is trusted: it must give the
- * motion it was written for (`dropped` counts those that do not: there should be none), and what the class keeps
- * is what its word gives, the very length and line a refresh will read from it.
+ * The class of a motion c that `motions` found from the tile `base`, by the walk `nodes`: one that is known, or a new one, followed once. A motion's word is read back before it is trusted: it must give the motion it was
+ * written for (`dropped` counts those that do not: there should be none), and what the class keeps is what its word gives, the very length and line a refresh will read from it. null: c was given up.
+ * seed: the tile that the middle of c's stretch lies in, if not the base tile.
  */
-function survey(geo, kit, L, o) {
-  const { tol } = exactOf(geo, kit), idx = new Lines(tol), classes = [];
-  let tiles = 0, most = 0, capped = false, dropped = 0, steps = 0;
-  const worded = (base, nodes, c) => {
+function classFor(geo, kit, got, base, nodes, c, seed = { ...base, Mc: I }) {
+  const { tol } = exactOf(geo, kit), { idx, classes } = got;
+  const worded = () => {
     const word = wordOf(geo, nodes, c), g = elementOf(geo, kit, base, word), ax = g && axisOf(g);
-    steps += word.length;
+    got.steps += word.length;
     return ax && Math.abs(ax.len - c.len) < tol * (1 + c.len) && sameLine(ax.n, c.n, tol) ? { word, len: ax.len, n: ax.n } : null;
   };
+  const hit = idx.find(kit.typeOf(seed.y, seed.par), seed.Mc === I ? c.n : apply(inv(seed.Mc), c.n));
+  if (hit !== undefined) {
+    // a class already known: keep the word whose tile the line goes deepest through (it stays in that tile longest
+    // as the numbers move). Along a mirror two motions of one length slide, one of them turning the plane over:
+    // the one that does not is kept, so that `glide` says the same thing however the surface is cut.
+    const cls = classes[hit], span = c.hi - c.lo;
+    if (Math.abs(c.len - cls.len) < tol * (1 + cls.len) && (cls.glide === c.glide ? span > cls.span * 1.001 + 1e-9 : cls.glide)) {
+      const wd = worded();
+      if (wd) { cls.base = base; cls.word = wd.word; cls.len = wd.len; cls.n = wd.n; cls.span = span; cls.glide = c.glide; }
+    }
+    return cls;
+  }
+  const wd = worded();
+  if (!wd) { got.dropped++; return null; }
+  const mid = (c.lo + c.hi) / 2, tr = trace(geo, kit, seed, c.n, alongPt(c.p, c.T, mid), alongPt(c.T, c.p, mid), c.len);
+  if (!tr) { got.dropped++; return null; }
+  let id = classes.length;
+  for (const [ty, list] of tr.chords) for (const ch of list) { const was = idx.find(ty, ch.n); if (was !== undefined) id = was; }
+  for (const [ty, list] of tr.chords) for (const ch of list) if (idx.find(ty, ch.n) === undefined) idx.add(ty, ch.n, id);
+  // (met before after all, if it has a number already)
+  if (id === classes.length) classes.push({ base, word: wd.word, len: wd.len, n: wd.n, span: c.hi - c.lo, glide: c.glide, simple: tr.simple, mirror: tr.mirror, cut: tr.cut, chords: tr.chords });
+  return classes[id];
+}
+
+/** Every class no longer than L: from each kind of tile the motions whose axes touch it, the shortest first, and each class followed once, when it is first met. */
+function survey(geo, kit, L, o) {
+  const got = nothingYet(exactOf(geo, kit).tol), spent = () => got.dropped > MAX_DROPPED || got.steps > o.maxSteps;
   for (const base of kit.bases) {
     // (a search that has lost its footing stops: the classes found so far stand, and the result says it was cut short)
-    if (dropped > MAX_DROPPED || steps > o.maxSteps) { capped = true; break; }
-    const w = near(geo, kit, base.y, base.par, L / 2, o.maxTiles), type = kit.typeOf(base.y, base.par), mo = motions(kit, base, L, w.nodes, o.maxMotions), cands = mo.cands;
-    tiles += w.nodes.length;
-    if (w.nodes.length > most) most = w.nodes.length;
-    capped = capped || w.capped || mo.over;
+    if (spent()) { got.capped = true; break; }
+    const w = near(geo, kit, base.y, base.par, L / 2, o.maxTiles), mo = motions(kit, base, L, w.nodes, o.maxMotions), cands = mo.cands;
+    got.tiles += w.nodes.length;
+    if (w.nodes.length > got.most) got.most = w.nodes.length;
+    got.capped = got.capped || w.capped || mo.over;
     // (the shortest first: the first motion met along a line is then the one that goes once round)
     cands.sort((a, b) => a.len - b.len);
-    for (const c of cands) {
-      if (steps > o.maxSteps) break;
-      const hit = idx.find(type, c.n);
-      if (hit !== undefined) {
-        // a class already known: keep the word whose tile the line goes deepest through (it stays in that tile longest
-        // as the numbers move). Along a mirror two motions of one length slide, one of them turning the plane over:
-        // the one that does not is kept, so that `glide` says the same thing however the surface is cut.
-        const cls = classes[hit], span = c.hi - c.lo;
-        if (Math.abs(c.len - cls.len) < tol * (1 + cls.len) && (cls.glide === c.glide ? span > cls.span * 1.001 + 1e-9 : cls.glide)) {
-          const wd = worded(base, w.nodes, c);
-          if (wd) { cls.base = base; cls.word = wd.word; cls.len = wd.len; cls.n = wd.n; cls.span = span; cls.glide = c.glide; }
-        }
-        continue;
-      }
-      const wd = worded(base, w.nodes, c);
-      if (!wd) { if (++dropped > MAX_DROPPED) break; continue; }
-      const mid = (c.lo + c.hi) / 2, tr = trace(geo, kit, { y: base.y, par: base.par, Mc: I }, c.n, alongPt(c.p, c.T, mid), alongPt(c.T, c.p, mid), c.len);
-      if (!tr) { if (++dropped > MAX_DROPPED) break; continue; }
-      let id = classes.length;
-      for (const [ty, list] of tr.chords) for (const ch of list) { const was = idx.find(ty, ch.n); if (was !== undefined) id = was; }
-      for (const [ty, list] of tr.chords) for (const ch of list) if (idx.find(ty, ch.n) === undefined) idx.add(ty, ch.n, id);
-      if (id < classes.length) continue;                                   // (met before after all)
-      classes.push({ base, word: wd.word, len: wd.len, n: wd.n, span: c.hi - c.lo, glide: c.glide, simple: tr.simple, mirror: tr.mirror, cut: tr.cut, chords: tr.chords });
-    }
+    for (const c of cands) { if (spent()) break; classFor(geo, kit, got, base, w.nodes, c); }
   }
-  classes.sort((a, b) => a.len - b.len);
-  return { classes, tiles, most, capped: capped || dropped > MAX_DROPPED || steps > o.maxSteps, dropped };
+  got.capped = got.capped || spent();
+  return got;
+}
+
+/** The line n in the tile P: { f, T, lo, hi }, the point of it that is nearest to the tile's centre, its heading there, and from where to where it lies in the tile; null: it does not. (Nor, it may seem, does one along a side where the steps are rough. It has that stretch in the next tile too) */
+function stretchOf(P, n) {
+  const f = footOf(n), T = mcross(n, f), iv = clip(P, f, T);
+  return iv && { f, T, lo: iv[0], hi: iv[1] };
+}
+/**
+ * One round of the class a's line, from half a round before the middle of its stretch in its base tile on: a polygon with two corners, for `near` and `motions` in place of a tile. radius: for `near`, about the tile's centre; `motions` has its middle. points:
+ * along it, no more than 0.3 apart, for a side of a tile may be nearest to it between its ends and between the side's (polyGap goes by corners), and by these no tile is taken for farther away than it is by more than BETWEEN.
+ */
+const BETWEEN = Math.log(Math.cosh(0.15));
+function roundOf(kit, a) {
+  const { lo, hi } = stretchOf(kit.poly[a.base.y], a.n) ?? { lo: 0, hi: 0 }, f = footOf(a.n), T = mcross(a.n, f), mid = (lo + hi) / 2, ends = [mid - a.len / 2, mid + a.len / 2];
+  const V = ends.map((s) => alongPt(f, T, s)), parts = Math.ceil(a.len / 0.3), points = Array.from({ length: parts + 1 }, (_, i) => alongPt(f, T, ends[0] + (a.len * i) / parts)), [t0, t1] = ends.map((s) => alongPt(T, f, s)), c = Math.cosh(a.len);
+  return { V, points, sn: [a.n, neg(a.n), neg(t0), t1], real: [0, 1, 2, 3], sideCosh: [c, c], zs: new Float64Array(2), flat: true, radius: Math.acosh(Math.max(1, V[0][2], V[1][2])), mid: alongPt(f, T, mid), half: a.len / 2 };
+}
+/** Are these one class? (Beside a cut 7 long the steps are rough enough that a line of a tenth is told from itself where a word of twenty steps comes back to it.) */
+const isSame = (a, b) => a.glide === b.glide && Math.abs(a.len - b.len) < 1e-6 * (1 + a.len) && [...a.chords].some(([ty, la]) => (b.chords.get(ty) ?? []).some((y) => la.some((x) => sameLine(x.n, y.n, 1e-4))));
+/** The classes of a search by length, each once: by the shortest of its words, the most exact. */
+function eachOnce(classes) {
+  const out = [];
+  for (const c of classes.sort((a, b) => a.len - b.len)) {
+    let j = out.length - 1;
+    while (j >= 0 && c.len - out[j].len < 1e-6 * (1 + c.len) && !isSame(c, out[j])) j--;
+    if (j < 0 || !isSame(c, out[j])) out.push(c); else if (c.word.length < out[j].word.length) { c.over = c.over || out[j].over; out[j] = c; }
+  }
+  return out;
+}
+
+/**
+ * The simple classes no longer than `far` that cross the class a, from the shortest to those `more` longer, found by a walk round one round of its line and added to what the search has (`over`: the weave keeps them however long they
+ * are). A short line's round is a small place: there are a few hundred tiles within 4 of it where there are thousands within 4 of a tile. best: how long the shortest is that the search has already; done: as far as it went.
+ * -> how long the shortest is.
+ */
+function surveyAcross(geo, kit, got, a, o, best, more, done, far) {
+  const round = roundOf(kit, a), kind = kit.typeOf(a.base.y, a.base.par), under = 1 - Math.max(1e-9, 8 * exactOf(geo, kit).tol ** 2);
+  const { nodes } = near(geo, kit, a.base.y, a.base.par, far / 2 + BETWEEN, o.maxTiles, round), { cands } = motions(kit, a.base, far, nodes, o.maxMotions, round);
+  got.tiles += nodes.length;
+  // (most lines as long as that cross themselves, and nearly all of them so near by that a few motions of the pattern show it: a line is followed only if none of these lays it across itself)
+  const small = nodes.filter((t) => kit.typeOf(t.y, t.par) === kind).slice(1, 48).map((t) => t.Mc);
+  for (const c of cands.sort((p, q) => p.len - q.len)) {
+    if (c.len <= done) continue;
+    if (c.len > best + more || got.dropped > MAX_DROPPED) break;
+    if (sameLine(c.n, a.n) || small.some((M) => Math.abs(mdot(c.n, apply(M, c.n))) < under)) continue;
+    const x = alongPt(c.p, c.T, (c.lo + c.hi) / 2), seed = nodes.find((t) => !kit.poly[t.y].flat && gapPt(kit.poly[t.y], apply(inv(t.Mc), x)) <= 1 + 1e-9), cls = seed && classFor(geo, kit, got, a.base, nodes, c, seed);
+    if (!cls || !cls.simple) continue;
+    if (cls.len < best) best = cls.len;
+    cls.over = true;
+  }
+  return best;
+}
+
+/** The class of the page's cut `id`, told without a search: a round of the end that it is of a pair of pants is one seam's mirror after the other's, and through a cross-cap it is the step across and one seam. null: it is no such end here. */
+function classOfCut(geo, kit, got, id) {
+  const { st } = geo, y = st.pants.findIndex((pp, k) => !(kit.skipFlat && kit.poly[k].flat) && pp.some((e) => String(e.c) === String(id) && !e.twin));
+  if (y < 0) return null;
+  const i = st.pants[y].findIndex((e) => String(e.c) === String(id) && !e.twin), seams = ['s' + ((i + 1) % 3), 's' + ((i + 2) % 3)], base = { y, par: 0 };
+  for (const word of st.cuts[id].cross === undefined ? [seams] : seams.map((s) => ['x' + id + ':' + i, s])) {
+    const g = elementOf(geo, kit, base, word), ax = g && axisOf(g), on = ax && stretchOf(kit.poly[y], ax.n);
+    if (!on) continue;
+    const hit = got.idx.find(kit.typeOf(y, 0), ax.n);
+    if (hit !== undefined) return got.classes[hit];
+    const mid = (on.lo + on.hi) / 2, tr = trace(geo, kit, { ...base, Mc: I }, ax.n, alongPt(on.f, on.T, mid), alongPt(on.T, on.f, mid), ax.len);
+    if (!tr) continue;
+    for (const [ty, list] of tr.chords) for (const ch of list) got.idx.add(ty, ch.n, got.classes.length);
+    got.classes.push({ base, word, len: ax.len, n: ax.n, span: on.hi - on.lo, glide: ax.glide, simple: tr.simple, mirror: tr.mirror, cut: tr.cut, chords: tr.chords });
+    return got.classes[got.classes.length - 1];
+  }
+  return null;
+}
+/** So near its end a line's stretch in a tile is not told apart from it (clip leaves it a little longer where the line leaves through a corner). */
+const CORNER = 2e-4;
+/** Where on its stretch in a tile (stretchOf) a line meets the line m; null: not there. */
+function meets({ f, T, lo, hi }, m) {
+  const A = mdot(f, m), B = mdot(T, m), s = B * B - A * A > 0 ? Math.atanh(-A / B) : Infinity;
+  return s > lo - CORNER && s < hi + CORNER ? s : null;
+}
+/** The page's cuts that the class a crosses: it leaves a tile through a side that lies on one. */
+function cutsAcross(geo, kit, a) {
+  const out = new Set();
+  for (const [ty, list] of a.chords) for (const { n } of list) {
+    const on = stretchOf(kit.poly[ty >> 1], n);
+    if (on) for (const mk of kit.marks[ty >> 1]) if (mk.cut !== undefined && meets(on, mk.n) !== null) out.add(mk.cut);
+  }
+  return [...out];
+}
+
+/** Which of the classes cross, and how often, by their lines in the tiles where a walk left them. No slider changes that, so it is asked once for a pair, when it is wanted, and stays with the classes until the next walk. */
+const meetingsOf = (kit, classes) => ({ kit, lens: classes.map((c) => c.len), chords: classes.map((c) => c.chords), rounds: [], known: new Int16Array(classes.length ** 2).fill(-1) });
+/** One round of the class a, tile by tile: its stretches, each with the kind of its tile. (Where it touches a tile, and no more, it has none) */
+function roundIn({ kit, chords, rounds }, a) {
+  if (!rounds[a]) { rounds[a] = []; for (const [ty, list] of chords[a]) for (const { n, span } of list) { const on = span > 1e-6 && stretchOf(kit.poly[ty >> 1], n); if (on) rounds[a].push({ ty, span, ...on }); } }
+  return rounds[a];
+}
+/** How often class c crosses class a in one round of a; 0: never. A crossing on a side of a tile is in the next one too: half in each. */
+function timesAcross(X, a, c) {
+  const { lens, chords, known } = X, at = a * chords.length + c;
+  if (known[at] >= 0) return known[at];
+  let long = 0, n = 0;
+  for (const on of roundIn(X, a)) {
+    long += on.span;
+    for (const y of chords[c].get(on.ty) ?? []) { const s = meets(on, y.n); if (s !== null) n += s < on.lo + CORNER || s > on.hi - CORNER ? 0.5 : 1; }
+  }
+  // (a line along the sides of its tiles, or in tiles that are their own mirror image, is told twice, and so are its crossings)
+  return (known[at] = n ? Math.max(1, Math.round((n / long) * lens[a])) : 0);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -553,7 +672,7 @@ function survey(geo, kit, L, o) {
 
 /**
  * The band of class k: half its width as a distance on the surface (W0 while the class is shorter than FADE0 * lmin,
- * narrowing smoothly to 0 at CUT * lmin), and t in [0, 1]: where its length stands between lmin and CUT * lmin, for
+ * narrowing smoothly to 0 at CUT * lmin, and no less than the weave needs of it: c.least), and t in [0, 1]: where its length stands between lmin and CUT * lmin, for
  * its colour. Both move with the numbers without a jump.
  */
 export function bandOf(W, k) {
@@ -566,28 +685,40 @@ const shown = (W, k) => bandOf(W, k).half > 0;
 /** Effective 2-sided length scale on crosscap surfaces: a 1-sided crosscap core has half its 2-sided collar length. */
 const effLen = (c, hasX) => (hasX && c.glide ? 2 * c.len : c.len);
 
-/** lmin, and the chords of the classes in sight laid out for linesOf. */
-function settle(W, geo, kit, all = false) {
-  const hasX = !!(geo && geo.st && geo.st.X > 0);
-  let lmin = Infinity;
-  for (const c of W.classes) if (!c.lost) { const el = effLen(c, hasX); if (el < lmin) lmin = el; }
-  W.lmin = Number.isFinite(lmin) ? lmin : null;
-  // The CUT in force. Where (CUT + MARGIN) * lmin is beyond LMAX the search stopped at LMAX, and what is in sight ends
-  // at LMAX - MARGIN * lmin: a rule of the surface's own numbers still, and one that moves with them without a jump.
-  if (W.lmin) {
-    const o = W.opt, free = Math.max(1.02, Math.min(o.CUT, o.LMAX / W.lmin - o.MARGIN));
-    W.cut = W.hold === undefined ? free : Math.min(free, W.hold);
-    W.fade0 = 1 + (o.FADE0 - 1) * ((W.cut - 1) / (o.CUT - 1));
-    if (W.capped === null || W.capped === 'length') W.capped = W.cut < o.CUT ? 'length' : null;
-  }
+/**
+ * The CUT in force where the shortest class is lmin long, and how long a band stays full. Where (CUT + MARGIN) * lmin is beyond LMAX the search stopped at LMAX, and what is in sight ends
+ * at LMAX - MARGIN * lmin: a rule of the surface's own numbers still, and one that moves with them without a jump.
+ */
+function inForce(o, lmin, hold = Infinity) {
+  const cut = Math.min(hold, Math.max(1.02, Math.min(o.CUT, o.LMAX / lmin - o.MARGIN)));
+  return { cut, fade0: 1 + (o.FADE0 - 1) * ((cut - 1) / (o.CUT - 1)) };
+}
+
+/** The chords of the classes in sight, laid out for linesOf. */
+function packed(W) {
   const lists = new Map();
   W.classes.forEach((c, k) => {
-    const vis = shown(W, k);
-    if (!c.lost && !c.chords && (vis || all)) { c.chords = chordsOf(geo, kit, c); if (!c.chords) c.lost = true; }
-    if (!vis || !c.chords) return;
+    if (!c.chords || !shown(W, k)) return;
     for (const [ty, list] of c.chords) { let a = lists.get(ty); if (!a) lists.set(ty, a = []); for (const ch of list) a.push(ch.n[0], ch.n[1], ch.n[2], k); }
   });
   W.pack = new Map([...lists].map(([ty, a]) => [ty, { m: a.length / 4, a: Float64Array.from(a) }]));
+  return W;
+}
+
+/** lmin and what else the bands go by, and the chords of the classes in sight laid out for linesOf. */
+function settle(W, geo, kit, all = false) {
+  const hasX = !!(geo && geo.st && geo.st.X > 0);
+  let lmin = Infinity;
+  for (const c of W.classes) if (!c.lost && (c.simple || !W.opt.simple)) { const el = effLen(c, hasX); if (el < lmin) lmin = el; }
+  W.lmin = Number.isFinite(lmin) ? lmin : null;
+  if (W.lmin) {
+    const o = W.opt;
+    Object.assign(W, inForce(o, W.lmin, W.hold));
+    if (W.capped === null || W.capped === 'length') W.capped = W.cut < o.CUT ? 'length' : null;
+    if (o.woven) bandsAcross(W, (k) => effLen(W.classes[k], hasX), (a, c) => timesAcross(W.meetings, a, c)); else W.measure = W.lmin;
+  }
+  W.classes.forEach((c, k) => { if (!c.lost && !c.chords && (all || shown(W, k))) { c.chords = chordsOf(geo, kit, c); if (!c.chords) c.lost = true; } });
+  packed(W);
   W.geo = geo;
   W._kagomeClr = null;
   return W;
@@ -601,9 +732,12 @@ function settle(W, geo, kit, all = false) {
  */
 function staleOf(W, st) {
   if (!(W.lmin > 0)) return 0;
-  const o = W.opt, room = o.MARGIN * W.lmin, half = 0.5 * Math.log((W.cut + o.MARGIN) / W.cut);
+  const o = W.opt, room = o.MARGIN * W.measure, half = 0.5 * Math.log((W.cut + o.MARGIN) / W.cut), hasX = st.X > 0;
   let s = 0;
-  for (const c of W.classes) if (!c.lost) s = Math.max(s, Math.abs(Math.log(c.len / c.len0)) / half);
+  // (a line far shorter than the measure is in the weave however short it grows, and says nothing of the others)
+  for (const c of W.classes) if (!c.lost && !(effLen(c, hasX) < W.measure * (1 - 1e-9) && shortness(effLen(c, hasX)) === 1)) s = Math.max(s, Math.abs(Math.log(c.len / c.len0)) / half);
+  // (and one so tiny that the walk took the page's cut for what crosses it, and nothing else, has grown to where others share the band)
+  for (const c of W.classes) if (c.byCut && !c.lost && cutHas(effLen(c, hasX), 0) < 1) s = Math.max(s, 1);
   for (const id of Object.keys(st.cuts)) {
     const a = st.cuts[id], b = W.at[id];
     if (!b) continue;
@@ -623,9 +757,78 @@ function again(geo, kit, prev, all = false) {
   return W;
 }
 
+/**
+ * What a weave needs besides the lines that the shortest one lets in (weave-across.js). All lines are looked for until two are found that cross, and then as far as the measure goes, but no farther than walkedTo; then what crosses
+ * a short line, and where the measure goes past that length what crosses any line that is known and has a band. from: the search that found lmin, up to the length L.
+ * -> the classes, how long one may be that is kept (`far`; `over`: however long it is), how far the search went, and through how many tiles
+ */
+function surveyOn(geo, kit, from, L, o, lmin) {
+  const { st } = geo, long = (c) => effLen(c, st.X > 0), reach = o.CUT + o.MARGIN, walked = walkedTo(o, lmin), plain = Math.min(reach * lmin, o.LMAX), rule = { lmin, single: st.pants.length === 1, ...inForce(o, lmin) };
+  // (or it may be short before the next walk: until then a line may lose a twentieth of its length, staleOf)
+  const isShort = (a) => shortness(0.94 * long(a)) > 0;
+  let got = from, tiles = -from.tiles, pool, fans, own, first, soon, short, M, wide;
+  /**
+   * What is known: the simple classes, the shortest first (pool), and which cross which (fans); how long the first is that crosses itself (own), the shortest that another crosses (short), and the longer of the two that cross first
+   * (first; soon, if the sliders make all a twentieth longer); and how far the measure asks for more (wide).
+   */
+  const look = () => {
+    pool = eachOnce(got.classes.filter((c) => c.simple));
+    own = got.classes.reduce((m, c) => (c.simple ? m : Math.min(m, c.len)), Infinity);
+    const X = meetingsOf(kit, pool), by = pool.map((_, k) => k), times = (a, c) => timesAcross(X, a, c), pair = firstAcross(pool, by, times, walked);
+    soon = firstAcross(pool, by, times, walked / 1.05)?.len ?? Infinity;
+    fans = fansOf(rule, pool, by, (k) => long(pool[k]), times);
+    first = pair ? pair.len : Infinity;
+    short = pool.reduce((m, a, k) => (long(a) < m && fans.across(k).length ? long(a) : m), Infinity);
+    M = measuresOf(rule, first, own);
+    wide = Math.max(plain, reach * (M.pair > 0 ? M.long : M.less));
+  };
+  for (look(); ; look()) {
+    const far = first < Infinity ? Math.min(wide, walked) : own < Infinity ? Math.max(walked, ownReach(own, o.MARGIN)) : Math.min(Math.max(L * GROW, walked), LONGEST_OWN);
+    if (far <= L * (1 + 1e-7)) break;
+    const next = survey(geo, kit, far, o);
+    if (next.capped) { tiles += next.tiles; break; }
+    tiles += got.tiles;
+    got = next; L = far;
+  }
+  /**
+   * What crosses each line of the pool that is wanted, the best and those hardly longer, is found and marked to be kept: in the pool, and past the length L by a walk round that line. The walks go a quarter farther each time, all in
+   * turn, for once two lines are known that cross the others need not go so far.
+   */
+  const seek = (isWanted) => {
+    const open = [], most = pairReach(rule, own);
+    const upTo = (a) => (first === Infinity ? most : first > most || a.len > SOUGHT * first ? 0 : Math.max(isShort(a) ? LONGEST_OVER : 0, Math.min(LONGEST, reach * measuresOf(rule, first, own).long)));
+    pool.forEach((a, k) => {
+      // (nothing goes round the waist of a funnel)
+      if (st.cuts[a.cut]?.open) return;
+      const over = fans.across(k).map((c) => pool[c]), best = over.length ? over[0].len : Infinity, more = hardlyMore(a.len, isShort(a)) + 0.5;
+      if (!isWanted(a, k, best)) return;
+      // (across a tiny line the page's cut has the band, and nothing else is looked for. But it is where the line is nearly so long that others share the band: a slider goes on from here in small steps)
+      const cut = a.cut === undefined && wantsCut(long(a)) ? cutsAcross(geo, kit, a).map((id) => classOfCut(geo, kit, got, id)).filter(Boolean).sort((p, q) => p.len - q.len)[0] : null;
+      if (cut) cut.over = true;
+      if (cut && cutHas(1.15 * long(a), cut.len) === 1) { a.byCut = true; return; }
+      for (const c of over) if (c.len <= best + more) c.over = true;
+      open.push({ a, best, more, done: L });
+    });
+    const last = (q) => Math.min(q.best + q.more, upTo(q.a)), isOpen = (q) => last(q) > q.done + 1e-9;
+    for (let far = 1.25 * L; open.some(isOpen); far *= 1.25) for (const q of open.filter(isOpen)) {
+      const to = 1.1 * far > last(q) ? last(q) : far;
+      q.best = surveyAcross(geo, kit, got, q.a, o, q.best, q.more, q.done, to);
+      q.done = to;
+      first = Math.min(first, Math.max(q.a.len, q.best));
+    }
+    look();
+  };
+  // (where the best across a short line is hardly longer than that, it is in by the lengths alone)
+  seek((a, k, best) => isShort(a) && best >= 1.2 * long(a));
+  if (first === Infinity || reach * M.long > L * (1 + 1e-7)) seek((a, k) => !isShort(a) && a.len <= SOUGHT * first && fans.most(k) > 0);
+  // (lines that cross themselves are kept where the first two that cross are so long that they are wanted)
+  if (wantsOwn(rule, soon, short, own)) for (const c of got.classes) if (!c.simple && c.len <= ownReach(own, o.MARGIN)) c.over = true;
+  return { pool: eachOnce(got.classes.filter((c) => c.simple || c.over)), far: Math.max(plain, Math.min(wide, L)), L, tiles: tiles + got.tiles };
+}
+
 function afresh(geo, kit, sig, o, was) {
   const st = geo.st, t0 = nowMs(), reach = o.CUT + o.MARGIN;
-  const base = { ...blankW('H', o), sig, at: Object.fromEntries(Object.entries(st.cuts).map(([id, c]) => [id, { len: c.len, tw: c.tw }])) };
+  const base = { ...blankW('H', o), sig, single: st.pants.length === 1, at: Object.fromEntries(Object.entries(st.cuts).map(([id, c]) => [id, { len: c.len, tw: c.tw }])) };
   // A sphere with three cone points has no simple closed geodesic at all (a simple closed curve on it goes round one
   // cone point): nothing to look for.
   const cutLens = Object.values(st.cuts).map((c) => c.len);
@@ -639,7 +842,7 @@ function afresh(geo, kit, sig, o, was) {
     got = survey(geo, kit, L, o);
     tiles += got.tiles;
     round = Math.max(round, got.most);
-    pool = o.simple ? got.classes.filter((c) => c.simple) : got.classes;
+    pool = got.classes.filter((c) => c.simple || !o.simple).sort((a, b) => a.len - b.len);
     lmin = pool.length ? Math.min(...pool.map((c) => effLen(c, hasX))) : null;
     if (got.capped) {
       // Cut short. If it found a class all the same, the rule asks for no more than (CUT + MARGIN) times that class's
@@ -658,14 +861,17 @@ function afresh(geo, kit, sig, o, was) {
   }
   // (nothing as short as the search may go: every cut is longer than LMAX)
   if (lmin === null) capped = capped || 'length';
+  let far = lmin === null ? 0 : Math.min(reach * lmin, o.LMAX);
+  if (o.woven && lmin !== null) { const on = surveyOn(geo, kit, got, L, o, lmin); ({ pool, far, L } = on); tiles += on.tiles; }
   const W = { ...base, classes: [], walk: { L, tiles, round, passes, ms: 0, dropped: got.dropped, rough: kit.rough }, capped };
   if (lmin !== null) {
     // (a search that was stopped short shows less, and says so: the rule's CUT comes down to what was looked at, and
     // stays there until the next search)
     if (capped && reach * lmin > L * (1 + 1e-6)) W.hold = Math.max(1.02, L / lmin - o.MARGIN);
-    let keep = pool.filter((c) => c.len <= Math.min(reach * lmin, o.LMAX) * (1 + 1e-7));
+    let keep = pool.filter((c) => c.over || c.len <= far * (1 + 1e-7));
     if (keep.length > o.maxClasses) { keep = keep.slice(0, o.maxClasses); W.hold = Math.max(1.02, Math.min(W.hold === undefined ? o.CUT : W.hold, keep[keep.length - 1].len / lmin - o.MARGIN)); W.capped = W.capped || 'classes'; }
-    W.classes = keep.map((c) => ({ key: c.base.y + '.' + c.base.par + ':' + c.word.join(' '), len: c.len, len0: c.len, simple: c.simple, glide: c.glide, mirror: c.mirror, cut: c.cut, base: c.base, word: c.word, n: c.n, chords: c.chords, born: false, lost: false }));
+    W.classes = keep.map((c) => ({ key: c.base.y + '.' + c.base.par + ':' + c.word.join(' '), len: c.len, len0: c.len, simple: c.simple, glide: c.glide, mirror: c.mirror, cut: c.cut, base: c.base, word: c.word, n: c.n, chords: c.chords, byCut: !!c.byCut, born: false, lost: false }));
+    if (o.woven) W.meetings = meetingsOf(kit, W.classes);
   }
   settle(W, geo, kit);
   // a class the walk before did not keep, already in sight: it is born, to be faded in; the others keep their names
@@ -675,7 +881,8 @@ function afresh(geo, kit, sig, o, was) {
     W.classes.forEach((c, k) => {
       let hit;
       for (const [ty, list] of c.chords) { for (const ch of list) { hit = idx.find(ty, ch.n); if (hit !== undefined) break; } if (hit !== undefined) break; }
-      if (hit !== undefined) c.key = was.classes[hit].key; else c.born = shown(W, k);
+      if (hit === undefined && o.woven) hit = was.classes.findIndex((p) => p.chords && isSame(p, c));
+      if (hit >= 0) c.key = was.classes[hit].key; else c.born = shown(W, k);
     });
   }
   W.walk.ms = nowMs() - t0;
@@ -704,7 +911,9 @@ function afresh(geo, kit, sig, o, was) {
  * exact geometry's steps were, exactOf: 1e-14 for a surface as it starts, 1e-9 at worst in the corners of the sliders;
  * from 1e-7 on, with a cut 12 long and more, a length is good to a few digits, and a class may be listed twice or
  * missed).
- * opts: CUT, FADE0, MARGIN, W0, LMAX, maxTiles, maxClasses; simple: false keeps the classes that are not simple too
+ * opts: CUT, FADE0, MARGIN, W0, LMAX, maxTiles, maxClasses; woven: true keeps besides what the weave needs so that two of
+ * its bands cross whatever the lengths are, each with its least share of a band (`least`: weave-across.js), and such a line
+ * may cross itself; simple: false keeps the classes that are not simple too
  * (each says which it is), and lmin is then the shortest of all; between (2222 only): the lines half way between
  * the rows of cone points instead of through them. A refresh keeps the options of the W it is given.
  */
@@ -785,6 +994,22 @@ export function rateOf(model, W) {
     memo.set(key, r);
     return r;
   };
+}
+
+/** Has the surface of the weave W no simple closed line, or, where it is one pair of pants, one alone? Then lines that cross themselves are let in: page-weave.js, looseWeave. */
+export const isLone = (W) => W.kind === 'H' && !W.elementary && (!(W.lmin > 0) || (W.single && W.classes.length <= 1));
+
+/**
+ * The weave W as the shortest line alone measures it, without what the page's own has besides so that its bands cross (weave-across.js): what Play goes by, whichever print is in front. W itself where nothing was let in.
+ */
+export function plainOf(W) {
+  if (!W || W.kind !== 'H' || !W.opt.woven || !W.pack) return W;
+  if (W._plain?.of !== W.pack) {
+    const far = (W.opt.CUT + W.opt.MARGIN) * W.lmin * (1 + 1e-7), own = W.classes.filter((c) => c.simple && c.len <= far);
+    if (own.length === W.classes.length && W.classes.every((c) => !(c.least > shareOf(W, c.len / W.lmin)))) W._plain = { of: W.pack, W };
+    else W._plain = { of: W.pack, W: packed({ ...W, classes: own.map((c) => ({ ...c, least: 0 })), _plain: null }) };
+  }
+  return W._plain.W;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
