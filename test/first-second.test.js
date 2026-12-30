@@ -37,6 +37,8 @@ const PICTURE = 1000 / 60, longest = (stands) => Math.max(0, ...stands.map((s) =
 /** What the page asked of the card behind something that was being made there: the passes of a picture alone take it up to 15 ms here. (The size of a canvas is asked for behind the first step's as well.) */
 const asked = ({ waits }, from = -Infinity, to = Infinity) => waits.filter((w) => w.at >= from && w.at < to && w.ms > PICTURE && !(w.picture <= 0 && /size of the canvas/.test(w.asked))).map((w) => `${w.asked}: ${w.ms.toFixed(0)} ms at ${w.at.toFixed(0)}`);
 const links = ({ told }, to = Infinity) => told.filter((x) => x.what === 'link' && x.at >= 0 && x.at < to);
+/** One of those that only a picture that moves is drawn with: they have 19,770 signs and more on ∗642, 25,761 on ∗442. (The finer window's ink, which a zoomed view lays from its first second on, has 16,959 since the slim streams of Wed 30 Dec 2026, and had 15,515.) */
+const isOfMotion = (x) => x.on === 'fluid-gl' && x.size > 18000;
 /** The long ones among those that no picture waits for. (What is asked for, as the meter's own are, comes in a batch: shader-compile.js.) */
 const long = (list) => list.filter((x) => x.size >= 3000 && !x.by.includes('stageSlice')).map((x) => `${x.on}, ${x.size} signs at ${x.at.toFixed(0)} ms`);
 
@@ -65,7 +67,7 @@ const FOUND = '#k=*442&chart=inverted&print=jets&tc=c2.1.0.0_t2.r0.0.0&v=-2_0_0&
 test('the first picture waits for no program that only a picture that moves is drawn with; those come once it has moved, each once, and until then it is drawn without them', async () => {
   const views = [[FOUND.replace(/&tc=[^&]*/, ''), 2000, 5], ['#k=*642&print=jets', 2500, 2]], [looks, drags] = await Promise.all([[], ['--drag', '700']].map((acts) => Promise.all(views.map(([at]) => opened('--seconds', '7', '--address', at, ...acts)))));
   for (const [i, [at, soon, many]] of views.entries()) {
-    const [looked] = looks[i], [dragged] = drags[i], name = at.slice(0, 24), isLong = (x) => x.on === 'fluid-gl' && x.size > 16000;
+    const [looked] = looks[i], [dragged] = drags[i], name = at.slice(0, 24), isLong = isOfMotion;
     assert.deepEqual([looked.errors, dragged.errors, asked(looked), asked(dragged)], [[], [], [], []], name);
     assert.ok(looked.firstAt < soon, `${name}: the first picture after ${looked.firstAt.toFixed(0)} ms`);
     assert.deepEqual(looked.told.filter((x) => x.at > 0 && isLong(x)).length, 0, `${name}: nothing of it for one who only looks`);
@@ -88,7 +90,7 @@ test('whoever was here before, with another build of the page, has it unasked wi
   const views = [[FOUND.replace(/&tc=[^&]*/, ''), 2000, 5], ['#k=*642&print=jets', 2500, 2]], ways = [['--back'], ['--links', 'beside']];
   const runs = await Promise.all(ways.flatMap((way) => views.map(([at]) => opened('--seconds', '8', '--drag', '6000', '--address', at, ...way))));
   for (const [i, [visit]] of runs.entries()) {
-    const [at, soon, many] = views[i % 2], name = `${at.slice(0, 24)} ${ways[i >> 1].join(' ')}`, isLong = (x) => x.on === 'fluid-gl' && x.size > 16000, after = visit.told.filter((x) => x.at > 0 && isLong(x)), held = after.filter((x) => i < 2 || x.what === 'draw');
+    const [at, soon, many] = views[i % 2], name = `${at.slice(0, 24)} ${ways[i >> 1].join(' ')}`, isLong = isOfMotion, after = visit.told.filter((x) => x.at > 0 && isLong(x)), held = after.filter((x) => i < 2 || x.what === 'draw');
     assert.deepEqual([visit.errors, asked(visit)], [[], []], name);
     assert.ok(visit.firstAt < soon, `${name}: the first picture after ${visit.firstAt.toFixed(0)} ms`);
     if (i < 2) assert.ok(held.filter((x) => x.what === 'link').length >= many - 1, `${name}: ${held.map((x) => x.size)}`);
@@ -100,7 +102,7 @@ test('whoever was here before, with another build of the page, has it unasked wi
 
 test('the next visit has all of it before its first picture, and that comes no later', async () => {
   const [first, next] = await opened('--seconds', '9', '--visits', '2', '--address', FOUND, '--drag', '700');
-  assert.deepEqual([next.errors, asked(next), next.told.filter((x) => x.what === 'link' && x.on === 'fluid-gl' && x.at > 0 && x.size > 16000).map((x) => x.size)], [[], [], []]);
+  assert.deepEqual([next.errors, asked(next), next.told.filter((x) => x.what === 'link' && x.at > 0 && isOfMotion(x)).map((x) => x.size)], [[], [], []]);
   assert.ok(first.firstAt < 2300, `the first after ${first.firstAt.toFixed(0)} ms`);
   assert.ok(next.firstAt < 700 && next.firstAt < first.firstAt, `after ${next.firstAt.toFixed(0)} ms`);
 });
