@@ -1345,6 +1345,7 @@ Found while the Jets were given nozzles of 0.8 to open with (`REQUESTS.md`, p-7b
 - **The daily page does not read `compositor`** (`slimLoad`, `tools/jerk-daily/lib/load-context.mjs`), so a day like Tue 29 Dec 2026 counts against the page there. That file is device code: a change of it waits for his approval of the lab.
 - **The agents' hotspots do not know a busy Mac** (`assessMachineLoad`, `collector/src/load-context.js`, and its copy in `tools/jerk-daily/lib/load-context.mjs`). The line at the head of the report and each episode say it. Done when a view whose skips are all a busy Mac's stands apart from those that are the page's, as the views under high CPU pressure do.
 - **As a drag slows to a stand one picture of the half-plane is 12.5 % sharper than the one before, where the check allows an eighth** (`sec:2e4b57b2056e`; 100 100 103 116 120 of a hundred). Met before the release of the evening of 29 December, on main itself, on the mini and on the lab machines alike; on 28 December it passed. Done when the step is found that brought it, and is mended there.
+- **On its way back an unfolding pillow does not show the picture of its way out** (`sec:c89457d32ec4`, `ooo`, `3333`, `2223` and `237`: 1 to 9 levels apart where less than 1 is allowed). So on main and on the page of that release alike, two runs in two on a busy mini, each time on other surfaces. Done when it is known whether the page or the clock of the check does it.
 
 **Done when** each is mended, or tried and found right.
 
