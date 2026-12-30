@@ -44,12 +44,14 @@ export function views(plan, pieces, poses, at) {
   // A border or a crosscap can turn a view over.
   const twoSided = !(plan.funnels + plan.mirrors.length + plan.cross);
 
-  // A saved view is the number of a piece with an angle, a distance and an angle.
+  // A saved view is the number of a piece with an angle, a distance and an angle. It stands where that piece does, which
+  // can be some walls away from the cell. Farther out than this no digits would be left for the way home.
   function savedView([index, a, d, b, ...rest], turned) {
     const piece = pieces[index];
     if (!piece || rest.length || (turned && twoSided)) return;
-    if (![a, d, b].every(Number.isFinite) || d < 0 || d >= 40) return;
-    return at(piece, inverse(compose(rotation(a), slide(d), rotation(b), flip(1, turned ? -1 : 1))));
+    if (![a, d, b].every(Number.isFinite) || d < 0 || d >= 20) return;
+    const there = compose(rotation(a), slide(d), rotation(b), flip(1, turned ? -1 : 1));
+    return compose(poses.get(piece), inverse(there));
   }
   // The same numbers for a camera, from the nearest piece.
   function viewOf(pose) {

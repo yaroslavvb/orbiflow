@@ -20,6 +20,7 @@ import { tcCopyWord, tcSaidOn, tcStanding, tcStandardText } from './tc-kernel.js
 import { tcGet, tcText } from './tc-store.js';
 import { tcEachWord } from './jet-copies.js';
 import { miniHome, miniLink } from './mini-link.js';
+import { miniView } from './mini-view.js';
 import { fullAddress as buildFullAddress, lookOf as parseLookOf, undrawn } from './page-address.js';
 
 export function createPageUrl({ page, ask, parts, dom: { framed } }) {
@@ -156,7 +157,8 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
   /** This view in Orbiflow Mini. (It has no beats: what time does to the colours by itself is left out, and Mini shows the colours and the times. With it Mini would show neither) */
   function miniAddress() {
     const { step } = tcGet(), a = { ...tcGet(), step: 0 }, base = a.set ? tcSaidOn(a.sig) : null, tc = base ? tcStandardText(base, a) : step ? tcText(a) : '';
-    return miniLink(fullAddress(), { chart: ask.activeChart(), v: viewToken(page.view.m), marks: marksOn(), tc: step ? tc || null : tc }, miniHome(location.href, parts.theme.FRAMED_ELSEWHERE));
+    const stands = miniView(page.view.m, ask.activeChart(), page.view.patZoom, parts.disc, parts.play.isOn() ? parts.play.wayNow() : null);
+    return miniLink(fullAddress(), { chart: ask.activeChart(), v: viewToken(page.view.m), marks: marksOn(), tc: step ? tc || null : tc, stands }, miniHome(location.href, parts.theme.FRAMED_ELSEWHERE));
   }
   return { noteFresh, fullAddress, miniAddress, address, touch, flush, waits, addressNow, openLook };
 }

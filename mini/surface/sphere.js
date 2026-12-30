@@ -120,12 +120,13 @@ const families = {
   '*nnn': (...orders) => polyhedral(orders, true),
 };
 
-// A saved view is a turn.
+// A saved view is a turn, and on a map that repeats a slide of its sheet.
+const savedView = (numbers) => turnOf(numbers.slice(0, 4));
 const viewOf = (m) => ({ numbers: quaternionOf(m) });
 
 export function sphere({ sig, type, orders, corners }) {
   const family = families[sig] ?? families[type];
-  const found = { opening: lateral, savedView: turnOf, viewOf, ...family(...orders, ...corners) };
+  const found = { opening: lateral, savedView, viewOf, ...family(...orders, ...corners) };
   // The full app never stands on a sphere behind a mirror, and both sides of one have
   // the same view.
   const mirror = found.steps.find((M) => S.hand(M) < 0);

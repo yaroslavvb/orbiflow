@@ -11,14 +11,15 @@ import { load } from '../mini/test/kit.js';
 import { probe, share } from './mini-probe.mjs';
 
 // Some with very small nozzles. Their ink stands in thin lines.
+// The z is that of the full app, for which 1 shows a plane from farther away than we do.
 const views = [
-  '*442&tc=t2.0.0.r0&z=.4',
-  '*244&tc=t2.0.0.r0&z=.4',
-  '*2222&tc=t2.0.0.0.r0&z=.5&nozzle=.2',
-  '**&tc=t2.0.r0.0&z=.5',
-  '*632&tc=t2.r0.r0.r0&z=.5&nozzle=.2',
-  'o&tc=t2.0.r0&z=.5',
-  '22x&tc=t2.r0.0&z=.5&nozzle=.2',
+  '*442&tc=t2.0.0.r0&z=1.88',
+  '*244&tc=t2.0.0.r0&z=1.88',
+  '*2222&tc=t2.0.0.0.r0&z=1.66&nozzle=.2',
+  '**&tc=t2.0.r0.0&z=1.18',
+  '*632&tc=t2.r0.r0.r0&z=2.88&nozzle=.2',
+  'o&tc=t2.0.r0&z=1.18',
+  '22x&tc=t2.r0.0&z=1.66&nozzle=.2',
   '*222&tc=t2.r0.0.0',
   '*642&tc=t2.0.0.r1',
   '*642&tc=t4.r1.0.r2&nozzle=.2',

@@ -2,9 +2,10 @@
 // and comes onto another way without a leap. The course of a pose is the view from the copy of the path that
 // it follows, see play/course.js. A pose is loose when a hand has moved the view since.
 import { exactRate } from './clock.js';
-import { ORIGIN, TAU, apply, bearingOf, compose, degrees, mul, placeOf, rotation } from './math.js';
+import { ORIGIN, TAU, apply, bearingOf, compose, degrees, dot, mul, placeOf, rotation } from './math.js';
 import { times, velocityOf } from './math.js';
-import { courseOf, fence, headingOf, lapse, leading, rollOf, speedOf } from './play/course.js';
+import { courseAlong, courseOf, fence, headingOf, lapse } from './play/course.js';
+import { leading, rollOf, speedOf, wayOf } from './play/course.js';
 import { pace, rise } from './play/pace.js';
 import { dialOf, wayAt } from './play/ways.js';
 
@@ -25,13 +26,16 @@ export function player(state, eye) {
     const [x] = velocityOf(headingOf(state, courseNow()));
     sense = state.path.toLeft && x < -1e-6 ? -1 : 1;
   }
-  // Take up the path that was just chosen.
-  function take() {
+  // Take up the path that was just chosen, and of its copies the one that goes the way of a link. Tell whether one does.
+  function take(way) {
     const { path } = state;
     if (onto?.path !== path) onto = null;
-    if (path.frame) eye.onCourse(courseOn(path));
-    lost = true;
-    setOut();
+    const told = way && courseAlong(state, eye.pose(), way);
+    if (path.frame) eye.onCourse(told ?? courseOn(path));
+    lost = !told;
+    if (told) sense = Math.sign(dot(wayOf(state, told), way));
+    else setOut();
+    return !!told;
   }
   // Begin anew where the view was put.
   function begin() {
@@ -100,10 +104,15 @@ export function player(state, eye) {
     const from = state.playing && speed && Math.abs(y) < 1e-2 ? seconds * longer : 0;
     onto = { path: next, age: 0, from };
   }
+  // Where the picture goes on the copy of its path that Play is on, for a link.
+  function wayNow() {
+    const { course, loose } = eye.pose();
+    if (state.playing && !(lost || loose || onto)) return times(sense, wayOf(state, course));
+  }
   // The direction for a link. A hand that turns the view turns the ways of the dial with it.
   const dirNow = () => (state.path.angle == null ? state.dir : String(degrees(bearing() + 1e-6)));
   // A link tells such a way by its angle alone. It is the one on whose line the view stands.
   const wayHere = () => wayAt(state, eye.pose());
   const ways = () => dialOf(state, eye.pose());
-  return { begin, take, setOut, step, bearing, ways, join, dirNow, wayHere };
+  return { begin, take, setOut, step, bearing, ways, join, wayNow, dirNow, wayHere };
 }

@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { bags, catalog } from '../mini/catalog.js';
 import { homeOf } from '../mini/fold.js';
+import { cardIn } from '../mini/full.js';
 import { compose, mul, rotation } from '../mini/math.js';
 import { prints } from '../mini/prints.js';
 import { surface } from '../mini/surface.js';
@@ -339,7 +340,7 @@ await probe({
   'the desktop': async (open) => {
     const page = await visit(open, '#k=*642&print=clocks');
     const { width, height } = page.viewportSize();
-    const left = await page.evaluate(() => document.querySelector('#dock').getBoundingClientRect().left);
+    const left = width - cardIn(width, height);
     const center = [left / 2, height / 2];
     const middleOfAll = [width / 2, height / 2];
     const stands = (at) =>
@@ -360,6 +361,12 @@ await probe({
     await stands(middleOfAll);
     await change(page, { chart: 'disc' });
     await stands(center);
+    // The full app lays a rosette with many cells by the corners of that room, so the room is known before a link
+    // from there opens.
+    const other = await visit(open, '#k=*7.&print=clocks&v=-3.2_-3.2_0&z=2');
+    const { radius } = await other.evaluate(() => mini.frame().pose);
+    assert.ok(Math.abs(radius / (2 * 1.65 * (Math.hypot(left, height) / 5.76)) - 1) < 1e-6, `${radius}`);
+    await other.close();
     // An upright window has no room beside the toolbar, and the disc goes along.
     await page.setViewportSize({ width: 820, height: 1180 });
     await stands([410, 590]);

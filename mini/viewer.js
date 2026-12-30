@@ -2,8 +2,9 @@
 // address and the console all come through here.
 import { camera } from './camera.js';
 import { PERIOD } from './clock.js';
+import { inFull, poseIn } from './full.js';
 import { input } from './input.js';
-import { angleBetween, degrees } from './math.js';
+import { angleBetween, bearingOf, degrees } from './math.js';
 import { player } from './play.js';
 import { decode, encode, fullApp, fullLink } from './viewer/link.js';
 import { pictureOf } from './viewer/picture.js';
@@ -21,11 +22,13 @@ export function viewer(canvas, display, changed) {
   const eye = camera(canvas, state, tell);
   const play = player(state, eye);
   const hand = input(canvas, state, eye, { reset, aim });
-  const said = () => ({ ...state, dir: play.dirNow() });
+  const said = () => ({ ...state, dir: play.dirNow(), way: play.wayNow() });
   const link = () => encode(said(), eye.pose());
   // The full app may have what is missing here, so it gets a link that was refused as it is.
   const fullAddress = () =>
-    complaint ? fullApp(location) + location.hash : fullLink(said(), eye.pose(), location);
+    complaint
+      ? fullApp(location) + location.hash
+      : fullLink(said(), inFull(eye.room(), state, eye.unpanned()), location);
 
   // The address follows once the view has come to rest, after a hand as after a choice. The
   // browser redraws its own bar for each new address, which would show in a moving picture. An
@@ -57,12 +60,12 @@ export function viewer(canvas, display, changed) {
     const assigned = tc !== next.tc;
     const refit = chart?.id !== next.chart.id;
     if (assigned || refit || patch.playing) hand.stop();
-    if (scene !== next.scene || patch.camera) stand(patch.camera);
+    if (scene !== next.scene || patch.camera) stand(poseIn(eye.room(), state, patch.camera));
     else {
       if (refit) eye.refit(chart);
       // The camera stays where it is, now in the copy that has no shift and no delay, and Play goes on.
       const { copy, ...rest } = eye.pose();
-      if (assigned) eye.reset({ pose: rest });
+      if (assigned) eye.reset(rest);
     }
     if (path !== next.path) play.take();
     // The line that nobody chose takes the picture to the left whenever Play starts, however a hand has turned it.
@@ -76,9 +79,11 @@ export function viewer(canvas, display, changed) {
     const requested = decode(location.hash);
     complaint = '';
     try {
+      const { way } = requested.camera;
       adopt(requested);
       state.path = play.wayHere() ?? state.path;
-      play.take();
+      // After a flick the full app goes along no copy of its path, and then we go straight that way.
+      if (!play.take(way) && way) adopt({ dir: String(degrees(bearingOf(way))) });
     } catch ({ message }) {
       try {
         adopt({ ...requested, tc: '' });
@@ -106,7 +111,7 @@ export function viewer(canvas, display, changed) {
     const way = play.ways().find(({ angle }) => String(angle) === dir);
     if (way) play.join(way); // while the state has the old path, for the view may stand on that
     change({ dir, placeId: null, path: way });
-    if (!way && state.path.frame && !state.scene.figure) reset(dir && eye.pose().zoom);
+    if (!way && state.path.frame && !state.scene.figure) reset(dir ? eye.pose().zoom : undefined);
   }
   // A flick aims Play, unless that only turns the picture. What goes only two ways takes the nearer one.
   function aim(angle) {
