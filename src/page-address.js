@@ -279,7 +279,7 @@ export function lookOf(hash, model, opts) {
   const { prints, eye0, flatChartOf, defaultTabOf, paneSize } = opts;
   const q = new URLSearchParams(String(hash || '').replace(/^#/, '')), n = featuresOf(model).length;
   const a = (q.get('a') || '').split(/[,_]/).map(Number), eye = (q.get('eye') || '').split('_').map(Number);
-  const zv = Number(q.get('z'));
+  const zv = Number(q.get('z')), zoomSaid = Number.isFinite(zv) && zv > 0 ? zv : null;
   const pan = (q.get('pan') || '').split('_').map(v => Number(v.trim() || NaN));
   const put = (q.get('put') || '').split('_').map(v => Number(v.trim() || NaN)), [x, y, ...lean] = (put.length === 2 || put.length === 5) && put.every((v) => Math.abs(v) < 100) ? put : [0, 0], stands = { x, y, ...(lean.length ? { lean } : null) };
   const deep = model.kind === 'H' ? parseDeepUrlParams(q) : null;
@@ -294,7 +294,8 @@ export function lookOf(hash, model, opts) {
     chartParam: (() => { const c = chartOf(hash); if (!isRadialChart(c)) return null; const v = Number(q.get(c === 'soft' ? 'pull' : 'reach') || NaN); return Number.isFinite(v) ? v : null; })(),
     viewed: q.has('v') && q.get('v') !== '',
     euclidChart: flatChart,
-    zoom: far?.zoom ?? (Number.isFinite(zv) && zv > 0 ? zv / zoomUnit(model, sphereChart, paneSize) : 1),   // (its chart's own ends: page-load.js, openZoom)
+    zoom: far?.zoom ?? (zoomSaid ? zoomSaid / zoomUnit(model, sphereChart, paneSize) : 1),   // (its chart's own ends: page-load.js, openZoom)
+    zoomSaid,
     viewOffset: far?.off ?? (pan.length === 2 && pan.every(x => Math.abs(x) < (model.kind === 'H' ? 1e12 : 1e4)) ? pan : [0, 0]),
     deep,
     colorPerm: model.st?.colorPerm && /^(?:012|021|102|120|201|210)$/.test(q.get('dp') || '') ? [...q.get('dp')].map(Number) : null,

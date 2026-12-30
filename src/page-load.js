@@ -29,7 +29,7 @@ import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID } from './chart-ids.js';
 export function createPageLoad({ page, ask, parts, dom: { $ } }) {
   const { fluid, disc, pane: { pane }, stage } = parts;
   const print = page.print;
-  const { marksDefault, activeChart, activeEuclidChart, clampPatZoom, onBand, radialRefused, viewOf } = ask;
+  const { marksDefault, activeChart, activeEuclidChart, clampPatZoom, onBand, radialRefused, viewOf, zoomTold } = ask;
   const { uhpAngleFor, aim, aims, aimLook } = parts.aim;
 
   // ---- the steps of an opening, in their order: what one of them leaves, the next ones read
@@ -128,6 +128,14 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
       parts.camera.applyDeepShift(ent.T_enter);
       disc.setDeep({ ...ent.deep, mid: disc.freeMid() });
     }
+  }
+
+  /** An address tells how near Mercator's strip is by the shape of its pane (page-address.js, zoomUnit), and that is as it will be once the cards stand: on a phone the scissors' cards take some of it. */
+  function openAsTold(look) {
+    if (!look?.zoomSaid || page.view.m.kind !== 'S') return;
+    disc.invalidateSize();
+    const near = clampPatZoom(look.zoomSaid / zoomTold(1));
+    if (near !== page.view.patZoom) { parts.camera.setZoom(near, true); parts.meters.resetFidelityZoom(near); }
   }
 
   /** The band opens on its line, and so does the geodesic strip, unless an address says where the picture stands: its line is then where it lies. */
@@ -317,7 +325,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     parts.loop.setDraw3First(true);
     writeCards(keepField);
     if (look && look.s) { page.choice.sel = chosenOf(page.view.m, look.s); parts.cuts.refreshPreview(); }
-    parts.words.say(); parts.cards.syncCards(); parts.pane.paneBuild(false, true);
+    parts.words.say(); parts.cards.syncCards(); openAsTold(look); parts.pane.paneBuild(false, true);
 
     // what an address opened over it, and what was going goes on
     if (look && look.zip !== null) parts.guests.zipUp(look.zip, true); else if (parts.guests.zipNow()) parts.guests.hushed(() => parts.guests.zipNow().close({ focus: false }));
