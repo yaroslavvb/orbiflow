@@ -104,9 +104,9 @@ export function player(state, eye) {
     const from = state.playing && speed && Math.abs(y) < 1e-2 ? seconds * longer : 0;
     onto = { path: next, age: 0, from };
   }
-  // Where the picture goes on the copy of its path that Play is on, for a link.
-  function wayNow() {
-    const { course, loose } = eye.pose();
+  // Where the picture goes on the copy of its path that Play is on, for a link that tells the view by this pose.
+  function wayNow({ course } = eye.pose()) {
+    const { loose } = eye.pose();
     if (state.playing && !(lost || loose || onto)) return times(sense, wayOf(state, course));
   }
   // The direction for a link. A hand that turns the view turns the ways of the dial with it.

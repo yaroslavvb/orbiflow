@@ -97,12 +97,12 @@ export function mirrorNear(m) {
 /** The cusp nearest the middle of the picture, the feature f's or any (f null); null on a surface that has none. */
 export const cuspNear = (m, f) => (m.st.orders.includes(Infinity) ? copyNear(m, 6, (sc) => nearestOf(sc.ideal, (c) => (f === null || c.f === f ? c.X[2] : Infinity))) : null);
 
-/** How far a slide goes round the ideal point X until the pattern stands as it stood: the least step of the cusp there; 0 where none is found. */
-export function horoStep(m, X) {
+/** How far a slide goes round the ideal point X until the pattern stands as it stood: the least step of the cusp there; 0 where none is found among the tiles as far as `reach`. */
+export function horoStep(m, X, reach = 4.5) {
   if (!m || m.kind !== 'H' || !m.geo || m.st.elementary || !X || !(X[2] > 1e-9)) return 0;
   const Mi = inv(m.st.view);
   let best = Infinity;
-  for (const t of tilesWithin(m.geo, 4.5)) {
+  for (const t of tilesWithin(m.geo, reach)) {
     if (t.y !== m.st.root || t.par !== 0) continue;
     const G = mul(t.M, Mi);
     if (Math.abs(G[0] + G[4] + G[8] - 3) > 1e-4) continue;

@@ -49,10 +49,9 @@ export function poseIn(room, state, { pose, v, copy, zoom, pan, ball } = {}) {
   return { ...place, zoom: near, pan: slide || pan, ball };
 }
 // The pose of our view as the full app has it.
-export function inFull(eye, state) {
+export function inFull(room, state, pose) {
   const { sheet } = state.chart;
-  const pose = eye.unpanned();
-  const zoom = pose.zoom / largerIn(eye.room(), state);
+  const zoom = pose.zoom / largerIn(room, state);
   if (!sheet) return { ...pose, zoom };
   const [x, y] = times(sheet / pose.zoom, pose.pan);
   return { ...pose, zoom, pan: [0, 0], slide: [x, -y] };

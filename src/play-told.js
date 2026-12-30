@@ -33,12 +33,9 @@ function stillUnder(q, m, disc) {
   return [stereoR * x, stereoR * y, 1 + up];
 }
 
-/** Under a hand, and until what it threw has come to rest, a line of the hyperbolic plane goes along with the picture, and Play takes it up again (play-resync.js, lineKept). A point or a cusp is looked for anew then, and so is a line that was taken too far. */
-const keepsLine = (q) => q.why === 'hand' && !!q.F && !q.slipped && !q.orbit && !q.horo && q.len > 0;
-
 export function wayOf(q, m, disc) {
   if (q.steered && q.swipeDir && !q.pan) return [...q.swipeDir, 0];                       // (it turns into the way of a flick)
-  if (q.lead || q.over || (q.resync && !keepsLine(q))) return null;
+  if (q.lead || q.over || q.resync) return null;
   const still = stillUnder(q, m, disc);
   return still && still.every(Number.isFinite) && Math.hypot(...still) > 1e-9 ? wayAbout(still) : null;
 }
@@ -52,7 +49,7 @@ export function lineTold(m, line, way, disc, byAngle = false) {
   // (of a motion of the hyperbolic plane: a turn about a point, round a cusp, or along a line)
   const kind = mdot(still, still);
   if (line.orbit) return kind < -SAME ? { ...line, p: unitPt(still), sense } : line;
-  if (Math.abs(kind) < SAME) return roundCusp(m, line, times(sense, still), sense);
+  if (Math.abs(kind) < SAME) return roundCusp(m, times(sense, still), sense);
   return kind > 0 && line.F ? alongLine(m, line, unitLn(still), way) : line;
 }
 
@@ -81,11 +78,8 @@ function alongFlat(m, line, t, disc, byAngle) {
   return { ...line, t, ...(byAngle ? { len: 0, genLen: 0 } : null), ...(near ? { p: near.p } : null), ...(line.axis ? { axis: apply3(disc.euclidGeom().riemannView, [-t[1], t[0], 0]) } : null) };
 }
 
-/** (Mini goes round the cusp of a mirror's corner too, which has no name here: any way that this page has of its own gives way to that) */
-function roundCusp(m, line, X, sense) {
-  const len = horoStep(m, X);
-  return len > 0 ? { horo: true, X, sense, len } : line;
-}
+/** (Mini goes round the cusp of a mirror's corner too, which has no name here, and from farther away than a step is looked for: where none is found it goes round by the pixels, as along a line that does not close) */
+const roundCusp = (m, X, sense) => ({ horo: true, X, sense, len: horoStep(m, X) || horoStep(m, X, 8) });
 
 function alongLine(m, line, n, way) {
   const own = refineFrameToPatternLine(m, frameOfLine(n), line.lockKind === 'cut' ? 'cut' : 'mirror', 1e-4), flow = flowAt(own.F, own.Fi);
