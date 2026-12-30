@@ -470,5 +470,6 @@ test('the page gives each band of a polygon of mirrors the colour of what it par
     assert.ok(new Set(colours).size === n && !colours.includes(PLAIN), `${sig}: ${n} colours, none of them gray: ${colours}`);
   }
   // (an arc in a crown's collar parts what the crown's neck parts, or the band round the cone point inside it, which it crosses)
-  for (const sig of ['33*23', '2*32']) { const { colours, clash } = pageBands(sig); assert.ok(new Set(colours).size === 2 && !clash, `${sig}: ${colours}`); }
+  // (33∗23 has a third since Tue 29 Dec 2026: its two did not cross, and that one crosses both, weave-across.js)
+  for (const [sig, n] of [['33*23', 3], ['2*32', 2]]) { const { bands, colours, clash } = pageBands(sig); assert.ok(bands.length === n && new Set(colours).size === n && !clash, `${sig}: ${colours}`); }
 });

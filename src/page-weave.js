@@ -5,6 +5,7 @@
 //                             (born), and the points it is told apart by, which page-load.js counts with the features
 //   weaveOf(raw, lit, inStrands)   the ribbons in the scene `raw`, those of the cuts in `lit` lit;  inStrands: as the closed shape wears them (weave-strands.js)
 //   evalKagomeStatus(quiet)   has the surface a Kagome, and if not, why not
+//   weaveOn(m, prev)          the weave that a picture of the surface shows, with what it takes so that bands cross at every Length and Twist (weave-across.js)
 //   looseWeave(m)             a weave for a surface with no simple closed geodesic, or one alone: lines that cross themselves
 //                             are let in
 //   throughOf(m, c)           which handles a class of the weave runs through
@@ -13,7 +14,7 @@ import { encode, sigOf, COLORS } from './model.js';
 import { I3 } from './hyp.js';
 import { scene } from './pattern.js';
 import { listedRound } from './euclid-chart.js';
-import { weave, linesOf, bandOf, crossingsOf, rateOf } from './weave.js';
+import { weave, linesOf, bandOf, crossingsOf, isLone, rateOf } from './weave.js';
 import { WEAVE, euclidGroupsOf, linesBetween } from './flat-weave.js';
 import { weaveStrands } from './weave-strands.js';
 import { funnelled } from './tree.js';
@@ -25,8 +26,10 @@ const GROW_MS = 320, SEARCH_CHEAP = 8, WEAVE_NARROW = 0.032, LOOSE_SEEN = 0.25;
 const WEAVE_LOOSE = { simple: false, CUT: 1.4, FADE0: 1.15 };
 const LOOSE_WIDE = { simple: false, CUT: 2.2, FADE0: 2.1 }, LOOSE_NEXT = { CUT: 1.12, FADE0: 1.02 };
 const hyp0 = (W) => W.kind === 'H' && W.lmin > 0;
-/** Half the width of a Kagome's band at its fullest: no more than a share of the shortest line's length (weaving.js, KAGOME). */
-const kagomeWidth = (W) => (hyp0(W) ? Math.min(KAGOME.W0, KAGOME.NARROW * W.lmin) : KAGOME.W0);
+/** By what length the bands are narrowed on a small surface: the shortest line's, and where that alone makes no weave a longer one (weave-across.js). */
+const smallBy = (W) => W.unit ?? W.lmin;
+/** Half the width of a Kagome's band at its fullest: no more than a share of that length (weaving.js, KAGOME). */
+const kagomeWidth = (W) => (hyp0(W) ? Math.min(KAGOME.W0, KAGOME.NARROW * smallBy(W)) : KAGOME.W0);
 /** A Kagome's status where the weave in hand is a loose one (looseWeave): there are no simple lines to make it of. */
 const looseStatus = (m, W) => kagomeStaticStatus(m, { ...W, lmin: 0 });
 /** Is a class of the weave one of the cuts in `lit`? */
@@ -46,6 +49,18 @@ export function looseWeave(m) {
   const next = weave(m, null, { ...WEAVE, simple: false, CUT: x2 * LOOSE_NEXT.CUT, FADE0: x2 * LOOSE_NEXT.FADE0 });
   return next.lmin > 0 ? next : all;
 }
+
+/** Where a surface has an open funnel longer lines are in as well. */
+const wovenOpts = (m) => ({ ...WEAVE, woven: true, ...(m.kind === 'H' && funnelled(m.st) ? { CUT: 2.35, FADE0: 1.55 } : null) });
+/** The weave of the surface m as a picture shows it; prev: the one in hand, whose lines are followed while a slider moves (W.fresh: it was of no use, and the lines were looked for anew). */
+export function weaveOn(m, prev = null) {
+  const W = weave(m, prev, wovenOpts(m));
+  if (!W.fresh || !isLone(W)) return W;
+  const all = looseWeave(m);
+  return all.lmin > 0 ? all : W;
+}
+/** Has one simple closed line a band in the weave W, or none, on a surface of one pair of pants? Then there is no Kagome. */
+const isLoose = (W) => W.kind === 'H' && !W.elementary && (!(W.lmin > 0) || (W.single && W.classes.filter((c, k) => c.simple && bandOf(W, k).half > 0).length <= 1));
 
 /** Which handles a class of the weave runs through, as bits: it crosses that handle's waist an odd number of times. */
 export function throughOf(m, c) {
@@ -168,7 +183,7 @@ export function createPageWeave({ page, getDisc, getTimes, ensureGeoFresh, woven
     if (W && wv.at === key) {
       if (wv.loose) return looseStatus(m, W);
     } else {
-      W = kgProbe.W && kgProbe.at === key ? kgProbe.W : weave(m, null, WEAVE);
+      W = kgProbe.W && kgProbe.at === key ? kgProbe.W : weave(m, null, wovenOpts(m));
       kgProbe.W = W; kgProbe.at = key;
       const byWeave = kagomeStaticStatus(m, W);
       if (byWeave) return byWeave;
@@ -198,14 +213,15 @@ export function createPageWeave({ page, getDisc, getTimes, ensureGeoFresh, woven
       return flat ? euclidGroupsOf(W, lines, litBy(lit), inStrands ? weaveStrands(m, W) : null) : oneBand(W, lines, lit);
     }
     W = lookedForAnew(m, W, now);
-    const wide = hyp0(W) ? Math.min(1, (WEAVE_NARROW * W.lmin) / (W.W0 || WEAVE.W0)) : 1;
+    const wide = hyp0(W) ? Math.min(1, (WEAVE_NARROW * smallBy(W)) / (W.W0 || WEAVE.W0)) : 1;
     const kagome = print.kind === 'kagome', half = kagome ? kagomeWidth(W) : (W.W0 || WEAVE.W0) * wide;
     const R = m.kind === 'H' ? Math.min(sceneRadius(), disc.sightOf(half)) : disc.radius();
     const strands = strandsIn(m, W, raw, R), { lines, pts, wit } = strands;
     let growing = false;
     const grow = (k) => { const t0 = wv.born.get(k); if (t0 === undefined) return wide; const u = (now - t0) / GROW_MS; if (u >= 1) { wv.born.delete(k); return wide; } growing = true; return wide * u * u * (3 - 2 * u); };
-    const kinds = { ...kindsOf(wit.length ? wit : null, lit), loose: wv.loose };
-    if (m.kind === 'H' && !wv.loose) tellAll(m, W, strands, wv.memo, kinds);
+    // (each line has its colour by its place in the list where all of them cross themselves: looseWeave)
+    const byPlace = W.opt?.simple === false, kinds = { ...kindsOf(wit.length ? wit : null, lit), loose: byPlace };
+    if (m.kind === 'H' && !byPlace) tellAll(m, W, strands, wv.memo, kinds);
     let groups;
     if (kagome && wv.loose) {
       groups = []; wv.picked = []; wv.pile = [];
@@ -228,15 +244,12 @@ export function createPageWeave({ page, getDisc, getTimes, ensureGeoFresh, woven
   /** The surface's weave: the one in hand, or that one carried to where the surface's sliders stand now, or a new one. */
   function weaveInHand(m, key) {
     if (wv.W && wv.at === key) return wv.W;
-    let W = weave(m, wv.W, m.kind === 'H' && funnelled(m.st) ? { ...WEAVE, CUT: 2.35, FADE0: 1.55 } : WEAVE);
-    if (W.fresh) {
-      wv.memo = new Map(); wv.born = new Map(); wv.loose = false;
-      const needLoose = m.kind === 'H' && !m.st.elementary && (!(W.lmin > 0) || (m.st.pants && m.st.pants.length === 1 && W.classes.length <= 1));
-      if (needLoose) { const all = looseWeave(m); if (all.lmin > 0) { W = all; wv.loose = true; } }
-    }
-    wv.W = W; wv.at = key;
-    return W;
+    const W = weaveOn(m, wv.W);
+    if (W.fresh) { wv.memo = new Map(); wv.born = new Map(); }
+    wv.at = key;
+    return taken(W);
   }
+  const taken = (W) => { wv.W = W; wv.loose = isLoose(W); return W; };
 
   /** A weave carried too far (stale) is looked for anew: now, where that is quick or the slider has stopped, else soon. */
   function lookedForAnew(m, W, now) {
@@ -244,8 +257,7 @@ export function createPageWeave({ page, getDisc, getTimes, ensureGeoFresh, woven
     if ((W.walk && W.walk.ms <= SEARCH_CHEAP) || now - wv.moved > 140 || W.stale >= 3) {
       const next = weave(m, null, { was: W });
       for (const c of next.classes) if (c.born) wv.born.set(c.key, now);
-      wv.W = next;
-      return next;
+      return taken(next);
     }
     if (!wv.timer) wv.timer = setTimeout(() => { wv.timer = 0; if (woven()) markDirty2AndRequest(); }, 170);
     return W;

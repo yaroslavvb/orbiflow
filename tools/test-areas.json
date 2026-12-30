@@ -830,6 +830,7 @@
     "src/waves-gl.js": "ripples",
     "src/waves-probe.js": "meters",
     "src/waves.js": "ripples",
+    "src/weave-across.js": "ripples",
     "src/weave-copies.js": "unfold",
     "src/weave-strands.js": "unfold",
     "src/weave.js": "ripples",
