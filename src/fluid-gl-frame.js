@@ -31,6 +31,9 @@ function dprWithin(most, W, H, dpr) {
   return dpr * (rawArea > most ? Math.sqrt(most / rawArea) : 1.0);
 }
 
+/** Under a slider the piece is made anew once in nine or ten frames (slider-pace.js), and so long after the last the slider is over. */
+const SLIDES = 24;
+
 export function installFrame(ctx) {
   const { canvas } = ctx;
   let shutTurn = 0;                                      // (which of its 64 turns the shutter's jitter is at)
@@ -157,7 +160,7 @@ export function installFrame(ctx) {
     if (typeof args.dyeOnly === 'boolean') ctx.dyeOnly = args.dyeOnly;
     // (a closed figure wears this picture, and asks so many cells a side of the ink: torus-print.js, inkAsked)
     ctx.worn = frame.kindNow === 'H' && args.worn > 0 ? args.worn : 0;
-    if (ctx.slides > 0) ctx.slides--;
+    ctx.slides = args.slides ? SLIDES : Math.max(0, ctx.slides - 1);
     ctx.updateMovingTouchState(args);
     const surrogateOn = flag('fluid.motionSurrogate') !== false;
     S.playOrPaintR = !!(args.playing || args.painting);

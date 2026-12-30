@@ -246,7 +246,7 @@ export function createFluidLoop(deps) {
       cellScale: deps.getCellScale ? deps.getCellScale() : 1,
       subtype: euclidSubtype(m),
       deep: m.kind === 'H' && disc && typeof disc.deep === 'function' ? disc.deep() : null,
-      worn: deps.getWornInk?.() ?? 0,
+      worn: deps.getWornInk?.() ?? 0, slides: domain.isRebuilding(),
       ...(extra || {}),
     };
   }

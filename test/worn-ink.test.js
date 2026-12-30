@@ -85,24 +85,19 @@ test('the Pattern has its own ink again once its window is as good as whole, and
   } finally { J.end(); own.end(); }
 });
 
-test('while a slider goes the figure has the window, whose ink does not break where the piece is made anew; and once it has stood for half a second it is without one', () => {
+test('while a slider goes the figure has the window, whose ink does not break where the piece is made anew: it comes with the slider\'s first step, before the piece does; and once that has stood for half a second there is none', () => {
   for (const sig of ['oo', 'ooo']) {
-    const J = jetsOn(sig);
+    const J = jetsOn(sig), slid = { worn: WORN, slides: true };
+    /** The next piece takes the place of this one, as the loop has it once in nine pictures: fluid-loop-domain.js, commitStaged. */
+    const anew = (k) => J.f.setDomain({ ...J.piece, key: `${J.piece.key}|${k}` }, { preserve: true, remapM: I3, over: { from: I3, to: I3 }, burst: false, chart: 'disc' });
     try {
-      assert.equal(J.frames(40, 1, { worn: WORN }).window, 0);
-      let least = 1; const [cut] = cutsOf(J.m);
-      assert.ok(cut, sig);
-      for (let k = 0; k < 12; k++) {
-        // (as the loop has it, once in nine pictures: fluid-loop-domain.js, commitStaged)
-        J.f.setDomain({ ...J.piece, key: `${J.piece.key}|${k}` }, { preserve: true, remapM: I3, over: { from: I3, to: I3 }, slides: true, burst: false, chart: 'disc' });
-        const { window, grid } = J.frames(9, 1, { worn: WORN }); assert.equal(grid, WORN, `${sig}: the grid stays`);
-        if (k > 5) least = Math.min(least, window);
-      }
-      assert.ok(least > 0.9, `${sig}: ${least} of the window is shown`);
+      assert.equal(J.frames(40, 1, { worn: WORN }).window, 0); assert.ok(cutsOf(J.m).length, sig);
+      const seen = [];
+      for (let k = 0; k < 12; k++) { const { window, grid } = J.frames(9, 1, slid); assert.equal(grid, WORN, `${sig}: the grid stays`); seen.push(window); anew(k); }
+      assert.ok(seen[0] > 0.3 && Math.min(...seen.slice(2)) > 0.8, `${sig}: before each new piece so much of the window is shown: ${seen.map((w) => w.toFixed(2))}`);
       const after = J.frames(110, 1, { worn: WORN }); assert.equal(after.window, 0, `${sig}: and then ${after.window}`);
       // (a piece that comes by a cut, or by an assignment, brings none)
-      J.f.setDomain({ ...J.piece, key: `${J.piece.key}|cut` }, { preserve: true, remapM: I3, over: { from: I3, to: I3 }, burst: false, chart: 'disc' });
-      assert.equal(J.frames(20, 1, { worn: WORN }).window, 0, sig);
+      anew('cut'); assert.equal(J.frames(20, 1, { worn: WORN }).window, 0, sig);
     } finally { J.end(); }
   }
 });
