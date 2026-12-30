@@ -12,15 +12,15 @@ import { SPHERE_CHARTS, isSheetChart, sphereChartGeom } from '../src/sphere-char
 import { sceneSphere } from '../src/sphere.js';
 import { markGrown } from '../src/marks.js';
 import { swapGlobals } from './_dom.js';
-import { Path, calls, isIn } from './support/path.js';
+import { Path, calls, isIn, windsAbout } from './support/path.js';
 
 const W = 443, H = 620, noop = () => {};
-/** The ball of a chart: Lambert's disc is of a ball with no inversion. */
-const ballOf = (chart) => makeModel(parseSignature(chart === 'lambert' ? '532' : '*532'));
-/** A canvas that keeps what is filled and stroked, [{ rows, ink, alpha }…] in order, and counts its own calls with those of the paths. */
+/** The surface that a chart is tried with: Lambert's disc is of a ball with no inversion. */
+const nameFor = (chart) => (chart === 'lambert' ? '532' : '*532'), ballOf = (chart) => makeModel(parseSignature(nameFor(chart)));
+/** A canvas that keeps what is filled and stroked, [{ rows, ink, alpha, odd (by the even-odd rule) }…] in order, and counts its own calls with those of the paths. */
 function canvas() {
   const st = { globalAlpha: 1, lineWidth: 1, fillStyle: '', strokeStyle: '', globalCompositeOperation: 'source-over' }, got = { fills: [], strokes: [] }; let own = new Path();
-  const lay = (list, ink) => (p) => { calls.n++; list.push({ rows: (p instanceof Path ? p : own).rows, ink: st[ink], alpha: st.globalAlpha }); };
+  const lay = (list, ink) => (...a) => { calls.n++; list.push({ rows: (a[0] instanceof Path ? a[0] : own).rows, ink: st[ink], alpha: st.globalAlpha, odd: a.at(-1) === 'evenodd' }); };
   const ctx = new Proxy({ fill: lay(got.fills, 'fillStyle'), stroke: lay(got.strokes, 'strokeStyle'), beginPath: () => { calls.n++; own = new Path(); }, measureText: () => ({ width: 9 }), createRadialGradient: () => ({ addColorStop: noop }) }, {
     get: (o, k) => (k in o ? o[k] : k in st ? st[k] : typeof own[k] === 'function' ? (...a) => own[k](...a) : (...a) => { calls.n++; return a[-1]; }), set: (o, k, v) => { st[k] = v; return true; },
   });
@@ -63,6 +63,36 @@ test('the dashes and the marks of a ball are laid by one call each once they are
   }
 });
 
+/** The mirrors and the marks of the globe over a card's picture: the ball's own circles, the same ones however it is turned: → draw(turn, zoom, rest). */
+function overACard() {
+  const scene = sceneSphere({ ...ballOf('globe').st, view: [1, 0, 0, 0, 1, 0, 0, 0, 1] }), painter = createSpherePainter(null);
+  return (viewS, zoom, rest = false) => {
+    const G = sphereChartGeom('globe', W, H, [0, 0], zoom), { ctx, got } = canvas(), o = { kind: 'S', dark: true, colors: ['#0072b2', '#d55e00', '#009e73'], marks: true, sel: { cones: new Set() }, zoom, orders: [5, 3, 2], rest };
+    painter.paintSphereGLOverlay(ctx, { o, refSc: scene, marksRefSc: null, useViewOnRef: true, viewS, nS: 3, sphereChart: 'globe', G, W, H, cx: G.cx, cy: G.cy, Rpx: G.Rpx, dark: true, ground: '#000000', edge: '#070b0b', ink: '#eef7f4', skipMarksDraw: false, hasNamesS: false, rim: false });
+    return got;
+  };
+}
+test('the dashes of a globe over a card\'s picture turn with the ball, and are laid in more pieces once they are long', (t) => {
+  const page = swapGlobals({ Path2D: Path }); t.after(() => page.restore());
+  const draw = overACard(), pieces = [];
+  for (const [turn, zoom] of [[0.41, 1], [0.45, 1], [0.45, 1.6], [0.45, 4], [0.5, 4], [0.5, 1]]) {
+    const then = draw(turned(turn, 0.23), zoom), stands = overACard()(turned(turn, 0.23), zoom, true);
+    for (const list of ['fills', 'strokes']) then[list].forEach((one, i) => assert.ok(apart(one.rows, stands[list][i].rows) < 1e-6, `turned by ${turn}, ${zoom} times as large: ${list} ${i}, ${apart(one.rows, stands[list][i].rows)} px apart`));
+    pieces.push(then.strokes[0].rows.length);
+  }
+  assert.ok(pieces[2] > 1.9 * pieces[1] && pieces[3] > 1.9 * pieces[2], `${pieces} pieces`);
+});
+
+test('the square that is kept of the dashes and the marks of Peirce\'s map is laid once in a motion, however far that goes, and once more, point by point, where it comes to rest', (t) => {
+  const { ctx, got } = canvas(), page = swapGlobals({ Path2D: Path, document: { createElement: () => ({ width: 0, height: 0, getContext: () => ctx, addEventListener: noop }) } }); t.after(() => page.restore());
+  const draw = overlay('peirce'), laid = (by, ...step) => { got.fills.length = got.strokes.length = 0; by(...step); return [...got.strokes, ...got.fills]; };
+  assert.ok(laid(draw, [0, 0], 1).length > 2);
+  for (const pan of [[0.1, 0], [0.7, -0.4]]) assert.equal(laid(draw, pan, 1).length, 0, 'a slide lays none of it');
+  const stands = laid(overlay('peirce'), [0.7, -0.4], 1, true), after = laid(draw, [0.7, -0.4], 1, true);
+  assert.equal(after.length, stands.length); after.forEach((one, i) => assert.equal(apart(one.rows, stands[i].rows), 0, `at rest after a motion: ${i}`));
+  assert.equal(laid(draw, [0.7, -0.4], 1, true).length, 0, 'and that stands');
+});
+
 test('a mark that is laid by one call has the outline it had point by point, of every order, with the line round it', (t) => {
   const page = swapGlobals({ Path2D: Path }); t.after(() => page.restore());
   const { appendSphereMark, layMark } = MARKS;
@@ -73,22 +103,24 @@ test('a mark that is laid by one call has the outline it had point by point, of 
   }
 });
 
-/** The Clocks or the Scrolls of a ball on its own 2D canvas, the Clocks held at a time: → draw(view, pan, zoom, t, rest). */
-function scrolls(chart, still) {
-  const m = ballOf(chart), base = baseFluidDomain(m), M = () => picToDomMatrix(m, base).M, { ctx, got } = canvas(), cv = { hidden: true, width: 0, height: 0, style: {}, getContext: () => ctx, parentElement: null };
+/** The Clocks or the Scrolls of a ball on its own 2D canvas, the Clocks held at a time: → draw(view, pan, zoom, t, rest), and draw.to(chart, name) puts another ball there, or another map. */
+function scrolls(chart, still, name = nameFor(chart)) {
+  let m = null, base = null, is = '';
+  const to = (map, one) => { chart = map; if (one !== is) { is = one; m = makeModel(parseSignature(one)); base = baseFluidDomain(m); } }, M = () => picToDomMatrix(m, base).M, { ctx, got } = canvas(), cv = { hidden: true, width: 0, height: 0, style: {}, getContext: () => ctx, parentElement: null };
   let G = null;
-  const disc = { kind: 'S', get zoom() { return G.zoom; }, sphereChart: chart, sphereGeom: () => G, toScreen: () => null, rect: () => ({ width: W, height: H }) }, view = createClocksView({ canvas: cv, getModel: () => m, getBase: () => base, getPlan: () => null, getDisc: () => disc, dark: () => true, foldedToPiece: M, rawToPiece: M });
+  to(chart, name);
+  const disc = { kind: 'S', get zoom() { return G.zoom; }, get sphereChart() { return chart; }, sphereGeom: () => G, toScreen: () => null, rect: () => ({ width: W, height: H }) }, view = createClocksView({ canvas: cv, getModel: () => m, getBase: () => base, getPlan: () => null, getDisc: () => disc, dark: () => true, foldedToPiece: M, rawToPiece: M });
   view.setOn(true, still);
-  return (turn, pan, zoom, at, rest = false) => {
+  return Object.assign((turn, pan, zoom, at, rest = false) => {
     m.st.view = turn; G = sphereChartGeom(chart, W, H, pan, zoom); if (!still) view.pause(true, at);
     got.fills.length = got.strokes.length = 0; calls.n = 0; view.sync({ kind: 'S', rest });
-    return { fills: got.fills.slice(), strokes: got.strokes.slice(), n: calls.n, drawn: view.state().drawn };
-  };
+    return { fills: got.fills.slice(), strokes: got.strokes.slice(), n: calls.n, drawn: view.state().drawn, G };
+  }, { to });
 }
 const turned = (a, b) => { const [c, s, d, e] = [Math.cos(a), Math.sin(a), Math.cos(b), Math.sin(b)]; return [d, 0, e, s * e, c, -s * d, -c * e, s, c * d]; };
 /** Do two fills of one ink cover the same places? Asked at so many by a rule. */
 function covered(a, b, words) {
-  for (let i = 0; i < 300; i++) { const x = (i * 0.7548776662 % 1) * W, y = (i * 0.5698402910 % 1) * H; assert.equal(isIn(a.rows, x, y), isIn(b.rows, x, y), `${words} at ${x.toFixed(1)}, ${y.toFixed(1)}`); }
+  for (let i = 0; i < 300; i++) { const x = (i * 0.7548776662 % 1) * W, y = (i * 0.5698402910 % 1) * H; assert.equal(isIn(a.rows, x, y, a.odd), isIn(b.rows, x, y, b.odd), `${words} at ${x.toFixed(1)}, ${y.toFixed(1)}`); }
 }
 /** The one is the picture that the other is: the same inks, the same places filled, and each outline that is in sight where the other has it. */
 function alike(one, other, words) {
@@ -129,4 +161,51 @@ test('on a ball that turns the full part of a scroll of the still print is its e
     // (a sheet has always left out the copies that are not in sight)
     if (!isSheetChart(chart)) assert.ok(then.n < 0.5 * stands.n, `${words}: ${then.n} calls, and ${stands.n} for the picture at rest`);
   }
+});
+
+test('a ball that is put on another map, and another ball on that map, has its own scrolls in the next picture', (t) => {
+  const page = swapGlobals(PAGE()); t.after(() => page.restore());
+  // (the globe, the projective disc and the equal-area one are of one size: only the name of the map tells what was kept of the one from what the other has)
+  for (const still of [true, false]) for (const rest of [false, true]) {
+    const draw = scrolls('globe', still, '*532');
+    for (const [chart, name] of [['globe', '*532'], ['projdisc', '*532'], ['globe', '*532'], ['globe', '*432'], ['stereo', '*432'], ['peirce', '*432'], ['peirce', '*332'], ['globe', '532'], ['lambert', '532']]) {
+      draw.to(chart, name);
+      alike(draw(WAY, [0, 0], 1, 0.9, rest), scrolls(chart, still, name)(WAY, [0, 0], 1, 0.9, true), `${name}, ${chart}, ${still ? 'Scrolls' : 'Clocks'}, ${rest ? 'at rest' : 'in a motion'}`);
+    }
+  }
+});
+
+test('a scroll that the stereographic map tears by its far point is torn in a motion where it is at rest, at whatever size it was traced', (t) => {
+  const page = swapGlobals(PAGE()); t.after(() => page.restore());
+  for (const [name, a, b, ...zooms] of [['33', 0.973, -0.713, 0.6, 1.8], ['222', 5.378, -1.278, 0.6, 1.2], ['*222', 4.258, 0.821, 0.4, 0.8]]) {
+    const draw = scrolls('stereo', false, name), way = turned(a, b);
+    for (const zoom of zooms) alike(draw(way, [0, 0], zoom, 0.9), scrolls('stereo', false, name)(way, [0, 0], zoom, 0.9, true), `${name}, ${zoom} times as large`);
+  }
+});
+
+test('a scroll that lies over a globe\'s far point is laid as itself and not as all that is outside it, its full part too: the inks are where the stereographic map of that ball has them', (t) => {
+  const page = swapGlobals(PAGE()); t.after(() => page.restore());
+  const inks = ({ fills }, x, y) => [...new Set(fills.filter((f) => isIn(f.rows, x, y, f.odd)).map((f) => f.ink))].sort().join();
+  for (const [name, a, b, at] of [['33', 0.41, 1.43, 1.9], ['2x', 0.41, 5.03, 0.4], ['1*', 2.81, 0.23, 1.9], ['*', 0.41, 3.83, 1.9]]) for (const rest of [true, false]) {
+    const step = [turned(a, b), [0, 0], 1, at], globe = scrolls('globe', false, name)(...step, rest), flat = scrolls('stereo', false, name)(...step, rest);
+    assert.ok(globe.fills.filter((f) => f.odd).length > 1, `${name}: the full part of one goes over the far point`);
+    let otherwise = 0;
+    // (places of the half that is turned to the eye, as far from one another as may be)
+    for (let i = 0; i < 400; i++) {
+      const r = 0.97 * Math.sqrt((i + 0.5) / 400), u = r * Math.cos(2.4 * i), v = r * Math.sin(2.4 * i), k = flat.G.S / (1 + Math.sqrt(1 - r * r));
+      if (inks(globe, globe.G.cx + globe.G.Rpx * u, globe.G.cy - globe.G.Rpx * v) !== inks(flat, flat.G.cx + k * u, flat.G.cy - k * v)) otherwise++;
+    }
+    assert.ok(otherwise < 4, `${name} turned by ${a}, ${b}, ${rest ? 'at rest' : 'in a motion'}: another ink at ${otherwise} of 400 places`);
+  }
+});
+
+test('the full part of a scroll is traced in one piece in a picture that stands altogether, however often that is painted, and in a motion where the scroll folds over itself', (t) => {
+  const page = swapGlobals(PAGE()); t.after(() => page.restore());
+  const step = [turned(2.18, -1.01), [0, 0], 1, 1.1], full = (pic) => pic.fills.at(-1).rows, draw = scrolls('lambert', false, '432'), stands = scrolls('lambert', false, '432'), first = full(stands(...step, true));
+  for (let k = 0; k < 4; k++) assert.equal(apart(full(stands(...step, true)), first), 0, `painted once more, ${k}`);
+  const folds = (row) => { const xs = row.map((p) => p[0]), ys = row.map((p) => p[1]), [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], ways = Array.from({ length: 600 }, (_, i) => windsAbout([row], x0 + (x1 - x0) * (i * 0.7548776662 % 1), y0 + (y1 - y0) * (i * 0.5698402910 % 1))); return Math.min(...ways) < 0 && Math.max(...ways) > 0; };
+  let then = null; for (let k = 0; k < 4; k++) then = full(draw(...step));
+  const folded = first.filter(folds);
+  assert.ok(folded.length > 0 && then.length > 1.5 * first.length, `${folded.length} of ${first.length} fold, and there are ${then.length} pieces in a motion`);
+  assert.ok(farthest(folded, then) < 2e-3, 'one that folds is laid whole');
 });

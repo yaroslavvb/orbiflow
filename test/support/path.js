@@ -2,7 +2,8 @@
 //
 //   rows       each a row of places [x, y], a curve in eight parts; `closed` where closePath ended it, `bent`: how many curves it has, `round`: it is a circle
 //   calls.n    set it to nought and read it: the calls that the budgets count (tools/lib/frame-count.mjs)
-//   isIn(rows, x, y)   whether a fill of them covers the place, by the winding that is not nought. (Of rows that nothing is added to any more: each is kept with the box round it)
+//   windsAbout(rows, x, y)   how many times they go round the place, and which way. (Rows that nothing is added to any more: each is kept with the box round it)
+//   isIn(rows, x, y, odd)    whether a fill of them covers it: where that is not nought, or by the even-odd rule
 export const calls = { n: 0 };
 const PARTS = 8;
 /** Where the matrix that addPath takes brings a place; with none it stays. */
@@ -30,7 +31,7 @@ export class Path {
   addPath(p, m) { calls.n++; this.rows.push(...rowsBy(p.rows, m)); this.row = null; }
 }
 const boxes = new WeakMap(), boxOf = (row) => { let b = boxes.get(row); if (!b) boxes.set(row, (b = row.reduce((c, [x, y]) => [Math.min(c[0], x), Math.min(c[1], y), Math.max(c[2], x), Math.max(c[3], y)], [Infinity, Infinity, -Infinity, -Infinity]))); return b; };
-export function isIn(rows, x, y) {
+export function windsAbout(rows, x, y) {
   let round = 0;
   for (const row of rows) {
     const [x0, y0, x1, y1] = boxOf(row);
@@ -40,5 +41,6 @@ export function isIn(rows, x, y) {
       if (b <= y !== d <= y && x < a + ((y - b) * (c - a)) / (d - b)) round += d > b ? 1 : -1;
     }
   }
-  return round !== 0;
+  return round;
 }
+export const isIn = (rows, x, y, odd = false) => { const n = windsAbout(rows, x, y); return odd ? n % 2 !== 0 : n !== 0; };
