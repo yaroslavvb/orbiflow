@@ -166,6 +166,16 @@ test('with the scissors on it is the small pane\'s picture, which is in sight; t
   }
 });
 
+test('another print, in the moments that Unfold takes to go, comes under the last picture of the flow as that lies: the stage is told of the next one\'s place with its picture, and else at once', () => {
+  for (const sig of ['oo', '22f']) for (const goes of [true, false]) {
+    const { print, told, page, frame } = stand(sig, 'jets'), { near } = frame(), name = `${sig}, ${goes ? 'as Unfold goes' : 'at any other time'}`; print.paint(true);
+    if (goes) print.changes();
+    told.kept = 0; page.print.kind = 'chain'; print.reset('paint', 1);
+    assert.equal(frame().near === near, goes, `${name}: the flow's picture is read as it lies until the other is there`); assert.equal(told.kept, 0, name);
+    print.paint(true); assert.ok(frame().near !== near, `${name}: and then the other print's`); assert.equal(told.kept, goes ? 1 : 0, name);
+  }
+});
+
 test('where an assignment gives the copies colors and times of their own each place is read where it lies, and the one picture goes over to the other', () => {
   const { print, told, frame, m } = stand('oo', 'jets'), near = frame().near;
   try {

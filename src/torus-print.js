@@ -692,7 +692,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   }
   /** The figure of now, or its print, put on the stage from the start. wearing: it is the same figure in the same print, and the stage is to keep the picture that it wears until the next is drawn. */
   function reset(mode, patZoom, wearing = false) {
-    clearTimeout(going); going = 0; waits = papered = false; scrolls = null;
+    clearTimeout(going); going = 0; waits = leaps = papered = false; scrolls = null;
+    const before = worn, itsMesh = shape?.mesh.at(1);
     ({ zoom, off } = endOf(patZoom));
     // (Plain, the page's own figure is drawn bare, and no sheet is made of it until it opens; one that is cut has its own mesh from the first)
     // (the Pattern itself is in sight then, with the screen's own pixels)
@@ -722,6 +723,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (cell && painted) {
       placeAnew();
       if (lay(true)) { worn = laid; cell = laid.cell; }
+      // (a flow's picture stands elsewhere than any other print's. Where the last picture of the shape is to go over the next one, as Unfold goes (changes), the stage has it as it lies until that is there: told of the next one's place first, it
+      // was torn along the seams for a third of a second. Found by a walk by lot, Tue 29 Dec 2026)
+      if (before && tile && nowMs() < changing && isShut() && itsMesh === shape.mesh.at(1) && (before.way === 'spot') !== (laid?.way === 'spot') && !bare && !isAwaited() && !needsNone()) waits = true;
       // (the strip of ∗∗ is read by its cell, and under a hand that is another by now: with another print the picture lay half a repeat beside its tile until the hand moved again)
       if (cell.seen && shape && !cell.disc) shape = printedNow(model, cell, hand);
     }
