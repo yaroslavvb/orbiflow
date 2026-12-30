@@ -191,11 +191,12 @@ export function* fineParts(model, made, pictures, painted = false, handed = fals
   const n = tri.length / 3, of = new Uint32Array(n), runs = [], tops = pictures.map(() => 1 + 1e-6), wide = geoMaxHexR(geo);
   let since = 0;
   for (let p = 0; p < parts.length; p++) {
-    const { first, count, start, from } = parts[p], mid = geo.hex[start.at[0]].centre, seen = new Map();
+    // (the sheet of a surface that is all funnel has no hexagon, and no middle by which its copies could be told to be far from a picture)
+    const { first, count, start, from } = parts[p], mid = geo.hex[start.at[0]]?.centre, seen = new Map();
     // (how high a place stands over the middle of a picture, in a copy, as three numbers: for those copies that come near the picture)
     const pairs = [];
     for (const M of copies[p]) middles.forEach((c, k) => {
-      const row = [0, 1, 2].map((i) => c[2] * M[6 + i] - c[0] * M[i] - c[1] * M[3 + i]), h = row[0] * mid[0] + row[1] * mid[1] + row[2] * mid[2];
+      const row = [0, 1, 2].map((i) => c[2] * M[6 + i] - c[0] * M[i] - c[1] * M[3 + i]), h = mid ? row[0] * mid[0] + row[1] * mid[1] + row[2] * mid[2] : 1;
       if (K === 1 || Math.acosh(Math.max(1, h)) < Math.acosh(high[k]) + wide + 0.2) pairs.push({ M, k, row });
     });
     const m = pairs.length, over = new Float64Array(3 * m), lens = new Float64Array(m), most = new Float64Array(m);

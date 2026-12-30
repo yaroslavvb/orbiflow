@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { isDeepStrictEqual as alike } from 'node:util';
 import { makeModel, parseSignature, refreshView, settle } from '../src/model.js';
 import { printedUnfold } from '../src/printed-unfold.js';
-import { skinParts, skinPrint } from '../src/skin-print.js';
+import { liftOf, skinInk, skinParts, skinPrint } from '../src/skin-print.js';
 import { tilesAroundPoint } from '../src/tile-walk.js';
 import { apply, det, inv, mul, rot, tx } from '../src/hyp.js';
 import { whole } from '../src/in-steps.js';
@@ -19,7 +19,7 @@ function closed(name) {
   let r = 0;
   const mid = [0, 1, 2].map((k) => { let lo = Infinity, hi = -Infinity; for (let i = k; i < mesh.pos.length; i += 3) { lo = Math.min(lo, mesh.pos[i]); hi = Math.max(hi, mesh.pos[i]); } return (lo + hi) / 2; });
   for (let i = 0; i < mesh.pos.length; i += 3) r = Math.max(r, Math.hypot(...mid.map((m, k) => mesh.pos[i + k] - m)));
-  return { model, mesh, scale: 850 / r, made: () => (shape.partsOf ? shape.partsOf(plain) : skinParts(plain, mesh, shape.home)) };
+  return { model, mesh, home: shape.home, scale: 850 / r, made: () => (shape.partsOf ? shape.partsOf(plain) : skinParts(plain, mesh, shape.home)) };
 }
 const NAMES = ['oo', 'ooo', '3333', '*642', 'o33', '2345', 'o2'], surfaces = new Map(NAMES.map((n) => [n, closed(n)]));
 const placesFor = ({ model, made, mesh, scale }, most = 6) => whole(finePlaces(model, made(), mesh, { scale, side: 2048, most }));
@@ -58,6 +58,19 @@ test('each triangle is read once, where the pattern has it, and inside its pictu
       }
     }
     assert.ok([...was.values()].every((x) => x === 0), `${name}: and none is left out`);
+  }
+});
+
+test('a surface that is all funnel has them too, though it has no area of its own to count its copies by, nor a hexagon: until Tue 29 Dec 2026 its still prints stayed at 2 to 5 px of the screen to one', () => {
+  for (const name of ['ff', 'f*', 'fx']) {
+    const s = closed(name), { model, mesh } = s, made = s.made(), { pictures, blur, one } = placesFor(s), fine = whole(fineParts(model, made, pictures)), rule = skinPrint(model, 'quotient');
+    assert.ok(blur < 1.4 && blur < one, `${name}: ${pictures.length} pictures, ${blur.toFixed(2)}, and with one ${one.toFixed(2)}`);
+    assert.equal(fine.parts.reduce((n, { count }) => n + count, 0), mesh.tri.length, `${name}: each triangle once`);
+    for (const { first, count, from, read, picture } of fine.parts) for (let i = first; i < first + count; i += 3 * 17) {
+      const mix = (of) => [0, 1, 2].map((e) => 0.4 * of(0)[e] + 0.33 * of(1)[e] + 0.27 * of(2)[e]), at = apply(read, mix((c) => { const o = 3 * (from + fine.tri[i + c]); return fine.places.slice(o, o + 3); })), own = mix((c) => liftOf(1, mesh.uv[2 * fine.tri[i + c]], mesh.uv[2 * fine.tri[i + c] + 1]));
+      assert.ok(fine.pictures[picture].lens * Math.hypot(at[0], at[1]) / (1 + at[2]) < 1, `${name}: inside its picture`);
+      const a = skinInk(rule, apply(inv(fine.pictures[picture].from), at)), b = skinInk(rule, apply(s.home, own)); assert.ok(a.every((v, k) => Math.abs(v - b[k]) < 2e-3), `${name}: read where the pattern is the same`);
+    }
   }
 });
 
