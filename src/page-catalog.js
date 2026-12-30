@@ -5,6 +5,7 @@ import { createFamous, SWIPE } from './famous.js';
 import { warmFamous } from './famous-warm.js';
 import { sigTextOf } from './signature.js';
 import { runBookSlide } from './slide.js';
+import { slidBy } from './open-space.js';
 import { holdOpens } from './page-pops.js';
 import { installPenTapNormalizer } from './page-pen.js';
 
@@ -102,10 +103,7 @@ export function createPageCatalog({ page, parts, dom: { $, still, slotMain: slot
     bookSlide = run.running() ? run : null;
     return true;
   }
-  const slidingStats = () => {
-    const m = /translate3d\(([-\d.]+)px/.exec(slot.style.transform);
-    return { on: !!bookSlide, n: bookSlides, swept: bookSwept, x: m ? +m[1] : 0 };
-  };
+  const slidingStats = () => ({ on: !!bookSlide, n: bookSlides, swept: bookSwept, x: slidBy(slot) });
 
   // Single press opens the 3-tab catalog (Wallpaper, Spherical, Hyperbolic); hold or right-click opens the full 8-category sheet (n-1220-114343).
   $('famous-key').addEventListener('click', () => famous.openTabs());

@@ -51,7 +51,7 @@ import { computeMarkStatsFromArgs, featureCount, BAND_MIN, strokeRim, strokeDeep
 import { isOutlineOnlyCollar } from './prints.js';
 import { filterMarksForOmit, sphereSceneWithout } from './gen-omit.js';
 import { isChosenLine } from './scene-by-feature.js';
-import { openCanvasBounds, isOpenCenteredView } from './open-space.js';
+import { openCanvasBounds, isOpenCenteredView, restingBox } from './open-space.js';
 import { cornerFrom } from './chart-common.js';
 import { GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 import { straightRim, liesLevel, roundRim, flatSphereDisc, isSphereDiscChart, asBall } from './chart-kinds.js';
@@ -735,7 +735,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   };
   function syncRect() {
     if (elsewhere) { sizeDirty = rectDirty = false; return; }
-    const r = canvas.getBoundingClientRect();
+    const r = restingBox(canvas);
     rectLeft = r.left; rectTop = r.top;
     rectDirty = false;
     const nextOpenW = openCanvasBounds(canvas, r.width, r.height).openW;
