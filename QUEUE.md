@@ -1336,6 +1336,7 @@ Found while the Jets were given nozzles of 0.8 to open with (`REQUESTS.md`, p-7b
 - **The agents' hotspots do not know a busy Mac** (`assessMachineLoad`, `collector/src/load-context.js`, and its copy in `tools/jerk-daily/lib/load-context.mjs`). The line at the head of the report and each episode say it. Done when a view whose skips are all a busy Mac's stands apart from those that are the page's, as the views under high CPU pressure do.
 - **The bands x∗2∞ and x∗∞∞ still have teeth by the mouth of their open end** (Tue 29 Dec 2026, Hub #640): laid out like the others they turned over along the sliders, by up to a tenth.
 - **Under Plain with the scissors on, a tube with corners on both its mirrors shows its white ring at the middle beside the cut** (Tue 29 Dec 2026, Hub #640), wherever the cut does not lie there (∗∞∗2, ∗2∞∗3, ∗∞∗∞): the ring is the bare figure's, and has to go as the cut opens (`src/body-tints.js`, `rimOf`).
+- **The film of a time reversal takes 295 to 301 MB of the card now and then, where 180 may be** (`sec:c1597e70bf5d`: `××`, its glides, 1335 px a side; `∗333` with two colors moved by every mirror, 1344 px; 29 pictures each). So on `main` of Wed 30 Dec 2026, 00:00, once in two runs on a laptop's class of card, each time another view. The size follows what the last picture asked for (`sidesOf`, `src/fluid-turn-gl.js`; `filmSides`, `filmAlways`, `src/plan-film.js`). Done when no film is over its bound, whatever moment it is made at; see also item 70, what a zoom allots.
 
 **Done when** each is mended, or tried and found right.
 
