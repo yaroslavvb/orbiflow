@@ -935,7 +935,8 @@ test('desktop zoom reuses cleared dye storage during a pinch and releases it at 
     assert.equal(pending.size, 1);
     assert.equal(alive.size, warm + 3, 'at most one spare');
     for (const [fn, ms] of pending) {
-      assert.ok(ms > 32 && ms <= 200);
+      // (a pinch in and out again takes up to a second. Until Tue 29 Dec 2026 it was held for 120 ms)
+      assert.ok(ms > 300 && ms <= 1000);
       pending.delete(fn); fn();
     }
     assert.equal(alive.size, warm);

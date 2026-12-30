@@ -59,6 +59,7 @@ uniform vec2 uPixels;    // native backing pixels
 uniform float uSoft;     // the exposure's soft end, in steps (0: the even step); a short exposure has none
 uniform float uLit;      // 1: the picture that is read is kept as light, 0: as the screen has it (WebGL1)
 uniform float uLift;     // the marks' layer: what shows through it is taken to this power (copyLift)
+uniform vec4 uUsed;      // how much of the marks' texture they take up, across and down, and the middle of the last of its points that they do
 varying vec2 vUv;
 // the exposure's light at u steps back from the frame's own moment: it rises over uSoft, holds to 1, falls to 1 + uSoft
 float shutW(float u) { return uSoft > 1e-4 ? clamp(min(u, 1.0 + uSoft - u) / uSoft, 0.0, 1.0) : 1.0; }
@@ -92,7 +93,7 @@ void main() {
   // Draw the transparent layer once into the mesh texture. Texture row
   // zero is the top of the canvas and the bottom row of the framebuffer.
   if (uMode == -1) {
-    vec4 c = texture2D(uTex, vec2(vUv.x, 1.0 - vUv.y));
+    vec4 c = texture2D(uTex, min(vec2(vUv.x, 1.0 - vUv.y) * uUsed.xy, uUsed.zw));
     gl_FragColor = c.a > 0.0 ? c * ((1.0 - pow(1.0 - min(c.a, 1.0), uLift)) / c.a) : c;
     return;
   }
@@ -363,6 +364,17 @@ export function overlayUploadBounds(mode, W, H, w, h, geom) {
 }
 
 /**
+ * How large the canvas and the texture are that the marks are brought over in, `need` px across and down in this picture (`was`: in the one before) and `most` at the most: as they are, `have`, while the marks go in and leave not too much of them empty, for all
+ * of the canvas is sent to the card. Under a zoom every picture of a ball has another size, and until Tue 29 Dec 2026 both were made anew for each, 280 MB in 24 pictures on his laptop. So they are made a third longer than a ball needs that grows; and where
+ * the size stays (`stood`: so many pictures already) as long as it needs.
+ */
+export function overlayRoom(have, need, was, most, stood) {
+  const [w, h] = have, [nw, nh] = need, over = (w * h) / (nw * nh), grows = nw * nh > was[0] * was[1];
+  if (nw <= w && nh <= h && over <= (stood > 1 ? 1.1 : grows ? 1.8 : 1.5)) return have;
+  return w && grows && !stood ? need.map((n, i) => Math.min(most[i], 16 * Math.ceil(n / 12))) : need;
+}
+
+/**
  * In a copy of the marks at a pixel to a CSS pixel the pixels at a line's edge have a part of its ink, and over a dark ground a
  * part of the stored value is less than that part of the light: the marks of a ball that turned had 0.65 to 0.8 of the light
  * that they have at rest, their lines 1.1 px wide. So what shows through the copy is taken to this power by night, the less the
@@ -394,8 +406,8 @@ export const copyLift = (most) => 1 + 0.33 / mirrorPen(true, most);
 export function createClocksShutter(under, ready = null) {
   let cv = null, gl = null, prog = null, tex = null, loc = null, shown = false;
   let fence = null, frameSeq = 0, makings = 0;
-  let overlayTex = null, overlayTexW = 0, overlayTexH = 0, overlayCv = null, overlayCtx = null;
-  let target = null, targetW = 0, targetH = 0;
+  let overlayTex = null, overlayTexW = 0, overlayTexH = 0, overlayCv = null, overlayCtx = null, room = [0, 0], needed = [0, 0], stood = 0;   // (room, needed, stood: overlayRoom)
+  let target = null, texW = 0, texH = 0;                  // (the source's own picture, `tex`, and its size)
   let lit = null, short = null, passes = 1, moments = 0;       // (the picture as light, and the short exposures: lightTarget)
   let layer = null;                                      // (the painter that lays its picture: begun once there is a context for it)
   let onSheet = null, isForSheet = false;                // (the program for a ball turned on a sheet, { prog, u }; and whether one was in front: it is begun once there is a context for it, too)
@@ -444,6 +456,7 @@ export function createClocksShutter(under, ready = null) {
     gl.bindTexture(gl.TEXTURE_2D, tex);
     setTexParams(gl, gl.TEXTURE_2D, gl.LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    texW = texH = 1;
   }
   // (its first draws, two pixels wide and a turn to each: on the hidden canvas, into a picture kept as light, and as the marks go over one)
   function firstDraw() {
@@ -466,13 +479,13 @@ export function createClocksShutter(under, ready = null) {
     sizeCanvas(cv, w, h);
     if (mesh) {
       if (!gl.createVertexArray) return false;
-      if (!target || targetW !== w || targetH !== h) {
+      if (!target || texW !== w || texH !== h) {
         if (!target) target = gl.createFramebuffer();
         gl.bindTexture(gl.TEXTURE_2D, tex);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
         attachTex2D(gl, target, tex);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        targetW = w; targetH = h;
+        texW = w; texH = h;
       }
     }
     return true;
@@ -533,17 +546,21 @@ export function createClocksShutter(under, ready = null) {
     const bounds = overlayUploadBounds(o.mode, o.W, o.H, w, h, o.geom);
     if (!bounds) return true;
     let srcOv = o.overlay, ovW = o.overlay.width || w, ovH = o.overlay.height || h;
-    let vx = 0, vy = 0, vw = w, vh = h;
+    let vx = 0, vy = 0, vw = w, vh = h, usedW = ovW, usedH = ovH;
     if (!bounds.full && typeof o.overlay.tagName === 'string' && typeof document !== 'undefined') {
       if (!overlayCv) {
         overlayCv = document.createElement('canvas');
         overlayCtx = overlayCv && typeof overlayCv.getContext === 'function' ? overlayCv.getContext('2d') : null;
       }
       if (overlayCtx && typeof overlayCtx.drawImage === 'function') {
-        sizeCanvas(overlayCv, bounds.tw, bounds.th);
+        const { tw, th, sw, sh } = bounds;
+        stood = tw === needed[0] && th === needed[1] ? stood + 1 : 0;
+        room = overlayRoom(room, [tw, th], needed, [Math.ceil((w * tw) / sw), Math.ceil((h * th) / sh)], stood); needed = [tw, th];
+        sizeCanvas(overlayCv, ...room);
+        // (and all of the canvas beside them is emptied by it)
         overlayCtx.globalCompositeOperation = 'copy';
-        overlayCtx.drawImage(o.overlay, bounds.x0, bounds.y0, bounds.sw, bounds.sh, 0, 0, bounds.tw, bounds.th);
-        srcOv = overlayCv; ovW = bounds.tw; ovH = bounds.th;
+        overlayCtx.drawImage(o.overlay, bounds.x0, bounds.y0, sw, sh, 0, 0, tw, th);
+        srcOv = overlayCv; [ovW, ovH] = room; usedW = tw; usedH = th;
         vx = bounds.x0; vy = bounds.y0; vw = bounds.sw; vh = bounds.sh;
       }
     }
@@ -569,7 +586,8 @@ export function createClocksShutter(under, ready = null) {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.uniform1i(loc.uTex, 0);
     gl.uniform1i(loc.uMode, -1);
-    gl.uniform1f(loc.uLift, o.dark && ovW < vw ? copyLift(markMost(o.W, o.H)) : 1);
+    gl.uniform4f(loc.uUsed, usedW / ovW, usedH / ovH, (usedW - 0.5) / ovW, (usedH - 0.5) / ovH);
+    gl.uniform1f(loc.uLift, o.dark && usedW < vw ? copyLift(markMost(o.W, o.H)) : 1);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.disable(gl.BLEND);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -584,8 +602,9 @@ export function createClocksShutter(under, ready = null) {
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     if (o.paintMesh && o.overlay && !layOverlay(o, w, h)) return false;
     if (!o.paintMesh) {
-      targetW = targetH = 0;
-      try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, o.src); } catch { return false; }
+      // (a picture of the size of the one before goes where that stood: on a phone, whose scrolls come from a canvas, each of a motion had a texture of its own, 62 MB in 24 pictures)
+      try { if (texW === w && texH === h) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, o.src); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, o.src); } catch { return false; }
+      texW = w; texH = h;
     }
     gl.uniform1i(loc.uTex, 0);
     gl.uniform1f(loc.uLit, layAsLight(w, h) ? 1 : 0);

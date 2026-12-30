@@ -188,6 +188,7 @@ function createZoomTargets(gl, { simRes, dyeRes, velFmt, dyeFmt, scalarFmt, mult
     makeNext, resizeGrid, releaseSpareDye,
     getDyeRes: () => Math.max(curDyeW, curDyeH),
     getDyeSize: () => [curDyeW, curDyeH],
+    getSpareSize: () => (spareDye ? [spareDye.w, spareDye.h] : null),
     getSimSize: () => [curSimW, curSimH],
     getFbos: () => pics,
     dispose() {
@@ -418,10 +419,10 @@ export function createZoomRuntime(gl, { emptyVao = null, perf = null, ...spec })
   const targets = createZoomTargets(gl, spec);
   const programs = createZoomPrograms(gl, { ...spec, makeNextTarget: targets.makeNext });
   const { hasParallelCompile, startBatch, linkCompiledItem, drawnFirst, mayBegin, pollReady, warmStep, ensureSplatProgs, isReady, splatFailed } = programs;
-  const { getDyeRes, getDyeSize, getSimSize, getFbos, releaseSpareDye } = targets;
+  const { getDyeRes, getDyeSize, getSpareSize, getSimSize, getFbos, releaseSpareDye } = targets;
   return {
     vao, hasParallelCompile, startBatch, linkCompiledItem, drawnFirst, mayBegin, pollReady, warmStep, ensureSplatProgs, isReady, splatFailed,
-    getDyeRes, getDyeSize, getSimSize, getFbos, releaseSpareDye,
+    getDyeRes, getDyeSize, getSpareSize, getSimSize, getFbos, releaseSpareDye,
     setPerf(p) { perfHooks = p || null; },
     getLastFbo: () => lastFbo,
     setLastFbo(f) { lastFbo = f; },
