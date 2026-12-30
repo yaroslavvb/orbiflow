@@ -2,7 +2,7 @@
 // distance, near the middle of the picture, or round a point; and what a walk need not go to, beyond a cut-off by
 // direction or outside the half-plane's window.
 
-import { mul, apply, inv, tx, FLIP_Y, toOrigin, ORIGIN } from './hyp.js';
+import { mul, apply, inv, tx, FLIP_Y, footOn, toOrigin, ORIGIN } from './hyp.js';
 import { flag } from './flags.js';
 import { TileSet, knownWithin } from './tile-set.js';
 import { locate, tileHere, barred } from './tile-locate.js';
@@ -477,8 +477,11 @@ export function tilesRound(geo, { half, len }) {
  */
 export function tilesAroundPoint(geo, pt, R, max = 320) {
   if (!geo || !pt || geo.st.elementary) return null;
-  const outFun = geo.open ? {} : null;
-  const start = locate(geo, pt, null, 2000, null, 1e-9, false, null, outFun) || (outFun && outFun.funnel) || null;
+  const by = geo.open ? {} : null;
+  let start = locate(geo, pt, null, 2000, null, 1e-9, false, null, by);
+  // (out in an open funnel no tile holds the place. Then the walk begins at the one by its foot on the cuff, as the page stands on that: tree.js, reroot. `funnel` is the first along the cuff that the search met, and from there the walk
+  //  found nothing where that lay farther off than R: on 22f, whose points of order 2 stand on the cuff itself, half of a mark near the rim did not play. Until Tue 29 Dec 2026)
+  if (!start && by?.funnel) { const t = by.funnel; start = locate(geo, footOn(pt, apply(t.M, geo.hex[t.y].end[by.end].n)), t, 2000, null, 1e-7, true, null, {}) || t; }
   if (!start) return null;
   const T = toOrigin(pt), Ti = inv(T);
   const zR = Math.cosh(R), shR = Math.sinh(R);

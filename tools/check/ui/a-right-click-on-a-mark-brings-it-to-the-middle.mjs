@@ -1,4 +1,4 @@
-import { section, errors, ok, waitFrames, openBare, rest } from '../harness.mjs';
+import { section, errors, ok, waitFrames, openBare, rest, addressBar } from '../harness.mjs';
 
 // His ask of Sat 19 Dec 2026, 12:58 (n-1219-125855): "when I right click on a generator, it should center the view on that
 // generator". On the rows of the lists it did since Sun 20 Dec; on the picture itself a right click played the mark's turn, as a left
@@ -59,5 +59,19 @@ section('a right click on a mark of the picture brings it to the middle and play
     }
     await ctx.close();
   }
+  // (high up in a wide cusp of the half-plane, whose own point is far past the picture's side, neither click did anything until Tue 29 Dec 2026: `QUEUE.md`, item 58. test/marks-kept.test.js has every chart, without a browser)
+  const wide = 'k=222i&chart=uhp&print=chain&marks=1', { ctx, page: P } = await openBare({ viewport: { width: 1200, height: 860 }, deviceScaleFactor: 1 }, wide), did = [];
+  for (const [u, v] of [[0.1, 0.07], [0.3, 0.05]]) {
+    await P.evaluate((to) => { location.hash = `#${to}`; }, wide); await rest(P);
+    const at = await P.evaluate(([u, v]) => { const b = document.getElementById('c2').getBoundingClientRect(); return [b.left + u * b.width, b.top + v * b.height]; }, [u, v]);
+    await P.mouse.click(...at); await waitFrames(P, 3);
+    const plays = await P.evaluate(() => window.orbiflow.play()?.kind ?? 'nothing');
+    // (it goes round once: 3 s, and longer where the machine is late with its pictures)
+    await P.waitForFunction(() => !window.orbiflow.play(), null, { timeout: 30000 }); await rest(P);
+    await P.mouse.click(...at, { button: 'right' }); await waitFrames(P, 6); await rest(P);
+    did.push(`${plays}, ${/&at=([^&]*)/.exec(await addressBar(P))?.[1] ?? 'no place'}`);
+  }
+  ok(did.every((d) => d === 'round, f3'), 'high up in the cusp of 222∞ in the half-plane a click plays round it and a right click brings it to the middle', `(${did.join('; ')})`);
+  await ctx.close();
   ok(errors.length === err0, 'nothing in the console', errors.slice(err0, err0 + 1).join(''));
 }, 14);

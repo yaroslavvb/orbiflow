@@ -1,4 +1,5 @@
 // The charts of the plane: flat, and on two balls.
+import { wideIn } from '../full.js';
 import { times } from '../math.js';
 import { discEdge, infinite } from './edges.js';
 import { lean, stereographic, turning } from './sphere.js';
@@ -8,19 +9,16 @@ export const plane = {
   name: 'Flat plane',
   kind: 'E',
   ...infinite,
+  on: (scene) => ({ zoom: [0.35 / wideIn(scene), 128] }), // as far out as in the full app
   fits: true,
   toModel: (z) => [...z, 1],
   fromModel: (p) => p.slice(0, 2),
   glsl: 'return vec3(z,1.);',
   backGLSL: 'return p.xy;',
 };
-// A plane that lies on a ball. For 2222 a radius of that is so many `units`, and more where the lattice is larger, so
-// that a cell of it looks as large on every surface, as in the full app. It holds a cell of the surface for each turn
-// about the highest center, and twice as many with a mirror or a glide.
+// A plane that lies on a ball as large as in the full app.
 const laid = (units, maps) => (scene) => {
-  const turns = Math.max(1, ...scene.features.map((f) => f.order ?? 1));
-  const cells = scene.walls.some((w) => w.what.flip) ? 2 * turns : turns;
-  const setting = units * Math.sqrt(Math.max(1, cells / 2));
+  const setting = wideIn(scene, units);
   return { ...maps(setting), uniforms: { setting } };
 };
 

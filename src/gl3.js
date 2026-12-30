@@ -80,7 +80,7 @@ import { GLSL_HEAD, QUAD_VS, createGlBuffer, sizeCanvas } from './gl-utils.js';
 import { askBack, openContext } from './rooms.js';
 import { createGpuFenceTracker, fenceMetrics, finishGl } from './gpu-monitor.js';
 import { cardIsBusy, nameOfTexts, turnsOf } from './first-draw.js';
-import { openCanvasBounds } from './open-space.js';
+import { openCanvasBounds, restingBox } from './open-space.js';
 import { boxOnItsWay, heldPlace, onItsWay } from './picture-place.js';
 import { createLastPicture, LAST_FRAGMENT, LAST_VERTEX } from './last-picture.js';
 import { createGlobeShutter, FAR, GLOBE_GATHER } from './globe-shutter.js';
@@ -681,7 +681,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   /** Is the picture that stands drawn for another size of the pane? It then stands where it stood, in its own shape, until the next one is there (picture-place.js). (Nothing is said at rest: there the two are the same but for a part of a pixel, over which "contain" would draw the whole picture anew.) */
   let otherSize = false;
   function standAsDrawn(on) {
-    const held = on ? heldPlace({ left: rectLeft, top: rectTop, width: rectW, height: rectH }, canvas.getBoundingClientRect(), [openW / (2 * rectW), 0.5]) : null;
+    const held = on ? heldPlace({ left: rectLeft, top: rectTop, width: rectW, height: rectH }, restingBox(canvas), [openW / (2 * rectW), 0.5]) : null;
     if (!held && !otherSize) return;
     otherSize = !!held;
     canvas.style.objectFit = held ? held.fit : ''; canvas.style.objectPosition = held ? `${held.x.toFixed(2)}px ${held.y.toFixed(2)}px` : '';
@@ -691,7 +691,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // them the Surface stood empty until they had come, found Sun 27 Dec 2026)
   function syncRect() {
     if (awaited && draws) { rectDirty = true; return; }
-    const rect = canvas.getBoundingClientRect(), isPutOff = awaited && cardIsBusy();
+    const rect = restingBox(canvas), isPutOff = awaited && cardIsBusy();
     rectLeft = rect.left; rectTop = rect.top;
     rectDirty = isPutOff;
     if (isPutOff) { if (rectW <= 2) { rectW = rect.width; rectH = rect.height; sizeDirty = true; } }

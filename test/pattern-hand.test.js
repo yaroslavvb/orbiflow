@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { apply, inv } from '../src/hyp.js';
+import { looseWeave } from '../src/page-weave.js';
 import { WHEEL } from '../src/wheel-kind.js';
 import { along, apart, clock, line, patternUnder, round } from './_pattern-hand.js';
 import { notches, openSheet, twoFingers } from './_open-hand-helpers.js';
@@ -387,6 +388,20 @@ test('Play goes on after a flick, whichever way it goes, on the surfaces with fu
     // (nor is it a dead key where the picture stands then)
     play.stopPlay(); S.frames(3); play.goOn(true); const P = S.hold([600, 400]); S.frames(40);
     assert.ok(play.getPlay() && apart(P(), [600, 400]) > 10, `${sig} on ${chart}, pressed after a flick at ${Math.round(deg)} degrees: Play is ${play.getPlay() ? 'on' : 'off'}, and the picture has gone ${apart(P(), [600, 400]).toFixed(0)} px`);
+  }
+});
+
+// (The ride took the line of the flick and kept the center that it had gone round, or the cusp, by which its steps are made first: so it went on round the place of the screen where that had been, 0.2 to 0.7 of a unit beside any center
+// of the pattern. Found by a reader of the change that has M go on the way that Play goes, Tue 29 Dec 2026)
+test('a flick takes Play off the center or the cusp that it goes round, and it goes on along a closed line the way of the flick', () => {
+  for (const [sig, dir] of [['*642', 'orbit.6'], ['3333', 'orbit.3.1'], ['23i', 'orbit.3'], ['23i', 'horo']]) {
+    const S = patternUnder(sig, { plays: true }), { play } = S.parts;
+    S.parts.scene.looseWeave = () => looseWeave(S.m);
+    play.setPath({ rate: 1, dir }); play.goOn(true); S.frames(50); assert.ok(play.getPlay().orbit || play.getPlay().horo, `${sig} goes round by ${dir}`);
+    along(S, line([550, 420], [650, 380], 9), { stay: 0 })(); S.frames(300);
+    const q = play.getPlay(), P = S.hold([600, 400]); assert.ok(q && q.F && !q.orbit && !q.horo && q.len > 0, `${sig} ${dir}: ${JSON.stringify({ orbit: q?.orbit, horo: q?.horo, len: q?.len })}`);
+    S.frames(4); const [x, y] = P(), off = Math.abs(wrap(((Math.atan2(400 - y, x - 600) - Math.atan2(40, 100)) * 180) / Math.PI));
+    assert.ok(off < 25, `${sig} ${dir}: it goes ${off.toFixed(0)} degrees beside the flick`);
   }
 });
 

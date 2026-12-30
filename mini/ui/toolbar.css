@@ -35,7 +35,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  /* From there on it can stand beside the picture, see `wide` in ui.js. */
+  /* From there on it can stand beside the picture, see `wide` in main.js. */
   @media (width < 640px) {
     width: 100%;
   }

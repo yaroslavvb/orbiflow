@@ -1,7 +1,7 @@
 // The charts of what goes only two ways: a strip that slides, and a rosette that turns.
 import { meeting } from '../fold.js';
 import { rotation, spaces, times } from '../math.js';
-import { discEdge, infinite, length, zoomRange } from './edges.js';
+import { discEdge, infinite, length } from './edges.js';
 import { stereographic, turning } from './sphere.js';
 
 const wide = 2.35; // units of a strip to a view radius
@@ -28,7 +28,7 @@ export default [
     kind: 'strip',
     slide: ([x], [u]) => ({ motion: (t) => spaces.E.slide(t * wide * (x - u)) }),
     level: true,
-    zoom: zoomRange,
+    zoom: infinite.zoom,
     edge: ([, y]) => 1 / wide - Math.abs(y),
     edgeGLSL: `${1 / wide}-abs(z.y)`,
     toModel: ([x, y]) => [wide * x, wide * y, 1],
@@ -59,6 +59,7 @@ export default [
     ...infinite,
     kind: 'rosette',
     turns: rotation,
+    on: ({ walls }) => ({ round: walls.length > 0 }), // the plane around a mere dot fills the window
   },
   { ...turning, kind: 'rosette' },
 ];

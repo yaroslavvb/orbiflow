@@ -75,6 +75,8 @@ export function createPlaySwipe({ deps, meters, view }) {
     const { a } = between(q.F ? flowAt(q.F, q.Fi || inv(q.F)) : q.swipeDir, q.swipeDir, 1 - Math.exp(-dt / STEER_TAU));
     q.F = frameAt(ORIGIN, [Math.cos(a), Math.sin(a), 0]);
     q.Fi = inv(q.F);
+    // (and off the center or the cusp that it went round, whose `len` is an angle. Until Tue 29 Dec 2026 it went on round the place of the screen where that had been, 0.2 to 0.7 of a unit beside any center of the pattern)
+    if (q.orbit || q.horo) Object.assign(q, { orbit: false, p: null, horo: false, X: null, len: 0 });
     q.lap = null;
     q.blend = null;
   }

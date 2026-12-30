@@ -67,7 +67,7 @@ test('a canvas that was wiped for another picture has none standing on it: the n
 function laid(sig, print, zoom, isBrief) {
   const said = { points: 0, closed: 0, ground: null, inks: new Set() };
   class Path { n = 0; moveTo() { this.n++; said.points++; } lineTo() { this.n++; said.points++; } quadraticCurveTo() { this.n++; said.points++; } arc() {} rect() {} closePath() { if (this.n > 200) said.closed++; } }
-  const make = () => new Proxy({ measureText: () => ({ width: 24 }), createRadialGradient: () => ({ addColorStop() {} }), getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(4 * w * h).fill(90) }), fill(path) { if (!path) said.ground ??= this.fillStyle; else said.inks.add(String(this.fillStyle)); } }, { get: (o, k) => o[k] ?? (() => {}), set: (o, k, v) => { o[k] = v; return true; } });
+  const make = () => new Proxy({ measureText: () => ({ width: 24 }), createRadialGradient: () => ({ addColorStop() {} }), createLinearGradient: () => ({ addColorStop() {} }), getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(4 * w * h).fill(90) }), fill(path) { if (!path) said.ground ??= this.fillStyle; else said.inks.add(String(this.fillStyle)); } }, { get: (o, k) => o[k] ?? (() => {}), set: (o, k, v) => { o[k] = v; return true; } });
   const was = swapGlobals({ Path2D: Path, document: { createElement: () => ({ getContext: make }) } });
   try {
     const m = makeModel(parseSignature(sig)), feats = featuresOf(m), G = euclidChartGeom('inverted', 1300, 800, { subtype: 'wallpaper', zoom, riemannView: defaultRiemannView('wallpaper', 'inverted') });
