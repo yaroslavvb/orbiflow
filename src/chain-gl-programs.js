@@ -168,9 +168,11 @@ export function createStrandPrograms({ gl: contextOf, asyncCompile, corners, tak
   function bring(isDrawn = false) {
     if (!isOpen || isRefused) { isReady = false; return; }
     const turns = turnsOf(contextOf()), was = isReady;
-    // (what the card built on an earlier visit takes it next to nothing now, and is made in the picture)
-    for (const one of hasStood ? laterDraws.filter((it) => isDue(it) && !turns.isKnown(it.key)) : []) {
+    // (what the card built on an earlier visit takes it next to nothing now, and is made in the picture. So is what the system has kept, and that is off the list with it: what the page thinks of the card's pace may
+    // change with the next long picture, and the 2D canvas had the pane again for four of them, 0.3 s after the card had drawn a surface that was pressed)
+    for (const one of hasStood ? laterDraws.filter((it) => isDue(it) && !turns.isMet(it.key)) : []) {
       laterDraws.splice(laterDraws.indexOf(one), 1);
+      if (turns.isKnown(one.key)) continue;
       owed.add(one);
       turns.add({ ...one, last: false, draw: () => (one.way === 'canvas' && isShown() ? false : one.draw()) });     // (over a canvas that is shown the picture makes it itself)
     }

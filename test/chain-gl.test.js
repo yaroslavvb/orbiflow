@@ -977,7 +977,8 @@ test('at rest what the short list is drawn with has its first draws onto the can
 });
 test('and where the system has kept what is built of them they all go under one picture, and a press that comes before that waits for none of them', async (t) => {
   const { firstOfPress, linkedForPress } = await import('../src/plan-pane.js'), { thePace } = await import('../src/first-draw.js');
-  t.mock.method(thePace, 'isKept', () => true);
+  let isKept = true;
+  t.mock.method(thePace, 'isKept', () => isKept);
   const { gl, turns, next, chain } = onColdCard(t), kinds = { canvas: 'canvas', [gl.RGBA8]: 'shown', [gl.SRGB8_ALPHA8]: 'light' }, taken = () => { next(); return turns.splice(0).flatMap(({ drew }) => drew.map(({ into }) => kinds[into])); };
   chain.foresee({ kind: 'E', chart: 'plane' });
   chain.open();
@@ -988,9 +989,13 @@ test('and where the system has kept what is built of them they all go under one 
   assert.deepEqual(await upTo(chain.linkAll), [], 'linked, and drawn with by nobody yet');
   chain.foresee({ kind: 'E', chart: 'plane', weave: [{}] });
   assert.ok(chain.isReady(), 'the Weave, pressed now, is the card\'s: its first draw is made in its first picture');
+  isKept = false;
+  chain.foresee({ kind: 'E', chart: 'plane', weave: [{}] });
+  assert.ok(chain.isReady(), 'and it stays the card\'s, whatever the page thinks of the card\'s pace a moment later');
+  isKept = true;
   let again = 0;
   const rests = (how) => upTo(() => chain.firstDraw(firstOfPress({ kind: 'E', chart: 'plane', ...how }), { links: linkedForPress({ kind: 'E', chart: 'plane' }), paintAgain(under) { again++; under(); return true; } }));
-  assert.deepEqual([await rests(), again], [Array(5).fill('canvas'), 1], 'those of the short list');
+  assert.deepEqual([await rests(), again], [Array(4).fill('canvas'), 1], 'those of the short list but the Weave\'s own, which its picture has made');
   assert.deepEqual([(await rests({ whole: true })).sort(), again], [['canvas', 'canvas', 'light', 'light', 'light'], 2], 'and of the long one: the marks, and the three of the picture of one piece');
 });
 
