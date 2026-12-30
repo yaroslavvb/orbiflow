@@ -68,6 +68,15 @@ function pantsIn(st, geo, { geo: its, domPants, len }) {
   return { M: pantsFrom(its, held.root, S ? mul(S, view) : view)[domPants], on };
 }
 
+/**
+ * Where that pair stands for a piece of the shape that the surface has now as well as for one of a moment ago, told from the same tile for the two (fluid-domain-slide.js): from the one that the slider's hold goes by, though the page has the
+ * picture told from another one since.
+ */
+export function standsAt(model, domain) {
+  const { st } = model, geo = model.geo || geometry(st), held = st._held, isNow = domain.geo?._cutsVer === geo._cutsVer;
+  return isNow && held?.step && held.now === st.view ? pantsFrom(geo, held.root, mul(st.view, inv(held.step)))[domain.domPants] : pantsIn(st, geo, domain).M;
+}
+
 /** Points of the picture by which a travel is measured: its middle and four round it. */
 const RING_06 = [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]];
 const RING_14 = [[0, 0], [1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]];
