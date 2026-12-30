@@ -288,11 +288,16 @@ export function hexagonsOf({ ref }, { st, geo }) {
     return { T, keep, slide, last: slide.findLastIndex((s) => s !== null), seams: H.w, out: p.map((e, i) => (e.c !== undefined && st.cuts[e.c].open ? H.end[i].n : null)), word: [...T, ...slide.map((s) => (s ? s.shift : 0))].join() };
   });
 }
+/** What a body keeps for a slider, which asks for all of its points in each picture. sides: which hexagon each of them goes with, and which side of it, y + 1 for its front and -1 - y for its back; its: the tiles that they lie on, and which of these each one does; Q: inHexagons. */
+function keptOf(body) {
+  const { tiles: { list }, tile, n } = body, its = [...new Set(tile)], of = new Map(its.map((t, k) => [t, k]));
+  return (body.kept ??= { words: [], Q: new Float64Array(3 * n), sides: Int16Array.from(tile, (t) => (list[t].par ? -1 - list[t].y : list[t].y + 1)), its, slot: Uint16Array.from(tile, (t) => of.get(t)) });
+}
 /** Where each point of the body lies in its own hexagon, in that hexagon's frame, as the model has it: three numbers a point. (They are kept, and are the body's own.) */
 export function inHexagons(body, model) {
-  const { tiles: { list }, tile, n } = body, hexagons = hexagonsOf(body, asItStands(model)), kept = (body.kept ??= { words: [], Q: new Float64Array(3 * n) }), words = hexagons.map((H) => H && H.word), anew = words.map((w, y) => w !== kept.words[y]);
+  const { n } = body, hexagons = hexagonsOf(body, asItStands(model)), kept = body.kept ?? keptOf(body), words = hexagons.map((H) => H && H.word), anew = words.map((w, y) => w !== kept.words[y]);
   // (a slider changes the hexagons beside its cut: of the others it is known from the step before)
-  if (anew.includes(true)) for (let i = 0; i < n; i++) { const { y, par } = list[tile[i]]; if (anew[y]) pointIn(body, hexagons[y], par ? -1 : 1, i, kept.Q, 3 * i); }
+  if (anew.includes(true)) for (let i = 0; i < n; i++) { const s = kept.sides[i], y = (s < 0 ? -s : s) - 1; if (anew[y]) pointIn(body, hexagons[y], s < 0 ? -1 : 1, i, kept.Q, 3 * i); }
   kept.words = words;
   return kept.Q;
 }
@@ -304,15 +309,22 @@ export function inHexagons(body, model) {
  *   whole   in one lift, and `worth`: with the colours of that (standOn)
  */
 export function placesOf(body, model, { uv = null, places = null, whole = false, worth = null } = {}) {
-  const Q = inHexagons(body, model), { at, home } = standOn(body, model, whole, worth), { tile, n } = body;
-  if (!places) uv ??= new Float32Array(2 * n);
-  let last = -1, M = null;
-  for (let i = 0, k = 0; i < n; i++, k += 3) {
-    if (tile[i] !== last) M = at(last = tile[i]);
-    const x = Q[k], y = Q[k + 1], z = Q[k + 2], X = M[0] * x + M[1] * y + M[2] * z, Y = M[3] * x + M[4] * y + M[5] * z, Z = M[6] * x + M[7] * y + M[8] * z;
-    if (places) { places[k] = X; places[k + 1] = Y; places[k + 2] = Z; } else { const q = 1 / (1 + Z); uv[2 * i] = X * q; uv[2 * i + 1] = Y * q; }
-  }
+  const Q = inHexagons(body, model), { at, home } = standOn(body, model, whole, worth), { n, kept: { its, slot } } = body, M = new Float64Array(9 * its.length);
+  its.forEach((t, k) => M.set(at(t), 9 * k));
+  if (places) for (let i = 0; i < n; i++) carried(Q, 3 * i, M, 9 * slot[i], places, 3 * i); else flattened(Q, n, slot, M, uv ??= new Float32Array(2 * n));
   return { uv, places, home };
+}
+/** The place in Q at i by the motion in M at m, into `out` at o. */
+function carried(Q, i, M, m, out, o) {
+  const x = Q[i], y = Q[i + 1], z = Q[i + 2];
+  out[o] = M[m] * x + M[m + 1] * y + M[m + 2] * z; out[o + 1] = M[m + 3] * x + M[m + 4] * y + M[m + 5] * z; out[o + 2] = M[m + 6] * x + M[m + 7] * y + M[m + 8] * z;
+}
+/** All of them in the Poincaré disc, each by the motion that its slot has. (A loop over numbers alone, so that the engine has it fast from the first pictures of a slider on) */
+function flattened(Q, n, slot, M, uv) {
+  for (let i = 0, k = 0; i < n; i++, k += 3) {
+    const m = 9 * slot[i], x = Q[k], y = Q[k + 1], z = Q[k + 2], q = 1 / (1 + (M[m + 6] * x + M[m + 7] * y + M[m + 8] * z));
+    uv[2 * i] = (M[m] * x + M[m + 1] * y + M[m + 2] * z) * q; uv[2 * i + 1] = (M[m + 3] * x + M[m + 4] * y + M[m + 5] * z) * q;
+  }
 }
 /** The seams that a point goes over on its way (pointIn). */
 const _over = new Int8Array(16);

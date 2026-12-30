@@ -36,28 +36,65 @@ export function nearCopies(model, rule, mesh, home, ready = null, handed = false
     if (wanted.every((k) => by.has(k))) break;
   }
   if (!wanted.every((k) => by.has(k))) return null;
-  // (a copy is chosen by a triangle's middle: the least height over the picture's middle is the nearest)
-  const of = new Uint16Array(tri.length / 3), runs = [];
-  let far = 1;
+  const of = new Uint16Array(tri.length / 3), runs = [], stood = { runs: 0, far: 1 };
   made.parts.forEach(({ first, count, start, from }, k) => {
-    const list = by.get(wanted[k]), base = 3 * from, seen = new Map();
-    for (let i = first; i < first + count; i += 3) {
-      const a = base + 3 * tri[i], b = base + 3 * tri[i + 1], c = base + 3 * tri[i + 2];
-      const x = places[a] + places[b] + places[c], y = places[a + 1] + places[b + 1] + places[c + 1], z = places[a + 2] + places[b + 2] + places[c + 2];
-      let best = Infinity, at = 0;
-      for (let j = 0; j < list.length; j++) { const M = list[j], h = M[6] * x + M[7] * y + M[8] * z; if (h < best) { best = h; at = j; } }
-      let run = seen.get(at);
-      if (run === undefined) { run = runs.length; seen.set(at, run); runs.push({ from, start, M: list[at], first: 0, count: 0 }); }
-      of[i / 3] = run; runs[run].count += 3;
-      const M = list[at];
-      for (const o of [a, b, c]) { const h = M[6] * places[o] + M[7] * places[o + 1] + M[8] * places[o + 2]; if (h > far) far = h; }
-    }
+    const list = by.get(wanted[k]), up = new Float64Array(3 * list.length), runOf = new Int32Array(list.length).fill(-1);
+    list.forEach((M, j) => { up[3 * j] = M[6]; up[3 * j + 1] = M[7]; up[3 * j + 2] = M[8]; });
+    choose(tri, places, first, first + count, 3 * from, up, runOf, of, stood);
+    runOf.forEach((run, j) => { if (run >= 0) runs[run] = { from, start, M: list[j] }; });
   });
-  const out = new tri.constructor(tri.length), put = [];
-  let first = 0;
-  runs.forEach((run, k) => { run.first = put[k] = first; first += run.count; });
-  for (let i = 0; i < of.length; i++) { const o = put[of[i]]; out[o] = tri[3 * i]; out[o + 1] = tri[3 * i + 1]; out[o + 2] = tri[3 * i + 2]; put[of[i]] += 3; }
-  return { tri: out, places, parts: runs.map(({ from, start, M, first: f, count }) => ({ from, first: f, count, start, at: mul(back, M) })), reach: Math.acosh(far) };
+  const counts = new Int32Array(runs.length), firsts = new Int32Array(runs.length), out = sorted(tri, of, counts, firsts);
+  return { tri: out, places, parts: runs.map(({ from, start, M }, k) => ({ from, first: firsts[k], count: counts[k], start, at: mul(back, M) })), reach: Math.acosh(stood.far) };
+}
+// (The two loops over the triangles have numbers alone, and are functions of their own: a slider asks for all of them again in each picture, and so the engine has them fast from the first ones on)
+/**
+ * Which copy each of a part's triangles is read off: the one in which its middle stands nearest over the picture's, by the least height; of two that have it at one height the first. up: what gives the height of a place in each copy,
+ * three numbers. `of` is told the run of each triangle: the copies are numbered as they come, runOf, after those of the parts before (stood.runs); and stood.far, how high the farthest place stands.
+ *
+ * Its neighbour's copy is asked first, and beside that only those that can have it nearer still: each copy has one place of the part over the picture's middle, and one whose place is twice as far from the neighbour's as the triangle
+ * is, or farther, is no nearer to the triangle than that. (A dozen copies stand about, and one to three of them are asked. Until Wed 30 Dec 2026 it was all of them for each triangle, a quarter of all that a slider had 5555 work out)
+ */
+function choose(tri, places, first, end, base, up, runOf, of, stood) {
+  const known = [besideOf(up, 0)], n = runOf.length - 1;
+  let { runs, far } = stood, at = 0, { its, apart } = known[0];
+  for (let i = first, t = first / 3; i < end; i += 3, t++) {
+    const a = base + 3 * tri[i], b = base + 3 * tri[i + 1], c = base + 3 * tri[i + 2];
+    const ax = places[a], ay = places[a + 1], az = places[a + 2], bx = places[b], by = places[b + 1], bz = places[b + 2], cx = places[c], cy = places[c + 1], cz = places[c + 2];
+    const x = ax + bx + cx, y = ay + by + cy, z = az + bz + cz, long = z * z - x * x - y * y;
+    let best = up[3 * at] * x + up[3 * at + 1] * y + up[3 * at + 2] * z, to = at;
+    // (cosh of twice as far, and a little more, for the last digits)
+    const twice = long > 0 ? 2.000002 * best * best / long - 0.999999 : Infinity;
+    for (let k = 0; k < n && apart[k] < twice; k++) {
+      const j = its[k], h = up[3 * j] * x + up[3 * j + 1] * y + up[3 * j + 2] * z;
+      if (h < best || (h === best && j < to)) { best = h; to = j; }
+    }
+    if (to !== at) { at = to; ({ its, apart } = known[at] ??= besideOf(up, at)); }
+    if (runOf[at] < 0) runOf[at] = runs++;
+    of[t] = runOf[at];
+    // (the heights of its corners come to `best` together, and none is under 1: most triangles have none that can be the highest)
+    if (best <= far + 1.9) continue;
+    const p = up[3 * at], q = up[3 * at + 1], r = up[3 * at + 2], ha = p * ax + q * ay + r * az, hb = p * bx + q * by + r * bz, hc = p * cx + q * cy + r * cz;
+    if (ha > far) far = ha;
+    if (hb > far) far = hb;
+    if (hc > far) far = hc;
+  }
+  stood.runs = runs; stood.far = far;
+}
+/** The other copies by how far the place that each has over the picture's middle lies from that of the copy k, the nearest first: their numbers, and cosh of how far. */
+function besideOf(up, k) {
+  const from = (j) => up[3 * k + 2] * up[3 * j + 2] - up[3 * k] * up[3 * j] - up[3 * k + 1] * up[3 * j + 1], all = Array.from({ length: up.length / 3 }, (_, j) => [from(j), j]);
+  all.splice(k, 1);
+  all.sort((a, b) => a[0] - b[0]);
+  return { its: Int32Array.from(all, ([, j]) => j), apart: Float64Array.from(all, ([far]) => far) };
+}
+/** The triangles run by run: where each run begins, and how many numbers it has. */
+function sorted(tri, of, counts, firsts) {
+  const out = new tri.constructor(tri.length);
+  for (let i = 0; i < of.length; i++) counts[of[i]] += 3;
+  for (let k = 1; k < firsts.length; k++) firsts[k] = firsts[k - 1] + counts[k - 1];
+  const put = firsts.slice();
+  for (let i = 0, j = 0; i < of.length; i++, j += 3) { const o = put[of[i]]; out[o] = tri[j]; out[o + 1] = tri[j + 1]; out[o + 2] = tri[j + 2]; put[of[i]] = o + 3; }
+  return out;
 }
 
 /** How far from the middle of the picture the places of a printed mesh lie, as they are laid in its own disc: M from there to the picture. */
