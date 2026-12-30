@@ -65,6 +65,8 @@ import {
 import { cusped, geometry } from '../src/tree.js';
 import { tilesWithin } from '../src/tile-walk.js';
 import { scene } from '../src/pattern.js';
+import { discCell } from '../src/domain-cell.js';
+import { sceneByFeature } from '../src/scene-by-feature.js';
 import { fluidSubstepsForQueue, buildSubstepSplatQueue } from '../src/fluid-domain-splats.js';
 import { buildJets, jetPackets } from '../src/jets.js';
 import { rng } from './support.js';
@@ -1253,6 +1255,29 @@ test('and it stays whole at the ends of every Length and Twist of four, six and 
       assert.equal(notWhole(baseFluidDomain(m)), '', `${n}, cut ${ids[k]} at ${value}`);
     }
   }
+});
+
+// (`QUEUE.md`, item 23, had it from Sun 13 to Tue 29 Dec 2026 that the folding painter gives the two corners of ∗22∗ each other's colors, so that they change where the other painter takes over in a zoom. The page of that Sunday, 04:17, does not
+//  do so, nor any since that was asked: 44 surfaces in the Voronoi and the Pebbles, on the disc and on Klein's chart, changed no cell by more than their lines' width. This is what holds it)
+test('the piece that the folding painter bakes has each corner and each cone point where the plane has it: on every surface with two mirrors or two corners, with its sliders moved', () => {
+  const nearest = (list, p) => list.reduce((best, c) => { const d = c.port && !c.corner ? Infinity : dist(c.p, p); return d < best.d ? { f: c.f, d } : best; }, { f: -1, d: Infinity }), rand = rng(23);
+  let surfaces = 0, places = 0;
+  for (const sig of [...FAMOUS.entries.map((e) => e.ascii || e.id), '*22**', '*22*22', '*23*23', '*22*33', 'o*22', '*222*', '2*22*', '*33*', '*24*', '*32*', '*2223*', 'x*22', '*22*234']) {
+    let m = null;
+    try { m = makeModel(parseSignature(sig)); } catch { continue; }
+    if (m.kind !== 'H' || !((m.st.B || 0) > 1 || (m.st.corners || []).length > 1)) continue;
+    for (const c of cutsOf(m)) if (c.len) { setLen(m, c.id, c.len * (0.8 + 0.6 * rand())); if (c.tw !== undefined) setTw(m, c.id, 0.6 * rand() - 0.3); }
+    const base = baseFluidDomain(m), P = picToDomMatrix(m, base).M, feats = featuresOf(m);
+    const plane = sceneByFeature(scene(m, 4.4, { cache: false }), m, feats, new Map(feats.map((x) => [x.key, x])), []).cones, cell = discCell({ model: m, W: 1180, H: 820, collar: [], marks: true }, base, 1024, false, 1).cones;
+    surfaces++;
+    for (let i = 0; i < 40; i++) {
+      const r = 1.6 * Math.sqrt((i + 0.5) / 40), a = 2.399963 * i, x = [Math.sinh(r) * Math.cos(a), Math.sinh(r) * Math.sin(a), Math.cosh(r)], want = nearest(plane, x), got = nearest(cell, foldPoint(base, apply(P, x)).q);
+      if (!(want.d < 2)) continue;
+      assert.ok(want.f === got.f && Math.abs(want.d - got.d) < 1e-3, `${sig}: at place ${i} the feature ${want.f} is ${want.d.toFixed(3)} away, and in the piece ${got.f} is ${got.d.toFixed(3)}`);
+      places++;
+    }
+  }
+  assert.ok(surfaces > 35 && places > 1000, `${surfaces} surfaces, ${places} places`);
 });
 
 // The walk for the whole piece asks this of some 25,000 tiles at each step of a slider. With a look at each of the 78 corners it was half of what seven handles took there, and a Length was dragged with a jerk (found as the pass was read, Sat 26 Dec 2026).

@@ -235,9 +235,12 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   /**
    * How wide the painters' px is, [so much of the plane's unit, 0 to 1]. In a picture of the hyperbolic plane what is held to so many px is another width of the
    * surface at each place, and the figure, which is read off several copies, and at rest off several pictures, would have a step where one meets the next. So it is
-   * held to what it has in the middle of the Pattern, everywhere (0), and goes over to what the Pattern has as the copies come (1).
+   * held to what it has in the middle of the Pattern, everywhere (0), and goes over to what the Pattern has as the copies come (1). null: they are the picture's own px.
    */
   function penOf(way, tile = 0) {
+    // (a flat shape under the scissors has a picture of its own, painted in their small pane, besidePane: held to that pane's px a line was three times as wide on the shape as in the picture that the whole stage has without them, and Voronoi's
+    // band on o twice, for it is no wider than it is far from the edge of its piece. Until Tue 29 Dec 2026 all of them swelled as the scissors came on)
+    if (way === 'repeat' && page.layout.decomposing && !runsOn(page.print.kind)) { const s = stage.side?.() || PLAIN; return [1 / flatFit(s, s, disc), 0]; }
     if (shape?.kappa !== 1 || isFlow(page.print.kind) || !['own', 'close', 'pane', 'tile', 'round'].includes(way)) return null;
     const unit = unitOf(), b = way === 'tile' || way === 'round' ? Math.min(1, Math.round(PENS * tile / MOST_OUT) / PENS) : 0;
     // (the scissors' pane is in sight, and small. Half its own px: neither its lines too thin nor the figure's too thick)
@@ -1171,7 +1174,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   return {
     reset, paint, unfold, changes, chart, through, painterCame, warms,
     /** How wide the painters' px is in the picture that is drawn next (penOf). */
-    px: () => (cell && !rule && page.print.torusMode === 'paint' && laid?.pen) || null,
+    // (of a flat shape under the scissors for its own picture alone: the one in their pane, which is in sight, has that pane's)
+    px: () => (cell && !rule && page.print.torusMode === 'paint' && (forShape || laid?.way !== 'repeat') && laid?.pen) || null,
     /** And is a weave there strand by strand, each in one colour? */
     inStrands: () => !!cell && !rule && page.print.torusMode === 'paint' && !!laid?.strands && (forShape || !besidePane(laid)),
     /** Is it to be had in both, for Unfold is open and goes over from the one to the other? */

@@ -1,4 +1,4 @@
-// open-space.js — open horizontal space beside the floating controls card on wide bleed windows.
+// open-space.js — open horizontal space beside the floating controls card on wide bleed windows; and a pane's place on the page.
 
 import { straightRim, isSheetChart } from './chart-kinds.js';
 import { isStripChart } from './strip-chart.js';
@@ -15,6 +15,19 @@ export function isOpenCenteredView({ kind = 'H', chart = 'disc', sphereChart = '
   if (kind === 'S') return sphereChart !== 'stereo' && !isSheetChart(sphereChart);
   if (kind === 'E') return euclidChart !== 'plane' || kept;
   return !straightRim(chart) && !isStripChart(chart);
+}
+
+/** How far a board stands from its place while it slides from one surface to the next (page-catalog.js, bookGo), px: its own transform says it. */
+export const slidBy = (board) => Number(/translate3d\(([-\d.]+)px/.exec(board?.style?.transform ?? '')?.[1] ?? 0);
+
+/**
+ * The box of a pane's canvas on the page, as it stands when no board slides. The next surface comes while the board is a whole width out, the bar over it changes its height then, and the panes read their places anew. Until Tue 29 Dec
+ * 2026 they kept what they read there: after an arrow through the book the Surface's figure stood 180 px beside its place next to the controls, 7 % too large in the laptop's window inside Spacesheep's frame and 3 to 17 % too small on the
+ * Pixel 10, and leapt to its own as a hand came down.
+ */
+export function restingBox(canvas) {
+  const { left, top, width, height } = canvas.getBoundingClientRect();
+  return { left: left - slidBy(canvas.closest?.('.slot-main')), top, width, height };
 }
 
 /**
@@ -41,7 +54,7 @@ export function openCanvasBounds(canvas, width, height) {
   if (!app || typeof app.getBoundingClientRect !== 'function') {
     return { openW: W, cx: W / 2, shiftX: 0 };
   }
-  const cr = canvas.getBoundingClientRect();
+  const cr = restingBox(canvas);
   const ar = app.getBoundingClientRect();
   if (!(ar.width > 0 && ar.left > cr.left + 1 && ar.left < cr.left + W - 1)) {
     return { openW: W, cx: W / 2, shiftX: 0 };

@@ -1527,7 +1527,7 @@ export function scene(model, R, opts = null) {
  * Local playable-generator lookup around a single hyperbolic point `pt` (used on hover/tap
  * when the full scene is stale or skipped, e.g. bare Jets in UHP, so hovering or clicking a
  * generator never triggers a full viewport scene walk; and for how the mark at a point lies: commas.js, markHeadingAt).
- * Returns `{ cones, corners, ideal }` within `reach` of `pt`, a point with its frame `T` as scene() has it, or `null` if
+ * Returns `{ cones, corners, ideal, tips }` within `reach` of `pt`, a point with its frame `T` as scene() has it, or `null` if
  * the local walk cannot complete and callers should fall back.
  */
 export function playableNearH(model, pt, reach) {
@@ -1537,9 +1537,14 @@ export function playableNearH(model, pt, reach) {
   const tiles = tilesAroundPoint(geo, pt, rClamped + 0.35, 320);
   if (!tiles) return null;
   const meta = geo._sceneMeta || getSceneMeta(geo, st);
-  const cones = [], corners = [], ideal = [];
+  const cones = [], corners = [], ideal = [], tips = [];
   const sc = acquireSceneScratch();
-  const { seenP, seenK, seenI, v3, hm } = sc;
+  const { seenP, seenK, seenI, seenJ, v3, hm } = sc;
+  /** Where the copy Ma has the ideal point X of the cusp, or the corner, numbered `key`; null: it is told already. */
+  const newIdeal = (seen, key, X, Ma) => {
+    v3[0] = Ma[0] * X[0] + Ma[1] * X[1] + Ma[2] * X[2]; v3[1] = Ma[3] * X[0] + Ma[4] * X[1] + Ma[5] * X[2]; v3[2] = Ma[6] * X[0] + Ma[7] * X[1] + Ma[8] * X[2];
+    return seen.add(key, 0, horoMarkInto(hm, v3)) ? [v3[0], v3[1], v3[2]] : null;
+  };
   const zNear = Math.cosh(rClamped + 0.05);
   const px0 = pt[0], py0 = pt[1], pz0 = pt[2];
   try {
@@ -1550,7 +1555,7 @@ export function playableNearH(model, pt, reach) {
       for (let i = 0; i < activeEnds.length; i++) {
         const em = activeEnds[i];
         if (em.isCorner) {
-          if (em.isCornerCusp) continue;
+          if (em.isCornerCusp) { const X = newIdeal(seenJ, em.k, em.cornerX, Ma); if (X) tips.push({ k: em.k, X }); continue; }
           const cp = par === 0 ? em.cornerP0 : em.cornerP1;
           const px = m0 * cp[0] + m1 * cp[1] + m2 * cp[2];
           const py = m3 * cp[0] + m4 * cp[1] + m5 * cp[2];
@@ -1569,18 +1574,13 @@ export function playableNearH(model, pt, reach) {
             if (seenP.addXYZ(em.f, 0, px, py, pz, TileSet.slack(pz))) cones.push({ f: em.f, T: par === 1 ? mul9(Ma, em.T1) : em.T0 ? mul9(Ma, em.T0) : Ma.slice(), p: [px, py, pz] });
           }
         } else if (em.kind === CUSP) {
-          const Xv = par === 0 ? em.X0 : em.X1;
-          const ix = m0 * Xv[0] + m1 * Xv[1] + m2 * Xv[2];
-          const iy = m3 * Xv[0] + m4 * Xv[1] + m5 * Xv[2];
-          const iz = m6 * Xv[0] + m7 * Xv[1] + m8 * Xv[2];
-          v3[0] = ix; v3[1] = iy; v3[2] = iz;
-          horoMarkInto(hm, v3);
-          if (seenI.add(em.f, 0, hm)) ideal.push({ f: em.f, X: [ix, iy, iz] });
+          const X = newIdeal(seenI, em.f, par === 0 ? em.X0 : em.X1, Ma);
+          if (X) ideal.push({ f: em.f, X });
         }
       }
     }
   } finally {
     _scenePool.push(sc);
   }
-  return { cones, corners, ideal };
+  return { cones, corners, ideal, tips };
 }

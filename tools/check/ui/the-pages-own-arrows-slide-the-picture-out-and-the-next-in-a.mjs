@@ -1,3 +1,4 @@
+import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import { section, ok, waitFrames, openBare, state, rest } from '../harness.mjs';
 
 section('his note of Sun 6 Dec 2026, 16:22: the page\'s own arrows slide the picture out and the next in; a sweep across the page\'s head does the same', async () => {
@@ -79,3 +80,30 @@ section('his note of Sun 6 Dec 2026, 16:22: the page\'s own arrows slide the pic
     await rc.close();
   }
 }, 8);
+
+// (`QUEUE.md`, item 72, met in the night of Mon 28 Dec 2026.) The next surface comes while the board is a whole width out, the bar over it changes its height then, and the panes read their places anew. Until Tue 29 Dec 2026 they kept what
+// they read there: the figure stood 180 px beside its place next to the controls, 7 % too large in the laptop's window inside Spacesheep's frame, 3 to 17 % too small on the Pixel 10, and leapt to its own as a hand came down.
+section('an arrow through the book brings a figure to the place and the size that its own address gives it, on each of his screens', async () => {
+  /** Where the page takes the Surface and the Pattern to stand, beside where they do, px; how large the figure is, and how far it is put aside for the controls. */
+  const stands = (pg) => pg.evaluate(() => {
+    const { stage, disc } = window.orbiflow, off = (its, id) => Math.round(its.rect().left - document.getElementById(id).getBoundingClientRect().left);
+    return { sig: window.orbiflow.state().sig, radius: Math.round(stage.figurePx()), aside: Number(stage.camera().shiftX.toFixed(3)), stage: off(stage, 'c3'), disc: off(disc, 'c2') };
+  });
+  for (const id of ['laptop-frame', 'laptop', 'ipad-chrome', 'pixel-10']) {
+    const device = pickDevices(id)[0], { ctx, page: P } = await openBare(contextOf(device), 'k=3*2&print=chain&tab=surface'), bad = [], came = [];
+    await rest(P);
+    await P.evaluate(() => window.orbiflow.famous.tree()); await P.waitForFunction(() => window.orbiflow.famous.where()?.n > 10);
+    for (let i = 0; i < 2; i++) {
+      await P.keyboard.press('ArrowLeft'); await waitFrames(P, 4);
+      await P.waitForFunction(() => !window.orbiflow.famous.sliding().on, null, { timeout: 8000 }); await rest(P); await waitFrames(P, 20);
+      const by = await stands(P), { ctx: xc, page: Q } = await openBare(contextOf(device), (await P.evaluate(() => location.hash)).slice(1));
+      await rest(Q); await waitFrames(Q, 20);
+      const own = await stands(Q);
+      came.push(`${by.sig} ${by.radius} px`);
+      if (JSON.stringify(by) !== JSON.stringify(own)) bad.push(`${JSON.stringify(by)}, and by its own address ${JSON.stringify(own)}`);
+      await xc.close();
+    }
+    ok(!bad.length && new Set(came).size === 2, `${device.name}: two arrows, and each figure stands where its own address has it, and as large`, bad.length ? bad.join('; ') : `(${came.join(', ')})`);
+    await ctx.close();
+  }
+}, 12);

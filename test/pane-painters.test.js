@@ -268,6 +268,19 @@ test('past 16 times the pane hands the shutter the deep camera, with a print\'s 
   assert.equal(painted, 0, 'nothing is painted for a shutter that stays shut');
 });
 
+// (QUEUE.md, item 65. The canvas laid the shade over the exposed picture itself until Tue 29 Dec 2026, by a law of its own)
+test('the pane asks the shutter for the ball\'s shade over what the canvas has painted on Riemann\'s sphere, a drawing\'s ground not among it, and never on the projective chart, whose disc is no ball', async (t) => {
+  const D = await withDisc(t, makeGL()), chain = D.getChainGL(), asked = [];
+  Object.assign(chain, { isReady: () => true, setVisible() {}, prepare2DTargets() {}, blurInfo: () => ({ blurActive: false }), opens2D: () => true, blurCanvas2D: (a) => { asked.push([a.euclidChart, !!a.shade]); return true; } });
+  D.kind = 'E'; D.setEuclidSubtype('wallpaper');
+  for (const chart of ['riemann', 'proj']) for (const drawing of [false, true]) {
+    D.setChart(chart);
+    D.draw({ kind: 'E', chart, colors: ['#345'], names: null, collar: [], marks: false, scene: { cones: [], lines: [], segs: [], glides: [], rims: [] }, useDomainGL: false, ...(drawing && { fluid: true, underPaint() {}, underLent: true }),
+      motion: { kind: 'E', X: { k: 0, br: 2, bi: 0 }, open: 1 / 60, step: 1 / 60, frameT: 1 / 60, passes: 2, taps: 12 } });
+  }
+  assert.deepEqual(asked, [['riemann', true], ['riemann', false], ['proj', false], ['proj', false]]);
+});
+
 // His ask of Wed 23 Dec 2026, 12:40: "problems with rendering speed, drops in frames, hitches". The globe's programs are made warm while a picture rests, by a
 // pixel that is drawn on the canvas itself, and a canvas keeps nothing of a picture that has been shown: the pattern was gone from the screen until it was drawn
 // again, 40 to 135 ms later where Chrome draws in software, once in a visit (3333 typed over a flat symbol in the half-plane).

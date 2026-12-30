@@ -192,7 +192,9 @@ export function createWayMatrix({ deps, picks, getTcBase, buildOrbifoldWays }) {
       const Ms = from(cands);
       if (Ms) return Ms;
     }
-    return null;
+    // (22× drawn out: its group is told by the shorter glide, the one across, and no generator of the list is the crosscap's own. Until Tue 29 Dec 2026 × lit nothing there)
+    const own = want === 'glide' && m.kind === 'E' ? glideNear(m, place) : null;
+    return own && toDomIso(m, picToDomMatrix(m, base), glideAt(m, own));
   }
 
   /** The place a way is named after, where it is one place's own (the turn about Q3, the horocycle of R∞, the mirror ∗): its id, or null. */

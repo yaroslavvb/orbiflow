@@ -24,7 +24,7 @@ function makeFakeCtx() {
     ops,
     save() {}, restore() {}, setLineDash() {}, beginPath() {}, closePath() {}, clip() {},
     moveTo() {}, lineTo() {}, arc() {}, rect() {},
-    createRadialGradient: () => ({ addColorStop() {} }),
+    createRadialGradient: () => ({ addColorStop() {} }), createLinearGradient: () => ({ addColorStop() {} }),
     globalAlpha: 1, lineWidth: 1, strokeStyle: '', fillStyle: '', font: '', textAlign: '', textBaseline: '',
     stroke(p) { if (p?.ops) rec('S', this.strokeStyle, this.globalAlpha, p.ops); },
     fill(p) { if (p?.ops) rec('F', this.fillStyle, this.globalAlpha, p.ops); },

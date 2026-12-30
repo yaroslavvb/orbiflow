@@ -86,6 +86,22 @@ test('openCanvasBounds falls back to full width outside a DOM bleed layout', () 
   assert.deepEqual(openCanvasBounds(null, 1376, 894), { openW: 1376, cx: 688, shiftX: 0 });
 });
 
+// (`QUEUE.md`, item 72: from 3∗2 to ∗332 by an arrow through the book the figure was 624 px high in the laptop's window inside Spacesheep's frame, and 580 in a page of its own. The next surface comes while the board is a whole width out,
+//  and what was read of the pane's place there was kept: until Tue 29 Dec 2026 no free room beside the controls on a wide window, and on the Pixel 10 ten px of what is no control of its own)
+test('the free room beside the controls is the same wherever a board stands on its way from one surface to the next', (t) => {
+  const el = (left, width, more = {}) => ({ getBoundingClientRect: () => ({ left, top: 0, width, height: 1082, right: left + width, bottom: 1082 }), ...more });
+  for (const [k, v] of Object.entries({ document: null })) { const was = Object.getOwnPropertyDescriptor(globalThis, k); globalThis[k] = v; t.after(() => { if (was) Object.defineProperty(globalThis, k, was); else delete globalThis[k]; }); }
+  for (const [W, H, home, app, bleed] of [[1325, 1082, 0, 1008, true], [1705, 1082, 0, 1345, true], [1376, 894, 0, 1016, true], [421, 421, 11, 0, true], [421, 421, 11, 0, false]]) {
+    globalThis.document = { documentElement: { classList: { contains: (c) => c === 'bleed' && bleed } }, getElementById: () => ({ dataset: {} }), querySelector: () => el(app, W - app) };
+    /** The canvas while the board stands `x` px from its place. */
+    const canvas = (x) => el(home + x, W, { closest: (sel) => (sel === '.slot-main' ? { style: { transform: x ? `translate3d(${x.toFixed(2)}px, 0, 0)` : '' } } : null) }), at = openCanvasBounds(canvas(0), W, H);
+    assert.equal(at.openW, app > home ? app : W, `${W} by ${H}: beside the controls at ${app}`);
+    for (const x of [-W, -0.6 * W, -7.25, 3, 0.31 * W, W]) assert.ok(Math.abs(openCanvasBounds(canvas(x), W, H).openW - at.openW) < 0.01, `${W} by ${H}, the board ${x} px from its place: ${openCanvasBounds(canvas(x), W, H).openW} px, and ${at.openW} at rest`);
+  }
+  // (a canvas on the small stage beside it, and one on no stage, stand where they stand)
+  assert.equal(openCanvasBounds(el(0, 1325, { closest: () => null }), 1325, 1082).openW, openCanvasBounds(el(0, 1325), 1325, 1082).openW);
+});
+
 // His note of Sat 5 Dec 2026, 17:03: "the dot should just be an infinite Euclidean plane, not a circle". The ink of its fluid is whole as far as ROSETTE_VIEW from its middle, so no
 // corner of the window may stand farther out than that. From 16 to 27 Dec it was put beside the controls, as the round pictures are, and fitted to that room alone: the window's right
 // corners stood 3.8 to 4.2 out at his screens, and the last quarter of the window was bare.
