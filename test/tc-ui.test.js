@@ -384,11 +384,12 @@ test('where not all generators of a surface could be found the card says so, in 
   tcClear();
   for (const [words, lacks] of [['k=.12*498&p=k0-k1-c1.c1-k2-c2.f0-f0t-c2&c=12.660485432272658_0_1_a0/0.19563959343076376_0.25_2_a0', true], ['k=oooo', false], ['k=*345*345', false], ['k=*632', false], ['k=x', false], ['k=532', false], ['k=ff', false]]) {
     const m = decode(words), base = baseFluidDomain(m), card = createTcDialog({ pop, page: { view: { m } }, getBase: () => base, overlay: null, still: () => false });
-    card.open('color');
-    const line = /<p class="tc-note([^"]*)"[^>]*>([^<]*)<\/p>/.exec(pop.innerHTML);
-    assert.equal(line[2] === 'Not all generators were found.', lacks, `${words}: "${line[2]}"`);
-    if (lacks) assert.equal(line[1], ' warn');
-    card.close();
+    try {
+      card.open('color');
+      const line = /<p class="tc-note([^"]*)"[^>]*>([^<]*)<\/p>/.exec(pop.innerHTML);
+      assert.equal(line[2] === 'Not all generators were found.', lacks, `${words}: "${line[2]}"`);
+      if (lacks) assert.equal(line[1], ' warn');
+    } finally { card.close(); }
   }
   tcClear();
 });
