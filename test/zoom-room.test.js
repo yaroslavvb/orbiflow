@@ -50,7 +50,7 @@ test('a ball that a hand zooms in and out has the room its marks are brought in 
     // (and once it stays as large there is no more room than it takes up, for all of that is sent with every picture)
     said.bytes = 0; let last = null;
     for (let i = 0; i < 4; i++) { const { tw, th } = picture(1.2), [across, down] = said.used[0]; last = (tw * th) / ((tw / across) * (th / down)); }
-    assert.ok(last > 0.9, `${who}, ${chart}: ${(100 * last).toFixed(0)} in a hundred of its room`);
+    assert.ok(last > 0.97, `${who}, ${chart}: ${(100 * last).toFixed(0)} in a hundred of its room`);
   }
 });
 

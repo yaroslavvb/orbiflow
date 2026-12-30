@@ -370,7 +370,7 @@ export function overlayUploadBounds(mode, W, H, w, h, geom) {
  */
 export function overlayRoom(have, need, was, most, stood) {
   const [w, h] = have, [nw, nh] = need, over = (w * h) / (nw * nh), grows = nw * nh > was[0] * was[1];
-  if (nw <= w && nh <= h && over <= (stood > 1 ? 1.1 : grows ? 1.8 : 1.5)) return have;
+  if (nw <= w && nh <= h && over <= (stood > 1 ? 1.02 : grows ? 1.8 : 1.5)) return have;
   return w && grows && !stood ? need.map((n, i) => Math.min(most[i], 16 * Math.ceil(n / 12))) : need;
 }
 
