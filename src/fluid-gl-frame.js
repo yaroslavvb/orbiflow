@@ -31,9 +31,6 @@ function dprWithin(most, W, H, dpr) {
   return dpr * (rawArea > most ? Math.sqrt(most / rawArea) : 1.0);
 }
 
-/** Under a slider the piece is made anew once in nine or ten frames (slider-pace.js), and so long after the last the slider is over. */
-const SLIDES = 24;
-
 export function installFrame(ctx) {
   const { canvas } = ctx;
   let shutTurn = 0;                                      // (which of its 64 turns the shutter's jitter is at)
@@ -163,7 +160,6 @@ export function installFrame(ctx) {
     const asks = frame.kindNow === 'H' && args.worn > 0 ? args.worn : 0;
     if (!asks) ctx.windowHasAll = false;
     ctx.wornAsks = asks; ctx.wornWithin = args.wornWithin ?? 1; ctx.worn = asks && ctx.windowHasAll ? 1 : asks;
-    ctx.slides = args.slides ? SLIDES : Math.max(0, ctx.slides - 1);
     ctx.updateMovingTouchState(args);
     const surrogateOn = flag('fluid.motionSurrogate') !== false;
     S.playOrPaintR = !!(args.playing || args.painting);

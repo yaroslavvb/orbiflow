@@ -160,12 +160,10 @@ function askHypWindow(ctx, frame, M, hypPlan, parentGridH, lowTierH, hypWasActiv
   plan.hypChildEnter(ctx.dev, sWant, hypChildEnterOut);
   // (a figure that wears the picture is read off several copies of the piece, and the window lies over one of them: where it went from that one to the next a stream's side had teeth, and beside the window the ink was smeared, for the
   //  piece's own goes the cheap way under one, plan-fluid-step.js, parentStep. So there is none for it, and its own ink is finer: plan-surface.js, coatInk. Until Tue 29 Dec 2026 oo and 22f had one)
-  // (but there is one for as long as a slider goes. The piece is made anew once in nine pictures then, slider-pace.js, and its ink taken over breaks along its walls each time: where a stream went over one the figure had a comb of stripes,
-  //  one for each piece. The window's ink lies in the picture, and not on the piece. It takes a fifth of a second to come in, and is asked for with the slider's first step, which is that long before the piece: fluid-loop.js, `slides`)
-  // (and there is one where it has all that the figure reads, and ink much finer than the piece could have for it: f× and 23f, whose funnels take most of the piece's box, had 2 and 3 px of the screen to a texel with it, and 7 without)
+  // (but there is one where it has all that the figure reads, and ink much finer than the piece could have for it: f× and 23f, whose funnels take most of the piece's box, had 2 and 3 px of the screen to a texel with it, and 7 without)
   if (ctx.worn) {
     ctx.windowHasAll = hypFlagOn && !lowTierH && ctx.wornWithin <= wantHalfR && (sWant.winGain * DYE_RES) / ctx.wornAsks >= MUCH_FINER;
-    hypChildEnterOut.wantHypEnter = hypChildEnterOut.wantHypStay = (ctx.windowHasAll || ctx.slides > 0) && hypFlagOn && !lowTierH;
+    hypChildEnterOut.wantHypEnter = hypChildEnterOut.wantHypStay = ctx.windowHasAll;
     hypChildEnterOut.syncEnterPptH = hypChildEnterOut.syncExitPptH = 0;
   }
   return wantHalfR;

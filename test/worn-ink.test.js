@@ -16,7 +16,6 @@ import { buildFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
 import { buildJets, jetPackets } from '../src/jets.js';
 import { cutsOf, makeModel, parseSignature, refresh, setLen } from '../src/model.js';
 import { goesOver } from '../src/fluid-loop-domain.js';
-import { I3 } from '../src/hyp.js';
 import { coatInk } from '../src/plan-surface.js';
 import { resetFlags, setFlags } from '../src/flags.js';
 
@@ -87,24 +86,8 @@ test('the Pattern has its own ink again once its window is as good as whole, and
   } finally { J.end(); own.end(); }
 });
 
-test('while a slider goes the figure has the window, whose ink does not break where the piece is made anew: it comes with the slider\'s first step, before the piece does; and once that has stood for half a second there is none', () => {
-  for (const sig of ['oo', 'ooo']) {
-    const J = jetsOn(sig), slid = { worn: WORN, slides: true };
-    /** The next piece takes the place of this one, as the loop has it once in nine pictures: fluid-loop-domain.js, commitStaged. */
-    const anew = (k) => J.f.setDomain({ ...J.piece, key: `${J.piece.key}|${k}` }, { preserve: true, remapM: I3, over: { from: I3, to: I3 }, burst: false, chart: 'disc' });
-    try {
-      assert.equal(J.frames(40, 1, { worn: WORN }).window, 0); assert.ok(cutsOf(J.m).length, sig);
-      const seen = [];
-      for (let k = 0; k < 12; k++) { const { window, grid } = J.frames(9, 1, slid); assert.equal(grid, WORN, `${sig}: the grid stays`); seen.push(window); anew(k); }
-      assert.ok(seen[0] > 0.3 && Math.min(...seen.slice(2)) > 0.8, `${sig}: before each new piece so much of the window is shown: ${seen.map((w) => w.toFixed(2))}`);
-      const after = J.frames(110, 1, { worn: WORN }); assert.equal(after.window, 0, `${sig}: and then ${after.window}`);
-      // (a piece that comes by a cut, or by an assignment, brings none)
-      anew('cut'); assert.equal(J.frames(20, 1, { worn: WORN }).window, 0, sig);
-    } finally { J.end(); }
-  }
-});
-
-test('under a slider the figure wears the shape of now in every picture: the ink of the piece is read over to it once, and the stars beside it, in a layer as large as theirs is; and as the fluid goes over each has a spare of its own size', () => {
+test('under a slider the figure wears the shape of now in every picture: the ink of the piece is read over to it once, and the stars beside it, in a layer as large as theirs is; and as the fluid goes over each has a spare of its own size. There is no window for it', () => {
+  // (for some hours it had one for as long as a slider went: the piece was made anew once in nine pictures, its ink broke along the walls each time, and the figure had a comb of stripes where a stream went over one. It goes over whole by now, src/slide-map.js)
   // (where the two came together, Wed 30 Dec 2026, that layer was taken for one as large as the ink: a slider put the stars out for as long as it moved, and as the fluid went over the two changed places, a picture of 1408 cells a side and one of 1024)
   for (const sig of ['oo', 'ooo', '***']) {
     const J = jetsOn(sig), { m, f } = J, [{ id, len }] = cutsOf(m), passes = (draws) => draws.filter((d) => d.u.uAsk === 0), sizes = (draws) => [...new Set(passes(draws).map((d) => `${read(d, 'uSrc').w} to ${d.into.w}, a square of ${d.u.uNewSquare[2]}`))];
