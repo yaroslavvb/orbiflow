@@ -236,11 +236,32 @@ export function openShutter({ kind, G, was: shown, motion, pointAt, before = 0, 
     return still;
   }
 
-  const inside = ([x, y]) => x > 0 && x < G.W && y > 0 && y < G.H;
-  /** A row as it is laid: straight from one of its vertices to the next, no longer than REACH_PX, and only what may be seen of it: [vertices…], cut where it is out of the window (one that is an arc goes as a whole, for that asks for no more: pane-shutter.js, rowsBy);
-   *  `begins`: how far from the row's beginning that is, px; `ends`: it goes on to the row's end. */
+  const inside = ([x, y]) => x > 0 && x < G.W && y > 0 && y < G.H, long = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+  /**
+   * A row that is an arc (pane-shutter.js, rowsBy: each of its vertices says how it came, `back`) as it is laid: as a whole, for that asks for the least; or, where a part of it goes less out of sight than any in sight does, from vertex to vertex what may
+   * be seen of it, and one more at either end. For at which heights a smear is laid is told by its place that went the least (smear.js, fillSmears). Of a circle larger than the window that is nearly always one out of sight, where it goes along itself, and
+   * with that one counted the rim in sight had a height or two: half as bright again as it is on the one side of a place, and half as bright on the other.
+   */
+  function arcsInSight(row) {
+    const last = row.length - 1, isRound = long(row[0], row[last]) < 1e-3, pad = 8 + long(row[0], row[1]) ** 2 / Math.abs(8 * row.arc), whole = Object.assign(row, { begins: 0, ends: true }), at = (i) => row[isRound ? (i + last) % last : clamp(i, 0, last)];
+    const seen = (a, b, c) => { const l = [a[c], b[c], a[c] + steps * a.back[c], b[c] + steps * b.back[c]]; return Math.max(...l) > -pad && Math.min(...l) < (c ? G.H : G.W) + pad; };
+    /** How far the i-th vertex goes across the circle, px, to either side. */
+    const across = (i) => { const p = at(i - 1), q = at(i + 1), { back } = row[i]; return (back[0] * (q[1] - p[1]) - back[1] * (q[0] - p[0])) / (long(p, q) || 1); };
+    const parts = [], least = [Infinity, Infinity];
+    for (let i = 0, a = across(0), from = -1; i <= last; i++) {
+      const on = i < last && seen(row[i], row[i + 1], 0) && seen(row[i], row[i + 1], 1);
+      if (i < last) { const b = across(i + 1), k = on ? 0 : 1; least[k] = Math.min(least[k], a * b < 0 ? 0 : Math.abs(a), Math.abs(b)); a = b; }
+      if (on && from < 0) from = i; else if (!on && from >= 0) { parts.push([from, i]); from = -1; }
+    }
+    if (!(least[1] < 0.7 * least[0])) return parts.length ? [whole] : [];
+    // (one that is in sight where its row begins goes on there: a round has `last` steps)
+    if (isRound && parts.length > 1 && parts[0][0] === 0 && parts.at(-1)[1] === last) parts[0][0] = parts.pop()[0] - last;
+    return parts.map(([a, b]) => Object.assign(Array.from({ length: b - a + 3 }, (_, i) => at(a - 1 + i)).filter((v, i, l) => v !== l[i - 1]), { arc: row.arc, begins: 0, ends: true }));
+  }
+  /** A row as it is laid: straight from one of its vertices to the next, no longer than REACH_PX, and only what may be seen of it: [vertices…], cut where it is out of the window; `begins`: how far from the row's beginning that is, px; `ends`: it goes on to the row's end. */
   function stretches(row, bent) {
-    const long = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]), pad = REACH_PX + Math.min(400, stepPx * steps) + (row.arc ? long(row[0], row[1]) ** 2 / Math.abs(8 * row.arc) : 0), out = [];
+    if (row.arc) return arcsInSight(row);
+    const pad = REACH_PX + Math.min(400, stepPx * steps), out = [];
     let at = null, run = 0;
     for (let i = 0, j; i < row.length - 1; run += long(row[i], row[j]), i = j) {
       for (j = i + 1; j + 1 < row.length && long(row[i], row[j + 1]) < REACH_PX; j++) {
@@ -256,7 +277,6 @@ export function openShutter({ kind, G, was: shown, motion, pointAt, before = 0, 
         if (Math.abs(d) > 1e-9) { t0 = Math.max(t0, Math.min(lo, hi)); t1 = Math.min(t1, Math.max(lo, hi)); } else if (a[c] < -pad || a[c] > most) t1 = -1;
       }
       if (!(t1 > t0)) { at = null; continue; }
-      if (row.arc) return [Object.assign(row, { begins: 0, ends: true })];
       const n = Math.max(1, Math.ceil(((t1 - t0) * long(a, b)) / REACH_PX)), part = (t) => (t === 0 ? a : t === 1 ? b : [lerp(a[0], b[0], t), lerp(a[1], b[1], t)]);
       if (!at || t0 > 0) { out.push((at = [part(t0)])); at.begins = run + t0 * long(a, b); }
       for (let k = 1; k <= n; k++) at.push(part(k === n ? t1 : lerp(t0, t1, k / n)));

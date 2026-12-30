@@ -68,8 +68,8 @@ export function createPaneShutter(D) {
 
 // ---- strokes
 
-/** The places of a row that is an arc and no more: so far may the circle lie beside the way from one to the next, px, and so large, in turns of a radian, may the step be all the same. (Between two of them it goes as an arc does: smear.js, layArcs.) */
-const ARC_FINE = 0.5, ARC_STEP = 0.07;
+/** The places of a row that is an arc and no more: so far may the circle lie beside the way from one to the next, px, and so large, in turns of a radian, may the step be all the same, but no longer than ARC_LONG px. (Between two of them it goes as an arc does: smear.js, layArcs.) */
+const ARC_FINE = 0.5, ARC_STEP = 0.07, ARC_LONG = 64;
 /** What `trace` draws, as rows of places: the very way that is stroked at rest, so that its dashes are counted from the same end of it. `fine`: how far a circle may lie beside them, px; `arcs`: a row that is an arc and no more is told as one (`arc`: smear.js, layArcs, `round`). */
 export function rowsBy(trace, fine = 0.05, arcs = false) {
   const rows = [];
@@ -79,7 +79,7 @@ export function rowsBy(trace, fine = 0.05, arcs = false) {
     moveTo, lineTo, closePath: () => { if (row) lineTo(...row[0]); },
     quadraticCurveTo(x1, y1, x, y) { const [x0, y0] = row[row.length - 1]; for (let i = 1; i <= 32; i++) { const t = i / 32, s = 1 - t; lineTo(s * s * x0 + 2 * s * t * x1 + t * t * x, s * s * y0 + 2 * s * t * y1 + t * t * y); } },
     arc(x, y, r, from, end, back = false) {
-      const all = 2 * Math.PI, by = Math.abs(end - from) >= all ? all : (((back ? from - end : end - from) % all) + all) % all, arc = arcs && !row, step = arc ? Math.max(ARC_STEP, Math.sqrt((8 * Math.max(fine, Math.min(ARC_FINE, r / 1000))) / r)) : Math.sqrt((8 * fine) / r), n = Math.max(2, Math.ceil(by / step));
+      const all = 2 * Math.PI, by = Math.abs(end - from) >= all ? all : (((back ? from - end : end - from) % all) + all) % all, arc = arcs && !row, step = arc ? Math.min(ARC_LONG / r, Math.max(ARC_STEP, Math.sqrt((8 * Math.max(fine, Math.min(ARC_FINE, r / 1000))) / r))) : Math.sqrt((8 * fine) / r), n = Math.max(2, Math.ceil(by / step));
       for (let i = 0; i <= n; i++) { const a = from + ((back ? -1 : 1) * by * i) / n; on(x + r * Math.cos(a), y + r * Math.sin(a)); }
       row.arc = !arc ? 0 : back ? -r : r;
     },

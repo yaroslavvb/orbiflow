@@ -14,9 +14,9 @@ import { litCanvas } from './support/lit-canvas.js';
 const W = 1000, H = 760, TAU = 2 * Math.PI, WIDE = 1.3, PAGE = 0.08;
 /** Where the circle of the radius R about the pane's middle was a step before: `by` times as large, and (dx, dy) aside. A zoom about a place (x, y) from the middle leaves that where it is. */
 const ZOOMS = { 'a zoom about the middle': (k) => [k, 0, 0], 'a zoom about a place beside it': (k) => [k, 170 * (1 - k), -90 * (1 - k)], 'taken along': () => [1, 15, -11], 'taken along and zoomed': (k) => [k, 15, 8] };
-/** The rim in such a step, as the pane strokes it (strokeWithChart), and with no arcs to lay (`arcs`: false): { canvas, calls, steps }. */
-function rimOf(R, [k, dx, dy], arcs = true, before = 18) {
-  const G = { chartId: GLOBE_ID, W, H, S: R, Rpx: R, cx: W / 2, cy: H / 2, originScale: R, ox: 0, oy: 0 }, shut = openShutter({ kind: 'S', G, was: { ...G, S: k * R, Rpx: k * R, cx: G.cx + dx, cy: G.cy + dy }, motion: { open: 1 / 60, step: 1 / 60, shutter: 2 }, pointAt: () => null, dpr: 2, before, held: true });
+/** The rim in such a step, as the pane strokes it (strokeWithChart), and with no arcs to lay (`arcs`: false): { canvas, calls, steps }. `middle`: where the circle's is, where that is not the pane's. */
+function rimOf(R, [k, dx, dy], arcs = true, before = 18, middle = [W / 2, H / 2]) {
+  const G = { chartId: GLOBE_ID, W, H, S: R, Rpx: R, cx: middle[0], cy: middle[1], originScale: R, ox: 0, oy: 0 }, shut = openShutter({ kind: 'S', G, was: { ...G, S: k * R, Rpx: k * R, cx: G.cx + dx, cy: G.cy + dy }, motion: { open: 1 / 60, step: 1 / 60, shutter: 2 }, pointAt: () => null, dpr: 2, before, held: true });
   const canvas = litCanvas(); let calls = 0;
   const ctx = new Proxy(canvas.ctx, { get: (o, name) => (typeof o[name] === 'function' ? (...a) => { calls++; return o[name](...a); } : o[name]), set: (o, name, v) => { o[name] = v; return true; } });
   ctx.lineCap = 'round';
@@ -24,11 +24,11 @@ function rimOf(R, [k, dx, dy], arcs = true, before = 18) {
   return { canvas, calls, steps: shut.steps };
 }
 /** What an eye has of the rim at (x, y): by the average, as light, of the circles that it was. */
-function average(R, [k, dx, dy], steps, N = 80) {
+function average(R, [k, dx, dy], steps, N = 80, middle = [W / 2, H / 2]) {
   const [r, g, b, own] = parseCssColor(rimInk(true)), w = exposureWeights(N, Math.max(0, steps - 1));
   return (x, y) => {
     let share = 0;
-    for (let j = 0; j < N; j++) { const s = ((j + 0.5) / N) * steps; if (Math.abs(Math.hypot(x - W / 2 - s * dx, y - H / 2 - s * dy) - R * (1 + s * (k - 1))) < WIDE / 2) share += w[j]; }
+    for (let j = 0; j < N; j++) { const s = ((j + 0.5) / N) * steps; if (Math.abs(Math.hypot(x - middle[0] - s * dx, y - middle[1] - s * dy) - R * (1 + s * (k - 1))) < WIDE / 2) share += w[j]; }
     const is = laidFor([r, g, b], own, PAGE, share);
     return is[1] + (1 - is[3]) * PAGE;
   };
@@ -51,11 +51,30 @@ test('by arcs it is the average of its sharp circles as it was from place to pla
     const move = by(k), arcs = rimOf(R, move), places = rimOf(R, move, false), mean = overPx(average(R, move, arcs.steps)), show = ({ canvas }) => overPx((x, y) => canvas.at([x, y], [PAGE, PAGE, PAGE])[1]), [a, p] = [show(arcs), show(places)];
     let off = [0, 0], most = 0, seen = 0, n = 0;
     for (let i = 0; i < 60; i++) for (let j = 0; j < 6; j++) {
-      const t = 0.03 + (TAU * i) / 60, s = ((j + 0.7 * ((i * 0.618) % 1)) / 5) * arcs.steps, r = R * (1 + s * (move[0] - 1)), x = W / 2 + s * move[1] + r * Math.cos(t), y = H / 2 + s * move[2] + r * Math.sin(t), m = mean(x, y), is = [a(x, y), p(x, y)];
+      const t = 0.03 + (TAU * i) / 60, s = ((j + 0.7 * ((i * 0.618) % 1)) / 5) * arcs.steps, r = R * (1 + s * (move[0] - 1)), x = W / 2 + s * move[1] + r * Math.cos(t), y = H / 2 + s * move[2] + r * Math.sin(t); if (!(x > 0 && x < W && y > 0 && y < H)) continue;
+      const m = mean(x, y), is = [a(x, y), p(x, y)];
       off = off.map((v, q) => v + Math.abs(is[q] - m)); most = Math.max(most, Math.abs(is[0] - is[1])); seen += m - PAGE; n++;
     }
     const line = `${name}, ${k > 1 ? 'out' : 'in'}, a radius of ${R}: ${(255 * seen / n).toFixed(1)} of 255 lighter than the page, by arcs ${(255 * off[0] / n).toFixed(2)} off that and from place to place ${(255 * off[1] / n).toFixed(2)}, the two ${(255 * most).toFixed(1)} apart at the most`;
     if (!(seen / n > 4 / 255 && off[0] < 1.05 * off[1] + 0.05 * n / 255)) far.push(line);
+    if (process.env.SAY) console.log(line);
+  }
+  assert.deepEqual(far, []);
+});
+
+test('of a rim that is larger than the window what is in sight is laid, in some 50 calls: as bright as the average of its circles, in the first picture of a zoom too, wherever the hand is', () => {
+  // (the hand beside the picture's edge, so that the rim goes along itself out of sight and nowhere in it. With all of the circle laid, as it was for some hours of Wed 30 Dec 2026, that place told the heights of the smear: in the first picture of a zoom the rim in sight
+  // had one or two of them, a quarter too bright here and broken off there, and every picture had some 300 calls)
+  const far = [];
+  for (const before of [0, 18]) for (const [R, middle, [x0, y0], k] of [[2613, [2626, 1702], [99, 364], 0.9718], [1120, [-326, -340], [724, 772], 0.968], [3472, [3250, 2104], [70, 143], 0.96], [3000, [-2260, -890], [606, 700], 1.022], [5200, [-4300, 3160], [930, 90], 0.985]]) {
+    const move = [k, (x0 - middle[0]) * (1 - k), (y0 - middle[1]) * (1 - k)], arcs = rimOf(R, move, true, before, middle), places = rimOf(R, move, false, before, middle), mean = overPx(average(R, move, arcs.steps, 240, middle)), [a, p] = [arcs, places].map(({ canvas }) => overPx((x, y) => canvas.at([x, y], [PAGE, PAGE, PAGE])[1]));
+    let n = 0, off = [0, 0], most = 0, seen = 0; const s = 0.5 * arcs.steps, r = R * (1 + s * (k - 1)), around = Math.round((TAU * r) / 9);
+    for (let i = 0; i < around; i++) {
+      const t = (TAU * i) / around, x = middle[0] + s * move[1] + r * Math.cos(t), y = middle[1] + s * move[2] + r * Math.sin(t); if (!(x > 4 && x < W - 4 && y > 4 && y < H - 4)) continue;
+      const m = mean(x, y), is = [a(x, y), p(x, y)].map((v) => 255 * Math.abs(v - m)); off = off.map((v, q) => v + is[q]); most = Math.max(most, is[0]); seen += 255 * (m - PAGE); n++;
+    }
+    const line = `a radius of ${R}, ${k > 1 ? 'out' : 'in'}, ${before ? 'on the way' : 'the first picture'}: at ${n} places ${(seen / n).toFixed(1)} of 255 lighter than the page, by arcs ${(off[0] / n).toFixed(1)} off that, at the most ${most.toFixed(1)}, and from place to place ${(off[1] / n).toFixed(1)}; ${arcs.calls} calls for ${places.calls}`;
+    if (!(n > 60 && seen / n > 10 && off[0] < 5 * n && most < 8 && arcs.calls < 60 && arcs.calls < 0.2 * places.calls)) far.push(line);
     if (process.env.SAY) console.log(line);
   }
   assert.deepEqual(far, []);
