@@ -36775,3 +36775,100 @@ By principle: 0, every cusp and every view that stands so far, 103 surfaces with
 **Left as it was.** The small pane's own place is still multiplied by the whole way between two tiles (`renamed`, `src/page-pane.js`), and from ten deep on that has no digits left. The pane is laid anew after five units of way. This was read and not tried.
 
 **Waiting for his look** · the iPad: [`9∞9` in the half-plane](https://yaroslavvb.github.io/orbiflow/#k=9i9&chart=uhp&print=clocks&marks=0), swiped down nine times and up again, slowly and quickly.
+
+## Wed 30 Dec 2026, about 07:40, typed · "yes to all" · the four questions of the evening before · Hub #658
+
+> 1. `fff` had three bands that never met. It now has three figure eights as well. Keep them? 2. In Time + Color, a press can move the key out from under your finger. I can stop that, but the card gets taller (374 px instead of 266 on the laptop). Leave it small, as it is now? 3. "Full" opens 14 surfaces with the scissors on, which shifts the picture 180 px to the left. Open them without the scissors? 4. An address that names only a surface opens the flat plane at a different size in Mini than in the full app. Make Mini match? -- yes to all
+
+**What it settles.**
+
+1. The Weave of `fff`, `ff∞` and `∗|∗|∗` keeps its figures of eight (Hub #644).
+2. The card of Time + Color stays as small as it is, and a key may go from under the finger (Hub #647).
+3. "Full" of Orbiflow Mini opens a surface without the scissors.
+4. Mini opens a flat plane as large as the full app does.
+
+**Class.** *3:* every surface that opens with the scissors on in the full app, 14 of the catalog, from Mini's "Full". *4:* every address that says nothing of a zoom, over every flat plane: the 17 wallpapers, the strips and the rosettes; what a surface opens with from the book, and what the key that brings it home goes back to.
+
+**Built.** Mini knew already how many times as large the full app shows each chart, for M and "Full" ([`mini/full.js`](mini/full.js), `largerIn`). Its camera opens a view by that now ([`mini/camera.js`](mini/camera.js)). And "Full" says `dec=0` ([`mini/viewer/link.js`](mini/viewer/link.js)).
+
+| as Mini opens it, beside the full app on the laptop | before | now |
+| --- | ---: | ---: |
+| `∗632` | 2.86 times as large | alike |
+| `2222`; `o` | 0.85; 0.98 | alike |
+| `5•` and most rosettes | 1.82 | alike |
+| `•`; `∗7•` and `∗8•` | 0.77; 0.91 | alike |
+| surfaces of the catalog that "Full" opens with the scissors on | 14 | 0 |
+
+**A second reader found three faults in that, and they are mended.** All three were with `•` or with the rosettes of more than twelve cells, such as `∗7•`. The full app lays these by the corners of its picture, so their size goes by the shape of the window.
+
+- The ball of `•` came 1.19 times too large by a press of View, and with each way there and back the view grew by as much again. The plane around a dot goes on under the toolbar and its ball stands beside that. The change of the chart took the one room for the other.
+- On a phone these rosettes opened 1.78 times as large as in the full app, where it had been 1.22. The full app has a square for its picture there, and Mini took the corners of the whole window. It is 1.05 now, as for all else.
+- In a frame that is out of sight while the page loads they stayed black. Such a frame has no size, and that gave no zoom.
+
+**Checked on the two pages in Chrome**, at the same address in the same window.
+
+- *Size and place*, by the pixels that a unit of length has in the middle: some 60 views in six windows, and eight to eleven in thirteen more. All nine of his screens in `tools/lib/devices.mjs` are among them. On the laptop and on an iPad on its side, also in Spacesheep's frame, all are alike to a thousandth and stand at the same place. (But for the maps of a ball that stand at the end.)
+- *By the pixels alone*, in Quotient on the laptop. On 19 flat surfaces the two pictures lie on one another, and at most 3 of 1,000 pixels differ. By "Full" from eight views that a hand had moved it is at most 7.
+- *An upright or a low window.* There the full app has its picture in a pane above its cards or beside them, and Mini has the whole window. So Mini shows every view larger there, on every chart, as it did before: 1.05 times on a phone, either way up, 1.4 times on an upright iPad (`•` and the rosettes of many cells 1.2), and 1.5 times in a window of 1000 by 500.
+- *"Full"* on the 14 surfaces, with Play and without. From the first frame on the picture stands where Mini had it, and Play goes on. The key of the scissors works as it did. On the four flat ones, `22×`, `××`, `∗2222` and `2∗22`, their card had taken the picture 180 px aside.
+- *What was not to change*, pixel by pixel beside the build of before: the landing, every other chart, Mini's own links, and links of the full app that say a place.
+- *What a picture costs* under Play on an NVIDIA card: 0.9 to 1.1 times as much as at the old size on `∗632`, and as much on `2222`. The Jets are as sharp as they were.
+
+In Node: 8,118 ways to a view that says no zoom, by the book, View, Centre, a double click and a way of Play, beside the toolbar; Mini's 240 tests, and the 146 that set it beside the full app or belong to the Motion Blur Lab. They hold the size to the full app's own numbers (`test/mini-same-size.test.js`), and the scissors on every surface of the catalog (`test/mini-full.test.js`).
+
+**What changes for old links.** An address of Mini that names a surface alone opens its plane at the new size. One that Mini wrote itself says where its camera stands and opens as it did.
+
+**Not the same yet.** `•` in a low, wide window, such as a phone on its side, is 1.4 times as large as in the full app. It had been alike there. When a window changes its shape, `•` and the rosettes of many cells go along in the full app, and in Mini at the next press of Centre. And an address that Mini refuses, for colors or times that only the full app has, goes there as it is: the scissors are on then, where the surface opens with them.
+
+**And the maps of a ball.** Beside the fourth he was asked whether the stereographic map and Peirce's squares, which open 1.5 and 1.2 times as large in Mini as in the full app, should match too. Typed, about 08:55: *"yes they should match, but maybe match full to the mini instead. Mini is meant to be a cleaner slate"*. So the full app takes Mini's sizes there. That is a piece of its own and has its own entry when it is out.
+
+**Not tried.** His devices, Safari, the iPad app.
+
+**Waiting for his look** · the laptop: [`∗632` in Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*632) beside [the same in the full app](https://yaroslavvb.github.io/orbiflow/#k=*632), and "Full" from [`22×`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=22x).
+
+## Wed 30 Dec 2026 · what nozzles of 0.8 left in Orbiflow Mini (`QUEUE.md`, item 73; p-7b38f420-1229-1106 and p-7b38f420-1229-1824) · Mini's slim streams keep still and keep their ink, and Mini is 50 lines shorter · Hub #655
+
+> sure, same mirror fix in mini
+
+and of Mini: *"The goal is code simplicity, modularity, and maintainability"*.
+
+**The fault.** With small nozzles pieces of old threads flashed for single pictures where time turns round. The three streams of the ball `∗` were thin at small sizes, and at the largest a dark line lay on its mirror. Balls of `ooooooo` were cut.
+
+**Class.** Every surface whose time turns round, at 0.2 to 1, over a whole period, under Play and in every chart. Every jet in a row along a mirror: `∗` and `f∗`. Every surface whose balls reach over a wall by a far corner: in the catalog `ooooooo` alone, and 966 names that one can type.
+
+**What was wrong, and what was built** (`mini/prints/jets/`).
+
+1. **Which of the two inks has a place** (`meet`, `ink.js`). The kind that is stronger round about had a start, and a thin stream falls between the texels of the sheet that tells it, so the choice jumped. The start goes by how much of a ball a nozzle is now, and thin streams have none. That sheet is twice as fine, for the border of two balls jumped too.
+2. **A jet sees its mirror as a line** (`jet`, `nozzles.js`; `fromNozzle`, `stream.js`). A small nozzle on `∗` went straight to the mirror, beside the place where its stream and its image's meet. Now it goes back along its own line, a ball as far as it needs to melt with its image. And it is as much longer, so its front stays where it was.
+3. **`ooooooo`.** No copy was missing. The page of the fluid ended short of the cell's farthest corner, and beside it the ink looked up its homes too coarsely (`page.js`, `fluid.js`). A cell with a funnel keeps its page, or the fluid would run away (`(75)(30)(99)f`).
+4. **The list of four jets** is enough on the whole catalog, and not in some wide cells that one can type. The nearest four would look no better, so only the remark changed.
+5. **Not asked for: the mouths shimmered** in every other picture at large sizes, also where time only runs forwards, for a step of the walk that was half gone gave as much ink as a whole one. It is a commit of its own and can be left out.
+
+Then a pass for simplicity: 9,499 lines are 9,448. The second reader mended three things that had got worse on the way: teeth between the two inks at 0.8, a fluid that ran away on typed names, and a dark seam in the eddies of `∗` at 1.
+
+Squares of 10 px that jump by over 3 levels of 255 for one picture, in a period, in Chrome on an NVIDIA card:
+
+| | before | now |
+| --- | ---: | ---: |
+| 111 reversals at 0.3 | 580 on 39 surfaces | 2 on 2 |
+| at 0.8 | 390 on 34 | 8 on 3 |
+| at 1 | 1,270 on 49 | 2 on 1 |
+| 54 with longer clocks and colors, at 0.3 and 0.8 | 794 | 1 |
+| 112 second reversals, at 0.3, 0.8 and 1 | 2,725 | 8 |
+| 11 under Play, at 0.3 and 0.8 | 399 | 16 |
+| 16 views in all the charts, at 0.3 and 0.8 | 232 | 22 |
+| 28 reversals on a small Intel chip, at 0.3 and 0.8 | 117 | 6 |
+| 123 plain views at 0.8 and 1 (the mouths) | 1,487 | 12 |
+| 3 reversals as large as on his laptop and iPad, at 0.3 and 0.8 | 4,459 | 452 |
+
+What is left in the last row are borders that pass quickly, most of them on `222`. The light of `∗` at 0.2 is 1.23 % of white (0.64 before) and at 1 as it was, the least ink between a jet of it and its image at size 1 is 0.88 (0.40), and 35 % is lit close about seven balls of `ooooooo` (26 %).
+
+**Checks.** Every test of Mini, of Mini beside the full app and of the Motion Blur Lab, and Mini's six checks in Chrome. 43 faults planted one at a time are all found, eight of them by new checks. No square jumps after a hand, a rest and twenty periods, nor at 120 pictures a second; with a phone's sheets seven do, on one surface. At 0.8 and 1 no plain view of the catalog looks other than before but `∗` and `ooooooo`, and a reversal differs in 0.75 % of its pixels at most. The flow is the same everywhere but on `ooooooo`, so the landing's film stays. No program reads more than six textures, and a picture costs that card what it did.
+
+By principle: 0, the class above; 7, the landing plays as before; 9, no word is new; 10, a flash is counted by picture.
+
+**Known.** One ball of `ooooooo` keeps a straight edge at a wall when it is largest. A thread thinner than a texel can still flash, as before.
+
+**Not tried**: his devices, Safari, the iPad app itself (its page was, in Chrome).
+
+**Waiting for his look** · the laptop: [`∗442` with small nozzles and a reversal](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*442&print=jets&tc=t2.0.0.r0&nozzle=0.3), [`∗` with small ones](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*&print=jets&tc=&nozzle=0.3) and [with the largest](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*&print=jets&tc=&nozzle=1), [the mouths of `22`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=22&print=jets&tc=t2.r0).
