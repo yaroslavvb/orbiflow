@@ -6,10 +6,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cutsOf, makeModel, parseSignature, setLen, setTw } from '../src/model.js';
-import { apply, slide, windOf } from '../src/hyp.js';
+import { apply, slide, triArea, windOf } from '../src/hyp.js';
+import { whole } from '../src/in-steps.js';
+import { makeOpen, openOf } from '../src/open-unfold.js';
 import { named, skinMap, slipsBy } from '../src/skin-map.js';
 import { wornShape } from '../src/skin-sheet.js';
 import { twinsOf, whereShown } from '../src/skin-shown.js';
+import { areaOfState } from '../src/tree.js';
 import { byMouths, turnsOf, under } from './_line-turns.js';
 import { faultsOf, turnedOver } from './_worn-places.js';
 
@@ -75,6 +78,20 @@ test('no point of such a figure stands astray, however far out in the pattern it
     for (let h = 0; h < tri.length; h++) { const a = 3 * tri[h], b = 3 * tri[h % 3 === 2 ? h - 2 : h + 1]; far = Math.max(far, Math.hypot(pos[a] - pos[b], pos[a + 1] - pos[b + 1], pos[a + 2] - pos[b + 2])); }
     assert.ok(far < 0.22 * radius, `${name}: a triangle is ${(far / radius).toFixed(2)} of the radius long`);
   }
+});
+
+test('and it opens as it did: the tile is as large as the surface, for the end of its sheet is where it was', () => {
+  // (with the last row of an end aslant on the cell that row was taken for the seam going on: twelve of these did not open, and the tile of 333∗∞ was a quarter too large)
+  for (const name of ['333*i', 'o*i', '22*i', '22*2i', '22*ii', 'oo*i', 'iii*i', '3i*3i', 'oo*23ii', '*i*ii', '**i', 'o*23i', 'o**23i', 'o*i2', 'oi*i3', 'o66*23ii', '3*i', 'i*2i', '2*ii', 'x*i']) {
+    const m = model(name), O = [0, 0, 1];
+    whole(makeOpen(m));
+    const ring = openOf(m)?.ring;
+    assert.ok(ring, `${name} opens`);
+    const area = Math.abs(ring.reduce((sum, a, i) => { const b = ring[(i + 1) % ring.length]; return sum + Math.sign(a[0] * b[1] - a[1] * b[0]) * (triArea(O, a, b) || 0); }, 0)) / areaOfState(m.st);
+    assert.ok(area > (name === '*i*ii' ? 0.9 : 0.97) && area < 1.05, `${name}: its tile is ${area.toFixed(2)} times as large as the surface`);
+  }
+  // (and so does one with a funnel beside it, where a mirror runs on for seven units between two points of the tile's border: its middle was thought to have more room than it has)
+  for (const name of ['f*2i', '22*2i3i', '22*233i']) { const m = model(name); whole(makeOpen(m)); assert.ok(openOf(m), `${name} opens`); }
 });
 
 test('where a mesh shows a place is told to the same digits however far out in the pattern the mesh lies', () => {

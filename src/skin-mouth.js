@@ -8,13 +8,15 @@
 // So the crown is laid out once more. Its part of the sheet, as it stands, is a mesh of its own, with the rim cut fine, and each of its points goes, over and over, to the middle of its neighbours in the pattern, as
 // on a figure with a cross-cap (skin-relax.js). A point of a mirror slides along it. A cone point, a corner, the line that the crown hangs on and the end's last pale stretch stay. What comes to rest has no bend that
 // the figure has not, and a line comes to the mirror at the angle that it has in the pattern. Then a point of the sheet stands where that has its place: the sheet's own points and their places are what they were,
-// a Length and a Twist move them as they did, and what is no such crown is let be.
+// a Length and a Twist move them as they did, and what is no such crown is let be. As an end pales its points go back to where they stood, for there the sheet is cut off, and Unfold goes by that last row.
 //
 //   evenMouths(sheet, map, ends, size, rest)   -> in steps (in-steps.js), the sheet with another `stand`, and its `pos` by that; null where it has no such crown
 //       sheet   what skin-twin.js has made: { scene, pos, stand, … };  map: the surface's own at home (skin-map.js);  ends: what of the figure runs on for ever (rim.js, openEndsOf);  size: the figure's
 
-import { ORIGIN, apply, footOn, mdot, unitPt, windOf } from './hyp.js';
+import { smoothstep } from './gl-math.js';
+import { ORIGIN, footOn, mdot, unitPt, windOf } from './hyp.js';
 import { createRest } from './in-steps.js';
+import { endLeft } from './open-end.js';
 import { sewnOf } from './skin-cross.js';
 import { createSheet } from './skin-cut.js';
 import { between, createRelaxer } from './skin-relax.js';
@@ -25,6 +27,8 @@ import { towardRim } from './vendor/folding/hyperbolic/kaleido.js';
 const OFF = 0.001, SHORT = 0.016;
 /** How far up in an end the point is by which its rows are told; and from which share of its length on they are brought level. */
 const FAR_UP = 10, WELL = 0.15;
+/** From this share of its length on an end stands as it stood; and so does what stood at its tip, beginning here. */
+const BACK = 0.75, TIP = 0.95;
 
 const next = (h) => (h % 3 === 2 ? h - 2 : h + 1), last = (h) => (h % 3 ? h - 1 : h + 2);
 const spot = (A, v) => [A[3 * v], A[3 * v + 1], A[3 * v + 2]];
@@ -41,7 +45,7 @@ export function* evenMouths(sheet, map, ends, size, rest = createRest()) {
   const cutting = createSheet(scene, sheet.pos, (_, u, leaf) => stand(u, leaf));
   cutting.cut(map.lines);
   yield* rest();
-  const crowns = yield* crownsOf(cutting.done(), crownAt, stand, size, rest), n = crowns.piece.length, P = new Float64Array(3 * n), { level, U } = endsLevel(sheet, map, ends, leafOf);
+  const crowns = yield* crownsOf(cutting.done(), crownAt, stand, size, rest), n = crowns.piece.length, P = new Float64Array(3 * n), level = endsLevel(sheet, map, ends, leafOf);
   yield* rest();
   const { sewn, mirrors, still } = sewnOf(crowns, scene, rimOf(crowns));
   for (let v = 0; v < n; v++) { if (!(v & 127)) yield* rest(); P.set(map.place(level(spot(crowns.U, v), crowns.piece[v]), crowns.piece[v], p), 3 * v); }
@@ -49,16 +53,17 @@ export function* evenMouths(sheet, map, ends, size, rest = createRest()) {
   yield* rest();
   /** The figure's own point between some of the mesh, by where they are on the cell. */
   const amid = (v, as, leaf) => { const u = [0, 0, 1]; v.forEach((i, j) => { for (let k = 0; k < 2; k++) u[k] += (as[j] * crowns.U[3 * i + k]) / crowns.U[3 * i + 2]; }); return stand(unitPt(u), leaf); };
-  const shown = whereShown(crowns, Q, sewn, { amid, onto: sheet.onto, spikes: sheet.spikes.filter((x) => !x.low) }), now = (u, leaf) => { const c = crownAt(u), l = leafOf(u, leaf); return c < 0 ? stand(u, leaf) : shown(map.place(u, l, p), l, c); };
-  // (the sheet's own points: where its ends are cut off, a little farther up than they were)
-  const X = new Float64Array(3 * mesh.n), uv = new Float32Array(2 * mesh.n), pos = new Float32Array(3 * mesh.n);
-  for (let v = 0; v < mesh.n; v++) {
-    if (!(v & 31)) yield* rest();
-    const leaf = mesh.piece[v], u = spot(U, v), x = apply(W.A, u);
-    if (leaf) x[0] = -x[0];
-    X.set(x, 3 * v); uv[2 * v] = x[0] / (1 + x[2]); uv[2 * v + 1] = x[1] / (1 + x[2]); pos.set(now(u, leaf), 3 * v);
-  }
-  return { ...sheet, scene: { ...scene, hyp: { ...scene.hyp, mesh: { ...mesh, U, X, uv } }, M: { ...scene.M, xy: uv } }, pos, stand: now };
+  const shown = whereShown(crowns, Q, sewn, { amid, onto: sheet.onto, spikes: sheet.spikes.filter((x) => !x.low) }), pos = new Float32Array(3 * mesh.n), needles = ends.filter((e) => e.pow === 1);
+  // (as an end pales it goes back to where it stood: at its tip the sheet is cut off as it was, and what opens it finds the same rows there, whose places in the pattern run up into the thousands)
+  const now = (u, leaf) => {
+    const c = crownAt(u);
+    if (c < 0) return stand(u, leaf);
+    const l = leafOf(u, leaf), is = shown(map.place(u, l, p), l, c), was = stand(u, l), left = Math.min(...needles.map((e) => Math.min(endLeft(upOf(e, is) / BACK), 1 - smoothstep(TIP, 1, upOf(e, was)))));
+    if (left === 1) return is;
+    return left > 0 ? sheet.onto(is.map((x, k) => was[k] + left * (x - was[k]))) : was;
+  };
+  for (let v = 0; v < mesh.n; v++) { if (!(v & 31)) yield* rest(); pos.set(now(spot(mesh.U, v), mesh.piece[v]), 3 * v); }
+  return { ...sheet, pos, stand: now };
 }
 
 /** The edges that only one triangle has, as skin-cross.js reads them. */
@@ -118,9 +123,9 @@ function* crownsOf(sheet, crownAt, stand, size, rest) {
 }
 
 /**
- * -> { level: (u, leaf) => the point of the cell that u goes to for the ends to be cut off level, U: where the sheet's own points go }. On the cell and on the figure an end's last row is straight across, but the map draws the two
- * sides of a needle out unlike, one by up to three times as much as the other: so in the pattern it lies aslant, and before a row that does what comes to rest would be folded. So the points of an end go on, each along its own way out to
- * the corner and the more the farther up they are, until the last row is level, as far up as its farthest point was. (Of a point on a seam both leaves say the same.)
+ * -> (u, leaf) => the point of the cell that u goes to for the ends of the crowns to be cut off level before they come to rest. On the cell and on the figure an end's last row is straight across, but the map draws the two sides of a
+ * needle out unlike, one by up to three times as much as the other: so in the pattern it lies aslant, and before a row that does what comes to rest would be folded. So the points of an end go on, each along its own way out to the corner
+ * and the more the farther up they are, until the last row is level, as far up as its farthest point was. (Of a point on a seam both leaves say the same. The sheet's own points stay where they are on the cell.)
  */
 function endsLevel({ scene: { hyp: { mesh, handle: { W } } }, pos }, { place }, ends, leafOf) {
   const { sides, cell: { ideal, xi, normals, k } } = W, two = new Float64Array(6), D = new Float64Array(9), isSeam = (s) => sides[s].type === 'outer' || sides[s].type === 'inner';
@@ -132,7 +137,7 @@ function endsLevel({ scene: { hyp: { mesh, handle: { W } } }, pos }, { place }, 
   }), of = (u) => tips.reduce((a, b) => (mdot(u, b.xi) > mdot(u, a.xi) ? b : a)), on = [];
   /** How much farther from there the point is in the pattern than in the cell. */
   const drawn = (u, leaf, end) => { const l = leafOf(u, leaf); two.set(place(u, l)); two.set(end.p[l], 3); between(two, 0, 3, D); return -D[8] / mdot(u, end.u); };
-  for (let v = 0; v < mesh.n; v++) if (ends.some((e) => isAlong(e, spot(pos, v)))) { const u = spot(mesh.U, v), end = of(u), low = -mdot(u, end.u); on.push([v, u, end, low]); end.first = Math.max(end.first, low); end.last = Math.min(end.last, low); }
+  for (let v = 0; v < mesh.n; v++) if (ends.some((e) => upOf(e, spot(pos, v)) > WELL)) { const u = spot(mesh.U, v), end = of(u), low = -mdot(u, end.u); on.push([v, u, end, low]); end.first = Math.max(end.first, low); end.last = Math.min(end.last, low); }
   for (const [v, u, end, low] of on) if (low < 1.05 * end.last) end.least = Math.min(end.least, drawn(u, mesh.piece[v], end));
   const level = (u, leaf) => {
     const end = of(u), low = -mdot(u, end.u);
@@ -148,7 +153,7 @@ function endsLevel({ scene: { hyp: { mesh, handle: { W } } }, pos }, { place }, 
     for (let v = 0; v < mesh.n; v++) U.set(level(spot(mesh.U, v), mesh.piece[v]), 3 * v);
     for (let t = 0; t < mesh.tri.length; t += 3) { const v = [mesh.tri[t], mesh.tri[t + 1], mesh.tri[t + 2]]; if (!(windOf(U, ...v) * windOf(mesh.U, ...v) > 0)) for (const i of v) over.add(of(spot(mesh.U, i))); }
   }
-  return { level, U };
+  return level;
 }
-/** Does the point p stand on the open end `end` (rim.js, openEndsOf), well past its mouth? */
-const isAlong = ({ at, way }, p) => { const v = [p[0] - at[0], p[1] - at[1], p[2] - at[2]], t = v[0] * way[0] + v[1] * way[1] + v[2] * way[2], ww = way[0] ** 2 + way[1] ** 2 + way[2] ** 2; return t > WELL && v[0] ** 2 + v[1] ** 2 + v[2] ** 2 - t * t / ww < 0.16 / ww; };
+/** How far up the open end `end` (rim.js, openEndsOf) the point p stands: 0 at its mouth, 1 at its tip; −1 for what is beside it. */
+const upOf = ({ at, way }, p) => { const v = [p[0] - at[0], p[1] - at[1], p[2] - at[2]], t = v[0] * way[0] + v[1] * way[1] + v[2] * way[2], ww = way[0] ** 2 + way[1] ** 2 + way[2] ** 2; return v[0] ** 2 + v[1] ** 2 + v[2] ** 2 - t * t / ww < 0.16 / ww ? t : -1; };
