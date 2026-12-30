@@ -2193,7 +2193,11 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   };
   /** One of the first draws of a ball as it moves, for a page that rests on another surface: a press may bring one, and a finger take it at once (sphere-gl.js, warmStep). True while there may be more. */
   D.prepareBall = () => D.kind !== 'S' && !!chainGL?.warmBall?.();
-  const linksOfPress = () => linkedForPress(D.kind, D.chart, D.kind === 'E' && D.euclidSubtype === 'frieze');
+  /** What there is to say of the surface that is up, for the lists of what a press may ask for (plan-pane.js). */
+  function toList(how) {
+    const { kind, chart } = D, st = f.o?.model?.st;
+    return { kind, chart, isStrip: kind === 'E' && D.euclidSubtype === 'frieze', hasCusps: kind === 'H' && !!st?.orders && cusped(st), ...how };
+  }
   /**
    * For a page that has come to rest: one of the first draws by which a print of the short list is there as it is pressed, or then, where `whole`, one of the long list. Those onto the canvas go under the picture that stands, which is painted over each at once.
    * True while there may be more.
@@ -2201,7 +2205,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   D.prepareList = (whole = false) => {
     if (!chainGL) return false;
     if (!chainGL.isInitialized()) return D.awaitsPainter();
-    const step = (how) => chainGL.firstDraw(firstOfPress({ kind: D.kind, chart: D.chart, ...how }), { links: linksOfPress(), paintAgain });
+    const step = (how) => chainGL.firstDraw(firstOfPress(toList(how)), { links: linkedForPress(toList()), paintAgain });
     if (step({}) || (whole && (!!domainGLPass?.prepare?.(D.kind) || step({ whole }) || !!domainGLPass?.isComing?.(D.kind)))) return true;
     // (and for a surface of the other plane all that is left is linked, where the draws with it take next to nothing: they are made in its first picture)
     return isAtHand() && (chainGL.linkAll() || !!domainGLPass?.prepare?.());
@@ -2214,16 +2218,16 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     return !!folds?.prepare?.(D.kind || 'H') || chainGL.firstDraw() || !!folds?.prepare?.();
   };
   /** The same of those alone that another print waits for as a press brings it: also under a picture that moves (plan-pane.js, firstOfPress: `how`, { moves, whole }). */
-  D.firstDrawForPress = (how) => !!chainGL && chainGL.firstDraw(firstOfPress({ kind: D.kind, chart: D.chart, ...how }), { links: linksOfPress() });
+  D.firstDrawForPress = (how) => !!chainGL && chainGL.firstDraw(firstOfPress(toList(how)), { links: linkedForPress(toList()) });
   /** A step of that beside a print that runs by itself, which it may not hold up: the painter's context, and what a card that links beside its line makes without holding a picture. True while there may be more. */
   D.prepareAside = () => {
     if (!chainGL || !(theLinks.isBeside() || isAtHand())) return false;
     // (a ball has a painter of its own on that context. Its programs come one after another by themselves, each drawn with at once: where that costs next to nothing)
     if (!chainGL.isInitialized() || (D.kind === 'S' && isAtHand() && !chainGL.hasBall())) { D.prepareGL(); return true; }
-    return chainGL.firstDraw(firstOfPress({ kind: D.kind, chart: D.chart }), { links: linksOfPress(), isAside: true });
+    return chainGL.firstDraw(firstOfPress(toList()), { links: linkedForPress(toList()), isAside: true });
   };
   /** May what a press near brings be made under a picture that moves? (chain-gl-programs.js) */
-  D.mayComeAhead = () => !!chainGL && chainGL.mayComeAhead(linksOfPress());
+  D.mayComeAhead = () => !!chainGL && chainGL.mayComeAhead(linkedForPress(toList()));
   /** Whether it has any to make: all of them again, once its context was taken away and given back. */
   D.hasFirstDraws = () => !!chainGL && chainGL.hasFirstDraws();
   /** The names of the picture as a motion has them, a little at a time (copy-labels.js). True while there may be more. */

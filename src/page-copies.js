@@ -227,8 +227,9 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   function prepareAhead() {
     aheadTimer = 0;
     if (!parts.layout.shown2()) { up.kind = ''; return; }
-    if (loop.isPaused() || globalThis.document?.hidden) return;                 // (the page sleeps, and nothing in it wakes by itself, or is out of sight: its next picture asks again)
-    if (fluid.isAwaited()) { aheadIn(ASIDE_MS); return; }                       // (a fluid was put on, and the card is at its programs)
+    if (loop.isPaused()) return;                                                // (the page sleeps, and nothing in it wakes by itself: its next picture asks again)
+    // (out of sight nothing is made ahead, nor while a fluid was put on and the card is at its programs)
+    if (globalThis.document?.hidden || fluid.isAwaited()) { aheadIn(STILL_MS); return; }
     const isNow = isForPress(), rests = !isNow && !goesOn(), rested = performance.now() - drawnAt;
     if (rests && !isListed && rested >= (isAtHand() ? SOON_MS : STILL_MS)) {
       if (disc.prepareList(isAtHand())) { aheadIn(24); return; }

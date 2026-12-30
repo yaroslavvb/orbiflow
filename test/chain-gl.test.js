@@ -956,9 +956,9 @@ test('at rest what the short list is drawn with has its first draws onto the can
   gl.clear = (...a) => { row.push(...taken().map((into) => `drawn on ${into}`), 'wiped'); return clear.apply(gl, a); };
   // (as the pane has it: disc.js, paintAgain)
   const paintAgain = (under) => { again++; row.length = 0; under(); chain.redraw(); assert.deepEqual([row[0], row[1], row.length > 2], ['drawn on canvas', 'wiped', true], 'the draw, its own pixel wiped, and the picture over it, in one go'); return true; };
-  const rests = async () => { for (const until = Date.now() + 5000; chain.firstDraw(firstOfPress({ kind: 'E', chart: 'plane' }), { links: linkedForPress('E', 'plane'), paintAgain }) && Date.now() < until;) await new Promise((r) => setTimeout(r, 4)); };
+  const rests = async () => { for (const until = Date.now() + 5000; chain.firstDraw(firstOfPress({ kind: 'E', chart: 'plane' }), { links: linkedForPress({ kind: 'E', chart: 'plane' }), paintAgain }) && Date.now() < until;) await new Promise((r) => setTimeout(r, 4)); };
   hand = true;
-  assert.deepEqual([chain.firstDraw(firstOfPress({ kind: 'E', chart: 'plane' }), { links: linkedForPress('E', 'plane'), paintAgain }), again], [true, 0], 'none under a hand');
+  assert.deepEqual([chain.firstDraw(firstOfPress({ kind: 'E', chart: 'plane' }), { links: linkedForPress({ kind: 'E', chart: 'plane' }), paintAgain }), again], [true, 0], 'none under a hand');
   hand = false;
   await rests();
   assert.deepEqual([again, asked], [5, 0], 'the Weave\'s two, the flat Quotient\'s mesh, and the two of the other prints, a picture painted again for each; and the page is asked for none');
@@ -971,8 +971,8 @@ test('at rest what the short list is drawn with has its first draws onto the can
   chain.foresee({ kind: 'H', chart: 'disc', cones: [{}] });
   await isMade(chain); for (const until = Date.now() + 5000; !chain.isReady() && Date.now() < until;) await new Promise((r) => setTimeout(r, 5));
   chain.setVisible(true); asked = 0;
-  chain.firstDraw(firstOfPress({ kind: 'H', chart: 'disc' }), { links: linkedForPress('H', 'disc'), paintAgain: () => false });
-  for (const until = Date.now() + 5000; !asked && Date.now() < until;) { chain.firstDraw(firstOfPress({ kind: 'H', chart: 'disc' }), { links: linkedForPress('H', 'disc'), paintAgain: () => false }); await new Promise((r) => setTimeout(r, 4)); }
+  chain.firstDraw(firstOfPress({ kind: 'H', chart: 'disc' }), { links: linkedForPress({ kind: 'H', chart: 'disc' }), paintAgain: () => false });
+  for (const until = Date.now() + 5000; !asked && Date.now() < until;) { chain.firstDraw(firstOfPress({ kind: 'H', chart: 'disc' }), { links: linkedForPress({ kind: 'H', chart: 'disc' }), paintAgain: () => false }); await new Promise((r) => setTimeout(r, 4)); }
   assert.equal(asked, 1);
 });
 test('and where the system has kept what is built of them they all go under one picture, and a press that comes before that waits for none of them', async (t) => {
@@ -989,7 +989,7 @@ test('and where the system has kept what is built of them they all go under one 
   chain.foresee({ kind: 'E', chart: 'plane', weave: [{}] });
   assert.ok(chain.isReady(), 'the Weave, pressed now, is the card\'s: its first draw is made in its first picture');
   let again = 0;
-  const rests = (how) => upTo(() => chain.firstDraw(firstOfPress({ kind: 'E', chart: 'plane', ...how }), { links: linkedForPress('E', 'plane'), paintAgain(under) { again++; under(); return true; } }));
+  const rests = (how) => upTo(() => chain.firstDraw(firstOfPress({ kind: 'E', chart: 'plane', ...how }), { links: linkedForPress({ kind: 'E', chart: 'plane' }), paintAgain(under) { again++; under(); return true; } }));
   assert.deepEqual([await rests(), again], [Array(5).fill('canvas'), 1], 'those of the short list');
   assert.deepEqual([(await rests({ whole: true })).sort(), again], [['canvas', 'canvas', 'light', 'light', 'light'], 2], 'and of the long one: the marks, and the three of the picture of one piece');
 });
@@ -998,7 +998,7 @@ test('and where the system has kept what is built of them they all go under one 
 test('where a press may be near the card links all that a print of the short list is drawn with, and draws with no more than one at rest is; beside a print that runs by itself one program to a step, and draws with none', async (t) => {
   const { firstOfPress, linkedForPress } = await import('../src/plan-pane.js'), { theLinks } = await import('../src/card-programs.js');
   t.mock.method(theLinks, 'mayBeAhead', () => true);
-  const { links, turns, next, chain } = onColdCard(t, { onWanted() {} }), asked = [firstOfPress({ kind: 'H', chart: 'disc' }), { links: linkedForPress('H', 'disc') }], most = [];
+  const { links, turns, next, chain } = onColdCard(t, { onWanted() {} }), asked = [firstOfPress({ kind: 'H', chart: 'disc' }), { links: linkedForPress({ kind: 'H', chart: 'disc' }) }], most = [];
   chain.foresee({ kind: '', on: 'H', alone: true });
   chain.open();
   await isMade(chain);

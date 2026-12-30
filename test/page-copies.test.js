@@ -208,9 +208,9 @@ test('none of it under a hand, under Play, under a print that runs by itself, or
   Object.defineProperty(globalThis, 'document', { value: { hidden: true }, configurable: true, writable: true });
   t.after(() => { if (was) Object.defineProperty(globalThis, 'document', was); else delete globalThis.document; });
   p.is.moves = false;
-  assert.deepEqual(p.to(20_000), [had, 0], 'out of sight nothing in it wakes');
-  globalThis.document.hidden = false; p.draw();
-  assert.match(p.to(21_000)[0], /short1/, 'its next picture asks again');
+  assert.equal(p.to(20_000)[0], had, 'out of sight nothing is made');
+  globalThis.document.hidden = false;
+  assert.match(p.to(21_500)[0], /short1/, 'and it goes on once the page is back');
 });
 
 test('beside a print that runs by itself it does not wait for three seconds, nor for the Surface\'s programs, where the system has kept all of them', (t) => {
