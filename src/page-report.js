@@ -30,6 +30,13 @@ export function createPageReport(deps, { meter, governor, paintMode, getFrameRes
     };
   }
 
+  /**
+   * Which sheets are open: all of it that an event of the hand asks for (skip-log.js, readTrackedSnapshot). The rest is the episode's, and reads the top line anew.
+   * (The pattern's box is asked for first, as the whole state asks for it: its canvases take their new size when somebody asks, and the event that opens Unfold is
+   * where they do. What Unfold draws goes by that size: tools/page-twin.mjs, "folding views", Wed 30 Dec 2026.)
+   */
+  function openNow() { getDisc()?.rect?.(); const { unfoldOpen, zipOpen } = getUiFlags(); return { unfoldOpen: !!unfoldOpen, zipOpen: !!zipOpen }; }
+
   function view() {
     const m = page.view.m, print = page.print, fluid = getFluid(), playCtrl = getPlayCtrl(), ui = getUiFlags();
     return {
@@ -57,7 +64,7 @@ export function createPageReport(deps, { meter, governor, paintMode, getFrameRes
   }
 
   return {
-    getUiState: uiState,
+    getUiState: uiState, getOpenNow: openNow,
     getBuildId: () => windowSays('__ORBIFLOW_BUILD__'),
     getBuildTs: () => windowSays('__ORBIFLOW_BUILD_TS__') || String(globalThis.__ORBIFLOW_BUILD_TS__ || ''),
     getBuildMark: () => windowSays('__ORBIFLOW_BUILD_MARK__'),

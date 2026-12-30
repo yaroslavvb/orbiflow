@@ -4008,3 +4008,26 @@ test('an episode says what its pops count, and how long lay between the two pict
   const kept = compactReportForStorage(ep);
   assert.deepEqual([kept.popRule, kept.popEvents[0].dtMs], [4, 16.667]);
 });
+
+test('an event of the hand asks the page which sheets are open and nothing else of its state, and tells what has opened', () => {
+  let clock = 900_000, asked = 0, isOpen = false;
+  const sync = { frames: 0, skips: 0, fps: 60, clockHz: 60, events: [], slowFrames: [] }, logger = createSkipLogger({
+    storage: makeMemoryStorage(), now: () => clock, perfNow: () => clock - 800_000,
+    flushDelayMs: 0, idleFlushDelayMs: 1e6, batchDelayMs: 0, attachLifecycle: false,
+    getSync: () => sync, getView: () => ({ sig: '2222', kind: 'E', print: 'pebbles', chart: 'plane', zoom: 1, tier: 0, playing: false, url: '#k=2222' }),
+    // (the whole of it reads the top line anew: a slider's event was a fiftieth of a picture of 5555 dearer for it, until Wed 30 Dec 2026)
+    getUiState: () => { asked++; return { unfoldOpen: isOpen, zipOpen: false, theme: 'dark' }; }, getOpenNow: () => ({ unfoldOpen: isOpen, zipOpen: false }),
+    search: '?skiplog=https://collector.test/ingest', send() {},
+  });
+  logger.onViewChange('init');
+  logger.onMotionEnd();
+  asked = 0;
+  for (let k = 0; k < 20; k++) { clock += 16; logger.recordAction('slide'); logger.onMotionEnd(); }
+  assert.equal(asked, 0);
+  isOpen = true; clock += 16; logger.onMotionEnd();
+  sync.frames += 30; clock += 500;
+  const ep = logger.flush('manual');
+  assert.match(JSON.stringify(ep), /"op":"unfold"[^}]*"to":"open"/, 'and says what has opened');
+  assert.equal(ep.diagnostics.ui.theme, 'dark', 'the episode has all of it');
+  logger.close();
+});
