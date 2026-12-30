@@ -322,6 +322,9 @@ export function createFluidLoop(deps) {
     }
   }
 
+  /** What a picture shows in the place of the fluid's own piece while a slider moves (fluid-loop-slide.js): a word of its frame, or none. */
+  function slideShown() { const slide = domain.slideNow(); return slide ? { slide } : null; }
+
   // The Fluid, the Jets, and the ink over the Clocks (`clocksOver`): what the pencil laid since the last frame, the exposure,
   // how fast the picture moves, the engine's step by all of that, and the picture.
   function renderFluid(stepSec, pace, frameMotion, clocksOver) {
@@ -376,7 +379,7 @@ export function createFluidLoop(deps) {
 
     paint.syncPaintShine(readRealNow());
     const frame = buildRenderOpts(r2.width, r2.height, dpr2, pic, curZoom, m, disc, {
-      zooming, movingTouch, playing, painting, motionAlpha, tier, dyeOnly: false, overlay: clocksOver, seeding: loop.seedRemaining > 0 || solve.left() > 0, ...(shut || {}),
+      zooming, movingTouch, playing, painting, motionAlpha, tier, dyeOnly: false, overlay: clocksOver, seeding: loop.seedRemaining > 0 || solve.left() > 0, ...(shut || {}), ...slideShown(),
     });
     const rendered = fluidGL.render(torusRaster(frame, deps.getTorusCell?.()));
     if (loop.awaited && rendered !== false) arrive();
@@ -395,7 +398,8 @@ export function createFluidLoop(deps) {
     if ((!isFluidPrint() && !(clocksOver && isInked())) || !loop.fluidDomain || !engineLive()) return false;
     if (!deps.isShown2()) return false;
     domain.countSlack();
-    ensureFluidDomain(true);
+    // (what a pencil draws lies on the piece of now)
+    ensureFluidDomain(true, null, paint.isDown() && domain.isRebuilding() ? { force: true } : null);
     if (!loop.fluidDomain) return false;
     return isWaves() ? renderWaves(stepSec, pace, frameMotion) : renderFluid(stepSec, pace, frameMotion, clocksOver);
   }
@@ -429,7 +433,7 @@ export function createFluidLoop(deps) {
     if (!isFluidPrint() || !engineLive() || !loop.fluidDomain || loop.fluidNeedsRender || loop.seedRemaining > 0) return false;
     const m = deps.getModel(), disc = deps.getDisc(), r = disc.rect(), dpr = density();
     if (isWaves()) return !!wavesGL.render(wavesFrame(r.width, r.height, dpr));
-    return fluidGL.render(torusRaster(buildRenderOpts(r.width, r.height, dpr, picToDomMatrix(m, loop.fluidDomain), Number.isFinite(disc.zoom) ? disc.zoom : 1, m, disc, { dyeOnly: false, overlay: false, seeding: false }), deps.getTorusCell?.())) !== false;
+    return fluidGL.render(torusRaster(buildRenderOpts(r.width, r.height, dpr, picToDomMatrix(m, loop.fluidDomain), Number.isFinite(disc.zoom) ? disc.zoom : 1, m, disc, { dyeOnly: false, overlay: false, seeding: false, ...slideShown() }), deps.getTorusCell?.())) !== false;
   }
 
   // ---- a print comes and goes

@@ -11,6 +11,7 @@ import { isSlid, middleOf, slideBetween } from './fluid-domain-slide.js';
 import { readRealNow } from './perf.js';
 import { flag } from './flags.js';
 import { SLIDER_SLOW_WAIT, sliderWait, sliceSharesTurn } from './slider-pace.js';
+import { createSlideShow } from './fluid-loop-slide.js';
 import { pieceBurst, jetsSlice } from './plan-fluid-loop.js';
 
 const SLIDER_DOMAIN_STRIDE = 4;
@@ -42,17 +43,18 @@ const laidAt = (m, a, b) => { const { st } = m, held = st._held; return st.eleme
 /**
  * How the ink goes over from the piece `a` to the piece `b`, both under the picture as it stands: `M`, from b's frame to a's, and `ways`, the same with the colours and for every sheet of b (tc-inks.js, waysBetween); `from` and `to`, the ways from the
  * picture into either, by which the window of finer ink goes over. Where a slider leads from the one to the other they are of two shapes, and one motion has the pattern right in the middle of the pane alone: `slide`, how they lie tile by tile
- * (fluid-domain-slide.js). `was`: where the picture lay on `a`, for two that no slider leads between. null: there is no way.
+ * (fluid-domain-slide.js). `pic`: where the picture lies on b. `was`: where it lay on `a`, for two that no slider leads between. null: there is no way.
  */
-function goesOver(m, a, b, was) {
+function goesOver(m, a, b, was, isShown = false) {
   const slid = isSlid(a, b);
   if (a?.kind !== 'H' || b?.kind !== 'H' || !(slid || was?.M)) return null;
   const at = laidAt(m, a, b), pa = slid ? picToDomMatrix(m, a, at) : was, pb = picToDomMatrix(m, b, at), ways = waysBetween(a, pa, b, pb);
-  return { M: mul(pa.M, inv(pb.M)), ways, from: pa.M, to: pb.M, slide: slid ? slidTo(m, a, pa, b, pb, ways) : null };
+  return { M: mul(pa.M, inv(pb.M)), ways, from: pa.M, to: pb.M, pic: pb, slide: slid ? slidTo(m, a, pa, b, pb, ways, isShown) : null };
 }
-/** How the piece `b` lies over the piece `a` that a slider has made it of, and `back`: how that one lies over it, for the specks and the sparks, which stand on it. */
-function slidTo(m, a, pa, b, pb, ways) {
-  const mid = (a.middle ??= middleOf(m)), specks = specksBetween(a, b, ways[0]), back = specks.ways.map((M) => ({ M }));
+/** How the piece `b` lies over the piece `a` that a slider has made it of, and `back`: how that one lies over it, for the specks and the sparks, which stand on it. `isShown`: for a picture alone, which has all that its pictures of the piece hold, and no specks to carry. */
+function slidTo(m, a, pa, b, pb, ways, isShown) {
+  const mid = (a.middle ??= middleOf(m)), specks = isShown ? null : specksBetween(a, b, ways[0]), back = specks?.ways.map((M) => ({ M }));
+  if (isShown) return slideBetween(m, a, pa, b, pb, ways, { mid, all: true });
   return { ...slideBetween(m, a, pa, b, pb, ways, { mid }), back: { ...slideBetween(m, b, pb, a, pa, back, { mid }), ways: back, spread: specks.spread } };
 }
 // While the Jets run, a picture is carried into a piece under another assignment ("Time + Color") and the jets lay
@@ -76,6 +78,8 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
   let deferredDomainPending = false, pendingOldPicToDom = null, stagedRebuild = null, slackQueued = false;
   // (what the rebuild that is staged has taken so far, and what the last whole one took: slider-pace.js goes by it)
   let rebuildCostMs = 0, lastRebuildCostMs = null;
+  // (what a slider makes of a hyperbolic piece, shown at every picture while the fluid stays on that one)
+  const slides = createSlideShow({ loop, fluidGL, goesOver: (m, a, b) => goesOver(m, a, b, null, true), isApart: () => isWaves() || isClocksOverlay(), getLevel: () => (typeof deps.getTier === 'function' ? deps.getTier() : 0) });
   // (for the meters)
   let pendingSlackMs = 0, slackSlices = 0, slackTotalMs = 0, slackMaxMs = 0, slackCommits = 0;
 
@@ -156,7 +160,7 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
     }
     const nextTopo = domainTopologyKey(m, nextKey);
     if (nextTopo !== fluidDomainTopo) return false;
-    const next = buildFluidDomain(m);
+    const next = slides.pieceOf(nextKey) || buildFluidDomain(m);
     if (!next) {
       resetDomainEmpty(nextKey);
       return false;
@@ -181,7 +185,9 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
     const staged = stagedRebuild;
     stagedRebuild = null;
     if (!loop.fluidDomain || loop.fluidDomain.kind !== staged.domain.kind || fluidDomainTopo !== staged.topo) return;
-    commitDomain(m, staged.domain, staged.key, staged.topo, true, staged.over, staged.jets);
+    // (where the pictures show it as it goes the two are laid under that of now, which has gone on for two or three since the first slice)
+    const over = staged.over?.slide && slides.may() ? goesOver(m, loop.fluidDomain, staged.domain, null) : staged.over;
+    commitDomain(m, staged.domain, staged.key, staged.topo, true, over, staged.jets);
     if (ui.isStale()) ui.sync();
 
     if (domainShapeKey(m) !== staged.key) {
@@ -260,7 +266,7 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
       holdBack(oldPicToDom);
       // Start the next Ripples search as soon as the previous one is
       // done. It has no simulation texture to upload between searches.
-      if (!slackQueued && (isWaves() || sinceRebuild >= sliderWait(m.kind, lastRebuildCostMs) || sinceChange >= 1)) {
+      if (!slackQueued && (slides.may() ? slides.isDue(sinceChange) : isWaves() || sinceRebuild >= sliderWait(m.kind, lastRebuildCostMs) || sinceChange >= 1)) {
         slackQueued = true;
         scheduleLater('fluid.domain', runSliderSlackSlice, 0.01);
       }
@@ -343,6 +349,8 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
 
   return {
     ensure, captureOldPicToDom,
+    /** What the engine is to show in this picture in the place of its own piece, while a slider moves (fluid-loop-slide.js); null: that one. */
+    slideNow: () => { const m = deps.getModel(); return deferredDomainPending ? slides.now(m, domainShapeKey(m)) : slides.forget(); },
     /** A rebuild waits, or its next slice does. */
     isRebuilding: () => deferredDomainPending || slackQueued || !!stagedRebuild,
     /** A slider is at work, or was a few frames ago. */

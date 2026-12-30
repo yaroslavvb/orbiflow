@@ -116,7 +116,8 @@ export function installFilm(ctx) {
     turnStands: () => turnStands,
     /** Whether the film's own programs are there: the ball's window begins its own after them, so that no frame begins two. */
     turnMade: () => !!turnGL?.made(),
-    displayDye: () => turnPicture || ctx.shownDye(),
+    // (under a slider that is shown at every picture it is the ink on the piece of now: fluid-slide-gl.js, dress)
+    displayDye: () => ctx.slid?.ink || turnPicture || ctx.shownDye(),
     /** Whether that is a film's: its edges are a pixel or two wide, and the display reads the ink beside each pixel for its relief. */
     filmShown: () => !!turnPicture,
     /** How many texels a side the picture of a hyperbolic piece has that is shown: as many as the fluid's own ink, or a film's, which may have fewer (plan-film.js, shownSides). */

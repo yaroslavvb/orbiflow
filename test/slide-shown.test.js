@@ -1,0 +1,117 @@
+// slide-shown.test.js — a slider on a hyperbolic surface is seen in the ink at every picture (src/fluid-loop-slide.js, and dress in src/fluid-slide-gl.js). His note of Fri 18 Dec 2026, 10:09, of a Twist under the Jets: "they're jerky. Find a way to move this
+// motion with less jerkiness". The class: a Length and a Twist, on every kind of end that has a slider, as a surface opens and cut by a hand; a running print and a stopped one; the slider pulled slowly, leaping, let go of; and who asks for the piece of now
+// meanwhile. And what cannot be shown so keeps the old way. The engine is the page's, on a stand-in card that counts what it is asked to draw.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createMockGl, mountCanvas } from './_gl-mock.js';
+import { createFluidLoop } from '../src/fluid-loop.js';
+import { cutsOf, doCut, makeModel, parseSignature, refresh, setLen, setTw } from '../src/model.js';
+import { buildFluidDomain, domainShapeKey, tcSetRetryMs, tcSigOf } from '../src/fluid-domain.js';
+import { isSlid, slideBetween } from '../src/fluid-domain-slide.js';
+import { picToDomMatrix } from '../src/fluid-domain-frame.js';
+import { waysBetween } from '../src/tc-inks.js';
+import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
+import { resetFlags, setFlags } from '../src/flags.js';
+import { SLIDE_DRAWN, SLIDE_MS, SLIDE_REST, slideWait } from '../src/slider-pace.js';
+
+/** The Jets on a surface: slide(kind, value), and picture() → what that picture showed. The slack after a picture is worked off, one slice of it. `slow`: the clock goes so many ms from one look at it to the next, else it stands. */
+function jetsOn(sig, { cut = false, tc = '', stopped = false, level = 0, print = 'jets', programme = print, slow = 0 } = {}) {
+  const env = mountCanvas(createMockGl({ own: () => ({ uniformBlockBinding() {}, bufferSubData() {}, blitFramebuffer() {}, READ_FRAMEBUFFER: 0x8ca8, DRAW_FRAMEBUFFER: 0x8ca9 }) }).gl), m = makeModel(parseSignature(sig)), at = { stopped, level, queue: null };
+  env.overlayCanvas.setAttribute = () => {};
+  const clock = performance.now; let time = 1000; performance.now = () => (time += slow);
+  tcSetRetryMs(0); tcClear(); if (cut) doCut(m, { f: 0 }, { f: 1 }); refresh(m); if (tc) tcSet({ ...tcParse(tc), sig: tcSigOf(m) });
+  const loop = createFluidLoop({
+    canvas: env.overlayCanvas, getModel: () => m, getPrintKind: () => print, getProgramme: () => programme, getChartKind: () => 'disc', getUhpAngle: () => 0, isDark: () => true, isShown2: () => true, isDecomposing: () => true, getTier: () => at.level, isPrintPaused: () => at.stopped,
+    getDisc: () => ({ rect: () => ({ width: 800, height: 600, left: 0, top: 0 }), stop() {}, zoom: 1, toPoint: () => ({ p: [0.1, 0.05, Math.hypot(1, 0.1, 0.05)] }), paintView: () => ({ W: 800, H: 600, targetPx: 20, originScale: 200 }) }),
+    request() {}, later: (key, fn) => { if (key === 'fluid.domain') at.queue = fn; return () => {}; }, cancelLater: (key) => { if (key === 'fluid.domain') at.queue = null; },
+  });
+  loop.applyOnLoad();
+  const c = { ...cutsOf(m)[0] };
+  return {
+    m, at, loop, c, restore() { performance.now = clock; tcClear(); resetFlags(); env.restore(); },
+    slide(kind, v) { const was = loop.captureOldPicToDom(); (kind === 'Length' ? setLen : setTw)(m, c.id, v, true); refresh(m); loop.ensureDomain(true, was); },
+    /** One picture: whether the shape of now was shown in the place of the fluid's own piece, and whether the fluid went over after it. */
+    picture() {
+      const { slidPictures } = loop.stats(), own = loop.getDomain();
+      loop.stepAndRender(1 / 60);
+      const shows = loop.stats().slidPictures - slidPictures, fn = at.queue; at.queue = null; if (fn?.()) at.queue = fn;
+      return { shows, wentOver: loop.getDomain() !== own };
+    },
+    isAtRest: () => !loop.stats().slackQueued && loop.getDomainKey() === domainShapeKey(m),
+  };
+}
+const SURFACES = [['oo'], ['o2'], ['*2223'], ['oi'], ['22*i'], ['off'], ['23x'], ['3333', { cut: true }], ['ff'], ['oo', { tc: 'c2.1.0.0.0' }], ['ooo'], ['*|*|*']];
+
+test('of 36 pictures of a slow stroke all show the shape of now, a running print and a stopped one, while the fluid goes over to a new piece no more than once or twice; and once the slider has stood it is on the piece of its shape', () => {
+  // (until Tue 29 Dec 2026 four or five of 36: the piece was made anew after six pictures and three slices of it)
+  for (const [sig, how = {}] of SURFACES) for (const kind of ['Length', 'Twist']) for (const stopped of [false, true]) {
+    const S = jetsOn(sig, { ...how, stopped }), says = `${sig}${how.cut ? ', cut' : ''}${how.tc ? ', two inks' : ''}, a ${kind}${stopped ? ', stopped' : ''}`;
+    try {
+      const { c } = S; if (kind === 'Twist' && (S.m.st.elementary || c.mir !== undefined || c.cross !== undefined || c.arc !== undefined || c.halfFunnel !== undefined)) continue;
+      for (let i = 0; i < 6; i++) S.picture();
+      let shown = 0, over = 0;
+      for (let i = 1; i <= 36; i++) { S.slide(kind, kind === 'Length' ? c.len * (1 + 0.008 * i) : (c.tw || 0) + 0.004 * i); const p = S.picture(); shown += p.shows; over += p.wentOver; assert.ok(S.loop.isRunning(), `${says}: a picture more is asked for`); }
+      assert.equal(shown, 36, `${says}: ${shown} of 36`); assert.ok(over <= 2, `${says}: went over ${over} times`);
+      let still = 0; while (!S.isAtRest() && still < 60) { S.picture(); still++; assert.ok(S.isAtRest() || S.loop.isRunning(), says); }
+      assert.ok(still >= SLIDE_REST && still <= SLIDE_REST + 6, `${says}: at rest after ${still} pictures`);
+      assert.equal(S.picture().shows, 0, `${says}: the fluid's own piece is shown again`);
+      if (stopped) assert.equal(S.loop.isRunning(), false, `${says}: and no picture more is asked for`);
+    } finally { S.restore(); }
+  }
+});
+
+test('a slider that leaps is shown at once, and the fluid goes over in the next pictures; and back at the shape that the fluid is on its own piece is shown', () => {
+  const S = jetsOn('oo');
+  try {
+    for (let i = 0; i < 6; i++) S.picture();
+    S.slide('Length', 2 * S.c.len);
+    const row = Array.from({ length: 5 }, () => S.picture()); assert.deepEqual([row[0].shows, row.some((p) => p.wentOver)], [1, true]);
+    assert.equal(S.loop.getDomainKey(), domainShapeKey(S.m));
+    S.slide('Twist', 0.01); assert.equal(S.picture().shows, 1); S.slide('Twist', S.c.tw || 0); assert.equal(S.picture().shows, 0);
+    assert.ok(S.isAtRest());
+  } finally { S.restore(); }
+});
+
+test('a pencil and a snapshot have the piece of now', () => {
+  for (const what of ['pencil', 'snapshot']) {
+    const S = jetsOn('oo');
+    try {
+      for (let i = 0; i < 6; i++) S.picture();
+      for (let i = 1; i < 5; i++) { S.slide('Length', S.c.len + 0.02 * i); S.picture(); }
+      assert.notEqual(S.loop.getDomainKey(), domainShapeKey(S.m));
+      if (what === 'pencil') { S.loop.onPaintStart({ pointerId: 1, x: 10, y: 10 }, [0.1, 0.05, Math.hypot(1, 0.1, 0.05)]); assert.ok(S.loop.hasActiveBrush()); S.picture(); } else S.loop.stepForShot({ width: 800, height: 600 }, 2);
+      assert.equal(S.loop.getDomainKey(), domainShapeKey(S.m), what);
+    } finally { S.restore(); }
+  }
+});
+
+test('what cannot be shown so keeps the old way: a time that runs backwards, the lowest level of quality, the ink over Swirls, the Ripples; and a machine that has no room for it', () => {
+  for (const [says, sig, how] of [['a time reversal', 'o2', { tc: 't2.r0' }], ['the lowest level', 'oo', { level: 2 }], ['the Ripples', 'oo', { programme: 'waves' }], ['the flag', 'oo', { flag: false }]]) {
+    if (how.flag === false) setFlags({ 'fluid.slideShown': false });
+    const S = jetsOn(sig, how);
+    try {
+      if (how.flag === false) setFlags({ 'fluid.slideShown': false });
+      if (says === 'a time reversal') assert.ok(S.loop.getDomain().tc.turn);
+      for (let i = 0; i < 8; i++) S.picture();
+      let shown = 0, over = 0; for (let i = 1; i <= 36; i++) { S.slide('Length', S.c.len + 0.01 * i); const p = S.picture(); shown += p.shows; over += p.wentOver; }
+      assert.equal(shown, 0, says); assert.ok(over >= 2, `${says}: ${over} pieces`);
+    } finally { S.restore(); }
+  }
+  // (one on which the shape of now takes 6 ms shows a new one in every second picture; one of 20 ms has the old way, and is asked again after a while)
+  for (const [slow, least, most] of [[0.5, 36, 36], [6, 36, 36], [20, 1, 14]]) {
+    const S = jetsOn('oo', { slow });
+    try {
+      for (let i = 0; i < 8; i++) S.picture();
+      let shown = 0; for (let i = 1; i <= 36; i++) { S.slide('Length', S.c.len + 0.02 * i); shown += S.picture().shows; }
+      assert.ok(shown >= least && shown <= most, `${slow} ms: ${shown} of 36`);
+    } finally { S.restore(); }
+  }
+  assert.deepEqual([0, SLIDE_MS[0], SLIDE_MS[0] + 0.1, SLIDE_MS[2], SLIDE_MS[2] + 1].map((ms) => slideWait(ms)), [0, 0, 1, 2, null]);
+  assert.equal(slideWait(0, 2), null);
+});
+
+test('the ink is drawn out no farther than so before the fluid goes over', () => {
+  const m = makeModel(parseSignature('oo')), [c] = cutsOf(m), a = buildFluidDomain(m), drawn = [];
+  for (let i = 1; i < 60; i++) { setTw(m, c.id, 0.01 * i, true); refresh(m); const b = buildFluidDomain(m), pa = picToDomMatrix(m, a), pb = picToDomMatrix(m, b); assert.ok(isSlid(a, b)); drawn.push(slideBetween(m, a, pa, b, pb, waysBetween(a, pa, b, pb)).map.drawn); }
+  assert.ok(drawn.every((x, i) => !i || x >= drawn[i - 1]) && drawn[0] < 1.02 && drawn.findIndex((x) => x > SLIDE_DRAWN) > 10, `${drawn.slice(0, 20).map((x) => x.toFixed(2))}`);
+});

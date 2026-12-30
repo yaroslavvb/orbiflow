@@ -287,6 +287,7 @@
     "src/fluid-hyp-zoom-sync.js": "fluid",
     "src/fluid-kept-gl.js": "fluid",
     "src/fluid-loop-domain.js": "fluid",
+    "src/fluid-loop-slide.js": "fluid",
     "src/fluid-loop-state.js": "fluid",
     "src/fluid-loop.js": "fluid",
     "src/fluid-mouths-gl.js": "fluid",

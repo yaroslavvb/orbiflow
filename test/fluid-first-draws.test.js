@@ -15,6 +15,7 @@ import { FLUID_SHADERS } from '../src/fluid-gl.js';
 import { TURN_PROGRAMS } from '../src/fluid-turn-shaders.js';
 import { FAR_PROGRAMS } from '../src/fluid-far-shaders.js';
 import { CHART_PROGRAMS } from '../src/fluid-shaders-chart-shut.js';
+import { SLIDE_PROGRAMS } from '../src/fluid-slide-shaders.js';
 import { FLOW_PLANE_FAST_FS } from '../src/chain-gl-shaders.js';
 import { buildSphereMrtShader } from '../src/fluid-sphere-shaders.js';
 import { LUT_SPECS } from '../src/sphere-chart.js';
@@ -62,6 +63,7 @@ function watchViewports(gl) {
 }
 
 const CHARTS = Object.fromEntries(Object.entries(CHART_PROGRAMS).map(([name, [, fs]]) => ['chart ' + name, fs]));
+const SLIDE = Object.fromEntries(Object.entries(SLIDE_PROGRAMS).map(([name, [, fs]]) => ['slide ' + name, fs]));
 const FILM = Object.fromEntries(Object.entries(TURN_PROGRAMS).map(([name, [, fs]]) => ['film ' + name, fs])), FAR = Object.fromEntries(Object.entries(FAR_PROGRAMS).map(([name, [, fs]]) => ['far ' + name, fs])), BALL = { 'the ball\'s GRAD_SUB': buildSphereMrtShader('GRAD_SUB_FS', 6), 'Peirce\'s table': LUT_SPECS[PEIRCE_ID][1], 'Lee\'s table': LUT_SPECS[LEE_ID][1] };
 
 /**
@@ -74,7 +76,7 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false }
   // (what the page has up: its print, whether the pattern is in sight, or a figure of the Surface waits for it, and what the loop has told it of the picture that stood before)
   const at = { model: null, chart: 'disc', zoom: 1, riemann: null, print: 'jets', shown: true, stopped: false, slow: false, figure: false, near: '', told: [] }, stage2 = { dataset: {} };
   const { gl, events } = createMockGl({
-    shaders: [FLUID_SHADERS, FILM, FAR, BALL, CHARTS, { FLOW_PLANE_FAST_FS }],
+    shaders: [FLUID_SHADERS, FILM, FAR, BALL, CHARTS, SLIDE, { FLOW_PLANE_FAST_FS }],
     own: () => ({
       SRGB8_ALPHA8: 0x8c43, RG8: 0x822b, TEXTURE_2D_ARRAY: 0x8c1a, FRAMEBUFFER_UNSUPPORTED: 0x8cdd, MAX: 0x8008, FUNC_ADD: 0x8006, SRC_ALPHA: 0x0302, MAX_DRAW_BUFFERS: 0x8824, MAX_COLOR_ATTACHMENTS: 0x8cdf, MAX_TEXTURE_SIZE: 0x0d33, FRAMEBUFFER_BINDING: 0x8ca6, VERTEX_ARRAY_BINDING: 0x85b5,
       getParameter: (name) => (name === 0x8ca6 ? onto : name === 0x85b5 ? corners : name === 0x0d33 ? 16384 : name === 0x8824 || name === 0x8cdf ? 8 : name === 0x9246 ? card : 0),
@@ -384,7 +386,10 @@ test('what only a slider or a cut draws with is drawn with where the picture sta
       move();
       v.loop.ensureDomain(true, before);
       await new Promise((done) => setTimeout(done, 30));                      // (the piece under a slider is built between two frames)
-      assert.deepEqual(names(v.frames(3).flatMap(({ first }) => first)), [], `2345 as it is ${what}`);
+      const first = names(v.frames(3).flatMap(({ first }) => first)), ofSliders = first.filter((name) => /^slide /.test(name));
+      assert.deepEqual(first.filter((name) => !ofSliders.includes(name)), [], `2345 as it is ${what}`);
+      // (with a cut come its sliders, and what a slider shows the surface with is made now, one draw in a picture; till then a piece goes over by one motion: fluid-slide-gl.js)
+      if (what === 'cut') { const made = [...ofSliders, ...names(v.frames(40).flatMap(({ first }) => first))]; assert.deepEqual([...new Set(made.map((name) => name.split(' into')[0]))], ['slide over', 'slide window']); assert.equal(made.length, 3); } else assert.deepEqual(ofSliders, [], what);
     }
   } finally { v.restore(); }
 });

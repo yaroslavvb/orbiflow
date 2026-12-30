@@ -273,6 +273,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     redraw: () => (ctx.active && onCard() && ctx.lastRenderArgs ? ctx.render(ctx.lastRenderArgs) : false),
 
     isAwake: ctx.isAwake,
+    canDress: ctx.canDress,
 
     invalidateSize() {
       ctx.lastCanvasW = 0;

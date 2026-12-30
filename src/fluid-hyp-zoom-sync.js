@@ -42,7 +42,7 @@ const familyOf = (key) => key.split('|').slice(0, 3).join('|');
  * from, simTime)`: the pass that fills a picture of the window anew; `grain`: how coarse its ink is (fluid-hyp-grain.js).
  */
 export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, maxTexSize, fill, grain }) {
-  let lastCamera = I3, lastMiddle = I3, pausedAnchor = null, lastRequested = null, stood = grid.dyeRes, wentTo = null;
+  let lastCamera = I3, lastMiddle = I3, pausedAnchor = null, lastRequested = null, stood = grid.dyeRes, wentTo = null, isNewly = false;
   // (what the gate's lever is handed, with the window's own thresholds, and its answers: hypGateTimes)
   const gateS = { domain: null, enterPpt: ENTER_PPT, exitPpt: EXIT_PPT, ENTER_PPT, EXIT_PPT, minDwellS: HYP_ZOOM_MIN_DWELL_S, exitCooldownS: 0 };
   const gateOut = { wallCountDom: 0, highWall: false, effEnterPpt: ENTER_PPT, effExitPpt: EXIT_PPT, effMinDwell: HYP_ZOOM_MIN_DWELL_S, effExitCooldown: 1.0 };
@@ -246,7 +246,9 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
     // In a moving window, let the lookup follow small camera
     // steps without filtering the whole dye grid on each step.
     const changed = f.coldInit || f.resized || modeChanged || f.octaveChanged || centerChanged;
-    f.keepGrid = f.sameDomain && !changed && maxWinTravel(from.shiftM, win) < 0.016;
+    // (the first time on a piece that a slider has made its camera and its colours are told anew)
+    f.keepGrid = f.sameDomain && !isNewly && !changed && maxWinTravel(from.shiftM, win) < 0.016;
+    isNewly = false;
     f.reproject = !f.keepGrid && (changed || maxAbsDiff3(from.shiftM, I3) > leastShift());
     if (f.reproject || !f.sameDomain) anchorS.anchorDirty = true;
   }
@@ -340,13 +342,16 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
     /**
      * The piece `domain` takes the ink over as it and the last one lie under one picture: `from` and `to` are the ways from that picture into the last one and into this one (fluid-loop-domain.js, computeRemapH). The window's ink is not laid anew, and its
      * cameras go over the same way. Until Mon 28 Dec 2026 they stayed as they were, and under a slider that leaves the picture's middle where it is the window's picture leapt with each new piece, by some 60 px.
+     * `slide`: its ink has gone over tile by tile (fluid-slide-gl.js), and the window is the new piece's from here on: a print that is stopped goes on showing it.
      */
-    goesOver(domain, { from, to }) {
+    goesOver(domain, { from, to, slide = null }) {
       if (!(win.halfR > 0) || walls.are(domain)) return;
       const over = (M) => hypMul(to, walls.shiftOf(from, M));
       win.M = over(win.M); lastCamera = over(lastCamera); lastRequested &&= over(lastRequested);
       if (pausedAnchor) pausedAnchor.camera = over(pausedAnchor.camera);
-      wentTo = domain;
+      if (!slide) { wentTo = domain; return; }
+      walls.upload(domain);
+      st.domainKey = domain.key; isNewly = true;
     },
 
     // Resolve wall crossings relative to the camera at pause. The grid

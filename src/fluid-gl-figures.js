@@ -94,8 +94,8 @@ export function installFigures(ctx) {
       isMobile: ctx.detected.isTouch, emaFrameMs: ctx.emaFrameMs,
       stepCount: ctx.stepCount,
       queueLen: ctx.splatQueue.length,
-      // (how many of the pieces that a slider made came by their ink tile by tile: fluid-slide-gl.js)
-      slid: ctx.slidPieces || 0,
+      // (how many of the pieces that a slider made came by their ink tile by tile, and how many pictures showed one while the fluid was on another: fluid-slide-gl.js)
+      slid: ctx.slidPieces || 0, slidPictures: ctx.slidPictures || 0,
       format: isSphere && sphereGL ? sphereGL.format : ctx.simFormatName,
       frames: ctx.renderCount, shutFrames: ctx.shutCount,
       shut: ctx.lastShut ? { ...ctx.lastShut } : null,

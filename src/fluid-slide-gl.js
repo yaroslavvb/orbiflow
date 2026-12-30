@@ -1,9 +1,14 @@
 // fluid-slide-gl.js — the pictures of a piece of surface that a slider has reshaped, made of those of the piece of the shape before (fluid-domain-slide.js: which place of the one lies where on the other): the tiles of the new one, each laid
 // in one draw with the others of its kind, and what is seen on them read once (fluid-slide-shaders.js).
+//
+//   runSlide, slideRow     the fluid goes over to the new piece, with all that is on it (fluid-gl-domain.js)
+//   dress, undress         the fluid stays on its piece, and one picture is drawn as if it had gone over (fluid-loop-slide.js): from here on the display finds the new piece, its walls and its ink, and after the picture the engine's own again. No
+//                          program of the display knows of it.
 
-import { bindField, bindPieces, bindWay, fieldsNow } from './fluid-gl-fold.js';
+import { bindField, bindPieces, bindWay, fieldsNow, uploadWalls } from './fluid-gl-fold.js';
+import { MAX_FLUID_WALLS } from './domain-capacity.js';
 import { toColMajor3 } from './fluid-gl-programs.js';
-import { deleteFbo } from './gl-utils.js';
+import { createGlBuffer, deleteFbo } from './gl-utils.js';
 import { createNearestDataTex } from './fluid-zoom-runtime.js';
 import { PLACES_WIDE, TILE_TEXELS } from './fluid-slide-shaders.js';
 import { MOST_SIDES, coverOf } from './slide-map.js';
@@ -152,10 +157,70 @@ export function installSlide(ctx) {
     lay(u, slide, ways, to, res);
   }
 
+  const isMade = () => ['over', ...(ctx.hypZoomGL ? ['window'] : [])].map(ctx.slideProgram).every(Boolean);
+
+  // ---- one picture alone
+
+  // (the pictures that are shown: the ink of the piece, what the sparks have drawn, the window's ink; the new piece's walls; the last pieces that were shown, by their numbers; and what the engine had before it was dressed)
+  const shown = { ink: null, stars: null, window: null };
+  let walls = null, seen = null, seenAs = -1, own = null;
+  /** The one of them of that size. */
+  function target(name, w, h) {
+    const { internal, format, type, filter } = ctx.dyeFmt, had = shown[name];
+    if (had?.w === w && had.h === h) return had;
+    deleteFbo(ctx.gl, had);
+    return (shown[name] = ctx.createFbo(w, h, internal, format, type, filter));
+  }
+  /** What the display asks the engine of the piece. */
+  const WORN = ['currentDomain', 'domCx', 'domCy', 'domHx', 'domHy', 'inradiusCosh', 'domainSeq', 'wallUbo'];
+
+  /**
+   * Under a slider: from here to undress the picture of `frame` is of the piece that the loop has made of the engine's own (args.slide: { domain, over }), and its ink is that one's, read over to it once. false: the picture is of the engine's own piece.
+   * `F`: the frame's own notes (fluid-display-hyp.js).
+   */
+  function dress(frame, F) {
+    if (own) undress();              // (a picture that broke off)
+    const { domain, over } = frame.args?.slide || {}, from = ctx.currentDomain;
+    if (!domain || over.slide.from !== from || !ctx.canDress() || (ctx.cuspGL && !ctx.cuspGL.standIn(domain))) return false;
+    const { gl } = ctx, { slide, ways, pic } = over, was = fieldsNow(ctx), side = ctx.texSide(ctx.DYE_RES), window = F.hypChildOn ? ctx.hypZoomGL?.slides(slide) : null, stars = window && ctx.sparks.ink;
+    ctx.setPassState();
+    // (the pictures first: one that is made takes the place of another on the card's units)
+    const lit = ctx.displayDye(), ink = target('ink', side, side), drawn = stars && target('stars', side, side);
+    if (window) layWindow(from, slide, was, window, target('window', ...window.size));
+    const u = useOver(from, domain, was);
+    carry(u, slide, ways, lit, ink, ctx.DYE_RES, 0);
+    if (stars) carry(u, slide, ways, stars, drawn, ctx.DYE_RES, 0);
+
+    own = { frame, F, picToDom: frame.picToDom, M: F.M, wallCount: F.wallCount, ...Object.fromEntries(WORN.map((key) => [key, ctx[key]])) };
+    if (seen !== domain) { seen = domain; seenAs--; }        // (a number that no piece of the engine's own has: what is kept of a picture that stands is this piece's)
+    walls ||= createGlBuffer(gl, gl.UNIFORM_BUFFER, ctx.wallBuf.byteLength, gl.DYNAMIC_DRAW);
+    const { cx, cy, hx, hy } = ctx.domainBox(domain);
+    Object.assign(ctx, { currentDomain: domain, domCx: cx, domCy: cy, domHx: hx, domHy: hy, domainSeq: seenAs, wallUbo: walls, slid: { ink, stars: drawn || null, window: window ? shown.window : null } });
+    uploadWalls(ctx, domain.walls);
+    frame.picToDom = pic; F.M = pic.M; F.wallCount = Math.min(MAX_FLUID_WALLS, domain.walls.length);
+    // (while the slider moves no place is kept: each picture has another piece)
+    const { uvCache } = ctx;
+    if (uvCache.bakedDomainSeq !== seenAs) { uvCache.bakedDomainSeq = seenAs; uvCache.valid = false; uvCache.streak = 0; }
+    ctx.slidPictures++;
+    return true;
+  }
+  /** The engine has its own piece again. */
+  function undress() {
+    const { frame, F, picToDom, M, wallCount, ...worn } = own;
+    own = null;
+    Object.assign(ctx, worn, { slid: null });
+    ctx.gl.bindBufferBase(ctx.gl.UNIFORM_BUFFER, 0, ctx.wallUbo);
+    ctx.cuspGL?.standIn(null);
+    frame.picToDom = picToDom; F.M = M; F.wallCount = wallCount;
+  }
+
   Object.assign(ctx, {
-    slidPieces: 0,
+    slidPieces: 0, slidPictures: 0, slid: null,
+    dress, undress,
+    /** May a slider be shown so on the piece that there is? Not where the engine shows more than the fluid's own ink, or less: a film of time that runs backwards (fluid-turn-gl.js), a veil (fluid-veil.js); nor while the card is still making the programs. */
+    canDress: () => ctx.ready && !ctx.lost && ctx.currentDomain?.kind === 'H' && !ctx.turnWanted() && !ctx.veil.on() && isMade(),
     /** Can the new piece come by all that the one before has tile by tile? Not while the card is still making the programs: then it goes over by one motion, as it does where no slider leads from the one to the other (fluid-gl-fold.js, runRemap). */
-    canSlide: (oldDomain, over) => !!over?.slide && over.slide.from === oldDomain && ['over', ...(ctx.hypZoomGL ? ['window'] : [])].map(ctx.slideProgram).every(Boolean),
+    canSlide: (oldDomain, over) => !!over?.slide && over.slide.from === oldDomain && isMade(),
     /**
      * All that the piece `oldDomain` has, on the pictures of `newDomain`, which a slider has made of it, by `slide` (fluid-loop-domain.js, goesOver): the window's ink, the flow, the ink, and what the sparks have drawn. The engine's own fields are those of the
      * piece before till here, and the new one's from here on.
@@ -178,6 +243,6 @@ export function installSlide(ctx) {
       sparks.remapH(oldDomain, newDomain, back, ctx.mat3Scratch, table);
     },
     /** Another card's context: what stood on it is gone. */
-    slideLost() { places = held = table = null; },
+    slideLost() { places = held = table = walls = seen = null; shown.ink = shown.stars = shown.window = null; },
   });
 }

@@ -236,7 +236,7 @@ export function installDomain(ctx) {
     openFluid(kept, burst);
     if (slides) { ctx.slideRow(oldDomain, domain, over.slide); ctx.sparks.layAgain(); }
     else if (kept) ctx.sparks.remapH(oldDomain, domain, specksBetween(oldDomain, domain, ways[0]), ctx.mat3Scratch);
-    if (kept && over) ctx.hypZoomGL?.goesOver(domain, over);
+    if (kept && over) ctx.hypZoomGL?.goesOver(domain, slides ? over : { from: over.from, to: over.to });
     if (Array.isArray(domain.cusps) && domain.cusps.length > 0) {
       const cg = ctx.ensureCuspGL();
       // (a cusp is the same in every shape, and its ink lies on it as it lay)
