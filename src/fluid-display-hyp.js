@@ -169,7 +169,7 @@ export function renderHyperbolicBranch(ctx, frame, out) {
   const asked = ctx.turnWanted?.() ? inkPitchH(chart, W * wholeDpr, H * wholeDpr, zoom, Math.max(ctx.domHx, ctx.domHy), 1) : 0;
   showTurnFilm(ctx, ctx.hypZoomGL, hypChildOn, asked > 0 ? [asked, asked] : null);
 
-  const isDressed = !!ctx.dress?.(frame, F);          // (under a slider the picture is of the surface as it is now, and the fluid on its piece of a moment ago: fluid-slide-gl.js)
+  ctx.dress?.(frame, F);          // (under a slider the rest of the picture is of the surface as it is now, and the fluid on its piece of a moment ago: fluid-slide-gl.js. It has its own again once this returns: fluid-gl-frame.js, drawTwoD)
 
   // (the whole pane, where the picture has no rim: past 16 times, and in the geodesic strip)
   const isUhp = F.isUhp = G.chartId === UHP_ID || G.chartId === BAND_ID, whole = !!G.deep || isStripGeom(G);
@@ -204,5 +204,4 @@ export function renderHyperbolicBranch(ctx, frame, out) {
   const fidelityGridH = hChildActive ? measureWithWindow(ctx, frame, F.M, hypPlan, hypZoomGL, hChildBlendRaw) : parentGridH;
   setFidelityOut(out, fidelityGridH, parentGridH, hChildActive, hChildActive ? 2 * hypZoomGL.halfR() : 0, W, H);
   sampleFold(ctx, frame, out, F);
-  if (isDressed) ctx.undress();
 }

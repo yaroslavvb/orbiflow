@@ -3,8 +3,8 @@
 // A piece of the fluid is dear to make and has its ink by a sampling, so while a slider moves the fluid goes on on the piece that the stroke began on. What is shown is that ink on the piece of the shape that the surface has now, read once (fluid-slide-gl.js, dress):
 // nothing of the fluid is sampled again, however many pictures there are. The fluid goes over to the new piece when the slider has rested, or has drawn the ink out too far (slider-pace.js), and what it has there is what was shown.
 //
-// What cannot be shown so keeps the old way, a piece made anew once in nine or ten pictures (fluid-loop-domain.js, putOff): a film of time that runs backwards, whose two inks lie on the piece that it was solved for; a piece of several copies with cusps or
-// funnels (a veil); the ink over Swirls; a card that is late; and a machine on which the shape of now takes longer than a picture has room for.
+// What cannot be shown so keeps the old way, a piece made anew once in nine or ten pictures (fluid-loop-domain.js, putOff): a film of time that runs backwards, whose two inks lie on the piece that it was solved for; the ink over Swirls; a card that is
+// late; and a machine on which the shape of now takes longer than a picture has room for.
 
 import { buildFluidDomain } from './fluid-domain.js';
 import { isSlid } from './fluid-domain-slide.js';

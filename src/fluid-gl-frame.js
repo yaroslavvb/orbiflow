@@ -340,7 +340,7 @@ export function installFrame(ctx) {
       ctx.ensureHypZoomGL();
     }
     if (frame.kindNow === 'E') renderEuclideanBranch(ctx, frame, drawn);
-    else renderHyperbolicBranch(ctx, frame, drawn);
+    else try { renderHyperbolicBranch(ctx, frame, drawn); } finally { ctx.undress(); }
     const done = finishTwoDRender(ctx, frame, drawn);
     if (done) {
       ctx.lastFidelityMetrics.regionPpt = drawn.fidelityRegionPpt;

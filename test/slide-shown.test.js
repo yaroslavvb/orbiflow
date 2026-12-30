@@ -16,7 +16,7 @@ import { SLIDE_DRAWN, SLIDE_MS, SLIDE_REST, slideWait } from '../src/slider-pace
 
 /** The Jets on a surface: slide(kind, value), and picture() → what that picture showed. The slack after a picture is worked off, one slice of it. `slow`: the clock goes so many ms from one look at it to the next, else it stands. */
 function jetsOn(sig, { cut = false, tc = '', stopped = false, level = 0, print = 'jets', programme = print, slow = 0 } = {}) {
-  const env = mountCanvas(createMockGl({ own: () => ({ uniformBlockBinding() {}, bufferSubData() {}, blitFramebuffer() {}, READ_FRAMEBUFFER: 0x8ca8, DRAW_FRAMEBUFFER: 0x8ca9 }) }).gl), m = makeModel(parseSignature(sig)), at = { stopped, level, queue: null };
+  const env = mountCanvas(createMockGl({ own: () => ({ uniformBlockBinding() {}, bufferSubData() {}, blitFramebuffer() {}, generateMipmap() {}, READ_FRAMEBUFFER: 0x8ca8, DRAW_FRAMEBUFFER: 0x8ca9 }) }).gl), m = makeModel(parseSignature(sig)), at = { stopped, level, queue: null };
   env.overlayCanvas.setAttribute = () => {};
   const clock = performance.now; let time = 1000; performance.now = () => (time += slow);
   tcSetRetryMs(0); tcClear(); if (cut) doCut(m, { f: 0 }, { f: 1 }); refresh(m); if (tc) tcSet({ ...tcParse(tc), sig: tcSigOf(m) });
@@ -40,7 +40,7 @@ function jetsOn(sig, { cut = false, tc = '', stopped = false, level = 0, print =
     isAtRest: () => !loop.stats().slackQueued && loop.getDomainKey() === domainShapeKey(m),
   };
 }
-const SURFACES = [['oo'], ['o2'], ['*2223'], ['oi'], ['22*i'], ['off'], ['23x'], ['3333', { cut: true }], ['ff'], ['oo', { tc: 'c2.1.0.0.0' }], ['ooo'], ['*|*|*']];
+const SURFACES = [['oo'], ['o2'], ['*2223'], ['oi'], ['22*i'], ['off'], ['23x'], ['3333', { cut: true }], ['ff'], ['oo', { tc: 'c2.1.0.0.0' }], ['oof', { tc: 'c2.0.1.0.0' }], ['ooo'], ['*|*|*']];
 
 test('of 36 pictures of a slow stroke all show the shape of now, a running print and a stopped one, while the fluid goes over to a new piece no more than once or twice; and once the slider has stood it is on the piece of its shape', () => {
   // (until Tue 29 Dec 2026 four or five of 36: the piece was made anew after six pictures and three slices of it)

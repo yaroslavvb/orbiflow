@@ -14,6 +14,7 @@ import { PLACES_WIDE, TILE_TEXELS } from './fluid-slide-shaders.js';
 import { MOST_SIDES, coverOf } from './slide-map.js';
 import { inkBetween } from './tc-inks.js';
 import { inv, mul } from './hyp.js';
+import { createVeil } from './fluid-veil.js';
 
 /** The picture by which whoever stands on a piece goes over to the next (SLIDE_FS, uAsk 2) has so many places a side: between two of them nothing is lost, for the map has no leap. */
 const TABLE_SIDE = 256;
@@ -102,7 +103,7 @@ export function installSlide(ctx) {
   }
   function close(to) {
     ctx.setVp(0, 0);
-    ctx.setLastWritten(to.fbo, false);
+    ctx.setLastWritten(to.fbo, ctx.simIsFloat);
     ctx.mark2DFbosDirty();
     ctx.perfHooks?.addCount?.('fboPasses', 1);
   }
@@ -162,8 +163,11 @@ export function installSlide(ctx) {
   // ---- one picture alone
 
   // (the pictures that are shown: the ink of the piece, what the sparks have drawn, the window's ink; the new piece's walls; the last pieces that were shown, by their numbers; and what the engine had before it was dressed)
-  const shown = { ink: null, stars: null, window: null };
-  let walls = null, seen = null, seenAs = -1, own = null;
+  const shown = { ink: null, stars: null, window: null }, veil = createVeil();
+  let walls = null, seen = null, seenAs = -1, own = null, wornAt = 0;
+  /** They are given back when no slider has been pulled for so many pictures, or another surface is up: on a desk they are some 30 MB. */
+  const KEPT = 600;
+  function dropShown() { for (const name of Object.keys(shown)) { deleteFbo(ctx.gl, shown[name]); shown[name] = null; } }
   /** The one of them of that size. */
   function target(name, w, h) {
     const { internal, format, type, filter } = ctx.dyeFmt, had = shown[name];
@@ -172,15 +176,15 @@ export function installSlide(ctx) {
     return (shown[name] = ctx.createFbo(w, h, internal, format, type, filter));
   }
   /** What the display asks the engine of the piece. */
-  const WORN = ['currentDomain', 'domCx', 'domCy', 'domHx', 'domHy', 'inradiusCosh', 'domainSeq', 'wallUbo'];
+  const WORN = ['currentDomain', 'domCx', 'domCy', 'domHx', 'domHy', 'inradiusCosh', 'domainSeq', 'wallUbo', 'veil'];
 
   /**
    * Under a slider: from here to undress the picture of `frame` is of the piece that the loop has made of the engine's own (args.slide: { domain, over }), and its ink is that one's, read over to it once. false: the picture is of the engine's own piece.
    * `F`: the frame's own notes (fluid-display-hyp.js).
    */
   function dress(frame, F) {
-    if (own) undress();              // (a picture that broke off)
     const { domain, over } = frame.args?.slide || {}, from = ctx.currentDomain;
+    if (!domain && shown.ink && ctx.renderCount - wornAt > KEPT) dropShown();
     if (!domain || over.slide.from !== from || !ctx.canDress() || (ctx.cuspGL && !ctx.cuspGL.standIn(domain))) return false;
     const { gl } = ctx, { slide, ways, pic } = over, was = fieldsNow(ctx), side = ctx.texSide(ctx.DYE_RES), window = F.hypChildOn ? ctx.hypZoomGL?.slides(slide) : null, stars = window && ctx.sparks.ink;
     ctx.setPassState();
@@ -192,20 +196,22 @@ export function installSlide(ctx) {
     if (stars) carry(u, slide, ways, stars, drawn, ctx.DYE_RES, 0);
 
     own = { frame, F, picToDom: frame.picToDom, M: F.M, wallCount: F.wallCount, ...Object.fromEntries(WORN.map((key) => [key, ctx[key]])) };
-    if (seen !== domain) { seen = domain; seenAs--; }        // (a number that no piece of the engine's own has: what is kept of a picture that stands is this piece's)
+    // (a number that no piece of the engine's own has: what is kept of a picture that stands is this piece's. And where its ink goes out in a cusp or a funnel)
+    if (seen !== domain) { seen = domain; seenAs--; veil.set(gl, domain); }
     walls ||= createGlBuffer(gl, gl.UNIFORM_BUFFER, ctx.wallBuf.byteLength, gl.DYNAMIC_DRAW);
     const { cx, cy, hx, hy } = ctx.domainBox(domain);
-    Object.assign(ctx, { currentDomain: domain, domCx: cx, domCy: cy, domHx: hx, domHy: hy, domainSeq: seenAs, wallUbo: walls, slid: { ink, stars: drawn || null, window: window ? shown.window : null } });
+    Object.assign(ctx, { currentDomain: domain, domCx: cx, domCy: cy, domHx: hx, domHy: hy, domainSeq: seenAs, wallUbo: walls, veil, slid: { ink, stars: drawn || null, window: window ? shown.window : null } });
     uploadWalls(ctx, domain.walls);
     frame.picToDom = pic; F.M = pic.M; F.wallCount = Math.min(MAX_FLUID_WALLS, domain.walls.length);
     // (while the slider moves no place is kept: each picture has another piece)
     const { uvCache } = ctx;
     if (uvCache.bakedDomainSeq !== seenAs) { uvCache.bakedDomainSeq = seenAs; uvCache.valid = false; uvCache.streak = 0; }
-    ctx.slidPictures++;
+    ctx.slidPictures++; wornAt = ctx.renderCount;
     return true;
   }
-  /** The engine has its own piece again. */
+  /** The engine has its own piece again, where it was dressed. */
   function undress() {
+    if (!own) return;
     const { frame, F, picToDom, M, wallCount, ...worn } = own;
     own = null;
     Object.assign(ctx, worn, { slid: null });
@@ -216,9 +222,9 @@ export function installSlide(ctx) {
 
   Object.assign(ctx, {
     slidPieces: 0, slidPictures: 0, slid: null,
-    dress, undress,
-    /** May a slider be shown so on the piece that there is? Not where the engine shows more than the fluid's own ink, or less: a film of time that runs backwards (fluid-turn-gl.js), a veil (fluid-veil.js); nor while the card is still making the programs. */
-    canDress: () => ctx.ready && !ctx.lost && ctx.currentDomain?.kind === 'H' && !ctx.turnWanted() && !ctx.veil.on() && isMade(),
+    dress, undress, dropShown,
+    /** May a slider be shown so on the piece that there is? Not where the picture has inks of a film of time that runs backwards, which lie on the piece that it was solved for (fluid-turn-gl.js); nor while the card is still making the programs. */
+    canDress: () => ctx.ready && !ctx.lost && ctx.currentDomain?.kind === 'H' && !ctx.turnWanted() && isMade(),
     /** Can the new piece come by all that the one before has tile by tile? Not while the card is still making the programs: then it goes over by one motion, as it does where no slider leads from the one to the other (fluid-gl-fold.js, runRemap). */
     canSlide: (oldDomain, over) => !!over?.slide && over.slide.from === oldDomain && isMade(),
     /**
@@ -243,6 +249,6 @@ export function installSlide(ctx) {
       sparks.remapH(oldDomain, newDomain, back, ctx.mat3Scratch, table);
     },
     /** Another card's context: what stood on it is gone. */
-    slideLost() { places = held = table = walls = seen = null; shown.ink = shown.stars = shown.window = null; },
+    slideLost() { veil.lost(); places = held = table = walls = seen = own = ctx.slid = null; shown.ink = shown.stars = shown.window = null; },
   });
 }

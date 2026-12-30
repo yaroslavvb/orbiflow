@@ -317,6 +317,7 @@ export function installDomain(ctx) {
     if (kind !== 'H' && ctx.cuspGL) ctx.cuspGL.setDomain(null);
     ctx.veil.set(ctx.gl, domain);
     ctx.invalidateZooms(kept ? kind : null);
+    if (!kept) ctx.dropShown();
     const how = { kept, slides, remapM, remapWays, over, chart: domainChart, burst, before: fitted?.before };
     if (kind === 'H') openHyperbolic(domain, oldDomain, how);
     else if (kind === 'S') openSphere(domain, how);
