@@ -4,8 +4,9 @@
 // nothing of the fluid is sampled again, however many pictures there are. The fluid goes over to the new piece when the slider has rested, or has drawn the ink out too far (slider-pace.js), and what it has there is what was shown. A pencil, a snapshot, a cut
 // and a join do not wait for that: they have it go over first (fluid-loop.js, stepAndRender, stepForShot, takeShape).
 //
-// What cannot be shown so keeps the old way, a piece made anew once in nine or ten pictures (fluid-loop-domain.js, putOff): a film of time that runs backwards, whose two inks lie on the piece that it was solved for; the ink over Swirls; a card that is
-// late; and a machine on which the shape of now takes longer than a picture has room for.
+// A film of time that runs backwards (fluid-turn-gl.js) lies on the piece that it was solved for. So it goes on there while the slider moves, and its picture is read over like any ink. It is given up as the fluid goes over, and solved anew once the slider has rested.
+//
+// What cannot be shown so keeps the old way, a piece made anew once in nine or ten pictures (fluid-loop-domain.js, putOff): the ink over Swirls; a card that is late; and a machine on which the shape of now takes longer than a picture has room for.
 //
 // The ring of a tube and its geodesic strip show the fluid's own piece as long as the surface is by now, whatever lies on it (fluid-ring-round.js, ownScale). There no ink is read over for a picture, and all of those have the new pace too. What a longer waist leaves less room
 // for is no longer shown (showOwn); and from one of these two to another view, or back, the fluid goes over with the view (isOtherView).

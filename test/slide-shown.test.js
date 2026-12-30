@@ -52,12 +52,12 @@ function jetsOn(sig, { cut = false, tc = '', stopped = false, level = 0, print =
 }
 /** Has its first cut a Twist? */
 const twists = ({ m, c }) => !(m.st.elementary || c.mir !== undefined || c.cross !== undefined || c.arc !== undefined || c.halfFunnel !== undefined);
-const SURFACES = [['oo'], ['o2'], ['*2223'], ['oi'], ['22*i'], ['off'], ['23x'], ['3333', { cut: true }], ['ff'], ['oo', { tc: 'c2.1.0.0.0' }], ['oof', { tc: 'c2.0.1.0.0' }], ['ooo'], ['*|*|*']];
+const SURFACES = [['oo'], ['o2'], ['*2223'], ['oi'], ['22*i'], ['off'], ['23x'], ['3333', { cut: true }], ['ff'], ['oo', { tc: 'c2.1.0.0.0' }], ['oof', { tc: 'c2.0.1.0.0' }], ['ooo'], ['*|*|*'], ['o2', { tc: 't2.r0' }], ['ff', { tc: 't2.r0' }], ['oi', { tc: 't2.r0.0' }], ['*2223', { tc: 't2.r0.r0.r0.r0' }]];
 
 test('of 36 pictures of a slow stroke all show the shape of now, a running print and a stopped one, while the fluid goes over to a new piece no more than once or twice; and once the slider has stood it is on the piece of its shape', () => {
   // (until Tue 29 Dec 2026 four or five of 36: the piece was made anew after six pictures and three slices of it)
   for (const [sig, how = {}] of SURFACES) for (const kind of ['Length', 'Twist']) for (const stopped of [false, true]) {
-    const S = jetsOn(sig, { ...how, stopped }), says = `${sig}${how.cut ? ', cut' : ''}${how.tc ? ', two inks' : ''}, a ${kind}${stopped ? ', stopped' : ''}`;
+    const S = jetsOn(sig, { ...how, stopped }), says = `${sig}${how.cut ? ', cut' : ''}${how.tc ? ` ${how.tc}` : ''}, a ${kind}${stopped ? ', stopped' : ''}`;
     try {
       const { c } = S; if (kind === 'Twist' && !twists(S)) continue;
       for (let i = 0; i < 6; i++) S.picture();
@@ -67,7 +67,8 @@ test('of 36 pictures of a slow stroke all show the shape of now, a running print
       let still = 0; while (!S.isAtRest() && still < 60) { S.picture(); still++; assert.ok(S.isAtRest() || S.loop.isRunning(), says); }
       assert.ok(still >= SLIDE_REST && still <= SLIDE_REST + 6, `${says}: at rest after ${still} pictures`);
       assert.equal(S.picture().shows, 0, `${says}: the fluid's own piece is shown again`);
-      if (stopped) assert.equal(S.loop.isRunning(), false, `${says}: and no picture more is asked for`);
+      // (a film that a stopped print has yet to solve waits for the clock, which stands here)
+      if (stopped && !/^t/.test(how.tc)) assert.equal(S.loop.isRunning(), false, `${says}: and no picture more is asked for`);
     } finally { S.restore(); }
   }
 });
@@ -327,13 +328,12 @@ test('a pencil and a snapshot have the piece of now', () => {
   }
 });
 
-test('what cannot be shown so keeps the old way: a time that runs backwards, the lowest level of quality, the ink over Swirls, the Ripples; and a machine that has no room for it', () => {
-  for (const [says, sig, how] of [['a time reversal', 'o2', { tc: 't2.r0' }], ['the lowest level', 'oo', { level: 2 }], ['the Ripples', 'oo', { programme: 'waves' }], ['the ink over Swirls', 'oo', { print: 'clocks' }], ['the flag', 'oo', { flag: false }]]) {
+test('what cannot be shown so keeps the old way: the lowest level of quality, the ink over Swirls, the Ripples; and a machine that has no room for it', () => {
+  for (const [says, sig, how] of [['the lowest level', 'oo', { level: 2 }], ['the Ripples', 'oo', { programme: 'waves' }], ['the ink over Swirls', 'oo', { print: 'clocks' }], ['the flag', 'oo', { flag: false }]]) {
     if (how.flag === false) setFlags({ 'fluid.slideShown': false });
     const S = jetsOn(sig, how);
     try {
       if (how.flag === false) setFlags({ 'fluid.slideShown': false });
-      if (says === 'a time reversal') assert.ok(S.loop.getDomain().tc.turn);
       if (says === 'the ink over Swirls') { const at = (x) => [x, 0.05, Math.hypot(1, x, 0.05)]; S.loop.setMode('draw'); S.loop.onPaintStart(at(0.1), 1, [10, 10], 1000); S.picture(); S.loop.onPaintMove(at(0.1), at(0.14), 1, [18, 10], 1016); S.picture(); S.loop.onPaintEnd(1, false); }
       for (let i = 0; i < 8; i++) S.picture();
       let shown = 0, over = 0; for (let i = 1; i <= 36; i++) { S.slide('Length', S.c.len + 0.01 * i); const p = S.picture(); shown += p.shows; over += p.wentOver; }

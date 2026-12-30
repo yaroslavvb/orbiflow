@@ -7,26 +7,28 @@ import { scrubSliders } from '../helpers/slider-scrub.mjs';
 // their edges had three quarters of what they had. Since Tue 29 Dec 2026 the fluid stays on the piece that the stroke began on, and every picture shows its ink on the piece of now, tile by tile (src/fluid-loop-slide.js, src/fluid-slide-gl.js).
 //
 // Read by the picture, with the print stopped, as there. Every kind of end that a slider can have beside it is in one of the lists: cone points, handles, crosscaps, mirrors with their corners, a cusp on a disc and on a mirror, a funnel; a surface that a hand has cut;
-// the Fluid; an iPad's and a phone's pane; and the other charts. (33∞ has no slider: three cone points and a cusp are one pair of pants. o∞ stands for its cusp.)
+// the Fluid; an iPad's and a phone's pane; the other charts; and a time that runs backwards, whose film lies on the piece that it was solved for. (33∞ has no slider: three cone points and a cusp are one pair of pants. o∞ stands for its cusp.)
 const NOTE = 'his note of Fri 18 Dec 2026, 10:09 ("Find a way to move this motion with less jerkiness"), on a hyperbolic surface', CUT = '3333&p=01a.a23&c=2.63392_0_1';
 const LISTS = [
   ['a handle and a cone point: o2', [['o2']]], ['two handles: oo', [['oo']]], ['mirrors that meet: ∗2223', [['*2223']]], ['a cusp: o∞', [['o∞']]], ['a cusp on a mirror: 22∗∞', [['22*∞']]], ['a funnel: off', [['off']]], ['a crosscap: 23×', [['23x']]],
   ['a surface that is cut: 3333', [[CUT]]], ['the Fluid, and an iPad\'s pane', [['o2', { print: 'fluid' }], ['o2', { at: 'ipad-chrome' }]]], ['a phone\'s pane, and a zoom', [['o2', { at: 'pixel-10' }], ['o2', { more: '&z=2' }]]],
   ['the half-plane and the band', [['o2', { more: '&chart=uhp' }], ['o2', { more: '&chart=band' }]]], ['Klein\'s disc, and the log radial one', [['o2', { more: '&chart=klein' }], ['o2', { more: '&chart=log' }]]],
   ['a tube on its strip, on its ring and on the band: ff', [['ff', { more: '&chart=geodesic' }], ['ff', { more: '&chart=ring&z=2.2' }], ['ff', { more: '&chart=band' }]]],
+  // (`film`: it is solved first. Its two inks are finer than the fluid's, whose they become as that goes over: the picture changes by half a level to one then, where it leapt by 10 to 14)
+  ['a time that runs backwards: o2, and ff on the band', [['o2', { more: '&tc=t2.r0', film: true }], ['ff', { more: '&chart=band&tc=t2.r0', film: true }]]],
 ];
 for (const [what, list] of LISTS) section(`${NOTE}: every picture of a slider's stroke has the ink in the shape of now, in even steps, and nothing changes as it is let go of (${what})`, async () => {
   const err0 = errors.length, rows = [];
-  for (const [sig, { print = 'jets', at = 'laptop', more = '' } = {}] of list) {
+  for (const [sig, { print = 'jets', at = 'laptop', more = '', film = false } = {}] of list) {
     const { page, ctx } = await stepped(`k=${encodeURI(sig)}&print=${print}&dec=1${more}`, at);
-    try { rows.push(...(await scrubSliders(page, { once: true, warm: 0 })).map((r) => ({ says: `${sig.split('&')[0]}${more.replace('&', ' ')}, ${print === 'jets' ? '' : 'the Fluid, '}${r.id || ''} at ${at}`, ...r }))); } finally { await ctx.close(); }
+    try { rows.push(...(await scrubSliders(page, { once: true, warm: film ? 160 : 0 })).map((r) => ({ film, says: `${sig.split('&')[0]}${more.replace('&', ' ')}, ${print === 'jets' ? '' : 'the Fluid, '}${r.id || ''} at ${at}`, ...r }))); } finally { await ctx.close(); }
   }
   ok(rows.length >= list.length && rows.every((r) => !r.why && r.kind === 'H' && r.stood < 0.02), 'each has a slider in sight, and the stopped print stands until it is moved', rows.map((r) => `${r.says}: ${r.why || r.stood}`).join(' | '));
   // (before: 4 or 5 of the 36)
   ok(rows.every((r) => !r.why && r.changed >= 33), 'at least 33 of the 36 pictures of a slow stroke have changed', rows.map((r) => `${r.says}: ${r.why || r.changed} of 36`).join(' | '));
   ok(rows.every((r) => !r.why && r.changed >= 33 && r.most <= 2.5 * r.mid + 0.05), 'and none by more than two and a half times the middle one\'s change', rows.map((r) => `${r.says}: ${r.most} against ${r.mid}`).join(' | '));
   // (before: up to 8.5 levels, as the last piece came with the ink of nine pictures of the stroke)
-  ok(rows.every((r) => !r.why && r.after < 0.05), 'and once the slider is let go of the picture stands, also as the fluid goes over to the piece of its shape', rows.map((r) => `${r.says}: ${r.after}, after ${r.pieces} pieces`).join(' | '));
+  ok(rows.every((r) => !r.why && r.after < (r.film ? 1.5 : 0.05)), 'and once the slider is let go of the picture stands, also as the fluid goes over to the piece of its shape', rows.map((r) => `${r.says}: ${r.after}, after ${r.pieces} pieces`).join(' | '));
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 45);
 

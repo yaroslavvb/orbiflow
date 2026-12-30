@@ -13,7 +13,8 @@ import { INK_COPIES, INK_E_FS, INK_H_FS } from '../src/fluid-gl-ink.js';
 import { TURN_PROGRAMS } from '../src/fluid-turn-shaders.js';
 import { ADVECT_DYE_FS, MACCORMACK_DYE_FS, SPLAT_DYE_FS } from '../src/fluid-sphere-shaders.js';
 import { SPHERE_ZOOM_TURN_SHOW_FS } from '../src/fluid-sphere-zoom-shaders.js';
-import { makeModel } from '../src/model.js';
+import { cutsOf, makeModel, refresh, setLen } from '../src/model.js';
+import { goesOver } from '../src/fluid-loop-domain.js';
 import { buildFluidDomain, picToDomMatrix, strokeSplats, tcSigOf } from '../src/fluid-domain.js';
 import { buildJets, jetPackets, JET_ENGINE } from '../src/jets.js';
 import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
@@ -327,6 +328,27 @@ test('a hyperbolic piece is shown on a picture with a texel to a pixel of its mi
         seen.push(w);
       }
       assert.ok(seen[0] <= seen[1] && seen[1] <= seen[2], `${seen}`);
+    } finally { e.end(); }
+  }
+});
+
+test('under a slider a hyperbolic piece with a film is shown in the shape of now, as any other: the film\'s picture is read over to it, as fine as it is, that of its window too, and the film goes on on the piece that it was solved for', () => {
+  // (until Wed 30 Dec 2026 the fluid went over to a new piece in every ninth picture there, and the film was given up with the first: the Jets of o2 leapt by 17 levels of 255 each time, and stood between)
+  for (const [piece, device, hasWindow] of [[['o2', 't2.r0', 'disc'], { ...LAPTOP, name: 'Apple M4' }, false], [['o2', 't2.r0', 'disc', 4], LAPTOP, true], [['o2', 't2.r0', 'uhp'], PHONE, true]]) {
+    const e = open(piece, device).solve(), { m, d } = e, [c] = cutsOf(m), name = nameOf(piece);
+    try {
+      for (let k = 1; k <= 12; k++) {
+        const { made, ready } = e.f.turnStats(); setLen(m, c.id, c.len * (1 + 0.004 * k)); refresh(m);
+        const domain = buildFluidDomain(m), slide = { domain, over: goesOver(m, d, domain, null, true) }, { slidPictures } = e.f.stats(); e.step(); const frame = e.frame({ slide }), what = `${name}, step ${k}`;
+        assert.ok(ready && e.f.turnStats().ready && e.f.turnStats().made === made && e.f.stats().slidPictures === slidPictures + 1, `${what}: the film is there still, and the picture is of the piece of now`);
+        const { into } = frame.find((x) => x.tag === 'film show'), over = frame.filter((x) => x.told.uAsk === 0 && x.reads.uSrc === into && x.told.uNewSquare);
+        assert.ok(over.length === 1 && over[0].told.uRes === into.w && over[0].into.w === into.w && over[0].told.uNewSquare[2] === into.w, `${what}: ${over.length} readings of the film's picture of ${into.w}, into one of ${over[0]?.into.w}`);
+        const draws = frame.filter((x) => x.told.uDyeRes !== undefined && Object.values(x.reads).includes(over[0].into)); assert.ok(draws.length > 0 && draws.every((x) => x.told.uDyeRes === into.w && !Object.values(x.reads).includes(into)), `${what}: the display has that one, and is told ${draws[0]?.told.uDyeRes}`);
+        // (its window of finer ink has a picture of the film of its own)
+        const own = frame.find((x) => x.tag === '' && x.told.uCaught !== undefined && x.told.uGrid !== undefined), laid = frame.find((x) => x.reads.uOwn && x.told.uWinSize); assert.equal(!!own, !!laid, what); assert.equal(!!laid, hasWindow, `${what}: a window`);
+        if (laid) assert.ok(laid.reads.uOwn === own.into && laid.reads.uSrc === into && draws.some((x) => Object.values(x.reads).includes(laid.into)), `${what}: and that is read over to the piece of now as well`);
+      }
+      assert.equal(e.frame().some((x) => x.told.uNewSquare), false, `${name}: without a slider nothing is read over`);
     } finally { e.end(); }
   }
 });

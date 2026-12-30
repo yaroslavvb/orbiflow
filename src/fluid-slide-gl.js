@@ -200,15 +200,15 @@ export function installSlide(ctx) {
     if (flare && from?.flare > flare) { keep(frame, F); ctx.veil = veilOf(from, flare); return false; }
     if (!domain && (shown.ink || shown.stars) && ctx.renderCount - wornAt > KEPT) dropShown();
     if (!domain || over.slide.from !== from || !ctx.canDress() || (ctx.cuspGL && !ctx.cuspGL.standIn(domain))) return false;
-    const { gl, sparks } = ctx, { slide, ways, pic } = over, was = fieldsNow(ctx), side = ctx.texSide(ctx.DYE_RES), window = F.hypChildOn ? ctx.hypZoomGL?.slides(slide) : null;
+    const { gl, sparks } = ctx, { slide, ways, pic } = over, was = fieldsNow(ctx), window = F.hypChildOn ? ctx.hypZoomGL?.slides(slide) : null;
     // (the stars by themselves where the display lays them over the ink: the window's, and the piece's own where a figure wears that, whose layer may be of another size: fluid-sparks-gl.js, apart)
     const stars = window || sparks.apart ? sparks.ink : null;
     ctx.setPassState();
-    // (the pictures first: one that is made takes the place of another on the card's units)
-    const lit = ctx.displayDye(), ink = target('ink', side, side), drawn = stars && target('stars', stars.w, stars.h);
-    if (window) layWindow(from, slide, was, window, target('window', ...window.size));
+    // (the pictures first: one that is made takes the place of another on the card's units. Under a time reversal what is shown is the film's: a picture of its own, which may be finer than the fluid's ink, and one for the window)
+    const lit = ctx.displayDye(), ink = target('ink', lit.w, lit.h), drawn = stars && target('stars', stars.w, stars.h);
+    if (window) layWindow(from, slide, ctx.filmShown() ? { ...was, dye: lit } : was, { ...window, own: window.shown }, target('window', ...window.size));
     const u = useOver(from, domain, was);
-    carry(u, slide, ways, lit, ink, ctx.DYE_RES, 0, true);
+    carry(u, slide, ways, lit, ink, lit.w / ctx.across, 0, true);
     if (stars) carry(u, slide, ways, stars, drawn, stars.w / ctx.across, 0, true);
 
     const { picToDom, before } = frame;
@@ -243,8 +243,8 @@ export function installSlide(ctx) {
   Object.assign(ctx, {
     slidPieces: 0, slidPictures: 0, slid: null,
     dress, undress, dropShown,
-    /** May a slider be shown so on the piece that there is? Not where the picture has inks of a film of time that runs backwards, which lie on the piece that it was solved for (fluid-turn-gl.js); nor while the card is still making the programs. */
-    canDress: () => ctx.ready && !ctx.lost && ctx.currentDomain?.kind === 'H' && !ctx.turnWanted() && isMade(),
+    /** May a slider be shown so on the piece that there is? Not while the card is still making the programs. */
+    canDress: () => ctx.ready && !ctx.lost && ctx.currentDomain?.kind === 'H' && isMade(),
     /** Can the new piece come by all that the one before has tile by tile? Not while the card is still making the programs: then it goes over by one motion, as it does where no slider leads from the one to the other (fluid-gl-fold.js, runRemap). */
     canSlide: (oldDomain, over) => !!over?.slide && over.slide.from === oldDomain && isMade(),
     /**

@@ -281,12 +281,12 @@ export function createFluidHypZoomGL(
     },
     childInvC: () => win.Cinv,
     /**
-     * Under a slider: the window as it lies on the picture, its ink and the picture that is to have it as the surface has gone on, and the tiles that lie over the window (fluid-slide-gl.js, layWindow); took: that is its ink from now on. null: there is none, or
+     * Under a slider: the window as it lies on the picture, its ink (`own`; `shown`: the picture that shownTex gives), the picture that is to have it as the surface has gone on, and the tiles that lie over the window (fluid-slide-gl.js, layWindow); took: that is its ink from now on. null: there is none, or
      * it lies along the waist of a tube, and is drawn out with that (fluid-hyp-zoom-sync.js, goesOver).
      */
     slides(slide) {
       const { dye } = rt.getFbos();
-      return stands() && win.halfR > 0 && !(win.round > 0) && dye ? { win, size: [grid.dyeW, grid.dyeH], own: dye.read, to: dye.write, laid: slideInWindow(slide, win), took: () => dye.swap() } : null;
+      return stands() && win.halfR > 0 && !(win.round > 0) && dye ? { win, size: [grid.dyeW, grid.dyeH], own: dye.read, shown: film.tex(dye.read), to: dye.write, laid: slideInWindow(slide, win), took: () => dye.swap() } : null;
     },
     /** The part of the window's picture, 0 to 1, whose ink is coarse: what the page's meter asks (fluid-hyp-grain.js). */
     coarseInk: grain.coarse,
