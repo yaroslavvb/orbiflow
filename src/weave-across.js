@@ -44,6 +44,8 @@ const OWN_SHORT = [1.4, 2], OWN_TINY = [1.15, 1.4];
 export const LONGEST = PAIR_OUT[1] + 0.3, LONGEST_OVER = OVER_OUT[1] + 0.3;
 /** A line as short as this has the page's cut across it, one as long as the second has the best line of all: with no Twist the two are one. */
 const CUT_TO = 0.3, BEST_FROM = 0.5;
+/** And a crossing on one as short as this is so far down its collar that it does not count, from the first number to the second by degrees. */
+const DOWN = [0.3, 0.6];
 /** ... if the cut is no longer than so many times the width of the short line's collar, its two sides together: nothing much shorter crosses it. From the first number to the second, by degrees. */
 const CUT_LONG = [1.5, 1.9];
 /** A small surface's bands are narrower (page-weave.js, WEAVE_NARROW), by its shortest line; where the measure is longer, by that one, but by no more than so many times the shortest: so a comb of bands across a tiny line still has gaps. */
@@ -123,8 +125,8 @@ export function measuresOf(W, first, own) {
   const by = first / onWay(W, AT), tiny = W.single ? farBy(W, first / W.lmin) * (1 - gone(own, OWN_TINY)) * gone(W.lmin, [CUT_TO, BEST_FROM]) : 0;
   return { pair: (1 - tiny) * (1 - gone(first, PAIR_OUT)), long: Math.max(W.lmin, by), less: Math.max(W.lmin, Math.min(by, least)) };
 }
-/** How far a line that crosses itself is in. clear: how much of a band two have that cross on no tiny line. (Wherever the pair goes this one has all of its band by then: one of the two makes the weave at any time) */
-const ownIn = (W, first, own, clear) => (first === Infinity ? 1 : noneBy(W, first / W.lmin) * Math.max(W.single ? 1 - gone(own, OWN_SHORT) : 0, gone(first, OWN_IN), 1 - smooth(clear / HELD)));
+/** How far a line that crosses itself is in. aside: how far the first two that cross do so on a tiny line. (Wherever the pair goes this one has all of its band by then: one of the two makes the weave at any time) */
+const ownIn = (W, first, own, aside) => (first === Infinity ? 1 : noneBy(W, first / W.lmin) * Math.max(W.single ? 1 - gone(own, OWN_SHORT) : 0, gone(first, OWN_IN), aside));
 
 /**
  * What each band of the weave W has at the least so that the weave is one: `least` of each class, a share of a full band; W.measure, about how long a line is that has one; and W.unit, the length by which the page narrows all the bands on a
@@ -155,19 +157,27 @@ export function bandsAcross(W, lenOf, times) {
   for (const a of short) for (const c of across(a)) cs[c].least = Math.max(cs[c].least, HELD * shortness(lenOf(a)) * part(a, c) * isIn(cs[c].len));
 
   if (own === Infinity) return;
-  /** How much of a band the best two have that cross on no tiny line. */
-  const clear = () => {
-    const share = new Map(by.map((c) => [c, Math.max(cs[c].least, shareOf(W, cs[c].len / W.lmin))]).filter(([, s]) => s > 0)), on = [...share.keys()];
-    let best = 0;
-    on.forEach((c, i) => { for (const a of on.slice(0, i)) { const s = Math.min(share.get(a), share.get(c)) * gone(lenOf(a), [CUT_TO, BEST_FROM]); if (s > best && times(a, c)) best = s; } });
-    return best;
+  /** Do the first two that cross do so on a tiny line? By how much sooner two others do, that both have a band (of the lines across one tiny line one alone has): 1 where they do not, and by degrees 0 where they are shorter by one. */
+  const aside = () => {
+    const tiny = by.filter((a) => lenOf(a) < DOWN[1] && across(a).length);
+    if (!tiny.length) return 0;
+    let on = Infinity, off = Infinity;
+    by.forEach((c, i) => {
+      if (cs[c].len > Math.min(on, off) + 1) return;
+      for (const a of by.slice(0, i)) if (times(a, c)) {
+        const t = 1 - gone(lenOf(a), DOWN);
+        on = Math.min(on, cs[c].len + 1 - t);
+        if (!tiny.some((b) => b !== a && times(b, a) && times(b, c))) off = Math.min(off, cs[c].len + t);
+      }
+    });
+    return gone(off - on, [-1, 0]);
   };
-  const comes = ownIn(W, first, own, pair && lenOf(pair.short) < BEST_FROM ? clear() : 1);
+  const comes = ownIn(W, first, own, aside());
   if (comes > 0) for (const c of all) if (!cs[c].simple) cs[c].least = comes * (1 - gone(cs[c].len / own, OWN));
 }
 /** How long a line that crosses itself is let into the weave, where the shortest one is `own` long, with `margin` more that is followed. */
 export const ownReach = (own, margin) => own * (OWN[1] + margin);
-/** Are lines that cross themselves in the weave, or nearly, where the first two that cross are so long, and the shortest that crosses itself `own`? */
+/** Are lines that cross themselves in the weave, or nearly, where the first two that cross are so long, the shortest line that another crosses `short`, and the shortest that crosses itself `own`? */
 export const wantsOwn = (W, first, short, own) => first > OWN_IN[0] - 0.4 || wantsCut(short) || (W.single && 0.95 * own < OWN_SHORT[1]);
 /** And how long the first two may be there and have anything of the weave: they are looked for no farther. */
 export const pairReach = (W, own) => (W.single && own < OWN_TINY[0] && W.lmin > 1.1 * BEST_FROM ? 1.05 * (onWay(W, NONE[1]) + 1.1) * W.lmin : LONGEST);

@@ -147,6 +147,17 @@ test('nor under a Twist, in a thousandth of it, where the cut is no longer than 
   }
 });
 
+test('a line that crosses itself does not flick in and out under the Twist of a long cut, as the lines of a fan take turns', () => {
+  // (o∗∞ and of with a cut five long: it lies across a tiny line, and so does the line beside it in the fan, which crosses the mirror, or runs past the funnel, too. A draft of the rule asked which of the two had the band, and in four
+  // thousandths of the Twist the line that crosses itself went from 0.62 of a band to none)
+  for (const sig of ['o∗∞', 'of']) {
+    const m = made(sig), { id } = cutsOf(m)[0];
+    setLen(m, id, 5);
+    const has = steps(-0.012, 0.012, 0.001).map((tw) => { setTw(m, id, tw); return Math.max(0, ...bandsOf(weaveOn(m)).filter(({ c }) => !c.simple).map(({ s }) => s)); });
+    assert.ok(Math.min(...has) > 0.5 && Math.max(...has) - Math.min(...has) < 0.05, `${sig}: ${has.map((s) => s.toFixed(2)).join(' ')}`);
+  }
+});
+
 test('the bands are the surface\'s own: a Cut changes none of them, but across a line under half a unit long, where the page\'s cut has the band', () => {
   // (a line that is longer than a walk goes is known where it is a cut: there one may come with a Cut that has less than a hundredth of a band)
   const R = rng(11);

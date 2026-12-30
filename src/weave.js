@@ -767,7 +767,7 @@ function surveyOn(geo, kit, from, L, o, lmin) {
   // (or it may be short before the next walk: until then a line may lose a twentieth of its length, staleOf)
   const isShort = (a) => shortness(0.94 * long(a)) > 0;
   let got = from, tiles = -from.tiles, pool, fans, own, first, soon, short, M, wide;
-  /** What is known: the simple classes, the shortest first (pool), and which cross which (fans); how long the first is that crosses itself (own), and the two that cross first (first the longer, short; soon the longer, if the sliders make all a twentieth longer); how far the measure asks for more. */
+  /** What is known: the simple classes, the shortest first (pool), and which cross which (fans); how long the first is that crosses itself (own), the shortest that another crosses (short), and the longer of the two that cross first (first; soon, if the sliders make all a twentieth longer); how far the measure asks for more. */
   const look = () => {
     pool = eachOnce(got.classes.filter((c) => c.simple));
     own = got.classes.reduce((m, c) => (c.simple ? m : Math.min(m, c.len)), Infinity);
@@ -775,7 +775,7 @@ function surveyOn(geo, kit, from, L, o, lmin) {
     soon = firstAcross(pool, by, times, walked / 1.05)?.len ?? Infinity;
     fans = fansOf(rule, pool, by, (k) => long(pool[k]), times);
     first = pair ? pair.len : Infinity;
-    short = pair ? long(pool[pair.short]) : 0;
+    short = pool.reduce((m, a, k) => (long(a) < m && fans.across(k).length ? long(a) : m), Infinity);
     M = measuresOf(rule, first, own);
     wide = Math.max(plain, reach * (M.pair > 0 ? M.long : M.less));
   };
