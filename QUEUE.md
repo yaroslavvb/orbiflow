@@ -922,6 +922,7 @@ From his Pixel 10, 14 to 23 Dec, the Jets on the Pattern (Hub #544):
 - Inside the Spacesheep frame the browser calls the page late eight times as often as on GitHub Pages. A rule of Chrome fits: it tells Android which threads make the picture for the page in the address bar only, or for the one under a finger. To confirm on the phone, with it on its cable.
 - The Surface's labels (`.fig-label`, `src/gl3-names.js`) get a new transform with every picture, so the page's list of layers is made again each time: 250 times in 251 frames on `∗642` under a finger. The scrubbers of Unfold and Zip have a tile painted for nearly every picture. What it costs on the phone is not known.
 - One number would tell the rest: the usual and the 95th percentile of the time from the frame's start to the page's script.
+- **The first picture after he comes back to the page** stands for 120 to 240 ms (29 Dec 2026, `∗442` in the Jets at 1.75 times with a time reversal, build `91c48f8`, episodes 46982, 46985 and 46994: 7 to 15 refreshes of 120, 11 to 24 lost in the five seconds after it; `∗442` alone lost 88 of 2,421 that way, the opening view of the day after 9 of 6,166). The page's own script has 2 to 3 ms in it, and 50 pass meanwhile: Android is still bringing the app back. Whether the page could draw its first picture then from what it has, and begin the fluid with the second, nobody has tried.
 
 ### 45. Lost pictures that nobody has explained yet
 
@@ -934,6 +935,7 @@ What the ranking of 23 Dec left (24,756 episodes of a week, 126 devices), the la
 - **iPad, the band and the ball at rest**: 142 pictures a minute on `∗642`'s band (4 %, 9 minutes) and 119 a minute on the globes (3 %, 39 minutes), where the discs lose 7. The band's may be item 42's.
 - **Zip it up under a finger on the phone**: `oooo` takes 17 ms of script a picture.
 - **Visitors**: a Samsung tablet (Mali-G615) lost 1,316 pictures in 2.4 minutes, 420 of them on the home view; iPhones at 60 Hz lost 183 a minute.
+- **A visitor's Mac of eight cores in Safari**, its picture 2,508 by 1,882 px (29 Dec 2026, `∗∞∞` in the Jets on the ring at .69 times): the card is through with each picture 16 ms after its frame, and half a picture is lost four to six times in five seconds, 15 in a thousand. The ink has 1,024 cells there and its window 3,584. The governor gives an Apple card nothing to go down to (`pastClass`, `src/plan-late.js`), whatever its size: the M5 Max and the smallest M have one class.
 - **Steps that are uneven with nothing lost**: 553 reports, 445 of them on the M5, 406 under the wheel.
 - **The time before the first picture**: no count tells of it. The longest single task of a visitor's landing is 87 ms at the median and 2.3 s in one of ten.
 
