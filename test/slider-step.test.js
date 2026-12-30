@@ -20,6 +20,7 @@ import { printOf } from '../src/prints.js';
 import { skinPrint } from '../src/skin-print.js';
 import { wornShape } from '../src/skin-sheet.js';
 import { tcPillowMark } from '../src/tc-kernel.js';
+import { TileSet } from '../src/tile-set.js';
 import { hiddenBehind } from '../src/vendor/zipper/render3d-mesh.js';
 
 /** Numbers between 0 and 1, the same in every run. */
@@ -193,4 +194,22 @@ test('a rail of the figure is laid as it was, and goes into the mesh point by po
     for (const q of [0, 1]) assert.equal(partsAt(a[q], b[q]), '', `rail ${r}`);
     assert.equal(a[2], b[2]);
   }
+});
+
+test('a set of tiles that is first asked whether it knows one, and then told it, is the set that is told it at once', () => {
+  const rnd = drawn(6), a = new TileSet(64), b = new TileSet(64);
+  let news = 0;
+  for (let round = 0; round < 3; round++) {
+    a.clear(); b.clear();
+    const seen = [];
+    for (let k = 0; k < 4000; k++) {
+      const again = seen.length && rnd() < 0.5 ? seen[Math.floor(rnd() * seen.length)] : null, r = 9 * rnd(), phi = 7 * rnd(), at = again ?? [k % 5, k % 2, Math.sinh(r) * Math.cos(phi), Math.sinh(r) * Math.sin(phi), Math.cosh(r)], near = TileSet.slack(at[4]);
+      const is = a.addXYZ(...at, near), known = b.isKnown(...at, near);
+      assert.equal(known, !is);
+      if (!known) { b.addAsked(); seen.push(at); news++; }
+      assert.equal(b.n, a.n);
+    }
+    assert.equal(b.isKnown(0, 0, NaN, 0, 1), true, 'what is no place is not to be put there');
+  }
+  assert.ok(news > 4000);
 });

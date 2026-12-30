@@ -117,9 +117,17 @@ export class TileSet {
   }
 
   addIdxXYZ(y, par, c0, c1, c2, near = 1e-6, idx = 0) {
-    const p = this._probeXYZ(y, par, c0, c1, c2, near);
-    if (p >= 0 || p === -2147483648) return false;
-    let s0 = ~p;
+    if (this.isKnown(y, par, c0, c1, c2, near)) return false;
+    this.addAsked(idx);
+    return true;
+  }
+  /** Is the tile in the set, or its place none at all? If not, addAsked puts it there: for a walk that has something to ask of a tile only where it is new. */
+  isKnown(y, par, c0, c1, c2, near = 1e-6) {
+    this._asked = this._probeXYZ(y, par, c0, c1, c2, near);
+    return this._asked >= 0 || this._asked === -2147483648;
+  }
+  addAsked(idx = 0) {
+    let s0 = ~this._asked;
     const g = this.gen;
     if (this.n >= this.limit) {
       this._grow();
@@ -131,7 +139,6 @@ export class TileSet {
     this.slotIx[s0] = this._pix; this.slotIy[s0] = this._piy; this.slotTag[s0] = this._ptag; this.slotIdx[s0] = idx;
     this.slotX[s0] = this._px; this.slotW[s0] = this._pw;
     this.n++;
-    return true;
   }
 
   /**
