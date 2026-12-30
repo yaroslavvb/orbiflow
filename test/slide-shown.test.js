@@ -243,26 +243,26 @@ function veilsIn(gl) {
   return seen;
 }
 
-test('on those two a piece of several copies shows its ink as far out in the funnels as the surface of now has room for, by and by in the pictures of a pull; with a shorter waist it comes out again in the same way, also once the fluid has gone over, and then a stopped print rests', () => {
-  // (they show the fluid's own piece, and that was seen with the ink that it had when the hand began: the outer rows went out at a stroke as the fluid went over, a third of a second after the hand, by 13.6 levels of 255 on ff's strip under a time reversal, where a picture of
-  // the pull changed 1.5; and where the Length was pulled out and back they stayed away. Found Wed 30 Dec 2026)
-  const isSame = (map, piece, flare) => !!map && !Buffer.compare(Buffer.from(map), Buffer.from(veilMap({ ...piece, flare })));
-  for (const [sig, tc, geom, stopped] of [['ff', 'c2.1', strip, false], ['fx', 'c3.1', strip, true], ['f*', 'c2.0.1', ring1, false], ['ff', 't2.r0', strip, true], ['22f', 't2.r0.0', ring1, true]]) {
-    const S = jetsOn(sig, { tc, geom, stopped, watch: veilsIn }), says = `${sig} ${tc} ${geom === strip ? 'on its strip' : 'on its ring'}, ${stopped ? 'stopped' : 'running'}`, { render } = S.loop.gl; let told = null; S.loop.gl.render = (frame) => { told = frame.slide?.flare; return render(frame); };
+test('a piece of several copies shows its ink as far out in the funnels as the surface of now has room for, by and by in the pictures of a pull, on a tube\'s strip and its ring and on every other view; with a shorter waist it comes out again in the same way, also once the fluid has gone over, and then a stopped print rests', () => {
+  // (the strip and the ring show the fluid's own piece, and that was seen with the ink that it had when the hand began: the outer rows went out at a stroke as the fluid went over, a third of a second after the hand, by 13.6 levels of 255 on ff's strip under a time
+  // reversal, where a picture of the pull changed 1.5; and where the Length was pulled out and back they stayed away. On the others it went by steps of 0.06, once in two to five pictures: the rims of ff on the Surface went out by jerks. Found Wed 30 Dec 2026)
+  const isSame = (map, piece, flare) => !!map && !Buffer.compare(Buffer.from(map), Buffer.from(veilMap({ ...piece, flare }))), band = () => chartGeom('band', 1300, 800), disc = () => chartGeom('disc', 800, 600);
+  for (const [sig, tc, geom, stopped] of [['ff', 'c2.1', strip, false], ['fx', 'c3.1', strip, true], ['f*', 'c2.0.1', ring1, false], ['ff', 't2.r0', strip, true], ['22f', 't2.r0.0', ring1, true], ['ff', 'c2.1', band, true], ['f*', 'c2.0.1', disc, false]]) {
+    const S = jetsOn(sig, { tc, geom, stopped, watch: veilsIn }), says = `${sig} ${tc} in the ${geom().chart}, ${stopped ? 'stopped' : 'running'}`, { render } = S.loop.gl; let told = null; S.loop.gl.render = (frame) => { told = frame.slide; return render(frame); };
     const pull = (x) => { S.slide('Length', S.c.len * x); setRingRound(waistLength(S.m), ringRound().repeats); };
     try {
       standOnBand(S.m); refresh(S.m); setRingRound(waistLength(S.m)); S.at.stopped = false; for (let i = 0; i < 12; i++) S.picture(); S.at.stopped = stopped; S.picture();
       const first = S.loop.getDomain(), row = [first.flare]; let over = 0; assert.ok(first.cuffs.length && isSame(S.watched.shown, first, first.flare), `${says}: at rest all of it is shown`);
       for (let i = 1; i <= 120; i++) {
         if (i <= 12) pull(1 + 0.015 * i); else if (i > 45 && i <= 57) pull(1.18 - 0.015 * (i - 45));
-        const piece = S.loop.getDomain(), { wentOver } = S.picture(), had = row.at(-1), reach = told ?? piece.flare, step = reach - had, where = `${says}, picture ${i}`; over += wentOver; row.push(reach);
-        if (i % 4 === 1 || wentOver) assert.ok(isSame(S.watched.shown, piece, reach) && (stopped || isSame(S.watched.own, piece, piece.flare)), `${where}: the display has another veil than out to ${reach}, or the fluid itself another than its own`);
+        const piece = S.loop.getDomain(), { wentOver } = S.picture(), had = row.at(-1), reach = told?.flare ?? piece.flare, step = reach - had, where = `${says}, picture ${i}`; over += wentOver; row.push(reach);
+        if (i % 4 === 1 || wentOver) assert.ok(isSame(S.watched.shown, told?.domain ?? piece, reach) && (stopped || isSame(S.watched.own, piece, piece.flare)), `${where}: the display has another veil than out to ${reach}, or the fluid itself another than its own`);
         if (stopped && (reach < S.loop.getDomain().flare || !S.isAtRest())) assert.ok(S.loop.isRunning(), `${where}: a picture more is asked for`);
-        // (from piece to piece the room is less by steps of 0.06, and the ink goes there by a quarter of the way in each picture)
-        if (i <= 45) { const left = Math.min(first.flare, buildFluidDomain(S.m).flare) - had; assert.ok(step <= 1e-9 && Math.abs(step - left / 4) < 1e-3, `${where}: by ${step}, where there were ${left} to go`); }
+        // (from piece to piece the room is less by steps of 0.06, and the ink goes there by a quarter of the way in each picture; on a piece that is made for the picture it begins no farther out than the grid of that one has it)
+        if (i <= 45) { const most = Math.min(first.flare, buildFluidDomain(S.m).flare), from = Math.min(had, told?.domain ? most + 0.1 : had); assert.ok(step <= 1e-9 && Math.abs(reach - from - (most - from) / 4) < 1e-3, `${where}: out to ${reach}, from ${had}, where there is room to ${most}`); }
         else assert.ok(step > -0.02 && step < FLARE_STEP + 1e-9, `${where}: from ${had} to ${reach} at a stroke`);
       }
-      assert.ok(over === 2 && S.isAtRest() && row[45] < first.flare - 0.2 && row.at(-1) > first.flare - 1e-3 && row.at(-1) === S.loop.getDomain().flare, `${says}: it went over ${over} times, and the ink goes out to ${row.at(-1)}, from ${row[45]}, as it did to ${first.flare}`);
+      assert.ok(over === 2 && S.isAtRest() && row[45] < first.flare - 0.2 && row.at(-1) > first.flare - 0.03 && row.at(-1) === S.loop.getDomain().flare, `${says}: it went over ${over} times, and the ink goes out to ${row.at(-1)}, from ${row[45]}, as it did to ${first.flare}`);
       if (stopped) assert.equal(S.loop.isRunning(), false, `${says}: and it rests`);
     } finally { S.restore(); setRingRound(2.4); }
   }

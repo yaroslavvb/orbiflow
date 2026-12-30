@@ -27,34 +27,43 @@ const sameCusps = (a, b) => (a.cusps?.length || 0) === (b.cusps?.length || 0) &&
 /** Are the two pieces the same copies of one surface, at two Lengths or at one? */
 const sameCopies = (a, b) => !!a?.tc && !!b?.tc && a.tc.sig === b.tc.sig && a.tc.uid === b.tc.uid;
 
+/** So much farther out than a piece may show its ink its grid still has all that is over it (fluid-domain-ends.js, inkEnds: the box. 0.12 at the least, on f∗, of sixteen assignments at 51 Lengths each). */
+const FLARE_ROOM = 0.1;
+/**
+ * How far out in its funnels a piece of several copies shows its ink in this picture (fluid-veil.js, `flare`), where it may go to `most` and went to `had` in the last one: a quarter of the way there, and no more than FLARE_STEP out. From shape to shape the room is another by steps of 0.06, once in two to
+ * five pictures of a slow stroke, and shown so they were seen: the rims of ff on the Surface went out by jerks, each eight times what changed in the pictures between (Wed 30 Dec 2026).
+ */
+const goesOut = (had, most) => { const left = most - had; return Math.abs(left) < 1e-3 ? most : had + Math.min(FLARE_STEP, left / 4); };
+
 /**
  * `goesOver(m, a, b)`: how the ink of the piece a lies on the piece b, for a picture alone (fluid-loop-domain.js); `isApart()`: the ink is on a canvas of its own over another print; `isByLength()`: the view shows the fluid's piece by the Length of now itself;
  * `getLevel()`: the level of quality.
  */
 export function createSlideShow({ loop, fluidGL, goesOver, isApart, isByLength, getLevel }) {
-  // (the piece that is shown: { domain, or null where the view shows the fluid's own; key, from: the fluid's own piece, drawn; room, reach: showOwn }; what the making of one takes, ms; how many pictures have had this one; the piece from which none could be shown; and for how many asks a machine that had no room for it is let alone)
+  // (the piece that is shown: { domain, or null for the fluid's own; byLength: whether the view shows that by the Length; key, from: the fluid's own piece, drawn; reach: how far out in its funnels the ink is shown, room: showOwn }; what the making of one takes, ms; how many pictures have had this one; the piece from which none could be shown; and for how many asks a machine that had no room for it is let alone)
   let shown = null, costMs = 0, pictures = 0, barred = null, tired = 0;
   const forget = () => { shown = null; return null; };
+  /** How far out it was shown in the last picture; at rest the fluid's piece shows all that it has. */
+  const wentOut = (piece) => (sameCopies(shown?.from, piece) ? shown.reach : undefined) ?? piece.flare;
   /**
-   * The strip and the ring show the fluid's own piece, on a surface whose shape by now is `key`. A piece of several copies has its ink as far out in the funnels as the grid holds on the farthest copy (fluid-veil.js, `flare`), and a longer waist leaves it less room: so in the end it is shown
-   * as far out as the piece of that shape has it, { flare }; or null, where that is all of it. It goes there by a quarter of the way in each picture, for from piece to piece the room is less by steps of 0.06; and with a shorter waist it comes out again by no more than FLARE_STEP in one, all the way
-   * once the fluid has gone over.
-   * (All of that was seen with the fluid alone, at a stroke, a third of a second after the hand: the outer rows of ff's strip under a time reversal went out by 13.6 levels of 255. Found Wed 30 Dec 2026.)
+   * The fluid's own piece is shown, on a surface whose shape by now is `key`: on the strip and the ring under a slider, and on every view once the fluid has gone over. A longer waist leaves the ink of a piece of several copies less room in the funnels, and on those two that is seen as the slider goes:
+   * { flare }, how far out it is shown; or null, where that is all of it. (All of that was seen with the fluid alone, at a stroke, a third of a second after the hand: the outer rows of ff's strip under a time reversal went out by 13.6 levels of 255. Found Wed 30 Dec 2026.)
    */
   function showOwn(m, key) {
-    const piece = loop.fluidDomain, own = ownNow(piece), was = sameCopies(shown?.from, piece) ? shown : null; let room, reach;
+    const piece = loop.fluidDomain, byLength = isByLength(), own = byLength ? ownNow(piece) : 1, was = shown; let room, reach;
     if (piece.cuffs?.length) {
-      room = key === loop.fluidDomainKey ? piece.flare : was?.key === key && was.room ? was.room : buildFluidDomain(m)?.flare ?? piece.flare;
-      const had = Math.min(piece.flare, was?.reach ?? piece.flare), left = Math.min(piece.flare, room) - had;
-      reach = had + (Math.abs(left) < 1e-3 ? left : Math.min(FLARE_STEP, left / 4));
+      room = key === loop.fluidDomainKey ? piece.flare : was?.key === key && was.room && sameCopies(was.from, piece) ? was.room : buildFluidDomain(m)?.flare ?? piece.flare;
+      reach = goesOut(Math.min(piece.flare, wentOut(piece)), Math.min(piece.flare, room));
     }
-    shown = { domain: null, key, from: piece, drawn: Math.max(own, 1 / own), room, reach };
+    shown = { domain: null, byLength, key, from: piece, drawn: Math.max(own, 1 / own), room, reach };
     return reach < piece.flare ? { flare: reach } : null;
   }
-  /** Is there more of the ink than the strip or the ring has shown so far? */
+  /** Is there more of the ink on the fluid's piece than was shown in the last picture? */
   const isComing = () => !!shown && shown.reach < loop.fluidDomain?.flare;
-  /** No slider is ahead of the fluid: its own piece is shown, and on those two what is still to come of its ink. */
-  const rest = () => (isComing() && isByLength() && sameCopies(shown.from, loop.fluidDomain) ? showOwn(null, loop.fluidDomainKey) : forget());
+  /** Is the picture of another view than the last one? */
+  const isOtherView = () => !!shown && shown.byLength !== isByLength();
+  /** No slider is ahead of the fluid: its own piece is shown, and by and by what is still to come of its ink. */
+  const rest = () => (isComing() && !isOtherView() && sameCopies(shown.from, loop.fluidDomain) ? showOwn(null, loop.fluidDomainKey) : forget());
 
   /** Is a slider's step shown so, from the fluid's piece as it is? Asked before anything is made. */
   function may() {
@@ -71,9 +80,8 @@ export function createSlideShow({ loop, fluidGL, goesOver, isApart, isByLength, 
   }
 
   return {
-    may, isComing, rest,
-    /** Has the picture gone over since the last one from a view that shows the Length itself to one that does not, or back? What the one has shown so far, its window of finer ink above all, is no use to the other: so the fluid goes over with it, and nobody sees that, for all of the picture is another. */
-    isOtherView: () => !!shown && !shown.domain !== isByLength(),
+    /** isOtherView: has the picture gone over since the last one from a view that shows the Length itself to one that does not, or back? What the one has shown so far, its window of finer ink above all, is no use to the other: so the fluid goes over with it, and nobody sees that, for all of the picture is another. */
+    may, isComing, isOtherView, rest,
     /**
      * Is it time for the fluid to go over? `still`: for how many pictures the slider has stood. (Where the machine turns out to have no room for it that is at once, and the old way goes on from there: in the middle of it the picture would leap back. But where the
      * view shows its piece by the Length itself not before the card has the programs for it: by one stiff motion, as without them, all that stands aside would leap by its share of what the waist has grown.)
@@ -85,28 +93,29 @@ export function createSlideShow({ loop, fluidGL, goesOver, isApart, isByLength, 
     /** The piece of that shape, where it was made for the picture. */
     pieceOf: (key) => (shown?.key === key ? shown.domain : null),
     /**
-     * What the engine is to show in this picture, { domain, over }: the piece of the surface as it is now, whose key is `key`, and how it comes by the fluid's ink. null: the fluid's own piece is shown as it lies.
+     * What the engine is to show in this picture, { domain, over, flare }: the piece of the surface as it is now, whose key is `key`, how it comes by the fluid's ink, and how far out in its funnels that is shown. null: the fluid's own piece is shown as it lies.
      * Or that one, and no more of its ink than { flare }: showOwn.
      */
     now(m, key) {
-      const from = loop.fluidDomain, isNew = shown?.from !== from;
+      const from = loop.fluidDomain, isNew = shown?.from !== from || !shown.domain;
       if (key === loop.fluidDomainKey) return rest();
       if (!may()) return forget();
       if (isByLength()) return showOwn(m, key);
-      const began = readRealNow();
+      const began = readRealNow(), went = wentOut(from);
       // (a Twist leaves what stands in the middle of the pane as it begins: goesOver. One that had been taken back to where the fluid is goes on from the same piece, and a hand may have slid the picture since)
       if (isNew) from.middle = null;
-      if (isNew || !shown.domain || (shown.key !== key && ++pictures > (slideWait(costMs) ?? 2))) {
+      if (isNew || (shown.key !== key && ++pictures > (slideWait(costMs) ?? 2))) {
         const domain = buildFluidDomain(m);
         if (!isSlid(from, domain) || !sameCusps(from, domain)) { barred = from; return forget(); }
-        shown = { domain, key, from, drawn: 1 }; pictures = 0;
+        shown = { domain, byLength: false, key, from, drawn: 1 }; pictures = 0;
       }
-      const over = goesOver(m, from, shown.domain);
+      const over = goesOver(m, from, shown.domain), { flare, cuffs } = shown.domain;
       shown.drawn = over.slide.map.drawn;
+      if (cuffs?.length) shown.reach = goesOut(Math.min(flare + FLARE_ROOM, went), flare);
       const took = readRealNow() - began;
       // (the first of a visit takes several times as long as the next: the browser has yet to make the code quick)
       costMs = costMs ? costMs + 0.15 * (took - costMs) : Math.min(took, SLIDE_MS[0]);
-      return { domain: shown.domain, over };
+      return { domain: shown.domain, over, flare: shown.reach };
     },
   };
 }

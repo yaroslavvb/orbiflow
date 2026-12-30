@@ -193,11 +193,11 @@ export function installSlide(ctx) {
 
   /**
    * Under a slider: from here to undress the picture of `frame` is of the piece that the loop has made of the engine's own (args.slide: { domain, over }), and its ink is that one's, read over to it once. false: the picture is of the engine's own piece.
-   * (args.slide: { flare }: a tube on its strip or its ring, which show that piece by the Length of now. Its ink ends so far out in the funnels in this picture: fluid-loop-slide.js, showOwn.) `F`: the frame's own notes (fluid-display-hyp.js).
+   * (`flare`: how far out in the funnels of that piece, or without one of the engine's own, the ink is shown in this picture: fluid-loop-slide.js, goesOut.) `F`: the frame's own notes (fluid-display-hyp.js).
    */
   function dress(frame, F) {
     const { domain, over, flare } = frame.args?.slide || {}, from = ctx.currentDomain;
-    if (flare && from?.flare > flare) { keep(frame, F); ctx.veil = veilOf(from, flare); return false; }
+    if (!domain && flare && from?.flare > flare) { keep(frame, F); ctx.veil = veilOf(from, flare); return false; }
     if (!domain && (shown.ink || shown.stars) && ctx.renderCount - wornAt > KEPT) dropShown();
     if (!domain || over.slide.from !== from || !ctx.canDress() || (ctx.cuspGL && !ctx.cuspGL.standIn(domain))) return false;
     const { gl, sparks } = ctx, { slide, ways, pic } = over, was = fieldsNow(ctx), window = F.hypChildOn ? ctx.hypZoomGL?.slides(slide) : null;
@@ -215,7 +215,7 @@ export function installSlide(ctx) {
     keep(frame, F);
     // (a number that no piece of the engine's own has: what is kept of a picture that stands is this piece's. And where its ink goes out in a cusp or a funnel)
     if (seen !== domain) seenAs--;
-    veilOf(domain, domain.flare);
+    veilOf(domain, flare ?? domain.flare);
     walls ||= createGlBuffer(gl, gl.UNIFORM_BUFFER, ctx.wallBuf.byteLength, gl.DYNAMIC_DRAW);
     const { cx, cy, hx, hy } = ctx.domainBox(domain);
     Object.assign(ctx, { currentDomain: domain, domCx: cx, domCy: cy, domHx: hx, domHy: hy, domainSeq: seenAs, wallUbo: walls, veil, slid: { ink, stars: drawn || null, window: window ? shown.window : null } });
