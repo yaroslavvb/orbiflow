@@ -17,8 +17,8 @@ import { fixOf, flipsIso, isBesideH } from './tc-group.js';
 
 /** So many tiles are looked at for one copy. */
 const MOST = 200;
-/** A side shorter than this is none, whatever the last digits say, on the line half way to a copy that stands so high. (24 units off a corner of three lines had one of 1.1e-4 by its rounding alone) */
-const leastOf = (z) => 1e-4 + 1e-14 * z;
+/** A side shorter than this is none, whatever the last digits say. */
+const LEAST = 1e-4;
 /**
  * What leads farther than this, on a surface with a cusp or a funnel and on one without, comes last among the generators. They were named by the fluid's own piece, which has hardly a wall out there: so a link from before says what it
  * said. (The nearest one that it lacked for being so far: 8.16 on 800 typed names, 14.36 on 2,100)
@@ -108,15 +108,19 @@ function stepsOf({ geo, domPants, C0 }, near) {
   return { mid, tell, trips };
 }
 
-/** The line half way from the middle to the place w, in Klein's disc: the way there, how far out the line's foot lies, and half of its chord. */
-const lineTo = ([a, b, c]) => { const r = Math.hypot(a, b); return { x: a / r, y: b / r, out: Math.sqrt((c - 1) / (c + 1)), half: Math.sqrt(2 / (c + 1)) }; };
+/** The line half way from the middle to the place w, in Klein's disc: the way there, how far out the line's foot lies, and half of its chord; and how far out w is (`r`) and how high (`c`). */
+const lineTo = ([a, b, c]) => { const r = Math.hypot(a, b); return { x: a / r, y: b / r, out: Math.sqrt((c - 1) / (c + 1)), half: Math.sqrt(2 / (c + 1)), r, c }; };
 /**
- * Where that line is cut by the one half way to w, as the way along it from its foot, to the left of the way out: all that lies farther along is nearer to w (`up`), or all before it. At the rim, and beyond, to within what rounding
- * leaves of w: ten units along and more there still are corners, and the two walls of a cusp meet at the rim itself.
+ * Where the line l is cut by the line m, as the way along it from its foot, to the left of the way out: all that lies farther along is nearer to the place that m is half way to (`up`), or all before it.
+ *
+ * Far out two lines are all but one, and cross where the last digits of the two places say, unless these are set beside one another first: how much higher the one is than the other, and how far the one lies across the way to the other, are
+ * known to their last digits though both are 20 units off. (Told by m's place alone the cut was a twentieth of a unit beside itself at 22 units, and three lines through one corner left the third a side: a name with a mirror of
+ * seven corners had 7 generators in one browser and 19 in the next.) At the rim, and beyond, to within what is left of that: ten units along and more there still are corners, and the two walls of a cusp meet at the rim itself.
  */
-function cutOf(l, w) {
-  const k = l.half * (l.x * w[1] - l.y * w[0]), n = w[2] - 1 - l.out * (l.x * w[0] + l.y * w[1]);
-  return { at: Math.abs(n) < Math.abs(k) - Math.min(1e-11 * w[2], 1e-6 * Math.abs(k)) ? Math.atanh(n / k) : (n < 0) === (k < 0) ? Infinity : -Infinity, up: k >= 0 };
+function cutOf(l, m) {
+  const cos = l.x * m.x + l.y * m.y, sin = l.x * m.y - l.y * m.x, k = l.half * m.r * sin;
+  const n = (2 * (m.c - l.c)) / ((l.c + 1) * (1 + l.out / m.out)) + l.out * m.r * (cos > 0 ? (sin * sin) / (1 + cos) : 1 - cos);
+  return { at: Math.abs(n) < Math.abs(k) - Math.min(1e-11 * m.c, 1e-6 * Math.abs(k)) ? Math.atanh(n / k) : (n < 0) === (k < 0) ? Infinity : -Infinity, up: k >= 0 };
 }
 
 /** The sides of the piece that those motions leave round the middle: what of each one's line is nearer to none of the others, `from` and `to` along it, and the one that it ends at there (`next`). */
@@ -131,10 +135,10 @@ function leftBy(els) {
     let from = -Infinity, to = Infinity, next = null;
     for (const f of els) {
       if (f === e) continue;
-      const { at, up } = cutOf(e.line, f.w);
+      const { at, up } = cutOf(e.line, f.line);
       if (up) { if (at < to) { to = at; next = f; } } else if (at > from) from = at;
     }
-    if (to - from > leastOf(e.w[2])) out.push({ e, from, to, next });
+    if (to - from > LEAST) out.push({ e, from, to, next });
   }
   return out;
 }
@@ -149,8 +153,8 @@ function missingOf(sides, near, mid) {
     const back = backTo(e.g), l = lineTo(back), [a, b] = e.over ? [from, to] : [-to, -from];
     for (const { e: f } of sides) {
       if (isOneOf(back, f.w, near)) continue;
-      const { at, up } = cutOf(l, f.w);
-      if ((up ? b - Math.max(at, a) : Math.min(at, b) - a) > leastOf(back[2])) out.push({ w: carried(e.way, f.w), c: carried([...e.way, ...f.way], mid), over: e.over !== f.over });
+      const { at, up } = cutOf(l, f.line);
+      if ((up ? b - Math.max(at, a) : Math.min(at, b) - a) > LEAST) out.push({ w: carried(e.way, f.w), c: carried([...e.way, ...f.way], mid), over: e.over !== f.over });
     }
   }
   return out;
@@ -176,10 +180,10 @@ function restOf(trips, sides, near, mid) {
     .map((way) => ({ w: carried(way, ORIGIN), c: carried(way, mid), over: way.reduce((over, g) => over !== isOver(g), false) })).filter(({ w }) => !isOneOf(ORIGIN, w, near));
 }
 
-/** The angle of the piece where the side of the wall to v follows that of the wall to w. */
+/** The angle of the piece where the side of the wall to v follows that of the wall to w. (By how far apart the two are: far out, where it is all but straight, their product has no digits left for it) */
 function angleAt(w, v) {
-  const m = 1 / (2 * Math.sqrt((w[2] - 1) * (v[2] - 1)));
-  return Math.acos(Math.max(-1, Math.min(1, m * ((w[2] - 1) * (v[2] - 1) - w[0] * v[0] - w[1] * v[1]))));
+  const p = Math.sqrt(w[2] - 1), q = Math.sqrt(v[2] - 1);
+  return 2 * Math.acos(Math.sqrt(Math.max(0, Math.min(1, (apart(w, v) - (p - q) ** 2) / (4 * p * q)))));
 }
 
 /** Where a side of a piece that is open there comes to the rim, as an angle: at its end (1) or where it begins (-1). */
@@ -216,12 +220,13 @@ function groupOf(sides, near) {
       if (!sides[side].e.over) left = !left;
       side = mate[side];
       const corner = left ? before[side] : side;
-      if (word.length > 2 * n || !sides[corner].next !== !sides[i].next) return null;
+      if (word.length > 2 * n) return null;
       walked[corner] = true; sum += angle[corner];
       side = left ? corner : after[side];
       left = !left;
     } while (side !== after[i] || !left);
-    if (!sides[i].next) { ends++; continue; }
+    // (at the rim: the least that there is of a corner is a 99th of a round. Whether two far lines meet there or a hair before is a matter of the last digit)
+    if (sum < 0.03) { ends++; continue; }
     const times = Math.round((2 * Math.PI) / sum);
     if (!(Math.abs(times * sum - 2 * Math.PI) < 0.01)) return null;
     rounds.push(Array.from({ length: times }, () => word).flat());
@@ -245,7 +250,8 @@ export function wallsTold(base) {
   const isKnown = ({ w, over }) => els.some((e) => e.over === over && isOneOf(e.w, w, near));
   const know = ({ g, way }, at = -1) => { const w = placeOf(g), e = { g, way, w, over: isOver(g), line: lineTo(w), at }; els.push(e); return e; };
   const backOf = ({ g, way, over }) => ({ w: backTo(g), c: carried(home(way), mid), over });
-  const add = (to) => { const e = isKnown(to) ? null : tell(to); return e && know(e); };
+  // (33 units off a place has two digits left between it and the next copy, and at 36 none: one and the same was found again and again)
+  const add = (to) => { const e = to.w[2] > 1e14 || isKnown(to) ? null : tell(to); return e && know(e); };
   /** Those of a list that are not known yet, and what undoes them. Whether there were any. */
   const addAll = (list) => { const had = els.length; for (const to of list) { const e = add(to); if (e) add(backOf(e)); } return els.length > had; };
   here.forEach((e, at) => { if (!isKnown({ w: placeOf(e.g), over: isOver(e.g) })) know(e, at); });

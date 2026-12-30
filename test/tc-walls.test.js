@@ -8,7 +8,7 @@ import { baseFluidDomain } from '../src/fluid-domain.js';
 import { orderWords, tcChecker, tcGroup, tcMend, tcRelations, tcRows, tcTurnings, tcWallWords } from '../src/tc-kernel.js';
 import { cayleyBall, latticeAdd, latticeHas, mapBall, permId, relationLattice, twistSums } from '../src/tc-group.js';
 import { wallsTold } from '../src/tc-walls.js';
-import { KEPT } from './_tc-lists.js';
+import { KEPT, alike, elsewhere, listOf, told } from './_tc-lists.js';
 import { rng } from './support.js';
 
 const pieceOf = (name) => baseFluidDomain(makeModel(parseSignature(name)));
@@ -97,4 +97,21 @@ test('they make the whole group of every surface that one may type, and each wal
   }
   assert.deepEqual(not, []);
   assert.ok(lacking > 15, `${lacking} of them have walls that the fluid's piece lacks`);
+});
+
+test('and of names as long as they may be, with eight corners on a mirror and high orders, in every browser alike; and where a wall is beyond all digits that is found out at once', () => {
+  // (their last walls stand 19 to 22 units off, where two of them are all but one line. Until Wed 30 Dec 2026 where they cross was told by the place of one of them alone, a twentieth of a unit beside itself: 62 of 290 such names had one list in
+  // one browser and another in the next. And on *3333333333*2222222222, whose walls stand 40 units off, the search for one that was missing held the page for ten seconds and more)
+  const other = [];
+  for (const [name, gens] of [['*7666646*iix', 12], ['o76*7643(19)(29)(23)3', 13], ['i6564664(28)4*(16)(19)36666(29)', 19], ['4353i726*i63262(16)5*5ii44*55', 27], ['*22222222*22222222', 19], ['ooo25*36*i2(29)*6(13)5(16)7i23', 26], ['iiiiiiiiiiiiiii', 19]]) {
+    const here = listOf(makeModel(parseSignature(name)));
+    if (here.length !== gens || !tcRelations(pieceOf(name)).whole) other.push(`${name}: ${here.length} for ${gens}`);
+    for (const seed of [1, 2, 3, 4, 5]) { const there = elsewhere(seed, () => listOf(makeModel(parseSignature(name))), 2); if (!alike(here, there)) other.push(`${name}: ${told(here)}; there ${told(there)}`); }
+  }
+  assert.deepEqual(other, []);
+  const { hypot } = Math, base = pieceOf('*3333333333*2222222222');
+  let asked = 0;
+  Math.hypot = (...a) => { asked++; return hypot(...a); };
+  try { assert.equal(wallsTold(base).whole, false); } finally { Math.hypot = hypot; }
+  assert.ok(asked < 3e6, `${asked} lengths taken`);
 });
