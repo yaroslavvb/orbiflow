@@ -52,6 +52,12 @@ test('the figure keeps its print for as long as any of it is seen under the patc
   }
 });
 
+// (a link to Zip it up sent the card 2.9 MB for 1.4 as it opened, and had 340 MB there for 311: the figure's print, for the ten pictures in which the patch came over it. Thu 31 Dec 2026, by the budgets)
+test('where an address opens on the patch the figure under it is not painted, for nobody has seen it in its print', async () => {
+  const [at] = await walk('k=3333&print=weave', [asks('zip', 'open', 1.4), film(14)]);
+  assert.ok(at.length >= 14 && at.slice(1).every(([, , wears]) => wears === ''), JSON.stringify(at));
+});
+
 test('at Unfold\'s end the style is told that the marks rise over a flow that goes on, for as long as the Pattern stands there; and not in a print that stands, nor before', async () => {
   // (page-print.js, markEdges, and page.css: without that word all marks are there at a stroke, and nothing else says so)
   const RISES = () => JSON.stringify([[['rises', 'lines', 'goes'].filter((k) => k in document.getElementById('work').dataset).join(' ')]]), says = (n) => [...Array.from({ length: n }, () => inPage(() => {})), inPage(RISES)];
