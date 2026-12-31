@@ -76,10 +76,14 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
     isRuled: () => !!parts.loop.isPrintRuled?.(),
   };
   let drawnAt = 0, ownAt = -Infinity;                                           // (when the pattern was last drawn, by the pane or by a view alone; and when by a view alone)
-  /** A frame that a view draws while the pattern stands is the pattern's to the meters; the Surface that wears the print is painted anew by it. */
+  /**
+   * A frame that a view draws while the pattern stands is the pattern's to the meters; the Surface that wears the print is painted anew by it, and is due for its next picture. (A closed shape that works the Swirls out for itself has been told the
+   * time by the stage's own turn already where that comes before the view's in a beat, and is told nothing new here. Until Thu 31 Dec 2026 nobody asked for the next picture then, and it had one in every second frame, for as long as it stood
+   * there: which of the two turns is the first is settled by who asked first as the page opened, or as a hand let go)
+   */
   const ownFrame = (view) => (t) => {
     drawnAt = ownAt = performance.now();
-    if (paintingTorus()) { parts.loop.torusPrint.paint(); return; }
+    if (paintingTorus()) { parts.loop.torusPrint.paint(); parts.stage.request?.(); return; }
     parts.loop.noteOwnFrame();
     parts.meters.recordFrame('pattern', t);
     const gm = view().getGpuMetrics?.() || null;                                // (Draw measures none)

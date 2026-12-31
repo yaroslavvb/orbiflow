@@ -1,0 +1,71 @@
+// A print that runs has a picture in every sixtieth of a second on a closed shape that stands there, on a screen of 60 Hz and on one of 120: the whole page in plain Node (tools/lib/page-twin/), at rest, and again after a hand has turned the shape.
+//
+// The Swirls and the page's loop are two that ask the browser for frames, each for itself, and which of them comes first in a frame is settled by who asked first. A closed shape works the Swirls out for itself from the time that it is told. Where
+// the loop's turn came first it had told it already, the Swirls' own turn had nothing new to tell, and nobody asked for the next picture: until Thu 31 Dec 2026 such a shape had 30 pictures a second on his Pixel 10 and on every screen of 120 Hz,
+// for as long as it stood there, and 60 on his laptop. (SHAPE_PAGE: another page, to see this fail)
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { WebGL2RenderingContext } from '../tools/lib/page-twin/card.mjs';
+import { ACTS, emptyHand } from '../tools/lib/page-twin/hand.mjs';
+import { log } from '../tools/lib/page-twin/log.mjs';
+import { placeOf, withoutName } from '../tools/lib/page-twin/play.mjs';
+import { closePage, frame, openPage } from '../tools/lib/page-twin/window.mjs';
+import { world } from '../tools/lib/page-twin/world.mjs';
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), STEP = 1000 / 60;
+let dir = '';
+after(() => { closePage(); if (dir) fs.rmSync(dir, { recursive: true, force: true }); });
+function builtPage() {
+  if (process.env.SHAPE_PAGE) return fs.readFileSync(process.env.SHAPE_PAGE, 'utf8');
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shape-keeps-pace-'));
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;                              // (the runner would take the build for a test)
+  const build = spawnSync(process.execPath, [path.join(REPO, 'tools', 'build.mjs'), '--out-dir', dir, '--no-minify', '--skip-gen', '--quiet'], { cwd: REPO, encoding: 'utf8', env });
+  assert.equal(build.status, 0, build.stderr);
+  return fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+}
+/** Has the Surface's own canvas been drawn on since this was last asked? */
+let drawn = false;
+for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) {
+  const own = WebGL2RenderingContext.prototype[name];
+  WebGL2RenderingContext.prototype[name] = function (...args) { if (!this.target_ && this.canvas?.id === 'c3') drawn = true; return own.apply(this, args); };
+}
+/** A sixtieth of a second: one beat of the screen, or two. true: the shape had a picture in it. */
+async function step(act = null) {
+  const { beats } = world.screen;
+  drawn = false;
+  for (let i = 0; i < beats; i++) await frame(i || !act ? null : () => ACTS[act.act](act), STEP / beats);
+  log.lines.length = log.looked.length = 0;
+  return drawn;
+}
+async function some(n) { let had = ''; for (let i = 0; i < n; i++) had += (await step()) ? '#' : '.'; return had; }
+
+test('a closed shape in the Swirls has a picture in every sixtieth of a second, on every screen, at rest and after a hand', async () => {
+  const html = withoutName(builtPage()), wrong = [];
+  // (one of each kind that works them out for itself: a ball, a shape with a cusp, and a flat pillow)
+  for (const word of ['*532', '23i', '2222']) {
+    for (const [device, hz] of [['laptop', 60], ['laptop', 120], ['pixel-10', 60], ['ipad-chrome', 120]]) {
+      if (hz === 60 && device === 'laptop' && word !== '23i') continue;
+      const place = placeOf({ device, address: `#k=${word}&print=clocks&tab=surface`, theme: 'dark' }), type = place.touches ? 'touch' : 'mouse';
+      log.lines.length = log.looked.length = 0;
+      await openPage(html, { ...place, screen: { ...place.screen, beats: hz / 60 } }); emptyHand();
+      await some(200);
+      const rest = await some(24), eye = () => JSON.stringify(world.window.orbiflow.stage.camera?.() ?? null), was = eye();
+      await step({ act: 'down', x: 0.45, y: 0.5, type });
+      for (let i = 1; i <= 12; i++) await step({ act: 'move', x: 0.45 + 0.012 * i, y: 0.5 + 0.004 * i, type });
+      for (let i = 0; i < 8; i++) await step();               // (it stands before it lets go: nothing is thrown)
+      await step({ act: 'up', x: 0.45 + 0.144, y: 0.548, type });
+      assert.notEqual(eye(), was, `${word} on ${device}: the hand has turned the shape`);
+      await some(90);
+      const later = await some(24);
+      for (const [when, had] of [['at rest', rest], ['after a hand', later]]) if (had.includes('.')) wrong.push(`${word}, ${device} at ${hz} Hz, ${when}: ${had}`);
+      closePage();
+    }
+  }
+  assert.deepEqual(wrong, [], 'steps of a sixtieth in which the shape had no picture');
+});
