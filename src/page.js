@@ -221,7 +221,7 @@ parts.places = createPagePlaces(all);
     RGB, still, spans, finishChainGl,
     // (a figure that opens may ask for another picture of the globe than the closed one's: torus-print.js, layOut)
     getSphereChart: () => parts.loop?.torusPrint.chart() || renderSphereChart(), getPatZoom: renderZoom,
-    getDrawing: () => surfaceViews.drawing(), isDrawingComing: () => surfaceViews.coming(), isModel: () => surfaceViews.front() !== 'figure',
+    getDrawing: () => surfaceViews.drawing(), isDrawingComing: () => surfaceViews.coming(), isModel: () => (surfaceViews.front?.() ?? 'figure') !== 'figure',
     getActiveTouchPtrs: () => activeTouchPtrs,
     // (and at the end of Unfold the mirrors are drawn over the Pattern: torus-print.js, omits)
     getOmitGen: () => parts.timeColor.tcOverlay?.omitFilter?.() ?? parts.loop?.torusPrint.omits ?? null,
