@@ -37618,3 +37618,38 @@ And at about 23:10, while it was being built:
 **Not tried.** His devices, Safari.
 
 **Waiting for his look** · the laptop: [the Pool on a surface of two handles](https://yaroslavvb.github.io/orbiflow/#k=oo&print=fields&tab=surface); [the Crystal on `∗442`, whose every mirror swaps the two colors](https://yaroslavvb.github.io/orbiflow/#k=*442&print=fields&eq=crystal&tc=c2.1.1.1); [the Quantum on `23∞`](https://yaroslavvb.github.io/orbiflow/#k=23i&print=fields&eq=quantum); [the Pool on `632` in two colors](https://yaroslavvb.github.io/orbiflow/#k=632&print=fields&tc=c2.1.0); [the Spirals on `333`, three colors and three times](https://yaroslavvb.github.io/orbiflow/#k=333&print=fields&eq=spirals&tc=c3.1.1_t3.1.1).
+
+## Thu 31 Dec 2026 · found by counting what every view asks for (`QUEUE.md`, item 55) · The marks at the cusps take a third less of a picture that moves · no note of his · Hub #681
+
+**What one saw.** Nothing, on an M4. But under Play on `23∞`, in every print, the page's script took 4.3 ms a picture with the marks and 1.5 without (Chrome, an iPad's size; in WebKit 5.2 and 2.7), where `3333`, which has no cusp, takes 1.8 and 1.7.
+
+**What it was.** By the rim the arrow of each cusp comes in with a strength of its own. In a slow motion each strength gets a height of the smear (`heightsOf`, `src/smear.js`), and that was laid for all the arrows: forty at forty heights, worked out anew in every picture.
+
+**Class**: what the pane lays on its 2D canvas at many strengths at once, the arrows and the dots of the cusps, in all prints and charts. The names, the rings and the glows of chosen points have few (0.7 ms a picture on `632` with the scissors on) and stay as they are.
+
+**Built.** They go by sixteenths of their strength in motion too, as they do at rest (`paintCusps`, `src/disc-paint-2d.js`), and so do the smallest dots, which are laid as specks and went by tenths (`laySpecks`, `src/smear.js`): a dot is now as strong in motion as it stands, where one in a hundred and forty steps was a leap.
+
+| `23∞` in the Pebbles under Play | before | now |
+| --- | ---: | ---: |
+| script for the marks, ms a picture, by the browser's profile, six turns each on an M4 | 1.12 | 0.75 |
+| the same with that Mac under a load of 40 | 2.13 | 1.43 |
+| calls of the 2D canvas a picture, an iPad's size | 14,920 | 8,455 |
+
+**Found on the way**: which release made which view dearer since the budgets of Mon 28 Dec. Every kind was meant, and nobody had added them up.
+
+| what | since | what it asks for |
+| --- | --- | --- |
+| a first press of the next print is made ahead | `82e903a` | 8 to 10 programs and 20 to 30 MB more at an opening |
+| the first drag is exposed; so is a motion past 16 times | `b9104d8f3`, `4f0545ae4` | 2 to 4 passes more a picture |
+| a late card's picture grows softer, in place of fewer steps | `73c8f51c9` | a tablet's drag in the Jets: 28 passes for 19 |
+| marks and lines twice as large, then half as large again | `1513c729c` | three times the corners with the scissors on, 0.7 ms |
+| a cusp has its mark in every print | `b03055545` | this entry |
+| chosen marks on a ball; a kaleidoscope's zip | `3b3e45219`, `9967ffe84` | a second painter's room, 440 MB asked for once on a tablet; a zip where there was none |
+
+**Checked.** Three new tests, each failing with its own part taken back (the arrows of 80 cusps: 228 fills before, 66 now). A fresh reader found that the first form made the smallest dots leap by up to 3/16, on fourteen slow motions; mended. Both pages in step in Chrome: without cusps the same to the byte, with them 0.02 % of the pixels apart by more than 8 of 255, on the edge of a dot. On the joined tree 78 unit files pass (1,442 tests) and eight browser sections but one, `sec:0bec93e1cc76`, which wavers on main too.
+
+By principle: 0, the class; 8, a picture's cost.
+
+**Not tried**: his devices.
+
+**Waiting for his look** · the iPad, under Play: [`23∞` in the Pebbles](https://yaroslavvb.github.io/orbiflow/#k=23i&print=pebbles&dec=0).
