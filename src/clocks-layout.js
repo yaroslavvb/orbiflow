@@ -322,51 +322,45 @@ export function createClocksLayout() {
   }
   /** A scroll in Peirce's square: its outline as it lies in the square's own plane (clocks-square.js), in every tile that shows some of it. */
   function layOnSquare(c, ci, P, px, lod) {
-    const { peirce } = C, M = SCROLLS[lod], src = set.bodies[lod], hand = sheetHand(peirce.chartId), keyL = ci + '|' + lod;
+    const { peirce } = C, M = SCROLLS[lod], keyL = ci + '|' + lod;
     let LL = lifts.of.get(keyL);
-    if (!LL) { lifts.of.set(keyL, (LL = liftInSquare(C, P, M, src))); LL.runs = runsOf(M, LL.L, null, Infinity, LL.near); LL.box = boxOf(LL.L); LL.rows = boxedRows(LL.cells); LL.one = null; }
-    const { runs, rows, box } = LL, shown = tiles.filter((tl) => inSight(tl.at, box, 0));
-    if (runs.length) for (let i = 0; i < shown.length; i++) noteDrawn(px);
+    // (`box`: how far any of it reaches, its rows up over an end of the strip too)
+    if (!LL) { lifts.of.set(keyL, (LL = liftInSquare(C, P, M, set.bodies[lod]))); LL.runs = runsOf(M, LL.L, null, Infinity, LL.near); LL.rows = boxedRows(LL.cells); LL.box = boxOf(LL.L); for (const { box } of LL.rows) growBy(LL.box, box); LL.one = null; }
+    const shown = tiles.filter((tl) => inSight(tl.at, LL.box, 0)).map((tl) => tl.at);
+    if (LL.runs.length) for (let i = 0; i < shown.length; i++) noteDrawn(px);
+    if (!shown.length) return;
     if (!drawsPaths || rests) { tileByTile(c, px, lod, LL, shown); return; }
     // (traced once, and laid in every tile that shows any of it)
-    const at = (rows.length ? tiles.filter((tl) => shown.includes(tl) || inSight(tl.at, rows.box, 2)) : shown).map((tl) => tl.at);
-    if (!at.length) return;
-    if (!LL.one) trace((LL.one = { lod, px, S: peirce.S, pts: LL.L, runs, cells: LL.cells.length ? LL.cells : null, own: ownPaths(), at: null, kept: null }).own, LL.one);
-    stampScroll(c.vi, px, LL.one, at);
+    if (!LL.one) trace((LL.one = { lod, px, S: peirce.S, pts: LL.L, runs: LL.runs, cells: LL.cells.length ? LL.cells : null, own: ownPaths(), at: null, kept: null }).own, LL.one);
+    stampScroll(c.vi, px, LL.one, shown);
   }
   /** What a scroll on a sheet fills into the paths `own`, and its two sides. */
   function trace(own, it) {
     const M = SCROLLS[it.lod];
     if (it.cells) { piecesInto(own.fill, it, M); sidesInto(own.edge, it, M); } else layPieces(own, M, it.pts, null, it.runs);
   }
-  /** The rows of a list of cells (clocks-rows.js), each with the box that it lies in. `rows.box`: the one of them all. */
-  function boxedRows(cells) {
-    const rows = rowsOf(cells).map(({ from, to }) => { const box = noBox(); for (let q = from; q < to; q += 12) for (let i = 0; i < 8; i += 2) grow(box, cells[q + i], cells[q + i + 1]); return { from, to, box }; });
-    rows.box = noBox();
-    for (const { box } of rows) growBy(rows.box, box);
-    return rows;
-  }
-  /** … each tile's by itself, px: for a picture at rest, and for the mesh, which has the cells of all its tiles in one list. */
-  function tileByTile(c, px, lod, LL, shown) {
-    const { L, cells, runs, rows } = LL, n = L.length, into = ({ a, d, e: x, f: y }, from, q, e, to, j) => { for (let i = 0; i < e; i += 2) { to[j + i] = x + a * from[q + i]; to[j + i + 1] = y + d * from[q + i + 1]; } };
+  /** The rows of a list of cells (clocks-rows.js), each with the box that it lies in. */
+  const boxedRows = (cells) => rowsOf(cells).map(({ from, to }) => { const box = noBox(); for (let q = from; q < to; q += 12) for (let i = 0; i < 8; i += 2) grow(box, cells[q + i], cells[q + i + 1]); return { from, to, box }; });
+  /** … each tile's by itself, px: for a picture at rest, and for the mesh, which has the cells of all of them in one list. `shown`: the matrices of the tiles. */
+  function tileByTile(c, px, lod, { L, cells, runs, rows }, shown) {
+    const n = L.length, into = ({ a, d, e: x, f: y }, from, q, e, to, j) => { for (let i = 0; i < e; i += 2) { to[j + i] = x + a * from[q + i]; to[j + i + 1] = y + d * from[q + i + 1]; } };
     const put = (it) => itemsOf(c.vi, px).push(it), ptsIn = (at) => { const pts = take(n); into(at, L, 0, n, pts, 0); return pts; };
     /** These parts [at, from, to] of the list of cells, each in the tile that is laid by `at`. */
     const cellsIn = (seen) => { const cs = new Float32Array(seen.reduce((sum, [, from, to]) => sum + to - from, 0)); let j = 0; for (const [at, from, to] of seen) for (let q = from; q < to; q += 12, j += 12) { into(at, cells, q, 8, cs, j); for (let i = 8; i < 12; i++) cs[j + i] = cells[q + i]; } return cs; };
     // (row by row, each where any of it is in the picture. Until Wed 30 Dec 2026 a cell was left out whose first corner lay 80 px beside the picture, and from twice the size on a scroll by a knot of Peirce's square had pieces missing at the edge)
-    const eachIn = (at, lay) => { if (rows.length && inSight(at, rows.box, 2)) for (const row of rows) if (inSight(at, row.box, 2)) lay(row); };
+    const eachIn = (at, lay) => { for (const row of rows) if (inSight(at, row.box, 2)) lay(row); };
     if (drawsPaths) {
-      for (const tl of tiles) {
-        const seen = [], isShown = runs.length > 0 && shown.includes(tl); eachIn(tl.at, ({ from, to }) => seen.push([tl.at, from, to]));
-        if (!isShown && !seen.length) continue;
-        const it = { lod, px, S: 1, pts: ptsIn(tl.at), runs: isShown ? runs : [], cells: cells.length ? cellsIn(seen) : null, at: null, kept: null };
+      for (const at of shown) {
+        const seen = []; eachIn(at, ({ from, to }) => seen.push([at, from, to]));
+        const it = { lod, px, S: 1, pts: ptsIn(at), runs, cells: cells.length ? cellsIn(seen) : null, at: null, kept: null };
         trace(laidIn(c.vi, px), it); put(it);
       }
       return;
     }
-    if (runs.length) for (const { at } of shown) put({ lod, px, pts: ptsIn(at), runs, goesOn: true });
+    if (runs.length) for (const at of shown) put({ lod, px, pts: ptsIn(at), runs, goesOn: true });
     // (of a row that leaves the picture the cells that are in it: by an end of the strip most of a scroll's go round far above it)
     const seen = [], see = (at, from, to) => { if (to > from) seen.push([at, from, to]); };
-    for (const { at } of tiles) eachIn(at, ({ from, to, box }) => {
+    for (const at of shown) eachIn(at, ({ from, to, box }) => {
       let q0 = from;
       if (!isInside(at, box)) for (let q = from; q < to; q += 12) if (!inSight(at, cellBox(cells, q), 2)) { see(at, q0, q); q0 = q + 12; }
       see(at, q0, to);
