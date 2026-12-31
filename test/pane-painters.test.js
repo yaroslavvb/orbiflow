@@ -11,9 +11,9 @@ import { createPainters, checkRow, ROW_FIELDS, PATHS, LAYERS } from '../src/pane
 import { ROWS } from '../src/plan-pane.js';
 import { programsOfScene } from '../src/chain-gl-layers.js';
 import { featuresOf, makeModel, parseSignature } from '../src/model.js';
-import { makeEmptyScene } from '../src/page-scene.js';
+import { makeEmptyScene, rimsMapToCollar } from '../src/page-scene.js';
 import { LIT_INK, LIT_RIM } from '../src/marks.js';
-import { scene } from '../src/pattern.js';
+import { rims, scene } from '../src/pattern.js';
 import { sceneByFeature } from '../src/scene-by-feature.js';
 import { SPHERE_CHARTS } from '../src/sphere-chart.js';
 
@@ -227,6 +227,25 @@ test('D.reprojectGL is the row reproject: the same answer, the path it keeps wri
   assert.equal(D.reprojectGL({ reprojPsu: [1, 0, 0, 1], chart: 'disc' }), true);
   assert.equal(moved, 1);
   assert.equal(D.renderPath(), ROWS.reproject.path);
+});
+
+// (By the foot of the half-plane the strands lay their picture as the folding painter has it, which a hand brings: chain-gl-rim.js, smallOf. Over ooo a hand brings none, and until the night of Wed 30 Dec 2026, before it was live, its smallest copies went all the same)
+test('at the foot of the half-plane the strands lay their smallest copies as light where the folding painter takes the picture over, and lay them all where the cell is too large for that one; over a slider\'s way what was so before it holds', async (t) => {
+  const gl = makeGL(); let small = [];
+  gl.getProgramParameter = (_, what) => (what === gl.ACTIVE_UNIFORMS ? 1 : true); gl.getActiveUniform = () => ({ name: 'uSmall', size: 1 }); gl.getUniformLocation = (_, name) => name;
+  gl.uniform4f = (at, ...v) => { if (at === 'uSmall') small.push(v); };
+  const D = await withDisc(t, gl), draw = (sig, more = {}) => {
+    const model = makeModel(parseSignature(sig)), feats = featuresOf(model), collar = rimsMapToCollar(rims(model, Object.fromEntries(feats.map((f) => [f.key, 0]))), feats);
+    small = []; D.kind = 'H'; D.setChart(more.chart ?? 'uhp', 0);
+    D.draw({ kind: 'H', model, colors: feats.map((f) => f.color), names: null, collar, scene: makeEmptyScene('H'), useDomainGL: false, rest: true, ...more });
+    assert.deepEqual([D.renderPath(), small.length > 0], [ROWS['strands-gl'].path, true]);
+    return small.some((law) => law.some((v) => v > 0));
+  };
+  draw('3333');   // (with it the folding painter is made, which knows how large its picture of a cell is)
+  D.prepareGL();
+  assert.deepEqual([draw('3333'), draw('ooo'), draw('ooo', { rest: false }), draw('3333'), draw('3333', { chart: 'band' }), draw('3333', { chart: 'disc' })], [true, false, false, true, false, false]);
+  // (a slider makes another surface at each step, and nobody works out its cell for this)
+  draw('ooo'); assert.equal(draw('3333', { sliding: true }), false); assert.equal(draw('3333'), true); assert.equal(draw('ooo', { sliding: true }), true);
 });
 
 // (a finer part of what the open tile wears goes by it: torus-print.js, paintParts)

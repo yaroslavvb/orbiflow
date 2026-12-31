@@ -1,8 +1,8 @@
 // ink-side-page.test.js — the side that a closed figure is seen from in the Swirls and with a first drawing, on the whole built page in Node (tools/lib/page-twin/): what the views of these prints tell of their ink, what the page has for
 // the closed shape, its tabs, its links and its address. (The stage and the law by themselves: test/ink-side.test.js, whose stand-ins would hide a word that one of these does not hand on)
 //
-// Until the evening of Wed 30 Dec 2026, before any of it was live, a link opened in a page that stood on another side had the bare one again, for the eye of the link was taken for his; so had the way from the Surface with the scissors on
-// over the Pattern's tab and back; and the address said an eye that no hand had moved, so that the same link opened later in the chainmail stood turned round for good.
+// Until the evening of Wed 30 Dec 2026, before any of it was live, a link opened in a page that stood on another side had the bare one again, for the eye of the link was taken for his; the way from the Surface with
+// the scissors on over the Pattern's tab and back left 222222 on the side that shows a sixth of its ink; and the address said an eye that no hand had moved, so that the same link opened later in the chainmail stood turned round for good.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

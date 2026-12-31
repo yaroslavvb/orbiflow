@@ -1891,6 +1891,12 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   }
 
   /**
+   * Has it the picture under a hand as well, for the cell is too large for the folding painter (plan-pattern.js, cellTooLarge)? Under a slider, which has another cell at every step, what was so before holds.
+   * (By the foot of the half-plane it lays its picture as that one has it, and only where that one is to take it over: chain-gl-rim.js, smallOf)
+   */
+  let alone = false;
+  const isAlone = (o) => (o.sliding ? alone : (alone = askDomainGL('isCoarse', o)));
+  /**
    * The row 'strands-gl': chain-gl draws the plane's chainmail, rings and lines (glChain), its plain weave or Kagome
    * (glWeave, glKagome), or its commas (glCommas), as planStrands says. D.draw's lines as they stood; true where it drew.
    */
@@ -1898,6 +1904,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const { commonGLOpts, glChain, glWeave, glKagome, glCommas } = f;
     const usedGL = chainGL.render({
       ...commonGLOpts,
+      ...(f.isUhp && { alone: isAlone(o) }),
       collar: glChain ? o.collar : NONE,
       weave: glWeave ? o.weave : null,
       woven: glKagome,

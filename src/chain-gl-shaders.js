@@ -216,19 +216,16 @@ float deepBeyond(float s) {
 }`;
 
 /**
- * By the rim of the half-plane and of the band the copies of a print go out by how large they are there. uSmall: how many px the plane's unit has where they are gone, and where they are whole, and the same of the dark lines round them, which go
+ * By the foot of the half-plane the copies of a print go out by how large they are there. uSmall: how many px the plane's unit has where they are gone, and where they are whole, and the same of the dark lines round them, which go
  * before them; nought in a picture whose ground has no light of the print's for them (chain-gl-rim.js, smallOf).
  */
 const SMALL_GLSL = `
 uniform vec4 uSmall;
 float wholeAt(float k) { return uSmall.y > uSmall.x ? smoothstep(uSmall.x, uSmall.y, k) : 1.0; }
 float linedAt(float k) { return uSmall.w > uSmall.z ? smoothstep(uSmall.z, uSmall.w, k) : 1.0; }`;
-/** ... and so many px the unit has at the place `css` of these two charts, for what goes by the pixel (after CHART_RIM_UNIFORMS). */
+/** ... and so many px the unit has at the place `css` of that chart, for what goes by the pixel (after CHART_RIM_UNIFORMS). */
 const STRAIGHT_SCALE_GLSL = `
-float straightScale(vec2 css) {
-  if (uDeepAxis.z > 0.5) return deepPxPerUnitAt(css, uSize);
-  return uChart == 1 ? uUhp.x - css.y : uUhp.y * cos((uSize.y > uSize.x ? css.x - uCenter.x : css.y - uCenter.y) / uUhp.y);
-}`;
+float straightScale(vec2 css) { return uDeepAxis.z > 0.5 ? deepPxPerUnitAt(css, uSize) : uUhp.x - css.y; }`;
 
 /**
  * uPen: how wide a px is that a band, a line or its border is held to: so much of the plane's unit, and so many px of the picture (chain-gl-layers.js, px). uLinePen: the same of one that a line has at the
@@ -343,7 +340,7 @@ uniform int uByCopy;   // … and is that by how far off its copy's middle is, a
 uniform vec4 uRadial;  // (radial-chart.js: of a tube's ring, whose number is ${RING}, the last is its hole's radius)
 out vec4 o;
 ${SHUTTER_LIGHT_GLSL}${LISTED_GLSL}${SMALL_GLSL}${STRAIGHT_SCALE_GLSL}
-// By the disc's rim the ground has the light of what is missing there of the print, and by that of the half-plane and of the band.
+// By the disc's rim the ground has the light of what is missing there of the print, and by the foot of the half-plane.
 vec3 groundAt(vec2 pos) {
   if (!(uPast.z > 0.0)) return uGround;
   vec2 dd = (pos - uCenter) / max(1.0, uRpx);
