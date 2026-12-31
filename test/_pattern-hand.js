@@ -54,7 +54,7 @@ export function patternUnder(sig, { chart = null, size: [width, height] = [1200,
   Object.assign(parts, Object.fromEntries(['url', 'cuts', 'words', 'views', 'timeColor', 'pick', 'printMenu', 'body', 'places', 'fluid', 'guests', 'stage', 'print'].map((k) => [k, quiet()])), {
     copies: quiet({ painting: no, drawUi: quiet() }), layout: quiet({ both: no, shown2: () => true }), play: { getPlay: () => null, handOnPlay: noop, playAt: noop, ride: noop, reframe: noop },
     meters: quiet({ governor: quiet(), fidelity: quiet(), syncMon: quiet(), getSkipLog: () => null, getPanDrift: () => null }),
-    loop: { camAcc: quiet(), isFluidBare: no, isBareFluidRimCurrent: no, beforePan: noop, torusPrint: quiet({ steady: false }), draw2In: {} },
+    loop: { camAcc: quiet(), isFluidBare: no, isBareFluidRimCurrent: no, beforePan: noop, torusPrint: quiet({ steady: false, isAway: false }), draw2In: {} },
     openHand: quiet({ on: no, has: no, isTooFar: no, turns: no, moved: (M) => { gone = mul(M, gone); } }),
   });
   const disc = parts.disc = createPageDisc({ page, ask, parts, dom: { $: () => c2 } });

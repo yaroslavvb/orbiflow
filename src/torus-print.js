@@ -206,7 +206,7 @@ const drawnInGl = (layer) => ['chain-gl', 'fluid-gl', 'fields-gl', 'waves-gl'].s
 // flowPiece: the piece of the surface that the fluid has its ink on (fluid-domain.js), or null;   level: the level of the quality
 // isPaneSeen: is the Pattern in sight in a pane of its own, beside the figure (page-layout.js, shown2)?   strands: the weave that is on (page-weave.js, strandsWorn)
 export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange, paneDraws = () => false, fluidAlone = () => false, isAwaited = () => false, onPaint = () => {}, onLines = () => {}, busy = () => false, ownChart = () => '', marked = () => false, flows = () => false, drawApart = null, inks = () => '', scrollReach = () => 0, scrollsWorn = () => null, layPattern = null, layOver = null, flowPiece = () => null, level = () => 0, isPaneSeen = () => true, strands = () => null }) {
-  let tile, ctx, shape = null, cell = null, shapeView = null, shapeRoot = 0, shapeOf = null, seen = null, shown = null, journey = null, zoom = 1, off = MIDDLE, rule = null, drawnAt = 0, seenFrom = null;
+  let tile, ctx, shape = null, cell = null, shapeView = null, shapeRoot = 0, shapeOf = null, seen = null, shown = null, journey = null, zoom = 1, off = MIDDLE, rule = null, drawnAt = 0, seenFrom = null, isAway = false;
   // A print that is a picture, on a surface of the disc. near: the figure read off the copies nearest the picture's middle
   // (printed-near.js; null where it lies nearest as it is), asked at the view `askedAt`; same: was the pattern the same in every
   // copy then; laid: how the stage stands for the picture that is drawn next (layOut), and worn: how it stood for the one that the figure wears.
@@ -415,8 +415,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (!from) return flat() ? standing(draw) : draw();
     const m = page.view.m, { st } = m, { view: was, _held } = st;
     // (told from the same tile: under a slider the ink of a moment ago lies there as it does in the Pattern, slider-hold.js)
-    goTo(st, from); refreshView(m);
-    try { return standing(draw); } finally { Object.assign(st, { view: was, _held }); refreshView(m); comeBack(m); }
+    goTo(st, from); refreshView(m); isAway = true;
+    try { return standing(draw); } finally { isAway = false; Object.assign(st, { view: was, _held }); refreshView(m); comeBack(m); }
   }
   /**
    * How the Pattern stands in its pane, for the sheet to come to lie on it: how near it is, and where its middle is (disc.js, placed). meets: does it? The stage unfolds onto the two discs, the plane
@@ -1470,6 +1470,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     toGo() { const open = shape?.kappa > 0 && opening(); return open ? Math.acosh(Math.max(1, open.goes[8])) : 0; },
     get flat() { return flat(); }, get isLaidOpen() { return !!laidOpen(); }, get hand() { return hand; }, movedBy, carriedBy, wentBefore, standsAt, inPattern, fromPattern, onTile, eyeNow, stoodAnew, layAnew, letGo, rested,
     get steady() { return steady(); },
+    /** Is the Pattern's view that of a picture which the shape wears, drawn from a place of its own, at this moment? How the Pattern itself lies says none of it then. */
+    get isAway() { return isAway; },
     /** Does the shape stand as the Pattern does now, and by the same name? */
     get told() { return seen === page.view.m.st.view; },
     /**

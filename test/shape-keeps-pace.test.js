@@ -67,9 +67,16 @@ test('a closed shape in the Swirls has a picture in every sixtieth of a second o
     }
   }
   assert.deepEqual(wrong, [], 'steps of a sixtieth in which the shape had no picture');
-  // (and one that stands asks for none)
-  const { screen, ...place } = placeOf({ device: 'pixel-10', address: '#k=23i&print=clocks&tab=surface&paused=1', theme: 'dark' });
-  await openPage(html, { ...place, screen: { ...screen, beats: 2 } }); emptyHand();
-  await some(200);
-  assert.doesNotMatch(await some(24), /#/, 'a print that has been stopped is drawn no more');
+  // (and one that stands asks for none: a print that has been stopped, and one that never goes. On the strips the page took the place from which the shape's picture is painted for a strip that lies aslant, and drew the Surface of 22∞ in the
+  // Pebbles 30 times a second for as long as it was up: found and mended on Thu 31 Dec 2026, before it was live)
+  const drawnAt = [];
+  for (const address of ['k=23i&print=clocks&paused=1', 'k=22i&print=pebbles', 'k=*22i&print=chain&dec=0&unf=0.5']) {
+    const { screen, ...place } = placeOf({ device: 'pixel-10', address: `#${address}&tab=surface`, theme: 'dark' });
+    await openPage(html, { ...place, screen: { ...screen, beats: 2 } }); emptyHand();
+    await some(250);
+    const had = await some(24);
+    if (had.includes('#')) drawnAt.push(`${address}: ${had}`);
+    closePage();
+  }
+  assert.deepEqual(drawnAt, [], 'shapes that are drawn though nothing goes on there');
 });

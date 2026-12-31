@@ -31,8 +31,9 @@ export function halfTurnOf(V, [x, y]) {
 export function createStripLevel({ page, parts }) {
   // turn: how fast the turn of a mark went in its last picture, radians a ms, and about which place;  way: { along, the place of the strip's line that is led, by how far along that it is, goes, how far round and how far up that has to go as it sets out, and how fast each grows, left, what is left of the two, dur and ms, how long the way takes and has taken, across, how fast it runs across just now, hand and held, the hold and the place of the strip that this has }
   let turn = null, way = null;
-  // (while the page itself takes the picture along, back to where it lay before a hand on Unfold's open tile, that has a way of its own: page-open-hand.js)
-  const isAslant = () => { const m = page.view.m; return isFrieze(m) && !isStripLevel(m.st.view) && !parts.disc.carried(); };
+  // (while the page itself takes the picture along, back to where it lay before a hand on Unfold's open tile, that has a way of its own: page-open-hand.js. And a picture that the shape on the Surface wears is drawn from a place of its own,
+  // aslant or not: taken for the strip's own it was one in motion, the sharp one was asked for after it, and the Surface of 22∞ drew them by turns without end, 30 a second, in a print that stands. Thu 31 Dec 2026, before it was live)
+  const isAslant = () => { const m = page.view.m; return isFrieze(m) && !isStripLevel(m.st.view) && !parts.disc.carried() && !parts.loop?.torusPrint?.isAway; };
   const tapped = () => { const q = parts.play?.getPlay(); return q?.kind === 'turn' ? q : null; };
   const placeOf = (V, along) => [V[0] * along + V[2], V[3] * along + V[5]];
   function begin(V) {
