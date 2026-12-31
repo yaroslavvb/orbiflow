@@ -202,6 +202,7 @@
     "src/fields-gl.js": "ripples",
     "src/fields.js": "ripples",
     "src/figure-cut.js": "sphere3d",
+    "src/figure-hold.js": "motion",
     "src/figure-homes.js": "sphere3d",
     "src/figure-hoops.js": "sphere3d",
     "src/figure-layout.js": "sphere3d",
@@ -1077,7 +1078,9 @@
     "sec:02366ee6b8c6": ["motion", "pane", "sphere3d", "ui"],
     "sec:fcf1470c1258": ["unfold"],
     "sec:d0dd3a7f8dbe": ["pane", "fluid"],
-    "sec:7ecc26e23eee": ["pane", "motion"]
+    "sec:7ecc26e23eee": ["pane", "motion"],
+    "sec:efe5d3526dc0": ["sphere3d", "unfold"],
+    "sec:35d50333bd85": ["sphere3d", "unfold"]
   },
   "retired": {},
   "smoke": {

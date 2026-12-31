@@ -89,10 +89,11 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = {
   /**
    * The patch `by` times as large (0: as it was first), by the wheel or a key. how: 'cut', a jump drawn sharp, at once. A wheel's is a motion, and the
    * stage draws it as it does a turn, a picture to a frame: a wheel may speak twice in one, and each word had a picture of its own, exposed over half of the step.
+   * at: where the wheel's cursor is, [x, y] of the window: that place of the patch stays there. (A key is at none, and zooms about its middle)
    */
-  function zoomPatch(by, how) {
+  function zoomPatch(by, how, at = null) {
     const { R } = stageNow(), v = R.getView();
-    R.setView({ q: v.q, zoom: by ? Math.max(0.5, Math.min(3.2, v.zoom * by)) : 1, put: by ? v.put : [0, 0] }, how);
+    R.setView({ zoom: by ? Math.max(0.5, Math.min(3.2, v.zoom * by)) : 1, put: by ? v.put : [0, 0], at }, how);
     if (how) R.render();
     watchView();
   }
@@ -217,7 +218,7 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = {
       ev.preventDefault();
       ev.stopPropagation();
       const dy = Math.max(-1600, Math.min(1600, ev.deltaY * wheelUnit(ev)));
-      if (dy) zoomPatch(Math.exp(Math.max(-0.28, Math.min(0.28, -dy * 0.0025))));
+      if (dy) zoomPatch(Math.exp(Math.max(-0.28, Math.min(0.28, -dy * 0.0025))), undefined, [ev.clientX, ev.clientY]);
       return;
     }
     if (wheelIsPinch(ev) || wheelModHeld(ev, 'ctrl')) return;
@@ -237,8 +238,9 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = {
   // it has changed is reported as a frame, and one in which it has not as a frame with nothing to draw. (The
   // frames that are pictures, by the page's pacer: the stage draws in no other.)
   let watchId = 0, watchKey = '', watchStill = 0, watchLive = false;
-  // (to nine places: the turn read into the trackball and back is the same turn, and may be another in its last digit. And with its place in the pane: the key 0 on a patch that a hand has put aside and not turned changes that alone)
-  const viewKey = () => { try { const { q, zoom, put = [] } = stageNow().R.getView(); return [...q, zoom, ...put].map((v) => v.toFixed(9)).join(); } catch { return ''; } };
+  // (to nine places: the turn read into the trackball and back is the same turn, and may be another in its last digit. And with its place in the pane, and how far aside it stands there for a hand that holds a place of it: the key 0 on a patch that a hand has
+  // put aside and not turned changes the one alone, and two fingers that go along as they pinch the other)
+  const viewKey = () => { try { const { q, zoom, put = [], lean = [] } = stageNow().R.getView(); return [...q, zoom, ...put, ...lean].map((v) => v.toFixed(9)).join(); } catch { return ''; } };
   function watchTick(t) {
     watchId = 0;
     if (!isOpen() || !stageNow()) { watchLive = false; return; }
