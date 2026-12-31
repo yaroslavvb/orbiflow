@@ -257,7 +257,10 @@ test('the closed figure asks for a finer ink under a flow, with the scissors on 
     // (one corner in seven is asked)
     assert.ok(near && within.every((v, k) => v > 0.2 && v < 1 && v > far[k] - 0.005 && v < far[k] + 0.08), `${sig}: ${within}, for ${far}`);
     page.layout.decomposing = true; print.paint(true); print.paint(true); assert.equal(print.inkAsked(), 1408, `${sig}, with the scissors on`); assert.equal(print.inkWithin(), null, `${sig}: nor is the small pane's picture laid for it`); page.layout.decomposing = false; print.paint(true); print.paint(true);
-    told.level = 1; assert.equal(print.inkAsked(), 1408, `${sig}, on a lower level`); told.level = 2; assert.equal(print.inkAsked(), 1024, `${sig}, on the next`); told.level = 0;
+    for (const [at, cells, cut] of [[1, 1792, 1024], [2, 1408, 1024], [3, 1024, 1024]]) {
+      told.level = at; assert.equal(print.inkAsked(), cells, `${sig}, ${at} down`); page.layout.decomposing = true; assert.equal(print.inkAsked(), cut, `${sig}, ${at} down with the scissors on`); page.layout.decomposing = false;
+    }
+    told.level = 0;
     told.piece = { ...told.piece, tc: {} }; assert.equal(print.inkAsked(), 0, `${sig}, by an assignment`);
     assert.equal(stand(sig, 'chain').print.inkAsked(), 0, sig); assert.equal(stand(sig, 'jets', { card: 'tablet_high' }).print.inkAsked(), 0, sig);
   }

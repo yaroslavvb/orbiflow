@@ -615,8 +615,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     // (and for a surface: as another one is chosen the fluid may be on its piece a picture before its figure is there, and what the one before asked of that piece is not to stay. 24∞ had 1408 cells for 2048 after 22∞∞)
     const as = `${shape.id}|${!!shape.figure}`, of = shapeOf; let one = asks.find((it) => it.piece === piece && it.as === as && it.of === of);
     if (!one) asks = [one = { as, of, piece, n: inkAsks(mesh, wayToPiece(piece), piece, pxOf(mesh), toEye()) }, ...asks.slice(0, 3)];
-    // (under the scissors the picture is the small pane's, and is the coarser of the two by far: it has as many as on the next level)
-    return coatInk(stage.card?.(), begunLate(), atBest ? 0 : Math.max(level(), page.layout.decomposing ? 1 : 0), one.n);
+    // (under the scissors the picture is the small pane's, and is the coarser of the two by far: it has as many as two levels down)
+    return coatInk(stage.card?.(), begunLate(), atBest ? 0 : level() + (page.layout.decomposing ? 2 : 0), one.n);
   }
   /**
    * How the stage stands for the next picture, laid anew where that has changed (true: the picture is to be drawn again).
