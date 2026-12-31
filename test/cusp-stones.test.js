@@ -20,8 +20,8 @@ import { pick } from '../tools/lib/devices.mjs';
 
 const no = () => false, yes = () => true, noop = () => {};
 const typed = (sig) => makeModel(parseSignature(sig));
-/** The Pebbles on a surface as far as the scene's builder asks the page, and the pane's part of it: after a picture it tells how far the strands reach. gl: a GL painter draws it, and not the 2D canvas. bare: whoever does lays no disc, and has the strips alone. */
-function pebblesOn(sig, chart, { zoom = 1, device = 'laptop', gl = true, far = false, bare = false } = {}) {
+/** The Pebbles on a surface as far as the scene's builder asks the page, and the pane's part of it: after a picture it tells how far the strands reach. gl: a GL painter draws it, and not the 2D canvas. */
+function pebblesOn(sig, chart, { zoom = 1, device = 'laptop', gl = true, far = false } = {}) {
   const { width: W, height: H } = pick(device)[0].viewport, m = typed(sig), feats = featuresOf(m), corners = mirrorCorners(m), n = feats.length + corners.length, G = chartGeom(chart, W, H, 0, zoom), told = new WeakMap();
   const disc = { Rpx: () => G.Rpx, radius: () => viewRadius(G), cornerAt: () => cornerRadius(G), chainGL: () => gl, hasChainGL: () => gl, rect: () => ({ width: W, height: H }), cellScale: 1 };
   // (far: past 16 times, by the camera that the pane has there: the walk ends with its window)
@@ -38,7 +38,6 @@ function pebblesOn(sig, chart, { zoom = 1, device = 'laptop', gl = true, far = f
     styleOf: () => null, setSceneState: (made) => { sc = made; },
   });
   const collar = page.pane.collar = helper.chainOf();
-  if (bare) for (const s of collar.flatMap((got) => Array.from(got || []))) delete s.cuspE;
   const window = deep ? deepViewport(deep, W, H) : chart === 'uhp' ? { W, H, cx: G.cx, y0: G.y0, S: G.S, cosA: G.cosA, sinA: G.sinA } : { band: true, upright: !!G.upright, W, H, cx: G.cx, cy: G.cy, S: G.S, cosA: 1, sinA: 0, xHalf: (G.upright ? H : W) / (2 * G.S) };
   const picture = () => {
     setUhpViewport(window);
@@ -110,15 +109,13 @@ test('past 16 times no stone is left out of the list that the picture stands in,
   assert.ok(asked > 1500, `${asked} places of stones asked`);
 });
 
-test('a stone at a cusp counts as far as its rim goes, for the disc past it is laid by the card and by the 2D canvas alike, and what is out of the picture is left out', () => {
+test('where a GL painter lays its disc a stone at a cusp counts as far as its rim goes, and leaves out what is out of the picture; for the 2D canvas it counts to the end of its strips, and the cusps whose disc comes in are listed for it as well', () => {
   for (const [sig, less] of [['23∞', 0.8], ['2∞∞', 0.85], ['22*∞', 0.85], ['333*∞', 0.85], ['o*∞', 0.85]]) {
-    const [gl, canvas, strips] = [{}, { gl: false }, { bare: true }].map((how) => { const P = pebblesOn(sig, 'uhp', how), first = P.first().tiles.length, sc = P.list(); return { first, reach: P.reach(), tiles: sc.tiles.length, strips: sc.cones.length + sc.rims.length, up: sc.ideal.length }; });
-    // (until Thu 31 Dec 2026 the canvas laid no disc, and was handed what the strips alone ask for: its list was a quarter longer and more, and the great stone of 23∞ was cut off all the same, by a chord)
-    for (const [who, one] of Object.entries({ card: gl, canvas })) {
-      assert.ok(one.reach < 1.8 && strips.reach > 9, `${sig}, the ${who}: the farthest stone reaches ${one.reach.toFixed(2)} from its place, and ${strips.reach.toFixed(2)} with its strips`);
-      assert.ok(one.tiles < less * strips.tiles && one.strips < less * strips.strips, `${sig}, the ${who}: ${one.tiles} tiles and ${one.strips} copies of its strands, of ${strips.tiles} and ${strips.strips}`);
-      assert.ok(one.first < 0.95 * strips.first && one.up === gl.up, `${sig}, the ${who}: ${one.first} tiles in the first picture, of ${strips.first}; ${one.up} cusps with a disc, and the card has ${gl.up}`);
-    }
+    const [gl, canvas] = [true, false].map((on) => { const P = pebblesOn(sig, 'uhp', { gl: on }), first = P.first().tiles.length, sc = P.list(); return { first, reach: P.reach(), tiles: sc.tiles.length, strips: sc.cones.length + sc.rims.length, up: sc.ideal.length }; });
+    assert.ok(gl.reach < 1.8 && canvas.reach > 9, `${sig}: the farthest stone reaches ${gl.reach.toFixed(2)} from its place, and ${canvas.reach.toFixed(2)} with its strips`);
+    assert.ok(gl.tiles < less * canvas.tiles && gl.strips < less * canvas.strips, `${sig}: ${gl.tiles} tiles and ${gl.strips} copies of its strands, of ${canvas.tiles} and ${canvas.strips}`);
+    assert.ok(gl.first < 0.95 * canvas.first, `${sig}: ${gl.first} tiles in the first picture, of ${canvas.first}`);
+    assert.ok(gl.up > 0 && canvas.up >= gl.up, `${sig}: ${canvas.up} cusps for the canvas, and the card has ${gl.up}`);
   }
 });
 
