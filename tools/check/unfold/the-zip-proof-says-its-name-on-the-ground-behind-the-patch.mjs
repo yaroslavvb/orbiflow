@@ -52,6 +52,8 @@ section('his note of Mon 14 Dec 2026, 21:22: Zip it up says on its ground that i
       await P.evaluate(() => document.getElementById('full-exit').click()); await waitFrames(P, 3);
     }
     await press('#zip-kind'); await P.waitForFunction(() => { const u = window.orbiflow.unfold.state(); return u.open && u.drawn; }, null, { timeout: 20000 }); await waitFrames(P, 3);
+    // (the patch takes a sixth of a second to go, and its name goes with it: until Wed 30 Dec 2026 both went at a stroke)
+    await P.waitForFunction(() => !document.querySelector('.zip-name').checkVisibility(), null, { timeout: 2000 }).catch(() => {});
     const u = await P.evaluate(() => ({ name: document.querySelector('.zip-name').checkVisibility(), marks: document.querySelectorAll('.jask, .jpop, #unf-help').length, words: [...document.querySelectorAll('#unfview *')].filter((e) => !e.children.length && e.textContent.trim() && e.checkVisibility() && e.getBoundingClientRect().width > 2 && !e.closest('.labels')).map((e) => e.textContent.trim()) }));
     if (u.name || u.marks || u.words.length) bad.elsewhere.push(`${at}: ${u.name ? 'the name is there; ' : ''}${u.marks} question marks; ${u.words.join(' ')}`);
     await P.context().close();
