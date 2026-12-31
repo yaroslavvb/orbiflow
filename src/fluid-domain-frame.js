@@ -21,7 +21,7 @@ export function picToDomMatrix(model, domain, at = ORIGIN) {
       kind: 'S',
       view: model.st.view.slice(),
       peircePan: model.st.peircePan ? model.st.peircePan.slice() : [0, 0],
-      sheet: model.st.stand === 'lee' || model.st.stand === 'mercator' ? model.st.stand : 'peirce',
+      sheet: model.st.sheet || 'peirce',
     };
   }
   if (domain.kind === 'E') {

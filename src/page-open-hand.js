@@ -165,8 +165,8 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     return true;
   }
   /**
-   * Lee's triangle and Mercator's strip have the ball stand by their own axes (sphere.js, standSphere). It was to stand so before the hand, with the tile open that is nearest to the middle there; and what the hand did
-   * comes after it. (Until Fri 25 Dec 2026 the strip leaned once the picture had come home, and at the end the globe had nothing of a slide that was made while the Pattern had the strip)
+   * Lee's triangle has the ball stand by its own axes (sphere.js, standSphere). It was to stand so before the hand, with the tile open that is nearest to the middle there; and what the hand did
+   * comes after it. (Until Fri 25 Dec 2026 the sheet leaned once the picture had come home, and at the end the globe had nothing of a slide that was made while the Pattern had that sheet)
    */
   function stoodBy(stand) {
     const { hand } = print(), { st } = page.view.m, was = st.view;

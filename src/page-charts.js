@@ -228,7 +228,7 @@ export function createPageCharts({ page, ask, parts }) {
   function takeSphereChart(chart) {
     page.view.sphereChart = chart;
     disc.setChart(chart);
-    // (Lee's triangle and Mercator's strip have the ball stand by its own axes; the others have it as the hand left it)
+    // (Lee's triangle has the ball stand by its own axes; the others have it as the hand left it)
     if (isKind('S')) { parts.openHand.stoodBy(() => standSphere(page.view.m.st, chart)); disc.setPeircePan(page.view.m.st.peircePan); }
   }
   function takeEuclidChart(chart) {
@@ -265,8 +265,8 @@ export function createPageCharts({ page, ask, parts }) {
 
   /**
    * The Pattern comes to the end of Unfold, in its own chart (page-print.js). What a hand on the copies had still to go was told there on the disc, the globe or the plane, and means another way in any
-   * other chart. slid: what a hand has done there (open-hand.js), which moved it as a disc or a globe is moved: the band stands on its line again, the half-plane has its cusp at the top, and Mercator's strip and
-   * Lee's triangle, which have the globe stand by its own axes, are as they were before. And a flat pattern's ball is as much larger or smaller about the middle of its pane: with its own middle left where a wheel had
+   * other chart. slid: what a hand has done there (open-hand.js), which moved it as a disc or a globe is moved: the band stands on its line again, the half-plane has its cusp at the top, and Lee's triangle,
+   * which has the ball stand by its own axes, is as it was before. And a flat pattern's ball is as much larger or smaller about the middle of its pane: with its own middle left where a wheel had
    * brought it, one that a hand had made smaller on the open tile stood outside the pane.
    */
   function afterSheet(slid) {

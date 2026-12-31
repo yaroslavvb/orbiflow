@@ -11,7 +11,7 @@ import {
   SPHERE_CHARTS, SPHERE_CHART_IDS, SPHERE_CHART_NAMES, sheetOf, isSheetChart, sheetCopies, sheetNear, sheetStep, sheetLift, sheetScreen, onKnot,
   wrapSheetPan, sphereChartGeom, projectSphere, unprojectSphere, sphereScaleAt, peirceVisibleTiles, peirceLiftCurve, PEIRCE_TILE, PEIRCE_PERIOD, PEIRCE_K,
 } from '../src/sphere-chart.js';
-import { standSphere, standOf, homeTokenSphere, panPeirce, recentreSphere } from '../src/sphere.js';
+import { standSphere, standOf, homeTokenSphere, panPeirce, recentreSphere, stepSphere } from '../src/sphere.js';
 import { makeModel, decode, viewToken, recentre } from '../src/model.js';
 import { baseFluidDomain } from '../src/fluid-domain.js';
 import { tcGroup } from '../src/tc-kernel.js';
@@ -206,47 +206,56 @@ const go = (M, p) => [0, 1, 2].map((i) => M[3 * i] * p[0] + M[3 * i + 1] * p[1] 
 /** How many of the surface's motions, seen as it stands, carry a sheet's knots to its knots. */
 const kept = (m, knots) => m.st.group.filter((g) => { const M = mul(mul(m.st.view, g.M), turned(m.st.view)); return knots.every((k) => knots.some((q) => gap(go(M, k), q) < 1e-6)); });
 
-test('each surface stands on a sheet by its own axes: every sphere with one axis is a frieze on Mercator\'s strip, and 332, 432, 532 and their kin a wallpaper 632 on Lee\'s triangle', () => {
-  const AXIAL = ['1', '*', 'x', '22', '33', '44', '55', '*22', '*33', '*55', '3*', '4*', '3x', '4x', '222', '223', '224', '225', '*222', '*223', '*225', '2*2', '2*3', '2*5'];
-  for (const sig of AXIAL) { const m = makeModel(sig); standSphere(m.st, 'mercator'); assert.equal(kept(m, MERCATOR.knots).length, m.st.group.length, `${sig}: all its motions are the strip's`); }
+test('on Lee\'s triangle 332, 432, 532 and their kin stand by their own axes, a wallpaper 632; and with its axis upright every sphere that has one is a frieze on Mercator\'s strip', () => {
+  // (so the strip opened until Wed 30 Dec 2026, and a link that was made of it then says how the ball stands)
+  const UPRIGHT = '-0.5_-0.5_-0.5_0.5', AXIAL = ['1', '*', 'x', '22', '33', '44', '55', '*22', '*33', '*55', '3*', '4*', '3x', '4x', '222', '223', '224', '225', '*222', '*223', '*225', '2*2', '2*3', '2*5'];
+  for (const sig of AXIAL) { const m = decode(`k=${sig}&chart=mercator&v=${UPRIGHT}`); assert.equal(kept(m, MERCATOR.knots).length, m.st.group.length, `${sig}: all its motions are the strip's`); }
   for (const [sig, n] of [['332', 12], ['*332', 24], ['3*2', 12], ['432', 12], ['*432', 24], ['532', 12], ['*532', 12]]) {
     const m = makeModel(sig);
     standSphere(m.st, 'lee');
     const k = kept(m, LEE.knots);
     assert.equal(k.filter((g) => !g.flip).length, 12, `${sig}: the tetrahedron's twelve turns`); assert.equal(k.length, n, sig);
-    // (and on the strip the turns about its axis of the highest order)
-    standSphere(m.st, 'mercator');
-    assert.ok(kept(m, MERCATOR.knots).filter((g) => !g.flip).length >= Math.max(...m.st.orders, ...m.st.mirrors.flat(), 0), sig);
   }
   // (a surface with one axis has as many of them as there can be: a half of it, a third, or its twofold turns)
   for (const [sig, n] of [['22', 2], ['33', 3], ['222', 4], ['223', 3], ['224', 4], ['*33', 6], ['2*2', 8], ['*222', 4]]) { const m = makeModel(sig); standSphere(m.st, 'lee'); assert.equal(kept(m, LEE.knots).length, n, sig); }
 });
 
-test('a chart\'s stand is its own: what a hand did on one sheet is there when it comes back, and the globe is as it was left', () => {
-  const m = makeModel('532'), st = m.st, globe = st.view.slice();
-  assert.deepEqual(['globe', 'stereo', 'peirce', 'lambert', 'projdisc'].map(standOf), Array(5).fill('ball'));
+// (Wed 30 Dec 2026, typed, of the strip in Orbiflow Mini, where the ball stands as on the globe: "I like the mini choice, make it backport the Mini choice back to full.")
+test('Lee\'s triangle has a stand of its own, and every other chart, Mercator\'s strip too, has the ball as the globe has it, however it was turned; each sheet is slid as it was left', () => {
+  const m = makeModel('532'), st = m.st, globe = st.view.slice(), slid = () => st.peircePan.map((x) => +x.toFixed(9));
+  assert.deepEqual(SPHERE_CHARTS.map(standOf), SPHERE_CHARTS.map((c) => (c === 'lee' ? 'lee' : 'ball')));
   standSphere(st, 'peirce'); panPeirce(st, 0.7, -0.3);
   standSphere(st, 'lee'); panPeirce(st, 1.1, 0.4);
   const lee = { view: st.view.slice(), pan: st.peircePan.slice() };
-  standSphere(st, 'mercator'); panPeirce(st, -2, 9);
-  assert.equal(st.peircePan[1], MERC_SLIDE, 'the strip is held where its middle line is in sight');
+  assert.equal(standSphere(st, 'mercator'), true, 'it stands another way than on Lee\'s'); assert.deepEqual(st.view, globe); assert.deepEqual(slid(), [0, 0]);
+  panPeirce(st, -2, 9);
+  assert.deepEqual(slid(), [-2, MERC_SLIDE], 'the strip is held where its middle line is in sight');
   standSphere(st, 'lee'); assert.deepEqual({ view: st.view, pan: st.peircePan }, lee);
-  standSphere(st, 'stereo'); assert.deepEqual(st.view, globe); assert.deepEqual(st.peircePan.map((x) => +x.toFixed(9)), [0.7, -0.3]);
-  standSphere(st, 'mercator'); recentre(m); assert.deepEqual(st.peircePan, [0, 0]); assert.equal(viewToken(m), homeTokenSphere(st));
+  for (const c of ['stereo', 'peirce', 'globe']) { standSphere(st, c); assert.deepEqual(st.view, globe); assert.deepEqual(slid(), [0.7, -0.3], `${c} has the slide of Peirce's square`); }
+  // (turned on the globe it is turned on the strip, and the other way round)
+  stepSphere(st, 0.3, -0.5); const turned = st.view.slice();
+  assert.equal(standSphere(st, 'mercator'), false, 'it stands as it stood'); assert.deepEqual(st.view, turned); assert.deepEqual(slid(), [-2, MERC_SLIDE]);
+  stepSphere(st, 0, 0, 0.8); const again = st.view.slice();
+  standSphere(st, 'globe'); assert.deepEqual(st.view, again);
+  standSphere(st, 'lee'); assert.deepEqual({ view: st.view, pan: st.peircePan }, lee);
+  standSphere(st, 'mercator'); recentre(m); assert.deepEqual([st.view, st.peircePan], [globe, [0, 0]]); assert.equal(viewToken(m), homeTokenSphere(st));
   // (the hand slides a sheet by whole periods least, whichever it is)
   for (const c of SHEETS) { standSphere(st, c); st.peircePan = [0, 0]; for (let i = 0; i < 100; i++) panPeirce(st, 1.3, 0); assert.ok(Math.abs(st.peircePan[0]) <= sheetOf(c).play / 2 + 1e-9, c); }
 });
 
-test('an address keeps the sheet\'s stand: the view it names is read there, and one that names none opens as the sheet does', () => {
+test('an address keeps the sheet\'s stand and its slide: the view it names is read there, and one that names none opens as the sheet does', () => {
   for (const c of ['lee', 'mercator']) {
     const m = decode(`k=532&chart=${c}`);
-    assert.equal(m.st.stand, c); assert.equal(viewToken(m), homeTokenSphere(m.st));
+    assert.equal(m.st.sheet, c); assert.equal(viewToken(m), homeTokenSphere(m.st)); assert.equal(viewToken(m) === viewToken(makeModel('532')), c === 'mercator', c);
     panPeirce(m.st, 0.8, c === 'lee' ? 2.9 : -1.2);
     const back = decode(`k=532&chart=${c}&v=${viewToken(m)}`);
     assert.ok(back.st.view.every((x, i) => Math.abs(x - m.st.view[i]) < 1e-6) && Math.hypot(back.st.peircePan[0] - m.st.peircePan[0], back.st.peircePan[1] - m.st.peircePan[1]) < 1e-6, `${c}: ${back.st.peircePan} against ${m.st.peircePan}`);
     recentreSphere(back.st); assert.equal(viewToken(back), homeTokenSphere(back.st));
   }
   assert.deepEqual(decode('k=532&chart=peirce').st.view, makeModel('532').st.view);
+  // (a link that was made on the strip while the ball stood upright there says so, and how it was slid: by the strip's own period, of which Peirce's square has another)
+  const old = decode('k=532&chart=mercator&v=-0.2201396_0.0299124_-0.2221015_0.949376_-3_1.4'), five = old.st.group.filter((g) => !g.flip && gap(go(mul(mul(old.st.view, g.M), turned(old.st.view)), [0, 1, 0]), [0, 1, 0]) < 1e-6);
+  assert.equal(five.length, 5, 'its axis of order 5 is upright'); assert.deepEqual(old.st.peircePan, [-3, 1.4]);
 });
 
 test('where a sheet shows a point: the copy nearest the picture\'s middle wherever the sheet is slid, and no place for an end of the strip', () => {
@@ -291,6 +300,8 @@ test('a line he drew goes on over the edge of a copy of the ball and round a kno
   const ink = createDrawInk(), row = (list) => Float64Array.from(list.flat());
   for (const chart of SHEETS) {
     const G = sphereChartGeom(chart, 1705, 1082, [0, 0], 1);
+    // (a line that passes an end of Mercator's strip goes half way round it in less than a stretch, and is broken there: within a hundredth of a radian, farther up than the strip can be slid into the picture. As the ball stands since Wed 30 Dec 2026, one spoke of 3∗ does)
+    const far = chart === 'mercator' ? MERC_SLIDE * G.S + 541 : Infinity, isBroken = ([, , x0, y0], [x1, y1]) => Math.hypot(x1 - x0, y1 - y0) > 1e-3 && Math.min(Math.abs(y0 - 541), Math.abs(y1 - 541)) < far;
     let laid = 0, torn = 0, long = 0;
     for (const sig of PRINTED) for (const q of [[0.36, 0.48, 0.8], [0.8, -0.36, 0.48]]) {
       const u = [0.8, -0.6, 0], a = [u[0] - q[0] * (u[0] * q[0] + u[1] * q[1]), u[1] - q[1] * (u[0] * q[0] + u[1] * q[1]), -q[2] * (u[0] * q[0] + u[1] * q[1])], l = Math.hypot(...a), e = a.map((x) => x / l), f = [q[1] * e[2] - q[2] * e[1], q[2] * e[0] - q[0] * e[2], q[0] * e[1] - q[1] * e[0]];
@@ -302,7 +313,7 @@ test('a line he drew goes on over the edge of a copy of the ball and round a kno
         ink.line(PM, 300, pts, 0.01, '#fff', 1, 1, closed, 1);
         laid++;
         // (all of one line, in one copy: each stretch begins where the one before it ended)
-        for (let i = 1; i < caps.length; i++) if (Math.hypot(caps[i][0] - caps[i - 1][2], caps[i][1] - caps[i - 1][3]) > 1e-3) torn++;
+        for (let i = 1; i < caps.length; i++) if (isBroken(caps[i - 1], caps[i])) torn++;
         if (caps.length < (closed ? 40 : 1)) torn++;
         // (and none of them leaps: a stretch of the ball is no longer on the sheet than the sheet's scale has it)
         for (const c of caps) { const p = unprojectSphere(G, c[0], c[1]).p, r = unprojectSphere(G, c[2], c[3]).p, px = G.S * Math.max(sheetOf(chart).scaleAt(p, 1e-4), sheetOf(chart).scaleAt(r, 1e-4)); if (Math.hypot(c[2] - c[0], c[3] - c[1]) > 40 + 6 * px * gap(p, r)) long++; }
