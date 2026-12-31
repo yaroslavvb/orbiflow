@@ -266,6 +266,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.tick = () => false;
   S.stop = () => {};
   S.camera = () => null;                // (a stage that cannot draw has no eye to lend: unfoldview.js then looks from its own)
+  S.homeAt = () => {};
   // (the page hands the stage its colours as it opens. A stage that cannot draw had no setTheme, so in a browser with
   // no WebGL2 the page stopped there and never came up: found on Sat 5 Dec 2026. It keeps the colours and draws nothing)
   let meshDiag = { nonFiniteVerts: 0, zeroAreaTris: 0, maxCuffGap: 0, glErr: 0 }, isLookedAt = true;
@@ -283,7 +284,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // (nor had it cuffs to set: there a press of the scissors threw, before the pattern was drawn anew and the address
   //  written, and so did an address with the scissors on, as the page opened: found on Sat 12 Dec 2026)
   S.setCuff = () => {}; S.cuff = () => ({ at: 0, to: 0, ms: CUFF_MS });
-  const blind = () => { S.setPose = S.frame = S.render = S.resetView = S.homeAt = S.near = () => {}; S.pick = () => null; S.warm = S.firstDraw = S.isHeld = S.isComing = S.hasFirstDraws = () => false; return S; };
+  const blind = () => { S.setPose = S.frame = S.render = S.resetView = S.near = () => {}; S.pick = () => null; S.warm = S.firstDraw = S.isHeld = S.isComing = S.hasFirstDraws = () => false; return S; };
   if (!gl) return blind();
   const IDENT3 = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
   /** The picture's own places, and its middle: for what is drawn on it and not in the figure's space. */
