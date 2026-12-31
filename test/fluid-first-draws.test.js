@@ -75,7 +75,7 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, floats = true, 
   if (phone) globalThis.screen = { width: 412, height: 915 };
   let frame = 0, inFrame = false, onto = null, corners = null, painted = 0;
   // (what the page has up: its print, whether the pattern is in sight, or a figure of the Surface waits for it, and what the loop has told it of the picture that stood before)
-  const at = { model: null, chart: 'disc', zoom: 1, riemann: null, print: 'jets', shown: true, stopped: false, slow: false, figure: false, near: '', told: [] }, stage2 = { dataset: {} };
+  const at = { model: null, chart: 'disc', zoom: 1, riemann: null, print: 'jets', shown: true, stopped: false, slow: false, figure: false, near: '', told: [], asked: [] }, stage2 = { dataset: {} };
   const { gl, events } = createMockGl({
     shaders: [FLUID_SHADERS, FILM, FAR, BALL, CHARTS, SLIDE, { FLOW_PLANE_FAST_FS }],
     own: () => ({
@@ -125,7 +125,7 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, floats = true, 
   const loop = createFluidLoop({
     canvas: canvas.overlayCanvas, stage2, asyncCompile: true, getModel: () => at.model, getPrintKind: () => at.print, getChartKind: () => at.chart, isPrintPaused: () => at.stopped,
     getUhpAngle: () => 0, isDark: () => true, isShown2: () => at.shown || (at.figure && loop.isAwaited()), isToBeWorn: () => at.figure, isDecomposing: () => true, handNear: (what) => what === at.near, getDisc: () => disc, getRiemannView: () => at.riemann,
-    getMotionShutter: () => 1, request() {}, later() {}, cancelLater() {},
+    getMotionShutter: () => 1, request(why) { at.asked.push(why); }, later() {}, cancelLater() {},
     onPaneOff() { if (!loop.isAwaited?.()) at.told.push('the pane is put away'); }, onArrive() { at.told.push('the picture is there'); },
   });
   const stand = (sig, chart) => {
@@ -360,7 +360,7 @@ test('another chart of a flat surface that is up is drawn at once, by the short 
   }
 });
 
-test('a print that is stopped, and zoomed into, goes on drawing until the display\'s whole text is there, and rests on a picture that is drawn by that. A flat one rests as soon as its text is there too, on the picture that it had: no window opens over a print that is stopped', async () => {
+test('a print that is stopped, and zoomed into, is drawn on until the display\'s whole text is there, and rests on a picture that is drawn by that. It never says that it runs, for a figure that wears it would throw its sharp pictures away. A flat one rests on the picture that it had: no window opens over a print that is stopped', async () => {
   for (const [sig, chart, by, nearer] of [['*642', 'disc', 'at rest, whole', 1.05], ['632', 'plane', 'flat, short', 1.2]]) {
     const v = visit(), seen = watchDisplay(v.gl);
     try {
@@ -371,14 +371,14 @@ test('a print that is stopped, and zoomed into, goes on drawing until the displa
       assert.ok(!v.loop.isRunning(), `${sig} rests`);
       for (let i = 1; i <= 12; i++) v.frames(1, { move: true, zoom: nearer ** i });
       await new Promise((ok) => setTimeout(ok, 500));
-      v.frames(1); seen.take();
-      let n = 0;
-      for (; n < 200 && v.loop.isRunning(); n++) v.frames(1);
+      seen.take(); v.at.asked = []; v.frames(1);
+      let n = 0, runs = 0;
+      for (; n < 200 && v.at.asked.includes('whole-text'); n++) { assert.ok(v.loop.getNeedsRender(), `${sig}, picture ${n}: the page draws the one that is asked for`); v.at.asked = []; v.frames(1); if (v.loop.isRunning()) runs++; }
       const last = seen.take();
-      assert.ok(n > 0 && n < 200, `${sig} is drawn for ${n} pictures more`);
+      assert.ok(n > 0 && n < 200 && !runs, `${sig} is drawn for ${n} pictures more, and runs in ${runs}`);
       assert.ok(last.used.includes(by), `${sig}: ${last.used.join('; ')}`);
       v.frames(1);
-      assert.deepEqual([seen.take().used, v.loop.isRunning()], [[by], false], `${sig} rests again`);
+      assert.deepEqual([seen.take().used, v.at.asked, v.loop.getNeedsRender()], [[by], [], false], `${sig} rests again`);
     } finally { v.restore(); }
   }
 });

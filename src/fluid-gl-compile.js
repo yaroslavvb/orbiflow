@@ -807,7 +807,7 @@ export function installPrograms(ctx) {
     hasWhole(kind) {
       const left = PLAIN[kind].filter((key) => key !== 'bakeDisplayUvP' && !programs[key]);
       for (const key of left) if (spared.has(key) || owed.has(key)) wanted.add(key);
-      // (a print that is stopped goes on drawing until it is: fluid-loop.js, isRunning)
+      // (a print that stands is drawn on until it is: fluid-loop.js, isWholeAsked)
       ctx.isWholeAsked = left.some((key) => !refused.has(key));
       return !left.length;
     },

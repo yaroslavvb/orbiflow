@@ -281,6 +281,12 @@ export function createFluidLoop(deps) {
     return true;
   }
 
+  /**
+   * Does the picture ask for more than the display's short text shows, while the whole one is still being made (fluid-display-plain.js)? A print that stands is then drawn on, a picture at a time, until it is there: the card makes it beside those. It does not run for that (isRunning), or a figure that
+   * wears it would throw its sharp pictures away.
+   */
+  const isWholeAsked = () => !!fluidGL.isWholeAsked?.();
+
   let lastSeenZoom = null, lastZoomAt = -1e9, zoomSettleTimer = 0;
   // Whether the picture is being zoomed: it is until its zoom has stood ZOOM_SETTLE_MS, and is then drawn once more.
   function noteZoom(curZoom) {
@@ -387,6 +393,7 @@ export function createFluidLoop(deps) {
     lastRenderedShut = !!shut && rendered !== false && (fluidGL.wasShut?.() ?? !!fluidGL.stats?.().shut);
     paint.pickStep(true, r2.width, r2.height);
     loop.fluidNeedsRender = (rendered === false) || loop.seedRemaining > 0 || solve.left() > 0;
+    if (rendered !== false && isWholeAsked()) reqFrame('whole-text');
     loop.stepFrame++;
     return true;
   }
@@ -631,7 +638,7 @@ export function createFluidLoop(deps) {
     isRunning: () => (isFluidPrint() || isOverlayActive()) && deps.isShown2() && engineLive() &&
       (isWaves() ? (!wavesGL.isProgramReady || !loop.fluidDomain || wavesGL.isProgramReady(loop.fluidDomain.kind)) : (!fluidGL.isShadersReady || fluidGL.isShadersReady())) &&
       ((!isPrintPaused() && (isJetsOn() || fluidGL.isAwake() || (isClocksOverlay() && strokeRound.stats().waiting > 0))) || loop.needsSeed || loop.seedRemaining > 0 || solve.left() > 0 || solve.isDue() || loop.brushPending ||
-       paint.isDown() || domain.isRebuilding() || (!isWaves() && (domain.isComing() || !!fluidGL.slidesAwaited?.() || !!fluidGL.isWholeAsked?.())) ||
+       paint.isDown() || domain.isRebuilding() || (!isWaves() && (domain.isComing() || !!fluidGL.slidesAwaited?.())) ||
        // (and until the light of a stroke is out, half a second after the hand. Until Fri 25 Dec 2026 a print that was stopped rested before that, and what it showed last had the light in it for good. The Ripples have no pencil, and the
        // ink over the Clocks gives off none)
        (isFluidPrint() && !isWaves() && paint.isShining())),
@@ -647,7 +654,7 @@ export function createFluidLoop(deps) {
     getJetWells: settings.getJetWells, setJetWells: settings.setJetWells, loopProblem: settings.loopProblem, wellOverride: settings.wellOverride,
     getWaveInks: settings.getWaveInks, setWaveInks: settings.setWaveInks, wasShut: () => lastRenderedShut,
     getOverlayDirty: () => loop.fluidOverlayDirty, setOverlayDirty: (v) => { loop.fluidOverlayDirty = !!v; },
-    getNeedsRender: () => loop.fluidNeedsRender, setNeedsRender: (v) => { loop.fluidNeedsRender = !!v; },
+    getNeedsRender: () => loop.fluidNeedsRender || (!isWaves() && isWholeAsked()), setNeedsRender: (v) => { loop.fluidNeedsRender = !!v; },
     markDirty() { loop.fluidOverlayDirty = true; loop.fluidNeedsRender = true; },
     invalidateSize: () => fluidGL.invalidateSize(), captureOldPicToDom: domain.captureOldPicToDom, ensureDomain: ensureFluidDomain,
     /** A slider has moved, and the fluid goes over to the piece of that shape now, if it has not yet: a cut or a join is to follow, whose ink goes over by one motion, from the picture as it is shown. (The Ripples have none.) */
