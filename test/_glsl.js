@@ -2,7 +2,7 @@
 // of a place: what a wrong sign, a matrix the wrong way round or a missing factor does to the picture is seen without a card.
 //
 //   const run = glsl(source);                       // the text of a fragment shader (#version 300 es)
-//   run({ uGain: 1, uMask: picture, … }, [x, y])    // the uniforms by name, gl_FragCoord.xy; gives { o: [r, g, b, a] }, each output by its name, or {}: it lays nothing there
+//   run({ uGain: 1, uMask: picture, … }, [x, y])    // the uniforms by name, gl_FragCoord.xy; gives { o: [r, g, b, a] }, each output by its name (and gl_FragDepth, where the text tells it), or {}: it lays nothing there
 //   run.uniforms                                   // what it declares: [{ type, name, many }]
 //
 // A number is a number, a vector an array, a matrix { m } with its nine numbers by columns, as a uniform is given. A sampler is an object
@@ -198,8 +198,8 @@ function given({ type, many }, value) {
 
 export function glsl(source) {
   const { uniforms, outs, code } = translate(source);
-  const names = uniforms.map((u) => u.name), body = `let $r, gl_FragCoord${outs.map((o) => `, ${o} = [0, 0, 0, 0]`).join('')};\nlet ${names.join(', ')};\n${code.join('\n')}
-return ($u, $at) => { ({ ${names.join(', ')} } = $u); gl_FragCoord = [$at[0], $at[1], 0, 1]; try { main(); } catch (e) { if (e !== $.GONE) throw e; return {}; } return { ${outs.join(', ')} }; };`;
+  const names = uniforms.map((u) => u.name), deep = /\bgl_FragDepth\b/.test(plain(source)) ? ['gl_FragDepth'] : [], body = `let $r, gl_FragCoord, gl_FragDepth${outs.map((o) => `, ${o} = [0, 0, 0, 0]`).join('')};\nlet ${names.join(', ')};\n${code.join('\n')}
+return ($u, $at) => { ({ ${names.join(', ')} } = $u); gl_FragCoord = [$at[0], $at[1], 0, 1]; try { main(); } catch (e) { if (e !== $.GONE) throw e; return {}; } return { ${[...outs, ...deep].join(', ')} }; };`;
   // (a picture may be drawn by the same program as the one it is read for: each call that comes within another has a copy of its own)
   const make = new Function('$', body), copies = [], sloped = /\bdFd[xy]\b/.test(plain(source));
   let within = 0;

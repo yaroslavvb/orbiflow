@@ -208,7 +208,9 @@ function createRing({ gl, createFbo, forgotten }) {
   // (of a film that is known: what lays its pictures, and which of each place's two are still to be laid. layFilm)
   let known = null, owes = new Uint8Array(2), owing = 0;
 
-  function forget() { newest = -1; ownOf = [-1, -1]; count = 0; stays = true; lastStayed = finest = -1e9; inked.fill(0); drawn.fill(0); letKnown(); forgotten(); }
+  // (with what the mouths laid after its pictures, too. The ring stays where the next film is of a piece as long and as wide, and the first picture of that was told what the last one's jets had laid; where these were more than twice as many there was no room for them. From four beats to two on *442, 22 mouths
+  // and 7, the step threw, and the page stood black: it was so before the two goes too, and was found by the second reader, Thu 31 Dec 2026)
+  function forget() { newest = -1; ownOf = [-1, -1]; count = 0; stays = true; lastStayed = finest = -1e9; inked.fill(0); drawn.fill(0); laid.fill(null); letKnown(); forgotten(); }
   function letKnown() { known?.free(); known = null; owes.fill(0); owing = 0; }
   /** The picture `which` of the place i is there now: laid, or written over. */
   function paid(i, which) { if (owes[i] & which) { owes[i] &= ~which; if (!--owing) letKnown(); } }
