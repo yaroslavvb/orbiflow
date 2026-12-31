@@ -390,7 +390,7 @@ vec2 planeOld(vec2 w) { return vec2(uOldVi0.x * w.x + uOldVi0.y * w.y + uOldVi0.
       // whole turn, and the wrong way: a picture two steps ahead of the ball and sharp, which fell back as the hand let go)
       vec3 to = m.y > 0.0 ? ballTurned(ePrev, ballUnit(ePrev, ballUp(ePrev)), uBallTurnWas, m.y) : ballMoved(eBall, pScreen, m.x);
       // (and after the ball the plane, where Play turns that about a point: uPrevVi0 and uPrevVi1 have it for a place that is told from the anchor's)
-      if (uPrevVi0 != vec4(1.0, 0.0, 0.0, 0.0)) { float px; vec2 q = ballPlane(to, px), was = planeWas(q); to = ballFrom(q + m.x * (was - q) + m.y * (planeOld(q) - was)); }
+      if (uPrevVi0 != vec4(1.0, 0.0, 0.0, 0.0) || uPrevVi1 != vec4(0.0, 1.0, 0.0, 0.0)) { float px; vec2 q = ballPlane(to, px), was = planeWas(q); to = ballFrom(q + m.x * (was - q) + m.y * (planeOld(q) - was)); }
       if (ballUp(to) <= 0.0) ok = 0.0;
       posAt = uBall0.xy + vec2(to.x, -to.y);
     } else if (uEuclidChart == 3) {

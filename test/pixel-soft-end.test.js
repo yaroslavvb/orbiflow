@@ -69,6 +69,13 @@ test('from the step on at which every other shutter begins it the end grows with
 // ---- every chart
 
 const D = 0.47 * 640, SLIDE = [0.8, 0.6], AXIS = [0.5, 0.8, 0.33];
+/** How far the farthest place that one sees goes in a step of this motion, px: the page's own maps asked, over the window. */
+function farthest(motion) {
+  const { W, H, G, chart } = motion, round = !['band', 'uhp', 'geodesic', 'plane', 'ring'].includes(chart) ? 0.95 * G.Rpx : Infinity; let most = 0;
+  for (let i = 0; i <= 24; i++) for (let j = 0; j <= 16; j++) { const x = (W * i) / 24, y = (H * j) / 16, q = Math.hypot(x - G.cx, y - G.cy) < round && motion.went(x, y, 1, 0); if (q) most = Math.max(most, Math.hypot(q[0] - x, q[1] - y)); }
+  return most;
+}
+
 /** A slide or a turn that takes the middle of each chart so many px a picture: the page's own lists. (The strip and a tube's ring have a waist, and a picture goes along that.) */
 const everyChart = (px, { W = 900, H = 640 } = {}) => {
   const all = [], size = { W, H }, slide = SLIDE.map((v) => v * px), turn = AXIS.map((v) => (v * px) / D);
@@ -78,7 +85,11 @@ const everyChart = (px, { W = 900, H = 640 } = {}) => {
   for (const chart of EUCLID_CHARTS) {
     if (chart === 'ring') { all.push([`${chart} of a frieze, a slide`, flatMotion(chart, { slide: [px / 100, 0] }, size)]); continue; }
     if (chart === 'plane' || chart === 'proj') all.push([`${chart}, a slide`, flatMotion(chart, { slide: slide.map((v) => v / 100) }, size)]);
-    else all.push([`${chart}, the ball turned`, flatMotion(chart, { ball: turn.map((v) => v / (chart === 'inverted' ? 128 : 1)) }, size)]);
+    else {
+      all.push([`${chart}, the ball turned`, flatMotion(chart, { ball: turn.map((v) => v / (chart === 'inverted' ? 128 : 1)) }, size)]);
+      // (straight up: until Thu 31 Dec 2026 the shader asked one of the two rows of the plane's step whether the plane went, and that one says nothing of such a slide. All stood sharp)
+      all.push([`${chart}, the plane slid up`, flatMotion(chart, { slide: [0, (1e-4 * px) / farthest(flatMotion(chart, { slide: [0, 1e-4] }, size))] }, size)]);
+    }
     all.push([`${chart}, the plane turned`, flatMotion(chart, { turn: px / 700, about: [0.7, -0.4] }, size)]);
   }
   for (const chart of SPHERE_CHARTS) {
