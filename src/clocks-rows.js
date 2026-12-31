@@ -75,7 +75,7 @@ function piecesOf(it) {
 }
 /**
  * Pieces that go on from one another, from the place lo of the ladder to the place hi, into the path g, as one shape, the way round that the band goes (clocks-outline.js, band): up their left side, across, down the right side, with every slit in it, and back across the first. No line between two of
- * them is in it. (As shapes of their own, a quarter of a px over each other, Chrome left a line a px high and a fifth darker there, right across a scroll, in one view of twenty; on small maps in one of five. Thu 31 Dec 2026)
+ * them is in it. (As shapes of their own, a quarter of a px over each other, Chrome left a line a px high and a fifth darker there, right across a scroll, in one view of twenty; on small maps in one of seven. Thu 31 Dec 2026)
  */
 function shapeInto(g, it, M, on, lo, hi) {
   const { pts, cells: cs } = it, { n, tip } = M, first = on[0], last = on.at(-1), from = (one) => Math.max(lo, one.s0), till = (one) => Math.min(hi, one.s1), share = (one, s) => (s - one.s0) / (one.s1 - one.s0);
