@@ -408,6 +408,9 @@ test('the top line goes by the ink of a flat and of a round figure too, and by a
     assert.ok(picture > 0.3 && Math.abs(count('tablet_high', fluid) - picture) < 1e-9, `${sig}: ${picture}`);
     // (on the ball a texel is as wide on the globe's rim as two in the middle of it)
     if (times > 1) assert.ok(both > 0.97 * times * picture && both < (cell.plane || near ? 1.03 : 2) * times * picture, `${sig}: ${both} for ${picture}, and ${times} px of the picture to a texel`); else assert.ok(both >= picture && both < 1.4 * picture, `${sig}: ${both} for ${picture}`);
+    // (on a lower level of the quality the engine draws that picture with half as many pixels a side, and says of its ink how many of those a texel covers. The ink is as fine as it was, and counts for as much)
+    const late = count('desktop_high', { ...fluid, getFidelityMetrics: () => ({ ...says, canvasUpscale: 2, ppt: says.ppt / 2, centerPpt: says.centerPpt / 2 }) }), least = Math.max(both, 2 * picture);
+    assert.ok(late > 0.97 * least && late < (cell.plane || near ? 1.03 : 1.5) * least, `${sig} on a lower level: ${late}, for ${both} by the ink and ${picture} by twice as fine a picture`);
   }
 });
 

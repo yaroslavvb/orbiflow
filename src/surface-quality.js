@@ -56,13 +56,22 @@ export function createSurfaceQuality({
    * The ink that the picture of a flow is made of (fidelity-printed.js): the piece's own, or that of the window of finer ink where the engine has laid one over all that the figure reads. On a card alone that has finer ink for a figure
    * (plan-surface.js, coatInk): elsewhere the count goes by the picture, as it did. Its places are told anew for every picture of Play and of a slider there, and with the ink's that took twice to three times as long.
    */
-  function inkOf(stage, worn, m, print, fluid) {
-    if (!coatInk(stage.card?.(), begunLate(), 0, 1) || !engineDraws(print.kind) || !fluid?.isActive?.()) return null;
+  function inkOf(worn, m, fluid) {
     if (m?.kind !== 'H') return inkOnSheet(worn, m, fluid);
     const fm = (worn.frame?.near || worn.fine) && fluid.getFidelityMetrics?.(), piece = fm && fluid.getDomain?.(); if (piece?.kind !== 'H' || !piece.domHalf || piece.colorSym?.sheets) return null;
     // (a window of finer ink has all that the figure reads, or there is none: fluid-display-hyp-child.js. Its texels are as wide in the picture as in the middle of that, to a twentieth. Until Wed 30 Dec 2026 f× and 23f, which have one, were counted by the picture alone)
     if (fm.childActive) { const covers = inSteps(fm.centerPpt); return covers > 0 ? { piece, side: covers, covers } : null; }
     return { piece, side: fm.dyeRes, toPiece: (view) => mul(picToDomMatrix(m, piece).M, mul(m.st.view, inv(view))) };
+  }
+  /** Does the figure wear a flow, on a card that has finer ink for that? */
+  const countsInk = (stage, print, fluid) => coatInk(stage.card?.(), begunLate(), 0, 1) > 0 && engineDraws(print.kind) && !!fluid?.isActive?.();
+  /**
+   * The picture of that flow as large as the engine drew it. On a lower level of the quality it has fewer pixels than the stage, and lies drawn out on that: 1000 a side for 2048, and 620 on the lowest.
+   * (Until Thu 31 Dec 2026 nobody counted that. On a late card the top line gave 3333 1.1 px of the laptop's screen to one, sharp, where it had 1.9)
+   */
+  function asDrawn(worn, fluid) {
+    const out = fluid.getFidelityMetrics?.()?.canvasUpscale;
+    return out > 1 ? { ...worn, size: worn.size / out, ...(worn.high && { high: worn.high / out }) } : worn;
   }
   /** In steps of a fiftieth: while a window comes a texel of it is another number in every picture, and for another one the places of two thousand corners are read anew. */
   const inSteps = (many) => 2 ** (Math.round(32 * Math.log2(many)) / 32);
@@ -83,8 +92,8 @@ export function createSurfaceQuality({
     const printedFluid = engineDraws(print.kind) && print.torusMode === 'paint' && m?.kind === 'E' && m.st?.key === 'o';
     const tile = printedFluid && !guests.active() && stage?.torusSampling?.();
     // (what lies open says so itself, `lies`, and the donut under a flow is asked nothing else here: until Fri 25 Dec 2026 its open tile was one pixel to a texel at any zoom, and sharp)
-    const worn = !tile && print.torusMode === 'paint' && !guests.active() && stage?.printSampling?.();
-    return (tile && torusMeter(tile, canvasW, canvasH)) || (worn && (worn.lies || !printedFluid) && printMeter({ ...worn, ink: inkOf(stage, worn, m, print, fluid) }, canvasW, canvasH)) || null;
+    const said = !tile && print.torusMode === 'paint' && !guests.active() && stage?.printSampling?.(), isInk = !!said && countsInk(stage, print, fluid), worn = isInk ? asDrawn(said, fluid) : said;
+    return (tile && torusMeter(tile, canvasW, canvasH)) || (worn && (worn.lies || !printedFluid) && printMeter({ ...worn, ink: isInk ? inkOf(worn, m, fluid) : null }, canvasW, canvasH)) || null;
   }
   /** Its resolution. */
   function sample(f) {
