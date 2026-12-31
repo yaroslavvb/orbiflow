@@ -105,6 +105,7 @@
     "src/clocks-outline.js": "scrolls",
     "src/clocks-paint.js": "scrolls",
     "src/clocks-pieces.js": "scrolls",
+    "src/clocks-rows.js": "scrolls",
     "src/clocks-shutter-gl.js": "scrolls",
     "src/clocks-square.js": "scrolls",
     "src/clocks-view.js": "scrolls",

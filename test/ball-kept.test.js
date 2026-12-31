@@ -135,8 +135,7 @@ const WAY = turned(0.41, 0.23);
 for (const still of [true, false]) test(`the ${still ? 'Scrolls' : 'Clocks'} of a ball that only grows, or whose sheet slides, are laid by a tenth of the calls or so, on every map; and it is the picture that stands there at rest`, (t) => {
   const page = swapGlobals(PAGE()); t.after(() => page.restore());
   for (const chart of SPHERE_CHARTS) {
-    // (what stands by a knot of a sheet is a hair of a pixel larger than it is, and so traced anew at each size: there the last step is a slide, and elsewhere the ball grows in it)
-    const draw = scrolls(chart, still), at = (k) => 0.9 + k / 60, last = [WAY, [0.09, 0.04], isSheetChart(chart) ? 1.05 : 1.07, at(4)], words = `${chart}, ${still ? 'Scrolls' : 'Clocks'}`;
+    const draw = scrolls(chart, still), at = (k) => 0.9 + k / 60, last = [WAY, [0.09, 0.04], 1.07, at(4)], words = `${chart}, ${still ? 'Scrolls' : 'Clocks'}`;
     for (const [k, pan, zoom] of [[0, [0, 0], 1], [1, [0.01, 0], 1.001], [2, [0.02, 0.01], 1.01], [3, [0.05, 0.02], 1.05]]) draw(WAY, pan, zoom, at(k));
     const then = draw(...last), stands = scrolls(chart, still)(...last, true);
     assert.ok(then.drawn > 20, `${words}: ${then.drawn} scrolls`);

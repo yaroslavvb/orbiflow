@@ -11,6 +11,7 @@ import { sheetHand } from './peirce-table.js';
 import { smoothAll, smoothRun, stamp, flatAll, canonPoints, canonPaths } from './clocks-outline.js';
 import { runsOf, layPieces, layLimb } from './clocks-pieces.js';
 import { liftInSquare } from './clocks-square.js';
+import { rowsOf, piecesInto, sidesInto } from './clocks-rows.js';
 
 // What is drawn of a copy goes by its size on the screen alone (its reach, in css pixels), the same whether the
 // picture stands or moves: his note of Fri 11 Dec 2026, 11:54, "when I'm scrolling things are appearing and
@@ -321,92 +322,67 @@ export function createClocksLayout() {
   }
   /** A scroll in Peirce's square: its outline as it lies in the square's own plane (clocks-square.js), in every tile that shows some of it. */
   function layOnSquare(c, ci, P, px, lod) {
-    const { peirce } = C, M = SCROLLS[lod], src = set.bodies[lod], hand = sheetHand(peirce.chartId), keyL = ci + '|' + lod;
+    const { peirce } = C, M = SCROLLS[lod], keyL = ci + '|' + lod;
     let LL = lifts.of.get(keyL);
-    if (!LL) { lifts.of.set(keyL, (LL = liftInSquare(C, P, M, src))); LL.runs = runsOf(M, LL.L, null, hand.far, LL.near); LL.box = boxOf(LL.L); LL.spots = null; }
-    const { runs, box, cells } = LL, shown = tiles.filter((tl) => inSight(tl.at, box, 0));
-    if (runs.length) for (let i = 0; i < shown.length; i++) noteDrawn(px);
+    // (`box`: how far any of it reaches, its rows up over an end of the strip too)
+    if (!LL) { lifts.of.set(keyL, (LL = liftInSquare(C, P, M, set.bodies[lod]))); LL.runs = runsOf(M, LL.L, null, Infinity, LL.near); LL.rows = boxedRows(LL.cells); LL.box = boxOf(LL.L); for (const { box } of LL.rows) growBy(LL.box, box); LL.one = null; }
+    const shown = tiles.filter((tl) => inSight(tl.at, LL.box, 0)).map((tl) => tl.at);
+    if (LL.runs.length) for (let i = 0; i < shown.length; i++) noteDrawn(px);
+    if (!shown.length) return;
     if (!drawsPaths || rests) { tileByTile(c, px, lod, LL, shown); return; }
-    if (runs.length && shown.length) {
-      const u = 0.5 * (box[0] + box[1]), v = 0.5 * (box[2] + box[3]);
-      if (!LL.bands) {
-        const pts = LL.L.map((x, i) => x - (i & 1 ? v : u)), own = ownPaths();
-        layPieces(own, M, pts, null, runs);
-        LL.bands = { lod, px, pts, runs, own, at: null, kept: null };
+    // (traced once, and laid in every tile that shows any of it)
+    if (!LL.one) trace((LL.one = { lod, px, S: peirce.S, pts: LL.L, runs: LL.runs, cells: LL.cells.length ? LL.cells : null, own: ownPaths(), at: null, kept: null }).own, LL.one);
+    stampScroll(c.vi, px, LL.one, shown);
+  }
+  /** What a scroll on a sheet fills into the paths `own`, and its two sides. */
+  function trace(own, it) {
+    const M = SCROLLS[it.lod];
+    if (it.cells) { piecesInto(own.fill, it, M); sidesInto(own.edge, it, M); } else layPieces(own, M, it.pts, null, it.runs);
+  }
+  /** The rows of a list of cells (clocks-rows.js), each with the box that it lies in. */
+  const boxedRows = (cells) => rowsOf(cells).map(({ from, to }) => { const box = noBox(); for (let q = from; q < to; q += 12) for (let i = 0; i < 8; i += 2) grow(box, cells[q + i], cells[q + i + 1]); return { from, to, box }; });
+  /** … each tile's by itself, px: for a picture at rest, and for the mesh, which has the cells of all of them in one list. `shown`: the matrices of the tiles. */
+  function tileByTile(c, px, lod, { L, cells, runs, rows }, shown) {
+    const n = L.length, into = ({ a, d, e: x, f: y }, from, q, e, to, j) => { for (let i = 0; i < e; i += 2) { to[j + i] = x + a * from[q + i]; to[j + i + 1] = y + d * from[q + i + 1]; } };
+    const put = (it) => itemsOf(c.vi, px).push(it), ptsIn = (at) => { const pts = take(n); into(at, L, 0, n, pts, 0); return pts; };
+    /** These parts [at, from, to] of the list of cells, each in the tile that is laid by `at`. */
+    const cellsIn = (seen) => { const cs = new Float32Array(seen.reduce((sum, [, from, to]) => sum + to - from, 0)); let j = 0; for (const [at, from, to] of seen) for (let q = from; q < to; q += 12, j += 12) { into(at, cells, q, 8, cs, j); for (let i = 8; i < 12; i++) cs[j + i] = cells[q + i]; } return cs; };
+    // (row by row, each where any of it is in the picture. Until Wed 30 Dec 2026 a cell was left out whose first corner lay 80 px beside the picture, and from twice the size on a scroll by a knot of Peirce's square had pieces missing at the edge)
+    const eachIn = (at, lay) => { for (const row of rows) if (inSight(at, row.box, 2)) lay(row); };
+    if (drawsPaths) {
+      for (const at of shown) {
+        const seen = []; eachIn(at, ({ from, to }) => seen.push([at, from, to]));
+        const it = { lod, px, S: 1, pts: ptsIn(at), runs, cells: cells.length ? cellsIn(seen) : null, at: null, kept: null };
+        trace(laidIn(c.vi, px), it); put(it);
       }
-      stampScroll(c.vi, px, LL.bands, shown.map((tl) => onSheet(peirce, tl, u, v)));
+      return;
     }
-    // (the cells round the branch points, those by each point together: each is a hair of a pixel larger than it is, and so traced anew at another scale)
-    for (const it of (LL.spots ||= spotsOf(cells, lod))) {
-      const at = tiles.map((tl) => tl.at).filter((m) => inSight(m, it.box, 80));
-      if (!at.length) continue;
-      if (it.S !== peirce.S) { it.S = peirce.S; it.own = ownPaths(); it.rungs = new Map(); it.cells = layCells(it.of.slice(), hand.far, 0.8 / it.S, it.own, it.rungs); }
-      stampScroll(c.vi, px, it, at);
-    }
+    if (runs.length) for (const at of shown) put({ lod, px, pts: ptsIn(at), runs, goesOn: true });
+    // (of a row that leaves the picture the cells that are in it: by an end of the strip most of a scroll's go round far above it)
+    const seen = [], see = (at, from, to) => { if (to > from) seen.push([at, from, to]); };
+    for (const at of shown) eachIn(at, ({ from, to, box }) => {
+      let q0 = from;
+      if (!isInside(at, box)) for (let q = from; q < to; q += 12) if (!inSight(at, cellBox(cells, q), 2)) { see(at, q0, q); q0 = q + 12; }
+      see(at, q0, to);
+    });
+    if (seen.length) put({ lod, px, cells: cellsIn(seen) });
   }
-  /** The cells of a scroll, those that lie side by side together. (By one branch point of the square and the next they are far apart, and seldom in sight at once.) */
-  function spotsOf(cells, lod) {
-    const spots = [];
-    for (let q = 0; q < cells.length; q += 12) {
-      const [u, v] = [cells[q], cells[q + 1]], one = spots.find(({ box: [u0, u1, v0, v1] }) => u > u0 - 0.5 && u < u1 + 0.5 && v > v0 - 0.5 && v < v1 + 0.5) || spots[spots.push({ lod, px: 0, box: [u, u, v, v], of: [], S: 0, cells: null, rungs: null, own: null, at: null }) - 1];
-      for (let i = 0; i < 12; i++) one.of.push(cells[q + i]);
-      const b = boxOf(cells.subarray(q, q + 8)); one.box = one.box.map((x, i) => (i & 1 ? Math.max : Math.min)(x, b[i]));
-    }
-    return spots;
-  }
-  /** How far the largest of these cells reaches from its first corner, in the sheet's units. (Without those that the chart tears, `far`: layCells) */
-  function reachOfCells(cells, far) {
-    let most = 0;
-    for (let q = 0; q < cells.length; q += 12) for (let i = 2; i < 8; i++) { const r = Math.abs(cells[q + i] - cells[q + (i & 1)]); if (r > most && r < far) most = r; }
-    return most;
-  }
-  /** … each tile's by itself, px: for the mesh, and for a picture at rest. */
-  function tileByTile(c, px, lod, LL, shown) {
-    const { L, cells, runs } = LL, { peirce } = C, n = L.length, hand = sheetHand(peirce.chartId), far = peirce.S * hand.far, into = (tl, from, to, q, e) => { const { a, d, e: x, f: y } = tl.at; for (let i = 0; i < e; i += 2) { to[i] = x + a * from[q + i]; to[i + 1] = y + d * from[q + i + 1]; } };
-    if (runs.length) for (const tl of shown) { const pts = take(n); into(tl, L, pts, 0, n); if (drawsPaths) layPieces(laidIn(c.vi, px), SCROLLS[lod], pts, null, runs); itemsOf(c.vi, px).push({ lod, px, pts, runs, ...(drawsPaths && { at: null, kept: null }) }); }
-    const cellsOn = [], one = new Float64Array(8);
-    // (by the first corner of each, and the rest of it is asked for where that is near enough: of the thousands that a scroll over an end of Mercator's strip has, few are in sight. One that stands in the picture's edge is laid too: until Wed 30 Dec 2026 a cell was left out
-    //  whose first corner lay 80 px beside the picture, and from twice the size on a scroll by a knot of Peirce's square had pieces missing at the edge)
-    const pad = 80 + peirce.S * (LL.reach ??= reachOfCells(cells, hand.far));
-    for (const { at } of cells.length ? tiles : []) for (let q = 0; q < cells.length; q += 12) {
-      const x = at.e + at.a * cells[q], y = at.f + at.d * cells[q + 1];
-      if (!(x > -pad && x < W + pad && y > -pad && y < H + pad)) continue;
-      into({ at }, cells, one, q, 8);
-      if (Math.max(one[0], one[2], one[4], one[6]) > -80 && Math.min(one[0], one[2], one[4], one[6]) < W + 80 && Math.max(one[1], one[3], one[5], one[7]) > -80 && Math.min(one[1], one[3], one[5], one[7]) < H + 80) cellsOn.push(...one, cells[q + 8], cells[q + 9], cells[q + 10], cells[q + 11]);
-    }
-    if (!cellsOn.length) return;
-    const rungs = drawsPaths ? new Map() : null;
-    itemsOf(c.vi, px).push({ lod, px, cells: layCells(Float32Array.from(cellsOn), far, 0.8, drawsPaths ? laidIn(c.vi, px) : null, rungs), rungs });
-  }
-  /** The box of a list of points: [least, most] of each of the two. */
-  function boxOf(list) {
-    const box = [Infinity, -Infinity, Infinity, -Infinity];
-    for (let i = 0; i < list.length; i++) { const x = list[i], k = i & 1 ? 2 : 0; if (x < box[k]) box[k] = x; if (x > box[k + 1]) box[k + 1] = x; }
-    return box;
-  }
+  // (a box: [least, most] of each of the two, u and v. It grows as far as a place, or as another box)
+  const noBox = () => [Infinity, -Infinity, Infinity, -Infinity], grow = (box, x, y) => { if (x < box[0]) box[0] = x; if (x > box[1]) box[1] = x; if (y < box[2]) box[2] = y; if (y > box[3]) box[3] = y; }, growBy = (box, [x0, x1, y0, y1]) => { grow(box, x0, y0); grow(box, x1, y1); };
+  const ofCell = noBox();
+  /** The box of one cell of a list, until the next is asked for. */
+  function cellBox(cells, q) { ofCell[0] = ofCell[2] = Infinity; ofCell[1] = ofCell[3] = -Infinity; for (let i = 0; i < 8; i += 2) grow(ofCell, cells[q + i], cells[q + i + 1]); return ofCell; }
+  /** The box of a list of points. */
+  function boxOf(list) { const box = noBox(); for (let i = 0; i < list.length; i += 2) grow(box, list[i], list[i + 1]); return box; }
   /** Is any of such a box in the picture where the canvas has it by the matrix `at`, or no further than `pad` px beside it? */
   function inSight({ a, d, e, f: y }, [u0, u1, v0, v1], pad) {
     const xa = e + a * u0, xb = e + a * u1, ya = y + d * v0, yb = y + d * v1;
     return Math.max(xa, xb) >= -pad && Math.min(xa, xb) <= W + pad && Math.max(ya, yb) >= -pad && Math.min(ya, yb) <= H + pad;
   }
-  /** The cells `cs` round the square's branch points (liftInSquare has their twelve numbers), where a tile shows them, each `out` larger on every side. With paths `own`: into those, and by the piece of the band that they are of into `rungs`, a path for each. */
-  function layCells(cs, far, out, own = null, rungs = null) {
-    for (let q = 0; q < cs.length; q += 12) {
-      if (Math.abs(cs[q] - cs[q + 4]) + Math.abs(cs[q + 1] - cs[q + 5]) > far) { cs[q + 8] = cs[q + 9] = -1; continue; }   // (a cell the chart tears: left out)
-      const e = own?.edge;
-      if (e && cs[q + 10]) { e.moveTo(cs[q], cs[q + 1]); e.lineTo(cs[q + 2], cs[q + 3]); }
-      if (e && cs[q + 11]) { e.moveTo(cs[q + 6], cs[q + 7]); e.lineTo(cs[q + 4], cs[q + 5]); }
-      // (each corner most of a pixel out from the cell's middle: neighbouring cells, which the chart bends a
-      // little differently, then overlap by a hair instead of leaving a hairline between them)
-      const mx = 0.25 * (cs[q] + cs[q + 2] + cs[q + 4] + cs[q + 6]), my = 0.25 * (cs[q + 1] + cs[q + 3] + cs[q + 5] + cs[q + 7]);
-      for (let v = 0; v < 8; v += 2) { const dx = cs[q + v] - mx, dy = cs[q + v + 1] - my, l = Math.sqrt(dx * dx + dy * dy) || 1; cs[q + v] += (out * dx) / l; cs[q + v + 1] += (out * dy) / l; }
-      if (!own) continue;
-      const k = Math.floor(cs[q + 8] + 1e-6); let g = rungs.get(k);
-      if (!g) rungs.set(k, (g = mk()));
-      g.moveTo(cs[q], cs[q + 1]); g.lineTo(cs[q + 2], cs[q + 3]); g.lineTo(cs[q + 4], cs[q + 5]); g.lineTo(cs[q + 6], cs[q + 7]);
-    }
-    if (own) for (const g of rungs.values()) own.fill.addPath(g);
-    return cs;
+  /** Is all of such a box in the picture? */
+  function isInside({ a, d, e, f: y }, [u0, u1, v0, v1]) {
+    const xa = e + a * u0, xb = e + a * u1, ya = y + d * v0, yb = y + d * v1;
+    return Math.min(xa, xb) >= 0 && Math.max(xa, xb) <= W && Math.min(ya, yb) >= 0 && Math.max(ya, yb) <= H;
   }
   /** Every point of an outline where the chart puts it, with what is hidden told apart: { pts, pts3, back, shown: how many are }. */
   function carriedPartly(P, src, n, with3d) {

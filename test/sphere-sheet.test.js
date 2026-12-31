@@ -20,7 +20,7 @@ import { buildClocks, clockCopies, SCROLLS } from '../src/clocks.js';
 import { createClocksLayout } from '../src/clocks-layout.js';
 import { carrier } from '../src/chart-carrier.js';
 import { liftInSquare } from '../src/clocks-square.js';
-import { cellsBetween } from '../src/clocks-paint.js';
+import { piecesInto } from '../src/clocks-rows.js';
 import { sheetHand } from '../src/peirce-table.js';
 import { createDrawInk } from '../src/draw-ink.js';
 import { computeViewportPptGrid } from '../src/fluid-ppt.js';
@@ -318,6 +318,21 @@ test('a scroll is whole on every sheet: no piece of its band is left out for bei
   }
 });
 
+// (Thu 31 Dec 2026: with the ball turned by two fingers a piece just outside of those that are cut into cells may be over 1.12 of the sheet's units long by an end of the strip, and what was longer than 1.11 was left out: a scroll without its tip, for as long as the ball stood so. Four such, found by small turns towards the longest)
+test('nor is one with the ball turned any way: each piece of a scroll is in a run or in cells, however long the strip has it', () => {
+  for (const [sig, lod, P] of [['x', 0, [0.89242, -0.441185, 0.094562, -0.002777, -0.214943, -0.976623, -0.451197, -0.871295, 0.193045]], ['223', 0, [-0.71564, -0.170564, 0.677324, 0.566232, 0.4261, 0.705564, -0.408951, 0.888452, -0.208356]], ['2*2', 0, [0.388074, -0.512149, -0.766225, 0.82425, 0.564815, 0.039937, 0.412322, -0.64706, 0.64133]], ['226', 1, [-0.444449, 0.894033, 0.056305, -0.716694, -0.317174, -0.621088, -0.537414, -0.316395, 0.781716]]]) {
+    const m = makeModel(sig); standSphere(m.st, 'mercator'); const set = buildClocks(tcGroup(baseFluidDomain(m)), null, null, false), M = SCROLLS[lod], last = M.rl.length - 1, [W, H] = [1200, 800], rungs = new Uint8Array(last), { near } = liftInSquare(carried('mercator'), P, M, set.bodies[lod]);
+    // (as the layout of the still print has it, at a size of the map at which it takes this fineness)
+    let items = []; for (let zoom = 0.02; zoom < 20 && !items.length; zoom *= 1.2) {
+      const G = sphereChartGeom('mercator', W, H, [0, 0], zoom), disc = { sphereChart: 'mercator', sphereGeom: () => G }, layout = createClocksLayout(); layout.lay({ set, disc, C: carrier(disc, 'S'), T: P, W, H, kind: 'S', chart: 'mercator', mesh: true, still: true, rests: true, closed: false, chartKey: 'mercator', zoom }, [{ M: [1, 0, 0, 0, 1, 0, 0, 0, 1], p: set.q, vi: 0 }], 0.5, null);
+      items = layout.laid.items.flat().filter((it) => it.lod === lod);
+    }
+    assert.ok(items.some((it) => it.runs), `${sig}: it is not laid at that fineness`);
+    for (const { runs = [] } of items) for (let r = 0; r < runs.length; r += 2) rungs.fill(1, runs[r], runs[r + 1]);
+    assert.deepEqual([...rungs].flatMap((x, k) => (x || near[k] ? [] : [k])), [], `${sig}: these pieces of ${last} are nowhere`);
+  }
+});
+
 // (Wed 30 Dec 2026: the ball leans on the strip since that day, and a scroll lies over each of its ends. One was 8,000 to 14,000 cells, out to where no picture goes; a ball's took 40 to 85 ms to be laid, for 5 to 15 on Peirce's square)
 test('a scroll that lies over an end of Mercator\'s strip is there from side to side as far up as a picture can show, in few enough cells; and one that does not has none above its outline', () => {
   const chart = 'mercator'; let over = 0, beside = 0;
@@ -335,8 +350,8 @@ test('a scroll that lies over an end of Mercator\'s strip is there from side to 
         // (round both ends at once goes a scroll that lies over neither)
         const inside = Math.abs(round) > 3 && ball.reduce((sum, p) => sum + p[1], 0) * end > 0;
         for (const v of [high + 0.4, 8.6, 9.9, 10.9]) if (v > high + 0.3) for (let u = -3.1; u < 3.14; u += 0.31) {
-          // (a cell across the seam stands on one side of it, and the strip has it on the other a turn away)
-          const here = [u - 2 * Math.PI, u, u + 2 * Math.PI].some((x) => { for (let q = 0; q < cells.length; q += 12) { let c = 0; for (let i = 0; i < 8; i += 2) c += Math.sign((cells[q + ((i + 2) & 7)] - cells[q + i]) * (end * v - cells[q + i + 1]) - (cells[q + ((i + 3) & 7)] - cells[q + i + 1]) * (x - cells[q + i])); if (Math.abs(c) >= 3) return true; } return false; });
+          // (a cell across the seam stands on one side of it, and the strip has it on the other a turn away; and one of a scroll that winds round the end as many turns on as that has gone)
+          const here = [-2, -1, 0, 1, 2].some((k) => { const x = u + 2 * Math.PI * k; for (let q = 0; q < cells.length; q += 12) { let c = 0; for (let i = 0; i < 8; i += 2) c += Math.sign((cells[q + ((i + 2) & 7)] - cells[q + i]) * (end * v - cells[q + i + 1]) - (cells[q + ((i + 3) & 7)] - cells[q + i + 1]) * (x - cells[q + i])); if (Math.abs(c) >= 3) return true; } return false; });
           assert.equal(here, inside, `${sig}, ${lod}: ${inside ? 'nothing' : 'something'} at ${u.toFixed(2)}, ${(end * v).toFixed(1)}, where the outline goes up to ${high.toFixed(1)}`);
         }
         if (inside) over++; else beside++;
@@ -375,16 +390,20 @@ test('a cell of a scroll that stands in the edge of the picture is laid, however
   assert.ok(laid > 1000 && !late.length, `${late.length} of ${laid} are not there: ${late.slice(0, 4).join('; ')}`);
 });
 
-test('the part of a scroll\'s cells between two places of its ladder, found by the rung, is what looking at every cell finds, in the same order', () => {
-  let parts = 0;
+test('the part of a scroll\'s cells between two places of its ladder, found by the row, covers what looking at every cell finds', () => {
+  let parts = 0; const area = (c) => { let a = 0; for (let i = 0, j = c.length - 2; i < c.length; j = i, i += 2) a += 0.5 * (c[j] * c[i + 1] - c[i] * c[j + 1]); return a; };
   for (const [sig, chart] of [['432', 'mercator'], ['*532', 'mercator'], ['332', 'peirce'], ['x', 'lee']]) for (const P of copiesOn(sig, chart)) {
     const M = SCROLLS[2], { cells } = liftInSquare(carried(chart), P, M, buildClocks(tcGroup(baseFluidDomain(makeModel(sig))), null, null, false).bodies[2]), last = M.rl.length - 1;
     if (!cells.length) continue;
     for (let i = 0; i < 40; i++) {
-      const lo = i % 4 ? last * rnd() : 0, hi = i % 5 ? lo + (i % 3 ? 0.4 : 9) * rnd() : last, got = [], all = [];
-      cellsBetween(cells, lo, hi, (q, from, to) => { got.push([Math.floor(cells[q + 8]), q, from, to].join()); });
-      for (let q = 0; q < cells.length; q += 12) { const from = Math.max(lo, cells[q + 8]), to = Math.min(hi, cells[q + 9]); if (to > from + 1e-9) all.push([Math.floor(cells[q + 8]), q, from, to]); }
-      assert.deepEqual(got, all.sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(String)); parts += got.length;
+      const lo = i % 4 ? last * rnd() : 0, hi = i % 5 ? lo + (i % 3 ? 0.4 : 9) * rnd() : last, shapes = []; let all = 0, n = 0;
+      // (S: with so many px to a unit the two copies of the ball by a knot are not laid over each other)
+      const any = piecesInto({ moveTo: (x, y) => shapes.push([x, y]), lineTo: (x, y) => shapes.at(-1).push(x, y) }, { runs: [], cells, S: 1e9 }, M, lo, hi);
+      for (let q = 0; q < cells.length; q += 12) {
+        const [s0, s1] = [cells[q + 8], cells[q + 9]], from = Math.max(lo, s0), to = Math.min(hi, s1); if (!(to > from + 1e-9)) continue;
+        const on = (a, b, f) => [0, 1].map((c) => cells[q + a + c] + f * (cells[q + b + c] - cells[q + a + c])), [f, g] = [from, to].map((s) => (s - s0) / (s1 - s0)); all += area([...on(0, 2, f), ...on(0, 2, g), ...on(6, 4, g), ...on(6, 4, f)]); n++;
+      }
+      assert.equal(any, n > 0); assert.ok(Math.abs(shapes.reduce((sum, c) => sum + area(c), 0) - all) < 1e-6 * (1 + Math.abs(all)), `${sig} on ${chart}, ${lo} to ${hi}`); parts += n;
     }
   }
   assert.ok(parts > 5000, String(parts));
