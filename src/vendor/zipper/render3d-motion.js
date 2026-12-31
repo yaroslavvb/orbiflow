@@ -47,6 +47,7 @@ export function createCameraMotion(pane, { schedule, invalidate, settleLabels })
       pane.openW = b.openW;
       pane.shiftX = b.shiftX;
       touchCamera();
+      pane.roomChanged();
     }
   }
   /** The matrices of the camera c (cam, or a moment between two of its views) for the canvas as it is, into out. */
@@ -221,7 +222,7 @@ export function createCameraMotion(pane, { schedule, invalidate, settleLabels })
 
   function stopMotion() { cam.glide = null; cam.spinning = false; cam.omega[0] = cam.omega[1] = cam.omega[2] = 0; }
   // ---- where a hand has put the picture in its pane (place-hand.js)
-  /** What of the canvas the page leaves clear, css px. */
+  /** What of the canvas the page leaves clear, css px: [wide, high]. */
   const clear = () => [pane.openW > 0 ? pane.openW : pane.cssW, pane.cssH];
   /** The camera's place in css px: as much of it as leaves the picture's middle in the pane. */
   function putPx(c) {
@@ -267,6 +268,6 @@ export function createCameraMotion(pane, { schedule, invalidate, settleLabels })
 
   return {
     touchCamera, matricesOf, updateMatrices, frameMatrices, rotateBy, zoomTarget, isAnimating, followMotionPreference, advance,
-    setFrame, stopMotion, getView, setView, putBy, resetView, zoomIs, comeNearer,
+    setFrame, stopMotion, getView, setView, putBy, resetView, zoomIs, comeNearer, clear,
   };
 }

@@ -55,6 +55,7 @@
 //   R.getView() -> { q: [x,y,z,w], zoom, put: [x,y], lean: [x,y,stood] where two taps have taken it aside }      R.setView(v)
 //   R.putBy(dx, dy) -> [dx, dy]                a hand takes the whole picture along in its pane, css px; how far it went, for a part of it stays in sight
 //   R.resize()
+//   R.clear() -> [wide, high]                  what of the canvas the page leaves clear, css px;  R.onRoom(cb): that has changed, and a picture comes (a setFrame in cb is in it)
 //   R.ready() -> bool                          have the card's programs been made? (see "The start" below)
 //
 // The parts, each a file beside this one: render3d-camera.js (a view, its matrices), -motion.js (the camera as it moves),
@@ -241,7 +242,7 @@ function stubRenderer(labelLayer) {
   return {
     ok: false, gl: null, stats: noStats(), ready: () => true,
     setSurface: nop, updatePositions: nop, setCuts: nop, setLines: nop, setMarkers: nop, setFrame: nop, setStyle: nop, render: nop,
-    onDraw: nop, onExpose: nop, project: () => [0, 0, false], hidden: (points) => new Array(points.length).fill(false), getView: () => ({ q: view.q.slice(), zoom: view.zoom, put: [0, 0] }),
+    onDraw: nop, onExpose: nop, onRoom: nop, clear: () => [0, 0], project: () => [0, 0, false], hidden: (points) => new Array(points.length).fill(false), getView: () => ({ q: view.q.slice(), zoom: view.zoom, put: [0, 0] }),
     setView: nop, putBy: () => [0, 0], resize: nop, reducedMotion: false, setShutter: nop, setTurn: nop, exposed: false, setSigns: nop,
     blurInfo: () => ({ ok: false, on: false, blurActive: false, moments: 0, travel: 0, gap: 0, capped: false, most: 0, why: 'none', warm: false, draws: 0, smears: 0 }),
   };
@@ -304,6 +305,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
     still: false,                          // reduced motion: while it applies
     lastAdvance: 0,                        // when the camera's animations were last advanced
     dashUnit: 0,                           // reference frame radius for default dashes (first / immediate setFrame)
+    roomChanged: () => {},                 // told when the clear part of the canvas has another size (onRoom)
     letters: [], marks: [],                // its own labels and the marks that a caller lays over it, as the shutter draws them (signs-gl.js): { p, dx, dy, look, left }, so many css px from the point p
     signs: () => [...pane.letters, ...pane.marks],
   };
@@ -311,7 +313,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
   const { placeLabels, positionLabels, labelsGlide, settleLabels, hideLabels, placeLayer, measureAgain } = createLabels(pane, { schedule, project, inPicture: () => inPicture() });
   const {
     touchCamera, rotateBy, zoomTarget, advance, isAnimating, stopMotion, followMotionPreference,
-    matricesOf, updateMatrices, frameMatrices, setFrame, getView, setView, putBy, resetView, zoomIs, comeNearer,
+    matricesOf, updateMatrices, frameMatrices, setFrame, getView, setView, putBy, resetView, zoomIs, comeNearer, clear,
   } = createCameraMotion(pane, { schedule, invalidate, settleLabels });
   const { begin, ready, toCard, drawScene, drawHull } = createPasses(pane, { fast });
   const { planFrame, drawPlanned, keepShot, setShutter, blurInfo } = createExposure(pane, { matricesOf, frameMatrices, isAnimating, drawScene, drawHull, signsAt, schedule, drawNow });
@@ -424,6 +426,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
       if (expo.ok === false) expo.ok = null;           // (the shutter's buffers may fit a canvas of another size)
       measureAgain();
       touchCamera();
+      pane.roomChanged();
       // setting the size clears the canvas: draw again in this very task, so no empty frame is ever shown
       if (stats.frames > 0) drawNow(); else invalidate();
     }
@@ -478,6 +481,8 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
     },
     onDraw(cb) { drawn.add(cb); },
     onExpose(cb) { ahead.add(cb); },
+    onRoom(cb) { pane.roomChanged = cb; },
+    clear,
     project, hidden, getView, setView, putBy, resize,
     // ---- the shutter (see the top of the file) ----
     // Never infer the last submission from blurInfo(), which can describe a pending view.

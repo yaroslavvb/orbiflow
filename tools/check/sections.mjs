@@ -398,6 +398,7 @@ export const FILES = [
   'unfold/zip-landing.mjs',
   'unfold/zip-cross.mjs',
   'unfold/zip-corners.mjs',
+  'unfold/the-whole-body-of-zip-it-up-is-in-sight.mjs',
   'unfold/a-link-to-a-turned-patch-opens-it-as-it-stood.mjs',
   'unfold/a-surface-with-a-single-zip-has-its-proof.mjs',
   'unfold/past-the-waist-of-a-funnel-there-is-nothing.mjs',
