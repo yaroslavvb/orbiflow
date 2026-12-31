@@ -11,7 +11,7 @@ import { sheetHand } from './peirce-table.js';
 import { smoothAll, smoothRun, stamp, flatAll, canonPoints, canonPaths } from './clocks-outline.js';
 import { runsOf, layPieces, layLimb } from './clocks-pieces.js';
 import { liftInSquare } from './clocks-square.js';
-import { rowsOf, rowInto } from './clocks-rows.js';
+import { rowsOf, cellsInto } from './clocks-rows.js';
 
 // What is drawn of a copy goes by its size on the screen alone (its reach, in css pixels), the same whether the
 // picture stands or moves: his note of Fri 11 Dec 2026, 11:54, "when I'm scrolling things are appearing and
@@ -341,7 +341,7 @@ export function createClocksLayout() {
     for (const it of (LL.spots ||= spotsOf(cells, lod))) {
       const at = tiles.map((tl) => tl.at).filter((m) => inSight(m, it.box, 80));
       if (!at.length) continue;
-      if (!it.own) { it.own = ownPaths(); it.rungs = traceCells(it.cells, it.own); }
+      if (!it.own) traceCells(it.cells, (it.own = ownPaths()));
       stampScroll(c.vi, px, it, at);
     }
   }
@@ -349,7 +349,7 @@ export function createClocksLayout() {
   function spotsOf(cells, lod) {
     const spots = [];
     for (const { from, to, box: b } of boxedRows(cells)) {
-      const one = spots.find(({ box }) => b[0] < box[1] + 0.5 && b[1] > box[0] - 0.5 && b[2] < box[3] + 0.5 && b[3] > box[2] - 0.5) || spots[spots.push({ lod, px: 0, box: [...b], cells: [], rungs: null, own: null, at: null }) - 1];
+      const one = spots.find(({ box }) => b[0] < box[1] + 0.5 && b[1] > box[0] - 0.5 && b[2] < box[3] + 0.5 && b[3] > box[2] - 0.5) || spots[spots.push({ lod, px: 0, box: [...b], cells: [], own: null, at: null }) - 1];
       for (let q = from; q < to; q++) one.cells.push(cells[q]);
       growBy(one.box, b);
     }
@@ -373,7 +373,8 @@ export function createClocksLayout() {
     if (!long) return;
     const cs = new Float32Array(long);
     for (const [at, { from, to }] of seen) for (let q = from; q < to; q += 12, j += 12) { into(at, cells, q, 8, cs, j); for (let i = 8; i < 12; i++) cs[j + i] = cells[q + i]; }
-    itemsOf(c.vi, px).push({ lod, px, cells: cs, rungs: drawsPaths ? traceCells(cs, laidIn(c.vi, px)) : null });
+    if (drawsPaths) traceCells(cs, laidIn(c.vi, px));
+    itemsOf(c.vi, px).push({ lod, px, cells: cs });
   }
   // (a box: [least, most] of each of the two, u and v. It grows as far as a place, or as another box)
   const noBox = () => [Infinity, -Infinity, Infinity, -Infinity], grow = (box, x, y) => { if (x < box[0]) box[0] = x; if (x > box[1]) box[1] = x; if (y < box[2]) box[2] = y; if (y > box[3]) box[3] = y; }, growBy = (box, [x0, x1, y0, y1]) => { grow(box, x0, y0); grow(box, x1, y1); };
@@ -384,19 +385,14 @@ export function createClocksLayout() {
     const xa = e + a * u0, xb = e + a * u1, ya = y + d * v0, yb = y + d * v1;
     return Math.max(xa, xb) >= -pad && Math.min(xa, xb) <= W + pad && Math.max(ya, yb) >= -pad && Math.min(ya, yb) <= H + pad;
   }
-  /** The cells `cs` round the square's branch points into the paths `own`. → a path for each piece of the band that they are of, by its rung. */
+  /** The cells `cs` round the square's branch points into the paths `own`: what they fill, and those of their sides that are sides of the scroll: the first of a row's first cell and the last of its last. */
   function traceCells(cs, own) {
-    const rungs = new Map(), e = own.edge;
-    for (const row of rowsOf(cs)) {
-      const k = Math.floor(row.s0 + 1e-6), { from: q, to } = row;
-      if (!rungs.has(k)) rungs.set(k, mk());
-      rowInto(rungs.get(k), cs, row);
-      // (the scroll's own sides: the first of the row's first cell and the last of its last)
+    cellsInto(own.fill, cs);
+    const e = own.edge;
+    for (const { from: q, to } of rowsOf(cs)) {
       if (cs[q + 10]) { e.moveTo(cs[q], cs[q + 1]); e.lineTo(cs[q + 2], cs[q + 3]); }
       if (cs[to - 1]) { e.moveTo(cs[to - 6], cs[to - 5]); e.lineTo(cs[to - 8], cs[to - 7]); }
     }
-    for (const g of rungs.values()) own.fill.addPath(g);
-    return rungs;
   }
   /** Every point of an outline where the chart puts it, with what is hidden told apart: { pts, pts3, back, shown: how many are }. */
   function carriedPartly(P, src, n, with3d) {

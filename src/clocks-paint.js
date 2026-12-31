@@ -222,20 +222,13 @@ function paintFull(g, items, b, k, share, frontFactor, keeps) {
     if (!solids.length) continue;
     // (full from end to end, as every scroll of the still print is: that has been traced for its empty band)
     if (it.own && !it.own.poled && !(solids[0][0] > 0) && solids[0][1] >= M.rl.length - 1) { path.addPath(it.own.fill); continue; }
-    if (it.cells) { fullCells(path, it, solids); continue; }
+    if (it.cells) { for (const [lo, hi] of solids) cellsInto(path, it.cells, lo, hi); continue; }
     for (const [lo, hi] of solids) if (!keeps || !layKept(path, it, M, lo, hi)) layParts(path, it, M, lo, hi, (from, to) => (over0 ||= []).push(it, M, from, to));
   }
   g.fillStyle = css(k.ink, share * strengthAt(b));
   to.fill();
   if (over0) fillInsideOut(g, over0);
 }
-/** Of a scroll's cells round a branch point, the part between the two fronts: the pieces that are full from end to end as they were laid (`rungs`: clocks-layout.js, traceCells), and the rows of the two pieces the fronts are in, cut. */
-function fullCells(path, { cells, rungs }, solids) {
-  const fullLo = Math.ceil(solids[0][0] - 1e-9), fullHi = Math.floor(solids[0][1] + 1e-9);
-  for (const [k, one] of rungs || []) if (k >= fullLo && k < fullHi) path.addPath(one);
-  for (const [lo, hi] of solids) cellsInto(path, cells, lo, hi, rungs && (({ s0, s1 }) => s0 > fullLo - 1e-6 && s1 < fullHi + 1e-6));
-}
-
 /** Every so many rungs the full part of a scroll that stays as it was traced is traced anew as far as there: from the foot, or from there to the eye. */
 const PART_RUNGS = 4;
 /** Do all the pieces of the band, from rung to rung, lie the same way round, so that it is what its parts are together? (By the rim of the equal-area disc a scroll may fold over itself, and where it does its outline goes round nothing.) */

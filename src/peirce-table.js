@@ -65,7 +65,7 @@ export function peirceNear(p, pu, pv, out) {
  *                         0.51 on Lee's triangle: at 0.5 the scrolls by the ends of the strip came without their middles
  */
 const HANDS = new Map(), FAR = 0.3 * PEIRCE_TILE;
-const BY_FOLD = Object.freeze({ across: 2.5, along: 1.5, least: 2e-4, off: 5e-4 }), BY_END = Object.freeze({ across: 8, along: 2.5, least: 5e-3, off: 1e-3 });
+const BY_FOLD = Object.freeze({ across: 2.5, along: 1.5, least: 2e-4, off: 5e-4 }), BY_END = Object.freeze({ across: 6, along: 6, least: 5e-3, off: 1e-3 });
 export function sheetHand(chartId) {
   let h = HANDS.get(chartId);
   if (h) return h;

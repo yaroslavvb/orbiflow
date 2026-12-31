@@ -34,35 +34,46 @@ const isMidway = (a, m, b) => { const x = Math.hypot(m[0] - a[0], m[1] - a[1]), 
 const zb = [0, 0];
 
 const ROWS = new WeakMap();
-/** The rows in a list of cells, for the time that they are laid as they are: where in the list each begins and ends, and between which places of the ladder it lies. (A cell goes on with a row where it has the last side of the cell before it for its first.) */
+/**
+ * The rows in a list of cells, for the time that they are laid as they are: where in the list each begins and ends, between which places of the ladder it lies, and does it go on from the row before it, on the very line that that one ends on?
+ * (A cell goes on with a row where it has the last side of the cell before it for its first)
+ */
 export function rowsOf(cs) {
   let rows = ROWS.get(cs), row = null;
   if (rows) return rows;
   ROWS.set(cs, (rows = []));
+  const same = (i, j) => cs[i] === cs[j] && cs[i + 1] === cs[j + 1];
   for (let q = 0; q < cs.length; q += NUMBERS) {
-    if (row && cs[q + 8] === row.s0 && cs[q] === cs[q - 6] && cs[q + 1] === cs[q - 5] && cs[q + 2] === cs[q - 8] && cs[q + 3] === cs[q - 7]) row.to = q + NUMBERS;
-    else rows.push((row = { from: q, to: q + NUMBERS, s0: cs[q + 8], s1: cs[q + 9] }));
+    if (row && cs[q + 8] === row.s0 && same(q, q - 6) && same(q + 2, q - 8)) row.to = q + NUMBERS;
+    else rows.push((row = { from: q, to: q + NUMBERS, s0: cs[q + 8], s1: cs[q + 9], goesOn: false }));
   }
+  rows.forEach((r, i) => { const p = rows[i - 1]; r.goesOn = !!p && r.s0 === p.s1 && same(r.from, p.from + 2) && same(r.to - 6, p.to - 8); });
   return rows;
 }
-/** Of such a row the part between the places lo and hi of the ladder, as one shape, into the path g: on along its far line and back along the near one, the way round that the band goes (clocks-outline.js, band). In one path two that lie over each other and go round opposite ways are no ink. */
-export function rowInto(g, cs, { from, to, s0, s1 }, lo = s0, hi = s1) {
-  const a = (lo - s0) / (s1 - s0), b = (hi - s0) / (s1 - s0);
+/**
+ * Such rows, one after another, from the place lo of the first to the place hi of the last, as one shape into the path g: up along their left side, across the last line, down along the right side and back across the first, the way round that the
+ * band goes (clocks-outline.js, band). The line between two rows would go there and back again: it is no part of the shape, and nothing can show on it.
+ */
+function shapeInto(g, cs, rows, lo, hi) {
+  const first = rows[0], last = rows[rows.length - 1], a = Math.max(0, lo - first.s0) / (first.s1 - first.s0), b = Math.min(1, (hi - last.s0) / (last.s1 - last.s0));
   let x = NaN, y = NaN;
-  // (from the corner i of the cell at q the share f of the way to its corner j. A corner that two cells have is one place)
+  // (from the corner i of the cell at q the share f of the way to its corner j. Two that are one place are gone to once)
   const go = (q, i, j, f) => { const u = cs[q + i] + f * (cs[q + j] - cs[q + i]), v = cs[q + i + 1] + f * (cs[q + j + 1] - cs[q + i + 1]); if (u === x && v === y) return; if (x !== x) g.moveTo(u, v); else g.lineTo(u, v); x = u; y = v; };
-  go(from, 0, 2, b);
-  for (let q = from; q < to; q += NUMBERS) go(q, 6, 4, b);
-  for (let q = to - NUMBERS; q >= from; q -= NUMBERS) go(q, 6, 4, a);
-  go(from, 0, 2, a);
+  go(first.from, 0, 2, a);
+  for (const row of rows) go(row.from, 0, 2, row === last ? b : 1);
+  for (let q = last.from; q < last.to; q += NUMBERS) go(q, 6, 4, b);
+  for (let i = rows.length - 1; i >= 0; i--) go(rows[i].to - NUMBERS, 6, 4, i ? 0 : a);
+  for (let q = first.to - NUMBERS; q > first.from; q -= NUMBERS) go(q, 0, 2, a);
 }
-/** Of the cells cs all that lies between the places lo and hi, into the path g; without the rows that `isLaid` says are there. → was there any? (A front is on one rung or two, and until Wed 30 Dec 2026 each of its slices looked at every cell of the scroll: by the ends of Mercator's strip, in the Clocks of ∗532 on a phone, that was 400,000 lines of script a picture) */
-export function cellsInto(g, cs, lo, hi, isLaid = null) {
-  let any = false;
+/** Of the cells cs all that lies between the places lo and hi of the ladder, into the path g. → was there any? */
+export function cellsInto(g, cs, lo = 0, hi = Infinity) {
+  let on = [], any = false;
   for (const row of rowsOf(cs)) {
-    const from = Math.max(lo, row.s0), to = Math.min(hi, row.s1);
-    if (to > from + 1e-9 && !isLaid?.(row)) { rowInto(g, cs, row, from, to); any = true; }
+    const isIn = Math.min(hi, row.s1) > Math.max(lo, row.s0) + 1e-9;
+    if (on.length && !(isIn && row.goesOn)) { shapeInto(g, cs, on, lo, hi); on = []; }
+    if (isIn) { on.push(row); any = true; }
   }
+  if (on.length) shapeInto(g, cs, on, lo, hi);
   return any;
 }
 
@@ -129,7 +140,7 @@ export function rowsOnSheet(M, X, hand) {
   function lineAt({ s, left }, knots, beside) {
     const k = Math.min(Math.floor(s), last - 1), two = ends(s, k), on = knots.find((q) => q.isIn && q.s === s), line = { s, t: [0], p: [spot(two, 0)], z: [left], after: null, knot: -1 };
     // (from a knot the first step is no longer than it is to the lines next to it: seen from the end of a longer one those have a bend)
-    const wayTo = (x) => { const [l, r] = ends(x, Math.min(Math.floor(x), last - 1)), e = [r[0] - l[0], r[1] - l[1], r[2] - l[2]], f = Math.min(1, Math.max(0, (dot(on.q, e) - dot(l, e)) / (dot(e, e) || 1))); return apart(on.q, [l[0] + f * e[0], l[1] + f * e[1], l[2] + f * e[2]]); };
+    const wayTo = (x) => { const two = ends(x, Math.min(Math.floor(x), last - 1)), [l, r] = two, e = [r[0] - l[0], r[1] - l[1], r[2] - l[2]]; return apart(on.q, spot(two, Math.min(1, Math.max(0, (dot(on.q, e) - dot(l, e)) / (dot(e, e) || 1))))); };
     const first = on ? Math.max(DOT, Math.min(least, ...beside.map(wayTo))) : 0;
     // (by a tip of the scroll the steps are short beside the way to the tip, too: a longer one would pass it by)
     const toTip = k === 0 || k === last - 1 ? apart(spot(two, 0.5), ofBall(at(M.tip + (k && last)))) : 9;
@@ -171,16 +182,16 @@ export function rowsOnSheet(M, X, hand) {
       if (w > 0 && line.knot < 0) line.z = line.z.map((z, j) => { const o = of(line.t[j]); return [z[0] + w * o[0], z[1] + w * o[1]]; });
     }
     // (but for a tip of the scroll, which has nothing beyond)
-    for (const [line, { z }] of [[lines[0], lines[1]], [lines.at(-1), lines.at(-2)]]) { const [a, b] = [line.z[0], line.z.at(-1)]; line.z = line.s > 0 && line.s < last ? [back(a, z[0]), back(b, z.at(-1))] : [a, b]; line.t = [0, 1]; }
+    for (const [line, { z }] of [[lines[0], lines[1]], [lines.at(-1), lines.at(-2)]]) { const [a, b] = [line.z[0], line.z.at(-1)]; line.z = line.s > 0 && line.s < last ? [back(a, z[0]), back(b, z.at(-1))] : [a, b]; line.t = [0, 1]; line.p = [line.p[0], line.p.at(-1)]; }
   }
 
   // ---- the rows
   /** The row between two lines, from the left side of the band to the right: a step of the one line and the same of the other for a cell, or, where one line has shorter steps, a step of that and a corner of the other. */
   function row(lo, hi, cells) {
-    const a = lo.after || lo.z, b = hi.z, s = lo.t, t = hi.t, way = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+    const a = lo.after || lo.z, b = hi.z, s = lo.t, t = hi.t;
     for (let i = 0, j = 0; i + 1 < s.length || j + 1 < t.length;) {
-      // (x, y: the middles of the next steps, twice. Of two that differ the one that leaves the shorter way across; by an end of the strip, where the ways grow without bound, the one whose middle is first)
-      const x = i + 1 < s.length ? s[i] + s[i + 1] : 9, y = j + 1 < t.length ? t[j] + t[j + 1] : 9, isBoth = Math.abs(x - y) < 1e-9, isFirst = hand.end || x === 9 || y === 9 ? x < y : way(a[i + 1], b[j]) < way(a[i], b[j + 1]);
+      // (x, y: the middles of the next steps, twice. Of two that differ the one that leaves the shorter way across, on the ball: an end of the strip is a place there as any other)
+      const x = i + 1 < s.length ? s[i] + s[i + 1] : 9, y = j + 1 < t.length ? t[j] + t[j + 1] : 9, isBoth = Math.abs(x - y) < 1e-9, isFirst = x === 9 || y === 9 ? x < y : apart(lo.p[i + 1], hi.p[j]) < apart(lo.p[i], hi.p[j + 1]);
       const i1 = isBoth || isFirst ? i + 1 : i, j1 = isBoth || !isFirst ? j + 1 : j, corners = [a[i], b[j], b[j1], a[i1]];
       if (corners.includes(null)) closeEnd(corners, lo, hi, cells);
       else cells.push(...corners[0], ...corners[1], ...corners[2], ...corners[3], lo.s, hi.s, i || j ? 0 : 1, i1 + 1 < s.length || j1 + 1 < t.length ? 0 : 1);
