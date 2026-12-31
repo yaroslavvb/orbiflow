@@ -485,6 +485,10 @@ Offsets in time have a sheet of the fluid's pictures each where their copies do 
   should zoom. Tenet reads the wheel by the same file. Done when a mouse has been tried in Safari itself and a notch zooms there.
 - **After a Cut on 10 of 1,516 shapes by lot, with sliders at their ends, the Scrolls jump** (Wed 30 Dec 2026): the piece round their own point has more than 64 walls and is given up. That limit is the fluid's; the Scrolls need none.
 - **From ten units deep in a cusp the small pane's own place has no digits left**: it is multiplied by the whole way between two tiles as the page stands anew (`renamed`, `src/page-pane.js`). It is laid anew after five units of way. Read on Wed 30 Dec 2026 and not tried; the page's own view goes by reckoning there since (`roundCusp`, `src/tile-locate.js`).
+- **Two fingers that slide sideways over the bar are left to the browser**: on a Mac that may be Chrome's Back. Read in the code on Wed 30 Dec 2026 and not tried (`overscroll-behavior` is auto on the page but for a phone's compact one, `src/page.css`). Done when a slide there leaves the page where it is.
+- **An arrow after a click on the 2D or the 3D tab goes to the other tab**, and not through the book as after every other click (Hub #670). A browser section asks for it so (`tools/check/ui/the-scissors-and-the-names.mjs`), so it was left.
+- **The line under the field counts in digits** ("A sphere with 4 cone points", `src/page-words.js`) and the ⓘ card in words (`src/describe.js`). Done when both say it one way.
+- **To measure: what the first event of a scroll waits for since Wed 30 Dec 2026.** The page hears every wheel on its window now and may refuse it, for a pinch over the bar or a card is the picture's (`pinchesBesidePicture`, `src/page-ui-input.js`), so the browser asks it before it scrolls a list or the book.
 
 ### 24. The page counts what his eye sees in a picture that flickers
 
