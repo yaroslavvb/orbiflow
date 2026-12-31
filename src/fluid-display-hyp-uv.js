@@ -158,8 +158,8 @@ export function keepStaticUv(ctx, frame, F) {
     : (!showCusps
       ? !!displayUvFmt
       : (needCuspUv || (!anyCuspVis && !!displayUvFmt)));
-  // (at the lowest level the cusps are shown no more, and the places need half the room: in the first moments of a visit the program was not drawn with into such a picture yet, and they stay where they were)
-  const wide = needCuspUv || (!!displayUvCuspFmt && currentDomain?.cusps?.length > 0 && !!ctx.hasPlainUv && !ctx.hasPlainUv());
+  // (the places alone need half the room. Where the first picture of a visit was of a piece with cusps the program was not drawn with into such a picture yet: until it was, those of its lowest level, where the cusps are shown no more, and those of a surface without any go where the others went)
+  const wide = needCuspUv || (canCacheUv && !!displayUvCuspFmt && !!ctx.hasPlainUv && !ctx.hasPlainUv());
   if (uvCache.cusps !== needCuspUv || uvCache.fbo?.isCusp !== wide) uvCache.valid = false;
 
   const bakeCacheReady = !ctx.hasParallelCompile || (!!ctx.peekBakeDisplayUvP && !!ctx.peekDisplayCachedHP);

@@ -140,8 +140,8 @@ function alsoFor(d, chart, far) {
   ];
 }
 
-/** What the first picture of a piece may need for the first time long after the visit's own (fluid-gl-first.js), and those that not every piece asks for all their kinds of picture. */
-const FIRST = ['curlP', 'bakeDisplayUvP', 'displayCachedHP', 'displayHFastP'], RARE = ['bakeDisplayUvP', 'displayHFastP'];
+/** What the first picture of a piece may need for the first time long after the visit's own (fluid-gl-first.js). (The swirl of the Fluid after the Jets is not waited for: fluid-gl-step.js, solveFlow.) */
+const FIRST = ['bakeDisplayUvP', 'displayCachedHP', 'displayHFastP'];
 
 /** After so many pictures of a visit they come unasked, for whom they do (bringOwed). */
 const UNASKED_AFTER = 60;
@@ -562,7 +562,7 @@ export function installPrograms(ctx) {
     if (compiling2DJob || compile2DFailed) return;
     // (what the first picture has no use for is left out where a link holds no other picture. In a phone's line it would hold those that come after the first, and what stands in the line behind it would come under them too: with the sparks left out, for a trial, the Fluid of ∗642 was there after 1.7 s
     //  for 2.8 on the tests' card, and lost 99 pictures for 27. There only the swirl that the Jets never ask for is left out. And a browser that does not say when a program is linked links it in the page's own time: it has all of them with the first picture, as it had)
-    const itsUse = useOf(piece), isBeside = theLinks.isBeside() || linksBeside(), use = (key) => itsUse(key) || !(key === 'displayHFastP' || (ctx.hasParallelCompile && (isBeside || key === 'curlP')));
+    const itsUse = useOf(piece), use = (key) => itsUse(key) || !(key === 'displayHFastP' || ctx.sparesFirst() || (ctx.hasParallelCompile && key === 'curlP'));
     const { now, later } = coreFor(kindHint), all = [...now.map((it) => it.key), ...alsoFor(piece, ctx.lastRenderChart, ctx.farOn).filter(lacks)];
     // (what this card has met takes next to nothing, and comes with the others; and one that is known to link beside its line is quick at all but the sheet's)
     const isNew = (key, ways) => !isMetWith(ctx, specOf(key), piece, ways);
@@ -604,9 +604,9 @@ export function installPrograms(ctx) {
     if (compilingCoreJobs.has(kind)) return false;
     const needed = corePending.filter((it) => it.kind === kind), use = useOf(piece), isKnown = found === use, left = [];
     if (!isKnown) {
-      // (what no first picture before had a use for, and this one has: a print with swirl after the Jets, a surface that keeps its places after ∗238c, and that one itself, which is drawn by the program of a picture that moves as it stands too)
+      // (what no first picture before had a use for, and this one has: a surface that keeps its places after ∗238c, and that one itself, which is drawn by the program of a picture that moves as it stands too, straight into the picture that is shown)
       for (const key of FIRST) if ((owed.has(key) || spared.has(key)) && lacks(key) && use(key)) needed.push(lazyPending.find((it) => it.key === key) || { key, st: null });
-      for (const key of RARE) if (use(key)) left.push(...undrawn(key, piece));
+      if (use('displayHFastP')) left.push(...undrawn('displayHFastP', piece));
     }
     if (needed.length === 0) {
       if (left.length) compilingCoreJobs.set(kind, drawnFirst(left, () => { compilingCoreJobs.delete(kind); ctx.setPendingDomain(); if (ctx.onShadersReady) ctx.onShadersReady(); }));
@@ -697,7 +697,7 @@ export function installPrograms(ctx) {
     if (kind === 'S') return Boolean(ctx.sphereGL && !unready(ctx.sphereGL) && !bloomAwaited);
     // (a piece may wait for first draws alone, of programs that are there: drawnFirst. It is not laid out yet, and a step taken meanwhile is one of its own on the walls and the grids of the piece before: the far part of ∗238c's pressure had its places from those of ∗642, and kept them for as long as that
     //  surface was up, its Jets half as bright and without a curl in them. Found Wed 30 Dec 2026, before it went out)
-    if (!ctx.resources2DReady || compilingCoreJobs.has(kind) || !isThere('curlP')) return false;
+    if (!ctx.resources2DReady || compilingCoreJobs.has(kind)) return false;
     if (kind === 'H') return Boolean((programs.flowFluidHP || owed.has('flowFluidHP')) && ['displayHFastP', 'bakeDisplayUvP', 'displayCachedHP'].every(isThere) && !(ctx.cuspsAwaited && ctx.currentDomain?.cusps?.length));
     if (kind === 'E') return Boolean(programs.displayEP);
     return true;
@@ -757,8 +757,10 @@ export function installPrograms(ctx) {
     /** Whether it is one that the first picture did not wait for, and is not there yet. */
     isOwed: (key) => owed.has(key) && !programs[key],
     bringOwed, bringSpared, bringByHand, askOwed, owedNow,
-    /** Whether the places of a sharp picture can go into a picture that has them alone, on a piece with cusps: that kind comes behind the first picture (undrawn). It is asked for by this. */
-    hasPlainUv() { const { drawn } = programs.bakeDisplayUvP || {}; if (!drawn || drawn.has('uv')) return true; wanted.add('bakeDisplayUvP'); return false; },
+    /** Is what a first picture has no use for left out of it on this card (begin2DAsync)? */
+    sparesFirst: () => ctx.hasParallelCompile && (theLinks.isBeside() || linksBeside()),
+    /** Whether the places of a sharp picture can go into a picture that has them alone: where a piece with cusps came first that kind comes behind its picture (undrawn). It is asked for by this. */
+    hasPlainUv() { const { drawn } = programs.bakeDisplayUvP || {}; if (!drawn || drawn.has('uv')) return true; spared.add('bakeDisplayUvP'); wanted.add('bakeDisplayUvP'); return false; },
     /**
      * The display of a kind of plane that takes several moments in its one pass, for a step that no other program exposes. `by`: the one that has such a step as a rule.
      * null while either is on its way: the step is then drawn sharp.
@@ -793,8 +795,8 @@ export function installPrograms(ctx) {
   Object.defineProperties(ctx, Object.getOwnPropertyDescriptors({
     get bakeFoldP() { return programs.bakeFoldP; }, get batchSplatVelP() { return programs.batchSplatVelP; },
     get batchSplatDyeP() { return programs.batchSplatDyeP || (programs.batchSplatDyeP = compile('batchSplatDyeP')); },
-    // (those two are not waited for: whoever may have a use for one sees that it is there)
-    get syncVelP() { return takenOrPutOff('syncVelP'); }, get curlP() { return takenOrPutOff('curlP'); }, get vorticityP() { return programs.vorticityP; },
+    // (the swirl's is null until it is there: a step can do without)
+    get syncVelP() { return takenOrPutOff('syncVelP'); }, get curlP() { return waitedProgram('curlP', 1); }, get vorticityP() { return programs.vorticityP; },
     get divP() { return programs.divP; }, get pressureP() { return programs.pressureP; }, get gradSubP() { return programs.gradSubP; },
     get advectVelP() { return programs.advectVelP; }, get advectDyeP() { return programs.advectDyeP; }, get macCormackDyeP() { return takenOrPutOff('macCormackDyeP'); },
     get displayHFastP() { return takenOrPutOff('displayHFastP'); },

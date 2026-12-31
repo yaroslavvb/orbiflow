@@ -21,6 +21,7 @@ import { buildSphereMrtShader } from '../src/fluid-sphere-shaders.js';
 import { LUT_SPECS } from '../src/sphere-chart.js';
 import { PEIRCE_ID, LEE_ID } from '../src/chart-ids.js';
 import { shaderCompile } from '../src/shader-compile.js';
+import { firstDrawsOf } from '../src/fluid-gl-warm.js';
 import { cutsOf, doCut, makeModel, parseSignature, refresh, setLen, setTw } from '../src/model.js';
 import { chartGeom } from '../src/chart.js';
 import { tcSigOf } from '../src/fluid-domain.js';
@@ -340,8 +341,7 @@ test('another surface, or another print, that has a use for what no first pictur
       await v.open(sig, chart, { load: true });
       v.frames(4);
       v.put({ print: to });
-      // (the Jets stand until the swirl of the Fluid is made, and no step asks the card for it meanwhile)
-      if (to === 'fluid') assert.deepEqual(v.frames(2).map(({ drew, begun, links, first }) => [drew, begun, links, first.length]), [[false, 0, 0, 0], [false, 0, 0, 0]], name);
+      holds(name + ', at once', v.frames(2), { still: true, window: true });
       await shaderCompile.whenIdle();
       const after = []; for (let i = 0; i < 12; i++) { after.push(...v.frames(4)); await shaderCompile.whenIdle(); }
       holds(name, after, { still: true, window: true });
@@ -351,8 +351,8 @@ test('another surface, or another print, that has a use for what no first pictur
 });
 
 // (Wed 30 Dec 2026, found by a reader before it went out. The programs were all there, so the engine called itself ready, and stepped the piece on the walls and the grids of the one before: what the far part of the pressure keeps of its piece was wrong for as long as that was up)
-test('a piece that waits for first draws alone is not stepped before it is laid out, and what stood before stands until then: ∗238c after ∗642, a surface without cusps after one with', async () => {
-  for (const [first, then] of [['*642', '*238c'], ['23∞', '3333'], ['3333', '*238c']]) {
+test('a piece that waits for first draws alone is not stepped before it is laid out, and what stood before stands until then: ∗238c after another', async () => {
+  for (const [first, then] of [['*642', '*238c'], ['23∞', '*238c'], ['3333', '*238c']]) {
     const v = visit(), name = `${then} after ${first}`, steps = () => v.loop.stats().stepCount;
     try {
       await v.open(first, 'disc', { load: true });
@@ -366,6 +366,54 @@ test('a piece that waits for first draws alone is not stepped before it is laid 
       assert.ok(steps() > was, `${name}: it runs then`);
     } finally { v.restore(); }
   }
+});
+
+// (for an evening, Wed 30 Dec 2026, the Jets stood until the swirl was made, and the splats that the Fluid begins with were let go of when it was laid out then: another picture than at a later press, half as bright again)
+test('the Fluid pressed out of the Jets is there in the next picture, with all the ink that it begins with, and has its swirl some pictures on', async () => {
+  for (const [sig, chart] of [['*642', 'disc'], ['23∞', 'uhp'], ['442', 'plane']]) {
+    const v = visit(), used = watchUse(v.gl), name = `${sig} in ${chart}`, isTurned = () => [...used].some((what) => what.startsWith('CURL_FS')), laid = [];
+    try {
+      await v.open(sig, chart, { load: true });
+      v.frames(3);
+      const early = v.ahead().some(({ prog }) => prog.tag === 'CURL_FS');
+      for (const at of ['at once', 'a second time']) {
+        used.clear();
+        v.put({ print: 'fluid' });
+        holds(`${name}, ${at}`, v.frames(1), { still: true, window: true });
+        laid.push([isTurned(), v.loop.stats().ink.listed]);
+        for (let i = 0; i < 12; i++) { v.frames(6); await shaderCompile.whenIdle(); }
+        assert.ok(isTurned(), `${name}, ${at}: its swirl`);
+        v.put({ print: 'jets' });
+        v.frames(6);
+      }
+      const [, [, ink]] = laid;
+      assert.ok(ink > 0, name);
+      assert.deepEqual([early, laid], [false, [[false, ink], [true, ink]]], name);
+    } finally { v.restore(); }
+  }
+});
+
+test('a surface without cusps after one with is there in the next picture: its places go where the others went, until the program that finds them has been drawn with into a picture of their own kind', async () => {
+  for (const [sig, chart] of [['23∞', 'disc'], ['*23∞', 'uhp']]) {
+    const v = visit(), used = watchUse(v.gl), name = `3333 after ${sig} in ${chart}`, into = () => ['RGBA32F', 'RG32F'].filter((kind) => used.has(`BAKE_DISPLAY_UV_FS into ${v.gl[kind]}`));
+    try {
+      await v.open(sig, chart, { load: true });
+      v.frames(3);
+      used.clear();
+      v.put({ sig: '3333', chart });
+      holds(name, v.frames(1), { still: true, window: true });
+      assert.deepEqual(into(), ['RGBA32F'], name);
+      for (let i = 0; i < 30; i++) { holds(name, v.frames(4), { still: true, window: true }); await shaderCompile.whenIdle(); }
+      used.clear();
+      v.frames(1, { move: true }); v.frames(2);
+      assert.deepEqual(into(), ['RG32F'], `${name}, later`);
+    } finally { v.restore(); }
+  }
+});
+
+test('on a card in its line, where all that comes behind the first picture would hold the ones after it, the places of a piece with cusps have both their kinds with it', () => {
+  const draws = (sparesFirst, piece) => firstDrawsOf({ gl: {}, displayUvFmt: 'plain', displayUvCuspFmt: 'wide', sparesFirst: () => sparesFirst }, [['', '', { into: 'uv uvCusps' }]], { piece })(0, null).length;
+  assert.deepEqual([[true, { cusps: [1] }], [false, { cusps: [1] }], [true, { cusps: [] }], [false, null]].map((of) => draws(...of)), [1, 2, 1, 1]);
 });
 
 // (its brush is at hand all the time, so it has none of the steps by which the others get what is left: fluid-gl-render.js, finishTwoDRender)
