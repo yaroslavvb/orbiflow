@@ -104,7 +104,7 @@ test('whatever ends that way, and is no hand on the figure, leaves the eye at it
 });
 
 test('beside the Pattern, in its two colours, the figure stays as it stands, for its print is not taken off', (t) => {
-  // (222222 in the Swirls with the scissors on, then the Pattern's tab: it turned back by itself in the small pane, by 131 degrees, and stood bare as the scissors were put away)
+  // (222222 in the Swirls with the scissors on, then the Pattern's tab: it turned back by itself in the small pane, by 131 degrees, and stood so when the scissors were put away, with 6 % of what one saw of it in ink for 37)
   const F = openSurface(t, { sig: '222222', kind: 'clocks' }), there = F.home('clocks');
   F.turns(3); F.page.print.torusMode = 'beside'; F.page.pane.dirty3 = true;
   assert.ok(stands(F.turns(40)) && F.isAt(there));
