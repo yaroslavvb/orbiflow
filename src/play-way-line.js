@@ -184,7 +184,7 @@ export function createWayLine({ deps, state, view, weaves, picks, goLine, getTcB
     deps.settleAll();                                                        // (told by the tile in its middle the picture has all its digits)
     const c = dialCenter(m), dot = c && lineOfDot(m, dir, c);
     if (!dot) return null;
-    const line = rate < 0 ? backwards(dot) : dot, since = view.sincePlace(goingSlide(state), c.p), then = since && view.afterPlace(line, since.secs);
+    const line = rate < 0 ? backwards(dot) : dot, since = view.sincePlace(goingSlide(state), c.p), then = since && view.afterPlace(line, since.secs, line.over.gone);
     return { ...inTime(line, then && { ...then, isIt: since.isIt, pace: view.goSpeed(line) }, Math.abs(rate)), legs: null };
   }
 

@@ -54,6 +54,18 @@ test('another pace is no other line: a dot pressed late leads the picture over t
   }
 });
 
+test('a way of some periods has as many beats, and the picture is led to the one from which it has the least to go: the centers come through the middle all the same', () => {
+  // (∗552 has ways of 16 units, gone along in twelve seconds. By the first beat alone a dot pressed half way threw the picture on by up to 12 units in three seconds, 46 px from one picture to the next)
+  const make = () => { const rig = createPlayRig('*552'); bring(rig.m, kindsOf(rig.m).find((x) => x.id === 'k0').p); return rig; }, dots = make().ctrl.pathLineTicks(); let rides = 0;
+  const startOn = (dir) => { const rig = make(); rig.ctrl.setPath({ rate: 1, dir }, true); rig.ctrl.goOn(true); return rig; }, timeOf = (dir) => startOn(dir).ctrl.getPlay().legs?.list?.[0].time ?? 0, long = dots.filter((dir) => timeOf(dir) > 6).slice(0, 3); assert.equal(long.length, 3);
+  for (const dir of long) for (const other of dots.filter((_, i) => i % 3 === 0)) {
+    const rig = startOn(dir), { ctrl } = rig; rig.run(Math.round(0.45 * 60 * timeOf(dir))); const dot = ctrl.pathLineTicks().reduce((best, d) => (apart(d, other) < apart(best, other) ? d : best)); if (dot === ctrl.getPath().dir) continue;
+    press(rig, dot); rig.run(1); const { over, legs } = ctrl.getPlay(); if (!over || !legs?.list) continue; const what = `${dir} and then ${dot}`; assert.ok(Math.abs(over.along) < 4, `${what}: ${over.along} units to go along the way`);
+    const seen = beside(rig, 2); assert.ok(seen[1] < 1e-3, `${what}: ${told(seen)}`); rides++;
+  }
+  assert.ok(rides > 8, `${rides} rides`);
+});
+
 test('nor after a hand: Play goes on the way of a swipe over a plane, along a line that a hand has carried aside and round the very point that it went round, at any other pace', () => {
   let rides = 0;
   // (442, swiped to 62 degrees, turned to 45 at speed 2 and the dial still had 62)

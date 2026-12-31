@@ -14,7 +14,7 @@
 //                        tempo      how fast it is gone along at each place of them (play-tempo.js)
 //     leastOf(line)    the pace that a dot of a ball's dial goes at the least where it has no legs, at speed 1 and a zoom of 1; 0: it goes by the pixels alone
 //     sincePlace(q, p) how long ago the slide of a plane or of a hyperbolic surface left a place, or how long until it is at one, less than 0, whichever is nearer: { secs, isIt }, seconds at speed 1, and is that place the point p of the picture? null: it goes from no place to another
-//     afterPlace(line, secs, rate)   where a slide along the line is so long after it left its place: { far, rest }, how far on from there (less than 0: before it), and how long until the next one comes; null: the line leads to none
+//     afterPlace(line, secs, rate, gone)   where a slide along the line is so long after it left its place: { far, rest }, how far on from there (less than 0: before it), and how long until the next one comes; null: the line leads to none. gone: how far on the picture stands
 //     keepStep(q, …)   the pace of a slide that goes, frame by frame: so that it is at each place as the print is in bloom there
 //     forget(q)        its legs are looked for anew: a hand has moved the picture, it goes along another way, the print is another one
 //   alongLine(m, line)   a picture of its own that goes along a hyperbolic way
@@ -271,13 +271,20 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
     const isPast = isAt(left - way) || (!isAt(left) && way - left < left);
     return { secs: isPast ? time - rest : -rest, isIt: isAt(isPast ? left - way : left) };
   }
-  function afterPlace(line, secs, rate) {
-    const { list } = kept(line), n = list?.length, isAfter = secs >= 0;
-    if (!n) return null;
+  function standsAfter(list, secs, rate) {
+    const n = list.length, isAfter = secs >= 0;
     let k = isAfter ? 0 : n - 1, from = isAfter ? 0 : -list[k].way, rest = isAfter ? list[0].time - secs : -secs;
     for (; rest < 0; rest += list[k].time) { from += list[k].way; k = (k + 1) % n; }
     for (; rest > list[k].time; from -= list[k].way) { rest -= list[k].time; k = (k + n - 1) % n; }
     return { far: from + list[k].way - wayLeft(tempoOf(list, rate), k, rest), rest };
+  }
+  /**
+   * Where more than one round of the print has gone by since then, as on a leg of some periods or at a slow pace, it may as well have left the place at any of its beats since, and is in step by each: at the one from which the picture has the least to go. (By the first alone a dot pressed on 337 as Play had
+   * gone half of a leg of eighteen seconds threw the picture on by 8.3 units in three, up to 31 px from one picture to the next)
+   */
+  function afterPlace(line, secs, rate, gone = 0) {
+    const { list, every } = kept(line), round = every * rate, late = (k) => Math.sign(secs) * (Math.abs(secs) - k * round);
+    return list && least(Array.from({ length: 1 + Math.floor(Math.abs(secs) / round) }, (_, k) => standsAfter(list, late(k), rate)), ({ far }) => Math.abs(far - gone));
   }
   const paceOf = (line, rate = 1) => { const L = kept(line); return L.list ? standOf(L, L.end === undefined ? L.left : L.end - line.done, rate).pace : 0; };
 
