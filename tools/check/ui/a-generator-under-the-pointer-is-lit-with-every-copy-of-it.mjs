@@ -50,17 +50,17 @@ section('his notes of Sat 12 Dec 2026, 21:50 ("I also want to highlight all the 
   ok(wrong.length === 0, 'the mirrors lit with one mirror are as many as the group has of its kind: on ∗2•, ∗4•, ∗5•, ∗6•, ∗332, ∗432, ∗532, ∗223 and ∗224', wrong.length ? wrong.join('; ') : `(${told.join('; ')})`);
 
   // ---- every frieze and every wallpaper group, and some of the hyperbolic plane: every generator is lit, with copies of
-  // it wherever the picture has any (only the glide of ∞× is a single infinite line of its kind)
+  // it wherever the picture has any (the glide of ∞× is a single infinite line of its kind; and so is the mirror of ∞∗, which was lit a step of the strip at a time until Wed 30 Dec 2026: src/tc-mirror.js)
   const dark = [], alone = [], seen = [];
   for (const sig of EUCLID_FRIEZES.concat(EUCLID_WALLPAPERS, ['2222'], ['3333', '2223', '*237', '*23i', '3*4', 'oo'])) {
     const r = await rows(`k=${sig}&print=${sig.length % 2 ? 'clocks' : 'scrolls'}&marks=0`);
     seen.push(sig);
     if (!(r.length >= 1 && r.every((x) => x.on && x.ink > 60))) dark.push(`${sig}: ${said(r)}`);
-    const single = { ix: 1 }[sig] || 0, lone = r.filter((x) => x.copies === 0).length;
+    const single = { ix: 1, 'i*': 1 }[sig] || 0, lone = r.filter((x) => x.copies === 0).length;
     if (lone !== single) alone.push(`${sig}: ${lone} with no copy, not ${single} (${said(r)})`);
   }
   ok(dark.length === 0 && seen.length === 30, 'every generator of the seven friezes, the seventeen groups of the plane and six of the hyperbolic plane is lit over the picture', dark.length ? dark.join('; ') : `(${seen.length} surfaces)`);
-  ok(alone.length === 0, 'and has copies of itself lit with it, but for the glide of ∞×, which is the only one of its kind', alone.slice(0, 6).join('; '));
+  ok(alone.length === 0, 'and has copies of itself lit with it, but for the glide of ∞× and the mirror of ∞∗, each the only one of its kind', alone.slice(0, 6).join('; '));
 
   // ---- n-1213-100503: distinct mirror generators on kaleidoscopes across H, E, and S highlight disjoint edge sets
   // (no shared/overlapping web of identical lines between B and C on *23∞ or its peers)
