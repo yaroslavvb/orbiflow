@@ -107,12 +107,14 @@ test('a mark that is laid by one call has the outline it had point by point, of 
 function scrolls(chart, still, name = nameFor(chart)) {
   let m = null, base = null, is = '';
   const to = (map, one) => { chart = map; if (one !== is) { is = one; m = makeModel(parseSignature(one)); base = baseFluidDomain(m); } }, M = () => picToDomMatrix(m, base).M, { ctx, got } = canvas(), cv = { hidden: true, width: 0, height: 0, style: {}, getContext: () => ctx, parentElement: null };
-  let G = null;
+  let G = null, isShown = true;
   to(chart, name);
-  const disc = { kind: 'S', get zoom() { return G.zoom; }, get sphereChart() { return chart; }, sphereGeom: () => G, toScreen: () => null, rect: () => ({ width: W, height: H }) }, view = createClocksView({ canvas: cv, getModel: () => m, getBase: () => base, getPlan: () => null, getDisc: () => disc, dark: () => true, foldedToPiece: M, rawToPiece: M });
+  const disc = { kind: 'S', get zoom() { return G.zoom; }, get sphereChart() { return chart; }, sphereGeom: () => G, toScreen: () => null, rect: () => ({ width: W, height: H }) }, view = createClocksView({ canvas: cv, getModel: () => m, getBase: () => base, getPlan: () => null, getDisc: () => disc, dark: () => true, foldedToPiece: M, rawToPiece: M, isShown: () => isShown });
   view.setOn(true, still);
   return Object.assign((turn, pan, zoom, at, rest = false) => {
-    m.st.view = turn; G = sphereChartGeom(chart, W, H, pan, zoom); if (!still) view.pause(true, at);
+    m.st.view = turn; G = sphereChartGeom(chart, W, H, pan, zoom);
+    // (its time is set out of sight: in sight a print that is stopped draws the picture that stands once more)
+    isShown = false; if (!still) view.pause(true, at); isShown = true;
     got.fills.length = got.strokes.length = 0; calls.n = 0; view.sync({ kind: 'S', rest });
     return { fills: got.fills.slice(), strokes: got.strokes.slice(), n: calls.n, drawn: view.state().drawn, G };
   }, { to });

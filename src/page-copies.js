@@ -67,7 +67,7 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   const asked = {
     isShown: () => parts.layout.patternNeeded() && !fluid.isAwaited(), pictureDue, requestFrame, cancelFrame,
     paneAnimating: () => disc.moving() || !!page.hand.glide || !!parts.play.getPlay(),
-    onIdle: () => parts.meters.endStreak('pattern'),
+    onIdle: () => parts.meters.endStreak('pattern'), onStood: () => { if (paintingTorus()) parts.loop.torusPrint.paint(); },
     getModel: () => page.view.m, getBase: parts.timeColor.scrollBase, getPlan: parts.timeColor.clocksPlan, getDisc: () => disc,
     rawToPiece: picToPieceRaw, foldedToPiece: scrollToPiece,
     dark: parts.theme.isDark, asSeen: (draw) => !fluid.isAwaited() && parts.loop.asSeen(draw), isForPress: () => isForPress(),

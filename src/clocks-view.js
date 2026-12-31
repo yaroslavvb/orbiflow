@@ -587,12 +587,13 @@ export function createClocksView(deps) {
       lentToPane();
       return true;
     },
-    // A key press holds the frame already on screen. Unlike a seek it does not need a redraw.
+    // A key press holds the frame already on screen, and that is drawn once more: its fronts stand in it, where they were smeared by the way that they went (as in Draw: draw-view.js, stand).
     pause: (paused, at) => {
       const shown = on && !still && (Number.isFinite(lastDrawAt) || baked > 0);
       // A paused link without a saved time opens on the full scrolls.
       if (at === undefined && shown) at = last.t;
       holdAt(paused ? at ?? whenFull() : null);
+      if (paused && shown && !(baked > 0) && deps.isShown?.() !== false && !deps.isRuled?.()) { drawSeen(); deps.onStood?.(); }
     },
     pausedAt: () => held,
     /**
