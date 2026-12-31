@@ -42,7 +42,7 @@ export function createPageState() {
     /** What he has chosen. */
     choice: Object.seal({
       sel: [],                              // the ends chosen with the scissors, two at most
-      over: false,                          // it goes over the other side of the shape (carve.js, Two ways)
+      over: 0,                              // which way round the two it goes, 0 the first (carve.js, Two ways)
       pv: null,                             // the cut that would part those two, shown before it is made
       active: null,                         // the cut whose card is pointed at
       card: null,                           // the catalog's card that the surface was opened from

@@ -23,7 +23,8 @@
 //        from   carries a place of the home model's home frame into this one's
 //        ends   which end of the home each end of the model is, by their keys (tree.js, keyOf)
 //        (st's cuts have the Twists that the home's pattern has along them, and their ways over the shape: windingOf(st) has these, by the cuts' names, and windBy(st, winding) gives them to a state; woundAs(st): what a state has been given)
-//   windsItself(st)      is the shape of this state wound as the search would have it by its Lengths and Twists alone?
+//   windsItself(st, isOwn)   is the shape of this state wound as the search would have it by its Lengths and Twists alone? isOwn: the surface is cut as it opens
+//   hasOwnMap(st)        oo and ooo: cut as they open they are laid by a map of their own where nothing but the numbers is told, and not by this search (body-map.js, bodyBy)
 
 import { apply, det, dist, I3, inv, mul, mulAll, tx } from './hyp.js';
 import { cut, findArc } from './carve.js';
@@ -92,11 +93,16 @@ export function windAnew(st, winding) { for (const x of Object.values(st.cuts)) 
 const SURE = 1e-3;
 /** On a shape of more pairs of pants than this it has not the tries for every way (TRIES), and begins with the curves that are as long: a Length that he has slid by more leads it to others. */
 const FEW = 3, AS_LONG = 0.05;
-/** The search meets two ways of cutting that may be this one: all the curves over the first of their sides, and all of them over the other (`mirror`). It takes the nearer, and turns that by less than half a turn. A longer way than the shortest (-2) it does not look for. */
-export function windsItself(st) {
+export const hasOwnMap = ({ H, pants }) => (H === 2 || H === 3) && pants.length === 2 * (H - 1);
+/**
+ * The search meets two ways of cutting that may be this one: all the curves over the first of their sides, and all of them over the other (`mirror`). It takes the nearer, and turns that by less than half a turn. A longer way than the shortest (-2) it does not look for.
+ * The surface's own cuts it has before it begins, whatever their Lengths are, and their Twists to the last digit: half a turn it takes to the left (Math.round). (An old link to 3333 at half a turn opened right, and had `wound=1` put behind it all the same)
+ */
+export function windsItself(st, isOwn = false) {
   const its = Object.values(st.cuts).filter((x) => hasTwist(x) && x.tw0 !== undefined), ways = new Set(its.map((x) => x.way).filter(Boolean)), over = ways.has(-1);
   const far = (sign) => its.reduce((sum, x) => { const d = x.tw - sign * x.tw0; return sum + farTwist(d - Math.round(d)); }, 0), own = far(1) + (over ? REFLECTED : 0), other = far(-1) + (over ? 0 : REFLECTED);
-  return ways.size < 2 && !ways.has(-2) && own < Math.min(other, RENAMED) - SURE && its.every((x) => Math.abs(x.tw - x.tw0) < 0.5 - SURE && !(st.pants.length > FEW && Math.abs(Math.log(x.len / x.len0)) > AS_LONG));
+  const turns = (x) => { const d = x.tw - x.tw0; return Math.abs(d) < 0.5 - SURE || (isOwn && d === -0.5); }, isFound = (x) => isOwn || st.pants.length <= FEW || Math.abs(Math.log(x.len / x.len0)) <= AS_LONG;
+  return ways.size < 2 && !ways.has(-2) && own < Math.min(other, RENAMED) - SURE && its.every((x) => turns(x) && isFound(x));
 }
 
 /** The ends of the surface that a state's pants have, each { e, key, sort }: a crown is one of them, by its neck. Of a surface that is all mirrors with corners, every end there is, once. */
@@ -200,7 +206,7 @@ function* search(home, model, steps, ends, homeEnds, isTold, pause) {
    * The state with that curve cut; null where the page refuses it. (It is known by the curves in the order they were cut: the page may refuse in one order what it
    * makes in another, and an address is to have the same body whatever was asked before.)
    */
-  function cutAlso(at, a, b, other) {
+  function cutAlso(at, a, b, other = 0) {
     if (left-- <= 0) return null;
     const pair = pairOf(a, b), word = at.word + ' ' + pair + (other ? '~' : '');
     if (made.has(word)) return made.get(word);
@@ -244,7 +250,7 @@ function* search(home, model, steps, ends, homeEnds, isTold, pause) {
     for (const { a, b, as: a2, cost: sum } of next.sort((p, q) => Math.round(1e9 * p.cost) - Math.round(1e9 * q.cost))) {
       if (done() || (best && sum >= best.cost)) return;
       yield* pause();
-      const to = cutAlso(at, a, b, isTold && st.cuts[steps[k].c].way < 0);
+      const to = cutAlso(at, a, b, isTold && st.cuts[steps[k].c].way < 0 ? 1 : 0);
       if (to) yield* go(k + 1, to, a2, new Map(ids).set(steps[k].c, { word: '(' + pairOf(a, b).replace(/\+/g, '&') + ')', id: to.ids.get(pairOf(a, b)) }), sum);
     }
   }

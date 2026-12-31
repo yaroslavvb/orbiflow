@@ -10,9 +10,10 @@
 //   cut(st, x, y, { other })  -> { st, id, fresh }  a NEW state with the cut made visible; the pattern is not moved
 //   join(st, c)        -> st                        the cut c is hidden again (it stays a coordinate)
 //
-// Two ways. Between two ends that lie across from each other on a surface that is alike in front and behind there are two shortest arcs, and two cuts: one over either side of the shape. One of them is taken (firstOf), or with
-// `other` the other; and on a shape that a hand has slid, where one of them is longer, the longer (otherOf). way: 1 where it is the first of two that are as long, -1 where it is the other, -2 where the other is longer, 0 where there is one alone. Each new cut has it too, beside the Twist and the Length that it is made with, `tw0` and `len0`: what a slider then turns the print
-// about it by is tw - tw0, and an address may have to say so (body-chain.js, windsItself; model.js, wentWord).
+// Two ways, and more. Between two ends that lie across from each other on a surface that is alike in front and behind there are two shortest arcs, and two cuts: one over either side of the shape. One of them is taken (sidesOf), or with `other` 1 the
+// other one. On a shape that a hand has slid one of the two is longer, and may be longer than some that wind about an end: `other` counts them all by their lengths, 0 the shortest (wayOf), and whoever has the shape says which is meant
+// (body-figure.js, wayInSight). way: 1 where it is the first of two that are as long, -1 where it is the other, -2 where it is longer than the shortest, 0 where there is one alone. Each new cut has it too, beside the Twist and the Length that it is made
+// with, `tw0` and `len0`: what a slider then turns the print about it by is tw - tw0, and an address may have to say so (body-chain.js, windsItself; model.js, wentWord).
 //
 // How a cut is made. The piece is tiled by the hexagons of its hidden pants; the shortest arc is found by walking
 // those tiles outward from one copy of x until no nearer copy of y can be left. If the cut is one of the hidden
@@ -201,33 +202,40 @@ const hasStart = (geo, start, { y, M }) => geo.hex[y].end.some((E) => (start.kin
  * once the page was loaded again it offered the other loop, and Safari another one than Chrome, and Cut went along that one. Now the cut that is there already, hidden, comes first; then the arc over the hexagons of parity 1, the side of
  * the shape that faces the eye (over the others 22222 showed no loop about Q and S), but between two cuts the one over the others, where a Twist's line has its room (body-twist.js). Of the copies of one arc about a cone point it is the one that ends nearest `near`, the middle of the hexagon that the point belongs to;
  * and what is left then goes by the place where it ends.
- * other: the first of those over the other side, where there are any (on an edge of the shape it is the same arc, seen from the hexagons on either side). The one that is taken has its `way` said.
+ * -> that one, and behind it the first of those over the other side, where there are any (on an edge of the shape it is the same arc, seen from the hexagons on either side): each has its `way` said then.
  */
-function firstOf(geo, start, even, near, other = false) {
-  if (even.length < 2) return even[0];
+function sidesOf(geo, start, even, near) {
+  if (even.length < 2) return even;
   const own = even.filter((h) => comesIn(geo, h)), told = (own.length ? own : even).map((h) => {
     const cuts = start.kind === 'seg' && geo.hex[h.tile.y].end[h.i].kind === 'cuff';
     return { h, key: [hasStart(geo, start, h.tile) ? 0 : 1, h.tile.par === (cuts ? 0 : 1) ? 0 : 1, near ? dist(h.b, near) : 0, h.b[0] / (1 + h.b[2]), h.b[1] / (1 + h.b[2])] };
   });
   const first = (list) => list.reduce((p, q) => { const k = q.key.findIndex((x, i) => Math.abs(x - p.key[i]) > ONE); return k >= 0 && q.key[k] < p.key[k] ? q : p; }).h, one = first(told), side = one.tile.par;
   const here = told.filter(({ h }) => h.tile.par === side), over = told.filter(({ h }) => h.tile.par !== side && !here.some(({ h: z }) => dist(z.a, h.a) < ONE && dist(z.b, h.b) < ONE));
-  return over.length ? { ...(other ? first(over) : one), way: other ? -1 : 1 } : one;
+  return over.length ? [{ ...one, way: 1 }, { ...first(over), way: -1 }] : [one];
 }
-/** On a shape that a hand has slid the two are no more as long: a hidden cut between them leans. So much longer the other arc may be. (Half a turn makes it .9 longer on 2223, and 1.55 on 22222.) */
+/** On a shape that a hand has slid the two are no more as long: a hidden cut between them leans. So much longer another arc may be. (Half a turn makes it .9 longer on 2223, and 1.55 on 22222.) */
 const FURTHER = 1.6;
-/** The shortest of `all` that goes over the other side of the shape than the arc `one`; null where none does. */
-function otherOf(geo, start, one, all, near) {
-  const own = all.filter((h) => comesIn(geo, h)), here = own.filter((h) => h.tile.par === one.tile.par);
-  const over = own.filter((h) => h.tile.par !== one.tile.par && !here.some((z) => dist(z.a, h.a) < ONE && dist(z.b, h.b) < ONE)), least = Math.min(...over.map((h) => h.d));
-  return over.length ? { ...firstOf(geo, start, over.filter((h) => h.d <= least + EVEN), near), way: -2 } : null;
+/**
+ * Of all the arcs the n-th by their lengths, 0 the shortest; of those that are as long, the two sides count as two. Null where there are not so many.
+ * (Not the shortest that ends in a hexagon of the other side: on 2225 slid by an eighth of a turn that was one about P and R which winds about Q, and the one over the front was there from R to P alone.)
+ */
+function wayOf(geo, start, all, near, n) {
+  const from = (d) => Math.min(...all.filter((h) => h.d > d).map((h) => h.d));
+  for (let least = from(-Infinity), longer = false; least < Infinity; least = from(least + EVEN), longer = true) {
+    const its = sidesOf(geo, start, all.filter((h) => h.d >= least && h.d <= least + EVEN), near);
+    if (n < its.length) return longer ? { ...its[n], way: -2 } : its[n];
+    n -= its.length;
+  }
+  return null;
 }
 
 /**
- * The nearest copy of any of the `targets` (ends of the piece), walking the tiles outward from `from`; of several that are equally near the one that firstOf takes.
+ * The nearest copy of any of the `targets` (ends of the piece), walking the tiles outward from `from`; of several that are equally near the one that sidesOf takes. other: the so many-th behind that one (wayOf).
  * allowed(c): may the walk cross the cut c; limit: how far to look (tiles farther off are not walked: their number
  * grows like e^distance). Returns { d, a, b, tile, i, end } or null.
  */
-function nearest(st, geo, start, targets, allowed, from, limit = Infinity, max = WALK_MAX, near = null, other = false) {
+function nearest(st, geo, start, targets, allowed, from, limit = Infinity, max = WALK_MAX, near = null, other = 0) {
   const seen = new TileSet(), heap = new Heap();
   const add = (t) => { if (!isNew(seen, t)) return; t.lb = gapTo(start, geo.hex[t.y], t.M); if (t.lb <= limit) heap.push(t); };
   add({ y: from.y, par: from.par, M: from.M, Mc: mul(from.M, geo.C[from.y]) });
@@ -250,8 +258,7 @@ function nearest(st, geo, start, targets, allowed, from, limit = Infinity, max =
       add({ y: r.y, par: r.par, M: mul(Mc, geo.Ci[r.y]), Mc });
     }
   }
-  const one = firstOf(geo, start, even.filter((h) => h.d <= least + EVEN), near, other);
-  return (other && one && !(one.way < 0) ? otherOf(geo, start, one, even, near) : one) ?? null;
+  return wayOf(geo, start, even, near, other);
 }
 
 /** The tiles that touch a segment (walking from the tile that holds its first point). */
@@ -428,9 +435,9 @@ const homeOf = (geo, e, inPiece) => (e.f !== undefined ? geo.home[e.f] : e.s !==
 
 /**
  * The shortest arc between x and y in their piece, and the pair of pants and the cut it gives. a, b (the arc's ends),
- * K (the cut's frame), line (its normal) are in the picture's coordinates; `loc` holds the same in the walk's own. other: the arc over the other side, where there are two.
+ * K (the cut's frame), line (its normal) are in the picture's coordinates; `loc` holds the same in the walk's own. other: which of the arcs (Two ways, and more).
  */
-export function findArc(st, x, y, geo = null, walkMax = WALK_MAX, lookMax = LOOK_MAX, other = false) {
+export function findArc(st, x, y, geo = null, walkMax = WALK_MAX, lookMax = LOOK_MAX, other = 0) {
   const can = canCut(st, x, y);
   if (!can.ok) throw new Error(can.why);
   geo = geo || geometry(st);
@@ -490,7 +497,7 @@ const HIDDEN_LONG = 13;
  * What is left of the piece is cut afresh by the nearest end each time. Beside a cut 11 long that is often another one as long, and the hidden cut round those two is 17 long. Where that comes of it, or
  * nothing at all, it is cut afresh once more, by the end that leaves the shortest hidden cut.
  */
-export function cut(st0, x, y, { walkMax = WALK_MAX, lookMax = LOOK_MAX, other = false } = {}) {
+export function cut(st0, x, y, { walkMax = WALK_MAX, lookMax = LOOK_MAX, other = 0 } = {}) {
   // (a surface as it opens is told with care too where it is cut: tree.js, LONG)
   const st = { ...st0, asOpened: false }, longest = (r) => Math.max(...Object.values(r.st.cuts).map((c) => c.len));
   let made = null, why = null;

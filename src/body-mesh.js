@@ -29,6 +29,7 @@ import { evenEnds, handleSheet, laySheet } from './handle-sheet.js';
 import { handleShape } from './handle-shape.js';
 import { createHypPillowMesh, drawsHypPillow, hypPillowDomain } from './hyp-pillow-domain.js';
 import { apply, det, dist, FLIP_Y, inv, mul, toOrigin, unitPt } from './hyp.js';
+import { hasOwnMap } from './body-chain.js';
 import { sewnAsLaid, sidesOver, tilesUnder } from './body-tiles.js';
 import { createRest, whole } from './in-steps.js';
 import { makeModel, sigOf, sigToken } from './model.js';
@@ -461,7 +462,7 @@ export function* closing(model, pause) {
   const home = makeModel(sigOf(model)), { st } = home;
   let body = null;
   yield* pause();
-  try { body = (st.H === 2 || st.H === 3) && st.pants.length === 2 * (st.H - 1) ? yield* smoothBody(home, pause) : (yield* pillowBody(home, pause)) ?? (yield* paintedBody(home, pause)); } catch { body = null; }
+  try { body = hasOwnMap(st) ? yield* smoothBody(home, pause) : (yield* pillowBody(home, pause)) ?? (yield* paintedBody(home, pause)); } catch { body = null; }
   yield* pause();
   if (body) {
     const weld = body.weld ?? sewn(body.X, NEARBY);

@@ -123,11 +123,17 @@ export function createPageCuts({ page, ask, parts }) {
   }
   /** The figure wears its print under the scissors, or has a cut to show: page-surface-views.js, figureKeeps. */
   const wear = () => parts.print.syncTorus(false, false);
-  function refreshPreview() { page.choice.pv = page.choice.sel.length === 2 ? preview(page.view.m, page.choice.sel[0], page.choice.sel[1], page.choice.over) : null; }
-  /** Which side of the shape the cut about the two chosen ends goes over: the one that is in sight as they are chosen (page-body.js, isOver). There it stays while he turns the shape or draws a slider, for the loop is not to leap to the other side under his hand. */
-  function takeSide() {
-    page.choice.over = false; refreshPreview();
-    if (page.choice.pv?.ok && parts.body.isOver(page.choice.sel)) { page.choice.over = true; refreshPreview(); }
+  const previewNow = () => (page.choice.sel.length === 2 ? preview(page.view.m, page.choice.sel[0], page.choice.sel[1], page.choice.over) : null);
+  function refreshPreview() {
+    page.choice.pv = previewNow();
+    // (a way that is there no more, for a slider has drawn it out too far: the first is)
+    if (page.choice.over && page.choice.pv?.ok === false) { page.choice.over = 0; page.choice.pv = previewNow(); }
+  }
+  /** Which way round the two chosen ends the cut goes: the one that is in sight as they are chosen (page-body.js, wayInSight). There it stays while he turns the shape or draws a slider, for the loop is not to leap to the other side under his hand. */
+  function takeWay() {
+    page.choice.over = 0; refreshPreview();
+    const over = page.choice.pv?.ok ? parts.body.wayInSight(page.choice.sel) : 0;
+    if (over) { page.choice.over = over; refreshPreview(); }
   }
   /** What is chosen is another: the words, the cards and the address say so, and it is lit. by: what a hand chose, null for none, for the record of what was done; undefined: it is as it was again, and no hand has chosen. */
   function showChosen(by) {
@@ -152,7 +158,7 @@ export function createPageCuts({ page, ask, parts }) {
     if (!item) page.choice.sel = [];
     else if (page.choice.sel.some((e) => same(e, item))) page.choice.sel = page.choice.sel.filter((e) => !same(e, item));
     else { page.choice.sel.push(item); if (page.choice.sel.length > 2) page.choice.sel.shift(); }
-    takeSide();
+    takeWay();
     // (with the Pattern alone in front, as on a phone, there may be no shape yet that says on which side one would see the cut: it is made between the two taps, in the page's spare time)
     if (page.choice.sel.length === 1) parts.body.makeAhead();
     showChosen(item || null);
@@ -271,7 +277,7 @@ export function createPageCuts({ page, ask, parts }) {
     page.choice.sel = page.choice.sel.filter((e) => !(e.c !== undefined && e.c === id));
     if (page.choice.active === id) page.choice.active = null;
     if (page.choice.openCut === id) page.choice.openCut = null;
-    takeSide();
+    takeWay();
     // (on a shape that is cut as it stands the pieces come together by themselves: page-body.js. The bare figure's own way there is not seen)
     if (parts.body.has()) finishMoves();
     finishTopologyEdit();
