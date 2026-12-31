@@ -1425,7 +1425,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const hasAnyCollarE = !!(o.collar && o.collar.length);
     const viewE = o.view || (o.model && o.model.st && o.model.st.view) || (sc && sc.view) || null;
     const euclidBaseOpts = {
-      W, H, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, dark, ground, edge, ink,
+      W, H, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, dpr, dark, ground, edge, ink,
       mirrorInk: o.mirrorInk || null, ribbon: RIB,
       euclidGeom: Ge, euclidChart: D.euclidChart, euclidSubtype: D.euclidSubtype,
       view: viewE, scene: sc, byF, n, colors: o.colors, orders: o.orders || null,
@@ -2046,7 +2046,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     // (the geodesic strip has no rim: its own is beside every pane, strip-chart.js. baseR: the measure of a disc whose middle has as many px to the unit, there and on the ring)
     const isOpen = isStripGeom(G);
     const p2d = {
-      o, G, W, H, cx, cy, Rpx: isOpen ? G.Rpx : Rpx, scaleE: D.scaleE, zoom: D.zoom, finer: D.finer,
+      o, G, W, H, cx, cy, Rpx: isOpen ? G.Rpx : Rpx, scaleE: D.scaleE, zoom: D.zoom, dpr, finer: D.finer,
       chart, uhpAngle, isUhp, isBand, isKlein, isRadial, isDisc, chartScale,
       baseS: G.SBase || G.S, baseR: goesByLine(G) ? 2 * G.SBase : G.RpxBase || Rpx, collarWmax,
       dark, ground, ink, edge, isFluid, over, marksOff, lod, fastLod,

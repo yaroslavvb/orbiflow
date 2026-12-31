@@ -464,11 +464,12 @@ export function createDiscPaint2D() {
           if (layer) { if (isRound) commaStats.round += polys.length; else commaStats.plain += polys.length; }
           let own = T;
           for (let pi = 0; pi < pre.length; pi++) {
-            const pr = pre[pi], curve = isRound ? (pr.curve ||= figureOutline(polys[pi], isHypC)) : null, isFine = !!curve && !over && (curve.bends * k > OFF_PX || (curve.ladder && k * size > LARGE_FIGURE_PX)), round = isRound && !isFine;
-            let pts = round ? pr.keepPts : pr.allPts, m = round ? pr.mKeep : pr.mAll;
-            // (a large copy goes by the card's own outline, as fine as it is large here. A chart draws a straight side as a curve, as each of a Pinwheel's planks: until Thu 31 Dec 2026 those were straight from corner to corner, and bent as the card's came)
-            if (isFine) { pts = curve.at(2 ** Math.max(1, Math.min(6, Math.ceil(0.5 * Math.log2((curve.off * k) / OFF_PX))))); m = pts.length / 3; if (own === T) own = mul(T, C); }
-            const U = isFine ? own : T, T0 = U[0], T1 = U[1], T2 = U[2], T3 = U[3], T4 = U[4], T5 = U[5], T6 = U[6], T7 = U[7], T8 = U[8];
+            // (a large copy goes by the card's own outline: all of a comma's points lead its curve. And a chart draws a straight side as a curve, as each of a Pinwheel's planks: there it is laid in pieces, as fine as it is large here. Until Thu 31 Dec 2026
+            // those were straight from corner to corner, and bent as the card's came)
+            const pr = pre[pi], curve = isRound && !over ? (pr.curve ||= figureOutline(polys[pi], isHypC)) : null, isBent = !!curve && curve.bends * k > OFF_PX, round = isRound && !isBent, isLed = round && !(curve && curve.ladder && k * size > LARGE_FIGURE_PX);
+            let pts = isLed ? pr.keepPts : pr.allPts, m = isLed ? pr.mKeep : pr.mAll;
+            if (isBent) { pts = curve.at(2 ** Math.max(1, Math.min(6, Math.ceil(0.5 * Math.log2((curve.off * k) / OFF_PX))))); m = pts.length / 3; if (own === T) own = mul(T, C); }
+            const U = isBent ? own : T, T0 = U[0], T1 = U[1], T2 = U[2], T3 = U[3], T4 = U[4], T5 = U[5], T6 = U[6], T7 = U[7], T8 = U[8];
             let x0 = 0, y0 = 0, mx0 = 0, my0 = 0, lx = 0, ly = 0;
             let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
             for (let j = 0; j < m; j += step) {
@@ -800,7 +801,7 @@ export function createDiscPaint2D() {
   // edge (the default), a line in the feature's colour ('plain'), a thin dark line ('edge') or a filled shape ('fill').
   // which: those strands alone for which it is true.
   function paintCollars(ctx, p, which = null) {
-    const { o, G, W, H, cx, cy, Rpx, scaleE, collarWmax, isUhp, isBand, isKlein, isRadial, isDisc, dark, edge, isFluid, over, usedGL, lod, fastLod, sc, n, byF, collarByF = null, selC, RIB, sight = null, bands = null } = p;
+    const { o, G, W, H, cx, cy, Rpx, scaleE, collarWmax, isUhp, isBand, isKlein, isRadial, isDisc, dark, edge, isFluid, over, usedGL, lod, fastLod, sc, n, byF, collarByF = null, selC, RIB, sight = null, bands = null, dpr = 1 } = p;
     if (usedGL || isFluid || !o.collar || !o.collar.length) return;
     const tileMode = !!(collarByF && o.collar.byTile), lit = litEntries(o.collar, selC);
     const activeByF = tileMode ? collarByF : byF;
@@ -1063,7 +1064,7 @@ export function createDiscPaint2D() {
           }
         }
       }
-      paintCollarTiers(ctx, tiers.byCol, lit.has(f), edge, dark, !!got.fine);
+      paintCollarTiers(ctx, tiers.byCol, lit.has(f), edge, dark, !!got.fine, dark || over ? 0 : dpr);
     }
   }
 

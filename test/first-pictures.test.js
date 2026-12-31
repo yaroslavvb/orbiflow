@@ -5,6 +5,7 @@
 //   - a band is as wide as the painter that is to come has it: the folding painter's by the piece it lies in (src/canvas-bands.js), a funnel's lines too; the strands' painter's by how many px a unit has across the way that it runs;
 //   - a figure's straight side is bent where the chart bends it, and the stone up a cusp is whole;
 //   - a strip's bands end where the strip does; the bands of the inverted plane grow with it, and its middle has the print's own light, as far in as the list goes;
+//   - by day a dark line has the ink that the card's linear light leaves it (src/paint-2d.js, ribbonByDay);
 //   - the ground is the tiles' own mean, the rim has the light of the copies that no list has, and where the list ends the picture goes out by and by.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -254,6 +255,27 @@ test('the first picture has the card\'s ground: the tiles\' own mean where a pri
       assert.ok(rgb.every((v, c) => Math.abs(v - want[c]) < 0.004), `${sig}, ${print}, ${r.toFixed(4)} of the way out: ${rgb.map((v) => v.toFixed(3))}, and the card has ${want.map((v) => v.toFixed(3))}`);
     }
     assert.ok(first(t, sig, 'disc', print).fills.some(({ ink }) => ink?.stops?.length === ring.length), `${sig}, ${print}: the canvas lays it`);
+  }
+});
+
+/** How much is gone from the ground `g`, summed across a line, a channel at a time, where a stroke `W` points wide in the ink `e` lies there and one of `w` in the ink `b` over it: mixed in linear light, as the card has it; and in the screen's numbers, the two so strong (se, sb), as a canvas does. */
+const COVERED = (w, u) => Array.from({ length: 17 }, (_, j) => Math.max(0, Math.min(j - 7, u + w / 2) - Math.max(j - 8, u - w / 2)));
+const acrossOf = (mix) => { const sum = [0, 0, 0]; for (let i = 0; i < 8; i++) mix((i + 0.5) / 8).forEach((v, c) => { sum[c] += v / 8; }); return sum; };
+const byCard = (g, e, b, W, w) => acrossOf((u) => { const C = COVERED(W, u), B = COVERED(w, u); return g.map((v, c) => C.reduce((s, x, j) => s + linChanToSrgb((1 - x) * rgbToLin(g)[c] + (x - B[j]) * rgbToLin(e)[c] + B[j] * rgbToLin(b)[c]) - v, 0)); });
+const byCanvas = (g, e, b, W, w, se, sb) => acrossOf((u) => { const C = COVERED(W, u), B = COVERED(w, u); return g.map((v, c) => C.reduce((s, x, j) => { const under = v + se * x * (e[c] - v); return s + under + sb * B[j] * (b[c] - under) - v; }, 0)); });
+test('by day a thin dark stroke is as pale in the first picture as the card has it, which mixes a point of the screen that a line covers in part in linear light; and a broad one as narrow', (t) => {
+  const DAY = { theme: 'light', dark: false, ground: '#f3faf8', ink: '#22222a' }, asRgb = (ink) => (ink[0] === '#' ? parseHexRgb(ink) : ink.match(/[\d.]+/g).slice(0, 3).map((v) => v / 255)), g = parseHexRgb(DAY.ground);
+  for (const [sig, chart, print] of [['433', 'disc', 'chain'], ['433', 'klein', 'chain'], ['433', 'disc', 'pebbles'], ['442', 'riemann', 'chain']]) {
+    // (how wide each is by its own law the picture of the night says, whose strokes are laid as they are: in the same order, along the same ways)
+    const [day, night] = [DAY, {}].map((look) => first(t, sig, chart, print, { ...look, folds: true }).strokes.filter(({ alpha, ink, row }) => alpha > 0 && row.length > 1 && typeof ink === 'string')), bands = new Map(); let most = 0, was = 0, thin = 0;
+    assert.equal(day.length, night.length, `${sig}, ${chart}, ${print}: the same strokes by day`);
+    day.forEach((one, i) => { const known = bands.get(one.row), both = { one, own: night[i] }; if (known) known.push(both); else bands.set(one.row, [both]); });
+    for (const [edge, band] of bands.values()) {
+      const [W, w] = [edge, band].map((it) => (it ? it.own.width * it.own.alpha : 0)), e = asRgb(edge.one.ink), b = band ? asRgb(band.one.ink) : e; if (W > 12) continue;
+      const card = byCard(g, e, b, W, w), off = (sum) => Math.max(...sum.map((v, c) => Math.abs(v - card[c])));
+      most = Math.max(most, off(byCanvas(g, e, b, edge.one.width, band ? band.one.width : 0, edge.one.alpha, band ? band.one.alpha : 0))); was = Math.max(was, off(byCanvas(g, e, b, edge.own.width, band ? band.own.width : 0, edge.own.alpha, band ? band.own.alpha : 0))); if (W < 1.5) thin++;
+    }
+    assert.ok(thin > 20 && was > 0.25 && most < 0.13, `${sig}, ${chart}, ${print}: a stroke is ${most.toFixed(2)} px of white off (${was.toFixed(2)} laid as it is by night), of ${thin} thin ones`);
   }
 });
 

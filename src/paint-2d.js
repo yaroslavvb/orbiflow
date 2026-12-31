@@ -388,11 +388,22 @@ export function collarTiers(got, strands, col, viewFlip) {
 }
 
 /**
+ * How much of a dark stroke the canvas lays by day where the card is to have it a moment later. Where a line covers a part of one of the screen's points the card mixes the two in linear light, and the canvas in the screen's own numbers: there a thin line comes
+ * out paler, by half where it is half a point wide, and a broad one as if either side of it stood a sixth of a point farther in. (Until Thu 31 Dec 2026 the small copies by the rim of a disc were a dark ring by day in the first pictures, which went pale at
+ * once as the card's came: the Voronoi of 433 differed by a third of white there. By night, light on dark, the two are a fifth of a point apart, and nobody sees it)
+ *   ribbonByDay(w, side, px)   a band w css px wide over its dark edge, which is `side` wider, px points to the css px: [how much wider the edge is to be, how strong; how much wider the band, how strong]
+ *   lineByDay(w, px)           a line alone: [how much wider, how strong]
+ */
+export const ribbonByDay = (w, side, px) => (w * px < 2.2 && side * px < 1 ? [0, 0.4 + 0.15 * w * px, 0, Math.min(1, 0.1 + 0.48 * w * px)] : [-0.36 / px, 1, -0.05 / px, 1]);
+export const lineByDay = (w, px) => (w * px < 1.2 ? [0, 0.47 + 0.24 * w * px] : [-0.3 / px, 1]);
+const AS_THEY_ARE = [0, 1, 0, 1];
+
+/**
  * Paint a collar's tiers: under them all the glow of a chosen feature (sel), then what is filled, in every colour, and then the lines, colour by colour. fine: a ribbon thinner than half a pixel is drawn that much
- * fainter. (A line between two tiles is as wide into the one as into the other, and the colours come in the order of the copies' list. Until Sat 26 Dec 2026 each colour's shapes were filled right before its own
+ * fainter. px: of a picture that the card is to take over by day, the screen's points to a css px; else 0. (A line between two tiles is as wide into the one as into the other, and the colours come in the order of the copies' list. Until Sat 26 Dec 2026 each colour's shapes were filled right before its own
  * lines: where the first copy listed was the dark one of a mirrored pair, or the first piece a dark one, the light tiles lay over half of every line of the Quotient, on a page without WebGL.)
  */
-export function paintCollarTiers(ctx, byCol, sel, edge, dark, fine) {
+export function paintCollarTiers(ctx, byCol, sel, edge, dark, fine, px = 0) {
   if (sel) {
     ctx.strokeStyle = glowInk(dark);
     for (const t of byCol.values()) {
@@ -409,25 +420,27 @@ export function paintCollarTiers(ctx, byCol, sel, edge, dark, fine) {
     ctx.strokeStyle = edgeInk(col, edge);
     if (wide) { ctx.fillStyle = ctx.strokeStyle; ctx.fill(wide.edge); }
     for (const bp of buckets.values()) {
-      const w = Math.max(0.5, bp.w);
-      setAlpha(fine ? Math.min(1, bp.w / 0.5) : 1);
-      ctx.lineWidth = w + (fine ? Math.max(w * 0.34, Math.min(1.1, 0.55 * bp.w)) : Math.max(1.1, w * 0.34));
+      const w = Math.max(0.5, bp.w), faint = fine ? Math.min(1, bp.w / 0.5) : 1, side = fine ? Math.max(w * 0.34, Math.min(1.1, 0.55 * bp.w)) : Math.max(1.1, w * 0.34);
+      bp.as = px ? ribbonByDay(faint * w, faint * side, px) : AS_THEY_ARE;
+      setAlpha(faint * bp.as[1]);
+      ctx.lineWidth = w + side + bp.as[0];
       ctx.stroke(bp.d);
     }
     for (const bp of lines.values()) {
-      ctx.lineWidth = Math.max(EDGE_MIN, bp.w);
-      setAlpha(Math.min(1, bp.w / EDGE_MIN));
+      const [wider, strong] = px ? lineByDay(bp.w, px) : AS_THEY_ARE;
+      ctx.lineWidth = Math.max(EDGE_MIN, bp.w) + wider;
+      setAlpha(Math.min(1, bp.w / EDGE_MIN) * strong);
       ctx.stroke(bp.d);
     }
     ctx.strokeStyle = col;
     if (wide) { setAlpha(1); ctx.fillStyle = col; ctx.fill(wide.body); }
     for (const bp of buckets.values()) {
-      setAlpha(fine ? Math.min(1, bp.w / 0.5) : 1);
-      ctx.lineWidth = Math.max(0.5, bp.w);
+      setAlpha((fine ? Math.min(1, bp.w / 0.5) : 1) * bp.as[3]);
+      ctx.lineWidth = Math.max(0.5, bp.w) + bp.as[2];
       ctx.stroke(bp.d);
     }
+    for (const bp of plains.values()) { const [wider, strong] = px ? lineByDay(bp.w, px) : AS_THEY_ARE; setAlpha(strong); ctx.lineWidth = bp.w + wider; ctx.stroke(bp.d); }
     setAlpha(1);
-    for (const bp of plains.values()) { ctx.lineWidth = bp.w; ctx.stroke(bp.d); }
   }
 }
 

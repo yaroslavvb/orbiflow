@@ -983,7 +983,7 @@ export function createEuclidDrawer(labelTracker) {
         }
       }
 
-      paintCollarTiers(ctx, tiers.byCol, litEntries(o.collar, selC).has(f), edge, dark, !!got.fine);
+      paintCollarTiers(ctx, tiers.byCol, litEntries(o.collar, selC).has(f), edge, dark, !!got.fine, dark || !plane ? 0 : o.dpr || 1);
     }
   }
 

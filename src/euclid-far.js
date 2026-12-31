@@ -87,7 +87,7 @@ export function smallOf({ o, sc }, { cellScale = 1, zoom = 1 }, at = null) {
   return {
     G, side: SIDE,
     o: {
-      ...o, isBrief: false, W: SIDE, H: SIDE, cx: mid, cy: mid, Rpx: G.Rpx, scaleE: o.scaleE / (o.zoom || zoom), zoom: 1, euclidGeom: G, marksOff: true, names: null, byF: null, markStats: null, commaStats: null, conesShown: null, linesShown: null, segsShown: [], glidesShown: [],
+      ...o, isBrief: false, W: SIDE, H: SIDE, cx: mid, cy: mid, Rpx: G.Rpx, scaleE: o.scaleE / (o.zoom || zoom), zoom: 1, dpr: 1, euclidGeom: G, marksOff: true, names: null, byF: null, markStats: null, commaStats: null, conesShown: null, linesShown: null, segsShown: [], glidesShown: [],
       scene: { ...sc, cones: here(sc.cones || []).filter(comes), ...(sc.rims && { rims: here(sc.rims).filter((r) => !r.p || comes(r)) }) }, weave: o.weave && o.weave.map((g) => ({ ...g, on: false, lines: g.lines.filter((l) => lineOff(l) < near) })),
     },
   };
