@@ -30,6 +30,7 @@
 //   S.slid()                  how a hand has what lies open, and how far it took it in that frame; null: nothing lies open there
 //   S.edges()                 how the edges of the tiles went through their shutter in that frame, where the stage has these alone, over the Pattern at the end of Unfold; null: it has none there
 //   S.askAhead()              what is asked of the card for it, at once: where the page opens on it
+//   S.sizeAhead(box)          the canvas has the size that it will have in front, of the pane `box`, while the Pattern still stands there (page-boot.js)
 //   S.warm(torus, free)       a little of what the stage is made of, ahead of its first figure (page-boot.js); true while there may be more. free: also what would hold a card that links in its line longer
 //                             than a picture;  S.isHeld(torus)  some of that is left;  S.isComing(torus)  some of its programs are not there yet;  S.near()  a hand is about to press the tab: all of it is begun
 //   S.awaiting()              the figure to be drawn waits for its programs, and the canvas shows what it showed
@@ -291,7 +292,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // (nor had it cuffs to set: there a press of the scissors threw, before the pattern was drawn anew and the address
   //  written, and so did an address with the scissors on, as the page opened: found on Sat 12 Dec 2026)
   S.setCuff = () => {}; S.cuff = () => ({ at: 0, to: 0, ms: CUFF_MS });
-  const blind = () => { S.setPose = S.frame = S.render = S.resetView = S.near = () => {}; S.pick = () => null; S.warm = S.askAhead = S.firstDraw = S.isHeld = S.isComing = S.hasFirstDraws = () => false; return S; };
+  const blind = () => { S.setPose = S.frame = S.render = S.resetView = S.near = S.sizeAhead = () => {}; S.pick = () => null; S.warm = S.askAhead = S.firstDraw = S.isHeld = S.isComing = S.hasFirstDraws = () => false; return S; };
   if (!gl) return blind();
   const IDENT3 = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
   /** The picture's own places, and its middle: for what is drawn on it and not in the figure's space. */
@@ -736,9 +737,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     rectDirty = isPutOff;
     if (isPutOff) { if (rectW <= 2) { rectW = rect.width; rectH = rect.height; sizeDirty = true; } }
     else if (sizeDirty || Math.abs(rect.width - rectW) > 0.25 || Math.abs(rect.height - rectH) > 0.25) {
-      const dpr = screenDensity();
-      const w = Math.max(2, Math.round(rect.width * dpr)), h = Math.max(2, Math.round(rect.height * dpr));
-      sizeCanvas(canvas, w, h);
+      sizeFor(rect);
       rectW = rect.width; rectH = rect.height;
       sizeDirty = false; standAsDrawn(false);
     }
@@ -746,6 +745,13 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     openW = ob.openW || rectW; shiftX = ob.shiftX || 0;
     overKey = keyOver();
   }
+  /** The canvas has as many pixels as the screen has over a pane that large, CSS px. */
+  const sizeFor = ({ width, height }) => { const dpr = screenDensity(); sizeCanvas(canvas, Math.max(2, Math.round(width * dpr)), Math.max(2, Math.round(height * dpr))); };
+  /**
+   * It has them before it comes to the front, as a hand is about to bring it there: `box`, of the pane that is there now. In the press of the tab the page stood for that question, behind all that the running Jets had in the card's line: 38 ms on his laptop (Wed 30 Dec 2026), and three of
+   * five first openings of a visit lost two and three pictures so.
+   */
+  S.sizeAhead = (box) => { if (box?.width > 2 && box.height > 2) sizeFor(box); };
   function ensureSize() {
     if (sizeDirty || rectDirty || rectW <= 2 || rectH <= 2) syncRect();
   }

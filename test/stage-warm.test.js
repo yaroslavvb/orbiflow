@@ -124,6 +124,18 @@ test('the stage is made a little at a time, and the card is asked nothing while 
   assert.deepEqual([...new Set(gl.log.slice(opened))], ['framebuffer', 'begun', 'finished'], 'what else there is to ask was asked as the page was made; the canvas has its size when a figure is drawn, and not the one it stands at now');
 });
 
+test('its canvas can have the size of the pane that it is about to come to while it still stands in the small slot, and the press finds it there', (t) => {
+  const { stage, gl } = openStage(t), { canvas, log } = gl, sizes = () => log.splice(0).filter((x) => x === 'canvas').length;
+  canvas.getBoundingClientRect = () => ({ left: -2000, top: 0, width: 340, height: 320 });
+  stage.rect(); assert.deepEqual([canvas.width, canvas.height, sizes()], [680, 640, 0], 'as small as its slot');
+  stage.sizeAhead({ width: 1200, height: 700 }); assert.deepEqual([canvas.width, canvas.height, sizes()], [2400, 1400, 2]);
+  stage.sizeAhead({ width: 1200, height: 700 }); stage.sizeAhead({ width: 0, height: 0 }); stage.sizeAhead(undefined);
+  assert.deepEqual([canvas.width, canvas.height, sizes()], [2400, 1400, 0], 'once, and not for a pane that is not there');
+  canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1200, height: 700 });
+  stage.invalidateRect(); stage.rect();
+  assert.deepEqual([canvas.width, canvas.height, sizes()], [2400, 1400, 0], 'the card is asked nothing as it comes');
+});
+
 test('where its pane has another size, the picture that stands keeps its shape and its place until the next one is drawn for it', (t) => {
   let told = null;
   globalThis.ResizeObserver = class { constructor(tell) { told = tell; } observe() {} };

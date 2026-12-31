@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { coatGround, coatInk, coatPixels, edgesSwift, inkAfterWorn, momentSize } from '../src/plan-surface.js';
+import { coatGround, coatInk, coatPixels, edgesSwift, givesInk, inkAfterWorn, momentSize, sizedAhead } from '../src/plan-surface.js';
 import { GPU_CLASSES } from '../src/device-profile.js';
 import { DEVICES } from '../tools/lib/devices.mjs';
 
@@ -43,6 +43,14 @@ test('the ink that a figure wears has more cells on the laptop and nowhere else,
   const asks = [0, 400, 1400, 1500, 1900, 2100, 2600, 9000], by = [[0, 1408, 1408, 1408, 1408, 1792, 2048, 2048], [0, 1408, 1408, 1408, 1408, 1792, 1792, 1792], [0, 1408, 1408, 1408, 1408, 1408, 1408, 1408], [0, 1024, 1024, 1024, 1024, 1024, 1024, 1024]];
   for (const gpu of [...GPU_CLASSES, 'another', undefined, '']) for (const webkit of [false, true]) for (const tier of [0, 1, 2, 3, 4, 5])
     assert.deepEqual(asks.map((n) => coatInk(gpu, webkit, tier, n)), gpu !== 'desktop_high' || webkit ? asks.map(() => 0) : by[Math.min(tier, 3)], `${gpu}${webkit ? ' in WebKit' : ''} on level ${tier}`);
+});
+
+test('what lays and carries such an ink is made ahead where a card has it to give, and nowhere else', () => {
+  for (const gpuClass of [...GPU_CLASSES, 'another']) for (const webkit of [false, true]) assert.equal(givesInk({ gpuClass }, webkit), gpuClass === 'desktop_high' && !webkit, `${gpuClass}${webkit ? ' in WebKit' : ''}`);
+});
+
+test('the Surface\'s canvas has its size, some 28 MB for each of its buffers on a laptop, as a hand is about to bring it: under a mouse that is over the key on a desk alone, and on every device once something has come down there', () => {
+  for (const gpu of [...GPU_CLASSES, 'another']) assert.deepEqual([sizedAhead(gpu, false), sizedAhead(gpu, true)], [/^desktop/.test(gpu), true], gpu);
 });
 
 test('and once no figure wears it the ink keeps 1408 of those cells until the Pattern\'s window is as good as whole, or the quality goes down', () => {
