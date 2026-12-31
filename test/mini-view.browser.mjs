@@ -489,6 +489,7 @@ await probe({
     // F opens this view in the full app, but in the field of the symbol it is a letter of fff.
     const full = 'https://yaroslavvb.github.io/orbiflow/';
     await page.route(full + '**', (route) => route.fulfill({ contentType: 'text/html', body: 'the full app' }));
+    await page.focus('#symbol');
     await page.locator('#symbol').fill('');
     await page.press('#symbol', 'f');
     assert.equal(await page.inputValue('#symbol'), 'f');
