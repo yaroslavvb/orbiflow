@@ -595,7 +595,7 @@ export function createClockMesh() {
     }
     flushChain(false, half, c);
   }
-  function edgeRuns(p, n, tip, last, runs, back, half, c, smooth = false) {
+  function edgeRuns(p, n, tip, last, runs, back, half, c, smooth = false, goesOn = false) {
     if (!smooth) {
       for (let r = 0; r < runs.length; r += 2) {
         const ka = runs[r], kb = runs[r + 1];
@@ -619,8 +619,8 @@ export function createClockMesh() {
           const i = wrapIdx(side ? tip - k : tip + k, n), j = wrapIdx(side ? tip - k - 1 : tip + k + 1, n);
           if (back && back[i] && back[j]) { open = false; continue; }
           const h0 = wrapIdx(side ? i + 1 : i - 1, n), k0 = wrapIdx(side ? j - 1 : j + 1, n);
-          const h = (k === ka && ka > 0) || (back && (back[h0] || back[i])) ? i : h0;
-          const kn = (k + 1 === kb && kb < last) || (back && (back[k0] || back[j])) ? j : k0;
+          const h = (k === ka && ka > 0 && !goesOn) || (back && (back[h0] || back[i])) ? i : h0;
+          const kn = (k + 1 === kb && kb < last && !goesOn) || (back && (back[k0] || back[j])) ? j : k0;
           strokeSpan(p, h, i, j, kn, half, c, open);
           open = true;
         }
@@ -749,18 +749,20 @@ export function createClockMesh() {
           }
           const runs = it.runs, smooth = !it.flat && (it.px || 0) >= SMOOTH_MIN_PX;
           if (runs && (runs.length !== 2 || runs[0] !== 0 || runs[1] !== last)) {
-            if (needEmpty) for (let r0 = 0; r0 < runs.length; r0 += 2) band(pts, M.n, M.tip, runs[r0], runs[r0 + 1], empty, it.back, smooth, runs[r0], runs[r0 + 1]);
+            // (each leans on its own places alone; but those of a scroll that goes on beyond them in cells on all of its outline's, clocks-rows.js)
+            const ka = (r0) => (it.goesOn ? 0 : runs[r0]), kb = (r0) => (it.goesOn ? last : runs[r0 + 1]);
+            if (needEmpty) for (let r0 = 0; r0 < runs.length; r0 += 2) band(pts, M.n, M.tip, runs[r0], runs[r0 + 1], empty, it.back, smooth, ka(r0), kb(r0));
             if (doRest && hasFill) {
               const emitRuns = (rLo, rHi, col) => {
                 for (let r0 = 0; r0 < runs.length; r0 += 2) {
                   const lo = Math.max(rLo, runs[r0]), hi = Math.min(rHi, runs[r0 + 1]);
-                  if (hi > lo) band(pts, M.n, M.tip, lo, hi, col, it.back, smooth, runs[r0], runs[r0 + 1]);
+                  if (hi > lo) band(pts, M.n, M.tip, lo, hi, col, it.back, smooth, ka(r0), kb(r0));
                 }
               };
               if (slices) for (let si = 0; si < slices.length; si++) emitRuns(slices[si].r0, slices[si].r1, sliceColor(si));
               for (let sr = 0; sr < solids.length; sr++) emitRuns(solids[sr][0], solids[sr][1], fill);
             }
-            if (doRest && drawn > 0) edgeRuns(pts, M.n, M.tip, last, runs, it.back, half, line, smooth);
+            if (doRest && drawn > 0) edgeRuns(pts, M.n, M.tip, last, runs, it.back, half, line, smooth, it.goesOn);
           } else {
             if (needEmpty) {
               // A filling or draining clock covers whole rungs from one end.

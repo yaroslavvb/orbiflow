@@ -20,7 +20,7 @@ import { buildClocks, clockCopies, SCROLLS } from '../src/clocks.js';
 import { createClocksLayout } from '../src/clocks-layout.js';
 import { carrier } from '../src/chart-carrier.js';
 import { liftInSquare } from '../src/clocks-square.js';
-import { cellsInto } from '../src/clocks-rows.js';
+import { piecesInto } from '../src/clocks-rows.js';
 import { sheetHand } from '../src/peirce-table.js';
 import { createDrawInk } from '../src/draw-ink.js';
 import { computeViewportPptGrid } from '../src/fluid-ppt.js';
@@ -331,8 +331,8 @@ test('a scroll that lies over an end of Mercator\'s strip is there from side to 
         // (round both ends at once goes a scroll that lies over neither)
         const inside = Math.abs(round) > 3 && ball.reduce((sum, p) => sum + p[1], 0) * end > 0;
         for (const v of [high + 0.4, 8.6, 9.9, 10.9]) if (v > high + 0.3) for (let u = -3.1; u < 3.14; u += 0.31) {
-          // (a cell across the seam stands on one side of it, and the strip has it on the other a turn away)
-          const here = [u - 2 * Math.PI, u, u + 2 * Math.PI].some((x) => { for (let q = 0; q < cells.length; q += 12) { let c = 0; for (let i = 0; i < 8; i += 2) c += Math.sign((cells[q + ((i + 2) & 7)] - cells[q + i]) * (end * v - cells[q + i + 1]) - (cells[q + ((i + 3) & 7)] - cells[q + i + 1]) * (x - cells[q + i])); if (Math.abs(c) >= 3) return true; } return false; });
+          // (a cell across the seam stands on one side of it, and the strip has it on the other a turn away; and one of a scroll that winds round the end as many turns on as that has gone)
+          const here = [-2, -1, 0, 1, 2].some((k) => { const x = u + 2 * Math.PI * k; for (let q = 0; q < cells.length; q += 12) { let c = 0; for (let i = 0; i < 8; i += 2) c += Math.sign((cells[q + ((i + 2) & 7)] - cells[q + i]) * (end * v - cells[q + i + 1]) - (cells[q + ((i + 3) & 7)] - cells[q + i + 1]) * (x - cells[q + i])); if (Math.abs(c) >= 3) return true; } return false; });
           assert.equal(here, inside, `${sig}, ${lod}: ${inside ? 'nothing' : 'something'} at ${u.toFixed(2)}, ${(end * v).toFixed(1)}, where the outline goes up to ${high.toFixed(1)}`);
         }
         if (inside) over++; else beside++;
@@ -378,7 +378,8 @@ test('the part of a scroll\'s cells between two places of its ladder, found by t
     if (!cells.length) continue;
     for (let i = 0; i < 40; i++) {
       const lo = i % 4 ? last * rnd() : 0, hi = i % 5 ? lo + (i % 3 ? 0.4 : 9) * rnd() : last, shapes = []; let all = 0, n = 0;
-      const any = cellsInto({ moveTo: (x, y) => shapes.push([x, y]), lineTo: (x, y) => shapes.at(-1).push(x, y) }, cells, lo, hi);
+      // (S: with so many px to a unit the two copies of the ball by a knot are not laid over each other)
+      const any = piecesInto({ moveTo: (x, y) => shapes.push([x, y]), lineTo: (x, y) => shapes.at(-1).push(x, y) }, { runs: [], cells, S: 1e9 }, M, lo, hi);
       for (let q = 0; q < cells.length; q += 12) {
         const [s0, s1] = [cells[q + 8], cells[q + 9]], from = Math.max(lo, s0), to = Math.min(hi, s1); if (!(to > from + 1e-9)) continue;
         const on = (a, b, f) => [0, 1].map((c) => cells[q + a + c] + f * (cells[q + b + c] - cells[q + a + c])), [f, g] = [from, to].map((s) => (s - s0) / (s1 - s0)); all += area([...on(0, 2, f), ...on(0, 2, g), ...on(6, 4, g), ...on(6, 4, f)]); n++;

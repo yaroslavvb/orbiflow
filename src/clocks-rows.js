@@ -1,15 +1,16 @@
 // clocks-rows.js — the pieces of a scroll by a knot of a sheet (a fold of Peirce's squares or of Lee's triangles, an end of Mercator's strip): how they are cut into cells, which cells are one row,
-// and how rows go into a path.
+// and how a scroll of which some is cut so goes into a path.
 //
 // A sheet has a full turn about its knot in half a turn, so what lies over a knot has no one place there, and what lies by it is bent. Such pieces of the band are laid in rows of cells, each cell where the sheet has it. A row lies between two lines
-// right across the band. A line is laid once, with as many corners as it needs where it passes the knot, and the row before it and the row after it both end on it. So every side of a cell is the side of one other cell, to the last bit, or a side
-// of the scroll: nothing can show between them at any zoom, nor at a front, which cuts all cells of a row at one share of it. (Where the rest of the band goes on, and where past a knot the next copy of the ball does, two shapes lie a hair over
-// each other.)
+// right across the band. A line is laid once, with as many corners as it needs where it passes the knot, and the row before it and the row after it both end on it; the first line and the last are those on which the rest of the band ends. So every side
+// of a cell is the side of one other cell, to the last bit, or a side of the scroll: nothing can show between them at any zoom, nor at a front, which cuts all cells of a row at one share of it. (Past a knot the next copy of the ball goes on, and
+// there the two lie a hair over each other.) The mesh has a strip of triangles for each row; on a canvas a scroll is one shape, its rows and the rest of its band together.
 //
 // (Until Wed 30 Dec 2026 each piece was cut in two over and over by itself, across its longer way, for as long as it was large beside its distance from the knot. Where a large cell met two small ones its side, which is straight, left a gap to the
 // corner that the two shared: thin dark slits in a scroll by a fold, 100 by 10 px at six times. QUEUE.md had them, seen on 332 and × that day.)
 
 import { SCROLLS } from './clocks.js';
+import { smoothRun } from './clocks-outline.js';
 import { MERC_END } from './sphere-sheet.js';
 
 /**
@@ -25,13 +26,12 @@ const RIM = 1e-5;          // a knot on a side of the band is taken for one so f
 const DOT = 1e-6;          // a step on the ball shorter than this is not cut
 const OFF = 5e-4;          // a side of the scroll stands no farther from its curve, in the sheet's units: a tenth of a px as the maps open on his laptop
 const FADE = 0.15;         // half the width of a band, by its scroll's reach
-const HAIR = 1e-3;         // by so much two shapes that meet lie over each other, in the sheet's units: a quarter of a px as a map opens on his laptop, two at eight times. Laid edge on edge they left specks of a px on the canvas, in Chrome on one graphics chip of the two tried
+const HAIR = 5e-5;         // by so much two copies of the ball lie over each other past a knot, in the sheet's units: a tenth of a px at eight times
+const LAP = 0.75;          // … on a canvas, css px. Chrome smooths the edges of a path, and where two lie on one another it may leave specks
 const TOP = MERC_END + 1;  // how far up a line goes over an end of the strip: above whatever the map puts there, and farther than any picture goes (at its own size the strip is in sight to 4.7, on an upright phone to 7.7)
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const apart = (a, b) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
-/** The place p of the sheet, moved a hair away from q. */
-const back = (p, q) => { const x = p[0] - q[0], y = p[1] - q[1], l = HAIR / (Math.sqrt(x * x + y * y) || 1); return [p[0] + l * x, p[1] + l * y]; };
 /** How far the place m of the sheet stands from the straight way between a and b. */
 const bend = (a, m, b) => { const x = b[0] - a[0], y = b[1] - a[1], l = Math.sqrt(x * x + y * y); return l > 1e-9 ? Math.abs(x * (m[1] - a[1]) - y * (m[0] - a[0])) / l : 0; };
 /** Is it as far from there to a as to b, to a twentieth of both? */
@@ -39,54 +39,89 @@ const isMidway = (a, m, b) => { const x = Math.hypot(m[0] - a[0], m[1] - a[1]), 
 const zb = [0, 0];
 
 const ROWS = new WeakMap();
-/**
- * The rows in a list of cells, for the time that they are laid as they are: where in the list each begins and ends, between which places of the ladder it lies, and does it go on from the row before it, on the very line that that one ends on?
- * (A cell goes on with a row where it has the last side of the cell before it for its first)
- */
+/** The rows in a list of cells, for the time that they are laid as they are: where in the list each begins and ends, and between which places of the ladder it lies. (A cell goes on with a row where it has the last side of the cell before it for its first) */
 export function rowsOf(cs) {
   let rows = ROWS.get(cs), row = null;
   if (rows) return rows;
   ROWS.set(cs, (rows = []));
-  const same = (i, j) => cs[i] === cs[j] && cs[i + 1] === cs[j + 1];
   for (let q = 0; q < cs.length; q += NUMBERS) {
-    if (row && cs[q + 8] === row.s0 && same(q, q - 6) && same(q + 2, q - 8)) row.to = q + NUMBERS;
-    else rows.push((row = { from: q, to: q + NUMBERS, s0: cs[q + 8], s1: cs[q + 9], goesOn: false }));
+    if (row && cs[q + 8] === row.s0 && isOne(cs, q, q - 6) && isOne(cs, q + 2, q - 8)) row.to = q + NUMBERS;
+    else rows.push((row = { from: q, to: q + NUMBERS, s0: cs[q + 8], s1: cs[q + 9] }));
   }
-  rows.forEach((r, i) => { const p = rows[i - 1]; r.goesOn = !!p && r.s0 === p.s1 && same(r.from, p.from + 2) && same(r.to - 6, p.to - 8); });
   return rows;
 }
+/** Are the corners at i and at j of the list one place? */
+const isOne = (cs, i, j) => cs[i] === cs[j] && cs[i + 1] === cs[j + 1];
+/** The corners of the line that a row begins on (i = 0, j = 6) or ends on (2, 4), from the left side of the band to the right: where in the list each stands, once. */
+const cornersOf = (cs, { from, to }, i, j) => { const at = [from + i]; for (let q = from + j; q < to; q += NUMBERS) if (!isOne(cs, q, at.at(-1))) at.push(q); return at; };
+
 /**
- * Such rows, one after another, from the place lo of the first to the place hi of the last, as one shape into the path g: up along their left side, across the last line, down along the right side and back across the first, the way round that the
- * band goes (clocks-outline.js, band). The line between two rows would go there and back again: it is no part of the shape, and nothing can show on it.
+ * What there is of a scroll on a sheet, piece after piece up its ladder. `it`: the places `pts` of its outline, the `runs` of its band (clocks-pieces.js) and its `cells`, all three as one copy of the ball has them. A piece is a run, { s0, s1 }, or a row.
+ *   goesOn   it begins on the line that the one before it ends on
+ *   slit     … but only as far as to a knot, past which the one before goes on in this copy of the ball and this one in the next: the corners of the line there, past the knot as the one before has them, and from the knot on as this one has them. Else null
  */
-function shapeInto(g, cs, rows, lo, hi) {
-  const first = rows[0], last = rows[rows.length - 1], a = Math.max(0, lo - first.s0) / (first.s1 - first.s0), b = Math.min(1, (hi - last.s0) / (last.s1 - last.s0));
-  let x = NaN, y = NaN;
-  // (from the corner i of the cell at q the share f of the way to its corner j. Two that are one place are gone to once)
-  const go = (q, i, j, f) => { const u = cs[q + i] + f * (cs[q + j] - cs[q + i]), v = cs[q + i + 1] + f * (cs[q + j + 1] - cs[q + i + 1]); if (u === x && v === y) return; if (x !== x) g.moveTo(u, v); else g.lineTo(u, v); x = u; y = v; };
-  go(first.from, 0, 2, a);
-  for (const row of rows) go(row.from, 0, 2, row === last ? b : 1);
-  for (let q = last.from; q < last.to; q += NUMBERS) go(q, 6, 4, b);
-  for (let i = rows.length - 1; i >= 0; i--) go(rows[i].to - NUMBERS, 6, 4, i ? 0 : a);
-  for (let q = first.to - NUMBERS; q > first.from; q -= NUMBERS) go(q, 0, 2, a);
+function piecesOf(it) {
+  if (it.pieces) return it.pieces;
+  const { runs = [], cells: cs } = it, all = rowsOf(cs).slice();
+  for (let r = 0; r < runs.length; r += 2) all.push({ s0: runs[r], s1: runs[r + 1] });
+  all.sort((a, b) => a.s0 - b.s0);
+  return (it.pieces = all.map((one, i) => {
+    const was = all[i - 1]; let goesOn = was?.s1 === one.s0, slit = null;
+    if (goesOn && was.to && one.to) { const a = cornersOf(cs, was, 2, 4), b = cornersOf(cs, one, 0, 6), j = a.findIndex((q, k) => !isOne(cs, q, b[k])); if (j > 0) slit = [a.slice(j), b.slice(j - 1)]; else goesOn = j < 0; }
+    return { ...one, goesOn, slit };
+  }));
 }
-/** Of the cells cs all that lies between the places lo and hi of the ladder, into the path g. → was there any? */
-export function cellsInto(g, cs, lo = 0, hi = Infinity) {
-  let on = [], any = false;
-  for (const row of rowsOf(cs)) {
-    const isIn = Math.min(hi, row.s1) > Math.max(lo, row.s0) + 1e-9;
-    if (on.length && !(isIn && row.goesOn)) { shapeInto(g, cs, on, lo, hi); on = []; }
-    if (isIn) { on.push(row); any = true; }
+/**
+ * Pieces that go on from one another, from the place lo of the ladder to the place hi, into the path g, as one shape, the way round that the band goes (clocks-outline.js, band): up their left side, across, down the right side, with every slit in it, and back across the first. No line between two of
+ * them is in it. (As shapes of their own, a quarter of a px over each other, Chrome left a line a px high and a fifth darker there, right across a scroll, in one view of twenty; on small maps in one of five. Thu 31 Dec 2026)
+ */
+function shapeInto(g, it, M, on, lo, hi) {
+  const { pts, cells: cs } = it, { n, tip } = M, first = on[0], last = on.at(-1), from = (one) => Math.max(lo, one.s0), till = (one) => Math.min(hi, one.s1), share = (one, s) => (s - one.s0) / (one.s1 - one.s0);
+  let x = NaN, y = NaN;                                       // (where the path stands. NaN: it has not begun)
+  const to = (u, v) => { if (u === x && v === y) return; if (x !== x) g.moveTo(u, v); else g.lineTo(u, v); x = u; y = v; };
+  // (from the corner i of the cell at q the share f of the way to its corner j; and a side of a run, from the place a round the outline to the place b)
+  const go = (q, i, j, f) => to(cs[q + i] + f * (cs[q + j] - cs[q + i]), cs[q + i + 1] + f * (cs[q + j + 1] - cs[q + i + 1])), run = (a, b) => { smoothRun(g, pts, n, a, b, x !== x); x = y = Infinity; };
+  if (first.to) go(first.from, 0, 2, share(first, from(first)));
+  for (const one of on) if (one.to) go(one.from, 0, 2, share(one, till(one))); else run(tip + from(one), tip + till(one));
+  if (last.to) for (let q = last.from; q < last.to; q += NUMBERS) go(q, 6, 4, share(last, till(last)));
+  for (const one of on.slice().reverse()) {
+    if (!one.to) { run(tip - till(one), tip - from(one)); continue; }
+    const q = one.to - NUMBERS;
+    go(q, 6, 4, share(one, from(one)));
+    if (!one.slit || one === first) continue;
+    // (in to the knot, LAP over what the next copy of the ball has there, and out again)
+    const [out, [knot, ...back]] = one.slit, u = cs[q + 6] - cs[q + 4], v = cs[q + 7] - cs[q + 5], k = LAP / (it.S ?? 1) / (Math.sqrt(u * u + v * v) || 1);
+    for (const j of back.reverse()) to(cs[j] + k * u, cs[j + 1] + k * v);
+    for (const j of [knot, ...out]) to(cs[j], cs[j + 1]);
   }
-  if (on.length) shapeInto(g, cs, on, lo, hi);
+  if (first.to) for (let q = first.to - NUMBERS; q > first.from; q -= NUMBERS) go(q, 0, 2, share(first, from(first)));
+}
+/** Of a scroll on a sheet (piecesOf; `S`: how many css px a unit of its places is, 1 where they are px) all that lies between the places lo and hi of the ladder, into the path g. → was there any? */
+export function piecesInto(g, it, M, lo = 0, hi = Infinity) {
+  let on = [], any = false;
+  const lay = () => { if (on.length) shapeInto(g, it, M, on, lo, hi); on = []; };
+  for (const one of piecesOf(it)) {
+    const isIn = Math.min(hi, one.s1) > Math.max(lo, one.s0) + 1e-9;
+    if (!isIn || !one.goesOn) lay();
+    if (isIn) { on.push(one); any = true; }
+  }
+  lay();
   return any;
+}
+/** And its two sides, as lines, into the path e. (A run's arcs lean on all of the outline's places, those by a knot too: the outline has no corner where the rows begin) */
+export function sidesInto(e, it, M) {
+  const { pts, cells: cs } = it, { n, tip } = M, line = (q, i, j) => { e.moveTo(cs[q + i], cs[q + i + 1]); e.lineTo(cs[q + j], cs[q + j + 1]); };
+  for (const { from, to, s0, s1 } of piecesOf(it)) {
+    if (to) { line(from, 0, 2); line(to - NUMBERS, 6, 4); } else { smoothRun(e, pts, n, tip + s0, tip + s1, true); smoothRun(e, pts, n, tip - s1, tip - s0, true); }
+  }
 }
 
 /**
- * The band of a scroll as it lies on the ball, for the cutting: `X`, the places of its outline there (clocks-square.js); `hand`, the sheet's own (peirce-table.js, sheetHand).
- * → cut(from, to, cells): the pieces from the rung `from` to the rung `to`, into the list `cells`. The rest of the scroll ends on these two rungs, straight across, and so does what is laid here.
+ * The band of a scroll as it lies on the ball, for the cutting: `X`, the places of its outline there, and `L`, those on the sheet, as far as they are known (clocks-square.js); `hand`, the sheet's own (peirce-table.js, sheetHand).
+ * → cut(from, to, cells): the pieces from the rung `from`, whose places are in L, to the rung `to`, into the list `cells`, and the places of the rungs after `from` into L. The rest of the scroll ends on these two rungs, straight across from the one place of the outline to the other, and what is laid here
+ * begins and ends there, to the last bit.
  */
-export function rowsOnSheet(M, X, hand) {
+export function rowsOnSheet(M, X, L, hand) {
   const n = M.n, last = M.rl.length - 1, at = (i) => ((i % n) + n) % n, { along, least } = hand.cuts, across = M === SCROLLS[0] ? hand.cuts.finest : hand.cuts.across, ofBall = (i) => [X[3 * i], X[3 * i + 1], X[3 * i + 2]];
 
   // ---- the band on the ball
@@ -100,6 +135,8 @@ export function rowsOnSheet(M, X, hand) {
   const spot = ([l, r], t) => { const w = 1 - t, x = w * l[0] + t * r[0], y = w * l[1] + t * r[1], z = w * l[2] + t * r[2], a = Math.sqrt(x * x + y * y + z * z) || 1; return [x / a, y / a, z / a]; };
   /** How far the middle between two places is from the nearest knot. */
   const gap = (p, q) => { const x = p[0] + q[0], y = p[1] + q[1], z = p[2] + q[2], l = Math.sqrt(x * x + y * y + z * z) || 1; return hand.toKnot(x / l, y / l, z / l); };
+  /** The two ends of a rung, where the outline has them. */
+  const rung = (k) => [M.tip + k, M.tip - k].map((i) => [L[2 * at(i)], L[2 * at(i) + 1]]);
   /** Where the sheet has the place p of the ball, of all its places there the one nearest to `by`. */
   const place = (p, by) => { hand.near(p, by[0], by[1], zb); return [zb[0], zb[1]]; };
 
@@ -117,8 +154,7 @@ export function rowsOnSheet(M, X, hand) {
   // ---- the lines
   /** Where the lines stand on the ladder: on each rung, where a knot is, and between these wherever a side of the scroll bends more than OFF on the way, or a knot in the band is near. → of each { s, left }: its place there, and on the sheet that of its left end, from line to line on along that side. */
   function linesAlong(from, to, knots) {
-    // (it begins in the copy of the ball that lies on the sheet first: which copies are in sight is told from that one, sphere-chart.js, sheetCopies)
-    let s0 = from, z0 = [0, 1].map((t) => { hand.of(spot(ends(from, from), t), zb); return [zb[0], zb[1]]; });
+    let s0 = from, z0 = rung(from);
     const out = [{ s: s0, left: z0[0] }];
     // (is the way from s0 to s1 short where it passes a knot in the band, or begins at one?)
     const isShort = ({ s, t, isIn }, s0, s1, k) => { if (!isIn) return true; const p = spot(ends(s0, k), t), q = spot(ends(s1, k), t), h = apart(p, q); return s === s0 || s === s1 ? h <= least : along * h <= gap(p, q); };
@@ -160,7 +196,7 @@ export function rowsOnSheet(M, X, hand) {
   }
   /**
    * Where the lines are on the sheet: from the left end each corner near the one before it. Past a knot a line has two ways to go on, half a turn apart (round an end of the strip a whole one): `z`, as the row before it goes, and `after`, as the row
-   * after it does, a hair back over that. For what two rows share there is laid in two shapes, and in the picture its far half is where one copy of the ball ends and the next begins.
+   * after it does, a hair back: in the picture that is where one copy of the ball ends and the next begins.
    * An end of the strip has no place: there a line goes straight up as far as TOP, across, and down again.
    */
   function laySheet(lines) {
@@ -169,11 +205,11 @@ export function rowsOnSheet(M, X, hand) {
     lines.forEach((line, i) => {
       if (line.knot < 0) return;
       const { p, knot, z } = line, next = lines[i + 1].z, beyond = (beside) => { const rest = []; for (let j = p.length - 1, by = beside.at(-1); j > knot + up; j--) rest.unshift((by = place(p[j], by))); if (up) rest.unshift(above(rest[0])); return [...z, ...rest]; };
-      const over = beyond(next), [a, b] = [0, -1].map((j) => { const q = over.at(j), [x, y] = back(q, next.at(j)); return [x - q[0], y - q[1]]; }), hair = (c, j) => (j <= knot ? a[c] : 0) + (j >= knot + up ? b[c] : 0);
-      line.after = over.map((q, j) => [q[0] + hair(0, j), q[1] + hair(1, j)]); line.z = beyond(lines[i - 1].z);
+      const over = beyond(next), [u, v] = [0, 1].map((c) => over.at(-1)[c] - next.at(-1)[c]), k = HAIR / (Math.sqrt(u * u + v * v) || 1);
+      line.after = over.map((q, j) => (j > knot ? [q[0] + k * u, q[1] + k * v] : q)); line.z = beyond(lines[i - 1].z);
     });
   }
-  /** The first line and the last are straight, as the rest of the scroll ends there, and a hair over that end. What a line has aside of a straight one fades in over half the width of the band, or as far as to the next knot or to the other end. */
+  /** The first line and the last are those that the rest of the scroll ends on, straight. What a line has aside of a straight one fades in over half the width of the band, or as far as to the next knot or to the other end. */
   function straightenEnds(lines) {
     const far = (s) => { const k = Math.min(Math.floor(s), last - 1); return M.rl[k] + (s - k) * (M.rl[k + 1] - M.rl[k]); }, stops = lines.filter((l, i) => l.knot >= 0 || !i || i === lines.length - 1);
     const asides = [[stops[0], stops[1]], [stops.at(-1), stops.at(-2)]].map(([{ s, t, z }, next]) => {
@@ -184,8 +220,7 @@ export function rowsOnSheet(M, X, hand) {
       const w = 1 - Math.abs(far(line.s) - from) / long;
       if (w > 0 && line.knot < 0) line.z = line.z.map((z, j) => { const o = of(line.t[j]); return [z[0] + w * o[0], z[1] + w * o[1]]; });
     }
-    // (but for a tip of the scroll, which has nothing beyond)
-    for (const [line, { z }] of [[lines[0], lines[1]], [lines.at(-1), lines.at(-2)]]) { const [a, b] = [line.z[0], line.z.at(-1)]; line.z = line.s > 0 && line.s < last ? [back(a, z[0]), back(b, z.at(-1))] : [a, b]; line.t = [0, 1]; line.p = [line.p[0], line.p.at(-1)]; }
+    for (const line of [lines[0], lines.at(-1)]) { line.z = rung(line.s); line.t = [0, 1]; line.p = [line.p[0], line.p.at(-1)]; }
   }
 
   // ---- the rows
@@ -206,6 +241,7 @@ export function rowsOnSheet(M, X, hand) {
     for (let k = from; k < to; k++) { const q = knotBy(k); if (q && !knots.some(({ s }) => Math.abs(s - q.s) < SNAP)) knots.push(q); }
     const lines = linesAlong(from, to, knots).map((line) => lineAt(line, knots));
     laySheet(lines);
+    for (const { s, z } of lines) if (s > from && Number.isInteger(s)) { L.set(z[0], 2 * at(M.tip + s)); L.set(z.at(-1), 2 * at(M.tip - s)); }
     straightenEnds(lines);
     for (let i = 0; i + 1 < lines.length; i++) row(lines[i], lines[i + 1], cells);
   };

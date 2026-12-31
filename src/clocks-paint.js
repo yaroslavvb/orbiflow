@@ -7,7 +7,7 @@ import { clockInk } from './ink-palette.js';
 import { SIZES, FADES, FLAT_PX, sizeOf, sizePx } from './clocks-layout.js';
 import { band, stamp, canonPoints } from './clocks-outline.js';
 import { roundPiece } from './clocks-pieces.js';
-import { cellsInto } from './clocks-rows.js';
+import { piecesInto } from './clocks-rows.js';
 import { sized, whenEmptied } from './print-canvas.js';
 
 const TAU = 2 * Math.PI;
@@ -185,8 +185,7 @@ function paintSlices(g, items, b, k, emptyRgb, frontFactor) {
     for (const it of items) {
       const M = SCROLLS[it.lod], sl = k.sweep[it.lod].slices[si];
       if (!sl) continue;
-      if (it.cells) { any = cellsInto(to.of(it.at), it.cells, sl.r0, sl.r1) || any; continue; }
-      if (frontFactor * (it.px || 0) < 0.4) continue;
+      if (!it.cells && frontFactor * (it.px || 0) < 0.4) continue;
       const pad = b < 0 ? 0.35 * (sl.r1 - sl.r0) : 0;
       const sLo = sl.dir < 0 ? Math.max(0, sl.r0 - pad) : sl.r0;
       const sHi = sl.dir > 0 ? Math.min(M.rl.length - 1, sl.r1 + pad) : sl.r1;
@@ -197,9 +196,9 @@ function paintSlices(g, items, b, k, emptyRgb, frontFactor) {
     if (overSlice) fillInsideOut(g, overSlice);
   }
 }
-/** Of each stretch of its ladder that the chart shows of a scroll, the part between the places from and to, into the path; of its cells by a fold of a sheet the same. One that lies over a globe's far point is told to `over`: it is drawn by itself, inside out. → was any laid? */
+/** Of each stretch of its ladder that the chart shows of a scroll, the part between the places from and to, into the path; one of which some is cut into cells by a knot of a sheet goes in whole (clocks-rows.js). One that lies over a globe's far point is told to `over`: it is drawn by itself, inside out. → was any laid? */
 function layParts(path, it, M, from, to, over) {
-  if (it.cells) return cellsInto(path, it.cells, from, to);
+  if (it.cells) return piecesInto(path, it, M, from, to);
   const { runs } = it;
   let any = false;
   for (let r = 0; r < runs.length; r += 2) {
@@ -213,7 +212,7 @@ function layParts(path, it, M, from, to, over) {
 }
 /** The full parts of these scrolls (`b`: as paintSlices has it; `share`: as fillSizes has it). `keeps`: another picture of them comes, with the fronts a little farther on (layKept). */
 function paintFull(g, items, b, k, share, frontFactor, keeps) {
-  // (the cells round a branch point end on the very line that the band's other pieces end on: all of a picture's go into one path, where nothing shows between two that share a line)
+  // (all of a picture's go into one path, that no place of a scroll is filled twice: past a branch point two tiles lie a hair over each other, clocks-rows.js)
   const to = onePath(g, items);
   let over0 = null;
   for (const it of items) {
@@ -253,7 +252,7 @@ function layKept(path, it, M, lo, hi) {
   if (!it.kept || !(at > 0 && at < last)) return false;
   if (it.kept.to !== to) { it.kept = { to, part: new Path2D() }; layParts(it.kept.part, it, M, fromFoot ? 0 : at, fromFoot ? at : last); }
   path.addPath(it.kept.part);
-  // (of cells the two lie a hair over each other: clocks-rows.js, HAIR)
+  // (of one with cells the two lie a twentieth of a rung over each other: by a branch point a rung is long and bent)
   const hair = cells ? 0.05 : 0;
   layParts(path, it, M, fromFoot ? at - hair : lo, fromFoot ? hi : at + hair);
   return true;
