@@ -138,6 +138,11 @@ test('the window stays where it has all that the figure reads, in the part of it
       assert.equal(J.frames(120, zoom, { ...more, wornWithin: [1, 1] }).window, 0, `${sig}, all of the disc`);
     } finally { J.end(); }
   }
+  // (nor has a small one, whose piece has fewer cells than it could: for some hours of that day ∗642 had one, over ink that was a pixel to a cell)
+  for (const sig of ['*642', '248']) {
+    const J = jetsOn(sig), { zoom, more } = pictureOn(sig, J);
+    try { const { window, grid } = J.frames(90, zoom, { ...more, worn: 1408 }); assert.ok(window === 0 && grid === 1408, `${sig}: a window, ${window}, over ${grid} cells`); } finally { J.end(); }
+  }
 });
 
 test('nothing of it is on a phone, a tablet or another card: there the figure asks for none, and the engine is as it was', () => {

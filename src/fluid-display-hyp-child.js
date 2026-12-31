@@ -12,6 +12,7 @@ import { computeHypChildPlan, discDetailRadius, halfPlaneOf, HYP_WIN_OPAQUE, rea
 import { WIN_BAND, WIN_DISC, freshWindow } from './fluid-hyp-window.js';
 import { computeViewportPptGrid, windowGain } from './fluid-ppt.js';
 import * as plan from './plan-fluid-render.js';
+import { isMostInk } from './plan-surface.js';
 import { hypZoomDyeRes } from './plan-fluid-parts.js';
 import { stepChildLifecycle, applyChildStep, gridOfWhole } from './fluid-display-child.js';
 import { UHP_ID, BAND_ID } from './chart-ids.js';
@@ -175,10 +176,11 @@ function askHypWindow(ctx, frame, M, hypPlan, parentGridH, lowTierH, hypWasActiv
   plan.hypChildEnter(ctx.dev, sWant, hypChildEnterOut);
   // (a figure that wears the picture is read off several copies of the piece, and the window lies over one of them: where it went from that one to the next a stream's side had teeth, and beside the window the ink was smeared, for the
   //  piece's own goes the cheap way under one, plan-fluid-step.js, parentStep. So there is none for it, and its own ink is finer: plan-surface.js, coatInk. Until Tue 29 Dec 2026 oo and 22f had one)
-  // (but there is one where it has all that the figure reads, and ink much finer than the piece could have for it: f× and 23f, whose funnels take most of the piece's box, had 2 and 3 px of the screen to a texel with it, and 7 without)
+  // (but there is one where it has all that the figure reads, and ink much finer than the piece could have for it: f× and 23f, whose funnels take most of the piece's box, had 2 and 3 px of the screen to a texel with it, and 7 without. Not where the
+  //  piece could have more: the picture of a small shape, ∗642, is of a small part of the plane, over which a window's ink is finer than anybody sees)
   if (ctx.worn) {
     const halves = halvesOf(hypPlan, wantHalfR), hasAll = ctx.wornWithin.every((far, k) => far <= HYP_WIN_OPAQUE * (halves?.[k] ?? wantHalfR) + 1e-6);
-    ctx.windowHasAll = hypFlagOn && !lowTierH && hasAll && (sWant.winGain * DYE_RES) / ctx.wornAsks >= MUCH_FINER;
+    ctx.windowHasAll = hypFlagOn && !lowTierH && hasAll && isMostInk(ctx.wornAsks) && (sWant.winGain * DYE_RES) / ctx.wornAsks >= MUCH_FINER;
     hypChildEnterOut.wantHypEnter = hypChildEnterOut.wantHypStay = ctx.windowHasAll;
     hypChildEnterOut.syncEnterPptH = hypChildEnterOut.syncExitPptH = 0;
   }

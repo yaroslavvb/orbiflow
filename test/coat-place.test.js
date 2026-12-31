@@ -141,7 +141,7 @@ function stand(sig, kind, { dec = false, card = 'desktop_high', level = 0 } = {}
   const stage = { setTorusUnfold: (f) => told.frames.push(f), setSkin() {}, setTorusTile() {}, keepLast: () => { told.kept++; }, card: () => card, eye: () => [0.3, 0.3, 0.9], figurePx: () => 850 };
   // (as large as the page's style makes it: page.css, .slot-small)
   const slot = {}, size = () => { const width = parseFloat(slot['--worn']) || 580; return { left: 0, top: 0, width, height: parseFloat(slot['--worn-high']) || width }; };
-  const stage2 = { querySelectorAll: () => [], getBoundingClientRect: size, parentElement: { style: { setProperty: (name, v) => { slot[name] = v; } } } };
+  const stage2 = { querySelectorAll: () => [], querySelector: () => null, getBoundingClientRect: size, parentElement: { style: { setProperty: (name, v) => { slot[name] = v; } } } };
   const print = createTorusPrint({ stage, stage2, disc, page, isDark: () => true, flowPiece: () => told.piece ?? null, level: () => told.level });
   print.reset('paint', 1); print.paint(true); told.piece = buildFluidDomain(m);
   return { print, told, page, m, size, disc, frame: () => told.frames.at(-1), /** where the next picture is seen from */ from: () => print.through(() => m.st.view, () => m.st.view) };
@@ -186,6 +186,15 @@ test('what is painted at a place of the stage is what the figure reads there, on
     assert.ok(lo.every((v) => v > 0.005) && hi.every((v) => v < 0.995) && Math.max(hi[0] - lo[0], hi[1] - lo[1]) > 0.9, `${name}: from ${lo.map((v) => v.toFixed(3))} to ${hi.map((v) => v.toFixed(3))}`);
   }
   assert.ok(longer >= 8, `${longer} of them are longer than high, or higher than long`);
+});
+
+test('the next surface finds the stage as it wants it: the donut, which makes its tile itself, a square one, and another print one as wide as its pane', () => {
+  // (for some hours of Wed 30 Dec 2026 o came after \u2217\u00d7 on a stage of 410 by 820 px, and had 2.3 px of the screen to one for 1.7)
+  for (const sig of ['*x', '226', '23i']) {
+    const s = stand(sig, 'jets'), { width, height } = s.size(); assert.ok(width !== height, sig);
+    s.page.view.m = makeModel(parseSignature('o')); s.print.reset('paint', 1); s.print.paint(true); assert.deepEqual([s.size().width, s.size().height], [580, 580], `o after ${sig}`);
+    const t = stand(sig, 'jets'); t.page.print.kind = 'chain'; t.print.reset('paint', 1); t.print.paint(true); assert.deepEqual([t.size().width, t.size().height], [580, 580], `the Chain after the Jets on ${sig}`);
+  }
 });
 
 test('with the scissors on it is the small pane\'s picture, which is in sight; the shape goes on with the one that it wears until the other is there, and one that has a name with nothing over it, for it is on its way through the pane', () => {
@@ -254,6 +263,15 @@ test('the closed figure asks for a finer ink under a flow, with the scissors on 
   const { print, m } = stand('oo', 'jets'); whole(makeOpen(m)); print.unfold({ t: 1, tile: 0 }); print.paint(true); assert.equal(print.inkAsked(), 2048, 'shut as yet');
   print.unfold({ t: 0.6, tile: 0 }); print.paint(true); assert.equal(print.inkAsked(), 0, 'on its way');
   for (const sig of ['632', '432']) assert.equal(stand(sig, 'jets').print.inkAsked(), 0, sig);
+});
+
+test('as another surface is chosen its figure asks for what it needs, whatever the one before asked of its piece in the picture before it was there', () => {
+  const cells = (sig) => { const s = stand(sig, 'jets'); return s.print.inkAsked(); }; let others = 0;
+  for (const [was, sig] of [['22ii', '24i'], ['oii', '24i'], ['*642', 'ooo'], ['*3333', '23i'], ['xxx', '*2223']]) {
+    const s = stand(was, 'jets'); s.print.inkAsked(); s.page.view.m = makeModel(parseSignature(sig)); s.told.piece = buildFluidDomain(s.page.view.m);
+    const between = s.print.inkAsked(); s.print.reset('paint', 1); s.print.paint(true); assert.equal(s.print.inkAsked(), cells(sig), `${sig} after ${was}`); others += between !== cells(sig);
+  }
+  assert.ok(others > 0, 'in one of them the one before asks for another number');
 });
 
 test('the fluid is told of the place for as long as the closed figure stands there alone and wears a flow that is the same in every copy; and no more where its ink would be no finer there, or no piece can be had', () => {

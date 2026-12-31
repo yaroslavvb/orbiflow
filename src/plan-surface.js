@@ -62,6 +62,8 @@ export function coatInk(gpuClass, webkit, tier, asks) {
   const all = (!webkit && INK[gpuClass]) || null;
   return !all || !(asks > 0) ? 0 : Math.min(LEVELS[Math.min(tier, LEVELS.length - 1)], all.find((n) => asks <= SOFT * n) ?? all.at(-1));
 }
+/** Is that the most that a shape can have? Then a window of finer ink may be worth more to it (fluid-display-hyp-child.js). */
+export const isMostInk = (cells) => cells >= INK.desktop_high.at(-1);
 
 /**
  * The Pattern has its window again where it is brought nearer, and that takes the ink that it begins with from the piece: so the piece has its finer ink until the window is as good as whole (`shown`: how much of it is there, 0 to 1), but no

@@ -202,7 +202,7 @@ const drawnInGl = (layer) => ['chain-gl', 'fluid-gl', 'waves-gl'].some((c) => la
 // flowPiece: the piece of the surface that the fluid has its ink on (fluid-domain.js), or null;   level: the level of the quality
 // isPaneSeen: is the Pattern in sight in a pane of its own, beside the figure (page-layout.js, shown2)?
 export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange, paneDraws = () => false, fluidAlone = () => false, isAwaited = () => false, onPaint = () => {}, onLines = () => {}, busy = () => false, ownChart = () => '', marked = () => false, drawApart = null, inks = () => '', scrollReach = () => 0, scrollsWorn = () => null, layPattern = null, flowPiece = () => null, level = () => 0, isPaneSeen = () => true }) {
-  let tile, ctx, shape = null, cell = null, shapeView = null, shapeRoot = 0, seen = null, shown = null, journey = null, zoom = 1, off = MIDDLE, rule = null, drawnAt = 0, seenFrom = null;
+  let tile, ctx, shape = null, cell = null, shapeView = null, shapeRoot = 0, shapeOf = null, seen = null, shown = null, journey = null, zoom = 1, off = MIDDLE, rule = null, drawnAt = 0, seenFrom = null;
   // A print that is a picture, on a surface of the disc. near: the figure read off the copies nearest the picture's middle
   // (printed-near.js; null where it lies nearest as it is), asked at the view `askedAt`; same: was the pattern the same in every
   // copy then; laid: how the stage stands for the picture that is drawn next (layOut), and worn: how it stood for the one that the figure wears.
@@ -219,7 +219,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     // (its side is asked for here alone, and not in every frame: it is another one as the scissors come and go, and with the pane that it is to be as wide as)
     const near = now && !!hand && finer, as = now ? `${page.layout.decomposing}|${paneSide()}|${screenDensity()}|${near}|${sidesNow() ?? ''}` : '', was = wide;
     if (as === read && !anew) return false;
-    if (now) widen();
+    // (the donut under a flow makes its tile itself, off a stage as wide as it is: what a shape before it was laid with goes)
+    if (now || fluidCell()) widen();
     side = now ? acrossOf(stage2.getBoundingClientRect(), sidesNow()) : 0;
     // (and on a screen with one pixel to a CSS pixel half as many do)
     const k = side > 0 ? (near ? FINEST : coatPixels(stage.card?.(), begunLate()) || 2 * plainSide()) * screenDensity() / (2 * side) : 0;
@@ -249,7 +250,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     wide = `${px} ${high}`;
   }
   /** The two sides that a flow's picture is laid with (coat-place.js, laidOver); null: it is a square, or the pane. */
-  const sidesNow = () => laid?.cell?.sides ?? null;
+  const sidesNow = () => (fluidCell() ? null : laid?.cell?.sides ?? null);
   /** How wide it is; and where a flow's picture is laid longer than high, or higher (`sides`), the side of the square one that these are told by. */
   const acrossOf = ({ width = 0 } = {}, sides = null) => (sides ? width / sides[0] : width);
   /** How wide the stage is where nothing says another width (page.css, .slot-small). */
@@ -606,8 +607,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const mesh = flowsAlike() && isShut() ? shape.mesh.at(1) : null, piece = mesh && flowPiece();
     if (piece?.kind !== 'H' || piece.tc || !piece.domHalf) return 0;
     // (once for a piece and a drawing: under a slider that has another mesh in every picture, as large as the one before, and to ask each time took the script a half to one and a half ms of it)
+    // (and for a surface: as another one is chosen the fluid may be on its piece a picture before its figure is there, and what the one before asked of that piece is not to stay. 24∞ had 1408 cells for 2048 after 22∞∞)
     const as = `${shape.id}|${!!shape.figure}`;
-    if (asks?.piece !== piece || asks.as !== as) asks = { as, piece, n: inkAsks(mesh, wayToPiece(piece), piece, pxOf(mesh), toEye()) };
+    if (asks?.piece !== piece || asks.as !== as || asks.of !== shapeOf) asks = { as, of: shapeOf, piece, n: inkAsks(mesh, wayToPiece(piece), piece, pxOf(mesh), toEye()) };
     // (under the scissors the picture is the small pane's, and is the coarser of the two by far: it has as many as on the next level)
     return coatInk(stage.card?.(), begunLate(), Math.max(level(), page.layout.decomposing ? 1 : 0), asks.n);
   }
@@ -786,7 +788,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (painted && isDonut() && (shape?.figure?.isLent ? !wasCut : wasLent) && !alike(model)) stage.keepLast?.();
     // (a surface that is said to wear its print and has no figure for it after all is drawn bare. The donut has a shape of its own under the scissors alone, body-torus.js: else the stage knows it by its cell)
     if (!shape && isPainted(id)) cell = null;
-    shapeView = seen = model.st?.view; shapeRoot = model.st?.root;
+    shapeView = seen = model.st?.view; shapeRoot = model.st?.root; shapeOf = model.st?.pants;
     near = askedAt = laid = worn = null; noParts();
     const bare = dress() || !cell || !painted;
     if (!bare) { asked = scrollsAsked(); scrolls = workOut(shape); }
