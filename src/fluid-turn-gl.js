@@ -63,6 +63,8 @@ const EARLIER = HALF_STEP;
  * TURN_FLOWS pictures of the flow between them waits for the first step at which its third of that time has gone by. (Even steps may be twice as long)
  */
 const REACH = STRETCHES / STRETCH;
+/** Where no step has come for so many times between two pictures of the ink the film has a hole, and begins anew. */
+const HOLE = 4;
 /** No jets: a film whose walk lays nothing on its way. */
 const NO_JETS = Object.freeze({ jets: [], wells: [] });
 /** The two pictures of a place of the ring that a known film lays (createRing, layFilm). */
@@ -258,7 +260,7 @@ function createRing({ gl, createFbo, forgotten }) {
   /** How often a second the jets laid their ink from the picture a to the picture b. */
   const pace = (a, b) => (times[b] - times[a] > 1e-6 ? (given[b] - given[a]) / (times[b] - times[a]) : 60);
   /**
-   * The ink of the picture `at`: the film's own, by the walk to the picture `as` from the one before that. (`as` is `at` itself, or the same moment of another period: walkInk.) `src`: the fluid's ink (on the ball its cube), which is taken where there is none before;
+   * The ink of the picture `at`: the film's own, by the walk to the picture `as` from the one before that. (`as` is `at` itself, or the same moment of another period: walkInk.) `src`: the fluid's ink (on the ball its cube), which is taken where there is none before (or where that has rested, a layer of the last frame's, which lies as the film does);
    * `strokes`: what a hand has drawn since that one, or null. By the programs `shot`, `grow` with `growFree`, and `keep`; `from(u, ofInk)`: what the first is told of where they stand (onPage), `aim(ways)`: gives what tells a program of the walk of the piece, of the winds and of what the
    * mouths have laid; `laidAfter(t, every, out)`: that. Gives whether there was room.
    */
@@ -269,7 +271,7 @@ function createRing({ gl, createFbo, forgotten }) {
     const on = dt > 0 && dt < REACH * every + 1e-6 && ownOf[0] === before && !!inked[before] && !!laid[before];
     let its = null;
     // (the picture before keeps its size: it is read between its own texels)
-    try { ink[at] = sized(ink[at], () => eightBits(gl, createFbo, inkSides, wrap)); own[0] ||= ofInk(ctx, wrap); own[1] = depths.under(sized(own[1], () => ofInk(ctx, wrap))); its = on && !strokes ? own[0] : onPage(ctx, shot, on ? strokes : src, wrap, from); } catch { return false; }
+    try { ink[at] = sized(ink[at], () => eightBits(gl, createFbo, inkSides, wrap)); own[0] ||= ofInk(ctx, wrap); own[1] = depths.under(sized(own[1], () => ofInk(ctx, wrap))); its = on && !strokes ? own[0] : !on && src.isLayer ? src : onPage(ctx, shot, on ? strokes : src, wrap, from); } catch { return false; }
     if (!ink[at]) return false;
     const fade = fadeOf(ctx), ways = [{ ink: on ? before : as, since: dt, next: -1 }];
     if (on) fades[before] = fade;
@@ -335,6 +337,8 @@ function createRing({ gl, createFbo, forgotten }) {
     begun: () => count > 0,
     /** Whether the newest picture is to have its ink. */
     wantsInk: () => stays && hasInk(newest),
+    /** Whether a step that ends at that clock goes on with the film there is (keepFlow). */
+    goesOn: (clock) => count > 0 && clock - times[newest] <= HOLE * every,
     hasRun: () => count >= 3,
     comesRound: () => covered(false) >= need,
     /** Whether it is being found, by a solve: the picture stands till then (fluid-turn-solve.js). One that is known is there in half a second. */
@@ -367,7 +371,7 @@ function createRing({ gl, createFbo, forgotten }) {
     /** The flow as it is now, kept. Gives whether there is a picture for it. (At the clock of the newest that one is taken again: a step in two parts, a stroke on a stopped print. It stays if it was to stay.) */
     keepFlow(ctx, shot, from, clock, wrap) {
       const apart = every / TURN_FLOWS;
-      if (count > 0 && clock - times[newest] > 4 * every) forget();                  // (a hole in the film: it starts again)
+      if (count > 0 && clock - times[newest] > HOLE * every) forget();               // (a hole in the film: it starts again)
       if (!stacks(ctx, wrap)) return false;
       const later = !count || clock - times[newest] > 1e-6;
       if (!count || (stays && later)) { newest = (newest + 1) % slots; count = Math.min(slots, count + 1); inked[newest] = drawn[newest] = 0; }
@@ -498,12 +502,14 @@ function createRing({ gl, createFbo, forgotten }) {
  *   setJets(set)              the jets themselves (jets.js, buildJets): what the film's walk lays on its way is what they lay (none: nothing)
  *   setBand({ ink, own, flow })   for a look at what each brings to a picture (`orbiflow.jetsTurn({ band: { ink: 0 } })`): so much is shown of the ink that is going to
  *                             be caught and of the ink that was blown, and so much of the film's flow is in the wind. Nothing in the page sets them.
+ *   hasBoth(ctx, turn, domain), goesOn(ctx, turn, domain)   whether a frame has both inks of this moment from the film, and whether a step up to it goes on with the film there is: neither draws (fluid-gl-film.js, readUnseen)
+ *   leaveInk(ctx, domain)     what the last frame showed of the two inks becomes the fluid's own, which had rested meanwhile. `leaving()` is told before the pictures of them go
  *   made()                    its programs are all there
  *   isStuck(ctx, turn, domain)   the card cannot do it on this piece, and nothing will change that (another piece is tried anew)
  *   stats()                   { on, ready, covered, need, kept, slots, inkSides, velRes, shownSides, bytes, gain, wind, far, shown, shots, bakes, misses, problem, stuck, `inkRes`: how many texels a side the film's pictures of the ink have in the
  *                             mean, and `lag`: how long ago the film's moment was (tc-turn.js, turnLag) }
  */
-export function createTurnGL({ gl, program, free = program, createFbo }) {
+export function createTurnGL({ gl, program, free = program, createFbo, leaving = () => {} }) {
   const programs = waitedPrograms(program), frees = waitedPrograms((name) => free(name, ring.isFinding())), say = onlyNews(gl), mouths = createMouths({ gl, createFbo, say });
   let films = true, clock = 0, gain = 0, nozzle = 0, jets = NO_JETS, on = false, made = false, baked = false, stuck = false, problem = '', filmKey = '';
   let shown = 0, bakes = 0, misses = 0, own = null;
@@ -865,7 +871,7 @@ export function createTurnGL({ gl, program, free = program, createFbo }) {
     const ball = ballOf(ctx, domain), from = ball ? ball.source() : { ink: ctx.dyeFbo.read, aim: null };
     const parts = { shot: programFor('shot', ball), grow: programFor('grow', ball), growFree: freeFor('grow'), keep: programFor('keep', ball) };
     const sides = ring.inkSides(), aim = (ways) => { const { tell } = walkOf(ctx, domain, ball, ways); return (u) => { tell(u); setBeside(u, domain, ball, sides.map((n) => BESIDE.film / n)); }; };
-    const done = by(ctx, parts, from.ink, drawn, wrapOf(gl, domain), from.aim, aim, mouths.laidAfter);
+    const done = by(ctx, parts, ctx.isInkOld?.() && blownFbo ? blownFbo : from.ink, drawn, wrapOf(gl, domain), from.aim, aim, mouths.laidAfter);
     // (one that begins the film has the fluid's own ink, and so all that a hand has drawn as well)
     hadAt = clock;
     // (while the print runs their picture stays as long as the film has a stroke in it, some seconds after the last: 57 MB on 432, and a hand that draws in strokes would wait for them at each. On a print that stands it stays)
@@ -910,10 +916,13 @@ export function createTurnGL({ gl, program, free = program, createFbo }) {
     const sides = sidesOf(ctx, turn, domain, ball).shown, dims = `${sides}|${df.internal}|${df.type}|${wrap}|${ball ? 'S' : ''}`;
     layerPiece = filmKey;
     if (caughtFbo && dims === layerDims) return true;
+    // (the last ones go when the next are there: where the card has no room for these, what those show is all there is of the ink. fluid-gl-film.js, renewInk)
+    const next = [];
+    while (next.length < (ball ? 2 : 3) && next.at(-1) !== null) next.push(pictureOf(sides, df, wrap));
+    if (next.includes(null)) { freeTargets(gl, next); return false; }
     freeLayers();
-    blownFbo = pictureOf(sides, df, wrap); caughtFbo = blownFbo && pictureOf(sides, df, wrap);
-    if (caughtFbo && !ball) pieceFbo = pictureOf(sides, df, wrap);
-    if (!caughtFbo || (!ball && !pieceFbo)) { freeLayers(); return false; }
+    [blownFbo, caughtFbo, pieceFbo = null] = next;
+    blownFbo.isLayer = true;
     layerDims = dims; layerSides = sides;
     return true;
   }
@@ -985,18 +994,18 @@ export function createTurnGL({ gl, program, free = program, createFbo }) {
     return true;
   }
 
-  /** What the picture is told of the two inks: the layers, on the units from `unit` on, and how much is shown of each. */
-  function setMeeting(u, unit) {
+  /** What the picture is told of the two inks: the layers, on the units from `unit` on, and how much is shown of each; and how much of the film there is (`much`). */
+  function setMeeting(u, unit, much = gain) {
     say.uniform1i(u.uBlown, blownFbo.attach(unit)); say.uniform1i(u.uCaught, caughtFbo.attach(unit + 1));
     say.uniform2f(u.uMuch, clamp01(band.own), clamp01(band.ink));
-    say.uniform1f(u.uGain, gain);
+    say.uniform1f(u.uGain, much);
   }
-  /** The picture of a flat or a hyperbolic piece, of its two layers. */
-  function overPiece(ctx, domain, { own: its, stars, shine }) {
-    const { prog, u } = programFor('show'), out = pieceFbo;
+  /** The picture of a flat or a hyperbolic piece, of its two layers; `out`: another than the one that is shown; `much`: how much of the film is in it. */
+  function overPiece(ctx, domain, { own: its, stars, shine }, out = pieceFbo, much = gain) {
+    const { prog, u } = programFor('show');
     gl.useProgram(prog);
     say.uniform1i(u.uOwn, its.attach(0));
-    setMeeting(u, 1);
+    setMeeting(u, 1, much);
     setPiece(ctx, u, domain, null); setBeside(u, domain, null, besideLayer(BESIDE.shown));
     // (where a place beside a piece of the hyperbolic plane comes home. A flat one asks no table, and its sampler is told the unit of a picture that stands there anyhow)
     const home = domain.kind === 'H' ? lutHome.attach(4) : 1;
@@ -1038,6 +1047,18 @@ export function createTurnGL({ gl, program, free = program, createFbo }) {
     return out;
   }
 
+  // ---- while the film is all that is seen (fluid-gl-film.js, readUnseen)
+
+  const isOf = (ctx, turn, domain) => on && baked && !stuck && keyOf(turn, pieceKey(ctx, domain)) === filmKey;
+  /** The ink that the fluid carries by itself has rested for as long as a film was shown alone, and is seen again or read: what the last frame had, both inks as they met there and without a star, is it from now on. (No frame has been drawn since the last of the film's: the two layers are that one's.) */
+  function leaveInk(ctx, domain) {
+    const ball = ballOf(ctx, domain);
+    if (!caughtFbo || layerPiece !== filmKey) return;
+    if (ball) { const p = programFor('show', ball), { u } = p; ball.takeInk(p, () => { setMeeting(u, 1, 1); mouths.tellPartner(u, 3); say.uniform1f(u.uFine, ball.fine()); }); return; }
+    overPiece(ctx, domain, { own: ctx.dyeFbo.read, stars: null, shine: 0 }, ctx.dyeFbo.write, 1);
+    ctx.dyeFbo.swap();
+  }
+
   // ---- letting go, and what it says
 
   /** The tables, the wind and the layers are gone from the card, or let go of. */
@@ -1049,6 +1070,7 @@ export function createTurnGL({ gl, program, free = program, createFbo }) {
   }
   /** Every picture of the film, given back. */
   function letGo() {
+    leaving();
     letStrokes();
     ring.drop();
     freeTargets(gl, [lutSim, lutHome, windFbo, blownFbo, caughtFbo, pieceFbo]); depths.free();
@@ -1060,7 +1082,9 @@ export function createTurnGL({ gl, program, free = program, createFbo }) {
   const bytes = () => ring.bytes() + (ballHeld ? ballHeld.bytes() : 0) + 4 * texelsOf(windFbo) + 8 * (texelsOf(blownFbo) + texelsOf(caughtFbo) + texelsOf(pieceFbo) + (strokes ? strokes.texels : 0)) + 16 * (texelsOf(lutSim) + texelsOf(lutHome)) + depths.bytes() + mouths.bytes();
 
   return {
-    wind, ink: inkStep, show, strokes: strokesOf, read, give, walk,
+    wind, ink: inkStep, show, strokes: strokesOf, read, give, walk, leaveInk,
+    hasBoth: (ctx, turn, domain) => isOf(ctx, turn, domain) && !!ring.now(clock) && !!ring.inkAt(turn, clock),
+    goesOn: (ctx, turn, domain) => films && isOf(ctx, turn, domain) && ring.goesOn(clock),
     layers: () => (layersOut.caught ? layersOut : null),
     setFilms(k) { if (films && !k) ring.forget(); films = k; },
     setClock(t, given) { if (Number.isFinite(t)) { if (t < clock - 1e-6) ring.forget(); else if (t > clock + 1e-6) ring.gave(given); clock = t; } },

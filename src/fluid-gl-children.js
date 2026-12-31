@@ -34,6 +34,8 @@ export function installChildren(ctx) {
       ...(extraOpts || null),
     });
     if (z && typeof z.setTuning === 'function') z.setTuning({ velFade: ctx.velFade, dyeFade: ctx.dyeFade, curl: ctx.curlStrength, viscosity: ctx.viscosity, seep: ctx.seepRate, seepCap: ctx.seepCap, multiscale: ctx.multiscale });
+    // (one that is made while a film is all that is seen of the ink begins with what shows that, and lays none of its own: fluid-gl-film.js, readUnseen)
+    if (ctx.unseen) { z.showFilm(null, ctx.simTime, true); z.setUnseen(true); }
     ctx.setVp(0, 0);
     return z;
   });

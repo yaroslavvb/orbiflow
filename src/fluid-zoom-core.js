@@ -203,9 +203,9 @@ export function snapHalfSpan(wantHalfR, prevHalfR = 0, octSteps = 6, upperHyst =
 
 /**
  * A window's state, what the three windows answer alike (methods: the window adds its own; `onInvalidate`: what it forgets besides),
- * and whether the window has a picture (stands: its programs are made, it is open, and it has been filled).
+ * and whether the window has a picture (stands: its programs are made, it is open, and it has been filled). `film`: what shows a film of its two inks here (createZoomFilm).
  */
-export function createZoomState(rt, { simRes, dyeRes, minDwellS, activeCutoff }) {
+export function createZoomState(rt, { simRes, dyeRes, minDwellS, activeCutoff, film }) {
   const st = {
     valid: false,
     active: false,
@@ -223,6 +223,8 @@ export function createZoomState(rt, { simRes, dyeRes, minDwellS, activeCutoff })
     multiscale: true,
     domainKey: null,
     pendingTransition: null,
+    // While a film is all that is seen of the ink (fluid-gl-film.js, readUnseen) the window is placed, comes in and counts its steps, and its own ink rests: that is not laid, carried nor moved along, and is old from there on. The window has moved since its last frame: what that showed lies elsewhere.
+    unseen: false, isOld: false, isMoved: false,
   };
 
   const stands = () => rt.isReady() && st.active && st.valid;
@@ -254,6 +256,9 @@ export function createZoomState(rt, { simRes, dyeRes, minDwellS, activeCutoff })
       matchesDomain: domain => st.domainKey === domain.key,
       isActive: () => stands() && (st.blendAlpha >= activeCutoff || st.targetBlend > 0.001),
       needsStep: () => st.needsStepAfterShift,
+      /** (Until the card has made the program by which the film is shown here the window's own ink is what is seen.) */
+      setUnseen(is) { st.unseen = !!is && film.isMade(); },
+      isUnseen: () => st.unseen,
       blendWeight: () => (stands() ? st.blendAlpha : 0),
       detailWeight: () => (stands() ? detailWeightNow(st.detailTimer) : 0),
       dyeTex: () => { const d = rt.getFbos().dye; return d ? d.read : null; },
@@ -267,7 +272,7 @@ export function createZoomState(rt, { simRes, dyeRes, minDwellS, activeCutoff })
       invalidate() {
         st.valid = false; st.active = false; st.blendAlpha = 0; st.targetBlend = 0;
         st.detailTimer = 0; st.stateAge = minDwellS; st.needsStepAfterShift = false;
-        st.domainKey = null; st.pendingTransition = null;
+        st.domainKey = null; st.pendingTransition = null; st.unseen = st.isOld = false;
         rt.setLastFbo(null);
         onInvalidate();
       },

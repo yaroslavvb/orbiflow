@@ -122,14 +122,14 @@ export function createSphereSplats(gl, ball, { targets, folds, programs }) {
   }
 
   const isOne = (pkt) => !!pkt && pkt.kind === 'S' && copiesOf(pkt).length > 0;
-  /** The splats of a step: the ink, in passes of dyeMrtW faces, which the flow carries for `inkFor` seconds from one lay to the next, then the pushes, in passes of simMrtW. `flowOnly`: the ink stands still, and only a pencil lays any. `beside`: how far beside the piece the ink is read then. */
-  function lay(splats, simMrtW, dyeMrtW, velPace, flowOnly = false, inkFor = 0, beside = 2) {
+  /** The splats of a step: the ink, in passes of dyeMrtW faces, which the flow carries for `inkFor` seconds from one lay to the next, then the pushes, in passes of simMrtW. `flowOnly`: the ink stands still, and only a pencil lays any. `beside`: how far beside the piece the ink is read then. `inkRests`: nobody lays any. */
+  function lay(splats, simMrtW, dyeMrtW, velPace, flowOnly = false, inkFor = 0, beside = 2, inkRests = false) {
     const velPkts = [];
     const dyePkts = [];
     for (let i = 0; i < splats.length; i++) {
       const pkt = splats[i];
       if (!isOne(pkt)) continue;
-      if (!flowOnly || pkt.isBrush) dyePkts.push(pkt);
+      if (!inkRests && (!flowOnly || pkt.isBrush)) dyePkts.push(pkt);
       if (!pkt.inkOnly) velPkts.push(pkt);
     }
     // (the ink first: it asks for the flow that has carried it until now, before this step's pushes)

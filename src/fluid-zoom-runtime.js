@@ -465,6 +465,8 @@ function createLateProgram(gl, rt, spec) {
   const beside = rt.hasParallelCompile && !!ext;
   let prog = null, pending = null, failed = false, drawn = false;
   return {
+    /** Is it there, drawn with once? (Nothing is begun by this.) */
+    isMade: () => drawn && !!prog,
     get() {
       if (drawn || failed) return prog;
       try {
@@ -503,7 +505,8 @@ function createLateProgram(gl, rt, spec) {
  *   side()               how many texels a side the picture has that is shown; 0: the ink's
  *   off()                no film is shown: tex(own) is the window's own ink again;  rest(): nor will one be soon
  *   tex(own)             the picture, or `own` where none was made for this frame
- *   intoInk()            the picture is the window's ink from now on: the piece is about to go, and the film with it (fluid-gl-film.js, filmIntoInk)
+ *   intoInk()            the picture is the window's ink from now on: the piece is about to go, and the film with it (fluid-gl-film.js, filmIntoInk). Gives whether there was one
+ *   isMade()             whether the program is there
  *   take()               the program, to be deleted with the runtime's own;  dispose(): nothing is shown
  */
 /** What each of the windows tells it of the film (fluid-turn-gl.js, layers()): the pictures its two inks are read from, on two units from `unit` on, and how large a cell of the film is on them, of the whole (null: the window says so itself). */
@@ -517,6 +520,7 @@ export function createZoomFilm(gl, rt, fs, inkFmt = null) {
   let fbo = null, ok = false, own = null;
   const letOwn = () => { if (own) deleteFbo(gl, own); own = null; };
   return {
+    isMade: late.isMade,
     warm() { late.get(); },
     show(ink, w, h, bind, finer = 0) {
       ok = false;
@@ -543,7 +547,7 @@ export function createZoomFilm(gl, rt, fs, inkFmt = null) {
     off() { ok = false; fbo = null; },
     rest() { this.off(); letOwn(); },
     tex: (ink) => (ok && fbo ? fbo : ink),
-    intoInk() { if (ok && fbo) { const pics = rt.getFbos(); pics.dyeTmpFbo = pics.dye.take(fbo); } this.off(); },
+    intoInk() { const has = ok && !!fbo; if (has) { const pics = rt.getFbos(); pics.dyeTmpFbo = pics.dye.take(fbo); } this.off(); return has; },
     take: () => late.take(),
     dispose() { this.rest(); },
   };

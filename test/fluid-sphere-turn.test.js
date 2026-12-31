@@ -481,6 +481,8 @@ function createCard({ name, most = 8, floats = true, room = Infinity, silent = f
         framebufferTexture2D(_t, at, _target, tex) { onto.at[at - g.COLOR_ATTACHMENT0] = tex; }, framebufferTextureLayer(_t, at, tex) { onto.at[at - g.COLOR_ATTACHMENT0] = tex; },
         checkFramebufferStatus: () => ((!floats && onto?.at[0] && isFloat.has(sizes.get(onto.at[0]).internal)) || sizes.get(onto?.at[0])?.none ? 0x8cdd : g.FRAMEBUFFER_COMPLETE),
         viewport(_x, _y, w, h) { view = `${w} by ${h}`; },
+        // (and nothing is left in a picture of what drew it)
+        clear() { for (const tex of onto ? onto.at.slice(0, onto.n) : []) drewLast.delete(tex); },
         drawArrays() {
           const own = onto ? onto.at.slice(0, onto.n) : [], { tag, samplers } = prog, at = told.get(prog) || {};
           const reads = Object.fromEntries(samplers.map(({ name, type }) => [name, drewLast.get((bound[at[name] || 0] || {})[samples[type]])]));
@@ -697,7 +699,7 @@ test('a stopped print under a hand asks nothing more of the film; an ink of anot
     }
     assert.ok(sides.size === 2, 'the ink had two sides');
     e.f.setDomain(e.on.d, { preserve: true, burst: false, chart: 'globe' });
-    assert.deepEqual(names(frame()), anew, 'the same piece put on again, with its ink');
+    assert.deepEqual([names(e.card.take()), names(frame())], [anew, anew], 'the same piece put on again, with its ink: that had rested, and is what was shown (fluid-gl-film.js, renewInks)');
     e.f.clear();
     assert.deepEqual(names(frame()), anew, 'cleared');
     e.on.chart = 'peirce';

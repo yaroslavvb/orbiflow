@@ -343,15 +343,17 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
       judgeMove();
       comeIn();
       take();
-      if (f.reproject && parentVelTex && parentDyeTex) {
+      const isAnew = f.coldInit || (st.isOld && !st.unseen);             // (or its ink rested while it was shut: fluid-zoom-core.js)
+      if ((f.reproject || isAnew) && parentVelTex && parentDyeTex) {
         const { vel, dye } = rt.getFbos();
+        from.fresh = isAnew;
         const ownTo = ownInkTo(walls.texelOf(parentDyeRes), unitPx);
         // (all that goes into another grid is laid where it lay, as coarse as it was there)
         from.ownTo = f.was ? 1e3 : ownTo;
         finishZoomReproject(
           rt, st, Math.max(grid.simW, grid.simH), f.coldInit, f.coldInit,
           // (another grid of the flow is empty: that is the piece's until the window's next step)
-          dyeOnly ? null : () => { from.fresh = f.coldInit || f.resized; fill(vel, parentVelTex, grid.simW, grid.simH, true, parentDyeRes, from, simTime); from.fresh = f.coldInit; },
+          dyeOnly ? null : () => { from.fresh = isAnew || f.resized; fill(vel, parentVelTex, grid.simW, grid.simH, true, parentDyeRes, from, simTime); from.fresh = isAnew; },
           () => fill(dye, parentDyeTex, grid.dyeW, grid.dyeH, false, parentDyeRes, from, simTime, false, from.ink || dye.read),
         );
         from.ownTo = ownTo;

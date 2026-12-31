@@ -129,7 +129,9 @@ export function showTurnFilm(ctx, child, childOn, need = null, { near = false, f
   const isWindowed = !!window && !!childOn && window.isActive(), shown = ctx.turnShow(need, { near, fine, isWindowed });
   const film = shown ? ctx.turnLayers() : null;
   if (window) {
-    window.showFilm(film && isWindowed ? film : null, ctx.simTime, ctx.currentDomain?.kind !== 'S' || ctx.turnMade());
+    const isShown = window.showFilm(film && isWindowed ? film : null, ctx.simTime, ctx.currentDomain?.kind !== 'S' || ctx.turnMade());
+    // (there was no room for its picture of the film: its own ink is seen, and is made new)
+    if (ctx.unseen && isWindowed && !isShown) ctx.renewInks();
     ctx.setVp(0, 0);
   }
   ctx.setPassState();

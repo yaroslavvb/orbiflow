@@ -135,7 +135,7 @@ export function createFluidSphereZoomGL(
   });
 
   const film = createZoomFilm(gl, rt, SPHERE_ZOOM_TURN_SHOW_FS, dyeFmt);
-  const { st, stands, methods } = createZoomState(rt, { simRes: SIM_RES, dyeRes: DYE_RES, minDwellS: MIN_DWELL_S, activeCutoff: 0.005 });
+  const { st, stands, methods } = createZoomState(rt, { simRes: SIM_RES, dyeRes: DYE_RES, minDwellS: MIN_DWELL_S, activeCutoff: 0.005, film });
   // (where the window lies: half its side on the stereographic chart about the middle of the view, and the view's frame then)
   let curHalfR = 0, curB = I3.slice();
   // (how much of it is seen: its part of the last picture, and what a frame's shutter leaves of it)
@@ -288,6 +288,7 @@ export function createFluidSphereZoomGL(
       if (warm || layers) film.warm();
       if (!layers?.page || !stands() || !(curHalfR > 0)) { film.rest(); return false; }
       const side = Math.max(DYE_RES, layers.finer || 0);
+      st.isMoved = false;
       return film.show(baseMethods.dyeTex(), DYE_RES, DYE_RES, (u) => {
         bindFilm(gl, rt, u, layers, layers.blown, layers.caught, 1);
         layers.tellPartner(u, 5);
@@ -301,6 +302,16 @@ export function createFluidSphereZoomGL(
         const [along, up] = layers.page.half.map((half, i) => 4 * curHalfR / side / (2 * Math.SQRT2 * half / layers.cells[i]));
         gl.uniform4f(u.uGrid, along, 0, 0, up);
       }, side);
+    },
+    /** Its own ink after it has rested: as the flat window's (fluid-zoom-gl.js). (What the last frame showed may have been a finer picture than its ink has.) */
+    renewInk({ parentVelTex, parentDyeTex, simTime = 0 }) {
+      if (!st.isOld || !stands() || !(curHalfR > 0)) return;
+      const { vel, dye } = rt.getFbos(), isShown = !st.isMoved && !film.side() && film.intoInk();
+      st.isOld = oneScaleVelFresh = false;
+      rt.setPassState();
+      startFrom(true);
+      fillWindow(vel, parentDyeTex, parentVelTex, SIM_RES, true, simTime, true);
+      if (!isShown) fillWindow(dye, parentDyeTex, parentVelTex, DYE_RES, false, simTime, true);
     },
     pressureIters: PRESSURE_ITERS,
     isSplatReady,
@@ -316,7 +327,7 @@ export function createFluidSphereZoomGL(
       isSeen(activePlay) && st.blendAlpha * fadeNext(motionAlpha, nTaps, 0, activePlay, open) > 0.9995 ? { B: curB, halfR: curHalfR } : null),
 
     applySplatBatch(queue, opts = null) {
-      if (!stands() || !Array.isArray(queue) || queue.length === 0) return false;
+      if (!stands() || st.unseen || !Array.isArray(queue) || queue.length === 0) return false;
       const dyeOnly = !!(opts && opts.dyeOnly);
       if (!rt.ensureSplatProgs()) return false;
       rt.setPassState();
@@ -380,10 +391,11 @@ export function createFluidSphereZoomGL(
       st.active = true;
 
       suppressedByMotion = !!suppress && !coldInit;
+      const isAnew = coldInit || (st.isOld && !st.unseen);              // (or its ink rested while it was held, or shut)
       if (suppressedByMotion) {
         if (moved) needsResync = true;
-      } else if (moved || needsResync) {
-        startFrom(coldInit);
+      } else if (moved || needsResync || isAnew) {
+        startFrom(isAnew);
         curHalfR = nextHalfR;
         curB = nextB;
         letGo();
@@ -427,10 +439,11 @@ export function createFluidSphereZoomGL(
         oneScaleVelFresh = false;
         return false;
       }
-      rt.setPassState();
-
       const { iters, vt, velDissip, dyeDissip, safeDt } = ps;
       const advDt = Math.min(1 / 12, safeDt) * sphereChartPace(activeChart);
+      if (st.unseen) { st.isOld = true; sinceInk = advDt; return true; }
+      rt.setPassState();
+
       const lockFrac = lockFactorNow(st.detailTimer);
       const anchorRate = st.multiscale ? ANCHOR_RATE : ONE_SCALE.anchorRate;
       const { vel } = rt.getFbos();
