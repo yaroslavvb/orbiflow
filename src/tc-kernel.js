@@ -1772,13 +1772,13 @@ export function tcCutAnew(st, M, next, N, isAsked = false) {
 
 /**
  * What the view of the surface (`link`: tcPlan) stands on under the assignment that is on, told in the shape that its sliders have it in now: as the next plan would tell it, for who only asks how the surface would be and makes none (mini-shape.js). `pieceLike`: the piece
- * of that shape that is as another one. A Cut that is put away afterwards has the last piece in its own shape before it so. What cannot be followed there is told no more.
+ * of that shape that is as another one. A Cut that is put away afterwards has the last piece in its own shape before it so; and once one has been put away (`by`) it is told by the pairs of pants that there are without it. What cannot be followed there is told no more.
  */
 export function tcReshaped(link, pieceLike) {
   const own = standings.get(link.st)?.get(tcUid()), next = new Map();
-  if (own && !own.by && link.frames) {
-    const { tc } = own, base = pieceLike(tc.base), grp = tcGroup(base), is = grp && carryOver(tc, base, grp, link, null);
-    if (is) next.set(tc.uid, { ...own, tc: { ...tc, base, p0: Array.from(grp.p0), scale: grp.scale, walls: valuedWalls(grp, base, wallWords(grp), is.std, tc, tc.m), depth: 0, shape: link.shape } });
+  if (own && link.frames) {
+    const { tc } = own, cut = own.by ? own : null, base = pieceLike(tc.base), grp = tcGroup(base), is = grp && carryOver(tc, base, grp, link, cut);
+    if (is) next.set(tc.uid, { vi: cut ? is.stands : own.vi, tc: { ...tc, base, p0: Array.from(grp.p0), scale: grp.scale, walls: valuedWalls(grp, base, wallWords(grp), is.std, tc, tc.m), depth: 0, shape: link.shape, pantsKey: link.pantsKey } });
   }
   standings.set(link.st, next);
 }
