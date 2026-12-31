@@ -49,8 +49,8 @@ export function createPageFluid({ page, ask: { renderChart }, parts, dom: { $, s
     getTier: () => (parts.meters ? parts.meters.governor.tier : 0),
     isShown2: () => parts.layout.patternNeeded(),
     isToBeWorn: () => print.torusMode === 'coming',
-    /** How many cells a side the closed figure that wears the flow asks of the piece's ink; 0: none does. */
-    getWornInk: () => parts.loop?.torusPrint?.inkAsked?.() || 0,
+    /** How many cells a side the closed figure that wears the flow asks of the piece's ink; 0: none does. (`atBest`: whatever the level of the quality is) */
+    getWornInk: (atBest) => parts.loop?.torusPrint?.inkAsked?.(atBest) || 0,
     /** And how far across and up from the picture's middle it reads that (torus-print.js, inkWithin). */
     getWornWithin: () => parts.loop?.torusPrint?.inkWithin?.(),
     /** Where the fluid's piece is to lie for it, or null; and whether a piece there has the finer ink for it (torus-print.js). */

@@ -297,7 +297,9 @@ test('under a slider that is asked once for each piece of the fluid, and not for
   const mesh = told.frames.at(-1).shape.mesh.at(1);
   for (let k = 1; k <= 6; k++) { setLen(m, id, len * (1 + 0.01 * k)); print.reset('paint', 1); print.paint(true); assert.equal(print.inkAsked(), 1408); }
   assert.ok(told.frames.at(-1).shape.mesh.at(1) !== mesh, 'the figure has another mesh by then'); assert.equal(looked, once);
-  told.piece = pieceOf(); print.inkAsked(); assert.ok(looked > once, 'and the next piece is asked for');
+  const first = told.piece, second = told.piece = pieceOf(); print.inkAsked(); const twice = looked; assert.ok(twice > once, 'and the next piece is asked for');
+  // (as the scissors and the tabs come and go the fluid goes from the one to the other and back, and what they were asked is known)
+  for (const piece of [first, second, first]) { told.piece = piece; assert.equal(print.inkAsked(), 1408); } assert.equal(looked, twice);
 });
 
 // ---- and what the top line says of it (src/surface-quality.js)

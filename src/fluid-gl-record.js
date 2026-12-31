@@ -122,7 +122,7 @@ export function createFluidRecord(overlayCanvas, opts) {
     softer: SOFTER[0],                                      // (how much softer the page has made the picture for a card that is late: { size, ink }, plan-late.js)
     inkPart: 1,                                             // (what the ink's grid has of its side by that: it is given to it while the picture rests)
     isLaid: false,                                          // (is it a picture that is laid over what a closed figure reads of it, as long and as high as that? torus-print.js, overSheet)
-    wornAsks: 0, wornWithin: [1, 1], windowHasAll: false,        // (what a figure that wears the picture asks for, and how far across and up from its middle it reads that; and whether a window of finer ink has all of it: fluid-display-hyp-child.js)
+    wornAsks: 0, wornWithin: [1, 1], windowHasAll: false,        // (what a figure that wears the picture asks for on the highest level of the quality, and how far across and up from its middle it reads that; and whether a window of finer ink has all of it: fluid-display-hyp-child.js)
     worn: 0, wornRes: 0,                                    // (how many cells a side a closed figure of the hyperbolic plane that wears the picture asks of the piece's ink: plan-surface.js, coatInk. 0: none does. And how many the grid was given for that: fluid-gl-frame.js, fitGrids)
     lastRenderArgs: null, lastRenderChart: 'disc', lastRenderZoom: 1, lastRenderTier: 0,
     renderCount: 0, shutCount: 0,

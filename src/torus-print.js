@@ -600,18 +600,20 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
    * How many cells a side the closed figure asks of the ink on the fluid's piece (plan-surface.js, coatInk), with the scissors on too; 0: as many as the Pattern has are to do. The piece is the one that the fluid has now, and under a
    * slider that of a moment ago. (One that "Time + Color" is on has copies that differ, and its ink stays as the Pattern has it)
    */
-  let asks = null;
-  function inkAsked() {
+  let asks = [];
+  function inkAsked(atBest = false) {
+   * `atBest`: as many as on the highest level of the quality. By that the engine says whether a window of finer ink is worth its price, and the figure has the same one on every level.
     // (on a card that has no finer ink to give nobody works out how much of it is wanting)
     if (!coatInk(stage.card?.(), begunLate(), 0, 1)) return 0;
     const mesh = flowsAlike() && isShut() ? shape.mesh.at(1) : null, piece = mesh && flowPiece();
     if (piece?.kind !== 'H' || piece.tc || !piece.domHalf) return 0;
-    // (once for a piece and a drawing: under a slider that has another mesh in every picture, as large as the one before, and to ask each time took the script a half to one and a half ms of it)
+    // (once for a piece and a drawing: under a slider that has another mesh in every picture, as large as the one before, and to ask each time took the script a half to one and a half ms of it. And the last few are kept, for as the scissors and
+    //  the tabs come and go the fluid goes from one piece to another and back: asked anew it was a third of what the script took in the picture of the press)
     // (and for a surface: as another one is chosen the fluid may be on its piece a picture before its figure is there, and what the one before asked of that piece is not to stay. 24∞ had 1408 cells for 2048 after 22∞∞)
-    const as = `${shape.id}|${!!shape.figure}`;
-    if (asks?.piece !== piece || asks.as !== as || asks.of !== shapeOf) asks = { as, of: shapeOf, piece, n: inkAsks(mesh, wayToPiece(piece), piece, pxOf(mesh), toEye()) };
+    const as = `${shape.id}|${!!shape.figure}`, of = shapeOf; let one = asks.find((it) => it.piece === piece && it.as === as && it.of === of);
+    if (!one) asks = [one = { as, of, piece, n: inkAsks(mesh, wayToPiece(piece), piece, pxOf(mesh), toEye()) }, ...asks.slice(0, 3)];
     // (under the scissors the picture is the small pane's, and is the coarser of the two by far: it has as many as on the next level)
-    return coatInk(stage.card?.(), begunLate(), Math.max(level(), page.layout.decomposing ? 1 : 0), asks.n);
+    return coatInk(stage.card?.(), begunLate(), atBest ? 0 : Math.max(level(), page.layout.decomposing ? 1 : 0), one.n);
   }
   /**
    * How the stage stands for the next picture, laid anew where that has changed (true: the picture is to be drawn again).
