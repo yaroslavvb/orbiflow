@@ -129,7 +129,7 @@ section('after a drag on the model Escape reaches the board of the drawings and 
   const err0 = errors.length;
   /** Has the canvas a frame of its own, and is there a ring round the middle of its picture? */
   const marked = (page, id) => page.evaluate((q) => {
-    const e = document.getElementById(q), own = getComputedStyle(e), s = getComputedStyle(e.parentElement, '::after'), r = e.parentElement.getBoundingClientRect(), rung = s.content !== 'none' && s.boxShadow !== 'none';
+    const e = document.getElementById(q), own = getComputedStyle(e), s = getComputedStyle(e.parentElement, '::after'), r = e.parentElement.getBoundingClientRect(), rung = s.content !== 'none' && (s.boxShadow !== 'none' || (s.borderTopStyle === 'solid' && parseFloat(s.borderTopWidth) >= 2));
     return { on: document.activeElement === e, frame: own.outlineStyle !== 'none' && parseFloat(own.outlineWidth) > 0 || s.outlineStyle !== 'none', ring: rung, inside: rung && parseFloat(s.width) < r.width && parseFloat(s.height) < r.height && Math.abs(parseFloat(s.width) - parseFloat(s.height)) < 1 };
   }, id);
   const tour = async (id) => {
@@ -157,8 +157,20 @@ section('after a drag on the model Escape reaches the board of the drawings and 
     await ctx.close();
     return bad;
   };
-  const [mouse, finger] = await Promise.all([tour('laptop'), tour('ipad-chrome')]);
+  /** With the scissors on the pane stands beside the controls and the other picture is a small pane among them, and in Spacesheep's frame on the laptop neither is as wide as it is high: until later that day the ring's sides lay beyond them, and two lines were left, all along the top and the foot. */
+  const narrow = async () => {
+    const { ctx, page } = await openBare(screenOf('laptop-frame'), 'k=3333&print=commas&dec=1'), all = {};
+    for (const [name, hash, canvas] of [['the pane', 'k=3333&print=commas&dec=1', 'p2'], ['the small one', 'k=oo&print=clocks&dec=1', 'c3']]) {
+      await fresh(page, hash); const came = await tabTo(page, canvas); all[name] = { came, ...(await marked(page, canvas)) };
+      // (where the system has the browser draw in a few strong colors of its own, shadows go)
+      await page.emulateMedia({ forcedColors: 'active' }); all[name].strong = (await marked(page, canvas)).inside; await page.emulateMedia({ forcedColors: 'none' });
+    }
+    await ctx.close();
+    return all;
+  };
+  const [mouse, finger, beside] = await Promise.all([tour('laptop'), tour('ipad-chrome'), narrow()]);
   ok(!mouse.length, 'the laptop, by a mouse: the figure, the Commas and the patch of Zip it up', mouse.join(' | '));
+  for (const [name, it] of Object.entries(beside)) ok(it.came && it.inside && !it.frame && it.strong, `the laptop in Spacesheep's frame, with the scissors on, ${name}: the ring stands whole in it, and in a browser that draws in strong colors alone too`, JSON.stringify(it));
   ok(!finger.length, 'the iPad, by a finger', finger.join(' | '));
   ok(errors.length === err0, 'no page errors under it', errors.slice(err0, err0 + 4).join(' | '));
-}, 16);
+}, 19);

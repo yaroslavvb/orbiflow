@@ -143,9 +143,9 @@ section('his ask of Mon 7 Dec 2026, 20:54: "take another pass over the app and a
     await page.waitForFunction((q) => Number(getComputedStyle(document.getElementById(q)).opacity) === 0, id, { timeout: 4000 }).catch(() => {});
     const g = await page.evaluate((q) => {
       const e = document.getElementById(q), cs = getComputedStyle(e.closest('.stage'), '::after'), b = e.closest('.stage').getBoundingClientRect();
-      return { on: document.activeElement === e, own: Number(getComputedStyle(e).opacity), drawn: cs.content !== 'none', ring: cs.boxShadow, w: parseFloat(cs.width), h: parseFloat(cs.height), room: [b.width, b.height] };
+      return { on: document.activeElement === e, own: Number(getComputedStyle(e).opacity), drawn: cs.content !== 'none', ring: `${cs.borderTopWidth} ${cs.borderTopStyle}`, w: parseFloat(cs.width), h: parseFloat(cs.height), room: [b.width, b.height] };
     }, id);
-    ok(g.on && g.own === 0 && g.drawn && / 2px inset$/.test(g.ring) && Math.abs(g.w - g.h) < 1 && g.h > 0.6 * g.room[1] && g.h < g.room[1] && g.w < g.room[0], `the Tab key goes to ${what}, whose canvas is clear, and a ring round the middle of the picture says so`, `(${JSON.stringify(g)})`);
+    ok(g.on && g.own === 0 && g.drawn && g.ring === '2px solid' && Math.abs(g.w - g.h) < 1 && g.h > 0.6 * g.room[1] && g.h < g.room[1] && g.w < g.room[0], `the Tab key goes to ${what}, whose canvas is clear, and a ring round the middle of the picture says so`, `(${JSON.stringify(g)})`);
     await ctx.close();
   }
 
