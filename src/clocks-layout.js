@@ -328,13 +328,10 @@ export function createClocksLayout() {
     const { runs, rows, box } = LL, shown = tiles.filter((tl) => inSight(tl.at, box, 0));
     if (runs.length) for (let i = 0; i < shown.length; i++) noteDrawn(px);
     if (!drawsPaths || rests) { tileByTile(c, px, lod, LL, shown); return; }
-    // (traced once, about a middle of its own, and laid in every tile that shows any of it)
-    const u = 0.5 * (box[0] + box[1]), v = 0.5 * (box[2] + box[3]), at = tiles.filter((tl) => inSight(tl.at, box, 0) || (rows.length > 0 && inSight(tl.at, rows.box, 2))).map((tl) => onSheet(peirce, tl, u, v));
+    // (traced once, and laid in every tile that shows any of it)
+    const at = tiles.filter((tl) => inSight(tl.at, box, 0) || (rows.length > 0 && inSight(tl.at, rows.box, 2))).map((tl) => tl.at);
     if (!at.length) return;
-    if (!LL.one) {
-      const off = (list, every) => Float32Array.from(list, (x, i) => (i % every < 8 ? x - (i & 1 ? v : u) : x)), it = (LL.one = { lod, px, S: peirce.S, pts: off(LL.L, 2), runs, cells: LL.cells.length ? off(LL.cells, 12) : null, own: ownPaths(), at: null, kept: null });
-      trace(it.own, it);
-    }
+    if (!LL.one) trace((LL.one = { lod, px, S: peirce.S, pts: LL.L, runs, cells: LL.cells.length ? LL.cells : null, own: ownPaths(), at: null, kept: null }).own, LL.one);
     stampScroll(c.vi, px, LL.one, at);
   }
   /** What a scroll on a sheet fills into the paths `own`, and its two sides. */
@@ -356,10 +353,10 @@ export function createClocksLayout() {
     /** These parts [at, from, to] of the list of cells, each in the tile that is laid by `at`. */
     const cellsIn = (seen) => { const cs = new Float32Array(seen.reduce((sum, [, from, to]) => sum + to - from, 0)); let j = 0; for (const [at, from, to] of seen) for (let q = from; q < to; q += 12, j += 12) { into(at, cells, q, 8, cs, j); for (let i = 8; i < 12; i++) cs[j + i] = cells[q + i]; } return cs; };
     // (row by row, each where any of it is in the picture. Until Wed 30 Dec 2026 a cell was left out whose first corner lay 80 px beside the picture, and from twice the size on a scroll by a knot of Peirce's square had pieces missing at the edge)
-    const seenIn = ({ at }) => (inSight(at, rows.box, 2) ? rows.filter(({ box }) => inSight(at, box, 2)).map(({ from, to, box }) => [at, from, to, box]) : []);
+    const eachIn = (at, lay) => { if (rows.length && inSight(at, rows.box, 2)) for (const row of rows) if (inSight(at, row.box, 2)) lay(row); };
     if (drawsPaths) {
       for (const tl of tiles) {
-        const seen = seenIn(tl), isShown = runs.length > 0 && shown.includes(tl);
+        const seen = [], isShown = runs.length > 0 && shown.includes(tl); eachIn(tl.at, ({ from, to }) => seen.push([tl.at, from, to]));
         if (!isShown && !seen.length) continue;
         const it = { lod, px, S: 1, pts: ptsIn(tl.at), runs: isShown ? runs : [], cells: cells.length ? cellsIn(seen) : null, at: null, kept: null };
         trace(laidIn(c.vi, px), it); put(it);
@@ -369,11 +366,11 @@ export function createClocksLayout() {
     if (runs.length) for (const { at } of shown) put({ lod, px, pts: ptsIn(at), runs, goesOn: true });
     // (of a row that leaves the picture the cells that are in it: by an end of the strip most of a scroll's go round far above it)
     const seen = [], see = (at, from, to) => { if (to > from) seen.push([at, from, to]); };
-    for (const tl of tiles) for (const [at, from, to, box] of seenIn(tl)) {
+    for (const { at } of tiles) eachIn(at, ({ from, to, box }) => {
       let q0 = from;
       if (!isInside(at, box)) for (let q = from; q < to; q += 12) if (!inSight(at, cellBox(cells, q), 2)) { see(at, q0, q); q0 = q + 12; }
       see(at, q0, to);
-    }
+    });
     if (seen.length) put({ lod, px, cells: cellsIn(seen) });
   }
   // (a box: [least, most] of each of the two, u and v. It grows as far as a place, or as another box)

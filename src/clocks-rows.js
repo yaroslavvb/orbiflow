@@ -66,9 +66,11 @@ function piecesOf(it) {
   for (let r = 0; r < runs.length; r += 2) all.push({ s0: runs[r], s1: runs[r + 1] });
   all.sort((a, b) => a.s0 - b.s0);
   return (it.pieces = all.map((one, i) => {
-    const was = all[i - 1]; let goesOn = was?.s1 === one.s0, slit = null;
-    if (goesOn && was.to && one.to) { const a = cornersOf(cs, was, 2, 4), b = cornersOf(cs, one, 0, 6), j = a.findIndex((q, k) => !isOne(cs, q, b[k])); if (j > 0) slit = [a.slice(j), b.slice(j - 1)]; else goesOn = j < 0; }
-    return { ...one, goesOn, slit };
+    const was = all[i - 1], goesOn = was?.s1 === one.s0;
+    // (the line between two rows is one line but past a knot, and so it is if its right end is one place)
+    if (!goesOn || !was.to || !one.to || isOne(cs, was.to - 8, one.to - 6)) return { ...one, goesOn, slit: null };
+    const a = cornersOf(cs, was, 2, 4), b = cornersOf(cs, one, 0, 6), j = a.findIndex((q, k) => !isOne(cs, q, b[k]));
+    return { ...one, goesOn: j > 0, slit: j > 0 ? [a.slice(j), b.slice(j - 1)] : null };
   }));
 }
 /**
