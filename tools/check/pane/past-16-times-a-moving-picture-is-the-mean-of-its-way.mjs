@@ -32,12 +32,13 @@ function deepHand() {
     const log = () => D.deep().logZ, spot = does === 'zoom' ? over(260, 70) : over(), logs = [log()], stood = [];
     O.motion.set({ shutter: 2 }); await S.frames(4);
     for (let i = 0; i < 6; i++) { await S.frame(() => wheel(dx, dy, does === 'zoom', spot.at)); logs.push(log()); stood.push([st().view.slice(), st().root]); }
-    shown = read(); const s = st(), t = O.state().print === 'jets' ? O.fluid().flowTaps : null, b = D.blurInfo();
+    // (the Waves and the Ripples have a renderer of their own, and the shutter that ran is its: pixel-shutter.js)
+    shown = read(); const s = st(), { print } = O.state(), t = print === 'jets' ? O.fluid().flowTaps : null, b = /^(fields|waves)$/.test(print) ? O[print]().gl : D.blurInfo();
     was = { V: s.view.slice(), root: s.root, M: geo().M.map((m) => m.slice()), perm: s.colorPerm ? s.colorPerm.slice() : null, deep: D.deep() };
-    return { steps: t ? t.steps : /^(fields|waves)$/.test(O.state().print) ? 1 : b.blurSteps || 1, by: [logs[6] - logs[5], logs[5] - logs[4]], stood: stood.slice(-3), deep: was.deep, ax: spot.ax, ay: spot.ay, W: spot.W, H: spot.H, R: D.RpxBase(), S: D.SBase() };
+    return { steps: t ? t.steps : b.blurSteps || 1, by: [logs[6] - logs[5], logs[5] - logs[4]], stood: stood.slice(-3), deep: was.deep, ax: spot.ax, ay: spot.ay, W: spot.W, H: spot.H, R: D.RpxBase(), S: D.SBase() };
   };
-  /** Beside the mean of the sharp pictures at the poses told, { G: the motion of the picture's frame, deep: its camera }: how far off it is and how far the sharp one, % of white, and how much more light it has, %. */
-  H.beside = async (poses, share) => {
+  /** Beside the mean of the sharp pictures at the poses told, { G: the motion of the picture's frame, deep: its camera }: how far off it is and how far the sharp one, % of white, and how much more light it has, %; without the last `edge` px of the window. */
+  H.beside = async (poses, share, edge) => {
     O.motion.set({ shutter: 0 }); await S.frames(45);
     const mean = new Float64Array(shown.o.length), at = async ({ G, deep }) => {
       if (deep) O.setZoom(Math.exp(deep.logZ), true); D.setDeep(deep || was.deep); const s = st(), g = geo();
@@ -47,8 +48,7 @@ function deepHand() {
     };
     for (let i = 0; i < share.length; i++) { const { o } = await at(poses[i]); for (let q = 0; q < o.length; q++) mean[q] += share[i] * o[q]; }
     const sharp = await at({ G: [1, 0, 0, 0, 1, 0, 0, 0, 1], deep: was.deep }); O.motion.set({ shutter: 2 }); await S.frames(10);
-    // (at the window's edge a picture has nothing of what comes in there)
-    const off = (P) => { let e = 0, n = 0, l = 0, l0 = 0; for (let y = 24; y < P.h - 24; y++) for (let x = 24; x < P.w - 24; x++) for (let q = 3 * (y * P.w + x), c = 0; c < 3; c++, q++) { e += (P.o[q] - mean[q]) ** 2; l += P.o[q]; l0 += mean[q]; n++; } return [100 * Math.sqrt(e / n), 100 * (l / l0 - 1)]; };
+    const off = (P) => { let e = 0, n = 0, l = 0, l0 = 0; for (let y = edge; y < P.h - edge; y++) for (let x = edge; x < P.w - edge; x++) for (let q = 3 * (y * P.w + x), c = 0; c < 3; c++, q++) { e += (P.o[q] - mean[q]) ** 2; l += P.o[q]; l0 += mean[q]; n++; } return [100 * Math.sqrt(e / n), 100 * (l / l0 - 1)]; };
     const [now, light] = off(shown), [none] = off(sharp); return { shown: now, light, sharp: none };
   };
   /** A zoom by the wheel, picture by picture, as far as `zoom`: how many pictures it was, and which of them stood sharp. */
@@ -80,8 +80,8 @@ section('past 16 times a moving picture is the mean of the sharp ones that it we
     [`k=3333&chart=klein&print=weave&${RIM}`, 28, 'slide', 14], [`k=3333&chart=klein&print=quotient&${RIM}`, 28, 'zoom', -4], ['k=3333&chart=uhp&print=weave&z=8', 28, 'slide', 14], ['k=2224&chart=uhp&print=quotient&z=8', 28, 'zoom', 4],
     ['k=2224&chart=band&print=quotient&z=8', 28, 'slide', 14], ['k=2224&chart=band&print=quotient&z=8', 28, 'zoom', -4], [`k=3333&chart=disc&print=clocks&${RIM}`, 28, 'zoom', 4], [`k=*642&chart=disc&print=pebbles&${FAR}`, 1e4, 'slide', 14], [`k=3333&chart=disc&print=kagome&${FAR}`, 1e4, 'zoom', 4],
     [`k=2224&chart=disc&print=jets&${RIM}`, 28, 'zoom', -4],
-    // (the Waves, whose shutter lays one even step of each way: pixel-print.js)
-    [`k=3333&chart=disc&print=fields&${RIM}`, 28, 'slide', 14], [`k=3333&chart=klein&print=fields&${RIM}`, 28, 'zoom', -4], ['k=3333&chart=uhp&print=fields&z=8', 28, 'slide', 14],
+    // (the Waves, where the soft end of their exposure sets in, and with the whole of it: pixel-shutter.js)
+    [`k=3333&chart=disc&print=fields&${RIM}`, 28, 'slide', 14], [`k=3333&chart=disc&print=fields&${RIM}`, 28, 'slide', 40], [`k=3333&chart=klein&print=fields&${RIM}`, 28, 'zoom', -4], ['k=3333&chart=uhp&print=fields&z=8', 28, 'slide', 14],
   ]) {
     const a = Math.PI / 6, way = does === 'zoom' ? [does, 0, px] : [does, -px * Math.cos(a), px * Math.sin(a)], stand = () => page.evaluate((a) => window.__deep.stand(...a), [hash + rest, zoom]), go = () => page.evaluate((a) => window.__deep.go(...a), way);
     // (a flick is averaged from the pictures before it too, by a program that the first of them asks for: chain-gl-kept.js. It comes under that very hand, in the fifth picture or the sixth, and the first picture that is made with it has none before it: 3.6 of 9.6 off. So the hand has gone that way once)
@@ -89,7 +89,8 @@ section('past 16 times a moving picture is the mean of the sharp ones that it we
     const is = await stand(), r = await go(), share = Array.from(exposureWeights(N, r.steps - 1));
     const poses = share.map((_, i) => poseOf(does, r, ((i + 0.5) / N) * r.steps));
     if (new Set(r.stood.map(([, root]) => root)).size > 1) { away.push(`${is}: the picture went over to another tile`); continue; }
-    const got = await page.evaluate((a) => window.__deep.beside(...a), [poses, share]), line = `${is}, ${does === 'zoom' ? `a zoom by ${n1(100 * r.by[0])} %` : `a slide by ${px} px`}: ${n1(got.shown)} of ${n1(got.sharp)}, light ${n1(got.light)} %`;
+    // (at the window's edge a picture has nothing of what comes in there. The Waves' own canvas goes no farther than the window, so of a fast slide that is as much as the exposure is long)
+    const edge = /fields/.test(hash) && does === 'slide' ? Math.max(24, Math.ceil(r.steps * px)) : 24, got = await page.evaluate((a) => window.__deep.beside(...a), [poses, share, edge]), line = `${is}, ${does === 'zoom' ? `a zoom by ${n1(100 * r.by[0])} %` : `a slide by ${px} px`}: ${n1(got.shown)} of ${n1(got.sharp)}, light ${n1(got.light)} %`;
     seen.push(line); if (!(got.sharp > 0.4 && got.shown < 0.3 * got.sharp && Math.abs(got.light) < 3)) away.push(line);
   }
   ok(!away.length, 'the picture is three times as near to the mean of the sharp ones as a sharp one is, and has its light (off it, % of white)', `(${(away.length ? away : seen).join('; ')})`);

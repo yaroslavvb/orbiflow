@@ -1,7 +1,7 @@
 // pixel-print.js — a print that is worked out at every pixel, in WebGL2, on a canvas of its own under the page's marks: the Ripples (waves-gl.js)
 // and the Waves (fields-gl.js). A pixel is a point of the picture; pixel-place.js finds the place of the surface there, and the print's own text says
 // what is there at this moment. So it is as fine at any zoom, in any chart. Here are the canvas and its context, the programs and their first
-// draws, what a shader is told of the chart and the ground, and the shutter: the picture is drawn into one off the screen and blurred along its step.
+// draws, what a shader is told of the chart and the ground, and the shutter: a picture that moves is drawn into one off the screen and blurred along its way (pixel-shutter.js: which way that is, how far, and in how many moments).
 //
 //   createPixelPrint(overlayCanvas, opts, print) -> { canvas, isActive(), setVisible(on), render(args), redraw(), stats() }
 //   render({ W, H, dpr, dark, set, t, domain, picToDom, view, tier })   view: disc.js's paintView()
@@ -25,16 +25,11 @@
 //       isForming?()      whether what it draws there goes on by itself, while the print is stopped too
 //       tell(u, args, { K, drawDpr, globeView })   its uniforms for this picture; gives { count, culled } for the log. `globeView`: the view, on a globe
 
-import { sheetStep } from './sphere-chart.js';
-import { riemannTurnPx, isInverted, seenScale } from './euclid-chart.js';
-import { planeStood } from './riemann-sheet.js';
-import { ballOf, poseAt, setBall, turnFrom, turnPx } from './ball-near.js';
-import { bindDeepUniforms, deepStepPx } from './hyp-deep-zoom.js';
+import { poseAt, setBall, turnPx } from './ball-near.js';
+import { bindDeepUniforms } from './hyp-deep-zoom.js';
 import { bindRadialUniform } from './radial-chart.js';
-import { isStripGeom } from './strip-chart.js';
-import { isRingGeom } from './ring-chart.js';
 import { bindRingStep, pieceRound } from './fluid-ring-round.js';
-import { inv3, mul3, toColMajor3, turnAngle } from './gl-math.js';
+import { toColMajor3 } from './gl-math.js';
 import {
   QUAD_VS, compileProgramWithUniforms, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms,
   createGlBuffer, createColorTex, attachTex2D, sizeCanvas, isLinked,
@@ -47,27 +42,14 @@ import { shaderCompile } from './shader-compile.js';
 import { noteUse, openContext } from './rooms.js';
 import { drawFirst, nameOfTexts } from './first-draw.js';
 import { theLinks } from './card-programs.js';
-import { UHP_ID, BAND_ID, PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
+import { MOST_TAPS, NO_END, momentsOf, nearIn, pixelPasses, shortGlobeTaps, softTail, stepOf } from './pixel-shutter.js';
+import { PLANE_ID, PROJ_ID, RING_ID, GLOBE_ID } from './chart-ids.js';
 
 const VS = QUAD_VS;
 
-// One exposure sample per 2/3 of a source pixel suffices on a short
-// orthographic turn. Keep long and non-uniform projections in two passes.
-export function shortGlobeTaps(step) {
-  return step > 0 && step <= 6 ? Math.max(4, Math.ceil(1.5 * step)) : 0;
-}
-
-/** How many moments the first of two passes lays along a step of so many px. */
-const tentTaps = (travel, slow) => (slow ? (travel <= 24 ? 5 : travel <= 54 ? 7 : 9) : travel <= 12 ? 5 : travel <= 28 ? 7 : travel <= 52 ? 9 : travel <= 84 ? 11 : 13);
-
 const BLUR_SOURCES = { H: BLUR_H, E: BLUR_E, S: BLUR_S };
-/** The ball's record, where the flat chart Ge is Riemann's sphere; or null. */
-const nearIn = (Ge) => (Ge && Ge.chartId === RIEMANN_ID ? ballOf(Ge) : null);
-/** The plane's step from the pose B to the pose V (six numbers each), V^-1 B, as it takes on a place that is told from (x, y): the ball's anchor (ball-near.js, w0), or the plane's own middle. */
-function stepBetween(V, B, [x, y]) {
-  const d = V[0] * V[4] - V[1] * V[3] || 1, back = (u, v) => [(V[4] * u - V[1] * v) / d, (V[0] * v - V[3] * u) / d], a = back(B[0], B[3]), b = back(B[1], B[4]), t = back(B[2] - V[2], B[5] - V[5]);
-  return [a[0], b[0], t[0] + (a[0] - 1) * x + b[0] * y, a[1], b[1], t[1] + a[1] * x + (b[1] - 1) * y];
-}
+/** A picture that is drawn so long after the last one, ms, moved off from rest: before its step there was none (as on the globe: sphere-gl.js). */
+const REST_MS = 60;
 
 /** How many pixels a frame may have (a phone's picture is drawn smaller than a desk's, as the fluid's is). */
 function areaMost() {
@@ -84,13 +66,14 @@ export function createPixelPrint(overlayCanvas, opts, print) {
   const onShadersReady = opts && typeof opts.onReady === 'function' ? opts.onReady : null;
   const log = {
     frames: 0, count: 0, w: 0, h: 0, kind: '', chart: '', ms: 0, ppt: 1, scale: 1, failed: '',
-    shutTaps: 0, shutN1: 0, shutN2: 0, blurActive: false, blurTaps: 0, blurPasses: 0, blurJitter: false,
+    shutTaps: 0, shutN1: 0, shutN2: 0, blurActive: false, blurTaps: 0, effectiveTaps: 0, blurPasses: 0, blurJitter: false, blurSteps: 0,
     fboPasses: 0, compiles: 0, totalCompiles: 0, fboAllocs: 0, totalFboAllocs: 0,
   };
   const emptyStats = () => ({ ...log, ready: false, active: false });
-  const emptyBlur = () => ({ blurActive: false, blurTaps: 0, effectiveTaps: 0, blurPasses: 0, blurJitter: false });
+  /** What the shutter did in the last picture, for the meters: how many moments it laid, and of them how many over one step (`effectiveTaps`); in how many passes; and how long the whole exposure is, in steps (`blurSteps`: 1, an even step; 2, a tent of two). */
+  const blurNow = () => { const { blurActive, blurTaps, effectiveTaps, blurPasses, blurJitter, blurSteps } = log; return { blurActive, blurTaps, effectiveTaps, blurPasses, blurJitter, blurSteps }; };
   if (typeof document === 'undefined' || !overlayCanvas) {
-    return { canvas: null, isReady: () => false, isProgramReady: () => false, isForming: () => false, isActive: () => false, setVisible: () => {}, prewarm: () => false, prepare: () => false, render: () => false, redraw: () => false, blurInfo: emptyBlur, stats: emptyStats };
+    return { canvas: null, isReady: () => false, isProgramReady: () => false, isForming: () => false, isActive: () => false, setVisible: () => {}, prewarm: () => false, prepare: () => false, render: () => false, redraw: () => false, blurInfo: blurNow, stats: emptyStats };
   }
   function newCanvas() {
     const canvas = document.createElement('canvas');
@@ -105,10 +88,12 @@ export function createPixelPrint(overlayCanvas, opts, print) {
 
   let gl = null, tried = false, ready = false, lost = false, active = false, wanted = false;
   let vao = null, wallUbo = null, part = null, last = null, wallsOf = null, wallCount = 0, inradiusCosh = 1, maxFoldSteps = 96;
-  let shutFbo = null, shutTmpFbo = null, shutTurn = 0, parallelExt = null, warmTimer = 0, frameCompiles = 0, frameFboAllocs = 0;
+  let shutFbo = null, shutTmpFbo = null, parallelExt = null, warmTimer = 0, frameCompiles = 0, frameFboAllocs = 0;
   const progs = {}, blurProgs = {}, stagedBlur = {}, shutPool = [], shutTmpPool = [];
   const compilingMain = {}, compilingBlur = {};
-  const wallBuf = new Float32Array(MAX_WALLS * 16), mat = new Float32Array(9), scratchA = new Float32Array(9), scratchB = new Float32Array(9), onePx = new Uint8Array(4);
+  const wallBuf = new Float32Array(MAX_WALLS * 16), mat = new Float32Array(9), onePx = new Uint8Array(4), tapBuf = new Float32Array(4 * MOST_TAPS);
+  /** The step that the last picture was exposed along, the one before that, and when it was drawn: none, once it has been drawn sharp. */
+  let stepNow = null, stepWas = null, stepAt = 0;
 
   function cancelWarm() {
     if (warmTimer) { clearTimeout(warmTimer); warmTimer = 0; }
@@ -310,7 +295,7 @@ export function createPixelPrint(overlayCanvas, opts, print) {
   function forget() {
     cancelWarm(); cancelCompiles();
     elsewhere?.cancel(); elsewhere = null;
-    lost = false; tried = false; ready = false; vao = null; wallUbo = null; part = null; wallsOf = null; shutFbo = null; shutTmpFbo = null;
+    lost = false; tried = false; ready = false; vao = null; wallUbo = null; part = null; wallsOf = null; shutFbo = null; shutTmpFbo = null; stepNow = null;
     shutPool.length = 0; shutTmpPool.length = 0;
     for (const map of [progs, blurProgs, stagedBlur]) for (const k of Object.keys(map)) delete map[k];
   }
@@ -406,62 +391,35 @@ export function createPixelPrint(overlayCanvas, opts, print) {
       gl.uniformMatrix3fv(u.uPicToDom, false, mat);
     }
   }
-  /** The picture's step since the frame before (`bef`), told to the blur's program. -> how far it goes on the screen, CSS px. */
-  function setStep(bu, args, bef) {
-    // (a zoom of the same step is one of the screen, about the chart's middle or the point under the hand: fluid-shutter.js, zoomTravelPx)
-    // (past 16 times that is told from the pane's middle)
-    const { view } = args, G = view.geom || view.euclidGeom || view.sphereGeom || {}, cx = G.deep ? 0.5 * args.W : G.cx ?? view.cx ?? 0.5 * args.W, cy = G.deep ? 0.5 * args.H : G.chartId === UHP_ID && args.domain.kind === 'H' ? G.y0 - G.S : G.cy ?? view.cy ?? 0.5 * args.H;
-    // (none under a tenth of a pixel in the farthest corner: the last pictures of a pinch that runs out zoom by a hundred-millionth, and the card's exp(x) - 1 is 0 there, by which the moments divide)
-    const grown = Math.abs(bef.zoomLogDelta) > 1e-4 ? bef.zoomLogDelta : 0;
-    gl.uniform1f(bu.uGrown, grown);
-    // (with no zoom any place does. A chart that is zoomed into has its middle so far off that a card may lose the picture's own digits beside it: mix(x, y, 1.0) is x + (y - x) to some)
-    gl.uniform2f(bu.uPivot, grown ? cx - (bef.zoomOffsetX || 0) : 0, grown ? cy - (bef.zoomOffsetY || 0) : 0);
-    return setSurfaceStep(bu, args, bef) + (bef.zoomPx || 0);
-  }
-  function setSurfaceStep(bu, { W, H, domain, picToDom, view }, bef) {
+  /** The picture's step since the frame before told to the blur's program (stepOf, pixel-shutter.js), and where the picture stood two steps ago, where the exposure goes back so far (`tail`). */
+  function tellStep(bu, { domain, view }, step, tail) {
+    const { then, was } = tail;
+    gl.uniform1f(bu.uGrown, step.grown);
+    gl.uniform2f(bu.uPivot, step.pivot[0], step.pivot[1]);
     if (domain.kind === 'H') {
-      const G = view.geom;
-      setHypUniforms(bu, G);
-      bindDeepUniforms(gl, bu, G);
+      setHypUniforms(bu, view.geom);
+      bindDeepUniforms(gl, bu, view.geom);
       // The shutter looks back: at a place it wants what stood there on the way from the frame before, and that
       // is now farther on, where the step carried it. So the map given is the step itself (before -> now), and the
       // taps walk from the place along it. (Until Sat 12 Dec 2026 the map was its inverse and the taps took what
       // was still to come: the smear lay ahead of the picture by a frame, tools/perf/motion-naturalness.mjs.)
-      const P = bef.M || picToDom.M, Q = picToDom.M;
-      mul3(inv3(Q, scratchA), P, scratchB);
-      gl.uniformMatrix3fv(bu.uPrevFromNow, false, colMajor(scratchB));
-      if (G.deep) return deepStepPx(G.deep, W, H, scratchB).far;
-      const d0 = Math.acosh(Math.max(1, scratchB[8]));
-      const dRot = Math.abs(Math.atan2(scratchB[3] - scratchB[1], scratchB[0] + scratchB[4]));
-      // (on a tube's ring a step along the waist turns the picture, and the rim goes the farthest)
-      return (d0 + dRot) * (isRingGeom(G) ? G.rn * G.Rpx : G.chartId === UHP_ID || G.chartId === BAND_ID || isStripGeom(G) ? G.S : G.Rpx);
-    }
-    if (domain.kind === 'E') {
-      const Ge = view.euclidGeom, near = nearIn(Ge), Vi = picToDom.Vi, Vb = bef.Vi || Vi;
+      gl.uniformMatrix3fv(bu.uPrevFromNow, false, colMajor(step.S));
+      if (then) gl.uniformMatrix3fv(bu.uOldFromNow, false, colMajor(then.S));
+    } else if (domain.kind === 'E') {
+      const Ge = view.euclidGeom, rows = ([a, b, x, c, d, y], u0, u1) => { gl.uniform4f(u0, a, b, x, 0); gl.uniform4f(u1, c, d, y, 0); };
       setEuclidUniforms(bu, view, Ge);
-      // (the step itself, before -> now, as on the hyperbolic plane above. Where the plane stood it is told as that to the last digit: on Riemann's sphere the shader asks no more of it then)
-      const [a, b, x, c, d, y] = planeStood(Vi, Vb) ? [1, 0, 0, 0, 1, 0] : stepBetween(Vi, Vb, near ? near.w0 : [0, 0]);
-      gl.uniform4f(bu.uPrevVi0, a, b, x, 0);
-      gl.uniform4f(bu.uPrevVi1, c, d, y, 0);
-      // (and of Riemann's sphere, as of the sphere below)
-      const rvPrev = near && (bef.riemannView || Ge.riemannView);
-      if (near) gl.uniform3f(bu.uBallTurn, ...turnPx(turnFrom(rvPrev, Ge.riemannView), 1, Ge.Rpx));
-      const scE = isInverted(Ge) ? seenScale(Ge) : (Ge && Ge.chartId === RIEMANN_ID && Ge.Rpx && Ge.stereoR) ? (2 * Ge.Rpx / Ge.stereoR) : view.scaleE;
-      const dPan = Math.hypot(Vi[2] - Vb[2], Vi[5] - Vb[5]) * scE;
-      const dRot = Math.abs(Math.atan2(Vi[3], Vi[0]) - Math.atan2(Vb[3], Vb[0])) * 0.4 * Math.hypot(W, H);
-      return Math.max(dPan + dRot, near ? riemannTurnPx(Ge, rvPrev, W, H) : 0);
+      rows(step.six, bu.uPrevVi0, bu.uPrevVi1);
+      if (then) rows(then.six, bu.uOldVi0, bu.uOldVi1);
+      if (step.turn) gl.uniform3f(bu.uBallTurn, ...turnPx(step.turn, 1, Ge.Rpx));
+      if (then && was.turn) gl.uniform3f(bu.uBallTurnWas, ...turnPx(was.turn, 1, Ge.Rpx));
+    } else {
+      const Gs = view.sphereGeom;
+      setSphereUniforms(bu, Gs);
+      // (the step itself here too: the sheet's slide carried on by as much again, and the turn before -> now, which GLSL has of the rows of its inverse: where what stood at pScreen a frame ago stands now)
+      gl.uniform2f(bu.uSlid, step.slid[0], step.slid[1]);
+      gl.uniformMatrix3fv(bu.uPrevFromNow, false, step.back);
+      if (then) { gl.uniform2f(bu.uSlidWas, then.slid[0] - step.slid[0], then.slid[1] - step.slid[1]); gl.uniformMatrix3fv(bu.uOldFromNow, false, then.back); }
     }
-    const Gs = view.sphereGeom, V = picToDom.view, Vb = bef.view || V;
-    setSphereUniforms(bu, Gs);
-    // (the step itself here too: the sheet's slide carried on by as much again, and the turn before -> now. The slide
-    // is brought back by whole periods, and the frame in which that happened is told from it by the nearest one)
-    const slid = sheetStep(Gs.chartId, bef.peircePan || [Gs.ox, Gs.oy], [Gs.ox, Gs.oy]);
-    gl.uniform2f(bu.uPrevPeircePan, Gs.ox + slid[0], Gs.oy + slid[1]);
-    // mat = Vb * V^T so GLSL mat * pScreen computes V * Vb^T * pScreen: where what stood at pScreen a frame ago stands now
-    mul3(Vb, toColMajor3(V, scratchA), mat);
-    gl.uniformMatrix3fv(bu.uPrevFromNow, false, mat);
-    const panPx = Math.hypot(slid[0], slid[1]) * Gs.S;
-    return Math.max(turnAngle(V, Vb) * (Gs.chartId === GLOBE_ID ? Gs.Rpx : (Gs.chartId === PROJDISC_ID || Gs.chartId === LAMBERT_ID ? 0.5 * Gs.Rpx : Gs.S)), panPx);
   }
 
   const api = {
@@ -551,7 +509,8 @@ export function createPixelPrint(overlayCanvas, opts, print) {
       setGround(u, domain, picToDom, view, print.ground?.(args) ?? domain);
       gl.bindVertexArray(vao);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      let shutTaps = 0, shutN1 = 0, shutN2 = 0, blurPasses = 0, blurJitter = false;
+      let laid = null;
+      if (!useShut) stepNow = null;
       if (isSoft) {
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fbo.fbo);
         gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
@@ -559,56 +518,37 @@ export function createPixelPrint(overlayCanvas, opts, print) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         scheduleWarm(K, bwPx, bhPx);
       } else if (fbo) {
-        const bp = blurProgramFor(K);
-        const bu = bp.u;
-        shutTurn = (shutTurn + 1) % 1024;
+        const { prog, u: bu } = blurProgramFor(K);
         // The part of the step this frame is exposed over: the whole of it, and less only under a shutter set shorter
         // than a frame or where a late frame's exposure is cut (the loop's `exposed`; `open` alone does not say it).
         const tentT = Number.isFinite(shut.exposed) ? shut.exposed : (shut.open > 1.25 ? 0.5 * shut.open : shut.open);
+        // (a hand that has stopped holds the last step's exposure for two pictures more: that is no other step. fluid-shutter.js, heldExposure)
+        const step = stepOf(args, shut.before);
+        if (stepNow?.bef !== shut.before) stepWas = stepNow && t0 - stepAt <= REST_MS ? stepNow : null;
+        stepNow = step; stepAt = t0;
+        const shortTaps = globeView ? shortGlobeTaps(step.goes * tentT * drawDpr) : 0;
+        // (a caller that names no shutter gets the even step)
+        const tail = shortTaps ? NO_END : softTail(args, step, stepWas, tentT, shut.shutter ?? 0);
+        laid = shortTaps ? { passes: [{ open: tentT, taps: shortTaps }], n1: shortTaps, n2: 0, steps: tentT, effective: shortTaps } : pixelPasses(step.goes, tentT, tail, { least: (shut.taps || 0) * 2.0, isSlow: tier >= 2 });
 
-        gl.useProgram(bp.prog);
+        gl.useProgram(prog);
         gl.uniform1i(bu.uShutTex, 0);
-        gl.uniform1f(bu.uTurn, shutTurn);
         gl.uniform2f(bu.uSize, W, H);
-        gl.uniform2f(bu.uInvPxScale, W / drawW, H / drawH);
-        const travelPx = setStep(bu, args, shut.before) * tentT;
-
-        const effTravel = Math.max(travelPx, (shut.taps || 0) * 2.0);
-        const shortTaps = globeView ? shortGlobeTaps(travelPx * drawDpr) : 0;
-        const useTwoPass = !shortTaps && !!shutTmpFbo;
-        const n1 = useTwoPass ? tentTaps(effTravel, tier >= 2) : shortTaps || Math.max(2, Math.min(16, Math.ceil(effTravel / 2)));
-        const n2 = useTwoPass ? n1 + 1 : 0;
-        // One frame's way, evenly: the first pass lays n1 moments along the step, a pitch of step / n1 apart, and the
-        // second fills one pitch with n2 more, so the n1 * n2 moments stand at equal distances and reach over the whole
-        // step: the next frame's begin where this one's end, with no gap and none shown twice. (Two passes of the
-        // whole step each made a tent over two steps, the older of them never travelled, whose moments bunch in the
-        // middle and stand apart at the ends: copies. And a first pass of n1 / (n1 + 1) of the step, as this stood for
-        // an hour on Sat 12 Dec 2026, left a pitch of every step unshown.)
-        const open1 = tentT;
-        const open2 = useTwoPass ? tentT / n1 : 0;
-
-        const runBlurDraw = (srcTex, dstFbo, dstW, dstH, passOpen, passTaps, passJitter) => {
-          gl.bindFramebuffer(gl.FRAMEBUFFER, dstFbo);
-          gl.viewport(0, 0, dstW, dstH);
-          gl.uniform2f(bu.uInvPxScale, W / dstW, H / dstH);
+        tellStep(bu, args, step, tail);
+        // (from the sharp picture into one beside it as large, and from there onto the canvas; or, of one pass, straight)
+        laid.passes.forEach((pass, i, { length }) => {
+          const into = i + 1 < length ? shutTmpFbo : null, w = into ? bwPx : wPx, h = into ? bhPx : hPx;
+          gl.bindFramebuffer(gl.FRAMEBUFFER, into && into.fbo);
+          gl.viewport(0, 0, w, h);
+          gl.uniform2f(bu.uInvPxScale, W / w, H / h);
           gl.clearColor(0, 0, 0, 0);
           gl.clear(gl.COLOR_BUFFER_BIT);
           gl.activeTexture(gl.TEXTURE0);
-          gl.bindTexture(gl.TEXTURE_2D, srcTex);
-          gl.uniform1f(bu.uOpen, passOpen);
-          gl.uniform1i(bu.uTaps, passTaps);
-          if (bu.uJitter !== undefined && bu.uJitter !== null) gl.uniform1f(bu.uJitter, passJitter);
+          gl.bindTexture(gl.TEXTURE_2D, i ? shutTmpFbo.tex : fbo.tex);
+          gl.uniform1i(bu.uTaps, pass.taps);
+          gl.uniform4fv(bu.uTap, momentsOf(pass, step.grown, tail.pace, tapBuf));
           gl.drawArrays(gl.TRIANGLES, 0, 3);
-        };
-
-        if (useTwoPass) {
-          runBlurDraw(fbo.tex, shutTmpFbo.fbo, bwPx, bhPx, open1, n1, 0);
-          runBlurDraw(shutTmpFbo.tex, null, wPx, hPx, open2, n2, 0);
-          shutTaps = n1 * n2; shutN1 = n1; shutN2 = n2; blurPasses = 2; blurJitter = false;
-        } else {
-          runBlurDraw(fbo.tex, null, wPx, hPx, open1, n1, shortTaps ? 0 : 1);
-          shutTaps = n1; shutN1 = n1; shutN2 = 0; blurPasses = 1; blurJitter = !shortTaps;
-        }
+        });
       } else {
         scheduleWarm(K, bwPx, bhPx);
       }
@@ -622,15 +562,15 @@ export function createPixelPrint(overlayCanvas, opts, print) {
       log.scale = +(seenW / fullW).toFixed(3);
       log.ppt = +(fullW / Math.max(1, seenW)).toFixed(3);
       log.ms = nowMs() - t0;
-      log.shutTaps = shutTaps; log.shutN1 = shutN1; log.shutN2 = shutN2;
-      log.blurActive = shutTaps > 0; log.blurTaps = shutTaps; log.blurPasses = blurPasses; log.blurJitter = blurJitter;
-      log.fboPasses = fbo ? (blurPasses + 1) : 1;
+      const { n1 = 0, n2 = 0, passes = [], steps = 0, effective = 0 } = laid || {}, taps = n1 * (n2 || 1);
+      Object.assign(log, { shutTaps: taps, shutN1: n1, shutN2: n2, blurActive: taps > 0, blurTaps: taps, effectiveTaps: effective, blurPasses: passes.length, blurSteps: steps });
+      log.fboPasses = fbo ? (passes.length + 1) : 1;
       log.compiles = frameCompiles; log.fboAllocs = frameFboAllocs;
       return true;
     },
     /** The last frame again (a snapshot reads the canvas in the turn it was drawn in). */
     redraw() { return last ? api.render({ ...last, goesOn: false, whole: false }) : false; },
-    blurInfo: () => ({ blurActive: log.blurActive, blurTaps: log.blurTaps, effectiveTaps: log.blurTaps, blurPasses: log.blurPasses, blurJitter: log.blurJitter }),
+    blurInfo: blurNow,
     getGpuMetrics() {
       if (!ready || lost || !gl || !fence) return null;
       const m = fenceMetrics(label, fence, gpuFrameSeq);
