@@ -14,9 +14,10 @@
 // The way [x, y, w] is the same all along the line. What a motion that begins so leaves where it is is [-y, x, w]: the axis of a ball's turn, w times the point of a turn of either plane, w times a cusp, or a line's normal.
 
 import { I3, apply3, dot3, norm3, transpose3 } from './gl-math.js';
-import { apply, flipOf, inv, leftOf, mcross, mdot, mul, rot, tx, unitLn, unitPt } from './hyp.js';
+import { apply, dist, flipOf, inv, leftOf, mcross, mdot, mul, rot, slideOn, tx, unitLn, unitPt } from './hyp.js';
 import { picToDomMatrix } from './fluid-domain.js';
 import { toPicIso } from './play-iso.js';
+import { describeIso } from './tc-group.js';
 import { locate } from './tile-locate.js';
 import { kitOf } from './weave.js';
 import { isAllFunnel } from './chart.js';
@@ -166,7 +167,24 @@ const BY = 0.012, STEP = 0.1, FAR = 4, ONE = 1e-3;
 function tileBy({ geo }, F, s, left, from = null) {
   const x = apply(F, [Math.sinh(s) * Math.cosh(left), Math.sinh(left), Math.cosh(s) * Math.cosh(left)]), t = locate(geo, x, from); if (!t) return null;
   const { typeOf, flip } = kitOf(geo), own = inv(t.Mc || mul(t.M, geo.C[t.y])), both = (v) => (flip[t.y] ? [v, apply(flip[t.y], v)] : [v]);
-  return { t, kind: typeOf(t.y, t.par), ns: both(apply(own, leftOf(F))), ps: both(apply(own, x)) };
+  return { t, kind: typeOf(t.y, t.par), ns: both(apply(own, leftOf(F))), ps: both(apply(own, x)), own };
+}
+/**
+ * The closed line that the pattern itself has where one was told to lie. A generator of the surface is carried into the picture over all its pairs of pants (fluid-domain-frame.js), and where those are many its axis comes out some hundredths beside the pattern's now and then: on oooo, say, whose links lost the name of a
+ * handle for that. The tile beside the line and the one of its kind that lies once round from there say how the pattern is carried along it, and so where.
+ */
+function asPattern(m, line) {
+  if (!(line.len > 0) || line.lockKind) return line;
+  const once = slideOn(line.F, line.Fi || inv(line.F), line.len), at = (s) => apply(line.F, [Math.sinh(s), 0, Math.cosh(s)]);
+  let best = null;
+  for (const s of [0, 0.3, -0.3, 0.6]) for (const left of [BY, -BY]) {
+    const a = tileBy(m, line.F, s, left), b = a && tileBy(m, line.F, s + line.len, left);
+    if (b?.kind !== a?.kind || !b) continue;
+    const S = mul(inv(b.own), a.own), off = dist(apply(S, at(s)), apply(once, at(s)));
+    if (off < (best?.off ?? 0.3)) best = { S, off };
+  }
+  const what = best && best.off > 1e-7 ? describeIso('H', best.S) : null;
+  return what?.type === 'slide' ? { ...line, ...frameOfLine(what.axis) } : line;
 }
 const isNear = (a, b, k = 1) => Math.hypot(...a.map((v, i) => v - k * b[i])) < ONE * (1 + Math.abs(a[2]));
 /** Does the surface glide along a ride's line, half of its length or as far as one of its shorter `glides` goes? Then a place beside the line is the same one as that which lies across from it so far on. (One name stands for all the glides of a surface whose group has none among its generators: play-way-list.js, glidesOf) */
@@ -176,13 +194,16 @@ function isGlidesOwn(m, { F, len }, glides) {
 }
 /**
  * Is the line of one ride a copy of the other's? Where the one goes over a tile the other goes over one of that kind, somewhere on its way round, in the same place of it. (A length is a hint alone: a mirror that runs up a cusp or into a funnel has none, a glide or a mirror brings the pattern back halfway, and of a
- * long line eleven rounds were found for one)
+ * long line eleven rounds were found for one, and of a mirror of ∗222222 five from one place and three from the next: a mirror's and a cut's is not asked)
  */
-function isCopyOf(m, line, own) {
-  if (isAllFunnel(m)) return line.len > 0;                                   // (it has but one that closes)
+function isCopyOf(m, ride, way) {
+  if (isAllFunnel(m)) return ride.len > 0;                                   // (it has but one that closes)
+  const line = asPattern(m, ride), own = asPattern(m, way);
   const [least, most] = [line.len || own.len || 2 * FAR, own.len || line.len || 2 * FAR].sort((a, b) => a - b), halves = (2 * most) / least;
-  if (Math.abs(halves - Math.round(halves)) > 1e-3) return false;
-  const its = [-0.5, -0.2, 0.1, 0.4].flatMap((s) => [BY, -BY].map((left) => tileBy(m, line.F, s, left))).filter(Boolean), half = Math.min(most, 2 * least) / 2 + STEP;
+  if (!line.lockKind && !own.lockKind && Math.abs(halves - Math.round(halves)) > 1e-3) return false;
+  // (a mirror may run into a funnel, where Play goes on and no tile lies: then the places are those that it has come by)
+  let its = []; for (const far of [0, -1, 1, -2, 2, -3, 3, -4, 4]) if (!its.length) its = [-0.5, -0.2, 0.1, 0.4].flatMap((s) => [BY, -BY].map((left) => tileBy(m, line.F, far + s, left))).filter(Boolean);
+  const half = Math.min(most, 2 * least) / 2 + STEP;
   const isOne = (a) => (b) => a.kind === b.kind && a.ns.some((n) => isNear(n, b.ns[0]) || isNear(n, b.ns[0], -1));
   for (const side of [BY, -BY]) for (const sense of [1, -1]) for (let s = 0, last = null; s < half; s += STEP) { const at = tileBy(m, own.F, sense * s, side, last?.t); if (at && its.some(isOne(at))) return true; last = at ?? last; }
   return false;

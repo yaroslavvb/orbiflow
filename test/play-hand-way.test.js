@@ -150,6 +150,19 @@ test('a link that says a name and which copy of its way it is, as this page and 
   assert.ok(rides > 30, `${rides} rides`);
 });
 
+test('and so it has where Play has gone on for some seconds, with no hand at all too: on a surface of four handles, along a mirror whose length is found three times over from one place and five times from the next, and along one that runs into a funnel', () => {
+  // (until the afternoon of Thu 31 Dec 2026 a reload put the name out in all of these. The piece of a surface with many pairs of pants is laid over the picture some hundredths beside now and then, and the axis of a handle with it)
+  for (const [sig, id, late, turn, far, way, then] of [['oooo', 'handle.9', 70, 0, 0, 0, 110], ['oooo', 'handle.9', 70, -1.7, 0.6, 5.1, 110], ['oooo', 'handle.9', 70, 1.3, 0.2, 5.8, 110], ['*22222', 'mirror.3', 70, 0, 0, 0, 20], ['*22222', 'mirror.3', 10, 0.9, 0.3, 2.4, 60], ['*222222', 'mirror.2', 70, 2.3, 0.5, 3.6, 60], ['*|*|*', 'mirror.1', 70, 0, 0, 0, 60], ['*|*|*', 'mirror.2', 70, 0, 0, 0, 60], ['*|*|*', 'mirror.1', 70, 0.9, 0.3, 2.4, 60]]) {
+    const rig = createPlayRig(sig), { m, ctrl } = rig, what = `${sig}, ${id}, ${late + then} pictures on, turned by ${turn} and dragged by ${far}`; go(rig, id); rig.run(late); rig.drag({ turn, far, way }); rig.run(then); assert.equal(ctrl.getPath().dir, id, what);
+    // (by the page's own address, and by Orbiflow Mini's, which says the way in any case)
+    const words = pathTokens(ctrl.pathTold()).join('&'), told = wayOf(ctrl.getPlay(), m, null);
+    for (const path of [pathOf((k) => new URLSearchParams(words).get(k)), { rate: 1, dir: id, way: told }]) {
+      const other = createPlayRig(sig); applyView(other.m, viewToken(m)); other.ctrl.setPath(path, true); other.ctrl.goOn(true); other.run(4);
+      assert.ok(isSame(wayOf(other.ctrl.getPlay(), other.m, null), told), `${what}: ${JSON.stringify(path)} opens the same motion`); assert.equal(other.ctrl.getPath().dir, id, `${what}: ${JSON.stringify(path)}`);
+    }
+  }
+});
+
 test('a press on the old name takes Play back to that way, and so does Reload, which goes by what he chose; and a dot that he presses is what he chose from then on, the one that is lit too', () => {
   let rides = 0;
   for (const back of ['press', 'reload', 'dot', 'lit dot']) for (const { rig, id, sig, chart, says, what } of stroked([['*642', 'disc'], ['*642', 'klein'], ['3333', 'disc'], ['oo', 'disc'], ['2*32', 'disc'], ['532', 'globe'], ['*532', 'globe'], ['432', 'stereo'], ['o', 'plane'], ['4*2', 'plane']], () => ['a flick across'])) {
