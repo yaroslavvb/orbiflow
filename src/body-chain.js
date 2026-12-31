@@ -97,11 +97,11 @@ export const hasOwnMap = ({ H, pants }) => (H === 2 || H === 3) && pants.length 
 /**
  * The search meets two ways of cutting that may be this one: all the curves over the first of their sides, and all of them over the other (`mirror`). It takes the nearer, and turns that by less than half a turn. A longer way than the shortest (-2) it does not look for.
  * The surface's own cuts it has before it begins, whatever their Lengths are, and their Twists to the last digit: half a turn it takes to the left (Math.round). (An old link to 3333 at half a turn opened right, and had `wound=1` put behind it all the same)
- * Which of the two this one is its ways say. Where no cut has any, as the second of two that cross on oof, it may be either, and the one that asks for more is counted with; but a shape that is its own mirror image has no rival in that.
+ * Which of the two this one is its ways say. Where no cut has any, as the second of two that cross on oof, it may be either, and the one that asks for more is counted with; but one that is its own mirror image, and has no cut on the other side, has no rival in that.
  */
 export function windsItself(st, isOwn = false) {
   const its = Object.values(st.cuts).filter((x) => hasTwist(x) && x.tw0 !== undefined), ways = new Set(its.map((x) => x.way).filter(Boolean)), isOver = !ways.has(1);
-  const far = (f) => its.reduce((sum, x) => sum + farTwist(f(x) - Math.round(f(x))), 0), isAlike = far((x) => 2 * x.tw0) < SURE;
+  const far = (f) => its.reduce((sum, x) => sum + farTwist(f(x) - Math.round(f(x))), 0), isAlike = !ways.has(-1) && far((x) => 2 * x.tw0) < SURE;
   const own = far((x) => x.tw - x.tw0) + (isOver && !isAlike ? REFLECTED : 0), other = isAlike ? Infinity : far((x) => x.tw + x.tw0) + (isOver ? 0 : REFLECTED);
   const turns = (x) => { const d = x.tw - x.tw0; return Math.abs(d) < 0.5 - SURE || (isOwn && d === -0.5); }, isFound = (x) => isOwn || st.pants.length <= FEW || Math.abs(Math.log(x.len / x.len0)) <= AS_LONG;
   return ways.size < 2 && !ways.has(-2) && own < Math.min(other, RENAMED) - SURE && its.every((x) => turns(x) && isFound(x));
