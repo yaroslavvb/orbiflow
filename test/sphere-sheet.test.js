@@ -16,7 +16,9 @@ import { makeModel, decode, viewToken, recentre } from '../src/model.js';
 import { baseFluidDomain } from '../src/fluid-domain.js';
 import { tcGroup } from '../src/tc-kernel.js';
 import { apply3, mul3 } from '../src/tc-group.js';
-import { buildClocks, SCROLLS } from '../src/clocks.js';
+import { buildClocks, clockCopies, SCROLLS } from '../src/clocks.js';
+import { createClocksLayout } from '../src/clocks-layout.js';
+import { carrier } from '../src/chart-carrier.js';
 import { liftInSquare } from '../src/clocks-square.js';
 import { cellsBetween } from '../src/clocks-paint.js';
 import { sheetHand } from '../src/peirce-table.js';
@@ -320,11 +322,38 @@ test('a scroll that lies over an end of Mercator\'s strip is there from side to 
         }
         if (inside) over++; else beside++;
       }
+      // (they are filled as one path, in which two that go round opposite ways are nothing where they lie over each other: the large ones by the lower end had a row of holes at their foot on the day that they were made)
+      const ways = new Set(); for (let q = 0; q < cells.length; q += 12) { const c = cells.subarray(q, q + 8), turn = (c[4] - c[0]) * (c[7] - c[3]) - (c[5] - c[1]) * (c[6] - c[2]); if (Math.abs(turn) > 1e-9 && Math.max(Math.abs(c[4] - c[0]), Math.abs(c[6] - c[2])) < 1) ways.add(Math.sign(turn)); }
+      assert.ok(ways.size <= 1, `${sig}, ${lod}: its cells go round both ways`);
       for (let q = 0; q < cells.length; q += 12) assert.ok(cells[q + 9] > cells[q + 8] && cells[q + 9] <= Math.floor(cells[q + 8] + 1e-6) + 1 + 1e-6 && cells[q + 8] >= 0 && cells[q + 9] < M.rl.length, 'each cell is on one rung');
     }
     assert.ok(all < 19000, `${sig}, ${lod}: ${all} cells`);          // (∗532 had 32,438)
   }
   assert.ok(over >= 30 && beside > 1000, `${over} over an end, ${beside} beside one`);
+});
+
+// (Wed 30 Dec 2026: a cell was laid only where its first corner stood within 80 px of the picture, and one of a zoomed map is larger than that. On Peirce's square a scroll by a knot had pieces missing at the edge in one view of four at four times, the largest some 180 px long)
+test('a cell of a scroll that stands in the edge of the picture is laid, however near the picture is', () => {
+  const [W, H] = [1717, 908], late = []; let laid = 0;
+  for (const chart of SHEETS) for (const sig of ['432', 'x']) for (const zoom of [4, 8]) for (let i = 0; i < 5; i++) {
+    const m = makeModel(sig); standSphere(m.st, chart);
+    const G = sphereChartGeom(chart, W, H, sheetOf(chart).wrap((rnd() - 0.5) * 6, (rnd() - 0.5) * 4), zoom), disc = { sphereChart: chart, sphereGeom: () => G }, set = buildClocks(tcGroup(baseFluidDomain(m)), null, null, false), T = m.st.view, copies = clockCopies(set, () => 1, null, 3000);
+    const layout = createClocksLayout();
+    layout.lay({ set, disc, C: carrier(disc, 'S'), T, W, H, kind: 'S', chart, mesh: true, still: false, rests: false, closed: false, chartKey: chart, zoom }, copies, 0.5, null);
+    // (each is there by its middle, for a cell is made a hair larger as it is laid)
+    const mid = (c, q) => [0.25 * (c[q] + c[q + 2] + c[q + 4] + c[q + 6]), 0.25 * (c[q + 1] + c[q + 3] + c[q + 5] + c[q + 7])], name = ([x, y]) => `${Math.round(x)},${Math.round(y)}`, there = new Set(), lods = new Set();
+    for (const it of layout.laid.items.flat()) if (it.cells) { lods.add(it.lod); for (let q = 0; q < it.cells.length; q += 12) { const [x, y] = mid(it.cells, q); for (const dx of [-1, 0, 1]) for (const dy of [-1, 0, 1]) there.add(name([x + dx, y + dy])); } }
+    for (const c of copies) for (const lod of lods) {
+      if (lods.size > 1) continue;
+      const { cells } = liftInSquare(carried(chart), mul3(T, c.M), SCROLLS[lod], set.bodies[lod]);
+      for (const { s, u, v } of sheetCopies(G, sheetOf(chart).span)) for (let q = 0; q < cells.length; q += 12) {
+        const p = [0, 2, 4, 6].map((k) => [G.cx + G.S * (s * cells[q + k] + u + G.ox), G.cy - G.S * (s * cells[q + k + 1] + v + G.oy)]), xs = p.map(([x]) => x), ys = p.map(([, y]) => y);
+        if (Math.max(...xs) - Math.min(...xs) > 0.9 * G.S || Math.max(...xs) < 2 || Math.min(...xs) > W - 2 || Math.max(...ys) < 2 || Math.min(...ys) > H - 2) continue;
+        laid++; if (!there.has(name([xs, ys].map((l) => 0.25 * l.reduce((a, b) => a + b))))) late.push(`${sig} on ${chart} at ${zoom}: one ${Math.round(Math.max(...xs) - Math.min(...xs))} px wide at ${Math.round(Math.min(...xs))}, ${Math.round(Math.min(...ys))}`);
+      }
+    }
+  }
+  assert.ok(laid > 1000 && !late.length, `${late.length} of ${laid} are not there: ${late.slice(0, 4).join('; ')}`);
 });
 
 test('the part of a scroll\'s cells between two places of its ladder, found by the rung, is what looking at every cell finds, in the same order', () => {

@@ -124,9 +124,12 @@ export function liftInSquare(C, P, M, src) {
   for (let k = 0; k + 1 < rungs; k++) if (!near[k] && ((k > 0 && near[k - 1] === 1) || (k + 2 < rungs && near[k + 1] === 1))) near[k] = 2;
   if (hand.end && near.includes(1)) caps = [1, -1].map((end) => ({ end, gap: Math.min(CAP_GAP, 0.9 * rimGap(end)), near: 9, at: -1 }));
   for (let k = 0; k + 1 < rungs; k++) if (near[k]) { sidesOf(k); cut(k, 0, 1, 0, 1, 0, near[k] === 1); }
+  // (the large cells go round the way that the others of the scroll do: in one path two that lie over each other the opposite ways are no ink)
+  let way = 0;
+  for (let q = 0; !way && q < cells.length; q += 12) way = Math.sign((cells[q + 4] - cells[q]) * (cells[q + 7] - cells[q + 3]) - (cells[q + 5] - cells[q + 1]) * (cells[q + 6] - cells[q + 2]));
   for (const { end, gap, at: on } of caps ?? []) if (on >= 0) {
-    const k = Math.floor(on), from = Math.log(2 / gap), up = (CAP_TOP - from) / Math.ceil((CAP_TOP - from) / CAP_CELL), wide = (2 * Math.PI) / Math.ceil((2 * Math.PI) / CAP_CELL);
-    for (let v = from; v < CAP_TOP - 1e-6; v += up) for (let u = -Math.PI; u < Math.PI - 1e-6; u += wide) cells.push(u, end * v, u + wide, end * v, u + wide, end * (v + up), u, end * (v + up), Math.max(k, on - 1e-3), Math.min(k + 1, on + 1e-3), 0, 0);
+    const k = Math.floor(on), from = Math.log(2 / gap), up = (CAP_TOP - from) / Math.ceil((CAP_TOP - from) / CAP_CELL), wide = (2 * Math.PI) / Math.ceil((2 * Math.PI) / CAP_CELL), s0 = Math.max(k, on - 1e-3), s1 = Math.min(k + 1, on + 1e-3);
+    for (let v = from; v < CAP_TOP - 1e-6; v += up) for (let u = -Math.PI; u < Math.PI - 1e-6; u += wide) { const [a, b] = way === end ? [u, u + wide] : [u + wide, u]; cells.push(a, end * v, b, end * v, b, end * (v + up), a, end * (v + up), s0, s1, 0, 0); }
   }
   return { L, near, cells: Float32Array.from(cells) };
 }
