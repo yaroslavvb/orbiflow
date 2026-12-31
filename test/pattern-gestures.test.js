@@ -1472,21 +1472,26 @@ test('the pair\'s speed is read from whole frames: the second finger\'s move may
   assert.ok(runTurns(last).length > 20 && Math.abs(last.spun - spinRad(0.1 / 76, reachOf(160, 200))) < 1e-9, `the last move after a pause: ${last.spun}, due ${spinRad(0.1 / 76, reachOf(160, 200))}`);
 });
 
-test('a second finger takes hold of the picture where the first one has it: nothing of the first one\'s smoothing is lost', (t) => {
-  // (until Tue 22 Dec 2026 what the smoothing had still to play was dropped: 32 of 192 px at 16 px a frame, and the picture stayed so far behind the hand)
+test('a second finger beside one that slides the picture: what that one\'s way has still to go comes with the next pictures; none of it is lost, and none of it comes at a stroke', (t) => {
+  // (until Tue 22 Dec 2026 what the smoothing had still to play was dropped: 32 of 192 px at 16 px a frame, and the picture stayed so far behind the hand. From then to Wed 30 Dec it was made as the second finger came down: a hop of 48 px where the finger went 16)
   const clock = { now: 1000 };
   t.mock.method(globalThis.performance, 'now', () => clock.now);
   for (const pointerType of ['touch', 'pen']) for (const [px, frames] of [[16, 12], [40, 6], [4, 30], [16, 1]]) for (const lockY of [false, true]) {
     const name = `${pointerType}, ${frames} frames of ${px} px${lockY ? ', a frieze' : ''}`, { canvas, D, pans } = makeGestureRig({ kind: 'E', lockY });
     const ev = (type, pointerId, x, y, by = pointerType) => canvas.emit(type, { type, pointerId, pointerType: by, clientX: x, clientY: y, timeStamp: clock.now, target: canvas });
-    const gone = () => pans.reduce((s, p) => [s[0] + 100 * (p.to[0] - p.from[0]), s[1] - 100 * (p.to[1] - p.from[1])], [0, 0]);
+    const gone = () => pans.reduce((s, p) => [s[0] + 100 * (p.to[0] - p.from[0]), s[1] - 100 * (p.to[1] - p.from[1])], [0, 0]), steps = [];
+    const frame = () => { const was = gone(); clock.now += 16; return () => { D.step(clock.now, 16); steps.push(Math.hypot(...gone().map((v, i) => v - was[i]))); }; };
     const down = lockY ? 0 : 0.5;
     let x = 100, y = 180;
     ev('pointerdown', 1, x, y);
-    for (let i = 0; i < frames; i++) { clock.now += 16; x += px; y += down * px; ev('pointermove', 1, x, y); D.step(clock.now, 16); }
+    for (let i = 0; i < frames; i++) { const plays = frame(); x += px; y += down * px; ev('pointermove', 1, x, y); plays(); }
+    const was = gone(), n = steps.length;
     ev('pointerdown', 2, x + 80, y);
+    assert.deepEqual(gone(), was, `${name}: it goes nowhere as the second comes down`);
+    for (let i = 0; i < 40; i++) frame()();
     const at = gone();
     assert.ok(Math.abs(at[0] - frames * px) < 1e-6 && Math.abs(at[1] - down * frames * px) < 1e-6, `${name}: the picture has gone (${at.map((v) => v.toFixed(2))}), the finger (${frames * px}, ${down * frames * px})`);
+    for (let i = n; i < steps.length; i++) assert.ok(steps[i] <= Math.max(4, 1.5 * steps[i - 1]) + 1e-9, `${name}: ${steps.slice(n - 2, n + 8).map((v) => v.toFixed(1)).join(' ')} px a picture`);
   }
   // (and a finger that comes down on a picture still settling after a flick stops it: nothing is played out under it)
   const { canvas, D, pans } = makeGestureRig({ kind: 'E' });

@@ -76,6 +76,13 @@ export function createStepClock(start) {
   return c;
 }
 
+/**
+ * The part that a frame of dt ms plays out of what a hand's filter holds back, tau ms the time that this takes; `loose`: it holds back so much of what it would in full, 0 to 1. A hand that takes a moving picture over from two fingers has it as closely as they had it at first, and over
+ * LOOSENS ms more and more loosely. (With all of the filter at once the picture went at half its pace for two pictures, and took ten to be back at it. Until Wed 30 Dec 2026)
+ */
+export const LOOSENS = 250;
+export const playedPart = (dt, tau, loose = 1) => { const full = 1 - Math.exp(-dt / tau); return full / (full + loose * (1 - full)); };
+
 /** An event's own time (ms, on the page's clock); the clock's, where an event tells none. */
 export const stampOf = (ev) => (ev && ev.timeStamp > 0 ? ev.timeStamp : (typeof performance !== 'undefined' ? performance.now() : 0));
 

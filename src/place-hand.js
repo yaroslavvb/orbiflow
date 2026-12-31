@@ -8,6 +8,7 @@
 //
 // It has no run: what is put down stays where it was put.
 
+import { LOOSENS, playedPart } from './release.js';
 import { pressHolds } from './wheel-route.js';
 
 /** What a reader of the screen hears of it, in the words for each pane. */
@@ -55,6 +56,7 @@ export function createPlaceHand() {
   let far = [0, 0], left = [0, 0];            // what the picture has still to go: a finger's way comes through both, a mouse's through the second alone
   let over = [0, 0];                          // what it was asked to go and could not, at the edge of the pane: made first when the hand comes back
   let spot = [0, 0];                          // the place of the window that the picture is held at, as it stands
+  let loose = [1, 1];                         // across and down, how much of what they hold back in full those two do (release.js, playedPart)
   const rest = () => Math.abs(far[0]) + Math.abs(far[1]) + Math.abs(left[0]) + Math.abs(left[1]);
   const drop = () => { far = [0, 0]; left = [0, 0]; over = [0, 0]; };
   /** The hand is all of its pointers: their middle, less what is still to go. */
@@ -70,9 +72,9 @@ export function createPlaceHand() {
     moving: () => rest() > 0,
     /** Where it holds the picture: px of the window. */
     at: () => spot.slice(),
-    /** One pointer more is on the picture. */
-    take(ev) {
-      if (!hands.size) { drop(); soft = ev.pointerType !== 'mouse'; }
+    /** One pointer more is on the picture. goes: how much of their way, across and down, it goes already with two fingers that a third has come to. */
+    take(ev, goes = [0, 0]) {
+      if (!hands.size) { drop(); soft = ev.pointerType !== 'mouse'; loose = goes.map((v) => 1 - v); }
       hands.set(ev.pointerId, [ev.clientX, ev.clientY]);
       anchor();
     },
@@ -88,9 +90,10 @@ export function createPlaceHand() {
     /** One frame, dt ms long: move(dx, dy, x, y) takes the picture along from the place (x, y) that it is held at, and says how far it went where that was not all. */
     play(dt, move) {
       if (!(rest() > 0)) return false;
-      const part = 1 - Math.exp(-dt / (soft ? TOUCH_TAU : MOUSE_TAU)), at = spot, step = [0, 0];
+      const at = spot, step = [0, 0];
       for (const i of [0, 1]) {
-        const comes = far[i] * part;
+        const part = playedPart(dt, soft ? TOUCH_TAU : MOUSE_TAU, loose[i]), comes = far[i] * part;
+        loose[i] = Math.min(1, loose[i] + dt / LOOSENS);
         far[i] -= comes; left[i] += comes;
         step[i] = left[i] * part; left[i] -= step[i];
       }

@@ -10,7 +10,7 @@ import { asksForTurn, createTurnHand } from './turn-hand.js';
 import { isRadialChart } from './radial-chart.js';
 import {
   flingVelocity, stepCoastingTail, createGestureTracker, createTwinTracker, createStepClock, twinWindow, twinRound, TWIN_LIFT, TWIN_SLIDES, TWIN_MIX, stampOf, trimTrail, atMost,
-  RUN_TAU, ZOOM_RUN_TAU, RUN_MIN, RUN_END, CATCH_SPEED, CATCH_LEFT, TURN_RUN_MAX, ZOOM_RUN_MAX,
+  LOOSENS, playedPart, RUN_TAU, ZOOM_RUN_TAU, RUN_MIN, RUN_END, CATCH_SPEED, CATCH_LEFT, TURN_RUN_MAX, ZOOM_RUN_MAX,
 } from './release.js';
 import { wheelLooks, wheelUnit, wheelZoom, wheelTurn } from './wheel-kind.js';
 import { createWheelReader } from './wheel-route.js';
@@ -435,7 +435,6 @@ export function attachPatternGestures(
   const stepHardDrag = (now, dtOverrideMs = NaN) => {
     if (!pend) { resetHardDrag(); return false; }
     retell();
-    if (pts.size !== 1) return flush();
     const dt = clock.since(now, dragPrev, dtOverrideMs, 16.6667);
     dragPrev = now;
     const least = leastStep(DRAG_EPS, 0.4);
@@ -471,12 +470,14 @@ export function attachPatternGestures(
     if (!place.held()) {
       if (!asksForPlace(ev) && !(ev.pointerType === 'touch' && theirs.filter(([, q]) => q.touch).length === 2)) return false;
       invalidateRect();
+      // (a strip went with them along its line, and what goes round a middle of its own did not go their way at all)
+      const goes = pairWent() && !onRing() && !goesRound() ? [1, D.lockY ? 0 : 1] : [0, 0];
       if (twin) stepTwin(performance.now(), NaN, true);
-      flush(); flushSoftDrag(); flushSoftPos();
+      flush(); flushSoftDrag();
       run = null; twin = null; twinGo = null; round.drop(); last = null; trail = [];
-      clearPan(); resetSoftDrag(); resetTwinCadence(); clearSwipeTrack();
+      clearPan(); resetTwinCadence(); clearSwipeTrack();
       if (turning) clearTurn();
-      for (const [pointerId, q] of theirs) { place.take({ pointerId, clientX: q.x, clientY: q.y, pointerType: 'touch' }); pts.delete(pointerId); }
+      for (const [pointerId, q] of theirs) { place.take({ pointerId, clientX: q.x, clientY: q.y, pointerType: 'touch' }, goes); pts.delete(pointerId); }
     }
     capture(ev);
     place.take(ev);
@@ -529,12 +530,9 @@ export function attachPatternGestures(
     const wall = pts.size ? null : wallNow();
     if (wall?.at) foundFar = run?.home?.to ?? Math.hypot(...wall.at);
     if (busy) {
-      // (one finger more on a picture that another is still dragging: first the picture comes to where that one has it)
-      if (pts.size > 0) { flush(); flushSoftDrag(); flushSoftPos(); }
       run = null;
       clearPan();
-      resetSoftDrag();
-      if (ends) onPanEnd();
+      if (!pts.size) { resetSoftDrag(); if (ends) onPanEnd(); }
     }
     if (turning) clearTurn();
     capture(ev);
@@ -568,9 +566,11 @@ export function attachPatternGestures(
     } else {
       // (a second finger: the two hold the picture between them, twin above. A third takes the whole of it along, takesPlace.
       // A mouse or a pencil with a finger: nothing moves until one alone is left.)
+      // What the picture has still to go of the first one's way comes with the next pictures, beside what the two do: a finger's two filters hold back some two steps of it. (Made at once as the second came down it was a hop: 48 px in a picture where the finger went 16, and 110 out
+      // on a disc. Until Wed 30 Dec 2026)
       round.drop();
-      flush(); flushSoftDrag(); flushSoftPos(); last = null; trail = []; many = true;
-      if (pts.size === 2 && [...pts.values()].every((q) => q.soft && !q.painting)) { resetTwinCadence(); twin = makeTwin([...pts.keys()]); twinGo = null; twinMark(); const { x, y } = handNow(); initSoftPos(x, y); heldAt = performance.now(); onMotion(); }
+      flushSoftDrag(); last = null; trail = []; many = true;
+      if (pts.size === 2 && [...pts.values()].every((q) => q.soft && !q.painting)) { resetTwinCadence(); twin = makeTwin([...pts.keys()]); twinGo = null; twinMark(); const { x, y } = handNow(); takeHold(x, y); heldAt = performance.now(); onMotion(); }
     }
   };
   const move = (ev) => {
@@ -758,7 +758,7 @@ export function attachPatternGestures(
     // the fingers' way short of them, and a turn or a zoom as much)
     if (ofPair) stepTwin(performance.now(), NaN, true);
     // (where the hand is as it lets go, for D.hand: the pair while both are still known, this finger alone)
-    const pairHand = ofPair ? handNow() : null;
+    const pairHand = ofPair ? handNow() : null, went = pairWent();
     const lone = p && !p.painting ? handOf(p) : null;
     pts.delete(ev.pointerId);
     if (!p) return;
@@ -770,7 +770,7 @@ export function attachPatternGestures(
     }
     if (many || moved > 5 || !lifted) taps.forget();
     // (what a mouse alone has still to go is made at the end, once the hand is known that it is told of: D.hand)
-    if (many || pts.size) flush();
+    if (many && !pts.size) flush();
     flushSoftDrag();
     // (one of the two lets go: what they did is done, and the one that is left goes on alone from where it is)
     if (ofPair) {
@@ -789,7 +789,7 @@ export function attachPatternGestures(
         const remPt = pts.values().next().value;
         if (remPt && remPt.soft && !remPt.painting) {
           const rc = getRect();
-          initSoftPos(remPt.x - rc.left, remPt.y - rc.top);
+          takeOver(remPt.x - rc.left, remPt.y - rc.top, went);
         }
       }
       return;
@@ -812,7 +812,8 @@ export function attachPatternGestures(
       // (the two of a pair are up, one a moment after the other: the run is the pair's, or there is none. A finger
       // that stayed on longer runs on as one finger does)
       if (pairRun) {
-        resetSoftDrag();
+        // (what a slide has still to go is in its run, leadMs; beside a turn, a zoom and nothing it is played out)
+        if (pair.go) resetSoftDrag();
         // (at the place between the two, as one finger's run goes on at its own; or as they slid the picture beside it, by its middle)
         const [lastX, lastY] = handWas && D.toPoint(handWas.x, handWas.y) ? [handWas.x, handWas.y] : [NaN, NaN];
         // (what they did last was made as the first of them let go. Where that was in this frame too, it is so much of the frame that the run has not: a step of each was 40 px where the fingers went 20)
@@ -830,10 +831,10 @@ export function attachPatternGestures(
             if (onRing() && sp.w) recordFlingSwipe(0, sp.w * sp.r, performance.now(), sp.cx, sp.cy);
             run = { vx: 0, vy: 0, prev: 0, spun: sp.w && -did.turn / sp.w, grown: zmZ && did.z / zmZ, turn: true, fromTwin: true, w: sp.w, cx: sp.cx, cy: sp.cy, r: sp.r, reach: sp.reach, z: zmZ, zx: zm.zx, zy: zm.zy, zr: zm.zr, zreach: zm.zreach };
             onMotion();
-          } else {
+          } else if (!softPos.active) {
             onPanEnd();
           }
-        } else {
+        } else if (!softPos.active) {
           onPanEnd();
         }
       } else softFling();
@@ -906,20 +907,53 @@ export function attachPatternGestures(
   // so touch and pen keep the exact grabbed point under the pointer on every chart, matching mouse with zero slip.
   const SOFT_EPS = 1e-3;
   const softPend = { dx: 0, dy: 0 }, softCarry = { dx: 0, dy: 0, left: 0 };
-  const softPos = { has: false, active: false, fresh: false, close: false, seenInside: false, x: 0, y: 0, rx: 0, ry: 0, lx: 0, ly: 0, prev: 0, prevMag: 0, prevMs: 0, inX: 0, inY: 0, lastX: 0, lastY: 0, frames: 0 };
+  const softPos = { has: false, active: false, fresh: false, close: false, seenInside: false, x: 0, y: 0, rx: 0, ry: 0, lx: 0, ly: 0, prev: 0, prevMag: 0, prevMs: 0, inX: 0, inY: 0, lastX: 0, lastY: 0, frames: 0, loose: 1 };
   let softMoveAt = -1e9, softGapMs = 0, softStepPrev = 0;
+  // (isOwn: a step of that one finger's way is being made, whoever else is at the picture by now: D.hand.  beside: how far, px, those others have taken its place along since the last picture)
+  let isOwn = false, beside = [0, 0];
   const restSoftPos = () => {
     softPos.active = false;
     softPos.rx = 0; softPos.ry = 0; softPos.lx = 0; softPos.ly = 0;
     softPos.prev = 0; softPos.prevMag = 0; softPos.inX = 0; softPos.inY = 0; softPos.lastX = 0; softPos.lastY = 0; softPos.frames = 0;
+    beside = [0, 0];
   };
-  const initSoftPos = (x, y) => {
-    restSoftPos();
-    softPos.has = true; softPos.close = false;
+  /** A hand takes hold of the picture at (x, y): one finger, or two by the place between them. */
+  const takeHold = (x, y) => {
+    softPos.has = true;
     // (in a radial view every hand holds the middle, wherever it comes down)
     softPos.fresh = radialNow() || (D.kind === 'H' && !straightRim(D.chart) && !onBand() && !onRing() && Math.hypot(x - getCx(), y - getCy()) <= 0.25 * getRpx());
     softPos.seenInside = !!heldAtPx(x, y);
+  };
+  const initSoftPos = (x, y) => {
+    restSoftPos();
+    softPos.close = false; softPos.loose = 1;
+    takeHold(x, y);
     softPos.x = x; softPos.y = y;
+  };
+  /** Is it a rosette that is kept by its point, on its own plane, where a slide turns it round that (page-camera.js, slideFlat)? */
+  const goesRound = () => D.kept && D.euclidChart === 'plane';
+  /** What the two did in the last picture, if they are on the move. */
+  const pairWent = () => (twin && performance.now() - Math.max(...twin.moveAt) < TWIN_PARTNER_MS ? twin.made : null);
+  /**
+   * The one that is left of two, at (x, y), goes on from there. What was still to come of a way before the two is now of its own: the place that this brings to it is what it holds. `went`: what they did last. The picture under it went with it then, and goes on so; but a ring went by the turn that came nearest to
+   * what both of them did, and a rosette that is kept by its point goes round that, as a hand far from it has it go: such a one sets off by so much as from rest.
+   */
+  const takeOver = (x, y, went) => {
+    const left = [softPos.rx + softPos.lx, softPos.ry + softPos.ly], full = playedPart(softPos.prevMs || clock.ms, WHEEL_TAU), holds = 2 * softPos.prevMag * (1 - full);
+    const alone = went && onRing() ? Math.abs(roundBy(x - went.dx, y - went.dy, x, y)) : 0, along = !went || goesRound() ? 0 : alone > 0 ? Math.min(1, Math.abs(went.turn) / alone) : 1;
+    takeHold(x, y);
+    softPos.x = x - left[0]; softPos.y = y - left[1];
+    // (a way that was still to come: as loosely as that is of what the two filters would hold back at this pace)
+    softPos.loose = Math.max(1 - along, holds > 0 ? Math.min(1, (Math.hypot(...left) * full) / holds) : 0);
+    softMoveAt = performance.now();
+  };
+  /** And while others have the picture it goes with that: along by (dx, dy), and then `grown` times as large and round by `a`, as a clock goes, about (px, py). */
+  const carryRest = (dx, dy, grown = 1, a = 0, px = 0, py = 0) => {
+    if (!softPos.active) return;
+    const c = grown * Math.cos(a), s = grown * Math.sin(a), goes = (x, y) => [c * x - s * y, s * x + c * y], [x, y] = goes(softPos.x + dx - px, softPos.y + dy - py);
+    beside = [beside[0] + px + x - softPos.x, beside[1] + py + y - softPos.y];
+    softPos.x = px + x; softPos.y = py + y;
+    [softPos.rx, softPos.ry] = goes(softPos.rx, softPos.ry); [softPos.lx, softPos.ly] = goes(softPos.lx, softPos.ly);
   };
   /** A hand that came down by the middle takes home anew with its first step. (Two fingers keep what they took hold of, the middle as it is seen: on Unfold's open tile that is not the Pattern's own) */
   const takeHome = () => { if (softPos.fresh) { softPos.fresh = false; onPan([0, 0], [0, 0], true, twin ? 'kept' : true); } };
@@ -982,7 +1016,9 @@ export function attachPatternGestures(
     const more = place.play(dt, (dx, dy, atX, atY) => {
       const goes = D.goesIn?.() ?? [], own = [goes[0] ? dx : 0, goes[1] ? dy : 0], went = (own[0] || own[1]) && onPlace(...own) || own, slides = [dx - own[0], dy - own[1]];
       if (slides[0] || slides[1]) { const { left, top } = getRect(), x = atX - left + went[0], y = atY - top + went[1]; applySoftScreenStep(x, y, x + slides[0], y + slides[1], 'place'); }
-      return [went[0] + slides[0], went[1] + slides[1]];
+      const made = [went[0] + slides[0], went[1] + slides[1]];
+      carryRest(...made);
+      return made;
     });
     if (!more && !place.held()) onPanEnd();
     return more;
@@ -1009,16 +1045,6 @@ export function attachPatternGestures(
     emptySoftDrag();
     if (sx || sy) pushSoftDelta(sx, sy);
   };
-  const flushSoftPos = () => {
-    if (!softPos.active) return;
-    const dx = softPos.rx + softPos.lx, dy = softPos.ry + softPos.ly;
-    restSoftPos();
-    if (dx || dy) {
-      const oldX = softPos.x, oldY = softPos.y;
-      softPos.x += dx; softPos.y += dy;
-      applySoftScreenStep(oldX, oldY, softPos.x, softPos.y);
-    }
-  };
   /**
    * The step (sx, sy) of a frame of `dt` ms, longer where the picture would slow by a jolt. What evens out a finger's late moves (stepSoftPos) takes that from the way that is left, and lets go where a step is under half of the last. So under
    * a finger that stopped dead the picture went 4 px, 3.6, 1.7, 1.4 and 0.6, and as its smear goes by the step, one frame was an eighth sharper than the one before it (until Tue 29 Dec 2026).
@@ -1040,7 +1066,8 @@ export function attachPatternGestures(
     // (a ball that draws back has to follow a mouse as closely as every other picture does: by the one filter of stepHardDrag, and with no bound on how it sets out. By the finger's two it was twice as far behind, on balls that hardly draw back too)
     const { close } = softPos;
     if (close) { softPos.lx += softPos.rx; softPos.ly += softPos.ry; softPos.rx = softPos.ry = 0; }
-    const a = 1 - Math.exp(-dt / (close ? DRAG_TAU : WHEEL_TAU));
+    const a = playedPart(dt, close ? DRAG_TAU : WHEEL_TAU, close ? 1 : softPos.loose);
+    softPos.loose = Math.min(1, softPos.loose + dt / LOOSENS);
     const mx = softPos.rx * a, my = softPos.ry * a;
     softPos.rx -= mx; softPos.ry -= my;
     softPos.lx += mx; softPos.ly += my;
@@ -1063,9 +1090,9 @@ export function attachPatternGestures(
     softPos.inX = softPos.inY = 0;
     // Bound abrupt per-frame acceleration during fast strokes so motion-blur shutters keep a full soft end,
     // returning any excess to softPos.lx/ly so zero displacement is lost and final pointer lock remains exact.
-    if (softPos.prevMag > 0 && pts.size === 1 && !twin && !close) {
+    if (softPos.prevMag > 0 && (pts.size || place.held()) && !close) {
       const mag = Math.hypot(sx, sy);
-      const cap = maxSoftStep(softPos.prevMag);
+      const cap = Math.max(0, maxSoftStep(softPos.prevMag) - Math.hypot(...beside));
       if (mag > cap) {
         const keep = cap / mag;
         softPos.lx += sx * (1 - keep);
@@ -1074,7 +1101,7 @@ export function attachPatternGestures(
         sy *= keep;
       }
     }
-    softPos.prevMag = Math.hypot(sx, sy); softPos.prevMs = dt;
+    softPos.prevMag = Math.hypot(sx + beside[0], sy + beside[1]); softPos.prevMs = dt; beside = [0, 0];
     const more = Math.hypot(softPos.rx, softPos.ry) >= SOFT_EPS || Math.hypot(softPos.lx, softPos.ly) >= SOFT_EPS;
     if (!more) {
       sx += softPos.rx + softPos.lx; sy += softPos.ry + softPos.ly;
@@ -1082,7 +1109,9 @@ export function attachPatternGestures(
     }
     const oldX = softPos.x, oldY = softPos.y;
     softPos.x += sx; softPos.y += sy;
+    isOwn = true;
     if (sx || sy) applySoftScreenStep(oldX, oldY, softPos.x, softPos.y);
+    isOwn = false;
     if (!more) {
       softPos.active = false;
       softPos.prev = 0;
@@ -1096,6 +1125,7 @@ export function attachPatternGestures(
     if (softMoveAt > -1e8) {
       const gap = t - softMoveAt;
       if (gap > 1 && gap < 120) softGapMs = softGapMs ? 0.65 * softGapMs + 0.35 * gap : gap;
+      else if (gap >= 120) softPos.loose = 1;                               // (one that has rested sets off as a new press does)
     }
     softMoveAt = t;
     softPend.dx += dx;
@@ -1697,12 +1727,15 @@ export function attachPatternGestures(
       if (deepNow() || !(radialNow() || ownBall() || D.toPoint(px0, py0))) slideBy(dx, dy, px0, py0); else applySoftScreenStep(px0, py0, px0 + dx, py0 + dy);
     }
     const py = D.lockY ? getCy() : pmy;
-    if (dLogZ) { wayEnds(); const took = onZoom(Math.exp(Math.max(-2, Math.min(2, dLogZ))), pmx, py, true, undefined, dLogZ) !== false; zoomWall = took ? 0 : (dLogZ > 0 ? 1 : -1); }
+    let grown = 1, turned = 0;
+    if (dLogZ) { wayEnds(); const took = onZoom(Math.exp(Math.max(-2, Math.min(2, dLogZ))), pmx, py, true, undefined, dLogZ) !== false; zoomWall = took ? 0 : (dLogZ > 0 ? 1 : -1); if (took) grown = Math.exp(dLogZ); }
     if (D.kind !== 'B' && !D.lockY && turn && !ring) {
       const at = D.toPoint(...holdAt(pmx, py));
-      if (at) turnOn(at, turn, true);
+      if (at) { turnOn(at, turn, true); turned = onBand() ? 0 : -turn; }
     }
+    if (ring) { carryRest(0, 0, 1, round, getCx(), getCy()); carryRest(0, 0, grown, 0, pmx, py); } else carryRest(dx, dy, grown, turned, pmx, py);
     justMade = { dx, dy, turn: ring ? -round : turn, z: dLogZ };
+    if (twin) twin.made = justMade;
     return true;
   };
   const flushTwin = () => {
@@ -1782,9 +1815,10 @@ export function attachPatternGestures(
    * and reported the same way.
    */
   D.hand = () => {
+    if (isOwn) return { x: softPos.x, y: softPos.y, r: 0 };
     const h = handNow() || handWas;
     if (!h) return null;
-    if (h.soft && softPos.has && (pts.size === 1 || softPos.active)) return { x: softPos.x, y: softPos.y, r: h.r };
+    if (h.soft && softPos.has && (pts.size === 1 || (!pts.size && softPos.active))) return { x: softPos.x, y: softPos.y, r: h.r };
     const way = pts.size === 1 ? pend : pts.size ? null : run?.behind;       // (a mouse's, and what it left as it let go)
     const left = !h.soft && way && D.kind === 'E' && (!D.euclidChart || D.euclidChart === 'plane') ? D.scaleE : 0;
     const mx = left ? (way.to[0] - way.from[0]) * left : 0, my = left ? (way.to[1] - way.from[1]) * left : 0;
@@ -1965,8 +1999,7 @@ export function attachPatternGestures(
   D.step = (now, dtOverrideMs = NaN) => {
     const hd = stepHardDrag(now, dtOverrideMs), pl = stepPlace(now, dtOverrideMs), rd = stepRound(now, dtOverrideMs);
     stepSoftDrag(now, dtOverrideMs);
-    const sp = stepSoftPos(now, dtOverrideMs);
-    const tw = stepTwin(now, dtOverrideMs), gs = stepGesture(now, dtOverrideMs);
+    const tw = stepTwin(now, dtOverrideMs), sp = stepSoftPos(now, dtOverrideMs), gs = stepGesture(now, dtOverrideMs);
     const g = stepRun(now, dtOverrideMs); justMade = null;
     const w = stepWheel(now, dtOverrideMs), z = stepZoom(now, dtOverrideMs), tr = stepTurn(now, dtOverrideMs);
     // (a wheel under a hand that turns the picture: the pattern stands upright at other turns then)

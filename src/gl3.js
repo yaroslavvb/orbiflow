@@ -2036,7 +2036,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   function takesPlace(ev) {
     if (!placeHand.held()) {
       if (screenFixed() || !(asksForPlace(ev) || (ev.pointerType === 'touch' && [...pts.values()].filter((p) => p.soft).length === 2))) return false;
-      if (run || wheeling) { run = null; wStop(); idleSurface(); }
+      if ((run || wheeling) && !pts.size) { run = null; wStop(); idleSurface(); }
       rectDirty = true; twin = null; twinGo = null; trail = [];
       for (const [pointerId, { x, y }] of pts) placeHand.take({ pointerId, clientX: x, clientY: y, pointerType: 'touch' });
       pts.clear();
@@ -2066,7 +2066,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const soft = ev.pointerType === 'touch', busy = !!run || (wheeling && !nearer.isOn());
     const runSpeed = run ? (run.turn ? Math.max(Math.abs(run.w) * run.r, Math.abs(run.z) * run.r) : Math.hypot(run.vx, run.vy)) : 0;
     const fast = runSpeed > CATCH_SPEED || (Math.abs(wRemH) + Math.abs(wRemV) + Math.abs(wLeadH) + Math.abs(wLeadV)) / TURN > CATCH_LEFT || Math.abs(wRemRo) + Math.abs(wLeadRo) > 0.05 || Math.abs(wRemZm) + Math.abs(wLeadZm) > 0.05;
-    if (busy) { run = null; wStop(); idleSurface(); request(); }   // (it stops where it is)
+    // (it stops where it is. But under a finger that turns it one more finger does not stop it: what it has still to go of that one's way comes with the next pictures. Until Wed 30 Dec 2026 it stood dead in the next picture, two steps short of the finger)
+    if (busy && !pts.size) { run = null; wStop(); idleSurface(); request(); }
     pts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, soft, pen: ev.pointerType === 'pen', x0: ev.clientX, y0: ev.clientY, since: stampOf(ev) });
     // (a hand that comes down begins its stroke anew: turn.js)
     if (pts.size === 1) { moved = 0; crossed = false; caught = busy && fast; many = false; twin = null; twinGo = null; rectDirty = true; turner.rest(); const t = performance.now(), s = stampOf(ev); downAt = { x: ev.clientX, y: ev.clientY, t }; lastDeadPt = { x: ev.clientX, y: ev.clientY, t, s }; trail = [lastDeadPt]; }
