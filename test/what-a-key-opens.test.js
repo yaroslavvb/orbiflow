@@ -14,7 +14,6 @@ import { fileURLToPath } from 'node:url';
 import { playApart } from '../tools/lib/page-twin/thread.mjs';
 import { changeOver, ownPlaces, scrollIntoSight } from '../src/float-place.js';
 import { marksRest, tightForm } from '../src/print-menu-place.js';
-import { besideKey } from '../src/tc-stand.js';
 import { hasBothBeside } from '../src/page-surface-views.js';
 import { createPageWords } from '../src/page-words.js';
 import { makeModel } from '../src/model.js';
@@ -43,7 +42,7 @@ function screen(t) {
     return el;
   };
   // (the bare ground: of the page, or of a sheet that lies over it)
-  const ground = { name: '', isSheet: false, closest: (sel) => (sel === 'dialog' && ground.isSheet ? ground : null), contains: () => false, click() {} };
+  const ground = { name: '', of: '', closest: (sel) => (sel.split(', ').includes(ground.of) ? ground : null), contains: () => false, click() {} };
   const under = (x, y) => [...things].reverse().find((e) => e.isThere && x >= e.box[0] && x < e.box[2] && y >= e.box[1] && y < e.box[3]) || ground;
   /** A finger down and up, held for `ms`; and the browser's click, on what lies there by then, with the time at which the finger went. early: how long before now all of that was, on a page that had no time to hear of it. */
   const tap = (x, y, { ms = 40, to = [x, y], held = null, early = 0 } = {}) => {
@@ -75,13 +74,15 @@ test('a tap that comes later is one on what is seen there; and on the bare groun
   const over = (is) => { chip.isThere = is; tc.isThere = !is; };
   over(false); s.tap(360, 630); over(true); s.wait(900); s.tap(360, 630);
   assert.deepEqual([tc.up, s.take()], [true, ['Time + Color', 'a chip of the card']]);
-  const bare = (isSheet, ms, how) => { tc.up = false; over(false); s.ground.isSheet = isSheet; s.tap(360, 630); chip.isThere = tc.isThere = false; s.wait(ms); return s.tap(360, 630, how); };
-  assert.equal(bare(true, 900), true, 'whoever hears a pull that begins on the ground of a sheet is told of that press');
-  assert.deepEqual([tc.up, s.take()], [false, ['Time + Color', 'Time + Color']], 'and where it was a tap the sheet goes');
-  bare(false, 900); assert.deepEqual([tc.up, s.take()], [true, ['Time + Color']], 'on the ground of the page it is a tap beside what is there');
-  bare(false, 400); assert.deepEqual([tc.up, s.take()], [false, ['Time + Color', 'Time + Color']]);
-  bare(true, 400, { to: [360, 760] }); assert.deepEqual([tc.up, s.take()], [true, ['Time + Color']], 'a pull is no tap');
-  bare(true, 1600);
+  const bare = (of, ms, how) => { tc.up = false; over(false); s.ground.of = of; s.tap(360, 630); chip.isThere = tc.isThere = false; s.wait(ms); return s.tap(360, 630, how); };
+  for (const sheet of ['dialog', '.tc-pop']) {
+    assert.equal(bare(sheet, 900), true, 'whoever hears a pull that begins on the ground of a sheet is told of that press');
+    assert.deepEqual([tc.up, s.take()], [false, ['Time + Color', 'Time + Color']], 'and where it was a tap the sheet goes');
+  }
+  bare('', 900); assert.deepEqual([tc.up, s.take()], [true, ['Time + Color']], 'on the ground of the page it is a tap beside what is there');
+  bare('', 400); assert.deepEqual([tc.up, s.take()], [false, ['Time + Color', 'Time + Color']]);
+  bare('dialog', 400, { to: [360, 760] }); assert.deepEqual([tc.up, s.take()], [true, ['Time + Color']], 'a pull is no tap');
+  bare('dialog', 1600);
   assert.deepEqual([tc.up, s.take()], [true, ['Time + Color']], 'and not for ever');
 });
 test('on a surface with many cuts the scissors take most of a second to come: the time goes by the finger, and from when they are there', (t) => {
@@ -163,13 +164,6 @@ test('the lines of the phone\'s list stand as far apart as there is room for: th
 test('a list that goes on below its foot says so, and one that has come to its end does not', () => {
   const says = (o) => { const m = { dataset: {}, ...o }; marksRest(m); return m.dataset.goesOn === '1'; };
   assert.deepEqual([[382, 0, 235], [382, 100, 235], [382, 147, 235], [235, 0, 235], [349, 0, 342]].map(([scrollHeight, scrollTop, clientHeight]) => says({ scrollHeight, scrollTop, clientHeight })), [true, true, false, false, false], 'on a phone on its side the edge of the last row is below: that row is there to be seen');
-});
-test('Time + Color\'s card ends beside its key where it would lie over it, on a phone; where it stands clear, or has no room for its counts, it is as wide as ever', () => {
-  const key = { l: 379, t: 565, r: 419, b: 605 }, wide = 443;
-  assert.equal(besideKey({ key, top: 420, wide }), 443 - 375, 'his phone: four pixels before the key');
-  assert.equal(besideKey({ key, top: 610, wide }), null, 'a low card, under the bar');
-  assert.equal(besideKey({ key: { ...key, l: 300, r: 340 }, top: 420, wide: 360 }), null, 'a phone too narrow for both');
-  assert.equal(besideKey({ key: null, top: 420, wide }), null);
 });
 test('the board of drawings stands beside the drawing on the laptop and on his iPad on its side, and under the bar where the picture is too narrow for both', () => {
   // (what is clear of the picture at his screens, wide by high)

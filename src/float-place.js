@@ -221,9 +221,9 @@ export const outsideOf = (target, card, key) => !card.contains(target) && !(key 
 /** A second tap that comes sooner than this after the first, ms, is no choice among what has come under the finger; nor is one a little later on the bare ground of a sheet that lies over the page. */
 const TWICE_MS = 600, LATE_MS = 1500;
 /**
- * Tapped twice at one place a key opens and shuts, and nothing else is pressed. What a key opens leaves it free, or under the finger, wherever there is room for that. A sheet that lies over the page has none (the book on a phone, the
- * (i) there and on an iPad held upright), nor has a list while it slides in, and the scissors on a phone take the bar up with them: the second tap landed on what had come, and chose it. So for TWICE_MS the place of a key that has opened
- * something presses that key still, whatever lies there by then. Every key that says whether it is open (aria-expanded) has it, by a press and by a hold. A tap that comes later is one on what is seen there.
+ * Tapped twice at one place a key opens and shuts, and nothing else is pressed. What a key opens leaves it free, or under the finger, wherever there is room for that. A sheet that lies over the page has none (the book and
+ * Time + Color on a phone, the (i) there and on an iPad held upright), nor has a list while it slides in, and the scissors on a phone take the bar up with them: the second tap landed on what had come, and chose it. So for TWICE_MS the
+ * place of a key that has opened something presses that key still, whatever lies there by then. Every key that says whether it is open (aria-expanded) has it, by a press and by a hold. A tap that comes later is one on what is seen there.
  */
 export function ownPlaces(win = window) {
   const isOpen = (key) => key.getAttribute('aria-expanded') === 'true', within = (b, ev) => ev.clientX >= b.l - 4 && ev.clientX <= b.r + 4 && ev.clientY >= b.t - 4 && ev.clientY <= b.b + 4;
@@ -233,7 +233,7 @@ export function ownPlaces(win = window) {
     const was = last, key = ev.target?.closest?.('[aria-expanded]');
     last = taken = null; until = 0;
     if (ev.isPrimary === false) return;
-    const lies = onKey(ev.target), most = !lies && ev.target?.closest?.('dialog') ? LATE_MS : TWICE_MS;
+    const lies = onKey(ev.target), most = !lies && ev.target?.closest?.('dialog, .tc-pop') ? LATE_MS : TWICE_MS;
     if (was?.isUp && stampOf(ev) - was.at <= most && within(was.box, ev) && !was.key.contains(ev.target) && isOpen(was.key)) {
       taken = { ...was, id: ev.pointerId };
       if (lies) drop(ev);                                    // (on bare ground it may be a pull that begins there, and whoever hears those does)
