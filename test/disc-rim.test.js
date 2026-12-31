@@ -8,6 +8,8 @@ import { shader } from './_glsl-card.js';
 import { COMMA_FS, GROUND_FS, RIBBON_VS } from '../src/chain-gl-shaders.js';
 import { DOMAIN_H_FS } from '../src/domain-gl-shaders.js';
 import { cullHypBall, FADE_FROM, FADE_TO } from '../src/chain-gl-insts.js';
+import { renderSceneContent } from '../src/chain-gl-layers.js';
+import { chartGeom } from '../src/chart.js';
 import { UHP_ID } from '../src/chart-ids.js';
 import * as rim from '../src/chain-gl-rim.js';
 import { rimRgb } from '../src/chain-gl-geom.js';
@@ -246,7 +248,7 @@ function alongRim(frame, ground = [0, 0, 0]) {
 }
 
 test('by the rim of the half-plane and of the band the ground has the print\'s own light, and the copies go out as it comes up', () => {
-  for (const kind of ['chain', 'pebbles', 'rings', 'drops', 'pinwheels']) for (const sig of kind === 'pinwheels' ? ['3333'] : ['237', '642', '3333', '23∞', 'oo']) {
+  for (const kind of ['chain', 'pebbles', 'rings', 'drops', 'pinwheels']) for (const sig of kind === 'pinwheels' ? ['3333'] : ['237', '642', '3333', 'oo', ...(kind === 'drops' ? ['23∞'] : [])]) {
     const { frame, copies, seenAt } = printed(sig, kind), rnd = dice(11), byF = copies(5.6), is = meanOf(places(700, 4.2, rnd).map((x) => seenAt(byF, x))), said = `${sig} ${kind}`;
     for (const chart of [ofUhp, ofBand]) {
       const by = alongRim({ ...frame, ...chart }), [gone, whole] = by.small || [0, 0], light = total(by.at(0.6));
@@ -261,12 +263,31 @@ test('by the rim of the half-plane and of the band the ground has the print\'s o
   }
 });
 
-test('... and in every other picture there is neither: on a round chart, on a surface with an open end, in a weave, and where the ground is not drawn', () => {
+test('... and in every other picture there is neither: on a round chart, on a surface with an open end or a cusp, in a weave, in figures by night, and where the ground is not drawn', () => {
   const { frame } = printed('3333'), none = (what, f) => { const by = alongRim(f); assert.deepEqual([by.small, total(by.at(0.6)), by.copies(2), by.bands(2)], [null, 0, 1, 1], what); };
   none('the disc', { ...frame, isDisc: false, drawGround: true });
   none('an open end', { ...printed('23f').frame, ...ofUhp });
   none('a weave', { ...frame, weave: [1], ...ofUhp });
+  // (a cusp's lobe comes down to the rim, bare or as one stone: a strip of one light stood across all of 23∞ there. The foot of a row of small copies has it right on the average, and at no place)
+  for (const [sig, kind] of [['23∞', 'chain'], ['23∞', 'pebbles'], ['23∞', 'rings'], ['∞∞∞', 'pebbles'], ['*23∞', 'rings'], ['o∞', 'chain']]) none(`${kind} of ${sig}`, { ...printed(sig, kind).frame, ...ofUhp });
+  // (and by night the figures are as light as their mean, and the rings)
+  for (const kind of ['drops', 'pinwheels', 'rings']) none(`${kind} by night`, { ...printed('3333', kind).frame, ...ofUhp, dark: true });
   none('marks alone, over a picture', { ...frame, ...ofUhp, drawGround: false });
+});
+
+test('the strands\' painter tells its ground of that light, and what it lays of that law, in a picture of the half-plane and in no other', () => {
+  // (the law by itself is no use to a painter that is not told of it: with the line that hands it on taken out all of the above still passed)
+  const { frame } = printed('3333', 'pebbles'), paint = (chart, more = {}) => {
+    const told = {}, prog = (name) => ({ prog: name, u: new Proxy({}, { get: (_t, k) => `${name}.${String(k)}` }) }), gl = new Proxy({}, { get: (_t, k) => (/^uniform/.test(String(k)) ? (loc, ...v) => { told[loc] = v; } : /^[A-Z_0-9]+$/.test(String(k)) ? 1 : () => {}) });
+    const poly = frame.collar[0][0], slot = { vertCount: 12, poly }, entry = { maxR: 0.2, maxScaleMul: 1.3, sinhMaxR: 0.21, coshMaxR: 1.02, expNegMaxR: 0.8, maxExtent: 2, collapsed: false, tiny: null, mid: null, lo: slot, hi: slot, hiFactor: 1, slot }, buf = () => new Float32Array(9000);
+    const ctx = { gl, _frame: {}, _sceneRes: {}, _rimByF: [], _p3: [0, 0, 0], _strandCounts: {}, instVbo: {}, loInstVbo: {}, midInstVbo: {}, tinyInstVbo: {}, fineInstVbo: {}, instBuf: buf(), loInstBuf: buf(), midInstBuf: buf(), tinyInstBuf: buf(), fineInstBuf: buf(), ensureInstCap() {}, setChartUniforms() {}, bindInstAttrib() {}, bindCommaInstAttrib() {}, groundP: prog('ground'), ribbonP: prog('line'), dotP: prog('dot'), commaP: prog('stone'), sheets: { ground: () => null, draw: () => false }, ribbonWmax: () => 11, strandWmaxPad: () => 11, getPolyEntry: () => entry, getFillPolyEntry: () => entry };
+    renderSceneContent(ctx, { W: 900, H: 700, targetW: 900, targetH: 700, fboDpr: 1, G: chartGeom(chart, 900, 700, 0, 1), sceneR: 6, ground: '#f4faf8', edge: '#111817', dark: false, collar: frame.collar, byF: frame.collar.map((_, f) => [{ f, T: I3, p: [0, 0, 1] }]), colors: frame.colors, selC: new Set(), n: frame.collar.length, ribbon: RIB, model: frame.model, drawCones: false, drawLines: false, useCull: false, ...more });
+    return told;
+  };
+  const told = paint('uhp'), law = rim.smallOf({ ...frame, ...ofUhp });
+  assert.deepEqual([told['ground.uSmall'], told['line.uSmall'], told['stone.uSmall']], [law, law, law]);
+  assert.ok(told['ground.uPast'][2] > 0 && total(told['ground.uRound'].map(Math.abs)) > 0.05, JSON.stringify([told['ground.uPast'], told['ground.uRound']]));
+  for (const [what, t] of [['the disc', paint('disc')], ['with no ground', paint('uhp', { drawGround: false })]]) for (const p of ['ground', 'line', 'stone']) if (t[`${p}.uSmall`]) assert.deepEqual(t[`${p}.uSmall`], [0, 0], `${what}: ${p}`);
 });
 
 test('a copy that is gone by its size is not laid, and by night they stay longer', () => {

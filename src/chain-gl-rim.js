@@ -125,20 +125,26 @@ const listLaw = ({ way, filled }, sceneR) => ({ past: [Math.cosh(way), Math.sinh
 /**
  * By the rim of the half-plane and of the band no list ends. The copies stand there down to the rim itself, each with an edge as soft as a pixel and with lines as wide as a screen can show, and all together they were a dark strip by day. A hand brings the
  * folding painter, which has the print's own light in the place of copies so small, and as it came down the last rows of pixels turned lighter by up to 51 of a hundred (the Rings of 22222, Wed 30 Dec 2026; seen first at the chainmail of 642, on Mon 28 Dec).
- * So the copies go out by how large they are, by and by, and the ground has their light, without the thin lines round the stones, which the folding painter lets go there too. WHOLE: a copy is whole where the plane's unit has so many px and it stands as many
- * from the next one besides, and gone at a sixth of that scale: bands by day from 12 px to the unit down to 2 on 3333, and from 27 to 4 on 237. By night it comes later, for there the smallest copies are little darker than their light; figures, which cover little,
- * and the Rings are as light as it. (With one number for all, as by the rim of the disc, a strip of one gray stood at the foot at rest, and a hand brought small stones into it.)
+ * So the copies go out by how large they are, by and by, and the ground has their light, without the thin lines round the stones, which the folding painter lets go there too. WHOLE: [a, b], a copy is whole where the plane's unit has a + b / apart px,
+ * for it stands so far from the next one, and gone at a sixth of that scale: the bands by day from 8 px to the unit down to 1 on 3333, and from 28 to 5 on 237. (With one number for all, as by the rim of the disc, a strip of one gray stood at the foot at
+ * rest.) They were set beside the hand's own picture of the same place, on eight surfaces, by the colours that one sees there and not by the light of a whole row of pixels: that is right as well where a gray fog stands for small stones that a hand
+ * then brings out of it, as it was by night before that was looked at. By night the bands go later than by day, the stones in the last two or three pixels alone, and figures, which cover little, and the Rings not at all: their smallest copies are as
+ * light as their mean.
  * RINGS: of the Rings, which that painter has as dark as this one by day, so many px to the unit, where it goes over to their light (domain-gl-shaders.js, isFlatRim, seen).
  */
-const WHOLE = { bands: { day: 7.5, night: 4 }, figures: { day: 7.5, night: 2.5 }, stones: { day: 5, night: 5 } }, RINGS = { day: [3.3, 5], night: null };
-/** That law for the picture `frame`, in px to the plane's unit (chain-gl-shaders.js, uSmall), or null where its ground has no light for them: on another chart, on a surface with open ends, whose rim is bare, or in a print that is told otherwise. */
+const WHOLE = { bands: { day: [2.5, 10], night: [3, 3] }, figures: { day: [7.5, 7.5], night: null }, stones: { day: [2, 6], night: [1.5, 1.5] } }, RINGS = { day: [3.3, 5], night: null };
+/**
+ * That law for the picture `frame`, in px to the plane's unit (chain-gl-shaders.js, uSmall), or null where its ground has no light for them: on another chart, on a surface with open ends, whose rim is bare, or in a print that is told otherwise.
+ * Nor where a cusp's lobes come down to the rim, as on 23∞: each is bare ground there, or one stone, however small the copies beside it are, and a gray strip stood across them all at rest that no hand's picture has (Wed 30 Dec 2026, before it was
+ * live: a row of pixels had the right light on the average, and no place of it). Under figures by day it is hardly seen, 4 of a hundred at the most.
+ */
 export function smallOf(frame) {
   const sum = (frame.isUhp || frame.isBand) && frame.drawGround ? lightOf(frame) : null;
-  if (!sum || !sum.isEven) return null;
+  if (!sum || !sum.isEven || (sum.upCusps && sum.lays !== 'figures')) return null;
   const at = frame.dark ? 'night' : 'day';
   if (sum.isRings) return RINGS[at];
-  const whole = WHOLE[sum.lays][at] * (1 + 1 / sum.apart);
-  return [whole / 6, whole];
+  const law = WHOLE[sum.lays][at], whole = law && law[0] + law[1] / sum.apart;
+  return whole ? [whole / 6, whole] : null;
 }
 /** What the print comes to by the rim of the strands' picture, where its ground is to have it. (Not in one that the Surface wears, which is read only where the print is whole: disc.js, wholeTo.) */
 const rimMean = ({ collar, commas, weave, colors, ribbon, edgeRgb, model, isDisc, G, sceneR, pxUnit }) => ((isDisc || G?.deep) && sceneEnds(G, sceneR) > 2.5 && !pxUnit ? meanOfPrint({ collar, commas, weave, colors, ribbon, edgeRgb, model }) : null);
