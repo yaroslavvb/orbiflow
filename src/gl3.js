@@ -15,7 +15,7 @@
 //   S.setFine(k, canvas)      one of the sharp pictures that a figure at rest is read off (fine-coat.js); null gives back the k-th and all after it
 //   S.setPart(k, canvas, places)   the k-th of the finer parts of the picture that what lies open wears, and where they are to lie on the card (open-picture.js, finerParts, packed); null gives them all back, and with a word for the last those that are not all there yet;  S.wearParts()  all are there, and are worn: where they lie is told with the journey
 //   S.figurePx()              how many pixels of the canvas the figure's own radius has, as the eye stands
-//   S.keyRoom()               how much lower, px, and how much smaller it stands at home for the key over it (key-room.js); keyOver, of what it is made with, says where that key is
+//   S.keyRoom()               how much lower, px, and how much smaller it stands at home for the key over it (key-room.js); keyOver, of what it is made with, says where that key is, and roomStays whether it keeps what it has, for another thing goes over it
 //   S.whenLarger(px, fn)      fn is called once, when the figure is drawn with more of them than that
 //   S.whenAnew(fn)            fn is called when the card, which had lost all that it had of this stage, is there again: with none of the pictures of setFine and setPart
 //   S.side()                  the shorter side of the stage, CSS px
@@ -202,7 +202,7 @@ export const EYE0 = { az: HOME_EYE.az, el: HOME_EYE.el, zoom: 1 };
 /** The angle (radians) between two views. */
 const angleBetween = (p, q) => 2 * Math.acos(p && q ? Math.min(1, Math.abs(p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3] * q[3])) : 1);
 
-export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = () => {}, onFrame = null, onIdle = null, onStill = null, pacer = null, loop = null, perf: perfHooks = defaultPerf, isWheelZoomKey = () => false, sideKeysShift = () => false, keyOver = () => null, onShadersReady = null, isUsed = () => true } = {}) {
+export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = () => {}, onFrame = null, onIdle = null, onStill = null, pacer = null, loop = null, perf: perfHooks = defaultPerf, isWheelZoomKey = () => false, sideKeysShift = () => false, keyOver = () => null, roomStays = () => false, onShadersReady = null, isUsed = () => true } = {}) {
   const isDomCanvas = typeof HTMLCanvasElement !== 'undefined' && canvas instanceof HTMLCanvasElement;
   const gl = canvas && typeof canvas.getContext === 'function' ? openContext(canvas, 'surface', { antialias: true, alpha: true, premultipliedAlpha: true }, { isUsed, isDear: true, lost: contextLost, back: contextBack }) : null;
   // What has to be asked of the graphics card is asked here, before anything is being made (openContext, by askAhead of gl-utils.js); and the name it
@@ -1547,6 +1547,9 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
    * print (∗2225 has 14 px less room so). At a stroke each of these was a leap of up to 45 px on his phone, for a day: Thu 31 Dec 2026.
    */
   function findKeyRoom(at) {
+    // (as Zip it up is pressed the figure goes out where it stood. That takes its print off, and the bare one has another outline: in one picture oo went 27 px down on his phone, ∗∗ as much up, and six more of 147 shapes by less. What is framed anew under
+    // the patch has its room as that is shut: Thu 31 Dec 2026, before it was live)
+    if (keyRoomBy && roomStays()) return false;
     const isIt = !isAnew, isThere = fig.pn > 0 || cachedBallDraws.length > 0, opens = printed() && !closedPrint(torusUnfold), hasNone = opens && !torusUnfold.bare;
     if (isThere || hasNone) isAnew = false;
     if (S.deco?.guest || (opens && isIt)) return false;

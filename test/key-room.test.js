@@ -109,7 +109,7 @@ function stage({ calm = false } = {}) {
   const clock = fakeClock({ now: 1000 }).install(['timers', 'performance', 'frames']), page = swapGlobals({ window: { devicePixelRatio: 1, addEventListener() {}, matchMedia: () => ({ matches: calm, addEventListener() {} }) } });
   const heard = {}, gl = createProxyMockGl(), rect = { left: 11, top: 104, width: 421, height: 421 };
   const canvas = gl.canvas = { width: 0, height: 0, style: {}, clientWidth: 421, clientHeight: 421, getContext: (kind) => (kind === 'webgl2' ? gl : null), addEventListener(type, fn) { (heard[type] ??= []).push(fn); }, setAttribute() {}, setPointerCapture() {}, getBoundingClientRect: () => rect };
-  const T = { key: PANE.key, mesh: null, rect }, S = createStage3(canvas, null, { loop: { request() {} }, pacer: createMotionPacer({ rate: '60hz' }), keyOver: () => T.key });
+  const T = { key: PANE.key, mesh: null, rect, isZipped: false }, S = createStage3(canvas, null, { loop: { request() {} }, pacer: createMotionPacer({ rate: '60hz' }), keyOver: () => T.key, roomStays: () => T.isZipped });
   let beat = clock.now();
   return Object.assign(T, {
     S, end() { page.restore(); clock.uninstall(); }, tell() { S.invalidateRect(); S.request(); },
@@ -259,5 +259,19 @@ test('a surface that is put up while Unfold is open has no room of the one befor
     assert.deepEqual(T.S.keyRoom(), { ...ALL_ROOM }, 'the strip has no closed mesh there');
     to(1); for (let i = 0; i < 40; i++) T.frame();
     assert.ok(T.S.keyRoom().down > 5 || T.S.keyRoom().size < 1, 'and shut it makes room for the key');
+  });
+});
+
+test('as Zip it up goes over a figure that stays where it stood, though the press takes its print off and the bare one has another outline; and what is put up under the patch has its own room as that is shut', () => {
+  // (in one picture oo went 27 px down on his phone, and ∗∗ as much up; six more of 147 shapes went by less, and ∗∗ by 15 px on the laptop: found by the reader of the joined tree, Thu 31 Dec 2026, before it was live)
+  for (const [shut, words] of [['oooo', 'the same surface'], ['o33', 'another']]) on({}, (T) => {
+    T.put('oooo'); for (let i = 0; i < 6; i++) T.frame();
+    const room = T.S.keyRoom(); assert.ok(room.down > 15);
+    T.isZipped = true; T.put('3333'); for (let i = 0; i < 6; i++) { T.frame(); assert.deepEqual(T.S.keyRoom(), room, 'under the patch'); }
+    if (shut !== 'oooo') { T.put(shut); T.frame(); }
+    T.isZipped = false; T.put(shut); T.frame(); const at = T.middle(), then = T.S.keyRoom();
+    assert.ok(shut === 'oooo' ? then.down === room.down : then.down !== room.down && then.down > 0, `${words}: ${then.down} px down, for ${room.down}`);
+    for (let i = 0; i < 40; i++) T.frame();
+    assert.ok(Math.abs(T.middle() - at) < 0.01, `${words} is there in its first picture`);
   });
 });

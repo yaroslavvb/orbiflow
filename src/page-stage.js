@@ -35,6 +35,7 @@ export function createPageStage({ page, parts, dom: { $ } }) {
     onShadersReady: () => { page.pane.dirty3 = true; request(); },
     isUsed: () => !!parts.layout?.shown3(),
     keyOver: createKeyOver({ key: () => $('unf-open'), pane: () => $('c3'), isOpen: () => !!(parts.guests?.unfNow() || parts.guests?.zipNow()), middle: (high) => (parts.stage.camera().openAspect * high) / 2 }),
+    roomStays: () => !!parts.guests?.zipNow(),
     sideKeysShift: () => !!parts.catalog,
     onTap: (end) => (page.layout.decomposing ? parts.cuts.choose(end ? parts.cuts.promote(endOf(end)) : null) : null),   // (→ what takes the choice back, as over the Pattern: page-disc.js)
     onChange: () => {
