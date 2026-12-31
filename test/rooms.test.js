@@ -114,7 +114,7 @@ test('the browsers\' numbers, less one; and a painter for each name of the list'
   assert.deepEqual([roomFor(12).hasAll, roomFor(13).hasAll], [false, true]);
   assert.equal(Object.keys(NAMES).length, PAINTERS);
   const said = fs.readFileSync(path.join(SRC, 'rooms.js'), 'utf8').split('import ')[0], used = fs.readdirSync(SRC, { recursive: true }).map(String).filter((f) => f.endsWith('.js') && !f.endsWith('-data.js'))
-    .flatMap((f) => [...fs.readFileSync(path.join(SRC, f), 'utf8').matchAll(/open(?:Context|Room)\((.{1,260})/g)].map((m) => [f, m[1]])).filter(([f]) => f !== 'rooms.js');
+    .flatMap((f) => [...fs.readFileSync(path.join(SRC, f), 'utf8').matchAll(/open(?:Context|Room)\((.{1,260})|\bcontext: ('[a-z ]+')/g)].map((m) => [f, m[1] ?? m[2]])).filter(([f]) => f !== 'rooms.js');
   for (const who of Object.keys(NAMES)) assert.match(said, new RegExp(`\\b${who}\\b`), `${who} stands in the list at the head of rooms.js`);
   const names = used.flatMap(([, text]) => [...text.matchAll(/'((?:draw|clocks) (?:fold|ball|mirrors|tiles|beside)|surface|pattern|fluid|ripples|commas|zip|unfold)'/g)].map((m) => m[1]));
   assert.deepEqual([...new Set(names)].filter((who) => !(who in NAMES)), ['draw beside'], 'and one for a check, which is closed at once');

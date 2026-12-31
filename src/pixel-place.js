@@ -1,0 +1,469 @@
+// pixel-place.js — where a pixel of the picture is on the surface, in every chart, as text for a card: for a print that is worked out pixel by
+// pixel on a canvas of its own (pixel-print.js), the Ripples (waves-gl.js) and the Waves (fields-gl.js). And the shutter's blur over such a picture.
+//
+// The chart maps here are the fluid's, written out again: the fluid's engine is not asked for anything (it does not
+// run under these prints), and its shaders can change without their pictures changing, but for the step over a wall of
+// the hyperbolic ground, which is the same text in both and is taken from fluid-shaders-common.js (overWallXYGLSL).
+// The search for that wall and the screen's map (it reads these shaders' uniforms, and at the rim lets fromDisc measure
+// the point again) are not the fluid's text, so they stay written out here (sw-33). (The block had a limit of its own,
+// 48 walls, until Fri 25 Dec 2026: of the 66 of six handles the far ones were left out, and a sixth of the rim was
+// read from the wrong place.)
+//
+//   PIXEL_UNIFORMS     what every such shader is told of the picture
+//   PLACE.H, .E, .S    of one geometry: `told`, its uniforms and functions, and `at`, the first lines of main(), after which there are
+//                        pos    the pixel, css px, y down          cov    how much of it the picture covers
+//                        soft   how its colour comes up behind a rim, 0 to 1
+//                        upp    (H, S) the surface's measure of one pixel there; E: `scale`, px of the page to one of the plane's own measure, and
+//                               `wallpaperUpp`, the measure of a pixel on Riemann's sphere, 0 elsewhere
+//                        q      (H) the point of the hyperboloid, in the piece's frame and not yet folded home
+//                        xm     (E) the point of the plane, in the piece's coordinates; `far` and `globe`, the light toward a pole and a limb
+//                        pScreen (S) the point of the sphere as the picture has it: uPicToDom brings it to the piece; `globe`
+//   BLUR_H, _E, _S     the shutter's: a picture and the step since the one before
+
+import { PEIRCE_GLSL, SHEET_GLSL } from './sphere-chart.js';
+import { BALL_GLSL, BALL_PIXEL_GLSL, BALL_MOVED_GLSL, BALL_BACK_GLSL } from './ball-near.js';
+import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, DEEP_H_PROJECT_GLSL } from './hyp-deep-zoom.js';
+import { RADIAL_GLSL } from './radial-chart.js';
+import { RING_STEP_GLSL, STRIP_TOLD_GLSL } from './fluid-ring-round.js';
+import { GLSL_HEAD, SHUTTER_LIGHT_GLSL, GLOBE_SHADE_GLSL, tapNoiseGlsl } from './gl-utils.js';
+import { worstWallGLSL, overWallXYGLSL } from './fluid-shaders-common.js';
+import { MAX_FLUID_WALLS as MAX_WALLS } from './domain-capacity.js';
+
+export const PIXEL_UNIFORMS = `uniform float uDark;
+uniform float uDpr;
+uniform vec2 uSize;
+uniform vec2 uInvPxScale;
+uniform vec2 uCenter;
+uniform float uRpx;
+`;
+
+// A chart whose picture is a disc: how much of the pixel is inside, and how its colour comes up behind the rim.
+const LIMB_ENDS_GLSL = `    cov = clamp(0.5 - distRim * uDpr, 0.0, 1.0);
+    if (cov <= 0.002) discard;
+    soft = smoothstep(0.0, 2.0, -distRim * uDpr);
+`, LIMB_GLSL = `    float distRim = length(pos - uCenter) - uRpx;
+${LIMB_ENDS_GLSL}`;
+// Its place there as uv and r2, one on the rim or past it brought inside.
+const INSIDE_GLSL = `    vec2 uv = vec2((pos.x - uCenter.x) / uRpx, -(pos.y - uCenter.y) / uRpx);
+    float r2 = dot(uv, uv);
+    if (r2 >= 1.0) { uv *= inversesqrt(r2) * 0.9999; r2 = dot(uv, uv); }
+`;
+
+const HYP_SCREEN_TO_Q_GLSL = RADIAL_GLSL + DEEP_H_UNIFORMS_GLSL + DEEP_H_FUNCS_GLSL + `vec3 fromDisc(vec2 z) {
+  float r2 = dot(z, z);
+  float k = 1.0 / max(1e-5, 1.0 - r2);
+  return vec3(2.0 * z.x * k, 2.0 * z.y * k, (1.0 + r2) * k);
+}
+vec3 screenToQPic(vec2 pos) {
+  if (uDeepAxis.z > 0.5) return deepScreenToQPic(pos, uSize);
+  if (uChart == 1) {
+    vec2 uhp = vec2((pos.x - uCenter.x) / uUhp.y, max(0.002, (uUhp.x - pos.y) / uUhp.y));
+    float r2 = dot(uhp, uhp);
+    float rx = uhp.x / uhp.y;
+    float ry = (r2 - 1.0) / (2.0 * uhp.y);
+    float pz = (r2 + 1.0) / (2.0 * uhp.y);
+    return vec3(uUhp.z * rx + uUhp.w * ry, -uUhp.w * rx + uUhp.z * ry, pz);
+  }
+  if (uChart == 4) {
+    // (the band, chart.js: x along its middle line, y = atan(sinh d) across)
+    vec2 b = (uSize.y > uSize.x ? vec2(uCenter.y - pos.y, uCenter.x - pos.x) : vec2(pos.x - uCenter.x, uCenter.y - pos.y)) / uUhp.y;
+    b.y = clamp(b.y, -1.5688, 1.5688);
+    return vec3(sinh(b.x), sin(b.y), cosh(b.x)) / cos(b.y);
+  }
+  if (uChart == 2) {
+    vec2 k = vec2((pos.x - uCenter.x) / uRpx, -(pos.y - uCenter.y) / uRpx);
+    float r2 = dot(k, k);
+    if (r2 >= 0.9995) {
+      k *= inversesqrt(r2) * sqrt(0.9995);
+      r2 = 0.9995;
+    }
+    float pz = inversesqrt(max(1e-4, 1.0 - r2));
+    return vec3(k * pz, pz);
+  }
+  vec2 z = vec2((pos.x - uCenter.x) / uRpx, -(pos.y - uCenter.y) / uRpx);
+  if (uChart == 5) return radialToQ(z);
+  float r2 = dot(z, z);
+  if (r2 >= 0.9995) z *= inversesqrt(r2) * sqrt(0.9995);
+  return fromDisc(z);
+}`;
+
+export const PLACE = {
+  H: {
+    told: `layout(std140) uniform WallBlock {
+  vec4 uWallW[${MAX_WALLS}];
+  vec4 uWallInv0[${MAX_WALLS}];
+  vec4 uWallInv1[${MAX_WALLS}];
+  vec4 uWallInv2[${MAX_WALLS}];
+};
+uniform int uChart;
+uniform vec4 uUhp;
+uniform mat3 uPicToDom;
+uniform int uWallCount;
+uniform int uMaxFoldSteps;
+uniform float uInradiusCosh;
+${HYP_SCREEN_TO_Q_GLSL}${RING_STEP_GLSL}${STRIP_TOLD_GLSL}
+${worstWallGLSL('worstWall', 'uWallCount', MAX_WALLS)}${overWallXYGLSL('overWall')}
+`,
+    at: `  vec2 pos = vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y);
+  float bandOff = abs(uSize.y > uSize.x ? (pos.x - uCenter.x) : (pos.y - uCenter.y));
+  float distRim = uDeepAxis.z > 0.5 ? deepDistRimAt(pos, uSize) : (uChart == 1 ? (pos.y - uUhp.x) : uChart == 4 ? (bandOff - 1.57079632679 * uUhp.y) : roundBeyond(length(pos - uCenter), uRpx));
+  float cov = clamp(0.5 - distRim * uDpr, 0.0, 1.0);
+  if (cov <= 0.002) discard;
+  // (a radial view's rim is a circle too, but no light of far rings runs along it: the view ends there, or goes on far out. The geodesic strip, which goes with them, has none, and a tube's ring has the one of its hole too)
+  bool isDiscRim = uChart == 0 || uChart == 2;
+  bool isRound = isDiscRim || uChart == 5;
+  float soft = isRound ? 1.0 : smoothstep(0.0, 2.0, -distRim * uDpr);
+  // (the plane's measure of one pixel here: each chart's own)
+  float upp;
+  if (uDeepAxis.z > 0.5) {
+    float px = deepPxPerUnitAt(pos, uSize);
+    // (in Klein's chart by the way of the radius, as below: that is the shorter of its two scales there, and by the longer one every crest was thin past 16 times)
+    if (abs(uDeepAxis.z - 3.0) < 0.5) px = max(0.5, px * px * uDeepRim.y);
+    upp = 1.0 / (px * uDpr);
+  } else if (uChart == 1) {
+    upp = 1.0 / (max(0.5, uUhp.x - pos.y) * uDpr);
+  } else if (uChart == 4) {
+    upp = 1.0 / (max(0.5, uUhp.y * cos(min(1.5707, bandOff / uUhp.y))) * uDpr);
+  } else if (uChart == 5) {
+    // (the shorter of its two scales too; a tube's ring has one)
+    float far = length(pos - uCenter) / uRpx, least;
+    if (isRing()) { float r = clamp(far, uRadial.w, 1.0); least = uRadial.z * r * cos(1.57079633 + uRadial.y * log(r)); }
+    else if (isStrip()) least = uRadial.z / cosh(uRadial.y * (uRadial.w > 0.5 ? pos.x - uCenter.x : pos.y - uCenter.y) / uRpx);
+    else { float r = min(far, 0.9995), rho = radialRho(r), along = radialDr(rho); least = min(along, r > 1e-4 ? r / sinh(rho) : along); }
+    upp = 1.0 / (max(1e-5, least) * uRpx * uDpr);
+  } else {
+    vec2 z = (pos - uCenter) / uRpx;
+    float left = max(5e-4, 1.0 - dot(z, z));
+    upp = (uChart == 2 ? 1.0 : 2.0) / (uRpx * left * uDpr);
+  }
+  // (a pixel of the ring from as many repeats nearer as it has digits for: fluid-ring-round.js)
+  vec2 k = vec2(pos.x - uCenter.x, uCenter.y - pos.y) / uRpx;
+  vec3 q = uPicToDom * (uRingStep.x > 0.0 ? ringNearer(k, ringSteps(k)) : uChart == 5 && isStrip() ? stripTold(k, uRingOwn) : screenToQPic(pos));
+  q.z = sqrt(1.0 + q.x * q.x + q.y * q.y);
+`,
+  },
+  E: {
+    told: `uniform float uScaleE;
+uniform vec4 uVi0;
+uniform vec4 uVi1;
+uniform vec4 uInv;
+uniform vec2 uE1;
+uniform vec2 uE2;
+uniform int uFrieze;
+uniform float uStripHalf;
+uniform float uRosette;
+uniform int uEuclidChart;
+uniform vec4 uEuclidParam;
+` + BALL_GLSL + BALL_PIXEL_GLSL,
+    at: `  vec2 pos = vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y);
+  float cov = 1.0;
+  float soft = 1.0;
+  float globe = 1.0;
+  float far = 1.0;
+  float wallpaperUpp = 0.0;
+  float scale = max(1.0, uScaleE);          // (pixels of the page to one of the plane's own measure, here)
+  vec2 wp = vec2(0.0);
+  if (uEuclidChart == 0) {
+    wp = vec2((pos.x - uCenter.x) / uScaleE, -(pos.y - uCenter.y) / uScaleE);
+  } else if (uEuclidChart == 1) {
+${LIMB_GLSL}    vec2 u = vec2((pos.x - uCenter.x) / uRpx, -(pos.y - uCenter.y) / uRpx);
+    float r2 = dot(u, u);
+    if (r2 > 0.9994) {
+      u *= inversesqrt(r2) * sqrt(0.9994);
+      r2 = 0.9994;
+    }
+    float left = max(6e-4, 1.0 - r2);
+    wp = uEuclidParam.x * u * inversesqrt(left);
+    scale = (uRpx / max(1e-3, uEuclidParam.x)) * left;
+    if (left < 0.03) far = smoothstep(0.002, 0.030, left);
+  } else if (uEuclidChart == 2) {
+    float room, up, px;
+    vec3 e = ballAt(ballD(pos), room, up), pScreen = ballUnit(e, up);
+    float distRim = ballRim(room);
+${LIMB_ENDS_GLSL}    globe = ${GLOBE_SHADE_GLSL};
+    wp = ballPlane(e, px);
+    scale = px * (0.82 + 0.18 * pScreen.z);
+    if (uFrieze == 0 && uRosette <= 0.0) wallpaperUpp = ballPixel(up, px);
+  } else if (uEuclidChart == 3) {
+    vec2 d = vec2(pos.x - uCenter.x, -(pos.y - uCenter.y));
+    float r = length(d);
+    if (r < 2.0) discard;
+    cov *= smoothstep(1.5, 3.0, r);
+    wp = vec2(uEuclidParam.x * atan(d.x, d.y), uEuclidParam.x * log(r / uEuclidParam.y));
+    scale = r / max(1e-3, uEuclidParam.x);
+  }
+  vec2 xm = vec2(uVi0.x * wp.x + uVi0.y * wp.y + uVi0.z, uVi1.x * wp.x + uVi1.y * wp.y + uVi1.z);
+  if (uFrieze != 0) {
+    // (a frieze's band has two edges: the picture of it ends there, as the fluid's does)
+    float stripDist = abs(xm.y) - uStripHalf;
+    float pxFade = max(0.03 * uStripHalf, 2.5 / max(1.0, scale));
+    cov *= smoothstep(pxFade, -0.5 * pxFade, stripDist);
+    if (uEuclidChart != 2 && cov <= 0.002) discard;
+    soft = min(soft, smoothstep(0.0, 2.0 * pxFade, -stripDist));
+  }
+`,
+  },
+  S: {
+    told: `uniform int uSphereChart;
+uniform float uSphereScale;
+uniform vec2 uPeircePan;
+uniform mat3 uPicToDom;
+` + PEIRCE_GLSL + SHEET_GLSL,
+    at: `  vec2 pos = vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y);
+  float cov = 1.0;
+  float soft = 1.0;
+  float globe = 1.0;
+  float upp = 1.0;
+  vec3 pScreen;
+  if (uSphereChart == 0 || uSphereChart == 3 || uSphereChart == 4) {
+${LIMB_GLSL}    vec2 uv = vec2((pos.x - uCenter.x) / uRpx, -(pos.y - uCenter.y) / uRpx);
+    float r2 = dot(uv, uv);
+    if (r2 >= 1.0) {
+      uv *= inversesqrt(r2) * 0.9999;
+      r2 = dot(uv, uv);
+    }
+    if (uSphereChart == 0) {
+      pScreen = vec3(uv, sqrt(max(0.0, 1.0 - r2)));
+      globe = ${GLOBE_SHADE_GLSL};
+      // (a globe is seen edge on at its limb: a pixel there is a long way round)
+      upp = 1.0 / (uRpx * uDpr * max(0.04, pScreen.z));
+    } else if (uSphereChart == 3) {
+      pScreen = vec3(2.0 * uv, 1.0 - r2) / (1.0 + r2);
+      upp = 2.0 / (uRpx * uDpr * (1.0 + r2));
+    } else {
+      float s = sqrt(max(0.0, 1.0 - r2));
+      pScreen = vec3(2.0 * s * uv, 1.0 - 2.0 * r2);
+      upp = 2.0 / (uRpx * uDpr * max(0.08, s));
+    }
+  } else if (uSphereChart == 1) {
+    vec2 uv = vec2((pos.x - uCenter.x) / uSphereScale, -(pos.y - uCenter.y) / uSphereScale);
+    float r2 = dot(uv, uv);
+    pScreen = vec3(2.0 * uv, 1.0 - r2) / (1.0 + r2);
+    upp = 2.0 / (uSphereScale * uDpr * (1.0 + r2));
+  } else if (uSphereChart >= 5) {
+    // (Lee's triangle and Mercator's strip: sphere-sheet.js)
+    vec2 baseZ = vec2((pos.x - uCenter.x) / uSphereScale, -(pos.y - uCenter.y) / uSphereScale);
+    pScreen = sheetToS2(uSphereChart, baseZ - uPeircePan);
+    upp = sheetReach(uSphereChart, pScreen) / (uSphereScale * uDpr);
+  } else {
+    vec2 baseZ = vec2((pos.x - uCenter.x) / uSphereScale, -(pos.y - uCenter.y) / uSphereScale);
+    pScreen = peirceToS2(baseZ - uPeircePan);
+    float prod = max(1e-4, (pScreen.y * pScreen.y + pScreen.z * pScreen.z) * (pScreen.x * pScreen.x + pScreen.z * pScreen.z));
+    upp = 1.41421356 * pow(prod, 0.25) / (uSphereScale * uDpr);
+  }
+`,
+  },
+};
+
+const BLUR_HEAD = `${GLSL_HEAD}uniform sampler2D uShutTex;
+uniform float uOpen;
+uniform int uTaps;
+uniform float uTurn;
+uniform float uJitter;
+uniform vec2 uSize;
+uniform vec2 uInvPxScale;
+uniform vec2 uCenter;
+uniform float uRpx;
+uniform float uGrown;   // the logarithm of what a zoom made the picture larger by over the step
+uniform vec2 uPivot;    // and the point of the screen that it left where it was
+out vec4 o;
+${SHUTTER_LIGHT_GLSL}
+float tapPhase() {
+  if (uJitter <= 0.5) return 0.5;
+  return ${tapNoiseGlsl('uTurn')};
+}
+vec4 sampleShutAt(vec2 posAt, out float valid) {
+  vec2 uv = vec2(posAt.x / uSize.x, 1.0 - posAt.y / uSize.y);
+  valid = step(0.001, uv.x) * step(uv.x, 0.999) * step(0.001, uv.y) * step(uv.y, 0.999);
+  if (valid <= 0.0) return vec4(0.0);
+  return texture(uShutTex, uv);
+}
+`;
+
+// The shutter's blur, one shader for the three geometries: at a pixel of the picture it looks back along the frame's
+// step, takes the source picture at `taps` moments of it, and averages them as light. (There and back by the pair that
+// the Clocks' shutter has, gl-utils.js. A plain power out of the cubic took dark water of 9 of 255 to 16 in two passes:
+// until Wed 23 Dec 2026 the whole ground of the Ripples grew lighter in the one picture in which a hand began to move
+// it, and dark again in the one after it stopped, on every chart but the globe.) What is each chart's own, as GLSL text
+// that is put in where it stands:
+//   uniforms  its declarations, and the GLSL they call (after BLUR_HEAD)
+//   setup     in main(), before the taps: where the pixel is on the surface, and where that stood a step before
+//   at        in the loop: where it stands at the moment tau
+//   place     in the loop: its place on the screen then (posAt), and whether that is on the picture (ok)
+const blurShader = ({ uniforms, setup, at, place }) => `${BLUR_HEAD}
+${uniforms}
+void main() {
+  vec2 pos = vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y);
+  vec4 base = texture(uShutTex, vec2(pos.x / uSize.x, 1.0 - pos.y / uSize.y));
+  if (base.a <= 0.002) discard;
+  vec3 baseCol = base.rgb / max(1e-4, base.a);
+  int taps = clamp(uTaps, 2, 16);
+${setup}
+  float ph = tapPhase();
+  vec3 accLin = vec3(0.0);
+  float wSum = 0.0;
+  for (int j = 0; j < 16; j++) {
+    if (j >= taps) break;
+    // (the slide or the turn beside a zoom goes with it: besideZoom, exposure.js)
+    float u = uOpen * (float(j) + ph) / float(taps), tau = uGrown != 0.0 ? (1.0 - exp(-uGrown * u)) / (exp(uGrown) - 1.0) : u;
+${at}
+    vec2 posAt;
+    float ok = 1.0;
+${place}
+    posAt = mix(uPivot, posAt, exp(uGrown * u));
+    float v;
+    vec4 s = ok > 0.5 ? sampleShutAt(posAt, v) : vec4(0.0);
+    if (ok > 0.5 && v > 0.5 && s.a > 0.02) { accLin += lightIn(s.a < 0.996 ? (s.rgb / s.a) : s.rgb); wSum += 1.0; }
+    // (what a zoom brought in past the rim: the pixel's own water stands for it. Left out, it left the bright line of the rim alone in the mean)
+    else if (uGrown != 0.0 && ok > 0.5 && v > 0.5) { accLin += lightIn(baseCol); wSum += 1.0; }
+  }
+  vec3 acc = wSum > 0.0 ? lightOut(accLin / wSum) : baseCol;
+  o = vec4(acc * base.a, base.a);
+}`;
+
+export const BLUR_H = blurShader({
+  uniforms: `uniform int uChart;
+uniform vec4 uUhp;
+uniform mat3 uPrevFromNow;
+${HYP_SCREEN_TO_Q_GLSL}${DEEP_H_PROJECT_GLSL}`,
+  setup: `  vec3 qPic = screenToQPic(pos);
+  vec3 qPrev = uPrevFromNow * qPic;
+  qPrev.z = sqrt(1.0 + dot(qPrev.xy, qPrev.xy));`,
+  at: `    vec3 qt = mix(qPic, qPrev, tau);
+    qt.z = sqrt(1.0 + dot(qt.xy, qt.xy));`,
+  place: `    if (uDeepAxis.z > 0.5) {
+      // (past 16 times by the camera that the picture has there)
+      float k;
+      posAt = deepProject(qt, uSize, k);
+      if (deepDistRimAt(posAt, uSize) > 0.0) ok = 0.0;
+    } else if (uChart == 1) {
+      float rx = uUhp.z * qt.x - uUhp.w * qt.y;
+      float ry = uUhp.w * qt.x + uUhp.z * qt.y;
+      float uy = 1.0 / max(1e-4, qt.z - ry);
+      float ux = rx * uy;
+      if (uy <= 0.002) ok = 0.0;
+      posAt = vec2(uCenter.x + ux * uUhp.y, uUhp.x - uy * uUhp.y);
+    } else if (uChart == 4) {
+      vec2 b = vec2(asinh(qt.x * inversesqrt(1.0 + qt.y * qt.y)), atan(qt.y)) * uUhp.y;
+      posAt = uCenter + (uSize.y > uSize.x ? vec2(-b.y, -b.x) : vec2(b.x, -b.y));
+    } else if (uChart == 2) {
+      vec2 k = qt.xy / max(1.0, qt.z);
+      if (dot(k, k) >= 0.999) ok = 0.0;
+      posAt = uCenter + vec2(k.x, -k.y) * uRpx;
+    } else {
+      vec2 z = uChart == 5 ? radialFromQ(qt) : qt.xy / max(1.0, 1.0 + qt.z);
+      if (dot(z, z) >= 0.999) ok = 0.0;
+      posAt = uCenter + vec2(z.x, -z.y) * uRpx;
+    }`,
+});
+
+export const BLUR_E = blurShader({
+  uniforms: `uniform int uEuclidChart;
+uniform float uScaleE;
+uniform vec4 uEuclidParam;
+uniform vec4 uPrevVi0;
+uniform vec4 uPrevVi1;
+${BALL_GLSL}${BALL_MOVED_GLSL}${BALL_BACK_GLSL}`,
+  setup: `  vec2 wp = vec2(0.0);
+  vec3 pScreen = vec3(0.0, 0.0, 1.0), eBall = vec3(0.0);
+  if (uEuclidChart == 0) {
+    wp = vec2((pos.x - uCenter.x) / uScaleE, -(pos.y - uCenter.y) / uScaleE);
+  } else if (uEuclidChart == 1) {
+    vec2 u = vec2((pos.x - uCenter.x) / uRpx, -(pos.y - uCenter.y) / uRpx);
+    float r2 = dot(u, u);
+    if (r2 > 0.9994) { u *= inversesqrt(r2) * sqrt(0.9994); r2 = 0.9994; }
+    wp = uEuclidParam.x * u * inversesqrt(max(6e-4, 1.0 - r2));
+  } else if (uEuclidChart == 2) {
+    float room, up;
+    eBall = ballAt(ballD(pos), room, up);
+    pScreen = ballUnit(eBall, up);
+  } else if (uEuclidChart == 3) {
+    vec2 d = vec2(pos.x - uCenter.x, -(pos.y - uCenter.y));
+    float r = max(2.0, length(d));
+    wp = vec2(uEuclidParam.x * atan(d.x, d.y), uEuclidParam.x * log(r / uEuclidParam.y));
+  }
+  vec2 wpPrev = vec2(uPrevVi0.x * wp.x + uPrevVi0.y * wp.y + uPrevVi0.z, uPrevVi1.x * wp.x + uPrevVi1.y * wp.y + uPrevVi1.z);`,
+  at: `    vec2 wpAt = mix(wp, wpPrev, tau);`,
+  place: `    if (uEuclidChart == 0) {
+      posAt = uCenter + vec2(wpAt.x, -wpAt.y) * uScaleE;
+    } else if (uEuclidChart == 1) {
+      vec2 wN = wpAt / max(1e-3, uEuclidParam.x);
+      vec2 u = wN * inversesqrt(1.0 + dot(wN, wN));
+      posAt = uCenter + vec2(u.x, -u.y) * uRpx;
+    } else if (uEuclidChart == 2) {
+      // (the ball's turn goes by the moment, as the pan does, and back along it. Until Thu 24 Dec 2026 every moment had the
+      // whole turn, and the wrong way: a picture two steps ahead of the ball and sharp, which fell back as the hand let go)
+      vec3 to = ballMoved(eBall, pScreen, tau);
+      // (and after the ball the plane, where Play turns that about a point: uPrevVi0 and uPrevVi1 have it for a place that is told from the anchor's)
+      if (uPrevVi0 != vec4(1.0, 0.0, 0.0, 0.0)) { float px; vec2 w = ballPlane(to, px); to = ballFrom(mix(w, vec2(dot(uPrevVi0.xy, w) + uPrevVi0.z, dot(uPrevVi1.xy, w) + uPrevVi1.z), tau)); }
+      if (ballUp(to) <= 0.0) ok = 0.0;
+      posAt = uBall0.xy + vec2(to.x, -to.y);
+    } else if (uEuclidChart == 3) {
+      float r = uEuclidParam.y * exp(wpAt.y / max(1e-3, uEuclidParam.x));
+      float th = wpAt.x / max(1e-3, uEuclidParam.x);
+      posAt = uCenter + vec2(r * sin(th), -r * cos(th));
+    }`,
+});
+
+export const BLUR_S = blurShader({
+  uniforms: `uniform int uSphereChart;
+uniform float uSphereScale;
+uniform vec2 uPeircePan;
+uniform vec2 uPrevPeircePan;
+uniform mat3 uPrevFromNow;
+` + PEIRCE_GLSL + SHEET_GLSL + `
+vec3 sheetAt(vec2 Z) { return uSphereChart >= 5 ? sheetToS2(uSphereChart, Z) : peirceToS2(Z); }
+`,
+  setup: `  vec3 pScreen;
+  vec2 baseZ = vec2(0.0);
+  if (uSphereChart == 0) {
+${INSIDE_GLSL}    pScreen = vec3(uv, sqrt(max(0.0, 1.0 - r2)));
+  } else if (uSphereChart == 1) {
+    vec2 uv = vec2((pos.x - uCenter.x) / uSphereScale, -(pos.y - uCenter.y) / uSphereScale);
+    float r2 = dot(uv, uv);
+    pScreen = vec3(2.0 * uv, 1.0 - r2) / (1.0 + r2);
+  } else if (uSphereChart == 3) {
+${INSIDE_GLSL}    pScreen = vec3(2.0 * uv, 1.0 - r2) / (1.0 + r2);
+  } else if (uSphereChart == 4) {
+${INSIDE_GLSL}    pScreen = vec3(2.0 * sqrt(max(0.0, 1.0 - r2)) * uv, 1.0 - 2.0 * r2);
+  } else {
+    baseZ = vec2((pos.x - uCenter.x) / uSphereScale, -(pos.y - uCenter.y) / uSphereScale);
+    pScreen = sheetAt(baseZ - uPeircePan);
+  }
+  vec3 pPrev = normalize(uPrevFromNow * pScreen);`,
+  at: `    vec3 ps = normalize(mix(pScreen, pPrev, tau));`,
+  place: `    if (uSphereChart == 0) {
+      if (ps.z <= 0.01) ok = 0.0;
+      posAt = uCenter + vec2(ps.x, -ps.y) * uRpx;
+    } else if (uSphereChart == 1) {
+      float denom = 1.0 + ps.z;
+      if (denom <= 0.01) ok = 0.0;
+      vec2 uv = ps.xy / max(0.01, denom);
+      posAt = uCenter + vec2(uv.x, -uv.y) * uSphereScale;
+    } else if (uSphereChart == 3) {
+      vec3 pa = ps.z < 0.0 ? -ps : ps;
+      vec2 uv = pa.xy / max(1e-4, 1.0 + pa.z);
+      posAt = uCenter + vec2(uv.x, -uv.y) * uRpx;
+    } else if (uSphereChart == 4) {
+      if (ps.z <= -0.995) ok = 0.0;
+      float den = sqrt(max(1e-4, 2.0 * (1.0 + ps.z)));
+      vec2 uv = ps.xy / den;
+      posAt = uCenter + vec2(uv.x, -uv.y) * uRpx;
+    } else {
+      // Invert small 1-frame rotation + peircePan shift near baseZ
+      float eps = 0.002;
+      vec3 dpx = sheetAt(baseZ - uPeircePan + vec2(eps, 0.0)) - pScreen;
+      vec3 dpy = sheetAt(baseZ - uPeircePan + vec2(0.0, eps)) - pScreen;
+      vec3 dp = ps - pScreen;
+      float a00 = dot(dpx, dpx), a01 = dot(dpx, dpy), a11 = dot(dpy, dpy);
+      float det = a00 * a11 - a01 * a01;
+      vec2 dz = vec2(0.0);
+      if (det > 1e-12) {
+        float b0 = dot(dpx, dp), b1 = dot(dpy, dp);
+        dz = vec2((a11 * b0 - a01 * b1) / det, (a00 * b1 - a01 * b0) / det) * eps;
+      }
+      vec2 panAt = mix(uPeircePan, uPrevPeircePan, tau);
+      vec2 zAt = (baseZ - uPeircePan) + dz + panAt;
+      posAt = uCenter + vec2(zAt.x, -zAt.y) * uSphereScale;
+    }`,
+});

@@ -36,7 +36,10 @@ test('every canvas of the page has a row, or is none that is seen', () => {
       made++;
       const said = m[1] && new RegExp(`\\b${m[1]}\\.className = ([^;]+);`).exec(all.slice(m.index, m.index + 400));
       if (!said) { unnamed++; continue; }
-      assert.deepEqual(strings(said[1]).map(lastClass).filter((c) => !LAYERS[c]), [], `src/${f} makes a canvas that has no row in src/moving-layers.js`);
+      // (a print that is worked out at every pixel names its canvas's class in its own record, `css`: pixel-print.js)
+      const names = said[1] === 'print.css' ? files.flatMap((g) => [...code(g).matchAll(/\bcss: '([\w-]+)'/g)].map((c) => c[1])) : strings(said[1]);
+      assert.ok(names.length, `src/${f}: a canvas's class that this test does not read`);
+      assert.deepEqual(names.map(lastClass).filter((c) => !LAYERS[c]), [], `src/${f} makes a canvas that has no row in src/moving-layers.js`);
     }
     // (one is made in one file and named in another)
     const elsewhere = Object.entries(LAYERS).filter(([name, r]) => name[0] === '.' && r.by === f && unnamed && !all.includes(name.slice(1))).length;

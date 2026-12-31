@@ -644,14 +644,14 @@ function builtShaders() {
 }
 
 test('saved links still open Ripples, the fluid\'s loop runs it as a programme with a renderer of its own, and an address names it', () => {
-  const js = pageSrc() + '\n' + uiSrc(), html = read('src/page.template.html'), css = read('src/page.css'), gl = read('src/waves-gl.js');
+  const js = pageSrc() + '\n' + uiSrc(), html = read('src/page.template.html'), css = read('src/page.css'), gl = ['waves-gl', 'pixel-print', 'pixel-place'].map((f) => read(`src/${f}.js`)).join('\n');
   assert.ok(PRINTS.includes('waves'), 'a print of the page');
   assert.doesNotMatch(html, /data-print="waves"/, 'Ripples is available only through an explicit selection');
   assert.ok(enginePrint('waves') === 'jets' && jetsLike('waves') && isFlow('waves'), 'it has the Jets\' place on the page');
   assert.ok(js.includes("getProgramme: () => (print.kind === 'waves' ? 'waves' : 'jets'),"));
   ripplesInTheLoop();
   assert.ok(css.includes('.stage:not([data-programme="waves"]) > .waves-gl, .stage:not([data-print="jets"]) > .waves-gl { visibility: hidden; pointer-events: none; }') && css.includes('.stage[data-programme="waves"] > .fluid-gl { visibility: hidden; pointer-events: none; }'), 'and the other canvas is out of sight');
-  assert.ok(gl.includes("canvas.className = 'waves-gl';") && gl.includes('overlayCanvas.parentElement.insertBefore(canvas, overlayCanvas)'), 'its canvas stands under the page\'s marks');
+  assert.ok(gl.includes("css: 'waves-gl'") && gl.includes('overlayCanvas.parentElement.insertBefore(canvas, overlayCanvas)'), 'its canvas stands under the page\'s marks');
   // (the shader has room for as many copies as waves.js may hand it)
   assert.ok(gl.includes('vec4 uSrcA[${WAVE_ROOM}];') && gl.includes('for (int i = 0; i < ${WAVE_ROOM}; i++)') && WAVE_TUNE.most <= WAVE_ROOM);
 
