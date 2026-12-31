@@ -185,7 +185,7 @@ test('where a link\'s window leaves the ends of the pane out a rest is as fine a
   t.mock.method(globalThis, 'setTimeout', () => 1);
   const was = ['document', 'window', 'screen'].map((k) => [k, globalThis[k]]);
   // (how many times a link's the side of a texel is, how often the window was laid in the rest)
-  const beside = (sig, chart, z, cx) => { const got = through('laptop', sig, chart, [...visit(Math.min(6, 2 * z)), ...way(1, z), ...rest(z)], { cx }), link = through('laptop', sig, chart, rest(z), { cx }); return [+(got.texel / link.texel).toFixed(2), got.lays]; };
+  const beside = (sig, chart, z, cx, id = 'laptop') => { const got = through(id, sig, chart, [...visit(Math.min(6, 2 * z)), ...way(1, z), ...rest(z)], { cx }), link = through(id, sig, chart, rest(z), { cx }); return [+(got.texel / link.texel).toFixed(2), got.lays]; };
   try {
     // (the middle of the disc stands at 0.39 of his laptop's pane while the controls are open)
     assert.deepEqual(beside('*642', 'disc', 4.16, 0.39), [1.01, 1], 'the disc beside the controls: a zoom had it 1.26 times a link\'s');
@@ -194,6 +194,8 @@ test('where a link\'s window leaves the ends of the pane out a rest is as fine a
     assert.deepEqual(beside('*442', 'riemann', 3.35, 0.5), [1.19, 0], 'and here the zoom\'s has the pane only just');
     assert.deepEqual(beside('*642', 'disc', 3.35, 0.5), [1, 1], 'a disc in the middle of the pane, where a link\'s window has all of it');
     assert.deepEqual(beside('*442', 'plane', 4.09, 0.5), [1, 1], 'and the plane');
+    // (a tablet's window goes to its finer grid in the eighth picture, before the rest is told. Until it had the pane's ends too there 6.6 % of the pane went soft in that picture)
+    assert.deepEqual(beside('*642', 'klein', 4.2, 0.3935, 'ipad-chrome'), [1.12, 1], 'an iPad, where another grid comes with the rest');
   } finally { resetRadialParams(); for (const [k, v] of was) if (v === undefined) delete globalThis[k]; else globalThis[k] = v; }
 });
 
