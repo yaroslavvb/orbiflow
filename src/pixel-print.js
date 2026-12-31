@@ -393,7 +393,7 @@ export function createPixelPrint(overlayCanvas, opts, print) {
   }
   /** The picture's step since the frame before told to the blur's program (stepOf, pixel-shutter.js), and where the picture stood two steps ago, where the exposure goes back so far (`tail`). */
   function tellStep(bu, { domain, view }, step, tail) {
-    const { then, was } = tail;
+    const { then, turnWas } = tail;
     gl.uniform1f(bu.uGrown, step.grown);
     gl.uniform2f(bu.uPivot, step.pivot[0], step.pivot[1]);
     if (domain.kind === 'H') {
@@ -411,7 +411,7 @@ export function createPixelPrint(overlayCanvas, opts, print) {
       rows(step.six, bu.uPrevVi0, bu.uPrevVi1);
       if (then) rows(then.six, bu.uOldVi0, bu.uOldVi1);
       if (step.turn) gl.uniform3f(bu.uBallTurn, ...turnPx(step.turn, 1, Ge.Rpx));
-      if (then && was.turn) gl.uniform3f(bu.uBallTurnWas, ...turnPx(was.turn, 1, Ge.Rpx));
+      if (turnWas) gl.uniform3f(bu.uBallTurnWas, ...turnPx(turnWas, 1, Ge.Rpx));
     } else {
       const Gs = view.sphereGeom;
       setSphereUniforms(bu, Gs);

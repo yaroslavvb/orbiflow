@@ -73,10 +73,10 @@ export function pixelPane({ W, H, dpr = 1, light, texels = false }) {
 // ---- motions of a chart. Each: { W, H, domain, view(n), pose(n): where the picture n stands, before(n): where it stood a step before, as fluid-shutter.js tells it, went(x, y, u, n): where what stood at the pixel u steps before is now, or null }
 
 const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1], listed = (make, all) => (n) => { while (all.length <= n) all.push(make(all.at(-1))); return all[n]; };
-/** A chart of the hyperbolic plane under the even motion X (a generator, for a step). `deep`: past 16 times, so many times in, `aside` of the middle (in the rim's radii). */
+/** A chart of the hyperbolic plane under the even motion X (a generator, for a step). `zoom`: so many times in, `aside` of the middle (in the rim's radii); `deep`: the same past 16 times. */
 export function hypMotion(chart, X, { W = 900, H = 640, zoom = 1, deep = 0, aside = [0, 0] } = {}) {
   if (chart === 'ring') setRingRound(2.4, 3);
-  let G = chartGeom(chart, W, H, 0, deep ? 16 : zoom, W, ...aside.map((v) => (deep ? -16 * 0.47 * Math.min(W, H) * v : 0)));
+  let G = chartGeom(chart, W, H, 0, deep ? 16 : zoom, W, ...aside.map((v) => -(deep ? 16 : zoom) * 0.47 * Math.min(W, H) * v));
   if (deep) { let d = enterDeepFromChart(G, W, H, Math.log(16)).deep; while (d.logZ < Math.log(deep) - 1e-9) d = stepDeepZoom(d, W, H, Math.min(0.4, Math.log(deep) - d.logZ), W / 2, H / 2, G.RpxBase, G.SBase).deep; G = { ...G, deep: d }; }
   const by = (u) => psuToSO21Mat(genExp(X, u)), at = listed((M) => mul(M, inv(by(1))), [I3]);
   return { chart, W, H, G, domain: { kind: 'H', walls: [] }, view: () => ({ chart, geom: G }), pose: (n) => ({ kind: 'H', M: at(n) }), before: (n) => ({ M: at(n - 1) }), went(x, y, u) { const p = unproject(G, x, y)?.p, q = p && project(G, apply(by(u), p)); return q && Number.isFinite(q[0] + q[1]) ? q : null; } };
