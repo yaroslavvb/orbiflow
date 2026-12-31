@@ -149,7 +149,7 @@ export function createHypSync({ rt, st, sideFor, rests = () => false, dev, base,
 
   /** The side of a texel by which a window has these halves in it, on the grid as it stands; that which the frame's own sides ask for; and that of one that has all of the picture, which `whole` tells where those leave the picture's ends out. */
   const sideOn = ([x, y]) => Math.max((2 * x) / grid.dyeW, (2 * y) / grid.dyeH), wantPitch = () => sideOn([f.wantHalfX, f.wantHalfY]), needPitch = () => f.whole?.((x, y) => sideOn([x, y]), win.pitch, walls.texelOf(f.inkRes)) ?? wantPitch() / SPARE;
-  const needHalfR = () => f.whole?.(Math.max, win.halfR) ?? f.wantHalfR / SPARE;
+  const needHalfR = () => f.whole?.(Math.max, win.halfR, 0.5 * grid.dyeW * walls.texelOf(f.inkRes)) ?? f.wantHalfR / SPARE;
   /** The least shift that counts: half a texel of the window. */
   const leastShift = () => Math.max(1e-4, 0.5 * (win.halfR || 0.5) / Math.max(64, grid.dyeRes));
 
@@ -235,17 +235,19 @@ export function createHypSync({ rt, st, sideFor, rests = () => false, dev, base,
 
   /** The window's sides, in steps of a sixth of an octave with hysteresis, so that a gentle zoom never churns. */
   function snapSides() {
+    // (on another grid the side is chosen anew, and after a zoom it has all of the picture's ends too there that it had on the last. A tablet has its finer grid some pictures before the rest is told: until its window went by this too a fifteenth of the pane went soft there in one
+    // picture, on Klein's disc beside the open controls)
+    const goesOver = f.resized && f.was && hasZoomed && f.mode === win.mode;
     if (!f.custom) {
-      f.halfR = f.halfX = f.halfY = sideFor(snapHypSpan, f.wantHalfR, !f.shrink && f.kin ? win.halfR : 0, f.view, needHalfR);
+      const side = sideFor(snapHypSpan, f.wantHalfR, !f.shrink && f.kin && !goesOver ? win.halfR : 0, f.view, needHalfR);
+      f.halfR = f.halfX = f.halfY = goesOver ? Math.max(side, Math.min(needHalfR(), win.halfR)) : side;
       win.pitch = (2 * f.halfR) / grid.dyeW;
       return;
     }
     // (by the pitch, 2 * half / res, which its two sides have alike)
     const allowHyst = !f.shrink && f.kin && f.mode === win.mode && !f.resized && !f.anew && win.pitch > 0;
     let pitch = sideFor(snapPitch, wantPitch(), allowHyst ? win.pitch : 0, f.view, needPitch);
-    // (after a zoom it has all of the picture's ends too on another grid that it had on the last. A tablet has its finer grid some pictures before the rest is told: until its window went by this too a fifteenth of the pane went soft there in one picture, on Klein's disc beside
-    // the open controls)
-    if (f.resized && f.was && hasZoomed && f.mode === win.mode) pitch = Math.max(pitch, Math.min(needPitch(), sideOn(win.half)));
+    if (goesOver) pitch = Math.max(pitch, Math.min(needPitch(), sideOn(win.half)));
     // (a whole number of texels goes into a round of the picture: a texel past its end is one of the window's own again, and no mean of two)
     if (f.round > 0 && 2 * f.wantHalfX > f.round) pitch = f.round / Math.ceil(f.round / pitch - 1e-6);
     f.halfX = 0.5 * pitch * grid.dyeW;

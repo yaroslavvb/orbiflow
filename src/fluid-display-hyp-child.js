@@ -1,14 +1,14 @@
 // fluid-display-hyp-child.js — the fine window of the hyperbolic plane (fluid-hyp-zoom-gl.js) in a frame: where it should
 // stand, whether the picture asks for one, and its step.
 
-import { chartGeom, unproject as unprojectHyp, projectInto } from './chart.js';
+import { chartGeom, unproject as unprojectHyp, projectInto, scaleMax } from './chart.js';
 import { isStripGeom } from './strip-chart.js';
 import { goesByLine } from './radial-chart.js';
 import { ownScale, windowRound } from './fluid-ring-round.js';
 import { flag } from './flags.js';
-import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv } from './hyp.js';
+import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv, apply as hypApply } from './hyp.js';
 import { CHILD_PPT_THRESHOLD } from './fluid-quality.js';
-import { computeHypChildPlan, discDetailRadius, halfPlaneOf, HYP_WIN_OPAQUE, reachInWindow, wholeBy, winResAtOne, WIN_PX } from './fluid-child-plan.js';
+import { computeHypChildPlan, discDetailRadius, halfPlaneOf, HYP_WIN_OPAQUE, reachInWindow, wholeBy, wholeSide, winResAtOne, WIN_PX } from './fluid-child-plan.js';
 import { WIN_BAND, WIN_DISC, freshWindow } from './fluid-hyp-window.js';
 import { computeViewportPptGrid, windowGain } from './fluid-ppt.js';
 import * as plan from './plan-fluid-render.js';
@@ -86,7 +86,8 @@ function placeUhpWindow(ctx, frame) {
     if (m > maxCoord) maxCoord = m;
   }
   const wantHalfR = Math.max(0.015, Math.min(0.92, maxCoord * (tallOrSquare ? 1.12 : 1.08)));
-  return { C, Cinv, wantHalfR, vCenter, whole: (sideOf) => sideOf(maxCoord / 0.822, maxCoord / 0.822) };       // (0.822 of a window is whole here: fluid-child-plan.js, measureReach)
+  // (0.822 of a window is whole here: fluid-child-plan.js, measureReach)
+  return { C, Cinv, wantHalfR, vCenter, whole: (sideOf, held, finest) => wholeSide(G, { left: 0, right: W, top: 0, bottom: H }, Cinv, 2 * scaleMax(G, hypApply(C, [0, 0, 1])), sideOf, finest, 0.822) };
 }
 
 /** The two halves of the window's sides, where it has two (null: a square of the disc), no longer in the disc than the reach that it is given. */
