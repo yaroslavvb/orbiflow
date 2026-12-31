@@ -117,10 +117,10 @@ function bodyOf(L, h, fit, flip) {
   // (each copy lies flat, on its half turn about a mirror too: four corners are enough. They go round as the closed figure's own triangles do, so that a pass that tells the two sides apart has the
   // outside of the tile and of its slides before the eye, and the inside of what has come over a mirror: open-plain.js)
   const flat = { uv: Float32Array.of(0, 0, L, 0, 0, h, L, h), tri: flip < 0 ? Uint16Array.of(0, 2, 1, 1, 2, 3) : Uint16Array.of(0, 1, 2, 2, 1, 3) };
-  const mesh = stripMesh(L, h, fit, flip), { pos, uv } = mesh.at(1), ring = (row) => run(COLUMNS - 1, (i) => [0, 1, 2].map((k) => pos[3 * at(row, i) + k]));
+  const mesh = stripMesh(L, h, fit, flip), { pos, uv, tri } = mesh.at(1), ring = (row) => run(COLUMNS - 1, (i) => [0, 1, 2].map((k) => pos[3 * at(row, i) + k]));
   edges ??= edgesOf(BORDER, [0, 0], [at(0, 0), at(0, COLUMNS), at(ROWS, COLUMNS), at(ROWS, 0)]);
   const comma = commaIn([[0, 0], [L, 0], [L, h], [0, h]], [[L / 2, h / 2]]);
-  const body = { mesh, flat, copies: stripCopies(L, h, fit, frame, back), uv, edges, brims: [ring(0), ring(ROWS)], rims: createRails([BORDER[0], BORDER[2]]), comma, frame, back };
+  const body = { mesh, flat, copies: stripCopies(L, h, fit, frame, back), uv, tri, edges, brims: [ring(0), ring(ROWS)], rims: createRails([BORDER[0], BORDER[2]]), comma, frame, back };
   kept = { L, flip, body };
   return body;
 }

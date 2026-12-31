@@ -640,6 +640,7 @@
     "src/programs-ahead.js": "pane",
     "src/quotient-palette.js": "pane",
     "src/radial-chart.js": "model",
+    "src/strand-rails.js": "sphere3d",
     "src/strip-bend.js": "sphere3d",
     "src/strip-chart.js": "model",
     "src/ring-chart.js": "model",

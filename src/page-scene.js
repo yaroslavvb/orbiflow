@@ -54,7 +54,7 @@ export function createSceneHelper(deps) {
   } = deps;
   const { sceneRadius, sceneEnd, walkOf } = createPageSceneReach(deps);
   const marksScene = createKeptMarks(), cuspsKept = createKeptMarks(true), starsNow = createKeptStars();
-  const { wv, getKagomeState, resetKagome, looseWeave, evalKagomeStatus, weaveOf } = createPageWeave(deps, { sceneRadius });
+  const { wv, getKagomeState, resetKagome, looseWeave, evalKagomeStatus, weaveOf, strandsWorn } = createPageWeave(deps, { sceneRadius });
 
   /** The strands of the print that is on, or the outlines of its cells (opts.outlines): an entry for every feature, or for every tile. */
   function chainOf(opts = {}) {
@@ -171,7 +171,7 @@ export function createSceneHelper(deps) {
   const wovenKind = () => (evalKagomeStatus(true).ok ? 'kagome' : 'weave');
 
   return {
-    wv, getKagomeState, resetKagome, looseWeave, evalKagomeStatus, weaveOf,
+    wv, getKagomeState, resetKagome, looseWeave, evalKagomeStatus, weaveOf, strandsWorn,
     chainOf, sceneRadius, sceneEnd, buildSceneForCurrent, cuspsNow, ensureScene, sceneRound, wovenKind,
   };
 }

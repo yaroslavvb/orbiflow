@@ -32,6 +32,7 @@ import { ROWS, skinParts, skinPrint } from './skin-print.js';
 import { nearCopies, reachesPast, reachOf } from './printed-near.js';
 import { coatPlace, inkAsks, laidOver, viewAbout } from './coat-place.js';
 import { standing as axesStood } from './gl3-printed.js';
+import { strandsOnRims } from './strand-rails.js';
 import { openShape, opensOnStage, pictureOf } from './open-unfold.js';
 import { countOf } from './open-count.js';
 import { poincareOf, poleOf } from './disc-pole.js';
@@ -200,8 +201,8 @@ const drawnInGl = (layer) => ['chain-gl', 'fluid-gl', 'waves-gl'].some((c) => la
 // isAwaited: is what stands on the stage still the print of before (fluid-loop.js, arrive)?   inks: the settings of the print that change its look, in a word
 // scrollsWorn(px): what the Clocks or the Scrolls show now, for a closed figure that works them out for itself (clocks-view.js, worn); null in another print
 // flowPiece: the piece of the surface that the fluid has its ink on (fluid-domain.js), or null;   level: the level of the quality
-// isPaneSeen: is the Pattern in sight in a pane of its own, beside the figure (page-layout.js, shown2)?
-export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange, paneDraws = () => false, fluidAlone = () => false, isAwaited = () => false, onPaint = () => {}, onLines = () => {}, busy = () => false, ownChart = () => '', marked = () => false, flows = () => false, drawApart = null, inks = () => '', scrollReach = () => 0, scrollsWorn = () => null, layPattern = null, layOver = null, flowPiece = () => null, level = () => 0, isPaneSeen = () => true }) {
+// isPaneSeen: is the Pattern in sight in a pane of its own, beside the figure (page-layout.js, shown2)?   strands: the weave that is on (page-weave.js, strandsWorn)
+export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange, paneDraws = () => false, fluidAlone = () => false, isAwaited = () => false, onPaint = () => {}, onLines = () => {}, busy = () => false, ownChart = () => '', marked = () => false, flows = () => false, drawApart = null, inks = () => '', scrollReach = () => 0, scrollsWorn = () => null, layPattern = null, layOver = null, flowPiece = () => null, level = () => 0, isPaneSeen = () => true, strands = () => null }) {
   let tile, ctx, shape = null, cell = null, shapeView = null, shapeRoot = 0, shapeOf = null, seen = null, shown = null, journey = null, zoom = 1, off = MIDDLE, rule = null, drawnAt = 0, seenFrom = null;
   // A print that is a picture, on a surface of the disc. near: the figure read off the copies nearest the picture's middle
   // (printed-near.js; null where it lies nearest as it is), asked at the view `askedAt`; same: was the pattern the same in every
@@ -447,6 +448,13 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     stage.setTorusUnfold?.(told = toTell(), quietly);
     if (wantsParts()) partsSoon();
   }
+  /** Where a strand of the weave runs along a mirror the shape's rail makes room for it (strand-rails.js): on the closed sheet, `shut`, and on the one that opens. null: nowhere, or another print */
+  function besides() {
+    const closed = shown?.closed ?? shown, W = (closed?.rails?.length || closed?.brims) && !rule && page.print.torusMode === 'paint' && turnsBands(page.print.kind) ? strands() : null;
+    if (!W) return null;
+    const on = (s) => { const { uv, tri } = s.uv ? s : s.mesh.at(1); return strandsOnRims({ kappa: s.kappa ?? 0, home: s.home, uv, tri }, W); }, shut = on(closed), open = shown === closed ? shut : on(shown);
+    return shut || open ? { word: shut?.word ?? '', shut, open } : null;
+  }
   function toTell() {
     // (a closed figure whose opening is not to be had stands closed)
     const way = shown && !shown.opens && !shown.copies ? null : journey;
@@ -456,6 +464,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (worn?.near && !shown?.opens) Object.assign(frame, { near: worn.near, view: worn.from });
     else if (near && !shown?.opens) Object.assign(frame, { near, view: page.view.m.st.view });
     if (scrolls) frame.scrolls = scrolls;
+    const beside = besides(); if (beside) frame.beside = beside;
     if (shape) frame.fine = fine.of(shape.mesh.at(1), !!shown?.opens);
     if (parts) Object.assign(frame, { parts: parts.list, partsMuch: partsLeft(), ...(parts.goes && { partsGo: true }) }, readsAs(parts.cell, asDrawn(cell)) ? null : { partsIn: { cell: parts.cell, view: mul(pictureOf(parts.cell), parts.cell.own ? I3 : parts.cell.seen ?? I3), size: parts.size } });
     // (Plain, and nothing to open yet: the bare figure stands there, though the page has given the stage the one that opens, from the press of Unfold on)
@@ -1324,7 +1333,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       if (go) noParts();
       // (and once more as the last of a hand is gone: the picture is read where it lies by the Pattern's own view then)
       if (cell !== had && (hand || had?.seen) && shape && !cell.disc) shape = printedNow(page.view.m, cell, hand);
-      if (anew || go || cell !== had || shown !== standing()) updateRoll();
+      // (and a strand that has come to run along a mirror by now, or has gone, in this very picture: the rail goes with it)
+      if (anew || go || cell !== had || shown !== standing() || besides()?.word !== told?.beside?.word) updateRoll();
       drawnAt++;
       onPaint();
       if (other) fine.behind(); else fine.again();
