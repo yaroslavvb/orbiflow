@@ -24,10 +24,11 @@
    zero-specificity so stages/canvases/dials/grips/wires keep touch-action: none and scrollable ranges/sheets keep pan-y. */
 :where(*) { touch-action: manipulation; }
 /* Nor do two fingers magnify the page, wherever they come down: what its root may not, nothing in it may. Safari on glass asks every element by itself, and there its pinch is taken by its own events (page-ui-input.js, pinchesBesidePicture). Where the
-   page is magnified all the same two fingers are the browser's until it has its size again, over the pictures too (pinchesOnMagnifiedPage there). Until Thu 31 Dec 2026 two fingers on the bar or a card made it up to five times as large, and over a
+   page is magnified all the same two fingers are the browser's until it has its size again, over the pictures too, and over the book, which else gives the browser one finger alone (pinchesOnMagnifiedPage there). Until Thu 31 Dec 2026 two fingers on the bar or a card made it up to five times as large, and over a
    picture nothing made it small again. A reader's own size of text, and the zoom that a browser allows on every page at his word, stay his. */
 @supports not (-webkit-touch-callout: none) { html:not([data-magnified]) { touch-action: pan-x pan-y; } }
 html[data-magnified] :is(.stage, .stage > canvas, .zip-stage > canvas, .fluid-gl, .waves-gl, .chain-gl, .pat-gl) { touch-action: pinch-zoom !important; }
+html[data-magnified] .famous-body { touch-action: pan-y pinch-zoom; }
 /* Prevent third-party iOS WKWebView from clamping CADisplayLink from 120 Hz down to 60 Hz on transitions/animations. */
 html.ios-wk-120 *, html.ios-wk-120 *::before, html.ios-wk-120 *::after { transition: none !important; animation: none !important; }
 /* Reserve scrollbar gutter so panes do not shift horizontally when cut cards appear. */
@@ -339,7 +340,8 @@ html[data-tabbed] :is(#stage3:has(> #c3:focus-visible), #stage2:has(> #p2:focus-
   .print-menu .print-visc { margin-top: 0; padding: 2px 2px 0; border-top-color: var(--hairline); }
   .print-menu .print-visc + .print-visc { border-top-color: transparent; padding-top: 0; }
   .print-menu .print-visc input[type="range"] { min-width: 48px; }
-  html:not(.toy) .print-menu { position: static; max-height: none; border: 0; border-top: 1px solid var(--hairline); border-radius: 0; background: transparent; box-shadow: none; overflow: hidden; }
+  /* (a finger on it scrolls the page, as one on the views' drawer does. A browser keeps a finger to a box that says `contain` though the box has nothing to scroll) */
+  html:not(.toy) .print-menu { position: static; max-height: none; border: 0; border-top: 1px solid var(--hairline); border-radius: 0; background: transparent; box-shadow: none; overflow: hidden; overscroll-behavior: auto; }
   html:not(.toy) .views-note[data-form="list"] .views-in { padding: 5px 6px 6px; }
 }
 
