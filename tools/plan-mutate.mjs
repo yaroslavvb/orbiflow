@@ -107,7 +107,8 @@ for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { away(); process
 /** A scratch copy of the tree: what a test reads, and nothing that is built or fetched. */
 function scratch(n) {
   const dir = path.join(tmp, `tree-${n}`);
-  for (const part of ['package.json', 'src', 'test', 'tools']) {
+  // (collector: the page's meters read a file of it, src/vsync.js, and a test that runs an engine reads those)
+  for (const part of ['package.json', 'src', 'test', 'tools', 'collector'].filter((p) => fs.existsSync(path.join(root, p)))) {
     fs.cpSync(path.join(root, part), path.join(dir, part), { recursive: true, filter: (from) => !/(^|\/)(node_modules|tmp)(\/|$)/.test(path.relative(root, from)) });
   }
   if (fs.existsSync(path.join(root, 'node_modules'))) fs.symlinkSync(path.join(root, 'node_modules'), path.join(dir, 'node_modules'));

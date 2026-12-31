@@ -120,10 +120,16 @@ export function sphereChild(dev, s, out) {
 
 /**
  * The gates of motion in the 2D step: whether a fast desk at full quality keeps its whole step in motion
- * (disableTier0Surrogate), and whether this frame is in the half-cadence regime of a fast swipe (swipeSurrogateActive);
- * with the latch of a fast drag (on at 5.5 px a frame, off at 3.8), a rule with memory. The old lines keep the latch on
- * the engine's record, `ctx`: here that record is `out`, which holds the last answer (s.fastTouchDragActive) before the
- * lines run and the new one after, and the engine stores it where it was.
+ * (disableTier0Surrogate), whether this frame is one of a fast swipe on a card that has to save (swipeSurrogateActive), and
+ * whether the whole grid sits out every second step for it (putsOff); with the latch of a fast drag (on at 5.5 px a frame,
+ * off at 3.8), a rule with memory. The old lines keep the latch on the engine's record, `ctx`: here that record is `out`,
+ * which holds the last answer (s.fastTouchDragActive) before the lines run and the new one after, and the engine stores it
+ * where it was.
+ *
+ * putsOff is not of BASE, where the grid sat out in every fast swipe on such a card: a phone's from the full level on. Its
+ * window of finer ink went on meanwhile, so the middle of the picture flowed and all about it stood and leapt (`QUEUE.md`,
+ * item 72; Thu 31 Dec 2026). Now a phone and a weak card do so from level 2 on, as they do on a ball (stepCadence,
+ * plan-fluid-sphere.js), and a tablet and a strong desk from level 1 on, as they did.
  */
 export function motionGatesNext(dev, s, out) {
   const { isPhone, gpuClass } = dev;
@@ -150,8 +156,10 @@ export function motionGatesNext(dev, s, out) {
   const swipeSurrogateOn = fluidSwipeSurrogate !== false && surrogateOn && !isZooming && !playOrPaint && allowHalfCadence2D;
   const swipeSurrogateActive = swipeSurrogateOn && !disableTier0Surrogate && fastTouchDrag
     && (mAlpha > 0.42 || (swipeFast && mAlpha > 0.18) || (gpuHot && mAlpha > 0.22));
+  const putsOff = swipeSurrogateActive && (tierNow >= 2 || !(isPhone || rowOf(dev, WEAKER_CLASS)));
   out.disableTier0Surrogate = disableTier0Surrogate;
   out.swipeSurrogateActive = swipeSurrogateActive;
+  out.putsOff = putsOff;
   return out;
 }
 
@@ -418,7 +426,7 @@ export const LEVERS = Object.freeze({
     when: 'frame',
     reads: ['tierNow'],
     edges: { tierNow: [0, 1, 2, 3] },
-    odd: 'the reader: it contradicts the zoom window\'s turns of a whole step (830-835, parentStep\'s childIters2D), where the same classes and levels get 6 and 4, and a phone or a tablet 4; here they get 8 and 6, or the window\'s own. The governor never puts desktop_igpu below level 1, so its test of the level speaks only under a level set by hand or with the governor off',
+    odd: 'the reader: it contradicts the zoom window\'s turns of a whole step (830-835, parentStep\'s childIters2D), where the same classes and levels get 6 and 4, and a phone or a tablet 4; here they get 8 and 6, or the window\'s own. The governor never puts desktop_igpu below level 1, so its test of the level speaks only under a level set by hand or with the governor off. And since Thu 31 Dec 2026 the 8 of level 1 is asked for no more: no weak card\'s grid sits out there (motionGatesNext)',
   },
   parentStep: {
     from: 'src/fluid-gl-step.js:792-800,803-810,815-849',

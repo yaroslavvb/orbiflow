@@ -48,7 +48,7 @@ defineFlag('fluid.fastShutter', true, { desc: 'Zero-array dual-point differentia
 defineFlag('fluid.onePassShutter', true, { desc: 'A short way is exposed in one pass over the sharp picture, with a moment to each three quarters of a pixel, and not in two of the whole window' });
 defineFlag('fluid.roundsTogether', true, { desc: 'Two rounds of the pressure to a pass, but on a slanted lattice' });
 defineFlag('fluid.motionSurrogate', true, { desc: 'Decouple 60 Hz presentation from full PDE cost during fast motion and restore C2 smoothly at rest' });
-defineFlag('fluid.swipeSurrogate', true, { desc: 'Use half-cadence 2D PDE stepping and hold cusp/zoom child PDEs steady during fast swipes while presenting 60 Hz motion-blurred frames' });
+defineFlag('fluid.swipeSurrogate', true, { desc: 'Use half-cadence 2D PDE stepping (on a phone and a weak card at level 2 alone) and hold cusp/zoom child PDEs steady during fast swipes while presenting 60 Hz motion-blurred frames' });
 
 /** What the fluid runs on now, as setTuning says it. */
 const tuningOf = (ctx) => ({
