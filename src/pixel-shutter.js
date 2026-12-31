@@ -94,7 +94,7 @@ export function stepOf(args, bef) {
   // (none under a tenth of a pixel in the farthest corner: the last pictures of a pinch that runs out zoom by a hundred-millionth, which a card cannot tell from none)
   const grown = Math.abs(bef.zoomLogDelta) > 1e-4 ? bef.zoomLogDelta : 0;
   // (with no zoom any place does. A chart that is zoomed into has its middle so far off that a card may lose the picture's own digits beside it: mix(x, y, 1.0) is x + (y - x) to some)
-  return { ...way, bef, zoomPx, grown, pivot: grown ? [cx - (bef.zoomOffsetX || 0), cy - (bef.zoomOffsetY || 0)] : [0, 0], goes: way.px + zoomPx, most: way.far + zoomPx };
+  return { kind: domain.kind, ...way, bef, zoomPx, grown, pivot: grown ? [cx - (bef.zoomOffsetX || 0), cy - (bef.zoomOffsetY || 0)] : [0, 0], goes: way.px + zoomPx, most: way.far + zoomPx };
 }
 
 /** A soft end goes back by up to so many times this step's own pace, where the step before was the faster one (as the Jets': fluid-display-hyp-shut.js, previousFlowTravel). */
@@ -124,7 +124,8 @@ function zoomBefore(step, was, [mx, my]) {
  */
 export function softTail(args, step, was, part, shutter) {
   const px = step.most * part, span = Math.min(args.W, args.H);
-  if (!was || !(softEnd(px, shutter, Infinity, span) > 0)) return NO_END;
+  // (a step on another kind of surface is no way that this picture came)
+  if (was?.kind !== step.kind || !(softEnd(px, shutter, Infinity, span) > 0)) return NO_END;
   const zoomed = zoomBefore(step, was, [0.5 * args.W, 0.5 * args.H]), isZoom = Math.max(step.zoomPx, was.zoomPx) > ZOOM_COUNTS * step.most;
   if (isZoom && !(zoomed > 0)) return NO_END;
   // (by the scale of `px`, under which two steps of one motion are as long as both: what a place at the band's edge goes on the screen is less, for it goes round)

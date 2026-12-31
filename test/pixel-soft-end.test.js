@@ -149,6 +149,11 @@ test('after a picture under an open shutter in which nothing went there is none 
   });
 });
 
+test('nor is there one along a step on another kind of surface, where one is put in the place of another in the midst of a motion', () => {
+  const kinds = [hypMotion('disc', { k: 0, br: 40 / D / 2, bi: 0 }), flatMotion('riemann', { ball: [0, 40 / D, 0] }), ballMotion('peirce', { ball: [0, 40 / D, 0] })];
+  for (const was of kinds) for (const now of kinds) if (was !== now) over({ W: 900, H: 640 }, waves, (p) => { near(takeSteps(p, was, { many: 2 }).blurSteps, 2, 0.02, was.chart); assert.equal(takeSteps(p, now, { many: 1 }).blurSteps, 1, `${now.chart} after ${was.chart}`); near(takeSteps(p, now, { from: 2, many: 1 }).blurSteps, 2, 0.02, now.chart); });
+});
+
 test('a shutter of one frame has the even step at every speed, and so has a caller that names none', () => {
   for (const shut of [{ shutter: 1 }, { shutter: undefined }]) over({ W: 900, H: 640 }, waves, (p) => assert.equal(takeSteps(p, flatMotion('plane', { slide: [0.8, 0] }), { shut }).blurSteps ?? 1, 1));
 });
