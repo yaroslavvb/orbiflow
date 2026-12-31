@@ -296,6 +296,7 @@ export function attachPatternGestures(
     onZoom = () => {},
     onPlace = () => null,
     turnStops = () => null,
+    levels = { isOn: () => false, step: () => false },
     isWheelZoomKey = () => false,
     isPainting = () => false,
     onPaintStart = () => {},
@@ -1804,7 +1805,7 @@ export function attachPatternGestures(
   /** Is the picture still on its way (a swipe being played out, a zoom, a turn, a run, a move of the finger not yet made)? */
   // (carried: does the page take the picture somewhere by itself, frame by frame? page-open-hand.js, the way back)
   D.carried = () => false;
-  D.moving = () => D.carried() || wheeling || zooming || turning || !!run || !!gest.turn || gest.over || !!softPend.dx || !!softPend.dy || waiting();
+  D.moving = () => D.carried() || levels.isOn() || wheeling || zooming || turning || !!run || !!gest.turn || gest.over || !!softPend.dx || !!softPend.dy || waiting();
   D.holding = () => (pts.size === 1 || !!twin || place.held()) && performance.now() - heldAt < HOLD_MS;
   D.hasHand = () => pts.size > 0 || place.held() || gest.tracker.runs > 0;
   /**
@@ -2013,7 +2014,10 @@ export function attachPatternGestures(
     const w = stepWheel(now, dtOverrideMs), z = stepZoom(now, dtOverrideMs), tr = stepTurn(now, dtOverrideMs);
     // (a wheel under a hand that turns the picture: the pattern stands upright at other turns then)
     if (g || w || z || tr) round.anew();
-    return g || w || z || tr || tw || gs || hd || sp || pl || rd || waiting() || D.holding();
+    // (what the hand does of this picture is made: a strip goes level under it by itself, strip-level.js)
+    const wasOn = levels.isOn(), lv = levels.step(Number.isFinite(dtOverrideMs) && dtOverrideMs > 0 ? dtOverrideMs : clock.ms, D.hasHand() && `${contactSeq} ${pts.size}`);
+    if (wasOn && !lv) onPanEnd();
+    return g || w || z || tr || tw || gs || hd || sp || pl || rd || lv || waiting() || D.holding();
   };
   /** Drop every move still on its way (the page shows another pattern, or the same one from its opening place). but: 'zoom', that one goes on. */
   D.stop = (but = null) => {

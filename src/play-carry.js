@@ -150,6 +150,8 @@ export function createPlayCarry({ deps, state, view }) {
         q.plan = null;
       }
     } else if (m.kind === 'E' && q.t && !q.pan && !q.spin) {
+      // (a strip goes along its own line, and that comes to lie level again: strip-level.js)
+      if (deps.isFrieze(m)) { q.t = [q.t[0] < 0 ? -1 : 1, 0]; return; }
       const da = Math.atan2(V[3], V[0]) - Math.atan2(W[3], W[0]);
       if (Math.abs(da) > 1e-12) {
         const c = Math.cos(da), s = Math.sin(da);

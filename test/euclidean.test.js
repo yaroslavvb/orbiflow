@@ -239,7 +239,8 @@ test('scene, collars, prints (make), commas, weave, pick, pieces, encode/decode 
     // URL encode/decode + viewToken round-trip
     if (st.dim > 0) setLengthEuclid(st, 2.75);
     if (key === 'o') setTwistEuclid(st, 0.3125);
-    panEuclid(st, [0, 0], [0.6, -0.4]);
+    // (a strip lies level, its line in the middle, and an address has it so: strip-level.test.js)
+    panEuclid(st, [0, 0], [0.6, st.frieze ? 0 : -0.4]);
     const enc = encodeEuclid(st);
     const vTok = viewTokenEuclid(st);
     const st2 = defaultEuclid(key);

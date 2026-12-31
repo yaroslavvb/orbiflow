@@ -4,6 +4,7 @@
 
 import { request } from './loop.js';
 import { createDisc } from './disc.js';
+import { createStripLevel } from './strip-level.js';
 
 export function createPageDisc({ page, ask, parts, dom: { $ } }) {
   const print = page.print;
@@ -53,6 +54,7 @@ export function createPageDisc({ page, ask, parts, dom: { $ } }) {
       parts.url.touch();
     },
     onMotion: () => request(),
+    levels: createStripLevel({ page, parts }),
     onZoom: (factor, x, y, fromTwin = false, source, dLogZ = NaN) => {
       if (print.torusMode === 'paint' && !parts.disc.isElsewhere()) return undefined;   // (the pattern is the painted surface's coat: it stands at the coat's own zoom)
       page.hand.glide = null; parts.cuts.unslide();

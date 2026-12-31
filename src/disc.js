@@ -91,7 +91,7 @@ const NOT_CHOSEN = new Set();
 const SOMETHING = Object.freeze([Object.freeze({})]);
 const hasRingOrders = (o, cones) => !!(o.orders && o.orders.some(isRingOrder)) && cones.length > 0;
 
-export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEnd = () => {}, onMotion = () => {}, onTurn = () => {}, onZoom = () => {}, onPlace = null, turnStops = () => null, isWheelZoomKey = () => false, isPainting = () => false, onPaintStart = () => {}, onPaintMove = () => {}, onPaintEnd = () => {}, asyncCompile = false, onShadersReady = null, onAway = null } = {}) {
+export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEnd = () => {}, onMotion = () => {}, onTurn = () => {}, onZoom = () => {}, onPlace = null, turnStops = () => null, levels, isWheelZoomKey = () => false, isPainting = () => false, onPaintStart = () => {}, onPaintMove = () => {}, onPaintEnd = () => {}, asyncCompile = false, onShadersReady = null, onAway = null } = {}) {
   // (how far a ball goes, out and in, is another number for each of its maps, and the page's to say: page-ask.js, patZoomMin)
   const clampPatZoom = (z) => (Number.isFinite(z) && z > 0 ? (D.kind === 'S' ? z : Math.max(0.35, aside || D.kind === 'H' || D.kind === 'E' ? z : Math.min(8.0, z))) : 1);
   let deepState = null;
@@ -2117,7 +2117,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       scaleAt,
       isElsewhere: D.isElsewhere,
     },
-    { onTap, onPan, onPanEnd, onMotion, onTurn, onZoom, onPlace: onPlace ?? D.shiftBy, turnStops, isWheelZoomKey, isPainting, onPaintStart, onPaintMove, onPaintEnd },
+    { onTap, onPan, onPanEnd, onMotion, onTurn, onZoom, onPlace: onPlace ?? D.shiftBy, turnStops, levels, isWheelZoomKey, isPainting, onPaintStart, onPaintMove, onPaintEnd },
   );
   D.canUseDomainGL = (opts) => {
     // (a radial view, radial-chart.js: the folding painter turns a pixel into its point by the disc's, Klein's, the

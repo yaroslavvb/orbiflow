@@ -22,6 +22,7 @@ import { uhpBorelMotion, uhpAnchorZoom, bandMotion, toBand } from './chart.js';
 import { slideLevel } from './band-line.js';
 import { DEEP_ENTER_LOG_Z, DEEP_EXIT_LOG_Z, safeLinearZoom, enterDeepFromChart, exitDeepToChart, stepDeepAside, stepDeepZoom, deepUnproject } from './hyp-deep-zoom.js';
 import { euclidZoomEnd, isFrieze, isRosette, stepRiemannView, spinRiemannView } from './euclid-chart.js';
+import { isStripAslant } from './euclidean.js';
 import { zoomToward, ZOOM_MAX } from './chart-common.js';
 import { apply, mul, inv, fromDisc, tidy, straightStep, partStep, leashed, turnAbout, rot, tx, ORIGIN } from './hyp.js';
 import { funnelAt, funnelled } from './tree.js';
@@ -165,16 +166,17 @@ export function createPageCamera({ page, ask, parts }) {
     const pv = page.choice.pv;
     if (pv && pv.a) for (const k of ['a', 'b', 'p']) if (pv[k]) pv[k] = at(pv[k]);
   }
+  /** A strip that lies level keeps its line in the middle to the last digit. (One in the middle of a half turn leapt to that height, by up to half the window: strip-level.js. Until Wed 30 Dec 2026) */
+  function keepLevel({ st }) { if (st.frieze && !isStripAslant(st.view)) st.view[5] = 0; }
   /** Slide the plane by (dx, dy): a frieze along its strip alone, a rosette no further than it may go. */
   function slidePlane(dx, dy, counts = true) {
-    const m = page.view.m, frieze = isFrieze(m);
-    if (frieze) dy = 0;
+    const m = page.view.m;
+    if (isFrieze(m)) dy = 0;
     if (page.choice.pv) carryMarksFlat((q) => [q[0] + dx, q[1] + dy, 1]);
     const x0 = m.st.view[2], y0 = m.st.view[5];
     pan(m, ORIGIN, [dx, dy]);
-    if (frieze) m.st.view[5] = 0;
+    keepLevel(m);
     const held = fenceFlat();
-    if (frieze) m.st.view[5] = 0;
     if (held && isRosette(m)) { dx = m.st.view[2] - x0; dy = m.st.view[5] - y0; }
     exposeFlat(1, 0, dx, dy);
     if (counts) page.view.trip += Math.hypot(dx, dy);
@@ -744,7 +746,7 @@ export function createPageCamera({ page, ask, parts }) {
     if (before) {
       const after = pointUnder(x, y, halfPlane());
       if (after) movePattern(before, after, true, true, null, !(m.kind === 'H' && liesLevel(chartKind())));
-      if (isFrieze(m)) m.st.view[5] = 0;
+      keepLevel(m);
     }
     noteZoom(Math.log(next / Math.max(1e-6, was)), dx, dy);
     markZoomDirty();
