@@ -2,10 +2,10 @@
 // kinds make, the ink that was blown and the ink that is going to be caught, and the meeting of the two. The walk by which both are found is fluid-walk-shaders.js's.
 // On the ball the ring and the two layers are pictures of a page (TURN_PAGE_GLSL), and what reads them writes the faces of its cubes.
 
-import { GLSL_HEAD, QUAD_VS } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, withFacts } from './gl-utils.js';
 import { GLSL_HDR, TURN_MEET_GLSL, CUBIC_GLSL } from './fluid-shaders-common.js';
 import { starsAtGLSL } from './fluid-shaders-sparks.js';
-import { TURN_PAGE_GLSL, TURNED_GLSL, TURN_NEAR_FS, TURN_HOME_FS, WALK_GLSL, STRETCH, HALF_STEP } from './fluid-walk-shaders.js';
+import { TURN_PAGE_GLSL, TURNED_GLSL, TURN_NEAR_FS, TURN_HOME_FS, PIECE_GLSL, WAY_HOME_GLSL, OWN_GLSL, WALK_GLSL, STRETCH, HALF_STEP } from './fluid-walk-shaders.js';
 import { GROUP_GLSL, buildFaceShader } from './fluid-sphere-cube.js';
 
 export { TURN_PAGE_GLSL };
@@ -84,6 +84,20 @@ void main() {
   o = vec4(cur.xy - uGain * v, cur.zw);
 }`;
 
+/**
+ * A place of a layer is the mean of three readings of the kept picture where the flow has pressed that together, and of nine all over on a card that keeps a film finer than the screen shows it (between). One reading asks for ten texels, and those nine were a quarter of what the two inks cost such a card until Wed 30 Dec 2026. Where the
+ * ink goes on evenly about the place one of them has nearly their mean, and four readings of the card's own, a texel each, say what is missing (evenly, below). So little may that be, and the difference between the cubic reading and the card's own; and so far apart at the most may the texels lie that the reading goes by, or one beside it
+ * stands at the foot of an edge. Both are told of the cube roots that are kept: what is dark counts for as much as what is bright, for the two inks are mixed by how strong each is (TURN_MEET_GLSL). In his window two in three of the places of *442 and 2222 need no more than that. Either ink is off by what one step of a kept picture is worth at the most, 2 of 255, and on the screen one pixel in two million by 3 or more.
+ * (Told of the ink itself the rule let one in 60,000 go by up to 10, all of them in the dark; with the four plain readings beside the place and not at the corners it let one in a million go by up to 5; and four readings in the place of nine, where these stand close together, two in a million by up to 9. A picture of the film, of which the next ones are made, has all of its readings.)
+ */
+const EVEN = '0.002', APART = '0.08';
+/**
+ * A picture by the walk is made in two goes. The first, by a program that has no word of how the mouths lay ink (uFree), works out the places that no mouth has come near on their way, nine in ten and more, and leaves the others, with less ink than none. The second, by the whole one, works out those, and
+ * is asked for no more: the first writes for every place, as a depth, whether it was left, and the card itself passes over the others (fluid-turn-gl.js, inTwoGoes). How many places a card has in hand at once goes by how much a program has to keep in mind at the worst of them, entered or not: with the
+ * mouths' part in it and never asked for a walk took a T4 twice as long as without (Wed 30 Dec 2026).
+ */
+const leaving = (fs) => fs.replace('void main()', 'void work()') + `
+void main() { work(); gl_FragDepth = o.a < 0.0 ? 1.0 : 0.0; }`;
 /** What a hand has drawn since the last picture the walk cannot know. It lies on a picture of its own (fluid-turn-gl.js, strokesOf), and is laid over the ink as it was over the fluid's. */
 const DRAWN_GLSL = `
 vec4 drawnOver(vec4 ink, vec4 strokes) { return ink * (1.0 - strokes.a) + strokes; }`;
@@ -121,9 +135,12 @@ vec4 ofFluid(vec2 uv) { return textureLod(uInk, home(carried(uv, ${HALF_STEP}, u
 void main() {
   vec2 uv = gl_FragCoord.xy / uSides, p; float bare;
   if (uDt <= 0.0) { o = ofFluid(uv); return; }
-  vec4 laid = walk(uv, uDt, uFade, 0, p, bare), old = readOnce(p);
+  if (isBeside(uv)) { o = vec4(0.0); return; }
+  vec4 laid = walk(uv, uDt, uFade, 0, p, bare);
   // (rows of readings there are none: the flow keeps the area of what it carries, and the two pictures have the same cells, but for the one at which a film goes over to coarser ones)
   int looks, rows; vec2 way, across; between(p, vec2(textureSize(uWas, 0)), way, across, looks, rows);
+  if (bare < 0.0) { o = vec4(-1.0); return; }
+  vec4 old = readOnce(p);
   for (int k = 1; k <= LOOKS; k++) { if (k > looks) break; old += readOnce(p + float(k) * way) + readOnce(p - float(k) * way); }
   o = clamp(laid + bare * old / float(2 * looks + 1), vec4(0.0), vec4(1.0));
   if (uDrawn == 1) o = drawnOver(o, ofFluid(uv));
@@ -164,22 +181,46 @@ out vec4 o;` + WALK_GLSL + TURN_PLACE_GLSL + CUBIC_GLSL + DEC_GLSL + DRAWN_GLSL 
 // which is softer than the cubic, has a part in it that grows with the way. (And no frame is a plain copy of a picture, which would be sharper than either: fluid-turn-gl.js, EARLIER.) How large that is at the end of the way goes by how large a texel of the
 // film is on the new picture, for the larger, the more of what a reading takes away is seen: read off 442, his strip and ∗• on the laptop, where they are .95, 1.25 and 1.5, it is right at .36, .6 and .8. (With .7 for all what is fine changed by 3 to 6 %)
 float softest(sampler2D pic) { return clamp(0.8 * uSides.x / float(textureSize(pic, 0).x) - 0.4, 0.0, 1.0); }
-// (the cubic is held within the four texels about the place, as TURN_GROW_FS holds its own: one that is free goes past the ink along an edge, and that bright rim had beads wherever the edge crosses the texels)
-vec4 held(sampler2D pic, vec2 p) {
-  vec2 n = vec2(textureSize(pic, 0)), i = floor(p * n - 0.5); vec4 a = textureLod(pic, (i + 0.5) / n, 0.0), b = textureLod(pic, (i + vec2(1.5, 0.5)) / n, 0.0), c = textureLod(pic, (i + vec2(0.5, 1.5)) / n, 0.0), d = textureLod(pic, (i + 1.5) / n, 0.0);
-  return clamp(cubicAt(pic, p), min(min(a, b), min(c, d)), max(max(a, b), max(c, d)));
+// (the cubic is held within the four texels about the place, as TURN_GROW_FS holds its own: one that is free goes past the ink along an edge, and that bright rim had beads wherever the edge crosses the texels. \`root\`: what the card's own reading has there, a cube root; \`steep\`: how far the texels that were read lie apart at the most)
+float greatest(vec4 v) { return max(max(v.x, v.y), max(v.z, v.w)); }
+vec4 seen(sampler2D pic, vec2 p, float soft, out vec4 root, out float steep) {
+  vec2 n = vec2(textureSize(pic, 0)), x = p * n - 0.5, i = floor(x), f = x - i, f2 = f * f, f3 = f2 * f;
+  vec2 w0 = -0.5 * f3 + f2 - 0.5 * f, w1 = 1.5 * f3 - 2.5 * f2 + 1.0, w2 = -1.5 * f3 + 2.0 * f2 + 0.5 * f, w3 = 0.5 * f3 - 0.5 * f2, w = w1 + w2;
+  vec2 lo = (i - 0.5) / n, m = (i + 0.5 + w2 / w) / n, hi = (i + 2.5) / n;
+  vec4 a = textureLod(pic, (i + 0.5) / n, 0.0), b = textureLod(pic, (i + vec2(1.5, 0.5)) / n, 0.0), c = textureLod(pic, (i + vec2(0.5, 1.5)) / n, 0.0), d = textureLod(pic, (i + 1.5) / n, 0.0);
+  vec4 l = textureLod(pic, vec2(lo.x, m.y), 0.0), r = textureLod(pic, vec2(hi.x, m.y), 0.0), e = textureLod(pic, vec2(m.x, lo.y), 0.0), u = textureLod(pic, vec2(m.x, hi.y), 0.0);
+  float wl = w0.x * w.y, wr = w3.x * w.y, we = w.x * w0.y, wu = w.x * w3.y, wm = w.x * w.y;
+  vec4 fine = (textureLod(pic, m, 0.0) * wm + l * wl + r * wr + e * we + u * wu) / (wm + wl + wr + we + wu);
+  vec4 least_ = min(min(a, b), min(c, d)), most = max(max(a, b), max(c, d));
+  fine = clamp(fine, least_, most);
+  steep = greatest(max(most, max(max(l, r), max(e, u))) - min(least_, min(min(l, r), min(e, u))));
+  root = textureLod(pic, p, 0.0);
+  return mix(dec(fine), dec(root), soft);
 }
-vec4 seen(sampler2D pic, vec2 p, float soft) { return mix(dec(held(pic, p)), dec(textureLod(pic, p, 0.0)), soft); }
+// Whether the mean of the nine readings about the place p can be told by the one there, \`old\`, and by how the four at the corners bend away from that, as the card itself reads them; if so, that mean in its place. (The corners, for they see the farthest: what lies on the way to them the cubic at p has in it)
+bool evenly(sampler2D pic, vec2 p, vec2 along, vec2 across, vec4 root, inout vec4 old) {
+  vec2 e = along + across, f = along - across; vec4 plainly = dec(root);
+  vec4 a = dec(textureLod(pic, p + e, 0.0)) + dec(textureLod(pic, p - e, 0.0)) - 2.0 * plainly, b = dec(textureLod(pic, p + f, 0.0)) + dec(textureLod(pic, p - f, 0.0)) - 2.0 * plainly;
+  // (so much of the ink as so little of its root: three times the square of that, and in the very dark no less than of a root of .16)
+  if (greatest(max(max(abs(a), abs(b)) / 3.0, abs(old - plainly)) - ${EVEN} * max(3.0 * root * root, vec4(0.08))) > 0.0) return false;
+  // (a mean of inks is never less than none, which is said of the places that are left: leaving)
+  old = max(old + (a + b) / 6.0, vec4(0.0)); return true;
+}
 vec4 film(sampler2D pic, vec2 x, vec3 t, int row) {
   vec2 p; float bare; vec4 laid = walk(x, t.y, t.z, row, p, bare);
   float soft = softest(pic) * clamp(t.y / (${STRETCH}.0 * uStretch), 0.0, 1.0);
-  vec4 old = seen(pic, p, soft);
   int looks, rows; vec2 way, across; between(p, vec2(textureSize(pic, 0)), way, across, looks, rows);
-  if (looks > 0) for (int j = 0; j <= 2 * ROWS; j++) {
+  if (bare < 0.0) return vec4(-1.0);
+  vec4 root, other; float steep, any_; vec4 old = seen(pic, p, soft, root, steep);
+  if (looks == 0) return laid + bare * old;
+  // (the second go has so few places that it does without these two, and is built the sooner)
+  if (uFree == 1 && looks == 1 && rows == 0) return laid + bare * (old + seen(pic, p + way, soft, other, any_) + seen(pic, p - way, soft, other, any_)) / 3.0;
+  if (uFree == 1 && looks == 1 && rows == 1 && steep < ${APART} && evenly(pic, p, way, across, root, old)) return laid + bare * old;
+  for (int j = 0; j <= 2 * ROWS; j++) {
     if (j > 2 * rows) break;
     vec2 q = p + float(j - rows) * across;
-    if (j != rows) old += seen(pic, q, soft);
-    for (int k = 1; k <= LOOKS; k++) { if (k > looks) break; old += seen(pic, q + float(k) * way, soft) + seen(pic, q - float(k) * way, soft); }
+    if (j != rows) old += seen(pic, q, soft, other, any_);
+    for (int k = 1; k <= LOOKS; k++) { if (k > looks) break; old += seen(pic, q + float(k) * way, soft, other, any_) + seen(pic, q - float(k) * way, soft, other, any_); }
   }
   return laid + bare * old / float((2 * looks + 1) * (2 * rows + 1));
 }
@@ -211,30 +252,31 @@ vec3 recolour(vec3 c, int n, int from) {
   return i < 1.0 ? vec3(mx, t, p) : i < 2.0 ? vec3(q, mx, p) : i < 3.0 ? vec3(p, mx, t) : i < 4.0 ? vec3(p, q, mx) : i < 5.0 ? vec3(t, p, mx) : vec3(mx, p, q);
 }
 void main() {
-  vec2 uv = gl_FragCoord.xy / uSides, src = uv; bool isOut = false;
+  vec2 uv = gl_FragCoord.xy / uSides, src = uv; bool isOut = isBeside(uv);
+  if (isOut) { o = vec4(0.0); return; }
   if (uTurned == 1 && uMode == 1) src = flatPartner(uv, isOut);
   if (uTurned == 1 && uMode == 0) {
     ivec2 n = textureSize(uLut, 0), ij = clamp(ivec2(floor(uv * vec2(n))), ivec2(0), n - 1); vec4 f = texelFetch(uLut, ij, 0);
     isOut = f.x < -1.5; src = broughtBy(f, uv, (vec2(ij) + 0.5) / vec2(n));
   }
   if (isOut) { o = vec4(0.0); return; }
-  vec4 c = film(uIA, src, uT1, 0);
+  vec4 c = film(uIA, src, uT1, 0); bool isLeft = c.a < 0.0;
   if (uDrawn == 1) c = stroked(c, src);
   if (uDrawn == 2) c = drawnOver(c, textureLod(uIB, uv, 0.0));
   if (uApart == 1) c.rgb = recolour(clamp(c.rgb, vec3(0.0), vec3(1.0)), uHueN, 0);
   if (uW2 > 0.0) {
-    vec4 b = film(uIA2, src, uT2, uRow2);
+    vec4 b = film(uIA2, src, uT2, uRow2); isLeft = isLeft || b.a < 0.0;
     if (uApart == 1) b.rgb = recolour(clamp(b.rgb, vec3(0.0), vec3(1.0)), uHueN2, 8);
     c = mix(c, b, uW2);
   }
   c = clamp(c, vec4(0.0), vec4(1.0));
   if (uApart != 1) c.rgb = recolour(c.rgb, uHueN, 0);
-  o = c;
+  o = isLeft ? vec4(-1.0) : c;
 }`;
 
 /**
  * The picture of a flat or a hyperbolic piece that is shown, as large as its two layers: at each place their mixture (meet), with the sparks and the specks on the ink that was blown. While the film comes in after a solve that takes the place of the fluid's own
- * picture by degrees (uGain).
+ * picture by degrees (uGain). What lies beside the piece has no ink in the layers, and that of its own place here (OWN_GLSL).
  */
 const TURN_SHOW_FS = GLSL_HDR + `
 uniform sampler2D uBlown, uCaught;
@@ -244,12 +286,14 @@ uniform float uShine;                    // (how much of them is shown)
 uniform vec2 uSides;
 uniform vec2 uMuch;                      // (how much is shown of the ink that was blown, and of the other)
 uniform float uGain;                     // (how much of the film there is yet)
-out vec4 o;` + TURN_MEET_GLSL + CUBIC_GLSL + starsAtGLSL('starsAt', 'uStars', 'uShine') + `
+out vec4 o;` + PIECE_GLSL + WAY_HOME_GLSL + OWN_GLSL + TURN_MEET_GLSL + CUBIC_GLSL + starsAtGLSL('starsAt', 'uStars', 'uShine') + `
+// (the ink of a place that comes home between four cells is read by the cubic: the smaller copies of this picture, by which a disc is shown towards its rim, have the places beside the piece in them as well)
+vec4 inkOf(sampler2D layer, vec2 uv, bool isAway) { return isAway ? clamp(cubicAt(layer, home(uv)), vec4(0.0), vec4(1.0)) : textureLod(layer, uv, 0.0); }
 void main() {
-  ivec2 ij = ivec2(gl_FragCoord.xy); vec2 uv = gl_FragCoord.xy / uSides;
-  vec4 ink = texelFetch(uBlown, ij, 0);
+  vec2 uv = gl_FragCoord.xy / uSides; bool isAway = isBeside(uv);
+  vec4 ink = inkOf(uBlown, uv, isAway);
   if (uShine > 0.0) { vec4 s = starsAt(uv); ink = ink * (1.0 - s.a) + s; }
-  o = meet(ink, texelFetch(uCaught, ij, 0), uMuch);
+  o = meet(ink, inkOf(uCaught, uv, isAway), uMuch);
   if (uGain < 1.0) o = mix(clamp(cubicAt(uOwn, uv), vec4(0.0), vec4(1.0)), o, uGain);
 }`;
 
@@ -302,18 +346,24 @@ vec4 inkAbout(sampler2D t, vec2 u) { vec2 d = 0.1 / (uFine * uHalf), e = vec2(d.
   return mix(own, meet(inkAbout(uBlown, blownAt(h, uv)), inkAbout(uCaught, uv), uMuch), uGain);`,
 };
 
+/** (No piece on which time turns round has sheets: tc-inks.js, canHaveSheets) */
+const NO_SHEETS = { uSheets: '0' };
 /**
  * The programs of time that runs backwards, by name, each with what it draws into (fluid-gl-warm.js), for the engine, which has the card make them
  * with those of the piece that turns time round, or in its idle time (fluid-gl-compile.js, LAZY_WARM_LIST). A piece needs seven, TURN_ON on one that is
- * no ball, and the ball eight, turnOnBall; and on the hyperbolic plane the hand's own table (HOLD_PROGRAMS.table).
+ * no ball, and the ball eight, turnOnBall; and on the hyperbolic plane the hand's own table (HOLD_PROGRAMS.table). Two more come after them (TURN_FREE).
  */
-const program = (fs, into) => Object.freeze([QUAD_VS, fs, Object.freeze({ into })]);
+const program = (fs, into, facts = null) => Object.freeze([QUAD_VS, withFacts(fs, { ...NO_SHEETS, ...facts }), Object.freeze({ into })]);
+/** The two programs by which a picture of the walk is made: the one for the places that no mouth comes near, and the whole one (leaving). */
+const free = (fs) => program(leaving(fs), 'left', { uFree: '1' }), whole = (fs) => program(fs, 'left', { uFree: '0' });
 export const TURN_PROGRAMS = Object.freeze({
   shot: program(TURN_SHOT_FS, 'dye vel'),
-  grow: program(TURN_GROW_FS, 'dye'),
+  grow: whole(TURN_GROW_FS),
+  growFree: free(TURN_GROW_FS),
   keep: program(TURN_KEEP_FS, 'shown'),
   wind: program(TURN_WIND_FS, 'vel'),
-  layer: program(TURN_LAYER_FS, 'dye'),
+  layer: whole(TURN_LAYER_FS),
+  layerFree: free(TURN_LAYER_FS),
   near: program(TURN_NEAR_FS, 'dye'),
   show: program(TURN_SHOW_FS, 'dye'),
   pageHome: program(TURN_HOME_FS, 'dye'),
@@ -328,3 +378,8 @@ export const TURN_PROGRAMS = Object.freeze({
 export const TURN_ON = Object.freeze({ shot: 'shot', grow: 'grow', keep: 'keep', wind: 'wind', near: 'near', layer: 'layer', show: 'show' });
 /** The same on the ball, where a pass writes `flowW` faces of the flow, or `inkW` of the ink; and `home`, by which its page's places come home. */
 export const turnOnBall = (flowW, inkW) => ({ shot: 'pageShot', grow: 'grow', keep: 'keep', wind: `ballWind${flowW}`, near: 'near', home: 'pageHome', layer: 'layer', show: `ballShow${inkW}` });
+/**
+ * Those that nobody waits for: the first goes of the two pictures that are made in two (leaving), on every kind of piece. They are asked for once the solve of a film is under way, and until they have come the whole program makes all of such a picture.
+ * (With them among the others a ball that opens with a time reversal had its first picture, and any piece its solve, later by as long as a card takes to build them, 1.4 s on a T4 whose driver had kept nothing.)
+ */
+export const TURN_FREE = Object.freeze(['growFree', 'layerFree']);

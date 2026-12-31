@@ -21,7 +21,7 @@ import { TURN_PROGRAMS } from '../src/fluid-turn-shaders.js';
 import { turnFor, TURN_SOLVE } from '../src/tc-turn.js';
 import { tcParse, tcSet, tcClear } from '../src/tc-store.js';
 import { buildJets, jetPackets, JET_ENGINE } from '../src/jets.js';
-import { createMockGl, mountCanvas, checkBalanced as _checkBalanced } from './_gl-mock.js';
+import { createMockGl, mountCanvas, wholeText, checkBalanced as _checkBalanced } from './_gl-mock.js';
 import { deviceView } from '../src/device-profile.js';
 import { mul3 } from '../src/gl-math.js';
 import { sphereChartGeom } from '../src/sphere-chart.js';
@@ -694,7 +694,7 @@ test('the window under a film: what it shows is the film\'s two inks, and no ste
 
 /** Every program of a ball's Jets by its name: the ball's, its window's, the film's; the rest are 'other'. */
 const NAMES = new Map([
-  ...Object.entries(TURN_PROGRAMS).map(([name, [, fs]]) => [fs, 'film:' + name]), [SPHERE_ZOOM_TURN_SHOW_FS, 'film:window'],
+  ...Object.entries(TURN_PROGRAMS).map(([name, [, fs]]) => [wholeText(fs), 'film:' + name]), [SPHERE_ZOOM_TURN_SHOW_FS, 'film:window'],
   ...Object.entries({ ...SPHERE_ZOOM_SHADERS, ...SPHERE_ZOOM_SPLAT_SHADERS }).map(([name, fs]) => [fs, name]),
   ...Object.entries(SPHERE_FLUID_SHADERS).filter(([name]) => /_FS$/.test(name)).flatMap(([name, fs]) => [[fs, name], ...[3, 6].map((w) => [buildSphereMrtShader(name, w), name])]),
 ]);

@@ -39,9 +39,9 @@ import { I3, toColMajor3, clamp01 } from './gl-math.js';
 import { isTargetWhole } from './gl-utils.js';
 import { theLine } from './card-line.js';
 import { TURN_SOLVE, TURN_SHOTS, TURN_FLOWS, turnEvery, turnSlots, turnNeed, turnLag, turnOdd, turnTimes, turnBracket } from './tc-turn.js';
-import { filmDev, filmSides, filmAlways, filmFlowMost, shownSides, windowSide } from './plan-film.js';
-import { TURN_ON } from './fluid-turn-shaders.js';
-import { STRETCH, STRETCHES, HALF_STEP } from './fluid-walk-shaders.js';
+import { LEAST, filmDev, filmSides, filmAlways, filmFlowMost, shownSides, windowSide } from './plan-film.js';
+import { TURN_ON, TURN_FREE } from './fluid-turn-shaders.js';
+import { STRETCH, STRETCHES, HALF_STEP, EDGES } from './fluid-walk-shaders.js';
 import { createMouths } from './fluid-mouths-gl.js';
 import { inkRate } from './jet-packets.js';
 import { setTablePiece, setTableMotion } from './fluid-hold-gl.js';
@@ -71,6 +71,14 @@ const FLOW = 1, WIND = 2;
 const KIND = { H: 0, E: 1, S: 2 };
 /** What is said where the card has no room for the film's pictures, or cannot make one of its programs or of the far pressure's. */
 const NO_ROOM = 'This device has no room to run the fluid backwards.';
+
+/**
+ * So many cells beyond the piece's walls a picture of the film's ink is worked out, for whoever reads it from within: the walk that makes the next one, which takes the mean of places up to fourteen cells to either side where the flow has pressed the ink together (between), and two more for the cubic; and a layer, which is read between its cells. How much a place is the mean of goes by its neighbours, and at the edge of what is worked out these have come from nowhere: so the picture that is shown has a layer's own ink two cells less far.
+ * A zoom's window reads a layer farther off: where the next of its pixels has come home another way, less than thirty cells from there, it takes the mean of places up to half of that away (WINDOW_FILM_GLSL).
+ */
+const BESIDE = { film: 16, layer: 6, shown: 4, window: 19 };
+/** The ways across the walls of a piece of the hyperbolic plane, each a unit long, the nearest walls first: by one of them a place of the hyperboloid is told the hyperbolic sine of how far beyond it lies. */
+export const edgesOf = (walls) => walls.map(({ w }) => w).sort((a, b) => a[2] - b[2]).slice(0, EDGES).map(([x, y, z]) => { const long = Math.sqrt(Math.max(1e-12, 2 * (z - 1))); return [x / long, y / long, (z - 1) / long]; });
 
 /** What is left of an ink after a second (the engine has it for a step of a sixtieth). */
 const fadeOf = (ctx) => Math.pow(ctx.dyeFade, 60);
@@ -111,6 +119,45 @@ function createLayers(gl, { internal, format, type, filter }, side, n, wrap) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, was);
   });
   return layers;
+}
+
+/**
+ * Where a picture that is made in two goes has its places marked that the first has left: a depth for each of its texels. One for all the pictures of a size, for they are made one after the other. `under(f)` lays it under the target `f`, and gives that. (A card need not take a depth beside numbers of this kind:
+ * the first target is asked, and where it is refused none gets one, and all of a picture is made by the whole program, as it was before.)
+ */
+function createDepths(gl) {
+  let store = null, w = 0, h = 0, isTaken = null;
+  const free = () => { try { if (store) gl.deleteRenderbuffer(store); } catch { /* a lost context */ } store = null; w = h = 0; };
+  const lay = (depth) => gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+  return {
+    under(f) {
+      if (!f || isTaken === false) return f;
+      if (!store || f.w !== w || f.h !== h) {
+        free(); store = gl.createRenderbuffer(); ({ w, h } = f);
+        gl.bindRenderbuffer(gl.RENDERBUFFER, store); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h); gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+      }
+      if (f.depths === store) return f;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f.fbo); lay(store);
+      isTaken ??= isTargetWhole(gl);
+      if (isTaken) f.depths = store; else { lay(null); free(); }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return f;
+    },
+    free, letGo() { store = null; w = h = 0; }, bytes: () => 2 * w * h,
+  };
+}
+/**
+ * A picture of the walk on the target `f`, in two goes (fluid-turn-shaders.js, leaving): by the program `free` all of it, and by `whole` the places which that has left; or in one by `whole`, while the other is still to come, and where `f` has no depths. `tell(u)`: what either is told. Between the two nothing else is drawn into, so a card that works tile by tile
+ * does both in one; and no one keeps the depths.
+ */
+function inTwoGoes(gl, ctx, f, free, whole, tell) {
+  if (!free || !f.depths) { gl.useProgram(whole.prog); tell(whole.u); ctx.blit(f.fbo, f.w, f.h); return; }
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.ALWAYS);
+  gl.useProgram(free.prog); tell(free.u); ctx.blit(f.fbo, f.w, f.h);
+  gl.depthFunc(gl.LESS); gl.depthMask(false);
+  gl.useProgram(whole.prog); tell(whole.u); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.depthMask(true); gl.disable(gl.DEPTH_TEST);
+  gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]);
 }
 
 /** All of the picture `src` on `target`, whatever their sizes, by the program `shot` (`aim(u)`: what it is told besides). */
@@ -155,6 +202,7 @@ function createRing({ gl, createFbo, forgotten }) {
   let inkSides = [0, 0], velRes = 0, shots = 0, finest = 0;   // (the sides of the next picture of the ink; when one as fine as these was last asked for)
   // (the film's own ink in the numbers of the fluid's, of the last two pictures that have any, and which those are; and on the ball what is taken off a cube)
   let own = [null, null], ownOf = [-1, -1], page = null;
+  const depths = createDepths(gl);
   // (which two winds a walk asks for in each of its stretches, of the first film and of the one a period before: WALK_GLSL, uWindAt)
   const windAt = new Float32Array(6 * STRETCHES);
   // (of a film that is known: what lays its pictures, and which of each place's two are still to be laid. layFilm)
@@ -175,8 +223,8 @@ function createRing({ gl, createFbo, forgotten }) {
     readFlows(i, b1.a, b1.b);
     known.wind({ b1, b2: null, w2: 0 }, flows.target(i), winds.target(i)); paid(i, WIND);
   }
-  function letGo() { ink = []; laid = []; flows = winds = null; own = [null, null]; page = null; key = ''; inkSides = [0, 0]; velRes = 0; }
-  function drop() { freeTargets(gl, [...ink, ...own, page]); flows?.free(); winds?.free(); letGo(); forget(); }
+  function letGo() { ink = []; laid = []; flows = winds = null; own = [null, null]; page = null; key = ''; inkSides = [0, 0]; velRes = 0; depths.letGo(); }
+  function drop() { freeTargets(gl, [...ink, ...own, page]); depths.free(); flows?.free(); winds?.free(); letGo(); forget(); }
   /** Whether a place of the ring is one of those that have an ink, and how many places it is behind the newest. */
   const hasInk = (i) => i % TURN_FLOWS === 0, behind = (i) => (newest - i + slots) % slots;
   /** For how long there is film, back from the newest picture; `withInk`: whose ink can be found (a walk goes back to a picture that has its own; the newest needs none while it does not stay). */
@@ -209,31 +257,32 @@ function createRing({ gl, createFbo, forgotten }) {
   const pace = (a, b) => (times[b] - times[a] > 1e-6 ? (given[b] - given[a]) / (times[b] - times[a]) : 60);
   /**
    * The ink of the picture `at`: the film's own, by the walk to the picture `as` from the one before that. (`as` is `at` itself, or the same moment of another period: walkInk.) `src`: the fluid's ink (on the ball its cube), which is taken where there is none before;
-   * `strokes`: what a hand has drawn since that one, or null. By the programs `shot`, `grow` and `keep`; `from(u, ofInk)`: what the first is told of where they stand (onPage), `aim(u, ways)`: what the walk is told of the piece, of the winds and of what the mouths have
-   * laid; `laidAfter(t, every, out)`: that. Gives whether there was room.
+   * `strokes`: what a hand has drawn since that one, or null. By the programs `shot`, `grow` with `growFree`, and `keep`; `from(u, ofInk)`: what the first is told of where they stand (onPage), `aim(ways)`: gives what tells a program of the walk of the piece, of the winds and of what the
+   * mouths have laid; `laidAfter(t, every, out)`: that. Gives whether there was room.
    */
-  function makeInk(ctx, { shot, grow, keep }, at, as, src, strokes, wrap, from, aim, laidAfter) {
+  function makeInk(ctx, { shot, grow, growFree, keep }, at, as, src, strokes, wrap, from, aim, laidAfter) {
     const before = (as - TURN_FLOWS + slots) % slots, dt = behind(before) < count ? times[as] - times[before] : 0;
     if (ownOf[1] !== as) { own.reverse(); ownOf = [ownOf[1], as]; }
     // (a film that has only begun, or that has a hole in it which no walk goes over, has the fluid's ink)
-    const on = dt > 0 && dt < REACH * every + 1e-6 && ownOf[0] === before && !!inked[before] && !!laid[before], { u } = grow;
+    const on = dt > 0 && dt < REACH * every + 1e-6 && ownOf[0] === before && !!inked[before] && !!laid[before];
     let its = null;
     // (the picture before keeps its size: it is read between its own texels)
-    try { ink[at] = sized(ink[at], () => eightBits(gl, createFbo, inkSides, wrap)); own[0] ||= ofInk(ctx, wrap); own[1] = sized(own[1], () => ofInk(ctx, wrap)); its = on && !strokes ? own[0] : onPage(ctx, shot, on ? strokes : src, wrap, from); } catch { return false; }
+    try { ink[at] = sized(ink[at], () => eightBits(gl, createFbo, inkSides, wrap)); own[0] ||= ofInk(ctx, wrap); own[1] = depths.under(sized(own[1], () => ofInk(ctx, wrap))); its = on && !strokes ? own[0] : onPage(ctx, shot, on ? strokes : src, wrap, from); } catch { return false; }
     if (!ink[at]) return false;
     const fade = fadeOf(ctx), ways = [{ ink: on ? before : as, since: dt, next: -1 }];
     if (on) fades[before] = fade;
     fades[at] = fade;
     readWinds(ways);
-    gl.useProgram(grow.prog);
-    aim(u, ways);
-    gl.uniform1i(u.uInk, its.attach(0));
-    gl.uniform1i(u.uWas, own[0].attach(1));
-    gl.uniform2f(u.uSides, ...inkSides);
-    gl.uniform1f(u.uDt, on ? dt : 0);
-    gl.uniform1f(u.uFade, fade);
-    gl.uniform1i(u.uDrawn, on && strokes ? 1 : 0);
-    ctx.blit(own[1].fbo, ...inkSides);
+    const tells = aim(ways), tell = (u) => {
+      tells(u);
+      gl.uniform1i(u.uInk, its.attach(0));
+      gl.uniform1i(u.uWas, own[0].attach(1));
+      gl.uniform2f(u.uSides, ...inkSides);
+      gl.uniform1f(u.uDt, on ? dt : 0);
+      gl.uniform1f(u.uFade, fade);
+      gl.uniform1i(u.uDrawn, on && strokes ? 1 : 0);
+    };
+    if (on) inTwoGoes(gl, ctx, own[1], growFree, grow, tell); else { gl.useProgram(grow.prog); tell(grow.u); ctx.blit(own[1].fbo, ...inkSides); }
     gl.useProgram(keep.prog);
     gl.uniform1i(keep.u.uSrc, own[1].attach(0));
     ctx.blit(ink[at].fbo, ...inkSides);
@@ -388,6 +437,7 @@ function createRing({ gl, createFbo, forgotten }) {
     },
     now(clock) { const w1 = wayTo(clock); return w1 && { w1, w2: null, much: 0 }; },
     ink: (i) => ink[i],
+    inkSides: () => inkSides,
     laid: (i) => laid[i],
     flows: () => flows,
     winds: () => winds,
@@ -410,7 +460,7 @@ function createRing({ gl, createFbo, forgotten }) {
     stretch: () => every / STRETCH,
 
     lost() { letGo(); forget(); },
-    bytes: () => 4 * texels(ink) + 8 * (texels(own) + (page ? page.w * page.h : 0)) + (flows?.bytes || 0) + (winds?.bytes || 0),
+    bytes: () => 4 * texels(ink) + 8 * (texels(own) + texels([page])) + depths.bytes() + (flows?.bytes || 0) + (winds?.bytes || 0),
     /** `full`: the film has its ink, at every moment that may be asked for. */
     stats: () => ({ covered: covered(false), full: covered(true) >= need, need: Number.isFinite(need) ? need : 0, kept: Math.ceil(count / TURN_FLOWS), slots: slots / TURN_FLOWS, inkSides, velRes, shots }),
   };
@@ -428,8 +478,8 @@ function createRing({ gl, createFbo, forgotten }) {
  *   strokes(ctx, turn, domain, begins)   in a step, its clock set: the picture for what a hand draws in it (`begins`: it does), which is carried like the ink until the film has it; or null
  *   walk(ctx, turn, domain, k, all)   once a period of the flow is there: the film's ink with no step of the fluid, the k-th of `all` walks. Gives whether it was done
  *   read(ctx, turn, domain, asked), give(ctx, turn, domain, kept)   the flow of a period as numbers, or null, and such a flow in the place of one that is to be found (fluid-turn-film.js). The second gives whether it did; both not on a ball
- *   show(ctx, turn, domain, { need, near, fine, own, stars, shine })   before a frame is drawn: the two inks at the clock's time (the layers), and the picture of the piece
- *                             that is of both. `need`: how many texels it wants along and up, to have one to a pixel of the screen (plan-film.js); `near`: the plane is so near that there would be a zoom's window without the film; `fine`: on the ball, how many texels of its cube to a radian the screen can show (0: all); `own`: the fluid's own
+ *   show(ctx, turn, domain, { need, near, fine, isWindowed, own, stars, shine })   before a frame is drawn: the two inks at the clock's time (the layers), and the picture of the piece
+ *                             that is of both. `need`: how many texels it wants along and up, to have one to a pixel of the screen (plan-film.js); `near`: the plane is so near that there would be a zoom's window without the film; `fine`: on the ball, how many texels of its cube to a radian the screen can show (0: all); `isWindowed`: a zoom's window is made of the two inks as well; `own`: the fluid's own
  *                             ink as it is shown without a film, over which the film's picture comes in; `stars`: the sparks and the specks alone, or null, and `shine`, how much
  *                             of them is shown (on the ball neither is given). Gives that picture, or null where nothing of the film is shown: the fluid's own is then the picture.
  *   layers()                  what a zoom window makes its picture of, after a show() that gave one: { shown, blown, caught, sides, cells, finer, gain, much, page, tellPartner } (the first on a flat or a hyperbolic piece; the next two, on the ball, pictures of
@@ -456,7 +506,8 @@ export function createTurnGL({ gl, program, createFbo }) {
   // (the wind: its picture, and how much of the film's flow is in it, which comes in by degrees when the film first has it)
   let windFbo = null, windDims = '', share = 0, sharedAt = 0;
   // (the two layers, of the ink that was blown and of the other, made once for each step of the fluid; and on a flat or a hyperbolic piece the picture that is shown, as large as they are)
-  let blownFbo = null, caughtFbo = null, pieceFbo = null, layerDims = '', layerSides = null, cells = [0, 0], layerPiece = '', serial = 0, shownOf = -1, shownOk = false;
+  let blownFbo = null, caughtFbo = null, pieceFbo = null, layerDims = '', layerSides = null, cells = [0, 0], layerPiece = '', serial = 0, shownOf = -1, shownOk = false, beside = 0;
+  const depths = createDepths(gl);
   const seen = { need: null, near: false, asked: false };              // (what the last frame asked for, and whether there has been one)
   const layersOut = { shown: null, blown: null, caught: null, sides: [0, 0], cells: [0, 0], finer: 0, gain: 0, much: [1, 1], page: null, tellPartner: (u, unit) => mouths.tellPartner(u, unit) };
   const ring = createRing({ gl, createFbo, forgotten() { serial++; shownOk = false; share = 0; } });
@@ -529,6 +580,10 @@ export function createTurnGL({ gl, program, createFbo }) {
     const { hx, hy } = ctx.domainBox(domain);
     return [hx, hy];
   }
+  /**
+   * No spot is narrower than a cell of the film's pictures, of which there are so many along the piece: as none of the fluid's own ink is than one of that (fluid-shaders-splat.js, minR). A half side of the disc's box is a half of the box, and a step on the page √2 of itself in angle.
+   */
+  const spotOf = (ctx, domain, ball, along) => 0.85 * longOf(ctx, domain, ball)[0] * { E: 1, H: 2, S: 2 * Math.SQRT2 }[domain.kind] / along;
   function setSeen(need = null, near = false) { seen.need = need; seen.near = !!near; seen.asked = true; }
   /**
    * How large the film's pictures of the ink are to be, and the layers in which a frame finds it (plan-film.js), by what the last frame asked for: { film, shown }. Until one has asked the film is as fine as its class allows: a still is made in one go, steps first (fluid-loop.js, stepForShot), and its film was
@@ -575,6 +630,8 @@ export function createTurnGL({ gl, program, createFbo }) {
     // step, the film starts again with each, and nothing is baked for a piece that is gone the next moment)
     if (!ring.hasRun()) return true;
     baked = (kind !== 'H' || ensureTables(ctx, turn, domain, pk)) && ensureMouths(ctx, turn, domain, key, ball);
+    // (what makes the film's pictures the sooner is asked for once the solve is under way: a card stands for as long as it builds one, and the solve would begin the later)
+    if (baked) for (const name of TURN_FREE) programs.get(name);
     // (the programs are there, so what is missing is a picture the card would not give: it will not give it later)
     return baked || !!noRoom();
   }
@@ -613,24 +670,42 @@ export function createTurnGL({ gl, program, createFbo }) {
   function ensureMouths(ctx, turn, domain, piece, ball) {
     if (mouths.isOf(jets, piece)) return true;
     const page = ball ? { B: ball.page.B, half: ball.page.half, G: turn.G, group: domain.group, p0: turn.p0 } : null, near = programFor('near', ball), home = ball ? programFor('home', ball) : null;
-    const fitted = attempt(() => mouths.fit(ctx, { jets, piece, domain, page, res: NEAR_RES, near, home, setPiece: (u) => setPiece(ctx, u, domain, ball) }));
+    const fitted = attempt(() => mouths.fit(ctx, { jets, piece, domain, page, res: NEAR_RES, near, home, least: spotOf(ctx, domain, ball, LEAST), setPiece: (u) => setPiece(ctx, u, domain, ball) }));
     if (!fitted) return false;
     ring.relay(fitted.moved, mouths.laidAfter); shownOk = false;
     return true;
   }
-  /** What the walk is told: the piece, the time, and of the one or two ways that it goes (the ring's) the winds, the jets' pace and the tables of what the mouths lay after the picture. On the units 8 to 13. Gives how many rows such a table has. */
-  function setWalk(ctx, u, domain, ball, ways) {
-    setPiece(ctx, u, domain, ball);
-    gl.uniform1f(u.uStretch, ring.stretch());
-    gl.uniform1i(u.uWinds, ring.winds().attach(8));
-    gl.uniform3fv(u.uWindAt, ring.windsOf(ways));
-    gl.uniform2f(u.uSpots, ring.paceOf(ways[0]), ways[1] ? ring.paceOf(ways[1]) : 60);
+  /**
+   * What the walk is told: the piece, the time, and of the one or two ways that it goes (the ring's) the winds, the jets' pace and the tables of what the mouths lay after the picture. On the units 8 to 14. Worked out here once, for the two programs by which each picture is made (inTwoGoes). Gives { rows (how
+   * many such a table has), tell(u) }.
+   */
+  function walkOf(ctx, domain, ball, ways) {
     // (a way over one film has its rate twice: nobody asks for the second, and the places that go by the two stay as they are written)
-    const rates = [ways[0], ways[1] || ways[0]].map(ring.rateOf), tables = ways.map((w) => ring.laid(w.ink)).filter(Boolean);
-    gl.uniform2f(u.uInkRate, ...rates);
-    // (no spot is narrower than a cell of the film's pictures, as none of the fluid's own ink is than one of that: fluid-shaders-splat.js, minR. A half side of the disc's box is a half of the box, and a step on the page √2 of itself in angle)
-    gl.uniform1f(u.uLeast, 0.85 * longOf(ctx, domain, ball)[0] * { E: 1, H: 2, S: 2 * Math.SQRT2 }[domain.kind] / ring.stats().inkSides[0]);
-    return mouths.tell(u, 9, tables, domain.kind === 'H' ? lutHome : null, rates);
+    const rates = [ways[0], ways[1] || ways[0]].map(ring.rateOf), winds = ring.windsOf(ways), spots = [ring.paceOf(ways[0]), ways[1] ? ring.paceOf(ways[1]) : 60], least = spotOf(ctx, domain, ball, ring.inkSides()[0]);
+    const rows = mouths.write(ways.map((w) => ring.laid(w.ink)).filter(Boolean), rates, domain.kind === 'H' ? null : least);
+    return { rows, tell(u) {
+      setPiece(ctx, u, domain, ball);
+      gl.uniform1f(u.uStretch, ring.stretch());
+      gl.uniform1i(u.uWinds, ring.winds().attach(8));
+      gl.uniform3fv(u.uWindAt, winds);
+      gl.uniform2f(u.uSpots, ...spots);
+      gl.uniform2f(u.uInkRate, ...rates);
+      gl.uniform1f(u.uLeast, least);
+      mouths.tell(u, 9, domain.kind === 'H' ? lutHome : null);
+    } };
+  }
+  // (the walls of the piece that was asked for last, and how many)
+  const edges = new Float32Array(3 * EDGES); let edgesFor = null, edgeN = 0;
+  /**
+   * What of a picture lies beside the piece, for a program that does not walk there, or brings it home (OWN_GLSL). `beside`: so far beyond the walls it is worked out all the same, in parts of the picture (and as far as a cell of the table by which that comes home).
+   */
+  function setBeside(u, domain, ball, beside) {
+    const walls = domain.kind === 'E' ? null : ball ? ball.page.edges : domain.walls;
+    if (walls && walls !== edgesFor) { const list = ball ? walls.slice(0, EDGES) : edgesOf(walls); list.forEach((e, i) => edges.set(e, 3 * i)); edgesFor = walls; edgeN = list.length; }
+    gl.uniform1i(u.uEdgeN, walls ? edgeN : 0);
+    if (!walls || !edgeN) return;
+    gl.uniform3fv(u.uEdges, edges);
+    gl.uniform2f(u.uBeside, ...beside.map((x) => x + 1 / (domain.kind === 'H' ? lutHome.w : NEAR_RES)));
   }
   /** The film's flow at a moment: its flows, on the unit 3, and which two of them stand round that. */
   function setFlow(u, { b1, b2, w2 }, much) {
@@ -778,8 +853,9 @@ export function createTurnGL({ gl, program, createFbo }) {
   function growInk(ctx, domain) { return makeInk(ctx, domain, ring.growInk, drew ? strokes.read : null); }
   function makeInk(ctx, domain, by, drawn = null) {
     const ball = ballOf(ctx, domain), from = ball ? ball.source() : { ink: ctx.dyeFbo.read, aim: null };
-    const programs = { shot: programFor('shot', ball), grow: programFor('grow', ball), keep: programFor('keep', ball) };
-    const done = by(ctx, programs, from.ink, drawn, wrapOf(gl, domain), from.aim, (u, ways) => setWalk(ctx, u, domain, ball, ways), mouths.laidAfter);
+    const parts = { shot: programFor('shot', ball), grow: programFor('grow', ball), growFree: programs.get('growFree'), keep: programFor('keep', ball) };
+    const sides = ring.inkSides(), aim = (ways) => { const { tell } = walkOf(ctx, domain, ball, ways); return (u) => { tell(u); setBeside(u, domain, ball, sides.map((n) => BESIDE.film / n)); }; };
+    const done = by(ctx, parts, from.ink, drawn, wrapOf(gl, domain), from.aim, aim, mouths.laidAfter);
     // (one that begins the film has the fluid's own ink, and so all that a hand has drawn as well)
     hadAt = clock;
     // (while the print runs their picture stays as long as the film has a stroke in it, some seconds after the last: 57 MB on 432, and a hand that draws in strokes would wait for them at each. On a print that stands it stays)
@@ -828,10 +904,11 @@ export function createTurnGL({ gl, program, createFbo }) {
     blownFbo = pictureOf(sides, df, wrap); caughtFbo = blownFbo && pictureOf(sides, df, wrap);
     if (caughtFbo && !ball) pieceFbo = pictureOf(sides, df, wrap);
     if (!caughtFbo || (!ball && !pieceFbo)) { freeLayers(); return false; }
+    depths.under(blownFbo); depths.under(caughtFbo);
     layerDims = dims; layerSides = sides;
     return true;
   }
-  function freeLayers() { freeTargets(gl, [blownFbo, caughtFbo, pieceFbo]); blownFbo = caughtFbo = pieceFbo = layerSides = null; layerDims = ''; shownOk = false; }
+  function freeLayers() { freeTargets(gl, [blownFbo, caughtFbo, pieceFbo]); depths.free(); blownFbo = caughtFbo = pieceFbo = layerSides = null; layerDims = ''; shownOk = false; }
 
   const hueBuf = new Float32Array(32);
   /** How the ink of a film is recoloured, and that of the film a period before where that is told by itself: tc-turn.js, turnHues (null, or nothing: not at all). */
@@ -850,12 +927,18 @@ export function createTurnGL({ gl, program, createFbo }) {
    * One of the two inks into its layer, by the walk to the picture before its time: what was blown, at its own place, or what is going to be caught, carried over and turned, and its colours with it (`isCaught`). `mine`: what a hand has drawn since that
    * picture, for the first; or null.
    */
-  function drawLayer(ctx, turn, domain, ball, into, { w1, w2, much }, isCaught, mine = null) {
-    const { prog, u } = programs.get('layer'), ways = w2 ? [w1, w2] : [w1];
+  function drawLayer(ctx, turn, domain, ball, into, way, isCaught, mine = null) {
+    const ways = way.w2 ? [way.w1, way.w2] : [way.w1];
     ring.readWinds(ways);
-    gl.useProgram(prog);
-    const rows = setWalk(ctx, u, domain, ball, ways), drawn = isCaught ? ring.drawnOn(w1) : mine;
+    const walk = walkOf(ctx, domain, ball, ways);
+    inTwoGoes(gl, ctx, into, programs.get('layerFree'), programs.get('layer'), (u) => tellLayer(u, turn, domain, ball, into, walk, way, isCaught, mine));
+  }
+  /** What a program of the layers is told. */
+  function tellLayer(u, turn, domain, ball, into, walk, { w1, w2, much }, isCaught, mine) {
+    const drawn = isCaught ? ring.drawnOn(w1) : mine;
+    walk.tell(u);
     setPartner(u, turn, domain, 3);
+    setBeside(u, domain, ball, besideLayer(beside));
     gl.uniform1i(u.uTurned, isCaught ? 1 : 0);
     gl.uniform2f(u.uSides, into.w, into.h);
     const ia = ring.ink(w1.ink).attach(3);
@@ -864,20 +947,22 @@ export function createTurnGL({ gl, program, createFbo }) {
     gl.uniform3f(u.uT1, ...ring.timesOf(w1));
     gl.uniform3f(u.uT2, ...(w2 ? ring.timesOf(w2) : [1, 0, 1]));
     gl.uniform1f(u.uW2, much);
-    gl.uniform1i(u.uRow2, rows);
+    gl.uniform1i(u.uRow2, walk.rows);
     // (where time moves the colours too the two films are a beat apart and in other colours, so each is recoloured by itself: turnOdd says which way)
     const isApart = isCaught && !!turn.step, odd = isApart && turnOdd(clock, turn.at * turn.part, turn.period);
     if (u.uApart != null) gl.uniform1i(u.uApart, isApart ? 1 : 0);
     setHues(u, isCaught && (odd ? turn.huesOn : turn.hues), isApart && (odd ? turn.hues : turn.huesOn));
-    ctx.blit(into.fbo, into.w, into.h);
   }
-  /** The two layers made for this frame, where those there are are of an earlier moment. Gives whether there are any. */
-  function freshLayers(ctx, turn, domain, ball) {
+  /** So many cells of a layer beside the piece, or of the film's where these are wider, in parts of the picture. */
+  const besideLayer = (cells) => layerSides.map((n, i) => cells / Math.min(n, ring.inkSides()[i]));
+  /** The two layers made for this frame, where those there are are of an earlier moment, or not worked out as far beside the piece as a window wants them. Gives whether there are any. */
+  function freshLayers(ctx, turn, domain, ball, isWindowed) {
     if (!ensureLayers(ctx, turn, domain, ball)) return !!noRoom();
     // (once for each step of the fluid. The ball's steps may be held back while the jets go on, so there for each time of the clock too; but not by that alone, for it stands while a hand draws on a stopped print)
     const moment = ball ? `${clock}|${serial}` : serial;
-    if (shownOk && shownOf === moment) return true;
-    shownOk = false;
+    const wanted = isWindowed ? BESIDE.window : BESIDE.layer;
+    if (shownOk && shownOf === moment && (beside >= wanted || domain.kind === 'E')) return true;
+    shownOk = false; beside = wanted;
     const now = ring.now(clock), then = ring.inkAt(turn, clock);
     if (!now || !then) { misses++; return false; }
     if (ball) ctx.setVp(0, 0);
@@ -898,11 +983,15 @@ export function createTurnGL({ gl, program, createFbo }) {
     gl.uniform1f(u.uGain, gain);
   }
   /** The picture of a flat or a hyperbolic piece, of its two layers. */
-  function overPiece(ctx, { own: its, stars, shine }) {
+  function overPiece(ctx, domain, { own: its, stars, shine }) {
     const { prog, u } = programs.get('show'), out = pieceFbo;
     gl.useProgram(prog);
     gl.uniform1i(u.uOwn, its.attach(0));
     setMeeting(u, 1);
+    setPiece(ctx, u, domain, null); setBeside(u, domain, null, besideLayer(BESIDE.shown));
+    // (where a place beside a piece of the hyperbolic plane comes home. A flat one asks no table, and its sampler is told the unit of a picture that stands there anyhow)
+    const home = domain.kind === 'H' ? lutHome.attach(4) : 1;
+    gl.uniform1i(u.uHomes, domain.kind === 'H' ? 1 : 0); gl.uniform1i(u.uHome, home); gl.uniform1i(u.uTurns, home);
     gl.uniform1i(u.uStars, (stars || its).attach(3)); gl.uniform1f(u.uShine, stars ? shine : 0);
     gl.uniform2f(u.uSides, out.w, out.h);
     ctx.blit(out.fbo, out.w, out.h);
@@ -931,10 +1020,10 @@ export function createTurnGL({ gl, program, createFbo }) {
     const ball = ballOf(ctx, domain);
     if (!turn || !domain || !on || !baked || stuck || !(gain > 0) || keyOf(turn, pieceKey(ctx, domain)) !== filmKey) return notShown();
     if (!ball && !frame.own) return notShown();
-    if (!freshLayers(ctx, turn, domain, ball)) return null;
+    if (!freshLayers(ctx, turn, domain, ball, frame.isWindowed)) return null;
     // (the picture: on a flat or a hyperbolic piece at every frame, on the ball where something is another. It is a picture of its own, or on the ball the scratch cube of the ink's step, which nothing reads between two steps. So nothing of
     // the film's ink can reach the fluid's.)
-    const out = ball ? overBall(ctx, ball, frame) : overPiece(ctx, frame);
+    const out = ball ? overBall(ctx, ball, frame) : overPiece(ctx, domain, frame);
     if (!out) return null;
     Object.assign(layersOut, { shown: ball ? null : out, blown: blownFbo, caught: caughtFbo, sides: layerSides, cells, gain, much: [clamp01(band.own), clamp01(band.ink)], page: ball ? ball.page : null, finer: ball ? windowSide(filmDev(ctx)) : 0 });
     return out;
@@ -947,19 +1036,19 @@ export function createTurnGL({ gl, program, createFbo }) {
     strokes = null; drew = false;
     lutSim = lutHome = windFbo = blownFbo = caughtFbo = pieceFbo = layerSides = cube = null;
     lutKey = lutDims = windDims = layerDims = cubeOf = '';
-    shownOk = baked = false;
+    shownOk = baked = false; depths.letGo();
   }
   /** Every picture of the film, given back. */
   function letGo() {
     letStrokes();
     ring.drop();
-    freeTargets(gl, [lutSim, lutHome, windFbo, blownFbo, caughtFbo, pieceFbo]);
+    freeTargets(gl, [lutSim, lutHome, windFbo, blownFbo, caughtFbo, pieceFbo]); depths.free();
     mouths.drop();
     if (ballHeld) { ballHeld.letGo(); ballHeld = null; }
     forgetPictures();
   }
   const texelsOf = (f) => (f ? f.w * f.h : 0);
-  const bytes = () => ring.bytes() + (ballHeld ? ballHeld.bytes() : 0) + 4 * texelsOf(windFbo) + 8 * (texelsOf(blownFbo) + texelsOf(caughtFbo) + texelsOf(pieceFbo) + (strokes ? strokes.texels : 0)) + 16 * (texelsOf(lutSim) + texelsOf(lutHome)) + mouths.bytes();
+  const bytes = () => ring.bytes() + (ballHeld ? ballHeld.bytes() : 0) + 4 * texelsOf(windFbo) + 8 * (texelsOf(blownFbo) + texelsOf(caughtFbo) + texelsOf(pieceFbo) + (strokes ? strokes.texels : 0)) + 16 * (texelsOf(lutSim) + texelsOf(lutHome)) + depths.bytes() + mouths.bytes();
 
   return {
     wind, ink: inkStep, show, strokes: strokesOf, read, give, walk,

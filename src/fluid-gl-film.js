@@ -76,13 +76,13 @@ export function installFilm(ctx) {
     /** What carries all that is carried on a flat or a hyperbolic piece: the wind of the last step where it had one (ctx.windFbo), else the flow. */
     carrier() { const { windFbo, velFbo } = ctx; return windFbo && windFbo.w === ctx.SIM_RES ? windFbo : velFbo.read; },
     // What is shown of a film is a picture of its own, never laid into the fluid's ink (fluid-turn-gl.js). Before a frame is drawn,
-    // turnShow makes the picture of the piece: both its inks are the film's, and it has as many texels as the screen asks for (`need`: [along, up], plan-film.js; null: as the fluid's ink has. `near`: the plane is so near that there would be a zoom's window without the film; `fine`: showTurnFilm, fluid-display-child.js); on the ball it
+    // turnShow makes the picture of the piece: both its inks are the film's, and it has as many texels as the screen asks for (`need`: [along, up], plan-film.js; null: as the fluid's ink has. `near`: the plane is so near that there would be a zoom's window without the film; `fine`, `isWindowed`: showTurnFilm, fluid-display-child.js); on the ball it
     // is a cube. displayDye gives it to what draws a flat or a hyperbolic piece, and the ball is
     // handed it (fluid-display-sphere.js); turnLayers gives a zoom window what it was made of. A frame that did not ask shows the fluid's own.
-    turnShow(need = null, { near = false, fine = 0 } = {}) {
+    turnShow(need = null, { near = false, fine = 0, isWindowed = false } = {}) {
       turnPicture = null; turnNeed = need; turnNear = near; turnGL?.setSeen(need, near);
       const t = turnGain > 0 ? turnNow() : null, { sparks } = ctx, flat = ctx.currentDomain?.kind !== 'S';
-      if (t) turnPicture = turnGL.show(ctx, t, ctx.currentDomain, { need, near, fine, own: flat ? ctx.shownDye() : null, stars: flat ? sparks.ink : null, shine: sparks.inkGain });
+      if (t) turnPicture = turnGL.show(ctx, t, ctx.currentDomain, { need, near, fine, isWindowed, own: flat ? ctx.shownDye() : null, stars: flat ? sparks.ink : null, shine: sparks.inkGain });
       if (t && !turnPicture) givenBack(t);
       return turnPicture;
     },
@@ -93,13 +93,14 @@ export function installFilm(ctx) {
      */
     filmIntoInk() {
       ctx.setPassState();
-      const t = turnGain > 0 ? turnNow() : null, both = t && turnGL.show(ctx, t, ctx.currentDomain, { need: turnNeed, near: turnNear, own: ctx.dyeFbo?.read, stars: null, shine: 0 });
+      const windows = [ctx.zoomGL, ctx.hypZoomGL].filter((window) => window?.isActive()), t = turnGain > 0 ? turnNow() : null;
+      const both = t && turnGL.show(ctx, t, ctx.currentDomain, { need: turnNeed, near: turnNear, isWindowed: windows.length > 0, own: ctx.dyeFbo?.read, stars: null, shine: 0 });
       turnPicture = null;
       if (!both) return;
       const layer = turnGL.layers();
       setPlainCopy(ctx.gl, ctx.ensureRemapP(), false, ctx.DYE_RES, both);
       blitSwap(ctx, ctx.dyeFbo, ctx.DYE_RES);
-      for (const window of [ctx.zoomGL, ctx.hypZoomGL]) if (layer && window?.isActive() && window.showFilm(layer, ctx.simTime)) window.filmIntoInk();
+      for (const window of windows) if (layer && window.showFilm(layer, ctx.simTime)) window.filmIntoInk();
       ctx.setVp(0, 0);
       ctx.setPassState();
       // (what the eye is given on a flat piece is a picture of its own, the ink with the sparks in it: a stopped print makes it at no step)

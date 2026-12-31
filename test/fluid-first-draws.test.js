@@ -64,7 +64,7 @@ function watchViewports(gl) {
 
 const CHARTS = Object.fromEntries(Object.entries(CHART_PROGRAMS).map(([name, [, fs]]) => ['chart ' + name, fs]));
 const SLIDE = Object.fromEntries(Object.entries(SLIDE_PROGRAMS).map(([name, [, fs]]) => ['slide ' + name, fs]));
-const FILM = Object.fromEntries(Object.entries(TURN_PROGRAMS).map(([name, [, fs]]) => ['film ' + name, fs])), FAR = Object.fromEntries(Object.entries(FAR_PROGRAMS).map(([name, [, fs]]) => ['far ' + name, fs])), BALL = { 'the ball\'s GRAD_SUB': buildSphereMrtShader('GRAD_SUB_FS', 6), 'Peirce\'s table': LUT_SPECS[PEIRCE_ID][1], 'Lee\'s table': LUT_SPECS[LEE_ID][1] };
+const FILM = Object.fromEntries(Object.entries(TURN_PROGRAMS).map(([name, [, fs]]) => ['film ' + name, wholeText(fs)])), FAR = Object.fromEntries(Object.entries(FAR_PROGRAMS).map(([name, [, fs]]) => ['far ' + name, fs])), BALL = { 'the ball\'s GRAD_SUB': buildSphereMrtShader('GRAD_SUB_FS', 6), 'Peirce\'s table': LUT_SPECS[PEIRCE_ID][1], 'Lee\'s table': LUT_SPECS[LEE_ID][1] };
 
 /**
  * The page's loop on a stand-in card, in the page's way (asyncCompile). khr: whether the card says when a program is linked; card: its name; refuses: it links
@@ -858,11 +858,13 @@ test('a ball whose fluid runs backwards has the programs of its film with its ow
         //  programs and the hand's are made in those frames too: a link of each may be asked after, and each is linked by then)
         const solved = v.frames(1);
         await new Promise((done) => setTimeout(done, 400));
-        for (let i = 0; i < 2400 && films(/^film ballShow/) < 8; i++) solved.push(...v.frames(1));
+        let began = Infinity; for (let i = 0; i < 2400 && films(/^film ballShow/) < 8; i++) { if (v.loop.jetsTurn().solve.total > 0) began = Math.min(began, solved.length); solved.push(...v.frames(1)); }
         assert.ok(films(/^film ballShow/) >= 8, name + ' comes to show its film');
         holds(name + ' solving', solved, { window: true, still: true, links: 3 });
         const late = solved.flatMap(({ first }) => first.map(({ prog }) => prog.tag.replace(/\d$/, ''))).filter((tag) => /^film /.test(tag)).sort();
-        assert.deepEqual(late, later ? ['film ballShow', 'film ballWind', 'film grow', 'film keep', 'film layer', 'film near', 'film pageHome', 'film pageShot', 'film pageShot'] : [], name + ': the film\'s programs that are drawn with first beside the frames');
+        assert.deepEqual(late, later ? ['film ballShow', 'film ballWind', 'film grow', 'film growFree', 'film keep', 'film layer', 'film layerFree', 'film near', 'film pageHome', 'film pageShot', 'film pageShot'] : ['film growFree', 'film layerFree'], name + ': the film\'s programs that are drawn with first beside the frames');
+        // (the two that nobody waits for come once the solve is under way: it began the later by as long as they took)
+        assert.ok(solved.every(({ first }, k) => k >= began || !first.some(({ prog }) => /Free$/.test(prog.tag))), `${name}: the solve began in frame ${began}`);
         holds(name + ' at rest', v.frames(6), { window: true, still: true });
         holds(name + ' under Play', v.frames(6, { move: true, playing: true }), { window: true });
         holds(name + ' under a hand', v.frames(6, { move: true }), { window: true });

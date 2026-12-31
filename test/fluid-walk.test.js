@@ -24,11 +24,12 @@ import { buildJets, setJetLook, jetPackets, TUNE } from '../src/jets.js';
 import { inkMouths, inkReach, inkAt, inkRate, inkPlaces } from '../src/jet-packets.js';
 import { nearMirror } from '../src/nozzle.js';
 import { mouthPlaces, createMouths } from '../src/fluid-mouths-gl.js';
-import { WALK_GLSL, TURN_NEAR_FS, TURN_HOME_FS, PLACES_WIDE, STRETCH, STRETCHES } from '../src/fluid-walk-shaders.js';
+import { edgesOf } from '../src/fluid-turn-gl.js';
+import { WALK_GLSL, TURN_NEAR_FS, TURN_HOME_FS, PLACES_WIDE, LISTS, STRETCH, STRETCHES } from '../src/fluid-walk-shaders.js';
 import { TURN_PROGRAMS } from '../src/fluid-turn-shaders.js';
 import { HOLD_LUT_H_FS } from '../src/fluid-hold-shaders.js';
-import { GLSL_HDR } from '../src/fluid-shaders-common.js';
-import { apply3, mul3, transpose3, toColMajor3, norm3 } from '../src/gl-math.js';
+import { GLSL_HDR, WINDOW_FILM_GLSL } from '../src/fluid-shaders-common.js';
+import { apply3, dot3, mul3, transpose3, toColMajor3, norm3 } from '../src/gl-math.js';
 import { fromDisc } from '../src/hyp.js';
 
 function lay(sig, text) {
@@ -155,8 +156,11 @@ test('another number of wells under a running film: those that are no more keep 
 const NONE = { size: [1, 1], fetch: () => [0, 0, 0, 0], at: () => [0, 0, 0, 0] };
 /** A table of numbers `of(i, j)`, asked cell by cell. */
 const table = (w, h, of) => { const kept = new Map(), fetch = ([i, j]) => { const k = j * w + i; if (!kept.has(k)) kept.set(k, of(i, j)); return kept.get(k); }; return { size: [w, h], fetch, at: ([u, v]) => fetch([Math.min(w - 1, Math.max(0, Math.floor(u * w))), Math.min(h - 1, Math.max(0, Math.floor(v * h)))]) }; };
+/** The table of the mouths' places, of so many lists one under the other as it always has: these, and nothing in the others. */
+const listsOf = (...lists) => { const rows = Math.ceil(lists[0].length / PLACES_WIDE); return table(PLACES_WIDE, rows * LISTS, (i, j) => lists[Math.floor(j / rows)]?.[(j % rows) * PLACES_WIDE + i] || [0, 0, 0, 0]); };
 /** What a walk is told of a piece on which nothing lies and nothing blows. */
-const BARE = { uNear: NONE, uLaid: NONE, uHome: NONE, uTurns: NONE, uPlaces: NONE, uHomes: 0, uOpen: 0, uFrieze: 0, uMode: 1, uInv: [1, 0, 0, 1], uE1: [1, 0], uE2: [0, 1], uRosette: [0, 0, 0], uStretch: 1 / 48, uSpots: [60, 60], uLeast: 0 };
+// (as near to a mouth as can be: so each is asked)
+const BARE = { uAway: { size: [1, 1], at: () => [-1e4, -1e4, 0, 0] }, uSpan: Array(4 * STRETCHES).fill(0), uSpanBy: [0, 0], uSpanLeast: 0, uNear: NONE, uLaid: NONE, uHome: NONE, uTurns: NONE, uPlaces: NONE, uHomes: 0, uOpen: 0, uFrieze: 0, uMode: 1, uInv: [1, 0, 0, 1], uE1: [1, 0], uE2: [0, 1], uRosette: [0, 0, 0], uStretch: 1 / 48, uSpots: [60, 60], uLeast: 0 };
 /**
  * The winds that a walk is told of: `two`, that of the picture before and that of `whole` seconds later, layers of one picture; and for each stretch, so many seconds long, how far its middle is from the one to the other (past the second it is that alone).
  * `before`: the same of the film a period before.
@@ -174,22 +178,35 @@ void main() { vec2 p; float bare; vec4 ink = walk(uAt, uSince, 1.0, 0, p, bare);
 const probeBefore = glsl(GLSL_HDR + 'uniform vec2 uAt; uniform float uSince; out vec4 o;' + WALK_GLSL + `
 void main() { vec2 p; float bare; o = walk(uAt, uSince, 1.0, 1, p, bare); }`);
 
-test('the list of the mouths that are near each place: the nearest four, the nearest first, and none where none reaches', () => {
+test('the list of the mouths that are near each place: of those whose ink ever comes there the nearest four, the nearest first, and none where none does; and the table beside it, how far a place is from the nearest jet and the nearest well, each in parts of how far that one lays its ink', () => {
   for (const [sig, text] of [['*442', 't2.0.0.r0'], ['*642', 't2.r0.0.0'], ['432', 't2.r0.0'], ['*∞∞', 't2.r0.0']]) {
-    const { d, set, page } = lay(sig, text), { list, reach } = mouthPlaces(set, d, page), run = glsl(TURN_NEAR_FS), N = 40, name = `${sig} ${text}`;
-    const c = d.domCenter || [0, 0], h = d.domHalf || [d.rBox || 0.9, d.rBox || 0.9], places = table(PLACES_WIDE, 4, (i, j) => list[j * PLACES_WIDE + i] || [0, 0, 0, 0]);
-    const told = { uMode: { H: 0, E: 1, S: 2 }[d.kind], uRes: N, uCount: list.length, uReach: reach, uPlaces: places, uDomCenter: c, uDomHalf: h, uHalf: page?.half || [1, 1], uE1: d.e1 || [1, 0], uE2: d.e2 || [0, 1], uFrieze: d.frieze ? 1 : 0, uInv: d.inv || [1, 0, 0, 1] };
+    const { d, set, page } = lay(sig, text), { list, fars, spans, mouths, reach } = mouthPlaces(set, d, page), run = glsl(TURN_NEAR_FS), N = 192, name = `${sig} ${text}`, room = 0.1 * reach;
+    const c = d.domCenter || [0, 0], h = d.domHalf || [d.rBox || 0.9, d.rBox || 0.9], places = listsOf(list, fars), pointOf = (uv) => (d.kind === 'E' ? [...uv, 0] : d.kind === 'H' ? fromDisc(...uv.map((x, i) => c[i] + (2 * x - 1) * h[i])) : (() => { const s = uv.map((x, i) => (2 * x - 1) * page.half[i]), r2 = s[0] ** 2 + s[1] ** 2, r = Math.sqrt(2 - r2); return [s[0] * r, s[1] * r, 1 - r2]; })());
+    const told = { uMode: { H: 0, E: 1, S: 2 }[d.kind], uRes: N, uCount: list.length, uLeast: 0, uRoom: room, uPlaces: places, uDomCenter: c, uDomHalf: h, uHalf: page?.half || [1, 1], uE1: d.e1 || [1, 0], uE2: d.e2 || [0, 1], uFrieze: d.frieze ? 1 : 0, uInv: d.inv || [1, 0, 0, 1] };
+    const off = (q, p) => { if (d.kind === 'H') return Math.sqrt(2 * Math.max(0, q[2] * p[2] - q[0] * p[0] - q[1] * p[1] - 1)); if (d.kind === 'S') return far(q, p.slice(0, 3)); const u = q[0] - p[0] - Math.round(q[0] - p[0]), v = q[1] - p[1] - (d.frieze ? 0 : Math.round(q[1] - p[1])); return Math.hypot(u * d.e1[0] + v * d.e2[0], u * d.e1[1] + v * d.e2[1]); };
     let some = 0, none = 0;
-    for (let k = 0; k < 300; k++) {
-      const at = [(7 * k) % N + 0.5, (11 * k + Math.floor(k / N)) % N + 0.5], uv = at.map((x) => x / N), got = run(told, at).o;
+    for (let k = 0; k < 600; k++) {
+      const at = [(7 * k) % N + 0.5, (11 * k + Math.floor(k / N)) % N + 0.5], uv = at.map((x) => x / N);
       if (d.kind === 'H' && Math.hypot(...uv.map((x, i) => c[i] + (2 * x - 1) * h[i])) > 0.93) continue;
-      const q = d.kind === 'E' ? [...uv, 0] : d.kind === 'H' ? fromDisc(...uv.map((x, i) => c[i] + (2 * x - 1) * h[i])) : (() => { const s = uv.map((x, i) => (2 * x - 1) * page.half[i]), r2 = s[0] ** 2 + s[1] ** 2, r = Math.sqrt(2 - r2); return [s[0] * r, s[1] * r, 1 - r2]; })();
-      const off = (p) => { if (d.kind === 'H') return Math.sqrt(2 * Math.max(0, q[2] * p[2] - q[0] * p[0] - q[1] * p[1] - 1)); if (d.kind === 'S') return far(q, p.slice(0, 3)); const u = q[0] - p[0] - Math.round(q[0] - p[0]), v = q[1] - p[1] - (d.frieze ? 0 : Math.round(q[1] - p[1])); return Math.hypot(u * d.e1[0] + v * d.e2[0], u * d.e1[1] + v * d.e2[1]); };
-      const all = list.map((p, i) => [off(p), i + 1]).sort((a, b) => a[0] - b[0]), within = all.filter(([x]) => x < reach).slice(0, 4), named = [...got].filter((n) => n > 0);
-      // (two mouths as far off as each other may stand in either order)
-      within.forEach(([x], i) => assert.ok(named[i] && Math.abs(off(list[named[i] - 1]) - x) < 1e-6, `${name}: the ${i + 1}th at ${uv}`));
+      const got = run(told, at).o, q = pointOf(uv), all = list.map((p, i) => [off(q, p), i + 1]).sort((a, b) => a[0] - b[0]), within = all.filter(([x, n]) => x < fars[n - 1][0]).slice(0, 4), named = [...got].filter((n) => n > 0);
+      // (two mouths as far off as each other may stand in either order; and between two that reach the place there may be one that all but does)
+      const dists = named.map((n) => off(q, list[n - 1]));
+      assert.ok(dists.every((x, i) => !i || x >= dists[i - 1] - 1e-6), `${name}: the nearest first, at ${uv}`);
+      within.forEach(([x, n]) => assert.ok(named.includes(n) || dists.some((y) => Math.abs(x - y) < 1e-6) || (named.length === 4 && x > dists[3] - 1e-6), `${name}: the mouth ${n} lays its ink at ${uv}`));
       if (named.length) some++; else none++;
     }
+    // (how far a place is from them is read between the cells of that table: nowhere is any of them nearer than it says, as far as any ink goes, and hardly farther)
+    const away = table(N, N, (i, j) => run({ ...told, uIsAway: 1 }, [i + 0.5, j + 0.5]).o), its = [false, true].map((isWell) => list.map((p, i) => [p, spans[Math.floor(p[3])], fars[i][2]]).filter(([p]) => mouths[Math.floor(p[3])].well === isWell)); let close = 0;
+    for (let k = 0; k < 400; k++) {
+      const uv = [wrap(0.5 + 0.7548776662 * k), wrap(0.5 + 0.569840291 * k)]; if (d.kind === 'H' && Math.hypot(...uv.map((x, i) => c[i] + (2 * x - 1) * h[i])) > 0.85) continue;
+      const [x, y] = uv.map((w) => w * N - 0.5), [i, j] = [x, y].map(Math.floor), [f, g] = [x - i, y - j], cell = (a, b) => away.fetch(d.kind === 'E' ? [(a + N) % N, d.frieze ? Math.min(N - 1, Math.max(0, b)) : (b + N) % N] : [a, b].map((w) => Math.min(N - 1, Math.max(0, w)))), q = pointOf(uv);
+      its.forEach((of, w) => {
+        const read = (1 - g) * ((1 - f) * cell(i, j)[w] + f * cell(i + 1, j)[w]) + g * ((1 - f) * cell(i, j + 1)[w] + f * cell(i + 1, j + 1)[w]); if (!of.length) { assert.ok(read > 1e3, name); return; }
+        const want = Math.min(...of.map(([p, span]) => off(q, p) / span)); if (want > 2 || want < 0.6) return;
+        assert.ok(read <= want + 1e-4 && (want > 1.2 || read > want - 0.3), `${name}: a ${w ? 'well' : 'jet'} is ${want.toFixed(3)} from ${uv}, and ${read.toFixed(3)} is told`); close++;
+      });
+    }
+    assert.ok(close > 20 && its.every((of, w) => of.every(([, span, told_]) => told_ === (w ? -span : span))), `${name}: ${close} places near one`);
     assert.ok(some > 20 && none > 10, `${name}: ${some} places with mouths near, ${none} without`);
   }
   tcClear();
@@ -306,7 +323,7 @@ test('a mouth that is longer along its jet lays in the walk what a round one wou
   }
   assert.ok(inked > 60 && worst < 0.02, `${inked} places with ink, off by ${worst.toFixed(4)} at the most`);
   // (the same on the plane of a piece whose cell is aslant, on the hyperbolic plane and on the ball: a place a little way along the jet, and a little way across it)
-  const apart = glsl(GLSL_HDR + 'uniform vec3 uQ, uAtP, uL; out vec4 o;' + WALK_GLSL + 'void main() { o = vec4(apartRound2(uQ, uAtP, uL)); }'), q = [0.6, -0.4, Math.sqrt(1 + 0.36 + 0.16)], p = norm3([0.3, 0.5, 0.8]), p1 = norm3([0.8, 0, -0.3]), p2 = [p[1] * p1[2] - p[2] * p1[1], p[2] * p1[0] - p[0] * p1[2], p[0] * p1[1] - p[1] * p1[0]];
+  const apart = glsl(GLSL_HDR + 'uniform vec3 uQ, uAtP, uL; out vec4 o;' + WALK_GLSL + 'void main() { vec3 d = offset(uQ - uAtP); d -= inner(d, uL) * uL; o = vec4(inner(d, d)); }'), q = [0.6, -0.4, Math.sqrt(1 + 0.36 + 0.16)], p = norm3([0.3, 0.5, 0.8]), p1 = norm3([0.8, 0, -0.3]), p2 = [p[1] * p1[2] - p[2] * p1[1], p[2] * p1[0] - p[0] * p1[2], p[0] * p1[1] - p[1] * p1[0]];
   // (two ways a unit long and square to each other at the place, as each kind measures)
   const lift = ([x, y]) => { const up = x * q[0] + y * q[1], k = up / (1 + q[2]); return [x + k * q[0], y + k * q[1], up]; };
   for (const [name, mode, at, e1, e2, told] of [['a flat piece', 1, [0.98, 0.3, 0], [0.5, 0, 0], [-0.25, 0.5, 0], { uE1: [2, 0], uE2: [1, 2] }], ['the hyperbolic plane', 0, q, lift([1, 0]), lift([0, 1]), {}], ['the ball', 2, p, p1, p2, {}]]) for (const [x, y] of [[0.02, 0], [0, 0.02], [0.013, -0.011], [-0.02, 0.01]]) {
@@ -454,8 +471,8 @@ void main() { vec2 p; float bare; vec4 ink = walk(uAt, uSince, uFade, 0, p, bare
 test('over a bare place a walk of one step lays a well as the engine\'s own splat lays it there, and a jet\'s spot as wide, flat in the middle: no narrower than a cell, no more than a spot and a fifth of it; and past the side at which the piece begins again too', () => {
   const splat = glsl(BATCH_SPLAT_DYE_FS), listed = glsl(TURN_NEAR_FS), colour = [0.2, 0.9, 0.45], N = 192;
   for (const [sig, text] of [['*442', 't2.0.0.r0'], ['442', 't2.r0.0'], ['*642', 't2.r0.0.0'], ['22222', 't2.r0.r0.0.0']]) {
-    const { d, set } = lay(sig, text), { list, mouths, reach } = mouthPlaces(set, d), isE = d.kind === 'E', c = d.domCenter || [0, 0], h = d.domHalf || [d.rBox || 0.9, d.rBox || 0.9], name = `${sig} ${text}`, inDisc = (q) => q.map((v, i) => c[i] + (2 * v - 1) * h[i]);
-    const piece = { uMode: isE ? 1 : 0, uDomCenter: c, uDomHalf: h, uInv: d.inv, uE1: d.e1, uE2: d.e2, uFrieze: 0 }, places = table(PLACES_WIDE, 4, (i, j) => list[j * PLACES_WIDE + i] || [0, 0, 0, 0]), near = table(N, N, (i, j) => listed({ ...piece, uRes: N, uCount: list.length, uReach: reach, uPlaces: places }, [i + 0.5, j + 0.5]).o);
+    const { d, set } = lay(sig, text), { list, fars, mouths, reach } = mouthPlaces(set, d), isE = d.kind === 'E', c = d.domCenter || [0, 0], h = d.domHalf || [d.rBox || 0.9, d.rBox || 0.9], name = `${sig} ${text}`, inDisc = (q) => q.map((v, i) => c[i] + (2 * v - 1) * h[i]);
+    const piece = { uMode: isE ? 1 : 0, uDomCenter: c, uDomHalf: h, uInv: d.inv, uE1: d.e1, uE2: d.e2, uFrieze: 0 }, places = listsOf(list, list, list), near = table(N, N, (i, j) => listed({ ...piece, uRes: N, uCount: list.length, uLeast: 0, uRoom: reach, uPlaces: listsOf(list, fars) }, [i + 0.5, j + 0.5]).o);
     // (a grid as fine as can be, and one whose cells are a little wider than the mouths)
     const side = 0.85 * (isE ? Math.max(Math.hypot(...d.e1), Math.hypot(...d.e2)) : h[0] + h[1]);
     let tried = 0;
@@ -522,7 +539,7 @@ test('a mouth that has just appeared, and one whose width is on its way to anoth
  * The film's engine on a card that draws nothing and writes down what each pass is told: its numbers, and behind each sampler what was drawn there last ({ of, at }: what, and at which clock) or the table that was written there. The flows and the winds
  * are layers of one picture each: for these it is a list, by the layer's number.
  */
-function account({ d, turn }) {
+function account({ d, turn }, { takesDepth = true, hasFree = () => true } = {}) {
   const units = [], passes = [], stamp = (of) => ({ of, at: clock }), fmt = {};
   let prog = '', told = {}, unit = 0, drawsInto = {}, clock = 0.004;                              // (so that no moment that is asked for is that of a picture)
   const gl = new Proxy({}, { get(_, k) {
@@ -536,29 +553,37 @@ function account({ d, turn }) {
     if (k === 'texImage3D') return () => { units[unit].is = []; };
     if (k === 'framebufferTextureLayer') return (_t, _a, tex, _l, n) => { drawsInto.layer = [tex.is, n]; };
     if (k === 'bindFramebuffer') return (_t, f) => { drawsInto = f || {}; };
-    if (k === 'checkFramebufferStatus') return () => 'FRAMEBUFFER_COMPLETE';
+    if (k === 'drawArrays') return () => drawn(drawsInto);
+    if (k === 'framebufferRenderbuffer') return (_t, _a, _k, depth) => { drawsInto.isDeep = !!depth; };
+    if (k === 'checkFramebufferStatus') return () => (drawsInto.isDeep && !takesDepth ? 'FRAMEBUFFER_UNSUPPORTED' : 'FRAMEBUFFER_COMPLETE');
     return () => ({});
   } });
+  function drawn(to) {
+    const reads = Object.fromEntries(Object.entries(told).filter(([, v]) => units[v]).map(([k, v]) => [k, Array.isArray(units[v].is) && /^u(Winds|Flows)$/.test(k) ? units[v].is.slice() : units[v].is]));
+    passes.push({ prog, told, reads });
+    const is = prog === 'shot' ? reads.uSrc : { ...stamp(told.uTurned === undefined ? prog : told.uTurned ? 'caught' : 'blown'), ...(told.uPreM && { G: told.uPreM }) };
+    if (to.layer) to.layer[0][to.layer[1]] = is; else to.is = is;
+  }
   const createFbo = (w, h) => { const f = { w, h, attach(n) { units[n] = f; return n; } }; return Object.assign(f, { fbo: f }); }, fluid = (of) => ({ read: Object.defineProperty(createFbo(64, 64), 'is', { get: () => stamp(of) }) });
   const c = d.domCenter || [0, 0], h = d.domHalf || [d.rBox || 0.9, d.rBox || 0.9], ctx = {
     SIM_RES: 64, DYE_RES: 128, dev: {}, velFmt: fmt, dyeFmt: fmt, lutFmt: fmt, displayUvFmt: fmt, dyeFade: 0.999, inradiusCosh: 1.2, texSide: (res) => res, setPassState() {}, setVp() {}, domainBox: () => ({ cx: c[0], cy: c[1], hx: h[0], hy: h[1] }),
     velFbo: fluid('flow'), dyeFbo: fluid('the fluid'), dyeTmpFbo: createFbo(128, 128), foldSimFbo: createFbo(64, 64), farRefused: () => false, farAwaited: () => false,
-    blit(to) {
-      const reads = Object.fromEntries(Object.entries(told).filter(([, v]) => units[v]).map(([k, v]) => [k, Array.isArray(units[v].is) && /^u(Winds|Flows)$/.test(k) ? units[v].is.slice() : units[v].is]));
-      passes.push({ prog, told, reads });
-      const is = prog === 'shot' ? reads.uSrc : { ...stamp(told.uTurned === undefined ? prog : told.uTurned ? 'caught' : 'blown'), ...(told.uPreM && { G: told.uPreM }) };
-      if (to.layer) to.layer[0][to.layer[1]] = is; else to.is = is;
-    },
+    blit(to) { drawsInto = to; drawn(to); },
   };
-  const film = createTurnGL({ gl, createFbo, program: (name) => ({ prog: name, u: new Proxy({}, { get: (_, k) => k }) }) });
+  const film = createTurnGL({ gl, createFbo, program: (name) => (/Free$/.test(name) && !hasFree() ? null : { prog: name, u: new Proxy({}, { get: (_, k) => k }) }) });
   /** A step of the fluid of dt seconds with the jets `set`, and its frame, in which there is so much of the film: what each program was told (of the two layers `blown` and `caught`). `blew`: what carried the ink in it; `hand`: a stroke is drawn in it. */
-  return { ctx, film, go(set, dt, gain, hand = false) {
+  return { ctx, film, go(set, dt, gain, hand = false, isWindowed = false) {
     passes.length = 0; clock += dt; film.setClock(clock); film.setGain(gain); film.setJets(set);
     const strokes = film.strokes(ctx, turn, d, hand); if (strokes) strokes.read.is = stamp('strokes');
     const blew = film.wind(ctx, turn, d, true, true) ? 'wind' : 'flow'; film.ink(ctx, turn, d, true);
-    film.show(ctx, turn, d, { need: null, own: ctx.dyeFbo.read, stars: null, shine: 0 });
-    return { clock, blew, strokes: !!strokes, ...Object.fromEntries(passes.map((p) => [p.prog === 'layer' ? (p.told.uTurned ? 'caught' : 'blown') : p.prog, p])) };
-  } };
+    film.show(ctx, turn, d, { need: null, isWindowed, own: ctx.dyeFbo.read, stars: null, shine: 0 });
+    // (a picture of the walk is made in two goes, by two programs that are told the same: a row to each)
+    const named = Object.fromEntries(passes.map((p) => [p.prog.replace(/^layer/, p.told.uTurned ? 'caught' : 'blown'), p]));
+    if (takesDepth && hasFree()) for (const name of ['grow', 'blown', 'caught']) if (named[name] && !(name === 'grow' && !(named[name].told.uDt > 0))) { const [first, second] = [named[name + 'Free'], named[name]].map(({ told, reads }) => [told, Object.entries(reads).filter(([k]) => /^u(Was|Ink|IA2?|IB|Winds|Near|Away|Places|Laid|Home|Turns|Lut)$/.test(k))]); assert.deepEqual(first, second, `${name}: the two goes`); }
+    return { clock, blew, strokes: !!strokes, ...named };
+  },
+  /** The frame of now once more, with no step of the fluid between: what is drawn anew for it. */
+  again(set, isWindowed) { passes.length = 0; film.show(ctx, turn, d, { need: null, isWindowed, own: ctx.dyeFbo.read, stars: null, shine: 0 }); return Object.fromEntries(passes.map((q) => [q.prog.replace(/^layer/, q.told.uTurned ? 'caught' : 'blown'), q])); } };
 }
 
 test('each picture of the film, and both inks of each frame, are told what stands round their time: the picture before, the winds since that one, how long ago it was, how fast an ink fades, what the mouths of that time laid after it and how often, and a hand\'s stroke; and the same of the film a period before', () => {
@@ -592,9 +617,10 @@ test('each picture of the film, and both inks of each frame, are told what stand
       assert.equal(has, fresh, `${name}: what a hand has drawn is carried until the film has it`);
       if (near) {
         // (which are near a place goes by where they blow; and the walk is told where each lays its ink, which beside a mirror is nearer to that)
-        const { list, inked, reach } = k < CHANGE ? mouthPlaces(set, d) : mouthPlaces(others, d, null, [rows.at(-1)]);
+        const { list, inked, fars, reach } = k < CHANGE ? mouthPlaces(set, d) : mouthPlaces(others, d, null, [rows.at(-1)]);
         places = inked.flat();
-        assert.ok(alike([near.told.uCount, near.told.uReach], [list.length, reach]) && alike(near.reads.uPlaces.slice(0, 4 * list.length), list.flat()), `${name}: where the mouths stand, at ${clock.toFixed(3)}`);
+        const second = near.reads.uPlaces.length / LISTS;
+        assert.ok(alike([near.told.uCount, near.told.uRoom], [list.length, 0.1 * reach]) && alike(near.reads.uPlaces.slice(0, 4 * list.length), list.flat()) && alike(near.reads.uPlaces.slice(second, second + 4 * list.length), fars.flat()), `${name}: where the mouths stand, and how far they lay their ink, at ${clock.toFixed(3)}`);
         assert.ok(places.some((x, i) => Math.abs(x - list.flat()[i]) > 1e-4), `${name}: some of them stand beside a mirror`);
       }
       for (const { told, reads } of [grow, blown, caught].filter(Boolean)) if (told.uStretch) assert.ok(alike(reads.uPlaces.slice(0, places.length), places) && reads.uTurns === reads.uPlaces && reads.uNear.of === 'near', `${name}: the tables of the mouths, at ${clock.toFixed(3)}`);
@@ -655,7 +681,7 @@ test('a hand on the size of the nozzles: the list of the mouths near a place is 
     for (let k = 1; k <= 900; k++) {
       TUNE.ink = k < 200 ? 1 : k < 400 ? 0.2 : k <= last ? 0.55 : k < last + 200 ? 0.1 : 1;
       const now = k <= last ? set : others, { near, grow, blown, caught } = p.go(now, 1 / 60, 1);
-      if (near) lists.add(near.told.uReach);
+      if (near) lists.add(near.told.uRoom);
       if (grow && k > 500 && last === Infinity) last = k;
       for (const pass of [grow, blown, caught]) {
         if (!pass?.told.uStretch) continue;
@@ -694,9 +720,13 @@ test('the walk is told where each kind of piece lies, and where it ends', () => 
     const s = lay(sig, text), { d, set } = s, { rim, fade } = d.rosette || { rim: 0, fade: 0 };
     if (d.kind === 'S') continue;
     const p = account(s), box = p.ctx.domainBox(), want = d.kind === 'E' ? { uMode: 1, uInv: d.inv, uE1: d.e1, uE2: d.e2, uFrieze: +!!d.frieze, uOpen: +!!d.rosette, uRosette: [rim / 2, fade / 2, rim ? 0.035 : 0], uHomes: 0 } : { uMode: 0, uDomCenter: [box.cx, box.cy], uDomHalf: [box.hx, box.hy], uFrieze: 0, uOpen: 0, uRosette: [0, 0, 0], uHomes: 1 };
-    let told = null;
-    for (let k = 0; k < 45; k++) { const { grow } = p.go(set, 1 / 60, 1); if (grow?.told.uStretch) told = grow.told; }
+    let told = null, last = null;
+    for (let k = 0; k < 45 || (k < 1500 && !(last.blown && last.show)); k++) { last = p.go(set, 1 / 60, 1); if (last.grow?.told.uStretch) told = last.grow.told; }
     for (const [name, x] of Object.entries(want)) assert.deepEqual([told[name]].flat(), [x].flat(), `${sig} ${text}: ${name}`);
+    // (beside a piece of the hyperbolic plane a layer is worked out two of its cells farther than the picture that is shown takes it from there: at the edge of what is worked out a place's neighbours have come from nowhere, and how much it is the mean of goes by them)
+    const layer = last.blown.told, shown = last.show.told, isH = d.kind === 'H';
+    for (const its of [told, layer, shown]) assert.ok(isH ? its.uEdgeN > 2 : its.uEdgeN === 0, `${sig} ${text}: ${its.uEdgeN} walls`);
+    if (isH) layer.uBeside.forEach((x, i) => assert.ok((x - shown.uBeside[i]) * layer.uSides[i] > 1.9, `${sig} ${text}: ${x} of a layer beside the piece, and ${shown.uBeside[i]} shown`));
   }
   tcClear();
 });
@@ -718,4 +748,125 @@ test('the farther a walk has come from a picture, the more of the card\'s own re
       assert.ok(Math.abs(x - (fine + soft * (plain - fine))) < 2e-3, `${steps} steps from the picture, cell ${i}: ${x.toFixed(4)}, and ${(fine + soft * (plain - fine)).toFixed(4)} of ${fine.toFixed(4)} and ${plain.toFixed(4)}`);
     });
   }
+});
+
+// ---- what the card need not work out (Wed 30 Dec 2026: a picture of the Jets with a time reversal took a card five to seven times as long as one without)
+
+/** What a walk is told of the mouths of `set` on the piece `d`, by the page's own tables, which are worked out here cell by cell: its numbers, and `runs` a program of the walk with them. `t`: the moment of the picture before, `EVERY` seconds before the next. */
+function mouthsOn({ d, set, page, turn }, t, EVERY) {
+  const sheets = new Map(), told = {}, units = []; let unit = 0, named = null;
+  const gl = new Proxy({}, { get(_, k) {
+    if (k === 'TEXTURE0') return 0; if (/^[A-Z][A-Z0-9_]*$/.test(k)) return k;
+    if (k === 'activeTexture') return (n) => { unit = n; }; if (k === 'createTexture') return () => ({}); if (k === 'bindTexture') return (_t, x) => { units[unit] = named = x; };
+    if (k === 'texImage2D' || k === 'texSubImage2D') return (...a) => { const [w, h] = k === 'texImage2D' ? [a[3], a[4]] : [a[4], a[5]], n = Float32Array.from(a[8]); Object.assign(named, table(w, h, (i, j) => Array.from(n.subarray(4 * (j * w + i), 4 * (j * w + i) + 4)))); };
+    if (/^uniform/.test(k)) return (at, ...v) => { told[at] = k.startsWith('uniformMatrix') ? { m: Array.from(v[1]) } : ArrayBuffer.isView(v[0]) ? Array.from(v[0]) : v.length === 1 ? v[0] : v; };
+    return () => {};
+  } }), u = new Proxy({}, { get: (_, k) => k });
+  const c = d.domCenter || [0, 0], h = d.domHalf || [d.rBox || 0.9, d.rBox || 0.9], piece = { uMode: { H: 0, E: 1, S: 2 }[d.kind], uDomCenter: c, uDomHalf: h, uHalf: page?.half || [1, 1], uPage: page ? { m: Array.from(toColMajor3(page.B, new Float32Array(9))) } : undefined, uInv: d.inv || [1, 0, 0, 1], uE1: d.e1 || [1, 0], uE2: d.e2 || [0, 1], uFrieze: d.frieze ? 1 : 0, uOpen: d.rosette ? 1 : 0 };
+  const smooth = (f) => ({ ...f, at: ([a, b]) => { const [w, h2] = f.size, x = a * w - 0.5, y = b * h2 - 0.5, i = Math.floor(x), j = Math.floor(y), p = x - i, q = y - j, go = (k, n, round) => (round ? ((k % n) + n) % n : Math.min(n - 1, Math.max(0, k))), of = (k, l) => f.fetch([go(k, w, d.kind === 'E'), go(l, h2, d.kind === 'E' && !d.frieze)]); return [0, 1, 2, 3].map((n) => (1 - q) * ((1 - p) * of(i, j)[n] + p * of(i + 1, j)[n]) + q * ((1 - p) * of(i, j + 1)[n] + p * of(i + 1, j + 1)[n])); } });
+  // (a picture that the engine bakes is worked out where it is read)
+  const drawn = [], createFbo = (w, h2, _i, _f, _t, filter) => { const f = { w, h: h2, filter, attach(n) { units[n] = f.is; return n; } }; f.fbo = f; return f; }, TEXTS = { near: glsl(TURN_NEAR_FS), home: glsl(TURN_HOME_FS) };
+  const values = () => ({ ...piece, ...Object.fromEntries(Object.entries(told).map(([k, v]) => [k, /^u(Places|Turns)$/.test(k) ? { ...units[v] } : v])) });
+  const mouths = createMouths({ gl, createFbo }), least = 1e-4, rate = inkRate();
+  mouths.fit({ dyeFmt: {}, blit(f, w, h2) { const run = TEXTS[drawn.at(-1)], now = values(), raw = table(w, h2, (i, j) => run(now, [i + 0.5, j + 0.5]).o); f.is = f.filter === 'LINEAR' ? smooth(raw) : raw; } }, { jets: set, piece: 'a', domain: d, page: page ? { ...page, G: turn.G, group: d.group } : null, res: 192, near: { get prog() { drawn.push('near'); return 1; }, u }, home: { get prog() { drawn.push('home'); return 2; }, u }, least, setPiece() {} });
+  mouths.write([mouths.laidAfter(t, EVERY)], [rate, rate], d.kind === 'H' ? null : least); mouths.tell(u, 3, null);
+  const samplers = Object.fromEntries(['uPlaces', 'uLaid', 'uNear', 'uAway'].map((k) => [k, { ...units[told[k]] }]));
+  return { ...piece, uRosette: [0, 0, 0], uHomes: 0, uHome: NONE, uTurns: NONE, uSpan: told.uSpan, uSpanBy: told.uSpanBy, uSpanLeast: told.uSpanLeast, uLeast: least, uInkRate: [rate, rate], uSpots: [60, 60], ...samplers };
+}
+const LAYER = { uTurned: 0, uLut: NONE, uGM: [1, 0, 0, 1], uGT: [0, 0], uW2: 0, uRow2: 0, uT2: [1, 0, 1], uDrawn: 0, uHueN: 0, uHueN2: 0, uApart: 0, uHue: Array(32).fill(0), uEdgeN: 0, uIA2: NONE, uIB: NONE };
+
+test('at a program\'s first draw, which is made ahead with all its uniforms nought, a walk goes through no stretch: every loop of the film\'s programs begins at a number that stands in it, or at the stretch that now is in, which is never more than the walk has', () => {
+  // (Wed 30 Dec 2026: a start that was told by a division by nought was the least whole number less one, which is the greatest. The card hung for two thousand million rounds, and the page had lost it. In the shaders run here no whole number runs over: so a start that is none is the fault)
+  const starts = new Set(Object.values(TURN_PROGRAMS).flatMap(([, fs]) => [...fs.matchAll(/for \(int \w+ = ([^;]+);/g)].map((m) => m[1])).filter((x) => !/^\d+$/.test(x)));
+  assert.equal(starts.size, 1, [...starts].join('; '));
+  const run = glsl(`${GLSL_HDR}${WALK_GLSL}\nuniform float uSince;\nout vec4 o;\nvoid main() { float since = uSince; o = vec4(float(${[...starts][0]}), 0.0, 0.0, 1.0); }`), at = (uSince, uStretch) => run({ ...BARE, uSince, uStretch }, [0.5, 0.5]).o[0], S = 1 / 48;
+  assert.deepEqual([at(0, 0), at(0.25, 0) < STRETCHES, at(0, S)], [-1, true, -1]);
+  for (let k = 1; k <= 3 * STRETCHES; k++) for (const part of [0.01, 0.5, 0.999]) assert.equal(at((k - 1 + part) * S, S), Math.min(STRETCHES, k) - 1, `${k - 1 + part} stretches after the picture`);
+});
+
+test('a picture of the walk is made in two goes: the first leaves to the second every place on which a mouth lays any ink on the way, at any size of the nozzles, and few others; and all others have in it what the whole program has there', () => {
+  const EVERY = 1 / 4, free = glsl(TURN_PROGRAMS.layerFree[1]), whole = glsl(TURN_PROGRAMS.layer[1]), was = TUNE.ink; let left = 0, inked = 0, all = 0;
+  try {
+    for (const [sig, text] of [['*442', 't4.r1.r0.r0'], ['2222', 't2.r0.0'], ['*∞∞', 't2.r0.0'], ['6.', 't2.r0'], ['*642', 'c2.0.0.1_t2.0.0.r1'], ['fff', 't2.r0'], ['432', 't2.r0.0']]) for (const size of sig === '*442' || sig === '432' ? [1, 0.8, 0.3] : [0.8]) {
+      TUNE.ink = size; const s = lay(sig, text), { d } = s, of = mouthsOn(s, 2.3, EVERY), long = d.kind === 'E' ? Math.hypot(...d.e1) : 1, name = `${sig} ${text} at ${size}`; let its = 0, own = 0, n = 0;
+      // (a wind that turns and shears, as fast as a jet's radius in half a stretch, and another at the next picture. `film`: an even ink, so that what is laid shows as it is)
+      const wind = [1, -0.6].map((k) => ({ size: [64, 64], at: ([x, y]) => [k * long * (0.35 + 0.5 * Math.sin(2 * Math.PI * y)), long * (0.2 + 0.4 * Math.sin(2 * Math.PI * x + k)), 0, 1] })), film = { size: [64, 64], at: () => [0.1, 0.1, 0.1, 0.2].map(Math.cbrt) };
+      const told = { ...of, ...LAYER, ...blows(wind, EVERY, wind, EVERY / STRETCH), uSides: [64, 64], uIA: film, uT1: [EVERY, 0.21, 0.9] };
+      for (let k = 0; k < 90; k++) {
+        const at = [64 * wrap(0.5 + 0.7548776662 * k), 64 * wrap(0.5 + 0.569840291 * k)], uv = at.map((x) => x / 64);
+        if (d.kind === 'H' && Math.hypot(...uv.map((x, i) => of.uDomCenter[i] + (2 * x - 1) * of.uDomHalf[i])) > 0.8) continue;
+        const a = free(told, at).o, b = whole(told, at).o, bare = whole({ ...told, uLaid: table(STRETCHES, 200, () => [0, 0, 0, 0]) }, at).o, lain = far(b, bare) > 1 / 2550; n++;
+        if (a[3] < 0) { its++; own += lain; continue; }
+        assert.ok(!lain, `${name}: at ${uv} a mouth lays ${far(b, bare).toFixed(4)}, and the first go has not left the place`);
+        assert.ok(far(a, b) < 1e-3, `${name}: at ${uv} the first go has ${a}, and the whole program ${b}`);
+      }
+      assert.ok(own > 0 && its < 0.75 * n, `${name}: of ${n} places ${its} are left, and ${own} have ink`); left += its; inked += own; all += n;
+    }
+  } finally { TUNE.ink = was; tcClear(); }
+  assert.ok(left < 2.2 * inked, `of ${all} places ${left} are left to the second go, and ${inked} have any ink of the mouths`);
+});
+
+test('where a zoom\'s window is made of the two inks they are worked out as far beside the piece as it may read them, on a print that stands too; and a frame without one does not make them again', () => {
+  // (it takes the mean of four places a quarter of its pixel off, as long as the next pixel is less than thirty cells away on the piece: up to fifteen of them, and two more are the cubic's)
+  assert.match(WINDOW_FILM_GLSL, /many = wide < 30\.0 \?/); assert.match(WINDOW_FILM_GLSL, /vec2 a = 0\.25 \* \(x \+ y\), b = 0\.25 \* \(x - y\);/);
+  const s = lay('*642', 't2.r0.0.0'), p = account(s), far = ({ told }) => Math.min(...told.uBeside.map((x, i) => x * told.uSides[i])); let its = {};
+  for (let k = 0; k < 1500 && !its.blown; k++) its = p.go(s.set, 1 / 60, 1);
+  const without = far(its.blown), show = () => { const { blown, caught } = p.again(s.set, true); return blown && Math.min(far(blown), far(caught)); };
+  assert.ok(without < 12, `${without} cells without a window`);
+  assert.ok(show() >= 17, 'with one'); assert.equal(show(), undefined, 'they are there'); assert.equal(p.again(s.set, false).blown, undefined, 'and there still when it goes');
+  tcClear();
+});
+
+test('a card that takes no depth beside the film\'s ink has each of its pictures made by the whole program, in one go; and so has any card until the program of the first go has come, for which nobody waits', () => {
+  for (const [sig, text] of [['*442', 't2.0.0.r0'], ['*642', 't2.r0.0.0'], ['*∞∞', 't2.r0.0'], ['*5.', 't2.r0.r0']]) for (const [takesDepth, late] of [[true, false], [false, false], [true, true]]) {
+    let has = !late; const s = lay(sig, text), p = account(s, { takesDepth, hasFree: () => has }), made = {}, name = `${sig}, ${takesDepth ? '' : 'no depth'}${late ? 'later' : ''}`;
+    const go = () => { const its = p.go(s.set, 1 / 60, 1); for (const [k, x] of Object.entries(its)) if (x?.prog) made[k] = (made[k] || 0) + 1; return its; };
+    for (let k = 0; k < 1500 && !(made.caught > 9); k++) go();
+    assert.ok(made.grow > 9 && made.blown > 9 && made.caught > 9, `${name}: ${JSON.stringify(made)}`);
+    assert.deepEqual([made.growFree > 0, made.blownFree, made.caughtFree], takesDepth && !late ? [true, made.blown, made.caught] : [false, undefined, undefined], `${name}: ${JSON.stringify(made)}`);
+    has = true; const next = go(); assert.deepEqual([!!next.blownFree, !!next.caughtFree], [takesDepth, takesDepth], `${name}: once it is there`);
+  }
+  tcClear();
+});
+
+test('beside the piece, in the box that its picture is of, nothing is walked: no place of the piece is taken for one of those, in the tips of its corners too, nor one that is read from within; and most of the others are', () => {
+  const run = glsl(GLSL_HDR + 'uniform vec2 uAt; out vec4 o;' + WALK_GLSL + 'void main() { o = vec4(isBeside(uAt) ? 1.0 : 0.0); }');
+  let within = 0, near = 0, beside = 0;
+  for (const [sig, text] of [['*642', 't2.r0.0.0'], ['4444', 't2.r0.r0.r0'], ['23∞', 't2.0.r0'], ['fff', 't2.r0'], ['ooo', 't2.r0'], ['432', 't2.r0.0'], ['*532', 't2.r0.r0.r0'], ['*22', 't2.0.r0'], ['*', 't2.r0']]) {
+    const { d, page } = lay(sig, text), isH = d.kind === 'H', edges = isH ? edgesOf(d.walls) : page.edges, c = d.domCenter || [0, 0], h = d.domHalf || [d.rBox || 0.9, d.rBox || 0.9], Bi = page && transpose3(page.B), B = page?.B;
+    const told = { ...BARE, uMode: isH ? 0 : 2, uDomCenter: c, uDomHalf: h, uHalf: page?.half || [1, 1], uEdgeN: edges.length, uEdges: [...edges.flat(), ...Array(3 * (32 - edges.length)).fill(0)], uBeside: [0, 0] };
+    const pointOf = ([u, v]) => { if (isH) return fromDisc(c[0] + (2 * u - 1) * h[0], c[1] + (2 * v - 1) * h[1]); const s = [(2 * u - 1) * page.half[0], (2 * v - 1) * page.half[1]], r2 = s[0] ** 2 + s[1] ** 2; if (r2 > 1.99) return null; const r = Math.sqrt(2 - r2); return apply3(B, [s[0] * r, s[1] * r, 1 - r2]); };
+    const placeOf = (q) => { if (isH) return [0, 1].map((i) => ((q[i] / (1 + q[2]) - c[i]) / h[i] + 1) / 2); const s = apply3(Bi, q), r = Math.sqrt(1 + s[2]); return [0, 1].map((i) => (s[i] / r / page.half[i] + 1) / 2); };
+    // (the place of the piece that a place comes home to: on the ball the image that is nearest to the piece's own middle)
+    const homeOf = (x) => (isH ? foldPoint(d, x).q : d.group.map((g) => apply3(g, x)).reduce((a, b) => (dot3(b, page.p0) > dot3(a, page.p0) + 1e-9 ? b : a), x));
+    for (let k = 0; k < 500; k++) {
+      const uv = [wrap(0.5 + 0.7548776662 * k), wrap(0.5 + 0.569840291 * k)], x = pointOf(uv); if (!x || !Number.isFinite(x[0]) || (isH && !(x[2] > 0 && x[2] < 12))) continue;
+      const home = homeOf(x), at = placeOf(home), off = isH ? Math.sqrt(2 * Math.max(0, x[2] * home[2] - x[0] * home[0] - x[1] * home[1] - 1)) : far(x, home), said = (b) => run({ ...told, uAt: uv, uBeside: [b, b] }, [0.5, 0.5]).o[0] === 1;
+      if (Math.min(...at) > 0 && Math.max(...at) < 1) { assert.equal(run({ ...told, uAt: at, uBeside: [1e-6, 1e-6] }, [0.5, 0.5]).o[0], 0, `${sig}: ${at} is of the piece`); within++; }
+      if (off > 1e-6) { beside += said(0); near++; } else assert.ok(!said(1e-6), `${sig}: ${uv} is of the piece`);
+      // (told of the walls, how far beyond the nearest of them it is no more than its way home)
+      if (off > 1e-6) { const b = off / (2 * (isH ? Math.min(...h) * 2 / (1 - (c[0] + (2 * uv[0] - 1) * h[0]) ** 2 - (c[1] + (2 * uv[1] - 1) * h[1]) ** 2) : 2 * Math.max(...page.half))); if (isH) assert.ok(!said(1.02 * b), `${sig}: ${uv} is ${off.toFixed(3)} from home, and so much beside the walls is worked out`); }
+    }
+  }
+  assert.ok(within > 2500 && near > 700 && beside > 0.97 * near, `${within} places of a piece, ${near} beside one, of which ${beside} are not walked`);
+  // (a flat piece's picture is all its own)
+  assert.equal(run({ ...BARE, uAt: [0.9, 0.9], uEdgeN: 0, uEdges: Array(96).fill(1) }, [0.5, 0.5]).o[0], 0);
+  tcClear();
+});
+
+test('where a film is finer than what is shown of it the mean of nine readings is told by one and four plain ones as long as the ink goes on evenly there, never half a level off it: about edges, threads and dots too, in the bright and in the dark', () => {
+  // (a kept picture of 96 cells a side, shown on 64: a slope, an edge, a thread a cell wide, dots of one cell, and the same in the dark. It is of eight bits)
+  const N = 96, M = 64, EVERY = 1 / 4, dark = (i) => (i % N < N / 2 ? 1 : 0.03);
+  const cells = Array.from({ length: N * N }, (_, k) => { const i = k % N, j = Math.floor(k / N), u = i / N, v = j / N, thread = Math.exp(-(((u - 0.25 - 0.04 * Math.sin(2 * Math.PI * v)) * N / 1.1) ** 2)) + Math.exp(-(((u - 0.75) * N / 1.1) ** 2)), edge = 0.5 - 0.5 * Math.tanh((v - 0.5) * N * 0.8), dot_ = i % 23 === 7 && j % 19 === 11 ? 1 : 0; return [0.4 + 0.3 * Math.sin(2 * Math.PI * (2 * u + v)) * edge, 0.9 * Math.min(1, thread + dot_), 0.6 * edge].map((x) => dark(i) * x).concat(Math.min(1, 0.3 + edge)).map((x) => Math.round(255 * Math.cbrt(x)) / 255); });
+  const cell = (i, j) => cells[((j % N) + N) % N * N + ((i % N) + N) % N]; let read = 0;
+  const kept = { size: [N, N], at: ([u, v]) => { read++; const x = u * N - 0.5, y = v * N - 0.5, i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j; return [0, 1, 2, 3].map((k) => (1 - g) * ((1 - f) * cell(i, j)[k] + f * cell(i + 1, j)[k]) + g * ((1 - f) * cell(i, j + 1)[k] + f * cell(i + 1, j + 1)[k])); } };
+  const wind = { size: [64, 64], at: ([x, y]) => [0.06 * Math.sin(2 * Math.PI * y), 0.04 * Math.cos(2 * Math.PI * x), 0, 1] }, FAR = { size: [1, 1], at: () => [1e4, 1e4, 0, 0] };
+  const told = { ...BARE, ...LAYER, uAway: FAR, uSpan: Array(4 * STRETCHES).fill(-1e4), ...blows([wind, wind], EVERY, [wind, wind], EVERY / STRETCH), uSides: [M, M], uIA: kept, uT1: [EVERY, 0.13, 0.95] }, free = glsl(TURN_PROGRAMS.layerFree[1]), whole = glsl(TURN_PROGRAMS.layer[1]);
+  let most = 0, spared = 0, n = 0;
+  for (let k = 0; k < 1500; k++) {
+    const at = [(7 * k) % M + 0.5, (11 * k + Math.floor(k / M)) % M + 0.5]; read = 0; const a = free(told, at).o, one = read; read = 0; const b = whole(told, at).o;
+    // (ten texels to a reading, one to a plain one; and some of it is read again for the cells beside this one, whose places the mean goes by)
+    assert.ok(read >= 90 && (one <= read - 72 || one >= read), `${one} and ${read} texels are read at ${at}`); if (one < read) { spared++; most = Math.max(most, ...a.map((x, i) => Math.abs(x - b[i]))); } else assert.ok(far(a, b) < 1e-9, `${at}`); n++;
+  }
+  assert.ok(255 * most < 0.5 && spared > 0.3 * n, `of ${n} places ${spared} are told by one, by up to ${(255 * most).toFixed(2)} of 255 off`);
 });
