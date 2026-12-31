@@ -48,6 +48,8 @@ export const HYP_CHILD_FEATHER = 0.085;
 const HYP_RIM_FEATHER = 0.04;
 export const HYP_WIN_OPAQUE = 0.88; // 1 - 2*(0.004 + 0.04) = 0.912, with 3% snap hysteresis
 const WIN_WHOLE = 0.912;
+/** An end of the pane counts at a rest where the window has it more than so many times as fine as the piece's own ink (wholeSide): for less the whole of the pane was a tenth coarser than a link has it. */
+const FINER = 2;
 /** How high on the hyperboloid the middle of a picture stands, over the middle of its disc, from where on its window lies on the rim's half-plane. */
 const RIM_FROM = 1.85;
 /**
@@ -193,18 +195,19 @@ function discWindow(g, W, H) {
   const win = { C: hypInv(Cinv), Cinv, wantHalfR, vCenter: 1 };
   if (!(g.zoom >= 1.25 && extX > 0 && extY > 0)) return win;
   const across = (ext) => Math.min(cap, Math.max(0.015, ext / HYP_WIN_OPAQUE));
-  return Object.assign(win, { winMode: 0, winCenter: [0, 0], winHalf: [across(extX), across(extY)], feather: HYP_RIM_FEATHER, whole: (sideOf) => wholeSide(g, crop, Cinv, discPxScale, sideOf) });
+  return Object.assign(win, { winMode: 0, winCenter: [0, 0], winHalf: [across(extX), across(extY)], feather: HYP_RIM_FEATHER, whole: (sideOf, held, finest) => wholeSide(g, crop, Cinv, discPxScale, sideOf, finest) });
 }
 
-/** What such a window tells of the pane's ends (`whole`, below) where its reach is cut to the pane's middle: the halves that it was planned with have all of the pane. */
-export const wholeBy = ([x, y]) => (sideOf) => sideOf((x * HYP_WIN_OPAQUE) / WIN_WHOLE, (y * HYP_WIN_OPAQUE) / WIN_WHOLE);
-/** How wide such a window would have to be to have all of the picture in the part of it that is whole, to the picture's ends, which its own halves leave out (fluid-zoom-core.js, createSide): `sideOf` of the halves by which it has a place. */
-function wholeSide(g, crop, Cinv, discPxScale, sideOf) {
+/** What such a window tells of the pane's ends (`whole`, below) where its reach is cut to the pane's middle: the halves that it was planned with have all of the pane, and it is to have no more of that than it has, `held` its side. */
+export const wholeBy = ([x, y]) => (sideOf, held) => Math.min(held, sideOf((x * HYP_WIN_OPAQUE) / WIN_WHOLE, (y * HYP_WIN_OPAQUE) / WIN_WHOLE));
+/** How wide such a window would have to be to have all of the picture in the part of it that is whole, to the picture's ends, which its own halves leave out (fluid-zoom-core.js, createSide): `sideOf` of the halves by which it has a place.
+ * But for those where a window so wide would be no more than FINER times as fine as the piece's own ink, whose finest texel is `finest` long in the plane: toward the rim a texel of the window stands for more and more of that. `part`: how much of the window is whole. */
+export function wholeSide(g, crop, Cinv, discPxScale, sideOf, finest = Infinity, part = WIN_WHOLE) {
   return sideOfView((s, t) => {
     const q = unprojectHyp(g, crop.left + s * (crop.right - crop.left), crop.top + t * (crop.bottom - crop.top));
     if (!q) return 0;
-    const [u, v] = hypToDisc(apply3(Cinv, q.p)), k = Math.min(1, 4 * scaleMax(g, q.p) / discPxScale) / WIN_WHOLE;
-    return sideOf(k * Math.abs(u), k * Math.abs(v));
+    const [u, v] = hypToDisc(apply3(Cinv, q.p)), k = Math.min(1, 4 * scaleMax(g, q.p) / discPxScale) / part, side = sideOf(k * Math.abs(u), k * Math.abs(v));
+    return 2 * FINER * side > finest * (1 - u * u - v * v) ? 0 : side;
   });
 }
 

@@ -185,10 +185,10 @@ test('where a link\'s window leaves the ends of the pane out a rest is as fine a
   t.mock.method(globalThis, 'setTimeout', () => 1);
   const was = ['document', 'window', 'screen'].map((k) => [k, globalThis[k]]);
   // (how many times a link's the side of a texel is, how often the window was laid in the rest)
-  const beside = (sig, chart, z, cx, id = 'laptop') => { const got = through(id, sig, chart, [...visit(Math.min(6, 2 * z)), ...way(1, z), ...rest(z)], { cx }), link = through(id, sig, chart, rest(z), { cx }); return [+(got.texel / link.texel).toFixed(2), got.lays]; };
+  const beside = (sig, chart, z, cx = 0.5, id = 'laptop') => { const got = through(id, sig, chart, [...visit(Math.min(6, 2 * z)), ...way(1, z), ...rest(z)], { cx }), link = through(id, sig, chart, rest(z), { cx }); return [+(got.texel / link.texel).toFixed(2), got.lays]; };
   try {
     // (the middle of the disc stands at 0.39 of his laptop's pane while the controls are open)
-    assert.deepEqual(beside('*642', 'disc', 4.16, 0.39), [1.01, 1], 'the disc beside the controls: a zoom had it 1.26 times a link\'s');
+    assert.deepEqual(beside('*642', 'disc', 4.16, 0.39), [1, 1], 'the disc beside the controls: a zoom had it 1.26 times a link\'s');
     assert.deepEqual(beside('*642', 'disc', 8, 0.39), [1.04, 1], 'and nearer');
     assert.deepEqual(beside('*442', 'riemann', 4.09, 0.39), [1.2, 1], 'Riemann\'s sphere: 1.41 times in the zoom, and one as fine as a link\'s would leave the corners to the piece\'s own ink, soft at a stroke');
     assert.deepEqual(beside('*442', 'riemann', 3.35, 0.5), [1.19, 0], 'and here the zoom\'s has the pane only just');
@@ -197,8 +197,15 @@ test('where a link\'s window leaves the ends of the pane out a rest is as fine a
     // (on a piece of twelve walls or more a window has the pane's middle alone, as a link opens it at one and a half times. The one that a zoom has is wider, and cut to that at the rest it left a ring of the pane, 18 % of it, to the piece's own ink)
     const had = through('laptop', 'ooo', 'disc', [...Array(14).fill(3), ...Array(260).fill(1), ...way(1, 1.5), ...rest(1.5)]), link = through('laptop', 'ooo', 'disc', rest(1.5));
     assert.deepEqual([+(had.texel / link.texel).toFixed(2), had.lays], [1.12, 0], 'ooo, on a laptop, whose window for it has the middle of the pane alone');
-    // (a tablet's window goes to its finer grid in the eighth picture, before the rest is told. Until it had the pane's ends too there 6.6 % of the pane went soft in that picture)
-    assert.deepEqual(beside('*642', 'klein', 4.2, 0.3935, 'ipad-chrome'), [1.12, 1], 'an iPad, where another grid comes with the rest');
+    const home = through('laptop', 'ooo', 'disc', [...visit(6), ...rest(6), ...way(6, 1.5), ...rest(1.5)]);
+    assert.deepEqual([+(home.texel / link.texel).toFixed(2), home.lays], [1.12, 0], 'and on the way out, where it is not laid the wider for ends that it never had');
+    // (a tablet's window goes to its finer grid in the eighth picture, before the rest is told. Until it had the pane's ends too there a fifth of the pane went soft in that picture, to ink four times as coarse)
+    assert.deepEqual(beside('*642', 'klein', 8, 0.3935, 'ipad-chrome'), [1.1, 1], 'an iPad, where another grid comes with the rest');
+    // (and an end counts only where the window has it more than twice as fine as the piece's own ink. With all of them the whole pane was an eighth coarser than a link has it, for a fiftieth of it that is not much finer so)
+    assert.deepEqual([4.2, 2.6].map((z) => beside('*642', 'klein', z, 0.3935, 'ipad-chrome')), [[1, 1], [1, 1]], 'the same at 4.2 and at 2.6 times');
+    assert.deepEqual(beside('*642', 'uhp', 5.8, 0.5, 'ipad-chrome'), [1, 1], 'the half-plane, whose ends lie by the rim'); assert.deepEqual([beside('3333', 'uhp', 1.4), beside('3333', 'uhp', 4.3, 0.5, 'ipad-chrome')], [[1.12, 0], [1.12, 1]], 'and where they are of use, a tenth of the pane, on a laptop and on an iPad');
+    // (a flat window is no wider for them than so that it has 1.6 times the piece's texels, for with fewer it is not shown whole: 4.2 px to a texel there for a link's 2.8)
+    assert.deepEqual(beside('*442', 'riemann', 3.2, 0.5, 'ipad-chrome'), [1.05, 1], 'Riemann\'s sphere on an iPad');
   } finally { resetRadialParams(); for (const [k, v] of was) if (v === undefined) delete globalThis[k]; else globalThis[k] = v; }
 });
 
