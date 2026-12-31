@@ -1082,6 +1082,27 @@ test('a zoom\'s window that opens over a whole film is made with what shows that
   } finally { v.restore(); }
 });
 
+test('nor does a print that stands under a whole film lose its window to a slider: once the scissors are on what the window\'s own ink is made with comes there too, behind what the slider is shown with, one in a picture, and the page asks for pictures until it is there', async () => {
+  // (a window that was made for a film alone was shut by the first pull, and on a print that stands none opens again. Found by the second reader, Thu 31 Dec 2026)
+  for (const [sig, tc] of [['o2', 't2.r0'], ['*2223', 'c2.0.0.0.1_t2.0.r0.0.1']]) {
+    const v = visit({ more: WINDOW.disc }), { at, loop } = v, isOpen = () => loop.getFidelityMetrics().childActive, name = `${sig} under ${tc}`;
+    try {
+      await v.open(sig, 'disc', { tc, load: true }); at.zoom = 0.5; await solveOut(v);
+      v.frames(4, { zoom: 4 }); await new Promise((done) => setTimeout(done, 200)); v.frames(20);
+      at.stopped = true; v.frames(4);
+      assert.deepEqual([loop.isRunning(), isOpen()], [false, true], `${name}: it stands, with a window over the film`);
+      at.near = 'sliders';
+      const rows = []; while (loop.isRunning() && rows.length < 60) rows.push(...v.frames(1));
+      const each = rows.map(({ first }) => [...new Set(first.map(({ prog }) => prog.tag))]), drawn = each.flat(), its = drawn.filter((x) => /^its own/.test(x));
+      assert.ok(each.every((of) => of.length <= 1), `${name}: one in a picture, ${JSON.stringify(each)}`);
+      assert.deepEqual([...new Set(its)].sort(), ['its own advectDyeP', 'its own ink', 'its own macCormackDyeP'], `${name}: all of its own ink's are made after ${rows.length} pictures`);
+      assert.ok(drawn.findLastIndex((x) => x in SLIDE) < drawn.indexOf(its[0]) && !loop.isRunning(), `${name}: ${drawn}, and it rests`);
+      const [{ id, len }] = cutsOf(at.model);
+      for (let i = 1; i <= 5; i++) { const was = loop.captureOldPicToDom(); setLen(at.model, id, (1 + 0.02 * i) * len, true); refresh(at.model); loop.ensureDomain(true, was, { force: true }); v.frames(1); assert.ok(isOpen(), `${name}: open at the pull ${i}`); }
+    } finally { v.restore(); }
+  }
+});
+
 test('a context that is lost and comes back has its reversal solved again', async () => {
   for (const stopped of [false, true]) {
     const v = visit(), name = stopped ? 'a print that stands' : 'one that runs';

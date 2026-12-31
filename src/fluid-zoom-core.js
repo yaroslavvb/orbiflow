@@ -240,6 +240,8 @@ export function createZoomState(rt, { simRes, dyeRes, minDwellS, activeCutoff, f
       isReady, pollReady,
       /** Whether its own ink can be laid and carried too. */
       isWhole: rt.isReady, isMet: rt.isMet,
+      /** Or is what that takes still to come? (The card has not refused it.) */
+      isOwing: () => !rt.isReady() && !rt.splatFailed(),
       warmStep: rt.warmStep,
       /** Whether a film can be shown here: the card has not refused its program. And a step towards what one is shown with alone, that one's first; false: all of it is there. */
       takesFilm: () => film.isMade() || film.isAwaited(),
