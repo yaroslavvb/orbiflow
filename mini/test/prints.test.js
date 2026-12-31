@@ -222,9 +222,8 @@ test('up a cusp the lines of Quotient let go, and its two tones run into their m
   assert.ok(cusps > 24, `${cusps} surfaces`);
 });
 
-// A moving picture has up to six passes, and with a second look at the two sides of each cusp every pass took a graphics
-// card a tenth to a fifth longer.
-test('a pass of Quotient looks at each side of a piece once, and at one ray', () => {
+// With a second look at the two sides of each cusp a picture of it took a graphics card up to a fifth longer.
+test('Quotient looks at each side of a piece once, and at one ray', () => {
   const head = 'uniform float dpr; const vec3 paper = vec3(.07);';
   for (const sig of ['23i', 'iii', '*23i', '222i', 'oii', '3333', '632']) {
     const scene = surface(sig);
