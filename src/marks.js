@@ -201,6 +201,12 @@ export function markArrowOpts(kind, G, scaleE, most, pen = 1) {
   };
 }
 
+/** The same of the folding painter's arrowheads on a wallpaper's round charts (domain-cell.js, packMarks; marksAt in domain-gl-shaders.js), for a canvas whose picture is to be that one's. An arrowhead is as large on the plane itself everywhere, `mag` times as large as at zoom 1, and all of a line's go at once as they crowd. */
+export function cardArrowOpts(G, most, mag) {
+  const own = (ARROW_MOST * most * mag) / markRefScale('E', G, G.scaleE, true);
+  return { alike: true, sizeAt: (x, y) => own * screenScaleAt('E', G, x, y, G.scaleE) };
+}
+
 /**
  * How large each point's mark may be, on the surface: MARK_ROOM of the way to the nearest wall of its cell, taken as
  * half the way to the nearest other marked point of the picture's list (a copy of another cone point or of itself, a
@@ -986,7 +992,7 @@ function arrowCrowdFade(k, periodPx) {
 }
 /** Arrow k's size (px) where it stands at (x, y), its neighbours periodPx away; 0 where it is too small to be seen. */
 function arrowSizeAt(opts, k, periodPx, x, y) {
-  const crowd = arrowCrowdFade(k, periodPx);
+  const crowd = arrowCrowdFade(opts?.alike ? 1 : k, periodPx);
   if (!(crowd > 0.02)) return 0;
   const size = (typeof opts?.sizeAt === 'function' ? opts.sizeAt(x, y) : opts?.size ?? ARROW_MOST * MARK_MAX) * crowd;
   return size > 0.2 ? size : 0;

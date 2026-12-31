@@ -4,13 +4,13 @@
 // frieze open-band tint & dashed borders, mirrors/segs/glides, crystallographic marks, ring badges, name pills)
 // and overlay-only / fluid mode over WebGL2 passes.
 
-import { projectEuclidInto, ringRadius, euclidScaleAt, euclidMarkAngle, listedRound, isInverted, invertedAt, invertedDisc } from './euclid-chart.js';
+import { projectEuclidInto, unprojectEuclid, ringRadius, euclidScaleAt, euclidMarkAngle, listedRound, isInverted, invertedAt, invertedDisc } from './euclid-chart.js';
 import { BAND } from './euclid-rosette.js';
 import {
   markShape, markHeading, marked, isRingOrder, markBadge, markInks, markMost, nameAbove, MARK_UNIT, MARK_FILL, MARK_REACH, CHOSEN_FROM, CHOSEN_LEAST, chosenRing, markGlow, DASH_LAP,
-  MARK_SHAPE_MIN, MARK_BADGE_MIN, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markPen, markArrowOpts, isPort, isBend,
+  MARK_SHAPE_MIN, MARK_BADGE_MIN, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markPen, markArrowOpts, cardArrowOpts, isPort, isBend,
   mirrorInk, mirrorInk4, transInk, transInk4, glideInk, planeGlideInk, mirrorPen, dashPen, flatLineRoom, glowInk, markGlowInk, plateInk, refusedInk, underCutInk, beyondInk, themeOf, generatorLineSample, arrowHeadsPath,
-  euclidArrowSpec, euclidCurveArrowPlacements,
+  euclidArrowSpec, euclidCurveArrowPlacements, euclidDashSpec, euclidLineCoord,
 } from './marks.js';
 import { clipS2Runs, cutAtLimb } from './sphere-draw.js';
 import { appendSphereMark } from './sphere-marks.js';
@@ -342,6 +342,21 @@ function traceS2FadeRuns(buckets, runs, G, step) {
 /** Four paths for a kind of line, the faintest first (traceS2FadeRuns), and how strongly each is stroked. by: how wide it is, { pen, room }, where it narrows with the copies (line-steps.js). */
 const fourPaths = (G, by = null) => Array.from({ length: 4 }, () => (by ? steppedPath(G, { ...by, flat: true }) : new Path2D()));
 const LINE_FADE_MULTS = [0.07, 0.22, 0.55, 1.0];
+/** So much of a lap a dash has; dashes that begin so near to one another, px, are a whole line with as much ink; and in a stretch so long, px, a lap is as long at both its ends. */
+const DASH_PART = 7 / 12, LEAST_LAP = 3, LAP_HOLDS = 20;
+/** What lays a line in dashes, each where it lies on the plane: into `path`, and where they cannot be told apart whole into `fine`. lapsAt(x, y): how many laps along the line that place of the picture is. */
+function inDashes(path, fine, lapsAt) {
+  let x0 = 0, y0 = 0, s0 = 0;
+  function piece(x, y) {
+    const s1 = lapsAt(x, y), a = Math.min(s0, s1), b = Math.max(s0, s1), at = (s) => { const t = (s - s0) / (s1 - s0); return [x0 + t * (x - x0), y0 + t * (y - y0)]; }, put = (into, from, to) => { if (to > from) { into.moveTo(...at(from)); into.lineTo(...at(to)); } };
+    if (Math.hypot(x - x0, y - y0) < LEAST_LAP * (b - a)) put(fine, a, b); else for (let k = Math.floor(a); k < b; k++) put(path, Math.max(a, k), Math.min(b, k + DASH_PART));
+    x0 = x; y0 = y; s0 = s1;
+  }
+  return {
+    moveTo(x, y) { x0 = x; y0 = y; s0 = lapsAt(x, y); },
+    lineTo(x, y) { const u = x0, v = y0, n = Math.ceil(Math.hypot(x - u, y - v) / LAP_HOLDS); for (let i = 1; i <= n; i++) piece(u + ((x - u) * i) / n, v + ((y - v) * i) / n); },
+  };
+}
 /** A path that takes nothing. */
 const NO_PEN = { moveTo() {}, lineTo() {} };
 function strokeLineFades(ctx, paths, mask) {
@@ -1093,14 +1108,20 @@ export function createEuclidDrawer(labelTracker) {
     // (unitPx: how many px the plane's unit has on the flat plane at zoom 1)
     // (what is chosen lies over the card's picture too, and is as wide there at every zoom: mW. The others have `pen` of it)
     const most = markMost(W, H), mW = mirrorPen(isFluid, most), pen = p.mag || 1, unitPx = G.scaleE / Math.max(1e-6, o.zoom || G.zoom || 1);
-    p.arrows = { spec: euclidArrowSpec(unitPx, 85), opts: markArrowOpts('E', G, G.scaleE, most, pen), view: o.model?.st?.view || null };
     // (apart: how far apart the lines of a kind stand on the whole. They go out as they crowd, and by the step of each family alone the mirrors of ∗632 were a gray ring round infinity, with a hole in it)
     const round = p.chartId === RIEMANN_ID || p.chartId === PROJ_ID, [all, glides] = [linesShown, glidesShown].map((l) => (l || NONE).filter((l) => l && l.p && l.t)), apart = (of) => (round ? 0.6 * apartOf(of) : Infinity);
-    // (they narrow with the copies, as the card has them there: domain-cell.js, packMarks. Not the dashed ones, whose dashes would begin anew at every step)
-    const by = round ? { pen: pen * mW, room: flatLineRoom(mW, unitPx, isFluid) } : null;
+    // (they narrow with the copies, as the card has them there: domain-cell.js, packMarks. The dashed ones do in a picture that the card is to have, with each dash and each arrowhead where that one has it. In one that this canvas keeps they are as wide everywhere)
+    const by = round ? { pen: pen * mW, room: flatLineRoom(mW, unitPx, isFluid), mag: pen } : null, asCard = round && p.mag > 0;
+    p.arrows = { spec: euclidArrowSpec(unitPx, 85), opts: asCard ? cardArrowOpts(G, most, p.mag) : markArrowOpts('E', G, G.scaleE, most), view: o.model?.st?.view || null };
     const mirrors = { paths: fourPaths(G, by), heads: null, mask: 0, apart: apart(all.filter((l) => l.mirror)) };
-    const crosses = { paths: fourPaths(G), heads: new Path2D(), mask: 0, apart: apart([...all.filter((l) => !l.mirror && l.cross), ...glides]) };
+    const crosses = { paths: fourPaths(G, asCard && by), fine: asCard ? fourPaths(G, { ...by, pen: DASH_PART * by.pen, room: DASH_PART * by.room }) : null, heads: new Path2D(), mask: 0, apart: apart([...all.filter((l) => !l.mirror && l.cross), ...glides]) };
     const slides = { paths: fourPaths(G, by), heads: new Path2D(), mask: 0, apart: apart(all.filter((l) => !l.mirror && !l.cross && l.trans)) };
+    /** The four paths of a dashed line. (At the edge of a ball or of the disc a place has none on the plane: it is asked a little farther in) */
+    const dashed = (l) => {
+      if (!asCard) return crosses.paths;
+      const { periodE } = euclidDashSpec(unitPx, false, most), placeAt = (x, y) => unprojectEuclid(G, x, y) || unprojectEuclid(G, x + 0.002 * (G.cx - x), y + 0.002 * (G.cy - y)), lapsAt = (x, y) => { const q = placeAt(x, y); return q ? euclidLineCoord(p.arrows.view, l, q.z[0], q.z[1]) / periodE : NaN; };
+      return crosses.paths.map((path, i) => inDashes(path, crosses.fine[i], lapsAt));
+    };
     /** What is chosen, by how strong it is: the glows of lines that crowd would be one yellow ring at the edge of the projective disc, and a yellow spot at the ball's infinity. So they go out there as the others do, by the room that they have for their glow. */
     const chosen = new Map(), choose = (trace, much = 1) => { if (much > 0) { if (chosen.has(much)) chosen.get(much).push(trace); else chosen.set(much, [trace]); } };
     const chooseLine = (l, heads) => {
@@ -1113,12 +1134,11 @@ export function createEuclidDrawer(labelTracker) {
       return true;
     };
     // (a line into its kind's paths, or, chosen, into one of its own. Was any of it drawn?)
-    const lay = (l, kind) => {
-      if (isChosenLine(selK, l)) return chooseLine(l, kind.heads);
-      const drawn = traceLineInto(kind.paths, l.p, l.t, p, kind.heads, l.step > 0 ? Math.min(l.step, kind.apart) : 0);
+    const trace = (l, kind) => {
+      const drawn = traceLineInto(kind === crosses ? dashed(l) : kind.paths, l.p, l.t, p, kind.heads, l.step > 0 ? Math.min(l.step, kind.apart) : 0);
       kind.mask |= drawn;
       return drawn !== 0;
-    };
+    }, lay = (l, kind) => (isChosenLine(selK, l) ? chooseLine(l, kind.heads) : trace(l, kind));
     // (the first line drawn, as a sample of how the generators show: where the page asks for one over a Fluid)
     const sampled = isFluid && (!!o.onGeneratorDraw || !!o.wantGenResult);
     const mInk4 = sampled ? mirrorInk4(dark, true) : null, tInk4 = sampled ? transInk4(dark, true) : null;
@@ -1165,13 +1185,13 @@ export function createEuclidDrawer(labelTracker) {
       ctx.fill(slides.heads);
     }
     if (crosses.mask || glides.length) {
-      for (const g of glides) if (isChosenLine(selK, g, 'cross')) chooseLine(g, p.glDrewLines ? null : crosses.heads); else crosses.mask |= traceLineInto(crosses.paths, g.p, g.t, p, crosses.heads, g.step > 0 ? Math.min(g.step, crosses.apart) : 0);
+      for (const g of glides) if (isChosenLine(selK, g, 'cross')) chooseLine(g, p.glDrewLines ? null : crosses.heads); else trace(g, crosses);
       if (crosses.mask) {
         ctx.save();
-        ctx.setLineDash([(7 / 12) * DASH_LAP * most * pen, (5 / 12) * DASH_LAP * most * pen]);
-        ctx.lineWidth = pen * dashPen(isFluid, most);
+        if (!asCard) ctx.setLineDash([DASH_PART * DASH_LAP * most, (1 - DASH_PART) * DASH_LAP * most]);
+        ctx.lineWidth = dashPen(isFluid, most);
         ctx.strokeStyle = cInkE;
-        strokeLineFades(ctx, crosses.paths, crosses.mask);
+        strokeLineFades(ctx, crosses.paths, crosses.mask); if (asCard) strokeLineFades(ctx, crosses.fine, crosses.mask);
         ctx.restore();
       }
       ctx.fillStyle = cInkE;
