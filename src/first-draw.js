@@ -156,6 +156,14 @@ export function isAtFirstDraw(card = theCard, awaited = false) {
  * where its uniforms are, it answers when it is through, and the page stands until then: who has such a question comes again.
  */
 export const cardIsBusy = (card = theCard) => isAtFirstDraw(card) || theLinks.isInLine();
+/**
+ * May a program be drawn with now that nobody has drawn with yet in that way? Whoever makes such a draw himself asks here first, and comes again where he may not (test/first-draw-word.test.js); who hands it over (turnsOf, add) is asked for by the turns. Not while the card is at another's; and not in a crowd of links that go beside the
+ * card's line: it would wait there for all of them, and every picture with it, the page's own script with nothing to do (0.15 to 0.37 s for the first program of the meter's on an M4 and 0.76 s in an iPhone's episode, Wed 30 Dec 2026). `isMet`: the card made it on an earlier visit, and it takes next to nothing, crowd or not.
+ * Nobody waits for ever: a card that says nothing of a link is not waited for (GIVEN_UP_MS), nor a context that was lost. A picture that cannot be drawn without the program asks nobody.
+ */
+export const mayDrawFirst = (isMet = false) => !cardIsBusy() && (isMet || !isInCrowd());
+/** The half of it that who has asked the turns already (busy) has still to ask. */
+export const isInCrowd = () => theLinks.isCrowded();
 theLine.holdWhile(() => cardIsBusy());
 theLine.everyTime(() => theLinks.learn());
 
@@ -168,7 +176,7 @@ export function turnsOf(gl) {
 /** The context is lost, or let go: what waited for its first draw there is no more. */
 export function forgetTurns(gl) { contexts.delete(gl); }
 
-export function createTurns(gl, { now = nowMs, card = theCard, met = metBefore, pace = thePace } = {}) {
+export function createTurns(gl, { now = nowMs, card = theCard, met = metBefore, pace = thePace, links = theLinks, line = theLine } = {}) {
   const fence = createGpuFenceTracker(gl, { maxInFlight: 2, staleMs: 8000, now }), waiting = [];
   const atCard = [];                           // (the keys of those that it was given)
   let isUnawaited = false, sentTo = 0;         // (what it was given last nobody waits for; and how far the page's line went behind that)
@@ -236,7 +244,9 @@ export function createTurns(gl, { now = nowMs, card = theCard, met = metBefore, 
       const others = waiting.length > 0 && cardIsBusy(card);
       let again = 0, isBeside = false;             // (so much of it was made on an earlier visit, and whether under a picture that moves)
       while (waiting.length && !others && !alone && !held(waiting[0])) {
-        const { draw, weight, running = false, key = '' } = waiting[0], isMet = met.has(key), isBesideOne = running || theLine.isPlaying();
+        const { draw, weight, running = false, key = '' } = waiting[0], isMet = met.has(key), isBesideOne = running || line.isPlaying();
+        // (nor in a crowd of links: isInCrowd. Before the first picture of the page nobody sees what stands, and then one that no picture runs beside goes on in a larger one: whoever waits for it is better off with every hand at work)
+        if (!isMet && line.hasBegun() && links.isCrowded(!isBesideOne)) break;
         // (all of the ones that it has met while a first picture is waited for; beside pictures that move, whoever's, what takes BESIDE_MS, and one at a time until it is known how long that is)
         if (isMet ? isBesideOne && again && again + weight > pace.roomAgain(BESIDE_MS) : sent && (running || sent + weight > room)) break;
         waiting.shift();

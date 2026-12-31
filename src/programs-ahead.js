@@ -7,7 +7,7 @@
 // begun in the turns between pictures (loop.js, soon), by the first who asks, be it that draw or whoever saw it coming.
 
 import { shaderCompile } from './shader-compile.js';
-import { cardIsBusy, nameOfTexts, thePace, turnsOf } from './first-draw.js';
+import { mayDrawFirst, nameOfTexts, thePace, turnsOf } from './first-draw.js';
 import { metBefore } from './card-programs.js';
 import { attachTex2D, compileProgramBatch, createColorTex } from './gl-utils.js';
 import { soon as soonInTheLoop } from './loop.js';
@@ -54,7 +54,7 @@ export function programsAhead({ context, specs, furnish = NO_MORE }, { soon = so
   /** One step more. True while there is another: so the queue takes it in a later turn. (Handed to it anew, it would come in this one.) */
   function step(it, programs) {
     if (now !== it) { settle(it, false); return false; }
-    if (cardIsBusy()) return true;                       // (at the first draw of the step before, or of another painter: what is asked of it now, it answers after that)
+    if (!mayDrawFirst(metBefore.has(it.name) || isAtHand())) return true;     // (at the first draw of the step before, or of another painter: what is asked of it now, it answers after that. Or it has as many to link as would hold up this one)
     try {
       if (!it.steps) { it.steps = furnish(programs); it.weight = it.steps.length ? it.size / it.steps.length : 0; }
       else if (it.steps.length && it.steps[0]() !== true) it.steps.shift();

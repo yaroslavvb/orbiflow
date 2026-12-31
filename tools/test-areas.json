@@ -262,6 +262,7 @@
     "src/fluid-gl-cusps.js": "fluid",
     "src/fluid-gl-domain.js": "fluid",
     "src/fluid-gl-figures.js": "fluid",
+    "src/fluid-gl-first.js": "fluid",
     "src/fluid-gl-far.js": "fluid",
     "src/fluid-gl-film.js": "fluid",
     "src/fluid-gl-fold.js": "fluid",

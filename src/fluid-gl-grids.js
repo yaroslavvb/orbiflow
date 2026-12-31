@@ -260,8 +260,6 @@ export function installGrids(ctx) {
     for (const pool of [shutFboPool, uvCachePool, simGridPool, dyeGridPool]) pool.clear();
     ctx.uvCache.fbo = null;
     ctx.uvCache.valid = false;
-    ctx.uvCache.streak = 0;
-    ctx.uvCache.bakedDomainSeq = -1;
     ctx.setLastWritten(null, false);
   }
 

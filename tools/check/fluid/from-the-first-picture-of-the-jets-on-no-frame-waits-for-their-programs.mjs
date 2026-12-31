@@ -8,7 +8,7 @@ import * as bent from '../../../src/fluid-shaders-chart-shut.js';
 import * as ball from '../../../src/fluid-sphere-shaders.js';
 import { base, browser, section, errors, ok } from '../harness.mjs';
 
-/** In the page, before its own scripts: the fluid's context is watched from its beginning. Each first draw, and each program begun, with the number of the picture before it. */
+/** In the page, before its own scripts: the fluid's context is watched from its beginning. Each first draw, and each program begun, with the number of the picture before it; and a program with the browser's frame too, for a step may begin one, and the picture before a step is the last frame's. */
 const watchFluid = () => {
   const context = HTMLCanvasElement.prototype.getContext, at = () => window.orbiflow?.fluid?.().frames || 0;
   HTMLCanvasElement.prototype.getContext = function (kind, ...a) {
@@ -16,7 +16,7 @@ const watchFluid = () => {
     if (gl && this.className === 'fluid-gl' && !window.__fluid) {
       const link = gl.linkProgram, begun = [];
       window.__fluid = { begun, ...window.__watchFirstDraws(gl, at) };
-      gl.linkProgram = (prog) => { begun.push({ prog, at: at() }); link.call(gl, prog); };
+      gl.linkProgram = (prog) => { begun.push({ prog, at: at(), frame: window.__step.nth }); link.call(gl, prog); };
     }
     return gl;
   };
@@ -47,7 +47,8 @@ section('his ask of Wed 23 Dec 2026, 12:40 ("Look at the fn-telemetry to see pro
   ]) {
     const { ctx, page } = await opened(`${hash}&print=jets`, khr);
     const got = await page.evaluate(async ({ then, meters, names }) => {
-      const S = window.__step, f = window.orbiflow, drawn = () => f.fluid().frames || 0, source = ({ prog }) => S.sources.get(prog)?.[1];
+      const S = window.__step, f = window.orbiflow, step = S.frame.bind(S), drawn = () => f.fluid().frames || 0, source = ({ prog }) => S.sources.get(prog)?.[1];
+      S.nth = 0; S.frame = (...a) => { S.nth++; return step(...a); };
       const nameOf = (one) => (names.find(([, s]) => s === source(one)) || ['a program of ' + (source(one) || '').length + ' characters'])[0];
       /** Until a picture is drawn (`held`: until the one before has stood still, too). false where none comes. */
       const picture = async (held) => {
@@ -71,7 +72,7 @@ section('his ask of Wed 23 Dec 2026, 12:40 ("Look at the fn-telemetry to see pro
         //  picture before the first of this surface was drawn with ahead)
         const own = (one) => !meters.includes(source(one)), W = window.__fluid, by = {};
         const first = W.take().filter(own).filter(({ at, clipped }) => at > from || (at === from && !clipped));
-        for (const one of W.begun.splice(0).filter(own)) if (one.at > from) (by[one.at] ||= { begun: 0, first: [] }).begun++;
+        const inOne = {}; for (const one of W.begun.splice(0).filter(own)) if (one.at > from) { const it = (by[one.at] ||= { begun: 0, first: [] }); it.begun = Math.max(it.begun, inOne[one.frame] = (inOne[one.frame] || 0) + 1); }
         for (const one of first) (by[one.at] ||= { begun: 0, first: [] }).first.push(nameOf(one) + (one.clipped ? '' : ' in the picture'));
         const wrong = Object.entries(by).filter(([, { begun, first }]) => begun > 1 || first.length > 1 || first.some((n) => n.endsWith('in the picture')));
         return {

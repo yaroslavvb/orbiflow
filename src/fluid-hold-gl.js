@@ -92,7 +92,7 @@ export function holdBracket(times, head, count, at) {
  *                     something to do. Whoever stops a step says why with fail(reason), which gives false.
  *   makeRing(key)     the ring for this step, of pictures of that kind. A place in it is made when its first picture is
  *                     kept, not all in one frame: due() says whether one is to be kept now, takePlace(make, …) gives the
- *                     place for it, or null, and kept() is said when it is there.
+ *                     place for it, or null, and kept() is said when it is there. keeps(): whether any ever is.
  *   choose(hold)      which pictures this step reads, slot by slot (`slots`: the generator and its place in the list, its
  *                     weight, 0 while its past is not there yet, the two pictures and how far from the one to the other).
  *                     Gives whether any pulls.
@@ -144,6 +144,8 @@ function createHand({ free, opensAt }) {
       times = new Float64Array(places);                    // (as many times as pictures: the ring goes round both alike)
       forgetPast();
     },
+    /** Does it need the flow of before: does a generator cost time? And is a picture of it to be kept now? */
+    keeps: () => every > 0,
     due: () => every > 0 && clock - lastShot >= every - 1e-6,
     takePlace(make, ...how) {
       if (!ring[head]) { try { ring[head] = bank[head] = make(...how); } catch { ring[head] = null; } }
@@ -221,7 +223,7 @@ export function setTableMotion(gl, u, G, scratch, on = 0) {
  * The hand. deps: { gl, program(name), createFbo(w, h, internal, format, type, filter, wrap) }; `program` gives one of
  * HOLD_PROGRAMS, or null while the card is still making it: the hand then waits, and nothing is lost by it, for it has
  * nothing to pull towards before a part of the period has gone by.
- *   step(ctx, dt, hold, domain)   one step of the fluid: keep a picture of the flow if it is time, and pull the flow.
+ *   step(ctx, dt, hold, domain, mayPull)   one step of the fluid: keep a picture of the flow if it is time, and pull the flow (unless not mayPull: what the engine does after a pull is not there yet).
  *                         `hold`: { part (s), list: [{ M, t, A, parts }] } of a flat piece, { kind: 'H', part, list:
  *                         [{ G, parts }] } of a hyperbolic one (tc-kernel.js), or null; `domain`: the fluid's piece.
  *   setClock(t)           the jets' clock (the period is the jets')
@@ -335,25 +337,28 @@ export function createHoldGL({ gl, program, createFbo }) {
     return hand.pulled();
   }
 
-  function step(ctx, dt, hold, domain = null) {
+  function step(ctx, dt, hold, domain = null, mayPull = true) {
     if (!isHold(hold)) { kind = ''; firm = false; return hand.rest(); }
     const isH = hold.kind === 'H', isDisc = !!domain?.rosette;
     kind = isH ? 'H' : 'E';
     firm = isH || isDisc;
     if (!hand.begin(hold)) return false;
-    // (each is asked for, so that the card makes them side by side)
-    const flatP = programs.get('flat'), planeP = isH ? programs.get('plane') : null, tableP = isH ? programs.get('table') : null;
+    // (each is asked for, so that the card makes them side by side. The flat piece's keeps the flow on either kind, where a generator costs time)
+    const flatP = !isH || hand.keeps() ? programs.get('flat') : null, planeP = isH ? programs.get('plane') : null, tableP = isH ? programs.get('table') : null;
     // (a program the card is still making is no problem yet, and nothing is said of it: the line under the picture
     // would show for a moment at every opening; one that the card could not make is)
-    if (!flatP || (isH && (!domain || !planeP || !tableP))) return hand.fail(programs.failed() || (isH && !domain) ? NO_HAND : '');
+    const waits = () => hand.fail(programs.failed() || (isH && !domain) ? NO_HAND : '');
+    if (programs.failed() || (isH && !domain)) return waits();
     // (half the fluid's grid each way, at least 64 on a side. What is read past the ends of a strip is its end, and not its other side)
     const fmt = ctx.velFmt;
     ringRes = Math.max(64, ctx.texSide(ctx.SIM_RES) >> 1);
     ringWrap = domain ? wrapOf(gl, domain) : gl.REPEAT;
     hand.makeRing(`${ringRes}|${fmt.internal}|${fmt.format}|${fmt.type}|${ringWrap}`);
-    if (hand.due() && !keepFlow(ctx, flatP)) return false;
+    if (hand.due()) { if (!flatP) return waits(); if (!keepFlow(ctx, flatP)) return false; }
     if (hand.isOff()) return hand.fail(IS_OFF);
     if (!hand.choose(hold)) return false;
+    // (the flow is kept by the flat piece's program alone, and the others come while it is: the first picture of a visit waits for none of them, and the hand pulls no later for that. fluid-gl-first.js)
+    if (!mayPull || (isH ? !planeP || !tableP : !flatP)) return waits();
     // (the hyperbolic plane: the generators' tables, baked now that there is something to pull with, so that a
     // slider, under which the flow's past starts again with every shape, bakes none for a generator that costs time)
     if (isH && !ensureTables(ctx, hold.list, domain)) return hand.fail('No loop found. The symmetry map is unavailable.');
@@ -365,7 +370,7 @@ export function createHoldGL({ gl, program, createFbo }) {
     step, reset, setClock, setRate, getRate,
     dispose: () => { hand.drop(); ringRes = 0; dropTables(); programs.forget(); },
     lost: () => { hand.lost(); ringRes = 0; letTablesGo(); pastBound = false; programs.forget(); },
-    stats: () => ({ ...hand.stats(), res: ringRes, ready: programs.has('flat'), kind, tables: kind === 'H' ? bakes : 0 }),
+    stats: () => ({ ...hand.stats(), res: ringRes, ready: programs.has(kind === 'H' ? 'plane' : 'flat'), kind, tables: kind === 'H' ? bakes : 0 }),
   };
 }
 

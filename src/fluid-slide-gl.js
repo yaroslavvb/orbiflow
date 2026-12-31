@@ -213,7 +213,7 @@ export function installSlide(ctx) {
 
     const { picToDom, before } = frame;
     keep(frame, F);
-    // (a number that no piece of the engine's own has: what is kept of a picture that stands is this piece's. And where its ink goes out in a cusp or a funnel)
+    // (a number that no piece of the engine's own has: the places that are kept of the picture are this piece's, fluid-display-hyp-uv.js. And where its ink goes out in a cusp or a funnel)
     if (seen !== domain) seenAs--;
     veilOf(domain, flare ?? domain.flare);
     walls ||= createGlBuffer(gl, gl.UNIFORM_BUFFER, ctx.wallBuf.byteLength, gl.DYNAMIC_DRAW);
@@ -223,9 +223,6 @@ export function installSlide(ctx) {
     frame.picToDom = pic; F.M = pic.M; F.wallCount = Math.min(MAX_FLUID_WALLS, domain.walls.length);
     // (where the picture stood a frame ago is told on this piece too, by the same step of the picture. Told on the fluid's own, a hand that slid it meanwhile smeared it along the way from the one piece to the other: over 80 px in place of 12)
     if (before?.M) frame.before = { ...before, M: mul(pic.M, mul(inv(picToDom.M), before.M)) };
-    // (while the slider moves no place is kept: each picture has another piece)
-    const { uvCache } = ctx;
-    if (uvCache.bakedDomainSeq !== seenAs) { uvCache.bakedDomainSeq = seenAs; uvCache.valid = false; uvCache.streak = 0; }
     ctx.slidPictures++; wornAt = ctx.renderCount;
     return true;
   }

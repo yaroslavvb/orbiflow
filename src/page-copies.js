@@ -8,7 +8,7 @@
 //   scrollsWorn(px)   what the Surface's closed figure is told of the Clocks or the Scrolls, to work them out for itself
 //   painting()     a hand is painting, with Draw or in the fluid
 //   mirrorsUnder() the mirrors' lines are drawn with the print's copies, and not by the pane
-//   isNear(what)   a press may be about to choose another of the 'prints', or of the 'views', or to bring the 'figure'
+//   isNear(what)   a press may be about to choose another of the 'prints', or of the 'views', to bring the 'figure', or to move the 'piece' under its fluid
 
 import { loop, request, pictureDue } from './loop.js';
 import { requestFrame, cancelFrame } from './ahead.js';
@@ -167,8 +167,8 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   const copies = () => clocksView.prepareAhead(usesScrollLayout(print.kind) && print.kind !== 'draw');
   /** Does the picture go on, by the page's loop or by a view that draws alone? */
   const goesOn = () => loop.isActive() || performance.now() - ownAt < 100;
-  const hand = { prints: false, views: false, figure: false }, LISTS = { prints: () => parts.printMenu.isPrintMenuOpen(), views: () => parts.views.isNoteOpen() };
-  /** May a press be about to choose another of these, the 'prints' or the 'views', or to bring the 'figure'? */
+  const hand = { prints: false, views: false, figure: false, piece: false }, LISTS = { prints: () => parts.printMenu.isPrintMenuOpen(), views: () => parts.views.isNoteOpen(), piece: () => !!parts.timeColor.tcDialog?.isOpen() };
+  /** May a press be about to choose another of these, the 'prints' or the 'views', or to bring the 'figure'; or to move the 'piece' of surface under its fluid, by a slider under the scissors or by another assignment? */
   const isNear = (what) => hand[what] || !!LISTS[what]?.();
   /** Is one near that these painters may be made for under a picture that moves? (Another view of a fluid is the fluid's own to make: page-fluid.js.) */
   const isForPress = () => goesOn() && (isNear('prints') || (isNear('views') && !fluidy())) && disc.mayComeAhead();
@@ -249,6 +249,8 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   }
   for (const [what, id] of [['prints', 'print-pick'], ['views', 'views-key']]) nearKey($(id), { comes() { hand[what] = true; aheadIn(0); }, leaves() { hand[what] = false; } });
   nearKey($('tab-surface'), { comes() { hand.figure = true; }, leaves() { hand.figure = false; } });
+  // (from a finger's press of the scissors on it stays so: with them the sliders come)
+  for (const id of ['dec', 'print-tc']) nearKey($(id), { comes() { hand.piece = true; } });
   let drawWasOn = null;
   function clocksSync() {
     if (fluid.isAwaited()) return;                                              // (they stand, as they are, until the fluid that was put on has a picture: fluid-loop.js, arrive)

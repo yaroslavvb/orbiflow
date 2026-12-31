@@ -320,7 +320,6 @@ export function installDomain(ctx) {
       ctx.gpuHotCoolFrames = 0;
     }
     ctx.uvCache.valid = false;
-    ctx.uvCache.streak = 0;
     if (!kept || kind !== 'H') {
       ctx.cuspState.visValid = false;
       ctx.cuspState.warmupFrames = 0;

@@ -57,8 +57,8 @@ export function createPageFluid({ page, ask: { renderChart }, parts, dom: { $, s
     getFlowPlace: () => parts.loop?.torusPrint?.flowPlace?.() ?? null,
     isFinerThere: (piece) => parts.loop.torusPrint.isFinerThere(piece),
     isDecomposing: () => page.layout.decomposing,
-    // (is a hand where one press asks for programs that no picture has had need of: fluid-gl-compile.js, mayComeAhead)
-    handNear: (what) => (what === 'sliders' ? page.layout.decomposing : what === 'views' || what === 'figure' ? !!parts.copies?.isNear(what) : what === 'else' ? isElsewhere() : isChoosing()),
+    // (is a hand where one press asks for programs that no picture has had need of: fluid-gl-compile.js, mayComeAhead. And 'worn': is the Surface in sight, whose figure may ask for a finer ink in the first picture of all)
+    handNear: (what) => (what === 'sliders' ? page.layout.decomposing : what === 'worn' ? parts.layout.shown3() : what === 'views' || what === 'figure' || what === 'piece' ? !!parts.copies?.isNear(what) : what === 'else' ? isElsewhere() : isChoosing()),
     getDisc: () => parts.disc,
     getClocksView: () => parts.copies?.clocksView,
     hitAt: (p, unit) => parts.pick.hitAt(p, unit),

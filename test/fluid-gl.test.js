@@ -436,7 +436,9 @@ test('an early drag is drawn sharp while the projected shutter links and is draw
       assert.equal(waits, 0);
       assert.ok(polls > 0 && f.stats().flowTaps?.effective === 1 && !(f.stats().flowTaps.sheet > 0));
       complete = true;
-      assert.deepEqual(eachFrame(24), { begun: 0, links: 1, drawn: 1 }, 'then one is taken in a frame, and drawn with');
+      // (a card that links beside its line has as many at once as leave a hand free, and the others as those are through: card-programs.js, hasHand)
+      const { begun, ...then } = eachFrame(36);
+      assert.deepEqual([then, begun <= 1], [{ links: 1, drawn: 1 }, true], 'then one is taken in a frame, and drawn with');
       assert.equal(waits, 0);
       // (the one pass's, the upsampler, and the sheet's four, each asked once; and the sheet has the frames from there on)
       assert.equal(links, sheet ? 5 : 1);
@@ -692,9 +694,9 @@ test('classifies phone vs iPad/tablet vs desktop resolutions cleanly', () => {
   }
 });
 
-test('a late layout still prepares both H shutter outputs before the first gesture', async () => {
+test('a late layout still prepares the H shutter\'s outputs before the first gesture', async () => {
   // (the light of the two passes, and the picture that is shown. Since Wed 23 Dec 2026 in small pictures of their formats, and
-  //  not on the canvas: a picture that is held there while these are made would go)
+  //  not on the canvas: a picture that is held there while these are made would go. The display paints the first of the two alone since Wed 30 Dec 2026: what is drawn sharp is drawn from its places, fluid-display-hyp-uv.js)
   for (const [sig, w, h] of [['3333', 0, 0], ['*642', 44, 44], ['23i', 1524, 929]]) {
     const env = createMockWebGL2Env();
     try {
@@ -709,7 +711,7 @@ test('a late layout still prepares both H shutter outputs before the first gestu
       Object.assign(overlayCanvas, { width: w, height: h });
       await shaderCompile.whenIdle();
       const outputs = () => watch.take().flatMap(({ prog, into, clipped }) => (prog.uniforms.includes('uOpaqueRim') ? [['display', into, clipped]] : prog.uniforms.includes('uRadiusStep') ? [['flow', into, clipped]] : []));
-      assert.deepEqual(outputs(), [['display', String(gl.SRGB8_ALPHA8), true], ['display', String(gl.RGBA8), true], ['flow', String(gl.SRGB8_ALPHA8), true], ['flow', String(gl.RGBA8), true]], sig);
+      assert.deepEqual(outputs(), [['display', String(gl.SRGB8_ALPHA8), true], ['flow', String(gl.SRGB8_ALPHA8), true], ['flow', String(gl.RGBA8), true]], sig);
       const opts = { W: 1524, H: 929, dpr: 2, chart: 'disc', picToDom: picToDomMatrix(m, dom) };
       assert.ok(f.render(opts));
       assert.ok(f.render(opts));
@@ -1006,10 +1008,10 @@ test('batchSplat, fusePasses, and fastDisplay cut FBO passes and cache static hy
 
     drawVerts.length = 0;
     f.render({ W: 800, H: 600, dpr: 2, chart: 'uhp', picToDom: p2d, dark: false });
-    assert.deepEqual(drawVerts, [3, 3, 6]); // frame 1 of UHP upgrades dyeRes 512 -> 1024 (2 remap draws) + UHP quad
+    assert.deepEqual(drawVerts, [3, 3, 6, 6]); // frame 1 of UHP upgrades dyeRes 512 -> 1024 (2 remap draws) + bake UHP displayUvFbo + cached UHP quad
     drawVerts.length = 0;
     f.render({ W: 800, H: 600, dpr: 2, chart: 'uhp', picToDom: p2d, dark: false });
-    assert.deepEqual(drawVerts, [6, 6]); // frame 2: bake UHP displayUvFbo + cached UHP quad
+    assert.deepEqual(drawVerts, [6]); // frame 2: cached UHP quad only
     drawVerts.length = 0;
     f.render({ W: 800, H: 600, dpr: 2, chart: 'uhp', picToDom: p2d, dark: false });
     assert.deepEqual(drawVerts, [6]); // frame 3: cached UHP bounding quad only
@@ -2725,7 +2727,9 @@ test('desktop_high Tier 0 lifts 1.65e6 cap, upgrades 3333 UHP to 1024 + sharp ch
   }
 });
 
-test('P0-A3/A4/A5: one-time sRGB FBO probe, parallel idle lazy shader warmup, and Tier 0 desktop_high smoothing', () => {
+test('P0-A3/A4/A5: one-time sRGB FBO probe, parallel idle lazy shader warmup, and Tier 0 desktop_high smoothing', async (t) => {
+  // (this card is through with none till it is told to be, and is given all the same: how many it has at once is in card-programs.test.js)
+  t.mock.method((await import('../src/card-programs.js')).theLinks, 'isFull', () => false);
   const env = createMockWebGL2Env({ fboFloatComplete: true });
   let srgbChecks = 0;
   let compileDone = false;
