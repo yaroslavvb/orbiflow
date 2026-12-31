@@ -1574,6 +1574,8 @@ function normalizeSingleEpisode(raw, ctx = {}) {
   const firstInteractionMs = parseNullableMs(rawFirstInt, 86400000);
   const rawTabRet = diagRaw.tabReturnMs ?? raw.tabReturnMs;
   const tabReturnMs = parseNullableMs(rawTabRet, 86400000);
+  // (how long a press of a tab, of a key of the bar or of a surface held the page, since 31 Dec 2026: the longest click's own time, and the longest time from a press to the first picture that shows what it asked for)
+  const pressMs = parseNullableMs(diagRaw.pressMs, 60000), pressToPictureMs = parseNullableMs(diagRaw.pressToPictureMs, 60000);
 
   // Versioned telemetry fields (E1/E2/E3 tolerant migration support; stored inside diagnostics_json
   // because Cloudflare D1 caps `episodes` at 100 columns).
@@ -1766,7 +1768,7 @@ function normalizeSingleEpisode(raw, ctx = {}) {
     ...(webkitBegunLate !== null ? { webkitBegunLate } : {}),
     ...(Number.isSafeInteger(diagRaw.hitches) && diagRaw.hitches >= 0 ? { hitches: diagRaw.hitches } : {}),
     ...(lifetimeGhostMax !== null ? { lifetimeGhostMax } : {}),
-    ...(tabReturnMs !== null ? { tabReturnMs } : {}),
+    ...(tabReturnMs !== null ? { tabReturnMs } : {}), ...(pressMs !== null ? { pressMs } : {}), ...(pressToPictureMs !== null ? { pressToPictureMs } : {}),
     ...(cleanJsErrorMsgs.length ? { jsErrorMsgs: cleanJsErrorMsgs } : {}),
     ...(cleanSkipBreakdown ? { skipBreakdown: cleanSkipBreakdown } : {}),
     ...(cleanGpuMetrics ? { gpuMetrics: cleanGpuMetrics } : {}),

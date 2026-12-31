@@ -142,7 +142,7 @@ const rangeOf = (ev) => {
 export function createGestureCaptureController({
   now, perfNow, cleanupFns, getEpisodeStartMs, getEpisodeStartPerfMs, getSync,
   getSyncCursor, getTotalDrawSerial,
-  nextInputSeq, getGhostCursor, noteInteractionCancelled,
+  nextInputSeq, getGhostCursor, noteInteractionCancelled, notePress = () => {},
   snapshotFidelity, readFluidMotion, snapshotPaintState, getGhostWindowMax,
   readCurrentZoom, getWheelKind, noteActivity, noteInteractionStart,
   noteZoomSample, recordAction, recordEvent, noteNoopClick, pushTrace, getEventSeq, getJsErrorCount,
@@ -727,6 +727,7 @@ export function createGestureCaptureController({
       const onClickCapture = (ev) => {
         const btn = ev?.target?.closest?.('button, [role="button"]');
         if (!btn || ev.defaultPrevented || btn.disabled || btn.getAttribute?.('aria-disabled') === 'true' || btn.isConnected === false) return;
+        if (btn.closest?.('.win-bar, #ctrl-bar, #famous')) notePress(eventStamp(ev.timeStamp, perfNow()));      // (a tab, a key of the bar, a surface)
         if (now() - lastDragEndAt < 120) return;
         const clickT = now();
         const seq0 = getEventSeq(), hash0 = getAddressHash(), err0 = getJsErrorCount();

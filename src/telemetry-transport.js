@@ -97,7 +97,7 @@ function trimEpisode(json, limit, reason, viewerEvidence) {
       if (raw.anomalies?.length) out.anomalyCount ??= raw.anomalies.length;
       for (const k of ['visiblePanes', 'surfaceView', 'patternViewportFits', 'surfaceViewportFits',
         'surfaceAliasQueued', 'surfaceAliasChecks', 'surfaceAliasRisks', 'copyChecks',
-        'unalignedChecks', 'visibleCopyChecks', 'layoutChecks', 'figureChecks', 'longTasks', 'maxLongTaskMs']) out.diagnostics[k] = d[k];
+        'unalignedChecks', 'visibleCopyChecks', 'layoutChecks', 'figureChecks', 'longTasks', 'maxLongTaskMs', 'pressMs', 'pressToPictureMs']) out.diagnostics[k] = d[k];
       // One oversized legacy field must not discard the other meters. Only
       // restore complete readings and leave room for individual events.
       let space = limit * 0.75 - size(JSON.stringify(out));

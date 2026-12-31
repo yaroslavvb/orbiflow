@@ -100,13 +100,13 @@ let ofTimes = new Set();
 /** The browser's timing. Nothing in the twin is slow, and it is told nothing there: on a card with time in it (timed.mjs) it hears when its marks were shown (tellTimes). */
 export class PerformanceObserver {
   static supportedEntryTypes = ['longtask', 'element', 'event', 'long-animation-frame'];
-  constructor(fn) { this.fn_ = fn; }
-  observe(o) { say(`observe PerformanceObserver ${text(o)}`); this.type_ = o?.type ?? o?.entryTypes?.[0]; ofTimes.add(this); }
+  constructor(fn) { this.fn_ = fn; this.types_ = new Set(); }
+  observe(o) { say(`observe PerformanceObserver ${text(o)}`); for (const type of o?.type ? [o.type] : o?.entryTypes ?? []) this.types_.add(type); ofTimes.add(this); }      // (one may watch for several, each asked for by itself)
   disconnect() { say('disconnect PerformanceObserver'); ofTimes.delete(this); }
   takeRecords() { return []; }
 }
 /** Those who watch for entries of that type are told of these. */
-export function tellTimes(type, entries) { for (const one of ofTimes) if (one.type_ === type && entries.length) guarded(one.fn_, { getEntries: () => entries }, one); }
+export function tellTimes(type, entries) { for (const one of ofTimes) if (one.types_.has(type) && entries.length) guarded(one.fn_, { getEntries: () => entries }, one); }
 
 /** How busy the processor is, which Chrome on a computer tells: at its ease, and it stays so. */
 export class PressureObserver {

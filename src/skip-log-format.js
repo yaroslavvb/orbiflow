@@ -1119,7 +1119,7 @@ export function formatFidelityAndDiagnostics({
   gpuMetrics: rawGpuMetrics, firstInteractionMs = null, firstInteractionToHandoffMs = null,
   firstInteractionToShownMs = null, firstInteractionMissingReason = null,
   inputToHandoffMs = undefined, inputToShownMs = undefined,
-  tabReturnMs = null, surfaceDiag = null, blankProbes = null,
+  tabReturnMs = null, pressMs = null, pressToPictureMs = null, surfaceDiag = null, blankProbes = null,
   deltaFrames = null, deltaSkips = null, pacerDivOverride = null, drawHzOverride = null,
   min1sFps = null, verySlowFrames = 0, stallCount = 0, maxStallMs = 0,
   onsetSkips = 0, onsetWorstMs = 0, webkitBegunLate = 0,
@@ -1241,7 +1241,7 @@ export function formatFidelityAndDiagnostics({
   const firstIntShown = round1OrNull(firstInteractionToShownMs);
   const diagInputToHandoff = round1OrNull(inputToHandoffMs !== undefined ? inputToHandoffMs : firstInteractionToHandoffMs);
   const diagInputToShown = round1OrNull(inputToShownMs !== undefined ? inputToShownMs : firstInteractionToShownMs);
-  const tabRetVal = round1OrNull(tabReturnMs);
+  const tabRetVal = round1OrNull(tabReturnMs), pressVal = round1OrNull(pressMs), pressPictureVal = round1OrNull(pressToPictureMs);
 
   const hasFirstDrawField = firstIntDraw !== null || firstIntHandoff !== null || firstIntShown !== null || Boolean(firstInteractionMissingReason);
   const diagnostics = {
@@ -1277,6 +1277,7 @@ export function formatFidelityAndDiagnostics({
       },
     } : {}),
     ...(tabRetVal !== null ? { tabReturnMs: tabRetVal } : {}),
+    ...(pressVal !== null ? { pressMs: pressVal } : {}), ...(pressPictureVal !== null ? { pressToPictureMs: pressPictureVal } : {}),
     ...(surfaceDiag && typeof surfaceDiag === 'object' ? { surface: surfaceDiag } : {}),
     ...(uiState ? { ui: uiState } : {}), ...(prevView ? { prevView } : {}),
     ...(zoomRange ? { zoomRange } : {}), ...(playSummary ? { play: playSummary } : {}), ...(lastPaint ? { lastPaint } : {}),

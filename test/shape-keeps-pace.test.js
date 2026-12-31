@@ -18,6 +18,7 @@ import { CanvasRenderingContext2D } from '../tools/lib/page-twin/canvas2d.mjs';
 import { WebGL2RenderingContext } from '../tools/lib/page-twin/card.mjs';
 import { ACTS, emptyHand } from '../tools/lib/page-twin/hand.mjs';
 import { log } from '../tools/lib/page-twin/log.mjs';
+import { tellTimes } from '../tools/lib/page-twin/observers.mjs';
 import { placeOf, withoutName } from '../tools/lib/page-twin/play.mjs';
 import { closePage, frame, openPage } from '../tools/lib/page-twin/window.mjs';
 import { world } from '../tools/lib/page-twin/world.mjs';
@@ -172,6 +173,27 @@ test('with the fault of before put back the page counts what is left out, and st
     await some(120);
     const was = missed(), { skips } = world.window.orbiflow.sync.get(), had = await some(60);
     assert.deepEqual([had.replaceAll('#', '').length, missed() - was, world.window.orbiflow.sync.get().skips - skips], [30, 30, 0], `${device} at ${hz} Hz, a second of it: ${had}`);
+    closePage();
+  }
+});
+
+test('and a press of the Surface\'s tab says in the visit\'s next episode how long it held the page, and how long it was until the Surface had a picture', async () => {
+  const html = withoutName(builtPage());
+  for (const [device, gives] of [['laptop', true], ['pixel-10', false]]) {
+    log.lines.length = log.looked.length = 0;
+    await openPage(html, placeOf({ device, address: '#k=3333&print=jets', theme: 'dark', person: true, live: true, answered: true })); emptyHand();
+    await some(150);
+    const at = world.now, was = world.window.orbiflow.skipLog.list().length;
+    ACTS.click({ on: '#tab-surface' });
+    if (gives) tellTimes('event', [{ entryType: 'event', name: 'click', startTime: at, processingStart: at + 1.5, processingEnd: at + 21, duration: 40 }]);
+    let steps = 0;
+    do { await step(); steps++; } while (!drawn && steps < 100);
+    assert.ok(drawn, `${device}: the Surface has a picture`);
+    await some(40);
+    const { diagnostics } = world.window.orbiflow.skipLog.flush('manual'), closed = world.window.orbiflow.skipLog.list().slice(was);
+    assert.equal(diagnostics.pressMs, gives ? 19.5 : undefined, `${device}: the click's own time`);
+    assert.ok(Math.abs(diagnostics.pressToPictureMs - steps * STEP) <= STEP + 0.1, `${device}: ${diagnostics.pressToPictureMs} ms to the first picture, which came ${steps} sixtieths after the press`);
+    assert.ok(closed.length >= 2 && !('pressToPictureMs' in closed[0].diagnostics), 'and not in the episode that the press closed');
     closePage();
   }
 });
