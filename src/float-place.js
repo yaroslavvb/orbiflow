@@ -10,6 +10,7 @@
 
 import { calmMotion } from './browser.js';
 import { clamp } from './gl-math.js';
+import { stampOf } from './release.js';
 
 /** Do two rectangles overlap, or stand nearer than `gap`? */
 export const overlaps = (a, b, gap = 0) => a.l < b.r + gap && a.r > b.l - gap && a.t < b.b + gap && a.b > b.t - gap;
@@ -217,22 +218,77 @@ export function dismissOutside(down, tap) {
 /** A press outside the card and off its key (which shuts it itself): Play's card and Time + Color's go as it comes down. */
 export const outsideOf = (target, card, key) => !card.contains(target) && !(key && key.contains(target));
 
-/** The page is scrolled by what of a list under the bar, `el`, hangs below the window, the bar staying in sight. */
-export function scrollIntoSight(el, still) {
-  const over = el.getBoundingClientRect().bottom + 6 - (window.innerHeight - footOf(document));
-  const by = Math.round(Math.min(over, el.parentElement.getBoundingClientRect().top - 4));
-  if (!(by > 0)) return;
+/** A second tap that comes sooner than this after the first, ms, is no choice among what has come under the finger; nor is one a little later on the bare ground of a sheet that lies over the page. */
+const TWICE_MS = 600, LATE_MS = 1500;
+/**
+ * Tapped twice at one place a key opens and shuts, and nothing else is pressed. What a key opens leaves it free, or under the finger, wherever there is room for that. A sheet that lies over the page has none (the book and
+ * Time + Color on a phone, the (i) there and on an iPad held upright), nor has a list while it slides in, and the scissors on a phone take the bar up with them: the second tap landed on what had come, and chose it. So for TWICE_MS the
+ * place of a key that has opened something presses that key still, whatever lies there by then. Every key that says whether it is open (aria-expanded) has it, by a press and by a hold. A tap that comes later is one on what is seen there.
+ */
+export function ownPlaces(win = window) {
+  const isOpen = (key) => key.getAttribute('aria-expanded') === 'true', within = (b, ev) => ev.clientX >= b.l - 4 && ev.clientX <= b.r + 4 && ev.clientY >= b.t - 4 && ev.clientY <= b.b + 4;
+  let last = null, taken = null, until = 0;                 // (last: the shut key that was pressed last, where it stood, and since when what it opened has been there; taken: the same, while a tap that is its own is down; until: that tap's click is nobody's)
+  const drop = (ev) => { ev.preventDefault(); ev.stopImmediatePropagation(); };
+  win.addEventListener('pointerdown', (ev) => {
+    const was = last, key = ev.target?.closest?.('[aria-expanded]');
+    last = taken = null; until = 0;
+    if (ev.isPrimary === false) return;
+    const lies = onKey(ev.target), most = !lies && ev.target?.closest?.('dialog, .tc-pop') ? LATE_MS : TWICE_MS;
+    if (was?.isUp && stampOf(ev) - was.at <= most && within(was.box, ev) && !was.key.contains(ev.target) && isOpen(was.key)) {
+      taken = { ...was, id: ev.pointerId };
+      if (lies) drop(ev);                                    // (on bare ground it may be a pull that begins there, and whoever hears those does)
+      return;
+    }
+    if (key && !isOpen(key)) last = { key, box: boxOf(key), at: 0, isUp: false, id: ev.pointerId };
+  }, true);
+  win.addEventListener('pointerup', (ev) => {
+    if (last && ev.pointerId === last.id) { last.at = stampOf(ev); last.isUp = true; }
+    if (!taken || ev.pointerId !== taken.id) return;
+    const { key, box } = taken;
+    taken = null; until = stampOf(ev) + 400;
+    if (within(box, ev)) key.click();
+  }, true);
+  win.addEventListener('pointercancel', () => { last = taken = null; }, true);
+  win.addEventListener('click', (ev) => {
+    // (the browser's own click for such a tap comes a moment after, and asks anew what lies there: the key itself, now that all is shut. The key's comes from here, and is not the browser's)
+    if (ev.isTrusted !== false && stampOf(ev) <= until) { until = 0; drop(ev); return; }
+    // (what the press has opened is there once it has been worked through: the scissors take half a second on a surface with many cuts)
+    const it = last;
+    if (it?.key.contains(ev.target)) setTimeout(() => { it.at = Math.max(it.at, performance.now()); });
+  }, true);
+  win.addEventListener('contextmenu', (ev) => { if (taken) drop(ev); }, true);
+}
+
+/** The page goes up by `by` px, and has the room for it at its foot, under `el`. */
+function pageUp(el, by, still) {
   const room = document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
   if (by > room) el.style.marginBottom = Math.ceil(by - room) + 'px';
   window.scrollBy({ top: by, behavior: still ? 'auto' : 'smooth' });
+}
+/** The page is scrolled by what of a list under the bar, `el`, hangs below the window, the bar staying in sight. key: the one that opened it goes up by half of itself at the most, and stays under the finger. */
+export function scrollIntoSight(el, still, key = null) {
+  const over = el.getBoundingClientRect().bottom + (key ? 0 : 6) - (window.innerHeight - footOf(document));
+  const by = Math.round(Math.min(over, el.parentElement.getBoundingClientRect().top - 4, key ? key.offsetHeight / 2 : Infinity));
+  if (by > 0) pageUp(el, by, still);
+}
+/**
+ * `change` unrolls something over `key`, or rolls it up, in the list `el`: the list goes along, or where it has all of its height the page, and the key stays where it is in the window, under the finger that has pressed it.
+ */
+export function changeOver(el, key, change) {
+  const topOf = () => key.getBoundingClientRect().top, was = topOf();
+  change();
+  el.style.marginBottom = '';
+  if (el.scrollHeight > el.clientHeight + 1) el.scrollTop += topOf() - was;
+  const by = topOf() - was;
+  if (Math.abs(by) > 0.5) pageUp(el, by, true);
 }
 
 /**
  * A list that stands in the page, under the bar that opens it (the prints' on a phone, as the views' has from the
  * first, views-stand.js): it slides open and shut, and the page is scrolled by what of it hangs below the window, the
- * bar staying in sight. `inPage()` says whether the list stands in the page now, or floats, as its styles have it.
+ * bar staying in sight, and its key under the finger. `inPage()` says whether the list stands in the page now, or floats, as its styles have it.
  */
-export function createDrawer(el) {
+export function createDrawer(el, key = null) {
   const still = calmMotion();
   let timer = 0;
   const plain = () => { clearTimeout(timer); timer = 0; el.style.transition = ''; el.style.maxHeight = ''; };
@@ -243,7 +299,7 @@ export function createDrawer(el) {
     const was = open ? begun : onWay();
     plain();
     const tall = el.getBoundingClientRect().height, from = open ? Math.min(was, tall) : was || tall, to = open ? tall : 0, ms = open ? 180 : 150;
-    const done = () => { plain(); if (open) scrollIntoSight(el, still); else { el.hidden = true; el.style.marginBottom = ''; } };
+    const done = () => { plain(); if (open) scrollIntoSight(el, still, key); else { el.hidden = true; el.style.marginBottom = ''; } };
     if (still || !(tall > 1)) { done(); return; }
     el.style.transition = 'none'; el.style.maxHeight = from + 'px';
     void el.offsetHeight;                                  // (the start is laid out before the run is asked for)

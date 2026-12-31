@@ -1,0 +1,148 @@
+// The room of a closed figure under the key that stands over it, "Unfold!" (src/key-room.js). A figure is fitted into all of its pane, and the key at the top of that lay over the top corner of ∗333, ∗237, 22222 and their kind with the sign of the
+// corner, over the rim of ∗∗ and the top of the ball: found on Wed 30 Dec 2026 at his phone's size. What he likes about how large a figure is and where it stands is to stay, so most of these say what does not move.
+//
+// The rule first, then the stage by it, on a card that draws nothing. What is seen of it is asked in a browser: tools/check/ui/what-a-finger-opens-hides-nothing-of-what-it-is-for.mjs.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ALL_ROOM, roomUnderKey } from '../src/key-room.js';
+import { createStage3 } from '../src/gl3.js';
+import { createFigureMesh } from '../src/gl3-figure.js';
+import { build } from '../src/figure-layout.js';
+import { pose } from '../src/figure.js';
+import { cutsOf, makeModel, parseSignature, piecesOf } from '../src/model.js';
+import { createMotionPacer } from '../src/vendor/motion/motion-60hz.js';
+import { fakeClock } from './_clock.js';
+import { swapGlobals } from './_dom.js';
+import { createProxyMockGl } from './_gl-mock.js';
+
+/** His phone upright: the figure's pane, and the key in it. */
+const PANE = { key: [149, 8, 272, 50], mid: [210.5, 210.5], high: 421 };
+/** A figure of straight edges from point to point. */
+const shape = (...points) => ({ edges: (tell) => points.forEach((p, i) => { const q = points[(i + 1) % points.length]; tell(...p, ...q); }), lowest: () => Math.max(...points.map(([, y]) => y)) });
+/** What stands under the key, or nearer to its lower side than `gap`, of points and discs of a figure in its room. */
+function under({ key, mid }, { size, down }, { points = [], rounds = [], signs = [] }, gap = 0) {
+  const half = (key[2] - key[0]) / 2, to = key[3] - mid[1] + gap - 1e-9;
+  return [...points.filter(([x, y]) => Math.abs(size * x) < half && size * y + down < to), ...rounds.filter(([x, y, r]) => Math.abs(size * x) < half && size * (y - r) + down < to),
+    ...signs.filter(([x, y, w, h]) => Math.abs(size * x) - w < half && size * y - h + down < to)];
+}
+
+test('a figure that the key does not lie over has all of its room, to the pixel, however near the key it comes', () => {
+  const key = PANE.key[3] - PANE.mid[1];                                                      // (the key's lower side, from the figure's middle)
+  for (const [what, figure] of Object.entries({
+    'a triangle one pixel below it': shape([0, key + 1], [180, 150], [-180, 150]),
+    'one that goes under it by less than a pixel': shape([0, key - 0.6], [180, 150], [-180, 150]),
+    'a ball that ends right under it': { rounds: [[0, 0, -key]] },
+    'one with two horns, to the left and to the right of it': shape([-120, -195], [0, -100], [120, -195], [0, 190]),
+    'a sign beside it': { ...shape([0, -90], [90, 90], [-90, 90]), signs: [[90, -185, 12, 12]] },
+    'nothing at all': {},
+  })) assert.equal(roomUnderKey({ ...PANE, ...figure }), ALL_ROOM, what);
+});
+
+test('one that it covers goes down by as little as clears it, and is as large as it was', () => {
+  const points = [[0, -200], [178, 103], [-178, 103]], room = roomUnderKey({ ...PANE, ...shape(...points) });
+  assert.equal(room.size, 1);
+  assert.ok(Math.abs(room.down - (PANE.key[3] + 5 - PANE.mid[1] + 200)) < 1.01, `${room.down} px down: five px are left between them`);
+  assert.deepEqual(under(PANE, room, { points }), []);
+  // (an edge that goes by under the key's corner counts there, and not at its own ends)
+  const slope = [[-200, -60], [0, -200], [200, -60], [0, 130]], by = roomUnderKey({ ...PANE, ...shape(...slope) });
+  assert.deepEqual(under(PANE, by, { points: Array.from({ length: 81 }, (_, i) => [-80 + 2 * i, -200 + (140 * Math.abs(-80 + 2 * i)) / 200]) }), []);
+  // (and a key that stands to one side of the middle has as much room there)
+  const aside = { ...PANE, key: [250, 8, 374, 50] };
+  assert.deepEqual(roomUnderKey({ ...aside, ...shape([90, -200], [130, 130], [-130, 130]) }), { size: 1, down: 44.5 });
+});
+
+test('where the pane has no room for that below, it is smaller too, by as little as does it: a ball that fills it, on his phone on its side', () => {
+  const side = { key: [239, 8, 361, 50], mid: [300, 171], high: 342 }, ball = { rounds: [[0, 0, 168]] }, room = roomUnderKey({ ...side, ...ball });
+  assert.ok(room.size < 1 && room.size >= 0.8, `${room.size} of its size`);
+  assert.deepEqual(under(side, room, ball), []);
+  assert.ok(side.mid[1] + room.down + 168 * room.size <= 342 * 0.97 + 1e-6, 'and all of it is in the pane');
+  const more = { size: room.size + 0.005 };
+  assert.ok(50 + 5 - 171 + 168 * more.size > 342 * 0.97 - 171 - 168 * more.size, 'one step larger would not do');
+});
+
+test('a sign keeps its size in a smaller figure, and comes clear as the figure does', () => {
+  const sign = [[0, -180, 14, 14]], points = [[0, -155], [150, 130], [-150, 130]], room = roomUnderKey({ ...PANE, ...shape(...points), signs: sign });
+  assert.ok(room.size === 1 && room.down > 0, JSON.stringify(room));
+  assert.deepEqual(under(PANE, room, { points, signs: sign }), []);
+});
+
+test('figures at random: none is under the key afterwards that has the room, none is moved that was clear, and one that moves is a pixel or so from the key', () => {
+  let seed = 11;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646, R = (a, b) => a + (b - a) * rnd();
+  let moved = 0, smaller = 0;
+  for (let n = 0; n < 400; n++) {
+    const points = Array.from({ length: 3 + Math.floor(R(0, 5)) }, (_, i, all) => { const a = R(0, 2 * Math.PI), r = R(100, 205); return [r * Math.cos(a), r * Math.sin(a)]; }).sort((p, q) => Math.atan2(p[1], p[0]) - Math.atan2(q[1], q[0]));
+    const dense = points.flatMap((p, i) => { const q = points[(i + 1) % points.length]; return Array.from({ length: 200 }, (_, k) => [p[0] + ((q[0] - p[0]) * k) / 200, p[1] + ((q[1] - p[1]) * k) / 200]); });
+    const room = roomUnderKey({ ...PANE, ...shape(...points) }), was = under(PANE, ALL_ROOM, { points: dense }, -1);
+    if (!was.length) { assert.ok(room === ALL_ROOM || room.down <= 7.1, `clear of it, and moved by ${room.down}`); continue; }
+    moved++; if (room.size < 1) smaller++;
+    if (room.size > 0.8) assert.deepEqual(under(PANE, room, { points: dense }), [], JSON.stringify([points, room]));
+    if (room.size === 1) assert.ok(under(PANE, { ...room, down: room.down - 7.1 }, { points: dense }).length > 0, 'by as little as does it');
+  }
+  assert.ok(moved > 60 && smaller > 0, `${moved} moved, ${smaller} of them smaller`);
+});
+
+// ---------------------------------------------------------------------------------------------- the stage
+
+const DECO = { color: () => [0.9, 0.6, 0], name: () => '', order: () => 0, port: () => null, twisting: null, selected: new Set(), loop: null, cutNo: () => '', cutSide: () => -1, guest: false };
+/** The Surface's stage in his phone's pane, by a clock turned by hand. `put(sig)` lays a closed figure; `key` is where the key stands, and `tell()` says that it has come, gone or moved; `top()`: the highest that the figure is seen under the key, px. */
+function stage({ calm = false } = {}) {
+  const clock = fakeClock({ now: 1000 }).install(['timers', 'performance', 'frames']), page = swapGlobals({ window: { devicePixelRatio: 1, addEventListener() {}, matchMedia: () => ({ matches: calm, addEventListener() {} }) } });
+  const heard = {}, gl = createProxyMockGl(), rect = { left: 11, top: 104, width: 421, height: 421 };
+  const canvas = gl.canvas = { width: 0, height: 0, style: {}, clientWidth: 421, clientHeight: 421, getContext: (kind) => (kind === 'webgl2' ? gl : null), addEventListener(type, fn) { (heard[type] ??= []).push(fn); }, setAttribute() {}, setPointerCapture() {}, getBoundingClientRect: () => rect };
+  const T = { key: PANE.key, mesh: null }, S = createStage3(canvas, null, { loop: { request() {} }, pacer: createMotionPacer({ rate: '60hz' }), keyOver: () => T.key });
+  let beat = clock.now();
+  return Object.assign(T, {
+    S, end() { page.restore(); clock.uninstall(); }, tell() { S.invalidateRect(); S.request(); },
+    put(sig) {
+      const m = makeModel(parseSignature(sig)), v = { orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) }, P = pose(build(v), v); T.mesh = createFigureMesh();
+      S.setPose(P, DECO); S.setCuff(false, true); S.frame(P.centre, P.radius, true); T.mesh.clear(); T.mesh.lay(P, { ...DECO, openCusps: true }, S.theme, { cuff: 0, coarse: false, printed: null, bare: null, tubeLines: [] }); S.request();
+    },
+    frame() { const to = beat + 1000 / 60; clock.tick(to - clock.now()); beat = to; return S.tick(clock.now(), { draw: true, stepSec: 1 / 60 }); },
+    say(type, [clientX, clientY]) { for (const fn of heard[type] || []) fn({ type, target: canvas, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: clientX + 11, clientY: clientY + 104, button: 0, buttons: type === 'pointerup' ? 0 : 1, timeStamp: clock.now(), preventDefault() {}, stopPropagation() {} }); },
+    top() { let y = Infinity; for (let i = 0; i < T.mesh.pn; i++) { const o = 12 * i, q = S.project([T.mesh.pverts[o], T.mesh.pverts[o + 1], T.mesh.pverts[o + 2]]); if (q && Math.abs(q.x - 210.5) < 61.5 && q.y < y) y = q.y; } return y; },
+  });
+}
+const on = (more, act) => { const T = stage(more); try { return act(T); } finally { T.end(); } };
+
+test('the stage puts a closed figure clear of the key from its first picture on, and leaves one alone that the key does not cover', () => {
+  let went = 0;
+  for (const sig of ['oooo', '*333', '*237', '2*', '*222', 'o33', 'oof', 'ff', 'o', '22222', '532', '*532', '3333', '632', 'ooo', 'xx', '*642']) {
+    const free = on({}, (T) => { T.key = null; T.put(sig); T.frame(); T.frame(); return T.top(); });
+    on({}, (T) => {
+      T.put(sig); T.frame(); T.frame(); const top = T.top(), room = T.S.keyRoom();
+      if (free < PANE.key[3] - 1) { went++; assert.ok(top > PANE.key[3] && top < PANE.key[3] + 30, `${sig}: from ${free.toFixed(0)} px to ${top.toFixed(0)}`); }
+      else if (room.down === 0) assert.ok(Math.abs(top - free) < 0.01 && room.size === 1, `${sig}: ${free} and ${top}`);
+      for (let i = 0; i < 40; i++) T.frame();
+      assert.ok(Math.abs(T.top() - top) < 0.6, `${sig} stands where it stood in its first picture`);
+    });
+  }
+  assert.equal(went, 9, 'of them would lie under it');
+});
+
+test('a figure in sight goes to its new room by and by as its key comes, or goes: under the scissors and out of them; and at once where the reader asks for less motion', () => {
+  for (const calm of [false, true]) on({ calm }, (T) => {
+    T.put('oooo'); T.frame(); T.frame();
+    const at = T.top(), ways = [[null, 'goes'], [PANE.key, 'comes']];
+    for (const [key, does] of ways) {
+      T.key = key; T.tell();
+      const tops = [T.top()]; for (let i = 0; i < 40; i++) { T.frame(); tops.push(T.top()); }
+      const steps = tops.slice(1).map((y, i) => Math.abs(y - tops[i])), most = Math.max(...steps), all = Math.abs(tops.at(-1) - tops[0]);
+      assert.ok(all > 15, `it ${does}: the figure goes ${all.toFixed(1)} px`);
+      assert.ok(calm ? most > 0.99 * all : most < 0.12 * all, `it ${does}, ${calm ? 'less motion' : 'as a rule'}: ${most.toFixed(1)} px in one picture of ${all.toFixed(1)}`);
+      assert.equal(steps.at(-1), 0, 'and it is there');
+    }
+    assert.ok(Math.abs(T.top() - at) < 0.01, 'the key back, it stands where it stood');
+  });
+});
+
+test('another surface stands clear of the key at once, and a hand that turns the figure moves nothing of its room', () => {
+  on({}, (T) => {
+    T.put('3333'); T.frame(); T.frame(); T.put('oooo'); T.frame(); const first = T.top(); for (let i = 0; i < 40; i++) T.frame();
+    assert.ok(first > PANE.key[3] && Math.abs(T.top() - first) < 0.6, `its first picture has it at ${first.toFixed(1)} px, and the last at ${T.top().toFixed(1)}`);
+    const room = JSON.stringify(T.S.keyRoom()), q = T.S.camera().q.slice();
+    T.say('pointerdown', [200, 250]); for (let i = 1; i <= 20; i++) { T.say('pointermove', [200 + 6 * i, 250 + 2 * i]); T.frame(); assert.equal(JSON.stringify(T.S.keyRoom()), room); }
+    T.say('pointerup', [320, 290]); for (let i = 0; i < 60; i++) T.frame();
+    assert.notDeepEqual(T.S.camera().q, q, 'the hand has turned it'); assert.equal(JSON.stringify(T.S.keyRoom()), room);
+  });
+});

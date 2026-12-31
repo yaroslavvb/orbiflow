@@ -1,4 +1,5 @@
-// print-menu-place.js — how tall the open list of prints may be (page-print-menu.js), and when it stands in two columns.
+// print-menu-place.js — how tall the open list of prints may be (page-print-menu.js), when it stands in two columns, and how close
+// its lines stand on a phone.
 
 import { footOf } from './float-place.js';
 
@@ -33,6 +34,33 @@ export function computePrintMenuLayout({
     }
   }
   return { compact: false, maxHeight: null };
+}
+
+/**
+ * How close the lines of the list stand on a phone, `form` (page.css, data-tight): 0 as they have the most room; 1 with more names to a row and the settings each a row of its own; 2 with two settings to a row; 3 with both lower than a
+ * finger has them elsewhere, in the lowest window alone. The first in which all of it is in the window with the bar no more than half its key higher: the page slides up under a list that is longer (float-place.js, scrollIntoSight), and
+ * what stood under the finger then was another print. A second tap, to shut the list of the Jets, took Draw or Pants, or pulled the nozzle, until Wed 30 Dec 2026. (The list of the views goes by the same half: views-stand.js.)
+ * tall(form): how tall it is so;  room: from where it begins to the window's foot;  slides: how far the page may go up for it
+ */
+export function tightForm({ forms = 0, tall, room, slides = 0 }) {
+  for (let form = 0; form < forms; form++) if (tall(form) <= room + slides) return form;
+  return forms;
+}
+/** The open list `menu` in the form that has room under the bar of its `key`. inPage: it is a drawer of the page, which slides up for it. */
+export function tightenPrintMenu(menu, key, inPage) {
+  const forms = Number(getComputedStyle(menu).getPropertyValue('--prints-forms')) || 0, set = (form) => { if (form) menu.dataset.tight = String(form); else delete menu.dataset.tight; };
+  set(0);
+  if (!forms) return;
+  const room = window.innerHeight - footOf(document) - menu.getBoundingClientRect().top;
+  set(tightForm({ forms, room, slides: inPage ? key.offsetHeight / 2 : 0, tall(form) { set(form); return menu.scrollHeight; } }));
+}
+
+/**
+ * Does the open list go on below its foot, by more than the edge of its last row? It fades there then (page.css, data-goes-on): with the scissors on the phone's ended between two rows, evenly, and the settings below seemed to be gone,
+ * until Wed 30 Dec 2026.
+ */
+export function marksRest(menu) {
+  if (menu.scrollHeight - menu.scrollTop - menu.clientHeight > 10) menu.dataset.goesOn = '1'; else delete menu.dataset.goesOn;
 }
 
 /** An open list that floats, `menu`, is held within the window. key: the key in the bar that opened it. */

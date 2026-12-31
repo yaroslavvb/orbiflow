@@ -12,6 +12,8 @@ import { escHtml, kindOfCut } from './cut-card.js';
 import { isFixedCut } from './page-ask.js';
 import { nameOfPrint } from './page-print-menu.js';
 
+/** The sentences of a line, each with its full stop. */
+const sentencesOf = (line) => line.replace(/\. (?=[A-Z])/g, '.\n').split('\n');
 /** What the scissors say on a surface that has nothing to cut and nothing to adjust (they are gray there). */
 const RIGID_SAYS = 'No adjustable parameters';
 
@@ -60,7 +62,7 @@ export function createPageWords({ page, ask, parts, dom: { $, iosGuest, cutBtnEl
 
   const sub3El = $('sub3'), statusEl = $('status'), cutBtn2 = $('cut2');
   // (what stands in the page's own lines now, so that a line is written only when it changes)
-  let sub3Html = null, statusHtml = null, statusTone = '', statusAuto = '', cutBtnFlash = false;
+  let sub3Html = null, status = null, statusHtml = null, statusTone = '', statusAuto = '', cutBtnFlash = false;
   let decTitle = null, decWhy = null;
 
   function cutName(id) {
@@ -137,10 +139,26 @@ export function createPageWords({ page, ask, parts, dom: { $, iosGuest, cutBtnEl
     //  neighbor.' ... this is unnecessary information. I, I don't need that completion. Keep it minimal." The
     //  surfaces near it are in its (i) card, about.js.)
     if (m.kind === 'B') return `<b>${escHtml((m.st.spec || {}).title || 'Bad orbifold')}.</b>`;
-    return (canCarve(m) ? carvedLine(m, page.view.feats.length, made, total) : rigidLine(m)) + printNote();
+    return canCarve(m) ? carvedLine(m, page.view.feats.length, made, total) : rigidLine(m);
   }
 
-  const putStatus = (html) => { if (statusHtml !== html) { statusHtml = html; statusEl.innerHTML = html; } };
+  /** line: its sentences;  note: what comes after them, whatever else has no room */
+  function putStatus(line, note = '') {
+    if (status && status.line === line && status.note === note) return;
+    status = { line, note };
+    fitLine();
+  }
+  /**
+   * The line has as many of its sentences as there is room for, and all of each. The phone's compact page has two lines for it (page.css, html.toy .status), and on every second surface it broke off there in the middle of a sentence, until
+   * Wed 30 Dec 2026. What has no room there is in the surface's (i) card (about-html.js, cutOn).
+   */
+  function fitLine() {
+    if (!status) return;
+    const said = sentencesOf(status.line), put = () => { const html = said.join(' ') + status.note; if (statusHtml !== html) statusEl.innerHTML = statusHtml = html; };
+    for (put(); said.length > 1 && statusEl.scrollHeight > statusEl.clientHeight + 1; put()) said.pop();
+  }
+  // (that page comes and goes with the scissors, and is as wide as the window)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fitLine).observe(statusEl);
   const putTone = (tone) => { if (statusTone !== tone) { statusTone = tone; statusEl.dataset.tone = tone; } };
   function say(text = null, tone = '') {
     const total = canCarve(page.view.m) ? Math.max(0, page.view.feats.length - 3) : 0;
@@ -149,13 +167,13 @@ export function createPageWords({ page, ask, parts, dom: { $, iosGuest, cutBtnEl
     const step = stepLine(made, total);
     if (sub3Html !== step) { sub3Html = step; sub3El.innerHTML = step; }
     if (text !== null) { putStatus(text); putTone(tone); }
-    else if (!statusHtml || statusAuto === '1' || statusEl.dataset.auto === '1') { putTone(''); putStatus(ownLine(made, total)); }
+    else if (!status?.line || statusAuto === '1' || statusEl.dataset.auto === '1') { putTone(''); putStatus(ownLine(made, total), page.view.m.kind === 'B' ? '' : printNote()); }
     const auto = text === null ? '1' : '0';
     if (statusAuto !== auto) { statusAuto = auto; statusEl.dataset.auto = auto; }
     syncFar();
   }
   /** Another surface is up: every line is written again. */
-  function forgetSaid() { sub3Html = null; statusHtml = null; statusTone = ''; statusAuto = ''; cutBtnFlash = false; }
+  function forgetSaid() { sub3Html = null; status = null; statusHtml = null; statusTone = ''; statusAuto = ''; cutBtnFlash = false; }
   /** What the page says by itself, said anew: a line about one cut (showCut) goes with it. */
   function sayAnew() { if (statusAuto === '0') say(''); say(); }
   /**

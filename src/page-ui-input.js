@@ -16,10 +16,12 @@ import { installKeyboard } from './page-keyboard.js';
 import { installPenTapNormalizer } from './page-pen.js';
 import { holdsAlt } from './place-hand.js';
 import { wheelIsPinch, wheelModHeld } from './wheel-route.js';
+import { ownPlaces } from './float-place.js';
 
 /** Two that hear one thing hear it in the order they stand in here. */
 export function installPageInputListeners({ page, ask, parts, dom }) {
   const all = { page, ask, parts, dom };
+  ownPlaces();
   handsOnPane(all);
   handsOnWindow(all);
   pinchesBesidePicture(all);

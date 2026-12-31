@@ -82,7 +82,9 @@ html.no-topline .fps-row { display: none; }
 .custom-field[data-cost="1"] .custom-in { padding-right: var(--cost-pad, 84px); }
 .custom-in::placeholder { color: var(--faint); }
 .custom-in[data-on="1"] { box-shadow: inset 0 0 0 1.5px var(--accent); background: var(--accent-soft); }
-.custom-pop { position: absolute; left: 0; top: calc(100% + 3px); z-index: 20; box-sizing: border-box; max-width: calc(100% - 52px); margin: 0; padding: 6px 10px; border: 1px solid var(--hairline); border-radius: 8px; background: var(--ground); box-shadow: 0 6px 20px rgba(0,0,0,0.14); font-size: 13.5px; color: var(--warn); }
+/* What is wrong with a name, for as long as he is at the field (page-sig-field.js). A press goes through it to the key below; and over the Surface it stands under that one's keys, which are at the top of the picture. */
+.custom-pop { position: absolute; left: 0; top: calc(100% + 3px); z-index: 20; box-sizing: border-box; max-width: calc(100% - 52px); margin: 0; padding: 6px 10px; border: 1px solid var(--hairline); border-radius: 8px; background: var(--ground); box-shadow: 0 6px 20px rgba(0,0,0,0.14); font-size: 13.5px; color: var(--warn); pointer-events: none; }
+.ctrl-bar[data-main="surface"] .custom-pop { top: calc(100% + 64px); }
 .sig-pad { display: none; }
 @media (pointer: coarse) {
   .custom-in { font-size: 16px; }
@@ -137,6 +139,8 @@ html.no-topline .fps-row { display: none; }
 .print-opt[data-away="1"] { display: none; }
 .print-menu { position: absolute; right: 6px; bottom: calc(100% + 6px); z-index: 6; min-width: 224px; max-width: calc(100% - 12px); max-height: min(600px, calc(100dvh - 84px)); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 2px; padding: 5px; border: 1px solid var(--hairline); border-radius: 10px; background: var(--ground); color: var(--ink); box-shadow: 0 8px 28px rgba(0,0,0,0.16); }
 .print-menu > * { flex-shrink: 0; }
+/* (one that goes on below its foot goes out there: print-menu-place.js, marksRest) */
+.print-menu[data-goes-on]::after { content: ""; position: sticky; bottom: 0; z-index: 1; grid-column: 1 / -1; flex: none; height: 34px; margin-top: -36px; background: linear-gradient(transparent, var(--ground) 80%); pointer-events: none; }
 .print-opt { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--ink); font-size: 14.5px; line-height: 1.25; font-weight: 500; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .print-pair { display: flex; align-items: stretch; gap: 0; flex: none; width: 100%; min-width: 0; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--hairline); overflow: hidden; }
 :where(.print-menu[data-all="1"]) .print-pair > .print-opt { border-radius: 0; }
@@ -338,8 +342,36 @@ html[data-tabbed] :is(#stage3:has(> #c3:focus-visible), #stage2:has(> #p2:focus-
   .print-menu .print-visc { margin-top: 0; padding: 2px 2px 0; border-top-color: var(--hairline); }
   .print-menu .print-visc + .print-visc { border-top-color: transparent; padding-top: 0; }
   .print-menu .print-visc input[type="range"] { min-width: 48px; }
-  html:not(.toy) .print-menu { position: static; max-height: none; border: 0; border-top: 1px solid var(--hairline); border-radius: 0; background: transparent; box-shadow: none; overflow: hidden; }
+  /* (where so long a list would push the bar with its key up from under the finger, or go on past the window's foot, the names stand closer, as many to a row as have room; then the settings two to a row; and all of it lower in
+     the lowest window alone: data-tight, print-menu-place.js. The one in front is told by its ground and its rim, and its tick stands in the corner) */
+  .print-menu { --prints-forms: 3; }
+  .print-menu[data-tight] { grid-template-columns: repeat(auto-fit, minmax(74px, 1fr)); gap: 3px 4px; padding: 3px 8px; }
+  .print-menu[data-tight] .print-opt { position: relative; grid-column: auto !important; padding: 0 2px; gap: 4px; font-size: 14px; }
+  .print-menu[data-tight="3"] .print-opt { min-height: 36px; }
+  .print-menu[data-tight] .print-name { flex: 0 1 auto; }
+  .print-menu[data-tight] .print-chk { position: absolute; left: 3px; top: 2px; width: 9px; height: 9px; }
+  .print-menu[data-tight] .print-opt[aria-checked="true"] .print-chk::before { font-size: 9px; }
+  .print-menu[data-tight] .print-pair { display: contents; }
+  .print-menu[data-tight][data-all="1"] .print-pair > .print-opt { border: 0; border-radius: 8px; background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hairline); }
+  .print-menu[data-tight][data-all="1"] .print-pair > .print-opt[aria-checked="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .print-menu[data-tight] .print-rows { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 14px; border-top: 1px solid var(--hairline); }
+  .print-menu[data-tight] .print-rows > *, .print-menu[data-tight] #jet-style-toggle, .print-menu[data-tight] #jet-style-panel { grid-column: 1 / -1; }
+  .print-menu[data-tight] :is(.print-visc, #jet-style-toggle) { padding: 0 2px; border-top: 0; }
+  .print-menu[data-tight="3"] :is(.print-visc, #jet-style-toggle) { min-height: 34px; }
+  .print-menu[data-tight="3"] .print-visc input[type="range"] { height: 34px; }
+  .print-menu[data-tight] #print-wells:has(~ .jet-style:not([hidden])), .print-menu[data-tight] #print-wells:not([hidden]) ~ .jet-style > #jet-style-toggle, .print-menu:is([data-tight="2"], [data-tight="3"]) :is(#print-nozzle, #print-visc) { grid-column: auto; }
+  /* (it does not scroll itself, and a finger on it moves the page as anywhere: "contain" holds that back on such a box too, in Chrome since 144) */
+  html:not(.toy) .print-menu { position: static; max-height: none; border: 0; border-top: 1px solid var(--hairline); border-radius: 0; background: transparent; box-shadow: none; overflow: hidden; overscroll-behavior: auto; }
   html:not(.toy) .views-note[data-form="list"] .views-in { padding: 5px 6px 6px; }
+}
+/* (on a phone, held either way, Turbulence unrolls over its key and not under it: the list or the page goes up by as much, and the key stays under the finger that is to roll it up again. Under it, all of it was past the window's foot, the
+   key went up out of the hand, and a second tap pulled a slider) */
+@media (max-width: 599px), (min-width: 640px) and (max-height: 440px) and (pointer: coarse) {
+  .print-menu { --unrolls: up; }
+  .print-rows > .jet-style { display: contents; }
+  .print-rows > .jet-style > #jet-style-panel { order: 1; }
+  .print-rows > #print-wells, .print-rows > .jet-style > #jet-style-toggle { order: 2; }
+  .print-rows > .jet-style > #jet-style-toggle { border-top: 1px solid var(--hairline); border-radius: 0; }
 }
 
 .win-bar .btn-icon:disabled { opacity: 0.4; cursor: default; }
@@ -383,7 +415,9 @@ html[data-tabbed] :is(#stage3:has(> #c3:focus-visible), #stage2:has(> #p2:focus-
 [data-third] .slot-main > .stage:not(.stage ~ .stage) { filter: brightness(1); background: var(--ground); border-radius: 7px 7px 0 0; }
 .slot-main > .stage > canvas { border-radius: 7px 7px 0 0; }
 .side { min-width: 0; display: flex; flex-direction: column; }
-.slot-small { position: absolute; left: -200vw; top: 0; width: 340px; height: 320px; visibility: hidden; pointer-events: none; }
+/* (out of sight it is fixed to the window, and no part of the page. It is as large as the big pane while the Surface wears a print (--worn), and stood in a column that begins under the keys: from 24 to 30 Dec 2026 the page was
+   some 160 px taller than the window for it, and one flick up on the panel, or two fingers on a trackpad over it, carried the title, the field and every key out at the top, with nothing on the screen to bring them back) */
+.slot-small { position: fixed; left: -200vw; top: 0; width: 340px; height: 320px; visibility: hidden; pointer-events: none; }
 .win .status-row { margin: 0; padding: 4px 8px 6px 10px; }
 .btn-icon.on-stage { position: absolute; right: 6px; top: 6px; z-index: 4; background: color-mix(in srgb, var(--ground) 78%, transparent); }
 @media (min-width: 900px) {
@@ -422,7 +456,9 @@ html[data-tabbed] :is(#stage3:has(> #c3:focus-visible), #stage2:has(> #p2:focus-
   html:not(.toy) .app .win-bar .tabs { display: flex; flex: none; width: clamp(74px, 100% - 212px, 94px); }
   html:not(.toy) .app .win-bar .tab { flex: 1 1 44px; min-width: 34px; padding: 0 4px; }
   html:not(.toy) .app .win-bar .btn-icon { flex: 0 1 38px; min-width: 30px; }
-  html:not(.toy) .app .custom-pop { position: static; max-width: none; margin: 6px 0 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  /* (why a name was refused: beside the field, over the picture, as on every wide window (below). Between the field and the pad it pushed the pad down with each sign that broke the name: until Wed 30 Dec 2026 fff, typed where
+     the keys had come up, was 33f on a phone on its side) */
+  html:not(.toy) .app .custom-pop { left: auto; right: calc(100% + 16px); top: 0; width: max-content; max-width: 300px; }
   html:not(.toy) .app .win-foot .print-menu { top: 50px; bottom: auto; right: 6px; max-height: min(480px, calc(100vh - 180px - var(--host-foot, 0px))); }
   @supports (height: 100dvh) { html:not(.toy) .app .win-foot .print-menu { max-height: min(480px, calc(100dvh - 180px - var(--host-foot, 0px))); } }
   html:not(.toy) .app .win-foot .print-menu[data-compact="1"] { left: 6px; right: 6px; min-width: 0; max-width: calc(100% - 12px); display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: row dense; gap: 1px 4px; }
@@ -445,7 +481,7 @@ html[data-tabbed] :is(#stage3:has(> #c3:focus-visible), #stage2:has(> #p2:focus-
       html:not(.toy) .app .win-foot .print-menu[data-all="1"]:not(:has(> [data-print="pants"][hidden])) > :is([data-print="quotient"], [data-print="pants"], [data-print="draw"]) { grid-column: span 2; padding: 6px; gap: 6px; }
       html:not(.toy) .app .win-foot .print-menu .print-visc { margin-top: 0; padding-top: 0; padding-bottom: 0; }
     }
-    html:not(.toy) .work[data-dec="1"] .slot-small { position: absolute; left: -200vw; top: 0; width: 340px; height: 320px; visibility: hidden; pointer-events: none; border: 0; margin: 0; }
+    html:not(.toy) .work[data-dec="1"] .slot-small { position: fixed; left: -200vw; top: 0; width: 340px; height: 320px; visibility: hidden; pointer-events: none; border: 0; margin: 0; }
     /* (out of sight, the pattern still paints the surface: a hidden canvas is not read) */
     html:not(.toy) .work[data-torus="paint"][data-dec="1"] .slot-small { --is: var(--worn, min(100vw, 580px)); --high: var(--worn-high, var(--is)); top: calc(-1 * var(--high)); width: var(--is); height: var(--high); visibility: visible; opacity: 0; }
     html:not(.toy) .ctrl-bar[data-main="surface"][data-dec="1"] .bar-keys { visibility: hidden; }
@@ -753,6 +789,10 @@ html.unf-open #cut, html.unf-open .bench, html.unf-open .cards { display: none; 
 .sv-board { position: absolute; left: 8px; top: 50px; z-index: 6; box-sizing: border-box; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 4px; max-width: min(378px, calc(100% - 16px)); max-height: calc(100% - 58px); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 5px; border: 1px solid var(--hairline); border-radius: 10px; background: var(--ground); color: var(--ink); box-shadow: 0 8px 28px rgba(0,0,0,0.16); transform-origin: 18px -24px; animation: sv-pop 140ms cubic-bezier(0.2, 0.7, 0.2, 1); }
 @keyframes sv-pop { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: none; } }
 .btn-sv[hidden], .sv-board[hidden], .slot-small .sv-star, #stage3[data-guest] > .sv-star, html.full .slot-main .sv-star, .slot-small .btn-sv, .slot-small .sv-board, #stage3[data-guest] > .btn-sv, #stage3[data-guest] > .sv-board, html.full .slot-main .btn-sv, html.full .slot-main .sv-board { display: none; }
+/* (where the picture has no room for a drawing beside it: under the bar, as the lists of the prints and of the views on a phone: page-surface-views.js, place) */
+.win-foot > .sv-board { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); left: 0; right: 0; top: calc(100% + 6px); max-width: none; transform-origin: 50% 0; }
+.win-foot > .sv-board > .sv-tile { width: auto; }
+.win-foot > .sv-board[data-low] .sv-pic { width: 46px; height: 46px; }
 .sv-tile { display: flex; flex-direction: column; align-items: center; gap: 3px; box-sizing: border-box; width: 88px; min-height: 44px; padding: 6px 4px 5px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform 90ms ease-out; }
 @media (hover: hover) { .sv-tile:hover { background: var(--card); } }
 .sv-tile:active { background: var(--card); transform: scale(0.96); }
@@ -1500,11 +1540,13 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
 @media (pointer: coarse) { .tc-chip { min-width: 34px; min-height: 40px; font-size: 15px; } .tc-row > .tc-chips .tc-chip:not(.tc-setchip) { min-width: 31px; padding: 0 4px; } .tc-setchip { padding: 0 10px; } .tc-gdiag { width: 19px; height: 19px; } .tc-lab { width: 62px; } .tc-tab { min-height: 40px; } .tc-foot { min-height: 40px; } .tc-key { min-height: 40px; } .tc-shut { width: 40px; height: 40px; } .tc-gen { min-height: 46px; } .tc-pchip { padding: 0 9px; } .tc-pdot { width: 11px; height: 11px; } .tc-any { min-height: 44px; } .tc-any input { width: 20px; height: 20px; } }
 
 /* Non-blocking shader compilation progress overlay */
-.shader-progress { position: absolute; left: 50%; bottom: max(16px, calc(12px + var(--lift, 0px))); z-index: 8; transform: translateX(-50%); width: min(320px, calc(100% - 28px)); padding: 10px 13px 11px; border: 1px solid var(--hairline); border-radius: 11px; background: var(--ground); color: var(--ink); box-shadow: 0 8px 28px rgba(0,0,0,0.18); pointer-events: none; opacity: 1; transition: opacity 0.18s ease; }
+.shader-progress { position: absolute; left: 50%; bottom: max(16px, calc(12px + var(--lift, 0px))); z-index: 8; transform: translateX(-50%); width: min(384px, calc(100% - 28px)); padding: 10px 13px 11px; border: 1px solid var(--hairline); border-radius: 11px; background: var(--ground); color: var(--ink); box-shadow: 0 8px 28px rgba(0,0,0,0.18); pointer-events: none; opacity: 1; transition: opacity 0.18s ease; }
 @supports (background: color-mix(in srgb, red 50%, blue)) { .shader-progress { background: color-mix(in srgb, var(--ground) 92%, transparent); } }
 .shader-progress[data-fading="1"] { opacity: 0; }
-.shader-progress-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 0 7px; font-size: 12.5px; line-height: 1.25; }
-.shader-progress-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 560; color: var(--ink); }
+/* (the words are whole: the bar is as wide as the longest of them with the count and the seconds beside it, and where the pane is narrower those go under them. At 320 px "Compiling sphere fluid shaders" lost its end as soon as the seconds
+   came, until Wed 30 Dec 2026) */
+.shader-progress-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; margin: 0 0 7px; font-size: 12.5px; line-height: 1.25; }
+.shader-progress-label { flex: 1 1 auto; min-width: 0; font-weight: 560; color: var(--ink); }
 .shader-progress-meta { flex: none; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
 .shader-progress-track { position: relative; height: 6px; border-radius: 999px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline); overflow: hidden; }
 .shader-progress-fill { width: 100%; height: 100%; border-radius: inherit; background: var(--accent); transform-origin: 0 50%; transform: scaleX(0); transition: transform 0.16s ease-out; }
@@ -1588,6 +1630,7 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
      lies on the keys at the picture's foot) */
   html.bleed:not(.toy) .app .win-foot .print-menu, html.bleed:not(.toy) .app .win-foot .views-note { top: calc(100% + 14px); bottom: auto; left: auto; right: -8px; max-height: min(600px, calc(100vh - 250px - var(--host-foot, 0px))); }
   @supports (height: 100dvh) { html.bleed:not(.toy) .app .win-foot .print-menu, html.bleed:not(.toy) .app .win-foot .views-note { max-height: min(600px, calc(100dvh - 250px - var(--host-foot, 0px))); } }
+  html.bleed:not(.toy) .app .win-foot > .sv-board { left: -8px; right: -8px; top: calc(100% + 14px); }
   html.bleed:not(.toy) .app .win-foot .views-note { --views-flip: none; width: min(240px, 100%); }
   html.bleed:not(.toy) .app .win-foot .views-note[data-cols] { width: calc(100% + 16px); }
   html.bleed:not(.toy) .app .win-foot .print-menu[data-compact="1"] { left: auto; right: -8px; width: calc(100% + 16px); min-width: 0; max-width: none; display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: row dense; gap: 1px 4px; }

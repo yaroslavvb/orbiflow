@@ -76,7 +76,7 @@ export function installBarKeys({ page, parts, dom: { $, decBtn, infoBtn } }) {
     setDecompose(!was);
     if (page.layout.decomposing === was) emitNoop('dec', 'unavailable');
   });
-  if (infoBtn) infoBtn.addEventListener('click', () => { parts.about.setInfo(true); });
+  if (infoBtn) infoBtn.addEventListener('click', () => { parts.about.setInfo(!parts.about.infoUp()); });      // (pressed again where it stands under the card it shuts that: float-place.js, ownPlaces)
 
   for (const b of document.querySelectorAll('.tab')) {
     b.addEventListener('click', () => setMain(b.dataset.tab));

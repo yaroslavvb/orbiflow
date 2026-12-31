@@ -421,5 +421,9 @@ export const FILES = [
   'ui/the-inverted-plane-has-infinity-in-the-middle.mjs',
   'ui/a-surface-has-its-models-made-beside-the-page.mjs',
   'fluid/the-waves-keep-to-the-colors-and-the-times.mjs',
+  'ui/no-page-is-taller-than-its-window.mjs',
+  'ui/tapped-twice-at-one-place-a-key-opens-and-shuts.mjs',
+  'ui/what-a-finger-opens-hides-nothing-of-what-it-is-for.mjs',
+  'ui/on-a-phone-what-is-read-is-whole-and-what-is-typed-stays-under-the-finger.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);

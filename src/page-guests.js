@@ -65,6 +65,7 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
     close: () => { zipNow()?.close(); unfNow()?.close(); },
     record: (op, detail) => { parts.meters.getSkipLog()?.recordEvent(op, detail); },
     changed: () => { if (page.view.m && !page.figure.addrQuiet) parts.url.address(); },
+    moved: () => { stage.invalidateRect(); page.pane.dirty3 = true; request(); },
   });
   /** Where the figure stands in its pane, that a hand has put it: the patch of Zip it up stands there too, and what a hand does with that is the figure's (place-hand.js). */
   const figurePlace = {

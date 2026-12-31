@@ -7,12 +7,12 @@
 // press"; Tue 22 Dec, 11:56, "the extra JETS controls should only appear on long press. … just jets, clocks, weave,
 // and fan". Which lines are the long list's alone is written on them (data-more, page.template.html).
 
-import { afterTap, createDrawer, dismissOutside, onKey } from './float-place.js';
+import { afterTap, changeOver, createDrawer, dismissOutside, onKey } from './float-place.js';
 import { focusQuiet } from './pop-card.js';
 import { createApplyPrint } from './print-apply.js';
 import { PRINTS, entryOf } from './print-kinds.js';
 import { noPrintOn } from './print-on.js';
-import { fitPrintMenu } from './print-menu-place.js';
+import { fitPrintMenu, marksRest, tightenPrintMenu } from './print-menu-place.js';
 import { holdOpens } from './page-pops.js';
 import { createCutRow, createFieldRows, createJetStyleRow, createMultiscale, createNozzleRow, createViscosityRow, createWellsRow } from './print-settings.js';
 import { createTcKey } from './tc-key.js';
@@ -70,9 +70,9 @@ export function createPrintMenuUI(deps) {
   const { $, page, closeViewsNote, hostFoot, getSkipLog, onSetPrint, onWholeList } = deps;
   const printPickBtn = $('print-pick'), printMenuEl = $('print-menu'), printRowsEl = $('print-rows'), printViscEl = $('print-visc');
   const lines = createPrintLines({ menu: printMenuEl, foot: printRowsEl });
-  let printMenuOpen = false, whole = false, printTuning = null;
+  let printMenuOpen = false, whole = false, printTuning = null, formAt = '';
   // (on a phone the list is a drawer of the page, under the bar, as the views' list is)
-  const printDrawer = printMenuEl ? createDrawer(printMenuEl) : null;
+  const printDrawer = printMenuEl ? createDrawer(printMenuEl, printPickBtn) : null;
 
   const printOverPicture = () => {
     const slot = $('slot-main');
@@ -102,10 +102,17 @@ export function createPrintMenuUI(deps) {
     hostFoot();
     printMenuEl.style.maxHeight = '';
     delete printMenuEl.dataset.compact;
-    if (!printDrawer.inPage()) fitPrintMenu(printMenuEl, printPickBtn);       // (a drawer has the height of its rows)
+    const inPage = printDrawer.inPage(), at = `${whole} ${inPage} ${window.innerWidth}`;
+    // (how close its lines stand is chosen as it opens, and kept while it stands there: nothing in it moves under a hand)
+    if (at !== formAt) { formAt = at; tightenPrintMenu(printMenuEl, printPickBtn, inPage); }
+    if (!inPage) fitPrintMenu(printMenuEl, printPickBtn);       // (a drawer has the height of its rows)
+    marksRest(printMenuEl);
   }
-  /** `change` makes a row of the list taller or shorter; row: the one that is now to be seen, or null. */
-  function unroll(change, row) {
+  /** What a row of the list has more to set stands over the key that brings it, on a phone (page.css, --unrolls). */
+  const isOverKey = () => getComputedStyle(printMenuEl).getPropertyValue('--unrolls').trim() === 'up';
+  /** `change` makes a row of the list taller or shorter; row: the one that is now to be seen, or null; key: the one that was pressed for it. */
+  function unroll(change, row, key) {
+    if (isOverKey()) { changeOver(printMenuEl, key, () => { change(); placePrintMenu(); }); return; }
     const before = printDrawer.inPage() ? printMenuEl.getBoundingClientRect().height : 0;
     change();
     placePrintMenu();
@@ -161,7 +168,7 @@ export function createPrintMenuUI(deps) {
     printMenuEl.hidden = false;
     // Clamp an upward-opening list at the top edge and a downward-opening one at the bottom edge (2 columns when tight,
     // so the entries at the foot are never clipped).
-    printDrawer.plain(); printMenuEl.style.marginBottom = '';
+    printDrawer.plain(); printMenuEl.style.marginBottom = ''; formAt = '';
     placePrintMenu();
     if (printDrawer.inPage()) printDrawer.open(begun);
     printPickBtn.setAttribute('aria-expanded', 'true');
@@ -228,6 +235,7 @@ export function createPrintMenuUI(deps) {
     printMenuEl.addEventListener('click', takeLine);
     holdOpens(printMenuEl, { byFinger: true, can: lineAt, open: takeLine });
     printMenuEl.addEventListener('keydown', onListKey);
+    printMenuEl.addEventListener('scroll', () => marksRest(printMenuEl), { passive: true });
   }
   // (a press anywhere else puts the list away. Where the list floats it goes as the press comes down. Where it is a
   //  drawer of the page it goes after a tap, as the views' does (page-views.js), and a drag leaves it: the page moves

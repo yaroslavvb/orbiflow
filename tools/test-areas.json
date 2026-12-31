@@ -430,6 +430,7 @@
     "src/kagome-geom.js": "pane",
     "src/kaleido.js": "pane",
     "src/key-note.js": "ui",
+    "src/key-room.js": "sphere3d",
     "src/kinds.js": "model",
     "src/knobs.js": "ui",
     "src/last-picture.js": "unfold",

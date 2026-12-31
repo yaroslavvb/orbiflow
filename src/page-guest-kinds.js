@@ -66,13 +66,14 @@ const lower = (s) => (s ? s[0].toLowerCase() + s.slice(1) : '');
 /**
  * createGuestKinds(deps) -> { kind, load, press, swap, sync, state }
  *   deps  { key, swaps: { unf, zip }, can(kind), why(kind), isOpen() -> 'unf' | 'zip' | '', open(kind) -> opened?,
- *           close(), record(op, detail), changed() }
+ *           close(), record(op, detail), changed(), moved() }
  *         key: the Surface's key; swaps.unf: the switch from Unfold, swaps.zip: the one from Zip;
  *         open(kind): the guest comes up as its key has always brought it (Unfold plays by itself, Zip it up stands
- *         at its pieces); record: the telemetry's line of events; changed: his choice changed (the address follows)
+ *         at its pieces); record: the telemetry's line of events; changed: his choice changed (the address follows);
+ *         moved: the key over the figure has come, or gone, or has another word (the figure keeps clear of it)
  */
-export function createGuestKinds({ key = null, swaps = {}, can = () => false, why = () => '', isOpen = () => '', open = () => false, close = () => {}, record = () => {}, changed = () => {} } = {}) {
-  let kind = GUEST_DEFAULT;
+export function createGuestKinds({ key = null, swaps = {}, can = () => false, why = () => '', isOpen = () => '', open = () => false, close = () => {}, record = () => {}, changed = () => {}, moved = () => {} } = {}) {
+  let kind = GUEST_DEFAULT, stood = '';
   // The active view handles its own keys (including Home and End) on its root. Keep the
   // selector inside that root while open and restore its place on the Surface on close.
   const selector = key?.closest?.('.guest-keys');
@@ -104,6 +105,8 @@ export function createGuestKinds({ key = null, swaps = {}, can = () => false, wh
       // (the word on it, which page.css shows over the figure alone: an invitation, or where the key is gray a name)
       const word = says.name + (k.key.why ? '' : '!');
       if (key.dataset.says !== word) key.dataset.says = word;
+      const stands = v.open || k.key.hidden ? '' : word;
+      if (stands !== stood) { stood = stands; moved(); }
     }
     for (const from of GUEST_KINDS) {
       const el = swaps[from];

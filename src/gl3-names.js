@@ -13,6 +13,7 @@
 //   names.signs() -> { list, at(cam, sheet) }
 //                             or, for a frame that is exposed: what the stage is to draw of them (signs-gl.js), and where it stands for the eye
 //                             of any moment, [x, y] of each in turn;   names.away()   the elements are put away meanwhile, until the next still
+//   names.standing()          where each stands for the eye that is looked with, and how large it is (key-room.js)
 //   names.boxes(getRect)      where the names stand that a press may mean (gl3-pick.js, pickFeature)
 //   names.corners(pose, deco) the corners of the mirrors, piece by piece: where each stands, and what the page knows of it
 //   names.info()              for the checks: how many marks the latest frame smeared, and the longest way
@@ -365,6 +366,8 @@ export function createFigureNames(layer, fov) {
     }
     return { list, at: (c, sheet) => ours.flatMap(({ one, by }) => { const q = seenAt(one, c, sheet, _projScratch); return q ? [q.x + by[0], q.y + by[1]] : [NaN, NaN]; }) };
   }
+  /** Where each that is told stands for the eye that is looked with, [x, y, half as wide, half as high], css px: for the key over the figure (key-room.js). */
+  const standing = () => told.map((one) => { const q = seenAt(one, cam, sheet, {}); return q && [q.x, q.y, wideOf(one.sym, one.text) / 2, MARK_SIZE / 2]; }).filter(Boolean);
   /** The elements put away, while the stage draws what they show. (A press finds each where that stands: boxes) */
   function away() {
     if (layer) layer.style.visibility = 'hidden';
@@ -394,7 +397,7 @@ export function createFigureNames(layer, fov) {
   }
 
   return {
-    tell: tellAll, place, signs, away, boxes, corners: cornersNow,
+    tell: tellAll, place, signs, standing, away, boxes, corners: cornersNow,
     look(eye, w, h, opens = null) { cam = eye; width = w; height = h; sheet = opens; },
     info: () => ({ smeared: smearedMarks, size: MARK_SIZE }),
   };
