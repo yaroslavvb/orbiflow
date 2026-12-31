@@ -168,27 +168,30 @@ test('Escape puts the board of the drawings away, and what the star tells, where
 
 /**
  * Two fingers on glass that part, or that slide together, over each thing in sight that is no picture: [its name, what the pictures heard, is it over all of the page, how the page is scrolled, has a finger a use of its own on it]. As an iPad tells of them, whose
- * browser has its own word for it, or as a phone does, which tells of each finger. (`far`: so many px to a side as they come down, and as they are lifted)
+ * browser has its own word for it, or as a phone does, which tells of each finger. (`far`: so many px to a side as they come down, and as they are lifted. `own`: so many of the two are the page's yet: 1 where the browser scrolls with the first one already, whose
+ * pointer it has cancelled for that)
  */
-const ON_GLASS = (o, isIPad, far = [30, 60], slides = 0) => [...document.querySelectorAll('button, input, .bar, dialog, output, [role=menu], [role=dialog]')].filter((e) => !e.closest('[hidden], [inert]') && e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== 'hidden').map((e) => {
+const ON_GLASS = (o, isIPad, far = [30, 60], slides = 0, own = 2) => [...document.querySelectorAll('button, input, .bar, dialog, output, [role=menu], [role=dialog]')].filter((e) => !e.closest('[hidden], [inert]') && e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== 'hidden').map((e) => {
   const got = [], went = [], r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, KINDS = ['gesturestart', 'gesturechange', 'gestureend'], hear = (ev) => { if (ev.target.localName === 'canvas') got.push([ev.target.id, ev.type.slice(7), +ev.scale.toFixed(2)]); };
   const by = Element.prototype.scrollBy; Element.prototype.scrollBy = function (to) { went.push([this.id || this.localName, to.top]); };
   for (const type of KINDS) window.addEventListener(type, hear, true);
   const send = (type, more) => { const ev = Object.assign(new Event(type, { bubbles: true, cancelable: true }), { isTrusted: true, clientX: x, clientY: y, ...more }); e.dispatchEvent(ev); return ev.defaultPrevented; };
-  let taken = true;
+  const pointers = (type) => { for (const pointerId of [8, 7].slice(0, own)) window.dispatchEvent(new PointerEvent(type, { pointerId, pointerType: 'touch', clientX: x, clientY: y })); };
+  let taken = true; pointers('pointerdown');
   for (let i = 0; i <= 6; i++) {
     const d = far[0] + ((far[1] - far[0]) * i) / 6, down = y - (slides * i) / 6;
     if (isIPad) taken = send(i ? 'gesturechange' : 'gesturestart', { scale: d / far[0], rotation: 3 * i, clientY: down }) && taken;
     else send(i ? 'touchmove' : 'touchstart', { touches: [x - d, x + d].map((clientX, identifier) => ({ identifier, target: e, clientX, clientY: down })) });
   }
   if (isIPad) send('gestureend', { scale: far[1] / far[0], rotation: 18 }); else send('touchend', { touches: [] });
+  pointers('pointercancel');
   for (const type of KINDS) window.removeEventListener(type, hear, true); Element.prototype.scrollBy = by;
   return [e.id || `${String(e.className).split(' ')[0]} ${e.getAttribute('aria-label') || ''}`, got, !!e.closest('dialog'), went, getComputedStyle(e).touchAction === 'none' || e.type === 'range', taken];
 });
 test('two fingers on the glass of an iPad or a phone go by the same rule: over all that is no picture they are the picture\'s in front, from the size that it has as soon as they are a pinch, and over the book and the (i) card nobody\'s; and two that slide scroll what is under them', { concurrency: true }, async (t) => {
   const PLACES = { ...Object.fromEntries(['the page as it opens', 'the long one, with the settings of the Jets', 'Time + Color, its first tab', 'the scissors', 'the board of drawings', 'Unfold', 'Zip it up'].map((name) => [name, STATES[name]])), 'the book': [CLOCKS, click('#famous-key', 0, 20)], 'the (i) card': [CLOCKS, click('#info-btn', 0, 20)] };
   await Promise.all(Object.entries(PLACES).flatMap(([name, [address, opens]]) => ['ipad-chrome', 'pixel-10'].map((device) => t.test(`${name}, ${device}`, async () => {
-    const isIPad = device === 'ipad-chrome', front = /tab=surface/.test(address) ? (name === 'Zip it up' ? 'zipc' : 'c3') : 'c2', [apart, near, slid] = await walk(address, [opens, ask(ON_GLASS, isIPad), rest(4), ask(ON_GLASS, isIPad, [60, 63]), rest(4), ask(ON_GLASS, isIPad, [60, 62], 90)], device);
+    const isIPad = device === 'ipad-chrome', front = /tab=surface/.test(address) ? (name === 'Zip it up' ? 'zipc' : 'c3') : 'c2', [apart, near, slid, beside] = await walk(address, [opens, ask(ON_GLASS, isIPad), rest(4), ask(ON_GLASS, isIPad, [60, 63]), rest(4), ask(ON_GLASS, isIPad, [60, 62], 90), rest(4), ask(ON_GLASS, isIPad, [60, 62], 90, 1)], device);
     const wrong = apart.flatMap(([on, got, covers, , hasOwn, taken]) => {
       const kinds = got.map(([id, type, scale]) => `${id} ${type} ${scale}`), first = got[0], last = got.at(-1);
       if (covers || (hasOwn && !isIPad)) return got.length ? [`${on}: ${kinds.join(', ')}`] : [];
@@ -200,6 +203,8 @@ test('two fingers on the glass of an iPad or a phone go by the same rule: over a
     // (an iPad scrolls under two fingers by itself; a phone's browser counts them as a pinch, and where that may not magnify the page it scrolls nothing)
     const moved = slid.filter(([, , , went]) => went.length); assert.equal(moved.length > 0, !isIPad, `${moved.length} places scroll`);
     assert.ok(moved.every(([, , , went]) => went.reduce((sum, [, dy]) => sum + dy, 0) > 60), 'as far as the fingers go');
+    // (one finger scrolled the (i) card, a second came down beside it, and the card went twice as fast as the two: the browser went on, and the page scrolled as well)
+    assert.deepEqual(beside.filter(([, , , went]) => went.length).map(([on]) => on), [], 'a scroll that the browser has begun goes on with the second finger, and the page adds nothing to it');
   }))));
 });
 
