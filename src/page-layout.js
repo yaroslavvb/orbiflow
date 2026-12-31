@@ -187,6 +187,8 @@ export function createPageLayout({ page, ask: { paintingTorus }, parts, dom }) {
       parts.print.setPrint(FN_PRINT, false, { explicit: false, quiet: true });
     }
     if (!quiet) { parts.url.address(); if (on) parts.chrome.reveal($('bench')); }
+    // (with the Pattern alone in front no shape is asked for: it is made in the page's spare time, for the cut to go over the side of it that one will see, page-cuts.js, choose)
+    if (on) parts.body.makeAhead();
   }
 
   const phoneMq = typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 600px)') : null;

@@ -38,7 +38,7 @@ export function scissorsOn(words, eye = HOME) {
   for (const k of ['fluid', 'disc', 'pane', 'words', 'cards', 'url', 'print', 'timeColor', 'scene', 'surfaceViews']) parts[k] = quiet();
   page.view.m = m; page.layout.mainTab = look.tab; page.layout.decomposing = true; page.figure.L = build(viewOf());
   const body = (parts.body = createPageBody({ page, parts })), cuts = createPageCuts({ page, ask: { viewOf, isFeat: (e) => e.f !== undefined, fluidy: () => false, onBand: () => false }, parts });
-  body.take(look); body.makeAhead();
+  body.take(look);
   // (as page-load.js does)
   page.choice.sel = chosenOf(m, look.s); if (look.over) page.choice.over = true; cuts.refreshPreview();
   const S = {
@@ -49,9 +49,10 @@ export function scissorsOn(words, eye = HOME) {
     tap(end) { const back = cuts.choose(chosenOf(m, end)[0]); S.draw(); return back; },
     choose(...ends) { ends.forEach(S.tap); return S; },
     offered() { S.draw(); return S.figure.loopAbout(m, page.choice.sel, page.choice.over); },
-    cut() { cuts.cutNow(); body.take(); return S.draw(); },
+    // (and the second goes by in which the pieces come apart, or together)
+    cut() { cuts.cutNow(); cuts.finishMoves(); body.take(); return S.draw(); },
     slide({ tw, len }, c = page.choice.openCut) { cuts.slide((at) => { if (tw !== undefined) setTw(m, c, tw, true, at); if (len !== undefined) setLen(m, c, len, true, at); }, c); clearTimeout(page.hand.slideRestTimer); cuts.flushSlide(false); body.take(); return S.draw(); },
-    join(c = page.choice.openCut) { cuts.joinNow(c); body.take(); return S.draw(); },
+    join(c = page.choice.openCut) { cuts.joinNow(c); cuts.finishMoves(); body.take(); return S.draw(); },
     words: () => fullAddress({ m, viewOf, fresh: { key: '', v: '', g: '' }, L: page.figure.L, chartKind: 'disc', sphereChart: 'globe', activeEuclidChart: 'plane', opensIn: () => 'plane', print: { kind: 'chain', theta: [] }, patZoom: 1, viewOffset: [0, 0], stageView: EYE, eye0: EYE, sel: page.choice.sel, over: page.choice.over, mainTab: 'surface', defaultTabOf: () => 'pattern', decomposing: true, playPath: null }),
     lips() { const { cut } = S.figure; return cut.sides.flatMap((q) => Array.from(q.rim, (i) => at3(cut.X, i))); },
     prints(at) {

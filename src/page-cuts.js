@@ -153,6 +153,8 @@ export function createPageCuts({ page, ask, parts }) {
     else if (page.choice.sel.some((e) => same(e, item))) page.choice.sel = page.choice.sel.filter((e) => !same(e, item));
     else { page.choice.sel.push(item); if (page.choice.sel.length > 2) page.choice.sel.shift(); }
     takeSide();
+    // (with the Pattern alone in front, as on a phone, there may be no shape yet that says on which side one would see the cut: it is made between the two taps, in the page's spare time)
+    if (page.choice.sel.length === 1) parts.body.makeAhead();
     showChosen(item || null);
     const its = page.choice.sel;
     if (!was.length && !its.length) return null;

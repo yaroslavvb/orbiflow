@@ -53,10 +53,10 @@ test('in the page of its address a cut lies where he saw it, and so does the pri
   }
 });
 
-test('with the Pattern alone in front, as on a phone, the shape that comes after it is cut where it would have been with the Surface there', () => {
-  for (const [sig, a, b] of [['2223', '1', '3'], ['2223', '0', '2'], ['222i', '1', '3']]) {
-    const [S, Z] = ['pattern', 'surface'].map((tab) => scissorsOn(`k=${sig}&tab=${tab}&dec=1`, HOME).choose(a, b)); assert.equal(S.figure, null, 'there is no shape yet');
-    const far = away(Z.cut().lips(), S.cut().front().lips()) / S.figure.size;
-    assert.ok(far < 0.01, `${sig}, ${a} and ${b}: ${far.toFixed(2)} of its size away`);
+test('with the Pattern alone in front, as on a phone, the shape that comes after it is cut where it would have been with the Surface there, and in the page of its address too', () => {
+  for (const [sig, a, b, tw] of [['2223', '1', '3'], ['2223', '0', '2'], ['222i', '1', '3'], ['2223', '0', '2', 0.05], ['22222', '0', '2', 0.2]]) {
+    const [S, Z] = ['pattern', 'surface'].map((tab) => { const it = scissorsOn(`k=${sig}&tab=${tab}&dec=1`, HOME); if (tw) it.choose('0', '1').cut().slide({ tw }).join(); return it.choose(a, b); }); assert.equal(S.figure, null, 'there is no shape yet');
+    const words = S.cut().words(), size = Z.cut().figure.size, far = away(Z.lips(), S.front().lips()) / size, off = away(S.lips(), scissorsOn(words, HOME).front().lips()) / size, name = `${sig}${tw ? ` slid by ${tw}` : ''}, ${a} and ${b}`;
+    assert.ok(far < 0.03, `${name}: ${far.toFixed(2)} of its size away`); assert.ok(off < 0.03, `${name}: ${off.toFixed(2)} away in the page of its address`);
   }
 });

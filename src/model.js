@@ -780,11 +780,12 @@ const r3 = (x) => String(Math.round(x * 1e3) / 1e3);
  * same of the shape before that one, where that was cut so too. The page that it opens goes this way once more (body-map.js, wentOn). '' where the shape has no such cut; the last of them has the whole way.
  */
 export const wentWord = ({ st }) => Object.values(st.cuts ?? {}).reduce((word, x) => x.from || word, '');
-const isSlid = (x) => x.tw0 !== undefined && (Math.abs(x.tw - x.tw0) > 1e-4 || Math.abs(x.len - x.len0) > 1e-4);
+/** (one that nobody has made, and of which no shape has said how it is wound, is as the surface opens: with the Pattern alone in front there is no shape yet) */
+const isSlid = (x, { tw, len } = {}) => { const tw0 = x.tw0 ?? tw, len0 = x.len0 ?? len; return Math.abs(x.tw - tw0) > 1e-4 || Math.abs(x.len - len0) > 1e-4; };
 /** That word for a cut about x and y of the shape m, over that side of it; '' where nothing has been slid in the piece that the two are ends of. (Nor may the shape have been cut before, where there are two ways: which of them is the first goes by the hexagons that it has then) */
 function wayTo(m, x, y, other, way) {
-  const had = wentWord(m), { piece, P } = canCut(m.st, x, y), ends = P.list[piece].pants.flatMap((p) => m.st.pants[p]);
-  if (!had && !(way && !samePants(m.st.pants, asOpened(m).pants)) && !ends.some((e) => e.c !== undefined && isSlid(m.st.cuts[e.c]))) return '';
+  const had = wentWord(m), { piece, P } = canCut(m.st, x, y), ends = P.list[piece].pants.flatMap((p) => m.st.pants[p]), opens = asOpened(m), isAsOpened = samePants(m.st.pants, opens.pants);
+  if (!had && (isAsOpened || !way) && !ends.some((e) => e.c !== undefined && isSlid(m.st.cuts[e.c], isAsOpened ? opens.cuts[e.c] : undefined))) return '';
   const [, p, c] = /&p=([^&]*)&c=([^&]*)/.exec(encode(m));
   return [p, c, windingWord(m.st), chosenWords(m, [x, y]) + (other ? '~' : ''), ...(had ? [had] : [])].join();
 }
