@@ -73,7 +73,7 @@ export const farOf = (kind, x, y) => (kind === 'H' ? Math.acosh(Math.max(1, x[2]
  *   N, mul, kinds  the values, their table of products, and each as { t (a part of the period), r, p (the colors' places) }; n: how many colors
  *   lat            of a flat surface: its two slides { e1, e2, inv }, and the numbers of the powers of their values, `pa` and `pb`; null: it has none
  *   strip, rim     where a strip ends either way of the middle's height, { lo, hi }; and a rosette's round rim, { x, y, r }
- *   reach(a)       how far it goes from its middle that way, in the chart; box: [x0, y0, x1, y1]; area; size: the side of a square as large
+ *   reach(a)       how far it goes from its middle that way, in the chart; box: [x0, y0, x1, y1], and `wide`, the one that has the tips of its cusps too; area; size: the side of a square as large
  */
 export function fieldPiece(base, tc = null) {
   const grp = tcGroup(base);
@@ -120,6 +120,15 @@ function measure(P) {
     area += P.kind === 'E' ? 0.5 * r2 : P.kind === 'H' ? (2 * r2) / (1 - r2) : (2 * r2) / (1 + r2);
   }
   P.ways = ways; P.box = box; P.area = (area * TAU) / WAYS; P.size = Math.sqrt(P.area);
+  // (a cusp gets narrower than the way from one of these directions to the next long before its tip. The box that has the tips too is for who tells what is there in one line: field-quantum.js)
+  P.wide = box.slice();
+  if (P.hasIdeal && P.kind === 'H') for (let i = 0; i < WAYS; i++) {
+    if (ways[i] < 0.7 || ways[i] < ways[(i + 1) % WAYS] || ways[i] < ways[(i + WAYS - 1) % WAYS]) continue;
+    let a = ((i - 1) * TAU) / WAYS, b = ((i + 1) * TAU) / WAYS;
+    for (let k = 0; k < 40; k++) { const p = a + (b - a) / 3, q = b - (b - a) / 3; if (reachOf(P, Math.cos(p), Math.sin(p)) < reachOf(P, Math.cos(q), Math.sin(q))) a = p; else b = q; }
+    const c = Math.cos(a), s = Math.sin(a), r = reachOf(P, c, s);
+    P.wide = [Math.min(P.wide[0], r * c), Math.min(P.wide[1], r * s), Math.max(P.wide[2], r * c), Math.max(P.wide[3], r * s)];
+  }
 }
 
 const mod = (a, n) => ((a % n) + n) % n;
@@ -153,12 +162,12 @@ export function homeOf(P, x, wantsG = false) {
 const beyond = (kind, w, a, b, c, own) => (kind === 'H' ? c - c * w[2] + a * w[0] + b * w[1] : kind === 'S' ? a * (w[0] - own[0]) + b * (w[1] - own[1]) + c * (w[2] - own[2]) : a * w[0] + b * w[1] - 0.5 * (w[0] * w[0] + w[1] * w[1]));
 
 /**
- * The grid over the piece, its texels `dx` wide in the chart: { w, h, x0, y0, dx, own, map }, x0 and y0 the corner of its first texel. `map` has four numbers a texel: where its home is, in
+ * The grid over the piece, its texels `dx` wide in the chart: { w, h, x0, y0, dx, own, map }, x0 and y0 the corner of its first texel. isWide: as far as the tips of its cusps, where the piece itself is finer than a texel. `map` has four numbers a texel: where its home is, in
  * texels from the first one's middle, the number of the copy's value, and 1 for one of the piece's own, 0 for one beside it (a quarter where it touches the piece, and an eighth more where that is narrow at its home), -1 for one that nobody reads. Beyond the end of a strip or a rosette lies what
  * is as far within it, as over a mirror that costs nothing: no wave comes back from there with another phase.
  */
-export function gridOf(P, dx) {
-  const { kind, box, ways } = P, pad = BESIDE + 1, x0 = box[0] - pad * dx, y0 = box[1] - pad * dx, w = Math.ceil((box[2] - x0) / dx) + pad, h = Math.ceil((box[3] - y0) / dx) + pad, map = new Float32Array(4 * w * h), ring = new Uint8Array(w * h);
+export function gridOf(P, dx, isWide = false) {
+  const { kind, ways } = P, box = isWide ? P.wide : P.box, pad = BESIDE + 1, x0 = box[0] - pad * dx, y0 = box[1] - pad * dx, w = Math.ceil((box[2] - x0) / dx) + pad, h = Math.ceil((box[3] - y0) / dx) + pad, map = new Float32Array(4 * w * h), ring = new Uint8Array(w * h);
   const at = (i, j) => [x0 + (i + 0.5) * dx, y0 + (j + 0.5) * dx], homeAt = (a, b) => { const x = pointOf(kind, ...within(P, a, b)), h = x && homeOf(P, x); return h && { vi: h.vi, z: placeOf(kind, h.x) }; };
   let own = 0;
   // (between two of the ways out the piece has no corner that reaches much farther than either, and what lies by its edge is asked of the walls themselves)
@@ -225,8 +234,9 @@ export function sourcesOf(model, base, P) {
 const DEEP = [0.25 / 3, (1 - 0.0625 - 9) / 6, (1 + 0.0625 + 9) / 6];
 
 /** What a round about the source costs in time: by the copies that lie about it, one after another. */
-function costOf(P, { x }, cusp) {
-  const { kind, kinds } = P, n = 48, seen = new Set();
+function costOf(P, { x, order }, cusp) {
+  // (eight places to each copy that may lie about it)
+  const { kind, kinds } = P, n = cusp ? 48 : Math.max(48, 8 * Math.min(500, order)), seen = new Set();
   const at = cusp
     ? (i) => { const u = i / n, y = 3; return apply3(P.In, apply3(cusp.D, [u / y, (1 - u * u - y * y) / (2 * y), (1 + u * u + y * y) / (2 * y)])); }
     : (() => { const back = invIso(kind, toMiddle(kind, x)), e = ROUND * P.size, r = kind === 'E' ? e : kind === 'H' ? Math.tanh(0.5 * e) : Math.tan(0.5 * e); return (i) => apply3(back, pointOf(kind, r * Math.cos((i + 0.37) * (TAU / n)), r * Math.sin((i + 0.37) * (TAU / n)))); })();

@@ -22,8 +22,8 @@ import { clamp } from './gl-math.js';
 const TAU = 2 * Math.PI;
 /** The grid has so many texels either way at the most. */
 const MOST = 250;
-/** So many steps the Crystal is to form in, about. */
-const LONG = 3600;
+/** So many steps the Crystal and the Spirals are to form in, about; and of so many texels in all the Pool's water. */
+const LONG = 3600, WATER = 1.3e8;
 /** How far out of its middle a piece with a cusp or a funnel is asked how fine its grid is to be, in the disc's radius: beyond it the waves are let grow too small for it. */
 const BODY = 0.8;
 
@@ -37,6 +37,9 @@ function unitsOf(P) {
 }
 /** How wide a texel is in the chart where the finest place of the piece is to have `texels` of them to a length `long` of the surface, and no more than the card has room for. */
 const texelFor = (P, long, texels, unit) => Math.max(long / (texels * unit), Math.max(P.box[2] - P.box[0], P.box[3] - P.box[1]) / MOST);
+
+/** Texels as wide as `dx`, or up to half as wide again where a field would be too long in forming: `time` of the equation's own, in steps that are as long as `stepOf` says for a texel. */
+const coarser = (dx, time, stepOf) => dx * clamp(Math.sqrt(time / stepOf(dx) / LONG), 1, 1.5);
 
 /**
  * How long a wave is, as a part of the piece's size. On a wallpaper, whose piece is some 255 px across at the opening view of a laptop, it is `px` long there; on a larger piece longer, and on a smaller one shorter, but by less
@@ -73,7 +76,9 @@ export const EQUATIONS = [
     shape: { name: 'Depth', min: 0.25, max: 0.7, step: 0.05, value: 0.45, says: 'how deep the floor lies: soft light, then burning lines' },
     make(P, sources, { size, shape, K }) {
       // (a wave has run out after three and a half of its lengths; and the pool is at rest after five times as long)
-      const wave = partOf(P, 140, 0.4, 0.8) * size * P.size, unit = unitsOf(P), dx = texelFor(P, wave, 22, unit.most), way = 0.6 * dx * unit.least, turn = Math.acos(1 - 0.5 * (TAU * way / wave) ** 2), ways = waysOf(P), lost = Math.exp(-way / (3.5 * wave)), wide = 0.22 * wave;
+      const wave = partOf(P, 140, 0.4, 0.8) * size * P.size, unit = unitsOf(P), ways = waysOf(P), wayOf = (dx) => 0.6 * dx * unit.least, work = (dx) => ((17.5 * wave) / wayOf(dx)) * ((P.box[2] - P.box[0]) * (P.box[3] - P.box[1]) * K * ways) / (dx * dx);
+      // (22 texels to a wave at the piece's farthest corner; and down to 16 where that is too much work, on a surface of many handles: in the middle of its piece they are two and three times as many)
+      const fine = texelFor(P, wave, 22, unit.most), dx = fine * clamp(Math.cbrt(work(fine) / WATER), 1, 1.4), way = wayOf(dx), turn = Math.acos(1 - 0.5 * (TAU * way / wave) ** 2), lost = Math.exp(-way / (3.5 * wave)), wide = 0.22 * wave;
       const stirs = stirsOf(P, sources, { wave, colorOf: () => 0 }), kinds = stirs.length;
       // (each source a part of the period after the one before, so that the light never goes out everywhere at once; without a law of colors each has a color of its own, and a color that has none the first's, later)
       const list = P.n > 1 ? stirs.map((s) => ({ ...s, late: (s.f % 3) / 3 })) : Array.from({ length: Math.max(K, kinds) }, (_, i) => ({ ...stirs[i % kinds], color: i % K, late: (i % 3) / 3 }));
@@ -105,7 +110,7 @@ export const EQUATIONS = [
     make(P, sources, { size, shape, K }) {
       // (fifteen texels to a wave where the piece is as crowded as in its mean, and nine at its farthest corner: with ten and six a gem in a sharp corner of mirrors had a faint star. Where the crystal would be too long in forming, fewer)
       const wave = partOf(P, 204, 0.4, 0.8) * size * P.size, q = TAU / wave, tau = 0.5, unit = unitsOf(P), stepOf = (dx) => Math.min(0.2, (0.75 * 2 * Math.sqrt(tau)) / Math.max(1, 5.334 / (q * dx * unit.least) ** 2 - 1));
-      const fine = Math.min(texelFor(P, wave, 15, unit.mean), texelFor(P, wave, 9, unit.most)), dx = fine * clamp(Math.sqrt(100 / stepOf(fine) / LONG), 1, 1.5), dt = stepOf(dx);
+      const fine = Math.min(texelFor(P, wave, 15, unit.mean), texelFor(P, wave, 9, unit.most)), dx = coarser(fine, 100, stepOf), dt = stepOf(dx);
       // (its colors crowd one another and take turns, g and β. Where a mirror changes them that would make both nothing along it, and the mirror a line: there they hardly heed one another)
       const [g, beta] = isMirrored(P) ? [0.2, 0] : [0.7, K > 1 ? 0.8 : 0];
       const ways = waysOf(P), used = usedOf(P, K, ways);
@@ -117,10 +122,10 @@ export const EQUATIONS = [
     shape: { name: 'Winding', min: 0.4, max: 2, step: 0.05, value: 1, says: 'how tightly the spirals wind and how the rings push one another' },
     make(P, sources, { size, shape: c, K, colorOf }) {
       // (with the first q2 a spiral and a ring come to rest together. Without a spiral the waves are stronger with the second)
-      const ways = waysOf(P), many = usedOf(P, K, ways).filter(Boolean).length, wave = partOf(P, 62 * many ** 0.35, 0.45, 0.55) * size * P.size, stirs = stirsOf(P, sources, { wave, colorOf }), q2 = stirs.some((s) => s.arms) ? 0.096 : 0.2, D = q2 * (wave / TAU) ** 2, unit = unitsOf(P), dx = texelFor(P, wave, 18, unit.most);
-      const dt = Math.min(0.1, (0.2 * dx * dx * unit.least ** 2) / D);
+      const ways = waysOf(P), many = usedOf(P, K, ways).filter(Boolean).length, wave = partOf(P, 62 * many ** 0.35, 0.45, 0.55) * size * P.size, stirs = stirsOf(P, sources, { wave, colorOf }), q2 = stirs.some((s) => s.arms) ? 0.096 : 0.2, D = q2 * (wave / TAU) ** 2, unit = unitsOf(P);
+      const time = q2 < 0.1 ? 190 : 90, stepOf = (dx) => Math.min(0.1, (0.2 * dx * dx * unit.least ** 2) / D), dx = coarser(texelFor(P, wave, 18, unit.most), time, stepOf), dt = stepOf(dx);
       return {
-        wave, dx, dt, num: numbersOf([[c - q2 * c, 0, c, D], [3, 1 / wave]]), forms: Math.ceil((q2 < 0.1 ? 190 : 90) / dt), lives: 0, tiles: K, ways,
+        wave, dx, dt, num: numbersOf([[c - q2 * c, 0, c, D], [3, 1 / wave]]), forms: Math.ceil(time / dt), lives: 0, tiles: K, ways,
         begin: (G, begins) => startOf(P, stirs, G, { wave, tiles: K, ways, begins }),
       };
     },
@@ -161,7 +166,7 @@ const pieces = new WeakMap();
 function pieceOf(model, domain, tc) {
   const law = tc ? tc.uid : 0, had = pieces.get(domain);
   if (had?.law === law) return had;
-  const P = fieldPiece(domain, tc), it = P && { law, P, sources: sourcesOf(model, domain, P), grid: null };
+  const P = fieldPiece(domain, tc), it = P && { law, P, sources: sourcesOf(model, domain, P), grid: null, isWide: false };
   if (it) pieces.set(domain, it);
   return it;
 }
@@ -174,7 +179,8 @@ export function buildFields(model, domain, tc, look = FIELD_LOOK) {
   const eq = equationOf(look.equation), it = pieceOf(model, domain, tc);
   if (!it) return null;
   const { P, sources, law } = it, size = sizeOf(look.size) ?? FIELD_SIZE.value, shape = shapeOf(eq.id, look.shape) ?? eq.shape.value, inks = inksOf(P, sources, eq.look), { begin: make, ...made } = eq.make(P, sources, { size, shape, K: inks.K, colorOf: inks.colorOf });
-  if (it.grid?.dx !== made.dx) it.grid = gridOf(P, made.dx);
+  const isWide = eq.by === 'states';
+  if (it.grid?.dx !== made.dx || it.isWide !== isWide) Object.assign(it, { grid: gridOf(P, made.dx, isWide), isWide });
   // (what the field begins with, or keeps: a slider that changes neither the grid nor the waves changes nothing of it)
   const starts = [shapeOfKey(domain.key), law, eq.id, size, eq.id === 'crystal' ? shape : ''].join('|');
   return {

@@ -62,6 +62,12 @@ test('the piece is as large as the surface', () => {
   }
 });
 
+test('the box of a piece with a cusp has the tip where it is asked for, and a corner of a high order is looked at in each of its copies', () => {
+  for (const sig of ['23i', '*23i', 'iii']) { const P = fieldPiece(surface(sig).base, null), far = (b) => Math.max(Math.hypot(b[0], b[1]), Math.hypot(b[2], b[1]), Math.hypot(b[0], b[3]), Math.hypot(b[2], b[3])); assert.ok(Math.max(...P.wide.map(Math.abs)) > 0.9 && far(P.wide) >= 0.969, `${sig}: ${P.wide.map((x) => x.toFixed(3))}`); }
+  const { model, base, tc } = on('2,3,60', 't2.1.0'), sixty = sourcesOf(model, base, fieldPiece(base, tc)).find((s) => s.order === 60);
+  assert.ok(sixty.isCore && Math.abs(sixty.turn) === 30, `a sixtieth of a turn costs half the period, and all of it ${sixty.turn} of them`);
+});
+
 test('every texel beside one of the piece knows its home, in a sharp corner too', () => {
   // (they were told by how far each lies beyond the piece on its way out of the middle. By a wall that runs nearly that way, in a corner of 30°, the next texel but one was nobody's, and each such corner had a star of dark lines)
   for (const [sig, law] of VIEWS) {

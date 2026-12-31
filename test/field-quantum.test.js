@@ -4,8 +4,8 @@
 // His ask, typed Wed 30 Dec 2026, about 21:30: "Differential equations that obey the color and time symmetries … I basically want to play around with novel animations after specifying orbifolds/symmetries"; and at about 23:10,
 // of the colors: "I want to avoid the visible boundary that defines fundamental domain".
 //
-// The surfaces are one or two of every kind: flat, bent either way, with mirrors, crossings, cusps, a funnel, a strip and a rosette. Over all of the page's own surfaces with laws and sizes by chance the same was asked once by hand, of
-// 4,000 cases: none grew, and none had a jump of more than 0.03.
+// The surfaces are one or two of every kind: flat, bent either way, with mirrors, crossings, cusps, a funnel, a strip and a rosette. Over all of the page's own surfaces and some high centers, with laws and sizes by chance, the same was
+// asked once by hand, of 3,307 cases: none grew, and none had a jump of more than 0.04 in the mean of its walls.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 
