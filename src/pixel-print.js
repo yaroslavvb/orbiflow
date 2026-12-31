@@ -171,7 +171,7 @@ export function createPixelPrint(overlayCanvas, opts, print) {
     }
     if (elsewhere || log.failed) return false;
     elsewhere = shaderCompile.compileBatchAsync(gl, list.map((it) => it.spec), {
-      label: `Compiling ${print.word} steps`, priority: 2, isCancelled: () => lost || !gl || !ready,
+      label: `Compiling ${print.word} steps`, priority: 2, quiet: !active, patient: false, isCancelled: () => lost || !gl || !ready,
       firstDraws: (i, made) => { const { spec: [vs, fs], into } = list[i]; return [{ key: `${nameOfTexts(vs, fs)}elsewhere`, weight: vs.length + fs.length, draw() { drawFirst(gl, vao, made, { into: into(gl) }); } }]; },
       onDone(made) { elsewhere = null; if (lost || !gl || !ready) return; part.take(names, made); if (onShadersReady) onShadersReady(); },
       onError: failed, onCancel() { elsewhere = null; },
@@ -193,6 +193,8 @@ export function createPixelPrint(overlayCanvas, opts, print) {
       cmap[kind] = shaderCompile.compileBatchAsync(gl, [spec], {
         label: `Compiling ${print.word}${isMain ? '' : ' motion'} shader`,
         priority: isMain ? 2 : 0,
+        // (what is made before anybody has pressed the print is told to nobody)
+        quiet: !active,
         patient: !isMain,
         isCancelled: () => lost || !gl || !ready,
         firstDraws: (i, made) => firstDrawsOf(kind, made, isMain),

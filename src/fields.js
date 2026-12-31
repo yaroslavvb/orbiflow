@@ -203,6 +203,8 @@ export const needsOf = (id) => ({ fields: true, by: equationOf(id).by });
 export function carryFields(prev, next) {
   if (!next) return next;
   next.goesOn = !!prev?.fields && prev.equation === next.equation && prev.law === next.law && prev.K === next.K && prev.kind === next.kind && prev.sig === next.sig && !(next.equation === 'crystal' && prev.shape !== next.shape);
+  // (the same word for all the sets that go on from one another. The card goes by it, for it may have taken none of them yet: field-gl.js, take)
+  next.born = next.goesOn ? prev.born : {};
   next.begin = next.goesOn && prev.starts === next.starts ? prev.begin : next.make(next.grid, !next.goesOn);
   return next;
 }

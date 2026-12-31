@@ -44,7 +44,7 @@ const PASSES_OF = { plain: 1, crystal: 4, pool: 2 };
  */
 export function createField(gl) {
   const P = {}, vao = gl.createVertexArray(), state = stateKind(gl), soft = softKind(gl), isWhole = state.internal === gl.RGBA32F;
-  let T = null, set = null, left = 0, taken = 0, since = 0, ease = 1, pace = null, isSoft = false, stamp = '', starts = '', states = null, owed = 0;
+  let T = null, set = null, left = 0, taken = 0, since = 0, ease = 1, pace = null, isSoft = false, stamp = '', starts = '', states = null, owed = 0, born = null;
 
   const table = (data, w, h, internal = gl.RGBA32F, format = gl.RGBA) => { const tex = gl.createTexture(); bindTex2D(gl, tex, 0); gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, format, gl.FLOAT, data); setTexParams(gl, gl.TEXTURE_2D, gl.NEAREST, gl.NEAREST, gl.CLAMP_TO_EDGE); return tex; };
   function target(w, h, kind, count, filter) {
@@ -99,9 +99,9 @@ export function createField(gl) {
     T.kinds = table(rows, 3, N); T.times = table(times, N, N + 2, gl.R32F, gl.RED);
   }
 
-  /** A new grid. What stood on the last one is laid over at the same places of the chart, where the set goes on from it; else the fields begin (field-start.js). */
+  /** A new grid. What stood on the last one is laid over at the same places of the chart, where the set goes on from it; else the fields begin (field-start.js), by the set's own word or by one made here, where it was made to go on and there is nothing to go on from. */
   function tellGrid(next, goesOn) {
-    const { grid, begin: first, tiles, ways, by } = next, { w, h } = grid, was = T, W = w * tiles * ways, S = w * next.shows, isWater = by === 'pool', pins = first?.pins;
+    const { grid, tiles, ways, by } = next, first = goesOn || next.begin?.start !== null ? next.begin : next.make(grid, true), { w, h } = grid, was = T, W = w * tiles * ways, S = w * next.shows, isWater = by === 'pool', pins = first?.pins;
     T = {
       w, h, grid, state: by === 'states' ? null : pair(W, h, state, 1, gl.NEAREST), other: by === 'crystal' ? pair(W, h, state, 1, gl.NEAREST) : null, soft: target(S, h, soft, 2, gl.LINEAR),
       power: isWater ? target(w, h, soft, 1, gl.LINEAR_MIPMAP_NEAREST) : null, crest: isWater ? pair(S, h, state, 1, gl.NEAREST) : null,
@@ -117,7 +117,8 @@ export function createField(gl) {
   function take(next) {
     if (next === set && next.stamp === stamp) return;
     if (stamp !== next.stamp) {
-      const goesOn = !!T && !!set && next.goesOn, isSame = goesOn && next.starts === starts, from = states && goesOn ? { at: states.at, grid: T.grid } : null;
+      // (a slider moved before the equation that was pressed last had its programs made a set that goes on from one the card never saw: the Crystal grew out of the Pool's water, or the picture stood for good)
+      const goesOn = !!T && born === next.born, isSame = goesOn && next.starts === starts, from = states && goesOn ? { at: states.at, grid: T.grid } : null;
       set = next;
       if (!isSame) { tellGrid(next, goesOn); tellLaw(next); }
       states = next.states?.(next.grid, from) ?? null; owed = 0;
@@ -126,7 +127,7 @@ export function createField(gl) {
       isSoft = false; stamp = next.stamp; starts = next.starts;
       end();
     }
-    set = next;
+    set = next; born = next.born;
   }
 
   /** Beside the piece a state, or what it goes by, is told from its home by a pass of its own: with that a step late some surfaces blew up. */

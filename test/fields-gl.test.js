@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel, parseSignature } from '../src/model.js';
-import { baseFluidDomain } from '../src/fluid-domain.js';
+import { baseFluidDomain, tcPlanOn, tcSigOf } from '../src/fluid-domain.js';
+import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { createField } from '../src/field-gl.js';
 import { wavesSteps } from '../src/plan-waves.js';
 import { EQUATIONS, EQUATION_IDS, buildFields, carryFields, needsOf } from '../src/fields.js';
@@ -20,9 +21,12 @@ function card() {
   gl.deleteTexture = () => { log.made--; };
   gl.getExtension = (n) => (n === 'EXT_color_buffer_float' ? {} : null);
   gl.uniform4fv = (_, list) => assert.equal(list.length, 16);
+  gl.texSubImage2D = (...a) => { log.put = a.at(-1); assert.ok(log.put?.length > 0, 'a picture is given numbers, and not nothing'); };
   const field = createField(gl), give = (set) => { const list = field.wants(set).map((it) => it.name); field.have(list, list.map((n) => ({ prog: { name: n }, u: {} }))); return list; };
   return { gl, field, log, give, did: () => draws.splice(0) };
 }
+/** So many steps a card that has nothing yet has before it with this set. */
+const stepsOf = (set) => { const { field, give } = card(); give(set); field.take(set); return field.told().left; };
 const count = (list, name) => list.filter((n) => n === name).length;
 /** The passes that only read the state for the picture. */
 const READS = ['soft', 'power', 'crest', 'bend'];
@@ -66,6 +70,37 @@ test('on a card that the steps keep busy a picture takes fewer, and more again o
   assert.ok(mean(slow, (x) => x.sec) < 0.03, `pictures of ${(1000 * mean(slow, (x) => x.sec)).toFixed(0)} ms, where all of the steps took ${(1000 * (0.01 + 0.002 * full)).toFixed(0)}`);
   assert.equal(busy.at(-1).n, full, 'fewer did not help, so all of them again');
   assert.ok(Math.min(...once.map((x) => x.n)) < full && once.at(-1).n >= full - 1, 'a few late ones, and it is as before');
+});
+
+// (Found by two readers on Thu 31 Dec 2026: a second slider moved before the equation pressed first had its programs. The card had never seen the set that the next one went on from)
+test('a slider that is moved before an equation has its programs has the field that its address opens, whichever stood before, and nothing is read that the card has not got', () => {
+  const at442 = makeModel(parseSignature('442')), own = baseFluidDomain(at442), on = (equation, more = {}, prev = null) => carryFields(prev, buildFields(at442, own, null, { equation, size: 1, shape: null, ...more }));
+  for (const first of EQUATION_IDS) for (const then of EQUATION_IDS) {
+    if (first === then) continue;
+    const { field, give, did } = card(), stands = on(first);
+    give(stands); field.take(stands); field.step({ goesOn: true });
+    const pressed = on(then, {}, stands), slid = on(then, { size: 1.25 }, pressed);      // (of the first of these the card hears nothing)
+    assert.ok(slid.goesOn, 'the loop has it go on from the one that was pressed');
+    give(slid); did(); field.take(slid);
+    assert.equal(field.told().left, stepsOf(on(then, { size: 1.25 })), `${first}, ${then}, and a slider: all of its steps`);
+    assert.ok(!did().includes('move'), `${first}, ${then}, and a slider: nothing of the ${first} is in it`);
+    // … and a slider that goes on from what the card has does so
+    const more = on(then, { size: 1.3 }, slid); give(more); field.take(more);
+    assert.equal(did().includes('move'), then !== 'quantum', `${then}, slid again`);
+  }
+});
+
+test('on a drawing context that comes back a field begins from itself, whatever a slider has made of it before', () => {
+  for (const id of EQUATION_IDS) for (const [sig, law] of [['632', null], ['442', 't4.1.1']]) {
+    const m = makeModel(parseSignature(sig)), own = baseFluidDomain(m);
+    if (law) tcSet({ ...tcParse(law), sig: tcSigOf(m) }); else tcClear();
+    const tc = law ? tcPlanOn(m, own)?.tc : null, on = (size, prev) => carryFields(prev, buildFields(m, own, tc, { equation: id, size, shape: null }));
+    const slid = on(1.25, on(1, null)), { field, give, log } = card(); log.put = null;
+    give(slid); field.take(slid);
+    assert.equal(field.told().left, stepsOf(on(1.25, null)), id);
+    if (slid.by === 'plain') assert.ok(log.put.some((x) => x !== 0), `${id} on ${sig}, ${law}: it has something to grow from`);
+  }
+  tcClear();
 });
 
 test('on a desk\'s own card a field forms in fewer pictures, each of up to twice as many passes', () => {

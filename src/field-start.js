@@ -104,6 +104,19 @@ function nearestOf(P, G, images, each) {
   }
 }
 
+/** `each(n, image, far)` for every texel of the piece that is nearer than `most` to an image, by the texels about each: for the pins of a field that goes on. */
+function pinsAbout(P, G, images, most, each) {
+  const { w, h, x0, y0, dx, map } = G, { kind } = P, got = new Map();
+  for (const im of images) {
+    const z = placeOf(kind, im.x), far = (most / unitAt(kind, z[0] ** 2 + z[1] ** 2)) * (kind === 'E' ? 1 : 1.6) + dx, from = (c, o) => Math.max(0, Math.floor((c - far - o) / dx)), to = (c, o, end) => Math.min(end, Math.ceil((c + far - o) / dx));
+    for (let j = from(z[1], y0); j < to(z[1], y0, h); j++) for (let i = from(z[0], x0); i < to(z[0], x0, w); i++) {
+      const n = j * w + i, x = map[4 * n + 3] === 1 ? pointOf(kind, x0 + (i + 0.5) * dx, y0 + (j + 0.5) * dx) : null, d = x ? farOf(kind, x, im.x) : Infinity;
+      if (d < most && !(got.get(n)?.d <= d)) got.set(n, { d, im });
+    }
+  }
+  for (const [n, { d, im }] of got) each(n, im, d);
+}
+
 /** How far out of its middle a piece goes, and about that the images of a stir are looked for. */
 function reachOf({ kind, ways, size }) {
   const R = ways.reduce((a, r) => Math.max(a, r), 0), reach = kind === 'H' ? 2 * Math.atanh(Math.min(0.97, R)) : kind === 'S' ? 2 * Math.atan(R) : R;
@@ -124,6 +137,7 @@ export function startOf(P, stirs, G, { wave, tiles, ways, hold = 0.12, begins = 
   for (let c = 0; c < tiles * ways; c++) {
     const mine = homes.filter((im) => im.tile === c);
     if (!mine.length) continue;
+    if (!begins && !mine.some((im) => im.tip)) { pinsAbout(P, G, mine, 2 * near, (n, best, least) => { if (best.s.arms) return; const o = 4 * (Math.floor(n / w) * W + c * w + (n % w)), [a, b] = turnedBy(kinds[best.kind], [1, 0]); pins[o] = a; pins[o + 1] = b; pins[o + 2] = Math.exp(-((least / near) ** 2)); }); continue; }
     nearestOf(P, G, mine, (n, x, best, least) => {
       const isHeld = !best.s.arms && least < 2 * near;
       if (!begins && !isHeld) return;
