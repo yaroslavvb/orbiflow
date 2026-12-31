@@ -30,6 +30,11 @@ const BRAKES = 120;
 const HOMING = 130;
 
 const maxSoftStep = previous => Math.max(4, previous * 1.5);
+/** How much of a step (sx, sy) is made in a picture that others take along by (bx, by): all of it, or as much as leaves the two together no longer than `most`, or than what those others do alone. */
+const partBeside = (sx, sy, bx, by, most) => {
+  const own = Math.hypot(sx, sy), along = (sx * bx + sy * by) / own, room = Math.max(0, most * most - bx * bx - by * by);
+  return Math.min(1, (Math.sqrt(along * along + room) - along) / own);
+};
 /**
  * The step, px, that is as much shorter than the `last` as the next will be than it, if nothing more comes: of the finger's two filters the second has `left` px yet to go and the first `behind`,
  * and a frame plays out the part `a` of each. (Something of the way is left for the next in any case.)
@@ -479,7 +484,7 @@ export function attachPatternGestures(
       // (as far as the two slid it, it goes on with the three. A strip went along its line alone, and a ring did not go their way at all)
       const slid = twin && !onRing() ? (wentAlong(twin.ids[0]) + wentAlong(twin.ids[1])) / 2 : 0, goes = [slid, D.lockY ? 0 : slid];
       if (twin) stepTwin(performance.now(), NaN, true);
-      flush(); flushSoftDrag();
+      flush(); flushSoftDrag(); isGone();
       run = null; twin = null; twinGo = null; round.drop(); last = null; trail = [];
       clearPan(); resetTwinCadence(); clearSwipeTrack();
       if (turning) clearTurn();
@@ -575,7 +580,7 @@ export function attachPatternGestures(
       // What the picture has still to go of the first one's way comes with the next pictures, beside what the two do: a finger's two filters hold back some two steps of it. (Made at once as the second came down it was a hop: 48 px in a picture where the finger went 16, and 110 out
       // on a disc. Until Wed 30 Dec 2026)
       round.drop();
-      flushSoftDrag(); last = null; trail = []; many = true;
+      flushSoftDrag(); isGone(); last = null; trail = []; many = true;
       if (pts.size === 2 && [...pts.values()].every((q) => q.soft && !q.painting)) { resetTwinCadence(); twin = makeTwin([...pts.keys()]); twinGo = null; twinMark(); const { x, y } = handNow(); takeHold(x, y); heldAt = performance.now(); onMotion(); }
     }
   };
@@ -913,7 +918,7 @@ export function attachPatternGestures(
   // so touch and pen keep the exact grabbed point under the pointer on every chart, matching mouse with zero slip.
   const SOFT_EPS = 1e-3;
   const softPend = { dx: 0, dy: 0 }, softCarry = { dx: 0, dy: 0, left: 0 };
-  const softPos = { has: false, active: false, fresh: false, close: false, seenInside: false, x: 0, y: 0, rx: 0, ry: 0, lx: 0, ly: 0, prev: 0, prevMag: 0, prevMs: 0, inX: 0, inY: 0, lastX: 0, lastY: 0, frames: 0, loose: 1 };
+  const softPos = { has: false, active: false, fresh: false, close: false, seenInside: false, x: 0, y: 0, rx: 0, ry: 0, lx: 0, ly: 0, prev: 0, prevMag: 0, prevMs: 0, inX: 0, inY: 0, lastX: 0, lastY: 0, frames: 0, loose: 1, unit: 0 };
   let softMoveAt = -1e9, softGapMs = 0, softStepPrev = 0;
   // (isOwn: a step of that one finger's way is being made, whoever else is at the picture by now: D.hand.  beside: how far, px, those others have taken its place along since the last picture)
   // isLate: something of its way was still to come as the two let go
@@ -961,12 +966,25 @@ export function attachPatternGestures(
     softPos.loose = Math.max(1 - along, holds > 0 ? Math.min(1, (Math.hypot(...left) * full) / holds) : 0);
     softMoveAt = performance.now();
   };
-  /** And while others have the picture it goes with that: along by (dx, dy), and then `grown` times as large and round by `a`, as a clock goes, about (px, py). */
+  /** Px for one unit of the pattern at that place of the pane; 0 where there is nothing of it. */
+  const unitAt = (x, y) => { const at = D.toPoint(x, y); return at ? scaleAt(at.p) : 0; };
+  /** While others have the picture: is what a hand holds beside it by now? Then it holds nothing, and nothing more comes of its way. (Those took it back in over the rim, and there it had the picture go by hundreds of px at a stroke) */
+  const isGone = () => {
+    if (!softPos.active || !(pts.size > 1 || place.held())) return false;
+    const isBeside = !(radialNow() || ownBall() || heldAtPx(softPos.x, softPos.y));
+    if (isBeside) restSoftPos(); else softPos.unit = unitAt(softPos.x, softPos.y);
+    return isBeside;
+  };
+  /**
+   * And it goes with what those others do: along by (dx, dy), and then `grown` times as large and round by `a`, as a clock goes, about (px, py). Its way is no longer for that in the pattern's own measure: by the rim of a disc a px is many units, and a rest of 30 px that was taken there had the middle of
+   * the picture go by 160 in one picture.
+   */
   const carryRest = (dx, dy, grown = 1, a = 0, px = 0, py = 0) => {
     if (!softPos.active) return;
-    const c = grown * Math.cos(a), s = grown * Math.sin(a), goes = (x, y) => [c * x - s * y, s * x + c * y], [x, y] = goes(softPos.x + dx - px, softPos.y + dy - py);
-    beside = [beside[0] + px + x - softPos.x, beside[1] + py + y - softPos.y];
-    softPos.x = px + x; softPos.y = py + y;
+    const c = grown * Math.cos(a), s = grown * Math.sin(a), u = softPos.x + dx - px, v = softPos.y + dy - py, x = px + c * u - s * v, y = py + s * u + c * v;
+    beside = [beside[0] + x - softPos.x, beside[1] + y - softPos.y];
+    const was = grown * softPos.unit, unit = onRing() || radialNow() ? 0 : unitAt(x, y), k = unit > 0 && was > 0 ? Math.min(1, unit / was) : 1, goes = (rx, ry) => [k * (c * rx - s * ry), k * (s * rx + c * ry)];
+    Object.assign(softPos, { x, y, unit });
     [softPos.rx, softPos.ry] = goes(softPos.rx, softPos.ry); [softPos.lx, softPos.ly] = goes(softPos.lx, softPos.ly);
   };
   /** A hand that came down by the middle takes home anew with its first step. (Two fingers keep what they took hold of, the middle as it is seen: on Unfold's open tile that is not the Pattern's own) */
@@ -1104,11 +1122,9 @@ export function attachPatternGestures(
     softPos.inX = softPos.inY = 0;
     // Bound abrupt per-frame acceleration during fast strokes so motion-blur shutters keep a full soft end,
     // returning any excess to softPos.lx/ly so zero displacement is lost and final pointer lock remains exact.
-    if (softPos.prevMag > 0 && (pts.size || place.held()) && !close) {
-      const mag = Math.hypot(sx, sy);
-      const cap = Math.max(0, maxSoftStep(softPos.prevMag) - Math.hypot(...beside));
-      if (mag > cap) {
-        const keep = cap / mag;
+    if (softPos.prevMag > 0 && (pts.size || place.held()) && !close && (sx || sy)) {
+      const keep = partBeside(sx, sy, ...beside, maxSoftStep(softPos.prevMag));
+      if (keep < 1) {
         softPos.lx += sx * (1 - keep);
         softPos.ly += sy * (1 - keep);
         sx *= keep;
@@ -1126,6 +1142,7 @@ export function attachPatternGestures(
     isOwn = true;
     if (sx || sy) applySoftScreenStep(oldX, oldY, softPos.x, softPos.y);
     isOwn = false;
+    if (more && isGone()) return false;
     if (!more) {
       softPos.active = false;
       softPos.prev = 0;

@@ -3,7 +3,7 @@
 // The page's own camera, charts and hand, by a clock turned by hand (_pattern-hand.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { apply } from '../src/hyp.js';
+import { apply, inv, mul } from '../src/hyp.js';
 import { patternUnder, undoing } from './_pattern-hand.js';
 
 const VIEWS = [['632', 'plane'], ['632', 'riemann'], ['632', 'proj'], ['632', 'inverted'], ['532', 'globe'], ['532', 'stereo'], ['532', 'mercator'], ['532', 'peirce'], ['532', 'lee'], ['532', 'lambert'], ['oo', 'disc'], ['oo', 'klein'], ['oo', 'log'], ['oo', 'equi'], ['3333', 'band'],
@@ -84,6 +84,49 @@ test('and the place under each finger is under it again within some pictures, an
       if (act.lifts || act.third || S.hand[1].type === S.hand[2]?.type || act.joins === 'pen') ok(Math.max(...l.slice(came)) < 2.6 * by[0], `${said}: finger ${id} has its place up to ${Math.max(...l.slice(came)).toFixed(1)} px beside it`);
       if (act.parts) ok(l[came + 9] < 2, `${said}: finger ${id}, nine pictures later: ${l[came + 9].toFixed(1)} px`);
     }
+  }
+  none(bad);
+});
+
+// (By the first form of this change what was left of the first one's way was held back whole in any picture in which the two alone went farther than the picture before, and came in the next one: 19 12 21 22 14 16 11 13 10 px, for as long as it lasted. Second reader, Wed 30 Dec 2026)
+test('the first finger turns back, or aside, as the second one comes, as where a slide ends in a pinch: the picture goes on evenly, and not farther and less far by turns', () => {
+  const bad = [];
+  for (const [k, chart] of [['632', 'plane'], ['532', 'globe'], ['oo', 'disc'], ['3333', 'uhp'], ['632', 'riemann']]) for (const v of [12, 20]) for (const [ax, ay] of [[-0.5, 0], [-1, 0], [0, -0.6]]) for (const b of [-1, 0, 1]) {
+    const S = pictureOf(k, chart, PHONE), { hand: H, step, tells, steps } = S, goes = (id, dx, dy) => { H[id].at = [H[id].at[0] + dx, H[id].at[1] + dy]; tells('pointermove', id); };
+    H[1] = { type: 'touch', at: [221 - 7 * v, 347] }; step(() => tells('pointerdown', 1)); for (let i = 0; i < 8; i++) step(() => goes(1, v, 0));
+    step(() => { goes(1, ax * v, ay * v); H[2] = { type: 'touch', at: [H[1].at[0] + 90, H[1].at[1] + 60] }; tells('pointerdown', 2); }); const n = steps.length;
+    for (let i = 0; i < 9; i++) step(() => { goes(1, ax * v, ay * v); if (b) goes(2, b * v, 0); });
+    const more = steps.slice(1).map((q, i) => q - steps[i]), byTurns = more.slice(n).map((q, i) => (q * more[n + i - 1] < 0 ? Math.min(Math.abs(q), Math.abs(more[n + i - 1])) : 0)), twice = byTurns.filter((q) => q > 1.5).length;
+    if (twice > 2) bad.push(`${k} on ${chart}, ${v} px a picture, the first then by ${ax}, ${ay} of that and the second by ${b}: ${told(steps, n - 1)}`);
+  }
+  none(bad);
+});
+
+// (That too was the second reader's find: 144 px in one picture on oo's disc and 198 on Klein's, where the two went 9)
+test('a finger that has slid off the picture as the second one comes holds nothing of it: the two that take the picture back under it make it hop nowhere', () => {
+  const bad = [];
+  for (const [k, chart] of [['oo', 'disc'], ['oo', 'klein'], ['*642', 'disc']]) for (const y of [174, 176, 177, 178]) for (const v of [12, 15, 18]) for (const by of [[-4, 7], [-2, 9], [2, 6]]) {
+    const S = pictureOf(k, chart, PHONE), { hand: H, step, tells, steps } = S;
+    H[1] = { type: 'touch', at: [226, y] }; step(() => tells('pointerdown', 1)); for (let i = 0; i < 4; i++) step(() => { H[1].at = [H[1].at[0] + v, y]; tells('pointermove', 1); });
+    H[2] = { type: 'touch', at: [317, 305] }; step(() => tells('pointerdown', 2)); const n = steps.length;
+    for (let i = 0; i < 12; i++) step(() => { for (const id of [1, 2]) { H[id].at = H[id].at.map((q, j) => q + by[j]); tells('pointermove', id); } });
+    const most = Math.max(...steps.slice(n)); if (!(most < 3 * hypot(by))) bad.push(`${k} on ${chart}, a finger ${y} px down, ${v} px a picture, the two by ${by}: ${told(steps, n)}`);
+  }
+  none(bad);
+});
+
+test('by the rim of a disc, where a px is many units, the two have the picture where they would have it had the slide come to its end before the second one came', () => {
+  // (as far as 2.2 units aside, some 200 px of the middle, where what was left of the slide was carried along by the screen alone)
+  const bad = [], goes = (chart, far, deg, v, [dx, dy, grows, a], rests) => {
+    const S = patternUnder('oo', { chart, size: PHONE }), c = [221.5, 385.5], u = [Math.cos(deg), Math.sin(deg)], tell = (type, id, at) => S.say(type, id, at), s = (1 + grows) * Math.sin(a), k = (1 + grows) * Math.cos(a); S.frames(3);
+    let P = c.map((q, i) => q + (far * S.disc.Rpx() - 9 * v) * u[i]); tell('pointerdown', 1, P); S.frames(); for (let i = 0; i < 9; i++) { P = P.map((q, j) => q + v * u[j]); tell('pointermove', 1, P); S.frames(); }
+    if (rests) S.frames(30); let Q = [P[0] - 110 * u[0] + 60 * u[1], P[1] - 110 * u[1] - 60 * u[0]]; tell('pointerdown', 2, Q); S.frames();
+    for (let i = 0; i < 12; i++) { const m = P.map((q, j) => (q + Q[j]) / 2), go = ([x, y]) => [m[0] + k * (x - m[0]) - s * (y - m[1]) + dx, m[1] + s * (x - m[0]) + k * (y - m[1]) + dy]; [P, Q] = [go(P), go(Q)]; tell('pointermove', 1, P); tell('pointermove', 2, Q); S.frames(); }
+    S.frames(40); return S.gone();
+  };
+  for (const chart of ['disc', 'klein']) for (const far of [0.85, 0.92]) for (const deg of [0.35, 4.36]) for (const v of [12, 18]) for (const two of [[0, 0, 0, 0.06], [0, 0, 0, -0.06], [0, 0, 0.04, 0], [0, 0, -0.04, 0], [4, 4, 0, 0], [-4, -4, 0, 0], [3, -3, 0.03, 0.05], [-3, 3, -0.03, -0.05]]) {
+    const apart = Math.acosh(Math.max(1, mul(goes(chart, far, deg, v, two, false), inv(goes(chart, far, deg, v, two, true)))[8]));
+    if (!(apart < 0.5)) bad.push(`oo on ${chart}, to ${far} of its radius, ${v} px a picture, the two by ${two}: ${apart.toFixed(2)} units aside`);
   }
   none(bad);
 });
