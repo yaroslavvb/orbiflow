@@ -1369,6 +1369,21 @@ Found while a picture under it was made cheaper (`REQUESTS.md`, Hub #656).
 
 **Done when** each is mended, or tried and found right.
 
+### 78. What the Waves left (31 December)
+
+The layer of five differential equations (`REQUESTS.md`, p-6d07219c-1230-2130).
+
+- **`PRINT_EDGES.fields` is an estimate**, 0.5. The views `waves16-532`, `waves16-peirce`, `waves16-237` and `waves16-442` of `tools/perf/motion-naturalness.mjs` measure it.
+- **The meters' limits for it come from films made in the style of the looks**, not from real pictures: a faint net of light that jumps is not told. And the page's look for errors of WebGL asks the engine's context, not that of the Waves
+  or the Ripples.
+- **`tools/jerk-daily/` does not know the print**: device code, so he approves it again. It needs `fields` and the words `eq`, `size` and `shape` in `lib/typed-reports.mjs`; a spoken "waves" as `fields`, and the sliders' words, in
+  `lib/notes.mjs`; and the lists of prints in `lib/recheck.mjs`, `lib/baselines.mjs` and `lib/lab/cells.mjs`, with `CONTRACT.md` and the notes' test to match.
+- **More equations that were tried in plain Node that evening and keep the law**, each a row of `EQUATIONS` with its look: Gray–Scott cells that split and die (it needs a film of its last period, as the Jets' reversal has); six harmonics
+  of the Pool together, single drops whose rings pass through one another; a superfluid with vortices, which can keep no reversal; and a second wave of the Crystal at the octave. And a forced Ginzburg–Landau whose phase locks to as many
+  values as there are colors, melting into one another: lovely where the colors go round, and a line on every mirror that swaps them.
+
+**Done when** each has its line taken out: measured, taught, or built.
+
 ## Waits on his word
 
 - **Targets** (the report's decision 1). His latest words set zero skips and pops except in the Jets, on the
