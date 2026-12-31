@@ -34,11 +34,11 @@ export function installPageInputListeners({ page, ask, parts, dom }) {
   installKeyboard(all, guestPress);
   changesOfSize(all);
 
-  // Global Apple Pencil tap normalizer (outside #famous)
+  // Global Apple Pencil tap normalizer (outside #famous, whose own has the key that opens it as well: pressed by both, the book opened and shut at once)
   const scrolledBy = (el) => { let s = window.scrollX + window.scrollY; for (let e = el; e; e = e.parentElement) s += e.scrollLeft + e.scrollTop; return s; };
   const penTapCtrl = installPenTapNormalizer({
     selector: 'button, [role="button"], [role="tab"], [role="option"], [role="menuitem"], [role="menuitemradio"], a[href], summary, label, input[type="checkbox"], input[type="radio"]',
-    excludeSelector: '#famous',
+    excludeSelector: '#famous, #famous-key',
     isBackdrop: (t) => typeof HTMLDialogElement !== 'undefined' && t instanceof HTMLDialogElement,
     captureScroll: (key) => scrolledBy(key),
     didScroll: (s, key) => scrolledBy(key) !== s,

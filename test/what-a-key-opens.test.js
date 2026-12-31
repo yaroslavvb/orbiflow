@@ -279,3 +279,19 @@ test('every key that opens something says whether that is up: the book, the (i),
   const said = await walk('k=3333&print=weave&tab=surface&dec=0', keys.flatMap(([id, first = []]) => (id === 'go2' ? [says(id), first, says(id), { act: 'key', key: 'Escape' }, rest(10), says(id)] : [first, says(id), press(id), says(id), press(id), says(id)])));
   keys.forEach(([id], i) => assert.deepEqual(said.slice(3 * i, 3 * i + 3), ['false', 'true', 'false'], id));
 });
+test('a pencil presses each of them once: a tap of it opens, and a second at that place shuts, the book as well, on whose bare ground that one is a tap beside the sheet too', async () => {
+  // (two of the page's make a click of a pencil's tap, the keys' and the book's own, and the book's key was both's: from the hour in which a press of it shuts what is up it opened and shut at once: found by a reader, Thu 31 Dec 2026)
+  const keys = [['famous-key', '#famous'], ['info-btn', '#about'], ['dec'], ['sv-key'], ['print-pick'], ['views-key', '', click('#tab-pattern', 16)], ['print-tc']], says = (id) => ask(`() => document.getElementById('${id}').getAttribute('aria-expanded')`);
+  const tap = (id) => [{ act: 'pointerdown', on: `#${id}`, type: 'pen' }, { act: 'pointerup', type: 'pen' }, rest(3)];
+  // (at the place of the key, on what lies there: the ground of the sheet, or the key itself)
+  const again = (id, on) => ({ act: 'run', js: `const b = document.getElementById('${id}').getBoundingClientRect(), at = { clientX: b.left + b.width / 2, clientY: b.top + b.height / 2 }, el = document.querySelector('${on || `#${id}`}');
+    for (const type of ['pointerdown', 'pointerup']) el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 3, pointerType: 'pen', isPrimary: true, button: 0, buttons: type === 'pointerdown' ? 1 : 0, ...at }));` });
+  // (and the book's key says so in the very moment in which that goes, by whatever: a tap on the ground of the sheet shuts it and is heard at the place of the key too, and pressed that, for it said still that the book was up)
+  const atOnce = ask((o) => { const key = document.getElementById('famous-key'), said = () => key.getAttribute('aria-expanded'), all = [said()]; for (const does of [() => o.famous.open(), () => o.famous.close()]) { does(); all.push(said()); } return all; });
+  const steps = [...keys.flatMap(([id, on, first = []]) => [first, says(id), tap(id), says(id), again(id, on), rest(24), says(id)]), atOnce], devices = ['ipad-chrome', 'pixel-10'];
+  const all = await Promise.all(devices.map((device) => walk('k=3333&print=clocks&tab=surface&dec=0', steps, device)));
+  for (const [i, device] of devices.entries()) {
+    keys.forEach(([id], k) => assert.deepEqual(all[i].slice(3 * k, 3 * k + 3), ['false', 'true', 'false'], `${device}, ${id}`));
+    assert.deepEqual(all[i].at(-1), ['false', 'true', 'false'], device);
+  }
+});

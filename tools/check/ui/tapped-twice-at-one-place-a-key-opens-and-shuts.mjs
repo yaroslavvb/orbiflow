@@ -22,37 +22,39 @@ const PUT = () => {
   // (how long after the first tap the second came, by the browser's own clock: a busy machine sends it late, and a tap that comes later is another thing)
   let up = 0; window.__gap = 0;
   addEventListener('touchend', (ev) => { up = ev.timeStamp; }, true); addEventListener('touchstart', (ev) => { window.__gap = ev.timeStamp - up; }, true);
-  window.__watch = () => { window.__wasUp = ''; const look = () => { if (window.__wasUp === null) return; window.__wasUp = window.__says().up || window.__wasUp; requestAnimationFrame(look); }; requestAnimationFrame(look); };
+  // (and how often a sheet came up: once)
+  for (const d of document.querySelectorAll('#famous, #about')) { const show = d.showModal; d.showModal = function () { window.__ups++; return show.call(this); }; }
+  window.__watch = () => { window.__ups = 0; window.__wasUp = ''; const look = () => { if (window.__wasUp === null) return; window.__wasUp = window.__says().up || window.__wasUp; requestAnimationFrame(look); }; requestAnimationFrame(look); };
 };
 const says = (page) => page.evaluate(() => window.__says());
 
-section('tapped twice at one place, by a finger on his phone upright and on its side and on his iPad upright, every key that opens something opens it and shuts it, and nothing else on the page is changed', async () => {
+section('tapped twice at one place, by a finger on his phone upright and on its side and on his iPad upright, and by a pencil there, every key that opens something opens it and shuts it, and nothing else on the page is changed', async () => {
   const err0 = errors.length, bad = [], shut = [];
   let tried = 0;
-  const look = async (device, gaps) => {
-    const { ctx, page } = await openBare({ ...contextOf(device), isMobile: true, deviceScaleFactor: 1 }, PATTERN), finger = await fingerOn(page);
+  const look = async (device, gaps, pen = false) => {
+    const { ctx, page } = await openBare({ ...contextOf(device), isMobile: true, deviceScaleFactor: 1 }, PATTERN), finger = await fingerOn(page, { pen }), who = `${device.id}${pen ? ', a pencil' : ''}`;
     await page.evaluate(PUT);
     const once = async (name, key, hash, held, gap) => {
       await page.evaluate((h) => { const o = window.orbiflow; for (const d of document.querySelectorAll('dialog[open]')) d.close(); for (const k of document.querySelectorAll('#print-pick[aria-expanded=true], #views-key[aria-expanded=true]')) k.click(); o.tcCard(false); o.path.close(); o.centre.close(); o.surfaceViews.close(); document.activeElement?.blur?.(); location.hash = 'k=1'; location.hash = h; scrollTo(0, 0); }, hash);
       await rest(page).catch(() => null); await page.waitForTimeout(260);                        // (the picture may go on: what is asked is the keys)
-      if (!(await finger.middleOf(key))) return { bad: `${device.id}: ${name} has no key` };
+      if (!(await finger.middleOf(key))) return { bad: `${who}: ${name} has no key` };
       const was = await says(page);
       await page.evaluate(() => window.__watch());
-      const at = await finger.tap(key, held);
-      await page.waitForTimeout(gap); await finger.tap(at);
+      const at = await finger.tap(key, held), first = performance.now();
+      await page.waitForTimeout(gap); const late = performance.now() - first; await finger.tap(at);
       await page.waitForTimeout(520); await waitFrames(page, 2); await page.waitForFunction(() => !window.__says().up, null, { timeout: 2500 }).catch(() => null);
-      const now = await says(page), [wasUp, came] = await page.evaluate(() => { const up = window.__wasUp; window.__wasUp = null; return [up, window.__gap]; });
-      return { came, shut: !wasUp, bad: now.up || now.has !== was.has ? `${device.id}, ${name}, ${gap} ms after: ${now.up ? `${now.up} is up still` : 'it is shut'}${now.has !== was.has ? `, and ${was.has} is ${now.has}` : ''}` : '' };
+      const now = await says(page), [wasUp, came, ups] = await page.evaluate(() => { const up = window.__wasUp; window.__wasUp = null; return [up, window.__gap, window.__ups]; });
+      return { came: pen ? late : came, shut: !wasUp, bad: now.up || now.has !== was.has || ups > 1 ? `${who}, ${name}, ${gap} ms after: ${now.up ? `${now.up} is up still` : `it is shut${ups > 1 ? `, and had come up ${ups} times` : ''}`}${now.has !== was.has ? `, and ${was.has} is ${now.has}` : ''}` : '' };
     };
     for (const [name, key, hash, held] of KEYS) for (const gap of gaps) {
       let s = null; for (let i = 0; i < 3 && (!s || s.came > gap + 130); i++) s = await once(name, key, hash, held, gap);
-      tried++; if (s.shut) shut.push(`${device.id}, ${name}, ${gap} ms`); if (s.bad) bad.push(s.bad);
+      tried++; if (s.shut) shut.push(`${who}, ${name}, ${gap} ms`); if (s.bad) bad.push(s.bad);
     }
     await ctx.close();
   };
   const [ten, frame, nine] = ['pixel-10', 'pixel-10-frame', 'pixel-9'].map((id) => pick(id)[0]);
-  await Promise.all([look(ten, [110, 450]), (async () => { await look(ON_SIDE, [110]); await look(nine, [300]); })(), (async () => { await look(UPRIGHT, [110]); await look(frame, [450]); })()]);
-  ok(tried === 6 * KEYS.length && bad.length === 0, `${KEYS.length} keys on five screens, 110 to 450 ms between the two taps: after the second all is as it was before the first`, bad.length ? `${bad.length} of ${tried}: ${bad.slice(0, 5).join(' || ')}` : `(${tried} times)`);
+  await Promise.all([look(ten, [110, 450]), (async () => { await look(ON_SIDE, [110]); await look(nine, [300]); })(), (async () => { await look(UPRIGHT, [110]); await look(frame, [450]); })(), look(UPRIGHT, [300], true)]);
+  ok(tried === 7 * KEYS.length && bad.length === 0, `${KEYS.length} keys on five screens, and on the iPad with a pencil too, 110 to 450 ms between the two taps: after the second all is as it was before the first`, bad.length ? `${bad.length} of ${tried}: ${bad.slice(0, 5).join(' || ')}` : `(${tried} times)`);
   ok(shut.length === 0, 'and between them what the key opens was up', shut.slice(0, 6).join(' | '));
 
   // Turbulence, a key in the long list of prints that unrolls three sliders: it stays under the finger, so it is rolled up again by a tap at the place of the first

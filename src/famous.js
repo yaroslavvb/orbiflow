@@ -79,7 +79,8 @@ function signSvg(name) {
  * The sheet. els: { dialog, back, close, body, list } (page.template.html, #famous; body is the room under the
  * sheet's head, list the board in it, back the key at the head that leads from an open bag to the bags);
  * opts: read (as for famousTree), current() (the signature on the page, as the page writes it), onChoose(entry)
- * (put it on the page), onOpen() (before the sheet comes up), from (what a closing sheet hands the focus back to).
+ * (put it on the page), onOpen() (before the sheet comes up), from (the key that opens it: a closing sheet hands the
+ * focus back to it, and it says whether the sheet is up).
  */
 /** A finger's sweep across an open bag (createFamous): how far across at least, how steep at most, how long at most. */
 export const SWIPE = { far: 56, slope: 0.85, ms: 700 };
@@ -138,6 +139,8 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
   };
   let tree = null, open = false, at = null, focusOn = null, laid = null, keepOn = null;
   let mode = 'all', activeTab = 'wallpapers';
+  /** Up or not, and its key says so at once. (The dialog's own word that it has closed comes a moment after: a pencil's tap on the ground round the sheet had shut it, and pressed the key at that place as well, which said still that it was up: float-place.js, ownPlaces) */
+  const setOpen = (is) => { open = is; from?.setAttribute?.('aria-expanded', String(is)); };
   let cameFrom = null;            // the bag the kinds were reached from by a step up, while the sheet stays open
   let lastRoom = null;
   let bagCache = null;            // { cols, rows, minis: [{ el, entry, hue }], bags: [{ el, cat }] }
@@ -747,7 +750,7 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
   function close(silent = false) {
     if (!open) return;
     const prevAt = at || '';
-    open = false; cameFrom = null;
+    setOpen(false); cameFrom = null;
     cancelWheel(false); cancelMouseDrag(false);
     wheelLocked = false; clearTimeout(wheelTakeTimer); wheelTakeTimer = 0; suppressClickUntil = 0;
     endSlide(); dragOn = false; dragX = 0;                                   // (nothing is left half-way on a sheet that is put away)
@@ -764,7 +767,7 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
     if (!open && onOpen) onOpen();
     // (where it was left; a bag the list no longer has, or one with nothing more to show, is forgotten)
     if (at && !opens(at)) at = null;
-    open = true;
+    setOpen(true);
     if (typeof dlg.showModal === 'function') { if (!dlg.open) dlg.showModal(); } else dlg.setAttribute('open', '');
     board.removeAttribute('data-from');                                      // (a board that is opened pops; one that came by a push does not)
     render();
@@ -776,7 +779,7 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
     if (!tree) tree = famousTree(read);
     mode = 'tabs'; activeTab = want; at = null; cameFrom = null;
     if (!open && onOpen) onOpen();
-    open = true;
+    setOpen(true);
     if (typeof dlg.showModal === 'function') { if (!dlg.open) dlg.showModal(); } else dlg.setAttribute('open', '');
     board.removeAttribute('data-from');
     render();
@@ -971,7 +974,7 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
   // (the dialog says it has closed a moment after it does: by then the book may be open again, and that word is stale)
   dlg.addEventListener('close', () => {
     if (dlg.open) return;
-    open = false; activePen = null;
+    setOpen(false); activePen = null;
     cancelMouseDrag(false); cancelWheel(false);
     wheelLocked = false; clearTimeout(wheelTakeTimer); wheelTakeTimer = 0; suppressClickUntil = 0;
   });
