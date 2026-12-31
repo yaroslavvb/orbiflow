@@ -1,7 +1,8 @@
 // gl3-pick.js — which feature of the figure a tap means, and what of its mesh is there.
 
-import { add3 as add, scale3 as scale, dot3 as dot, cross3 as cross, norm3 as norm } from './gl-math.js';
+import { add3 as add, sub3 as sub, scale3 as scale, dot3 as dot, cross3 as cross, mix3 as mix, norm3 as norm } from './gl-math.js';
 import { conesOf, funnelSpots } from './rim.js';
+import { endSpots } from './end-spots.js';
 
 /**
  * The way from the eye through the place x, y (css px) of a picture rectW by rectH, by the projection that this was drawn with, for that has where the figure stands in its pane: beside the panel, aside by a hand or by two taps. (Until Mon 28 Dec
@@ -38,17 +39,23 @@ export function meetsFirst(eye, way, { at, stride, corners, n, balls = [] }) {
   return first;
 }
 
+/** What lies behind the figure by no more than this, in its own unit, is on it: a mirror's rail is thicker than the line that it is told by, and a sheet that hides is coarse. */
+const ON_IT = 0.12;
+
 /**
- * Pure feature picker for 3D Surface stage: tests handle tubes, interior/ball spikes, crosscaps, necks/mirrors/crowns,
+ * Pure feature picker for 3D Surface stage: tests handle tubes, interior/ball spikes, crosscaps, necks/mirrors/crowns, the corners of mirrors and the ends that are lines,
  * and visible feature label boxes with silhouette-aware back-limb tolerance and transitive front/proximity ranking.
+ * met(way): how far along the line of sight `way` from the eye the figure is first met, Infinity: nowhere.
  */
-export function pickFeature(x, y, { pose, cam, rectW, rectH, fov = 0.5, tubeLines = [], project, labelBoxes = [], touch = false } = {}) {
+export function pickFeature(x, y, { pose, cam, rectW, rectH, fov = 0.5, tubeLines = [], project, labelBoxes = [], met = () => Infinity, touch = false } = {}) {
   if (!pose || !cam || typeof project !== 'function') return null;
   const spikeR = touch ? 24 : 18;
   const crossMin = touch ? 24 : 18, crossPad = touch ? 10 : 7;
   const neckMin = touch ? 22 : 16, neckPad = touch ? 10 : 7;
   const tubeMin = touch ? 16 : 12, tubePad = touch ? 6 : 4;
   const labelPad = touch ? 10 : 6;
+  // (as far from a line as from the rim of a cut: page-body.js, NEAR)
+  const linePad = touch ? 24 : 14;
   const corePx = touch ? 8 : 6, labelCorePx = touch ? 4 : 2;
   const dir = rayAt(x, y, cam, rectW, rectH, fov);
   const hidden = (p, self) => {
@@ -94,6 +101,39 @@ export function pickFeature(x, y, { pose, cam, rectW, rectH, fov = 0.5, tubeLine
       best = { key, end, depth, dist, tier };
     }
   };
+  let first = null;
+  /** Is a place that is so far along the line of sight behind the figure? */
+  const isBehind = (far) => far > (first ??= met(dir)) + ON_IT;
+  /**
+   * The end whose line the tap is nearest to (end-spots.js), as far as that is seen: { key, end, dist, w }. On what pales away of one that runs on, and in the mouth of a rim, it is on the end. And a cross-cap's band is meant as well where
+   * the tap is near no line of the piece, and within what the band goes round.
+   */
+  function onLines(ends) {
+    let best = null;
+    const near = (e, dist, at, w) => { if (dist <= linePad && (!best || dist < best.dist) && !isBehind(dot(sub(at, cam.eye), dir))) best = { key: e.key, end: e.end, dist, w }; };
+    for (const e of ends) {
+      for (const { points, closed } of e.lines) {
+        const seen = points.map(project);
+        for (let i = closed ? 0 : 1; i < points.length; i++) {
+          const h = i ? i - 1 : points.length - 1, a = seen[h], b = seen[i];
+          if (!a || !b) continue;
+          const vx = b.x - a.x, vy = b.y - a.y, t = Math.max(0, Math.min(1, ((x - a.x) * vx + (y - a.y) * vy) / (vx * vx + vy * vy || 1)));
+          near(e, Math.hypot(x - a.x - t * vx, y - a.y - t * vy), mix(points[h], points[i], t), a.w + t * (b.w - a.w));
+        }
+      }
+      const rows = e.pale?.map((row) => row.map(project)) ?? [], n = rows[0]?.length ?? 0;
+      for (let k = 1; k < rows.length; k++) for (let i = e.lines[0].closed ? 0 : 1; i < n; i++) {
+        const h = i ? i - 1 : n - 1, q = [rows[k - 1][h], rows[k - 1][i], rows[k][i], rows[k][h]];
+        if (q.every(Boolean) && (inFace(q[0], q[1], q[2]) || inFace(q[0], q[2], q[3]))) near(e, 0, mix(e.pale[k - 1][h], e.pale[k][i], 0.5), q[0].w);
+      }
+      if (e.mouth) {
+        const { at, axis, wide } = e.mouth, down = dot(dir, axis), far = dot(sub(at, cam.eye), axis) / (down || 1e-9), on = add(cam.eye, scale(dir, far));
+        if (Math.abs(down) > 1e-6 && Math.hypot(...sub(on, at)) < wide) near(e, 0, on, project(on)?.w ?? 0);
+      }
+    }
+    for (const e of best ? [] : ends) if (e.round) { const hit = onRound(e.round.at, e.round.wide, 0, neckPad); if (hit) best = { key: e.key, end: e.end, dist: hit.dist, w: hit.depth }; }
+    return best;
+  }
   // an end of a handle: by its half of the tube
   for (const tl of tubeLines || []) {
     const end = pose.byId && pose.byId[tl.piece] && pose.byId[tl.piece].ends.find((q) => q.key === tl.key);
@@ -128,6 +168,8 @@ export function pickFeature(x, y, { pose, cam, rectW, rectH, fov = 0.5, tubeLine
         }
       }
       if (near && near.dist <= neckPad) offer(near.f.key, near.f.end, near.w, near.dist, near.dist <= corePx ? 0 : 2);
+      const line = onLines(endSpots(p));
+      if (line) offer(line.key, line.end, line.w, line.dist, line.dist <= corePx ? 0 : 2);
       continue;
     }
     const toEye = norm([cam.eye[0] - p.c[0], cam.eye[1] - p.c[1], cam.eye[2] - p.c[2]]);
@@ -163,6 +205,9 @@ export function pickFeature(x, y, { pose, cam, rectW, rectH, fov = 0.5, tubeLine
   // keeping .labels pointer-events:none so dragging starting on a label still rotates the 3D surface.
   for (const lb of labelBoxes || []) {
     if (!lb || !lb.end) continue;
+    // (a corner of a mirror by its very point too, beside which its sign stands)
+    const d = lb.dot ? Math.hypot(x - lb.dot.x, y - lb.dot.y) : Infinity;
+    if (d <= spikeR) offer(lb.key, lb.end, lb.depth, d, d <= corePx ? 0 : 2);
     const rx = x < lb.left ? lb.left - x : x > lb.right ? x - lb.right : 0;
     const ry = y < lb.top ? lb.top - y : y > lb.bottom ? y - lb.bottom : 0;
     const dist = Math.hypot(rx, ry);

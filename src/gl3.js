@@ -68,6 +68,7 @@ import { isInSight, wallOf, clearOfPane, reachesFar } from './open-wall.js';
 import { roundsOf } from './open-ball.js';
 import { softEnd } from './exposure.js';
 import { createRailPass } from './open-rims.js';
+import { REACHES } from './strand-rails.js';
 import { createEdgePass, EDGE_FRAGMENT, EDGE_VERTEX, WIDE as EDGE } from './open-edges.js';
 import { createEdgeShutter, planOf, SHUT_FRAGMENT, SHUT_VERTEX } from './edge-shutter.js';
 import { edgesSwift } from './plan-surface.js';
@@ -496,6 +497,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     // (a slide of the pattern moves the print on the same mesh)
     if (bodyOf(journey) !== bodyOf(torusUnfold)) meshDirty = true;
     if (cutBare(journey) !== cutBare(torusUnfold)) { meshDirty = true; laidBody = null; }
+    // (and a rail goes aside for a strand of the weave that runs along it: strand-rails.js)
+    if (journey?.beside?.word !== torusUnfold?.beside?.word) { meshDirty = true; laidBody = null; }
     // (what a hand does with what lies open is none of it: S.slid)
     if (journey?.t !== torusUnfold?.t || journey?.tile !== torusUnfold?.tile) openedOn = true;
     const flat = screenFixed();
@@ -507,16 +510,20 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     tileDirty = true;
     if (quietly) unseen = true; else request();
   };
-  let tileWidth = 0, tileHeight = 0, tileSide = 0, fluidInk = false, tileLate = null;
+  // (isLaid: it is one that has been laid in parts, and has not as many px to a unit the one way as the other)
+  let tileWidth = 0, tileHeight = 0, tileSide = 0, fluidInk = false, tileLate = null, isLaid = false;
   S.setTorusTile = (source, w = source?.width, h = source?.height) => {
     tileWidth = source ? Math.min(source.width, w) : 0;
     tileHeight = source ? Math.min(source.height, h) : 0;
-    tileSide = source ? Math.sqrt(source.width * source.height) : 0;
+    tileSide = source ? Math.sqrt(source.width * source.height) : 0; isLaid = false;
     fluidInk = fluidTile(source);
     // (veiled: nobody sees the figure, and under the Jets each picture was sent to the card all the same, with its mipmaps, until Wed 23 Dec 2026. The
     //  canvas keeps its picture, and is taken as the veil lifts, below. The fluid's own does not, and is taken at once)
     if (veiled && uploadTorus && source && !fluidInk) tileLate = source; else takeTile(source);
   };
+  /** A picture that is laid in parts (flat-coat.js), `it`: the k-th of them, a canvas that lies there from x and y on;  and it is worn, all of it, until the next one comes by setTorusTile. */
+  S.layTile = (k, canvas, x, y, it) => { if (ensureGl() && uploadTorus) uploadTorus.lay(k, canvas, x, y, it.wide, it.high); };
+  S.wearLaid = ({ wide, high }) => { if (!uploadTorus?.laid()) return false; recolours = null; tileWidth = wide; tileHeight = high; tileSide = Math.sqrt(wide * high); return (isLaid = true); };
   // ---- what stands there takes another look, and another place
   // (kept: the last picture of before, the box it was drawn for, where the figure stood in it, how the open tile lay there if it was one, the eye it was seen by, and since when it goes. moves: from where the figure goes to its place, and since when.
   // stands: where it was in the last picture, on the page)
@@ -816,7 +823,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     // (on the plane one repeat fills the picture, and of a flow that has as many texels as its sides are long: 1120 by 2520 of o. In the disc and on the globe the picture is of all of it, and square)
     if (last?.lay) { const { lies, frame } = last.lay; return { lies, frame, size: lies.kappa ? tileSide : tileWidth, high: lies.kappa ? tileSide : tileHeight }; }
     // (not before its own mesh is laid: until then the corners are those of the figure before)
-    return cam && !meshDirty && foldedPrint(torusUnfold) && !torusUnfold.shape.opens && torusUnfold.shape.id === S.pose?.model && fig.pn > 0 ? { vp: cam.VP, laid: meshLaid, corners: fig.pverts, stride: STRIDE / 4, frame: torusUnfold, size: tileSide, fine: sharp?.sound(torusUnfold.fine?.pictures.length ?? Infinity) ? torusUnfold.fine : null } : null;
+    return cam && !meshDirty && foldedPrint(torusUnfold) && !torusUnfold.shape.opens && torusUnfold.shape.id === S.pose?.model && fig.pn > 0 ? { vp: cam.VP, laid: meshLaid, corners: fig.pverts, stride: STRIDE / 4, frame: torusUnfold, size: tileSide, ...(isLaid && { texels: [tileWidth, tileHeight] }), fine: sharp?.sound(torusUnfold.fine?.pictures.length ?? Infinity) ? torusUnfold.fine : null } : null;
   };
   /** css px of a world point, and its depth along the view; null behind the eye */
   function project(p) {
@@ -886,13 +893,15 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     }
     told = null;
   }
+  /** How far along that line of sight from the eye the closed figure is first met. */
+  const meets = (way) => meetsFirst(cam.eye, way, { at: fig.pverts, stride: STRIDE / 4, corners: fig.pidx, n: fig.piSolid, balls: cachedBallDraws });
   /**
    * The place of the figure at (x, y) of the pane, in its own space: of its mesh, where that is what is seen. In a hole of it and close by its rim there is nothing, a figure that opens is bent on the card alone, and one under a sheet of paper is
    * not seen: there it is the place in the plane of the middle. null: out of the round frame that it is fitted into, and it comes nearer about its middle, as about a place far beside it a few taps would take it out of the pane.
    */
   function placeOn(x, y) {
     const { eye, f, tg, dist } = cam, way = rayAt(x, y, cam, rectW, rectH, FOV), at = (far) => way.map((v, i) => eye[i] + far * v);
-    const seen = veiled || (printed() && torusUnfold.t < 1) ? Infinity : meetsFirst(eye, way, { at: fig.pverts, stride: STRIDE / 4, corners: fig.pidx, n: fig.piSolid, balls: cachedBallDraws });
+    const seen = veiled || (printed() && torusUnfold.t < 1) ? Infinity : meets(way);
     if (seen < Infinity) return at(seen);
     const flat = at(dist / way.reduce((s, v, i) => s + v * f[i], 0));
     return Math.hypot(...flat.map((v, i) => v - tg[i])) < radius ? flat : null;
@@ -967,7 +976,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     shape = 0;
     topoMatches = false;
     if (!S.pose) return;
-    fig.lay((torusUnfold?.bare && S.pose.named) || S.pose, { ...(S.deco || {}), openCusps: true }, S.theme, { cuff, coarse: coarseMesh, printed, bare: cutBare(torusUnfold), tubeLines: S.tubeLines });
+    fig.lay((torusUnfold?.bare && S.pose.named) || S.pose, { ...(S.deco || {}), openCusps: true }, S.theme, { cuff, coarse: coarseMesh, printed, beside: (printed && torusUnfold.beside?.shut) || null, bare: cutBare(torusUnfold), tubeLines: S.tubeLines });
     const { pn, pi, pverts, pidx } = fig;
     shade = shadeOf(fig.grids, pverts);
     // (a number for the figure's own shape, whatever its colours: for as long as it stays, only the eye has moved)
@@ -1183,7 +1192,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         gl.uniformMatrix4fv(patch.u.uVP, false, _lineEye.VP); gl.uniform3fv(patch.u.uEye, _lineEye.eye); gl.uniform3fv(patch.u.uLight, _lineEye.light);
         gl.uniform1i(patch.u.uTorus, TORUS_UNIT);
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        (railPass ??= createRailPass(gl))(along, mesh.at(t), t, RAIL * thin(0, 0.7) / unit, SEAM * (crossing ? 1 : thin(0.86, 1)) / unit, mirrorCol(th), bare, torusUnfold.plain && !torusUnfold.shape.kappa);
+        (railPass ??= createRailPass(gl))(along, mesh.at(t), t, RAIL * thin(0, 0.7) / unit, SEAM * (crossing ? 1 : thin(0.86, 1)) / unit, mirrorCol(th), bare, torusUnfold.plain && !torusUnfold.shape.kappa, torusUnfold.beside?.open);
         gl.disable(gl.BLEND);
       }
       if (!bare) return;
@@ -1303,7 +1312,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
    * things go in a turn, and so that part of a line stood there as six sharp copies, one for each moment of the exposure (found Thu 24 Dec 2026, by the check of a drag beside the light of 72 sharp pictures).
    */
   function standsOut() {
-    const { t, tile, shape } = torusUnfold ?? {}, rim = shape && (shape.opens ? shape.rails && t > 0 : shape.rims || fig.linesFrom >= 0) ? (Math.max(RAIL, ...fig.onRims.map((b) => b.r)) * S.figurePx() * rectH) / Math.max(1, canvas.height) / Math.max(1e-6, radius) : 0;
+    const { t, tile, shape } = torusUnfold ?? {}, rim = shape && (shape.opens ? shape.rails && t > 0 : shape.rims || fig.linesFrom >= 0) ? (Math.max(RAIL * (torusUnfold.beside ? REACHES : 1), ...fig.onRims.map((b) => b.r)) * S.figurePx() * rectH) / Math.max(1, canvas.height) / Math.max(1e-6, radius) : 0;
     const line = shape?.edges && (t < 1 || tile > 0) ? EDGE.own / 2 : 0;
     return rim || line ? 1 + Math.max(rim, line) : 0;
   }
@@ -2083,7 +2092,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (!S.pose || !cam) return null;
     ensureSize();
     const labelBoxes = names.boxes(getRect);
-    return pickFeature(x, y, { pose: S.pose.named || S.pose, cam, rectW, rectH, fov: FOV, tubeLines: S.tubeLines, project, labelBoxes, touch: !!(opts && opts.touch) });
+    return pickFeature(x, y, { pose: S.pose.named || S.pose, cam, rectW, rectH, fov: FOV, tubeLines: S.tubeLines, project, labelBoxes, met: meets, touch: !!(opts && opts.touch) });
   };
 
   // ---- turning: drag, two fingers on a trackpad (sliding, and in Safari turning), pinch, a finger on the glass

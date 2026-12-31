@@ -134,13 +134,13 @@ export function poseFrameInput(L, view) {
     const p = L.pieces[id];
     if (p.shape === 'plate') {
       const pl = buildPlatePose(p, view, L);
-      const rec = { id, shape: 'plate', c, F, R: pl.boundR, ends: [], plate: pl };
+      const rec = { id, shape: 'plate', c, F, R: pl.boundR, ends: [], own: p.spec?.own, plate: pl };
       out.push(rec); byId[id] = rec;
       return;
     }
     if (p.shape === 'tube') {
       const tb = buildTubePose(p, view, L);
-      const rec = { id, shape: 'tube', c, F, R: tb.boundR, ends: [], tube: tb };
+      const rec = { id, shape: 'tube', c, F, R: tb.boundR, ends: [], own: p.spec?.own, tube: tb };
       out.push(rec); byId[id] = rec;
       return;
     }

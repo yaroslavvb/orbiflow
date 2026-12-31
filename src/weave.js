@@ -7,6 +7,7 @@
 //
 //   weave(model, prev, opts) -> W     the classes, their lengths, and where their lines cross each kind of tile
 //   linesOf(model, W, tiles, R)       every line of every visible class that passes within R of the picture's centre
+//   classAlong(model, W, x, y)        the class whose line runs through two places of the pattern
 //   bandOf(W, k)                      how wide the band of class k is, and where its length stands for the colour
 //   motionOf(model, c), kindOf(model, y, par)    a class's motion from its word; the kind of a tile (for the tests)
 //
@@ -41,7 +42,7 @@ import { geometry, stepOf, acrossCut, seamsMirror } from './tree.js';
 import { locate } from './tile-locate.js';
 import { TileSet, tsHash } from './tile-set.js';
 import { modelOf } from './flat.js';
-import { halfOf, linesWeaveEuclid, shareOf, waysAcross, weaveEuclid } from './euclid-prints.js';
+import { halfOf, linesWeaveEuclid, runsThrough, shareOf, waysAcross, weaveEuclid } from './euclid-prints.js';
 import { LONGEST, LONGEST_OVER, SOUGHT, bandsAcross, cutHas, fansOf, firstAcross, hardlyMore, measuresOf, ownReach, pairReach, shortness, walkedTo, wantsCut, wantsOwn } from './weave-across.js';
 import { weaveSphere } from './sphere.js';
 import { gcd } from './tc-group.js';
@@ -1176,6 +1177,23 @@ export function linesOf(model, W, tiles, R, at = [0, 0]) {
   }
   if (seen.crowded) out.capped = true;
   return out;
+}
+
+/**
+ * The class (on a ball: the band) that has a line through both places x and y of the pattern, told in the surface's own frame, with the view taken off: so a mirror's rim on the closed shape is asked for the strand that runs along it
+ * (strand-rails.js). -1: none of those in sight.
+ */
+export function classAlong(model, W, x, y) {
+  const ON = 1e-3, on = (n0, n1, n2, p, q) => Math.abs(n0 * p[0] + n1 * p[1] + n2 * p[2]) < ON && Math.abs(n0 * q[0] + n1 * q[1] + n2 * q[2]) < ON;
+  if (W.kind === 'S') return W.bands.findIndex(({ n }) => on(...n, x, y));
+  if (W.kind === 'E') return model.euclid ? W.classes.findIndex((c) => halfOf(W, c) > 0 && runsThrough(c, x, y)) : -1;
+  // (what is all funnel has one line, and that is a mirror or none is)
+  if (model.st.elementary) return W.classes.findIndex((c) => c.mirror);
+  const geo = model.geo || geometry(model.st), t = W.pack ? locate(geo, x, { y: model.st.root, par: 0, M: I }) : null, pk = t && W.pack.get(kitOf(geo).typeOf(t.y, t.par));
+  if (!pk) return -1;
+  const own = inv(t.Mc || mul(t.M, geo.C[t.y])), p = apply(own, x), q = apply(own, y);
+  for (let j = 0, { a } = pk; j < a.length; j += 4) if (on(a[j], a[j + 1], -a[j + 2], p, q)) return a[j + 3];
+  return -1;
 }
 
 /**

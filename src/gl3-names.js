@@ -14,7 +14,7 @@
 //                             or, for a frame that is exposed: what the stage is to draw of them (signs-gl.js), and where it stands for the eye
 //                             of any moment, [x, y] of each in turn;   names.away()   the elements are put away meanwhile, until the next still
 //   names.standing()          where each stands for the eye that is looked with, and how large it is (key-room.js)
-//   names.boxes(getRect)      where the names stand that a press may mean (gl3-pick.js, pickFeature)
+//   names.boxes(getRect)      where the names stand that a press may mean, and for a corner of a mirror the point that its sign marks, `dot` (gl3-pick.js, pickFeature)
 //   names.corners(pose, deco) the corners of the mirrors, piece by piece: where each stands, and what the page knows of it
 //   names.info()              for the checks: how many marks the latest frame smeared, and the longest way
 
@@ -22,6 +22,7 @@ import { marked, markPath } from './marks.js';
 import { chosen, CORNER_BEAD, BEAD_SEEN } from './gl3-mesh.js';
 import { add3 as add, scale3 as scale, dot3 as dot, norm3 as norm, smooth, smoothstep } from './gl-math.js';
 import { conesOf, cornerFeats, cornerSpots, funnelSpots } from './rim.js';
+import { endSpots } from './end-spots.js';
 import { hiddenBehind } from './vendor/zipper/render3d-mesh.js';
 import { signLook } from './signs-gl.js';
 
@@ -114,12 +115,12 @@ export function createFigureNames(layer, fov) {
   }
   const projectInto = (px, py, pz, out) => projMat4(cam.VP, px, py, pz, out);
   // The corners of the figure's mirrors (rim.js): where each stands, the way out of it, and what the page knows of it;
-  // and the open funnels of its tubes and plates
-  let spots = [], bells = [], spotsOf = null, spotsBy = null;
+  // and the open funnels of its tubes and plates, with their other ends (end-spots.js)
+  let spots = [], lips = [], spotsOf = null, spotsBy = null;
   const cornersNow = (pose, deco) => {
     if (spotsOf !== pose || spotsBy !== deco) {
       spotsOf = pose; spotsBy = deco;
-      bells = pose.pieces.map(funnelSpots);
+      lips = pose.pieces.map((p) => [...funnelSpots(p), ...endSpots(p).filter((q) => q.name)]);
       spots = pose.pieces.map((p) => { const list = cornerSpots(p, true), who = cornerFeats(list, deco && deco.port); return list.map((q, i) => ({ ...q, who: who[i], key: q.e ? q.e.key + ':' + q.idx : who[i] ? who[i].key : 'corner' + p.id + ':' + q.idx })); });
     }
     return spots;
@@ -156,6 +157,7 @@ export function createFigureNames(layer, fov) {
     c.depth = q.w;
     c.away = !!away;
     c.end = pickEnd;
+    c.dot = one.corner ? { ...projectInto(...one.point, _projStart) } : null;   // (a corner is tapped by its very point as well: boxes)
     c.estW = wideOf(n, text);
     c.estH = 18;
     if (c.vis === false) {
@@ -191,7 +193,8 @@ export function createFigureNames(layer, fov) {
   // Where the name `text` of an open funnel stands, whose lip is a ring about `at`, `wide` across its middle, opening
   // along `axis`: past the lip, on the side it opens to as the eye sees it, by the same few px however it is turned. A
   // bell that looks straight at the eye has it in the middle of its mouth.
-  function pastLip({ at, axis, wide }, text) {
+  // (room: so much of the stage's own unit farther out, where a rail lies on the ring)
+  function pastLip({ at, axis, wide, room = 0 }, text) {
     const or = dot(axis, cam.r), ou = dot(axis, cam.u), ol = Math.hypot(or, ou), on = dot(axis, cam.f), a = ol > 1e-6 ? projectInto(at[0], at[1], at[2], _projStart) : null;
     if (!a) return at;
     // (how far the lip reaches out that way, px: of all its ring the point nearest to the eye reaches furthest, or the
@@ -199,7 +202,7 @@ export function createFigureNames(layer, fov) {
     const ax = a.x, ay = a.y, aw = a.w, e = norm([cam.f[0] - on * axis[0], cam.f[1] - on * axis[1], cam.f[2] - on * axis[2]]);
     let out = 0;
     for (const t of [-wide, wide]) { const q = projectInto(at[0] + t * e[0], at[1] + t * e[1], at[2] + t * e[2], _projStart); if (q) out = Math.max(out, ((q.x - ax) * or - (q.y - ay) * ou) / ol); }
-    const d = (Math.min(1, ol / 0.3) * (out + 4 + (Math.abs(ou) / ol) * 9 + (Math.abs(or) / ol) * (4.5 * text.length + 2)) * ((2 * aw * Math.tan(fov / 2)) / Math.max(1, height))) / ol;
+    const d = (Math.min(1, ol / 0.3) * (room + (out + 4 + (Math.abs(ou) / ol) * 9 + (Math.abs(or) / ol) * (4.5 * text.length + 2)) * ((2 * aw * Math.tan(fov / 2)) / Math.max(1, height)))) / ol;
     return [0, 1, 2].map((i) => at[i] + d * (or * cam.r[i] + ou * cam.u[i]));
   }
 
@@ -221,12 +224,12 @@ export function createFigureNames(layer, fov) {
     // (of a sheet that opens every mark is told, with what is behind the figure as it was: that comes into sight)
     let behindIt = false;
     const covered = (px, py, pz, self, selfTube = -1) => { const c = labelCovered(ex, ey, ez, px, py, pz, pieces, tubesNow, self, selfTube); if (!sheet) return c; behindIt = c; return false; };
-    const tell = (point, key, text, x, y, z, cls, rgb, away, sym = 0, end = null) => {
+    const tell = (point, key, text, x, y, z, cls, rgb, away, sym = 0, end = null, corner = false) => {
       const hid = behindIt, at = [x, y, z];
       behindIt = false;
       if (!text && !marked(sym)) return;                                   // (no sign, and the page names nothing just now)
       if (sheet && !point) return;
-      told.push({ key, text, at, point: point || at, cls, rgb, away, sym: marked(sym) ? sym : 0, end, hid });
+      told.push({ key, text, at, point: point || at, cls, rgb, away, sym: marked(sym) ? sym : 0, end, hid, corner: corner && !!point });
     };
     const corners = cornersNow(pose, looks);
     // The sign of every corner of a mirror (his rule for the marks, Thu 3 Dec 2026, "use crystallographic symbols ... to
@@ -245,20 +248,20 @@ export function createFigureNames(layer, fov) {
         const sr = or + ow * dot(q.from, cam.r), su = ou + ow * dot(q.from, cam.u), sl = Math.hypot(sr, su);
         const d = ((q.end ? 0 : CORNER_BEAD) + ((2 * a.w * Math.tan(fov / 2)) / Math.max(1, height)) * (MARK_SIZE / 2 + 3 + (text && sl > 1e-6 ? (Math.abs(sr) / sl) * (4.5 * text.length + 2) : 0))) / Math.max(0.25, sl);
         tell(q.end ? null : q.at, q.key, text, q.at[0] + d * (sr * cam.r[0] + su * cam.u[0]), q.at[1] + d * (sr * cam.r[1] + su * cam.u[1]), q.at[2] + d * (sr * cam.r[2] + su * cam.u[2]),
-          onCls(deco, key), q.who && q.who.color ? q.who.color : null, false, q.order, q.e || (q.who ? { key, k: Number(key.slice(1)), kind: 'corner' } : null));
+          onCls(deco, key), q.who && q.who.color ? q.who.color : null, false, q.order, q.e || (q.who ? { key, k: Number(key.slice(1)), kind: 'corner' } : null), true);
       }
     };
-    // (those of a tube and of a plate: rim.js, funnelSpots)
-    const bellNames = (pi0) => {
-      for (const f of bells[pi0]) {
+    // (the ends of a tube, a strip and a plate: rim.js, funnelSpots, and end-spots.js)
+    const lipNames = (pi0) => {
+      for (const f of lips[pi0]) {
         const who = deco.port ? deco.port(f.key) : null;
-        if (who && who.name) tell(null, f.key, who.name, ...pastLip(f.name, who.name), onCls(deco, f.key), who.color || LABEL_BLACK, false, 0, f.end);
+        if (who && who.name) tell(null, f.key, who.name, ...pastLip(f.name, who.name), onCls(deco, f.on ?? f.key), who.color || LABEL_BLACK, false, 0, f.end);
       }
     };
     for (let pi0 = 0; pi0 < pieces.length; pi0++) {
       const p = pieces[pi0];
       cornerSigns(pi0);
-      bellNames(pi0);
+      lipNames(pi0);
       const pieceCones = conesOf(p);
       if (pieceCones) {
         for (let ci = 0; ci < pieceCones.length; ci++) {
@@ -390,7 +393,7 @@ export function createFigureNames(layer, fov) {
           const hw = (c.estW || 24) * 0.5, hh = (c.estH || 18) * 0.5;
           left = c.rawX - hw; top = c.rawY - hh; right = c.rawX + hw; bottom = c.rawY + hh;
         }
-        list.push({ key: k, end: c.end, left, top, right, bottom, depth: Number.isFinite(c.depth) ? c.depth : 1e6, away: !!c.away });
+        list.push({ key: k, end: c.end, left, top, right, bottom, depth: Number.isFinite(c.depth) ? c.depth : 1e6, away: !!c.away, dot: c.dot });
       }
     }
     return list;

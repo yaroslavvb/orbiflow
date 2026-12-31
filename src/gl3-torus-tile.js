@@ -77,10 +77,15 @@ export function createFinerTiles(gl) {
 
 /**
  * The picture that is worn: wear(canvas), null for none.
+ *   wear.lay(k, canvas, x, y, wide, high)   the k-th part of one that is laid in parts, side by side in a texture so large (flat-coat.js);   wear.laid()   all of them are there, and that one is worn from now on, until the next that comes as a whole
  *   wear.keep()   the one of now is kept beside the next one, which the pass reads at BEFORE_UNIT meanwhile. false: there is none to be kept;   wear.drop()   and is kept no longer;   wear.keeps   is one?
  */
 export function createTorusTile(gl, changed) {
-  let source = null, tex = null, w = 0, h = 0, before = null;
+  let source = null, tex = null, w = 0, h = 0, before = null, coming = null;
+  const at = (it, f) => { gl.activeTexture(gl.TEXTURE0 + TORUS_UNIT); gl.bindTexture(gl.TEXTURE_2D, it); try { f(); } finally { gl.bindTexture(gl.TEXTURE_2D, tex); gl.activeTexture(gl.TEXTURE0); } };
+  // Enable anisotropic filtering for every curved-surface texture (not just fluid tiles) so handles viewed
+  // at grazing angles stay sharp (n-1220-112257, n-1219-151116, n-1220-114849).
+  function made(wide, high) { const it = createTex2D(gl, wide, high, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR_MIPMAP_LINEAR, gl.REPEAT, gl.LINEAR); setAnisotropy(gl, gl.TEXTURE_2D, slantExtOf(gl), 8); return it; }
   function upload() {
     const width = source ? source.width : 1, height = source ? source.height : 1;
     gl.activeTexture(gl.TEXTURE0 + TORUS_UNIT);
@@ -88,10 +93,7 @@ export function createTorusTile(gl, changed) {
       if (!tex || !source || w !== width || h !== height) {
         if (tex) gl.deleteTexture(tex);
         w = width; h = height;
-        tex = createTex2D(gl, w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR_MIPMAP_LINEAR, gl.REPEAT, gl.LINEAR);
-        // Enable anisotropic filtering for every curved-surface texture (not just fluid tiles) so handles viewed
-        // at grazing angles stay sharp (n-1220-112257, n-1219-151116, n-1220-114849).
-        setAnisotropy(gl, gl.TEXTURE_2D, slantExtOf(gl), 8);
+        tex = made(w, h);
       } else gl.bindTexture(gl.TEXTURE_2D, tex);
       if (source && tex) {
         // The first row is y = 0. The same canvas can carry a fresh picture every frame.
@@ -104,7 +106,7 @@ export function createTorusTile(gl, changed) {
       }
     } finally { gl.activeTexture(gl.TEXTURE0); }
   }
-  gl.canvas.addEventListener('webglcontextlost', () => { tex = before = null; });
+  gl.canvas.addEventListener('webglcontextlost', () => { tex = before = coming = null; });
   gl.canvas.addEventListener('webglcontextrestored', () => { upload(); if (source) changed(); });
   upload();
   const drop = () => { if (before && !gl.isContextLost()) gl.deleteTexture(before); before = null; };
@@ -114,6 +116,7 @@ export function createTorusTile(gl, changed) {
     if (!next) drop();
     source = next;
     if (gl.isContextLost()) return;
+    if (coming) { gl.deleteTexture(coming.tex); coming = null; }
     upload();
     changed();
   }
@@ -124,5 +127,20 @@ export function createTorusTile(gl, changed) {
     gl.activeTexture(gl.TEXTURE0 + BEFORE_UNIT); gl.bindTexture(gl.TEXTURE_2D, before); gl.activeTexture(gl.TEXTURE0);
     return true;
   }
-  return Object.defineProperty(Object.assign(wear, { keep, drop }), 'keeps', { get: () => !!before });
+  function lay(k, canvas, x, y, wide, high) {
+    if (gl.isContextLost()) return;
+    if (!k) at(null, () => { if (coming) gl.deleteTexture(coming.tex); coming = { w: wide, h: high, tex: made(wide, high) }; });
+    if (coming) at(coming.tex, () => { gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, canvas); });
+  }
+  /** (its canvas stays the one of the picture before: a card that loses all it has is given that again) */
+  function laid() {
+    if (!coming || !source || gl.isContextLost()) return false;
+    at(coming.tex, () => gl.generateMipmap(gl.TEXTURE_2D));
+    drop(); gl.deleteTexture(tex);
+    ({ tex, w, h } = coming); coming = null;
+    at(tex, () => {});
+    changed();
+    return true;
+  }
+  return Object.defineProperty(Object.assign(wear, { keep, drop, lay, laid }), 'keeps', { get: () => !!before });
 }

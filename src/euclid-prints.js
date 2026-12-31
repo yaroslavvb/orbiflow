@@ -221,6 +221,15 @@ export function weaveEuclid(st, opts = {}) {
   };
 }
 
+/** Has the way `c` of a flat weave a line that runs through both places of the plane? A strip has its rows and its rungs, a wallpaper the lines of a way side by side. */
+export function runsThrough(c, [x, y], [u, v]) {
+  const near = (a, b) => Math.abs(a - b) < 1e-3;
+  if (c.yList) return c.yList.some((l) => near(y, l) && near(v, l));
+  if (c.xStep) { const l = c.xStep * Math.round(x / c.xStep); return near(x, l) && near(u, l); }
+  const across = (p, q) => (c.v[0] * q - c.v[1] * p) / c.len, l = c.step * (Math.round(across(x, y) / c.step - c.aside) + c.aside);
+  return near(across(x, y), l) && near(across(u, v), l);
+}
+
 /**
  * Visible weave lines in picture coordinates within radius R of the place `at`, matching weave.js `linesFlat` format:
  *   [{ p: [x, y, 1], t: [tx, ty], k, j?, color, half, a?, b? }]   (j: which of its way's lines, side by side, it is)

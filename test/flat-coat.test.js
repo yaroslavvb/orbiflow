@@ -1,0 +1,190 @@
+// A printed shape of the plane that has come to rest wears its print sharp (src/flat-coat.js, and torus-print.js, which paints it).
+//
+// Found on Wed 30 Dec 2026 in a pass over all closed shapes (Hub #664), under his ask of Sat 26 Dec, "go through requests and keep improving the main orbiflow app": at a Length of 5 the ends of the stones on the donut went over 60 to 90 px
+// of the laptop's screen, beside a Pattern where they were an edge. The class: every closed shape of the plane, at every Length and Twist, with the scissors and without, on each of his screens.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { loop } from '../src/loop.js';
+import { makeModel, setLen, setTw } from '../src/model.js';
+import { flatFit } from '../src/euclid-rosette.js';
+import { createTorusPrint, torusCell } from '../src/torus-print.js';
+import { createBodyFigure } from '../src/body-figure.js';
+import { giveFigure } from '../src/printed-shapes.js';
+import { torusSheet } from '../src/torus-unfold.js';
+import { apply } from '../src/hyp.js';
+import { inv3 } from '../src/gl-math.js';
+import { SHARP } from '../src/fine-pictures.js';
+import { planOf } from '../src/flat-coat.js';
+import { createPrintMeter } from '../src/fidelity-printed.js';
+
+/** The shapes of the plane that have a Length, and the others. */
+const LONG = ['o', '2222', 'xx', '*x', '**', '*2222', '22*', '22x', '2*22'], REST = ['333', '442', '632', '*333', '*442', '*632', '4*2', '3*3', 'ii', 'ix', 'i*', '*ii', '22i', '2*i', '*22i'];
+
+/** A canvas that keeps of each picture laid on it how large that was, how it lies there and how much of it. */
+function canvas() {
+  const at = { transform: [1, 0, 0, 1, 0, 0], laid: [] }, own = { width: 0, height: 0 };
+  const g = {
+    canvas: own,
+    setTransform: (...m) => { at.transform = m; }, resetTransform: () => { at.transform = [1, 0, 0, 1, 0, 0]; at.laid = []; }, fillRect() {}, clearRect() {},
+    translate: (x, y) => { const [a, b, c, d, e, f] = at.transform; at.transform = [a, b, c, d, e + a * x + c * y, f + b * x + d * y]; },
+    drawImage: (from) => { at.laid.push({ size: from.width, to: [...at.transform], alpha: g.globalAlpha }); },
+    globalAlpha: 1, get laid() { return at.laid; },
+  };
+  return Object.assign(own, { getContext: () => g, ink: g });
+}
+globalThis.document = { createElement: canvas };
+globalThis.getComputedStyle ??= () => ({ display: 'block', visibility: 'visible' });
+
+/** The page's spare time and its clock, by hand: go(n) is so many turns of 20 ms. */
+function clockOf(t) {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let now = 1000; t.mock.method(performance, 'now', () => now);
+  const { afterPicture } = loop, turns = []; loop.afterPicture = (key, fn) => { if (!turns.some((x) => x.key === key)) turns.push({ key, fn }); }; t.after(() => { loop.afterPicture = afterPicture; });
+  return (n) => { for (let i = 0; i < n; i++) { now += 20; t.mock.timers.tick(20); const it = turns.shift(); if (it && it.fn(4)) turns.unshift(it); } };
+}
+
+/** A closed shape in a print, on a stage off the screen of w by h px: what is told, and what is painted. */
+function stand(sig, { kind = 'pebbles', dec = false, len = null, tw = null, size = [900, 900], card = 'desktop_high', figure = 900 } = {}) {
+  const m = makeModel(sig); if (len) setLen(m, 'len', len); if (tw) setTw(m, 'len', tw);
+  const page = { view: { m, chartKind: 'plane', patZoom: 1 }, print: { kind, cut: 'own', torusMode: 'paint' }, layout: { decomposing: dec, mainTab: 'surface' }, pane: {} };
+  const [w, h] = size, box = { left: 0, top: 0, width: w, height: h }, layer = { id: 'c2', width: w, height: h, hidden: false, classList: { contains: () => false }, getBoundingClientRect: () => box }, slot = { style: { setProperty() {} } };
+  const now = { zoom: 1, chart: '', finer: 1 }, told = { frames: [], tiles: 0, parts: [], worn: null, apart: [], busy: false, larger: null, figure };
+  const disc = { cellScale: 1, whole: 0, cover: 0, get scaleE() { return flatFit(w, h, disc) * now.zoom; }, setChart: (c) => { now.chart = c; }, setZoom: (z) => { now.zoom = z; }, setPart: (finer = 1) => { now.finer = finer; }, putAside() {}, invalidateSize() {}, placed: () => ({ off: [0, 0], deep: null }) };
+  const stage = {
+    setTorusUnfold: (f) => { told.frames.push(f); }, setSkin() {}, setFine() {}, keepLast() {}, recolour() {}, card: () => card, side: () => Math.min(w, h), figurePx: () => told.figure, eye: () => [0, 0, 1],
+    setTorusTile: () => { told.tiles++; told.worn = null; }, whenLarger: (px, fn) => { told.larger = { px, fn }; },
+    layTile: (k, picture, x, y, plan) => { if (!k) told.parts = []; told.parts.push({ k, x, y, wide: picture.width, high: picture.height, laid: picture.ink.laid.splice(0) }); }, wearLaid: (plan) => { told.worn = plan; return true; },
+  };
+  let print = null;
+  // (as page-loop.js has it: the Pattern once more, as the stage is laid for it, seen from where it is to be seen)
+  const drawApart = (plain) => { print.through(() => { told.apart.push({ plain, view: m.st.view, zoom: now.zoom, finer: now.finer, scaleE: disc.scaleE, pen: print.px() }); }, (draw) => draw()); return true; };
+  print = createTorusPrint({ stage, stage2: { querySelectorAll: () => [layer], querySelector: () => null, getBoundingClientRect: () => box, parentElement: slot }, disc, page, isDark: () => true, drawApart, busy: () => told.busy });
+  if (dec) giveFigure(m, createBodyFigure(m));
+  print.reset('paint', 1); print.paint(true);
+  return { m, page, print, told, now, frame: () => told.frames.at(-1), coat: () => print.fine().flat, least: Math.min(w, h) };
+}
+
+/** Where the sheet of a closed shape reads its picture, and what the place is of the pattern: of a frame that the stage is told. The donut's own is the repeat (torus-unfold.js). */
+function readsOf({ m, frame }) {
+  const f = frame(), cell = torusCell(m, 'pebbles'), s = f?.shape ?? torusSheet(m, cell), { uv } = s.mesh.at(1), back = inv3(m.st.view);
+  // (in the donut's a place lies where the repeat has it, whose two sides are told as the picture is seen, down the page)
+  const inRepeat = ([u, v]) => { const [ax, ay, bx, by] = cell.basis; return apply(back, [ax * (u - 0.5) + bx * (v - 0.5), -ay * (u - 0.5) - by * (v - 0.5), 1]); };
+  return (i) => { const p = [uv[2 * i], uv[2 * i + 1], 1], at = apply(s.view, p); return { at, place: f?.shape ? apply(s.home, p) : inRepeat(at), n: uv.length / 2 }; };
+}
+
+test('what is painted at each place of the sharp picture is what the shape reads there, at every Length and Twist, with the scissors and without', (t) => {
+  const go = clockOf(t);
+  let looked = 0;
+  // (the scissors' pane is wider than it is high on his laptop and his iPad, and higher than it is wide in Spacesheep's frame)
+  const ways = [...LONG.flatMap((k) => [[k], [k, { len: 3 }], [k, { len: 5, tw: 0.3 }], [k, { len: 4, dec: true, size: [334, 307] }]]), ...REST.map((k) => [k]), ...['2222', '*x', '632', 'ii', '22i', 'o'].map((k) => [k, { dec: true, size: [290, 328] }])];
+  for (const [k, how = {}] of ways) {
+    const s = stand(k, how), name = `${k} ${JSON.stringify(how)}`, before = s.told.tiles, painted = s.told.apart.length;
+    go(60);
+    if (!s.coat().on) { assert.ok(s.coat().was === null, `${name}: ${JSON.stringify(s.coat())}`); continue; }
+    looked++;
+    const { worn, parts } = s.told, drawn = s.told.apart.slice(painted).filter(({ plain }) => plain), read = readsOf(s);
+    assert.equal(s.told.tiles, before, `${name}: the one picture stays the page's own`);
+    assert.equal(parts.length, worn.parts.length, name); assert.equal(drawn.length, parts.length, `${name}: each is painted once`);
+    // (they lie side by side, and leave nothing out)
+    assert.equal(parts.reduce((sum, p) => sum + p.wide * p.high, 0), worn.wide * worn.high, name);
+    const { n } = read(0);
+    for (let i = 0; i < n; i += Math.max(1, Math.floor(n / 60))) {
+      // (a repeat begins again beside itself: a donut's, and that of ∗∗)
+      const { at: [u, v], place } = read(i), wraps = worn.box.join() === '0,0,1,1', [X, Y] = [[u, worn.wide], [v, worn.high]].map(([x, px]) => (wraps ? x - Math.floor(x) : x) * px);
+      assert.ok(X >= -1e-3 && Y >= -1e-3 && X <= worn.wide + 1e-3 && Y <= worn.high + 1e-3, `${name}: read at ${X.toFixed(1)}, ${Y.toFixed(1)} of ${worn.wide} by ${worn.high}`);
+      const j = parts.findIndex((p) => X >= p.x - 1e-3 && X <= p.x + p.wide + 1e-3 && Y >= p.y - 1e-3 && Y <= p.y + p.high + 1e-3), p = parts[j], d = drawn[j];
+      // (the place of the pattern on the stage as that part was painted, css px; from there onto the canvas that takes it, and from that one into the part)
+      const q = apply(d.view, place), css = [d.scaleE * q[0], -d.scaleE * q[1]], { size } = p.laid[0], px = css.map((o) => size / 2 + (size / s.least) * o);
+      const many = p.laid.length, [a, b, c, e, x, y] = p.laid.reduce((sum, { to }) => sum.map((w, o) => w + to[o] / many), [0, 0, 0, 0, 0, 0]), on = [a * px[0] + c * px[1] + x + p.x, b * px[0] + e * px[1] + y + p.y];
+      const off = [[on[0] - X, worn.wide], [on[1] - Y, worn.high]].map(([o, px]) => (wraps ? o - px * Math.round(o / px) : o));
+      assert.ok(Math.hypot(...off) < 0.02, `${name}: painted ${off.map((o) => o.toFixed(2))} px from where it is read, part ${j}`);
+      assert.ok(wraps || px.every((o) => o > 1 && o < size - 1), `${name}: beyond what was painted, ${px.map((o) => o.toFixed(0))} of ${size}`);
+    }
+    // (each px is the mean of what it covers: the shares of the pictures laid over one another are as large)
+    for (const { laid } of parts) laid.forEach(({ alpha }, i) => assert.ok(Math.abs(alpha - 1 / (i + 1)) < 1e-12));
+    // (and a line is as wide on the shape as it was)
+    for (const d of drawn) assert.ok(d.pen ? d.pen[0] === drawn[0].pen[0] : d.finer > 1 || worn.parts.length === 1, `${name}: ${d.finer}`);
+  }
+  assert.ok(looked > 40, `${looked} shapes`);
+});
+
+test('at rest no px of it lies over more of the screen than a sharp picture\'s does, on each of his screens; and more is not asked of the card than of a hyperbolic shape', () => {
+  // (px of the screen in the figure's radius, and the picture's side: laptop, iPad, iPad upright, phone)
+  const said = [];
+  for (const [screen, scale, size, paints, most] of [['laptop', 860, 2048, 12, 8e6], ['iPad', 850, 1160, 12, 5e6], ['iPad upright', 610, 1160, 12, 5e6], ['phone', 400, 886, 12, 5e6]]) for (const k of [...LONG, ...REST]) for (const len of LONG.includes(k) ? [null, 1.2, 2, 3, 4, 5] : [null]) {
+    const s = stand(k, { len, card: size === 2048 ? 'desktop_high' : 'tablet_high', figure: scale }), f = s.frame(), own = f?.shape ?? torusSheet(s.m, torusCell(s.m, 'pebbles')), { pos } = own.mesh.at(1), cell = f?.cell ?? torusCell(s.m, 'pebbles');
+    let r = 0; const lo = [9, 9, 9], hi = [-9, -9, -9]; for (let i = 0; i < pos.length; i++) { lo[i % 3] = Math.min(lo[i % 3], pos[i]); hi[i % 3] = Math.max(hi[i % 3], pos[i]); } for (let i = 0; i < pos.length; i += 3) r = Math.max(r, Math.hypot(...[0, 1, 2].map((c) => pos[i + c] - (lo[c] + hi[c]) / 2)));
+    const { basis } = cell, fit = basis ? 0.94 / cell.span : 0, plan = planOf({ mesh: own.mesh.at(1), view: own.view, lie: basis ? [basis[0], basis[2], basis[1], basis[3]].map((v) => v * fit) : [1, 0, 0, 1], scale: scale / r, size, whole: !!basis });
+    if (!plan) continue;
+    said.push([screen, k, len, plan]);
+    const name = `${screen}, ${k} at ${len ?? 'home'}: ${plan.was.toFixed(1)} → ${plan.soft.toFixed(1)}, ${plan.parts.length} parts, ${plan.wide} by ${plan.high}`;
+    assert.ok(plan.parts.length <= paints && plan.wide * plan.high <= 1.01 * most && Math.max(plan.wide, plan.high) <= 8192, name);
+    // (sharp, or as near to that as so much lets it be: a donut of 5 has thirty times as many px round its tube as the one picture gives it)
+    assert.ok(plan.soft < 1.1 * SHARP || (plan.soft < 0.62 * plan.was && plan.soft < (k === 'xx' ? 9 : 5.5)), name);
+  }
+  const soft = (k, len) => said.filter(([, x, l]) => x === k && l === len).map(([, , , p]) => p.soft), all = said.map(([, , , p]) => p.soft).sort((a, b) => a - b);
+  assert.ok(said.length > 150 && all[Math.floor(all.length / 2)] < 1.6, `${said.length}, the middle one ${all[Math.floor(all.length / 2)].toFixed(2)}`);
+  assert.ok(soft('*2222', 5).every((v) => v < 1.5), `∗2222 at 5: ${soft('*2222', 5).map((v) => v.toFixed(2))}`);
+});
+
+test('it comes a moment after the last move, a part in each turn of the page, and goes as soon as the print is painted anew: under a slider the shape has the one picture, as ever', (t) => {
+  const go = clockOf(t), s = stand('*2222', { len: 5 }), parts = () => s.told.parts.length;
+  go(10); assert.equal(parts(), 0, 'not before the page has stood still');
+  let last = 0; const each = []; for (let i = 0; i < 40; i++) { go(1); each.push(parts() - last); last = parts(); }
+  assert.ok(s.coat().on && Math.max(...each) === 1, `${each}`); assert.ok(s.told.worn && s.frame().shape.view !== s.print.closed().view);
+  const { told } = s, seen = s.frame().shape.view;
+  // (a slider: another Length in each picture)
+  for (let i = 0; i < 12; i++) { setLen(s.m, 'len', 5 - 0.1 * i); s.print.reset('paint', 1, true); const n = told.apart.length; s.print.paint(true); go(3); assert.ok(!told.worn && !s.coat().on, 'it is gone'); assert.equal(told.apart.length, n, 'and nothing is painted beside the slider'); assert.notDeepEqual(s.frame().shape.view, seen); }
+  go(60); assert.ok(s.coat().on, 'and is there again once that rests');
+  // (nothing goes on: at rest no picture is asked for any more)
+  const n = told.apart.length, f = told.frames.length; go(200); assert.equal(told.apart.length, n); assert.equal(told.frames.length, f);
+  // (a page that is at something else waits, and a hand that comes down between two parts breaks it off)
+  s.print.paint(true); told.busy = true; go(60); assert.ok(!s.coat().on); told.busy = false; go(60); assert.ok(s.coat().on);
+  s.print.paint(true); for (let i = 0; parts() !== 3 && i < 60; i++) { if (!i) told.parts = []; go(1); } told.busy = true; const half = told.apart.length; go(40); assert.equal(told.apart.length, half); assert.ok(!s.coat().on && !told.worn);
+  told.busy = false; go(60); assert.ok(s.coat().on);
+});
+
+test('the shape opens from the picture that it has, a print that runs and one that is a rule have none, and one that is sharp as it is is left as it is', (t) => {
+  const go = clockOf(t), s = stand('*2222', { len: 5 });
+  go(60); assert.ok(s.coat().on);
+  // (from the press on it is told as it is worn, until the tile has a picture of its own)
+  s.print.unfold({ t: 1, tile: 0 }); assert.ok(s.frame().shape.opens || s.told.worn, 'the closed one still');
+  s.print.unfold({ t: 0.5, tile: 0 }); s.print.paint(true); go(60); assert.ok(!s.told.worn && !s.coat().on, 'none while it is open'); assert.ok(!s.frame().shape.opens || s.frame().shape.view, 'and what opens reads the one picture');
+  for (const kind of ['quotient', 'jets', 'waves', 'clocks']) { const x = stand('*2222', { len: 5, kind }); go(60); assert.ok(!x.coat().on, kind); }
+  // (a screen with one px to a CSS px has a picture of 1024, and a figure half as large)
+  for (const [k, how] of [['*2222', { figure: 430 }], ['*22i', { figure: 430 }], ['*333', { figure: 430 }]]) { const x = stand(k, how); go(60); assert.ok(!x.coat().on && x.told.parts.length === 0, `${k}: ${JSON.stringify(x.coat())}`); }
+  // (and the shapes of the hyperbolic plane and the balls have their own)
+  for (const k of ['oo', '332']) { const x = stand(k); go(30); assert.ok(!x.coat().on, k); }
+});
+
+test('brought so much nearer it is painted finer, and until that is there it wears the one before; and one that has all it may have is not painted again', (t) => {
+  const go = clockOf(t), s = stand('*2222', { len: 2, figure: 500 }), { told } = s, nearer = (by) => { told.figure *= by; if (told.figure >= told.larger.px) told.larger.fn(); };
+  go(60); const { worn } = told; assert.ok(worn); let n = told.apart.length;
+  nearer(1.2); go(60); assert.equal(told.apart.length, n, 'not for a little');
+  nearer(1.5); go(13); let half = 0; for (let i = 0; i < 40; i++) { go(1); if (told.apart.length > n && told.worn === worn) half++; if (half) assert.ok(s.coat().on && s.frame().shape.view, 'with the one before on it'); }
+  assert.ok(half && told.worn !== worn && told.worn.wide > 1.4 * worn.wide && told.worn.high > 1.4 * worn.high, `${worn.wide} and ${told.worn.wide}`);
+  for (let i = 0; i < 4; i++) { nearer(1.7); go(60); } const { wide, high } = told.worn; assert.ok(wide * high > 4.9e6 && wide * high < 5.1e6, `${wide} by ${high}`);
+  n = told.apart.length; nearer(1.7); go(60); assert.equal(told.apart.length, n); assert.ok(s.coat().on);
+});
+
+test('the page\'s own meter counts the px of the picture that is worn, as many as it has either way', (t) => {
+  // (the shape seen from afar, straight from the front: a unit of it is `scale` px of the screen)
+  const go = clockOf(t), s = stand('*2222', { len: 5 }), W = 1000, meter = createPrintMeter(), scale = 400, vp = [2 * scale / W, 0, 0, 0, 0, 2 * scale / W, 0, 0, 0, 0, 0.1, 0, 0, 0, 0, 1];
+  const read = (more) => { const frame = s.frame(); return meter({ vp, corners: frame.shape.mesh.at(1).pos, stride: 3, frame, ...more }, W, W); };
+  const one = read({ size: 1024 }); go(60); const { wide, high } = s.told.worn, sharp = read({ size: Math.sqrt(wide * high), texels: [wide, high] });
+  assert.ok(one && sharp && one.ppt > 5 * sharp.ppt && sharp.ppt < 1.3, `${one?.ppt} and ${sharp?.ppt}`);
+});
+
+test('under the scissors the print of a strip lies on the shape as it does without them', () => {
+  // (the small pane is a tenth wider than it is high on his laptop and his iPad, and the picture was told by its width: two stones of 22∞ that a gap parts in the Pattern touched each other. Until Wed 30 Dec 2026)
+  for (const k of ['ii', 'ix', 'i*', '*ii', '22i', '2*i', '*22i', '5.', '*5.']) for (const size of [[900, 900], [334, 307], [290, 328]]) {
+    const s = stand(k, { dec: size[0] < 900, size }), f = s.frame(), read = readsOf(s), { zoom } = s.now, scaleE = flatFit(...size) * zoom, { n } = read(0), V = s.print.through(() => s.m.st.view, () => s.m.st.view);
+    for (let i = 0; i < n; i += Math.max(1, Math.floor(n / 40))) {
+      const { at: [u, v], place } = read(i), [x, y] = apply(V, place), least = Math.min(...size);
+      // (a picture is laid by the smaller side of its pane: layDown)
+      assert.ok(Math.abs(0.5 + (scaleE * x) / least - u) < 1e-6 && Math.abs(0.5 - (scaleE * y) / least - v) < 1e-6, `${k} in ${size}: drawn at ${(0.5 + (scaleE * x) / least).toFixed(3)} and read at ${u.toFixed(3)}`);
+    }
+    assert.ok(f);
+  }
+});

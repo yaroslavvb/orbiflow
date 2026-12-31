@@ -9,13 +9,15 @@
 //   looseWeave(m)             a weave for a surface with no simple closed geodesic, or one alone: lines that cross themselves
 //                             are let in
 //   throughOf(m, c)           which handles a class of the weave runs through
+//   strandsWorn()             the weave in the picture as the rails of the closed shape ask for it (strand-rails.js)
 
 import { encode, sigOf, COLORS } from './model.js';
 import { I3 } from './hyp.js';
 import { scene } from './pattern.js';
 import { listedRound } from './euclid-chart.js';
-import { weave, linesOf, bandOf, crossingsOf, isLone, rateOf } from './weave.js';
+import { weave, linesOf, bandOf, classAlong, crossingsOf, isLone, rateOf } from './weave.js';
 import { WEAVE, euclidGroupsOf, linesBetween } from './flat-weave.js';
+import { wovenOn } from './weave-copies.js';
 import { weaveStrands } from './weave-strands.js';
 import { funnelled } from './tree.js';
 import { groupsOf, kagomeOf, kagomeStaticStatus, kagomeStatus, rightRun, tellColours, KAGOME } from './weaving.js';
@@ -271,5 +273,17 @@ export function createPageWeave({ page, getDisc, getTimes, ensureGeoFresh, woven
     return [{ color: feats[0] ? feats[0].color : COLORS[0], lines: lines.map((l) => ({ n: l.n, half })), on: lit.has('1'), over: [] }];
   }
 
-  return { wv, getKagomeState: () => kagomeState, resetKagome, looseWeave: () => looseWeave(page.view.m), evalKagomeStatus, weaveOf };
+  /**
+   * The weave W that the print has on, which class of it runs through two places of the pattern, and how much of its full width that has in the picture: along a mirror the rail of the closed shape makes room for it (strand-rails.js).
+   * null where the surface has none. (wv.picked: some of them alone are in the picture, as in the Kagome)
+   */
+  function strandsWorn() {
+    ensureGeoFresh();
+    const m = page.view.m, W = m.kind === 'H' ? weaveInHand(m, encode(m)) : wovenOn(m);
+    if (!W) return null;
+    const some = wv.picked && m.kind === 'H' && !m.st.elementary ? new Map(wv.picked.flatMap(({ classes }) => classes.map((c) => [c.key, c.drawn]))) : null;
+    return { W, along: (x, y) => classAlong(m, W, x, y), much: (k) => (W.bands ? 1 : some ? some.get(W.classes[k].key) ?? 0 : bandOf(W, k).half / W.W0) };
+  }
+
+  return { wv, getKagomeState: () => kagomeState, resetKagome, looseWeave: () => looseWeave(page.view.m), evalKagomeStatus, weaveOf, strandsWorn };
 }
