@@ -313,7 +313,7 @@ html.no-topline .fps-row { display: none; }
   /* (the prints' list opens where the views' does, under the bar, and no more over the picture it is chosen for: a
      drawer of the page, or on the compact page a list over what is below. Three names to a line, then the Jets'
      sliders each get the whole width, so in the window of his Pixel 10 the whole of it stays compact and readable.) */
-  .print-menu { left: 0; right: 0; top: calc(100% + 6px); bottom: auto; min-width: 0; max-width: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-content: start; gap: 4px 6px; padding: 6px 8px; --foot: 6px; }
+  .print-menu { left: 0; right: 0; top: calc(100% + 6px); bottom: auto; min-width: 0; max-width: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-content: start; gap: 4px 6px; padding: 6px 8px; }
   .print-menu .print-opt { grid-column: span 2; justify-content: center; gap: 6px; padding: 4px 8px; border-radius: 8px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline); }
   .print-menu .print-opt:not([aria-checked="true"]) .print-chk { display: none; }
   .print-menu .print-opt[aria-checked="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
@@ -332,7 +332,7 @@ html.no-topline .fps-row { display: none; }
   .print-menu .print-visc input[type="range"] { min-width: 48px; }
   /* (where so long a list would push the bar with its key up from under the finger, or go on past the window's foot, the names stand closer, as many to a row as have room; then the settings two to a row; and all of it lower in
      the lowest window alone: data-tight, print-menu-place.js. The one in front is told by its ground and its rim, and its tick stands in the corner) */
-  .print-menu { --prints-forms: 3; }
+  .print-menu { --prints-forms: 3; --foot: 6px; }
   .print-menu[data-tight] { grid-template-columns: repeat(auto-fit, minmax(74px, 1fr)); gap: 3px 4px; padding: 3px 8px; --foot: 3px; }
   .print-menu[data-tight] .print-opt { position: relative; grid-column: auto !important; padding: 0 2px; gap: 4px; font-size: 14px; }
   .print-menu[data-tight="3"] .print-opt { min-height: 36px; }
