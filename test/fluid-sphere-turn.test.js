@@ -658,16 +658,20 @@ test('a step keeps the flow and the wind that it makes, and each fifteenth a pic
   }
 });
 
-test('the layers go by the clock, also where the ball\'s steps are held back', () => {
-  // (a phone at level 2 takes every second step. Layers made once a step would show the film at 30 pictures a second)
+test('the layers go by the clock, also where the ball\'s steps are held back; and those of a phone are from level 1 on while the picture is the film\'s, though in the ink of the fluid itself it takes each', () => {
+  // (a phone takes every second step then. Layers made once a step would show the film at 30 pictures a second)
+  // (Thu 31 Dec 2026: for some hours a phone at level 1 took each step here too. No picture had more of it, and the flow was another than the one that its solve had found by twos: on the Pixel 10's page the pictures of 432 were 9.6 levels of 255 off those of the period before as the solve
+  //  had ended, and 3.8 a period later, where they are 3.1 and 0.6 off)
   const e = engineOn(PHONE);
   try {
-    for (const [tier, taken] of [[1, 60], [2, 30]]) {
+    for (const [tier, before] of [[1, 20], [2, 10]]) {
       e.on.tier = tier;
-      assert.ok(e.lay('432', 'c2.1.0_t2.r0.0').solve().ready);
-      let steps = 0, layers = 0;
-      for (let k = 0; k < 60; k++) { const { step, frame } = e.go(); clean([...step, ...frame], `a phone at level ${tier}`); steps += of(step, 'ballWind').length ? 1 : 0; layers += of(frame, 'layer').length; }
-      assert.deepEqual([steps, layers], [taken, 120], `level ${tier}`);
+      e.lay('432', 'c2.1.0_t2.r0.0');
+      const stepped = (n) => { let steps = 0, layers = 0; for (let k = 0; k < n; k++) { const { step, frame } = e.go(); clean([...step, ...frame], `a phone at level ${tier}`); steps += step.length ? 1 : 0; layers += of(frame, 'layer').length; } return [steps, layers]; };
+      e.go();
+      assert.deepEqual(stepped(20), [before, 0], `level ${tier}, before there is a film`);
+      assert.ok(e.solve().ready); e.go();
+      assert.deepEqual(stepped(60), [30, 120], `level ${tier}`);
     }
   } finally { e.restore(); }
 });

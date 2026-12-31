@@ -66,6 +66,14 @@ test('the ink of a ball and of the planes goes on in every picture at the full l
   assert.ok(views > 500, `${views} views`);
 });
 
+test('told that several of its steps go to one picture, the engine takes those of a ball by twos on a weak card, and one by one on a strong one, on a plane, and where it is not told', () => {
+  // (the loop's word has to come through the engine to the ball's own step. Without it the solve of a time reversal took a phone's card twice the passes)
+  for (const [device, tier, sig, chart, taken] of [[0, 1, '432', 'globe', 10], [0, 1, '2*2', 'stereo', 10], [5, 1, '432', 'globe', 10], [0, 1, '2222', 'plane', 20], [3, 0, '432', 'globe', 20], [4, 0, '432', 'globe', 20]]) {
+    const on = engineOn(DEVICES[device]), at = `${DEVICES[device][0]}, level ${tier}, ${sig} ${chart}`;
+    try { for (const inPairs of [true, false]) assert.equal(on.twenty(sig, chart, tier, { inPairs }).taken, inPairs ? taken : 20, `${at}, ${inPairs ? 'in pairs' : 'one by one'}`); } finally { on.done(); }
+  }
+});
+
 test('the steps of a solve and of a stopped print that is grown go by twos on a weak card, as before, for several of them are one picture; those of a print that runs, and of a hand on one that stands, do not', () => {
   const told = [], none = () => {}, loop = { jetClock: 0, needsSeed: false, seedRemaining: 0, brushPending: false, fluidDomain: { tc: null } };
   let left = 0, stopped = false;
