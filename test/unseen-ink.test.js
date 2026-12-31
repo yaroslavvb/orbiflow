@@ -151,7 +151,9 @@ test('while all of the film is there no pass fills, lays or carries an ink that 
   let windowed = 0, spared = 0;
   for (const [view, devices] of VIEWS) for (const device of devices) {
     const at = nameOf(view, device), [whole, most] = [1, 0.9].map((most) => {
-      const e = open(view, device); e.most = most; e.solve();
+      // (nine tenths of it first, in both: a window that comes with all of a film is there at once, and has another weight for a while)
+      const e = open(view, device); e.most = 0.9; e.solve(); e.most = most; for (let k = 0; k < 8; k++) { e.step(); e.frame(); }
+      assert.equal(e.gain, most);
       try { const all = []; let open = 0; visit(e, (passes) => { all.push(...passes); open += e.isWindowed(); }); return { own: all.filter(isOwn), others: all.filter((x) => !isOwn(x)), count: e.count, open }; } finally { e.end(); }
     });
     // (as it is while some of the fluid's own ink is seen: it is laid and carried in each of the 50 steps, and that of the window in each that this stands in)
