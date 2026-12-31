@@ -208,8 +208,8 @@ export function installPrograms(ctx) {
   const compileBatch = (specs) => compileProgramBatch(ctx.gl, specs);
   const compile = (key) => compileBatch([specOf(key)])[0];
   const put = (key, p) => { programs[key] = isInk(key) ? bindInkBlock(ctx.gl, p) : p; };
-  /** Can a picture of `piece` not be drawn, in the chart and as deep as it is asked for, without the display's whole text (fluid-display-plain.js)? */
-  const needsWhole = (piece) => !isPlainPiece(piece) || (piece.kind === 'E' ? normEuclidChart(ctx.lastRenderChart, typeOf(piece)) !== 'plane' : ctx.isDeepView);
+  /** Can a picture of `piece` not be drawn, as deep as it is asked for, without the display's whole text (fluid-display-plain.js)? */
+  const needsWhole = (piece) => !isPlainPiece(piece) || (piece.kind === 'H' && ctx.isDeepView);
   /** What the first picture of a piece is drawn with, by the look that is on (fluid-gl-first.js): asked in every frame, and told once. */
   const uses = { use: null, piece: null, curl: 0, far: false, fmt: null, whole: false };
   function useOf(piece) {
@@ -225,12 +225,12 @@ export function installPrograms(ctx) {
   const owedFor = (key) => (owed.has(shortOf(key)) && !needsWhole(ctx.currentDomain) ? shortOf(key) : key);
   /**
    * Which of the display's programs the first picture of `piece` is given in their short text (fluid-display-plain.js); the whole ones come behind it, and are drawn with when a picture asks for more. None where the card has met the whole ones, nor in a phone's line, where what comes behind the first picture stands in those
-   * after it; nor where the first picture is no plain one, or none of those that follow it will be: zoomed into, of a film, or with a window over it at once, as a figure that wears it may ask for.
+   * after it; nor where the first picture is no plain one, or none of those that follow it will be: zoomed into, of a film, or with a window over it at once, as a figure that wears it may ask for, and Riemann's sphere has.
    */
   function shortFor(piece) {
     if (!ctx.sparesFirst() || needsWhole(piece) || turnFor(piece) || ctx.zoomToCome > RELIEF_FROM || ctx.handNear('worn')) return [];
     const view = piece.kind === 'H' ? ctx.pictureNow?.() : null;
-    if (piece.kind === 'H' && (!keepsPlaces(ctx, piece) || (view && opensWithWindow(ctx, piece, view)))) return [];
+    if (piece.kind === 'E' ? normEuclidChart(ctx.lastRenderChart, typeOf(piece)) !== 'plane' : !keepsPlaces(ctx, piece) || (view && opensWithWindow(ctx, piece, view))) return [];
     return PLAIN[piece.kind].every((key) => isMetWith(ctx, specOf(key), piece)) ? [] : PLAIN[piece.kind];
   }
   /**
@@ -328,7 +328,7 @@ export function installPrograms(ctx) {
   function bringSpared({ args }, isAskedAlone = false) {
     if (gone() || !spared.size || args?.seeding) return false;
     const isTime = !isAskedAlone && ctx.hasParallelCompile && theLinks.isBeside() && ctx.rendersSinceDomain >= UNASKED_AFTER && !ctx.handNear('else');
-    // (another chart of the plane is about to be asked for while a hand is at their list: forViews has the rest)
+    // (Riemann's sphere, whose picture has a window at once, may be about to be asked for while a hand is at the list of the charts: forViews has the rest)
     const isNear = (one) => one === 'displayEP' && ctx.currentDomain?.kind === 'E' && ctx.handNear('views'), key = [...spared].find((one) => (isTime && !onAsking.has(one)) || wanted.has(one) || isNear(one));
     // (the display's whole texts are linked by then, so that who asks waits for their first draws alone: those are the longest of all, and a picture stands for each)
     if (!key) {
@@ -640,7 +640,7 @@ export function installPrograms(ctx) {
     if (kind !== 'H' && kind !== 'E') return true;
     if (compilingCoreJobs.has(kind)) return false;
     const needed = corePending.filter((it) => it.kind === kind), use = useOf(piece), isKnown = found === use, left = [];
-    // (is this one with cusps after a plain one, or another chart of the plane, that the display's short text will not do for? Then all three of the whole ones are waited for, and nothing else that would come under it. The picture before stands until they are there, as before any other surface)
+    // (is this one with cusps after a plain one, or a view too deep for the display's short text? Then all three of the whole ones are waited for, and nothing else that would come under it. The picture before stands until they are there, as before any other surface)
     const isWhole = !isKnown && !needed.length && onAsking.size > 0 && needsWhole(piece);
     if (!isKnown) {
       // (what no first picture before had a use for, and this one has: a surface that keeps its places after ∗238c, and that one itself, which is drawn by the program of a picture that moves as it stands too, straight into the picture that is shown.

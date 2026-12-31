@@ -416,8 +416,6 @@ test('an early drag is drawn sharp while the projected shutter links and is draw
       const args = { W: 936, H: 864, dpr: 2, chart: 'plane', picToDom: { kind: 'E', Vi: I }, riemannView: I, dark: true };
       const drag = { ...args, chart: 'riemann', before: { Vi: I, riemannView: [c, 0, s, 0, 1, 0, -s, 0, c] }, taps: 8, open: 2, movingTouch: true };
       assert.ok(f.render(args));
-      // (the display's text for the plane alone knows no other chart: its whole one is waited for, once. src/fluid-display-plain.js)
-      if (!f.render({ ...args, chart: 'riemann' })) await shaderCompile.whenIdle();
       assert.equal(links, 0, 'the plane has no use for them');
       complete = false;
       watch.take();

@@ -280,7 +280,7 @@ function watchDisplay(gl) {
   over('enable', (what) => { if (what === gl.SCISSOR_TEST) clipped = true; }); over('disable', (what) => { if (what === gl.SCISSOR_TEST) clipped = false; });
   over('drawArrays', () => {
     if (!NAMES[prog.tag] || !(prog.facts?.has('uTaps') || !/FAST|_E_/.test(prog.tag))) return;                              // (not the one that takes several moments)
-    const what = `${NAMES[prog.tag]}, ${prog.facts?.has('uCuspCount') || prog.facts?.has('uEuclidChart') ? 'short' : 'whole'}`;
+    const what = `${NAMES[prog.tag]}, ${prog.facts?.has('uCuspCount') || prog.facts?.has('uChildDyeRes') ? 'short' : 'whole'}`;
     if (clipped && isOne) ahead.push(what); else used.add(what);
   });
   return { take() { const now = { used: [...used].sort(), ahead: ahead.splice(0) }; used.clear(); return now; } };
@@ -290,7 +290,7 @@ const isWhole = (what) => what.endsWith('whole');
 // (until Wed 30 Dec 2026 the first picture of every surface waited for the whole texts: 0.21 s of first draws on an M4 for the opening's, and 0.17 s more in the picture after a second)
 test('a visitor\'s first pictures of a surface without cusps, funnels and inks that go over its walls, not zoomed into, are drawn by the display\'s short texts, at rest, under a hand and under Play; the whole ones are linked, and nobody draws with them. A surface or a view that asks for more has the whole ones, and no short one is made for it', async () => {
   const PLAIN = [['*642', 'disc'], ['3333', 'disc'], ['732', 'klein'], ['*832', 'uhp'], ['*642', 'equi'], ['*642', 'disc', { tc: 'c2.0.0.1' }], ['*642', 'disc', { tc: 't2.0.0.1' }], ['3333', 'disc', { tc: 'c3.1.1.1' }], ['632', 'plane'], ['*442', 'plane'], ['442', 'plane', { tc: 'c4.1.2.3' }], ['22∞', 'plane'], ['5•', 'plane']];
-  // (3333 has a window of finer ink there as it opens: opensWithWindow, src/fluid-display-hyp-child.js)
+  // (3333 has a window of finer ink there as it opens: opensWithWindow, src/fluid-display-hyp-child.js. So has Riemann's sphere, and a flat surface that opens in another chart than the plane is given the whole text)
   const MORE = [['23∞', 'disc'], ['*23∞', 'uhp'], ['222f', 'disc'], ['ff', 'ring'], ['*238c', 'disc'], ['ooo', 'disc', { tc: 'c2.1.0.0.0.0' }], ['*642', 'disc', { tc: 't2.r0.r0.r0' }], ['*642', 'disc', { zoom: 1.5 }], ['3333', 'uhp'], ['3333', 'band'], ['*442', 'riemann'], ['2222', 'proj'], ['∞×', 'ring'], ['632', 'plane', { zoom: 1.5 }]];
   for (const [views, isShort] of [[PLAIN, true], [MORE, false]]) for (const print of ['jets', 'fluid']) for (const [sig, chart, opts = {}] of views) {
     if (print === 'fluid' && /r0/.test(opts.tc)) continue;                                                                 // (the Jets alone run backwards)
@@ -334,49 +334,53 @@ test('who zooms into a plain picture has the whole texts drawn with once the han
   }
 });
 
-test('a hand at the list of the charts has the flat display\'s whole text made, one first draw in a picture, and the press finds it: in the Jets and in the Fluid, whose brush is always at hand. A chart that is pressed before that waits for it, and for nothing else', async () => {
+test('another chart of a flat surface that is up is drawn at once, by the short text, and nothing waits. Riemann\'s sphere has a window of finer ink from the start, and that comes with the whole one: a hand at the list of the charts has it made before the press, one first draw in a picture, in the Jets and in the Fluid, whose brush is always at hand', async () => {
   for (const print of ['jets', 'fluid']) for (const isNear of [true, false]) {
-    const v = visit(), seen = watchDisplay(v.gl), name = `${print}${isNear ? '' : ', pressed at once'}`;
+    const v = visit(), seen = watchDisplay(v.gl), name = `${print}${isNear ? ', a hand at the list' : ', pressed at once'}`, window = () => v.loop.stats().zoomActive;
     try {
       v.at.print = print;
       await v.open('632', 'plane', { load: true });
       v.frames(90); seen.take();
       if (isNear) {
         v.at.near = 'views';
-        holds(`${name}, a hand at the list`, v.frames(40), { still: true, window: true });
+        holds(name, v.frames(40), { still: true, window: true });
         assert.deepEqual(seen.take().ahead.filter(isWhole), ['flat, whole', 'flat, whole'], name);
       }
       v.turnTo('proj');
-      const first = v.frames(1)[0];
-      assert.deepEqual([first.painted, first.begun <= 1], [isNear ? 1 : 0, true], `${name}: the first picture after the press`);
-      await shaderCompile.whenIdle();
-      const waited = seen.take().ahead;
-      assert.deepEqual(waited, isNear ? [] : ['flat, whole', 'flat, whole'], `${name}: what the press waits for`);
-      holds(`${name}, in the other chart`, v.frames(6), { still: true, window: true, links: 2 });
-      assert.deepEqual([seen.take().used, v.events.refused], [['flat, whole'], []], name);
+      holds(`${name}, in the disc`, v.frames(6), { still: true, window: true, links: 2 });
+      assert.deepEqual(seen.take(), { used: ['flat, short'], ahead: [] }, `${name}, in the disc`);
+      v.turnTo('riemann');
+      let n = 0;
+      for (; n < 60 && !window(); n++) holds(`${name}, picture ${n} on Riemann's sphere`, v.frames(1), { still: true, window: true, links: 2 });
+      console.log(name, n);
+      assert.deepEqual([n < (isNear ? 12 : 60), seen.take().ahead.filter(isWhole), v.events.refused], [true, isNear ? [] : ['flat, whole', 'flat, whole'], []], `${name}: the window is open after ${n} pictures`);
+      v.frames(4);
+      assert.deepEqual(seen.take().used, ['flat, whole'], name);
     } finally { v.restore(); }
   }
 });
 
-test('a print that is stopped, and zoomed into, goes on drawing until the display\'s whole text is there, and rests on a picture that is drawn by that', async () => {
-  const v = visit(), seen = watchDisplay(v.gl);
-  try {
-    await v.open('*642', 'disc', { load: true });
-    v.frames(90);
-    v.at.stopped = true; v.frames(4);
-    await new Promise((ok) => setTimeout(ok, 700));
-    assert.ok(!v.loop.isRunning(), 'it rests');
-    for (let i = 1; i <= 12; i++) v.frames(1, { move: true, zoom: 1.05 ** i });
-    await new Promise((ok) => setTimeout(ok, 500));
-    v.frames(1); seen.take();
-    let n = 0;
-    for (; n < 200 && v.loop.isRunning(); n++) v.frames(1);
-    const last = seen.take();
-    assert.ok(n > 0 && n < 200, `it is drawn for ${n} pictures more`);
-    assert.ok(last.used.includes('at rest, whole'), last.used.join('; '));
-    v.frames(1);
-    assert.deepEqual([seen.take().used, v.loop.isRunning()], [['at rest, whole'], false], 'and rests');
-  } finally { v.restore(); }
+test('a print that is stopped, and zoomed into, goes on drawing until the display\'s whole text is there, and rests on a picture that is drawn by that. A flat one rests as soon as its text is there too, on the picture that it had: no window opens over a print that is stopped', async () => {
+  for (const [sig, chart, by, nearer] of [['*642', 'disc', 'at rest, whole', 1.05], ['632', 'plane', 'flat, short', 1.2]]) {
+    const v = visit(), seen = watchDisplay(v.gl);
+    try {
+      await v.open(sig, chart, { load: true });
+      v.frames(90);
+      v.at.stopped = true; v.frames(4);
+      await new Promise((ok) => setTimeout(ok, 700));
+      assert.ok(!v.loop.isRunning(), `${sig} rests`);
+      for (let i = 1; i <= 12; i++) v.frames(1, { move: true, zoom: nearer ** i });
+      await new Promise((ok) => setTimeout(ok, 500));
+      v.frames(1); seen.take();
+      let n = 0;
+      for (; n < 200 && v.loop.isRunning(); n++) v.frames(1);
+      const last = seen.take();
+      assert.ok(n > 0 && n < 200, `${sig} is drawn for ${n} pictures more`);
+      assert.ok(last.used.includes(by), `${sig}: ${last.used.join('; ')}`);
+      v.frames(1);
+      assert.deepEqual([seen.take().used, v.loop.isRunning()], [[by], false], `${sig} rests again`);
+    } finally { v.restore(); }
+  }
 });
 
 // (a fact that does not hold paints a wrong picture, and nothing else tells of it: a uniform that is written into a text is told to nobody. This card lists it all the same, and refuses the draw: _gl-mock.js)
@@ -853,8 +857,6 @@ test('another chart of the same piece has what it draws with made beside the fra
         v.frames(4);
         for (const [i, chart] of charts.slice(1).entries()) {
           v.turnTo(chart);
-          // (the first other chart of the plane asks for the display's whole text, which has them: pressed in a visit's first moments, before a hand at the list has had that made, it waits as another surface does)
-          if (khr && sig === '632' && !i) { assert.deepEqual(v.frames(1).map(({ painted, begun }) => [painted, begun]), [[0, 1]], 'the picture before stands meanwhile, for that one program'); await shaderCompile.whenIdle(); }
           const name = `${sig} from ${charts[i]} to ${chart}${khr ? '' : ', where the card does not say when a program is linked'}`, how = { window: true, links: 2 };
           holds(name + ' at rest', v.frames(12), { ...how, still: true });
           // (Riemann's sphere is still at them. The sheets of a turn, two, are made then, and asked after in the frame after that)

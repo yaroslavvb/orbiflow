@@ -1,4 +1,4 @@
-// fluid-display-plain.js — the display's programs for a plain picture: of a surface without cusps, funnels and inks that go over its walls, in the plane where it is flat, and not zoomed into. Their texts are told so, and which text a picture takes is found out here alone.
+// fluid-display-plain.js — the display's programs for a plain picture: of a surface without cusps, funnels and inks that go over its walls, and not zoomed into. Their texts are told so, and which text a picture takes is found out here alone.
 //
 // The display draws every picture of a surface with one text: the inks of the cusps, the turns of a colour symmetry, the charts of a flat surface, the window of a zoom with its stars, the slope of the ink under one. A first visit's pictures have none of it on 49 of the catalogue's 81
 // hyperbolic surfaces and on every flat one, and a card that is new to the page built all of that before it drew the first: on an M4 0.21 s of the opening's first picture, and 0.17 s once that moved (Wed 30 Dec 2026). Told of what there is not (gl-utils.js, withFacts) it takes 0.09 and 0.07.
@@ -7,16 +7,15 @@
 // A fact that does not hold paints a wrong picture. So what the facts are about is found out once for a picture (choosePlain, chooseFlatPlain), and what the programs are told of it goes by that. The tests' cards refuse a draw that is told another value than its text has (test/_gl-mock.js, tools/lib/page-twin/card.mjs).
 
 import { DISPLAY_VS, DISPLAY_H_FAST_FS, BAKE_DISPLAY_UV_FS, DISPLAY_CACHED_H_FS, DISPLAY_E_FS } from './fluid-shaders-display.js';
-import { PLANE_ID } from './chart-ids.js';
 
 /** One place to a pixel: a picture that stands, and the sharp one that the passes of a moving frame's shutter average (fluid-display-hyp-shut.js, fluid-display-flat-shut.js). */
 export const SHARP = { uTaps: '0', uOpen: '0.0' };
 
-/** Of a hyperbolic surface; and of a view of it that is not zoomed into. (Not which chart: all of them in one text cost an M4 4 to 7 ms, and so nothing is made at a change of chart. Nor that no stars are laid over the ink: that comes and goes as a figure wears it.) */
+/** Of a hyperbolic surface; and of a view of it that is not zoomed into. (Not which chart, of a flat one either, so that no chart waits for another text: all of them in one cost an M4 4 to 7 ms here, and there some 35 at each of two first draws. Nor that no stars are laid over the ink: that comes and goes as a figure wears it.) */
 const PIECE = { uCuspCount: '0', uColorSym: '0', uSheets: '0', uHasFunnel: '0' };
 const FAR = { uDeepAxis: 'vec4(0.0, 1.0, 0.0, 0.0)', uHypChildParams: 'vec2(0.0)', uReliefRead: '0.0' };
-/** Of a picture of a flat one, a wallpaper, a strip or a rosette. */
-const PLANE = { uEuclidChart: '0', uChildRect: 'vec4(0.0)', uChildDyeRes: '0.0', uChildStarGain: '0.0', uReliefRead: '0.0' };
+/** Of a view of a flat one, a wallpaper, a strip or a rosette. */
+const FLAT = { uChildRect: 'vec4(0.0)', uChildDyeRes: '0.0', uChildStarGain: '0.0', uReliefRead: '0.0' };
 
 /**
  * Each under the name of the whole one that it stands in for, with its `facts` (fluid-gl-compile.js, specFor, writes them in). `left`: how much of the text a card then builds, by what the first draws of the two take on an M4, for how long a program will take is told by its length (first-draw.js). (The one that finds the pixels' places knows nothing of the view: it does for a zoom as well.)
@@ -25,7 +24,7 @@ export const PLAIN_PROGRAMS = {
   bakeDisplayUvP: [DISPLAY_VS, BAKE_DISPLAY_UV_FS, { facts: PIECE, left: 0.7, wall: true, into: 'uv' }],
   displayCachedHP: [DISPLAY_VS, DISPLAY_CACHED_H_FS, { facts: { ...PIECE, ...FAR }, left: 0.3, into: 'shown' }],
   displayHFastP: [DISPLAY_VS, DISPLAY_H_FAST_FS, { facts: { ...SHARP, ...PIECE, ...FAR }, left: 0.4, wall: true, into: 'shutter' }],
-  displayEP: [DISPLAY_VS, DISPLAY_E_FS, { facts: { ...SHARP, ...PLANE }, left: 0.3, into: 'shutter shown', atRest: 'shown', moving: 'shutter' }],
+  displayEP: [DISPLAY_VS, DISPLAY_E_FS, { facts: { ...SHARP, ...FLAT }, left: 0.6, into: 'shutter shown', atRest: 'shown', moving: 'shutter' }],
 };
 /** They, by the kind of surface. */
 export const PLAIN = { H: ['bakeDisplayUvP', 'displayCachedHP', 'displayHFastP'], E: ['displayEP'] };
@@ -49,7 +48,6 @@ export const mayAskMore = (ctx, kind) => !ctx.isShort?.(kind) || ctx.hasWhole(ki
  * The slope is not read while the whole text is on its way. What there is no picture without (another surface, a view past 16 times, a window that is open) waits for it (fluid-gl-compile.js, needsWhole).
  */
 export function choosePlain(ctx, frame, F) {
-  ctx.isWholeAsked = false;
   const film = !!ctx.filmShown?.(), relief = F.filter === 0 && !ctx.dyeOnly && !frame.shut && ((frame.zoom > RELIEF_FROM && !ctx.worn) || film);
   F.isPlain = !!ctx.isShort?.('H') && isPlainPiece(ctx.currentDomain) && !frame.G.deep && !F.hypChildOn && !(relief && ctx.hasWhole('H'));
   F.readsRelief = relief && !F.isPlain;
@@ -57,9 +55,8 @@ export function choosePlain(ctx, frame, F) {
 }
 /** The same for a flat surface (F: fluid-display-flat.js). Its relief is read in a film's picture alone, and its stars belong to the window. */
 export function chooseFlatPlain(ctx, frame, F) {
-  ctx.isWholeAsked = false;
   const relief = !ctx.dyeOnly && !!ctx.filmShown?.();
-  F.isPlain = !!ctx.isShort?.('E') && frame.euclidChartId === PLANE_ID && !F.zoomChildOn && !(relief && ctx.hasWhole('E'));
+  F.isPlain = !!ctx.isShort?.('E') && !F.zoomChildOn && !(relief && ctx.hasWhole('E'));
   F.readsRelief = relief && !F.isPlain;
 }
 

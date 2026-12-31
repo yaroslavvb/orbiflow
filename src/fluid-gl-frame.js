@@ -130,6 +130,7 @@ export function installFrame(ctx) {
     const G = chartGeom(chart, W, H, uhpAngle, zoom, args.fitW || W, 0, 0, currentDomain.kind === 'H' ? args.deep || null : null);
     placeAsAsked(G, args);
     ctx.isDeepView = !!G.deep;
+    ctx.isWholeAsked = false;                              // (until something in this picture asks for the display's whole text: fluid-display-plain.js)
     const scaleE = args.scaleE ?? (G.Rpx / 2.35);
     let subtypeE = null, Ge = null;
     if (currentDomain.kind === 'E') {
