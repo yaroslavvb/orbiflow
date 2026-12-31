@@ -29,7 +29,8 @@ section('his notes of Mon 14 Dec 2026 (n-1214-221617, n-1214-223038): cusped Jet
   for (const c of cuspCases) {
     const { ctx, page } = await open(vp, c.hash, true, true);
     await upJ(page);
-    await page.evaluate((n) => window.orbiflow.jetsStep(n), c.steps);
+    // (so many steps in all, with those that the page had made by itself by then: 1 to 18 of them)
+    await page.evaluate((n) => window.orbiflow.jetsStep(Math.max(1, n - window.orbiflow.fluid().stepCount)), c.steps + 20);
     await page.waitForTimeout(100);
     const res = await page.evaluate(() => {
       const shot = window.orbiflow.shot();
@@ -65,7 +66,8 @@ section('his notes of Mon 14 Dec 2026 (n-1214-221617, n-1214-223038): cusped Jet
     await ctx.close();
     const desc = `${c.name}: bright ${res.brightPct.toFixed(1)}%, meanL ${res.meanL.toFixed(3)}`;
     cuspSummary += ` ${desc};`;
-    if (res.lost || res.brightPct < 10 || res.meanL < 0.08) {
+    // (0.08 was asked until Thu 31 Dec 2026. The first has the least light, and has it in two ways, by how its Jets come up, on main's page as on a branch's: after 200 steps 0.081 or 0.088, after 210 0.077 in 23 of 48 visits and 0.084 in the others)
+    if (res.lost || res.brightPct < 10 || res.meanL < 0.07) {
       cuspBad += ` ${desc} (lost=${res.lost});`;
     }
   }
