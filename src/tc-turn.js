@@ -209,7 +209,7 @@ function deepestPlace({ p0, walls }, mouths) {
 }
 
 /**
- * The page of a ball's piece: { B, half: [x, y] }, B by rows. `group`: the symmetries that cost nothing; `radius`: the
+ * The page of a ball's piece: { B, half: [x, y], edges }, B by rows; `edges`: the ways across the piece's sides, each a unit long, in the page's own frame (none where the page is of all of the ball). `group`: the symmetries that cost nothing; `radius`: the
  * nozzles'. The middle is the piece's centre of weight, and the box is turned so that it is the least of twelve. Where every
  * symmetry costs something the piece is the whole ball, and the point opposite the page's middle, which the map smears, is
  * put where the surface's own piece is deepest: in a copy whose jets blow, where the least is seen of the ink that is going to be caught, as the least of the other is at its partner. And away from the `mouths`, which are places of the ball: the ink that comes
@@ -217,7 +217,7 @@ function deepestPlace({ p0, walls }, mouths) {
  */
 export function turnPage(group, turn, radius = 0, mouths = []) {
   const { p0 } = turn, images = group.map((g) => apply3(g, p0)).filter((q) => dot3(q, p0) < 1 - 1e-9);
-  if (!images.length) return { B: frameAbout(scale3(deepestPlace(turn, mouths), -1)), half: [Math.SQRT2, Math.SQRT2] };
+  if (!images.length) return { B: frameAbout(scale3(deepestPlace(turn, mouths), -1)), half: [Math.SQRT2, Math.SQRT2], edges: [] };
   // (the engine's fold brings a place to where p0 is the nearest of its images: a piece bounded by arcs, and the centre of
   // weight of such a piece lies along the sum of its sides' directions across, each by how long its side is)
   const sides = arcsOf(p0, images);
@@ -238,8 +238,8 @@ export function turnPage(group, turn, radius = 0, mouths = []) {
     if (x * y < box.x * box.y) box = { x, y, by };
   }
   // (a radian is 1 / √2 of the page at its middle)
-  const margin = Math.SQRT1_2 * Math.max(TURN_PAGE_MARGIN.least, TURN_PAGE_MARGIN.radii * radius);
-  return { B: frameAbout(c, box.by), half: [Math.min(Math.SQRT2, box.x + margin), Math.min(Math.SQRT2, box.y + margin)] };
+  const margin = Math.SQRT1_2 * Math.max(TURN_PAGE_MARGIN.least, TURN_PAGE_MARGIN.radii * radius), B = frameAbout(c, box.by), back = transpose3(B);
+  return { B, half: [Math.min(Math.SQRT2, box.x + margin), Math.min(Math.SQRT2, box.y + margin)], edges: sides.map(({ n }) => apply3(back, n)) };
 }
 
 // The solve. The flow of the jets that blow and its film are each given by the other: the film is of the flow, and the flow is carried by a wind

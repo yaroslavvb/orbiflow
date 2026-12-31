@@ -82,16 +82,20 @@ function onPaper(d, set) {
     if (k === 'bindTexture') return (_, t) => { tex = t; };
     if (k === 'bindFramebuffer') return (what, f) => { ends[what] = f; };
     if (k === 'framebufferTextureLayer') return (what, at, stack, level, layer) => { layers.set(ends.FRAMEBUFFER, { stack, layer }); };
+    // (a picture that is made in two goes: the second is drawn over the first)
+    if (k === 'drawArrays') return () => drawn(...into);
     if (k === 'blitFramebuffer') return () => { copied.set(ends.DRAW_FRAMEBUFFER, layers.get(ends.READ_FRAMEBUFFER)); };
     if (/^uniform/.test(k)) return (at, ...v) => { told[at] = ArrayBuffer.isView(v[0]) ? Array.from(v[0]) : v.length === 1 ? v[0] : v; if (/^u(?:Winds|Flows)$/.test(at)) told[at] = tex; };
     return () => ({});
   } });
+  let into = [];
+  function drawn(target, w) { passes.push({ prog, target, w, layer: layers.get(target), of: told.uVelocity !== undefined ? copied.get(units[told.uVelocity]) : null, told: { ...told }, pictures: Object.fromEntries(Object.entries(told).filter(([, v]) => Number.isInteger(v) && units[v]).map(([k, v]) => [k, units[v]])) }); }
   const u = new Proxy({}, { get: (_, k) => k }), createFbo = (w, h, internal) => { const f = { w, h, internal, attach(unit) { units[unit] = f; return unit; } }; f.fbo = f; return f; };
   const pair = (n) => ({ read: createFbo(n, n), write: createFbo(n, n), swap() { [this.read, this.write] = [this.write, this.read]; } }), fmt = (internal, type) => ({ internal, format: 'RGBA', type }), c = d.domCenter || [0, 0], h = d.domHalf || [0.9, 0.9];
   const ctx = {
     SIM_RES: 128, DYE_RES: 512, inradiusCosh: 1.2, dev: deviceView({}, 'desktop_high'), lutFmt: fmt('RGBA32F', 'FLOAT'), dyeFmt: fmt('RGBA16F', 'HALF_FLOAT'), velFmt: fmt('RGBA16F', 'HALF_FLOAT'), domainBox: () => ({ cx: c[0], cy: c[1], hx: h[0], hy: h[1] }),
     foldSimFbo: createFbo(128, 128), velFbo: pair(128), dyeFbo: pair(512), dyeFade: 1, farRefused: () => false, texSide: (res) => res, setPassState() {},
-    blit(target, w) { passes.push({ prog, target, w, layer: layers.get(target), of: told.uVelocity !== undefined ? copied.get(units[told.uVelocity]) : null, told: { ...told }, pictures: Object.fromEntries(Object.entries(told).filter(([, v]) => Number.isInteger(v) && units[v]).map(([k, v]) => [k, units[v]])) }); },
+    blit(...to) { into = to; drawn(...to); },
   };
   const film = createTurnGL({ gl, createFbo, program: (name) => ({ prog: name, u }) });
   film.setNozzle(0.05); film.setGain(1); film.setJets(set);

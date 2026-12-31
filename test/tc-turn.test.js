@@ -601,10 +601,17 @@ function filmOnPaper(d, { sim = 128, dye = 512, dev = deviceView({}, 'desktop_hi
       if (k === 'checkFramebufferStatus') return () => 'FRAMEBUFFER_COMPLETE';
       if (/^uniform/.test(k)) return (at, ...v) => { set[at] = v.length === 1 ? v[0] : v; };
       if (k === 'deleteTexture') return (tex) => { for (const f of alive) if (f.tex === tex) alive.delete(f); };
+      // (a picture that is made in two goes: the second is drawn over the first)
+      if (k === 'drawArrays') return () => drawn(...into);
       return () => ({});
     },
   });
+  let into = [];
   const names = new Proxy({}, { get: (_, k) => k }), alive = new Set();
+  function drawn(target, w, h) {
+    const pictures = Object.fromEntries(Object.entries(set).filter(([, v]) => Number.isInteger(v) && units[v]).map(([k, v]) => [k, units[v]]));
+    passes.push({ prog, target, w, h, set: { ...set }, pictures });
+  }
   const createFbo = (w, h, internal) => { const f = { w, h, internal, tex: {}, fbo: null, attach(unit) { units[unit] = f; return unit; } }; f.fbo = f; alive.add(f); return f; };
   const pair = (n) => { const f = { read: createFbo(n, n), write: createFbo(n, n), swap() { [f.read, f.write] = [f.write, f.read]; } }; return f; };
   const fmt = (internal, type) => ({ internal, format: 'RGBA', type });
@@ -615,10 +622,7 @@ function filmOnPaper(d, { sim = 128, dye = 512, dev = deviceView({}, 'desktop_hi
     domainBox: () => ({ cx: c[0], cy: c[1], hx: h[0], hy: h[1] }),
     foldSimFbo: createFbo(sim, sim), velFbo: pair(sim), pressureFbo: pair(sim), dyeFbo: pair(dye), dyeTmpFbo: createFbo(dye, dye), scalarFmt: fmt('R16F', 'HALF_FLOAT'), dyeFade: 1,
     farRefused: () => false, farAwaited: () => false, carrier: () => ctx.velFbo.read, texSide: (res) => res, setPassState() {},
-    blit(target, w, h2) {
-      const pictures = Object.fromEntries(Object.entries(set).filter(([, v]) => Number.isInteger(v) && units[v]).map(([k, v]) => [k, units[v]]));
-      passes.push({ prog, target, w, h: h2, set: { ...set }, pictures });
-    },
+    blit(...to) { into = to; drawn(...to); },
   };
   const film = createTurnGL({ gl, program: (name) => ({ prog: name, u: names }), createFbo }), turn = turnFor(d);
   film.setNozzle(0.05); film.setGain(1);

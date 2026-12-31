@@ -33,7 +33,7 @@ const MOST_FILM = 2048;
  */
 const OVER = 1.02;
 /** A piece may be many times as long as it is wide. Then this is its other side at the least. */
-const LEAST = 128;
+export const LEAST = 128;
 
 /** (They have seven times as many cells as one can tell apart in a flow of these jets. Of 256 a side they take 46 MB, and of 192 a finger's device has 26) */
 export const filmFlowMost = (dev) => (dev.isTouch ? 192 : 256);

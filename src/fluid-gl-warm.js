@@ -16,6 +16,8 @@ const WAYS = {
   vel: ({ velFmt }) => ({ into: velFmt }),
   dye: ({ dyeFmt }) => ({ into: dyeFmt }),
   scalar: ({ scalarFmt }) => ({ into: scalarFmt }),
+  // (an ink that is made in two goes, with a depth under it: fluid-turn-gl.js, inTwoGoes)
+  left: ({ dyeFmt }) => ({ into: dyeFmt, isDeep: true }),
   table: ({ lutFmt }) => ({ into: lutFmt }),
   // (the ink's table of the fold is of another kind where the card has one of two numbers a texel: fluid-gl-grids.js, foldDyeGrid)
   inkTable: ({ lutFmt, foldDyeFmt }) => ({ into: foldDyeFmt === lutFmt ? undefined : foldDyeFmt }),

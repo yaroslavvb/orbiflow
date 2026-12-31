@@ -439,6 +439,16 @@ export function inkMouths(set) {
  * The widest that any of them ever lays its ink, at any size of the nozzles: the list of those near a place is made once for a set of jets, and the size may change under it. (A width that has changed follows by degrees: easeJets.)
  */
 export const inkReach = (mouths) => Math.max(NOZZLE_MOST, TUNE.ink) * mouths.reduce((most, { o, well }) => Math.max(most, well ? o.radius : 1.25 * Math.max(o.radius, o.wide || 0)), 0);
+/** And how far from where it blows one of them ever lays any, at any size of the nozzles, where a spot is worth nothing past `radii` of its widths: a well as far as its rim. Beside a mirror a narrow nozzle lays its ink somewhere else, and is longer than wide there (inkPlaces, inkLongs). */
+export function inkFar(m, radii) {
+  const wide = inkReach([m]);
+  return m.well ? wide : Math.max(...[1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1].map((size) => { const { by, long } = inkShift(m.o, size); return by + radii * size * wide * long; }));
+}
+/** How far from where it blows a jet lays its ink with nozzles of the size `size`, `by`, and how many times as long as wide its nozzle is there (inkPlaces, inkLongs): 0 and 1, but beside a mirror. */
+export function inkShift({ off = 0, behind = 0 }, size = TUNE.ink) {
+  const back = off > 0 && size < 1 ? 1 - nearMirror(size) : 0;
+  return { by: back * off, long: 1 + back * behind };
+}
 /**
  * What each of them lays at the time t: into `out`, from `at` on and `stride` numbers apart, the ink's colour and how wide it is laid; below 0 a well's, which has a rim and fills
  * slowly, and 0 where nothing is laid. The ink of a nozzle that stands open (openAt) is black, and its red says how far that has come on its way to the full size: minus so much of it. For the walk is told of one size for all the time after

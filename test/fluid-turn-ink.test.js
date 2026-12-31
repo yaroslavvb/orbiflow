@@ -46,6 +46,8 @@ const NONE = { size: [1, 1], fetch: () => [0, 0, 0, 0], at: () => [0, 0, 0, 0] }
 function next(n, { now = null, was = NONE, wind, fade = 1, dt = SIXTH, jet = null, strokes = null }) {
   const told = {
     uInk: strokes || now || NONE, uWas: was, uWinds: { at: (x) => [...wind(x), 0, 1] }, uWindAt: Array(6 * STRETCHES).fill(0), uDt: dt, uDrawn: strokes ? 1 : 0, uFade: fade ** (1 / SIXTH), uStretch: SIXTH / 8, uLeast: 0, uMode: 1, uSides: [n, n], uInv: [1, 0, 0, 1], uE1: [1, 0], uE2: [0, 1], uFrieze: 0, uOpen: 0, uRosette: [0, 0, 0], uSpots: [60, 60], uHomes: 0, uHome: NONE, uTurns: NONE,
+    // (as near to the mouth as can be: so it is asked everywhere)
+    uAway: { size: [1, 1], at: () => [-1e4, -1e4, 0, 0] }, uSpan: Array(4 * STRETCHES).fill(0), uSpanBy: [0, 0], uSpanLeast: 0,
     uNear: jet ? { size: [1, 1], fetch: () => [1, 0, 0, 0] } : NONE, uPlaces: { fetch: () => [...jet.at, 0, 1 / 16] }, uLaid: { fetch: () => [...jet.colour, jet.wide] },
   };
   let k = 0;

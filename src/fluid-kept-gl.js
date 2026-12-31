@@ -26,6 +26,19 @@ export function freeTargets(gl, list) {
 /** How a picture of the piece is read past its sides: a torus begins again there, a strip does so along itself, and a piece of the disc and a ball's page end. */
 export const wrapOf = (gl, { kind, frieze }) => (kind === 'E' ? [gl.REPEAT, frieze ? gl.CLAMP_TO_EDGE : gl.REPEAT] : gl.CLAMP_TO_EDGE);
 
+/**
+ * What sends single numbers and short rows of them to the uniforms of `gl`, but only where they are news: a place that has them already is told nothing, nor is one that a program does not have. For programs that are told the same in picture after picture, and two of them the same things: a picture of the film's
+ * inks that is made in two goes sent the browser 140 calls more (Wed 30 Dec 2026). Whoever tells a place by this tells it by nothing else.
+ */
+export function onlyNews(gl) {
+  const has = new WeakMap(), isKept = (at) => typeof at === 'object';      // (a stand-in card of the tests may give a name for a place: that is told every time)
+  return Object.fromEntries(['uniform1i', 'uniform1f', 'uniform2f', 'uniform3f', 'uniform4f'].map((name) => [name, (at, ...v) => {
+    if (at === null || at === undefined) return;
+    if (isKept(at)) { const was = has.get(at); if (was && v.every((x, i) => x === was[i])) return; has.set(at, v); }
+    gl[name](at, ...v);
+  }]));
+}
+
 /** Programs by name. `make(name)` gives one, or null while the card is still making it; one that cannot be made is asked for once. */
 export function waitedPrograms(make) {
   let progs = {};

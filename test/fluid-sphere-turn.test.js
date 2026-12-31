@@ -10,7 +10,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { glsl } from './_glsl.js';
-import { createMockGl, mountCanvas, uniformDeclsOf } from './_gl-mock.js';
+import { createMockGl, mountCanvas, uniformDeclsOf, wholeText } from './_gl-mock.js';
 import { makeModel } from '../src/model.js';
 import { buildFluidDomain, picToDomMatrix, tcSigOf } from '../src/fluid-domain.js';
 import { tcSet, tcClear, tcInfo, tcParse } from '../src/tc-store.js';
@@ -76,7 +76,7 @@ const translated = new Map();
  * pictures is the fluid's as it is drawn, `inkNow()`: of a place of the picture, 0 to 1 each way.)
  */
 function programOf(name, inkNow) {
-  if (name === 'grow') { const ink = inkNow(); return Object.assign(({ uSides }, at) => ({ o: ink(at.map((x, i) => x / uSides[i])) }), { uniforms: [] }); }
+  if (/^grow/.test(name)) { const ink = inkNow(); return Object.assign(({ uSides }, at) => ({ o: ink(at.map((x, i) => x / uSides[i])) }), { uniforms: [] }); }
   if (!translated.has(name)) translated.set(name, glsl(TURN_PROGRAMS[name][1]));
   return translated.get(name);
 }
@@ -103,10 +103,12 @@ function content(w, h, texel, { wraps = [false, false], bytes = false } = {}) {
 /** A card that works a texel out when it is asked for it, by the text of the program that drew it. told(): what the program in use would write now. `inkNow`: as programOf has it. */
 function paperCard(inkNow) {
   const units = [], made = [];
-  let prog = '', set = {}, unit = 0, onto = null;
+  let prog = '', set = {}, unit = 0, onto = null, last = null;
   const gl = new Proxy({}, {
     get(_, k) {
       if (k === 'TEXTURE0') return 0;
+      // (a picture of the walk is made in two goes: the second program works out the places that the first has left, with less ink than none)
+      if (k === 'drawArrays') return () => { const { run, values } = told(), was = last.now; last.now = content(last.w, last.h, (i, j) => { const ink = was.fetch([i, j]); return ink[3] < 0 ? run(values, [i + 0.5, j + 0.5]).o : ink; }, last.how); };
       if (/^[A-Z][A-Z0-9_]*$/.test(k)) return k;
       if (k === 'useProgram') return (p) => { prog = p; set = {}; };
       if (/^uniform/.test(k)) return (name, ...v) => { set[name] = k.startsWith('uniformMatrix') ? { m: Array.from(v[1]) } : ArrayBuffer.isView(v[0]) ? Array.from(v[0]) : v.length === 1 ? v[0] : v; };
@@ -141,7 +143,7 @@ function paperCard(inkNow) {
     gl, units, told, createFbo, made,
     blit(target, w, h) {
       const { run, values } = told(), [stack, n] = target.layer || [], now = content(w, h, (i, j) => run(values, [i + 0.5, j + 0.5]).o, (stack || target).how);
-      if (stack) stack.layers[n] = now; else target.now = now;
+      if (stack) stack.layers[n] = now; else { target.now = now; last = target; }
     },
     program: (name) => ({ prog: name, u: new Proxy({}, { get: (_, k) => k }) }),
   };
@@ -434,7 +436,7 @@ test('on a flat piece too: the wind has what the others catch, the partner\'s fl
 // the page's whole engine, on a card that draws nothing and keeps account
 
 const TAGS = new Map([
-  ...Object.entries(TURN_PROGRAMS).map(([name, [, fs]]) => [fs, 'film ' + name]), [SPHERE_ZOOM_TURN_SHOW_FS, 'film window'], ...Object.entries(FAR_PROGRAMS).map(([name, [, fs]]) => [fs, 'far ' + name]), [CURL_FS, 'the swirl'],
+  ...Object.entries(TURN_PROGRAMS).map(([name, [, fs]]) => [wholeText(fs), 'film ' + name]), [SPHERE_ZOOM_TURN_SHOW_FS, 'film window'], ...Object.entries(FAR_PROGRAMS).map(([name, [, fs]]) => [fs, 'far ' + name]), [CURL_FS, 'the swirl'],
   [DISPLAY_FS, 'the ball'], [TENT_PASS1_FS, 'the ball'], [SPHERE_ZOOM_COMPOSITE_FS, 'the window'],
 ]);
 const TEXEL = { RGBA32F: 16, RGBA16F: 8, RG32F: 8, RG16F: 4, R16F: 2, RGBA8: 4, SRGB8_ALPHA8: 4, RG8: 2 };
@@ -448,7 +450,7 @@ const TABLET = { W: 1376, H: 894, dpr: 2, coarse: true, name: 'Apple GPU' }, PHO
  */
 function createCard({ name, most = 8, floats = true, room = Infinity, silent = false, refuses = '' }) {
   const sizes = new Map(), bound = [], told = new Map(), drewLast = new Map(), draws = [], card = { room };
-  let unit = 0, onto = null, prog = null, view = [0, 0];
+  let unit = 0, onto = null, prog = null, view = [0, 0], store = null, first = null;
   const { gl } = createMockGl({
     tagOf: (src) => TAGS.get(src) || 'other', ext: null,
     own(g) {
@@ -473,6 +475,8 @@ function createCard({ name, most = 8, floats = true, room = Infinity, silent = f
         activeTexture(u) { unit = u - g.TEXTURE0; }, bindTexture(target, tex) { (bound[unit] ||= {})[target] = tex; },
         texImage2D(target, _level, internal, w, h) { put(target, target, internal, w, h); }, texImage3D(target, _level, internal, w, h, layers) { put(target, target, internal, w, h, layers); },
         deleteTexture(tex) { sizes.delete(tex); },
+        // (a depth under a picture has two bytes a texel)
+        bindRenderbuffer(_t, r) { store = r; }, renderbufferStorage(_t, _internal, w, h) { sizes.set(store, { parts: { depth: 2 * w * h } }); }, deleteRenderbuffer(r) { sizes.delete(r); },
         createFramebuffer: () => ({ at: [], n: 1 }), bindFramebuffer(_t, f) { onto = f; }, drawBuffers(list) { onto.n = list.length; },
         framebufferTexture2D(_t, at, _target, tex) { onto.at[at - g.COLOR_ATTACHMENT0] = tex; }, framebufferTextureLayer(_t, at, tex) { onto.at[at - g.COLOR_ATTACHMENT0] = tex; },
         checkFramebufferStatus: () => ((!floats && onto?.at[0] && isFloat.has(sizes.get(onto.at[0]).internal)) || sizes.get(onto?.at[0])?.none ? 0x8cdd : g.FRAMEBUFFER_COMPLETE),
@@ -480,6 +484,9 @@ function createCard({ name, most = 8, floats = true, room = Infinity, silent = f
         drawArrays() {
           const own = onto ? onto.at.slice(0, onto.n) : [], { tag, samplers } = prog, at = told.get(prog) || {};
           const reads = Object.fromEntries(samplers.map(({ name, type }) => [name, drewLast.get((bound[at[name] || 0] || {})[samples[type]])]));
+          // (a picture of the walk is made in two goes, by two programs that are told and read the same: one pass here)
+          if (/^film (layer|grow)$/.test(tag) && first) { assert.deepEqual([first.tag, first.told, first.reads], [`${tag}Free`, at, reads], 'the two goes'); first = null; }
+          if (/^film .*Free$/.test(tag)) { first = { tag, told: { ...at }, reads }; return; }
           draws.push({ tag, faces: own.length, size: own.length ? sizes.get(own[0]).size : 'canvas', view, reads, told: { ...at } });
           for (const tex of own) drewLast.set(tex, tag);
         },
@@ -543,7 +550,7 @@ function clean(draws, name) {
 
 test('the film of a ball is within its memory on every device, and the card holds what is said, also after three assignments in a row', () => {
   const MB = 1e6;
-  for (const [device, most, own] of [[LAPTOP, 149, 108], [TABLET, 91, 64.5], [PHONE, 40.3, 25.6]]) {
+  for (const [device, most, own] of [[LAPTOP, 152, 110.5], [TABLET, 93, 66], [PHONE, 41.3, 26.4]]) {
     const e = engineOn(device);
     try {
       for (const [sig, text] of [['*22', 't2.0.r0'], ['*', 't2.r0'], ['*532', 't2.r0.r0.r0'], ['432', 'c2.1.0_t2.r0.0']]) {
@@ -816,7 +823,8 @@ test('on every kind of piece the film is told of the jets that blow and how ofte
         e.on.set = buildJets(m, d);
         // (a step of the ball may be put off to the next)
         const { step, frame } = [e.go(), e.go()].reduce((a, b) => ({ step: [...a.step, ...b.step], frame: [...a.frame, ...b.frame] })), near = of(step, 'near');
-        assert.ok(near.length === 1 && near[0].told.uCount >= e.on.set.jets.length / 2, `${sig}: ${near.length} lists of the mouths, of ${near[0]?.told.uCount}`);
+        // (which of them are near a place, and how far it is from any)
+        assert.ok(near.map(({ told }) => told.uIsAway).join() === '0,1' && near[0].told.uCount >= e.on.set.jets.length / 2, `${sig}: ${near.length} lists of the mouths, of ${near[0]?.told.uCount}`);
         assert.ok(of(frame, 'layer').every(({ told }) => told.uHomes === (d.kind === 'E' ? 0 : 1) && Math.abs(told.uSpots[0] - 60) < 1e-6), `${sig}: the way home, and sixty spots a second`);
       }
       assert.equal(e.card.bytes(), held, `${sig}: the jets were laid anew four times`);

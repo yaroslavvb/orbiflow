@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { recordingGL } from './_fluid-card.js';
-import { uniformNamesOf } from './_gl-mock.js';
+import { uniformNamesOf, wholeText } from './_gl-mock.js';
 import { createFluidGL, FLUID_SHADERS } from '../src/fluid-gl.js';
 import { INK_COPIES, INK_E_FS, INK_H_FS } from '../src/fluid-gl-ink.js';
 import { TURN_PROGRAMS } from '../src/fluid-turn-shaders.js';
@@ -30,10 +30,11 @@ const PIECES = [['*∞∞', 't2.r0.r0', 'plane'], ['442', 't2.r0.0', 'plane'], [
 const ZOOMED = ['432', 't2.r0.0', 'peirce', 4.625];
 const BALL = ['432', 't2.r0.0', 'globe'], nameOf = ([sig, text, chart, zoom = 1]) => `${sig} ${text}, ${chart}${zoom > 1 ? ` at ${zoom}` : ''}`;
 
-const TAG = new Map(Object.entries(TURN_PROGRAMS).map(([name, [, fs]]) => [fs, 'film ' + name]));
+const TAG = new Map(Object.entries(TURN_PROGRAMS).map(([name, [, fs]]) => [wholeText(fs), 'film ' + name]));
 /** The samplers by which a pass reads an ink, and which of them say something in the film's own two: a stroke that the next picture alone has is seen whole at the moment of that picture and not before (fluid-turn-shaders.js, stroked). */
 const INKS = /^u(IA|IA2|IB|Ink|Was|Src|Dye|DyeHat|Target|Own|Blown|Caught)$/;
-const asks = (tag, u, name) => (tag === 'film layer' ? name === 'uIA' || (name === 'uIA2' && u.uW2 > 0) || (name === 'uIB' && (u.uDrawn === 2 || (u.uDrawn === 1 && u.uT1[1] > 0.999 * u.uT1[0]))) : tag === 'film grow' ? name === (u.uDt > 0 ? 'uWas' : 'uInk') || (name === 'uInk' && u.uDrawn === 1) : INKS.test(name));
+// (a picture of the walk is made in two goes, by two programs that read the same)
+const asks = (its, u, name, tag = its.replace(/Free$/, '')) => (tag === 'film layer' ? name === 'uIA' || (name === 'uIA2' && u.uW2 > 0) || (name === 'uIB' && (u.uDrawn === 2 || (u.uDrawn === 1 && u.uT1[1] > 0.999 * u.uT1[0]))) : tag === 'film grow' ? name === (u.uDt > 0 ? 'uWas' : 'uInk') || (name === 'uInk' && u.uDrawn === 1) : INKS.test(name));
 const samplersOf = new Map(), samplers = (src) => { if (!samplersOf.has(src)) samplersOf.set(src, [...src.matchAll(/uniform\s+(?:(?:highp|mediump|lowp)\s+)?sampler\w+\s+([^;]+);/g)].flatMap((m) => m[1].split(',').map((x) => x.trim().replace(/\[.*/, '')))); return samplersOf.get(src); };
 /** The colour of the k-th dab, which no jet has, and the dab that has a colour. */
 const colourOf = (k) => [0.5, 0.25 + k / 1024, 0.125], dabOf = (r, g, b) => (r === 0.5 && b === 0.125 && g >= 0.25 && g < 1 ? Math.round(1024 * (g - 0.25)) : -1);
@@ -285,7 +286,7 @@ test('the strokes of a film that is gone are gone with it: the same one begun ag
 
 test('where the card has no film a zoom\'s window opens as it does without one; and with one it opens at one zoom and shuts at another', () => {
   const isOn = (e) => !!e.f.getFidelityMetrics().childActive, at = (e, zoom) => { e.zoom = zoom; for (let k = 0; k < 120; k++) { e.step(); e.frame(); } return isOn(e); };                 // (one that shuts fades out for a second and more)
-  const none = open(['2222', 't2.r0.0.0', 'plane'], LAPTOP, { refuses: TURN_PROGRAMS.grow[1] });
+  const none = open(['2222', 't2.r0.0.0', 'plane'], LAPTOP, { refuses: wholeText(TURN_PROGRAMS.grow[1]) });
   try {
     none.films = true;
     assert.ok(at(none, 1) !== undefined && none.f.turnStats().stuck, 'the card refuses a program of the film');

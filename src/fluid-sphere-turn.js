@@ -12,7 +12,7 @@ import { toColMajor3, mul3 } from './gl-math.js';
 export function createSphereTurn(gl, ball, { formats, targets, folds, setPassState, moveInk }) {
   const flowW = () => formats.mrtWidth(), inkW = () => formats.dyeMrtWidth(flowW());
   // (the page, for a window's shader too: its frame by columns, its two half sides; and the frame of the partners' places)
-  const page = { cols: new Float32Array(9), half: [0, 0], B: null }, partners = new Float32Array(9);
+  const page = { cols: new Float32Array(9), half: [0, 0], B: null, edges: [] }, partners = new Float32Array(9);
   let pageOf = '';
   let wind = null;                                         // (a cube of the film's own)
 
@@ -49,9 +49,9 @@ export function createSphereTurn(gl, ball, { formats, targets, folds, setPassSta
     fitPage(turn, domain, nozzle, mouths) {
       const of = `${turn.key}|${domain.key}|${nozzle.toFixed(5)}|${mouths}`;
       if (of === pageOf) return;
-      const { B, half } = turnPage(domain.group, turn, nozzle, mouths);
+      const { B, half, edges } = turnPage(domain.group, turn, nozzle, mouths);
       toColMajor3(B, page.cols); toColMajor3(mul3(turn.G, B), partners);
-      page.half = half; page.B = B; pageOf = of;
+      page.half = half; page.B = B; page.edges = edges; pageOf = of;
     },
     /** How many cells a side a picture of the flow has, to be as fine as the ball's own. */
     flowSide: () => 64 * Math.ceil(2 * Math.sqrt(page.half[0] * page.half[1]) * ball.simRes / 64),
