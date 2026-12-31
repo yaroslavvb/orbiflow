@@ -9,7 +9,7 @@
 //   createFineCoat({ stage, page, busy, subject, paint, tell }) -> {
 //     behind()       the print looks another way now, or runs: what was painted is no good any more. It comes again at the next rest
 //     renew(why)     it has been painted once more, and is as it was by all that one can say, but for what is chosen under the scissors: those that are worn stay, and are painted over one after another, and the stage is told of all of them at once.
-//                    why, and so when: ONCE_MORE.  false: they are to go after all: none are worn, or a hand has it painted from picture to picture
+//                    why, and so when: ONCE_MORE.  false: they are to go after all, for a hand has it painted from picture to picture
 //     again()        the same print, but the figure may be another: seen to at the next rest
 //     of(key, open)  what the stage is told of it (torus-print.js, updateRoll), for the closed figure `key` or the one that opens: null while it is read off the one picture
 //     drop()         none are wanted: the card has its room back
@@ -59,10 +59,11 @@ export function createFineCoat({ stage, page, busy, subject, paint, tell, inSigh
     wait();
   }
   function renew(why) {
-    if (!on || (why === 'by hand' && old === why)) return false;
-    // (what was chosen is not to wait for what the page does by itself meanwhile)
+    if (why === 'by hand' && old === why) return false;
+    // (what was chosen is not to wait for what the page does by itself meanwhile. And where none are worn yet they come at the next rest at the latest)
     if (why !== 'alone' || !old) old = why;
-    since = nowMs(); still = ONCE_MORE[old]; set.painted = 0;
+    since = nowMs(); still = on ? ONCE_MORE[old] : Math.min(REST, ONCE_MORE[old]);
+    if (set?.closed) set.painted = 0;
     wait(still);
     return true;
   }

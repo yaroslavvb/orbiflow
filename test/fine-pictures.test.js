@@ -173,8 +173,8 @@ test('the figure wears them once the page has stood still, all at once, and the 
 // (his word, Mon 7 Dec 2026: "I don't want to have these sharp transitions between qualities while I'm looking at the picture". Until Thu 31 Dec 2026 a print that was painted once more as it was sent them away for a third of a second, at every end that was chosen under the scissors)
 test('where the print is painted once more as it was they stay on the figure, and are painted over: at once for what is chosen, at the next rest for what a hand has done, and once for all that the page does by itself', async () => {
   const { log, coat, mesh } = standing('ooo'), painted = () => log.filter((x) => /^\d/.test(x)).length, over = () => until(() => log.at(-1) === 'told'), took = async (f) => { log.length = 0; const t = Date.now(); f(); await over(); return Date.now() - t; };
-  assert.equal(coat.renew('chosen'), false, 'none are worn yet, and they come as ever');
-  coat.behind(); await until(() => coat.state().on);
+  // (none are worn yet: they come at the next rest, and where something is chosen meanwhile as soon as they can be painted)
+  for (const [why, least] of [['alone', 220], ['chosen', 0]]) { coat.behind(); await rest(60); assert.equal(coat.renew(why), true); const t = Date.now(); assert.ok(!coat.state().on); await until(() => coat.state().on); const took = Date.now() - t; assert.ok(took >= least && took < 1100, `${why}: ${took} ms`); }
   const sharp = coat.of(mesh, false), { pictures } = coat.state(), order = Array.from({ length: pictures }, (_, k) => (k === pictures - 1 ? `${k} and back` : `${k}`)), stays = () => assert.ok(coat.state().on && coat.of(mesh, false) === sharp, 'they stay');
   const ms = {}; for (const why of ['chosen', 'by hand', 'alone']) { ms[why] = await took(() => { assert.equal(coat.renew(why), true, why); stays(); assert.deepEqual(log, [], 'and nothing is told'); }); stays(); assert.deepEqual(log, [...order, 'told'], `${why}: each is painted over, and the figure is told of all at once`); }
   // (a machine that is at something else is late, and never early)

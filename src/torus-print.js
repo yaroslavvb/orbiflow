@@ -43,7 +43,7 @@ import { createRest } from './in-steps.js';
 import { CLOCK_WHOLE } from './clocks.js';
 import { inv3, mul3, smooth } from './gl-math.js';
 import { carried, goneBefore, moved } from './open-hand.js';
-import { createFineCoat } from './fine-coat.js';
+import { ONCE_MORE, createFineCoat } from './fine-coat.js';
 import { createFlatCoat, layPart } from './flat-coat.js';
 import { bakeStep, isScrollBaked, scrollsOn } from './skin-scrolls.js';
 import { turnsInk } from './pebbles.js';
@@ -1072,7 +1072,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
    * Why has a print that stands been painted once more (fine-coat.js, ONCE_MORE)? 'chosen': something else is chosen, and its points and lines, and the cut to come, are lit in it. 'by hand': somebody has pressed or turned something since. 'as it is': the Pattern has been
    * painted over a program's first draw, and nobody has asked for more (page-disc.js, onShadersReady). 'alone': the page has asked for it, and has not said why.
    */
-  let chosen = [], comes = false, passes = false;        // (comes: it is to be painted as it is;  passes: the pattern goes by in the small pane, and the shape is as it was)
+  let chosen = [], comes = false, wentAt = -Infinity;    // (comes: it is to be painted as it is;  wentAt: when the pattern went by in the small pane last)
+  /** So long after a slide, ms, the small pane is painted for it still: the pattern sharp where it has come to stand, and its names as they settle there (page-lod.js, NAME_REST). */
+  const SETTLES = 400;
   function whyOnceMore() {
     const was = chosen, isIt = comes; comes = false; chosen = [page.choice?.sel.map(keyOf).join(), page.choice?.active, page.choice?.pv];
     return chosen.some((v, i) => v !== was[i]) ? 'chosen' : (page.hand?.lastInputAt ?? 0) > wornAt ? 'by hand' : isIt ? 'as it is' : 'alone';
@@ -1098,8 +1100,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   const tileSide = () => (tile ? Math.round(acrossOf(tile, worn?.cell.sides)) : 0);
   /** One more picture, seen from `from` and `lens` times nearer than the whole disc, for the stage; and what the stage stood for before it, which shows that again (back). */
   const paintFine = ({ from, lens }, k, back) => paintApart({ way: 'fine', from, chart: 'disc', zoom: lens, cell: { disc: true, lens }, pen: laid?.pen }, [tileSide(), tileSide()], (picture) => stage.setFine(k, picture), back);
-  /** One more picture, as the stage is laid for it: put(canvas) has it, the middle of it, so many px of it across and up. */
-  function paintApart(as, [wide, high], put, back) {
+  /** One more picture, as the stage is laid for it: put(canvas) has it, the middle of it, so many px of it across and up. back: the stage shows again what it stood for.  last: and no more of them come */
+  function paintApart(as, [wide, high], put, back, last = back) {
     const was = laid, size = tileSide();
     let box = stage2.getBoundingClientRect();
     if (!was || !size || !box.width || !box.height) return false;
@@ -1122,7 +1124,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     page.pane.scStale = true;
     // (and the canvas that they were laid on is given back with the last of them: 17 MB)
     // (and it is no more the shape's own that is painted: until Thu 31 Dec 2026, before it was live, the small pane beside ×× in the Weave was left in the one colour that the shape has)
-    if (back) { forShape = false; drawApart(false); fineTile.canvas.width = fineTile.canvas.height = 1; }
+    if (back) { forShape = false; drawApart(false); }
+    if (last) fineTile.canvas.width = fineTile.canvas.height = 1;
     return done;
   }
   // ---- at rest: the parts of what lies open that the pane shows, painted finer (open-picture.js, finerParts)
@@ -1277,13 +1280,13 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     return { key: worn, mesh, view: own.view, lie: basis ? [basis[0], basis[2], basis[1], basis[3]].map((v) => v * fit) : [1, 0, 0, 1], scale: pxOf(mesh), size: tile.width, whole: !!basis && !isPainted(shape?.id) };
   }
   let strip = null;
-  /** The k-th part of the plan, painted and laid. With the last the shape wears them all, and the stage shows again what it stood for. */
+  /** The k-th part of the plan, painted and laid. With the last the shape wears them all. (Where the small pane is in sight it shows again what it stood for after each; on a phone nobody sees it, and it is painted as somebody does) */
   function paintFlat(plan, k, last) {
     const part = plan.parts[k], [x, y] = part.rect, { width } = tile;
     strip ??= document.createElement('canvas').getContext('2d', { alpha: false });
     if (!strip) return false;
     forShape = true;
-    try { if (!paintApart({ ...partOf(worn, part, worn.pen), way: 'fine' }, [width, width], (picture) => { layPart(strip, picture, part); stage.layTile?.(k, strip.canvas, x, y, plan); }, last || inSight())) return false; } finally { forShape = false; }
+    try { if (!paintApart({ ...partOf(worn, part, worn.pen), way: 'fine' }, [width, width], (picture) => { layPart(strip, picture, part); stage.layTile?.(k, strip.canvas, x, y, plan); }, inSight(), last || inSight())) return false; } finally { forShape = false; }
     if (!last) return true;
     strip.canvas.width = strip.canvas.height = 1;
     return !!stage.wearLaid?.(plan);
@@ -1383,12 +1386,13 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       // (the sharp pictures of a shape that rests stay on it where this one is as the last was. Under the scissors an end that is chosen has the small pane painted, and with it the shape's own: at every press they would go, and come a third of a second later)
       const from = as.from ?? page.view.m.st.view, stands = sameView(from, wornFrom), isLike = isShut() && !waits && samePlaces(worn, as) && lookOf(as) === look && size === wornSize, isSame = isLike && stands && readsAs(worn.cell, as.cell), why = whyOnceMore();
       // (a hand that slides the small pane, or a cut that is brought to its middle, moves the pattern there and no place of the print on the shape: the sharp pictures of a hyperbolic one are seen from places of their own, and stay as they are, in the slide and in the
-      // picture behind it, which has the pattern sharp where it has come to stand. Until Thu 31 Dec 2026 the shape was soft for as long as the hand went, and for a third of a second more)
-      const isPassing = isLike && as.way === 'pane' && (!stands || passes) && !!fine.of(shape.mesh.at(1), false);
-      passes = isPassing && !stands;
+      // pictures behind it. Until Thu 31 Dec 2026 the shape was soft for as long as the hand went, and for a third of a second more)
+      if (!stands) wentAt = nowMs();
+      const isPassing = isLike && as.way === 'pane' && nowMs() - wentAt < SETTLES && !!fine.of(shape.mesh.at(1), false);
       // (painted as it was, over a program's first draw: the shape has that picture, but where this is the first that it is given)
       const isIt = isSame && !isFirst && why === 'as it is';
-      const stood = !isIt && !(isSame && flatCoat.renew(why)) && putTile(tile, pitch*Math.hypot(a,b), pitch*Math.hypot(c,d)), had = cell, anew = waits, looksSo = lookOf(as) === look, other = another(as);
+      const stays = isIt || (isSame && flatCoat.renew(why)), stood = !stays && putTile(tile, pitch*Math.hypot(a,b), pitch*Math.hypot(c,d)), had = cell, anew = waits, looksSo = lookOf(as) === look, other = another(as);
+      if (!stays && isSame && why === 'chosen' && page.view.m.kind === 'E') flatCoat.again(ONCE_MORE[why]);
       wornAt = nowMs(); wornFrom = from.slice();
       waits = false;
       worn = as; cell = as.cell; wornSize = size;

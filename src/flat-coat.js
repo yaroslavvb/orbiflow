@@ -24,7 +24,7 @@
 //     off()          the one picture is worn again.  true: the sharp one was there
 //     renew(why)     the print has been painted once more, and is as it was by all that one can say, but for what is chosen under the scissors: what is worn stays, and is painted once more too. why, and so when: fine-coat.js, ONCE_MORE.
 //                    false: it is to go after all: none is worn, or a hand has it painted from picture to picture
-//     again()        see to it at the next rest
+//     again(ms)      see to it at the next rest, or so many ms from now
 //     seen(shape)    the shape as it is read off the sharp picture;  the same one while there is none
 //     drop(), state()
 //   }
@@ -126,11 +126,11 @@ export function layPart(g, picture, { rect: [, , wide, high], to, reads: [m, n] 
 
 export function createFlatCoat({ stage, busy, subject, paint, tell }) {
   // worn: the plan of the picture that is worn, null while it is the one as ever;  plan: of the one that is being painted, or that says there is none to be, with done, how many of its parts are laid. Each with the shape that it was
-  // made for (key) and how large that was shown (scale);  read: the shape as it is read off the one that is worn;  worn.old: the print has been painted anew since, and why
-  let worn = null, plan = null, done = 0, timer = 0, since = 0, still = REST, read = null;
+  // made for (key) and how large that was shown (scale);  read: the shape as it is read off the one that is worn;  worn.old: the print has been painted anew since, and why;  due: when the timer comes
+  let worn = null, plan = null, done = 0, timer = 0, since = 0, still = REST, read = null, due = 0;
   function wait(ms) {
-    if (timer && ms) return;
-    clearTimeout(timer);
+    if (timer && due <= nowMs() + ms) return;
+    clearTimeout(timer); due = nowMs() + ms;
     timer = setTimeout(() => { timer = 0; begin(); }, ms);
     timer.unref?.();
   }
@@ -160,7 +160,7 @@ export function createFlatCoat({ stage, busy, subject, paint, tell }) {
       done = 0;
       // (brought nearer still, one that has all the px there may be is no other)
       plan = { ...(next && !(worn?.key === it.key && !worn.old && worn.wide === next.wide && worn.high === next.high && worn.parts.length === next.parts.length) && next), key: it.key, scale: it.scale };
-      stage.whenLarger?.(NEARER * stage.figurePx(), again);
+      stage.whenLarger?.(NEARER * stage.figurePx(), () => again());
       return !!plan.parts;
     }
     if (!plan?.parts) return false;
@@ -173,7 +173,7 @@ export function createFlatCoat({ stage, busy, subject, paint, tell }) {
   /** From a place of the one picture to one of the sharp one. */
   const into = ([x, y, x1, y1]) => [1 / (x1 - x), 0, -x / (x1 - x), 0, 1 / (y1 - y), -y / (y1 - y), 0, 0, 1];
   return {
-    off, renew, again: () => again(),
+    off, renew, again,
     seen(shape) {
       if (!worn || !shape || shape.opens) return shape;
       if (read?.of !== shape) read = { of: shape, as: recordWith(shape, { view: mul(into(worn.box), shape.view) }) };

@@ -74,8 +74,9 @@ test('an end chosen under them, another, and none: the shape is as sharp in each
 test('a hand slides the small pane, and a cut is brought to its middle: a hyperbolic shape beside it is as sharp all the while', async () => {
   const hand = (act, dx = 0) => ({ act, type: 'mouse', dx, dy: 0, ...(act === 'pointerdown' && { on: '#c2' }) }), slides = [hand('pointerdown'), ...Array.from({ length: 12 }, (_, i) => [hand('pointerslip', 6 * (i + 1)), inPage(LOOK)]).flat(), hand('pointerup', 72)];
   await Promise.all([['k=33333&print=weave', null], ['k=o33&print=pebbles', null], ['k=oo&print=chain', 2]].map(async ([address, cut]) => {
-    const [, [seen], [brought]] = (await walk('laptop', address, [PRESS, rest(500), inPage(SAYS), slides, looks(240), inPage(SAYS), ...(cut ? [inPage((o, id) => { o.show(id); }, cut)] : []), looks(120), inPage(SAYS)])).slice(0);
+    const [, , [seen, painted], [brought, more]] = await walk('laptop', address, [PRESS, rest(500), inPage(SAYS), slides, looks(240), inPage(SAYS), ...(cut ? [inPage((o, id) => { o.show(id); }, cut)] : []), looks(120), inPage(SAYS)]);
     assert.equal(without(seen), 0, `${address}: a slide, and four seconds after it: ${seen}`); assert.equal(without(brought), 0, `${address}: ${brought}`);
+    assert.deepEqual([painted, more], [0, 0], `${address}: and nothing is painted for it`);
   }));
 });
 

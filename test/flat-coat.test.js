@@ -44,8 +44,8 @@ function clockOf(t) {
   return (n) => { for (let i = 0; i < n; i++) { now += 20; t.mock.timers.tick(20); const it = turns.shift(); if (it && it.fn(4)) turns.unshift(it); } };
 }
 
-/** A closed shape in a print, on a stage off the screen of w by h px: what is told, and what is painted. */
-function stand(sig, { kind = 'pebbles', dec = false, len = null, tw = null, size = [900, 900], card = 'desktop_high', figure = 900 } = {}) {
+/** A closed shape in a print, on a stage off the screen of w by h px, `seen` as the small pane or not: what is told, and what is painted. */
+function stand(sig, { kind = 'pebbles', dec = false, len = null, tw = null, size = [900, 900], card = 'desktop_high', figure = 900, seen = true } = {}) {
   const m = makeModel(sig); if (len) setLen(m, 'len', len); if (tw) setTw(m, 'len', tw);
   const page = { view: { m, chartKind: 'plane', patZoom: 1 }, print: { kind, cut: 'own', torusMode: 'paint' }, layout: { decomposing: dec, mainTab: 'surface' }, pane: {} };
   const [w, h] = size, box = { left: 0, top: 0, width: w, height: h }, layer = { id: 'c2', width: w, height: h, hidden: false, classList: { contains: () => false }, getBoundingClientRect: () => box }, slot = { style: { setProperty() {} } };
@@ -59,7 +59,7 @@ function stand(sig, { kind = 'pebbles', dec = false, len = null, tw = null, size
   let print = null;
   // (as page-loop.js has it: the Pattern once more, as the stage is laid for it, seen from where it is to be seen)
   const drawApart = (plain) => { print.through(() => { told.apart.push({ plain, view: m.st.view, zoom: now.zoom, finer: now.finer, scaleE: disc.scaleE, pen: print.px(), strands: print.inStrands() }); }, (draw) => draw()); return true; };
-  print = createTorusPrint({ stage, stage2: { querySelectorAll: () => [layer], querySelector: () => null, getBoundingClientRect: () => box, parentElement: slot }, disc, page, isDark: () => true, drawApart, busy: () => told.busy });
+  print = createTorusPrint({ stage, stage2: { querySelectorAll: () => [layer], querySelector: () => null, getBoundingClientRect: () => box, parentElement: slot }, disc, page, isDark: () => true, drawApart, busy: () => told.busy, isPaneSeen: () => seen });
   if (dec) giveFigure(m, createBodyFigure(m));
   print.reset('paint', 1); print.paint(true);
   return { m, page, print, told, now, frame: () => told.frames.at(-1), coat: () => print.fine().flat, least: Math.min(w, h) };
@@ -180,6 +180,16 @@ test('what is chosen under the scissors is painted into the sharp picture from t
   // (one behind the other: the second is painted from its first part on, and the shape is as sharp all the while)
   choose({ sel: [{ k: 2 }] }); go(2); const painted = choose({ sel: [{ k: 3 }] }); for (let i = 0; i < 40; i++) { go(1); assert.ok(on()); } assert.equal(painted(), each);
   assert.equal(told.tiles, tiles, 'and the one picture is never worn');
+});
+
+test('what is another print comes sharp a quarter of a second later, also where the page had it painted by itself just before; and the stage is given back to a small pane that is in sight, and to none on a phone', (t) => {
+  const go = clockOf(t);
+  for (const main of ['surface', 'phone']) {
+    const s = stand('*2222', { len: 5, dec: true, size: [334, 307], seen: main === 'surface' }), { told } = s, on = () => s.coat().on && !!told.worn; go(60); assert.ok(on());
+    s.print.paint(true); go(3); setLen(s.m, 'len', 4.6); s.print.reset('paint', 1, true); s.print.paint(true); assert.ok(!on());
+    const n = told.apart.length; let turns = 0; for (; !on() && turns < 90; turns++) go(1); const { parts } = s.coat();
+    assert.ok(20 * turns <= 230 + 20 * (parts + 3), `${main}: ${20 * turns} ms, ${parts} parts`); assert.equal(told.apart.slice(n).filter(({ plain }) => !plain).length, main === 'surface' ? parts : 0, main);
+  }
 });
 
 test('under the scissors the pattern slides in the small pane, and the shape reads what was painted for it, wherever that lies', (t) => {
