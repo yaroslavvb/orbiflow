@@ -71,9 +71,8 @@ const STILL_MS = 500;
 export function createFluidLoop(deps) {
   const perf = deps.perf || defaultPerf;
   const reqFrame = deps.request || defaultRequest;
-  const isPrintPaused = deps.isPrintPaused || (() => false);
-  /** The page falls asleep, and has some frames yet for its picture to come to rest in (page-sleep.js): the flow takes no step in them, and neither does a solve. */
-  const isAsleep = deps.isAsleep || (() => false), printStands = () => isPrintPaused() || isAsleep();
+  // (as the page falls asleep it draws on until its picture has come to rest, page-sleep.js: the print stands then as one that is stopped, and here nothing takes a step, a solve neither)
+  const isAsleep = deps.isAsleep || (() => false), isPrintPaused = () => !!deps.isPrintPaused?.() || isAsleep();
   const loop = createLoopState();
   loop.jetsLook = setJetLook('glow');
 
@@ -244,7 +243,7 @@ export function createFluidLoop(deps) {
       cy: disc && typeof disc.cy === 'function' ? disc.cy() : undefined,
       Rpx: disc && typeof disc.Rpx === 'function' ? disc.Rpx() : undefined,
       scaleE: disc ? disc.scaleE : undefined,
-      picToDom, dark: deps.isDark(), jets: styledJets(), kind: m.kind, paused: printStands(),
+      picToDom, dark: deps.isDark(), jets: styledJets(), kind: m.kind, paused: isPrintPaused(),
       riemannView: deps.getRiemannView ? deps.getRiemannView() : null,
       cellScale: deps.getCellScale ? deps.getCellScale() : 1,
       subtype: euclidSubtype(m),
@@ -268,7 +267,7 @@ export function createFluidLoop(deps) {
     const shut = shutter.expose(pic, pace, r.width, r.height, frameMotion);
     lastRenderedShut = !!shut;
     if (!wavesGL.isProgramReady || wavesGL.isProgramReady(loop.fluidDomain.kind)) {
-      if (!printStands()) feed.run(stepSec);
+      if (!isPrintPaused()) feed.run(stepSec);
     }
     // (their picture is as large as the Jets' is at the level: the knob is 1 but at the lowest. And as soft)
     const drawn = wavesGL.render(wavesFrame(r.width, r.height, density() * knob('fluid.drsScale'), shut, pic));
@@ -631,7 +630,7 @@ export function createFluidLoop(deps) {
 
   return {
     gl: fluidGL, isOverlayActive, hasOverlay: () => isOverlayActive(), isActive: () => engineLive(), isWaves,
-    isRunning: () => !isAsleep() && (isFluidPrint() || isOverlayActive()) && deps.isShown2() && engineLive() &&
+    isRunning: () => (isFluidPrint() || isOverlayActive()) && deps.isShown2() && engineLive() &&
       (isWaves() ? (!wavesGL.isProgramReady || !loop.fluidDomain || wavesGL.isProgramReady(loop.fluidDomain.kind)) : (!fluidGL.isShadersReady || fluidGL.isShadersReady())) &&
       ((!isPrintPaused() && (isJetsOn() || fluidGL.isAwake() || (isClocksOverlay() && strokeRound.stats().waiting > 0))) || loop.needsSeed || loop.seedRemaining > 0 || solve.left() > 0 || solve.isDue() || loop.brushPending ||
        paint.isDown() || domain.isRebuilding() || (!isWaves() && (domain.isComing() || !!fluidGL.slidesAwaited?.())) ||

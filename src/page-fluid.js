@@ -36,13 +36,14 @@ export function createPageFluid({ page, ask: { renderChart }, parts, dom: { $, s
     // fast, under a bar that says so, is no pop of the picture's for the meter to count)
     onTurnSolve: () => { parts.meters.governor.suppressMotionAdaptation(1500); parts.meters.fidelity.suppress(1500); },
     getProgramme: () => (print.kind === 'waves' ? 'waves' : 'jets'),
-    isPrintPaused: () => parts.play.isPrintPaused(), isAsleep: () => parts.play.isAsleep(),
+    isPrintPaused: () => parts.play.isPrintPaused(),
     // (while the Surface wears the print: the chart its texture is laid out in, which the shape reads it by. The fluid was drawn in
     // Poincaré's disc whatever that was, and the Jets of oo and ooo stood twice too large on the surface, cut off at every seam)
     getChartKind: () => parts.loop?.torusPrint?.chart() || renderChart(),
     getUhpAngle: () => page.view.uhpAngle,
     getRiemannView: () => page.view.riemannView,
     getCellScale: () => parts.disc.cellScale,
+    isAsleep: () => !!parts.meters?.getIdleSleepCtrl?.()?.isSleeping(),
     // (what lies open under Unfold is exposed by the stage: torus-print.js, through)
     getMotionShutter: () => (parts.loop?.torusPrint?.flat ? 0 : parts.pacer.getConfig().shutter),
     isDark: parts.theme.isDark,

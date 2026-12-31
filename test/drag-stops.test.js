@@ -15,8 +15,8 @@ const VIEWS = Object.entries({ 3333: [...CHARTS, ...RADIAL_CHARTS], ff: ['geodes
 function stops(sig, chart, zoom) {
   const S = patternUnder(sig, { chart }), { page, disc } = S, mouse = { pointerType: 'mouse' };
   if (zoom !== 1) { page.view.patZoom = zoom; disc.setZoom(zoom); }
-  // (from the middle, or beside the hole that a ring has there)
-  const [x, y] = [[560, 380], [560, 640], [560, 720]].find(([u, v]) => disc.toPoint(u, v)), at = (k) => [x + 1.5 * k, y + 0.5 * k];
+  // (from the middle, or on a ring from beside the hole that it has there: close by that a hand goes round it, and what is under it stays behind)
+  const [x, y] = [...(chart === 'ring' ? [] : [[560, 380]]), [560, 640], [560, 720]].find(([u, v]) => disc.toPoint(u, v)), at = (k) => [x + 1.5 * k, y + 0.5 * k];
   S.say('pointerdown', 1, at(0), mouse); S.frames();
   const where = S.hold(at(0)), steps = []; let was = where();
   const go = () => { S.frames(); const now = where(); steps.push(Math.hypot(now[0] - was[0], now[1] - was[1])); was = now; };

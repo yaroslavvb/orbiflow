@@ -35,7 +35,7 @@ function page({ play, held }) {
   const ctrl = createPlayController({
     ...playState(() => m, { getChartKind: () => 'disc', isDecomposing: () => false }),
     getSphereChart: () => 'globe', getWeave: () => null, getWeaveOpts: () => ({ W0: 0.055 }), isFluidy: () => true, isRosette: () => false, isFrieze: () => false, activeEuclidChart: () => 'plane',
-    isShown2: () => true, isCovered: () => false, isStill: () => false, getDisc: () => ({ stop() {}, hasHand: () => false, moving: () => false }), getPaneState: () => ({ paneOn: false, paneB: null, setPaneB() {} }),
+    isShown2: () => true, isCovered: () => !!clock?.isSleeping(), isStill: () => false, getDisc: () => ({ stop() {}, hasHand: () => false, moving: () => false }), getPaneState: () => ({ paneOn: false, paneB: null, setPaneB() {} }),
     resetGone: nothing, resetHome: nothing, getSkipLog: () => null, getGoBtn: () => go, getAnimPauseBtn: () => anim, isAnimatedPrint: () => true, onPrintPause: (on) => log.push(on ? 'hold' : 'run'), wokenByPress: () => clock.wokenByPress(),
     orderAt: () => 4, playable: () => null, moveStep: nothing, movePattern: nothing, turnPattern: nothing, fenceFlat: () => false, settleAll: nothing, panePush: nothing, refreshPreview: nothing, fluidMarkDirty: nothing, markDirty2: nothing,
     request: nothing, address: () => { address++; }, clearGlide: nothing, unslide: nothing, finishMoves: nothing, looseWeave: () => ({ classes: [], lmin: 0 }),
@@ -82,11 +82,11 @@ test('as the page falls asleep all that moves stands, and the frames end when th
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   for (const s of STATES) for (const back of [null, 300, 5000]) {
     const p = page(s), at = `${said(s)}${back ? `, touched ${back} ms later` : ''}`, ride = p.ctrl.getPlay(), step = () => p.ctrl.stepPlay(1000, 1000 / 60);
-    assert.equal(!!ride, s.play, at); assert.equal(p.ctrl.isAsleep(), false, at);
+    assert.equal(!!ride, s.play, at);
     if (s.play) assert.equal(step(), true, `${at}: it goes`);
     t.mock.timers.tick(60);
     // (a slide that went on while the frames ended left the picture smeared by its way for as long as the page slept: up to Thu 31 Dec 2026)
-    assert.deepEqual([p.clock.isSleeping(), p.ctrl.getPlay(), step(), p.ctrl.isOn(), p.ctrl.isAsleep()], [true, null, false, s.play, true], at);
+    assert.deepEqual([p.clock.isSleeping(), p.ctrl.getPlay(), step(), p.ctrl.isOn()], [true, null, false, s.play], at);
     assert.equal(p.log.includes('loop off'), false, `${at}: there are frames yet, for the picture to come to rest in`);
     p.ctrl.sightChanged();
     assert.equal(p.ctrl.getPlay(), null, `${at}: and nothing sets out meanwhile`);
@@ -95,7 +95,7 @@ test('as the page falls asleep all that moves stands, and the frames end when th
     if (back) {
       globalThis.window.emit('wheel');
       t.mock.timers.tick(20);
-      assert.deepEqual([p.clock.isSleeping(), p.ctrl.getPlay(), step(), p.ctrl.isAsleep()], [false, ride, s.play, false], `${at}: the same slide goes on`);
+      assert.deepEqual([p.clock.isSleeping(), p.ctrl.getPlay(), step()], [false, ride, s.play], `${at}: the same slide goes on`);
       assert.equal(p.log.filter((x) => /^loop/.test(x)).at(-1), 'loop on', at); assert.equal(p.addressed(), 0, at);
       t.mock.timers.tick(40);
     }

@@ -1,6 +1,6 @@
 // page-sleep.js — The page asleep: with no hand on it for some minutes all that moves stands, its loop and its frames stop once the picture has come
 // to rest, and the meters let go of what they compared. The next touch wakes it (idle-sleep.js has the clock, raf-gate.js the frames). The keys of
-// what moved say that it stands still, and what moved goes on from there (play-controller.js and play-keys.js, restAsleep).
+// what moved say that it stands still, and what moved goes on from there (play-keys.js, restAsleep).
 
 import { createIdleSleepController, parseIdleSleepMs } from './idle-sleep.js';
 import { installRafGate } from './raf-gate.js';
@@ -24,6 +24,8 @@ export function createPageSleep({ rootEl, getDisc, getFluid, getStage, getPlayCt
   // (Until Thu 31 Dec 2026 the frames ended in the moment in which the page fell asleep. What stood then, for as long as nobody touched it, was the last moving picture: under Play every edge smeared by the way that it went, and on the Surface the balls of a
   // drawing drawn out)
   let ends = 0;
+  /** What moves stands, or goes on from there: the prints and the keys by the word, and Play as when the pattern goes out of sight and comes back (page-play.js, isCovered). */
+  const standOrGo = (asleep) => { const play = getPlayCtrl(); play?.restAsleep?.(asleep); play?.sightChanged?.(); };
   function endFrames() {
     loop.setPaused(true);
     rafGate.pause();
@@ -40,7 +42,7 @@ export function createPageSleep({ rootEl, getDisc, getFluid, getStage, getPlayCt
       made.skipLog.recordEvent('idle-sleep', { ms: Math.round(afterMs) });
       made.skipLog.flush('idle-sleep');
       made.skipLog.setIdleSleeping(true);
-      getPlayCtrl()?.restAsleep?.(true);
+      standOrGo(true);
       ends = setTimeout(endFrames, COMES_TO_REST_MS);
     },
     onWake: ({ reason }) => {
@@ -56,7 +58,7 @@ export function createPageSleep({ rootEl, getDisc, getFluid, getStage, getPlayCt
       screenLink.resume();
       made.skipLog.setIdleSleeping(false);
       made.skipLog.recordEvent('idle-wake', { reason });
-      getPlayCtrl()?.restAsleep?.(false);
+      standOrGo(false);
       rafGate.resume();
       loop.setPaused(false);
       onWake?.();

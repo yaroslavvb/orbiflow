@@ -274,19 +274,21 @@ test('a page that sleeps asks nothing of its loop until it is touched, though wh
   try {
     const build = spawnSync(process.execPath, [path.join(REPO, 'tools', 'build.mjs'), '--out-dir', dir, '--no-minify', '--skip-gen', '--quiet'], { cwd: REPO, encoding: 'utf8', env });
     assert.equal(build.status, 0, build.stderr);
-    const rest = (n) => Array.from({ length: n }, () => ({ act: 'rest' })), mark = (words) => ({ act: 'mark', words }), sleeping = { act: 'run', js: 'return o.idleSleep.get().sleeping' }, smeared = { act: 'run', js: 'return o.motion.get().lastBlur' }, time = { act: 'run', js: 'return { jets: () => o.jets().clock, waves: () => o.waves().t, clocks: () => o.clocks().t }[o.state().print]?.() ?? 0' };
-    // (it falls asleep after 300 of these, and draws on for some 70 more. What had been set to come once a little later has come and gone by the mark)
-    for (const address of ['#k=532&print=clocks', '#k=*642&print=commas&play=1', '#k=532&print=clocks&play=1', '#k=*442&print=jets&play=1', '#k=532&print=waves&play=1']) {
-      const walk = { id: 'asleep', device: 'laptop', person: true, address: `?idleSleep=5${address}`, theme: 'dark',
-        steps: [...rest(250), smeared, ...rest(70), time, ...rest(160), time, sleeping, smeared, mark('asleep'), ...rest(180), mark('touched'), sleeping, { act: 'wheel', x: 0.55, y: 0.45, dx: 20, dy: 10 }, ...rest(90), sleeping] };
+    const rest = (n) => Array.from({ length: n }, () => ({ act: 'rest' })), mark = (words) => ({ act: 'mark', words }), sleeping = { act: 'run', js: 'return o.idleSleep.get().sleeping' }, smeared = { act: 'run', js: 'return o.motion.get().lastBlur' }, time = { act: 'run', js: 'return [{ jets: () => o.jets().clock, waves: () => o.waves().t, clocks: () => o.clocks().t }[o.state().print]?.() ?? null, o.jetsTurn().solve.left]' };
+    // (it falls asleep after so many of these as `after` says, a sixtieth of a second each, and draws on for some 70 more. What had been set to come once a little later has come and gone by the mark. Where time turns round the flow is solved for beforehand, for
+    //  some seconds, and that stands too)
+    for (const [address, after = 300] of [['#k=532&print=clocks'], ['#k=*642&print=commas&play=1'], ['#k=532&print=clocks&play=1'], ['#k=*442&print=jets&play=1'], ['#k=*442&print=jets&tc=c2.0.0.1_t2.0.0.r0', 90], ['#k=532&print=waves&play=1']]) {
+      const walk = { id: 'asleep', device: 'laptop', person: true, address: `?idleSleep=${after / 60}${address}`, theme: 'dark',
+        steps: [...rest(after - 20), smeared, ...rest(30), time, ...rest(170), time, sleeping, smeared, mark('asleep'), ...rest(180), mark('touched'), sleeping, { act: 'wheel', x: 0.55, y: 0.45, dx: 20, dy: 10 }, ...rest(60), sleeping] };
       const { lines, fell } = await playApart({ file: path.join(dir, 'index.html'), walk });
       assert.equal(fell, undefined);
       const [was, then, stands, ...rests] = lines.filter((l) => l.startsWith('  gives ')).map((l) => JSON.parse(l.slice(8)));
       assert.deepEqual([was, ...rests], [/play=1/.test(address), true, false, true, false], address);
-      assert.ok(/commas/.test(address) || then > 0, `${address}: its time went on, ${then}`); assert.equal(stands, then, `${address}: and the print stands from the moment on in which the page fell asleep`);
+      assert.ok(then[0] === null || then[0] > 0, `${address}: its time went on, ${then}`); assert.deepEqual(stands, then, `${address}: and the print stands from the moment on in which the page fell asleep`);
+      if (after < 300) { assert.ok(then[1] > 0, `${address}: in the middle of a solve, ${then}`); continue; }      // (the bar of that goes on by a timer of its own)
       const asleep = lines.indexOf('-- asleep'), touched = lines.indexOf('-- touched'), runs = (part) => part.filter((l) => /^(timeout|interval|task|idle|frame) \d+ runs/.test(l)).length;
       assert.equal(runs(lines.slice(asleep, touched)), 0, `${address}: in three seconds of sleep`);
-      assert.ok(runs(lines.slice(touched)) > 90, `${address}: awake again`);
+      assert.ok(runs(lines.slice(touched)) > 60, `${address}: awake again`);
     }
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

@@ -75,5 +75,5 @@ export function createPlayKeys({ deps, isOn, isAimed }) {
     syncGo();
   }
 
-  return { syncAnimPause, syncGo, setPrintPaused, togglePrintPaused, isPrintPaused: () => printPaused, isAsleep: () => asleep, restAsleep };
+  return { syncAnimPause, syncGo, setPrintPaused, togglePrintPaused, isPrintPaused: () => printPaused, restAsleep };
 }
