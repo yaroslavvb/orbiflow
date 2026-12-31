@@ -55,7 +55,7 @@ const SHORT = 3000, TELLING = 20000, PICTURE_MS = 1000 / 60;
 /** One that the card goes on saying nothing of keeps the others waiting no longer than this after the last word of any, ms (as a fence does: first-draw.js). */
 const GIVEN_UP_MS = 8000;
 /**
- * So many are linked at once on a card that has them done beside its line. LOT: of those that a picture waits for. On an M4 that had never met them the 29 programs of the Jets' opening, linked and drawn with by themselves, were through after 1.74 s all at once, 1.94 four at a time, 1.63 six or eight at a time, 1.49 eight
+ * So many are linked at once on a card that has them done beside its line. LOT: of those that the picture of a canvas waits for. On an M4 that had never met them the 29 programs of the Jets' opening, linked and drawn with by themselves, were through after 1.74 s all at once, 1.94 four at a time, 1.63 six or eight at a time, 1.49 eight
  * with the longest first, and 1.75 ten; and after 2.08 where the first draws waited until the crowd had thinned. In the page the first pictures of ∗642, ∗442 and ∗532 came after 1.90, 1.49 and 1.96 s by eight with the three longest first, and 2.49, 1.70 and 2.01 all at once (five visits each, by turns).
  * BESIDE_PICTURES: of those that nobody waits for, beside pictures that run: an iPhone has fewer hands than that M4. AT_REST: while the page rests nobody sees what stands, and a press may come; but what that waits for finds a place beside them.
  */
