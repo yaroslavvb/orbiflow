@@ -429,7 +429,7 @@ export function attachPatternGestures(
   const makePart = (way, f) => {
     const { from } = way, mid = way.from = lerpCoord(from, way.to, f);
     // (in Klein's disc a part of the way is not that part of its px. A half-plane and the band are told by px of their own)
-    if (way.px) { const [a, b] = way.px; way.px = [(D.kind === 'H' && !straightRim(D.chart) && !onRing() && D.toScreen(fromDisc(...mid))) || a.map((v, i) => v + f * (b[i] - v)), b]; }
+    if (way.px) { const [a, b] = way.px; way.px = [(D.kind === 'H' && !straightRim(D.chart) && !onBand() && !onRing() && D.toScreen(fromDisc(...mid))) || a.map((v, i) => v + f * (b[i] - v)), b]; }
     wayEnds();
     onPan(from, mid, false, false, 'drag');
   };

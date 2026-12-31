@@ -261,10 +261,13 @@ test('a flick that runs on is stopped by the first tap as ever, and the two of t
 
 test('a hand that takes hold of the picture while it still comes nearer has the place under it, and keeps that', () => {
   const said = [];
-  for (const [sig, chart] of [['*642', 'disc'], ['*642', 'klein'], ['3333', 'band'], ['442', 'plane'], ['442', 'inverted'], ['2222', 'riemann'], ['*532', 'globe'], ['332', 'stereo']]) for (const type of HANDS) for (const after of [1, 6, 12]) {
+  // (a tube's geodesic strip has it by its line, as the band: how far along that, and how far off it. A mouse's hold there was read as a place of the disc, the way nearer was led about that, and the picture went up and down by whole windows, as far as 1,069 px in one picture. Until
+  // Wed 30 Dec 2026)
+  for (const [sig, chart] of [['*642', 'disc'], ['*642', 'klein'], ['3333', 'band'], ...['ff', 'fx', 'f*', '22f'].map((sig) => [sig, 'geodesic']), ['442', 'plane'], ['442', 'inverted'], ['2222', 'riemann'], ['*532', 'globe'], ['332', 'stereo']]) for (const type of HANDS) for (const after of [1, 6, 12]) {
     const S = patternUnder(sig, { chart }), at = [680, 330], from = [520, 450], name = `${sig} on ${chart}, ${type}, ${after} pictures after them`; twice(S, at, { type }); S.frames(after);
-    S.say('pointerdown', 1, from, { pointerType: type }); const P = held(S, from); let most = 0; S.frames(); most = Math.max(most, apart(P(), from));
-    const to = (i) => [from[0] + 5 * i, from[1] - 3 * i]; for (let i = 1; i <= 14; i++) { S.say('pointermove', 1, to(i), { pointerType: type }); S.frames(); }
+    S.say('pointerdown', 1, from, { pointerType: type }); const P = held(S, from); let most = 0, leap = 0; S.frames(); most = Math.max(most, apart(P(), from));
+    const to = (i) => [from[0] + 5 * i, from[1] - 3 * i]; for (let i = 1; i <= 14; i++) { const was = P(); S.say('pointermove', 1, to(i), { pointerType: type }); S.frames(); leap = Math.max(leap, apart(P(), was)); }
+    if (!(leap < 10)) said.push(`${name}: what it holds goes ${leap.toFixed(0)} px in a picture in which the hand goes 6`);
     S.frames(30); const off = apart(P(), to(14)); S.say('pointerup', 1, to(14), { pointerType: type });
     // (a ball is turned by the way of the hand and zoomed about it in turns, and by its curve a px or two of that are left)
     if (!(most < 0.05 && off < (S.m.kind === 'S' || chart === 'riemann' || chart === 'inverted' ? 4 : 0.5))) said.push(`${name}: ${most.toFixed(2)} px aside as it stands there, ${off.toFixed(2)} px after its way`);
