@@ -1348,6 +1348,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
      * ink is to be: as over a square one (layOut). null: the picture that is drawn is not laid over what a figure reads of it.
      */
     inkWithin: () => (spot && worn?.way === 'spot' ? spot.within : laid?.cell?.sides ? laid.cell.square ?? ALL_OF_IT : null),
+    /** Is the picture that is drawn one of the several that the closed figure wears of a flow that is stopped (paintFine)? */
+    isOneOfSeveral: () => laid?.way === 'fine',
     /** How wide the painters' px is in the picture that is drawn next (penOf). */
     // (of a flat shape under the scissors for its own picture alone: the one in their pane, which is in sight, has that pane's)
     px: () => (cell && !rule && page.print.torusMode === 'paint' && (forShape || laid?.way !== 'repeat') && laid?.pen) || null,

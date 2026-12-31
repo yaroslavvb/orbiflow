@@ -53,6 +53,8 @@ export function createPageFluid({ page, ask: { renderChart }, parts, dom: { $, s
     getWornInk: (atBest) => parts.loop?.torusPrint?.inkAsked?.(atBest) || 0,
     /** And how far across and up from the picture's middle it reads that (torus-print.js, inkWithin). */
     getWornWithin: () => parts.loop?.torusPrint?.inkWithin?.(),
+    /** Is the picture that is drawn one of the several that it wears of a flow that is stopped? */
+    isOneOfSeveral: () => !!parts.loop?.torusPrint?.isOneOfSeveral?.(),
     /** Where the fluid's piece is to lie for it, or null; and whether a piece there has the finer ink for it (torus-print.js). */
     getFlowPlace: () => parts.loop?.torusPrint?.flowPlace?.() ?? null,
     isFinerThere: (piece) => parts.loop.torusPrint.isFinerThere(piece),
