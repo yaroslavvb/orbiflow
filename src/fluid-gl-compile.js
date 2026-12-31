@@ -268,7 +268,7 @@ export function installPrograms(ctx) {
   function askOwed(key) { for (const one of [key, ...BY_HAND]) wanted.add(one); return programs[key] || null; }
   const comeUnasked = () => theLinks.isBeside() || metBefore.isReturning();
   /** How many of them are on their way: asked for since, or to come unasked. (fluid-gl-figures.js: whoever measures a motion waits for them.) */
-  const owedNow = () => { const kind = ctx.currentDomain?.kind, all = comeUnasked(); return [...owed].filter((key) => (ONLY_OF[key] ?? kind) === kind && (all || wanted.has(key))).length + [...spared].filter((key) => wanted.has(key) || (all && ctx.hasParallelCompile)).length; };
+  const owedNow = () => { const kind = ctx.currentDomain?.kind, all = comeUnasked(); return [...owed].filter((key) => (ONLY_OF[key] ?? kind) === kind && (all || wanted.has(key))).length + [...spared].filter((key) => wanted.has(key) || (theLinks.isBeside() && ctx.hasParallelCompile)).length; };
   /**
    * The next of them, a step in a frame. Each long one holds all pictures, at its first draw and on a card that links in its line at its link too, so a stranger has them once a picture has moved, or the scissors are on, and not under the hand
    * (finishTwoDRender): the visit of one who only looks has none of it. A card that links beside its line has them linked till then. And while a time reversal is being solved the card has that to do. False: there is none to make now.
@@ -298,10 +298,10 @@ export function installPrograms(ctx) {
 
   /** The first draws that a program which is there still owes `piece`, or any (null): no piece before asked it for such a picture (`rare`). */
   const undrawn = (key, piece, running = false) => (programs[key]?.drawn ? firstDrawsOf(ctx, [specOf(key)], { piece, running, ways: 'rare' })(0, programs[key]) : []);
-  /** One of them, a step in a frame, behind all that is owed: for the next surface, print or level, to whom the others come unasked; but not in a browser that links in the page's own time (Firefox). False: there is none to make now. */
+  /** One of them, a step in a frame, behind all that is owed: for the next surface, print or level. They come unasked where a link holds no picture; not in a phone's line, nor in a browser that links in the page's own time (Firefox): there whoever has a use for one asks for it. False: there is none to make now. */
   function bringSpared({ args }) {
     if (gone() || !spared.size || args?.seeding) return false;
-    const isTime = ctx.hasParallelCompile && ctx.renderCount >= UNASKED_AFTER && comeUnasked() && !ctx.handNear('else'), key = [...spared].find((one) => isTime || wanted.has(one));
+    const isTime = ctx.hasParallelCompile && theLinks.isBeside() && ctx.renderCount >= UNASKED_AFTER && !ctx.handNear('else'), key = [...spared].find((one) => isTime || wanted.has(one));
     if (!key) return false;
     const made = waitedProgram(key), left = made ? undrawn(key, null, true) : [];
     if (left.length) { const turns = turnsOf(ctx.gl); if (!turns.busy()) { turns.add(left[0]); turns.busy(); } } else if (made || refused.has(key)) spared.delete(key);
