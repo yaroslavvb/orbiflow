@@ -91,7 +91,7 @@ export function stepOf(args, bef) {
   const { W, H, view, domain } = args, way = surfaceStep(args, bef), zoomPx = bef.zoomPx || 0;
   // (past 16 times that is told from the pane's middle)
   const G = view.geom || view.euclidGeom || view.sphereGeom || {}, cx = G.deep ? 0.5 * W : G.cx ?? view.cx ?? 0.5 * W, cy = G.deep ? 0.5 * H : G.chartId === UHP_ID && domain.kind === 'H' ? G.y0 - G.S : G.cy ?? view.cy ?? 0.5 * H;
-  // (none under a tenth of a pixel in the farthest corner: the last pictures of a pinch that runs out zoom by a hundred-millionth, and the card's exp(x) - 1 is 0 there, by which the moments divide)
+  // (none under a tenth of a pixel in the farthest corner: the last pictures of a pinch that runs out zoom by a hundred-millionth, which a card cannot tell from none)
   const grown = Math.abs(bef.zoomLogDelta) > 1e-4 ? bef.zoomLogDelta : 0;
   // (with no zoom any place does. A chart that is zoomed into has its middle so far off that a card may lose the picture's own digits beside it: mix(x, y, 1.0) is x + (y - x) to some)
   return { ...way, bef, zoomPx, grown, pivot: grown ? [cx - (bef.zoomOffsetX || 0), cy - (bef.zoomOffsetY || 0)] : [0, 0], goes: way.px + zoomPx, most: way.far + zoomPx };

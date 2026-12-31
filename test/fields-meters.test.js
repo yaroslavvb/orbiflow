@@ -18,6 +18,7 @@ import { createPageFluidStep } from '../src/page-fluid-step.js';
 import { perf } from '../src/perf.js';
 import { computePerceptualGhosting } from '../src/fidelity-math.js';
 import { PRINT_EDGES } from '../src/ghost-model.js';
+import { softEnd } from '../src/exposure.js';
 import { laid, shrink } from '../src/canvas-probe.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { TC_PERIOD } from '../src/tc-store.js';
@@ -255,18 +256,18 @@ test('its frame has a name of its own among the page\'s stages, the Ripples\' th
 test('a hand that throws it by 44 px a picture leaves no ghost where its shutter ran, and one in every picture where it did not', async (t) => {
   const spin = (camAcc) => { camAcc.resetFidelity(); camAcc.addE([1, 0, 0.44, 0], true); };
   for (const [print, css] of OWN) for (const [shut, ghosts] of [[true, 0], [false, 8]]) {
-    const { show, counted } = await metersOver(t, print, css, { sig: '442', chart: 'plane' }), blur = { blurActive: shut, blurTaps: shut ? 90 : 0, effectiveTaps: shut ? 90 : 0, blurPasses: shut ? 2 : 0 };
+    const { show, counted } = await metersOver(t, print, css, { sig: '442', chart: 'plane' }), blur = { blurActive: shut, blurTaps: shut ? 90 : 0, effectiveTaps: shut ? 45 : 0, blurPasses: shut ? 2 : 0, blurSteps: shut ? 2 : 0 };
     for (let n = 0; n < 8; n++) await show(at(FILMS.rings, n), { blur, fstate: { didMove: true, fluidShutNow: true }, camera: spin });
     const { ghost } = counted();
     assert.equal(ghost.ghostFrames, ghosts, `${print}, the shutter ${shut ? 'open' : 'shut'}: ${ghost.maxScore} at ${ghost.stepPx} px`);
   }
 });
 
-test('how much of a ghost its edges make lies between the Ripples\' and the Voronoi\'s', () => {
-  assert.ok(PRINT_EDGES.waves < PRINT_EDGES.fields && PRINT_EDGES.fields < PRINT_EDGES.chain, JSON.stringify(PRINT_EDGES));
-  // (Play at 16 times on the ball at the iPad's size, 48.7 px a picture, evenly exposed: his Voronoi counted, src/ghost-model.js. The Waves' shutter lays such a step too, of a slow picture; behind a fast one it has the soft end, which leaves less of either: exposure.js)
-  const of = (edges) => computePerceptualGhosting({ stepPx: 48.7, dtMs: FRAME, drawHz: 60, screenHz: 60, dpr: 2, blurActive: true, blurTaps: 132, blurPasses: 2, blurSteps: 1, spanPx: 894, edges }).score;
-  assert.ok(of(PRINT_EDGES.chain) >= 0.4 && of(PRINT_EDGES.fields) < 0.4 && of(PRINT_EDGES.waves) < of(PRINT_EDGES.fields), [PRINT_EDGES.chain, PRINT_EDGES.fields, PRINT_EDGES.waves].map(of).join(' '));
+test('its thin lines leave the most of a ghost, evenly exposed; behind the soft end that its shutter has nothing is counted, at any speed of a hand', () => {
+  const of = (stepPx, steps, edges = PRINT_EDGES.fields, spanPx = 864) => computePerceptualGhosting({ stepPx, dtMs: FRAME, drawHz: 60, screenHz: 60, dpr: 2, blurActive: true, blurTaps: 4 * stepPx, blurPasses: 2, blurSteps: steps, spanPx, edges }).score;
+  // (Play at 16 times on the ball at the iPad's size, 48.7 px a picture: his Voronoi counted, src/ghost-model.js)
+  assert.ok(of(48.7, 1) > of(48.7, 1, PRINT_EDGES.chain) && of(48.7, 1, PRINT_EDGES.chain) >= 0.4 && of(48.7, 1, PRINT_EDGES.waves) < 0.4, `${of(48.7, 1)}, and the Voronoi ${of(48.7, 1, PRINT_EDGES.chain)}`);
+  for (const span of [864, 963, 443]) for (const px of [3, 6, 9, 12, 14, 16, 18, 21, 24, 32, 48, 64, 100, 200]) { const score = of(px, 1 + softEnd(px, 2, px, span), PRINT_EDGES.fields, span); assert.ok(score < 0.4, `${px} px a picture in a pane of ${span}: ${score}`); }
 });
 
 test('before a frame of its own has been measured the page\'s other look finds it on its own canvas too, and never on the engine\'s', () => {

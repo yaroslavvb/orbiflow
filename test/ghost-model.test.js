@@ -199,10 +199,10 @@ test('a print is weighed by its own edges: an even step at Play x16 is counted i
   const base = { dtMs: 1000 / 60, drawHz: 60, screenHz: 60, dpr: 2, edgeContrast: 0.67, blurActive: true, blurPasses: 2, blurJitter: false, blurTaps: 132, blurSteps: 1 };
   const read = { chain: 12.6, clocks: 11.6, jets: 10.4, fluid: 4.7, pebbles: 3.8, waves: 2.8, commas: 1.1 };
   const counted = { ipad: ['chain', 'clocks', 'jets'], laptop: ['chain', 'clocks'] };   // (the Jets in the laptop's small window: 7.5 jnd)
-  // Quotient has a configured weight but no measured reference in this set. Nor have the Waves, `fields`: theirs is an estimate (src/ghost-model.js).
+  // (Quotient has a configured weight but no measured reference in this set. The Waves, `fields`, were read at another pace: below)
   assert.deepEqual(Object.keys(PRINT_EDGES).sort(), [...Object.keys(read), 'quotient', 'fields'].sort());
-  assert.deepEqual([printEdges('quotient'), printEdges('fields')], [0.35, 0.5]);
-  for (const kind of ['quotient', 'fields']) assert.ok(computePerceptualGhosting({ ...base, ...IPAD, edges: printEdges(kind) }).score < 0.40, kind);
+  assert.equal(printEdges('quotient'), 0.35);
+  assert.ok(computePerceptualGhosting({ ...base, ...IPAD, edges: printEdges('quotient') }).score < 0.40);
   for (const [kind, jnd] of Object.entries(read)) {
     const at = computePerceptualGhosting({ ...base, ...IPAD, edges: printEdges(kind) });
     // (the frames' windows went 29 to 48 px a frame, the page's own step 49: within a factor 1.4 of the reading)
@@ -223,6 +223,15 @@ test('a print is weighed by its own edges: an even step at Play x16 is counted i
   assert.equal(none.leakJnd, 0);
   assert.ok(none.score < 0.15);
   for (const bad of [NaN, -1, Infinity]) assert.ok(computePerceptualGhosting({ ...base, ...IPAD, edges: bad }).score >= 0.40, `edges ${bad}: taken for the Voronoi's`);
+});
+
+test('the Waves have the most of such edges: what an even step of theirs leaves is what their own frames read, in every window', () => {
+  // (px a picture, and jnd: an even step made of the tool's sharp pictures under Play at x16 at the iPad's size, Thu 31 Dec 2026. Until then their weight was a guess, a third of this)
+  for (const [what, ...windows] of [['the globe of 532', [25.5, 16.2], [24, 14.5], [22.1, 12.8]], ['Peirce\'s square of 532', [26.7, 15.2], [26.7, 17.8], [26.7, 15.4]], ['the disc of 237', [26.9, 12.7], [23.7, 11.9]], ['the plane of 442', [26.7, 16.1], [26.7, 14.5], [26.7, 17.4]]]) for (const [stepPx, jnd] of windows) {
+    const { rest } = exposureGhost({ stepPx, steps: 1, ppd: 45, hz: 60, contrast: printEdges('fields') });
+    assert.ok(rest > jnd / 1.25 && rest < jnd * 1.25, `${what}, ${stepPx} px a picture: the model has ${rest.toFixed(1)} jnd where the frames read ${jnd}`);
+  }
+  for (const [kind, edges] of Object.entries(PRINT_EDGES)) assert.ok(kind === 'fields' || edges < PRINT_EDGES.fields, kind);
 });
 
 // ---- an exposure laid by moments: the gaps between them
