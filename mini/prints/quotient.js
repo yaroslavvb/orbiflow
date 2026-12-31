@@ -78,16 +78,19 @@ export default {
         tile = int(abs(wall.w)) - 1;
         look = 0;
       }
-      // The nearest of the first three sides, and of the cuts. Where the numbers cannot tell one image
-      // from the next, each is narrower than its lines.
+      // The nearest of the first three sides, and of the cuts. Two sides that meet in a cusp leave less and
+      // less room, and none where the numbers cannot tell one image from the next.
       mat3 frame = matrixOf(at,side*s.hand);
-      vec2 seam = vec2(1e5,1.), cut = seam;
+      vec2 seam = vec2(1e5,1.), cut = seam, room = seam;
       for (int i = 0; i < 6; i++) {
         if (i == sizes[tile]) break;
-        vec2 far = across(sides[6*tile+i].xyz,frame,steps);
+        vec3 edge = sides[6*tile+i].xyz, other = sides[6*tile+(i+1)%3].xyz;
+        vec2 far = across(edge,frame,steps);
         if (i < 3) { if (far.x < seam.x) seam = far; } else if (far.x < cut.x) cut = far;
+        if (i < 3 && curvature < 0. && abs(edge.z*other.z-dot(edge.xy,other.xy)-1.) < 1e-4)
+          room = min(room,far+across(other,frame,steps));
       }
-      if (look < sizes[tile]) seam.x = 0.;
+      if (look < sizes[tile]) seam.x = room.x = 0.;
       // The ray next to p tells the tone. Light turns to deep across it, and across a seam.
       float nearest = 0., off = 1.;
       vec3 next = vec3(0.);
@@ -101,9 +104,10 @@ export default {
         off = ray.z*dot(next,p);
       }
       vec2 ray = nearest > 0. ? across(next,frame,steps) : vec2(1e5,1.);
-      float thin = max(line(flagLine,ray),line(sideLine,seam));
+      // There the lines let go once they cover a third, or they would cover all, and both tones run into one.
+      float thin = max(line(flagLine,ray),line(sideLine,seam))*min(1.,room.x/((nearest > 0. ? 13. : 8.)*dpr));
       int hue = hues[tile];
-      float shade = .5+.5*side*sign(off)*min(1.,2.*min(ray.x,seam.x));
+      float shade = .5+.5*side*sign(off)*min(1.,2.*min(min(ray.x,seam.x),room.x/8.));
       vec3 color = mix(mix(deepTone[hue],lightTone[hue],shade),.5*deepTone[hue],thin);
       return mix(color,ink,line(cutLine,cut));
     }
