@@ -140,6 +140,20 @@ test('the stage puts a closed figure clear of the key from its first picture on,
   assert.equal(went, 9, 'of them would lie under it');
 });
 
+test('it is clear of the key as it is seen from its home, and a print that has its ink on another side gives the eye another one', () => {
+  // (the Swirls and the Scrolls do, on 30 of 148 shapes: S.homeAt, with the lane that brings it. Until then a stage has the one home, and this one is told of another)
+  const live = (S, eye) => { if (S.homeAt) S.homeAt(eye); else S.home = { zoom: 1, ...eye }; S.view = { ...S.view, zoom: 1, ...eye }; };
+  let went = 0, stay = 0;
+  for (const eye of [{ az: 2.1, el: 0.2 }, { az: 1.25, el: 1.1 }]) for (const sig of ['ff', 'o33', 'oooo', '*333', '532', 'oof']) {
+    const free = on({}, (T) => { T.key = null; live(T.S, eye); T.put(sig); T.frame(); T.frame(); return T.top(); });
+    on({}, (T) => {
+      live(T.S, eye); T.put(sig); T.frame(); T.frame(); const top = T.top(), { down, size } = T.S.keyRoom(), at = `${sig} from ${eye.az}, ${eye.el}: ${free.toFixed(1)} px, then ${top.toFixed(1)}`;
+      if (free < PANE.key[3] - 1) { went++; assert.ok(top > PANE.key[3] + 3 && top < PANE.key[3] + 13, at); } else if (free > PANE.key[3] + 1) { stay++; assert.ok(down === 0 && size === 1, `${at}, ${down} px lower`); }
+    });
+  }
+  assert.ok(went > 2 && stay > 2, `${went} make room, and ${stay} have it`);
+});
+
 test('a figure in sight goes to its new room by and by as its key comes, or goes: under the scissors and out of them; and at once where the reader asks for less motion', () => {
   for (const calm of [false, true]) on({ calm }, (T) => {
     T.put('oooo'); T.frame(); T.frame();

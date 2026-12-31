@@ -1519,8 +1519,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     { const d = goal.r - radius; if (Math.abs(d) > 1e-4) { radius += d * k; moving = true; } else radius = goal.r; }
     return moving;
   }
-  /** The eye of home on the figure, with all of the pane's room: for the key over it. */
-  const _camHome = mkCamSlot(), homeEye = () => EYE0;
+  /** The eye of home on the figure, with all of the pane's room: for the key over it. (S.home: the one that a print gives it, where that has its ink on another side) */
+  const _camHome = mkCamSlot(), homeEye = () => S.home ?? EYE0;
   function eyeAtHome() {
     const ft = 1 / Math.tan(FOV / 2), P = _camHome.P;
     P.set(cam.P); P[0] = (ft * rectH) / rectW; P[5] = ft; P[8] = P[9] = 0;
