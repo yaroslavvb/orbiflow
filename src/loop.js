@@ -332,7 +332,9 @@ export function createFrameLoop(initialOpts = {}) {
     };
     const ownTurn = () => {
       let more = false;
+      const from = now();
       try { more = turn(ownMs || budgetMs || defaultSlackBudgetMs); } catch (err) { reportErr(err); }
+      drainStart = from; drainEnd = now();      // (a frame that waits for this has waited for the queue)
       if (!more && slackByKey.get(k)?.fn === turn) cancelLater(k);
     };
     const wait = () => { notOverdue(k); overdue.set(k, setTimeout(ownTurn, withinMs)); };

@@ -1,0 +1,129 @@
+// late-picture.test.js: a lost picture is laid to what its own picture says of itself, and one that began late says what held it.
+//
+// Until Thu 31 Dec 2026 a loss was the script's wherever a slow frame stood within two frames of it: 304 of the 466 pictures that his
+// Pixel 10 lost from 28 to 30 Dec, and script had been at work in some twenty. And 73 of the 91 that began late did not say what had
+// held them: the words stood with the picture after it.
+//
+// The class: every loss of which the page knows its picture's own times. Swept here: the page's own work before, in and after the
+// draw; the card's line beside what is usual there; a program or a target made in the picture, or in the one in which the loss was
+// told; the browser's word and the handover as the witness; screens of 60 and 120 Hz; and whole episodes of the page.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createSyncMonitor } from '../src/vsync.js';
+import { formatSkipEventsBatch, compactReportForStorage } from '../src/skip-log-format.js';
+import { pageOnBeats, steady } from './support/page-on-beats.js';
+
+const T = 1000 / 60, USUAL = 60;
+
+/**
+ * Sixty pictures, one that comes late and forty more, on a monitor alone. The late one: `lag`, so many ms after its time its frame began; `over`, what of the draw before it and of the
+ * queue was at work then; `draw`, its own; `next`, the same two of the frame that takes it over, at 120 Hz the beat between; `shown`, so late it was on the screen (by the browser,
+ * `trust`); `wait`, so late the browser's clock itself came; `line`, the card's as it was begun, and `usual`, as all others were; `made`, a program in it, or in the picture `madeAfter` later; `slow`, the draw of the one after it.
+ */
+function lost({ lag = 0.4, over = null, draw = 1.6, next = {}, shown = 0, wait = 0, line = 0, usual = 0, made = '', madeAfter = 0, slow = 1.6 }, { trust = true, hz = 60 } = {}) {
+  const mon = createSyncMonitor({ targetHz: 60, trust, late: false, absSlowShare: 0.45 }), div = hz / 60, seen = [], context = new Map();
+  const hand = (t, { lag = 0.4, over = null }) => { mon.clock(t); if (over) mon.overlap?.(t, ...over); mon.handed(t, lag, lag); };
+  let t = 1000;
+  for (let n = 0; n < USUAL + 41; n++) {
+    const isIt = n === USUAL, late = isIt ? lag : n === USUAL + 1 && div === 1 ? next.lag ?? 0.4 : 0.4;
+    t += T + (isIt ? wait : 0);
+    hand(t, isIt ? { lag, over } : n === USUAL + 1 && div === 1 ? next : {});
+    const s = mon.frame('pattern', t, hz, div), from = t + late, to = from + (isIt ? draw : n === USUAL + 1 ? slow : 1.6), behind = isIt ? line || usual : usual;
+    if (behind) mon.noteGpuQueue(t, 2, behind, T);
+    if (made && n === USUAL + madeAfter) mon.made?.(made, from + 0.5);
+    mon.ended(s, to + 0.5, () => 'some words', t, from, to);
+    if (div === 2) { hand(t + T / 2, isIt ? next : {}); mon.paced(t + T / 2); }
+    seen.push([s, t + 30 + (isIt ? shown : 0)]);
+    if (trust && n >= 3) mon.presented(...seen[n - 3]);                                  // (three pictures later, as on his phone)
+    if (n === USUAL + 3) context.set('id:1', { compiled: made === 'compiled' && madeAfter === 3, fboAlloc: made === 'fboAlloc' && madeAfter === 3, jsMs: 1.7 });      // (what the page notes as it is told)
+  }
+  const st = mon.stats(), b = formatSkipEventsBatch(st.events, st.slowFrames, '', 0, 0, () => {}, { skipContextMap: context });
+  return { bucket: Object.keys(b.skipBreakdown).filter((k) => b.skipBreakdown[k] > 0).join(' and '), events: b.skipEvents, n: st.skips };
+}
+
+const HELD = 11;       // ms late on the screen, where the browser tells
+test('a loss goes by its own picture, whatever stands near it', (t) => {
+  for (const [what, it, want] of [
+    // the three of the phone, as it told them on 28 Dec (episodes 44735 and 44824): each has a slow frame beside it
+    ['held for 51 ms before it, its own draw 2.5 ms, the card 86 ms behind', { lag: 51, over: [0.2, 0], draw: 2.5, shown: 51, line: 85.6, usual: 31, slow: 9 }, 'gpuBackpressure'],
+    ['handed over 6.2 ms after its frame, its script 1.9 ms', { draw: 1.9, next: { lag: 6.2, over: [0, 0], draw: 9 }, shown: HELD }, 'unknown'],
+    ['handed over in time, shown 11 ms late, its script 1.6 ms', { shown: HELD, slow: 9 }, 'unknown'],
+    // the page's own work: before, in and after its draw
+    ['its own draw 12 ms', { draw: 12, shown: HELD }, 'cpuJs'],
+    ['the draw before it at work for 9 ms of its time', { lag: 9.5, over: [9, 0], shown: HELD }, 'cpuJs'],
+    ['the page\'s queue at work for 9 ms of its time', { lag: 9.5, over: [0, 9], shown: HELD }, 'cpuJs'],
+    ['the queue held the frame that takes it over', { next: { lag: 9.5, over: [0, 9] }, shown: HELD }, 'cpuJs'],
+    ['3 ms of each', { lag: 3.5, over: [0, 3], draw: 3, next: { lag: 3.5, over: [0, 3] }, shown: HELD }, 'cpuJs'],
+    ['7.8 ms in all', { lag: 3.5, over: [0, 2.6], draw: 2.6, next: { lag: 3.5, over: [0, 2.6] }, shown: HELD }, 'unknown'],
+    ['begun 20 ms late, held by nothing of the page\'s', { lag: 20, over: [0, 0], shown: HELD }, 'unknown'],
+    // the card's line beside what is usual there. Under a finger his phone's stands at 31 ms
+    ['the card 33 ms behind where 31 is usual', { shown: HELD, line: 33, usual: 31 }, 'unknown'],
+    ['41 where 31 is usual', { shown: HELD, line: 41, usual: 31 }, 'gpuBackpressure'],
+    ['24 where it is through in time', { shown: HELD, line: 24 }, 'unknown'],
+    ['26 where it is through in time', { shown: HELD, line: 26 }, 'gpuBackpressure'],
+    ['always three pictures behind', { shown: HELD, line: 48, usual: 48 }, 'gpuBackpressure'],
+    ['its own draw 12 ms, and the card behind', { draw: 12, shown: HELD, line: 60 }, 'cpuJs'],
+    // what was made for the card: in the picture that was late, not in the one in which the page heard of it
+    ['a program linked in it', { draw: 12, shown: HELD, made: 'compiled' }, 'shaderCompile'],
+    ['a target made in it', { draw: 12, shown: HELD, made: 'fboAlloc' }, 'fboAlloc'],
+    ['a program linked three pictures later', { shown: HELD, made: 'compiled', madeAfter: 3 }, 'unknown'],
+    ['a target made three pictures later', { shown: HELD, made: 'fboAlloc', madeAfter: 3 }, 'unknown'],
+  ]) for (const hz of [60, 120]) {
+    const got = lost(it, { hz });
+    assert.ok(got.n > 0 && got.events.length === 1, `${what}, ${hz} Hz: ${got.n} skips in ${got.events.length} entries`);
+    assert.equal(got.bucket, want, `${what}, ${hz} Hz: ${got.events[0].cause}`);
+  }
+  const { events: [ev] } = lost({ shown: HELD, line: 41, usual: 31, draw: 2.5 });
+  assert.deepEqual([ev.jsMs, ev.gpuQueueMs], [2.5, 41], 'and the event has those numbers');
+  assert.match(ev.cause, /GPU queue 41 ms \(31 is usual\)/);
+});
+
+test('so it goes where the handover is the count, as on his laptop', () => {
+  for (const [what, it, want] of [
+    ['the queue held the frame that takes it over', { next: { lag: 9.5, over: [0, 9] } }, 'cpuJs'],
+    ['its own draw ran on', { draw: 24, next: { lag: 7.8, over: [7.7, 0] } }, 'cpuJs'],
+    ['nothing of the page\'s own did', { next: { lag: 9.5, over: [0.1, 0], draw: 9 } }, 'unknown'],
+    // (the browser's clock came 33 ms late, with nothing of the page's in its way. What is drawn in that beat has not held it)
+    ['its clock came late and the card was behind', { wait: 2 * T, line: 48, usual: 14 }, 'gpuBackpressure'],
+    ['its clock came late and the card was as ever', { wait: 2 * T, line: 14, usual: 14 }, 'unknown'],
+    ['its clock came late, and it was long to draw', { wait: 2 * T, draw: 12 }, 'unknown'],
+  ]) for (const hz of [60, 120]) assert.equal(lost(it, { trust: false, hz }).bucket, want, `${what}, ${hz} Hz`);
+});
+
+test('a loss whose picture the loop did not time keeps the bucket that it had', () => {
+  const mon = createSyncMonitor({ targetHz: 60, late: false });
+  let t = 1000;
+  for (let n = 0; n < 60; n++) {
+    t += T;
+    mon.handed(t, n === 40 ? 9.5 : 0.4, 0.4);
+    mon.ended(mon.frame('pattern', t, 60, 1), t + (n === 39 ? 26 : 2));                  // (no draw's times: a picture of the hand's own event, as the Unfold's scrubber draws)
+  }
+  const st = mon.stats();
+  assert.equal(st.events[0].ownMs, undefined);
+  assert.equal(formatSkipEventsBatch(st.events, st.slowFrames, '', 0, 0, () => {}).skipBreakdown.cpuJs, st.skips);
+});
+
+test('every picture whose script began late says what held it: the draw before, the page\'s queue, or neither', async (t) => {
+  const words = /handed over [\d.]+ ms after the frame's time, overlap with prior draw ([\d.]+) ms, queue ([\d.]+) ms/;
+  // [the ms of a picture's draw, of the queue after it, how late the frame after that began]: what held it, by the page's own clock
+  const HOLDS = [[24, 0, 7.7], [2, 21, 6.7], [2, 1, 9], [12, 12, 7.7], [2, 0, 14], [40, 0, 23.7]];
+  for (const trust of [false, true]) await t.test(trust ? 'by the browser' : 'by the handover', (tt) => {
+    const page = pageOnBeats(tt), mon = page.meter.syncMon, beats = [...steady(60)];
+    for (const [own, queue, late] of HOLDS) beats.push({ ms: T, own, script: own, queue }, { ms: T, late }, ...steady(12));
+    mon.setTrust(trust);
+    page.play(beats);
+    if (trust) for (const [s, at, , , hand] of mon.trace()) mon.presented(s, at + 30 + (hand > 5.4 ? hand : 0));
+    const ep = page.sent('idle'), late = ep.skipEvents.filter((e) => e.rafLagMs >= 5.3);
+    assert.equal(late.length, HOLDS.length);
+    late.forEach((e, k) => {
+      const [own, queue, lag] = HOLDS[k], said = words.exec(e.cause), until = Math.min(T + lag, 0.4 + own);
+      assert.ok(said, `held for ${lag} ms: "${e.cause}"`);
+      assert.deepEqual([+said[1], +said[2]], [Math.max(0, until - T), Math.max(0, Math.min(T + lag, 0.4 + own + queue) - Math.max(T, 0.4 + own))].map((ms) => +ms.toFixed(1)), `${own} ms of drawing, ${queue} of the queue, late by ${lag}`);
+      assert.ok(e.cause.length <= 240, 'no longer than the collector keeps it');
+    });
+    assert.deepEqual([ep.causeRule, compactReportForStorage(ep).causeRule], [2, 2], 'and the episode says by which rule');
+    // (the third and the fifth began late by nothing of the page's own)
+    const byNothing = late[2].n + late[4].n;
+    assert.deepEqual([ep.skipBreakdown.cpuJs, ep.skipBreakdown.unknown], [ep.skips - byNothing, byNothing], JSON.stringify(ep.skipBreakdown));
+  });
+});

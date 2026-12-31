@@ -6,6 +6,10 @@ const GPU_QUERY_RING_SIZE = 4;
 const GPU_MS_HISTORY_SIZE = 64;
 const HOOK_STATE_PROP = '__fnGpuMonitorHooks';
 
+let tellMade = null;
+/** `fn(what)` hears of each program that is linked ('compiled') and each target that is made ('fboAlloc') as it is: the page's meter keeps the times (late-picture.js). */
+export const onMade = (fn) => { tellMade = fn; };
+
 /** Track GPU command-queue depth across frames using a bounded ring of WebGL2 fence syncs. */
 export function createGpuFenceTracker(targetGl, { maxInFlight = 12, staleMs = 1000, now = nowMs } = {}) {
   const cap = Math.max(2, Math.round(maxInFlight) || 12);
@@ -187,8 +191,8 @@ export function createGpuFrameMonitor(targetGl, {
   const hookSink = {
     onBindFbo: (fb) => { gpuBoundFbo = fb || null; },
     onDraw: () => { frameDrawCalls += 1; if (gpuBoundFbo !== null) frameFboPasses += 1; },
-    onCompile: () => { frameCompiles += 1; totalCompilesCount += 1; },
-    onFboAlloc: () => { frameFboAllocs += 1; totalFboAllocsCount += 1; },
+    onCompile: () => { frameCompiles += 1; totalCompilesCount += 1; tellMade?.('compiled'); },
+    onFboAlloc: () => { frameFboAllocs += 1; totalFboAllocsCount += 1; tellMade?.('fboAlloc'); },
   };
 
   function installHooks(g) {

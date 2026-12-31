@@ -78,7 +78,7 @@ function trimEpisode(json, limit, reason, viewerEvidence) {
     const { fidelity, readings: extra } = viewerEvidence?.(raw, d) ?? {};
     const readings = { cameraResponse: d.cameraResponse, ...extra,
       ui: d.ui, hitches: d.hitches, webkitBegunLate: d.webkitBegunLate, tcTabs: d.tcTabs, skipMeter: d.skipMeter, playBoundary: d.playBoundary, zoomRange: d.zoomRange, loadContext: d.loadContext,
-      panDrift: d.panDrift, jetMotion: d.jetMotion, skipBreakdown: d.skipBreakdown,
+      panDrift: d.panDrift, jetMotion: d.jetMotion, skipBreakdown: d.skipBreakdown, causeRule: d.causeRule,
       play: d.play, surface: d.surface, cutBands: d.cutBands };
     out = { ...scalars(out), ...legacyInput, ...(fidelity && { fidelity }), stood: raw.stood, generatorMarks: raw.generatorMarks,
       actions: raw.actions, causes: raw.causes, device: raw.device,

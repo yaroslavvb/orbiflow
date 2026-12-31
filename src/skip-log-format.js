@@ -8,7 +8,7 @@ import { createScaleReversalTracker } from './scale-reversals.js';
 import { regionReadings } from './region-ppt.js';
 import { hasExternalSchedLagEvent, hasExternalSchedLagNote } from '../collector/src/load-context.js';
 import { normalizeCause } from './skip-account.js';
-import { GRADE_RANK, GHOST_RANK, ghostGradeOf } from './meter-words.js';
+import { GRADE_RANK, GHOST_RANK, SIXTIETH, ghostGradeOf } from './meter-words.js';
 export { normalizeCause };
 
 export const DEFAULT_TELEMETRY_ENDPOINT = 'https://fn-telemetry.mathornament.workers.dev/api/ingest';
@@ -555,7 +555,7 @@ export function compactReportForStorage(entry) {
     ...(Number.isFinite(entry.staleFrames) ? { staleFrames: Math.round(entry.staleFrames) } : {}),
     ...(Number.isFinite(entry.cadenceFrames) ? { cadenceFrames: Math.round(entry.cadenceFrames) } : {}),
     ...(entry.cadenceDrop ? { cadenceDrop: true } : {}),
-    ...(d.skipBreakdown ? { skipBreakdown: d.skipBreakdown } : {}),
+    ...(d.skipBreakdown ? { skipBreakdown: d.skipBreakdown } : {}), ...(d.causeRule ? { causeRule: d.causeRule } : {}),
     ...(Array.isArray(entry.anomalies) && entry.anomalies.length ? { anomalies: compactSamples(entry.anomalies, 8) } : {}),
     ...(Array.isArray(entry.popEvents) && entry.popEvents.length ? { popEvents: compactSamples(entry.popEvents, 4) } : {}),
     device: entry.device ? { deviceClass: entry.device.deviceClass || 'unknown', ...(entry.device.gpuClass ? { gpuClass: entry.device.gpuClass } : {}) } : { deviceClass: 'unknown' },
@@ -823,6 +823,18 @@ export function formatUncounted(st, before = null) {
   };
 }
 
+/**
+ * How the skips of `skipBreakdown` are laid to their causes. 2, since Thu 31 Dec 2026: by the late picture's own numbers, where the monitor has them (late-picture.js).
+ * An episode that does not say goes by the first rule, which gave the script every loss with a slow frame near it: the two are not to be set side by side.
+ *   the script's   from 8 ms of the page's own work for it on, before, in and after its draw
+ *   the card's     where it was behind (isBehind) as the picture was begun, or took longer than a picture's time by its own word
+ *   nobody knows   the rest, one that was handed over in time and shown late among them: not the screen's, for that is laid to the compositor of a Mac (load-context.js, screensOwn)
+ */
+export const CAUSE_RULE = 2;
+const OWN_MS = 8;
+/** The card's line was longer than usual by half a picture's time. Usual is one picture at the least, for a card may take all of a picture's time and be in time with each; and two at the most, for one that is always further behind is late with each. */
+const isBehind = ({ gpuMs, gpuQueueMs, usualQueueMs = 2 * SIXTIETH }) => gpuMs > SIXTIETH || gpuQueueMs >= Math.min(2, Math.max(1, usualQueueMs / SIXTIETH)) * SIXTIETH + SIXTIETH / 2;
+
 export function formatSkipEventsBatch(newEvents, newSlowFrames, by, episodeStartMs, episodeStartPerfMs, addSlowNote, opts = {}) {
   const causes = {}, skipBreakdown = makeEmptyBreakdown(), skipEvents = [];
   let maxHandoverMs = 0, maxShownLateMs = 0, maxSlowFrameMs = 0, lostRefreshes = 0;
@@ -853,7 +865,9 @@ export function formatSkipEventsBatch(newEvents, newSlowFrames, by, episodeStart
     // The end-of-episode phase and whole-episode totals stay on the episode.
     const phaseRaw = ev.phase || evCtx?.phase || '';
     const phase = phaseRaw ? String(phaseRaw).slice(0, 24) : '';
-    const jsMs = firstFinite(ev.jsMs, evCtx?.jsMs);
+    // (its own numbers, where the monitor has them. `evCtx` is of the picture in which the loss was told: three or four later where the browser tells)
+    const own = ev.ownMs >= 0, madeIn = (key, ofFrame) => { const told = firstBool([ev, evCtx], [key, ofFrame]); return own && told && !ev[key] ? false : told; };
+    const jsMs = own ? ev.ownMs : firstFinite(ev.jsMs, evCtx?.jsMs);
     const stageRaw = ev.stage || evCtx?.stage || '';
     const stage = stageRaw ? String(stageRaw).slice(0, 48) : '';
     const eventMs = gpuSkipTimerMs(ev);
@@ -863,8 +877,7 @@ export function formatSkipEventsBatch(newEvents, newSlowFrames, by, episodeStart
     const gpuMsSource = eventMs !== undefined ? 'event' : evCtx ? 'frame' : 'snapshot';
     const queueMs = firstFinite(ev.gpuQueueMs);
     const fboPasses = firstFinite(ev.fboPasses, evCtx?.fboPasses);
-    const compiled = firstBool([ev, evCtx], ['compiled', 'compiledThisFrame']);
-    const fboAlloc = firstBool([ev, evCtx], ['fboAlloc', 'fboAllocThisFrame']);
+    const compiled = madeIn('compiled', 'compiledThisFrame'), fboAlloc = madeIn('fboAlloc', 'fboAllocThisFrame');
     const resChanged = firstBool([ev, evCtx], ['resChanged']);
     const tier = firstFinite(ev.tier, evCtx?.tier);
 
@@ -875,7 +888,7 @@ export function formatSkipEventsBatch(newEvents, newSlowFrames, by, episodeStart
     // Clock gaps are known at the beginning of the new draw. Its eventual work,
     // a nearby slow draw or a recent GPU timer cannot explain the gap by itself.
     const clockOnly = causeKey === 'clock' && !isGpu && !isWork;
-    const slowMatch = !clockOnly && matchesSlowFrame(ev, newSlowFrames, episodeStartMs, episodeStartPerfMs);
+    const slowMatch = !own && !clockOnly && matchesSlowFrame(ev, newSlowFrames, episodeStartMs, episodeStartPerfMs);
     const isHeldOrLate = causeKey === 'shown-held' || causeKey === 'shown-lost' || causeKey === 'handover' || causeKey === 'clock'
       || !!kindsArr?.some((k) => k === 'held' || k === 'late');
     const isCadence = causeKey === 'drag-cadence' || causeKey.endsWith('-cadence') || (!isScreen && !isGpu && !isWork && !isHeldOrLate && !!kindsArr?.includes('cadence'));
@@ -898,17 +911,12 @@ export function formatSkipEventsBatch(newEvents, newSlowFrames, by, episodeStart
       if (rafLag > schedLagMaxMs) schedLagMaxMs = rafLag;
       if (Number.isFinite(ev.at)) schedEventTimes.push(ev.at);
     }
-    if (weight > 0) {
-      if (isScreen) skipBreakdown.displayExternal += weight;
-      else if (isCadence) skipBreakdown.inputCadence += weight;
-      else if (clockOnly) skipBreakdown.unknown += weight;
-      else if (compiled === true) skipBreakdown.shaderCompile += weight;
-      else if (fboAlloc === true) skipBreakdown.fboAlloc += weight;
-      else if (isGpu) skipBreakdown.gpuBackpressure += weight;
-      else if (isWork || (Number.isFinite(jsMs) && jsMs >= 8) || slowMatch) skipBreakdown.cpuJs += weight;
-      else if (Number.isFinite(jsMs) && jsMs < 4 && isHeldOrLate && hasMeasuredGpu) skipBreakdown.gpuBackpressure += weight;
-      else skipBreakdown.unknown += weight;
-    }
+    // (a clock that came late was not held by what is drawn in its beat)
+    const bucket = isScreen ? 'displayExternal' : isCadence ? 'inputCadence' : clockOnly ? (own && isBehind(ev) ? 'gpuBackpressure' : 'unknown')
+      : compiled === true ? 'shaderCompile' : fboAlloc === true ? 'fboAlloc' : isGpu ? 'gpuBackpressure'
+      : own ? (ev.ownMs >= OWN_MS ? 'cpuJs' : isBehind(ev) ? 'gpuBackpressure' : 'unknown')
+      : isWork || jsMs >= 8 || slowMatch ? 'cpuJs' : jsMs < 4 && isHeldOrLate && hasMeasuredGpu ? 'gpuBackpressure' : 'unknown';
+    skipBreakdown[bucket] += weight;
 
     if (weight > 0 && skipEvents.length < MAX_SKIP_EVENTS) {
       const formatted = {
@@ -923,7 +931,7 @@ export function formatSkipEventsBatch(newEvents, newSlowFrames, by, episodeStart
         ...(wmVal > 0 ? { workMs: round2(wmVal) } : {}),
         ...(bmVal > 0 ? { budgetMs: round2(bmVal) } : {}),
         refreshes: refCount || 1,
-        cause: ev.cause ? String(ev.cause).slice(0, 140) : causeKey,
+        cause: ev.cause ? String(ev.cause).slice(0, 240) : causeKey,
       };
       if (ev.n !== undefined) { formatted.n = weight; formatted.lost = round2(Number(ev.lost) || 0); }
       if (cm > 0 && ev.clockTiming) {
@@ -1243,7 +1251,7 @@ export function formatFidelityAndDiagnostics({
     recentGpuSkipPct: gov && Number.isFinite(gov.recentGpuSkipPct) ? round2(gov.recentGpuSkipPct) : 0,
     pacerDiv, drawHz, longTasks: episodeLongTasks, maxLongTaskMs: round1(episodeMaxLongTaskMs), jsErrors: episodeJsErrors,
     ...(Array.isArray(jsErrorMsgs) && jsErrorMsgs.length ? { jsErrorMsgs: jsErrorMsgs.slice(0, 3) } : {}),
-    skipBreakdown,
+    skipBreakdown, causeRule: CAUSE_RULE,
     min1sFps: deltaFrames === 0 ? null : round1OrNull(min1sFps),
     verySlowFrames: wholeCount(verySlowFrames),
     stallCount: wholeCount(stallCount),
