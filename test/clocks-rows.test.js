@@ -95,28 +95,28 @@ test('… and with a fold in any place of it: on a rung, on its very side, by it
 
 /** The two lines of a row: the corners of its cells on the line that it begins on, and on the one that it ends on, each corner once. */
 const linesOf = (cs, { from, to }) => [[0, 6], [2, 4]].map(([a, d]) => { const out = [[cs[from + a], cs[from + a + 1]]]; for (let q = from; q < to; q += 12) if (cs[q + d] !== out.at(-1)[0] || cs[q + d + 1] !== out.at(-1)[1]) out.push([cs[q + d], cs[q + d + 1]]); return out; });
-test('the row before a line and the row after it end on the same corners, to the last bit; past a fold on the other copy of them, a hair over', () => {
-  let same = 0, turned = 0;
+test('the row before a line and the row after it end on the same corners, to the last bit; at a fold the row after it lies a hair over that, and past it on the other copy of the ball', () => {
+  let same = 0, folds = 0; const isHair = (d) => d > 5e-4 && d < 1.5e-3;
   for (const chart of SHEETS) for (const sig of ['332', '432', 'x', '2*2', '*532', '225', '1']) for (const V of [viewOf(sig, chart), anyTurn()]) for (const g of scrollsOf(sig).group) {
-    const { cells, near, hand } = scrollAt(sig, chart, mul3(V, g), 1), rows = rowsOf(cells).filter(({ from, to }) => to - from > 12 || cells[from + 10] || cells[from + 11]);
-    // (by an end of the strip a row is in two parts, and the end itself is closed by cells apart)
-    if (hand.end) continue;
+    const { cells, near, hand } = scrollAt(sig, chart, mul3(V, g), 1), rows = rowsOf(cells), T = sheetOf(chart);
     for (let i = 0; i + 1 < rows.length; i++) {
       const [a, b] = [rows[i], rows[i + 1]], who = `${sig} on ${chart} at ${a.s1}`;
       if (a.s1 !== b.s0) { assert.ok(!near[Math.floor(a.s1 + 1e-6)] || !near[Math.ceil(b.s0 - 1e-6) - 1], `${who}: the next row begins at ${b.s0}`); continue; }
-      const before = linesOf(cells, a)[1], after = linesOf(cells, b)[0]; assert.equal(before.length, after.length, who);
-      const at = before.findIndex(([u, v], j) => u !== after[j][0] || v !== after[j][1]);
-      if (at < 0) { same++; continue; }
-      // (from there on half a turn about the corner before it, which is the fold)
-      assert.ok(at > 0, who); turned++;
-      const [x, y] = before[at - 1], scale = sheetOf(chart).scaleAt(sheetOf(chart).toBall(x, y), 1e-12);
-      assert.ok(scale > 400, `${who}: parted where no fold is`);
-      for (let j = at; j < before.length; j++) { const hair = Math.hypot(before[j][0] + after[j][0] - 2 * x, before[j][1] + after[j][1] - 2 * y); assert.ok(hair > 1e-5 && hair < 3e-5, `${who}: corner ${j}, ${hair}`); }
-      // (over the row before it, and not away from it: that is where its own far line is not)
-      const [u, v] = after.at(-1), [e, f] = linesOf(cells, b)[1].at(-1); assert.ok((u + before.at(-1)[0] - 2 * x) * (u - e) + (v + before.at(-1)[1] - 2 * y) * (v - f) > 0, `${who}: the hair is a gap`);
+      const before = linesOf(cells, a)[1], [after, beyond] = linesOf(cells, b); assert.equal(before.length, after.length, who);
+      if (before.every(([u, v], j) => u === after[j][0] && v === after[j][1])) { same++; continue; }
+      // (the fold is a corner of both; an end of the strip two, one above the other place where it goes up and where it comes down)
+      const far = before.map(([u, v]) => (hand.end ? Math.abs(v) : T.scaleAt(T.toBall(u, v), 1e-12))), at = far.indexOf(Math.max(...far)); folds++;
+      assert.ok(at > 0 && at < before.length - 1 && far[at] > (hand.end ? 14 : 400), `${who}: parted where no fold is`);
+      const [x, y] = before[at], mirrored = ([u, v]) => (hand.end ? [u - 2 * Math.PI * Math.round((u - after.at(-1)[0]) / (2 * Math.PI)), v] : [2 * x - u, 2 * y - v]);
+      for (const [q, r, next] of [[before[0], after[0], beyond[0]], [mirrored(before.at(-1)), after.at(-1), beyond.at(-1)]]) {
+        assert.ok(isHair(Math.hypot(r[0] - q[0], r[1] - q[1])), `${who}: ${Math.hypot(r[0] - q[0], r[1] - q[1])}`);
+        // (over the row before it, and not away from it: that is where its own far line is not)
+        assert.ok((r[0] - q[0]) * (r[0] - next[0]) + (r[1] - q[1]) * (r[1] - next[1]) > 0, `${who}: a gap`);
+      }
+      for (let j = 0; j < before.length; j++) { const q = j <= at ? before[j] : mirrored(before[j]), d = Math.hypot(after[j][0] - q[0], after[j][1] - q[1]); assert.ok(j === at ? d < 3e-3 : isHair(d), `${who}: corner ${j}, ${d}`); }
     }
   }
-  assert.ok(same > 2500 && turned > 20, `${same} lines shared, ${turned} with a fold`);
+  assert.ok(same > 2500 && folds > 20, `${same} lines shared, ${folds} with a fold`);
 });
 
 test('a side of a scroll by a fold stands within a quarter of a px of its curve as the map opens on his laptop, and begins where the rest of the outline ends', () => {
@@ -127,7 +127,7 @@ test('a side of a scroll by a fold stands within a quarter of a px of its curve 
         const [x, y, u, v] = [c[q + i], c[q + i + 1], c[q + j], c[q + j + 1]], l = Math.hypot(u - x, v - y); if (l < 1e-6 || Math.abs(y) > 7) continue;
         for (const f of [0.25, 0.5, 0.75]) { hand.near(s.place(c[q + 8] + f * (c[q + 9] - c[q + 8]), t), x + f * (u - x), y + f * (v - y), Z); most = Math.max(most, (px[chart] * Math.abs((u - x) * (Z[1] - y) - (v - y) * (Z[0] - x))) / l); }
         sides++;
-        for (const [k, a, b] of [[c[q + 8], x, y], [c[q + 9], u, v]]) if (Number.isInteger(k) && k > 0 && k < M.rl.length - 1 && !(near[k - 1] && near[k])) { const n = at(M.tip + (t ? -k : k)); hand.near(s.place(k, t), L[2 * n], L[2 * n + 1], Z); hand.near(s.place(k, t), a, b, Z); const hair = Math.hypot(a - Z[0], b - Z[1]); const [e, f] = a === x && b === y ? [u, v] : [x, y]; assert.ok(hair > 1e-5 && hair < 3e-5 && (a - Z[0]) * (a - e) + (b - Z[1]) * (b - f) > 0, `${sig} on ${chart}: it ends beside the rest at ${k}, ${hair}`); }
+        for (const [k, a, b] of [[c[q + 8], x, y], [c[q + 9], u, v]]) if (Number.isInteger(k) && k > 0 && k < M.rl.length - 1 && !(near[k - 1] && near[k])) { const n = at(M.tip + (t ? -k : k)); hand.near(s.place(k, t), L[2 * n], L[2 * n + 1], Z); hand.near(s.place(k, t), a, b, Z); const hair = Math.hypot(a - Z[0], b - Z[1]); const [e, f] = a === x && b === y ? [u, v] : [x, y]; assert.ok(hair > 5e-4 && hair < 1.5e-3 && (a - Z[0]) * (a - e) + (b - Z[1]) * (b - f) > 0, `${sig} on ${chart}: it ends beside the rest at ${k}, ${hair}`); }
       }
       // (and straight across, as the rest does: bent as the map has it, that line left a gap to the rest or lay over it)
       for (const row of rowsOf(c)) linesOf(c, row).forEach((line, i) => { const k = [row.s0, row.s1][i]; if (Number.isInteger(k) && (k ? !near[k - 1] : true) !== (k < M.rl.length - 1 ? !near[k] : true)) assert.equal(line.length, k && k < M.rl.length - 1 ? 2 : 1, `${sig} on ${chart}: the line at ${k}`); });

@@ -349,7 +349,7 @@ export function createClocksLayout() {
   function spotsOf(cells, lod) {
     const spots = [];
     for (const { from, to, box: b } of boxedRows(cells)) {
-      const one = spots.find(({ box }) => b[0] < box[1] + 0.5 && b[1] > box[0] - 0.5 && b[2] < box[3] + 0.5 && b[3] > box[2] - 0.5) || spots[spots.push({ lod, px: 0, box: [...b], cells: [], own: null, at: null }) - 1];
+      const one = spots.find(({ box }) => b[0] < box[1] + 0.5 && b[1] > box[0] - 0.5 && b[2] < box[3] + 0.5 && b[3] > box[2] - 0.5) || spots[spots.push({ lod, px: 0, box: [...b], cells: [], own: null, at: null, kept: null }) - 1];
       for (let q = from; q < to; q++) one.cells.push(cells[q]);
       growBy(one.box, b);
     }
@@ -379,7 +379,7 @@ export function createClocksLayout() {
     const cs = new Float32Array(long);
     for (const [at, from, to] of seen) for (let q = from; q < to; q += 12, j += 12) { into(at, cells, q, 8, cs, j); for (let i = 8; i < 12; i++) cs[j + i] = cells[q + i]; }
     if (drawsPaths) traceCells(cs, laidIn(c.vi, px));
-    itemsOf(c.vi, px).push({ lod, px, cells: cs });
+    itemsOf(c.vi, px).push({ lod, px, cells: cs, ...(drawsPaths && { kept: null }) });
   }
   // (a box: [least, most] of each of the two, u and v. It grows as far as a place, or as another box)
   const noBox = () => [Infinity, -Infinity, Infinity, -Infinity], grow = (box, x, y) => { if (x < box[0]) box[0] = x; if (x > box[1]) box[1] = x; if (y < box[2]) box[2] = y; if (y > box[3]) box[3] = y; }, growBy = (box, [x0, x1, y0, y1]) => { grow(box, x0, y0); grow(box, x1, y1); };

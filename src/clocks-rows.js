@@ -3,12 +3,14 @@
 //
 // A sheet has a full turn about its knot in half a turn, so what lies over a knot has no one place there, and what lies by it is bent. Such pieces of the band are laid in rows of cells, each cell where the sheet has it. A row lies between two lines
 // right across the band. A line is laid once, with as many corners as it needs where it passes the knot, and the row before it and the row after it both end on it. So every side of a cell is the side of one other cell, to the last bit, or a side
-// of the scroll: nothing can show between them at any zoom, nor at a front, which cuts all cells of a row at one share of it.
+// of the scroll: nothing can show between them at any zoom, nor at a front, which cuts all cells of a row at one share of it. (Where the rest of the band goes on, and where past a knot the next copy of the ball does, two shapes lie a hair over
+// each other.)
 //
 // (Until Wed 30 Dec 2026 each piece was cut in two over and over by itself, across its longer way, for as long as it was large beside its distance from the knot. Where a large cell met two small ones its side, which is straight, left a gap to the
 // corner that the two shared: thin dark slits in a scroll by a fold, 100 by 10 px at six times. QUEUE.md had them, seen on 332 and × that day.)
 
 import { SCROLLS } from './clocks.js';
+import { MERC_END } from './sphere-sheet.js';
 
 /**
  * A cell is twelve numbers:
@@ -23,8 +25,8 @@ const RIM = 1e-5;          // a knot on a side of the band is taken for one so f
 const DOT = 1e-6;          // a step on the ball shorter than this is not cut
 const OFF = 5e-4;          // a side of the scroll stands no farther from its curve, in the sheet's units: a tenth of a px as the maps open on his laptop
 const FADE = 0.15;         // half the width of a band, by its scroll's reach
-const HAIR = 2e-5;         // in the sheet's units: .005 px as a map opens, .04 at eight times
-const TOP = 11;            // how far up an end of the strip is closed: farther than any picture goes (at its own size the strip is in sight to 4.7, on an upright phone to 7.7)
+const HAIR = 1e-3;         // by so much two shapes that meet lie over each other, in the sheet's units: a quarter of a px as a map opens on his laptop, two at eight times. Laid edge on edge they left specks of a px on the canvas, in Chrome on one graphics chip of the two tried
+const TOP = MERC_END + 1;  // how far up a line goes over an end of the strip: above whatever the map puts there, and farther than any picture goes (at its own size the strip is in sight to 4.7, on an upright phone to 7.7)
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const apart = (a, b) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
@@ -138,7 +140,7 @@ export function rowsOnSheet(M, X, hand) {
   }
   /**
    * The line at the place s of the ladder: { s, t, p, z, after, knot }: how far across each of its corners is, 0 on the left side of the band and 1 on the right, and where on the ball. A step from one to the next is short beside its distance
-   * from the knot. `knot`: which of the corners is one; -1, none. (`z`, their places on the sheet, and `after`: laySheet)
+   * from the knot. `knot`: which of the corners is one, the first of two where it is an end of the strip; -1, none. (`z`, their places on the sheet, and `after`: laySheet)
    */
   function lineAt({ s, left }, knots) {
     const k = Math.min(Math.floor(s), last - 1), two = ends(s, k), on = knots.find((q) => q.isIn && q.s === s), line = { s, t: [0], p: [spot(two, 0)], z: [left], after: null, knot: -1 };
@@ -150,24 +152,25 @@ export function rowsOnSheet(M, X, hand) {
       if (on && (t0 === on.t || t1 === on.t) ? apart(p0, p1) <= least : !(on && cut === on) && isShort(p0, p1)) { line.t.push(t1); line.p.push(p1); return; }
       const t = cut ? cut.t : 0.5 * (t0 + t1), p = cut && cut === on ? on.q : spot(two, t);
       go(t0, p0, t, p);
-      if (p === on?.q) line.knot = line.t.length - 1;
+      if (p === on?.q) { line.knot = line.t.length - 1; if (hand.end) { line.t.push(t); line.p.push(p); } }
       go(t, p, t1, p1);
     };
     go(0, line.p[0], 1, spot(two, 1));
     return line;
   }
   /**
-   * Where the lines are on the sheet: from the left end each corner near the one before it. Past a knot a line has two ways to go on, half a turn apart (round an end of the strip a whole one): `z`, as
-   * the row before it goes, and `after`, as the row after it does. The two meet in the picture where one copy of the ball ends and the next begins, whose places agree to some thousandth of a px: so the row after it starts a hair before it there.
-   * An end of the strip itself has no place: null.
+   * Where the lines are on the sheet: from the left end each corner near the one before it. Past a knot a line has two ways to go on, half a turn apart (round an end of the strip a whole one): `z`, as the row before it goes, and `after`, as the row
+   * after it does, a hair back over that. For what two rows share there is laid in two shapes, and in the picture its far half is where one copy of the ball ends and the next begins.
+   * An end of the strip has no place: there a line goes straight up as far as TOP, across, and down again.
    */
   function laySheet(lines) {
-    for (const { p, knot, z } of lines) for (let j = 1; j <= (knot < 0 ? p.length - 1 : knot); j++) z.push(j === knot && hand.end ? null : place(p[j], z[j - 1]));
+    const up = hand.end ? 1 : 0, above = (z) => [z[0], Math.sign(z[1]) * TOP];
+    for (const { p, knot, z } of lines) for (let j = 1; j <= (knot < 0 ? p.length - 1 : knot); j++) z.push(j === knot && up ? above(z[j - 1]) : place(p[j], z[j - 1]));
     lines.forEach((line, i) => {
       if (line.knot < 0) return;
-      const { p, knot, z } = line, beyond = (beside) => { const rest = []; for (let j = p.length - 1, by = beside.z.at(-1); j > knot; j--) rest.unshift((by = place(p[j], by))); return [...z, ...rest]; };
-      const end = lines[i + 1].z.at(-1), over = beyond(lines[i + 1]), far = over.at(-1), [x, y] = back(far, end);
-      line.after = over.map((q, j) => (j > knot ? [q[0] + x - far[0], q[1] + y - far[1]] : q)); line.z = beyond(lines[i - 1]);
+      const { p, knot, z } = line, next = lines[i + 1].z, beyond = (beside) => { const rest = []; for (let j = p.length - 1, by = beside.at(-1); j > knot + up; j--) rest.unshift((by = place(p[j], by))); if (up) rest.unshift(above(rest[0])); return [...z, ...rest]; };
+      const over = beyond(next), [a, b] = [0, -1].map((j) => { const q = over.at(j), [x, y] = back(q, next.at(j)); return [x - q[0], y - q[1]]; }), hair = (c, j) => (j <= knot ? a[c] : 0) + (j >= knot + up ? b[c] : 0);
+      line.after = over.map((q, j) => [q[0] + hair(0, j), q[1] + hair(1, j)]); line.z = beyond(lines[i - 1].z);
     });
   }
   /** The first line and the last are straight, as the rest of the scroll ends there, and a hair over that end. What a line has aside of a straight one fades in over half the width of the band, or as far as to the next knot or to the other end. */
@@ -193,15 +196,9 @@ export function rowsOnSheet(M, X, hand) {
       // (x, y: the middles of the next steps, twice. Of two that differ the one that leaves the shorter way across, on the ball: an end of the strip is a place there as any other)
       const x = i + 1 < s.length ? s[i] + s[i + 1] : 9, y = j + 1 < t.length ? t[j] + t[j + 1] : 9, isBoth = Math.abs(x - y) < 1e-9, isFirst = x === 9 || y === 9 ? x < y : apart(lo.p[i + 1], hi.p[j]) < apart(lo.p[i], hi.p[j + 1]);
       const i1 = isBoth || isFirst ? i + 1 : i, j1 = isBoth || !isFirst ? j + 1 : j, p = a[i], q = b[j], u = b[j1], v = a[i1];
-      if (p && q && u && v) cells.push(p[0], p[1], q[0], q[1], u[0], u[1], v[0], v[1], lo.s, hi.s, i || j ? 0 : 1, i1 + 1 < s.length || j1 + 1 < t.length ? 0 : 1);
-      else closeEnd([p, q, u, v], lo, hi, cells);
+      cells.push(p[0], p[1], q[0], q[1], u[0], u[1], v[0], v[1], lo.s, hi.s, i || j ? 0 : 1, i1 + 1 < s.length || j1 + 1 < t.length ? 0 : 1);
       i = i1; j = j1;
     }
-  }
-  /** A cell with an end of the strip for a corner: over each step round its other corners the strip is there from side to side up to TOP, full once the front has passed the end. */
-  function closeEnd(corners, lo, hi, cells) {
-    const from = corners.indexOf(null), round = [1, 2, 3].map((d) => corners[(from + d) % 4]).filter((z, i, all) => z && z !== all[i - 1]), isAfter = lo.knot >= 0, s0 = isAfter ? lo.s : Math.max(lo.s, hi.s - 1e-3), s1 = isAfter ? Math.min(hi.s, lo.s + 1e-3) : hi.s;
-    for (let i = 0; i + 1 < round.length; i++) { const [p, q] = [round[i], round[i + 1]], top = Math.sign(p[1]) * Math.max(TOP, Math.abs(p[1]) + 1, Math.abs(q[1]) + 1); cells.push(p[0], p[1], q[0], q[1], q[0], top, p[0], top, s0, s1, 0, 0); }
   }
 
   return (from, to, cells) => {

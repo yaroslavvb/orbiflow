@@ -197,8 +197,9 @@ function paintSlices(g, items, b, k, emptyRgb, frontFactor) {
     if (overSlice) fillInsideOut(g, overSlice);
   }
 }
-/** Of each stretch of its ladder that the chart shows of a scroll, the part between the places from and to, into the path. One that lies over a globe's far point is told to `over`: it is drawn by itself, inside out. → was any laid? */
+/** Of each stretch of its ladder that the chart shows of a scroll, the part between the places from and to, into the path; of its cells by a fold of a sheet the same. One that lies over a globe's far point is told to `over`: it is drawn by itself, inside out. → was any laid? */
 function layParts(path, it, M, from, to, over) {
+  if (it.cells) return cellsInto(path, it.cells, from, to);
   const { runs } = it;
   let any = false;
   for (let r = 0; r < runs.length; r += 2) {
@@ -222,7 +223,6 @@ function paintFull(g, items, b, k, share, frontFactor, keeps) {
     if (!solids.length) continue;
     // (full from end to end, as every scroll of the still print is: that has been traced for its empty band)
     if (it.own && !it.own.poled && !(solids[0][0] > 0) && solids[0][1] >= M.rl.length - 1) { path.addPath(it.own.fill); continue; }
-    if (it.cells) { for (const [lo, hi] of solids) cellsInto(path, it.cells, lo, hi); continue; }
     for (const [lo, hi] of solids) if (!keeps || !layKept(path, it, M, lo, hi)) layParts(path, it, M, lo, hi, (from, to) => (over0 ||= []).push(it, M, from, to));
   }
   g.fillStyle = css(k.ink, share * strengthAt(b));
@@ -244,16 +244,18 @@ function liesPlain({ pts }, M) {
  * False: it is another part than that; or the scroll is not the sum of its parts, for a limb cuts it or it folds; or it is seen for the first time, as every one is on a ball that turns.
  */
 function layKept(path, it, M, lo, hi) {
-  const last = M.rl.length - 1, { runs } = it, fromFoot = !(lo > 0);
-  if (it.kept === undefined || it.back || runs.length !== 2 || runs[1] - runs[0] !== last || !(fromFoot || hi >= last)) return false;
+  const last = M.rl.length - 1, { cells, runs } = it, fromFoot = !(lo > 0);
+  if (it.kept === undefined || !(cells || (!it.back && runs.length === 2 && runs[1] - runs[0] === last)) || !(fromFoot || hi >= last)) return false;
   // (`kept`: null, it is seen for the first time; 1, for the second; and then its part, or false where it has none)
   if (it.kept === null) { it.kept = 1; return false; }
-  if (it.kept === 1) it.kept = liesPlain(it, M) && { to: 0, part: null };
+  if (it.kept === 1) it.kept = (cells || liesPlain(it, M)) && { to: 0, part: null };
   const at = PART_RUNGS * (fromFoot ? Math.floor((hi - 1) / PART_RUNGS) : Math.ceil((lo + 1) / PART_RUNGS)), to = fromFoot ? at : -at;
   if (!it.kept || !(at > 0 && at < last)) return false;
-  if (it.kept.to !== to) { it.kept = { to, part: new Path2D() }; band(it.kept.part, it, M, fromFoot ? 0 : at, fromFoot ? at : last, 0, last); }
+  if (it.kept.to !== to) { it.kept = { to, part: new Path2D() }; layParts(it.kept.part, it, M, fromFoot ? 0 : at, fromFoot ? at : last); }
   path.addPath(it.kept.part);
-  layParts(path, it, M, fromFoot ? at : lo, fromFoot ? hi : at);
+  // (of cells the two lie a hair over each other: clocks-rows.js, HAIR)
+  const hair = cells ? 0.05 : 0;
+  layParts(path, it, M, fromFoot ? at - hair : lo, fromFoot ? hi : at + hair);
   return true;
 }
 
