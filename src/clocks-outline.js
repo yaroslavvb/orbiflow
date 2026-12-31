@@ -178,10 +178,10 @@ export function ptInPoly(px, py, pts, n) {
   return inside;
 }
 
-/** How far that place is from the outline: 0 inside it. */
-export function polyDist(px, py, pts, n) {
+/** How far that place is from the outline: 0 inside it. (`mayHold`: false where it is known to lie outside, for an outline that goes round it on its far side) */
+export function polyDist(px, py, pts, n, mayHold = true) {
   if (n < 3) return Infinity;
-  if (ptInPoly(px, py, pts, n)) return 0;
+  if (mayHold && ptInPoly(px, py, pts, n)) return 0;
   let best2 = Infinity;
   for (let i = 0, j = n - 1; i < n; j = i++) {
     const ax = pts[2 * j], ay = pts[2 * j + 1];

@@ -4,6 +4,7 @@
 import { SCROLLS, clockBody, clockEdge, clockMeanInk, clockRimColor, emptyRgbOf, CLOCK_FAINT, clockStrength, clockMixRgb } from './clocks.js';
 import { rowsOf } from './clocks-rows.js';
 import { onSmallPicture, painterAhead } from './programs-ahead.js';
+import { bandByFar, sidesByFar } from './clocks-far.js';
 
 // A separate draw repays its submission cost in a dense rim. At 256 dots
 // it saves 53 KiB of vertex data per frame. Keep small batches in the strip.
@@ -627,6 +628,15 @@ export function createClockMesh() {
       }
     }
   }
+  // A part of the band of a whole scroll, and its outline: with wide arcs where that is by the far point of a map that goes all the way round it.
+  function bandOf(it, pts, M, lo, hi, c, smooth) {
+    if (it.far) bandByFar(it, M, lo, hi, (from, to) => band(pts, M.n, M.tip, from, to, c, null, smooth), (x, y) => begin(x, y, c), (x, y) => vertex(x, y, c));
+    else band(pts, M.n, M.tip, lo, hi, c, it.back, smooth);
+  }
+  function edgeOf(it, pts, M, half, c, smooth) {
+    if (it.far) sidesByFar(it, M, (from, to) => edgeRuns(pts, M.n, M.tip, M.rl.length - 1, [from, to], null, half, c, smooth, true), (x, y) => { chainX.push(x); chainY.push(y); }, () => flushChain(false, half, c));
+    else edge(pts, M.n, it.back, half, c, smooth);
+  }
   let rimSegs = 0, rimCos = null, rimSin = null;
   function emitRimRing(ring, rgb, pad) {
     const { cx, cy, Rpx, stops } = ring;
@@ -770,13 +780,13 @@ export function createClockMesh() {
               const trim = skipCoveredEmpty && body === 1 && !it.back && !it.limb && solidRange;
               const lo = trim && solidRange[0] === 0 ? Math.floor(solidRange[1]) : 0;
               const hi = trim && solidRange[1] === last ? Math.ceil(solidRange[0]) : last;
-              band(pts, M.n, M.tip, lo, hi, empty, it.back, smooth);
+              bandOf(it, pts, M, lo, hi, empty, smooth);
             }
             if (doRest && hasFill) {
-              if (slices) for (let si = 0; si < slices.length; si++) band(pts, M.n, M.tip, slices[si].r0, slices[si].r1, sliceColor(si), it.back, smooth);
-              for (let sr = 0; sr < solids.length; sr++) band(pts, M.n, M.tip, solids[sr][0], solids[sr][1], fill, it.back, smooth);
+              if (slices) for (let si = 0; si < slices.length; si++) bandOf(it, pts, M, slices[si].r0, slices[si].r1, sliceColor(si), smooth);
+              for (let sr = 0; sr < solids.length; sr++) bandOf(it, pts, M, solids[sr][0], solids[sr][1], fill, smooth);
             }
-            if (doRest && drawn > 0) edge(pts, M.n, it.back, half, line, smooth);
+            if (doRest && drawn > 0) edgeOf(it, pts, M, half, line, smooth);
           }
         }
         if (doRest && !opts?.separateDots) {

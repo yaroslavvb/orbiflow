@@ -493,6 +493,11 @@ export function createDrawView(deps) {
     goOn();
     if (!raf) endOwnMotion();
   };
+  /**
+   * What moves by itself has been stopped: the picture that stays is the one of that moment, and not the last moving one, in which a ball is the stretch that it flew (his things stayed pale and drawn out until something asked for another picture, up to
+   * Wed 30 Dec 2026). Drawn here and now, for a page that falls asleep has no frame any more. One that the pattern's own shutter has is followed by its sharp one as it is.
+   */
+  const stand = () => { if (!on || baked > 0 || deps.isShown?.() === false) return; shownKey = ''; drawSeen(); deps.onStood?.(); };
   // (the loop goes on while the print's time runs, and while a picture of it that went through a shutter waits for the sharp one: clocks-view.js)
   const goOn = () => { if (on && !raf && (held === null || baked > 0)) raf = reqTick(tick); };
   function setOn(want) {
@@ -581,7 +586,7 @@ export function createDrawView(deps) {
     /** Whether a moving frame is laid by the chip where it can be: 'auto', or 'off' for a check. */
     setMesh: (want) => { state.meshWant = want !== 'off'; return state.meshWant ? 'auto' : 'off'; },
     beside: (o = {}) => (on && typeof document !== 'undefined' ? drawBeside(state, { prepare, time, canvas, groundBehind, cutAtRim, pole, tiles, meshFrame }, o) : { ok: false, why: 'not on' }),
-    pause: (paused, at) => { if (at === undefined && on) at = Number.isFinite(state.last.t) ? state.last.t : time(); holdAt(paused ? at ?? 0 : null); },
+    pause: (paused, at) => { if (at === undefined && on) at = Number.isFinite(state.last.t) ? state.last.t : time(); holdAt(paused ? at ?? 0 : null); if (paused) stand(); },
     pausedAt: () => held,
     seek: (t) => { holdAt(t); shownKey = ''; if (on && !(baked > 0)) draw(); else if (on && deps.redraw) deps.redraw(); return time(); },
     ground: () => groundBehind(isDark()),

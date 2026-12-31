@@ -6,12 +6,14 @@ import { sheetCopies } from './sphere-chart.js';
 import { midPoint } from './draw-geom.js';
 import { createOutline } from './draw-outline.js';
 import { byColour } from './draw-prims-gl.js';
+import { turnTo } from './clocks-outline.js';
 
 const TAU = 2 * Math.PI;
 export const THIN_PX = 0.5;             // a stroke thinner than this is drawn this wide, and fainter
 const SUB_PX = 14, SUB_RADIAL_PX = 5;   // a stretch longer than this on the screen is laid as two, where the chart bends; and in a radial view, which bends a line far out within a few px
 const FLAT_PX = 0.2;                    // …unless its middle stands no farther than this from its chord's (see refine)
 const LONG_SWING = 0.2;                 // a stretch longer than this, a length of the surface, may swing in from its chord in a radial view by more than that is long, one shorter by a px at the most; and on a tube's ring it may go all the way round
+const FAR_WIDE = 0.05;                  // a line narrower than this, a length of the surface, is far beside the picture by the far point of a ball, however wide it is told there
 const END_V = 7.5;                      // how far up and down Mercator's strip ink is laid, in its own units: a thousandth of a radian from its end
 /** A ball or a bead that is smaller than this in radius, px, is drawn this large, and as much fainter. */
 export const DOT_LEAST_PX = 0.6;
@@ -29,8 +31,7 @@ const SMEAR_PX = 0.75;
  *   flush(g)         what was laid, onto the canvas g (or, for the chip, closed as a group of its own)
  *   dashes(on, off)  for the chip, which has no dashes of its own: the lines from here on are cut into dashes, px (0, 0: whole)
  *   sizeAt(PM, x)    how many pixels a length of the surface is at a point; 0 where the chart does not show it
- *   scaleAt(PM, x)   the same, whether the chart shows the point or hides it. Where it has no place for it at all (the far point of
- *                    the sphere, in Lambert's chart and the stereographic one), as at the last point that was laid
+ *   scaleAt(PM, x)   the same, whether the chart shows the point or hides it. Where it has no place for it at all, as at the last point that was laid
  *   prims(), balls() how many lines and how many dots the frame has
  */
 export function createDrawInk() {
@@ -74,14 +75,30 @@ export function createDrawInk() {
   /**
    * On the inverted plane a round dot of the plane, half as wide as `h`, is a round dot too, and by the plane's origin a far larger one that stands farther out than its middle does: so are the places i of a run, in
    * which a line is that wide. (Where the origin is in it, it is all that lies outside of a circle, far beside the picture: a large dot out there stands for it. By the scale at its middle alone it lay over the whole picture)
+   * So it is by the far point of a ball on the map that goes on for ever round that (chart-carrier.js, `round`).
    */
   function swell(h, i, end) {
-    const { x, y, k } = C.inverted;
+    const { round } = C, { x, y, k } = C.inverted || {};
     for (; i < end; i++) {
-      if (OK[i] !== 1) continue;
+      if (OK[i] !== 1 || (round && !(h * S[i] > round.near))) continue;
+      if (round) { o4[0] = X[i]; o4[1] = Y[i]; o4[2] = S[i]; OK[i] = round.dot(o4, h) ? 1 : 0; X[i] = o4[0]; Y[i] = o4[1]; S[i] = o4[2]; continue; }
       const far = Math.hypot(A[i], B[i]), q = Math.min(0.8, h / far), out = 1 / (1 - q * q);
       X[i] = x + (X[i] - x) * out; Y[i] = y + (Y[i] - y) * out; S[i] = (k * q * out) / far / h;
     }
+  }
+  /**
+   * The middle of a round dot, `r` in radius, at the point x as the copy PM shows it, into o4. → is it seen? (By the far point of a ball it has a place, too, where the chart tells none, and a size of its own there. Until Wed 30 Dec 2026 a ball
+   * with that point in it lay over the whole window on the stereographic map, in two views of three hundred of the first drawing on 222, and on the equal-area disc one went out at a stroke by the rim.)
+   */
+  function dotAt(PM, x, r) {
+    const st = C.put(PM, x, o4), { round } = C;
+    return round && (st === 0 || r * o4[2] > round.near) ? round.at(PM, x, o4) === 1 && round.dot(o4, r) : st === 1;
+  }
+  /** … and into the run. */
+  function placeDot(PM, x, r) {
+    if (C.round) { const seen = dotAt(PM, x, r); push(o4[0], o4[1], o4[2], seen ? 1 : 0); return; }
+    place(PM, x);
+    if (C.inverted) swell(r, nRun - 1, nRun);
   }
   /** Is a line between these two places of a run farther out on the inverted plane than all of the picture? */
   const pastPicture = (i0, i1) => C.inverted.k / (Math.max(Math.hypot(A[i0], B[i0]), Math.hypot(A[i1], B[i1])) + 0.5 * wideNow) > C.inverted.past;
@@ -368,6 +385,8 @@ export function createDrawInk() {
         outline.to(px, py, 2 * rp); outline.to(x, y, 2 * rp); outline.end();
         return 1;
       }
+      // (a stretch that goes round by the far point of a map is not laid, and the ball is no stronger for that than in the pictures before and after)
+      if (C.round && d >= far) alpha = smearStep(alpha, rp, d) / 16;
     }
     if (sink) { const aStep = Math.max(1, Math.round(16 * alpha)); sink.group(col, aStep, true).cap(x, y, x, y, rp, aStep / 16); return 1; }
     const b = bucket(col, -999, Math.max(1, Math.round(16 * alpha)), true);
@@ -402,8 +421,8 @@ export function createDrawInk() {
     }
     f(1, 0, 1, 0, tornAt(pr));
   }
-  /** From how long on, px, a stretch is one that the chart has torn. */
-  const tornAt = (pr) => (pr.C.rigid || wholeNow ? 1e9 : 0.45 * Math.max(pr.W, pr.H) + 60);
+  /** From how long on, px, a stretch is one that the chart has torn. (A ball that goes by the far point is on one side of the equal-area disc in this picture, and was on another in the last one) */
+  const tornAt = (pr) => (pr.C.rigid || wholeNow ? 1e9 : Math.min(0.45 * Math.max(pr.W, pr.H) + 60, pr.C.round && pr.C.limb ? Math.max(2 * SUB_PX, 0.5 * pr.C.limb.R) : Infinity));
 
   function begin(pr, wide, far, into) {
     P = pr; C = pr.C; bend = !C.rigid; subPx = C.both ? SUB_RADIAL_PX : SUB_PX; peirceG = pr.peirce || null; sheet = peirceG ? sheetHand(peirceG.chartId) : null; wLn = pr.fine ? W_STEP_FINE : W_STEP;
@@ -440,7 +459,7 @@ export function createDrawInk() {
     wholeNow = offW > 0 && !!C.whole && !(fixedPx > 0);
     layRun(PM, P.kind, pts, stride || strideFor(pts, px, reach), closed);
     if (C.both) lean();
-    if (C.inverted && w > 0) swell(0.5 * w, 0, nRun);
+    if (w > (C.round ? FAR_WIDE : C.inverted ? 0 : Infinity)) swell(0.5 * w, 0, nRun);
     everywhere(P, (ax, bx, ay, by, far) => emitLine(col, w, alpha, fade, ax, bx, ay, by, far, fixedPx));
     wholeNow = false;
     prims++;
@@ -448,10 +467,9 @@ export function createDrawInk() {
   /** The point x of the piece through the copy PM as a dot, or as the stretch it covered from xPrev; `spot`: not counted among the balls. */
   const dot = (PM, x, xPrev, r, col, alpha) => { spot(PM, x, xPrev, r, col, alpha); balls++; };
   const spot = (PM, x, xPrev, r, col, alpha) => {
-    nRun = 0; place(PM, x);
-    if (C.inverted) swell(r, 0, 1);
+    nRun = 0; placeDot(PM, x, r);
     const rp = beforeEdge(Math.max(DOT_LEAST_PX, r * S[0]));
-    if (xPrev) { place(PM, xPrev); if (C.inverted) swell(r, 1, 2); }
+    if (xPrev) placeDot(PM, xPrev, r);
     everywhere(P, (ax, bx, ay, by, far) => { emitDot(col, rp, alpha, ax, bx, ay, by, far); });
   };
   /**
@@ -466,12 +484,12 @@ export function createDrawInk() {
       if (!(weights[i] > 0)) continue;
       const { PM } = copies[i], a = alpha * weights[i];
       balls++;
-      if (C.put(PM, x, o4) !== 1) continue;
+      if (!dotAt(PM, x, r)) continue;
       const x1 = o4[0], y1 = o4[1], rp = beforeEdge(Math.max(DOT_LEAST_PX, r * o4[2]));
       let x0 = x1, y0 = y1, aStep = 0;
-      if (xPrev && !(even && 1.1 * way * o4[2] < SMEAR_PX) && C.put(PM, xPrev, o4) === 1) {
+      if (xPrev && !(even && 1.1 * way * o4[2] < SMEAR_PX) && dotAt(PM, xPrev, r)) {
         const dx = x1 - o4[0], dy = y1 - o4[1], d = Math.sqrt(dx * dx + dy * dy);
-        if (d > SMEAR_PX && d < far) { x0 = o4[0]; y0 = o4[1]; aStep = smearStep(a, rp, d); }
+        if (d > SMEAR_PX && d < far) { x0 = o4[0]; y0 = o4[1]; aStep = smearStep(a, rp, d); } else if (C.round && d >= far) aStep = smearStep(a, rp, d);
       }
       aStep ||= Math.max(1, Math.round(16 * a));
       if (aStep !== step) { step = aStep; G = sink.group(col, aStep, true); }
@@ -487,13 +505,21 @@ export function createDrawInk() {
     was.lists = sink.since(lay); was.prims += prims; was.balls += balls;
     laid.set(it, was);
   }
+  /** Does the run go round the far point of such a map? What it goes round there is all that lies outside of it, far beside the picture. */
+  function isRoundFar({ cx, cy, far }) {
+    if (!(Math.hypot(X[0] - cx, Y[0] - cy) > far)) return false;
+    let turned = 0;
+    for (let i = 0, way = (j) => Math.atan2(Y[j % nRun] - cy, X[j % nRun] - cx); i < nRun; i++) turned += turnTo(way(i), way(i + 1));
+    return Math.abs(turned) > Math.PI;
+  }
   /** The shape between four points of the piece through the copy PM: what a spoke swept. */
   const wedge = (PM, a, b, c, d, col, alpha) => {
     nRun = 0; place(PM, a); place(PM, b); place(PM, c); place(PM, d);
+    if (C.round && isRoundFar(C.round)) return;
     everywhere(P, (ax, bx, ay, by) => emitFill(col, alpha, ax, bx, ay, by));
   };
   const sizeAt = (PM, x) => { nRun = 0; return place(PM, x) && S[0] > 0 ? S[0] : 0; };
   // (a chart that has no place for a point writes none: o4 then holds what `place` was told last)
-  const scaleAt = (PM, x) => { C.put(PM, x, o4); return o4[2]; };
+  const scaleAt = (PM, x) => { (C.round?.at ?? C.put)(PM, x, o4); return o4[2]; };
   return { begin, flush, line, dot, dots, again, spot, wedge, sizeAt, scaleAt, dashes: (on, off) => { dashOn = on; dashOff = off; }, prims: () => prims, balls: () => balls };
 }

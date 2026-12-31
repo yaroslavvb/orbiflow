@@ -8,6 +8,7 @@ import { SIZES, FADES, FLAT_PX, sizeOf, sizePx } from './clocks-layout.js';
 import { band, stamp, canonPoints } from './clocks-outline.js';
 import { roundPiece } from './clocks-pieces.js';
 import { piecesInto } from './clocks-rows.js';
+import { layByFar } from './clocks-far.js';
 import { sized, whenEmptied } from './print-canvas.js';
 
 const TAU = 2 * Math.PI;
@@ -199,15 +200,17 @@ function paintSlices(g, items, b, k, emptyRgb, frontFactor) {
 /** Of each stretch of its ladder that the chart shows of a scroll, the part between the places from and to, into the path; one of which some is cut into cells by a knot of a sheet goes in whole (clocks-rows.js). One that lies over a globe's far point is told to `over`: it is drawn by itself, inside out. → was any laid? */
 function layParts(path, it, M, from, to, over) {
   if (it.cells) return piecesInto(path, it, M, from, to);
-  const { runs } = it;
+  const { runs, far } = it;
   let any = false;
   for (let r = 0; r < runs.length; r += 2) {
     const lo = Math.max(from, runs[r]), hi = Math.min(to, runs[r + 1]);
     if (!(hi > lo + 1e-9)) continue;
     if (it.pole !== undefined && it.pole > lo && it.pole < hi) { over(lo, hi); continue; }
-    band(path, it, M, lo, hi, runs[r], runs[r + 1]);
+    band(path, it, M, lo, hi, far ? 0 : runs[r], far ? M.rl.length - 1 : runs[r + 1]);
     any = true;
   }
+  // (and what of it is by the far point of a map that goes round that)
+  for (let r = 0; far && r < far.near.length; r += 2) { const lo = Math.max(from, far.near[r]), hi = Math.min(to, far.near[r + 1]); if (hi > lo + 1e-9) { layByFar(path, it, M, lo, hi); any = true; } }
   return any;
 }
 /** The full parts of these scrolls (`b`: as paintSlices has it; `share`: as fillSizes has it). `keeps`: another picture of them comes, with the fronts a little farther on (layKept). */
@@ -243,11 +246,11 @@ function liesPlain({ pts }, M) {
  * False: it is another part than that; or the scroll is not the sum of its parts, for a limb cuts it or it folds; or it is seen for the first time, as every one is on a ball that turns.
  */
 function layKept(path, it, M, lo, hi) {
-  const last = M.rl.length - 1, { cells, runs } = it, fromFoot = !(lo > 0);
-  if (it.kept === undefined || !(cells || (!it.back && runs.length === 2 && runs[1] - runs[0] === last)) || !(fromFoot || hi >= last)) return false;
+  const last = M.rl.length - 1, { cells, runs, far } = it, fromFoot = !(lo > 0), isWhole = cells || (!it.back && (far || (runs.length === 2 && runs[1] - runs[0] === last)));
+  if (it.kept === undefined || !isWhole || !(fromFoot || hi >= last)) return false;
   // (`kept`: null, it is seen for the first time; 1, for the second; and then its part, or false where it has none)
   if (it.kept === null) { it.kept = 1; return false; }
-  if (it.kept === 1) it.kept = (cells || liesPlain(it, M)) && { to: 0, part: null };
+  if (it.kept === 1) it.kept = (!!(cells || far) || liesPlain(it, M)) && { to: 0, part: null };
   const at = PART_RUNGS * (fromFoot ? Math.floor((hi - 1) / PART_RUNGS) : Math.ceil((lo + 1) / PART_RUNGS)), to = fromFoot ? at : -at;
   if (!it.kept || !(at > 0 && at < last)) return false;
   if (it.kept.to !== to) { it.kept = { to, part: new Path2D() }; layParts(it.kept.part, it, M, fromFoot ? 0 : at, fromFoot ? at : last); }

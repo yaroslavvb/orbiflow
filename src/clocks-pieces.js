@@ -1,8 +1,8 @@
-// clocks-pieces.js — a scroll of which the chart shows only a part (the globe's far side, the stereographic chart's far pole,
-// Peirce's square): the band as the rungs of a ladder, which of them are shown, and what is drawn of it where it passes
+// clocks-pieces.js — a scroll of which the chart shows only a part (the globe's far side, Peirce's square; by the far point of a map that goes round it: clocks-far.js): the band as the rungs of a ladder, which of them are shown, and what is drawn of it where it passes
 // behind a limb. `L`, everywhere here: the paths a scroll is laid into, { fill, edge, pole } (clocks-layout.js, `laid`).
 
 import { smoothRun, limbRun, turnTo, band } from './clocks-outline.js';
+import { layByFar, edgeByFar } from './clocks-far.js';
 
 const TAU = 2 * Math.PI;
 
@@ -11,48 +11,26 @@ export function roundPiece(M, pts, k) {
   const at = (i) => 2 * (((i % M.n) + M.n) % M.n), a = at(M.tip + k), b = at(M.tip + k + 1), c = at(M.tip - k - 1), d = at(M.tip - k);
   return (pts[c] - pts[a]) * (pts[d + 1] - pts[b + 1]) - (pts[d] - pts[b]) * (pts[c + 1] - pts[a + 1]);
 }
-/**
- * A scroll drawn in pieces: which stretches of its ladder the chart shows, as pairs of rungs [from, to, from, to…]
- * (`runs`). `back`: for each point of the outline, 0 shown, 1 behind a limb (its place is then on the limb), 2 nowhere; null: all shown.
- * `far`: a piece of the band with a side longer than this is torn by the chart, and left out (0: none is; `runs.long`: how long the longest side is that was asked).
- * `skip`: the pieces that are drawn some other way (Peirce's square: in cells, round a branch point).
- * `endless`: the chart goes on for ever, round a far point. A piece that holds it, or lies against it, goes the other way round than the rest of its scroll and would be laid as all that is outside it: it is left out too. Until Wed 30 Dec 2026
- * the whole window took such a scroll's ink, with the other scrolls cut out of it, in two views of a hundred of the ball 432 on the stereographic map and in four or five of 33.
- * A piece of the band, between a rung and the next, is drawn where one of its corners at least is shown and none
- * is nowhere; a side of it, where one of its two ends is shown.
- */
-export function runsOf(M, pts, back, far, skip = null, endless = false) {
-  const n = M.n, tip = M.tip, last = M.rl.length - 1, runs = [];
-  const at = (i) => ((i % n) + n) % n;
-  let from = -1, long = 0, way = 0;
-  if (endless) for (let k = 0; k < last; k++) way += Math.sign(roundPiece(M, pts, k));
+/** A scroll drawn in pieces: which stretches of its ladder lie in one piece, as pairs of rungs [from, to, from, to…]. `skip`: 1 for each rung whose piece is drawn some other way (by a knot of a sheet: in cells, clocks-rows.js). */
+export function runsOf(M, skip) {
+  const last = M.rl.length - 1, runs = [];
+  let from = -1;
   for (let k = 0; k <= last; k++) {
-    let ok = k < last && !(skip && skip[k] === 1);
-    if (ok) {
-      const a = at(tip + k), b = at(tip + k + 1), c = at(tip - k - 1), d = at(tip - k);
-      if (back && ((back[a] && back[b] && back[c] && back[d]) || back[a] === 2 || back[b] === 2 || back[c] === 2 || back[d] === 2)) ok = false;
-      else if (far > 0) {
-        const ax = pts[2 * a], ay = pts[2 * a + 1], bx = pts[2 * b], by = pts[2 * b + 1], cx = pts[2 * c], cy = pts[2 * c + 1], dx = pts[2 * d], dy = pts[2 * d + 1];
-        const most = Math.max(Math.abs(ax - bx) + Math.abs(ay - by), Math.abs(ax - dx) + Math.abs(ay - dy), Math.abs(cx - bx) + Math.abs(cy - by), Math.abs(cx - dx) + Math.abs(cy - dy));
-        if (most > long) long = most;
-        if (most > far || (endless && roundPiece(M, pts, k) * way < 0)) ok = false;
-      }
-    }
-    if (ok) { if (from < 0) from = k; } else if (from >= 0) { runs.push(from, k); from = -1; }
+    if (k < last && skip[k] !== 1) { if (from < 0) from = k; } else if (from >= 0) { runs.push(from, k); from = -1; }
   }
-  runs.long = long;
   return runs;
 }
-/** The empty band of each of those stretches into L.fill, and its two sides into L.edge. */
-export function layPieces(L, M, pts, back, runs) {
+/** The empty band of each of those stretches into L.fill, and its two sides into L.edge. `near`: the scroll, where some of it is by the far point of its map (clocks-far.js). (Its other stretches go on into those, and lean on all of its places) */
+export function layPieces(L, M, pts, back, runs, near = null) {
   const n = M.n, tip = M.tip, last = M.rl.length - 1, g = L.fill, e = L.edge;
+  if (near) for (let r = 0, { near: far } = near.far; r < far.length; r += 2) { layByFar(g, near, M, far[r], far[r + 1]); edgeByFar(e, near, M, far[r], far[r + 1]); }
   const at = (i) => ((i % n) + n) % n;
   for (let r = 0; r < runs.length; r += 2) {
-    const ka = runs[r], kb = runs[r + 1];
-    band(g, { pts }, M, ka, kb, ka, kb);
+    const ka = runs[r], kb = runs[r + 1], isFrom = near ? 0 : ka, isTo = near ? last : kb;
+    band(g, { pts }, M, ka, kb, isFrom, isTo);
     // the two sides: on each, the stretches whose steps have an end shown
     for (let side = 0; side < 2; side++) {
-      const lo = side ? (kb === last ? -Infinity : tip - kb) : (ka === 0 ? -Infinity : tip + ka), hi = side ? (ka === 0 ? Infinity : tip - ka) : (kb === last ? Infinity : tip + kb);
+      const lo = side ? (isTo === last ? -Infinity : tip - kb) : (isFrom === 0 ? -Infinity : tip + ka), hi = side ? (isFrom === 0 ? Infinity : tip - ka) : (isTo === last ? Infinity : tip + kb);
       let open = -1;
       for (let k = ka; k <= kb; k++) {
         // (the step from the rung k to the next, on this side: from the place p to the place q round the outline)
