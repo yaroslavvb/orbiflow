@@ -30,7 +30,7 @@ function inksOf({ set, worn: { toPiece } }) {
 
 test('a closed figure that shows next to nothing of its ink from where it opens is seen from the side that this is on, upright, and every other stays as it is', () => {
   // (of what one sees, in hundredths, as it opened before: in the Swirls, and with a first drawing)
-  const WAS = { oo: [0, 0], ooo: [0, 0], 222222: [0, 1.8], ffff: [0, 0], o2: [0.5, 0.1], '22': [0.5, 0], xxx: [1, 1.2], ff: [0.8, 1.4], '***': [1.6, 0.5], 2222: [2.7, 0.5], '2.': [3, 0.2], '**xx': [0.2, 0], 3333: [8.5, 0], 222: [9.9, 0], '3xx': [5.2, 0.4], 642: [14.4, 6.9], xx: [25.6, 50.1], '*x': [22.8, 28.2], '*532': [17.9, 19.2], '23f': [39.2, 4.2] };
+  const WAS = { oo: [0, 0], ooo: [0, 0], 222222: [0, 1.8], ffff: [0, 0], o2: [0.5, 0.1], '22': [0.5, 0], xxx: [1, 1.2], ff: [0.8, 1.4], '***': [1.6, 0.5], 2222: [2.7, 0.5], '2.': [3, 0.2], '**xx': [0.2, 0], 3333: [8.5, 0], 222: [9.9, 0], '3xx': [5.2, 0.4], 642: [14.4, 6.9], xx: [25.6, 50.1], '*x': [22.8, 28.2], '*532': [17.9, 19.2], '23f': [39.2, 4.2], '**': [18.6, 3.4] };
   for (const [sig, was] of Object.entries(WAS)) {
     const figure = figureOf(sig), inks = inksOf(figure);
     for (const [i, kind] of ['clocks', 'draw'].entries()) {

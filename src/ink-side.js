@@ -29,7 +29,7 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 /** The figure's corners as they stand in the stage's world, and is there ink at the place of its plane that has the shares u, v and w of the triangle t's corners? (by: so much of each disc is asked for) */
 function looksOf(shape, { set, toPiece, discs, inside = null }) {
-  const { pos, tri, uv, places } = shape.mesh.at(1), { r, u, e } = standing(shape), K = shape.kappa, at = new Float64Array(pos.length);
+  const { pos, tri, uv, places } = shape.mesh.at(1), { r, u, e } = standing(shape), K = shape.kappa ?? 0, at = new Float64Array(pos.length);
   for (let i = 0; i < pos.length; i += 3) for (let k = 0; k < 3; k++) at[i + k] = r[k] * pos[i] + u[k] * pos[i + 1] + e[k] * pos[i + 2];
   const placeOf = (i) => (places ? [places[3 * i], places[3 * i + 1], places[3 * i + 2]] : liftOf(K, uv[2 * i], uv[2 * i + 1]));
   const isInk = (t, u, v, w, by = 0) => {
