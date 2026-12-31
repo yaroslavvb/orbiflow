@@ -38,6 +38,8 @@ if (process.env.NODE_TEST_CONTEXT) process.exit(0);
 const here = path.dirname(fileURLToPath(import.meta.url)), repoRoot = path.join(here, '..'), root = path.join(repoRoot, 'docs');
 const args = process.argv.slice(2), opt = {}, filters = [], exactFilters = [], sectionIdFilters = [];
 let listOnly = false, listJson = false, isWorker = false, showTiming = false, noMinify = false, skipGen = false;
+/** The options that take a value. Any other is refused: a call with `--help`, or with a slip in it, ran all of the suite, hundreds of sections in as many browsers as the machine has room for. */
+const TAKES = ['url', 'serve-dir', 'manifest', 'jobs', 'server-url', 'run-id', 'pass', 'worker-id', 'result-json', 'device-profile'];
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
   if (a === '--list') listOnly = true;
@@ -53,7 +55,8 @@ for (let i = 0; i < args.length; i++) {
   else if (a === '--prebuilt') {
     const next = args[i + 1];
     opt.prebuilt = next && !next.startsWith('-') ? args[++i] : true;
-  } else if (a.startsWith('--')) opt[a.slice(2)] = args[++i];
+  } else if (TAKES.includes(a.replace(/^--/, '')) && a.startsWith('--')) opt[a.slice(2)] = args[++i];
+  else if (a.startsWith('-')) { console.error(`check.mjs has no option ${a}; the head of the file names what it has`); process.exit(2); }
   else filters.push(a);
 }
 
