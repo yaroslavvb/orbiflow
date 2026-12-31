@@ -39,7 +39,7 @@ async function walk(address, ...steps) {
 }
 /** Shift is held, and the wheel turns the picture. */
 const turn = [{ act: 'holdkey', key: 'Shift' }, ...Array.from({ length: 6 }, () => ({ act: 'wheel', x: 0.5, y: 0.5, dx: 0, dy: 120, notch: true, shift: true })), ...rest(40), { act: 'letkey', key: 'Shift' }];
-const word = (s, name) => new URLSearchParams(s.address).get(name), normal = ({ F }) => [F[1], F[4], F[7]];
+const word = (s, name) => new URLSearchParams(s.address ?? s).get(name), normal = ({ F }) => [F[1], F[4], F[7]];
 
 test('a hand drags the picture under Play, and the address that the page writes then opens a page where Play goes along that very line: the page\'s own, a dot and a mirror, on the disc, past 16 times and on a wallpaper that is turned', async () => {
   let told = 0;
@@ -117,11 +117,11 @@ test('a finger swipes over the picture while Play goes along a way of the list: 
   }
 });
 
-test('M on the Surface, where Play waits for the pattern, opens Orbiflow Mini on the way that Play will go on: after a swipe off a point of a ball too', async () => {
+test('M on the Surface, where Play waits for the pattern, opens Orbiflow Mini on the way that Play will go on: after a swipe off a point of a ball too, and on a page that was opened there', async () => {
   // (until the afternoon of Thu 31 Dec 2026 a slide that waits said no way: by the name of Spin alone Mini turned the ball about the middle of the view, and by that of a point round the nearest)
-  const M = [run("window.toMini = ''; location.assign = (to) => { window.toMini = String(to); }"), { act: 'key', key: 'm' }, ...rest(2), { act: 'run', js: "return JSON.stringify({ address: decodeURIComponent(window.toMini.replace(/^[^#]*#/, '')) });" }];
+  const M = [run("window.toMini = ''; location.assign = (to) => { window.toMini = String(to); }"), { act: 'key', key: 'm' }, ...rest(2), { act: 'run', js: "return JSON.stringify({ address: decodeURIComponent(window.toMini.replace(/^[^#]*#/, '')), bar: decodeURIComponent(location.hash.replace(/^#/, '')) });" }];
   for (const [dir, hand, says] of [['orbit.5', flick(-0.1, -0.13), 'spin'], ['orbit.5', drag(0.1, 0.12), 'orbit.5']]) {
-    const [there, here] = await walk(`k=532&print=chain&dir=${dir}&play=1`, hand, rest(200), M, run("o.setMain('surface')"), rest(30), M), [a, b] = [there, here].map((s) => (word(s, 'way') ?? '').split('_').map(Number));
-    assert.deepEqual([there, here].map((s) => [word(s, 'dir'), word(s, 'play')]), [[says, '1'], [says, '1']], JSON.stringify([there, here])); assert.ok(a.length === 3 && b.length === 3 && a.every((v, i) => Math.abs(v - b[i]) < 1e-6), `${dir}: ${b} from the Surface, and ${a} from the Pattern`);
+    const [there, here] = await walk(`k=532&print=chain&dir=${dir}&play=1`, hand, rest(200), M, run("o.setMain('surface')"), rest(40), M), [again] = await walk(here.bar, M), way = (s) => (word(s, 'way') ?? '').split('_').map(Number); assert.match(here.bar, /tab=surface/);
+    for (const s of [there, here, again]) { assert.deepEqual([word(s, 'dir'), word(s, 'play')], [says, '1'], JSON.stringify(s)); const a = way(there), b = way(s); if (s !== again || word(here.bar, 'way')) assert.ok(b.length === 3 && a.every((v, i) => Math.abs(v - b[i]) < 1e-6), `${dir}: ${b} from the Surface, and ${a} from the Pattern`); }
   }
 });
