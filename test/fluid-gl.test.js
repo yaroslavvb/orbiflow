@@ -2811,7 +2811,8 @@ test('P0-A3/A4/A5: one-time sRGB FBO probe, parallel idle lazy shader warmup, an
     assert.deepEqual([rounds(), drawsByTag.get('PRESSURE_FS')], [5, 3], 'Tier 1 retains pressure cap');
     assert.equal(drawsByTag.get('MACCORMACK_DYE_FS') || 0, 0, 'Tier 1 retains semilag');
 
-    // Idle warmup begins only the 3 hold programs, deferring the
+    // Idle warmup begins only the 3 hold programs, and behind them the 3 of the ink that a closed figure of the plane wears on a card of the first class (its first
+    // picture began them until Thu 31 Dec 2026), deferring the
     // 5 unused flag-off fallbacks (cw-13: splatVelP, splatDyeP, clearP, seepDyeP, displayHP)
     // via KHR_parallel_shader_compile without touching LINK_STATUS.
     // (syncDyeP was a fourth until Wed 23 Dec 2026: it is one of the first picture's since)
@@ -2822,7 +2823,7 @@ test('P0-A3/A4/A5: one-time sRGB FBO probe, parallel idle lazy shader warmup, an
       begun.push(env.events.programsCompiled - was);
       was = env.events.programsCompiled;
     }
-    assert.equal(begun.join(' '), '1 1 1 0 0 0 0 0 0', 'cw-13: begins only the 3 hold programs at idle, skipping the 5 flag-off fallbacks');
+    assert.equal(begun.join(' '), '1 1 1 1 1 1 0 0 0', 'cw-13: begins only the 3 hold programs and the 3 of the worn ink at idle, skipping the 5 flag-off fallbacks');
     assert.equal(linkStatusCalls, linksBeforeIdle, 'does not call LINK_STATUS while queued');
 
     // While COMPLETION_STATUS_KHR is false, subsequent idle frames never query LINK_STATUS

@@ -5,6 +5,7 @@ import { asBall } from './chart-kinds.js';
 import { flag } from './flags.js';
 import * as fluidPlan from './plan-fluid.js';
 import { turnsOf, forgetTurns, nameOfTexts } from './first-draw.js';
+import { theLine } from './card-line.js';
 import { metBefore, theLinks } from './card-programs.js';
 import { QUAD_VS, stageProgramSpec, stageProgramSpecs, finalizeStagedProgram, cleanupStagedPrograms, compileProgramBatch, deletePrograms, isLinked, withFacts } from './gl-utils.js';
 import { atOneScale } from './fluid-shaders-common.js';
@@ -29,6 +30,9 @@ import { INK_H_VS, INK_H_FS, INK_H_RIBBON_VS, INK_H_RIBBON_FS, INK_E_VS, INK_E_F
 import { firstDrawsOf, isMetWith } from './fluid-gl-warm.js';
 import { firstUse } from './fluid-gl-first.js';
 import { holdOf } from './fluid-gl-film.js';
+import { WORN } from './fluid-gl-splats.js';
+import { givesInk } from './plan-surface.js';
+import { begunLate } from './rhythm.js';
 import { ROWS_VS } from './fluid-piece-rows.js';
 import { BLOOM_PROGRAMS } from './fluid-bloom-gl.js';
 import { shaderCompile } from './shader-compile.js';
@@ -51,7 +55,7 @@ const SPECS = {
   batchSplatDyeP: [QUAD_VS, BATCH_SPLAT_DYE_FS, { splat: true, into: 'dye' }],
   inkHP: [INK_H_VS, INK_H_FS, { wall: true, into: 'ink', label: 'fluid-gl ink H' }],
   inkEP: [INK_E_VS, INK_E_FS, { into: 'ink', label: 'fluid-gl ink E' }],
-  // (the same with the streams as ribbons, for a figure that wears the ink, and the two that carry such an ink: made when one first does. fluid-gl-splats.js, wornPrograms)
+  // (the same with the streams as ribbons, for a figure that wears the ink, and the two that carry such an ink. fluid-gl-splats.js, wornPrograms)
   'ink.ribbon': [INK_H_RIBBON_VS, INK_H_RIBBON_FS, { wall: true, into: 'ink', label: 'fluid-gl ink H, ribbons' }],
   'ink.carry': [ROWS_VS, ADVECT_DYE_MIDWAY_FS, { into: 'dye' }],
   'ink.mend': [ROWS_VS, MACCORMACK_DYE_MIDWAY_FS, { into: 'dye' }],
@@ -172,6 +176,8 @@ export function installPrograms(ctx) {
   const warmFallbackSplat = () => !isTouch && !flag('fluid.batchSplat');
   const warmFallbackFuse = () => !isTouch && !flag('fluid.fusePasses');
   const warmFallbackShutter = () => !isTouch && !flag('fluid.fastShutter');
+  /** May a closed figure wear that piece with an ink of its own (torus-print.js, inkAsked)? */
+  const canBeWorn = (d) => d?.kind === 'H' && !d.tc && givesInk(ctx.dev, begunLate());
   /** The programs that are begun at idle, one after another, or by whoever asks first. */
   const LAZY_WARM_LIST = [
     // (the light of the ink, for the first hyperbolic piece after a flat one: the rest of what that one is drawn with is put off and begun
@@ -186,6 +192,8 @@ export function installPrograms(ctx) {
     // (those of both kinds of piece: the first hyperbolic one after a flat one finds its own there)
     ...[...FAR.E, ...FAR.H].map((key) => ({ key, when: (d) => ctx.farOn && !!FAR[d?.kind] })),
     ...[...new Set([...FILM.E, ...FILM.H])].map((key) => ({ key, when: (d) => hasTurn(d) && FILM[d.kind].includes(key) })),
+    // (last, for one press alone has a use for them: until Thu 31 Dec 2026 they were begun as the Surface first wore the Jets, among the dearest pictures there are)
+    ...WORN.map((key) => ({ key, when: canBeWorn })),
   ];
   const notNow = (entry) => !!entry.when && !entry.when(ctx.currentDomain);
 
@@ -375,10 +383,10 @@ export function installPrograms(ctx) {
   /**
    * The same for one that a picture can wait for: null until the card has linked it and has drawn with it once in each of its ways
    * (first-draw.js), so that no frame waits for either; and null where the card will not have it. One is begun in a frame. (A card
-   * that does not say when a program is linked makes one in a frame, and no more. Without asyncCompile it is made at once.) `ahead`: as mayBegin has it.
+   * that does not say when a program is linked makes one in a frame, and no more. Without asyncCompile it is made at once.) `ahead`: as mayBegin has it. And nothing of it in the first pictures of a press (card-line.js, hush).
    */
   function waitedProgram(key, ahead = 0) {
-    if (programs[key] || refused.has(key) || gone()) return programs[key] || null;
+    if (programs[key] || refused.has(key) || gone() || theLine.isHushed()) return programs[key] || null;
     const turns = ctx.asyncCompile ? turnsOf(ctx.gl) : null;
     if (turns?.busy()) return null;
     let it = lazyPending.find((x) => x.key === key);
