@@ -1072,7 +1072,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   }
   /**
    * Why has a print that stands been painted once more (fine-coat.js, ONCE_MORE)? 'chosen': something else is chosen, and its points and lines, and the cut to come, are lit in it. 'by hand': somebody has pressed or turned something since. 'as it is': the Pattern has been
-   * painted over a program's first draw, and nobody has asked for more (page-disc.js, onShadersReady). 'alone': the page has asked for it, and has not said why. And 'going on': it does not stand, for the things of a drawing move by themselves.
+   * painted over a program's first draw, and nobody has asked for more (page-disc.js, onShadersReady). 'alone': the page has asked for it, and has not said why. And 'going on': it does not stand, for the things of a drawing move by themselves, or it is another drawing by now.
    */
   let chosen = [], comes = false, goes = false, wentAt = -Infinity;    // (comes: it is to be painted as it is;  goes: it has gone on by itself;  wentAt: when the pattern went by in the small pane last)
   /** So long after a slide, ms, the small pane is painted for it still: the pattern sharp where it has come to stand, and its names as they settle there (page-lod.js, NAME_REST). */
@@ -1447,7 +1447,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     reset, paint, paintsApart, unfold, changes, chart, through, painterCame, warms,
     /** Is the Pattern about to be painted once more as it stands, and for nothing else? */
     comesAgain: (is) => { comes = is; },
-    /** The print goes on by itself, as a drawing does in which something moves: the next picture is another one. What was painted sharp shows the moment in which it was stopped. */
+    /** The next picture is another one: the print goes on by itself, as a drawing does in which something moves, or something of it has been undone. What was painted sharp shows it as it was. */
     goesOn: () => { goes = true; },
     inkAsked,
     flowPlace, isFinerThere,

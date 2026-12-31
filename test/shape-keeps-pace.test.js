@@ -110,6 +110,11 @@ test('so has one in Draw while something of the drawing moves, and under a drawi
     page().setMain('surface');
     await some(200);
     assert.doesNotMatch(await some(40), /#/, `${tell}: nothing moves in it`);
+    // (what is undone goes from the shape at once, as it goes from the Pattern, and not when the sharp pictures are painted the next time)
+    const had = [];
+    page().drawDo('undo');
+    for (let i = 0; i < 90; i++) { await step(); had.push(sharp()); }
+    assert.deepEqual([had[2], had.at(-1)], [false, true], `${tell}: a stroke is undone, and then the shape is sharp again`);
     closePage();
   }
 });

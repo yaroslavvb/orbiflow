@@ -600,8 +600,8 @@ export function createDrawView(deps) {
     },
     /** What is under the hand, to draw with the rest (see `state`, live), or null. */
     setLive: (l) => { state.live = l; shownKey = ''; if (on && !(baked > 0) && held !== null) draw(); },
-    /** Something changed that the loop would not see by itself (a paused picture, a new drawing, the theme). */
-    touch: () => { touches++; copiesKey = ''; reachKey = ''; shownKey = ''; stillKey = ''; tiles.forget(); pole.forget(); forgetGround(); if (on && !(baked > 0)) draw(); },
+    /** Something changed that the loop would not see by itself (a paused picture, a new drawing, the theme). (And a shape that wears the drawing is told, or what is undone beside the scissors stood on it for a second more) */
+    touch: () => { touches++; copiesKey = ''; reachKey = ''; shownKey = ''; stillKey = ''; tiles.forget(); pole.forget(); forgetGround(); if (on) deps.onAnother?.(); if (on && !(baked > 0)) draw(); },
     /**
      * For the hand: the piece and its frames as they are now, { kind, set, locate, sig (the surface's name, whatever
      * its shape), base, tc, loop, toPiece(p) (a point of the picture as a point of the piece's frame), scaleAt(p)
