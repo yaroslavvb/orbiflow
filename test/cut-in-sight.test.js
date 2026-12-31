@@ -31,6 +31,18 @@ test('and on a shape that a hand has slid, where the one way is longer than the 
   assert.ok(far > 8, `${far} of them are the longer`);
 });
 
+test('whichever of the two is chosen first it is the same loop, and one that winds about another end is passed over for the one in sight', () => {
+  // (2225 slid by an eighth of a turn along its cut about P and Q: from P to R the page tried the next in length alone, which winds about Q, and stayed with the loop on the back; from R to P it found the one over the front)
+  for (const [sig, eye, pairs] of [['2225', HOME, ['02', '13']], ['222i', HOME, ['01', '02', '23']], ['22222', BACK, ['14']]]) {
+    const S = open(sig, eye).choose('0', '1').cut().slide({ tw: 0.13, len: 3 }).join();
+    for (const [a, b] of pairs) {
+      const [one, two] = [[a, b], [b, a]].map((ends) => { const loop = S.choose(...ends).offered(), seen = seenOf(loop, S); S.choose(...ends); assert.equal(S.page.choice.sel.length, 0); return { at: at3(loop.x), seen }; });
+      for (const { seen } of [one, two]) assert.ok(seen > 0.15, `${sig}, ${a} and ${b}: ${seen.toFixed(2)} of the loop faces the eye`);
+      assert.ok(off(one.at, two.at) < 0.03 * S.figure.size, `${sig}: ${a} and ${b} and the other way round`);
+    }
+  }
+});
+
 test('and along the loop that is offered they are cut', () => {
   for (const [sig, a, b, eye] of [['2223', '0', '2', HOME], ['2223', '1', '3', HOME], ['2223', '0', '2', BACK], ['222i', '1', '3', HOME], ['222f', '1', 'a', HOME], ['22222', '2', '4', BACK], ['222222', '1', '4', BACK], ['3333', '1', '3', BACK]]) {
     const S = open(sig, eye).choose(a, b), loop = S.offered(), far = off(at3(loop.x), S.cut().lips()) / S.figure.size;
@@ -60,13 +72,13 @@ test('the loop keeps its side while the shape is turned or a slider is drawn, a 
   assert.equal(S.page.choice.over, side); assert.ok(apart(S.offered(), was) < 0.25, 'a slider is drawn');
   // (2223 from behind: the loop about P and R is the other one. A third end that is tapped and taken back, for two taps are a zoom, leaves it there)
   const Z = open('2223', BACK).choose('0', '2'), loop = Z.offered();
-  assert.equal(Z.page.choice.over, true);
-  const back = Z.tap('1'); assert.equal(Z.page.choice.over, false, 'two that stand beside each other have one way');
-  back(); assert.equal(Z.page.choice.over, true); assert.ok(apart(Z.offered(), loop) < 1e-6);
+  assert.equal(Z.page.choice.over, 1);
+  const back = Z.tap('1'); assert.equal(Z.page.choice.over, 0, 'two that stand beside each other have one way');
+  back(); assert.equal(Z.page.choice.over, 1); assert.ok(apart(Z.offered(), loop) < 1e-6);
   const words = Z.words(); assert.match(words, /&s=02~(&|$)/);
   const again = scissorsOn(words, HOME); assert.ok(apart(again.offered(), loop) < 1e-3, 'the page of its address offers the same');
   assert.equal(again.words().match(/&s=[^&]*/)[0], '&s=02~');
   assert.ok(off(again.cut().lips(), Z.cut().lips()) < 0.01 && !/&s=/.test(Z.words()), 'and cuts there');
   // (an address of before says no side, and offers what it did)
-  const old = scissorsOn('k=2223&tab=surface&dec=1&s=13', HOME); assert.equal(old.page.choice.over, false); assert.ok(seenOf(old.offered(), old) < 0.01);
+  const old = scissorsOn('k=2223&tab=surface&dec=1&s=13', HOME); assert.equal(old.page.choice.over, 0); assert.ok(seenOf(old.offered(), old) < 0.01);
 });

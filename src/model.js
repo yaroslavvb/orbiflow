@@ -351,8 +351,8 @@ export function canCutM(m, x, y) {
   return canCut(m.st, x, y);
 }
 
-/** What Cut would do with x and y: { ok, why } or { ok: true, a, b, line | (p, t), len }, in the picture's coordinates. other: the cut over the other side of the shape, where there are two (carve.js, Two ways). */
-export function preview(m, x, y, other = false) {
+/** What Cut would do with x and y: { ok, why } or { ok: true, a, b, line | (p, t), len }, in the picture's coordinates. other: the cut that goes another way, by its number (carve.js, Two ways). */
+export function preview(m, x, y, other = 0) {
   const can = canCutM(m, x, y);
   if (!can.ok) return { ok: false, why: can.why };
   try {
@@ -380,7 +380,7 @@ function takeState(m, st, fresh = false) {
   if (fresh && m.kind === 'H' && geo) tcCutAnew(was, geo.M, st, m.geo.M); else tcStandAgain(st, tcStanding(was));
 }
 /** Make the cut. Returns { id, fresh }; throws with a reason when it cannot be made. (other: as in preview) */
-export function doCut(m, x, y, other = false) {
+export function doCut(m, x, y, other = 0) {
   if (m.kind === 'B' || m.kind === 'S' || (m.kind === 'E' && m.euclid)) {
     throw new Error('doCut: ' + canCutM(m, x, y).why);
   }
@@ -781,13 +781,22 @@ const r3 = (x) => String(Math.round(x * 1e3) / 1e3);
  */
 export const wentWord = ({ st }) => Object.values(st.cuts ?? {}).reduce((word, x) => x.from || word, '');
 /** (one that nobody has made, and of which no shape has said how it is wound, is as the surface opens: with the Pattern alone in front there is no shape yet) */
-const isSlid = (x, { tw, len } = {}) => { const tw0 = x.tw0 ?? tw, len0 = x.len0 ?? len; return Math.abs(x.tw - tw0) > 1e-4 || Math.abs(x.len - len0) > 1e-4; };
-/** That word for a cut about x and y of the shape m, over that side of it; '' where nothing has been slid in the piece that the two are ends of. (Nor may the shape have been cut before, where there are two ways: which of them is the first goes by the hexagons that it has then) */
+const isSlid = (x, opens = {}) => Math.abs(x.tw - (x.tw0 ?? opens.tw)) > 1e-4 || Math.abs(x.len - (x.len0 ?? opens.len)) > 1e-4;
+/** Is the surface cut as it opens, wherever its sliders stand? */
+const isCutAsOpened = (m) => samePants(m.st.pants, asOpened(m).pants);
+/** The cuts that a hand has slid, of the piece that the two are ends of. */
+function slidAbout(m, x, y) {
+  const { ok, piece, P } = canCut(m.st, x, y), opens = isCutAsOpened(m) ? asOpened(m).cuts : {};
+  return ok ? P.list[piece].pants.flatMap((p) => m.st.pants[p]).filter(({ c }) => c !== undefined && isSlid(m.st.cuts[c], opens[c])).map(({ c }) => m.st.cuts[c]) : [];
+}
+/** Does a hidden cut lean that lies in it? The ways round the two are not as long as each other by twos then (carve.js, Two ways). A cut on its border turns it as it is. */
+export const leansAbout = (m, x, y) => slidAbout(m, x, y).some((c) => !c.vis);
+/** That word for a cut about x and y of the shape m, that way round them; '' where nothing has been slid in the piece that the two are ends of. (Nor may the shape have been cut before, where there are two ways: which of them is the first goes by the hexagons that it has then. And a longer way is told always) */
 function wayTo(m, x, y, other, way) {
-  const had = wentWord(m), { piece, P } = canCut(m.st, x, y), ends = P.list[piece].pants.flatMap((p) => m.st.pants[p]), opens = asOpened(m), isAsOpened = samePants(m.st.pants, opens.pants);
-  if (!had && (isAsOpened || !way) && !ends.some((e) => e.c !== undefined && isSlid(m.st.cuts[e.c], isAsOpened ? opens.cuts[e.c] : undefined))) return '';
+  const had = wentWord(m);
+  if (!had && way !== -2 && (isCutAsOpened(m) || !way) && !slidAbout(m, x, y).length) return '';
   const [, p, c] = /&p=([^&]*)&c=([^&]*)/.exec(encode(m));
-  return [p, c, windingWord(m.st), chosenWords(m, [x, y]) + (other ? '~' : ''), ...(had ? [had] : [])].join();
+  return [p, c, windingWord(m.st), chosenWords(m, [x, y]) + '~'.repeat(other), ...(had ? [had] : [])].join();
 }
 /** The shape before that cut of m, and cut(): what the cut makes of it, in the words of m, whose cuts are numbered in the same order. Null where there is no such cut, or the word does not lead to m. */
 export function beforeCut(m) {
@@ -795,7 +804,7 @@ export function beforeCut(m) {
   if (ends.length !== 2) return null;
   return { before, cut() {
     const after = { ...before };
-    try { doCut(after, ...ends, s.endsWith('~')); } catch { return null; }
+    try { doCut(after, ...ends, /~*$/.exec(s)[0].length); } catch { return null; }
     const st = cloneState(after.st), ids = Object.keys(m.st.cuts).map(Number), to = new Map(Object.keys(st.cuts).map((id, i) => [Number(id), ids[i]]));
     if (to.size !== ids.length) return null;
     for (const e of st.pants.flat()) if (e.c !== undefined) e.c = to.get(e.c);

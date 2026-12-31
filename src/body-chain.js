@@ -200,7 +200,7 @@ function* search(home, model, steps, ends, homeEnds, isTold, pause) {
    * The state with that curve cut; null where the page refuses it. (It is known by the curves in the order they were cut: the page may refuse in one order what it
    * makes in another, and an address is to have the same body whatever was asked before.)
    */
-  function cutAlso(at, a, b, other) {
+  function cutAlso(at, a, b, other = 0) {
     if (left-- <= 0) return null;
     const pair = pairOf(a, b), word = at.word + ' ' + pair + (other ? '~' : '');
     if (made.has(word)) return made.get(word);
@@ -244,7 +244,7 @@ function* search(home, model, steps, ends, homeEnds, isTold, pause) {
     for (const { a, b, as: a2, cost: sum } of next.sort((p, q) => Math.round(1e9 * p.cost) - Math.round(1e9 * q.cost))) {
       if (done() || (best && sum >= best.cost)) return;
       yield* pause();
-      const to = cutAlso(at, a, b, isTold && st.cuts[steps[k].c].way < 0);
+      const to = cutAlso(at, a, b, isTold && st.cuts[steps[k].c].way < 0 ? 1 : 0);
       if (to) yield* go(k + 1, to, a2, new Map(ids).set(steps[k].c, { word: '(' + pairOf(a, b).replace(/\+/g, '&') + ')', id: to.ids.get(pairOf(a, b)) }), sum);
     }
   }

@@ -209,7 +209,7 @@ export const withoutFull = (search) => String(search || '').replace(/^\?/, '').s
 /** What is chosen, which picture is in front, and which of the page's panels are up. */
 function panelWords({ m, sel, over, mainTab, defaultTabOf, decomposing, aboutToken, toyAsked, toy, full, guestKind, zipPos, unfPos }, slid) {
   const words = [];
-  if (sel.length) words.push('s=' + chosenWords(m, sel) + (over && sel.length === 2 ? '~' : ''));   // (~: the loop about the two goes over the other side of the shape, carve.js, Two ways)
+  if (sel.length) words.push('s=' + chosenWords(m, sel) + (sel.length === 2 ? '~'.repeat(over || 0) : ''));   // (~: the loop about the two goes another way than the first, ~~ the one after that: carve.js, Two ways)
   if (mainTab !== defaultTabOf(m)) words.push('tab=' + mainTab);           // (a bare address has the pattern in front; of a bad orbifold, the surface)
   const d = decFlagOf(m, decomposing, sel.length > 0);
   if (d) words.push(d);
@@ -319,7 +319,7 @@ export function lookOf(hash, model, opts) {
     sv: /^[a-z][a-z0-9_-]{0,23}$/.test(q.get('sv') || '') ? q.get('sv') : '',
     g: q.get('g') || '',
     s: q.get('s') || '',
-    over: /~$/.test(q.get('s') || ''),
+    over: Math.min(9, /~*$/.exec(q.get('s') || '')[0].length),
     tabNamed: q.has('tab'),
     tab: q.has('tab') ? (q.get('tab') === 'surface' ? 'surface' : 'pattern') : defaultTabOf(model),
     // (Play does not go with the scissors on. So an address that plays and says nothing of them, as Orbiflow Mini writes it, opens without them. Until Tue 29 Dec 2026 it stood still on 22×, ××, ∗2222 and whatever else opens with them on)

@@ -40,7 +40,7 @@ export function scissorsOn(words, eye = HOME) {
   const body = (parts.body = createPageBody({ page, parts })), cuts = createPageCuts({ page, ask: { viewOf, isFeat: (e) => e.f !== undefined, fluidy: () => false, onBand: () => false }, parts });
   body.take(look);
   // (as page-load.js does)
-  page.choice.sel = chosenOf(m, look.s); if (look.over) page.choice.over = true; cuts.refreshPreview();
+  page.choice.sel = chosenOf(m, look.s); if (look.over) page.choice.over = look.over; cuts.refreshPreview();
   const S = {
     m, page, eye, get figure() { return figureOf(m); },
     /** The shape is drawn, as the stage draws it. */

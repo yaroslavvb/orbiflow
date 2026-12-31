@@ -21,7 +21,7 @@
 //     foresee(model, ends, over)  in steps: what `after` will ask for when the model as it stands is cut about these two ends. wordOf(model): what it is known by
 //     stand(apart, at)         how far the cuffs are out, 0 to 1, at that time: puts the points where they stand. true while a cut is on its way
 //     loopAbout(model, ends, over)  the loop that Cut would cut along, about two ends; none for fewer. choose(c): the cut whose card is chosen
-//     isOver(model, ends, eye) over: of the two ways round two ends (carve.js, Two ways) it is the other that is in sight, for an eye that way
+//     wayInSight(model, ends, eye)  over: of the ways round two ends (carve.js, Two ways) the one that is in sight, by its number, for an eye that way; 0, the first, where that one is, or none is
 //     wound                    of a figure just made: how its print is wound about the model's cuts (body-chain.js, windBy), for the page to know it by from then on
 //     twists(c)                the beads of its open cuts, that stand off from each other by the Twist, and the line across the cut c while its Twist is under the hand (body-twist.js)
 //     copyWord(), lieOn(word)  under "Time + Color": which copy of the pattern it lies on, for an address
@@ -39,7 +39,7 @@ import { createTwists, sharesOf, twistsAt } from './body-twist.js';
 import { isPillow, makingPillow, pillowWord } from './body-pillow.js';
 import { isTorus, makeTorus } from './body-torus.js';
 import { createRest, whole as atOnce } from './in-steps.js';
-import { doCut, makeModel, sigOf } from './model.js';
+import { doCut, leansAbout, makeModel, sigOf } from './model.js';
 import { cloneState, geometry } from './tree.js';
 import { wornShape, PAINTED } from './skin-sheet.js';
 import { tcEachNow, tcStandAgain, tcStanding } from './tc-kernel.js';
@@ -56,6 +56,8 @@ const NEAR_END = 1.15;
 const SEEN = 0.15;
 /** And it is over the other side of the shape, and does not wind about it, where it is no longer there than so many times the first. (Two such are as long on the shape, whatever has been slid. The next way about P and S of 2223, which stand beside each other, is 2.7 times as long, and comes round between the two.) */
 const WINDS = 1.4;
+/** So many of the longer ways are asked, on a shape that has been slid: of 188 that could be seen where the first could not the last was the fifth. (Each is a walk over the hexagons and a loop laid on the shape, five to ten ms) */
+const WAYS = 5;
 
 export const printedNow = (model, cell, hand = null) => figureOf(model)?.record(model, cell) ?? printedUnfold(model, cell, hand);
 /**
@@ -308,7 +310,7 @@ function* making(model, pause) {
     return cut.sides.filter((x) => open.includes(x.c)).map((x) => { const every = Math.max(1, Math.floor(x.rim.length / 48)); return { key: x.key, c: x.c, s: x.key.endsWith('-') ? 0 : x.key.endsWith('+') ? 1 : undefined, points: x.rim.filter((_, k) => k % every === 0).map((i) => [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]]) }; });
   }
   /** The loop that Cut would cut along, in dashes, each [[x, y, z], …]; [] where the page has no such cut. */
-  function loopAbout(now, ends, over = false) {
+  function loopAbout(now, ends, over = 0) {
     tell(now);
     const word = ends.length === 2 ? `${said}|${ends.map((e) => JSON.stringify(e)).join()}|${over}` : '';
     if (word !== loopFor) { loopFor = word; loop = ends.length === 2 ? loopOn(cut, now, ends, over) : null; token = {}; if (m) m.body = token; }
@@ -318,11 +320,14 @@ function* making(model, pause) {
    * Two ends that lie across from each other can be ringed over the front of the shape or over its back. Until Wed 30 Dec 2026 the page took the first of the two by its hexagons, whatever stood in front: on 2223 the loop about Q and S, both ways as
    * long, was the one about P and R on the back, and with Cut nothing opened that he could see.
    */
-  function isOver(now, ends, eye) {
+  function wayInSight(now, ends, eye) {
     const first = loopAbout(now, ends), one = first && facing(first, eye);
-    if (!first || one.seen >= SEEN) return false;
-    const other = loopAbout(now, ends, true), two = other && facing(other, eye);
-    return !!other && two.seen > Math.max(SEEN, 2 * one.seen) && two.long < WINDS * one.long;
+    if (!first || one.seen >= SEEN) return 0;
+    for (let n = 1, many = leansAbout(now, ...ends) ? WAYS : 1; n <= many; n++) {
+      const other = loopAbout(now, ends, n), two = other && facing(other, eye);
+      if (two && two.seen > Math.max(SEEN, 2 * one.seen) && two.long < WINDS * one.long) return n;
+    }
+    return 0;
   }
   /** Those dashes where the pieces stand now. */
   function dashes() {
@@ -353,7 +358,7 @@ function* making(model, pause) {
    * mesh is cut along each of its lines: a tenth to half a second, that a press of Cut had to wait for.
    */
   let ahead = null;
-  function* foresee(model, [a, b], over = false) {
+  function* foresee(model, [a, b], over = 0) {
     const before = still(model), now = { ...before }, from = wordOf(before), pause = createRest(), of = body;
     try { doCut(now, a, b, over); } catch { return null; }
     // (a cut that was there and not shown is one line more in the mesh, of the body as it is)
@@ -390,7 +395,7 @@ function* making(model, pause) {
   }
 
   const figure = {
-    id, home, size, stance, wound: body.wound, record, cutAs, stand, cuffs, marks, hides, hit, rims, loopAbout, isOver, dashes, arcs, twists, choose, after, foresee, whole, formOf,
+    id, home, size, stance, wound: body.wound, record, cutAs, stand, cuffs, marks, hides, hit, rims, loopAbout, wayInSight, dashes, arcs, twists, choose, after, foresee, whole, formOf,
     /** lieOn(word): it lies on the copy that an address says, or as it lay for one that says none (''); or anew (null: the scissors are put away, and the shape is kept for their next press). */
     copyWord, lieOn(word) { due = word === null ? { bare: isBare } : word ? { value: word.replace('_', '|') } : { asEver: true }; inPatches = false; said = ''; },
     /** Does it go with this model as it stands? (One that was cut or joined with no word to the figure has another body.) */
