@@ -210,3 +210,15 @@ test('and at a part of its round a scroll of Mini is as full as one of the full 
     isFull.forEach((full, i) => { const u = (long[i] + 0.19) / (long.at(-1) + 0.38); if (Math.min(Math.abs(u - from), Math.abs(u - to)) > 0.03) assert.equal(full, u > from && u < to, `at ${phase.toFixed(2)} of its round, ${u.toFixed(2)} along: from ${from.toFixed(2)} to ${to.toFixed(2)} is full`); });
   }
 });
+
+// ---- a rosette of many pieces, on which the full app has none of Mini's prints
+
+test('"Full" from a rosette of more than twelve pieces that was brought nearer opens on all of the ring that the full app has there, and any other rosette as near as it was', () => {
+  for (const [sig, isMany] of [['*7.', true], ['*8.', true], ['.13.', true], ['*20.', true], ['*6.', false], ['.12.', false], ['5.', false]]) for (const [zoom, ring] of [[2.3, 1], [0.6, 0.6]]) {
+    // (the page's load is told of the print by a name that it has)
+    const app = mini(`#k=${sig}&print=pebbles`), was = app.eye.pose().zoom; app.eye.zoom(zoom, [W / 2 + 200, H / 2]); app.step();
+    const S = full(new URL(app.fullAddress()).hash.slice(1)), { patZoom } = S.page.view, { off } = S.disc.placed();
+    assert.ok(Math.abs(patZoom - (isMany ? ring : zoom)) < 2e-3, `${sig}, ${zoom} times ${was}: ${patZoom}`);
+    if (isMany) assert.deepEqual(off, [0, 0], sig);
+  }
+});

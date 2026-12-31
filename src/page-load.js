@@ -273,6 +273,9 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     parts.meters.governor.resetWindow();
     parts.meters.governor.suppressMotionAdaptation(1500);
     letGo(look, card);
+    // (a rosette of more than twelve pieces has none of the prints that flow, and none laid piece by piece: in their place it has the Scrolls, on a ring as far out as they need. An address that was made for one of those and nearer, as "Full" of Orbiflow Mini
+    //  writes it there, opens on all of that ring. Until Wed 30 Dec 2026 it opened on the empty middle)
+    if (look?.named && isRosette(model) && noPrintOn(model, look.print) && defaultPrintOf(model) === FIGURE_PRINT) look = { ...look, zoom: Math.min(1, look.zoom), viewOffset: [0, 0] };
     takePath(look, model);
     const surfaceWas = page.view.m ? sigText(page.view.m) : null;
     if (look?.colorPerm) model.st.colorPerm = look.colorPerm;
