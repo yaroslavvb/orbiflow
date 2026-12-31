@@ -82,7 +82,7 @@ export function createPlayStop({ deps, state, view, meters, syncGo }) {
 
   /**
    * On a ball the path's angle may mean another way by now than the one that it was on: while it is still led over to that, and where a way from center to center has come to lie within a degree of the point of the compass by which it went straight. One that a hand has turned aside
-   * goes by that angle from there, as in a link (play-way-angle.js). It is kept with how the ball stood in the last picture of Play: another view may have been taken before Play is put down, and Mercator's strip and Lee's triangle have the ball stand otherwise. What Play does on a map
+   * goes by that angle from there, as in a link (play-way-angle.js). It is kept with how the ball stood in the last picture of Play: another view may have been taken before Play is put down, and Lee's triangle has the ball stand otherwise. What Play does on a map
    * of the ball changes nothing of it: he comes back to the globe, and that goes on as it went.
    */
   function keepWay(q, m) {

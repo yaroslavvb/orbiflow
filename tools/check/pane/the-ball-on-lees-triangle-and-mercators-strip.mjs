@@ -8,6 +8,8 @@ import { here, section, browser, errors, ok, waitFrames, openBare, baseFor, rest
 // visualizations which, lay out the three-dimensional ball onto a sphere, onto a plane"; Tue 15 Dec, 14:10, "I still don't
 // have a mercator view for spherical orbifolds"; Sat 19 Dec, 22:52, "also add some extra ones, like the Mercator projection".
 // Built on Sun 13 Dec 2026 on a branch and laid on the page as it is on Tue 22 Dec (src/sphere-sheet.js).
+/** How a link says the ball whose axis is upright: of 532 that of its fives, and of a ball with one axis that one. */
+const UPRIGHT = { 532: '-0.2201396_0.0299124_-0.2221015_0.949376', axial: '-0.5_-0.5_-0.5_0.5' };
 const BALLMAPS = {
   charts: ['lee', 'mercator'],
   screens: () => pickDevices('laptop,ipad-chrome,pixel-10'),
@@ -95,13 +97,14 @@ section('his note of Sat 12 Dec 2026, 21:42 ("I kind of like the Pierce Quincunc
     const SIDE = 6.869261369, ROW = SIDE * Math.sqrt(3) / 2, rows = [];
     const CASES = [
       // [surface, sheet, slides that are its own, one that is not, the turn (degrees) and the point it goes about, the print]
+      // (on Mercator's strip the ball stands as on the globe since Wed 30 Dec 2026, his word; with its axis upright it is a frieze there, as the links say that were made while the strip opened so)
       // (Draw held still: a wheel that stood on the edge of the first copy of the ball had three spokes of five, and the one a
       //  slide away all of them: Tue 22 Dec 2026. Torn so, 0.24 to 0.31% of the picture differs, and none of it now)
       ['532', 'lee', [[SIDE / 2, 0], [SIDE / 4, ROW / 2], [SIDE, 0]], [0.9, 0.4], [60, [SIDE / 4, 0]]],
       ['*432', 'lee', [[SIDE / 2, 0], [-SIDE / 4, ROW / 2]], [0.9, 0.4], [120, [0, -ROW / 6]]],
-      ['532', 'mercator', [[2 * Math.PI / 5, 0], [4 * Math.PI / 5, 0]], [0.5, 0], [180, [0, 0]]],
-      ['22(7)', 'mercator', [[2 * Math.PI / 7, 0]], [0.5, 0], [180, [0, 0]]],
-      ['532', 'mercator', [[2 * Math.PI / 5, 0], [4 * Math.PI / 5, 0]], [0.5, 0], [180, [0, 0]], 'draw&paused=1'],
+      ['532', `mercator&v=${UPRIGHT['532']}`, [[2 * Math.PI / 5, 0], [4 * Math.PI / 5, 0]], [0.5, 0], [180, [0, 0]]],
+      ['22(7)', `mercator&v=${UPRIGHT.axial}`, [[2 * Math.PI / 7, 0]], [0.5, 0], [180, [0, 0]]],
+      ['532', `mercator&v=${UPRIGHT['532']}`, [[2 * Math.PI / 5, 0], [4 * Math.PI / 5, 0]], [0.5, 0], [180, [0, 0]], 'draw&paused=1'],
       ['532', 'lee', [[SIDE / 2, 0], [SIDE / 4, ROW / 2]], [0.9, 0.4], [60, [SIDE / 4, 0]], 'draw&paused=1'],
     ];
     for (const [sig, chart, own, not, [deg, about], print = 'pebbles'] of CASES) {
@@ -130,9 +133,9 @@ section('his note of Sat 12 Dec 2026, 21:42 ("I kind of like the Pierce Quincunc
         }
         return { same, other, turned: off / n, n };
       }, { own, not, deg, about, near });
-      rows.push({ what: `${sig} on ${chart}`, ok: got.same.every((x) => x < 0.001) && got.other > 0.1 && got.turned < 0.01 && got.n > 800, said: `${sig}, ${chart}, ${print}: slid by its own ${got.same.map((x) => (100 * x).toFixed(2) + '%').join(', ')} of the picture differs, by another ${(100 * got.other).toFixed(0)}%, turned by ${deg}° ${(100 * got.turned).toFixed(2)}%` });
+      rows.push({ what: `${sig} on ${chart.split('&')[0]}`, ok: got.same.every((x) => x < 0.001) && got.other > 0.1 && got.turned < 0.01 && got.n > 800, said: `${sig}, ${chart.split('&')[0]}, ${print}: slid by its own ${got.same.map((x) => (100 * x).toFixed(2) + '%').join(', ')} of the picture differs, by another ${(100 * got.other).toFixed(0)}%, turned by ${deg}° ${(100 * got.turned).toFixed(2)}%` });
     }
-    ok(rows.every((r) => r.ok) && rows.length === CASES.length, 'the surface\'s motions are the sheet\'s: the picture of 532 and of ∗432 on Lee\'s triangle comes back when it is slid half a side and when it is turned by 60 and by 120 degrees, and on Mercator\'s strip 532 five times to a turn and 22(7) seven times; slid by anything else it does not', rows.map((r) => r.said).join('; '));
+    ok(rows.every((r) => r.ok) && rows.length === CASES.length, 'the surface\'s motions are the sheet\'s: the picture of 532 and of ∗432 on Lee\'s triangle comes back when it is slid half a side and when it is turned by 60 and by 120 degrees, and on Mercator\'s strip, its axis upright, that of 532 five times to a turn and of 22(7) seven times; slid by anything else it does not', rows.map((r) => r.said).join('; '));
     await ctx.close();
   }
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
@@ -294,6 +297,8 @@ section('his note of Sat 12 Dec 2026, 21:42, two more flat maps of the ball: und
     const st = () => P.evaluate(() => { const s = window.orbiflow.model().st; return { view: s.view.map((v) => +v.toFixed(6)).join(), pan: s.peircePan.map((v) => +v.toFixed(5)).join(), chart: window.orbiflow.state().chart, address: window.orbiflow.state().address }; });
     const to = async (c) => { await P.evaluate((c) => window.orbiflow.setChart(c), c); await rest(P); };
     const slide = async (dx, dy) => { const b = await BALLMAPS.pane(P), x = b.x + b.w / 2, y = b.y + b.h / 2; await P.mouse.move(x, y); await P.mouse.down(); await P.mouse.move(x + dx, y + dy, { steps: 5 }); await P.waitForTimeout(200); await P.mouse.up(); await rest(P); };
+    // (Mercator's strip has the ball as the globe has it since Wed 30 Dec 2026, "I like the mini choice, make it backport the Mini choice back to full": only the slide is its own)
+    await to('mercator'); const bare = await st(); await to('globe');
     await slide(90, 40); const globe = await st();
     await to('lee'); const lee0 = await st(); await slide(70, -50); const lee = await st();
     await to('mercator'); const merc0 = await st(); await slide(-120, 30); const merc = await st();
@@ -301,10 +306,10 @@ section('his note of Sat 12 Dec 2026, 21:42, two more flat maps of the ball: und
     const back = {};
     for (const [k, a] of [['lee', lee.address], ['mercator', merc.address]]) { const { ctx: cx, page: Q } = await openBare(contextOf(pickDevices('ipad-chrome')[0]), a); await rest(Q); back[k] = await Q.evaluate(() => { const s = window.orbiflow.model().st; return { view: s.view.map((v) => +v.toFixed(6)).join(), pan: s.peircePan.map((v) => +v.toFixed(5)).join(), address: window.orbiflow.state().address }; }); await cx.close(); }
     const close = (a, b) => a.split(',').every((v, i) => Math.abs(v - b.split(',')[i]) < 2e-5);
-    ok(!/(^|&)v=/.test(lee0.address) && !/(^|&)v=/.test(merc0.address) && lee0.pan === '0,0' && merc0.pan === '0,0' && lee.pan !== '0,0' && merc.pan !== '0,0'
-      && globe2.view === globe.view && lee2.view === lee.view && lee2.pan === lee.pan && merc2.view === merc.view && merc2.pan === merc.pan
+    ok(!/(^|&)v=/.test(lee0.address) && !/(^|&)v=/.test(bare.address) && lee0.pan === '0,0' && merc0.pan === '0,0' && lee.pan !== '0,0' && merc.pan !== '0,0'
+      && merc0.view === globe.view && merc.view === globe.view && globe.view !== bare.view && lee.view !== globe.view && globe2.view === globe.view && lee2.view === lee.view && lee2.pan === lee.pan && merc2.view === merc.view && merc2.pan === merc.pan
       && close(back.lee.view, lee.view) && close(back.lee.pan, lee.pan) && back.lee.address === lee.address && close(back.mercator.view, merc.view) && close(back.mercator.pan, merc.pan) && back.mercator.address === merc.address,
-      'the globe turned by a hand, then the one sheet and the other, each slid: each opens as it stands by itself, with nothing of it in the address; each is as it was left when it comes back, the globe too; and an address opens the sheet where it stood', `(${lee.address}; ${merc.address}; the globe ${globe2.view === globe.view ? 'as it was' : 'MOVED'}; Lee's ${lee2.pan === lee.pan ? 'as it was' : `at ${lee2.pan} for ${lee.pan}`}; Mercator's ${merc2.pan === merc.pan ? 'as it was' : `at ${merc2.pan} for ${merc.pan}`}; opened: ${back.lee.pan}; ${back.mercator.pan})`);
+      'the globe turned by a hand, then the one sheet and the other, each slid: Lee\'s opens as it stands by itself and Mercator\'s has the ball as the globe has it, and as they open an address says nothing of it; each is as it was left when it comes back, the globe too; and an address opens the sheet where it stood', `(${lee.address}; ${merc.address}; the globe ${globe2.view === globe.view ? 'as it was' : 'MOVED'}; Lee's ${lee2.pan === lee.pan ? 'as it was' : `at ${lee2.pan} for ${lee.pan}`}; Mercator's ${merc2.pan === merc.pan ? 'as it was' : `at ${merc2.pan} for ${merc.pan}`}; opened: ${back.lee.pan}; ${back.mercator.pan})`);
     await ctx.close();
   }
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
@@ -312,10 +317,11 @@ section('his note of Sat 12 Dec 2026, 21:42, two more flat maps of the ball: und
 
 section('his note of Sat 12 Dec 2026, 21:42, two more flat maps of the ball: under Time + Color a generator that turns the ball about the axis of Mercator\'s strip is shown on it, by the step it takes', async () => {
   // (332 beside them has a generator whose centre is on the strip; 532 has no offsets, and so no row to point at.
-  // Its centre is an end of the strip, which is nowhere: on 22, 55 and 3x, whose one generator it is, the picture lit nothing)
+  // Its centre is an end of the strip, which is nowhere: on 22, 55 and 3x, whose one generator it is, the picture lit nothing.
+  // So it is where the ball has its axis upright, as the strip had it until Wed 30 Dec 2026, and as a hand can turn it)
   const err0 = errors.length, got = [];
   for (const sig of ['22', '55', '3x', '332']) {
-    const { ctx, page: P } = await openBare({ viewport: { width: 1280, height: 860 } }, `k=${sig}&chart=mercator&print=jets`);
+    const { ctx, page: P } = await openBare({ viewport: { width: 1280, height: 860 } }, `k=${sig}&chart=mercator&print=jets${sig === '332' ? '' : `&v=${UPRIGHT.axial}`}`);
     await rest(P);
     await P.evaluate(() => window.orbiflow.tcCard('color')); await waitFrames(P, 8);
     await P.hover('#tc-pop .tc-gen[data-gen="0"] .tc-what'); await waitFrames(P, 5);

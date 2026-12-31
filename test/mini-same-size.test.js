@@ -160,13 +160,14 @@ test('an address that says nothing of a zoom opens as large in Mini as in the fu
   for (const words of ['k=*632', 'k=2222', 'k=5.', 'k=ii', 'k=3333&chart=band']) { const app = mini('#' + words), { zoom } = app.eye.view(); app.eye.zoom(1.7); app.step(); assert.notEqual(app.eye.view().zoom, zoom); app.reset(); assert.equal(app.eye.view().zoom, zoom, words); }
 });
 
-// (On Mercator's map the two open the ball turned another way, the full app with its axis upright and Mini as the globe has it. So there the place is said as well: until that day an address with a place and no zoom opened in Mini at the full app's size of before)
+// (With the place said, and without: until that day an address with a place and no zoom opened in Mini at the full app's size of before. And on Mercator's map the full app had the ball with its axis upright, where Mini has it as on the globe. Shown the two side by side that evening: "I like the mini
+// choice, make it backport the Mini choice back to full")
 test('an address that names a map of a ball opens the same picture in both apps, px on px, on every ball and at each of his screens', () => {
   const balls = [...new Set([...catalog.filter((sig) => surface(sig).kind === 'S' && !surface(sig).figure), 'x', '3*2', '*225', '7x', '22(13)', '(12)(12)'])];
   for (const { id, viewport: { width: w, height: h } } of [...DEVICES, { id: 'the laptop, his own window', viewport: { width: W, height: H } }, { id: 'the iPad, upright', viewport: { width: 1032, height: 1290 } }, { id: 'the phone on its side', viewport: { width: 923, height: 412 } }]) {
     // (in an upright window the full app has its picture in a square over its cards, and Mini has its own in the middle of the window)
     const pane = w < 1.2 * h ? [w, w] : [w, h], down = (h - pane[1]) / 2, spots = SPOTS.map(([x, y]) => [(x * pane[0]) / W, (y * pane[1]) / H]);
-    const views = balls.flatMap((sig) => ['globe', 'stereo', 'peirce', 'mercator', 'projdisc'].filter((chart) => has(sig, chart)).flatMap((chart) => [`k=${sig}&chart=${chart}`, ...(chart === 'mercator' ? [] : [`k=${sig}&chart=${chart}&bare`])]));
+    const views = balls.flatMap((sig) => ['globe', 'stereo', 'peirce', 'mercator', 'projdisc'].filter((chart) => has(sig, chart)).flatMap((chart) => [`k=${sig}&chart=${chart}`, `k=${sig}&chart=${chart}&bare`]));
     assert.deepEqual(farOff(views, 0.1, (view) => { const words = view.replace('&bare', ''), S = full(words, { size: pane }); return most(apart(S, mini(`#${words}${words === view ? '&v=' + viewToken(S.m) : ''}`, [w, h]), spots, down)); }), none(views), id);
   }
 });

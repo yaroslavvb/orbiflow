@@ -1,5 +1,5 @@
 // A surface that is typed, or picked from the book, has no address yet, and the page reckons what it says of it from the place that a bare one opens in (src/page-load.js, tokOpen; page-url.js, noteFresh). A chart may stand
-// the picture its own way as it opens: the half-plane brings it to a closed line (uhp-axis.js), Lee's triangle and Mercator's strip stand the ball by its own axes. Until Sun 27 Dec 2026 the place was read after that:
+// the picture its own way as it opens: the half-plane brings it to a closed line (uhp-axis.js), Lee's triangle stands the ball by its own axes. Until Sun 27 Dec 2026 the place was read after that:
 // 23∞, typed in the half-plane and then seen on the disc, had a link that said no place, and it opened turned by 16 degrees. DESIGN_PRINCIPLES.md, 5.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,7 +29,7 @@ function typed(sig, chart) {
 }
 
 test('the address of a surface that is typed is told from the place that a bare one opens in, whichever chart is up', () => {
-  for (const [sig, chart, moves] of [['23i', 'uhp', true], ['237', 'uhp', true], ['iii', 'uhp', true], ['3333', 'uhp', false], ['23i', 'disc', false], ['532', 'lee', true], ['*532', 'mercator', true], ['532', 'globe', false]]) {
+  for (const [sig, chart, moves] of [['23i', 'uhp', true], ['237', 'uhp', true], ['iii', 'uhp', true], ['3333', 'uhp', false], ['23i', 'disc', false], ['532', 'lee', true], ['*532', 'mercator', false], ['532', 'globe', false]]) {
     const { told, stands } = typed(sig, chart), home = viewToken(makeModel(parseSignature(sig)));
     assert.equal(told, home, `${sig}, ${chart}`);
     assert.equal(stands !== home, moves, `${sig}, ${chart}: it stands at ${stands}, and a bare one opens at ${home}`);

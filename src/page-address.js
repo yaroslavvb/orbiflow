@@ -153,7 +153,7 @@ const saysZoom = (patZoom, exact) => Math.abs(patZoom - 1) > (exact ? 5e-8 : 5e-
 function placeWords({ m, sphereChart, activeEuclidChart, paneSize, riemannView, patZoom, viewOffset, deepZoom = null, deepView = null, deepPerm = null, copy = '' }, home, exact = false) {
   // (past 16 times the view is told by the deep camera's own words, and v= as those have it: until Fri 25 Dec 2026 it was another in its last digits at each reopening)
   const deep = deepZoom && encodeDeepUrlParams(deepZoom, deepView, deepPerm, deepUnit(deepZoom), exact), read = deep && parseDeepUrlParams(new URLSearchParams(deep.join('&')))?.dm;
-  // (a ball opens on Lee's triangle and on Mercator's strip as it stands there, not as the globe opens)
+  // (a ball opens on Lee's triangle as it stands there, not as the globe opens)
   const words = [], v = viewToken(read ? { ...m, st: { ...m.st, view: read } } : m), opens = m.kind === 'S' && m.st.stand && m.st.stand !== 'ball' ? homeTokenSphere(m.st) : home;
   if (v && !sameView(v, opens, m.kind)) words.push('v=' + v);
   if (copy) words.push('copy=' + copy);                                     // (and, with Time + Color, which copy of the pattern that is told from: tc-kernel.js, tcCopyWord)
