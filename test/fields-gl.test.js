@@ -78,6 +78,14 @@ test('a picture has the screen\'s own pixels on his laptop and his iPad, but whe
   for (const c of ['desktop_high', 'tablet_high', 'desktop_igpu', 'mobile_mid', 'mobile_low']) { let was = Infinity; for (let n = 1; n <= 16; n++) { const most = mostPixels(c, n); assert.ok(most <= was && most * (4 + n) <= 84e6); was = most; } }
 });
 
+test('on a desk\'s own card a field forms in fewer pictures, each of up to twice as many passes', () => {
+  const pictures = (equation, gpuClass) => { const { field, give, did } = card(), set = setOf(equation); give(set); field.take(set); did(); let n = 0, most = 0; while (field.isForming() && n < 2000) { field.step({ goesOn: true, gpuClass }); most = Math.max(most, did().length); n++; } return [n, most]; };
+  for (const id of ['pool', 'crystal', 'spirals', 'storm']) {
+    const [slow, few] = pictures(id, 'tablet_high'), [fast, many] = pictures(id, 'desktop_high');
+    assert.ok(fast < 0.75 * slow && few <= 150 && many <= 280, `${id}: ${fast} pictures of ${many} passes at the most, for ${slow} of ${few}`);
+  }
+});
+
 test('a still has all of its steps at once', () => {
   const { field, give, did } = card(), set = setOf('pool');
   give(set); field.take(set); did();

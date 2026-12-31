@@ -30,7 +30,7 @@ function fieldOn(gl) {
   return {
     rows: [], bind() {},
     wants: field.wants, take: field.have, isForming: field.isForming, told: field.told, read: field.read,
-    before({ set, whole, goesOn, runs, sec }) { field.take(set); field.step({ whole, goesOn, runs, sec }); },
+    before({ set, whole, goesOn, runs, sec, gpuClass }) { field.take(set); field.step({ whole, goesOn, runs, sec, gpuClass }); },
     tell(u, { set, picToDom, clock = 0, dark = true }) {
       const { piece: P, inks, look, wave, period, extra } = set, phase = 2 * Math.PI * ((clock / period) % 1);
       field.bind(u, UNIT);
