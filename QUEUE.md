@@ -55,6 +55,8 @@ check that fails now and then does not go on the list any more. It is asked agai
 *Thu 31 Dec 2026:* two sections are cut off by the clock, on main as well, where the lab machines take the suite in parts of a quarter of an hour. The one on Reload's list (sec:76a1f2c3c68c, `tools/check/ui/reload-keeps-its-place.mjs`) went through three times
 in two days, in 13 to 15 minutes, and was cut off 15 times, after 9 to 70 of its 74 checks, all of which had passed. It has four of his notes in one: done when each has a section of its own. The one on two features and Cut (sec:e2f4e529f8a0) is through in four to six
 minutes, or stands after its first check until the time is up (4 runs of 7). Nobody has looked why.
+Some dozens of sections fail there on main as well, and nobody has told which of them are the machines' own. Three that failed in every run of 30 and 31 Dec, nine to eleven of each: sec:0c9a348d535f (in a touch window 620 px wide, with the scissors on, a finger drawn along the page under the picture
+scrolls it by nothing, though it is 92 px longer than the screen: `tools/check/ui/no-strip-to-scroll-by.mjs`), sec:a399b1ef434d (twelve of 28 checks: nothing is asked of the card while a program is being linked) and sec:fcf1470c1258 (one of two: flat printed tiles go with a hand).
 
 **Done when** `node tools/ratchet.mjs --jobs 4` ends with "0 fail" and `test/check-baseline.json` names
 nothing. After each group: `node tools/ratchet.mjs --filter '<section>' --tighten`.
