@@ -274,6 +274,24 @@ function underMirrors(rgb, sheets, { model, collar, mirrorInk, dark, most, lineR
   return rgb.map((v, i) => v + (ink[i] - v) * seen);
 }
 
+const means = new WeakMap();
+/**
+ * The ground of the half-plane's picture and of the band's, [r, g, b]: whatever list the tiles come from, along the edge it ends in pieces too small to be
+ * told apart, and what lies under them there is their own colour. So it is in every chart where the surface has cusps: the smallest are as many as the
+ * tiles, and have no disc of their own. null: the page's ground, which an open end parts the tiles to show. (The 2D canvas asks it too, for the first pictures: disc-paint-2d.js, paintPattern)
+ */
+export function tileGround(frame, ribbonWmax) {
+  const { collar, model, isUhp, isBand } = frame;
+  if (!collar || !collar.byTile || !(isUhp || isBand || collar.some((e) => e?.cusps?.length)) || !model || model.st.elementary || model.geo.open) return null;
+  let made = means.get(collar);
+  const lines = frame.drawLines && frame.segs && frame.segs.length ? `${frame.mirrorInk || 'plain'} ${frame.most}` : '', key = `${frame.ribbon}|${frame.zWmax}|${frame.edgeRgb}|${lines}`;
+  if (!made || made.key !== key) {
+    const sheets = Array.from(collar, sheetOf), rgb = meanInk(sheets, MEAN_PX, frame, ribbonWmax);
+    means.set(collar, (made = { key, rgb: rgb && lines ? underMirrors(rgb, sheets, frame) : rgb }));
+  }
+  return made.rgb;
+}
+
 /** The sheet of the tile beside one that has this sheet, its mirror image: the same, or, of a print with a tone of its own for the back of a pair of pants, that of the other side. */
 function besideIn(collar) {
   const back = collar.byPar | 0, beside = new Map();
@@ -299,7 +317,7 @@ export function createTileSheets() {
   let counts = new Int32Array(0), starts = new Int32Array(0), goes = new Int16Array(0), drawn = null;
   // (mergeLevels: of each level of a kind that has copies, which it is, how many copies up to it, the least they all cost, and the first that goes with it)
   const at = new Int32Array(LEVELS), upTo = new Int32Array(LEVELS), least = new Float64Array(LEVELS), from = new Int32Array(LEVELS);
-  const one = [0, 0, 0, 0, 0, 0, 0, 0, 0], means = new WeakMap();
+  const one = [0, 0, 0, 0, 0, 0, 0, 0, 0];
   const told = { tiles: 0, draws: 0, corners: 0 }, ink = new Float32Array(3 * SHEET_INKS), looks = new Float32Array(4 * SHEET_LOOKS);
 
   function free({ gl, cards }) {
@@ -469,21 +487,10 @@ export function createTileSheets() {
     }
   }
 
-  /**
-   * The ground of the half-plane's picture and of the band's: whatever list the tiles come from, along the edge it ends in pieces too small to be
-   * told apart, and what lies under them there is their own colour. So it is in every chart where the surface has cusps: the smallest are as many as the
-   * tiles, and have no disc of their own. null: the page's ground, which an open end parts the tiles to show.
-   */
+  /** ... as this frame's target keeps its light. */
   function ground(ctx, frame) {
-    const { collar, model, isUhp, isBand, sharpLinear } = frame;
-    if (!collar || !collar.byTile || !(isUhp || isBand || collar.some((e) => e?.cusps?.length)) || !ctx.sheetFillP || !model || model.st.elementary || model.geo.open) return null;
-    let made = means.get(collar);
-    const lines = frame.drawLines && frame.segs && frame.segs.length ? `${frame.mirrorInk || 'plain'} ${frame.most}` : '', key = `${frame.ribbon}|${frame.zWmax}|${frame.edgeRgb}|${lines}`;
-    if (!made || made.key !== key) {
-      const sheets = Array.from(collar, sheetOf), rgb = meanInk(sheets, MEAN_PX, frame, ctx.ribbonWmax);
-      means.set(collar, (made = { key, rgb: rgb && lines ? underMirrors(rgb, sheets, frame) : rgb }));
-    }
-    return made.rgb && toColor3(made.rgb, sharpLinear);
+    const rgb = ctx.sheetFillP ? tileGround(frame, ctx.ribbonWmax) : null;
+    return rgb && toColor3(rgb, frame.sharpLinear);
   }
 
   function warm(ctx) {

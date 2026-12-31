@@ -82,7 +82,7 @@ function pieceSize(collar) {
 
 /**
  * How far a feature's strands go from the middle of the frame they are given in (hyperbolic), worked out once for each: `all` their points; `rim`, those of a stone at a cusp to its rim alone; and `disc`, how
- * large the disc is that a GL painter lays for what is past that rim, by the length of its horocycle (chain-gl-cusps.js, drawStoneDiscs; 0: it has none). The strip that such a stone is made of runs nine
+ * large the disc is that a painter lays for what is past that rim, by the length of its horocycle (chain-gl-cusps.js, drawStoneDiscs, and since Thu 31 Dec 2026 the 2D canvas's too: disc-paint-2d.js, layCuspDisc; 0: it has none). The strip that such a stone is made of runs nine
  * down the cusp. With that for its reach nothing was left out of the half-plane's list and the band's: 5,600 tiles on 22∗∞ in place of 4,300.
  */
 const strandReaches = new WeakMap();
@@ -343,10 +343,10 @@ export function createPageSceneReach({
     const collar = page.pane.collar;
     let maxReach = 0, fromFrame = 0, discs = 0;
     if (!marksAlone && strandy() && collar) for (const got of collar) if (got) {
-      const { all, rim, disc: past } = reachesOf(got), laid = disc.chainGL();
+      const { rim, disc: past } = reachesOf(got);
       if (got.reach > maxReach) maxReach = got.reach;
-      fromFrame = Math.max(fromFrame, laid ? rim : all);
-      if (laid) discs = Math.max(discs, past);
+      fromFrame = Math.max(fromFrame, rim);
+      discs = Math.max(discs, past);
     }
     // (past 16 times the picture may stand high over a cusp, where a mirror passes whose tile lies far to the side: there the tiles are looked for as widely as a print's are)
     const marksOnly = (!!marksAlone || few || (fluidy() && !strandy())) && !(disc.deep && disc.deep() && (m.st.corners || []).includes(Infinity));
