@@ -8,6 +8,8 @@
 //     the one picture      2.7  3.3       34  41      11  15       9.8  11      13   19      5.8  7.3     6.3  8.1
 //     at rest              1.3  1.3       2.8  3.3    1.8  2.3     1.0  1.1     1.1  1.5     1.2  1.5     1.5  1.9
 //
+// (Over nine tenths of the shape at rest: ×× has 3.5 of them at any Length from 2 on, for it is drawn out unevenly and has all the px there may be, ∗× at 1 has 3.1, 3∗3 and 22× at 5 have 2.5, and most have 1.6 or fewer)
+//
 // So once nothing moves the print is painted a few times more, each time a part of that picture from nearer by, as the parts of an open tile are (open-picture.js, finerParts), and they are laid side by side in one picture that has as many px
 // either way as the shape shows there. Its px go to the way that is drawn out: ∗2222 at 5 takes 2.2 million of them, where the square has 4.2. Under a slider, as the print runs and as the shape opens it is the one picture, as before.
 // (Found Wed 30 Dec 2026: the ends of the stones on the donut at a Length of 5 went over 60 to 90 px, beside a Pattern where they were an edge. The shapes of the hyperbolic plane have sharp pictures since Tue 22 Dec: fine-coat.js)
@@ -101,7 +103,7 @@ export function planOf({ mesh, view, lie, scale, size, whole = false }) {
   const A = [lie[0] * sides[0], lie[2] * sides[0]], B = [lie[1] * sides[1], lie[3] * sides[1]], need = Math.max(wants[0] / Math.hypot(...A), wants[1] / Math.hypot(...B)) / size, { m, n, k } = partsFor(A, B, need);
   const turn = Math.atan2(A[1], A[0]), c = Math.cos(turn), s = Math.sin(turn), f = k * size, parts = [];
   // (and no more than are painted, `own`: the twelve parts of a donut of 5 have 1900 px round its long circle, where the shape shows 5000. Laid 5000 px high all the same, until Thu 31 Dec 2026, before it was live, they took 43 MB of the card for what
-  // fits into 17, and the page's top line called the shape sharp by them. What the one way leaves the other may have)
+  // fits into 19, and the page's top line called the shape sharp by them. What the one way leaves the other may have)
   const own = [A, B].map((v) => f * Math.hypot(...v)), has = wants.map((v, c) => Math.min(v, own[c])), [wide, high] = has.map((v, c) => Math.max(16, Math.round(own[1 - c] < wants[1 - c] ? Math.min(asks[c], own[c], most / has[1 - c], LONGEST) : v)));
   // (from a px of the new picture to one of what is painted: along its rows, and down)
   const along = (d, by) => { const x = (d[0] * f) / by, y = (d[1] * f) / by; return [c * x + s * y, c * y - s * x]; }, X = along(A, wide), Y = along(B, high), det = X[0] * Y[1] - X[1] * Y[0], reads = [X, Y].map((v) => Math.ceil(Math.hypot(...v) / 2));

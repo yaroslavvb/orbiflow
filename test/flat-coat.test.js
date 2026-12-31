@@ -135,7 +135,7 @@ test('at rest no px of it lies over more of the screen than a sharp picture\'s d
 });
 
 test('the card is given no more px than were painted, and by those the page\'s top line says of a long donut what it is', (t) => {
-  // (the donut at a Length of 5 has twelve parts round its long circle, which make 1900 px there on his laptop, where the shape shows 5000. Laid 5000 px high all the same it took 43 MB of the card for what fits into 17, and by them the top line said
+  // (the donut at a Length of 5 has twelve parts round its long circle, which make 1900 px there on his laptop, where the shape shows 5000. Laid 5000 px high all the same it took 43 MB of the card for what fits into 19, and by them the top line said
   // 1.2 px of the screen to one of the print, "sharp", where there were three. Thu 31 Dec 2026, before it was live)
   const go = clockOf(t); let bound = 0;
   for (const card of ['desktop_high', 'tablet_high']) for (const k of [...LONG, ...REST]) for (const len of LONG.includes(k) ? [null, 3, 5] : [null]) {
