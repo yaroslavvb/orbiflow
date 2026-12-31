@@ -177,7 +177,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
     gl.uniform1i(u.uIsVel, isVel ? 1 : 0);
     gl.uniform1f(u.uParentRes, parentRes);
     bindWindow(u);
-    gl.uniform1i(u.uHasPrevChild, start.prev ? 1 : 0);
+    gl.uniform1i(u.uHasPrevChild, !start.prev ? 0 : st.isRest ? 2 : 1);
     const [x, y] = cell.stepsTo(originX, originY);
     gl.uniform2f(u.uPrevOrigin, start.prevX - x, start.prevY - y);
     gl.uniform1f(u.uPrevSpan, start.prevSpan);
@@ -317,8 +317,8 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
     },
 
     // (`inkPart`: what the piece's ink has of its side on a softer picture, plan-late.js, SOFTER. The window goes by how fine the whole one's is: over the coarser ink of the last step it opened where the whole picture has none, and the step that was to spare a late card cost it another fluid)
-    // (`view`: the frame that asks, by which a zoom is told from its rest: fluid-zoom-core.js, createSide)
-    syncWindow(domain, { camX, camY, wantSpan, zoom = 1, view = null, dt = 0, parentVelTex, parentDyeTex, parentDyeRes, inkPart = 1, simTime = 0, forceFadeOut = false, suppress = false }) {
+    // (`view`: the frame that asks, by which a zoom is told from its rest, and `needSpan` gives the span that has all of the pane, where the one asked for has not: fluid-zoom-core.js, createSide)
+    syncWindow(domain, { camX, camY, wantSpan, needSpan = null, zoom = 1, view = null, dt = 0, parentVelTex, parentDyeTex, parentDyeRes, inkPart = 1, simTime = 0, forceFadeOut = false, suppress = false }) {
       suppressedByMotion = false;
       if (!domain || domain.kind !== 'E') { baseMethods.invalidate(); return false; }
       if (!rt.pollReady()) { st.active = false; st.blendAlpha = 0; st.targetBlend = 0; return false; }
@@ -330,8 +330,10 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
       // (for how long it has been shut is counted as in the other two windows, for one that has just gone waits a little before it comes back: evaluateSyncGate. Until Thu 31 Dec 2026 that time stood still, and once a window of the plane had gone the next came only where it was half as fine again as the piece's ink)
       if (!st.active) st.stateAge = Math.min(10, st.stateAge + dt);
       // (one that is shut holds no side: until Thu 31 Dec 2026 the next one began with that of the last, and on an iPad, where by that side it was no finer than the piece's ink, none came: 442 brought to eight times had 4.5 px of the screen to a texel of ink, and as a link opens it 2.7)
-      const snapped = squareAbout(camX, camY, sideFor(snapSpan, wantSpan, sameDomain && st.active ? span : 0, view), SIM_RES);
-      const gain = gainOf(domain, parentDyeRes / inkPart, snapped.span);
+      // (at a rest it is no wider for the ends of the pane than so that it is shown whole, with 1.6 times the piece's texels: targetBlend below)
+      const own = parentDyeRes / inkPart, need = needSpan && (() => Math.max(wantSpan, Math.min(needSpan(), gainOf(domain, own, 1) / 1.6)));
+      const snapped = squareAbout(camX, camY, sideFor(snapSpan, wantSpan, sameDomain && st.active ? span : 0, view, need), SIM_RES);
+      const gain = gainOf(domain, own, snapped.span);
       const gate = askGate(domain, sameDomain, gain, zoom, dt, forceFadeOut);
       if (gate !== 'active') return gate === 'fading';
 

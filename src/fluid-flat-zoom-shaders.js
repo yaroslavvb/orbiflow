@@ -163,7 +163,8 @@ void main() {
       if (uIsVel != 0) {
         o = vec4(textureLod(uPrevTex, prevUv, 0.0).xy * zDomainMask(rawUv, uDomainType, uRosette, 1), 0.0, 1.0);
       } else {
-        o = sampleParentDyeCrisp(uPrevTex, prevUv, float(uSize.x), 2, 0.0) * zDomainMask(rawUv, uDomainType, uRosette, 0);
+        // (under a zoom, one lay after another, by the soft cubic. Where a zoom has come to rest, 2, there is one, and its ink is read so that the picture's finest edges stay as steep as they were: by the soft one they were a twelfth less so, for ten pictures)
+        o = sampleParentDyeCrisp(uPrevTex, prevUv, float(uSize.x), 2, uHasPrevChild > 1 ? 0.15 : 0.0) * zDomainMask(rawUv, uDomainType, uRosette, 0);
       }
       return;
     }

@@ -206,9 +206,15 @@ export function snapHalfSpan(wantHalfR, prevHalfR = 0, octSteps = 6, upperHyst =
 const RESTED = 12;
 /** And what it asks of the window has gone no farther than this meanwhile (a logarithm): on Riemann's sphere, and where a picture turns, the wish is another at every place. */
 const STILL = 0.03;
+/** For less than so many times as fine a window is not laid anew. */
+const WORTH = 1.06;
+/** Nine places from one end of the view to the other, but for a thirtieth of it at each. (To the very ends a window over a disc beside the controls gained half as much by all this) */
+const ACROSS = Array.from({ length: 9 }, (_, i) => 0.03 + (0.94 * i) / 8);
+/** How wide a window has to be to have all of the view in it: `sideAt(s, t)` tells it of the place that lies so far across the view and so far down, in parts of it (0 where a window is of no use). */
+export const sideOfView = (sideAt) => Math.max(...ACROSS.flatMap((s) => ACROSS.map((t) => sideAt(s, t))));
 
 /**
- * The side of a window, or of its texel, in a picture: `sideFor(snap, want, held, view, spare)`, in the place of the window's own steps, `snap(want, held)`.
+ * The side of a window, or of its texel, in a picture: `sideFor(snap, want, held, view, need)`, in the place of the window's own steps, `snap(want, held)`.
  *
  * Those hold a side while a zoom goes on, until the wish has gone far past the next step, so that a gentle one has nothing laid anew. Where the zoom came to rest nothing took that back: ∗642's disc, brought to 3.6 times on his laptop, stood at 2.3 px of the screen to a texel of
  * ink, and the same address opened has 1.26. "Blurry" and "soft" are the words that he says most often of a picture that he has brought nearer (his ask of Sat 26 Dec 2026, "go through requests and keep improving the main orbiflow app"). So once the view has stood for RESTED
@@ -217,10 +223,13 @@ const STILL = 0.03;
  *
  *   snap(want, held)   the window's own steps: the side for a wish, `held` the one that it has now, 0 where it has none (it opens, or was shut, or lies on another chart)
  *   view               the frame that asks: its zoom, its pane (W, H), and whether two fingers have hold of it (`pinched`: a pinch that has only paused is not over). None: no rest is told, and the side goes by the steps alone.
- *   spare              the wish asks for so many times what the view needs, so a side that is smaller by no more than that holds it still (1: it asks for just that)
+ *   need()             the side by which the window has all of the view in it, sharp to its ends (sideOfView): asked at a rest alone. Mostly it is the wish or a little less, for a wish has something to spare, and a side that is no smaller holds the view still. Where it is more, the wish leaves the ends
+ *                      of the view out: over a disc that stands aside, beside the open controls say, a link's window has the middle four fifths of the pane, and on Riemann's sphere less. The wider window of a zoom had most of the rest too, and one as fine as a link's gave that up,
+ *                      sharp until then, to ink three times as coarse, in one picture. So at a rest it is laid no finer than so that it has them
  *
  * A window that is kept as it is for a while, under a fast motion say, does not ask in those pictures, or asks with a view that is `pinched`, or the one picture in which its side is another would pass it by. `st.isRest` says of the side given last whether a rest made it another.
- * (All three windows have their state from createZoomState, and with it this: the ball's takes it as `sideFor(snapSphereSpan, wantHalfR, sameDomain ? curHalfR : 0, view)`, and is handed the view with all else that it is told, by applyChildStep of fluid-display-child.js.)
+ * (All three windows have their state from createZoomState, and with it this: the ball's takes it as `sideFor(snapSphereSpan, wantHalfR, sameDomain ? curHalfR : 0, view)`, with its `need` where its plan leaves some of the view out, and is handed the view with all else that it is told, by
+ * applyChildStep of fluid-display-child.js.)
  */
 function createSide(st) {
   let zoom = 0, W = 0, H = 0, wish = 0, stood = 0;
@@ -231,8 +240,12 @@ function createSide(st) {
     ({ zoom, W, H } = view); wish = want; stood = 0;
     return false;
   }
-  return (snap, want, held, view = null, spare = 1) => {
-    const side = snap(want, held), rests = view && comesToRest(view, want) ? Math.min(snap(want, 0), Math.max(side, want / spare)) : side;
+  function atRest(side, fine, want, need) {
+    const most = Math.max(fine, need);
+    return side > WORTH * most ? most : Math.max(side, Math.min(want, need));
+  }
+  return (snap, want, held, view = null, need = null) => {
+    const side = snap(want, held), rests = view && comesToRest(view, want) ? atRest(side, snap(want, 0), want, need ? need() : want) : side;
     st.isRest = rests !== side;
     return rests;
   };

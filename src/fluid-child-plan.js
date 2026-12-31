@@ -10,6 +10,7 @@ import { mul as hypMul, rot as hypRot, tx as hypTx, ty as hypTy, inv as hypInv, 
 import { DEEP_ENTER_LOG_Z, deepMiddle } from './hyp-deep-zoom.js';
 import { I3, apply3, dot3, norm3, transpose3 } from './gl-math.js';
 import { hypToUhp, poincareToHyp, WIN_UHP, WIN_BAND } from './fluid-hyp-window.js';
+import { sideOfView } from './fluid-zoom-core.js';
 import { UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, GLOBE_ID, STEREO_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 
 // Project a capped disc texture into the actual backing store. At
@@ -46,6 +47,7 @@ export function visibleDisc(G, W, H) {
 export const HYP_CHILD_FEATHER = 0.085;
 const HYP_RIM_FEATHER = 0.04;
 export const HYP_WIN_OPAQUE = 0.88; // 1 - 2*(0.004 + 0.04) = 0.912, with 3% snap hysteresis
+const WIN_WHOLE = 0.912;
 /** How high on the hyperboloid the middle of a picture stands, over the middle of its disc, from where on its window lies on the rim's half-plane. */
 const RIM_FROM = 1.85;
 /**
@@ -191,7 +193,17 @@ function discWindow(g, W, H) {
   const win = { C: hypInv(Cinv), Cinv, wantHalfR, vCenter: 1 };
   if (!(g.zoom >= 1.25 && extX > 0 && extY > 0)) return win;
   const across = (ext) => Math.min(cap, Math.max(0.015, ext / HYP_WIN_OPAQUE));
-  return Object.assign(win, { winMode: 0, winCenter: [0, 0], winHalf: [across(extX), across(extY)], feather: HYP_RIM_FEATHER });
+  return Object.assign(win, { winMode: 0, winCenter: [0, 0], winHalf: [across(extX), across(extY)], feather: HYP_RIM_FEATHER, whole: (sideOf) => wholeSide(g, crop, Cinv, discPxScale, sideOf) });
+}
+
+/** How wide such a window would have to be to have all of the picture in the part of it that is whole, to the picture's ends, which its own halves leave out (fluid-zoom-core.js, createSide): `sideOf` of the halves by which it has a place. */
+function wholeSide(g, crop, Cinv, discPxScale, sideOf) {
+  return sideOfView((s, t) => {
+    const q = unprojectHyp(g, crop.left + s * (crop.right - crop.left), crop.top + t * (crop.bottom - crop.top));
+    if (!q) return 0;
+    const [u, v] = hypToDisc(apply3(Cinv, q.p)), k = Math.min(1, 4 * scaleMax(g, q.p) / discPxScale) / WIN_WHOLE;
+    return sideOf(k * Math.abs(u), k * Math.abs(v));
+  });
 }
 
 /** The half-plane's picture as its window is measured: the chart itself, and past 16 times, where it has a camera of its own, the same picture in that camera's frame. */

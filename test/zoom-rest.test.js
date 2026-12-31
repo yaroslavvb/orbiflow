@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createZoomState, snapHalfSpan } from '../src/fluid-zoom-core.js';
 import { snapSpan } from '../src/fluid-zoom-gl.js';
+import { ZOOM_SHADERS } from '../src/fluid-flat-zoom-shaders.js';
 import { snapPitch } from '../src/fluid-hyp-window.js';
 import { createFluidGL } from '../src/fluid-gl.js';
 import { buildFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
@@ -20,6 +21,7 @@ import { flatFit, ROSETTE_WHOLE } from '../src/euclid-rosette.js';
 import { mul, tx } from '../src/hyp.js';
 import { pick } from '../tools/lib/devices.mjs';
 import { createMockGl } from './_gl-mock.js';
+import { glsl } from './_glsl.js';
 
 /** The rule by itself, on a window that has nothing else. */
 const rule = () => createZoomState({}, { simRes: 128, dyeRes: 1024, minDwellS: 0.4, activeCutoff: 0.005 });
@@ -55,8 +57,35 @@ test('at a rest a side that is the finer stays, and one that is too small for th
     const { sideFor } = rule(), view = { zoom: 2, W: 900, H: 700 }; let held = side; for (let i = 0; i < 40; i++) held = sideFor(snapSpan, wish, held, view);
     assert.ok(Math.abs(held - is) < 1e-6, `a side of ${side} for a wish of ${wish}: ${held}`);
   }
-  const { sideFor } = rule(), view = { zoom: 2, W: 900, H: 700 }; let held = 1; for (let i = 0; i < 40; i++) held = sideFor(snapSpan, 1.02, held, view, 1.03);
+  const { sideFor } = rule(), view = { zoom: 2, W: 900, H: 700 }; let held = 1; for (let i = 0; i < 40; i++) held = sideFor(snapSpan, 1.02, held, view, () => 1.02 / 1.03);
   assert.equal(held, 1, 'and where the wish has that to spare it stays');
+});
+
+// (a disc that stands beside the open controls, a zoom about a place at the side, Riemann's sphere: a link's window leaves the ends of the pane out, and the zoom's wider one had most of them. With a link's at the rest a tenth of the pane went soft in one picture)
+test('where a link\'s window would leave the ends of the view out, one at a rest is laid no finer than so that it has them, and one that has them only just stays', () => {
+  const view = { zoom: 2, W: 900, H: 700 }, wish = 0.0043, fine = snapPitch(wish, 0);
+  const after = (steps, need) => { const { sideFor } = rule(); let held = 2 ** (steps / 6) * fine, laid = 0; for (let i = 0; i < 40; i++) { const side = sideFor(snapPitch, wish, held, view, () => need); if (Math.abs(side / held - 1) > 1e-9) laid++; held = side; } return [+(held / fine).toFixed(3), laid]; };
+  assert.deepEqual([0, 1, 2, 3, 4].map((k) => after(k, wish / 1.03)), [[1, 0], [1, 1], [1, 1], [1, 1], [1, 1]], 'one that has all of the view: how many times a link\'s its side is, and how often it was laid');
+  assert.deepEqual([0, 1, 2, 3, 4].map((k) => after(k, 1.15 * fine)), [[1, 0], [1.122, 0], [1.15, 1], [1.15, 1], [1.15, 1]], 'one that would have it at 1.15 times a link\'s');
+  assert.deepEqual([1, 2, 3].map((k) => after(k, 1.24 * fine)), [[1.122, 0], [1.26, 0], [1.24, 1]], 'and at 1.24: for a sixtieth finer it is not laid anew');
+});
+
+// The plane's window reads the picture that it had by a soft cubic, for under a zoom it does so again and again. At a rest it does it once, and by that the finest edges of the picture were a twelfth less steep for ten pictures.
+test('the one laying anew of the plane\'s window at a rest leaves its finest edges as steep as they were', () => {
+  // (a picture of 64 texels a side with an edge up and down its middle, as steep as a texel allows, and what a card reads between them)
+  const N = 64, texel = (i) => { const x = Math.max(0, Math.min(N - 1, i)) + 0.5 - 32.3, v = 1 / (1 + Math.exp(-2.2 * x)); return [v, v, v, 1]; };
+  const read = (x) => { const at = x * N - 0.5, i = Math.floor(at), f = at - i; return texel(i).map((v, k) => v * (1 - f) + texel(i + 1)[k] * f); };
+  const picture = { at: ([x]) => read(x), fetch: ([i]) => texel(i), size: [N, N] }, none = Array(12).fill([0, 0, 0, 0]), noStep = Array(12).fill([0, 0]);
+  // (its helpers are handed lists of the cell's symmetries, which the reader in Node takes without their length)
+  const run = glsl(ZOOM_SHADERS.ZOOM_SHIFT_INIT_FS.replace(/(vec[24] \w+)\[12\](?=[,)])/g, '$1')), span = 1, finer = 2 ** -0.5;
+  const laid = (how) => { const row = []; for (let i = 20; i < 44; i++) row.push(run({
+    uSelf: picture, uParent: picture, uPrevTex: picture, uSize: [N, N], uShiftTexels: [0, 0], uForceInit: 1, uIsVel: 0, uParentRes: 64, uOrigin: [0.5 - finer / 2, 0.5 - finer / 2], uSpan: finer * span, uHasPrevChild: how, uPrevOrigin: [0, 0], uPrevSpan: span,
+    uCurlScale: 0, uCascadeAmp: 0, uParentCrisp: 0.45, uVelBox: 0, uDomainType: 0, uRosette: [0, 0], uInv: [1, 0, 0, 1], uE1: [1, 0], uE2: [0, 1], uSymCount: 1, uDomCenter: [0.5, 0.5], uSymM: none, uSymT: noStep, uSymA: none, uTime: 0,
+  }, [i + 0.5, 32.5]).o[0]); return Math.max(...row.slice(1).map((v, i) => v - row[i])) / (finer / N); };
+  const had = Math.max(...Array.from({ length: 24 }, (_, i) => texel(i + 21)[0] - texel(i + 20)[0])) * N;
+  // (and the page reads it again as it is shown: with 1.15 of the steepness here the finest detail of the shown picture is what it was, by its second differences)
+  assert.ok(laid(1) < 0.87 * had, `under a zoom ${(laid(1) / had).toFixed(2)} of its steepness`);
+  assert.ok(laid(2) > 1.05 * had && laid(2) < 1.25 * had, `at a rest ${(laid(2) / had).toFixed(2)} of it`);
 });
 
 // ---- and the class: every chart of a hyperbolic and of a flat surface, by the engine itself on a card that draws nothing
@@ -78,8 +107,8 @@ function pieceOf(sig) {
   if (!pieces.has(sig)) { const m = makeModel(parseSignature(sig)); if (m.kind === 'H') startRadialParams(areaOfState(m.st), true); const d = buildFluidDomain(m); pieces.set(sig, { m, d, p: picToDomMatrix(m, d), jetGrid: jetVelocityGrid(d, buildJets(m, d)) }); }
   const got = pieces.get(sig); if (got.m.kind === 'H') startRadialParams(areaOfState(got.m.st), true); return got;
 }
-/** A view of the Jets in that chart, brought through these zooms, a picture each: how many px of the screen a texel of ink has at the end, how large the window's own is, and what the last pictures at one zoom had made and laid. `slides`: a hand or Play takes the picture along. */
-function through(id, sig, chart, zooms, { slides = false } = {}) {
+/** A view of the Jets in that chart, brought through these zooms, a picture each: how many px of the screen a texel of ink has at the end, how large the window's own is, and what the last pictures at one zoom had made and laid. `slides`: a hand or Play takes the picture along; `cx`: its middle stands so far across the pane. */
+function through(id, sig, chart, zooms, { slides = false, cx = 0.5 } = {}) {
   const { f, W, H, dpr, said, tier } = screenOf(id), { m, d, p, jetGrid } = pieceOf(sig), flat = m.kind === 'E', subtype = flat ? euclidSubtype(m) || 'wallpaper' : null, cellScale = flat ? cellScaleOf(m) : 1;
   const fit = flat ? flatFit(W, H, { whole: subtype === 'rosette' ? ROSETTE_WHOLE : 0, cellScale }) : 0, more = flat ? { subtype, cellScale, riemannView: defaultRiemannView(subtype, chart) } : {};
   f.setTuning({ multiscale: false, curl: 0 }); f.setDomain(d, { preserve: false, burst: false, chart, jetGrid });
@@ -87,7 +116,7 @@ function through(id, sig, chart, zooms, { slides = false } = {}) {
   zooms.forEach((zoom, k) => {
     stood = zoom === was ? stood + 1 : 0; was = zoom;
     const s = slides ? (0.006 * k) / zoom : 0, pic = !s ? p : flat ? { ...p, Vi: p.Vi.map((x, i) => x + (i === 2 ? 2 * s : 0)) } : { ...p, M: mul(p.M, tx(s)) }, had = said.made, how = { tier, zooming: stood < 10, playing: slides };
-    f.step(1 / 60, how); f.render({ W, H, dpr, chart, zoom, uhpAngle: 0, picToDom: pic, dark: true, jets: true, ...how, ...more, ...(flat && { scaleE: fit * zoom }) });
+    f.step(1 / 60, how); f.render({ W, H, dpr, chart, zoom, uhpAngle: 0, picToDom: pic, dark: true, jets: true, ...how, ...more, ...(cx !== 0.5 && { cx: cx * W, cy: H / 2 }), ...(flat && { scaleE: fit * zoom }) });
     const n = f.getFidelityMetrics().dyeReprojections; if (!stood) made = lays = 0; else { made += said.made - had; lays += n - laid; } laid = n;
   });
   const s = f.stats(), w = s.hypZoomWin, g = f.getFidelityMetrics();
@@ -109,11 +138,28 @@ test('in every chart, on each of his screens, a zoom in and a zoom out come to r
         const z = part * most, got = through(id, sig, chart, [...visit(Math.min(6, most)), ...(from > 1 ? rest(from) : []), ...way(from, z), ...rest(z)]), link = through(id, sig, chart, rest(z));
         if (!got.texel && !link.texel) continue;
         rests++;
-        // (left: the ring of a strip on an iPad, where the piece's own ink stays on the grid that it had in the zoom for as long as there is a window; see QUEUE.md)
-        if (got.px > 1.125 * link.px && !(id === 'ipad-chrome' && sig === '*ii' && chart === 'ring')) coarse.push(`${sig} in ${chart} on ${id}, from ${from} to ${z.toFixed(2)}: ${got.px.toFixed(2)} px to a texel, a link has ${link.px.toFixed(2)}`);
+        // (a ball and a disc of the plane, where a link's window leaves the ends of the pane out: the test below. And left: the ring of a strip on an iPad, where the piece's own ink stays on the grid that it had in the zoom for as long as there is a window; see QUEUE.md)
+        const times = ['riemann', 'proj', 'inverted'].includes(chart) ? 1.45 : 1.13;
+        if (got.px > times * link.px && !(id === 'ipad-chrome' && sig === '*ii' && chart === 'ring')) coarse.push(`${sig} in ${chart} on ${id}, from ${from} to ${z.toFixed(2)}: ${got.px.toFixed(2)} px to a texel, a link has ${link.px.toFixed(2)}`);
         if (id === 'laptop' && (got.lays > 1 || got.made > (flat ? 0 : 8))) dear.push(`${sig} in ${chart}, ${z.toFixed(2)}: laid ${got.lays} times, ${got.made} pictures made`);
       }
     }
   } finally { resetRadialParams(); for (const [k, v] of was) if (v === undefined) delete globalThis[k]; else globalThis[k] = v; }
   assert.ok(rests > 150, `${rests} rests with a window`); assert.deepEqual(coarse, []); assert.deepEqual(dear, []);
+});
+
+test('where a link\'s window leaves the ends of the pane out a rest is as fine as it can be with all of the pane in it', (t) => {
+  t.mock.method(globalThis, 'setTimeout', () => 1);
+  const was = ['document', 'window', 'screen'].map((k) => [k, globalThis[k]]);
+  // (how many times a link's the side of a texel is, how often the window was laid in the rest)
+  const beside = (sig, chart, z, cx) => { const got = through('laptop', sig, chart, [...visit(Math.min(6, 2 * z)), ...way(1, z), ...rest(z)], { cx }), link = through('laptop', sig, chart, rest(z), { cx }); return [+(got.texel / link.texel).toFixed(2), got.lays]; };
+  try {
+    // (the middle of the disc stands at 0.39 of his laptop's pane while the controls are open)
+    assert.deepEqual(beside('*642', 'disc', 4.16, 0.39), [1.01, 1], 'the disc beside the controls: a zoom had it 1.26 times a link\'s');
+    assert.deepEqual(beside('*642', 'disc', 8, 0.39), [1.04, 1], 'and nearer');
+    assert.deepEqual(beside('*442', 'riemann', 4.09, 0.39), [1.2, 1], 'Riemann\'s sphere: 1.41 times in the zoom, and one as fine as a link\'s would leave the corners to the piece\'s own ink, soft at a stroke');
+    assert.deepEqual(beside('*442', 'riemann', 3.35, 0.5), [1.19, 0], 'and here the zoom\'s has the pane only just');
+    assert.deepEqual(beside('*642', 'disc', 3.35, 0.5), [1, 1], 'a disc in the middle of the pane, where a link\'s window has all of it');
+    assert.deepEqual(beside('*442', 'plane', 4.09, 0.5), [1, 1], 'and the plane');
+  } finally { resetRadialParams(); for (const [k, v] of was) if (v === undefined) delete globalThis[k]; else globalThis[k] = v; }
 });

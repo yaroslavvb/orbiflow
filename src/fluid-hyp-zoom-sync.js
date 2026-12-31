@@ -57,7 +57,7 @@ export function createHypSync({ rt, st, sideFor, dev, base, win, grid, walls, an
     wantHalfR: 0.5, curHalfR: 0, wantRes: 0, even: false, paneAr: 0,
     // … the piece and the camera of this frame, and where the frame wants the window (aim)
     domain: null, view: null, dt: 0, kin: false, wasActive: false, hasPrev: false, shrink: false, M: I3, MDet: 1, Cinv: I3, ink: null,
-    round: 0, keepsInk: false, mode: 0, custom: false, wantHalfX: 0, wantHalfY: 0, wantAr: 1, center: null, feather: 0.085,
+    round: 0, keepsInk: false, whole: null, mode: 0, custom: false, wantHalfX: 0, wantHalfY: 0, wantAr: 1, center: null, feather: 0.085,
     // … and what becomes of it (fitGrid, snapSides, judgeMove). was: the picture that a window has kept whose grid is another now
     resized: false, anew: false, was: null, halfX: 0, halfY: 0, halfR: 0, preserve: false, coldInit: false, octaveChanged: false, keepGrid: false, reproject: false,
   };
@@ -109,7 +109,7 @@ export function createHypSync({ rt, st, sideFor, dev, base, win, grid, walls, an
   }
 
   /** Where this frame wants the window: the camera under it, the piece's shift since the window was filled, its chart and sides. aside: it is about a place beside the chart's middle, or in the picture of a camera by the rim (fluid-child-plan.js). */
-  function aim(camera, { C = I3, Cinv = null, isUhp = false, isBand = false, aside = C?.[8] > 1, winMode = 0, winCenter = null, winHalf = null, feather = 0.085, perm = null, round = 0, keepsInk = false, paneAr = 0 }) {
+  function aim(camera, { C = I3, Cinv = null, isUhp = false, isBand = false, aside = C?.[8] > 1, winMode = 0, winCenter = null, winHalf = null, whole = null, feather = 0.085, perm = null, round = 0, keepsInk = false, paneAr = 0 }) {
     const childC = isMat3(C) ? C : I3;
     lastCamera = camera.slice(); lastMiddle = childC;
     f.Cinv = isMat3(Cinv) ? Cinv.slice() : hypInv(childC);
@@ -143,12 +143,15 @@ export function createHypSync({ rt, st, sideFor, dev, base, win, grid, walls, an
     f.wantHalfY = f.custom ? winHalf[1] : f.wantHalfR;
     f.center = (f.custom && winCenter) ? [winCenter[0], winCenter[1]] : [0, 0];
     f.feather = f.custom && feather > 0 ? feather : 0.085;
-    f.paneAr = paneAr;
+    f.paneAr = paneAr; f.whole = whole;
     f.wantAr = f.custom ? Math.max(0.25, Math.min(4, f.wantHalfX / Math.max(1e-5, f.wantHalfY))) : 1;
   }
 
   /** The side of a texel that the frame's own sides ask of the grid as it stands. */
   const wantPitch = () => Math.max((2 * f.wantHalfX) / grid.dyeW, (2 * f.wantHalfY) / grid.dyeH);
+  /** … and that of one that has all of the picture, which `whole` tells where the frame's own sides leave the picture's ends out. */
+  const needPitch = () => f.whole?.((x, y) => Math.max((2 * x) / grid.dyeW, (2 * y) / grid.dyeH)) ?? wantPitch() / SPARE;
+  const needHalfR = () => f.whole?.(Math.max) ?? f.wantHalfR / SPARE;
   /** The least shift that counts: half a texel of the window. */
   const leastShift = () => Math.max(1e-4, 0.5 * (win.halfR || 0.5) / Math.max(64, grid.dyeRes));
 
@@ -233,13 +236,13 @@ export function createHypSync({ rt, st, sideFor, dev, base, win, grid, walls, an
   /** The window's sides, in steps of a sixth of an octave with hysteresis, so that a gentle zoom never churns. */
   function snapSides() {
     if (!f.custom) {
-      f.halfR = f.halfX = f.halfY = sideFor(snapHypSpan, f.wantHalfR, !f.shrink && f.kin ? win.halfR : 0, f.view, SPARE);
+      f.halfR = f.halfX = f.halfY = sideFor(snapHypSpan, f.wantHalfR, !f.shrink && f.kin ? win.halfR : 0, f.view, needHalfR);
       win.pitch = (2 * f.halfR) / grid.dyeW;
       return;
     }
     // (by the pitch, 2 * half / res, which its two sides have alike)
     const allowHyst = !f.shrink && f.kin && f.mode === win.mode && !f.resized && !f.anew && win.pitch > 0;
-    let pitch = sideFor(snapPitch, wantPitch(), allowHyst ? win.pitch : 0, f.view, SPARE);
+    let pitch = sideFor(snapPitch, wantPitch(), allowHyst ? win.pitch : 0, f.view, needPitch);
     // (a whole number of texels goes into a round of the picture: a texel past its end is one of the window's own again, and no mean of two)
     if (f.round > 0 && 2 * f.wantHalfX > f.round) pitch = f.round / Math.ceil(f.round / pitch - 1e-6);
     f.halfX = 0.5 * pitch * grid.dyeW;
