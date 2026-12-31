@@ -8,8 +8,8 @@ import assert from 'node:assert/strict';
 import { createPaneShutter, shutterOn, strokeBy, strokeWithChart, smearMarks, smearRings, smearBadges, inkAt } from '../src/pane-shutter.js';
 import { drawNames, hasNamesToCome, nameAhead } from '../src/copy-labels.js';
 import { strokeRim } from '../src/paint-2d.js';
-import { chartGeomAt, unproject } from '../src/chart.js';
-import { arrowHeadHalves, markBadge, markShape } from '../src/marks.js';
+import { chartGeomAt, projectIdeal, unproject } from '../src/chart.js';
+import { arrowHeadHalves, cuspDotIn, markBadge, markShape } from '../src/marks.js';
 import { exposureWeights } from '../src/exposure.js';
 import { partExposed } from '../src/lit-exposure.js';
 import { smearOf, smearOfDot, laySpecks } from '../src/smear.js';
@@ -18,12 +18,11 @@ import { createFidelityTracker } from '../src/fidelity.js';
 import { createPatternGhost } from '../src/pattern-ghost.js';
 import { makeModel, shift } from '../src/model.js';
 import { apply3, invIso, mul3, onH } from '../src/tc-group.js';
-import { slide } from '../src/hyp.js';
+import { apply, slide } from '../src/hyp.js';
 import { stepSphere, panPeirce } from '../src/sphere.js';
 import { stepRiemannView } from '../src/euclid-chart.js';
 import { isSheetChart, onKnot } from '../src/sphere-chart.js';
 import { createDiscPaint2D } from '../src/disc-paint-2d.js';
-import { scene } from '../src/pattern.js';
 import { createPageMotion } from '../src/page-motion.js';
 import { createCameraAccumulator } from '../src/camera-accumulator.js';
 import { so21StepToPSU } from '../src/vendor/motion/motion-60hz.js';
@@ -507,18 +506,44 @@ test('the meter: what the pane laid sharp over a picture that turns out to be ex
 });
 
 // (Until Thu 31 Dec 2026 each arrow had a height of its smear for itself, laid for all of them: 2.1 ms of script a picture of 23∞ under Play on an M4, for 1.4 since. Found by the counts of tools/perf/budget.mjs)
-test('the arrows of the cusps come in at the rim each with a strength of its own, and in motion they are laid at no more heights than a strength has sixteenths, however many there are', () => {
-  const paint = createDiscPaint2D(), fills = (many, move) => {
-    const A = posed('23∞', 'disc', move), S = shownBy(A), G = A.pane.hypGeom();
-    S.frame(null);
-    for (let i = 0; i < 2; i++) { const { motion, own } = A.step(); S.canvas.clear(); S.frame(motion, own); shutterOn(S.ctx); }
-    // (all round the rim, their horocycles from 10 to 18 px large, over which the arrow grows from nothing to all of its strength)
-    const ideal = Array.from({ length: many }, (_, i) => { const z = G.Rpx / (10.2 + (7.6 * i) / (many - 1)) - 1, a = (2 * Math.PI * i) / many; return { f: 0, X: [z * Math.cos(a), z * Math.sin(a), z] }; });
-    paint.paintCusps(S.ctx, { G, W, H, cx: G.cx, cy: G.cy, dark: true, ink: INK, selC: new Set() }, ideal);
-    return S.canvas.ops.length;
-  };
-  for (const [move, most] of [[{ slide: 0.01 }, 90], [{ slide: 0.03 }, 180]]) {
-    const [few, many] = [40, 80].map((n) => fills(n, move));
-    assert.ok(few > 20 && many < most && many < 1.25 * few, `${JSON.stringify(move)}: ${few} fills for 40 cusps, ${many} for 80`);
+/** The marks of so many cusps all round the rim, their horocycles from `from` to `to` px large, on the canvas in the second picture of a motion, or as they stand (`move` null): { S, G, ideal, told }, `told` what the painter says of them. */
+function cuspsRound(many, [from, to], move) {
+  const A = posed('23∞', 'disc', move || {}), S = shownBy(A), G = A.pane.hypGeom(), paint = createDiscPaint2D();
+  S.frame(null);
+  if (move) for (let i = 0; i < 2; i++) { const { motion, own } = A.step(); S.canvas.clear(); S.frame(motion, own); shutterOn(S.ctx); }
+  const ideal = Array.from({ length: many }, (_, i) => { const z = G.Rpx / (from + ((to - from) * i) / (many - 1)) - 1, a = (2 * Math.PI * i * 0.382) % (2 * Math.PI); return { f: 0, X: [z * Math.cos(a), z * Math.sin(a), z] }; });
+  const told = { G, W, H, cx: G.cx, cy: G.cy, dark: true, ink: INK, selC: new Set() };
+  paint.paintCusps(S.ctx, told, ideal);
+  return { S, G, ideal, told };
+}
+test('the marks of the cusps come in at the rim each with a strength of its own, and in motion they are laid at no more heights than a strength has sixteenths, however many there are', () => {
+  // (the arrow grows from nothing to all of its strength from 10 to 18 px, the dot from 4 to 8; from 6.5 px on it grows larger too, and has a smear of its own. On the source before, the arrows of 80 cusps were 246, 510 and 324 fills, and their dots 63, 31 and 79)
+  for (const [what, sizes, most] of [['arrows', [10.2, 17.8], [115, 165, 80]], ['dots', [6.6, 7.9], [16, 22, 12]]]) [{ slide: 0.01 }, { slide: 0.03 }, { zoom: 0.01 }].forEach((move, k) => {
+    const [few, many] = [40, 80].map((n) => cuspsRound(n, sizes, move).S.canvas.ops.length);
+    assert.ok(few > 4 && many < most[k] && many < 1.3 * few, `${what}, ${JSON.stringify(move)}: ${few} fills for 40 cusps, ${many} for 80`);
+  });
+});
+test('a cusp\'s dot is as strong in motion as it stands, by sixteenths, whatever dots there are beside it', () => {
+  // (by tenths, and each as strong as the first of its tenth, one at a sixteenth was laid at two of them, and one that came in was there at once with an eighth of its strength)
+  const far = [], L = (c) => c[0] - BLACK[0], all = Number.parseInt(INK.slice(1, 3), 16) / 255 - BLACK[0]; let n = 0;
+  for (const move of [{ slide: 0.01 }, { zoom: 0.01 }, { turn: 0.01 }]) for (const many of [40, 41]) {
+    const { S, G, ideal } = cuspsRound(many, [4.1, 6.4], move), shut = shutterOn(S.ctx), places = ideal.map((c) => projectIdeal(G, c.X));
+    places.forEach((p, i) => {
+      if (places.some((q, j) => j !== i && Math.hypot(p.x - q.x, p.y - q.y) < 16)) return;
+      const v = Object.assign([p.x, p.y], { back: shut.back((G, M) => { const q = projectIdeal(G, M ? apply(M, ideal[i].X) : ideal[i].X); return [q.x, q.y]; }) }), [dx, dy] = shut.oneBack(v);
+      // (in the midst of its way it is there all the time: it goes less far than it is wide)
+      const is = Math.max(...[0, 0.25, 0.5, 0.75, 1].map((t) => L(S.canvas.at([p.x + t * dx, p.y + t * dy], BLACK)))) / all, own = Math.round(16 * cuspDotIn(p.rad)) / 16;
+      n++; if (Math.abs(is - own) > 0.02) far.push(`${JSON.stringify(move)}, ${p.rad.toFixed(2)} px: ${is.toFixed(3)} for ${own}`);
+    });
+  }
+  assert.ok(n > 150, `${n} dots`); assert.deepEqual(far, []);
+});
+test('where every cusp is so small that its mark is fainter than a thirty-second nothing is laid, in motion as at rest, and the page is told of no generators, sharp or not', () => {
+  // (it was told of some that stood sharp, with nothing laid: over the Jets in motion the meter takes that for a ghost)
+  for (const move of [null, { slide: 0.01 }]) {
+    const { S, told } = cuspsRound(30, [4.05, 4.37], move);
+    assert.deepEqual([S.canvas.ops.length, told.generatorStroke, told.marksExposed], [0, undefined, undefined], move ? 'in motion' : 'at rest');
+    const seen = cuspsRound(30, [4.6, 6.4], move);
+    assert.ok(seen.S.canvas.ops.length > 0 && seen.told.generatorStroke === true && seen.told.marksExposed === (move ? undefined : false), 'and of those that are seen it is told');
   }
 });

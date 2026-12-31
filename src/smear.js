@@ -421,7 +421,9 @@ export function laySpecks(ctx, list, more, soft, ink, rim = false) {
   const table = inkOver(ink), by = new Map();
   for (const { x, y, r, dx: ox, dy: oy, alpha } of list) {
     // (one that stands goes a hair, for a pen draws nothing of a line that has no length)
-    const [dx, dy] = Math.hypot(ox, oy) > 0.2 ? [ox, oy] : [0.2, 0], R = Math.max(1, Math.round(2 * (r + more))) / 2, q = clamp(Math.round(2 * Math.log2((2 * R) / Math.hypot(dx, dy))), -12, 6), key = `${R}|${q}|${Math.round(10 * alpha)}`;
+    // (those of one sixteenth of the strength are laid as one, as strong as the first of them: what comes in by sixteenths, as the cusps' dots do at the rim, is as strong here as where it stands. Until Thu 31 Dec 2026 they went by tenths: a dot at a sixteenth was laid at two of them wherever such a one
+    // stood before it in the list, and went from the one to the other as that came or went)
+    const [dx, dy] = Math.hypot(ox, oy) > 0.2 ? [ox, oy] : [0.2, 0], R = Math.max(1, Math.round(2 * (r + more))) / 2, q = clamp(Math.round(2 * Math.log2((2 * R) / Math.hypot(dx, dy))), -12, 6), key = `${R}|${q}|${Math.round(16 * alpha)}`;
     // (where the dot goes further than it is large, its rim was there for as much less of the time as it is less than all of it)
     if (!by.has(key)) by.set(key, { R, alpha, all: strokesOf(soft, q).map((t) => ({ ...t, shows: t.shows * (rim ? 1 - Math.min(1, 2 ** (-q / 2)) * (r / (r + more)) ** 2 : 1), path: new Path2D() })) });
     for (const { from: t, path } of by.get(key).all) { path.moveTo(x + t * dx, y + t * dy); path.lineTo(x + (1 - t) * dx, y + (1 - t) * dy); }
