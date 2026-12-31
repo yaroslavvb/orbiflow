@@ -58,14 +58,14 @@ export function peirceNear(p, pu, pv, out) {
  *                         or at an end of Mercator's strip nowhere (a chord); knot(x, y, z): that knot
  *   end                   the knots are ends, with no place
  *   cuts                  how fine a scroll is cut by a knot (clocks-rows.js): a step across its band is at most the `across`-th part of its distance from the knot, one along it past a knot the `along`-th; the first step from the knot itself
- *                         is `least` long at most (a chord); and a side of the scroll stands at most `off` from its curve, in the sheet's units (a tenth of a px as the square opens on his laptop, a fifth on the strip)
+ *                         is `least` long at most (a chord)
  *   scaleAt, span         the sheet's own (sphere-chart.js)
  *   far                   a stretch longer than this on the sheet is no part of a figure, and is not drawn (one that runs off
  *                         by an end of Mercator's strip). A scroll's own pieces are up to 0.92 long there, on ×, and
  *                         0.51 on Lee's triangle: at 0.5 the scrolls by the ends of the strip came without their middles
  */
 const HANDS = new Map(), FAR = 0.3 * PEIRCE_TILE;
-const BY_FOLD = Object.freeze({ across: 2.5, along: 1.5, least: 2e-4, off: 5e-4 }), BY_END = Object.freeze({ across: 6, along: 6, least: 5e-3, off: 1e-3 });
+const BY_FOLD = Object.freeze({ across: 2.5, along: 1.5, least: 2e-4 }), BY_END = Object.freeze({ across: 6, along: 6, least: 5e-3 });
 export function sheetHand(chartId) {
   let h = HANDS.get(chartId);
   if (h) return h;

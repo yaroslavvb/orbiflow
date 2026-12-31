@@ -19,6 +19,7 @@ const NUMBERS = 12;
 const SNAP = 1e-4;         // two places of the ladder nearer to each other than this, in rungs, are one
 const RIM = 1e-5;          // a knot on a side of the band is taken for one so far inside, in widths of it
 const DOT = 1e-6;          // a step on the ball shorter than this is not cut
+const OFF = 5e-4;          // a side of the scroll stands no farther from its curve, in the sheet's units: a tenth of a px as the maps open on his laptop
 const FADE = 0.15;         // half the width of a band, by its scroll's reach
 const HAIR = 2e-5;         // in the sheet's units: .005 px as a map opens, .04 at eight times
 const TOP = 11;            // how far up an end of the strip is closed: farther than any picture goes (at its own size the strip is in sight to 4.7, on an upright phone to 7.7)
@@ -82,7 +83,7 @@ export function cellsInto(g, cs, lo = 0, hi = Infinity) {
  * → cut(from, to, cells): the pieces from the rung `from` to the rung `to`, into the list `cells`. The rest of the scroll ends on these two rungs, straight across, and so does what is laid here.
  */
 export function rowsOnSheet(M, X, hand) {
-  const n = M.n, last = M.rl.length - 1, at = (i) => ((i % n) + n) % n, { across, along, least, off } = hand.cuts, ofBall = (i) => [X[3 * i], X[3 * i + 1], X[3 * i + 2]];
+  const n = M.n, last = M.rl.length - 1, at = (i) => ((i % n) + n) % n, { across, along, least } = hand.cuts, ofBall = (i) => [X[3 * i], X[3 * i + 1], X[3 * i + 2]];
 
   // ---- the band on the ball
   // (a side of the band, from its point i to the next, `d` on round the outline: the four places of the curve that the rest of the outline is drawn by, clocks-outline.js, smoothRun)
@@ -110,7 +111,7 @@ export function rowsOnSheet(M, X, hand) {
   }
 
   // ---- the lines
-  /** Where the lines stand on the ladder: on each rung, where a knot is, and between these wherever a side of the scroll bends more than `off` on the way, or a knot in the band is near. → of each { s, left }: its place there, and on the sheet that of its left end, from line to line on along that side. */
+  /** Where the lines stand on the ladder: on each rung, where a knot is, and between these wherever a side of the scroll bends more than OFF on the way, or a knot in the band is near. → of each { s, left }: its place there, and on the sheet that of its left end, from line to line on along that side. */
   function linesAlong(from, to, knots) {
     // (it begins in the copy of the ball that lies on the sheet first: which copies are in sight is told from that one, sphere-chart.js, sheetCopies)
     let s0 = from, z0 = [0, 1].map((t) => { hand.of(spot(ends(from, from), t), zb); return [zb[0], zb[1]]; });
@@ -120,7 +121,7 @@ export function rowsOnSheet(M, X, hand) {
     // (z0, z1: where the sheet has the two ends of the line at s0, and those at s1. Where a side keeps its pace it bends evenly, and a half of it stands a quarter as far from its curve, a third a ninth: there it is cut in so many at once, and nobody asks for their middles)
     const cut = (k, s0, z0, s1, z1) => {
       const s = 0.5 * (s0 + s1), two = ends(s, k), z = z0.map((by, t) => place(spot(two, t), by)), isLast = s1 - s0 < 2 * SNAP;
-      const parts = isLast ? 1 : Math.ceil(Math.sqrt(Math.max(off, bend(z0[0], z[0], z1[0]), bend(z0[1], z[1], z1[1])) / off));
+      const parts = isLast ? 1 : Math.ceil(Math.sqrt(Math.max(OFF, bend(z0[0], z[0], z1[0]), bend(z0[1], z[1], z1[1])) / OFF));
       if (isLast || (knots.every((q) => isShort(q, s0, s1, k)) && (parts < 2 || (parts < 4 && isMidway(z0[0], z[0], z1[0]) && isMidway(z0[1], z[1], z1[1]))))) {
         for (let i = 1, left = z0[0]; i < parts; i++) { const x = s0 + (i / parts) * (s1 - s0); out.push({ s: x, left: (left = 2 * i === parts ? z[0] : place(spot(ends(x, k), 0), left)) }); }
         out.push({ s: s1, left: z1[0] });

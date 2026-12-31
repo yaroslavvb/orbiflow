@@ -117,7 +117,7 @@ test('the row before a line and the row after it end on the same corners, to the
   assert.ok(same > 2500 && turned > 20, `${same} lines shared, ${turned} with a fold`);
 });
 
-test('a side of a scroll by a fold stands within a quarter of a px of its curve as the map opens on his laptop, a third on the strip, and begins where the rest of the outline ends', () => {
+test('a side of a scroll by a fold stands within a quarter of a px of its curve as the map opens on his laptop, and begins where the rest of the outline ends', () => {
   for (const chart of SHEETS) { let sides = 0, most = 0;
     for (const sig of BALLS) for (const V of [viewOf(sig, chart), anyTurn()]) for (const g of scrollsOf(sig).group) {
       const s = scrollAt(sig, chart, mul3(V, g), 1), { cells: c, near, L, M, at, hand } = s, Z = [0, 0];
@@ -128,7 +128,7 @@ test('a side of a scroll by a fold stands within a quarter of a px of its curve 
         for (const [k, a, b] of [[c[q + 8], x, y], [c[q + 9], u, v]]) if (Number.isInteger(k) && k > 0 && k < M.rl.length - 1 && !(near[k - 1] && near[k])) { const n = at(M.tip + (t ? -k : k)); hand.near(s.place(k, t), L[2 * n], L[2 * n + 1], Z); hand.near(s.place(k, t), a, b, Z); assert.ok(Math.hypot(a - Z[0], b - Z[1]) < 3e-5, `${sig} on ${chart}: it ends beside the rest at ${k}`); }
       }
     }
-    assert.ok(sides > 3000 && most < (chart === 'mercator' ? 0.33 : 0.25), `${chart}: ${sides} sides, the farthest ${most.toFixed(3)} px`);
+    assert.ok(sides > 3000 && most < 0.25, `${chart}: ${sides} sides, the farthest ${most.toFixed(3)} px`);
   }
 });
 
