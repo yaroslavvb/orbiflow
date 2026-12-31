@@ -20,7 +20,7 @@
 //                        pScreen (S) the point of the sphere as the picture has it: uPicToDom brings it to the piece; `globe`
 //   BLUR_H, _E, _S     the shutter's: a picture and the step since the one before
 
-import { PEIRCE_GLSL, SHEET_GLSL } from './sphere-chart.js';
+import { PEIRCE_GLSL, SHEET_GLSL, SHEET_FROM_GLSL } from './sphere-chart.js';
 import { BALL_GLSL, BALL_PIXEL_GLSL, BALL_MOVED_GLSL, BALL_BACK_GLSL } from './ball-near.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, DEEP_H_PROJECT_GLSL } from './hyp-deep-zoom.js';
 import { RADIAL_GLSL } from './radial-chart.js';
@@ -411,11 +411,9 @@ uniform float uSphereScale;
 uniform vec2 uPeircePan;
 uniform vec2 uPrevPeircePan;
 uniform mat3 uPrevFromNow;
-` + PEIRCE_GLSL + SHEET_GLSL + `
-vec3 sheetAt(vec2 Z) { return uSphereChart >= 5 ? sheetToS2(uSphereChart, Z) : peirceToS2(Z); }
-`,
+` + PEIRCE_GLSL + SHEET_GLSL + SHEET_FROM_GLSL,
   setup: `  vec3 pScreen;
-  vec2 baseZ = vec2(0.0);
+  vec2 baseZ = vec2(0.0), onZ = vec2(0.0);
   if (uSphereChart == 0) {
 ${INSIDE_GLSL}    pScreen = vec3(uv, sqrt(max(0.0, 1.0 - r2)));
   } else if (uSphereChart == 1) {
@@ -428,7 +426,8 @@ ${INSIDE_GLSL}    pScreen = vec3(2.0 * uv, 1.0 - r2) / (1.0 + r2);
 ${INSIDE_GLSL}    pScreen = vec3(2.0 * sqrt(max(0.0, 1.0 - r2)) * uv, 1.0 - 2.0 * r2);
   } else {
     baseZ = vec2((pos.x - uCenter.x) / uSphereScale, -(pos.y - uCenter.y) / uSphereScale);
-    pScreen = sheetAt(baseZ - uPeircePan);
+    onZ = baseZ - uPeircePan;
+    pScreen = uSphereChart >= 5 ? sheetToS2(uSphereChart, onZ) : peirceToS2(onZ);
   }
   vec3 pPrev = normalize(uPrevFromNow * pScreen);`,
   at: `    vec3 ps = normalize(mix(pScreen, pPrev, tau));`,
@@ -450,20 +449,12 @@ ${INSIDE_GLSL}    pScreen = vec3(2.0 * sqrt(max(0.0, 1.0 - r2)) * uv, 1.0 - 2.0 
       vec2 uv = ps.xy / den;
       posAt = uCenter + vec2(uv.x, -uv.y) * uRpx;
     } else {
-      // Invert small 1-frame rotation + peircePan shift near baseZ
-      float eps = 0.002;
-      vec3 dpx = sheetAt(baseZ - uPeircePan + vec2(eps, 0.0)) - pScreen;
-      vec3 dpy = sheetAt(baseZ - uPeircePan + vec2(0.0, eps)) - pScreen;
-      vec3 dp = ps - pScreen;
-      float a00 = dot(dpx, dpx), a01 = dot(dpx, dpy), a11 = dot(dpy, dpy);
-      float det = a00 * a11 - a01 * a01;
-      vec2 dz = vec2(0.0);
-      if (det > 1e-12) {
-        float b0 = dot(dpx, dp), b1 = dot(dpy, dp);
-        dz = vec2((a11 * b0 - a01 * b1) / det, (a00 * b1 - a01 * b0) / det) * eps;
-      }
+      // (of the places at which a sheet shows a point of the ball the one nearest to where it was the moment before. Until Thu 31 Dec 2026 it was reckoned by how the sheet lies at the pixel. About a knot, where the four sides of a square meet, that
+      // has no digits: a seventh of the picture stood sharp there as Play turned the ball)
+      vec3 gone = ps - pScreen;
+      if (dot(gone, gone) > 1e-12) onZ = sheetNear(uSphereChart, sheetFrom(uSphereChart, ps), onZ);
       vec2 panAt = mix(uPeircePan, uPrevPeircePan, tau);
-      vec2 zAt = (baseZ - uPeircePan) + dz + panAt;
+      vec2 zAt = onZ + panAt;
       posAt = uCenter + vec2(zAt.x, -zAt.y) * uSphereScale;
     }`,
 });
