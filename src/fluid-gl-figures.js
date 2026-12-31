@@ -95,7 +95,8 @@ export function installFigures(ctx) {
       stepCount: ctx.stepCount,
       queueLen: ctx.splatQueue.length,
       // (how many of the pieces that a slider made came by their ink tile by tile, and how many pictures showed one while the fluid was on another: fluid-slide-gl.js)
-      slid: ctx.slidPieces || 0, slidPictures: ctx.slidPictures || 0,
+      // (`slidesAwaited`: the card has yet to make what a slider is shown with, and till then a piece goes over by one stiff motion)
+      slid: ctx.slidPieces || 0, slidPictures: ctx.slidPictures || 0, slidesAwaited: !!ctx.slidesAwaited?.(),
       format: isSphere && sphereGL ? sphereGL.format : ctx.simFormatName,
       frames: ctx.renderCount, shutFrames: ctx.shutCount,
       shut: ctx.lastShut ? { ...ctx.lastShut } : null,

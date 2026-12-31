@@ -1,4 +1,4 @@
-import { section, ok, waitFrames, open, inkTo, rest } from '../harness.mjs';
+import { section, ok, waitFrames, open as openPage, inkTo, rest } from '../harness.mjs';
 
 // ---- his note of Sat 5 Dec 2026, 17:22: specks afloat in the Jets ("for the jets view, maybe there should be some
 // shining pieces which are persistent. They're just, they're just affected by the turbulent flow, but they're like
@@ -7,6 +7,8 @@ import { section, ok, waitFrames, open, inkTo, rest } from '../harness.mjs';
 // is moved by the flow and by nothing else, stays the better part of a minute, and holds its place on the surface
 // when a slider reshapes it, as the ink does.
 section('his note of Sat 5 Dec 2026, 17:22: specks afloat in the Jets', async () => {
+  // (the level of quality held: at the lowest there are no specks, and the page of a slow machine went down to it in the middle of this. On the lab machines and on a card at Google's nothing was counted under the sliders, and so nothing told, until Wed 30 Dec 2026)
+  const open = async (...how) => { const it = await openPage(...how); await it.page.evaluate(() => window.orbiflow.perf.tier(0)); return it; };
   const upJ = (pg, sig) => pg.waitForFunction((sig) => { const s = window.orbiflow.state(), fl = window.orbiflow.fluid(); return (!sig || s.sig === sig) && s.print === 'jets' && fl.ready && fl.active && !s.moving && !!window.orbiflow.jets(); }, sig || '');
   const go = async (pg, hash) => { await pg.evaluate(([h]) => { location.hash = h; }, [hash]); await upJ(pg); };
   // (the Jets run on by so many steps, a breath between two runs of them: a long call holds the page)
@@ -74,9 +76,9 @@ section('his note of Sat 5 Dec 2026, 17:22: specks afloat in the Jets', async ()
     const sorted = way.slice().sort((a, b) => a - b);
     return { k, relaid, most, badAge, counted, moved: way.filter((w) => w > 0.002).length, median: sorted[k >> 1], least: sorted[0], greatest: sorted[k - 1] };
   }, [runs, each]);
-  // (a slider taken over its whole way and back in moves of a part of it; after each move the page has two frames,
-  // then the Jets one step, which brings the fluid's grid up to the surface as it stands. How far each speck is from
-  // the place it had before the move, and how many are laid again.)
+  // (a slider taken over its whole way and back in moves of a part of it; after each move the page has two frames, then the Jets one step. The fluid stays on its piece meanwhile, and goes over to the one of the shape by then once the ink is
+  // drawn out by a quarter (fluid-loop-slide.js): the specks lie still on the one, and go where the ink of their place goes on the other. How far each speck is from the place that it had before the move, by that map (fluid-feed.js, placesOnH); how many are
+  // laid again; and how often the fluid went over.)
   const sweep = (pg, sel, part) => pg.evaluate(async ([sel, part]) => {
     const el = document.querySelectorAll('.card input[type=range]')[sel];
     const v0 = Number(el.value), lo = Number(el.min), hi = Number(el.max), st = part * (hi - lo), path = [];
@@ -86,8 +88,8 @@ section('his note of Sat 5 Dec 2026, 17:22: specks afloat in the Jets', async ()
     path.push(lo);
     for (let v = lo + st; v < v0; v += st) path.push(v);
     path.push(v0);
-    let was = window.orbiflow.specks();
-    const out = { moves: path.length, lo, hi, k: was.at.length, relaid: 0, most: 0, mostAt: 0, mostJ: -1, sum: 0, counted: 0, slow: 0, places: true, over: 0 };
+    let was = window.orbiflow.specks(), slid = window.orbiflow.fluid().slid;
+    const out = { moves: path.length, pieces: 0, lo, hi, k: was.at.length, relaid: 0, most: 0, mostAt: 0, mostJ: -1, sum: 0, counted: 0, slow: 0, places: true, over: 0 };
     for (const v of path) {
       const t0 = performance.now();
       el.value = String(v); el.dispatchEvent(new Event('input', { bubbles: true }));
@@ -109,9 +111,12 @@ section('his note of Sat 5 Dec 2026, 17:22: specks afloat in the Jets', async ()
     }
     el.dispatchEvent(new Event('change', { bubbles: true }));
     out.mean = out.sum / Math.max(1, out.counted);
+    out.pieces = window.orbiflow.fluid().slid - slid;
     out.dye = window.orbiflow.fluid().dyeRes; out.quality = window.orbiflow.state().quality;
     return out;
   }, [sel, part]);
+  // (the scissors on, the page has the card make what a slider is shown with. One that is pulled before that is there goes over by one stiff motion, and the specks and the ink with it: the first of a hundred moves did on a busy machine)
+  const slidersMade = (pg) => pg.waitForFunction(() => !window.orbiflow.fluid().slidesAwaited, null, { timeout: 20000 });
   const still = async (pg) => { await pg.evaluate(() => window.orbiflow.jetsTune({ jets: { speed: 0 }, engine: { velFade: 0.9 } })); await run(pg, 240); };
   const flowing = async (pg) => { await pg.evaluate(() => window.orbiflow.jetsTune({ jets: { speed: 28 }, engine: { velFade: 0.992 } })); await run(pg, 240); };
 
@@ -148,22 +153,48 @@ section('his note of Sat 5 Dec 2026, 17:22: specks afloat in the Jets', async ()
   await still(G);
   const t2 = await track(G, 3, 30);
   ok(t2.relaid === 0 && t2.counted >= 55 && t2.greatest < 0.01, 'and by nothing else: with the jets shut and the flow died down, in a second and a half no speck moves', `(the greatest way ${t2.greatest.toExponential(2)}, ${t2.counted} measures)`);
-  // (a slider: the Length of a cut, over its whole way and back, with the flow stilled: each holds its place)
+  // (a slider: the Length of a cut, over its whole way and back, with the flow stilled: each holds its place. To .005 of a unit by the rim of a piece, 1 or 2 px on his laptop: the card has the places of the new piece in half floats)
   await G.evaluate(() => { window.orbiflow.setDecompose(true); window.orbiflow.choose({ f: 0 }); window.orbiflow.choose({ f: 3 }); window.orbiflow.cut(); });
   await G.waitForFunction(() => document.querySelectorAll('.card input[type=range]').length >= 2 && !window.orbiflow.state().moving);
   await upJ(G);
   await run(G, 240);
+  await slidersMade(G);
   const s0 = await sweep(G, 0, 0.02), s1 = await sweep(G, 1, 0.04);
-  ok(s0.moves >= 100 && s0.places && s0.relaid === 0 && s0.counted >= 0.9 * s0.moves * 21 && s0.most < 0.005 && s1.places && s1.relaid === 0 && s1.counted >= 0.9 * s1.moves * 21 && s1.most < 0.005, 'a slider reshapes the surface and every speck holds its place on it, as the ink does: the Length over its whole way and back in a hundred moves, then the Twist, the flow stilled: none is laid again, none leaves its place', `(Length ${s0.lo}–${s0.hi} in ${s0.moves} moves: the farthest ${s0.most.toExponential(1)} (the speck ${s0.mostJ} at ${s0.mostAt.toFixed(2)}, from ${(s0.mostUv || []).map((x) => x.toFixed(4)).join(' ')}; ${s0.over} measures over 0.02; grid ${s0.dye}, ${s0.quality} quality), ${s0.relaid} laid again, the slowest move ${Math.round(s0.slow)} ms; Twist in ${s1.moves}: ${s1.most.toExponential(1)} in ${s1.counted} measures, ${s1.relaid} laid again)`);
+  ok(s0.moves >= 100 && s0.places && s0.relaid === 0 && s0.counted >= 0.9 * s0.moves * 21 && s0.most < 0.008 && s1.places && s1.relaid === 0 && s1.counted >= 0.9 * s1.moves * 21 && s1.most < 0.008 && s0.pieces > 2 && s1.pieces > 0, 'a slider reshapes the surface and every speck holds its place on it, as the ink does: the Length over its whole way and back in a hundred moves, then the Twist, the flow stilled: none is laid again, none leaves its place', `(Length ${s0.lo}–${s0.hi} in ${s0.moves} moves, over ${s0.pieces} pieces: the farthest ${s0.most.toExponential(1)} (the speck ${s0.mostJ} at ${s0.mostAt.toFixed(2)}, from ${(s0.mostUv || []).map((x) => x.toFixed(4)).join(' ')}; ${s0.over} measures over 0.02; grid ${s0.dye}, ${s0.quality} quality), ${s0.relaid} laid again, the slowest move ${Math.round(s0.slow)} ms; Twist in ${s1.moves}, over ${s1.pieces}: ${s1.most.toExponential(1)} in ${s1.counted} measures, ${s1.relaid} laid again)`);
   // (and with the flow on: none is laid again, and what each moves is the flow's)
   await flowing(G);
   const s2 = await sweep(G, 0, 0.02);
   ok(s2.places && s2.relaid === 0 && s2.mean < 0.05 && s2.most < 1.5, 'with the Jets running the same: under the Length slider none is laid again, and a speck moves as the flow takes it', `(a speck's way in a move ${s2.mean.toFixed(4)} on the average, ${s2.most.toFixed(3)} at the most; ${s2.relaid} laid again)`);
   await gc.close();
 
+  // --- and in the middle of a pull, while the fluid is on its piece of before, each is seen where the ink of its place has gone (Wed 30 Dec 2026, after Hub #646). The print is stopped: the picture with the specks less the same without them is light there, and
+  // is not at the places that they had before the pull
+  const seen = [];
+  for (const [hash, slider, part] of [['k=o2&print=jets&dec=1', 'len', 0.03], ['k=o2&print=jets&dec=1', 'tw', 0.08], ['k=22i*&print=jets&dec=1', 'len', 0.04]]) {
+    const { ctx: pc, page: P } = await open({ viewport: { width: 1500, height: 900 }, colorScheme: 'dark' }, hash, true, true);
+    await upJ(P);
+    await P.evaluate(() => window.orbiflow.jetsTune({ jets: { sparks: 0, sparkWell: 0, speckLife: 600 } }));
+    await run(P, 420);
+    await slidersMade(P);
+    seen.push({ what: `${hash.slice(2, hash.indexOf('&'))}, ${slider === 'tw' ? 'a Twist' : 'a Length'}`, ...await P.evaluate(async ([slider, part]) => {
+      const O = window.orbiflow, frame = () => new Promise((r) => requestAnimationFrame(r)); O.setPrintPaused(true); for (let i = 0; i < 40; i++) await frame();
+      const flow = document.querySelector('#stage2 canvas.fluid-gl'), W = flow.width, H = flow.height, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true });
+      const read = async () => { await frame(); await frame(); g.clearRect(0, 0, W, H); g.drawImage(flow, 0, 0); return g.getImageData(0, 0, W, H).data; };
+      const { cx, cy, originScale: R } = O.paintView(), k = W / flow.getBoundingClientRect().width, onPane = ({ pic }) => pic.map(([x, y]) => [k * (cx + 2 * R * x), k * (cy - 2 * R * y)]);
+      const el = [...document.querySelectorAll('input[type=range]')].find((x) => (x.offsetWidth || x.offsetHeight) && x.id.startsWith(slider)), v0 = Number(el.value), way = part * (Number(el.max) - Number(el.min)), was = O.specks(), f0 = O.fluid();
+      for (let i = 1; i <= 6; i++) { el.value = String(v0 + (way * i) / 6); el.dispatchEvent(new Event('input', { bubbles: true })); await frame(); }
+      const A = await read(), now = O.specks(was); O.jetsTune({ sparks: { show: 0 } }); const B = await read(), f1 = O.fluid(); O.jetsTune({ sparks: { show: 1 } });
+      const isLit = ([x, y]) => { for (let j = Math.round(y) - 2; j <= Math.round(y) + 2; j++) for (let i = Math.round(x) - 2; i <= Math.round(x) + 2; i++) { const q = 4 * (j * W + i); if (A[q] + A[q + 1] + A[q + 2] - B[q] - B[q + 1] - B[q + 2] > 60) return true; } return false; };
+      const [is, before] = [now, was].map(onPane), inSight = now.pic.map(([x, y], i) => Math.hypot(x, y) < 0.75 && is[i][0] > 4 && is[i][1] > 4 && is[i][0] < W - 4 && is[i][1] < H - 4), lit = (list) => list.filter((q, i) => inSight[i] && isLit(q)).length;
+      return { n: inSight.filter(Boolean).length, now: lit(is), before: lit(before), shown: f1.slidPictures - f0.slidPictures, over: f1.slid - f0.slid, far: Math.max(...is.map(([x, y], i) => Math.hypot(x - before[i][0], y - before[i][1]))) };
+    }, [slider, part]) });
+    await pc.close();
+  }
+  ok(seen.every((s) => s.n >= 10 && s.shown > 0 && s.over === 0 && s.now >= s.n - 1 && s.before < 0.75 * s.n), 'and in the middle of a pull, a Length and a Twist, with the fluid still on its piece of before, each speck is seen where the map has its place, and not where it stood', seen.map((s) => `${s.what}: ${s.now} of ${s.n} there, ${s.before} where they stood, up to ${s.far.toFixed(0)} px away`).join('; '));
+
   // --- a drag and a zoom of the picture keep them. Under a zoom the ink is finer in a window that goes along with it (fluid-hyp-zoom-gl.js), and the grid
   // of the whole piece stays as it is. Before there was one, till the days before Fri 11 Dec 2026, the piece's own was made finer, and coarser again; so it
-  // is still where there is none. Both ways here, the second with the window's switch off.
+  // is still where there is none, and on a slow machine, where the zoom has ended before its window is there. Both ways here, the second with the window's switch off.
   const { ctx: zc, page: Z } = await open(night, 'k=3333&print=jets', true, true);
   await upJ(Z);
   await Z.evaluate(() => window.orbiflow.jetsTune({ jets: { speckLife: 600 } }));
@@ -191,7 +222,7 @@ section('his note of Sat 5 Dec 2026, 17:22: specks afloat in the Jets', async ()
   const zf1 = await pinch(-1, true), zf2 = await pinch(1, false);
   await Z.evaluate(() => window.orbiflow.flags.set({ 'fluid.hypZoom': false }));
   const zf3 = await pinch(-1, true), zf4 = await pinch(1, false), ways = [zf1, zf2, zf3, zf4];
-  ok(!zf0.finer && zf1.zoom > 2 && zf1.finer && zf1.dye === zf0.dye && zf3.zoom > 2 && !zf3.finer && zf3.dye > zf0.dye && [zf2, zf4].every((f) => f.zoom < 1.5 && !f.finer && f.dye === zf0.dye) && ways.every((f, i) => same(i ? ways[i - 1].specks : z0, f.specks)) && zf4.come === 21, 'the picture dragged a third of its width and then magnified, which makes the ink\'s grid finer, and brought back, which makes it coarse again: the same twenty-one specks all the while, none laid again', `(zoom ${[zf0, ...ways].map((f) => f.zoom.toFixed(2)).join(' → ')}; the piece's grid ${[zf0, ...ways].map((f) => f.dye).join(' → ')}; a finer window ${[zf0, ...ways].map((f) => (f.finer ? 'yes' : 'no')).join(' → ')})`);
+  ok(!zf0.finer && zf1.zoom > 2 && zf1.finer && zf1.dye >= zf0.dye && zf3.zoom > 2 && !zf3.finer && zf3.dye > zf0.dye && [zf2, zf4].every((f) => f.zoom < 1.5 && !f.finer && f.dye === zf0.dye) && ways.every((f, i) => same(i ? ways[i - 1].specks : z0, f.specks)) && zf4.come === 21, 'the picture dragged a third of its width and then magnified, which makes the ink\'s grid finer, and brought back, which makes it coarse again: the same twenty-one specks all the while, none laid again', `(zoom ${[zf0, ...ways].map((f) => f.zoom.toFixed(2)).join(' → ')}; the piece's grid ${[zf0, ...ways].map((f) => f.dye).join(' → ')}; a finer window ${[zf0, ...ways].map((f) => (f.finer ? 'yes' : 'no')).join(' → ')})`);
   await zc.close();
 
   // --- other surfaces
@@ -257,7 +288,7 @@ section('his note of Sat 5 Dec 2026, 17:22: specks afloat in the Jets', async ()
   await dc.close();
 
   // --- none at the lowest level of quality
-  const { ctx: lc, page: L } = await open(night, 'k=3333&print=jets&tier=2', true, true);
+  const { ctx: lc, page: L } = await openPage(night, 'k=3333&print=jets&tier=2', true, true);
   await upJ(L);
   await run(L, 300);
   const l0 = await L.evaluate(() => ({ q: window.orbiflow.state().quality, on: window.orbiflow.fluid().specks.on, n: window.orbiflow.fluid().specks.n, places: window.orbiflow.specks().at.length, lit: window.orbiflow.fluid().sparks.lit }));

@@ -459,6 +459,15 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
   commit that had nothing to do with it (Wed 30 Dec 2026). Ask for a thing until it is there, with an end to the asking, and before you bisect trace the state frame by frame on both builds.
 - **The budgets' own sample is worth a run after a mend too.** A second reader's mend of a rim had the ball of the inverted plane looked at in 6,300 places a picture, at twice `main`'s calls. No test told it and no picture showed it (the same day).
 
+**"Main fails it too" is no answer until the numbers stand side by side.** (Wed 30 Dec 2026.) A change of the sliders went live with a check of the specks failing. It failed on `main` as well, on the same machine and in the same words, and so it was booked as main's. The numbers in its brackets
+were not read. Main's said "0 measures": the page of a slow machine had gone down to its lowest quality in the middle of the section, where there are no specks, so nothing was counted. The new page's said .13 of a unit where .005 may be. It was the check's ruler that was of before, and the page was right; but that
+was luck, and another session had to ask. So:
+
+- Of each failure that main has too, set what it says here beside what it says there. The same numbers are the same failure. Nothing counted, a section that threw before it came to its checks, or a time that ran out is no failure of main's: it is a check that did not judge, on either side. Have it judge (another machine, a level of quality that is
+  held: `window.orbiflow.perf.tier(0)`), or say that it was not tried.
+- A check that can end without having counted anything says so, and fails by that word.
+- Where a law of the page changes, look for the checks that hold it to the law of before: `grep` their words, not the names of the functions. This one names no function that was changed.
+
 ## 3. Measuring motion
 
 `AGENTS.md` has the invariants and the commands. These are the ways a measurement went wrong.
