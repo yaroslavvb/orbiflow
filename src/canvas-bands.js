@@ -27,7 +27,7 @@ export const foldsAs = ({ G, Rpx, zoom, dpr }, piece) => ({ crisp: isSharpIn(G, 
  * disc and on Klein's chart it has the field only where no mark is shown: domain-gl.js, mayField. With the marks its picture of the piece has the bands at every zoom, and they grow with that.)
  */
 function goneOver({ o, G, Rpx, zoom, dpr }, piece, atlasRpx) {
-  const isStraight = straightId(G.chartId), hasField = flag('domain.gl.bands') && !piece.colorSym && !(piece.hasFunnel && (isStraight || G.chartId === KLEIN_ID)) && !!(fieldBandsOf({ ...o, cones: null }, !isStraight) || fieldLinesOf(o));
+  const isStraight = straightId(G.chartId), hasField = flag('domain.gl.bands') && !piece.colorSym && (isStraight || o.marks === false) && !(piece.hasFunnel && (isStraight || G.chartId === KLEIN_ID)) && !!(fieldBandsOf({ ...o, cones: null }, !isStraight) || fieldLinesOf(o));
   return (hasField && bandLaw({ chartId: G.chartId, Rpx, zoom, dpr, bakeSize: atlasSize(), bakeZoom: computeHypBakeZoom(piece), atlasRpx, domain: piece })?.[0]) || 0;
 }
 
