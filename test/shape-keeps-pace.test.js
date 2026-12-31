@@ -80,3 +80,26 @@ test('a closed shape in the Swirls has a picture in every sixtieth of a second o
   }
   assert.deepEqual(drawnAt, [], 'shapes that are drawn though nothing goes on there');
 });
+
+test('so has one in Draw while something of the drawing moves, and under a drawing that stands it is not painted at all', async () => {
+  const html = withoutName(builtPage()), page = () => world.window.orbiflow;
+  for (const [device, hz] of [['laptop', 60], ['pixel-10', 60], ['ipad-chrome', 120]]) {
+    const { screen, ...place } = placeOf({ device, address: '#k=3333&print=draw', theme: 'dark' }), type = place.touches ? 'touch' : 'mouse', tell = `Draw, ${device} at ${hz} Hz`;
+    await openPage(html, { ...place, screen: { ...screen, beats: hz / 60 } }); emptyHand();
+    await some(60);
+    page().setMain('surface');
+    await some(160);
+    assert.doesNotMatch(await some(24), /\./, `${tell}: what it opens with has things that move`);
+    // (all of it away, and a stroke in its place, with no beads that run along it)
+    page().setMain('pattern'); page().drawDo('clear'); page().drawDo('tool', 'pen');
+    await some(30);
+    await step({ act: 'down', x: 0.45, y: 0.5, type });
+    for (let i = 1; i <= 12; i++) await step({ act: 'move', x: 0.45 + 0.012 * i, y: 0.5 + 0.004 * i, type });
+    await step({ act: 'up', x: 0.594, y: 0.548, type });
+    assert.equal(page().drawDo('items').map((it) => `${it.type} ${it.beads}`).join(), 'stroke 0', tell);
+    page().setMain('surface');
+    await some(200);
+    assert.doesNotMatch(await some(40), /#/, `${tell}: nothing moves in it`);
+    closePage();
+  }
+});
