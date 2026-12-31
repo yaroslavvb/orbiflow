@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { isDeepStrictEqual as alike } from 'node:util';
 import { makeModel, parseSignature, refreshView, settle } from '../src/model.js';
 import { printedUnfold } from '../src/printed-unfold.js';
+import { createBodyFigure, printedNow } from '../src/body-figure.js';
+import { giveFigure } from '../src/printed-shapes.js';
 import { liftOf, skinInk, skinParts, skinPrint } from '../src/skin-print.js';
 import { tilesAroundPoint } from '../src/tile-walk.js';
 import { apply, det, inv, mul, rot, tx } from '../src/hyp.js';
@@ -13,9 +15,10 @@ import { createFineCoat } from '../src/fine-coat.js';
 import { PRINTS, isFlow } from '../src/print-kinds.js';
 
 const CELL = { inverse: [1, 0, 0, 1] };
-/** A surface as it stands closed, its mesh in parts, and how many of the screen's pixels a unit of the figure has where it is 1700 px tall (his laptop). */
-function closed(name) {
-  const model = makeModel(parseSignature(name)), shape = printedUnfold(model, CELL), mesh = shape.mesh.at(1), plain = skinPrint(model, 'quotient', { dark: true });
+/** A surface as it stands closed, or as the scissors have it (cut), its mesh in parts, and how many of the screen's pixels a unit of the figure has where it is 1700 px tall (his laptop). */
+function closed(name, cut = false) {
+  const model = makeModel(parseSignature(name)); if (cut) giveFigure(model, createBodyFigure(model));
+  const shape = cut ? printedNow(model, CELL) : printedUnfold(model, CELL), mesh = shape.mesh.at(1), plain = skinPrint(model, 'quotient', { dark: true });
   let r = 0;
   const mid = [0, 1, 2].map((k) => { let lo = Infinity, hi = -Infinity; for (let i = k; i < mesh.pos.length; i += 3) { lo = Math.min(lo, mesh.pos[i]); hi = Math.max(hi, mesh.pos[i]); } return (lo + hi) / 2; });
   for (let i = 0; i < mesh.pos.length; i += 3) r = Math.max(r, Math.hypot(...mid.map((m, k) => mesh.pos[i + k] - m)));
@@ -59,6 +62,19 @@ test('each triangle is read once, where the pattern has it, and inside its pictu
     }
     assert.ok([...was.values()].every((x) => x === 0), `${name}: and none is left out`);
   }
+});
+
+// (the last of a spike, of a cusp and of a crown's point, which no triangle was asked for as the places were chosen. Until Thu 31 Dec 2026 the picture that was nearest to it was made wide enough, whatever else it had: two triangles of the shape that the scissors have of 22∗∞
+// left nearly half of it at 7 px of the laptop's screen to one of its picture)
+test('a triangle that none of the pictures reaches makes that one wider which loses least by it: what is read in the others stays as near as it was chosen', () => {
+  const said = [];
+  for (const name of ['22*i', '2ii', '26i', '22f', 'iiii', '3333', 'ooo']) for (const cut of [false, true]) {
+    const s = closed(name, cut), made = s.made(), { pictures } = placesFor(s), fine = whole(fineParts(s.model, made, pictures)), { pos } = s.mesh, areas = fine.pictures.map(() => 0);
+    for (const { first, count, picture } of fine.parts) for (let i = first; i < first + count; i += 3) { const [a, b, c] = [0, 1, 2].map((k) => { const j = 3 * fine.tri[i + k]; return [pos[j], pos[j + 1], pos[j + 2]]; }), [u, v] = [b, c].map((q) => q.map((x, k) => x - a[k])); areas[picture] += Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]); }
+    const all = areas.reduce((a, b) => a + b), chosen = fine.pictures.map(({ from }) => pictures.find((p) => p.from === from).lens), lost = Math.exp(areas.reduce((sum, a, k) => sum + (a / all) * Math.max(0, Math.log(chosen[k] / fine.pictures[k].lens)), 0));
+    said.push([lost, `${name}${cut ? ' under the scissors' : ''}: ${lost.toFixed(2)} times as far off, over all of it`]);
+  }
+  said.sort(([a], [b]) => b - a); assert.ok(said[0][0] < 1.4, said.slice(0, 6).map(([, words]) => words).join('; '));
 });
 
 test('a surface that is all funnel has them too, though it has no area of its own to count its copies by, nor a hexagon: until Tue 29 Dec 2026 its still prints stayed at 2 to 5 px of the screen to one', () => {
