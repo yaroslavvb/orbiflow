@@ -236,6 +236,12 @@ test('what is put out of sight takes along what stands in it, as the pane that i
   assert.deepEqual(await saidBy(`console.log(['p', 'q', 'r'].map((id) => getComputedStyle(document.getElementById(id)).visibility).join());`, {}, { css, body }), ['hidden,visible,visible']);
 });
 
+// (by it the page tells a picture, which has every finger, from a card, where the browser scrolls: until Thu 31 Dec 2026 the stand-in said it of nothing, and on a phone two fingers that slid over the picture were taken from it as if a card lay there)
+test('what a finger may do on a thing is told as the style sheet says it, and as the thing itself does', async () => {
+  const css = '.stage > canvas, #c2 { touch-action: none } button { touch-action: manipulation }', body = '<div class="stage"><canvas id="c2"></canvas><canvas id="q"></canvas></div><button id="b"></button><p id="p"></p><p id="s" style="touch-action: pan-y"></p>';
+  assert.deepEqual(await saidBy(`console.log(['c2', 'q', 'b', 'p', 's'].map((id) => getComputedStyle(document.getElementById(id)).touchAction || 'auto').join());`, {}, { css, body }), ['none,none,manipulation,auto,pan-y']);
+});
+
 test('the card and the screen are those of the device: what a shader declares, what the card can, what the browser says it is', async () => {
   const script = `const g = document.getElementById('c2').getContext('webgl2'), p = g.createProgram();
     const add = (type, source) => { const s = g.createShader(type); g.shaderSource(s, source); g.compileShader(s); g.attachShader(p, s); };
