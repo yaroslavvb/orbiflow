@@ -143,6 +143,8 @@ function createTrackingGL() {
     uniform1iv: () => {},
     uniform1f: (loc, v) => { if (loc) uniformCalls.push({ prog: loc.prog, name: loc.name, v: [v] }); },
     uniform1fv: () => {},
+    uniform2i: () => {},
+    uniform3i: () => {},
     uniform2f: (loc, a, b) => { if (loc) uniformCalls.push({ prog: loc.prog, name: loc.name, v: [a, b] }); },
     uniform3f: (loc, a, b, c) => { if (loc) uniformCalls.push({ prog: loc.prog, name: loc.name, v: [a, b, c] }); },
     uniform4f: (loc, a, b, c, d) => { if (loc) uniformCalls.push({ prog: loc.prog, name: loc.name, v: [a, b, c, d] }); },
@@ -457,7 +459,7 @@ test('createFluidLoop tracks riemannView in fluidShutter for camera-only motion'
 // Both wallpaper and rosette can be shown on Riemann's sphere. Follow the frame through the
 // loop, including the distance used to choose fluid quality and the signed zoom sent to GL.
 for (const [sig, subtype, programme] of [
-  ['442', 'wallpaper', 'jets'], ['5.', 'rosette', 'jets'], ['2222', 'wallpaper', 'waves'],
+  ['442', 'wallpaper', 'jets'], ['5.', 'rosette', 'jets'], ['2222', 'wallpaper', 'waves'], ['442', 'wallpaper', 'fields'],
 ]) test(`Riemann zoom exposure for ${sig} ${programme} follows only continuous gestures`, () => {
   resetFlags();
   const { overlayCanvas, createdCanvas } = createMockCanvasEnv(createTrackingGL());
@@ -492,9 +494,9 @@ for (const [sig, subtype, programme] of [
     assert.equal(draw(1, { zoomLogDelta: 0.2 }), undefined, 'no previous picture');
     const stepIn = Math.log(1.2);
     const inward = draw(1.2, { zoomLogDelta: stepIn, holding: true });
-    if (programme === 'waves') {
+    if (programme !== 'jets') {
       // (until Thu 24 Dec 2026 the Ripples stood sharp through a zoom, or were smeared by the turn beside it alone)
-      assert.equal(loop.wasShut(), true, 'the Ripples have the zoom exposed too');
+      assert.equal(loop.wasShut(), true, `${programme}: a print with a renderer of its own has the zoom exposed too`);
       draw(1.2, { zoomLogDelta: stepIn, holding: true });
       assert.equal(loop.wasShut(), false, 'and stand sharp under a pinch that stands');
       return;

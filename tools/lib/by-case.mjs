@@ -17,9 +17,11 @@ export const KINDS = ['print', 'device', 'chart'];
  * df5c945, and the baseline was recorded by them. A change to one of them changes every count: it comes with a
  * baseline recorded anew, and the commit says so. They read the text and not the program, so a comment or a string
  * that names a case is a place too; the 706 were counted that way.
+ * (`fields`, the print that the page calls Waves, came into the first on Wed 30 Dec 2026, with the print itself. No
+ * file had asked for it at df5c945, so the 706 are what they were.)
  */
 export const RULES = Object.freeze({
-  print: /(?:print(?:Kind)?|\.kind|kind)\s*[!=]==?\s*'(jets|fluid|waves|clocks|scrolls|chain|pebbles|commas|weave|kagome|drops|pinwheels|rings|ripples)'/g,
+  print: /(?:print(?:Kind)?|\.kind|kind)\s*[!=]==?\s*'(jets|fluid|fields|waves|clocks|scrolls|chain|pebbles|commas|weave|kagome|drops|pinwheels|rings|ripples)'/g,
   device: /(isPhone|isTablet|tablet_high|mobile_low|mobile_mid|desktop_high|gpuClass|isIOS|isSafari|isWebKit|isAndroid|SYNC_ANDROID|PowerVR)/g,
   chart: /chart\w*\s*[!=]==?\s*'(disc|uhp|klein|globe|stereo|peirce|projdisc|lambert|plane|proj|riemann|ring)'/g,
 });

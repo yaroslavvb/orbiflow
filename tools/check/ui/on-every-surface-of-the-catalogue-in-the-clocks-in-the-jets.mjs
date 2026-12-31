@@ -51,8 +51,9 @@ section('Time + Color where there is nothing to set, found on 532 on Sat 12 Dec 
   // ---- every surface of the catalogue, typed into the field with the card open, both halves read
   const ipad = pickDevices('ipad-chrome')[0], has = new Map(precoded().map((sig) => [sig, solved(sig)]));
   const hasStill = new Map(precoded().map((sig) => [sig, has.get(sig) || solved(sig, 'scrolls')]));
-  for (const print of ['clocks', 'jets', 'scrolls']) {
-    const halves = print === 'scrolls' ? ['color'] : ['color', 'time'], tabs = print === 'scrolls' ? 'Color' : 'ColorTimeCoupled';
+  // (the Waves, since Wed 30 Dec 2026, have both halves on the same piece as the Clocks, and no rounds to couple the two by)
+  for (const print of ['clocks', 'jets', 'fields', 'scrolls']) {
+    const halves = print === 'scrolls' ? ['color'] : ['color', 'time'], tabs = { scrolls: 'Color', fields: 'ColorTime' }[print] ?? 'ColorTimeCoupled';
     const { ctx: xc, page: P } = await openBare(contextOf(ipad), 'k=632&marks=0&print=' + print);
     await rest(P);
     const up = await openCard(P, ipad), rows = [], told = { none: [], own: [], cusp: 0, away: [], set: 0 };
@@ -75,7 +76,7 @@ section('Time + Color where there is nothing to set, found on 532 on Sat 12 Dec 
       if (halves.some((h) => !s[h])) told.none.push(sig); else told.set++;
     }
     ok(up && rows.length === 0 && told.none.length >= 4 && told.none.includes('532') && told.set + told.cusp > 140,
-      `the ${{ jets: 'Jets', clocks: 'Clocks', scrolls: 'Scrolls, with the one half they have' }[print]}: on each surface of the catalogue each half with nothing on it says what is true of it by the solver. Where no generator can take an offset it says "${NONE}", with no count, no generator, no box and no Clear (under Color the subgroups, which need no offset); on the others it opens at a count that has an offset, the counts that have nothing are gray, and it says what a generator can do, not what each can`,
+      `the ${{ jets: 'Jets', clocks: 'Clocks', fields: 'Waves', scrolls: 'Scrolls, with the one half they have' }[print]}: on each surface of the catalogue each half with nothing on it says what is true of it by the solver. Where no generator can take an offset it says "${NONE}", with no count, no generator, no box and no Clear (under Color the subgroups, which need no offset); on the others it opens at a count that has an offset, the counts that have nothing are gray, and it says what a generator can do, not what each can`,
       rows.length ? `${rows.length} of ${precoded().length} wrong: ${rows.slice(0, 6).join(' | ')}` : `(${told.set} surfaces with offsets${told.cusp ? `, ${told.cusp} with a cusp or a funnel, which say that they wait` : ''}; nothing to set on ${told.none.join(', ')}; a coloring of its own: ${told.own.join(', ')}; no such card: ${told.away.join(', ')})`);
     await xc.close();
   }

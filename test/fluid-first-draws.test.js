@@ -75,7 +75,7 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, floats = true, 
   if (phone) globalThis.screen = { width: 412, height: 915 };
   let frame = 0, inFrame = false, onto = null, corners = null, painted = 0;
   // (what the page has up: its print, whether the pattern is in sight, or a figure of the Surface waits for it, and what the loop has told it of the picture that stood before)
-  const at = { model: null, chart: 'disc', zoom: 1, riemann: null, print: 'jets', shown: true, stopped: false, slow: false, figure: false, near: '', told: [], asked: [] }, stage2 = { dataset: {} };
+  const at = { model: null, chart: 'disc', zoom: 1, riemann: null, print: 'jets', shown: true, stopped: false, slow: false, figure: false, near: '', told: [], asked: [], programme: 'jets' }, stage2 = { dataset: {} };
   const { gl, events } = createMockGl({
     shaders: [FLUID_SHADERS, FILM, FAR, BALL, CHARTS, SLIDE, { FLOW_PLANE_FAST_FS }],
     own: () => ({
@@ -123,7 +123,7 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, floats = true, 
     rect: () => ({ width: W, height: H }), stop() {}, paintView: () => ({ W, H, targetPx: 20, originScale: 200 }),
   };
   const loop = createFluidLoop({
-    canvas: canvas.overlayCanvas, stage2, asyncCompile: true, getModel: () => at.model, getPrintKind: () => at.print, getChartKind: () => at.chart, isPrintPaused: () => at.stopped,
+    canvas: canvas.overlayCanvas, stage2, asyncCompile: true, getModel: () => at.model, getPrintKind: () => at.print, getProgramme: () => at.programme, getChartKind: () => at.chart, isPrintPaused: () => at.stopped,
     getUhpAngle: () => 0, isDark: () => true, isShown2: () => at.shown || (at.figure && loop.isAwaited()), isToBeWorn: () => at.figure, isDecomposing: () => true, handNear: (what) => what === at.near, getDisc: () => disc, getRiemannView: () => at.riemann,
     getMotionShutter: () => 1, request(why) { at.asked.push(why); }, later() {}, cancelLater() {},
     onPaneOff() { if (!loop.isAwaited?.()) at.told.push('the pane is put away'); }, onArrive() { at.told.push('the picture is there'); },
@@ -415,6 +415,17 @@ test('another chart of a flat surface that is up is drawn at once, by the short 
       assert.deepEqual(seen.take().used, ['flat, whole'], print);
     } finally { v.restore(); }
   }
+});
+
+// (the Waves came with main as this branch was read, Thu 31 Dec 2026, and have a renderer of their own as the Ripples have: whoever went to them out of Jets that were zoomed into had their stopped picture drawn on for ever)
+test('a print with a renderer of its own is not drawn on for a text that the Jets before it had asked for', async () => {
+  const v = visit();
+  try {
+    await v.open('*642', 'disc', { load: true });
+    v.frames(6); v.frames(3, { move: true, zoom: 1.6 });
+    const said = ['jets', 'waves', 'fields'].map((programme) => { v.at.programme = programme; v.loop.setNeedsRender(false); return v.loop.getNeedsRender(); });
+    assert.deepEqual(said, [true, false, false]);
+  } finally { v.restore(); }
 });
 
 test('a print that is stopped, and zoomed into, is drawn on until the display\'s whole text is there, and rests on a picture that is drawn by that. It never says that it runs, for a figure that wears it would throw its sharp pictures away. A flat one rests on the picture that it had: no window opens over a print that is stopped', async () => {

@@ -51,10 +51,14 @@ test('and once no figure wears it the ink keeps 1408 of those cells until the Pa
   for (const window of [0, 0.5, 1]) assert.equal(inkAfterWorn(512, 2048, window, 1), 512);
 });
 
-test('a figure without a picture yet wears the ground that its print begins on: black under the Jets in the dark, as the stage has it', () => {
+test('a figure without a picture yet wears the ground that its print begins on: black under the Jets and the Waves in the dark, as the stage has it', () => {
   const css = fs.readFileSync(new URL('../src/page.css', import.meta.url), 'utf8');
-  assert.match(css, /\[data-theme="dark"\] \.stage-disc\[data-print="jets"\]\[data-programme="jets"\] \{ background-color: #000; \}/);
-  assert.deepEqual(['jets', 'waves', 'weave'].map((print) => [coatGround(print, true), coatGround(print, false)]), [['#000000', '#ffffff'], ['#141418', '#ffffff'], ['#141418', '#ffffff']]);
+  // (and at the end of Unfold the pane goes over to it: each of the four rules is of these two)
+  const theirs = css.split('\n').filter((line) => line.startsWith(':root[data-theme="dark"]') && line.includes('data-programme'));
+  assert.equal(theirs.length, 4);
+  for (const line of theirs) assert.ok(line.includes('.stage-disc[data-print="jets"]:is([data-programme="jets"], [data-programme="fields"])'), line);
+  assert.match(css, /\[data-theme="dark"\] \.stage-disc\[data-print="jets"\]:is\(\[data-programme="jets"\], \[data-programme="fields"\]\) \{ background-color: #000; \}/);
+  assert.deepEqual(['jets', 'fields', 'waves', 'weave'].map((print) => [coatGround(print, true), coatGround(print, false)]), [['#000000', '#ffffff'], ['#000000', '#ffffff'], ['#141418', '#ffffff'], ['#141418', '#ffffff']]);
 });
 
 test('the edges over the Pattern are drawn as fine as the canvas in a slow slide, on every card, and once they are not they stay so until the slide is well under that', () => {

@@ -142,7 +142,7 @@ test('after a cut the colored Scrolls stand where the plain ones do', (t) => {
 });
 
 test('one rule says which prints take an assignment, and the key, the address and the fluid read it', () => {
-  assert.deepEqual(['jets', 'chain', 'scrolls', 'drops', 'commas', 'weave', 'kagome', 'pebbles', 'waves', 'fluid', 'clocks'].filter(takesTc), ['jets', 'scrolls', 'clocks']);
+  assert.deepEqual(['jets', 'chain', 'scrolls', 'drops', 'commas', 'weave', 'kagome', 'pebbles', 'fields', 'waves', 'fluid', 'clocks'].filter(takesTc), ['jets', 'scrolls', 'fields', 'clocks']);
   const page = pageSrc(), ui = uiSrc(), addr = read('src/page-address.js');
   assert.ok(page.includes('tcSetLiveTest(() => takesTc(print.kind));'));
   assert.ok(ui.includes("printTcEl.hidden = (!!m && m.kind === 'B') || !takesTc(kind);"));

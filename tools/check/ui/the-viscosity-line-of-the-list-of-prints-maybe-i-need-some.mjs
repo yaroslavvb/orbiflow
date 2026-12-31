@@ -289,7 +289,8 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
           clocksH: c.h,
           clocksW: c.w,
           unclipped: s.top >= p.top - 0.5 && s.bottom <= p.bottom + 0.5 && c.top >= p.top - 0.5 && c.bottom <= p.bottom + 0.5,
-          clearOfWeave: w.top >= p.bottom - 0.5,
+          // (in two columns a line that finds room above the pair stands there)
+          clearOfWeave: w.top >= p.bottom - 0.5 || w.bottom <= p.top + 0.5,
         };
       });
       ok(m.pairH >= 35.5 && m.scrollsH >= 35.5 && m.clocksH >= 35.5 && m.clocksW >= 40 && m.unclipped && m.clearOfWeave && (!fits || m.scrollH <= m.clientH + 1),

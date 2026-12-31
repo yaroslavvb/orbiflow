@@ -10,7 +10,7 @@ import { stepped } from '../helpers/stepped.mjs';
 // Here the whole page goes that way, in Chromium told that it is WebKit, on a clock that the check turns. The class: each way
 // that a figure gets such a picture. The torus, whose tile the fluid makes itself; a flat surface, whose cell is laid on the
 // tile; a hyperbolic one; that one with the scissors on, whose picture is the whole disc, with the page's ground in its corners;
-// the page's own figure; that one with Unfold's sheet, which wears the same picture; and another engine's print, the Ripples. The
+// the page's own figure; that one with Unfold's sheet, which wears the same picture; and the prints of other painters, the Ripples and the Waves. The
 // torus stands at the size of his iPad, and the others at a phone's, where they are drawn in less time.
 //   1. While it runs no canvas is taken, and every picture is fetched once, whatever wears it.
 //   2. What the figure wears is the picture before, as the canvas itself gives it: on a texel by at most two steps of 255.
@@ -24,6 +24,7 @@ const VIEWS = [
   ['∗642, the page\'s own figure', 'k=*642&print=jets'],
   ['∗642 with Unfold\'s sheet', 'k=*642&print=jets&unf=0.5'],
   ['3333, Ripples', 'k=3333&print=waves'],
+  ['3333, Waves', 'k=3333&print=fields'],
 ];
 
 /**

@@ -97,7 +97,7 @@ section('his notes of Tue 8 Dec and Fri 11 Dec 2026 (n-1208-142309, n-1211-11242
     }
   }
 
-  // Part 2: Play on *532 Voronoi (z=3.5 + z=1) and all 7 globe prints at laptop size
+  // Part 2: Play on *532 Voronoi (z=3.5 + z=1) and all 8 globe prints at laptop size
   const laptop = pick('laptop')[0];
   const playCases = [
     ['chain z=3.5', 'k=*532&print=chain&z=3.5&rate=4', 2000],
@@ -108,6 +108,7 @@ section('his notes of Tue 8 Dec and Fri 11 Dec 2026 (n-1208-142309, n-1211-11242
     ['pebbles', 'k=*532&print=pebbles&rate=4', 1200],
     ['drops', 'k=*532&print=drops&rate=4', 1200],
     ['waves', 'k=*532&print=waves&rate=4', 1200],
+    ['fields', 'k=*532&print=fields&rate=4', 1200],
   ];
 
   // (a) what Play makes on the card, in forty pictures of each. (A picture that is painted anew has its smaller copies made
@@ -131,7 +132,7 @@ section('his notes of Tue 8 Dec and Fri 11 Dec 2026 (n-1208-142309, n-1211-11242
       notes.push(said);
       if (!r.on || r.programs || r.textures || r.mb || r.mips > MOST) anew.push(said + (r.on ? '' : ', and Play did not go on'));
     }
-    ok(!anew.length, 'under Play *532 makes no program and no texture at z=3.5 nor in any of the 7 globe prints, and paints nothing anew for every picture', `(${(anew.length ? anew : notes).join('; ')})`);
+    ok(!anew.length, 'under Play *532 makes no program and no texture at z=3.5 nor in any of the 8 globe prints, and paints nothing anew for every picture', `(${(anew.length ? anew : notes).join('; ')})`);
   }
 
   // (b) and what the page counts by the machine's own clock. A print that the card was late with is asked once more, and

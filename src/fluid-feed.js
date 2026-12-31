@@ -114,7 +114,7 @@ function placesOnE(d, at, prev) {
  * come again (stroke-round.js), `span` the meter's span of the jets, and `devLoop` the device as the plan's levers are handed it.
  */
 export function createFluidFeed({ deps, loop, ask, strokeRound, fluidGL, devLoop, perf, span }) {
-  const { isWaves, isJetsOn, isClocksOverlay, styledJets } = ask;
+  const { isWaves, isFields, isJetsOn, isClocksOverlay, styledJets } = ask;
 
   // (what the levers read, filled before each call)
   const specksIn = { jetsOn: false, JET_TUNE, hasTier: false, tier: undefined }, sparkOffIn = { hasTier: false, tier: undefined };
@@ -147,6 +147,8 @@ export function createFluidFeed({ deps, loop, ask, strokeRound, fluidGL, devLoop
   /** All that streams in over the next `dt` seconds, and the clock on by as much. */
   function run(dt) {
     // (the Ripples: the loop's clock goes on, and that is all. Nothing is laid in the fluid.)
+    // (the Waves have the Jets' clock and no other: their field forms on the card, and its film goes round by this)
+    if (isFields()) { if (isJetsOn() && !loop.wavesHeld) loop.jetClock += dt; return; }
     if (isWaves()) { if (isJetsOn()) { loop.jetClock += dt; if (!loop.wavesHeld) stepWaves(loop.jetSet, dt); } return; }
     if (isClocksOverlay()) {
       if (loop.fluidDomain && loop.fluidDomain.tc) { echoes(dt); loop.jetClock += dt; }

@@ -8,9 +8,10 @@
 //                  of that value; null where nothing opens there
 //   tactMark()    another one whenever any of that is another
 
-import { runsOn, usesClockCopies } from './print-kinds.js';
+import { runsOn, takesStep, usesClockCopies } from './print-kinds.js';
 import { featuresOf } from './model.js';
 import { jetBloom } from './jet-packets.js';
+import { crestAt } from './fields.js';
 import { TC_PERIOD, tcUid } from './tc-store.js';
 
 /** How long after its pebble has fallen a splash of the Ripples is in full sight, seconds. */
@@ -27,6 +28,8 @@ export function createPageTact({ page, ask: { fluidy }, parts }) {
   function flowBloom(point, value) {
     const { fluid } = parts, set = fluid.getJetSet(), [fi, part] = featureOf(page.view.m, point);
     if (!set) return null;
+    // (a wave of theirs is at its height at every such place, once a round, by the copy's own time)
+    if (set.fields) return crestAt(set, value);
     const own = (x) => x.fi === fi && (x.part || 0) === part;
     if (!set.waves) { const jet = set.jets.find(own); return jet ? jetBloom(set, jet, value) : null; }
     const site = set.sites.find(own);
@@ -36,8 +39,8 @@ export function createPageTact({ page, ask: { fluidy }, parts }) {
   function getTact() {
     const { kind } = page.print;
     if (!runsOn(kind)) return null;
-    // (what he drew has no rounds of a colour each, and keeps the period that it has)
-    const tc = parts.timeColor.planNow(), beats = (kind !== 'draw' && tc?.beats) || 1, every = tc?.period ?? TC_PERIOD, clock = () => (fluidy() ? parts.fluid.getJetClock() : (usesClockCopies(kind) ? parts.copies.clocksView : parts.copies.drawView).time());
+    // (what he drew has no rounds of a colour each, nor have the Waves, and both keep the period that they have)
+    const tc = parts.timeColor.planNow(), beats = (takesStep(kind) && tc?.beats) || 1, every = tc?.period ?? TC_PERIOD, clock = () => (fluidy() ? parts.fluid.getJetClock() : (usesClockCopies(kind) ? parts.copies.clocksView : parts.copies.drawView).time());
     // (a scroll is full half way through its round, whichever way it goes; and what he drew has come half of its own way)
     const copyBloom = (_, value) => ({ every, at: every * ((value ? (beats * value.t) / tc.m : 0) + 0.5) });
     return { tc, beats, now: parts.play.isPrintPaused() ? NaN : clock(), bloomAt: fluidy() ? flowBloom : copyBloom };

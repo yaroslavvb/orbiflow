@@ -22,7 +22,7 @@ const TAKES = /\b(?:finalizeStagedProgram|finalizeReadyBatch|compileProgramBatch
  * or why none of these.
  */
 const MAKERS = {
-  'chain-gl-programs.js': 'line asks', 'domain-gl.js': 'line', 'waves-gl.js': 'line', 'fluid-gl-compile.js': 'line', 'fluid-cusp-programs.js': 'line', 'fluid-sphere-programs.js': 'line', 'fluid-sphere-hand.js': 'line', 'fluid-zoom-runtime.js': 'line',
+  'chain-gl-programs.js': 'line asks', 'domain-gl.js': 'line', 'pixel-print.js': 'line', 'fluid-gl-compile.js': 'line', 'fluid-cusp-programs.js': 'line', 'fluid-sphere-programs.js': 'line', 'fluid-sphere-hand.js': 'line', 'fluid-zoom-runtime.js': 'line',
   'clocks-ball-gl.js': 'ahead', 'clocks-fold-gl.js': 'ahead', 'clocks-mesh-gl.js': 'ahead', 'clocks-shutter-gl.js': 'ahead', 'draw-prims-gl.js': 'ahead', 'draw-tile-gl.js': 'ahead', 'chain-gl.js': 'ahead', 'fluid-sphere-render.js': 'ahead',
   'programs-ahead.js': 'asks', 'fidelity-gl.js': 'ahead asks', 'canvas-bytes.js': 'asks', 'gl3.js': 'asks', 'sphere-gl.js': 'line ahead asks',
   'gl-utils.js': 'what the others take them by', 'shader-compile.js': 'the queue that hands the first draws of a batch to the line', 'fluid-pass-gl.js': 'what the passes over a finished picture take them by',

@@ -117,10 +117,15 @@ export function createPageLoop(deps) {
   // names: and what of the names of the ends, where it reads the very canvas that these stand on (torus-print.js, names): 'last', they are laid when it has had all else that is there (beforeNames), or 'none'; '': as ever.
   const coat = { apart: '', alone: false, px: null, inStrands: false, inBoth: false, names: '', beforeNames: (canvas) => torusPrint.beforeNames(canvas) };
   // What the Jets and the Fluid show, in a word: their settings, how often their ink was begun anew, and in how many frames they have run. With the same word it is the same picture, however often the page draws it (torus-print.js, another).
+  // The Waves' word is their equation with its two numbers, how many steps its field has taken, and the frames that they ran in. They have it once that field stands: as it forms every picture is another one.
   // None where the figure is not to be read off pictures from nearer by (subject). The Ripples' rings are so many px wide in every picture, whatever that shows, and would all be half as wide at a stroke. And a finer window of the ink
   // lies over one copy of the pattern alone, with streams of a shape of its own: read off other copies as well the print of o∞, stopped after eight seconds, had saw-toothed tears across it, and a tenth of it another color.
   let ran = 0;
-  const flowWord = () => (fluid.isWaves?.() || fluid.getFidelityMetrics?.()?.childActive ? '' : [fluid.getJetsLook?.(), jetStyleToken(fluid.getJetStyle?.()), tcUid(), fluid.gl?.getInkEpoch?.(), ran].join('|'));
+  const flowWord = () => (fluid.isWaves?.() ? '' : fluid.isFields?.() ? fieldWord() : fluid.getFidelityMetrics?.()?.childActive ? '' : [fluid.getJetsLook?.(), jetStyleToken(fluid.getJetStyle?.()), tcUid(), fluid.gl?.getInkEpoch?.(), ran].join('|'));
+  function fieldWord() {
+    const { equation, size, shape } = fluid.getFieldLook(), gl = fluid.getOwnGL();
+    return !gl || gl.isForming() ? '' : ['fields', equation, size, shape, tcUid(), gl.stats().steps, ran].join('|');
+  }
   const { keepPlayExposure, easePlayExposure } = createPagePlayExposure({ page, still, shown2, disc, playCtrl, activeChart, fstate, last });
   let animatedScrollFallback = false;
   // (the generator that is lit over the pattern: the motion its shutter goes by, and whether it stands exposed in the last picture)

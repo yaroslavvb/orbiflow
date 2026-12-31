@@ -5,34 +5,41 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPageShot } from '../src/page-shot.js';
 import { createPageState } from '../src/page-state.js';
+import { LAYERS } from '../src/moving-layers.js';
 
-/** The still of a page with nothing on its stage: what it drew, and whether the loop has a picture to draw after it. */
-function still({ worn, due }) {
-  const page = createPageState(), had = globalThis.document, did = [];
+/** The still of a page with nothing on its stage: what it drew, whether the loop has a picture to draw after it, and whether the Waves are to have formed. (by: as the page's own still, or as a picture that is laid on a canvas for a moment) */
+function still({ worn, due, by = 'shot' }) {
+  const page = createPageState(), had = globalThis.document, did = [], waits = [];
   Object.assign(page.print, { torusMode: worn });
   page.pane.dirty2 = due;
   const g = { fillRect() {}, drawImage() {}, getImageData: () => ({ data: [] }) };
   globalThis.document = { createElement: () => ({ getContext: () => g }) };
   try {
-    const { shot } = createPageShot({
+    const made = createPageShot({
       page, stage2: { getBoundingClientRect: () => ({ left: 0, top: 0, width: 8, height: 8 }), querySelectorAll: () => [] }, pane: {}, paneBridge: { on: false, stale: false },
-      disc: { namesPending: () => false, marksOver: () => false, redrawGL() {} }, fluid: { stepForShot() {}, setOverlayDirty() {} }, fluidy: () => false, isDark: () => true,
+      disc: { namesPending: () => false, marksOver: () => false, redrawGL() {} }, fluid: { stepForShot: (box, k, whole) => { waits.push(!!whole); }, setOverlayDirty() {} }, fluidy: () => false, isDark: () => true,
       flushSlide: () => null, ensureGeoFresh() {}, paneBuild() {}, pageFidelity: { sampleNonFluidFidelity() {} },
     }, { fstate: {}, last: { dark: true }, lodGov: {}, resetLodGov: () => false, isFluidBare: () => false, draw2: () => { did.push('drawn'); }, draw2BareFluid() {} });
-    shot();
+    made[by](g, { left: 0, top: 0, width: 8, height: 8 }, 1);
   } finally { globalThis.document = had; }
-  return [did, page.pane.dirty2];
+  return [did, page.pane.dirty2, waits];
 }
 
 test('a still of the Pattern leaves the Surface that wears it the picture that was due', () => {
-  assert.deepEqual(still({ worn: 'paint', due: true }), [['drawn'], true]);
-  assert.deepEqual(still({ worn: 'paint', due: false }), [[], false], 'and none where none was due');
-  for (const worn of ['', 'plane', 'tiled']) assert.deepEqual(still({ worn, due: true }), [['drawn'], false], `the Surface: ${worn || 'its own figure'}`);
+  assert.deepEqual(still({ worn: 'paint', due: true }).slice(0, 2), [['drawn'], true]);
+  assert.deepEqual(still({ worn: 'paint', due: false }).slice(0, 2), [[], false], 'and none where none was due');
+  for (const worn of ['', 'plane', 'tiled']) assert.deepEqual(still({ worn, due: true }).slice(0, 2), [['drawn'], false], `the Surface: ${worn || 'its own figure'}`);
+});
+
+test('a still has the Waves once they have formed, and a picture that only goes by has them as they stand: all steps that were left held the card for eighty pictures\' time, as Unfold was shut on a Crystal that had just been chosen', () => {
+  assert.deepEqual([still({ worn: 'tiled', due: false })[2], still({ worn: 'tiled', due: false, by: 'lay' })[2]], [[true], [false]]);
 });
 
 test('what lies over a flow is laid without it: the marks and the edge of the picture, each as strong as it stands there, and drawn again where the card has them', () => {
   const style = globalThis.getComputedStyle, laid = [], again = [], canvas = (cls, z, opacity, visibility = 'visible') => ({ cls, width: 8, height: 8, z, opacity, visibility, matches: (list) => list.split(', ').includes('.' + cls), getBoundingClientRect: () => ({ left: 2, top: 1, width: 8, height: 8 }) });
-  const all = [canvas('p2', 0, 1, 'hidden'), canvas('c2', 2, 0.25), canvas('fluid-gl', 1, 1), canvas('chain-gl', 1, 0.25), canvas('waves-gl', 1, 1)];
+  // (every canvas that a flow is drawn on, by the table of the layers: the Waves' was forgotten here, and on the way back from Unfold's end a whole still of them lay over the moving ones)
+  const flows = Object.keys(LAYERS).filter((name) => LAYERS[name].shut === 'fluid-shutter.js').map((name) => name.slice(1)), all = [canvas('p2', 0, 1, 'hidden'), canvas('c2', 2, 0.25), canvas('chain-gl', 1, 0.25), ...flows.map((name) => canvas(name, 1, 1))];
+  assert.deepEqual(flows.sort(), ['fields-gl', 'fluid-gl', 'waves-gl']);
   globalThis.getComputedStyle = (c) => ({ zIndex: String(c.z), opacity: String(c.opacity), visibility: c.visibility, display: 'block' });
   try {
     for (const over of [false, true]) {

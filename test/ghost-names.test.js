@@ -36,7 +36,7 @@ function stroke({ fluid, print = fluid ? 'jets' : 'pebbles', frames = 12, paused
       blurInfo: () => ({ blurActive: true, effectiveTaps: 40, blurTaps: 80, blurPasses: 2, blurSteps: 2, drewCones: !sharpMarks, ...(sharpMarks ? { unblurredMarks: true } : {}), ...overlay }),
       marksShown: () => (marks ? MARKS : NO_MARKS), names: () => (names ? NAMES : []), isGlActive: () => true,
     }),
-    getFluid: () => ({ hasDomain: () => fluid, isActive: () => fluid, isWaves: () => false, isPainting: () => false, isRunning: () => fluid, getGlContext: () => null, getSceneTex: () => null, getFidelityMetrics: dyeWrites, getGpuMetrics: () => null, consumeTransitions: () => [], stats: () => stats }),
+    getFluid: () => ({ hasDomain: () => fluid, isActive: () => fluid, standsIn: () => false, isPainting: () => false, isRunning: () => fluid, getGlContext: () => null, getSceneTex: () => null, getFidelityMetrics: dyeWrites, getGpuMetrics: () => null, consumeTransitions: () => [], stats: () => stats }),
     getChainGl: () => null, getMotionPacer: () => ({ snapshot: () => ({ hz: 60, div: 1, drawHz: 60 }), hz: () => 60, div: () => 1, drawHz: () => 60 }),
     getStage: () => null, getPaneBridge: () => ({ on: false, getGl: () => null }), getPane: () => null, getPlayCtrl: () => ({ getPlay: () => null, isPrintPaused: () => paused }),
     getFluidInitStats: () => ({ isMobile: false, isPhone: false }), getFstate: () => fstate, getLodGov: () => ({ drsTier: 0, velEma: 0.4, lod: 0, justRestored: false }),

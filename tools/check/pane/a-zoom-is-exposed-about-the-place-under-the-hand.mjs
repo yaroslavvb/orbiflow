@@ -54,21 +54,21 @@ section('a zoom is exposed about the place under the hand, by every painter and 
   for (let i = 0; i < 200 && !(await page.evaluate(async () => { await window.__step.frames(2); await window.__step.breathe(); return window.orbiflow.disc.hasChainGL(); })); i++) await new Promise((r) => setTimeout(r, 50));
   await page.evaluate(oneZoom);
   for (const [hash, px = -14, dx = 260, dy = 70] of [
-    [`${HYP}&chart=disc&print=quotient`], [`${HYP}&chart=disc&print=commas`], [`k=5•&chart=plane&print=clocks`], [`k=5•&chart=plane&print=commas`], [`${HYP}&chart=klein&print=weave`, 14], [`${HYP}&chart=disc&print=clocks`], [`${HYP}&chart=disc&print=draw`, 14, -230, 120], [`${HYP}&chart=disc&print=waves`],
-    [`${FLAT}&chart=plane&print=quotient`], [`${FLAT}&chart=plane&print=jets`], [`${FLAT}&chart=plane&print=clocks`, 14, -230, 120], [`${FLAT}&chart=plane&print=waves`], [`${FLAT}&chart=plane&print=quotient&marks=1`],
-    [`${FLAT}&chart=riemann&print=pebbles`], [`${FLAT}&chart=riemann&print=clocks&marks=1`, 14, -230, 120], [`${FLAT}&chart=proj&print=quotient`], [`${FLAT}&chart=proj&print=jets`],
+    [`${HYP}&chart=disc&print=quotient`], [`${HYP}&chart=disc&print=commas`], [`k=5•&chart=plane&print=clocks`], [`k=5•&chart=plane&print=commas`], [`${HYP}&chart=klein&print=weave`, 14], [`${HYP}&chart=disc&print=clocks`], [`${HYP}&chart=disc&print=draw`, 14, -230, 120], [`${HYP}&chart=disc&print=waves`], [`${HYP}&chart=disc&print=fields`],
+    [`${FLAT}&chart=plane&print=quotient`], [`${FLAT}&chart=plane&print=jets`], [`${FLAT}&chart=plane&print=clocks`, 14, -230, 120], [`${FLAT}&chart=plane&print=waves`], [`${FLAT}&chart=plane&print=fields`], [`${FLAT}&chart=plane&print=quotient&marks=1`],
+    [`${FLAT}&chart=riemann&print=pebbles`], [`${FLAT}&chart=riemann&print=clocks&marks=1`, 14, -230, 120], [`${FLAT}&chart=proj&print=quotient`], [`${FLAT}&chart=proj&print=jets`], [`${FLAT}&chart=riemann&print=fields`, 14, -230, 120],
     // (none of these had a shutter for it until Sat 26 Dec 2026: a frieze's ring, where the exposure knew only its turn, and on the two round charts what is painted or drawn)
     [`${RING}&print=clocks&marks=1`], [`${RING}&print=draw`, 14, 60, -250], [`${RING}&print=weave`], [`${RING}&print=jets`], [`${FLAT}&chart=riemann&print=draw`], [`${FLAT}&chart=proj&print=draw&marks=1`, 14, -230, 120], [`${FLAT}&chart=riemann&print=kagome`],
     // (the geodesic strip, whose own scale is the zoom's: src/strip-chart.js, Mon 28 Dec 2026)
-    [`${TUBE}&print=quotient`], [`${TUBE}&print=commas&marks=1`, 14, -230, 120], [`${TUBE}&print=clocks&marks=1`], [`${TUBE}&print=weave`, 14], [`${TUBE}&print=jets`], [`${TUBE}&print=waves`], [`${TUBE}&print=draw`, 14, -230, 120], [`k=22f&chart=geodesic&print=pebbles`],
+    [`${TUBE}&print=quotient`], [`${TUBE}&print=commas&marks=1`, 14, -230, 120], [`${TUBE}&print=clocks&marks=1`], [`${TUBE}&print=weave`, 14], [`${TUBE}&print=jets`], [`${TUBE}&print=waves`], [`${TUBE}&print=fields`], [`${TUBE}&print=draw`, 14, -230, 120], [`k=22f&chart=geodesic&print=pebbles`],
     // (and that tube's ring: src/ring-chart.js, Tue 29 Dec 2026)
-    [`${ROUND}&print=quotient`], [`${ROUND}&print=commas&marks=1`, 14, -230, 120], [`${ROUND}&print=clocks&marks=1`], [`${ROUND}&print=weave`, 14], [`${ROUND}&print=jets`], [`${ROUND}&print=waves`], [`${ROUND}&print=draw`, 14, -230, 120], [`k=22f&chart=ring&print=pebbles`],
-    [`${BALL}&chart=globe&print=quotient`], [`${BALL}&chart=globe&print=clocks`, 14], [`${BALL}&chart=stereo&print=quotient`], [`${BALL}&chart=stereo&print=clocks`], [`${BALL}&chart=stereo&print=waves`, 14], [`${BALL}&chart=mercator&print=quotient`], [`${BALL}&chart=peirce&print=draw`],
+    [`${ROUND}&print=quotient`], [`${ROUND}&print=commas&marks=1`, 14, -230, 120], [`${ROUND}&print=clocks&marks=1`], [`${ROUND}&print=weave`, 14], [`${ROUND}&print=jets`], [`${ROUND}&print=waves`], [`${ROUND}&print=fields`], [`${ROUND}&print=draw`, 14, -230, 120], [`k=22f&chart=ring&print=pebbles`],
+    [`${BALL}&chart=globe&print=quotient`], [`${BALL}&chart=globe&print=clocks`, 14], [`${BALL}&chart=stereo&print=quotient`], [`${BALL}&chart=stereo&print=clocks`], [`${BALL}&chart=stereo&print=waves`, 14], [`${BALL}&chart=stereo&print=fields`, 14], [`${BALL}&chart=mercator&print=quotient`], [`${BALL}&chart=peirce&print=draw`],
   ]) {
     await standAt(page, `${/marks=/.test(hash) ? hash : `${hash}&marks=0`}&dec=0&theme=dark`);
     const is = await page.evaluate(async () => {
       const S = window.__step, O = window.orbiflow, p = O.state().print; if (p === 'clocks') O.clocks(1.5); if (p === 'draw') { O.draw(1.5); O.drawDo('tool', 'hand'); }
-      if (p === 'jets' || p === 'waves') { O.setPrintPaused(false); await S.pictured(); await S.frames(110); O.setPrintPaused(true); }
+      if (/^(jets|fields|waves)$/.test(p)) { O.setPrintPaused(false); await S.pictured(); await S.frames(110); O.setPrintPaused(true); }
       // (the lines of the cuts, which the page lays over the Commas' own pane, have no shutter in any motion: that pane is looked at alone)
       document.getElementById('c2').style.opacity = O.pane() ? '0' : '';
       await S.frames(30); return `${O.state().sig} ${O.state().chart} ${p}${O.state().marksOn ? ' with its marks' : ''}`;

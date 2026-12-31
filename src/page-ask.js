@@ -27,9 +27,10 @@ export function createPageAsk(page, { fluidHasPiece, paneSize }) {
   const woven = () => isWoven(page.print.kind);
   /** The Surface wears the print, and its pattern is painted for that and not shown by itself. */
   const paintingTorus = () => page.print.torusMode === 'paint';
-  // (the Pants open without the group's marks, as the Jets do: a handle's waist is one of the layer's own cuts, and its
-  // mark is a second line of another colour along it, on some of the cuts and not on the others)
-  const marksDefault = () => !((page.print.kind === 'jets' && fluidHasPiece()) || page.print.kind === 'pants');
+  // The prints that open without the group's marks, each with when it does. The Jets and the Waves come out of the very places that have one, where the fluid has a piece of the surface for them (the Ripples, in the same seat, have the
+  // marks). And the Pants open as the Jets do: a handle's waist is one of the layer's own cuts, and its mark is a second line of another colour along it, on some of the cuts and not on the others.
+  const opensBare = { jets: fluidHasPiece, fields: fluidHasPiece, pants: () => true };
+  const marksDefault = () => !opensBare[page.print.kind]?.();
   const marksOn = () => (page.choice.marksHis === null ? marksDefault() : page.choice.marksHis);
 
   // ── the view ──

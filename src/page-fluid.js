@@ -1,10 +1,10 @@
-// page-fluid.js — the fluids' engine (fluid-loop.js: the Fluid, the Jets, the Waves) as the page has it: what it asks of
+// page-fluid.js — the fluids' engine (fluid-loop.js: the Fluid, the Jets, and the Waves and the Ripples in its seat) as the page has it: what it asks of
 // the page, and what its keys and its solver do to it.
 
 import { request } from './loop.js';
 import { perf } from './perf.js';
 import { createFluidLoop } from './fluid-loop.js';
-import { enginePrint } from './print-kinds.js';
+import { enginePrint, programmeOf } from './print-kinds.js';
 
 export function createPageFluid({ page, ask: { renderChart }, parts, dom: { $, stage2 } }) {
   const print = page.print;
@@ -35,7 +35,10 @@ export function createPageFluid({ page, ask: { renderChart }, parts, dom: { $, s
     // late is the solve's own, and no reason to draw the picture coarser from then on; and a picture that runs on that
     // fast, under a bar that says so, is no pop of the picture's for the meter to count)
     onTurnSolve: () => { parts.meters.governor.suppressMotionAdaptation(1500); parts.meters.fidelity.suppress(1500); },
-    getProgramme: () => (print.kind === 'waves' ? 'waves' : 'jets'),
+    getProgramme: () => programmeOf(print.kind),
+    // (the Waves go by the assignment's plan on the surface's own piece, as the Swirls do)
+    getPlan: (m, base) => parts.timeColor?.clocksPlan(m, base) ?? null,
+    getOwnPiece: () => parts.timeColor?.ownPiece() ?? null,
     isPrintPaused: () => parts.play.isPrintPaused(),
     // (while the Surface wears the print: the chart its texture is laid out in, which the shape reads it by. The fluid was drawn in
     // Poincaré's disc whatever that was, and the Jets of oo and ooo stood twice too large on the surface, cut off at every seam)
@@ -47,6 +50,7 @@ export function createPageFluid({ page, ask: { renderChart }, parts, dom: { $, s
     getMotionShutter: () => (parts.loop?.torusPrint?.flat ? 0 : parts.pacer.getConfig().shutter),
     isDark: parts.theme.isDark,
     getTier: () => (parts.meters ? parts.meters.governor.tier : 0),
+    getDev: () => (parts.meters ? parts.meters.governor.dev : null),
     isShown2: () => parts.layout.patternNeeded(),
     isToBeWorn: () => print.torusMode === 'coming',
     /** How many cells a side the closed figure that wears the flow asks of the piece's ink; 0: none does. (`atBest`: whatever the level of the quality is) */

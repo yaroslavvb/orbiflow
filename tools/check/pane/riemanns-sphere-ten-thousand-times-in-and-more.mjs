@@ -22,7 +22,7 @@ section('far in on Riemann\'s sphere, from thirty thousand times to three thousa
   await page.evaluate(wholeHand);
   await page.evaluate(() => {
     const S = window.__step, O = window.orbiflow, W = window.__whole, canvas = () => document.getElementById('c2'), at = (u, v) => { const b = canvas().getBoundingClientRect(); return [b.left + u * b.width, b.top + v * b.height]; };
-    W.stand = async (hash) => { location.hash = hash; await S.breathe(); await S.frames(60); await S.breathe(); await S.made(); const p = O.state().print; if (p === 'clocks') O.clocks(1.5); if (p === 'jets' || p === 'waves') { O.setPrintPaused(false); await S.pictured(); await S.frames(60); O.setPrintPaused(true); } if (p === 'draw') { O.draw(1.5); O.drawDo('tool', 'hand'); } await S.frames(40); await S.breathe(); await S.made(); return O.state().zoom; };
+    W.stand = async (hash) => { location.hash = hash; await S.breathe(); await S.frames(60); await S.breathe(); await S.made(); const p = O.state().print; if (p === 'clocks') O.clocks(1.5); if (/^(jets|fields|waves)$/.test(p)) { O.setPrintPaused(false); await S.pictured(); await S.frames(60); O.setPrintPaused(true); } if (p === 'draw') { O.draw(1.5); O.drawDo('tool', 'hand'); } await S.frames(40); await S.breathe(); await S.made(); return O.state().zoom; };
     /** How far a picture is from one tone, levels of 255. */
     W.spread = (name) => { const { d } = W.grab(name); let a = 0, b = 0, n = 0; for (let i = 0; i < d.length; i += 28) { const v = (d[i] + d[i + 1] + d[i + 2]) / 3; a += v; b += v * v; n++; } return Math.sqrt(Math.max(0, b / n - (a / n) ** 2)); };
     /** A mouse's drag by (dx, dy) px, held still at its end; and a trackpad's pinch in by a half and out again. */
@@ -50,7 +50,7 @@ section('far in on Riemann\'s sphere, from thirty thousand times to three thousa
     };
     W.pinch = async (n, by) => { const [x, y] = at(0.6, 0.4), on = document.elementFromPoint(x, y); for (let i = 0; i < n; i++) await S.frame(() => on.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: x, clientY: y, deltaY: by, deltaMode: 0, ctrlKey: true }))); await S.frames(60); await S.breathe(); };
   });
-  for (const [sig, print, Z, side] of [['442', 'quotient', 3e4, 1], ['o', 'weave', 2e8, -1], ['*632', 'pebbles', 3e9, 1], ['442', 'commas', 1e6, -1], ['2222', 'clocks', 2e8, 1], ['442', 'draw', 3e4, -1], ['442', 'waves', 2e8, 1], ['442', 'jets', 1e6, 1]]) {
+  for (const [sig, print, Z, side] of [['442', 'quotient', 3e4, 1], ['o', 'weave', 2e8, -1], ['*632', 'pebbles', 3e9, 1], ['442', 'commas', 1e6, -1], ['2222', 'clocks', 2e8, 1], ['442', 'draw', 3e4, -1], ['442', 'waves', 2e8, 1], ['442', 'fields', 2e8, -1], ['442', 'jets', 1e6, 1]]) {
     const hash = farIn(sig, print, Z, 240, side), name = `${sig}, ${print}, ${Z.toExponential(0)}`;
     const r = await page.evaluate(async (hash) => {
       const W = window.__whole, O = window.orbiflow, zoom = await W.stand(hash), spread = W.spread('a'); await W.drag(80, -60); const drag = W.apart('a', 'b', 80, -60), stood = W.apart('a', 'b');
@@ -61,8 +61,8 @@ section('far in on Riemann\'s sphere, from thirty thousand times to three thousa
     const line = `${name}: ${r.spread.toFixed(0)} from one tone; a drag ${r.drag}, Alt ${r.alt}, a pinch by ${r.nearer.toFixed(2)} and back ${r.pinch}, and unmoved ${r.stood}`; said.push(line);
     if (!(Math.abs(r.zoom / Z - 1) < 1e-6 && r.spread > 5 && r.stood > 1.5)) bare.push(line);
     if (!(r.drag < 0.2 && r.alt < 0.2 && r.nearer > 1.3 && r.pinch < 0.3)) beside.push(line);
-    // (the Jets begin anew on a page that is opened)
-    if (print !== 'jets' && print !== 'waves') { const off = await page.evaluate(async (hash) => { const W = window.__whole; await W.stand('k=333&print=pebbles&dec=0&theme=dark'); await W.stand(hash); W.grab('c'); return W.apart('b', 'c'); }, r.address); if (!(off < 0.3)) again.push(`${name}: ${off}`); }
+    // (what flows begins anew on a page that is opened)
+    if (!/^(jets|fields|waves)$/.test(print)) { const off = await page.evaluate(async (hash) => { const W = window.__whole; await W.stand('k=333&print=pebbles&dec=0&theme=dark'); await W.stand(hash); W.grab('c'); return W.apart('b', 'c'); }, r.address); if (!(off < 0.3)) again.push(`${name}: ${off}`); }
   }
   ok(!bare.length, 'there is a print at every one of those depths, and never one tone', `(${(bare.length ? bare : said).join('; ')})`);
   ok(!beside.length, 'after a drag, a slide by Alt and a pinch in and out it is the picture of before, so far beside, to a third of a level of 255', `(${beside.join('; ')})`);

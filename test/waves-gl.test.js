@@ -7,6 +7,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { pick } from '../tools/lib/devices.mjs';
 import { BLUR_H, FS_H, createWavesGL, shortGlobeTaps, behindGlobe } from '../src/waves-gl.js';
 import { buildWaves } from '../src/waves.js';
+import { createPixelPrint } from '../src/pixel-print.js';
 import { buildFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { RIEMANN_ID } from '../src/chart-ids.js';
@@ -227,8 +228,12 @@ test('waves-gl keeps canvas dimensions constant across tier switches, slices UBO
     // Nor does a picture that is softer for a card that is late (src/plan-late.js, SOFTER): its moving picture is smaller, and one at rest is whole
     const seen = [], real = env.gl.viewport;
     env.gl.viewport = (x, y, w, h) => { seen.push(w); real?.call(env.gl, x, y, w, h); };
-    const softer = (size, s = shut) => { seen.length = 0; assert.equal(wgl.render({ W: 443, H: 771, dpr: 2, size, dark: true, set, domain, picToDom, view, shut: s, tier: 0 }), true); return Math.min(...seen); };
+    const softer = (size, s = shut, runs = false) => { seen.length = 0; assert.equal(wgl.render({ W: 443, H: 771, dpr: 2, size, dark: true, set, domain, picToDom, view, shut: s, tier: 0, runs }), true); return Math.min(...seen); };
     assert.deepEqual([softer(1), softer(0.9), softer(0.7), softer(0.7, null)], [886, 797, 620, 886]);
+    // (but one whose film runs is drawn at every beat, and so it is softer too, laid out over all of the canvas)
+    const laid = []; env.gl.blitFramebuffer = (...a) => laid.push(a.slice(0, 8));
+    assert.deepEqual([softer(1, null, true), laid.length, softer(0.7, null, true), laid], [886, 0, 620, [[0, 0, 620, 1079, 0, 0, 886, 1542]]]);
+    assert.equal(wgl.stats().scale, 0.7);
     assert.equal(env.resizes.length, 0);
   } finally {
     env.restore();
@@ -487,4 +492,19 @@ test('no shader has a way into light, or out of it, of its own', () => {
     if (/0\.305306011|1\.0 \/ 2\.2|vec3\(2\.2\)/.test(readFileSync(new URL(f, src), 'utf8'))) own.push(f);
   }
   assert.deepEqual(own, []);
+});
+
+test('a program that a card refuses keeps one picture away, and no other: what does not need it is drawn, and so is the first again', () => {
+  // (the Waves have programs of their own for each equation, field-gl.js. Until Thu 31 Dec 2026 one that a card would not build left the last picture standing under the name of every equation that was chosen after it)
+  const env = makeMockGLCanvasEnv(), said = console.warn; console.warn = () => {};
+  try {
+    // (a card tells of a program that did not link, and then of the text that it would not have)
+    env.gl.shaderSource = (shader, text) => { shader.text = text; }; env.gl.attachShader = (program, shader) => { (program.texts ??= []).push(shader.text); };
+    env.gl.getProgramParameter = (program) => !program.texts?.includes('refused'); env.gl.getShaderParameter = (shader) => shader.text !== 'refused';
+    const have = new Set(), part = () => ({ rows: [], bind() {}, tell: () => ({}), take: (names) => names.forEach((n) => have.add(n)), wants: (set) => set.needs.filter((n) => !have.has(n)).map((name) => ({ name, spec: ['vertex', name, { label: name }], into: () => ({}) })) });
+    const print = createPixelPrint(env.overlay, {}, { context: 'fields', css: 'x', label: 'x', word: 'x', title: 'x', sources: { E: 'a picture' }, takes: () => true, part });
+    print.setVisible(true);
+    const m = makeModel(parseSignature('442')), domain = buildFluidDomain(m), drawn = (...needs) => print.render({ W: 443, H: 771, dpr: 1, dark: true, set: { needs }, domain, picToDom: { kind: 'E', Vi: [1, 0, 0, 0, 1, 0] }, view: { chart: 'plane', cx: 221, cy: 385, Rpx: 200, scaleE: 80 }, tier: 0 });
+    assert.deepEqual([drawn('soft'), drawn('soft', 'refused'), drawn('soft', 'plain'), drawn('soft', 'refused'), drawn('soft')], [true, false, true, false, true]);
+  } finally { console.warn = said; env.restore(); }
 });

@@ -5,6 +5,8 @@
 // page's live address; `answered`, where what it fetches is taken (network.mjs); and `stumbles`, where a frame is late now and
 // then (play.mjs). hand.mjs has what each step does.
 
+import { EQUATION_IDS } from '../../../src/fields.js';
+
 const rest = (n = 3) => Array.from({ length: n }, () => ({ act: 'rest' }));
 const mark = (words) => ({ act: 'mark', words });
 /** A line of the page's language, `o` the page's own object (window.orbiflow). */
@@ -207,7 +209,9 @@ const flow = () => [
   ...['curl', 'speed', 'kick', 'trail'].flatMap((name) => range(`#jet-${name}`, [0.3, 0.7])),
   ...click('#jet-fresh', 0, 4), ...click('#jet-style-kick', 0, 6), ...click('#jet-style-reset', 0, 6),
   ...key('Escape', 4), ...run('o.setJetsLook("ink")', 6), ...run('return o.jetStyle({ curl: 0.3 })', 4),
-  ...run('return o.jetWells(4)', 6), ...run('o.setPrint("waves")', 10), ...run('return o.waveInks("own")', 6),
+  ...run('return o.jetWells(4)', 6), ...run('o.setPrint("fields")', 12), ...hold('#print-pick'), ...range('#equation-range', [0.3, 0.7, 1]),
+  ...range('#fsize-range', [0.2, 0.7]), ...range('#fshape-range', [0.3, 0.9]), ...key('Escape', 4), ...run('return o.fieldLook({ equation: null })', 12),
+  ...run('return o.fields().equation', 2), ...run('o.setPrint("waves")', 10), ...run('return o.waveInks("own")', 6),
   ...run('return o.waveInks("kind")', 6), ...run('o.setPrint("pants")', 8), ...hold('#print-pick'),
   ...range('#cut-range', [0.4, 0.9]), ...key('Escape', 4), ...run('return o.pantsCut()', 2),
   ...run('o.flags.set({ "layout.bleed": false })', 6), ...run('o.flags.reset()', 6),
@@ -300,7 +304,7 @@ const replayed = () => [mark('a replayed episode'), ...rest(1000), ...run(REPLAY
 const DISC_CHARTS = ['band', 'uhp', 'band', 'disc', 'band', 'klein', 'equi', 'log', 'area', 'soft', 'uhp', 'band'];
 const PLANE_CHARTS = ['proj', 'riemann', 'plane', 'riemann'], STRIP_CHARTS = ['ring', 'plane', 'ring'];
 const BALL_CHARTS = ['stereo', 'peirce', 'projdisc', 'lambert', 'globe'];
-const PRINTS = `commas scrolls pinwheels drops weave kagome pebbles rings ripples quotient pants fluid jets waves clocks draw
+const PRINTS = `commas scrolls pinwheels drops weave kagome pebbles rings ripples quotient pants fluid jets fields waves clocks draw
   chain`.split(/\s+/);
 
 /** Addresses with something to read in them, right and wrong: each opened, moved, left for another and come back to. */
@@ -311,7 +315,7 @@ const READ = `#k=2223&print=chain&at=a|#k=333&at=f0&print=commas|#k=532&at=f1|#k
   |#k=3333&tc=c2.0.0.1_t2.0.0.1&print=clocks&time=1.5&paused=1|#k=237&f=famous&book=1|#k=*532&coat=jets&tab=surface&sv=1
   |#k=3333&info=cost&tab=surface|#k=iii&z=8&dr=0.3&da=1&chart=uhp|?theme=light&debug=1#k=f22&print=pants&pc=2
   |?opt=slider.worker:0,pen.ink:0#k=33333&dec=1|#k=x&print=waves&inks=kind&visc=0.2|#k=2*22&print=draw|#k=*i&print=scrolls
-  |#k=7.&print=jets&wells=5&jets=ink&nozzle=0.2`.split(/\s*\|/);
+  |#k=7.&print=jets&wells=5&jets=ink&nozzle=0.2|#k=2223&print=fields&eq=${EQUATION_IDS.at(-1)}&size=1.4&shape=1.5&paused=1&time=3|#k=442&print=fields&eq=nope&size=9`.split(/\s*\|/);
 const readAndReturn = () => [
   ...drag(0.05, 0.05, 4), ...run('return o.state()', 6), { act: 'keep' }, { act: 'address', hash: 'k=333' }, ...rest(8),
   { act: 'back' }, ...rest(12), ...click('#reset2', 0, 8),
@@ -401,7 +405,7 @@ export const TOURS = [
   tour('sweeps on a phone', '', sweeps(), { device: 'pixel-9', theme: 'light' }),
   tour('a screen that beats faster under a finger', '#k=3333&print=chain', [...bursts(), ...run('o.setPrint("jets")', 10), ...bursts()], { device: 'pixel-10' }),
   tour('a page that stumbles', '#k=3333&print=jets', [...paths(), ...prints(['weave', 'fluid', 'clocks']), ...folds()], { stumbles: true }),
-  tour('a phone that stumbles', '#k=22i&print=jets', [...home(), ...prints(['chain', 'waves']), ...flow()], { device: 'pixel-9', stumbles: true }),
+  tour('a phone that stumbles', '#k=22i&print=jets', [...home(), ...prints(['chain', 'waves', 'fields']), ...flow()], { device: 'pixel-9', stumbles: true }),
   tour('the toy', '?toy=1#k=3333&print=jets', [...home(), ...paths(), ...prints(['weave', 'jets']), ...cuts()], { device: 'pixel-9' }),
   tour('little motion', '#k=2223&print=chain', [...home(), ...paths(), ...cuts(), ...charts(['band', 'uhp', 'klein'])], { still: true }),
   // marks, keys, and what the tools and his console ask

@@ -286,7 +286,9 @@ export function exposedUnder({ kind, euclidChart, underShut, underPaint, underLe
   if (kind === 'S') return false;
   return kind === 'E' && euclidChart !== 'plane' && euclidChart !== 'ring' && !underLent ? true : null;
 }
-/** How light the picture is under what is laid over it, a stored value: the Quotient and the Pants fill it with colours, every other print stands on black, by day on near white. */
-export const groundUnder = (print, dark) => (print === 'quotient' || print === 'pants' ? 0.4 : dark ? 0.04 : 0.96);
+/** The prints that fill the picture with colours, and how light those are in the mean, by night and by day: the Quotient, the Pants and the Waves (these by what their looks come to: fields.js, evenTone). */
+const FILLS = done({ quotient: done([0.4, 0.4]), pants: done([0.4, 0.4]), fields: done([0.35, 0.6]) }), STANDS_ON = done([0.04, 0.96]);
+/** How light the picture is under what is laid over it, a stored value. Every other print stands on black, by day on near white. */
+export const groundUnder = (print, dark) => (FILLS[print] ?? STANDS_ON)[dark ? 0 : 1];
 /** And beside a round picture, under its outline: the page's own (page.css, --ground). */
 export const groundBeside = (dark) => (dark ? 0.08 : 1);

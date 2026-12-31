@@ -52,7 +52,7 @@ function wholeFamilies(wells, count, copies, extra) {
 
 /** One plan per committed domain. No extra geometry on a normal page load. */
 export function jetWellPresets(set, domain, signature) {
-  if (!set || set.waves || !set.jets.length) return null;
+  if (!set || set.waves || set.fields || !set.jets.length) return null;
   const native = set.wells;
   const natural = native.length;
   // (a family is a well in every copy of the surface's own piece that the fluid's has: one, where its walls carry the colours. By the number of kinds, until Sun 27 Dec 2026, no family of a coloured oo was ever whole)

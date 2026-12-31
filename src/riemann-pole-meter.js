@@ -83,10 +83,11 @@ function blankCrop(pixels) {
   return hi.every((v, c) => v - lo[c] < 32) && (Math.max(...lo) <= 28 || Math.min(...lo) >= 225);
 }
 
-function sourceFor(canvas, fluid, waves) {
+// `own`: the canvas of a flow that has a renderer of its own (pixel-print.js; null: none yet), while the engine rests. undefined: the engine draws.
+function sourceFor(canvas, fluid, own) {
   const parent = canvas?.parentElement;
   if (!parent) return null;
-  if (fluid) return parent.querySelector(waves ? 'canvas.waves-gl' : 'canvas.fluid-gl');
+  if (fluid) return own === undefined ? parent.querySelector('canvas.fluid-gl') : own;
   if (parent.dataset?.pane === '1') return parent.querySelector('canvas.pat-gl') || parent.querySelector('#p2');
   const clocks = parent.querySelector('canvas.clocks-gl:not([hidden])') ||
     parent.querySelector('canvas.clocks:not([hidden])');
@@ -104,7 +105,7 @@ export function createRiemannPoleMeter() {
     wide = 1;
     probes = holes = finite = 0;
   }
-  function frame({ t, geom, canvas, fluid, waves, looker, limited }) {
+  function frame({ t, geom, canvas, fluid, own, looker, limited }) {
     if (!Number.isFinite(t) || t - last < 500 || !looker || !geom) return;
     // His Quotient of Tue 22 Dec 2026 had a hole of 270 px. Six looks saw
     // paper alone, out to the ring that they compare with, and counted no
@@ -112,7 +113,7 @@ export function createRiemannPoleMeter() {
     const at = wide, region = poleRegion(geom(), at);
     if (!region) return;
     const { x, y, radius, W, H } = region;
-    const src = sourceFor(canvas, fluid, waves);
+    const src = sourceFor(canvas, fluid, own);
     if (!(src?.width >= 32 && src.height >= 32)) return;
     const token = sequence;
     // Read the drawn layer before a WebGL swap, leaving marks and UI

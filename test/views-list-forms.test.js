@@ -117,14 +117,14 @@ async function walk(address, steps, device = 'laptop', type = device === 'laptop
   return lines.filter((l) => l.startsWith('  gives "')).map((l) => JSON.parse(JSON.parse(l.slice(8))));
 }
 
-/** The two lists: the key, the list and its lines. */
-const LISTS = { prints: ['#print-pick', '#print-menu', '.print-opt'], views: ['#views-key', '#views-note', '.views-row'] };
+/** The two lists: the key, the list, its lines, and which of them is another than the one in front. (Of the prints one with nothing to set: from its line the Tab key goes out of the list. The Waves, the second line since Wed 30 Dec 2026, have three rows) */
+const LISTS = { prints: ['#print-pick', '#print-menu', '.print-opt', '[data-print="chain"]'], views: ['#views-key', '#views-note', '.views-row', '[data-view="band"]'] };
 /** How the two stand: 'long', 'short' or 'away', and '*' where the keyboard is on the key. */
 const STAND = ask((o) => {
   const said = (key, all) => (key.getAttribute('aria-expanded') === 'true' ? (all ? 'long' : 'short') : 'away') + (document.activeElement === key ? '*' : ''), $ = (id) => document.getElementById(id);
   return { prints: said($('print-pick'), $('print-menu').dataset.all === '1'), views: said($('views-key'), o.views().whole) };
 });
-/** What a hand does to one of them, `L` its three selectors, and how it stands then. */
+/** What a hand does to one of them, `L` its four selectors, and how it stands then. */
 const HANDS = {
   'a press': [(L) => click(L[0]), 'short'],
   'a hold': [(L) => hold(L[0]), 'long'],
@@ -134,7 +134,7 @@ const HANDS = {
   'held, and held again': [(L) => [hold(L[0]), hold(L[0])], 'long'],
   'held, and the key pressed': [(L) => [hold(L[0]), click(L[0])], 'away'],
   'held, and pressed twice': [(L) => [hold(L[0]), click(L[0]), click(L[0])], 'short'],
-  'held, and another line pressed': [(L) => [hold(L[0]), click(`${L[1]} ${L[2]}:not([aria-checked="true"])`, 1)], 'away*'],
+  'held, and another line pressed': [(L) => [hold(L[0]), click(`${L[1]} ${L[2]}${L[3]}`)], 'away*'],
   'held, and the line in front pressed': [(L) => [hold(L[0]), click(`${L[1]} ${L[2]}[aria-checked="true"]`)], 'away*'],
   'held, and Escape': [(L) => [hold(L[0]), key('Escape')], 'away*'],
   'held, and Escape with the keyboard on its key': [(L) => [hold(L[0]), run(`document.querySelector('${L[0]}').focus()`), key('Escape')], 'away*'],

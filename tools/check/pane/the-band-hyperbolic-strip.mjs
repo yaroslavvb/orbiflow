@@ -48,7 +48,7 @@ section(`${BAND_NOTE}: every print is drawn on the band, at rest, while the pict
     const { ctx, page } = await stepped(`k=${sig}&chart=band&print=chain&marks=0`, device), prints = await page.evaluate(() => window.orbiflow.state().prints);
     for (const print of prints) {
       const r = await page.evaluate(async (print) => {
-        const S = window.__step, K = window.__ink, fn = window.orbiflow, flows = /jets|fluid|waves|draw/.test(print), LIN = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+        const S = window.__step, K = window.__ink, fn = window.orbiflow, flows = /jets|fluid|fields|waves|draw/.test(print), LIN = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
         const put = async (chart) => { if (fn.state().chart !== chart) fn.setChart(chart); fn.setPrint(print); await S.breathe(); await S.frames(flows ? 150 : 50); await S.breathe(); if (print === 'clocks') { fn.clocks(1.5); await S.frames(10); }
           // (the Clocks and the Scrolls are drawn by the older painter until the program of the one at every pixel is made, behind the page's back and by
           //  the real clock; the two differ by a rim, and change places when no hand is at the picture: a visit's first seconds, not this check's matter)

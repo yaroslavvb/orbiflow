@@ -15,7 +15,7 @@ import { detectDevice } from './device-profile.js';
 // Which pictures are looked at. A step of one picture shows between that picture and the next to it, and until Thu 24 Dec 2026 the
 // pictures looked at stood seven or eleven apart: what moved in that time was a pop, and a step that the time went over was none
 // (fidelity.js). So a computer looks at every picture that a hand moves, where a look costs little. A picture that moves by itself,
-// and one where a look is dear (the Surface, the Ripples, a 2D canvas in WebKit: canvas-probe.js has what each costs), it looks at
+// and one where a look is dear (the Surface, the Waves and the Ripples, a 2D canvas in WebKit: canvas-probe.js has what each costs), it looks at
 // in runs of RUN pictures, one every RUN_MS. An iPad and a phone have a run every half second, and a longer one where a look costs little
 // (plan-pattern.js, looksInARow). Whatever stands is looked at about as often. Every switch that the page knows of is looked at, and the
 // two pictures after it.
@@ -222,9 +222,9 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
       } catch { /* ignore */ }
     }
     if (dropHidden2dProbes()) return false;
-    const fluid = deps.getFluid();
-    const isWavesNow = !!(deps.fluidy() && fluid && fluid.isWaves && fluid.isWaves());
-    if (deps.fluidy() && !isWavesNow && fluid.hasDomain() && fluid.isActive() && deps.isShown2()) return false;
+    // (a print with a renderer of its own, the Waves or the Ripples, has its picture on that one's canvas)
+    const fluid = deps.getFluid(), own = deps.fluidy() && fluid?.standsIn?.() ? fluid.getOwnGL() : null;
+    if (deps.fluidy() && !own && fluid.hasDomain() && fluid.isActive() && deps.isShown2()) return false;
     const disc = deps.getDisc(), source = printKind(), isHypDisc = hypOn('disc');
     const glActive = !!disc.isGlActive?.();
     let took = false;
@@ -243,7 +243,7 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
       wantNonFluidProbe = true;
       return false;
     }
-    return look2d(ctx2d, disc, source, isHypDisc, isWavesNow);
+    return look2d(ctx2d, disc, source, isHypDisc, own?.canvas ?? null);
   }
 
   /**
@@ -281,19 +281,18 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
     });
   }
 
-  /** A look at the pattern's pane as it stands on the page: its canvas, over the one below it and the ground. */
-  function look2d(ctx2d, disc, source, isHypDisc, isWavesNow) {
+  /** A look at the pattern's pane as it stands on the page: its canvas, over the one below it and the ground. `ownEl`: the canvas of a print that has a renderer of its own. */
+  function look2d(ctx2d, disc, source, isHypDisc, ownEl) {
     const c2El = deps.getC2El(), host = c2El?.parentElement, now = performance.now();
-    const wavesEl = isWavesNow ? within(host, 'canvas.waves-gl') : null;
-    // (the Clocks have a canvas of their own under the marks, clocks-view.js: the probe looks at it as it looks at the Ripples')
-    const clocksHost = !wavesEl && usesScrollLayout(source) ? host : null;
+    // (the Clocks have a canvas of their own under the marks, clocks-view.js: the probe looks at it as it looks at the Waves' and the Ripples')
+    const clocksHost = !ownEl && usesScrollLayout(source) ? host : null;
     // (a hyperbolic surface's, at every pixel, stands on one of its own over that one, which is empty: clocks-fold-gl.js; and so do the mirrors over a drawing)
     const clocksEl = within(clocksHost, 'canvas.clocks-fold:not([hidden])') || within(clocksHost, 'canvas.clocks:not(.clocks-gl):not([hidden])');
     const linesEl = within(clocksHost, 'canvas.clocks-lines:not([hidden])');
     // The spherical shutter or WebGL ball owns the whole pane (alpha:false). Neither the
     // cleared Clocks canvas nor its CSS backdrop contributes pixels below it.
     const shutter = within(clocksHost, 'canvas.clocks-gl:not([hidden])');
-    const underEl = wavesEl || shutter || clocksEl;
+    const underEl = ownEl || shutter || clocksEl;
     const baseEl = canBeProbed(underEl) ? underEl : c2El;
     if (!canBeProbed(baseEl) || typeof document === 'undefined') return false;
     const isOver = () => baseEl !== c2El && canBeProbed(c2El);
@@ -313,7 +312,7 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
     const got = (pixels) => here(() => {
       if (deps.isShown2() && source === deps.getPrint()?.kind) sample(pixels, 32, 32, meta);
     });
-    const glUnder = Boolean((shutter && baseEl === shutter) || (wavesEl && baseEl === wavesEl));
+    const glUnder = Boolean((shutter && baseEl === shutter) || (ownEl && baseEl === ownEl));
     const over = isOver() ? (g) => { g.clearRect(0, 0, 32, 32); if (linesEl) shrink(g, linesEl); shrink(g, c2El); } : null;
     try {
       if ((glUnder && looker.lookAt(baseEl, null, got, over, ctx2d.last)) || looker.look(paint, got, ctx2d.last)) {

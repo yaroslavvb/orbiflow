@@ -37,6 +37,8 @@ export const ADDRESSES = [
   ['ipad-frame', '#k=33&print=jets&tab=surface&unf=0.5'], ['laptop', '#k=3333&tab=surface&coat=plane&unf=0.7'],
   ['ipad-chrome', '#k=532&tab=surface&coat=plane&unf=0.5'],
   ['laptop', '#k=ooo&print=pebbles&chart=klein&tab=surface&unf=0.7&hand=2.1_0.8_-0.2_1.2_0.05_-0.03', '', { still: true }],
+  // (the Waves, since Wed 30 Dec 2026: each of the three geometries, an assignment, a stopped picture)
+  ['laptop', '#k=3333&print=fields'], ['ipad-chrome', '#k=632&print=fields&tc=t2.1.0', 'light'], ['pixel-10', '#k=532&print=fields&paused=1&time=2'],
 ].map(([device, address, theme, more = {}], i) => {
   const number = String(i).padStart(2, '0');
   return { id: `${number} ${device} ${address || '(no address)'}`, number: i, device, address, theme: theme || 'dark', ...more };
@@ -50,9 +52,9 @@ function numbersFrom(seed) {
 const KEYS = ['g', ' ', ...`ArrowRight ArrowLeft ArrowUp ArrowDown Shift+ArrowRight Shift+ArrowUp + - 0 v r p c Escape f d z u x s t h i [ ] . , / ? m
   n b k l a j 1 2 Tab Enter Home Alt+z Delete`.split(/\s+/)];
 const SURFACES = '3333 333 532 22i 7. *642 ooo 237 x 442 33f *22i 3x o'.split(' ');
-const PRINTS = `jets chain commas scrolls clocks weave kagome pebbles rings ripples quotient pants fluid waves draw drops
+const PRINTS = `jets fields chain commas scrolls clocks weave kagome pebbles rings ripples quotient pants fluid waves draw drops
   pinwheels`.split(/\s+/);
-const PRINTS_OF_ADDRESS = 'jets chain weave clocks draw commas scrolls pebbles quotient waves pants kagome'.split(' ');
+const PRINTS_OF_ADDRESS = 'jets fields chain weave clocks draw commas scrolls pebbles quotient waves pants kagome'.split(' ');
 const CHARTS = 'disc klein uhp band equi lambert gans soft globe stereo peirce projdisc plane riemann ring'.split(' ');
 // (each as often as it stands here)
 const DONE = `drag drag drag tap tap pinch pinch far wheel key key key press press press press press hold slide slide go print chart zoom

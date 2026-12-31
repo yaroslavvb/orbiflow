@@ -584,13 +584,13 @@ test('the Jets say when a flower is full: by the flash of its own jet, in each c
   } finally { setJetLook(was); }
 });
 
-test('the page tells Play of the print in front: the Jets by the flower at the point, the scrolls and the drawing half way through their round, the Ripples a quarter of a second after the pebble; no clock while it stands', () => {
+test('the page tells Play of the print in front: the Jets by the flower at the point, the scrolls and the drawing half way through their round, the Ripples a quarter of a second after the pebble, and the Waves at every center by the copy\'s own time; no clock while it stands', () => {
   const was = jetLook();
   try {
     setJetLook('glow');
     const { m, set, tc } = jetsOf('*642', HIS_TIME), kinds = kindsOf(m);
     let kind = 'jets', isStill = false, jets = set;
-    const page = { print: { get kind() { return kind; } }, view: { m } }, fluidy = () => ['jets', 'waves'].includes(kind);
+    const page = { print: { get kind() { return kind; } }, view: { m } }, fluidy = () => ['jets', 'waves', 'fields'].includes(kind);
     const parts = { fluid: { getJetSet: () => jets, getJetClock: () => 7 }, timeColor: { planNow: () => tc }, play: { isPrintPaused: () => isStill }, copies: { clocksView: { time: () => 8 }, drawView: { time: () => 9 } } };
     const { getTact, tactMark } = createPageTact({ page, ask: { fluidy }, parts }), point = (id) => ({ k: +kinds.find((x) => x.id === id).id.slice(1) });
     // (his flowers: at each of the two corners the ones of a copy and of its mirror image are full half a period apart)
@@ -606,6 +606,11 @@ test('the page tells Play of the print in front: the Jets by the flower at the p
     kind = 'waves'; jets = { waves: true, loop: 5, t: 6, sites: set.jets.filter((j) => j.tcv === 0).map(({ fi, part }, i) => ({ fi, part, t0: i })) };
     // (the clock is at 7, the round at 6: the pebble of the third corner falls at 2 of it, and at 3 of the clock)
     for (const id of ['k0', 'k1', 'k2']) { const { every, at } = getTact().bloomAt(point(id), null); assert.equal(every, 5); assert.ok([0, 1, 2].some((t0) => Math.abs(at - (1 + t0 + 0.25)) < 1e-9), `${id}: ${at}`); }
+    // (the Waves: the whole field goes by one clock, and a copy is as much behind as its value says, whatever stands there. One set as long as a hand is at their sliders, and that is what Play keeps its legs by)
+    kind = 'fields'; jets = { fields: true, period: TC_PERIOD, tc, jets: [], wells: [] };
+    for (const id of ['k0', 'k1', 'k2']) for (const v of tc.vals) assert.deepEqual(getTact().bloomAt(point(id), v), { every: TC_PERIOD, at: (TC_PERIOD * v.t) / tc.m }, `${id}, ${JSON.stringify(v)}`);
+    assert.deepEqual([getTact().now, getTact().beats, tactMark() === jets], [7, 1, true]);
+    jets = { ...jets, tc: null }; assert.deepEqual(getTact().bloomAt(point('k0'), null), { every: TC_PERIOD, at: 0 });
     kind = 'chain'; assert.equal(getTact(), null);
     jets = null; kind = 'jets'; assert.equal(getTact().bloomAt(point('k0'), null), null);
   } finally { setJetLook(was); }

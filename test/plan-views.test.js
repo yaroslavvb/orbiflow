@@ -28,6 +28,8 @@ const DRAWN = {
   pebbles: 'strands', rings: 'strands', ripples: 'strands', quotient: 'strands', pants: 'strands',
   // (since Sun 27 Dec 2026: these prints and the log-radial disc are of his short lists, and one threw him out of the other)
   scrolls: 'scrolls', clocks: 'scrolls', weave: 'woven', kagome: 'woven', waves: 'waves', draw: 'strokes',
+  // (with the first day of the Waves, Wed 30 Dec 2026)
+  fields: 'fields',
 };
 /** The prints it does not, each with what its picture is laid out by: the reason it has no radial view yet. None since that day. */
 const NOT_DRAWN = {};
@@ -35,7 +37,7 @@ const NOT_DRAWN = {};
 test('the table is the prints a radial view draws, each with its painter, and nothing else', () => {
   assert.ok(Object.isFrozen(RADIAL_PAINTER), 'the table is frozen');
   assert.deepEqual({ ...RADIAL_PAINTER }, DRAWN);
-  for (const [print, painter] of Object.entries(RADIAL_PAINTER)) assert.ok(['fluid', 'strands', 'scrolls', 'woven', 'waves', 'strokes'].includes(painter), `${print}: ${painter} is one of the painters that have a radial pass`);
+  for (const [print, painter] of Object.entries(RADIAL_PAINTER)) assert.ok(['fluid', 'strands', 'scrolls', 'woven', 'waves', 'fields', 'strokes'].includes(painter), `${print}: ${painter} is one of the painters that have a radial pass`);
 });
 
 test('every print the page offers is on one side: drawn, or not drawn with its reason', () => {
@@ -53,14 +55,15 @@ test('a name that is no print, a name of every record, and no name at all: not d
 });
 
 // (what the figure wears of a print is drawn out again there: a line that is a px wide whichever way it runs would be several times as wide one way as the other)
-test('the Surface wears from an equidistant disc the fluid\'s ink and the strands, and not what goes by the px, as the scrolls\' outlines do', () => {
-  for (const print of [...PRINTS, '', undefined]) assert.equal(radialWorn(print), ['fluid', 'strands'].includes(DRAWN[print]), String(print));
+test('the Surface wears from an equidistant disc the fluid\'s ink, the strands and the Waves, and not what goes by the px, as the scrolls\' outlines do', () => {
+  for (const print of [...PRINTS, '', undefined]) assert.equal(radialWorn(print), ['fluid', 'strands', 'fields'].includes(DRAWN[print]), String(print));
+  assert.deepEqual([radialWorn('fields'), radialWorn('waves')], [true, false], 'a wave is as long as the surface has it, and a ring of the Ripples so many px');
   assert.match(read('torus-print.js'), /&& radialWorn\(printKind\) \? radialParam\('equi'\) : 0;/);
 });
 
-test('each painter the table names has the radial projection: the fluid\'s display pass, the strands painter\'s shaders, the scrolls\' own, the bands\' and the Ripples\', and Draw its carrier', async () => {
+test('each painter the table names has the radial projection: the fluid\'s display pass, the strands painter\'s shaders, the scrolls\' own, the bands\', the Ripples\' and the Waves\', and Draw its carrier', async () => {
   const painters = new Set(Object.values(RADIAL_PAINTER));
-  assert.deepEqual([...painters].sort(), ['fluid', 'scrolls', 'strands', 'strokes', 'waves', 'woven']);
+  assert.deepEqual([...painters].sort(), ['fields', 'fluid', 'scrolls', 'strands', 'strokes', 'waves', 'woven']);
   // the fluid: a pixel becomes its point through the view's own map
   const { SCREEN_TO_QPIC_GLSL } = await import('../src/fluid-shaders-display.js');
   assert.match(SCREEN_TO_QPIC_GLSL, /if \(chart == 5\) \{\n(?:\s*\/\/[^\n]*\n)*\s*return radialToQ\(/, 'fluid-shaders-display.js: screenToQPic has the radial view');
@@ -83,6 +86,10 @@ test('each painter the table names has the radial projection: the fluid\'s displ
   // the Ripples: the picture and its shutter take a pixel to its point by the view, and the shutter a point back (test/waves-gl.test.js has what they draw)
   const { FS_H, BLUR_H } = await import('../src/waves-gl.js');
   for (const text of [FS_H, BLUR_H]) assert.match(text, /if \(uChart == 5\) return radialToQ\(z\);/, 'waves-gl.js: a pixel of a radial view');
+  // the Waves: the same lines, for both are made of them, and the shutter is one and the same (pixel-print.js)
+  const { FIELD_FS } = await import('../src/field-shaders.js');
+  assert.match(FIELD_FS.H, /if \(uChart == 5\) return radialToQ\(z\);/, 'field-shaders.js: a pixel of a radial view');
+  assert.match(read('fields-gl.js'), /createPixelPrint\(overlayCanvas, opts, WAVES\)/); assert.match(read('pixel-print.js'), /const BLUR_SOURCES = \{ H: BLUR_H,/);
   assert.match(BLUR_H, /uChart == 5 \? radialFromQ\(qt\)/, 'waves-gl.js: and where its point stood');
   // Draw: a stroke is as wide as the view has it straight across it, and what lies past the rim is cut, on the canvas and by the chip (test/draw-radial.test.js has what they draw)
   assert.match(read('draw-ink.js'), /if \(C\.both\) lean\(\);/); assert.match(read('draw-view.js'), /ctx\.save\(\); cutAtRim\(ctx, pr\);/); assert.match(read('draw-chip.js'), /if \(pr\.C\.both\) pastRim\(/);

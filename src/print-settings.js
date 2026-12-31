@@ -1,6 +1,6 @@
 // print-settings.js — the settings that a print has of its own, each a row at the foot of the list of prints
-// (page-print-menu.js): the Jets' nozzles, their viscosity, their dye wells and their style, and the Pants' cut. A row is
-// there under its own print and nowhere else.
+// (page-print-menu.js): the Jets' nozzles, their viscosity, their dye wells and their style, the Pants' cut, and the Waves'
+// equation with its two numbers. A row is there under its own print and nowhere else.
 //
 // Each is made with the list it stands in, `list`:
 //   isOpen()                  the list is up
@@ -15,6 +15,7 @@
 import { MULTISCALE_DEFAULT } from './fluid-quality.js';
 import { JETS_NOZZLE } from './nozzle.js';
 import { JETS_VISCOSITY } from './viscosity.js';
+import { EQUATION_IDS, FIELD_LOOK, equationOf } from './fields.js';
 import { JET_KICK, JET_TRAILS } from './jet-style.js';
 import { clamp01 } from './gl-math.js';
 import { wheelSlide } from './wheel-slide.js';
@@ -26,8 +27,9 @@ function hearHand(list, range, over, tune) {
   wheelSlide(range, { over, onStart: tune, onEnd: list.restPrintTuning });
 }
 
-/** The Jets are what the pane draws: a surface that is not painted shows none. */
-const showsJets = (page) => page.print.kind === 'jets' && page.print.surfacePrint !== 'plane' && page.view.m?.kind !== 'B';
+/** The print of that name is what the pane draws: a surface that is not painted shows none. */
+const shows = (page, print) => page.print.kind === print && page.print.surfacePrint !== 'plane' && page.view.m?.kind !== 'B';
+const showsJets = (page) => shows(page, 'jets');
 
 /**
  * How large the Jets' nozzles are (nozzle.js), from a very small one to a large soft ball. The
@@ -233,6 +235,70 @@ export function createCutRow({ $, page, list, getSkipLog, address, touch, reques
     cutRangeEl.addEventListener('change', () => address());
   }
   return { sync, setPantsCut, stops: () => (line ? line.stops() : []) };
+}
+
+/** The Waves as the page opens with them, their own number in it. */
+const FIRST_LOOK = Object.freeze({ ...FIELD_LOOK, shape: equationOf(FIELD_LOOK.equation).shape.value });
+/** What the log calls a slide of each of the three. */
+const FIELD_EVENTS = { equation: 'equation', size: 'fieldSize', shape: 'fieldShape' };
+/**
+ * The Waves' three sliders (fields.js; his ask of Wed 30 Dec 2026, "some extra choices of layers using other differential equations"): which equation, with a stop to each, so that a slide goes through all of them and the picture is
+ * another at every stop; how large its waves are; and a third number that is the equation's own, and has its name, its ends and its steps. Another equation brings that one along as it comes with it. All three are the fluid's to keep
+ * (getFieldLook), and the rows show what it has.
+ */
+export function createFieldRows({ $, page, list, getFluid, getFidelity, getSkipLog, address, touch, syncTimeColorKey }) {
+  const [equation, size, shape] = ['equation', 'fsize', 'fshape'].map((name) => ({ row: $(`print-${name}`), range: $(`${name}-range`), out: $(`${name}-out`) })), all = { equation, size, shape };
+  const own = $('fshape-lab');
+  if (!own || Object.values(all).some(({ row, range }) => !row || !range)) return NO_ROW;
+  const line = createStopsRow({ list, ...equation, stops: $('equation-stops') });
+  const getLook = () => getFluid()?.getFieldLook?.() ?? FIRST_LOOK;
+  /** A number, with as many digits as a step of its slider changes. */
+  function put({ range, out }, v) { range.value = String(v); out.textContent = v.toFixed(Number(range.step) < 1 ? 2 : 0); }
+  function sync() {
+    const here = shows(page, 'fields'), look = getLook(), { name, says, shape: its } = equationOf(look.equation);
+    line.offer(here ? EQUATION_IDS : null, (id) => equationOf(id).name);
+    size.row.hidden = shape.row.hidden = !here;
+    if (!here) return;
+    line.show(EQUATION_IDS.indexOf(look.equation), name, `${name}: ${says}`);
+    equation.out.title = says;
+    put(size, look.size);
+    // (its ends before its number: a slider holds what it is given to the ends that it has)
+    Object.assign(shape.range, { min: String(its.min), max: String(its.max), step: String(its.step) });
+    put(shape, look.shape);
+    own.textContent = its.name; own.title = its.says ? `${its.name}: ${its.says}` : its.name;
+    shape.range.setAttribute('aria-label', its.name);
+  }
+  /**
+   * Another look, by a hand or through the page's API: { equation?, size?, shape? }, null for one of them as the page opens with it. The rows and the address say it. Gives the one there is now.
+   * (To the meters it is another picture, as another print is. And one equation may keep the colors of an assignment where another can not, which the key of "Time + Color" says.)
+   */
+  function setFieldLook(patch) {
+    getFidelity?.()?.suppress(450);
+    getFluid()?.setFieldLook?.(patch);
+    sync();
+    syncTimeColorKey?.();
+    touch();
+    return getLook();
+  }
+
+  for (const [what, { row, range }] of Object.entries(all)) {
+    const tune = () => list.setPrintTuning(true, row);
+    let from = null;                                     // (as in createNozzleRow, and for the log as there: one event for a slide, as the hand lets go)
+    hearHand(list, range, row, tune);
+    range.addEventListener('input', () => {
+      if (range.disabled) return;
+      tune();
+      from ??= getLook()[what];
+      setFieldLook({ [what]: what === 'equation' ? EQUATION_IDS[Number(range.value)] : Number(range.value) });
+    });
+    range.addEventListener('change', () => {
+      const to = getLook()[what];
+      if (from !== null && from !== to) getSkipLog()?.recordEvent?.(FIELD_EVENTS[what], { from, to });
+      from = null;
+      address();
+    });
+  }
+  return { sync, setFieldLook, stops: () => (size.row.hidden ? [] : [...line.stops(), size.range, shape.range]) };
 }
 
 /** The Jets' style, Turbulence: a panel of its own under a key, with four sliders, a switch and two presets. */

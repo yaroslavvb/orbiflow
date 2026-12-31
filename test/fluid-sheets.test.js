@@ -338,7 +338,7 @@ test('under a Length and a Twist, and through a cut, every place that stays wher
     const m = makeModel(sig); tcClear(); tcSet({ ...tcParse(law), sig: tcSigOf(m) });
     let given = null, queue = null; const loop = { fluidDomain: null, fluidDomainKey: '', stepFrame: 0, jetSet: null }, dom = createLoopDomain({
       deps: stand({ getModel: () => m, getPrintKind: () => 'jets' }), host: stand({ perf: stand(), spans: {}, scheduleLater: (_, f) => { queue = f; }, unscheduleLater: () => { queue = null; }, isPrintPaused: none }), loop, devLoop: {}, showEngine() {}, ui: stand({ isStale: none }), solve: stand(), strokeRound: stand(),
-      ask: { isWaves: none, isJetsOn: all, isClocksOverlay: none, usesFluidLayer: all, overlayEngaged: none, engineLive: all }, settings: stand({ buildSet: () => null }), fluidGL: stand({ setDomain(_, { remapWays }) { given = remapWays; } }),
+      ask: { standsIn: none, isFields: none, isJetsOn: all, isClocksOverlay: none, usesFluidLayer: all, overlayEngaged: none, engineLive: all }, settings: stand({ buildSet: () => null }), fluidGL: stand({ setDomain(_, { remapWays }) { given = remapWays; } }),
     });
     dom.ensure();
     // (it is slid until it stands on another sheet than the first)

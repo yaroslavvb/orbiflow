@@ -61,7 +61,7 @@ for (const [device, sigs] of [['laptop', ['ff']], ['ipad-chrome', ['fx']], ['ipa
     const { ctx, page } = await stepped(`k=${sig}&chart=geodesic&print=chain&marks=1&dec=0`, device), prints = await page.evaluate(async (full) => { if (full) { window.orbiflow.setFull(true); await window.__step.frames(30); } return window.orbiflow.state().prints; }, device === 'pixel-10');
     for (const print of prints) {
       const r = await page.evaluate(async (print) => {
-        const S = window.__step, K = window.__ink, fn = window.orbiflow, flows = /jets|fluid|waves|draw/.test(print);
+        const S = window.__step, K = window.__ink, fn = window.orbiflow, flows = /jets|fluid|fields|waves|draw/.test(print);
         // (the pinch of the print before still coasts as the zoom is set: it is set again once that has run out)
         fn.setPrint(print); for (let k = 0; k < 2; k++) { fn.setZoom(1, true); await S.frames(24); } document.getElementById('reset2').click(); await S.breathe(); await S.frames(flows ? 320 : 50); await S.breathe(); if (print === 'clocks') { fn.clocks(1.5); await S.frames(10); }
         if (/scrolls|clocks/.test(print)) for (let i = 0; i < 300 && !fn.clocks().fold; i++) { await S.breathe(); await S.frames(2); }

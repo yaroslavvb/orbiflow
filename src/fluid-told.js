@@ -15,8 +15,8 @@ const mapHueSlot = (arr, extra) => (arr || []).map((x) => ({
 }));
 
 /** What one loop tells. `loop` is the loop's record (fluid-loop-state.js), `ask` its questions. */
-export function createFluidTold({ deps, loop, ask, wavesGL, reqFrame, isPrintPaused }) {
-  const { isJetsOn, isWaves } = ask;
+export function createFluidTold({ deps, loop, ask, wavesGL, fieldsGL, reqFrame, isPrintPaused }) {
+  const { isJetsOn, isWaves, isFields } = ask;
   /** The place of the surface that a point of the picture (CSS px) shows, in the frame of the fluid's piece; null where it shows none. */
   function placeAt(x, y) {
     const disc = deps.getDisc ? deps.getDisc() : null, p = disc?.toPoint(x, y)?.p, m = deps.getModel(), d = loop.fluidDomain;
@@ -32,7 +32,7 @@ export function createFluidTold({ deps, loop, ask, wavesGL, reqFrame, isPrintPau
     return {
       on: isJetsOn(), clock: loop.jetClock, kind: jetSet.kind, radius: jetSet.radius,
       ...(jetSet.tc?.coverage ? { coverage: { ...jetSet.tc.coverage } } : null),
-      programme: jetSet.waves ? 'waves' : 'jets', step: jetSet.step || 0, unit: jetSet.unit || 0,
+      programme: jetSet.waves ? 'waves' : jetSet.fields ? 'fields' : 'jets', step: jetSet.step || 0, unit: jetSet.unit || 0,
       jets: jetSet.jets.map((j) => ({
         name: j.name, kind: j.kind, order: j.order === Infinity ? 'inf' : j.order || 0, f: j.fi, ink: j.ink,
         ...(j.hue ? { slot: j.cslot, hue: j.hue.name, beside: j.beside } : null),
@@ -85,5 +85,17 @@ export function createFluidTold({ deps, loop, ask, wavesGL, reqFrame, isPrintPau
     };
   }
 
-  return { jetsState, wavesState, turnSideAt };
+  /** The Waves, for the tests, the tools and the console: which equation, how far its field has formed, and where its film stands. `seek(t)`: the film held at that moment. */
+  function fieldsState() {
+    const set = loop.jetSet?.fields ? loop.jetSet : null, gl = fieldsGL.stats();
+    if (!set) return { on: false, gl };
+    const seek = (t) => { loop.jetClock = Math.max(0, Number(t) || 0); loop.wavesHeld = true; loop.fluidNeedsRender = true; reqFrame('fields-seek'); return loop.jetClock; };
+    const hold = (on) => { loop.wavesHeld = !!on; loop.fluidNeedsRender = true; reqFrame('fields-hold'); return loop.wavesHeld; };
+    return {
+      on: isJetsOn() && isFields(), kind: set.kind, equation: set.equation, size: set.size, shape: set.shape, problem: set.problem, period: set.period, t: loop.jetClock % set.period, wave: set.wave, forming: fieldsGL.isForming(),
+      sources: set.sources.map((s) => ({ kind: s.kind, f: s.fi, order: s.order, core: s.isCore, turn: s.turn })), copies: set.piece.N, colors: set.piece.n, gl, held: loop.wavesHeld || isPrintPaused(), seek, hold,
+    };
+  }
+
+  return { jetsState, wavesState, fieldsState, turnSideAt };
 }

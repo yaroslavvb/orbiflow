@@ -15,6 +15,7 @@ import { lookOf } from '../src/page-address.js';
 import { FAMOUS } from '../src/famous-data.js';
 import { matDiff, mul, rot, tx } from '../src/hyp.js';
 import { createPageFluid } from '../src/page-fluid.js';
+import { isFlow } from '../src/print-kinds.js';
 import { apart, linkOf, openedAt, pageOf, throughCut } from './_tc-page.js';
 import { fakeCanvas } from './_dom.js';
 import { rng } from './support.js';
@@ -82,18 +83,18 @@ test('a cut that turns a jet by just half of the way to the next leaves it the s
   }
 });
 
-/** A few things that somebody does, by lot: cuts, Joins, sliders, drags and turns, in the Jets or in one of the prints `kinds`. The same lot does the same. */
-function walk(it, lot, kinds) {
+/** A few things that somebody does, by lot: cuts, Joins, sliders, drags and turns, in the Jets or in one of the prints `kinds`. The same lot does the same. (acts: these three, and not by lot which. behind: a print that flows has no picture under the slider, and its piece is the one of before) */
+function walk(it, lot, kinds, { acts = null, behind = false } = {}) {
   const { m } = it, did = [], act = {
     cut() { if (!cuttable(m).length) it.join(); const all = cuttable(m); if (all.length) it.cutRound(...all[Math.floor(lot() * all.length)]); else lot(); },
     slider() {
       const all = cutsOf(m), c = all[Math.floor(lot() * all.length)], to = 0.9 + 2.2 * lot(), turn = lot() - 0.5, n = 24; if (!c) return;
-      const { len, tw = 0 } = c; for (let k = 1; k <= n; k++) { setLen(m, c.id, len + ((to - len) * k) / n, true); setTw(m, c.id, tw + ((turn - tw) * k) / n, true); refresh(m); if (it.page.print.kind === 'jets') it.take('jets'); it.look(); }
+      const { len, tw = 0 } = c; for (let k = 1; k <= n; k++) { setLen(m, c.id, len + ((to - len) * k) / n, true); setTw(m, c.id, tw + ((turn - tw) * k) / n, true); refresh(m); const { kind } = it.page.print; if (isFlow(kind) && !behind) it.take(kind); it.look(); }
     },
     drag() { if (m.kind === 'H') it.go(0.5 + 1.5 * lot(), 6.28 * lot()); else pan(m, [0, 0], [3 * lot(), 3 * lot()]); },
     turn() { m.st.view = mul(m.kind === 'H' ? I : rot(3 * lot() - 1.5), m.st.view); },
   };
-  for (let n = 0; n < 3; n++) { const k = Math.floor(kinds.length * lot()), x = lot(), what = x < 0.45 ? 'cut' : x < 0.8 ? 'slider' : x < 0.9 ? 'drag' : 'turn'; it.wear(kinds[k]); act[what](); did.push(`${what} in the ${kinds[k]}`); }
+  for (let n = 0; n < 3; n++) { const k = Math.floor(kinds.length * lot()), x = lot(), what = acts ? acts[n] : x < 0.45 ? 'cut' : x < 0.8 ? 'slider' : x < 0.9 ? 'drag' : 'turn'; it.wear(kinds[k]); act[what](); did.push(`${what} in the ${kinds[k]}`); }
   it.wear('jets');
   return did.join(', ');
 }
@@ -109,6 +110,21 @@ test('however cuts, sliders, drags and turns follow each other, the jets are tho
     for (const kinds of [['weave'], ['scrolls', 'clocks', 'draw']]) { const { it: other, did: how } = go(kinds); assert.equal(encode(other.m), shape, `${says}: the same acts`); same(right, other, `${says}: ${how}`); other.end(); }
   }
   assert.ok(walks > 24 && jets > 250, `${walks} walks, ${jets} jets`);
+});
+
+test('the Waves have the seat of the Jets in the fluid\'s loop, and a piece of their own there: what is done while they are up leaves the jets what they would have had, and the page\'s link says what it says after the Swirls', (t) => {
+  // (fields.js: that piece is the surface's own whatever the assignment, where the Jets\' has copies of it. After a cut it is the one of before, as the Swirls have it, and the link says where that stands: `sf`. And they are behind a slider as it is let go: a cut that follows at once is counted from the shape that the page has)
+  let walks = 0, jets = 0;
+  for (const [sig, law] of [['3333', 'c3.0.1.2'], ['22222', 'c2.1.0.1.0_t2.r0.0.r0.0'], ['222∞', 'c2.1.0.1'], ['2222', 'c2.1.0.0_t2.0.0.1'], ['xx', 'c2.1.0']]) for (const [seed, acts] of [[7, ['cut', 'slider', 'cut']], [4007, ['cut', 'drag', 'slider']]]) {
+    const go = (kind) => { const it = inJets(t, sig, law); walk(it, rng(seed), [kind], { acts, behind: kind !== 'jets' }); return it; }, says = `${sig} under ${law}, by lot ${seed}: ${acts}`;
+    const it = go('jets'), right = it.jets(), shape = encode(it.m); it.end(); walks++;
+    // (said for the generators of the piece that they stand on, as under the Swirls after the same acts)
+    const swirls = go('clocks'), after = wordsOf(linkOf(swirls)); swirls.wear('clocks'); const asSwirls = wordsOf(linkOf(swirls)).replace('print=clocks', 'print=fields'); swirls.end();
+    const other = go('fields'); assert.equal(encode(other.m), shape, `${says}: the same acts`); jets += same(right, other, says); assert.equal(wordsOf(linkOf(other)), after, `${says}: as after the Swirls`); assert.equal(/&sf=/.test(after), sig !== 'xx', says);
+    other.wear('fields'); assert.ok(other.look(), `${says}: the Waves are in its colors and times`);  assert.equal(wordsOf(linkOf(other)), asSwirls, `${says}: in the Waves`);
+    const opened = openedAt(t, linkOf(other)); opened.wear('jets'); same(right, opened, `${says}: by the link of the Waves`); opened.end(); other.end();
+  }
+  assert.ok(walks === 10 && jets > 60, `${walks} walks, ${jets} jets`);
 });
 
 test('an offset in time that is put on beside the colours after a cut, or taken off again, leaves the jets their colours; and other colours leave them their times', (t) => {

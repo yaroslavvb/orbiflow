@@ -11,7 +11,7 @@ section('his note of Sun 20 Dec 2026, 20:03 ("when the animation stops automatic
   const err0 = errors.length;
   const read = (pg) => pg.evaluate(() => {
     const f = window.orbiflow, s = f.state(), q = new URLSearchParams(s.address), el = (id) => document.getElementById(id), clear = (key, sel) => Number(getComputedStyle(el(key).querySelector(sel)).opacity) > 0.5;
-    const t = { jets: () => f.jets()?.clock, clocks: () => f.clocks().t, draw: () => f.draw().t, waves: () => f.waves().t }[s.print]?.() ?? null, key = (id) => ({ shown: el(id).checkVisibility({ visibilityProperty: true }), pressed: el(id).getAttribute('aria-pressed') === 'true', says: el(id).getAttribute('aria-label'), title: el(id).title });
+    const t = { jets: () => f.jets()?.clock, fields: () => f.jets()?.clock, clocks: () => f.clocks().t, draw: () => f.draw().t, waves: () => f.waves().t }[s.print]?.() ?? null, key = (id) => ({ shown: el(id).checkVisibility({ visibilityProperty: true }), pressed: el(id).getAttribute('aria-pressed') === 'true', says: el(id).getAttribute('aria-label'), title: el(id).title });
     const sleep = f.idleSleep.get();
     return { asleep: sleep.sleeping, awakeFor: sleep.idleMs / 1000, t, done: f.play()?.done ?? null, on: f.play()?.kind === 'go', held: !!s.printPaused, said: `play ${q.get('play') || '-'}, paused ${q.get('paused') || '-'}`,
       anim: { ...key('anim-pause'), pic: clear('anim-pause', '.anim-play') ? 'go' : clear('anim-pause', '.anim-stop') ? 'stop' : '' }, go: { ...key('go2'), pic: clear('go2', '.go-stop') ? 'on' : 'off' } };
@@ -28,12 +28,13 @@ section('his note of Sun 20 Dec 2026, 20:03 ("when the animation stops automatic
     ['his view, ∗442 in the Jets with a time offset', 'laptop', 'k=*442&print=jets&tc=c2.0.0.1_t2.0.0.r0&v=-10.961004_0.8975163_0', ['its key, by the mouse', 'Space', 'Enter on its key']],
     ['3333 in the Clocks, with Play on', 'laptop', 'k=3333&print=clocks&play=1', ['its key, by the mouse', 'Play\'s key, by the mouse', 'Space']],
     ['532 in the Ripples, with Play on', 'ipad-chrome', 'k=532&print=waves&play=1', ['its key, by a finger', 'Play\'s key, by a finger']],
+    ['632 in the Waves, with Play on', 'ipad-chrome', 'k=632&print=fields&play=1', ['its key, by a finger']],
     ['∗632 under Draw', 'pixel-10', 'k=*632&print=draw', ['its key, by a finger']],
     ['2345 in Voronoi, which stands still, with Play on', 'laptop', 'k=2345&print=chain&play=1', ['Play\'s key, by the mouse', 'Space']],
   ]) {
     const { ctx, page: P } = await openBare(contextOf(pickDevices(device)[0]), hash), animated = !/print=chain/.test(hash), play = /play=1/.test(hash), bad = [], said = [];
     // (nor before the pane has its own painter: on a rented NVIDIA card with five of these pages at once that took 21 s, and until then Play goes at a picture or two a second and stands for two at times, Mon 28 Dec 2026)
-    await P.waitForFunction(([animated, play]) => { const f = window.orbiflow, s = f.state(), t = { jets: () => f.jets()?.clock, clocks: () => f.clocks().t, draw: () => f.draw().t, waves: () => f.waves().t }[s.print]?.() ?? null; return (!animated || t > 0.2) && (!play || f.play()?.done > 0) && !f.disc.awaitsPainter?.(); }, [animated, play], { polling: 50, timeout: 60000 }).catch(() => null);
+    await P.waitForFunction(([animated, play]) => { const f = window.orbiflow, s = f.state(), t = { jets: () => f.jets()?.clock, fields: () => f.jets()?.clock, clocks: () => f.clocks().t, draw: () => f.draw().t, waves: () => f.waves().t }[s.print]?.() ?? null; return (!animated || t > 0.2) && (!play || f.play()?.done > 0) && !f.disc.awaitsPainter?.(); }, [animated, play], { polling: 50, timeout: 60000 }).catch(() => null);
     const before = await read(P), ran = await moves(P);
     if (!(ran.print === animated && ran.play === play && before.anim.shown === animated && before.go.pressed === play && (!animated || (!before.anim.pressed && before.anim.pic === 'stop')))) bad.push(`awake: ${JSON.stringify({ before, ran })}`);
     for (const hand of hands) {

@@ -36,6 +36,9 @@ const FAMILY = {
   pants: 'strands',
   fluid: 'flow',
   jets: 'flow',
+  // (fields.js: the waves of a differential equation, one of a few to choose from, that keep to the colors and the times of the symmetries. His typed ask of Wed 30 Dec 2026: "implement another layer … with some
+  // extra choices of layers using other differential equations. Differential equations that obey the color and time symmetries". The page calls them Waves. The word `waves` of an address is the Ripples', and stays theirs)
+  fields: 'flow',
   // (the Ripples, waves.js; his note of Wed 9 Dec 2026, 09:14. They have the Jets' place on the page, the marks over
   // them, the picture's own motion, and a renderer of their own, waves-gl.js. They left the list: a link opens them)
   waves: 'flow',
@@ -66,12 +69,14 @@ export const FIGURE_PRINT = 'scrolls';
 export const figured = (kind) => FAMILY[kind] === 'figures';
 export const isWoven = (kind) => FAMILY[kind] === 'weave';
 export const isFlow = (kind) => FAMILY[kind] === 'flow';
-/** The two that the fluid's own engine draws (the Ripples have a renderer of theirs, waves-gl.js). */
+/** The two that the fluid's own engine draws (the Waves and the Ripples have renderers of theirs, fields-gl.js and waves-gl.js). */
 export const engineDraws = (kind) => kind === 'fluid' || kind === 'jets';
 /** (and a name that has no row is drawn as the chain is) */
 export const isStrands = (kind) => FAMILY[kind] === 'strands' || !(kind in FAMILY);
 /** Laid in every copy of the surface's piece: the Scrolls, the Clocks, and what he drew. */
 export const usesScrollLayout = (kind) => FAMILY[kind] === 'copies';
+/** The prints whose piece of the surface stands where it stood while a cut is made, with its middle and its axes (scroll-frame.js), and the offsets are said for the generators of that: these, and the Waves, whose field is on it. */
+export const keepsFrame = (kind) => usesScrollLayout(kind) || kind === 'fields';
 /** … and a scroll in each: the Scrolls, and the Clocks, which alone animate the fill. */
 export const usesClockCopies = (kind) => usesScrollLayout(kind) && kind !== 'draw';
 /** Of those the Scrolls stand still. The Clocks, and what he drew, go on by themselves while the pattern stands, as a flow does. */
@@ -81,7 +86,7 @@ export const runsOn = (kind) => isFlow(kind) || (usesScrollLayout(kind) && !STAN
 const THINS = { ripples: true };
 export const thinsOut = (kind) => !!THINS[kind];
 /** The prints that an assignment of "Time + Color" is live for (the Scrolls stand still, and take its colours alone). */
-export const takesTc = (kind) => kind === 'jets' || usesScrollLayout(kind);
+export const takesTc = (kind) => kind === 'jets' || kind === 'fields' || usesScrollLayout(kind);
 /** … and those in which time by itself can move the colours on, the card's tab "Coupled": they go by rounds, and each round has a colour. (The Scrolls stand still, and what he drew has no rounds) */
 const COUPLED = { jets: true, clocks: true };
 export const takesStep = (kind) => !!COUPLED[kind];
@@ -94,10 +99,16 @@ const COPIES = { pebbles: 'inks', kagome: 'bands', weave: 'bands' };
 export const inksCopies = (kind) => COPIES[kind] === 'inks';
 export const turnsBands = (kind) => COPIES[kind] === 'bands';
 
-/** The Jets, and the Ripples, which have their place on the page. */
-export const jetsLike = (kind) => kind === 'jets' || kind === 'waves';
-/** The print as the fluid's loop is told it: for the Ripples, the Jets. */
-export const enginePrint = (kind) => (kind === 'waves' ? 'jets' : kind);
+/**
+ * What runs in the Jets' seat in the fluid's loop: the engine, fed with jets, or a print that is worked out at every pixel and has a renderer of its own there (pixel-print.js), while the engine rests: the
+ * Waves, `fields`, and the Ripples, `waves`.
+ */
+const IN_THE_SEAT = { fields: 'fields', waves: 'waves' };
+export const programmeOf = (kind) => IN_THE_SEAT[kind] ?? 'jets';
+/** The Jets, and those that have their place on the page. */
+export const jetsLike = (kind) => kind === 'jets' || kind in IN_THE_SEAT;
+/** The print as the fluid's loop is told it: for those the Jets. */
+export const enginePrint = (kind) => (kind in IN_THE_SEAT ? 'jets' : kind);
 /** The style of the figures: the print's own, and the commas' under any other. */
 export const figureStyle = (kind) => (figured(kind) ? kind : 'commas');
 /** The entry of the list that a print is ticked under. */

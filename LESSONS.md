@@ -1006,6 +1006,27 @@ Principle 1 says what a new print must pass. These bit each time one was added.
 - **The list of prints is written out in the checks.** Its length and order stood in about 25 browser checks
   and three unit tests when the ninth print went in (11 Dec). Search for the joined list before you add or
   remove a row.
+- **A field that is held to a law at the walls must not be forced to be a line there** (the Waves, 30 and 31 Dec 2026; his word: *"I want to avoid the visible boundary that defines fundamental domain"*). With two colors in one
+  wave's phase, a mirror that swaps them makes it nothing all along the mirror; with a wave that is turned over where time turns round, such a mirror makes it real, and one as strong everywhere is then of one phase there: every
+  crest comes to the mirror at once. Either way the tiles stand outlined. So each color is a field of its own over the whole surface, and so are the waves of the copies that run backwards, and a wall exchanges them: they pass
+  through one another. And a look adds what the colors give. One that picks the strongest at a place draws the mirror again. An offset of half a period on a mirror does the same with no color at all, for a field is its own opposite there
+  (found by a reader: the sweep had asked only of mirrors that change colors or turn time round). So a new law is asked first where a place is carried onto itself, and what that makes of the value there.
+- **What is dimmed or let go out near a wall must depend on nothing that the wall changes.** The Pool's light was dimmed by how many texels wide a cusp is at a place, and by the texels about it: both change across the piece, and
+  the walls showed as spokes. By the height up the cusp, which every symmetry keeps, there are none.
+- **The texels beside a piece are found by rings about it**, and not by how far each lies beyond it on its way out of the middle. A wall in a corner of 30° runs nearly that way: there the next texel but one was nobody's, read as nothing,
+  and every such corner had a star. It had been put down to the way that a texel is read, and that was changed twice.
+- **A wave on a grid whose outer texels are only read from home grows.** The first ring beside the walls takes the equation's own step, and is pulled a quarter of the way to what it is at home: with that the Pool stands on every
+  surface of the catalogue, and before it the water rose on half of them. In a cusp between two mirrors, where the piece is a texel or two wide, it has to be let run out as well (`src/field-start.js`, `hornsOf`).
+- **A sweep in the size that a print opens with says nothing of the other sizes.** The Pool stood on all 155 surfaces, and rose without end on thirty of them at the far end of its own slider; brought back, it stayed dark, for what goes on under a slider
+  goes on from what is there. Sweep a slider at both of its ends (`tools/fields-sweep.mjs --sizes 0.5,2`), and the surface's own as well (`--ends`): a long Length brings two mirrors to within two texels of one another, and there the water rose too.
+- **A bright line that a shader tells at the middle of a pixel has to be told as its mean over the pixel**, and not made dimmer where it is thin. The Pool's nets were softened by how quickly the light changes from pixel to pixel: a line of a pixel's width had a fifth of
+  its light and was a row of dots. Where what makes the line changes evenly over a pixel, the mean has a form of its own (`gathered`, `src/field-look.js`). The proof is the same view with sixteen times the pixels, laid small.
+- **What a card goes on from, the card has to know.** The loop makes sets faster than programs are linked, and a set that said "I go on" went on from one the card had never taken. Such a word names what it goes on from (`born`, `src/fields.js`), and the card
+  compares it with what it holds: after a lost context that is nothing.
+- **A piece of the surface is known again by where it stands, not by its name.** A cut calls every wall and every copy otherwise and moves nothing (`sign`, `src/field-piece.js`). The numbers made from it differ from the thirteenth digit on, so whatever is
+  compared is rounded first: without that the card ran two fifths of its steps again.
+- **A test of the shaders' text that takes its numbers from the set cannot see a wrong number.** Two of the four waves of a view were never shown, every test of the law passed, and the picture was cut along each mirror. The one that
+  finds it reads the finished field through the finished picture, a step to either side of every wall (`test/fields-law.test.js`).
 - **The list must fit a phone.** Eight rows did not fit one column on a phone on its side, and a ninth made the
   list too tall for a phone held upright until its rows touched.
 - **The fluid has limits that live in more than one file**: packets in the queue, copies in a batch. See 9 Dec,

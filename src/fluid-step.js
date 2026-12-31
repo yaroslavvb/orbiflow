@@ -15,7 +15,7 @@ const GROW_STEPS = 360;
  * (fluid-told.js).
  */
 export function createFluidStep({ loop, ask, settings, solve, feed, fluidGL, reqFrame, isPrintPaused, ensureFluidDomain, sideAt }) {
-  const { isJetsOn, isWaves, isClocksOverlay, engineLive, turnWanted } = ask;
+  const { isJetsOn, standsIn, isClocksOverlay, engineLive, turnWanted } = ask;
 
   // One mutable reading per renderer. A displayed frame can have no
   // advection at all, or only its zoom patch can have advanced.
@@ -152,7 +152,7 @@ export function createFluidStep({ loop, ask, settings, solve, feed, fluidGL, req
     let k = 0;
     for (; k < n && isJetsOn() && engineLive(); k++) {
       feed.run(dt);
-      if (isWaves()) fluidGL.setHoldClock(loop.jetClock);
+      if (standsIn()) fluidGL.setHoldClock(loop.jetClock);
       else stepEngine(dt);
     }
     loop.fluidNeedsRender = true;

@@ -6,16 +6,17 @@ import { onOwnScreen } from '../helpers/on-own-screen.mjs';
 // ---- The meter looks at the picture several times a second. Whoever reads a canvas waits until the card has drawn it, 8 to
 // 36 ms at his iPad's size (WebKit on the mini, Sun 13 Dec 2026), and the page stands still for it: the meter made skips of
 // the kind it counts. src/canvas-probe.js has each browser's way round that. The class: every print under a hand, the
-// Clocks and the Ripples on each of their canvases, the Surface in its kinds; as Chromium and as WebKit.
+// Clocks, the Waves and the Ripples on each of their canvases, the Surface in its kinds; as Chromium and as WebKit.
 section('the meter looks at a picture that moves and the page never waits for it: every print and the Surface, as Chromium and as WebKit', async () => {
   const err0 = errors.length, device = pickDevices('ipad-frame')[0], P = 1000 / 60;
   const VIEWS = [
-    ...['clocks', 'waves', 'weave', 'chain', 'scrolls', 'drops', 'pinwheels', 'pebbles', 'jets'].map((p) => [`${p}, the disc`, `k=23i&print=${p}&marks=0`, 'c2']),
+    ...['clocks', 'fields', 'waves', 'weave', 'chain', 'scrolls', 'drops', 'pinwheels', 'pebbles', 'jets'].map((p) => [`${p}, the disc`, `k=23i&print=${p}&marks=0`, 'c2']),
     ['clocks, the plane', 'k=632&print=clocks&marks=0', 'c2'], ['clocks, the ball', 'k=*2222&e=1.41421&chart=riemann&print=clocks&marks=0&dec=0&ball=0.9985_0.02_0.03_0.04', 'c2'],
     ['scrolls, the ball', 'k=*2222&e=1.41421&chart=riemann&print=scrolls&marks=0&dec=0&ball=0.9985_0.02_0.03_0.04', 'c2'],
     ['clocks, the globe', 'k=532&print=clocks&marks=0', 'c2'],
     ['clocks, the ball, with marks', 'k=*2222&e=1.41421&chart=riemann&print=clocks&marks=1&dec=0&ball=0.9985_0.02_0.03_0.04', 'c2'],
     ['waves, the plane, with marks', 'k=632&print=waves&marks=1', 'c2'], ['waves, the globe', 'k=532&print=waves&marks=0', 'c2'],
+    ['fields, the plane, with marks', 'k=632&print=fields&marks=1', 'c2'], ['fields, the globe', 'k=532&print=fields&marks=0', 'c2'],
     ['the Surface of oo', 'k=oo&print=pebbles&tab=surface', 'c3'], ['the Surface of *532', 'k=*532&print=clocks&tab=surface', 'c3'], ['the Surface of 2223', 'k=2223&print=jets&tab=surface', 'c3'],
   ];
   const seen = {};
@@ -28,7 +29,7 @@ section('the meter looks at a picture that moves and the page never waits for it
         const G = CanvasRenderingContext2D.prototype, GL = WebGL2RenderingContext.prototype, refresh = S.refresh, draw = G.drawImage, get = G.getImageData, read = GL.readPixels;
         // (which frame the picture on a small canvas is of: one small canvas drawn on another hands it on)
         const of = new WeakMap(), small = (c) => !!c && c.width <= 256 && c.height <= 256;
-        const isGlLayer = (c) => !!c && c.tagName === 'CANVAS' && (c.classList?.contains?.('clocks-gl') || c.classList?.contains?.('waves-gl'));
+        const isGlLayer = (c) => !!c && c.tagName === 'CANVAS' && ['clocks-gl', 'fields-gl', 'waves-gl'].some((name) => c.classList?.contains?.(name));
         // (the meter's worker reads a look 45 ms after it came, by the machine's time and not by this screen's. Where the page draws
         // faster than a screen shows, four looks are on their way before one is read, and the meter lets the worker go for good;
         // where it draws slower the answers come too soon, and there are more looks. So the worker goes by this screen too)

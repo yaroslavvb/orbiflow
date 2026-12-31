@@ -59,10 +59,10 @@ function stoodAlike(then, now, allowZoom, pivotZoom, deep, frameMotion) {
 }
 
 /**
- * The shutter of one loop. `loop` is the loop's record (fluid-loop-state.js), `isWaves` says whether the Ripples are up,
+ * The shutter of one loop. `loop` is the loop's record (fluid-loop-state.js), `standsIn` says whether a print is up that has a renderer of its own (pixel-print.js),
  * and `devLoop` is the device as the plan's levers are handed it (plan-fluid-loop.js).
  */
-export function createFluidShutter({ deps, loop, isWaves, devLoop }) {
+export function createFluidShutter({ deps, loop, standsIn, devLoop }) {
   let fluidWas = null;                  // the picture as it stood in the frame before
   let lastShutHold = null;              // the exposure a hand that has stopped holds on to, for two beats
   let lastFramePx = 0;
@@ -219,7 +219,7 @@ export function createFluidShutter({ deps, loop, isWaves, devLoop }) {
     if (!before) { fluidShutLog.apart++; return bare(); }
     if (pic.kind === 'E') before = { ...before, riemannView: was ? was.riemannView : null };
     if (zoomStep) camPx += zoomTravelPx(before, now, was, grew, dZoom, pivotZoom, deep, disc, frameMotion);
-    if (zoomStep && pic.kind === 'E' && !roundRim(pic.kind, now.chart) && now.chart !== 'ring' && !isWaves()) before.Vi = asItGrew(before.Vi, dZoom, now, was, disc);
+    if (zoomStep && pic.kind === 'E' && !roundRim(pic.kind, now.chart) && now.chart !== 'ring' && !standsIn()) before.Vi = asItGrew(before.Vi, dZoom, now, was, disc);
 
     const gapLimitMs = Math.max(70, 3000 * p.stepSec);
     const gapScale = (!exactMotion && gapMs > gapLimitMs) ? gapLimitMs / Math.max(1, gapMs) : 1;

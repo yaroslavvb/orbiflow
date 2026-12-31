@@ -88,7 +88,7 @@ function painters(rooms, browser) {
   };
   return { all, add };
 }
-const NAMES = { surface: [false, true], pattern: [false, true], fluid: [false, true], ripples: [true], 'clocks fold': [true], 'clocks ball': [true], 'clocks shutter': [true], 'draw shutter': [true], 'draw mirrors': [true], 'draw tiles': [true], commas: [false], unfold: [false], zip: [false] };
+const NAMES = { surface: [false, true], pattern: [false, true], fluid: [false, true], ripples: [true], fields: [true], 'clocks fold': [true], 'clocks ball': [true], 'clocks shutter': [true], 'draw shutter': [true], 'draw mirrors': [true], 'draw tiles': [true], commas: [false], unfold: [false], zip: [false] };
 /** The page on a phone: every painter of it, and what `show` says is in sight. */
 function pageOn(browser, options = {}) {
   let rest = 0;
@@ -105,18 +105,18 @@ function pageOn(browser, options = {}) {
 }
 /** A visit through all of the page: what is in sight, one after another. */
 const VISIT = [
-  ['pattern', 'fluid'], ['pattern', 'clocks fold'], ['pattern', 'draw mirrors', 'draw tiles'], ['pattern', 'ripples'], ['surface'], ['surface', 'unfold'], ['surface', 'zip'], ['pattern', 'clocks shutter'], ['pattern', 'draw shutter'],
+  ['pattern', 'fluid'], ['pattern', 'clocks fold'], ['pattern', 'draw mirrors', 'draw tiles'], ['pattern', 'ripples'], ['pattern', 'fields'], ['surface'], ['surface', 'unfold'], ['surface', 'zip'], ['pattern', 'clocks shutter'], ['pattern', 'draw shutter'],
   ['pattern', 'clocks ball'], ['pattern', 'commas'], ['pattern', 'fluid'], ['pattern', 'draw shutter', 'draw mirrors', 'draw tiles'], ['pattern', 'clocks fold'],
 ];
 
 test('the browsers\' numbers, less one; and a painter for each name of the list', () => {
   assert.deepEqual([planRooms('… Android 16 …'), planRooms('… Macintosh …'), planRooms()], [{ most: 7, hasAll: false }, { most: 15, hasAll: true }, { most: 15, hasAll: true }]);
-  assert.deepEqual([roomFor(12).hasAll, roomFor(13).hasAll], [false, true]);
+  assert.deepEqual([roomFor(13).hasAll, roomFor(14).hasAll], [false, true]);
   assert.equal(Object.keys(NAMES).length, PAINTERS);
   const said = fs.readFileSync(path.join(SRC, 'rooms.js'), 'utf8').split('import ')[0], used = fs.readdirSync(SRC, { recursive: true }).map(String).filter((f) => f.endsWith('.js') && !f.endsWith('-data.js'))
-    .flatMap((f) => [...fs.readFileSync(path.join(SRC, f), 'utf8').matchAll(/open(?:Context|Room)\((.{1,260})/g)].map((m) => [f, m[1]])).filter(([f]) => f !== 'rooms.js');
+    .flatMap((f) => [...fs.readFileSync(path.join(SRC, f), 'utf8').matchAll(/open(?:Context|Room)\((.{1,260})|\bcontext: ('[a-z ]+')/g)].map((m) => [f, m[1] ?? m[2]])).filter(([f]) => f !== 'rooms.js');
   for (const who of Object.keys(NAMES)) assert.match(said, new RegExp(`\\b${who}\\b`), `${who} stands in the list at the head of rooms.js`);
-  const names = used.flatMap(([, text]) => [...text.matchAll(/'((?:draw|clocks) (?:fold|ball|mirrors|tiles|beside)|surface|pattern|fluid|ripples|commas|zip|unfold)'/g)].map((m) => m[1]));
+  const names = used.flatMap(([, text]) => [...text.matchAll(/'((?:draw|clocks) (?:fold|ball|mirrors|tiles|beside)|surface|pattern|fluid|ripples|fields|commas|zip|unfold)'/g)].map((m) => m[1]));
   assert.deepEqual([...new Set(names)].filter((who) => !(who in NAMES)), ['draw beside'], 'and one for a check, which is closed at once');
   assert.deepEqual(Object.keys(NAMES).filter((who) => !names.includes(who) && !who.endsWith('shutter')), []);
 });
@@ -185,7 +185,7 @@ test('at rest a room is made free, so that the next press pays for none; and whi
 test('on a desk none is ever let go of', () => {
   const browser = browserOf({ keeps: 16 }), { rooms, page, show } = pageOn(browser, { plan: () => planRooms('Macintosh') });
   for (let round = 0; round < 2; round++) for (const names of VISIT) show(names, 2000);
-  assert.deepEqual([browser.live.length, rooms.roomsNow().told, rooms.hasRoomForAll()], [13, { opened: 13, letGo: 0, taken: 0, back: 0 }, true]);
+  assert.deepEqual([browser.live.length, rooms.roomsNow().told, rooms.hasRoomForAll()], [14, { opened: 14, letGo: 0, taken: 0, back: 0 }, true]);
   assert.ok(Object.values(page).every((p) => p.opened === 1 && p.made === 1), 'each painter was made once');
 });
 

@@ -85,9 +85,9 @@ test('summarizeFrameWork and evaluateGateReport distinguish 60 fps pass from c0b
   assert.equal(repFail.worstMin1sFps, 30);
 });
 
-test('LAPTOP_WEBKIT_CASES sweeps all 9 menu prints and supports --only filtering and CLI parsing', () => {
+test('LAPTOP_WEBKIT_CASES sweeps all 10 menu prints and supports --only filtering and CLI parsing', () => {
   const prints = new Set(LAPTOP_WEBKIT_CASES.map((c) => c.print));
-  for (const p of ['scrolls', 'clocks', 'jets', 'chain', 'drops', 'pebbles', 'waves', 'weave', 'draw']) {
+  for (const p of ['scrolls', 'clocks', 'jets', 'fields', 'chain', 'drops', 'pebbles', 'waves', 'weave', 'draw']) {
     assert.ok(prints.has(p), `laptop WebKit gate covers print "${p}"`);
   }
   assert.ok(LAPTOP_WEBKIT_CASES.some((c) => c.id === 's532-scrolls-marks0-wheel' && c.hash.includes('k=*532')));

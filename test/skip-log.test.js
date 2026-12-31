@@ -21,7 +21,7 @@ import {
 import { createTelemetryTransport, quietTimer } from '../src/skip-log-capture.js';
 import { RELEASE_SOURCES } from '../src/release-turn.js';
 import { createSkipLogServer } from '../tools/skip-log-server.mjs';
-import { normalizeCause, compactReportForStorage } from '../src/skip-log-format.js';
+import { normalizeCause, compactReportForStorage, resolvePrimaryAction } from '../src/skip-log-format.js';
 import { createPlayController } from '../src/play-controller.js';
 import { computePlayDirDeg } from '../src/play-meters.js';
 import { makeModel, parseSignature } from '../src/model.js';
@@ -2846,6 +2846,11 @@ test('skip-log: primaryAction fallbacks (play, coast, ambient, load, view), orbi
     assert.equal(epAmbient.primaryAction, 'ambient');
     assert.equal(epAmbient.gpuMetrics.compiles, 1);
     assert.equal(epAmbient.gpuMetrics.fboAllocs, 2);
+
+    // (and each of the other prints that go on by themselves in its seat, whatever the page says of the frame)
+    for (const print of ['jets', 'fields', 'waves']) assert.equal(resolvePrimaryAction({ view: { print }, frames: 60, prevView: {} }), 'ambient', print);
+    for (const source of ['fluid', 'fields', 'waves']) assert.equal(resolvePrimaryAction({ fid: { source }, frames: 60, prevView: {} }), 'ambient', source);
+    assert.equal(resolvePrimaryAction({ view: { print: 'chain' }, fid: { source: 'chain' }, frames: 60, prevView: {} }), 'view');
 
     // 3. Coasting phase without recent actions -> primaryAction falls back to 'coast'
     clock += 15_000;

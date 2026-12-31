@@ -50,7 +50,7 @@ for (const [device, sig] of [['laptop', 'ff'], ['ipad-chrome', 'fx'], ['ipad-chr
   const err0 = errors.length, rows = [], told = [], { ctx, page } = await stepped(`k=${sig}&chart=ring&print=chain&marks=1&dec=0`, device), prints = await page.evaluate(() => window.orbiflow.state().prints);
   for (const print of prints) {
     const r = await page.evaluate(async (print) => {
-      const S = window.__step, K = window.__ink, fn = window.orbiflow, flows = /jets|fluid|waves|draw/.test(print);
+      const S = window.__step, K = window.__ink, fn = window.orbiflow, flows = /jets|fluid|fields|waves|draw/.test(print);
       fn.setPrint(print); for (let k = 0; k < 2; k++) { fn.setZoom(1, true); await S.frames(24); } document.getElementById('reset2').click(); await S.breathe(); await S.frames(flows ? 320 : 50); await S.breathe(); if (print === 'clocks') { fn.clocks(1.5); await S.frames(10); }
       if (/scrolls|clocks/.test(print)) for (let i = 0; i < 300 && !fn.clocks().fold; i++) { await S.breathe(); await S.frames(2); }
       const pane = document.getElementById(document.getElementById('stage2').dataset.pane === '1' ? 'p2' : 'c2'), box = pane.getBoundingClientRect(), stage = document.getElementById('stage2').getBoundingClientRect(), G = fn.paintView().geom, eighth = (2 * Math.PI) / G.repeats, R = G.S / G.rn;

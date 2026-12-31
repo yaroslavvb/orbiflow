@@ -49,17 +49,18 @@ section('Euclidean & Rosette charts', async () => {
       );
     }
 
-    // Prints (Jets, Voronoi/chain, Commas, Weave) in proj, riemann & inverted on *632
+    // Prints (Jets, Waves, Voronoi/chain, Commas, Weave) in proj, riemann & inverted on *632
     await pick(P, '*632');
     await rest(P);
     for (const ch of ['proj', 'riemann', 'inverted']) {
       await P.evaluate((c) => window.orbiflow.setChart(c), ch);
       await rest(P);
-      for (const pr of ['jets', 'chain', 'commas', 'weave']) {
+      for (const pr of ['jets', 'fields', 'chain', 'commas', 'weave']) {
+        const flows = pr === 'jets' || pr === 'fields';
         await pickPrint(P, pr);
         await P.waitForFunction((p) => window.orbiflow.state().print === p && !window.orbiflow.state().moving, pr);
-        await waitFrames(P, pr === 'jets' ? 10 : 2);
-        const nInk = pr === 'jets' ? await inkSample(P) : await inked(P, 'c2');
+        await waitFrames(P, flows ? 10 : 2);
+        const nInk = flows ? await inkSample(P) : await inked(P, 'c2');
         const gErr = await glErrOf(P);
         ok(nInk > 6 && gErr === 0, `wallpaper *632 renders inked pixels in ${ch} + ${pr} with 0 GL error`, `(colors=${nInk}, glErr=${gErr})`);
       }

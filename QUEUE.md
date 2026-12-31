@@ -1412,6 +1412,31 @@ Found while a picture under it was made cheaper (`REQUESTS.md`, Hub #656).
 
 **Done when** each is mended, or tried and found right.
 
+### 78. What the Waves left (31 December)
+
+The layer of five differential equations (`REQUESTS.md`, p-6d07219c-1230-2130).
+
+- **`PRINT_EDGES.fields` is an estimate**, 0.5. The views `waves16-532`, `waves16-peirce`, `waves16-237` and `waves16-442` of `tools/perf/motion-naturalness.mjs` measure it.
+- **The meters' limits for it come from films made in the style of the looks**, not from real pictures: a faint net of light that jumps is not told. And the page's look for errors of WebGL asks the engine's context, not that of the Waves
+  or the Ripples.
+- **`tools/jerk-daily/` does not know the print**: device code, so he approves it again. It needs `fields` and the words `eq`, `size` and `shape` in `lib/typed-reports.mjs`; a spoken "waves" as `fields`, and the sliders' words, in
+  `lib/notes.mjs`; and the lists of prints in `lib/recheck.mjs`, `lib/baselines.mjs` and `lib/lab/cells.mjs`, with `CONTRACT.md` and the notes' test to match.
+- **More equations that were tried in plain Node that evening and keep the law**, each a row of `EQUATIONS` with its look: Gray–Scott cells that split and die (it needs a film of its last period, as the Jets' reversal has); six harmonics
+  of the Pool together, single drops whose rings pass through one another; a superfluid with vortices, which can keep no reversal; and a second wave of the Crystal at the octave. And a forced Ginzburg–Landau whose phase locks to as many
+  values as there are colors, melting into one another: lovely where the colors go round, and a line on every mirror that swaps them.
+- **A mirror of half a period is still a line where an assignment has five to eight colors and turns time round as well** (`∗442` with `c6.0.3.3_t2.1.r0.r0`): two sides and two ways of so many colors are more fields than the card is told of, sixteen.
+  Of those only two are in use there, so to count the ones in use would give the room (`eachOf`, `usedOf` in `src/fields.js`).
+- **A hand on the size or on a Length on a slow machine.** Each step makes the whole set anew, and the Quantum its states: 40 to 70 ms of an old Intel Mac's processor on two handles. The M5 and the mini's M4 keep up. If it is taken up: the look that is wanted is noted, and the
+  latest one built once a picture; and the Quantum's next one waits by what the last took, but no more than that, for the M4 would follow a third as often by the full wait of the fluid (`sliderWait`).
+- **An equation whose program a card refuses** has no picture, and the one before stands under its name; the page says nothing of it (`src/pixel-print.js`, `refused`). No device of his is known to refuse one.
+- **After a cut on a surface with handles, a cross-cap or a mirror's whole circle a link opens another picture.** The Waves come out of the places that the jets have there (`sourcesOf` in `src/field-piece.js`, `jetFrames`), and those go by how the surface is cut just now: after 32 of 135 cuts
+  over 16 surfaces one lay elsewhere, and none on a surface of cone points alone. The picture stands through the cut, and a reload or one step of the size makes it from the new places. The places would have to be told from the piece itself, which a cut keeps (for a surface without centers its middle and its corners), and that changes how `oo` looks.
+- **The Quantum on four handles and more leaps at the walls near the far corners**: on `oooo` 5 % of the walls' length by more than 24 of 255, on seven handles 29 %. Its grid there has 3.7 texels to a wave, for the processor's work is bounded (`WORK` in `src/field-quantum.js`). With four times the work `oooo` holds at size 1, in 0.8 s for 0.2.
+- **The Pool is nearly dark with the largest waves on `fii` and `ffi`, where every cusp costs half a period** (`t2.1.1`, size 2): no wave of that length fits between such cusps, so the water dies away from its stirs, and the light goes by the strongest place. In the size it opens with both are full.
+- **`∗238c` has a color symmetry of its own, and the Waves leave it out.** The law of its walls would do: three colors, the six permutations of its swaps, no time. The copy that the view stands on has to be told as well, or the colors leap under a drag.
+
+**Done when** each has its line taken out: measured, taught, or built.
+
 ## Waits on his word
 
 - **Targets** (the report's decision 1). His latest words set zero skips and pops except in the Jets, on the

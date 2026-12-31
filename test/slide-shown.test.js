@@ -23,7 +23,7 @@ import { standOnBand, waistLength } from '../src/band-line.js';
 /** The Jets on a surface: slide(kind, value), and picture() → what that picture showed. The slack after a picture is worked off, one slice of it. `slow`: the clock goes so many ms from one look at it to the next, else it stands. `watch(gl)`: who looks on from the first call that the engine makes, and `watched` what that one keeps. */
 function jetsOn(sig, { cut = false, tc = '', stopped = false, level = 0, print = 'jets', programme = print, slow = 0, shutter = 0, geom = () => chartGeom('disc', 800, 600), watch = null } = {}) {
   const { W, H } = geom();
-  const { gl } = createMockGl({ own: () => ({ uniformBlockBinding() {}, bufferSubData() {}, blitFramebuffer() {}, generateMipmap() {}, READ_FRAMEBUFFER: 0x8ca8, DRAW_FRAMEBUFFER: 0x8ca9 }) }), env = mountCanvas(gl), m = makeModel(parseSignature(sig)), at = { stopped, level, programme, scissors: true, queue: null };
+  const { gl } = createMockGl({ own: () => ({ uniformBlockBinding() {}, bufferSubData() {}, blitFramebuffer() {}, generateMipmap() {}, drawBuffers() {}, uniform3i() {}, READ_FRAMEBUFFER: 0x8ca8, DRAW_FRAMEBUFFER: 0x8ca9 }) }), env = mountCanvas(gl), m = makeModel(parseSignature(sig)), at = { stopped, level, programme, scissors: true, queue: null };
   env.overlayCanvas.setAttribute = () => {};
   const watched = watch?.(gl);
   const clock = performance.now; let time = 1000; performance.now = () => (time += slow);
@@ -104,13 +104,14 @@ test('a picture that a hand slides while a slider goes, or right after it, is ex
   }
 });
 
-test('a print that is stopped comes to rest under the scissors: the Jets once what a slider is shown with is made, and the Ripples after them at once, whose renderer has no need of it', () => {
+test('a print that is stopped comes to rest under the scissors: the Jets once what a slider is shown with is made, and the Ripples and the Waves after them at once, whose renderers have no need of it', () => {
   // (the page asked for a picture at every beat for as long as the Ripples stood there, stopped, and drew none that anybody could tell from the last. Found Tue 29 Dec 2026)
-  for (const programme of ['jets', 'waves']) {
+  for (const programme of ['jets', 'waves', 'fields']) {
     const S = jetsOn('oo');
     try {
       S.at.scissors = false; for (let i = 0; i < 12; i++) S.picture();
-      if (programme === 'waves') { S.at.programme = programme; S.loop.applyOnPrintChange('jets', true); for (let i = 0; i < 4; i++) S.picture(); }
+      // (the Waves' field goes on forming whatever is stopped: they rest once it has)
+      if (programme !== 'jets') { S.at.programme = programme; S.loop.applyOnPrintChange('jets', true); for (let i = 0; i < 4 || (S.loop.getOwnGL().isForming?.() && i < 900); i++) S.picture(); }
       S.at.scissors = S.at.stopped = true; assert.equal(S.loop.isRunning(), programme === 'jets', `${programme}: is there something to make?`);
       for (let i = 0; i < 12; i++) S.picture();
       assert.equal(S.loop.isRunning(), false, `${programme}: and it rests`);
@@ -328,8 +329,8 @@ test('a pencil and a snapshot have the piece of now', () => {
   }
 });
 
-test('what cannot be shown so keeps the old way: the lowest level of quality, the ink over Swirls, the Ripples; and a machine that has no room for it', () => {
-  for (const [says, sig, how] of [['the lowest level', 'oo', { level: 2 }], ['the Ripples', 'oo', { programme: 'waves' }], ['the ink over Swirls', 'oo', { print: 'clocks' }], ['the flag', 'oo', { flag: false }]]) {
+test('what cannot be shown so keeps the old way: the lowest level of quality, the ink over Swirls, the Ripples, the Waves; and a machine that has no room for it', () => {
+  for (const [says, sig, how] of [['the lowest level', 'oo', { level: 2 }], ['the Ripples', 'oo', { programme: 'waves' }], ['the Waves', 'oo', { programme: 'fields' }], ['the ink over Swirls', 'oo', { print: 'clocks' }], ['the flag', 'oo', { flag: false }]]) {
     if (how.flag === false) setFlags({ 'fluid.slideShown': false });
     const S = jetsOn(sig, how);
     try {
