@@ -54,7 +54,7 @@ export function createHypSync({ rt, st, sideFor, rests = () => false, dev, base,
   const f = {
     ...base, dyeOnly: false, highWall: false, forceFadeOut: false, zoom: 1, cameraStill: false,
     sameDomain: false, sameFamily: false, stillFrames: 0, deepRest1024: false, maxDyeRes: 0, isUhp: false,
-    wantHalfR: 0.5, curHalfR: 0, wantRes: 0, even: false, paneAr: 0,
+    wantHalfR: 0.5, curHalfR: 0, wantRes: 0, inkRes: 0, even: false, paneAr: 0,
     // … the piece and the camera of this frame, and where the frame wants the window (aim)
     domain: null, view: null, dt: 0, kin: false, wasActive: false, hasPrev: false, shrink: false, M: I3, MDet: 1, Cinv: I3, ink: null,
     round: 0, keepsInk: false, whole: null, mode: 0, custom: false, wantHalfX: 0, wantHalfY: 0, wantAr: 1, center: null, feather: 0.085,
@@ -148,8 +148,8 @@ export function createHypSync({ rt, st, sideFor, rests = () => false, dev, base,
   }
 
   /** The side of a texel by which a window has these halves in it, on the grid as it stands; that which the frame's own sides ask for; and that of one that has all of the picture, which `whole` tells where those leave the picture's ends out. */
-  const sideOn = ([x, y]) => Math.max((2 * x) / grid.dyeW, (2 * y) / grid.dyeH), wantPitch = () => sideOn([f.wantHalfX, f.wantHalfY]), needPitch = () => f.whole?.((x, y) => sideOn([x, y])) ?? wantPitch() / SPARE;
-  const needHalfR = () => f.whole?.(Math.max) ?? f.wantHalfR / SPARE;
+  const sideOn = ([x, y]) => Math.max((2 * x) / grid.dyeW, (2 * y) / grid.dyeH), wantPitch = () => sideOn([f.wantHalfX, f.wantHalfY]), needPitch = () => f.whole?.((x, y) => sideOn([x, y]), win.pitch, walls.texelOf(f.inkRes)) ?? wantPitch() / SPARE;
+  const needHalfR = () => f.whole?.(Math.max, win.halfR) ?? f.wantHalfR / SPARE;
   /** The least shift that counts: half a texel of the window. */
   const leastShift = () => Math.max(1e-4, 0.5 * (win.halfR || 0.5) / Math.max(64, grid.dyeRes));
 
@@ -336,7 +336,7 @@ export function createHypSync({ rt, st, sideFor, rests = () => false, dev, base,
         st.stateAge = HYP_ZOOM_MIN_DWELL_S; st.needsStepAfterShift = false;
         return false;
       }
-      f.domain = domain; f.view = view; f.wantHalfR = wantHalfR; f.zoom = zoom; f.forceFadeOut = forceFadeOut; f.dyeOnly = dyeOnly; f.wantRes = wantRes;
+      f.domain = domain; f.view = view; f.wantHalfR = wantHalfR; f.zoom = zoom; f.forceFadeOut = forceFadeOut; f.dyeOnly = dyeOnly; f.wantRes = wantRes; f.inkRes = parentDyeRes;
       f.dt = Math.max(0, Math.min(0.1, Number.isFinite(dt) ? dt : 1 / 60));
       gateS.domain = domain; gateS.enterPpt = enterPpt; gateS.exitPpt = exitPpt; gateS.minDwellS = minDwellS; gateS.exitCooldownS = exitCooldownS;
       st.stateAge = Math.min(10, st.stateAge + f.dt);

@@ -199,6 +199,8 @@ test('where a link\'s window leaves the ends of the pane out a rest is as fine a
     assert.deepEqual([+(had.texel / link.texel).toFixed(2), had.lays], [1.12, 0], 'ooo, on a laptop, whose window for it has the middle of the pane alone');
     // (a tablet's window goes to its finer grid in the eighth picture, before the rest is told. Until it had the pane's ends too there 6.6 % of the pane went soft in that picture)
     assert.deepEqual(beside('*642', 'klein', 4.2, 0.3935, 'ipad-chrome'), [1.12, 1], 'an iPad, where another grid comes with the rest');
+    // (and where the piece's own ink is as fine at the ends as a window so wide, 1.8 px to a texel for 2.2, they are left to it)
+    assert.deepEqual(beside('*642', 'klein', 2.6, 0.3935, 'ipad-chrome'), [1, 1], 'the same at 2.6 times');
   } finally { resetRadialParams(); for (const [k, v] of was) if (v === undefined) delete globalThis[k]; else globalThis[k] = v; }
 });
 

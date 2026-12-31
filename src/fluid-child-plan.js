@@ -193,18 +193,19 @@ function discWindow(g, W, H) {
   const win = { C: hypInv(Cinv), Cinv, wantHalfR, vCenter: 1 };
   if (!(g.zoom >= 1.25 && extX > 0 && extY > 0)) return win;
   const across = (ext) => Math.min(cap, Math.max(0.015, ext / HYP_WIN_OPAQUE));
-  return Object.assign(win, { winMode: 0, winCenter: [0, 0], winHalf: [across(extX), across(extY)], feather: HYP_RIM_FEATHER, whole: (sideOf) => wholeSide(g, crop, Cinv, discPxScale, sideOf) });
+  return Object.assign(win, { winMode: 0, winCenter: [0, 0], winHalf: [across(extX), across(extY)], feather: HYP_RIM_FEATHER, whole: (sideOf, held, finest) => wholeSide(g, crop, Cinv, discPxScale, sideOf, finest) });
 }
 
-/** What such a window tells of the pane's ends (`whole`, below) where its reach is cut to the pane's middle: the halves that it was planned with have all of the pane. */
-export const wholeBy = ([x, y]) => (sideOf) => sideOf((x * HYP_WIN_OPAQUE) / WIN_WHOLE, (y * HYP_WIN_OPAQUE) / WIN_WHOLE);
-/** How wide such a window would have to be to have all of the picture in the part of it that is whole, to the picture's ends, which its own halves leave out (fluid-zoom-core.js, createSide): `sideOf` of the halves by which it has a place. */
-function wholeSide(g, crop, Cinv, discPxScale, sideOf) {
+/** What such a window tells of the pane's ends (`whole`, below) where its reach is cut to the pane's middle: the halves that it was planned with have all of the pane, and it is to have no more of that than it has, `held` its side. */
+export const wholeBy = ([x, y]) => (sideOf, held) => Math.min(held, sideOf((x * HYP_WIN_OPAQUE) / WIN_WHOLE, (y * HYP_WIN_OPAQUE) / WIN_WHOLE));
+/** How wide such a window would have to be to have all of the picture in the part of it that is whole, to the picture's ends, which its own halves leave out (fluid-zoom-core.js, createSide): `sideOf` of the halves by which it has a place.
+ * But for those where a window so wide would be no finer than the piece's own ink, whose finest texel is `finest` long in the plane: toward the rim a texel of the window stands for more and more of that. */
+function wholeSide(g, crop, Cinv, discPxScale, sideOf, finest = Infinity) {
   return sideOfView((s, t) => {
     const q = unprojectHyp(g, crop.left + s * (crop.right - crop.left), crop.top + t * (crop.bottom - crop.top));
     if (!q) return 0;
-    const [u, v] = hypToDisc(apply3(Cinv, q.p)), k = Math.min(1, 4 * scaleMax(g, q.p) / discPxScale) / WIN_WHOLE;
-    return sideOf(k * Math.abs(u), k * Math.abs(v));
+    const [u, v] = hypToDisc(apply3(Cinv, q.p)), k = Math.min(1, 4 * scaleMax(g, q.p) / discPxScale) / WIN_WHOLE, side = sideOf(k * Math.abs(u), k * Math.abs(v));
+    return 2 * side > finest * (1 - u * u - v * v) ? 0 : side;
   });
 }
 
