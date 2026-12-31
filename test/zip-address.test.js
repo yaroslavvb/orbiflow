@@ -65,7 +65,7 @@ const HANDS = [
 ];
 
 test('whatever turns the patch or brings it nearer is in the address once it rests; the key 0 and the target take it out again', async () => {
-  const [first, ...moved] = await walk('k=oo&tab=surface&zip=1.4', [ASK, HANDS.map(([, hand]) => [hand, rest(60), ASK]), key('0'), rest(60), ASK, { act: 'click', on: '#reset3' }, rest(60), ASK, wheel(30, 12), rest(60), inPage('o.zip.to(3)'), rest(40), ASK, inPage('o.zip.close()'), rest(60), ASK]), [zero, home, on, shut] = moved.splice(HANDS.length);
+  const [first, ...moved] = await walk('k=oo&tab=surface&zip=1.4', [ASK, HANDS.map(([, hand]) => [hand, rest(60), ASK]), key('0'), rest(60), ASK, taps(0.42, 0.45), rest(60), ASK, { act: 'click', on: '#reset3' }, rest(60), ASK, wheel(30, 12), rest(60), inPage('o.zip.to(3)'), rest(40), ASK, inPage('o.zip.close()'), rest(60), ASK]), [zero, twice, home, on, shut] = moved.splice(HANDS.length);
   assert.ok(first.open && first.word === null && qAngle(first.q, front) < 1e-9 && first.zoom === 1, `as it opens: ${first.now}`);
   let was = first;
   for (const [i, [name, , turns, zooms]] of HANDS.entries()) {
@@ -77,6 +77,8 @@ test('whatever turns the patch or brings it nearer is in the address once it res
   }
   assert.ok(moved[5].lean, 'two taps take it aside');
   assert.deepEqual([zero.zoom, zero.lean, zero.word], [1, null, patchToken({ q: was.q, zoom: 1 })], 'the key 0: as large as it opens, and turned as it was');
+  // (from there two taps have all of their way to go, longer than the address waits for a hand that is gone)
+  assert.ok(Math.abs(twice.zoom - 2) < 1e-6 && twice.lean && twice.word === patchToken(twice) && twice.bar === twice.now, `two taps from there: ${twice.bar}, and it stands at ${twice.zoom}`);
   assert.equal(home.word, null, `the target: ${home.now}`);
   assert.ok(on.word && on.pos === 3 && on.bar === on.now, 'it goes along from step to step');
   assert.doesNotMatch(shut.now, /patch=|zip=/, 'shut');
