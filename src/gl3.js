@@ -696,7 +696,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const _scratchV = new Float32Array(16), _scratchLight = new Float32Array(3), _lineEye = { VP: new Float32Array(16), r: new Float32Array(3), u: new Float32Array(3), eye: new Float32Array(3), light: new Float32Array(3) };
   const _scratchTg = [0, 0, 0];
   /** The last pictures: the eye of each, when it was drawn, how far it went from the one before it (step, CSS px; 0: it stood, or was set there), and that one (was). */
-  const pictures = [0, 1, 2].map(() => ({ q: null, dist: 0, tg: new Float32Array(3), at: [0, 0], t: 0, shape: 0, w: 0, h: 0, lay: null, step: 0, was: null }));
+  const pictures = [0, 1, 2].map(() => ({ q: null, dist: 0, left: 1, tg: new Float32Array(3), at: [0, 0], t: 0, shape: 0, w: 0, h: 0, lay: null, step: 0, was: null }));
   function axesInto(q, r, u, e) {
     const x = q[0], y = q[1], z = q[2], w = q[3];
     const xx = x * x, yy = y * y, zz = z * z;
@@ -1528,14 +1528,15 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   }
   /**
    * The room under the key is found once for a figure in a pane, as its mesh is laid: true where it is another one now. (Not while the figure has no closed mesh: the donut and the strip have none as they open; nor under Unfold's sheet of
-   * paper, which has a frame of its own. What it stood in before is kept then.) What is framed at once, another surface or another drawing, stands in its room at once. Everything else goes there by and by, from where it stands: its key goes
+   * paper, which has a frame of its own. What it stood in before is kept then, and another surface that is put up so has all of the pane, until it shuts. Plain's opens with the bare figure's mesh, by which it is found as it is put up.) What is framed at once, another surface or another drawing, stands in its room at once. Everything else goes there by and by, from where it stands: its key goes
    * as the scissors come, or with the whole screen, and is back with the page; the pane may be another one then, as on a phone, whose page is laid out anew; and Plain has the bare figure, whose outline is not that of the shape that wears a
    * print (∗2225 has 14 px less room so). At a stroke each of these was a leap of up to 45 px on his phone, for a day: Thu 31 Dec 2026.
    */
   function findKeyRoom(at) {
-    const isIt = !isAnew, isThere = fig.pn > 0 || cachedBallDraws.length > 0;
-    if (isThere) isAnew = false;
-    if (S.deco?.guest || (printed() && !closedPrint(torusUnfold))) return false;
+    const isIt = !isAnew, isThere = fig.pn > 0 || cachedBallDraws.length > 0, opens = printed() && !closedPrint(torusUnfold), hasNone = opens && !torusUnfold.bare;
+    if (isThere || hasNone) isAnew = false;
+    if (S.deco?.guest || (opens && isIt)) return false;
+    if (hasNone) { const was = keyRoom; keyRoom = ALL_ROOM; keyRoomBy = ''; return was !== ALL_ROOM; }
     const by = overKey && S.pose && isThere && !cuffTo ? [meshLaid, rectW, rectH, openW, goal.r, goal.c, overKey, homeEye().az, homeEye().el].join() : '';
     if (by === keyRoomBy) return false;
     keyRoomBy = by;
@@ -1559,7 +1560,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     };
     // (an end that runs on for ever fades, and what is as good as gone is under no key. A printed figure says itself where: rim.js, openEndsOf. Else by the kind of the point, gl3-shaders.js, patchFragment: 3 a colour of its own, 7 a
     // cusp's horn, 4 a drawing's sheet)
-    const { ends } = (printed() && torusUnfold.shape) || {};
+    const { ends } = (printed() && !torusUnfold.bare && torusUnfold.shape) || {};
     const gone = (i) => { const o = stride * i, kind = pverts[o + 11]; return (ends?.length ? leftOfEnd(ends, pverts.subarray(o, o + 3)) : kind === 4 ? pverts[o + 10] : kind === 3 || kind === 7 ? pverts[o + 9] : 1) < 0.1; };
     /** Each triangle, or each that has a point higher than `to`, which is there to be seen. */
     const triangles = (tell, to = Infinity) => { for (let k = 0; k + 2 < pi; k += 3) { const a = pidx[k], b = pidx[k + 1], c = pidx[k + 2]; if ((at[2 * a + 1] < to || at[2 * b + 1] < to || at[2 * c + 1] < to) && !gone(a) && !gone(b) && !gone(c)) tell(a, b, c); } };
@@ -1623,7 +1624,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (last && at - last.t > 2) ref = last;                                // (a frame drawn twice over is measured from the frame before it both times)
     if (viewSet) ref = null;
     const isThumb = span < 350;
-    const camMoved = !!(ref && (ref.q !== cam.q || ref.dist !== cam.dist || ref.tg[0] !== cam.tg[0] || ref.tg[1] !== cam.tg[1] || ref.tg[2] !== cam.tg[2] || ref.at[0] !== cam.at[0] || ref.at[1] !== cam.at[1]));
+    // (how much of its size the key over it leaves a figure goes with its own place as Unfold opens it, and what a way itself moves is sharp)
+    const camMoved = !!(ref && (ref.q !== cam.q || Math.abs(ref.dist * ref.left - cam.dist * sizeLeft()) > 1e-9 || ref.tg[0] !== cam.tg[0] || ref.tg[1] !== cam.tg[1] || ref.tg[2] !== cam.tg[2] || ref.at[0] !== cam.at[0] || ref.at[1] !== cam.at[1]));
     const poseChangedBlur = !!(hadMesh && ref && topoMatches && ref.shape !== shape);
     const went = !!(ref && ref.w === w && ref.h === h && ((ref.shape === shape && camMoved) || poseChangedBlur)), canStartBlur = !!(probe || (cfg.shutter > 0 && went));
     if (canStartBlur || (!hadMesh && !isThumb && (warm || (blur.w > 0 && (blur.w !== w || blur.h !== h))))) {
@@ -1808,7 +1810,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     probe = null; viewSet = false;
     // (over the oldest of the three. The one before this is asked for the way that led to it)
     last = pictures.find((x) => x !== ref && x !== ref?.was);
-    Object.assign(last, { q: cam.q, dist: cam.dist, t: at, shape, w, h, step, was: ref, lay: screenFixed() ? { frame: torusUnfold, lies: liesSeen(), openW } : null });
+    Object.assign(last, { q: cam.q, dist: cam.dist, left: sizeLeft(), t: at, shape, w, h, step, was: ref, lay: screenFixed() ? { frame: torusUnfold, lies: liesSeen(), openW } : null });
     last.tg.set(cam.tg); for (const i of [0, 1]) last.at[i] = cam.at[i];
     draws++; hasStood = true; if (smeared) smears++;
     lastFar = far; lastTaps = smeared ? taps : 0; lastK = smeared ? K : 0; lastSmall = smeared && small;
