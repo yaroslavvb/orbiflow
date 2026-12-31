@@ -13,27 +13,34 @@ const KEYS = [
   ['Time + Color', '#print-tc', PATTERN], ['Time + Color of a flat surface', '#print-tc', FLAT], ['Play, held', '#go2', PATTERN, HOLD], ['Reload, held', '#reset2', PATTERN, HOLD], ['the book', '#famous-key', PATTERN], ['the book, held', '#famous-key', PATTERN, HOLD],
   ['the (i)', '#info-btn', PATTERN], ['the drawings', '#sv-key', DRAWN], ['the scissors', '#dec', CUT],
 ];
-/** What the page has, and what of it is up. */
-const says = (page) => page.evaluate(() => {
-  const o = window.orbiflow, s = o.state(), up = ['#path-pop', '#centre-pop', '#print-menu', '#views-note', '#tc-pop', '#sv-board', '#famous', '#about'].filter((q) => { const e = document.querySelector(q); return e.localName === 'dialog' ? e.open : !e.hidden && e.checkVisibility(); });
-  return { up: [...up, ...(s.dec ? ['the scissors'] : [])].join(' '), has: [s.sig, s.print, s.main, s.jetsNozzle, s.jetsViscosity, s.sel.join(), o.tc().text, o.surfaceViews.state().now].join(' | ') };
-});
+/** In the page: `__says()`, what it has and what of it is up; and `__watch()`, from when on `__wasUp` is the last that was up in one of its pictures. (Asked between the two taps from here, on a busy machine, the second would come later than it is meant to) */
+const PUT = () => {
+  window.__says = () => {
+    const o = window.orbiflow, s = o.state(), up = ['#path-pop', '#centre-pop', '#print-menu', '#views-note', '#tc-pop', '#sv-board', '#famous', '#about'].filter((q) => { const e = document.querySelector(q); return e.localName === 'dialog' ? e.open : !e.hidden && e.checkVisibility(); });
+    return { up: [...up, ...(s.dec ? ['the scissors'] : [])].join(' '), has: [s.sig, s.print, s.main, s.jetsNozzle, s.jetsViscosity, s.sel.join(), o.tc().text, o.surfaceViews.state().now].join(' | ') };
+  };
+  window.__watch = () => { window.__wasUp = ''; const look = () => { if (window.__wasUp === null) return; window.__wasUp = window.__says().up || window.__wasUp; requestAnimationFrame(look); }; requestAnimationFrame(look); };
+};
+const says = (page) => page.evaluate(() => window.__says());
 
 section('tapped twice at one place, by a finger on his phone upright and on its side and on his iPad upright, every key that opens something opens it and shuts it, and nothing else on the page is changed', async () => {
   const err0 = errors.length, bad = [], shut = [];
   let tried = 0;
   const look = async (device, gaps) => {
     const { ctx, page } = await openBare({ ...contextOf(device), isMobile: true, deviceScaleFactor: 1 }, PATTERN), finger = await fingerOn(page);
+    await page.evaluate(PUT);
     for (const [name, key, hash, held] of KEYS) for (const gap of gaps) {
       await page.evaluate((h) => { const o = window.orbiflow; for (const d of document.querySelectorAll('dialog[open]')) d.close(); for (const k of document.querySelectorAll('#print-pick[aria-expanded=true], #views-key[aria-expanded=true]')) k.click(); o.tcCard(false); o.path.close(); o.centre.close(); o.surfaceViews.close(); document.activeElement?.blur?.(); location.hash = 'k=1'; location.hash = h; scrollTo(0, 0); }, hash);
       await rest(page); await page.waitForTimeout(260);
       if (!(await finger.middleOf(key))) { bad.push(`${device.id}: ${name} has no key`); continue; }
-      const was = await says(page), at = await finger.tap(key, held);
-      await page.waitForTimeout(gap); const open = await says(page);
-      await finger.tap(at); await page.waitForTimeout(520); await waitFrames(page, 2);
-      const now = await says(page);
+      const was = await says(page);
+      await page.evaluate(() => window.__watch());
+      const at = await finger.tap(key, held);
+      await page.waitForTimeout(gap); await finger.tap(at);
+      await page.waitForTimeout(520); await waitFrames(page, 2); await page.waitForFunction(() => !window.__says().up, null, { timeout: 2500 }).catch(() => null);
+      const now = await says(page), wasUp = await page.evaluate(() => { const up = window.__wasUp; window.__wasUp = null; return up; });
       tried++;
-      if (!open.up) shut.push(`${device.id}, ${name}, ${gap} ms`);
+      if (!wasUp) shut.push(`${device.id}, ${name}, ${gap} ms`);
       if (now.up || now.has !== was.has) bad.push(`${device.id}, ${name}, ${gap} ms after: ${now.up ? `${now.up} is up still` : 'it is shut'}${now.has !== was.has ? `, and ${was.has} is ${now.has}` : ''}`);
     }
     await ctx.close();
@@ -47,8 +54,9 @@ section('tapped twice at one place, by a finger on his phone upright and on its 
   const rolled = [];
   await Promise.all([ten, frame, ON_SIDE].map(async (device) => {
     const { ctx, page } = await openBare({ ...contextOf(device), isMobile: true, deviceScaleFactor: 1 }, PATTERN), finger = await fingerOn(page), isUp = () => page.evaluate(() => !document.getElementById('jet-style-panel').hidden && document.getElementById('jet-style-panel').checkVisibility());
-    await finger.tap('#print-pick', HOLD); await page.waitForTimeout(500);
+    await finger.tap('#print-pick', HOLD); await page.waitForFunction(() => document.getElementById('jet-style-toggle')?.checkVisibility(), null, { timeout: 8000 }).catch(() => null); await page.waitForTimeout(500);
     const at = await finger.middleOf('#jet-style-toggle'), ways = [];
+    if (!at) { rolled.push(`${device.id}: a hold does not bring the long list`); await ctx.close(); return; }
     for (let i = 0; i < 3; i++) { await finger.tap(at); await page.waitForTimeout(450); const to = await finger.middleOf('#jet-style-toggle'); ways.push([await isUp(), to && Math.round(Math.hypot(to[0] - at[0], to[1] - at[1]))]); }
     if (JSON.stringify(ways.map(([up]) => up)) !== '[true,false,true]' || ways.some(([, far]) => far === null || far > 1)) rolled.push(`${device.id}: ${JSON.stringify(ways)}`);
     await ctx.close();
