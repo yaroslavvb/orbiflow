@@ -67,7 +67,8 @@ export function createPlayStart({ deps, state, view, cusps, meters, isOn, canPla
     state.isPressed = false;
     if (m.kind === 'H' && !straightRim(deps.page.view.chartKind) && cusped(m.st) && line.F) {
       const depth = cuspDepth(m);
-      if (nearCusp(depth) && runsTooDeep(m, line, depth)) return cusps.pickCuspSafeLine(m, line.F) || line;
+      const safe = nearCusp(depth) && runsTooDeep(m, line, depth) && cusps.pickCuspSafeLine(m, line.F);
+      if (safe) return { ...safe, heads: false };                             // (another way than the path's number stands for: play-carry.js, pathNow)
     }
     return line;
   }

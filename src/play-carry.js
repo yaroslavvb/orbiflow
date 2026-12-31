@@ -164,15 +164,15 @@ export function createPlayCarry({ deps, state, view }) {
   /**
    * The path's angle while Play goes along q on the disc or on a plane: what it was for as long as Play goes the way that it went when it was told, and where Play goes now once a hand has turned the picture, or a swipe that way. The card lights its dot by it, and the address says it:
    * until Wed 30 Dec 2026 both had the angle of before, and opened again, or stopped and set going, the picture went another way. (On a ball they say it since the day before.) What counts is how far the heading has turned, for an angle means the closed line that runs nearest to it;
-   * once it has turned the number goes with it, also while the picture still runs on from a swipe.
+   * once it has turned the number goes with it, also while the picture still runs on from a swipe. A dot's number stands for the way that the picture is led over to: a hand may end that half way, and then Play goes on another one.
    * And Left and Right of a strip change places as a swipe turns it about. (On Riemann's sphere the angle is that of a line of the plane, which a hand on the ball leaves as it is)
    */
   function pathNow(q, m, { dir, rate }) {
     if ((dir === 'cw' || dir === 'ccw') && q.t && deps.isFrieze(m)) return q.t[0] > 0 === rate > 0 ? 'cw' : 'ccw';
-    if (typeof dir !== 'number' || !isAngled(deps, m) || q.axis || q.lead || q.blend || q.over || (q.resync && !q.steered)) return dir;
-    const way = computePlayDirDeg(q, m.kind), now = way === null ? null : way + (m.kind === 'H' ? (turnOf(deps) * 180) / Math.PI : 0) + (rate < 0 ? 180 : 0);
+    if (typeof dir !== 'number' || !isAngled(deps, m) || q.axis || q.lead || q.blend) return dir;
+    const to = q.over?.to, way = computePlayDirDeg(to ? { kind: 'go', F: to, Fi: inv(to) } : q, m.kind), now = way === null ? null : way + (m.kind === 'H' ? (turnOf(deps) * 180) / Math.PI : 0) + (rate < 0 ? 180 : 0);
     q.heads ??= now;
-    if (now === null || (q.heads !== false && apart(now, q.heads) <= 0.75)) return dir;
+    if (now === null || q.over || (q.heads !== false && apart(now, q.heads) <= 0.75)) return dir;
     q.heads = false;
     return Math.round((now + 720) % 360) % 360;
   }

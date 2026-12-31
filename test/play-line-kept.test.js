@@ -141,3 +141,28 @@ test('and while a hand holds the picture it waits for that: from where the hand 
     rig.drag({ far: 0.4, way: at, meanwhile: () => press(rig, dir) }); const { over, t } = ctrl.getPlay(); assert.ok(Math.abs(over.aside[0] * t[0] + over.aside[1] * t[1]) < 0.1, `${sig}, the dot at ${dir}: it goes over the shortest way, ${over.aside}`); rig.run(230); const far = beside(rig); assert.ok(ctrl.getPath().dir === dir && far.length === 3 && far.every((d) => d < 1e-3), `${sig}, the dot at ${dir}: ${told(far)}`);
   }
 });
+
+test('a hand that comes as the picture is led over to a dot has it where it is, and the number goes with the way that Play goes then: so the dot that was pressed is no dead press', () => {
+  // (the number stayed, up to 17 degrees beside the way, and by it a press on that very dot was one on the lit one)
+  let turned = 0;
+  for (const sig of ['*22222', '3333', '*642', '732', '*542', '2223', '3ii']) for (const [i, j] of [[0, 3], [1, 4], [2, 5]]) {
+    const rig = createPlayRig(sig), { ctrl } = rig, dots = ctrl.pathLineTicks(); ctrl.setPath({ rate: 1, dir: dots[i % dots.length] }, true); ctrl.goOn(true); rig.run(170); const now = ctrl.pathLineTicks().filter((d) => d !== ctrl.getPath().dir); if (!now.length) continue;
+    const dir = now[(5 * j) % now.length]; press(rig, dir); rig.run(35); if (!ctrl.getPlay().over) continue; rig.drag({ turn: 0.15, far: 0.1, way: 2 }); rig.run(60); if (ctrl.getPlay().over || ctrl.getPlay().resync || ctrl.getPlay().blend) continue;
+    const at = goes(rig), what = `${sig}, the dot at ${dir}`; assert.ok(apart(ctrl.getPath().dir, at) < 0.8 && apart(litOf(rig).angle, at) < 0.8, `${what}: it goes at ${at}, the path has ${ctrl.getPath().dir}, and ${JSON.stringify(litOf(rig))} is lit`); if (apart(at, dir) > 2) turned++;
+  }
+  assert.ok(turned > 5, `${turned} of them were turned aside`);
+});
+
+test('near a cusp or a funnel Play keeps clear of that, along another line than the number stands for: then the number goes with it, however he set it going', () => {
+  // (it stayed, up to 150 degrees beside the way, and so an address said another one; the views are some that a hand had left there)
+  const seen = { rides: 0, other: 0, bent: 0 };
+  for (const [sig, v, dir] of [['*23i', '0_-1.09399303_1.3909624476_1.205231145', 285], ['*23i', '0_-1.2638831991_1.8863958862_1.1177287644', 352], ['23i', '0_1.7591370144_1.7213507454_-1.2591532188', 180], ['23i', '0_1.6543009784_1.9010503016_1.3240618953', 108], ['2ii', '0_-0.7056049066_2.2000202892_1.2062860528', 314],
+    ['26i', '0_2.4444201581_1.9742934332_0.9661790859', 0], ['24i', '0_-1.4409029757_2.0573743181_1.237433372', 195], ['oi', '0_-0.8822752137_3.2639405016_-1.5722210636', 270],
+    ['ff', '0_-2.0021728812_1.9664776709_2.342472226', 270], ['22f', '0_-0.4344793781_1.7957498155_0.8236177327', 270], ['22f', '0_-0.2919175919_2.1114759183_-1.1404522502', 0], ['fff', '0_-2.6107240541_2.7999037805_2.6355718802', 180], ['23f', '0_-0.2855971556_2.2136783455_0.7606047698', 45]]) for (const how of ['by an address', 'by a press at rest', 'as Play goes']) {
+    const rig = createPlayRig(sig), { m, ctrl } = rig; applyView(m, v);
+    if (how === 'by an address') { ctrl.setPath({ rate: 1, dir }, true); ctrl.goOn(true); } else { if (how === 'as Play goes') { ctrl.setPath({ rate: 1, dir: (dir + 90) % 360 }, true); ctrl.goOn(true); rig.run(1); } press(rig, dir); }
+    let bent = false; for (let i = 0; i < 60; i++) { rig.run(1); if (ctrl.getPlay()?.blend) bent = true; } const q = ctrl.getPlay(); if (!q || q.over || q.resync || q.blend) continue;
+    const at = goes(rig), now = ctrl.getPath().dir; assert.ok(apart(at, now) < 1.6, `${sig} from ${v}, ${dir} ${how}: it goes at ${at}, and the path has ${now}`); seen.rides++; if (apart(at, dir) > 5) { seen.other++; if (bent) seen.bent++; }
+  }
+  assert.ok(seen.rides > 34 && seen.other > 28 && seen.bent > 3, JSON.stringify(seen));
+});

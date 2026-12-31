@@ -102,7 +102,7 @@ export function createPlayResync({ deps, state, view, weaves, cusps, meters, lin
     if (!line) return 'taken';
     q.anew = (q.anew || 0) + 1;
     const coast = line.over && why === 'path' ? coastOf(q, m.kind) : null;
-    Object.assign(q, rideLine(line), { anchor: null, plan: null, heads: null });
+    Object.assign(q, rideLine(line), { anchor: null, plan: null });
     if (coast && q.over) q.over.coast = coast;
     if (!q.customV) q.v = goSpeed(q);
     q.dirDeg = computePlayDirDeg(q, m.kind);

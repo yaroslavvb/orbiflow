@@ -87,6 +87,7 @@ export const rideLine = (line) => ({
   genLen: line.genLen > 0 ? line.genLen : 0,
   lockKind: line.lockKind || null,
   legs: line.legs ? { ...line.legs } : null,
+  heads: line.heads ?? null,
 });
 
 /** A slide along `line` that sets out now. riemannView: how Riemann's sphere is turned, where the pattern is on it. */

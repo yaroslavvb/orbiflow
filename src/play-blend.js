@@ -135,6 +135,7 @@ function shallowTime(m, F0, F1, v, maxDur) {
 export function createPlayBlend({ deps, ownStep, lapFrom }) {
   function startBlend(q, target, dNow = cuspDepth(deps.page.view.m), maxDur = 520) {
     if (!q || !target || !target.F) return false;
+    q.heads = false;                                                         // (another way than the path's number stands for: play-carry.js, pathNow)
     const m = deps.page.view.m, from = q.F ? footed(q) : null, to = footed(target);
     // (there is no line to come from, or it is on that line already)
     if (!from || (cosApart(from, to) > 0.999 && Math.abs(lineAt(from.F, from.Fi).d - lineAt(to.F, to.Fi).d) < 0.02)) {
