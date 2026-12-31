@@ -8,6 +8,8 @@
 //
 //   createFineCoat({ stage, page, busy, subject, paint, tell }) -> {
 //     behind()       the print looks another way now, or runs: what was painted is no good any more. It comes again at the next rest
+//     renew(why)     it has been painted once more, and is as it was by all that one can say, but for what is chosen under the scissors: those that are worn stay, and are painted over one after another, and the stage is told of all of them at once.
+//                    why, and so when: ONCE_MORE.  false: they are to go after all: none are worn, or a hand has it painted from picture to picture
 //     again()        the same print, but the figure may be another: seen to at the next rest
 //     of(key, open)  what the stage is told of it (torus-print.js, updateRoll), for the closed figure `key` or the one that opens: null while it is read off the one picture
 //     drop()         none are wanted: the card has its room back
@@ -24,7 +26,14 @@ import { isFlow } from './print-kinds.js';
 import { finePlaces, fineParts } from './fine-pictures.js';
 
 /** How long the page has stood still, ms, before the first of them is painted (the names have come to rest by then, page-lod.js). */
-const REST = 230;
+export const REST = 230;
+/**
+ * And where the print has been painted once more as it was, by why it was. 'chosen': something else is chosen under the scissors, and shows in it. That is over with the press, and no hand goes on with it: from the next picture on. 'by hand': somebody has
+ * pressed or turned something since the last one. 'alone': the page itself has asked for it. Beside the small pane it makes something ready once a second for some seconds, and has the pane painted over each (chain-gl-programs.js, firstDraw): once, when all that is over.
+ * Until Thu 31 Dec 2026 each of these sent the sharp pictures away for a third of a second: ooo under the scissors went soft five times in the seven seconds after the press, and once more at every end that was chosen. (His word, Mon 7 Dec 2026: "I don't want to have these
+ * sharp transitions between qualities while I'm looking at the picture")
+ */
+export const ONCE_MORE = Object.freeze({ chosen: 0, 'by hand': REST, alone: 1200 });
 /** No more of them than this: of the largest pictures, 22 MB to each on the card, and of smaller ones. */
 const MOST = 6, MOST_SMALL = 8, LARGE = 1600;
 /** A figure that is shown so many times larger than the pictures were chosen for has others. */
@@ -34,25 +43,34 @@ const SPARE = 4;
 
 export function createFineCoat({ stage, page, busy, subject, paint, tell, inSight = () => false }) {
   // set: { key, root, figure px, places: [{ from, lens }], closed, open: the two meshes in parts, painted: how many of the pictures are }
-  // told: the pattern's view by which what is half made is told
-  let set = null, steps = null, told = null, on = false, timer = 0, since = 0;
+  // told: the pattern's view by which what is half made is told;  old: why those that are worn are being painted over, '' where they are not;  still: how long the page is to have stood still for it;  due: when the timer comes
+  let set = null, steps = null, told = null, on = false, timer = 0, since = 0, still = REST, old = '', due = 0;
 
   function wait(ms = REST) {
-    if (timer) return;
+    if (timer && due <= nowMs() + ms) return;
+    clearTimeout(timer); due = nowMs() + ms;
     timer = setTimeout(() => { timer = 0; begin(); }, ms);
     timer.unref?.();
   }
   function behind() {
-    since = nowMs();
+    since = nowMs(); still = REST; old = '';
     if (set?.closed) set.painted = 0;
     if (on) { on = false; tell(); }
     wait();
   }
+  function renew(why) {
+    if (!on || (why === 'by hand' && old === why)) return false;
+    // (what was chosen is not to wait for what the page does by itself meanwhile)
+    if (why !== 'alone' || !old) old = why;
+    since = nowMs(); still = ONCE_MORE[old]; set.painted = 0;
+    wait(still);
+    return true;
+  }
   function again() {
-    if (!timer) { since = nowMs(); wait(); }
+    if (!timer) { since = nowMs(); wait(still); }
   }
   function begin() {
-    const left = REST - (nowMs() - since);
+    const left = still - (nowMs() - since);
     if (left > 8) { wait(left); return; }
     if (!subject()) return;
     if (busy()) { wait(120); return; }
@@ -64,7 +82,7 @@ export function createFineCoat({ stage, page, busy, subject, paint, tell, inSigh
    */
   function putOn() {
     if (isFlow(page.print?.kind)) stage.keepLast?.();
-    on = true; tell();
+    on = true; old = ''; still = REST; tell();
   }
   /** The view of a picture, told for the pair of pants that the model stands on now (tree.js, reroot): any copy of the place does. */
   function seenNow({ st, geo }, from, root) {
@@ -90,7 +108,7 @@ export function createFineCoat({ stage, page, busy, subject, paint, tell, inSigh
   function turn(left = SPARE) {
     const it = subject();
     if (!it) { steps = null; return false; }
-    if (busy() || nowMs() - since < REST - 8) { wait(120); return false; }
+    if (busy() || nowMs() - since < still - 8) { wait(120); return false; }
     // (What is made in many turns is told by one view of the pattern. Has a chart been taken since, or the pattern slid, it is begun again. Until Fri 25 Dec 2026 it went on: the places told half by the one
     // view and half by the other left o∗642 and ooo soft, or threw, and a sheet told so was read at other places of the pattern, until the surface had another shape)
     const { view } = it.model.st;
@@ -132,9 +150,9 @@ export function createFineCoat({ stage, page, busy, subject, paint, tell, inSigh
     return false;
   }
   return {
-    behind, again,
+    behind, renew, again,
     of: (key, open) => (!on || set?.key !== key ? null : open ? set.open : set.closed),
-    drop() { clearTimeout(timer); timer = 0; steps = set = null; if (on) { on = false; tell(); } stage.setFine?.(0, null); },
+    drop() { clearTimeout(timer); timer = 0; still = REST; old = ''; steps = set = null; if (on) { on = false; tell(); } stage.setFine?.(0, null); },
     /** For the checks: how many pictures there are and are painted, and how many of the screen's pixels one of theirs has, with them and with the one alone. */
     state: () => ({ on, pictures: set?.closed?.pictures.length ?? 0, painted: set?.painted ?? 0, opens: !!set?.open, blur: set?.blur ?? null, one: set?.one ?? null }),
   };

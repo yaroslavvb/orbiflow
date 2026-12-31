@@ -171,6 +171,17 @@ test('under the scissors a press that chooses an end leaves the sharp picture on
   const [apart, back] = [true, false].map((is) => xx.told.apart.filter(({ plain }) => plain === is)); assert.ok(apart.length > 1 && apart.every(({ strands, pen }) => strands && pen)); assert.ok(back.length > 1 && back.every(({ strands, pen }) => !strands && !pen), `${back.map(({ strands }) => strands)}`);
 });
 
+test('what is chosen under the scissors is painted into the sharp picture from the next turn on, whichever end it is and however soon after another; and the cut to come, and a card that is pointed at', (t) => {
+  const go = clockOf(t), s = stand('*2222', { len: 5, dec: true, size: [334, 307], kind: 'weave' }), { told } = s, on = () => s.coat().on && !!told.worn;
+  s.page.choice = { sel: [], active: null, pv: null }; s.print.paint(true); go(90); assert.ok(on()); const each = s.coat().parts, { tiles } = told, turns = [];
+  const choose = (how) => { go(1); Object.assign(s.page.choice, how); s.page.hand = { lastInputAt: performance.now() }; const n = told.apart.length; s.print.paint(true); return () => told.apart.slice(n).filter(({ plain, finer }) => plain && finer > 1).length; };
+  for (const how of [{ sel: [{ k: 0 }] }, { sel: [{ k: 0 }, { k: 1 }] }, { pv: { ok: true } }, { active: 1 }, { active: null, pv: null, sel: [] }]) { const painted = choose(how); let i = 0; for (; painted() < each && i < 40; i++) { go(1); assert.ok(on(), JSON.stringify(how)); } turns.push(i); go(80); assert.equal(painted(), each, `${JSON.stringify(how)}: once`); }
+  assert.ok(turns.every((n) => n <= each + 2), `${each} parts, in ${turns} turns`);
+  // (one behind the other: the second is painted from its first part on, and the shape is as sharp all the while)
+  choose({ sel: [{ k: 2 }] }); go(2); const painted = choose({ sel: [{ k: 3 }] }); for (let i = 0; i < 40; i++) { go(1); assert.ok(on()); } assert.equal(painted(), each);
+  assert.equal(told.tiles, tiles, 'and the one picture is never worn');
+});
+
 test('under the scissors the pattern slides in the small pane, and the shape reads what was painted for it, wherever that lies', (t) => {
   const go = clockOf(t); let stays = 0;
   for (const k of ['*2222', '2222', 'xx', '*x', 'o', '632', 'ii', '*ii', '22i', '5.']) {

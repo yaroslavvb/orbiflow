@@ -100,6 +100,8 @@ export function createPageFidelity(deps) {
     schedulePaintLatency, sizeLatencyCanvas, meterFace, paintLatency, markMetaDirty,
     recordFrame: meterRecordFrame, endStreak: meterEndStreak, setTopline, syncStats, setScreenWatch, initScreenWatch, paintAfterProbe,
   } = meter;
+  /** The Pattern's last picture as its painter told of it. */
+  let toldLast = null;
   // What the parts below tell the tracker (fidelity.js). Where it finds something in that, the meter's line is painted again and the episode hears of it.
   const tell = {
     grade() { markMetaDirty(); schedulePaintLatency(true); },
@@ -107,6 +109,7 @@ export function createPageFidelity(deps) {
     /** The resolution of a picture. */
     metrics(picture, exposurePx) {
       const grade = fidelity.grade();
+      toldLast = picture;
       fidelity.sampleMetrics(inSight(picture), exposurePx);
       if (fidelity.grade() !== grade) tell.grade();
     },
@@ -326,6 +329,10 @@ export function createPageFidelity(deps) {
     } else if (shown2Now && (activeDraw || fstate.drewNonFluid2)) {
       if (gpuMFrame) noteGpuMetrics(gpuMFrame, t);
       f.sampled = patternQuality.sampleNonFluidFidelity(f);
+    } else if (shown2Now && shown3Now && toldLast && (fstate.drewSurface3 || fstate.notifiedSurface3)) {
+      // (the shape beside the small Pattern has drawn by itself, and may wear another picture by now, as when its sharp ones have come: the Pattern's stands, and is told with it once more. Until Thu 31 Dec 2026 it was not asked: under the scissors
+      // the top line and the record of the visit had 4.6 px of the screen to one of ooo for as long as he looked at it, where it had 0.98)
+      tell.metrics(toldLast);
     } else if (shown3Now && !shown2Now && (activeDraw || fstate.drewSurface3 || fstate.notifiedSurface3 || fidelity.ppt() === null)) {
       if (gpuMFrame) noteGpuMetrics(gpuMFrame, t);
       surfaceQuality.sample(f);
