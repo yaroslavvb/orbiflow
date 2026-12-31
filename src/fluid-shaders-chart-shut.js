@@ -226,21 +226,21 @@ vec4 sheetAt(vec3 s, float zPix) {
 const float OFF_THE_BALL = -1e30;
 vec3 grownAt(vec2 d) { float room, up; vec3 e = ballAt(d, room, up); if (room < 0.0) e.z = OFF_THE_BALL; return e; }
 bool isOff(vec3 e) { return uZoomLogDelta != 0.0 && e.z < 0.5 * OFF_THE_BALL; }
+vec3 spun(vec3 e, float a) { return ballMoved(e, ballUnit(e, ballUp(e)), a); }
 vec3 turnBy(vec3 e, float a) {
   if (uZoomLogDelta != 0.0) return grownAt(e.xy + grownBy(a * uSheetStepLog) * (e.xy - uZoomAbout));
-  return ballMoved(e, ballUnit(e, ballUp(e)), a);
+  return spun(e, a);
 }
 vec3 advanceSheet(vec3 e, mat3 stepMat) {
   if (uZoomLogDelta != 0.0) return grownAt(e.xy + stepMat[0].x * (e.xy - uZoomAbout));
   return e + stepMat * ballUnit(e, ballUp(e));
 }
-// Two fingers turn the ball and make it larger in one step. A place goes from moment to moment by the zoom alone then, which says how much of the ball there was and how high over its edge the pixel stood; and the spot that it showed is found
-// as it is read, by the turn of all the steps a that it has gone. (Until Thu 31 Dec 2026 such a picture was folded into the piece anew at each of its moments. With a little of both at every step a spot that the turn had taken behind the edge
-// came to the front again.)
-vec3 spotAt(vec3 e, float a) {
-  if (uZoomLogDelta == 0.0 || uBallTurn == vec3(0.0)) return e;
-  return isOff(e) ? e : ballMoved(e, ballUnit(e, ballUp(e)), a);
-}
+// Two fingers turn the ball and make it larger in one step. A place goes from moment to moment by the zoom alone then, which
+// says how much of the ball there was and how high over its edge the pixel stood; and the spot that it showed is found as it
+// is read, by the turn of all the steps a that it has gone. (Until Thu 31 Dec 2026 such a picture was folded into the piece
+// anew at each of its moments. With a little of both at every step a spot that the turn had taken behind the edge came to
+// the front again, and the edge itself went with the turn: by a fifth of its light at 12 px a picture.)
+vec3 spotAt(vec3 e, float a) { return uZoomLogDelta == 0.0 || uBallTurn == vec3(0.0) || isOff(e) ? e : spun(e, a); }
 // (the point of the screen's sphere a texel of a sheet is: the sheet begins a margin before the picture's corner)
 vec3 sheetTexel(out float room, out float up) {
   vec2 fc = gl_FragCoord.xy - uSheetOff;
@@ -295,7 +295,7 @@ export const E_RIEM_SHEET_FS = E_RIEM_SHEET_HEAD + `void main() {
   // (nothing is read at the rim or past it: riemann-sheet.js, sheetZMin)
   if (room <= 0.0) discard;
   // (how much of the plane a pixel takes in goes by how high over the rim its spot stands, and the frame shows this spot where it stood all along the exposure: by the middle of that, or where it came over the rim since)
-  o = sheetStored(sheetLight(pSheet, uSheetMid > 0.0 ? max(0.5 * up, ballUp(ballMoved(pSheet, ballUnit(pSheet, ballUp(pSheet)), -uSheetMid))) : up));
+  o = sheetStored(sheetLight(pSheet, uSheetMid > 0.0 ? max(0.5 * up, ballUp(spun(pSheet, -uSheetMid))) : up));
 }`;
 export const E_RIEM_READ_FS = E_RIEM_SHEET_HEAD + `void main() {
   vec3 eScreen;
