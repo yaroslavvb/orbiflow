@@ -359,7 +359,7 @@ html[data-tabbed] :is(#stage3:has(> #c3:focus-visible), #stage2:has(> #p2:focus-
   .print-menu[data-tight] :is(.print-visc, #jet-style-toggle) { padding: 0 2px; border-top: 0; }
   .print-menu[data-tight="3"] :is(.print-visc, #jet-style-toggle) { min-height: 34px; }
   .print-menu[data-tight="3"] .print-visc input[type="range"] { height: 34px; }
-  .print-menu[data-tight] #print-wells:has(~ .jet-style:not([hidden])), .print-menu[data-tight] #print-wells:not([hidden]) ~ .jet-style > #jet-style-toggle, .print-menu:is([data-tight="2"], [data-tight="3"]) :is(#print-nozzle, #print-visc) { grid-column: auto; }
+  .print-menu[data-tight] #print-wells:has(~ .jet-style:not([hidden])), .print-menu[data-tight] #print-wells:not([hidden]) ~ .jet-style > #jet-style-toggle, .print-menu:is([data-tight="2"], [data-tight="3"]) :is(#print-nozzle, #print-visc, #print-fsize, #print-fshape) { grid-column: auto; }
   /* (it does not scroll itself, and a finger on it moves the page as anywhere: "contain" holds that back on such a box too, in Chrome since 144) */
   html:not(.toy) .print-menu { position: static; max-height: none; border: 0; border-top: 1px solid var(--hairline); border-radius: 0; background: transparent; box-shadow: none; overflow: hidden; overscroll-behavior: auto; }
   html:not(.toy) .views-note[data-form="list"] .views-in { padding: 5px 6px 6px; }
