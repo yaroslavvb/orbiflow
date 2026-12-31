@@ -168,7 +168,7 @@ export function bandByFar(it, M, lo, hi, plain, open, next) {
 function row(C, open, next) {
   const m = count - 1;
   if (Math.abs(TH[m] - TH[0]) > Math.PI) {
-    const R = C.R / Math.cos(0.5 * every) + 2;
+    const R = C.R * (1 + (every * every) / 16);   // (sides that go a quarter of a px over the end of the map, and as much under it: nothing cuts the mesh there)
     for (let i = 0; i <= m; i++) { (i ? next : open)(PX[i], PY[i]); next(C.cx + R * Math.cos(TH[i]), C.cy - R * Math.sin(TH[i])); }
     return;
   }

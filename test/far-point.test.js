@@ -31,7 +31,7 @@ function canvas() {
   const ctx = new Proxy({ fill: (...a) => fills.push({ rows: (a[0] instanceof Path ? a[0] : own).rows, over: op === 'lighter', odd: a.at(-1) === 'evenodd' }), beginPath: () => { own = new Path(); } }, { get: (o, k) => o[k] ?? (typeof own[k] === 'function' ? (...a) => own[k](...a) : noop), set: (_o, k, v) => { if (k === 'globalCompositeOperation') op = v; return true; } });
   return { ctx, fills };
 }
-/** The scrolls of a ball. lay(map, V, how): a picture of them, { drawn, at(x, y): 0 nothing, 1 an empty band, 2 a full one }, by the mesh of a motion or by the canvas; truth(V, still, t): the same of a place of the ball. */
+/** The scrolls of a ball. lay(map, V, how): a picture of them, { drawn, at(x, y): 0 nothing, 1 an empty band, 2 a full one, far: how far from the map's middle the farthest corner of the mesh is, px }, by the mesh of a motion or by the canvas; truth(V, still, t): the same of a place of the ball. */
 function ballOf(name) {
   const base = scrollLayoutDomain(makeModel(parseSignature(name))), set = clocksOn(base, tcGroup(base), null), copies = clockCopies(set, () => true), mesh = createClockMesh();
   const discOf = (map, zoom = 1, aside = [0, 0]) => { const G = sphereChartGeom(map, W, H, [0, 0], zoom, W, ...aside); return { kind: 'S', zoom, sphereChart: map, sphereGeom: () => G, rect: () => ({ width: W, height: H }), toPoint: (x, y) => unprojectSphere(G, x, y) }; };
@@ -42,7 +42,7 @@ function ballOf(name) {
     if (!byMesh) {
       const { ctx, fills } = canvas();
       createClocksPaint({ width: W, height: H })(ctx, { W, H, dark: true, laid, still, once: true, finer: 1, discClip: null }, cls, STANDS, [20, 20, 24], false);
-      return { G, drawn: laid.drawn, corners: 0, at: (x, y) => fills.reduce((v, f) => Math.max(v, isIn(f.rows, x, y, f.odd) ? (still || f.over ? 2 : 1) : 0), 0) };
+      return { G, drawn: laid.drawn, far: 0, at: (x, y) => fills.reduce((v, f) => Math.max(v, isIn(f.rows, x, y, f.odd) ? (still || f.over ? 2 : 1) : 0), 0) };
     }
     const bytes = mesh.build(laid, cls, true, -1, { emptyFirst: true, still, separateDots: false, skipCoveredEmpty: true, viewW: W, viewH: H, rimBg: [20, 20, 24], rimPad: 1 }), n = bytes.byteLength / 12, f = new Float32Array(bytes.buffer, bytes.byteOffset, 3 * n), u = new Uint32Array(bytes.buffer, bytes.byteOffset, 3 * n);
     const ink = (x) => [x & 255, (x >> 8) & 255, (x >> 16) & 255].join(), full = cls.map((k) => k.ink.map((x) => Math.round(255 * x)).join()), LINE = '255,255,255';
@@ -55,7 +55,8 @@ function ballOf(name) {
       }
       return 0;
     };
-    return { G, drawn: laid.drawn, corners: n, at };
+    let far = 0; for (let i = 0; i < 3 * n; i += 3) far = Math.max(far, Math.hypot(f[i] - G.cx, f[i + 1] - G.cy));
+    return { G, drawn: laid.drawn, far, at };
   }
   const truth = (V, still, t = T0) => (p) => { const c = clockAt(set, tcLocate, turnBack(V, p), still ? set.period / 2 : t); return !c.inside ? 0 : still || c.full ? 2 : 1; };
   return { set, copies, lay, truth, discOf };
@@ -87,7 +88,12 @@ test('with the far point anywhere on a scroll, both painters have on both maps w
     const ball = ballOf(name), all = placesOf(ball.set);
     for (const byMesh of [false, true]) {
       let n = 0, off = 0, most = 0, said = '';
-      all.forEach((q, k) => { const V = withFar(q, 0.7 * k), still = k % 2 === 1, r = apart(ball.lay(map, V, { byMesh, still, zoom, aside }), ball.truth(V, still)); n += r.n; off += r.off; if (r.off > most) { most = r.off; said = r.where.slice(0, 4).join(' | '); } });
+      all.forEach((q, k) => {
+        const V = withFar(q, 0.7 * k), still = k % 2 === 1, pic = ball.lay(map, V, { byMesh, still, zoom, aside }), r = apart(pic, ball.truth(V, still));
+        n += r.n; off += r.off; if (r.off > most) { most = r.off; said = r.where.slice(0, 4).join(' | '); }
+        // (nothing cuts the mesh at the rim of the disc)
+        if (map === 'lambert') assert.ok(pic.far < pic.G.Rpx + 0.8, `${name} at ${zoom}: ink ${(pic.far - pic.G.Rpx).toFixed(1)} px beside the disc`);
+      });
       assert.ok(n > 300 && off < 0.004 * n && most < 4, `${name}, ${map} at ${zoom}, by the ${byMesh ? 'mesh' : 'canvas'}: ${off} of ${n} places have another ink than the ball, ${most} of them in one view (x, y, has, the ball has: ${said})`);
     }
   }
