@@ -1,5 +1,5 @@
-// fluid-display-hyp-uv.js — where each pixel of a hyperbolic picture that stands still falls in the piece, folded once and
-// kept: a frame at rest reads it and folds nothing.
+// fluid-display-hyp-uv.js — where each pixel of a sharp hyperbolic picture falls in the piece, folded once and kept: a frame at rest reads it
+// and folds nothing, and one that goes too slowly for a blur has its own, folded anew.
 
 import { det as hypDet } from './hyp.js';
 import { toColMajor3 } from './fluid-gl-programs.js';
@@ -60,8 +60,8 @@ export function bindPeriod(gl, u, domain, M, G, before = null) {
 // (the picture of this frame, by every number that says where its pixels fall, on which sheet, and in whose colours)
 const staticUvCand = new Float64Array(31);
 
-// Whether the picture stands where it stood a frame ago, by those numbers: kept in the cache's key, whose streak counts the
-// frames since it moved, and which is no longer good once it has.
+// Whether the picture stands where it stood a frame ago, by those numbers: they are kept as the cache's key, and once the picture
+// has moved its places are no longer good.
 function standsStill(ctx, frame, M) {
   const { W, H, wPx, hPx, cx, cy, Rpx, G } = frame;
   const uvCache = ctx.uvCache, staticUvKey = uvCache.key, cand = staticUvCand;
@@ -84,30 +84,27 @@ function standsStill(ctx, frame, M) {
   cand[30] = ownScale(ctx.currentDomain, G);
   let sameKey = !frame.shut;
   for (let i = 0; sameKey && i < cand.length; i++) sameKey = staticUvKey[i] === cand[i];
-  if (sameKey) {
-    uvCache.streak++;
-  } else {
+  if (!sameKey) {
     staticUvKey.set(cand);
-    uvCache.streak = 0;
     uvCache.valid = false;
   }
   return sameKey;
 }
 
-// Fold every pixel once, into the cache's target (`cusps`: with the cusps' own places beside).
-function bakeDisplayUv(ctx, frame, F, fmt, cusps) {
+// Fold every pixel once, into the cache's target (`cusps`: with the cusps' own places beside; `wide`: the target has room for them).
+function bakeDisplayUv(ctx, frame, F, cusps, wide) {
   const { wPx, hPx, G } = frame, { M } = F;
-  const { gl, uvCache, cuspGL } = ctx;
-  if (!uvCache.fbo || uvCache.fbo.w !== wPx || uvCache.fbo.h !== hPx || uvCache.fbo.isCusp !== cusps) {
+  const { gl, uvCache, cuspGL } = ctx, fmt = wide ? ctx.displayUvCuspFmt : ctx.displayUvFmt;
+  if (!uvCache.fbo || uvCache.fbo.w !== wPx || uvCache.fbo.h !== hPx || uvCache.fbo.isCusp !== wide) {
     if (typeof ctx.acquireUvCacheFbo === 'function') {
-      ctx.acquireUvCacheFbo(wPx, hPx, fmt, cusps);
+      ctx.acquireUvCacheFbo(wPx, hPx, fmt, wide);
     } else {
       if (uvCache.fbo) {
         gl.deleteFramebuffer(uvCache.fbo.fbo);
         gl.deleteTexture(uvCache.fbo.tex);
       }
       uvCache.fbo = ctx.createFbo(wPx, hPx, fmt.internal, fmt.format, fmt.type, gl.NEAREST);
-      uvCache.fbo.isCusp = cusps;
+      uvCache.fbo.isCusp = wide;
     }
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, uvCache.fbo.fbo);
@@ -134,12 +131,12 @@ function bakeDisplayUv(ctx, frame, F, fmt, cusps) {
   gl.drawArrays(gl.TRIANGLES, 0, F.drawVerts);
   countPasses(ctx, 1);
   uvCache.valid = true;
-  uvCache.bakedDomainSeq = ctx.domainSeq;
+  uvCache.cusps = cusps;
 }
 
 /**
  * Before the picture is drawn: whether its cusps are shown (F.showCusps), whether its places can be kept (F.canCacheUv) and
- * with the cusps' beside them (F.needCuspUv), and the keeping itself, once it has stood a frame.
+ * with the cusps' beside them (F.needCuspUv), and the keeping itself, where it is drawn sharp (planHypPicture).
  */
 export function keepStaticUv(ctx, frame, F) {
   const { W, H, wPx, hPx, cx, cy, Rpx, G, shut, cuspCadenceR } = frame;
@@ -161,18 +158,18 @@ export function keepStaticUv(ctx, frame, F) {
     : (!showCusps
       ? !!displayUvFmt
       : (needCuspUv || (!anyCuspVis && !!displayUvFmt)));
-  if (uvCache.fbo && uvCache.fbo.isCusp !== needCuspUv) uvCache.valid = false;
+  // (at the lowest level the cusps are shown no more, and the places need half the room: in the first moments of a visit the program was not drawn with into such a picture yet, and they stay where they were)
+  const wide = needCuspUv || (!!displayUvCuspFmt && currentDomain?.cusps?.length > 0 && !!ctx.hasPlainUv && !ctx.hasPlainUv());
+  if (uvCache.cusps !== needCuspUv || uvCache.fbo?.isCusp !== wide) uvCache.valid = false;
 
   const bakeCacheReady = !ctx.hasParallelCompile || (!!ctx.peekBakeDisplayUvP && !!ctx.peekDisplayCachedHP);
   if (!shut && canCacheUv && !bakeCacheReady && typeof ctx.stageCorePending === 'function') {
     ctx.stageCorePending('H');
   }
-  // (in the first moments of a visit the program that folds a picture as it moves is still to come, and one that moves is drawn as one that stands: fluid-gl-compile.js, ofMotion)
-  const isOwed = !!ctx.isOwed?.('displayHFastP');
-  if (isOwed && shut) { ctx.askOwed('displayHFastP'); ctx.askOwed('flowFluidHP'); }
-  F.byPlaces = !shut || isOwed;
-  if (F.byPlaces && canCacheUv && bakeCacheReady && (isOwed || uvCache.streak >= 1 || uvCache.bakedDomainSeq !== ctx.domainSeq) && !uvCache.valid && (!F.isUhp || F.meshYMax > 0)) {
-    bakeDisplayUv(ctx, frame, F, needCuspUv ? displayUvCuspFmt : displayUvFmt, needCuspUv);
+  // (whether it stands or goes. Until Wed 30 Dec 2026 the first picture after a motion, and each step under a third of a pixel, was folded by the program of the shutter's sharp picture straight into the one that is shown. For that kind of picture alone
+  //  a card that never met that program built it a second time, 0.14 s on an M4, and every picture stood behind that. This way it is the same to the byte, or to a level in a few pixels, and takes the card as long)
+  if (F.isSharp && canCacheUv && bakeCacheReady && !uvCache.valid && (!F.isUhp || F.meshYMax > 0)) {
+    bakeDisplayUv(ctx, frame, F, needCuspUv, wide);
     // Pre-allocate full-size shutter FBOs while at rest so the very first fast swipe/turn
     // never stalls deleting and reallocating two full-resolution Retina textures mid-gesture.
     ctx.ensureShutFbos(Math.max(64, wPx), Math.max(64, hPx));

@@ -30,7 +30,7 @@ export function finishTwoDRender(ctx, frame, out) {
   // the first picture did not wait for goes first: it rests, or plays.)
   const movingHand = ctx.activeMovingTouch || frame.movingTouch || frame.painting;
   if (!resized2D && !zooming && !shut && !movingHand) {
-    if (!ctx.bringOwed(frame) && !ctx.stageOnePending() && ctx.renderCount >= 6) ctx.warmLazyProgramsStep();
+    if (!ctx.bringOwed(frame) && !ctx.bringSpared(frame) && !ctx.stageOnePending() && ctx.renderCount >= 6) ctx.warmLazyProgramsStep();
     // (the shutter's two pictures, at the size that a drag draws at: larger ones will not do, and the first drag made them anew)
     if (ctx.renderCount >= 1) ctx.ensureShutFbos(Math.max(64, wPx), Math.max(64, hPx));
   } else if (!movingHand && ctx.renderCount >= 3 && !(frame.playing && ctx.bringOwed(frame))) ctx.stageOnePending();

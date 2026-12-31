@@ -456,20 +456,25 @@ function tellStray(ctx, F, share) {
 /** Whether the picture goes far enough over its exposure for that to be seen: a third of a pixel, of the two steps that the shutter stands open. */
 const isSmeared = (frame, f) => f.flowTravelPx * frame.shutOpen >= 0.35 * f.stepOpen;
 
-// The frame in one pass: sharp at rest, and where nothing of its way would be seen, or the program of its passes is still being made; else, where those
-// passes cannot run, folded at each moment. (Then the same step and no longer, `stepOpen` of the way back to `before`. It was `shutOpen`, twice the step, the second half beyond where the picture had stood.)
-function exposeHypOnce(ctx, frame, F, f) {
-  const { wPx, hPx, shut } = frame, { stepOpen } = f;
-  const isGoing = shut && (!f.flowX || isSmeared(frame, f)), moments = !isGoing ? null : frame.useFastShutter ? ctx.momentsProgram('H', 'flowFluidHP') : ctx.ensureDisplayHP(), nTaps = moments ? frame.nTaps : 0;
-  ctx.lastFlowTaps = shut ? {
+/** What a frame that is drawn sharp says of its exposure, to the meter: one moment, or none of it where it stands. */
+export function tellSharp(ctx, frame, F, nTaps = 0) {
+  const { stepOpen } = hypFlow;
+  ctx.lastFlowTaps = frame.shut ? {
     n1: Math.max(1, nTaps), n2: 0, total: Math.max(1, nTaps), effective: Math.max(1, Math.floor(nTaps / stepOpen + 1e-9)),
     passes: 1, jitter: nTaps > 0, steps: stepOpen,
   } : null;
+  if (frame.shut) tellStray(ctx, F, 0);
+}
+
+// The frame in one pass, at the moments of the program `moments` that takes several of them; or sharp, where that is null: on a piece whose places are not kept (fluid-display-hyp-uv.js), at rest too.
+// (The same step and no longer, `stepOpen` of the way back to `before`. It was `shutOpen`, twice the step, the second half beyond where the picture had stood.)
+function exposeHypOnce(ctx, frame, F, f, moments) {
+  const { wPx, hPx } = frame, { stepOpen } = f, nTaps = moments ? frame.nTaps : 0;
   const once = displayPass;
   once.outW = wPx; once.outH = hPx; once.nTaps = nTaps; once.open = nTaps ? stepOpen : 0; once.turn = frame.turnVal; once.mAlphaR = nTaps ? frame.mAlphaR : 0; once.activePlay = !!frame.playing;   // (drawn sharp, it has nothing to hide its window by)
   once.opaqueRim = 0.0; once.dstLinear = 0.0; once.prevM = nTaps ? frame.before.M : null; once.flowX = frame.G.deep || !nTaps ? null : f.flowX; once.source = null;
   drawDisplayHPass(ctx, frame, F, moments || (frame.useFastShutter ? ctx.displayHFastP : ctx.ensureDisplayHP()), once);
-  if (shut) tellStray(ctx, F, 0);
+  tellSharp(ctx, frame, F, nTaps);
 }
 
 /**
@@ -480,15 +485,31 @@ export function prepareDeepSlide(ctx, { shut, useFastShutter, G, W, H }) {
   if (G.deep && !shut && useFastShutter && !ctx.programs?.['moments.H'] && !deepAsChart(G, W, H)) ctx.momentsProgram('H', ctx.isOwed?.('flowFluidHP') ? null : 'flowFluidHP');
 }
 
-/** The picture as it stands or as it moves, into F.mainOutFbo (F: fluid-display-hyp.js). */
-export function drawHypPicture(ctx, frame, F) {
-  const { shut, useFastShutter } = frame, f = hypFlow, seen = flowFrameOf(frame, F.M);
+// (how the frame at hand is drawn: its way as the passes are told it, and the program that takes several moments of it in one pass, or null)
+const how = { seen: null, moments: null };
+
+/** The program of the shutter's passes, where it is there; it is begun if nobody has yet. */
+const passesOf = (ctx) => ctx.peekFlowFluidHP || (ctx.hasParallelCompile ? (ctx.stageCorePending?.('H'), null) : ctx.ensureFlowFluidHP());
+
+/**
+ * How this picture is to be drawn, found out before its scene is begun, for a pass in between would end that: by the shutter's passes (F.isSmeared), at several moments in one pass, or sharp (F.isSharp). Sharp is what stands; what goes so short a
+ * way that nothing of it would be seen; and what goes further, for as long as what smears it is still being made. That one keeps the filter of a picture that stands (F.filter), for it is seen as it is.
+ */
+export function planHypPicture(ctx, frame, F) {
+  const { useFastShutter } = frame, f = hypFlow, seen = how.seen = flowFrameOf(frame, F.M);
   measureHypFlow(seen, F.M, f);
   sizeHypShutter(ctx, seen, f);
-  const flowProgReady = ctx.peekFlowFluidHP
-    ? ctx.peekFlowFluidHP
-    : (ctx.hasParallelCompile ? (typeof ctx.stageCorePending === 'function' && ctx.stageCorePending('H'), null) : ctx.ensureFlowFluidHP());
-  const canFlowBlur = !!(shut && useFastShutter && f.flowX && isSmeared(frame, f) && flowProgReady && ctx.ensureShutFbos(f.baseW, f.baseH));
-  if (canFlowBlur) exposeHypFlow(ctx, frame, seen, F, f);
-  else exposeHypOnce(ctx, frame, F, f);
+  // (in the first moments of a visit both of the shutter's programs may be still to come: fluid-gl-compile.js, ofMotion. A picture that moves asks for them, and is drawn sharp until they are there)
+  if (frame.shut) for (const key of ['displayHFastP', 'flowFluidHP']) if (ctx.isOwed?.(key)) ctx.askOwed(key);
+  const goes = frame.shut && (!f.flowX || isSmeared(frame, f)), isMade = goes && !ctx.isOwed?.('displayHFastP');
+  F.isSmeared = !!(isMade && useFastShutter && f.flowX && passesOf(ctx) && ctx.ensureShutFbos(f.baseW, f.baseH));
+  how.moments = !isMade || F.isSmeared ? null : useFastShutter ? ctx.momentsProgram('H', 'flowFluidHP') : ctx.ensureDisplayHP();
+  F.isSharp = !F.isSmeared && !how.moments;
+  F.filter = goes ? frame.useBilinear : frame.shutFilter;
+}
+
+/** The picture as that has it, into F.mainOutFbo (F: fluid-display-hyp.js). (A sharp one that has its places is drawn from those there.) */
+export function drawHypPicture(ctx, frame, F) {
+  if (F.isSmeared) exposeHypFlow(ctx, frame, how.seen, F, hypFlow);
+  else exposeHypOnce(ctx, frame, F, hypFlow, how.moments);
 }

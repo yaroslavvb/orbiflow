@@ -43,7 +43,7 @@ export function installFilm(ctx) {
     if (!h) { if (holdGL) holdGL.step(ctx, dt, null); return false; }
     if (!holdGL) { holdGL = createHoldGL({ gl: ctx.gl, program: ctx.holdProgram, createFbo: ctx.createFbo }); holdGL.setRate(ctx.holdRate); }
     holdGL.setClock(ctx.holdClock);
-    return holdGL.step(ctx, dt, h, ctx.currentDomain);
+    return holdGL.step(ctx, dt, h, ctx.currentDomain, !!ctx.waitedSyncVelP());
   }
 
   // With a time reversal: the jets of the copies whose value turns time round catch what the others blow. Made when the loop asks for
