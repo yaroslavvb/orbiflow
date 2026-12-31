@@ -180,7 +180,8 @@ test('buildFluidDomain succeeds across all 20 presets + 237, o∞, o*∞, fff', 
       assert.equal(det(wall.g) < 0, wall.flip, `${sig}: wall ${i} flip matches det`);
       assert.ok(dist(apply(wall.gInv, apply(wall.g, ORIGIN)), ORIGIN) < 1e-9 + 1e-11 * wall.w[2] * wall.w[2], `${sig}: wall ${i} gInv`);
       if (i > 0) {
-        assert.ok(wall.w[2] >= dom.walls[i - 1].w[2] - 1e-12, `${sig}: walls sorted by w[2]`);
+        // (two that stand equally far are in an order of their own: fluid-domain-poly.js, nearestFirst)
+        assert.ok(wall.w[2] >= dom.walls[i - 1].w[2] * (1 - 1e-7), `${sig}: walls sorted by w[2]`);
       }
     }
 
@@ -1307,10 +1308,11 @@ test('a piece that was whole before is the very piece that it was, for the offse
     assert.deepEqual([d.walls.length, d.domPants], was.slice(0, 2), `${n}: its walls, and the pair of pants it is laid round`);
     for (let i = 0; i < 3; i++) assert.ok(Math.abs(s[i] - was[2 + i]) < 1e-7 * (1 + Math.abs(was[4])), `${n}: where its walls stand (${s[i]} for ${was[2 + i]})`);
   }
-  // (o67 with a cut at 0.71: the walk left a side of its polygon open, and the walls with their partners were whole all the same. Found anew by the farther walk it would have two of them the other way round)
+  // (o67 with a cut at 0.71: the walk left a side of its polygon open, and the walls with their partners were whole all the same. Found anew by the farther walk it would have had two of them the other way round; since Wed 30 Dec 2026 either walk has them in this
+  // order, as every browser does: fluid-domain-poly.js, nearestFirst)
   const m = makeModel(parseSignature('o67')); setLen(m, '2', 0.71);
   const { walls } = baseFluidDomain(m), ways = walls.map(({ w }) => +Math.atan2(w[1], w[0]).toFixed(2));
-  assert.deepEqual([ways.slice(4, 6), notWhole({ walls, bend: baseFluidDomain(m).bend })], [[-1.66, 2.98], ''], `${ways}`);
+  assert.deepEqual([ways.slice(4, 6), notWhole({ walls, bend: baseFluidDomain(m).bend })], [[2.98, -1.66], ''], `${ways}`);
 });
 
 test('fluidSubstepsForQueue and buildSubstepSplatQueue: substep fast narrow corner/cone jets at 60 Hz without doubling wells or sparks', () => {

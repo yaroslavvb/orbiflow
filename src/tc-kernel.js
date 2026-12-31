@@ -1089,9 +1089,11 @@ function freeCell(e1, e2, valOfSlide, R, was) {
   const cand = [];
   for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) {
     if ((!i && !j) || valOfSlide(i, j) !== 0) continue;
-    cand.push({ i, j, v: [i * e1[0] + j * e2[0], i * e1[1] + j * e2[1]] });
+    const x = i * e1[0] + j * e2[0], y = i * e1[1] + j * e2[1];
+    cand.push({ i, j, v: [x, y], far: x * x + y * y });
   }
-  cand.sort((x, y) => Math.hypot(x.v[0], x.v[1]) - Math.hypot(y.v[0], y.v[1]) || y.i - x.i || y.j - x.j);
+  // (told by products and a sum, which every browser rounds alike, and not by Math.hypot, whose last digit is each one's own: two slides of a square torus are equally long, or one of them by a digit the longer. So the cell of o in two colors lay turned by a quarter in some browsers, and had no kept flow there, until Wed 30 Dec 2026)
+  cand.sort((x, y) => x.far - y.far || y.i - x.i || y.j - x.j);
   const first = cand[0], second = first && cand.find((c) => Math.abs(c.i * first.j - c.j * first.i) > 0);
   if (!first || !second) return null;
   // (of the pairs that span it, the one with the least cell: the two shortest may span a part of it only)

@@ -265,8 +265,23 @@ export function collectPolyWalls(els, finalPoly, fallbackAll, far = Infinity) {
   } finally {
     releaseSeen(wallSeen);
   }
-  selected.sort((a, b) => a.w[2] - b.w[2]);
-  return selected.length && selected.length <= MAX_FLUID_WALLS ? selected : null;
+  return selected.length && selected.length <= MAX_FLUID_WALLS ? nearestFirst(selected) : null;
+}
+/** So near to one another two numbers of a piece are one: some last digits of a product of motions are less, and two that differ more. */
+const ONE = 1e-7;
+/**
+ * The walls by how far off their copies are, and those that are equally far, as each is with the one that it is paired with, one after another to the left, the first of them behind the widest gap. (By the last digit alone, which is another one in each browser, either
+ * came first. The motions that the copies of an assignment are told by go by this order, and so does the word of a kept flow, film-key.js: on 4∗3, 4∗22 and 22222 some browsers asked for one that was not there. Found Wed 30 Dec 2026)
+ */
+function nearestFirst(walls) {
+  const out = walls.sort((a, b) => a.w[2] - b.w[2]), angle = ({ w }) => (Math.atan2(w[1], w[0]) + 4 * Math.PI + ONE) % (2 * Math.PI);
+  for (let i = 0, j; i < out.length; i = j) {
+    for (j = i + 1; j < out.length && out[j].w[2] - out[j - 1].w[2] < ONE * out[j].w[2]; j++);
+    if (j - i < 2) continue;
+    const its = out.slice(i, j).map((w) => [angle(w), w]).sort(([a], [b]) => a - b), gaps = its.map(([a], k) => a - (k ? its[k - 1][0] : its.at(-1)[0] - 2 * Math.PI)), widest = Math.max(...gaps), first = gaps.findIndex((g) => g > widest - ONE);
+    its.forEach((_, k) => { out[i + k] = its[(first + k) % its.length][1]; });
+  }
+  return out;
 }
 
 export function polyMaxRadii(finalPoly) {

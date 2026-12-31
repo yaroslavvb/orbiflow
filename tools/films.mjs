@@ -5,7 +5,7 @@
 //     --only <text>     the views with that in their address alone ('on a phone': those); the others stay as they are
 //     --most <n>        so many solves for a view at the most (4)
 //     --out <folder>    the films go there, and neither list is written: a trial
-//   node tools/films.mjs --check               what no longer fits, with no browser: a view that would ask for another word than its film has, a film that is missing or left over, and which files of the solver are others than those that it was made with. Ends with 1 where there is anything
+//   node tools/films.mjs --check               what no longer fits, with no browser: a view that would ask for another word than its film has, here or in a browser whose sines are off by a last digit, a film that is missing or left over, and which files of the solver are others than those that it was made with. Ends with 1 where there is anything
 //   node tools/films.mjs --same '<why>'        the files of the solver have changed and the flow has not (a comment, the ink, how a solve is paced): the films stay, with that said
 //
 // A browser on a busy machine: a few seconds a view, which is opened twice, as a laptop opens it and as a phone does, for a coarse grid has another flow (src/film-key.js). It is served no film and has no store of its own, so that it solves.
@@ -21,6 +21,7 @@ import { buildJets, JET_LOOKS, setJetLook } from '../src/jets.js';
 import { turnedVelFade } from '../src/jet-look.js';
 import { MULTISCALE_DEFAULT } from '../src/fluid-quality.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
+import { elsewhere } from '../test/_other-browser.js';
 import { loadPlaywright, resolveChromeBin } from './lib/playwright.mjs';
 import { servePage } from './lib/serve.mjs';
 
@@ -51,13 +52,24 @@ export function wordOf(view) {
   return filmKey({ domain, set: buildJets(m, domain), engine: { ...JET_LOOKS.glow, multiscale: MULTISCALE_DEFAULT, velFade: turnedVelFade(domain) }, grid });
 }
 
+/**
+ * The words that browsers ask for on this view: the one that is told here, and those of `others` engines whose sines, logarithms and lengths are each off by a last digit. It is one where nothing that the word is told from is chosen between equals by such a digit. (Until Wed 30 Dec 2026 fifteen of the 36 views had
+ * two and more: walls that stand equally far, slides of the same length, spots that are images of one another. In some browsers their films lay beside the page and were not found, and this tool had called the difference a place of the page's own.)
+ */
+export function wordsOf(view, word = wordOf, others = 24) {
+  const words = new Set([word(view)]);
+  for (let s = 1; s <= others; s++) words.add(elsewhere(7919 * s, () => word(view)));
+  return [...words];
+}
+
 /** What does not fit, a line each. `there`: the names in the folder. */
 export function faultsOf({ views, made }, there, marks, word = wordOf) {
   const out = [], words = new Set();
   for (const v of onBoth(views)) {
-    const now = word(v), its = made.films?.[v], was = its?.here || its?.word;
+    const [now, ...others] = wordsOf(v, word), its = made.films?.[v];
     if (its) words.add(`${its.word}.bin`);
-    if (!isFilmKey(now)) out.push(`${v}: has no flow with a time reversal`); else if (!its) out.push(`${v}: not made yet`); else if (was !== now) out.push(`${v}: its jets, its piece or the fluid's numbers are others now (${was} was made, ${now} is asked for)`); else if (!there.includes(`${its.word}.bin`)) out.push(`${v}: its film is not there`);
+    if (!isFilmKey(now)) out.push(`${v}: has no flow with a time reversal`); else if (!its) out.push(`${v}: not made yet`); else if (its.word !== now) out.push(`${v}: its jets, its piece or the fluid's numbers are others now (${its.word} was made, ${now} is asked for)`); else if (!there.includes(`${its.word}.bin`)) out.push(`${v}: its film is not there`);
+    if (others.length) out.push(`${v}: the last digit of a sine decides what it asks for (${now} here, ${others.join(' or ')} in another browser): there its film is not found`);
   }
   for (const f of there) if (!words.has(f)) out.push(`${f}: no view of the list asks for it`);
   const other = made.solver ? Object.keys(marks).filter((f) => made.solver[f] !== marks[f]) : [];
@@ -120,13 +132,14 @@ async function make({ page: file, only, most, out }) {
         if (!best || by < change) { best = now; change = by; }
         was = now; solves++;
       }
-      // (on a surface with cuts the jets between the features are laid by where the view stands, and the page has a place of its own for that: its word counts, and the tool's own says later whether anything has changed)
+      // (the page asks for what this tool does, or a visitor's browser would not find it either)
       const word = now.word || here;
+      if (word !== here) throw new Error(`the page asks for ${word}, and this tool for ${here}: something is chosen by a last digit (wordsOf)`);
       let bytes = null;
       for (const loss of [LOSS, 0.025, 0.03, 0.035, 0.04]) if ((bytes = packFilm(best.film, { loss })).length <= LARGEST) break;
       const off = filmError(best.film, unpackFilm(bytes));
       fs.writeFileSync(path.join(dir, `${word}.bin`), bytes);
-      films[v] = { word, ...(word === here ? null : { here }), kB: +(bytes.length / 1000).toFixed(1), off: +off.toFixed(4), solves, change: Number.isFinite(change) ? +change.toFixed(4) : null };
+      films[v] = { word, kB: +(bytes.length / 1000).toFixed(1), off: +off.toFixed(4), solves, change: Number.isFinite(change) ? +change.toFixed(4) : null };
       console.log(`${v}  ${word}  ${films[v].kB} kB, off by ${(100 * off).toFixed(1)} %, ${solves} solves (each moved it by ${moved.map((x) => (100 * x).toFixed(1)).join(', ')} %), ${((Date.now() - t0) / 1000).toFixed(0)} s`);
     } catch (err) { missed.push(v); console.error(`${v}  NOT MADE: ${String(err.message).split('\n')[0]}`); }
     await page.close();
