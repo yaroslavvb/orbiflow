@@ -148,8 +148,8 @@ export function createCameraMotion(pane, { schedule, invalidate, settleLabels })
   /** A hand at the place (x, y) of the window takes hold of it (`take`: hold.take, hold.grip). */
   function holds(take, x, y) { heldBy = cam.q.slice(); comes = [0, 0]; take(...inPane(x, y)); }
   const gripAt = (x, y) => holds(hold.grip, x, y), looksAt = (x, y) => hold.looks(...inPane(x, y));
-  /** Two fingers, whose middle is at `now` of the window, have hold of what is at (x, y): that comes between them. */
-  function gripBetween([x, y], now) { gripAt(x, y); comes = [now.x - x, now.y - y]; }
+  /** What two fingers have hold of is to come so far, css px, between them. */
+  function comesBy(x, y) { comes = [x, y]; }
   /** The frame that the picture is seen in: its middle, how far the eye is from that at a zoom of 1, and how large a length of 1 is seen from 1 away. */
   function frameNow() {
     matricesOf(cam, eyeNow);
@@ -302,6 +302,6 @@ export function createCameraMotion(pane, { schedule, invalidate, settleLabels })
 
   return {
     touchCamera, matricesOf, updateMatrices, frameMatrices, rotateBy, zoomTarget, isAnimating, followMotionPreference, advance,
-    setFrame, stopMotion, getView, setView, putBy, resetView, zoomIs, comeNearer, looksAt, gripAt, gripBetween, hold, clear,
+    setFrame, stopMotion, getView, setView, putBy, resetView, zoomIs, comeNearer, looksAt, gripAt, comesBy, hold, clear,
   };
 }

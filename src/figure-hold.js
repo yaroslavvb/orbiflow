@@ -98,18 +98,29 @@ export function placeOfPinch(was, now, turned = 0) {
 }
 
 /**
- * Two fingers that have come down as `was`, { x, y, d, a }, a: how they stand to one another. → (id, now, turns), asked whenever one of them has moved, id, for as long as they slide: { at: placeOfPinch by now, from: where they were as it began to be told }
- * turns: do they turn the picture?
- * A browser tells of one finger and then of the other, and is asked at every second word alone: between the two of an even slide of 6 px in a picture they stand farther apart by more than a pinch begins with, and the whole figure went along with it. (Where
- * one of them rests the other is told of twice on end)
+ * Two fingers that have come down on a figure as `was`, { x, y, d, a }, a: how they stand to one another. They have hold of what is between them from the first step of theirs that moves it, and it goes with them as soon as they are known to pinch (placeOfPinch). Two
+ * that slide let go of it, and hold what is between them where they pinch in the end.
+ *   holds(x, y)   they have hold of what is seen there;   comes(x, y)   that is to come so far, between them;   letsGo()
+ *   → goes()   does the place go with them;   moves(id, now, { begun, turns })   one of them has moved, id, and the place does not go with them as yet. begun: do they bring the figure nearer or turn it by now;  turns: do they turn it?
+ * A browser tells of one finger and then of the other, and whether they pinch is asked at every second word alone: between the two of an even slide of 6 px in a picture they stand farther apart by more than a pinch begins with, and the whole figure went along
+ * with it. (Where one of them rests the other is told of twice on end)
  */
-export function createPair(was) {
-  let from = was, half = null;
-  return (id, now, turns = false) => {
-    const isWhole = half !== null, at = isWhole ? placeOfPinch(from, now, turns ? wrapTurn(now.a - from.a) : 0) : null;
-    half = isWhole && half !== id ? null : id;
-    if (isWhole && !at && Math.hypot(now.x - from.x, now.y - from.y) > ANEW) from = now;
-    return { at, from };
+export function createPair(was, { holds, comes, letsGo }) {
+  let from = was, half = null, is = '';
+  return {
+    goes: () => is === 'goes',
+    moves(id, now, { begun = true, turns = false } = {}) {
+      const isWhole = half !== null, at = isWhole && begun ? placeOfPinch(from, now, turns ? wrapTurn(now.a - from.a) : 0) : null, far = Math.hypot(now.x - from.x, now.y - from.y);
+      half = isWhole && half !== id ? null : id;
+      if (at) {
+        if (is !== 'holds' || at[0] !== from.x || at[1] !== from.y) holds(...at);
+        comes(now.x - at[0], now.y - at[1]); is = 'goes';
+      } else if (isWhole && far > SLIPS) {
+        if (is === 'holds') letsGo();
+        is = 'slides';
+        if (far > ANEW) from = now;
+      } else if (begun && !is) { holds(was.x, was.y); is = 'holds'; }
+    },
   };
 }
 

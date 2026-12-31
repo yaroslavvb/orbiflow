@@ -69,11 +69,14 @@ test('two fingers of which one rests have hold of what was between them as they 
   assert.deepEqual(at(2, 0, 84), [100, 200]); assert.deepEqual(at(9, -12, 84), [100, 200]); assert.deepEqual(at(40, 0, 80, 1.1), [100, 200], 'one goes round the other'); assert.ok(Math.abs(apart(at(120, 50, 120), [220, 250]) - 20) < 1e-9);
   assert.equal(at(0, 0, 83), null, 'not parted as yet, nor turned'); assert.equal(at(0, 0, 80, 0.1), null); assert.equal(at(120, 50, 84), null, 'parted by a little as they slid'); assert.equal(at(-60, 90, 80, 0.2), null, 'and turned by a little');
   // (a browser tells of one and then of the other: the first of the two words finds them farther apart than they ever were)
-  const tells = (steps, turns) => { let A = [60, 200], B = [140, 200]; const pair = createPair({ ...was, a: 0 }), said = []; for (const [da, db] of steps) for (const [id, by] of [[1, da], [2, db]]) { if (!by) continue; if (id === 1) A = plus(A, by); else B = plus(B, by); const [x, y] = [0, 1].map((i) => (A[i] + B[i]) / 2); said.push(pair(id, { x, y, d: apart(A, B), a: Math.atan2(B[1] - A[1], B[0] - A[0]) }, turns).at); } return said; }, times = (n, step) => Array(n).fill(step);
-  assert.ok(tells(times(12, [[20, 0], [20, 0]])).every((v) => v === null), 'an even slide'); assert.ok(tells(times(12, [[0, 20], [0, 20]]), true).every((v) => v === null));
-  assert.deepEqual(tells([[[-3, 0], [3, 0]]]), [null, [100, 200]]); assert.deepEqual(tells([[null, [6, 0]], [null, [6, 0]]]), [null, [100, 200]], 'one rests');
+  const tells = (steps, turns) => {
+    let A = [60, 200], B = [140, 200]; const said = [], pair = createPair({ ...was, a: 0 }, { holds: (...at) => said.push(`holds ${at.map(Math.round)}`), comes: (...by) => said.push(`comes ${by.map(Math.round)}`), letsGo: () => said.push('lets go') });
+    for (const [da, db] of steps) for (const [id, by] of [[1, da], [2, db]]) { if (!by || pair.goes()) continue; if (id === 1) A = plus(A, by); else B = plus(B, by); const [x, y] = [0, 1].map((i) => (A[i] + B[i]) / 2); pair.moves(id, { x, y, d: apart(A, B), a: Math.atan2(B[1] - A[1], B[0] - A[0]) }, { turns }); } return said.join('; ');
+  }, times = (n, step) => Array(n).fill(step);
+  assert.equal(tells(times(12, [[20, 0], [20, 0]])), 'holds 100,200; lets go', 'an even slide'); assert.equal(tells(times(12, [[0, 20], [0, 20]]), true), 'holds 100,200; lets go'); assert.equal(tells(times(2, [[5, 0], [5, 0]])), 'holds 100,200');
+  assert.equal(tells([[[-3, 0], [3, 0]]]), 'holds 100,200; comes 0,0'); assert.equal(tells([[null, [6, 0]], [null, [6, 0]]]), 'holds 100,200; comes 6,0', 'one rests');
   // (a pinch at the end of a long slide: what is between them as they stop)
-  const late = tells([...times(15, [[20, 0], [20, 0]]), ...times(3, [[-3, 0], [3, 0]])]).filter(Boolean); assert.ok(late.length && apart(late[0], [400, 200]) < 25, `${late[0]}`);
+  assert.equal(tells([...times(15, [[20, 0], [20, 0]]), ...times(3, [[-3, 0], [3, 0]])]), 'holds 100,200; lets go; holds 400,200; comes 0,0'); assert.match(tells([...times(14, [[20, 0], [20, 0]]), ...times(3, [[-3, 0], [3, 0]])]), /^holds 100,200; lets go; holds 37\d,200; comes [3-9],0$/);
 });
 
 test('the hold itself: a wheel that goes on from one place looks for it once, and after a rest too; it goes no farther than the pane; and after a finger\'s two taps a cursor that has not moved is at no place', () => {

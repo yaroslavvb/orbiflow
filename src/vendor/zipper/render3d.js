@@ -314,7 +314,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
   const { placeLabels, positionLabels, labelsGlide, settleLabels, hideLabels, placeLayer, measureAgain } = createLabels(pane, { schedule, project, inPicture: () => inPicture() });
   const {
     touchCamera, rotateBy, zoomTarget, advance, isAnimating, stopMotion, followMotionPreference,
-    matricesOf, updateMatrices, frameMatrices, setFrame, getView, setView, putBy, resetView, zoomIs, comeNearer, looksAt, gripAt, gripBetween, hold, clear,
+    matricesOf, updateMatrices, frameMatrices, setFrame, getView, setView, putBy, resetView, zoomIs, comeNearer, looksAt, gripAt, comesBy, hold, clear,
   } = createCameraMotion(pane, { schedule, invalidate, settleLabels });
   const { begin, ready, toCard, drawScene, drawHull } = createPasses(pane, { fast });
   const { planFrame, drawPlanned, keepShot, setShutter, blurInfo } = createExposure(pane, { matricesOf, frameMatrices, isAnimating, drawScene, drawHull, signsAt, schedule, drawNow });
@@ -454,7 +454,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
     drawNow();
   }
 
-  installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarget, zoomIs, comeNearer, looksAt, gripAt, gripBetween, hold, resetView, schedule, invalidate });
+  installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarget, zoomIs, comeNearer, looksAt, gripAt, comesBy, hold, resetView, schedule, invalidate });
   if (typeof window !== 'undefined') {
     window.addEventListener('resize', resize);
     // (a wheel over the canvas that a listener of the page's takes before it gets here turns the view by setView: a motion)
