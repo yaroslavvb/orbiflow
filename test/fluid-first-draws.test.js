@@ -350,6 +350,24 @@ test('another surface, or another print, that has a use for what no first pictur
   }
 });
 
+// (Wed 30 Dec 2026, found by a reader before it went out. The programs were all there, so the engine called itself ready, and stepped the piece on the walls and the grids of the one before: what the far part of the pressure keeps of its piece was wrong for as long as that was up)
+test('a piece that waits for first draws alone is not stepped before it is laid out, and what stood before stands until then: ∗238c after ∗642, a surface without cusps after one with', async () => {
+  for (const [first, then] of [['*642', '*238c'], ['23∞', '3333'], ['3333', '*238c']]) {
+    const v = visit(), name = `${then} after ${first}`, steps = () => v.loop.stats().stepCount;
+    try {
+      await v.open(first, 'disc', { load: true });
+      v.frames(3);
+      const was = steps();
+      v.put({ sig: then, chart: 'disc' });
+      assert.deepEqual([v.frames(4).map(({ drew, painted }) => [drew, painted]), steps() - was], [Array(4).fill([false, 0]), 0], `${name}: no step and no picture`);
+      assert.equal(v.loop.gl.isShadersReady(), false, `${name}: it is not ready`);
+      await shaderCompile.whenIdle();
+      holds(name, v.frames(6), { still: true, window: true });
+      assert.ok(steps() > was, `${name}: it runs then`);
+    } finally { v.restore(); }
+  }
+});
+
 // (its brush is at hand all the time, so it has none of the steps by which the others get what is left: fluid-gl-render.js, finishTwoDRender)
 test('the Fluid has what gives a flow its symmetries again after a slider once the scissors are on, and not before', async () => {
   for (const [sig, chart] of [['*642', 'disc'], ['23∞', 'uhp'], ['632', 'plane']]) {

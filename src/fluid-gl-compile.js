@@ -695,8 +695,9 @@ export function installPrograms(ctx) {
     if (!ctx.asyncCompile) return true;
     if (!kind) return !compiling2DJob;
     if (kind === 'S') return Boolean(ctx.sphereGL && !unready(ctx.sphereGL) && !bloomAwaited);
-    if (!ctx.resources2DReady) return false;
-    if (!isThere('curlP')) return false;
+    // (a piece may wait for first draws alone, of programs that are there: drawnFirst. It is not laid out yet, and a step taken meanwhile is one of its own on the walls and the grids of the piece before: the far part of ∗238c's pressure had its places from those of ∗642, and kept them for as long as that
+    //  surface was up, its Jets half as bright and without a curl in them. Found Wed 30 Dec 2026, before it went out)
+    if (!ctx.resources2DReady || compilingCoreJobs.has(kind) || !isThere('curlP')) return false;
     if (kind === 'H') return Boolean((programs.flowFluidHP || owed.has('flowFluidHP')) && ['displayHFastP', 'bakeDisplayUvP', 'displayCachedHP'].every(isThere) && !(ctx.cuspsAwaited && ctx.currentDomain?.cusps?.length));
     if (kind === 'E') return Boolean(programs.displayEP);
     return true;
