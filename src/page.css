@@ -23,6 +23,11 @@
 /* Disable browser double-tap page zoom everywhere on touch browsers (his note of Mon 14 Dec 2026, 14:42);
    zero-specificity so stages/canvases/dials/grips/wires keep touch-action: none and scrollable ranges/sheets keep pan-y. */
 :where(*) { touch-action: manipulation; }
+/* Nor do two fingers magnify the page, wherever they come down: what its root may not, nothing in it may. Safari on glass asks every element by itself, and there its pinch is taken by its own events (page-ui-input.js, pinchesBesidePicture). Where the
+   page is magnified all the same two fingers are the browser's until it has its size again, over the pictures too (pinchesOnMagnifiedPage there). Until Thu 31 Dec 2026 two fingers on the bar or a card made it up to five times as large, and over a
+   picture nothing made it small again. A reader's own size of text, and the zoom that a browser allows on every page at his word, stay his. */
+@supports not (-webkit-touch-callout: none) { html:not([data-magnified]) { touch-action: pan-x pan-y; } }
+html[data-magnified] :is(.stage, .stage > canvas, .zip-stage > canvas, .fluid-gl, .waves-gl, .chain-gl, .pat-gl) { touch-action: pinch-zoom !important; }
 /* Prevent third-party iOS WKWebView from clamping CADisplayLink from 120 Hz down to 60 Hz on transitions/animations. */
 html.ios-wk-120 *, html.ios-wk-120 *::before, html.ios-wk-120 *::after { transition: none !important; animation: none !important; }
 /* Reserve scrollbar gutter so panes do not shift horizontally when cut cards appear. */

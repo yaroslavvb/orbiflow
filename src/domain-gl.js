@@ -5,13 +5,13 @@
 
 import { defineFlag, flag } from './flags.js';
 import { I3, apply } from './hyp.js';
-import { geometry, isGeoStale, seamsMirror } from './tree.js';
+import { seamsMirror } from './tree.js';
 import { chartGeomAt } from './chart.js';
 import { bindDeepUniforms } from './hyp-deep-zoom.js';
 import { deepTravelPx } from './chain-gl-deep.js';
 import { euclidChartGeom, euclidSubtype } from './euclid-chart.js';
 import { fromAnchor, poseAt, setBall, turnPx } from './ball-near.js';
-import { MAX_FLUID_WALLS, buildFluidDomain, domainShapeKey, foldPoint, picToDomMatrix } from './fluid-domain.js';
+import { MAX_FLUID_WALLS, foldPoint, picToDomMatrix } from './fluid-domain.js';
 import { psuMaxTravel, eMaxTravelPx } from './vendor/motion/motion-60hz.js';
 import { echartOf, chartTravelPx, planeWay } from './e-chart-motion.js';
 import { bandMaxTravelPx, blurOnsetRamp, exposureSpan, parseCssColor, rampedMotion, uhpMaxTravelPx } from './chain-gl-geom.js';
@@ -26,8 +26,8 @@ import { soon } from './loop.js';
 import { cardIsBusy, drawFirst, nameOfTexts } from './first-draw.js';
 import { theLinks } from './card-programs.js';
 import { DOMAIN_MAX_FOLD_STEPS, BAND_FIELD_SIZE, DOMAIN_H_VS, DOMAIN_E_VS, DOMAIN_H_FS, DOMAIN_E_FS } from './domain-gl-shaders.js';
-import { DOMAIN_CACHE_SLOTS, DomainBakeCache, bakedSwell, computeHypBakeZoom, FAR_TEXELS, farTexels, computeEuclidBakeMetrics, packDomainWalls, symCollarColors, buildDomainBakeKey, canRenderDomainGL, resolveEuclidTargetScale, resolveHypTargetRpx, wholePlane, printCell, lawOf } from './domain-bake.js';
-import { straightId, flatCell, discCell, atlasStretch, worn, bandLaw, marksLook, mirrorOf, packBands, packCuffs, packLaw, packMarks, fieldBandsOf, fieldLinesOf } from './domain-cell.js';
+import { DOMAIN_CACHE_SLOTS, DomainBakeCache, bakedSwell, computeHypBakeZoom, computeEuclidBakeMetrics, packDomainWalls, symCollarColors, buildDomainBakeKey, canRenderDomainGL, resolveEuclidTargetScale, resolveHypTargetRpx, wholePlane, printCell, lawOf, freshModel, pieceOf } from './domain-bake.js';
+import { straightId, flatCell, discCell, atlasStretch, midRpx, isSharpIn, isTooLarge, worn, bandLaw, marksLook, mirrorOf, packBands, packCuffs, packLaw, packMarks, fieldBandsOf, fieldLinesOf } from './domain-cell.js';
 import { flatMarksOf } from './flat-marks.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, PLANE_ID, PROJ_ID } from './chart-ids.js';
 import { straightRim } from './chart-kinds.js';
@@ -49,8 +49,6 @@ export function foldStepsForDomain(domain, inradiusCosh, chartId = DISC_ID) {
 }
 const DOMAIN_ANISO_MAX = 8;
 
-/** The radius of the disc that shows the middle of the picture as large as the chart does (the band's middle line is drawn as the middle of a disc of twice its unit is). */
-const midRpx = (G) => (G.chartId === BAND_ID ? 2 * G.S : G.Rpx);
 const dprOf = (opts) => opts.dpr || density();
 
 defineFlag('domain.gl', true, { desc: 'GPU Dirichlet fundamental-domain folding + mipmapped atlas renderer' });
@@ -121,7 +119,6 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
 
   const wallBuf = new Float32Array(MAX_FLUID_WALLS * 4 * 4);
   const mat3Buf = new Float32Array(9);
-  const domainMemo = new Map(); // shapeKey -> domain (bounded 16 entries)
   let fallbackSlot = null;
   let bare = null;               // (what stands for an atlas where a frame reads none: a print that has a law, the marks alone)
   let slid = null;               // (the picture of one piece while a slider makes a new surface at every step: one, laid over again)
@@ -334,26 +331,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     return fallbackSlot;
   }
 
-  const freshModel = (m) => (m && isGeoStale(m) ? { ...m, geo: geometry(m.st) } : m);
-
-  function resolveDomain(opts) {
-    if (opts.domain) return opts.domain;
-    const m = freshModel(opts.model);
-    if (!m) return null;
-    const key = domainShapeKey(m);
-    let dom = domainMemo.get(key);
-    if (!dom) {
-      dom = buildFluidDomain(m);
-      if (dom) {
-        if (domainMemo.size >= 16) {
-          const oldest = domainMemo.keys().next().value;
-          if (oldest !== undefined) domainMemo.delete(oldest);
-        }
-        domainMemo.set(key, dom);
-      }
-    }
-    return dom;
-  }
+  const resolveDomain = (opts) => opts.domain || (opts.model ? pieceOf(freshModel(opts.model)) : null);
 
   function resolvePicToDom(opts, domain) {
     if (opts.picToDom) return opts.picToDom;
@@ -632,11 +610,9 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     if (!opts || !opts.W || !opts.H) return false;
     const dpr = dprOf(opts), bakeSize = resolvedBakeSize(opts), G = chartGeomOf(opts);
     if (opts.kind === 'H') {
-      if (G.chartId === UHP_ID) return false; // UHP top can magnify arbitrarily
       // (a part of a picture that the Surface wears, disc.js, setPart: bands from a field are sharp at any size)
-      const dom = resolveDomain(opts), { finer = 1 } = opts, large = finer > 1 && hasField(opts, dom, G) ? finer : 1;
-      const stretch = atlasStretch(midRpx(G) / large, dpr, bakeSize, computeHypBakeZoom(dom), dom);
-      return (straightId(G.chartId) ? stretch : worn(stretch, G.zoom / large)) <= 1;                 // (on the band the two have one width, and nothing to go over)
+      const dom = resolveDomain(opts), { finer = 1 } = opts;
+      return isSharpIn(G, dpr, bakeSize, dom, finer > 1 && hasField(opts, dom, G) ? finer : 1);
     }
     if (opts.kind === 'E') {
       if (lawOf(opts)) return true;
@@ -657,7 +633,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     if (!opts || opts.kind !== 'H' || !(opts.Rpx > 0)) return false;
     const dpr = dprOf(opts);
     const z = Number.isFinite(opts.zoom) && opts.zoom > 0 ? opts.zoom : 1, dom = resolveDomain(opts);
-    return !!dom && farTexels(dom, resolvedBakeSize(opts), (opts.Rpx / z) * dpr) < FAR_TEXELS;
+    return !!dom && isTooLarge(dom, resolvedBakeSize(opts), (opts.Rpx / z) * dpr);
   }
 
   function beginDomainDrawState(fbo, w, h, clearTarget, tex, onTop = false) {
@@ -1220,6 +1196,8 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     /** The program of that kind of plane, or else of any, for a page that rests: true where it is begun now. (A press may bring a print that is folded, or a chart of the whole flat plane, and find it.) */
     prepare(only = '') { const next = ['H', 'E'].find((kind) => (!only || kind === only) && !isMade(kind) && !jobs.has(kind)); if (next) begin(next, true); return !!next; },
     canRender,
+    /** Does only the program of its bands' field stand between it and this picture? */
+    awaits: (opts) => !lost && opts.kind === 'H' && isMade('H') && awaitsField(opts, resolveDomain(opts)),
     isCrisp, widerAt,
     isCoarse, laysMarks,
     warm,
@@ -1231,7 +1209,6 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       const programs = [progH, progE];
       forgetPrograms();
       cache.clear();
-      domainMemo.clear();
       try {
         for (const program of programs) if (program && program.prog) gl.deleteProgram(program.prog);
         if (wallUbo) gl.deleteBuffer(wallUbo);

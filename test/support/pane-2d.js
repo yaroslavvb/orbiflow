@@ -25,7 +25,8 @@ export class Path {
   moveTo(x, y) { this.rows.push((this.row = [this.put(x, y)])); this.at = [x, y]; }
   lineTo(x, y) { if (this.row) this.row.push(this.put(x, y)); else this.moveTo(x, y); this.at = [x, y]; }
   quadraticCurveTo(a, b, x, y) { const [x0, y0] = this.at; for (let i = 1; i <= 8; i++) { const t = i / 8, u = 1 - t; this.row.push(this.put(u * u * x0 + 2 * u * t * a + t * t * x, u * u * y0 + 2 * u * t * b + t * t * y)); } this.at = [x, y]; }
-  arc(x, y, r, a, b) { for (let i = 0; i <= 24; i++) this.lineTo(x + r * Math.cos(a + ((b - a) * i) / 24), y + r * Math.sin(a + ((b - a) * i) / 24)); }
+  arc(x, y, r, a, b, back = false) { const turn = 2 * Math.PI, by = back ? a - b : b - a, w = (by >= turn ? turn : ((by % turn) + turn) % turn) * (back ? -1 : 1); for (let i = 0; i <= 24; i++) this.lineTo(x + r * Math.cos(a + (w * i) / 24), y + r * Math.sin(a + (w * i) / 24)); }
+  ellipse(x, y, rx, ry, turn, a, b) { const [c, s] = [Math.cos(turn), Math.sin(turn)]; for (let i = 0; i <= 24; i++) { const w = a + ((b - a) * i) / 24, u = rx * Math.cos(w), v = ry * Math.sin(w); this.lineTo(x + c * u - s * v, y + s * u + c * v); } }
   closePath() { if (this.row) this.row.closed = true; }
   rect() {} addPath(p) { this.rows.push(...p.rows); }
 }

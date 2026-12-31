@@ -320,18 +320,48 @@ export function fillMarks(ctx, path, { mult, rim }, inks) {
 /** Do these collars lie under the commas (a print whose collar is an outline alone: prints.js), and not over them? */
 export const outlinesFirst = (collar) => !!(collar && (collar.outlineOnly || (Array.isArray(collar) && collar.some((c) => c && c.outlineOnly))));
 
+/** The strokes of one width, that nearest to w of so many (each is a call of the canvas): bucketStep of them to its double. */
 export function bucketInMap(map, w, invLn2, bucketStep) {
   const b = Math.round(Math.log(w) * invLn2);
   let entry = map.get(b);
   if (!entry) { entry = { b, w: Math.pow(2, b / bucketStep), d: new Path2D() }; map.set(b, entry); }
   return entry;
 }
+/**
+ * The same, for a picture that the card is to take over: from WIDE_FROM px on they go by so many px, for a band of 90 px was laid up to 5 px too wide or too narrow until Thu 31 Dec 2026, and those of Klein's disc are that wide at four times; between half
+ * a px and THIN_TO by a fifth of one, for nobody sees less in the second that it stands, and below that by a quarter of itself. (The pictures that this canvas keeps, as those of the ring, go by the steps that they had)
+ */
+const WIDE_FROM = 12, WIDE_STEP = 1.4, THIN_TO = 2.4, THIN_STEP = 0.2, FAINT_STEP = 3;
+export function bucketAsCard(map, w, invLn2, bucketStep) {
+  const kind = w >= WIDE_FROM ? 3 : w >= THIN_TO ? 2 : w >= 0.5 ? 1 : 0, n = kind === 3 ? Math.round(w / WIDE_STEP) : kind === 2 ? Math.round(Math.log(w) * invLn2) : kind ? Math.round(w / THIN_STEP) : Math.round(Math.log2(w) * FAINT_STEP), b = 1000 * kind + n;
+  let entry = map.get(b);
+  if (!entry) { entry = { b, w: kind === 3 ? n * WIDE_STEP : kind === 2 ? Math.pow(2, n / bucketStep) : kind ? n * THIN_STEP : Math.pow(2, n / FAINT_STEP), d: new Path2D() }; map.set(b, entry); }
+  return entry;
+}
 
-/** One colour of a collar: its ribbons, its thin dark lines ('edge') and its plain lines, each by width (bucketInMap), and its filled shapes. */
-const newTier = () => ({ buckets: new Map(), lines: new Map(), plains: new Map(), body: null });
+/** One colour of a collar: its ribbons, its thin dark lines ('edge') and its plain lines, each by width (bucketInMap), its filled shapes, and the outlines of ribbons that grow along their way (tierWide). */
+const newTier = () => ({ buckets: new Map(), lines: new Map(), plains: new Map(), body: null, wide: null });
+const turnsRound = new WeakMap();
+/**
+ * Which way round a filled outline runs, less than 0 with the clock; and is its copy at T laid from the last point to the first? All that a tier fills is one path, and where two outlines in it that run round opposite ways lie over one another they cancel,
+ * and the ground shows. So all run the same way round. (A stone that a crosscap closes is two mirrored halves, and one that goes past a crown's neck has a part on either side of that: the two overlap by a hair. Until Thu 31 Dec 2026 each such stone had
+ * a black line through its middle in the first pictures, before the card has its painter: 2.7 px on the band of ×××.)
+ */
+export function wayRound(poly) {
+  let way = turnsRound.get(poly);
+  if (way === undefined) {
+    way = 0;
+    for (let i = 0, n = poly.length; i < n; i++) { const p = poly[i], q = poly[i + 1 < n ? i + 1 : 0]; way += (p[0] * q[1] - q[0] * p[1]) / ((p[2] ?? 1) * (q[2] ?? 1)); }
+    turnsRound.set(poly, way);
+  }
+  return way;
+}
+export const runsBack = (way, T) => way < 0 !== T[0] * T[4] - T[1] * T[3] < 0;
 /** Where a strand of this look is laid in a tier: a line of some width into tierMap, a filled shape into tierBody. */
 export const tierMap = (t, look) => (look === 'edge' ? t.lines : look === 'plain' ? t.plains : t.buckets);
 export const tierBody = (t) => t.body || (t.body = new Path2D());
+/** The ribbons themselves and the same with their dark edge, filled. */
+export const tierWide = (t) => t.wide || (t.wide = { edge: new Path2D(), body: new Path2D() });
 
 /**
  * The tiers of a feature's collar, one to each colour it is painted in (byCol, in the order the colours came). A collar
@@ -358,43 +388,67 @@ export function collarTiers(got, strands, col, viewFlip) {
 }
 
 /**
+ * How much of a dark stroke the canvas lays by day where the card is to have it a moment later. Where a line covers a part of one of the screen's points the card mixes the two in linear light, and the canvas in the screen's own numbers: there a thin line comes
+ * out paler, by half where it is half a point wide, and a broad one as if either side of it stood a sixth of a point farther in. So has it the folding painter, whose picture of one piece is made that much smaller in linear light; the strands' painter
+ * mixes a picture that stands as this canvas does. (Until Thu 31 Dec 2026 the small copies by the rim of a disc were a dark ring by day in the first pictures, which went pale at
+ * once as the card's came: the Voronoi of 433 differed by a third of white there. By night, light on dark, the two are a fifth of a point apart, and nobody sees it)
+ *   ribbonByDay(w, side, px)   a band w css px wide over its dark edge, which is `side` wider, px points to the css px: [how much wider the edge is to be, how strong; how much wider the band, how strong]
+ *   lineByDay(w, px)           a line alone: [how much wider, how strong]
+ */
+export function ribbonByDay(w, side, px) {
+  const r = side / Math.max(1e-6, w), wide = w * px;
+  return side * px < 0.95 ? [0, Math.min(1, 0.16 + 0.3 * r + (0.1 + 0.17 * r) * wide), 0, Math.min(1, 0.25 + 0.4 * wide)] : [-0.36 / px, 1, -0.05 / px, 1];
+}
+export const lineByDay = (w, px) => (w * px < 1.2 ? [0, 0.47 + 0.24 * w * px] : [-0.3 / px, 1]);
+const AS_THEY_ARE = [0, 1, 0, 1];
+/** How much wider than itself a band w px wide is with its dark edge: by a third, and by 1.1 px at the least; a fine one by half of itself where it has less room than that. (chain-gl-shaders.js, RIBBON_WIDTH_GLSL: add) */
+const sideOf = (w, fine) => (fine ? Math.max(w * 0.34, Math.min(1.1, 0.55 * w)) : Math.max(1.1, w * 0.34));
+/** ... in parts of its width, for a band that is `px` wide in the folding painter's piece: in a small copy the edge is as much thinner as the band is. */
+export const sideInPiece = (px, fine) => sideOf(px, fine) / px;
+
+/**
  * Paint a collar's tiers: under them all the glow of a chosen feature (sel), then what is filled, in every colour, and then the lines, colour by colour. fine: a ribbon thinner than half a pixel is drawn that much
- * fainter. (A line between two tiles is as wide into the one as into the other, and the colours come in the order of the copies' list. Until Sat 26 Dec 2026 each colour's shapes were filled right before its own
+ * fainter. A bucket's `side`: how much wider its bands are with their dark edges, in parts of their width, where the folding painter is to have them (sideInPiece). px: of a picture that the card is to take over by day, the screen's points to a css px; else 0. (A line between two tiles is as wide into the one as into the other, and the colours come in the order of the copies' list. Until Sat 26 Dec 2026 each colour's shapes were filled right before its own
  * lines: where the first copy listed was the dark one of a mirrored pair, or the first piece a dark one, the light tiles lay over half of every line of the Quotient, on a page without WebGL.)
  */
-export function paintCollarTiers(ctx, byCol, sel, edge, dark, fine) {
+export function paintCollarTiers(ctx, byCol, sel, edge, dark, fine, px = 0) {
   if (sel) {
     ctx.strokeStyle = glowInk(dark);
     for (const t of byCol.values()) {
       for (const bp of t.buckets.values()) { ctx.lineWidth = bp.w + Math.max(4, bp.w * 0.9); ctx.stroke(bp.d); }
       for (const bp of t.lines.values()) { ctx.lineWidth = bp.w + 5; ctx.stroke(bp.d); }
       for (const bp of t.plains.values()) { ctx.lineWidth = bp.w + 4; ctx.stroke(bp.d); }
+      if (t.wide) { ctx.lineWidth = 8; ctx.stroke(t.wide.edge); }
     }
   }
   let curAlpha = 1;
   const setAlpha = (a) => { if (a !== curAlpha) { curAlpha = a; ctx.globalAlpha = a; } };
   for (const [col, { body }] of byCol) if (body) { ctx.fillStyle = col; ctx.fill(body); }
-  for (const [col, { buckets, lines, plains }] of byCol) {
+  for (const [col, { buckets, lines, plains, wide }] of byCol) {
     ctx.strokeStyle = edgeInk(col, edge);
+    if (wide) { ctx.fillStyle = ctx.strokeStyle; ctx.fill(wide.edge); }
     for (const bp of buckets.values()) {
-      const w = Math.max(0.5, bp.w);
-      setAlpha(fine ? Math.min(1, bp.w / 0.5) : 1);
-      ctx.lineWidth = w + (fine ? Math.max(w * 0.34, Math.min(1.1, 0.55 * bp.w)) : Math.max(1.1, w * 0.34));
+      const w = Math.max(0.5, bp.w), faint = fine || bp.side ? Math.min(1, bp.w / 0.5) : 1, side = bp.side ? w * bp.side : fine ? Math.max(w * 0.34, Math.min(1.1, 0.55 * bp.w)) : Math.max(1.1, w * 0.34);
+      bp.as = px ? ribbonByDay(faint * w, faint * side, px) : AS_THEY_ARE;
+      setAlpha(faint * bp.as[1]);
+      ctx.lineWidth = w + side + bp.as[0];
       ctx.stroke(bp.d);
     }
     for (const bp of lines.values()) {
-      ctx.lineWidth = Math.max(EDGE_MIN, bp.w);
-      setAlpha(Math.min(1, bp.w / EDGE_MIN));
+      const [wider, strong] = px ? lineByDay(bp.w, px) : AS_THEY_ARE;
+      ctx.lineWidth = Math.max(EDGE_MIN, bp.w) + wider;
+      setAlpha(Math.min(1, bp.w / EDGE_MIN) * strong);
       ctx.stroke(bp.d);
     }
     ctx.strokeStyle = col;
+    if (wide) { setAlpha(1); ctx.fillStyle = col; ctx.fill(wide.body); }
     for (const bp of buckets.values()) {
-      setAlpha(fine ? Math.min(1, bp.w / 0.5) : 1);
-      ctx.lineWidth = Math.max(0.5, bp.w);
+      setAlpha((fine || bp.side ? Math.min(1, bp.w / 0.5) : 1) * bp.as[3]);
+      ctx.lineWidth = Math.max(0.5, bp.w) + bp.as[2];
       ctx.stroke(bp.d);
     }
+    for (const bp of plains.values()) { const [wider, strong] = px ? lineByDay(bp.w, px) : AS_THEY_ARE; setAlpha(strong); ctx.lineWidth = bp.w + wider; ctx.stroke(bp.d); }
     setAlpha(1);
-    for (const bp of plains.values()) { ctx.lineWidth = bp.w; ctx.stroke(bp.d); }
   }
 }
 

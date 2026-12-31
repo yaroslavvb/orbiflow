@@ -8,6 +8,7 @@
 //
 // paint(key, draw)  a picture is due: draw(isBrief) paints it, unless one stands that goes by the same key. True where it was painted.
 // leave()           the card has the picture, or the canvas is wiped for another.
+// isUp()            is it the canvas's that is seen?
 
 import { nowMs } from './browser.js';
 
@@ -41,5 +42,6 @@ export function createStandIn({ comes, ask, now = nowMs, wait = (fn, ms) => setT
       return true;
     },
     leave() { stands = ''; },
+    isUp: () => stands !== '',
   };
 }

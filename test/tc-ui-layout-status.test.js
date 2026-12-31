@@ -151,6 +151,8 @@ test('n-1214-144244: page.css sets touch-action: manipulation globally via zero-
   const css = read('src/page.css');
   assert.match(css, /:where\(\*\)\s*\{\s*touch-action:\s*manipulation;\s*\}/);
   assert.match(css, /html\s*\{[^}]*touch-action:\s*manipulation;/);
+  // (and two fingers magnify nothing either, but where the page is magnified already: test/keys-after-a-press.test.js, and in Chromium tools/check/ui/a-pinch-over-a-key-or-a-card-is-the-pictures.mjs. Not in Safari on glass, which takes the double tap for its own under `pan-x pan-y`)
+  assert.match(css, /@supports not \(-webkit-touch-callout: none\) \{ html:not\(\[data-magnified\]\) \{ touch-action: pan-x pan-y; \} \}/);
   // Higher-specificity rules for interactive canvases/stages/grips/dials/wires and scrollable controls remain after it
   const iGlobal = css.indexOf(':where(*)');
   for (const needle of [
