@@ -9,6 +9,7 @@
 //   - the ground is the tiles' own mean, the rim has the light of the copies that no list has, and where the list ends the picture goes out by and by.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { apply, dist } from '../src/hyp.js';
 import { chartGeom, project, projectInto, scalesAt, unproject } from '../src/chart.js';
 import { BAND_ID, UHP_ID } from '../src/chart-ids.js';
@@ -17,6 +18,7 @@ import { figuresFor, sizesFor } from '../src/commas.js';
 import { foldPoint, picToDomMatrix, buildFluidDomain } from '../src/fluid-domain.js';
 import { resolveHypTargetRpx } from '../src/domain-bake.js';
 import { DOMAIN_H_FS } from '../src/domain-gl-shaders.js';
+import { foldedBands, foldsAs } from '../src/canvas-bands.js';
 import { GROUND_FS } from '../src/chain-gl-shaders.js';
 import { listEnd } from '../src/euclid-far.js';
 import { collars, rims, scene } from '../src/pattern.js';
@@ -153,6 +155,14 @@ test('a band that the folding painter is to have is as wide in the first picture
 });
 
 test('so are the lines at an open funnel\'s waist and beyond it: 1.6 px and 1 px in the piece\'s picture, and at twice the size on Klein\'s disc four times as many in this one', (t) => {
+test('near the zoom at which the strands\' painter takes over the widths go over to that one\'s, but only where the folding one lays them from its field, and that is where no mark is shown: a page opens with the marks', (t) => {
+  const { G, S: { m } } = first(t, '×××', 'klein', 'chain'), collar = strandsOf(on('×××'), 'chain'), [zoom, dpr] = [1.8, 2.44], at = { G: chartGeom('klein', 443, 771, 0, zoom), zoom, dpr }, wide = (marks) => foldedBands({ o: { model: m, collar, marks, chart: 'klein' }, Rpx: at.G.Rpx, ...at });
+  assert.ok(G && foldsAs({ Rpx: at.G.Rpx, ...at }, buildFluidDomain(m)).crisp, 'the folding painter has this picture');
+  assert.ok(wide(false).gone > 0.2 && wide(false).gone < 1, `with no marks they are ${wide(false).gone.toFixed(2)} of the way`); assert.equal(wide(true).gone, 0, 'with the marks they are the piece\'s own');
+  // (as that painter says it: domain-gl.js, mayField. On the band the marks make no difference)
+  assert.match(readFileSync(new URL('../src/domain-gl.js', import.meta.url), 'utf8'), /mayField = \(opts, domain\) => domain\.kind === 'H' && \(straightRim\(opts\.chart\) \? !domain\.hasFunnel : opts\.marks === false\)/);
+});
+
   for (const [sig, chart, zoom] of [['23f', 'klein', 1], ['23f', 'klein', 2], ['22f', 'klein', 2], ['23f', 'disc', 2], ['23f', 'log', 1]]) {
     const got = first(t, sig, chart, 'chain', { zoom, folds: true, collar: [] }), { m } = got.S, piece = buildFluidDomain(m), { M } = picToDomMatrix(m, piece), R = resolveHypTargetRpx({ Rpx: got.G.Rpx, zoom, model: m }, piece);
     for (const [px, strokes] of [[1.6, got.strokes.filter(({ alpha }) => alpha === 1)], [1, got.strokes.filter(({ alpha }) => alpha < 1)]]) {
