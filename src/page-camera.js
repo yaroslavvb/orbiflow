@@ -22,7 +22,7 @@ import { uhpBorelMotion, uhpAnchorZoom, bandMotion, toBand } from './chart.js';
 import { slideLevel } from './band-line.js';
 import { DEEP_ENTER_LOG_Z, DEEP_EXIT_LOG_Z, safeLinearZoom, enterDeepFromChart, exitDeepToChart, stepDeepAside, stepDeepZoom, deepUnproject } from './hyp-deep-zoom.js';
 import { euclidZoomEnd, isFrieze, isRosette, stepRiemannView, spinRiemannView } from './euclid-chart.js';
-import { isStripAslant } from './euclidean.js';
+import { isStripLevel } from './euclidean.js';
 import { zoomToward, ZOOM_MAX } from './chart-common.js';
 import { apply, mul, inv, fromDisc, tidy, straightStep, partStep, leashed, turnAbout, rot, tx, ORIGIN } from './hyp.js';
 import { funnelAt, funnelled } from './tree.js';
@@ -167,7 +167,7 @@ export function createPageCamera({ page, ask, parts }) {
     if (pv && pv.a) for (const k of ['a', 'b', 'p']) if (pv[k]) pv[k] = at(pv[k]);
   }
   /** A strip that lies level keeps its line in the middle to the last digit. (One in the middle of a half turn leapt to that height, by up to half the window: strip-level.js. Until Wed 30 Dec 2026) */
-  function keepLevel({ st }) { if (st.frieze && !isStripAslant(st.view)) st.view[5] = 0; }
+  function keepLevel({ st }) { if (st.frieze && isStripLevel(st.view)) st.view[5] = 0; }
   /** Slide the plane by (dx, dy): a frieze along its strip alone, a rosette no further than it may go. */
   function slidePlane(dx, dy, counts = true) {
     const m = page.view.m;

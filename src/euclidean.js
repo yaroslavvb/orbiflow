@@ -149,7 +149,7 @@ export function fenceEuclid(st, halfW = 2.35, halfH = 2.35) {
 
 // A strip lies level, its own line in the middle of the pane, but for the half turn of a mark that is tapped and while it goes level after one (strip-level.js). V: its view.
 /** Is it aslant, and how far, radians, the shorter way? And does it lie level where it is to? */
-export const isStripAslant = (V) => Math.abs(V[3]) > 1e-9;
+const isStripAslant = (V) => Math.abs(V[3]) > 1e-9;
 export const stripLean = (V) => { const a = Math.atan2(V[3], V[0]); return a - Math.PI * Math.round(a / Math.PI); };
 export const isStripLevel = (V) => !isStripAslant(V) && Math.abs(V[5]) < 1e-9;
 /** V laid level, the shorter way, about the place where the strip's line crosses the middle one: as an address has it, too, whatever it is about just then. */
