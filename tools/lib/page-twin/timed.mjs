@@ -34,7 +34,7 @@ const textsOf = (program) => program.shaders_.map((s) => s.source_);
 const sizeOf = (program) => textsOf(program).reduce((n, text) => n + text.replace(/\/\/[^\n]*/g, '').length, 0);
 /** A first draw of a text that is told what there is not (src/gl-utils.js, withFacts) takes a card as long as what is left: as much of the display's short ones as an M4 needed (src/fluid-display-plain.js, `left`), by the names of what they are told. A link takes as long as before. */
 const factsIn = (text) => [...text.matchAll(/\bconst \w+ (u[A-Z]\w*) = /g)].map(([, name]) => name).filter((name) => !/Cascade/.test(name)).sort().join();
-const SHORT = new Map(Object.values(PLAIN_PROGRAMS).map(([, fs, { left }]) => [factsIn(fs), left]));
+const SHORT = new Map(Object.values(PLAIN_PROGRAMS).map(([, , { facts, left }]) => [Object.keys(facts).sort().join(), left]));
 const leftOf = (program) => (program.left_ ??= textsOf(program).reduce((left, text) => SHORT.get(factsIn(text)) ?? left, 1));
 const canvasOf = (context) => String(context.canvas.className ?? '').split(' ')[0] || context.canvas.id || 'a canvas of its own';
 /** So much more for the card, behind all it has. */

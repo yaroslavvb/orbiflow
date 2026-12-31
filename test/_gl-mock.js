@@ -60,8 +60,8 @@ export const uniformNamesOf = (src) => uniformDeclsOf(src).map(({ name }) => nam
 export const wholeText = (src) => src.replace(/\bconst (\w+) (u[A-Z]\w*) = [^;\n]*;/g, 'uniform $1 $2;');
 /** ... and what those are, by name. */
 export const factsOf = (src) => Object.fromEntries([...src.matchAll(/\bconst \w+ (u[A-Z]\w*) = ([^;\n]*);/g)].map(([, name, value]) => [name, Number(value)]));
-/** ... and the same as a uniform is told it, number by number (`vec4(0.0)`: four of them). */
-export const factNumbersOf = (src) => new Map([...src.matchAll(/\bconst (\w+) (u[A-Z]\w*) = (?:vec\d\()?([^;\n)]*)\)?;/g)].map(([, type, name, value]) => {
+/** ... and the same as a uniform is told it, number by number (`vec4(0.0)`: four of them). (But not how strong the eddies of a second scale would be, which is told as well where a text says that there are none: src/fluid-shaders-common.js, atOneScale.) */
+export const factNumbersOf = (src) => new Map([...src.matchAll(/\bconst (\w+) (u[A-Z]\w*) = (?:vec\d\()?([^;\n)]*)\)?;/g)].filter(([, , name]) => name !== 'uCascadeAmp').map(([, type, name, value]) => {
   const own = value.split(',').map(Number), many = Number(/^vec(\d)$/.exec(type)?.[1] ?? 1);
   return [name, own.length < many ? Array(many).fill(own[0]) : own];
 }));

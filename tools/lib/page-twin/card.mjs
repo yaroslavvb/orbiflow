@@ -42,7 +42,7 @@ const NUMBERS = /#define\s+(\w+)\s+(\d+)\b|\bint\s+(\w+)\s*=\s*(\d+)\s*;/g, BLOC
 const UNIFORMS = new RegExp(`\\buniform\\s+${PRECISION}(\\w+)\\s+([^;{}]+);`, 'g');
 const AT_PLACE = String.raw`(?:layout\s*\(\s*location\s*=\s*(\d+)\s*\)\s*)?`;
 const INPUTS = new RegExp(`${AT_PLACE}\\b(?:in|attribute)\\s+${PRECISION}(\\w+)\\s+(\\w+)\\s*;`, 'g');
-/** A uniform that the page has written into the text (src/gl-utils.js, withFacts): its type, its name, its numbers. */
+/** A uniform that the page has written into the text (src/gl-utils.js, withFacts): its type, its name, its numbers. (But not uCascadeAmp, how strong the eddies of a second scale would be: that is told as well where a text says that there are none.) */
 const FACTS = /\bconst\s+(\w+)\s+(u[A-Z]\w*)\s*=\s*(?:vec\d\()?([^;\n)]*)\)?\s*;/g;
 /** What a program's two shaders declare, read from their text: its uniforms (each once), its blocks, its vertex shader's inputs. */
 function declaredBy(program) {
@@ -61,6 +61,7 @@ function declaredBy(program) {
     }
     if (world.card.holdsFacts) {
       for (const [, type, name, value] of source.matchAll(FACTS)) {
+        if (name === 'uCascadeAmp') continue;
         const own = value.split(',').map(Number), many = Number(/^vec(\d)$/.exec(type)?.[1] ?? 1);
         uniforms.set(name, { name, size: 1, type: typeOf(type) }); facts.set(name, own.length < many ? Array(many).fill(own[0]) : own);
       }

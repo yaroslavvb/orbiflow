@@ -305,10 +305,12 @@ test('a visitor\'s first pictures of a surface without cusps, funnels and inks t
   }
 });
 
-test('who zooms into a plain picture has the whole texts drawn with once the hand is off it, one in a picture, and the window and the slope of the ink with them; until then the picture goes on by the short ones', async () => {
-  for (const [sig, chart, kinds] of [['*642', 'disc', ['at rest, whole', 'for the shutter, whole']], ['732', 'klein', ['at rest, whole', 'for the shutter, whole']], ['632', 'plane', ['flat, whole', 'flat, whole']]]) {
-    const v = visit(), seen = watchDisplay(v.gl), name = `${sig} in ${chart}`;
+test('who zooms into a plain picture has the whole texts drawn with once the hand is off it, one in a picture, and the window and the slope of the ink with them; until then the picture goes on by the short ones. In the Fluid too, and under Play', async () => {
+  const H = ['at rest, whole', 'for the shutter, whole'], E = ['flat, whole', 'flat, whole'];
+  for (const [sig, chart, kinds, { print = 'jets', playing = false } = {}] of [['*642', 'disc', H], ['732', 'klein', H], ['632', 'plane', E], ['*642', 'disc', H, { playing: true }], ['632', 'plane', E, { playing: true }], ['*642', 'disc', H, { print: 'fluid' }], ['632', 'plane', E, { print: 'fluid' }]]) {
+    const v = visit(), seen = watchDisplay(v.gl), name = `${sig} in ${chart}, ${print}${playing ? ' under Play' : ''}`, how = playing ? { move: true, playing: true } : {};
     try {
+      v.at.print = print;
       await v.open(sig, chart, { load: true });
       v.frames(90); seen.take();
       for (let i = 1; i <= 30; i++) holds(`${name}, picture ${i} of a zoom`, v.frames(1, { move: true, zoom: 1.12 ** i }), { window: true });
@@ -316,7 +318,7 @@ test('who zooms into a plain picture has the whole texts drawn with once the han
       assert.deepEqual([under.used.filter(isWhole), under.ahead.filter(isWhole)], [[], []], `${name}: nothing of it comes under the hand`);
       // (for a moment after its last picture the loop goes on calling it a zoom, by the clock)
       await new Promise((ok) => setTimeout(ok, 500));
-      const then = v.frames(80);
+      const then = v.frames(80, how);
       holds(`${name}, the hand off it`, then, { still: true, window: true });
       const after = seen.take();
       assert.deepEqual(after.ahead.filter(isWhole).sort(), kinds, `${name}: each is drawn with ahead of its picture, once in each of its ways`);
@@ -328,6 +330,30 @@ test('who zooms into a plain picture has the whole texts drawn with once the han
       v.frames(4, { zoom: 1 }); await new Promise((ok) => setTimeout(ok, 500)); v.frames(80); seen.take();
       v.frames(6, { move: true }); v.frames(4);
       assert.deepEqual([seen.take().used.filter(isWhole), v.events.refused], [[], []], `${name}, zoomed out again: a plain picture once more`);
+    } finally { v.restore(); }
+  }
+});
+
+test('a hand at the list of the charts has the flat display\'s whole text made, one first draw in a picture, and the press finds it: in the Jets and in the Fluid, whose brush is always at hand. A chart that is pressed before that waits for it, and for nothing else', async () => {
+  for (const print of ['jets', 'fluid']) for (const isNear of [true, false]) {
+    const v = visit(), seen = watchDisplay(v.gl), name = `${print}${isNear ? '' : ', pressed at once'}`;
+    try {
+      v.at.print = print;
+      await v.open('632', 'plane', { load: true });
+      v.frames(90); seen.take();
+      if (isNear) {
+        v.at.near = 'views';
+        holds(`${name}, a hand at the list`, v.frames(40), { still: true, window: true });
+        assert.deepEqual(seen.take().ahead.filter(isWhole), ['flat, whole', 'flat, whole'], name);
+      }
+      v.turnTo('proj');
+      const first = v.frames(1)[0];
+      assert.deepEqual([first.painted, first.begun <= 1], [isNear ? 1 : 0, true], `${name}: the first picture after the press`);
+      await shaderCompile.whenIdle();
+      const waited = seen.take().ahead;
+      assert.deepEqual(waited, isNear ? [] : ['flat, whole', 'flat, whole'], `${name}: what the press waits for`);
+      holds(`${name}, in the other chart`, v.frames(6), { still: true, window: true, links: 2 });
+      assert.deepEqual([seen.take().used, v.events.refused], [['flat, whole'], []], name);
     } finally { v.restore(); }
   }
 });

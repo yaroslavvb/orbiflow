@@ -40,7 +40,7 @@ const under = (head, specs) => Object.fromEntries(Object.entries(specs).map(([na
  * Every program by its name: the sources of its two shaders, the blocks it reads (gl-utils.js, stageProgramSpec), and what it draws into
  * (`into`: fluid-gl-warm.js), which it is drawn into once before a frame needs it. `moved`: what it draws into only where a slider or
  * a cut moves the piece under its fluid; most visits touch neither, and the first picture does not wait for that (drawPutOff). `atRest` and
- * `moving`: the two halves of `into` where the first picture of a visit waits for the one alone (ofMotion). `rare`: what not every piece asks of it (undrawn). `left`: how much of its text a card builds, where facts rule out the rest.
+ * `moving`: the two halves of `into` where the first picture of a visit waits for the one alone (ofMotion). `rare`: what not every piece asks of it (undrawn). `facts`: what is written into its text, and `left`, how much of that a card builds then.
  */
 const SPECS = {
   bakeFoldP: [QUAD_VS, BAKE_FOLD_LUT_FS, { wall: true, into: 'table inkTable' }],
@@ -69,11 +69,11 @@ const SPECS = {
   seepDyeP: [QUAD_VS, SEEP_DYE_FS, { into: 'dye' }],
   displayHP: [DISPLAY_VS, DISPLAY_H_FS, { wall: true, into: 'shown' }],
   // (`straight` on the few pieces whose places are not kept: every other sharp picture is drawn from those. That second kind was 0.14 s more for an M4 to build)
-  displayHFastP: [DISPLAY_VS, withFacts(DISPLAY_H_FAST_FS, SHARP), { wall: true, into: 'straight shutter', atRest: 'straight', moving: 'shutter', rare: 'straight' }],
+  displayHFastP: [DISPLAY_VS, DISPLAY_H_FAST_FS, { facts: SHARP, wall: true, into: 'straight shutter', atRest: 'straight', moving: 'shutter', rare: 'straight' }],
   flowFluidHP: [DISPLAY_VS, FLOW_FLUID_H_FS, { into: 'shutter shown', light: true }],
   bakeDisplayUvP: [DISPLAY_VS, BAKE_DISPLAY_UV_FS, { wall: true, into: 'uv uvCusps', rare: 'uv' }],
   displayCachedHP: [DISPLAY_VS, DISPLAY_CACHED_H_FS, { into: 'shown' }],
-  displayEP: [DISPLAY_VS, withFacts(DISPLAY_E_FS, SHARP), { into: 'shutter shown', atRest: 'shown', moving: 'shutter' }],
+  displayEP: [DISPLAY_VS, DISPLAY_E_FS, { facts: SHARP, into: 'shutter shown', atRest: 'shown', moving: 'shutter' }],
   flowPlaneFastP: [DISPLAY_VS, FLOW_PLANE_FAST_FS, { into: 'shutter shown', light: true }],
   // (several moments in the one pass, for a step that no shutter's passes can take: made when one comes)
   'moments.H': [DISPLAY_VS, DISPLAY_H_FAST_FS, { wall: true, into: 'shown' }],
@@ -99,7 +99,7 @@ const told = new Map();
 function specFor(key, isOneScale, isLight) {
   const name = `${key} ${isOneScale} ${isLight}`;
   if (!told.has(name)) {
-    const [vs, fs, how] = SPECS[key], read = how?.light ? withFacts(fs, { uSrcFlipY: '0.0', uSrcLinear: isLight ? '1.0' : '0.0' }) : fs;
+    const [vs, fs, how] = SPECS[key], read = withFacts(fs, { ...how?.facts, ...(how?.light && { uSrcFlipY: '0.0', uSrcLinear: isLight ? '1.0' : '0.0' }) });
     told.set(name, [vs, isOneScale ? atOneScale(read) : read, how]);
   }
   return told.get(name);
@@ -324,10 +324,12 @@ export function installPrograms(ctx) {
 
   /** The first draws that a program which is there still owes `piece`, or any (null): no piece before asked it for such a picture (`rare`). */
   const undrawn = (key, piece, running = false) => (programs[key]?.drawn ? firstDrawsOf(ctx, [specOf(key)], { piece, running, ways: 'rare' })(0, programs[key]) : []);
-  /** One of them, a step in a frame, behind all that is owed, once a surface has been up for a second: for the next surface, print or level. They come unasked where a link holds no picture; not in a phone's line, nor in a browser that links in the page's own time (Firefox): there whoever has a use for one asks for it. False: there is none to make now. */
-  function bringSpared({ args }) {
+  /** One of them, a step in a frame, behind all that is owed, once a surface has been up for a second: for the next surface, print or level. They come unasked where a link holds no picture; not in a phone's line, nor in a browser that links in the page's own time (Firefox): there whoever has a use for one asks for it. False: there is none to make now. (`isAskedAlone`: nothing unasked.) */
+  function bringSpared({ args }, isAskedAlone = false) {
     if (gone() || !spared.size || args?.seeding) return false;
-    const isTime = ctx.hasParallelCompile && theLinks.isBeside() && ctx.rendersSinceDomain >= UNASKED_AFTER && !ctx.handNear('else'), key = [...spared].find((one) => (isTime && !onAsking.has(one)) || wanted.has(one));
+    const isTime = !isAskedAlone && ctx.hasParallelCompile && theLinks.isBeside() && ctx.rendersSinceDomain >= UNASKED_AFTER && !ctx.handNear('else');
+    // (another chart of the plane is about to be asked for while a hand is at their list: forViews has the rest)
+    const isNear = (one) => one === 'displayEP' && ctx.currentDomain?.kind === 'E' && ctx.handNear('views'), key = [...spared].find((one) => (isTime && !onAsking.has(one)) || wanted.has(one) || isNear(one));
     // (the display's whole texts are linked by then, so that who asks waits for their first draws alone: those are the longest of all, and a picture stands for each)
     if (!key) {
       const next = isTime ? [...spared].find(isToBegin) : null;
@@ -395,7 +397,7 @@ export function installPrograms(ctx) {
   function forViews() {
     const d = ctx.currentDomain;
     if (d?.kind !== 'E' || !ctx.handNear('views')) return [];
-    return ['displayEP', ...new Set(euclidChartsFor(typeOf(d)).flatMap((chart) => alsoFor(d, chart, false)))].filter((key) => lacks(key) && mayComeAhead(specOf(key)));
+    return [...new Set(euclidChartsFor(typeOf(d)).flatMap((chart) => alsoFor(d, chart, false)))].filter((key) => lacks(key) && mayComeAhead(specOf(key)));
   }
 
   /** One that a step waits for, null while it is being made. One that the card will not have is thrown: who asks then knows that there is nothing to wait for. */
@@ -638,13 +640,11 @@ export function installPrograms(ctx) {
     if (kind !== 'H' && kind !== 'E') return true;
     if (compilingCoreJobs.has(kind)) return false;
     const needed = corePending.filter((it) => it.kind === kind), use = useOf(piece), isKnown = found === use, left = [];
-    // (does the piece that is up go over from the display's short text to the whole one, as another chart of the plane is asked for? That is all that this picture waits for)
-    const isTurned = !needed.length && piece === ctx.currentDomain;
+    // (is this one with cusps after a plain one, or another chart of the plane, that the display's short text will not do for? Then all three of the whole ones are waited for, and nothing else that would come under it. The picture before stands until they are there, as before any other surface)
+    const isWhole = !isKnown && !needed.length && onAsking.size > 0 && needsWhole(piece);
     if (!isKnown) {
       // (what no first picture before had a use for, and this one has: a surface that keeps its places after ∗238c, and that one itself, which is drawn by the program of a picture that moves as it stands too, straight into the picture that is shown.
       //  The swirl of the Fluid after the Jets is not waited for: fluid-gl-step.js, solveFlow)
-      // (and one with cusps after a plain one, or another chart of the plane: all of the display's whole texts, where it was a short one so far. The picture before stands until they are there, as before any other surface)
-      const isWhole = needsWhole(piece) && onAsking.size > 0;
       for (const key of PLAIN[kind]) if ((owed.has(key) || spared.has(key)) && lacks(key) && (use(key) || (isWhole && key === 'displayHFastP')) && !drawnBy(key, piece)) needed.push(lazyPending.find((it) => it.key === key) || { key, st: null });
       if (use('displayHFastP')) left.push(...undrawn('displayHFastP', piece));
     }
@@ -655,7 +655,7 @@ export function installPrograms(ctx) {
     }
     // (the far part's only where a film waits for it. Else the steps ask for it, one program in a frame: with these the change of surface under Play
     //  began four or five in its own, where two is the most that a running picture may)
-    if (!isTurned) for (const key of alsoFor(piece, ctx.lastRenderChart, ctx.farOn && !!turnFor(piece))) if (lacks(key) && use(key)) needed.push(lazyPending.find((it) => it.key === key) || { key, st: null });
+    if (!isWhole) for (const key of alsoFor(piece, ctx.lastRenderChart, ctx.farOn && !!turnFor(piece))) if (lacks(key) && use(key)) needed.push(lazyPending.find((it) => it.key === key) || { key, st: null });
     for (const list of [corePending, lazyPending]) for (const it of needed) if (list.includes(it)) list.splice(list.indexOf(it), 1);
     const keys = needed.map((it) => it.key), specs = keys.map((key) => specOf(key)), ended = () => { compilingCoreJobs.delete(kind); }, own = firstDrawsOf(ctx, specs, { piece });
     compilingCoreJobs.set(kind, beginBatch(kind, specs, {

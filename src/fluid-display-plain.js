@@ -6,7 +6,6 @@
 //
 // A fact that does not hold paints a wrong picture. So what the facts are about is found out once for a picture (choosePlain, chooseFlatPlain), and what the programs are told of it goes by that. The tests' cards refuse a draw that is told another value than its text has (test/_gl-mock.js, tools/lib/page-twin/card.mjs).
 
-import { withFacts } from './gl-utils.js';
 import { DISPLAY_VS, DISPLAY_H_FAST_FS, BAKE_DISPLAY_UV_FS, DISPLAY_CACHED_H_FS, DISPLAY_E_FS } from './fluid-shaders-display.js';
 import { PLANE_ID } from './chart-ids.js';
 
@@ -20,13 +19,13 @@ const FAR = { uDeepAxis: 'vec4(0.0, 1.0, 0.0, 0.0)', uHypChildParams: 'vec2(0.0)
 const PLANE = { uEuclidChart: '0', uChildRect: 'vec4(0.0)', uChildDyeRes: '0.0', uChildStarGain: '0.0', uReliefRead: '0.0' };
 
 /**
- * Each under the name of the whole one that it stands in for. `left`: how much of its text a card builds, by what the first draws of the two take on an M4: how long a program will take is told by its length (first-draw.js). (The one that finds the pixels' places knows nothing of the view: it does for a zoom as well.)
+ * Each under the name of the whole one that it stands in for, with its `facts` (fluid-gl-compile.js, specFor, writes them in). `left`: how much of the text a card then builds, by what the first draws of the two take on an M4, for how long a program will take is told by its length (first-draw.js). (The one that finds the pixels' places knows nothing of the view: it does for a zoom as well.)
  */
 export const PLAIN_PROGRAMS = {
-  bakeDisplayUvP: [DISPLAY_VS, withFacts(BAKE_DISPLAY_UV_FS, PIECE), { wall: true, into: 'uv', left: 0.7 }],
-  displayCachedHP: [DISPLAY_VS, withFacts(DISPLAY_CACHED_H_FS, { ...PIECE, ...FAR }), { into: 'shown', left: 0.3 }],
-  displayHFastP: [DISPLAY_VS, withFacts(DISPLAY_H_FAST_FS, { ...SHARP, ...PIECE, ...FAR }), { wall: true, into: 'shutter', left: 0.4 }],
-  displayEP: [DISPLAY_VS, withFacts(DISPLAY_E_FS, { ...SHARP, ...PLANE }), { into: 'shutter shown', atRest: 'shown', moving: 'shutter', left: 0.3 }],
+  bakeDisplayUvP: [DISPLAY_VS, BAKE_DISPLAY_UV_FS, { facts: PIECE, left: 0.7, wall: true, into: 'uv' }],
+  displayCachedHP: [DISPLAY_VS, DISPLAY_CACHED_H_FS, { facts: { ...PIECE, ...FAR }, left: 0.3, into: 'shown' }],
+  displayHFastP: [DISPLAY_VS, DISPLAY_H_FAST_FS, { facts: { ...SHARP, ...PIECE, ...FAR }, left: 0.4, wall: true, into: 'shutter' }],
+  displayEP: [DISPLAY_VS, DISPLAY_E_FS, { facts: { ...SHARP, ...PLANE }, left: 0.3, into: 'shutter shown', atRest: 'shown', moving: 'shutter' }],
 };
 /** They, by the kind of surface. */
 export const PLAIN = { H: ['bakeDisplayUvP', 'displayCachedHP', 'displayHFastP'], E: ['displayEP'] };
