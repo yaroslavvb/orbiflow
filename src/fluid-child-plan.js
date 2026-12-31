@@ -463,8 +463,9 @@ export function computeSphereChildPlan(chart, { W = 800, H = 600, zoom = 1, peir
   ];
 
   // (`most`: as far as the picture reaches where a sheet is smallest, in the middle of the ball's two faces, by its even scale. Until Thu 31 Dec 2026 a sheet's window had that side at every place, so that it did not leap as a hand slid the sheet past a corner of Peirce's square. But at half of the places the picture shows
-  //  three quarters as much of the ball there, or less: near by they had 3.2 px of the screen to a texel for 2.4. Now it goes from place to place as the window is laid anew, a little each time: fluid-sphere-zoom-gl.js, syncWindow)
-  const most = sheet ? (0.5 * Math.max(W, H)) / Math.max(10, 2 * g.S * sheet.evenScale) : Infinity, far = Math.min(most, reaches(on, isWorn ? BORDER : SIDES, Lscr, e1Scr, e2Scr));
+  //  three quarters as much of the ball there, or less: near by they had 3.2 px of the screen to a texel for 2.4. Now it goes from place to place as the window is laid anew, a little each time: fluid-sphere-zoom-gl.js, syncWindow. By a corner it stays at half of the most: a fifth of it is all that is seen there, and
+  //  most of the ink in so small a window has come in over its side, from the ball's own cube. The picture was a fifth softer so than with the large window)
+  const seen = reaches(on, isWorn ? BORDER : SIDES, Lscr, e1Scr, e2Scr), most = sheet ? (0.5 * Math.max(W, H)) / Math.max(10, 2 * g.S * sheet.evenScale) : seen, far = Math.max(most / 2, Math.min(most, seen));
   // (whole as far as that. Until Thu 31 Dec 2026 a pane's window went only .04 past it: at two zooms of three a strip along the left and the right side of the picture was the ball's own ink, or half of it, up to a seventh of the way in)
   let wantHalfR = Math.max(far / SPHERE_WIN_OPAQUE, isWorn ? far + ROOM : 0);
   // (a figure reads its picture along both sides of a seam, and the two may lie far from one another in it: over a part of that a window ends in a line across the figure)
