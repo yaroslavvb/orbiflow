@@ -7,11 +7,12 @@
 //
 //   const read = createPrintMeter()
 //   read(sample, W, H) -> { ppt, worstPpt } | null
-//        sample: { vp, corners, stride, frame, size, fine }: the camera; the corners of the figure's mesh as they stand, so many
+//        sample: { vp, corners, stride, frame, size, fine, texels }: the camera; the corners of the figure's mesh as they stand, so many
 //        numbers to each; the frame the pass draws (torus-print.js, updateRoll); the picture's side, texels; and, at rest, the
 //        sharp pictures that it is read off in the place of that one, each as large (fine-coat.js). W, H: the canvas,
 //        px. ppt: over the figure in sight, by area, across the way a texel is stretched most; worstPpt: 19 parts in 20 of it
 //        are under that (its few most stretched triangles say nothing of what an eye sees)
+//        texels: [across, down], of a picture that has not as many to a unit the one way as the other: the sharp one of a flat shape at rest (flat-coat.js)
 //        laid: how often the stage has laid the mesh whose corners these are: another figure's stood there for the first look at a surface that came after the donut, and what that said (156 px to a texel, on ff) stayed until
 //        the eye moved
 //        ink: { piece, side, toPiece(view) }, of a flow, whose picture is made of ink on a grid of its own over one piece of the surface (fluid-domain.js), `side` texels a side: toPiece is the motion from the picture that is seen
@@ -68,11 +69,11 @@ const SEEN = 700;
  * Where corner i of the closed mesh is read, in texels, into two numbers of `out` from o on; `k`: the first of the three numbers of its place, where it is read off a near copy (or, at rest, off one of the sharp pictures, `lens` times nearer).
  * (Under a slider each picture asks it of two thousand corners: a list for each of them took a tenth of the script. Wed 30 Dec 2026)
  */
-function reader({ shape, near, view, cell }, size, uv, fine) {
+function reader({ shape, near, view, cell }, size, uv, fine, texels) {
   const V = shape.view;
   // (a picture that is no square has as many texels as one of `size` a side: torus-print.js, laid by its `sides`)
-  const { reach = 0, lens = 1, sides: [across, down] = [1, 1], aside: [ax, ay] = [0, 0] } = cell || {}, wide = 0.47 * lens;
-  if (!isDiscShape(shape.id)) return (out, o, i) => { const u = uv[2 * i], v = uv[2 * i + 1]; out[o] = size * across * (V[0] * u + V[1] * v + V[2]); out[o + 1] = size * down * (V[3] * u + V[4] * v + V[5]); };
+  const { reach = 0, lens = 1, sides: [across, down] = [1, 1], aside: [ax, ay] = [0, 0] } = cell || {}, wide = 0.47 * lens, [W, H] = texels ?? [size * across, size * down];
+  if (!isDiscShape(shape.id)) return (out, o, i) => { const u = uv[2 * i], v = uv[2 * i + 1]; out[o] = W * (V[0] * u + V[1] * v + V[2]); out[o + 1] = H * (V[3] * u + V[4] * v + V[5]); };
   const laid = (out, o, X, Y, w) => {
     let x = X / w, y = Y / w;
     const r = reach > 0 ? Math.hypot(x, y) : 0;
@@ -99,8 +100,8 @@ function inkUnder({ piece, side }, q) {
 /** So many numbers there are to a triangle: its three corners, the three places they are read at, and the three that their ink has. */
 const EACH = 15;
 /** Some of the triangles: so many numbers of them, laid into `list`, or into a longer one. (With no ink to be asked for its places are all one) */
-function take({ frame, size, fine, ink }, list) {
-  const { shape, near, view } = frame, { uv, tri } = shape.mesh.at(1), at = reader(frame, size, uv, fine), step = 3 * Math.max(1, Math.round(tri.length / 3 / SEEN)), parts = fine ? fine.parts : near ? near.parts : [{ first: 0, count: tri.length }];
+function take({ frame, size, fine, ink, texels }, list) {
+  const { shape, near, view } = frame, { uv, tri } = shape.mesh.at(1), at = reader(frame, size, uv, fine, texels), step = 3 * Math.max(1, Math.round(tri.length / 3 / SEEN)), parts = fine ? fine.parts : near ? near.parts : [{ first: 0, count: tri.length }];
   const need = EACH * parts.reduce((n, p) => n + Math.ceil(p.count / step), 0), out = need > list.length ? new Float64Array(need) : list;
   let much = 0;
   /** Where a triangle of a flat or a round sheet has its ink, in texels as wide as they are in the middle of it. */

@@ -208,6 +208,7 @@
     "src/film-store.js": "fluid",
     "src/film-wire.js": "fluid",
     "src/first-draw.js": "fluid",
+    "src/flat-coat.js": "sphere3d",
     "src/flat-law.js": "pane",
     "src/flat-marks.js": "pane",
     "src/flat-weave.js": "pane",

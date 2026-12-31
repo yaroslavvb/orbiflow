@@ -506,16 +506,20 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     tileDirty = true;
     if (quietly) unseen = true; else request();
   };
-  let tileWidth = 0, tileHeight = 0, tileSide = 0, fluidInk = false, tileLate = null;
+  // (isLaid: it is one that has been laid in parts, and has not as many px to a unit the one way as the other)
+  let tileWidth = 0, tileHeight = 0, tileSide = 0, fluidInk = false, tileLate = null, isLaid = false;
   S.setTorusTile = (source, w = source?.width, h = source?.height) => {
     tileWidth = source ? Math.min(source.width, w) : 0;
     tileHeight = source ? Math.min(source.height, h) : 0;
-    tileSide = source ? Math.sqrt(source.width * source.height) : 0;
+    tileSide = source ? Math.sqrt(source.width * source.height) : 0; isLaid = false;
     fluidInk = fluidTile(source);
     // (veiled: nobody sees the figure, and under the Jets each picture was sent to the card all the same, with its mipmaps, until Wed 23 Dec 2026. The
     //  canvas keeps its picture, and is taken as the veil lifts, below. The fluid's own does not, and is taken at once)
     if (veiled && uploadTorus && source && !fluidInk) tileLate = source; else takeTile(source);
   };
+  /** A picture that is laid in parts (flat-coat.js), `it`: the k-th of them, a canvas that lies there from x and y on;  and it is worn, all of it, until the next one comes by setTorusTile. */
+  S.layTile = (k, canvas, x, y, it) => { if (ensureGl() && uploadTorus) uploadTorus.lay(k, canvas, x, y, it.wide, it.high); };
+  S.wearLaid = ({ wide, high }) => { if (!uploadTorus?.laid()) return false; recolours = null; tileWidth = wide; tileHeight = high; tileSide = Math.sqrt(wide * high); return (isLaid = true); };
   // ---- what stands there takes another look, and another place
   // (kept: the last picture of before, the box it was drawn for, where the figure stood in it, how the open tile lay there if it was one, the eye it was seen by, and since when it goes. moves: from where the figure goes to its place, and since when.
   // stands: where it was in the last picture, on the page)
@@ -810,7 +814,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     // (on the plane one repeat fills the picture, and of a flow that has as many texels as its sides are long: 1120 by 2520 of o. In the disc and on the globe the picture is of all of it, and square)
     if (last?.lay) { const { lies, frame } = last.lay; return { lies, frame, size: lies.kappa ? tileSide : tileWidth, high: lies.kappa ? tileSide : tileHeight }; }
     // (not before its own mesh is laid: until then the corners are those of the figure before)
-    return cam && !meshDirty && foldedPrint(torusUnfold) && !torusUnfold.shape.opens && torusUnfold.shape.id === S.pose?.model && fig.pn > 0 ? { vp: cam.VP, laid: meshLaid, corners: fig.pverts, stride: STRIDE / 4, frame: torusUnfold, size: tileSide, fine: sharp?.sound(torusUnfold.fine?.pictures.length ?? Infinity) ? torusUnfold.fine : null } : null;
+    return cam && !meshDirty && foldedPrint(torusUnfold) && !torusUnfold.shape.opens && torusUnfold.shape.id === S.pose?.model && fig.pn > 0 ? { vp: cam.VP, laid: meshLaid, corners: fig.pverts, stride: STRIDE / 4, frame: torusUnfold, size: tileSide, ...(isLaid && { texels: [tileWidth, tileHeight] }), fine: sharp?.sound(torusUnfold.fine?.pictures.length ?? Infinity) ? torusUnfold.fine : null } : null;
   };
   /** css px of a world point, and its depth along the view; null behind the eye */
   function project(p) {
