@@ -372,7 +372,7 @@ export function attachPatternGestures(
   const SWIPE_STEER_PX = 52, SWIPE_COH_PX = 35, SWIPE_GAP_MS = 250, SWIPE_DECAY_PX = 120;
   let swipeSeq = 0;
   const swipeTrack = { seq: 0, kind: 'none', netX: 0, netY: 0, dirX: 0, dirY: 0, px: 0, dir: null, steering: false, at: -1e9 };
-  /** A swipe that a wall has refused, which way it went (x to the right, y up), and until when what comes the same way in one stream with it is taken for its coast, ms: a system plays one on for about so long. */
+  /** A swipe that a wall has refused, which way it went (x to the right, y up), and until when what comes that way in one stream with it, or less than 60 degrees aside, is taken for its coast, ms: a system plays one on for about so long. */
   const PLAYS_ON = 1000;
   let walled = null;
   const clearSwipeTrack = () => {
@@ -1268,7 +1268,7 @@ export function attachPatternGestures(
     swipeTrack.at = when;
     const mx = -dx, my = D.lockY ? 0 : dy, st = Math.hypot(mx, my);
     // (fingers that go another way are heard at once)
-    if (walled && !(walled.seq === swipeTrack.seq && when < walled.until && mx * walled.x + my * walled.y > 0)) walled = null;
+    if (walled && !(walled.seq === swipeTrack.seq && when < walled.until && mx * walled.x + my * walled.y > 0.5 * st * Math.hypot(walled.x, walled.y))) walled = null;
     if (walled) return;
     if (st > 0) {
       swipeTrack.px += st;

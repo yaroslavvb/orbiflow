@@ -49,7 +49,9 @@ test('and only then: without Play a flick into the cusp runs on for as long as e
 test('what a trackpad plays on of a swipe that the wall has refused is not heard; fingers that go another way are, at once', () => {
   const S = under('23i'); swipe(S, 60, 1, 40); const goes = () => Math.hypot(...S.ways.at(-1)), own = goes();
   assert.ok(own < 8, `the swipe is over: ${own.toFixed(1)} px a picture, Play's own`);
-  // (the other way: ten pictures of a new hand on the pad in the same stream of events)
-  const n = S.ways.length; swipe(S, 240, 1, 10); const out = Math.max(...S.ways.slice(n).map((v) => Math.hypot(...v)));
-  assert.ok(out > 12, `fingers that go back out: ${out.toFixed(1)} px a picture`);
+  // (another way: ten pictures of a hand on the pad in the same stream of events, back out, and along the wall)
+  for (const deg of [240, 150, 330]) {
+    const R = under('23i'); swipe(R, 60, 1, 40); const n = R.ways.length; swipe(R, deg, 1, 10); const out = Math.max(...R.ways.slice(n).map((v) => Math.hypot(...v)));
+    assert.ok(out > 12, `fingers that go at ${deg} degrees after it: ${out.toFixed(1)} px a picture`);
+  }
 });
