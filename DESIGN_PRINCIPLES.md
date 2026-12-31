@@ -1210,7 +1210,7 @@ Settled by a later note, and kept here because the earlier one is still in the r
 - **Shall a dot lead the picture over on the disc and the planes too? Answered.** Asked: "If you press a dot on Play's dial a little late, on the disc or a plane, the next centers pass beside the middle. Mini moves the picture over so they pass through it. Should the full app do the same?"; typed, Wed 30 Dec 2026, 14:49: *"yes to
   both"* (Hub #661). So it does (`src/play-onto.js`; `test/play-onto.test.js`): wherever a dot of the dial leads from center to center, the press leads the picture over to its way, as on a ball since Tue 29 Dec and as Orbiflow Mini does everywhere: *"they both bloom in the center of the screen"* (27 Dec, of `∗642`).
 - **At speed 2, 4 or 8, shall the print go faster too?** (Wed 30 Dec 2026, Hub #661.) The speed on Play's card changes how fast Play goes, and the print keeps its own clock. So at 4 the next center comes after a quarter of the period, and only every fourth is open, always the same ones. If the print went four times as fast each would be, as at speed 1. Then its jets
-  would flash and stream four times as fast as well, which takes four steps of the fluid for one (or one as long as four, which is another picture), and the print would change its pace with every other speed, and as Play stops. Not built.
+  would flash and stream four times as fast as well, with four steps of the fluid to a picture in place of one, or longer ones, which make another picture; and the print would change its pace with every other speed, and as Play stops. Neither built nor tried.
 
 ## How this was counted
 
