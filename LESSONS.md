@@ -1018,6 +1018,10 @@ Principle 1 says what a new print must pass. These bit each time one was added.
   crest comes to the mirror at once. Either way the tiles stand outlined. So each color is a field of its own over the whole surface, and so are the waves of the copies that run backwards, and a wall exchanges them: they pass
   through one another. And a look adds what the colors give. One that picks the strongest at a place draws the mirror again. An offset of half a period on a mirror does the same with no color at all, for a field is its own opposite there
   (found by a reader: the sweep had asked only of mirrors that change colors or turn time round). So a new law is asked first where a place is carried onto itself, and what that makes of the value there.
+- **Several moments of one standing wave, shown at once, are a picture that stands** (the Waves with a beat that moves the colors on, Thu 31 Dec 2026). Each color shows the one field so many beats later, and what one color leaves dark the next
+  one lights: from three colors on the Pool was one net that never moved and only changed its colors, and between its lines lay cells of one color, which look like tiles. So each color has its net for its own beat alone, and there are two waters, half a
+  beat apart. For the same reason a wave longer than a piece is a board of cells under a law that changes the colors at every wall: there a slider must not lengthen it as far as elsewhere (`longerBy`, `src/fields.js`). Look at such a law at both ends of
+  every slider, and at the surfaces with the most mirrors.
 - **What is dimmed or let go out near a wall must depend on nothing that the wall changes.** The Pool's light was dimmed by how many texels wide a cusp is at a place, and by the texels about it: both change across the piece, and
   the walls showed as spokes. By the height up the cusp, which every symmetry keeps, there are none.
 - **The texels beside a piece are found by rings about it**, and not by how far each lies beyond it on its way out of the middle. A wall in a corner of 30° runs nearly that way: there the next texel but one was nobody's, read as nothing,

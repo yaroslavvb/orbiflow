@@ -158,14 +158,14 @@ html.no-topline .fps-row { display: none; }
 .print-pair > [data-print="clocks"][aria-checked="true"] .print-anim-ico { color: var(--accent); }
 :where(.print-menu[data-all="1"]) .print-pair > .print-opt[aria-checked="true"] { box-shadow: inset 0 0 0 1.5px var(--accent); border-radius: 7px; }
 /* (in the short list the Clocks are a line like the others, with a tick for a sign that they are on. Where the lines stand
-   two to a row, and the print in front makes five of the four, the first has a row to itself) */
+   two to a row and there is an odd number of them, five as a rule, the first has a row to itself: page-print-menu.js. By the list's own name, for that has to win over what a phone on its side and a rosette say of its lines) */
 .print-menu:not([data-all="1"]) .print-pair { display: contents; }
 .print-menu[data-all="1"] [data-print="clocks"] > .print-chk, .print-menu:not([data-all="1"]) .print-anim-ico { display: none; }
 /* (and where the Scrolls are in front, and so in the short list too, it has its sign there as well, in the tick's place: "Scrolls" and "Swirls",
    its name since Mon 28 Dec 2026, are one word at a glance) */
 .print-menu:not([data-all="1"]) [data-print="scrolls"]:not([hidden], [data-away="1"]) + [data-print="clocks"] > .print-anim-ico { display: inline-grid; width: 14px; color: var(--muted); }
 .print-menu:not([data-all="1"]) [data-print="scrolls"]:not([hidden], [data-away="1"]) + [data-print="clocks"] > .print-chk { display: none; }
-.print-menu:not([data-all="1"]):has(.print-opt[data-more="1"][data-away="0"]) .print-opt[data-print="jets"] { grid-column: 1 / -1; }
+#print-menu:not([data-all="1"]) .print-opt[data-wide="1"] { grid-column: 1 / -1; }
 @media (pointer: coarse) { .print-opt { min-height: 40px; font-size: 15.5px; } .print-menu { gap: 0; } }
 @media (hover: hover) { .print-opt:hover { background: var(--card); } }
 .print-opt:active { background: var(--card); }
@@ -351,6 +351,8 @@ html[data-tabbed] :is(#stage3:has(> #c3:focus-visible), #stage2:has(> #p2:focus-
      the lowest window alone: data-tight, print-menu-place.js. The one in front is told by its ground and its rim, and its tick stands in the corner) */
   .print-menu { --prints-forms: 3; --foot: 6px; }
   .print-menu[data-tight] { grid-template-columns: repeat(auto-fit, minmax(74px, 1fr)); gap: 3px 4px; padding: 3px 8px; --foot: 3px; }
+  /* (the short list in one row, the five and the print in front with them: in Spacesheep's frame the phone has no room for two) */
+  .print-menu[data-tight]:not([data-all="1"]) { grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); }
   .print-menu[data-tight] .print-opt { position: relative; grid-column: auto !important; padding: 0 2px; gap: 4px; font-size: 14px; }
   .print-menu[data-tight="3"] .print-opt { min-height: 36px; }
   .print-menu[data-tight] .print-name { flex: 0 1 auto; }

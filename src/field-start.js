@@ -2,7 +2,7 @@
 // costs time, still water with its stir, or a seed of noise. Each color has a field of its own, a tile of the picture beside those of the others. Pure: no DOM, no WebGL.
 
 import { apply3, clamp, invIso, mul3 } from './gl-math.js';
-import { farOf, placeOf, pointOf, toMiddle, unitAt } from './field-piece.js';
+import { farOf, homeOf, placeOf, pointOf, toMiddle, unitAt } from './field-piece.js';
 
 const TAU = 2 * Math.PI, I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
@@ -25,6 +25,15 @@ export function stirsOf(P, sources, { wave, colorOf, bySide = false }) {
     const d = Math.min(BESIDE.wave * wave, BESIDE.next * next, BESIDE.middle * farOf(kind, s.x, middle)), r = kind === 'E' ? d : kind === 'H' ? Math.tanh(0.5 * d) : Math.tan(0.5 * d);
     return { ...base, x: apply3(invIso(kind, T), pointOf(kind, r * Math.cos(a), r * Math.sin(a))) };
   });
+}
+
+/**
+ * A second place for the water of a surface that has one source alone, a torus or a strip, for the `n`th stir there. It is the center of nothing. About a source every wave is the same on either side of it, so over a slide that costs half a period it
+ * is its own opposite half way to the next one, and nothing there for good: a straight frame round every tile, with a board of cells in it where the colors change too. The second is three fifths as strong, and a quarter of the period later.
+ */
+export function besideOf(P, stir, n) {
+  const { kind } = P, T = toMiddle(kind, stir.x), a = 0.23 + 0.16 * (n % 2), b = 0.37 - 0.24 * (n % 2), d = Math.hypot(a, b) * P.size, r = kind === 'E' ? d : kind === 'H' ? Math.tanh(0.5 * d) : Math.tan(0.5 * d), way = Math.atan2(b, a);
+  return { ...stir, x: homeOf(P, apply3(invIso(kind, T), pointOf(kind, r * Math.cos(way), r * Math.sin(way)))).x, tip: null, arms: 0, late: stir.late + 0.25, much: 0.6 };
 }
 
 /** So many images of the stirs are looked at, at the most. */
@@ -229,7 +238,7 @@ function aboutTips(P, sources, { w, h, x0, y0, dx }, each) {
 
 /**
  * The Pool's stir on the grid, a tile for each color and way, and still water. At each place a drop, `wide` in the surface's measure, or a paddle that turns about it, with as many arms; `late` by a part of the period. The waves of a
- * copy whose time runs backwards are of the other way (field-equations.js). `pins`: the stir, and how much more than elsewhere the water loses there at a step (or, below nothing, how much it is smoothed: aboutTips): down a cusp or a funnel, where the texels are too few for a wave, or the
+ * copy whose time runs backwards are of the other way (field-equations.js). `much`: how strong a stir is, 1 where it does not say. `pins`: the stir, and how much more than elsewhere the water loses there at a step (or, below nothing, how much it is smoothed: aboutTips): down a cusp or a funnel, where the texels are too few for a wave, or the
  * piece is one or two of them wide and they tell one another, it runs out as on a beach; and how much its light is dimmed there, for by its second slope so few texels tell a wave badly, and the walls
  * showed as spokes. (Without the first the water of a cusp between two mirrors rose without end.)
  */
@@ -245,7 +254,7 @@ export function stirOf(P, stirs, G, { wave, wide, tiles, ways, sides = 1, source
       if (map[4 * (j * w + i) + 3] < 0) continue;
       const q = pointOf(kind, x0 + (i + 0.5) * dx, y0 + (j + 0.5) * dx), d = q ? farOf(kind, q, x) / wide : 9;
       if (d > 4.5) continue;
-      const y = F ? apply3(F, apply3(back, q)) : null, a = a0 + (F ? s.arms * Math.atan2(y[1], y[0]) : 0), much = Math.exp(-0.5 * d * d) * (F ? Math.min(3, d) ** Math.min(3, Math.abs(s.arms)) : 1), o = 4 * (j * W + tile * w + i);
+      const y = F ? apply3(F, apply3(back, q)) : null, a = a0 + (F ? s.arms * Math.atan2(y[1], y[0]) : 0), much = (s.much ?? 1) * Math.exp(-0.5 * d * d) * (F ? Math.min(3, d) ** Math.min(3, Math.abs(s.arms)) : 1), o = 4 * (j * W + tile * w + i);
       pins[o] += much * Math.cos(a); pins[o + 1] += much * Math.sin(a);
     }
   }

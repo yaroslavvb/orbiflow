@@ -38189,3 +38189,55 @@ New are four files of tests, a test more in two others, and two browser sections
 **Not tried.** His devices, Safari.
 
 **Waiting for his look** · the iPad or the phone: [`23∞` in the Swirls on the Surface](https://yaroslavvb.github.io/orbiflow/#k=23i&print=clocks&tab=surface), and [`∗532`](https://yaroslavvb.github.io/orbiflow/#k=*532&print=clocks&tab=surface).
+
+## Thu 31 Dec 2026, 11:16, typed · "add it to the short list … and also add the coupled tab" · p-6d07219c-1231-1116 · The Waves stand in the short list of layers, and a beat moves their colors on · Hub #692
+
+> Yes, add it to the short list of layers as well, and also add the coupled tab.
+
+(His answer to the question whether the Waves should stand in the short list, asked with their release that morning: p-6d07219c-1230-2130, above.)
+
+**Class.** The first: the list in both of its forms, on every surface and every screen, and what a press of it waits for. The second: every print that goes by rounds has the third tab of "Time + Color" (n-1228-182757), so the Waves need rounds, in every equation, under every assignment that the tab can make, at every size of the waves.
+
+**Built, the list.** A press on the Layers key shows Jets, Waves, Swirls, Weave and Quotient. Where the lines stand two to a row, on a phone, the first of an odd number has a row to itself; in Spacesheep's frame, where the phone has no room for three rows, all of them stand in one. The equation and the two other sliders stay behind the long press, as the Jets' own do. The Waves' programs are made as the list opens, in either form: their first picture is there 45 to 414 ms after the click on his laptop, in a browser that never saw them, with no beat over 47 ms.
+
+**Built, the tab.** Time + Color has Color, Time and Coupled over the Waves too. With Advance on, a beat later every color is the next one: what was blue is red, everywhere at once. The whole round is as many beats of 6 s as it takes until the first color is back, as with the Jets (12 s for two colors; his word of 29 Dec: *"keep that"*).
+
+**How.** The colors that a beat carries into one another are one field, a family, read at as many moments as it has colors (`familiesOf`, [`src/field-piece.js`](src/field-piece.js)). A wall may hand a family over some beats behind what its offset says. So the law holds in every copy, whatever is on beside the step, and the card has less to do than with a field for each color. A law is told by the colors that are really there: four that go on by two, on a surface that changes none by one, are two, in the inks that they have of four.
+
+| | what is seen with a beat |
+| --- | --- |
+| **Pool** | two waters, one up as the other goes down; each color has its net while its beat lasts |
+| **Quantum** | the lace comes up in one color after the other |
+| **Crystal** | the gems that crowd a center go out in turn, each in its color, with the gold between them |
+| **Spirals** | every ring that runs out is of the next color; a spiral has an arm for each |
+| **Storm** | what is up is of one color and what is down of another |
+
+**No tile is drawn** (his rule of 30 Dec: *"I want to avoid the visible boundary that defines fundamental domain"*). What broke it on the way, and went:
+
+- One water for the Pool, lit in every color at once: from three colors on it was one net that stood and only changed its colors, with cells that looked like tiles. Light that goes round once a beat over that one water: each cell was one flat color, tiles again.
+- On a torus and a strip, which have one source of waves, every wave is its own opposite half a slide away, and nothing there for good: a bright straight frame round every tile, with a board of blue and orange cells in it. There each water is stirred at a second place as well, that is the center of nothing (`besideOf`, `src/field-start.js`), and the waves are a quarter shorter. An assignment of time alone, live since that morning, had the same frames, and is mended with it.
+- With the waves at twice their length the rings of the Spirals came to every mirror of `∗22222` at once and drew it, and the Pool's nets every wall of `iiii`. Under a beat the slider of the size goes to 1.4 times, in every equation (`longerBy`, `src/fields.js`).
+- With six or eight colors that go on by two the edge of every piece of the torus stood in the Crystal as a row of forks: its colors take turns by the sum of their squares, which is another one on either side of a wall that hands a family over late. They do so by as many powers as there are beats now.
+
+And beside the tiles: the Pool on `oo` went dim as a whole with every beat, from 45 to 27 of a hundred in lightness, for a water answers its stir with a lag of its own; what is read of the second is turned until it is up as the first goes down (44 to 57 now). Where one mirror changes the colors and another turns time round the Quantum and the Storm were white; four fields to a color share the light of two. A small Crystal of eight colors was a gray disc; its gems fade by their own size.
+
+**How it was checked.**
+
+- *The law on the picture itself, in a browser:* a place shows what it showed a beat ago, in the other color: 0.1 to 2.6 of 255 off, in four equations, by itself and over mirrors that swap the colors too; and in the shaders' own text under nineteen kinds of assignment with a beat, all five looks, by day and by night.
+- *9,868 assignments by chance over the catalog,* 236,711 places: what each copy costs, against a reckoning of its own from the definition alone. None is wrong. And the Waves show the same color at the same moment in each copy as the Swirls do, in 3,938 of them.
+- *A real graphics card,* his laptop's while nobody sat there, the whole catalog in three sizes: 5,916 fields of the Pool and the Crystal as they stand now, under seven assignments with a beat to a surface, and 8,610 of all five equations before the last mends. Each comes to stand; six are at the edge of what the sweep lets pass (`2∗22`, `∗237`, and seven handles at the largest size), and by eye no wall shows there.
+- *Six readers,* each with a part: the law, the shaders, the state between two views, the page, the picture by eye, the numbers. They found twenty-one things, eighteen of them mended before anybody saw them. The worst: the board on the torus; the dimming on `oo`; the seam in the Crystal; the old inks that stayed after a press from four colors by two to two; and on a phone on its side the last line of the list stood beside a hole. What is left is in `QUEUE.md`, item 78: a press of another number of colors grows the field anew, though it is often the same one; the Storm's triangles on `632`; and an older loss of a press that falls into a slider's last picture.
+- *Random presses:* the built page played in plain Node with the tab in them, 1,160 walks: each ends on the field that its own link opens.
+- *Planted faults:* fourteen in the new code, one at a time; the unit tests notice all but one, which is none (every color a beat later is the same film). For one of them a test had to be made stricter first.
+- *His screens:* the short list in five windows and in the frame, by day and by night, with five lines and six. In Safari's engine, on a Mac, twenty coupled views at the iPad's size: all form and draw.
+- *What it costs:* 60 pictures a second at 3410 by 2164 on his laptop, in nine coupled views; no view of the Waves without a beat asks for more than its budget. Six coupled views have budgets of their own now, in the Jets and the Swirls too.
+
+**What he may miss.** The Storm on `632` with a color swapped over a turn is a board of blue and orange triangles at some moments, as `t2.1.0` is in gold and blue. Where time turns round, the Pool still goes lighter and darker with a beat, for the mirrors hold its phase. At the slider's far end the waves are longer without a beat than with one.
+
+**Found on the way.** On main itself two browser checks fail on his laptop's card that pass on the mini's: a slide by Alt far in on Riemann's sphere leaves the picture 2 to 14 levels of 255 beside where it was, in every print (`tools/check/pane/riemanns-sphere-ten-thousand-times-in-and-more.mjs`); and the Waves on the disc have 2.9 % less light in a blurred picture than in the sharp ones (`a-moving-picture-has-the-light-and-the-lines-of-the-one-at-rest.mjs`). `tools/check.mjs` took any option that it did not know for a setting and ran the whole suite, hundreds of browsers' worth, last on the Mac that is to have none of ours; it refuses such a call now.
+
+**Live** since Thu 31 Dec 2026, 14:23, in build 6c1972d, on both addresses.
+
+**Not tried.** His own hand on it, the iPads, the phones, Safari on them.
+
+**Waiting for his look** · the laptop: [the Pool on two handles, two colors](https://yaroslavvb.github.io/orbiflow/#k=oo&print=fields&tc=g0.1_c2); [on `23∞`, four](https://yaroslavvb.github.io/orbiflow/#k=23i&print=fields&tc=g0.1_c4); [the Spirals on `333`, a ring of each color after the other](https://yaroslavvb.github.io/orbiflow/#k=333&print=fields&eq=spirals&tc=g0.1_c3); [the Crystal on `632`, six colors by two](https://yaroslavvb.github.io/orbiflow/#k=632&print=fields&eq=crystal&tc=g0.2_c6.1.2).

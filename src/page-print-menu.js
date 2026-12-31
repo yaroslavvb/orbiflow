@@ -1,11 +1,12 @@
 // page-print-menu.js — the list of prints and its key: what stands in the list, how it opens and goes, and its arrow
 // keys. What a print has of its own to set, at the foot of the list, is print-settings.js.
 //
-// The list has two forms. A press on its key opens the short one: the Jets, the Clocks, the Weave and the Quotient, and
-// the print in front where that is another. A hold, the right button or an arrow key opens the long one, with every
-// print and the settings under them. His notes: Sun 20 Dec 2026, 11:41, "hide the less-used patterns behind the long
-// press"; Tue 22 Dec, 11:56, "the extra JETS controls should only appear on long press. … just jets, clocks, weave,
-// and fan". Which lines are the long list's alone is written on them (data-more, page.template.html).
+// The list has two forms. A press on its key opens the short one: the Jets, the Waves, the Clocks, the Weave and the
+// Quotient, and the print in front where that is another. A hold, the right button or an arrow key opens the long one,
+// with every print and the settings under them. His notes: Sun 20 Dec 2026, 11:41, "hide the less-used patterns behind the
+// long press"; Tue 22 Dec, 11:56, "the extra JETS controls should only appear on long press. … just jets, clocks, weave,
+// and fan"; and of the Waves, Thu 31 Dec, 11:16, "Yes, add it to the short list of layers as well". Which lines are the long
+// list's alone is written on them (data-more, page.template.html).
 
 import { afterTap, changeOver, createDrawer, dismissOutside, onKey } from './float-place.js';
 import { focusQuiet } from './pop-card.js';
@@ -57,6 +58,9 @@ function createPrintLines({ menu, foot }) {
       b.hidden = noPrintOn(m, kind);
       b.dataset.away = !whole && b.dataset.more === '1' && kind !== selected ? '1' : '0';
     }
+    // (where the short list stands two to a row, an odd one has its first line over both: page.css)
+    const up = shown();
+    for (const b of up) b.dataset.wide = !whole && up.length % 2 && b === up[0] ? '1' : '0';
     if (menu) {
       for (const pair of menu.querySelectorAll('.print-pair')) {
         pair.hidden = [...pair.querySelectorAll('.print-opt')].every((b) => b.hidden);
@@ -67,7 +71,7 @@ function createPrintLines({ menu, foot }) {
 }
 
 export function createPrintMenuUI(deps) {
-  const { $, page, closeViewsNote, hostFoot, getSkipLog, onSetPrint, onWholeList } = deps;
+  const { $, page, closeViewsNote, hostFoot, getSkipLog, onSetPrint, onList } = deps;
   const printPickBtn = $('print-pick'), printMenuEl = $('print-menu'), printRowsEl = $('print-rows'), printViscEl = $('print-visc');
   const lines = createPrintLines({ menu: printMenuEl, foot: printRowsEl });
   let printMenuOpen = false, whole = false, printTuning = null, formAt = '';
@@ -172,7 +176,7 @@ export function createPrintMenuUI(deps) {
     placePrintMenu();
     if (printDrawer.inPage()) printDrawer.open(begun);
     printPickBtn.setAttribute('aria-expanded', 'true');
-    if (whole) onWholeList?.();
+    onList?.();
     if (!wasOpen) getSkipLog()?.recordEvent('print-menu', { to: 'open' });
     if (focusItem) {
       const opts = lines.shown();

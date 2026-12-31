@@ -86,7 +86,7 @@ const nameOf = (g, set) => (set ? wordText(g.word).replace(/ /g, '') : g.name);
  *   getBase()  the surface's own domain for the fluid (not a kernel's), or null while there is none
  *   overlay    tc-over.js's overlay: show(M), hide()
  *   still()    it stands still (the Scrolls): the card has the colours alone, and no tab for time
- *   couples?() it goes by beats, each with a colour (the Jets and the Clocks: print-kinds.js, takesStep): the card has the tab Coupled as well
+ *   couples?() it goes by beats, each with a colour (the Jets, the Clocks and the Waves: print-kinds.js, takesStep): the card has the tab Coupled as well
  *   defer?(f, ms)  f is called between two pictures with the time it may take, `ms` at the most, and again after a later one
  *              as long as it returns true
  *   atRest?()  nothing on the page moves, and no hand has been on it for a while

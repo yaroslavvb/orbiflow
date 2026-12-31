@@ -25,15 +25,18 @@ void main() {
 
 /**
  * Of the Pool's water three things, one from another. POWER: how strong the waves of a place are, all of its colors together, times its size on the surface, and that size: the last level of its smaller copies has the mean. CREST: its
- * height, over that mean, the waves of both ways together, and its crests flatter than its slopes, by which the nets of light have cells. BEND: how it bends, in the surface's own measure, with a wave's as the unit: along the chart's two
+ * height, over that mean, the waves of both ways together, and its crests flatter than its slopes, by which the nets of light have cells. (Where a family has two waters each goes by its own mean, and the second is turned until it is up as the first
+ * goes down: POWER has the squares of both as well, whose mean says how much of a water stands, and in which phase. By their stirs alone, half a beat apart, they rose together on many surfaces, and the whole picture of oo brightened and dimmed with
+ * every beat. Half of an angle can be either of two: the cut lies where no surface that was looked at has it. Where time turns round the phase is the mirrors' own, and the water is left as it is.) BEND: how it bends, in the surface's own measure, with a wave's as the unit: along the chart's two
  * axes, and between them. (By the slope of the chart's unit: a flat piece's has none.)
  */
 const WATER_GLSL = `${GLSL_HEAD}uniform highp sampler2D uMap, uState, uPins;
-uniform sampler2D uPower;
 uniform vec4 uGrid;
 uniform ivec3 uTiles;
-uniform int uBacks;
+uniform int uBacks, uWaters;
 uniform float uWaves;
+vec2 turned(vec2 a, vec2 b) { return vec2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
+int waterOf(int tile) { return uWaters > 1 ? tile % uTiles.y * uWaters / uTiles.y : 0; }
 float unitAt(ivec2 t) { vec2 z = uGrid.xy + (vec2(t) + 0.5) * uGrid.z; return uGrid.w == 0.0 ? 1.0 : 2.0 / max(1e-3, 1.0 + uGrid.w * dot(z, z)); }
 // (of a color, and of the second of two sides the tiles after all of the first's: the light of either is a net of its own)
 vec2 heightOf(ivec2 t, int tile) {
@@ -44,20 +47,34 @@ vec2 heightOf(ivec2 t, int tile) {
 }
 `;
 const POWER_FS = `${WATER_GLSL}
-out vec4 o;
+layout(location = 0) out vec4 o;
+layout(location = 1) out vec4 oSquares;
 void main() {
   ivec2 t = ivec2(gl_FragCoord.xy);
-  float all = 0.0, unit = unitAt(t), own = texelFetch(uMap, t, 0).w > 0.5 ? 0.01 * unit * unit : 0.0;
+  float unit = unitAt(t), own = texelFetch(uMap, t, 0).w > 0.5 ? 0.01 * unit * unit : 0.0;
+  vec4 all = vec4(0.0), squares = vec4(0.0);
   int many = uTiles.y * uTiles.z / uBacks;
-  for (int c = 0; c < 16; c++) { if (c >= many) break; vec2 b = heightOf(t, c); all += dot(b, b); }
-  o = vec4(own * all / float(many), own, 0.0, 1.0);
+  for (int c = 0; c < 16; c++) { if (c >= many) break; vec2 b = heightOf(t, c); if (waterOf(c) < 1) { all.x += dot(b, b); squares.xy += turned(b, b); } else { all.z += dot(b, b); squares.zw += turned(b, b); } }
+  o = vec4(own * all.xyz * float(uWaters) / float(many), 1.0); o.y = own;
+  oSquares = own * squares;
 }`;
 const CREST_FS = `${WATER_GLSL}
+uniform sampler2D uPower, uSquares;
+const float CUT = 2.44;
 out vec4 o;
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
-  vec2 b = heightOf(ivec2(p.x % uTiles.x, p.y), p.x / uTiles.x), mean = textureLod(uPower, vec2(0.5), 16.0).xy;
-  b /= sqrt(max(1e-12, 0.5 * mean.x / max(1e-9, mean.y)));
+  int tile = p.x / uTiles.x, water = waterOf(tile);
+  vec2 b = heightOf(ivec2(p.x % uTiles.x, p.y), tile);
+  vec3 mean = textureLod(uPower, vec2(0.5), 16.0).xyz;
+  b /= sqrt(max(1e-12, 0.5 * (water < 1 ? mean.x : mean.z) / max(1e-9, mean.y)));
+  if (water > 0 && uBacks < 2) {
+    vec4 q = textureLod(uSquares, vec2(0.5), 16.0);
+    vec2 twice = -turned(q.xy, vec2(q.z, -q.w));
+    float a = atan(twice.y, dot(twice, twice) > 0.0 ? twice.x : 1.0);
+    if (a > CUT) a -= 6.28318530718;
+    b = turned(b, vec2(cos(0.5 * a), sin(0.5 * a)));
+  }
   o = vec4(b * pow(0.5 * dot(b, b) + 0.09, -0.3), 0.0, 1.0);
 }`;
 const BEND_FS = `${WATER_GLSL}
@@ -99,7 +116,9 @@ export const READ_FS = { soft: SOFT_FS, power: POWER_FS, crest: CREST_FS, bend: 
 /**
  * What a picture is told of the field, and how a place of the piece reads it: by a cubic that is smooth to its second slope, in four looks, from the tile `t` of a picture that has several side by side. uField and uSlope: the two
  * pictures above. uTimes: the kind that a kind becomes over a wall, and in two rows more the kinds of a flat surface's slides. uCells: how many texels a tile has either way; uAcross: how many tiles there are. uPhase: the cosine and
- * the sine of the film's phase. uInks: how many inks the picture has.
+ * the sine of the film's phase. uInks: how many inks the picture has. uFamilies: how many fields there are for them, after how many beats a color is back where time by itself moves the colors on, and by how many colors a beat does
+ * (field-piece.js, familiesOf; as many as there are inks, 1 and 0: it moves none). Such a field is read once, and lit for each color of its family, as many beats later: uBeats has the turn of so many. (There are more fields than families
+ * where a family has several waters: fields.js, watersOf.)
  */
 const FIELD_HEAD = `${GLSL_HEAD}${PIXEL_UNIFORMS}
 uniform sampler2D uField, uSlope;
@@ -107,12 +126,14 @@ uniform highp sampler2D uKinds, uTimes;
 uniform vec4 uGrid;
 uniform vec2 uCells, uPhase;
 uniform float uAcross, uWave;            // (uWave: how long a wave is, in the surface's measure)
-uniform int uFrom, uKindCount, uLook, uInks, uWays, uBacks, uUsed;      // (uWays: how many fields an ink has, side by side: uBacks of them, 1 or 2, of the copies whose time runs on and of the others, and as many again where there are two sides. uUsed: which of them all there are, a bit for each)
+uniform int uFrom, uKindCount, uLook, uInks, uWays, uBacks, uUsed;      // (uWays: how many fields a family has, side by side: uBacks of them, 1 or 2, of the copies whose time runs on and of the others, and as many again where there are two sides. uUsed: which of them all there are, a bit for each)
+uniform ivec3 uFamilies;
+uniform vec2 uBeats[${FIELD_INKS}];
 uniform vec3 uTone[${FIELD_INKS}];
 out vec4 o;
 vec2 by(vec2 a, vec2 b) { return vec2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
 // (as a copy of that kind has it: later by its part of the period, and turned over where it runs back there, as one of the other way does at home)
-${KIND_GLSL}bool runsBack(int field, vec4 kind) { return (uBacks > 1 && field / uInks % 2 == 1) != turnsBack(kind); }
+${KIND_GLSL}bool runsBack(int field, vec4 kind) { return (uBacks > 1 && field / uFamilies.x % 2 == 1) != turnsBack(kind); }
 vec2 turned(vec2 b, vec4 kind, bool isBack) { return by(kind.xy, vec2(b.x, isBack ? -b.y : b.y)); }
 vec4 softAt(sampler2D t, vec2 p, int tile) {
   vec2 i = floor(p), f = p - i, f2 = f * f, f3 = f2 * f, g = 1.0 - f, size = uCells * vec2(uAcross, 1.0);
@@ -122,9 +143,10 @@ vec4 softAt(sampler2D t, vec2 p, int tile) {
   return a.y * (a.x * textureLod(t, u, 0.0) + b.x * textureLod(t, vec2(v.x, u.y), 0.0)) + b.y * (a.x * textureLod(t, vec2(u.x, v.y), 0.0) + b.x * textureLod(t, v, 0.0));
 }
 int timesOf(int kind, int by) { return int(texelFetch(uTimes, ivec2(by, kind), 0).r + 0.5); }
-// (is there such a field? And which ink the piece's color c is in a copy of that kind)
-bool isThere(int field) { return field < uInks * uWays && ((uUsed >> field) & 1) > 0; }
-int goesTo(int field, int kind) { int c = field % uInks; return uKindCount < 2 ? c : int(texelFetch(uKinds, ivec2(c < 4 ? 1 : 2, kind), 0)[c & 3] + 0.5); }
+// (is there such a field? A kind so many beats later; and which ink the piece's color that is so many beats after the field's first is in a copy of that kind)
+bool isThere(int field) { return field < uFamilies.x * uWays && ((uUsed >> field) & 1) > 0; }
+vec4 later(vec4 kind, int beat) { return vec4(by(uBeats[beat], kind.xy), kind.zw); }
+int goesTo(int field, int beat, int kind) { int c = (field % uFamilies.x % (uInks / uFamilies.y) + beat * uFamilies.z) % uInks; return uKindCount < 2 ? c : int(texelFetch(uKinds, ivec2(c < 4 ? 6 : 7, kind), 0)[c & 3] + 0.5); }
 `;
 
 /**
@@ -164,7 +186,7 @@ ${FIELD_LOOK_GLSL}
 vec4 shown(vec2 z, int kind, float upp, float cov, float soft, float light) {
   vec2 p = (z - uGrid.xy) / uGrid.z - 0.5;
   float texel = uGrid.z * (uGrid.w == 0.0 ? 1.0 : 2.0 / max(1e-3, 1.0 + uGrid.w * dot(z, z)));      // (how wide a texel is on the surface)
-  vec4 k = texelFetch(uKinds, ivec2(0, kind), 0);
+  vec4 k = texelFetch(uKinds, ivec2(5, kind), 0);
   vec3 col = uLook == 0 ? ringsAt(p, kind, k, upp, texel) : uLook == 1 ? gemsAt(p, kind, k, upp, texel) : uLook == 2 ? stormAt(p, kind, k, texel) : uLook == 3 ? statesAt(p, kind, k) : netsAt(p, kind, k);
   // (where many copies fall on a pixel they are one tone, whatever each has there: without it the far ones were noise by a rim and toward a point at infinity)
   col = mix(col, uEven, smoothstep(0.18, 0.6, upp / uPiece));
