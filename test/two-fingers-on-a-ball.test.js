@@ -145,8 +145,8 @@ test('on the page: two fingers, slow and quick, whose middle goes on, a twist of
         await next(() => at(n).forEach((p, i) => touch('up', p, 7 + i))); await rest(50);
         return ways;
       };
-      // (the programs of a picture that moves come once the first has stood for a while, and none under a hand)
-      for (let i = 0; i < 4; i++) { await rest(360); if ((await two({ a: 0.2, b: 0.21, n: 4, dx: 1 })).at(-1)?.sheet > 0) break; }
+      // (what a picture that moves is drawn with comes once one has moved, and none of it under a hand; and the sheets are made while the picture rests)
+      for (let i = 0; i < 6 && !((await two({ a: 0.2, b: 0.21, n: 4, dx: 1 })).at(-1)?.sheet > 0); i++) for (let k = 0; k < 400 && (k < 60 || world.window.orbiflow.fluid().owed > 0); k++) await next();
       for (const [name, hand] of Object.entries({
         // (in this order none of them comes to the end of the sphere's zoom, where nothing grows any more)
         'slow, 2 px a picture': () => two({ a: 0.12, b: 0.3, n: 40, dx: 2 }), 'together again, with a twist': () => two({ a: 0.32, b: 0.1, n: 24, dx: -1.5, dy: 1, spin: 0.02 }), 'quick, 6 px and 9 % a picture': () => two({ a: 0.06, b: 0.34, n: 20, dx: 6, dy: -2 }),

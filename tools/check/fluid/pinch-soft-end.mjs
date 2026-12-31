@@ -80,7 +80,7 @@ section('his note of Fri 18 Dec 2026, 08:54 ("Zoom should also have motion blur"
 section('the frame of a pinch whose point came a few pixels a step is the mean of the sharp pictures along the way it really came, as about a point that stood', async () => {
   const err0 = errors.length;
   // (the last two also slide the picture each step, as the fingers' point does: on Riemann's sphere that turns it,
-  // and a turn with a zoom is laid by the one pass and not by the sheet)
+  // and a turn with a zoom is read from the sheet as each of them is: riemann-jets-zoom.mjs. Until Thu 31 Dec 2026 it was the one pass's)
   const CAME = [
     ['*642', 'disc', 1.29, [0.28, -0.22], [1.5, -1], 0],
     ['*642', 'klein', 1, [-0.26, 0.21], [-3.4, 1], 0],
