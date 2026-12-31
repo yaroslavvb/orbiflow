@@ -33,6 +33,8 @@ const WIDE = 0.15;
 const ON = 1e-3;
 /** A point of a rail is on an edge of the sheet that it is so near to, in the figure's own radius: the rail is a little rounder than the sheet. */
 const CLOSE = 0.005;
+/** And one that it is so near to, squared, it lies on. */
+const SAME = 1e-12;
 
 const at3 = (pos, i) => [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]];
 
@@ -56,15 +58,22 @@ function borderOf(tri) {
   return made;
 }
 
-/** Which line of the pattern each edge of the border lies on, and which class of the weave runs along that. (All of one side lies on one line, and is asked for once) */
+/**
+ * Which line of the pattern each edge of the border lies on, and which class of the weave runs along that. (All of one side lies on one line, and is asked for once. And a sheet of the same triangles has the same sides: under a slider that
+ * leaves it those, as the strip of ∗∗ under its Length, they are found once, and then looked at by the first edge of each and the last)
+ */
 function linesOfBorder({ kappa, home, uv, tri }, along) {
-  const { lift, line, off } = PLANES[kappa], place = (i) => apply(home, lift(uv[2 * i], uv[2 * i + 1])), lines = [], lineOf = new Map();
-  for (const e of borderOf(tri).edges) {
+  const { lift, line, off } = PLANES[kappa], place = (i) => apply(home, lift(uv[2 * i], uv[2 * i + 1])), border = borderOf(tri), isOn = (n, x) => Math.abs(off(n, x)) < ON;
+  const told = ({ first, last }) => { const x = place(first.a), y = place(first.b), n = line(x, y); return { n, k: along(x, y), holds: isOn(n, place(last.a)) && isOn(n, place(last.b)) }; };
+  if (border.sides) { const lines = border.sides.list.map(told); if (lines.every(({ holds }) => holds)) return { lines, lineOf: border.sides.lineOf }; }
+  const lines = [], list = [], lineOf = new Map();
+  for (const e of border.edges) {
     const x = place(e.a), y = place(e.b);
-    let j = lines.findIndex(({ n }) => Math.abs(off(n, x)) < ON && Math.abs(off(n, y)) < ON);
-    if (j < 0) j = lines.push({ n: line(x, y), k: along(x, y) }) - 1;
-    lineOf.set(e, j);
+    let j = lines.findIndex(({ n }) => isOn(n, x) && isOn(n, y));
+    if (j < 0) { j = lines.push({ n: line(x, y), k: along(x, y) }) - 1; list.push({ first: e }); }
+    list[j].last = e; lineOf.set(e, j);
   }
+  border.sides = { list, lineOf };
   return { lines, lineOf };
 }
 
@@ -129,6 +138,7 @@ function outward(points, edges, border, pos, much) {
 }
 /** How far off a side has its rail at the i-th point of the line: less beside a corner behind which that goes on nearly straight and has less (EASES). */
 function eased(points, sides, closed) {
+  if (sides.every(({ off }) => off === sides[0].off)) return ({ off }) => off;
   const n = points.length, at = [0], joints = [];
   for (let i = 1; i <= n; i++) at.push(at[i - 1] + Math.hypot(...sub(points[i % n], points[i - 1])));
   sides.forEach((b, j) => {
@@ -147,14 +157,16 @@ function eased(points, sides, closed) {
  * a line stands still, for two of its parts were joined there; and where the sheet has a step in its rim. (No edge that runs across it, as where the sheet was cut: those lie as near at the place where they begin)
  */
 function edgeAlong({ edges, at }, pos, p, q, from) {
-  const t = sub(q, p), mid = mix3(p, q, 0.5);
+  const [tx, ty, tz] = sub(q, p), tt = tx * tx + ty * ty + tz * tz, [mx, my, mz] = mix3(p, q, 0.5);
   let edge = null, least = RAIL * RAIL;
   const tryAll = (list) => {
     const had = edge;
     for (const e of list) {
-      const a = at3(pos, e.a), v = sub(at3(pos, e.b), a), w = sub(mid, a), long = dot(v, v);
-      if (!(dot(v, t) ** 2 > 0.5 * long * dot(t, t))) continue;
-      const d = sub(w, scale(v, Math.max(0, Math.min(1, dot(v, w) / long)))), far = dot(d, d);
+      // (none is any nearer than one that it lies on. It is asked of a thousand of them in a picture of a slider, and by numbers alone, with no list made for any)
+      if (least < SAME) break;
+      const a = 3 * e.a, b = 3 * e.b, vx = pos[b] - pos[a], vy = pos[b + 1] - pos[a + 1], vz = pos[b + 2] - pos[a + 2], wx = mx - pos[a], wy = my - pos[a + 1], wz = mz - pos[a + 2], long = vx * vx + vy * vy + vz * vz;
+      if (!((vx * tx + vy * ty + vz * tz) ** 2 > 0.5 * long * tt)) continue;
+      const s = Math.max(0, Math.min(1, (vx * wx + vy * wy + vz * wz) / long)), far = (wx - s * vx) ** 2 + (wy - s * vy) ** 2 + (wz - s * vz) ** 2;
       if (far < least) { least = far; edge = e; }
     }
     return edge !== had;

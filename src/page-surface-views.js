@@ -120,10 +120,18 @@ export function createSurfaceViews(deps) {
     if (rolled?.word !== word) {
       const record = printedNow(m, null), [low, high] = record.brims, { r, u, e } = standing(record), a = low[0], b = low[low.length >> 1];
       const tube = { variant: 'annulus', style: 'annulus', waistR: Math.hypot(a[0] - b[0], a[2] - b[2]) / 2, halfH: Math.abs(high[0][1]), corners: [], cones: [], ways: [r, e.map((v) => -v), u], over };
-      rolled = { word, named: solid({ pieces: [{ id: 0, shape: 'tube', c: [0, 0, 0], R: 0, ends: [], own: piecesOf(m)[0].own, tube }], tubes: [] }) };
+      let shade;
+      const wall = () => (shade ??= wallBetween([low, high], (p) => [0, 1, 2].map((k) => r[k] * p[0] + u[k] * p[1] + e[k] * p[2])));
+      rolled = { word, named: { pieces: [{ id: 0, shape: 'tube', c: [0, 0, 0], R: 0, ends: [], own: piecesOf(m)[0].own, tube }], tubes: [], shade: wall } };
     }
     if (rolled.pose?.model !== pose.model || rolled.of !== pose) { rolled.of = pose; rolled.pose = { ...pose, named: rolled.named }; }
     return rolled.pose;
+  }
+  /** The wall of a tube between its two rims, for what stands behind it, by forty places of either (gl3-mesh.js, shadeOf). (All of a bare tube was made for that, in every picture of a Length slider, and it took longer than the strip itself: Thu 31 Dec 2026, before it was live) */
+  function wallBetween(rims, world) {
+    const N = 40, tri = new Uint32Array(6 * N), pos = Float32Array.from(rims.flatMap((rim) => Array.from({ length: N }, (_, i) => world(rim[Math.round((i * rim.length) / N)])).flat()));
+    for (let i = 0; i < N; i++) { const j = (i + 1) % N; tri.set([i, j, i + N, j, j + N, i + N], 6 * i); }
+    return { pos, n: 2 * N, tri, m: 2 * N };
   }
   /** The bare figure in a painted one, for its names: what stands behind a sheet of it is not seen, as under Plain. (A ball hides by itself: gl3-names.js, labelCovered) */
   const solid = (pose) => { let shade; return pose.pieces.some((p) => p.own?.length) ? { ...pose, shade: () => (shade ??= buildExtendedMesh(pose).shade) } : pose; };

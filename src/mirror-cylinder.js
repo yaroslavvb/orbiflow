@@ -21,19 +21,29 @@ import { smoother as ease } from './vendor/zipper/geo/vec.js';
 
 const COLUMNS = 160, ROWS = 12;
 
+/** Its triangles are the same ones at every Length, by the way round that it is seen: what is told of the sheet's border is kept by them (strand-rails.js), and a hand on the Length asks for that in every picture. */
+const TRIANGLES = new Map();
+function trianglesOf(flip) {
+  if (TRIANGLES.has(flip)) return TRIANGLES.get(flip);
+  const stride = COLUMNS + 1, tri = new Uint16Array(6 * COLUMNS * ROWS);
+  for (let row = 0, k = 0; row < ROWS; row++) for (let col = 0; col < COLUMNS; col++) {
+    const i = row * stride + col, b = i + (flip < 0 ? stride : 1), c = i + (flip < 0 ? 1 : stride);
+    tri[k++] = i; tri[k++] = b; tri[k++] = c;
+    tri[k++] = c; tri[k++] = b; tri[k++] = i + stride + 1;
+  }
+  TRIANGLES.set(flip, tri);
+  return tri;
+}
+
 function stripMesh(L, h, fit, flip) {
   const stride = COLUMNS + 1, n = stride * (ROWS + 1);
   const pos = new Float32Array(3 * n), norm = new Float32Array(3 * n);
-  const uv = new Float32Array(2 * n), tri = new Uint16Array(6 * COLUMNS * ROWS);
-  for (let row = 0, k = 0; row <= ROWS; row++) {
+  const uv = new Float32Array(2 * n), tri = trianglesOf(flip);
+  for (let row = 0; row <= ROWS; row++) {
     for (let col = 0; col <= COLUMNS; col++) {
       const i = row * stride + col;
       uv[2 * i] = L * col / COLUMNS;
       uv[2 * i + 1] = h * row / ROWS;
-      if (col === COLUMNS || row === ROWS) continue;
-      const b = i + (flip < 0 ? stride : 1), c = i + (flip < 0 ? 1 : stride);
-      tri[k++] = i; tri[k++] = b; tri[k++] = c;
-      tri[k++] = c; tri[k++] = b; tri[k++] = i + stride + 1;
     }
   }
   const mesh = { pos, norm, uv, tri };

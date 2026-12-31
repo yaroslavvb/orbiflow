@@ -380,8 +380,8 @@ export function createFigureMesh() {
   function lay(pose, deco, th, { cuff, coarse, printed, beside = null, bare = false, tubeLines }) {
     const { r, u, e } = printed ? standing(printed) : {}, worldOf = (x, y, z) => [r[0] * x + u[0] * y + e[0] * z, r[1] * x + u[1] * y + e[1] * z, r[2] * x + u[2] * y + e[2] * z], inWorld = (l) => l.map((p) => worldOf(...p));
     // (a mirror's rail beside a strand that runs along it: strand-rails.js)
-    const sheet = beside && sheetIn(printed.mesh.at(1), worldOf);
-    aside = beside ? (l) => besideStrands(l, sheet, beside) : asTold;
+    let sheet = null;
+    aside = beside ? (l) => besideStrands(l, (sheet ??= sheetIn(printed.mesh.at(1), worldOf)), beside) : asTold;
     for (const p of pose.pieces) {
       if (p.shape === 'plate') emitPlate(G, p, deco, th, beads);
       else if (p.shape === 'tube') emitTube(G, p, deco, th, beads);
@@ -396,7 +396,7 @@ export function createFigureMesh() {
         if (bare) layBare(G, printed, deco, th, left); else for (const l of printed.rails || []) extrudeCurve(G, aside(l), l.closed, RAIL, red, 8, left(l));
         if (!bare) for (const l of printed.seams || []) extrudeCurve(G, l.points, l.closed, SEAM, red, 8);
         // (what is told in the mesh's own units: the two rims of a strip that rolls up, mirror-cylinder.js; and the loop about two chosen ends, along which Cut would cut: body-figure.js)
-        for (const l of printed.brims || []) extrudeCurve(G, aside({ points: inWorld(l), closed: true }), true, RAIL, red, 8);
+        for (const l of printed.brims || []) extrudeCurve(G, inWorld(beside ? besideStrands({ points: l, closed: true }, printed.mesh.at(1), beside) : l), true, RAIL, red, 8);
         for (const l of printed.figure?.dashes() ?? []) extrudeCurve(G, inWorld(l), false, LOOP * printed.figure.size, th.hi || th.ink, 8);
         // (one that runs along a mirror's side goes round the rail: inside it, as thin as the others are, it was not to be seen at all)
         for (const { c, lines, along } of printed.figure?.arcs() ?? []) for (const l of lines) extrudeCurve(G, along ? aside({ points: inWorld(l), closed: false }) : inWorld(l), false, along ? ROUND_RAIL * RAIL : LOOP * printed.figure.size, chosen(deco, 'c' + c) ? th.hi || th.ink : th.cut || th.ink, 8);

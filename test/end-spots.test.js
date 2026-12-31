@@ -288,5 +288,13 @@ test('a name that stands behind the shape is not seen, in a print as under Plain
       assert.ok(fig.pn > 0);
     }
     assert.ok(hid > 5, `${hid} names stood behind a shape`);
+    // (and on the strip of ∗∗ rolled up, whose wall is told by a few places of its rims, as by all of the mesh that is laid for it)
+    let behind = 0;
+    for (const len of [1.2, 2, 4.5]) {
+      const shape = shown('**', false, (m) => setLen(m, 'len', len)), fig = mesh(shape), n = fig.linesFrom / 3, all = { pos: Float32Array.from({ length: 3 * fig.pn }, (_, i) => fig.pverts[12 * Math.floor(i / 3) + (i % 3)]), n: fig.pn, tri: fig.pidx.slice(0, 3 * n), m: n };
+      assert.ok(shape.N.shade().n <= 100 && shape.N.shade() === shape.N.shade(), 'made once, and of few places');
+      for (let j = 0; j < 90; j++) { const at = eyeOn(shape.S, HOME_EYE.az + 0.7 * j, 1.5 * Math.sin(1.7 * j)), its = (shade) => namesOn({ ...shape, N: { ...shape.N, shade: () => shade } }, at).boxes.map((b) => b.key).sort().join(); assert.equal(its(shape.N.shade()), its(all), `at ${len}, eye ${j}`); behind += 2 - its(all).split(',').filter(Boolean).length; }
+    }
+    assert.ok(behind > 0, 'no name stood behind the wall');
   } finally { page.restore(); }
 });
