@@ -74,7 +74,8 @@ vec2 pullBackSphereVel(mat3 Bnow, mat3 Bprev, vec2 wNow, vec2 wPrev, vec2 vPrev)
 }
 `;
 
-const SAMPLE_CRISP_S_GLSL = buildSampleCrispGLSL({ fnName: 'sampleDyeCrispS', fixedCrisp: `uHalfR == uPrevHalfR ? ${OVER_CRISP} : 0.45` });
+// (a side that is a little another is the same scale: over a sheet the window may have one of its own at every place)
+const SAMPLE_CRISP_S_GLSL = buildSampleCrispGLSL({ fnName: 'sampleDyeCrispS', fixedCrisp: `abs(uHalfR - uPrevHalfR) < 0.05 * uHalfR ? ${OVER_CRISP} : 0.45` });
 const SAMPLE_SOFT_S_GLSL = buildSampleCrispGLSL({ fnName: 'sampleDyeSoftS' });
 
 // For each place of the sphere, the element that brings it home to the base cell: where that is (xy), which element it is
