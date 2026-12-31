@@ -9,6 +9,7 @@ import { keyOf } from './tree.js';
 import { usesScrollLayout } from './print-kinds.js';
 import { ask, planCanvas, planBase, planWarmDue, planPlayWarm } from './plan-pattern.js';
 import { cardIsBusy } from './first-draw.js';
+import { theLinks } from './card-programs.js';
 import { createPageCollars } from './page-collars.js';
 import { createPageDraw2Sphere } from './page-draw2-sphere.js';
 import { createPageDraw2Plane } from './page-draw2-plane.js';
@@ -131,7 +132,7 @@ export function createPageDraw2(deps, {
 
   // What is made ahead at rest, once for each picture that comes to rest: is it this key's first rest, then; and 16 ms
   // on, if the picture still stands (planWarmDue), the painter's targets, and what `more` makes. (It opens a painter's context, and
-  // asks what the card can: while that is at a program or at a first draw the page would stand for the answer, so it comes again.)
+  // asks what the card can: while that is at a program or at a first draw the page would stand for the answer, so it comes again. And beside the line of a card, where that is not busy, while the fluid is at the programs of its first picture, which waits for as many as the card has hands for.)
   function firstRestOf(warmKey) {
     if (draw2.warmedKey === warmKey) return false;
     draw2.warmedKey = warmKey;
@@ -140,7 +141,7 @@ export function createPageDraw2(deps, {
   function warmSoon(warmKey, more, wait = 16) {
     setTimeout(() => {
       if (!ask(planWarmDue(), { model: answers.model, sameKey: () => draw2.warmedKey === warmKey, moving, glide: answers.glide, play }).due) return;
-      if (cardIsBusy()) { warmSoon(warmKey, more, 50); return; }
+      if (cardIsBusy() || (theLinks.worksBeside() && fluid.gl?.isActive?.() && fluid.gl.isCompiling?.())) { warmSoon(warmKey, more, 50); return; }
       try { if (disc.prepareGLTargets) disc.prepareGLTargets(); } catch { /* ignore */ }
       more();
     }, wait);

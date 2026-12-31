@@ -113,6 +113,42 @@ test('where the Jets are seen so deep that the display itself exposes a slide, i
   assert.deepEqual(runs.map(([{ told, errors }]) => [errors, told.filter((x) => x.what === 'link' && x.by.includes('prepareDeepSlide')).length]), [[[], 1], [[], 0], [[], 0]]);
 });
 
+// The telemetry's episode 47193 and nine more first visits from iPhones in the seven days before Wed 30 Dec 2026: 70 to 240 pictures lost in their first seven seconds, with a stand of 0.3 to 0.9 s among them, in one of 760 ms the page's own script had 2 to do. What a program draws with is built there by the hands that link the others,
+// behind all of those, and the meter's programs were drawn with while fourteen to eighteen were being linked. (This card has four hands for both: tools/lib/page-twin/timed.mjs.)
+const drawnLate = ({ told }, from = 0) => told.filter((x) => x.what === 'draw' && x.at >= from && x.waited > 1).map((x) => `${x.on}, ${x.size} signs at ${x.at.toFixed(0)}: ${x.ms.toFixed(0)} ms, and ${x.waited.toFixed(0)} for a hand`);
+test('on a card that links beside its line no first draw after the first picture stands longer than it takes by itself, for none is made in a crowd of links: the Jets on the disc, the plane and the ball, still prints, the figure in front; on a laptop, a tablet and a phone', async () => {
+  const views = ['', '#k=*442&print=jets', '#k=*532&print=jets', '#k=3333&print=quotient', '#k=2222&print=pebbles', '#k=2222&print=pebbles&tab=surface', '#k=ooo&print=jets&tab=surface', '#k=23i&print=clocks', '#k=632&print=weave'], cases = [...views.map((at) => ['laptop', at]), ['ipad-chrome', ''], ['ipad-chrome', '#k=*442&print=jets'], ['pixel-9', '']];
+  const runs = [];
+  while (runs.length < cases.length) runs.push(...await Promise.all(cases.slice(runs.length, runs.length + 6).map(([device, at]) => opened('--device', device, '--links', 'beside', '--seconds', '4', ...(at ? ['--address', at] : [])))));
+  assert.deepEqual(runs.map(([visit], i) => [cases[i].join(' '), visit.errors, drawnLate(visit)]), cases.map((one) => [one.join(' '), [], []]));
+  // (the opening: by lots, in which a hand is left for the first draws, the first picture comes no later than all at once. It came after 1550 ms)
+  assert.ok(runs[0][0].firstAt <= 1500, `the first picture after ${runs[0][0].firstAt.toFixed(0)} ms`);
+  // (and what the pictures of the first second lost to the meter's: 23 of 111 in the first six)
+  const early = runs[0][0].stands.filter((x) => x.at < 900);
+  assert.ok(lost(early) <= 8 && longest(early) < 60, `${lost(early)} pictures lost in the first second, the longest stand ${longest(early).toFixed(0)} ms`);
+});
+
+test('what only a slider under the scissors draws with is drawn with on such a card once a hand is at their key, and not in a visit that touches none', async () => {
+  // (REMAP_FS and SYNC_DYE_FS, by their sizes here: 0.29 s of this card)
+  const isByHand = (x) => x.on === 'fluid-gl' && (Math.round(x.size / 100) === 119 || Math.round(x.size / 100) === 52), sliders = ['--press', '#tab-surface@2500', '--press', '#dec@3300'], [[looked], [cut], [back]] = await Promise.all([
+    opened('--device', 'laptop', '--links', 'beside', '--seconds', '6', '--address', '#k=oo&print=jets'), opened('--device', 'laptop', '--links', 'beside', '--seconds', '5', '--address', '#k=oo&print=jets', ...sliders), opened('--device', 'laptop', '--links', 'beside', '--back', '--seconds', '5', '--address', '#k=oo&print=jets'),
+  ]), drawn = ({ told }) => told.filter((x) => x.what === 'draw' && isByHand(x));
+  assert.deepEqual([looked.errors, cut.errors, back.errors], [[], [], []]);
+  assert.deepEqual([drawn(looked), drawn(back)].map((list) => list.map((x) => `${x.size} at ${x.at.toFixed(0)}`)), [[], []], 'nobody has asked for it');
+  assert.ok(looked.told.some((x) => x.what === 'link' && isByHand(x)), 'though it is linked');
+  // (as the scissors come on, behind what the figure itself is drawn with for the first time)
+  const at = drawn(cut).map((x) => Math.round(x.at));
+  assert.ok(at.length >= 2 && at.every((x) => x >= 3300 && x < 4800), `after the scissors, pressed at 3300: ${at}`);
+});
+
+// (a press comes no later for it: in the crowd of the first moments the figure was there after 0.37 s, and the Weave out of the Jets after 1.03. Of a press in the middle of a long first draw chance has a say, so three moments are taken together)
+test('and what a hand presses in the first seconds is there as soon as it was with all of it linked at once, or sooner: the Surface, and another print out of the running Jets', async () => {
+  const at = [150, 400, 800], sum = (list) => list.reduce((n, x) => n + x, 0), tab = await Promise.all(at.map((ms) => opened('--device', 'laptop', '--links', 'beside', '--seconds', '3', '--press', `#tab-surface@${ms}`))), weave = await Promise.all(at.map((ms) => opened('--device', 'laptop', '--links', 'beside', '--seconds', '4', '--address', '#k=632&print=jets', '--go', `#k=632&print=weave@${ms}`)));
+  const figure = tab.map(([{ told }], i) => told.find((x) => x.what === 'draw' && x.on === 'c3' && x.at >= at[i] && !x.isAhead).at - at[i]), print = weave.map(([{ painted }], i) => painted.find((x) => x.at >= at[i] && x.isOnCard).at - at[i]);
+  assert.ok(sum(figure) <= 660, `the figure after ${figure.map((x) => x.toFixed(0))} ms, where it was after 367, 283 and 17`);
+  assert.ok(sum(print) <= 2670, `the Weave after ${print.map((x) => x.toFixed(0))} ms, where it was after 1033, 817 and 817`);
+});
+
 // (there it stood for 0.12 s with a cusp to come, and for 0.15 from a flat surface to a hyperbolic one)
 test('nor as another surface is chosen under the running Jets', async () => {
   const ways = [['#k=*642&print=jets', '#k=23i&print=jets'], ['#k=632&print=jets', '#k=3333&print=jets']], runs = await Promise.all(ways.map(([from, to]) => opened('--seconds', '3', '--address', from, '--go', `${to}@800`)));

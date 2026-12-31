@@ -172,6 +172,48 @@ test('of those that nobody waits for a card has one long one at a time in its li
   const again = createCard(); assert.equal(give({ links: visit(box, again), card: again }, list), 4, 'what it has made before, all at once');
 });
 
+// (what a program draws with is built by the same hands, behind the links that they were given before: with fourteen to eighteen under way the first draws of the meter's programs stood for 0.15 to 0.37 s on an M4, and by themselves for 0.03. Wed 30 Dec 2026)
+test('beside its line a card is given no more links at once than leave a hand free: eight that a picture waits for, six while the page rests, three beside pictures that run; what it has met, and what the system has kept, takes none', () => {
+  const line = { isClear: () => true, rests: false, isResting: () => line.rests }, mac = () => { const it = createCard({ inLine: false }), box = drawer(), links = createLinks({ now: it.now, line, met: createMet({ storage: () => box, browser: 'one' }), hasHands: () => true }); return { it, box, links }; };
+  const give = ({ it, links }, isAwaited, sizes = Array(20).fill(100)) => { let n = 0; for (const ms of sizes) { if (!links.hasHand('v', `f${ms} ${n}`, isAwaited)) break; it.link(links, ms, 'v', `f${ms} ${n}`); n++; } return n; };
+  const awaited = mac(), aside = mac();
+  assert.deepEqual([give(awaited, true), give(aside, false)], [8, 3]);
+  assert.deepEqual([[awaited, true], [awaited, false], [aside, true], [aside, false]].map(([{ links }, isAwaited]) => links.isCrowded(isAwaited)), [false, true, false, false], 'a first draw that a picture waits for goes on beside eight, and one that nobody waits for beside three');
+  assert.deepEqual([awaited.links.isFull(), aside.links.isFull(), mac().links.isFull()], [true, true, false]);
+  // each that is through makes room for one, whoever asks
+  awaited.it.card.at = 100; assert.deepEqual([awaited.links.isCrowded(), give(awaited, true)], [false, 8]);
+  // one that nobody waits for has no place beside those that a picture waits for, and one that it waits for has beside the others
+  assert.deepEqual([give(awaited, false), give(aside, true)], [0, 5]);
+  // while the page rests nobody sees what stands, and what a press may bring is begun as fast; a first draw waits for a hand all the same
+  line.rests = true; const resting = mac(); assert.deepEqual([give(resting, false), resting.links.isFull(), resting.links.isCrowded(), give(resting, true)], [6, true, true, 2], 'and what a press waits for has a place beside them'); line.rests = false;
+  // what it made on an earlier visit
+  const { it, box, links } = mac(); it.link(links, 9, 'v', 'old'); it.card.at = 9; links.isLinked(it.gl, { prog: { at: 9 } }); createMet({ storage: () => box, browser: 'one' }).add([nameOfTexts('v', 'old')]);
+  const again = createCard({ inLine: false }), then = createLinks({ now: again.now, line, met: createMet({ storage: () => box, browser: 'one' }), hasHands: () => true });
+  give({ it: again, links: then }, true); assert.deepEqual([then.hasHand('v', 'old', false), then.hasHand('v', 'new', true)], [true, false]);
+  // and a long one that the page has no record of, through at the first look: the system has kept them all, and all of them go
+  const kept = mac(), HUGE = 'x'.repeat(30000);
+  kept.it.link(kept.links, 2, 'v', HUGE); kept.it.card.at = 3; give(kept, true, [2, 2, 2, 2, 2, 2]);
+  assert.deepEqual([kept.links.hasHand('v', 'more', false), kept.links.isFull()], [true, false]);
+  // (but not where the same one was linked for another canvas just before: every card has kept it by then)
+  const twice = mac(); twice.it.link(twice.links, 200, 'v', HUGE); twice.it.card.at = 200; give(twice, false); twice.it.link(twice.links, 1, 'v', HUGE); twice.it.card.at = 202;
+  assert.deepEqual([twice.links.hasHand('v', 'more', false), twice.links.isFull()], [false, true]);
+});
+
+test('a card that links in its line, or of which nobody knows yet, is held to none of that; one that says nothing of its links any more, or was lost, is not waited for', () => {
+  const it = createCard(), links = visit(drawer(), it);
+  for (let i = 0; i < 12; i++) it.link(links, 100, 'v', 'f' + i);
+  assert.deepEqual([links.isCrowded(), links.isFull(), links.worksBeside(), links.isInLine()], [false, false, false, true]);
+  const mac = createCard({ inLine: false }), its = createLinks({ now: mac.now, met: createMet({ storage: () => drawer(), browser: 'one' }), hasHands: () => true });
+  for (let i = 0; i < 9; i++) mac.link(its, 1e9, 'v', 'f' + i);
+  assert.deepEqual([its.isCrowded(), its.isInLine()], [true, false], 'known from the first program on, though none has shown it');
+  mac.card.at = 8001; assert.deepEqual([its.isCrowded(), its.isFull()], [false, false]);
+  for (let i = 0; i < 9; i++) mac.link(its, 1e9, 'v', 'g' + i);
+  mac.card.lost = true; assert.equal(its.isCrowded(), false);
+  // (and a stranger's, by the first that is through before one that was begun before it, wherever that is seen)
+  const other = createCard({ inLine: false }), seen = visit(drawer(), other); other.link(seen, 90, 'v', 'long'); for (let i = 0; i < 4; i++) other.link(seen, 5, 'v', 'f' + i);
+  other.card.at = 6; seen.isInLine(); assert.deepEqual([seen.isBeside(), seen.isCrowded()], [true, false]);
+});
+
 // ---- the queues of the page on such a card (src/shader-compile.js). The page has one card, so the one that links in its line comes first here: once it was seen to link beside it, it does for good.
 
 /** A WebGL2 context of a card that links in its line or beside it, and the page's timers by the card's clock. `asked`: what was asked of it while it linked, beside whether it is through; `atOnce`: how many it had. */
@@ -270,10 +312,24 @@ test('beside its line: a list that nobody waits for shows it by its longest and 
   it.queue.compileBatchAsync(it.gl, [300, 40, 120].map((ms) => program(ms)), { onItem: (i) => taken.push([i, it.card.at]) });
   it.run(800);
   assert.deepEqual(taken.map(([i]) => i), [1, 2, 0]);
-  for (const [i, at] of taken) assert.ok(at - it.card.begun[i].at <= 20, `the ${i}th, ${at - it.card.begun[i].at} ms after it was through`);
+  const its = (i) => it.card.begun.find((p) => Number(p.ms) === [300, 40, 120][i]);      // (a picture waits for these: the longest are begun first)
+  for (const [i, at] of taken) assert.ok(at - its(i).at <= 20, `the ${i}th, ${at - its(i).at} ms after it was through`);
   assert.equal(theLinks.isBeside(), true);
   const aside = it.queue.compileAside(it.gl, [program(30, true), program(5), program(40, true)], { onReady() {} });
   assert.deepEqual([aside.begin(false), aside.begin(false), aside.begin(false), aside.begin(false), aside.isBegun()], [true, true, true, false, true]);
+  it.run(900);                                                                            // (and the card is through with them, before the next test)
+});
+
+test('beside its line: a batch that a picture waits for has eight under way, the longest from the beginning, and the next as a hand is free; what nobody waits for waits as long as the row is full', () => {
+  const it = pageOn({ inLine: false }), done = {}, sizes = [40, 60, 40, 50, 40, 70, 40, 60, 40, 400, 40, 50, 40, 60];
+  it.queue.compileBatchAsync(it.gl, sizes.map((ms) => program(ms, ms === 400)), { onDone() { done.awaited = it.card.at; } });
+  it.queue.compileBatchAsync(it.gl, [30, 31, 32, 33, 34].map((ms) => program(ms)), { quiet: true, onDone() { done.quiet = it.card.at; } });
+  const aside = it.queue.compileAside(it.gl, [program(35), program(36)], { onReady() {} });
+  assert.deepEqual([it.card.begun[0].ms, it.card.begun.length, aside.begin(true), aside.isBegun()], ['400', 8, false, false]);
+  it.run(1500);
+  assert.equal(Math.max(...it.card.atOnce), 8);
+  assert.ok(done.awaited <= 420 && done.quiet <= 420, `there after ${done.awaited} and ${done.quiet} ms: no longer than the longest takes`);
+  assert.equal(aside.begin(true), true);
 });
 
 // (each program was asked for as it was taken, in the middle of a picture or right behind one: his Pixel 10 stood for all the passes of that picture, 4 to 9 ms for each of some twenty programs in a visit's first two seconds, and for 0.1 s behind a film. Wed 30 Dec 2026)

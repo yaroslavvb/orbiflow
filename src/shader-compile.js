@@ -9,14 +9,15 @@ import { stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, isLinke
 import { isAtFirstDraw, turnsOf } from './first-draw.js';
 import { theLinks } from './card-programs.js';
 
+const LONGEST = 3;
 /**
  * In which order the programs of a list are begun: as they stand there. `asTrial`: the longest first and the shortest behind it, by which a card
- * shows whether it links them side by side (card-programs.js, hasRoom).
+ * shows whether it links them side by side (card-programs.js, hasRoom). `isAwaited`: a picture waits for all of them, and they are given to it a few at a time (hasHand): the longest first, for they are the last to be through.
  */
-function beginOrder(list, asTrial) {
+function beginOrder(list, asTrial, isAwaited) {
   const order = list.map((_, i) => i), sizeOf = (i) => (Array.isArray(list[i]) ? list[i][0].length + list[i][1].length : 0);
-  if (!asTrial) return order;
-  const bySize = [...order].sort((a, b) => sizeOf(b) - sizeOf(a)), first = new Set([bySize[0], bySize.at(-1)]);
+  if (!asTrial && !isAwaited) return order;
+  const bySize = [...order].sort((a, b) => sizeOf(b) - sizeOf(a)), first = new Set(asTrial ? [bySize[0], bySize.at(-1)] : bySize.slice(0, LONGEST));
   return [...first, ...order.filter((i) => !first.has(i))];
 }
 
@@ -250,7 +251,7 @@ export function createShaderCompileManager({
     const results = new Array(list.length).fill(null);
     const errors = new Array(list.length).fill(null);
     const staged = [];
-    const order = beginOrder(list, patient && !theLinks.isBeside());
+    const order = beginOrder(list, patient && !theLinks.isBeside(), !quiet && theLinks.worksBeside());
     let stageIdx = 0;                          // (so many of them are begun)
     let timerId = 0;
     let finished = false;
@@ -387,11 +388,14 @@ export function createShaderCompileManager({
       return false;
     }
 
-    /** May the next be begun now? (Not while another batch is due that the card has linked in its line: with one more begun there it would wait for that too.) */
+    /**
+     * May the next be begun now? (Not while another batch is due that the card has linked in its line: with one more begun there it would wait for that too.) Beside its line it has a few at a time, or its first draws would wait for all of them (hasHand); what was begun before
+     * this batch is at the card already.
+     */
     function hasRoom() {
-      if (!patient || theLinks.isBeside()) return true;
-      const [vs = '', fs = ''] = Array.isArray(list[order[stageIdx]]) ? list[order[stageIdx]] : [];
-      return theLinks.hasRoom(vs, fs) && ![...activeJobs.values()].some((job) => job.isDue?.());
+      const spec = list[order[stageIdx]], [vs = '', fs = ''] = Array.isArray(spec) ? spec : [];
+      if (theLinks.worksBeside()) return !!spec?.st || (!isAtFirstDraw() && theLinks.hasHand(vs, fs, !quiet));      // (at a first draw it would hear of the next one behind that, and so would whoever asks how many it has)
+      return !patient || (theLinks.hasRoom(vs, fs) && ![...activeJobs.values()].some((job) => job.isDue?.()));
     }
 
     /** Where all of it is there, whoever began it is told. He asks the card about his programs then: not while it links another's in its line. */
@@ -471,9 +475,12 @@ export function createShaderCompileManager({
           }
         }
 
+        // (beside the card's line a hand that has come free has the next one before the card is given a first draw, behind which it would only come to it; and where a picture waits for them the free hand is looked for sooner)
+        const comesBeside = stageIdx < list.length && theLinks.worksBeside();
+        if (comesBeside && !stageSlice()) return;
         if (ended()) return;
         if (drawing()) return;
-        if (staged.length || stageIdx < list.length) scheduleNext(anyReady ? 0 : pollIntervalMs);
+        if (staged.length || stageIdx < list.length) scheduleNext(anyReady ? 0 : comesBeside && !quiet ? 4 : pollIntervalMs);
         else completeAll();
         return;
       }
@@ -523,8 +530,8 @@ export function createShaderCompileManager({
 
   /**
    * Programs that are made before anybody waits for them, a little in each turn of the page's spare time (loop.js, afterPicture).
-   *   begin(free)  one more of them is begun; false once all of them are. A card that links in its line holds every picture meanwhile, and
-   *               is given there only what takes it no longer than one (card-programs.js, mayBeAhead). `free`: nobody would see that, or
+   *   begin(free)  one more of them is begun; false once all of them are, and while the card has as many beside its line as it may (card-programs.js, isFull). A card that links in its line holds every picture meanwhile, and
+   *               is given there only what takes it no longer than one (mayBeAhead). `free`: nobody would see that, or
    *               somebody is about to need them: any.
    *   linking()   is one of them still being linked?
    *   finish()    one more is finished, which is to wait until none is being linked; false when there is nothing left to do.
@@ -543,7 +550,7 @@ export function createShaderCompileManager({
     const put = (it, made, error) => { Object.assign(it, { isMade: true, made, error }); };
     function begin(free = true) {
       const it = rests() ? null : items.find(({ isBegun, spec }) => !isBegun && (free || !ext || theLinks.mayBeAhead(spec[0], spec[1])));
-      if (!it) return false;
+      if (!it || theLinks.isFull()) return false;
       it.isBegun = true;
       try { it.st = stageProgramSpec(gl, it.spec); } catch (err) { it.error = err; }
       gl.flush?.();                            // (the card's process has it now, and not all of them at the next question)

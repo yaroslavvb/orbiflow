@@ -366,20 +366,24 @@ test('a flat surface that has stood for a moment has begun all that the first hy
   }
 });
 
-test('what only a slider or a cut draws with is drawn with where the picture stands, now and then, and both find it there', async () => {
+// (it came unasked until Wed 30 Dec 2026, one in thirty pictures: each first draw of the program that carries the fluid over stood for 0.05 to 0.1 s on an M4 that was new to it, in visits that touched no slider)
+test('what only a slider or a cut draws with is not made for a visit that touches neither; once a hand is at the scissors it is drawn with, one in a picture, and both find it there', async () => {
   const v = visit(), names = (list) => list.map(({ prog, into }) => `${prog.tag} into ${into}`);
   try {
     // (the fields are carried over to the piece as it now is, the pressure and the specks among them, and the ink is made whole again)
-    const slid = /^(REMAP_FS into (33325|34836)|SYNC_DYE_FS)/;
+    const slid = /^(REMAP_FS|SYNC_DYE_FS)/, isOfIt = (tag) => slid.test(tag);
     await v.open('2345', 'disc', { load: true });
-    assert.deepEqual(names(v.ahead()).filter((what) => slid.test(what)), [], 'the first picture does not wait for it');
-    v.at.near = 'figure';
-    assert.deepEqual(names(v.frames(90).flatMap(({ first }) => first)).filter((what) => slid.test(what)), [], 'nor does what the Surface is drawn with, while a hand is at its tab');
-    v.at.near = '';
-    const stood = v.frames(180), at = stood.flatMap(({ first }, i) => (names(first).some((what) => slid.test(what)) ? [i] : []));
+    const opened = names(v.ahead()).filter(isOfIt), stood = v.frames(270);
+    assert.deepEqual([opened, names(stood.flatMap(({ first }) => first)).filter(isOfIt)], [[], []], 'neither before the first picture nor after it');
+    assert.deepEqual(stood.flatMap(({ linked }) => linked).filter(isOfIt), ['REMAP_FS', 'SYNC_DYE_FS'], 'though they are linked, beside the card\'s line');
     holds('2345 at rest', stood, { still: true });
-    assert.equal(at.length, 3, `at the pictures ${at}`);
-    assert.ok(at.every((i, k) => !k || i - at[k - 1] >= 30), `not side by side: at the pictures ${at}`);
+    assert.equal(v.loop.stats().owed ?? 0, 0, 'and whoever waits until all is there that a motion needs waits for none of it');
+    v.at.near = 'piece';
+    const near = v.frames(40), at = near.flatMap(({ first }, i) => (names(first).some(isOfIt) ? [i] : []));
+    holds('2345, with a hand at the scissors', near, { still: true });
+    assert.deepEqual(names(near.flatMap(({ first }) => first)).filter(isOfIt).sort(), ['REMAP_FS into 33325', 'REMAP_FS into 33327', 'REMAP_FS into 34836', 'REMAP_FS into 34842', 'SYNC_DYE_FS into 34842'].sort(), `each once, at the pictures ${at}`);
+    assert.ok(at.at(-1) < 30, `within half a second: at the pictures ${at}`);
+    v.at.near = '';
     const { model } = v.at;
     for (const [what, move] of [['cut', () => doCut(model, { f: 0 }, { f: 1 })], ['twisted', () => setTw(model, cutsOf(model)[0].id, 0.1)], ['twisted on', () => setTw(model, cutsOf(model)[0].id, 0.2)]]) {
       const before = v.loop.captureOldPicToDom();
@@ -881,7 +885,8 @@ test('where the card does not say when a program is linked, a zoom at which the 
     await new Promise((done) => setTimeout(done, 200));
     const rested = v.frames(40);
     holds('442 at zoom 2.5', rested, { still: true });
-    assert.equal(rested.reduce((n, { begun }) => n + begun, 0), 0, '442 at zoom 2.5: no program is begun');
+    // (but the one that brings the ink over to the grid of such a zoom: REMAP_FS)
+    assert.deepEqual(rested.flatMap(({ linked }) => linked).filter((tag) => tag !== 'REMAP_FS'), [], '442 at zoom 2.5: no program is begun');
     v.frames(2, { zoom: 6 });
     await new Promise((done) => setTimeout(done, 200));
     v.frames(60);
