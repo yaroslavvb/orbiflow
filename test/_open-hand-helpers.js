@@ -120,7 +120,7 @@ export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'pain
     url: quiet({ touch: () => { said.url++; } }), cuts: quiet(), words: quiet(), views: quiet(), timeColor: quiet(), pick: quiet(), printMenu: quiet(), body: quiet(), places: quiet({ wayHome: () => { said.reset++; } }), pacer: createMotionPacer({ rate: '60hz', shutter: 2 }),
     copies: quiet({ painting: () => page.print.kind === 'fluid' }), fluid: quiet({ onPaintStart: () => { said.painted++; } }), guests: { unfNow: () => null, guestKinds: quiet() }, surfaceViews: { front: () => printedShape(m), coming: () => false },
     layout: quiet({ both: no, shown2: () => page.layout.mainTab === 'pattern', redrawAll: () => { page.pane.dirty2 = true; } }), meters: quiet({ governor: quiet(), fidelity: quiet(), syncMon: quiet(), getSkipLog: () => null, getPanDrift: () => null }),
-    play: { getPlay: () => null, handOnPlay: () => { said.play++; }, playAt: () => { said.tapped++; }, ride: noop, reframe: noop, asked: () => null, syncGo: noop },
+    play: { getPlay: () => null, handOnPlay: () => { said.play++; }, playAt: () => { said.tapped++; }, ride: noop, reframe: noop, asked: () => null, askedHere: () => null, syncGo: noop },
   });
   // ---- the two stages. (The Surface's hears every event after the hand has: it does nothing with those on what lies open, and turns the figure by the others)
   const hearing = () => { const heard = {}; return { heard, addEventListener: (type, fn) => { (heard[type] ??= []).push(fn); } }; };

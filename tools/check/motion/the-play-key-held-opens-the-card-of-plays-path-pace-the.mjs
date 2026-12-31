@@ -56,6 +56,8 @@ section('his note of Sun 6 Dec 2026, 18:41: the Play key held opens the card of 
     const up = s.ticks.reduce((b, t) => (Math.abs(t - 90) < Math.abs(b - 90) ? t : b), s.ticks[0]);
     const at = await P.evaluate((deg) => { const b = document.getElementById('path-dial').getBoundingClientRect(), a = (deg * Math.PI) / 180; return { x: b.left + b.width / 2 + 0.4 * b.width * Math.cos(a), y: b.top + b.height / 2 - 0.4 * b.height * Math.sin(a) }; }, up + 4);
     await P.mouse.click(at.x, at.y); await waitFrames(P, 8);
+    // (since Wed 30 Dec 2026 a press under Play leads the picture over first, so that the next centers come through the middle: src/play-onto.js)
+    for (let i = 0; i < 60 && (await P.evaluate(() => window.orbiflow.play()?.over > 0)); i++) await waitFrames(P, 6);
     s = await P.evaluate(P0);
     d1 = await drift(P);
     const want = [Math.cos((up * Math.PI) / 180), Math.sin((up * Math.PI) / 180)], got = Math.hypot(d1[0], d1[1]) || 1;

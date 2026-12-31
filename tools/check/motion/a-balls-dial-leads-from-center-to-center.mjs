@@ -1,17 +1,13 @@
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import { section, ok, openBare, rest, waitFrames } from '../harness.mjs';
 import { stepped } from '../helpers/stepped.mjs';
+import { apart, dialOf, spotOf } from '../helpers/play-dial.mjs';
 
 // QUEUE.md, item 72, after his notes of Sun 27 Dec 2026 on ∗642: "when I center on the six center, my little wheel there, should let me go to the … Should have all the other six centers" (20:23), and "I select the dot to go to the next six center … when I have the flower blooming, I want
 // every time I switch, it switches from one to another, and they both bloom in the center of the screen" (20:27). On a ball the dial had the points of the compass alone until Tue 29 Dec.
 //
 // Every ball, kind of center, turn and pace: test/play-ball.test.js; that Orbiflow Mini has the same dots: test/mini-full.test.js. Here the presses themselves, by a mouse and by a finger, and the light of the flowers as they come.
 
-/** The dots of the dial as they are drawn: where each stands, whether it is a larger one, and whether it is lit. */
-const dialOf = (P) => P.evaluate(() => [...document.querySelectorAll('#path-dial .path-tick')].filter((c) => c.style.display !== 'none').map((c) => ({ deg: Number(c.dataset.deg), at: ((Math.atan2(-Number(c.getAttribute('cy')), Number(c.getAttribute('cx'))) * 180) / Math.PI + 360) % 360, line: c.classList.contains('line'), on: c.classList.contains('on') })));
-/** The place on the page of the dial's angle `at`. */
-const spotOf = async (P, at) => { const b = await P.locator('#path-dial').boundingBox(), r = (40 / 112) * b.width, a = (at * Math.PI) / 180; return [b.x + b.width / 2 + r * Math.cos(a), b.y + b.height / 2 - r * Math.sin(a)]; };
-const apart = (a, b) => Math.abs(((((a - b) % 360) + 540) % 360) - 180);
 const rideOf = (P) => P.evaluate(() => { const p = window.orbiflow.play(); return { dir: window.orbiflow.path.get().dir, goes: !!p, kin: p?.kin ?? null, over: p?.over ?? 0, aside: Math.abs(p?.axis?.[2] ?? 9), to: p?.axis ? ((Math.atan2(-p.axis[0], p.axis[1]) * 180) / Math.PI + 360) % 360 : null, way: p?.leg?.way ?? 0, time: p?.leg?.time ?? 0 }; });
 /** The first place of Reload's list, the point of the highest order, is brought to the middle, as he does it. */
 const centreFirst = async (P) => { await P.evaluate(() => window.orbiflow.centre.open()); await waitFrames(P, 3); await P.click('#centre-pop [data-centre-id]:nth-child(1)'); await rest(P); };

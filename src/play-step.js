@@ -6,10 +6,11 @@
 import { PLAY_RISE_MS, slideTime } from './play.js';
 import { motionOf } from './play-ride.js';
 import { leadOver } from './play-ball.js';
+import { asideOnto, stepOnto, whereItIs } from './play-onto.js';
 import { rodrigues } from './gl-math.js';
 import { so21StepToPSU } from './vendor/motion/motion-60hz.js';
 import { lockModelToLine } from './play-line.js';
-import { standAt } from './model.js';
+import { restand, standAt } from './model.js';
 import { slideRound, turnAbout, mul, inv, matDiff, TAU, tidyHigh } from './hyp.js';
 import { rosetteMiddle } from './euclid-rosette.js';
 import { slideLevel } from './band-line.js';
@@ -37,7 +38,7 @@ export function riemannAxisStep(axis, by) {
 /** A step d of a slide across a flat picture, or across Peirce's map. In a frieze closed to a ring it is an angle: rk of its units go to a radian. */
 const across = (t, d, ring, rk) => (ring ? [(t[0] * d) / rk, 0] : [t[0] * d, t[1] * d]);
 
-export function createPlayStep({ deps, state, view, ownStep, syncPaneRebase }) {
+export function createPlayStep({ deps, state, view, ownStep, syncPaneRebase, lapFrom }) {
   const { inRing, ringKappaNow, onTubeRing, onInverted } = view;
 
   function playStep(q, by) {
@@ -66,13 +67,31 @@ export function createPlayStep({ deps, state, view, ownStep, syncPaneRebase }) {
     } else if (q.spin) {
       deps.turnPattern(rosetteMiddle(m.st.view), sense * by, true, false, ready?.rotation);
     } else {
-      const to = ready?.to || across(q.t, by, ring, rk);
+      const to = ready?.to || across(q.t, by, ring, rk), aside = q.over && asideOnto(q, by, q.lastMs, Math.abs(state.path.rate));
+      if (aside) aside.forEach((v, i) => { to[i] += v; });
+      q.lastS = to;
       // (a hand slides the inverted plane in its pane, and Play the pattern on the plane)
       if (onInverted()) deps.movePlane(...to); else deps.movePattern([0, 0], to, true);
     }
   }
 
+  /** The picture is led over to the way that it goes along. Till it is there no lap is counted: it is another one after each length of its line. */
+  function stepOver(q, by) {
+    const { S, F, isThere } = stepOnto(q, by, q.lastMs, Math.abs(state.path.rate));
+    q.lap = q.anchor = null;
+    // (where the page refuses it, by a cusp or a funnel's end, the slide goes on along its line as it lies)
+    if (!ownStep({ S, allowExcursion: false })) { q.over = null; view.forgetLegs(q); return false; }
+    q.F = F; q.Fi = inv(F);
+    if (!isThere) return true;
+    const m = deps.page.view.m, was = m.st.view, there = q.over.own && whereItIs(q.over, q.len);
+    if (there && restand(m, there.view, there.root, 1e-2)) syncPaneRebase(was, m.st.view);        // (the same picture, with all its digits)
+    q.over = null; lapFrom(q, there && there.lap);
+    if (q.lap) q.lap.at -= by;                                               // (the frame has yet to count this step: relap)
+    return true;
+  }
+
   function stepHyperbolic(q, m, by, ready) {
+    if (q.over) return stepOver(q, by);
     const viewBefore = m.st.view.slice(), rootBefore = m.st.root;
     // (under a tap on a point of a tube's ring the ring turns by as much, as the flat strips' does: page-camera.js, turnFlat)
     let S = ready ? ready.S : q.kind === 'turn' ? (onTubeRing() ? slideLevel(m, -by / ringTurn()) : turnAbout(q.p, by)) : q.kind === 'round' ? slideRound(q.X, by) : motionOf(q, by);

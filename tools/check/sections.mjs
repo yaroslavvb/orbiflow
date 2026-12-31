@@ -413,6 +413,7 @@ export const FILES = [
   'motion/a-turn-with-shift-or-cmd-comes-to-rest-where-the-pattern-stands-upright.mjs',
   'motion/play-keeps-step-with-the-print.mjs',
   'motion/a-balls-dial-leads-from-center-to-center.mjs',
+  'motion/play-says-where-it-goes-after-a-hand.mjs',
   'meters/what-a-frame-asks-for-is-counted-to-the-last-call.mjs',
   'ui/the-inverted-plane-has-infinity-in-the-middle.mjs',
   'ui/a-surface-has-its-models-made-beside-the-page.mjs',

@@ -12,8 +12,8 @@
 //   spin             E: a turn about the middle of a rosette
 //   axis             S: the axis the globe turns about, as it is seen; and E on Riemann's sphere, beside the t, the spin or
 //                    the orbit that it was on the plane
-//   kin, over        S: the kind of center that the way leads from and to, and what is left of the turn by which the ball is led over to it (play-ball.js); null
-//   about            S: the kind that the dial is about along any other way: that of the center nearest to the middle as Play set out (kinOf, play-ball.js)
+//   kin, over        the kind of center that the way of a dot leads from and to, and what is left of the way over to it: of a turn of the ball (play-ball.js), or of a motion of the plane (play-onto.js); null
+//   about            the kind that the dial is about along any other way: S, that of the center nearest to the middle as Play set out (kinOf, play-ball.js); H and E, where the way leads by none, as somebody first looked (play-way-angle.js, dialCenter)
 // and of what it goes along:
 //   sense            1, or -1 the other way about (horo, orbit and spin; else F, t or axis is turned round itself)
 //   len              how far it is until the pattern stands as it stood; 0 where it never does, or nobody has looked
@@ -28,7 +28,7 @@
 //   laps, lap        the whole lengths behind it, and the one it is on: when it ends, and the poses it may end in (play-laps.js)
 //   orbitAng         the angle it has turned, for the dial's hand
 //   anchor           a pose, and how far it is from there: the next one is worked out from it, not from the last (play-step.js)
-//   lastMs, lastS    how long the last frame was, and the step Play made in it
+//   lastMs, lastS    how long the last frame was, and the step Play made in it: a motion; E: [x, y]
 //   plan, preparing, prepared    the steps laid out ahead, whether that is under way, how many were taken from there (play-step.js)
 //   dirDeg           its heading in degrees when it took its line (play-meters.js)
 //
@@ -49,6 +49,7 @@
 //   kept, anew, off  how often it stayed on its line after a hand, and took another; how far the kept one was from the
 //                    pattern's own (-1: there was none to hold it to)
 //   steered, swipeSeq, swipeDir    it turns into the way of a swipe, that one and that way (play-swipe.js)
+//   heads            H and E: its heading, in degrees on the screen, as the number of the path was told; null: a line just taken by that number; false: it has turned since, and the number goes with it (play-carry.js, pathNow)
 //   handledSwipeSeq  the last swipe it has turned into
 //   activeSwipe, measuredSwipeSeq    a swipe that the meter has still to compare with the slide's heading, and the last it has
 //
@@ -63,6 +64,9 @@ import { slideOn, slideRound, turnAbout } from './hyp.js';
 import { encode } from './model.js';
 import { computePlayDirDeg } from './play-meters.js';
 
+/** What is left of the way over to a line, told anew: it begins from rest (play-ball.js, play-onto.js). */
+const overOf = (over) => (!over ? null : over.about ? { about: over.about, by: over.by } : over.to ? { to: over.to.slice(), along: over.along, own: over.own, gone: over.gone, until: over.until } : { aside: over.aside.slice(), gone: over.gone, until: over.until });
+
 /** What a slide goes along, as its fields say it: line is what the page's own choice (play-own-line.js) or the path's gives. */
 export const rideLine = (line) => ({
   F: line.F,
@@ -70,7 +74,7 @@ export const rideLine = (line) => ({
   t: line.t,
   axis: line.axis,
   kin: line.kin || null,
-  over: line.over ? { about: line.over.about, by: line.over.by } : null,
+  over: overOf(line.over),
   spin: !!line.spin,
   pan: !!line.pan,
   horo: !!line.horo,
@@ -83,6 +87,7 @@ export const rideLine = (line) => ({
   genLen: line.genLen > 0 ? line.genLen : 0,
   lockKind: line.lockKind || null,
   legs: line.legs ? { ...line.legs } : null,
+  heads: line.heads ?? null,
 });
 
 /** A slide along `line` that sets out now. riemannView: how Riemann's sphere is turned, where the pattern is on it. */
@@ -150,9 +155,9 @@ export const rideSummary = (q, kind) => ({
   orbit: !!q.orbit,
   F: q.kind === 'go' && q.F ? q.F.slice() : null,
   axis: q.axis ? q.axis.slice() : null,
-  // (on a ball: the kind of center that it goes from and to, and how far the ball is still to be led over)
+  // (the kind of center that it goes from and to, and how far the picture is still to be led over)
   kin: q.kin || null,
-  over: q.over ? q.over.by : 0,
+  over: !q.over ? 0 : q.over.about ? q.over.by : q.over.to ? Math.hypot(Math.asinh(q.Fi[5]), q.over.along) : Math.hypot(...q.over.aside),
   t: q.t ? q.t.slice() : null,
   X: q.X ? q.X.slice() : null,
   p: q.p ? q.p.slice() : null,

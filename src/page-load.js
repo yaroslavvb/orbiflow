@@ -108,10 +108,10 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
    * that is near; an address of before Sun 27 Dec 2026 has one by the rim, and the picture is told from another then. With it goes the copy that the colours stand on, which the address tells of its own tile.
    */
   function standOver(told, deep, look) {
-    const m = page.view.m, { view } = m.st;
-    m.st.view = mul(deepRise(deep, told), view);
+    const m = page.view.m, { view } = m.st, S = deepRise(deep, told);
+    m.st.view = mul(S, view);
     refreshView(m);
-    if (m.st.elementary || rootAt(m)[2] < ROOT_NEAR) return;
+    if (m.st.elementary || rootAt(m)[2] < ROOT_NEAR) { parts.play.reframe(S); return; }       // (which line Play goes along is told there too)
     m.st.view = view;
     refreshView(m);
     if (look.tc) { tcStandOn(m.st, look.copy); copyStands = true; }

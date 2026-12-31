@@ -31,8 +31,9 @@ const point = async (P, cdp, hand, sel) => {
   return lit(P);
 };
 const turnOf = (r, order) => r.on && r.ink && r.type === 'turn' && r.order === order;
-// (Play's moves of the view follow no generator, and light none)
-const VIEW_MOVE = /^(spin|cw|ccw)$/;
+// (Spin turns the picture about its middle: it follows no motion of the surface, and lights none. Left and Right of a strip and the two turns of a rosette light the slide and the turn that they go by, which on
+// ∗∞∞, 22∞, 2∗∞, ∗22∞ and ∗5• no generator is by itself: until Wed 30 Dec 2026 they were dark there. test/play-way-dial.test.js has every strip and rosette)
+const VIEW_MOVE = /^spin$/;
 
 section('his notes of Wed 16 and Thu 17 Dec 2026: a mouse, a Pencil or the keyboard over a choice of Play\'s list or Reload\'s lights its generator, in every print', async () => {
   const err0 = errors.length;
@@ -95,7 +96,7 @@ section('his notes of Wed 16 and Thu 17 Dec 2026: a mouse, a Pencil or the keybo
   ok(noPlay.length === 0, 'Play\'s list opens in every print the menu lists', noPlay.join(' '));
 
   // 2. Every choice of both lists, on each kind of surface, in the Jets, under a mouse.
-  const sweep = ['*642', '2222', '23*', '532', '*532', 'o22', '23i', '22x', '*33i', '222f', 'oo', '4*2', '**', '3x', '*22i', '*2223'];
+  const sweep = ['*642', '2222', '23*', '532', '*532', 'o22', '23i', '22x', '*33i', '222f', 'oo', '4*2', '**', '3x', '*22i', '*2223', '*ii', '2*i', '*5.', '5.'];
   let tried = 0;
   for (const sig of sweep) {
     const { ctx, page: P } = await openBare(desk, 'k=' + sig + '&print=jets');
