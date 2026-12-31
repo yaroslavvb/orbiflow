@@ -225,13 +225,13 @@ let named = 0;
 const nameOf = (v) => { if (!v || typeof v !== 'object') return String(v); if (!names.has(v)) names.set(v, `obj${named++}`); return names.get(v); };
 
 /**
- * The one thing in which the module has left the old lines: since Fri 25 Dec 2026 a stone at a cusp counts as far as its rim where a GL painter draws, and since Thu 31 Dec, as the 2D canvas lays the disc past it too, whoever does
- * (src/page-scene-reach.js, reachesOf; test/cusp-stones.test.js). So the old lines are handed the collar with those stones ended there. It goes by the name of the page's own, and is kept under that.
+ * The one thing in which the module has left the old lines: since Fri 25 Dec 2026 a stone at a cusp counts as far as its rim where a GL painter draws (src/page-scene-reach.js, reachesOf; test/cusp-stones.test.js). For
+ * such a frame the old lines are handed the collar with those stones ended there. It goes by the name of the page's own, and is kept under that.
  */
 const rimmed = new WeakMap(), whole = new WeakMap(), wholeOf = (collar) => whole.get(collar) || collar;
 function toTheRim(frame) {
   const { collar } = frame.o, atCusp = (s) => !!(s && s.cuspE > 0);
-  if (!collar || !collar.some((g) => g && g.strands && g.some(atCusp))) return frame;
+  if (!frame.usedGL || !collar || !collar.some((g) => g && g.strands && g.some(atCusp))) return frame;
   if (!rimmed.has(collar)) {
     const ended = collar.map((g) => (g && g.strands ? withPropsOf(g.map((s) => (atCusp(s) ? withPropsOf(s.slice(0, s.half), s) : s)), g) : g));
     rimmed.set(collar, ended); whole.set(ended, collar);
@@ -328,8 +328,8 @@ export const UNTOLD = Object.freeze([
   ['D.draw: && -> || #173', 'const rUsed = (byF[f] && byF[f].length', 'const rUsed = (byF[f] || byF[f].length'],
   ['D.draw: Math.max -> Math.min #4', 'rP = sample.port ? Math.max(dP, rO) : dP;', 'rP = sample.port ? Math.min(dP, rO) : dP;'],
   ['D.draw: 0 -> 1 #52', 'for (let pi = 0, end = ', 'for (let pi = 1, end = '],
-  // (and the new rule told of a GL painter alone, as it was while the 2D canvas laid no disc)
-  ['a stone at a cusp', 'end = poly.cuspE > 0 ?', 'end = usedGL && poly.cuspE > 0 ?'],
+  // (and the new rule told of the 2D canvas too, whose painter lays no disc)
+  ['a stone at a cusp', 'end = usedGL && poly.cuspE > 0 ?', 'end = poly.cuspE > 0 ?'],
   ['D.draw: === -> !== #44', 'if (sc.rims[ri] && sc.rims[ri].f === f) {', 'if (sc.rims[ri] && sc.rims[ri].f !== f) {'],
   ['D.draw: && -> || #165', 'if (sc.rims[ri] && sc.rims[ri].f === f) {', 'if (sc.rims[ri] || sc.rims[ri].f === f) {'],
   ['D.draw: if turned round #61', 'if (sc.rims[ri] && sc.rims[ri].f === f) {', 'if (!(sc.rims[ri] && sc.rims[ri].f === f)) {'],

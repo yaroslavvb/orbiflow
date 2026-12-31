@@ -188,6 +188,19 @@ test('where the print is painted once more as it was they stay on the figure, an
   await until(() => coat.state().on); coat.drop();
 });
 
+// (a finger chooses an end and turns the shape a tenth of a second later: until a reader tried it, Thu 31 Dec 2026, before it was live, two of the six pictures of ooo had the light by then, and the other four not, for as long as the shape went)
+test('a hand that comes while what is chosen is painted into them finds the one picture, and no figure that is lit up to a seam; and they come at its next rest', async () => {
+  const { it, log, coat } = standing('ooo'); coat.behind(); await until(() => coat.state().on); const { pictures } = coat.state(), all = () => coat.state().on && coat.state().painted === pictures;
+  // (what is painted once more as it was may be half done under a hand: nobody sees which of them are the new ones)
+  for (const [why, on] of [['chosen', false], ['by hand', true]]) {
+    log.length = 0; it.turn = () => { if (coat.state().painted === 2) { it.moves = true; it.turn = null; } }; assert.ok(coat.renew(why)); await until(() => it.moves); await rest(200);
+    assert.deepEqual([coat.state().on, coat.state().painted, log.includes('told')], [on, 2, !on], why); it.moves = false; await until(all);
+  }
+  // (and one that is there before the first of them has the figure as it was, and one that chooses again in the middle all of it as it is chosen last)
+  it.moves = true; log.length = 0; coat.renew('chosen'); await rest(200); assert.deepEqual([coat.state().on, log], [true, []]); it.moves = false; await until(() => log.at(-1) === 'told'); assert.ok(all());
+  it.turn = () => { if (coat.state().painted === 2) { it.moves = true; it.turn = null; coat.renew('chosen'); } }; coat.renew('chosen'); await until(() => it.moves); await rest(200); assert.ok(!coat.state().on); it.moves = false; await until(all); coat.drop();
+});
+
 test('the pattern may be told from another pair of pants by now: the figure has the same corners, and wears what it wore. Not where a slider has changed the surface, though that leaves its corners where they are', async () => {
   const s = closed('ooo'), made = s.made(), page = { view: { m: s.model }, print: { kind: 'pebbles' } }, log = [], it = { mesh: s.mesh, open: null };
   const coat = createFineCoat({ stage: { figurePx: () => 850, setFine() {} }, page, busy: () => false, tell: () => log.push('told'), paint: (p, k) => { log.push(k); return true; }, subject: () => ({ model: s.model, mesh: it.mesh, key: it.mesh, side: 2048, made: () => made, open: () => it.open }) });

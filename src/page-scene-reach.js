@@ -343,9 +343,10 @@ export function createPageSceneReach({
     const collar = page.pane.collar;
     let maxReach = 0, fromFrame = 0, discs = 0;
     if (!marksAlone && strandy() && collar) for (const got of collar) if (got) {
-      const { rim, disc: past } = reachesOf(got);
+      // (the 2D canvas lays that disc too since Thu 31 Dec 2026, and is handed the cusps beside the picture for it. Its list goes as far as the strips do all the same: the card's first picture stands on it, and the last px beside a cusp of the half-plane's rim have their stones from it)
+      const { all, rim, disc: past } = reachesOf(got), laid = disc.chainGL();
       if (got.reach > maxReach) maxReach = got.reach;
-      fromFrame = Math.max(fromFrame, rim);
+      fromFrame = Math.max(fromFrame, laid ? rim : all);
       discs = Math.max(discs, past);
     }
     // (past 16 times the picture may stand high over a cusp, where a mirror passes whose tile lies far to the side: there the tiles are looked for as widely as a print's are)

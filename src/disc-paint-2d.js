@@ -26,7 +26,7 @@ import { steppedPath } from './line-steps.js';
 import { calmMotion, density } from './browser.js';
 import { clamp01, mod, parseHexRgb, wrapTurn } from './gl-math.js';
 import { hexOfRgb } from './color-sym.js';
-import { TAU, strokeRim, strokeHole, strokeDeepRim, bothBeyond, strokeChosen, chosenLook, GLOW_WIDE, COMMA_ROUND_PX, roundKeep, noteSpan, paintFigures, FADE_LEVELS, fadeStops, EDGE_FLOOR, edgeInk, rimHalf, glowHalf, gapHalf, bandLeftOut, paintOver, paintPile, paintChosenBands, collarPlaces, recordMarkStat, ringStep, strideOf, marksByLook, fillMarks, paintLitApart, outlinesFirst, bucketAsCard, tierMap, tierBody, collarTiers, paintCollarTiers, projectPt2D, wayRound, runsBack, shutAt, NONE } from './paint-2d.js';
+import { TAU, strokeRim, strokeHole, strokeDeepRim, bothBeyond, strokeChosen, chosenLook, GLOW_WIDE, COMMA_ROUND_PX, roundKeep, noteSpan, paintFigures, FADE_LEVELS, fadeStops, EDGE_FLOOR, edgeInk, rimHalf, glowHalf, gapHalf, bandLeftOut, paintOver, paintPile, paintChosenBands, collarPlaces, recordMarkStat, ringStep, strideOf, marksByLook, fillMarks, paintLitApart, outlinesFirst, bucketAsCard, bucketInMap, tierMap, tierBody, collarTiers, paintCollarTiers, projectPt2D, wayRound, runsBack, sideInPiece, shutAt, NONE } from './paint-2d.js';
 import { TAG_NEAR_H, TAG_NEAR_E, TAG_IN, TAG_OUT, drawNames } from './copy-labels.js';
 import { isChosenLine, litEntries } from './scene-by-feature.js';
 import { shutterOn, rowsBy, cameBy, strokeBy, smearMarks, smearRings, strokeGlows, ringsPath, smearBadges, inkAt, GLOW_LIGHT } from './pane-shutter.js';
@@ -466,11 +466,12 @@ export function createDiscPaint2D() {
           if (layer) { if (isRound) commaStats.round += polys.length; else commaStats.plain += polys.length; }
           let own = T;
           for (let pi = 0; pi < pre.length; pi++) {
-            const pr = pre[pi], curve = isRound ? (pr.curve ||= figureOutline(polys[pi], isHypC)) : null, isFine = !!curve && (curve.bends * k > OFF_PX || (curve.ladder && k * size > LARGE_FIGURE_PX)), round = isRound && !isFine;
-            let pts = round ? pr.keepPts : pr.allPts, m = round ? pr.mKeep : pr.mAll;
-            // (a large copy goes by the card's own outline, as fine as it is large here. A chart draws a straight side as a curve, as each of a Pinwheel's planks: until Thu 31 Dec 2026 those were straight from corner to corner, and bent as the card's came)
-            if (isFine) { pts = curve.at(2 ** Math.max(1, Math.min(6, Math.ceil(0.5 * Math.log2((curve.off * k) / OFF_PX))))); m = pts.length / 3; if (own === T) own = mul(T, C); }
-            const U = isFine ? own : T, T0 = U[0], T1 = U[1], T2 = U[2], T3 = U[3], T4 = U[4], T5 = U[5], T6 = U[6], T7 = U[7], T8 = U[8];
+            // (a large copy goes by the card's own outline: all of a comma's points lead its curve. And a chart draws a straight side as a curve, as each of a Pinwheel's planks: there it is laid in pieces, as fine as it is large here. Until Thu 31 Dec 2026
+            // those were straight from corner to corner, and bent as the card's came)
+            const pr = pre[pi], curve = isRound && !over ? (pr.curve ||= figureOutline(polys[pi], isHypC)) : null, isBent = !!curve && curve.bends * k > OFF_PX, round = isRound && !isBent, isLed = round && !(curve && curve.ladder && k * size > LARGE_FIGURE_PX);
+            let pts = isLed ? pr.keepPts : pr.allPts, m = isLed ? pr.mKeep : pr.mAll;
+            if (isBent) { pts = curve.at(2 ** Math.max(1, Math.min(6, Math.ceil(0.5 * Math.log2((curve.off * k) / OFF_PX))))); m = pts.length / 3; if (own === T) own = mul(T, C); }
+            const U = isBent ? own : T, T0 = U[0], T1 = U[1], T2 = U[2], T3 = U[3], T4 = U[4], T5 = U[5], T6 = U[6], T7 = U[7], T8 = U[8];
             let x0 = 0, y0 = 0, mx0 = 0, my0 = 0, lx = 0, ly = 0;
             let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
             for (let j = 0; j < m; j += step) {
@@ -802,13 +803,14 @@ export function createDiscPaint2D() {
   // edge (the default), a line in the feature's colour ('plain'), a thin dark line ('edge') or a filled shape ('fill').
   // which: those strands alone for which it is true.
   function paintCollars(ctx, p, which = null) {
-    const { o, G, W, H, cx, cy, Rpx, scaleE, collarWmax, isUhp, isBand, isKlein, isRadial, isDisc, dark, edge, isFluid, usedGL, lod, fastLod, sc, n, byF, collarByF = null, selC, RIB, sight = null, bands = null } = p;
+    const { o, G, W, H, cx, cy, Rpx, scaleE, collarWmax, isUhp, isBand, isKlein, isRadial, isDisc, dark, edge, isFluid, over, usedGL, lod, fastLod, sc, n, byF, collarByF = null, selC, RIB, sight = null, bands = null, dpr = 1 } = p;
     if (usedGL || isFluid || !o.collar || !o.collar.length) return;
     const tileMode = !!(collarByF && o.collar.byTile), lit = litEntries(o.collar, selC);
     const activeByF = tileMode ? collarByF : byF;
     const activeN = tileMode ? o.collar.length : n;
     const bucketStep = fastLod ? 4 : 6, invLn2 = bucketStep / Math.LN2;
-    const bucketIn = (map, w) => bucketAsCard(map, w, invLn2, bucketStep);
+    // (what lies over a print with a canvas of its own is this one's for good)
+    const bucketIn = (map, w) => (over ? bucketInMap : bucketAsCard)(map, w, invLn2, bucketStep);
     const pathIn = (t, look, w) => (look === 'fill' ? tierBody(t) : bucketIn(tierMap(t, look), w).d);
     const levelGap = o.levelGap || 0, near = !o.sliding && isNearer(p.zoom, isUhp) ? density() : 0;
     // (the points a, a + s, ... below b of a strand, as the picture shows them at the copy with the frame TT: where
@@ -1038,6 +1040,7 @@ export function createDiscPaint2D() {
           // points lie on the neck of the crown). It is drawn as what a ring comes to as it closes: a dot as wide as
           // the ribbon. (Left to the strokes of a ring of no length, some copies of it were drawn and some were not.)
           inPiece = bands && bands.wideAt(pts, T, w0, poly.wmax || 11, wFloor);
+          const side = inPiece && !gone ? sideInPiece(bands.pxOf(pts), !!got.fine) : 0;
           if (!open && xhi - xlo < 0.2 && yhi - ylo < 0.2) { if (poly.level === undefined) { const d = bucketIn(map, Math.max(0.5, wideAt(0, 0, kmax))).d; d.moveTo(X2[0], Y2[0]); d.lineTo(X2[0] + 0.02, Y2[0]); } continue; }
           const last = open ? dm - 1 : dm;
           let prevEntry = null, prevEnd = -1;
@@ -1048,6 +1051,7 @@ export function createDiscPaint2D() {
             const a = j, b2 = j2 % dm, kk = (K2[a] + K2[b2]) * 0.5;
             if (kk * 0.9 >= kMinMail) {
               const entry = bucketIn(map, wideAt(a, b2, isKlein || isRadial ? acrossOf(pts, a, b2, kk) : kk));
+              entry.side = side;
               if (entry === prevEntry && prevEnd === a) {
                 entry.d.lineTo(X2[b2], Y2[b2]);
               } else {
@@ -1064,7 +1068,7 @@ export function createDiscPaint2D() {
           }
         }
       }
-      paintCollarTiers(ctx, tiers.byCol, lit.has(f), edge, dark, !!got.fine);
+      paintCollarTiers(ctx, tiers.byCol, lit.has(f), edge, dark, !!got.fine, dark || !o.folds ? 0 : dpr);
     }
   }
 

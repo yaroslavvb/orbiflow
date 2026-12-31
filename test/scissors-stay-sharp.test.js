@@ -70,6 +70,14 @@ test('an end chosen under them, another, and none: the shape is as sharp in each
   }));
 });
 
+// (his Pixel 9 has the lines of a print as wide with the scissors as without, and there the page had no word that said that the picture was another: until a reader tried it, Thu 31 Dec 2026, before it was live, the end stayed lit on the shape, for good)
+test('an end is chosen, and the scissors are put away: what was lit in the print of the shape goes with them', async () => {
+  await Promise.all([['pixel-9', 'k=22f&print=pebbles', { c: 1 }], ['pixel-9', 'k=*2323&print=drops', { k: 0 }], ...[0, 3, 4, 6].map((i) => SHAPES[i])].map(async ([device, address, a]) => {
+    const [, [, , lit, pictures], [seen, painted, left, now]] = await walk(device, address, [PRESS, rest(200), inPage(CHOOSE, a), rest(60), inPage(SAYS), PRESS, rest(90), inPage(LOOK), inPage(SAYS)]), words = `${address} on the ${device}`;
+    assert.ok(lit >= pictures && pictures > 0, `${words}: it is lit`); assert.deepEqual([seen, left], ['#', 0], `${words}: sharp a second and a half after that`); assert.ok(painted >= now, `${words}: ${painted} painted of ${now}`);
+  }));
+});
+
 // (each picture of theirs is seen from a place of its own, and the shape lies in the pattern where it lay: a slide of that is none of the shape's. So far, too, that the pattern is told from another pair of pants, as in the first two)
 test('a hand slides the small pane, and a cut is brought to its middle: a hyperbolic shape beside it is as sharp all the while', async () => {
   const hand = (act, dx = 0) => ({ act, type: 'mouse', dx, dy: 0, ...(act === 'pointerdown' && { on: '#c2' }) }), slides = [hand('pointerdown'), ...Array.from({ length: 12 }, (_, i) => [hand('pointerslip', 6 * (i + 1)), inPage(LOOK)]).flat(), hand('pointerup', 72)];
@@ -77,6 +85,19 @@ test('a hand slides the small pane, and a cut is brought to its middle: a hyperb
     const [, , [seen, painted], [brought, more]] = await walk('laptop', address, [PRESS, rest(500), inPage(SAYS), slides, looks(240), inPage(SAYS), ...(cut ? [inPage((o, id) => { o.show(id); }, cut)] : []), looks(120), inPage(SAYS)]);
     assert.equal(without(seen), 0, `${address}: a slide, and four seconds after it: ${seen}`); assert.equal(without(brought), 0, `${address}: ${brought}`);
     assert.deepEqual([painted, more], [0, 0], `${address}: and nothing is painted for it`);
+  }));
+});
+
+// (what he drew goes on by itself, and the page has no word for how far. Until a reader tried it, Thu 31 Dec 2026, before it was live, the shape kept the sharp pictures of the moment before: the wheel turned in the Pattern, and stood on the shape, or was not there. And at an end that was chosen
+// while one turned the page began to paint the sharp pictures anew in every sixtieth of a second, for as long as it stood there, and wore none of them)
+test('a wheel that he drew is brought back beside a line, or taken away: the shape has it in each picture as the Pattern goes on, with the scissors and without, and stands sharp again once nothing moves', async () => {
+  const draw = (tool, x, y, dx, dy) => [inPage(DO, `o.drawDo('tool', '${tool}')`), { act: 'down', x, y, type: 'mouse' }, ...Array.from({ length: 8 }, (_, i) => ({ act: 'move', x: x + (dx * (i + 1)) / 8, y: y + (dy * (i + 1)) / 8, type: 'mouse' })), { act: 'up', x: x + dx, y: y + dy, type: 'mouse' }, rest(4)];
+  await Promise.all([[], [PRESS, rest(90)]].map(async (first) => {
+    const drawn = [inPage(DO, "o.setMain('pattern'); o.drawDo('clear')"), ...rest(2), draw('pen', 0.42, 0.4, 0.1, 0.07), draw('wheel', 0.55, 0.45, 0.03, 0.02), inPage(DO, "o.drawDo('undo'); o.setMain('surface')"), rest(60)].flat(3);
+    const [, , [still], [turns, , , , , , given], [chosen, painted], [then]] = await walk('laptop', 'k=3333&print=draw', [...drawn, ...first.flat(), inPage(SAYS), inPage(LOOK), inPage(SAYS), inPage(DO, "o.drawDo('redo')"), looks(60), inPage(SAYS), inPage(CHOOSE, { f: 0 }), looks(60), inPage(SAYS), inPage(CHOOSE, null), inPage(DO, "o.drawDo('undo')"), rest(60), inPage(LOOK), inPage(SAYS)]), words = first.length ? 'under the scissors' : 'without them';
+    assert.equal(still, '#', `${words}: the line alone, at rest`);
+    assert.ok(!turns.slice(3).includes('#') && given > 50, `${words}: a second of the wheel: ${turns}, and ${given} pictures of it`); assert.ok(!chosen.slice(3).includes('#') && !painted, `${words}, and an end is chosen: ${painted} sharp pictures are painted, ${chosen}`);
+    assert.equal(then, '#', `${words}: and the line alone again`);
   }));
 });
 

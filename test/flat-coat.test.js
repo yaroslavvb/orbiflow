@@ -12,7 +12,7 @@ import { createTorusPrint, torusCell } from '../src/torus-print.js';
 import { createBodyFigure } from '../src/body-figure.js';
 import { giveFigure } from '../src/printed-shapes.js';
 import { torusSheet } from '../src/torus-unfold.js';
-import { apply } from '../src/hyp.js';
+import { apply, mul, tx } from '../src/hyp.js';
 import { inv3 } from '../src/gl-math.js';
 import { SHARP } from '../src/fine-pictures.js';
 import { planOf } from '../src/flat-coat.js';
@@ -50,10 +50,10 @@ function stand(sig, { kind = 'pebbles', dec = false, len = null, tw = null, size
   const m = makeModel(sig); if (len) setLen(m, 'len', len); if (tw) setTw(m, 'len', tw);
   const page = { view: { m, chartKind: 'plane', patZoom: 1 }, print: { kind, cut: 'own', torusMode: 'paint' }, layout: { decomposing: dec, mainTab: 'surface' }, pane: {} };
   const [w, h] = size, box = { left: 0, top: 0, width: w, height: h }, layer = { id: 'c2', width: w, height: h, hidden: false, classList: { contains: () => false }, getBoundingClientRect: () => box }, slot = { style: { setProperty() {} } };
-  const now = { zoom: 1, chart: '', finer: 1 }, told = { frames: [], tiles: 0, parts: [], worn: null, apart: [], busy: false, larger: null, figure };
+  const now = { zoom: 1, chart: '', finer: 1 }, told = { frames: [], tiles: 0, fine: 0, parts: [], worn: null, apart: [], busy: false, larger: null, figure };
   const disc = { cellScale: 1, whole: 0, cover: 0, get scaleE() { return flatFit(w, h, disc) * now.zoom; }, setChart: (c) => { now.chart = c; }, setZoom: (z) => { now.zoom = z; }, setPart: (finer = 1) => { now.finer = finer; }, putAside() {}, invalidateSize() {}, placed: () => ({ off: [0, 0], deep: null }) };
   const stage = {
-    setTorusUnfold: (f) => { told.frames.push(f); }, setSkin() {}, setFine() {}, keepLast() {}, recolour() {}, card: () => card, side: () => Math.min(w, h), figurePx: () => told.figure, eye: () => [0, 0, 1],
+    setTorusUnfold: (f) => { told.frames.push(f); }, setSkin() {}, setFine: (k, picture) => { if (picture) told.fine++; }, keepLast() {}, recolour() {}, card: () => card, side: () => Math.min(w, h), figurePx: () => told.figure, eye: () => [0, 0, 1],
     setTorusTile: () => { told.tiles++; told.worn = null; }, whenLarger: (px, fn) => { told.larger = { px, fn }; },
     layTile: (k, picture, x, y, plan) => { if (!k) told.parts = []; told.parts.push({ k, x, y, wide: picture.width, high: picture.height, laid: picture.ink.laid.splice(0) }); }, wearLaid: (plan) => { told.worn = plan; return true; },
   };
@@ -216,6 +216,14 @@ test('painted once more over a program\'s first draw, as it stands, nothing is p
   const go = clockOf(t), s = stand('*2222', { len: 5, dec: true, size: [334, 307] }), { print, told } = s; go(60); assert.ok(s.coat().on); const { parts } = s.coat();
   const painted = () => told.apart.filter(({ plain, finer }) => plain && finer > 1).length, after = (...words) => { const n = painted(), { tiles } = told; for (const is of words) print.comesAgain(is); print.paint(true); go(150); assert.ok(s.coat().on); assert.equal(told.tiles, tiles, 'and the one picture is never worn'); return painted() - n; };
   assert.deepEqual([after(true), after(true, true), after(true, false), after()], [0, 0, parts, parts]);
+});
+
+// (a hyperbolic shape has several sharp pictures, each seen from a place of its own, and a slide is none of theirs: fine-coat.js. Where the painter's programs came while the hand slid, nobody painted over what the 2D canvas had laid in its place: read off the source,
+// Thu 31 Dec 2026, before it was live)
+test('beside a hyperbolic shape the pattern slides, and nothing is painted for that; but where a program that it had waited for comes meanwhile the sharp pictures are painted over, once, when the hand rests', (t) => {
+  const go = clockOf(t), s = stand('oo', { dec: true, size: [334, 307] }), { print, told } = s, on = () => print.fine().on; go(90); assert.ok(on()); const { pictures } = print.fine();
+  const slides = (comes) => { const n = told.fine; for (let i = 1; i <= 8; i++) { s.m.st.view = mul(tx(0.02), s.m.st.view); if (comes && i === 5) print.comesAgain(false); told.busy = true; print.paint(true); go(1); assert.ok(on()); } told.busy = false; go(120); assert.ok(on()); return told.fine - n; };
+  assert.ok(pictures > 1); assert.deepEqual([slides(false), slides(true), slides(false)], [0, pictures, 0]);
 });
 
 test('under the scissors the pattern slides in the small pane, and the shape reads what was painted for it, wherever that lies', (t) => {

@@ -40,8 +40,8 @@ export function uhpCollarInfo(o, sc, byF, n, RIB, usedGL, uhpCollarInfoCache) {
             const poly = strands[si];
             if (!poly || !poly.length) continue;
             if (poly.rib > ribF) ribF = poly.rib;
-            // (of a stone at a cusp the rim alone: what is past it is the disc's, which a painter lays wherever it shows. page-scene-reach.js, reachesOf)
-            for (let pi = 0, end = poly.cuspE > 0 ? poly.half : poly.length; pi < end; pi++) {
+            // (of a stone at a cusp the rim alone: what is past it is the disc's, which a GL painter lays wherever it shows. page-scene-reach.js, reachesOf)
+            for (let pi = 0, end = usedGL && poly.cuspE > 0 ? poly.half : poly.length; pi < end; pi++) {
               const q = poly[pi];
               if (!q) continue;
               if (q[2] > maxZ) maxZ = q[2];
