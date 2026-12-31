@@ -35,13 +35,13 @@ function canvas() {
 function ballOf(name) {
   const base = scrollLayoutDomain(makeModel(parseSignature(name))), set = clocksOn(base, tcGroup(base), null), copies = clockCopies(set, () => true), mesh = createClockMesh();
   const discOf = (map, zoom = 1, aside = [0, 0]) => { const G = sphereChartGeom(map, W, H, [0, 0], zoom, W, ...aside); return { kind: 'S', zoom, sphereChart: map, sphereGeom: () => G, rect: () => ({ width: W, height: H }), toPoint: (x, y) => unprojectSphere(G, x, y) }; };
-  function lay(map, V, { byMesh = false, still = false, t = T0, zoom, aside } = {}) {
+  function lay(map, V, { byMesh = false, still = false, t = T0, zoom, aside, expo = STANDS } = {}) {
     const disc = discOf(map, zoom, aside), layout = createClocksLayout(), G = disc.sphereGeom();
     layout.lay({ set, kind: 'S', disc, chart: map, C: carrier(disc, 'S'), F: null, T: V, W, H, mesh: byMesh, still, rests: !byMesh, closed: false, zoom, chartKey: map, ox: 0, oy: 0, onDisc: false, travel: null, rehearsing: false }, copies, 0.5, null);
-    const { laid } = layout, cls = kindsAt(set, still, still ? set.period / 2 : t, true, STANDS);
+    const { laid } = layout, cls = kindsAt(set, still, still ? set.period / 2 : t, true, expo);
     if (!byMesh) {
       const { ctx, fills } = canvas();
-      createClocksPaint({ width: W, height: H })(ctx, { W, H, dark: true, laid, still, once: true, finer: 1, discClip: null }, cls, STANDS, [20, 20, 24], false);
+      createClocksPaint({ width: W, height: H })(ctx, { W, H, dark: true, laid, still, once: true, finer: 1, discClip: null }, cls, expo, [20, 20, 24], false);
       return { G, drawn: laid.drawn, far: 0, at: (x, y) => fills.reduce((v, f) => Math.max(v, isIn(f.rows, x, y, f.odd) ? (still || f.over ? 2 : 1) : 0), 0) };
     }
     const bytes = mesh.build(laid, cls, true, -1, { emptyFirst: true, still, separateDots: false, skipCoveredEmpty: true, viewW: W, viewH: H, rimBg: [20, 20, 24], rimPad: 1 }), n = bytes.byteLength / 12, f = new Float32Array(bytes.buffer, bytes.byteOffset, 3 * n), u = new Uint32Array(bytes.buffer, bytes.byteOffset, 3 * n);
@@ -101,6 +101,20 @@ test('with the far point anywhere on a scroll, both painters have on both maps w
   for (const [name, byMesh, t, ...V] of [['532', true, 4.32, -0.95246, 0.28394, -0.11048, 0.27899, 0.95853, 0.05824, 0.12244, 0.02465, -0.99217], ['332', false, 3.0263, 0.83437, 0.25058, -0.49096, 0.31731, -0.94666, 0.05611, -0.45071, -0.2026, -0.86937]]) {
     const ball = ballOf(name), r = apart(ball.lay('lambert', V, { byMesh, t }), ball.truth(V, false, t), 600);
     assert.ok(r.off < 4, `a front of ${name} by the far point, by the ${byMesh ? 'mesh' : 'canvas'}: ${r.off} of ${r.n} places (${r.where.slice(0, 4).join(' | ')})`);
+  }
+});
+
+/**
+ * Pictures of a ball that turns under Play, in which a front goes by the far point: with what the exposure takes of it, a part of a rung to each of its slices (clocks-exposure.js), as every moving picture has it. [ball, zoom, the time, how the ball stands]
+ * (Found in a sweep of 18,000: in one of a thousand on the stereographic map such a slice lay over all of the window, where the piece of the band that it is of is far beside that. Until then the fronts of these tests had stood)
+ */
+const SMEARED = [['224', 1, 3.41903, -0.580541, -0.525813, -0.621686, -0.573629, -0.277754, 0.770586, -0.57786, 0.803974, -0.140374], ['2x', 1, 0.10237, -0.563805, -0.383698, -0.731368, -0.711228, -0.224604, 0.666114, -0.419855, 0.895728, -0.146264], ['432', 0.4, 2.76903, -0.457948, -0.151458, -0.875982, -0.877796, -0.078766, 0.472515, -0.140563, 0.98532, -0.096879]];
+test('a front that an exposure smears lies on its scroll, by the far point as well: no slice of it is laid over the window', (t) => {
+  const page = swapGlobals({ Path2D: Path }); t.after(() => page.restore());
+  const expo = { open: 1 / 60, dPhi: 1 / 360, soft: 0.6, nSlices: 9 }, any = (f) => (...a) => Math.min(1, f(...a));
+  for (const [name, zoom, t, ...V] of SMEARED) for (const byMesh of [false, true]) {
+    const ball = ballOf(name), pic = ball.lay('stereo', V, { byMesh, zoom, t, expo }), r = apart({ G: pic.G, at: any(pic.at) }, any(ball.truth(V, false, t)), 200);
+    assert.ok(r.n > 120 && r.off === 0, `${name} at ${zoom}, by the ${byMesh ? 'mesh' : 'canvas'}: ${r.off} of ${r.n} places have ink where the ball has none, or none where it has some (${r.where.slice(0, 4).join(' | ')})`);
   }
 });
 

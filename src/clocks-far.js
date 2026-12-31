@@ -158,7 +158,8 @@ export function bandByFar(it, M, lo, hi, plain, open, next) {
   if (isRound(lo, Math.floor(lo))) { from = Math.min(hi, Math.floor(lo) + 1); round(lo, from); }
   if (from < hi && isRound(hi, Math.ceil(hi) - 1)) to = Math.max(from, Math.ceil(hi) - 1);
   const k0 = Math.ceil(from), k1 = Math.floor(to);
-  if (k0 > k1) { if (to > from) plain(from, to); } else {
+  // (what the exposure takes of a front may be a part of one piece alone, and that piece out of sight: laid all the same, its two sides stood on two sides of the window, and what lies between them was all of it, for a picture or a few under Play)
+  if (k0 > k1) { if (to > from && how[k1] !== 2) plain(from, to); } else {
     if (k0 > from && how[k0 - 1] !== 2) plain(from, k0);
     alike(how, k0, k1, Math.max(1, Math.round(ROW * how.length)), plain, round);
     if (to > k1 && how[k1] !== 2) plain(k1, to);
