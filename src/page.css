@@ -371,7 +371,9 @@ html.no-topline .fps-row { display: none; }
 [data-third] .slot-main > .stage:not(.stage ~ .stage) { filter: brightness(1); background: var(--ground); border-radius: 7px 7px 0 0; }
 .slot-main > .stage > canvas { border-radius: 7px 7px 0 0; }
 .side { min-width: 0; display: flex; flex-direction: column; }
-.slot-small { position: absolute; left: -200vw; top: 0; width: 340px; height: 320px; visibility: hidden; pointer-events: none; }
+/* (out of sight it is fixed to the window, and no part of the page. It is as large as the big pane while the Surface wears a print (--worn), and stood in a column that begins under the keys: from 24 to 30 Dec 2026 the page was
+   some 160 px taller than the window for it, and one flick up on the panel, or two fingers on a trackpad over it, carried the title, the field and every key out at the top, with nothing on the screen to bring them back) */
+.slot-small { position: fixed; left: -200vw; top: 0; width: 340px; height: 320px; visibility: hidden; pointer-events: none; }
 .win .status-row { margin: 0; padding: 4px 8px 6px 10px; }
 .btn-icon.on-stage { position: absolute; right: 6px; top: 6px; z-index: 4; background: color-mix(in srgb, var(--ground) 78%, transparent); }
 @media (min-width: 900px) {
@@ -432,7 +434,7 @@ html.no-topline .fps-row { display: none; }
       html:not(.toy) .app .win-foot .print-menu[data-all="1"]:not(:has(> [data-print="pants"][hidden])) > :is([data-print="quotient"], [data-print="pants"], [data-print="draw"]) { grid-column: span 2; padding: 6px; gap: 6px; }
       html:not(.toy) .app .win-foot .print-menu .print-visc { margin-top: 0; padding-top: 0; padding-bottom: 0; }
     }
-    html:not(.toy) .work[data-dec="1"] .slot-small { position: absolute; left: -200vw; top: 0; width: 340px; height: 320px; visibility: hidden; pointer-events: none; border: 0; margin: 0; }
+    html:not(.toy) .work[data-dec="1"] .slot-small { position: fixed; left: -200vw; top: 0; width: 340px; height: 320px; visibility: hidden; pointer-events: none; border: 0; margin: 0; }
     /* (out of sight, the pattern still paints the surface: a hidden canvas is not read) */
     html:not(.toy) .work[data-torus="paint"][data-dec="1"] .slot-small { --is: var(--worn, min(100vw, 580px)); width: var(--is); height: var(--is); visibility: visible; opacity: 0; }
     html:not(.toy) .ctrl-bar[data-main="surface"][data-dec="1"] .bar-keys { visibility: hidden; }
