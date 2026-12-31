@@ -209,8 +209,10 @@ export function installPrograms(ctx) {
   const compileBatch = (specs) => compileProgramBatch(ctx.gl, specs);
   const compile = (key) => compileBatch([specOf(key)])[0];
   const put = (key, p) => { programs[key] = isInk(key) ? bindInkBlock(ctx.gl, p) : p; };
+  /** Does the short text do for `piece` as it is shown by now, and where another is up as it will be first: without the inks of its cusps? */
+  const isPlainNow = (piece) => isPlainPiece(piece, piece === ctx.currentDomain && ctx.cuspsShown);
   /** Can a picture of `piece` not be drawn, as deep as it is asked for, without the display's whole text (fluid-display-plain.js)? */
-  const needsWhole = (piece) => !isPlainPiece(piece) || (piece.kind === 'H' && ctx.isDeepView);
+  const needsWhole = (piece) => !isPlainNow(piece) || (piece.kind === 'H' && ctx.isDeepView);
   /** What the first picture of a piece is drawn with, by the look that is on (fluid-gl-first.js): asked in every frame, and told once. */
   const uses = { use: null, piece: null, curl: 0, far: false, fmt: null, whole: false };
   function useOf(piece) {
@@ -221,7 +223,7 @@ export function installPrograms(ctx) {
   /** Whether it is still to be made: it may be there from another kind of piece (the film's layer is the ball's too). */
   const lacks = (key) => !programs[key] && !refused.has(key);
   /** The program that draws `key`'s part of the pictures of `piece`: the whole one, or the short one where that is there and will do. (The one that finds the pixels' places does in any view.) */
-  const drawnBy = (key, piece) => programs[key] || ((key === 'bakeDisplayUvP' ? isPlainPiece(piece) : !needsWhole(piece)) && programs[shortOf(key)]) || null;
+  const drawnBy = (key, piece) => programs[key] || ((key === 'bakeDisplayUvP' ? isPlainNow(piece) : !needsWhole(piece)) && programs[shortOf(key)]) || null;
   /** Of those that the first picture did not wait for the one that is `key`'s for the piece that is up. */
   const owedFor = (key) => (owed.has(shortOf(key)) && !needsWhole(ctx.currentDomain) ? shortOf(key) : key);
   /**
@@ -229,7 +231,7 @@ export function installPrograms(ctx) {
    * after it; nor where the first picture is no plain one, or none of those that follow it will be: zoomed into, of a film, or with a window over it at once, as a figure that wears it may ask for, and Riemann's sphere has (so a flat surface has them in the plane alone).
    */
   function shortFor(piece) {
-    if (!ctx.sparesFirst() || needsWhole(piece) || turnFor(piece) || ctx.zoomToCome > RELIEF_FROM || ctx.handNear('worn')) return [];
+    if (!ctx.sparesFirst() || !isPlainPiece(piece) || needsWhole(piece) || turnFor(piece) || ctx.zoomToCome > RELIEF_FROM || ctx.handNear('worn')) return [];
     const view = piece.kind === 'H' ? ctx.pictureNow?.() : null;
     if (piece.kind === 'E' ? normEuclidChart(ctx.lastRenderChart, typeOf(piece)) !== 'plane' : !keepsPlaces(ctx, piece) || (view && opensWithWindow(ctx, piece, view))) return [];
     return PLAIN[piece.kind].every((key) => isMetWith(ctx, specOf(key), piece)) ? [] : PLAIN[piece.kind];
@@ -332,7 +334,7 @@ export function installPrograms(ctx) {
   /** One of them, a step in a frame, behind all that is owed, once a surface has been up for a second: for the next surface, print or level. They come unasked where a link holds no picture; not in a phone's line, nor in a browser that links in the page's own time (Firefox): there whoever has a use for one asks for it. False: there is none to make now. (`isAskedAlone`: nothing unasked.) */
   function bringSpared({ args }, isAskedAlone = false) {
     if (gone() || !spared.size || args?.seeding) return false;
-    // (while the list of the surfaces is open the whole ones of the hyperbolic display are drawn with: four in ten of those surfaces have cusps, funnels or inks over their walls, and a press that finds none of them there leaves the picture before standing for a second. A flat one is always a plain one)
+    // (while the list of the surfaces is open the whole ones of the hyperbolic display are drawn with: the first with funnels finds them there, and does not leave the picture before standing, and one with cusps has the inks of those as soon as their solver is made. A flat one is always a plain one)
     if (ctx.handNear('surfaces')) for (const one of PLAIN.H) if (onAsking.has(one) && spared.has(one) && lacks(one)) wanted.add(one);
     const isTime = !isAskedAlone && ctx.hasParallelCompile && theLinks.isBeside() && ctx.rendersSinceDomain >= UNASKED_AFTER && !ctx.handNear('else'), key = [...spared].find((one) => (isTime && isForLater(one)) || wanted.has(one));
     // (the display's whole texts are linked by then, so that who asks waits for their first draws alone: those are the longest of all, and a picture stands for each)
@@ -673,8 +675,8 @@ export function installPrograms(ctx) {
     if (kind !== 'H' && kind !== 'E') return true;
     if (compilingCoreJobs.has(kind)) return false;
     const needed = corePending.filter((it) => it.kind === kind), use = useOf(piece), isKnown = found === use, left = [];
-    // (is this one with cusps after a plain one, or a view too deep for the display's short text? Then all three of the whole ones are waited for, and nothing else that would come under it. The picture before stands until they are there, as before any other surface: for a second on a busy M4, and
-    //  for 1.6 to 2.3 with the solver of the cusps, whose twenty links the three stood behind. That comes under the picture, as after any other hyperbolic surface. Found by a reader before it went out, Thu 31 Dec 2026)
+    // (is this one with funnels or inks over its walls after a plain one, or a view too deep for the display's short text? Then all three of the whole ones are waited for, and nothing else that would come under it: not the solver of its cusps, whose twenty links the three would stand behind. The picture
+    //  before stands until they are there, for a second on a busy M4. One with cusps alone is there at once, for as long as their solver is made it is drawn without their inks: isPlainNow)
     const isWhole = !isKnown && !needed.length && onAsking.size > 0 && needsWhole(piece);
     if (!isKnown) {
       // (what no first picture before had a use for, and this one has: a surface that keeps its places after ∗238c, and that one itself, which is drawn by the program of a picture that moves as it stands too, straight into the picture that is shown.
@@ -837,9 +839,9 @@ export function installPrograms(ctx) {
     /** The display's program `key` by its short text (fluid-display-plain.js), or null; and whether a kind of surface has one for a picture that stands. */
     shortProgram: (key) => programs[shortOf(key)],
     isShort: (kind) => !!programs[shortOf(kind === 'E' ? 'displayEP' : 'displayCachedHP')],
-    /** Is the display's whole text there, by which a picture shows more than a plain one? It is asked for here, and comes once no hand is on the picture (bringSpared): each of its first draws holds one for as long as ten. (The places of the pixels need none: PLAIN_PROGRAMS.) */
-    hasWhole(kind) {
-      const left = PLAIN[kind].filter((key) => key !== 'bakeDisplayUvP' && !programs[key]);
+    /** Is the display's whole text there, by which a picture shows more than a plain one? It is asked for here, and comes once no hand is on the picture (bringSpared): each of its first draws holds one for as long as ten. (The places of the pixels need none but for the cusps' beside them, `places`: PLAIN_PROGRAMS.) */
+    hasWhole(kind, places = false) {
+      const left = PLAIN[kind].filter((key) => (places || key !== 'bakeDisplayUvP') && !programs[key]);
       for (const key of left) if (spared.has(key) || owed.has(key)) wanted.add(key);
       // (but it is linked from here on, under the hand too, for beside the card's line that holds no picture. In a visit's first second it had not been begun yet: a zoom that went on past 16 times, where no picture is without it, stood there for its link as well, 0.4 s with the hand on it)
       begin(left.find((key) => wanted.has(key) && lacks(key) && isToBegin(key)));
@@ -850,7 +852,7 @@ export function installPrograms(ctx) {
     /** Is what a first picture has no use for left out of it on this card (begin2DAsync)? */
     sparesFirst: () => ctx.hasParallelCompile && theLinks.worksBeside(),
     /** Whether the places of a sharp picture can go into a picture that has them alone: where a piece with cusps came first that kind comes behind its picture (undrawn). */
-    hasPlainUv() { if (isPlainPiece(ctx.currentDomain) && programs[shortOf('bakeDisplayUvP')]) return true; const { drawn } = programs.bakeDisplayUvP || {}; if (!drawn || drawn.has('uv')) return true; spared.add('bakeDisplayUvP'); return false; },
+    hasPlainUv() { if (isPlainNow(ctx.currentDomain) && programs[shortOf('bakeDisplayUvP')]) return true; const { drawn } = programs.bakeDisplayUvP || {}; if (!drawn || drawn.has('uv')) return true; spared.add('bakeDisplayUvP'); return false; },
     /**
      * The display of a kind of plane that takes several moments in its one pass, for a step that no other program exposes. `by`: the one that has such a step as a rule.
      * null while either is on its way: the step is then drawn sharp.

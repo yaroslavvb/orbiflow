@@ -340,28 +340,29 @@ async function pictureOf(v, put) {
   for (let n = 0; n < 60; n++) { if (v.frames(1)[0].drew) return n; await new Promise((ok) => setTimeout(ok, 0)); }
   return 60;
 }
-// (found by a reader before it went out, Thu 31 Dec 2026: that press waited for the twenty links of the cusps' solver too, for the three stood behind those, and the picture before stood for 1.6 to 2.3 s on a busy M4 in WebKit. Before there were short texts it stood for nothing)
-test('the first surface with cusps after a plain one waits for the display\'s three whole texts, and not for the solver of its cusps; and for nothing where the list of the surfaces was open before', async () => {
+// (found by a reader before it went out, Thu 31 Dec 2026: a surface with cusps waited for the three whole texts and for the twenty links of its cusps' solver, behind which those stood, and the picture before stood for 1.6 to 2.3 s on a busy M4 in WebKit. Before there were short texts it stood for nothing)
+test('the first surface with cusps after a plain one is there at once, drawn by the short texts without the inks of its cusps, until their solver and the whole texts are there, one first draw in a picture. One with funnels waits for the whole ones, unless the list of the surfaces was open before', async () => {
   const ALL = ['at rest, whole', 'for the shutter, whole', 'places, whole'];
-  for (const print of ['jets', 'fluid']) for (const pictures of [0, 1, 40]) {
-    const v = visit(), seen = watchDisplay(v.gl), begun = [], link = v.gl.linkProgram, name = `${print}, the list open for ${pictures} pictures`;
-    let made = 0;
+  for (const print of ['jets', 'fluid']) for (const [sig, listed] of [['23∞', false], ['23∞', true], ['∗∞∞∞', false], ['ff', false], ['ff', true]]) {
+    const v = visit(), seen = watchDisplay(v.gl), name = `${sig} in the ${print}${listed ? ', out of the list' : ''}`, isCusped = sig !== 'ff';
     try {
       v.at.print = print;
       await v.open('*642', 'disc', { load: true });
       v.frames(90); seen.take();
-      if (pictures) { v.at.near = 'surfaces'; holds(`${name}, a hand at it`, v.frames(pictures), { still: true, window: true }); v.at.near = ''; }
+      if (listed) { v.at.near = 'surfaces'; holds(`${name}, a hand at it`, v.frames(40), { still: true, window: true }); v.at.near = ''; }
       const atList = seen.take().ahead.filter(isWhole).sort();
-      made = atList.length;
-      v.gl.linkProgram = (p) => { begun.push(made + seen.sofar().filter(isWhole).length); link(p); };
-      const n = await pictureOf(v, { sig: '23∞', chart: 'disc', print }), { ahead } = seen.take();
-      assert.deepEqual([...new Set([...atList, ...ahead.filter(isWhole)])].sort(), ALL, name);
-      assert.ok(begun.length > 0 && begun.every((after) => after >= ALL.length), `${name}: the solver is begun behind the three: ${begun.join()}`);
-      assert.ok(pictures === 40 ? atList.length === 3 && n === 0 : n < 30, `${name}: there after ${n} pictures`);
-      // (what is left of the three comes under it, unasked: the places as its own lowest level has them, where no cusp is shown. In the Fluid nothing does)
-      v.frames(120); v.frames(6, { move: true });
-      const { used, ahead: later } = seen.take(), isDue = print === 'jets' && !pictures;
-      assert.deepEqual([used.includes(ALL[1]), used.filter((what) => !isWhole(what)), later.filter((what) => what !== ALL[2]), later.length <= 1 && (later.length === 1 || !isDue), v.events.refused], [true, [], [], true, []], `${name}: ${used.join('; ')} | ${later.join('; ')}`);
+      assert.deepEqual(atList, listed ? ALL : [], name);
+      const n = await pictureOf(v, { sig, chart: 'disc', print }), first = seen.take();
+      assert.ok(isCusped || listed ? n === 0 : n > 0 && n < 30, `${name}: there after ${n} pictures`);
+      assert.deepEqual([first.used.filter((what) => isWhole(what) === isCusped), first.ahead.filter(isWhole).sort()], [[], isCusped ? first.ahead.filter(isWhole).sort() : listed ? [] : ALL], `${name}, its first picture: ${first.used.join('; ')}`);
+      await shaderCompile.whenIdle();
+      holds(`${name}, then`, v.frames(20), { still: true, window: true });
+      await shaderCompile.whenIdle();
+      v.frames(20); v.frames(6, { move: true }); v.frames(40);
+      const later = [...(isCusped ? first.ahead : []), ...seen.take().ahead].filter(isWhole).sort();
+      if (isCusped && !listed) assert.deepEqual([...new Set(later)], ALL, `${name}: they come under it`);
+      v.frames(6, { move: true }); v.frames(6);
+      assert.deepEqual([seen.take().used, v.events.refused], [ALL, []], `${name}: and it is drawn by them then`);
     } finally { v.restore(); }
   }
 });
@@ -746,7 +747,8 @@ test('another surface, in another geometry too, has it as well when it is shown;
     holds('*642', v.frames(8), { still: true });
     for (const [sig, chart] of [['23∞', 'disc'], ['632', 'plane'], ['*532', 'globe'], ['*442', 'plane'], ['*832', 'klein'], ['*23∞', 'disc']]) {
       await v.open(sig, chart);
-      holds(sig + ' at rest', v.frames(6), { still: true });
+      // (the first with cusps has the display's whole texts made under it, beside the programs of the finer window)
+      holds(sig + ' at rest', v.frames(6), { still: true, links: sig === '23∞' ? 2 : 1 });
       holds(sig + ' under Play', v.frames(6, { move: true, playing: true }));
       holds(sig + ' under a hand', v.frames(6, { move: true }));
     }

@@ -18,7 +18,7 @@ import { bindCommonDisplayHUniforms, drawHypPicture, planHypPicture, prepareDeep
 import { setFidelityOut } from './fluid-display-metrics.js';
 import { UHP_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
 import { isStripGeom } from './strip-chart.js';
-import { displayOf } from './fluid-display-plain.js';
+import { displayOf, mayShowCusps } from './fluid-display-plain.js';
 import { pieceRound } from './fluid-ring-round.js';
 import { sheetsOf } from './tc-inks.js';
 
@@ -159,7 +159,9 @@ const hypLowTierS = { stepRateKnob: undefined, perfGovernor: undefined, useBilin
 export function renderHyperbolicBranch(ctx, frame, out) {
   const { W, H, wPx, hPx, wholeDpr, Rpx, curDpr, G, chart, zoom, picToDom } = frame;
   const { currentDomain, cuspGL } = ctx, F = hypFrame;
-  F.hasCusps = !!(cuspGL && cuspGL.count() > 0 && (!cuspGL.isReady || cuspGL.isReady(true)));
+  // (the whole texts of the display are asked for with the solver, and both are made under the picture: until they are there it is drawn without the cusps' inks)
+  const may = !!cuspGL && !!currentDomain.cusps?.length && mayShowCusps(ctx);
+  F.hasCusps = ctx.cuspsShown = !!(cuspGL && cuspGL.count() > 0 && (!cuspGL.isReady || cuspGL.isReady(true))) && may;
 
   const M = F.M = (picToDom && picToDom.M) || I3;
   F.wallCount = Math.min(MAX_FLUID_WALLS, currentDomain.walls ? currentDomain.walls.length : 0);

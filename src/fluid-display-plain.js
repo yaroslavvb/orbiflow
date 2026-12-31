@@ -2,7 +2,7 @@
 //
 // The display draws every picture of a surface with one text: the inks of the cusps, the turns of a colour symmetry, the charts of a flat surface, the window of a zoom with its stars, the slope of the ink under one. A first visit's pictures have none of it on 49 of the catalogue's 81
 // hyperbolic surfaces and on every flat one, and a card that is new to the page built all of that before it drew the first: on an M4 0.21 s of the opening's first picture, and 0.17 s once that moved (Wed 30 Dec 2026). Told of what there is not (gl-utils.js, withFacts) it takes 0.09 and 0.07.
-// So a card that has not met them is given these first. The whole ones are linked behind the first picture, and are drawn with for the first time when somebody asks for more than a plain picture shows (fluid-gl-compile.js, hasWhole), or has the list of the surfaces open, where four in ten of the hyperbolic ones ask for them (bringSpared): who looks and drags never does.
+// So a card that has not met them is given these first. The whole ones are linked behind the first picture, and are drawn with for the first time when somebody asks for more than a plain picture shows (fluid-gl-compile.js, hasWhole), or has the list of the surfaces open, where four in ten of the hyperbolic ones have cusps or funnels (bringSpared): who looks and drags never does.
 //
 // A fact that does not hold paints a wrong picture. So what the facts are about is found out once for a picture (choosePlain, chooseFlatPlain), and what the programs are told of it goes by that. The tests' cards refuse a draw that is told another value than its text has (test/_gl-mock.js, tools/lib/page-twin/card.mjs).
 
@@ -29,8 +29,8 @@ export const PLAIN_PROGRAMS = {
 /** They, by the kind of surface. */
 export const PLAIN = { H: ['bakeDisplayUvP', 'displayCachedHP', 'displayHFastP'], E: ['displayEP'] };
 
-/** Is it a surface of which its programs have no more to know than those say? (By what they are told: two inks whose copies lie on the fluid's grid are none of the display's business, and a copied piece with cusps or funnels has a veil: fluid-veil.js.) */
-export const isPlainPiece = (d) => !!d && (d.kind === 'E' || !(d.cusps?.length || d.colorSym || d.hasFunnel || d.tips?.length || d.cuffs?.length));
+/** Is it a surface of which its programs have no more to know than those say? (By what they are told: two inks whose copies lie on the fluid's grid are none of the display's business, and a copied piece with cusps or funnels has a veil: fluid-veil.js. `cusps`: are the inks of its own cusps in the picture? They have a solver of their own, and until that is there, and the whole texts with it, it is drawn without them, as a plain one: mayShowCusps.) */
+export const isPlainPiece = (d, cusps = true) => !!d && (d.kind === 'E' || !((cusps && d.cusps?.length) || d.colorSym || d.hasFunnel || d.tips?.length || d.cuffs?.length));
 
 /** From this zoom on the ink's relief goes by the ink beside each pixel (inkSlope, fluid-shaders-parts-h.js). */
 export const RELIEF_FROM = 1.25;
@@ -39,6 +39,8 @@ export const RELIEF_FROM = 1.25;
  * May a picture show what the short text of its display has not? Not until the whole one is there, which is asked for here; and so long the window of a zoom does not open. Yes, where there is no short one.
  */
 export const mayAskMore = (ctx, kind) => !ctx.isShort?.(kind) || ctx.hasWhole(kind);
+/** The same of the inks of a surface's cusps, whose places the short text of those does not find either. */
+export const mayShowCusps = (ctx) => !ctx.isShort?.('H') || ctx.hasWhole('H', true);
 
 /**
  * Which text this picture of the hyperbolic plane takes (F: fluid-display-hyp.js), and what is laid over its ink:
@@ -49,7 +51,7 @@ export const mayAskMore = (ctx, kind) => !ctx.isShort?.(kind) || ctx.hasWhole(ki
  */
 export function choosePlain(ctx, frame, F) {
   const film = !!ctx.filmShown?.(), relief = F.filter === 0 && !ctx.dyeOnly && !frame.shut && ((frame.zoom > RELIEF_FROM && !ctx.worn) || film);
-  F.isPlain = !!ctx.isShort?.('H') && isPlainPiece(ctx.currentDomain) && !frame.G.deep && !F.hypChildOn && !(relief && ctx.hasWhole('H'));
+  F.isPlain = !!ctx.isShort?.('H') && isPlainPiece(ctx.currentDomain, F.hasCusps) && !frame.G.deep && !F.hypChildOn && !(relief && ctx.hasWhole('H'));
   F.readsRelief = relief && !F.isPlain;
   F.laysStars = !!ctx.sparks?.apart && !film;
 }
@@ -62,4 +64,4 @@ export function chooseFlatPlain(ctx, frame, F) {
 
 /** The display's program `key` for that picture; and the one that finds the places of its pixels. */
 export const displayOf = (ctx, key, F) => (F.isPlain && ctx.shortProgram(key)) || ctx[key];
-export const bakeOf = (ctx) => (isPlainPiece(ctx.currentDomain) && ctx.shortProgram?.('bakeDisplayUvP')) || ctx.bakeDisplayUvP;
+export const bakeOf = (ctx) => (isPlainPiece(ctx.currentDomain, ctx.cuspsShown) && ctx.shortProgram?.('bakeDisplayUvP')) || ctx.bakeDisplayUvP;
