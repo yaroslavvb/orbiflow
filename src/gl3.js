@@ -80,8 +80,9 @@ import { classifyGpu, readGlRenderer, detectGovernorDevice } from './governor.js
 import { GLSL_HEAD, QUAD_VS, createGlBuffer, sizeCanvas } from './gl-utils.js';
 import { askBack, openContext } from './rooms.js';
 import { createGpuFenceTracker, fenceMetrics, finishGl } from './gpu-monitor.js';
-import { cardIsBusy, nameOfTexts, thePace, turnsOf } from './first-draw.js';
+import { cardIsBusy, mayDrawFirst, nameOfTexts, thePace, turnsOf } from './first-draw.js';
 import { theLine } from './card-line.js';
+import { theLinks } from './card-programs.js';
 import { openCanvasBounds, restingBox } from './open-space.js';
 import { boxOnItsWay, heldPlace, onItsWay } from './picture-place.js';
 import { createLastPicture, LAST_FRAGMENT, LAST_VERTEX } from './last-picture.js';
@@ -400,7 +401,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   function isPreparing() {
     const i = thePace.isBack() ? firsts.findIndex(({ smears }) => smears?.()) : -1;
     if (i < 0) return false;
-    if (!cardIsBusy()) { const [one] = firsts.splice(i, 1); one.make(); turnsOf(gl).sent(one.key); }
+    if (mayDrawFirst(turnsOf(gl).isMet(firsts[i].key))) { const [one] = firsts.splice(i, 1); one.make(); turnsOf(gl).sent(one.key); }
     request();
     return true;
   }
@@ -2354,7 +2355,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // (what is asked of the card as the stage is made, five targets among it, is asked as a picture begins, and not behind one: card-line.js)
   const askNext = () => { if (life && !glFailed) behindIt(step(asks)); }, askEarly = () => { theLine.early(askNext); return true; };
   S.warm = (torus = false, free = true) => inTurn(() => (asks.length > 0 && askEarly()) || behindIt(progsOf(torus).some((p) => p.begin(free)) || step(meshes)
-    || progsOf(torus).some((p) => p.linking()) || finishSome(torus)));
+    || progsOf(torus).some((p) => p.linking()) || finishSome(torus)) || (theLinks.isFull() && progsOf(torus).some((p) => !p.isBegun())));     // (the hands of the card are full of others': it comes again as soon)
   /** The page opens on the figure: all of it is asked before the card is given anything. Its first picture stood for the answers, behind the first draws of the forty programs of the pane beside it: 0.19 s on a phone's card (Wed 30 Dec 2026). */
   S.askAhead = () => theLine.early(() => { while (life && !glFailed && step(asks)); });
   S.isHeld = (torus = false) => !glFailed && !!life && (asks.length > 0 || progsOf(torus).some((p) => !p.isBegun()));
@@ -2362,8 +2363,10 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // (none is made where the browser cannot say when a program is linked, for then none is taken before a figure is to be seen; nor while the figure does not stand as it was drawn last)
   S.firstDraw = (torus = false, free = true) => inTurn(() => {
     if (!ball || (S.pose && !settled())) return false;
-    const turns = turnsOf(gl), isMet = ({ key }) => turns.isMet(key), i = !free ? firsts.findIndex(isMet) : torus ? firsts.length - 1 : 0, [one] = i < 0 ? [] : firsts.splice(i, 1);
-    if (!one) return false;
+    const turns = turnsOf(gl), isMet = ({ key }) => turns.isMet(key), i = !free ? firsts.findIndex(isMet) : torus ? firsts.length - 1 : 0;
+    if (!firsts[i]) return false;
+    if (!mayDrawFirst(isMet(firsts[i]))) return true;
+    const [one] = firsts.splice(i, 1);
     one.make();
     if (isMet(one)) { gl.flush?.(); turns.noted(one.key); } else turns.sent(one.key);
     return true;

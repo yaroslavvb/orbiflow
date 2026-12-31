@@ -436,7 +436,9 @@ test('an early drag is drawn sharp while the projected shutter links and is draw
       assert.equal(waits, 0);
       assert.ok(polls > 0 && f.stats().flowTaps?.effective === 1 && !(f.stats().flowTaps.sheet > 0));
       complete = true;
-      assert.deepEqual(eachFrame(24), { begun: 0, links: 1, drawn: 1 }, 'then one is taken in a frame, and drawn with');
+      // (a card that links beside its line has as many at once as leave a hand free, and the others as those are through: card-programs.js, hasHand)
+      const { begun, ...then } = eachFrame(36);
+      assert.deepEqual([then, begun <= 1], [{ links: 1, drawn: 1 }, true], 'then one is taken in a frame, and drawn with');
       assert.equal(waits, 0);
       // (the one pass's, the upsampler, and the sheet's four, each asked once; and the sheet has the frames from there on)
       assert.equal(links, sheet ? 5 : 1);
@@ -2725,7 +2727,9 @@ test('desktop_high Tier 0 lifts 1.65e6 cap, upgrades 3333 UHP to 1024 + sharp ch
   }
 });
 
-test('P0-A3/A4/A5: one-time sRGB FBO probe, parallel idle lazy shader warmup, and Tier 0 desktop_high smoothing', () => {
+test('P0-A3/A4/A5: one-time sRGB FBO probe, parallel idle lazy shader warmup, and Tier 0 desktop_high smoothing', async (t) => {
+  // (this card is through with none till it is told to be, and is given all the same: how many it has at once is in card-programs.test.js)
+  t.mock.method((await import('../src/card-programs.js')).theLinks, 'isFull', () => false);
   const env = createMockWebGL2Env({ fboFloatComplete: true });
   let srgbChecks = 0;
   let compileDone = false;

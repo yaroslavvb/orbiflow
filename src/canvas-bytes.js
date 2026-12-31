@@ -23,6 +23,7 @@
 
 import { begunLate } from './rhythm.js';
 import { nowMs } from './browser.js';
+import { mayDrawFirst, turnsOf } from './first-draw.js';
 import { GLSL_HEAD, QUAD_VS, cleanupStagedPrograms, createGlBuffer, deletePrograms, finalizeReadyBatch, fitTarget, safeDel, stageProgramSpecs, errorOf } from './gl-utils.js';
 
 const RUN_MS = 100;        // pictures no farther apart than this are a run, and with no other for so long the last one is fetched by itself (no sooner: the page draws the print once more in the frame that this wakes, and were that still the run, it would wake itself for ever)
@@ -68,7 +69,7 @@ void main() {
 export function createCanvasBytes({ webkit = begunLate(), now = nowMs } = {}) {
   let gl = null, w = 0, h = 0, W = 0, H = 0;                                    // the layer's context and size, and the tile's size
   let turned = null, tile = null, buffer = null, px = null, untried = false;
-  let staged = null, program = null, vao = null, off = !webkit;
+  let staged = null, program = null, isDrawnWith = false, vao = null, off = !webkit;
   let coming = null, stood = null, last = 0, timer = 0;                         // the picture on its way; what the one before stood by, and when it came
 
   function drop(keep = false) {
@@ -87,7 +88,7 @@ export function createCanvasBytes({ webkit = begunLate(), now = nowMs } = {}) {
     if (!gl) return;
     cleanupStagedPrograms(gl, staged); deletePrograms(gl, [program]); safeDel(gl, 'deleteVertexArray', vao);
     gl.canvas.removeEventListener('webglcontextlost', leave);
-    gl = staged = program = vao = null;
+    gl = staged = program = vao = null; isDrawnWith = false;
   }
 
   /** The painter whose context this is finds it as it left it. */
@@ -97,7 +98,7 @@ export function createCanvasBytes({ webkit = begunLate(), now = nowMs } = {}) {
     gl.bindTexture(gl.TEXTURE_2D, t); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, r); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, d); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, p);
   }
 
-  /** All that a picture of this size needs is there. (Its program is made beside the page, and the canvas itself is taken meanwhile.) */
+  /** All that a picture of this size needs is there. (Its program is made beside the page, and the canvas itself is taken meanwhile; and until the card can draw with it for the first time.) */
   function ready(layer, lay) {
     const g = layer.getContext('webgl2'), tw = lay ? lay.size : layer.width, th = lay ? lay.size : layer.height;
     if (!g || g.isContextLost()) return false;
@@ -116,13 +117,14 @@ export function createCanvasBytes({ webkit = begunLate(), now = nowMs } = {}) {
       });
       px = new Uint8Array(W * H * 4);
     }
-    if (!lay || program) return true;
+    if (!lay || isDrawnWith) return true;
+    if (program) return mayDrawFirst();
     try {
       staged ??= stageProgramSpecs(gl, [[QUAD_VS, LAY, { label: 'canvas-bytes' }]]);
       const made = finalizeReadyBatch(gl, staged, gl.getExtension('KHR_parallel_shader_compile'));
       if (!made) return false;
       [program] = made; staged = null; vao = gl.createVertexArray();
-      return true;
+      return mayDrawFirst();
     } catch {
       // (a card that will not have it gets the canvas from now on; one that was lost meanwhile says the same, and is asked again)
       off = !gl.isContextLost();
@@ -168,6 +170,7 @@ export function createCanvasBytes({ webkit = begunLate(), now = nowMs } = {}) {
     gl.bindTexture(gl.TEXTURE_2D, t); gl.activeTexture(unit);
     if (blends) gl.enable(gl.BLEND);
     gl.viewport(...at);
+    if (!isDrawnWith) { isDrawnWith = true; turnsOf(gl).sent(); }
   }
 
   /** The card copies the picture of this frame into the buffer, upside down: its rows are told from the foot, and a tile's begin at the top. */

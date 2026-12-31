@@ -9,6 +9,7 @@ import { keyOf } from './tree.js';
 import { usesScrollLayout } from './print-kinds.js';
 import { ask, planCanvas, planBase, planWarmDue, planPlayWarm } from './plan-pattern.js';
 import { cardIsBusy } from './first-draw.js';
+import { theLinks } from './card-programs.js';
 import { createPageCollars } from './page-collars.js';
 import { createPageDraw2Sphere } from './page-draw2-sphere.js';
 import { createPageDraw2Plane } from './page-draw2-plane.js';
@@ -137,10 +138,12 @@ export function createPageDraw2(deps, {
     draw2.warmedKey = warmKey;
     return true;
   }
+  /** Has the card enough to do? A card that links beside its line is not held by it, but while the fluid is at the programs of its first picture that waits for all the hands there are. */
+  const isCardTaken = () => cardIsBusy() || (theLinks.worksBeside() && !!fluid.gl?.isActive?.() && !!fluid.gl.isCompiling?.());
   function warmSoon(warmKey, more, wait = 16) {
     setTimeout(() => {
       if (!ask(planWarmDue(), { model: answers.model, sameKey: () => draw2.warmedKey === warmKey, moving, glide: answers.glide, play }).due) return;
-      if (cardIsBusy()) { warmSoon(warmKey, more, 50); return; }
+      if (isCardTaken()) { warmSoon(warmKey, more, 50); return; }
       try { if (disc.prepareGLTargets) disc.prepareGLTargets(); } catch { /* ignore */ }
       more();
     }, wait);

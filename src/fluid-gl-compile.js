@@ -4,7 +4,6 @@
 import { asBall } from './chart-kinds.js';
 import { flag } from './flags.js';
 import * as fluidPlan from './plan-fluid.js';
-import { linksBeside } from './device-profile.js';
 import { turnsOf, forgetTurns } from './first-draw.js';
 import { metBefore, theLinks } from './card-programs.js';
 import { QUAD_VS, stageProgramSpec, stageProgramSpecs, finalizeStagedProgram, cleanupStagedPrograms, compileProgramBatch, deletePrograms, isLinked, withFacts } from './gl-utils.js';
@@ -221,11 +220,11 @@ export function installPrograms(ctx) {
   const lacks = (key) => !programs[key] && !refused.has(key);
   /**
    * Whether one may be begun in this frame, which is then the one that is: a running picture begins no two, and none while the card links another in
-   * its line, where they would add up to one long stand. A frame is counted as its picture is begun: `ahead`, 1 where a step asks, whose picture is
-   * still to come.
+   * its line, where they would add up to one long stand, or as many beside it as leave a hand for the first draws. A frame is counted as its picture is begun: `ahead`, 1 where a step asks, whose picture is
+   * still to come. `isAsked`: a picture is drawn without it for as long.
    */
-  function mayBegin(ahead = 0) {
-    const frame = ctx.renderCount + ahead, may = frame > begunAt && !theLinks.isInLine();
+  function mayBegin(ahead = 0, isAsked = false) {
+    const frame = ctx.renderCount + ahead, may = frame > begunAt && !theLinks.isInLine() && !theLinks.isFull(isAsked);
     if (may) begunAt = frame;
     return may;
   }
@@ -239,13 +238,20 @@ export function installPrograms(ctx) {
   /** A program is there: what only a slider or a cut draws with it is put off. */
   const putOffOf = (spec, made) => { putOff.push(...firstDrawsOf(ctx, [spec], { ways: 'moved', running: true })(0, made)); };
   /**
-   * One of those, where the picture stands and nothing else is to be made: one in 30 pictures, so that no two stand side by side. (On a card that
-   * links in its line only what it made before, until the scissors are on, with which the sliders come. And none while a hand is at the Surface's
-   * tab: the card has one line for all the canvases, and what that figure is drawn with goes first.)
+   * Is the piece about to be moved under its fluid: are the scissors on, with which the sliders come? On a card that links beside its line it is enough that a hand is at their key, or at the assignment's card. (What is drawn with then alone took four first draws of 0.05 to 0.1 s after the first picture of every first visit
+   * on an M4, and most visits touch none of it: Wed 30 Dec 2026. It is linked there all the same, behind all else, which holds no picture.)
+   */
+  const isPieceAtHand = () => ctx.handNear('sliders') || (theLinks.isBeside() && ctx.handNear('piece'));
+  /** Is a hand about to need that one of BY_HAND, on such a card? (Another view may have the ink on another grid, and the program that brings it over is among them: fluid-gl-frame.js, fitGrids.) */
+  const isHandNear = (key) => ctx.handNear('piece') || (key === 'remapP' && ctx.handNear('views'));
+  /**
+   * One of those, where the picture stands and nothing else is to be made: one in 30 pictures, so that no two stand side by side. (Only what the card made before, until the piece is at hand; and then on one that links beside its line without
+   * that rest between them, for the hand is on its way to the slider. And none while a hand is at the Surface's tab: the card has one line for all the canvases, and what that figure is drawn with goes first.)
    */
   function drawPutOff() {
-    if (!putOff.length || ctx.renderCount % 30 || ctx.handNear('figure')) return;
-    const turns = turnsOf(ctx.gl), i = theLinks.isBeside() || ctx.handNear('sliders') ? 0 : putOff.findIndex((one) => turns.isMet(one.key));
+    const isAtHand = isPieceAtHand();
+    if (!putOff.length || (ctx.renderCount % 30 && !(isAtHand && theLinks.isBeside())) || ctx.handNear('figure')) return;
+    const turns = turnsOf(ctx.gl), i = isAtHand ? 0 : putOff.findIndex((one) => turns.isMet(one.key));
     if (i >= 0 && !turns.busy()) { turns.add(...putOff.splice(i, 1)); turns.busy(); }
   }
 
@@ -264,25 +270,28 @@ export function installPrograms(ctx) {
 
   // ---- what the first picture did not wait for
 
-  /** One that somebody would draw with, for the picture moves: what there is of it. It comes from now on, and what a cut or a slider needs after it. */
-  function askOwed(key) { for (const one of [key, ...BY_HAND]) wanted.add(one); return programs[key] || null; }
-  const comeUnasked = () => theLinks.isBeside() || metBefore.isReturning();
-  /** How many of them are on their way: asked for since, or to come unasked. (fluid-gl-figures.js: whoever measures a motion waits for them.) */
-  const owedNow = () => { const kind = ctx.currentDomain?.kind, all = comeUnasked(); return [...owed].filter((key) => (ONLY_OF[key] ?? kind) === kind && (all || wanted.has(key))).length + [...spared].filter((key) => wanted.has(key) || (theLinks.isBeside() && ctx.hasParallelCompile)).length; };
+  /** One that somebody would draw with, for the picture moves: what there is of it. It comes from now on; and what a cut or a slider needs after it, on a card that links in its line. */
+  function askOwed(key) { for (const one of theLinks.isBeside() ? [key] : [key, ...BY_HAND]) wanted.add(one); return programs[key] || null; }
+  /** Do they come though nobody has asked for them? What a hand alone draws with, on a card that links beside its line, once the piece is at hand. */
+  const comesUnasked = (key) => (theLinks.isBeside() ? !BY_HAND.includes(key) || isPieceAtHand() || isHandNear(key) : metBefore.isReturning());
+  /** Is it still to be begun, ahead of whoever needs it, on a card that links beside its line? */
+  const isToBegin = (key) => ctx.hasParallelCompile && theLinks.isBeside() && !programs[key] && !lazyPending.some((it) => it.key === key);
+  /** How many of them are on their way: asked for since, to come unasked, or to be begun. (fluid-gl-figures.js: whoever measures a motion waits for them.) */
+  const owedNow = () => { const kind = ctx.currentDomain?.kind; return [...owed].filter((key) => (ONLY_OF[key] ?? kind) === kind && (wanted.has(key) || comesUnasked(key) || isToBegin(key))).length + [...spared].filter((key) => wanted.has(key) || (theLinks.isBeside() && ctx.hasParallelCompile)).length; };
   /**
    * The next of them, a step in a frame. Each long one holds all pictures, at its first draw and on a card that links in its line at its link too, so a stranger has them once a picture has moved, or the scissors are on, and not under the hand
    * (finishTwoDRender): the visit of one who only looks has none of it. A card that links beside its line has them linked till then. And while a time reversal is being solved the card has that to do. False: there is none to make now.
    * Who comes back has them after a second of pictures, unasked, and so has everybody whose card links beside its line, where they cost a first draw each: after every release that changes a text the first drag of a visit had no shutter for as
-   * long as it went on, and the page counted its ghosts (from the evening of Mon 28 Dec 2026 to the morning after).
+   * long as it went on, and the page counted its ghosts (from the evening of Mon 28 Dec 2026 to the morning after). What a hand on the piece alone draws with comes to such a card once one is near.
    */
   function bringOwed({ args, playing }) {
     if (gone() || !(owed.size || owedDraws.length)) return false;
     const kind = ctx.currentDomain?.kind;
     if (args?.seeding || (ctx.renderCount < 90 && ctx.turnWanted?.() && !ctx.filmSettled())) return true;
     // (the sheet's as the picture stands, for its targets are made then: fluid-riemann-sheet-gl.js, refitRiemannSheets)
-    const unasked = ctx.renderCount >= UNASKED_AFTER && comeUnasked() && !ctx.handNear('else');
-    const own = [...owed].filter((key) => (ONLY_OF[key] ?? kind) === kind && !(playing && SHEET.includes(key))), keys = own.filter((key) => unasked || wanted.has(key) || (BY_HAND.includes(key) && ctx.handNear('sliders')));
-    const next = ctx.hasParallelCompile && theLinks.isBeside() ? own.find((key) => !programs[key] && !lazyPending.some((it) => it.key === key)) : null;
+    const isTime = ctx.renderCount >= UNASKED_AFTER && !ctx.handNear('else'), isBeside = theLinks.isBeside(), isByHand = (key) => BY_HAND.includes(key) && (isBeside ? isHandNear(key) : ctx.handNear('sliders'));
+    const own = [...owed].filter((key) => (ONLY_OF[key] ?? kind) === kind && !(playing && SHEET.includes(key))), keys = own.filter((key) => wanted.has(key) || isByHand(key) || (isTime && comesUnasked(key)));
+    const next = own.find(isToBegin);
     if (next && mayBegin()) lazyPending.push({ key: next, st: stage(next), made: null });
     if (owedDraws.length && kind === owedDrawsOf && (keys[0] === PASSES[kind] || !owed.has(PASSES[kind]))) {
       const turns = turnsOf(ctx.gl);
@@ -290,7 +299,9 @@ export function installPrograms(ctx) {
       return true;
     }
     if (!keys.length) return !!next;
-    if (waitedProgram(keys[0]) || refused.has(keys[0])) owed.delete(keys[0]);
+    const p = waitedProgram(keys[0]);
+    if (p || refused.has(keys[0])) owed.delete(keys[0]);
+    if (p && isBeside) putOffOf(specOf(keys[0]), p);     // (and what else a slider draws with it: drawPutOff)
     return true;
   }
 
@@ -341,7 +352,7 @@ export function installPrograms(ctx) {
     try {
       if (!turns) return ensureLazy(key);
       if (!it) {
-        if (!mayBegin(ahead)) return null;
+        if (!mayBegin(ahead, true)) return null;
         lazyPending.push(it = { key, st: stage(key), made: null });
         if (ctx.hasParallelCompile) return null;
       }
@@ -564,9 +575,11 @@ export function installPrograms(ctx) {
     //  for 2.8 on the tests' card, and lost 99 pictures for 27. There only the swirl that the Jets never ask for is left out. And a browser that does not say when a program is linked links it in the page's own time: it has all of them with the first picture, as it had)
     const itsUse = useOf(piece), use = (key) => itsUse(key) || !(key === 'displayHFastP' || ctx.sparesFirst() || (ctx.hasParallelCompile && key === 'curlP'));
     const { now, later } = coreFor(kindHint), all = [...now.map((it) => it.key), ...alsoFor(piece, ctx.lastRenderChart, ctx.farOn).filter(lacks)];
-    // (what this card has met takes next to nothing, and comes with the others; and one that is known to link beside its line is quick at all but the sheet's)
+    // (what this card has met takes next to nothing, and comes with the others; and one that is known to link beside its line is quick at all but the sheet's, and what a slider needs waits until one is near)
     const isNew = (key, ways) => !isMetWith(ctx, specOf(key), piece, ways);
-    const late = ofMotion(use, { isSemilag: ctx.readKnob('fluid.dyeAdvect') === 'semilag' }).filter((key) => all.includes(key) && (SHEET.includes(key) || !theLinks.isBeside()) && isNew(key));
+    // (and where a figure is in sight that may ask for a finer grid of the ink than the pane, the first picture goes over to it: it made the program for that itself where this one was late, and the page stood for it)
+    const isLate = (key) => SHEET.includes(key) || !theLinks.isBeside() || (BY_HAND.includes(key) && !ctx.handNear('sliders') && !(key === 'remapP' && ctx.handNear('worn')));
+    const late = ofMotion(use, { isSemilag: ctx.readKnob('fluid.dyeAdvect') === 'semilag' }).filter((key) => all.includes(key) && isLate(key) && isNew(key));
     // (nor does it wait for what it is not drawn with as it stands either. The hand's come as its steps ask for them, before it pulls: fluid-hold-gl.js)
     const spare = all.filter((key) => key !== 'displayHFastP' && !late.includes(key) && !use(key) && isNew(key)), keys = all.filter((key) => !late.includes(key) && !spare.includes(key));
     const display = kindHint === 'E' ? 'displayEP' : 'displayHFastP', movesLater = keys.includes(display) && !theLinks.isBeside() && isNew(display, 'moving');
@@ -758,7 +771,7 @@ export function installPrograms(ctx) {
     isOwed: (key) => owed.has(key) && !programs[key],
     bringOwed, bringSpared, bringByHand, askOwed, owedNow,
     /** Is what a first picture has no use for left out of it on this card (begin2DAsync)? */
-    sparesFirst: () => ctx.hasParallelCompile && (theLinks.isBeside() || linksBeside()),
+    sparesFirst: () => ctx.hasParallelCompile && theLinks.worksBeside(),
     /** Whether the places of a sharp picture can go into a picture that has them alone: where a piece with cusps came first that kind comes behind its picture (undrawn). */
     hasPlainUv() { const { drawn } = programs.bakeDisplayUvP || {}; if (!drawn || drawn.has('uv')) return true; spared.add('bakeDisplayUvP'); return false; },
     /**

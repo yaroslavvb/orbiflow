@@ -3,7 +3,8 @@
 //
 // The card has one line for all the contexts of the page, and each thing waits there for those before it: a draw by the size of its
 // viewport, and one with a program that it has not drawn with in that way before by the length of the program's texts besides. It links in
-// that line, as a phone's does (`links: 'line'`), or beside it, four at a time, as a Mac's ('beside'). What the page asks of it is answered when
+// that line, as a phone's does (`links: 'line'`), or beside it, as a Mac's ('beside'): there it has four hands, and they are the ones as well by which a first draw is made, behind all the links that they were given before, while the line waits
+// (Metal's compiler does it so: tools/first-draws.mjs, on this Mac's own card). What the page asks of it is answered when
 // it has come to the question, and the page stands until then; whether a program is through, and whether a fence is, it says at once.
 // The browser asks for a picture when the card is through with the one before the last.
 //
@@ -33,6 +34,11 @@ const sizeOf = (program) => textsOf(program).reduce((n, text) => n + text.replac
 const canvasOf = (context) => String(context.canvas.className ?? '').split(' ')[0] || context.canvas.id || 'a canvas of its own';
 /** So much more for the card, behind all it has. */
 const give = (ms) => (card.until = Math.max(card.until, world.now) + ms);
+/** So much for the hand that is free first, once the line has come to it: when it is through. */
+function giveHand(ms) {
+  const i = card.beside.indexOf(Math.min(...card.beside));
+  return (card.beside[i] = Math.max(card.beside[i], card.until, world.now) + ms);
+}
 /** The page asks, and stands until the card has come to it. */
 function stand(asked, until = card.until) {
   const ms = until - world.now;
@@ -53,8 +59,7 @@ const hear = (name, note) => over(name, function (own, args) { const answer = ow
 over('linkProgram', function (own, [program]) {
   own(program);
   const size = sizeOf(program), ms = costOf(Math.max(1, (card.linkMs * size) / 1000), `link ${textsOf(program).join('\n')}`);
-  if (card.links === 'line') program.throughAt_ = give(ms);
-  else { const i = card.beside.indexOf(Math.min(...card.beside)); program.throughAt_ = card.beside[i] = Math.max(card.beside[i], world.now) + ms; }
+  program.throughAt_ = card.links === 'line' ? give(ms) : ms > 0 ? giveHand(ms) : Math.max(card.until, world.now);
   program.isKnown_ = false;
   card.told.push({ what: 'link', at: world.now, ms, size, picture: card.picture, on: canvasOf(this), texts: textsOf(program), by: whoNow() });
 });
@@ -99,9 +104,11 @@ for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawEl
     let ms = card.passMs + 5e-7 * w * h;
     if (!s.seen.has(key)) {
       s.seen.add(key);
-      const first = costOf((card.drawMs * sizeOf(program)) / 1000, `draw ${textsOf(program).join('\n')} ${way}`);
-      card.told.push({ what: 'draw', at: world.now, ms: first, size: sizeOf(program), picture: card.picture, on: canvasOf(this), texts: textsOf(program), into, isAhead, by });
-      ms += first;
+      const first = costOf((card.drawMs * sizeOf(program)) / 1000, `draw ${textsOf(program).join('\n')} ${way}`), from = Math.max(card.until, world.now);
+      // (waited: so long for a hand that was at the links given before)
+      const waited = first > 0 && card.links !== 'line' ? giveHand(first) - first - from : 0;
+      card.told.push({ what: 'draw', at: world.now, ms: first, waited, size: sizeOf(program), picture: card.picture, on: canvasOf(this), texts: textsOf(program), into, isAhead, by });
+      ms += first + waited;
     }
     give(ms);
     // (as large as a picture, on the canvas of the print that is up)
@@ -119,7 +126,7 @@ const beatAfter = (t) => OPENED + Math.ceil((t - OPENED) / BEAT - 1e-6) * BEAT;
  * does so many ms after that picture (hand.mjs, ACTS). `before`: what a visit before it gave back as `left`: what the browser kept for the page, and what the card met.
  *   -> { firstAt      ms from the opening to the first picture; NaN: none came
  *        seenAt       … and until the card was through with it
- *        told         each program that was linked, and each first draw with one: { what, at (ms after the first picture), ms, size, picture, on, texts, into, isAhead, by }
+ *        told         each program that was linked, and each first draw with one: { what, at (ms after the first picture), ms, waited (a first draw's, for a hand), size, picture, on, texts, into, isAhead, by }
  *        waits        each time that the page stood for an answer: { at, ms, asked, picture, by }
  *        stands       each time that a picture came later than the next beat after the one before it: { at, ms, picture }
  *        painted      who has the pane at each picture: { at, by (plan-pane.js, the path of its row), isOnCard }
