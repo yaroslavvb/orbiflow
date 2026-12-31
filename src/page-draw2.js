@@ -132,16 +132,18 @@ export function createPageDraw2(deps, {
 
   // What is made ahead at rest, once for each picture that comes to rest: is it this key's first rest, then; and 16 ms
   // on, if the picture still stands (planWarmDue), the painter's targets, and what `more` makes. (It opens a painter's context, and
-  // asks what the card can: while that is at a program or at a first draw the page would stand for the answer, so it comes again. And beside the line of a card, where that is not busy, while the fluid is at the programs of its first picture, which waits for as many as the card has hands for.)
+  // asks what the card can: while that is at a program or at a first draw the page would stand for the answer, so it comes again.)
   function firstRestOf(warmKey) {
     if (draw2.warmedKey === warmKey) return false;
     draw2.warmedKey = warmKey;
     return true;
   }
+  /** Has the card enough to do? A card that links beside its line is not held by it, but while the fluid is at the programs of its first picture that waits for all the hands there are. */
+  const isCardTaken = () => cardIsBusy() || (theLinks.worksBeside() && !!fluid.gl?.isActive?.() && !!fluid.gl.isCompiling?.());
   function warmSoon(warmKey, more, wait = 16) {
     setTimeout(() => {
       if (!ask(planWarmDue(), { model: answers.model, sameKey: () => draw2.warmedKey === warmKey, moving, glide: answers.glide, play }).due) return;
-      if (cardIsBusy() || (theLinks.worksBeside() && fluid.gl?.isActive?.() && fluid.gl.isCompiling?.())) { warmSoon(warmKey, more, 50); return; }
+      if (isCardTaken()) { warmSoon(warmKey, more, 50); return; }
       try { if (disc.prepareGLTargets) disc.prepareGLTargets(); } catch { /* ignore */ }
       more();
     }, wait);

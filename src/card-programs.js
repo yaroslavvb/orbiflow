@@ -60,6 +60,11 @@ const GIVEN_UP_MS = 8000;
  * BESIDE_PICTURES: of those that nobody waits for, beside pictures that run: an iPhone has fewer hands than that M4. AT_REST: while the page rests nobody sees what stands, and a press may come; but what that waits for finds a place beside them.
  */
 const LOT = 8, AT_REST = 6, BESIDE_PICTURES = 3;
+/**
+ * So many signs make it a long one, that has a hand to itself for long. A shorter one hardly has: once there are pictures those numbers are the long ones', and there may be MANY of all of them, for what a press on the Surface waits for is one long one and fourteen short, and they are to be there before it. A first draw
+ * goes beside FEW of all: from its question on, WAITS_MS long, there are no more.
+ */
+const LONG = 7000, MANY = 12, FEW = 5, WAITS_MS = 50;
 /** So long is a picture's script at what the card has to say of its programs, ms, after the first of them (learn). */
 const LEARN_MS = 1;
 
@@ -72,6 +77,8 @@ export function createLinks({ now = nowMs, met = metBefore, line = theLine, hasH
   let sawBeside = false, changedAt = 0;
   // (the system has kept them: a long one that the page has no record of was through as soon as it was looked at. Then they need no hands. And the names of those that were begun on this visit, for the same one on another canvas is kept by then on every card)
   let isKept = false;
+  // (when a first draw was told last that it is to wait)
+  let waitedAt = -Infinity;
   const begunNow = new Set();
   // (since when it is at them, and how many signs of theirs it had not made before; and how long it took for a sign of such the last time, ms)
   let rowAt = 0, rowSigns = 0, perSign = Infinity;
@@ -85,6 +92,7 @@ export function createLinks({ now = nowMs, met = metBefore, line = theLine, hasH
     const by = names.get(fs) || names.set(fs, new Map()).get(fs);
     return by.get(vs) || by.set(vs, nameOfTexts(vs, fs)).get(vs);
   }
+  const isLong = ({ vs, fs }) => vs.length + fs.length >= LONG;
   /** What the card says of one: true, it is through with it; false, it is at it. null: it knows of none such, for the program was let go of, or its context was taken away and given back since. */
   const saysOf = ({ gl, prog, status }) => gl.getProgramParameter(prog, status) ?? null;
   function through(i) {
@@ -143,21 +151,28 @@ export function createLinks({ now = nowMs, met = metBefore, line = theLine, hasH
   }
   /** So many are given to it at once beside its line: for a picture that waits for them (`isAwaited`), while the page rests, and beside pictures that run. */
   const mostOf = (isAwaited) => (isAwaited ? LOT : line.isResting?.() ? AT_REST : BESIDE_PICTURES);
+  /** And so many of all, the short ones too: those that somebody waits for have a place whatever else is there. */
+  const allOf = (isAwaited) => (!line.hasBegun?.() ? mostOf(isAwaited) : isAwaited ? MANY + LOT : now() - waitedAt < WAITS_MS ? FEW : MANY);
   /**
-   * Is it at more than `most` of them? It is asked only as long as there may be, and once there are pictures only where it answers at once: Safari's card says also whether it is through with a program when it has come to the question, behind all that it was given, and a page that asked in the middle of its pictures stood for 4 to 36 ms, three to ten times in a visit's
+   * Is it at more than `most` long ones, or at `all` of them? It is asked only as long as there may be, and once there are pictures only where it answers at once: Safari's card says also whether it is through with a program when it has come to the question, behind all that it was given, and a page that asked in the middle of its pictures stood for 4 to 36 ms, three to ten times in a visit's
    * first seconds. While pictures run what it said as this one began will do (learn).
    */
-  function isAtMoreThan(most) {
+  function isAtMoreThan(most, all) {
     giveUp();
-    if (begun.length > most && (!line.hasBegun?.() || line.isFree())) lookAtAll();
-    return begun.length > most;
+    const isMore = () => begun.length >= all || (begun.length > most && begun.filter(isLong).length > most);
+    if (isMore() && (!line.hasBegun?.() || line.isFree())) lookAtAll();
+    return isMore();
   }
   return {
     isInLine, learn,
     /** Is it at so many beside its line that a first draw would wait for them? `isAwaited`: for one that no picture runs beside, for whoever waits is better off with every hand at work. */
-    isCrowded: (isAwaited = false) => worksBeside() && isAtMoreThan(isAwaited ? LOT : BESIDE_PICTURES),
+    isCrowded(isAwaited = false) {
+      const isIt = worksBeside() && (isAwaited ? isAtMoreThan(LOT, LOT + 1) : isAtMoreThan(BESIDE_PICTURES, (line.hasBegun?.() ? FEW : BESIDE_PICTURES) + 1));
+      if (isIt) waitedAt = now();
+      return isIt;
+    },
     /** Has it as many beside its line as it may have of those that nobody waits for; or of those that somebody does (`isAwaited`)? */
-    isFull: (isAwaited = false) => worksBeside() && isAtMoreThan(mostOf(isAwaited) - 1) && !isKept,
+    isFull: (isAwaited = false) => worksBeside() && isAtMoreThan(mostOf(isAwaited) - 1, allOf(isAwaited)) && !isKept,
     /** Are they given to it a few at a time, for it has them done beside its line? */
     worksBeside,
     /** One is begun on `gl` (gl-utils.js, stageProgramSpec). `learn()`: what the card has to say of it is asked, and kept; false: its context is lost. Of a card that never says when one is through nothing is kept. */
@@ -204,7 +219,7 @@ export function createLinks({ now = nowMs, met = metBefore, line = theLine, hasH
      */
     hasRoom: (vs, fs) => !isInLine() || isQuick(vs, fs) || (begun.length === 1 && vs.length + fs.length < SHORT),
     /** And beside its line: as many as leave a hand for the first draws (LOT, BESIDE_PICTURES; `isAwaited`: a picture waits for it). What it has met, and what the system has kept, takes none. */
-    hasHand: (vs, fs, isAwaited) => isKept || met.has(nameOf(vs, fs)) || !isAtMoreThan(mostOf(isAwaited) - 1) || isKept,
+    hasHand: (vs, fs, isAwaited) => isKept || met.has(nameOf(vs, fs)) || !isAtMoreThan(isLong({ vs, fs }) ? mostOf(isAwaited) - 1 : MANY + LOT, allOf(isAwaited)) || isKept,
     /** May one be linked before anybody needs it, under a picture that moves? In the line, only what is short or quick. */
     mayBeAhead: (vs, fs) => isBeside() || vs.length + fs.length < SHORT || isQuick(vs, fs),
   };

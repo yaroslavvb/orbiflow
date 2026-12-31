@@ -2727,7 +2727,9 @@ test('desktop_high Tier 0 lifts 1.65e6 cap, upgrades 3333 UHP to 1024 + sharp ch
   }
 });
 
-test('P0-A3/A4/A5: one-time sRGB FBO probe, parallel idle lazy shader warmup, and Tier 0 desktop_high smoothing', () => {
+test('P0-A3/A4/A5: one-time sRGB FBO probe, parallel idle lazy shader warmup, and Tier 0 desktop_high smoothing', async (t) => {
+  // (this card is through with none till it is told to be, and is given all the same: how many it has at once is in card-programs.test.js)
+  t.mock.method((await import('../src/card-programs.js')).theLinks, 'isFull', () => false);
   const env = createMockWebGL2Env({ fboFloatComplete: true });
   let srgbChecks = 0;
   let compileDone = false;

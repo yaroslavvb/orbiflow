@@ -199,6 +199,18 @@ test('beside its line a card is given no more links at once than leave a hand fr
   assert.deepEqual([twice.links.hasHand('v', 'more', false), twice.links.isFull()], [false, true]);
 });
 
+// (the Surface is drawn with one long program and fourteen short ones. Three at a time they were all there 2.7 to 3.4 s after the first picture of the Jets, and after a press on it at 3 s the figure came at the end of that row, up to 1.7 s later than before. Wed 30 Dec 2026)
+test('once there are pictures those are the numbers of the long ones: short ones go beside them, twelve of all, and what somebody waits for has a place whatever else is there', () => {
+  let k = 0; const line = { isClear: () => true, isFree: () => true, hasBegun: () => true, isResting: () => false }, x = 'x'.repeat(8000);
+  const card = () => { const it = createCard({ inLine: false }); return { it, links: createLinks({ now: it.now, line, met: createMet({ storage: () => drawer(), browser: 'one' }), hasHands: () => true }) }; };
+  const give = ({ it, links }, isLong, isAwaited, most = 30) => { let n = 0; for (; n < most; n++) { const fs = `${isLong ? x : ''}${k++}`; if (!links.hasHand('v', fs, isAwaited)) break; it.link(links, 100, 'v', fs); } return n; };
+  const a = card(); assert.deepEqual([give(a, true), a.links.isCrowded(), give(a, false), a.links.isFull()], [3, false, 9, true], 'three long ones and nine short');
+  assert.deepEqual([a.links.isFull(true), give(a, true, true), give(a, false, true), a.links.isFull(true)], [false, 5, 3, true], 'and beside the twelve, for a picture that waits, up to eight long ones in all');
+  // a first draw goes beside five of them, and as long as it waits for that no more are begun
+  const b = card(); give(b, false, false, 5); assert.equal(b.links.isCrowded(), false); give(b, false, false, 1); assert.deepEqual([b.links.isCrowded(), give(b, false), give(b, true, true, 1)], [true, 0, 1], 'but for whom somebody waits');
+  b.it.card.at = 100; assert.deepEqual([b.links.isCrowded(), give(b, false)], [false, 12]);
+});
+
 test('a card that links in its line, or of which nobody knows yet, is held to none of that; one that says nothing of its links any more, or was lost, is not waited for', () => {
   const it = createCard(), links = visit(drawer(), it);
   for (let i = 0; i < 12; i++) it.link(links, 100, 'v', 'f' + i);
