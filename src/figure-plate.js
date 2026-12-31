@@ -76,7 +76,7 @@ function plateParts(p, view, L) {
       return { kind: 'corner', order: b.order ?? 2, idx: ci++ };
     });
   } else {
-    slots = rawCorners.map((m, ci) => ({ kind: 'corner', order: m, idx: cfg.are?.[ci] ?? ci }))
+    slots = rawCorners.map((m, ci) => ({ kind: 'corner', order: m, idx: ci }))
       .concat(halfFunnels.map((hf) => ({ kind: 'halfFunnel', len: hf.len, id: hf.id, idx: hf.idx, key: hf.key })));
   }
   // Interior cones (explicit cfg.interiorCones or { f } entries in piece.ends)
@@ -206,9 +206,6 @@ function cornerVerts(slots, rawArcs, openK, sx, sy) {
     baseV = [[0, 0], [s2, 0], [s1 * Math.cos(e[0]), s1 * Math.sin(e[0])]];
   } else if (K === 4 && slots.every((s) => s.order === slots[0].order)) {
     baseV = [[0.85 * sx, -0.85 * sy], [0.85 * sx, 0.85 * sy], [-0.85 * sx, 0.85 * sy], [-0.85 * sx, -0.85 * sy]];
-    // (∗2222: from the corner below at the left on, as its pattern has them (euclid-model.js), and so the dashed line of its cut goes from side to side and is drawn out with the Length. Until Thu 31 Dec 2026 they began below at the right: each name stood one
-    // corner on from the one that was lit in the print, and the line went from top to bottom, and grew shorter as the Length grew)
-    if (slots[0].order === 2 && rawArcs.length < 2) baseV.unshift(baseV.pop());
   } else {
     const w = wants.map((x) => 1 / (x + 0.9)), W = w.reduce((s, x) => s + x, 0);
     let a = -Math.PI / 2 - (Math.PI * w[0]) / W;

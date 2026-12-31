@@ -647,8 +647,7 @@ export function sphereGroup(st) {
  *   plate (hemisphere, lune, triangle plate, coned disc plate). `round: true` marks a plate that is a mirror
  *   polygon of the sphere and nothing else (∗, ∗nn, ∗22n, ∗332, ∗432, ∗532): the figure draws the piece of the
  *   sphere itself (round-plate.js). The others stand for their surface: a ball with spikes for the cone points
- *   of a sphere (nn, 22n, 332, 432, 532), a plate with a spike (n∗, 2∗n, 3∗2), a cross-cap (×, n×). `are`: which of the surface's corners those
- *   are, where the print has two alike the other way round (skin-rigid.js, roundMap): on ∗22 and ∗332 each of the two was named as the other until Thu 31 Dec 2026.
+ *   of a sphere (nn, 22n, 332, 432, 532), a plate with a spike (n∗, 2∗n, 3∗2), a cross-cap (×, n×).
  */
 const BALL3 = [{ ends: [{ f: 0 }, { f: 1 }, { f: 2 }], shape: 'ball' }];
 const SPHERE_PIECES = {
@@ -656,13 +655,13 @@ const SPHERE_PIECES = {
   '*':   () => [{ ends: [], shape: 'plate', plate: { corners: [], round: true } }],
   x:     () => [{ ends: [{ c: 1, kind: 'cross' }], shape: 'ball' }],
   nn:    () => [{ ends: [{ f: 0 }, { f: 1 }], shape: 'ball' }],
-  '*nn': (n) => [{ ends: [], shape: 'plate', plate: { corners: [n, n], ...(n === 2 && { are: [1, 0] }), round: true } }],
+  '*nn': (n) => [{ ends: [], shape: 'plate', plate: { corners: [n, n], round: true } }],
   'n*':  (n) => [{ ends: [], shape: 'plate', plate: { corners: [], interiorCones: [n] } }],
   nx:    () => [{ ends: [{ f: 0 }, { c: 1, kind: 'cross' }], shape: 'ball' }],
   '22n': () => BALL3, 332: () => BALL3, 432: () => BALL3, 532: () => BALL3,
   '*22n':(n) => [{ ends: [], shape: 'plate', plate: { corners: [2, 2, n], round: true } }],
   '2*n': (n) => [{ ends: [], shape: 'plate', plate: { corners: [n], interiorCones: [2] } }],
-  '*332':() => [{ ends: [], shape: 'plate', plate: { corners: [3, 3, 2], are: [1, 0, 2], round: true } }],
+  '*332':() => [{ ends: [], shape: 'plate', plate: { corners: [3, 3, 2], round: true } }],
   '3*2': () => [{ ends: [], shape: 'plate', plate: { corners: [2], interiorCones: [3] } }],
   '*432':() => [{ ends: [], shape: 'plate', plate: { corners: [4, 3, 2], round: true } }],
   '*532':() => [{ ends: [], shape: 'plate', plate: { corners: [5, 3, 2], round: true } }],
