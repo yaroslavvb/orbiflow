@@ -152,7 +152,8 @@ planPlane.asks = done(['folding.pass', 'collarGL', 'folding.ready']);
  * and lines (glChain), its plain weave or Kagome (glWeave, glKagome), its commas (glCommas); `strands` where any of them
  * (the row 'strands-gl'). A step.
  * None of it where the picture `waits` for the folding pass, which is on its way and will have it: the 2D canvas's, which is laid as that one has it (canvas-bands.js), stands until then. The strands have bands of another width, and marks and a
- * rim of their own: at a visit they came between the two for a tenth to a third of a second. (Thu 31 Dec 2026. A picture that moves they do draw, at a small part of what the canvas takes.)
+ * rim of their own: at a visit they came between the two for a tenth to a third of a second. (Thu 31 Dec 2026. A picture that moves they do draw, at a small part of what the canvas takes; and one that a press brings, where they are there and the
+ * canvas has nothing yet: disc.js, D.willFold)
  * Facts (v): waits, hasAnyWeave, hasAnyCollar, hasAnyCommas, woven (as the page hands it), weaveGl, commasGl, commasGlRest
  * (the flags 'weave.gl', 'commas.gl', 'commas.glRest'), effMotion (the frame's motion, with its zoom's step), kind,
  * chartScale (px to the chart's unit). Questions: collarGL; outlineOnly (the collar is outlines alone); effTravelE (the

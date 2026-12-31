@@ -1470,7 +1470,7 @@ function painterOf({ m, feats, riemannView, base, collars }, { chartNow, view, p
   // (will it have this picture, once the card has made it? As the same plan has it then. What the Surface wears is painted once, by whoever is there)
   const then = m.kind === 'H' && plan.askFolding && !plan.domainGLSupported && !coat.apart && !view.worn ? disc.willFold?.(domProbeOpts) : null;
   const willFold = then && ask(planPainter(view, phase), { ...answered, folding: () => true, crisp: () => then.crisp, coarse: () => then.coarse, laid: () => false }).useDomainGLNow;
-  return willFold ? { ...plan, folds: phase.movingOverlay ? 'moves' : 'stands' } : plan;
+  return willFold ? { ...plan, folds: phase.movingOverlay || !then.stays ? 'moves' : 'stands' } : plan;
 }
 
 function showAgain(f, look, painter, t1) {

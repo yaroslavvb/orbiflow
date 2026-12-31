@@ -24,7 +24,7 @@ import { exposureSpan, ringTravelPx } from './chain-gl-geom.js';
 import { psuInv, psuToSO21 } from './vendor/psu.js';
 import { echartOf } from './e-chart-motion.js';
 import { createDomainGLPass } from './domain-gl.js';
-import { canRenderDomainGL, freshModel, pieceOf } from './domain-bake.js';
+import { SWOLLEN, bakedSwell, canRenderDomainGL, freshModel, pieceOf } from './domain-bake.js';
 import { shaderCompile } from './shader-compile.js';
 import { cardIsBusy } from './first-draw.js';
 import { theLinks } from './card-programs.js';
@@ -2141,15 +2141,15 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     return !!(domainGLPass && domainGLPass.canRender && domainGLPass.canRender(opts));
   };
   /**
-   * It is on its way: can it have this picture of the hyperbolic plane, once it is there? { crisp, coarse }, what the plan asks of it then (plan-pattern.js, planPainter), or null. Until it is there the picture is the 2D canvas's, which lays it
-   * as that one will (canvas-bands.js).
+   * It is on its way: can it have this picture of the hyperbolic plane, once it is there? { crisp, coarse }, what the plan asks of it then (plan-pattern.js, planPainter), or null. The 2D canvas lays the picture as that one will (canvas-bands.js),
+   * and `stays` until it is there, where it has it already, or where the strands' painter, which may be there sooner, has bands of another width in the middle of the picture. (Else, as a print is pressed, that one has it at once)
    */
   D.willFold = (opts) => {
     if (isRadialChart(D.chart) || isOfTubes(D.chart) || !opts.model || !(painterComes() || domainGLPass?.awaits?.(opts))) return null;
     const domain = opts.domain || pieceOf(freshModel(opts.model));
     if (!canRenderDomainGL(opts, { domain })) return null;
     ensureSize();
-    return foldsAs({ G: geom(), Rpx, zoom: D.zoom, dpr }, domain);
+    return { ...foldsAs({ G: geom(), Rpx, zoom: D.zoom, dpr }, domain), stays: standIn.isUp() || bakedSwell(D.chart, 1) > SWOLLEN };
   };
   const askDomainGL = (what, opts) => {
     ensureDomainGLPass();
