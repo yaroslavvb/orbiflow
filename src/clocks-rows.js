@@ -1,5 +1,5 @@
 // clocks-rows.js — the pieces of a scroll by a knot of a sheet (a fold of Peirce's squares or of Lee's triangles, an end of Mercator's strip): how they are cut into cells, which cells are one row,
-// and how a part of a row goes into a path.
+// and how rows go into a path.
 //
 // A sheet has a full turn about its knot in half a turn, so what lies over a knot has no one place there, and what lies by it is bent. Such pieces of the band are laid in rows of cells, each cell where the sheet has it. A row lies between two lines
 // right across the band. A line is laid once, with as many corners as it needs where it passes the knot, and the row before it and the row after it both end on it. So every side of a cell is the side of one other cell, to the last bit, or a side
@@ -7,6 +7,8 @@
 //
 // (Until Wed 30 Dec 2026 each piece was cut in two over and over by itself, across its longer way, for as long as it was large beside its distance from the knot. Where a large cell met two small ones its side, which is straight, left a gap to the
 // corner that the two shared: thin dark slits in a scroll by a fold, 100 by 10 px at six times. QUEUE.md had them, seen on 332 and × that day.)
+
+import { SCROLLS } from './clocks.js';
 
 /**
  * A cell is twelve numbers:
@@ -83,7 +85,7 @@ export function cellsInto(g, cs, lo = 0, hi = Infinity) {
  * → cut(from, to, cells): the pieces from the rung `from` to the rung `to`, into the list `cells`. The rest of the scroll ends on these two rungs, straight across, and so does what is laid here.
  */
 export function rowsOnSheet(M, X, hand) {
-  const n = M.n, last = M.rl.length - 1, at = (i) => ((i % n) + n) % n, { across, along, least } = hand.cuts, ofBall = (i) => [X[3 * i], X[3 * i + 1], X[3 * i + 2]];
+  const n = M.n, last = M.rl.length - 1, at = (i) => ((i % n) + n) % n, { along, least } = hand.cuts, across = M === SCROLLS[0] ? hand.cuts.finest : hand.cuts.across, ofBall = (i) => [X[3 * i], X[3 * i + 1], X[3 * i + 2]];
 
   // ---- the band on the ball
   // (a side of the band, from its point i to the next, `d` on round the outline: the four places of the curve that the rest of the outline is drawn by, clocks-outline.js, smoothRun)

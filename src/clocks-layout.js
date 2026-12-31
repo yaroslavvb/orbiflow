@@ -367,23 +367,36 @@ export function createClocksLayout() {
     const { L, cells, runs } = LL, n = L.length, into = ({ a, d, e: x, f: y }, from, q, e, to, j) => { for (let i = 0; i < e; i += 2) { to[j + i] = x + a * from[q + i]; to[j + i + 1] = y + d * from[q + i + 1]; } };
     if (runs.length) for (const tl of shown) { const pts = take(n); into(tl.at, L, 0, n, pts, 0); if (drawsPaths) layPieces(laidIn(c.vi, px), SCROLLS[lod], pts, null, runs); itemsOf(c.vi, px).push({ lod, px, pts, runs, ...(drawsPaths && { at: null, kept: null }) }); }
     // (row by row, each where any of it is in the picture. Until Wed 30 Dec 2026 a cell was left out whose first corner lay 80 px beside the picture, and from twice the size on a scroll by a knot of Peirce's square had pieces missing at the edge)
-    const rows = (LL.rows ||= boxedRows(cells)), seen = [];
+    // (And for the mesh, of a row that leaves the picture the cells that are in it: by an end of the strip most of a scroll's go round far above it. On the canvas a row stays whole, and goes on into the next one)
+    const rows = (LL.rows ||= boxedRows(cells)), seen = [], see = (at, from, to) => { if (to > from) { seen.push([at, from, to]); long += to - from; } };
     let long = 0, j = 0;
-    for (const { at } of tiles) if (inSight(at, rows.box, 2)) for (const row of rows) if (inSight(at, row.box, 2)) { seen.push([at, row]); long += row.to - row.from; }
+    for (const { at } of tiles) if (inSight(at, rows.box, 2)) for (const { from, to, box } of rows) if (inSight(at, box, 2)) {
+      let q0 = from;
+      if (!drawsPaths && !isInside(at, box)) for (let q = from; q < to; q += 12) if (!inSight(at, cellBox(cells, q), 2)) { see(at, q0, q); q0 = q + 12; }
+      see(at, q0, to);
+    }
     if (!long) return;
     const cs = new Float32Array(long);
-    for (const [at, { from, to }] of seen) for (let q = from; q < to; q += 12, j += 12) { into(at, cells, q, 8, cs, j); for (let i = 8; i < 12; i++) cs[j + i] = cells[q + i]; }
+    for (const [at, from, to] of seen) for (let q = from; q < to; q += 12, j += 12) { into(at, cells, q, 8, cs, j); for (let i = 8; i < 12; i++) cs[j + i] = cells[q + i]; }
     if (drawsPaths) traceCells(cs, laidIn(c.vi, px));
     itemsOf(c.vi, px).push({ lod, px, cells: cs });
   }
   // (a box: [least, most] of each of the two, u and v. It grows as far as a place, or as another box)
   const noBox = () => [Infinity, -Infinity, Infinity, -Infinity], grow = (box, x, y) => { if (x < box[0]) box[0] = x; if (x > box[1]) box[1] = x; if (y < box[2]) box[2] = y; if (y > box[3]) box[3] = y; }, growBy = (box, [x0, x1, y0, y1]) => { grow(box, x0, y0); grow(box, x1, y1); };
+  const ofCell = noBox();
+  /** The box of one cell of a list, until the next is asked for. */
+  function cellBox(cells, q) { ofCell[0] = ofCell[2] = Infinity; ofCell[1] = ofCell[3] = -Infinity; for (let i = 0; i < 8; i += 2) grow(ofCell, cells[q + i], cells[q + i + 1]); return ofCell; }
   /** The box of a list of points. */
   function boxOf(list) { const box = noBox(); for (let i = 0; i < list.length; i += 2) grow(box, list[i], list[i + 1]); return box; }
   /** Is any of such a box in the picture where the canvas has it by the matrix `at`, or no further than `pad` px beside it? */
   function inSight({ a, d, e, f: y }, [u0, u1, v0, v1], pad) {
     const xa = e + a * u0, xb = e + a * u1, ya = y + d * v0, yb = y + d * v1;
     return Math.max(xa, xb) >= -pad && Math.min(xa, xb) <= W + pad && Math.max(ya, yb) >= -pad && Math.min(ya, yb) <= H + pad;
+  }
+  /** Is all of such a box in the picture? */
+  function isInside({ a, d, e, f: y }, [u0, u1, v0, v1]) {
+    const xa = e + a * u0, xb = e + a * u1, ya = y + d * v0, yb = y + d * v1;
+    return Math.min(xa, xb) >= 0 && Math.max(xa, xb) <= W && Math.min(ya, yb) >= 0 && Math.max(ya, yb) <= H;
   }
   /** The cells `cs` round the square's branch points into the paths `own`: what they fill, and those of their sides that are sides of the scroll: the first of a row's first cell and the last of its last. */
   function traceCells(cs, own) {
