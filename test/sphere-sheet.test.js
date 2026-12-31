@@ -13,7 +13,7 @@ import {
 } from '../src/sphere-chart.js';
 import { standSphere, standOf, homeTokenSphere, panPeirce, recentreSphere, stepSphere } from '../src/sphere.js';
 import { makeModel, decode, viewToken, recentre } from '../src/model.js';
-import { baseFluidDomain } from '../src/fluid-domain.js';
+import { baseFluidDomain, picToDomBefore, picToDomBeforeExact, picToDomMatrix } from '../src/fluid-domain.js';
 import { tcGroup } from '../src/tc-kernel.js';
 import { apply3, mul3 } from '../src/tc-group.js';
 import { buildClocks, SCROLLS } from '../src/clocks.js';
@@ -238,9 +238,28 @@ test('Lee\'s triangle has a stand of its own, and every other chart, Mercator\'s
   stepSphere(st, 0, 0, 0.8); const again = st.view.slice();
   standSphere(st, 'globe'); assert.deepEqual(st.view, again);
   standSphere(st, 'lee'); assert.deepEqual({ view: st.view, pan: st.peircePan }, lee);
+  // (and what a hand turns on Lee's triangle is that one's alone, there and back)
+  stepSphere(st, 0.2, 0.1, -0.4); const own = st.view.slice();
+  standSphere(st, 'mercator'); assert.deepEqual(st.view, again); standSphere(st, 'lee'); assert.deepEqual(st.view, own);
   standSphere(st, 'mercator'); recentre(m); assert.deepEqual([st.view, st.peircePan], [globe, [0, 0]]); assert.equal(viewToken(m), homeTokenSphere(st));
   // (the hand slides a sheet by whole periods least, whichever it is)
   for (const c of SHEETS) { standSphere(st, c); st.peircePan = [0, 0]; for (let i = 0; i < 100; i++) panPeirce(st, 1.3, 0); assert.ok(Math.abs(st.peircePan[0]) <= sheetOf(c).play / 2 + 1e-9, c); }
+});
+
+// (a slide is brought back by whole periods of its own sheet, and Mercator's strip has a lap of 6.28 where Peirce's square has 7.42. Told by the square's, as a ball that stands on the strip as on the globe could be, one picture in each lap of Play was exposed over 1.13 units, 245 px on
+// the laptop, in the Jets. The second reader of the change of Wed 30 Dec 2026 put that back, and no test saw it)
+test('once round and once more on every map of a ball, the fluid has the picture of a moment before one step behind, in every picture', () => {
+  for (const chart of SPHERE_CHARTS) {
+    const m = makeModel('532'), dom = baseFluidDomain(m), step = 0.07; standSphere(m.st, chart);
+    let was = picToDomMatrix(m, dom), laps = 0, at = m.st.peircePan[0];
+    for (let i = 0; i < 2.2 * (sheetOf(chart)?.play ?? 7) / step; i++) {
+      panPeirce(m.st, -step, 0); if (m.st.peircePan[0] > at) laps++; at = m.st.peircePan[0];
+      const now = picToDomMatrix(m, dom);
+      for (const before of [picToDomBefore(now, was, dom), picToDomBeforeExact(now, was, { prevPeircePan: was.peircePan, prevSphereView: was.view }, dom)]) assert.ok(before && gap(before.peircePan, [now.peircePan[0] + step, now.peircePan[1]]) < 1e-9, `${chart}, slid to ${now.peircePan}: it was ${before?.peircePan}`);
+      was = now;
+    }
+    assert.ok(laps >= 2, `${chart}: ${laps} laps`);
+  }
 });
 
 test('an address keeps the sheet\'s stand and its slide: the view it names is read there, and one that names none opens as the sheet does', () => {
