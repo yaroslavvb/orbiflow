@@ -125,7 +125,7 @@ test('a drawing that is another by the time the figure comes into sight again is
   assert.ok(stands(F.turns(5)));
 });
 
-test('a figure that a hand has turned stays as it stands, in every print; so does one under a slider or a pencil, for it is asked once; and the key for home brings it to the side of its ink', (t) => {
+test('a figure that a hand has turned stays as it stands, in every print; so does one under a slider or a pencil, for it is not asked then; and the key for home brings it to the side of its ink', (t) => {
   const F = openSurface(t, { sig: 'oo', kind: 'chain' }), at = (x) => ({ clientX: x, clientY: 300 });
   F.turns(3);
   F.fire('pointerdown', at(400)); for (let i = 1; i <= 8; i++) F.turn(() => F.fire('pointermove', at(400 + 5 * i))); F.turns(12); F.fire('pointerup', at(440)); F.turns(120);

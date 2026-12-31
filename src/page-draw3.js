@@ -14,7 +14,7 @@ import { HOME_EYE } from './round-plate.js';
 const NOOP_GPU = () => {};
 
 export function createPageDraw3({
-  page, stage, still, RGB, spans, ensureLayoutFresh, viewOf, cutNo, getDrawing, isDrawingComing = () => false, shown3, touch, landed = () => {}, pageFidelity,
+  page, stage, still, RGB, spans, ensureLayoutFresh, viewOf, cutNo, getDrawing, isDrawingComing = () => false, isModel = () => false, shown3, touch, landed = () => {}, pageFidelity,
   inkPlaces = () => null, closedShape = () => null,
 }) {
   const { spanGl3Pose } = spans;
@@ -86,22 +86,23 @@ export function createPageDraw3({
     }
   }
 
-  // stoodFor, stoodIn: the surface and the print that the eye's home was last asked for;  seen: the surface whose figure was in sight in the turn before
+  // stoodFor, stoodIn: the surface and the print that the eye's home was last asked for (MODEL: another drawing of it was in front);  seen: the surface whose figure was in sight in the turn before
+  const MODEL = 'another drawing';
   let stoodFor = null, stoodIn = null, seen = null;
   /**
    * A figure opens on the side that its ink is on, and stands round to it where another print of it is put on, if no hand has turned it. It is asked as the figure comes into sight and in another print, and no more: neither a slider nor a stroke of
-   * the pencil is to turn it. Where it shows its ink as it stands, it stays (eyeTo). So it does beside the Pattern, in its two colours: its print is not taken off, and is there again with the tab. (The shape that the scissors cut shows its ink from
-   * wherever the whole one does: of all of them, Wed 30 Dec 2026, a tenth of what one sees at the least)
+   * the pencil is to turn it. Where it shows its ink as it stands, it stays (eyeTo). So it does where the scissors have it bare, beside the Pattern in its two colours or by itself as 22 and 3×: he has not taken its print off, and it is there again
+   * after them. (The shape that they cut shows its ink from wherever the whole one does: of all of them, Wed 30 Dec 2026, a tenth of what one sees at the least.) Another drawing of the surface is another thing in its place, and has the usual home.
    */
   function standToInk() {
-    const m = page.view.m, mode = page.print.torusMode, kind = mode === 'paint' ? page.print.kind : '';
-    if (mode === 'beside' || (stoodFor === m && stoodIn === kind)) return;
-    const known = inkPlaces(), ink = kind && known, shape = closedShape();
+    const m = page.view.m, mode = page.print.torusMode, model = !mode && isModel(), kind = mode === 'paint' ? page.print.kind : model ? MODEL : '';
+    if (stoodFor === m && (stoodIn === kind || mode === 'beside' || (!mode && !model))) return;
+    const known = inkPlaces(), ink = mode === 'paint' && known, shape = closedShape();
     // (not known yet, or the figure has the print of before on it still, or Unfold or Zip it up is open, which begins and ends where the figure stands, in a print of its own)
     if (known === undefined || shape === undefined || (ink && !shape)) return;
-    const now = stoodFor === m ? stage.home : null;
+    const now = stoodFor === m ? stage.home : null, soft = seen === m && !model && stoodIn !== MODEL;
     stoodFor = m; stoodIn = kind;
-    stage.homeAt?.(ink ? eyeTo(shape, ink, HOME_EYE, now) : null, seen === m);
+    stage.homeAt?.(ink ? eyeTo(shape, ink, HOME_EYE, now) : null, soft);
   }
 
   function renderSurface(ctx) {

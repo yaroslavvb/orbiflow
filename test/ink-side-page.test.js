@@ -52,6 +52,12 @@ test('a link that is opened in a page which stands on another side, the tabs, an
   assert.ok(near(six.at, SIX) && near(back.at, OO) && near(chain.at, HOME), JSON.stringify([six.at, back.at, chain.at]));
   const [, cut, beside, front, whole] = await walk('k=222222&print=clocks&tab=surface', act('o.setDecompose(true)', 60), act("o.setMain('pattern')", 60), act("o.setMain('surface')", 60), act('o.setDecompose(false)', 80));
   for (const [what, { eyes }] of Object.entries({ cut, beside, front, whole })) assert.ok(eyes.every(([az]) => near(az, SIX)), `${what}: ${eyes.map(([az]) => az.toFixed(0)).join(' ')}`);
+  // (22 has no shape that the scissors cut, and stands bare for as long as they are on: it turned round by itself at the press, and back)
+  const [ball, ...under] = await walk('k=22&print=draw&tab=surface', act('o.setDecompose(true)', 60), act('o.setDecompose(false)', 60));
+  assert.ok(!near(ball.at, HOME, 60) && under.every(({ eyes }) => eyes.every(([az]) => near(az, ball.at))), under.map(({ eyes }) => eyes.map(([az]) => az.toFixed(0)).join(' ')).join(' | '));
+  // (another drawing of the surface is another thing in its place: it has the usual home, and nothing turns)
+  const [, lawson, own] = await walk('k=oo&print=clocks&tab=surface', act("o.surfaceViews.set('lawson')", 120), act("o.surfaceViews.set('double')", 60));
+  assert.ok(near(lawson.at, HOME) && near(own.at, OO) && [...lawson.eyes, ...own.eyes].every(([az]) => near(az, HOME) || near(az, OO)), `${lawson.at} ${own.at}`);
   // (the tab pressed on the way, another print put on there, and what the address says of it)
   const [, , away, there, again] = await walk('k=oo&print=chain&tab=surface', act("o.setPrint('clocks')", 40), act("o.setMain('pattern')", 20), act("o.setPrint('chain')", 40), act("o.setMain('surface')", 60));
   assert.ok(near(away.at, OO) && !saysEye(away) && !saysEye(there), `${away.at} ${there.said}`);

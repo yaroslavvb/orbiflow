@@ -121,7 +121,7 @@ test('and of names as long as they may be, with eight corners on a mirror and hi
 
 test('a tube has its walls to the last digits as well, whatever its Length: the way back over one undoes the way there, and what fits at one Length fits at all', () => {
   // (a tube has no tiles that its walls could be told by, and needs none: each is a slide along its waist, seen from the piece's own point. They were put right twice over, and past a Length of 6.3 that took their last digits: on f∗ the
-  // two ways lay a ten-thousandth apart, and at one Length in a hundred the page said that the generators do not reach every wall, one in twenty until Tue 29 Dec 2026. So under the slider the colours came and went)
+  // two ways lay up to five thousandths apart, and at one Length in a hundred the page said that the generators do not reach every wall, one in twenty until Tue 29 Dec 2026. So under the slider the colours came and went)
   const lengths = Array.from({ length: 161 }, (_, i) => 0.6 + i / 25), off = {}, plain = {};
   tcSetRetryMs(0);
   for (const [sig, texts] of [['ff', ['c3.1', 't4.1']], ['f*', ['c3.0.1', 'c2.1.0', 't4.2.1']], ['fx', ['c3.1', 't4.1']], ['22f', ['c2.1.0', 't2.1.1']]]) {
