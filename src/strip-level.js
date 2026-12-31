@@ -31,7 +31,8 @@ export function halfTurnOf(V, [x, y]) {
 export function createStripLevel({ page, parts }) {
   // turn: how fast the turn of a mark went in its last picture, radians a ms, and about which place;  way: { along, the place of the strip's line that is led, by how far along that it is, goes, how far round and how far up that has to go as it sets out, and how fast each grows, left, what is left of the two, dur and ms, how long the way takes and has taken, across, how fast it runs across just now, hand and held, the hold and the place of the strip that this has }
   let turn = null, way = null;
-  const isAslant = () => { const m = page.view.m; return isFrieze(m) && !isStripLevel(m.st.view); };
+  // (while the page itself takes the picture along, back to where it lay before a hand on Unfold's open tile, that has a way of its own: page-open-hand.js)
+  const isAslant = () => { const m = page.view.m; return isFrieze(m) && !isStripLevel(m.st.view) && !parts.disc.carried(); };
   const tapped = () => { const q = parts.play?.getPlay(); return q?.kind === 'turn' ? q : null; };
   const placeOf = (V, along) => [V[0] * along + V[2], V[3] * along + V[5]];
   function begin(V) {

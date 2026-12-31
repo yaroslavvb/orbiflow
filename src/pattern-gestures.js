@@ -2,6 +2,7 @@
 // extracted from disc.js. Attaches all input handlers and motion stepping methods directly onto the disc object `D`.
 
 import { calmMotion } from './browser.js';
+import { clamp } from './gl-math.js';
 import { createHandChart, fingerAt } from './hand-chart.js';
 import { createApproach, createTaps, GIVES, NEARER } from './two-taps.js';
 import { asksForPlace, createPlaceHand } from './place-hand.js';
@@ -341,6 +342,7 @@ export function attachPatternGestures(
     moveAt: [-1e9, -1e9],
     firstAt: 0,
     solo: 0,
+    went: null,
     tracker: createTwinTracker(),
     get trail() { return this.tracker.trail; },
   });
@@ -762,7 +764,7 @@ export function attachPatternGestures(
     // the fingers' way short of them, and a turn or a zoom as much)
     if (ofPair) stepTwin(performance.now(), NaN, true);
     // (where the hand is as it lets go, for D.hand: the pair while both are still known, this finger alone)
-    const pairHand = ofPair ? handNow() : null, went = pairWent();
+    const pairHand = ofPair ? handNow() : null, along = ofPair ? wentAlong(ev.pointerId) : 0;
     const lone = p && !p.painting ? handOf(p) : null;
     pts.delete(ev.pointerId);
     if (!p) return;
@@ -793,7 +795,7 @@ export function attachPatternGestures(
         const remPt = pts.values().next().value;
         if (remPt && remPt.soft && !remPt.painting) {
           const rc = getRect();
-          takeOver(remPt.x - rc.left, remPt.y - rc.top, went);
+          takeOver(remPt.x - rc.left, remPt.y - rc.top, along);
         }
       }
       return;
@@ -816,8 +818,8 @@ export function attachPatternGestures(
       // (the two of a pair are up, one a moment after the other: the run is the pair's, or there is none. A finger
       // that stayed on longer runs on as one finger does)
       if (pairRun) {
-        // (what a slide has still to go is in its run, leadMs; beside a turn, a zoom and nothing it is played out)
-        if (pair.go) resetSoftDrag();
+        // (what a slide has still to go is in its run, leadMs, and what the one that lifted last did after the other was the end of what they did together. But what was still to come of one finger's way before the two is played out)
+        if (pair.go || !isLate) resetSoftDrag();
         // (at the place between the two, as one finger's run goes on at its own; or as they slid the picture beside it, by its middle)
         const [lastX, lastY] = handWas && D.toPoint(handWas.x, handWas.y) ? [handWas.x, handWas.y] : [NaN, NaN];
         // (what they did last was made as the first of them let go. Where that was in this frame too, it is so much of the frame that the run has not: a step of each was 40 px where the fingers went 20)
@@ -914,7 +916,8 @@ export function attachPatternGestures(
   const softPos = { has: false, active: false, fresh: false, close: false, seenInside: false, x: 0, y: 0, rx: 0, ry: 0, lx: 0, ly: 0, prev: 0, prevMag: 0, prevMs: 0, inX: 0, inY: 0, lastX: 0, lastY: 0, frames: 0, loose: 1 };
   let softMoveAt = -1e9, softGapMs = 0, softStepPrev = 0;
   // (isOwn: a step of that one finger's way is being made, whoever else is at the picture by now: D.hand.  beside: how far, px, those others have taken its place along since the last picture)
-  let isOwn = false, beside = [0, 0];
+  // isLate: something of its way was still to come as the two let go
+  let isOwn = false, isLate = false, beside = [0, 0];
   const restSoftPos = () => {
     softPos.active = false;
     softPos.rx = 0; softPos.ry = 0; softPos.lx = 0; softPos.ly = 0;
@@ -930,21 +933,28 @@ export function attachPatternGestures(
   };
   const initSoftPos = (x, y) => {
     restSoftPos();
-    softPos.close = false; softPos.loose = 1;
+    softPos.close = isLate = false; softPos.loose = 1;
     takeHold(x, y);
     softPos.x = x; softPos.y = y;
   };
   /** Is it a rosette that is kept by its point, on its own plane, where a slide turns it round that (page-camera.js, slideFlat)? */
   const goesRound = () => D.kept && D.euclidChart === 'plane';
-  /** What the two did in the last picture, if they are on the move. */
-  const pairWent = () => (twin && performance.now() - Math.max(...twin.moveAt) < TWIN_PARTNER_MS ? twin.made : null);
+  /** What the two did last (queueTwinPair), if they are on the move. */
+  const pairWent = () => (twin && performance.now() - Math.max(...twin.moveAt) < TWIN_PARTNER_MS ? twin.went : null);
   /**
-   * The one that is left of two, at (x, y), goes on from there. What was still to come of a way before the two is now of its own: the place that this brings to it is what it holds. `went`: what they did last. The picture under it went with it then, and goes on so; but a ring went by the turn that came nearest to
-   * what both of them did, and a rosette that is kept by its point goes round that, as a hand far from it has it go: such a one sets off by so much as from rest.
+   * How much of the last step of the finger that is left as the other one lifts, 0 to 1, the picture had slid along with, under both: all of it where they went side by side, and none of it where they parted or turned, for that is no slide and ends with them. (Of a ring: by the turn that came nearest to what both did,
+   * beside the finger's own. A rosette that is kept by its point goes round that as a hand far from it has it go, and the two between them had it go otherwise)
    */
-  const takeOver = (x, y, went) => {
+  const wentAlong = (lifts) => {
+    const went = pairWent(), i = 1 - (twin?.ids.indexOf(lifts) ?? 0), at = pts.get(twin?.ids[i]);
+    if (!went || !at || goesRound()) return 0;
+    const [sx, sy] = went.steps[i], { x, y, r } = handNow(), { left, top } = getRect(), Ge = onRing() && ringNow(), own = Ge ? ringTangentW(at.x - left, at.y - top, sx, sy, Ge) : sx * sx + sy * sy;
+    return own ? clamp((Ge ? ringTangentW(x, y, went.dx, went.dy, Ge, r, -went.turn) : went.dx * sx + went.dy * sy) / own, 0, 1) : 0;
+  };
+  /** The one that is left of two, at (x, y), goes on from there. What was still to come of a way before the two is now of its own: the place that this brings to it is what it holds. `along`: how much of its way the picture goes already (wentAlong); by the rest it sets off as from a stand. */
+  const takeOver = (x, y, along) => {
     const left = [softPos.rx + softPos.lx, softPos.ry + softPos.ly], full = playedPart(softPos.prevMs || clock.ms, WHEEL_TAU), holds = 2 * softPos.prevMag * (1 - full);
-    const alone = went && onRing() ? Math.abs(roundBy(x - went.dx, y - went.dy, x, y)) : 0, along = !went || goesRound() ? 0 : alone > 0 ? Math.min(1, Math.abs(went.turn) / alone) : 1;
+    isLate = softPos.active;
     takeHold(x, y);
     softPos.x = x - left[0]; softPos.y = y - left[1];
     // (a way that was still to come: as loosely as that is of what the two filters would hold back at this pace)
@@ -1704,6 +1714,7 @@ export function attachPatternGestures(
     const turn = (!D.lockY && apart) ? -Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy) : 0;
     const rawLogZ = apart ? Math.log(d1 / d0) : 0;
     const dLogZ = Math.abs(rawLogZ) > 1e-6 ? Math.max(-0.5, Math.min(0.5, rawLogZ)) : 0;
+    twin.went = { dx, dy, turn, steps: now.map((at, i) => [at[0] - was[i][0], D.lockY ? 0 : at[1] - was[i][1]]) };
     if (!dx && !dy && !turn && !dLogZ) return;
     const r = getRect();
     const x0 = (was[0][0] + was[1][0]) / 2 - r.left, y0 = D.lockY ? getCy() : (was[0][1] + was[1][1]) / 2 - r.top;
@@ -1740,7 +1751,6 @@ export function attachPatternGestures(
     }
     if (ring) { carryRest(0, 0, 1, round, getCx(), getCy()); carryRest(0, 0, grown, 0, pmx, py); } else carryRest(dx, dy, grown, turned, pmx, py);
     justMade = { dx, dy, turn: ring ? -round : turn, z: dLogZ };
-    if (twin) twin.made = justMade;
     return true;
   };
   const flushTwin = () => {

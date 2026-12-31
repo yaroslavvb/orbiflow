@@ -87,3 +87,16 @@ test('and the place under each finger is under it again within some pictures, an
   }
   none(bad);
 });
+
+// (The one that is left goes on as closely as the two had it only where the picture had slid its way. By the first form of this change it did so after a pinch too, and the last px of a finger that lifts a moment after the other dragged the picture 6 px aside where it had been 3: node tools/mini-feel.mjs)
+test('a finger that lifts a moment after the other, as a pinch or a turn ends, slides the picture hardly at all; and one that stays on slides it as a new one does', () => {
+  for (const [k, chart] of [['632', 'plane'], ['oo', 'disc'], ['532', 'globe']]) for (const turns of [false, true]) for (const more of [1, 2, 9]) {
+    const S = pictureOf(k, chart, IPAD), [w, h] = S.size, at = (a, r) => [w / 2 + r * Math.cos(a), h / 2 + r * Math.sin(a)]; let a = 0.4, r = 70;
+    const put = (type, ids = [1, 2]) => { for (const id of ids) { S.hand[id] = { type: 'touch', at: at(a + (id - 1) * Math.PI, r) }; S.tells(type, id); } }, goes = (ids) => { if (turns) a += 0.06; else r += 5; put('pointermove', ids); };
+    S.step(() => put('pointerdown')); for (let i = 0; i < 14; i++) S.step(() => goes());
+    // (what is under the middle between the two goes nowhere, but with the one that is left)
+    const mid = S.own([w / 2, h / 2]), own = turns ? 0.06 * r : 5; S.step(() => { goes(); S.tells('pointerup', 2); }); for (let i = 1; i < more; i++) S.step(() => goes([1])); S.tells('pointerup', 1); for (let i = 0; i < 2; i++) S.step();
+    const [x, y] = S.seen(mid, [w / 2, h / 2]), far = Math.hypot(x - w / 2, y - h / 2), said = `${k} on ${chart}, two that ${turns ? 'turn' : 'part'}, and one goes on for ${more - 1} pictures of ${own.toFixed(1)} px: the middle has gone ${far.toFixed(2)} px`;
+    if (more <= 2) assert.ok(far < 0.6 * own, said); else assert.ok(far > 0.45 * (more - 1) * own && far < 1.3 * more * own, said);
+  }
+});
