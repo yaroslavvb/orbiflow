@@ -1,4 +1,4 @@
-// chain-gl-rim.js — the light of a print where its copies are too small to be told apart: by the rim of Poincaré's disc, for the two painters of the pattern, and by that of the half-plane and of the band, where no list ends (smallOf).
+// chain-gl-rim.js — the light of a print where its copies are too small to be told apart: by the rim of Poincaré's disc, for the two painters of the pattern, and by the foot of the half-plane, where no list ends (smallOf).
 //
 // The list of the strands' painter ends a few pixels short of the rim (page-scene-reach.js, sceneRadius), at copies that are still some eight pixels wide, and the last of
 // them are let go (chain-gl-insts.js, setFadeZUniform). So its disc ended in a ring of bare ground, 7 px wide, where the folding painter has the pattern up to the rim: in a
@@ -123,26 +123,27 @@ export const meanInAtlas = (mean, light) => {
  */
 const listLaw = ({ way, filled }, sceneR) => ({ past: [Math.cosh(way), Math.sinh(way), Math.cosh(sceneR)], fade: [Math.cosh(sceneR - FADE_FROM), Math.cosh(sceneR - FADE_TO)], byCopy: !filled });
 /**
- * By the rim of the half-plane and of the band no list ends. The copies stand there down to the rim itself, each with an edge as soft as a pixel and with lines as wide as a screen can show, and all together they were a dark strip by day. A hand brings the
+ * By the foot of the half-plane no list ends. The copies stand there down to the rim itself, each with an edge as soft as a pixel and with lines as wide as a screen can show, and all together they were a dark strip by day. A hand brings the
  * folding painter, which has the print's own light in the place of copies so small, and as it came down the last rows of pixels turned lighter by up to 51 of a hundred (the Rings of 22222, Wed 30 Dec 2026; seen first at the chainmail of 642, on Mon 28 Dec).
  * So the copies go out by how large they are, by and by, and the ground has their light. WHOLE: `whole` [a, b], a copy is whole where the plane's unit has a + b / apart px, for it stands so far from the next one, and gone at a sixth of that scale: a stone by
- * day from 5 px to the unit down to 1 on 3333, and from 12 to 2 on 237. `lined`: and the dark line round it, or a band's border, goes long before it, from 14 px on 3333 and from 42 on 237, as the folding painter lets those go: they are as wide there as
- * anywhere, and made most of that strip. (With one number for all, as by the rim of the disc, a strip of one gray stood at the foot at rest.) They were set beside the hand's own picture of the same place, on eight surfaces, by the colours that one sees
+ * day from 5 px to the unit down to 1 on 3333, and from 11 to 2 on 237. `lined`: and the dark line round it, round a figure, or a band's border, goes long before it, a stone's from 14 px on 3333 and from 42 on 237, as the folding painter lets those go:
+ * they are as wide there as anywhere, and made most of that strip. (With one number for all, as by the rim of the disc, a strip of one gray stood at the foot at rest.) They were set beside the hand's own picture of the same place, on eight surfaces, by the colours that one sees
  * there and not by the light of a whole row of pixels: that is right as well where a gray fog stands for small stones that a hand then brings out of it, as it was on Wed 30 Dec 2026 before that was looked at. By night the stones go in the last
- * two or three pixels alone, and figures, which cover little, and the Rings not at all: their smallest copies are as light as their mean.
+ * two to five pixels alone, and figures, which cover little, and the Rings not at all: their smallest copies are as light as their mean.
  * RINGS: of the Rings, which that painter has as dark as this one by day, so many px to the unit, where it goes over to their light (domain-gl-shaders.js, isFlatRim, seen).
  */
 const same = (law) => ({ whole: law, lined: law }), WHOLE = {
-  bands: { day: { whole: [1.5, 4], lined: [4, 16] }, night: same([3, 3]) }, figures: { day: same([7.5, 7.5]), night: null }, stones: { day: { whole: [2.5, 3.5], lined: [6, 14] }, night: { whole: [1.5, 1.5], lined: [4, 8] } },
+  bands: { day: { whole: [1.5, 4], lined: [4, 16] }, night: same([3, 3]) }, figures: { day: { whole: [4, 8], lined: [10, 20] }, night: null }, stones: { day: { whole: [2.5, 3.5], lined: [6, 14] }, night: { whole: [1.5, 1.5], lined: [4, 8] } },
 }, RINGS = { day: [3.3, 5, 3.3, 5], night: null };
 /**
  * That law for the picture `frame`, in px to the plane's unit, the copies' two numbers and their lines' (chain-gl-shaders.js, uSmall), or null where its ground has no light for them: on another chart, on a surface with open ends, whose rim is bare, or in
- * a print that is told otherwise.
+ * a print that is told otherwise. Nor where no other painter takes this picture over as a hand comes down: on the band, which rests with the painter that moves it (plan-pattern.js, planPainter), and where the cell is too large for that one (alone:
+ * disc.js, isAlone). There all copies stand to the rim, at rest and under a hand. (Under the scissors it has the picture under a hand as well, and keeps this law: the foot is not to change as they are put on.)
  * Where a cusp's lobes come down to the rim, as on 23∞, the lines alone go, for which the ground needs no light. Each lobe is bare ground there, or one stone, however small the copies beside it are, and a gray strip stood across them all at rest that no
  * hand's picture has (Wed 30 Dec 2026, before it was live: a row of pixels had the right light on the average, and no place of it). Under figures by day that light is hardly seen, 4 of a hundred at the most.
  */
 export function smallOf(frame) {
-  const sum = (frame.isUhp || frame.isBand) && frame.drawGround ? lightOf(frame) : null;
+  const sum = frame.isUhp && !frame.alone && frame.drawGround ? lightOf(frame) : null;
   if (!sum || !sum.isEven) return null;
   const at = frame.dark ? 'night' : 'day', inLobes = sum.upCusps && sum.lays !== 'figures';
   if (sum.isRings) return inLobes ? null : RINGS[at];
