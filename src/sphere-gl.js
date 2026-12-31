@@ -23,7 +23,7 @@ import { nowMs } from './browser.js';
 import { shaderCompile } from './shader-compile.js';
 import { programsAhead, programsAtOnce, onSmallPicture } from './programs-ahead.js';
 import { later } from './loop.js';
-import { cardIsBusy, drawFirst, nameOfTexts, turnsOf } from './first-draw.js';
+import { drawFirst, mayDrawFirst, nameOfTexts, turnsOf } from './first-draw.js';
 import { metBefore } from './card-programs.js';
 import { blurOnsetRamp, exposureSpan } from './chain-gl-geom.js';
 import { radialTravelPx, softEnd } from './exposure.js';
@@ -869,7 +869,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     if (warmed && zoomWarmed) return;
     if (asyncCompile) {
       later('sphere-motion', () => {
-        if (cardIsBusy()) return true;
+        if (!mayDrawFirst()) return true;
         const more = warmMotionPipelines(side, wantZoomSize);
         turnsOf(gl).sent();
         return more;
@@ -1768,7 +1768,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
   function warmStep() {
     if (!sides || disposed || (warmed && zoomWarmed)) return false;
     if (!shadersReady) return !!compileJob;
-    if (cardIsBusy()) return true;
+    if (!mayDrawFirst()) return true;
     const more = warmMotionPipelines(...sides);
     turnsOf(gl).sent();
     return more;

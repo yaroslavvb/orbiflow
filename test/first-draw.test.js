@@ -87,6 +87,28 @@ test('what the card made on an earlier visit it is given in one go, and nobody w
   }
 });
 
+// (what they are built by has the links beside the card's line to do as well, and they wait behind those: src/card-programs.js, isCrowded)
+test('in a crowd of links that go beside the card\'s line no first draw is made once there is a picture, but what the card made on an earlier visit; and before there is one they are, for nobody sees what stands', () => {
+  const visit = ({ hasBegun = true, isPlaying = true, running = true, key = '' } = {}) => {
+    const { gl, card, now } = slowCard(), asked = [], at = { links: 9 }, turns = createTurns(gl, {
+      now, card: new Set(), met: { has: (name) => name === 'met', add() {} }, pace: createPace(), line: { hasBegun: () => hasBegun, isPlaying: () => isPlaying },
+      links: { isCrowded(isAwaited) { asked.push(isAwaited); return at.links > (isAwaited ? 6 : 3); } },
+    });
+    for (const one of some(card, 2, { running, key })) turns.add(one);
+    /** Whether the card is still at them, and how many were made. */
+    const look = (links) => { at.links = links; card.at += 60; return [turns.busy(), card.made.length]; };
+    return { look, asked };
+  };
+  const beside = visit();
+  assert.deepEqual([beside.look(9), beside.look(4), beside.look(3), beside.look(3), beside.look(3)], [[true, 0], [true, 0], [true, 1], [true, 2], [false, 2]], 'as soon as the crowd has thinned, one in a picture');
+  assert.ok(beside.asked.every((isAwaited) => isAwaited === false));
+  // where no picture runs beside it whoever waits is better off with every hand at work: a print that was pressed
+  const awaited = visit({ running: false, isPlaying: false });
+  assert.deepEqual([awaited.look(7), awaited.look(6)[1] > 0], [[true, 0], true]);
+  assert.deepEqual(visit({ hasBegun: false }).look(20), [true, 1], 'the opening');
+  assert.deepEqual(visit({ key: 'met' }).look(20)[1], 1, 'what it made before takes next to nothing, crowd or not');
+});
+
 test('one that was not made after all is not known on the next visit', () => {
   const box = drawer(), { gl, card, now } = slowCard(), turns = createTurns(gl, { now, card: new Set(), met: createMet({ storage: () => box, browser: 'one' }) });
   const [a, b, c] = some(card, 3);
