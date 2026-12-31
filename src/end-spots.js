@@ -62,7 +62,8 @@ const TUBES = {
     const at = (r, a) => put([-r * Math.cos(a), 0, -r * Math.sin(a)]);
     if (tb.style === 'plane') return { end: [rim((r) => turns(ROUND, (a) => at(r, a)), true, past(put([0, 0, -R]), [0, 0, -1]))] };
     return {
-      mirror: [{ lines: [path([put([0, 0, -R]), put([0, 0, R])], { rail: true })], name: past(put([0, 0, 0]), [1, 0, 0], ROOM) }],
+      // (told by many places, and not by its two ends alone: how much of a light there is goes by its points, and there is nothing of it at either end, for the mirror runs out with the shape)
+      mirror: [{ lines: [path(steps(24, (t) => put([0, 0, (2 * t - 1) * R])), { rail: true })], name: past(put([0, 0, 0]), [1, 0, 0], ROOM) }],
       end: [rim((r) => steps(40, (t) => at(r, Math.PI * (t - 0.5))), false, past(put([-R, 0, 0]), [-1, 0, 0]))],
     };
   },

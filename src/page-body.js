@@ -27,6 +27,7 @@ import { afterPicture, reportErr } from './loop.js';
 import { standing } from './gl3-printed.js';
 import { rayAt } from './gl3-pick.js';
 import { CORNER_BEAD } from './gl3-mesh.js';
+import { RAIL } from './drawing-lines.js';
 import { hiddenBehind } from './vendor/zipper/render3d-mesh.js';
 import { alongEdge, edgesOf, edgeStats } from './cut-band-edge.js';
 import { withLights } from './body-lit.js';
@@ -207,8 +208,8 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
         const s = this.shade();
         return edgeStats(its.map((k) => ({ port: /[+-]$/.test(cut.sides[k].key), edges: edges.of.get(k) })), { ...look, eye: cam.eye, hidden: (points) => hiddenBehind(s.pos, s.n, s.tri, s.m, cam.VP, points, CORNER_BEAD) });
       },
-      /** The end that a tap at x, y of the picture means, or null: the one whose rim is near it, else the one whose part of the figure is there. */
-      hit(x, y, { cam, rectW, rectH, fov, project, touch }) {
+      /** The end that a tap at x, y of the picture means, or null: the one whose rim is near it, else the mirror whose rail is there, else the one whose part of the figure is. */
+      hit(x, y, { cam, rectW, rectH, fov, project, aside = (line) => line.points, touch }) {
         const way = rayAt(x, y, cam, rectW, rectH, fov), h = figure.hit(back(cam.eye), back(way)), deep = h ? h.t + 0.12 * figure.size : Infinity;
         let best = null, least = touch ? NEAR.touch : NEAR.mouse;
         const offer = (p, end, before = 0) => {
@@ -221,9 +222,29 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
         // (a cone point stands at the outline of the shape more often than not, and a hand aims at the very point: beside it the way of the eye meets nothing, and until Thu 24 Dec 2026 a click there
         // meant nothing. And it goes before a rim that runs through it, as the crown's of 22∗4 runs through both of its own.)
         for (const q of figure.marks(back(cam.f.map((v) => -v)))) if (!q.number) offer(q.x, q, /^f/.test(q.key) ? 6 : 0);
-        return best ? endOf(best) : h && !h.none ? endOf(h) : null;
+        if (best) return endOf(best);
+        const rail = railBy(x, y, { cam, rectH, fov, project, aside, deep, way, reach: touch ? NEAR.touch : NEAR.mouse });
+        return rail?.isOn || !h || h.none ? rail && endOf(rail.mirror) : endOf(h);
       },
     };
+    /**
+     * The mirror whose rail is at x, y of the picture, as thick as it is seen and where the stage laid it, beside the sheet in the Weave (strand-rails.js): { mirror, isOn }; or no farther from there than a hand may be from the rim of a cut. The figure
+     * ends at its mirrors, so one half of a rail is off it, and there a click met nothing: a quarter of all that is red on o∗ and a third on ∗∗∗ was dead on his laptop, and in the Weave, as the rail went aside for a strand, two thirds of it (Thu 31 Dec
+     * 2026, before that was live)
+     */
+    function railBy(x, y, { cam, rectH, fov, project, aside, deep, way, reach }) {
+      let best = null;
+      for (const mirror of figure.mirrors?.(page.view.m) ?? []) {
+        const points = aside(mirror.rail), seen = points.map(project);
+        for (let i = mirror.rail.closed ? 0 : 1; i < points.length; i++) {
+          const p = points.at(i - 1), q = points[i], a = seen.at(i - 1), b = seen[i]; if (!a || !b) continue;
+          const vx = b.x - a.x, vy = b.y - a.y, t = Math.max(0, Math.min(1, ((x - a.x) * vx + (y - a.y) * vy) / (vx * vx + vy * vy || 1))), w = a.w + t * (b.w - a.w), off = Math.hypot(x - a.x - t * vx, y - a.y - t * vy), half = (RAIL * rectH) / (2 * w * Math.tan(fov / 2)), isOn = off < half;
+          if (off > Math.max(reach, half) || (best && !(isOn ? !best.isOn || w < best.w : !best.isOn && off < best.off)) || cam.eye.reduce((s, v, k) => s + (p[k] + t * (q[k] - p[k]) - v) * way[k], 0) > deep) continue;
+          best = { mirror, isOn, off, w };
+        }
+      }
+      return best;
+    }
   }
 
   /** The surface goes back to its bare figure (page-surface-views.js, closes). The one that it was cut on is kept as one that is made ahead, for the next press of the scissors. */

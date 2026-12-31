@@ -9,6 +9,7 @@
 //   withLights(figure) -> figure   the figure (body-figure.js, body-pillow.js), whose dashes() and arcs() tell the lines of what is lit as well
 //       light(model, keys)         these ends are chosen, by their keys (tree.js, keyOf). None: nothing is lit
 //       lit                        a word for the lines as they are now: another one, and the stage has to lay them again
+//       mirrors(model)             its mirrors, each with its rail as the stage lays it: [{ key, c, rail: { points, closed } }], for a tap on that (page-body.js, hit)
 
 import { fromRims, pointsOfEnd } from './body-cut.js';
 import { isJoint } from './body-places.js';
@@ -110,23 +111,32 @@ export function withLights(figure) {
     const first = closed ? 0 : gap.indexOf(Math.max(...gap));
     return [{ line: its.map((_, k) => { const i = its[(first + k) % its.length]; return [i, i, 0]; }), closed }];
   }
-  /** The rims of the chosen mirrors, and the seams of the chosen cross-caps: round the red line that is there, as the dashes of a cut along a mirror's side are. */
-  function railsNow() {
+  /** The red line that each of these ends is, by the name that stands on it: the rim of a mirror, or the seam of a cross-cap. [{ key, c, rail (null: a seam), line: in the shape's own frame }] */
+  function redLinesOf(ends) {
     // (a half funnel's name stands at the end of its waist, by a mirror that is not meant)
-    const its = keys.filter((k) => /^c\d+$/.test(k) && !isFunnel(figure.cut.ref.st, k.slice(1)));
+    const its = ends.filter((k) => /^c\d+$/.test(k) && !isFunnel(figure.cut.ref.st, k.slice(1)));
     if (!its.length) return [];
-    const { rails = [], seams = [] } = figure.record(model), { r, u, e } = standing(figure.stance), own = (p) => [r, u, e].map((a) => a[0] * p[0] + a[1] * p[1] + a[2] * p[2]), at = named(), out = [];
+    const { rails = [], seams = [] } = figure.record(model), { r, u, e } = standing(figure.stance), own = (p) => [r, u, e].map((a) => a[0] * p[0] + a[1] * p[1] + a[2] * p[2]), at = named();
     const lines = [...rails, ...seams].map(({ points, closed }) => { const L = points.map(own); return closed ? [...L, L[0]] : L; });
-    for (const k of its) {
-      const off = at[k] ? lines.map((l) => least(l, at[k].x)) : [], best = off.indexOf(Math.min(...off));
-      if (off[best] < BY * figure.size) out.push({ c: Number(k.slice(1)), along: true, lines: [lines[best]] });
-    }
-    return out;
+    return its.flatMap((key) => {
+      const off = at[key] ? lines.map((l) => least(l, at[key].x)) : [], best = off.indexOf(Math.min(...off));
+      return off[best] < BY * figure.size ? [{ key, c: Number(key.slice(1)), rail: rails[best] ?? null, line: lines[best] }] : [];
+    });
   }
+  /** The rims of the chosen mirrors, and the seams of the chosen cross-caps: round the red line that is there, as the dashes of a cut along a mirror's side are. */
+  const railsNow = () => redLinesOf(keys).map(({ c, line }) => ({ c, along: true, lines: [line] }));
+  let mirrored = { word: '', rails: null, list: [] };
   Object.defineProperty(figure, 'lit', { get: () => (keys.length ? `${keys.join()}|${figure.step}` : '') });
   return Object.assign(figure, {
     // (a cut and a handle's ends are lit by their cuffs, and have no line here: with one of them alone chosen the stage laid all its lines anew for each picture of a cut on its way)
     light(now, ends) { model = now; keys = ends.filter((k) => /^f/.test(k) || (/^c\d+$/.test(k) && hasRim(now.st.cuts?.[k.slice(1)]))); },
+    mirrors(now) {
+      model = now;
+      // (asked under a pointer that rests, once a picture: they are where they were until the shape is another, or its pieces have gone on)
+      const { rails = [] } = figure.record(now), word = `${figure.step}|${rails.length}`;
+      if (mirrored.word !== word || mirrored.rails !== rails) mirrored = { word, rails, list: rails.length ? redLinesOf(Object.keys(named())).filter(({ rail }) => rail) : [] };
+      return mirrored.list;
+    },
     dashes: () => [...dashes(), ...ringsNow()],
     arcs: () => [...arcs(), ...railsNow()],
   });
