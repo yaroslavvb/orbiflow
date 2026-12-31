@@ -16,7 +16,7 @@ import { keyOf, cloneState, defaultState, geometry, reposition, pieces, partOf, 
 import { tileHere, locate } from './tile-locate.js';
 import { goTo, hasGone, toldFrom, turnHold } from './slider-hold.js';
 import { canCut, findArc, cut, join, CUT_LEN_MAX } from './carve.js';
-import { windsItself } from './body-chain.js';
+import { hasOwnMap, windsItself } from './body-chain.js';
 import { combine3, inv3, sameMat9 } from './gl-math.js';
 import {
   isFlat, defaultFlat, piecesFlat, canCutFlat, findArcFlat, cutFlat, joinFlat,
@@ -767,7 +767,9 @@ function asOpened(m, k = sigToken(m)) {
  * How the print is wound about the cuts of the shape, as an address says it (`wound=`) where its Lengths and Twists alone would have it otherwise: cut by cut the Twist that each was made with, and ~ behind it where the cut goes over the other of two
  * sides (body-chain.js). '' for every other surface, and for one that nobody has cut.
  */
-export const woundWord = (m) => (m.kind !== 'H' || m.st.elementary || wentWord(m) || windsItself(m.st) ? '' : windingWord(m.st));
+export const woundWord = (m) => (m.kind !== 'H' || m.st.elementary || wentWord(m) || (hasOwnMap(m.st) && isCutAsOpened(m) ? !isMoved(m.st) : windsItself(m.st, isCutAsOpened(m))) ? '' : windingWord(m.st));
+/** Has a hand moved the print on a shape that it knows the winding of? (On oo and ooo as they open a page that has the numbers alone lays it by another map: with a handle 1.6 times as long and half a turn round 28 % of oo showed another place in its link. And one that has read the word, and has no shape yet, says it again) */
+const isMoved = ({ cuts }) => Object.values(cuts).some((x) => x.tw0 !== undefined && (x.len0 === undefined || Math.abs(x.tw - x.tw0) > 1e-4 || Math.abs(x.len - x.len0) > 1e-4));
 const windingWord = ({ cuts }) => Object.values(cuts).map((x) => (x.tw0 === undefined ? '' : r3(x.tw0) + (x.way < 0 ? '~' : ''))).join('_').replace(/_+$/, '');
 /** And as it is read: the cuts of an address are numbered as it lists them. */
 function windAs(st, word) {
