@@ -138,7 +138,7 @@ export function createSkipLogger(deps = {}) {
     storage, maxEntries, defaultEndpoint, searchStr, hashStr, hostname, isWebdriver, persistIdleMs,
     batchDelayMs, batchMaxItems, batchMaxBytes, now, getLastActivityAt: () => lastActivityAt, isPaused: () => paused,
     customSend: deps.send, fetchFn: deps.fetch, sendBeaconFn: deps.sendBeacon, random: deps.random,
-    requestTimeoutMs: deps.requestTimeoutMs, backoffBaseMs: deps.backoffBaseMs, backoffMaxMs: deps.backoffMaxMs,
+    onHistoryDue: deps.onHistoryDue, requestTimeoutMs: deps.requestTimeoutMs, backoffBaseMs: deps.backoffBaseMs, backoffMaxMs: deps.backoffMaxMs,
   });
 
   let sStorage = null;
@@ -1575,6 +1575,8 @@ export function createSkipLogger(deps = {}) {
   if (attachLifecycle) gestureCapture.bindWindowNoop();
 
   const persistDirty = () => { if (transport.isPersistDirty()) transport.persistNow(reports); };
+  /** The page has `ms` for the history: true while it wants more. */
+  const keepHistory = (ms) => transport.persistSome(reports, ms);
 
   const onVisibility = () => {
     if (typeof document === 'undefined') return;
@@ -1804,7 +1806,7 @@ export function createSkipLogger(deps = {}) {
     recordAction, recordEvent, recordPlayControl, recordPlayMotion, noteNoopClick, recordZoom, recordViscosity, onSkipsChanged, onSkipMeterSubmitted, onPopsChanged, onAnomalyChanged,
     recordGhosting, recordTierChange, recordViewSwitchMs, recordMarker, noteGrade, noteCompositor: loadContext.noteCompositor, onMotionEnd, onViewChange, onAddressChange, onSyncReset,
     refreshDevice, tick, sampleGpuMetrics, noteVisiblePanes, noteFrameRendered, noteFrameHanded, noteFrameShown,
-    getInputSeq: () => inputSeq, getPaneDrawSerial, retryEpisode, flush, report, clear,
+    getInputSeq: () => inputSeq, getPaneDrawSerial, retryEpisode, flush, report, keepHistory, clear,
     setEndpoint: transport.setEndpoint, getEndpoint: transport.getEndpoint,
     hasExplicitEndpointParam: transport.hasExplicitEndpointParam, getTransportState: transport.getTransportState,
     setPaused, isPaused, setIdleSleeping, isIdleSleeping, beginReplay, setDeviceName, getDeviceName, getDeviceId, getSessionId, getHost: () => host,

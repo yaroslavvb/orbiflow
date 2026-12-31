@@ -79,7 +79,7 @@ export function startPageTelemetry(deps, host, given) {
       });
     },
     getFramePhase, getGpuRenderer: () => governor.snapshot()?.renderer || '',
-    ...(loop?.afterPicture && { onReportDue: () => loop.afterPicture('report', () => { log.report(); }, 0.5) }),
+    ...(loop?.afterPicture && { onReportDue: () => loop.afterPicture('report', () => { log.report(); }, 0.5), onHistoryDue: () => loop.afterPicture('history', log.keepHistory, 0.5) }),
   });
   made.skipLog = log;
   // (a picture in sight whose drawing context the browser takes stands empty until it has it again. Where all of them have gone at once, as an iPad takes them from a page that was put away, that is one thing and is told once: `all`)
