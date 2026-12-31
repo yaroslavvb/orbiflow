@@ -51,7 +51,7 @@ export function createPageFluid({ page, ask: { renderChart }, parts, dom: { $, s
     isToBeWorn: () => print.torusMode === 'coming',
     /** How many cells a side the closed figure that wears the flow asks of the piece's ink; 0: none does. */
     getWornInk: () => parts.loop?.torusPrint?.inkAsked?.() || 0,
-    /** And within how much of the picture's disc it reads that: 1, anywhere. */
+    /** And how far across and up from the picture's middle it reads that (torus-print.js, inkWithin). */
     getWornWithin: () => parts.loop?.torusPrint?.inkWithin?.(),
     /** Where the fluid's piece is to lie for it, or null; and whether a piece there has the finer ink for it (torus-print.js). */
     getFlowPlace: () => parts.loop?.torusPrint?.flowPlace?.() ?? null,

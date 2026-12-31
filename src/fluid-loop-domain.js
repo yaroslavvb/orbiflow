@@ -115,8 +115,11 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
 
   /**
    * Where the piece is to lie: about the place that a closed figure which wears the print is read about (torus-print.js, flowPlace), or null: about the surface's own middle, as the Pattern has it. So has a piece of several copies ("Time + Color"), and the Ripples, which have no ink.
+   * And a flow that was stopped there stays there: it has the window of finer ink that it was seen by, and on another piece it would have none, nor ever make any (test/stopped-print.test.js).
    */
-  const placeNow = (m, key) => (m.kind === 'H' && shapeOfKey(key) === key && !isWaves() && !isClocksOverlay() ? deps.getFlowPlace?.() ?? null : null);
+  const placeNow = (m, key) => (m.kind === 'H' && shapeOfKey(key) === key && !isWaves() && !isClocksOverlay() && !(isPrintPaused() && isOnOwn(m, key)) ? deps.getFlowPlace?.() ?? null : null);
+  /** Has the fluid the surface's own piece now, in whatever shape a slider has made of it since? */
+  const isOnOwn = (m, key) => !!loop.fluidDomain && !loop.fluidDomain.own && fluidDomainTopo === domainTopologyKey(m, key);
   /** The key of the piece that the surface as it is has now … */
   function keyNow(m) { const key = domainShapeKey(m); return placeNow(m, key) ? key + ABOUT : key; }
   /** … and that piece. (Its key says which of the two it is: where a piece about that place has no finer ink for the figure it is the surface's own) */

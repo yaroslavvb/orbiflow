@@ -121,7 +121,7 @@ function loopOn(sig, { isFiner = () => true, tc = false } = {}) {
     canvas: env.overlayCanvas, getModel: () => m, getPrintKind: () => at.print, getProgramme: () => at.print, getChartKind: () => 'disc', getUhpAngle: () => 0, isDark: () => true, isShown2: () => true, isDecomposing: () => false, getTier: () => 0, handNear: () => false,
     getFlowPlace: () => at.place, isFinerThere: (piece) => { at.asked++; return isFiner(piece); }, getWornInk: () => (at.place ? 2048 : 0),
     getDisc: () => ({ rect: () => ({ width: 800, height: 600, left: 0, top: 0 }), stop() {}, zoom: 1, toPoint: () => ({ p: [0.1, 0.05, Math.hypot(1, 0.1, 0.05)] }), paintView: () => ({ W: 800, H: 600, targetPx: 20, originScale: 200, geom }) }),
-    request() {}, later: (key, fn) => { if (key === 'fluid.domain') at.queue = fn; return () => {}; }, cancelLater: (key) => { if (key === 'fluid.domain') at.queue = null; },
+    isPrintPaused: () => !!at.isStopped, request() {}, later: (key, fn) => { if (key === 'fluid.domain') at.queue = fn; return () => {}; }, cancelLater: (key) => { if (key === 'fluid.domain') at.queue = null; },
   });
   loop.applyOnLoad(); void tc;
   return { m, at, loop, restore() { resetFlags(); env.restore(); }, picture() { const was = loop.getDomain(); loop.ensureDomain(true); loop.stepAndRender(1 / 60); const fn = at.queue; at.queue = null; if (fn?.()) at.queue = fn; return loop.getDomain() !== was; } };
@@ -149,6 +149,20 @@ test('where the figure has no finer ink there the fluid stays on the surface\'s 
     S.picture(); S.picture(); S.picture(); assert.equal(loop.getDomainKey(), domainShapeKey(m)); at.place = null; const { asked } = at;
     let went = 0; for (let i = 0; i < 20; i++) went += S.picture(); assert.equal(went, 0); assert.equal(at.asked, asked);
   } finally { S.restore(); }
+});
+
+test('a flow that is stopped stays on the piece that it was stopped on, under a slider too: on the surface\'s own where that was as the Pattern, and about the place where a figure wore it; and goes over once it runs again', () => {
+  // (stopped as the Pattern it has a window of finer ink, which is over one copy alone. For some hours of Wed 30 Dec 2026 it went over all the same: the window faded, and the figure had the piece's own ink of before, of half as many cells and less, for good)
+  for (const isWorn of [false, true]) {
+    const S = loopOn('oo'), { m, at, loop } = S, [{ id, len }] = cutsOf(m), C0 = aside('oo', 0.6).piece.C0, isAbout = () => loop.getDomainKey() === domainShapeKey(m) + ABOUT;
+    try {
+      if (isWorn) at.place = C0; for (let i = 0; i < 12; i++) S.picture(); assert.equal(isAbout(), isWorn);
+      at.isStopped = true; at.place = C0; let went = 0; for (let i = 0; i < 20; i++) went += S.picture(); assert.ok(went === 0 && isAbout() === isWorn, `${went} times`);
+      const was = loop.captureOldPicToDom(); setLen(m, id, 1.05 * len, true); refresh(m); loop.ensureDomain(true, was); for (let i = 0; i < 60; i++) S.picture();
+      assert.equal(loop.getDomainKey(), domainShapeKey(m) + (isWorn ? ABOUT : ''), 'and so does the shape that a slider makes of it');
+      at.isStopped = false; for (let i = 0; i < 6; i++) S.picture(); assert.ok(isAbout(), 'and then it runs');
+    } finally { S.restore(); }
+  }
 });
 
 test('under a slider the piece of each shape lies about the same place, and is shown at every picture as the surface\'s own is', () => {
