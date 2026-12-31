@@ -126,6 +126,12 @@ test('one of two that slide lifts, and the other stands a while before it goes o
     for (let i = 0; i < 17; i++) { if (i === 10) tells('pointerup', 2); step(() => { if (i % 2) return; for (const id of i < 10 ? [1, 2] : [1]) { H[id].at = [H[id].at[0] + 28 / 2, H[id].at[1]]; tells('pointermove', id); } }); }
     const l = steps.slice(11, 17); if (!(Math.min(...l) > 0.5 * Math.max(...l))) bad.push(`${k} on ${chart}, a move in every second picture: ${steps.slice(7, 11).map((q) => q.toFixed(1)).join(' ')} [one lifts] ${l.map((q) => q.toFixed(1)).join(' ')} px`);
   }
+  // (a third finger's hand parts no moves: with such as these it sets off as from a stand, and goes evenly. 23 0 24 3 px otherwise)
+  for (const [k, chart] of [['632', 'plane'], ['532', 'globe']]) {
+    const S = pictureOf(k, chart, PHONE), { hand: H, step, tells, steps } = S; for (const id of [1, 2]) H[id] = { type: 'touch', at: [70 * id, 230 + 100 * id] }; step(() => { tells('pointerdown', 1); tells('pointerdown', 2); });
+    for (let i = 0; i < 22; i++) { if (i === 10) { H[3] = { type: 'touch', at: [200, 520] }; tells('pointerdown', 3); } step(() => { if (i % 2) return; for (const id of i < 10 ? [1, 2] : [1, 2, 3]) { H[id].at = [H[id].at[0] + 28, H[id].at[1]]; tells('pointermove', id); } }); }
+    const l = steps.slice(12, 23), falls = l.slice(1).map((q, i) => l[i] - q); if (!(Math.max(...falls) < 4 && l.at(-1) > 10)) bad.push(`${k} on ${chart}, a third finger, and a move in every second picture: ${l.map((q) => q.toFixed(1)).join(' ')} px`);
+  }
   none(bad);
 });
 

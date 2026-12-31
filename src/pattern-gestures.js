@@ -481,8 +481,8 @@ export function attachPatternGestures(
     if (!place.held()) {
       if (!asksForPlace(ev) && !(ev.pointerType === 'touch' && theirs.filter(([, q]) => q.touch).length === 2)) return false;
       invalidateRect();
-      // (as far as the two slid it, it goes on with the three. A strip went along its line alone, and a ring did not go their way at all)
-      const slid = twin && !onRing() ? (wentAlong(twin.ids[0]) + wentAlong(twin.ids[1])) / 2 : 0, goes = [slid, D.lockY ? 0 : slid];
+      // (as far as the two slid it, it goes on with the three. A strip went along its line alone, and a ring did not go their way at all. And where their moves come farther apart than the pictures it sets off as from a stand: this hand parts none of its moves, and went by 12 px and by none in turns)
+      const slid = twin && !onRing() && twinGapMs < 1.45 * nominalFrameMs(16.6667) ? (wentAlong(twin.ids[0]) + wentAlong(twin.ids[1])) / 2 : 0, goes = [slid, D.lockY ? 0 : slid];
       if (twin) stepTwin(performance.now(), NaN, true);
       flush(); flushSoftDrag(); isGone();
       run = null; twin = null; twinGo = null; round.drop(); last = null; trail = [];
@@ -921,8 +921,8 @@ export function attachPatternGestures(
   const softPend = { dx: 0, dy: 0 }, softCarry = { dx: 0, dy: 0, left: 0 };
   const softPos = { has: false, active: false, fresh: false, close: false, seenInside: false, x: 0, y: 0, rx: 0, ry: 0, lx: 0, ly: 0, prev: 0, prevMag: 0, prevMs: 0, inX: 0, inY: 0, lastX: 0, lastY: 0, frames: 0, loose: 1, unit: 0 };
   let softMoveAt = -1e9, softGapMs = 0, softStepPrev = 0, tookAt = -1e9;    // (tookAt: when it took over from two)
-  // (isOwn: a step of that one finger's way is being made, whoever else is at the picture by now: D.hand.  beside: how far, px, those others have taken its place along since the last picture)
-  // isLate: something of its way was still to come as the two let go
+  // (isOwn: a step of that one finger's way is being made, whoever else is at the picture by now: D.hand.  beside: how far, px, those others have taken its place along since the last picture.  softPos.unit: px for one unit of the pattern there, in the last picture.
+  // isLate: something of its way was still to come as the two let go)
   let isOwn = false, isLate = false, beside = [0, 0];
   const restSoftPos = () => {
     softPos.active = false;
@@ -969,7 +969,7 @@ export function attachPatternGestures(
   };
   /** Px for one unit of the pattern at that place of the pane; 0 where there is nothing of it. */
   const unitAt = (x, y) => { const at = D.toPoint(x, y); return at ? scaleAt(at.p) : 0; };
-  /** While others have the picture: is what a hand holds beside it by now? Then it holds nothing, and nothing more comes of its way. (Those took it back in over the rim, and there it had the picture go by hundreds of px at a stroke) */
+  /** While others have the picture: is the place that a hand holds beside it by now? Then it holds nothing, and nothing more comes of its way. (Those took the place back in over the rim, and there it had the picture go by 144 px at a stroke) */
   const isGone = () => {
     if (!softPos.active || !(pts.size > 1 || place.held())) return false;
     const isBeside = !(radialNow() || ownBall() || heldAtPx(softPos.x, softPos.y));
@@ -978,7 +978,7 @@ export function attachPatternGestures(
   };
   /**
    * And it goes with what those others do: along by (dx, dy), and then `grown` times as large and round by `a`, as a clock goes, about (px, py). Its way is no longer for that in the pattern's own measure: by the rim of a disc a px is many units, and a rest of 30 px that was taken there had the middle of
-   * the picture go by 160 in one picture.
+   * the picture go by 160 in one. (These three by the second reader, Wed 30 Dec 2026)
    */
   const carryRest = (dx, dy, grown = 1, a = 0, px = 0, py = 0) => {
     if (!softPos.active) return;
