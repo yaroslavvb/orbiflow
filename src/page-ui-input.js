@@ -108,7 +108,8 @@ function pinchesBesidePicture({ page, parts, dom: { $ } }) {
     const canvas = inFront(), { target } = ev;
     if (target === canvas || (target instanceof Element && target.closest('dialog'))) return;
     const { left, right, top, bottom } = canvas.getBoundingClientRect(), isOver = ev.clientX > left && ev.clientX < right && ev.clientY > top && ev.clientY < bottom;
-    canvas.dispatchEvent(again(isOver ? { clientX: ev.clientX, clientY: ev.clientY } : { clientX: (left + right) / 2, clientY: (top + bottom) / 2 }));
+    // (isBeside: the middle of the canvas is no place that a hand points at. The closed shape and the patch hold the place under a pinch, and their own middle is that of what is clear beside the controls: figure-hold.js)
+    canvas.dispatchEvent(Object.assign(again(isOver ? { clientX: ev.clientX, clientY: ev.clientY } : { clientX: (left + right) / 2, clientY: (top + bottom) / 2 }), { isBeside: !isOver }));
   }
   const SAME = { bubbles: true, cancelable: true };
   window.addEventListener('wheel', (ev) => {
