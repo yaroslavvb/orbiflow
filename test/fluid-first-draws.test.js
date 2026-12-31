@@ -334,6 +334,34 @@ test('who zooms into a plain picture has the whole texts drawn with once the han
   }
 });
 
+// (found by a reader before it went out, Thu 31 Dec 2026: neither was begun until the hand was off the picture. Past 16 times there is none without them, and on the played card one that went there in a visit's first second stood for 24 pictures and a stand of 0.36 s with the hand on it)
+test('a zoom in the first second of a visit has the whole texts linked while it goes on, one in a picture, and nothing is drawn with them under the hand', async () => {
+  for (const [sig, chart, texts] of [['*642', 'disc', ['DISPLAY_CACHED_H_FS', 'DISPLAY_H_FAST_FS']], ['632', 'plane', ['DISPLAY_E_FS']]]) {
+    const v = visit(), seen = watchDisplay(v.gl);
+    try {
+      await v.open(sig, chart, { load: true });
+      v.frames(6); seen.take();
+      const zoomed = Array.from({ length: 24 }, (_, i) => v.frames(1, { move: true, zoom: 1.12 ** (i + 1) })[0]), linked = zoomed.flatMap((one) => one.linked).filter((tag) => texts.includes(tag)), { ahead } = seen.take();
+      assert.deepEqual([linked.sort(), zoomed.every(({ begun }) => begun <= 1), ahead.filter(isWhole)], [texts, true, []], sig);
+    } finally { v.restore(); }
+  }
+});
+
+test('a context that is given back under a picture that is zoomed into has the whole texts at once, and no short ones first', async () => {
+  for (const [sig, chart] of [['*642', 'disc'], ['632', 'plane']]) {
+    const v = visit(), seen = watchDisplay(v.gl), isShortOne = (what) => !isWhole(what);
+    try {
+      await v.open(sig, chart, { load: true });
+      v.frames(70); v.frames(8, { move: true, zoom: 2 }); v.frames(4);
+      v.lose(); seen.take();
+      await shaderCompile.whenIdle();
+      v.frames(90); v.frames(6, { move: true });
+      const { used, ahead } = seen.take();
+      assert.deepEqual([used.filter(isShortOne), ahead.filter(isShortOne), used.length > 0], [[], [], true], sig);
+    } finally { v.restore(); }
+  }
+});
+
 test('another chart of a flat surface that is up is drawn at once, by the short text, and nothing waits, nor is anything of the display made for a hand at the list of the charts. Riemann\'s sphere has a window of finer ink from the start: that comes some pictures on, with the whole text, one first draw in a picture. In the Jets and in the Fluid, whose brush is always at hand', async () => {
   for (const print of ['jets', 'fluid']) {
     const v = visit(), seen = watchDisplay(v.gl), window = () => v.loop.stats().zoomActive;

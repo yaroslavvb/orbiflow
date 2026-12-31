@@ -151,7 +151,7 @@ export function installContext(ctx) {
       if (ctx.currentDomain) {
         const d = ctx.currentDomain;
         ctx.currentDomain = null;
-        ctx.setDomain(d, { preserve: false, jetGrid: ctx.jetGrid });
+        ctx.setDomain(d, { preserve: false, jetGrid: ctx.jetGrid, zoom: ctx.zoomToCome });
       }
       if (ctx.lastRenderArgs) ctx.render(ctx.lastRenderArgs);
     }

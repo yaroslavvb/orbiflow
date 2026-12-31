@@ -291,6 +291,8 @@ export function installPrograms(ctx) {
   const comesUnasked = (key) => (theLinks.isBeside() ? !BY_HAND.includes(key) || isPieceAtHand() || isHandNear(key) : metBefore.isReturning());
   /** Is it still to be begun, ahead of whoever needs it, on a card that links beside its line? */
   const isToBegin = (key) => ctx.hasParallelCompile && theLinks.isBeside() && !programs[key] && !lazyPending.some((it) => it.key === key);
+  /** The card is given that one to link, where there is one and this frame may begin another. */
+  function begin(key) { if (key && mayBegin()) lazyPending.push({ key, st: stage(key), made: null }); }
   /** How many of them are on their way: asked for since, to come unasked, or to be begun. (fluid-gl-figures.js: whoever measures a motion waits for them.) */
   const owedNow = () => { const kind = ctx.currentDomain?.kind; return [...owed].filter((key) => (ONLY_OF[key] ?? kind) === kind && (wanted.has(key) || comesUnasked(key) || isToBegin(key))).length + [...spared].filter((key) => wanted.has(key) || (!onAsking.has(key) && theLinks.isBeside() && ctx.hasParallelCompile)).length; };
   /**
@@ -307,7 +309,7 @@ export function installPrograms(ctx) {
     const isTime = ctx.renderCount >= UNASKED_AFTER && !ctx.handNear('else'), isBeside = theLinks.isBeside(), isByHand = (key) => BY_HAND.includes(key) && (isBeside ? isHandNear(key) : ctx.handNear('sliders'));
     const own = [...owed].filter((key) => (ONLY_OF[key] ?? kind) === kind && !(playing && SHEET.includes(key))), keys = own.filter((key) => wanted.has(key) || isByHand(key) || (isTime && comesUnasked(key)));
     const next = own.find(isToBegin);
-    if (next && mayBegin()) lazyPending.push({ key: next, st: stage(next), made: null });
+    begin(next);
     if (owedDraws.length && kind === owedDrawsOf && (keys[0] === PASSES[kind] || !owed.has(PASSES[kind]))) {
       const turns = turnsOf(ctx.gl);
       if (!turns.busy()) { turns.add(owedDraws.shift()); turns.busy(); }
@@ -331,7 +333,7 @@ export function installPrograms(ctx) {
     // (the display's whole texts are linked by then, so that who asks waits for their first draws alone: those are the longest of all, and a picture stands for each)
     if (!key) {
       const next = isTime ? [...spared].find(isToBegin) : null;
-      if (next && mayBegin()) lazyPending.push({ key: next, st: stage(next), made: null });
+      begin(next);
       return !!next;
     }
     const made = waitedProgram(key), left = made && !onAsking.has(key) ? undrawn(key, null, true) : [];
@@ -805,6 +807,8 @@ export function installPrograms(ctx) {
     hasWhole(kind) {
       const left = PLAIN[kind].filter((key) => key !== 'bakeDisplayUvP' && !programs[key]);
       for (const key of left) if (spared.has(key) || owed.has(key)) wanted.add(key);
+      // (but it is linked from here on, under the hand too, for beside the card's line that holds no picture. In a visit's first second it had not been begun yet: a zoom that went on past 16 times, where no picture is without it, stood there for its link as well, 0.4 s with the hand on it)
+      begin(left.find((key) => wanted.has(key) && lacks(key) && isToBegin(key)));
       // (a print that stands is drawn on until it is: fluid-loop.js, isWholeAsked)
       ctx.isWholeAsked = left.some((key) => !refused.has(key));
       return !left.length;
