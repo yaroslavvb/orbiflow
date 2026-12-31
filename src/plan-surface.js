@@ -53,8 +53,8 @@ export const coatPixels = (gpuClass, webkit = false) => (webkit ? 0 : COAT[gpuCl
  * The ink of the Jets and the Fluid lies on a grid over one piece of the surface, and the Pattern has a window of finer ink over what it shows. No figure can read that: it is read off several copies of the piece, and the window
  * lies over one (fluid-display-hyp-child.js). On 23∞ a cell of the ink was 7 px of the laptop's screen wide, on 22f 13, and on oo 4, where the picture that is made of it has 2 to a pixel. So on a card of the first class
  * the piece itself is all that there is, and has the least number of these that leaves no more than SOFT px to one, by and large, on what is seen of the figure (coat-place.js, inkAsks). (Not in WebKit, whose picture has 1160 px: COAT)
- * The passes over it are drawn where the piece is and not beside it (fluid-piece-rows.js), which makes room for the most of them: with 2048 a picture of oo and ooo took a T4 a twentieth more than with 1408 on all of the grid, one of 22f a
- * tenth, and with 1792 one of 3333 as much (Wed 30 Dec 2026. Until then nearly every shape had 1408, and oo 2.9 px of the laptop's screen to one. None has fewer now)
+ * The passes over it are drawn where the piece is and not beside it (fluid-piece-rows.js), which makes room for the most of them: with 2048 a picture of oo, ooo and 22f took a T4 a twentieth to a tenth more than with 1408 on all of the
+ * grid, and with 1792 one of 3333 a tenth (Wed 30 Dec 2026. Until then nearly every shape had 1408, and oo 2.9 px of the laptop's screen to one. None has fewer now)
  * On a lower level of the quality it has fewer, of those that every level may have. The ink goes to the coarser grid, and is laid and read as before, so nobody sees the step.
  */
 const INK = Object.freeze({ desktop_high: Object.freeze([1408, 1792, 2048]) }), LEVELS = Object.freeze([2048, 1408, 1024]), SOFT = 1.4;
