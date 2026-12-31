@@ -231,16 +231,17 @@ vec3 turnBy(vec3 e, float a) {
   if (uZoomLogDelta != 0.0) return grownAt(e.xy + grownBy(a * uSheetStepLog) * (e.xy - uZoomAbout));
   return spun(e, a);
 }
-vec3 advanceSheet(vec3 e, mat3 stepMat) {
-  if (uZoomLogDelta != 0.0) return grownAt(e.xy + stepMat[0].x * (e.xy - uZoomAbout));
-  return e + stepMat * ballUnit(e, ballUp(e));
-}
+// (and on from there, by a step or a stride, as the matrix has it. A moment asks once whether the picture grows, and what a zoom needs of it stands behind that question: with one more beside it a step that only turned took a
+// twentieth longer on an M4)
+vec3 grownOn(vec3 e, mat3 stepMat) { return grownAt(e.xy + stepMat[0].x * (e.xy - uZoomAbout)); }
+vec3 turnedOn(vec3 e, mat3 stepMat) { return e + stepMat * ballUnit(e, ballUp(e)); }
 // Two fingers turn the ball and make it larger in one step. A place goes from moment to moment by the zoom alone then, which
 // says how much of the ball there was and how high over its edge the pixel stood; and the spot that it showed is found as it
 // is read, by the turn of all the steps a that it has gone. (Until Thu 31 Dec 2026 such a picture was folded into the piece
 // anew at each of its moments. With a little of both at every step a spot that the turn had taken behind the edge came to
-// the front again, and the edge itself went with the turn: by a fifth of its light at 12 px a picture.)
-vec3 spotAt(vec3 e, float a) { return uZoomLogDelta == 0.0 || uBallTurn == vec3(0.0) || isOff(e) ? e : spun(e, a); }
+// the front again, and the edge itself went with the turn: by a fifth of its light at 12 px a picture. What was off the ball stays
+// far under its edge: it turns by a sixth of a turn at the most, SHEET_MAX_TURN.)
+vec3 spotAt(vec3 e, float a) { return uSheetMid > 0.0 && uZoomLogDelta != 0.0 ? spun(e, a) : e; }
 // (the point of the screen's sphere a texel of a sheet is: the sheet begins a margin before the picture's corner)
 vec3 sheetTexel(out float room, out float up) {
   vec2 fc = gl_FragCoord.xy - uSheetOff;
@@ -312,16 +313,18 @@ export const E_RIEM_READ_FS = E_RIEM_SHEET_HEAD + `void main() {
   for (int j = 0; j < 96; j++) {
     if (j >= taps) break;
     float wJ = softLight((float(j) + ph) / float(taps)), high = up;
-    vec3 next = advanceSheet(pj, uSheetStep);
+    vec3 next, spot = pj;
     if (zooms) {
+      next = grownOn(pj, uSheetStep);
       float past = besideBall(pj.xy);
       wAll += wJ;
       wJ *= onPicture(past, abs(besideBall(next.xy) - past));
       soft += wJ * softBy(past);
       if (isOff(pj)) pj = heldOnBall(pj.xy);
       high = max(up, ballUp(pj));
-    }
-    if (wJ > 0.0) { acc += wJ * sheetAt(spotAt(pj, float(j) + ph), high); wSum += wJ; }
+      spot = spotAt(pj, float(j) + ph);
+    } else next = turnedOn(pj, uSheetStep);
+    if (wJ > 0.0) { acc += wJ * sheetAt(spot, high); wSum += wJ; }
     pj = next;
   }
   if (zooms && !edgeWent(wAll, wSum, soft, rimCov, rimSoft)) discard;
@@ -341,11 +344,13 @@ vec4 sheetSpan(vec3 mid, float gone, float zPix) {
   for (int i = 0; i < 31; i++) {
     if (i >= 2 * n1 - 1) break;
     float wI = float(n1 - abs(i - (n1 - 1)));
-    if (!isOff(q)) {
-      acc += wI * sheetAt(spotAt(q, gone + float(i - (n1 - 1))), zPix);
-      wSum += wI;
-    }
-    q = advanceSheet(q, uSheetStep);
+    vec3 spot = q;
+    if (uZoomLogDelta != 0.0) {
+      if (isOff(q)) wI = 0.0;
+      spot = spotAt(q, gone + float(i - (n1 - 1)));
+      q = grownOn(q, uSheetStep);
+    } else q = turnedOn(q, uSheetStep);
+    if (wI > 0.0) { acc += wI * sheetAt(spot, zPix); wSum += wI; }
   }
   return acc / max(1e-5, wSum);
 }
@@ -398,17 +403,18 @@ void main() {
     if (j > nodes) break;
     float fj = float(j), gone = fj * n1 + ph;
     float wJ = min(fj, uSpanSteps.y) - min(max(0.0, fj - uSpanSteps.x), uSpanSteps.y);
-    vec3 next = advanceSheet(pj, uSpanStride);
     float high = up;
+    vec3 next, spot = pj;
     if (zooms) {
+      next = grownOn(pj, uSpanStride);
       float past = besideBall(pj.xy);
       wAll += wJ;
       wJ *= spanOnPicture(past, abs(besideBall(next.xy) - past));
       if (wJ <= 0.0) { pj = next; continue; }
       soft += wJ * softBy(past);
       high = max(up, ballUp(heldOnBall(pj.xy)));
-    }
-    vec3 spot = spotAt(pj, gone);
+      spot = spotAt(pj, gone);
+    } else next = turnedOn(pj, uSpanStride);
     vec2 uv = uSheetMap.xy + spot.xy * uSheetMap.zw;
     vec4 d;
     if (ballUp(spot) >= uSheetZMin && uv.x >= uSpanBox.x && uv.y >= uSpanBox.y && uv.x <= uSpanBox.z && uv.y <= uSpanBox.w) {

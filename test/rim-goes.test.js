@@ -163,7 +163,7 @@ test('and in a step that turns the ball as well, whichever way and however far, 
   };
   let crossed = 0;
   for (const [name, program, moments, own] of [['the sheet, read once', 'read', N, (zoom) => ({ uTaps: N, uSheetStepLog: zoom / N, uSheetStep: grown(zoom / N) })], ['the sheet, in two passes', 'sum', n1 * n2, (zoom) => ({ uTaps: n2, uSheetStepLog: zoom / (n1 * n2), uSheetStep: grown(zoom / (n1 * n2)), uSpanStride: grown(zoom / n2), uSpanSteps: [n2, 1] })]]) {
-    const sh = shader(CHART_PROGRAMS[program][1]), on = (zoom, turn, x, y) => { sh.set({ ...told, ...own(zoom), uZoomLogDelta: zoom, uBallTurn: turn.map((v) => v / moments) }); return sh.run({ gl_FragCoord: [x, H - y, 0, 1] })?.o?.[3] ?? 0; };
+    const sh = shader(CHART_PROGRAMS[program][1]), on = (zoom, turn, x, y) => { sh.set({ ...told, ...own(zoom), uZoomLogDelta: zoom, uBallTurn: turn.map((v) => v / moments), uSheetMid: turn.some(Boolean) ? moments / 2 : 0 }); return sh.run({ gl_FragCoord: [x, H - y, 0, 1] })?.o?.[3] ?? 0; };
     // (px at the ball's edge over the step: across, up, about the eye's line, and a slow one)
     for (const turn of [[0, 40, 0], [0, -40, 0], [40, 0, 0], [-30, 30, 20], [0, 0, 60], [0, 2, 0]]) for (const zoom of [0.08, -0.08, 0.01, -0.01]) for (const d of [-28, -14, -8, -3, -1, 3, 8, 14, 28]) for (const [x, y] of [placeOf(c, d), [2 * c.at[0] - placeOf(c, d)[0], placeOf(c, d)[1]]]) {
       const alone = on(zoom, [0, 0, 0], x, y), both = on(zoom, turn, x, y); if (alone > 0.1 && alone < 0.9) crossed++;
