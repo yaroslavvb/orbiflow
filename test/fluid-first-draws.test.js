@@ -68,9 +68,9 @@ const FILM = Object.fromEntries(Object.entries(TURN_PROGRAMS).map(([name, [, fs]
 
 /**
  * The page's loop on a stand-in card, in the page's way (asyncCompile). khr: whether the card says when a program is linked; card: its name; refuses: it links
- * none, or none whose name this matches; phone: it is a phone's. While `at.slow` it is at each program that is begun, and is through with none.
+ * none, or none whose name this matches; floats: it draws into pictures of 32-bit floats; phone: it is a phone's. While `at.slow` it is at each program that is begun, and is through with none.
  */
-function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false } = {}) {
+function visit({ khr = true, card = 'Apple M4', refuses = false, floats = true, phone = false } = {}) {
   if (phone) globalThis.screen = { width: 412, height: 915 };
   let frame = 0, inFrame = false, onto = null, corners = null, painted = 0;
   // (what the page has up: its print, whether the pattern is in sight, or a figure of the Surface waits for it, and what the loop has told it of the picture that stood before)
@@ -89,7 +89,12 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false }
   });
   const query = gl.getProgramParameter, asked = { links: 0, targets: 0, made: 0 }, status = gl.checkFramebufferStatus, make = gl.createFramebuffer;
   gl.getProgramParameter = (p, key) => { if (key === 0x91B1) return !p.isSlow || !at.slow; if (key === gl.LINK_STATUS) { asked.links++; if (refuses === true || (refuses && refuses.test(p.tag))) return false; } return query(p, key); };
-  gl.checkFramebufferStatus = (...a) => { asked.targets++; return status(...a); };
+  gl.checkFramebufferStatus = (...a) => { asked.targets++; return floats || ![gl.RG32F, gl.RGBA32F].includes(kinds.get(laidOn.get(onto))) ? status(...a) : gl.FRAMEBUFFER_UNSUPPORTED; };
+  const kinds = new Map(), laidOn = new Map(), bind = gl.bindTexture, fill = gl.texImage2D, lay = gl.framebufferTexture2D;
+  let filled = null;
+  gl.bindTexture = (target, tex) => { filled = tex; bind(target, tex); };
+  gl.texImage2D = (...a) => { kinds.set(filled, a[2]); fill(...a); };
+  gl.framebufferTexture2D = (...a) => { if (a[1] === gl.COLOR_ATTACHMENT0) laidOn.set(onto, a[3]); lay(...a); };
   gl.createFramebuffer = (...a) => { asked.made++; return make(...a); };
   const link = gl.linkProgram, linked = [];
   gl.linkProgram = (p) => { p.isSlow = at.slow; linked.push(p.tag); return link(p); };
@@ -298,6 +303,20 @@ test('a sharp picture of the hyperbolic plane is drawn from its places, also whe
       used.clear(); v.frames(2);
       assert.deepEqual([used.has(straight), taps() ?? null], [isStraight, null], `${name}, as it comes to rest`);
     } finally { STEP.H = is; v.restore(); }
+  }
+});
+
+test('a card that cannot draw into pictures of 32-bit floats keeps no places: there a sharp picture is folded straight, as it was, and has its program before it comes', async () => {
+  for (const [sig, chart, opts] of [['*642', 'disc'], ['23∞', 'uhp'], ['*642', 'disc', { tc: 't2.0.0.1' }]]) {
+    const v = visit({ floats: false }), used = watchUse(v.gl), name = `${sig} in ${chart} ${opts?.tc || ''}`, straight = 'DISPLAY_H_FAST_FS into 32856', places = /^(BAKE_DISPLAY_UV_FS|DISPLAY_CACHED_H_FS) into /;
+    try {
+      await v.open(sig, chart, { ...opts, load: true });
+      const ahead = v.ahead().map(({ prog, into }) => whatOf(prog, into));
+      holds(name, v.frames(6), { still: true, window: true });
+      holds(name + ' under a hand', v.frames(6, { move: true }), { window: true });
+      holds(name + ' at rest again', v.frames(6), { still: true, window: true });
+      assert.deepEqual([ahead.includes(straight), used.has(straight), [...ahead, ...used].filter((what) => places.test(what))], [true, true, []], name);
+    } finally { v.restore(); }
   }
 });
 
