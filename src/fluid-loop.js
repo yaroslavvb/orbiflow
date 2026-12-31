@@ -359,6 +359,8 @@ export function createFluidLoop(deps) {
     measureMotion(stepSec, prevZoom, curZoom, movingTouch);
     const { px60 } = motionOut, { motionAlpha } = envOut;
     const tier = typeof deps.getTier === 'function' ? deps.getTier() : 0;
+    // (two fingers that have only paused are not through with their zoom: the Jets' window of finer ink waits for its end)
+    const pinched = !!(frameMotion && frameMotion.pinched);
     const swipeFast = !zooming && !playing && !painting && !!(frameMotion && (frameMotion.movingTouch || frameMotion.swiping));
 
     const sliderActive = domain.sliderActive();
@@ -385,7 +387,7 @@ export function createFluidLoop(deps) {
 
     paint.syncPaintShine(readRealNow());
     const frame = buildRenderOpts(r2.width, r2.height, dpr2, pic, curZoom, m, disc, {
-      zooming, movingTouch, playing, painting, motionAlpha, tier, dyeOnly: false, overlay: clocksOver, seeding: loop.seedRemaining > 0 || solve.left() > 0, ...(shut || {}), ...slideShown(),
+      zooming, movingTouch, pinched, playing, painting, motionAlpha, tier, dyeOnly: false, overlay: clocksOver, seeding: loop.seedRemaining > 0 || solve.left() > 0, ...(shut || {}), ...slideShown(),
     });
     const rendered = fluidGL.render(torusRaster(frame, deps.getTorusCell?.()));
     if (loop.awaited && rendered !== false) arrive();

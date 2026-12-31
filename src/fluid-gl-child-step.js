@@ -114,7 +114,7 @@ export function stepHypWindow(ctx, clock, S) {
       enterPpt: lvH.enterPpt, exitPpt: lvH.exitPpt, isUhp: !!lvH.isUhp, isBand: !!lvH.isBand, aside: !!lvH.aside,
       winMode: lvH.winMode || 0, winCenter: lvH.winCenter || null, winHalf: lvH.winHalf || null, feather: lvH.feather || 0.085, wantRes: lvH.wantRes || 0, perm: lvH.perm || null, paneAr: lvH.paneAr || 0,
       parentVelTex: ctx.carrier(), parentDyeTex: ctx.dyeFbo.read, parentDyeRes: ctx.DYE_RES, simTime: ctx.simTime, dt: childDt,
-      forceFadeOut: !!lvH.forceFadeOut, dyeOnly: S.dyeOnly,
+      forceFadeOut: !!lvH.forceFadeOut, dyeOnly: S.dyeOnly, view: ctx.lastRenderArgs,
     }, ctx.pendingTransitions);
   }
   const cuspFull = S.cuspsOn && cuspCovers(ctx.cuspState, S.cuspCount);
@@ -141,7 +141,7 @@ export function stepFlatWindow(ctx, clock, S) {
     syncPendingChild(zoomGL, lvE, ctx.currentDomain, {
       camX: lvE.camX, camY: lvE.camY, wantSpan: lvE.wantSpan, zoom: lvE.zoom,
       parentVelTex: ctx.carrier(), parentDyeTex: ctx.dyeFbo.read, parentDyeRes: ctx.DYE_RES, inkPart: ctx.inkPart,
-      simTime: ctx.simTime, dt: childDt, forceFadeOut: !!lvE.forceFadeOut,
+      simTime: ctx.simTime, dt: childDt, forceFadeOut: !!lvE.forceFadeOut, view: ctx.lastRenderArgs,
     }, ctx.pendingTransitions);
   }
   if (!zoomGL.isActive()) return;

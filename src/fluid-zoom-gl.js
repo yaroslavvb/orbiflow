@@ -16,21 +16,21 @@ import { streamInkRate } from './stream-ink.js';
 import { ZOOM_PASSES, ZOOM_SPLAT_VEL_FS, ZOOM_SPLAT_DYE_FS, ZOOM_INK, ZOOM_TURN_SHOW_FS } from './fluid-flat-zoom-shaders.js';
 export { ZOOM_SHADERS, ZOOM_SPLAT_SHADERS, ZOOM_INK_SHADERS } from './fluid-flat-zoom-shaders.js';
 
-/**
- * The window's square on the plane, its side in quarter octaves with hysteresis (exported for unit tests).
- */
-export function snapZoomWindow(camX, camY, wantSpan, simRes, curSpan = 0) {
+/** The side of the window's square on the plane, in quarter octaves with hysteresis: for the wish `wantSpan`, `curSpan` the side that it has, 0 where it has none. */
+export function snapSpan(wantSpan, curSpan = 0) {
   const safeWant = Math.max(0.04, wantSpan);
-  let span = curSpan;
-  if (!(span > 0) || safeWant > span * 1.03 || safeWant < span * 0.62) {
-    const step = Math.ceil(4 * Math.log2(safeWant));
-    span = Math.pow(2, step / 4);
-  }
+  if (curSpan > 0 && !(safeWant > curSpan * 1.03 || safeWant < curSpan * 0.62)) return curSpan;
+  return Math.pow(2, Math.ceil(4 * Math.log2(safeWant)) / 4);
+}
+/** That square about a place, its corner on a cell of the window's flow. */
+function squareAbout(camX, camY, span, simRes) {
   const simDx = span / simRes;
   const ox = Math.round((camX - 0.5 * span) / simDx) * simDx;
   const oy = Math.round((camY - 0.5 * span) / simDx) * simDx;
   return { originX: ox, originY: oy, span, simDx };
 }
+/** Both together (exported for unit tests and the tools). */
+export const snapZoomWindow = (camX, camY, wantSpan, simRes, curSpan = 0) => squareAbout(camX, camY, snapSpan(wantSpan, curSpan), simRes);
 
 const BLEND_TAU = 0.28;
 const MIN_DWELL_S = 0.55;
@@ -129,7 +129,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
   splats.setRuntime(rt);
   const film = createZoomFilm(gl, rt, ZOOM_TURN_SHOW_FS);
 
-  const { st, stands, methods } = createZoomState(rt, { simRes: SIM_RES, dyeRes: DYE_RES, minDwellS: MIN_DWELL_S, activeCutoff: 0.005 });
+  const { st, stands, sideFor, methods } = createZoomState(rt, { simRes: SIM_RES, dyeRes: DYE_RES, minDwellS: MIN_DWELL_S, activeCutoff: 0.005 });
   const cell = createFlatCell(gl);
   // (where the window lies on the plane: the corner of its square, and its side)
   let originX = 0;
@@ -317,7 +317,8 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
     },
 
     // (`inkPart`: what the piece's ink has of its side on a softer picture, plan-late.js, SOFTER. The window goes by how fine the whole one's is: over the coarser ink of the last step it opened where the whole picture has none, and the step that was to spare a late card cost it another fluid)
-    syncWindow(domain, { camX, camY, wantSpan, zoom = 1, dt = 0, parentVelTex, parentDyeTex, parentDyeRes, inkPart = 1, simTime = 0, forceFadeOut = false, suppress = false }) {
+    // (`view`: the frame that asks, by which a zoom is told from its rest: fluid-zoom-core.js, createSide)
+    syncWindow(domain, { camX, camY, wantSpan, zoom = 1, view = null, dt = 0, parentVelTex, parentDyeTex, parentDyeRes, inkPart = 1, simTime = 0, forceFadeOut = false, suppress = false }) {
       suppressedByMotion = false;
       if (!domain || domain.kind !== 'E') { baseMethods.invalidate(); return false; }
       if (!rt.pollReady()) { st.active = false; st.blendAlpha = 0; st.targetBlend = 0; return false; }
@@ -326,7 +327,10 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
         suppressedByMotion = true;
         return true;
       }
-      const snapped = snapZoomWindow(camX, camY, wantSpan, SIM_RES, sameDomain ? span : 0);
+      // (for how long it has been shut is counted as in the other two windows, for one that has just gone waits a little before it comes back: evaluateSyncGate. Until Thu 31 Dec 2026 that time stood still, and once a window of the plane had gone the next came only where it was half as fine again as the piece's ink)
+      if (!st.active) st.stateAge = Math.min(10, st.stateAge + dt);
+      // (one that is shut holds no side: until Thu 31 Dec 2026 the next one began with that of the last, and on an iPad, where by that side it was no finer than the piece's ink, none came: 442 brought to eight times had 4.5 px of the screen to a texel of ink, and as a link opens it 2.7)
+      const snapped = squareAbout(camX, camY, sideFor(snapSpan, wantSpan, sameDomain && st.active ? span : 0, view), SIM_RES);
       const gain = gainOf(domain, parentDyeRes / inkPart, snapped.span);
       const gate = askGate(domain, sameDomain, gain, zoom, dt, forceFadeOut);
       if (gate !== 'active') return gate === 'fading';
@@ -346,7 +350,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
       } else {
         if (!st.active || st.targetBlend <= 0.001) st.stateAge = 0;
         if (octaveChanged) {
-          if (st.multiscale) st.detailTimer = Math.min(st.detailTimer, DETAIL_TAU_S * 0.25);
+          if (st.multiscale && !st.isRest) st.detailTimer = Math.min(st.detailTimer, DETAIL_TAU_S * 0.25);
           st.pendingTransition = { kind: 'octave', prevSpan, newSpan: snapped.span, abrupt: false };
         }
       }

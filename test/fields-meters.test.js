@@ -245,7 +245,7 @@ test('its frame has a name of its own among the page\'s stages, the Ripples\' th
   let up = '';
   const seen = [], stages = () => perf.ring(1)[0]?.stages ?? {}, fluid = { hasDomain: yes, isActive: yes, wasShut: no, isAwaited: no, isFields: () => up === 'fields', isWaves: () => up === 'waves', stepAndRender() { for (const from = performance.now(); performance.now() - from < 0.5;); } };
   const { stepFluid } = createPageFluidStep({
-    page: { view: { m: {} }, hand: { glide: null, lastGestureTouch: false } }, disc: { moving: no, holding: no }, fluid, playCtrl: { getPlay: none }, camAcc: { frame: { H: null, E: null } }, fstate: {}, fluidy: yes, shown2: yes, getActiveTouchPtrs: () => new Set(),
+    page: { view: { m: {} }, hand: { glide: null, lastGestureTouch: false } }, disc: { moving: no, holding: no, pinched: no }, fluid, playCtrl: { getPlay: none }, camAcc: { frame: { H: null, E: null } }, fstate: {}, fluidy: yes, shown2: yes, getActiveTouchPtrs: () => new Set(),
     pageFidelity: { getLastGlRendererSeen: () => 'a card' },
   });
   for (up of ['fields', 'waves', 'jets']) { perf.beginFrame(); stepFluid({ dtSec: 1 / 60, pace: null }); perf.endFrame(); seen.push(Object.keys(stages()).filter((name) => /render$/.test(name) && stages()[name] > 0)); }

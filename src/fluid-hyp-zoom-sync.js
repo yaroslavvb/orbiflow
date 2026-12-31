@@ -18,6 +18,8 @@ const ENTER_ZOOM = 1.25;
 const EXIT_ZOOM = 1.08;
 const ENTER_PPT = 1.45;
 const EXIT_PPT = 1.22;
+/** The window asked for is so many times as wide as the view needs, for its steps let it be so much too small (fluid-child-plan.js, HYP_WIN_OPAQUE). */
+const SPARE = 1.03;
 /** How far the shape of a new grid is ahead of the window's own as one comes nearer (the logarithm of so much), how many pictures a zoom is taken to go on, and for how long the last grid is held, ms: fitGrid. */
 const SHAPE_AHEAD = 0.16, PICTURES_AHEAD = 4, HELD_MS = 1000;
 
@@ -39,10 +41,10 @@ const familyOf = (key) => key.split('|').slice(0, 3).join('|');
 
 /**
  * `base`: the sizes the window was made with (hypZoomBase); `walls`: createHypWalls; `anchorS`: the record of the step's
- * anchor, whose anchorDirty is set where the window's picture has moved; `fill(target, parentTex, w, h, isVel, parentRes,
+ * anchor, whose anchorDirty is set where the window's picture has moved; `sideFor`: its side in a picture, as a zoom goes on and once it rests (fluid-zoom-core.js, createSide); `fill(target, parentTex, w, h, isVel, parentRes,
  * from, simTime)`: the pass that fills a picture of the window anew; `grain`: how coarse its ink is (fluid-hyp-grain.js).
  */
-export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, maxTexSize, fill, grain }) {
+export function createHypSync({ rt, st, sideFor, dev, base, win, grid, walls, anchorS, maxTexSize, fill, grain }) {
   let lastCamera = I3, lastMiddle = I3, pausedAnchor = null, lastRequested = null, stood = grid.dyeRes, wentTo = null, isNewly = false, zoomWas = 0, home = 0, chosen = [0, 0];   // (stood, zoomWas, home, chosen: fitGrid)
   // (what the gate's lever is handed, with the window's own thresholds, and its answers: hypGateTimes)
   const gateS = { domain: null, enterPpt: ENTER_PPT, exitPpt: EXIT_PPT, ENTER_PPT, EXIT_PPT, minDwellS: HYP_ZOOM_MIN_DWELL_S, exitCooldownS: 0 };
@@ -54,7 +56,7 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
     sameDomain: false, sameFamily: false, stillFrames: 0, deepRest1024: false, maxDyeRes: 0, isUhp: false,
     wantHalfR: 0.5, curHalfR: 0, wantRes: 0, even: false, paneAr: 0,
     // … the piece and the camera of this frame, and where the frame wants the window (aim)
-    domain: null, dt: 0, kin: false, wasActive: false, hasPrev: false, shrink: false, M: I3, MDet: 1, Cinv: I3, ink: null,
+    domain: null, view: null, dt: 0, kin: false, wasActive: false, hasPrev: false, shrink: false, M: I3, MDet: 1, Cinv: I3, ink: null,
     round: 0, keepsInk: false, mode: 0, custom: false, wantHalfX: 0, wantHalfY: 0, wantAr: 1, center: null, feather: 0.085,
     // … and what becomes of it (fitGrid, snapSides, judgeMove). was: the picture that a window has kept whose grid is another now
     resized: false, anew: false, was: null, halfX: 0, halfY: 0, halfR: 0, preserve: false, coldInit: false, octaveChanged: false, keepGrid: false, reproject: false,
@@ -231,13 +233,13 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
   /** The window's sides, in steps of a sixth of an octave with hysteresis, so that a gentle zoom never churns. */
   function snapSides() {
     if (!f.custom) {
-      f.halfR = f.halfX = f.halfY = snapHypSpan(f.wantHalfR, !f.shrink && f.kin ? win.halfR : 0);
+      f.halfR = f.halfX = f.halfY = sideFor(snapHypSpan, f.wantHalfR, !f.shrink && f.kin ? win.halfR : 0, f.view, SPARE);
       win.pitch = (2 * f.halfR) / grid.dyeW;
       return;
     }
     // (by the pitch, 2 * half / res, which its two sides have alike)
     const allowHyst = !f.shrink && f.kin && f.mode === win.mode && !f.resized && !f.anew && win.pitch > 0;
-    let pitch = snapPitch(wantPitch(), allowHyst ? win.pitch : 0);
+    let pitch = sideFor(snapPitch, wantPitch(), allowHyst ? win.pitch : 0, f.view, SPARE);
     // (a whole number of texels goes into a round of the picture: a texel past its end is one of the window's own again, and no mean of two)
     if (f.round > 0 && 2 * f.wantHalfX > f.round) pitch = f.round / Math.ceil(f.round / pitch - 1e-6);
     f.halfX = 0.5 * pitch * grid.dyeW;
@@ -315,20 +317,20 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
   return {
     /**
      * A frame's window. `opts`: the camera (M; C and Cinv: the crop's own), the zoom, the sides wanted, the piece's pictures, and
-     * how many CSS px the plane's unit takes in the window's middle (unitPx), and how many texels a side show the window sharp
-     * at a zoom of 1 (wantRes: hypZoomDyeRes).
+     * how many CSS px the plane's unit takes in the window's middle (unitPx), how many texels a side show the window sharp
+     * at a zoom of 1 (wantRes: hypZoomDyeRes), and the frame that asks (view: createSide).
      */
     frame(domain, opts) {
       const {
         M = I3, wantHalfR = 0.5, zoom = 1, parentPpt = 0, parentVelTex, parentDyeTex, parentDyeRes = 512, simTime = 0, dt = 1 / 60,
-        forceFadeOut = false, dyeOnly = false, enterPpt = ENTER_PPT, exitPpt = EXIT_PPT, minDwellS = HYP_ZOOM_MIN_DWELL_S, exitCooldownS = 0, unitPx = 0, wantRes = 0,
+        forceFadeOut = false, dyeOnly = false, enterPpt = ENTER_PPT, exitPpt = EXIT_PPT, minDwellS = HYP_ZOOM_MIN_DWELL_S, exitCooldownS = 0, unitPx = 0, wantRes = 0, view = null,
       } = opts;
       if (!flag('fluid.hypZoom') || !domain || domain.kind !== 'H' || !rt.pollReady()) {
         st.active = false; st.blendAlpha = 0; st.targetBlend = 0; st.detailTimer = 0;
         st.stateAge = HYP_ZOOM_MIN_DWELL_S; st.needsStepAfterShift = false;
         return false;
       }
-      f.domain = domain; f.wantHalfR = wantHalfR; f.zoom = zoom; f.forceFadeOut = forceFadeOut; f.dyeOnly = dyeOnly; f.wantRes = wantRes;
+      f.domain = domain; f.view = view; f.wantHalfR = wantHalfR; f.zoom = zoom; f.forceFadeOut = forceFadeOut; f.dyeOnly = dyeOnly; f.wantRes = wantRes;
       f.dt = Math.max(0, Math.min(0.1, Number.isFinite(dt) ? dt : 1 / 60));
       gateS.domain = domain; gateS.enterPpt = enterPpt; gateS.exitPpt = exitPpt; gateS.minDwellS = minDwellS; gateS.exitCooldownS = exitCooldownS;
       st.stateAge = Math.min(10, st.stateAge + f.dt);
