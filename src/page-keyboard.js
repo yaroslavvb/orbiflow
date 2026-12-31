@@ -23,7 +23,8 @@ function hearHowItCame() {
   let by = 'tab';
   const came = (how) => { by = how; document.documentElement?.toggleAttribute?.('data-tabbed', how === 'tab'); };
   window.addEventListener('pointerdown', () => came('hand'), true);
-  window.addEventListener('keydown', (ev) => { if (ev.key === 'Tab') came('tab'); else if (by === 'hand' && /^(Arrow|Home$|End$)/.test(ev.key)) came('arrow'); }, true);
+  // (with Control or Command it leads to another tab or window, and nowhere on the page. With Option it is Safari's own way along a page)
+  window.addEventListener('keydown', (ev) => { if (ev.key === 'Tab' && !ev.ctrlKey && !ev.metaKey) came('tab'); else if (by === 'hand' && /^(Arrow|Home$|End$)/.test(ev.key)) came('arrow'); }, true);
   return (key) => by === 'tab' || (by === 'arrow' && !!key.closest('[role="menu"]'));
 }
 
@@ -123,7 +124,7 @@ export function installKeyboard({ page, ask, parts, dom: { $ } }, guestPress) {
     if (bookOpen() || infoUp()) return;
     if (isFull() && ev.key === 'Escape') { setFull(false); ev.preventDefault(); return; }
     // (a list that is up goes first, over an open Unfold too, which has their two keys: with the keyboard on one of them Escape shut Unfold, and the list with it)
-    if (ev.key === 'Escape' && (isPrintMenuOpen() || isNoteOpen() || surfaceViews?.isUp())) { onEscape(ev); return; }
+    if (ev.key === 'Escape' && (isPrintMenuOpen() || isNoteOpen())) { onEscape(ev); return; }
     if (guestTakes(ev, zipNow(), (zip, on) => zip.go(on ? 1 : -1))) return;
     if (guestTakes(ev, unfNow(), (unf, on) => unf.play(on ? 'pattern' : 'surface'))) return;
     if (ev.key === 'Escape') { onEscape(ev); return; }

@@ -5,10 +5,10 @@ import assert from 'node:assert/strict';
 import { swapGlobals } from './_dom.js';
 import { installKeyboard } from '../src/page-keyboard.js';
 
-/** A control as the keyboard finds it: control('button'), control('input', { type: 'range' }), control('button', { role: 'menuitemradio', in: control('div', { role: 'menu' }) }). */
-function control(tag, { type = '', role = '', in: parent = null } = {}) {
+/** A control as the keyboard finds it: control('button'), control('button', { popup: 'menu' }) (the key of a list), control('input', { type: 'range' }), control('button', { role: 'menuitemradio', in: control('div', { role: 'menu' }) }). */
+function control(tag, { type = '', role = '', popup = '', in: parent = null } = {}) {
   const el = { tagName: tag.toUpperCase(), type, closest: (list) => (list.split(', ').some(is) ? el : parent?.closest(list) ?? null) };
-  const is = (one) => (one[0] === '[' ? one === `[role="${role}"]` : one === tag || one === `${tag}[type="${type}"]` || (one === `${tag}:not([type="range"])` && type !== 'range'));
+  const is = (one) => (one[0] === '[' ? one === `[role="${role}"]` || (!!popup && (one === `[aria-haspopup="${popup}"]` || one === '[aria-haspopup]')) : one === tag || one === `${tag}[type="${type}"]` || (one === `${tag}:not([type="range"])` && type !== 'range'));
   return el;
 }
 
@@ -28,7 +28,7 @@ function keysOver({ tab, both, dec = both, on = 'body', hand = false, zip = fals
     },
   }, () => {});
   return {
-    press(key) { let kept = false; for (const fn of heard.keydown) fn({ key, code: key, preventDefault() { kept = true; }, stopPropagation() {} }); return [done.splice(0).join(' and ') || 'nothing', kept]; },
+    press(key, more = {}) { let kept = false; for (const fn of heard.keydown) fn({ key, code: key, ...more, preventDefault() { kept = true; }, stopPropagation() {} }); return [done.splice(0).join(' and ') || 'nothing', kept]; },
     /** The key comes up: has the page kept that from the browser? */
     lift(key) { let kept = false; for (const fn of heard.keyup) fn({ key, code: key, preventDefault() { kept = true; } }); return kept; },
     click(el) { for (const fn of heard.pointerdown) fn({ target: el }); doc.activeElement = el; },
@@ -78,7 +78,7 @@ test('M goes to the same view in Orbiflow Mini, and out of a frame of another si
 });
 
 const menu = control('div', { role: 'menu' }), CONTROLS = {
-  'a key': control('button'), 'a tab': control('button', { role: 'tab' }), 'a line of a list that stays up': control('button', { role: 'radio', in: control('div', { role: 'radiogroup' }) }), 'a chip in a card': control('button', { in: control('div', { role: 'dialog' }) }),
+  'a key': control('button'), 'the key of a list': control('button', { popup: 'menu' }), 'the key of a card': control('button', { popup: 'dialog' }), 'a tab': control('button', { role: 'tab' }), 'a line of a list that stays up': control('button', { role: 'radio', in: control('div', { role: 'radiogroup' }) }), 'a chip in a card': control('button', { in: control('div', { role: 'dialog' }) }),
   'a line of an open menu': control('button', { role: 'menuitemradio', in: menu }), 'a box to tick': control('input', { type: 'checkbox' }), 'a colour': control('input', { type: 'color' }), 'a link': control('a'),
 };
 test('his note of Sat 12 Dec 2026, 17:24: "basically, space is there to pause things", also after a press of a hand on a key, which leaves the keyboard there; and it presses the key that the Tab key has gone to', () => {
@@ -92,7 +92,12 @@ test('his note of Sat 12 Dec 2026, 17:24: "basically, space is there to pause th
       K.click(el); assert.deepEqual([K.press(' '), K.press(' ')], [['the print held', true], ['the print held', true]], `${what}, clicked`);
       // (another key in between: in Chrome it makes the ring come, and changes nothing here)
       assert.equal(K.press('g')[0], 'the marks'); assert.deepEqual(K.press(' '), ['the print held', true], `${what}, clicked, and G`);
+      // (held down it says it once; and with Shift it is the browser's)
+      assert.deepEqual([K.press(' ', { repeat: true }), K.press(' ', { shiftKey: true })], [['nothing', true], ['nothing', false]], `${what}, clicked, and Space held down, or with Shift`);
+      // (Tab with Control or Command goes to another tab or window of the browser's: he comes back, and nothing of the page has been gone to)
+      for (const more of [{ ctrlKey: true }, { metaKey: true }]) { K.press('Tab', more); assert.deepEqual([K.press(' '), K.tabbed()], [['the print held', true], false], `${what}, clicked, and another tab in between`); }
       K.focus(K.body); K.press('Tab'); K.focus(el); assert.deepEqual([K.press(' '), K.press('Enter'), K.tabbed()], [['nothing', false], ['nothing', false], true], `${what}, reached with the Tab key`);
+      K.click(K.body); K.press('Tab', { altKey: true }); K.focus(el); assert.deepEqual([K.press(' '), K.tabbed()], [['nothing', false], true], `${what}, reached with Option and Tab, as in Safari`);
       K.click(el); assert.deepEqual([K.press(' '), K.tabbed()], [['the print held', true], false], `${what}, clicked again`);
     } finally { K.end(); }
   }
@@ -134,7 +139,7 @@ test('a slider that was drawn leaves the page every key but its own: the arrows,
 test('and the arrows go through the book after a click on a key that opens a list, where they were dead; on a tab, and in a list that is up, they are its own', () => {
   const K = keysOver({ tab: 'pattern', both: false });
   try {
-    K.click(CONTROLS['a key']); assert.deepEqual([K.press('ArrowRight'), K.press('ArrowLeft')], [['the next surface', true], ['the surface before', true]]);
+    for (const what of ['a key', 'the key of a list', 'the key of a card']) { K.click(CONTROLS[what]); assert.deepEqual([K.press('ArrowRight'), K.press('ArrowLeft')], [['the next surface', true], ['the surface before', true]], what); }
     for (const what of ['a tab', 'a line of an open menu', 'a line of a list that stays up']) { K.click(CONTROLS[what]); assert.deepEqual(K.press('ArrowRight'), ['nothing', false], what); }
   } finally { K.end(); }
 });
