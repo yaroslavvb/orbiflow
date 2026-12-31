@@ -8,14 +8,16 @@ import { stampOf, trimTrail } from './release.js';
 import { wheelUnit } from './wheel-kind.js';
 import { watchModifiers, wheelIsPinch, wheelModHeld } from './wheel-route.js';
 import { asksForPlace, createPlaceHand } from './place-hand.js';
+import { DEFAULT_AZ, DEFAULT_EL } from './vendor/zipper/render3d-camera.js';
 
 /**
  *   stageNow()   the stage (vendor/zipper/stage.js), null before it is made;   isOpen(), isBusy(): is the view up, does a step play
  *   figurePlace  where the Surface's figure stands in its pane, that a hand has put it: the patch stands there too. { now() -> [x, y], put([x, y]) }
  *   onFrame(t), onStill(t), onIdle()   what the page asks to be told of the frames (or null): one that a hand drew, one with
  *                nothing to draw, and that no more will come
+ *   onTurn()     a hand has turned the patch or brought it nearer, or the turn that it gave it goes on: the address says how it stands
  */
-export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = { now: () => [0, 0], put: () => {} } }, { onFrame, onStill, onIdle }) {
+export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = { now: () => [0, 0], put: () => {} } }, { onFrame, onStill, onIdle, onTurn = () => {} }) {
   // Shared drift-free quaternion trackball & damped flick-spin inertia (uniform with release.js: RUN_TAU = 500 ms).
   const turner = createTurner();
   const spin = createSpinStepper({ tau: SPIN_TAU, turn: SPIN_TURN });
@@ -52,6 +54,7 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = {
       const st = dtMs > 0.5 ? spin.step(t, dtMs) : { dq: [0, 0, 0, 1], more: true }, q = qunit(qmul(st.dq, stage.R.getView().q));
       turner.set(q);
       stage.R.setView({ q }, 'move');
+      onTurn();
       return st.more;
     };
     const left = 16.6667 - Math.max(0, spent), ahead = framesAhead();
@@ -76,8 +79,8 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = {
     };
     spinRaf = requestFrame(tick);
   }
-  /** The eye as the view opens with it. home: and the patch in the middle of its pane. */
-  function firstView(home = false) { if (home) figurePlace.put([0, 0]); stageNow().R.setView({ az: 0, el: 55, zoom: 1, put: figurePlace.now() }, 'cut'); takeView(); }
+  /** The eye as the view opens with it, or as an address has it (`said`: { q, zoom, lean }). home: and the patch in the middle of its pane. */
+  function firstView(home = false, said = null) { if (home) figurePlace.put([0, 0]); stageNow().R.setView({ az: DEFAULT_AZ, el: DEFAULT_EL, zoom: 1, ...said, put: figurePlace.now() }, 'cut'); takeView(); }
   /**
    * The turn that a hand has made, handed to the stage and said to be a motion: also of a hand that had stood still, and turned the patch and let go
    * between two pictures (no pointer is down by the time that is drawn, and until Sun 27 Dec 2026 it was a sharp one), and while a step plays.
@@ -242,13 +245,14 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = {
     if (!pictureDue(t)) { watchId = requestBeat(watchTick); return; }
     madeX = madeY = 0;
     const k = viewKey();
-    if (k !== watchKey) { watchKey = k; watchStill = 0; watchLive = true; figurePlace.put(stageNow().R.getView().put); if (onFrame && !isBusy()) onFrame(t); }
+    if (k !== watchKey) { watchKey = k; watchStill = 0; watchLive = true; figurePlace.put(stageNow().R.getView().put); onTurn(); if (onFrame && !isBusy()) onFrame(t); }
     else if (watchLive) { watchStill++; if (watchStill <= 2) { if (onStill && !isBusy()) onStill(t); } else { watchLive = false; if (onIdle && !isBusy()) onIdle(); } }
     else watchStill++;
     if (watchStill < 45) watchId = requestBeat(watchTick);
   }
   function watchView() {
     if (!stageNow() || !(onFrame || onIdle)) return;
+    onTurn();
     watchStill = 0;
     if (!watchId) { if (!watchLive) watchKey = viewKey(); watchId = requestBeat(watchTick); }
   }

@@ -64,14 +64,30 @@ export function viewFromAzEl(azDeg = DEFAULT_AZ, elDeg = DEFAULT_EL, zoom = 1) {
   return { q: qNormalize(qMul(qx, qz)), zoom };
 }
 
+/** Half the angle that a frame is fitted into, in a pane of which a part so many times as wide as it is high is open. */
+const fitHalfOf = (openAspect) => Math.min(FOV_Y / 2, Math.atan(Math.tan(FOV_Y / 2) * openAspect));
+
+/**
+ * The least radius of the frame about the middle of a body at which all of that is in sight at zoom 1: clear of the edges of its pane, and of what lies over the pane's foot.
+ *   balls   the body as balls, [x, y, z, r]: right, up and toward the eye from its middle, and their radii
+ *   pane    { wide, high, foot, gap }: css px: what of the pane is open, how much of its foot is covered, and how much is left clear on every side
+ */
+export function leastFrame(balls, { wide, high, foot = 0, gap = 0 }) {
+  // The lines from the eye that touch a ball, and how steep they may be on each side. (A pane so low that the strip takes most of it has the body as large as in a fifth of its height)
+  const steep = (half) => Math.max(high / 10, half - gap) / (high / 2 / Math.tan(FOV_Y / 2)), side = steep(wide / 2), up = steep(high / 2), down = steep(high / 2 - foot);
+  /** How far the eye is at the least from a ball of radius r that stands v beside its line. */
+  const farFor = (v, r, s) => (v + r * Math.hypot(1, s)) / s;
+  const far = balls.reduce((most, [x, y, z, r]) => Math.max(most, z + Math.max(farFor(Math.abs(x), r, side), farFor(y, r, up), farFor(-y, r, down))), 0);
+  return (far * Math.sin(fitHalfOf(wide / high))) / FIT_MARGIN;
+}
+
 /**
  * Camera matrices (column-major Float32Array(16), as WebGL wants them) for orientation q, zoom, the frame sphere
  * and the canvas aspect ratio. Fills and returns `out`.
  */
 export function cameraMatrices(q, zoom, center, radius, aspect, out, openAspect = aspect, shiftX = 0, shiftY = 0) {
   const rot = qToMat3(q, out.rot);
-  const half = FOV_Y / 2;
-  const fitHalf = Math.min(half, Math.atan(Math.tan(half) * openAspect));
+  const half = FOV_Y / 2, fitHalf = fitHalfOf(openAspect);
   const dist = radius * FIT_MARGIN / Math.sin(fitHalf) / zoom;
   const near = Math.max(dist - 4 * radius, dist * 0.04), far = dist + 4 * radius;
   const cx = center[0], cy = center[1], cz = center[2];

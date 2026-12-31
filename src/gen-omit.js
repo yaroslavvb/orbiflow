@@ -53,7 +53,7 @@ function halfway(kind, a, b) {
 /** So near to a stretch of a line a point lies on it. */
 const ON = 1e-5;
 /**
- * The question whether a point of the piece, or of the ball, lies on the stretch `wall` of a mirror's line (tc-over.js, mirrorWallOf). Each picture asks it of every stretch that it shows, five thousand of ∗237 while that moves: so the stretch is told by a few numbers, once. A point of its
+ * The question whether a point of the piece, or of the ball, lies on the stretch `wall` of a mirror's line (tc-mirror.js). Each picture asks it of every stretch that it shows, five thousand of ∗237 while that moves: so the stretch is told by a few numbers, once. A point of its
  * line lies between its two ends where it is no farther from their middle than they are, and on a ray where it is not behind its end.
  */
 function onStretch(kind, { type, a, b, d, m }) {
@@ -78,10 +78,10 @@ function pastEnds(kind, wall) {
  * Build a fast matcher in `grp` (base domain) coordinates for the generator matrix `M`,
  * or null if `M` draws no mark/line that overlaps G-layer symbols (e.g. translations or cusp horocycles).
  * M may be told at any of its copies: Play's list tells a turn at the point of its kind that is nearest the middle of the picture, which lies up to seven steps from the piece on ∗237. (Until Tue 29 Dec 2026 it was looked for two steps from there, and the marks of its kind were not found.)
- * `wall`: the stretch of its line that a mirror is lit by, with that stretch's copies and no more of the line (tc-over.js, mirrorWallOf). At a corner of an odd order the line goes on as another mirror's: only half of the sides of ∗237 lie under a copy that is lit,
+ * `wall`: the stretch of its line that a mirror is lit by, with that stretch's copies and no more of the line; and `onSides`, what brings the copies of it that lie on the piece's sides there (tc-mirror.js, `ways`). At a corner of an odd order the line goes on as another mirror's: only half of the sides of ∗237 lie under a copy that is lit,
  * and until Tue 29 Dec 2026 the others were left out as well, and nothing was drawn there. So a line that is lit in parts keeps its ink (`inParts`), and of a list of stretches those are lit that lie under such a copy.
  */
-export function createGenOmit(kind, grp, M, wall = null) {
+export function createGenOmit(kind, grp, M, wall = null, onSides = null) {
   if (!grp || !M) return null;
   const what = describeIso(kind, M);
   const hasCentre = what.type === 'turn' || what.type === 'roto';
@@ -248,8 +248,8 @@ export function createGenOmit(kind, grp, M, wall = null) {
 
   const hasSphereLine = (u) => nearLines && nearLines.some((v) => sameVec3(u, v, 1e-4));
 
-  /** The stretches that are lit and that a point of the piece may lie on: the wall itself, and its copies next door; of a ball all of them. */
-  const lits = lineKind === 'mirror' && wall ? [I3, ...(kind === 'S' ? grp.els || [] : grp.faces)].map((C) => onStretch(kind, mapWall(kind, fixOf(kind), C, wall))) : [];
+  /** The stretches that are lit and that a point of the piece may lie on: those on its sides, or, where that is not said, the wall itself and its copies next door; of a ball all of them. */
+  const lits = lineKind === 'mirror' && wall ? (kind === 'S' ? [I3, ...(grp.els || [])] : onSides ?? [I3, ...grp.faces]).map((C) => onStretch(kind, mapWall(kind, fixOf(kind), C, wall))) : [];
   /** Does the point p of a mirror lie on a stretch that is lit? */
   const hasWallPoint = (p) => { const q = kind === 'S' ? p : kind === 'E' ? foldEPoint(p[0], p[1]) : foldHPoint(p[0], p[1]); return lits.some((on) => on(q)); };
   const inParts = lits.length > 0 && !pastEnds(kind, wall).every(hasWallPoint);

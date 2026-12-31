@@ -24,6 +24,8 @@ import { pageShutter } from './api.js';
 import { defineFlag, flag } from './flags.js';
 import { crossFilm, isCrossDisc } from './zip-unfold.js';
 import { addSpike, coneRing, coneDir, spikeDims, dirBetween, roomFor, MARK_BEYOND } from './zipspike.js';
+import { handlesOf } from './zip-room.js';
+import { leastFrame } from './vendor/zipper/render3d-camera.js';
 import { addCrown, signsOf, turnAside } from './zipcrown.js';
 import { crossShown } from './unfold-look.js';
 
@@ -39,6 +41,8 @@ defineFlag('zip.through', true, { desc: 'One press of Zip it up\'s key plays eve
 // where it shows how the cross cup is created. And the zip proof uses a different motion, so I want to reuse the
 // unfolding motion; it looks nicer". With the flag off it is the zipper's own motion, as it was (`opt=zip.unfold:0`).
 defineFlag('zip.unfold', true, { desc: 'Zip it up plays the unfolding\'s own motion where Unfold shows the same thing made (the crosscap of ×); off: the zipper\'s own' });
+/** So far from the strip of keys, from the window's edge and from the page's panel a handle stays, px: as far as the strip is from the pane's foot. */
+const GAP = 8;
 /** The rest after a step, before the next begins by itself, ms. A zip's own motion ends in a rest (moves.js); the pieces' coming together does not. */
 export const STEP_REST_MS = 450;
 
@@ -140,9 +144,9 @@ export { phasesOf };
  *          and shuts the view; under: the Surface's own canvas and labels, which give way while the view is up
  *   opts   { isDark(), onChange(), onFrame(at), onStill(at), onIdle() }: is the page dark now; something of the view changed; and the
  *          hooks of the page's counter of frames: a frame of motion was drawn at the frame time `at`, the frame clock came
- *          and nothing had moved, the motion is over; figurePlace: where the Surface's figure stands in its pane (zipview-hand.js)
+ *          and nothing had moved, the motion is over; figurePlace: where the Surface's figure stands in its pane, onTurn(): a hand turns the patch (zipview-hand.js)
  */
-export function createZipView(els, { isDark = () => false, figurePlace = undefined, onChange = () => {}, onFrame = null, onStill = null, onIdle = null } = {}) {
+export function createZipView(els, { isDark = () => false, figurePlace = undefined, onChange = () => {}, onFrame = null, onStill = null, onIdle = null, onTurn = undefined } = {}) {
   // (pos: the steps that are done; part, 0 .. 1: how far the next one has come, where a hand or a key has left it)
   let stage = null, patch = null, all = null, pos = 0, part = 0, busy = null, open = false, closing = false, picks = [], name = '', back = null, plays = 0, endFade = null;
   let markLayer = null, activeMarks = null, activeCones = null;   // (activeCones: the spikes on the stage now, for the checks)
@@ -150,7 +154,7 @@ export function createZipView(els, { isDark = () => false, figurePlace = undefin
   //  for the renderer, and the points themselves, each with how far its mark's far side is from its ball's middle,
   //  in ball radii: zipspike.js)
   let ring = coneRing(null), tips = [], points = [];
-  let eye = null;                                            // (the eye's frame on the ball: ballFrame)
+  let eye = null, near = 0, handles = [];                    // (the eye's frame on the ball: ballFrame, fitEye; the radius it has where no handle asks for more; and those: zip-room.js)
   const markEls = [];
   // (auto: the key's play is on, step after step; restTimer: the rest between two of its steps is running)
   let auto = false, restTimer = 0;
@@ -164,7 +168,7 @@ export function createZipView(els, { isDark = () => false, figurePlace = undefin
   const SWAP_MS = 180;
   const capturedPhases = new WeakMap();
   let preCapTimer = 0;
-  const hand = createPatchHand(els, { stageNow: () => stage, isOpen: () => open, isBusy: () => !!busy, figurePlace }, { onFrame, onStill, onIdle });
+  const hand = createPatchHand(els, { stageNow: () => stage, isOpen: () => open, isBusy: () => !!busy, figurePlace }, { onFrame, onStill, onIdle, onTurn });
   const { stopSpin, zoomPatch, watchView } = hand;
   // The pieces the patch opens in (null: a patch with one feature), where they lie, and how many presses bring them
   // together. pos counts those presses first and then the patch's own zips: pos - T of them are done.
@@ -235,6 +239,7 @@ export function createZipView(els, { isDark = () => false, figurePlace = undefin
     stage.R.setTurn(pictureDue);
     stage.R.onDraw(() => { if (open || closing) placeMarks(); });
     stage.R.onExpose(() => { if (open || closing) placeMarks(true); });
+    stage.R.onRoom(refit);
     // (the stage follows the device's light or dark setting by itself; the page may be set the other way: say so after it)
     const mq = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: dark)') : null;
     if (mq && mq.addEventListener) mq.addEventListener('change', () => { syncTheme(); if (open && !busy) show(false); });
@@ -302,6 +307,24 @@ export function createZipView(els, { isDark = () => false, figurePlace = undefin
       stands.push(...points.map(({ z, far }) => ({ dir: coneDir(site, ring, z.index, z.of), far })), ...mirrorsOn(patch, h).flatMap((m) => signsOf(m.mirror, m)));
     }
     return { center: frame.center, radius: Math.max(frame.radius, roomFor(stands, frame.radius) * slot.R) };
+  }
+  /** How much of the pane's foot the strip of keys covers, px, with what is under it. (None where the strip is not laid out) */
+  const footPx = () => { const strip = els.nav?.getBoundingClientRect?.(); return strip?.height > 0 ? Math.max(0, els.canvas.getBoundingClientRect().bottom - strip.top) : 0; };
+  /**
+   * The frame for the handles too, by the pane as it is now: farther off where one of them would lie under the strip of keys, or past the edge of what is open, and GAP px clear of both. One for all of the patch's pictures here as well, so that no step moves the eye.
+   * -> is it another than it was?
+   */
+  function fitEye() {
+    if (!handles.length) return false;
+    const [wide, high] = stage.R.clear(), was = eye.radius;
+    if (wide > 0 && high > 0) eye.radius = Math.max(near, leastFrame(handles, { wide, high, foot: footPx(), gap: GAP }));
+    return Math.abs(eye.radius - was) > 1e-4 * was;
+  }
+  /** The pane has another size: the eye goes to where that one asks for it, whatever is on the stage. */
+  function refit() {
+    if (!open || !all || making || !fitEye()) return;
+    const u = shown?.radius ? phaseAt(rowOf(pos), part)?.u ?? 1 : 1, ball = pos >= T && all.hist[pos - T].looks[0].kind === 'ball';
+    if (shown?.radius || shown?.frame === eye) stage.R.setFrame(frameAt(shown, u), true); else if (!shown && ball) stage.R.setFrame(eye, true);
   }
   /**
    * The spikes of a phase of the step s, added to its scene once: those of the points zipped before (`prev`), as they stand; and, in
@@ -744,9 +767,9 @@ export function createZipView(els, { isDark = () => false, figurePlace = undefin
   /**
    * The patch's first picture, a piece a frame (guesthelp.js, inTurns) while the Surface's own figure stands there: the stage
    * with its renderer, whose programs the card makes all at once in its own time, and when they are made the patch, which the
-   * figure gives way to. was: another patch stands there; asked: when the press was; from: how much of it is there already, for it was on its way out.
+   * figure gives way to. was: another patch stands there; asked: when the press was; from: how much of it is there already, for it was on its way out; view: how an address has it turned.
    */
-  function* comeUp(was, asked, from) {
+  function* comeUp(was, asked, from, view) {
     ensureStage();
     let now = yield;
     while (!stage.R.ready(now)) now = (yield) || performance.now() - asked > PROGRAMS_WITHIN_MS;
@@ -755,7 +778,8 @@ export function createZipView(els, { isDark = () => false, figurePlace = undefin
     hand.drop();
     syncTheme();
     stage.R.resize();
-    hand.firstView();
+    fitEye();
+    hand.firstView(false, view);
     show(true);
     schedulePreCapture();
     // (the Surface's own figure gives way to the patch: not at a stroke. It stays where the card does not draw the patch)
@@ -784,10 +808,10 @@ export function createZipView(els, { isDark = () => false, figurePlace = undefin
     /**
      * Open on a patch (zipword.js patchOf). name: the surface in words, said when nothing is left to zip;
      * at: how many steps are already done (2.4: and the third has come so far), and the patch is there at once; null: none, as
-     * a press opens it, and the patch comes when it is made; from: the element to give the keyboard back to on close. It opens
-     * standing still: the key plays it.
+     * a press opens it, and the patch comes when it is made; from: the element to give the keyboard back to on close; view: how it
+     * is turned and how near it is, where an address says (view, below). It opens standing still: the key plays it.
      */
-    open(p, { name: nm = '', at: from0 = null, from = null } = {}) {
+    open(p, { name: nm = '', at: from0 = null, from = null, view = null } = {}) {
       const was = open && !making;
       making?.drop(); making = null; goesOn = false;
       if (!was) gone = from0 !== null;                       // (where an address opens on the patch nobody has seen the figure in its print, and it is not painted for the sixth of a second that the patch takes to come)
@@ -805,7 +829,7 @@ export function createZipView(els, { isDark = () => false, figurePlace = undefin
           z.tip = seen.has(z.color) ? 4 + seen.get(z.color) : 0;
           points.push({ z, far: 1 + spikeDims(z.kind === 'cusp' ? Infinity : z.order, 1, ring.k).h + MARK_BEYOND + 0.06 });
         } }
-      all = stepsOf(patch); eye = ballFrame();
+      all = stepsOf(patch); eye = ballFrame(); near = eye.radius; handles = handlesOf(all);
       pcs = piecesOf(patch); lay = pcs ? layoutOf(pcs, 1) : null; T = pcs ? pcs.steps.length : 0;
       rows = new Map(); shown = null; held = false; want = null; drawn = '';
       place(from0 ?? 0);
@@ -820,7 +844,7 @@ export function createZipView(els, { isDark = () => false, figurePlace = undefin
       if (els.range) els.range.max = String(Math.max(1, N()));
       measure();
       ticks();
-      making = inTurns(comeUp(was, performance.now(), stage?.R.ready() ? much : 0));
+      making = inTurns(comeUp(was, performance.now(), stage?.R.ready() ? much : 0, view));
       if (from0 !== null || stage?.R.ready()) making.now(); else panel();
       try { els.next.focus({ preventScroll: true }); } catch { /* an older browser: no matter */ }
     },
@@ -864,11 +888,15 @@ export function createZipView(els, { isDark = () => false, figurePlace = undefin
     busy: () => !!making || playing() || held,
     /** How many steps are done, and how far the next one has come, to a thousandth (the address says it). */
     pos: () => Math.round(1000 * at()) / 1000,
+    /** How the patch stands before the eye, for the address: { q, zoom, lean } (render3d.js, getView). null: it is not there yet. */
+    view: () => (making || !stage ? null : stage.R.getView()),
     go, to, settle, toggle, pause,
     /** The key's play, from where it stands (from the pieces, where all is zipped). Nothing where it is on already. */
     play() { if (!playing()) toggle(); },
     /** The eye as the view opens with it (the Surface's target key, while this view is up). */
     resetView() { if (!open || making || !stage) return; stopSpin(true); hand.firstView(true); stage.R.render(); watchView(); },
+    /** Another part of the pane is open now, as when the picture takes the whole window and the canvas keeps its size: the patch goes to the middle of it, as far off as it asks for. (Until Wed 30 Dec 2026 it stood where it was, 158 px beside the middle, and leapt there as a hand came down) */
+    fit() { stage?.R.resize(); },
     /** Nearer, or farther: the page's keys + and −, while this view is up and no part of it has the keyboard. */
     zoomBy(k) { if (!up()) return; stopSpin(false); zoomPatch(k, 'cut'); },
     /** The page turned to night or to day. */
@@ -888,7 +916,7 @@ export function createZipView(els, { isDark = () => false, figurePlace = undefin
       get cross() { return crossShown(stage && stage.scene ? stage.scene.lines() : []); }, counts: all ? all.counts : [], looks: all && pos >= T ? all.hist[pos - T].looks.map((l) => l.kind) : [], picks: picks.length, drawn: !!(stage && stage.R.ok), zoom: stage ? stage.R.getView().zoom : 1, cap: els.cap.textContent,
       count: els.count ? els.count.textContent : '', rail: els.range ? { max: Number(els.range.max), value: Number(els.range.value), text: els.range.getAttribute('aria-valuetext') || '' } : null,
       ticks: els.ticks ? [...els.ticks.children].map((i) => i.style.background) : [], nextDot: els.nextDot && !els.nextDot.hidden ? els.nextDot.style.background : '',
-      closing: els.root.dataset.closing === '1', spinning: hand.spinning(), q: stage ? stage.R.getView().q : null, put: stage ? stage.R.getView().put : null,
+      closing: els.root.dataset.closing === '1', spinning: hand.spinning(), q: stage ? stage.R.getView().q : null, put: stage ? stage.R.getView().put : null, lean: stage?.R.getView().lean ?? null,
       // (blur: the shutter's word on the frame shown; frames, moments: the renderer's count of frames and the last one's moments)
       blur: api.blurInfo(), frames: stage ? stage.R.stats.frames : 0, moments: stage ? stage.R.stats.moments : 0,
       // (ball: the first ball of the picture, where its middle stands in the canvas and how wide its round is there, css px;
@@ -902,6 +930,14 @@ export function createZipView(els, { isDark = () => false, figurePlace = undefin
         for (const e of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const q = stage.R.project([c[0] + slot.R * e[0], c[1] + slot.R * e[1], c[2] + slot.R * e[2]]); if (q && q[2]) r = Math.max(r, Math.hypot(q[0] - o[0], q[1] - o[1])); }
         return { c: [Math.round(10 * o[0]) / 10, Math.round(10 * o[1]) / 10], r: Math.round(10 * r) / 10 };
       },
+      // (room: so many px are left between the body on the stage and the strip of keys, the pane's top, its left edge and the end of what is open: [down, up, left, right]; and `eye`, the radius of the frame that it is seen in. Worked out when asked for.)
+      get room() {
+        if (!stage?.scene || !els.canvas) return null;
+        const P = stage.scene.positions, [wide, high] = stage.R.clear(), foot = footPx(), room = [Infinity, Infinity, Infinity, Infinity];
+        for (let i = 0; i < P.length; i += 3) { const [x, y] = stage.R.project([P[i], P[i + 1], P[i + 2]]); [high - foot - y, y, x, wide - x].forEach((v, k) => { room[k] = Math.min(room[k], v); }); }
+        return room;
+      },
+      eye: eye ? eye.radius : 0,
       // (cones: the spikes of the cone points on the stage now: where each one's foot and tip stand in the canvas, css px,
       //  how high it has risen, in ball radii, and how wide its foot is, as an angle of the ball. Worked out when asked for.)
       get cones() {

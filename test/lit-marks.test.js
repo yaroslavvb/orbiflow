@@ -11,7 +11,7 @@ import { MARK_FAMS, flatMarksOf } from '../src/flat-marks.js';
 import { baseFluidDomain, picToDomMatrix, tcPlanOn, tcSigOf } from '../src/fluid-domain.js';
 import { LIT_INK, LIT_MIRROR, LIT_RIM, MARK_FADE_HI, isBend, isPort, markMost, markRimInk, mirrorInk, mirrorPen } from '../src/marks.js';
 import { apply3, fixOf, gapOf, invIso, mul3 } from '../src/tc-group.js';
-import { tcGenSets, tcGroup } from '../src/tc-kernel.js';
+import { ownWalls, tcGenSets, tcGroup } from '../src/tc-kernel.js';
 import { createTcOverlay, tcGenShapes } from '../src/tc-over.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { copiesInView, figureCopies, figureOf } from '../src/tc-copies.js';
@@ -35,7 +35,7 @@ function lightable(sig, far) {
   const from = kind === 'H' ? (d.mid ? mul3(d.midInv, P.M) : P.M) : kind === 'E' ? invIso('E', S.m.st.view) : invIso('S', VIEW);
   return { ...S, d, grp, from, home: kind === 'S' ? I3 : from, gens: tcGenSets(d).flat() };
 }
-const lit = (S, g, wall = null) => ({ omit: createGenOmit(S.m.kind, S.grp, g.M, wall), fromMat: S.from });
+const lit = (S, g, fig = null) => ({ omit: createGenOmit(S.m.kind, S.grp, g.M, fig?.wall, fig?.ways), fromMat: S.from });
 /** The turn by the angle a about the point p of the model. */
 function about(kind, p, a) {
   if (kind === 'H') return turnAbout(p, a);
@@ -157,7 +157,7 @@ test('where the pattern has the marks of the copies the overlay lays those alone
 });
 
 /** The mirrors of the surface S: { g, name, fig } of each generator that is one, `fig` its figure as the overlay has it. */
-const mirrorsOf = (S) => S.gens.filter((g) => g.what.type === 'mirror').map((g) => ({ g, name: g.name, fig: figureOf(S.m.kind, S.grp.p0, g.M, tcGenShapes(S.m.kind, S.grp.p0, S.grp.faces, g.M)) }));
+const mirrorsOf = (S) => S.gens.filter((g) => g.what.type === 'mirror').map((g) => ({ g, name: g.name, fig: figureOf(S.m.kind, S.grp.p0, g.M, tcGenShapes(S.m.kind, S.grp.p0, S.grp.faces, g.M, { walls: ownWalls(S.grp), scale: S.grp.scale })) }));
 // (the zoom of a wallpaper is a magnifying glass, and what the overlay lays kept its size: with three times the zoom the 4 of 442 was a diamond with a smaller one in it, and a mirror of ∗442 five stripes, of ∗632 a pale band with a thin yellow line in it; as long as the pattern left out what is lit nothing
 //  lay under it. Found by a reader, Tue 29 Dec 2026)
 test('brought nearer on the plane what is lit still covers what the pattern has under it, the generator by more than its copies do; and over a print on a canvas of its own, whose marks keep their size, it keeps its own', (t) => {
@@ -178,8 +178,8 @@ test('brought nearer on the plane what is lit still covers what the pattern has 
     for (const zoom of [1, 1.4, 2, 3, 6]) {
       draw(P, S, 'plane', {}, zoom);
       const G = { ...P.D.euclidGeom(), scaleE: P.D.scaleE }, its = strands(S, G, W, H, { cones: S.sc.cones, zoom }), large = Math.max(...its.marks.filter((r) => r[12] > 1).map((r) => r[2])), line = 2 * Math.max(0, ...its.lines.map((r) => r[3]));
-      for (const g of [...turnsOf(S), ...mirrorsOf(S).map(({ g, name, fig }) => ({ M: g.M, name, wall: fig.wall, mirror: true }))]) {
-        const omitGen = lit(S, g, g.wall); draw(P, S, 'plane', { omitGen }, zoom);
+      for (const g of [...turnsOf(S), ...mirrorsOf(S).map(({ g, name, fig }) => ({ M: g.M, name, fig, mirror: true }))]) {
+        const omitGen = lit(S, g, g.fig); draw(P, S, 'plane', { omitGen }, zoom);
         const { r, own, copies, n, strong } = laid(S, g), as = laid(S, g, Object.create(P.D, { markPen: { value: () => 1 }, litSize: { value: () => null } })), said = `${sig}, ${g.name}, ${zoom} times`;
         if (zoom === 1) first.set(g.name, { r, own, copies });
         if (!g.mirror && r) { turns++; assert.ok(r > 1.2 * large && r >= 1.9 * most - 1e-6, `${said}: its mark is ${r.toFixed(1)} px, the pattern's under it ${large.toFixed(1)}`); }
@@ -241,7 +241,7 @@ test('on the round charts of the plane a copy of a mirror is as wide as the patt
   globalThis.window = { devicePixelRatio: 1 };
   const P = pane(t, W, H), most = markMost(W, H), least = 0.3 * most, pen = mirrorPen(false, most); let rows = 0, wider = 0;
   for (const sig of ['*442', '*632', '4*2', '*333']) for (const chart of ['proj', 'riemann', 'inverted']) for (const zoom of [1, 3, 8]) {
-    const S = lightable(sig, 5), { g, fig } = mirrorsOf(S)[0]; P.D.setRiemannView(defaultRiemannView('wallpaper', chart)); draw(P, S, chart, { omitGen: lit(S, g, fig.wall) }, zoom);
+    const S = lightable(sig, 5), { g, fig } = mirrorsOf(S)[0]; P.D.setRiemannView(defaultRiemannView('wallpaper', chart)); draw(P, S, chart, { omitGen: lit(S, g, fig) }, zoom);
     const canvas = litCanvas(); let slack = null, first = P.D.scaleE / zoom;
     const over = createTcOverlay({ canvas: { getContext: () => canvas.ctx, clientWidth: W, clientHeight: H, width: W, height: H, hidden: true }, getModel: () => S.m, getDomain: () => S.d, getGroup: () => S.grp, getDisc: () => P.D, picToDom: picToDomMatrix, defer: (f) => { slack = f; }, hasMarks: () => true, planNow: () => null });
     over.show(g.M); while (slack) { const f = slack; slack = null; if (f() === true) slack = f; } over.frame(1000, null, true);
@@ -268,7 +268,7 @@ test('of a mirror that is lit those stretches of mirrors are yellow whose middle
       // (a wall from corner to corner; one that goes on for ever, from its corner the way d; or half a circle of a ball, over its middle m)
       const walls = [fig.wall, ...figureCopies(S.grp, fig, copiesInView(S.grp, at, W, H, null, 2400)).walls], on = (a, b, x) => { const long = gapOf(kind, a, b); return gapOf(kind, a, x) + gapOf(kind, x, b) - long < 2e-3 * long; };
       const isLit = (x) => walls.some((w) => (w.type === 'seg' ? on(w.a, w.b, x) : w.type === 'semi' ? on(w.a, w.m, x) || on(w.m, w.b, x) : gapOf(kind, fixOf(kind)(pointAlong(kind, w.a, w.d, gapOf(kind, w.a, x))), x) < 2e-2));
-      const omit = createGenOmit(kind, S.grp, g.M, fig.wall), less = filterMarksForOmit(omit, S.home, S.sc), said = `${sig}, ${name}`; if (omit.inParts) parts++;
+      const omit = createGenOmit(kind, S.grp, g.M, fig.wall, fig.ways), less = filterMarksForOmit(omit, S.home, S.sc), said = `${sig}, ${name}`; if (omit.inParts) parts++;
       if (kind === 'S') {
         const left = S.sc.mirrors.filter((m) => !less.mirrors.includes(m)); gone += left.length;
         for (const m of left) for (const q of m.pts.filter((_, i) => i % 7 === 0)) assert.ok(isLit(q), `${said}: a circle is left out, and part of it is not lit`);
@@ -290,8 +290,8 @@ test('of a mirror that is lit those stretches of mirrors are yellow whose middle
 
 // (each picture that moves asks this of all its stretches, 5,400 of ∗237 on a laptop. By the way it was first asked, how far a stretch's middle lies from the ends of each copy next door, that was 5 ms of a picture where the page before had 1: found by a reader, Tue 29 Dec 2026)
 test('and what a mirror lights is asked of every stretch in a picture without a slow root or a logarithm for each wall that its middle is carried over', () => {
-  for (const sig of ['*237', '*832', '3*4', '*532']) {
-    const S = lightable(sig, 3.4), { g, fig } = mirrorsOf(S)[0], omit = createGenOmit(S.m.kind, S.grp, g.M, fig.wall), names = ['hypot', 'acosh', 'acos', 'asinh', 'atan2'], were = names.map((k) => Math[k]); let calls = 0;
+  for (const sig of ['*237', '*832', '2*23', '*532']) {
+    const S = lightable(sig, 3.4), { g, fig } = mirrorsOf(S)[0], omit = createGenOmit(S.m.kind, S.grp, g.M, fig.wall, fig.ways), names = ['hypot', 'acosh', 'acos', 'asinh', 'atan2'], were = names.map((k) => Math[k]); let calls = 0;
     assert.ok(omit.inParts, `${sig}: it is lit in parts`);
     names.forEach((k, i) => { Math[k] = (...a) => { calls++; return were[i](...a); }; });
     try { filterMarksForOmit(omit, S.home, { segs: S.sc.segs }); } finally { names.forEach((k, i) => { Math[k] = were[i]; }); }
@@ -304,7 +304,7 @@ test('and they are laid in the yellow, each where it lay, by the 2D canvas in ev
   for (const sig of ['*642', '*237', '*23i', '3*4', '***', '*632', '*442', '*333', '*2222', '2*22', '4*2', '3*3', '22*', '**', '*x', '*22i', 'i*', '*4.']) {
     const S = lightable(sig, 4), own = (fluid) => mirrorInk(true, fluid);
     for (const { g, name, fig } of mirrorsOf(S)) {
-      const omitGen = lit(S, g, fig.wall), less = filterMarksForOmit(omitGen.omit, S.home, S.sc), some = [...(less.lines || []), ...(less.segs || [])].some((l) => l.lit), said = `${sig}, ${name}`; if (!some) continue;
+      const omitGen = lit(S, g, fig), less = filterMarksForOmit(omitGen.omit, S.home, S.sc), some = [...(less.lines || []), ...(less.segs || [])].some((l) => l.lit), said = `${sig}, ${name}`; if (!some) continue;
       for (const chart of chartsOf(S.m)) for (const fluid of [false, true]) {
         const its = { fluid, print: fluid ? 'jets' : 'chain' }, all = rows(draw(P, S, chart, its), own(fluid)).sort(), got = draw(P, S, chart, { ...its, omitGen }), yellow = rows(got, LIT_MIRROR);
         if (!all.length) continue;

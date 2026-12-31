@@ -338,7 +338,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     parts.words.say(); parts.cards.syncCards(); openAsTold(look); parts.pane.paneBuild(false, true);
 
     // what an address opened over it, and what was going goes on
-    if (look && look.zip !== null) parts.guests.zipUp(look.zip, true); else if (parts.guests.zipNow()) parts.guests.hushed(() => parts.guests.zipNow().close({ focus: false }));
+    if (look && look.zip !== null) parts.guests.zipUp(look.zip, true, look.patch); else if (parts.guests.zipNow()) parts.guests.hushed(() => parts.guests.zipNow().close({ focus: false }));
     // (and the card that it has open over Unfold says what lies open: it was written before that did, about-html.js, unfoldedOn)
     if (look && look.unf !== null && parts.guests.unfoldUp(look.unf, true)) { parts.about?.about?.refresh(); if (look.hand) parts.openHand.put({ ...look.hand, zoom: nearerBy(look), by: deepMotionTold(disc.placed().deep, look.hand.by, true) }); } else if (parts.guests.unfNow()) parts.guests.hushed(() => parts.guests.unfNow().close({ focus: false, now: true }));
     // (page-url.js: where nobody had chosen that print the Surface and the scissors bring their own again from here on)

@@ -194,8 +194,8 @@ function turnBetween(L0, L1) {
   const middles = [add(p.n, q.n), add(p.e1, q.e1), add(p.e2, q.e2)].sort((a, b) => len(b) - len(a));
   return { axis: norm(l > 1e-6 ? v : middles[0]), angle: Math.atan2(l / 2, (dot(p.n, q.n) + dot(p.e1, q.e1) + dot(p.e2, q.e2) - 1) / 2) };
 }
-/** The turn of the ball from the picture before a zip to the one after it. */
-const turnTo = (a) => turnBetween(ballOf(a.slot, n, a.look), ballOf(a.slot, n, a.s.looksAfter[0]));
+/** The turn of the ball from the picture before a zip to the one after it: { axis, angle }. a: { s: the step, slot, look: the ball's before it } */
+export const turnTo = (a) => turnBetween(ballOf(a.slot, n, a.look), ballOf(a.slot, n, a.s.looksAfter[0]));
 /** All that stands in the scene so far is turned as one about c and `axis`, by angle() now. -> turned(p): a point turned with it */
 function turnsAsOne(scene, c, axis, angle) {
   scene.still();
