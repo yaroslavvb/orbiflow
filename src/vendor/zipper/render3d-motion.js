@@ -5,6 +5,7 @@ import { openCanvasBounds } from '../../open-space.js';
 import { placePx, placeUnit } from '../../place-hand.js';
 import { createApproach, GIVES } from '../../two-taps.js';
 import { NOT_ASIDE, asZoomed, asideAt, createFigureHold, offMiddle } from '../../figure-hold.js';
+import { TWIN_LIFT } from '../../release.js';
 import { meetsFirst } from '../../gl3-pick.js';
 import { smooth } from './geo/vec.js';
 import {
@@ -163,8 +164,10 @@ export function createCameraMotion(pane, { schedule, invalidate, settleLabels })
   }
   /** The picture's middle goes aside by as much as keeps the place where the hand has it. */
   function keepHold() {
-    // (turned by a hand it holds no other place. A pinch turns it and back again between two pictures: turning.js)
-    if (qAngle(cam.q, heldBy) > 1e-6 || !(placeUnit(...clear()) > 0)) { hold.drop(); return; }
+    // (turned by a hand it holds no other place. A pinch turns it and back again between two pictures: turning.js. And of two fingers that let go in a flick the last goes on for a moment, and turns it by that: what they had is held through the run)
+    if (qAngle(cam.q, heldBy) > 1e-6) { if (performance.now() - (input.pairLeft ?? -Infinity) < TWIN_LIFT) heldBy = cam.q.slice(); else hold.drop(); }
+    if (!(placeUnit(...clear()) > 0)) hold.drop();
+    if (!hold.isOn()) return;
     hold.keep(leansBy); touchCamera();
   }
   /** What stands at (x, y) of the pane: of the surface, and where there is none, between its pieces, the place in the plane of the middle. null: neither, and it comes nearer about its middle. */

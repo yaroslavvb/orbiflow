@@ -4,7 +4,7 @@
 import { requestFrame, requestBeat, cancelFrame, framesAhead } from './ahead.js';
 import { loop, pictureDue } from './loop.js';
 import { createTurner, createSpinStepper, flingVelocity, SPIN_TAU, SPIN_TURN, SPIN_CATCH, qmul, qunit } from './turn.js';
-import { stampOf, trimTrail } from './release.js';
+import { stampOf, trimTrail, TWIN_LIFT } from './release.js';
 import { wheelUnit } from './wheel-kind.js';
 import { watchModifiers, wheelIsPinch, wheelModHeld } from './wheel-route.js';
 import { asksForPlace, createPlaceHand } from './place-hand.js';
@@ -25,6 +25,7 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = {
   let zHeld = false;                       // the Z key is down: a wheel zooms
   const dragPts = new Map();
   let dragMoved = 0, dragCrossed = false, dragLastDead = null, dragTrail = [], dragCaught = false;
+  let pairLeft = -Infinity;                // when the first of two fingers lifted
   let madeX = 0, madeY = 0;                // how far a drag has turned the patch since the last picture, px
   function stopSpin(idle = false) {
     const was = spin.active() || !!spinRaf || spinLastT > 0;     // (one that ran out by itself is no longer active: until Wed 23 Dec 2026 nobody was told, and the rest after it was a gap)
@@ -198,7 +199,7 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = {
     const stage = stageNow();
     if (!isOpen() || !stage) { drop(); return; }
     // (of two fingers one is left, and its speed is measured from where it is: not from where the other had come down, or a slip of a px at the lift spins the patch by 30 degrees)
-    if (dragPts.size === 1) { dragTrail = []; dragCrossed = false; dragLastDead = null; takeView(); return; }
+    if (dragPts.size === 1) { dragTrail = []; dragCrossed = false; dragLastDead = null; pairLeft = performance.now(); takeView(); return; }
     if (dragPts.size !== 0) return;
     if (dragMoved <= 5) {
       if (dragCaught && ev.type === 'pointerup') stage.R.setView({ q: turner.q });
@@ -206,7 +207,8 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = {
     }
     if (ev.type === 'pointerup') {
       stage.R.setView({ q: turner.q });
-      const fv = flingVelocity(dragTrail, stampOf(ev), { isPen: !!p.pen });
+      // (of two that let go in a flick one is down for a moment longer, and goes on as it lifts: that is the end of their pinch, and throws nothing, as on the Surface. Two pictures of it turned the patch by 60 degrees, until Thu 31 Dec 2026)
+      const fv = performance.now() - pairLeft < TWIN_LIFT ? null : flingVelocity(dragTrail, stampOf(ev), { isPen: !!p.pen });
       if (fv) startSpin(fv.vx, fv.vy, (madeX * fv.vx + madeY * fv.vy) / (fv.vx * fv.vx + fv.vy * fv.vy));
     }
   }

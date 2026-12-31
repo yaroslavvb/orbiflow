@@ -205,6 +205,15 @@ test('a flick whose fingers lift one after the other: the last one is down for a
   });
 });
 
+test('and so has the patch, which the last finger turns by its few px and does not throw', () => {
+  // (two pictures of its way threw the patch round by 60 degrees, before the holds too)
+  for (const late of [0, 1, 2, 3]) withA(patch, [{ size: PANES['an iPad'] }], (F) => {
+    const at = placesOn(F, 5).on[1], p = F.under(at), put = (k) => two(at, 70 * 1.6 ** k), { q } = F.R.getView(); put(0).forEach((xy, i) => F.say('pointerdown', i + 1, xy)); F.frame(); for (let i = 1; i <= 9; i++) { put(i / 9).forEach((xy, n) => F.say('pointermove', n + 1, xy)); F.frame(); }
+    F.wait(3); F.say('pointerup', 2, put(1)[1]); for (let i = 1; i <= late; i++) { F.say('pointermove', 1, put(1 + (0.7 * i) / 9)[0]); F.frame(); } F.wait(2); F.say('pointerup', 1, put(1 + (0.7 * late) / 9)[0]); for (let i = 0; i < 90; i++) F.frame();
+    const by = turned(q, F.R.getView().q); assert.ok(F.zoom() > 1.7 && by < 8 && (late < 2 || by > 2) && apart(F.shows(p), at) < 0.5, `the last one ${late} pictures later: turned by ${by.toFixed(1)} degrees, ${apart(F.shows(p), at).toFixed(1)} px from the hand at ${F.zoom().toFixed(2)} times`);
+  });
+});
+
 test('while a finger, or a button, turns the figure a wheel, a trackpad and Safari\'s pinch bring it nearer about its middle, as before', () => {
   // (held at the cursor it swung about that as it was turned, and stood 225 to 477 px aside for good)
   const asks = { 'a wheel': (F, P, i) => { if (i % 5 === 0) F.say('wheel', 0, P, { deltaX: 0, deltaY: -120, deltaMode: 0, wheelDeltaY: 120 }); }, 'a trackpad': (F, P) => F.say('wheel', 0, P, { deltaX: 0, deltaY: -3, deltaMode: 0, ctrlKey: true }), 'Cmd and a wheel': (F, P) => F.say('wheel', 0, P, { deltaX: 0, deltaY: -12, deltaMode: 0, metaKey: true }), 'Safari': (F, P, i) => { if (!i) F.say('gesturestart', 0, P, { scale: 1, rotation: 0 }); F.say('gesturechange', 0, P, { scale: 1.02 + i / 20, rotation: 0 }); } };

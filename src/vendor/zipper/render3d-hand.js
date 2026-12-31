@@ -126,7 +126,7 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarge
     try { canvas.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
     const now = performance.now();
     if (input.pointers.size === 1) {            // one finger of a pinch lifted: the other goes on turning
-      endPinch(now);
+      endPinch(now); input.pairLeft = now;
       input.hist.length = 0;
       pane.lastAdvance = now; schedule();
     } else if (input.pointers.size === 0) {
