@@ -119,7 +119,7 @@ test('the ink goes over in one reading, from where it lies: nine places to a cel
       // (over all of the grid: where the Pattern's copies are small a pixel is the mean of many cells, of those beside the piece too. For some hours of Wed 30 Dec 2026 there was nothing there, and the copies of 237 were darker along their sides once the
       // Surface had been in front. So it is from the first step after the figure is gone, and under the scissors, whose small pane is the Pattern)
       const by = (l) => l.filter((d) => d.u.uRows); assert.ok(by(pattern.draws).length && by(pattern.draws).every((d) => d.into.w === 1408 && isAll(d)), `${sig}: with its streams laid and carried as they were`);
-      frame(own, { worn: 1408 }); assert.ok(by(frame(own, { worn: 1408 }).draws).every(isAll), `${sig}: and in the scissors' small pane`);
+      go(own, piece, { worn: 2048 }); for (let i = 0; i < 3; i++) frame(piece, read); go(piece, own, { worn: 1408 }); for (let i = 0; i < 2; i++) { const l = by(frame(own, { worn: 1408 }).draws); assert.ok(l.length && l.every(isAll), `${sig}: and in the scissors' small pane, in picture ${i}`); }
     } finally { resetFlags(); e.restore(); }
   }
 });

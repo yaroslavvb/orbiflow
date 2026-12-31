@@ -403,7 +403,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (fill()) onCellChange?.();
     // (and a flow is drawn anew in every picture: a figure of a name has it in this one from where it is to read it now. As the scissors were put away it wore the small pane's until the next one, three times as large: until Wed 30 Dec 2026 237 was
     // soft for a sixtieth of a second)
-    if (isFlow(page.print.kind) && page.print.torusMode === 'paint' && !!cell && !!shape && !isPainted(shape.id) && !isAwaited() && swapped()) swap();
+    if (!!cell && !!shape && !isPainted(shape.id) && isFlow(page.print.kind) && page.print.torusMode === 'paint' && !isAwaited() && swapped()) swap();
     const from = rule || !(shape ?? donut()) || !(owns() || laid?.way === 'fine') ? null : laid?.from || null;
     // (the list of what is printed was made for the view it is seen from: made anew as the picture goes over to this one, and back)
     if (seenFrom !== from) { seenFrom = from; page.pane.scStale = true; }
