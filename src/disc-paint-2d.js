@@ -26,7 +26,7 @@ import { steppedPath } from './line-steps.js';
 import { calmMotion, density } from './browser.js';
 import { clamp01, mod, parseHexRgb, wrapTurn } from './gl-math.js';
 import { hexOfRgb } from './color-sym.js';
-import { TAU, strokeRim, strokeHole, strokeDeepRim, bothBeyond, strokeChosen, chosenLook, GLOW_WIDE, COMMA_ROUND_PX, roundKeep, noteSpan, paintFigures, FADE_LEVELS, fadeStops, EDGE_FLOOR, edgeInk, rimHalf, glowHalf, gapHalf, bandLeftOut, paintOver, paintPile, paintChosenBands, collarPlaces, recordMarkStat, ringStep, strideOf, marksByLook, fillMarks, paintLitApart, outlinesFirst, bucketAsCard, bucketInMap, tierMap, tierBody, collarTiers, paintCollarTiers, projectPt2D, wayRound, runsBack, sideInPiece, shutAt, NONE } from './paint-2d.js';
+import { TAU, strokeRim, strokeHole, strokeDeepRim, bothBeyond, strokeChosen, chosenLook, GLOW_WIDE, COMMA_ROUND_PX, roundKeep, noteSpan, paintFigures, FADE_LEVELS, fadeStops, EDGE_FLOOR, edgeInk, rimHalf, glowHalf, gapHalf, bandLeftOut, paintOver, paintPile, paintChosenBands, collarPlaces, recordMarkStat, ringStep, strideOf, marksByLook, fillMarks, paintLitApart, outlinesFirst, bucketAsCard, bucketInMap, tierMap, tierBody, collarTiers, layTiers, paintCollarTiers, projectPt2D, wayRound, runsBack, sideInPiece, shutAt, NONE } from './paint-2d.js';
 import { TAG_NEAR_H, TAG_NEAR_E, TAG_IN, TAG_OUT, drawNames } from './copy-labels.js';
 import { isChosenLine, litEntries } from './scene-by-feature.js';
 import { shutterOn, rowsBy, cameBy, strokeBy, smearMarks, smearRings, strokeGlows, ringsPath, smearBadges, inkAt, GLOW_LIGHT } from './pane-shutter.js';
@@ -799,8 +799,8 @@ export function createDiscPaint2D() {
   // ---- collars, tier by tier; within a tier by width (a few buckets), so that a tier is a handful of strokes.
   // A feature's entry is its rim (the chainmail), or a list of strands (prints.js): each a ribbon with a dark
   // edge (the default), a line in the feature's colour ('plain'), a thin dark line ('edge') or a filled shape ('fill').
-  // which: those strands alone for which it is true.
-  function paintCollars(ctx, p, which = null) {
+  // toRim: a list that is given what of it goes to the picture's rim (goesToRim), feature by feature, to be laid there once more over the ground in which the list of the copies ends (paintListEnd).
+  function paintCollars(ctx, p, toRim = null) {
     const { o, G, W, H, cx, cy, Rpx, scaleE, collarWmax, isUhp, isBand, isKlein, isRadial, isDisc, dark, edge, isFluid, over, usedGL, lod, fastLod, sc, n, byF, collarByF = null, selC, RIB, sight = null, bands = null, dpr = 1 } = p;
     if (usedGL || isFluid || !o.collar || !o.collar.length) return;
     const tileMode = !!(collarByF && o.collar.byTile), lit = litEntries(o.collar, selC);
@@ -897,10 +897,12 @@ export function createDiscPaint2D() {
       const baseCol = o.colors[f % Math.max(1, o.colors.length)] || '#0072B2';
       const at = collarPlaces(tileMode ? null : sc, activeByF, f), ups = !tileMode && sc.ideal && sc.ideal.length && strands.some((s) => s && s.cuspE > 0) ? sc.ideal.filter((c) => c.f === f && c.X) : NONE;
       if (!at.length && !ups.length) continue;
-      const tiers = collarTiers(got, strands, baseCol, viewFlipE);
+      const tiers = collarTiers(got, strands, baseCol, viewFlipE), apart = toRim && strands.some(goesToRim) ? collarTiers(got, strands, baseCol, viewFlipE) : null;
       for (const poly of strands) {
         const m = poly ? poly.length : 0, open = !!(poly && poly.open);
-        if (m < (got.strands && open ? 2 : 3) || (which && !which(poly))) continue;
+        if (m < (got.strands && open ? 2 : 3)) continue;
+        // (into: the tier of its copy at c. Its colour comes in its turn in the feature's own tiers all the same)
+        const into = apart && goesToRim(poly) ? (c) => { tiers.of(poly, c); return apart.of(poly, c); } : (c) => tiers.of(poly, c);
         const rib = poly.rib || RIB, wmax = collarWmax(poly), look = poly.look || 'mail';
         // (a fine ribbon, the chainmail's: where it is under half a pixel wide it is listed at its own width, and drawn fainter for it below)
         const wFloor = poly.fine && look === 'mail' ? 0.06 : 0.5;
@@ -927,7 +929,7 @@ export function createDiscPaint2D() {
           return inPiece ? w + gone * (own - w) : own;
         };
         if (!isEuclid) ensureBuf(m);
-        if (look === 'fill' && poly.cuspE > 0) for (const { X } of ups) layCuspDisc(tierBody(tiers.of(poly, UPRIGHT)), p, X, poly.cuspE);
+        if (look === 'fill' && poly.cuspE > 0) for (const { X } of ups) layCuspDisc(tierBody(into(UPRIGHT)), p, X, poly.cuspE);
         for (const c of at) {
           const T = c.T;
           if (!comesNear(sight, T[2], T[5], T[8], far)) continue;
@@ -987,12 +989,12 @@ export function createDiscPaint2D() {
               for (let i = 0; i <= end; i++) here += K2[laid[i]];
               here *= mean / laid.length; wide = here + gone * (wide - here);
             }
-            const d = pathIn(tiers.of(poly, c), look, wide);
+            const d = pathIn(into(c), look, wide);
             for (let i = 0; i <= end; i++) { const j = laid[back ? end - i : i]; if (i) d.lineTo(X2[j], Y2[j]); else d.moveTo(X2[j], Y2[j]); }
             if (!open && look !== 'fill') d.lineTo(X2[0], Y2[0]);                // (not closePath: see the plane's, above)
             continue;
           }
-          const map = tierMap(tiers.of(poly, c), look);
+          const map = tierMap(into(c), look);
           ensureBuf(m);
           let counted = open && poly.h && poly.i0 !== undefined;
           let dm = m, step, pts = poly;
@@ -1067,6 +1069,7 @@ export function createDiscPaint2D() {
           }
         }
       }
+      if (apart) { layTiers(tiers.byCol, apart.byCol); toRim.push([apart.byCol, lit.has(f), edge, dark, !!got.fine]); }
       paintCollarTiers(ctx, tiers.byCol, lit.has(f), edge, dark, !!got.fine, dark || !o.folds ? 0 : dpr);
     }
   }
@@ -1938,12 +1941,12 @@ export function createDiscPaint2D() {
     paintFriezeTint(ctx, p);
     // (past 16 times each point goes through the camera's own projection, as in a radial view, whatever the chart is: by the charts' own formulas a print stood at other places than the card has it. The weaves know those alone,
     // and are the card's there)
-    const laid = deep ? { ...p, isUhp: false, isBand: false, isKlein: false, isDisc: false, isRadial: true } : p, outlineFirst = outlinesFirst(o.collar);
+    const laid = deep ? { ...p, isUhp: false, isBand: false, isKlein: false, isDisc: false, isRadial: true } : p, outlineFirst = outlinesFirst(o.collar), toRim = ends && !outlineFirst ? [] : null;
     if (outlineFirst) paintCollars(ctx, laid);
     paintCommas(ctx, laid);
     if (!deep) paintWeave(ctx, p);
-    if (!outlineFirst) paintCollars(ctx, laid);
-    if (ends) paintListEnd(ctx, p, bare, ends, !outlineFirst && o.collar?.some((got) => got && (got.strands ? got : [got]).some(goesToRim)) ? () => paintCollars(ctx, laid, goesToRim) : null);
+    if (!outlineFirst) paintCollars(ctx, laid, toRim);
+    if (ends) paintListEnd(ctx, p, bare, ends, toRim?.length ? () => toRim.forEach((tiers) => paintCollarTiers(ctx, ...tiers)) : null);
     paintCuspEnds(ctx, p);
     // (the marks last, as every painter has them: a corner's lies whole where its mirrors cross)
     paintFunnelCuffs(ctx, p, funnelArt);

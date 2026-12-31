@@ -387,6 +387,15 @@ export function collarTiers(got, strands, col, viewFlip) {
   return { base, byCol, many, of };
 }
 
+/** What is laid in the tiers `from` (byCol) is laid in those of `into` too. */
+export function layTiers(into, from) {
+  for (const [col, tier] of from) {
+    const to = into.get(col);
+    for (const kind of ['buckets', 'lines', 'plains']) for (const [b, one] of tier[kind]) { const own = to[kind].get(b); if (own) own.d.addPath(one.d); else to[kind].set(b, { ...one, d: new Path2D(one.d) }); }
+    if (tier.body) tierBody(to).addPath(tier.body);
+  }
+}
+
 /**
  * How much of a dark stroke the canvas lays by day where the card is to have it a moment later. Where a line covers a part of one of the screen's points the card mixes the two in linear light, and the canvas in the screen's own numbers: there a thin line comes
  * out paler, by half where it is half a point wide, and a broad one as if either side of it stood a sixth of a point farther in. So has it the folding painter, whose picture of one piece is made that much smaller in linear light; the strands' painter

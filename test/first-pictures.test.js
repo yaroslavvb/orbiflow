@@ -31,7 +31,7 @@ import { WEAVE } from '../src/flat-weave.js';
 import { looseWeave } from '../src/page-weave.js';
 import * as rim from '../src/chain-gl-rim.js';
 import { linChanToSrgb, parseHexRgb, rgbToLin } from '../src/gl-math.js';
-import { draw, pane, surface } from './support/pane-2d.js';
+import { Path, draw, pane, surface } from './support/pane-2d.js';
 import { shader } from './_glsl-card.js';
 import { glsl } from './_glsl-lines.js';
 
@@ -322,3 +322,8 @@ test('where the list of the copies ends the picture goes out by and by, as the s
   // (two points and an open funnel have no Kagome, and what the canvas paints then it keeps: the ground and the funnel's tint, out to the rim)
   for (const chart of ['soft', 'disc', 'klein']) { const { fills } = first(t, '22f', chart, 'chain', { collar: [], weave: [], woven: true, print: 'kagome' }); assert.ok(fills.length > 1 && !fills.some(({ ink }) => ink?.stops), `22f, ${chart}: nothing is laid over a picture with no print in it`); }
 });
+  // (what is laid there once more is what the picture has already: each copy is worked out once. Until a second reader timed it that took the soft disc of oo twice as long as before, 45 ms in place of 24 on an Intel Mac)
+  for (const [sig, print] of [['oo', 'chain'], ['23∞', 'pebbles']]) {
+    const put = Path.prototype.put, count = (folds) => { let n = 0; Path.prototype.put = function (...a) { n++; return put.apply(this, a); }; try { first(t, sig, 'soft', print, { folds }); } finally { Path.prototype.put = put; } return n; }, [once, ended] = [true, false].map(count);
+    assert.ok(once > 3000 && ended < 1.05 * once, `${sig}, ${print}: ${ended} places are laid, and ${once} where no list ends`);
+  }
