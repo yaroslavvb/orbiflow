@@ -29,13 +29,13 @@ function canvas() {
     canvas: own,
     setTransform: (...m) => { at.transform = m; }, resetTransform: () => { at.transform = [1, 0, 0, 1, 0, 0]; at.laid = []; }, fillRect() {}, clearRect() {},
     translate: (x, y) => { const [a, b, c, d, e, f] = at.transform; at.transform = [a, b, c, d, e + a * x + c * y, f + b * x + d * y]; },
-    drawImage: (from) => { at.laid.push({ size: from.width, to: [...at.transform], alpha: g.globalAlpha }); if (from.id === 'c2') { READ.all++; if (from.isEmptied) READ.emptied++; } },
+    drawImage: (from) => { at.laid.push({ size: from.width, to: [...at.transform], alpha: g.globalAlpha }); if (from.id === 'c2') { READ.all++; if (from.isEmptied) READ.emptied++; from.isEmptied = true; } },
     globalAlpha: 1, get laid() { return at.laid; },
   };
   return Object.assign(own, { getContext: () => g, ink: g });
 }
 globalThis.document = { createElement: canvas };
-/** How often the Pattern's 2D canvas was read, and how often as one that had been emptied, with nothing drawn on it since. */
+/** How often the Pattern's 2D canvas was read, and how often as one that had been emptied, with nothing drawn on it since: it is for each picture, where the card has the strands. */
 const READ = { all: 0, emptied: 0 };
 globalThis.getComputedStyle ??= () => ({ display: 'block', visibility: 'visible' });
 
@@ -51,8 +51,8 @@ function clockOf(t) {
 function stand(sig, { kind = 'pebbles', dec = false, len = null, tw = null, size = [900, 900], card = 'desktop_high', figure = 900 } = {}) {
   const m = makeModel(sig); if (len) setLen(m, 'len', len); if (tw) setTw(m, 'len', tw);
   const page = { view: { m, chartKind: 'plane', patZoom: 1 }, print: { kind, cut: 'own', torusMode: 'paint' }, layout: { decomposing: dec, mainTab: 'surface' }, pane: {} };
-  const [w, h] = size, box = { left: 0, top: 0, width: w, height: h }, layer = { id: 'c2', width: w, height: h, hidden: false, classList: { contains: () => false }, getBoundingClientRect: () => box, getContext: () => ({ save() {}, restore() {}, resetTransform() {}, clearRect() { layer.isEmptied = false; } }) }, slot = { style: { setProperty() {} } };
-  const now = { zoom: 1, chart: '', finer: 1, dark: true }, told = { frames: [], tiles: 0, parts: [], worn: null, apart: [], busy: false, larger: null, figure };
+  const [w, h] = size, box = { left: 0, top: 0, width: w, height: h }, layer = { id: 'c2', width: w, height: h, hidden: false, isEmptied: true, classList: { contains: () => false }, getBoundingClientRect: () => box, getContext: () => ({ save() {}, restore() {}, resetTransform() {}, clearRect() { layer.isEmptied = false; } }) }, slot = { style: { setProperty() {} } };
+  const now = { zoom: 1, chart: '', finer: 1 }, told = { frames: [], tiles: 0, parts: [], worn: null, apart: [], busy: false, larger: null, figure };
   const disc = { cellScale: 1, whole: 0, cover: 0, get scaleE() { return flatFit(w, h, disc) * now.zoom; }, setChart: (c) => { now.chart = c; }, setZoom: (z) => { now.zoom = z; }, setPart: (finer = 1) => { now.finer = finer; }, putAside() {}, invalidateSize() {}, placed: () => ({ off: [0, 0], deep: null }) };
   const stage = {
     setTorusUnfold: (f) => { told.frames.push(f); }, setSkin() {}, setFine() {}, keepLast() {}, recolour() {}, card: () => card, side: () => Math.min(w, h), figurePx: () => told.figure, eye: () => [0, 0, 1],
@@ -61,9 +61,8 @@ function stand(sig, { kind = 'pebbles', dec = false, len = null, tw = null, size
   };
   let print = null;
   // (as page-loop.js has it: the Pattern once more, as the stage is laid for it, seen from where it is to be seen)
-  // (and the card has the strands: the 2D canvas is emptied for each picture, and has nothing on it)
-  const drawApart = (plain) => { layer.isEmptied = true; print.through(() => { told.apart.push({ plain, view: m.st.view, zoom: now.zoom, finer: now.finer, scaleE: disc.scaleE, pen: print.px(), strands: print.inStrands() }); }, (draw) => draw()); return true; };
-  print = createTorusPrint({ stage, stage2: { querySelectorAll: () => [layer], querySelector: () => null, getBoundingClientRect: () => box, parentElement: slot }, disc, page, isDark: () => now.dark, drawApart, busy: () => told.busy });
+  const drawApart = (plain) => { print.through(() => { told.apart.push({ plain, view: m.st.view, zoom: now.zoom, finer: now.finer, scaleE: disc.scaleE, pen: print.px(), strands: print.inStrands() }); }, (draw) => draw()); return true; };
+  print = createTorusPrint({ stage, stage2: { querySelectorAll: () => [layer], querySelector: () => null, getBoundingClientRect: () => box, parentElement: slot }, disc, page, isDark: () => true, drawApart, busy: () => told.busy });
   if (dec) giveFigure(m, createBodyFigure(m));
   print.reset('paint', 1); print.paint(true);
   return { m, page, print, told, now, layer, frame: () => told.frames.at(-1), coat: () => print.fine().flat, least: Math.min(w, h) };
@@ -200,8 +199,8 @@ test('under the scissors a press that chooses an end leaves the sharp picture on
   ({ tiles } = told); n = told.apart.length;
   for (let i = 0; i < 6; i++) { s.print.paint(true); for (let j = 0; j < 50; j++) { go(1); assert.ok(on()); } }
   assert.equal(told.apart.slice(n).filter(({ finer }) => finer > 1).length, 0, 'the page alone, once a second: it stays, and nothing is painted for it'); go(60); assert.ok(on()); assert.ok(told.apart.length > n);
-  // (and as the page goes from dark to light it goes with it, and does not stand in the old colours until the next rest)
-  ({ tiles } = told); go(1); s.page.hand = { lastInputAt: performance.now() }; s.now.dark = false; go(1); s.print.paint(true); assert.ok(!on() && told.tiles === tiles + 1); go(60); assert.ok(on());
+  // (and where the print is another, as in another theme or on a surface with something changed, it goes at once, and does not stand there in the old one until the next rest)
+  ({ tiles } = told); go(1); s.page.hand = { lastInputAt: performance.now() }; s.m._rev = (s.m._rev || 0) + 1; go(1); s.print.paint(true); assert.ok(!on() && told.tiles === tiles + 1); go(60); assert.ok(on());
   // (and in another print it goes at once)
   s.page.print.kind = 'pebbles'; s.print.reset('paint', 1, true); s.print.paint(true); assert.ok(!on()); go(60); assert.ok(on());
   // (each time the small pane has its picture back, a strand in the colours that the Pattern has)
