@@ -174,8 +174,8 @@ function placeWords({ m, sphereChart, activeEuclidChart, paneSize, riemannView, 
   return words;
 }
 
-/** So long a way to a shape is told, in letters: ten cuts of 2223, or four of 222222. Each asks for a tenth of a second as the page opens. A longer one is left out, and the page goes by the Lengths and the Twists. */
-const WENT_MOST = 240;
+/** So long a way to a shape is told, in letters: eleven cuts that were made on 2223 after a slide, four on 222222, two on ooo. Each asks for a tenth of a second as the page opens, on ooo for a whole one. A longer one is left out, and the page goes by the Lengths and the Twists. */
+const WENT_MOST = 400;
 /** The Surface: where the eye is, what drawing of it is in front, and how the figure's pieces stand (`home`: as they do at first). */
 function figureWords({ m, stageView: e, eye0, unpainted, sv, L }, tok, home) {
   const words = [], wound = woundWord(m), went = wentWord(m);
