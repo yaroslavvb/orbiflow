@@ -84,10 +84,10 @@ section('Riemann pinch exposes the moving radius on 442 Jets', async () => {
 // above and those of pinch-soft-end.mjs had not seen it: they pinch with a wheel, or ask how long a picture is exposed and not by which way.
 section('two fingers whose middle goes on, over the Jets on Riemann\'s sphere and on the inverted plane (found in the telemetry of 24 to 30 Dec 2026): a picture in which the ball turns and grows at once is read from one sharp sheet and not folded anew at each moment, and is the mean of the sharp ones along its way', async () => {
   const err0 = errors.length, pct = (x) => (100 * x).toFixed(2) + '%';
-  // (the seventh item: how far the ball turns in each step, in the picture's radii: 4 to 15 px)
+  // (the seventh item: how far the ball turns in each step, in the picture's radii: 7, 15, 16 and 28 px)
   for (const [id, views] of [
-    ['pixel-10', [['442', 'riemann', 'zoom', [8, -8], 1.75, null, 0.015], ['∗442', 'inverted', 'zoom', [10, -10], 1.75, null, -0.02], ['5•', 'riemann', 'zoom', [8, -8], 1.2, null, 0.03, [0.25, -0.2]]]],
-    ['laptop', [['3*3', 'riemann', 'zoom', [6, -6], 1.823, [0.35, 0], 0.02], ['2222', 'inverted', 'zoom', [12, -12], 1, null, 0.02, [0.28, -0.22]]]],
+    ['pixel-10', [['442', 'riemann', 'zoom', [8, -8], 1.75, null, 0.046], ['∗442', 'inverted', 'zoom', [10, -10], 1.75, null, -0.02], ['5•', 'riemann', 'zoom', [8, -8], 1.2, null, 0.118, [0.25, -0.2]]]],
+    ['laptop', [['3*3', 'riemann', 'zoom', [6, -6], 1.823, [0.35, 0], 0.02], ['2222', 'inverted', 'zoom', [12, -12], 1, null, 0.07, [0.28, -0.22]]]],
   ]) {
     const runs = views.flatMap(([sig, chart, way, rates, ...rest]) => rates.map((rate) => [sig, chart, way, [rate], ...rest]));
     const rows = await jetsAlone(id, 'dark', 'movingAgainstSharp', runs, { 'fluid.fastShutter': true, 'fluid.riemannSheet': true }, { 'fluid.riemannSheet': false });
@@ -95,6 +95,8 @@ section('two fingers whose middle goes on, over the Jets on Riemann\'s sphere an
     // (the bounds of a zoom alone, above)
     const near = (r) => !r.why && r.sheet > 0 && r.beside && !(r.beside.sheet > 0) && r.moments > 1 && Math.abs(r.light) < 0.075 && r.off < 0.5 * r.sharp && (r.off < 0.13 * r.sharp || r.off < 0.013) && Math.abs(r.steps - r.rule) <= 0.05;
     ok(rows.length === runs.length && rows.every(near), `at ${id} size a step that turns the ball and makes it larger is read from the sheet, as long as the rule asks and as near the mean of 72 sharp pictures as a zoom alone`, rows.map(say).join(' | '));
+    // (a zoom's bounds are wide: with a little of both at every step, and not grown whole and then turned whole as the one pass has it, a picture was three times as far off as that one's and still inside of them)
+    ok(rows.length === runs.length && rows.every((r) => r.beside && r.off <= 2 * r.beside.off + 0.0005), `at ${id} size it is no more than twice as far from that mean as the one pass, which folds every moment by itself`, rows.map((r) => `${r.name} ${pct(r.off)} for ${r.beside ? pct(r.beside.off) : 'nothing'}`).join(' | '));
   }
   // -- on the page, under two fingers: which way each of their pictures goes
   for (const id of ['pixel-10', 'ipad-chrome', 'laptop']) {
