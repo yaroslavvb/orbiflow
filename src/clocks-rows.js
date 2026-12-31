@@ -91,9 +91,9 @@ export function rowsOnSheet(M, X, hand) {
   // (a side of the band, from its point i to the next, `d` on round the outline: the four places of the curve that the rest of the outline is drawn by, clocks-outline.js, smoothRun)
   const curve = (i, d) => { const [h, p, q, g] = [-d, 0, d, 2 * d].map((e) => ofBall(at(i + e))); return [p, p.map((x, c) => x + (q[c] - h[c]) / 6), q.map((x, c) => x - (g[c] - p[c]) / 6), q]; };
   const onCurve = ([p, a, b, q], g) => { const r = 1 - g, x = r * r * r, y = 3 * r * r * g, z = 3 * r * g * g, w = g * g * g; return [x * p[0] + y * a[0] + z * b[0] + w * q[0], x * p[1] + y * a[1] + z * b[1] + w * q[1], x * p[2] + y * a[2] + z * b[2] + w * q[2]]; };
-  let piece = -1, left = null, right = null;
+  const sides = [];
   /** The two ends of the line across the band at the place s of the ladder, on the piece from the rung k: on its left side and on its right one. */
-  const ends = (s, k) => { if (k !== piece) { piece = k; left = curve(M.tip + k, 1); right = curve(M.tip - k, -1); } return [onCurve(left, s - k), onCurve(right, s - k)]; };
+  const ends = (s, k) => { const [l, r] = (sides[k] ||= [curve(M.tip + k, 1), curve(M.tip - k, -1)]); return [onCurve(l, s - k), onCurve(r, s - k)]; };
   /** The place of the ball on such a line, the part t of the way across. */
   const spot = ([l, r], t) => { const w = 1 - t, x = w * l[0] + t * r[0], y = w * l[1] + t * r[1], z = w * l[2] + t * r[2], a = Math.sqrt(x * x + y * y + z * z) || 1; return [x / a, y / a, z / a]; };
   /** How far the middle between two places is from the nearest knot. */
@@ -195,9 +195,9 @@ export function rowsOnSheet(M, X, hand) {
     for (let i = 0, j = 0; i + 1 < s.length || j + 1 < t.length;) {
       // (x, y: the middles of the next steps, twice. Of two that differ the one that leaves the shorter way across, on the ball: an end of the strip is a place there as any other)
       const x = i + 1 < s.length ? s[i] + s[i + 1] : 9, y = j + 1 < t.length ? t[j] + t[j + 1] : 9, isBoth = Math.abs(x - y) < 1e-9, isFirst = x === 9 || y === 9 ? x < y : apart(lo.p[i + 1], hi.p[j]) < apart(lo.p[i], hi.p[j + 1]);
-      const i1 = isBoth || isFirst ? i + 1 : i, j1 = isBoth || !isFirst ? j + 1 : j, corners = [a[i], b[j], b[j1], a[i1]];
-      if (corners.includes(null)) closeEnd(corners, lo, hi, cells);
-      else cells.push(...corners[0], ...corners[1], ...corners[2], ...corners[3], lo.s, hi.s, i || j ? 0 : 1, i1 + 1 < s.length || j1 + 1 < t.length ? 0 : 1);
+      const i1 = isBoth || isFirst ? i + 1 : i, j1 = isBoth || !isFirst ? j + 1 : j, p = a[i], q = b[j], u = b[j1], v = a[i1];
+      if (p && q && u && v) cells.push(p[0], p[1], q[0], q[1], u[0], u[1], v[0], v[1], lo.s, hi.s, i || j ? 0 : 1, i1 + 1 < s.length || j1 + 1 < t.length ? 0 : 1);
+      else closeEnd([p, q, u, v], lo, hi, cells);
       i = i1; j = j1;
     }
   }
