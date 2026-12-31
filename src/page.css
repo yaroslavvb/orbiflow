@@ -229,9 +229,11 @@ html.no-topline .fps-row { display: none; }
 .work[data-torus="tiled"] #stage2 > :not(canvas) { display: none; }
 /* A picture that has the keyboard: the figure, the patch of Zip it up, the pane of the Commas. The Tab key has to show that it has come there, and the ring that says so stands round what is in the picture's middle, over it (some of these
    canvases are clear themselves). The next press of a hand takes it away (data-tabbed, page-keyboard.js), and no other key brings it. Until Wed 30 Dec 2026 it was the browser's, round a canvas as large as the window: after a drag the first
-   key that was pressed put a line all along the window's edge, and that stayed through every drag after it. (--beside: the controls lie over so much of the pane, and the picture stands in the middle of the rest) */
+   key that was pressed put a line all along the window's edge, and that stayed through every drag after it. (--beside: the controls lie over so much of the pane, and the picture stands in the middle of the rest. --rung: how much of the pane's height it takes: the disc of the Commas
+   all but fills it, and a figure and the patch leave room for what stands at the top and the foot) */
 #c3:focus-visible, #p2:focus-visible, #zipc:focus-visible { outline: none; }
-html[data-tabbed] :is(#stage3:has(> #c3:focus-visible), #stage2:has(> #p2:focus-visible), #zip-stage:has(> #zipc:focus-visible))::after { content: ""; position: absolute; left: calc(50% - var(--beside, 0px) / 2); top: 50%; z-index: 4; height: min(100% - 28px, 100vw - var(--beside, 0px) - 28px); aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 28px; box-shadow: inset 0 0 0 2px var(--accent); pointer-events: none; }
+#stage2 { --rung: 97.5%; }
+html[data-tabbed] :is(#stage3:has(> #c3:focus-visible), #stage2:has(> #p2:focus-visible), #zip-stage:has(> #zipc:focus-visible))::after { content: ""; position: absolute; left: calc(50% - var(--beside, 0px) / 2); top: 50%; z-index: 4; height: min(var(--rung, 90%), 100vw - var(--beside, 0px) - 16px); aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 28px; box-shadow: inset 0 0 0 2px var(--accent); pointer-events: none; }
 /* (--worn: as large as the pane that the Pattern will stand in, torus-print.js, widen) */
 .work[data-torus="paint"] .slot-small { --is: var(--worn, min(100vw, 580px)); width: var(--is); height: var(--is); visibility: visible; opacity: 0; }
 .work[data-torus="paint"][data-dec="1"] .slot-small { opacity: 1; }
