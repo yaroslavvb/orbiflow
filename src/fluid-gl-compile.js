@@ -293,8 +293,10 @@ export function installPrograms(ctx) {
   const isToBegin = (key) => ctx.hasParallelCompile && theLinks.isBeside() && !programs[key] && !lazyPending.some((it) => it.key === key);
   /** The card is given that one to link, where there is one and this frame may begin another. */
   function begin(key) { if (key && mayBegin()) lazyPending.push({ key, st: stage(key), made: null }); }
+  /** Does one that the first picture had no use for come though nobody asks for it? But the display's whole texts; and what is left to draw with one of those that is there (the places of a surface with cusps on the lowest level: hasPlainUv). */
+  const isForLater = (key) => !onAsking.has(key) || !!programs[key];
   /** How many of them are on their way: asked for since, to come unasked, or to be begun. (fluid-gl-figures.js: whoever measures a motion waits for them.) */
-  const owedNow = () => { const kind = ctx.currentDomain?.kind; return [...owed].filter((key) => (ONLY_OF[key] ?? kind) === kind && (wanted.has(key) || comesUnasked(key) || isToBegin(key))).length + [...spared].filter((key) => wanted.has(key) || (!onAsking.has(key) && theLinks.isBeside() && ctx.hasParallelCompile)).length; };
+  const owedNow = () => { const kind = ctx.currentDomain?.kind; return [...owed].filter((key) => (ONLY_OF[key] ?? kind) === kind && (wanted.has(key) || comesUnasked(key) || isToBegin(key))).length + [...spared].filter((key) => wanted.has(key) || (isForLater(key) && theLinks.isBeside() && ctx.hasParallelCompile)).length; };
   /**
    * The next of them, a step in a frame. Each long one holds all pictures, at its first draw and on a card that links in its line at its link too, so a stranger has them once a picture has moved, or the scissors are on, and not under the hand
    * (finishTwoDRender): the visit of one who only looks has none of it. A card that links beside its line has them linked till then. And while a time reversal is being solved the card has that to do. False: there is none to make now.
@@ -329,14 +331,16 @@ export function installPrograms(ctx) {
   /** One of them, a step in a frame, behind all that is owed, once a surface has been up for a second: for the next surface, print or level. They come unasked where a link holds no picture; not in a phone's line, nor in a browser that links in the page's own time (Firefox): there whoever has a use for one asks for it. False: there is none to make now. (`isAskedAlone`: nothing unasked.) */
   function bringSpared({ args }, isAskedAlone = false) {
     if (gone() || !spared.size || args?.seeding) return false;
-    const isTime = !isAskedAlone && ctx.hasParallelCompile && theLinks.isBeside() && ctx.rendersSinceDomain >= UNASKED_AFTER && !ctx.handNear('else'), key = [...spared].find((one) => (isTime && !onAsking.has(one)) || wanted.has(one));
+    // (while the list of the surfaces is open the whole ones of the hyperbolic display are drawn with: four in ten of those surfaces have cusps, funnels or inks over their walls, and a press that finds none of them there leaves the picture before standing for a second. A flat one is always a plain one)
+    if (ctx.handNear('surfaces')) for (const one of PLAIN.H) if (onAsking.has(one) && spared.has(one) && lacks(one)) wanted.add(one);
+    const isTime = !isAskedAlone && ctx.hasParallelCompile && theLinks.isBeside() && ctx.rendersSinceDomain >= UNASKED_AFTER && !ctx.handNear('else'), key = [...spared].find((one) => (isTime && isForLater(one)) || wanted.has(one));
     // (the display's whole texts are linked by then, so that who asks waits for their first draws alone: those are the longest of all, and a picture stands for each)
     if (!key) {
       const next = isTime ? [...spared].find(isToBegin) : null;
       begin(next);
       return !!next;
     }
-    const made = waitedProgram(key), left = made && !onAsking.has(key) ? undrawn(key, null, true) : [];
+    const made = waitedProgram(key), left = made && !(onAsking.has(key) && key === 'displayHFastP') ? undrawn(key, null, true) : [];     // (what ∗238c alone draws with that one it waits for itself)
     if (left.length) { const turns = turnsOf(ctx.gl); if (!turns.busy()) { turns.add(left[0]); turns.busy(); } } else if (made || refused.has(key)) spared.delete(key);
     return true;
   }
@@ -640,7 +644,8 @@ export function installPrograms(ctx) {
     if (kind !== 'H' && kind !== 'E') return true;
     if (compilingCoreJobs.has(kind)) return false;
     const needed = corePending.filter((it) => it.kind === kind), use = useOf(piece), isKnown = found === use, left = [];
-    // (is this one with cusps after a plain one, or a view too deep for the display's short text? Then all three of the whole ones are waited for, and nothing else that would come under it. The picture before stands until they are there, as before any other surface)
+    // (is this one with cusps after a plain one, or a view too deep for the display's short text? Then all three of the whole ones are waited for, and nothing else that would come under it. The picture before stands until they are there, as before any other surface: for a second on a busy M4, and
+    //  for 1.6 to 2.3 with the solver of the cusps, whose twenty links the three stood behind. That comes under the picture, as after any other hyperbolic surface. Found by a reader before it went out, Thu 31 Dec 2026)
     const isWhole = !isKnown && !needed.length && onAsking.size > 0 && needsWhole(piece);
     if (!isKnown) {
       // (what no first picture before had a use for, and this one has: a surface that keeps its places after ∗238c, and that one itself, which is drawn by the program of a picture that moves as it stands too, straight into the picture that is shown.
@@ -671,7 +676,7 @@ export function installPrograms(ctx) {
       onError: ended,
       onCancel: ended,
     }));
-    awaitCusps(piece);
+    if (!isWhole) awaitCusps(piece);
     return false;
   }
 

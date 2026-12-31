@@ -283,7 +283,7 @@ function watchDisplay(gl) {
     const what = `${NAMES[prog.tag]}, ${prog.facts?.has('uCuspCount') || prog.facts?.has('uChildDyeRes') ? 'short' : 'whole'}`;
     if (clipped && isOne) ahead.push(what); else used.add(what);
   });
-  return { take() { const now = { used: [...used].sort(), ahead: ahead.splice(0) }; used.clear(); return now; } };
+  return { sofar: () => ahead, take() { const now = { used: [...used].sort(), ahead: ahead.splice(0) }; used.clear(); return now; } };
 }
 const isWhole = (what) => what.endsWith('whole');
 
@@ -330,6 +330,38 @@ test('who zooms into a plain picture has the whole texts drawn with once the han
       v.frames(4, { zoom: 1 }); await new Promise((ok) => setTimeout(ok, 500)); v.frames(80); seen.take();
       v.frames(6, { move: true }); v.frames(4);
       assert.deepEqual([seen.take().used.filter(isWhole), v.events.refused], [[], []], `${name}, zoomed out again: a plain picture once more`);
+    } finally { v.restore(); }
+  }
+});
+
+/** Another surface is put on, and how many pictures pass until it has its own: the one before stands meanwhile. (Its programs are made between two pictures.) */
+async function pictureOf(v, put) {
+  v.put(put);
+  for (let n = 0; n < 60; n++) { if (v.frames(1)[0].drew) return n; await new Promise((ok) => setTimeout(ok, 0)); }
+  return 60;
+}
+// (found by a reader before it went out, Thu 31 Dec 2026: that press waited for the twenty links of the cusps' solver too, for the three stood behind those, and the picture before stood for 1.6 to 2.3 s on a busy M4 in WebKit. Before there were short texts it stood for nothing)
+test('the first surface with cusps after a plain one waits for the display\'s three whole texts, and not for the solver of its cusps; and for nothing where the list of the surfaces was open before', async () => {
+  const ALL = ['at rest, whole', 'for the shutter, whole', 'places, whole'];
+  for (const print of ['jets', 'fluid']) for (const pictures of [0, 1, 40]) {
+    const v = visit(), seen = watchDisplay(v.gl), begun = [], link = v.gl.linkProgram, name = `${print}, the list open for ${pictures} pictures`;
+    let made = 0;
+    try {
+      v.at.print = print;
+      await v.open('*642', 'disc', { load: true });
+      v.frames(90); seen.take();
+      if (pictures) { v.at.near = 'surfaces'; holds(`${name}, a hand at it`, v.frames(pictures), { still: true, window: true }); v.at.near = ''; }
+      const atList = seen.take().ahead.filter(isWhole).sort();
+      made = atList.length;
+      v.gl.linkProgram = (p) => { begun.push(made + seen.sofar().filter(isWhole).length); link(p); };
+      const n = await pictureOf(v, { sig: '23∞', chart: 'disc', print }), { ahead } = seen.take();
+      assert.deepEqual([...new Set([...atList, ...ahead.filter(isWhole)])].sort(), ALL, name);
+      assert.ok(begun.length > 0 && begun.every((after) => after >= ALL.length), `${name}: the solver is begun behind the three: ${begun.join()}`);
+      assert.ok(pictures === 40 ? atList.length === 3 && n === 0 : n < 30, `${name}: there after ${n} pictures`);
+      // (what is left of the three comes under it, unasked: the places as its own lowest level has them, where no cusp is shown. In the Fluid nothing does)
+      v.frames(120); v.frames(6, { move: true });
+      const { used, ahead: later } = seen.take(), isDue = print === 'jets' && !pictures;
+      assert.deepEqual([used.includes(ALL[1]), used.filter((what) => !isWhole(what)), later.filter((what) => what !== ALL[2]), later.length <= 1 && (later.length === 1 || !isDue), v.events.refused], [true, [], [], true, []], `${name}: ${used.join('; ')} | ${later.join('; ')}`);
     } finally { v.restore(); }
   }
 });
