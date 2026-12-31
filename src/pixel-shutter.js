@@ -141,8 +141,8 @@ function longerBefore(step, was, real) {
  */
 export function softTail(args, step, was, part, shutter) {
   const px = step.most * part, span = Math.min(args.W, args.H);
-  // (a step on another kind of surface is no way that this picture came)
-  if (was?.kind !== step.kind || !(softEnd(px, shutter, Infinity, span) > 0)) return NO_END;
+  // (a step on another kind of surface is no way that this picture came, nor is one of a flat picture on its ball where this is none)
+  if (was?.kind !== step.kind || !was.turn !== !step.turn || !(softEnd(px, shutter, Infinity, span) > 0)) return NO_END;
   const zoomed = zoomBefore(step, was, [0.5 * args.W, 0.5 * args.H]), isZoom = Math.max(step.zoomPx, was.zoomPx) > ZOOM_COUNTS * step.most;
   if (isZoom && !(zoomed > 0)) return NO_END;
   const real = surfaceStep(args, poseBefore(step.from, was)), longer = longerBefore(step, was, real), soft = softEnd(px, shutter, longer * step.far + zoomed, span);
