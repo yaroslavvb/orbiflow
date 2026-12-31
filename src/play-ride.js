@@ -12,8 +12,8 @@
 //   spin             E: a turn about the middle of a rosette
 //   axis             S: the axis the globe turns about, as it is seen; and E on Riemann's sphere, beside the t, the spin or
 //                    the orbit that it was on the plane
-//   kin, over        S: the kind of center that the way leads from and to, and what is left of the turn by which the ball is led over to it (play-ball.js); null
-//   about            S: the kind that the dial is about along any other way: that of the center nearest to the middle as Play set out (kinOf, play-ball.js)
+//   kin, over        the kind of center that the way of a dot leads from and to, and what is left of the way over to it: of a turn of the ball (play-ball.js), or of a motion of the plane (play-onto.js); null
+//   about            the kind that the dial is about along any other way: S, that of the center nearest to the middle as Play set out (kinOf, play-ball.js); H and E, where the way leads by none, as somebody first looked (play-way-angle.js, dialCenter)
 // and of what it goes along:
 //   sense            1, or -1 the other way about (horo, orbit and spin; else F, t or axis is turned round itself)
 //   len              how far it is until the pattern stands as it stood; 0 where it never does, or nobody has looked

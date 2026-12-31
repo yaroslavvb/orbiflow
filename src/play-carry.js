@@ -180,7 +180,8 @@ export function createPlayCarry({ deps, state, view }) {
   const ballPathNow = (q, path) => (typeof path.dir === 'number' && !q.over ? numberOf(q, path, q.pan ? sheetOf(deps.getSphereChart()) : null) : path.dir);
 
   function leaveView(q, m) {
-    const { path } = state, dir = m.kind === 'S' ? ballPathNow(q, path) : pathNow(q, m, path);
+    // (a dot that has just been pressed has yet to be taken: while a hand is at the picture, or what that threw runs on)
+    const { path } = state, dir = q.resync && !q.steered ? path.dir : m.kind === 'S' ? ballPathNow(q, path) : pathNow(q, m, path);
     if (dir !== path.dir) state.path = { ...path, dir };
     if (m.kind === 'E' && q.axis) {
       const rv = riemannViewOf();

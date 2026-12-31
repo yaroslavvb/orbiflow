@@ -34,9 +34,11 @@ export function createPlayResync({ deps, state, view, weaves, cusps, meters, lin
   // A short drag can finish while the old approach is still braking. Finish
   // that change of velocity before starting another from the new location.
   const atRest = (q, disc) => !(q.coast && q.why === 'hand') && !(deps.page.hand.slideUntil > performance.now()) && !handOn(disc);
+  /** (Another path is taken at once, but for a dot of the dial while a hand holds the picture: from where that leaves it, it is led over to the dot's way) */
+  const isTime = (q, disc) => (q.why !== 'path' ? atRest(q, disc) : !(state.isPressed && typeof state.path.dir === 'number' && handOn(disc)));
 
   function resync(q, now) {
-    if (!q.resync || !(q.why === 'path' || atRest(q, now.disc))) return;
+    if (!q.resync || !isTime(q, now.disc)) return;
     q.resync = false;
     const { m, isUhp, uhpAngle } = now, why = q.why || 'numbers';
     const prevDirDeg = why === 'hand' ? computePlayDirDeg(q, m.kind) : null;

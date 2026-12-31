@@ -3,6 +3,7 @@
 //   stopPlay()           the ride ends, or the wait for it. Outside a frame the repaint is left for the next one (deps.deferStop)
 //   flushPendingStop()   what a stop left is done now: before the next frame, and before anything else that Play does
 //   clearPlay()          Play is put down and nothing is told: for a move of the page, which takes it up again after that (page-places.js), or for another surface
+//   stillPicture(but)    whatever else moved the picture, a throw or a glide, has done with it: Play sets out, or takes another way. but: 'zoom', that goes on
 
 import { inv } from './hyp.js';
 import { scale3 } from './gl-math.js';
@@ -16,6 +17,13 @@ export function createPlayStop({ deps, state, view, meters, carryPlay, syncGo })
   const { playViewKey, playPoseSig, standsAt } = view;
   const repaint = () => { deps.refreshPreview(); deps.fluidMarkDirty(); deps.markDirty2(); };
   const writeAddress = () => { if (deps.deferAddress) deps.deferAddress(); else deps.address(); };
+
+  /** (A zoom goes on under a turn that is tapped: the mark may be tapped again in the middle of one) */
+  function stillPicture(but = null) {
+    deps.clearGlide();
+    deps.unslide();
+    deps.getDisc()?.stop(but);
+  }
 
   function flushPendingStop() {
     const fn = state.pendingStop;
@@ -88,5 +96,5 @@ export function createPlayStop({ deps, state, view, meters, carryPlay, syncGo })
     Object.assign(state, { pendingStop: null, play: null, held: null, lastStoppedLine: null });
   }
 
-  return { stopPlay, flushPendingStop, clearPlay };
+  return { stopPlay, flushPendingStop, clearPlay, stillPicture };
 }

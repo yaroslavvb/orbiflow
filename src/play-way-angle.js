@@ -4,6 +4,7 @@
 //   lineAtAngle(m, deg, baseLine)    baseLine: the page's own line, for a frieze, which has one heading and its reverse
 //   lineOfDot(m, deg, c)             on the disc and on a plane: the way of a dot of the dial that is pressed now, from the center c that the dial is about, to which the picture is led over (play-onto.js). null: the angle leads to no next center
 //   lineBack(m, line)                the closed line of a ride or of a stop that a hand has moved aside, led back to the middle; null: it is there, or closes nowhere
+//   leadsPast(m, line)               does a line of the disc go by beside the center that the dial is about? So may one that lies there by the number of an address, or by none
 //   dialCenter(m)                    that center; null: the dial is about the middle
 //   horoUp(angle, sense)             the half-plane's horocycles about its own point at infinity: level on the screen
 
@@ -56,7 +57,7 @@ export function createWayAngle({ deps, state, view, weaves, picks }) {
     let best = null, isDot = false;
     for (const d of weaves.hypLineDirs(m)) {
       if (!(d.t[0] * ux + d.t[1] * uy >= COS_NEAR)) continue;
-      isDot = true;                                                          // (the dial has one there, for a line that runs beside the middle it may be: play-dial.js)
+      isDot = true;                                                          // (with a center in the middle the dial has one there, for a line that runs beside that it may be: play-dial.js)
       if (d.d > NEAR) continue;
       if (!best || d.d < best.d - 1e-6 || (Math.abs(d.d - best.d) <= 1e-6 && d.len < best.len)) best = d;
     }
@@ -141,5 +142,10 @@ export function createWayAngle({ deps, state, view, weaves, picks }) {
     return over ? { ...line, over } : null;
   }
 
-  return { lineAtAngle, lineOfDot, lineBack, dialCenter };
+  function leadsPast(m, { Fi }) {
+    const c = m.kind === 'H' && Fi ? dialCenter(m) : null;
+    return !!c && Math.abs(apply(Fi, c.p)[1]) > 1e-4 * c.p[2];
+  }
+
+  return { lineAtAngle, lineOfDot, lineBack, leadsPast, dialCenter };
 }

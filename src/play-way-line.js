@@ -30,7 +30,7 @@ function normVec3(v) {
 export function createWayLine({ deps, state, view, weaves, picks, goLine, getTcBase, buildOrbifoldWays }) {
   const { riemannViewOf, onBall, onInverted } = view;
   const { cachedGeodesicPeriod, pickMirrorLine, pickOrbitTarget, pickCutTarget, glideNear } = picks;
-  const { lineAtAngle, lineOfDot, lineBack, dialCenter } = createWayAngle({ deps, state, view, weaves, picks });
+  const { lineAtAngle, lineOfDot, lineBack, leadsPast, dialCenter } = createWayAngle({ deps, state, view, weaves, picks });
   const onHalfPlane = (m) => m.kind === 'H' && isHalfPlane(deps.page.view.chartKind);
 
   /** The line of a path's way or angle (play-path.js, parseWayDir). baseLine: the page's own. Null where the way is none of this surface's. */
@@ -194,5 +194,5 @@ export function createWayLine({ deps, state, view, weaves, picks, goLine, getTcB
     return riemannizeLine(applied, deps.page.view.m);
   };
 
-  return { pathCtx, riemannizeLine, lineNow, lineOfPress, lineBack, dialCenter };
+  return { pathCtx, riemannizeLine, lineNow, lineOfPress, lineBack, leadsPast, dialCenter };
 }

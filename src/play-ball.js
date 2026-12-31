@@ -3,9 +3,9 @@
 // His notes of Sun 27 Dec 2026, of ∗642: "when I center on the six center, my little wheel there, should let me go to the … Should have all the other six centers" (20:23), and "I select the dot to go to the next six center … I want every time I
 // switch, it switches from one to another, and they both bloom in the center of the screen" (20:27). Until Tue 29 Dec the dial of a ball had the eight points of the compass alone, which lead over a center by chance.
 //
-// The dial is about the center that is nearest to the middle. Where that does not stand in the middle a press leads the ball over, by and by, until the way runs through that, as in Orbiflow Mini. The
-// hyperbolic disc has another rule, the lines that pass near the middle, along which the centers go by beside it. All the ways of 22n, ∗22n and 2∗n lie on one circle, so they would have no such dot in six of seven turns of the ball, nor as they open;
-// and each press that comes a moment after a flower has gone by would have the next ones pass the middle a little farther off.
+// The dial is about the center that is nearest to the middle. Where that does not stand in the middle a press leads the ball over, by and by, until the way runs through that, as in Orbiflow Mini, and since Wed 30 Dec 2026 on the disc and on a plane too (play-onto.js). Until then the dial
+// had the lines there that pass near the middle, along which the centers go by beside it. That would not do for a ball: all the ways of 22n, ∗22n and 2∗n lie on one circle, so they would have no such dot in six of seven turns of it, nor as they open; and each press that comes a moment after
+// a flower has gone by would have the next ones pass the middle a little farther off.
 //
 //   waysHere(m, kin)            those of the center nearest to the middle; of the nearest of the kind `kin`, where one is named
 //   wayOfAngle(m, deg, kin)     the one that an angle of the path means; null: straight that way from the middle

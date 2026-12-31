@@ -58,8 +58,8 @@ export function createPlayController(deps) {
   const picks = createWayPicks({ deps, view, weaves, getTcBase });
   const { buildOrbifoldWays, pathWays } = createPlayWays({ deps, view, weaves, getTcBase });
   const { wayMatrix, placeMatrix, wayPlace, wayTarget, mirrorWay } = createWayMatrix({ deps, picks, getTcBase, buildOrbifoldWays });
-  const { pathCtx, riemannizeLine, lineNow, lineOfPress, lineBack, dialCenter } = createWayLine({ deps, state, view, weaves, picks, goLine, getTcBase, buildOrbifoldWays });
-  const { pathLineTicks, pathTicks, ownDir, activeDir, pathDial } = createPlayDial({ deps, state, view, weaves, goLine, lineNow, dialCenter });
+  const { pathCtx, riemannizeLine, lineNow, lineOfPress, lineBack, leadsPast, dialCenter } = createWayLine({ deps, state, view, weaves, picks, goLine, getTcBase, buildOrbifoldWays });
+  const { pathLineTicks, pathTicks, ownDir, activeDir, pathDial } = createPlayDial({ deps, state, view, weaves, goLine, lineNow, lineOfPress, dialCenter });
   const meters = createPlayMeters({ deps }), { watchMotion, finishMotion, measureMotion } = meters;
   const { ownStep, ride, carryTurn, reframe, carryPlay, leaveView } = createPlayCarry({ deps, state, view });
   const { syncPaneRebase, lapFrom, relap, lapView } = createPlayLaps({ deps });
@@ -74,9 +74,9 @@ export function createPlayController(deps) {
   const seen = () => { const m = deps.page.view.m; return !!m && m.kind !== 'B' && deps.isShown2() && !deps.page.layout.decomposing && !(deps.isCovered && deps.isCovered()); };
   const canPlay = () => !deps.isStill() && seen();
   const { syncAnimPause, syncGo, setPrintPaused, togglePrintPaused, isPrintPaused, restAsleep } = createPlayKeys({ deps, isOn, isAimed: () => state.path.dir !== null });
-  const { stopPlay, flushPendingStop, clearPlay } = createPlayStop({ deps, state, view, meters, carryPlay, syncGo });
-  const { getPath, setPath, aimAgain, asChosen } = createSetPath({ deps, state, view, pathCtx, seen, lineBack, lapFrom, flushPendingStop, syncGo });
-  const { goOn, playAt } = createPlayStart({ deps, state, view, cusps, meters, isOn, canPlay, stopPlay, lineNow, lineOfPress, lineAsTold, riemannizeLine, applyUhpLeadToPlay, syncGo });
+  const { stopPlay, flushPendingStop, clearPlay, stillPicture } = createPlayStop({ deps, state, view, meters, carryPlay, syncGo });
+  const { getPath, setPath, aimAgain, asChosen } = createSetPath({ deps, state, view, pathCtx, seen, lineOfPress, lineBack, leadsPast, lapFrom, flushPendingStop, stillPicture, syncGo });
+  const { goOn, playAt } = createPlayStart({ deps, state, view, cusps, meters, isOn, canPlay, stopPlay, stillPicture, lineNow, lineOfPress, lineAsTold, riemannizeLine, applyUhpLeadToPlay, syncGo });
 
   /**
    * The path's `line` as an address tells it (play-told.js): the copy of it that goes that way, or the very line there, `isItself`. (By three numbers alone, as Orbiflow Mini writes them, an angle says enough in the hyperbolic plane and on a ball; and where nobody has chosen a way
@@ -106,7 +106,7 @@ export function createPlayController(deps) {
     if (state.lastPlayHeading) state.lastPlayHeading.hadDrag = true;
     state.lastStoppedLine = state.told = null;
     const q = state.play;
-    if (!q) return;
+    if (!q) { state.isPressed = false; return; }                             // (Reload has brought the picture home, and a hand has it elsewhere before Play sets out)
     q.hadDrag = true;
     if (q.kind !== 'go') { stopPlay(); return; }
     const m = deps.page.view.m;

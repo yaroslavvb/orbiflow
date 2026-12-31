@@ -5,10 +5,10 @@ import { exactRate, normPath, pathCan } from './play-path.js';
 import { reversed } from './play-keep.js';
 import { inv } from './hyp.js';
 import { computePlayDirDeg } from './play-meters.js';
-import { letGoSwipe } from './play-swipe.js';
+import { letGoSwipe, takeActiveSwipe } from './play-swipe.js';
 import { goingSlide, slideOf } from './play-state.js';
 
-export function createSetPath({ deps, state, view, pathCtx, seen, lineBack, lapFrom, flushPendingStop, syncGo }) {
+export function createSetPath({ deps, state, view, pathCtx, seen, lineOfPress, lineBack, leadsPast, lapFrom, flushPendingStop, stillPicture, syncGo }) {
   const getPath = () => ({ rate: state.path.rate, dir: state.path.dir });
 
   /** A hyperbolic line turned round: the same line, gone along the other way. → { F, Fi } */
@@ -18,6 +18,9 @@ export function createSetPath({ deps, state, view, pathCtx, seen, lineBack, lapF
   function setPath(p, quiet = false) {
     const next = normPath(p);
     state.told = p?.way ? { way: p.way, isItself: !!p.isItself } : null;
+    // (an address tells an angle too, and that means the line which lies there: a link goes where it went. A pace hands back the angle that is there)
+    if (next.dir !== state.path.dir) Object.assign(state, { chosen: { dir: next.dir, isPressed: !quiet }, isPressed: true });
+    if (quiet) state.isPressed = false;
     if (next.rate === state.path.rate && next.dir === state.path.dir) return false;
     // (what of a path changes the line itself: its sense, where the picture can be turned round, and the selected
     // direction/trajectory. A pace alone is the same line gone along faster or slower.)
@@ -25,11 +28,8 @@ export function createSetPath({ deps, state, view, pathCtx, seen, lineBack, lapF
     const prevRate = state.path.rate;
     const turned = (can.reverse || (deps.page.view.m?.kind === 'H' && isHalfPlane(deps.page.view.chartKind) && next.dir !== null)) && (next.rate < 0) !== (prevRate < 0);
     const aimed = can.dir && next.dir !== state.path.dir;
-    if (next.dir !== state.path.dir) state.chosen = next.dir;                // (a pace hands back the angle that is there)
     state.path = next;
-    // (an address tells an angle too, and that means the line which lies there: a link goes where it went)
-    if (aimed || quiet) state.isPressed = aimed && !quiet;
-    // The line of a stop (a hyperbolic surface's) is kept: turned round where the path now goes the other way.
+    // The line of a stop is kept: a hyperbolic one turned round where the path now goes the other way.
     // Until Wed 9 Dec 2026 any change of the path let it go, and so did every pace but the page's own (goOn): at
     // four times, or after the pace's slider had been touched, 433 set out another way at each press. His note of
     // Tue 8 Dec 2026, 13:35: "Every time I press play and stop, it starts scrolling in a different direction".
@@ -81,6 +81,10 @@ export function createSetPath({ deps, state, view, pathCtx, seen, lineBack, lapF
         q.lead = null;
         q.blend = null;
         q.coast = null;
+        // (a picture that a flick has thrown runs on no farther, as where Play sets out: the way is taken from where he saw it. Nor does Play turn into the way of that flick any more, or is judged by it. Until Wed 30 Dec 2026 a dot that was pressed meanwhile was let go of for that way on the planes
+        // and on a ball, and on the disc the picture ran on from the line)
+        if (!deps.getDisc()?.hasHand()) stillPicture();
+        if (q.activeSwipe) takeActiveSwipe(q);
         letGoSwipe(q);
         q.slipped = false;
         q.plan = null;
@@ -94,14 +98,15 @@ export function createSetPath({ deps, state, view, pathCtx, seen, lineBack, lapF
 
   /**
    * The dot of the dial that Play goes by is pressed again. A ball that a hand has moved aside is led back to its way then (play-ball.js); and one that went straight by a point of the compass takes the way from center to center that lies there by now, whose larger dot was
-   * meant: they have one number. So it does where it had stopped. And so is the disc and a plane (play-onto.js). Any other picture is on its line.
+   * meant: they have one number. So it does where it had stopped. And so is the disc and a plane (play-onto.js), also by the number of an address, which means the line that lies there or straight on: pressed, the dot means the way from center to center. Any other picture is on its line.
    */
   function aimAgain() {
     const q = goingSlide(state), m = deps.page.view.m;
     if (m?.kind === 'H' || m?.kind === 'E') {
-      const was = q ? !q.resync && !q.over && !q.steered && q : view.lineStopped(m), back = was && lineBack(m, was);
-      if (!back) return;
-      if (q) { Object.assign(q, { over: back.over, plan: null, anchor: null }); view.forgetLegs(q); deps.request(); } else state.lastStoppedLine.line = back;
+      if (q && (q.resync || q.over || q.steered)) return;
+      const was = q ?? view.lineStopped(m), back = was && lineBack(m, was);
+      if (back && q) { Object.assign(q, { over: back.over, plan: null, anchor: null }); view.forgetLegs(q); deps.request(); } else if (back) state.lastStoppedLine.line = back;
+      else if (!was || leadsPast(m, was)) pressAgain(q, m);
       return;
     }
     if (!q && m?.kind === 'S') { if (!state.stoppedWay?.line.kin) state.stoppedWay = null; state.lastStoppedLine = null; }
@@ -110,8 +115,18 @@ export function createSetPath({ deps, state, view, pathCtx, seen, lineBack, lapF
     deps.request();
   }
 
-  /** Reload has brought the view home, or a place of its list to the middle (page-places.js): from there Play goes by the angle that he chose, a way from center to center, say, and not by what a hand had made of it. */
-  function asChosen() { state.path = { ...state.path, dir: state.chosen }; }
+  /** The path's angle is a dot of the dial from now on, pressed as if for the first time: at rest for the slide that sets out next. */
+  function pressAgain(q, m) {
+    Object.assign(state, { chosen: { dir: state.path.dir, isPressed: true }, isPressed: true });
+    if (!q) state.lastStoppedLine = null;
+    else if (lineOfPress()) { goAlong(q, m, false, true); deps.request(); } else state.isPressed = false;
+  }
+
+  /**
+   * Reload has brought the view home, or a place of its list to the middle (page-places.js): from there Play goes by the angle that he chose, a way from center to center, say, and not by what a hand had made of it. A dot that he pressed leads the picture over from there as it did when it was
+   * pressed: its number alone means a line that lies near the middle, and at home on 237 that is none for eight of its twenty dots.
+   */
+  function asChosen() { const { dir, isPressed } = state.chosen; state.path = { ...state.path, dir }; state.isPressed = isPressed; }
 
   return { getPath, setPath, aimAgain, asChosen };
 }

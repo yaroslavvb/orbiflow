@@ -80,3 +80,64 @@ test('nor after a hand: Play goes on the way of a swipe over a plane, along a li
   }
   assert.ok(rides > 85, `${rides} rides`);
 });
+
+test('a dot that he pressed leads from center to center after Reload too: each of the dial\'s at home, over the catalogue, goes by the same legs from there; at rest the dot that is lit says so', () => {
+  // (by its number alone, as an address has it, 400 of the 904 went straight on by the pixels, where 198 lead to no center however they are pressed)
+  const seen = { dots: 0, inStep: 0, atRest: 0 };
+  for (const sig of PLANES) for (const [i, dir] of createPlayRig(sig).ctrl.pathLineTicks().entries()) {
+    if (i % 5 !== sig.length % 5) continue;
+    const rig = createPlayRig(sig), { ctrl } = rig; press(rig, dir); rig.run(1); const first = legsOf(rig); rig.run(240); seen.dots++;
+    if (i % 2) rig.drag({ turn: 0.6, far: 0.2, way: 2 });
+    rig.goHome(); rig.run(1); assert.equal(legsOf(rig), first, `${sig}, the dot at ${dir}: after Reload`); if (first) seen.inStep++;
+    // (with Play off: Reload, the card, and then Play's key)
+    if (i % 2 || !first) continue;
+    ctrl.stopPlay(); rig.goHome(); const { tickPoints, lit } = ctrl.pathDial(), dot = tickPoints.find(({ deg }) => deg === (lit ?? dir)); ctrl.toggleByHand(); rig.run(1); const q = ctrl.getPlay();
+    const at = computePlayDirDeg({ kind: 'go', ...q, ...(q.over?.to && { F: q.over.to, Fi: undefined }) }, rig.m.kind); assert.ok(legsOf(rig) === first && dot && apart(dot.angle, at) < 0.6, `${sig}, the dot at ${dir}, set going from rest: ${JSON.stringify(dot)} was lit, and it goes at ${at}`); seen.atRest++;
+  }
+  assert.ok(seen.dots > 140 && seen.inStep > 100 && seen.atRest > 50, JSON.stringify(seen));
+});
+
+test('a hand that has moved the picture after Reload has it there: Play sets out by the angle alone, and is led nowhere; and an address goes where it went', () => {
+  for (const [sig, dir] of [['237', 200], ['442', 45], ['3333', 105]]) {
+    const rig = createPlayRig(sig), { ctrl } = rig; press(rig, dir); rig.run(60); ctrl.stopPlay(); rig.goHome(); rig.drag({ far: 0.3, way: 1 }); ctrl.toggleByHand(); assert.equal(ctrl.getPlay().over, null, `${sig} ${dir}: after a hand`);
+    const other = createPlayRig(sig); other.ctrl.setPath({ rate: 1, dir }, true); other.ctrl.goOn(true); other.run(60); other.goHome(); assert.equal(other.ctrl.getPlay().over, null, `${sig} ${dir}: by an address, and Reload`);
+  }
+});
+
+test('the dot that is lit is no dead press: on a page that an address opened, at rest and as Play goes, it leads from center to center as it does pressed for the first time', () => {
+  const seen = { rides: 0, straight: 0 }, roll = lot(7), isH = ({ m }) => m.kind === 'H';
+  for (const [sig, id] of [['*642', 'k0'], ['3333', 'f0'], ['732', 'f0'], ['*237', 'k2'], ['*542', 'k0'], ['442', 'f0'], ['2222', 'f0'], ['*632', 'f0'], ['333', 'f0']]) for (const isOn of [false, true]) for (let n = 0; n < 3; n++) {
+    // (the middle stands beside a center, by less than to any other)
+    const make = (seed) => { const rig = createPlayRig(sig); bring(rig.m, kindsOf(rig.m).find((x) => x.id === id).p); rig.drag({ far: 0.12 + 0.1 * n, way: seed }); return rig; }, way = 6 * roll(), a = make(way), b = make(way), dots = b.ctrl.pathLineTicks(), dir = dots[Math.floor(dots.length * roll())];
+    a.ctrl.setPath({ rate: 1, dir }, true);
+    // (as Play goes by the number alone it may be on a way from center to center of another kind, which the dial is about then)
+    if (isOn) { a.ctrl.goOn(true); a.run(20); if (isH(a) && a.ctrl.getPlay().len > 0) continue; }
+    // (and the picture may have come so far by then that the dot is none of the center's that is nearest)
+    const { tickPoints, lit } = a.ctrl.pathDial(), dot = tickPoints.find(({ deg }) => deg === (lit ?? dir)); if (!dot?.line) continue;
+    press(a, dir); a.run(1); press(b, dir); b.run(1); const what = `${sig}, ${dir}, ${isOn ? 'as Play goes' : 'at rest'}, ${n}`; if (!legsOf(b)) continue;
+    if (isOn) { assert.ok(legsOf(a), `${what}: it goes from one center to the next`); if (isH(a)) seen.straight++; } else assert.equal(legsOf(a), legsOf(b), what); seen.rides++;
+    a.run(190); if (!a.ctrl.getPlay().kin) continue; const far = beside(a); assert.ok(far.length === 3 && far.every((d) => d < 1e-3), `${what}: ${told(far)}`);
+  }
+  assert.ok(seen.rides > 33 && seen.straight > 3, JSON.stringify(seen));
+});
+
+/** The dot that is lit, as the card has it (path-dial.js, reading). */
+const litOf = ({ ctrl }) => { const { ticks, tickPoints, lit } = ctrl.pathDial(), { dir } = ctrl.getPath(), at = lit ?? ticks.reduce((best, x) => (apart(x, dir) < apart(best, dir) ? x : best)); return tickPoints.find(({ deg }) => deg === at); };
+
+test('a dot that is pressed while the picture still runs on from a flick stills it, as any start of Play does, and is taken from there, not the way of the flick: on the planes, on a ball and on the disc', () => {
+  // (on the planes and on a ball Play turned into the way of the flick, and the pressed dot was let go of; on the disc the picture ran on from the line, and the centers went by up to two units beside the middle)
+  for (const [sig, id] of [['442', 'f0'], ['*632', 'f0'], ['2222', 'f0'], ['*532', 'f0'], ['432', 'f0'], ['*642', 'k0'], ['3333', 'f0'], ['732', 'f0'], ['2*i', null]]) for (const at of [40, 160, 290]) {
+    const flips = [], rig = createPlayRig(sig, { deps: { onPlayDirFlip: (d) => flips.push(d) } }), { m, ctrl } = rig; if (id) bring(m, kindsOf(m).find((x) => x.id === id).p); ctrl.setPath({ rate: 1, dir: ctrl.pathLineTicks()[0] }, true); ctrl.goOn(true); rig.run(60); const a = (at * Math.PI) / 180; rig.flick([Math.cos(a), Math.sin(a)], false);
+    const dots = ctrl.pathLineTicks().filter((d) => d !== ctrl.getPath().dir), dir = dots[at % dots.length], what = `${sig}, flicked to ${at}, the dot at ${dir}`; press(rig, dir); rig.rest(0.5); assert.equal(ctrl.getPath().dir, dir, `${what}: as it is pressed`);
+    rig.run(230); assert.ok(ctrl.getPath().dir === dir && !ctrl.getPlay().steered && apart(goes(rig), litOf(rig).angle) < 0.8, `${what}: it goes at ${goes(rig)}, and the path has ${ctrl.getPath().dir}`);
+    if (m.kind !== 'S' && id) { const far = beside(rig); assert.ok(far.length === 3 && far.every((d) => d < 1e-3), `${what}: ${told(far)}`); }
+    assert.deepEqual(flips, [], `${what}: and the page counts no way that Play did not take from the hand`);
+  }
+});
+
+test('and while a hand holds the picture it waits for that: from where the hand leaves it, it is led over to the way of the dot', () => {
+  for (const sig of ['442', '*632', '2222', '333']) for (const at of [40, 160, 290]) {
+    const rig = createPlayRig(sig), { m, ctrl } = rig; bring(m, kindsOf(m).find((x) => x.id === 'f0').p); ctrl.setPath({ rate: 1, dir: ctrl.pathLineTicks()[0] }, true); ctrl.goOn(true); rig.run(60); const dots = ctrl.pathLineTicks().filter((d) => d !== ctrl.getPath().dir), dir = dots[at % dots.length];
+    rig.drag({ far: 0.4, way: at, meanwhile: () => press(rig, dir) }); const { over, t } = ctrl.getPlay(); assert.ok(Math.abs(over.aside[0] * t[0] + over.aside[1] * t[1]) < 0.1, `${sig}, the dot at ${dir}: it goes over the shortest way, ${over.aside}`); rig.run(230); const far = beside(rig); assert.ok(ctrl.getPath().dir === dir && far.length === 3 && far.every((d) => d < 1e-3), `${sig}, the dot at ${dir}: ${told(far)}`);
+  }
+});

@@ -15,7 +15,7 @@ import { tiltOf } from './play-view.js';
 import { straightRim } from './chart-kinds.js';
 import { kinOf } from './play-ball.js';
 
-export function createPlayStart({ deps, state, view, cusps, meters, isOn, canPlay, stopPlay, lineNow, lineOfPress, lineAsTold, riemannizeLine, applyUhpLeadToPlay, syncGo }) {
+export function createPlayStart({ deps, state, view, cusps, meters, isOn, canPlay, stopPlay, stillPicture, lineNow, lineOfPress, lineAsTold, riemannizeLine, applyUhpLeadToPlay, syncGo }) {
   const { playViewKey, playPoseSig, riemannViewOf, goSpeed } = view;
 
   function goOn(on = !isOn(), until = Infinity, speed = 0) {
@@ -50,14 +50,6 @@ export function createPlayStart({ deps, state, view, cusps, meters, isOn, canPla
     deps.address();
     deps.request();
     return true;
-  }
-
-  /** Whatever else moved the picture has done with it. (But a zoom goes on under a turn that is tapped: the mark may be tapped again in the middle of one.) */
-  function stillPicture(but = null) {
-    deps.clearGlide();
-    deps.unslide();
-    const disc = deps.getDisc();
-    if (disc) disc.stop(but);
   }
 
   /** The path's line, on the copy of it that an address tells: for the first ride after that, while no hand has moved the picture. */

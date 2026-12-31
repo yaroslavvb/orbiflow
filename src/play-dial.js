@@ -47,9 +47,11 @@ function lineStops(dirs, always) {
   return { lineTicks, ticks, tickPoints: ticks.map((deg) => ({ deg, angle: byDeg.has(deg) ? byDeg.get(deg) : deg, line: byDeg.has(deg) })) };
 }
 
-export function createPlayDial({ deps, state, view, weaves, goLine, lineNow, dialCenter }) {
+export function createPlayDial({ deps, state, view, weaves, goLine, lineNow, lineOfPress, dialCenter }) {
   const { playViewKey, playPoseSig } = view, { pathDirs, hypLineDirs } = weaves;
   let dialCache = { key: '', stops: null }, kept = { key: '', stops: null };
+  /** What Play goes along, or would if it set out now (play-start.js). */
+  const lineHere = () => { const q = goingSlide(state); return q && !q.resync ? q : view.lineStopped(deps.page.view.m) ?? lineOfPress() ?? lineNow(); };
 
   function stopsOf(m) {
     const chartKind = deps.page.view.chartKind;
@@ -96,9 +98,9 @@ export function createPlayDial({ deps, state, view, weaves, goLine, lineNow, dia
 
   /** The path's own number as Play goes by it now, or would: a larger dot where it leads from center to center on a ball, or along a closed line. Null: the path has none. */
   function pathStop() {
-    const { dir, rate } = state.path, q = goingSlide(state), sense = Math.sign(rate), { kind } = deps.page.view.m;
+    const { dir, rate } = state.path, sense = Math.sign(rate), { kind } = deps.page.view.m;
     if (typeof dir !== 'number') return null;
-    const line = q && !q.resync ? q : view.lineStopped(deps.page.view.m) ?? lineNow(), angle = !line ? null : kind === 'S' ? headingOf(line) : onScreen(computePlayDirDeg({ kind: 'go', ...line, ...(line.over?.to && { F: line.over.to, Fi: inv(line.over.to) }) }, kind));
+    const line = lineHere(), angle = !line ? null : kind === 'S' ? headingOf(line) : onScreen(computePlayDirDeg({ kind: 'go', ...line, ...(line.over?.to && { F: line.over.to, Fi: inv(line.over.to) }) }, kind));
     return angle === null ? null : { deg: dir, angle: (angle + (sense < 0 ? 540 : 360)) % 360, line: kind !== 'S' ? line.len > 0 : line.legs ? !!line.legs.list : !!line.kin, axis: line.axis && scale3(line.axis, sense) };
   }
 
@@ -114,7 +116,7 @@ export function createPlayDial({ deps, state, view, weaves, goLine, lineNow, dia
   function stopsNow() {
     const m = deps.page.view.m;
     if (!m || m.kind === 'B') return plainStops([]);
-    const q = goingSlide(state), key = `${playViewKey(m)}|${playPoseSig(m)}|${turnOf(deps)}|${state.path.dir}|${state.path.rate < 0}|${!!q && !q.resync}`;
+    const q = goingSlide(state), key = `${playViewKey(m)}|${playPoseSig(m)}|${turnOf(deps)}|${state.path.dir}|${state.path.rate < 0}|${!!q && !q.resync}|${state.isPressed}`;
     if (dialCache.key !== key) dialCache = { key, stops: stopsOf(m) };
     return dialCache.stops;
   }
@@ -125,10 +127,7 @@ export function createPlayDial({ deps, state, view, weaves, goLine, lineNow, dia
 
   /** Which way the page's own line goes, in degrees; and which way the slide does, or would. */
   const ownDir = () => onScreen(computePlayDirDeg({ kind: 'go', ...goLine() }, deps.page.view.m?.kind));
-  const activeDir = () => {
-    const q = goingSlide(state);
-    return onScreen(computePlayDirDeg({ kind: 'go', ...(q && !q.resync ? q : view.lineStopped(deps.page.view.m) ?? lineNow()) }, deps.page.view.m?.kind));
-  };
+  const activeDir = () => onScreen(computePlayDirDeg({ kind: 'go', ...lineHere() }, deps.page.view.m?.kind));
 
   function pathDial() {
     const { ticks, lineTicks, tickPoints, lit } = stopsNow(), active = activeDir(), q = goingSlide(state);

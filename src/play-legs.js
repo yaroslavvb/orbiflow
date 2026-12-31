@@ -266,7 +266,8 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
   }
   function sincePlace(q, p) {
     const L = q?.legs;
-    if (!L?.list || L.end === undefined || !(q.F || q.t)) return null;
+    // (nor since a hand has moved the picture along its way: how much of that is left is told anew once it lets go)
+    if (!L?.list || L.end === undefined || L.isOld || !(q.F || q.t)) return null;
     const { way, time } = L.list[L.k], left = L.end - q.done, { rest } = standOf(L, left, L.rate), to = wayTo(q, p), isAt = (x) => Math.abs(to - x) < MIDDLE;
     const isPast = isAt(left - way) || (!isAt(left) && way - left < left);
     return { secs: isPast ? time - rest : -rest, isIt: isAt(isPast ? left - way : left) };
