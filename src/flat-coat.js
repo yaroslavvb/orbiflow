@@ -12,6 +12,7 @@
 //
 // So once nothing moves the print is painted a few times more, each time a part of that picture from nearer by, as the parts of an open tile are (open-picture.js, finerParts), and they are laid side by side in one picture that has as many px
 // either way as the shape shows there. Its px go to the way that is drawn out: ∗2222 at 5 takes 2.2 million of them, where the square has 4.2. Under a slider, as the print runs and as the shape opens it is the one picture, as before.
+// (The donut and the strip of ∗∗ wear one picture closed and open, and so they open in the sharp one)
 // (Found Wed 30 Dec 2026: the ends of the stones on the donut at a Length of 5 went over 60 to 90 px, beside a Pattern where they were an edge. The shapes of the hyperbolic plane have sharp pictures since Tue 22 Dec: fine-coat.js)
 //
 //   planOf({ mesh, view, lie, scale, size, whole })   -> { box, wide, high, parts, soft, was }, or null where the one picture is as sharp as the screen

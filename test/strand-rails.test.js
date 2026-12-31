@@ -18,7 +18,8 @@ import { PLANES } from '../src/three-planes.js';
 import { RAIL } from '../src/drawing-lines.js';
 import { createFigureMesh } from '../src/gl3-figure.js';
 import { openShape, makeSome } from '../src/open-unfold.js';
-import { REACHES, outOfOpen, strandsOnRims } from '../src/strand-rails.js';
+import { createRailPass } from '../src/open-rims.js';
+import { REACHES, besideStrands, outOfOpen, strandsOnRims } from '../src/strand-rails.js';
 
 const TH = { front: [0.42, 0.74, 0.7], back: [0.88, 0.78, 0.52], ink: [0.93, 0.93, 0.95], hi: [1, 0.84, 0.25], cut: [0.2, 0.7, 0.7], mirror: [0.9, 0.2, 0.2] };
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -221,6 +222,31 @@ test('a shape that opens has its rails beside its strands from the first move on
     }
   }
   assert.ok(lines >= 6, `${lines} lines`);
+});
+
+test('a rail goes by the strand that is there now, and with it the dash of a cut along it, and what the stage lays as the shape opens', () => {
+  // (each is asked for a strand, for one that has half of the way out, and for the first again: what was reckoned for the one before is not kept)
+  const s = shapeOf('*332'), on = strandsOnRims(s.sheet, s.strands), half = { word: 'half', much: (e) => 0.5 * on.much(e) }, asked = [on, half, on], says = [1, 0.5, 1];
+  const most = (now, was) => now.reduce((far, p, i) => Math.max(far, off(p, was[i])), 0) / ((REACHES - 1) * RAIL), near = (v, w) => assert.ok(Math.abs(v - w) < 0.02, `${v.toFixed(3)} of the way out, for ${w}`);
+  const [line] = s.rims, sheet = { pos: Float32Array.from({ length: 3 * s.uv.length / 2 }, (_, i) => s.place(Math.floor(i / 3))[i % 3]), tri: s.tri };
+  asked.forEach((by, i) => near(most(besideStrands(line, sheet, by), line.points), says[i]));
+  // (a dash along the rim, told in the shape's own frame: body-lit.js, railsNow)
+  const { r, u, e } = standing(s.record), own = line.points.map((p) => [r, u, e].map((a) => dot(a, p))), dashOf = (beside) => {
+    const fig = createFigureMesh(), rings = []; fig.clear();
+    fig.lay({ pieces: [{ shape: 'model', model: s.record.id }] }, { selected: new Set(['c1']) }, TH, { cuff: 0, coarse: false, printed: { ...s.record, figure: { size: 1, dashes: () => [], arcs: () => [{ c: 1, along: true, lines: [own] }] } }, beside, tubeLines: [] });
+    for (let i = 0; i + 8 <= fig.pn; i++) if (TH.hi.every((v, c) => Math.abs(fig.pverts[12 * i + 6 + c] - v) < 1e-5)) { rings.push([0, 1, 2].map((d) => (fig.pverts[12 * i + d] + fig.pverts[12 * (i + 4) + d]) / 2)); i += 7; }
+    return rings;
+  }, straight = dashOf(null);
+  assert.ok(straight.length > 20);
+  asked.forEach((by, i) => near(most(dashOf(by), straight), says[i]));
+  // (the pass that lays the rails of a shape on its way open, on a card that keeps what it is sent)
+  while (makeSome(s.m, 1000));
+  const open = openShape(s.m, s.record, true), sent = [], gl = new Proxy({}, { get: (_, k) => (k === 'bufferData' ? (at, data) => { if (data instanceof Float32Array) sent.push(data.slice()); } : /^[A-Z_]+$/.test(k) ? k : () => ({})) });
+  const wide = strandsOnRims({ kappa: open.kappa ?? 0, home: open.home, uv: open.uv, tri: open.tri }, s.strands), mesh = open.mesh.at(0.4), draw = createRailPass(gl);
+  for (const beside of [null, wide, { word: 'half', much: (e) => 0.5 * wide.much(e) }, wide]) draw(open.rails, mesh, 0.4, RAIL, 0, [1, 0, 0], 0, false, beside);
+  // (the middle of each ring of eight)
+  const at = (list) => Array.from({ length: list.length / 96 }, (_, i) => [0, 1, 2].map((d) => (list[96 * i + d] + list[96 * i + 48 + d]) / 2)), [flat, ...its] = sent.map(at);
+  assert.equal(its.length, 3); its.forEach((now, i) => near(most(now, flat), says[i]));
 });
 
 test('the class of the weave that runs through two places is one that the Pattern draws there', () => {

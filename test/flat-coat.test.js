@@ -52,7 +52,7 @@ function stand(sig, { kind = 'pebbles', dec = false, len = null, tw = null, size
   const m = makeModel(sig); if (len) setLen(m, 'len', len); if (tw) setTw(m, 'len', tw);
   const page = { view: { m, chartKind: 'plane', patZoom: 1 }, print: { kind, cut: 'own', torusMode: 'paint' }, layout: { decomposing: dec, mainTab: 'surface' }, pane: {} };
   const [w, h] = size, box = { left: 0, top: 0, width: w, height: h }, layer = { id: 'c2', width: w, height: h, hidden: false, classList: { contains: () => false }, getBoundingClientRect: () => box, getContext: () => ({ save() {}, restore() {}, resetTransform() {}, clearRect() { layer.isEmptied = false; } }) }, slot = { style: { setProperty() {} } };
-  const now = { zoom: 1, chart: '', finer: 1 }, told = { frames: [], tiles: 0, parts: [], worn: null, apart: [], busy: false, larger: null, figure };
+  const now = { zoom: 1, chart: '', finer: 1, dark: true }, told = { frames: [], tiles: 0, parts: [], worn: null, apart: [], busy: false, larger: null, figure };
   const disc = { cellScale: 1, whole: 0, cover: 0, get scaleE() { return flatFit(w, h, disc) * now.zoom; }, setChart: (c) => { now.chart = c; }, setZoom: (z) => { now.zoom = z; }, setPart: (finer = 1) => { now.finer = finer; }, putAside() {}, invalidateSize() {}, placed: () => ({ off: [0, 0], deep: null }) };
   const stage = {
     setTorusUnfold: (f) => { told.frames.push(f); }, setSkin() {}, setFine() {}, keepLast() {}, recolour() {}, card: () => card, side: () => Math.min(w, h), figurePx: () => told.figure, eye: () => [0, 0, 1],
@@ -63,7 +63,7 @@ function stand(sig, { kind = 'pebbles', dec = false, len = null, tw = null, size
   // (as page-loop.js has it: the Pattern once more, as the stage is laid for it, seen from where it is to be seen)
   // (and the card has the strands: the 2D canvas is emptied for each picture, and has nothing on it)
   const drawApart = (plain) => { layer.isEmptied = true; print.through(() => { told.apart.push({ plain, view: m.st.view, zoom: now.zoom, finer: now.finer, scaleE: disc.scaleE, pen: print.px(), strands: print.inStrands() }); }, (draw) => draw()); return true; };
-  print = createTorusPrint({ stage, stage2: { querySelectorAll: () => [layer], querySelector: () => null, getBoundingClientRect: () => box, parentElement: slot }, disc, page, isDark: () => true, drawApart, busy: () => told.busy });
+  print = createTorusPrint({ stage, stage2: { querySelectorAll: () => [layer], querySelector: () => null, getBoundingClientRect: () => box, parentElement: slot }, disc, page, isDark: () => now.dark, drawApart, busy: () => told.busy });
   if (dec) giveFigure(m, createBodyFigure(m));
   print.reset('paint', 1); print.paint(true);
   return { m, page, print, told, now, layer, frame: () => told.frames.at(-1), coat: () => print.fine().flat, least: Math.min(w, h) };
@@ -118,6 +118,14 @@ test('what is painted at each place of the sharp picture is what the shape reads
   assert.ok(looked > 40, `${looked} shapes`);
 });
 
+/** All of each part's place in the sharp picture is within what is painted for it, `size` px either way. */
+function isWithin(plan, size, name) {
+  for (const { rect: [, , w, h], to: [a, b, c, d, x0, y0] } of plan.parts) for (const [x, y] of [[0, 0], [w, 0], [0, h], [w, h]]) {
+    const det = a * d - b * c, px = [(d * (x - x0) - c * (y - y0)) / det, (a * (y - y0) - b * (x - x0)) / det];
+    assert.ok(px.every((v) => v > 0 && v < size), `${name}: painted ${size} px, and laid from ${px.map((v) => v.toFixed(0))}`);
+  }
+}
+
 test('at rest no px of it lies over more of the screen than a sharp picture\'s does, on each of his screens; and more is not asked of the card than of a hyperbolic shape', () => {
   // (px of the screen in the figure's radius, and the picture's side: laptop, iPad, iPad upright, phone)
   const said = [];
@@ -129,9 +137,15 @@ test('at rest no px of it lies over more of the screen than a sharp picture\'s d
     said.push([screen, k, len, plan]);
     const name = `${screen}, ${k} at ${len ?? 'home'}: ${plan.was.toFixed(1)} → ${plan.soft.toFixed(1)}, ${plan.parts.length} parts, ${plan.wide} by ${plan.high}`;
     assert.ok(plan.parts.length <= paints && plan.wide * plan.high <= 1.01 * most && Math.max(plan.wide, plan.high) <= 8192, name);
+    // (and each part has all of its place in the sharp picture within what is painted for it, however the repeat lies there)
+    isWithin(plan, size, name);
     // (sharp, or as near to that as so much lets it be: a donut of 5 has thirty times as many px round its tube as the one picture gives it)
     assert.ok(plan.soft < 1.1 * SHARP || (plan.soft < 0.62 * plan.was && plan.soft < (k === 'xx' ? 9 : 5.5)), name);
   }
+  // (and of a repeat that lies aslant, as no surface has it yet: the parts are painted turned with it)
+  const long = makeModel('o'); setLen(long, 'len', 3);
+  const aslant = planOf({ mesh: torusSheet(long, torusCell(long, 'pebbles')).mesh.at(1), view: [1, 0, 0, 0, 1, 0, 0, 0, 1], lie: [0.66, -0.3, 0.36, 0.55], scale: 860, size: 2048, whole: true });
+  assert.ok(aslant.parts.length > 2 && Math.abs(aslant.parts[0].turn) > 0.4); isWithin(aslant, 2048, 'aslant');
   const soft = (k, len) => said.filter(([, x, l]) => x === k && l === len).map(([, , , p]) => p.soft), all = said.map(([, , , p]) => p.soft).sort((a, b) => a - b);
   assert.ok(said.length > 150 && all[Math.floor(all.length / 2)] < 1.6, `${said.length}, the middle one ${all[Math.floor(all.length / 2)].toFixed(2)}`);
   assert.ok(soft('*2222', 5).every((v) => v < 1.5), `∗2222 at 5: ${soft('*2222', 5).map((v) => v.toFixed(2))}`);
@@ -186,6 +200,8 @@ test('under the scissors a press that chooses an end leaves the sharp picture on
   ({ tiles } = told); n = told.apart.length;
   for (let i = 0; i < 6; i++) { s.print.paint(true); for (let j = 0; j < 50; j++) { go(1); assert.ok(on()); } }
   assert.equal(told.apart.slice(n).filter(({ finer }) => finer > 1).length, 0, 'the page alone, once a second: it stays, and nothing is painted for it'); go(60); assert.ok(on()); assert.ok(told.apart.length > n);
+  // (and as the page goes from dark to light it goes with it, and does not stand in the old colours until the next rest)
+  ({ tiles } = told); go(1); s.page.hand = { lastInputAt: performance.now() }; s.now.dark = false; go(1); s.print.paint(true); assert.ok(!on() && told.tiles === tiles + 1); go(60); assert.ok(on());
   // (and in another print it goes at once)
   s.page.print.kind = 'pebbles'; s.print.reset('paint', 1, true); s.print.paint(true); assert.ok(!on()); go(60); assert.ok(on());
   // (each time the small pane has its picture back, a strand in the colours that the Pattern has)

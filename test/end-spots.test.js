@@ -78,11 +78,11 @@ function mesh({ S, N, feats, record }, ...on) {
 /** The points of the mesh in the colour of what is chosen. */
 const lit = (fig) => { const out = []; for (let i = 0; i < fig.pn; i++) if (TH.hi.every((v, c) => Math.abs(fig.pverts[12 * i + 6 + c] - v) < 1e-5)) out.push([fig.pverts[12 * i], fig.pverts[12 * i + 1], fig.pverts[12 * i + 2]]); return out; };
 const DOC = { document: { createElement: () => ({ style: {}, className: '', textContent: '', insertAdjacentHTML() {}, remove() {} }) }, requestAnimationFrame: () => 1 };
-/** The names on it, for an eye: what a tap on each means, by its key, and the corners' own places. */
+/** The names on it, for an eye: what a tap on each means, by its key, the corners' own places, and which are lit. */
 function namesOn({ S, N, feats }, at, ...on) {
-  const names = createFigureNames({ style: {}, appendChild() {} }, FOV), D = deco(feats, ...on);
+  const told = [], names = createFigureNames({ style: {}, appendChild(el) { told.push(el); } }, FOV), D = deco(feats, ...on);
   names.look(at.cam, at.rectW, at.rectH); names.tell(N, D, S.radius, N.shade?.() ?? null); names.place(false);
-  return { boxes: names.boxes(() => ({ left: 0, top: 0 })), corners: names.corners(N, D).flat() };
+  return { boxes: names.boxes(() => ({ left: 0, top: 0 })), corners: names.corners(N, D).flat(), lit: told.filter((el) => /\bis-on\b/.test(el.className)).map((el) => el.textContent) };
 }
 /** What a tap means, as the page's chosen ends have it (page-stage.js, endOf). */
 const meant = (e) => (!e ? null : keyOf(e.f !== undefined ? { f: e.f } : e.k !== undefined && e.kind !== 'cross' ? { k: e.k } : e.s !== undefined ? { c: e.c, s: e.s } : { c: e.c }));
@@ -121,6 +121,26 @@ test('and each is seen as the shape opens, in a pane as high as that of any of h
       for (const x of shape.feats) if (!seen.has(keyOf(x.end)) && x.kind !== 'corner') dead.push(`${k}: ${x.name}, ${id}`);
     }
     assert.deepEqual(dead, []);
+  } finally { page.restore(); }
+});
+
+test('the name of an end that is chosen is lit, and no other; and it stands clear of the rail that it names', () => {
+  const page = swapGlobals(DOC); let rails = 0;
+  try {
+    for (const k of CLASS) for (const plain of [false, true]) {
+      const shape = shown(k, plain), at = eyeOn(shape.S, HOME_EYE.az, HOME_EYE.el, [1345, 1082]); if (figureOf(shape.m)) continue;
+      const { boxes, lit } = namesOn(shape, at); assert.deepEqual(lit, [], k);
+      for (const x of shape.feats) if (boxes.some((b) => meant(b.end) === keyOf(x.end))) assert.deepEqual(namesOn(shape, at, keyOf(x.end)).lit, [x.name], `${k}${plain ? ' plain' : ''}`);
+      // (with no room for the rail, which is some 9 px thick on his laptop either way of its line, the name stood on the red)
+      const { pverts: P, pn } = mesh(shape);
+      for (const q of shape.N.pieces.flatMap(endSpots)) {
+        const b = boxes.find((o) => meant(o.end) === q.on); if (!q.name || !b || !q.lines.some((l) => l.rail)) continue;
+        const mid = [(b.left + b.right) / 2, (b.top + b.bottom) / 2], on = [];
+        for (let i = 0; i < pn; i++) if (TH.mirror.every((v, c) => Math.abs(P[12 * i + 6 + c] - v) < 1e-5)) { const s = at.project([P[12 * i], P[12 * i + 1], P[12 * i + 2]]); if (Math.abs(s.x - mid[0]) < (b.right - b.left) / 2 - 3 && Math.abs(s.y - mid[1]) < 6) on.push(s); }
+        assert.equal(on.length, 0, `${k}${plain ? ' plain' : ''}: the name of ${q.key} stands on its rail`); rails++;
+      }
+    }
+    assert.ok(rails > 15, `${rails} rails`);
   } finally { page.restore(); }
 });
 
@@ -196,7 +216,7 @@ test('the light, the name and the tap of an end are where the pattern has it: �
 });
 
 test('a tap on the rim, or beside it by a finger\'s width, is the end wherever the rim is seen, and where the shape hides it it is not', () => {
-  let taps = 0, hid = 0;
+  let taps = 0, hid = 0, wide = 0;
   for (const k of CLASS) for (const plain of [false, true]) {
     const shape = shown(k, plain);
     if (figureOf(shape.m)) continue;
@@ -216,18 +236,20 @@ test('a tap on the rim, or beside it by a finger\'s width, is the end wherever t
           // (past the figure's outline, away from its middle)
           const c = at.project(shape.S.centre ?? [0, 0, 0]), l = Math.hypot(s.x - c.x, s.y - c.y) || 1, x = s.x + (10 * (s.x - c.x)) / l, y = s.y + (10 * (s.y - c.y)) / l;
           assert.equal(tapAt(x, y, shape, at, fig, { touch: true }), q.on, `${k}: a finger 10 px beside ${q.key}`);
+          // (and as far from it as a finger may be, but where another end has paled there, which is meant wherever one sees it)
+          if (!shape.N.pieces.flatMap(endSpots).some((o) => o.key !== q.key && o.pale)) { assert.equal(tapAt(s.x + 2 * (x - s.x), s.y + 2 * (y - s.y), shape, at, fig, { touch: true }), q.on, `${k}: a finger 20 px beside ${q.key}`); wide++; }
           taps++;
         } else hid++;
       }
     }
   }
-  assert.ok(taps > 900 && hid > 60, `${taps} places of rims that are seen, ${hid} that are not`);
+  assert.ok(taps > 900 && hid > 60 && wide > 300, `${taps} places of rims that are seen, ${hid} that are not; ${wide} with a finger far from them`);
 });
 
-test('a click anywhere on the red of a rail is its mirror, in the Weave too, where the rail stands beside its line, and on a shape that has been brought nearer', () => {
+test('a click anywhere on the red of a rail is its mirror, in the Weave too, where the rail stands beside its line, and on a shape that has been brought nearer; and its light goes round it there', () => {
   // (by its line alone, 14 px about that, up to a third of the rail was dead to a click in the Weave on his laptop, and three times nearer up to three fifths of it in any print. Thu 31 Dec 2026, before it was live)
   // (and of a shape that is cut, whose mirrors have their taps from the sheet that ends at them: a quarter of the red was dead there, and in the Weave up to two thirds)
-  let clicks = 0, moved = 0;
+  let clicks = 0, moved = 0, round = 0;
   const CUT = ['o*', '***', '333*', '23*', 'o**'];
   for (const k of [...CLASS, ...CUT]) {
     const shape = shown(k), { S, N, feats, record, m } = shape, isCut = !!figureOf(m), own = isCut ? figureOf(m).mirrors(m).map(({ key, rail }) => ({ on: key, lines: [{ ...rail, rail: true }] })) : N.pieces.flatMap(endSpots); if (!record || isCut !== CUT.includes(k) || !own.some((q) => q.lines.some((l) => l.rail))) continue;
@@ -249,9 +271,41 @@ test('a click anywhere on the red of a rail is its mirror, in the Weave too, whe
         clicks++; if (on) moved++; if (!rail) dead.push(`${x.toFixed(0)},${y.toFixed(0)}: ${says}`);
       }
       assert.ok(dead.length < 0.01 * clicks && dead.length < 4, `${k}${on ? ' in the Weave' : ''}, ${zoom} times nearer: ${dead.length} places of the red, the first ${dead.slice(0, 3).join(' ')}`);
+      // (and the light of a mirror that is chosen goes round its rail, wherever that lies)
+      if (zoom === 1 && !isCut) for (const q of own) {
+        const chosen = createFigureMesh(), rails = q.lines.filter((l) => l.rail).map((l) => ({ points: fig.aside(l), closed: l.closed })); if (!rails.length) continue;
+        chosen.clear(); chosen.lay(S, deco(feats, q.on), TH, { cuff: 1, coarse: false, printed: record, beside: on, tubeLines: [] });
+        const V = chosen.pverts, rings = []; for (let i = 0; i < chosen.pn; i++) if (TH.hi.every((v, c) => Math.abs(V[12 * i + 6 + c] - v) < 1e-5)) rings.push(i);
+        for (let j = 0; j < rings.length; j += 56) { const a = rings[j], mid = [0, 1, 2].map((c) => (V[12 * a + c] + V[12 * (a + 4) + c]) / 2), far = Math.min(...rails.map((l) => offPath(l, mid))); assert.ok(far < 0.003, `${k}${on ? ' in the Weave' : ''}: the light of ${q.on} is ${far.toFixed(3)} beside its rail`); round++; }
+      }
     }
   }
-  assert.ok(clicks > 1500 && moved > 600, `${clicks} clicks, ${moved} of them on rails beside a strand`);
+  assert.ok(clicks > 1500 && moved > 600 && round > 150, `${clicks} clicks, ${moved} of them on rails beside a strand; ${round} rings of light`);
+});
+
+test('where an end that runs on has paled a tap is that end too, and in the band of a cross-cap it is the cross-cap, wherever none of their lines is near', () => {
+  const count = { pale: 0, round: 0 };
+  for (const k of CLASS) for (const plain of [false, true]) {
+    const shape = shown(k, plain); if (figureOf(shape.m)) continue;
+    const fig = mesh(shape), spots = shape.N.pieces.flatMap(endSpots);
+    for (const [az, el] of EYES.slice(0, 4)) {
+      const at = eyeOn(shape.S, az, el), met = (way) => meetsFirst(at.cam.eye, way, { at: fig.pverts, stride: 12, corners: fig.pidx, n: fig.piSolid, balls: fig.balls });
+      const lines = spots.flatMap((q) => q.lines.map(({ points, closed }) => ({ closed, seen: points.map(at.project) })));
+      const near = (x, y) => Math.min(...lines.map(({ closed, seen }) => offPath({ points: seen.map((s) => [s.x, s.y, 0]), closed }, [x, y, 0])));
+      const ask = (q, w, kind) => {
+        const s = at.project(w); if (near(s.x, s.y) < 20) return;
+        assert.equal(tapAt(s.x, s.y, shape, at, fig), q.on, `${k}${plain ? ' plain' : ''} from ${az.toFixed(1)}, ${el}: ${kind} of ${q.key}`); count[kind]++;
+      };
+      for (const q of spots) {
+        for (let r = 1; r < (q.pale?.length ?? 0); r++) for (let i = 1; i < q.pale[r].length; i += 3) {
+          const w = [0, 1, 2].map((c) => (q.pale[r - 1][i - 1][c] + q.pale[r - 1][i][c] + q.pale[r][i - 1][c] + q.pale[r][i][c]) / 4), way = sub(w, at.cam.eye), long = Math.hypot(...way);
+          if (met(way.map((v) => v / long)) > long - 0.06) ask(q, w, 'pale');
+        }
+        if (q.round) for (const [a, b] of [[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]]) ask(q, q.round.at.map((v, c) => v + q.round.wide * (a * at.cam.r[c] + b * at.cam.u[c])), 'round');
+      }
+    }
+  }
+  assert.ok(count.pale > 2000 && count.round > 100, JSON.stringify(count));
 });
 
 test('between the two rims of ∗∗ a tap means neither, and in the mouth of a rim it means that rim, as on 22∗', () => {
