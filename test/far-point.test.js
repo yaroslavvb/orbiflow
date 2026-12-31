@@ -176,7 +176,29 @@ test('a ball of a drawing goes over the far point with nothing of it on the pict
   }
   // (away from there it is laid as ever: where its middle is, as large as the map has a length there)
   for (const map of MAPS) { const PM = withFar(wayTo(1.4)), { G, dots: [[x, y, px]] } = dotsOf(map, PM, 1, false, (ink) => ink.dot(PM, q, null, r, '#fff', 1)), o = [0, 0, 0, 0]; carrier({ kind: 'S', sphereChart: map, sphereGeom: () => G }, 'S').put(PM, q, o); assert.ok(Math.abs(x - o[0]) + Math.abs(y - o[1]) + Math.abs(px - r * o[2]) < 1e-3, map); }
-  // (nor does the way that a spoke went, with that point inside of it, fill the picture)
-  const wedge = [[0.1, 0.1], [0.1, -0.1], [-0.1, -0.1], [-0.1, 0.1]].map(([u, v]) => unit([u, v, 1]));
-  for (const map of MAPS) for (const byChip of [false, true]) { const over = (far) => { const PM = withFar(far); return dotsOf(map, PM, 1, byChip, (ink) => ink.wedge(PM, ...wedge, '#fff', 1)).tris.length; }; assert.deepEqual([over([0, 0, 1]) > 0, over([0, 0, -1]) > 0], [false, true], `${map}: a wedge over the far point, and one over the near one`); }
+  // (and by the far point a ball as large as one may be is the circle that the map has of it, from the one end of it to the other on the way out)
+  for (const far of [0.6, 0.8, 1.2]) for (const byChip of [false, true]) {
+    const PM = withFar(wayTo(far)), { G, dots: [[x, y, px]] } = dotsOf('stereo', PM, 1, byChip, (ink) => ink.dot(PM, q, null, 0.5, '#fff', 1)), out = Math.hypot(x - G.cx, y - G.cy), [near, end] = [far + 0.5, far - 0.5].map((d) => G.S / Math.tan(0.5 * d));
+    assert.ok(Math.abs(out - px - near) < 0.01 * G.S && Math.abs(out + px - end) < 0.01 * end, `a ball of 0.5 at ${far} from there: from ${(out - px).toFixed(0)} to ${(out + px).toFixed(0)} px, and the map has it from ${near.toFixed(0)} to ${end.toFixed(0)}`);
+  }
+  // (nor does the way that a spoke went, with that point inside of it, fill the picture: on the disc it is a line of ink along the rim)
+  const wedge = [[0.1, 0.1], [0.1, -0.1], [-0.1, -0.1], [-0.1, 0.1]].map(([u, v]) => unit([u, v, 1])), spots = Array.from({ length: 80 }, (_, i) => [W / 2 + 330 * Math.sqrt(i / 80) * Math.cos(2.4 * i), H / 2 + 330 * Math.sqrt(i / 80) * Math.sin(2.4 * i)]);
+  for (const map of MAPS) for (const byChip of [false, true]) { const over = (far) => { const PM = withFar(far), { tris } = dotsOf(map, PM, 1, byChip, (ink) => ink.wedge(PM, ...wedge, '#fff', 1)); return spots.filter(([x, y]) => tris.some((row) => isIn([row], x, y))).length; }; assert.deepEqual([over([0, 0, 1]) > 0, over([0, 0, -1]) > 0], [false, true], `${map}: a wedge over the far point, and one over the near one`); }
+});
+
+test('the way that a spoke went in a picture lies on the map where the ball has it, however long the spoke is, and wherever by it or in it the far point stands: none of it over the window', (t) => {
+  const page = swapGlobals({ Path2D: Path }); t.after(() => page.restore());
+  const hub = unit([0.2, -0.4, 0.8]), u = unit(cross(hub, [0, 0, 1])), v = cross(hub, u), on = (far, a) => hub.map((x, i) => Math.cos(far) * x + Math.sin(far) * (Math.cos(a) * u[i] + Math.sin(a) * v[i])), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const holds = ([a, b, c], p) => { const s = Math.sign(dot(cross(a, b), c)); return s * dot(cross(a, b), p) >= 0 && s * dot(cross(b, c), p) >= 0 && s * dot(cross(c, a), p) >= 0; };
+  for (const [map, zoom, most] of [['stereo', 1, 0.05], ['stereo', 0.35, 0.09], ['lambert', 1, 0.15]]) for (const byChip of [false, true]) {
+    let n = 0, off = 0; const G = sphereChartGeom(map, W, H, [0, 0], zoom), back = (x, y) => unprojectSphere(G, x, y)?.p;
+    for (let k = 0; k < 60; k++) {
+      // (a wheel as wide as he may draw one, that turns fast; the far point anywhere from its middle to a little beyond its rim, in the wedge and to either side of it)
+      const long = [0.25, 0.5, 0.7, 0.9][k % 4], sweep = [0.08, 0.3, 0.5][k % 3], [b, c, d] = [0, 0.5, 1].map((f) => on(long, f * sweep)), PM = withFar(on(1.15 * long * ((k * 0.618034) % 1), sweep * (1.6 * ((k * 0.7548777) % 1) - 0.3)), k), { tris } = dotsOf(map, PM, zoom, byChip, (ink) => ink.wedge(PM, hub, b, c, d, '#fff', 1));
+      const is = (p) => holds([hub, b, c], p) || holds([hub, c, d], p), at = (x, y) => { const p = back(x, y); return p && is(turnBack(PM, p)); }; let here = 0, bad = 0;
+      for (let i = 0; i < 160; i++) { const x = W * ((i * 0.7548776662) % 1), y = H * ((i * 0.5698402910) % 1), want = at(x, y); if (want === undefined || want === null || [[4, 0], [-4, 0], [0, 4], [0, -4]].some(([a, b]) => at(x + a, y + b) !== want)) continue; here++; if (tris.some((row) => isIn([row], x, y)) !== want) bad++; }
+      n += here; off += bad; assert.ok(bad <= most * here, `${map} at ${zoom}, by the ${byChip ? 'chip' : 'canvas'}, a spoke of ${long} that went ${sweep}, the ${k}th: ${bad} of ${here} places are not as the ball has them`);
+    }
+    assert.ok(n > 3000 && off < 0.005 * n, `${map} at ${zoom}, by the ${byChip ? 'chip' : 'canvas'}: ${off} of ${n} places`);
+  }
 });

@@ -6,7 +6,6 @@ import { sheetCopies } from './sphere-chart.js';
 import { midPoint } from './draw-geom.js';
 import { createOutline } from './draw-outline.js';
 import { byColour } from './draw-prims-gl.js';
-import { turnTo } from './clocks-outline.js';
 
 const TAU = 2 * Math.PI;
 export const THIN_PX = 0.5;             // a stroke thinner than this is drawn this wide, and fainter
@@ -14,6 +13,7 @@ const SUB_PX = 14, SUB_RADIAL_PX = 5;   // a stretch longer than this on the scr
 const FLAT_PX = 0.2;                    // …unless its middle stands no farther than this from its chord's (see refine)
 const LONG_SWING = 0.2;                 // a stretch longer than this, a length of the surface, may swing in from its chord in a radial view by more than that is long, one shorter by a px at the most; and on a tube's ring it may go all the way round
 const FAR_WIDE = 0.05;                  // a line narrower than this, a length of the surface, is far beside the picture by the far point of a ball, however wide it is told there
+const WEDGE_PARTS = 8;                  // a wedge that goes by that point is laid in so many parts, from the wheel's middle to its rim
 const END_V = 7.5;                      // how far up and down Mercator's strip ink is laid, in its own units: a thousandth of a radian from its end
 /** A ball or a bead that is smaller than this in radius, px, is drawn this large, and as much fainter. */
 export const DOT_LEAST_PX = 0.6;
@@ -505,17 +505,28 @@ export function createDrawInk() {
     was.lists = sink.since(lay); was.prims += prims; was.balls += balls;
     laid.set(it, was);
   }
-  /** Does the run go round the far point of such a map? What it goes round there is all that lies outside of it, far beside the picture. */
-  function isRoundFar({ cx, cy, far }) {
-    if (!(Math.hypot(X[0] - cx, Y[0] - cy) > far)) return false;
-    let turned = 0;
-    for (let i = 0, way = (j) => Math.atan2(Y[j % nRun] - cy, X[j % nRun] - cx); i < nRun; i++) turned += turnTo(way(i), way(i + 1));
-    return Math.abs(turned) > Math.PI;
+  /** Does the way from the point a of the piece to b go round by the far point of a ball on such a map? Its middle stands a quarter of its chord or more beside that then, and the chord may lie across the window. */
+  function goesRound(PM, a, b) {
+    nRun = 0; place(PM, a); place(PM, midPoint(P.kind, a, b)); place(PM, b);
+    return !(OK[0] && OK[1] && OK[2]) || Math.hypot(2 * X[1] - X[0] - X[2], 2 * Y[1] - Y[0] - Y[2]) > 0.5 * Math.hypot(X[2] - X[0], Y[2] - Y[0]);
   }
-  /** The shape between four points of the piece through the copy PM: what a spoke swept. */
+  /**
+   * A wedge by that point: in parts along the spoke, but for those that the map tears there, as it tears a line. The one that holds the point is among these: on the map it is all that lies outside of it, far beside the picture.
+   * (By its four points alone a fast wheel's ink lay over up to all of the window for a picture, wherever a long spoke went over the point, until Thu 31 Dec 2026: 11 times in five seconds with one of 0.7 in radius on 222)
+   */
+  function wedgeInParts(PM, a, b, c, d, col, alpha) {
+    const far = tornAt(P), on = (p, f) => { const q = p.map((v, i) => a[i] + f * (v - a[i])), l = Math.hypot(...q); return q.map((v) => v / l); }, torn = (i, j = (i + 1) % nRun) => Math.abs(X[i] - X[j]) + Math.abs(Y[i] - Y[j]) > far;
+    for (let k = 0; k < WEDGE_PARTS; k++) {
+      const f0 = k / WEDGE_PARTS, f1 = (k + 1) / WEDGE_PARTS; nRun = 0;
+      for (const p of [on(b, f0), on(b, f1), ...(f1 < 1 ? [] : [c]), on(d, f1), on(d, f0)]) place(PM, p);
+      let isWhole = true; for (let i = 0; i < nRun; i++) isWhole &&= !torn(i);
+      if (isWhole) emitFill(col, alpha, 1, 0, 1, 0);
+    }
+  }
+  /** The shape between four points of the piece through the copy PM: what a spoke swept, from the wheel's middle a. */
   const wedge = (PM, a, b, c, d, col, alpha) => {
+    if (C.round && (goesRound(PM, a, b) || goesRound(PM, a, d))) { wedgeInParts(PM, a, b, c, d, col, alpha); return; }
     nRun = 0; place(PM, a); place(PM, b); place(PM, c); place(PM, d);
-    if (C.round && isRoundFar(C.round)) return;
     everywhere(P, (ax, bx, ay, by) => emitFill(col, alpha, ax, bx, ay, by));
   };
   const sizeAt = (PM, x) => { nRun = 0; return place(PM, x) && S[0] > 0 ? S[0] : 0; };
