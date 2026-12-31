@@ -7,7 +7,7 @@ import { bakeFold, setPlainCopy } from './fluid-gl-fold.js';
 import { acrossOf, rowsOf } from './fluid-sheets.js';
 import { sheetsOf } from './tc-inks.js';
 import { STARS } from './fluid-sparks-gl.js';
-import { ALL_ROWS, ROWS, pieceRows } from './fluid-piece-rows.js';
+import { ROWS, WHOLE, pieceRows } from './fluid-piece-rows.js';
 
 export function installGrids(ctx) {
   let wrapNowS = 0, wrapNowT = 0;                        // (how the fields are read past their sides, setSimWrap)
@@ -315,8 +315,9 @@ export function installGrids(ctx) {
   let rows = null, rowsFor = null;
   function blitRows(targetFbo, res, uRows) {
     if (rowsFor !== ctx.currentDomain) { rowsFor = ctx.currentDomain; rows = pieceRows(rowsFor); }
-    ctx.gl.uniform2fv(uRows, ctx.isLaid && ctx.worn > 0 ? rows : ALL_ROWS);
-    blit(targetFbo, res, res, 6 * ROWS);
+    const isWorn = ctx.isLaid && ctx.worn > 0;
+    ctx.gl.uniform2fv(uRows, isWorn ? rows : WHOLE);
+    blit(targetFbo, res, res, isWorn ? 6 * ROWS : 3);
   }
 
   Object.assign(ctx, {

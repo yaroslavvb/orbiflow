@@ -11,7 +11,9 @@ import { apply, dist, inv, mul, toDisc, tx } from '../src/hyp.js';
 import { ABOUT, buildFluidDomain, domainShapeKey, foldPoint, pieceAbout, picToDomMatrix } from '../src/fluid-domain.js';
 import { clipKleinDomain, isCompactExactArea } from '../src/fluid-domain-poly.js';
 import { buildJets, jetPackets } from '../src/jets.js';
-import { ROWS, pieceRows } from '../src/fluid-piece-rows.js';
+import { ROWS, ROWS_VS, WHOLE, pieceRows } from '../src/fluid-piece-rows.js';
+import { QUAD_VS } from '../src/gl-utils.js';
+import { shader } from './_glsl-card.js';
 import { goesOver } from '../src/fluid-loop-domain.js';
 import { createFluidLoop } from '../src/fluid-loop.js';
 import { chartGeom } from '../src/chart.js';
@@ -85,6 +87,17 @@ test('the rows that the ink is carried over have all of the piece, and what lies
   }
 });
 
+test('a pass over them covers just those rows, each by two triangles; and one over all of the grid is the one triangle that every other pass is', () => {
+  const vs = shader(ROWS_VS), quad = shader(QUAD_VS), at = (sh, n) => sh.run({ gl_VertexID: n }).gl_Position.slice(0, 2), pairs = (list) => Array.from({ length: list.length / 2 }, (_, k) => [list[2 * k], list[2 * k + 1]]);
+  const rows = pieceRows(aside('oo').piece); vs.set({ uRows: pairs(rows) });
+  for (let k = 0; k < ROWS; k++) {
+    const l = Array.from({ length: 6 }, (_, i) => at(vs, 6 * k + i)), [lo, hi] = [rows[2 * k], rows[2 * k + 1]].map((v) => 2 * v - 1), y0 = (2 * k) / ROWS - 1, y1 = (2 * (k + 1)) / ROWS - 1, area = ([a, b, c]) => Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2;
+    assert.ok(l.every(([x, y]) => (Math.abs(x - lo) < 1e-6 || Math.abs(x - hi) < 1e-6) && (Math.abs(y - y0) < 1e-6 || Math.abs(y - y1) < 1e-6)), `row ${k}: ${l}`);
+    assert.ok(Math.abs(area(l.slice(0, 3)) + area(l.slice(3)) - (hi - lo) * (y1 - y0)) < 1e-6 && new Set(l.map(String)).size === (hi > lo ? 4 : 2), `row ${k}: ${l}`);
+  }
+  vs.set({ uRows: Array.from({ length: ROWS }, (_, k) => (k ? pairs(rows)[k] : [...WHOLE])) }); for (let i = 0; i < 3; i++) assert.deepEqual(at(vs, i), at(quad, i), `corner ${i}`);
+});
+
 test('the jets are the surface\'s own: each at its place, as wide, of its ink and its name, on whichever piece they are laid', () => {
   for (const sig of SIGS) for (const far of [0.5, 1.1]) {
     const { model, own, piece } = aside(sig, far), a = buildJets(model, own), b = buildJets(model, piece), at = (d, q) => (d === own ? foldPoint(own, q).q : foldPoint(own, apply(piece.midInv, q)).q);
@@ -112,7 +125,7 @@ test('the ink goes over in one reading, from where it lies: nine places to a cel
       const there = go(own, piece, { worn: 2048 }), ink = there.find((d) => d.into.w === 2048);
       assert.ok(ink && ink.u.uParts === 3 && ink.units[ink.u.uSrc].w === cells, `${sig}: from ${cells} cells a side to 2048 at once`); assert.equal(there.filter((d) => d.into.w === 2048).length, 1, `${sig}: once`);
       const rows = f.stats(); assert.equal(rows.dyeRes, 2048, sig);
-      const read = { worn: 2048, wornWithin: [0.7, 0.7] }, isAll = (d) => d.u.uRows.every((v, i) => v === i % 2);
+      const read = { worn: 2048, wornWithin: [0.7, 0.7] }, isAll = (d) => d.u.uRows[0] === WHOLE[0];
       for (let i = 0; i < 20; i++) frame(piece, read); const worn = frame(piece, read).draws, carried = worn.filter((d) => d.u.uRows); assert.ok(carried.length >= 1 && carried.every((d) => d.into.w === 2048 && d.u.uRows.every((v, i) => Math.abs(v - pieceRows(piece)[i]) < 1e-6)), `${sig}: ${carried.length} passes go by its rows`); assert.ok(!isAll(carried[0]), sig);
       const back = go(piece, own, { worn: 0 }), had = back.find((d) => d.into.w === 1408); assert.ok(had && had.u.uParts === 3 && had.units[had.u.uSrc].w === 2048, `${sig}: and back, to 1408`);
       const pattern = frame(own); assert.equal(pattern.cells, 1408, `${sig}: the Pattern stays on them`);
