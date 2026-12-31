@@ -18,16 +18,19 @@
 //     record(model)            the shape for the printed pass, with the places the model has now
 //     cutAs(model)             its cuts are those the model shows: at once while it is closed, and else on their way
 //     after(before, model)     the model has been cut another way: the body goes on from where it is
-//     foresee(model, ends)     in steps: what `after` will ask for when the model as it stands is cut about these two ends. wordOf(model): what it is known by
+//     foresee(model, ends, over)  in steps: what `after` will ask for when the model as it stands is cut about these two ends. wordOf(model): what it is known by
 //     stand(apart, at)         how far the cuffs are out, 0 to 1, at that time: puts the points where they stand. true while a cut is on its way
-//     loopAbout(model, ends)   the loop that Cut would cut along, about two ends; none for fewer. choose(c): the cut whose card is chosen
+//     loopAbout(model, ends, over)  the loop that Cut would cut along, about two ends; none for fewer. choose(c): the cut whose card is chosen
+//     isOver(model, ends, eye) over: of the two ways round two ends (carve.js, Two ways) it is the other that is in sight, for an eye that way
+//     wound                    of a figure just made: how its print is wound about the model's cuts (body-chain.js, windBy), for the page to know it by from then on
 //     twists(c)                the beads of its open cuts, that stand off from each other by the Twist, and the line across the cut c while its Twist is under the hand (body-twist.js)
 //     copyWord(), lieOn(word)  under "Time + Color": which copy of the pattern it lies on, for an address
 //     whole(model)             in steps: its closed shape as Unfold opens it (open-unfold.js), and formOf(model): what that opening is known by
 
 import { apply, I3, inv, mul } from './hyp.js';
 import { asItStands, bodyAfter, bodyNext, bodyOf, fits, foundOn, isJoint, nearAlike, placeOn, placesOf, standOn, tieFor, tieTo, worthBy } from './body-map.js';
-import { arcsOn, cutBody, cutting, endAt, hitOn, loopOn, namesOn, numbersOn, shownCuts, spreading, spreadOf } from './body-cut.js';
+import { arcsOn, cutBody, cutting, endAt, facing, hitOn, loopOn, namesOn, numbersOn, shownCuts, spreading, spreadOf } from './body-cut.js';
+import { windAnew } from './body-chain.js';
 import { dressed } from './body-print.js';
 import { openedAs } from './body-open.js';
 import { coarse, dashed } from './body-draw.js';
@@ -49,6 +52,10 @@ import { makeUnfold, printedUnfold, turnIn } from './printed-unfold.js';
 const OPENS = 900;
 /** A tap means an end that lies so near, in the pattern; farther from all of them it means none. */
 const NEAR_END = 1.15;
+/** A loop is in sight where so much of it faces the eye (body-cut.js, facing). One round a tube that is looked at from the side has twice as much. */
+const SEEN = 0.15;
+/** And it is over the other side of the shape, and does not wind about it, where it is no longer there than so many times the first. (Two such are as long on the shape, whatever has been slid. The next way about P and S of 2223, which stand beside each other, is 2.7 times as long, and comes round between the two.) */
+const WINDS = 1.4;
 
 export const printedNow = (model, cell, hand = null) => figureOf(model)?.record(model, cell) ?? printedUnfold(model, cell, hand);
 /**
@@ -301,11 +308,21 @@ function* making(model, pause) {
     return cut.sides.filter((x) => open.includes(x.c)).map((x) => { const every = Math.max(1, Math.floor(x.rim.length / 48)); return { key: x.key, c: x.c, s: x.key.endsWith('-') ? 0 : x.key.endsWith('+') ? 1 : undefined, points: x.rim.filter((_, k) => k % every === 0).map((i) => [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]]) }; });
   }
   /** The loop that Cut would cut along, in dashes, each [[x, y, z], …]; [] where the page has no such cut. */
-  function loopAbout(now, ends) {
+  function loopAbout(now, ends, over = false) {
     tell(now);
-    const word = ends.length === 2 ? `${said}|${ends.map((e) => JSON.stringify(e)).join()}` : '';
-    if (word !== loopFor) { loopFor = word; loop = ends.length === 2 ? loopOn(cut, now, ends) : null; token = {}; if (m) m.body = token; }
+    const word = ends.length === 2 ? `${said}|${ends.map((e) => JSON.stringify(e)).join()}|${over}` : '';
+    if (word !== loopFor) { loopFor = word; loop = ends.length === 2 ? loopOn(cut, now, ends, over) : null; token = {}; if (m) m.body = token; }
     return loop;
+  }
+  /**
+   * Two ends that lie across from each other can be ringed over the front of the shape or over its back. Until Wed 30 Dec 2026 the page took the first of the two by its hexagons, whatever stood in front: on 2223 the loop about Q and S, both ways as
+   * long, was the one about P and R on the back, and with Cut nothing opened that he could see.
+   */
+  function isOver(now, ends, eye) {
+    const first = loopAbout(now, ends), one = first && facing(first, eye);
+    if (!first || one.seen >= SEEN) return false;
+    const other = loopAbout(now, ends, true), two = other && facing(other, eye);
+    return !!other && two.seen > Math.max(SEEN, 2 * one.seen) && two.long < WINDS * one.long;
   }
   /** Those dashes where the pieces stand now. */
   function dashes() {
@@ -336,12 +353,12 @@ function* making(model, pause) {
    * mesh is cut along each of its lines: a tenth to half a second, that a press of Cut had to wait for.
    */
   let ahead = null;
-  function* foresee(model, [a, b]) {
+  function* foresee(model, [a, b], over = false) {
     const before = still(model), now = { ...before }, from = wordOf(before), pause = createRest(), of = body;
-    try { doCut(now, a, b); } catch { return null; }
+    try { doCut(now, a, b, over); } catch { return null; }
     // (a cut that was there and not shown is one line more in the mesh, of the body as it is)
     const to = wordOf(now), stay = open.filter((c) => now.st.cuts[c]), cuts = union(stay, shownCuts(now.st)), same = fits(of, now);
-    if ((ahead?.of === of && ahead.from === from && ahead.to === to) || (same && cuts.every((c) => cut.cuts.includes(c)))) return null;
+    if (foreseen(before, now) || (same && cuts.every((c) => cut.cuts.includes(c)))) return null;
     yield;
     const next = same ? of : yield* bodyNext(of, before, now, pause);
     if (!next) return null;
@@ -363,7 +380,7 @@ function* making(model, pause) {
     if (had || !fits(body, now)) {
       const next = had ? had.body : bodyAfter(body, before, now);
       if (!next) return false;
-      if (next !== body) { body = next; bodies++; }
+      if (next !== body) { body = next; bodies++; if (body.afresh) windAnew(now.st, body.wound); }
       cut = ahead = null;
       if (had) use(had.made, had.spreads);
     }
@@ -373,7 +390,7 @@ function* making(model, pause) {
   }
 
   const figure = {
-    id, home, size, stance, record, cutAs, stand, cuffs, marks, hides, hit, rims, loopAbout, dashes, arcs, twists, choose, after, foresee, whole, formOf,
+    id, home, size, stance, wound: body.wound, record, cutAs, stand, cuffs, marks, hides, hit, rims, loopAbout, isOver, dashes, arcs, twists, choose, after, foresee, whole, formOf,
     /** lieOn(word): it lies on the copy that an address says, or as it lay for one that says none (''); or anew (null: the scissors are put away, and the shape is kept for their next press). */
     copyWord, lieOn(word) { due = word === null ? { bare: isBare } : word ? { value: word.replace('_', '|') } : { asEver: true }; inPatches = false; said = ''; },
     /** Does it go with this model as it stands? (One that was cut or joined with no word to the figure has another body.) */

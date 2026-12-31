@@ -40,6 +40,7 @@
 //     W, S, deep how the point goes with its hexagon (weigh, finish)
 //     tiles      createTiles (body-tiles.js) about the same middle; ref: the reference's state and geometry
 //     root       a tile that is a front hexagon: it ties the sheet to the model's home frame, for the model's tree of pants says where such a one stands
+//     wound      of a body that is found by the model alone: how its print is wound about the model's cuts (body-chain.js, windingOf); of one whose ends were found under other names nothing
 //     near       the copies each hexagon may be told by (nearOnes, below); base: the closed body it was made from (body-mesh.js). Its `own`: the mesh that foundOn tells, as the
 //                last body had it, with the places that its points had when this one was made
 //     ruled      { n, tri }: that closed body with the lines of the cuts in its mesh and nothing more, its points the first n of these. The next body is made from it, so
@@ -47,10 +48,11 @@
 
 import { apply, dist, footOn, I3, inv, mdot, mul, unitPt } from './hyp.js';
 import { cloneState, geometry, inCollar, LEN_MAX, LEN_MIN, stepOf } from './tree.js';
-import { liking } from './body-chain.js';
+import { isWound, liking, windBy, windingOf, woundAs } from './body-chain.js';
+import { beforeCut } from './model.js';
 import { areaOf, closing, createKnife, partedAt } from './body-mesh.js';
 import { createTiles, handOf } from './body-tiles.js';
-import { polygonOf, weigh, roomAt, straightAt, isJoint, isRound, sameLine, endsNear, stoodBy, ON_LINE, nearOnes, weighed, asItStands, standOn, hexagonsOf, inHexagons, placesOf, pointIn, worthBy } from './body-places.js';
+import { polygonOf, weigh, roomAt, straightAt, isJoint, isRound, sameLine, endsNear, stoodBy, ON_LINE, nearOnes, weighed, asItStands, fits, standOn, hexagonsOf, inHexagons, placesOf, pointIn, worthBy } from './body-places.js';
 import { tcEachNow } from './tc-kernel.js';
 import { createRest, whole } from './in-steps.js';
 export { createTiles };
@@ -380,18 +382,30 @@ export function* bodyOf(model, pause) {
   model = asItStands(model);
   // (22f: its one pair of pants is squeezed onto its waist)
   if (model.st.pants.length === 1 && model.geo.hex[0].flat) return null;
+  return (yield* wentOn(model, pause)) ?? (yield* bodyBy(model, pause));
+}
+/** By its Lengths and its Twists, and by how it is wound where that is said. */
+function* bodyBy(model, pause) {
   const base = yield* closing(model, pause);
   yield* pause();
-  const own = base?.laid && Object.entries(model.st.cuts).some(([c, x]) => x.len !== base.home.st.cuts[c]?.len || x.tw !== base.home.st.cuts[c].tw) && base.laid(model);
-  // (with no cut of his yet the page's own closed figure shows the print where its own map has it, at any Lengths and Twists: it stays there when the figure is this body)
-  if (own) { const body = yield* ready(yield* layingOn({ ...base, ...own }, model.st, own.P, own.centre, [], pause), model, pause); if (holds(body)) return body; }
+  const own = base?.laid && !isWound(model.st) && Object.entries(model.st.cuts).some(([c, x]) => x.len !== base.home.st.cuts[c]?.len || x.tw !== base.home.st.cuts[c].tw) && base.laid(model);
+  // (with no cut of his yet the page's own closed figure shows the print where its own map has it, at any Lengths and Twists: it stays there when the figure is this body. An address that says how the shape is wound was made on a body that his hand had wound so)
+  if (own) { const body = yield* ready(yield* layingOn({ ...base, ...own }, model.st, own.P, own.centre, [], pause), model, pause); if (holds(body)) return Object.assign(body, { wound: windingOf(base.home.st) }); }
   const like = base && (yield* liking(base.home, model, pause));
   if (!like) return null;
   const { st, geo } = base.home;
   base.ends ??= yield* endsNear(geo, st.root, 0, mul(inv(base.centre), mul(inv(st.view), geo.M[st.root])), pause);
   yield* pause();
   const laid = yield* layingOn(base, like.st, base.P, mul(like.from, base.centre), base.ends, pause), body = (isFar(like.st, model.st) && (yield* laidOn(laid, model, model, pause))) || (yield* ready(laid, model, pause));
-  return holds(body) ? body : null;
+  return holds(body) ? Object.assign(body, { wound: [...like.ends].every(([k, x]) => k === x) ? windingOf(like.st) : {} }) : null;
+}
+/** The body of a model whose last cut was made on a shape that a hand had slid (model.js, wentWord): the page goes the same way once more, from the shape before that cut. Null where there is no such way, or it does not lead there. */
+function* wentOn(model, pause) {
+  const it = beforeCut(model), body = it && (yield* bodyOf(it.before, pause));
+  if (!body) return null;
+  windBy(it.before.st, body.wound);
+  const after = it.cut(), next = after && (yield* laidOn(body, it.before, after, pause));
+  return next && fits(next, model) ? Object.assign(next, { wound: woundAs(after.st) }) : null;
 }
 /** Is a model so far from its reference: a cut's Twist by more than this, or its Length by more than so many times? */
 const FAR = { tw: 0.25, len: 1.5 };
@@ -407,7 +421,7 @@ export function* bodyNext(body, before, after, pause) {
   before = asItStands(before); after = asItStands(after);
   const next = yield* laidOn(body, before, after, pause);
   if (next) return next;
-  const fresh = yield* bodyOf(after, pause);
+  const fresh = yield* bodyBy(after, pause);
   return fresh && { ...fresh, afresh: true };
 }
 /** A side drawn flat may be so far from the print at its middle, in the pattern: a hair of the picture. Shorter sides than LOOK are taken to be well. */

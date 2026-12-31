@@ -52,7 +52,7 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
       deepPerm: page.view.m && page.view.m.kind === 'H' && page.view.m.st ? page.view.m.st.colorPerm : null,
       riemannView: page.view.riemannView, stageView: parts.stage.isHome?.() ? EYE0 : parts.stage.view, eye0: EYE0, sv: parts.surfaceViews.addressId(page.layout.mainTab),
       // (with the scissors on, a figure that comes apart in its two colours wears no print either way: Plain is what it goes back to. And from the end of Unfold it comes with the next picture)
-      unpainted: print.torusMode === 'plane' || (print.unpainted && (print.torusMode === 'tiled' || (page.layout.decomposing && page.layout.mainTab === 'surface'))), sel: page.choice.sel, mainTab: page.layout.mainTab, defaultTabOf: parts.layout.defaultTabOf,
+      unpainted: print.torusMode === 'plane' || (print.unpainted && (print.torusMode === 'tiled' || (page.layout.decomposing && page.layout.mainTab === 'surface'))), sel: page.choice.sel, over: page.choice.over, mainTab: page.layout.mainTab, defaultTabOf: parts.layout.defaultTabOf,
       // (where Unfold has laid open the shape that the scissors cut, a page is to open with them for that. Else its own opens, whose copies come another way round: until Fri 25 Dec 2026 a tile of ∗22222 that a hand had slid stood 200 px off in a link)
       decomposing: page.layout.decomposing || (!!parts.guests.unfNow() && parts.body.isScissors()), aboutToken: parts.about?.about ? parts.about.about.token() : '', toyAsked: page.layout.toyAsked, toy: page.layout.toy, full: !!parts.chrome?.isFull(),
       guestKind: parts.guests.guestKinds.kind(),

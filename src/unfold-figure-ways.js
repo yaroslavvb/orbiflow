@@ -7,7 +7,7 @@ import { ballReach, bendOnHorn, hornOf, plateLift, HORN_LOG } from './unfold-lea
 import { inNeedle, overPlane, paperOf as paperUnder, TAU } from './unfold-cell.js';
 import { mirrorsStart, plateFace } from './unfold-lead-hyp.js';
 import { apply as applyH, inv as invH, boost as boostH } from './vendor/folding/hyperbolic/h2.js';
-import { add, addScaled, cross, dot, scale, smooth } from './vendor/zipper/geo/vec.js';
+import { add, addScaled, cross, dot, norm, scale, smooth } from './vendor/zipper/geo/vec.js';
 import { homeAxes } from './round-plate.js';
 import { qmul, rollQ } from './turn.js';
 import { PLANE_U, PLANE_V, PLANE_N, PLANE, STAND_IN, sidesOf, planar, orderOf, cornerFeatsOf, makeXform, similarity, makeStartSets, onDisc, startOn, drawIn, standIn } from './unfold-figure-place.js';
@@ -214,7 +214,37 @@ export function twoCornerPlate(on) {
   });
   return place;
 }
-/** A plate with a cone point and one corner, of the plane or the sphere, 4∗2 and its like. A leaf of the pouch is a triangle with the cone point at one of its corners: it starts on half of the plate, by its shares of the two sides that meet there. */
+/** How high a hill stands over each place of its foot. line: the hill's points [along, up], from the foot's far end to where `along` is 0. */
+const hillOf = (line) => (x) => {
+  let lo = 0, hi = line.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (line[m][0] >= x) lo = m; else hi = m; }
+  const [p, q] = [line[lo], line[hi]], long = p[0] - q[0];
+  return long > 1e-12 ? q[1] + ((p[1] - q[1]) * Math.min(long, x - q[0])) / long : q[1];
+};
+/**
+ * A hat of the sphere, 2∗3, 3∗2 and their like: where on half of its plate a point of the sheet's leaf starts. (x, y, z) -> [its share of the way from the cone point to the rim, the turn from the way to the corner]. rimAt(turn): how far the rim is
+ * there from the cone point.
+ *
+ * The cell and the half plate are each drawn as a hill. Its foot is the way from the cone point to the corner. The way from the cone point to where the two leaves join at the mirror stands upright on that: on the plate the two are half a turn apart
+ * and in the cell the order's share of that, and both are told as a quarter turn. The mirror, or the rim, is the slope. A point keeps its share of the foot and its share of the height over it. So a line of the print that goes over either way to the
+ * other leaf goes on there without a bend. Near the cone point, as far out as a circle about it has room on the plate, a way out keeps its share as well, as on the flat hats: by the turns alone all that is near would stand crowded about the point.
+ *
+ * (Those are told by the shares of a flat triangle. Here all of the cell that lies between the mirror, an arc of a great circle, and its chord was pressed onto the rim by that until Wed 30 Dec 2026: a fifth of the tile of 2∗2, 29 % of 2∗8's. The
+ * print was broken along the line from the cone point to the corner, and the rim had a step where the leaves join.)
+ */
+function hatOnGlobe({ globe: { centre }, W: { K } }, rimAt) {
+  const [o, k, v] = K.verts, n = K.orders[0], toward = (p, q) => { const c = dot(p, q); return norm(q.map((x, i) => x - c * p[i])); }, e = toward(o, v), side = cross(o, e), f = dot(side, k) < 0 ? scale(side, -1) : side, g = toward(v, k), long = Math.atan2(dot(k, g), dot(k, v));
+  const hill = (far, turn) => [far * Math.cos(turn), far * Math.sin(turn)], along = (at) => Array.from({ length: 193 }, (_, i) => at(i / 192));
+  const onCell = (p) => { const x = dot(p, e), y = dot(p, f); return hill(Math.atan2(Math.hypot(x, y), dot(p, o)) ** (n / 2), (n / 2) * Math.atan2(Math.max(0, y), x)); };
+  const mirror = hillOf(along((s) => onCell(v.map((x, i) => Math.cos(s * long) * x + Math.sin(s * long) * g[i])))), rim = hillOf(along((s) => hill(Math.sqrt(rimAt(Math.PI * s)), (Math.PI * s) / 2)));
+  const wide = Math.sqrt(rimAt(0)) / onCell(v)[0], room = Math.min(...along((s) => rimAt(Math.PI * s))), about = (q) => q ** (1 / n) - (1 - 1 / n) * q * (1 - q);
+  return (x, y, z) => {
+    // (the closed sheet stands off the globe, one leaf inside it and one outside: from the globe's middle both are seen on the cell)
+    const [a, b] = onCell(norm([x - centre[0], y - centre[1], z - centre[2]])), high = mirror(a), u = wide * a, w = high > 1e-9 ? Math.min(1, b / high) * rim(u) : 0, turn = 2 * Math.atan2(w, u), far = u * u + w * w;
+    return [Math.min(1, (far < room ? room * about(far / room) : far) / rimAt(turn)), turn];
+  };
+}
+/** A plate with a cone point and one corner, of the plane or the sphere, 4∗2 and 2∗3 and their like. A leaf of the pouch is a triangle with the cone point at one of its corners: it starts on half of the plate, on the plane by its shares of the two sides that meet there. */
 export function oneCornerPlate(on) {
   const { scene, one } = on, got = coneAndCorners(on, 1);
   if (!got) return null;
@@ -227,11 +257,15 @@ export function oneCornerPlate(on) {
   const det = ex * ky - ey * kx;
   if (!(el > 1e-9 && Math.abs(det) > 1e-6 * el * el)) return null;
   const base = standIn(on), tip = Math.atan2(cps[0].v, cps[0].u), way = det > 0 ? 1 : -1, onPlate = conePlate(one, ic), W = [0, 0, 0];
-  const sets = makeStartSets(scene, (x, y, sd, out) => {
+  const onTriangle = (x, y) => {
     const px = x - O[0], py = y - O[1];
     const a = Math.max(0, (px * ky - py * kx) / det), b = Math.max(0, (ex * py - ey * px) / det);
-    const r = Math.min(1, a + b), w = a + b > 1e-12 ? b / (a + b) : 0;
-    return base.toFold(onPlate(r, tip + (sd < 0 ? -way : way) * Math.PI * w, W), out);
+    return [Math.min(1, a + b), Math.PI * (a + b > 1e-12 ? b / (a + b) : 0)];
+  };
+  const onHalf = on.round ? hatOnGlobe(scene.hyp, (turn) => rimAlong(one.plate.contour, tip + turn)) : onTriangle;
+  const sets = makeStartSets(scene, (x, y, sd, out, z) => {
+    const [r, turn] = onHalf(x, y, z);
+    return base.toFold(onPlate(r, tip + (sd < 0 ? -way : way) * turn, W), out);
   });
   // The two halves of the plate have to turn up onto the two faces of a pouch. Carry
   // them round together. The spike's axis becomes the outward bisector at O, and

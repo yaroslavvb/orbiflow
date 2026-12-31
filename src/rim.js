@@ -183,6 +183,7 @@ export function tubeTips(p) {
  * middle of what it is a corner of (a plate, a rim). e: the crown it is a corner of, where the crown is the feature;
  * elsewhere each corner is one. `ends`: and those at infinity that are features of their own ({ ..., end: true }): the
  * place where the open end runs out, and the way it runs.
+ * (∗22∞'s first corner is the upper one, as its print has it: skin-open.js, stripMap. The two names stood the other way about until Wed 30 Dec 2026)
  */
 export function cornerSpots(p, ends = false) {
   const spots = [], put = (idx, order, at, out, mid = p.c, e = null) => { if (Number.isFinite(order)) spots.push({ idx, order, at, out: unit(out), from: unit(add(at, mid, -1)), ...(e ? { e } : {}) }); };
@@ -204,7 +205,7 @@ export function cornerSpots(p, ends = false) {
       return spots;
     }
     if (tb.style === 'wedge') { put(0, tb.n, add(p.c, tb.apex), [0, 0, -1]); return spots; }
-    if (tb.style === 'corner-strip') { (tb.corners || []).slice(0, 2).forEach((o, i) => { const w = i ? 1 : -1; put(i, o, add(p.c, [0.85 * tb.halfH, 0, w * tb.waistR]), [1, 0, w]); }); return spots; }
+    if (tb.style === 'corner-strip') { (tb.corners || []).slice(0, 2).forEach((o, i) => { const w = i ? -1 : 1; put(i, o, add(p.c, [0.85 * tb.halfH, 0, w * tb.waistR]), [1, 0, w]); }); return spots; }
     const place = tubePlace(p);
     let base = 0;
     for (const { rim, way, foot } of tubeRims(tb)) {

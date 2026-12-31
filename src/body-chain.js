@@ -8,6 +8,10 @@
 //
 // A model says how its pairs of pants hang together, and not which hole of the body is which: any handle may stand for any other,
 // with its two ends one way round or the other. Of all the ways, the one is taken whose Lengths and Twists are nearest the model's.
+//
+// Nor do its numbers say how the print is wound about a cut. A Twist that he has drawn far is as near to that of the cut over the other side of the shape, and 2223 cut about P and R and turned by half a turn had its cut on the back in
+// the page of its own address, until Wed 30 Dec 2026. So a cut remembers the Twist that it was made with, `tw0`, and its `way` (carve.js): where they are known the search goes by them. An address says them where its numbers would
+// have the shape wound otherwise, and there alone (windsItself).
 // What lies between a crown's neck and its mirror with corners the page never cuts: it goes with the neck as it is (body-crown.js), and a
 // surface that has nothing else (∗642, ∗2223, 2∗32) is cut as it opens.
 // Pure: no DOM, no WebGL.
@@ -18,6 +22,8 @@
 //        geo    its geometry, standing in its own home frame (st.view the identity)
 //        from   carries a place of the home model's home frame into this one's
 //        ends   which end of the home each end of the model is, by their keys (tree.js, keyOf)
+//        (st's cuts have the Twists that the home's pattern has along them, and their ways over the shape: windingOf(st) has these, by the cuts' names, and windBy(st, winding) gives them to a state; woundAs(st): what a state has been given)
+//   windsItself(st)      is the shape of this state wound as the search would have it by its Lengths and Twists alone?
 
 import { apply, det, dist, I3, inv, mul, mulAll, tx } from './hyp.js';
 import { cut, findArc } from './carve.js';
@@ -74,6 +80,24 @@ const TRIES = 60, WALK = 2000;
 
 /** What is worked out for a home but once: its ends, the ways it is like itself, and the states made by cutting it, by the curves cut. */
 const known = new WeakMap();
+
+export const windingOf = (st) => Object.fromEntries(Object.entries(st.cuts).filter(([, x]) => hasTwist(x)).map(([c, { tw, len, way = 0 }]) => [c, { tw0: tw, len0: len, way }]));
+export const woundAs = (st) => Object.fromEntries(Object.entries(st.cuts).filter(([, x]) => x.tw0 !== undefined).map(([c, { tw0, len0, way = 0 }]) => [c, { tw0, len0, way }]));
+/** Is it known of this state how its shape is wound? */
+export const isWound = (st) => Object.values(st.cuts).some((x) => x.tw0 !== undefined);
+export function windBy(st, winding) { for (const [c, x] of Object.entries(winding)) if (st.cuts[c]) Object.assign(st.cuts[c], x); }
+/** The same for a shape whose body has been made afresh, by its numbers: which way it came to its cuts says nothing of that one (model.js, wentWord). */
+export function windAnew(st, winding) { for (const x of Object.values(st.cuts)) delete x.from; windBy(st, winding); }
+/** So much nearer the search has to find the one than the other, to be sure of it in every browser and after five decimals of an address. */
+const SURE = 1e-3;
+/** On a shape of more pairs of pants than this it has not the tries for every way (TRIES), and begins with the curves that are as long: a Length that he has slid by more leads it to others. */
+const FEW = 3, AS_LONG = 0.05;
+/** The search meets two ways of cutting that may be this one: all the curves over the first of their sides, and all of them over the other (`mirror`). It takes the nearer, and turns that by less than half a turn. A longer way than the shortest (-2) it does not look for. */
+export function windsItself(st) {
+  const its = Object.values(st.cuts).filter((x) => hasTwist(x) && x.tw0 !== undefined), ways = new Set(its.map((x) => x.way).filter(Boolean)), over = ways.has(-1);
+  const far = (sign) => its.reduce((sum, x) => { const d = x.tw - sign * x.tw0; return sum + farTwist(d - Math.round(d)); }, 0), own = far(1) + (over ? REFLECTED : 0), other = far(-1) + (over ? 0 : REFLECTED);
+  return ways.size < 2 && !ways.has(-2) && own < Math.min(other, RENAMED) - SURE && its.every((x) => Math.abs(x.tw - x.tw0) < 0.5 - SURE && !(st.pants.length > FEW && Math.abs(Math.log(x.len / x.len0)) > AS_LONG));
+}
 
 /** The ends of the surface that a state's pants have, each { e, key, sort }: a crown is one of them, by its neck. Of a surface that is all mirrors with corners, every end there is, once. */
 function endsOf(st) {
@@ -156,7 +180,11 @@ export function* liking(home, model, pause) {
   const steps = peel(st);
   if (!steps) return null;
   if (!known.has(h0)) known.set(h0, { made: new Map(), ...likenesses(h0, homeEnds) });
-  const { made, all: likes, mirror } = known.get(h0), homeEnd = new Map(homeEnds.map((x) => [x.key, x]));
+  // (told how its print is wound, every end is itself, and every cut goes over the side that it was made on)
+  return (isWound(st) && (yield* search(home, model, steps, ends, homeEnds, true, pause))) || (yield* search(home, model, steps, ends, homeEnds, false, pause));
+}
+function* search(home, model, steps, ends, homeEnds, isTold, pause) {
+  const st = model.st, h0 = home.st, { made, all: likes, mirror } = known.get(h0), homeEnd = new Map(homeEnds.map((x) => [x.key, x]));
   let left = TRIES;
   const pairOf = (a, b) => [a.word, b.word].sort().join('+');
   /** How long the curve about the ends a and b is; null where the page finds none that it can cut. */
@@ -172,18 +200,20 @@ export function* liking(home, model, pause) {
    * The state with that curve cut; null where the page refuses it. (It is known by the curves in the order they were cut: the page may refuse in one order what it
    * makes in another, and an address is to have the same body whatever was asked before.)
    */
-  function cutAlso(at, a, b) {
+  function cutAlso(at, a, b, other) {
     if (left-- <= 0) return null;
-    const pair = pairOf(a, b), word = at.word + ' ' + pair;
+    const pair = pairOf(a, b), word = at.word + ' ' + pair + (other ? '~' : '');
     if (made.has(word)) return made.get(word);
     let out = null;
     try {
-      const r = cut(at.st, a.end, b.end, { walkMax: WALK, lookMax: WALK });
+      const r = cut(at.st, a.end, b.end, { walkMax: WALK, lookMax: WALK, other });
       out = { st: r.st, word, ids: new Map(at.ids).set(pair, r.id) };
     } catch { /* (too long, or too stretched, for the page to cut: another way round will do) */ }
     made.set(word, out);
     return out;
   }
+  /** Where the search looks for a cut: at the Twist that it was made with, or else at the one that it has. */
+  const standsAt = (x) => (isTold ? x.tw0 : undefined) ?? x.tw;
   let best = null;
   const done = () => best && best.cost < 1e-9;
   /** Of the ways to go on, one for each that no likeness of home (of those that leave the ends chosen before where they are) carries onto another. */
@@ -196,7 +226,7 @@ export function* liking(home, model, pause) {
     }
     return out;
   }
-  const choose = (as, e) => (as.has(nameOf(e)) ? [as] : apart(waysOf(st, homeEnds, as, e), as, e));
+  const choose = (as, e) => (as.has(nameOf(e)) ? [as] : isTold ? waysOf(st, homeEnds, as, e).slice(0, 1) : apart(waysOf(st, homeEnds, as, e), as, e));
   /** Go on from `at` (home cut so far) with the model's step k, the ends told apart as `as`, and `ids`: the model's cuts there. */
   function* go(k, at, as, ids, cost) {
     if (done() || (best && cost >= best.cost)) return;
@@ -214,7 +244,7 @@ export function* liking(home, model, pause) {
     for (const { a, b, as: a2, cost: sum } of next.sort((p, q) => Math.round(1e9 * p.cost) - Math.round(1e9 * q.cost))) {
       if (done() || (best && sum >= best.cost)) return;
       yield* pause();
-      const to = cutAlso(at, a, b);
+      const to = cutAlso(at, a, b, isTold && st.cuts[steps[k].c].way < 0);
       if (to) yield* go(k + 1, to, a2, new Map(ids).set(steps[k].c, { word: '(' + pairOf(a, b).replace(/\+/g, '&') + ')', id: to.ids.get(pairOf(a, b)) }), sum);
     }
   }
@@ -226,12 +256,12 @@ export function* liking(home, model, pause) {
     for (const as of all) {
       const told = tellIn(at.st, st, withCollars(st, h0, as), ids);
       if (!told) continue;
-      for (const over of mirror ? [false, true] : [false]) {
+      for (const over of mirror && !isTold ? [false, true] : [false]) {
         let cost = over ? REFLECTED : 0;
         for (const [c, x] of Object.entries(st.cuts)) {
           const y = told.st.cuts[c];
           cost += farLength(x.len, y.len);
-          if (hasTwist(x)) { const d = x.tw - (over ? -y.tw : y.tw); cost += farTwist(d - Math.round(d)); }
+          if (hasTwist(x)) { const d = standsAt(x) - (over ? -y.tw : y.tw); cost += farTwist(d - Math.round(d)); }
         }
         for (const g of likes) {
           let sum = cost;
@@ -248,7 +278,7 @@ export function* liking(home, model, pause) {
   if (!best) return null;
   let { told: { st: out, root }, over, like } = best;
   out = cloneState(out);
-  for (const [c, x] of Object.entries(out.cuts)) if (hasTwist(x)) { if (over) x.tw = -x.tw; x.tw += Math.round(st.cuts[c].tw - x.tw); }
+  for (const [c, x] of Object.entries(out.cuts)) if (hasTwist(x)) { if (over) { x.tw = -x.tw; x.way = -(x.way || 0); } x.tw += Math.round(standsAt(st.cuts[c]) - x.tw); }
   const geo = geometry(out);
   // (the mirror image of all the curves: a front hexagon there is the image of a back one)
   if (over) root = mulAll(mirror, root, geo.hex[out.root].refl[0]);
@@ -272,7 +302,7 @@ function tellIn(at, st, as, ids) {
   const out = cloneState(st), { sides } = incidence(st);
   for (const [c, x] of Object.entries(out.cuts)) {
     const id = ids.has(Number(c)) ? ids.get(Number(c)).id : at.pants.flat().find((e) => keyOf(e) === keyAt(st.pants[sides[c].find(Boolean).y][sides[c].find(Boolean).i])).c, was = at.cuts[id];
-    x.len = was.len;
+    x.len = was.len; x.way = was.way;
     if (hasTwist(x)) x.tw = wrapTw(was.tw - sides[c].reduce((s, q) => s + (where[q.y].over ? 0.5 : 0), 0));
   }
   out.view = I3.slice();

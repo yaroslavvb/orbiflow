@@ -163,7 +163,8 @@ function defOf(key) {
       } else if (cones.length === 1 && corners.length <= 1) {
         // a cone point inside a mirror: the cone at vertex 0, the sides at it glued, the side across it the mirror
         const tri = [cones[0], 2, 2 * (corners.length ? corners[0] : 1)];
-        if (round3(tri) && tri[2] <= SPH.orderMost) def = { cell: ['triangle', ...tri], glued: [1, 0, 1], shape: 'cone pouch' };
+        // (with a corner it is a quarter of the way round the globe, and as little as 3 degrees wide. On the plane that touches the globe at its middle, near the cone point, nearly all of its length lies by the corner: 2∗8 had the third of its hat between that middle and the first ring of the mesh)
+        if (round3(tri) && tri[2] <= SPH.orderMost) def = { cell: ['triangle', ...tri], glued: [1, 0, 1], shape: 'cone pouch', long: corners.length > 0 };
       }
     }
   }
@@ -358,12 +359,13 @@ function evenFan(corners, step) {
  * cracks along them where he turned the ball (his note of Fri 11 Dec 2026, 20:35).
  * step: for a copy, which has only to lie on the globe: rings evenly spaced there, of as few triangles as leave no chord
  * longer than this. The globe of the copies is one triangulation of T carried by the group, whole from copy to copy too.
+ * long: the cell is a long thin one, and has its rings about the mean of its corners, as even as they are on the globe.
  */
-function foldingMesh(K, pieces, P, step = 0) {
+function foldingMesh(K, pieces, P, { step = 0, long = false } = {}) {
   const corners = K.poly.map((v) => v.p), { density, parts } = ringsFor(corners.length);
   // (read where great circles are straight lines, on the plane that touches the globe at T's middle; a lune's two corners have no place there)
-  const low = corners.every((p) => p[2] > 0.05), V = low ? corners.map((p) => [p[0] / p[2], p[1] / p[2], 1]) : corners;
-  const F = step > 0 ? evenFan(corners, step) : fanOf(V, density, parts, low ? null : [0, 0, 1]);
+  const low = !long && corners.every((p) => p[2] > 0.05), V = low ? corners.map((p) => [p[0] / p[2], p[1] / p[2], 1]) : corners;
+  const F = step > 0 ? evenFan(corners, step) : fanOf(V, density, parts, low || long ? null : [0, 0, 1]);
   const halves = P.map((v, j) => unit(cross(v.p, P[(j + 1) % P.length].p)));
   const X = [], pc = [], tri = [], index = new Map();
   const add = (p, piece) => {
@@ -408,7 +410,7 @@ function foldingMesh(K, pieces, P, step = 0) {
   return { n, X: Float64Array.from(X), piece: Int32Array.from(pc), tri: Uint32Array.from(tri), uv };
 }
 /** The mesh of a copy of the tile at rest on the globe. */
-const copyMesh = (W) => foldingMesh(W.K, W.pieces, W.P, SPH.copyStep);
+const copyMesh = (W) => foldingMesh(W.K, W.pieces, W.P, { step: SPH.copyStep });
 /** The tile's rim (one run for each of its edges on each piece) and its creases, as lines of points on the paper. */
 function linesOf(pieces, G, step, pace = (x) => x) {
   const rims = [], creases = [];
@@ -599,7 +601,7 @@ export function sphWorld(key) {
       const K = def.cell[0] === 'lune' ? luneCell(def.cell[1]) : triangleCell(def.cell[1], def.cell[2], def.cell[3]);
       const glued = def.glued.map(Boolean), G = groupOf(K, glued), P = tileOf(G);
       if (!P || P.length < 3) throw new Error('unfold-sph: no tile');
-      const pieces = piecesOf(K, G, P), mesh = foldingMesh(K, pieces, P), lines = linesOf(pieces, G, Math.min(SPH.edgeStep, SPH.lineShare * Math.sqrt(areaOf(P))), along), fold = foldOf(K, glued, pieces, mesh);
+      const pieces = piecesOf(K, G, P), mesh = foldingMesh(K, pieces, P, def), lines = linesOf(pieces, G, Math.min(SPH.edgeStep, SPH.lineShare * Math.sqrt(areaOf(P))), along), fold = foldOf(K, glued, pieces, mesh);
       const features = [];
       for (let i = 0; i < K.k; i++) {
         const a = glued[(i + K.k - 1) % K.k], b = glued[i], m = K.orders[i];

@@ -9,7 +9,7 @@
 import { asBall } from './chart-kinds.js';
 import { defaultJetStyle, jetStyleToken, parseJetStyle } from './jet-style.js';
 import { homeShape, printedShape } from './printed-shapes.js';
-import { cutsOf, madeCut, encode, decode, viewToken, endTokens, featuresOf, chosenWords } from './model.js';
+import { cutsOf, madeCut, encode, decode, viewToken, endTokens, featuresOf, chosenWords, woundWord, wentWord } from './model.js';
 import { build, layoutToken } from './figure-layout.js';
 import { chartOf, defaultHypChart, hasHypChart } from './chart.js';
 import { liesLevel } from './chart-kinds.js';
@@ -182,9 +182,11 @@ function placeWords({ m, sphereChart, activeEuclidChart, paneSize, riemannView, 
   return words;
 }
 
+/** So long a way to a shape is told, in letters: ten cuts of 2223, or four of 222222. Each asks for a tenth of a second as the page opens. A longer one is left out, and the page goes by the Lengths and the Twists. */
+const WENT_MOST = 240;
 /** The Surface: where the eye is, what drawing of it is in front, and how the figure's pieces stand (`home`: as they do at first). */
-function figureWords({ stageView: e, eye0, unpainted, sv, L }, tok, home) {
-  const words = [];
+function figureWords({ m, stageView: e, eye0, unpainted, sv, L }, tok, home) {
+  const words = [], wound = woundWord(m), went = wentWord(m);
   // (the eye's azimuth, its elevation, the zoom; and a fourth number when the picture is turned about the line of
   // sight, which it could not be before 3 Dec 2026: gl3.js, S.view)
   const rolled = e && Math.abs(e.roll || 0) > 5e-4;
@@ -196,6 +198,8 @@ function figureWords({ stageView: e, eye0, unpainted, sv, L }, tok, home) {
   if (sv) words.push('sv=' + sv);                                          // (another drawing of the surface is in front, by its name: surface-views.js)
   const g = layoutToken(L, tok.of);
   if (g && g !== home) words.push('g=' + g);
+  if (wound) words.push('wound=' + wound);                                 // (how the print is wound about the shape's cuts, where a page that has their Lengths and Twists alone would have them elsewhere on it: model.js, woundWord)
+  if (went && went.length <= WENT_MOST) words.push('from=' + went);          // (or the way to a shape that was cut after it had been slid, which no winding tells: model.js, wentWord)
   return words;
 }
 
@@ -211,9 +215,9 @@ export const fullOf = (hash, search = '') => {
 export const withoutFull = (search) => String(search || '').replace(/^\?/, '').split('&').filter((w) => w && !/^full(=|$)/.test(w)).reduce((all, w) => all + (all ? '&' : '?') + w, '');
 
 /** What is chosen, which picture is in front, and which of the page's panels are up. */
-function panelWords({ m, sel, mainTab, defaultTabOf, decomposing, aboutToken, toyAsked, toy, full, guestKind, zipPos, unfPos }, slid) {
+function panelWords({ m, sel, over, mainTab, defaultTabOf, decomposing, aboutToken, toyAsked, toy, full, guestKind, zipPos, unfPos }, slid) {
   const words = [];
-  if (sel.length) words.push('s=' + chosenWords(m, sel));
+  if (sel.length) words.push('s=' + chosenWords(m, sel) + (over && sel.length === 2 ? '~' : ''));   // (~: the loop about the two goes over the other side of the shape, carve.js, Two ways)
   if (mainTab !== defaultTabOf(m)) words.push('tab=' + mainTab);           // (a bare address has the pattern in front; of a bad orbifold, the surface)
   const d = decFlagOf(m, decomposing, sel.length > 0);
   if (d) words.push(d);
@@ -328,6 +332,7 @@ export function lookOf(hash, model, opts) {
     sv: /^[a-z][a-z0-9_-]{0,23}$/.test(q.get('sv') || '') ? q.get('sv') : '',
     g: q.get('g') || '',
     s: q.get('s') || '',
+    over: /~$/.test(q.get('s') || ''),
     tabNamed: q.has('tab'),
     tab: q.has('tab') ? (q.get('tab') === 'surface' ? 'surface' : 'pattern') : defaultTabOf(model),
     // (Play does not go with the scissors on. So an address that plays and says nothing of them, as Orbiflow Mini writes it, opens without them. Until Tue 29 Dec 2026 it stood still on 22×, ××, ∗2222 and whatever else opens with them on)
