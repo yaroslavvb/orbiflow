@@ -178,6 +178,18 @@ test('a swipe off a way with a name leaves Play the pace of such a way, once alo
   }
 });
 
+test('the dot that is lit after a swipe off a way with a name, pressed, is a dot like any other, and Play has the pace of one: on the page where the swipe was, and on the one that is opened at its address', () => {
+  // (until the afternoon of Thu 31 Dec 2026 a ball on the page that was opened went on once round in a period, four times as fast as after the same press on the page before)
+  let fast = 0;
+  for (const [sig, chart, id] of [['532', 'globe', 'orbit.5'], ['*532', 'globe', 'mirror.0'], ['432', 'stereo', 'orbit.4'], ['3333', 'disc', 'orbit.3.0'], ['xx', 'plane', 'glide.0']]) for (const to of [100, 137, 251]) {
+    const rig = createPlayRig(sig, { chart }), other = createPlayRig(sig, { chart }); go(rig, id); rig.run(70); rig.flick(aim((goes(rig) ?? 0) + to)); rig.run(150); if (typeof rig.ctrl.getPath().dir === 'string') continue;
+    const words = pathTokens(rig.ctrl.pathTold()).join('&'); applyView(other.m, viewToken(rig.m)); other.ctrl.setPath(pathOf((k) => new URLSearchParams(words).get(k)), true); other.ctrl.goOn(true); other.run(1); const { v } = rig.ctrl.getPlay(); assert.match(words, /_2$/, sig);
+    const [was, now] = [rig, other].map((r) => { const { deg } = litOf(r); r.ctrl.setPath({ rate: 1, dir: deg }); r.ctrl.aimAgain(); r.run(240); return { v: r.ctrl.getPlay().v, at: goes(r), byName: !!r.ctrl.pathTold().byName }; });
+    assert.ok(Math.abs(Math.log(now.v / was.v)) < 0.02 && apart(now.at, was.at) < 0.6 && !was.byName && !now.byName, `${sig}, ${id}: ${JSON.stringify(now)} on the page that ${words} opens, and ${JSON.stringify(was)} on the one before`); if (v / now.v > 2) fast++;
+  }
+  assert.ok(fast >= 3, `${fast} of them went more than twice as fast by the name`);
+});
+
 test('a line that Play takes anew is that of the way he chose, and the name is lit again: in a chart of another kind, after a stop with the picture moved, and after a stop of a picture that still ran on; and at rest the card says already where it will go', () => {
   // (as Play went before the path said the angle. A swipe off a dot leaves nothing to go back to)
   const other = { H: ['uhp', 'disc'], S: ['peirce', 'globe'], E: ['riemann', 'plane'] }; let rides = 0;
