@@ -150,7 +150,8 @@ export function applyChildStep(ctx, viewKey, existing, step, domain, viewState, 
   }
   if (step.isReady()) {
     ctx[viewKey].synced = true;
-    return syncReadyChildWindow(ctx, step, domain, syncOpts);
+    // (what the page has told of this frame says its zoom, its pane and its hand: by that a window knows when a zoom has come to rest, fluid-zoom-core.js, createSide)
+    return syncReadyChildWindow(ctx, step, domain, { ...syncOpts, view: ctx.lastRenderArgs });
   }
   return false;
 }
