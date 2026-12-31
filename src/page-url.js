@@ -15,11 +15,11 @@ import { encode, endTokens, viewToken } from './model.js';
 import { PRINTS } from './print-kinds.js';
 import { layoutToken } from './figure-layout.js';
 import { defaultEuclidChart, euclidChartOf } from './euclid-chart.js';
-import { tcAddressText } from './fluid-domain.js';
-import { tcCopyWord, tcSaidOn, tcStanding, tcStandardText } from './tc-kernel.js';
-import { tcGet, tcText } from './tc-store.js';
+import { tcAddressText, tcTextIn } from './fluid-domain.js';
+import { tcCopyWord, tcStanding } from './tc-kernel.js';
 import { tcEachWord } from './jet-copies.js';
 import { miniHome, miniLink } from './mini-link.js';
+import { asMiniHasIt } from './mini-shape.js';
 import { miniView } from './mini-view.js';
 import { deepToTold } from './hyp-deep-zoom.js';
 import { wayFrom } from './play-told.js';
@@ -162,11 +162,18 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
     if (look.go && !parts.play.takeUp({})) address();
   }
 
-  /** This view in Orbiflow Mini. (It has no beats: what time does to the colours by itself is left out, and Mini shows the colours and the times. With it Mini would show neither) */
+  /** The plan of the assignment that is on: the one that the print goes by, or, where that has none, too many copies for the Jets say, the one that needs no fluid. */
+  const planOn = (m) => parts.timeColor.planNow() ?? parts.timeColor.clocksPlan(m, parts.timeColor.scrollBase(), true)?.tc ?? null;
+  /**
+   * This view in Orbiflow Mini, which has every surface as it opens: a slider that has moved is taken back and a cut is put away, with what is in the middle of the picture still there (mini-shape.js), and the colours and the times are said by what there is then.
+   * (Until Wed 30 Dec 2026 they were said by their places in the list of the shape on the page: with a Length drawn out Mini had them on other generators, or refused them.) What Mini cannot have of them is left out: what time does to the colours by itself, a
+   * permutation that is no shift of them all, and what the page itself has no picture for.
+   */
   function miniAddress() {
-    const { step } = tcGet(), a = { ...tcGet(), step: 0 }, base = a.set ? tcSaidOn(a.sig) : null, tc = base ? tcStandardText(base, a) : step ? tcText(a) : '';
-    const stands = miniView(page.view.m, ask.activeChart(), ask.zoomTold(), parts.disc, parts.play.isOn() ? parts.play.wayNow() : null);
-    return miniLink(fullAddress(), { chart: ask.activeChart(), v: viewToken(page.view.m), marks: marksOn(), tc: step ? tc || null : tc, stands }, miniHome(location.href, parts.theme.FRAMED_ELSEWHERE));
+    const m = page.view.m, back = asMiniHasIt(m, parts.charts.placeInMiddle()), its = back ?? m, plan = tcAddressText(m) ? planOn(m) : null, law = plan && back ? tcTextIn(plan, back) : null;
+    const stands = miniView(its, ask.activeChart(), ask.zoomTold(), parts.disc, parts.play.isOn() ? parts.play.wayNow() : null);
+    const moved = its === m ? null : { v: viewToken(its), copy: law ? law.copy : tcCopyWord(tcStanding(its.st), null, false) };
+    return miniLink(fullAddress(), { chart: ask.activeChart(), v: viewToken(m), marks: marksOn(), tc: law?.text || null, stands: { ...moved, ...stands } }, miniHome(location.href, parts.theme.FRAMED_ELSEWHERE));
   }
   return { noteFresh, fullAddress, miniAddress, address, touch, flush, waits, addressNow, openLook };
 }

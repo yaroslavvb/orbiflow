@@ -351,7 +351,7 @@ export function lookOf(hash, model, opts) {
     visc: viscRaw !== null && Number.isFinite(viscRaw) ? clamp(viscRaw, 0, 1) : null,
     // (each null where it does not say it, or says no such thing: then the Waves have it as the page opens with them. A number is held to its slider's ends and steps, and the third to those of the equation that is said; where that is none of these, the third is another's and says nothing here)
     field: { equation, size: fieldSizeOf(numberIn('size')), shape: eq && !equation ? null : shapeOf(equation, numberIn('shape')) },
-    tc: /^[a-z0-9._]{2,120}$/.test(q.get('tc') || '') ? q.get('tc') : '',
+    tc: /^(?:[a-z0-9._]{2,120}|w_[a-z0-9._]{2,600})$/.test(q.get('tc') || '') ? q.get('tc') : '',   // (w_: from Orbiflow Mini, by the walls of a piece, which has up to 78)
     each: /^(?:c[0-7]{1,99}(?:_t(?:r?[0-9ab]){1,99})?|t(?:r?[0-9ab]){1,99})$/.test(q.get('each') || '') ? q.get('each') : '',
     fig: /^[0-7](?:\.[0-7]){0,7}_\d{1,2}r?$/.test(q.get('fig') || '') ? q.get('fig') : '',
     copy: /^(?:[0-7](?:\.[0-7]){0,7}_\d{1,2}r?|-?\d{1,7}(?:_-?\d{1,7}(?:\.5)?){5})$/.test(q.get('copy') || '') ? q.get('copy') : '',

@@ -161,11 +161,11 @@ Toward that pole the copies get smaller than a pixel, and too many walls lie on 
 
 **What goes only two ways.** A strip slides, and a rosette turns on its plane, and that is all they do. A scene of one says so in its `figure`, which picks its charts and gives Play a way to the left and one to the right. A picture that goes round says in `turns` how the model moves for an angle of the hand, and the level strip has a `slide` of its own.
 
-**The pieces in Quotient.** This print paints the surface and not its cell, so a piece goes on across every wall. A hyperbolic surface is sewn from pairs of pants, and each of them is two hexagons back to back. A shader starts in the hexagon that holds the middle of the cell and crosses one side after another, until it stands in the one of its pixel. Up a cusp hundreds can lie between, and it leaps over them at once. The hexagon has a hue, and rays from its middle that part light from deep. On a surface without cuts the pieces are the triangles of a bigger group, and on a strip they are columns.
+**The pieces in Quotient.** This print paints the surface and not its cell, so a piece goes on across every wall. A hyperbolic surface is sewn from pairs of pants, and each of them is two hexagons back to back. A shader starts in the hexagon that holds the middle of the cell and crosses one side after another, until it stands in the one of its pixel. Up a cusp hundreds can lie between, and it leaps over them at once. There the pieces get narrower than any line, so the lines let go and the two tones run into their mean. The hexagon has a hue, and rays from its middle that part light from deep. On a surface without cuts the pieces are the triangles of a bigger group, and on a strip they are columns.
 
 **The stones in Pebbles.** Every cone, corner and cusp is the middle of a stone, and so are a few places more on a surface that has lines, or on a bare ball. A stone ends where its middle is three quarters as far as the others. Their distances go into one smooth mean, so a corner between two neighbors is round. A shader measures to a list of stones, those in the cell and all around it that can shape an outline there.
 
-**Time + Color.** Each generator shifts up to eight inks and a clock of up to twelve ticks, and it may reverse time. A walk round each corner of the cell gives a relation, which is a linear equation in the shifts. They are solved modulo every prime power in the size of the palette or the clock.
+**Time + Color.** Each generator shifts up to eight inks and a clock of up to twelve ticks, and it may reverse time. A walk round each corner of the cell gives a relation, which is a linear equation in the shifts. They are solved modulo every prime power in the size of the palette or the clock. On many a surface that one types the full app lists other generators than we do. But its cell has the same walls, so a link from one app to the other tells what each wall does.
 
 **The Jets** blow in a fluid of Navier and Stokes on the surface itself. Its momentum goes straight on, gets the push of the jets, spreads a little and is lost to a drag, and the pressure keeps the fluid from being squeezed. Nothing else shapes a plume. [flow.js](prints/jets/flow.js) does a step of it, and [far.js](prints/jets/far.js) says why the pressure has to reach from cell to cell.
 
@@ -219,6 +219,7 @@ Only the two published pages and the iPad app report, under `orbiflow-mini`, and
 | `print`, `chart` | By id. One that is not there gives way to the first | `jets`, the first of its kind |
 | `dir` | A path by id, or a bearing in degrees | |
 | `play`, `paused`, `marks` | `1` for on | `0` |
+| `time` | Where the clock of a paused print stands, in seconds, as in the full app. Only Clocks go by that clock alone, and a link always tells it for them, because without it the full app stands at `3` | `1.5`, with every scroll half full |
 | `rate` | Pace | `1` |
 | `nozzle` | How large the nozzles of the Jets are, from `0.1` to `1` for a ball of ink | `0.8` |
 | `camera` | The whole pose but its ball, as `readCamera` in [link.js](viewer/link.js) reads it | the opening |

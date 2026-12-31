@@ -18,8 +18,8 @@ import { cellScaleOf } from './euclid-model.js';
 import { ROSETTE_VIEW, ROSETTE_WHOLE, rosetteLocked, rosetteWhole } from './euclid-rosette.js';
 import { patchOf } from './zipword.js';
 import { stepCountOf } from './zipview.js';
-import { tcSigOf } from './fluid-domain.js';
-import { tcGet, tcSet, tcClear, tcFresh, tcParse, tcStep } from './tc-store.js';
+import { tcAsked, tcSigOf } from './fluid-domain.js';
+import { tcGet, tcSet, tcClear, tcFresh, tcStep } from './tc-store.js';
 import { tcEachAsked, tcStandOn } from './tc-kernel.js';
 import { AIM } from './page-views.js';
 import { setRadialParam, startRadialParams } from './radial-chart.js';
@@ -222,7 +222,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     if (look) parts.printMenu.setViscosity(look.visc !== null && look.visc !== undefined ? look.visc : JETS_VISCOSITY, { syncAddr: false });
     else if (fluid && typeof fluid.setViscosity === 'function') fluid.setViscosity(parts.printMenu.getViscosity());
     // ("Time + Color": an address's assignment is this surface's, and all there is; without an address, one made on another surface is put down)
-    if (look) { const a = look.tc ? tcParse(look.tc) : null; if (a) { tcSet({ ...a, sig: tcSigOf(page.view.m) }); if (!copyStands) tcStandOn(page.view.m.st, look.copy); tcEachAsked(look.each); parts.body.under(); } else if (tcGet().sig || tcStep()) tcClear(); }
+    if (look) { const a = look.tc ? tcAsked(page.view.m, look.tc) : null; if (a) { tcSet({ ...a, sig: tcSigOf(page.view.m) }); if (!copyStands) tcStandOn(page.view.m.st, look.copy); tcEachAsked(look.each); parts.body.under(); } else if (tcGet().sig || tcStep()) tcClear(); }
     else if (tcGet().sig !== tcSigOf(page.view.m)) takeStepOn(page.view.m);
     // (after a Cut the Scrolls, the Clocks, Draw and the Waves stand on a piece of their own, and the offsets are said for its generators: it is laid
     //  before the fluid's is, below. Until Fri 25 Dec 2026 that one took them for its own and handed them on, and a link made in the Clocks
@@ -275,6 +275,9 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     parts.meters.governor.resetWindow();
     parts.meters.governor.suppressMotionAdaptation(1500);
     letGo(look, card);
+    // (a rosette of more than twelve pieces has none of the prints that flow, and none laid piece by piece: in their place it has the Scrolls, on a ring as far out as they need. An address that was made for one of those and nearer, as "Full" of Orbiflow Mini
+    //  writes it there, opens on all of that ring. Until Wed 30 Dec 2026 it opened on the empty middle)
+    if (look?.named && isRosette(model) && noPrintOn(model, look.print) && defaultPrintOf(model) === FIGURE_PRINT) look = { ...look, zoom: Math.min(1, look.zoom), viewOffset: [0, 0] };
     takePath(look, model);
     const surfaceWas = page.view.m ? sigText(page.view.m) : null;
     if (look?.colorPerm) model.st.colorPerm = look.colorPerm;

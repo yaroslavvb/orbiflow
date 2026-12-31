@@ -8,11 +8,11 @@ import { norm3, transpose3 } from './gl-math.js';
 import { geometry, keyOf, star238cWallSwapsFromMats, applyColorSwap } from './tree.js';
 import { sphereGroup } from './sphere.js';
 import { scrollIsometry } from './scroll-frame.js';
-import { tcPlan, tcApplies, tcToldFrom, tcViewInto } from './tc-kernel.js';
-import { tcSetInfo, tcInfo, tcUid } from './tc-store.js';
+import { tcPlan, tcApplies, tcOfWalls, tcReshaped, tcTextOn, tcToldFrom, tcViewInto } from './tc-kernel.js';
+import { tcSetInfo, tcInfo, tcParse, tcUid } from './tc-store.js';
 import { ABOUT, tcSigOf, domainShapeKey } from './fluid-domain-key.js';
 import { flatDomain, euclidGinv } from './fluid-domain-flat.js';
-import { hyperbolicDomain } from './fluid-domain-hyp.js';
+import { homeOfPiece, hyperbolicDomain } from './fluid-domain-hyp.js';
 import { kernelDomainH } from './fluid-domain-kernel.js';
 import { picToDomMatrix } from './fluid-domain-frame.js';
 import { nowMs } from './browser.js';
@@ -64,6 +64,18 @@ export function tcPlanOn(model, base, waits = false) {
   if (model.st && model.st.colorSym) { tcSetInfo({ sig, problem: 'This surface has a coloring of its own.', index: 1 }); return null; }
   try { return tcPlan(base, sig, tcLinkOf(model), true); } catch { tcSetInfo({ sig, problem: 'The offsets could not be worked out on this surface.', index: 1 }); return null; }
 }
+
+/** Does the piece of a surface stand where Orbiflow Mini has its cell? Of those with more than six handles' area a few have another middle here (fluid-domain-hyp.js, homePants), `ooooooo` among them: no assignment goes from one app to the other there. */
+const standsAsInMini = ({ kind, st, geo }) => kind !== 'H' || !!st.elementary || homeOfPiece(st, geo) === homeOfPiece(st, geo, { compact: false });
+/** What the plan `tc` does, in words for Orbiflow Mini, on its surface in the shape of `model`, and the copy that the view stands on: { text, copy } (tc-kernel.js, tcTextOn). No text where that cannot have it. */
+export const tcTextIn = (tc, model) => (standsAsInMini(model) ? tcTextOn(tc, baseFluidDomain(model), tcLinkOf(model)) : { text: '', copy: '' });
+/** What the view of `model` stands on is told by the surface as its sliders have it now (tc-kernel.js, tcReshaped). */
+export function tcToldReshaped(model) {
+  const own = baseFluidDomain(model);
+  tcReshaped(tcLinkOf(model), ({ frame }) => (frame ? scrollLayoutDomain(model, frame, own) : own));
+}
+/** The assignment that an address has for the surface, Orbiflow Mini's own words for one among them (tcOfWalls), or null. */
+export const tcAsked = (model, text) => (text.startsWith('w_') ? (standsAsInMini(model) ? tcOfWalls(baseFluidDomain(model), text) : null) : tcParse(text));
 
 /**
  * The picture carried into the frame of the surface's own piece, not folded into the piece (hyperbolic surfaces):
@@ -139,7 +151,7 @@ export function scrollLayoutDomain(model, frame = null, original = null) {
   const base = buildBaseDomain(model, true, frame);
   if (base && frame && model.kind === 'H') {
     base.original = original || baseFluidDomain(model);
-    if (base.original) base.change = scrollIsometry(frame);
+    if (base.original) Object.assign(base, { change: scrollIsometry(frame), frame });
   }
   if (base) base.tcSig = tcSigOf(model);
   return base;

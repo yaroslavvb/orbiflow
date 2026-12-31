@@ -50,9 +50,10 @@ export default [
     name: 'Band',
     kind: 'H',
     level: true,
-    zoom: [1, 128],
-    edge: ([, y]) => 1 - Math.abs(y),
-    edgeGLSL: '1.-abs(z.y)',
+    // A link can show a tube as small as the full app has it on two charts of its own.
+    on: ({ cost }) => ({ zoom: [cost > 2 ? 1 : 0.3, 128] }),
+    edge: ([x, y]) => Math.min(1 - Math.abs(y), 7 - Math.abs(x)), // farther along a card has no digits left
+    edgeGLSL: 'min(1.-abs(z.y),7.-abs(z.x))',
     toModel: (z) => banded(z, 0.9999),
     fromModel: ([x, y]) => [Math.asinh(x / Math.hypot(1, y)) / quarter, Math.atan(y) / quarter],
     glsl: `vec2 a = z*PI*.5;

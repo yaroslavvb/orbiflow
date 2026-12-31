@@ -15,7 +15,7 @@ import { isStripChart } from './strip-chart.js';
 import { turnToken } from './sphere.js';
 
 const PRINTS = ['jets', 'clocks', 'pebbles', 'quotient'];                    // (what Mini draws; any other print opens there in the Jets)
-const TAKES = ['k', 'p', 'print', 'nozzle', 'chart', 'tc', 'dir', 'rate', 'play', 'paused', 'marks', 'v', 'copy'], LENS = ['z', 'pan', 'ball'];
+const TAKES = ['k', 'p', 'print', 'nozzle', 'chart', 'tc', 'dir', 'rate', 'play', 'paused', 'time', 'marks', 'v', 'copy'], LENS = ['z', 'pan', 'ball'];
 export const NEAREST = 128;                                                  // (Mini's largest zoom)
 
 /** How near the picture is, how far aside, and how its ball stands. Past 8 times Riemann's ball has words of its own for that (ball-words.js), and a rosette opens here on a ball that leans back, which stands upright in Mini. The inverted
@@ -35,9 +35,9 @@ export function miniHome(href, elsewhere = false) {
   return elsewhere || /spacesheep\./.test(new URL(href).hostname) ? 'https://spacesheep.dev/@yaroslavvb/orbiflow-mini' : new URL('orbiflow-mini/', href.replace(/[?#].*$/, '')).href;
 }
 
-/** words: this page's address (page-address.js, fullAddress); chart, v, marks: how it stands, whether the address says so or not; tc: the assignment by the usual
- *  generators, where the address has others or a step of Coupled, which Mini does not know; null: without that nothing is on. stands: how the picture stands in
- *  its pane and which way it goes, in words that take the place of the address's (mini-view.js). */
+/** words: this page's address (page-address.js, fullAddress); chart, v, marks: how it stands, whether the address says so or not; tc: the assignment as Mini can have
+ *  it, null for none ('': as the address has it). stands: how the picture stands in its pane and which way it goes, in words that take the place of the address's
+ *  (mini-view.js), and '' for one that is not to be said. */
 export function miniLink(words, { chart = '', v = '', marks = false, tc = '', stands = {} } = {}, home = 'orbiflow-mini/') {
   const said = new URLSearchParams(words), link = new URLSearchParams();
   for (const key of TAKES) if (said.has(key)) link.set(key, said.get(key));
@@ -47,7 +47,7 @@ export function miniLink(words, { chart = '', v = '', marks = false, tc = '', st
   for (const [key, value] of Object.entries(lensOf(said, words, chart))) link.set(key, value);
   if (tc && link.has('tc')) link.set('tc', tc); else if (tc === null) link.delete('tc');
   if (v && !link.has('v')) link.set('v', v);
-  for (const [key, value] of Object.entries(stands)) link.set(key, value);
+  for (const [key, value] of Object.entries(stands)) if (value === '') link.delete(key); else link.set(key, value);
   link.set('marks', marks ? '1' : '0');
   // (Spacesheep keeps a view in its own address bar, but not one with a star in it)
   return `${home}#${String(link).replaceAll('*', '%2A')}`;

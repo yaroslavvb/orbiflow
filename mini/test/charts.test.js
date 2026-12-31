@@ -4,11 +4,12 @@ import assert from 'node:assert/strict';
 import { catalog } from '../catalog.js';
 import { charts, chartGLSL, lean } from '../charts.js';
 import { fold } from '../fold.js';
+import { through } from '../lens.js';
 import { I3, TAU, apply, mul, range, spaces, times } from '../math.js';
 import { latticeOf } from '../render/swatch.js';
 import { assign } from '../time-color.js';
 import { functionsOf } from './glsl.js';
-import { close, dice, load, sampleFor, shaped } from './kit.js';
+import { close, dice, load, sampleFor, screens, shaped, stand } from './kit.js';
 
 test('a chart is invertible on its visible interior, and its maps in a shader are the same', () => {
   assert.equal(new Set(charts.map((c) => c.id + (c.kind === 'rosette'))).size, charts.length);
@@ -39,6 +40,24 @@ test('a chart is invertible on its visible interior, and its maps in a shader ar
       close(shader.fromModel(p, z, p), z, chart.id, 1e-5);
       close(shader.chartEdge(z), chart.edge(z), chart.id);
     }
+  }
+});
+
+// A hand can make the band of a tube so small that a wide window has more of it than a card has digits for. From some
+// eleven units out on there was noise.
+test('a band ends where the digits of a card do, and on his own screens that is out of sight', () => {
+  for (const [size, isSeen] of [
+    ...screens.map((s) => [s]),
+    [{ width: 923, height: 412 }, true],
+    [{ width: 2400, height: 500 }, true],
+  ]) {
+    const { state, eye, step } = stand('#k=ff&chart=band&paused=1', size);
+    for (let i = 0; i < 20; i++) (eye.zoom(0.8), step());
+    const [x] = through(eye.view(), [0, size.height / 2]);
+    assert.equal(state.chart.edge([x, 0]) < 0, !!isSeen, `${size.width}`);
+    // The farthest place that is in the picture, in units of the waist.
+    const out = range(200).findLast((i) => state.chart.edge([-0.1 * i, 0]) > 0) * 0.1 * (Math.PI / 2);
+    assert.ok(out > 10 && out < 11.1, `${out}`);
   }
 });
 

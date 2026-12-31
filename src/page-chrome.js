@@ -110,7 +110,7 @@ export function createPageChrome({ page, parts, dom: { $, rootEl, slotMain } }) 
       if (screen) { focusQuiet(fullExit); display.take(); }
     } else {
       display.giveBack();
-      focusQuiet(fullBtn);
+      if (screen) focusQuiet(fullBtn);
     }
     disc.invalidateSize(); disc.invalidateRect(); stage.invalidateRect(); fluid.invalidateSize();
     fluid.markDirty();
@@ -120,8 +120,9 @@ export function createPageChrome({ page, parts, dom: { $, rootEl, slotMain } }) 
     try { if (!on && fullOf('', location.search)) history.replaceState(null, '', location.pathname + withoutFull(location.search) + location.hash); } catch { /* ignore */ }
     if (page.view.m) parts.url.address();
   }
-  /** As the address says, where it says so: over the whole window, for the browser gives its own screen to a press alone. */
-  function fullAsAsked(hash, search = '') { const asked = fullOf(hash, search); if (asked !== null) setFull(asked, { screen: false }); }
+  /** As the address says: over the whole window, for the browser gives its own screen to a press alone, or with its keys, where it says so and where it says nothing. (Until Wed 30 Dec 2026 nothing left the page as the one before had it: gone back to from
+   *  a link of the picture alone it stayed without its keys, and wrote that into the address that had been come back to) */
+  const fullAsAsked = (hash, search = '') => setFull(!!fullOf(hash, search), { screen: false });
 
   fullBtn.addEventListener('click', () => setFull(!full));
   fullExit.addEventListener('click', () => setFull(false));

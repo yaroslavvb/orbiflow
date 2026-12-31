@@ -11,6 +11,7 @@ import {
   apply,
   compose,
   dot,
+  horo,
   minus,
   mix,
   mul,
@@ -167,6 +168,58 @@ test('a line of Quotient is as wide where a ball turns away as in the middle', (
         `${sig} ${id}: ${middle}, and ${wide} at ${r} of the radius`,
       );
   }
+});
+
+// The strips up a cusp get narrower without end, and a line of any width covers them all in the end. There was a dark
+// blot of 15 % of the disc of 23∞ after two drags up its cusp, where the full app has one even blue.
+test('up a cusp the lines of Quotient let go, and its two tones run into their mean', () => {
+  const head = 'uniform float dpr; const vec3 paper = vec3(.07);';
+  const light = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const dense = ['23i', '222i']; // at two pixels to one too
+  let cusps = 0;
+  for (const [i, sig] of [...catalog, '*3ii', '4i*2', 'oo2i', 'ixx', '*2i2i', ...dense].entries()) {
+    const scene = surface(sig);
+    const { G, features, inradius } = scene;
+    const cusp = features.find((f) => f.order === Infinity);
+    if (!cusp) continue;
+    cusps++;
+    const dpr = i < catalog.length + 5 ? 1 : 2;
+    const given = { ...scene.uniforms(load('#k=' + sig).tc), ...quotient.uniforms(scene), dpr };
+    const { paint } = functionsOf(scene.glsl + head + quotient.glsl, given);
+    // As in the middle of the disc on a laptop, where a unit has 213 CSS pixels.
+    const step = 1 / (213 * dpr);
+    function lightAt(place) {
+      const home = homeOf(scene, place);
+      const [right, up] = [0, 1].map((k) => apply(home, times(dpr * step, I3.slice(3 * k, 3 * k + 3))));
+      return light(paint({ p: placeOf(home), hand: G.hand(home), right, up, pixel: step / inradius }));
+    }
+    // The places once round the cusp, where that takes so many CSS pixels.
+    function round(px) {
+      const height = Math.log(213 / px);
+      const above = G.slide(Math.abs(height), (Math.sign(-height) * Math.PI) / 2);
+      return range(40).map((i) => lightAt(compose(cusp.home, horo((i + 0.5) / 40), above)));
+    }
+    const turn = (px) => total(round(px)) / 40;
+    // The mean of a light tone and a deep one, whichever hue it is, and before that never much darker.
+    const end = turn(0.02);
+    assert.ok(end > 0.33 && end < 0.53, `${sig}: ${end} at the end of its cusp`);
+    for (const [px, least] of Object.entries({ 100: 0.75, 25: 0.75, 12: 0.75, 6: 0.75, 3: 0.8, 1: 0.95 }))
+      assert.ok(turn(px) > least * end, `${sig}: ${turn(px)} for ${end} where a turn takes ${px} px`);
+    // With no lines the triangles would still be light and deep in turn, and flicker once each is smaller than a pixel.
+    for (const [px, most] of Object.entries({ 1: 0.1, 0.1: 0.02 })) {
+      const seen = round(px);
+      assert.ok(
+        Math.max(...seen) - Math.min(...seen) < most,
+        `${sig}: from ${Math.min(...seen)} at ${px} px`,
+      );
+    }
+    // Round a cone or a corner that is no cusp the lines are as dark as ever.
+    for (const { home, order } of features.filter((f) => f.order < Infinity)) {
+      const ring = range(90).map((i) => lightAt(mul(home, G.slide(4 / 213, (i * Math.PI) / 45))));
+      assert.ok(Math.min(...ring) < 0.2, `${sig}: no line by its ${order}, ${Math.min(...ring)}`);
+    }
+  }
+  assert.ok(cusps > 24, `${cusps} surfaces`);
 });
 
 test('Pebbles has a stone on every cone, corner and cusp, and no wall cuts one', () => {

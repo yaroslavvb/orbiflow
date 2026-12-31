@@ -8,7 +8,8 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { playApart } from '../tools/lib/page-twin/thread.mjs';
-import { decode as miniReads } from '../mini/time-color/token.js';
+import { surface } from '../mini/surface.js';
+import { assign } from '../mini/time-color.js';
 import { createSkipLogger } from '../src/skip-log.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -78,8 +79,8 @@ test('n-1228-182757: M opens the view in Orbiflow Mini with the colors and the t
   seen.forEach(({ said, left }, i) => {
     const [sig, tc, mini] = cases[i], [line] = left, words = new URLSearchParams(/#([^"\s]*)/.exec(line)[1]);
     assert.deepEqual([said[0][1], left.length, words.get('k')], [tc, 1, sig], line);
-    assert.equal(words.get('tc'), mini, `${sig} ${tc}: ${line}`);
-    if (mini) miniReads(mini);                              // (it throws at what it cannot read)
+    // (said as Mini lists its generators: the link tells it what each wall does, and it throws at what it cannot have)
+    assert.equal(words.has('tc') ? assign(surface(sig), words.get('tc')).token : null, mini, `${sig} ${tc}: ${line}`);
   });
 });
 

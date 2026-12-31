@@ -33,7 +33,7 @@ test('every surface of the catalog can be linked, revisited and seen in every pr
 
 test('every setting of a view survives its link', () => {
   const unusual = { print: 'clocks', chart: 'log', tc: 'c2.0.0.1', dir: 'mirror.1' };
-  Object.assign(unusual, { playing: true, paused: true, marks: true, rate: 4, nozzle: 0.55 });
+  Object.assign(unusual, { playing: true, paused: true, marks: true, rate: 4, nozzle: 0.55, time: 4.25 });
   const words = encode(update(load('#k=*642'), unusual));
   assert.match(words, plain);
   const link = decode(words);

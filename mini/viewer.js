@@ -125,10 +125,9 @@ export function viewer(canvas, display, changed) {
   // Draw one step of everything that moves, by the refreshes of the screen. The moment
   // at which the browser gets round to calling us would shake it.
   let id = 0;
-  let time = 0;
   function step(now, beat) {
     const delta = state.paused ? 0 : beat.dt;
-    time = (time + delta) % PERIOD; // every copy has come round by then
+    const time = (state.time = (state.time + delta) % PERIOD); // every copy has come round by then
     const chosen = action !== 'ambient'; // since the last picture, and not by Play
     const navigating = hand.step(beat.at, beat.dt);
     play.step(beat.dt, navigating);

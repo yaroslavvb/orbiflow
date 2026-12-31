@@ -1,19 +1,19 @@
 # The size of Orbiflow Mini
 
-The whole viewer has **9,465 lines in 110 files** on 30 December 2026, about 1,630 of them comments. Every runtime input is under this directory, and the browser loads one HTML file of about 320,000 characters, 126,000 of them the picture that the landing plays from.
+The whole viewer has **9,485 lines in 110 files** on 30 December 2026, about 1,630 of them comments. Every runtime input is under this directory, and the browser loads one HTML file of about 320,000 characters, 126,000 of them the picture that the landing plays from.
 
 | Modules, each with its folder | Files | Lines |
 | --- | ---: | ---: |
 | A symbol, its cell and its group: `surface`, `catalog` | 20 | 1,696 |
 | Geometry and names: `math`, `lens`, `motions`, `fold`, `copies`, `names` | 6 | 483 |
-| Time + Color: `time-color` | 5 | 238 |
-| Camera, charts, hand, Play, exposure and timing: `camera`, `charts`, `input`, `play`, `shutter`, `timing`, `clock` | 23 | 1,969 |
-| Prints and inks: `prints`, `palette` | 20 | 1,566 |
+| Time + Color: `time-color` | 5 | 249 |
+| Camera, charts, hand, Play, exposure and timing: `camera`, `charts`, `input`, `play`, `shutter`, `timing`, `clock` | 23 | 1,970 |
+| Prints and inks: `prints`, `palette` | 20 | 1,570 |
 | Renderer: `render` | 6 | 645 |
 | Account of the skips, and the report: `meter` | 5 | 479 |
-| State, links and start: `main`, `viewer`, `full`, `landing`, `page.html` | 8 | 497 |
+| State, links and start: `main`, `viewer`, `full`, `landing`, `page.html` | 8 | 501 |
 | Controls and styles: `ui` | 17 | 1,892 |
-| **Viewer** | **110** | **9,465** |
+| **Viewer** | **110** | **9,485** |
 
 The build script adds 53 lines and `test/` about 6,600. Package metadata, documentation and generated output are not counted. esbuild and Prettier are development tools. No third-party code ships in the page.
 
@@ -88,5 +88,6 @@ The build script adds 53 lines and `test/` about 6,600. Package metadata, docume
 | 30 Dec 2026 | 9,454 | | An address that says nothing of a zoom opens a flat plane as large as the full app does, at his word. The camera asks the one table of how large that shows each chart, where every chart had a word of its own for it. Full opens a surface there without its scissors |
 | 30 Dec 2026 | 9,455 | | F opens the view in the full app, as M there opens it here, at his word |
 | 30 Dec 2026 | 9,465 | | A line of Quotient is measured across itself, for by the edge of a ball it got three times as wide |
+| 30 Dec 2026 | 9,485 | | What goes from the one app to the other comes there as it was. A link between them tells what each wall of the cell does to the inks and the clock, for on three in five surfaces that one can type the full app lists other generators, and Mini refused its colors there or had them elsewhere. That is 11 lines, and a shorter sentence for a link that does not fit took back 3 of 14. Stopped Clocks keep their moment, a tube can be as small as the full app shows it on two charts of its own, its band ends where a card has no digits left, and up a cusp the lines of Quotient let go, where they had run into a dark blot |
 
 The limit is 10,000 lines since 22 December 2026, when Minimal Slow became Orbiflow Mini, a playground for simple code that takes a feature from the full Orbiflow now and then. `npm test` fails above it. The [audit and design budget](https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/minimal/SIZE.md#earlier-audit-and-design-budget) of the rewrite, which aimed at 15,000, are in the history of this file.

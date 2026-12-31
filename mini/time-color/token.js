@@ -1,8 +1,10 @@
 // An assignment as a link spells it, in parts. In c4.2.0.2_t2.r1.1.0 three generators shift four
 // inks and a clock of two ticks, and r reverses it.
-// The number of colors or ticks stays in the link even when every shift is zero.
-export const encode = ({ n, m, col, time, rev }) =>
+// The number of colors or ticks stays in the link even when every shift is zero. After a w the entries are
+// for the walls of the cell and not for generators.
+export const encode = ({ n, m, col, time, rev, walls }) =>
   [
+    walls && 'w',
     n > 1 && `c${n}.` + col.join('.'),
     m > 1 && `t${m}.` + time.map((v, i) => (rev[i] ? 'r' + v : v)).join('.'),
   ]
@@ -10,6 +12,7 @@ export const encode = ({ n, m, col, time, rev }) =>
     .join('_');
 
 const parts = {
+  w: () => ({ walls: true }),
   c: (n, col) => ({ n, col: col.map(Number) }),
   t: (m, time) => ({
     m,
