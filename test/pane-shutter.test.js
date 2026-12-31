@@ -22,6 +22,8 @@ import { slide } from '../src/hyp.js';
 import { stepSphere, panPeirce } from '../src/sphere.js';
 import { stepRiemannView } from '../src/euclid-chart.js';
 import { isSheetChart, onKnot } from '../src/sphere-chart.js';
+import { createDiscPaint2D } from '../src/disc-paint-2d.js';
+import { scene } from '../src/pattern.js';
 import { createPageMotion } from '../src/page-motion.js';
 import { createCameraAccumulator } from '../src/camera-accumulator.js';
 import { so21StepToPSU } from '../src/vendor/motion/motion-60hz.js';
@@ -502,4 +504,21 @@ test('the meter: what the pane laid sharp over a picture that turns out to be ex
   assert.equal(count(true), 0, 'through the shutter');
   assert.ok(count(false) >= 7, 'its painter said that it had none, and had one');
   assert.equal(count(false, { underShut: false }), 0, 'the page knows of the print under it that it has none');
+});
+
+// (Until Thu 31 Dec 2026 each arrow had a height of its smear for itself, laid for all of them: 2.1 ms of script a picture of 23∞ under Play on an M4, for 1.4 since. Found by the counts of tools/perf/budget.mjs)
+test('the arrows of the cusps come in at the rim each with a strength of its own, and in motion they are laid at no more heights than a strength has sixteenths, however many there are', () => {
+  const paint = createDiscPaint2D(), fills = (many, move) => {
+    const A = posed('23∞', 'disc', move), S = shownBy(A), G = A.pane.hypGeom();
+    S.frame(null);
+    for (let i = 0; i < 2; i++) { const { motion, own } = A.step(); S.canvas.clear(); S.frame(motion, own); shutterOn(S.ctx); }
+    // (all round the rim, their horocycles from 10 to 18 px large, over which the arrow grows from nothing to all of its strength)
+    const ideal = Array.from({ length: many }, (_, i) => { const z = G.Rpx / (10.2 + (7.6 * i) / (many - 1)) - 1, a = (2 * Math.PI * i) / many; return { f: 0, X: [z * Math.cos(a), z * Math.sin(a), z] }; });
+    paint.paintCusps(S.ctx, { G, W, H, cx: G.cx, cy: G.cy, dark: true, ink: INK, selC: new Set() }, ideal);
+    return S.canvas.ops.length;
+  };
+  for (const [move, most] of [[{ slide: 0.01 }, 90], [{ slide: 0.03 }, 180]]) {
+    const [few, many] = [40, 80].map((n) => fills(n, move));
+    assert.ok(few > 20 && many < most && many < 1.25 * few, `${JSON.stringify(move)}: ${few} fills for 40 cusps, ${many} for 80`);
+  }
 });
