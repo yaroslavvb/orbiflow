@@ -141,6 +141,20 @@ test('the fluid goes over to the piece about the place in the first pictures aft
   }
 });
 
+// (claude/wear beside claude/beside, Thu 31 Dec 2026: the programs that carry it there are left out of a first visit until a hand has a use for them, and made as the piece went they held the page for .3 s at the first press of the Surface)
+test('it waits for what carries it there, and the figure wears the surface\'s own piece till then; no longer than four seconds; and without a figure nobody asks', () => {
+  for (const [coming, least, most] of [[30, 28, 34], [Infinity, 238, 246]]) {
+    const S = loopOn('oo'), { m, at, loop } = S; let pictures = 0, asked = 0;
+    try {
+      loop.gl.carryAwaited = () => { asked++; return pictures < coming; };
+      for (let i = 0; i < 6; i++) S.picture(); assert.equal(asked, 0);
+      at.place = aside('oo', 0.6).piece.C0; while (!S.picture() && pictures < 400) { pictures++; assert.equal(loop.getDomainKey(), domainShapeKey(m)); assert.ok(loop.shouldAnimate?.() ?? true); }
+      assert.ok(pictures >= least && pictures <= most, `after ${pictures} pictures`); assert.equal(loop.getDomainKey(), domainShapeKey(m) + ABOUT);
+      at.place = null; loop.ensureDomain(true); assert.equal(loop.getDomainKey(), domainShapeKey(m), 'and back at once, whatever is still to come');
+    } finally { S.restore(); }
+  }
+});
+
 test('where the figure has no finer ink there the fluid stays on the surface\'s own piece, and the piece is not made anew for every picture; and the Ripples, which have no ink, are not asked', () => {
   const S = loopOn('oo', { isFiner: () => false }), { m, at, loop } = S;
   try {

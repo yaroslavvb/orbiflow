@@ -46,13 +46,13 @@ const WAYS = {
 /**
  * The first draws of a batch of programs, for compileBatchAsync (its `firstDraws`). specs: what the batch was begun with. piece:
  * the piece of surface they are for. running: a picture moves meanwhile (first-draw.js, turnsOf). ways: 'into', or a part of it, or 'moved' (fluid-gl-compile.js, SPECS).
- * Those that were made stand on the program (`drawn`), and with `ways` of 'rare' only what is left of them is given.
+ * Those that were made stand on the program (`drawn`), and with `ways` of 'rare', or `left`, only what is left of them is given.
  */
-export const firstDrawsOf = (ctx, specs, { piece = null, running = false, ways = 'into' } = {}) => (idx, made) => {
+export const firstDrawsOf = (ctx, specs, { piece = null, running = false, ways = 'into', left = ways === 'rare' } = {}) => (idx, made) => {
   const [vs, fs, opts] = specs[idx], out = [];
   for (const name of opts?.[ways] ? opts[ways].split(' ') : []) {
     const way = WAYS[name](ctx, piece, made);
-    if (way.into === undefined || (ways === 'rare' && made.drawn?.has(name))) continue;
+    if (way.into === undefined || (left && made.drawn?.has(name))) continue;
     out.push({
       weight: vs.length + fs.length, running, key: nameOfTexts(vs, fs) + name + (way.into ? '' : ' bare'),
       draw() { way.before?.(); drawFirst(ctx.gl, ctx.emptyVao, made, way); (made.drawn ??= new Set()).add(name); },

@@ -275,6 +275,8 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     isAwake: ctx.isAwake,
     canDress: ctx.canDress,
     slidesAwaited: ctx.slidesAwaited,
+    /** Has a piece that is to lie about another place to wait for the programs that carry it there? */
+    carryAwaited: ctx.carryAwaited,
 
     invalidateSize() {
       ctx.lastCanvasW = 0;

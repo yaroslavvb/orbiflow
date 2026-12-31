@@ -78,6 +78,7 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
   let lastDomainRebuildFrame = -999, lastDomainKeyChangeFrame = -999, lastSeenDomainKey = '';
   // The rebuild that waits: the pose its ink is taken over from, what is made of it so far, whether its next slice is asked for.
   let deferredDomainPending = false, pendingOldPicToDom = null, stagedRebuild = null, slackQueued = false;
+  let asideSince = -1;                                     // (the step at which a piece that is to lie about another place began to wait: isCarryComing)
   // (what the rebuild that is staged has taken so far, and what the last whole one took: slider-pace.js goes by it)
   let rebuildCostMs = 0, lastRebuildCostMs = null;
   // (what a slider makes of a hyperbolic piece, shown at every picture while the fluid stays on that one)
@@ -97,6 +98,7 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
     stagedRebuild = null;
     deferredDomainPending = false;
     pendingOldPicToDom = null;
+    asideSince = -1;
   }
 
   function resetDomainEmpty(nextKey) {
@@ -283,8 +285,17 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
     deferredDomainPending = true;
   }
 
-  // Whether the rebuild for a surface that a slider changes is put off, to the slack after this frame or to a later one. (`isAside`: the piece is to lie about another place, and there is nothing to wait for: isMoved)
+  // Whether what carries a piece to another place is still being made (fluid-gl-compile.js, carryAwaited): the figure wears the piece that there is till then, and no picture stands for it. That is so in a visit's first seconds; and nobody waits
+  // longer than for 240 steps.
+  function isCarryComing() {
+    if (!fluidGL.carryAwaited?.()) return false;
+    if (asideSince < 0) asideSince = loop.stepFrame;
+    return loop.stepFrame - asideSince < 240;
+  }
+
+  // Whether the rebuild for a surface that a slider changes is put off, to the slack after this frame or to a later one. (`isAside`: the piece is to lie about another place, and there is nothing else to wait for: isMoved)
   function putOff(m, oldPicToDom, isAside) {
+    if (isAside && isCarryComing()) { holdBack(oldPicToDom); return true; }
     const sinceRebuild = loop.stepFrame - lastDomainRebuildFrame;
     const sinceChange = loop.stepFrame - lastDomainKeyChangeFrame;
     if (flag('fluid.sliderDomainSlack') && scheduleLater) {
