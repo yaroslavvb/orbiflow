@@ -93,7 +93,7 @@ function handsOnWindow({ page, parts: { meters: { governor } }, dom: { activeAll
   }, { capture: true, passive: true });
 }
 
-/** The fingers that are down on the glass: count(), how many, and letGo(): what each came down on hears that it is gone, as a browser tells it when it takes two fingers for its own. (Else a key that opens its card when it is held long would open it under a pinch.) */
+/** The fingers that are down on the glass: count(), how many, all(is), are they all so, by what they came down on, and letGo(): what each came down on hears that it is gone, as a browser tells it when it takes two fingers for its own. (Else a key that opens its card when it is held long would open it under a pinch.) */
 function fingersDown() {
   const held = new Map();
   let isLetting = false;
@@ -102,7 +102,7 @@ function fingersDown() {
     if (type === 'pointerdown') held.set(ev.pointerId, ev); else held.delete(ev.pointerId);
   }, { capture: true, passive: true });
   return {
-    count: () => held.size, isLetting: () => isLetting,
+    count: () => held.size, all: (is) => [...held.values()].every(is), isLetting: () => isLetting,
     letGo() {
       isLetting = true;
       for (const { target, pointerId, isPrimary, clientX, clientY } of [...held.values()]) target.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerType: 'touch', pointerId, isPrimary, clientX, clientY }));
@@ -180,14 +180,15 @@ function pinchesBesidePicture({ page, parts, dom: { $ } }, fingers) {
   };
   const end = () => { if (way === 'pinch') tell(to, 'gestureend', last, 0); way = 'none'; };
   let slide = (dx, dy) => on?.scrollBy({ left: dx, top: dy, behavior: 'instant' });
+  // (none where one of them has a use of its own: on a picture, a dial, the patch, a slider. A finger that slides the picture goes on with it while another one rests on a card)
+  const isBeside = ({ target }) => target instanceof Element && getComputedStyle(target).touchAction !== 'none' && !target.matches('input[type="range"]');
   if ('ongesturestart' in window) {
     slide = () => {};                                                       // (it scrolls by itself)
-    const FAR = 120, onEach = { gesturestart: (ev) => start(ev.target, ev.clientX, ev.clientY), gesturechange: (ev) => part(ev.scale, ev.clientX, ev.clientY, FAR), gestureend: end };
+    const FAR = 120, onEach = { gesturestart: (ev) => { start(ev.target, ev.clientX, ev.clientY); if (!fingers.all(isBeside)) way = 'none'; }, gesturechange: (ev) => part(ev.scale, ev.clientX, ev.clientY, FAR), gestureend: end };
     for (const type of GESTURE) window.addEventListener(type, (ev) => { if (ev.defaultPrevented) return; ev.preventDefault(); onEach[type](ev); }, { passive: false });
     return;
   }
-  // (Chrome counts two fingers that slide as a pinch, and where there may be none it scrolls nothing under them: so a card or a list goes with them here. And neither where a finger has a use of its own: on a picture, a dial, the patch, a slider)
-  const isBeside = ({ target }) => target instanceof Element && getComputedStyle(target).touchAction !== 'none' && !target.matches('input[type="range"]');
+  // (Chrome counts two fingers that slide as a pinch, and where there may be none it scrolls nothing under them: so a card or a list goes with them here)
   const middle = ([a, b]) => [(a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2], apart = ([a, b]) => Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)), HEARD = { capture: true, passive: true };
   let far = 0;
   window.addEventListener('touchstart', ({ touches }) => {

@@ -247,6 +247,24 @@ test('a key that opens its card when it is held long does not open it under a pi
   for (const [far, opens] of [[0, true], [40, false]]) { const [, is] = await walk(JETS, [ask(BEGIN, far), rest(3, 400), up], 'pixel-10'); assert.equal(is, opens, `two fingers that ${far ? 'part' : 'stand still'}, one of them on the key of the prints`); }
 });
 
+test('a finger that slides the picture goes on with it while another one rests on a key, as an iPad tells of the two and as a phone does', async () => {
+  // (the second finger comes down on the key at the i-th step 0. An iPad's browser tells each thing that has a finger on it of the pair, so the key hears of a pinch as the first one goes)
+  const OTHER = (o, isIPad, i) => {
+    const on = document.getElementById('print-pick'), r = on.getBoundingClientRect(), at = { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+    const send = (type, more) => on.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), more));
+    if (!i) on.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 8, pointerType: 'touch', isPrimary: false, ...at }));
+    if (isIPad) send(i ? 'gesturechange' : 'gesturestart', { ...at, scale: 1 + 0.04 * i, rotation: 0 });
+    else send(i ? 'touchmove' : 'touchstart', { touches: [{ identifier: 7, target: document.getElementById('c2'), clientX: 150 + 8 * i, clientY: 500 }, { identifier: 8, target: on, ...at }] });
+    return 0;
+  };
+  const place = ask((o) => o.model().st.view.map((v) => +v.toFixed(9)));
+  for (const device of ['ipad-chrome', 'pixel-10']) {
+    const slide = (other) => [{ act: 'down', x: 0.3, y: 0.5, type: 'touch' }, ...Array.from({ length: 16 }, (_, i) => [{ act: 'move', x: 0.3 + 0.02 * (i + 1), y: 0.5, type: 'touch' }, ask(other && i > 3 ? OTHER : () => 0, device === 'ipad-chrome', i - 4)]), { act: 'up', x: 0.62, y: 0.5, type: 'touch' }, rest(40), place];
+    const [from, ...alone] = await walk(CLOCKS, [place, slide(false)], device), [, ...both] = await walk(CLOCKS, [place, slide(true)], device);
+    assert.ok(Math.abs(alone.at(-1)[2] - from[2]) > 0.5, `${device}: the picture goes with one finger`); assert.deepEqual(both.at(-1), alone.at(-1), device);
+  }
+});
+
 /**
  * Two fingers that part from their beginning to their end, as Chrome tells of them or as Safari does, at a place that lies so far (`x`, `y`) along the canvas `front` and down it, over the key that `on` finds; or, `isBare`, over that canvas itself, and where the place lies
  * beside it over its middle. (The place is given, since the page in Node has its keys in no true places.)
