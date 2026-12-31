@@ -162,6 +162,7 @@ test('there is none after a rest or a turn-about, little after a short step or i
   assert.deepEqual(steps([40, 120, 40]), [1, 1.333, 2], 'a picture that came two beats late');
   // (the exposure fades over two pictures: fluid-shutter.js, heldExposure. It is no other step)
   assert.deepEqual(steps([40, 40, 40], { hold: 2 }).slice(3), [1.7, 1.2], 'a hand that stops');
+  assert.deepEqual(steps([10, 40], { hold: 2 }).slice(2), [1.1, 0.85], 'and one that stops after a first long step');
   assert.deepEqual(steps([40, 40, 40]).length, 3);
 });
 
@@ -229,7 +230,7 @@ test('an even hand has an even smear, however it curves: in the middle, beside i
 });
 
 test('where the step before was the faster one the end goes back at that one\'s pace, half as fast again as this step at the most, with no gap in it', () => {
-  const W = 1376, H = 864, line = (x) => (Math.abs(x - 688) < 3 ? 0.8 : 0.02);
+  const W = 1376, H = 864, line = (x) => (Math.abs(x - 688) < 0.5 ? 0.8 : 0.02);
   // (a hand that brakes: how far behind the line its light reaches, and how even that lies)
   for (const [was, now, far] of [[50, 40, 40 + 50], [80, 40, 40 + 60], [40, 40, 80]]) over({ W, H }, line, (p) => {
     const at = [0, was, 2 * was, 2 * was + now], view = { chart: 'plane', cx: 688, cy: 432, Rpx: 400, scaleE: 100 }, domain = { kind: 'E', walls: [], inv: [1, 0, 0, 1], e1: [1, 0], e2: [0, 1] }, pose = (x) => ({ kind: 'E', Vi: [1, 0, -x / 100, 0, 1, 0] });
@@ -266,6 +267,14 @@ test('a zoom has the soft end by its own law about the place under the hand; one
   const went = (x, y, u) => { const g = Math.exp(0.06 * u); return [at[0] + (x - at[0]) * g, at[1] + (y - at[1]) * g]; }, got = offItsMean(p, hypMotion('disc', { k: 0, br: 0, bi: 0 }), 0, { blurSteps: 2, shutN1: 9, shutN2: 10 }, waves, went);
   assert.ok(got.seen > 5 && got.goes > 14 && got.most < 0.01, `${(100 * got.most).toFixed(1)} % of white off the mean, of ${got.seen} places`);
 }));
+
+test('a zoom about a place aside is told as one about the chart\'s middle, with the slide beside it that brings the place back: it stands at every moment of the exposure, and not at the ends of the steps alone', () => {
+  const size = { W: 900, H: 640 }, hand = [640, 180], grown = 0.12, back = 1 - Math.exp(grown), slide = [(back * (hand[0] - 450)) / 100, (-back * (hand[1] - 320)) / 100], motion = flatMotion('plane', { slide }, size);
+  over(size, waves, (p) => {
+    const said = takeSteps(p, motion, { zoom: () => ({ zoomLogDelta: grown, zoomPx: 60, zoomOffsetX: 0, zoomOffsetY: 0 }) }), went = (x, y, u) => { const f = Math.exp(grown * u); return [hand[0] + f * (x - hand[0]), hand[1] + f * (y - hand[1])]; }, got = offItsMean(p, motion, 0, said, waves, went);
+    near(said.blurSteps, 2, 0.02, 'it has the soft end'); near(p.light(...hand), waves(...hand), 2e-3, 'the place under the hand stands'); assert.ok(got.seen > 5 && got.goes > 30 && got.most < 0.02, `${(100 * got.most).toFixed(1)} % of white off the mean, of ${got.seen} places`);
+  });
+});
 
 test('two fingers that slide zoom a little too, in and out by turns, and a hand that takes the whole picture along is told as a zoom by a hair: both keep their soft end', () => over({ W: 900, H: 640 }, waves, (p) => {
   const trembling = takeSteps(p, flatMotion('plane', { slide: [0.4, 0.1] }), { many: 6, zoom: (n) => ({ zoomLogDelta: n % 2 ? 1.5e-3 : -1.2e-3, zoomPx: 0.9, zoomOffsetX: 20 * n, zoomOffsetY: -90 }) });
