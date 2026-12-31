@@ -1537,7 +1537,9 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (isThere || hasNone) isAnew = false;
     if (S.deco?.guest || (opens && isIt)) return false;
     if (hasNone) { const was = keyRoom; keyRoom = ALL_ROOM; keyRoomBy = ''; return was !== ALL_ROOM; }
-    const by = overKey && S.pose && isThere && !cuffTo ? [meshLaid, rectW, rectH, openW, goal.r, goal.c, overKey, homeEye().az, homeEye().el].join() : '';
+    // (as the scissors go the mesh is another one in every picture, until its cuffs are in, and what was cut is whole: it is found as the key is back, and once more then. It took 1 to 5 ms of each of two dozen pictures)
+    const closes = cuff !== cuffTo || (printed() && !!closedPrint(torusUnfold)?.figure?.moving);
+    const by = overKey && S.pose && isThere && !cuffTo ? [closes ? '' : meshLaid, rectW, rectH, openW, goal.r, goal.c, overKey, homeEye().az, homeEye().el].join() : '';
     if (by === keyRoomBy) return false;
     keyRoomBy = by;
     const was = keyRoom;

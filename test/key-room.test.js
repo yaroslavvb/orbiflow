@@ -208,6 +208,18 @@ test('the same surface in another figure, as Plain has one, goes to the room of 
   });
 });
 
+test('as the scissors go the room is found as the key is back and once the cuffs are in, and not in every picture between', () => {
+  // (the mesh is another one in each of them, and by each the room was worked out, of some tens of thousands of points: 23 times in the third of a second after the scissors)
+  on({}, (T) => {
+    let asked = 0; const key = new Proxy([...PANE.key], { get: (a, i) => { if (i === '3') asked++; return a[i]; } });         // (where the key ends is read once in a picture, and more often as the room is worked out)
+    T.put('oooo'); for (let i = 0; i < 6; i++) T.frame();
+    T.key = null; T.tell(); T.S.setCuff(true, true); for (let i = 0; i < 40; i++) T.frame();
+    T.key = key; T.tell(); T.S.setCuff(false); const all = []; for (let i = 0; i < 40; i++) { asked = 0; T.frame(); if (asked) all.push(asked); }
+    assert.ok(all.length > 15 && all[0] > 1, `${all.length} pictures`); assert.ok(all.filter((n) => n > 1).length <= 2, `the room is worked out in ${all.filter((n) => n > 1).length} of ${all.length} pictures`);
+    assert.ok(T.S.keyRoom().down > 15);
+  });
+});
+
 test('another surface stands clear of the key at once, and a hand that turns the figure moves nothing of its room', () => {
   on({}, (T) => {
     T.put('3333'); T.frame(); T.frame(); T.put('oooo'); T.frame(); const first = T.top(); for (let i = 0; i < 40; i++) T.frame();
