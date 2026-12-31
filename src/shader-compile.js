@@ -216,7 +216,7 @@ export function createShaderCompileManager({
    * takes them (its turnsOf). They are made while the others still link, and the batch is done when the card is through with all of
    * its own. `patient`: no picture waits for them, or another painter draws it meanwhile: a card that links in its line is given them one at
    * a time (card-programs.js, hasRoom). `atOnce()`: the first picture of a canvas waits for them. There is none yet that a question would hold up, and it is asked behind what an earlier visit made as well: to hear by a fence that the card is through with that takes
-   * two pictures more on a phone, and the first picture of a figure that wears the Jets came so much later (Wed 30 Dec 2026).
+   * two pictures more on a phone, and the first picture of a figure that wears the Jets came so much later (Wed 30 Dec 2026). `isInFront`: they are for what stands in front (compileAside, want), and a card that links beside its line is given them at once (card-programs.js, hasHand).
    */
   function compileBatchAsync(gl, specs, {
     label = 'Compiling shaders',
@@ -230,6 +230,7 @@ export function createShaderCompileManager({
     isCancelled = null,
     firstDraws = null,
     atOnce = () => false,
+    isInFront = false,
     onItem = null,
     onDone = null,
     onError = null,
@@ -292,8 +293,8 @@ export function createShaderCompileManager({
     function drawing() {
       if (!turns) return false;
       // (what the card has linked for another picture that waits is taken before it is given more first draws. They follow one another without a gap: beside the Jets' the figure of a link that opens on the Surface
-      //  came 1.7 s later than it could, on a card that links in its line)
-      if (!isAtFirstDraw() && [...activeJobs.values()].some((job) => job.id !== task.id && job.hasLinked?.())) { scheduleNext(2); return true; }
+      //  came 1.7 s later than it could, on a card that links in its line. And beside its line what is still to be begun for such a picture is given to it in that gap: hasRoom)
+      if (!isAtFirstDraw() && [...activeJobs.values()].some((job) => job.id !== task.id && (job.hasLinked?.() || job.isToBegin?.()))) { scheduleNext(2); return true; }
       if (!turns.busy()) return false;
       const held = turns.isHeld();
       if (held) task.finish();
@@ -304,7 +305,7 @@ export function createShaderCompileManager({
     /** Every program is there, and the card is through with the first draws of them all. (Those that nobody waits for may still be to come.) */
     const allDrawn = () => !staged.length && stageIdx >= list.length && !owed && (!turns || turns.isThrough());
     // (what the card has linked for a picture that waits, and what is done and nobody was told of yet, comes before the next that nobody waits for: hasRoom)
-    Object.assign(activeJobs.get(task.id), { isDue: () => (!patient && staged.length > 0) || allDrawn(), hasLinked: () => !patient && staged.some(({ st }) => isLinked(gl, st)) });
+    Object.assign(activeJobs.get(task.id), { isDue: () => (!patient && staged.length > 0) || allDrawn(), hasLinked: () => !patient && staged.some(({ st }) => isLinked(gl, st)), isToBegin: () => !quiet && stageIdx < list.length && theLinks.worksBeside() && hasRoom() });
 
     /** The card is at a first draw, whichever context's: a question would wait there with the page. (As it would behind a link: isLinked.) */
     function cardAway() {
@@ -394,7 +395,7 @@ export function createShaderCompileManager({
      */
     function hasRoom() {
       const spec = list[order[stageIdx]], [vs = '', fs = ''] = Array.isArray(spec) ? spec : [];
-      if (theLinks.worksBeside()) return !!spec?.st || (!isAtFirstDraw() && theLinks.hasHand(vs, fs, !quiet));      // (at a first draw it would hear of the next one behind that, and so would whoever asks how many it has)
+      if (theLinks.worksBeside()) return !!spec?.st || (!isAtFirstDraw() && theLinks.hasHand(gl, vs, fs, !quiet, isInFront));      // (at a first draw it would hear of the next one behind that, and so would whoever asks how many it has)
       return !patient || (theLinks.hasRoom(vs, fs) && ![...activeJobs.values()].some((job) => job.isDue?.()));
     }
 
@@ -574,6 +575,7 @@ export function createShaderCompileManager({
       const left = items.filter((it) => !it.isMade);
       compileBatchAsync(gl, left.map(({ spec, st }) => (st ? { st } : spec)), {
         ...opts,
+        isInFront: true,
         allowItemError: true,
         onDone(list, errs) { left.forEach((it, i) => put(it, list[i], errs[i])); end(); },
       });

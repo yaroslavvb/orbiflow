@@ -175,7 +175,7 @@ test('of those that nobody waits for a card has one long one at a time in its li
 // (what a program draws with is built by the same hands, behind the links that they were given before: with fourteen to eighteen under way the first draws of the meter's programs stood for 0.15 to 0.37 s on an M4, and by themselves for 0.03. Wed 30 Dec 2026)
 test('beside its line a card is given no more links at once than leave a hand free: eight that a picture waits for, six while the page rests, three beside pictures that run; what it has met, and what the system has kept, takes none', () => {
   const line = { isClear: () => true, rests: false, isResting: () => line.rests }, mac = () => { const it = createCard({ inLine: false }), box = drawer(), links = createLinks({ now: it.now, line, met: createMet({ storage: () => box, browser: 'one' }), hasHands: () => true }); return { it, box, links }; };
-  const give = ({ it, links }, isAwaited, sizes = Array(20).fill(100)) => { let n = 0; for (const ms of sizes) { if (!links.hasHand('v', `f${ms} ${n}`, isAwaited)) break; it.link(links, ms, 'v', `f${ms} ${n}`); n++; } return n; };
+  const give = ({ it, links }, isAwaited, sizes = Array(20).fill(100)) => { let n = 0; for (const ms of sizes) { if (!links.hasHand(it.gl, 'v', `f${ms} ${n}`, isAwaited)) break; it.link(links, ms, 'v', `f${ms} ${n}`); n++; } return n; };
   const awaited = mac(), aside = mac();
   assert.deepEqual([give(awaited, true), give(aside, false)], [8, 3]);
   assert.deepEqual([[awaited, true], [awaited, false], [aside, true], [aside, false]].map(([{ links }, isAwaited]) => links.isCrowded(isAwaited)), [false, true, false, false], 'a first draw that a picture waits for goes on beside eight, and one that nobody waits for beside three');
@@ -189,21 +189,21 @@ test('beside its line a card is given no more links at once than leave a hand fr
   // what it made on an earlier visit
   const { it, box, links } = mac(); it.link(links, 9, 'v', 'old'); it.card.at = 9; links.isLinked(it.gl, { prog: { at: 9 } }); createMet({ storage: () => box, browser: 'one' }).add([nameOfTexts('v', 'old')]);
   const again = createCard({ inLine: false }), then = createLinks({ now: again.now, line, met: createMet({ storage: () => box, browser: 'one' }), hasHands: () => true });
-  give({ it: again, links: then }, true); assert.deepEqual([then.hasHand('v', 'old', false), then.hasHand('v', 'new', true)], [true, false]);
+  give({ it: again, links: then }, true); assert.deepEqual([then.hasHand(again.gl, 'v', 'old', false), then.hasHand(again.gl, 'v', 'new', true)], [true, false]);
   // and a long one that the page has no record of, through at the first look: the system has kept them all, and all of them go
   const kept = mac(), HUGE = 'x'.repeat(30000);
   kept.it.link(kept.links, 2, 'v', HUGE); kept.it.card.at = 3; give(kept, true, [2, 2, 2, 2, 2, 2]);
-  assert.deepEqual([kept.links.hasHand('v', 'more', false), kept.links.isFull()], [true, false]);
+  assert.deepEqual([kept.links.hasHand(kept.it.gl, 'v', 'more', false), kept.links.isFull()], [true, false]);
   // (but not where the same one was linked for another canvas just before: every card has kept it by then)
   const twice = mac(); twice.it.link(twice.links, 200, 'v', HUGE); twice.it.card.at = 200; give(twice, false); twice.it.link(twice.links, 1, 'v', HUGE); twice.it.card.at = 202;
-  assert.deepEqual([twice.links.hasHand('v', 'more', false), twice.links.isFull()], [false, true]);
+  assert.deepEqual([twice.links.hasHand(twice.it.gl, 'v', 'more', false), twice.links.isFull()], [false, true]);
 });
 
 // (the Surface is drawn with one long program and fourteen short ones. Three at a time they were all there 2.7 to 3.4 s after the first picture of the Jets, and after a press on it at 3 s the figure came at the end of that row, up to 1.7 s later than before. Wed 30 Dec 2026)
 test('once there are pictures those are the numbers of the long ones: short ones go beside them, twelve of all, and what somebody waits for has a place whatever else is there', () => {
   let k = 0; const line = { isClear: () => true, isFree: () => true, hasBegun: () => true, isResting: () => false }, x = 'x'.repeat(8000);
   const card = () => { const it = createCard({ inLine: false }); return { it, links: createLinks({ now: it.now, line, met: createMet({ storage: () => drawer(), browser: 'one' }), hasHands: () => true }) }; };
-  const give = ({ it, links }, isLong, isAwaited, most = 30) => { let n = 0; for (; n < most; n++) { const fs = `${isLong ? x : ''}${k++}`; if (!links.hasHand('v', fs, isAwaited)) break; it.link(links, 100, 'v', fs); } return n; };
+  const give = ({ it, links }, isLong, isAwaited, most = 30) => { let n = 0; for (; n < most; n++) { const fs = `${isLong ? x : ''}${k++}`; if (!links.hasHand(it.gl, 'v', fs, isAwaited)) break; it.link(links, 100, 'v', fs); } return n; };
   const a = card(); assert.deepEqual([give(a, true), a.links.isCrowded(), give(a, false), a.links.isFull()], [3, false, 9, true], 'three long ones and nine short');
   assert.deepEqual([a.links.isFull(true), give(a, true, true), give(a, false, true), a.links.isFull(true)], [false, 5, 3, true], 'and beside the twelve, for a picture that waits, up to eight long ones in all');
   // a first draw goes beside five of them, and as long as it waits for that no more are begun
@@ -231,22 +231,25 @@ test('a card that links in its line, or of which nobody knows yet, is held to no
 
 // ---- the queues of the page on such a card (src/shader-compile.js). The page has one card, so the one that links in its line comes first here: once it was seen to link beside it, it does for good.
 
-/** A WebGL2 context of a card that links in its line or beside it, and the page's timers by the card's clock. `asked`: what was asked of it while it linked, beside whether it is through; `atOnce`: how many it had. */
+/** A WebGL2 context of a card that links in its line or beside it (`canvas()`: another of the same card), and the page's timers by the card's clock. `asked`: what was asked of it while it linked, beside whether it is through; `atOnce`: how many it had. */
 function pageOn({ inLine }) {
   const card = { at: 0, until: 0, begun: [], asked: [], atOnce: [] }, timers = new Map(), at = () => card.begun.filter((p) => p.at > card.at).length;
   // (a first draw takes it 30 ms)
-  const { gl } = createMockGl({ own: () => ({
-    isContextLost: () => false, flush() {}, getExtension: (name) => (name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: COMPLETION } : null),
-    SYNC_GPU_COMMANDS_COMPLETE: 1, TIMEOUT_EXPIRED: 2, CONDITION_SATISFIED: 3, ALREADY_SIGNALED: 4, fenceSync: () => ({ at: card.at + 30 }), clientWaitSync: (sync) => (card.at >= sync.at ? 3 : 2), deleteSync() {},
-  }) });
-  const link = gl.linkProgram, ask = gl.getProgramParameter;
+  const canvas = () => {
+    const { gl } = createMockGl({ own: () => ({
+      isContextLost: () => false, flush() {}, getExtension: (name) => (name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: COMPLETION } : null),
+      SYNC_GPU_COMMANDS_COMPLETE: 1, TIMEOUT_EXPIRED: 2, CONDITION_SATISFIED: 3, ALREADY_SIGNALED: 4, fenceSync: () => ({ at: card.at + 30 }), clientWaitSync: (sync) => (card.at >= sync.at ? 3 : 2), deleteSync() {},
+    }) });
+    const link = gl.linkProgram, ask = gl.getProgramParameter;
+    gl.linkProgram = (p) => { link(p); card.until = Math.max(inLine ? card.until : 0, card.at) + Number(p.ms); p.at = card.until; card.begun.push(p); card.atOnce.push(at()); };
+    gl.attachShader = (p, sh) => { if (sh.type === gl.FRAGMENT_SHADER) p.ms = /\d+/.exec(sh.src)[0]; };
+    gl.getProgramParameter = (p, what) => { if (what === COMPLETION) return card.at >= p.at; if (at()) card.asked.push(what); return ask(p, what); };
+    return gl;
+  }, gl = canvas();
   let id = 0;
-  gl.linkProgram = (p) => { link(p); card.until = Math.max(inLine ? card.until : 0, card.at) + Number(p.ms); p.at = card.until; card.begun.push(p); card.atOnce.push(at()); };
-  gl.attachShader = (p, sh) => { if (sh.type === gl.FRAGMENT_SHADER) p.ms = /\d+/.exec(sh.src)[0]; };
-  gl.getProgramParameter = (p, what) => { if (what === COMPLETION) return card.at >= p.at; if (at()) card.asked.push(what); return ask(p, what); };
   const clock = { now: () => card.at, schedule: (fn, ms = 0) => { timers.set(++id, { fn, at: card.at + ms }); return id; }, clearSchedule: (which) => timers.delete(which) };
   const queue = createShaderCompileManager(clock);
-  return { gl, card, queue, run(until) { for (;;) { const [next] = [...timers].sort(([a, x], [b, y]) => x.at - y.at || a - b); if (!next || next[1].at > until) { card.at = until; return; } timers.delete(next[0]); card.at = Math.max(card.at, next[1].at); next[1].fn(); } } };
+  return { gl, canvas, card, queue, run(until) { for (;;) { const [next] = [...timers].sort(([a, x], [b, y]) => x.at - y.at || a - b); if (!next || next[1].at > until) { card.at = until; return; } timers.delete(next[0]); card.at = Math.max(card.at, next[1].at); next[1].fn(); } } };
 }
 const program = (ms, long = false) => ['v', `f${ms}${long ? LONG : ''}`];
 
@@ -345,6 +348,24 @@ test('beside its line: a batch that a picture waits for has eight under way, the
   assert.equal(Math.max(...it.card.atOnce), 8);
   assert.ok(done.awaited <= 420 && done.quiet <= 420, `there after ${done.awaited} and ${done.quiet} ms: no longer than the longest takes`);
   assert.equal(aside.begin(true), true);
+});
+
+// (for some hours of Wed 30 Dec 2026 all that a picture waits for shared eight places, whichever canvas it was for, and they went to the batch that was begun first. A page that opened on the Surface in the Jets had its figure 1.2 to 2.6 s later in Safari's engine on an M4 than with all of it given to the card at once: the pane
+//  that gives the figure its ink has twice as many programs)
+test('beside its line: what stands in front is given to the card at once, whatever a pane beside it has there, and that one has eight places of its own; and it need not wait until all first draws of the other are made', () => {
+  const it = pageOn({ inLine: false }), there = {}, figureOf = (name, long) => it.queue.compileAside(it.canvas(), [program(long, true), ...Array.from({ length: 14 }, (_, i) => program(20 + i))], { onReady() { there[name] = it.card.at; } });
+  it.queue.compileBatchAsync(it.gl, Array.from({ length: 24 }, () => program(100)), { firstDraws: () => [{ weight: 1000, running: true, draw() {} }], onDone() { there.pane = it.card.at; } });
+  assert.equal(it.card.begun.length, 8);
+  figureOf('figure', 400).want();
+  assert.equal(it.card.begun.length, 8 + 15, 'the figure\'s own, behind eight of the pane\'s');
+  it.run(150);
+  assert.equal(it.card.begun.length, 8 + 15 + 8, 'and the pane\'s next, with a long one of the figure\'s still at the card');
+  it.run(520); assert.ok(there.figure <= 440, `the figure's are there after ${there.figure} ms, of 400`);
+  // (24 first draws of 30 ms, one behind the other)
+  assert.ok(cardIsBusy() && !there.pane, 'in the middle of the pane\'s first draws');
+  const from = it.card.begun.length; figureOf('another', 50).want(); it.run(580);
+  assert.equal(it.card.begun.length - from, 15, 'another figure\'s are at the card before the next but one');
+  it.run(2000); assert.ok(there.another <= 640 && there.pane > there.another, `there after ${there.another} ms, and the pane's after ${there.pane}`);
 });
 
 // (each program was asked for as it was taken, in the middle of a picture or right behind one: his Pixel 10 stood for all the passes of that picture, 4 to 9 ms for each of some twenty programs in a visit's first two seconds, and for 0.1 s behind a film. Wed 30 Dec 2026)

@@ -153,15 +153,15 @@ export function createLinks({ now = nowMs, met = metBefore, line = theLine, hasH
   }
   /** So many are given to it at once beside its line: for a picture that waits for them (`isAwaited`), while the page rests, and beside pictures that run. */
   const mostOf = (isAwaited) => (isAwaited ? LOT : line.isResting?.() ? AT_REST : BESIDE_PICTURES);
-  /** And so many of all, the short ones too: those that somebody waits for have a place whatever else is there. */
-  const allOf = (isAwaited) => (!line.hasBegun?.() ? mostOf(isAwaited) : isAwaited ? MANY + LOT : now() - waitedAt < WAITS_MS ? FEW : MANY);
+  /** And so many of all, the short ones too: those that somebody waits for have a place whatever else is there. Before the first picture that is so for what stands in front alone (`isInFront`: of the figure's fifteen one is long). */
+  const allOf = (isAwaited, isInFront = false) => (isInFront ? MANY + LOT : !line.hasBegun?.() ? mostOf(isAwaited) : isAwaited ? MANY + LOT : now() - waitedAt < WAITS_MS ? FEW : MANY);
   /**
-   * Is it at more than `most` long ones, or at `all` of them? It is asked only as long as there may be, and once there are pictures only where it answers at once: Safari's card says also whether it is through with a program when it has come to the question, behind all that it was given, and a page that asked in the middle of its pictures stood for 4 to 36 ms, three to ten times in a visit's
+   * Is it at more than `most` long ones, or at `all` of them (`gl`: of those for that canvas)? It is asked only as long as there may be, and once there are pictures only where it answers at once: Safari's card says also whether it is through with a program when it has come to the question, behind all that it was given, and a page that asked in the middle of its pictures stood for 4 to 36 ms, three to ten times in a visit's
    * first seconds. While pictures run what it said as this one began will do (learn).
    */
-  function isAtMoreThan(most, all) {
+  function isAtMoreThan(most, all, gl = null) {
     giveUp();
-    const isMore = () => begun.length >= all || (begun.length > most && begun.filter(isLong).length > most);
+    const isMore = () => { const its = gl ? begun.filter((one) => one.gl === gl) : begun; return its.length >= all || (its.length > most && its.filter(isLong).length > most); };
     if (isMore() && (!line.hasBegun?.() || line.isFree())) lookAtAll();
     return isMore();
   }
@@ -220,8 +220,11 @@ export function createLinks({ now = nowMs, met = metBefore, line = theLine, hasH
      * pictures between them. But for a quick one, and a short one behind another, which cost next to nothing there; and the short one shows whether they go side by side.
      */
     hasRoom: (vs, fs) => !isInLine() || isQuick(vs, fs) || (begun.length === 1 && vs.length + fs.length < SHORT),
-    /** And beside its line: as many as leave a hand for the first draws (LOT, BESIDE_PICTURES; `isAwaited`: a picture waits for it). What it has met, and what the system has kept, takes none. */
-    hasHand: (vs, fs, isAwaited) => isKept || met.has(nameOf(vs, fs)) || !isAtMoreThan(isLong({ vs, fs }) ? mostOf(isAwaited) - 1 : MANY + LOT, allOf(isAwaited)) || isKept,
+    /**
+     * And beside its line: as many as leave a hand for the first draws (LOT, BESIDE_PICTURES). `isAwaited`: a picture waits for it, and of those each canvas has a LOT of its own; `isInFront`: and it is what stands in front. What it has met, and what the system has kept, takes none.
+     * (For some hours of Wed 30 Dec 2026 two canvases that a picture waits for shared eight places. A page that opened on the Surface in the Jets had its figure 1.2 to 2.6 s later than with all of them given to the card at once, for the pane that gives it its ink has twice as many programs, and is begun first)
+     */
+    hasHand: (gl, vs, fs, isAwaited, isInFront) => isKept || met.has(nameOf(vs, fs)) || !isAtMoreThan(isLong({ vs, fs }) ? mostOf(isAwaited) - 1 : MANY + LOT, allOf(isAwaited, isInFront), isAwaited ? gl : null) || isKept,
     /** May one be linked before anybody needs it, under a picture that moves? In the line, only what is short or quick. */
     mayBeAhead: (vs, fs) => isBeside() || vs.length + fs.length < SHORT || isQuick(vs, fs),
   };

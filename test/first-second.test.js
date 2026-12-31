@@ -149,6 +149,15 @@ test('and what a hand presses in the first seconds is there as soon as it was wi
   assert.ok(sum(print) <= 2670, `the Weave after ${print.map((x) => x.toFixed(0))} ms, where it was after 1033, 817 and 817`);
 });
 
+// (for some hours of Wed 30 Dec 2026 it was after 783, 517, 883 and 783 ms: the pane and the figure shared eight places at the card, and the pane is begun first. In Safari's engine on an M4 that was 1.2 to 2.6 s. The tool that watched over it took the picture of the pane, which stands beside the window there, for the first one)
+test('where the page opens on the Surface, alone or beside the Jets that it wears, the figure is there as soon as with all of it linked at once, and its ink too', async () => {
+  const views = ['#k=2222&print=jets&tab=surface', '#k=o&print=jets&tab=surface', '#k=*532&print=jets&tab=surface', '#k=2222&print=jets&dec=1'], runs = await Promise.all(views.map((at) => opened('--device', 'laptop', '--links', 'beside', '--seconds', '1', '--address', at)));
+  const sum = (list) => list.reduce((n, x) => n + x, 0), say = (list) => list.map((x) => x.toFixed(0)).join(', '), figure = runs.map(([{ firstAt, told }]) => firstAt + told.find((x) => x.what === 'draw' && x.on === 'c3' && !x.isAhead).at), ink = runs.map(([{ firstAt }]) => firstAt);
+  assert.deepEqual(runs.map(([{ errors }]) => errors), views.map(() => []));
+  assert.ok(sum(figure) <= 1650, `the figure after ${say(figure)} ms, where it was after 450, 267, 450 and 450`);
+  assert.ok(sum(ink) <= 6200, `the pane's first picture after ${say(ink)} ms, where it was after 1717, 1267, 1667 and 1350`);
+});
+
 // (there it stood for 0.12 s with a cusp to come, and for 0.15 from a flat surface to a hyperbolic one)
 test('nor as another surface is chosen under the running Jets', async () => {
   const ways = [['#k=*642&print=jets', '#k=23i&print=jets'], ['#k=632&print=jets', '#k=3333&print=jets']], runs = await Promise.all(ways.map(([from, to]) => opened('--seconds', '3', '--address', from, '--go', `${to}@800`)));
