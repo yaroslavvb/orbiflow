@@ -90,7 +90,7 @@ export function createFluidHypZoomGL(
   const rt = createZoomRuntime(gl, {
     ...making,
     label: 'fluid-hyp-zoom-gl',
-    coreFsList: zoomPasses(HYP_ZOOM_PASSES, multiscale),
+    coreFsList: zoomPasses(HYP_ZOOM_PASSES, multiscale), forFilm: 1,                     // (the first of them brings the film's two inks over to the window's frame: showFilm)
     simRes: SIM_RES, dyeRes: BASE_DYE_RES, velFmt, dyeFmt, scalarFmt, multiscale,
     splatBudget: 3, queueSplatEarly: true,
     onAssignCore: (made) => Object.assign(progs, made),
@@ -105,14 +105,14 @@ export function createFluidHypZoomGL(
   const film = createZoomFilm(gl, rt, HYP_ZOOM_TURN_SHOW_FS);
   coarse.setRuntime(rt);
 
-  const { st, stands, methods } = createZoomState(rt, { simRes: SIM_RES, dyeRes: BASE_DYE_RES, minDwellS: HYP_ZOOM_MIN_DWELL_S, activeCutoff: 0.002 });
+  const { st, stands, pollReady, methods } = createZoomState(rt, { simRes: SIM_RES, dyeRes: BASE_DYE_RES, minDwellS: HYP_ZOOM_MIN_DWELL_S, activeCutoff: 0.002, film });
   const mat3Scratch = new Float32Array(9);
   const pack = createSplatPack();
   // (what the anchor's lever in step is handed, and its memory: hypAnchorCadence of src/plan-fluid-parts.js)
   const anchorS = { ...base, anchorDirty: true, iters: 0, anchorTick: 0, renewed: false, inkIn: false };
   const parentCrispNow = () => (st.multiscale ? PARENT_CRISP : ONE_SCALE.parentCrisp);
   const grain = createInkGrain();
-  const sync = createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, maxTexSize, fill: fillWindow, grain });
+  const sync = createHypSync({ rt, st, pollReady, dev, base, win, grid, walls, anchorS, maxTexSize, fill: fillWindow, grain });
 
   /** Where the window lies on its chart. */
   function bindWin(u) {
@@ -312,6 +312,7 @@ export function createFluidHypZoomGL(
       const [blown, caught] = frame.layers(), side = frame.side();
       for (const [to, from] of [[blown, layers.blown], [caught, layers.caught]]) fillWindow(to, from, side, side, false, layers.sides[0], fromPiece(), simTime, true, dye.read, 0);
       rt.setLastFbo(last);
+      st.isMoved = false;
       return film.show(dye.read, dyeW, dyeH, (u) => {
         // (how large a cell of the film is on the window, at the window's middle)
         const cell = walls.texelOf(layers.cells[0]) * shrinkAt(win.mode, win.center[0], win.center[1]), x = cell / (2 * win.half[0]), y = cell / (2 * win.half[1]);
@@ -322,11 +323,20 @@ export function createFluidHypZoomGL(
     /** The ink the window shows: its own, or the picture with the film in it where showFilm made one for this frame. */
     shownTex: () => film.tex(baseMethods.dyeTex()),
     /** That picture is its own ink from now on. */
-    filmIntoInk: () => film.intoInk(),
+    filmIntoInk(piece) { if (st.isOld) this.renewInk(piece); else film.intoInk(); },
+    /** Its own ink after it has rested: as the flat window's (fluid-zoom-gl.js). */
+    renewInk({ parentVelTex, parentDyeTex, parentDyeRes, simTime = 0 }) {
+      if (!st.isOld || !stands() || !rt.isReady() || !(win.halfR > 0)) return;
+      const { vel, dye } = rt.getFbos(), { dyeW, dyeH, simW, simH } = grid, isShown = !st.isMoved && film.intoInk();
+      st.isOld = false; projectedSize = 0; anchorS.anchorDirty = true;
+      rt.setPassState();
+      fillWindow(vel, parentVelTex, simW, simH, true, parentDyeRes, fromPiece(), simTime, true);
+      if (!isShown) fillWindow(dye, parentDyeTex, dyeW, dyeH, false, parentDyeRes, fromPiece(), simTime, true);
+    },
     trackPausedCamera: ({ M, C }) => sync.trackPaused(M, C),
 
     applySplatBatch(queue, opts = null) {
-      if (!stands() || !Array.isArray(queue) || queue.length === 0) return false;
+      if (!stands() || st.unseen || !Array.isArray(queue) || queue.length === 0) return false;
       inkRate = streamInkRate(queue);
       const tiles = opts && opts.ink && !st.multiscale ? splats.tiles() : false;
       if (tiles === null) return false;
@@ -398,6 +408,7 @@ export function createFluidHypZoomGL(
         projectedSize = projectedVel?.size || 0;
         sinceInk += dt;
       }
+      if (st.unseen) { st.isOld = true; sinceInk = dt; return true; }
       runZoomPdeStep({
         gl, rt, progs, simW, simH, dyeW, dyeH, iters, dt, velDissip, dyeDissip,
         curlScale: smoothCurlScale(st.blendAlpha, st.detailTimer), vt,

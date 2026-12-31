@@ -129,7 +129,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
   splats.setRuntime(rt);
   const film = createZoomFilm(gl, rt, ZOOM_TURN_SHOW_FS);
 
-  const { st, stands, methods } = createZoomState(rt, { simRes: SIM_RES, dyeRes: DYE_RES, minDwellS: MIN_DWELL_S, activeCutoff: 0.005 });
+  const { st, stands, pollReady, methods } = createZoomState(rt, { simRes: SIM_RES, dyeRes: DYE_RES, minDwellS: MIN_DWELL_S, activeCutoff: 0.005, film });
   const cell = createFlatCell(gl);
   // (where the window lies on the plane: the corner of its square, and its side)
   let originX = 0;
@@ -266,6 +266,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
       if (!layers || !stands() || !(span > 0)) return false;
       const { dye } = rt.getFbos(), size = rt.getDyeSize();
       if (!dye) return false;
+      st.isMoved = false;
       return film.show(dye.read, size[0], size[1], (u) => {
         bindFilm(gl, rt, u, layers, layers.blown, layers.caught, 1);
         bindWindow(u);
@@ -276,10 +277,19 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
     /** The ink the window shows: its own, or the picture with the film in it where showFilm made one for this frame. */
     shownTex: () => film.tex(baseMethods.dyeTex()),
     /** That picture is its own ink from now on. */
-    filmIntoInk: () => film.intoInk(),
+    filmIntoInk(piece) { if (st.isOld) this.renewInk(piece); else film.intoInk(); },
+    /** Its own ink is seen again, or read, after it has rested (st.unseen): it is what the last frame showed here, or where that lies elsewhere by now it begins from the piece's, as that of a window that opens; its flow is the piece's as ever. */
+    renewInk({ parentVelTex, parentDyeTex, parentDyeRes, simTime = 0 }) {
+      if (!st.isOld || !stands() || !rt.isReady() || !(span > 0)) return;
+      const { vel, dye } = rt.getFbos(), isShown = !st.isMoved && film.intoInk();
+      st.isOld = false;
+      rt.setPassState();
+      fillWindow(vel, parentVelTex, SIM_RES, true, parentDyeRes, piece, simTime, true);
+      if (!isShown) fillWindow(dye, parentDyeTex, DYE_RES, false, parentDyeRes, piece, simTime, true);
+    },
 
     applySplatBatch(queue, opts = null) {
-      if (!stands() || !Array.isArray(queue) || queue.length === 0) return false;
+      if (!stands() || st.unseen || !Array.isArray(queue) || queue.length === 0) return false;
       inkRate = streamInkRate(queue);
       const tiles = opts && opts.ink && !st.multiscale ? splats.tiles() : false;
       if (tiles === null) return false;
@@ -320,7 +330,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
     syncWindow(domain, { camX, camY, wantSpan, zoom = 1, dt = 0, parentVelTex, parentDyeTex, parentDyeRes, inkPart = 1, simTime = 0, forceFadeOut = false, suppress = false }) {
       suppressedByMotion = false;
       if (!domain || domain.kind !== 'E') { baseMethods.invalidate(); return false; }
-      if (!rt.pollReady()) { st.active = false; st.blendAlpha = 0; st.targetBlend = 0; return false; }
+      if (!pollReady()) { st.active = false; st.blendAlpha = 0; st.targetBlend = 0; return false; }
       const sameDomain = st.valid && st.domainKey === domain.key;
       if (suppress && sameDomain && st.active && !forceFadeOut) {
         suppressedByMotion = true;
@@ -335,8 +345,8 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
       const slid = sameDomain && !octaveChanged;
       from.shiftX = slid ? Math.round((snapped.originX - originX) / snapped.simDx) : 0;
       from.shiftY = slid ? Math.round((snapped.originY - originY) / snapped.simDx) : 0;
-      from.fresh = !slid || Math.abs(from.shiftX) >= SIM_RES || Math.abs(from.shiftY) >= SIM_RES;
-      from.prev = octaveChanged;
+      from.fresh = !slid || Math.abs(from.shiftX) >= SIM_RES || Math.abs(from.shiftY) >= SIM_RES || (st.isOld && !st.unseen);     // (or its ink rested while it was shut)
+      from.prev = octaveChanged && !st.isOld;
       from.prevX = octaveChanged ? originX : 0; from.prevY = octaveChanged ? originY : 0; from.prevSpan = octaveChanged ? prevSpan : 0;
 
       if (!sameDomain) {
@@ -378,6 +388,8 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
         maxPressureIters: PRESSURE_ITERS, pressureIters, fadeAlphaCut: 0.005, fadeInclusive: false,
       });
       if (!ps) { st.blendAlpha = 0; st.active = false; return false; }
+      // (as if it had been laid and carried in this step: a stream that is laid next asks for how long that was)
+      if (st.unseen) { st.isOld = true; sinceInk = dt; return true; }
       gl.bindVertexArray(rt.vao);
       const { iters, vt, velDissip, dyeDissip } = ps;
       const invSpan = 1 / span;

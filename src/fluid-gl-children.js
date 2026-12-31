@@ -10,7 +10,7 @@ import { createFluidHypZoomGL } from './fluid-hyp-zoom-gl.js';
 import { createFluidSphereZoomGL } from './fluid-sphere-zoom-gl.js';
 import { createFluidBloomPass } from './fluid-bloom-gl.js';
 import { createFluidShockPass } from './fluid-shock-gl.js';
-import { firstDrawsOf } from './fluid-gl-warm.js';
+import { firstDrawsOf, isMetWith } from './fluid-gl-warm.js';
 import { theLinks } from './card-programs.js';
 
 export function installChildren(ctx) {
@@ -24,7 +24,7 @@ export function installChildren(ctx) {
   // beside the frames, a step a frame, by whoever asks: fluid-display-child.js)
   const besideFrames = {
     staggered: true, mayBegin: () => ctx.mayBegin(), mayComeAhead: (spec) => !ctx.hasParallelCompile || theLinks.mayBeAhead(spec[0], spec[1]),
-    firstDraws: (spec, made) => firstDrawsOf(ctx, [spec], { running: true })(0, made),
+    firstDraws: (spec, made) => firstDrawsOf(ctx, [spec], { running: true })(0, made), isMetBefore: (spec) => isMetWith(ctx, spec, null),
   };
   const makeWindow = (factory, dyeRes, extraOpts, dev) => attempt(() => {
     const z = factory(ctx.gl, {
@@ -34,6 +34,8 @@ export function installChildren(ctx) {
       ...(extraOpts || null),
     });
     if (z && typeof z.setTuning === 'function') z.setTuning({ velFade: ctx.velFade, dyeFade: ctx.dyeFade, curl: ctx.curlStrength, viscosity: ctx.viscosity, seep: ctx.seepRate, seepCap: ctx.seepCap, multiscale: ctx.multiscale });
+    // (one that is made while a film is all that is seen of the ink begins with what shows that, and lays none of its own: fluid-gl-film.js, readUnseen)
+    if (ctx.unseen) { z.showFilm(null, ctx.simTime, true); z.setUnseen(true); }
     ctx.setVp(0, 0);
     return z;
   });

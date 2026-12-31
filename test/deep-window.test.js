@@ -127,7 +127,7 @@ test('past 16 times the fine window reaches as near to the rim as at 16, in the 
 /** Where the display asks a fine window to stand that lies already (`mode`: its chart, 1 the rim's half-plane; null for one that is not there yet), over the picture G at z times. */
 function askedOf(chart, G, z, mode, W, H) {
   let asked = null;
-  const window = { isReady: () => true, pollReady: () => true, isActive: () => true, winInfo: () => ({ mode }), syncWindow: (_, opts) => { asked = opts; return true; } };
+  const window = { isReady: () => true, isWhole: () => true, pollReady: () => true, isActive: () => true, winInfo: () => ({ mode }), syncWindow: (_, opts) => { asked = opts; return true; } };
   const ctx = { dev: deviceView(), hypZoomGL: window, ensureHypZoomGL: () => window, currentDomain: { kind: 'H', key: '3333', walls: [] }, DYE_RES: 1024, ...ONE_SQUARE, MAX_FOLD_STEPS: 8, simTime: 0, lastStepDt: 1 / 60, renderCount: 9, jetRadius: 0.02, pendingTransitions: [], setVp() {}, carrier: () => null, dyeFbo: { read: null } };
   syncHyperbolicChild(ctx, { devNow: ctx.dev, W, H, chart, uhpAngle: 0, zoom: z, G, curDpr: 1, wholeDpr: 1, tierR: 0, zooming: false, shut: false, args: {} }, I3, false);
   return asked;

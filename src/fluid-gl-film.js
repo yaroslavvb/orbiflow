@@ -57,13 +57,47 @@ export function installFilm(ctx) {
   function turnNow() {
     const t = turnOn ? turnFor(ctx.currentDomain) : null;
     if (!t) { letTurnGo(); return null; }
-    if (!turnGL) turnGL = createTurnGL({ gl: ctx.gl, program: ctx.turnProgram, free: ctx.freeProgram, createFbo: ctx.createFbo });
+    if (!turnGL) turnGL = createTurnGL({ gl: ctx.gl, program: ctx.turnProgram, free: ctx.freeProgram, createFbo: ctx.createFbo, leaving: renewInk });
     turnGL.setFilms(turnFilms); turnGL.setClock(turnClock, turnGiven); turnGL.setGain(turnGain); turnGL.setNozzle(turnNozzle); turnGL.setJets(turnJets);
     return t;
   }
 
   /** No room for the film: all of it is given back, and the wind with it. */
   const givenBack = (t) => { if (turnGL.isStuck(ctx, t, ctx.currentDomain)) ctx.windFbo = null; };
+
+  // ---- the ink that the fluid carries by itself, while nobody sees it
+
+  // (how much of a film the last frame showed, 1: all of its ink was from that; whether anything has rested since it was new; and whether the piece's own ink has)
+  let shown = 0, hasRested = false, isInkOld = false;
+  /** The window of finer ink that a piece of this kind has, if it is made. */
+  const windowNow = () => ({ E: ctx.zoomGL, H: ctx.hypZoomGL, S: ctx.sphereZoomGL })[ctx.currentDomain?.kind] || null;
+  /** Is there one that shows its own ink all the same, for it cannot show the film? That is fed from the piece's. */
+  const isFed = (window) => !!window && window.isReady() && !window.isUnseen();
+  /** What a window's own ink begins from. */
+  function pieceNow() {
+    const { simTime } = ctx, ball = ctx.currentDomain?.kind === 'S' ? ctx.sphereGL : null;
+    return ball ? { parentVelTex: ball.velTex(), parentDyeTex: ball.dyeTex(), simTime } : { parentVelTex: ctx.carrier(), parentDyeTex: ctx.dyeFbo?.read, parentDyeRes: ctx.DYE_RES, simTime };
+  }
+  /** The piece's own ink is new again: what the last frame showed of the film's two is it from now on. (Also where the pictures of these are about to go: fluid-turn-gl.js, `leaving`.) */
+  function renewInk() {
+    if (!isInkOld) return;
+    isInkOld = false;
+    ctx.setPassState(); ctx.setVp(0, 0);
+    turnGL?.leaveInk(ctx, ctx.currentDomain);
+    ctx.setVp(0, 0); ctx.setPassState();
+  }
+  /** And all else that has rested: the window has its own part of what was shown, or begins from the piece's as one does that opens (renewInk of the three windows). */
+  function renewInks() {
+    ctx.unseen = false;
+    if (!hasRested) return;
+    hasRested = false;
+    renewInk();
+    ctx.setPassState();
+    windowNow()?.setUnseen(false); windowNow()?.renewInk(pieceNow());
+    ctx.setVp(0, 0); ctx.setPassState();
+    // (what the eye is given on a flat or a hyperbolic piece where no film is shown is a picture of its own, the ink with the sparks in it)
+    ctx.sparks.layAgain();
+  }
 
   Object.assign(ctx, {
     holdStep,
@@ -84,6 +118,8 @@ export function installFilm(ctx) {
       const t = turnGain > 0 ? turnNow() : null, { sparks } = ctx, flat = ctx.currentDomain?.kind !== 'S';
       if (t) turnPicture = turnGL.show(ctx, t, ctx.currentDomain, { need, near, fine, isWindowed, own: flat ? ctx.shownDye() : null, stars: flat ? sparks.ink : null, shine: sparks.inkGain });
       if (t && !turnPicture) givenBack(t);
+      shown = turnPicture ? turnGain : 0;
+      if (ctx.unseen && shown < 1) renewInks();
       return turnPicture;
     },
     /**
@@ -93,18 +129,19 @@ export function installFilm(ctx) {
      */
     filmIntoInk() {
       ctx.setPassState();
-      const windows = [ctx.zoomGL, ctx.hypZoomGL].filter((window) => window?.isActive()), t = turnGain > 0 ? turnNow() : null;
+      const windows = [ctx.zoomGL, ctx.hypZoomGL].filter((window) => window?.isActive()), t = turnGain > 0 && ctx.currentDomain.kind !== 'S' ? turnNow() : null;
       const both = t && turnGL.show(ctx, t, ctx.currentDomain, { need: turnNeed, near: turnNear, isWindowed: windows.length > 0, own: ctx.dyeFbo?.read, stars: null, shine: 0 });
       turnPicture = null;
-      if (!both) return;
-      const layer = turnGL.layers();
-      setPlainCopy(ctx.gl, ctx.ensureRemapP(), false, ctx.DYE_RES, both);
-      blitSwap(ctx, ctx.dyeFbo, ctx.DYE_RES);
-      for (const window of windows) if (layer && window.showFilm(layer, ctx.simTime)) window.filmIntoInk();
-      ctx.setVp(0, 0);
-      ctx.setPassState();
-      // (what the eye is given on a flat piece is a picture of its own, the ink with the sparks in it: a stopped print makes it at no step)
-      ctx.sparks.layAgain();
+      if (both) {
+        const layer = turnGL.layers();
+        setPlainCopy(ctx.gl, ctx.ensureRemapP(), false, ctx.DYE_RES, both);
+        blitSwap(ctx, ctx.dyeFbo, ctx.DYE_RES);
+        isInkOld = false;
+        for (const window of windows) if (layer && window.showFilm(layer, ctx.simTime)) window.filmIntoInk(pieceNow());
+        // (what the eye is given on a flat piece is a picture of its own, the ink with the sparks in it: a stopped print makes it at no step)
+        hasRested = true;
+      }
+      renewInks();
     },
     /** The three for the ball's step, which asks for them at their places in it (fluid-sphere-step.js). */
     ballFilm: { wind: (keeps, far) => ctx.turnWind(keeps, far), keep: (keeps) => ctx.turnInk(keeps), strokes: (begins) => ctx.turnStrokes(begins), stands: () => ctx.turnStands() },
@@ -123,6 +160,32 @@ export function installFilm(ctx) {
     displayStars: () => (ctx.slid ? ctx.slid.stars : ctx.sparks?.ink ?? null),
     /** Whether that is a film's: its edges are a pixel or two wide, and the display reads the ink beside each pixel for its relief. */
     filmShown: () => !!turnPicture,
+    /**
+     * Is the film whole, so that all that is seen of the ink is its own? All of it has come in (fluid-turn-solve.js), and it has both inks of this moment. Asked at the head of a step, and at that of a frame (`isFrame`), before a window is placed; the answer stands on the record (ctx.unseen) until it is asked again.
+     *
+     * While it is so nobody sees the ink that the fluid carries by itself, neither the piece's nor that of a zoom's window. It is neither laid nor carried then, nor moved with the window, and is old from there on (inkRests; `isOld`, fluid-zoom-core.js); the window is placed, comes in and counts its steps as ever.
+     * The first step or frame that finds it otherwise has all of that made new before anything else, of what was shown last (renewInks). Until Thu 31 Dec 2026 it was carried all the time: on ∗442 seen from beyond, at 1.75 times, which his phone has open for hours, it was a quarter of all that the card was asked to draw, and on his
+     * laptop two fifths.
+     */
+    readUnseen(isFrame = false) {
+      const d = ctx.currentDomain, t = turnGL && turnGain >= 1 && !ctx.multiscale && !ctx.dyeOnly ? turnNow() : null, isWhole = !!t && (isFrame ? turnGL.hasBoth(ctx, t, d) : shown >= 1 && turnGL.goesOn(ctx, t, d));
+      if (!isWhole) { renewInks(); return; }
+      ctx.unseen = hasRested = true;
+      // (where the last frame had nothing of a film, all of it comes in this one)
+      windowNow()?.setUnseen(true, isFrame && !shown);
+      if (isFed(windowNow())) renewInk();
+    },
+    /** In a step: does the piece's own ink rest in it? Not where a cusp is fed from it, up which the fluid's own is what is seen, nor where a window is. */
+    inkRests: () => (isInkOld = ctx.unseen && !ctx.currentDomain.cusps?.length && !isFed(windowNow())),
+    renewInks,
+    isInkOld: () => isInkOld,
+    /**
+     * Whether that is so, or is to be in a moment: a zoom's window that is still to be made is made for the film alone then (fluid-display-child.js, makeOn). It is known, and the walks over it take half a second; or the piece has just come, and is given what is kept of it before its solve
+     * would begin (TURN_SOLVE.standMs, a third of a second).
+     */
+    filmComes: () => ctx.unseen || !!turnGL?.isKnown() || (ctx.rendersSinceDomain < 20 && ctx.turnWanted() && !turnGL?.hasBegun()),
+    /** All ink is gone, and what comes is another's: there is nothing old. */
+    forgetOldInk() { ctx.unseen = hasRested = isInkOld = false; shown = 0; },
     /** How many texels a side the picture of a hyperbolic piece has that is shown: as many as the fluid's own ink, or a film's, which may have fewer (plan-film.js, shownSides). */
     shownSide: () => (ctx.slid?.ink || turnPicture)?.w || ctx.texSide(ctx.DYE_RES),
     /**
@@ -145,6 +208,7 @@ export function installFilm(ctx) {
       if (holdGL) holdGL.lost();
       if (turnGL) turnGL.lost();
       turnPicture = ctx.windFbo = null;
+      ctx.forgetOldInk();
     },
   });
 

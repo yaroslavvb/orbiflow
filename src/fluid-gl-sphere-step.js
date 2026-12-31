@@ -84,6 +84,7 @@ function stepCube(ctx, sg, devS, stepOpts, S) {
       far: ctx.farPart,
       film: S.filmed ? ctx.ballFilm : null,
       flowOnly: S.flowOnly,
+      inkRests: S.inkRests,
     });
     ctx.setVp(0, 0);
     ctx.setLastWritten(typeof sg.lastWrittenFbo === 'function' ? sg.lastWrittenFbo() : null, !!sg.isFloat);

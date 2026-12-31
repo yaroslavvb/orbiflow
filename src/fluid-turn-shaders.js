@@ -3,7 +3,7 @@
 // On the ball the ring and the two layers are pictures of a page (TURN_PAGE_GLSL), and what reads them writes the faces of its cubes.
 
 import { GLSL_HEAD, QUAD_VS, withFacts } from './gl-utils.js';
-import { GLSL_HDR, TURN_MEET_GLSL, CUBIC_GLSL } from './fluid-shaders-common.js';
+import { GLSL_HDR, TURN_MEET_GLSL, CUBIC_GLSL, ownInkGLSL } from './fluid-shaders-common.js';
 import { starsAtGLSL } from './fluid-shaders-sparks.js';
 import { TURN_PAGE_GLSL, TURNED_GLSL, TURN_NEAR_FS, TURN_HOME_FS, PIECE_GLSL, WAY_HOME_GLSL, OWN_GLSL, WALK_GLSL, STRETCH, HALF_STEP } from './fluid-walk-shaders.js';
 import { GROUP_GLSL, buildFaceShader } from './fluid-sphere-cube.js';
@@ -299,10 +299,10 @@ void main() {
 
 // ---- the ball: the two passes that write the faces of its cubes (fluid-sphere-turn.js), as buildFaceShader takes them
 
-// (the cube as it is, `own`; the texel's home on the piece, h, with the element r0 to r2 that carries h to it; and h's place on the page.
+// (the cube as it is, `own`, read as is said; the texel's home on the piece, h, with the element r0 to r2 that carries h to it; and h's place on the page.
 // A texel that has no home, at the tip of a cone, keeps its own)
-const HOME_GLSL = `  vec3 p = cubeUnitPre(face, st, invLen), h = p, r0 = vec3(1.0, 0.0, 0.0), r1 = vec3(0.0, 1.0, 0.0), r2 = vec3(0.0, 0.0, 1.0);
-  vec4 own = textureLod(uOwn, p, 0.0);
+const homeGLSL = (own) => `  vec3 p = cubeUnitPre(face, st, invLen), h = p, r0 = vec3(1.0, 0.0, 0.0), r1 = vec3(0.0, 1.0, 0.0), r2 = vec3(0.0, 0.0, 1.0);
+  vec4 own = ${own};
   if (uUseFold != 0) {
     int k = int(floor(FETCH_FOLD(face, ij).x + 0.5));
     if (k < 0) return own;
@@ -320,7 +320,7 @@ export const TURN_WIND_S_SPEC = {
   usesFold: true,
   uniforms: HOME_UNIFORMS + 'uniform float uPace;',
   helpers: GROUP_GLSL + TURN_PAGE_GLSL + FILM_FLOW_GLSL,
-  evalBody: HOME_GLSL + `
+  evalBody: homeGLSL('textureLod(uOwn, p, 0.0)') + `
   vec3 v = own.xyz - applyG(r0, r1, r2, uPage * pageFlow(s, filmFlow(uv) * (uGain / uPace)));
   return vec4(v - dot(v, p) * p, 1.0);`,
 };
@@ -342,8 +342,9 @@ export const TURN_SHOW_S_SPEC = {
 // (a texel of the ball's cube is as wide as two of a layer's, or three, and a pixel of a small ball as wide as two of the cube's: the mean of four places is read, a quarter of that width from its middle, or the layer's edges come out dotted.
 // uFine: how many of either there are to a radian, whichever is wider)
 vec4 inkAbout(sampler2D t, vec2 u) { vec2 d = 0.1 / (uFine * uHalf), e = vec2(d.x, -d.y); return 0.25 * (textureLod(t, u + d, 0.0) + textureLod(t, u - d, 0.0) + textureLod(t, u + e, 0.0) + textureLod(t, u - e, 0.0)); }`,
-  evalBody: HOME_GLSL + `
-  return mix(own, meet(inkAbout(uBlown, blownAt(h, uv)), inkAbout(uCaught, uv), uMuch), uGain);`,
+  evalBody: homeGLSL(ownInkGLSL('textureLod(uOwn, p, 0.0)')) + `
+  vec4 film = meet(inkAbout(uBlown, blownAt(h, uv)), inkAbout(uCaught, uv), uMuch);
+  return uGain < 1.0 ? mix(own, film, uGain) : film;`,
 };
 
 /** (No piece on which time turns round has sheets: tc-inks.js, canHaveSheets) */

@@ -245,7 +245,7 @@ export function installPrograms(ctx) {
    * on an M4, and most visits touch none of it: Wed 30 Dec 2026. It is linked there all the same, behind all else, which holds no picture.)
    */
   const isPieceAtHand = () => ctx.handNear('sliders') || (theLinks.isBeside() && ctx.handNear('piece'));
-  /** Is a hand about to need that one of BY_HAND, on such a card? (Another view may have the ink on another grid, and the program that brings it over is among them: fluid-gl-frame.js, fitGrids.) */
+  /** Is a hand about to need that one of BY_HAND? (Another view may have the ink on another grid, and the program that brings it over is among them: fluid-gl-frame.js, fitGrids.) */
   const isHandNear = (key) => ctx.handNear('piece') || (key === 'remapP' && ctx.handNear('views'));
   /**
    * One of those, where the picture stands and nothing else is to be made: one in 30 pictures, so that no two stand side by side. (Only what the card made before, until the piece is at hand; and then on one that links beside its line without
@@ -273,10 +273,13 @@ export function installPrograms(ctx) {
 
   // ---- what the first picture did not wait for
 
-  /** One that somebody would draw with, for the picture moves: what there is of it. It comes from now on; and what a cut or a slider needs after it, on a card that links in its line. */
-  function askOwed(key) { for (const one of theLinks.isBeside() ? [key] : [key, ...BY_HAND]) wanted.add(one); return programs[key] || null; }
-  /** Do they come though nobody has asked for them? What a hand alone draws with, on a card that links beside its line, once the piece is at hand. */
-  const comesUnasked = (key) => (theLinks.isBeside() ? !BY_HAND.includes(key) || isPieceAtHand() || isHandNear(key) : metBefore.isReturning());
+  /** One that somebody would draw with, for the picture moves: what there is of it. It comes from now on. */
+  function askOwed(key) { wanted.add(key); return programs[key] || null; }
+  /**
+   * Do they come though nobody has asked for them? What a cut or a slider alone draws with once a hand is about to need it, and the others to who was here before, and where the card links beside its line. (Until Thu 31 Dec 2026 a phone had the former with the latter, though a finger that drags a picture draws with none of
+   * them: after a release that changed one of their texts the opening stood for it, link and first draws, and lost 15 pictures of the tests' phone. A desk has been spared it since Wed 30 Dec)
+   */
+  const comesUnasked = (key) => (BY_HAND.includes(key) ? isPieceAtHand() || isHandNear(key) : theLinks.isBeside() || metBefore.isReturning());
   /** Is it still to be begun, ahead of whoever needs it, on a card that links beside its line? */
   const isToBegin = (key) => ctx.hasParallelCompile && theLinks.isBeside() && !programs[key] && !lazyPending.some((it) => it.key === key);
   /** How many of them are on their way: asked for since, to come unasked, or to be begun. (fluid-gl-figures.js: whoever measures a motion waits for them.) */
@@ -285,14 +288,14 @@ export function installPrograms(ctx) {
    * The next of them, a step in a frame. Each long one holds all pictures, at its first draw and on a card that links in its line at its link too, so a stranger has them once a picture has moved, or the scissors are on, and not under the hand
    * (finishTwoDRender): the visit of one who only looks has none of it. A card that links beside its line has them linked till then. And while a time reversal is being solved the card has that to do. False: there is none to make now.
    * Who comes back has them after a second of pictures, unasked, and so has everybody whose card links beside its line, where they cost a first draw each: after every release that changes a text the first drag of a visit had no shutter for as
-   * long as it went on, and the page counted its ghosts (from the evening of Mon 28 Dec 2026 to the morning after). What a hand on the piece alone draws with comes to such a card once one is near.
+   * long as it went on, and the page counted its ghosts (from the evening of Mon 28 Dec 2026 to the morning after). What a hand on the piece alone draws with comes once one is near.
    */
   function bringOwed({ args, playing }) {
     if (gone() || !(owed.size || owedDraws.length)) return false;
     const kind = ctx.currentDomain?.kind;
     if (args?.seeding || (ctx.renderCount < 90 && ctx.turnWanted?.() && !ctx.filmSettled())) return true;
     // (the sheet's as the picture stands, for its targets are made then: fluid-riemann-sheet-gl.js, refitRiemannSheets)
-    const isTime = ctx.renderCount >= UNASKED_AFTER && !ctx.handNear('else'), isBeside = theLinks.isBeside(), isByHand = (key) => BY_HAND.includes(key) && (isBeside ? isHandNear(key) : ctx.handNear('sliders'));
+    const isTime = ctx.renderCount >= UNASKED_AFTER && !ctx.handNear('else'), isBeside = theLinks.isBeside(), isByHand = (key) => BY_HAND.includes(key) && (isHandNear(key) || (!isBeside && ctx.handNear('sliders')));
     const own = [...owed].filter((key) => (ONLY_OF[key] ?? kind) === kind && !(playing && SHEET.includes(key))), keys = own.filter((key) => wanted.has(key) || isByHand(key) || (isTime && comesUnasked(key)));
     const next = own.find(isToBegin);
     if (next && mayBegin()) lazyPending.push({ key: next, st: stage(next), made: null });

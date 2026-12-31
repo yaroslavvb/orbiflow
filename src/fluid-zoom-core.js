@@ -49,7 +49,7 @@ export function smoothCurlScale(blendAlpha, detailTimer = null) {
 export function advanceBlend(state, dt, tau, targetThreshold) {
   if (!(dt > 0)) return;
   state.stateAge = Math.min(10, state.stateAge + dt);
-  const k = 1 - Math.exp(-dt / tau);
+  const k = state.atOnce ? 1 : 1 - Math.exp(-dt / tau);
   state.blendAlpha = Math.max(0, Math.min(1, state.blendAlpha + (state.targetBlend - state.blendAlpha) * k));
   if (state.targetBlend > targetThreshold) {
     state.detailTimer = Math.min(DETAIL_TAU_S, state.detailTimer + dt);
@@ -60,7 +60,7 @@ export function advanceBlend(state, dt, tau, targetThreshold) {
 
 /** Exponential blend ramp + detail-timer update during active syncWindow frame. */
 export function advanceEnterRamp(state, dt, tau) {
-  const k = dt > 0 ? 1 - Math.exp(-dt / tau) : 0;
+  const k = state.atOnce ? 1 : dt > 0 ? 1 - Math.exp(-dt / tau) : 0;
   state.blendAlpha = state.blendAlpha + (1 - state.blendAlpha) * k;
   state.detailTimer = Math.min(DETAIL_TAU_S, state.detailTimer + dt);
 }
@@ -203,9 +203,9 @@ export function snapHalfSpan(wantHalfR, prevHalfR = 0, octSteps = 6, upperHyst =
 
 /**
  * A window's state, what the three windows answer alike (methods: the window adds its own; `onInvalidate`: what it forgets besides),
- * and whether the window has a picture (stands: its programs are made, it is open, and it has been filled).
+ * and whether the window has a picture (stands: its programs are made, it is open, and it has been filled); and pollReady, the runtime's own but where a film alone is seen. `film`: what shows a film of its two inks here (createZoomFilm).
  */
-export function createZoomState(rt, { simRes, dyeRes, minDwellS, activeCutoff }) {
+export function createZoomState(rt, { simRes, dyeRes, minDwellS, activeCutoff, film }) {
   const st = {
     valid: false,
     active: false,
@@ -223,17 +223,27 @@ export function createZoomState(rt, { simRes, dyeRes, minDwellS, activeCutoff })
     multiscale: true,
     domainKey: null,
     pendingTransition: null,
+    // While a film is all that is seen of the ink (fluid-gl-film.js, readUnseen) the window is placed, comes in and counts its steps, and its own ink rests: that is not laid, carried nor moved along, and is old from there on. The window has moved since its last frame: what that showed lies elsewhere.
+    unseen: false, isOld: false, isMoved: false,
+    // In this very frame all of a film has come at once: the whole picture is another, so its window is there at once too, and does not come in by and by.
+    atOnce: false,
   };
 
-  const stands = () => rt.isReady() && st.active && st.valid;
+  /** Whether it can be shown: all is there that it is made of, or while a film is all that is seen in it what shows that. */
+  const isReady = () => rt.isReady() || (st.unseen && rt.stands());
+  const pollReady = () => isReady() || rt.pollReady(), stands = () => isReady() && st.active && st.valid;
 
   function methods(onInvalidate) {
     return {
       simRes,
       dyeRes,
-      isReady: rt.isReady,
-      pollReady: rt.pollReady,
+      isReady, pollReady,
+      /** Whether its own ink can be laid and carried too. */
+      isWhole: rt.isReady, isMet: rt.isMet,
       warmStep: rt.warmStep,
+      /** Whether a film can be shown here: the card has not refused its program. And a step towards what one is shown with alone, that one's first; false: all of it is there. */
+      takesFilm: () => film.isMade() || film.isAwaited(),
+      warmForFilm() { if (!film.isAwaited()) return rt.warmForFilm(); film.warm(); return true; },
       setTuning(t = null) {
         if (t == null) {
           st.curViscosity = 0.5;
@@ -254,6 +264,9 @@ export function createZoomState(rt, { simRes, dyeRes, minDwellS, activeCutoff })
       matchesDomain: domain => st.domainKey === domain.key,
       isActive: () => stands() && (st.blendAlpha >= activeCutoff || st.targetBlend > 0.001),
       needsStep: () => st.needsStepAfterShift,
+      /** (Until the card has made the program by which the film is shown here the window's own ink is what is seen. And where what that is made with has not come yet the window is shut as a film goes, and opens again with it.) */
+      setUnseen(is, atOnce = false) { st.unseen = !!is && film.isMade(); st.atOnce = atOnce && st.unseen; if (st.active && !isReady()) this.invalidate(); },
+      isUnseen: () => st.unseen,
       blendWeight: () => (stands() ? st.blendAlpha : 0),
       detailWeight: () => (stands() ? detailWeightNow(st.detailTimer) : 0),
       dyeTex: () => { const d = rt.getFbos().dye; return d ? d.read : null; },
@@ -267,11 +280,11 @@ export function createZoomState(rt, { simRes, dyeRes, minDwellS, activeCutoff })
       invalidate() {
         st.valid = false; st.active = false; st.blendAlpha = 0; st.targetBlend = 0;
         st.detailTimer = 0; st.stateAge = minDwellS; st.needsStepAfterShift = false;
-        st.domainKey = null; st.pendingTransition = null;
+        st.domainKey = null; st.pendingTransition = null; st.unseen = st.isOld = false;
         rt.setLastFbo(null);
         onInvalidate();
       },
     };
   }
-  return { st, stands, methods };
+  return { st, stands, pollReady, methods };
 }

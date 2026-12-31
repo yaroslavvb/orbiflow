@@ -76,6 +76,7 @@ export function createFluidRecord(overlayCanvas, opts) {
     curVpW: 0, curVpH: 0,                                // (the viewport as it was set last; 0: not known)
     lastWrittenFbo: null, lastWrittenIsFloat: false,
     dyeEpoch: 0,                                         // (how often the ink was begun anew)
+    unseen: false,                                       // (is the film of a time reversal all that is seen of the ink, in this step or in this frame? What the fluid carries by itself rests then: fluid-gl-film.js, readUnseen)
 
     // ---- the piece of surface, and the engines made for it (fluid-gl-domain.js, fluid-gl-children.js)
     currentDomain: null, pendingDomain: null, domainSeq: 0, inkSeq: 0, rendersSinceDomain: 0,

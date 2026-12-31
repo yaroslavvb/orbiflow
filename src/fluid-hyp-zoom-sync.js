@@ -42,7 +42,7 @@ const familyOf = (key) => key.split('|').slice(0, 3).join('|');
  * anchor, whose anchorDirty is set where the window's picture has moved; `fill(target, parentTex, w, h, isVel, parentRes,
  * from, simTime)`: the pass that fills a picture of the window anew; `grain`: how coarse its ink is (fluid-hyp-grain.js).
  */
-export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, maxTexSize, fill, grain }) {
+export function createHypSync({ rt, st, pollReady = rt.pollReady, dev, base, win, grid, walls, anchorS, maxTexSize, fill, grain }) {
   let lastCamera = I3, lastMiddle = I3, pausedAnchor = null, lastRequested = null, stood = grid.dyeRes, wentTo = null, isNewly = false, zoomWas = 0, home = 0, chosen = [0, 0];   // (stood, zoomWas, home, chosen: fitGrid)
   // (what the gate's lever is handed, with the window's own thresholds, and its answers: hypGateTimes)
   const gateS = { domain: null, enterPpt: ENTER_PPT, exitPpt: EXIT_PPT, ENTER_PPT, EXIT_PPT, minDwellS: HYP_ZOOM_MIN_DWELL_S, exitCooldownS: 0 };
@@ -323,7 +323,7 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
         M = I3, wantHalfR = 0.5, zoom = 1, parentPpt = 0, parentVelTex, parentDyeTex, parentDyeRes = 512, simTime = 0, dt = 1 / 60,
         forceFadeOut = false, dyeOnly = false, enterPpt = ENTER_PPT, exitPpt = EXIT_PPT, minDwellS = HYP_ZOOM_MIN_DWELL_S, exitCooldownS = 0, unitPx = 0, wantRes = 0,
       } = opts;
-      if (!flag('fluid.hypZoom') || !domain || domain.kind !== 'H' || !rt.pollReady()) {
+      if (!flag('fluid.hypZoom') || !domain || domain.kind !== 'H' || !pollReady()) {
         st.active = false; st.blendAlpha = 0; st.targetBlend = 0; st.detailTimer = 0;
         st.stateAge = HYP_ZOOM_MIN_DWELL_S; st.needsStepAfterShift = false;
         return false;
@@ -343,15 +343,17 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
       judgeMove();
       comeIn();
       take();
-      if (f.reproject && parentVelTex && parentDyeTex) {
+      const isAnew = f.coldInit || (st.isOld && !st.unseen);             // (or its ink rested while it was shut: fluid-zoom-core.js)
+      if ((f.reproject || isAnew) && parentVelTex && parentDyeTex) {
         const { vel, dye } = rt.getFbos();
+        from.fresh = isAnew;
         const ownTo = ownInkTo(walls.texelOf(parentDyeRes), unitPx);
         // (all that goes into another grid is laid where it lay, as coarse as it was there)
         from.ownTo = f.was ? 1e3 : ownTo;
         finishZoomReproject(
           rt, st, Math.max(grid.simW, grid.simH), f.coldInit, f.coldInit,
           // (another grid of the flow is empty: that is the piece's until the window's next step)
-          dyeOnly ? null : () => { from.fresh = f.coldInit || f.resized; fill(vel, parentVelTex, grid.simW, grid.simH, true, parentDyeRes, from, simTime); from.fresh = f.coldInit; },
+          dyeOnly ? null : () => { from.fresh = isAnew || f.resized; fill(vel, parentVelTex, grid.simW, grid.simH, true, parentDyeRes, from, simTime); from.fresh = isAnew; },
           () => fill(dye, parentDyeTex, grid.dyeW, grid.dyeH, false, parentDyeRes, from, simTime, false, from.ink || dye.read),
         );
         from.ownTo = ownTo;

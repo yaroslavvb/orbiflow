@@ -14,10 +14,15 @@ function fadeOutChildWindow(ctx, child, domain, syncOpts) {
 /**
  * A step of the window's making, beside the frames of a running picture: one program begun or linked, or a picture or two made
  * (warmStep, fluid-zoom-runtime.js). `asked`: the picture wants the window now. (Without asyncCompile it is made at once.)
+ * Under a film that is all there is to be seen, or is to be in a moment (fluid-gl-film.js, filmComes), it wants what shows that alone. What the window's own ink is laid and carried by comes behind it as for one that nobody asks for yet, and at once where a hand is about to
+ * change the piece, by which the film goes: the scissors are on, or the assignment's card is open. Until Thu 31 Dec 2026 the window waited for all of it: five programs for one, which on a phone held his view of ∗442 for half a second after each release that had changed them.
+ * Where the card has kept all of it from an earlier visit it takes next to nothing, and the window is made whole at once: so it is there a third of a second before the film is, with its own ink, as ever.
  */
 function makeOn(ctx, z, asked) {
-  if (z && !z.isReady()) {
-    if (ctx.asyncCompile) z.warmStep(1, asked); else z.pollReady();
+  if (z && !z.isWhole()) {
+    if (!ctx.asyncCompile) z.pollReady();
+    else if (!asked || !ctx.filmComes() || !z.takesFilm() || z.isMet()) z.warmStep(1, asked);
+    else if (!z.warmForFilm()) z.warmStep(1, ctx.handNear('sliders') || ctx.handNear('piece'));
     // (a picture that it made was emptied through a viewport of its own size: the piece's next pass sets the viewport again)
     ctx.setVp(0, 0);
   }
@@ -129,7 +134,9 @@ export function showTurnFilm(ctx, child, childOn, need = null, { near = false, f
   const isWindowed = !!window && !!childOn && window.isActive(), shown = ctx.turnShow(need, { near, fine, isWindowed });
   const film = shown ? ctx.turnLayers() : null;
   if (window) {
-    window.showFilm(film && isWindowed ? film : null, ctx.simTime, ctx.currentDomain?.kind !== 'S' || ctx.turnMade());
+    const isShown = window.showFilm(film && isWindowed ? film : null, ctx.simTime, ctx.currentDomain?.kind !== 'S' || ctx.turnMade());
+    // (there was no room for its picture of the film: its own ink is seen, and is made new)
+    if (ctx.unseen && isWindowed && !isShown) ctx.renewInks();
     ctx.setVp(0, 0);
   }
   ctx.setPassState();
