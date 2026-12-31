@@ -33,7 +33,7 @@ const BAND = 0.1;
 const STEP = 0.84;
 /** Texels to a wave where the chart's unit is longest; and with an open end, where the rings of a horn go on for ever, to the last ring that is told, and how many a side at the most. */
 const FINE = 16, HORN = 170, MOST = 200;
-/** So many texels are stepped in all, at the most, for up to four parts: about 10 ns each on a laptop of 2019. A piece that asks for more has a coarser grid. (Ten parts within the same had waves of three texels, and an edge at the walls.) */
+/** So many texels are stepped in all, at the most, for up to two parts: about 10 ns each on a laptop of 2019. A piece that asks for more has a coarser grid. (Ten parts within the same had waves of three texels, and an edge at the walls.) */
 const WORK = 6e6;
 /** A texel no farther than this from its own home (in texels) lies on a mirror or on a center, as good as, and is the piece's own. */
 const NEAR = 0.25;
@@ -55,7 +55,7 @@ export function quantumGrid(P, { wave, tiles = 1 }) {
   const { kind, box, ways } = P, R = ways.reduce((a, r) => Math.max(a, r), 0), isOpen = kind === 'H' && P.hasIdeal, [least, most] = kind === 'E' ? [1, 1] : kind === 'S' ? [unitAt('S', R * R), 2] : [2, unitAt('H', R * R)];
   const area = ways.reduce((a, r) => a + r * r, 0) * (Math.PI / ways.length), k = TAU / wave;
   const work = (0.825 * TAU * (1 + 1 / SECOND) * tiles * area) / (bandOf(P, wave) * k * STEP * least);        // (texels times steps, for texels as wide as 1)
-  return Math.max(isOpen ? Math.max(wave / HORN, Math.max(box[2] - box[0], box[3] - box[1]) / MOST) : wave / (FINE * most), Math.cbrt(work / (WORK * Math.max(1, tiles / 4))));
+  return Math.max(isOpen ? Math.max(wave / HORN, Math.max(box[2] - box[0], box[3] - box[1]) / MOST) : wave / (FINE * most), Math.cbrt(work / (WORK * Math.max(1, tiles / 2))));
 }
 
 /** Numbers that look like chance and are the same every time: evenly between 0 and 1, and in a bell about 0. */

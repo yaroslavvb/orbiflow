@@ -4,7 +4,7 @@
 // His asks of Wed 30 Dec 2026: "implement another layer … using other differential equations. Differential equations that obey the color and time symmetries"; and "I want to avoid the visible boundary that defines fundamental domain".
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeModel, parseSignature } from '../src/model.js';
+import { makeModel, parseSignature, setLen, setTw } from '../src/model.js';
 import { baseFluidDomain, tcPlanOn, tcSigOf } from '../src/fluid-domain.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { tcLocate } from '../src/tc-kernel.js';
@@ -165,6 +165,33 @@ test('a law of colors gives each color a field of its own, and the colors that n
   // (where time turns round, the waves of the copies that run backwards are fields of their own too: rings that run in)
   assert.deepEqual(inks('*442', 't2.r0.r0.r0', 'crystal'), { K: 2, used: 0b1111, seen: 2, shows: 4 });
   assert.deepEqual(inks('*', 'c2.1_t2.r0', 'spirals'), { K: 2, used: 0b1001, seen: 2, shows: 4 }, 'the second color runs backwards, and only that');
+});
+
+test('where two walls that do not meet come within a texel or two of one another the water of the Pool runs out, and nowhere else', () => {
+  // (a long Length brings two mirrors together: *2225 at 7 opened as an empty dark disc, for the texels between them told one another and rose without end. A reader's find, Thu 31 Dec 2026)
+  const lostIn = (sig, len) => {
+    const model = makeModel(parseSignature(sig));
+    if (len) setLen(model, 1, len);
+    const set = carryFields(null, buildFields(model, baseFluidDomain(model), null, FIELD_LOOK)), { grid: { w, h, map }, tiles, ways, begin: { pins } } = set, by = [];
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (map[4 * (j * w + i) + 3] === 1) by.push(pins[4 * (j * w * tiles * ways + i) + 2]);
+    return { most: Math.max(...by), share: by.filter((v) => v > 0.03).length / by.length };
+  };
+  for (const [sig, len] of [['*2225', 7], ['*2223', 7]]) {
+    const at = lostIn(sig, len), before = lostIn(sig, 0);
+    assert.ok(at.most > 0.049, `${sig} at ${len}: between its two mirrors the water runs out (${at.most})`);
+    assert.ok(at.share < 0.5, `${sig} at ${len}: and not in the rest of the piece (${at.share})`);
+    assert.equal(before.share, 0, `${sig} as it opens has no such strait`);
+  }
+});
+
+test('no wave of the Crystal is longer than a torus has room for, whatever its shape', () => {
+  // (slides alone leave it none longer than the area over the shortest of them: by the size of the piece alone a torus of six sides was one brown from 1.6 of the size on)
+  for (const [len, tw] of [[1, 0], [1.5197, 0.5], [2, 0.5], [0.8, 0]]) {
+    const model = makeModel(parseSignature('o'));
+    setLen(model, 1, len); setTw(model, 1, tw);
+    const base = baseFluidDomain(model), { e1, e2 } = base, area = Math.abs(e1[0] * e2[1] - e1[1] * e2[0]), slides = [e1, e2, [e1[0] + e2[0], e1[1] + e2[1]], [e1[0] - e2[0], e1[1] - e2[1]]], longest = area / Math.min(...slides.map((e) => Math.hypot(...e)));
+    for (const size of [1, 1.5, 2]) { const { wave } = buildFields(model, base, null, { equation: 'crystal', size, shape: null }); assert.ok(wave < 1.101 * longest, `Length ${len}, Twist ${tw}, size ${size}: ${(wave / longest).toFixed(2)} of the longest that there is`); }
+  }
 });
 
 test('a slider goes on from what is there, and one that changes nothing of the field changes nothing on the card', () => {

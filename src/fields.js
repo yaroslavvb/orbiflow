@@ -129,8 +129,8 @@ export const EQUATIONS = [
     shape: { name: 'Another', min: 1, max: 9, step: 1, value: 1, says: 'a surface has several crystals that stand: this one begins from another seed' },
     make(P, sources, { size, shape, K }) {
       // (fifteen texels to a wave where the piece is as crowded as in its mean, and nine at its farthest corner: with ten and six a gem in a sharp corner of mirrors had a faint star. Where the crystal would be too long in forming, fewer)
-      // (and on a torus no wave longer than five fourths of the piece: a crystal has only waves near its own length, slides alone leave it none longer than a side, and from 1.65 of the size on it was one brown)
-      const wave = Math.min(partOf(P, 204, 0.4, 0.8) * size, isSlid(P) ? 1.25 : Infinity) * P.size, q = TAU / wave, tau = 0.5, unit = unitsOf(P), stepOf = (dx) => Math.min(0.2, (0.75 * 2 * Math.sqrt(tau)) / Math.max(1, 5.334 / (q * dx * unit.least) ** 2 - 1));
+      // (and on a torus no wave longer than 1.1 of the longest that it has, its area over its shortest slide: a crystal has only waves near its own length, and from 1.65 of the size on it was one brown. By the piece's size alone the torus of six sides still was)
+      const wave = Math.min(partOf(P, 204, 0.4, 0.8) * size * P.size, isSlid(P) ? (1.1 * P.area) / Math.min(...P.walls.map(({ w }) => Math.hypot(w[0], w[1]))) : Infinity), q = TAU / wave, tau = 0.5, unit = unitsOf(P), stepOf = (dx) => Math.min(0.2, (0.75 * 2 * Math.sqrt(tau)) / Math.max(1, 5.334 / (q * dx * unit.least) ** 2 - 1));
       const fine = Math.min(texelFor(P, wave, 15, unit.mean), texelFor(P, wave, 9, unit.most)), dx = coarser(fine, 100, stepOf), dt = stepOf(dx);
       // (its colors crowd one another and take turns, g and β. Where a mirror changes them that would make both nothing along it, and the mirror a line: there they hardly heed one another)
       const { ways, sides } = eachOf(P, K), used = usedOf(P, K, { ways, sides }), [g, beta] = isMirrored(P) || sides > 1 ? [0.2, 0] : [0.7, K > 1 ? 0.8 : 0];

@@ -183,13 +183,26 @@ function hornsOf(P, sources, dx) {
  * How far into the sharp tip about a center of a high order the point x is, x => 0 to 1, as up a cusp: the piece is a wedge there of a few degrees, and where that is two or three texels wide they tell one another. By the distance from the
  * center, which every symmetry keeps. (From an order of 25 on the water rose there without end.)
  */
-const SHARP = 0.22;
+const SHARP = 0.3;
 function tipsOf(P, sources, dx) {
   const { kind } = P, out = sources.filter((s) => !s.tip && (s.kind === 'cone' || s.kind === 'corner')).map((s) => ({ s, wedge: (s.kind === 'cone' ? TAU : Math.PI) / s.order })).filter(({ wedge }) => wedge < SHARP).map(({ s, wedge }) => {
     const [a, b] = placeOf(kind, s.x), texel = unitAt(kind, a * a + b * b) * dx, wide = (n) => { const r = (n * texel) / wedge; return kind === 'H' ? Math.asinh(r) : kind === 'S' ? Math.asin(Math.min(1, r)) : r; };
     return { at: imagesOf(P, [s], reachOf(P)).map(({ x }) => x), from: wide(4), to: wide(2) };
   });
   return out.length ? (x) => out.reduce((most, { at, from, to }) => at.reduce((m, y) => Math.max(m, clamp((from - farOf(kind, x, y)) / (from - to), 0, 1)), most), 0) : null;
+}
+
+/**
+ * How narrow the piece is at the point x between two of its walls that do not meet, x => 0 to 1 as in a tip: a long Length brings two mirrors to within a texel or two of one another (*2225 at 7, as it opens). By how far the way over the one and
+ * back over the other carries the place, which every symmetry keeps.
+ */
+function straitsOf({ kind, walls }, dx) {
+  const by = [];
+  if (kind === 'H') for (const [i, u] of walls.entries()) for (const v of walls.slice(i + 1)) {
+    const g = mul3(u.gInv, v.g), c = 0.5 * (g[0] + g[4] + g[8] - 1);
+    if (u.flip === v.flip && c > 1 + 1e-9 && Math.acosh(c) < 40 * dx) by.push({ g, much: u.flip ? 0.5 : 1 });
+  }
+  return by.length ? (x, texel) => by.reduce((most, { g, much }) => Math.max(most, clamp(2 - (0.5 * much * farOf(kind, x, apply3(g, x))) / texel, 0, 1)), 0) : null;
 }
 
 /**
@@ -214,11 +227,11 @@ export function stirOf(P, stirs, G, { wave, wide, tiles, ways, sides = 1, source
       pins[o] += much * Math.cos(a); pins[o + 1] += much * Math.sin(a);
     }
   }
-  const upHorn = P.hasIdeal ? hornsOf(P, sources, dx) : null, inTip = tipsOf(P, sources, dx);
-  if (upHorn || inTip) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+  const upHorn = P.hasIdeal ? hornsOf(P, sources, dx) : null, inTip = tipsOf(P, sources, dx), inStrait = straitsOf(P, dx);
+  if (upHorn || inTip || inStrait) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     const a = x0 + (i + 0.5) * dx, b = y0 + (j + 0.5) * dx, x = map[4 * (j * w + i) + 3] < 0 ? null : pointOf(kind, a, b);
     if (!x) continue;
-    const up = Math.max(upHorn?.(x) ?? 0, inTip?.(x) ?? 0), many = wave / (unitAt(kind, a * a + b * b) * dx), lost = 0.02 * clamp(9 - many, 0, 8) + 0.05 * up, dim = Math.max(clamp((10 - many) / 5, 0, 1), up);
+    const up = Math.max(upHorn?.(x) ?? 0, inTip?.(x) ?? 0, inStrait?.(x, unitAt(kind, a * a + b * b) * dx) ?? 0), many = wave / (unitAt(kind, a * a + b * b) * dx), lost = 0.02 * clamp(9 - many, 0, 8) + 0.05 * up, dim = Math.max(clamp((10 - many) / 5, 0, 1), up);
     if (lost || dim) for (let t = 0; t < tiles * ways; t++) { const o = 4 * (j * W + t * w + i); pins[o + 2] = lost; pins[o + 3] = dim; }
   }
   return { start: new Float32Array(4 * W * h), pins };

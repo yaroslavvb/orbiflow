@@ -9,6 +9,7 @@
 //   node tools/fields-sweep.mjs --part 0/6 --seconds 100     one part of six, as far as it comes in that time (so that several can go side by side)
 //   node tools/fields-sweep.mjs --only '*642,oo' --equations pool,crystal --laws 1 --all     these, and a line for each
 //   node tools/fields-sweep.mjs --sizes 0.5,2 --laws 0       in other sizes of its waves: the Pool rose without end on thirty surfaces at the largest, where it had been looked at in the size it opens with
+//   node tools/fields-sweep.mjs --ends --laws 0              each surface with each of its Lengths at the two ends of its slider: the Pool rose on four of them, where a long one brings two mirrors together
 //
 // A line for each field that is odd: a number that is none; larger or weaker than any wave of that equation; still rising once it has formed; bent at the walls far more than within; or, along the mirrors that change the colors, turn time round or
 // cost half a period, much weaker than elsewhere or all of one phase, by which the wall would be a line (his word of Wed 30 Dec 2026: "I want to avoid the visible boundary that defines fundamental domain").
@@ -22,7 +23,7 @@ import { loadPlaywright, resolveChromeBin } from './lib/playwright.mjs';
 import { precoded } from './jets-list.mjs';
 
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
-const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), opt = { part: [0, 1], seconds: 1e6, only: null, equations: null, laws: 3, sizes: [1], all: false }, argv = process.argv.slice(2);
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), opt = { part: [0, 1], seconds: 1e6, only: null, equations: null, laws: 3, sizes: [1], ends: false, all: false }, argv = process.argv.slice(2);
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
   if (a === '--part') opt.part = (argv[++i] || '0/1').split('/').map(Number);
@@ -31,8 +32,9 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === '--equations') opt.equations = (argv[++i] || '').split(',').filter(Boolean);
   else if (a === '--laws') opt.laws = Math.max(0, Number(argv[++i]) || 0);
   else if (a === '--sizes') opt.sizes = (argv[++i] || '1').split(',').map(Number).filter((x) => x > 0);
+  else if (a === '--ends') opt.ends = true;
   else if (a === '--all') opt.all = true;
-  else { console.error(`unknown argument ${a}\nusage: node tools/fields-sweep.mjs [--part I/N] [--seconds S] [--only SURFACES] [--equations IDS] [--laws N] [--sizes LIST] [--all]`); process.exit(2); }
+  else { console.error(`unknown argument ${a}\nusage: node tools/fields-sweep.mjs [--part I/N] [--seconds S] [--only SURFACES] [--equations IDS] [--laws N] [--sizes LIST] [--ends] [--all]`); process.exit(2); }
 }
 
 const TYPES = { '.js': 'text/javascript', '.html': 'text/html' };
@@ -50,7 +52,7 @@ const card = await page.evaluate(async () => {
   const [mo, fd, st, tk, fs_, fg, gu] = await Promise.all(['model', 'fluid-domain', 'tc-store', 'tc-kernel', 'fields', 'field-gl', 'gl-utils'].map((f) => import(`/src/${f}.js`)));
   const gl = document.getElementById('c').getContext('webgl2');
   if (!gl) return '';
-  const field = fg.createField(gl), surface = (sig) => { const m = mo.makeModel(mo.parseSignature(sig)); return { m, base: fd.baseFluidDomain(m) }; };
+  const field = fg.createField(gl), surface = (sig, cut = null) => { const m = mo.makeModel(mo.parseSignature(sig)); if (cut) mo.setLen(m, ...cut); return { m, base: fd.baseFluidDomain(m) }; };
   let sets = 0;
   function planOf(m, base, law) { st.tcClear(); if (!law) return null; st.tcSet({ ...st.tcParse(law), sig: fd.tcSigOf(m) }); try { return fd.tcPlanOn(m, base)?.tc ?? null; } catch { return null; } }
   /** Up to `most` laws that the surface takes: colors with offsets, a time that turns round, offsets of a half, colors alone, offsets of a third, three colors. */
@@ -67,8 +69,10 @@ const card = await page.evaluate(async () => {
     }
     return laws;
   };
-  window.look = (sig, equation, law, size) => {
-    const { m, base } = surface(sig), tc = planOf(m, base, law), set = fs_.carryFields(null, fs_.buildFields(m, base, tc, { equation, size, shape: null }));
+  /** The Lengths of a surface at the two ends of their sliders, as [cut, Length]. */
+  window.endsOf = (sig) => { const { m } = surface(sig), { lo, hi } = mo.rangeOf(m); return mo.cutsOf(m).flatMap(({ id }) => [[id, lo], [id, hi]]); };
+  window.look = (sig, equation, law, size, cut) => {
+    const { m, base } = surface(sig, cut), tc = planOf(m, base, law), set = fs_.carryFields(null, fs_.buildFields(m, base, tc, { equation, size, shape: null }));
     set.stamp += `#${sets++}`;
     const need = field.wants(set);
     if (need.length) field.have(need.map((n) => n.name), need.map((n) => gu.compileProgramWithUniforms(gl, ...n.spec)));
@@ -125,13 +129,13 @@ function oddOf(eq, r) {
 let runs = 0, odd = 0, left = 0;
 for (const sig of sigs) {
   if (Date.now() > until) { left++; continue; }
-  const laws = await page.evaluate(([s, n]) => window.lawsOf(s, n), [sig, opt.laws]);
+  const laws = await page.evaluate(([s, n]) => window.lawsOf(s, n), [sig, opt.laws]), cuts = laws && opt.ends ? await page.evaluate((s) => window.endsOf(s), sig) : [null];
   if (!laws) continue;
-  for (const law of ['', ...laws]) for (const size of opt.sizes) for (const eq of equations) {
-    const r = await page.evaluate((a) => window.look(...a), [sig, eq, law, size]).catch((e) => ({ failed: e.message.slice(0, 200) })), what = r.failed ?? oddOf(eq, r);
+  for (const law of ['', ...laws]) for (const cut of cuts) for (const size of opt.sizes) for (const eq of equations) {
+    const r = await page.evaluate((a) => window.look(...a), [sig, eq, law, size, cut]).catch((e) => ({ failed: e.message.slice(0, 200) })), what = r.failed ?? oddOf(eq, r);
     runs++;
     if (what) odd++;
-    if (what || opt.all) console.log(`${`${sig} ${law}${size === 1 ? '' : ` at ${size}`}`.padEnd(26)} ${eq.padEnd(8)} ${what || 'as it should be'}${r.failed ? '' : `: ${r.grid}, ${r.steps} steps, ${r.ms.toFixed(0)} ms, size ${r.size.toFixed(2)}, top ${r.top.toFixed(2)}, bent ${r.bend.toFixed(1)}, along those mirrors ${r.strong.toFixed(2)} as strong and ${r.locked.toFixed(2)} of one phase`}`);
+    if (what || opt.all) console.log(`${`${sig} ${law}${cut ? ` Length ${cut.join(': ')}` : ''}${size === 1 ? '' : ` at ${size}`}`.padEnd(26)} ${eq.padEnd(8)} ${what || 'as it should be'}${r.failed ? '' : `: ${r.grid}, ${r.steps} steps, ${r.ms.toFixed(0)} ms, size ${r.size.toFixed(2)}, top ${r.top.toFixed(2)}, bent ${r.bend.toFixed(1)}, along those mirrors ${r.strong.toFixed(2)} as strong and ${r.locked.toFixed(2)} of one phase`}`);
   }
 }
 console.log(`${card}: ${runs} fields on ${sigs.length - left} surfaces${left ? `, ${left} not reached` : ''}; ${odd ? `${odd} odd` : 'none odd'}`);

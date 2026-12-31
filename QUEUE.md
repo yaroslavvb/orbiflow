@@ -1421,7 +1421,8 @@ The layer of five differential equations (`REQUESTS.md`, p-6d07219c-1230-2130).
 - **More equations that were tried in plain Node that evening and keep the law**, each a row of `EQUATIONS` with its look: Gray–Scott cells that split and die (it needs a film of its last period, as the Jets' reversal has); six harmonics
   of the Pool together, single drops whose rings pass through one another; a superfluid with vortices, which can keep no reversal; and a second wave of the Crystal at the octave. And a forced Ginzburg–Landau whose phase locks to as many
   values as there are colors, melting into one another: lovely where the colors go round, and a line on every mirror that swaps them.
-
+- **A mirror of half a period is still a line where an assignment has five to eight colors and turns time round as well** (`∗442` with `c6.0.3.3_t2.1.r0.r0`): two sides and two ways of so many colors are more fields than the card is told of, sixteen.
+  Of those only two are in use there, so to count the ones in use would give the room (`eachOf`, `usedOf` in `src/fields.js`).
 - **A hand on the size or on a Length on a slow machine.** Each step makes the whole set anew, and the Quantum its states: 40 to 70 ms of an old Intel Mac's processor on two handles. The M5 and the mini's M4 keep up. If it is taken up: the look that is wanted is noted, and the
   latest one built once a picture; and the Quantum's next one waits by what the last took, but no more than that, for the M4 would follow a third as often by the full wait of the fluid (`sliderWait`).
 - **An equation whose program a card refuses** has no picture, and the one before stands under its name; the page says nothing of it (`src/pixel-print.js`, `refused`). No device of his is known to refuse one.

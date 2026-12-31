@@ -1018,7 +1018,7 @@ Principle 1 says what a new print must pass. These bit each time one was added.
 - **A wave on a grid whose outer texels are only read from home grows.** The first ring beside the walls takes the equation's own step, and is pulled a quarter of the way to what it is at home: with that the Pool stands on every
   surface of the catalogue, and before it the water rose on half of them. In a cusp between two mirrors, where the piece is a texel or two wide, it has to be let run out as well (`src/field-start.js`, `hornsOf`).
 - **A sweep in the size that a print opens with says nothing of the other sizes.** The Pool stood on all 155 surfaces, and rose without end on thirty of them at the far end of its own slider; brought back, it stayed dark, for what goes on under a slider
-  goes on from what is there. Sweep a slider at both of its ends (`tools/fields-sweep.mjs --sizes 0.5,2`).
+  goes on from what is there. Sweep a slider at both of its ends (`tools/fields-sweep.mjs --sizes 0.5,2`), and the surface's own as well (`--ends`): a long Length brings two mirrors to within two texels of one another, and there the water rose too.
 - **What a card goes on from, the card has to know.** The loop makes sets faster than programs are linked, and a set that said "I go on" went on from one the card had never taken. Such a word names what it goes on from (`born`, `src/fields.js`), and the card
   compares it with what it holds: after a lost context that is nothing.
 - **A piece of the surface is known again by where it stands, not by its name.** A cut calls every wall and every copy otherwise and moves nothing (`sign`, `src/field-piece.js`). The numbers made from it differ from the thirteenth digit on, so whatever is
