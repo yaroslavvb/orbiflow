@@ -108,3 +108,13 @@ test('the Pattern in front for some seconds at rest, and the Surface again: the 
     assert.ok(given > 0, `${address} on the ${device}, after ${n} pictures`); assert.equal(then, '#', `${address} on the ${device}, after ${n} pictures`);
   }
 });
+
+// (the name of an open funnel stands at the copy of it whose waist is nearest to the middle, and goes with that copy. On 22f, as it opens, the waist of two goes through the very middle, and the last digit of a number said which of them it was: the shape's
+// own pictures lend the view and give it back, and with that digit the small pane had lost its f, half a second after the press or with the next choice, until Thu 31 Dec 2026)
+test('the names in the small pane stand as the shape rests beside it, and after an end has been chosen and let go', async () => {
+  const NAMES = (o) => JSON.stringify(o.names().filter((name) => name.seen > 0.01).map(({ kind, f }) => kind + f).sort());
+  await Promise.all(['k=22f&print=pebbles', 'k=2f*&print=weave', 'k=fff&print=chain'].map(async (address) => {
+    const [, first, rested, after] = await walk('laptop', address, [PRESS, rest(8), inPage(NAMES), rest(200), inPage(NAMES), inPage(CHOOSE, { f: 0 }), rest(20), inPage(CHOOSE, null), rest(80), inPage(NAMES)]);
+    assert.ok(first.some((name) => name[0] === 'n'), `${address}: a funnel has its name, ${first}`); assert.deepEqual([rested, after], [first, first], address);
+  }));
+});

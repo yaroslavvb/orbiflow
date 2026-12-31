@@ -291,9 +291,10 @@ export function createDiscPaint2D() {
         layCuff(g.cuff, n);
       }
       // (the funnel's name stands in its largest copy: the one the middle is in, or whose cuff passes nearest)
-      // (of two equally near, as on a symmetric shape: the upper one, then the one further left, whatever order the list comes in)
-      const near = about ? apply(about.to, n) : n, p0 = footOf(near), was = g.best;
-      if (!was || (Math.abs(near[2] - was.near[2]) > 1e-7 * (1 + Math.abs(near[2])) ? near[2] > was.near[2] : Math.abs(p0[1] - was.p0[1]) > 1e-6 * (1 + p0[2]) ? p0[1] > was.p0[1] : p0[0] < was.p0[0])) g.best = { n, near, p0, foot: about ? apply(about.from, p0) : p0, rho, openInf: isUhp && (n[2] - (G.deep ? n[1] : G.sinA * n[0] + G.cosA * n[1]) >= 0) };
+      // (of two equally near, as on a symmetric shape: the upper one, then the one further left, whatever order the list comes in. And of two whose waist goes through the middle itself, as on 22f as it opens, the one that lies above it, or on
+      // its left: told by the last digit of a foot it was now the one, now the other, and a name stays with its copy. So the small pane beside the scissors lost its f half a second after the press: until Thu 31 Dec 2026)
+      const near = about ? apply(about.to, n) : n, p0 = footOf(near), was = g.best, isAsNear = (a, b, by) => Math.abs(a - b) <= by;
+      if (!was || (!isAsNear(near[2], was.near[2], 1e-7 * (1 + Math.abs(near[2]))) ? near[2] > was.near[2] : !isAsNear(p0[1], was.p0[1], 1e-6 * (1 + p0[2])) ? p0[1] > was.p0[1] : !isAsNear(p0[0], was.p0[0], 1e-6 * (1 + p0[2])) ? p0[0] < was.p0[0] : !isAsNear(near[1], was.near[1], 1e-6) ? near[1] < was.near[1] : near[0] > was.near[0] + 1e-6)) g.best = { n, near, p0, foot: about ? apply(about.from, p0) : p0, rho, openInf: isUhp && (n[2] - (G.deep ? n[1] : G.sinA * n[0] + G.cosA * n[1]) >= 0) };
     }
     if (!usedGL && !bare) for (const [f, g] of funnelArt) {
       const on = selC.has(f);
