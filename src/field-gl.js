@@ -116,7 +116,7 @@ export function createField(gl) {
 
   function take(next) {
     const isOther = stamp !== next.stamp;
-    if (!isOther && piece === next.piece) { set = next; return; }
+    if (!isOther && piece === next.piece) { set = next; born = next.born; return; }
     // (a slider moved before the equation that was pressed last had its programs made a set that goes on from one the card never saw: the Crystal grew out of the Pool's water, or the picture stood for good)
     const goesOn = !!T && born === next.born, isSame = goesOn && next.starts === starts && T.w === next.grid.w && T.h === next.grid.h, from = states && goesOn ? { at: states.at, grid: T.grid } : null;
     set = next;

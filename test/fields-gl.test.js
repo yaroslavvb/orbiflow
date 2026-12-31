@@ -90,6 +90,13 @@ test('a slider that is moved before an equation has its programs has the field t
   }
 });
 
+test('back at the equation that the card still has, before another one had its programs, a slider goes on from it', () => {
+  const { field, give, did } = card(), stands = setOf('pool'); give(stands); field.take(stands); field.step({ goesOn: true });
+  const back = setOf('pool', {}, setOf('crystal', {}, stands)); field.take(back); did();
+  assert.deepEqual([did(), field.told().left > 0], [[], true], 'it is the field that is there');
+  field.take(setOf('pool', { size: 1.1 }, back)); assert.ok(did().includes('move'), 'and the slider goes on from it');
+});
+
 test('on a drawing context that comes back a field begins from itself, whatever a slider has made of it before', () => {
   for (const id of EQUATION_IDS) for (const [sig, law] of [['632', null], ['442', 't4.1.1']]) {
     const m = makeModel(parseSignature(sig)), own = baseFluidDomain(m);

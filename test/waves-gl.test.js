@@ -7,6 +7,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { pick } from '../tools/lib/devices.mjs';
 import { BLUR_H, FS_H, createWavesGL, shortGlobeTaps, behindGlobe } from '../src/waves-gl.js';
 import { buildWaves } from '../src/waves.js';
+import { createPixelPrint } from '../src/pixel-print.js';
 import { buildFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { RIEMANN_ID } from '../src/chart-ids.js';
@@ -491,4 +492,19 @@ test('no shader has a way into light, or out of it, of its own', () => {
     if (/0\.305306011|1\.0 \/ 2\.2|vec3\(2\.2\)/.test(readFileSync(new URL(f, src), 'utf8'))) own.push(f);
   }
   assert.deepEqual(own, []);
+});
+
+test('a program that a card refuses keeps one picture away, and no other: what does not need it is drawn, and so is the first again', () => {
+  // (the Waves have programs of their own for each equation, field-gl.js. Until Thu 31 Dec 2026 one that a card would not build left the last picture standing under the name of every equation that was chosen after it)
+  const env = makeMockGLCanvasEnv(), said = console.warn; console.warn = () => {};
+  try {
+    // (a card tells of a program that did not link, and then of the text that it would not have)
+    env.gl.shaderSource = (shader, text) => { shader.text = text; }; env.gl.attachShader = (program, shader) => { (program.texts ??= []).push(shader.text); };
+    env.gl.getProgramParameter = (program) => !program.texts?.includes('refused'); env.gl.getShaderParameter = (shader) => shader.text !== 'refused';
+    const have = new Set(), part = () => ({ rows: [], bind() {}, tell: () => ({}), take: (names) => names.forEach((n) => have.add(n)), wants: (set) => set.needs.filter((n) => !have.has(n)).map((name) => ({ name, spec: ['vertex', name, { label: name }], into: () => ({}) })) });
+    const print = createPixelPrint(env.overlay, {}, { context: 'fields', css: 'x', label: 'x', word: 'x', title: 'x', sources: { E: 'a picture' }, takes: () => true, part });
+    print.setVisible(true);
+    const m = makeModel(parseSignature('442')), domain = buildFluidDomain(m), drawn = (...needs) => print.render({ W: 443, H: 771, dpr: 1, dark: true, set: { needs }, domain, picToDom: { kind: 'E', Vi: [1, 0, 0, 0, 1, 0] }, view: { chart: 'plane', cx: 221, cy: 385, Rpx: 200, scaleE: 80 }, tier: 0 });
+    assert.deepEqual([drawn('soft'), drawn('soft', 'refused'), drawn('soft', 'plain'), drawn('soft', 'refused'), drawn('soft')], [true, false, true, false, true]);
+  } finally { console.warn = said; env.restore(); }
 });

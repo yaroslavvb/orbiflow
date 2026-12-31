@@ -160,21 +160,23 @@ export function createPixelPrint(overlayCanvas, opts, print) {
     return [first(SOURCES[kind], shown, () => progs[kind]), first(BLUR_SOURCES[kind], shown, () => made)];
   }
   let elsewhere = null;
+  /** The programs of those that the card would not have, by name: a set that needs one of them has no picture, and the others go on. */
+  const refused = new Set();
   /** Are the programs there that the print draws with elsewhere for this set? Those that are not are begun. */
   function hasElsewhere(set) {
     const list = part.wants?.(set) ?? [], names = list.map((it) => it.name);
     if (!list.length) return true;
-    const failed = (err) => { elsewhere = null; tellUnbuilt(names.join(), err, true); };
+    if (elsewhere || names.some((name) => refused.has(name))) return false;
+    const refuse = (i, err) => { refused.add(names[i]); tellUnbuilt(names[i], err, true); };
     if (!asyncCompile) {
-      try { part.take(names, list.map(({ spec: [vs, fs, how] }) => compileProgramWithUniforms(gl, vs, fs, how))); } catch (err) { failed(err); }
-      return !log.failed;
+      list.forEach(({ name, spec: [vs, fs, how] }, i) => { try { part.take([name], [compileProgramWithUniforms(gl, vs, fs, how)]); } catch (err) { refuse(i, err); } });
+      return !names.some((name) => refused.has(name));
     }
-    if (elsewhere || log.failed) return false;
     elsewhere = shaderCompile.compileBatchAsync(gl, list.map((it) => it.spec), {
-      label: `Compiling ${print.word} steps`, priority: 2, quiet: !active, patient: false, isCancelled: () => lost || !gl || !ready,
+      label: `Compiling ${print.word} steps`, priority: 2, quiet: !active, patient: false, allowItemError: true, isCancelled: () => lost || !gl || !ready,
       firstDraws: (i, made) => { const { spec: [vs, fs], into } = list[i]; return [{ key: `${nameOfTexts(vs, fs)}elsewhere`, weight: vs.length + fs.length, draw() { drawFirst(gl, vao, made, { into: into(gl) }); } }]; },
-      onDone(made) { elsewhere = null; if (lost || !gl || !ready) return; part.take(names, made); if (onShadersReady) onShadersReady(); },
-      onError: failed, onCancel() { elsewhere = null; },
+      onDone(made, errors) { elsewhere = null; if (lost || !gl || !ready) return; made.forEach((p, i) => { if (p) part.take([names[i]], [p]); else refuse(i, errors[i]); }); if (onShadersReady) onShadersReady(); },
+      onCancel() { elsewhere = null; },
     });
     return false;
   }
