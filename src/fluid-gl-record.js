@@ -86,6 +86,7 @@ export function createFluidRecord(overlayCanvas, opts) {
     cuspState: createCuspState(),
     lastCuspCadence: 'auto',
     lastViewE: null, lastViewH: null, lastViewS: null,
+    ballGate: { chart: '', zoom: 0, W: 0, H: 0, cx: 0, cy: 0, stood: 0, halfR: 0 },    // (by which side a near ball's window comes and goes, and how the ball stood in its pane then: fluid-display-sphere.js, gateSide)
     // (whether a flat piece is so near, in whatever chart, that it would have a window of finer ink, film or no film: fluid-display-flat-child.js)
     flatNear: false,
     skippedHypChildDt: 0, skippedFlatChildDt: 0,

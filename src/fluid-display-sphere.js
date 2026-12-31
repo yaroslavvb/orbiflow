@@ -39,14 +39,28 @@ const shownWeight = (z) => (typeof z.effectiveBlendWeight === 'function' ? z.eff
 /** How far the picture went over this frame's exposure, in pixels, once the ball is painted; 0 for a frame that is not exposed. */
 const shutTravelPx = (ctx, shut) => ((shut && ctx.lastFlowTaps && Number.isFinite(ctx.lastFlowTaps.tentTravel)) ? ctx.lastFlowTaps.tentTravel : 0);
 
+/** For so many pictures the ball has stood where a hand has put it in its pane (as many as a zoom's rest takes: fluid-zoom-core.js, RESTED). */
+const PUT = 12;
+/**
+ * The side by which the window comes and goes, for the place where the ball stands in its pane. As a hand takes the whole ball along (place-hand.js: Alt with a drag, or three fingers) that is another at every place, and now the window's ink is the finer and now the ball's own: a slow hand on an iPad, at the zoom at which the window comes,
+ * brought it and took it away four times in five seconds. So the side of before holds while the ball goes, and that of its place from when it has stood for PUT pictures.
+ */
+function gateSide({ ballGate: g }, { chart, zoom, W, H }, { cx, cy, spPlan }) {
+  const isAnother = g.chart !== chart || g.zoom !== zoom || g.W !== W || g.H !== H, goes = Math.abs(cx - g.cx) + Math.abs(cy - g.cy) > 1e-3;
+  g.stood = isAnother ? PUT : goes ? 0 : g.stood + 1;
+  if (g.stood >= PUT) g.halfR = spPlan.gateHalfR;
+  g.chart = chart; g.zoom = zoom; g.W = W; g.H = H; g.cx = cx; g.cy = cy;
+  return g.halfR;
+}
+
 /**
  * How many times as fine the window's ink is as that of the ball's cube of `face` texels a side (ballWindowGain), with the side that the window has here at rest. (By the one that it holds while a zoom goes on it went on the way out, and came again in the next picture. Over the picture that a closed figure reads it has a rule of its own: `holds`,
  * fluid-child-plan.js.) Where time runs backwards both show the film, the ball by its cube and the window on a picture that may have more texels than its ink: by those it is asked then.
  */
 function gainOf(ctx, frame, F, face) {
   if (frame.args?.wornWithin) return Infinity;
-  const film = ctx.ballFilmFine(), { Gs, gateHalfR: halfR } = F.spPlan;
-  return ballWindowGain(Gs.chartId, { face, cell: film?.cell || 0 }, { halfR, dyeRes: Math.max(ctx.sphereWindowRes(), film?.side || 0) }, frame.W / frame.H);
+  const film = ctx.ballFilmFine();
+  return ballWindowGain(F.Gs.chartId, { face, cell: film?.cell || 0 }, { halfR: gateSide(ctx, frame, F), dyeRes: Math.max(ctx.sphereWindowRes(), film?.side || 0) }, frame.W / frame.H);
 }
 
 // The zoom window's step in this frame. Gives whether it is shown. `parentGridS`: how fine the ball's own ink would be with no window over it.

@@ -1,7 +1,7 @@
 // A ball in the Jets that is brought nearer, and the window of finer ink over what is seen of it (src/fluid-sphere-zoom-gl.js): what is shown is the finer of the two inks, over all of the picture, and the page says how fine that is.
 // His words of such a ball, *532 in Peirce's square, Mon 7 Dec 2026, 14:28: "it's actually quite blurry … But sometimes it's saying it's sharp".
-// (Until Thu 31 Dec 2026 the window opened by the zoom alone and lay about the map's own middle, and the page counted the finer of the two inks, there. On an iPad every ball went softer at 1.48 times, 432 on the globe from 2.8 px of the screen to a texel to 5.0; and one that a hand had brought to 5 times
-//  about a place had the window over a half of the picture, and 12 px to a texel in the other)
+// (Until Thu 31 Dec 2026 the window opened by the zoom alone and lay about the map's own middle, and the page counted the finer of the two inks, there. On an iPad every ball went softer at 1.48 times, 432 on the globe from 2.8 px of the screen to a texel to 5.0; and one at 5 times that a hand had
+//  put aside in its pane had the window over a half of the picture, and 12 px to a texel in the other)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel, parseSignature } from '../src/model.js';
@@ -133,6 +133,30 @@ test('between 1.35 and 1.48 times a link has one picture, whatever stood on the 
       }
     } finally { s.close(); }
   }
+});
+
+test('a hand that takes the whole ball along in its pane does not have the window come and go; once it has put the ball down there is one where a link has one', () => {
+  // (by the place of the ball now the window's ink is the finer and now the ball's own. Asked in every picture, at the zoom at which it comes, a slow hand on an iPad had it come and go four times in five seconds: Thu 31 Dec 2026, on the way here)
+  let hands = 0, changed = 0;
+  for (const id of HIS) {
+    const s = screen(id);
+    try {
+      for (const chart of ['globe', 'stereo', 'projdisc', 'lambert']) {
+        const opens = (zoom, off = [0, 0], n = 14) => { s.open('532', chart); return s.rest(zoom, n, { off }).sphereZoomActive; }, end = sphereZoomEnds(chart)[1]; let gate = 1.2; while (gate < end && !opens(gate, undefined, 3)) gate *= 1.03;
+        if (gate === 1.2) continue;                         // (a phone has one from the first on)
+        for (const zoom of [gate, gate / 1.03]) {
+          const had = opens(zoom), went = []; let off = null, was = had; hands++;
+          for (let i = 1; i <= 150; i++) { off = [1.4 * Math.sin(i / 27), 0.9 * Math.sin(i / 13)]; const is = s.frame(zoom, { off, dt: 1 / 60 }).sphereZoomActive; if (is !== was) went.push(`${is ? 'comes' : 'goes'} at picture ${i}`); was = is; }
+          // (nearer than 1.48 times a phone's comes by the size of a texel as well, and stays then to a much smaller one: once, that is)
+          assert.ok(went.length <= (id === 'pixel-10' ? 1 : 0), `${id}, ${chart} at ${zoom.toFixed(2)}: ${went.join(', ')}`);
+          const st = s.rest(zoom, 26, { off }), is = st.sphereZoomActive, w = s.window(), { px } = s.texels(st.sphereDyeFaceRes, w), link = opens(zoom, off), own = s.texels(s.e.f.stats().sphereDyeFaceRes, s.window()).px, what = `${id}, ${chart} at ${zoom.toFixed(2)}, put down`; changed += is !== had ? 1 : 0;
+          // (one that was there stays for as long as it is no coarser, where a link would open none)
+          assert.ok(is || !link, `${what}: none, and a link has one`); const mean = Math.exp(px.reduce((sum, v, i) => sum + Math.log(v / own[i]), 0) / px.length); assert.ok(mean < (link ? 1.061 : 1.05), `${what}: ${mean.toFixed(2)} of a link's texel`);
+        }
+      }
+    } finally { s.close(); }
+  }
+  assert.ok(hands >= 14 && changed > 2, `${hands} hands, and in ${changed} the ball was put down where the other ink is the finer`);
 });
 
 test('a slow zoom opens the window once on the way in and shuts it once on the way out, on every map and each of his screens, and there where its ink is the coarser again', () => {
