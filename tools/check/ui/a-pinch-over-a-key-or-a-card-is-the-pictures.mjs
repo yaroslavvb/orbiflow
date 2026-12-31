@@ -67,8 +67,19 @@ section('a pinch magnifies the picture in front, also over a key, a list or a ca
     const then = await read(page); await ctx.close();
     return { was, now, then };
   };
-  const [glass] = await Promise.all([magnified(), over(laptop, false).then(() => over(phone, true))]);
+  /** How far the (i) card of a phone goes, px, while the hand goes 60: under one finger, under that one and a second that comes down beside it, and under two that come down together, back again. */
+  const slid = async () => {
+    const { ctx, page } = await openBare(phone, SWIRLS), cdp = await ctx.newCDPSession(page); await page.evaluate(() => document.getElementById('info-btn').click()); await waitFrames(page, 30);
+    const [x, y] = await page.evaluate(() => { const r = document.querySelector('.about-body').getBoundingClientRect(); return [r.x + 0.3 * r.width, r.y + 0.8 * r.height]; }), top = () => page.evaluate(() => document.querySelector('.about-body').scrollTop), went = [];
+    const touch = (type, n, dy) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: Array.from({ length: n }, (_, i) => ({ id: i + 1, x: x + 120 * i, y: y + dy })) });
+    const go = async (n, from, to) => { const was = await top(); await touch('touchStart', n, from); for (let i = 1; i <= 10; i++) { await touch('touchMove', n, from + ((to - from) * i) / 10); await waitFrames(page, 1); } await waitFrames(page, 12); went.push(Math.round((await top()) - was)); };
+    await go(1, 0, -60); await go(2, -60, -120); await touch('touchEnd', 0, 0); await waitFrames(page, 20); await go(2, -120, -60); await touch('touchEnd', 0, 0);
+    await ctx.close(); return went;
+  };
+  const [glass, went] = await Promise.all([magnified(), slid(), over(laptop, false).then(() => over(phone, true))]);
   ok(!bad.length, `a laptop and a phone: over ${places.length} places the page keeps its size, and what is in front grows; over the book and the (i) card nothing does`, bad.join(' | '));
   ok(glass.was.page > 1.9 && glass.now.page === 1 && glass.now.zoom === glass.was.zoom && glass.then.page === 1 && glass.then.zoom > 1.1 * glass.now.zoom, 'a phone whose page is twice as large: two fingers that close over the picture bring the page back and leave the picture as near as it was, and the next two are the picture\'s', JSON.stringify(glass));
+  // (the browser goes on with a scroll that one finger has begun, and the page scrolled as well when a second came down: twice as fast as the hand)
+  ok(went[0] > 30 && went[1] > 40 && went[1] < 75 && went[2] < -30 && went[2] > -75, 'the (i) card goes as far as the hand under one finger, under a second beside it and under two', went.join(', '));
   ok(errors.length === err0, 'no page errors under it', errors.slice(err0, err0 + 4).join(' | '));
 }, 26);
