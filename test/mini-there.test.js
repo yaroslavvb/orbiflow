@@ -152,6 +152,13 @@ test('there and back an assignment is the same at every wall, also on a surface 
     const app = mini(press(full(`k=${sig}&print=jets&tc=${tc}`)).miniAddress());
     assert.deepEqual([app.complaint, app.state.tc.token], ['', is], tc);
   }
+  // Both list the one or two generators of a tube alike, and tell it by these: a wall of ff stands just where the way round begins, at half a turn, and is the first of the two or the last by its last digit.
+  for (const [sig, tc] of [['ff', 'c3.1'], ['fx', 'c4.1'], ['f*', 'c2.1.0_t4.0.2'], ['22f', 'c2.1.0_t3.r2.0']]) {
+    const words = new URL(mini(`#k=${sig}&tc=${tc}`).fullAddress()).hash.slice(1), S = full(words);
+    tcSet({ ...tcAsked(S.m, tc), sig: tcSigOf(S.m) });
+    const back = mini(press(S).miniAddress());
+    assert.deepEqual([new URLSearchParams(words).get('tc'), !!planOf(S.m), back.complaint, back.state.tc.token], [tc, true, '', tc], sig);
+  }
   // Seven handles have their piece round another middle than Mini's cell: nothing is told of it either way.
   const m = makeModel('ooooooo');
   tcClear(); tcSet({ ...tcParse('c2.1.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0'), sig: tcSigOf(m) });
