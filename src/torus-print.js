@@ -1286,6 +1286,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   return {
     reset, paint, paintsApart, unfold, changes, chart, through, painterCame, warms,
     inkAsked,
+    /** The closed figure that wears the print, as its shape tells it; null while it is open, or bare. */
+    closed: () => (page.print.torusMode === 'paint' && isShut() ? shape : null),
     /** Within how much of the disc's radius lies all that the figure reads of the picture of a flow; 1: nobody has asked. */
     inkWithin: () => (spot && worn?.way === 'spot' ? Math.tanh(spot.near.reach / 2) : 1),
     /** How wide the painters' px is in the picture that is drawn next (penOf). */

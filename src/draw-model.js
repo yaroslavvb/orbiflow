@@ -417,6 +417,11 @@ export function reachFrom(items, kind, c) {
   return far;
 }
 
+/** Where they lie, as discs in the piece, [{ c, r }]: each thing, and each point of a stroke, which counts as wide as a glance takes it for, in shares of the room that a drawing has there (ink-side.js). */
+export const discsOf = (items, room) => items.flatMap((it) => (it.type !== 'stroke' ? [{ c: it.q, r: reachOf(it) }]
+  : it.parts.flatMap(({ pts }) => Array.from({ length: Math.floor(pts.length / 3) }, (_, i) => ({ c: [pts[3 * i], pts[3 * i + 1], pts[3 * i + 2]], r: Math.max(it.w, STROKE_SEEN * room) })))));
+const STROKE_SEEN = 0.12;
+
 /** How long a folded stroke is, over all its parts. */
 export const strokeLength = (kind, st) => st.parts.reduce((s, p) => s + runLength(kind, p.pts), 0);
 

@@ -43,7 +43,7 @@
 
 import { handleSilhouetteError } from './handle-faceting.js';
 import { cutBandStats } from './cut-band-jagged.js';
-import { createTurner, viewOf, azElRollOf, axesOf, qmul, qconj, qpow, qunit, flingVelocity, SPIN_TURN } from './turn.js';
+import { createTurner, viewOf, azElRollOf, axesOf, qangle, qmul, qconj, qpow, qunit, flingVelocity, SPIN_TURN } from './turn.js';
 import { calmMotion, screenDensity } from './browser.js';
 import { stampOf, stepCoastingTail, trimTrail, GEST_R, createGestureTracker, createTwinTracker, createStepClock, twinReleaseVelocities, TWIN_LIFT, RUN_TAU, ZOOM_RUN_TAU, RUN_END, CATCH_SPEED, CATCH_LEFT } from './release.js';
 import { createBlur3, createGuard, fineTaps, FINE_TAPS, MAX_TAPS, MOST, momentHullParts, hullSegmentCount, gatherTapCount, tooSwift, BLUR3_PROGRAM_SPECS } from './blur3.js';
@@ -187,7 +187,9 @@ function cuffGapOf(pose) {
   return Math.round(maxCuffGap * 10000) / 10000;
 }
 
-/** The stage's view at home (its first view, S.resetView, the 0 and Home keys): round-plate.js's eye, at zoom 1. */
+/** So long the eye goes to another home round a figure that is in sight: S.homeAt. And so near home it is there: an address has the eye to the thousandth of a radian. */
+const HOMING_MS = 800, AT_HOME = 2e-3;
+/** The stage's view at home (its first view, S.resetView, the 0 and Home keys): round-plate.js's eye, at zoom 1. (S.homeAt has it elsewhere for a print whose ink is on another side) */
 export const EYE0 = { az: HOME_EYE.az, el: HOME_EYE.el, zoom: 1 };
 
 /** The angle (radians) between two views. */
@@ -214,7 +216,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // (setting it draws nothing, as before: the page asks for the frame when the rest of what it shows is ready)
   // (a view that is set stands still: a run or a swipe still being played out ends there. stopMotion is given its
   // work where the run and the smoother are, further down; a stage that cannot draw never has any)
-  let zoom = EYE0.zoom, told = null, toldQ = null, toldZoom = 0, viewSet = true, jumps = 0, stopMotion = () => {};
+  let home = EYE0, zoom = EYE0.zoom, told = null, toldQ = null, toldZoom = 0, viewSet = true, jumps = 0, stopMotion = () => {};
   // (where the figure stands in its pane: how far its middle is from where it would be, right and down, in placeUnit)
   let place = [0, 0];
   /** The figure stands there in its pane, and no eye has turned: a hand has put it so, or the patch of Zip it up, which has the same place. */
@@ -281,7 +283,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // (nor had it cuffs to set: there a press of the scissors threw, before the pattern was drawn anew and the address
   //  written, and so did an address with the scissors on, as the page opened: found on Sat 12 Dec 2026)
   S.setCuff = () => {}; S.cuff = () => ({ at: 0, to: 0, ms: CUFF_MS });
-  const blind = () => { S.setPose = S.frame = S.render = S.resetView = S.near = () => {}; S.pick = () => null; S.warm = S.firstDraw = S.isHeld = S.isComing = S.hasFirstDraws = () => false; return S; };
+  const blind = () => { S.setPose = S.frame = S.render = S.resetView = S.homeAt = S.near = () => {}; S.pick = () => null; S.warm = S.firstDraw = S.isHeld = S.isComing = S.hasFirstDraws = () => false; return S; };
   if (!gl) return blind();
   const IDENT3 = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
   /** The picture's own places, and its middle: for what is drawn on it and not in the figure's space. */
@@ -1952,7 +1954,20 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
    * jumps: another number than before says that the view was set, and not turned.
    */
   S.camera = () => ({ q: turner.q.slice(), target: target.slice(), radius, zoom, fov: FOV, margin: 1.02, openAspect: (openW > 2 ? openW : rectW) / Math.max(1, rectH), shiftX, jumps, place: [place[0] + lean[0], place[1] + lean[1]] });
-  S.resetView = () => { idleSurface(); S.view = EYE0; request(); };
+  S.resetView = () => { idleSurface(); S.view = home; request(); };
+  /** Is the eye at home, or on its way there by itself: no hand has turned the figure, brought it nearer or put it aside? */
+  const isUntouched = () => !!run?.goes || (!run && !wheeling && zoom === home.zoom && !place[0] && !place[1] && !lean[0] && !lean[1] && qangle(turner.q, viewOf(home.az, home.el)) < AT_HOME);
+  /**
+   * The eye's home for the print that the figure wears is `eye`, { az, el } (ink-side.js), or the usual one (null). An eye that no hand has moved goes there: at once with a figure that comes into sight now, and round the one that is in
+   * sight (soft) in HOMING_MS.
+   */
+  Object.defineProperty(S, 'home', { enumerable: false, get: () => home });
+  S.homeAt = (eye, soft = false) => {
+    const goes = isUntouched(); home = eye ? { ...EYE0, ...eye } : EYE0;
+    const there = viewOf(home.az, home.el);
+    if (!goes || qangle(turner.q, there) < AT_HOME) return;
+    if (soft && !calm) { run = { goes: turner.q, by: qmul(there, qconj(turner.q)), part: 0, prev: 0 }; request(); } else { S.view = home; request(); }
+  };
   S.zoomBy = (factor) => {
     if (!Number.isFinite(factor) || !(factor > 0) || screenFixed()) return;
     wRemZm += Math.log(factor);
@@ -2159,6 +2174,12 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const t = Number.isFinite(now) ? now : performance.now();
     let dt = clock.ofRun(run, t, dtOverrideMs);
     if (run.spent > 0) { dt = Math.max(0, dt - run.spent); run.spent = 0; if (!dt) return; }
+    if (run.goes) {
+      const { goes, by } = run, x = (run.part = Math.min(1, run.part + dt / HOMING_MS));
+      turner.set(qmul(qpow(by, x * x * (3 - 2 * x)), goes));
+      if (x === 1) run = null;
+      return;
+    }
     if (run.turn) {
       if (run.w) {
         const spin = stepTail(Math.abs(run.w) * run.reach, dt, RUN_TAU, 'spinTail');
@@ -2305,7 +2326,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (screenFixed()) return;
     const step = 0.09, t = performance.now();
     if (ev.key === 'ArrowLeft') turner.turn(-step, 0, t); else if (ev.key === 'ArrowRight') turner.turn(step, 0, t); else if (ev.key === 'ArrowUp') turner.turn(0, step, t); else if (ev.key === 'ArrowDown') turner.turn(0, -step, t);
-    else if (ev.key === '+' || ev.key === '=') zoomTo(zoom * 1.12); else if (ev.key === '-' || ev.key === '_') zoomTo(zoom / 1.12); else if (ev.key === '0' || ev.key === 'Home') S.view = EYE0; else return;
+    else if (ev.key === '+' || ev.key === '=') zoomTo(zoom * 1.12); else if (ev.key === '-' || ev.key === '_') zoomTo(zoom / 1.12); else if (ev.key === '0' || ev.key === 'Home') S.view = home; else return;
     viewSet = true; jumps++;
     ev.preventDefault(); ev.stopPropagation(); request();
   });

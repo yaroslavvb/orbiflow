@@ -8,11 +8,14 @@ import { capOf } from './figure-cut.js';
 import { mix, retarget } from './figure-layout.js';
 import { keyOf } from './tree.js';
 import { cross3, dot3, norm3 } from './gl-math.js';
+import { eyeTo } from './ink-side.js';
+import { HOME_EYE } from './round-plate.js';
 
 const NOOP_GPU = () => {};
 
 export function createPageDraw3({
   page, stage, still, RGB, spans, ensureLayoutFresh, viewOf, cutNo, getDrawing, isDrawingComing = () => false, shown3, touch, landed = () => {}, pageFidelity,
+  inkPlaces = () => null, closedShape = () => null,
 }) {
   const { spanGl3Pose } = spans;
   const spanGl3Draw = perf.registerStage('gl3.draw');
@@ -83,16 +86,29 @@ export function createPageDraw3({
     }
   }
 
+  // stoodFor, stoodIn: the surface and the print whose ink the eye's home was asked of;  seen: the surface whose figure was in sight in the turn before
+  let stoodFor = null, stoodIn = '', seen = null;
+  /** A figure opens on the side that its ink is on, and stands round to it where another print of it is put on, if no hand has turned it: asked once of a surface in a print, for neither a slider nor a stroke of the pencil is to turn it. */
+  function standToInk() {
+    const m = page.view.m, wears = page.print.torusMode === 'paint', kind = wears ? page.print.kind : '';
+    if (stoodFor === m && stoodIn === kind) return;
+    const known = inkPlaces(), ink = wears && known, shape = ink && closedShape();
+    if (known === undefined || (ink && !shape)) return;                        // (not known yet, or Unfold or Zip it up is open, which begins and ends where the figure stands, in a print of its own)
+    stoodFor = m; stoodIn = kind;
+    stage.homeAt?.(ink ? eyeTo(shape, ink, HOME_EYE, seen === m ? stage.home : null) : null, seen === m);
+  }
+
   function renderSurface(ctx) {
-    if (!page.view.m || !shown3()) return;
+    if (!page.view.m || !shown3()) { seen = null; return; }
     // (under Unfold's opaque sheet the figure is not worked out anew, and waits, stale, until it is seen again; the
     // stage has its turn all the same, for the eye: a hand on the sheet turns the stage's camera. So too while the next
     // surface's figure is being made, or another drawing of this one: the stage has the one before; where that was never drawn, the canvas keeps its picture)
     const coming = page.print.torusMode === 'coming' || isDrawingComing(), veiled3 = !!page.figure.guestOpaque3 || coming;
+    if (!coming) standToInk();
     // (whether this turn made a picture is the stage's to say, and it says so of each one that it draws: page-stage.js, onChange.
     // Until Wed 23 Dec 2026 every turn was told as one here. Under a hand that holds the figure still nothing is drawn, and the look
     // that the meter then took found the canvas empty, for its last picture had gone to the screen, where it still stood)
-    if (page.pane.dirty3 && !veiled3) { page.pane.dirty3 = page.pane.undrawn3 = false; draw3(ctx.t, ctx.pace); }
+    if (page.pane.dirty3 && !veiled3) { page.pane.dirty3 = page.pane.undrawn3 = false; draw3(ctx.t, ctx.pace); seen = page.view.m; }
     else if (!(coming && page.pane.undrawn3) && stage.loopState(ctx.t).wantTick) {
       perf.startSpan(spanGl3Draw);
       try {
