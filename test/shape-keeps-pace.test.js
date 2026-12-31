@@ -115,6 +115,16 @@ test('so has one in Draw while something of the drawing moves, and under a drawi
     page().drawDo('undo');
     for (let i = 0; i < 90; i++) { await step(); had.push(sharp()); }
     assert.deepEqual([had[2], had.at(-1)], [false, true], `${tell}: a stroke is undone, and then the shape is sharp again`);
+    // (and beside the scissors, where the small Pattern can be drawn on, the shape has a stroke as it grows, and not when it is done)
+    if (device !== 'pixel-10') {
+      page().setDecompose(true); await some(150);
+      assert.equal(sharp(), true, `${tell}: the shape beside the scissors stands sharp`);
+      const grows = [];
+      await step({ act: 'pointerdown', on: '#c2', type });
+      for (let i = 1; i <= 10; i++) { await step({ act: 'pointerslip', dx: 3 * i, dy: i, type }); grows.push(sharp()); }
+      await step({ act: 'pointerup', dx: 30, dy: 10, type });
+      assert.deepEqual(grows.slice(2), Array(8).fill(false), `${tell}: a stroke as it is drawn`);
+    }
     closePage();
   }
 });
