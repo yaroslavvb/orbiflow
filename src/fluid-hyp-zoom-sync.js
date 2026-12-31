@@ -54,10 +54,10 @@ export function createHypSync({ rt, st, pollReady = rt.pollReady, sideFor, rests
   const f = {
     ...base, dyeOnly: false, highWall: false, forceFadeOut: false, zoom: 1, cameraStill: false,
     sameDomain: false, sameFamily: false, stillFrames: 0, deepRest1024: false, maxDyeRes: 0, isUhp: false,
-    wantHalfR: 0.5, curHalfR: 0, wantRes: 0, inkRes: 0, even: false, paneAr: 0,
+    wantHalfR: 0.5, curHalfR: 0, wantRes: 0, even: false, paneAr: 0,
     // … the piece and the camera of this frame, and where the frame wants the window (aim)
     domain: null, view: null, dt: 0, kin: false, wasActive: false, hasPrev: false, shrink: false, M: I3, MDet: 1, Cinv: I3, ink: null,
-    round: 0, keepsInk: false, whole: null, mode: 0, custom: false, wantHalfX: 0, wantHalfY: 0, wantAr: 1, center: null, feather: 0.085,
+    round: 0, keepsInk: false, keeps: null, mode: 0, custom: false, wantHalfX: 0, wantHalfY: 0, wantAr: 1, center: null, feather: 0.085,
     // … and what becomes of it (fitGrid, snapSides, judgeMove). was: the picture that a window has kept whose grid is another now
     resized: false, anew: false, was: null, halfX: 0, halfY: 0, halfR: 0, preserve: false, coldInit: false, octaveChanged: false, keepGrid: false, reproject: false,
   };
@@ -109,7 +109,7 @@ export function createHypSync({ rt, st, pollReady = rt.pollReady, sideFor, rests
   }
 
   /** Where this frame wants the window: the camera under it, the piece's shift since the window was filled, its chart and sides. aside: it is about a place beside the chart's middle, or in the picture of a camera by the rim (fluid-child-plan.js). */
-  function aim(camera, { C = I3, Cinv = null, isUhp = false, isBand = false, aside = C?.[8] > 1, winMode = 0, winCenter = null, winHalf = null, whole = null, feather = 0.085, perm = null, round = 0, keepsInk = false, paneAr = 0 }) {
+  function aim(camera, { C = I3, Cinv = null, isUhp = false, isBand = false, aside = C?.[8] > 1, winMode = 0, winCenter = null, winHalf = null, keeps = null, feather = 0.085, perm = null, round = 0, keepsInk = false, paneAr = 0 }) {
     const childC = isMat3(C) ? C : I3;
     lastCamera = camera.slice(); lastMiddle = childC;
     f.Cinv = isMat3(Cinv) ? Cinv.slice() : hypInv(childC);
@@ -143,13 +143,13 @@ export function createHypSync({ rt, st, pollReady = rt.pollReady, sideFor, rests
     f.wantHalfY = f.custom ? winHalf[1] : f.wantHalfR;
     f.center = (f.custom && winCenter) ? [winCenter[0], winCenter[1]] : [0, 0];
     f.feather = f.custom && feather > 0 ? feather : 0.085;
-    f.paneAr = paneAr; f.whole = whole;
+    f.paneAr = paneAr; f.keeps = keeps;
     f.wantAr = f.custom ? Math.max(0.25, Math.min(4, f.wantHalfX / Math.max(1e-5, f.wantHalfY))) : 1;
   }
 
-  /** The side of a texel by which a window has these halves in it, on the grid as it stands; that which the frame's own sides ask for; and that of one that has all of the picture, which `whole` tells where those leave the picture's ends out. */
-  const sideOn = ([x, y]) => Math.max((2 * x) / grid.dyeW, (2 * y) / grid.dyeH), wantPitch = () => sideOn([f.wantHalfX, f.wantHalfY]), needPitch = () => f.whole?.((x, y) => sideOn([x, y]), win.pitch, walls.texelOf(f.inkRes)) ?? wantPitch() / SPARE;
-  const needHalfR = () => f.whole?.(Math.max, win.halfR, 0.5 * grid.dyeW * walls.texelOf(f.inkRes)) ?? f.wantHalfR / SPARE;
+  /** The side of a texel by which a window has these halves in it, on the grid as it stands; that which the frame's own sides ask for; and that of one which keeps what the window has of the pane, which `keeps` tells where those sides leave the pane's ends out. */
+  const sideOn = ([x, y]) => Math.max((2 * x) / grid.dyeW, (2 * y) / grid.dyeH), wantPitch = () => sideOn([f.wantHalfX, f.wantHalfY]), needPitch = () => f.keeps?.(sideOn, sideOn(win.half)) ?? wantPitch() / SPARE;
+  const needHalfR = () => 0.5 * grid.dyeW * needPitch();
   /** The least shift that counts: half a texel of the window. */
   const leastShift = () => Math.max(1e-4, 0.5 * (win.halfR || 0.5) / Math.max(64, grid.dyeRes));
 
@@ -324,7 +324,7 @@ export function createHypSync({ rt, st, pollReady = rt.pollReady, sideFor, rests
 
   return {
     /**
-     * A frame's window. `opts`: the camera (M; C and Cinv: the crop's own), the zoom, the sides wanted (`whole`: what tells the side of one that has all of the picture, where those have not), the piece's pictures, and
+     * A frame's window. `opts`: the camera (M; C and Cinv: the crop's own), the zoom, the sides wanted (`keeps`: what tells the side by which it keeps what it has of the pane, where those leave some of that out), the piece's pictures, and
      * how many CSS px the plane's unit takes in the window's middle (unitPx), how many texels a side show the window sharp
      * at a zoom of 1 (wantRes: hypZoomDyeRes), and the frame that asks (view: createSide).
      */
@@ -338,7 +338,7 @@ export function createHypSync({ rt, st, pollReady = rt.pollReady, sideFor, rests
         st.stateAge = HYP_ZOOM_MIN_DWELL_S; st.needsStepAfterShift = false;
         return false;
       }
-      f.domain = domain; f.view = view; f.wantHalfR = wantHalfR; f.zoom = zoom; f.forceFadeOut = forceFadeOut; f.dyeOnly = dyeOnly; f.wantRes = wantRes; f.inkRes = parentDyeRes;
+      f.domain = domain; f.view = view; f.wantHalfR = wantHalfR; f.zoom = zoom; f.forceFadeOut = forceFadeOut; f.dyeOnly = dyeOnly; f.wantRes = wantRes;
       f.dt = Math.max(0, Math.min(0.1, Number.isFinite(dt) ? dt : 1 / 60));
       gateS.domain = domain; gateS.enterPpt = enterPpt; gateS.exitPpt = exitPpt; gateS.minDwellS = minDwellS; gateS.exitCooldownS = exitCooldownS;
       st.stateAge = Math.min(10, st.stateAge + f.dt);

@@ -47,9 +47,6 @@ export function visibleDisc(G, W, H) {
 export const HYP_CHILD_FEATHER = 0.085;
 const HYP_RIM_FEATHER = 0.04;
 export const HYP_WIN_OPAQUE = 0.88; // 1 - 2*(0.004 + 0.04) = 0.912, with 3% snap hysteresis
-const WIN_WHOLE = 0.912;
-/** An end of the pane counts at a rest where the window has it more than so many times as fine as the piece's own ink (wholeSide): for less the whole of the pane was a tenth coarser than a link has it. */
-const FINER = 2;
 /** How high on the hyperboloid the middle of a picture stands, over the middle of its disc, from where on its window lies on the rim's half-plane. */
 const RIM_FROM = 1.85;
 /**
@@ -195,20 +192,26 @@ function discWindow(g, W, H) {
   const win = { C: hypInv(Cinv), Cinv, wantHalfR, vCenter: 1 };
   if (!(g.zoom >= 1.25 && extX > 0 && extY > 0)) return win;
   const across = (ext) => Math.min(cap, Math.max(0.015, ext / HYP_WIN_OPAQUE));
-  return Object.assign(win, { winMode: 0, winCenter: [0, 0], winHalf: [across(extX), across(extY)], feather: HYP_RIM_FEATHER, whole: (sideOf, held, finest) => wholeSide(g, crop, Cinv, discPxScale, sideOf, finest) });
+  return Object.assign(win, { winMode: 0, winCenter: [0, 0], winHalf: [across(extX), across(extY)], feather: HYP_RIM_FEATHER, leaves: true });
 }
 
-/** What such a window tells of the pane's ends (`whole`, below) where its reach is cut to the pane's middle: the halves that it was planned with have all of the pane, and it is to have no more of that than it has, `held` its side. */
-export const wholeBy = ([x, y]) => (sideOf, held) => Math.min(held, sideOf((x * HYP_WIN_OPAQUE) / WIN_WHOLE, (y * HYP_WIN_OPAQUE) / WIN_WHOLE));
-/** How wide such a window would have to be to have all of the picture in the part of it that is whole, to the picture's ends, which its own halves leave out (fluid-zoom-core.js, createSide): `sideOf` of the halves by which it has a place.
- * But for those where a window so wide would be no more than FINER times as fine as the piece's own ink, whose finest texel is `finest` long in the plane: toward the rim a texel of the window stands for more and more of that. `part`: how much of the window is whole. */
-export function wholeSide(g, crop, Cinv, discPxScale, sideOf, finest = Infinity, part = WIN_WHOLE) {
+/**
+ * The side of a texel by which a window keeps what it has of the pane but for a twentieth of it, asked where a zoom rests (fluid-zoom-core.js, createSide): for one whose plan leaves the ends of the pane out (`leaves`: over a disc that stands aside, over the half-plane, or cut to the
+ * pane's middle). `sideOf` tells that side of a window with such halves, `held` is the one that it has, and `inkAt(x, y)` how many px of the screen a texel of the piece's own ink takes there. A place of the pane counts where that ink is soft, and a quarter coarser than the window's.
+ * For all of them the middle was a tenth coarser, and as fine as a link's the window gave up to a third of the pane to ink twice as coarse, in the one picture of the rest (3333 on the iPad, and ff on the Pixel 10; Thu 31 Dec 2026).
+ */
+const SOFT = 1.65, COARSER = 1.25, FEW = 4;
+export function sideToKeep(g, W, H, { Cinv, feather = HYP_CHILD_FEATHER }, dpr, inkAt, sideOf, held) {
+  const crop = g.chartId === UHP_ID ? { left: 0, right: W, top: 0, bottom: H } : visibleDisc(g, W, H);
+  if (!crop) return 0;
+  // (it is to have a place whole, and what lies within the middle of its fading edge it has now)
+  const whole = 1 - 2 * (0.004 + feather), most = (held * (whole + feather)) / whole;
   return sideOfView((s, t) => {
-    const q = unprojectHyp(g, crop.left + s * (crop.right - crop.left), crop.top + t * (crop.bottom - crop.top));
+    const x = crop.left + s * (crop.right - crop.left), y = crop.top + t * (crop.bottom - crop.top), ink = inkAt(x, y), q = ink > SOFT && unprojectHyp(g, x, y);
     if (!q) return 0;
-    const [u, v] = hypToDisc(apply3(Cinv, q.p)), k = Math.min(1, 4 * scaleMax(g, q.p) / discPxScale) / part, side = sideOf(k * Math.abs(u), k * Math.abs(v));
-    return 2 * FINER * side > finest * (1 - u * u - v * v) ? 0 : side;
-  });
+    const [u, v] = hypToDisc(apply3(Cinv, q.p)), side = sideOf([Math.abs(u) / whole, Math.abs(v) / whole]), own = (2 * side * scaleMax(g, q.p) * dpr) / (1 - u * u - v * v);
+    return side <= most && ink > COARSER * own ? side : 0;
+  }, FEW);
 }
 
 /** The half-plane's picture as its window is measured: the chart itself, and past 16 times, where it has a camera of its own, the same picture in that camera's frame. */
