@@ -69,7 +69,7 @@ const made = new WeakMap();
 /**
  * What a print comes to where its copies cannot be told apart, as light over nothing, [r, g, b, how much of the ground it hides]: `all` of it, `body`, all but its thin lines, and `round`, what goes out where the list of the points ends, with
  * `way`, how far from its point that lies, and `goes`, how much of the whole it is; `filled`: it is stones or figures, not bands. null: a print that is told otherwise (a weave, one that is laid by tiles).
- * isEven: a piece of the surface has an area, and the print this light on the average of it. apart: how far it is from one copy to the next, in the plane's unit. isRings: its bands keep half a pixel, however small the copy.
+ * isEven: a piece of the surface has an area, and the print this light on the average of it. apart: how far it is from one copy to the next, in the plane's unit. lays: 'bands', 'stones' or 'figures'. isRings: its bands keep half a pixel, however small the copy.
  * isLit: the rim is covered by it all round, and has that light. An open end has a ground of its own there, and a cusp's lobes are bare (what is beside them is little, a fiftieth of white on 23∞), but under the Pebbles: until Mon 28 Dec 2026
  * those had a dark ring by the rim on every surface with a cusp, from the zoom on at which the painters change.
  */
@@ -81,7 +81,7 @@ function lightOf({ collar, commas, weave, colors, ribbon = 0.075, edgeRgb, model
   const parts = featuresOf(model).concat(mirrorCorners(model).map((order) => ({ kind: 'corner', order }))), area = areaOfState(st), all = [0, 0, 0, 0], body = [0, 0, 0, 0], round = [0, 0, 0, 0];
   // (up a cusp there is nothing, but in a print of stones: one of them lies there, and goes to the rim)
   const goesUp = (got) => !!got && (got.strands ? got : [got]).some((s) => s && s.cuspE > 0);
-  let far = 0, copies = 0, bare = 1, got = { all, body, round, way: 0, goes: 0, filled: false, isStones: false, apart: 0, isRings: !figures && Array.from(by).some((s) => s && (s.strands ? s : [s]).some((x) => x && (x.look || 'mail') === 'mail' && !x.fine)), upCusps: cusped(st), isEven: !funnelled(st), isLit: !funnelled(st) && (!cusped(st) || parts.every((x, f) => x.order !== Infinity || goesUp(by[f]))) };
+  let far = 0, copies = 0, bare = 1, got = { all, body, round, way: 0, goes: 0, filled: false, lays: '', apart: 0, isRings: !figures && Array.from(by).some((s) => s && (s.strands ? s : [s]).some((x) => x && (x.look || 'mail') === 'mail' && !x.fine)), upCusps: cusped(st), isEven: !funnelled(st), isLit: !funnelled(st) && (!cusped(st) || parts.every((x, f) => x.order !== Infinity || goesUp(by[f]))) };
   for (const [f, x] of parts.entries()) {
     if (!by[f]) continue;
     const own = colorAt(colors, f), lays = figures ? figureLays(by[f], figures.under && figures.under[f], own) : strandsLay(by[f], own, ribbon);
@@ -91,7 +91,6 @@ function lightOf({ collar, commas, weave, colors, ribbon = 0.075, edgeRgb, model
     const much = (shareOf(x) * lays.reduce((sum, [, core, border]) => sum + core + border, 0)) / area, seen = got.isRings ? (bare * (1 - Math.exp(-much))) / much : 1;
     bare *= Math.exp(-much);
     got.filled ||= !!figures || by[f].some((s) => s.look === 'fill');
-    got.isStones = got.filled && !figures;
     for (const [inks, core, border, way, goes, isLine] of lays) {
       const share = shareOf(x), add = [0, 0, 0, share * (core + border)];
       for (const rgb of inks.map(parseHexRgb)) { const ink = rgbToLin(rgb), rim = rgbToLin(rimRgb(rgb, edgeRgb)); for (let c = 0; c < 3; c++) add[c] += (share * (core * ink[c] + border * rim[c])) / inks.length; }
@@ -101,7 +100,7 @@ function lightOf({ collar, commas, weave, colors, ribbon = 0.075, edgeRgb, model
   }
   if (got && !(all[3] > 0)) got = null;
   if (got && round[3] > 0) { got.way = far / round[3]; got.goes = round[3] / all[3]; }
-  if (got) got.apart = Math.sqrt(area / copies);
+  if (got) { got.apart = Math.sqrt(area / copies); got.lays = figures ? 'figures' : got.filled ? 'stones' : 'bands'; }
   // (to a piece's own area. That of 22f has none, and nobody asks for its light)
   if (got && got.isEven) for (const sum of [all, body, round]) sum.forEach((v, c) => { sum[c] = v / area; });
   made.set(by, { key, got });
@@ -127,17 +126,19 @@ const listLaw = ({ way, filled }, sceneR) => ({ past: [Math.cosh(way), Math.sinh
  * By the rim of the half-plane and of the band no list ends. The copies stand there down to the rim itself, each with an edge as soft as a pixel and with lines as wide as a screen can show, and all together they were a dark strip by day. A hand brings the
  * folding painter, which has the print's own light in the place of copies so small, and as it came down the last rows of pixels turned lighter by up to 51 of a hundred (the Rings of 22222, Wed 30 Dec 2026; seen first at the chainmail of 642, on Mon 28 Dec).
  * So the copies go out by how large they are, by and by, and the ground has their light, without the thin lines round the stones, which the folding painter lets go there too. WHOLE: a copy is whole where the plane's unit has so many px and it stands as many
- * from the next one besides, and gone at a sixth of that scale: bands by day from 12 px to the unit down to 2 on 3333, and from 27 to 4 on 237. By night all of it comes later, for there the smallest copies are little darker than their light. (With one
- * number for all, as by the rim of the disc, a strip of one gray stood at the foot at rest, and a hand brought small stones into it.)
- * RINGS: of the Rings, which that painter has as dark as this one, so many px to the unit, where it goes over to their light (domain-gl-shaders.js, isFlatRim, seen).
+ * from the next one besides, and gone at a sixth of that scale: bands by day from 12 px to the unit down to 2 on 3333, and from 27 to 4 on 237. By night it comes later, for there the smallest copies are little darker than their light; figures, which cover little,
+ * and the Rings are as light as it. (With one number for all, as by the rim of the disc, a strip of one gray stood at the foot at rest, and a hand brought small stones into it.)
+ * RINGS: of the Rings, which that painter has as dark as this one by day, so many px to the unit, where it goes over to their light (domain-gl-shaders.js, isFlatRim, seen).
  */
-const WHOLE = { bands: { day: 7.5, night: 4 }, stones: { day: 5, night: 5 } }, RINGS = [3.3, 5];
+const WHOLE = { bands: { day: 7.5, night: 4 }, figures: { day: 7.5, night: 2.5 }, stones: { day: 5, night: 5 } }, RINGS = { day: [3.3, 5], night: null };
 /** That law for the picture `frame`, in px to the plane's unit (chain-gl-shaders.js, uSmall), or null where its ground has no light for them: on another chart, on a surface with open ends, whose rim is bare, or in a print that is told otherwise. */
 export function smallOf(frame) {
   const sum = (frame.isUhp || frame.isBand) && frame.drawGround ? lightOf(frame) : null;
   if (!sum || !sum.isEven) return null;
-  const whole = WHOLE[sum.isStones ? 'stones' : 'bands'][frame.dark ? 'night' : 'day'] * (1 + 1 / sum.apart);
-  return sum.isRings ? RINGS : [whole / 6, whole];
+  const at = frame.dark ? 'night' : 'day';
+  if (sum.isRings) return RINGS[at];
+  const whole = WHOLE[sum.lays][at] * (1 + 1 / sum.apart);
+  return [whole / 6, whole];
 }
 /** What the print comes to by the rim of the strands' picture, where its ground is to have it. (Not in one that the Surface wears, which is read only where the print is whole: disc.js, wholeTo.) */
 const rimMean = ({ collar, commas, weave, colors, ribbon, edgeRgb, model, isDisc, G, sceneR, pxUnit }) => ((isDisc || G?.deep) && sceneEnds(G, sceneR) > 2.5 && !pxUnit ? meanOfPrint({ collar, commas, weave, colors, ribbon, edgeRgb, model }) : null);
