@@ -49,11 +49,12 @@ for (const [print, create] of [['Draw', createDrawView], ['the Swirls', createCl
     let told = 0;
     const { cv, own } = opened(); own.sync({ kind: m.kind, rest: true });
     for (let i = 0; i < 30; i++) beat();
-    const moving = seen(cv);
+    const moving = seen(cv), last = own.state().t;
     // (by its key; and a page that falls asleep has no frame after that)
     own.pause(true);
     const stays = seen(cv), at = own.time(), once = told, other = opened();
     assert.ok(stays.some((x) => x), name);
+    assert.ok(last > 0.1 && at === last, `${name}: it stands at the moment of the last picture, ${at} and ${last}`);
     assert.ok(moving.some((x, i) => x !== stays[i]), `${name}: the moving picture is another`);
     other.own.pause(true, at); other.own.sync({ kind: m.kind, rest: true });
     seen(other.cv).forEach((x, i) => assert.equal(stays[i], x, `${name}, ${print}, place ${i}`));
