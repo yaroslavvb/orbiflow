@@ -16,6 +16,9 @@ export default {
     // turns the plane over, and 0 for none.
     const beyond = ({ line, to, motion }) => [...line, motion ? G.hand(motion) * (to + 1) : 0];
     const over = ({ motion }) => (motion ? G.spinor(motion) : [0, 0, 0, 0]);
+    // From a side to the next one: 0 where they meet in a cusp, and else more than a screen has.
+    const gap = ({ line }, i, sides) =>
+      G.curvature < 0 && Math.abs(G.form(line, sides[(i + 1) % 3].line) + 1) < 1e-4 ? 0 : 1e5;
     return {
       entry: G.spinor(entry),
       hues: list.map((tile) => tile.hue),
@@ -23,11 +26,12 @@ export default {
       sides: table(24, (tile) => tile.sides.flatMap(beyond)),
       motions: table(24, (tile) => tile.sides.flatMap(over)),
       rays: table(36, (tile) => tile.rays.flat()),
+      gaps: table(3, (tile) => tile.sides.slice(0, 3).map(gap)),
     };
   },
   glsl: `
     uniform vec4 entry, sides[6 * TILES], motions[6 * TILES];
-    uniform vec3 rays[12 * TILES];
+    uniform vec3 rays[12 * TILES], gaps[TILES];
     uniform int hues[TILES], sizes[TILES]; // of each, and how many sides it has
     ${colorsGLSL('lightTone', light)}
     ${colorsGLSL('deepTone', deep)}
@@ -81,16 +85,17 @@ export default {
       // The nearest of the first three sides, and of the cuts. Two sides that meet in a cusp leave less and
       // less room, and none where the numbers cannot tell one image from the next.
       mat3 frame = matrixOf(at,side*s.hand);
-      vec2 seam = vec2(1e5,1.), cut = seam, room = seam;
+      vec2 seam = vec2(1e5,1.), cut = seam;
+      vec3 ways = vec3(0.);
       for (int i = 0; i < 6; i++) {
         if (i == sizes[tile]) break;
-        vec3 edge = sides[6*tile+i].xyz, other = sides[6*tile+(i+1)%3].xyz;
-        vec2 far = across(edge,frame,steps);
+        vec2 far = across(sides[6*tile+i].xyz,frame,steps);
+        if (i < 3) ways[i] = far.x;
         if (i < 3) { if (far.x < seam.x) seam = far; } else if (far.x < cut.x) cut = far;
-        if (i < 3 && curvature < 0. && abs(edge.z*other.z-dot(edge.xy,other.xy)-1.) < 1e-4)
-          room = min(room,far+across(other,frame,steps));
       }
-      if (look < sizes[tile]) seam.x = room.x = 0.;
+      ways += ways.yzx+gaps[tile];
+      float room = min(ways.x,min(ways.y,ways.z));
+      if (look < sizes[tile]) seam.x = room = 0.;
       // The ray next to p tells the tone. Light turns to deep across it, and across a seam.
       float nearest = 0., off = 1.;
       vec3 next = vec3(0.);
@@ -105,9 +110,9 @@ export default {
       }
       vec2 ray = nearest > 0. ? across(next,frame,steps) : vec2(1e5,1.);
       // There the lines let go once they cover a third, or they would cover all, and both tones run into one.
-      float thin = max(line(flagLine,ray),line(sideLine,seam))*min(1.,room.x/((nearest > 0. ? 13. : 8.)*dpr));
+      float thin = max(line(flagLine,ray),line(sideLine,seam))*min(1.,room/((nearest > 0. ? 13. : 8.)*dpr));
       int hue = hues[tile];
-      float shade = .5+.5*side*sign(off)*min(1.,2.*min(min(ray.x,seam.x),room.x/8.));
+      float shade = .5+.5*side*sign(off)*min(1.,2.*min(min(ray.x,seam.x),room/8.));
       vec3 color = mix(mix(deepTone[hue],lightTone[hue],shade),.5*deepTone[hue],thin);
       return mix(color,ink,line(cutLine,cut));
     }

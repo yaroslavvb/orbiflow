@@ -222,6 +222,28 @@ test('up a cusp the lines of Quotient let go, and its two tones run into their m
   assert.ok(cusps > 24, `${cusps} surfaces`);
 });
 
+// A moving picture has up to six passes, and with a second look at the two sides of each cusp every pass took a graphics
+// card a tenth to a fifth longer.
+test('a pass of Quotient looks at each side of a piece once, and at one ray', () => {
+  const head = 'uniform float dpr; const vec3 paper = vec3(.07);';
+  for (const sig of ['23i', 'iii', '*23i', '222i', 'oii', '3333', '632']) {
+    const scene = surface(sig);
+    const { G, tiles, inradius } = scene;
+    let looks = 0;
+    const given = { ...scene.uniforms(load('#k=' + sig).tc), ...quotient.uniforms(scene), dpr: 1 };
+    given.edgeDistance = (d) => (looks++, G.curvature ? Math.asinh(d) : d);
+    const { paint } = functionsOf(scene.glsl + head + quotient.glsl, given);
+    const most = Math.max(...tiles.list.map(({ sides }) => sides.length)) + 1;
+    for (const i of range(12)) {
+      const home = homeOf(scene, G.slide(0.1 * i, i));
+      const [right, up] = [0, 1].map((k) => apply(home, times(1 / 213, I3.slice(3 * k, 3 * k + 3))));
+      looks = 0;
+      paint({ p: placeOf(home), hand: G.hand(home), right, up, pixel: 1 / 213 / inradius });
+      assert.ok(looks > 2 && looks <= most, `${sig}: ${looks} looks for ${most}`);
+    }
+  }
+});
+
 test('Pebbles has a stone on every cone, corner and cusp, and no wall cuts one', () => {
   const typed = [
     '99',
