@@ -12,6 +12,7 @@ import { euclidSubtype, isFrieze, isRosette, defaultRiemannView } from './euclid
 import { JETS_VISCOSITY } from './viscosity.js';
 import { mul, inv, tidy } from './hyp.js';
 import { standSphere } from './sphere.js';
+import { opensByPane } from './sphere-chart.js';
 import { areaOfState } from './tree.js';
 import { cellScaleOf } from './euclid-model.js';
 import { ROSETTE_VIEW, ROSETTE_WHOLE, rosetteLocked, rosetteWhole } from './euclid-rosette.js';
@@ -132,7 +133,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
 
   /** An address tells how near Mercator's strip is by the shape of its pane (page-address.js, zoomUnit), and that is as it will be once the cards stand: on a phone the scissors' cards take some of it. */
   function openAsTold(look) {
-    if (!look?.zoomSaid || page.view.m.kind !== 'S') return;
+    if (!look?.zoomSaid || page.view.m.kind !== 'S' || !opensByPane(activeChart())) return;
     disc.invalidateSize();
     const near = clampPatZoom(look.zoomSaid / zoomTold(1));
     if (near !== page.view.patZoom) { parts.camera.setZoom(near, true); parts.meters.resetFidelityZoom(near); }

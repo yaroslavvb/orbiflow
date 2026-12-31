@@ -151,6 +151,15 @@ test('a frame that is out of sight as the page loads has no size, and once it is
   }
 });
 
+// (its size goes by the pane's shape, which is there once the cards stand: src/page-load.js, openAsTold. For some hours of Wed 30 Dec 2026 every ball whose link says a zoom had its pane measured once more there, and its painter begun in another turn than before: found by walking the two pages beside one another, tools/page-twin.mjs)
+test('a link to Mercator\'s strip alone has the pane measured once more as it opens', () => {
+  for (const chart of ['globe', ...MAPS, 'projdisc', 'lee']) for (const z of ['', '&z=2']) {
+    const S = patternUnder('*532', { chart }), { invalidateSize } = S.disc; let asked = 0;
+    S.disc.invalidateSize = () => { asked++; invalidateSize(); }; opens(S, `k=*532&chart=${chart}${z}`);
+    assert.equal(asked, chart === 'mercator' && z ? 1 : 0, chart + z);
+  }
+});
+
 test('the telemetry tells a zoom as the address beside it does', () => {
   for (const pane of [[1717, 908], [443, 443]]) for (const chart of ['globe', ...MAPS]) for (const factor of [1, 1.7]) {
     const { page, parts, said } = opened('chart=' + chart, pane), ask = createPageAsk(page, { fluidHasPiece: () => false, paneSize: parts.disc.rect });

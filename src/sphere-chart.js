@@ -482,6 +482,8 @@ const OPENING_Z = {
 };
 // (a frame that is out of sight as the page loads has no size, and the strip no ratio in it)
 export const openingZ = (chart, pane = WIDE) => OPENING_Z[chart]?.(pane) || 1;
+/** Does that go by the shape of the picture? For the strip alone. */
+export const opensByPane = (chart) => openingZ(chart, UPRIGHT) !== openingZ(chart);
 /**
  * How far out a chart of a ball is zoomed and how far in, [least, most] as the page counts it: to as many px as ever, whatever it opens with. (The strip has one pair for every window, that of both shapes: a picture that
  * stands at an end does not leap with the first step of a zoom after the window was turned.)
