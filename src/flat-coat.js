@@ -25,7 +25,7 @@
 //   createFlatCoat({ stage, busy, subject, paint, tell }) -> {
 //     off()          the one picture is worn again.  true: the sharp one was there
 //     renew(why)     the print has been painted once more, and is as it was by all that one can say, but for what is chosen under the scissors: what is worn stays, and is painted once more too. why, and so when: fine-coat.js, ONCE_MORE.
-//                    false: it is to go after all: none is worn, or a hand has it painted from picture to picture
+//                    false: it is to go after all: none is worn, or a hand has it painted from picture to picture, or it goes on by itself
 //     again(ms)      see to it at the next rest, or so many ms from now
 //     seen(shape)    the shape as it is read off the sharp picture;  the same one while there is none
 //     drop(), state()
@@ -141,7 +141,7 @@ export function createFlatCoat({ stage, busy, subject, paint, tell }) {
   function again(ms = REST) { since = nowMs(); still = ms; wait(ms); }
   function off() { const was = !!worn; worn = plan = null; return was; }
   function renew(why) {
-    if (!worn || (why === 'by hand' && worn.old === why)) return false;
+    if (!worn || !(why in ONCE_MORE) || (why === 'by hand' && worn.old === why)) return false;
     if (why !== 'alone' || !worn.old) worn.old = why;
     plan = null;
     again(ONCE_MORE[worn.old]);

@@ -90,6 +90,16 @@ test('so has one in Draw while something of the drawing moves, and under a drawi
     page().setMain('surface');
     await some(160);
     assert.doesNotMatch(await some(24), /\./, `${tell}: what it opens with has things that move`);
+    // (stopped, or asleep, it wears the sharp pictures of that moment. As it goes on again they go, or the shape would stand while its drawing moves)
+    const { motion, idleSleep } = page(), sharp = () => motion.coat().on;
+    for (const [what, stop, go] of [['stopped', () => page().setPrintPaused(true), () => page().setPrintPaused(false)], ['asleep', idleSleep.pause, idleSleep.wake]]) {
+      assert.equal(sharp(), false, `${tell}: as it moves it is read off one picture`);
+      stop(); await some(100);
+      assert.equal(sharp(), true, `${tell}, ${what}: it stands sharp`);
+      go(); await some(6);
+      assert.equal(sharp(), false, `${tell}, ${what} and gone on: it is read off the picture of now again`);
+      assert.doesNotMatch(await some(24), /\./, `${tell}, ${what} and gone on`);
+    }
     // (all of it away, and a stroke in its place, with no beads that run along it)
     page().setMain('pattern'); page().drawDo('clear'); page().drawDo('tool', 'pen');
     await some(30);

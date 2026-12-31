@@ -9,7 +9,7 @@
 //   createFineCoat({ stage, page, busy, subject, paint, tell }) -> {
 //     behind()       the print looks another way now, or runs: what was painted is no good any more. It comes again at the next rest
 //     renew(why)     it has been painted once more, and is as it was by all that one can say, but for what is chosen under the scissors: those that are worn stay, and are painted over one after another, and the stage is told of all of them at once.
-//                    why, and so when: ONCE_MORE.  false: they are to go after all, for a hand has it painted from picture to picture
+//                    why, and so when: ONCE_MORE.  false: they are to go after all, for a hand has it painted from picture to picture, or it goes on by itself
 //     again()        the same print, but the figure may be another: seen to at the next rest
 //     of(key, open)  what the stage is told of it (torus-print.js, updateRoll), for the closed figure `key` or the one that opens: null while it is read off the one picture
 //     drop()         none are wanted: the card has its room back
@@ -32,6 +32,7 @@ export const REST = 230;
  * pressed or turned something since the last one. 'alone': the page itself has asked for it. Beside the small pane it makes something ready once a second for some seconds, and has the pane painted over each (chain-gl-programs.js, firstDraw): once, when all that is over.
  * Until Thu 31 Dec 2026 each of these sent the sharp pictures away for a third of a second: ooo under the scissors went soft five times in the seven seconds after the press, and once more at every end that was chosen. (His word, Mon 7 Dec 2026: "I don't want to have these
  * sharp transitions between qualities while I'm looking at the picture")
+ * (A print that goes on by itself has no row here: a drawing in which something moves. Stopped, and gone on again, its shape wore the moment of the stop for as long as it went on: found and mended on Thu 31 Dec 2026, before it was live)
  */
 export const ONCE_MORE = Object.freeze({ chosen: 0, 'by hand': REST, alone: 1200 });
 /** No more of them than this: of the largest pictures, 22 MB to each on the card, and of smaller ones. */
@@ -59,7 +60,7 @@ export function createFineCoat({ stage, page, busy, subject, paint, tell, inSigh
     wait();
   }
   function renew(why) {
-    if (why === 'by hand' && old === why) return false;
+    if (!(why in ONCE_MORE) || (why === 'by hand' && old === why)) return false;
     // (what was chosen is not to wait for what the page does by itself meanwhile. And where none are worn yet they come at the next rest at the latest)
     if (why !== 'alone' || !old) old = why;
     since = nowMs(); still = on ? ONCE_MORE[old] : Math.min(REST, ONCE_MORE[old]);

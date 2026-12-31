@@ -73,7 +73,7 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
     // (what a view draws goes on by itself: the Surface that wears it is due for its next picture, whoever had drawn this one. A closed shape works the Swirls out for itself from the time that it is told, and where the stage's own turn came
     // before the view's in a frame it had been told already: nothing was new to it, nobody asked for the next picture, and until Thu 31 Dec 2026 it had one in every second frame for as long as it stood there, on his phone and on every screen of
     // 120 Hz. Which of the two turns is the first is settled by who asked first)
-    onGoingOn: () => { if (paintingTorus()) parts.stage.request?.(); },
+    onGoingOn: () => { if (paintingTorus()) { parts.loop.torusPrint.goesOn(); parts.stage.request?.(); } },
     getModel: () => page.view.m, getBase: parts.timeColor.scrollBase, getPlan: parts.timeColor.clocksPlan, getDisc: () => disc,
     rawToPiece: picToPieceRaw, foldedToPiece: scrollToPiece,
     dark: parts.theme.isDark, asSeen: (draw) => !fluid.isAwaited() && parts.loop.asSeen(draw), isForPress: () => isForPress(),
