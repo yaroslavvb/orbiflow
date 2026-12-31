@@ -37610,12 +37610,14 @@ And at about 23:10, while it was being built:
 - *A cut* in each equation, in Chrome: 0.0 to 0.2 of 255 off, where the Swirls are at 0.8, and on `2222`, `22222` and `3333`, which have cone points alone, its link opens the same picture.
 - *By eye:* some 200 views on the sheets of that night, seven charts, the globe, strips, rosettes, tubes, cusps and funnels, twelve times near, the Surface, a hand on the sliders, and films of six moments.
 - *How true the picture is:* beside the same view at sixteen times the pixels each equation is .005 to .040 of white off in the mean, on a screen with one pixel to a CSS pixel. The Pool was at .068 to .101, before a pixel had the mean of the light over itself.
-- *What it costs:* 60 pictures a second in each equation at 2694 by 1559 on the mini, also while the waves form: of 382 pictures in which six fields formed one came late.
+- *What it costs:* 60 pictures a second in each equation at 2694 by 1559 on the mini, also while the waves form: of 382 pictures in which six fields formed one came late. On his own laptop, in a headless Chrome at its full 3410 by 2164 while nobody used it, 60 a second as well, in the film, under a wheel and with a hand on the size of the waves: one beat in some 4,400 came late. The first picture is there a third of a second after the address, and the waves have formed within 0.7 s of it.
 - *How sharp:* the screen's own pixels on the laptop and the iPad's size, up to four fields to a pixel, and two pixels to a CSS pixel on a phone's. A drag shows the picture of before to .002 of a level of 255, two hundred million times in on Riemann's sphere too.
 
 **What he may miss.** The Storm lives on by its own clock, so that an offset is told of the light it shows now, and a picture half a period on has gone on besides. A link of it opens as it has just formed. After the size of the waves is slid, or a Length, the Quantum, the Crystal and the Spirals are what grew out of the last picture, and a reload or a link may bring another figure (a question for him: `DESIGN_PRINCIPLES.md`, "His to decide"). So may the link of a view with a cut, on a surface with handles, a cross-cap or a mirror's whole circle. On `∗238c`, whose colors are its own, the Waves leave them out, as the Swirls do. Deep in a cusp the Pool's waves run out, where the grid has too few places for them.
 
-**Not tried.** His devices, Safari.
+**Live** since Thu 31 Dec 2026, 04:42, in build 2dc8b5e, on both addresses.
+
+**Not tried.** The laptop's own screen under his hand, the iPads, the phones, Safari.
 
 **Waiting for his look** · the laptop: [the Pool on a surface of two handles](https://yaroslavvb.github.io/orbiflow/#k=oo&print=fields&tab=surface); [the Crystal on `∗442`, whose every mirror swaps the two colors](https://yaroslavvb.github.io/orbiflow/#k=*442&print=fields&eq=crystal&tc=c2.1.1.1); [the Quantum on `23∞`](https://yaroslavvb.github.io/orbiflow/#k=23i&print=fields&eq=quantum); [the Pool on `632` in two colors](https://yaroslavvb.github.io/orbiflow/#k=632&print=fields&tc=c2.1.0); [the Spirals on `333`, three colors and three times](https://yaroslavvb.github.io/orbiflow/#k=333&print=fields&eq=spirals&tc=c3.1.1_t3.1.1).
 
