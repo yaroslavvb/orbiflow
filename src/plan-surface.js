@@ -7,7 +7,8 @@
 //   coatPixels(gpuClass, webkit)         a print that is a picture, and no rule (skin-print.js), is painted off the screen by
 //                                        the Pattern's own painters, on a square stage, and the figure reads it there
 //                                        (torus-print.js): how many pixels the stage has to its side, for a screen with two
-//                                        to a CSS pixel (0: the screen's own to each of the stage's CSS pixels)
+//                                        to a CSS pixel (0: the screen's own to each of the stage's CSS pixels). A flow's is
+//                                        as long and as high as what the figure reads of it, and has as many in all
 //   coatInk(gpuClass, webkit, tier, asks)   and where the print is a flow, whose picture is made of the piece's own ink: how many
 //                                        cells a side that ink has for the closed figure, which asks for `asks` of them to have one
 //                                        to a pixel of the screen (coat-place.js); 0: as many as the Pattern has

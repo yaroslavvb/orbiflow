@@ -53,7 +53,7 @@ export function createSurfaceQuality({
 
   const torusMeter = createTorusMeter(), printMeter = createPrintMeter();
   /**
-   * The ink that the picture of a flow is made of (fidelity-printed.js), where it is read off the piece's own alone: under a window of finer ink nobody says here which place has which. And on a card alone that has finer ink for a figure
+   * The ink that the picture of a flow is made of (fidelity-printed.js): the piece's own, or that of the window of finer ink where the engine has laid one over all that the figure reads. On a card alone that has finer ink for a figure
    * (plan-surface.js, coatInk): elsewhere the count goes by the picture, as it did. Its places are told anew for every picture of Play and of a slider there, and with the ink's that took twice to three times as long.
    */
   function inkOf(stage, worn, m, print, fluid) {
