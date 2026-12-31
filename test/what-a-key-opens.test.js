@@ -56,7 +56,7 @@ function screen(t) {
     return went;
   };
   ownPlaces({ addEventListener: (type, fn) => (heard[type] ||= []).push(fn) });
-  return { key, tap, hear, pressed, ground, wait: (ms) => { now += ms; }, works: (ms) => { works = ms; }, take: () => pressed.splice(0) };
+  return { key, tap, hear, pressed, ground, wait: (ms) => { now += ms; }, works: (ms) => { works = ms; }, take: () => pressed.splice(0), then: (type, fn) => { (heard[type] ||= []).push(fn); } };
 }
 
 test('tapped twice at one place a key opens and shuts, whatever lies over it by then, and that is not pressed', (t) => {
@@ -111,6 +111,15 @@ test('a key that stays under the finger is pressed as ever, once for each tap; a
   views.up = false; views.isThere = true; lid.isThere = false; s.tap(60, 620); lid.isThere = true; s.wait(110); s.take();
   assert.equal(s.tap(60, 620, { to: [60, 660] }), false); assert.deepEqual([views.up, s.take()], [true, []], 'a finger that slides off it presses nothing, as on any key');
   assert.equal(print.isThere, true);
+});
+test('a second tap that comes down a hair beside the key, on the bare ground of the bar, shuts what is up as well, and once: a card that goes as a press comes down beside it does not come back as that is let go', (t) => {
+  // (so go Time + Color's card, Reload's places and every list that floats. On the laptop a second click 3 px beside the key shut the list of prints and opened it again, for a day: Thu 31 Dec 2026)
+  const s = screen(t), tc = s.key('Time + Color', [340, 100, 378, 138], { opens: () => {} }), goes = () => { tc.up = false; };
+  s.then('pointerdown', (ev) => { if (tc.up && ev.target !== tc) goes(); });
+  for (const [x, y] of [[381, 120], [337, 120], [360, 141], [360, 97]]) {
+    tc.up = false; s.tap(360, 120); assert.equal(tc.up, true); s.wait(200); s.take();
+    s.tap(x, y); assert.deepEqual([tc.up, s.take()], [false, []], `at ${x}, ${y}`);
+  }
 });
 test('a key that was open, and one that opened nothing, keep no place', (t) => {
   const s = screen(t), book = s.key('the book', [350, 40, 390, 80], { opens: () => {} }), under = s.key('the whole screen', [340, 30, 400, 90]), gray = s.key('a gray key', [10, 40, 50, 80], { opens: (el) => { el.up = false; } }), field = s.key('the field', [0, 30, 60, 90]);
@@ -229,10 +238,11 @@ async function walk(address, steps, device = 'pixel-10') {
 const UP = ask(() => [...document.querySelectorAll('#path-pop, #centre-pop, #tc-pop, #print-menu, #views-note, #sv-board, #custom-pop')].filter((e) => !e.hidden).map((e) => e.id));
 
 test('what belongs to a tab goes with it: Play\'s card as the Surface comes, the board of drawings as the Pattern does, and neither is back with the tab', async () => {
-  const steps = [hold('#go2'), UP, click('#tab-surface', 20), UP, click('#sv-key', 12), UP, click('#tab-pattern', 20), UP, click('#tab-surface', 20), UP];
+  // (the board twice: a press on the tab is a tap beside it as well, and the page's own switch is none. Under the bar, as on the phone, it would stay up over the Pattern)
+  const steps = [hold('#go2'), UP, click('#tab-surface', 20), UP, click('#sv-key', 12), UP, click('#tab-pattern', 20), UP, click('#tab-surface', 20), UP, click('#sv-key', 12), UP, { act: 'run', js: "o.setMain('pattern')" }, rest(12), UP];
   // (nor does Play's card stay up under the scissors, which stop Play and have no key for it)
   const all = await Promise.all([...['pixel-10', 'ipad-chrome', 'laptop'].map((device) => walk('k=3333&print=quotient', steps, device)), walk('k=3333&print=quotient', [{ act: 'run', js: 'o.path.open()' }, rest(10), UP, { act: 'run', js: 'o.setDecompose(true)' }, rest(20), UP])]);
-  for (const said of all.slice(0, 3)) assert.deepEqual(said, [['path-pop'], [], ['sv-board'], [], []]);
+  for (const said of all.slice(0, 3)) assert.deepEqual(said, [['path-pop'], [], ['sv-board'], [], [], ['sv-board'], []]);
   assert.deepEqual(all[3], [['path-pop'], []], 'the scissors');
 });
 test('the word on a wrong name is there for as long as he is at the field: it goes as he leaves, with what he typed left as it is, and is back with him', async () => {
@@ -247,6 +257,11 @@ test('the word on a wrong name is there for as long as he is at the field: it go
     assert.ok(other[0] && other[0] !== typed[0] || other[1] === '2(3', device);
     assert.deepEqual([mended[0], again[0]], ['', ''], `${device}: a name that can be read has none`);
   }
+});
+test('what is wrong with the name in an address is said with nobody at the field, and goes at the first press anywhere else; the name stays', async () => {
+  const said = ask(() => { const p = document.getElementById('custom-pop'), f = document.getElementById('custom-in'); return [p.hidden ? '' : p.textContent, f.value]; });
+  const press = (on) => [{ act: 'pointerdown', on }, { act: 'pointerup' }, rest(2)], all = await Promise.all(['pixel-10', 'laptop'].flatMap((device) => ['#win', '#custom-in'].map((on) => walk('k=2((3', [said, press(on), said], device))));
+  all.forEach(([opened, after], i) => { assert.ok(opened[0] && opened[1] === '2((3', JSON.stringify(opened)); assert.deepEqual(after, i % 2 ? opened : ['', '2((3'], i % 2 ? 'a press on the field itself leaves it there' : 'one on the picture'); });
 });
 test('a phone that is turned, with the scissors on or without them, has the key that brings the picture home in the row of the keys, on both tabs and both ways round', async () => {
   const target = ask(() => { const [a, b] = ['reset2', 'reset3'].map((id) => document.getElementById(id)); return [!a.hidden && a.closest('#pat-keys, .ctrl-bar') ? 'in the row' : `the pattern's in ${a.parentElement.id}`, b.hidden ? '' : `the figure's in ${b.parentElement.id}`, document.documentElement.classList.contains('toy')]; });

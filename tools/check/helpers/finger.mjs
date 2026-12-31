@@ -9,11 +9,14 @@ export async function fingerOn(page) {
     middleOf,
     /** Down and up again after `ms`; gives the place. */
     async tap(where, ms = 50) { const at = await placeOf(where); await send('touchStart', at); await page.waitForTimeout(ms); await send('touchEnd'); return at; },
+    /** Down until `brings`, which a hold there opens, is seen, and up. (A busy machine hears of a hold late, and a finger that has gone by then has pressed) */
+    async hold(where, brings, most = 5000) { const at = await placeOf(where); await send('touchStart', at); await page.waitForFunction((q) => document.querySelector(q)?.checkVisibility(), brings, { timeout: most }).catch(() => null); await page.waitForTimeout(40); await send('touchEnd'); return at; },
     /** From there by (dx, dy) in `ms`, and up. */
     async drag(where, dx, dy, ms = 300) {
-      const at = await placeOf(where), steps = Math.max(4, Math.round(ms / 16));
-      await send('touchStart', at);
-      for (let i = 1; i <= steps; i++) { await send('touchMove', [at[0] + (dx * i) / steps, at[1] + (dy * i) / steps]); await page.waitForTimeout(ms / steps); }
+      const at = await placeOf(where), steps = Math.max(4, Math.round(ms / 16)), first = Math.min(1, 14 / Math.max(1, Math.hypot(dx, dy)));
+      // (it sets out with the very press: on a busy machine half a second went by before the page heard of the next move, and a finger that stays on a line of a list has pressed it)
+      await Promise.all([send('touchStart', at), send('touchMove', [at[0] + dx * first, at[1] + dy * first])]);
+      for (let i = 1; i <= steps; i++) if (i / steps > first) { await send('touchMove', [at[0] + (dx * i) / steps, at[1] + (dy * i) / steps]); await page.waitForTimeout(ms / steps); }
       await page.waitForTimeout(60); await send('touchEnd'); return at;
     },
   };

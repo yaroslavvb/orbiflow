@@ -246,7 +246,8 @@ export function ownPlaces(win = window) {
     if (!taken || ev.pointerId !== taken.id) return;
     const { key, box } = taken;
     taken = null; until = stampOf(ev) + 400;
-    if (within(box, ev)) key.click();
+    // (a hair beside the key, on the bare ground of the bar, it has shut a card that goes as a press comes down beside it: pressed as well, the key would bring that back)
+    if (within(box, ev) && isOpen(key)) key.click();
   }, true);
   win.addEventListener('pointercancel', () => { last = taken = null; }, true);
   win.addEventListener('click', (ev) => {
