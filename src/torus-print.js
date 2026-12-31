@@ -599,10 +599,10 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   /**
    * How many cells a side the closed figure asks of the ink on the fluid's piece (plan-surface.js, coatInk), with the scissors on too; 0: as many as the Pattern has are to do. The piece is the one that the fluid has now, and under a
    * slider that of a moment ago. (One that "Time + Color" is on has copies that differ, and its ink stays as the Pattern has it)
+   * `atBest`: as many as on the highest level of the quality. By that the engine says whether a window of finer ink is worth its price, and the figure has the same one on every level.
    */
   let asks = [];
   function inkAsked(atBest = false) {
-   * `atBest`: as many as on the highest level of the quality. By that the engine says whether a window of finer ink is worth its price, and the figure has the same one on every level.
     // (on a card that has no finer ink to give nobody works out how much of it is wanting)
     if (!coatInk(stage.card?.(), begunLate(), 0, 1)) return 0;
     const mesh = flowsAlike() && isShut() ? shape.mesh.at(1) : null, piece = mesh && flowPiece();
