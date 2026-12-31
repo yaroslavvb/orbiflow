@@ -14,7 +14,8 @@ export function createPageDisc({ page, ask, parts, dom: { $ } }) {
     // the first move of a hand then did. So is the picture by which the painter is warm for the end of Unfold)
     // (and over a fluid the pane is drawn where its own word for it says so: the painter that has the marks on a ball came after the
     //  first picture, and was asked for them only when something moved)
-    onShadersReady: () => { parts.fluid?.setOverlayDirty(true); if (parts.loop) { parts.loop.draw2In.warmedKey = ''; parts.loop.torusPrint.painterCame(); } page.pane.dirty2 = true; request(); },
+    // (again: the picture is as it was, and is only painted over a program's first draw, as the page has them made once a second at rest. A shape beside it that wears the print keeps what it has)
+    onShadersReady: (again = false) => { parts.fluid?.setOverlayDirty(true); if (parts.loop) { parts.loop.draw2In.warmedKey = ''; if (again) parts.loop.torusPrint.comesAgain(); parts.loop.torusPrint.painterCame(); } page.pane.dirty2 = true; request(); },
     onAway: () => { parts.fluid?.setOverlayDirty(true); page.pane.dirty2 = true; request(); },
     // (at the end of Unfold a tap starts no Play: the figure's tab has no key that would stop it)
     // (→ what takes back what the tap has done: two taps on one place are a zoom, and choose nothing and turn nothing)

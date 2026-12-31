@@ -1068,11 +1068,14 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     more = relaid ? 0 : more + 1; relaid = false; look = now;
     return !same;
   }
-  /** Why has a print that stands been painted once more (fine-coat.js, ONCE_MORE)? Something else is chosen, and its points and lines, and the cut to come, are lit in it; or somebody has pressed or turned something since; or it was the page itself. */
-  let chosen = [];
+  /**
+   * Why has a print that stands been painted once more (fine-coat.js, ONCE_MORE)? 'chosen': something else is chosen, and its points and lines, and the cut to come, are lit in it. 'by hand': somebody has pressed or turned something since. 'as it is': the Pattern has been
+   * painted over a program's first draw, and nobody has asked for more (page-disc.js, onShadersReady). 'alone': the page has asked for it, and has not said why.
+   */
+  let chosen = [], comes = false, passes = false;        // (comes: it is to be painted as it is;  passes: the pattern goes by in the small pane, and the shape is as it was)
   function whyOnceMore() {
-    const was = chosen; chosen = [page.choice?.sel.map(keyOf).join(), page.choice?.active, page.choice?.pv];
-    return chosen.some((v, i) => v !== was[i]) ? 'chosen' : (page.hand?.lastInputAt ?? 0) > wornAt ? 'by hand' : 'alone';
+    const was = chosen, isIt = comes; comes = false; chosen = [page.choice?.sel.map(keyOf).join(), page.choice?.active, page.choice?.pv];
+    return chosen.some((v, i) => v !== was[i]) ? 'chosen' : (page.hand?.lastInputAt ?? 0) > wornAt ? 'by hand' : isIt ? 'as it is' : 'alone';
   }
   /** The figure as it is read so: closed, on the hyperbolic plane, with a print that is a picture and the same in every copy. (Not the Clocks and the Scrolls, which it works out for itself) */
   function subject() {
@@ -1374,11 +1377,18 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       // (what the one before has is mixed in place by place: not into a picture of other places, as the first copies come under a quick thumb, nor into another print. And where the thumb leaps from the shape in among the copies the next one is
       // there at once: the stage has no last picture of what is open by then, and would lay the shape's colours over it, torn)
       if (turned) stage.recolour?.(RECOLOURS.ms); else if (lookOf(as) !== look || !samePlaces(worn, as)) stage.recolour?.(0);
+      const isFirst = plainly;
       plainly = false; held = null;
       if (scrolls) drawnOnce[scrolls.set.kind]++;
       // (the sharp pictures of a shape that rests stay on it where this one is as the last was. Under the scissors an end that is chosen has the small pane painted, and with it the shape's own: at every press they would go, and come a third of a second later)
-      const from = as.from ?? page.view.m.st.view, isSame = isShut() && !waits && samePlaces(worn, as) && readsAs(worn.cell, as.cell) && sameView(from, wornFrom) && lookOf(as) === look && size === wornSize, why = whyOnceMore();
-      const stood = !(isSame && flatCoat.renew(why)) && putTile(tile, pitch*Math.hypot(a,b), pitch*Math.hypot(c,d)), had = cell, anew = waits, looksSo = lookOf(as) === look, other = another(as);
+      const from = as.from ?? page.view.m.st.view, stands = sameView(from, wornFrom), isLike = isShut() && !waits && samePlaces(worn, as) && lookOf(as) === look && size === wornSize, isSame = isLike && stands && readsAs(worn.cell, as.cell), why = whyOnceMore();
+      // (a hand that slides the small pane, or a cut that is brought to its middle, moves the pattern there and no place of the print on the shape: the sharp pictures of a hyperbolic one are seen from places of their own, and stay as they are, in the slide and in the
+      // picture behind it, which has the pattern sharp where it has come to stand. Until Thu 31 Dec 2026 the shape was soft for as long as the hand went, and for a third of a second more)
+      const isPassing = isLike && as.way === 'pane' && (!stands || passes) && !!fine.of(shape.mesh.at(1), false);
+      passes = isPassing && !stands;
+      // (painted as it was, over a program's first draw: the shape has that picture, but where this is the first that it is given)
+      const isIt = isSame && !isFirst && why === 'as it is';
+      const stood = !isIt && !(isSame && flatCoat.renew(why)) && putTile(tile, pitch*Math.hypot(a,b), pitch*Math.hypot(c,d)), had = cell, anew = waits, looksSo = lookOf(as) === look, other = another(as);
       wornAt = nowMs(); wornFrom = from.slice();
       waits = false;
       worn = as; cell = as.cell; wornSize = size;
@@ -1392,7 +1402,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       if (anew || go || stood || cell !== had || shown !== standing() || besides()?.word !== told?.beside?.word) updateRoll();
       drawnAt++;
       onPaint();
-      if (!other) fine.again(); else if (!(isSame && fine.renew(why))) fine.behind();
+      if (!other || isIt || (isPassing && why !== 'chosen')) fine.again(); else if (!((isSame || isPassing) && fine.renew(why))) fine.behind();
     };
     // (painted once more as it lies, for something in its print is another by now: it and its parts give way to the new ones at once. Where that goes on from picture to picture, as under a slider, the parts go, and come when it is over)
     // (and where the page has gone from dark to light the picture goes with it, and the parts come at once after that)
@@ -1427,6 +1437,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   }
   return {
     reset, paint, paintsApart, unfold, changes, chart, through, painterCame, warms,
+    /** The Pattern is about to be painted once more as it stands. */
+    comesAgain: () => { comes = true; },
     inkAsked,
     flowPlace, isFinerThere,
     /**

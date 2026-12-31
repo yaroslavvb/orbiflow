@@ -18,16 +18,18 @@ delete env.NODE_TEST_CONTEXT;                                // (the runner woul
 const build = spawnSync(process.execPath, [path.join(REPO, 'tools', 'build.mjs'), '--out-dir', dir, '--no-minify', '--skip-gen', '--quiet'], { cwd: REPO, encoding: 'utf8', env });
 
 // ---- what is asked of the page: written here as functions, and run there
-/** Does the shape wear its sharp pictures, in each picture of the page from here on; and how many of them have been painted, of what is chosen in the Pattern (`lit`) or not. */
+/** Does the shape wear its sharp pictures, in each picture of the page from here on, by what the stage is told; and how many of them have been painted, of what is chosen in the Pattern (`lit`) or not. */
 const WATCH = (o) => {
-  const { stage, disc } = o, W = (window.watched = { seen: '', painted: 0, lit: 0 }), { setFine, layTile } = stage, draw = disc.draw; let chosen = 0;
+  const { stage, disc } = o, W = (window.watched = { seen: '', painted: 0, lit: 0, given: 0, fine: o.motion.coat().on }), { setFine, layTile, setTorusUnfold, setTorusTile } = stage, draw = disc.draw; let chosen = 0;
+  stage.setTorusTile = (tile, ...more) => { if (tile) W.given++; return setTorusTile(tile, ...more); };
+  stage.setTorusUnfold = (frame, ...more) => { W.fine = !!frame?.fine; return setTorusUnfold(frame, ...more); };
   disc.draw = (a) => { chosen = (a.sel?.cones.size ?? 0) + (a.sel?.cuts.size ?? 0); return draw(a); };
   const count = () => { W.painted++; if (chosen) W.lit++; };
   stage.setFine = (k, picture) => { if (picture) count(); return setFine(k, picture); }; stage.layTile = (...a) => { count(); return layTile(...a); };
 };
-const LOOK = (o) => { const c = o.motion.coat(); window.watched.seen += c.on || c.flat.on ? '#' : '.'; };
-/** → [what it wore, a sign a picture: # its sharp ones, how many were painted meanwhile, of which with what is chosen, so many the shape has, and what the page says: px of the screen to one, and the word] */
-const SAYS = (o) => { const W = window.watched, c = o.motion.coat(), { ppt, grade } = o.fidelity.get(), said = [W.seen, W.painted, W.lit, c.on ? c.pictures : c.flat.parts, ppt, grade]; Object.assign(W, { seen: '', painted: 0, lit: 0 }); return JSON.stringify(said); };
+const LOOK = (o) => { const W = window.watched; W.seen += W.fine || o.motion.coat().flat.on ? '#' : '.'; };
+/** → [what it wore, a sign a picture: # its sharp ones, how many were painted meanwhile, of which with what is chosen, so many the shape has, and what the page says: px of the screen to one, and the word; and how often the shape was given its one picture] */
+const SAYS = (o) => { const W = window.watched, c = o.motion.coat(), { ppt, grade } = o.fidelity.get(), said = [W.seen, W.painted, W.lit, c.on ? c.pictures : c.flat.parts, ppt, grade, W.given]; Object.assign(W, { seen: '', painted: 0, lit: 0, given: 0 }); return JSON.stringify(said); };
 const inPage = (fn, ...given) => ({ act: 'run', js: `return (${fn})(o${given.map((v) => `, ${JSON.stringify(v)}`).join('')})` }), rest = (n) => Array.from({ length: n }, () => ({ act: 'rest' })), looks = (n) => Array.from({ length: n }, () => inPage(LOOK));
 const CHOOSE = (o, key) => { o.choose(key); }, DO = (o, js) => { new Function('o', js)(o); };
 async function walk(device, address, steps) {
@@ -46,11 +48,11 @@ const SHAPES = [
 
 test('the scissors pressed on a shape that stands sharp: it has other pictures for the small pane once, and from then on it is sharp; and the page says so', async () => {
   await Promise.all(SHAPES.map(async ([device, address]) => {
-    const [[, , , , before], [pressed], [then, painted, , pictures, ppt, grade]] = await walk(device, address, [PRESS, looks(90), inPage(SAYS), looks(420), inPage(SAYS)]), words = `${address} on the ${device}`;
+    const [[, , , , before], [pressed], [then, painted, , pictures, ppt, grade, given]] = await walk(device, address, [PRESS, looks(90), inPage(SAYS), looks(420), inPage(SAYS)]), words = `${address} on the ${device}`;
     assert.ok(goes(`#${pressed}`) === 1 && pressed.endsWith('#'), `${words}, 1.5 s from the press on: ${pressed}`);
     assert.equal(without(then), 0, `${words}, in the seven seconds after that: ${goes(`#${then}`)} times soft, for ${without(then)} pictures`);
-    // (what the page makes ready has the Pattern painted for as long as it goes on, and they are painted over once behind it)
-    assert.ok(pictures > 0 && painted <= 2 * pictures, `${words}: ${painted} painted of ${pictures}`);
+    // (what the page makes ready has the small Pattern painted over each program's first draw, as it stands: the shape has all of that, and is given nothing)
+    assert.ok(pictures > 0); assert.deepEqual([painted, given], [0, 0], `${words}: painted for it, and given to it`);
     // (the small Pattern has a px of its own to one of the screen, and the page's word is the coarser of the two)
     assert.ok(ppt < Math.max(1, before) + 0.1, `${words}: ${ppt} px of the screen to one, ${grade}; ${before} without the scissors`);
   }));
@@ -66,4 +68,21 @@ test('an end chosen under them, another, and none: the shape is as sharp in each
       assert.ok((i < 2 ? lit : painted) >= pictures && painted < 2 * pictures + 2 && !(i > 1 && lit) && !later, `${words}: in 0.4 s ${painted} have been painted of the ${pictures} there are, ${lit} of them with what is chosen, and ${later} after that`);
     }
   }));
+});
+
+// (each picture of theirs is seen from a place of its own, and the shape lies in the pattern where it lay: a slide of that is none of the shape's. So far, too, that the pattern is told from another pair of pants, as in the first two)
+test('a hand slides the small pane, and a cut is brought to its middle: a hyperbolic shape beside it is as sharp all the while', async () => {
+  const hand = (act, dx = 0) => ({ act, type: 'mouse', dx, dy: 0, ...(act === 'pointerdown' && { on: '#c2' }) }), slides = [hand('pointerdown'), ...Array.from({ length: 12 }, (_, i) => [hand('pointerslip', 6 * (i + 1)), inPage(LOOK)]).flat(), hand('pointerup', 72)];
+  await Promise.all([['k=33333&print=weave', null], ['k=o33&print=pebbles', null], ['k=oo&print=chain', 2]].map(async ([address, cut]) => {
+    const [, [seen], [brought]] = (await walk('laptop', address, [PRESS, rest(500), inPage(SAYS), slides, looks(240), inPage(SAYS), ...(cut ? [inPage((o, id) => { o.show(id); }, cut)] : []), looks(120), inPage(SAYS)])).slice(0);
+    assert.equal(without(seen), 0, `${address}: a slide, and four seconds after it: ${seen}`); assert.equal(without(brought), 0, `${address}: ${brought}`);
+  }));
+});
+
+// (there the page draws with its programs, too, and the shape has let go of its picture)
+test('the Pattern in front for some seconds at rest, and the Surface again: the shape is given its picture, and has its sharp ones', async () => {
+  for (const [device, address] of [['laptop', 'k=oo&print=pebbles'], ['pixel-10', 'k=2222&e=05.0_2_0_1&print=weave']]) for (const n of [90, 160, 260]) {
+    const [, , [, , , , , , given], [then]] = await walk(device, address, [inPage(DO, "o.setMain('pattern')"), rest(n), inPage(SAYS), inPage(DO, "o.setMain('surface')"), rest(3), inPage(SAYS), rest(60), inPage(LOOK), inPage(SAYS)]);
+    assert.ok(given > 0, `${address} on the ${device}, after ${n} pictures`); assert.equal(then, '#', `${address} on the ${device}, after ${n} pictures`);
+  }
 });

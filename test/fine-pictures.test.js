@@ -172,6 +172,19 @@ test('where the print is painted once more as it was they stay on the figure, an
   await until(() => coat.state().on); coat.drop();
 });
 
+test('the pattern may be told from another pair of pants by now: the figure has the same corners, and wears what it wore. Not where a slider has changed the surface, though that leaves its corners where they are', async () => {
+  const s = closed('ooo'), made = s.made(), page = { view: { m: s.model }, print: { kind: 'pebbles' } }, log = [], it = { mesh: s.mesh, open: null };
+  const coat = createFineCoat({ stage: { figurePx: () => 850, setFine() {} }, page, busy: () => false, tell: () => log.push('told'), paint: (p, k) => { log.push(k); return true; }, subject: () => ({ model: s.model, mesh: it.mesh, key: it.mesh, side: 2048, made: () => made, open: () => it.open }) });
+  it.open = { mesh: { of: 'the sheet' }, parts: function* parts() { yield; return made; } };
+  coat.behind(); await until(() => coat.state().opens);
+  const sharp = coat.of(s.mesh, false), sheet = coat.of(s.mesh, true), again = { ...s.mesh }; assert.ok(sharp && sheet);
+  assert.equal(coat.of(again, false), sharp); assert.equal(coat.of(again, true), null, 'what opens is told by the places that it has now');
+  log.length = 0; it.mesh = again; it.open = { mesh: { of: 'another sheet' }, parts: function* parts() { yield; return made; } };
+  coat.again(); await until(() => coat.of(again, true)); assert.deepEqual(log, [], 'and nothing is painted for it'); assert.notEqual(coat.of(again, true), sheet);
+  assert.equal(coat.of({ ...s.mesh, pos: s.mesh.pos.slice() }, false), null, 'another figure');
+  s.model._rev++; assert.equal(coat.of({ ...s.mesh }, false), null, 'and the surface after a slider'); coat.drop();
+});
+
 test('the sheet that opens is read off the same pictures', async () => {
   const { it, coat, made, mesh } = standing('oo');
   coat.again();

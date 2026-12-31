@@ -84,6 +84,10 @@ export function createFineCoat({ stage, page, busy, subject, paint, tell, inSigh
     if (isFlow(page.print?.kind)) stage.keepLast?.();
     on = true; old = ''; still = REST; tell();
   }
+  /**
+   * Is that the figure that they were made for? The pattern may have gone by since, as in the small pane beside the scissors, and be told from another pair of pants: then the same corners of the same surface have other places in it, and each is read where it was.
+   */
+  const isIts = (key) => !!set && (set.key === key || (!!key.pos && key.pos === set.key.pos && key.tri === set.key.tri && set.rev === page.view?.m?._rev));
   /** The view of a picture, told for the pair of pants that the model stands on now (tree.js, reroot): any copy of the place does. */
   function seenNow({ st, geo }, from, root) {
     return st.root === root ? from : mul(from, inv(mul(inv(st.view), geo.M[root])));
@@ -97,7 +101,7 @@ export function createFineCoat({ stage, page, busy, subject, paint, tell, inSigh
     for (let i = 0; i < pos.length; i += 3) r = Math.max(r, Math.hypot(pos[i] - (lo[0] + hi[0]) / 2, pos[i + 1] - (lo[1] + hi[1]) / 2, pos[i + 2] - (lo[2] + hi[2]) / 2));
     const places = yield* finePlaces(it.model, made, it.mesh, { scale: px / r, side: it.side, most: it.side >= LARGE ? MOST : MOST_SMALL, handed: it.handed });
     const closed = places && (yield* fineParts(it.model, made, places.pictures, false, it.handed));
-    return closed && { key: it.key, handed: it.handed, root: it.model.st.root, side: it.side, px, closed, open: null, opened: null, painted: 0, blur: places.blur, one: places.one };
+    return closed && { key: it.key, rev: it.model._rev, handed: it.handed, root: it.model.st.root, side: it.side, px, closed, open: null, opened: null, painted: 0, blur: places.blur, one: places.one };
   }
   function* openFor(model, sheet, pictures, handed) {
     const made = yield* sheet.parts();
@@ -114,7 +118,7 @@ export function createFineCoat({ stage, page, busy, subject, paint, tell, inSigh
     const { view } = it.model.st;
     if (!told || view.some((x, i) => x !== told[i])) { told = view.slice(); steps = null; if (set) set.going = null; }
     // Where they are to stand. (A figure brought much nearer wants more of them.)
-    if (!set || set.key !== it.key || set.handed !== it.handed || set.side !== it.side || !(stage.figurePx() < NEARER * set.px)) {
+    if (!set || !isIts(it.key) || set.handed !== it.handed || set.side !== it.side || !(stage.figurePx() < NEARER * set.px)) {
       if (steps?.key !== it.key || steps.handed !== it.handed) steps = { key: it.key, handed: it.handed, go: laidFor(it) };
       const end = nowMs() + Math.max(1, Math.min(left, SPARE));
       do {
@@ -130,6 +134,7 @@ export function createFineCoat({ stage, page, busy, subject, paint, tell, inSigh
       return true;
     }
     if (!set.closed) return false;
+    if (set.key !== it.key) { set.key = it.key; set.open = set.opened = null; }       // (what opens is told by the places that it has now)
     const { pictures } = set.closed;
     if (set.painted < pictures.length) {
       const k = set.painted, last = k === pictures.length - 1;
@@ -151,7 +156,7 @@ export function createFineCoat({ stage, page, busy, subject, paint, tell, inSigh
   }
   return {
     behind, renew, again,
-    of: (key, open) => (!on || set?.key !== key ? null : open ? set.open : set.closed),
+    of: (key, open) => (!on || !isIts(key) ? null : open ? (set.key === key ? set.open : null) : set.closed),
     drop() { clearTimeout(timer); timer = 0; still = REST; old = ''; steps = set = null; if (on) { on = false; tell(); } stage.setFine?.(0, null); },
     /** For the checks: how many pictures there are and are painted, and how many of the screen's pixels one of theirs has, with them and with the one alone. */
     state: () => ({ on, pictures: set?.closed?.pictures.length ?? 0, painted: set?.painted ?? 0, opens: !!set?.open, blur: set?.blur ?? null, one: set?.one ?? null }),
