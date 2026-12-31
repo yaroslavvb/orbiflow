@@ -79,6 +79,8 @@ test('the loop keeps its side while the shape is turned or a slider is drawn, a 
   const again = scissorsOn(words, HOME); assert.ok(apart(again.offered(), loop) < 1e-3, 'the page of its address offers the same');
   assert.equal(again.words().match(/&s=[^&]*/)[0], '&s=02~');
   assert.ok(off(again.cut().lips(), Z.cut().lips()) < 0.01 && !/&s=/.test(Z.words()), 'and cuts there');
+  // (and one that says a way which is not there offers the first)
+  const none = scissorsOn('k=2223&tab=surface&dec=1&s=13~~~~~~~~~', HOME); assert.equal(none.page.choice.over, 0); assert.ok(none.page.choice.pv.ok && none.offered());
   // (an address of before says no side, and offers what it did)
   const old = scissorsOn('k=2223&tab=surface&dec=1&s=13', HOME); assert.equal(old.page.choice.over, 0); assert.ok(seenOf(old.offered(), old) < 0.01);
 });
