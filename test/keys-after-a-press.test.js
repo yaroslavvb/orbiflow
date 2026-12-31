@@ -1,7 +1,7 @@
 // keys-after-a-press.test.js — after a press of a hand on any control of the page the keyboard goes on doing what it says. A browser leaves it on the key that was pressed, and until Wed 30 Dec 2026 Space pressed that key once more: the list of the
 // prints opened again, the book came back, the whole screen went; and after a slider was drawn no key did anything. His note of Sat 12 Dec 2026, 17:24: "basically, space is there to pause things". With it what else a hand is to find as it was: Escape
 // puts the board of the drawings away wherever the keyboard stands, the list of the prints is whole again as its slider is let go, and a pinch is the picture's over whatever lies on it. On the whole built page in Node (tools/lib/page-twin/), over all
-// that can be pressed in each of its states: the page is asked for the list. (The rules by themselves: test/page-keyboard.test.js. In Chrome, with a mouse, a finger and a trackpad's pinch: tools/check/ui/after-a-click-the-keyboard-goes-on.mjs.)
+// that can be pressed in each of its states: the page is asked for the list. (The rules by themselves: test/page-keyboard.test.js. In Chrome, with a mouse and a finger: tools/check/ui/after-a-click-the-keyboard-goes-on.mjs, and with a trackpad's own pinch: a-pinch-over-a-key-or-a-card-is-the-pictures.mjs beside it.)
 import test, { after, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -25,7 +25,7 @@ function builtPage() {
 }
 after(() => { if (dir) fs.rmSync(dir, { recursive: true, force: true }); });
 
-const rest = (n, ms) => Array.from({ length: n }, () => ({ act: 'rest', ...(ms ? { ms } : {}) })), key = (k) => [{ act: 'key', key: k }, ...rest(3)], click = (on, n = 0, wait = 8) => [{ act: 'click', on, n }, ...rest(wait)], run = (js, n = 6) => [{ act: 'run', js }, ...rest(n)];
+const rest = (n, ms) => Array.from({ length: n }, () => ({ act: 'rest', ...(ms ? { ms } : {}) })), key = (k) => [{ act: 'key', key: k }, ...rest(2)], click = (on, n = 0, wait = 8) => [{ act: 'click', on, n }, ...rest(wait)], run = (js, n = 6) => [{ act: 'run', js }, ...rest(n)];
 /** A key held down for longer than a hold takes. */
 const hold = (on) => [{ act: 'pointerdown', on }, rest(3, 400), { act: 'pointerup' }, rest(6)];
 /** A question to the page, a function that is run there; what it gives is a line of the walk. */
@@ -42,7 +42,7 @@ const CLOCKS = 'k=632&print=clocks&tab=pattern&dec=0', JETS = 'k=632&print=jets&
 const STATES = {
   'the page as it opens': [CLOCKS, [], '.app'],
   'the short list of prints': [CLOCKS, click('#print-pick'), '#print-menu'],
-  'the long one, with the settings of the Jets': [JETS, [hold('#print-pick'), click('#jet-style-toggle')], '#print-menu'],
+  'the long one, with the settings of the Jets': [JETS, [hold('#print-pick'), run(`const all = document.getElementById('jet-style-toggle'); if (all.getAttribute('aria-expanded') !== 'true') all.click()`)], '#print-menu'],
   'the long list of views': [CLOCKS, hold('#views-key'), '#views-note'],
   'the short one': [CLOCKS, click('#views-key'), '#views-note'],
   'Time + Color, its first tab': [CLOCKS, [click('#print-tc', 0, 20), click('#tc-tab-color')], '#tc-pop'],
@@ -79,24 +79,40 @@ function wrongIn(a, b) {
   return a.up === b.up && a.full === b.full && a.sig === b.sig ? '' : `${JSON.stringify(a)} became ${JSON.stringify(b)}`;
 }
 
-/** The state once more, whatever a press and Space have made of it: over another surface and another print, which put away all that is up. */
-const again = (address, opens) => [key('Escape'), key('Escape'), { act: 'address', hash: '#k=237&print=quotient&tab=pattern&dec=0' }, rest(6), run(`o.path.close(); o.path.set({ rate: 1, dir: null }); o.tcCard(false); o.tc(''); o.goOn(false); o.setPrintPaused(false); document.activeElement?.blur()`, 2), { act: 'address', hash: `#${address}` }, rest(14), opens];
+/** The state once more, whatever a press and Space have made of it: what is up goes, and where the address says something else by then, all goes by another surface and another print and back. */
+const again = (address, opens) => [key('Escape'), key('Escape'), run(`o.path.close(); o.path.set({ rate: 1, dir: null }); o.tcCard(false); o.tc(''); o.goOn(false); o.setPrintPaused(false); o.unfold.close(); o.zip.close(); document.activeElement?.blur()`, 1),
+  run(`window.home ??= o.state().address; if (o.state().address !== window.home) location.hash = '#k=237&print=quotient&tab=pattern&dec=0'`, 3), run(`if (o.state().address !== window.home) location.hash = ${JSON.stringify(`#${address}`)}`, 8), opens];
+/** (So many at the least, where a state that is not there again would go unseen.) */
+const LEAST = { 'the page as it opens': 12, 'the long one, with the settings of the Jets': 19, 'Time + Color, its first tab': 14, 'its second': 17, 'the drawing bar': 23, 'the scissors': 11, 'the board of drawings': 9 };
 /** (What a press leads away from the page with, or shuts: the book and the (i) card have Space themselves.) */
 const AWAY = /^(famous-key|info-btn|fps-hide)$/;
 
 /** What G, + and 0 did after it, one after the other, where the pattern is in front: '' where each has done what it says. (Where the picture stands alone on the screen it has no marks to show.) */
 const wrongAfter = (b, g, plus, zero) => (b.main !== 'pattern' ? '' : g.marks === b.marks && !b.full ? 'G does nothing' : !(plus.zoom > g.zoom) ? '+ does nothing' : !(zero.zoom < plus.zoom) ? '0 does nothing' : '');
 
-describe('after a press on anything that can be pressed Space pauses what is in front, or goes on with it, and presses nothing again; and G, + and 0 do what they say', { concurrency: 4 }, () => {
+/** Two fingers of a trackpad that part over each thing in sight, as Chrome tells of them, and Safari with `gesture`: [its name, whether the page took it from the browser, which canvases it reached]. */
+const PINCH = (o, gesture) => [...document.querySelectorAll('button, input, canvas, .bar, dialog, output, [role=menu], [role=dialog]')].filter((e) => !e.closest('[hidden], [inert]') && e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== 'hidden').map((e) => {
+  const got = [], hear = (ev) => { if (ev.target.localName === 'canvas') got.push(ev.target.id); }, r = e.getBoundingClientRect(), at = { bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+  const ev = gesture ? Object.assign(new Event(gesture, at), { isTrusted: true, scale: 1.02, rotation: 0, clientX: at.clientX, clientY: at.clientY }) : Object.assign(new WheelEvent('wheel', { ...at, ctrlKey: true, deltaY: -2 }), { isTrusted: true, wheelDeltaX: 0, wheelDeltaY: 120 });
+  window.addEventListener(ev.type, hear, true); e.dispatchEvent(ev); window.removeEventListener(ev.type, hear, true);
+  return [e.id || `${String(e.className).split(' ')[0]} ${e.getAttribute('aria-label') || ''}`, ev.defaultPrevented, got.join(), !!e.closest('dialog')];
+});
+/** What of it went wrong, over all of a state. `front`: the canvas of the picture in front. (Safari's events come of a Mac's trackpad, and of two fingers on the glass of an iPad, which are the browser's over a card.) */
+const pinchedWrong = (front, lists) => Object.entries(lists).flatMap(([browser, list]) => list.flatMap(([on, taken, got, covers]) => (!taken ? [`${browser}, a pinch over ${on}: the browser has it`]
+  : (covers ? got : !got.split(',').includes(front) && !/^(p2|c2|c3|zipc)$/.test(got)) ? [`${browser}, a pinch over ${on}: it goes to ${got || 'nothing'}`] : [])));
+
+describe('after a press on anything that can be pressed Space pauses what is in front, or goes on with it, and presses nothing again; and G, + and 0 do what they say; and a pinch on a trackpad is the picture\'s in front, over whatever it is made', { concurrency: 4 }, () => {
   Object.entries(STATES).forEach(([name, [address, opens, root]], i) => test(`${name}, by ${i % 2 ? 'a finger' : 'a mouse'}`, async () => {
-    const device = i % 2 ? 'ipad-chrome' : 'laptop', [list] = await walk(address, [opens, again(address, opens), ask(HERE, root)], device), mine = list.filter((id) => !AWAY.test(id));
-    assert.ok(mine.length >= 2, `${mine.length} controls`);
-    const said = await walk(address, mine.map((id) => [again(address, opens), ask(HERE, root), { act: i % 2 ? 'tap' : 'click', on: `[data-key="${id}"]` }, rest(12), ask(COUNT), ask(STANDS), key(' '), rest(6), ask(STANDS), key('g'), ask(STANDS), key('+'), rest(12), ask(STANDS), key('0'), rest(24), ask(STANDS)]), device);
+    const device = i % 2 ? 'ipad-chrome' : 'laptop', [list, chrome, safari] = await walk(address, [opens, again(address, opens), ask(HERE, root), ask(PINCH), rest(4), ask(PINCH, 'gesturechange')], device), mine = list.filter((id) => !AWAY.test(id));
+    assert.ok(mine.length >= (LEAST[name] ?? 2), `${mine.length} controls`);
+    const said = await walk(address, mine.map((id) => [again(address, opens), ask(HERE, root), { act: i % 2 ? 'tap' : 'click', on: `[data-key="${id}"]` }, rest(12), ask(COUNT), ask(STANDS), key(' '), rest(3), ask(STANDS), key('g'), ask(STANDS), key('+'), rest(3), ask(STANDS), key('0'), rest(5), ask(STANDS)]), device);
     const wrong = mine.flatMap((id, j) => {
       const [there, , a, b, g, plus, zero] = said.slice(7 * j, 7 * j + 7), not = there.includes(id) ? wrongIn(a, b) || wrongAfter(b, g, plus, zero) : 'it is not there again';
       return not ? [`after a press on ${id} (the keyboard on ${a.on}): ${not}`] : [];
     });
     assert.deepEqual(wrong, [], `${wrong.length} of ${mine.length} controls`);
+    assert.ok(Math.min(chrome.length, safari.length) > 6, `${chrome.length} and ${safari.length} places`);
+    assert.deepEqual(pinchedWrong(/tab=surface/.test(address) ? (name === 'Zip it up' ? 'zipc' : 'c3') : 'c2', { Chrome: chrome, ...(i % 2 ? {} : { Safari: safari }) }), []);
   }));
 });
 
@@ -136,29 +152,12 @@ test('Escape puts the board of the drawings away, and what the star tells, where
   assert.deepEqual(wrong, []);
 });
 
-/** Two fingers of a trackpad that part over each thing in sight, as Chrome tells of them, and Safari with `gesture`: [its name, whether the page took it from the browser, which canvases it reached]. */
-const PINCH = (o, gesture) => [...document.querySelectorAll('button, input, canvas, .bar, dialog, output, [role=menu], [role=dialog]')].filter((e) => !e.closest('[hidden], [inert]') && e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== 'hidden').map((e) => {
-  const got = [], hear = (ev) => { if (ev.target.localName === 'canvas') got.push(ev.target.id); }, r = e.getBoundingClientRect(), at = { bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
-  const ev = gesture ? Object.assign(new Event(gesture, at), { isTrusted: true, scale: 1.02, rotation: 0, clientX: at.clientX, clientY: at.clientY }) : Object.assign(new WheelEvent('wheel', { ...at, ctrlKey: true, deltaY: -2 }), { isTrusted: true, wheelDeltaX: 0, wheelDeltaY: 120 });
-  window.addEventListener(ev.type, hear, true); e.dispatchEvent(ev); window.removeEventListener(ev.type, hear, true);
-  return [e.id || `${String(e.className).split(' ')[0]} ${e.getAttribute('aria-label') || ''}`, ev.defaultPrevented, got.join(), !!e.closest('dialog')];
-});
-test('a pinch on a trackpad is the picture\'s in front, over whatever it is made; over the book and the (i) card it is nobody\'s; and the page is never magnified', async () => {
-  const wrong = [], more = { 'the book': [CLOCKS, click('#famous-key', 0, 20)], 'the (i) card': [CLOCKS, click('#info-btn', 0, 20)], 'the whole screen': [CLOCKS, click('#full-btn', 0, 12)] };
-  let n = 0;
-  await Promise.all(Object.entries({ ...STATES, ...more }).map(async ([name, [address, opens]]) => {
-    const front = /tab=surface/.test(address) ? (name === 'Zip it up' ? 'zipc' : 'c3') : 'c2', [chrome, before, safari] = await walk(address, [opens, ask(PINCH), rest(4), ask(STANDS), ask(PINCH, 'gesturechange')]);
-    for (const [browser, list] of Object.entries({ Chrome: chrome, Safari: safari })) for (const [on, taken, got, covers] of list) {
-      n++;
-      if (!taken) wrong.push(`${name}, ${browser}, over ${on}: the browser has it`);
-      if (covers ? got : !got.split(',').includes(front) && !/^(p2|c2|c3|zipc)$/.test(got)) wrong.push(`${name}, ${browser}, over ${on}: it goes to ${got || 'nothing'}`);
-    }
-    assert.ok(before, name);
-  }));
-  assert.ok(n > 300, `${n} places`);
-  assert.deepEqual(wrong.slice(0, 40), [], `${wrong.length} of ${n}`);
-  // (two fingers on the glass of a phone or an iPad are the browser's over a card, as on any page)
-  const [glass] = await walk(CLOCKS, [click('#print-tc', 0, 20), ask(PINCH, 'gesturechange')], 'ipad-chrome');
-  assert.deepEqual(glass.filter(([, taken], i) => taken && glass[i][2] === ''), []);
-  assert.ok(glass.some(([on, taken]) => /tc-/.test(on) && !taken), 'over the card it is the browser\'s');
+test('a pinch over the book and the (i) card, which lie over all of the page, is nobody\'s, and the page is not magnified; over the picture alone on the screen it is the picture\'s; and two fingers on the glass of an iPad are the browser\'s over a card, as on any page', async () => {
+  for (const on of ['#famous-key', '#info-btn', '#full-btn']) {
+    const [chrome, safari] = await walk(CLOCKS, [click(on, 0, 20), ask(PINCH), rest(4), ask(PINCH, 'gesturechange')]);
+    assert.ok(Math.min(chrome.length, safari.length) > 4, `${on}: ${chrome.length} and ${safari.length} places`);
+    assert.deepEqual(pinchedWrong('c2', { Chrome: chrome, Safari: safari }), [], on);
+  }
+  const [glass] = await walk(CLOCKS, [click('#print-tc', 0, 20), ask(PINCH, 'gesturechange')], 'ipad-chrome'), onCard = glass.filter(([on]) => /tc-/.test(on));
+  assert.ok(onCard.length > 6, `${onCard.length} places`); assert.deepEqual(onCard.filter(([, taken]) => taken), []);
 });
