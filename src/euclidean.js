@@ -137,7 +137,7 @@ export function fenceEuclid(st, halfW = 2.35, halfH = 2.35) {
     st.view[5] += qy - py;
     return st.view;
   }
-  if (!st.frieze) return null;
+  if (!st.frieze || isStripAslant(st.view)) return null;
   const hH = Number.isFinite(halfH) && halfH > 0 ? halfH : 2.35;
   const lim = Math.max(AXIS_KEEP * hH, hH - BAND * 0.5 * (st.L || FRIEZE_PERIOD));
   const y = st.view[5];
@@ -145,6 +145,17 @@ export function fenceEuclid(st, halfW = 2.35, halfH = 2.35) {
   st.view = st.view.slice();
   st.view[5] = y > 0 ? lim : -lim;
   return st.view;
+}
+
+// A strip lies level, its own line in the middle of the pane, but for the half turn of a mark that is tapped and while it goes level after one (strip-level.js). V: its view.
+/** Is it aslant, and how far, radians, the shorter way? And does it lie level where it is to? */
+const isStripAslant = (V) => Math.abs(V[3]) > 1e-9;
+export const stripLean = (V) => { const a = Math.atan2(V[3], V[0]); return a - Math.PI * Math.round(a / Math.PI); };
+export const isStripLevel = (V) => !isStripAslant(V) && Math.abs(V[5]) < 1e-9;
+/** V laid level, the shorter way, about the place where the strip's line crosses the middle one: as an address has it, too, whatever it is about just then. */
+export function stripLevel(V) {
+  const lean = stripLean(V), way = Math.sign(V[0] * Math.cos(lean) + V[3] * Math.sin(lean));
+  return [way, 0, V[2] + V[5] * Math.tan(lean / 2), 0, way * Math.sign(V[0] * V[4] - V[1] * V[3]), 0, 0, 0, 1];
 }
 
 export function recentreEuclid(st) {
@@ -204,8 +215,8 @@ export function decodeEuclid(st, q) {
 }
 
 export function viewTokenEuclid(st) {
-  const V = st.view;
-  if (!V || !V.every(Number.isFinite)) return '';
+  if (!st.view || !st.view.every(Number.isFinite)) return '';
+  const V = st.frieze ? stripLevel(st.view) : st.view;
   return `${fine(V[2])}_${fine(V[5])}_${fine(Math.atan2(V[3], V[0]))}` + (V[0] * V[4] - V[1] * V[3] < 0 ? '_f' : '');
 }
 
@@ -214,5 +225,7 @@ export function applyViewEuclid(st, token) {
   if (t.length < 3 || !n.slice(0, 3).every(Number.isFinite)) return false;
   const c = Math.cos(n[2]), s = Math.sin(n[2]), f = t[3] === 'f' ? -1 : 1;
   st.view = [c, -s * f, n[0], s, c * f, n[1], 0, 0, 1];
+  // (a link of before Wed 30 Dec 2026 may have a strip aslant, made in the middle of a turn)
+  if (st.frieze) st.view = stripLevel(st.view);
   return true;
 }

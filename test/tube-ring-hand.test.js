@@ -22,12 +22,12 @@ function on(sig, size) {
 const eachPane = (go) => { for (const sig of TUBES) for (const size of SIZES) go(on(sig, size), `${sig} at ${size.join(' by ')}`, size); };
 const near = (a, b, by) => Math.abs(((a - b) % 360 + 540) % 360 - 180) < by;
 
-test('a drag turns the ring by the angle that the hand goes round its middle, with a mouse, a finger and a pen, on the pattern, in the hole and beside the rim; and the surface lies along its waist as it did', () => {
+test('a drag turns the ring by the angle that the hand goes round its middle, with a mouse, a finger and a pen, on the pattern and beside the rim, and by less in the hole (ring-hole.test.js); and the surface lies along its waist as it did', () => {
   eachPane((S, what) => {
     assert.ok(S.lies() < 1e-9, `${what}: it opens on its line`);
     for (const type of ['mouse', 'touch', 'pen']) for (const [from, r0, to, r1] of [[-20, 0.62, 35, 0.8], [100, 0.7, 60, 0.45], [200, 0.2, 240, 0.25], [30, 0.6, 75, 1.1]]) {
       const goes = S.turned(), lift = drag(S, S.at(from, r0), S.at(to, r1), { pointerType: type });
-      assert.ok(near(goes(), to - from, 0.35), `${what}: a ${type} went ${to - from} degrees from ${r0} of the radius, and the ring ${goes()}`);
+      assert.ok(r1 < S.G().hole ? goes() > 10 && goes() < 20 : near(goes(), to - from, 0.35), `${what}: a ${type} went ${to - from} degrees from ${r0} of the radius, and the ring ${goes()}`);
       lift(); S.frames(260);
     }
     assert.ok(S.lies() < 1e-7, `${what}: the line is ${S.lies()} off`);

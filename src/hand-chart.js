@@ -4,13 +4,14 @@
 
 import { fromDisc, toDisc } from './hyp.js';
 import { isRadialChart } from './radial-chart.js';
-import { EUCLID_CHART_IDS } from './euclid-chart.js';
-import { combine3, smoothstep, wrapPi } from './gl-math.js';
+import { EUCLID_CHART_IDS, ringRadius } from './euclid-chart.js';
+import { RING_BAND_HALF } from './exposure.js';
+import { clamp, combine3, smoothstep } from './gl-math.js';
 import { SPHERE_CHART_IDS } from './sphere-chart.js';
 import { PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 import { flatSphereDisc, isSheetChart, liesLevel, asBall } from './chart-kinds.js';
 import { isStripChart } from './strip-chart.js';
-import { isRingChart, waistRadius } from './ring-chart.js';
+import { holeRadius, isRingChart, waistRadius } from './ring-chart.js';
 
 /** Where the middle's point of the band comes to that goes sx along the strip and sy up, in the plane's own unit. */
 const bandStep = (sx, sy) => [sx, Math.atan(Math.sinh(sy))];
@@ -103,6 +104,20 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
   const bentGeom = () => (D.kind === 'E' && D.euclidChart && D.euclidChart !== 'plane' ? getEuclidGeom() : null);
   /** The ring that is up, by its geometry; and the radius that it has where the strip that is laid round it has its middle line. */
   const ringNow = () => (ofTube() ? geom() : getEuclidGeom()), ringMid = (Ge) => (Ge.ringMid ?? (ofTube() ? waistRadius(Ge) : 0)) || 0.54 * getRpx();
+  /** The radius of the hole in it, px. (A flat strip is wound round as far out as any print of it reaches: exposure.js) */
+  const ringHole = (Ge) => (ofTube() ? holeRadius(Ge) : Ge.ringKappa > 0 ? ringRadius(Ge, -RING_BAND_HALF) : 0);
+  /**
+   * How far round, radians, as a clock goes, a hand takes a ring that goes straight from the px (x0, y0) to (x1, y1). Over the ring that is the angle that it goes round the middle, and what it holds stays under it. In the hole it holds nothing: there it turns the ring no faster
+   * than it would on the edge of the hole, and the less the nearer to the middle it passes; and what it has under it as it comes out is what it holds from there on. (By the angle alone a finger that passed 8 px beside the middle whipped the ring round by 74 degrees in one
+   * picture, and one that went through it by 180. Until Wed 30 Dec 2026)
+   */
+  const roundBy = (x0, y0, x1, y1) => {
+    const a = [x0 - getCx(), y0 - getCy()], d = [x1 - x0, y1 - y0], hole = ringHole(ringNow()), far = a[0] * a[0] + a[1] * a[1], long = d[0] * d[0] + d[1] * d[1], goes = a[0] * d[0] + a[1] * d[1], past = a[0] * d[1] - a[1] * d[0];
+    if (!(long > 0)) return 0;
+    // (from which part of the way to which it is in the hole)
+    const cuts = goes * goes - long * (far - hole * hole), half = cuts > 0 ? Math.sqrt(cuts) : 0, enters = cuts > 0 ? clamp((-goes - half) / long, 0, 1) : 1, leaves = cuts > 0 ? clamp((half - goes) / long, 0, 1) : 1, rest = 1 - leaves;
+    return Math.atan2(enters * past, far + enters * goes) + (leaves > enters ? (past * (leaves - enters)) / (hole * hole) : 0) + Math.atan2(rest * past, far + 2 * leaves * goes + leaves * leaves * long + rest * (goes + leaves * long));
+  };
   /** Px of the screen for one of the plane's units at the picture's middle (Ge: bentGeom's), and for one of the sphere's (on a sheet of it: anywhere). */
   const planePx = (Ge) => (Ge && Ge.originScale) || D.scaleE;
   const spherePx = (Gs) => (isSheetChart(Gs.chartId) ? Gs.S : Gs.originScale || getRpx());
@@ -177,7 +192,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
     const from = prevZ || coordAt(fromAt, fx, fy);
     let to = coordAt(toAt, tx, ty);
     if (!from || !to) return null;
-    if (onRing()) to = [from[0] + wrapPi(to[0] - from[0]), 0];
+    if (onRing()) to = [from[0] + roundBy(fx, fy, tx, ty), 0];
     if (D.lockY) to = [to[0], from[1]];
     return { from, to };
   };
@@ -220,11 +235,11 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
   };
 
   /**
-   * How far a hand at that place turns a ring as it goes by (vx, vy). Two fingers with that place between them, r px from either, turn the line between them by w as well: a ring goes round and no other way, and
+   * How far a hand at that place turns a ring as it goes by (vx, vy): by the angle round the middle, and nearer to that than the hole's edge, or than a quarter of the picture's radius, no faster than there. Two fingers with that place between them, r px from either, turn the line between them by w as well: a ring goes round and no other way, and
    * this is the turn that comes nearest to what both of them did.
    */
   const ringTangentW = (localX, localY, vx, vy, Ge, r = 0, w = 0) => {
-    const rx = localX - getCx(), ry = localY - getCy(), rMin = 0.25 * (Ge.Rpx || getRpx());
+    const rx = localX - getCx(), ry = localY - getCy(), rMin = Math.max(0.25 * (Ge.Rpx || getRpx()), r ? 0 : ringHole(Ge));
     return (-ry * vx + rx * vy + r * r * w) / Math.max(rx * rx + ry * ry + r * r, rMin * rMin);
   };
   const panMultiStep = (sx, sy, source = 'drag') => {
@@ -405,6 +420,6 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
   return {
     onBand, onStrip, onRing, ofTube, ringNow, deepNow, deepPx, radialNow, activeChart, getSphereGeom, getEuclidGeom, bentGeom, ringMid, planePx, spherePx, ownBall, holdAt,
     local, bandAt, coordAt, edgePoint, stepCoord, distCoord, lerpCoord,
-    ringTangentW, stepAnchoredHyp, stepAnchoredS2, stepAnchoredProj, slideBy,
+    roundBy, ringTangentW, stepAnchoredHyp, stepAnchoredS2, stepAnchoredProj, slideBy,
   };
 }

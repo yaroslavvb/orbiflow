@@ -14,6 +14,7 @@ import { newSlide, newTurn } from './play-ride.js';
 import { tiltOf } from './play-view.js';
 import { straightRim } from './chart-kinds.js';
 import { kinOf } from './play-ball.js';
+import { halfTurnOf } from './strip-level.js';
 
 export function createPlayStart({ deps, state, view, cusps, meters, isOn, canPlay, stopPlay, stillPicture, lineNow, lineOfPress, lineAsTold, riemannizeLine, applyUhpLeadToPlay, syncGo }) {
   const { playViewKey, playPoseSig, riemannViewOf, goSpeed } = view;
@@ -95,13 +96,13 @@ export function createPlayStart({ deps, state, view, cusps, meters, isOn, canPla
   function playAt(p, unit) {
     const found = deps.playable(p, unit);
     if (!found) return false;
-    const left = leftOf(found), hit = { ...found, total: found.total + left, left };
+    const m = deps.page.view.m, left = leftOf(found), hit = { ...found, total: found.total + left, left, ...(!left && m.kind === 'E' && deps.isFrieze(m) ? halfTurnOf(m.st.view, found.p) : null) };
     const sl = deps.getSkipLog();
     sl?.recordAction('play-gen');
     sl?.recordPlayControl?.();
     stillPicture('zoom');
     const dur = Math.min(PLAY.MS[3], PLAY.MS[0] + PLAY.MS[1] * (hit.kind === 'turn' ? hit.total / Math.PI : 0.25) + PLAY.MS[2] * hit.swing);
-    state.play = newTurn(hit, deps.page.view.m, dur);
+    state.play = newTurn(hit, m, dur);
     syncGo();
     deps.request();
     return true;

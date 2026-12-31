@@ -13,6 +13,7 @@ import { flipOf, mul, inv, tidy } from './hyp.js';
 import { tilesWithin } from './tile-walk.js';
 import { pan, restand, settle, whileNamed } from './model.js';
 import { modelOfEuclid } from './euclid-model.js';
+import { isStripLevel } from './euclidean.js';
 import { modelOf as modelOfFlat } from './flat.js';
 import { planeSublatticeVectors } from './plane-sublattice.js';
 
@@ -130,6 +131,8 @@ export function createPlayLaps({ deps }) {
     } else if (m.kind === 'E') {
       if (q.axis) { if (lapped) q.laps = Math.floor(q.done / q.len); }
       else if (q.spin && lapped) { q.laps = Math.floor(q.done / q.len); squareView(m); }
+      // (a strip that still goes level is no copy of itself a lap further on: strip-level.js)
+      else if (deps.isFrieze(m) && !isStripLevel(m.st.view)) return;
       else if (q.len > 0 && q.t) hopLaps(q, m);
       else if (!q.spin && !deps.isFrieze(m) && q.t) hopCells(q, m);
     }

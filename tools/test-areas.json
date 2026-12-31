@@ -737,6 +737,7 @@
     "src/stand-in.js": "pane",
     "src/stars-kept.js": "pane",
     "src/stream-ink.js": "fluid",
+    "src/strip-level.js": "motion",
     "src/stroke-round.js": "pane",
     "src/subtiling.js": "pane",
     "src/surface-alias.js": "sphere3d",
