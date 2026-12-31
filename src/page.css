@@ -139,8 +139,8 @@ html.no-topline .fps-row { display: none; }
 .print-opt[data-away="1"] { display: none; }
 .print-menu { position: absolute; right: 6px; bottom: calc(100% + 6px); z-index: 6; min-width: 224px; max-width: calc(100% - 12px); max-height: min(560px, calc(100dvh - 84px)); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 2px; padding: 5px; border: 1px solid var(--hairline); border-radius: 10px; background: var(--ground); color: var(--ink); box-shadow: 0 8px 28px rgba(0,0,0,0.16); }
 .print-menu > * { flex-shrink: 0; }
-/* (one that goes on below its foot goes out there: print-menu-place.js, marksRest) */
-.print-menu[data-goes-on]::after { content: ""; position: sticky; bottom: 0; z-index: 1; grid-column: 1 / -1; flex: none; height: 34px; margin-top: -36px; background: linear-gradient(transparent, var(--ground) 80%); pointer-events: none; }
+/* (one that goes on below its foot goes out there: print-menu-place.js, marksRest. A thing that sticks stops at the box's own padding, and a strip of the row that is cut stood under the fade: --foot is that padding, and a hair more) */
+.print-menu[data-goes-on]::after { content: ""; position: sticky; bottom: calc(-1px - var(--foot, 5px)); z-index: 1; grid-column: 1 / -1; flex: none; height: 34px; margin-top: -36px; background: linear-gradient(transparent, var(--ground) 80%); pointer-events: none; }
 .print-opt { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--ink); font-size: 14.5px; line-height: 1.25; font-weight: 500; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .print-pair { display: flex; align-items: stretch; gap: 0; flex: none; width: 100%; min-width: 0; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--hairline); overflow: hidden; }
 :where(.print-menu[data-all="1"]) .print-pair > .print-opt { border-radius: 0; }
@@ -313,7 +313,7 @@ html.no-topline .fps-row { display: none; }
   /* (the prints' list opens where the views' does, under the bar, and no more over the picture it is chosen for: a
      drawer of the page, or on the compact page a list over what is below. Three names to a line, then the Jets'
      sliders each get the whole width, so in the window of his Pixel 10 the whole of it stays compact and readable.) */
-  .print-menu { left: 0; right: 0; top: calc(100% + 6px); bottom: auto; min-width: 0; max-width: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-content: start; gap: 4px 6px; padding: 6px 8px; }
+  .print-menu { left: 0; right: 0; top: calc(100% + 6px); bottom: auto; min-width: 0; max-width: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-content: start; gap: 4px 6px; padding: 6px 8px; --foot: 6px; }
   .print-menu .print-opt { grid-column: span 2; justify-content: center; gap: 6px; padding: 4px 8px; border-radius: 8px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline); }
   .print-menu .print-opt:not([aria-checked="true"]) .print-chk { display: none; }
   .print-menu .print-opt[aria-checked="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
@@ -333,7 +333,7 @@ html.no-topline .fps-row { display: none; }
   /* (where so long a list would push the bar with its key up from under the finger, or go on past the window's foot, the names stand closer, as many to a row as have room; then the settings two to a row; and all of it lower in
      the lowest window alone: data-tight, print-menu-place.js. The one in front is told by its ground and its rim, and its tick stands in the corner) */
   .print-menu { --prints-forms: 3; }
-  .print-menu[data-tight] { grid-template-columns: repeat(auto-fit, minmax(74px, 1fr)); gap: 3px 4px; padding: 3px 8px; }
+  .print-menu[data-tight] { grid-template-columns: repeat(auto-fit, minmax(74px, 1fr)); gap: 3px 4px; padding: 3px 8px; --foot: 3px; }
   .print-menu[data-tight] .print-opt { position: relative; grid-column: auto !important; padding: 0 2px; gap: 4px; font-size: 14px; }
   .print-menu[data-tight="3"] .print-opt { min-height: 36px; }
   .print-menu[data-tight] .print-name { flex: 0 1 auto; }
@@ -359,7 +359,7 @@ html.no-topline .fps-row { display: none; }
   .print-rows > .jet-style { display: contents; }
   .print-rows > .jet-style > #jet-style-panel { order: 1; }
   .print-rows > #print-wells, .print-rows > .jet-style > #jet-style-toggle { order: 2; }
-  .print-rows > .jet-style > #jet-style-toggle { border-top: 1px solid var(--hairline); border-radius: 0; }
+  .print-menu:not([data-tight]) .print-rows > .jet-style > #jet-style-toggle { border-top: 1px solid var(--hairline); border-radius: 0; }
 }
 
 .win-bar .btn-icon:disabled { opacity: 0.4; cursor: default; }

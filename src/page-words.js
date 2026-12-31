@@ -149,7 +149,8 @@ export function createPageWords({ page, ask, parts, dom: { $, iosGuest, cutBtnEl
   }
   /**
    * The line has as many of its sentences as there is room for, and all of each. The phone's compact page has two lines for it (page.css, html.toy .status), and on every second surface it broke off there in the middle of a sentence, until
-   * Wed 30 Dec 2026. What has no room there is in the surface's (i) card (about-html.js, cutOn).
+   * Wed 30 Dec 2026. How the surface comes apart, which has no room there, is in its (i) card (about-html.js, cutOn). Two others go: that three features are rigid, which the sentence before
+   * it says already, and whose the cards' numbers are.
    */
   function fitLine() {
     if (!status) return;
