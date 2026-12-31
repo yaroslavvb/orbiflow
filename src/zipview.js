@@ -156,6 +156,8 @@ export function createZipView(els, { isDark = () => false, figurePlace = undefin
   let auto = false, restTimer = 0;
   // (making: what the patch's first picture still waits for (comeUp), under the Surface's own figure; goesOn: the key's play then begins;  gone: that figure has given way to it, and is out of sight)
   let making = null, goesOn = false, gone = false;
+  /** How much of the patch is seen, 0 to 1. */
+  const patchSeen = () => (!els.stageEl || els.stageEl.style.opacity === '' ? 1 : Number(els.stageEl.style.opacity));
   /** A hand asks for the patch: what is still being made for it is waited for. Is there one? */
   const up = () => { making?.now(); return open && !!all; };
   /** How long one picture takes to give way to the other in the box, ms. */
@@ -742,9 +744,9 @@ export function createZipView(els, { isDark = () => false, figurePlace = undefin
   /**
    * The patch's first picture, a piece a frame (guesthelp.js, inTurns) while the Surface's own figure stands there: the stage
    * with its renderer, whose programs the card makes all at once in its own time, and when they are made the patch, which the
-   * figure gives way to. was: another patch stands there; asked: when the press was.
+   * figure gives way to. was: another patch stands there; asked: when the press was; from: how much of it is there already, for it was on its way out.
    */
-  function* comeUp(was, asked) {
+  function* comeUp(was, asked, from) {
     ensureStage();
     let now = yield;
     while (!stage.R.ready(now)) now = (yield) || performance.now() - asked > PROGRAMS_WITHIN_MS;
@@ -761,7 +763,7 @@ export function createZipView(els, { isDark = () => false, figurePlace = undefin
     lieUnder(stage.R.ok);
     if (was) fade([{ els: under, from: 0, to: 0 }], 0);
     // (and once it has gone the page hears of it, and takes the print off it: covers)
-    else endFade = fade([{ els: [els.stageEl], from: 0, to: 1 }, { els: under, from: 1, to: 0 }], stage.R.reducedMotion ? 0 : SWAP_MS, () => { endFade = null; gone = true; if (open) onChange(); });
+    else endFade = fade([{ els: [els.stageEl], from, to: 1 }, { els: under, from: 1 - from, to: 0 }], stage.R.reducedMotion ? 0 : SWAP_MS, () => { endFade = null; gone = true; if (open) onChange(); });
     if (goesOn) toggle();
   }
 
@@ -807,6 +809,7 @@ export function createZipView(els, { isDark = () => false, figurePlace = undefin
       pcs = piecesOf(patch); lay = pcs ? layoutOf(pcs, 1) : null; T = pcs ? pcs.steps.length : 0;
       rows = new Map(); shown = null; held = false; want = null; drawn = '';
       place(from0 ?? 0);
+      const much = closing ? patchSeen() : 0;
       if (endFade) { endFade(); endFade = null; }
       els.root.hidden = false; open = true; closing = false;
       if (!was && els.stageEl) els.stageEl.style.opacity = '0';   // (its name stands on the ground there, and comes up with the patch)
@@ -817,7 +820,7 @@ export function createZipView(els, { isDark = () => false, figurePlace = undefin
       if (els.range) els.range.max = String(Math.max(1, N()));
       measure();
       ticks();
-      making = inTurns(comeUp(was, performance.now()));
+      making = inTurns(comeUp(was, performance.now(), stage?.R.ready() ? much : 0));
       if (from0 !== null || stage?.R.ready()) making.now(); else panel();
       try { els.next.focus({ preventScroll: true }); } catch { /* an older browser: no matter */ }
     },
@@ -838,13 +841,14 @@ export function createZipView(els, { isDark = () => false, figurePlace = undefin
       if (els.host && els.host.dataset.guest === 'zip') delete els.host.dataset.guest;
       if (els.bar && els.bar.dataset.guest === 'zip') delete els.bar.dataset.guest;
       if (els.key) els.key.setAttribute('aria-pressed', 'false');
-      // (the Surface's figure comes back as the patch goes; the strip goes at once)
+      // (the Surface's figure comes back as the patch goes; the strip goes at once. Turned back on its way in the patch goes from where it is: it was all there for one picture first, however little had come)
+      const much = endFade ? patchSeen() : 1;
       if (endFade) { endFade(); endFade = null; }
       const under = (!stage || stage.R.ok ? els.under || [] : []).filter(Boolean), shut = () => { endFade = null; closing = false; if (open) return; activeMarks = null; activeCones = null; placeMarks(); els.root.hidden = true; delete els.root.dataset.closing; if (els.stageEl) els.stageEl.style.opacity = ''; };
       lieUnder(false);
       closing = true;
       els.root.dataset.closing = '1';
-      endFade = fade([{ els: [els.stageEl], from: 1, to: 0 }, { els: under, from: 0, to: 1 }], now || !stage || stage.R.reducedMotion ? 0 : SWAP_MS, shut);
+      endFade = fade([{ els: [els.stageEl], from: much, to: 0 }, { els: under, from: 1 - much, to: 1 }], now || !stage || stage.R.reducedMotion ? 0 : SWAP_MS, shut);
       onChange();
       if (focus && back && typeof back.focus === 'function') { try { back.focus({ preventScroll: true }); } catch { /* no matter */ } }
     },
@@ -855,7 +859,7 @@ export function createZipView(els, { isDark = () => false, figurePlace = undefin
      * to the next, and that one faded) */
     covers: () => open && gone,
     /** How much of the figure stands there again while the patch goes, 0 to 1 (Unfold, which has come in its place, says how much of it is seen as well, and by this as much) */
-    uncovered: () => (closing ? 1 - (els.stageEl.style.opacity === '' ? 1 : Number(els.stageEl.style.opacity)) : 1),
+    uncovered: () => (closing ? 1 - patchSeen() : 1),
     /** Is something under way: the patch that comes, a step, a play, a hand on the rail? */
     busy: () => !!making || playing() || held,
     /** How many steps are done, and how far the next one has come, to a thousandth (the address says it). */
