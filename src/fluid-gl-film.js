@@ -67,8 +67,8 @@ export function installFilm(ctx) {
 
   // ---- the ink that the fluid carries by itself, while nobody sees it
 
-  // (whether the last frame had all of its ink from the film; whether anything has rested since it was new; and whether the piece's own ink has)
-  let isAlone = false, hasRested = false, isInkOld = false;
+  // (how much of a film the last frame showed, 1: all of its ink was from that; whether anything has rested since it was new; and whether the piece's own ink has)
+  let shown = 0, hasRested = false, isInkOld = false;
   /** The window of finer ink that a piece of this kind has, if it is made. */
   const windowNow = () => ({ E: ctx.zoomGL, H: ctx.hypZoomGL, S: ctx.sphereZoomGL })[ctx.currentDomain?.kind] || null;
   /** Is there one that shows its own ink all the same, for it cannot show the film? That is fed from the piece's. */
@@ -118,8 +118,8 @@ export function installFilm(ctx) {
       const t = turnGain > 0 ? turnNow() : null, { sparks } = ctx, flat = ctx.currentDomain?.kind !== 'S';
       if (t) turnPicture = turnGL.show(ctx, t, ctx.currentDomain, { need, near, fine, isWindowed, own: flat ? ctx.shownDye() : null, stars: flat ? sparks.ink : null, shine: sparks.inkGain });
       if (t && !turnPicture) givenBack(t);
-      isAlone = !!turnPicture && turnGain >= 1;
-      if (ctx.unseen && !isAlone) renewInks();
+      shown = turnPicture ? turnGain : 0;
+      if (ctx.unseen && shown < 1) renewInks();
       return turnPicture;
     },
     /**
@@ -168,10 +168,11 @@ export function installFilm(ctx) {
      * laptop two fifths.
      */
     readUnseen(isFrame = false) {
-      const d = ctx.currentDomain, t = turnGL && turnGain >= 1 && !ctx.multiscale && !ctx.dyeOnly ? turnNow() : null, isWhole = !!t && (isFrame ? turnGL.hasBoth(ctx, t, d) : isAlone && turnGL.goesOn(ctx, t, d));
+      const d = ctx.currentDomain, t = turnGL && turnGain >= 1 && !ctx.multiscale && !ctx.dyeOnly ? turnNow() : null, isWhole = !!t && (isFrame ? turnGL.hasBoth(ctx, t, d) : shown >= 1 && turnGL.goesOn(ctx, t, d));
       if (!isWhole) { renewInks(); return; }
       ctx.unseen = hasRested = true;
-      windowNow()?.setUnseen(true);
+      // (where the last frame had nothing of a film, all of it comes in this one)
+      windowNow()?.setUnseen(true, isFrame && !shown);
       if (isFed(windowNow())) renewInk();
     },
     /** In a step: does the piece's own ink rest in it? Not where a cusp is fed from it, up which the fluid's own is what is seen, nor where a window is. */
@@ -184,7 +185,7 @@ export function installFilm(ctx) {
      */
     filmComes: () => ctx.unseen || !!turnGL?.isKnown() || (ctx.rendersSinceDomain < 20 && ctx.turnWanted() && !turnGL?.hasBegun()),
     /** All ink is gone, and what comes is another's: there is nothing old. */
-    forgetOldInk() { ctx.unseen = isAlone = hasRested = isInkOld = false; },
+    forgetOldInk() { ctx.unseen = hasRested = isInkOld = false; shown = 0; },
     /** How many texels a side the picture of a hyperbolic piece has that is shown: as many as the fluid's own ink, or a film's, which may have fewer (plan-film.js, shownSides). */
     shownSide: () => (ctx.slid?.ink || turnPicture)?.w || ctx.texSide(ctx.DYE_RES),
     /**

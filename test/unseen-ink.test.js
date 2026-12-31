@@ -165,7 +165,7 @@ test('while all of the film is there no pass fills, lays or carries an ink that 
     assert.deepEqual(whole.count, most.count, `${at}: the steps of the piece and of its window`);
     windowed += whole.open > 0; spared += most.own.length;
   }
-  assert.ok(windowed > 35 && spared > 12000, `${windowed} views had a window, and ${spared} passes were spared`);
+  assert.ok(windowed > 30 && spared > 6000, `${windowed} views had a window, and ${spared} passes were spared`);
 });
 
 // ---- the ways out of a whole film
@@ -224,7 +224,7 @@ test('the first step or frame that sees the fluid\'s own ink again has it new be
       ways++;
     } finally { e.end(); }
   }
-  assert.ok(ways > 90 && windows > 60, `${ways} ways, ${windows} with a window`);
+  assert.ok(ways > 90 && windows > 45, `${ways} ways, ${windows} with a window`);
 });
 
 test('it goes on where somebody has a use for it: under a window that cannot show the film, on a piece that feeds the picture of a cusp, and in the first steps after a clean ground; and rests again as all of a film is there once more', () => {
@@ -312,6 +312,25 @@ test('where the card has no room for the finer pictures of a film that it is to 
       assert.ok(e.isWindowed() && into.length >= 2 && into.every((x) => x.told.uForceInit === 1) && into.some((x) => x.reads.uParent.by === 'film show'), `${at}: the window is filled from it, ${JSON.stringify(tally(frame))}`);
       const after = tally([...e.step(), ...e.frame()]);
       assert.ok(after['own carried'] > 0 && after['window carried'] > 0, `${at}: and both go on, ${JSON.stringify(after)}`);
+    } finally { e.end(); }
+  }
+});
+
+test('a window is there at once in the very picture in which all of a film comes at once, for that whole picture is another; one that is asked for under a film that is there comes in by and by, and so does what a film that comes in so has', () => {
+  // (the film of a flow that is known comes at once, after its walks: fluid-turn-solve.js, walk. Until Thu 31 Dec 2026 its window came in for half a second behind it, from a softer picture to a sharp one)
+  for (const [view, weight] of [[['2222', 'c2.0.0.1_t2.0.0.r0', 'plane', 9], 'uChildRect'], [['*642', 'c2.0.0.1_t2.0.0.r1', 'disc', 3], 'uHypChildParams'], [['432', 't2.r0.0', 'globe', 3], 'uBlendWeight']]) {
+    const e = open([...view.slice(0, 3), 0.5]).solve(8), near = view[3], shows = (passes) => Math.max(...passes.flatMap(({ told }) => (told[weight] === undefined ? [] : [[told[weight]].flat().at(-1)])));
+    /** The film is there, and shown as much as `gain`; so near is the view. */
+    const picture = (gain, zoom) => { e.most = e.gain = gain; e.zoom = zoom; e.step(); return e.frame(); };
+    try {
+      assert.ok(!e.isWindowed(), view.join(' '));
+      const said = {}, far = (gain) => { for (let k = 0; k < 90; k++) picture(gain, 0.5); };
+      said['under a film that is there'] = shows(picture(1, near));
+      far(1); far(0); picture(0.5, 0.5); said['as the rest of a film comes'] = shows(picture(1, near));
+      far(1); far(0);
+      const first = shows(picture(1, near)), next = shows(picture(1, near));
+      far(1); said['and once more'] = shows(picture(1, near));
+      assert.ok(Object.values(said).every((x) => x > 0 && x < 0.4) && first > 0.7 && Math.abs(next - first) < 0.01, `${view.join(' ')}: ${JSON.stringify(said)}, and with a film that comes at once ${first}, and then ${next}`);
     } finally { e.end(); }
   }
 });

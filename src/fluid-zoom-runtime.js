@@ -225,7 +225,7 @@ function createZoomTargets(gl, { simRes, dyeRes, velFmt, dyeFmt, scalarFmt, mult
  */
 function createZoomPrograms(gl, {
   label, coreFsList, getSplatFsList, staggered = false, splatBudget = 2, queueSplatEarly = false, requireReadyForSplat = true,
-  onAssignCore, onAssignSplat, onSplatReady, makeNextTarget, mayBegin = () => true, mayComeAhead = () => true, firstDraws = null, forFilm = 0,
+  onAssignCore, onAssignSplat, onSplatReady, makeNextTarget, mayBegin = () => true, mayComeAhead = () => true, firstDraws = null, isMetBefore = () => false, forFilm = 0,
 }) {
   const parallelExt = parallelCompileOf(gl);
   const hasParallelCompile = !!parallelExt;
@@ -361,6 +361,10 @@ function createZoomPrograms(gl, {
 
   const isReady = () => ready && drawn;
 
+  let met = null;
+  /** Did the card make all of them on an earlier visit, so that they take next to nothing now? */
+  const isMet = () => (met ??= [...coreFsList, ...getSplatFsList()].every((src) => isMetBefore(specOf(src))));
+
   /** A step towards what a film alone is shown with: one of its programs begun or linked, or a picture or two made. False: it is there, or the card will not have it. */
   function warmForFilm() {
     if (standing || failed) return false;
@@ -422,7 +426,7 @@ function createZoomPrograms(gl, {
   if (!hasParallelCompile && !staggered) finalizeBatch(false);
 
   return {
-    hasParallelCompile, startBatch, linkCompiledItem, drawnFirst, mayBegin, pollReady, warmStep, warmForFilm, ensureSplatProgs, isReady,
+    hasParallelCompile, startBatch, linkCompiledItem, drawnFirst, mayBegin, pollReady, warmStep, warmForFilm, ensureSplatProgs, isReady, isMet,
     stands: () => standing, splatFailed: () => splatFailed || failed,
     dispose(extraPrograms) {
       gone = true;
@@ -444,10 +448,10 @@ export function createZoomRuntime(gl, { emptyVao = null, perf = null, ...spec })
   let lastFbo = null;
   const targets = createZoomTargets(gl, spec);
   const programs = createZoomPrograms(gl, { ...spec, makeNextTarget: targets.makeNext });
-  const { hasParallelCompile, startBatch, linkCompiledItem, drawnFirst, mayBegin, pollReady, warmStep, warmForFilm, ensureSplatProgs, isReady, stands, splatFailed } = programs;
+  const { hasParallelCompile, startBatch, linkCompiledItem, drawnFirst, mayBegin, pollReady, warmStep, warmForFilm, ensureSplatProgs, isReady, isMet, stands, splatFailed } = programs;
   const { getDyeRes, getDyeSize, getSimSize, getFbos, releaseSpareDye, spareDye } = targets;
   return {
-    vao, hasParallelCompile, startBatch, linkCompiledItem, drawnFirst, mayBegin, pollReady, warmStep, warmForFilm, ensureSplatProgs, isReady, stands, splatFailed,
+    vao, hasParallelCompile, startBatch, linkCompiledItem, drawnFirst, mayBegin, pollReady, warmStep, warmForFilm, ensureSplatProgs, isReady, isMet, stands, splatFailed,
     getDyeRes, getDyeSize, getSimSize, getFbos, releaseSpareDye, spareDye,
     setPerf(p) { perfHooks = p || null; },
     getLastFbo: () => lastFbo,
