@@ -17,6 +17,7 @@ import { inv3 } from '../src/gl-math.js';
 import { SHARP } from '../src/fine-pictures.js';
 import { planOf } from '../src/flat-coat.js';
 import { createPrintMeter } from '../src/fidelity-printed.js';
+import { createTorusMeter } from '../src/fidelity-torus.js';
 
 /** The shapes of the plane that have a Length, and the others. */
 const LONG = ['o', '2222', 'xx', '*x', '**', '*2222', '22*', '22x', '2*22'], REST = ['333', '442', '632', '*333', '*442', '*632', '4*2', '3*3', 'ii', 'ix', 'i*', '*ii', '22i', '2*i', '*22i'];
@@ -133,6 +134,24 @@ test('at rest no px of it lies over more of the screen than a sharp picture\'s d
   assert.ok(soft('*2222', 5).every((v) => v < 1.5), `∗2222 at 5: ${soft('*2222', 5).map((v) => v.toFixed(2))}`);
 });
 
+test('the card is given no more px than were painted, and by those the page\'s top line says of a long donut what it is', (t) => {
+  // (the donut at a Length of 5 has twelve parts round its long circle, which make 1900 px there on his laptop, where the shape shows 5000. Laid 5000 px high all the same it took 43 MB of the card for what fits into 19, and by them the top line said
+  // 1.2 px of the screen to one of the print, "sharp", where there were three. Thu 31 Dec 2026, before it was live)
+  const go = clockOf(t); let bound = 0;
+  for (const card of ['desktop_high', 'tablet_high']) for (const k of [...LONG, ...REST]) for (const len of LONG.includes(k) ? [null, 3, 5] : [null]) {
+    const s = stand(k, { len, card }); go(60); if (!s.coat().on) continue;
+    // (over so many px of what is laid one of what was painted is drawn, along it and down)
+    const { wide, high, parts: [{ to: [a, b, c, d] }] } = s.told.worn, over = [Math.hypot(a, c), Math.hypot(b, d)];
+    assert.ok(over.every((v) => v < 1.02), `${k} at ${len ?? 'home'}, ${wide} by ${high}: one px that was painted lies over ${over.map((v) => v.toFixed(2))}`);
+    if (over.some((v) => v > 0.98)) bound++;
+  }
+  assert.ok(bound >= 4, `${bound} that have all that were painted`);
+  // (as large on the screen as the one picture is there: 1024 px in a figure of 450, as on his laptop 2048 in one of 900)
+  const s = stand('o', { len: 5, figure: 450 }); go(60); const { wide, high, soft } = s.told.worn, scale = 0.8, vp = [scale, 0, 0, 0, 0, scale, 0, 0, 0, 0, -0.05, 0, 0, 0, 0, 1], says = createTorusMeter(8)({ vp, width: wide, height: high }, 1000, 1000);
+  assert.ok(wide * high < 0.9e6 && soft > 2.4 && soft < 3.4, `${wide} by ${high}, ${soft}`);
+  assert.ok(says.ppt > 1.6, `the top line says ${says.ppt.toFixed(2)} of a picture with ${soft.toFixed(2)} px of the screen to one of its own`);
+});
+
 test('it comes a moment after the last move, a part in each turn of the page, and goes as soon as the print is painted anew: under a slider the shape has the one picture, as ever', (t) => {
   const go = clockOf(t), s = stand('*2222', { len: 5 }), parts = () => s.told.parts.length;
   go(10); assert.equal(parts(), 0, 'not before the page has stood still');
@@ -196,6 +215,17 @@ test('the shape opens from the picture that it has, a print that runs and one th
   for (const [k, how] of [['*2222', { figure: 430 }], ['*22i', { figure: 430 }], ['*333', { figure: 430 }]]) { const x = stand(k, how); go(60); assert.ok(!x.coat().on && x.told.parts.length === 0, `${k}: ${JSON.stringify(x.coat())}`); }
   // (and the shapes of the hyperbolic plane and the balls have their own)
   for (const k of ['oo', '332']) { const x = stand(k); go(30); assert.ok(!x.coat().on, k); }
+});
+
+test('a shape that was opened before it was sharp is sharp once it has been shut, though no picture comes with that', (t) => {
+  // (the donut and the strip of ∗∗ wear one picture closed and open. Opened by a link half way and shut, they stayed soft for good: Thu 31 Dec 2026, before it was live)
+  const go = clockOf(t);
+  for (const k of ['o', '**', '2222', '*2222', 'ii']) {
+    const s = stand(k, { len: LONG.includes(k) ? 4 : null }), { print, told } = s;
+    print.unfold({ t: 1, tile: 0 }); print.paint(true); go(3); for (const u of [0.8, 0.4, 0]) { print.unfold({ t: u, tile: 0 }); print.paint(true); go(4); } go(60); assert.ok(!s.coat().on, `${k}: none while it is open`);
+    for (const u of [0.4, 0.8]) { print.unfold({ t: u, tile: 0 }); go(2); }
+    const { tiles } = told; print.unfold(null); go(60); assert.ok(s.coat().on && told.worn && told.tiles === tiles, `${k}: ${JSON.stringify(s.coat())}`);
+  }
 });
 
 test('brought so much nearer it is painted finer, and until that is there it wears the one before; and one that has all it may have is not painted again', (t) => {

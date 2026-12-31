@@ -21,7 +21,9 @@ import { openShape, makeSome } from '../src/open-unfold.js';
 import { REACHES, outOfOpen, strandsOnRims } from '../src/strand-rails.js';
 
 const TH = { front: [0.42, 0.74, 0.7], back: [0.88, 0.78, 0.52], ink: [0.93, 0.93, 0.95], hi: [1, 0.84, 0.25], cut: [0.2, 0.7, 0.7], mirror: [0.9, 0.2, 0.2] };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0), off = (a, b) => Math.hypot(...sub(a, b));
+const unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); };
 const at3 = (list, i) => [list[3 * i], list[3 * i + 1], list[3 * i + 2]];
 
 /** A closed shape that has a mirror: its record, its sheet's points where it stands, its rims, and the weave on it. */
@@ -33,7 +35,10 @@ function shapeOf(k, change = null) {
   if (!W) return null;
   const world = (p) => [0, 1, 2].map((i) => r[i] * p[0] + u[i] * p[1] + e[i] * p[2]);
   const strands = { W, along: (x, y) => classAlong(m, W, x, y), much: (c) => (W.bands ? 1 : bandOf(W, c).half / W.W0) };
-  return { k, m, record, W, uv, tri, strands, place: (i) => world(at3(pos, i)), rims: record.rails ?? record.brims.map((points) => ({ points: points.map(world), closed: true })), sheet: { kappa: record.kappa ?? 0, home: record.home, uv, tri } };
+  const rims = record.rails ?? record.brims.map((points) => ({ points: points.map(world), closed: true }));
+  // (corners: where a rim turns)
+  const turns = (p, q, w) => { const a = sub(q, p), b = sub(w, q); return dot(a, b) < 0.9 * Math.hypot(...a) * Math.hypot(...b); }, corners = rims.flatMap(({ points: l, closed }) => l.filter((q, i) => (closed || (i && i < l.length - 1)) && turns(l.at(i - 1), q, l[(i + 1) % l.length])));
+  return { k, m, record, W, uv, tri, strands, rims, corners, world, place: (i) => world(at3(pos, i)), sheet: { kappa: record.kappa ?? 0, home: record.home, uv, tri } };
 }
 const ALL = precoded().filter((k) => k.includes('*')).map((k) => shapeOf(k)).filter(Boolean);
 
@@ -63,7 +68,7 @@ function railsLaid(record, beside) {
   const { pverts: P } = fig;
   let first = Infinity; for (let i = fig.linesFrom; i < fig.pi; i++) first = Math.min(first, fig.pidx[i]);
   for (let i = first; i + 8 <= fig.pn; i += 8) { const c = [0, 0, 0]; for (let j = 0; j < 8; j++) for (let d = 0; d < 3; d++) c[d] += P[12 * (i + j) + d] / 8; rings.push(c); }
-  return { rings, all: P.slice(0, 12 * fig.pn) };
+  return { rings, all: P.slice(0, 12 * fig.pn), idx: fig.pidx.slice(0, fig.pi) };
 }
 
 /** The border along the rims, stretch by stretch: { p, q, mid, runs }: does a strand run there? (Not the few that are shorter than a sixth of the rail, nor those that run across it, where the sheet was cut or has a step) */
@@ -83,14 +88,15 @@ function rimOf(s) {
   return out;
 }
 
-const STEPPED = new Set(['2*2', '2*3']);
+/** (the rims of 2∗2 and 2∗3 have a step opposite their corner, and the rail with them: there it crosses from the one side to the other. And at the very corner of 3∗3 it is a tenth farther off, over a third of its own half) */
+const AMISS = { '2*2': 4, '2*3': 4, '3*3': 2 };
 test('along every mirror on which a strand runs the rail lies beside the sheet, and touches it', () => {
   const said = [], has = [];
   let edges = 0;
   for (const s of ALL) {
     const on = strandsOnRims(s.sheet, s.strands), rim = rimOf(s), bare = rim.filter(({ runs }) => !runs);
-    // (beside a side that has none the other's rail lies over the sheet, and that has its end there)
-    const its = rim.filter(({ runs, mid }) => runs && !bare.some(({ p, q }) => fromStretch(mid, p, q) < 2.5 * RAIL));
+    // (beside a side that has none the other's rail lies over the sheet, and that has its end there; and on ∗22∗ it goes over to that by and by: below)
+    const its = rim.filter(({ runs, mid }) => runs && !bare.some(({ p, q }) => fromStretch(mid, p, q) < (s.k === '*22*' ? 11 : 2.5) * RAIL));
     if (!its.length) continue;
     has.push(s.k); edges += its.length;
     if (!on) { said.push(`${s.k}: the rail lies over the strands`); continue; }
@@ -98,15 +104,52 @@ test('along every mirror on which a strand runs the rail lies beside the sheet, 
     const amiss = its.filter(({ mid }) => {
       // (how far the middle of the rail is from the edge there: nearer than its own half it covers some of the strand, and farther off there is a gap)
       let far = Infinity; for (let i = 1; i < rings.length; i++) if (off(rings[i - 1], rings[i]) < 0.3) far = Math.min(far, fromStretch(mid, rings[i - 1], rings[i]));
-      return !(far > 0.85 * RAIL && far < 1.3 * RAIL);
+      // (at a corner the tube is thinner across either side, and stands as much nearer: by a quarter at the most, on ∗442)
+      return !(far > 0.7 * RAIL && far < 1.01 * RAIL);
     });
-    // (the rims of 2∗2 and 2∗3 have a step opposite their corner, and the rail with them: there it crosses from the one side to the other)
-    if (amiss.length > (STEPPED.has(s.k) ? 4 : 0)) said.push(`${s.k}: the rail lies over the sheet, or off it, along ${amiss.length} of ${its.length} edges, the first ${amiss[0].a}-${amiss[0].b}`);
+    if (amiss.length > (AMISS[s.k] ?? 0)) said.push(`${s.k}: the rail lies over the sheet, or off it, along ${amiss.length} of ${its.length} edges, the first ${amiss[0].a}-${amiss[0].b}`);
   }
   assert.deepEqual(said, []);
   // (the count is told, that the class is not found empty one day)
   assert.ok(has.length >= 40 && edges > 2500, `${has.length} surfaces, ${edges} edges`);
   for (const k of ['*332', '*222', '3*2', '2*2', '2*3', '*22', '*33', '*', '*223', '*225', '*226', '*532', '*432', '*22*', '*2223', '*2225', '*22222', '**', '*x']) assert.ok(has.includes(k), k);
+});
+
+test('and no ground is seen between the two, along the sides and at the corners: beside the edge there is the sheet or the rail', () => {
+  // (looked at straight onto the sheet, a tenth of the rail's half beside its edge to all sides. Until Thu 31 Dec 2026, before it was live, white slivers lay there by day at the corners of ∗2222, ∗332, ∗632 and ∗442, for the tube is no thicker at a
+  // corner than elsewhere and stood farther off there, and hairs of white along ∗×: 2,600 of these 32,000 places, on 37 shapes)
+  const seen = [], BY = 0.1 * RAIL, ways = Array.from({ length: 8 }, (_, j) => [BY * Math.cos((j * Math.PI) / 4), BY * Math.sin((j * Math.PI) / 4)]);
+  let places = 0;
+  for (const s of ALL) {
+    const on = strandsOnRims(s.sheet, s.strands), rim = rimOf(s).filter(({ runs }) => runs); if (!on || !rim.length) continue;
+    const { all, idx } = railsLaid(s.record, on), { norm } = s.record.mesh.at(1), n = idx.length / 3, step = Math.max(1, Math.floor(rim.length / 24)), P = (i, d) => all[12 * i + d];
+    let bare = 0, asked = 0;
+    // (every so many of the edges, and all of them near a corner)
+    for (const { p, q, mid, a } of rim.filter(({ mid }, i) => i % step === 0 || s.corners.some((c) => off(c, mid) < 3 * RAIL))) {
+      const N = unit(s.world(at3(norm, a))), U = unit(cross(N, Math.abs(N[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0])), V = cross(N, U), near = 0.5 * off(p, q) + 2 * RAIL, flat = [];
+      // (the triangles there, as one sees them from straight above: their corners by U and V, and how high they lie)
+      for (let t = 0; t < n; t++) {
+        const c = [0, 0, 0, 0, 0, 0, 0, 0, 0]; let least = Infinity;
+        for (let j = 0; j < 3; j++) { const i = idx[3 * t + j], x = P(i, 0) - mid[0], y = P(i, 1) - mid[1], z = P(i, 2) - mid[2]; c[3 * j] = x * U[0] + y * U[1] + z * U[2]; c[3 * j + 1] = x * V[0] + y * V[1] + z * V[2]; c[3 * j + 2] = x * N[0] + y * N[1] + z * N[2]; least = Math.min(least, Math.hypot(x, y, z)); }
+        if (least < near + 4 * RAIL && Math.min(Math.abs(c[2]), Math.abs(c[5]), Math.abs(c[8])) < 0.12) flat.push(c);
+      }
+      const isOver = (x, y) => flat.some((c) => { const e = (i, j) => (c[j] - c[i]) * (y - c[i + 1]) - (c[j + 1] - c[i + 1]) * (x - c[i]), f = e(0, 3), g = e(3, 6), h = e(6, 0); return (f >= -1e-12 && g >= -1e-12 && h >= -1e-12) || (f <= 1e-12 && g <= 1e-12 && h <= 1e-12); });
+      for (const at of [0, 0.1, 0.5]) { const w = p.map((v, i) => v + at * (q[i] - v) - mid[i]), x = dot(w, U), y = dot(w, V); for (const [c, d] of ways) { asked++; if (!isOver(x + c, y + d)) bare++; } }
+    }
+    places += asked;
+    // (a few there are at the far end of a strip, where the rail runs out with the sheet, and at the steps in the rims of 2∗2 and 2∗3)
+    if (bare > 0.006 * asked) seen.push(`${s.k}: ground at ${bare} of ${asked} places beside a rail`);
+  }
+  assert.deepEqual(seen, []); assert.ok(places > 25000, `${places}`);
+});
+
+test('where a rim goes on nearly straight behind a corner, and has a strand on the one side alone, the rail goes over from beside the edge to over it by and by', () => {
+  // (the two corners on the upper rim of ∗22∗, of 148 degrees. At a stroke the rail stepped aside there by its own half, like one that is broken: Thu 31 Dec 2026, before it was live)
+  const s = shapeOf('*22*'), { rings } = railsLaid(s.record, strandsOnRims(s.sheet, s.strands)), turn = (a, b) => (Math.acos(Math.max(-1, Math.min(1, dot(unit(a), unit(b))))) * 180) / Math.PI;
+  // (and not the lowest place of the side with the strand, between the two: it turns there as the rim does)
+  const joints = s.corners.filter((c) => { const near = rimOf(s).filter(({ mid }) => off(mid, c) < 1.2 * RAIL); return near.some(({ runs }) => runs) && near.some(({ runs }) => !runs); });
+  const its = joints.map((c) => Math.max(...rings.flatMap((q, i) => (i > 1 && off(rings[i - 1], c) < 2.5 * RAIL ? [turn(sub(rings[i - 1], rings[i - 2]), sub(q, rings[i - 1]))] : []))));
+  assert.ok(its.length === 2 && its.every((v) => v > 25 && v < 40), `it turns by ${its.map((v) => v.toFixed(0))} degrees`);
 });
 
 test('along a mirror on which none runs no rail has moved', () => {

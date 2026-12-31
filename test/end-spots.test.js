@@ -23,6 +23,10 @@ import { createPageBody } from '../src/page-body.js';
 import { createPageSurfaceViews } from '../src/page-surface-views.js';
 import { HOME_EYE } from '../src/round-plate.js';
 import { axesOf, viewOf } from '../src/turn.js';
+import { strandsOnRims } from '../src/strand-rails.js';
+import { classAlong } from '../src/weave.js';
+import { weaveOn } from '../src/page-weave.js';
+import { wovenOn } from '../src/weave-copies.js';
 import { swapGlobals } from './_dom.js';
 
 /** The catalogue, and one of each kind that only a typed name opens. */
@@ -138,6 +142,26 @@ test('an end that is chosen is lit along its line, and no other is; with none ch
   }
 });
 
+test('and what is lit is seen: where a mirror runs out with its shape the light goes as the rail under it does, and is not gone from one end to the other', () => {
+  // (the light of a line is told at each of its points how much of it there is, and the mirror of ∗• had two of them alone, at its two ends, where there is nothing left of either: a press on its key lit not one px in a print, until Thu 31 Dec
+  // 2026, before it was live)
+  let most = 0;
+  for (const k of CLASS) {
+    const shape = shown(k); if (figureOf(shape.m) || !shape.record) continue;
+    for (const x of shape.feats) {
+      const on = keyOf(x.end), fig = mesh(shape, on), P = fig.pverts, rings = []; let whole = 0, left = 0;
+      for (let i = 0; i < fig.pn; i++) if (TH.hi.every((v, c) => Math.abs(P[12 * i + 6 + c] - v) < 1e-5)) rings.push(i);
+      if (!rings.length) continue;                                            // (a point, whose name alone is lit)
+      // (eight points to each ring of a line: how much there is of it from one to the next)
+      const at = (i) => [0, 1, 2].map((c) => (P[12 * i + c] + P[12 * (i + 4) + c]) / 2);
+      for (let j = 8; j < rings.length; j += 8) { const a = rings[j - 8], b = rings[j], long = off(at(a), at(b)); if (b - a !== 8 || long > 1.2) continue; whole += long; left += (long * (P[12 * a + 9] + P[12 * b + 9])) / 2; }
+      assert.ok(whole > 0 && left > 0.6 * whole, `${k}: ${x.name} is lit over ${((100 * left) / (whole || 1)).toFixed(0)} hundredths of its line`);
+      most++;
+    }
+  }
+  assert.ok(most > 30, `${most} ends`);
+});
+
 /** Where the lines `lines` of the pattern, { x, y, tx, ty } and each slid along by all that repeats it, run on the mesh, in the stage's world: the places at which they cross its edges, and its points that lie on them. */
 function onMesh(record, { r, u, e }, place, lines, slides) {
   const { pos, tri } = record.mesh.at(1), n = pos.length / 3, P = Array.from({ length: n }, (_, i) => place(i)), out = [], world = (i) => [0, 1, 2].map((c) => r[c] * pos[3 * i] + u[c] * pos[3 * i + 1] + e[c] * pos[3 * i + 2]);
@@ -200,6 +224,36 @@ test('a tap on the rim, or beside it by a finger\'s width, is the end wherever t
   assert.ok(taps > 900 && hid > 60, `${taps} places of rims that are seen, ${hid} that are not`);
 });
 
+test('a click anywhere on the red of a rail is its mirror, in the Weave too, where the rail stands beside its line, and on a shape that has been brought nearer', () => {
+  // (by its line alone, 14 px about that, up to a third of the rail was dead to a click in the Weave on his laptop, and three times nearer up to three fifths of it in any print. Thu 31 Dec 2026, before it was live)
+  // (and of a shape that is cut, whose mirrors have their taps from the sheet that ends at them: a quarter of the red was dead there, and in the Weave up to two thirds)
+  let clicks = 0, moved = 0;
+  const CUT = ['o*', '***', '333*', '23*', 'o**'];
+  for (const k of [...CLASS, ...CUT]) {
+    const shape = shown(k), { S, N, feats, record, m } = shape, isCut = !!figureOf(m), own = isCut ? figureOf(m).mirrors(m).map(({ key, rail }) => ({ on: key, lines: [{ ...rail, rail: true }] })) : N.pieces.flatMap(endSpots); if (!record || isCut !== CUT.includes(k) || !own.some((q) => q.lines.some((l) => l.rail))) continue;
+    const sheet = { kappa: record.kappa ?? 0, home: record.home, ...(({ uv, tri }) => ({ uv, tri }))(record.mesh.at(1)) }, W = m.kind === 'H' ? isCut && weaveOn(m) : wovenOn(m);
+    const beside = W ? strandsOnRims(sheet, { W, along: (x, y) => classAlong(m, W, x, y), much: () => 1 }) : null;
+    for (const on of beside ? [null, beside] : [null]) for (const zoom of [1, 3]) {
+      const fig = createFigureMesh(); fig.clear(); fig.lay(S, deco(feats), TH, { cuff: 1, coarse: false, printed: record, beside: on, tubeLines: [] });
+      // (his laptop's pane, and the shape as large in it as the stage has it)
+      const at = eyeOn({ centre: S.centre, radius: S.radius / zoom }, HOME_EYE.az, HOME_EYE.el, [1345, 1082]), P = fig.pverts, dead = [];
+      let first = Infinity; for (let i = fig.linesFrom; i < fig.piSolid; i++) first = Math.min(first, fig.pidx[i]);
+      const met = (way) => meetsFirst(at.cam.eye, way, { at: P, stride: 12, corners: fig.pidx, n: fig.piSolid, balls: fig.balls });
+      for (let i = first, step = 5 * Math.ceil((fig.pn - first) / 2000); i < fig.pn; i += step) {
+        // (each a place on the red, as far as one sees it: not one that is behind, nor where it has gone by more than half)
+        const w = [P[12 * i], P[12 * i + 1], P[12 * i + 2]], q = at.project(w), v = sub(w, at.cam.eye), long = Math.hypot(...v);
+        if (!q || q.x < 0 || q.y < 0 || q.x > 1345 || q.y > 1082 || P[12 * i + 9] < 0.5 || met(v.map((x) => x / long)) < long - 0.004) continue;
+        // (just inside its outline: on the very edge of it a click is beside it)
+        const c = [0, 1, 2].map((d) => (P[12 * i + d] + P[12 * (first + 8 * Math.floor((i - first) / 8) + (((i - first) % 8) + 4) % 8) + d]) / 2), mid = at.project(c), x = q.x + 0.06 * (mid.x - q.x), y = q.y + 0.06 * (mid.y - q.y);
+        const says = meant(pickFeature(x, y, { pose: N, ...at, met, aside: fig.aside })), rail = own.find((e) => e.on === says)?.lines.some((l) => l.rail);
+        clicks++; if (on) moved++; if (!rail) dead.push(`${x.toFixed(0)},${y.toFixed(0)}: ${says}`);
+      }
+      assert.ok(dead.length < 0.01 * clicks && dead.length < 4, `${k}${on ? ' in the Weave' : ''}, ${zoom} times nearer: ${dead.length} places of the red, the first ${dead.slice(0, 3).join(' ')}`);
+    }
+  }
+  assert.ok(clicks > 1500 && moved > 600, `${clicks} clicks, ${moved} of them on rails beside a strand`);
+});
+
 test('between the two rims of ∗∗ a tap means neither, and in the mouth of a rim it means that rim, as on 22∗', () => {
   // (as the shape opens one looks into its lower mouth, and past its upper one)
   const shape = shown('**'), fig = mesh(shape), at = eyeOn(shape.S), [low, high] = endSpots(shape.N.pieces[0]), mid = low.mouth.at.map((v, i) => (v + high.mouth.at[i]) / 2), s = at.project(mid), foot = at.project(low.mouth.at), top = at.project(high.mouth.at);
@@ -237,5 +291,13 @@ test('a name that stands behind the shape is not seen, in a print as under Plain
       assert.ok(fig.pn > 0);
     }
     assert.ok(hid > 5, `${hid} names stood behind a shape`);
+    // (and on the strip of ∗∗ rolled up, whose wall is told by a few places of its rims, as by all of the mesh that is laid for it)
+    let behind = 0;
+    for (const len of [1.2, 2, 4.5]) {
+      const shape = shown('**', false, (m) => setLen(m, 'len', len)), fig = mesh(shape), n = fig.linesFrom / 3, all = { pos: Float32Array.from({ length: 3 * fig.pn }, (_, i) => fig.pverts[12 * Math.floor(i / 3) + (i % 3)]), n: fig.pn, tri: fig.pidx.slice(0, 3 * n), m: n };
+      assert.ok(shape.N.shade().n <= 100 && shape.N.shade() === shape.N.shade(), 'made once, and of few places');
+      for (let j = 0; j < 90; j++) { const at = eyeOn(shape.S, HOME_EYE.az + 0.7 * j, 1.5 * Math.sin(1.7 * j)), its = (shade) => namesOn({ ...shape, N: { ...shape.N, shade: () => shade } }, at).boxes.map((b) => b.key).sort().join(); assert.equal(its(shape.N.shade()), its(all), `at ${len}, eye ${j}`); behind += 2 - its(all).split(',').filter(Boolean).length; }
+    }
+    assert.ok(behind > 0, 'no name stood behind the wall');
   } finally { page.restore(); }
 });
