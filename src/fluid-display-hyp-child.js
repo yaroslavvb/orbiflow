@@ -8,7 +8,7 @@ import { ownScale, windowRound } from './fluid-ring-round.js';
 import { flag } from './flags.js';
 import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv } from './hyp.js';
 import { CHILD_PPT_THRESHOLD } from './fluid-quality.js';
-import { computeHypChildPlan, discDetailRadius, halfPlaneOf, HYP_WIN_OPAQUE, reachInWindow, winResAtOne, WIN_PX } from './fluid-child-plan.js';
+import { computeHypChildPlan, discDetailRadius, halfPlaneOf, HYP_WIN_OPAQUE, reachInWindow, wholeBy, winResAtOne, WIN_PX } from './fluid-child-plan.js';
 import { WIN_BAND, WIN_DISC, freshWindow } from './fluid-hyp-window.js';
 import { computeViewportPptGrid, windowGain } from './fluid-ppt.js';
 import * as plan from './plan-fluid-render.js';
@@ -160,7 +160,12 @@ function askHypWindow(ctx, frame, M, hypPlan, parentGridH, lowTierH, hypWasActiv
   const sPpt = hypChildEnterPptS;
   sPpt.chart = chart; sPpt.args = frame.args; sPpt.cuspCount = cuspCount; sPpt.zoom = zoom; sPpt.wallCountH = wallCountH; sPpt.DYE_RES = DYE_RES; sPpt.tierR = tierR;
   const { isUhpH, highCuspTabletUhp, enterPptH, stayPptH, centerDetail, fineDesk } = plan.hypChildEnterPpt(frame.devNow, sPpt, hypChildEnterPptOut);
-  if (centerDetail) wantHalfR = Math.min(wantHalfR, discDetailRadius(G, wholeDpr, 1280));
+  if (centerDetail) {
+    const reach = discDetailRadius(G, wholeDpr, 1280);
+    // (where a zoom rests such a window gives up nothing of the pane that it has: as ooo opens on his laptop it goes to .71 of the disc, and cut to its middle in one picture at one and a half times it left a ring of the pane to the piece's own ink, 2.9 px of the screen to a texel for 2.0, so that the middle had 1.5 for 1.7)
+    if (reach < wantHalfR) hypPlan.whole ??= wholeBy(hypPlan.winHalf || [wantHalfR, wantHalfR]);
+    wantHalfR = Math.min(wantHalfR, reach);
+  }
   // At modest zoom on a dense screen the 1536² dye window can spend
   // more than a pixel per sample (narrow jets), or more than the page calls
   // sharp, in a chart that shows its middle large. Leave the compressed rim

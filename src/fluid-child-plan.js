@@ -196,6 +196,8 @@ function discWindow(g, W, H) {
   return Object.assign(win, { winMode: 0, winCenter: [0, 0], winHalf: [across(extX), across(extY)], feather: HYP_RIM_FEATHER, whole: (sideOf) => wholeSide(g, crop, Cinv, discPxScale, sideOf) });
 }
 
+/** What such a window tells of the pane's ends (`whole`, below) where its reach is cut to the pane's middle: the halves that it was planned with have all of the pane. */
+export const wholeBy = ([x, y]) => (sideOf) => sideOf((x * HYP_WIN_OPAQUE) / WIN_WHOLE, (y * HYP_WIN_OPAQUE) / WIN_WHOLE);
 /** How wide such a window would have to be to have all of the picture in the part of it that is whole, to the picture's ends, which its own halves leave out (fluid-zoom-core.js, createSide): `sideOf` of the halves by which it has a place. */
 function wholeSide(g, crop, Cinv, discPxScale, sideOf) {
   return sideOfView((s, t) => {

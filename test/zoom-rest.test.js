@@ -194,6 +194,9 @@ test('where a link\'s window leaves the ends of the pane out a rest is as fine a
     assert.deepEqual(beside('*442', 'riemann', 3.35, 0.5), [1.19, 0], 'and here the zoom\'s has the pane only just');
     assert.deepEqual(beside('*642', 'disc', 3.35, 0.5), [1, 1], 'a disc in the middle of the pane, where a link\'s window has all of it');
     assert.deepEqual(beside('*442', 'plane', 4.09, 0.5), [1, 1], 'and the plane');
+    // (on a piece of twelve walls or more a window has the pane's middle alone, as a link opens it at one and a half times. The one that a zoom has is wider, and cut to that at the rest it left a ring of the pane, 18 % of it, to the piece's own ink)
+    const had = through('laptop', 'ooo', 'disc', [...Array(14).fill(3), ...Array(260).fill(1), ...way(1, 1.5), ...rest(1.5)]), link = through('laptop', 'ooo', 'disc', rest(1.5));
+    assert.deepEqual([+(had.texel / link.texel).toFixed(2), had.lays], [1.12, 0], 'ooo, on a laptop, whose window for it has the middle of the pane alone');
     // (a tablet's window goes to its finer grid in the eighth picture, before the rest is told. Until it had the pane's ends too there 6.6 % of the pane went soft in that picture)
     assert.deepEqual(beside('*642', 'klein', 4.2, 0.3935, 'ipad-chrome'), [1.12, 1], 'an iPad, where another grid comes with the rest');
   } finally { resetRadialParams(); for (const [k, v] of was) if (v === undefined) delete globalThis[k]; else globalThis[k] = v; }
