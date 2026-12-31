@@ -4,6 +4,7 @@
 //   flushPendingStop()   what a stop left is done now: before the next frame, and before anything else that Play does
 //   clearPlay()          Play is put down and nothing is told: for a move of the page, which takes it up again after that (page-places.js), or for another surface
 //   lineOn(q, m)         the line of the slide q, for the next one that sets out from where the picture stands: { dir, viewKey, at, line }, as play-state.js has lastStoppedLine; null: it has yet to take one
+//   tellAddress()        the address is written once a frame has time for it
 //   stillPicture(but)    whatever else moved the picture, a throw or a glide, has done with it: Play sets out, or takes another way. but: 'zoom', that goes on
 
 import { inv } from './hyp.js';
@@ -17,7 +18,7 @@ import { standNow } from './play-ball.js';
 export function createPlayStop({ deps, state, view, meters, carryPlay, syncGo }) {
   const { playViewKey, playPoseSig, standsAt } = view;
   const repaint = () => { deps.refreshPreview(); deps.fluidMarkDirty(); deps.markDirty2(); };
-  const writeAddress = () => { if (deps.deferAddress) deps.deferAddress(); else deps.address(); };
+  const tellAddress = () => { if (deps.deferAddress) deps.deferAddress(); else deps.address(); };
 
   /** (A zoom goes on under a turn that is tapped: the mark may be tapped again in the middle of one) */
   function stillPicture(but = null) {
@@ -35,7 +36,7 @@ export function createPlayStop({ deps, state, view, meters, carryPlay, syncGo })
   function stopPlay() {
     flushPendingStop();
     // (a slide that waits stops as one that goes does: its line is kept for the next press)
-    if (state.held) { state.play = state.held.q; state.held = null; if (!state.play) { syncGo(); writeAddress(); return; } }
+    if (state.held) { state.play = state.held.q; state.held = null; if (!state.play) { syncGo(); tellAddress(); return; } }
     if (!state.play) return;
     const q = state.play;
     meters.finishMotion(q);
@@ -50,7 +51,7 @@ export function createPlayStop({ deps, state, view, meters, carryPlay, syncGo })
     keepForNext(q, m);
     syncGo();
     if (!deps.page.hand.inTick && deps.deferStop) {
-      state.pendingStop = () => { deps.panePush(false); repaint(); writeAddress(); };
+      state.pendingStop = () => { deps.panePush(false); repaint(); tellAddress(); };
       deps.markDirty2();
       deps.request();
       return;
@@ -58,7 +59,7 @@ export function createPlayStop({ deps, state, view, meters, carryPlay, syncGo })
     if (!deps.page.hand.inTick) deps.panePush(false);
     repaint();
     deps.request();
-    writeAddress();
+    tellAddress();
   }
 
   function keepForNext(q, m) {
@@ -101,5 +102,5 @@ export function createPlayStop({ deps, state, view, meters, carryPlay, syncGo })
     Object.assign(state, { pendingStop: null, play: null, held: null, lastStoppedLine: null });
   }
 
-  return { stopPlay, flushPendingStop, clearPlay, lineOn, stillPicture };
+  return { stopPlay, flushPendingStop, clearPlay, lineOn, tellAddress, stillPicture };
 }

@@ -167,6 +167,15 @@ test('near a cusp or a funnel Play keeps clear of that, along another line than 
   assert.ok(seen.rides > 34 && seen.other > 28 && seen.bent > 3, JSON.stringify(seen));
 });
 
+test('a line that closes nowhere, and comes ever nearer to one that does, is itself in an address: Play goes on straight', () => {
+  const rig = createPlayRig('*642'), { m, ctrl } = rig; let told = 0; ctrl.setPath({ rate: 4, dir: 135 }, true); ctrl.goOn(true); rig.run(60);
+  for (let k = 0; k < 8; k++) {
+    rig.run(23); const words = pathTokens(ctrl.pathTold()), get = (w) => new URLSearchParams(words.join('&')).get(w), other = createPlayRig('*642'); applyView(other.m, viewToken(m)); other.ctrl.setPath(pathOf(get), true); other.ctrl.goOn(true); if (get('way')) told++;
+    assert.ok(isSame(along(other), along(rig), 1e-5) && !(other.ctrl.getPlay().len > 0), `opened at ${words.join('&')}: ${along(other)}, ${other.ctrl.getPlay().len} long, and it went ${along(rig)}`);
+  }
+  assert.ok(told > 3, `${told} of them say the way`);
+});
+
 test('in another round chart and back Play goes on along the very line, whatever it is: a dot\'s, the page\'s own, one of the list, and after a hand and a swipe', () => {
   // (of the rides from center to center on the hyperbolic plane two in five went straight on after a look at Klein's disc)
   const roll = lot(11), seen = { rides: 0, legs: 0 };
@@ -179,4 +188,20 @@ test('in another round chart and back Play goes on along the very line, whatever
     for (const chart of isH ? ['klein', 'log', 'disc'] : ['proj', 'plane']) { assert.equal(rig.take(chart), true); rig.run(20); assert.ok(isSame(along(rig), was), `${what}, on the ${chart}: ${along(rig)}, and it went ${was}`); if (legs) assert.equal(legsOf(rig), legs, `${what}, on the ${chart}`); }
   }
   assert.ok(seen.rides > 200 && seen.legs > 25, JSON.stringify(seen));
+});
+
+test('Orbiflow Mini goes from center to center, and in the middle of such a way the full app goes on along the very line, in step', () => {
+  // (typed, Tue 29 Dec 2026, 07:14: "match full and mini". Mini's word, `way`, stood beside the angle, and the angle alone went straight on in every second of these)
+  let rides = 0;
+  for (const sig of ['*642', '642', '732', '*542', '433', '2223', '*2223', '442', '*632', '2222', '333']) {
+    const home = createPlayRig(sig); bring(home.m, kindsOf(home.m)[0].p); const at = viewToken(home.m), ways = stand(`#k=${sig}&v=${at}`).play.ways();
+    for (const { angle } of ways.filter((_, i) => i % 3 === 0).slice(0, 3)) for (const n of [40, 130, 300]) {
+      const { state, eye, step, play } = stand(`#k=${sig}&v=${at}&dir=${angle}&play=1`); step(n); assert.ok(state.path.frame, `${sig} ${angle}: Mini goes along a way of its dial`);
+      const said = new URLSearchParams(new URL(fullLink({ ...state, dir: play.dirNow(), way: play.wayNow() }, eye.pose(), new URL(github))).hash.slice(1)), way = said.get('way').split('_').map(Number);
+      const rig = createPlayRig(new URLSearchParams(encode(state).slice(1)).get('k')), { root, view } = readModel(said).st; Object.assign(rig.m.st, { root, view: view.slice() }); refreshView(rig.m);
+      rig.ctrl.setPath(pathOf((k) => said.get(k)), true); assert.equal(rig.ctrl.goOn(true), true); rig.run(1);
+      assert.ok(isSame(along(rig), way, 1e-4) && legsOf(rig), `${sig} ${angle}, ${n} pictures on: ${along(rig)}, and there it goes ${way}; ${legsOf(rig)}`); rides++;
+    }
+  }
+  assert.ok(rides > 80, `${rides} rides`);
 });

@@ -119,7 +119,9 @@ function closedLineAt(m, own, { weaves, picks, orderAt }) {
     if (Math.abs(p[0] / p[2]) <= Math.tanh(STAND / 2) && Math.abs(p[1]) < BESIDE * p[2]) on.push({ id, s: Math.asinh(p[0]) - at, p: apply(own.F, apply(tx(foot - at), p)) });
   }
   const ends = on.flatMap((a) => on.filter((b) => b.id === a.id && b.s > a.s + STAND / 4).map((b) => ({ a, b, far: Math.max(Math.abs(a.s), Math.abs(b.s)) }))).sort((x, y) => x.far - y.far)[0];
-  if (ends) { const line = inSenseOf(frameOfLine(unitLn(mcross(ends.a.p, ends.b.p))), own.F); return { ...line, len: picks.cachedGeodesicPeriod(m, line.F, null) }; }
+  // (a line that closes nowhere may come ever nearer to one that does, and lie as near to that eight units on: here it is another one)
+  const line = ends && inSenseOf(frameOfLine(unitLn(mcross(ends.a.p, ends.b.p))), own.F), n = leftOf(own.F);
+  if (line && leftOf(line.F).every((v, i) => Math.abs(v - n[i]) < BESIDE * (1 + Math.abs(n[i])))) return { ...line, len: picks.cachedGeodesicPeriod(m, line.F, null) };
   return weaves.lineThere(own.F, weaves.widerWeave(3.5)) || weaves.lineThere(own.F, weaves.widerWeave(4.5)) || { ...own, len: 0 };
 }
 
