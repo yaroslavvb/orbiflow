@@ -334,7 +334,8 @@ export function createPlayController(deps) {
       if (q && !q.customV) { forgetLegs(q); q.v = goSpeed(q); }
     },
     playSummary: () => (state.play ? rideSummary(state.play, deps.page.view.m?.kind) : null),
-    wayNow: () => { const q = goingSlide(state); return q && wayOf(q, deps.page.view.m, deps.getDisc()); },
+    /** Which way Play goes (play-told.js, wayOf), or will as soon as the pattern is in sight again. */
+    wayNow: () => { const q = slideThere(); return q && wayOf(q, deps.page.view.m, deps.getDisc()); },
     goLine,
     getPath,
     /** The path's `dir` as he chose it, whatever a hand has made of it since: where Reload leads (page-places.js, centreOnWay). */

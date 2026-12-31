@@ -103,8 +103,8 @@ export function createSetPath({ deps, state, view, pathCtx, seen, lineOfPress, l
    */
   function aimAgain() {
     const q = goingSlide(state), m = deps.page.view.m;
-    // (the dot that is lit since a swipe has led Play off a way with a name is one that he chooses now)
-    if (isLedOff(state)) state.chosen = { dir: state.path.dir, isPressed: true, byName: false };
+    // (the dot that is lit since a swipe has led Play off a way with a name is one that he chooses now, with the pace of a dot; on a page that was opened at the address of that too)
+    if (state.chosen.byName && typeof state.path.dir === 'number') state.chosen = { dir: state.path.dir, isPressed: true, byName: false };
     if (m?.kind === 'H' || m?.kind === 'E') {
       if (q && (q.resync || q.over || q.steered)) return;
       const was = q ?? view.lineStopped(m), back = was && lineBack(m, was);

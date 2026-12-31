@@ -116,3 +116,12 @@ test('a finger swipes over the picture while Play goes along a way of the list: 
     assert.deepEqual([home.lit, word(home, 'dir'), word(home, 'way'), home.deg], [[dir], dir, null, null], `${what}: after Reload`);
   }
 });
+
+test('M on the Surface, where Play waits for the pattern, opens Orbiflow Mini on the way that Play will go on: after a swipe off a point of a ball too', async () => {
+  // (until the afternoon of Thu 31 Dec 2026 a slide that waits said no way: by the name of Spin alone Mini turned the ball about the middle of the view, and by that of a point round the nearest)
+  const M = [run("window.toMini = ''; location.assign = (to) => { window.toMini = String(to); }"), { act: 'key', key: 'm' }, ...rest(2), { act: 'run', js: "return JSON.stringify({ address: decodeURIComponent(window.toMini.replace(/^[^#]*#/, '')) });" }];
+  for (const [dir, hand, says] of [['orbit.5', flick(-0.1, -0.13), 'spin'], ['orbit.5', drag(0.1, 0.12), 'orbit.5']]) {
+    const [there, here] = await walk(`k=532&print=chain&dir=${dir}&play=1`, hand, rest(200), M, run("o.setMain('surface')"), rest(30), M), [a, b] = [there, here].map((s) => (word(s, 'way') ?? '').split('_').map(Number));
+    assert.deepEqual([there, here].map((s) => [word(s, 'dir'), word(s, 'play')]), [[says, '1'], [says, '1']], JSON.stringify([there, here])); assert.ok(a.length === 3 && b.length === 3 && a.every((v, i) => Math.abs(v - b[i]) < 1e-6), `${dir}: ${b} from the Surface, and ${a} from the Pattern`);
+  }
+});
