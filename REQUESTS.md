@@ -37502,3 +37502,74 @@ By principle: 0, the class above; 5, a link of the way over has the very line, a
 **Not tried.** His devices, a real trackpad, and Safari itself: its pinch, which comes by other events, and its way of giving the keyboard to no key that is clicked were made in Node, where the whole table is right with them too. A screen reader: by the source of Chrome and of WebKit its press reaches the page as a hand's, so Space after it pauses; its own press works as ever. The trackpad of an iPad tells of a pinch as its glass does, and is left to the browser over a card like that.
 
 **Waiting for his look** · the laptop: [the Jets of 632](https://yaroslavvb.github.io/orbiflow/#k=632&print=jets). Take a print, press Space; hold the key of the prints, draw a slider, let go, press G; pinch with the pointer on the bar. And [the drawings of fff](https://yaroslavvb.github.io/orbiflow/#k=fff&tab=surface).
+
+## Wed 30 Dec 2026 · the rest of "it's actually quite blurry and pixelated" (Tue 22 Dec, 12:02) and of "the rendering feels of low quality" (Wed 23 Dec, 19:36) · `QUEUE.md`, item 75, under his ask of Sat 26 Dec, "go through requests and keep improving the main orbiflow app" · The Jets that run on the Surface have finer ink, in a picture that they fill · Hub #660
+
+**Class.** Every closed shape that wears the running Jets or the Fluid, on a card of the first class, in Chrome: 99 hyperbolic surfaces of the page's lists, 40 flat, 27 round. A phone, a tablet and an integrated card keep what they had, to the bit, and so does the Pattern as it opens. Safari has none of it.
+
+**What was wrong.** A running shape is read off one picture, which since Tue 29 Dec stands where the shape has the most of it (Hub #633). Three things were still coarse.
+
+1. *The ink of that picture lay elsewhere*, on a grid about the surface's own middle, whose cells are the wider the farther out they lie. On `oo` a pixel of the picture covered 1.3 px of the laptop's screen, and a cell of the ink 2.9.
+2. *The picture was a square, as large as the farthest thing in it.* The horn of `23∞` goes one way, and the sheet of `632` is three and a half times as long as wide: most of the square was empty.
+3. *A third to a half of the ink's grid lay beside the piece*, and was carried on for nobody.
+
+**Built.**
+
+- *The fluid's piece lies where the picture does* while a closed shape wears the flow ([`src/fluid-domain.js`](src/fluid-domain.js), `pieceAbout`). It is the same surface with other walls, and has the same jets. The ink goes over once, in one pass, and back before the Pattern, the scissors or Unfold show it; the two pieces are kept for that, so that no press seeks their walls anew. A flow that was stopped as the Pattern stays as it lies. A shape that the sliders make under the scissors has a place of its own once they go.
+- *The ink is carried over the rows that have any of the piece* ([`src/fluid-piece-rows.js`](src/fluid-piece-rows.js)), and the shape is to the bit the same. That pays for up to 2,048 cells a side for 1,408, as many as the shape asks for ([`src/plan-surface.js`](src/plan-surface.js)). The Pattern has all of the grid: its small copies are the mean of what lies beside the piece too.
+- *A card that is late* has a step fewer of them on each level of the quality: 2,048, 1,792, 1,408, 1,024.
+- *The picture is as long and as high as what is read of it*, with as many pixels as before ([`src/coat-place.js`](src/coat-place.js), `laidOver`). So a horn needs no second one.
+- *A window of finer ink has all that the shape reads, and room beside that, or there is none* ([`src/fluid-display-hyp-child.js`](src/fluid-display-hyp-child.js); [`src/fluid-child-plan.js`](src/fluid-child-plan.js) for the balls), the same on every level of the quality.
+- *As the scissors go* a small shape has its own picture in that very frame. It wore the small pane's for one more.
+- *The top line* goes by the shape beside the small Pattern too, and counts the ink of flat and round shapes and of a window, which it had left out; and the pixels that a late card's picture has, a fourth of those of the stage.
+
+*Weighed and left:* a window of finer ink over the whole picture, as the queue had it. That is six million cells more in every pass, and a second ink that has to melt into the first.
+
+| px of his laptop's screen to one of what the shape wears | before | now |
+| --- | ---: | ---: |
+| `oo` | 2.90 | 1.19 |
+| `ooo` | 3.49 | 1.76 |
+| `3333` | 1.79 | 1.10 |
+| `22f` | 5.00 | 3.44 |
+| `23∞` | 7.04 | 3.23 |
+| `oof` | 4.65 | 1.93 |
+| `632`, `××`, `∞×` (before: without their ink) | 3.58, 4.12, 4.67 | 2.69, 2.68, 3.04 |
+| hyperbolic surfaces over 2, of 99 | 59 | 18 |
+| flat ones over 2, of 40 | 9 | 4 |
+| `237` as the scissors go: the change to the next picture, of 255 (the usual one is 11 to 13) | 43 | 11 |
+| pixels that a picture of `oo`, `ooo`, `3333`, `22f` asks of the card, millions | 30, 44, 30, 29 | 34, 48, 34, 32 |
+
+(The page's own count, the coarser of the picture and its ink, as each opens at his laptop's window.)
+
+**Still over 2.** `ooooooo` 8.8 (12.1 before), `22∗∞` 3.6, `22f` and `×××` 3.4, `23∞` 3.2, and thirteen more at 2.0 to 2.6, for 2.3 to 7.6. Most by their picture, whose four million pixels go over many handles, three cross-caps or a long horn; those with a funnel by their ink. Of the round ones `226` 6.5, `532` and `225` 4.7, `432` 3.7, `3∗2` 2.8, `332` 2.6 and `223` 2.1, by their ink, which is one cube for all copies, as coarse as it was. The picture of `226` is twice as fine.
+
+**Checked**, by principle. 0, the class: the count over all 166. 7, nothing leaps: 30 scenes beside the page before, picture by picture: the scissors, another print and another surface and back, the tabs, the theme, a stop, Unfold, a late card's steps, Time + Color, a time reversal. None changes more from one picture to the next than it did (the stop of `23∞` had a fault of its own: below). 8, the price: the card's own time, by turns in three runs on a busy card, 5 to 20 % more on `oo`, 10 to 20 on `22f`, none to 11 on `ooo`, 8 less to 15 more on `3333`, 8 and 27 more on `23∞`. No seam: where the picture is even its two sides have one color, to a fifth of a level of 255, on thirty shapes, the nineteen flat ones with a seam among them, and the browser's check of it has `432`, `532` and `632` now. (The balls `2∗N` are torn there, and were.) By eye, forty-one shapes, large: that found a line on `f×` and one on `22∞` that no number had told, each where the window of finer ink lay too close. 340 unit files and 56 browser sections, and after the second reading 220 unit files and 36 sections: what fails there twice fails on the page before too, on the same machine (two sections: the Chain on `o33` once the scissors have been on, and a finger that scrolls a window 620 px wide).
+
+**Read again** by a second reader, beside the page before, and mended:
+
+- *A stop of `23∞` laid a row of teeth across its thin streams*, where the several pictures of a figure that stands meet: by 3.0 levels of 255 in the mean and 28 at the most, for 1.0 and 13 on the page before. It is 0.6 and 10 now, and on thirteen other shapes within a tenth or two of what it was.
+- *Once the Surface had been in front the Pattern of `237` was darker along the sides of its copies*, 2.4 % of the pane by up to 88 levels, for the grid beside the piece had been left empty. It is to the bit as if all of it had been carried.
+- *With the first step of a late card* `f×` and `23f` lost their window, and `f×` had ink five times as coarse. They keep it. And the ink of a small tile fell to 1,408 cells and then to 1,024: two levels down the edges of `3333` were a third to a half wider than on the page before. It goes a step a level now.
+- *The page was longer than its window in the Jets on the Surface*, on `∞×` by 250 px, with a bar to scroll by, for the stage out of sight is as high as what is read. In every print that stands it had been so since the night of 23 Dec, by 153 px. It is as long as its window.
+- *After a slider under the scissors* the shape went back to the place of the shape before it: `oo` at a Length of 6.9 had 5.3 px to one, where the same link opens with 2.7. It has 2.9.
+- *A press asked the script for the walls of both pieces anew.* On a busy machine the picture of the press took 37 ms on `237` as Unfold shut, for 12 before, and takes 6 now; the Surface after the Pattern 80, for 20, and 18; the Pattern after the Surface 68, for 11, and 36; the scissors on 86, for 52, and 81.
+- *On a late card the top line* gave `3333` 1.1 px to one, sharp, where it had 1.9, and `632` 1.9 for 3.8. (The page before did the same: 1.1 for 2.3.) It says so now.
+- *A typed surface of five cusps or more* (`∞∞∞∞∞`) lost the ink of a horn as the fluid went over. It keeps its own piece.
+
+| on a late card, one level down and two | the page before | now |
+| --- | ---: | ---: |
+| `3333`: half of the edges are no wider than so many px of the laptop's screen | 6.8, 7.0 | 7.2, 8.9 |
+| `ooo` | 9.4, 9.6 | 5.2, 6.4 |
+| `oof` | 5.5, 5.5 | 4.2, 4.8 |
+| `ffff` | 7.0, 7.3 | 5.6, 6.3 |
+| `3333`: the whole passes of a picture, million px (on the highest level 10.4 and 11.6) | 12.0, 9.8 | 5.7, 3.6 |
+| `ooo` (10.7 and 13.4) | 7.2, 5.1 | 5.8, 3.8 |
+| `2223` (10.4 and 11.5) | 5.2, 3.1 | 5.6, 3.6 |
+
+(On the lower levels alone `oo`, `ooo`, `oof`, `fff`, `3333`, `22222` and `2∗32` had a window of finer ink. The last three asked more of a card for being late.)
+
+**Known.** The flow itself is worked out finer where the shape has the most of it, so on `oo`, `oooo`, `2223`, `3333` and `ooo` its streams are 15 to 24 % fuller after ten seconds. With a flow grid twice as fine the page before comes nearer to that on `oo`. The Fluid's first ink lies about the same place, so `oo` opens with it in front, where the figure's front was bare. The card holds 35 MB more as `oo` opens, some 100 with the scissors on and in the Pattern after it, and 110 to 195 after some shapes, for the last two sizes of a grid are kept. On a card two levels down the edges of `3333` are a quarter wider than they were; `22222` and `2∗32` are of its kind. A press of the scissors or of the Pattern still lays the jets out anew, for the other piece.
+
+**Not tried.** His laptop, iPads and phones, and Safari; a time on any of them; the whole suites.
+
+**Waiting for his look** · the laptop, in Chrome: [`oo`](https://yaroslavvb.github.io/orbiflow/#k=oo&print=jets&tab=surface&dec=0) · [`ooo`](https://yaroslavvb.github.io/orbiflow/#k=ooo&print=jets&tab=surface&dec=0) · [`22f`](https://yaroslavvb.github.io/orbiflow/#k=22f&print=jets&tab=surface&dec=0) · [`23∞`](https://yaroslavvb.github.io/orbiflow/#k=23i&print=jets&tab=surface&dec=0) · [`632`](https://yaroslavvb.github.io/orbiflow/#k=632&print=jets&tab=surface&dec=0), a stop on `23∞`, and on `oo` the scissors on and off, and Unfold.
