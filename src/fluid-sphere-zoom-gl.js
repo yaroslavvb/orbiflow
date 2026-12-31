@@ -20,6 +20,7 @@ import {
   zoomPasses, bindZoomShiftExtras, tellLongs, prepareZoomStep, finishZoomReproject, runZoomPdeStep,
 } from './fluid-zoom-step.js';
 import { createHomeTable, createCubeSlots } from './fluid-sphere-zoom-parts.js';
+import { wallsOf, spotReach, liesBeside } from './fluid-sphere-splats.js';
 import {
   SPHERE_ZOOM_BAKE_FOLD_FS, SPHERE_ZOOM_PASSES, SPHERE_ZOOM_COMPOSITE_FS, SPHERE_ZOOM_SPLAT_VEL_FS, SPHERE_ZOOM_SPLAT_DYE_FS, SPHERE_ZOOM_TURN_SHOW_FS,
 } from './fluid-sphere-zoom-shaders.js';
@@ -54,6 +55,8 @@ const MIN_DWELL_S = 0.35;
 const ANCHOR_RATE = 0.85, PARENT_CRISP = 0.45;
 // (at most 8 packets and 24 copies a chunk of splats)
 const MAX_PKTS = 8, MAX_COPIES = 24;
+/** So far beside the piece a place may stand that has come home by the window's table, which has 128 by 128 places (createHomeTable). */
+const HOME_OFF = 0.04;
 
 /** The numbers of a chunk of splats: its copies (pr: their place and the ink's radius; ir: where their ink is laid, and that radius; long: by what each nozzle is longer than wide, inkLongs of jet-packets.js; v3: their push, `scale` times) and its packets. */
 function createSplatPack() {
@@ -148,6 +151,15 @@ export function createFluidSphereZoomGL(
   let activeChart = 'globe';
   const mat3Scratch = new Float32Array(9);
   const pack = createSplatPack();
+  let walls = [];                                          // (of the piece that the ball has: wallsOf)
+  /**
+   * Of a packet's copies those whose ink can lie on a place that has come home, as the ball's own cube has them (fluid-sphere-splats.js). Every texel of the window asks each copy how far off it is, and of the 49 of 432 twelve are near: until Thu 31 Dec 2026 three
+   * passes went over all of the window for them at every step, the dearest thing that a zoomed ball had.
+   */
+  function nearCopies(pkt) {
+    const copies = pack.copiesOf(pkt), reach = spotReach(pkt.dyeRadius || pkt.radius || 0.14, inkKind(pkt), (3.4 * curHalfR) / DYE_RES) + HOME_OFF;
+    return walls.length ? copies.slice(0, 12).filter((cp) => !liesBeside(walls, cp.ink || cp.p, reach)) : copies;
+  }
   function bindParentDye(u, cube, unit) {
     gl.uniform1i(u.uParentDye, cubes.bind(cube, unit));
     gl.uniform1i(u.uHasParentDye, cube ? 1 : 0);
@@ -330,7 +342,7 @@ export function createFluidSphereZoomGL(
       };
       const lay = (pkts, scale) => {
         pack.scale = scale;
-        return runSplatChunks(pkts, 'S', MAX_PKTS, MAX_COPIES, pack.copiesOf, null, null, pack.packCopy, pack.color, pack.range, flushChunk);
+        return runSplatChunks(pkts, 'S', MAX_PKTS, MAX_COPIES, st.multiscale ? pack.copiesOf : nearCopies, null, null, pack.packCopy, pack.color, pack.range, flushChunk);
       };
       // Advection dt already scales jet motion by pace; only inverse-scale pointer strokes.
       const pace = sphereChartPace(activeChart);
@@ -360,7 +372,7 @@ export function createFluidSphereZoomGL(
 
       const nextB = Array.isArray(B) && B.length === 9 ? B.slice() : I3.slice();
       const nextHalfR = snapSphereSpan(wantHalfR, sameDomain ? curHalfR : 0);
-      if (st.domainKey !== domain.key) home.bake(rt, domain);
+      if (st.domainKey !== domain.key) { home.bake(rt, domain); walls = wallsOf(domain); }
 
       const coldInit = !sameDomain || !(curHalfR > 0);
       const octaveChanged = sameDomain && Math.abs(nextHalfR - curHalfR) > 1e-6;
