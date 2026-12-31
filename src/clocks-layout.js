@@ -329,7 +329,7 @@ export function createClocksLayout() {
     if (runs.length) for (let i = 0; i < shown.length; i++) noteDrawn(px);
     if (!drawsPaths || rests) { tileByTile(c, px, lod, LL, shown); return; }
     // (traced once, and laid in every tile that shows any of it)
-    const at = tiles.filter((tl) => inSight(tl.at, box, 0) || (rows.length > 0 && inSight(tl.at, rows.box, 2))).map((tl) => tl.at);
+    const at = (rows.length ? tiles.filter((tl) => shown.includes(tl) || inSight(tl.at, rows.box, 2)) : shown).map((tl) => tl.at);
     if (!at.length) return;
     if (!LL.one) trace((LL.one = { lod, px, S: peirce.S, pts: LL.L, runs, cells: LL.cells.length ? LL.cells : null, own: ownPaths(), at: null, kept: null }).own, LL.one);
     stampScroll(c.vi, px, LL.one, at);

@@ -101,13 +101,13 @@ function shapeInto(g, it, M, on, lo, hi) {
 /** Of a scroll on a sheet (piecesOf; `S`: how many css px a unit of its places is, 1 where they are px) all that lies between the places lo and hi of the ladder, into the path g. → was there any? */
 export function piecesInto(g, it, M, lo = 0, hi = Infinity) {
   let on = [], any = false;
-  const lay = () => { if (on.length) shapeInto(g, it, M, on, lo, hi); on = []; };
   for (const one of piecesOf(it)) {
-    const isIn = Math.min(hi, one.s1) > Math.max(lo, one.s0) + 1e-9;
-    if (!isIn || !one.goesOn) lay();
-    if (isIn) { on.push(one); any = true; }
+    if (one.s0 >= hi) break;
+    if (!(Math.min(hi, one.s1) > Math.max(lo, one.s0) + 1e-9)) continue;
+    if (on.length && !one.goesOn) { shapeInto(g, it, M, on, lo, hi); on = []; }
+    on.push(one); any = true;
   }
-  lay();
+  if (any) shapeInto(g, it, M, on, lo, hi);
   return any;
 }
 /** And its two sides, as lines, into the path e. (A run's arcs lean on all of the outline's places, those by a knot too: the outline has no corner where the rows begin) */

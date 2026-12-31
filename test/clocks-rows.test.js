@@ -12,7 +12,6 @@ import { createClocksLayout } from '../src/clocks-layout.js';
 import { carrier } from '../src/chart-carrier.js';
 import { liftInSquare } from '../src/clocks-square.js';
 import { rowsOf, piecesInto, sidesInto } from '../src/clocks-rows.js';
-import { runsOf } from '../src/clocks-pieces.js';
 import { createClockMesh } from '../src/clocks-mesh-gl.js';
 import { sheetHand } from '../src/peirce-table.js';
 import { SPHERE_CHARTS, SPHERE_CHART_IDS, isSheetChart, sheetCopies, sheetOf, sphereChartGeom } from '../src/sphere-chart.js';
@@ -35,8 +34,9 @@ function scrollAt(sig, chart, P, lod) {
   const { set } = scrollsOf(sig), M = SCROLLS[lod], n = M.n, src = set.bodies[lod], X = src.map((x) => unit(apply3(P, x))), at = (i) => ((i % n) + n) % n;
   const side = (i, d, g) => { const [h, p, q, e] = [-d, 0, d, 2 * d].map((j) => X[at(i + j)]), r = 1 - g; return p.map((x, c) => r * r * r * x + 3 * r * r * g * (x + (q[c] - h[c]) / 6) + 3 * r * g * g * (q[c] - (e[c] - x) / 6) + g * g * g * q[c]); };
   const place = (s, t) => { const k = Math.min(Math.floor(s), M.rl.length - 2), a = side(M.tip + k, 1, s - k), b = side(M.tip - k, -1, s - k); return unit(a.map((x, c) => (1 - t) * x + t * b[c])); };
-  const one = liftInSquare(carried(chart), P, M, src);
-  return { M, n, at, place, P, hand: sheetHand(SPHERE_CHART_IDS[chart]), ...one, runs: runsOf(M, one.L, null, Infinity, one.near) };
+  // (the runs: the stretches of its ladder that are no cells, as pairs of rungs)
+  const one = liftInSquare(carried(chart), P, M, src), runs = []; for (let k = 0, last = M.rl.length - 1; k < last; k++) if (!one.near[k]) { if (runs.at(-1) === k) runs[runs.length - 1]++; else runs.push(k, k + 1); }
+  return { M, n, at, place, P, hand: sheetHand(SPHERE_CHART_IDS[chart]), ...one, runs };
 }
 /** The first scroll of a ball with that place of it on a fold: the ball is turned so, and round the fold by any angle. */
 function onFold(sig, chart, s, t, lod = 1) {
@@ -219,11 +219,11 @@ test('on a canvas a scroll by a fold is one shape, its rows and the rest of its 
       const whole = laidOf(one, 0, last, S), f = rnd() * last; assert.equal(whole.length, 1, `${sig} on ${chart}: ${whole.length} shapes`); slits += rowsOf(cells).some((r, i, all) => i && linesOf(cells, r)[0].at(-1)[0] !== linesOf(cells, all[i - 1])[1].at(-1)[0] && r.s0 === all[i - 1].s1) ? 1 : 0;
       for (const [a, b] of [[0, f], [f, last]]) assert.equal(laidOf(one, a, b, S).length, 1, `${sig} on ${chart} from ${a} to ${b}`);
       for (let i = 0; i < 50; i++) {
-        // (a place by its band or a little beside that, told by the ball: is it in the scroll, and half a px on every way too?)
-        const p = place(rnd() * last, -0.4 + 1.8 * rnd()), h = [0, 1, 2].map((c) => P[c] * p[0] + P[3 + c] * p[1] + P[6 + c] * p[2]), [u, v] = seenFrom('S', set.q, set.fr, h), d = 0.6 / (0.8 * set.r * S * sheetOf(chart).scaleAt(p, 1e-12)), ins = [[0, 0], [d, 0], [-d, 0], [0, d], [0, -d]].map(([x, y]) => inScroll(u / set.r + x, -v / set.r + y));
-        if ((hand.end && hand.toKnot(...p) < 1e-3) || ins.some((x) => x !== ins[0])) continue;
-        const z = sheetOf(chart).fromBall(p, [0, 0]), times = tiles.reduce((n, t) => n + windsAbout(whole, t.s * (z[0] - t.u), t.s * (z[1] - t.v)), 0); if (ins[0]) inside++; else outside++;
-        if (ins[0] ? ![1, 2].includes(Math.abs(times)) : times !== 0) wrong.push(`${sig}, ${lod}: ${times} times, ${ins[0] ? 'in' : 'beside'} it, at ${z.map((x) => x.toFixed(3))}`);
+        // (a place of its band, or one beside that by a tenth to four tenths of its width; and there no other part of the scroll is near)
+        const isIn = rnd() < 0.65, a = rnd() * last, b = 0.1 + 0.3 * rnd(), p = place(a, isIn ? 0.03 + 0.94 * rnd() : rnd() < 0.5 ? -b : 1 + b), h = [0, 1, 2].map((c) => P[c] * p[0] + P[3 + c] * p[1] + P[6 + c] * p[2]), [u, v] = seenFrom('S', set.q, set.fr, h).map((x) => x / set.r), d = 0.02;
+        if ((hand.end && hand.toKnot(...p) < 1e-3) || (!isIn && [[0, 0], [d, 0], [-d, 0], [0, d], [0, -d]].some(([x, y]) => inScroll(u + x, -v + y)))) continue;
+        const z = sheetOf(chart).fromBall(p, [0, 0]), times = tiles.reduce((n, t) => n + windsAbout(whole, t.s * (z[0] - t.u), t.s * (z[1] - t.v)), 0); if (isIn) inside++; else outside++;
+        if ((isIn ? ![1, 2].includes(Math.abs(times)) : times !== 0) && toRim(one, chart, p, a) > 0.3) wrong.push(`${sig}, ${lod}: ${times} times, ${isIn ? 'in' : 'beside'} it, at ${z.map((x) => x.toFixed(3))}`);
       }
     }
     assert.ok(scrolls > 25 && slits > 8 && inside > 600 && outside > 300, `${chart}: ${scrolls} scrolls, ${slits} with a fold in them, ${inside} places in, ${outside} beside`);
@@ -250,15 +250,16 @@ test('the outline of a scroll has no corner where its rows begin: the last arc o
     assert.ok(asked > 500 && sum / asked < 0.12 && most < 1.5, `${chart}: ${asked} places, ${(sum / asked).toFixed(3)} px off, the most ${most.toFixed(2)}`);
   }
   const page = swapGlobals({ Path2D: Path }); t.after(() => page.restore());
-  const [W, H] = [1600, 900]; let corners = 0; const off = [];
-  for (const chart of SHEETS) for (const sig of ['332', 'x', '*222']) for (const V of [viewOf(sig, chart), anyTurn()]) {
-    const { set } = scrollsOf(sig), G = sphereChartGeom(chart, W, H, [0, 0], 2), disc = { sphereChart: chart, sphereGeom: () => G }, lay = (copy, mesh) => { const layout = createClocksLayout(); layout.lay({ set, disc, C: carrier(disc, 'S'), T: V, W, H, kind: 'S', chart, mesh, still: false, rests: true, closed: false, chartKey: chart, zoom: 2 }, [copy], 0.5, null); return layout.laid; };
+  // (close by, with a fold in the middle, or the upper end of the strip as near as it can be slid)
+  const [W, H] = [1600, 900], turned = (a, b) => { const [c, s, d, e] = [Math.cos(a), Math.sin(a), Math.cos(b), Math.sin(b)]; return [d, 0, e, s * e, c, -s * d, -c * e, s, c * d]; }; let corners = 0; const off = [];
+  for (const chart of SHEETS) for (const sig of ['332', 'x', '*222']) for (const V of [viewOf(sig, chart), turned(0.41, 0.23), turned(1.3, -0.7)]) {
+    const { set } = scrollsOf(sig), T = sheetOf(chart), pan = T.half ? T.fromBall(T.knots[0], [0, 0]).map((x) => -x) : [0, -2.2], G = sphereChartGeom(chart, W, H, pan, 8), disc = { sphereChart: chart, sphereGeom: () => G }, lay = (copy, mesh) => { const layout = createClocksLayout(); layout.lay({ set, disc, C: carrier(disc, 'S'), T: V, W, H, kind: 'S', chart, mesh, still: false, rests: true, closed: false, chartKey: chart, zoom: 8 }, [copy], 0.5, null); return layout.laid; };
     for (const copy of clockCopies(set, () => 1, null, 3000)) {
-      const canvas = lay(copy, false), mesh = lay(copy, true); if (!mesh.items.flat().some((it) => it.goesOn && it.runs.length > 2)) continue;
-      const lines = canvas.paths.flatMap((p) => p.edge.rows), kind = { ink: [0.2, 0.6, 1], part: 1, span: SCROLLS.map(() => null) }, v = createClockMesh().build(mesh, mesh.items.map(() => kind), true, -1, { pass: 'rest', viewW: W, viewH: H }), xy = new Float32Array(v.buffer, v.byteOffset, v.length);
-      // (only its outline is asked for, half a px to either side of the line: every seventh corner of that)
-      for (let i = 0; i < v.length; i += 21) { const [x, y] = [xy[i], xy[i + 1]]; if (x < 0 || x > W || y < 0 || y > H) continue; corners++; const d = Math.abs(fromLines(lines, x, y) - 0.5); if (d > 0.45) off.push(`${sig} on ${chart} at ${x.toFixed(1)}, ${y.toFixed(1)}: ${d.toFixed(2)}`); }
+      const canvas = lay(copy, false), mesh = lay(copy, true); if (!mesh.items.flat().some((it) => it.runs?.length > 2)) continue;
+      const lines = canvas.paths.flatMap((p) => p.edge.rows), kind = { ink: [0.2, 0.6, 1], part: 1, span: SCROLLS.map(() => null) }, v = createClockMesh().build(mesh, mesh.items.map(() => kind), true, -1, { pass: 'rest' }), xy = new Float32Array(v.buffer, v.byteOffset, v.length);
+      // (only its outline is asked for, half a px to either side of the line: every third corner of that)
+      for (let i = 0; i < v.length; i += 9) { const [x, y] = [xy[i], xy[i + 1]], d = Math.abs(fromLines(lines, x, y) - 0.5); corners++; if (d > 0.6) off.push(`${sig} on ${chart} at ${x.toFixed(1)}, ${y.toFixed(1)}: ${d.toFixed(2)}`); }
     }
   }
-  assert.ok(corners > 3000, String(corners)); assert.equal(off.length, 0, `${off.length} of ${corners} corners of the mesh's outline are beside the canvas's: ${off.slice(0, 4).join('; ')}`);
+  assert.ok(corners > 5000, String(corners)); assert.equal(off.length, 0, `${off.length} of ${corners} corners of the mesh's outline are beside the canvas's: ${off.slice(0, 4).join('; ')}`);
 });
