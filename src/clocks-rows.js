@@ -29,6 +29,8 @@ const apart = (a, b) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) 
 const back = (p, q) => { const x = p[0] - q[0], y = p[1] - q[1], l = HAIR / (Math.sqrt(x * x + y * y) || 1); return [p[0] + l * x, p[1] + l * y]; };
 /** How far the place m of the sheet stands from the straight way between a and b. */
 const bend = (a, m, b) => { const x = b[0] - a[0], y = b[1] - a[1], l = Math.sqrt(x * x + y * y); return l > 1e-9 ? Math.abs(x * (m[1] - a[1]) - y * (m[0] - a[0])) / l : 0; };
+/** Is it as far from there to a as to b, to a twentieth of both? */
+const isMidway = (a, m, b) => { const x = Math.hypot(m[0] - a[0], m[1] - a[1]), y = Math.hypot(b[0] - m[0], b[1] - m[1]); return Math.abs(x - y) <= 0.05 * (x + y); };
 const zb = [0, 0];
 
 const ROWS = new WeakMap();
@@ -65,10 +67,10 @@ export function cellsInto(g, cs, lo, hi, isLaid = null) {
 }
 
 /**
- * The band of a scroll as it lies on the ball, for the cutting: `X`, the places of its outline there; `L`, those on the sheet (clocks-square.js); `hand`, the sheet's own (peirce-table.js, sheetHand).
+ * The band of a scroll as it lies on the ball, for the cutting: `X`, the places of its outline there (clocks-square.js); `hand`, the sheet's own (peirce-table.js, sheetHand).
  * → cut(from, to, cells): the pieces from the rung `from` to the rung `to`, into the list `cells`. The rest of the scroll ends on these two rungs, straight across, and so does what is laid here.
  */
-export function rowsOnSheet(M, X, L, hand) {
+export function rowsOnSheet(M, X, hand) {
   const n = M.n, last = M.rl.length - 1, at = (i) => ((i % n) + n) % n, { across, along, least, off } = hand.cuts, ofBall = (i) => [X[3 * i], X[3 * i + 1], X[3 * i + 2]];
 
   // ---- the band on the ball
@@ -97,33 +99,35 @@ export function rowsOnSheet(M, X, L, hand) {
   }
 
   // ---- the lines
-  /** Where the lines stand on the ladder: on each rung, where a knot is, and between these wherever a side of the scroll bends more than `off` on the way, or a knot in the band is near. */
+  /** Where the lines stand on the ladder: on each rung, where a knot is, and between these wherever a side of the scroll bends more than `off` on the way, or a knot in the band is near. → of each { s, left }: its place there, and on the sheet that of its left end, from line to line on along that side. */
   function linesAlong(from, to, knots) {
-    const out = [from];
+    // (it begins in the copy of the ball that lies on the sheet first: which copies are in sight is told from that one, sphere-chart.js, sheetCopies)
+    let s0 = from, z0 = [0, 1].map((t) => { hand.of(spot(ends(from, from), t), zb); return [zb[0], zb[1]]; });
+    const out = [{ s: s0, left: z0[0] }];
     // (is the way from s0 to s1 short where it passes a knot in the band, or begins at one?)
     const isShort = ({ s, t, isIn }, s0, s1, k) => { if (!isIn) return true; const p = spot(ends(s0, k), t), q = spot(ends(s1, k), t), h = apart(p, q); return s === s0 || s === s1 ? h <= least : along * h <= gap(p, q); };
-    // (z0, z1: where the sheet has the two ends of the line at s0, and those at s1)
-    const halve = (k, s0, z0, s1, z1) => {
-      const s = 0.5 * (s0 + s1), two = ends(s, k), z = z0.map((by, t) => place(spot(two, t), by));
-      if (s1 - s0 < 2 * SNAP || (z.every((m, t) => bend(z0[t], m, z1[t]) <= off) && knots.every((q) => isShort(q, s0, s1, k)))) { out.push(s1); return; }
-      halve(k, s0, z0, s, z); halve(k, s, z, s1, z1);
+    // (z0, z1: where the sheet has the two ends of the line at s0, and those at s1. Where a side keeps its pace it bends evenly, and a half of it stands a quarter as far from its curve, a third a ninth: there it is cut in so many at once, and nobody asks for their middles)
+    const cut = (k, s0, z0, s1, z1) => {
+      const s = 0.5 * (s0 + s1), two = ends(s, k), z = z0.map((by, t) => place(spot(two, t), by)), isLast = s1 - s0 < 2 * SNAP;
+      const parts = isLast ? 1 : Math.ceil(Math.sqrt(Math.max(off, bend(z0[0], z[0], z1[0]), bend(z0[1], z[1], z1[1])) / off));
+      if (isLast || (knots.every((q) => isShort(q, s0, s1, k)) && (parts < 2 || (parts < 4 && isMidway(z0[0], z[0], z1[0]) && isMidway(z0[1], z[1], z1[1]))))) {
+        for (let i = 1, left = z0[0]; i < parts; i++) { const x = s0 + (i / parts) * (s1 - s0); out.push({ s: x, left: (left = 2 * i === parts ? z[0] : place(spot(ends(x, k), 0), left)) }); }
+        out.push({ s: s1, left: z1[0] });
+      } else { cut(k, s0, z0, s, z); cut(k, s, z, s1, z1); }
     };
-    for (let k = from; k < to; k++) {
-      let s0 = k;
-      for (const s1 of [...knots.map(({ s }) => s).filter((s) => s > k && s < k + 1), k + 1]) {
-        const a = ends(s0, k), b = ends(s1, k), z0 = [0, 1].map((t) => { hand.of(spot(a, t), zb); return [zb[0], zb[1]]; });
-        halve(k, s0, z0, s1, z0.map((by, t) => place(spot(b, t), by)));
-        s0 = s1;
-      }
+    for (let k = from; k < to; k++) for (const s1 of [...knots.map(({ s }) => s).filter((s) => s > k && s < k + 1), k + 1]) {
+      const two = ends(s1, k), z1 = z0.map((by, t) => place(spot(two, t), by));
+      cut(k, s0, z0, s1, z1);
+      s0 = s1; z0 = z1;
     }
     return out;
   }
   /**
    * The line at the place s of the ladder: { s, t, p, z, after, knot }: how far across each of its corners is, 0 on the left side of the band and 1 on the right, and where on the ball. A step from one to the next is short beside its distance
-   * from the knot. `knot`: which of the corners is one; -1, none. (`z`, their places on the sheet, and `after`: laySheet). `beside`: the places of the lines next to it
+   * from the knot. `knot`: which of the corners is one; -1, none. (`z`, their places on the sheet, and `after`: laySheet). `beside`: the places of the lines next to it on the ladder
    */
-  function lineAt(s, knots, beside) {
-    const k = Math.min(Math.floor(s), last - 1), two = ends(s, k), on = knots.find((q) => q.isIn && q.s === s), line = { s, t: [0], p: [spot(two, 0)], z: null, after: null, knot: -1 };
+  function lineAt({ s, left }, knots, beside) {
+    const k = Math.min(Math.floor(s), last - 1), two = ends(s, k), on = knots.find((q) => q.isIn && q.s === s), line = { s, t: [0], p: [spot(two, 0)], z: [left], after: null, knot: -1 };
     // (from a knot the first step is no longer than it is to the lines next to it: seen from the end of a longer one those have a bend)
     const wayTo = (x) => { const [l, r] = ends(x, Math.min(Math.floor(x), last - 1)), e = [r[0] - l[0], r[1] - l[1], r[2] - l[2]], f = Math.min(1, Math.max(0, (dot(on.q, e) - dot(l, e)) / (dot(e, e) || 1))); return apart(on.q, [l[0] + f * e[0], l[1] + f * e[1], l[2] + f * e[2]]); };
     const first = on ? Math.max(DOT, Math.min(least, ...beside.map(wayTo))) : 0;
@@ -142,19 +146,12 @@ export function rowsOnSheet(M, X, L, hand) {
     return line;
   }
   /**
-   * Where the lines are on the sheet: each on its left side near the line before it, and from there each corner near the one before it. Past a knot a line has two ways to go on, half a turn apart (round an end of the strip a whole one): `z`, as
+   * Where the lines are on the sheet: from the left end each corner near the one before it. Past a knot a line has two ways to go on, half a turn apart (round an end of the strip a whole one): `z`, as
    * the row before it goes, and `after`, as the row after it does. The two meet in the picture where one copy of the ball ends and the next begins, whose places agree to some thousandth of a px: so the row after it starts a hair before it there.
    * An end of the strip itself has no place: null.
    */
-  function laySheet(lines, from) {
-    // (from where the outline has the first of them, less the whole periods: which copies of the ball are in sight is told from the one that lies on the sheet first, sphere-chart.js, sheetCopies)
-    const i0 = 2 * at(M.tip + from), [u, v] = hand.periodAt(L[i0], L[i0 + 1]);
-    let by = [L[i0] - u, L[i0 + 1] - v];
-    for (const line of lines) {
-      const { p, knot } = line; line.z = [];
-      for (let j = 0, z = by; j <= (knot < 0 ? p.length - 1 : knot); j++) line.z.push((z = j === knot && hand.end ? null : place(p[j], z)));
-      by = line.z[0];
-    }
+  function laySheet(lines) {
+    for (const { p, knot, z } of lines) for (let j = 1; j <= (knot < 0 ? p.length - 1 : knot); j++) z.push(j === knot && hand.end ? null : place(p[j], z[j - 1]));
     lines.forEach((line, i) => {
       if (line.knot < 0) return;
       const { p, knot, z } = line, beyond = (beside) => { const rest = []; for (let j = p.length - 1, by = beside.z.at(-1); j > knot; j--) rest.unshift((by = place(p[j], by))); return [...z, ...rest]; };
@@ -199,8 +196,8 @@ export function rowsOnSheet(M, X, L, hand) {
   return (from, to, cells) => {
     const knots = [];
     for (let k = from; k < to; k++) { const q = knotBy(k); if (q && !knots.some(({ s }) => Math.abs(s - q.s) < SNAP)) knots.push(q); }
-    const lines = linesAlong(from, to, knots).map((s, i, all) => lineAt(s, knots, [all[i - 1], all[i + 1]]));
-    laySheet(lines, from);
+    const lines = linesAlong(from, to, knots).map((line, i, all) => lineAt(line, knots, [all[i - 1]?.s, all[i + 1]?.s]));
+    laySheet(lines);
     straightenEnds(lines);
     for (let i = 0; i + 1 < lines.length; i++) row(lines[i], lines[i + 1], cells);
   };

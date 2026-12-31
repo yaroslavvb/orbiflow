@@ -43,7 +43,7 @@ export function liftInSquare(C, P, M, src) {
     // (a piece by a tip of the scroll, where the band has no width, is as wide as its one rung, and that is twice as long as either way across it)
     if (hand.toKnot(mx / ml, my / ml, mz / ml) < 1.7 * (k && k + 2 < rungs ? size : 2 * size)) near[k] = 1;
   }
-  const cut = near.includes(1) && rowsOnSheet(M, X, L, hand);
+  const cut = near.includes(1) && rowsOnSheet(M, X, hand);
   for (let k = 0; k + 1 < rungs; k++) if (near[k]) { const from = k; while (near[k + 1]) k++; cut(from, k + 1, cells); }
   return { L, near, cells: Float32Array.from(cells) };
 }

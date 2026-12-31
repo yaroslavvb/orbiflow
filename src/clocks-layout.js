@@ -349,35 +349,36 @@ export function createClocksLayout() {
   function spotsOf(cells, lod) {
     const spots = [];
     for (const { from, to, box: b } of boxedRows(cells)) {
-      const one = spots.find(({ box }) => b[0] < box[1] + 0.5 && b[1] > box[0] - 0.5 && b[2] < box[3] + 0.5 && b[3] > box[2] - 0.5) || spots[spots.push({ lod, px: 0, box: b, cells: [], rungs: null, own: null, at: null }) - 1];
+      const one = spots.find(({ box }) => b[0] < box[1] + 0.5 && b[1] > box[0] - 0.5 && b[2] < box[3] + 0.5 && b[3] > box[2] - 0.5) || spots[spots.push({ lod, px: 0, box: [...b], cells: [], rungs: null, own: null, at: null }) - 1];
       for (let q = from; q < to; q++) one.cells.push(cells[q]);
-      one.box = one.box.map((x, i) => (i & 1 ? Math.max : Math.min)(x, b[i]));
+      growBy(one.box, b);
     }
     return spots;
   }
-  /** The rows of a list of cells (clocks-rows.js), each with the box that it lies in. */
-  const boxedRows = (cells) => rowsOf(cells).map(({ from, to }) => {
-    const box = [Infinity, -Infinity, Infinity, -Infinity];
-    for (let q = from; q < to; q += 12) for (let i = 0; i < 8; i += 2) { const u = cells[q + i], v = cells[q + i + 1]; if (u < box[0]) box[0] = u; if (u > box[1]) box[1] = u; if (v < box[2]) box[2] = v; if (v > box[3]) box[3] = v; }
-    return { from, to, box };
-  });
+  /** The rows of a list of cells (clocks-rows.js), each with the box that it lies in. `rows.box`: the one of them all. */
+  function boxedRows(cells) {
+    const rows = rowsOf(cells).map(({ from, to }) => { const box = noBox(); for (let q = from; q < to; q += 12) for (let i = 0; i < 8; i += 2) grow(box, cells[q + i], cells[q + i + 1]); return { from, to, box }; });
+    rows.box = noBox();
+    for (const { box } of rows) growBy(rows.box, box);
+    return rows;
+  }
   /** … each tile's by itself, px: for the mesh, and for a picture at rest. */
   function tileByTile(c, px, lod, LL, shown) {
     const { L, cells, runs } = LL, n = L.length, into = ({ a, d, e: x, f: y }, from, q, e, to, j) => { for (let i = 0; i < e; i += 2) { to[j + i] = x + a * from[q + i]; to[j + i + 1] = y + d * from[q + i + 1]; } };
     if (runs.length) for (const tl of shown) { const pts = take(n); into(tl.at, L, 0, n, pts, 0); if (drawsPaths) layPieces(laidIn(c.vi, px), SCROLLS[lod], pts, null, runs); itemsOf(c.vi, px).push({ lod, px, pts, runs, ...(drawsPaths && { at: null, kept: null }) }); }
     // (row by row, each where any of it is in the picture. Until Wed 30 Dec 2026 a cell was left out whose first corner lay 80 px beside the picture, and from twice the size on a scroll by a knot of Peirce's square had pieces missing at the edge)
-    const rows = (LL.rows ||= boxedRows(cells)), seen = tiles.flatMap(({ at }) => rows.filter(({ box }) => inSight(at, box, 2)).map(({ from, to }) => ({ at, from, to }))), cs = new Float32Array(seen.reduce((sum, { from, to }) => sum + to - from, 0));
-    if (!seen.length) return;
-    let j = 0;
-    for (const { at, from, to } of seen) for (let q = from; q < to; q += 12, j += 12) { into(at, cells, q, 8, cs, j); for (let i = 8; i < 12; i++) cs[j + i] = cells[q + i]; }
+    const rows = (LL.rows ||= boxedRows(cells)), seen = [];
+    let long = 0, j = 0;
+    for (const { at } of tiles) if (inSight(at, rows.box, 2)) for (const row of rows) if (inSight(at, row.box, 2)) { seen.push([at, row]); long += row.to - row.from; }
+    if (!long) return;
+    const cs = new Float32Array(long);
+    for (const [at, { from, to }] of seen) for (let q = from; q < to; q += 12, j += 12) { into(at, cells, q, 8, cs, j); for (let i = 8; i < 12; i++) cs[j + i] = cells[q + i]; }
     itemsOf(c.vi, px).push({ lod, px, cells: cs, rungs: drawsPaths ? traceCells(cs, laidIn(c.vi, px)) : null });
   }
-  /** The box of a list of points: [least, most] of each of the two. */
-  function boxOf(list) {
-    const box = [Infinity, -Infinity, Infinity, -Infinity];
-    for (let i = 0; i < list.length; i++) { const x = list[i], k = i & 1 ? 2 : 0; if (x < box[k]) box[k] = x; if (x > box[k + 1]) box[k + 1] = x; }
-    return box;
-  }
+  // (a box: [least, most] of each of the two, u and v. It grows as far as a place, or as another box)
+  const noBox = () => [Infinity, -Infinity, Infinity, -Infinity], grow = (box, x, y) => { if (x < box[0]) box[0] = x; if (x > box[1]) box[1] = x; if (y < box[2]) box[2] = y; if (y > box[3]) box[3] = y; }, growBy = (box, [x0, x1, y0, y1]) => { grow(box, x0, y0); grow(box, x1, y1); };
+  /** The box of a list of points. */
+  function boxOf(list) { const box = noBox(); for (let i = 0; i < list.length; i += 2) grow(box, list[i], list[i + 1]); return box; }
   /** Is any of such a box in the picture where the canvas has it by the matrix `at`, or no further than `pad` px beside it? */
   function inSight({ a, d, e, f: y }, [u0, u1, v0, v1], pad) {
     const xa = e + a * u0, xb = e + a * u1, ya = y + d * v0, yb = y + d * v1;

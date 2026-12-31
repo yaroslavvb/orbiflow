@@ -59,7 +59,6 @@ export function peirceNear(p, pu, pv, out) {
  *   end                   the knots are ends, with no place
  *   cuts                  how fine a scroll is cut by a knot (clocks-rows.js): a step across its band is at most the `across`-th part of its distance from the knot, one along it past a knot the `along`-th; the first step from the knot itself
  *                         is `least` long at most (a chord); and a side of the scroll stands at most `off` from its curve, in the sheet's units (a tenth of a px as the square opens on his laptop, a fifth on the strip)
- *   periodAt(u, v)        the whole period of the sheet that is nearest to a place
  *   scaleAt, span         the sheet's own (sphere-chart.js)
  *   far                   a stretch longer than this on the sheet is no part of a figure, and is not drawn (one that runs off
  *                         by an end of Mercator's strip). A scroll's own pieces are up to 0.92 long there, on ×, and
@@ -73,7 +72,7 @@ export function sheetHand(chartId) {
   const T = sheetOf(chartId), K = T.knots;
   if (chartId === PEIRCE_ID) {
     h = {
-      of: peirceOf, near: peirceNear, cuts: BY_FOLD, end: false, scaleAt: T.scaleAt, span: T.span, periodAt: (u, v) => T.at(...T.near(u, v)), far: FAR,
+      of: peirceOf, near: peirceNear, cuts: BY_FOLD, end: false, scaleAt: T.scaleAt, span: T.span, far: FAR,
       toKnot: (x, y) => Math.sqrt(Math.min((1 - Math.abs(x)) * 2, (1 - Math.abs(y)) * 2)),
       knot: (x, y) => { const bx = Math.abs(x) > Math.abs(y); return [bx ? Math.sign(x) : 0, bx ? 0 : Math.sign(y), 0]; },
     };
@@ -82,7 +81,7 @@ export function sheetHand(chartId) {
     const from = [0, 0], of = T.quick || T.fromBall;
     // (round an end of the strip a piece goes by in a wide bend, where by a knot it has half a turn: cut finer there)
     h = {
-      of, cuts: T.half ? BY_FOLD : BY_END, end: !T.half, scaleAt: T.scaleAt, span: T.span, periodAt: (u, v) => T.at(...T.near(u, v)), far: FAR,
+      of, cuts: T.half ? BY_FOLD : BY_END, end: !T.half, scaleAt: T.scaleAt, span: T.span, far: FAR,
       near: (p, pu, pv, out) => { from[0] = pu; from[1] = pv; const Z = sheetNear(chartId, from, p, true); out[0] = Z[0]; out[1] = Z[1]; },
       toKnot: (x, y, z) => Math.sqrt(Math.max(0, 2 * (1 - nearest(x, y, z)[1]))),
       knot: (x, y, z) => nearest(x, y, z)[0],
