@@ -43,7 +43,7 @@ export function recordingGL({ halfFloats = true } = {}) {
     drawArrays: () => { if (prog) draws.push({ src: prog.src, clip, u: { ...prog.facts, ...prog.values }, units: units.slice(), into: target ? target.tex : null, all: target ? Object.values(target.all || {}) : [], kinds: kinds.slice() }); },
     drawArraysInstanced: () => base.drawArrays(),
   };
-  for (const name of ['createTexture', 'createFramebuffer', 'createBuffer', 'createVertexArray', 'createQuery', 'createSampler', 'fenceSync']) base[name] = () => ({ id: id++ });
+  for (const name of ['createTexture', 'createFramebuffer', 'createRenderbuffer', 'createBuffer', 'createVertexArray', 'createQuery', 'createSampler', 'fenceSync']) base[name] = () => ({ id: id++ });
   const gl = new Proxy(base, {
     get(t, key) {
       if (key in t) return t[key];

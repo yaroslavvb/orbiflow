@@ -27,12 +27,13 @@ const BLANKS = [
  * One draw with the program `made` ({ prog, u, types }: gl-utils.js, finalizeStagedProgram), for what the driver builds at it.
  * The way it draws: { into     the kind of picture, { internal, format, type }; a list of them where it draws into several at
  *                              once; null for the canvas, whose corner is emptied after it
- *                     blend    where it is laid over what is there: the names of its two factors (`max`: the greater is kept) }
+ *                     blend    where it is laid over what is there: the names of its two factors (`max`: the greater is kept)
+ *                     isDeep   whether the picture has a depth under it, which some cards build what they draw with for as well }
  * The program is one that nobody has drawn with: its uniforms are left as the card gives them, all nought. The viewport is
  * left as it is: each engine on a context keeps account of its own. And whoever asks may have a picture half painted, as where a
  * sphere's chart has been opened: its target is bound again after this.
  */
-export function drawFirst(gl, vao, { prog, u = {}, types = {} }, { into, blend = null, max = false }) {
+export function drawFirst(gl, vao, { prog, u = {}, types = {} }, { into, blend = null, max = false, isDeep = false }) {
   const textures = [], moved = [];
   // (the page's own side of the context knows what is bound: the card is not asked)
   const bound = (what) => gl.getParameter?.(what) ?? null, onto = bound(gl.FRAMEBUFFER_BINDING), corners = bound(gl.VERTEX_ARRAY_BINDING);
@@ -50,7 +51,7 @@ export function drawFirst(gl, vao, { prog, u = {}, types = {} }, { into, blend =
     for (const name of names) gl.uniform1i(u[name], unit);
   }
   gl.activeTexture(gl.TEXTURE0);
-  let fbo = null;
+  let fbo = null, deep = null;
   if (into) {
     fbo = gl.createFramebuffer();
     const kinds = Array.isArray(into) ? into : [into];
@@ -60,6 +61,12 @@ export function drawFirst(gl, vao, { prog, u = {}, types = {} }, { into, blend =
       textures.push(tex);
     });
     if (kinds.length > 1) gl.drawBuffers(kinds.map((_, i) => gl.COLOR_ATTACHMENT0 + i));
+    if (isDeep) {
+      deep = gl.createRenderbuffer();
+      gl.bindRenderbuffer(gl.RENDERBUFFER, deep); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, SIDE, SIDE); gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, deep);
+      gl.enable(gl.DEPTH_TEST);
+    }
   } else gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   textures.push(createTex2D(gl, SIDE, SIDE, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.NEAREST));
   gl.bindVertexArray(vao);
@@ -68,7 +75,7 @@ export function drawFirst(gl, vao, { prog, u = {}, types = {} }, { into, blend =
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   if (!into) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
   if (max) gl.blendEquation(gl.FUNC_ADD);
-  gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
+  gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.DEPTH_TEST);
   gl.bindVertexArray(corners);
   gl.bindFramebuffer(gl.FRAMEBUFFER, onto);
   for (const [target, unit, names] of moved) {
@@ -77,6 +84,7 @@ export function drawFirst(gl, vao, { prog, u = {}, types = {} }, { into, blend =
   }
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
   if (fbo) gl.deleteFramebuffer(fbo);
+  if (deep) gl.deleteRenderbuffer(deep);
   for (const tex of textures) gl.deleteTexture(tex);
 }
 

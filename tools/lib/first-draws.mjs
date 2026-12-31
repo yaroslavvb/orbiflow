@@ -3,7 +3,7 @@
 // textures change nothing of that.) For test/fluid-first-draws.test.js, and for the browser section, which hands it to the page as text.
 
 /**
- * take(): what was drawn with for the first time since it was asked last: { prog, into (the formats of the target, or 'canvas'), blend,
+ * take(): what was drawn with for the first time since it was asked last: { prog, into (the formats of the target, with its depth where it has one, or 'canvas'), blend,
  * clipped, at (what `when()` said then) }.
  */
 export function watchFirstDraws(gl, when = () => 0) {
@@ -25,6 +25,7 @@ export function watchFirstDraws(gl, when = () => 0) {
   const attach = (at, t) => { if (!targets.has(fbo)) targets.set(fbo, new Map()); targets.get(fbo).set(at, t); };
   over('framebufferTexture2D', (_target, at, _kind, t) => attach(at, t));
   over('framebufferTextureLayer', (_target, at, t) => attach(at, t));
+  formats.set('a depth', 'depth'); over('framebufferRenderbuffer', (_target, at, _kind, r) => attach(at, r ? 'a depth' : null));
   over('enable', (what) => { if (what === gl.BLEND) blend = true; if (what === gl.SCISSOR_TEST) clipped = true; });
   over('disable', (what) => { if (what === gl.BLEND) blend = false; if (what === gl.SCISSOR_TEST) clipped = false; });
   over('blendFunc', (a, b) => { how = a + ',' + b; });
