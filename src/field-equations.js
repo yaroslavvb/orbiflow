@@ -146,9 +146,10 @@ void main() {
   vec4 s = texelFetch(uState, p, 0), n = uNum[1], pin = texelFetch(uPins, p, 0);
   if (texelFetch(uMap, t, 0).w < 0.2) { o = s; return; }
   float unit = unitAt(t);
-  vec4 calm = n.y * fourOf(uState, p, s);
+  // (below nothing pin.z is how much the water is smoothed there, in a tip, and else how much more it loses: field-start.js, stirOf)
+  vec4 calm = (n.y + max(0.0, -pin.z)) * fourOf(uState, p, s);
   vec2 x = (2.0 - uNum[2].x) * s.xy + n.x / (6.0 * unit * unit) * nineOf(uState, p, s).xy + calm.xy + uDt * n.z * pin.xy;
-  o = vec4((by(uNum[0].xy, x) - by(uNum[0].zw, s.zw + calm.zw)) / (1.0 + pin.z), s.xy);
+  o = vec4((by(uNum[0].xy, x) - by(uNum[0].zw, s.zw + calm.zw)) / (1.0 + max(0.0, pin.z)), s.xy);
 }`;
 
 /**

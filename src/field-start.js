@@ -207,8 +207,29 @@ function straitsOf({ kind, walls }, dx) {
 }
 
 /**
+ * How much the water is smoothed in the tip about a cone point or a corner, where the piece is a texel wide; and so from where it is two. There one texel reads itself over every wall at once, and where colors, ways or sides are exchanged by them it
+ * grew by up to three in a hundred a step, as the grid happened to lie: *632 with a mirror of half a period rose a billion times on one grid and stood on the next. The waves are twenty texels long and more, and feel nothing of it.
+ */
+const CALM = 0.1;
+/** `each(n, much)` for every texel about such a tip: its number, and how far into it that is, 0 to 1. (A sharp tip's water runs out: tipsOf.) */
+function aboutTips(P, sources, { w, h, x0, y0, dx }, each) {
+  const { kind } = P;
+  for (const s of sources) {
+    const wedge = (s.kind === 'cone' ? TAU : Math.PI) / s.order;
+    if (s.tip || !(s.kind === 'cone' || s.kind === 'corner') || wedge < SHARP) continue;
+    for (const { x } of imagesOf(P, [s], reachOf(P))) {
+      const z = placeOf(kind, x), texel = unitAt(kind, z[0] * z[0] + z[1] * z[1]) * dx, far = Math.ceil(2 / wedge) + 1, i0 = Math.floor((z[0] - x0) / dx), j0 = Math.floor((z[1] - y0) / dx);
+      for (let j = Math.max(0, j0 - far); j <= Math.min(h - 1, j0 + far); j++) for (let i = Math.max(0, i0 - far); i <= Math.min(w - 1, i0 + far); i++) {
+        const q = pointOf(kind, x0 + (i + 0.5) * dx, y0 + (j + 0.5) * dx), much = q ? clamp(2 - (farOf(kind, q, x) * wedge) / texel, 0, 1) : 0;
+        if (much > 0) each(j * w + i, much);
+      }
+    }
+  }
+}
+
+/**
  * The Pool's stir on the grid, a tile for each color and way, and still water. At each place a drop, `wide` in the surface's measure, or a paddle that turns about it, with as many arms; `late` by a part of the period. The waves of a
- * copy whose time runs backwards are of the other way (field-equations.js). `pins`: the stir, and how much more than elsewhere the water loses there at a step: down a cusp or a funnel, where the texels are too few for a wave, or the
+ * copy whose time runs backwards are of the other way (field-equations.js). `pins`: the stir, and how much more than elsewhere the water loses there at a step (or, below nothing, how much it is smoothed: aboutTips): down a cusp or a funnel, where the texels are too few for a wave, or the
  * piece is one or two of them wide and they tell one another, it runs out as on a beach; and how much its light is dimmed there, for by its second slope so few texels tell a wave badly, and the walls
  * showed as spokes. (Without the first the water of a cusp between two mirrors rose without end.)
  */
@@ -235,6 +256,10 @@ export function stirOf(P, stirs, G, { wave, wide, tiles, ways, sides = 1, source
     const up = Math.max(upHorn?.(x) ?? 0, inTip?.(x) ?? 0, inStrait?.(x, unitAt(kind, a * a + b * b) * dx) ?? 0), many = wave / (unitAt(kind, a * a + b * b) * dx), lost = 0.02 * clamp(9 - many, 0, 8) + 0.05 * up, dim = Math.max(clamp((10 - many) / 5, 0, 1), up);
     if (lost || dim) for (let t = 0; t < tiles * ways; t++) { const o = 4 * (j * W + t * w + i); pins[o + 2] = lost; pins[o + 3] = dim; }
   }
+  aboutTips(P, sources, G, (n, much) => {
+    const i = n % w, j = (n - i) / w;
+    for (let t = 0; t < tiles * ways; t++) { const o = 4 * (j * W + t * w + i) + 2; if (pins[o] <= CALM * much) pins[o] = Math.min(pins[o] > 0 ? Infinity : pins[o], -CALM * much); }
+  });
   return { start: new Float32Array(4 * W * h), pins };
 }
 
