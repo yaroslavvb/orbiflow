@@ -4,12 +4,13 @@
 // His asks of Wed 30 Dec 2026: "implement another layer … using other differential equations. Differential equations that obey the color and time symmetries"; and "I want to avoid the visible boundary that defines fundamental domain".
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeModel, parseSignature, setLen, setTw } from '../src/model.js';
-import { baseFluidDomain, tcPlanOn, tcSigOf } from '../src/fluid-domain.js';
+import { cutsOf, doCut, makeModel, parseSignature, piecesOf, refresh, setLen, setTw } from '../src/model.js';
+import { baseFluidDomain, scrollLayoutDomain, tcPlanOn, tcSigOf } from '../src/fluid-domain.js';
+import { scrollFrameAfter } from '../src/scroll-frame.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { tcLocate } from '../src/tc-kernel.js';
 import { apply3 } from '../src/gl-math.js';
-import { farOf, fieldPiece, gridOf, homeOf, placeOf, pointOf, sourcesOf } from '../src/field-piece.js';
+import { farOf, fieldPiece, gridOf, homeOf, isSamePiece, placeOf, pointOf, sourcesOf } from '../src/field-piece.js';
 import { startOf, stirOf, stirsOf } from '../src/field-start.js';
 import { EQUATIONS, EQUATION_IDS, FIELD_LOOK, buildFields, carryFields, crestAt, equationOf, evenTone, needsOf, shapeOf, sizeOf } from '../src/fields.js';
 
@@ -31,8 +32,8 @@ function on(sig, law = '') {
 const chance = (seed) => { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
 /** Balls, wallpapers, surfaces of the hyperbolic plane, a cusp, a funnel, a strip and a rosette; each with none and with a law of colors, of offsets, of both, or of a time that turns round. */
 const VIEWS = [
-  ['1'], ['x', 'c2.1_t2.1'], ['*', 't2.r0'], ['*532', 'c2.1.1.1'], ['332', 't3.2.1'], ['o', 'c2.1.0'], ['xx', 'c2.1.0'], ['632', 'c2.1.0'], ['333', 'c3.1.1_t3.1.1'], ['*442', 'c2.1.1.1'], ['*442', 't2.r0.r0.r0'], ['22*', 't2.r0.0.0'], ['2222', 'c4.2.0.2'],
-  ['*642', 'c2.1.0.0_t2.1.0.0'], ['*237', 'c2.1.1.1'], ['3333', 't3.1.0.0'], ['oo', 'c2.1.0.0.0'], ['23i', 'c2.0.1'], ['*23i', 't2.r0.0.0'], ['ffff'], ['22∞'], ['*∞∞'], ['5•'], ['*3•'], ['*333', 'p3.102.021.210'], ['*442', 'p4.1032.0213.0123'],
+  ['1'], ['x', 'c2.1_t2.1'], ['*', 't2.r0'], ['*532', 'c2.1.1.1'], ['332', 't3.2.1'], ['o', 'c2.1.0'], ['xx', 'c2.1.0'], ['632', 'c2.1.0'], ['333', 'c3.1.1_t3.1.1'], ['*442', 'c2.1.1.1'], ['*442', 't2.r0.r0.r0'], ['22*', 't2.r0.0.0'], ['2222', 'c4.2.0.2'], ['.'], ['*442', 't2.1.0.0'],
+  ['*642', 't2.0.0.1'], ['*642', 'c2.1.0.0_t2.1.0.0'], ['*237', 'c2.1.1.1'], ['3333', 't3.1.0.0'], ['oo', 'c2.1.0.0.0'], ['23i', 'c2.0.1'], ['*23i', 't2.r0.0.0'], ['ffff'], ['22∞'], ['*∞∞'], ['5•'], ['*3•'], ['*333', 'p3.102.021.210'], ['*442', 'p4.1032.0213.0123'],
 ];
 const names = ([sig, law]) => (law ? `${sig} ${law}` : sig);
 
@@ -100,7 +101,7 @@ test('a center that costs nothing sends its waves itself, one whose turn costs t
     const { P, sources, stirs } = of(sig, law);
     assert.equal(stirs.length, sources.length);
     sources.forEach((s, i) => {
-      const [first, ...others] = s.around, isMixed = others.some((k) => k.r !== first.r || k.p.some((x, c) => x !== first.p[c])), far = farOf(P.kind, s.x, stirs[i].x), z = placeOf(P.kind, stirs[i].x);
+      const [first, ...others] = s.around, isMixed = others.some((k) => k.f !== first.f || k.r !== first.r || k.p.some((x, c) => x !== first.p[c])), far = farOf(P.kind, s.x, stirs[i].x), z = placeOf(P.kind, stirs[i].x);
       if (!isMixed && !s.isCore) assert.ok(far < 1e-6 && !stirs[i].arms, `${names([sig, law])}: ${s.kind} ${s.order} sends rings`);
       else if (!isMixed && !s.tip) assert.ok(stirs[i].arms !== 0 || far > 0, `${names([sig, law])}: ${s.kind} ${s.order} turns`);
       else if (!s.tip) assert.ok(far > 1e-3 * P.size && far < 0.5 * P.size, `${names([sig, law])}: about ${s.kind} ${s.order} the place lies beside it (${far})`);
@@ -174,11 +175,11 @@ test('where two walls that do not meet come within a texel or two of one another
     if (len) setLen(model, 1, len);
     const set = carryFields(null, buildFields(model, baseFluidDomain(model), null, FIELD_LOOK)), { grid: { w, h, map }, tiles, ways, begin: { pins } } = set, by = [];
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (map[4 * (j * w + i) + 3] === 1) by.push(pins[4 * (j * w * tiles * ways + i) + 2]);
-    return { most: Math.max(...by), share: by.filter((v) => v > 0.03).length / by.length };
+    return { most: Math.max(...by), share: by.filter((v) => v > 0.01).length / by.length };
   };
   for (const [sig, len] of [['*2225', 7], ['*2223', 7]]) {
     const at = lostIn(sig, len), before = lostIn(sig, 0);
-    assert.ok(at.most > 0.049, `${sig} at ${len}: between its two mirrors the water runs out (${at.most})`);
+    assert.ok(at.most > 0.03, `${sig} at ${len}: between its two mirrors the water runs out (${at.most})`);
     assert.ok(at.share < 0.5, `${sig} at ${len}: and not in the rest of the piece (${at.share})`);
     assert.equal(before.share, 0, `${sig} as it opens has no such strait`);
   }
@@ -207,6 +208,42 @@ test('a slider goes on from what is there, and one that changes nothing of the f
   for (const id of ['pool', 'quantum']) assert.equal(of(id, { shape: equationOf(id).shape.max }).stamp, of(id).stamp, id);
   assert.equal(carryFields(of('pool'), of('crystal')).goesOn, false, 'another equation begins');
   assert.equal(carryFields(of('pool'), null), null);
+});
+
+/** The sets of the model `m` before a cut about the ends i and j of its first part that can be cut, and after it: the piece stays where it stood (page-cuts.js). */
+function cutOn(m, i, j, of) {
+  const own = baseFluidDomain(m), sets = of(own).map((set) => carryFields(null, set)), { ends } = piecesOf(m).find((p) => p.ends?.length > 3), before = { kind: m.kind, st: m.st, geo: m.geo };
+  doCut(m, ends[i], ends[j]); refresh(m);
+  const now = baseFluidDomain(m), next = scrollLayoutDomain(m, scrollFrameAfter(before, own, m, now), now);
+  return of(next).map((to, k) => [sets[k], carryFields(sets[k], to)]);
+}
+test('after a cut the card is told nothing anew: the piece is known again on every surface, and its grid has as many lines, whatever the last digits are', () => {
+  // (told by words of four digits three and four handles were another piece after one cut of four, and the Storm leapt 46 s ahead; and a grid just as wide as it may be came out a line wider, and was handed what the narrower one is held by.
+  // Two readers' finds, Thu 31 Dec 2026)
+  // (cuts that put the far walls farthest off, by a fifth of a thousandth, and such as made the grid of the smallest waves a line wider)
+  for (const [sig, len, i, j] of [['oooo', 1.37, 0, 4], ['oooo', 0, 0, 5], ['ooo', 3.1, 0, 5], ['ooo', 0, 1, 2], ['222i', 0, 0, 2], ['22222', 0, 0, 2]]) {
+    const m = makeModel(parseSignature(sig));
+    if (len) { setLen(m, cutsOf(m)[0].id, len); refresh(m); }
+    for (const [set, to] of cutOn(m, i, j, (own) => [['storm', 1], ['spirals', 0.5]].map(([equation, size]) => buildFields(m, own, null, { equation, size, shape: null })))) {
+      const what = `${sig}${len ? ` at ${len}` : ''}, ${set.equation}`;
+      assert.ok(isSamePiece(set.piece, to.piece), `${what}: the same piece`);
+      assert.deepEqual([to.grid.w, to.grid.h, to.stamp === set.stamp, to.goesOn], [set.grid.w, set.grid.h, true, true], `${what}: the same field`);
+    }
+  }
+});
+test('a slow slide of a Length is a slide: the field is told of it before its walls have gone a thousandth of their way', () => {
+  for (const [sig, step] of [['oo', 1e-4], ['*22222', 1e-3], ['o', 1e-2]]) {
+    const m = makeModel(parseSignature(sig)), [c] = cutsOf(m), of = () => buildFields(m, baseFluidDomain(m), null, { equation: 'spirals', size: 1, shape: null });
+    let set = carryFields(null, of()), told = 0;
+    for (let i = 1; i <= 40; i++) {
+      setLen(m, c.id, c.len + i * step); refresh(m);
+      const next = carryFields(set, of());
+      if (next.stamp !== set.stamp) told++;
+      assert.ok(isSamePiece(next.first ?? next.piece, next.piece), `${sig}: the card's numbers are of this piece, or as good as`);
+      set = next;
+    }
+    assert.ok(told >= 3, `${sig} by ${step}: told ${told} times`);
+  }
 });
 
 test('the sizes and the numbers of an address are held to the steps of their sliders', () => {

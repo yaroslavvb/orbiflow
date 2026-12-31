@@ -28,6 +28,10 @@ const WAYS = 1440;
 const BESIDE = 3;
 /** A home is told by a cubic where so many of the sixteen texels about it are the piece's own. */
 const NARROW = 9;
+/** Where a side of the piece is just so many texels long, as at the most that a grid may have, no more of them for the last digits of its length, which a cut makes others: with a line more what the field is held by was laid slanted, or the card would not have it. */
+const HAIR = 1e-3;
+/** Two walls are one that lie no farther apart than this part of the way to them: a cut puts the far ones of four handles a fifth of it off, by the last digits alone. */
+const SAME = 1e-3;
 
 /** The isometry that carries the point p to the middle of the chart. */
 export function toMiddle(kind, p) {
@@ -103,6 +107,24 @@ export function fieldPiece(base, tc = null) {
   const round = (x) => Math.round(1e4 * x) / 1e4 + 0, tells = P.walls.map(({ w, vi }) => { const k = P.kinds[vi]; return `${round(Math.atan2(w[1], w[0]))}:${w.map(round)}:${round(k.t)}${k.r}${k.f}${k.p}`; });
   P.sign = `${kind}${P.n}|${tells.sort().join('|')}`;
   return P;
+}
+/**
+ * Are the two one piece under one law, whatever their walls and the kinds of their copies are called? Each wall of the one stands where one of the other does, to a thousandth of its way, and costs the same; but for one that touches the piece in a
+ * corner alone, which is found or not by the last digits. (By the words of their signs three handles were another piece after every fourth cut, and seven cones after one of six. A slow slide of a Length moves the walls by less than that at a step:
+ * whoever asks this again and again asks of the first piece, and not of the last. fields.js, carryFields)
+ */
+export function isSamePiece(a, b) {
+  if (a.sign === b.sign) return true;
+  if (a.kind !== b.kind || a.n !== b.n || a.sides !== b.sides || Math.abs(a.area / b.area - 1) > 1e-4) return false;
+  const costs = (P, { vi, flip }) => { const { t, r, p, f } = P.kinds[vi]; return `${Math.round(1e4 * t) % 1e4}:${r}:${f}:${p}:${flip}`; };
+  const isIn = (P, Q) => P.walls.every((wall) => Q.walls.some((o) => Math.hypot(o.w[0] - wall.w[0], o.w[1] - wall.w[1], o.w[2] - wall.w[2]) < SAME * (P.kind === 'E' ? P.size : Math.max(1, Math.abs(wall.w[2]))) && costs(P, wall) === costs(Q, o)) || !isSide(P, wall));
+  return isIn(a, b) && isIn(b, a);
+}
+/** Does the piece end at that wall, and not in one corner alone? */
+function isSide({ kind, own, ways }, wall) {
+  let n = 0;
+  for (let i = 0; i < WAYS; i++) { const a = (i * TAU) / WAYS; if (reachOf({ kind, own, walls: [wall], strip: null, rim: null }, Math.cos(a), Math.sin(a)) < ways[i] + 1e-9 && ways[i] < FAR[kind]) n++; }
+  return n > 1;
 }
 
 /**
@@ -192,7 +214,7 @@ const beyond = (kind, w, a, b, c, own) => (kind === 'H' ? c - c * w[2] + a * w[0
  * is as far within it, as over a mirror that costs nothing: no wave comes back from there with another phase.
  */
 export function gridOf(P, dx, isWide = false) {
-  const { kind, ways } = P, box = isWide ? P.wide : P.box, pad = BESIDE + 1, x0 = box[0] - pad * dx, y0 = box[1] - pad * dx, w = Math.ceil((box[2] - x0) / dx) + pad, h = Math.ceil((box[3] - y0) / dx) + pad, map = new Float32Array(4 * w * h), ring = new Uint8Array(w * h);
+  const { kind, ways } = P, box = isWide ? P.wide : P.box, pad = BESIDE + 1, x0 = box[0] - pad * dx, y0 = box[1] - pad * dx, w = Math.ceil((box[2] - x0) / dx - HAIR) + pad, h = Math.ceil((box[3] - y0) / dx - HAIR) + pad, map = new Float32Array(4 * w * h), ring = new Uint8Array(w * h);
   const at = (i, j) => [x0 + (i + 0.5) * dx, y0 + (j + 0.5) * dx], homeAt = (a, b) => { const x = pointOf(kind, ...within(P, a, b)), h = x && homeOf(P, x); return h && { vi: h.vi, z: placeOf(kind, h.x) }; };
   let own = 0;
   // (between two of the ways out the piece has no corner that reaches much farther than either, and what lies by its edge is asked of the walls themselves)

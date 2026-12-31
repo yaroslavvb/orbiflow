@@ -11,12 +11,13 @@ const BESIDE = { wave: 0.35, next: 0.45, middle: 0.6 };
 /**
  * Where the waves begin, one place for each source of the surface (sourcesOf), at home: { x, tip (a cusp's), color (`colorOf`), arms, f (the source's number) }. A center whose turn costs nothing sends rings, and one whose turn costs
  * time alone a spiral with so many `arms`, about itself. About a center that changes the colors, or turns time round, each copy has a place of its own beside it, toward its middle: from the center itself the waves of two
- * colors would be alike everywhere, and no color would show.
+ * colors would be alike everywhere, and no color would show. So has one about which a copy is turned over, where the surface has two sides (field-piece.js, twoSided): from the center itself both sides have the same waves, and then either is
+ * nothing along a mirror that costs half a period; and the stir of the one side ended at the center's own mirrors.
  */
 export function stirsOf(P, sources, { wave, colorOf }) {
   const { kind } = P, middle = [0, 0, 1];
   return sources.map((s, f) => {
-    const [first, ...others] = s.around, isMixed = others.some((k) => k.r !== first.r || k.p.some((x, i) => x !== first.p[i])), base = { x: s.x, tip: null, color: colorOf(s, f), arms: 0, f };
+    const [first, ...others] = s.around, isMixed = others.some((k) => k.f !== first.f || k.r !== first.r || k.p.some((x, i) => x !== first.p[i])), base = { x: s.x, tip: null, color: colorOf(s, f), arms: 0, f };
     if (!isMixed && !s.isCore) return { ...base, tip: s.tip };
     if (!isMixed && !s.tip && Math.abs(s.turn) > 0.5) return { ...base, arms: Math.round(s.turn) };
     if (s.tip) return base;                                              // (a place down the cusp)

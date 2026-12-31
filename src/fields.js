@@ -13,7 +13,7 @@
 
 import { TC_PERIOD } from './tc-store.js';
 import { JET_INKS, tcInk } from './ink-palette.js';
-import { fieldPiece, gridOf, sourcesOf } from './field-piece.js';
+import { fieldPiece, gridOf, isSamePiece, sourcesOf } from './field-piece.js';
 import { patchesOf, ringsOf, startOf, stirOf, stirsOf, tileOf } from './field-start.js';
 import { createStates, quantumGrid, quantumKeeps } from './field-quantum.js';
 import { clamp } from './gl-math.js';
@@ -54,8 +54,8 @@ const sideOf = (P) => P.size * PX[P.kind];
 const partOf = (P, px, by, most) => Math.min(most, (px * (sideOf(P) / 255) ** by) / sideOf(P));
 /** How many of its own units an equation has across a piece larger than a wallpaper's, by the many that it has across that. */
 const unitsAcross = (P, many) => many * Math.max(1, sideOf(P) / 255) ** 0.5;
-/** Are all of its symmetries slides? */
-const isSlid = (P) => P.kind === 'E' && P.walls.every(({ g }) => Math.abs(g[0] - 1) < 1e-9 && Math.abs(g[1]) < 1e-9);
+/** Are all of its symmetries slides? (The plane without a symmetry has none, and no longest wave.) */
+const isSlid = (P) => P.kind === 'E' && P.walls.length > 0 && P.walls.every(({ g }) => Math.abs(g[0] - 1) < 1e-9 && Math.abs(g[1]) < 1e-9);
 /** Is there a mirror, or a glide, that changes the colors? */
 const isMirrored = (P) => P.walls.some((w) => w.flip && P.kinds[w.vi].p.some((to, c) => to !== c));
 /**
@@ -96,11 +96,13 @@ export const EQUATIONS = [
     make(P, sources, { size, shape, K }) {
       // (a wave has run out after three and a half of its lengths; and the pool is at rest after five times as long)
       const wave = partOf(P, 140, 0.4, 0.8) * size * P.size, unit = unitsOf(P), { ways, sides } = eachOf(P, K), wayOf = (dx) => 0.6 * dx * unit.least, work = (dx) => ((17.5 * wave) / wayOf(dx)) * ((P.box[2] - P.box[0]) * (P.box[3] - P.box[1]) * K * ways) / (dx * dx);
-      // (22 texels to a wave at the piece's farthest corner; and down to 16 where that is too much work, on a surface of many handles: in the middle of its piece they are two and three times as many)
-      const fine = texelFor(P, wave, 22, unit.most), dx = fine * clamp(Math.cbrt(work(fine) / WATER), 1, 1.4), way = wayOf(dx), held = (LEVEL * TAU * way / wave) ** 2, turn = Math.acos(1 - 0.5 * ((TAU * way / wave) ** 2 + held)), lost = Math.exp(-way / (3.5 * wave)), wide = 0.22 * wave;
+      // (22 texels to a wave at the piece's farthest corner; and down to 16 where that is too much work, on a surface of many handles: in the middle of its piece they are two and three times as many. On a small piece, a wallpaper's, up to 44: the
+      // light goes by how the water bends, and with fewer a line had a fine step where it crosses a wall, by which the tiles could be read from near)
+      const fine = texelFor(P, wave, 22, unit.most), dx = Math.max(texelFor(P, wave, 44, unit.most), fine * clamp(Math.cbrt(work(fine) / WATER), 0.5, 1.4)), way = wayOf(dx), held = (LEVEL * TAU * way / wave) ** 2, turn = Math.acos(1 - 0.5 * ((TAU * way / wave) ** 2 + held)), lost = Math.exp(-way / (3.5 * wave)), wide = 0.22 * wave;
       const stirs = stirsOf(P, sources, { wave, colorOf: () => 0 }), kinds = stirs.length;
       // (each source a part of the period after the one before, so that the light never goes out everywhere at once; without a law of colors each has a color of its own, and a color that has none the first's, later)
-      const list = P.n > 1 ? stirs.map((s) => ({ ...s, late: (s.f % 3) / 3 })) : Array.from({ length: Math.max(K, kinds) }, (_, i) => ({ ...stirs[i % kinds], color: i % K, late: (i % 3) / 3 }));
+      // (and where the surface has two sides each color has the next center as well: one about which eight mirrors meet has nearly the same waves on both, and those of its color alone were nothing along a mirror that costs half a period)
+      const many = Math.max(K, kinds), list = P.n > 1 ? stirs.map((s) => ({ ...s, late: (s.f % 3) / 3 })) : Array.from({ length: many * P.sides }, (_, i) => { const color = (i + Math.floor(i / many)) % K; return { ...stirs[i % kinds], color, late: (color % 3) / 3 }; });
       return {
         wave, dx, dt: 1, ways, sides, tiles: K, extra: [shape, 0], forms: Math.ceil((17.5 * wave) / way), lives: 0, rounds: TAU / turn,
         num: numbersOf([[lost * Math.cos(turn), -lost * Math.sin(turn), lost * lost * Math.cos(2 * turn), -lost * lost * Math.sin(2 * turn)], [(way / dx) ** 2, 0.00625, (1.42 * way * way) / (wide * wide), 0.25], [held]]),
@@ -225,13 +227,17 @@ export const needsOf = (id) => ({ fields: true, by: equationOf(id).by });
 /** The next set goes on from what the card has of the last, under a slider: the same equation, on the same surface reshaped, or in another size, and under the same law. Else it begins; and what it begins with is worked out here. */
 export function carryFields(prev, next) {
   if (!next) return next;
-  // (or it is the very same piece under the very same law, called otherwise: after a cut)
-  const isAsBefore = !!prev?.fields && prev.piece.sign === next.piece.sign;
+  // (or it is the very same piece under the very same law, called otherwise: after a cut. `first`: the one that the card's numbers were made for. By the piece of the last step a slow slide of a Length was no slide at all, and the field stood as it was)
+  const first = prev?.fields ? prev.first ?? prev.piece : null, isAsBefore = !!first && isSamePiece(first, next.piece);
   next.goesOn = !!prev?.fields && prev.equation === next.equation && prev.K === next.K && prev.kind === next.kind && (isAsBefore || (prev.law === next.law && prev.sig === next.sig)) && !(next.equation === 'crystal' && prev.shape !== next.shape);
-  if (next.goesOn && isAsBefore) next.inks = prev.inks;
+  if (next.goesOn && isAsBefore) {
+    next.inks = prev.inks;
+    // (and what the card goes by: its numbers are those of before, but for their last digits)
+    if (prev.size === next.size && prev.grid.w === next.grid.w && prev.grid.h === next.grid.h) { next.starts = prev.starts; if (prev.shape === next.shape) { next.num = prev.num; next.stamp = prev.stamp; next.first = first; } }
+  }
   // (the same word for all the sets that go on from one another. The card goes by it, for it may have taken none of them yet: field-gl.js, take)
   next.born = next.goesOn ? prev.born : {};
-  next.begin = next.goesOn && prev.starts === next.starts ? prev.begin : next.make(next.grid, !next.goesOn);
+  next.begin = next.goesOn && prev.starts === next.starts && prev.grid.w === next.grid.w && prev.grid.h === next.grid.h ? prev.begin : next.make(next.grid, !next.goesOn);
   return next;
 }
 
@@ -239,16 +245,16 @@ export function carryFields(prev, next) {
 export const crestAt = (set, value) => ({ every: set.period, at: set.period * ((value ? value.t / set.tc.m : 0) % 1) });
 
 const toLight = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), fromLight = (v) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055), meanOf = (list) => fromLight(list.reduce((s, v) => s + toLight(Math.min(1, v)), 0) / list.length);
-/** How strong each color's light is in the mean, by the look: 0 the Rings, 2 the Storm's colors, 3 the Quantum's inks, 4 the Nets (field-look.js, mixed). Read off their pictures. */
-const MUCH = { 0: 0.21, 2: 0.2, 3: 0.3, 4: 0.16 };
+/** How strong each color's light is in the mean, by the look: 0 the Rings, 2 the Storm's colors, 3 the Quantum's inks, 4 the Nets (field-look.js, mixed), and by the theme: with one field to a color, and with more. As the mean of their pictures has it, over a piece and a period. */
+const MUCH = { dark: { 0: [0.21, 0.35], 2: [0.27, 0.27], 3: [0.26, 0.26], 4: [0.21, 0.265] }, light: { 0: [0.12, 0.24], 2: [0.16, 0.16], 3: [0.105, 0.105], 4: [0.095, 0.15] } };
 const BACK = { dark: [0.030, 0.035, 0.050], light: [0.975, 0.970, 0.955] };
 /** The picture of a set in the mean, over all of a period and all of its inks: what a place shows where the copies are smaller than its pixels. */
-export function evenTone({ look, inks, K, extra }, dark) {
+export function evenTone({ look, inks, K, extra, seen = 1 }, dark) {
   return [0, 1, 2].map((i) => {
     if (look === 1) return dark ? 0.3 * meanOf(inks.map(({ a }) => a[i])) + 0.24 * [0.98, 0.72, 0.26][i] : 0.55 * meanOf(inks.map(({ a }) => a[i])) + 0.34 * [0.95, 0.9, 0.8][i];
     if (look === 2 && K < 2) return dark ? 0.35 * [1.2, 1.22, 1.27][i] : 0.35 * [1.15, 1.13, 1.09][i] + 0.29;
     if (look === 3 && !extra[1]) return dark ? [0.36, 0.34, 0.5][i] : [0.62, 0.55, 0.62][i];
-    const sum = inks.reduce((s, { a }) => s + MUCH[look] * (dark ? a[i] : 1.02 - a[i]), 0), gone = Math.exp(-1.5 * sum);
+    const sum = inks.reduce((s, { a }) => s + MUCH[dark ? 'dark' : 'light'][look][seen > 1 ? 1 : 0] * (dark ? a[i] : 1.02 - a[i]), 0), gone = Math.exp(-1.5 * sum);
     return dark ? BACK.dark[i] * gone + 1 - gone : BACK.light[i] * gone;
   });
 }

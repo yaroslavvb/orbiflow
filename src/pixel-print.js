@@ -467,13 +467,17 @@ export function createPixelPrint(overlayCanvas, opts, print) {
   const api = {
     get canvas() { return canvas; },
     isReady: () => ready && !lost,
-    isProgramReady: (kind) => Boolean(ready && !lost && progs[kind] && !(last && part.wants?.(last.set).length)),
+    /** Are the programs there for a picture of this ground, and those that `set` draws with elsewhere: the one that is to come, where that is another than the last? */
+    isProgramReady: (kind, set = last?.set) => Boolean(ready && !lost && progs[kind] && !(set && part.wants?.(set).length)),
     /** Whether what it draws elsewhere goes on by itself: the page comes to rest once it does not. */
     isForming: () => !!(ready && !lost && active && part.isForming?.()),
     isActive: () => active && ready && !lost,
     setVisible(on) {
+      const was = active;
       wanted = !!on; active = wanted && init();
       canvas.style.visibility = active ? '' : 'hidden';
+      // (it still has the picture that it was put away with, of another surface it may be, and stands over the one that is to stay until its first: fluid-loop.js, oldStands)
+      if (active && !was && log.frames) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
       if (!active) cancelWarm();
       else if (parallelExt && theLinks.isBeside()) {          // (in its line a card would have them before the rings' own)
         if (last && last.domain) stageBlur(last.domain.kind);

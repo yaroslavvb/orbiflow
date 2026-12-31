@@ -67,7 +67,7 @@ function createPrintLines({ menu, foot }) {
 }
 
 export function createPrintMenuUI(deps) {
-  const { $, page, closeViewsNote, hostFoot, getSkipLog, onSetPrint } = deps;
+  const { $, page, closeViewsNote, hostFoot, getSkipLog, onSetPrint, onWholeList } = deps;
   const printPickBtn = $('print-pick'), printMenuEl = $('print-menu'), printRowsEl = $('print-rows'), printViscEl = $('print-visc');
   const lines = createPrintLines({ menu: printMenuEl, foot: printRowsEl });
   let printMenuOpen = false, whole = false, printTuning = null;
@@ -165,6 +165,7 @@ export function createPrintMenuUI(deps) {
     placePrintMenu();
     if (printDrawer.inPage()) printDrawer.open(begun);
     printPickBtn.setAttribute('aria-expanded', 'true');
+    if (whole) onWholeList?.();
     if (!wasOpen) getSkipLog()?.recordEvent('print-menu', { to: 'open' });
     if (focusItem) {
       const opts = lines.shown();

@@ -32,7 +32,7 @@ test('a still of the Pattern leaves the Surface that wears it the picture that w
 
 test('what lies over a flow is laid without it: the marks and the edge of the picture, each as strong as it stands there, and drawn again where the card has them', () => {
   const style = globalThis.getComputedStyle, laid = [], again = [], canvas = (cls, z, opacity, visibility = 'visible') => ({ cls, width: 8, height: 8, z, opacity, visibility, matches: (list) => list.split(', ').includes('.' + cls), getBoundingClientRect: () => ({ left: 2, top: 1, width: 8, height: 8 }) });
-  const all = [canvas('p2', 0, 1, 'hidden'), canvas('c2', 2, 0.25), canvas('fluid-gl', 1, 1), canvas('chain-gl', 1, 0.25), canvas('waves-gl', 1, 1)];
+  const all = [canvas('p2', 0, 1, 'hidden'), canvas('c2', 2, 0.25), canvas('fluid-gl', 1, 1), canvas('chain-gl', 1, 0.25), canvas('waves-gl', 1, 1), canvas('fields-gl', 1, 1)];
   globalThis.getComputedStyle = (c) => ({ zIndex: String(c.z), opacity: String(c.opacity), visibility: c.visibility, display: 'block' });
   try {
     for (const over of [false, true]) {

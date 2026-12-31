@@ -14,14 +14,15 @@ export function createPageShot(deps, { fstate, last, lodGov, resetLodGov, isFlui
     o.width = Math.max(2, Math.round(box.width * k)); o.height = Math.max(2, Math.round(box.height * k));
     const g = o.getContext('2d', { willReadFrequently: true });
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, o.width, o.height);
-    lay(g, box, k);
+    lay(g, box, k, true);
     return { w: o.width, data: g.getImageData(0, 0, o.width, o.height).data };
   }
-  function lay(g, box, k) {
+  /** `whole`: with all of a field of the Waves that is still forming, for a still that nobody waits for. What stands in sight for a moment is laid as it is: all its steps in one picture were up to half a second of an M4. */
+  function lay(g, box, k, whole = false) {
     const preScene = flushSlide(false);
     ensureGeoFresh();
     if (paneBridge.stale) { paneBridge.stale = false; paneBuild(false, true); }
-    drawAtRest(preScene, stage2.getBoundingClientRect(), density());
+    drawAtRest(preScene, stage2.getBoundingClientRect(), density(), whole);
     layCanvases(g, box, k, canvasesInOrder());
   }
   function layCanvases(g, box, k, canvases) {
@@ -31,7 +32,7 @@ export function createPageShot(deps, { fstate, last, lodGov, resetLodGov, isFlui
     }
   }
   function layOver(g, box, k) {
-    const over = canvasesInOrder().filter((c) => !c.matches('.fluid-gl, .waves-gl'));
+    const over = canvasesInOrder().filter((c) => !c.matches('.fluid-gl, .waves-gl, .fields-gl'));
     if (disc.marksOver()) disc.redrawGL();
     // (they may be on their way up still: page.css, comes-up)
     for (const c of over) { g.globalAlpha = Number(getComputedStyle(c).opacity); layCanvases(g, box, k, [c]); }
@@ -39,12 +40,12 @@ export function createPageShot(deps, { fstate, last, lodGov, resetLodGov, isFlui
   }
 
   /** The pane's canvases hold the picture of now, whole: its names where they belong, no motion in it, all its detail. */
-  function drawAtRest(preScene, box, k) {
+  function drawAtRest(preScene, box, k, whole) {
     if (fluid.isAwaited?.()) return;                                            // (what stood before is the picture until the fluid that was put on has one: fluid-loop.js, arrive)
     if (paneBridge.on) { try { pane.draw(); } catch { /* as it stands */ } }
     if (!isFluidBare() && disc.namesPending()) { disc.settleNames(); page.pane.dirty2 = true; }
     if (resetLodGov()) page.pane.dirty2 = true;
-    fluid.stepForShot(box, k);
+    fluid.stepForShot(box, k, whole);
     if (page.pane.dirty2 || preScene || last.blurred || last.reproj || last.dark !== isDark() || (fluidy() && fluid.getOverlayDirty())) {
       // (a Surface that wears the print takes it from the loop's own picture, and has none yet where one was due: it stood bare for good)
       page.pane.dirty2 &&= page.print.torusMode === 'paint'; fluid.setOverlayDirty(false);

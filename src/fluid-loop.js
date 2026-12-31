@@ -412,14 +412,14 @@ export function createFluidLoop(deps) {
   }
 
   /** Step & redraw for `shot()` snapshot capture. */
-  function stepForShot(box, dpr) {
+  function stepForShot(box, dpr, whole = true) {
     step.noClock();
     const clocksOver = isClocksOverlay();
     if ((!isFluidPrint() && !(clocksOver && loop.hasOverlayInk)) || !engineLive()) return;
     ensureFluidDomain(true, null, { force: true });
     if (standsIn()) {
       // (a snapshot reads the canvas in the turn it was drawn in: the moment as it stands, drawn again. Of the Waves once they have formed, for nobody can wait for them)
-      if (loop.fluidDomain && loop.jetSet && (loop.jetSet.waves || loop.jetSet.fields)) ownGL().render({ ...ownFrame(box.width, box.height, dpr), whole: true });
+      if (loop.fluidDomain && loop.jetSet && (loop.jetSet.waves || loop.jetSet.fields)) ownGL().render({ ...ownFrame(box.width, box.height, dpr), whole });
       loop.fluidNeedsRender = false;
       return;
     }
@@ -454,7 +454,8 @@ export function createFluidLoop(deps) {
     if (!(deps.isShown2() || deps.isToBeWorn?.()) || deps.stage2?.dataset.print === undefined) return false;
     const kind = deps.getModel()?.kind;
     const own = ownGL();
-    return !(own ? own.isProgramReady(kind) : fluidGL.isShadersReady(kind));
+    // (by the equation that comes: a part of what is made ahead of the press may be there, or all of another one's)
+    return !(own ? own.isProgramReady(kind, isFields() ? needsOf(settings.getFieldLook().equation) : undefined) : fluidGL.isShadersReady(kind));
   }
 
   /** The print that came has its first picture, or will have none: what stood before it goes, in this same frame. */

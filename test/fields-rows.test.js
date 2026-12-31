@@ -205,11 +205,11 @@ test('an address says of the Waves what is not as the page opens with it, under 
   assert.deepEqual(typed(''), NONE);
   for (const [more, want] of [['&eq=constructor', {}], ['&eq=', {}], ['&eq=ginzburg', {}], ['&size=1.33', { size: 1.35 }], ['&size=9', { size: 2 }], ['&size=-1', { size: 0.5 }], ['&size=', {}], ['&size=%20', {}], ['&size=large', {}], ['&size=Infinity', {}], ['&size=NaN', {}]]) assert.deepEqual(typed(more), { ...NONE, ...want }, more);
   for (const { id, name, shape: { min, max, step, value } } of EQUATIONS) {
-    assert.deepEqual([typed(`&eq=${id}`), typed(`&eq=${name}`)], [{ ...NONE, equation: id }, NONE], `${id}: by its id, and not by its name`);
+    assert.deepEqual([typed(`&eq=${id}`), typed(`&eq=${name}`)], [{ ...NONE, equation: id }, { ...NONE, equation: id }], `${id}: in small letters, or as the slider has it`);
     const near = Number((value + 0.3 * step).toFixed(6)), [first] = EQUATIONS;
     for (const [said, is] of [[1e6, max], [-1e6, min], [near, value], [max, max], ['', null], ['much', null]]) assert.deepEqual(typed(`&eq=${id}&shape=${said}`), { ...NONE, equation: id, shape: is }, `${id}, ${said}`);
-    // (a word that is none leaves the first equation, and its number is held to the ends that it has there)
-    assert.equal(typed('&eq=nonsense&shape=1e6').shape, first.shape.max);
+    // (a word that is none leaves the first equation as the page opens with it: the number beside it is another's. And with no word it is the first's)
+    assert.deepEqual([typed('&eq=nonsense&shape=1e6').shape, typed('&shape=1e6').shape], [null, first.shape.max]);
   }
   // a stopped picture is told by its time, as the Ripples' and the Swirls' are; the Jets' ink is what has flowed until then, and no time says that
   for (const kind of PRINTS) assert.equal(new URLSearchParams(words(OPENS, kind, { printPaused: true, printTime: 1.25 })).get('time'), ['fields', 'waves', 'clocks', 'draw'].includes(kind) ? '1.25' : null, kind);

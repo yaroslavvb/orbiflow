@@ -304,7 +304,7 @@ export function lookOf(hash, model, opts) {
   const sphereChart = sphereChartOf(hash, sphereSubtype(model)), nozzle = Number(q.get('nozzle')?.trim() || NaN);
   const viscRaw = q.has('visc') && q.get('visc') !== '' ? Number(q.get('visc')) : null;
   const printPaused = q.get('paused') === '1', print = printIn(q.get('print'), prints);
-  const numberIn = (word) => Number(q.get(word)?.trim() || NaN), time = numberIn('time'), equation = EQUATION_IDS.includes(q.get('eq')) ? q.get('eq') : null;
+  const numberIn = (word) => Number(q.get(word)?.trim() || NaN), time = numberIn('time'), eq = (q.get('eq') ?? '').trim().toLowerCase(), equation = EQUATION_IDS.includes(eq) ? eq : null;
   return {
     ...chartIn(hash, q, model),
     // (a radial view's number as the link has it, or null: the view opens with its own)
@@ -349,8 +349,8 @@ export function lookOf(hash, model, opts) {
     wells: /^(0|[1-9]\d{0,3})$/.test(q.get('wells') || '') ? Number(q.get('wells')) : null,
     nozzle: Number.isFinite(nozzle) ? nozzleOf(nozzle) : null,
     visc: viscRaw !== null && Number.isFinite(viscRaw) ? clamp(viscRaw, 0, 1) : null,
-    // (each null where it does not say it, or says no such thing: then the Waves have it as the page opens with them. A number is held to its slider's ends and steps, and the third to those of the equation that is said)
-    field: { equation, size: fieldSizeOf(numberIn('size')), shape: shapeOf(equation, numberIn('shape')) },
+    // (each null where it does not say it, or says no such thing: then the Waves have it as the page opens with them. A number is held to its slider's ends and steps, and the third to those of the equation that is said; where that is none of these, the third is another's and says nothing here)
+    field: { equation, size: fieldSizeOf(numberIn('size')), shape: eq && !equation ? null : shapeOf(equation, numberIn('shape')) },
     tc: /^[a-z0-9._]{2,120}$/.test(q.get('tc') || '') ? q.get('tc') : '',
     each: /^(?:c[0-7]{1,99}(?:_t(?:r?[0-9ab]){1,99})?|t(?:r?[0-9ab]){1,99})$/.test(q.get('each') || '') ? q.get('each') : '',
     fig: /^[0-7](?:\.[0-7]){0,7}_\d{1,2}r?$/.test(q.get('fig') || '') ? q.get('fig') : '',
