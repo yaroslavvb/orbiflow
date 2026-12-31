@@ -26,6 +26,10 @@ import { axesOf, viewOf } from '../src/turn.js';
 import { strandsOnRims } from '../src/strand-rails.js';
 import { classAlong } from '../src/weave.js';
 import { weaveOn } from '../src/page-weave.js';
+import { conesOf, cornerFeats, cornerSpots } from '../src/rim.js';
+import { scene } from '../src/pattern.js';
+import { PLANES, apply } from '../src/three-planes.js';
+import { mul } from '../src/hyp.js';
 import { wovenOn } from '../src/weave-copies.js';
 import { swapGlobals } from './_dom.js';
 
@@ -326,6 +330,26 @@ test('a corner is tapped by its own point as well as by its sign', () => {
       for (const c of corners) for (const touch of [false, true]) { const s = at.project(c.at), d = touch ? 8 : 0; assert.equal(tapAt(s.x + d, s.y - d, shape, at, fig, { labelBoxes: boxes, touch }), c.key, `${k}: ${c.key}`); }
     }
   } finally { page.restore(); }
+});
+
+test('every point and every corner is named, and tapped, where the print has it, though another be its like', () => {
+  // (∗2₁ chosen was lit in the print of ∗2222 one corner on from its name, and on ∗22∞, ∗332 and ∗22 two that are alike had each other's names. Which copies of a tile a print is laid from goes by the orders alone. Until Thu 31 Dec 2026)
+  let looked = 0; const said = [];
+  for (const k of [...ALL, '*2', '*22', '*44', '*224']) {
+    if (!['E', 'S'].includes(makeModel(k).kind)) continue;
+    const { m, N, record } = shown(k), feats = featuresOf(m); if (!record?.home || figureOf(m)) continue;
+    const named = N.pieces.flatMap((p) => { const list = cornerSpots(p, true), who = cornerFeats(list, (key) => feats.find((x) => x.key === key) ?? null), cones = conesOf(p), at = (tip) => p.c.map((v, i) => v + tip[i]); return [...list.map((q, i) => ({ key: who[i]?.key, at: q.at })), ...(cones ? cones.map((c) => ({ key: feats[c.f]?.key, at: at(c.tip) })) : (p.ends ?? []).filter((e) => e.kind === 'spike').map((e) => ({ key: feats[e.f]?.key, at: e.tip })))]; });
+    // (what the sheet has of the pattern where the name stands, by all its points there, for it may come together there from two sides; and the pattern's own point in that place)
+    const { uv, pos } = record.mesh.at(1), { r, u, e } = standing(record), points = scene(m, m.kind === 'S' ? 2 : 7).cones, home = mul(m.st.view, record.home), { lift } = PLANES[record.kappa ?? 0], least = (list, far) => list.reduce((best, x) => { const d = far(x); return d < best.d ? { x, d } : best; }, { x: null, d: Infinity });
+    for (const { key, at } of named) {
+      const x = feats.find((q) => q.key === key); if (!['corner', 'cone'].includes(x?.kind) || !Number.isFinite(x.order)) continue;
+      const own = [r, u, e].map((a) => a[0] * at[0] + a[1] * at[1] + a[2] * at[2]), off = Array.from({ length: uv.length / 2 }, (_, i) => Math.hypot(pos[3 * i] - own[0], pos[3 * i + 1] - own[1], pos[3 * i + 2] - own[2])), near = Math.min(...off);
+      const c = least(off.flatMap((d, i) => { if (d > near + 0.02) return []; const P = apply(home, lift(uv[2 * i], uv[2 * i + 1])); return [least(points, ({ p }) => Math.hypot(p[0] - P[0], p[1] - P[1], m.kind === 'S' ? p[2] - P[2] : 0))]; }), ({ d }) => d).x;
+      assert.ok(near < 0.15 && c.d < 0.02, `${k}: ${x.name} stands ${near.toFixed(2)} off the sheet, and there is a point of the pattern ${c.d.toFixed(3)} from there`);
+      looked++; if (feats[c.x.f].key !== key) said.push(`${k}: ${x.name} stands where the print has ${feats[c.x.f].name}`);
+    }
+  }
+  assert.deepEqual(said, []); assert.ok(looked > 100, `${looked}`);
 });
 
 test('a name that stands behind the shape is not seen, in a print as under Plain', () => {

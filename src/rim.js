@@ -205,7 +205,7 @@ export function cornerSpots(p, ends = false) {
       return spots;
     }
     if (tb.style === 'wedge') { put(0, tb.n, add(p.c, tb.apex), [0, 0, -1]); return spots; }
-    if (tb.style === 'corner-strip') { (tb.corners || []).slice(0, 2).forEach((o, i) => { const w = i ? 1 : -1; put(i, o, add(p.c, [0.85 * tb.halfH, 0, w * tb.waistR]), [1, 0, w]); }); return spots; }
+    if (tb.style === 'corner-strip') { (tb.corners || []).slice(0, 2).forEach((o, i) => { const w = i ? -1 : 1; put(i, o, add(p.c, [0.85 * tb.halfH, 0, w * tb.waistR]), [1, 0, w]); }); return spots; }    // (∗2₁ is the upper one, where the print has it)
     const place = tubePlace(p);
     let base = 0;
     for (const { rim, way, foot } of tubeRims(tb)) {
