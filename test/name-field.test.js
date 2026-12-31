@@ -112,8 +112,8 @@ test('one who goes into the field and leaves it changes nothing: by Enter, by Es
   const [was, ...said] = await walk([
     run('o.setDecompose(true)', 20), { act: 'click', on: '#feats .feat', n: 0 }, rest(6), { act: 'click', on: '#feats .feat', n: 1 }, rest(20), SAYS,
     LEAVE.map((leave) => [run("hand.press('touch', 1)", 4), SAYS, run(leave, 4), SAYS]),
-    // (a letter that no name has, and the way back to it)
-    run("hand.tab(true); hand.sign('q')"), run('hand.f.blur()'), SAYS, run("hand.press('touch', 0)"), run('hand.back()'), SAYS,
+    // (a letter that no name has, and the way back to it. What is wrong with it is said to whoever is at the field: until Wed 30 Dec 2026 that stayed, over the Surface's keys on a phone, as he went on with the rest of the page)
+    run("hand.tab(true); hand.sign('q')"), SAYS, run('hand.f.blur()'), SAYS, run("hand.press('touch', 0)"), SAYS, run('hand.back()'), SAYS,
     // (what the book puts there is a name like any other)
     run('hand.f.blur(); o.setDecompose(false); o.famous.walk(1)', 8), SAYS, run("hand.press('touch', 0); hand.sign('2')"), SAYS,
   ]);
@@ -123,8 +123,9 @@ test('one who goes into the field and leaves it changes nothing: by Enter, by Es
     assert.deepEqual([there.in, gone.in], [true, false], leave);
     assert.deepEqual(same(gone), same(was), `${leave}: the page is as it was`);
   });
-  const [wrong, right, book, on] = said.slice(2 * LEAVE.length);
-  assert.deepEqual([wrong.value, wrong.sig], ['3333q', '3333']); assert.match(wrong.says, /unexpected character/);
+  const [wrong, left, again, right, book, on] = said.slice(2 * LEAVE.length);
+  for (const at of [wrong, left, again]) assert.deepEqual([at.value, at.sig], ['3333q', '3333']);
+  assert.match(wrong.says, /unexpected character/); assert.deepEqual([left.says, again.says], ['', wrong.says], 'it goes as he leaves the field, and is there again with him');
   assert.deepEqual([right.value, right.sig, right.says], ['3333', '3333', '']);
   assert.ok(book.sig !== '3333' && book.value === book.sig.replace(/\*/g, '∗'), book.value); assert.equal(on.value, `${book.value}2`);
 });

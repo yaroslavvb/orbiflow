@@ -39,9 +39,9 @@ function standsAtEnd(field, isPassing) {
 export function createPageSigField({ page, parts, dom: { $ } }) {
   const field = $('custom-in'), pop = $('custom-pop');
   const syncCost = createSigCost({ $, field }), pad = createSigPad({ $, field, hostFoot: parts.chrome.hostFoot });
-  let typed = false;
+  let typed = false, wrong = { name: '', why: '' };                       // (wrong: the last name that was refused, and why)
   const say = (text) => { pop.hidden = !text; pop.textContent = text; };
-  const refuse = (why) => { field.dataset.on = '0'; syncCost(null); say(why); };
+  const refuse = (why) => { field.dataset.on = '0'; syncCost(null); wrong = { name: field.value, why }; say(why); };
 
   standsAtEnd(field, pad.isPassing);
   field.addEventListener('input', () => {
@@ -57,16 +57,20 @@ export function createPageSigField({ page, parts, dom: { $ } }) {
   });
   // (Escape leaves the field as Enter does, and does nothing else: it let go of the features that he had chosen, until Sun 27 Dec 2026)
   field.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); field.blur(); } });
+  // (what is wrong with the name is said to whoever is at the field: it goes as he leaves, and is back where he comes back to that name. Until Wed 30 Dec 2026 it stayed for good, and lay over the Surface's keys on a phone)
+  field.addEventListener('focus', () => { if (!pad.isPassing() && field.value && field.value === wrong.name) say(wrong.why); });
   field.addEventListener('blur', (ev) => {
     if (pad.isPassing() || pad.takesBack(ev)) return;
+    say('');
     pad.left();
     if (typed) { typed = false; parts.layout.surfaceForBad(); }
     const m = page.view.m;
     if (field.value.trim() || !m) return;
     field.value = sigText(m).replace(/\*/g, '∗'); field.dataset.on = '1';
     syncCost(sigOf(m));
-    say('');
   });
+  // (and what is said of an address, with nobody at the field, goes at the first press anywhere else)
+  document.addEventListener('pointerdown', (ev) => { if (!pop.hidden && document.activeElement !== field && !(ev.target instanceof Element && ev.target.closest('.custom-field'))) say(''); }, true);
   /**
    * The name of a surface that an address had (its words, without the '#') and that cannot be read stands here as though it had been typed, with what is wrong with it below. One with no k= before it too, where it looks like a
    * name: it begins as a name can, and has a digit or a star. (`#comment-12` is another page's anchor.)

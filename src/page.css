@@ -82,7 +82,9 @@ html.no-topline .fps-row { display: none; }
 .custom-field[data-cost="1"] .custom-in { padding-right: var(--cost-pad, 84px); }
 .custom-in::placeholder { color: var(--faint); }
 .custom-in[data-on="1"] { box-shadow: inset 0 0 0 1.5px var(--accent); background: var(--accent-soft); }
-.custom-pop { position: absolute; left: 0; top: calc(100% + 3px); z-index: 20; box-sizing: border-box; max-width: calc(100% - 52px); margin: 0; padding: 6px 10px; border: 1px solid var(--hairline); border-radius: 8px; background: var(--ground); box-shadow: 0 6px 20px rgba(0,0,0,0.14); font-size: 13.5px; color: var(--warn); }
+/* What is wrong with a name, for as long as he is at the field (page-sig-field.js). A press goes through it to the key below; and over the Surface it stands under that one's keys, which are at the top of the picture. */
+.custom-pop { position: absolute; left: 0; top: calc(100% + 3px); z-index: 20; box-sizing: border-box; max-width: calc(100% - 52px); margin: 0; padding: 6px 10px; border: 1px solid var(--hairline); border-radius: 8px; background: var(--ground); box-shadow: 0 6px 20px rgba(0,0,0,0.14); font-size: 13.5px; color: var(--warn); pointer-events: none; }
+.ctrl-bar[data-main="surface"] .custom-pop { top: calc(100% + 64px); }
 .sig-pad { display: none; }
 @media (pointer: coarse) {
   .custom-in { font-size: 16px; }
@@ -442,7 +444,9 @@ html.no-topline .fps-row { display: none; }
   html:not(.toy) .app .win-bar .tabs { display: flex; flex: none; width: clamp(74px, 100% - 212px, 94px); }
   html:not(.toy) .app .win-bar .tab { flex: 1 1 44px; min-width: 34px; padding: 0 4px; }
   html:not(.toy) .app .win-bar .btn-icon { flex: 0 1 38px; min-width: 30px; }
-  html:not(.toy) .app .custom-pop { position: static; max-width: none; margin: 6px 0 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  /* (why a name was refused: beside the field, over the picture, as on every wide window (below). Between the field and the pad it pushed the pad down with each sign that broke the name: until Wed 30 Dec 2026 fff, typed where
+     the keys had come up, was 33f on a phone on its side) */
+  html:not(.toy) .app .custom-pop { left: auto; right: calc(100% + 16px); top: 0; width: max-content; max-width: 300px; }
   html:not(.toy) .app .win-foot .print-menu { top: 50px; bottom: auto; right: 6px; max-height: min(480px, calc(100vh - 180px - var(--host-foot, 0px))); }
   @supports (height: 100dvh) { html:not(.toy) .app .win-foot .print-menu { max-height: min(480px, calc(100dvh - 180px - var(--host-foot, 0px))); } }
   html:not(.toy) .app .win-foot .print-menu[data-compact="1"] { left: 6px; right: 6px; min-width: 0; max-width: calc(100% - 12px); display: grid; grid-template-columns: 1fr 1fr; gap: 1px 4px; }
@@ -1521,11 +1525,13 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
 @media (pointer: coarse) { .tc-chip { min-width: 34px; min-height: 40px; font-size: 15px; } .tc-row > .tc-chips .tc-chip:not(.tc-setchip) { min-width: 31px; padding: 0 4px; } .tc-setchip { padding: 0 10px; } .tc-gdiag { width: 19px; height: 19px; } .tc-lab { width: 62px; } .tc-tab { min-height: 40px; } .tc-foot { min-height: 40px; } .tc-key { min-height: 40px; } .tc-shut { width: 40px; height: 40px; } .tc-gen { min-height: 46px; } .tc-pchip { padding: 0 9px; } .tc-pdot { width: 11px; height: 11px; } .tc-any { min-height: 44px; } .tc-any input { width: 20px; height: 20px; } }
 
 /* Non-blocking shader compilation progress overlay */
-.shader-progress { position: absolute; left: 50%; bottom: max(16px, calc(12px + var(--lift, 0px))); z-index: 8; transform: translateX(-50%); width: min(320px, calc(100% - 28px)); padding: 10px 13px 11px; border: 1px solid var(--hairline); border-radius: 11px; background: var(--ground); color: var(--ink); box-shadow: 0 8px 28px rgba(0,0,0,0.18); pointer-events: none; opacity: 1; transition: opacity 0.18s ease; }
+.shader-progress { position: absolute; left: 50%; bottom: max(16px, calc(12px + var(--lift, 0px))); z-index: 8; transform: translateX(-50%); width: min(384px, calc(100% - 28px)); padding: 10px 13px 11px; border: 1px solid var(--hairline); border-radius: 11px; background: var(--ground); color: var(--ink); box-shadow: 0 8px 28px rgba(0,0,0,0.18); pointer-events: none; opacity: 1; transition: opacity 0.18s ease; }
 @supports (background: color-mix(in srgb, red 50%, blue)) { .shader-progress { background: color-mix(in srgb, var(--ground) 92%, transparent); } }
 .shader-progress[data-fading="1"] { opacity: 0; }
-.shader-progress-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 0 7px; font-size: 12.5px; line-height: 1.25; }
-.shader-progress-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 560; color: var(--ink); }
+/* (the words are whole: the bar is as wide as the longest of them with the count and the seconds beside it, and where the pane is narrower those go under them. At 320 px "Compiling sphere fluid shaders" lost its end as soon as the seconds
+   came, until Wed 30 Dec 2026) */
+.shader-progress-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; margin: 0 0 7px; font-size: 12.5px; line-height: 1.25; }
+.shader-progress-label { flex: 1 1 auto; min-width: 0; font-weight: 560; color: var(--ink); }
 .shader-progress-meta { flex: none; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
 .shader-progress-track { position: relative; height: 6px; border-radius: 999px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline); overflow: hidden; }
 .shader-progress-fill { width: 100%; height: 100%; border-radius: inherit; background: var(--accent); transform-origin: 0 50%; transform: scaleX(0); transition: transform 0.16s ease-out; }

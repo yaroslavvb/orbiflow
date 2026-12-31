@@ -150,6 +150,8 @@ export function createPageLayout({ page, ask: { paintingTorus }, parts, dom }) {
     back.setAttribute('aria-label', label); back.title = title;
     if (fig) { back.removeAttribute('aria-haspopup'); back.removeAttribute('aria-expanded'); parts.centre?.centrePop.close(false); }
     else { back.setAttribute('aria-haspopup', 'menu'); back.setAttribute('aria-expanded', String(!!parts.centre?.centrePop.isOpen())); }
+    // (Play has no key there, nor under the scissors, and its card goes with that. Until Wed 30 Dec 2026 it lay over the figure and Unfold's key, and a way pressed in it set the pattern going out of sight)
+    if (fig || page.layout.decomposing) parts.paths?.pathPop.close(false);
     keys.setAttribute('aria-label', group);                                    // (the keys' group, as a reader of the screen is told it)
     own.hidden = !both();
   }
@@ -218,6 +220,7 @@ export function createPageLayout({ page, ask: { paintingTorus }, parts, dom }) {
       page.layout.toy = on;
       parts.meters.fidelity.suppress(450);
       rootEl.classList.toggle('toy', on);
+      parts.meters.sizeLatencyCanvas?.();                          // (the top line has another width)
       syncOpen();
       try { window.scrollTo(0, 0); } catch { /* nothing to scroll */ }
       invalidateLayouts();
@@ -245,9 +248,10 @@ export function createPageLayout({ page, ask: { paintingTorus }, parts, dom }) {
     page.layout.toyAsked = [toyOf(location.hash), toyOf(location.search)].find((t) => t !== null) === true;
     const fitToy = () => setToy(toyDue(), { quiet: true });
     fitToy();
-    onMq(phoneMq, fitToy);
     rowKeys();
-    for (const q of [wideMq, shortSideMq]) onMq(q, () => { standReset(); rowKeys(); parts.print.syncTorus(false, false); });
+    // (whichever of the three tells of it first: the compact page goes, or comes, before anything else is asked, for whether the two pictures have room side by side goes by that. The two others were told first until Wed 30 Dec 2026, and
+    //  a phone turned on its side with the scissors on had the pattern's target on the pattern, out of sight: no key brought the figure home)
+    for (const q of [phoneMq, wideMq, shortSideMq]) onMq(q, () => { fitToy(); standReset(); rowKeys(); parts.print.syncTorus(false, false); });
   }
 
   return {
