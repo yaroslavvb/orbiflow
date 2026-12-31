@@ -1410,8 +1410,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       if (anew || go || stood || cell !== had || shown !== standing() || besides()?.word !== told?.beside?.word) updateRoll();
       drawnAt++;
       onPaint();
-      // (nothing is to be painted for the sharp ones where this one is as it was, or was painted for a slide, or because the stage was laid another way. But what is chosen, and what a program has brought, is another picture all the same. Until a reader tried it, Thu 31 Dec
-      // 2026, before it was live, an end that was lit as the scissors were put away stayed lit on the shape of a Pixel 9, for good)
+      // (nothing is to be painted for the sharp ones where this one is as it was, or was painted for a slide, or because the stage was laid another way. But what is chosen, and what a program has brought, is another picture all the same. Until Thu 31 Dec 2026 an
+      // end that was lit as the scissors were put away stayed lit on the shape of a Pixel 9, for good)
       const isKept = isIt || (!other && isFlow(page.print.kind)) || ((!other || isPassing) && why !== 'chosen' && !isAnew);
       if (isKept) fine.again(); else if (isMute || !((isSame || isPassing || !other) && fine.renew(why))) fine.behind();
     };

@@ -70,7 +70,7 @@ test('an end chosen under them, another, and none: the shape is as sharp in each
   }));
 });
 
-// (his Pixel 9 has the lines of a print as wide with the scissors as without, and there the page had no word that said that the picture was another: until a reader tried it, Thu 31 Dec 2026, before it was live, the end stayed lit on the shape, for good)
+// (his Pixel 9 has the lines of a print as wide with the scissors as without, and there the page had no word that said that the picture was another: until Thu 31 Dec 2026 the end stayed lit on the shape, for good)
 test('an end is chosen, and the scissors are put away: what was lit in the print of the shape goes with them', async () => {
   await Promise.all([['pixel-9', 'k=22f&print=pebbles', { c: 1 }], ['pixel-9', 'k=*2323&print=drops', { k: 0 }], ...[0, 3, 4, 6].map((i) => SHAPES[i])].map(async ([device, address, a]) => {
     const [, [, , lit, pictures], [seen, painted, left, now]] = await walk(device, address, [PRESS, rest(200), inPage(CHOOSE, a), rest(60), inPage(SAYS), PRESS, rest(90), inPage(LOOK), inPage(SAYS)]), words = `${address} on the ${device}`;
