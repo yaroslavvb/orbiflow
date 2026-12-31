@@ -272,18 +272,23 @@ export function simRes(dev, s) {
 }
 
 /**
- * The ink of a strip on a strong desk: in steps of 512, within 1024 and 2560, so many texels a side that none is wider than 1.35 px of a
- * picture `px` wide on its shorter side, before a zoom. `n`: how many of the surface's own strips are in the piece, for "Time + Color"
- * makes two of them one, or three, or more, where their translation costs something. (A strip is two units long and three high, and a unit is a
- * fifth of that side. Two had the ink of one until Sun 27 Dec 2026, 1.7 px to a texel on the laptop, three 2.5 and four 3.4. Of five the picture
- * shows a part, and the window of finer ink opens.)
+ * The ink of a flat piece on a strong desk, by how much of a picture `px` wide on its shorter side its longer side takes, before a zoom: 1024 texels a side, or in steps of 512 as many as 2560, so that none is wider than 1.35 px.
+ * (That side of the picture is five units long, and of a wallpaper whose own cell has more than 2222's 4 units of area as much more as gives each a cell as large on the screen: flatFit, euclid-rosette.js, and cellScaleOf, euclid-model.js. So a step is good for 5 × 1.35 × 512 = 3456.)
+ *
+ * A strip has them from 1.35 px on: it is two units long and three high, and "Time + Color" makes two of them one piece, or three, or more, where their translation costs something. Two had the ink of one until Sun 27 Dec 2026, 1.7 px to a texel on the laptop, three 2.5 and four 3.4.
+ * A wallpaper has them where the page would call its ink soft (SHARP_MAX, fidelity.js: 1.65 px), and is as it was elsewhere. It is long by such an assignment, or by a Length at its end. Until Thu 31 Dec 2026 each had 1024 texels a side, however many cells were in its piece: 1.8 to 3.9 px of the
+ * laptop's screen to one on ∗2222, 2222, 333, 3∗3, ∗∗, ∗×, ×× and o in two, three or four times, and "soft" or "blurry" in the top line. (Under a time reversal it keeps them: the picture is the film's, which has a size of its own, plan-film.js. And of four or five strips the picture shows a part, and the window of finer ink opens.)
  */
-const stripInk = (px, n = 1) => Math.max(1024, Math.min(2560, 512 * Math.ceil(Math.max(1.5, n) * px / 1728)));
+function flatInk({ e1, e2, frieze, tcCells = 1 }, px) {
+  const cell = Math.abs(e1[0] * e2[1] - e1[1] * e2[0]) / tcCells, scale = frieze || !(cell > 4.01) ? 1 : 2 / Math.sqrt(cell);
+  const long = Math.max(Math.hypot(e1[0], e1[1]), Math.hypot(e2[0], e2[1])) * scale * px;
+  return frieze || long > 5 * 1.65 * 1024 ? Math.max(1024, Math.min(2560, 512 * Math.ceil(long / 3456))) : 1024;
+}
 
 /**
  * The ink grid the engine wants for a surface in a chart at a zoom and a level: the base by surface, chart and zoom
  * (wantAdaptiveDyeRes), and finer on a desktop_high desk at the full level in a large window and wherever the page would
- * call the base's ink soft, on the strong classes for a colour-symmetric piece, a wide wallpaper and a strip (stripInk), on a
+ * call the base's ink soft, on the strong classes for a colour-symmetric piece, a wide wallpaper and a strip (flatInk), on a
  * tablet for a wide piece in the disc, on a phone in Klein; at most 256, 384 or 512 on a PowerVR D-Series card; and at the
  * lowest level 384 for 512 and 512 for 1024, as the ball's ink has it (dyeFaceRes, plan-fluid-sphere.js). The engine has read
  * the step rate's knob and the display filter (gridDisplayFilter) and hands both in s, with what the old arrow's
@@ -337,8 +342,8 @@ export function dyeRes(dev, s) {
       && !isPhone && (gpuClass === 'desktop_high' || gpuClass === 'tablet_high')
       && tier <= 1 && isWideEuclidPlane(dev, s)
     ) {
-      const fine = domain.frieze && tier === 0 && DEVICE_PREDICATES.desktopHighNoTouch(dev);
-      return Math.max(fine ? stripInk(Math.min(lastCanvasW, lastCanvasH), domain.tcCells) : 1024, base);
+      const fine = tier === 0 && DEVICE_PREDICATES.desktopHighNoTouch(dev) && (domain.frieze || !domain.tc?.turn);
+      return Math.max(fine ? flatInk(domain, Math.min(lastCanvasW, lastCanvasH)) : 1024, base);
     }
     if (powerVrD && !dyeOnlyNow) {
       return Math.min(base, domain.kind === 'E' ? (domain.rosette ? 512 : 256) : 384);
@@ -893,7 +898,7 @@ export const LEVERS = Object.freeze({
     from: 'src/fluid-gl.js:881-915',
     dev: 'dev',
     when: 'view',
-    reads: ['domain', 'domain.kind', 'domain.rosette', 'domain.frieze', 'domain.tcCells', 'domain.colorSym', 'domain.times', 'domain.domHalf', 'domain.e1', 'domain.e2',
+    reads: ['domain', 'domain.kind', 'domain.rosette', 'domain.frieze', 'domain.tcCells', 'domain.tc', 'domain.tc.turn', 'domain.colorSym', 'domain.times', 'domain.domHalf', 'domain.e1', 'domain.e2',
       'chart', 'zoom', 'tier', 'dyeOnlyNow', 'DYE_RES_FLAT', 'DYE_RES', 'domHx', 'domHy', 'displayFilter', 'stepRate', 'lastCanvasW', 'lastCanvasH', 'powerVrD', 'inkPitch'],
     // (each rule's surface: a rosette, a colour-symmetric piece, a plain one, a frieze by itself, two and three in one piece,
     // a wallpaper; the charts the rules name; the levels about 0 and 1; the picture's sides at and one under each number they
@@ -904,7 +909,8 @@ export const LEVERS = Object.freeze({
       domain: [
         null, { kind: 'E', rosette: true }, { kind: 'H', colorSym: true }, { kind: 'H', colorSym: true, times: true }, { kind: 'H' }, { kind: 'H', domHalf: [0.1, 0.1] },
         { kind: 'E', frieze: true, e1: [2, 0], e2: [0, 3] }, { kind: 'E', frieze: true, tcCells: 2, e1: [4, 0], e2: [0, 3] }, { kind: 'E', frieze: true, tcCells: 3, e1: [6, 0], e2: [0, 3] },
-        { kind: 'E', e1: [1, 0], e2: [0, 1] },
+        // (a wallpaper; three of its cells in one, where that is drawn to 2222's size and where time turns round; and one that has 4 units of area as 2222's has, twice)
+        { kind: 'E', e1: [1, 0], e2: [0, 1] }, { kind: 'E', tcCells: 3, tc: {}, e1: [12, 0], e2: [0, 4] }, { kind: 'E', tcCells: 3, tc: { turn: {} }, e1: [12, 0], e2: [0, 4] }, { kind: 'E', tcCells: 2, tc: {}, e1: [4, 0], e2: [0, 2] },
       ],
       chart: ['uhp', 'disc', 'klein', 'ring', 'plane'],
       zoom: [1],
