@@ -1,0 +1,126 @@
+// By the far point of a ball, the one opposite the eye, on the two maps that go all the way round it: the stereographic one, which has it nowhere, for ever farther out, and the equal-area disc, whose whole rim it is (src/chart-carrier.js, `round`).
+// What is laid there is held to the ball itself: does a place of the map lie inside of a scroll on the ball, and is that full there (clocks.js, clockAt)? Until Wed 30 Dec 2026 a scroll whose middle came close by that point was left out whole, though
+// its body reached far into the picture, and of the others every piece with a corner there: under Play a large swirl at the picture's edge was gone for up to 37 pictures and back at a stroke, and the disc of 222 lacked ink by its rim in most views.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { scrollLayoutDomain } from '../src/fluid-domain.js';
+import { makeModel, parseSignature } from '../src/model.js';
+import { tcGroup, tcLocate } from '../src/tc-kernel.js';
+import { clocksOn, clockCopies, clockAt, SCROLLS } from '../src/clocks.js';
+import { sphereChartGeom, unprojectSphere } from '../src/sphere-chart.js';
+import { carrier } from '../src/chart-carrier.js';
+import { createClocksLayout } from '../src/clocks-layout.js';
+import { createClocksPaint, kindsAt } from '../src/clocks-paint.js';
+import { createClockMesh } from '../src/clocks-mesh-gl.js';
+import { nearestScroll } from '../src/clocks-nearest.js';
+import { swapGlobals } from './_dom.js';
+import { Path, isIn } from './support/path.js';
+
+const W = 1100, H = 720, MAPS = ['stereo', 'lambert'], noop = () => {}, STANDS = { open: 0, dPhi: 0, soft: 0, nSlices: 0 }, T0 = 0.9;
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a); return a.map((x) => x / l); };
+/** The ball turned so that its place q stands on the far point, and by `spin` about that. */
+function withFar(q, spin = 0) {
+  const z = unit(q).map((v) => -v), x = unit(cross(Math.abs(z[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], z)), y = cross(z, x), [c, s] = [Math.cos(spin), Math.sin(spin)];
+  return [...x.map((v, i) => c * v - s * y[i]), ...x.map((v, i) => s * v + c * y[i]), ...z];
+}
+const turnBack = (V, p) => [0, 1, 2].map((c) => V[c] * p[0] + V[3 + c] * p[1] + V[6 + c] * p[2]);
+/** What a canvas is told to fill: { rows, over: it lies over the empty bands }. */
+function canvas() {
+  const fills = []; let own = new Path(), op = 'source-over';
+  const ctx = new Proxy({ fill: (...a) => fills.push({ rows: (a[0] instanceof Path ? a[0] : own).rows, over: op === 'lighter', odd: a.at(-1) === 'evenodd' }), beginPath: () => { own = new Path(); } }, { get: (o, k) => o[k] ?? (typeof own[k] === 'function' ? (...a) => own[k](...a) : noop), set: (_o, k, v) => { if (k === 'globalCompositeOperation') op = v; return true; } });
+  return { ctx, fills };
+}
+/** The scrolls of a ball. lay(map, V, how): a picture of them, { drawn, at(x, y): 0 nothing, 1 an empty band, 2 a full one }, by the mesh of a motion or by the canvas; truth(V, still): the same of a place of the ball. */
+function ballOf(name) {
+  const base = scrollLayoutDomain(makeModel(parseSignature(name))), set = clocksOn(base, tcGroup(base), null), copies = clockCopies(set, () => true), mesh = createClockMesh();
+  const discOf = (map, zoom = 1, aside = [0, 0]) => { const G = sphereChartGeom(map, W, H, [0, 0], zoom, W, ...aside); return { kind: 'S', zoom, sphereChart: map, sphereGeom: () => G, rect: () => ({ width: W, height: H }), toPoint: (x, y) => unprojectSphere(G, x, y) }; };
+  function lay(map, V, { byMesh = false, still = false, zoom, aside } = {}) {
+    const disc = discOf(map, zoom, aside), layout = createClocksLayout(), G = disc.sphereGeom();
+    layout.lay({ set, kind: 'S', disc, chart: map, C: carrier(disc, 'S'), F: null, T: V, W, H, mesh: byMesh, still, rests: !byMesh, closed: false, zoom, chartKey: map, ox: 0, oy: 0, onDisc: false, travel: null, rehearsing: false }, copies, 0.5, null);
+    const { laid } = layout, cls = kindsAt(set, still, still ? set.period / 2 : T0, true, STANDS);
+    if (!byMesh) {
+      const { ctx, fills } = canvas();
+      createClocksPaint({ width: W, height: H })(ctx, { W, H, dark: true, laid, still, once: true, finer: 1, discClip: null }, cls, STANDS, [20, 20, 24], false);
+      return { G, drawn: laid.drawn, corners: 0, at: (x, y) => fills.reduce((v, f) => Math.max(v, isIn(f.rows, x, y, f.odd) ? (still || f.over ? 2 : 1) : 0), 0) };
+    }
+    const bytes = mesh.build(laid, cls, true, -1, { emptyFirst: true, still, separateDots: false, skipCoveredEmpty: true, viewW: W, viewH: H, rimBg: [20, 20, 24], rimPad: 1 }), n = bytes.byteLength / 12, f = new Float32Array(bytes.buffer, bytes.byteOffset, 3 * n), u = new Uint32Array(bytes.buffer, bytes.byteOffset, 3 * n);
+    const ink = (x) => [x & 255, (x >> 8) & 255, (x >> 16) & 255].join(), full = cls.map((k) => k.ink.map((x) => Math.round(255 * x)).join()), LINE = '255,255,255';
+    /** The strip's triangles, the last first: whose ink is on top. (The lines of the outlines are left out: a place by one says nothing) */
+    const at = (x, y) => {
+      for (let i = 3 * (n - 1); i >= 6; i -= 3) {
+        if (u[i + 2] !== u[i - 1] || u[i + 2] !== u[i - 4]) continue;
+        const [ax, ay, bx, by, cx, cy] = [f[i - 6], f[i - 5], f[i - 3], f[i - 2], f[i], f[i + 1]], a = (bx - ax) * (y - ay) - (by - ay) * (x - ax), b = (cx - bx) * (y - by) - (cy - by) * (x - bx), c = (ax - cx) * (y - cy) - (ay - cy) * (x - cx);
+        if ((a >= 0 && b >= 0 && c >= 0 && a + b + c > 0) || (a <= 0 && b <= 0 && c <= 0 && a + b + c < 0)) { const said = ink(u[i + 2]); if (said !== LINE) return full.includes(said) ? 2 : 1; }
+      }
+      return 0;
+    };
+    return { G, drawn: laid.drawn, corners: n, at };
+  }
+  const truth = (V, still) => (p) => { const c = clockAt(set, tcLocate, turnBack(V, p), still ? set.period / 2 : T0); return !c.inside ? 0 : still || c.full ? 2 : 1; };
+  return { set, copies, lay, truth, discOf };
+}
+/** Of so many places of the map, a third of the disc's by its rim, those that have another ink than the ball: { n, off, where }. A place within some two px of an edge on the ball says nothing. */
+function apart({ G, at }, truth, places = 130) {
+  const back = (x, y) => unprojectSphere(G, x, y)?.p; let n = 0; const where = [];
+  for (let i = 0; i < places; i++) {
+    let x = ((i * 0.7548776662) % 1) * W, y = ((i * 0.5698402910) % 1) * H;
+    if (G.chart === 'lambert') { const r = G.Rpx * (i % 3 ? Math.sqrt((i * 0.61803398875) % 1) : 1 - 0.06 * ((i * 0.7548776662) % 1)), a = 2.399963 * i; x = G.cx + r * Math.cos(a); y = G.cy + r * Math.sin(a); }
+    if (x < 0 || x > W || y < 0 || y > H) continue;
+    const want = truth(back(x, y)), round = [[2, 0], [-2, 0], [0, 2], [0, -2], [1.4, 1.4], [-1.4, 1.4], [1.4, -1.4], [-1.4, -1.4]].map(([a, b]) => back(x + a, y + b));
+    if (round.some((p) => !p || truth(p) !== want)) continue;
+    n++; if (at(x, y) !== want) where.push([Math.round(x), Math.round(y), at(x, y), want].join());
+  }
+  return { n, off: where.length, where };
+}
+/** Places all over a scroll of the ball: on its line, beside its two edges, and its middle, where it is copied from. */
+function placesOf(set) {
+  const M = SCROLLS[0], src = set.bodies[0], at = (i) => src[((i % M.n) + M.n) % M.n], out = [set.q];
+  for (let k = 0; k < M.rl.length; k += 37) for (const u of [-0.05, 0.02, 0.5, 1]) { const a = at(M.tip + k), b = at(M.tip - k); out.push(unit([0, 1, 2].map((c) => a[c] + u * (b[c] - a[c])))); }
+  return out;
+}
+
+test('with the far point anywhere on a scroll, both painters have on both maps what the ball has: the Swirls and the Scrolls, near and far, and with the map moved aside', (t) => {
+  const page = swapGlobals({ Path2D: Path }); t.after(() => page.restore());
+  // (the stereographic map has room round it for what is near that point only where it is as small as it gets)
+  for (const [map, zoom, aside, ...names] of [['stereo', 0.35, [0, 0], '222', 'x', '432'], ['lambert', 1, [0, 0], '222', '33', '532'], ['lambert', 3, [900, -300], '2x'], ['stereo', 1.5, [700, 0], '1']]) for (const name of names) {
+    const ball = ballOf(name), all = placesOf(ball.set);
+    for (const byMesh of [false, true]) {
+      let n = 0, off = 0, most = 0, said = '';
+      all.forEach((q, k) => { const V = withFar(q, 0.7 * k), still = k % 2 === 1, r = apart(ball.lay(map, V, { byMesh, still, zoom, aside }), ball.truth(V, still)); n += r.n; off += r.off; if (r.off > most) { most = r.off; said = r.where.slice(0, 4).join(' | '); } });
+      assert.ok(n > 300 && off < 0.004 * n && most < 4, `${name}, ${map} at ${zoom}, by the ${byMesh ? 'mesh' : 'canvas'}: ${off} of ${n} places have another ink than the ball, ${most} of them in one view (x, y, has, the ball has: ${said})`);
+    }
+  }
+});
+
+test('as the ball is turned a fifth of a degree a picture, no scroll goes out or comes in at a stroke', (t) => {
+  const page = swapGlobals({ Path2D: Path }); t.after(() => page.restore());
+  const spots = Array.from({ length: 160 }, (_, i) => [((i * 0.7548776662) % 1) * W, ((i * 0.5698402910) % 1) * H]);
+  // (the middle of a scroll comes to the far point, and by the distance from there, in degrees, at which the chart tells of no place for it any more)
+  for (const [map, zoom, from] of [['stereo', 0.35, 2.4], ['lambert', 1, 6.3]]) for (const name of ['222', '432']) for (const byMesh of [false, true]) {
+    const ball = ballOf(name), q = unit(ball.set.q), side = unit(cross(q, [0.3, -0.5, 0.8])); let was = null, most = 0, drawn = null;
+    for (let k = 0; k < 7; k++) {
+      const a = (from - 0.2 * k) * Math.PI / 180, pic = ball.lay(map, withFar(q.map((v, i) => Math.cos(a) * v + Math.sin(a) * side[i]), 1), { byMesh, still: true, zoom }), now = spots.map((p) => pic.at(...p));
+      assert.equal(pic.drawn, drawn ?? pic.drawn, `${name}, ${map}, by the ${byMesh ? 'mesh' : 'canvas'}, ${(from - 0.2 * k).toFixed(1)} degrees from the far point: ${pic.drawn} scrolls are drawn, and ${drawn} were in the picture before`);
+      if (was) most = Math.max(most, now.filter((v, i) => v !== was[i]).length);
+      was = now; drawn = pic.drawn;
+    }
+    assert.ok(most < 5, `${name}, ${map}, by the ${byMesh ? 'mesh' : 'canvas'}: from a picture to the next ${most} of 160 places change their ink`);
+  }
+});
+
+test('the scroll that is told as the nearest to a place inside of one is that one, on every map of a ball', () => {
+  for (const map of [...MAPS, 'globe', 'projdisc']) for (const name of ['222', '33', '532']) {
+    const { set, copies, discOf } = ballOf(name), disc = discOf(map), C = carrier(disc, 'S'); let n = 0, other = 0;
+    placesOf(set).slice(0, 12).forEach((q, k) => {
+      const V = withFar(q, k), look = { set, C, disc, T: V, side: W, t: null }, middle = [0, 0, 0, 0];
+      for (let i = 0; i < 30; i++) {
+        const x = W * ((i * 0.7548776662 + 0.1 * k) % 1), y = H * ((i * 0.5698402910 + 0.1 * k) % 1), p = disc.toPoint(x, y)?.p, on = p && turnBack(V, p); if (!on || !clockAt(set, tcLocate, on, T0).inside) continue;
+        const { g } = tcLocate(set.tc, on), said = nearestScroll(look, copies, x, y);
+        // (the one that the place lies in, by where its middle is)
+        if (C.put(V, [0, 1, 2].map((r) => g[3 * r] * set.q[0] + g[3 * r + 1] * set.q[1] + g[3 * r + 2] * set.q[2]), middle) !== 1) continue;
+        n++; if (!said || !(Math.hypot(said.x - middle[0], said.y - middle[1]) < 1)) other++;
+      }
+    });
+    assert.ok(n > 15 && other === 0, `${name}, ${map}: at ${other} of ${n} places another scroll`);
+  }
+});

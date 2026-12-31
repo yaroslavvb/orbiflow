@@ -10,6 +10,7 @@ import { sheetCopies, onSheet } from './sphere-chart.js';
 import { sheetHand } from './peirce-table.js';
 import { smoothAll, smoothRun, stamp, flatAll, canonPoints, canonPaths } from './clocks-outline.js';
 import { runsOf, layPieces, layLimb } from './clocks-pieces.js';
+import { byFarPoint, farReach } from './clocks-far.js';
 import { liftInSquare } from './clocks-square.js';
 
 // What is drawn of a copy goes by its size on the screen alone (its reach, in css pixels), the same whether the
@@ -53,7 +54,7 @@ export function createClocksLayout() {
   const f = new Float64Array(14), co = new Float64Array(12), pm = new Float64Array(9), o4 = [0, 0, 0, 0], q3 = [0, 0, 0], zb = [0, 0], two = [0, 0];
   // (the picture being laid, as lay sets it: from `pic`, and what is worked out once for all its copies)
   let set = null, C = null, T = null, W = 0, H = 0, kind = '', chart = '', mesh = false, audit = null;
-  let rim = 0, drawsPaths = false, still = false, rests = false, isAllIn = false, canon = null, tiles = null, here = null, uhpDownL = 0, uhpUpL = 0, uhpXL = 0;
+  let rim = 0, drawsPaths = false, still = false, rests = false, isAllIn = false, canon = null, tiles = null, here = null, beyond = Infinity, uhpDownL = 0, uhpUpL = 0, uhpXL = 0;
 
   const spare = new Map(), take = (len) => { const b = spare.get(len); return b && b.length ? b.pop() : new Float32Array(len); };
   const putBack = (a) => { const b = spare.get(a.length); if (b) b.push(a); else spare.set(a.length, [a]); };
@@ -89,7 +90,7 @@ export function createClocksLayout() {
 
   /** The ball has turned, or is another: what was kept of it goes, and its arrays are the next ones'. */
   function forgetLifts(key) {
-    if (lifts) for (const { pts = null, back = null } of lifts.of.values()) { if (pts) putBack(pts); if (back) putBackBytes(back); }
+    if (lifts) for (const { pts = null, back = null, far = null } of lifts.of.values()) { if (pts) putBack(pts); if (far) putBack(far.X); if (back) putBackBytes(back); }
     lifts = { key, set, of: new Map() };
   }
 
@@ -101,7 +102,7 @@ export function createClocksLayout() {
     // frame, and hundreds of new arrays a frame are work for the browser's own housekeeping)
     giveBack(laid);
     ({ set, C, T, W, H, kind, chart, mesh, still, rests } = pic); audit = figures;
-    const { peirce, limb, put, pieces } = C, N0 = set.N, dotFull = Math.max(DOT_FULL, 2.2 * leastPx);
+    const { peirce, limb, pieces } = C, place = placeOf(C), N0 = set.N, dotFull = Math.max(DOT_FULL, 2.2 * leastPx);
     rim = Math.max(W, H); drawsPaths = !mesh && typeof Path2D === 'function';
     laid = {
       // (paths: by colour, since the empty band is drawn in it; `byKind`: where time moves the colours by the kind of copy, for that colour goes by the round that it is in. both: scrolls drawn whole, filled and stroked; fill and
@@ -134,12 +135,14 @@ export function createClocksLayout() {
     isAllIn = kind === 'S' && !!limb && limb.cx >= limb.R && limb.cx + limb.R <= W && limb.cy >= limb.R && limb.cy + limb.R <= H;
     // (and in a motion no place of a scroll before such a limb stands further from its middle than this, px: by that alone most of those are known that a zoom has left beside the picture. The scales of the equal-area disc have no such end)
     const reach = kind === 'S' && drawsPaths && !rests && !isAllIn && byLimb() ? 1.02 * set.r * limb.k + 2 : Infinity;
+    // (and on a map that goes all the way round the far point, what is farther from its middle than this is beside the picture)
+    beyond = C.round ? 1.1 * Math.hypot(Math.max(C.round.cx, W - C.round.cx), Math.max(C.round.cy, H - C.round.cy)) : Infinity;
     // Cull only wholly hidden caps.
     const behind = capAt(kind, limb, set.r);
     for (let ci = 0; ci < copies.length; ci++) {
       // Most copies size down to a dot or miss the pane. Project the
       // centre the walk already has before composing a whole matrix.
-      const c = copies[ci], st0 = put(T, c.p, o4);
+      const c = copies[ci], st0 = place(T, c.p, o4);
       if (!st0 || o4[3] < behind) continue;
       const sx = o4[0], sy = o4[1], px = set.r * o4[2];
       if (!(px >= leastPx)) continue;
@@ -323,7 +326,7 @@ export function createClocksLayout() {
   function layOnSquare(c, ci, P, px, lod) {
     const { peirce } = C, M = SCROLLS[lod], src = set.bodies[lod], hand = sheetHand(peirce.chartId), keyL = ci + '|' + lod;
     let LL = lifts.of.get(keyL);
-    if (!LL) { lifts.of.set(keyL, (LL = liftInSquare(C, P, M, src))); LL.runs = runsOf(M, LL.L, null, hand.far, LL.near); LL.box = boxOf(LL.L); LL.spots = null; }
+    if (!LL) { lifts.of.set(keyL, (LL = liftInSquare(C, P, M, src))); LL.runs = runsOf(M, LL.L, hand.far, LL.near); LL.box = boxOf(LL.L); LL.spots = null; }
     const { runs, box, cells } = LL, shown = tiles.filter((tl) => inSight(tl.at, box, 0));
     if (runs.length) for (let i = 0; i < shown.length; i++) noteDrawn(px);
     if (!drawsPaths || rests) { tileByTile(c, px, lod, LL, shown); return; }
@@ -408,9 +411,11 @@ export function createClocksLayout() {
     if (own) for (const g of rungs.values()) own.fill.addPath(g);
     return cs;
   }
+  /** The chart's word for where a point is; on the two maps that go round the far point of the ball, however near to that. (Until Wed 30 Dec 2026 a scroll whose middle stood close by it had none, and was left out whole: clocks-far.js) */
+  const placeOf = (C) => C.round?.at ?? C.put;
   /** Every point of an outline where the chart puts it, with what is hidden told apart: { pts, pts3, back, shown: how many are }. */
   function carriedPartly(P, src, n, with3d) {
-    const { put } = C, pts = take(2 * n), pts3 = with3d ? take(3 * n) : null, back = takeBytes(n);
+    const put = placeOf(C), pts = take(2 * n), pts3 = with3d ? take(3 * n) : null, back = takeBytes(n);
     let shown = 0;
     for (let i = 0; i < n; i++) {
       const st = put(P, src[i], o4);
@@ -423,24 +428,22 @@ export function createClocksLayout() {
   }
   /** Behind such a limb the whole ladder is one stretch, and what is hidden of it lies along the limb. (On the equal-area disc the pieces are told apart.) */
   const byLimb = () => !!C.limb && chart !== 'lambert';
-  /** How long a side of a piece may be there, px, before the chart is taken to tear it. */
-  const tornFrom = (px) => (chart === 'lambert' ? 0.65 * C.limb.R : Math.max(4 * rim, 2 * px));
-  /** The stretches of a scroll's ladder that such a chart shows, of a scroll whose places it has at `pts`. */
-  const seenOf = (M, pts, back, px) => runsOf(M, pts, back, tornFrom(px), null, C.endless);
+  /** May any of the scroll of the copy c be near the far point of such a map? */
+  const mayBeFar = (c) => { if (!C.round) return false; C.space(T, c.p, q3); return q3[2] < -Math.cos(Math.min(Math.PI, farReach(set.r))); };
   /** A scroll of which the chart may hide a part. */
   function layPartly(c, ci, P, px, lod) {
     if (!drawsPaths) { meshPartly(c, P, px, lod); return; }
     // (kept from the picture before, where the ball has only grown or gone aside since)
     const key = ci + '|' + lod;
     let it = lifts.of.get(key);
-    if (it && ((rests && !stands(it.from)) || it.runs.long * grown(it.from) > 2 * px)) it = null;    // (by the far point of the stereographic chart what is torn goes by the window's size)
-    if (!it) lifts.of.set(key, (it = partlyShown(P, px, lod)));
-    if (!it.runs.length) return;
+    if (it && rests && !stands(it.from)) it = null;
+    if (!it) lifts.of.set(key, (it = partlyShown(c, P, px, lod)));
+    if (!it.runs) return;
     noteDrawn(px);
     const at = broughtFrom(it.from);
     // (the stereographic chart goes on for ever, and a zoom takes most of a ball out of the picture. At rest these are laid all the same: Chrome smooths the edges of a path in one of two ways, by how many points it has for its size,
     // and with fewer of them a few dozen pixels came out otherwise)
-    if (!rests && !isAllIn && !inSight(at ? at[0] : IN_PLACE, (it.box ||= reachOf(it)), 2)) return;
+    if (!rests && !isAllIn && (it.far ? it.far.from * grown(it.from) > beyond : !inSight(at ? at[0] : IN_PLACE, (it.box ||= reachOf(it)), 2))) return;
     it.own ||= partlyTraced(it);
     stampScroll(c.vi, px, it, at);
   }
@@ -452,19 +455,19 @@ export function createClocksLayout() {
     if (from.of !== laid.stamp) { const k = grown(from); from.of = laid.stamp; from.at = [{ a: k, b: 0, c: 0, d: k, e: here.x - k * from.x, f: here.y - k * from.y }]; }
     return from.at;
   }
-  /** What the chart shows of such a scroll in this picture: its places, and the stretches of its ladder that are seen (none: nothing of it is). `box`: how far it reaches, once that is asked for (reachOf). */
-  function partlyShown(P, px, lod) {
-    const M = SCROLLS[lod], n = M.n, { pts, back, shown } = carriedPartly(P, set.bodies[lod], n, false);
-    const runs = !shown ? [] : byLimb() ? [0, M.rl.length - 1] : seenOf(M, pts, back, px), isWhole = kind === 'S' && shown === n;
-    const it = { lod, px, pts, runs, box: null, back: isWhole ? null : back, limb: byLimb() ? C.limb : undefined, own: null, at: null, kept: null, from: here };
+  /** What the chart shows of such a scroll in this picture: its places, and the stretches of its ladder that are seen (`runs`; null: nothing of it is) but for those near a map's far point (`far`, clocks-far.js). `box`: how far it reaches, once that is asked for (reachOf). */
+  function partlyShown(c, P, px, lod) {
+    const M = SCROLLS[lod], n = M.n, { pts, pts3, back, shown } = carriedPartly(P, set.bodies[lod], n, mayBeFar(c)), far = pts3 && byFarPoint(M, pts3, pts, C.round, beyond), isWhole = kind === 'S' && shown === n;
+    const it = { lod, px, pts, runs: !shown ? null : far ? far.runs : FULL_RUNS[lod], box: null, back: isWhole ? null : back, limb: byLimb() ? C.limb : undefined, far, round: C.round, own: null, at: null, kept: null, from: here };
     if (isWhole) putBackBytes(back);
+    if (pts3 && !far) putBack(pts3);
     return it;
   }
   /** … and that traced there. */
   function partlyTraced(it) {
     const M = SCROLLS[it.lod], own = ownPaths();
     // (before a limb the empty band and the outline of one that is seen whole are one line all the way round)
-    if (!it.limb) layPieces(own, M, it.pts, it.back, it.runs); else if (it.back) layLimb(own, M, it); else { smoothRun(own.fill, it.pts, M.n, M.tip, M.tip + M.n, true); own.edge = own.fill; }
+    if (!it.limb) layPieces(own, M, it.pts, it.back, it.runs, it.far && it); else if (it.back) layLimb(own, M, it); else { smoothRun(own.fill, it.pts, M.n, M.tip, M.tip + M.n, true); own.edge = own.fill; }
     return own;
   }
   /** The box that such an outline stays in: of its places, and as far beyond them as a line between two of them may bend aside. That is a curve of the outline (less than half of the longest step), or the limb between the two ends of a front that it hides. */
@@ -481,16 +484,16 @@ export function createClocksLayout() {
   }
   /** … for the mesh. */
   function meshPartly(c, P, px, lod) {
-    const M = SCROLLS[lod], n = M.n, { limb } = C, { pts, pts3, back, shown } = carriedPartly(P, set.bodies[lod], n, kind === 'S' && chart === 'globe');
+    const M = SCROLLS[lod], n = M.n, { limb } = C, { pts, pts3, back, shown } = carriedPartly(P, set.bodies[lod], n, mayBeFar(c) || (kind === 'S' && chart === 'globe'));
     if (!shown) { putBack(pts); if (pts3) putBack(pts3); return; }
     if (byLimb()) {
       const whole = kind === 'S' && shown === n, use3d = !!(pts3 && (!whole || set.r >= 0.45));
       if (pts3 && !use3d) putBack(pts3);
       itemsOf(c.vi, px).push({ lod, px, pts, pts3: use3d ? pts3 : null, runs: [0, M.rl.length - 1], back: whole ? null : back, limb });
     } else {
-      const runs = seenOf(M, pts, back, px);
-      if (!runs.length) return;
-      itemsOf(c.vi, px).push({ lod, px, pts, runs });
+      const far = pts3 && byFarPoint(M, pts3, pts, C.round, beyond);
+      putBackBytes(back);
+      if (far && far.from > beyond) { putBack(pts); putBack(pts3); } else itemsOf(c.vi, px).push({ lod, px, pts, pts3, runs: FULL_RUNS[lod], far, round: C.round });
     }
     noteDrawn(px);
   }

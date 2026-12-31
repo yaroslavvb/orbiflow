@@ -3,6 +3,7 @@
 // synchronously. Here only positions and colours cross that boundary.
 import { SCROLLS, clockBody, clockEdge, clockMeanInk, clockRimColor, emptyRgbOf, CLOCK_FAINT, clockStrength, clockMixRgb } from './clocks.js';
 import { onSmallPicture, painterAhead } from './programs-ahead.js';
+import { bandByFar, sidesByFar } from './clocks-far.js';
 
 // A separate draw repays its submission cost in a dense rim. At 256 dots
 // it saves 53 KiB of vertex data per frame. Keep small batches in the strip.
@@ -594,7 +595,7 @@ export function createClockMesh() {
     }
     flushChain(false, half, c);
   }
-  function edgeRuns(p, n, tip, last, runs, back, half, c, smooth = false) {
+  function edgeRuns(p, n, tip, last, runs, back, half, c, smooth = false, goesOn = false) {
     if (!smooth) {
       for (let r = 0; r < runs.length; r += 2) {
         const ka = runs[r], kb = runs[r + 1];
@@ -618,13 +619,22 @@ export function createClockMesh() {
           const i = wrapIdx(side ? tip - k : tip + k, n), j = wrapIdx(side ? tip - k - 1 : tip + k + 1, n);
           if (back && back[i] && back[j]) { open = false; continue; }
           const h0 = wrapIdx(side ? i + 1 : i - 1, n), k0 = wrapIdx(side ? j - 1 : j + 1, n);
-          const h = (k === ka && ka > 0) || (back && (back[h0] || back[i])) ? i : h0;
-          const kn = (k + 1 === kb && kb < last) || (back && (back[k0] || back[j])) ? j : k0;
+          const h = (k === ka && ka > 0 && !goesOn) || (back && (back[h0] || back[i])) ? i : h0;
+          const kn = (k + 1 === kb && kb < last && !goesOn) || (back && (back[k0] || back[j])) ? j : k0;
           strokeSpan(p, h, i, j, kn, half, c, open);
           open = true;
         }
       }
     }
+  }
+  // A part of the band of a whole scroll, and its outline: with wide arcs where that is by the far point of a map that goes all the way round it.
+  function bandOf(it, pts, M, lo, hi, c, smooth) {
+    if (it.far) bandByFar(it, M, lo, hi, (from, to) => band(pts, M.n, M.tip, from, to, c, null, smooth), (x, y) => begin(x, y, c), (x, y) => vertex(x, y, c));
+    else band(pts, M.n, M.tip, lo, hi, c, it.back, smooth);
+  }
+  function edgeOf(it, pts, M, half, c, smooth) {
+    if (it.far) sidesByFar(it, M, (from, to) => edgeRuns(pts, M.n, M.tip, M.rl.length - 1, [from, to], null, half, c, smooth, true), (x, y) => { chainX.push(x); chainY.push(y); }, () => flushChain(false, half, c));
+    else edge(pts, M.n, it.back, half, c, smooth);
   }
   let rimSegs = 0, rimCos = null, rimSin = null;
   function emitRimRing(ring, rgb, pad) {
@@ -775,13 +785,13 @@ export function createClockMesh() {
               const trim = skipCoveredEmpty && body === 1 && !it.back && !it.limb && solidRange;
               const lo = trim && solidRange[0] === 0 ? Math.floor(solidRange[1]) : 0;
               const hi = trim && solidRange[1] === last ? Math.ceil(solidRange[0]) : last;
-              band(pts, M.n, M.tip, lo, hi, empty, it.back, smooth);
+              bandOf(it, pts, M, lo, hi, empty, smooth);
             }
             if (doRest && hasFill) {
-              if (slices) for (let si = 0; si < slices.length; si++) band(pts, M.n, M.tip, slices[si].r0, slices[si].r1, sliceColor(si), it.back, smooth);
-              for (let sr = 0; sr < solids.length; sr++) band(pts, M.n, M.tip, solids[sr][0], solids[sr][1], fill, it.back, smooth);
+              if (slices) for (let si = 0; si < slices.length; si++) bandOf(it, pts, M, slices[si].r0, slices[si].r1, sliceColor(si), smooth);
+              for (let sr = 0; sr < solids.length; sr++) bandOf(it, pts, M, solids[sr][0], solids[sr][1], fill, smooth);
             }
-            if (doRest && drawn > 0) edge(pts, M.n, it.back, half, line, smooth);
+            if (doRest && drawn > 0) edgeOf(it, pts, M, half, line, smooth);
           }
         }
         if (doRest && !opts?.separateDots) {

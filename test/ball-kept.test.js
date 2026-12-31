@@ -205,13 +205,12 @@ test('a scroll that lies over the point of the ball farthest from the eye is lai
   }
 });
 
-test('the full part of a scroll is traced in one piece in a picture that stands altogether, however often that is painted, and in a motion where the scroll folds over itself', (t) => {
+test('the full part of a scroll is traced in one piece in a picture that stands altogether, however often that is painted, and in a motion in parts that are kept; and by the rim of the equal-area disc none folds over itself', (t) => {
   const page = swapGlobals(PAGE()); t.after(() => page.restore());
   const step = [turned(2.18, -1.01), [0, 0], 1, 1.1], full = (pic) => pic.fills.at(-1).rows, draw = scrolls('lambert', false, '432'), stands = scrolls('lambert', false, '432'), first = full(stands(...step, true));
   for (let k = 0; k < 4; k++) assert.equal(apart(full(stands(...step, true)), first), 0, `painted once more, ${k}`);
   const folds = (row) => { const xs = row.map((p) => p[0]), ys = row.map((p) => p[1]), [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], ways = Array.from({ length: 600 }, (_, i) => windsAbout([row], x0 + (x1 - x0) * (i * 0.7548776662 % 1), y0 + (y1 - y0) * (i * 0.5698402910 % 1))); return Math.min(...ways) < 0 && Math.max(...ways) > 0; };
   let then = null; for (let k = 0; k < 4; k++) then = full(draw(...step));
-  const folded = first.filter(folds);
-  assert.ok(folded.length > 0 && then.length > 1.5 * first.length, `${folded.length} of ${first.length} fold, and there are ${then.length} pieces in a motion`);
-  assert.ok(farthest(folded, then) < 2e-3, 'one that folds is laid whole');
+  // (some did, until Wed 30 Dec 2026, where a line from the one side of a band to the other was the chord of a wide arc: clocks-far.js)
+  assert.ok(!first.some(folds) && !then.some(folds) && then.length > 1.5 * first.length, `${first.filter(folds).length} of ${first.length} fold, and there are ${then.length} pieces in a motion`);
 });

@@ -5,7 +5,6 @@
 import { unitPt } from './hyp.js';
 import { deepProjectInto } from './hyp-deep-zoom.js';
 import { projectSphereInto, isSheetChart } from './sphere-chart.js';
-import { projectSphereCompat } from './sphere-draw.js';
 import { projectEuclidInto, isInverted, invertedAt } from './euclid-chart.js';
 import { radialMost, radialScales } from './radial-chart.js';
 import { isStripGeom, stripOut } from './strip-chart.js';
@@ -21,7 +20,8 @@ import { KLEIN_ID, UHP_ID, BAND_ID, RADIAL_ID, RIEMANN_ID, RING_ID, PROJ_ID } fr
  *                    chart has no place for it.
  *   space(P, x, t)   the point itself, into t
  *   pieces           the chart hides or tears: scrolls are drawn in pieces (see the head of this file)
- *   endless          the chart goes on for ever round a far point, the one of the ball that is farthest from the eye: the stereographic one
+ *   round            the chart goes all the way round the far point of the ball, the one opposite the eye: the stereographic one, which has it nowhere, for ever farther out, and the equal-area disc, whose whole rim it is. null elsewhere.
+ *                    { cx, cy, R: how far from there the farthest place is laid; at: as `put`, but for a place however near to the far point; out(s, z): how far from the middle a point of the ball is, s from the axis of the eye and at the height z }
  *   limb             { cx, cy, R, k }: the circle a globe ends at, and how many pixels a unit of length has there at the most; or null
  *   peirce           the chart's geometry where it is Peirce's square, or null
  *   whole            the chart tears nothing, however long a stretch is in it: every one of the hyperbolic plane, and past 16 times the camera there (draw-ink.js)
@@ -47,7 +47,7 @@ export function carrier(disc, kind) {
   const t = [0, 0, 0];
   const at = (P, x) => { t[0] = P[0] * x[0] + P[1] * x[1] + P[2] * x[2]; t[1] = P[3] * x[0] + P[4] * x[1] + P[5] * x[2]; t[2] = P[6] * x[0] + P[7] * x[1] + P[8] * x[2]; };
   const space = (P, x, o) => { at(P, x); o[0] = t[0]; o[1] = t[1]; o[2] = t[2]; };
-  const base = { put: null, space, pieces: false, endless: false, limb: null, rim: null, peirce: null, both: null, swings: false, tube: null, number: '', inverted: null, reach: (P, x, r, k) => r * k };
+  const base = { put: null, space, pieces: false, round: null, limb: null, rim: null, peirce: null, both: null, swings: false, tube: null, number: '', inverted: null, reach: (P, x, r, k) => r * k };
   // (a point behind a limb: the point of the limb it is hidden behind)
   const hide = (out, cx, cy, R, x, y) => { const r = Math.sqrt(x * x + y * y); if (r > 1e-6) { out[0] = cx + (R * x) / r; out[1] = cy - (R * y) / r; } else { out[0] = cx + R; out[1] = cy; } return 2; };
   if (kind === 'H' && typeof disc.hypGeom === 'function') {
@@ -184,21 +184,21 @@ export function carrier(disc, kind) {
         },
       };
     }
-    if (chart === 'lambert') {
-      const R = G.Rpx, cx = G.cx, cy = G.cy;
-      return {
-        ...base, pieces: true, limb: { cx, cy, R, k: 0.5 * R },
-        put: (P, x, out) => {
-          at(P, x);
-          if (t[2] < -0.995) return 0;
-          projectSphereCompat(G, t, out);
-          out[3] = 1;
-          return Number.isFinite(out[0]) && Number.isFinite(out[1]) ? 1 : 0;
-        },
-      };
-    }
-    // (stereographic: the point opposite the middle is nowhere, and what lies close to it is far off the picture)
-    return { ...base, pieces: true, endless: true, put: (P, x, out) => { at(P, x); if (t[2] < -0.9995) return 0; projectSphereInto(G, t, out); out[3] = 1; return Number.isFinite(out[0]) && Number.isFinite(out[1]) ? 1 : 0; } };
+    // (the two that go round the far point. `put` has no place for what stands close by it: on the one that is far off the picture, on the other in the last half px of its rim. Who lays what reaches over it asks `round`)
+    const near = chart === 'lambert' ? -0.995 : -0.9995, disk = chart === 'lambert' ? { cx: G.cx, cy: G.cy, R: G.Rpx, k: 0.5 * G.Rpx } : null;
+    const place = (o) => { projectSphereInto(G, t, o); o[3] = 1; return Number.isFinite(o[0]) && Number.isFinite(o[1]) ? 1 : 0; };
+    const R = disk ? G.Rpx : G.S * Math.sqrt((1 - near) / (1 + near)), out = disk
+      ? (s, z) => { const l = Math.sqrt(s * s + z * z); return R * Math.sqrt((l - z) / (2 * l)); }
+      : (s, z) => Math.min(R, G.S * (z < 0 ? (Math.sqrt(s * s + z * z) - z) / Math.max(s, 1e-12) : s / (Math.sqrt(s * s + z * z) + z)));
+    const atFar = (P, x, o) => {
+      at(P, x);
+      if (t[2] >= near) return place(o);
+      const r = out(Math.sqrt(t[0] * t[0] + t[1] * t[1]), t[2]), a = Math.atan2(t[1], t[0]);
+      o[0] = G.cx + r * Math.cos(a); o[1] = G.cy - r * Math.sin(a); o[2] = disk ? disk.k : G.S / (1 + near); o[3] = 1;
+      return 1;
+    };
+    const round = { cx: G.cx, cy: G.cy, R, out, at: atFar };
+    return { ...base, pieces: true, limb: disk, round, put: (P, x, o) => { at(P, x); return t[2] < near ? 0 : place(o); } };
   }
   if (kind === 'E' && disc.euclidChart !== 'plane' && typeof disc.euclidGeom === 'function') {
     const G = disc.euclidGeom();

@@ -14,11 +14,11 @@
 //   whole    where the chart shows a scroll in one piece (the disc, the half plane, Klein's disc; the flat plane,
 //            its projective disc and a frieze's ring): the outline as one smooth closed curve through its points,
 //            and the full part as a stretch of that same curve, cut across at the two fronts.
-//   pieces   where a chart hides a part of it or tears it (the globe's far side and the Riemann sphere's; the
-//            stereographic chart's far pole; Peirce's square, which shows the sphere over and over in tiles turned
-//            against one another): the band as the rungs of a ladder, each small four-sided piece drawn where the
-//            chart puts it, cut off at a limb and laid in every tile. No scroll is left out because one of its
-//            points is not shown.
+//   pieces   where a chart hides a part of it or tears it (the globe's far side and the Riemann sphere's; Peirce's
+//            square, which shows the sphere over and over in tiles turned against one another): the band as the
+//            rungs of a ladder, each small four-sided piece drawn where the chart puts it, cut off at a limb and
+//            laid in every tile. No scroll is left out because one of its points is not shown. By the far point of
+//            the two maps of a ball that go all the way round it: by the directions seen from there (clocks-far.js).
 //
 // A hyperbolic surface, whose copies crowd without end, is worked out at every pixel in place of all this (clocks-fold-gl.js), at rest
 // and in motion, and its mirrors with it; where its deep camera is on, or the card cannot, its scrolls are laid whole as above.
@@ -649,7 +649,7 @@ export function createClocksView(deps) {
       else if (!onBall && (!walk.copies.length || !walk.copyView)) prepare(size);
       const C = carrier(disc, set.kind);
       if (!C) return null;
-      const look = { set, C, T: !onBall && walk.copyView ? walk.copyView : F.toPicM, side: Math.max(size.W, size.H), t: still ? null : time() };
+      const look = { set, C, disc, T: !onBall && walk.copyView ? walk.copyView : F.toPicM, side: Math.max(size.W, size.H), t: still ? null : time() };
       return onBall ? nearestOnBall(look, disc, F.toPieceM, lx, ly) : nearestScroll(look, walk.copies, lx, ly);
     },
     /** The Clocks as a row of the pane's painters, of this view's members (clocksPainter, at the end of this file). */
