@@ -38,9 +38,11 @@ test('a flick, a pair of fingers and a trackpad that send the picture into a cus
   for (const [sig, deg] of [['23i', 60], ['23i', 300], ['2ii', 97], ['2ii', 247]]) { const S = under(sig); swipe(S, deg); for (let i = 0; i < 60; i++) S.picture(); assert.ok(S.backs() <= 4, `${sig}, a swipe at ${deg} degrees: ${S.backs()} pictures go back`); }
 });
 
-test('and only then: without Play a flick into the cusp runs on for as long as ever, and with it one that leads out again, or passes the cusp by', () => {
-  const lasts = (S) => { let n = 0; for (let i = 0; i < 200; i++) { S.picture(); if (S.disc.isAutonomous()) n = i + 1; } return n; };
-  for (const [sig, deg] of [['23i', 60], ['23i', 300], ['2ii', 120]]) { const S = under(sig, { plays: false }); flick(S, deg); const n = lasts(S); assert.ok(n > 140 && !S.backs(), `${sig} at ${deg} degrees without Play: the run lasts ${n} pictures, and ${S.backs()} go back`); }
+test('and only then: without Play a flick runs on against the wall for as long as ever, and at the end of a funnel under Play too; and with Play one that leads out again, or passes the cusp by', () => {
+  const lasts = (S) => { let n = 0; S.pressed = 0; for (let i = 0; i < 200; i++) { S.picture(); if (S.disc.isAutonomous()) n = i + 1; if (S.parts.camera.isAtCusp()) S.pressed++; } return n; };
+  // (straight into the cusp: by other ways, as this asked at first, a flick without Play comes to no wall)
+  for (const [sig, deg] of [['23i', 0], ['23i', 90], ['2ii', 0], ['iii', 90]]) { const S = under(sig, { plays: false }); flick(S, deg, { px: sig === '23i' ? 26 : 60 }); const n = lasts(S); assert.ok(n > 140 && S.pressed > 60 && !S.backs(), `${sig} at ${deg} degrees without Play: the run lasts ${n} pictures, ${S.pressed} of them at the wall, and ${S.backs()} go back`); }
+  for (const [sig, deg] of [['23f', 0], ['23f', 120], ['fff', 195]]) { const S = under(sig); flick(S, deg); const n = lasts(S); assert.ok(n > 140 && S.parts.play.isOn(), `${sig} at ${deg} degrees under Play, into a funnel: the run lasts ${n} pictures`); }
   for (const [sig, deg] of [['23i', 0], ['23i', 120], ['23i', 240], ['2ii', 0], ['2ii', 90]]) { const S = under(sig, { rate: sig === '23i' ? 2 : 1 }); flick(S, deg); const n = lasts(S); assert.ok(n > 140, `${sig} at ${deg} degrees under Play: the run lasts ${n} pictures`); }
   // (Play is at the wall, and a flick takes the picture away from it: it runs on)
   const S = under('23i'); flick(S, 60); for (let i = 0; i < 24; i++) S.picture(); assert.ok(!S.disc.isAutonomous(), 'the run in is over'); flick(S, 240); const n = lasts(S); assert.ok(n > 100, `the one out lasts ${n} pictures`);

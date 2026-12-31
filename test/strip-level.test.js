@@ -87,6 +87,34 @@ test('the mark that was tapped stays where it is while the strip goes level, and
   }
 });
 
+test('a turn that is cut short early goes back, and one that is cut late, or had the pace to come over the middle, goes on, as fast as it went; the page is told as the strip is level; and what the page itself takes home is left to that', () => {
+  for (const sig of TURNS) for (const [part, way] of [[0.3, 1], [0.46, -1], [0.7, -1]]) {
+    const S = strip(sig, 'plane', 'laptop'), { url } = S.parts, said = `${sig}, cut at ${part} of its turn`; let told = 0; S.parts.url = new Proxy(url, { get: (o, k) => (k === 'touch' ? () => { told = S.steps.length; } : o[k]) });
+    S.tap(S.marks()[1].at); S.pictures(Math.round((part * S.play.getPlay().dur * 60) / 1000)); const n = S.steps.length; S.play.stopPlay(); S.pictures(1);
+    // (the pace of the turn's last picture goes on in the next one: it does not stand and set off again)
+    assert.ok(S.steps[n] > 0.6 * S.steps[n - 1] && S.steps[n] < 1.4 * S.steps[n - 1], `${said}: ${S.steps.slice(n - 3).map((v) => v.toFixed(1)).join(' ')} px`);
+    // (while the page has the picture on its own way home nothing else moves it)
+    if (part === 0.3) { const { carried } = S.disc, V = S.m.st.view.join(); S.disc.carried = () => true; S.pictures(12); assert.equal(S.m.st.view.join(), V, `${said}: left alone`); S.disc.carried = carried; }
+    S.pictures(200); assert.ok(isStripLevel(S.m.st.view) && Math.sign(S.m.st.view[0]) === way, `${said}: ${S.m.st.view.slice(0, 6).map((v) => v.toFixed(2))}`);
+    const last = S.steps.findLastIndex((v) => v > 1e-6); assert.ok(told >= last, `${said}: it moved in picture ${last} for the last time, and the page was told in ${told}`);
+  }
+});
+
+test('two hands one after the other while it goes level: each has what is under it as it comes down, along the strip; and far out Play hops by whole laps on a level strip alone', () => {
+  for (const sig of TURNS) {
+    const S = strip(sig, 'plane', 'laptop'); S.tap(S.marks()[1].at); S.pictures(28); S.play.stopPlay();
+    for (const [x0, y0, by] of [[620, 300, 6], [1010, 520, -9]]) {
+      const held = apply(undoing.E(S.m.st.view), S.disc.toPoint(x0, y0).p); let x = x0, most = 0; S.picture(() => S.tell('pointerdown', [x, y0]));
+      for (let i = 0; i < 6; i++) { S.picture(() => { x += by; S.tell('pointermove', [x, y0]); }); most = Math.max(most, Math.abs(S.disc.toScreen(apply(S.m.st.view, held))[0] - S.disc.hand().x)); }
+      assert.ok(!isStripLevel(S.m.st.view) && most < 0.05, `${sig}, a hand from ${x0}: ${most.toFixed(2)} px beside it along the strip`); S.picture(() => S.tell('pointercancel', [x, y0]));
+    }
+    // (a hop of whole laps is no motion of the picture where the strip lies level, and a leap where it does not)
+    const F = strip(sig, 'plane', 'laptop'); F.m.st.view[2] += 34; F.pictures(2); F.tap(F.marks()[1].at); F.pictures(28); F.play.toggleByHand(); let hops = 0;
+    for (let i = 0; i < 300; i++) { const x = F.m.st.view[2]; F.picture(); if (Math.abs(F.m.st.view[2] - x) > 6) { hops++; assert.ok(isStripLevel(F.m.st.view), `${sig}: Play hops ${i} pictures on, and the strip is ${lean(F).toFixed(0)} degrees aslant`); } }
+    assert.ok(hops > 0, `${sig}: far out it does hop`);
+  }
+});
+
 test('Play that is pressed in the middle of a half turn goes along the strip at its own pace, by every way that it has there', () => {
   // (by the mirror of ∗22∞ and the glide of 2∗∞ it went at a third of its pace for good, and by the slides of 2∗∞ at twice that)
   for (const sig of TURNS) for (const chart of ['plane', 'ring']) for (const { id } of strip(sig, chart, 'laptop').play.pathWays()) {

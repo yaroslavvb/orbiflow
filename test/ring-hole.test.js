@@ -64,7 +64,7 @@ test('a hand that comes out on the other side holds what is under it then, and w
 });
 
 test('a flick that lets go in the hole ends in no whirl: the ring runs on as fast as it went, and never faster', () => {
-  for (const sig of ['22i', 'ff', '22f']) for (const name of ['finger', 'mouse']) for (const px of [8, 16, 28]) for (const past of [4, 10, 20]) for (const end of [-30, -10, 0, 10, 30]) {
+  for (const sig of ['22i', 'ff', '22f']) for (const name of ['finger', 'mouse']) for (const px of [8, 16, 28]) for (const past of [4, 10, 20, 50]) for (const end of [-30, -10, 0, 10, 30]) {
     const S = ringOf(sig, SIZES.phone), way = across(S, px, past, 9 * px - end, end), { held, after } = drawn(S, way, HANDS[name], 0), due = px / S.hole() / DEG;
     assert.ok(Math.max(most(held), most(after)) <= 1.15 * due, `${sig}, a ${name}, ${px} px a picture, let go ${end} px from the middle: ${most(held).toFixed(1)} and then ${most(after).toFixed(1)} degrees a picture, where the edge of the hole would go ${due.toFixed(1)}`);
   }
