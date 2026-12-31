@@ -199,6 +199,7 @@ test('the page hands the prints with a loop of their own its clock and its meter
   const asked = part('const asked = {', '\n};'), ownFrame = part('const ownFrame = (view) => (t) => {', '\n};');
   assert.match(asked, /pictureDue, requestFrame, cancelFrame,/, "the page's clock");
   assert.match(asked, /onIdle: \(\) => endStreak\('pattern'\)/, 'where its motion ends, the streak ends');
+  assert.match(asked, /onStood: \(\) => \{ if \(paintingTorus\(\)\) torusPrint\.paint\(\); \}/, 'and a figure that wears the print is painted with the picture that it stands in');
   assert.match(ownFrame, /recordFrame\('pattern', t\);/, "a picture of its own motion is one of the pattern's frames");
   assert.match(ownFrame, /getSkipLog\(\)\?\.noteFrameRendered\?\.\(/, "and one of the telemetry's");
   for (const [create, view] of [['createClocksView', 'clocksView'], ['createDrawView', 'drawView']]) {

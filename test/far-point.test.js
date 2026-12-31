@@ -7,7 +7,7 @@ import { scrollLayoutDomain } from '../src/fluid-domain.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { tcGroup, tcLocate } from '../src/tc-kernel.js';
 import { clocksOn, clockCopies, clockAt, SCROLLS } from '../src/clocks.js';
-import { sphereChartGeom, unprojectSphere } from '../src/sphere-chart.js';
+import { sphereChartGeom, projectSphereInto, unprojectSphere } from '../src/sphere-chart.js';
 import { carrier } from '../src/chart-carrier.js';
 import { createClocksLayout } from '../src/clocks-layout.js';
 import { createClocksPaint, kindsAt } from '../src/clocks-paint.js';
@@ -25,24 +25,24 @@ function withFar(q, spin = 0) {
   return [...x.map((v, i) => c * v - s * y[i]), ...x.map((v, i) => s * v + c * y[i]), ...z];
 }
 const turnBack = (V, p) => [0, 1, 2].map((c) => V[c] * p[0] + V[3 + c] * p[1] + V[6 + c] * p[2]);
-/** What a canvas is told to fill: { rows, over: it lies over the empty bands }. */
+/** What a canvas is told to fill: { rows, over: it lies over the empty bands }; and the rows that it is told to stroke. */
 function canvas() {
-  const fills = []; let own = new Path(), op = 'source-over';
-  const ctx = new Proxy({ fill: (...a) => fills.push({ rows: (a[0] instanceof Path ? a[0] : own).rows, over: op === 'lighter', odd: a.at(-1) === 'evenodd' }), beginPath: () => { own = new Path(); } }, { get: (o, k) => o[k] ?? (typeof own[k] === 'function' ? (...a) => own[k](...a) : noop), set: (_o, k, v) => { if (k === 'globalCompositeOperation') op = v; return true; } });
-  return { ctx, fills };
+  const fills = [], lines = []; let own = new Path(), op = 'source-over';
+  const ctx = new Proxy({ fill: (...a) => fills.push({ rows: (a[0] instanceof Path ? a[0] : own).rows, over: op === 'lighter', odd: a.at(-1) === 'evenodd' }), stroke: (path) => lines.push(...path.rows), beginPath: () => { own = new Path(); } }, { get: (o, k) => o[k] ?? (typeof own[k] === 'function' ? (...a) => own[k](...a) : noop), set: (_o, k, v) => { if (k === 'globalCompositeOperation') op = v; return true; } });
+  return { ctx, fills, lines };
 }
-/** The scrolls of a ball. lay(map, V, how): a picture of them, { drawn, at(x, y): 0 nothing, 1 an empty band, 2 a full one, far: how far from the map's middle the farthest corner of the mesh is, px }, by the mesh of a motion or by the canvas; truth(V, still, t): the same of a place of the ball. */
+/** The scrolls of a ball. lay(map, V, how): a picture of them, { drawn, at(x, y): 0 nothing, 1 an empty band, 2 a full one, far: how far from the map's middle the farthest corner of the mesh is, px, lines: their outlines, rows of places }, by the mesh of a motion or by the canvas (`layout`: with what is kept there of the picture before); truth(V, still, t): the same of a place of the ball. */
 function ballOf(name) {
   const base = scrollLayoutDomain(makeModel(parseSignature(name))), set = clocksOn(base, tcGroup(base), null), copies = clockCopies(set, () => true), mesh = createClockMesh();
   const discOf = (map, zoom = 1, aside = [0, 0]) => { const G = sphereChartGeom(map, W, H, [0, 0], zoom, W, ...aside); return { kind: 'S', zoom, sphereChart: map, sphereGeom: () => G, rect: () => ({ width: W, height: H }), toPoint: (x, y) => unprojectSphere(G, x, y) }; };
-  function lay(map, V, { byMesh = false, still = false, t = T0, zoom, aside, expo = STANDS } = {}) {
-    const disc = discOf(map, zoom, aside), layout = createClocksLayout(), G = disc.sphereGeom();
-    layout.lay({ set, kind: 'S', disc, chart: map, C: carrier(disc, 'S'), F: null, T: V, W, H, mesh: byMesh, still, rests: !byMesh, closed: false, zoom, chartKey: map, ox: 0, oy: 0, onDisc: false, travel: null, rehearsing: false }, copies, 0.5, null);
+  function lay(map, V, { byMesh = false, still = false, t = T0, zoom, aside, expo = STANDS, layout = null } = {}) {
+    const disc = discOf(map, zoom, aside), G = disc.sphereGeom(), keeps = !!layout; layout ??= createClocksLayout();
+    layout.lay({ set, kind: 'S', disc, chart: map, C: carrier(disc, 'S'), F: null, T: V, W, H, mesh: byMesh, still, rests: !byMesh && !keeps, closed: false, zoom, chartKey: map, ox: 0, oy: 0, onDisc: false, travel: null, rehearsing: false }, copies, 0.5, null);
     const { laid } = layout, cls = kindsAt(set, still, still ? set.period / 2 : t, true, expo);
     if (!byMesh) {
-      const { ctx, fills } = canvas();
+      const { ctx, fills, lines } = canvas();
       createClocksPaint({ width: W, height: H })(ctx, { W, H, dark: true, laid, still, once: true, finer: 1, discClip: null }, cls, expo, [20, 20, 24], false);
-      return { G, drawn: laid.drawn, far: 0, at: (x, y) => fills.reduce((v, f) => Math.max(v, isIn(f.rows, x, y, f.odd) ? (still || f.over ? 2 : 1) : 0), 0) };
+      return { G, drawn: laid.drawn, far: 0, lines, at: (x, y) => fills.reduce((v, f) => Math.max(v, isIn(f.rows, x, y, f.odd) ? (still || f.over ? 2 : 1) : 0), 0) };
     }
     const bytes = mesh.build(laid, cls, true, -1, { emptyFirst: true, still, separateDots: false, skipCoveredEmpty: true, viewW: W, viewH: H, rimBg: [20, 20, 24], rimPad: 1 }), n = bytes.byteLength / 12, f = new Float32Array(bytes.buffer, bytes.byteOffset, 3 * n), u = new Uint32Array(bytes.buffer, bytes.byteOffset, 3 * n);
     const ink = (x) => [x & 255, (x >> 8) & 255, (x >> 16) & 255].join(), full = cls.map((k) => k.ink.map((x) => Math.round(255 * x)).join()), LINE = '255,255,255';
@@ -56,7 +56,9 @@ function ballOf(name) {
       return 0;
     };
     let far = 0; for (let i = 0; i < 3 * n; i += 3) far = Math.max(far, Math.hypot(f[i] - G.cx, f[i + 1] - G.cy));
-    return { G, drawn: laid.drawn, far, at };
+    // (a line of the strip, a px wide, has its corners to either side, two by two: its middle is between them)
+    const lines = [], mid = (i) => [0.5 * (f[i] + f[i + 3]), 0.5 * (f[i + 1] + f[i + 4])]; for (let i = 0; i + 9 < 3 * n; i += 3) if (ink(u[i + 2]) === LINE && [5, 8, 11].every((k) => u[i + k] === u[i + 2]) && [i, i + 6].every((k) => Math.abs(Math.hypot(f[k] - f[k + 3], f[k + 1] - f[k + 4]) - 1) < 0.01)) lines.push([mid(i), mid(i + 6)]);
+    return { G, drawn: laid.drawn, far, lines, at };
   }
   const truth = (V, still, t = T0) => (p) => { const c = clockAt(set, tcLocate, turnBack(V, p), still ? set.period / 2 : t); return !c.inside ? 0 : still || c.full ? 2 : 1; };
   return { set, copies, lay, truth, discOf };
@@ -67,7 +69,7 @@ function apart({ G, at }, truth, places = 130) {
   for (let i = 0; i < places; i++) {
     let x = ((i * 0.7548776662) % 1) * W, y = ((i * 0.5698402910) % 1) * H;
     if (G.chart === 'lambert') { const r = G.Rpx * (i % 3 ? Math.sqrt((i * 0.61803398875) % 1) : 1 - 0.06 * ((i * 0.7548776662) % 1)), a = 2.399963 * i; x = G.cx + r * Math.cos(a); y = G.cy + r * Math.sin(a); }
-    if (x < 0 || x > W || y < 0 || y > H) continue;
+    if (x < 0 || x > W || y < 0 || y > H || !back(x, y)) continue;
     const want = truth(back(x, y)), round = [[2, 0], [-2, 0], [0, 2], [0, -2], [1.4, 1.4], [-1.4, 1.4], [1.4, -1.4], [-1.4, -1.4]].map(([a, b]) => back(x + a, y + b));
     if (round.some((p) => !p || truth(p) !== want)) continue;
     n++; if (at(x, y) !== want) where.push([Math.round(x), Math.round(y), at(x, y), want].join());
@@ -101,6 +103,39 @@ test('with the far point anywhere on a scroll, both painters have on both maps w
   for (const [name, byMesh, t, ...V] of [['532', true, 4.32, -0.95246, 0.28394, -0.11048, 0.27899, 0.95853, 0.05824, 0.12244, 0.02465, -0.99217], ['332', false, 3.0263, 0.83437, 0.25058, -0.49096, 0.31731, -0.94666, 0.05611, -0.45071, -0.2026, -0.86937]]) {
     const ball = ballOf(name), r = apart(ball.lay('lambert', V, { byMesh, t }), ball.truth(V, false, t), 600);
     assert.ok(r.off < 4, `a front of ${name} by the far point, by the ${byMesh ? 'mesh' : 'canvas'}: ${r.off} of ${r.n} places (${r.where.slice(0, 4).join(' | ')})`);
+  }
+});
+
+/** The outlines in the window held to the ball's own edges: { n: so many places of them, stray: at so many no scroll of the ball has an edge within 3 px, edges: so many places of the edges that the ball has there, bare: by so many of them there is no line }. By the last px of the rim an outline says nothing. */
+function outlines({ G, lines }, { set, copies }, V, truth) {
+  const back = (x, y) => unprojectSphere(G, x, y)?.p, isSeen = (x, y) => x > 4 && x < W - 4 && y > 4 && y < H - 4 && (G.chart !== 'lambert' || Math.hypot(x - G.cx, y - G.cy) < G.Rpx - 6), pts = [], near = new Set(), key = (x, y) => 4096 * Math.floor(x / 6) + Math.floor(y / 6), o = [0, 0, 0];
+  for (const row of lines) for (let i = 1; i < row.length; i++) { const [[a, b], [c, d]] = [row[i - 1], row[i]]; if (Math.max(a, c) < 0 || Math.min(a, c) > W || Math.max(b, d) < 0 || Math.min(b, d) > H) continue; const m = Math.min(3000, Math.ceil(Math.hypot(c - a, d - b) / 3)); for (let k = 0; k <= m; k++) { const x = a + (k / m) * (c - a), y = b + (k / m) * (d - b); if (isSeen(x, y)) pts.push([x, y]); } }
+  for (const [x, y] of pts) for (const a of [-3, 0, 3]) for (const b of [-3, 0, 3]) near.add(key(x + a, y + b));
+  let n = 0, stray = 0, edges = 0, bare = 0; const every = Math.max(1, Math.ceil(pts.length / 250));
+  for (let i = 0; i < pts.length; i += every) { const [x, y] = pts[i], on = truth(back(x, y)) > 0; n++; if (Array.from({ length: 8 }, (_, k) => back(x + 3 * Math.cos(0.7854 * k), y + 3 * Math.sin(0.7854 * k))).every((p) => p && truth(p) > 0 === on)) stray++; }
+  for (const { M } of copies) for (let i = 0; i < set.bodies[0].length; i += 4) { const on = (P, p) => [0, 3, 6].map((r) => P[r] * p[0] + P[r + 1] * p[1] + P[r + 2] * p[2]), q = on(V, on(M, set.bodies[0][i])); if (q[2] < -0.9999) continue; projectSphereInto(G, q, o); if (!isSeen(o[0], o[1])) continue; edges++; if (!near.has(key(o[0], o[1]))) bare++; }
+  return { n, stray, edges, bare };
+}
+test('the outline of a scroll by the far point goes round it where the ball has it, on both its sides and nowhere else', (t) => {
+  const page = swapGlobals({ Path2D: Path }); t.after(() => page.restore());
+  for (const [map, zoom] of [['stereo', 0.35], ['lambert', 1]]) for (const name of ['222', '3x']) { const ball = ballOf(name); for (const byMesh of [false, true]) {
+    const all = { n: 0, stray: 0, edges: 0, bare: 0 }; let most = 0;
+    placesOf(ball.set).forEach((q, k) => { if (k % 2) return; const V = withFar(q, 0.7 * k), r = outlines(ball.lay(map, V, { byMesh, still: true, zoom }), ball, V, ball.truth(V, true)); for (const c in all) all[c] += r[c]; most = Math.max(most, r.bare); });
+    const words = `${name}, ${map}, by the ${byMesh ? 'mesh' : 'canvas'}: ${all.stray} of ${all.n} places of the lines lie on no edge of the ball, and by ${all.bare} of ${all.edges} places of its edges is no line, ${most} of them in one view`;
+    assert.ok(all.n > 1000 && all.edges > 1000 && all.stray < 0.01 * all.n && all.bare < 0.002 * all.edges && most < 4, words);
+  } }
+});
+
+test('and it does while a hand zooms the map, or takes it along: what was traced of a scroll in one picture is laid in the next as it lies there', (t) => {
+  const page = swapGlobals({ Path2D: Path }); t.after(() => page.restore());
+  for (const [map, name] of [['stereo', '222'], ['stereo', '432'], ['lambert', '2x']]) {
+    const ball = ballOf(name), all = placesOf(ball.set);
+    for (let k = 0; k < all.length; k += 5) {
+      // (from near to far, for what stood beside the picture then comes into it; and back)
+      const V = withFar(all[k], k), layout = createClocksLayout(), truth = ball.truth(V, false); let n = 0, off = 0;
+      for (const [zoom, ...aside] of [[1.6, 0, 0], [1.1, 40, -10], [0.6, 90, -30], [0.35, 120, -40], [0.8, 60, 0]]) { const r = apart(ball.lay(map, V, { zoom, aside, layout }), truth, 120); n += r.n; off += r.off; }
+      assert.ok(n > 200 && off < 3, `${name}, ${map}, the ${k}th view: ${off} of ${n} places have another ink than the ball`);
+    }
   }
 });
 
@@ -151,11 +186,11 @@ test('the scroll that is told as the nearest to a place inside of one is that on
   }
 });
 
-/** What Draw lays, by the canvas or by the chip, of what `lay(ink, PM)` draws on such a map whose copy stands as PM has it: the round dots, those that a stroke is made of among them, [x, y, r]. */
+/** What Draw lays, by the canvas or by the chip, of what `lay(ink, PM)` draws on such a map whose copy stands as PM has it: the round dots, those that a stroke is made of among them, [x, y, r, how strong]. */
 function dotsOf(map, PM, zoom, byChip, lay) {
   const G = sphereChartGeom(map, W, H, [0, 0], zoom), disc = { kind: 'S', zoom, sphereChart: map, sphereGeom: () => G }, ink = createDrawInk(), dots = [], tris = [];
-  const own = { fill: (path) => { for (const row of path.rows) if (row.round) { const xs = row.map((p) => p[0]), ys = row.map((p) => p[1]), [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]; dots.push([(x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2]); } else tris.push(row); }, stroke(path) { for (const [x, y] of path.rows.flat()) dots.push([x, y, 0.5 * this.lineWidth]); }, lineWidth: 1 };
-  const sink = byChip ? { group: () => ({ cap: (x, y, u, v, r) => dots.push([u, v, r]), line: noop, tri: (...a) => tris.push([[a[0], a[1]], [a[2], a[3]], [a[4], a[5]]]) }), flush: noop } : null;
+  const own = { globalAlpha: 1, fill(path) { for (const row of path.rows) if (row.round) { const xs = row.map((p) => p[0]), ys = row.map((p) => p[1]), [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]; dots.push([(x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, this.globalAlpha]); } else tris.push(row); }, stroke(path) { for (const [x, y] of path.rows.flat()) dots.push([x, y, 0.5 * this.lineWidth]); }, lineWidth: 1 };
+  const sink = byChip ? { group: () => ({ cap: (x, y, u, v, r, strong) => dots.push([u, v, r, strong]), line: noop, tri: (...a) => tris.push([[a[0], a[1]], [a[2], a[3]], [a[4], a[5]]]) }), flush: noop } : null;
   ink.begin({ W, H, C: carrier(disc, 'S'), kind: 'S' }, 0.1, 0.5, sink);
   lay(ink, PM); ink.flush(own);
   return { G, dots, tris };
@@ -176,7 +211,39 @@ test('a ball of a drawing goes over the far point with nothing of it on the pict
   }
   // (away from there it is laid as ever: where its middle is, as large as the map has a length there)
   for (const map of MAPS) { const PM = withFar(wayTo(1.4)), { G, dots: [[x, y, px]] } = dotsOf(map, PM, 1, false, (ink) => ink.dot(PM, q, null, r, '#fff', 1)), o = [0, 0, 0, 0]; carrier({ kind: 'S', sphereChart: map, sphereGeom: () => G }, 'S').put(PM, q, o); assert.ok(Math.abs(x - o[0]) + Math.abs(y - o[1]) + Math.abs(px - r * o[2]) < 1e-3, map); }
-  // (nor does the way that a spoke went, with that point inside of it, fill the picture)
-  const wedge = [[0.1, 0.1], [0.1, -0.1], [-0.1, -0.1], [-0.1, 0.1]].map(([u, v]) => unit([u, v, 1]));
-  for (const map of MAPS) for (const byChip of [false, true]) { const over = (far) => { const PM = withFar(far); return dotsOf(map, PM, 1, byChip, (ink) => ink.wedge(PM, ...wedge, '#fff', 1)).tris.length; }; assert.deepEqual([over([0, 0, 1]) > 0, over([0, 0, -1]) > 0], [false, true], `${map}: a wedge over the far point, and one over the near one`); }
+  // (one that flies by that point is on one side of the disc in this picture, and was on another in the last one: the stretch between the two is not laid, and the ball is no stronger for that than in the pictures before and after, in which it is. And a wheel
+  // there is as large as it is, whatever was laid before it)
+  const beside = q.map((v, i) => Math.cos(0.05) * v + Math.sin(0.05) * cross(q, side)[i]);
+  for (const byChip of [false, true]) {
+    const strong = [-0.045, -0.015, 0.015, 0.045, 0.075].map((a) => { const PM = withFar(beside); return dotsOf('lambert', PM, 1, byChip, (ink) => ink.dots([{ PM }], wayTo(a), wayTo(a - 0.03), 0.03, r, '#fff', 1, [1])).dots.at(-1)?.[3]; });
+    assert.ok(strong[2] > 0 && strong[2] < 1.5 * Math.max(strong[1], strong[3]), `by the ${byChip ? 'chip' : 'canvas'}, a ball that flies by the far point: ${strong.map((v) => v?.toFixed(2)).join(', ')} strong`);
+    const PM = withFar(q), sizes = []; dotsOf('stereo', PM, 1, byChip, (ink) => { for (const x of [q.map((v) => -v), wayTo(0.3), wayTo(0.04), q]) sizes.push(ink.scaleAt(PM, x)); }); assert.ok(sizes.every((v, i) => !i || v > 1.5 * sizes[i - 1]), `a length of the surface there: ${sizes.map(Math.round).join(', ')} px`);
+  }
+  // (and a large one gets small by the rim, too)
+  for (const far of [0.2, 0.3, 0.45]) { const PM = withFar(wayTo(far)), { G, dots: [[, , px]] } = dotsOf('lambert', PM, 1, false, (ink) => ink.dot(PM, q, null, 0.5, '#fff', 1)); assert.ok(px < 1.01 * G.Rpx * Math.sin(far / 2), `a ball of 0.5, ${far} from the edge of the ball: ${px.toFixed(0)} px`); }
+  // (and by the far point a ball as large as one may be is the circle that the map has of it, from the one end of it to the other on the way out)
+  for (const far of [0.6, 0.8, 1.2]) for (const byChip of [false, true]) {
+    const PM = withFar(wayTo(far)), { G, dots: [[x, y, px]] } = dotsOf('stereo', PM, 1, byChip, (ink) => ink.dot(PM, q, null, 0.5, '#fff', 1)), out = Math.hypot(x - G.cx, y - G.cy), [near, end] = [far + 0.5, far - 0.5].map((d) => G.S / Math.tan(0.5 * d));
+    assert.ok(Math.abs(out - px - near) < 0.01 * G.S && Math.abs(out + px - end) < 0.01 * end, `a ball of 0.5 at ${far} from there: from ${(out - px).toFixed(0)} to ${(out + px).toFixed(0)} px, and the map has it from ${near.toFixed(0)} to ${end.toFixed(0)}`);
+  }
+  // (nor does the way that a spoke went, with that point inside of it, fill the picture: on the disc it is a line of ink along the rim)
+  const wedge = [[0.1, 0.1], [0.1, -0.1], [-0.1, -0.1], [-0.1, 0.1]].map(([u, v]) => unit([u, v, 1])), spots = Array.from({ length: 80 }, (_, i) => [W / 2 + 330 * Math.sqrt(i / 80) * Math.cos(2.4 * i), H / 2 + 330 * Math.sqrt(i / 80) * Math.sin(2.4 * i)]);
+  for (const map of MAPS) for (const byChip of [false, true]) { const over = (far) => { const PM = withFar(far), { tris } = dotsOf(map, PM, 1, byChip, (ink) => ink.wedge(PM, ...wedge, '#fff', 1)); return spots.filter(([x, y]) => tris.some((row) => isIn([row], x, y))).length; }; assert.deepEqual([over([0, 0, 1]) > 0, over([0, 0, -1]) > 0], [false, true], `${map}: a wedge over the far point, and one over the near one`); }
+});
+
+test('the way that a spoke went in a picture lies on the map where the ball has it, however long the spoke is, and wherever by it or in it the far point stands: none of it over the window', (t) => {
+  const page = swapGlobals({ Path2D: Path }); t.after(() => page.restore());
+  const hub = unit([0.2, -0.4, 0.8]), u = unit(cross(hub, [0, 0, 1])), v = cross(hub, u), on = (far, a) => hub.map((x, i) => Math.cos(far) * x + Math.sin(far) * (Math.cos(a) * u[i] + Math.sin(a) * v[i])), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const holds = ([a, b, c], p) => { const s = Math.sign(dot(cross(a, b), c)); return s * dot(cross(a, b), p) >= 0 && s * dot(cross(b, c), p) >= 0 && s * dot(cross(c, a), p) >= 0; };
+  for (const [map, zoom, most] of [['stereo', 1, 0.02], ['stereo', 0.35, 0.09], ['lambert', 1, 0.05]]) for (const byChip of [false, true]) {
+    let n = 0, off = 0; const G = sphereChartGeom(map, W, H, [0, 0], zoom), back = (x, y) => unprojectSphere(G, x, y)?.p;
+    for (let k = 0; k < 60; k++) {
+      // (a wheel as wide as he may draw one, that turns fast; the far point anywhere from its middle to a little beyond its rim, in the wedge and to either side of it, and for one in five beside the wheel's middle, whose spokes go along the rim of the disc then)
+      const long = [0.25, 0.5, 0.7, 0.9][k % 4], sweep = [0.08, 0.3, 0.5][k % 3], [b, c, d] = [0, 0.5, 1].map((f) => on(long, f * sweep)), PM = withFar(k % 5 ? on(1.15 * long * ((k * 0.618034) % 1), sweep * (1.6 * ((k * 0.7548777) % 1) - 0.3)) : on(0.3, 1.2 + 0.02 * k), k), { tris } = dotsOf(map, PM, zoom, byChip, (ink) => ink.wedge(PM, hub, b, c, d, '#fff', 1));
+      const is = (p) => holds([hub, b, c], p) || holds([hub, c, d], p), at = (x, y) => { const p = back(x, y); return p && is(turnBack(PM, p)); }; let here = 0, bad = 0;
+      for (let i = 0; i < 160; i++) { const [u, w] = [(i * 0.7548776662) % 1, (i * 0.5698402910) % 1], far = G.Rpx * (i % 3 ? Math.sqrt(w) : 1 - 0.12 * w), [x, y] = map === 'lambert' ? [G.cx + far * Math.cos(2.399963 * i), G.cy + far * Math.sin(2.399963 * i)] : [W * u, H * w], want = at(x, y); if (want === undefined || want === null || [[4, 0], [-4, 0], [0, 4], [0, -4]].some(([a, b]) => at(x + a, y + b) !== want)) continue; here++; if (tris.some((row) => isIn([row], x, y)) !== want) bad++; }
+      n += here; off += bad; assert.ok(bad <= most * here, `${map} at ${zoom}, by the ${byChip ? 'chip' : 'canvas'}, a spoke of ${long} that went ${sweep}, the ${k}th: ${bad} of ${here} places are not as the ball has them`);
+    }
+    assert.ok(n > 3000 && off < 0.004 * n, `${map} at ${zoom}, by the ${byChip ? 'chip' : 'canvas'}: ${off} of ${n} places`);
+  }
 });
