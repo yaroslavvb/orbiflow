@@ -20,7 +20,7 @@ import { windBy, windingOf } from '../src/body-chain.js';
 import { scaleAt } from '../src/chart.js';
 import { fillSpan } from '../src/clocks.js';
 import { baseFluidDomain, picToDomMatrix, picToPieceRaw, tcAsked, tcPlanOn, tcSetRetryMs, tcSigOf, tcTextIn } from '../src/fluid-domain.js';
-import { cutsOf, decode, doCut, doJoin, encode, makeModel, parseSignature, piecesOf, refresh, viewToken } from '../src/model.js';
+import { cutsOf, decode, doCut, doJoin, encode, makeModel, parseSignature, piecesOf, refresh, viewToken, wentWord } from '../src/model.js';
 import { roundWhat } from '../src/mini-shape.js';
 import { STRIP_ZOOM_MIN } from '../src/strip-chart.js';
 import { permShift, valDir, valTime } from '../src/tc-group.js';
@@ -137,6 +137,26 @@ test('M from a surface that was cut opens what it opens without the cuts: the sa
   // (a law that turns time round may come told from a tile on which it is turned. And after three cuts one after another, on a surface with more than four ends, there are more ways than are tried to have made them; which of two cuts as long as one another
   //  the page has then goes by a last digit)
   assert.ok(said.cuts > 100 && said.turned < 12 && said.elsewhere.length < 4, JSON.stringify(said));
+});
+
+// (since the page takes the loop that one sees, a cut may go another way round its two ends than the shortest does, and one that is made on a shape that a hand has slid lies where that has the loop. No numbers of the shape tell either, but the cut says the way to it, model.js, wentWord.
+//  Until Thu 31 Dec 2026, before it was live, M looked for the shortest alone, on the shape as it opens: every cut along the third loop, and two in five along the second, had Mini at another part of the surface)
+test('and where a cut went another way round its two ends than the first, or was made on a shape that had been slid', () => {
+  const off = [], said = { cuts: 0, went: 0, slid: 0 };
+  for (const sig of ['3333', '2223', '2225', '2345', '22222', '222222', 'o22']) for (const loop of [0, 1, 2, 3]) for (const isSlid of [false, true]) {
+    const law = lawByLot(surface(sig)), two = (m) => { const ends = room(m), x = Math.floor(roll() * ends.length); return [ends[x], ends[(x + 1 + Math.floor(roll() * (ends.length - 1))) % ends.length]]; };
+    tcClear();
+    const S = patternUnder(sig, { size: SIZE, chart: 'disc', slides: true }), { m } = S, looked = () => { refresh(m); planOf(m); return look(S); };
+    tcSet({ ...tcAsked(m, law.token), sig: tcSigOf(m) }); planOf(m); hand(S); looked();
+    if (isSlid) { const { id } = doCut(m, ...two(m)); looked(); draw(S, S.sliders().filter(([what, c]) => what === 'tw' && c === id).map(() => ['tw', id, 0.7 * (roll() - 0.5)])); }
+    const ends = two(m), { at } = looked();
+    try { doCut(m, ...ends, loop); } catch { continue; }                            // (there are not so many loops)
+    const { app, at: now } = looked(), name = `${encode(m)}, loop ${loop}${isSlid ? ', slid' : ''}, ${law.token}`;
+    said.cuts++; if (isSlid) said.slid++; if (wentWord(m)) said.went++;
+    if (app.complaint || !(matDiff(now, at) < 1e-3)) off.push(`${name}: ${app.complaint || `another place, ${matDiff(now, at).toFixed(3)}`}`); else if (!isSame(app.state.tc, law)) off.push(`${name}: ${app.state.tc.token || 'no colours'}`);
+  }
+  assert.deepEqual(off, []);
+  assert.ok(said.cuts > 25 && said.went > 12 && said.slid > 8, JSON.stringify(said));
 });
 
 // (a surface with four cone points has a slider only once it is cut. Until Thu 31 Dec 2026 the colours stayed behind there)
