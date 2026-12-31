@@ -593,6 +593,7 @@
     "src/plan-sheets.js": "fluid",
     "src/plan-surface.js": "sphere3d",
     "src/plan-views.js": "ui",
+    "src/plan-waves.js": "ripples",
     "src/play-avoid.js": "motion",
     "src/play-ball.js": "motion",
     "src/play-blend.js": "motion",

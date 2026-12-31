@@ -10,6 +10,7 @@ import { createField } from './field-gl.js';
 import { evenTone } from './fields.js';
 import { tcLocate, tcViewInto } from './tc-kernel.js';
 import { picToPieceRaw } from './fluid-domain.js';
+import { wavesPixels, wavesSteps } from './plan-waves.js';
 import { createPixelPrint } from './pixel-print.js';
 
 /** The textures that the picture reads stand on these units: the shutter's own stands on the first. */
@@ -30,7 +31,7 @@ function fieldOn(gl) {
   return {
     rows: [], bind() {},
     wants: field.wants, take: field.have, isForming: field.isForming, told: field.told, read: field.read,
-    before({ set, whole, goesOn, runs, sec, gpuClass }) { field.take(set); field.step({ whole, goesOn, runs, sec, gpuClass }); },
+    before({ set, whole, goesOn, runs, sec, dev }) { field.take(set); field.step({ whole, goesOn, runs, sec, room: wavesSteps(dev) }); },
     tell(u, { set, picToDom, clock = 0, dark = true }) {
       const { piece: P, inks, look, wave, period, extra } = set, phase = 2 * Math.PI * ((clock / period) % 1);
       field.bind(u, UNIT);
@@ -47,18 +48,12 @@ function fieldOn(gl) {
   };
 }
 
-/**
- * How many pixels a picture may have, by the card's class: as many as it is good for, and fewer where each of them reads many fields, for a pixel costs as four fields do, and each field again. The first is about what the Jets have on such a
- * card (plan-fluid.js, resolveMaxRenderArea), but for a tablet, whose whole screen it is: a net of light and a ring have thin lines, and a picture that is laid out larger than it was drawn has none. By the second an M4 has 7 ms of it
- * at the most, whatever the assignment (an M5 Max: .35 ms for four megapixels, and .08 for each field; Thu 31 Dec 2026).
- */
-const MOST = { desktop_high: [12e6, 84e6], tablet_high: [5.7e6, 44e6], desktop_igpu: [1.65e6, 14e6], mobile_mid: [1.6e6, 14e6], mobile_low: [1.2e6, 9e6] };
-export function mostPixels(gpuClass, fields) { const [all, work] = MOST[gpuClass] ?? MOST.mobile_mid; return Math.min(all, work / (4 + fields)); }
+/** How many bits of `used` are set: so many fields a pixel reads. */
 const fieldsOf = (bits) => { let n = 0; for (let b = bits; b; b &= b - 1) n++; return n; };
 
 const WAVES = {
   context: 'fields', css: 'fields-gl', label: 'fields-gl', word: 'waves', title: 'The Waves',
-  sources: FIELD_FS, takes: (set) => !!set.fields, ground: ({ set }) => set.piece, part: fieldOn, most: ({ gpuClass, set }) => (gpuClass ? mostPixels(gpuClass, fieldsOf(set.used)) : null), told: (part) => part?.told() ?? {},
+  sources: FIELD_FS, takes: (set) => !!set.fields, ground: ({ set }) => set.piece, part: fieldOn, most: ({ dev, set }) => wavesPixels(dev, fieldsOf(set.used)), told: (part) => part?.told() ?? {},
 };
 /** The Waves' own renderer (pixel-print.js). */
 export const createFieldsGL = (overlayCanvas, opts = {}) => createPixelPrint(overlayCanvas, opts, WAVES);

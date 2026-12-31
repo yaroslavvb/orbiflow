@@ -589,7 +589,7 @@ export function createGovernor(opts = {}) {
     resetWindow, resetForSwitch, newView, suppressMotionAdaptation, dispose: () => unsubFlags(),
     get tier() { return tier; },
     get mode() { return mode; },
-    /** The class of the card that it goes by now (device-profile.js). */
-    get gpuClass() { return device.gpuInfo.gpuClass; },
+    /** The device that it goes by now, as the plans are handed it (device-profile.js, deviceView). */
+    get dev() { return device.view; },
   };
 }

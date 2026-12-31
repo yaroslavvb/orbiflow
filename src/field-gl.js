@@ -6,12 +6,10 @@ import { FIELD_INKS, READ_FS } from './field-shaders.js';
 import { STEPS_FS } from './field-equations.js';
 import { QUAD_VS, bindTex2D, createTex2D, isTargetWhole, safeDel, setTexParams } from './gl-utils.js';
 import { clamp } from './gl-math.js';
+import { wavesSteps } from './plan-waves.js';
 
-/**
- * In one picture, while the fields form, so many passes at the most, over so many texels in all: on a desk's own card, and on any other. (An M5 Max has 1.3 ms of the first, and an M4 some 5. Eight colors that run both ways over two handles took 7 s with the
- * second.) And where a still waits for all of them, so many steps.
- */
-const ROOM = { strong: [256, 1e7], other: [128, 4e6] }, AT_ONCE = 8000;
+/** Where a still waits for all of its steps, so many at once. */
+const AT_ONCE = 8000;
 /**
  * A picture that comes so long after the last, sec, came late: then the next one takes fewer steps, down to a part of them. Where so many pictures with the fewest take as long, but for a quarter, as those with all did, it is not the steps that
  * they wait for, and the field forms with all of them: beside other programs' work the Crystal took 15 s else, for 2.
@@ -163,8 +161,8 @@ export function createField(gl) {
     } else pass('soft', T.soft);
     end();
   }
-  /** So many steps go into this picture: `sec` after the last. */
-  function stepsNow(sec, [passes, texels]) {
+  /** So many steps go into this picture, `sec` after the last. */
+  function stepsNow(sec, { passes, texels }) {
     // (pace: how long pictures took with nearly all of the steps, and with the fewest, in the mean of `n`)
     pace ??= { all: sec, few: 0, n: 0, isOurs: true };
     if (ease > 0.7) pace.all += 0.3 * (sec - pace.all);
@@ -177,10 +175,10 @@ export function createField(gl) {
     wants: (next) => NEEDS[next.by].filter((name) => !P[name]).map((name) => ({ name, spec: [QUAD_VS, PROGRAMS[name], { label: `field-${name}` }], into: into(name) })),
     have(names, made) { names.forEach((name, i) => { P[name] = made[i]; }); },
     take,
-    /** The steps of one picture: `whole`, all that are left, for a still; `goesOn`, those of a picture that the page draws in its turn, `sec` after the last; neither: the picture drawn once more. `gpuClass`: the card's (device-profile.js). */
-    step({ whole = false, goesOn = false, runs = true, sec = 1 / 60, gpuClass = '' } = {}) {
+    /** The steps of one picture: `whole`, all that are left, for a still; `goesOn`, those of a picture that the page draws in its turn, `sec` after the last; neither: the picture drawn once more. `room`: what a card has for them (plan-waves.js). */
+    step({ whole = false, goesOn = false, runs = true, sec = 1 / 60, room = wavesSteps() } = {}) {
       if (states) { if (left > 0 && (whole || goesOn)) { left = states.run(whole ? 1e6 : STATES_MS) ? 0 : 1; taken = states.steps; isSoft = false; } soften(); return; }
-      const n = whole ? Math.min(AT_ONCE, left) : goesOn && left > 0 ? Math.min(stepsNow(sec, gpuClass === 'desktop_high' ? ROOM.strong : ROOM.other), left) : 0;
+      const n = whole ? Math.min(AT_ONCE, left) : goesOn && left > 0 ? Math.min(stepsNow(sec, room), left) : 0;
       if (n > 0) { run(n); left -= n; } else if (goesOn && runs && set.lives > 0) {
         // (it lives on by its own clock, however often the page draws. Half a number's digits do not hold so short a step: then it takes a whole one now and then)
         owed += Math.min(0.1, sec) * set.lives;

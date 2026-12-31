@@ -49,7 +49,7 @@ export function createPageFluid({ page, ask: { renderChart }, parts, dom: { $, s
     getMotionShutter: () => (parts.loop?.torusPrint?.flat ? 0 : parts.pacer.getConfig().shutter),
     isDark: parts.theme.isDark,
     getTier: () => (parts.meters ? parts.meters.governor.tier : 0),
-    getGpuClass: () => (parts.meters ? parts.meters.governor.gpuClass : ''),
+    getDev: () => (parts.meters ? parts.meters.governor.dev : null),
     isShown2: () => parts.layout.patternNeeded(),
     isToBeWorn: () => print.torusMode === 'coming',
     /** How many cells a side the closed figure that wears the flow asks of the piece's ink; 0: none does. */

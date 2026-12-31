@@ -258,7 +258,7 @@ export function createFluidLoop(deps) {
   /** What such a renderer is handed for one frame of the picture as it stands (W, H: the picture's size). */
   function ownFrame(W, H, dpr, shut = null, pic = null) {
     const m = deps.getModel(), disc = deps.getDisc();
-    return { W, H, dpr, size: SOFTER[knob('fluid.softer')].size, dark: deps.isDark(), set: loop.jetSet, clock: loop.jetClock, domain: loop.fluidDomain, picToDom: pic || picToDomMatrix(m, loop.fluidDomain), view: disc.paintView(), tier: typeof deps.getTier === 'function' ? deps.getTier() : 0, gpuClass: deps.getGpuClass?.() ?? '', shut };
+    return { W, H, dpr, size: SOFTER[knob('fluid.softer')].size, dark: deps.isDark(), set: loop.jetSet, clock: loop.jetClock, domain: loop.fluidDomain, picToDom: pic || picToDomMatrix(m, loop.fluidDomain), view: disc.paintView(), tier: typeof deps.getTier === 'function' ? deps.getTier() : 0, dev: deps.getDev?.() ?? null, shut };
   }
 
   // The Waves and the Ripples: the clock goes on by the frame's own step, and the frame is worked out whole.
