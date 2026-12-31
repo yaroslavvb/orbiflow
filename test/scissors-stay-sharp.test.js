@@ -88,14 +88,16 @@ test('a hand slides the small pane, and a cut is brought to its middle: a hyperb
   }));
 });
 
-// (what he drew goes on by itself, and the page has no word for how far. Until a reader tried it, Thu 31 Dec 2026, before it was live, the shape kept the sharp pictures of the moment before: the wheel turned in the Pattern, and stood on the shape, or was not there)
+// (what he drew goes on by itself, and the page has no word for how far. Until a reader tried it, Thu 31 Dec 2026, before it was live, the shape kept the sharp pictures of the moment before: the wheel turned in the Pattern, and stood on the shape, or was not there. And at an end that was chosen
+// while one turned the page began to paint the sharp pictures anew in every sixtieth of a second, for as long as it stood there, and wore none of them)
 test('a wheel that he drew is brought back beside a line, or taken away: the shape has it in each picture as the Pattern goes on, with the scissors and without, and stands sharp again once nothing moves', async () => {
   const draw = (tool, x, y, dx, dy) => [inPage(DO, `o.drawDo('tool', '${tool}')`), { act: 'down', x, y, type: 'mouse' }, ...Array.from({ length: 8 }, (_, i) => ({ act: 'move', x: x + (dx * (i + 1)) / 8, y: y + (dy * (i + 1)) / 8, type: 'mouse' })), { act: 'up', x: x + dx, y: y + dy, type: 'mouse' }, rest(4)];
   await Promise.all([[], [PRESS, rest(90)]].map(async (first) => {
     const drawn = [inPage(DO, "o.setMain('pattern'); o.drawDo('clear')"), ...rest(2), draw('pen', 0.42, 0.4, 0.1, 0.07), draw('wheel', 0.55, 0.45, 0.03, 0.02), inPage(DO, "o.drawDo('undo'); o.setMain('surface')"), rest(60)].flat(3);
-    const [, , [still], [turns, , , , , , given], [then]] = await walk('laptop', 'k=3333&print=draw', [...drawn, ...first.flat(), inPage(SAYS), inPage(LOOK), inPage(SAYS), inPage(DO, "o.drawDo('redo')"), looks(60), inPage(SAYS), inPage(DO, "o.drawDo('undo')"), rest(60), inPage(LOOK), inPage(SAYS)]), words = first.length ? 'under the scissors' : 'without them';
+    const [, , [still], [turns, , , , , , given], [chosen, painted], [then]] = await walk('laptop', 'k=3333&print=draw', [...drawn, ...first.flat(), inPage(SAYS), inPage(LOOK), inPage(SAYS), inPage(DO, "o.drawDo('redo')"), looks(60), inPage(SAYS), inPage(CHOOSE, { f: 0 }), looks(60), inPage(SAYS), inPage(CHOOSE, null), inPage(DO, "o.drawDo('undo')"), rest(60), inPage(LOOK), inPage(SAYS)]), words = first.length ? 'under the scissors' : 'without them';
     assert.equal(still, '#', `${words}: the line alone, at rest`);
-    assert.ok(!turns.slice(3).includes('#') && given > 50, `${words}: a second of the wheel: ${turns}, and ${given} pictures of it`); assert.equal(then, '#', `${words}: and the line alone again`);
+    assert.ok(!turns.slice(3).includes('#') && given > 50, `${words}: a second of the wheel: ${turns}, and ${given} pictures of it`); assert.ok(!chosen.slice(3).includes('#') && !painted, `${words}, and an end is chosen: ${painted} sharp pictures are painted, ${chosen}`);
+    assert.equal(then, '#', `${words}: and the line alone again`);
   }));
 });
 
