@@ -328,6 +328,7 @@ export function createPageCharts({ page, ask, parts }) {
 
   return {
     openIn, openAxis, setActiveEuclidChart, syncRingCopies, activeEuclidGeom, syncLockY, placeInMiddle, bandNow, bandState, noteLine, holdBand,
-    whyNotView, setChart, stepView, leaveDeep, afterSheet, keepZoomWithin,
+    whyNotView, setChart, stepView, leaveDeep, afterSheet,
+    keepZoomWithin,
   };
 }
