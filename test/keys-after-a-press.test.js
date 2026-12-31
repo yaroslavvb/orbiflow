@@ -160,4 +160,46 @@ test('a pinch over the book and the (i) card, which lie over all of the page, is
   }
   const [glass] = await walk(CLOCKS, [click('#print-tc', 0, 20), ask(PINCH, 'gesturechange')], 'ipad-chrome'), onCard = glass.filter(([on]) => /tc-/.test(on));
   assert.ok(onCard.length > 6, `${onCard.length} places`); assert.deepEqual(onCard.filter(([, taken]) => taken), []);
+  // (and the browser's is a wheel with the key Control held, its own zoom, as Command and + are; and a page that is magnified already, which nothing else would bring back. Over the picture both are the picture's, as ever)
+  const [held, magnified] = await walk(CLOCKS, [{ act: 'holdkey', key: 'Control' }, ask(PINCH), { act: 'letkey', key: 'Control' }, run('window.visualViewport.scale = 1.5', 0), ask(PINCH)]);
+  for (const [what, list] of [['with the key Control held', held], ['on a page that is magnified', magnified]]) {
+    const beside = list.filter(([on]) => !/^(c2|c3|p2|clocks|drawing|tc-over)$/.test(on));
+    assert.ok(beside.length > 10 && list.length > beside.length, `${beside.length} of ${list.length} places`); assert.deepEqual(beside.filter(([, taken]) => taken), [], what);
+  }
+});
+
+/**
+ * Two fingers that part from their beginning to their end, as Chrome tells of them or as Safari does, at a place that lies so far (`x`, `y`) along the canvas `front` and down it, over the key that `on` finds; or, `isBare`, over that canvas itself, and where the place lies
+ * beside it over its middle. (The place is given, since the page in Node has its keys in no true places.)
+ */
+const PART = (o, how, front, on, [x, y], isBare) => {
+  const canvas = document.querySelector(front), r = canvas.getBoundingClientRect(), [fx, fy] = isBare && !(x > 0 && x < 1 && y > 0 && y < 1) ? [0.5, 0.5] : [x, y], at = { clientX: r.left + fx * r.width, clientY: r.top + fy * r.height };
+  const send = (type, more, Kind = Event) => (isBare ? canvas : document.querySelector(on)).dispatchEvent(Object.assign(new Kind(type, { bubbles: true, cancelable: true, ...at, ...more }), { isTrusted: true, ...at, ...more }));
+  if (how === 'Chrome') for (let i = 0; i < 8; i++) send('wheel', { ctrlKey: true, deltaY: -4, wheelDeltaX: 0, wheelDeltaY: 120 }, WheelEvent);
+  else { send('gesturestart', { scale: 1, rotation: 0 }); for (let i = 1; i <= 8; i++) send('gesturechange', { scale: 1 + 0.05 * i, rotation: 0 }); send('gestureend', { scale: 1.4, rotation: 0 }); }
+  return 0;
+};
+/** How near each of the pictures is, and all that the address says of where they stand. */
+const STANDS_AT = (o) => [o.state().zoom, o.stage.view.zoom, o.zip.state().zoom ?? 0].map((z) => +(+z).toFixed(4)).concat(o.state().address);
+test('a whole pinch over a key is the one that the picture under it would have had, and beside the picture the one over its middle: as near, about the same place, as Chrome tells of two fingers and as Safari does; under the scissors, at the end of Unfold, where the Pattern stands in the Surface\'s pane, and over the patch of Zip it up', async () => {
+  const CUT = ['k=oo&print=clocks&tab=pattern&dec=1', [], '#c2', 0, '#startover'];
+  // (the canvas that has the hand there, which of the three numbers is its own, a key, and the place)
+  const OVER = { 'the scissors, beside the pane': [...CUT, [0.5, -0.05]], 'the scissors, a key on the picture': [...CUT, [0.7, 0.4]], 'the end of Unfold': ['k=o&print=clocks&tab=surface&dec=0', [run('o.unfold.open()', 40), run('o.unfold.to(1)', 30)], '#c2', 0, '#unf-next', [0.3, 0.8]], 'Zip it up': ['k=o&print=clocks&tab=surface&dec=0', run('o.zip.open()', 50), '#zipc', 2, '#tab-surface', [1.1, 0.1]] };
+  await Promise.all(Object.entries(OVER).map(async ([name, [address, opens, front, i, on, place]]) => {
+    const said = await walk(address, ['Chrome', 'Safari'].flatMap((how) => [true, false].map((isBare) => [again(address, opens), ask(STANDS_AT), ask(PART, how, front, on, place, isBare), rest(60), ask(STANDS_AT)])));
+    ['Chrome', 'Safari'].forEach((how, j) => {
+      const [from, , picture, anew, , key] = said.slice(6 * j, 6 * j + 6), what = `${name}, ${how}`;
+      assert.deepEqual(anew, from, `${what}: the same view again`); assert.ok(picture[i] > 1.3 * from[i], `${what}: over the picture from ${from[i]} to ${picture[i]}`);
+      if (i === 0) assert.equal(/&(v|pan)=/.test(picture[3]), place[1] > 0, `${what}: about its middle, or about the place on it: ${picture[3]}`);
+      assert.deepEqual(key, picture, `${what}: over ${on}`);
+    });
+  }));
+});
+
+test('Home and End go along the list that is up, and the picture stays as near as it is: 0 and Home are its own where no list has the keyboard', async () => {
+  const AT = (o, line) => { const all = [...document.querySelectorAll(line)].filter((e) => !e.hidden && e.dataset.away !== '1'); return [all.indexOf(document.activeElement), all.length, o.state().zoom]; };
+  for (const [opens, line] of [[hold('#print-pick'), '#print-menu .print-opt'], [hold('#reset2'), '#centre-pop .centre-opt']]) {
+    const [end, home] = await walk(CLOCKS, [run('document.activeElement?.blur()', 1), key('+'), rest(30), opens, key('End'), rest(30), ask(AT, line), key('Home'), rest(30), ask(AT, line)]);
+    assert.ok(end[1] > 2 && end[2] > 1.1, `${line}: ${end[1]} lines, and the picture at ${end[2]}`); assert.deepEqual([end[0], home[0], home[2]], [end[1] - 1, 0, end[2]], line);
+  }
 });
