@@ -111,7 +111,9 @@ test('the row before a line and the row after it end on the same corners, to the
       assert.ok(at > 0, who); turned++;
       const [x, y] = before[at - 1], scale = sheetOf(chart).scaleAt(sheetOf(chart).toBall(x, y), 1e-12);
       assert.ok(scale > 400, `${who}: parted where no fold is`);
-      for (let j = at; j < before.length; j++) assert.ok(Math.hypot(before[j][0] + after[j][0] - 2 * x, before[j][1] + after[j][1] - 2 * y) < 3e-5, `${who}: corner ${j}`);
+      for (let j = at; j < before.length; j++) { const hair = Math.hypot(before[j][0] + after[j][0] - 2 * x, before[j][1] + after[j][1] - 2 * y); assert.ok(hair > 1e-5 && hair < 3e-5, `${who}: corner ${j}, ${hair}`); }
+      // (over the row before it, and not away from it: that is where its own far line is not)
+      const [u, v] = after.at(-1), [e, f] = linesOf(cells, b)[1].at(-1); assert.ok((u + before.at(-1)[0] - 2 * x) * (u - e) + (v + before.at(-1)[1] - 2 * y) * (v - f) > 0, `${who}: the hair is a gap`);
     }
   }
   assert.ok(same > 2500 && turned > 20, `${same} lines shared, ${turned} with a fold`);
@@ -125,10 +127,28 @@ test('a side of a scroll by a fold stands within a quarter of a px of its curve 
         const [x, y, u, v] = [c[q + i], c[q + i + 1], c[q + j], c[q + j + 1]], l = Math.hypot(u - x, v - y); if (l < 1e-6 || Math.abs(y) > 7) continue;
         for (const f of [0.25, 0.5, 0.75]) { hand.near(s.place(c[q + 8] + f * (c[q + 9] - c[q + 8]), t), x + f * (u - x), y + f * (v - y), Z); most = Math.max(most, (px[chart] * Math.abs((u - x) * (Z[1] - y) - (v - y) * (Z[0] - x))) / l); }
         sides++;
-        for (const [k, a, b] of [[c[q + 8], x, y], [c[q + 9], u, v]]) if (Number.isInteger(k) && k > 0 && k < M.rl.length - 1 && !(near[k - 1] && near[k])) { const n = at(M.tip + (t ? -k : k)); hand.near(s.place(k, t), L[2 * n], L[2 * n + 1], Z); hand.near(s.place(k, t), a, b, Z); assert.ok(Math.hypot(a - Z[0], b - Z[1]) < 3e-5, `${sig} on ${chart}: it ends beside the rest at ${k}`); }
+        for (const [k, a, b] of [[c[q + 8], x, y], [c[q + 9], u, v]]) if (Number.isInteger(k) && k > 0 && k < M.rl.length - 1 && !(near[k - 1] && near[k])) { const n = at(M.tip + (t ? -k : k)); hand.near(s.place(k, t), L[2 * n], L[2 * n + 1], Z); hand.near(s.place(k, t), a, b, Z); const hair = Math.hypot(a - Z[0], b - Z[1]); const [e, f] = a === x && b === y ? [u, v] : [x, y]; assert.ok(hair > 1e-5 && hair < 3e-5 && (a - Z[0]) * (a - e) + (b - Z[1]) * (b - f) > 0, `${sig} on ${chart}: it ends beside the rest at ${k}, ${hair}`); }
       }
+      // (and straight across, as the rest does: bent as the map has it, that line left a gap to the rest or lay over it)
+      for (const row of rowsOf(c)) linesOf(c, row).forEach((line, i) => { const k = [row.s0, row.s1][i]; if (Number.isInteger(k) && (k ? !near[k - 1] : true) !== (k < M.rl.length - 1 ? !near[k] : true)) assert.equal(line.length, k && k < M.rl.length - 1 ? 2 : 1, `${sig} on ${chart}: the line at ${k}`); });
     }
     assert.ok(sides > 3000 && most < 0.25, `${chart}: ${sides} sides, the farthest ${most.toFixed(3)} px`);
+  }
+});
+
+test('a front by a fold stands within a px and a half of its true line as the map opens on his laptop, in the middle of a row too, where it is farthest from it', () => {
+  for (const chart of SHEETS) { let places = 0, most = 0;
+    for (const sig of ['332', 'x', '2*2', '225', '1', '*532']) for (const [V, lod] of [[viewOf(sig, chart), 0], [anyTurn(), 1]]) for (const g of scrollsOf(sig).group) {
+      const s = scrollAt(sig, chart, mul3(V, g), lod), { cells: c, near, M } = s, last = M.rl.length - 1, far = (a) => { const k = Math.min(Math.floor(a), last - 1); return M.rl[k] + (a - k) * (M.rl[k + 1] - M.rl[k]); };
+      for (const { from, to, s0, s1 } of rowsOf(c)) {
+        const mid = 0.5 * (s0 + s1); let a = Math.floor(mid), b = a + 1; while (near[a - 1]) a--; while (near[b]) b++;
+        // (towards the two ends of such a stretch the front goes over into the straight one of the rest)
+        if (Math.min(far(mid) - far(a), far(b) - far(mid)) < 0.15) continue;
+        const n = unit(cross(s.place(mid, 0), s.place(mid, 1))), on = (q, i, j, f) => [0, 1].map((d) => c[q + i + d] + f * (c[q + j + d] - c[q + i + d]));
+        for (let q = from; q < to; q += 12) { const A = on(q, 0, 2, 0.5), B = on(q, 6, 4, 0.5); for (const [u, v] of [A, [0.5 * (A[0] + B[0]), 0.5 * (A[1] + B[1])], B]) { if (chart === 'mercator' && Math.abs(v) > 4.7) continue; const p = sheetOf(chart).toBall(u, v), off = Math.abs(p[0] * n[0] + p[1] * n[1] + p[2] * n[2]) * sheetOf(chart).scaleAt(p, 1e-12) * px[chart]; places++; most = Math.max(most, off); } }
+      }
+    }
+    assert.ok(places > 10000 && most < 1.5, `${chart}: ${places} places of a front, the farthest ${most.toFixed(2)} px`);
   }
 });
 
@@ -147,6 +167,19 @@ test('the cells of a scroll go round one way, as the rest of its band does: in o
   assert.ok(scrolls > 250, String(scrolls));
   // (and with a fold close by a side or a tip of it. There the next lines pass an end of the strip nearer than the step from it was long, and a row lay folded over by as much as the scroll is large)
   for (const chart of SHEETS) for (const sig of ['222', 'x', '*33']) for (const s of [0.15, 1.64, 5.3, 40.7, 78.04]) for (const t of [0.002, 0.01, 0.05, 0.5, 0.97, 0.995]) oneWay(waysOf(onFold(sig, chart, s, t)), `${sig} on ${chart} with a fold at ${s}, ${t}`);
+});
+
+test('a piece of the band is laid in cells wherever a fold is nearer to it than 1.7 times as far as it is wide, one at a round tip too; and the others stay as they were', () => {
+  const far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); let cut = 0, tips = 0;
+  for (const chart of SHEETS) for (const sig of BALLS) for (const V of [anyTurn(), anyTurn()]) for (const g of scrollsOf(sig).group) {
+    const { near, M, place, hand } = scrollAt(sig, chart, mul3(V, g), 1), last = M.rl.length - 1;
+    for (let k = 0; k < last; k++) {
+      const c = [[k, 0], [k + 1, 0], [k + 1, 1], [k, 1]].map(([s, t]) => place(s, t)), wide = Math.max(far(c[0], c[2]), far(c[1], c[3]), k ? 0 : far(c[1], c[2]), k < last - 1 ? 0 : far(c[0], c[3])), way = hand.toKnot(...unit([0, 1, 2].map((i) => c[0][i] + c[1][i] + c[2][i] + c[3][i]))) / wide;
+      if (Math.abs(way - 1.7) < 1e-4) continue;
+      assert.equal(!!near[k], way < 1.7, `${sig} on ${chart}, the piece ${k} of ${last}: ${way.toFixed(2)} times its width from a fold`); if (near[k]) { cut++; if (!k || k === last - 1) tips++; }
+    }
+  }
+  assert.ok(cut > 3000 && tips > 5, `${cut} cut, ${tips} at a tip`);
 });
 
 /** The area that a path or a strip of triangles covers, with the way it goes round. */

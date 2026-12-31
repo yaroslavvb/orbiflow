@@ -138,19 +138,16 @@ export function rowsOnSheet(M, X, hand) {
   }
   /**
    * The line at the place s of the ladder: { s, t, p, z, after, knot }: how far across each of its corners is, 0 on the left side of the band and 1 on the right, and where on the ball. A step from one to the next is short beside its distance
-   * from the knot. `knot`: which of the corners is one; -1, none. (`z`, their places on the sheet, and `after`: laySheet). `beside`: the places of the lines next to it on the ladder
+   * from the knot. `knot`: which of the corners is one; -1, none. (`z`, their places on the sheet, and `after`: laySheet)
    */
-  function lineAt({ s, left }, knots, beside) {
+  function lineAt({ s, left }, knots) {
     const k = Math.min(Math.floor(s), last - 1), two = ends(s, k), on = knots.find((q) => q.isIn && q.s === s), line = { s, t: [0], p: [spot(two, 0)], z: [left], after: null, knot: -1 };
-    // (from a knot the first step is no longer than it is to the lines next to it: seen from the end of a longer one those have a bend)
-    const wayTo = (x) => { const two = ends(x, Math.min(Math.floor(x), last - 1)), [l, r] = two, e = [r[0] - l[0], r[1] - l[1], r[2] - l[2]]; return apart(on.q, spot(two, Math.min(1, Math.max(0, (dot(on.q, e) - dot(l, e)) / (dot(e, e) || 1))))); };
-    const first = on ? Math.max(DOT, Math.min(least, ...beside.map(wayTo))) : 0;
     // (by a tip of the scroll the steps are short beside the way to the tip, too: a longer one would pass it by)
     const toTip = k === 0 || k === last - 1 ? apart(spot(two, 0.5), ofBall(at(M.tip + (k && last)))) : 9;
     const isShort = (p, q) => { const h = apart(p, q), g = gap(p, q); return h < DOT || (across * h <= g && h * h <= 2 * g * toTip); };
     const go = (t0, p0, t1, p1) => {
       const cut = knots.find(({ t, isIn }) => isIn && t > t0 && t < t1);
-      if (on && (t0 === on.t || t1 === on.t) ? apart(p0, p1) <= first : !(on && cut === on) && isShort(p0, p1)) { line.t.push(t1); line.p.push(p1); return; }
+      if (on && (t0 === on.t || t1 === on.t) ? apart(p0, p1) <= least : !(on && cut === on) && isShort(p0, p1)) { line.t.push(t1); line.p.push(p1); return; }
       const t = cut ? cut.t : 0.5 * (t0 + t1), p = cut && cut === on ? on.q : spot(two, t);
       go(t0, p0, t, p);
       if (p === on?.q) line.knot = line.t.length - 1;
@@ -210,7 +207,7 @@ export function rowsOnSheet(M, X, hand) {
   return (from, to, cells) => {
     const knots = [];
     for (let k = from; k < to; k++) { const q = knotBy(k); if (q && !knots.some(({ s }) => Math.abs(s - q.s) < SNAP)) knots.push(q); }
-    const lines = linesAlong(from, to, knots).map((line, i, all) => lineAt(line, knots, [all[i - 1]?.s, all[i + 1]?.s]));
+    const lines = linesAlong(from, to, knots).map((line) => lineAt(line, knots));
     laySheet(lines);
     straightenEnds(lines);
     for (let i = 0; i + 1 < lines.length; i++) row(lines[i], lines[i + 1], cells);

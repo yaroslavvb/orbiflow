@@ -21,7 +21,7 @@ export function liftInSquare(C, P, M, src) {
   const n = src.length, hand = sheetHand(C.peirce.chartId), peirceOf = hand.of, peirceNear = hand.near;
   const L = new Float32Array(2 * n), X = new Float32Array(3 * n), rungs = M.rl.length, near = new Uint8Array(rungs), cells = [];
   for (let i = 0; i < n; i++) { C.space(P, src[i], q3); X[3 * i] = q3[0]; X[3 * i + 1] = q3[1]; X[3 * i + 2] = q3[2]; }
-  const at = (i) => ((i % n) + n) % n;
+  const at = (i) => ((i % n) + n) % n, chord = (i, j) => Math.sqrt((X[3 * i] - X[3 * j]) ** 2 + (X[3 * i + 1] - X[3 * j + 1]) ** 2 + (X[3 * i + 2] - X[3 * j + 2]) ** 2);
   const lift = (i, from) => {
     q3[0] = X[3 * i]; q3[1] = X[3 * i + 1]; q3[2] = X[3 * i + 2];
     if (from < 0) peirceOf(q3, zb); else peirceNear(q3, L[2 * from], L[2 * from + 1], zb);
@@ -36,12 +36,8 @@ export function liftInSquare(C, P, M, src) {
   for (let k = 0; k + 1 < rungs; k++) {
     const ia = at(M.tip + k), ib = at(M.tip + k + 1), ic = at(M.tip - k - 1), id = at(M.tip - k);
     const mx = X[3 * ia] + X[3 * ib] + X[3 * ic] + X[3 * id], my = X[3 * ia + 1] + X[3 * ib + 1] + X[3 * ic + 1] + X[3 * id + 1], mz = X[3 * ia + 2] + X[3 * ib + 2] + X[3 * ic + 2] + X[3 * id + 2], ml = Math.sqrt(mx * mx + my * my + mz * mz) || 1;
-    const size = Math.max(
-      Math.sqrt((X[3 * ia] - X[3 * ic]) ** 2 + (X[3 * ia + 1] - X[3 * ic + 1]) ** 2 + (X[3 * ia + 2] - X[3 * ic + 2]) ** 2),
-      Math.sqrt((X[3 * ib] - X[3 * id]) ** 2 + (X[3 * ib + 1] - X[3 * id + 1]) ** 2 + (X[3 * ib + 2] - X[3 * id + 2]) ** 2)
-    );
-    // (a piece by a tip of the scroll, where the band has no width, is as wide as its one rung, and that is twice as long as either way across it)
-    if (hand.toKnot(mx / ml, my / ml, mz / ml) < 1.7 * (k && k + 2 < rungs ? size : 2 * size)) near[k] = 1;
+    // (by the longer of its two ways from corner to corner; and by a tip of the scroll, where the band begins with no width, by its one rung, which is longer than either)
+    if (hand.toKnot(mx / ml, my / ml, mz / ml) < 1.7 * Math.max(chord(ia, ic), chord(ib, id), k ? 0 : chord(ib, ic), k + 2 < rungs ? 0 : chord(ia, id))) near[k] = 1;
   }
   const cut = near.includes(1) && rowsOnSheet(M, X, hand);
   for (let k = 0; k + 1 < rungs; k++) if (near[k]) { const from = k; while (near[k + 1]) k++; cut(from, k + 1, cells); }
