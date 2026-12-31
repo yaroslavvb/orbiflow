@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { mirrorStretch } from '../src/tc-mirror.js';
-import { tcGenShapes } from '../src/tc-over.js';
+import { createTcOverlay, OWN, tcGenShapes } from '../src/tc-over.js';
 import { copiesInView, figureCopies, figureOf, flatCopies, footH } from '../src/tc-copies.js';
 import { createGenOmit, filterMarksForOmit } from '../src/gen-omit.js';
 import { ownWalls, tcGenSets, tcGroup, tcLocate } from '../src/tc-kernel.js';
@@ -12,8 +12,11 @@ import { apply3, cellPoint, cross3, describeIso, dirichletCell, dot3, fixOf, gap
 import { mcross, mdot, rot, tx, unitLn } from '../src/hyp.js';
 import { baseFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
 import { decode, makeModel, refresh, setLen } from '../src/model.js';
+import { LIT_INK, markMost } from '../src/marks.js';
 import { scene } from '../src/pattern.js';
 import { precoded } from '../tools/jets-list.mjs';
+import { chartPane, chartsOf } from './support/chart-pane.js';
+import { litCanvas } from './support/lit-canvas.js';
 
 /** Names that are typed and in no list: a cone point, a handle, a cross-cap, another mirror, a cusp or a funnel beside a mirror with none to seven corners. */
 const TYPED = '333* 4*4 6*2 2*2*2 *2*3 o*22 3*3*3 f*2 iix 2*x 3*x 22*x *2x *22x *2345 *234567 2*2222 3*222 4*22 2*234 oo* oo** oo*2 o*23 iii* 2i* *iiii *22ii *2i2i ***** **** *2** *2*2 *2*2*2 ff* f** 22f* 23*45 5*3 7*2 2*2*3 22*3 33*3 xx*2 o*3 o*333 i*2 i*23 2*i2 *2*i *3*4*5 f*22 f*i of*2 f*2323 *23*2 2i*2323 *23*4 *22|* *2|*3 *2|*22'.split(' ');
@@ -31,28 +34,33 @@ const homeOf = ({ kind, p0, scale }, W) => ({ kind, N: 1, mul: [0], p0, scale, w
 
 /**
  * The truth, told another way than the page does: the mirror's line is gone along from the foot of the piece's own point in small steps, and at each the copy of the piece there says which other mirrors cross the line hard by. { from, to }: how far the nearest is on
- * either side, Infinity where there is none; at(t): the place so far along.
+ * either side, Infinity where there is none; at(t): the place so far along. (Each step is made in the frame of the copy that one is in, and over a side of it the place and the way are carried into the next. So no number grows, however far one goes)
  */
 function cornersOn(grp, M) {
-  const { kind, p0, scale } = grp, W = ownWalls(grp), fix = fixOf(kind), { axis } = describeIso(kind, M), mirrors = W.filter((F) => describeIso(kind, F).type === 'mirror'), home = homeOf(grp, W);
+  const { kind, p0, scale } = grp, W = ownWalls(grp), fix = fixOf(kind), { axis } = describeIso(kind, M), mirrors = W.map((F) => describeIso(kind, F)).filter(({ type }) => type === 'mirror').map((w) => w.axis), home = homeOf(grp, W);
   let c0, d;
   if (kind === 'H') ({ c0, d } = footH(axis, p0));
   else if (kind === 'S') { const k = dot3(p0, axis); c0 = unit3(p0.map((x, i) => x - k * axis[i])); d = cross3(axis, c0); }
   else { const { at, dir } = axis, t = (p0[0] - at[0]) * dir[0] + (p0[1] - at[1]) * dir[1]; c0 = [at[0] + t * dir[0], at[1] + t * dir[1], 1]; d = [dir[0], dir[1], 0]; }
-  const mix = (a, b) => c0.map((x, i) => a * x + b * d[i]), at = (t) => (kind === 'H' ? fix(mix(Math.cosh(t), Math.sinh(t))) : kind === 'S' ? fix(mix(Math.cos(t), Math.sin(t))) : [c0[0] + t * d[0], c0[1] + t * d[1], 1]);
-  const crossing = (R, t) => {
-    const a = describeIso(kind, R).axis;
-    if (kind === 'E') { const n = [-a.dir[1], a.dir[0]], den = d[0] * n[0] + d[1] * n[1]; return Math.abs(den) < 1e-6 ? Infinity : ((a.at[0] - c0[0]) * n[0] + (a.at[1] - c0[1]) * n[1]) / den; }
-    if (kind === 'S') { const u = dot3(c0, a), v = dot3(d, a), s = Math.atan2(-u, v); return Math.hypot(u, v) < 1e-6 ? Infinity : s + Math.PI * Math.round((t - s) / Math.PI); }
-    const u = mdot(c0, a), v = mdot(d, a);
-    return Math.abs(v) <= Math.abs(u) * (1 + 1e-12) || Math.abs(v) < 1e-9 ? Infinity : Math.atanh(-u / v);
+  const [ch, sh, back] = kind === 'H' ? [Math.cosh, Math.sinh, 1] : [Math.cos, Math.sin, -1], mix = (x, a, v, b) => x.map((u, i) => a * u + b * v[i]);
+  /** The place t on from x in the direction v; and the direction there. */
+  const on = (x, v, t) => (kind === 'E' ? [mix(x, 1, v, t), v] : [mix(x, ch(t), v, sh(t)), mix(x, back * sh(t), v, ch(t))]), at = (t) => fix(on(c0, d, t)[0]);
+  const whole = (x, v) => { if (kind === 'E') return [x, v]; const y = fix(x), by = kind === 'H' ? mdot : dot3, w = mix(v, 1, y, back * by(v, y)), l = Math.sqrt(by(w, w)); return [y, w.map((u) => u / l)]; };
+  /** How far on from x, in the direction v, the mirror with the axis a crosses the way. (The mirror itself, which one goes along, crosses it nowhere) */
+  const crossing = (x, v, a) => {
+    if (kind === 'E') { const n = [-a.dir[1], a.dir[0]], den = v[0] * n[0] + v[1] * n[1]; return Math.abs(den) < 0.03 ? Infinity : ((a.at[0] - x[0]) * n[0] + (a.at[1] - x[1]) * n[1]) / den; }
+    const by = kind === 'H' ? mdot : dot3, p = by(x, a), q = by(v, a);
+    if (Math.abs(q) < 0.03) return Infinity;
+    return kind === 'S' ? Math.atan(-p / q) : Math.abs(p) >= Math.abs(q) ? Infinity : Math.atanh(-p / q);
   };
   const h = kind === 'E' ? 0.01 * scale : 0.02, most = FEW[kind] * (kind === 'E' ? scale : 1);
-  const go = (s) => {
+  const go = (way) => {
+    let { f } = tcLocate(home, c0, 4000), [x, v] = whole(apply3(f, c0), apply3(f, d).map((u) => way * u));
     for (let t = 0; t <= most; t += h) {
-      const { g } = tcLocate(home, at(s * t), 4000), gi = invIso(kind, g);
-      const next = Math.min(...mirrors.map((F) => crossing(mul3(g, mul3(F, gi)), s * t)).filter((x) => Math.abs(x - s * t) < 2 * h && s * x > 1e-7).map((x) => s * x));
+      const next = Math.min(...mirrors.map((a) => crossing(x, v, a)).filter((s) => Math.abs(s) < 2 * h).map((s) => t + s).filter((s) => s > 1e-7));
       if (next < Infinity) return next;
+      const [y, w] = on(x, v, h);
+      ({ f } = tcLocate(home, fix(y), 4000)); [x, v] = whole(apply3(f, y), apply3(f, w));
     }
     return Infinity;
   };
@@ -76,9 +84,9 @@ test('a mirror is lit from the one corner on it to the next, on every surface th
 });
 
 test('and so under a slider, whichever sides the piece has by then', () => {
-  let n = 0;
-  for (const [sig, by] of [['2*22', 'e=1.6'], ['*2222', 'e=0.4'], ['4*3', ''], ['3*23', ''], ['o*2', ''], ['22*2', ''], ['2*33', ''], ['*23*4', '']]) {
-    for (const f of by ? [1] : [0.5, 0.8, 1.4, 2.2]) {
+  let n = 0, far = 0;
+  for (const [sig, by, at = [0.5, 0.8, 1.4, 2.2]] of [['2*22', 'e=1.6'], ['*2222', 'e=0.4'], ['4*3', ''], ['3*23', ''], ['o*2', ''], ['22*2', ''], ['2*33', ''], ['*23*4', ''], ['*22222222', '', [0.3]], ['*234567', '', [0.4]]]) {
+    for (const f of by ? [1] : at) {
       const m = by ? decode(`k=${sig}&${by}`) : makeModel(sig);
       if (!by) { const cuts = Object.keys(m.st.cuts || {}); if (!cuts.length) continue; for (const id of cuts) setLen(m, id, m.st.cuts[id].len * f); refresh(m); }
       const base = baseFluidDomain(m), grp = tcGroup(base);
@@ -86,11 +94,12 @@ test('and so under a slider, whichever sides the piece has by then', () => {
         const { wall } = shapesOf({ grp, g }), { from, to } = cornersOn(grp, g.M);
         assert.equal(wall?.type === 'seg', from + to < Infinity, `${sig} at ${f}`);
         if (wall?.type === 'seg') assert.ok(Math.abs(gapOf(grp.kind, wall.a, wall.b) / (from + to) - 1) < 1e-3, `${sig} at ${f}`);
-        n++;
+        n++; if (wall?.type === 'seg' && Math.max(wall.a[2], wall.b[2]) > 200) far++;
       }
     }
   }
-  assert.ok(n > 25, `${n} mirrors`);
+  // (drawn in so, a corner of the last two lies six units off and more, by the rim of the disc: there it is a corner still)
+  assert.ok(n > 40 && far > 5, `${n} mirrors, ${far} with a corner by the rim`);
 });
 
 /** The sides of the piece that are mirrors, each by three places on it; and which of them are of the mirror M. */
@@ -170,13 +179,61 @@ test('one that is told at another copy is lit there, from corner to corner: the 
   for (const s of mirrorsOf(['4*2', '2*22', '*632', '3*2', '*532', '4*3', '2*222', '*2|*3', '2*i'])) {
     const { grp, g } = s, { kind, p0, scale } = grp, W = ownWalls(grp);
     for (const [i, C] of W.entries()) {
-      const M = mul3(C, mul3(g.M, invIso(kind, C))), got = mirrorStretch(kind, p0, W, M, scale), { from, to } = cornersOn(grp, M);
+      const M = mul3(C, mul3(g.M, invIso(kind, C))), got = mirrorStretch(kind, p0, W, M, scale), { from, to, at } = cornersOn(grp, M);
       assert.ok(got, `${s.name}, over the side ${i}`);
       assert.equal(got.wall ? got.wall.type : null, from + to < Infinity ? (kind === 'S' && Math.abs(from + to - Math.PI) < 1e-6 ? 'semi' : 'seg') : from < Infinity || to < Infinity ? 'ray' : null, `${s.name}, over the side ${i}`);
       if (got.wall?.type === 'seg') assert.ok(Math.abs(gapOf(kind, got.wall.a, got.wall.b) / (from + to) - 1) < 1e-3, `${s.name}, over the side ${i}`);
+      for (const e of [from < Infinity && at(-from), to < Infinity && at(to)]) if (e) assert.ok([got.wall.a, got.wall.b].some((x) => x && gapOf(kind, x, e) < 1e-3 * (kind === 'E' ? scale : 1)), `${s.name}, over the side ${i}: it lies there, and is not the one at home`);
       n++;
     }
   }
   assert.ok(n > 60, `${n}`);
   assert.equal(mirrorStretch('E', [0.1, 0.2, 1], [[1, 0, 1, 0, 1, 0, 0, 0, 1]], [1, 0, 1, 0, 1, 0, 0, 0, 1]), null, 'a slide is no mirror');
+});
+
+// ---- the page's own overlay, over a pane in any chart that has no canvas
+
+/** The generator that s has, lit by the page's overlay: { over, its (the lines of its own ink that are as strong as can be: the generator's own), put(x) (where a place of the piece's frame is drawn) }. */
+function litBy({ m, base, grp, g }, chart = chartsOf(m)[0]) {
+  globalThis.window = { devicePixelRatio: 1 };
+  const canvas = litCanvas(), pane = chartPane(m, chart, { W, H }), yellow = [1, 3, 5].map((i) => parseInt(LIT_INK.slice(i, i + 2), 16) / 255); let slack = null;
+  const over = createTcOverlay({ canvas: { getContext: () => canvas.ctx, clientWidth: W, clientHeight: H, width: W, height: H, hidden: true }, getModel: () => m, getDomain: () => base, getGroup: () => grp, getDisc: () => pane, picToDom: picToDomMatrix, defer: (f) => { slack = f; } });
+  over.show(g.M); while (slack) { const f = slack; slack = null; if (f() === true) slack = f; } over.frame(1000, null, true);
+  const { kind } = grp, P = picToDomMatrix(m, base), to = kind === 'H' ? invIso('H', base.mid ? mul3(base.midInv, P.M) : P.M) : kind === 'E' ? m.st.view : P.view;
+  return { over, put: (x) => pane.toScreen(fixOf(kind)(apply3(to, x))), its: canvas.ops.filter((o) => o.line && o.a === 1 && o.rgb.every((v, i) => Math.abs(v - yellow[i]) < 0.01)) };
+}
+
+test('a mirror that is pointed at is drawn from the one corner to the other, and is as wide where it has none, on every kind of surface', () => {
+  // (as one side of the piece it had the width of the others: 22∗, ∗×, ∗∗, o∗ and 333∗ would have lost a seventh of it with their being lit whole)
+  let whole = 0, ended = 0;
+  for (const s of mirrorsOf(['22*', '*x', '**', 'i*', '2*i', '*ii', 'o*', '333*', '3*', '*.', '*442', '2*22', '4*3', '*23i', '*iii', '*532', '*3.', 'ff*33i'])) {
+    if (s.set) continue;
+    const { its, put } = litBy(s), has = shapesOf(s).wall;
+    assert.deepEqual(its.map((o) => +(o.line / markMost(W, H)).toFixed(6)), [OWN.wall], s.name);
+    // (the fluid's piece of ff∗33∞ lacks walls, and along that no corner is found)
+    if (has?.type === 'seg' && s.base.kind !== 'S') assert.ok([has.a, has.b].every((x) => { const [u, v] = put(x); return its[0].rows.some((row) => [row[0], row[row.length - 1]].some(([a, b]) => Math.hypot(a - u, b - v) < 1.5)); }), `${s.name}: it ends at its corners`);
+    if (has) ended++; else whole++;
+  }
+  assert.ok(whole > 12 && ended > 12 && OWN.wall > OWN.line, `${whole} with no corner, ${ended} with one or two`);
+});
+
+test('the pane is told by the overlay what of the mirror to lay in yellow, on whichever side of the piece it lies', () => {
+  const stretched = (sig, by) => { const m = makeModel(sig); for (const id of Object.keys(m.st.cuts)) setLen(m, id, by * m.st.cuts[id].len); refresh(m); return m; };
+  let yellow = 0, plain = 0;
+  // (drawn out by a third the mirrors of 33∗23 and ×∗23 lie on sides of the piece that are no neighbors of the generator's)
+  for (const [sig, by] of [['33*23', 1.35], ['x*23', 1.35], ['4*3', 1], ['2*222', 1]]) {
+    const m = stretched(sig, by), base = baseFluidDomain(m), grp = tcGroup(base), { kind, p0 } = grp, sc = scene(m, 2.6), { at, mid } = pictureOf({ kind, scale: 1 }, 0);
+    for (const g of tcGenSets(base)[0]) {
+      if (g.what.type !== 'mirror') continue;
+      const s = { m, base, grp, g }, fig = figureOf(kind, p0, g.M, shapesOf(s));
+      if (!fig.wall) continue;
+      const { omit, fromMat } = litBy(s).over.omitFilter(), lit = [fig.wall, ...figureCopies(grp, fig, copiesInView(grp, at, W, H, mid, 2400)).walls].map((w) => isOn(kind, 1, w));
+      for (const seg of filterMarksForOmit(omit, fromMat, { segs: sc.segs }).segs) {
+        const x = onH(apply3(fromMat, seg[0].map((v, i) => v + seg[1][i]).map((v, _, q) => v / Math.sqrt(-mdot(q, q)))));
+        if (x[2] > 5) continue;
+        assert.equal(!!seg.lit, lit.some((on) => on(x)), `${sig} drawn out ${by} times: a stretch ${seg.lit ? 'is yellow' : 'has its own ink'}`); if (seg.lit) yellow++; else plain++;
+      }
+    }
+  }
+  assert.ok(yellow > 80 && plain > 80, `${yellow} yellow stretches, ${plain} others`);
 });

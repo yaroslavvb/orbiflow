@@ -75,13 +75,19 @@ test('the window is made another size while the view is up: the eye goes to wher
     assert.ok(eye > 1.1 * wide.eye && Math.abs(eye - anew.eye) < 1e-12, `${at}: ${wide.eye}, ${eye}, ${anew.eye}`);
     room.forEach((v, k) => assert.ok(Math.abs(v - anew.room[k]) < 1e-3, `${at}: ${room} and ${anew.room}`));
   }
-  // (three parts of the way out from the flat patch: where the eye is there goes by where it is to come to)
-  size('laptop'); view.open(patch, { at: 2 }); view.to(3 - 0.72); size('Pixel 9'); const now = view.state().room; view.open(patch, { at: 2 }); view.to(3 - 0.72);
-  view.state().room.forEach((v, k) => assert.ok(Math.abs(v - now[k]) < 1e-3, `on its way out: ${now} and ${view.state().room}`));
+  // (on its way out from the flat patch, which the first zip blows up: where the eye is there goes by where it is to come to)
+  const flatAt = view.state().pre;
+  for (const on of [0.3, 0.6, 0.9]) {
+    size('laptop'); view.open(patch, { at: flatAt }); view.to(flatAt + on); size('Pixel 9'); const now = view.state().room; view.open(patch, { at: flatAt }); view.to(flatAt + on);
+    view.state().room.forEach((v, k) => assert.ok(Math.abs(v - now[k]) < 1e-3, `${on} of the way out: ${now} and ${view.state().room}`));
+  }
   // (and where the page's controls go and the canvas stays as it is, for the picture has the whole window: the page says so, page-chrome.js)
   PANES['the whole window'] = [1325, 1082, 1325, 44]; size('laptop, in the frame'); view.open(patchFor('oooo'), { at: 7 }); const { eye: was, ball: stood } = view.state();
   size('the whole window', true); assert.equal(view.state().eye, was, 'not told'); view.fit(); const { eye, ball } = view.state();
   assert.ok(ball.c[0] === 662.5 && Math.abs(stood.c[0] - 504.5) < 0.2 && eye < was, `${stood.c} and ${ball.c}, ${was} and ${eye}`);
+  // (and where nobody says so, the next picture finds it)
+  size('laptop, in the frame'); view.open(patchFor('oooo'), { at: 7 }); size('the whole window', true); view.to(6); const later = view.state();
+  assert.deepEqual([later.eye, later.ball.c[0]], [eye, 662.5]);
   delete PANES['the whole window'];
   // (and flat it lies as it lay)
   size('laptop'); view.open(patch, { at: 0 }); size('Pixel 10'); const flat = view.state().room; view.open(patch, { at: 0 }); assert.deepEqual(view.state().room, flat);
