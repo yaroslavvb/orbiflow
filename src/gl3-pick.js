@@ -225,5 +225,5 @@ export function pickFeature(x, y, { pose, cam, rectW, rectH, fov = 0.5, tubeLine
     offer(lb.key, lb.end, Number.isFinite(lb.depth) ? lb.depth : 1e6, dist, (dist <= labelCorePx ? 0 : 2) + (lb.away ? 1 : 0));
   }
   // (a shape that is cut says itself what a tap on it means: page-body.js)
-  return best ? best.end : pose.hit?.(x, y, { cam, rectW, rectH, fov, project, touch }) ?? null;
+  return best ? best.end : pose.hit?.(x, y, { cam, rectW, rectH, fov, project, aside, touch }) ?? null;
 }

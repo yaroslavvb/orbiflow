@@ -25,6 +25,7 @@ import { HOME_EYE } from '../src/round-plate.js';
 import { axesOf, viewOf } from '../src/turn.js';
 import { strandsOnRims } from '../src/strand-rails.js';
 import { classAlong } from '../src/weave.js';
+import { weaveOn } from '../src/page-weave.js';
 import { wovenOn } from '../src/weave-copies.js';
 import { swapGlobals } from './_dom.js';
 
@@ -225,10 +226,12 @@ test('a tap on the rim, or beside it by a finger\'s width, is the end wherever t
 
 test('a click anywhere on the red of a rail is its mirror, in the Weave too, where the rail stands beside its line, and on a shape that has been brought nearer', () => {
   // (by its line alone, 14 px about that, up to a third of the rail was dead to a click in the Weave on his laptop, and three times nearer up to three fifths of it in any print. Thu 31 Dec 2026, before it was live)
+  // (and of a shape that is cut, whose mirrors have their taps from the sheet that ends at them: a quarter of the red was dead there, and in the Weave up to two thirds)
   let clicks = 0, moved = 0;
-  for (const k of CLASS) {
-    const shape = shown(k), { S, N, feats, record, m } = shape, own = N.pieces.flatMap(endSpots); if (figureOf(m) || !record || !own.some((q) => q.lines.some((l) => l.rail))) continue;
-    const sheet = { kappa: record.kappa ?? 0, home: record.home, ...(({ uv, tri }) => ({ uv, tri }))(record.mesh.at(1)) }, W = m.kind !== 'H' && wovenOn(m);
+  const CUT = ['o*', '***', '333*', '23*', 'o**'];
+  for (const k of [...CLASS, ...CUT]) {
+    const shape = shown(k), { S, N, feats, record, m } = shape, isCut = !!figureOf(m), own = isCut ? figureOf(m).mirrors(m).map(({ key, rail }) => ({ on: key, lines: [{ ...rail, rail: true }] })) : N.pieces.flatMap(endSpots); if (!record || isCut !== CUT.includes(k) || !own.some((q) => q.lines.some((l) => l.rail))) continue;
+    const sheet = { kappa: record.kappa ?? 0, home: record.home, ...(({ uv, tri }) => ({ uv, tri }))(record.mesh.at(1)) }, W = m.kind === 'H' ? isCut && weaveOn(m) : wovenOn(m);
     const beside = W ? strandsOnRims(sheet, { W, along: (x, y) => classAlong(m, W, x, y), much: () => 1 }) : null;
     for (const on of beside ? [null, beside] : [null]) for (const zoom of [1, 3]) {
       const fig = createFigureMesh(); fig.clear(); fig.lay(S, deco(feats), TH, { cuff: 1, coarse: false, printed: record, beside: on, tubeLines: [] });
