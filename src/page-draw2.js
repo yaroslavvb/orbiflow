@@ -20,7 +20,7 @@ export function createPageDraw2(deps, {
 }) {
   const {
     page, disc, fluid, sceneCtrl, spans, finishChainGl, getTimes, getSphereChart, getPatZoom, getOmitGen, ensureGeoFresh,
-    fluidy, strandy, figured, isDark, shown2, isFeat,
+    fluidy, strandy, figured, isDark, shown2, isPaneSeen, isFeat,
   } = deps;
   const { spanDiscDraw } = spans;
   const { moving, play } = answers;
@@ -31,7 +31,7 @@ export function createPageDraw2(deps, {
 
   const { collarsOf } = createPageCollars({ page, fluid, fluidy, shown2, sceneCtrl, spans, answers, fstate });
   const shared = {
-    fstate, answers, finishRestTimer, recordConesTiming, onGeneratorDraw, omitGenOf, omitKeyOf, chosenFeatures, firstRestOf, warmSoon, warmPlay,
+    fstate, answers, finishRestTimer, recordConesTiming, onGeneratorDraw, omitGenOf, omitKeyOf, chosenFeatures, firstRestOf, warmSoon, warmForHand, warmPlay,
   };
   const { drawSphere, invalidateSphereCaches } = createPageDraw2Sphere(deps, shared, { wv, coat });
   const { protoStats, drawPlane, invalidateMarkUnits } = createPageDraw2Plane(deps, shared, {
@@ -131,8 +131,8 @@ export function createPageDraw2(deps, {
   }
 
   // What is made ahead at rest, once for each picture that comes to rest: is it this key's first rest, then; and 16 ms
-  // on, if the picture still stands (planWarmDue), the painter's targets, and what `more` makes. (It opens a painter's context, and
-  // asks what the card can: while that is at a program or at a first draw the page would stand for the answer, so it comes again.)
+  // on, if the picture still stands (planWarmDue), what `more` makes. (It may open a painter's context, and
+  // ask what the card can: while that is at a program or at a first draw the page would stand for the answer, so it comes again.)
   function firstRestOf(warmKey) {
     if (draw2.warmedKey === warmKey) return false;
     draw2.warmedKey = warmKey;
@@ -144,9 +144,20 @@ export function createPageDraw2(deps, {
     setTimeout(() => {
       if (!ask(planWarmDue(), { model: answers.model, sameKey: () => draw2.warmedKey === warmKey, moving, glide: answers.glide, play }).due) return;
       if (isCardTaken()) { warmSoon(warmKey, more, 50); return; }
-      try { if (disc.prepareGLTargets) disc.prepareGLTargets(); } catch { /* ignore */ }
       more();
     }, wait);
+  }
+  /**
+   * What a hand on the Pattern draws with: its painter's targets, and what `more` makes. That is while it is in sight: behind the Surface they were made after the pictures that this wears, and so in the first of all after a press of its tab, with a question to the card for the size of their canvas (until Thu 31 Dec
+   * 2026). The first picture at rest that is seen has them made. (The painter itself the Surface has a use for as well: until it is there the 2D canvas paints what a closed figure wears.)
+   */
+  function warmForHand(warmKey, more) {
+    warmSoon(warmKey, () => {
+      const isForHand = isPaneSeen();
+      if (!isForHand) draw2.warmedKey = '';
+      try { if (isForHand) disc.prepareGLTargets?.(); else disc.prepareGL?.(); } catch { /* ignore */ }
+      if (isForHand) more();
+    });
   }
   function warmPlay(rest, m) {
     if (ask(planPlayWarm({ rest, kind: m.kind }), answers).warm) deps.schedulePlayWarm(380);

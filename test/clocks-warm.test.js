@@ -49,6 +49,8 @@ function graphics() {
   return gl;
 }
 
+/** (is the Pattern in sight, and not only drawn for the Surface that wears it? For the page's word of it) */
+let isInSight = true;
 /** The view with a surface up. Its painters are made (src/programs-ahead.js) and nothing is counted yet; `bare`: they are not, and the page's own timers run. */
 async function setup(t, sig, chart, profile = 'ipad-safari', assignment = null, bare = false) {
   const { viewport, dpr } = pick(profile)[0];
@@ -110,7 +112,7 @@ async function setup(t, sig, chart, profile = 'ipad-safari', assignment = null, 
     t.after(() => tcClear());
   }
   const view = createClocksView({
-    canvas, getModel: () => m, getBase: () => base, getPlan: assignment ? tcPlanOn : () => null, getDisc: () => disc,
+    canvas, getModel: () => m, getBase: () => base, getPlan: assignment ? tcPlanOn : () => null, getDisc: () => disc, isPaneSeen: () => isInSight,
     rawToPiece: () => picToDomMatrix(m, base).M,
     foldedToPiece: () => picToDomMatrix(m, base).M,
   });
@@ -213,6 +215,24 @@ for (const [sig, chart] of [['222x', 'disc'], ['*442', 'plane'], ['532', 'globe'
     assert.equal(await ahead('Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/143.0.0.0 Mobile'), 0);
     if (sig !== '532') assert.ok(clockMesh(gl), 'the pane\'s own is there');
     assert.equal(await ahead('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/143.0.0.0'), 1);
+  });
+}
+
+// (and only for a hand on the Pattern: 48 ms after a press of the Surface's tab the ball's shutter had its canvas sized, a question to a card that was at the first pictures of the figure. It stood for 38 ms on his laptop, Wed 30 Dec 2026)
+for (const [sig, chart] of [['222x', 'disc'], ['*442', 'plane'], ['532', 'globe']]) {
+  test(`Clocks ${sig} ${chart}: nothing is made ready while the Pattern is out of sight, and all of it with the first picture that is seen`, async t => {
+    const { gl, sphere, prepareMeshTarget, view, sync, run } = await setup(t, sig, chart), on = sig === '532' ? sphere : gl;
+    t.after(() => { isInSight = true; });
+    const before = on.calls.draws, sizes = () => prepareMeshTarget.mock.callCount() + sphere.calls.sizes.length;
+    isInSight = false;
+    sync(); run(); run(); run();
+    assert.deepEqual([sizes(), on.calls.draws], [0, before]);
+    // (nor where it goes out of sight in between)
+    isInSight = true; sync(); isInSight = false; run(); run(); run();
+    assert.deepEqual([sizes(), on.calls.draws], [0, before]);
+    isInSight = true; sync(); run(); run(); run();
+    assert.ok(sizes() > 0 && on.calls.draws > before);
+    view.setOn(false);
   });
 }
 

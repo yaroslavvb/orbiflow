@@ -67,7 +67,7 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
 
   /** What either view asks of the page. */
   const asked = {
-    isShown: () => parts.layout.patternNeeded() && !fluid.isAwaited(), pictureDue, requestFrame, cancelFrame,
+    isShown: () => parts.layout.patternNeeded() && !fluid.isAwaited(), isPaneSeen: () => parts.layout.shown2(), pictureDue, requestFrame, cancelFrame,
     paneAnimating: () => disc.moving() || !!page.hand.glide || !!parts.play.getPlay(),
     onIdle: () => parts.meters.endStreak('pattern'), onStood: () => { if (paintingTorus()) parts.loop.torusPrint.paint(); },
     // (what a view draws goes on by itself: the Surface that wears it is due for its next picture, whoever had drawn this one. A closed shape works the Swirls out for itself from the time that it is told, and where the stage's own turn came

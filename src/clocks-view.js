@@ -411,8 +411,13 @@ export function createClocksView(deps) {
   function cancelWarm() {
     if (warmTimer) { clearTimeout(warmTimer); warmTimer = 0; }
   }
+  /**
+   * Is the Pattern in sight, for a hand to move it? Behind the Surface the shutter's canvas had its size 48 ms after the press of the tab, and that is a question to the card, which was at the first pictures of the figure: 38 ms on his laptop (Wed 30 Dec 2026). The
+   * first picture that is seen comes here again.
+   */
+  const isForHand = () => deps.isPaneSeen?.() !== false;
   function warmAtRest(o) {
-    if (!o?.rest || o.motion || !set || (!last.drawn && !last.dots && !folded)) return;
+    if (!o?.rest || o.motion || !set || (!last.drawn && !last.dots && !folded) || !isForHand()) return;
     const disc = deps.getDisc(), chain = disc?.getChainGL?.();
     if (!chain?.isReady()) return;
     const sphere = o.kind === 'S';
@@ -434,7 +439,7 @@ export function createClocksView(deps) {
     function warm(step) {
       warmTimer = 0;
       if (!on || baked || !chain.isReady() || disc.moving() || disc.holding() ||
-          width !== source.width || height !== source.height || canvas.checkVisibility?.() === false) return;
+          width !== source.width || height !== source.height || canvas.checkVisibility?.() === false || !isForHand()) return;
       try {
         if (step === 2) {
           rehearsed = { set, scene };
