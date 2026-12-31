@@ -12,7 +12,7 @@ import { smoothRun, turnTo } from './clocks-outline.js';
 
 const TAU = 2 * Math.PI;
 const ARC = 0.3;    // a way is cut into curves for a canvas every so far round the far point, radians
-const ROW = 0.05;   // the mesh lays a stretch of the band in rows so long at the most, by the band's own length
+const ROW = 0.1;    // the mesh lays a stretch of the band in rows so long at the most, by the band's own length
 const a = [0, 0, 0], b = [0, 0, 0], A = [0, 0], B = [0, 0], mid = [0, 0], end = [0, 0];   // (one way's, from the place a of the ball to the place b, and where the map has them)
 
 /** From how far round on a step of the outline is laid so (a scroll of a few px has a few long steps). */
@@ -29,12 +29,14 @@ export function byFarPoint(M, X, pts, { cx, cy, R }, beyond) {
   const { n, tip } = M, last = M.rl.length - 1, az = new Float32Array(n), r = new Float32Array(n), near = [], runs = [], how = new Uint8Array(last), at = (i) => ((i % n) + n) % n;
   for (let i = 0; i < n; i++) { az[i] = Math.atan2(X[3 * i + 1], X[3 * i]); r[i] = Math.hypot(pts[2 * i] - cx, pts[2 * i + 1] - cy); }
   const wide = wideOf(M), isWide = (i, j) => X[3 * i + 2] + X[3 * j + 2] < 0 && Math.abs(turnTo(az[i], az[j])) > wide;
+  // (is the chord of the line from i to j over a px off the way that it is, on the map?)
+  const isOff = (i, j) => (r[i] + r[j]) * turnTo(az[i], az[j]) ** 2 > 16;
   let was = 0, from = 0, isNear = false;
   for (let k = 0; k <= last; k++) {
     const i = at(tip + k), j = at(tip - k), i1 = at(i + 1), j1 = at(j - 1), next = k < last ? bent(point(X, i1, 0, 0, a), point(X, j1, 0, 0, b)) : 0, goesWide = k < last && (isWide(i, i1) || isWide(j, j1));
     const now = k < last && (was > 0 || next > 0 || goesWide);
-    // (the lines within a stretch are only how the mesh lays it: they are straight for as long as none of them lies beyond the next)
-    if (k < last) how[k] = Math.min(r[i], r[i1], r[j], r[j1]) > beyond ? 2 : goesWide || Math.max(was, next) > 0.8 ? 1 : 0;
+    // (the lines within a stretch are only how the mesh lays it: they are straight for as long as they are a px off at the most, and none of them lies beyond the next)
+    if (k < last) how[k] = Math.min(r[i], r[i1], r[j], r[j1]) > beyond ? 2 : goesWide || Math.max(was, next) > 0.8 || (now && (isOff(i, j) || isOff(i1, j1))) ? 1 : 0;
     if (now !== isNear || k === last) { if (k > from) (isNear ? near : runs).push(from, k); from = k; isNear = now; }
     was = next;
   }
@@ -126,9 +128,8 @@ function on(C, w, isLine) {
   a[0] = b[0]; a[1] = b[1]; a[2] = b[2];
 }
 
-/** The stretches of the ladder from the rung lo to the rung hi that are laid alike: plain(from, to) and round(from, to), a row of ROW at the most. */
-function alike(how, lo, hi, plain, round) {
-  const rungs = Math.max(1, Math.round(ROW * how.length));
+/** The stretches of the ladder from the rung lo to the rung hi that are laid alike: plain(from, to) and round(from, to), that no longer than so many rungs. */
+function alike(how, lo, hi, rungs, plain, round) {
   for (let k = lo, to; k < hi; k = to) {
     for (to = k + 1; to < hi && how[to] === how[k] && (how[k] !== 1 || to % rungs); ) to++;
     if (how[k] === 0) plain(k, to); else if (how[k] === 1) round(k, to);
@@ -159,7 +160,7 @@ export function bandByFar(it, M, lo, hi, plain, open, next) {
   const k0 = Math.ceil(from), k1 = Math.floor(to);
   if (k0 > k1) { if (to > from) plain(from, to); } else {
     if (k0 > from && how[k0 - 1] !== 2) plain(from, k0);
-    alike(how, k0, k1, plain, round);
+    alike(how, k0, k1, Math.max(1, Math.round(ROW * how.length)), plain, round);
     if (to > k1 && how[k1] !== 2) plain(k1, to);
   }
   if (to < hi) round(to, hi);
@@ -186,7 +187,7 @@ function row(C, open, next) {
 /** And its two sides: plain(from, to) for each stretch of the ladder whose sides are laid as any scroll's, and each(x, y) corner by corner, then done(), for the others. */
 export function sidesByFar(it, M, plain, each, done) {
   const C = it.round, { X, how } = it.far, { n, tip } = M, at = (i) => ((i % n) + n) % n;
-  alike(how, 0, how.length, plain, (k0, k1) => {
+  alike(how, 0, how.length, Infinity, plain, (k0, k1) => {
     for (const way of [1, -1]) {
       const i = at(tip + way * k0); point(X, i, i, 0, a); begin(it);
       for (let k = k0 + 1; k <= k1; k++) { const j = at(tip + way * k); point(X, j, j, 0, b); on(C, 1); }
