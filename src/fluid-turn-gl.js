@@ -40,7 +40,7 @@ import { isTargetWhole } from './gl-utils.js';
 import { theLine } from './card-line.js';
 import { TURN_SOLVE, TURN_SHOTS, TURN_FLOWS, turnEvery, turnSlots, turnNeed, turnLag, turnOdd, turnTimes, turnBracket } from './tc-turn.js';
 import { LEAST, filmDev, filmSides, filmAlways, filmFlowMost, shownSides, windowSide } from './plan-film.js';
-import { TURN_ON, TURN_FREE } from './fluid-turn-shaders.js';
+import { TURN_ON, TURN_FREE, KIND } from './fluid-turn-shaders.js';
 import { STRETCH, STRETCHES, HALF_STEP, EDGES } from './fluid-walk-shaders.js';
 import { createMouths } from './fluid-mouths-gl.js';
 import { inkRate } from './jet-packets.js';
@@ -67,8 +67,6 @@ const REACH = STRETCHES / STRETCH;
 const NO_JETS = Object.freeze({ jets: [], wells: [] });
 /** The two pictures of a place of the ring that a known film lays (createRing, layFilm). */
 const FLOW = 1, WIND = 2;
-/** The kinds of piece, as the programs know them (uMode). */
-const KIND = { H: 0, E: 1, S: 2 };
 /** What is said where the card has no room for the film's pictures, or cannot make one of its programs or of the far pressure's. */
 const NO_ROOM = 'This device has no room to run the fluid backwards.';
 
@@ -534,8 +532,11 @@ export function createTurnGL({ gl, program, createFbo }) {
   /** The ball's own side of the film (fluid-sphere-turn.js), or null on another kind of piece, and until the ball's engine is there. */
   const ballOf = (ctx, domain) => (domain?.kind === 'S' ? ctx.sphereGL?.film || null : null);
   let ballHeld = null;                                   // (the ball that has cubes of the film's)
-  /** The program for a part of the film (TURN_ON has the parts), or null while the card is making it. */
-  const programFor = (part, ball) => programs.get((ball ? ball.programs() : TURN_ON)[part]);
+  /** The names of the programs that a film draws with on a piece of that kind, by their parts. */
+  const partsOf = (kind, ball) => (ball ? ball.programs() : TURN_ON[kind]);
+  /** The program for a part of the film on the piece that it is of, or null while the card is making it; and the one that a picture's first go is made by (inTwoGoes). */
+  let kindOn = 'E';
+  const programFor = (part, ball) => programs.get(partsOf(kindOn, ball)[part]), freeFor = (part) => programs.get(TURN_FREE[kindOn][part]);
 
   // ---- the partner's place on the hyperbolic plane
 
@@ -599,7 +600,7 @@ export function createTurnGL({ gl, program, createFbo }) {
   }
   /** The programs that a film draws with on such a piece. */
   function programsOf(kind, ball) {
-    const names = Object.values(ball ? ball.programs() : TURN_ON);
+    const names = Object.values(partsOf(kind, ball));
     if (kind === 'H') names.push('table');
     return names;
   }
@@ -615,7 +616,7 @@ export function createTurnGL({ gl, program, createFbo }) {
     on = baked = false;
     if (!turn || !domain || !(turn.period > 0)) { if (ring.begun()) ring.forget(); filmKey = ''; problem = ''; stuck = false; return false; }
     const { kind } = domain, ball = ballOf(ctx, domain);
-    on = true; own = turn;
+    on = true; own = turn; kindOn = kind;
     if (kind === 'S' && !ball) return fail('');
     const pk = pieceKey(ctx, domain), key = keyOf(turn, pk);
     if (key !== filmKey) { ring.forget(); letStrokes(); filmKey = key; stuck = false; }
@@ -634,7 +635,7 @@ export function createTurnGL({ gl, program, createFbo }) {
     if (!ring.hasRun()) return true;
     baked = (kind !== 'H' || ensureTables(ctx, turn, domain, pk)) && ensureMouths(ctx, turn, domain, key, ball);
     // (what makes the film's pictures the sooner is asked for once the solve is under way: a card stands for as long as it builds one, and the solve would begin the later)
-    if (baked) for (const name of TURN_FREE) programs.get(name);
+    if (baked) for (const part of ['grow', 'layer']) freeFor(part);
     // (the programs are there, so what is missing is a picture the card would not give: it will not give it later)
     return baked || !!noRoom();
   }
@@ -856,7 +857,7 @@ export function createTurnGL({ gl, program, createFbo }) {
   function growInk(ctx, domain) { return makeInk(ctx, domain, ring.growInk, drew ? strokes.read : null); }
   function makeInk(ctx, domain, by, drawn = null) {
     const ball = ballOf(ctx, domain), from = ball ? ball.source() : { ink: ctx.dyeFbo.read, aim: null };
-    const parts = { shot: programFor('shot', ball), grow: programFor('grow', ball), growFree: programs.get('growFree'), keep: programFor('keep', ball) };
+    const parts = { shot: programFor('shot', ball), grow: programFor('grow', ball), growFree: freeFor('grow'), keep: programFor('keep', ball) };
     const sides = ring.inkSides(), aim = (ways) => { const { tell } = walkOf(ctx, domain, ball, ways); return (u) => { tell(u); setBeside(u, domain, ball, sides.map((n) => BESIDE.film / n)); }; };
     const done = by(ctx, parts, from.ink, drawn, wrapOf(gl, domain), from.aim, aim, mouths.laidAfter);
     // (one that begins the film has the fluid's own ink, and so all that a hand has drawn as well)
@@ -934,7 +935,7 @@ export function createTurnGL({ gl, program, createFbo }) {
     const ways = way.w2 ? [way.w1, way.w2] : [way.w1];
     ring.readWinds(ways);
     const walk = walkOf(ctx, domain, ball, ways);
-    inTwoGoes(gl, ctx, into, programs.get('layerFree'), programs.get('layer'), (u) => tellLayer(u, turn, domain, ball, into, walk, way, isCaught, mine));
+    inTwoGoes(gl, ctx, into, freeFor('layer'), programFor('layer', ball), (u) => tellLayer(u, turn, domain, ball, into, walk, way, isCaught, mine));
   }
   /** What a program of the layers is told. */
   function tellLayer(u, turn, domain, ball, into, walk, { w1, w2, much }, isCaught, mine) {
@@ -987,7 +988,7 @@ export function createTurnGL({ gl, program, createFbo }) {
   }
   /** The picture of a flat or a hyperbolic piece, of its two layers. */
   function overPiece(ctx, domain, { own: its, stars, shine }) {
-    const { prog, u } = programs.get('show'), out = pieceFbo;
+    const { prog, u } = programFor('show'), out = pieceFbo;
     gl.useProgram(prog);
     say.uniform1i(u.uOwn, its.attach(0));
     setMeeting(u, 1);

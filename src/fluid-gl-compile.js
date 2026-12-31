@@ -116,7 +116,7 @@ const coreList = () => [
 
 const named = (head, parts) => Object.values(parts).map((name) => `${head}.${name}`);
 /** Those of the pressure's far part, on a flat and on a hyperbolic piece; and those of time that runs backwards, on either. */
-const FAR = Object.fromEntries(Object.entries(FAR_ON).map(([kind, parts]) => [kind, named('far', parts)])), FILM = named('turn', TURN_ON), SLIDE = Object.keys(SLIDE_PROGRAMS).map((name) => `slide.${name}`);
+const FAR = Object.fromEntries(Object.entries(FAR_ON).map(([kind, parts]) => [kind, named('far', parts)])), FILM = Object.fromEntries(Object.entries(TURN_ON).map(([kind, parts]) => [kind, named('turn', parts)])), SLIDE = Object.keys(SLIDE_PROGRAMS).map((name) => `slide.${name}`);
 
 const typeOf = (d) => (d?.frieze ? 'frieze' : d?.rosette ? 'rosette' : 'wallpaper');
 
@@ -133,7 +133,7 @@ function alsoFor(d, chart, far) {
     ...(bent !== 'plane' ? ['chart.shut'] : []), ...(sphere ? ['chart.up'] : []),
     ...(sphere && flag('fluid.riemannSheet') ? ['chart.bake', 'chart.read', 'chart.span', 'chart.sum'] : []),
     ...(hold ? ['hold.flat'] : []), ...((hold || turn) && H ? ['hold.table'] : []), ...(hold && H ? ['hold.plane'] : []),
-    ...(far && FAR[d?.kind] || []), ...(turn ? FILM : []),
+    ...(far && FAR[d?.kind] || []), ...(turn && FILM[d.kind] || []),
   ];
 }
 
@@ -173,7 +173,7 @@ export function installPrograms(ctx) {
     { key: 'hold.flat', when: canHold }, { key: 'hold.table', when: canHoldH }, { key: 'hold.plane', when: canHoldH },
     // (those of both kinds of piece: the first hyperbolic one after a flat one finds its own there)
     ...[...FAR.E, ...FAR.H].map((key) => ({ key, when: (d) => ctx.farOn && !!FAR[d?.kind] })),
-    ...FILM.map((key) => ({ key, when: hasTurn })),
+    ...[...new Set([...FILM.E, ...FILM.H])].map((key) => ({ key, when: (d) => hasTurn(d) && FILM[d.kind].includes(key) })),
   ];
   const notNow = (entry) => !!entry.when && !entry.when(ctx.currentDomain);
 
@@ -196,7 +196,7 @@ export function installPrograms(ctx) {
   const compile = (key) => compileBatch([specOf(key)])[0];
   const put = (key, p) => { programs[key] = isInk(key) ? bindInkBlock(ctx.gl, p) : p; };
   /** Whether it is still to be made: it may be there from another kind of piece (the film's layer is the ball's too). */
-  const lacks = (key) => !programs[key] && !refused.has(key);
+  const lacks = (key) => !programs[key] && !refused.has(key);     // (the layer not any more: since Thu 31 Dec 2026 each kind has its own, and shares `turn.keep`)
   /**
    * Whether one may be begun in this frame, which is then the one that is: a running picture begins no two, and none while the card links another in
    * its line, where they would add up to one long stand. A frame is counted as its picture is begun: `ahead`, 1 where a step asks, whose picture is

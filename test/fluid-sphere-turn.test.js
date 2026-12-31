@@ -791,7 +791,7 @@ test('a program that the card refuses the ball is no loss to a wallpaper that co
   made = true;
   assert.deepEqual(step(flat), { stuck: false, problem: false, kept: 1 }, 'and the film begins');
   assert.deepEqual(step(round), { stuck: true, problem: true, kept: 0 }, 'the ball has none still');
-  assert.ok(Object.values(TURN_ON).every((name) => asked.has(name)));
+  assert.ok(Object.values(TURN_ON.E).every((name) => asked.has(name)));
   tcClear();
 });
 

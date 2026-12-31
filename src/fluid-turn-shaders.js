@@ -348,6 +348,10 @@ vec4 inkAbout(sampler2D t, vec2 u) { vec2 d = 0.1 / (uFine * uHalf), e = vec2(d.
 
 /** (No piece on which time turns round has sheets: tc-inks.js, canHaveSheets) */
 const NO_SHEETS = { uSheets: '0' };
+/** The kinds of piece, as the programs know them (uMode): the hyperbolic plane, a flat one, the ball's page. */
+export const KIND = Object.freeze({ H: 0, E: 1, S: 2 });
+/** What the name of a program of one kind of piece ends with: a flat one's has the plain name. */
+const OF = { H: 'H', E: '', S: 'S' };
 /**
  * The programs of time that runs backwards, by name, each with what it draws into (fluid-gl-warm.js), for the engine, which has the card make them
  * with those of the piece that turns time round, or in its idle time (fluid-gl-compile.js, LAZY_WARM_LIST). A piece needs seven, TURN_ON on one that is
@@ -355,31 +359,36 @@ const NO_SHEETS = { uSheets: '0' };
  */
 const program = (fs, into, facts = null) => Object.freeze([QUAD_VS, withFacts(fs, { ...NO_SHEETS, ...facts }), Object.freeze({ into })]);
 /** The two programs by which a picture of the walk is made: the one for the places that no mouth comes near, and the whole one (leaving). */
-const free = (fs) => program(leaving(fs), 'left', { uFree: '1' }), whole = (fs) => program(fs, 'left', { uFree: '0' });
+const free = (fs, of) => program(leaving(fs), 'left', { ...of, uFree: '1' }), whole = (fs, of) => program(fs, 'left', { ...of, uFree: '0' });
+/**
+ * Those that have a word for each kind of piece, for one kind: that is written into their text (gl-utils.js, withFacts). A piece is of one, and what a program has in it the card has to build, whether it is ever asked for or not. The four of the walk took a T4 whose driver
+ * had kept nothing 4.3 to 4.8 s with all three kinds in each, and take it 2.7 to 3.6 with one (Thu 31 Dec 2026; until a picture was made in two goes there were two, of 2.1 to 2.5 s, and the solve of a first visit waits for these).
+ */
+function ofKind(kind) {
+  const of = { uMode: String(KIND[kind]) }, all = {
+    grow: whole(TURN_GROW_FS, of), growFree: free(TURN_GROW_FS, of), layer: whole(TURN_LAYER_FS, of), layerFree: free(TURN_LAYER_FS, of), near: program(TURN_NEAR_FS, 'dye', of),
+    ...(kind !== 'S' && { wind: program(TURN_WIND_FS, 'vel', of), show: program(TURN_SHOW_FS, 'dye', of) }),
+  };
+  return Object.fromEntries(Object.entries(all).map(([name, its]) => [name + OF[kind], its]));
+}
 export const TURN_PROGRAMS = Object.freeze({
   shot: program(TURN_SHOT_FS, 'dye vel'),
-  grow: whole(TURN_GROW_FS),
-  growFree: free(TURN_GROW_FS),
   keep: program(TURN_KEEP_FS, 'shown'),
-  wind: program(TURN_WIND_FS, 'vel'),
-  layer: whole(TURN_LAYER_FS),
-  layerFree: free(TURN_LAYER_FS),
-  near: program(TURN_NEAR_FS, 'dye'),
-  show: program(TURN_SHOW_FS, 'dye'),
-  pageHome: program(TURN_HOME_FS, 'dye'),
+  pageHome: program(TURN_HOME_FS, 'dye', { uMode: String(KIND.S) }),
   pageShot: program(TURN_PAGE_SHOT_FS, 'dye vel'),
   // (for passes of one, three and six faces of the ball: the card and the flags say which)
   ...Object.fromEntries([1, 3, 6].flatMap((w) => [
     [`ballWind${w}`, program(buildFaceShader(TURN_WIND_S_SPEC, w), `faces${w}`)],
     [`ballShow${w}`, program(buildFaceShader(TURN_SHOW_S_SPEC, w), `faces${w}`)],
   ])),
+  ...ofKind('S'), ...ofKind('H'), ...ofKind('E'),
 });
-/** What is drawn with, by its part in it: a picture for the ring, the film's own ink and a picture of that, the wind, which mouths are near, the two layers, the picture that is shown. */
-export const TURN_ON = Object.freeze({ shot: 'shot', grow: 'grow', keep: 'keep', wind: 'wind', near: 'near', layer: 'layer', show: 'show' });
+/** What is drawn with on a flat and on a hyperbolic piece, by its part in it: a picture for the ring, the film's own ink and a picture of that, the wind, which mouths are near, the two layers, the picture that is shown. */
+export const TURN_ON = Object.freeze(Object.fromEntries(['E', 'H'].map((kind) => [kind, Object.freeze(Object.fromEntries(['shot', 'grow', 'keep', 'wind', 'near', 'layer', 'show'].map((part) => [part, part + OF[kind] in TURN_PROGRAMS ? part + OF[kind] : part])))])));
 /** The same on the ball, where a pass writes `flowW` faces of the flow, or `inkW` of the ink; and `home`, by which its page's places come home. */
-export const turnOnBall = (flowW, inkW) => ({ shot: 'pageShot', grow: 'grow', keep: 'keep', wind: `ballWind${flowW}`, near: 'near', home: 'pageHome', layer: 'layer', show: `ballShow${inkW}` });
+export const turnOnBall = (flowW, inkW) => ({ shot: 'pageShot', grow: 'growS', keep: 'keep', wind: `ballWind${flowW}`, near: 'nearS', home: 'pageHome', layer: 'layerS', show: `ballShow${inkW}` });
 /**
- * Those that nobody waits for: the first goes of the two pictures that are made in two (leaving), on every kind of piece. They are asked for once the solve of a film is under way, and until they have come the whole program makes all of such a picture.
+ * Those that nobody waits for: the first goes of the two pictures that are made in two (leaving), on each kind of piece. They are asked for once the solve of a film is under way, and until they have come the whole program makes all of such a picture.
  * (With them among the others a ball that opens with a time reversal had its first picture, and any piece its solve, later by as long as a card takes to build them, 1.4 s on a T4 whose driver had kept nothing.)
  */
-export const TURN_FREE = Object.freeze(['growFree', 'layerFree']);
+export const TURN_FREE = Object.freeze(Object.fromEntries(Object.entries(OF).map(([kind, end]) => [kind, Object.freeze({ grow: 'growFree' + end, layer: 'layerFree' + end })])));
