@@ -31,6 +31,9 @@ export function createPageDisc({ page, ask, parts, dom: { $ } }) {
       const meter = parts.meters.getPanDrift(), sample = meter?.begin(page.view.m, parts.disc, source);
       const moved = parts.camera.movePattern(from, to, batch, anew, sample, false, source !== 'wheel');
       if (sample) meter.finish(sample, page.view.m, parts.disc, from, to, moved !== false);
+      // (→ false: what runs on by itself is over. The wall of a cusp let an eighth of each of its steps through, or refused Play's own after it, and Play, which finds its way out of there anew in each picture, went back as far: the picture shivered to and fro for up to two and a
+      // half seconds. Until Wed 30 Dec 2026)
+      return !(parts.camera.isAtCusp() && parts.play.getPlay()?.kind === 'go');
     },
     onTurn: (p, a, held = false) => {
       parts.meters.getSkipLog()?.recordAction('turn');

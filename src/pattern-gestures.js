@@ -369,6 +369,9 @@ export function attachPatternGestures(
   const SWIPE_STEER_PX = 52, SWIPE_COH_PX = 35, SWIPE_GAP_MS = 250, SWIPE_DECAY_PX = 120;
   let swipeSeq = 0;
   const swipeTrack = { seq: 0, kind: 'none', netX: 0, netY: 0, dirX: 0, dirY: 0, px: 0, dir: null, steering: false, at: -1e9 };
+  /** A swipe that a wall has refused, which way it went (x to the right, y up), and until when what comes the same way in one stream with it is taken for its coast, ms: a system plays one on for about so long. */
+  const PLAYS_ON = 1000;
+  let walled = null;
   const clearSwipeTrack = () => {
     swipeTrack.kind = 'none'; swipeTrack.netX = 0; swipeTrack.netY = 0;
     swipeTrack.dirX = 0; swipeTrack.dirY = 0; swipeTrack.px = 0;
@@ -1253,6 +1256,9 @@ export function attachPatternGestures(
     }
     swipeTrack.at = when;
     const mx = -dx, my = D.lockY ? 0 : dy, st = Math.hypot(mx, my);
+    // (fingers that go another way are heard at once)
+    if (walled && !(walled.seq === swipeTrack.seq && when < walled.until && mx * walled.x + my * walled.y > 0)) walled = null;
+    if (walled) return;
     if (st > 0) {
       swipeTrack.px += st;
       swipeTrack.netX += mx;
@@ -1641,10 +1647,8 @@ export function attachPatternGestures(
       if (sd > 12) { sx *= 12 / sd; sy *= 12 / sd; }
       const freshReset = !!run.anew;
       run.anew = false;
-      if ((sx || sy) && !stepAnchoredHyp(D.chart, ax, ay, sx, sy, freshReset, freshReset, src)) {
-        run.vx *= 0.25; run.vy *= 0.25;
-        if (Math.hypot(run.vx, run.vy) < RUN_END * 4) return endRun();
-      }
+      // (one that a wall refuses is over, as a zoom's is: page-disc.js, onPan)
+      if ((sx || sy) && !stepAnchoredHyp(D.chart, ax, ay, sx, sy, freshReset, freshReset, src)) return endRun();
     } else if (D.kind === 'S' || (D.kind === 'E' && asBall(D.euclidChart))) {
       const isE = D.kind === 'E', Gs = isE ? getEuclidGeom() : getSphereGeom();
       const stepPxX = run.vx * far, stepPxY = run.vy * far;
@@ -1973,7 +1977,12 @@ export function attachPatternGestures(
       if (sx || sy) {
         const wasFresh = way.fresh;
         way.fresh = false;
-        stepAnchoredHyp(wheelChart, ax, ay, sx, sy, way.straight, wasFresh, 'wheel');
+        // (one that a wall refuses is over, and what the system plays on of it is not heard: swipe)
+        if (!stepAnchoredHyp(wheelChart, ax, ay, sx, sy, way.straight, wasFresh, 'wheel')) {
+          walled = { seq: swipeTrack.seq, until: swipeTrack.at + PLAYS_ON, x: sx, y: sy };
+          wheeling = false; clearPan(); wPrev = 0; onPanEnd();
+          return false;
+        }
       }
     } else if ((wheelKind === 'S' && !isSheetChart(wheelChart)) || (wheelKind === 'E' && asBall(wheelChart))) {
       if (sx || sy) {
@@ -2013,7 +2022,7 @@ export function attachPatternGestures(
     wheeling = false; resetWheelCadence(); clearPan(); wBurst.hardReset(); wPrev = 0;
     if (but !== 'zoom') { dropZoom(); zBurst.hardReset(); zoomWall = 0; }
     clearTurn(); clearTimeout(shiftRest);
-    resetSoftDrag(); resetTwinCadence(); clearSwipeTrack();
+    resetSoftDrag(); resetTwinCadence(); clearSwipeTrack(); walled = null;
     if (twin) { twin.mask = 0; twin.solo = 0; }
     gReset(); gTurnBurst.hardReset(); gest.turn = 0; gest.made = false; gest.over = false;
     wayEnds();

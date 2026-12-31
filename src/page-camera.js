@@ -331,6 +331,12 @@ export function createPageCamera({ page, ask, parts }) {
    *   held     the point is under a finger or a mouse, or was as that let go. (Two fingers on a trackpad hold none)
    */
   function movePattern(from, to, batch = false, anew = false, sample = null, anchor = false, held = true) {
+    const m = page.view.m, was = cuts, isJustCut = m.kind === 'H' && performance.now() - cutAt < JUST, deep = isJustCut && cuspDepth(m);
+    const moved = slidePattern(from, to, batch, anew, sample, anchor, held);
+    isPressing = cuts > was || (isJustCut && cuspDepth(m) >= deep);
+    return moved;
+  }
+  function slidePattern(from, to, batch, anew, sample, anchor, held) {
     const kind = page.view.m.kind;
     if (kind === 'B') return;
     page.hand.probedSlideId = null;
@@ -401,12 +407,17 @@ export function createPageCamera({ page, ask, parts }) {
       disc.carry(inv(S));
     };
   }
-  /** Is the middle deeper in a cusp or a funnel than this step may take it, and deeper than it was? */
+  /** Of what the middle is deeper in than this step may take it, and deeper than it was: a 'cusp', a 'funnel', or nothing, ''. */
   function tooDeep(step, cuspWas, funnelWas) {
     const m = page.view.m, cuspMax = step.allowExcursion || chartKind() === 'uhp' ? CUSP_DEPTH_MAX_UHP : CUSP_DEPTH_MAX;
     const funnelMax = step.allowExcursion ? CUSP_DEPTH_MAX_UHP : FUNNEL_DEPTH_MAX;
-    return cuspDepth(m) > Math.max(cuspMax, cuspWas) + 1e-9 || funnelDepth(m) > Math.max(funnelMax, funnelWas) + 1e-9;
+    return cuspDepth(m) > Math.max(cuspMax, cuspWas) + 1e-9 ? 'cusp' : funnelDepth(m) > Math.max(funnelMax, funnelWas) + 1e-9 ? 'funnel' : '';
   }
+  /**
+   * How often the wall of a cusp has cut a step short, a hand's, a run's or Play's, and when it did so last, ms; and whether the last slide of a hand, or of what that threw, presses on against it: its own step was cut, or one within the last two pictures (JUST, ms), and it does not lead out again.
+   */
+  const JUST = 50;
+  let cuts = 0, cutAt = -1e9, isPressing = false;
   /** On the band: how far its line lies under the middle now, or that it has to be looked up again. */
   function followBand(step, S) {
     if (step.depthAt) page.view.bandDepth = step.depthAt(step.frac || 1);
@@ -451,8 +462,10 @@ export function createPageCamera({ page, ask, parts }) {
     if (sample) sample.after = m.geo.M?.[sample.root];
     if (!standing()) { takeBack(S); return false; }
     // (or farther than a hand may go on what Unfold has laid open: until Fri 25 Dec 2026 a finger that went round by the disc's rim took all digits from the numbers)
-    if (tooDeep(step, cuspWas, funnelWas) || parts.openHand.isTooFar(S)) {
+    const deep = tooDeep(step, cuspWas, funnelWas);
+    if (deep || parts.openHand.isTooFar(S)) {
       takeBack(S);
+      if (deep === 'cusp') { cuts++; cutAt = performance.now(); }
       if (sample) sample.excluded = true; // Depth limit deliberately shortens this motion.
       return halved < 3 && moveStep(halfOf(step), halved + 1, batch);
     }
@@ -817,5 +830,5 @@ export function createPageCamera({ page, ask, parts }) {
     return page.view.patZoom;
   }
 
-  return { clocksCam, clocksCamAnew, standAnew, fenceFlat, movePattern, movePlane, turnPattern, moveStep, carryBy, placeAt, movePlace, applyDeepShift, standInPane, zoomPattern, zoomEnd, setZoom };
+  return { clocksCam, clocksCamAnew, standAnew, fenceFlat, movePattern, isAtCusp: () => isPressing, movePlane, turnPattern, moveStep, carryBy, placeAt, movePlace, applyDeepShift, standInPane, zoomPattern, zoomEnd, setZoom };
 }
