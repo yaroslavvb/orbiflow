@@ -12,6 +12,9 @@
 //   - A press opens the board: a tile for the page's own figure and one for every other drawing, each a small picture
 //     of it and its name. A tile puts its drawing in front at once, and the board stays, so that two can be compared;
 //     the tile of the drawing in front, or a tap anywhere else, puts it away (a drag does not: it turns the drawing).
+//     It lies over the picture, by its key. Where the picture is too narrow for a drawing beside it, on a phone and on a
+//     tablet held upright, it stands under the bar of keys, as the lists of the prints and of the views do there, and the
+//     drawing is whole over it: from 28 to 30 Dec 2026 it lay over all of what had just been chosen on a phone.
 //   - A drawing that is not the surface itself but made of copies of it has a star: on its tile, on the key, and a
 //     large one beside the key while it is in front. The star tells what it is (surface-views.js, exceptionOf).
 //   - A choice holds for its surface while the page is open, and the address says it (`sv`).
@@ -34,7 +37,7 @@ import { isPainted, placesOf, wornShape, wornUnderScissors } from './skin-sheet.
 import { runsOn } from './print-kinds.js';
 import { skinPrint } from './skin-print.js';
 import { createSurfacePics } from './surface-view-pics.js';
-import { dismissOutside } from './float-place.js';
+import { boxOf, dismissOutside, footOf } from './float-place.js';
 import { focusQuiet, walkList } from './pop-card.js';
 import { chosenIn } from './view-list.js';
 import { registerApi } from './api.js';
@@ -43,6 +46,14 @@ import { nowMs } from './browser.js';
 import { printedNow, wordOf } from './body-figure.js';
 
 const KEY_PX = 26, TILE_PX = 64;
+/**
+ * Has the picture, `wide` by `high` px of it clear, room for a drawing and the board beside one another? The board is so wide with its margin (page.css, .sv-board), a drawing nearly as large as the picture lets it be, and the board may
+ * lie over so much of its width.
+ */
+const BOARD = 386, COVERS = 0.4;
+export const hasBothBeside = (wide, high) => { const r = 0.44 * Math.min(wide, high); return BOARD - (wide / 2 - r) <= COVERS * 2 * r; };
+/** The board has one row of tiles under the bar at the least, px; and where there is room for no more than that the tiles are smaller (page.css, data-low), so that the next row is seen to begin. */
+const ROW = 104, LOW = 150;
 /** The page's own figure is made for its small picture in steps of so many ms, and for the key from so long after the surface has come. */
 const STEP = 6, WAITS = 400;
 /** Is the surface cut as it opens: by the same curves at the same Lengths and Twists, and with none of them shown that was not? (A cut of his own may be a curve that the surface had already and did not show.) */
@@ -54,7 +65,7 @@ const BEAD_ROOM = 0.02;
 const homeOf = (m) => figureOf(m)?.home ?? m;
 
 export function createSurfaceViews(deps) {
-  const { key, board, star = null, stage, getModel, figureOnly, inSight = () => true, foremost = () => '', redraw, changed, asCut = (pose) => pose, worked = () => false, bare = () => false, scissors = () => false, putAway = () => {}, aside = () => figureOnly() || !!foremost(), closes = () => {}, swapped = () => {}, record = () => {}, closeOthers = () => {}, maker = createMaker({ onMade: (id, fine) => cameIn(id, fine) }) } = deps;
+  const { key, board, star = null, stage, getModel, figureOnly, inSight = () => true, foremost = () => '', redraw, changed, asCut = (pose) => pose, worked = () => false, bare = () => false, scissors = () => false, putAway = () => {}, aside = () => figureOnly() || !!foremost(), closes = () => {}, swapped = () => {}, record = () => {}, closeOthers = () => {}, bar = null, room = () => null, maker = createMaker({ onMade: (id, fine) => cameIn(id, fine) }) } = deps;
   const chosen = new Map();                 // the drawing chosen for each surface (its key: surface-views.js); none: the figure
   const poses = new Map();
   let open = false, shown = '', shownCoat = '', selected = '', keyFor = '', boardFor = '', work = 0;
@@ -217,10 +228,22 @@ export function createSurfaceViews(deps) {
     for (const b of board.children) { const on = b.dataset.sv === id; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; }
   }
 
+  const overPicture = board?.parentElement;
+  /** The board is put where it leaves the drawing in sight: over the picture beside it, or under the bar, as tall as the window has room there. */
+  function place() {
+    if (!open || !bar) return;
+    const clear = room(), under = window.innerHeight - footOf(document) - boxOf(bar).b - 14, isUnder = !!clear && !hasBothBeside(...clear) && under >= ROW, at = isUnder ? bar.parentElement : overPicture;
+    if (board.parentElement !== at) at.append(board);
+    board.style.maxHeight = isUnder ? `${Math.floor(under)}px` : '';
+    if (isUnder && under < LOW) board.dataset.low = '1'; else delete board.dataset.low;
+  }
+  if (typeof window !== 'undefined') window.addEventListener('resize', place, { passive: true });
+
   function openBoard() {
     if (!key || !board || open || key.hidden) return;
     closeOthers();
     open = true; boardFor = '';
+    place();
     board.hidden = false;
     key.setAttribute('aria-expanded', 'true');
     syncBoard();
@@ -417,7 +440,7 @@ export function createPageSurfaceViews({ page, parts, dom: { $ } }) {
     return beaded.get(p);
   }
   return createSurfaceViews({
-    key: $('sv-key'), board: $('sv-board'), star: $('sv-star'), stage: parts.stage, inSight: () => parts.layout.shown3(), getModel: () => page.view.m, asCut: (p) => besideBeads(parts.body.pose(p)),
+    key: $('sv-key'), board: $('sv-board'), bar: $('print-pick')?.closest('.win-bar'), room: () => { const { openAspect } = parts.stage.camera?.() ?? {}, { height } = parts.layout.frontPane() ?? {}; return openAspect > 0 ? [openAspect * height, height] : null; }, star: $('sv-star'), stage: parts.stage, inSight: () => parts.layout.shown3(), getModel: () => page.view.m, asCut: (p) => besideBeads(parts.body.pose(p)),
     figureOnly,
     scissors: () => page.layout.decomposing, putAway: () => parts.layout.setDecompose(false),
     aside: () => !!page.figure.guestFrame || !!page.figure.guestFigure || !!guests.zipNow()?.shows() || !!guests.unfNow(),

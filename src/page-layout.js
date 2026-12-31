@@ -94,7 +94,7 @@ export function createPageLayout({ page, ask: { paintingTorus }, parts, dom }) {
     parts.cuts.ensureGeoFresh();
     if (!workEl || (tab !== 'pattern' && tab !== 'surface')) return;
     page.layout.tabForBad = false;
-    if (tab !== 'surface') parts.guests.closeGuests(true);
+    if (tab !== 'surface') { parts.guests.closeGuests(true); parts.surfaceViews?.close(false); }
     if (tab === 'surface') { parts.printMenu.closePrintMenu(false); if (!both()) { parts.popups.closeViewsNote(false); parts.timeColor.tcDialog.close(false); } }
     const prevTab = page.layout.mainTab;
     const big = tab === 'pattern' ? stage2 : stage3El, small = tab === 'pattern' ? stage3El : stage2;
