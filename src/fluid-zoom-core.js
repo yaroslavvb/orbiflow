@@ -212,8 +212,8 @@ const STANDS = 1e-4;
 const WORTH = 1.06, ENOUGH = 1.01;
 /** Nine places from one end of the view to the other, but for a thirtieth of it at each. (To the very ends a window over a disc beside the controls gained a third less by all this) */
 const ACROSS = Array.from({ length: 9 }, (_, i) => 0.03 + (0.94 * i) / 8);
-/** How wide a window has to be to have all of the view in it: `sideAt(s, t)` tells it of the place that lies so far across the view and so far down, in parts of it (0 where a window is of no use). */
-export const sideOfView = (sideAt) => Math.max(...ACROSS.flatMap((s) => ACROSS.map((t) => sideAt(s, t))));
+/** How wide a window has to be to have all of the view in it, but for so many of those 81 places: `sideAt(s, t)` tells it of the place that lies so far across the view and so far down, in parts of it (0 where a window is of no use). */
+export const sideOfView = (sideAt, but = 0) => ACROSS.flatMap((s) => ACROSS.map((t) => sideAt(s, t))).sort((a, b) => b - a)[but];
 
 /**
  * The side of a window, or of its texel, in a picture: `sideFor(snap, want, held, view, need)`, in the place of the window's own steps, `snap(want, held)`.
@@ -227,8 +227,8 @@ export const sideOfView = (sideAt) => Math.max(...ACROSS.flatMap((s) => ACROSS.m
  *   view               the frame that asks: its zoom, its pane (W, H), its chart, whether two fingers have hold of it (`pinched`: a pinch that has only paused is not over), and whether it plays. None: no rest is told, and the side goes by the steps alone.
  *   need()             the side by which the window has all of the view in it, sharp to its ends (sideOfView): asked at a rest alone. Mostly it is the wish or a little less, for a wish has something to spare, and a side that is no smaller holds the view still. Where it is more, the wish leaves the ends
  *                      of the view out: over a disc that stands aside, beside the open controls say, a link's window has the middle four fifths of the pane, on Riemann's sphere less, and on a laptop over a piece of many walls no more than the middle of the disc. The wider window of
- *                      a zoom had most of the rest too, and one as fine as a link's gave that up, sharp until then, to ink three times as coarse, in one picture. So at a rest it is laid no finer than so that it has them, but for those
- *                      at which the piece's own ink is at least half as fine as the window's (fluid-child-plan.js, wholeSide)
+ *                      a zoom had most of the rest too, and one as fine as a link's gave that up, sharp until then, to ink three times as coarse, in one picture. So at a rest it is laid no finer than so that it has them, but in the hyperbolic
+ *                      plane for a twentieth of the pane (fluid-display-hyp-child.js, sideToKeep)
  *
  * A window that is kept as it is for a while, under a fast motion say, does not ask in those pictures, or asks with a view that is `pinched`, or the one picture in which its side is another would pass it by. `st.isRest` says of the side given last whether a rest made it another.
  * (All three windows have their state from createZoomState, and with it this: the ball's takes it as `sideFor(snapSphereSpan, wantHalfR, sameDomain ? curHalfR : 0, view)`, with its `need` where its plan leaves some of the view out, and is handed the view with all else that it is told, by

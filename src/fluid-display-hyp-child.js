@@ -6,11 +6,12 @@ import { isStripGeom } from './strip-chart.js';
 import { goesByLine } from './radial-chart.js';
 import { ownScale, windowRound } from './fluid-ring-round.js';
 import { flag } from './flags.js';
-import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv, apply as hypApply } from './hyp.js';
+import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv, apply as hypApply, toDisc as hypToDisc } from './hyp.js';
 import { CHILD_PPT_THRESHOLD } from './fluid-quality.js';
-import { computeHypChildPlan, discDetailRadius, halfPlaneOf, HYP_WIN_OPAQUE, reachInWindow, wholeBy, wholeSide, winResAtOne, WIN_PX } from './fluid-child-plan.js';
+import { computeHypChildPlan, discDetailRadius, halfPlaneOf, HYP_WIN_OPAQUE, reachInWindow, visibleDisc, winResAtOne, WIN_PX } from './fluid-child-plan.js';
 import { WIN_BAND, WIN_DISC, freshWindow } from './fluid-hyp-window.js';
-import { computeViewportPptGrid, windowGain } from './fluid-ppt.js';
+import { computeViewportPptGrid, pieceInkAt, windowGain } from './fluid-ppt.js';
+import { sideOfView } from './fluid-zoom-core.js';
 import * as plan from './plan-fluid-render.js';
 import { isMostInk } from './plan-surface.js';
 import { hypZoomDyeRes } from './plan-fluid-parts.js';
@@ -86,8 +87,7 @@ function placeUhpWindow(ctx, frame) {
     if (m > maxCoord) maxCoord = m;
   }
   const wantHalfR = Math.max(0.015, Math.min(0.92, maxCoord * (tallOrSquare ? 1.12 : 1.08)));
-  // (0.822 of a window is whole here: fluid-child-plan.js, measureReach)
-  return { C, Cinv, wantHalfR, vCenter, whole: (sideOf, held, finest) => wholeSide(G, { left: 0, right: W, top: 0, bottom: H }, Cinv, 2 * scaleMax(G, hypApply(C, [0, 0, 1])), sideOf, finest, 0.822) };
+  return { C, Cinv, wantHalfR, vCenter, leaves: true };
 }
 
 /** The two halves of the window's sides, where it has two (null: a square of the disc), no longer in the disc than the reach that it is given. */
@@ -124,7 +124,7 @@ const FARTHEST = 0.92, ROOM = 0.19;
 function holdAll(plan, within, room = 0) {
   if ((plan.winMode || WIN_DISC) !== WIN_DISC || !plan.winHalf) return;
   plan.winHalf = plan.winHalf.map((half, k) => Math.min(FARTHEST, Math.max(half, within[k] / HYP_WIN_OPAQUE, within[k] + room)));
-  plan.wantHalfR = Math.max(plan.wantHalfR, ...plan.winHalf); plan.whole = null;
+  plan.wantHalfR = Math.max(plan.wantHalfR, ...plan.winHalf); plan.leaves = false;
 }
 
 /**
@@ -163,8 +163,8 @@ function askHypWindow(ctx, frame, M, hypPlan, parentGridH, lowTierH, hypWasActiv
   const { isUhpH, highCuspTabletUhp, enterPptH, stayPptH, centerDetail, fineDesk } = plan.hypChildEnterPpt(frame.devNow, sPpt, hypChildEnterPptOut);
   if (centerDetail) {
     const reach = discDetailRadius(G, wholeDpr, 1280);
-    // (where a zoom rests such a window gives up nothing of the pane that it has: as ooo opens on his laptop it goes to .71 of the disc, and cut to its middle in one picture at one and a half times it left a ring of the pane to the piece's own ink, 2.9 px of the screen to a texel for 2.0, so that the middle had 1.5 for 1.7)
-    if (reach < wantHalfR) hypPlan.whole ??= wholeBy(hypPlan.winHalf || [wantHalfR, wantHalfR]);
+    // (where a zoom rests such a window keeps the pane that it has: as ooo opens on his laptop it goes to .71 of the disc, and cut to its middle in one picture at one and a half times it left a ring of the pane to the piece's own ink, 2.9 px of the screen to a texel for 2.0, so that the middle had 1.5 for 1.7)
+    if (reach < wantHalfR) hypPlan.leaves = true;
     wantHalfR = Math.min(wantHalfR, reach);
   }
   // At modest zoom on a dense screen the 1536² dye window can spend
@@ -194,6 +194,25 @@ function askHypWindow(ctx, frame, M, hypPlan, parentGridH, lowTierH, hypWasActiv
     if (ctx.windowHasAll) { holdAll(hypPlan, ctx.wornWithin, ROOM); wantHalfR = Math.max(wantHalfR, hypPlan.wantHalfR); }
   }
   return wantHalfR;
+}
+
+/**
+ * The side of a texel by which the window keeps what it has of the pane but for a twentieth of it, asked where a zoom rests (fluid-zoom-core.js, createSide): for one whose plan leaves the ends of the pane out (`leaves`: over a disc that stands aside, over the half-plane, or cut to the
+ * pane's middle). `sideOf` tells that side of a window with such halves, and `held` is the one that it has. A place of the pane counts where the piece's own ink is soft on the screen, and a quarter coarser than the window's. For all of them the middle was a tenth coarser, and as fine as a
+ * link's the window gave up to a third of the pane to ink twice as coarse, in the one picture of the rest (3333 on the iPad, and ff on the Pixel 10; Thu 31 Dec 2026).
+ */
+const SOFT = 1.65, COARSER = 1.25, FEW = 4;
+function sideToKeep(ctx, frame, M, { Cinv, feather = 0.085 }, sideOf, held) {
+  const { W, H, G, wholeDpr } = frame, crop = G.chartId === UHP_ID ? { left: 0, right: W, top: 0, bottom: H } : visibleDisc(G, W, H);
+  if (!crop) return 0;
+  // (it is to have a place whole, and what lies within the middle of its fading edge it has now)
+  const whole = 1 - 2 * (0.004 + feather), most = (held * (whole + feather)) / whole, inkAt = pieceInkAt(ctx.currentDomain, { G, M, dpr: wholeDpr, dyeRes: ctx.DYE_RES, maxFoldSteps: ctx.MAX_FOLD_STEPS });
+  return sideOfView((s, t) => {
+    const x = crop.left + s * (crop.right - crop.left), y = crop.top + t * (crop.bottom - crop.top), ink = inkAt(x, y), at = ink > SOFT && unprojectHyp(G, x, y);
+    if (!at) return 0;
+    const [u, v] = hypToDisc(hypApply(Cinv, at.p)), side = sideOf([Math.abs(u) / whole, Math.abs(v) / whole]), own = (2 * side * scaleMax(G, at.p) * wholeDpr) / (1 - u * u - v * v);
+    return side <= most && ink > COARSER * own ? side : 0;
+  }, FEW);
 }
 
 const hypSyncOut = { hypPlan: null, parentGridH: null, hypChildOn: false };
@@ -245,7 +264,7 @@ export function syncHyperbolicChild(ctx, frame, M, lowTierH) {
       enterPpt: syncEnterPptH, exitPpt: syncExitPptH, isUhp: hypChildEnterPptOut.isUhpH, isBand: G.chartId === BAND_ID, aside: hypPlan.aside ?? hypPlan.C[8] > 1,
       winMode,
       winCenter: hypPlan.winCenter || null,
-      winHalf: halvesOf(hypPlan, wantHalfR), whole: hypPlan.whole || null,
+      winHalf: halvesOf(hypPlan, wantHalfR), keeps: hypPlan.leaves ? (sideOf, held) => sideToKeep(ctx, frame, M, hypPlan, sideOf, held) : null,
       feather: hypPlan.feather || 0.085,
       unitPx: projectInto(G, [hypPlan.C[2], hypPlan.C[5], hypPlan.C[8]], middle)[2],
       wantRes: winResAtOne(G, W, H, wantHalfR, frame.wholeDpr, hypPlan.round),

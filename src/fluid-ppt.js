@@ -474,6 +474,12 @@ function hypPptGrid(domain, chart, opts) {
   return grid;
 }
 
+/** How many px of the screen a texel of the piece's own ink takes at a place (sx, sy) of that picture: what hypPptGrid tells of its own places. 0: there is no picture. */
+export function pieceInkAt(domain, { G, M = null, dpr = 1, dyeRes, maxFoldSteps = 24 }) {
+  const half = domain?.domHalf || [0.96, 0.96], texel = (2 * Math.max(half[0], half[1])) / dyeRes, walls = Array.isArray(domain?.walls) ? domain.walls : null, own = ownScale(domain, G);
+  return (sx, sy) => (sampleHyperbolicPptAt(sx, sy, G, M, walls, maxFoldSteps, texel, null, null, own) ?? 0) * dpr;
+}
+
 /**
  * How many px a texel of a piece's ink takes at the most in a picture W by H of the hyperbolic plane, `res` of them over a box `half` disc
  * units to either side of its middle: a texel of that middle, where the chart shows the plane largest, upwards or to the side. Out in the
