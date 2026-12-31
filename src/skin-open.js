@@ -33,6 +33,7 @@ import { buildUnfold } from './unfold.js';
 import { isOpenKey } from './unfold-open.js';
 import { modelOfEuclid } from './euclid-model.js';
 import { FRIEZE_STRIP_SCALE, ROSETTE_CELL, ROSETTE_VIEW } from './euclid-rosette.js';
+import { bendFor } from './strip-bend.js';
 
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], less = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); };
@@ -120,17 +121,6 @@ export function openScene(key) {
 
 /** Of each strip: where in a period the middle of its paper lies, and has it one end only? */
 const STRIPS = { ii: [0, false], ix: [0, false], '*ii': [1 / 4, false], '2*i': [1 / 8, false], 'i*': [0, true], '22i': [1 / 4, true], '*22i': [1 / 4, true] };
-/** The way across may bend so much: at 2 the print is six times as narrow at the figure's end as it would be on its middle line, and drawn out by a half there on ∞∞. */
-const BEND = 2;
-/** The c for which c / sinh c is k: how much a way of `1 / k` times its own length has to bend that it begins as it is. */
-function bendFor(k) {
-  if (k >= 1) return 0;
-  let lo = 0, hi = BEND;
-  if (hi / Math.sinh(hi) >= k) return hi;
-  for (let i = 0; i < 40; i++) { const c = (lo + hi) / 2; if (c / Math.sinh(c) > k) lo = c; else hi = c; }
-  return lo;
-}
-
 /**
  * The paper of 2∗∞ lies on the figure as a fan about the cone point (unfold-open.js, fanWorld), and its mirror runs round the near end. So a line straight across the paper lies on the figure behind itself at the mirror, by as
  * much as the round is longer than the way straight through; and the print's far end, which is such a line, had its corners cut off. Here what is far from the round lies as far along the strip as it does along the figure.

@@ -877,13 +877,15 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     }
     told = null;
   }
+  /** How far along that line of sight from the eye the closed figure is first met. */
+  const meets = (way) => meetsFirst(cam.eye, way, { at: fig.pverts, stride: STRIDE / 4, corners: fig.pidx, n: fig.piSolid, balls: cachedBallDraws });
   /**
    * The place of the figure at (x, y) of the pane, in its own space: of its mesh, where that is what is seen. In a hole of it and close by its rim there is nothing, a figure that opens is bent on the card alone, and one under a sheet of paper is
    * not seen: there it is the place in the plane of the middle. null: out of the round frame that it is fitted into, and it comes nearer about its middle, as about a place far beside it a few taps would take it out of the pane.
    */
   function placeOn(x, y) {
     const { eye, f, tg, dist } = cam, way = rayAt(x, y, cam, rectW, rectH, FOV), at = (far) => way.map((v, i) => eye[i] + far * v);
-    const seen = veiled || (printed() && torusUnfold.t < 1) ? Infinity : meetsFirst(eye, way, { at: fig.pverts, stride: STRIDE / 4, corners: fig.pidx, n: fig.piSolid, balls: cachedBallDraws });
+    const seen = veiled || (printed() && torusUnfold.t < 1) ? Infinity : meets(way);
     if (seen < Infinity) return at(seen);
     const flat = at(dist / way.reduce((s, v, i) => s + v * f[i], 0));
     return Math.hypot(...flat.map((v, i) => v - tg[i])) < radius ? flat : null;
@@ -2022,7 +2024,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (!S.pose || !cam) return null;
     ensureSize();
     const labelBoxes = names.boxes(getRect);
-    return pickFeature(x, y, { pose: S.pose.named || S.pose, cam, rectW, rectH, fov: FOV, tubeLines: S.tubeLines, project, labelBoxes, touch: !!(opts && opts.touch) });
+    return pickFeature(x, y, { pose: S.pose.named || S.pose, cam, rectW, rectH, fov: FOV, tubeLines: S.tubeLines, project, labelBoxes, met: meets, touch: !!(opts && opts.touch) });
   };
 
   // ---- turning: drag, two fingers on a trackpad (sliding, and in Safari turning), pinch, a finger on the glass

@@ -116,11 +116,12 @@ export function cupOf(p, e) {
 /**
  * Where a tube's own points (its axis along z) stand in the world: { turn (a direction), put (a point) }. A tube with a
  * funnel has its middle at the height `mid` of its own, and leans by `lean` straight towards the eye at home: on the
- * picture it stands upright, and one sees into its mouth. Every other tube stands as it is.
+ * picture it stands upright, and one sees into its mouth. The strip of ∗∗ rolled up stands by three ways of its own, `ways`
+ * (page-surface-views.js). Every other tube stands as it is.
  */
 export function tubePlace(p) {
-  const { lean = 0, mid = 0 } = p.tube, cs = Math.cos(lean), sn = Math.sin(lean), ex = -Math.sin(HOME_EYE.az), ey = Math.cos(HOME_EYE.az);
-  const turn = lean ? ([x, y, z]) => { const f = x * ex + y * ey, d = f * cs + z * sn - f; return [x + d * ex, y + d * ey, z * cs - f * sn]; } : (q) => q;
+  const { lean = 0, mid = 0, ways = null } = p.tube, cs = Math.cos(lean), sn = Math.sin(lean), ex = -Math.sin(HOME_EYE.az), ey = Math.cos(HOME_EYE.az);
+  const turn = ways ? ([x, y, z]) => [0, 1, 2].map((k) => x * ways[0][k] + y * ways[1][k] + z * ways[2][k]) : lean ? ([x, y, z]) => { const f = x * ex + y * ey, d = f * cs + z * sn - f; return [x + d * ex, y + d * ey, z * cs - f * sn]; } : (q) => q;
   return { turn, put: (q) => add(p.c, turn([q[0], q[1], q[2] - mid])) };
 }
 

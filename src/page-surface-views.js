@@ -25,11 +25,13 @@
 //     drawing within a few pictures.
 // The page asks drawing() as it draws the Surface (page-draw3.js, draw3), and load() as it takes up a surface.
 
-import { featuresOf, sigOf } from './model.js';
+import { featuresOf, piecesOf, sigOf } from './model.js';
 import { figureOf, printedShape, movingShapes } from './printed-shapes.js';
 import { RENAMED, brokenName, drawingsOf, exceptionOf, figureName, surfaceKey as keyOfSurface } from './surface-views.js';
 import { createMaker } from './surface-maker.js';
 import { modelPose, posedAs } from './gl3-model.js';
+import { buildExtendedMesh } from './gl3-mesh.js';
+import { standing } from './gl3-printed.js';
 import { isPainted, placesOf, wornShape, wornUnderScissors } from './skin-sheet.js';
 import { runsOn } from './print-kinds.js';
 import { skinPrint } from './skin-print.js';
@@ -108,13 +110,30 @@ export function createSurfaceViews(deps) {
   const coat = () => { const id = worked() ? '' : printedShape(getModel()); return isPainted(id) ? id : ''; };
   /** ... and only while the print is on it. Unfold's sheet lies on the figure, whatever drawing it was opened from. */
   const coated = () => (bare() ? '' : coat());
+  /**
+   * The strip of ∗∗ rolled up is a drawing of its own, and no figure with ends: until Wed 30 Dec 2026 its two mirrors had no name there, and no tap meant them. They stand on it as on the tube that it is (end-spots.js), at the Length it has now. over: the
+   * pattern is seen turned over, and the lower rim is ∗₂
+   */
+  let rolled = null;
+  function withEnds(pose) {
+    const m = getModel(), over = m.st.view[0] * m.st.view[4] < m.st.view[1] * m.st.view[3], word = `${m.st.len}|${over}`;
+    if (rolled?.word !== word) {
+      const record = printedNow(m, null), [low, high] = record.brims, { r, u, e } = standing(record), a = low[0], b = low[low.length >> 1];
+      const tube = { variant: 'annulus', style: 'annulus', waistR: Math.hypot(a[0] - b[0], a[2] - b[2]) / 2, halfH: Math.abs(high[0][1]), corners: [], cones: [], ways: [r, e.map((v) => -v), u], over };
+      rolled = { word, named: solid({ pieces: [{ id: 0, shape: 'tube', c: [0, 0, 0], R: 0, ends: [], own: piecesOf(m)[0].own, tube }], tubes: [] }) };
+    }
+    if (rolled.pose?.model !== pose.model || rolled.of !== pose) { rolled.of = pose; rolled.pose = { ...pose, named: rolled.named }; }
+    return rolled.pose;
+  }
+  /** The bare figure in a painted one, for its names: what stands behind a sheet of it is not seen, as under Plain. (A ball hides by itself: gl3-names.js, labelCovered) */
+  const solid = (pose) => { let shade; return pose.pieces.some((p) => p.own?.length) ? { ...pose, shade: () => (shade ??= buildExtendedMesh(pose).shade) } : pose; };
   let paintedPose = null;
   /** The figure painted, where it stands: the same middle and the same frame. (named: the bare figure in it, which the marks of its cone points and corners stand by: gl3.js, paint) */
   function poseOfCoat(id) {
     // (one that is cut another way than it opens with stands where it stood before: the page's own shape is the same, page-body.js)
     const s = wornShape(homeOf(getModel()));
     if (!s) return null;
-    if (paintedPose?.sheet !== s.sheet) paintedPose = { sheet: s.sheet, pose: { ...posedAs(id, s.centre, s.radius), named: s.sheet.pose } };
+    if (paintedPose?.sheet !== s.sheet) paintedPose = { sheet: s.sheet, pose: { ...posedAs(id, s.centre, s.radius), named: solid(s.sheet.pose) } };
     return paintedPose.pose;
   }
   /**
@@ -302,7 +321,7 @@ export function createSurfaceViews(deps) {
     closes();
     syncKey();
     if (open) syncBoard();
-    return { pose: asCut(id ? poseOf(id) : painted ? poseOfCoat(painted) : null), anew };
+    return { pose: asCut(id ? (id === 'cylinder' ? withEnds(poseOf(id)) : poseOf(id)) : painted ? poseOfCoat(painted) : null), anew };
   }
 
   if (key && board) {

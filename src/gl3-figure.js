@@ -22,14 +22,18 @@ import { emitModel } from './gl3-model.js';
 import { SEAM } from './drawing-lines.js';
 import { emitPrintedHull, standing } from './gl3-printed.js';
 import { leftAt } from './rim.js';
+import { litLines } from './end-spots.js';
 import { layBare } from './body-tints.js';
 
 /** Half as thick as this the loop about two chosen ends is drawn, in radii of a figure that is cut: in the colour of what is chosen, which stands out from any print. */
 const LOOP = 0.015;
-/** The dash of a cut that runs along a mirror's side, in rails: so much of it is seen round the rail. */
+/** The dash of a cut that runs along a mirror's side, and the light of a mirror that is chosen, in rails: so much of it is seen round the rail. */
 const ROUND_RAIL = 1.15;
+/** Half as thick as this is the line that is lit where a chosen end has no rail: a cross-cap's, and that of an end that runs on for ever. */
+const LIT = 0.02;
 /** The line of a Twist is half as thick as this, and the beads on the rims are so large, on a handle and on a cut between two pieces, in radii of a figure that is cut: as large as on the bare one (tube, emitBall). */
 const TWIST_LINE = 0.0075, BEAD = 0.022, SMALL_BEAD = 0.016, BEAD_SECT = 12;
+const chosenAny = (deco) => !!deco.selected?.size;
 /** The most ends a ball can have (the balls' shader has room for as many). */
 export const MAXE = 48;
 
@@ -339,6 +343,13 @@ export function createFigureMesh() {
     all.forEach((b, i) => emitBead(onRims[i].at, b.r, b.col));
     return true;
   }
+  /** The ends that are chosen, lit where they run on the shape (end-spots.js). (A ball that is drawn bare is lit as it is drawn: emitBall; and a shape that is cut has its own light: body-lit.js) far: what of a painted figure runs on for ever, and fades */
+  function layLights({ named = null, pieces }, deco, th, far) {
+    for (const p of named?.pieces ?? pieces) {
+      if (!named && p.shape !== 'tube' && p.shape !== 'plate') continue;
+      for (const { on, lines } of chosenAny(deco) ? litLines(p) : []) if (chosen(deco, on)) for (const l of lines) extrudeCurve(G, l.points, l.closed, l.rail ? ROUND_RAIL * RAIL : LIT, th.hi || th.ink, 8, l.rail && far?.length ? l.points.map((q) => leftAt(far, q)) : null);
+    }
+  }
   /** A small ball, in the mesh. */
   function emitBead(c, r, col) {
     const { cs, sn } = sectorTable(BEAD_SECT), rows = BEAD_SECT / 2, base = pn, c4 = [col[0], col[1], col[2], 1];
@@ -386,6 +397,7 @@ export function createFigureMesh() {
     }
     const tubes = pose.tubes || [];
     for (const t of tubes) tube(t, deco, th, { cuff, coarse, many: tubes.length > 3, tubeLines });
+    layLights(pose, deco, th, printed?.ends);
     piSolid = pi;
     if (faint.length) { room(0, faint.length); pidx.set(faint, pi); pi += faint.length; }
   }

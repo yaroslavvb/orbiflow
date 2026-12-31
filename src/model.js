@@ -312,9 +312,16 @@ export function cutsOf(m) {
   return res;
 }
 
-/** Contract E 3D piece descriptors across all four geometries (ball | plate | tube). */
+/** The ends of a surface that are neither points nor bells nor handles': a mirror without corners, a cross-cap, an end that runs on for ever. */
+const LINES = new Set(['mirror', 'cross', 'end']), owned = new WeakMap();
+const ownEnds = (m) => { if (!owned.has(m.st)) owned.set(m.st, featuresOf(m).filter((x) => LINES.has(x.kind)).map(({ key, end, kind }) => ({ key, end, kind }))); return owned.get(m.st); };
+
+/** Contract E 3D piece descriptors across all four geometries (ball | plate | tube). A tube and a plate, which have no list of ends as a ball has, are told which of the surface's are their `own` (end-spots.js). */
 export function piecesOf(m) {
   if (m.kind === 'B') return piecesBad(m.st);
+  return piecesBy(m).map((p) => (p.shape === 'tube' || p.shape === 'plate' ? { ...p, own: ownEnds(m) } : p));
+}
+function piecesBy(m) {
   if (m.kind === 'S') return piecesSphere(m.st);
   if (m.kind === 'E') return m.euclid ? piecesEuclid(m.st) : piecesFlat(m.st);
 
