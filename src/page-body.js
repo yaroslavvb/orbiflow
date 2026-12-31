@@ -22,7 +22,7 @@ import { cushionSigns } from './body-signs.js';
 import { figureOf, giveFigure, homeShape, ownShape, printedShape } from './printed-shapes.js';
 import { whole } from './in-steps.js';
 import { nowMs } from './browser.js';
-import { afterPicture, reportErr, request } from './loop.js';
+import { afterPicture, reportErr } from './loop.js';
 import { standing } from './gl3-printed.js';
 import { rayAt } from './gl3-pick.js';
 import { CORNER_BEAD } from './gl3-mesh.js';
@@ -69,9 +69,7 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
     if (!canBeCut(m) || figureOf(m) || none.has(m.st) || !(printedShape(m) || homeShape(m))) return;
     if (begin(m).steps) afterPicture('figure ahead', () => {
       if (!(coming?.of === page.view.m?.st && !page.figure.phases.length && coming.steps)) return false;
-      if (some(coming, TURN)) return true;
-      if (lentTo(page.view.m)) { page.pane.dirty3 = true; request(); }
-      return false;
+      return some(coming, TURN);
     }, TURN);
   }
   const figureFor = (m) => { const had = coming?.of === m.st && coming.word === wordOf(m) ? coming : null; coming = null; return had ? all(had) : tried(null, () => createBodyFigure(m), null); };
@@ -140,13 +138,12 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
 
   /**
    * The cushion of cone points alone (237, 3333) has no bare figure by which the signs of its points stand, as the other shapes have (page-surface-views.js, poseOfCoat): until Thu 24 Dec 2026 it was the one
-   * closed shape without signs, and had them from the first time that the scissors were on. It has those of the figure that is made ahead for the scissors; or its own, where nothing can be cut on it (body-signs.js),
-   * which stand there under the scissors too, with the names.
+   * closed shape without signs, and had them from the first time that the scissors were on. It has its own (body-signs.js), until the scissors bring the figure that is cut; and where nothing can be cut on it they stand there under those
+   * too, with the names. (For six days it had those of the figure that is made ahead for the scissors: they came a second or two after the shape, and 22222, which "Unfold!" would lie over, made room for them only then: key-room.js)
    */
   const signs = new WeakMap();
   function lentTo(m) {
     if (m?.kind !== 'H' || !m.st) return null;
-    if (Object.keys(m.st.cuts ?? {}).length) return coming?.of === m.st && !coming.steps && coming.made?.id === 'hyp-pillow' ? coming.made : null;
     if (!signs.has(m.st)) signs.set(m.st, tried(null, () => cushionSigns(m), null));
     return signs.get(m.st);
   }

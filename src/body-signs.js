@@ -1,7 +1,6 @@
-// body-signs.js — the signs of the cone points on a cushion that no hand can cut: 237 and its like, a pair of pants with three points and nothing between them.
+// body-signs.js — the signs of the cone points on a cushion: 3333 and 22222 for as long as the scissors have not cut them, and 237 and its like, a pair of pants with three points and nothing between them, which no hand can cut.
 //
-// Every closed shape has the signs of its points beside them. The other cushions, 3333 and 22222, have theirs from the figure that the scissors cut (body-figure.js), which is made ahead for them. There is
-// none for this one, and until Thu 24 Dec 2026 it stood there without a sign, on the page and as it opened.
+// Every closed shape has the signs of its points beside them. A cushion that is cut has them from the figure that the scissors cut (body-figure.js). Until Thu 24 Dec 2026 237 stood there without a sign, on the page and as it opened.
 //
 //   cushionSigns(model)   -> what page-body.js asks of such a figure for its names { id, stance, size, step, cuts, marks(eye), hides(), rims(), hit(), loopAbout(), choose() }, or null where the surface is no cushion
 //

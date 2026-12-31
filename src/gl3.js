@@ -523,7 +523,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   /** How much of its own place a figure has: a printed one that opens goes from there to the middle, for what lies open there is the Pattern, which has a place of its own. */
   const placeShare = () => { const t = printed() ? torusUnfold.t : 1; return t * t * (3 - 2 * t); };
   /** The room that a closed figure has under the key over it (key-room.js), and what that went by; and how much of its size is left for that. It goes with the figure's own place as that opens. */
-  let keyRoom = ALL_ROOM, keyRoomBy = '', overKey = null;
+  let keyRoom = ALL_ROOM, keyRoomBy = '', keyRoomOf = null, overKey = null;
   const sizeLeft = () => 1 - (1 - keyRoom.size) * placeShare();
   const figureR = () => (S.figurePx() * rectH) / Math.max(1, canvas.height);
   /** Where its middle would stand with none, and how far a hand has taken it from there, px of the pane. */
@@ -1526,16 +1526,18 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   }
   /**
    * The room under the key is found once for a figure in a pane, as its mesh is laid: true where it is another one now. (Not while the figure has no closed mesh: the donut and the strip have none as they open; nor under Unfold's sheet of
-   * paper, which has a frame of its own. What it stood in before is kept then)
+   * paper, which has a frame of its own. What it stood in before is kept then.) A figure that is in sight, in the same pane, goes there by and by: its key goes as the scissors come, and is back as its cuffs have closed.
    */
-  function findKeyRoom() {
+  function findKeyRoom(at) {
     if (S.deco?.guest || (printed() && !closedPrint(torusUnfold))) return false;
     const by = overKey && S.pose && (fig.pn > 0 || cachedBallDraws.length) && !cuffTo ? [meshLaid, rectW, rectH, openW, goal.r, goal.c, overKey, homeEye().az, homeEye().el].join() : '';
     if (by === keyRoomBy) return false;
     keyRoomBy = by;
-    const was = keyRoom;
-    keyRoom = by ? roomNow() : ALL_ROOM;
-    return keyRoom.size !== was.size || keyRoom.down !== was.down;
+    const was = keyRoom, before = keyRoomOf, there = [rectLeft, rectTop, rectH, openW].join();
+    keyRoom = by ? roomNow() : ALL_ROOM; keyRoomOf = { pose: S.pose, there };
+    if (keyRoom.size === was.size && keyRoom.down === was.down) return false;
+    if (draws && before?.pose === S.pose && before.there === there && stands && !calmMotion()) { moves = { from: stands, since: -1, asked: at }; standAt(at); request(); }
+    return true;
   }
   function roomNow() {
     const eye = eyeAtHome(), m = eye.VP, { pverts, pidx, pi, pn } = fig, stride = STRIDE / 4, half = [rectW / 2, rectH / 2], at = new Float32Array(2 * pn), near = overKey[3] + GAP - half[1];
@@ -1869,7 +1871,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       if (cutOn.step !== was) tileDirty = meshDirty = true;
     }
     const hadMesh = freshMesh(at, pace);
-    if (findKeyRoom()) { viewSet = true; cam = matrices(); }
+    if (findKeyRoom(at)) { viewSet = true; cam = matrices(); }
     if ((hadMesh || openedOn) && at > shapedAt) { shapedBefore = shapedAt; shapedAt = at; }
     openedOn = false;
     const tTell0 = performance.now();

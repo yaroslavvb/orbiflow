@@ -28,6 +28,17 @@ test('they stand where the figure of a cushion that can be cut has its own', () 
 });
 test('no other surface has a cushion', () => { for (const sig of ['*237', 'o33', '2222', '532', '23x']) assert.equal(cushionSigns(modelOf(sig)), null, sig); });
 
+test('a cushion that can be cut has them from its first picture on, before anything is made for the scissors; and under those the ones of the figure that is cut', () => {
+  // (until Wed 30 Dec 2026 they were those of the figure that is made ahead: they came a second or two after the shape, and one that the key "Unfold!" would lie over went down for them then)
+  for (const [sig, points] of [['3333', 4], ['22222', 5], ['222222', 6], ['2225', 4]]) {
+    const m = modelOf(sig), page = { view: { m }, layout: { mainTab: 'surface', decomposing: false }, figure: { phases: [] }, choice: { sel: [], pv: null, active: null } }, eye = { f: [0, 0, -1] };
+    const body = createPageBody({ page, parts: { layout: { both: () => false }, surfaceViews: { drawn() {} } } }), marks = () => body.pose({ model: 'hyp-pillow', radius: 1 }).named?.marks(eye).filter((q) => q.f !== undefined || /^f/.test(q.key)) ?? [], first = marks();
+    assert.equal(first.length, points, sig);
+    page.layout.decomposing = true; body.take();
+    const cut = marks(); assert.equal(cut.length, points, `${sig}, cut`);
+    for (const q of first) { const c = cut.find((x) => x.key === q.key); assert.ok(c && Math.hypot(...q.x.map((v, k) => v - c.x[k])) < 0.03, `${sig}: ${q.key} is at the same point of the shape`); }
+  }
+});
 test('the page asks it all that it asks of a figure, with the scissors off and on, and has no error', () => {
   const said = console.error, told = [];
   console.error = (...a) => told.push(a.join(' '));
