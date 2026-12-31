@@ -379,7 +379,9 @@ test('the Fluid pressed out of the Jets is there in the next picture, with all t
       for (const at of ['at once', 'a second time']) {
         used.clear();
         v.put({ print: 'fluid' });
-        holds(`${name}, ${at}`, v.frames(1), { still: true, window: true });
+        const [one] = v.frames(1);
+        holds(`${name}, ${at}`, [one], { still: true, window: true });
+        assert.ok(!one.linked.includes('CURL_FS'), `${name}, ${at}: that picture does not stand behind its link`);
         laid.push([isTurned(), v.loop.stats().ink.listed]);
         for (let i = 0; i < 12; i++) { v.frames(6); await shaderCompile.whenIdle(); }
         assert.ok(isTurned(), `${name}, ${at}: its swirl`);
@@ -401,8 +403,9 @@ test('a surface without cusps after one with is there in the next picture: its p
       v.frames(3);
       used.clear();
       v.put({ sig: '3333', chart });
-      holds(name, v.frames(1), { still: true, window: true });
-      assert.deepEqual(into(), ['RGBA32F'], name);
+      const [one] = v.frames(1);
+      holds(name, [one], { still: true, window: true });
+      assert.deepEqual([into(), one.first.filter(({ prog }) => prog.tag === 'BAKE_DISPLAY_UV_FS')], [['RGBA32F'], []], name);
       for (let i = 0; i < 30; i++) { holds(name, v.frames(4), { still: true, window: true }); await shaderCompile.whenIdle(); }
       used.clear();
       v.frames(1, { move: true }); v.frames(2);

@@ -298,10 +298,10 @@ export function installPrograms(ctx) {
 
   /** The first draws that a program which is there still owes `piece`, or any (null): no piece before asked it for such a picture (`rare`). */
   const undrawn = (key, piece, running = false) => (programs[key]?.drawn ? firstDrawsOf(ctx, [specOf(key)], { piece, running, ways: 'rare' })(0, programs[key]) : []);
-  /** One of them, a step in a frame, behind all that is owed: for the next surface, print or level. They come unasked where a link holds no picture; not in a phone's line, nor in a browser that links in the page's own time (Firefox): there whoever has a use for one asks for it. False: there is none to make now. */
+  /** One of them, a step in a frame, behind all that is owed, once a surface has been up for a second: for the next surface, print or level. They come unasked where a link holds no picture; not in a phone's line, nor in a browser that links in the page's own time (Firefox): there whoever has a use for one asks for it. False: there is none to make now. */
   function bringSpared({ args }) {
     if (gone() || !spared.size || args?.seeding) return false;
-    const isTime = ctx.hasParallelCompile && theLinks.isBeside() && ctx.renderCount >= UNASKED_AFTER && !ctx.handNear('else'), key = [...spared].find((one) => isTime || wanted.has(one));
+    const isTime = ctx.hasParallelCompile && theLinks.isBeside() && ctx.rendersSinceDomain >= UNASKED_AFTER && !ctx.handNear('else'), key = [...spared].find((one) => isTime || wanted.has(one));
     if (!key) return false;
     const made = waitedProgram(key), left = made ? undrawn(key, null, true) : [];
     if (left.length) { const turns = turnsOf(ctx.gl); if (!turns.busy()) { turns.add(left[0]); turns.busy(); } } else if (made || refused.has(key)) spared.delete(key);
@@ -759,8 +759,8 @@ export function installPrograms(ctx) {
     bringOwed, bringSpared, bringByHand, askOwed, owedNow,
     /** Is what a first picture has no use for left out of it on this card (begin2DAsync)? */
     sparesFirst: () => ctx.hasParallelCompile && (theLinks.isBeside() || linksBeside()),
-    /** Whether the places of a sharp picture can go into a picture that has them alone: where a piece with cusps came first that kind comes behind its picture (undrawn). It is asked for by this. */
-    hasPlainUv() { const { drawn } = programs.bakeDisplayUvP || {}; if (!drawn || drawn.has('uv')) return true; spared.add('bakeDisplayUvP'); wanted.add('bakeDisplayUvP'); return false; },
+    /** Whether the places of a sharp picture can go into a picture that has them alone: where a piece with cusps came first that kind comes behind its picture (undrawn). */
+    hasPlainUv() { const { drawn } = programs.bakeDisplayUvP || {}; if (!drawn || drawn.has('uv')) return true; spared.add('bakeDisplayUvP'); return false; },
     /**
      * The display of a kind of plane that takes several moments in its one pass, for a step that no other program exposes. `by`: the one that has such a step as a rule.
      * null while either is on its way: the step is then drawn sharp.
@@ -795,8 +795,8 @@ export function installPrograms(ctx) {
   Object.defineProperties(ctx, Object.getOwnPropertyDescriptors({
     get bakeFoldP() { return programs.bakeFoldP; }, get batchSplatVelP() { return programs.batchSplatVelP; },
     get batchSplatDyeP() { return programs.batchSplatDyeP || (programs.batchSplatDyeP = compile('batchSplatDyeP')); },
-    // (the swirl's is null until it is there: a step can do without)
-    get syncVelP() { return takenOrPutOff('syncVelP'); }, get curlP() { return waitedProgram('curlP', 1); }, get vorticityP() { return programs.vorticityP; },
+    // (the swirl's is null until it is there: a step can do without. It is begun behind the first picture of a print that has one, for in a phone's line its link held that)
+    get syncVelP() { return takenOrPutOff('syncVelP'); }, get curlP() { return programs.curlP || (ctx.rendersSinceDomain > 0 ? waitedProgram('curlP', 1) : null); }, get vorticityP() { return programs.vorticityP; },
     get divP() { return programs.divP; }, get pressureP() { return programs.pressureP; }, get gradSubP() { return programs.gradSubP; },
     get advectVelP() { return programs.advectVelP; }, get advectDyeP() { return programs.advectDyeP; }, get macCormackDyeP() { return takenOrPutOff('macCormackDyeP'); },
     get displayHFastP() { return takenOrPutOff('displayHFastP'); },
