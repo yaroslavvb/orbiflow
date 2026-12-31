@@ -87,8 +87,8 @@ export function eyeTo(shape, ink, home, now = null) {
   const looks = looksOf(shape, ink), seen = ({ az, el }) => seenBy(looks, axesOf(viewOf(az, el))), has = seen(home);
   if (has >= SEEN) return null;
   if (now && seen(now) >= SEEN) return now;
-  // (which side of the sheet is out nobody asks: from within there is little to see, and an open sheet has two)
-  const way = wayOut(looks), [one, other] = way ? [way, way.map((v) => -v)].map((to) => { const eye = roundTo(to, home); return { eye, has: seen(eye) }; }) : [];
-  const best = one && (other.has > one.has ? other : one);
-  return best && best.has > Math.max(SEEN, BETTER * has) ? best.eye : null;
+  // (which side of the sheet is out nobody asks: from the wrong one the figure itself hides its ink)
+  const way = wayOut(looks);
+  for (const to of way ? [way, way.map((v) => -v)] : []) { const eye = roundTo(to, home); if (seen(eye) > Math.max(SEEN, BETTER * has)) return eye; }
+  return null;
 }
