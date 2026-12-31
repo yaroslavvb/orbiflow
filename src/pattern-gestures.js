@@ -790,6 +790,7 @@ export function attachPatternGestures(
       const ring = onRing(), spin = !runs ? null : ring ? roundOf(twin.trail) : letGo.spin(twin.trail), zoom = runs ? letGo.zoom(twin.trail) : null;
       if (spin && zoom && !ring) letGo.join(spin, zoom);
       twinGo = { at: performance.now(), go: runs && !ring ? letGo.slide(twin.trail) : null, spin, zoom };
+      softGapMs = twinGapMs;                                               // (its moves come as far apart as theirs did)
       twin = null; wayEnds(); resetTwinCadence();
       if (pts.size === 0 && !lifts) onPanEnd();
       if (pairHand) handWas = pairHand;
@@ -919,7 +920,7 @@ export function attachPatternGestures(
   const SOFT_EPS = 1e-3;
   const softPend = { dx: 0, dy: 0 }, softCarry = { dx: 0, dy: 0, left: 0 };
   const softPos = { has: false, active: false, fresh: false, close: false, seenInside: false, x: 0, y: 0, rx: 0, ry: 0, lx: 0, ly: 0, prev: 0, prevMag: 0, prevMs: 0, inX: 0, inY: 0, lastX: 0, lastY: 0, frames: 0, loose: 1, unit: 0 };
-  let softMoveAt = -1e9, softGapMs = 0, softStepPrev = 0;
+  let softMoveAt = -1e9, softGapMs = 0, softStepPrev = 0, tookAt = -1e9;    // (tookAt: when it took over from two)
   // (isOwn: a step of that one finger's way is being made, whoever else is at the picture by now: D.hand.  beside: how far, px, those others have taken its place along since the last picture)
   // isLate: something of its way was still to come as the two let go
   let isOwn = false, isLate = false, beside = [0, 0];
@@ -964,7 +965,7 @@ export function attachPatternGestures(
     softPos.x = x - left[0]; softPos.y = y - left[1];
     // (a way that was still to come: as loosely as that is of what the two filters would hold back at this pace)
     softPos.loose = Math.max(1 - along, holds > 0 ? Math.min(1, (Math.hypot(...left) * full) / holds) : 0);
-    softMoveAt = performance.now();
+    softMoveAt = -1e9; tookAt = performance.now();
   };
   /** Px for one unit of the pattern at that place of the pane; 0 where there is nothing of it. */
   const unitAt = (x, y) => { const at = D.toPoint(x, y); return at ? scaleAt(at.p) : 0; };
@@ -988,7 +989,7 @@ export function attachPatternGestures(
     [softPos.rx, softPos.ry] = goes(softPos.rx, softPos.ry); [softPos.lx, softPos.ly] = goes(softPos.lx, softPos.ly);
   };
   /** A hand that came down by the middle takes home anew with its first step. (Two fingers keep what they took hold of, the middle as it is seen: on Unfold's open tile that is not the Pattern's own) */
-  const takeHome = () => { if (softPos.fresh) { softPos.fresh = false; onPan([0, 0], [0, 0], true, twin ? 'kept' : true); } };
+  const takeHome = () => { if (softPos.fresh && !(isOwn && pts.size > 1)) { softPos.fresh = false; onPan([0, 0], [0, 0], true, twin ? 'kept' : true); } };
   const emptySoftDrag = () => { softPend.dx = 0; softPend.dy = 0; softCarry.dx = 0; softCarry.dy = 0; softCarry.left = 0; };
   const resetSoftDrag = () => {
     emptySoftDrag();
@@ -1153,11 +1154,9 @@ export function attachPatternGestures(
   };
   const queueSoftDrag = (dx, dy, t) => {
     if (!dx && !dy) return;
-    if (softMoveAt > -1e8) {
-      const gap = t - softMoveAt;
-      if (gap > 1 && gap < 120) softGapMs = softGapMs ? 0.65 * softGapMs + 0.35 * gap : gap;
-      else if (gap >= 120) softPos.loose = 1;                               // (one that has rested sets off as a new press does)
-    }
+    // (one that has rested sets off as a new press does. And how long the one that two leave behind stood before its first move is not how far apart its moves come: taken for that, its moves were parted among two and three pictures, 5 15 12 12 17 px where it went 14 in each)
+    const gap = t - Math.max(softMoveAt, tookAt);
+    if (gap >= 120) softPos.loose = 1; else if (gap > 1 && softMoveAt > tookAt) softGapMs = softGapMs ? 0.65 * softGapMs + 0.35 * gap : gap;
     softMoveAt = t;
     softPend.dx += dx;
     softPend.dy += dy;

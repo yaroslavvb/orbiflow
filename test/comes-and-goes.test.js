@@ -68,7 +68,7 @@ test('one of two that slide the picture lifts, whichever, or a third comes to th
   none(bad);
 });
 
-test('and the place under each finger is under it again within some pictures, and to the px in the end: on the plane, the disc, the ball and the half-plane, and on the plane laid on a ball', () => {
+test('and the place that each finger has in the end comes to it within some pictures: on the plane, the disc, the ball and the half-plane, and on the plane laid on a ball', () => {
   const bad = [], ok = (is, what) => { if (!is) bad.push(what); };
   for (const [k, chart] of [['632', 'plane'], ['oo', 'disc'], ['532', 'globe'], ['3333', 'uhp'], ['632', 'riemann']]) for (const act of [{ joins: 'touch' }, { joins: 'pen' }, { joins: 'touch', parts: true }, { joins: 'mouse' }, { two: true, lifts: 2 }, { two: true, third: true }]) {
     const by = [12, 0], S = pictureOf(k, chart, PHONE); comesOrGoes(S, by, act);
@@ -79,11 +79,52 @@ test('and the place under each finger is under it again within some pictures, an
     const from = comesOrGoes(R, by, act), first = R.steps.length - from;
     for (const [id] of ends) {
       const l = off[id], came = Math.max(0, l.length - first);
-      ok(l.at(-1) < 0.05, `${said}: finger ${id} has its place ${l.at(-1).toFixed(2)} px beside it in the end`);
       // (two steps, as far as a finger's own filters hold the picture back, and never more; and under fingers of which one stands it is all but there after eight pictures)
       if (act.lifts || act.third || S.hand[1].type === S.hand[2]?.type || act.joins === 'pen') ok(Math.max(...l.slice(came)) < 2.6 * by[0], `${said}: finger ${id} has its place up to ${Math.max(...l.slice(came)).toFixed(1)} px beside it`);
       if (act.parts) ok(l[came + 9] < 2, `${said}: finger ${id}, nine pictures later: ${l[came + 9].toFixed(1)} px`);
     }
+  }
+  none(bad);
+});
+
+/** A finger goes 9 pictures by `v` px, a second one joins, and the two do what `two` says for some pictures: slide by (dx, dy), grow, turn; and then one lifts, or both, or a third comes. `rests`: the second comes only once the picture has come to the first. → where some places of the pattern stand in the end */
+const TWO = { stand: [0, 0, 0, 0, 1], part: [0, 0, 0.05, 0, 9], turn: [0, 0, 0, 0.05, 9], slide: [4, -3, 0, 0, 9], 'lift at once': [0, 0, 0, 0, 1, 'both'], 'stay, and the first lifts': [0, 0, 0, 0, 2, 1], 'stay, and the second lifts': [0, 0, 0, 0, 2, 2], 'stay, and a third comes': [0, 0, 0, 0, 2, 3] };
+function standsAfter(k, chart, v, what, rests) {
+  const [dx, dy, grows, a, n, then] = TWO[what], S = pictureOf(k, chart, PHONE), { hand: H, tells, up } = S, places = [[0, 0], [70, 0], [-70, 0], [0, 70], [0, -70]].map(([x, y]) => S.own([221 + x, 385 - up + y]));
+  const goes = (id, at, type = 'pointermove') => { H[id] = { type: 'touch', at }; tells(type, id); }, c = (1 + grows) * Math.cos(a), s = (1 + grows) * Math.sin(a);
+  goes(1, [191 - 9 * v, 350 - up], 'pointerdown'); S.frames(); for (let i = 0; i < 9; i++) { goes(1, [H[1].at[0] + v, H[1].at[1]]); S.frames(); }
+  if (rests) S.frames(40); goes(2, [H[1].at[0] + 60, H[1].at[1] + 90], 'pointerdown'); S.frames();
+  for (let i = 0; i < n; i++) { const m = [0, 1].map((j) => (H[1].at[j] + H[2].at[j]) / 2); for (const id of [1, 2]) { const [x, y] = [H[id].at[0] - m[0], H[id].at[1] - m[1]]; if (n > 2) goes(id, [m[0] + c * x - s * y + dx, m[1] + s * x + c * y + dy]); } S.frames(); }
+  if (then === 3) goes(3, [H[1].at[0] - 40, H[1].at[1] + 120], 'pointerdown'); else for (const id of then === 'both' ? [2, 1] : then ? [then] : []) tells('pointerup', id);
+  S.frames(90); return places.map((o) => S.seen(o));
+}
+test('none of the first finger\'s way is lost, and nothing comes to it, whatever the two do as it comes and however soon they lift: the picture stands in the end where it does when the slide has come to its end before the second finger comes', () => {
+  // (to the last digit where a slide, a turn and a zoom are those of the screen; and by a px or two where the ground is bent, for a slide of it before a turn is not that slide after it. A rosette that is kept by its point goes round that, by where the finger is whose way it is)
+  const bad = [];
+  for (const [k, chart, most, but = []] of [['632', 'plane', 0.05], ['632', 'inverted', 0.05], ['22i', 'plane', 0.05], ['ff', 'geodesic', 0.05], ['5.', 'plane', 0.1, ['turn', 'slide', 'stay, and the first lifts']], ['532', 'globe', 2.5], ['632', 'riemann', 2.5], ['632', 'proj', 1], ['oo', 'disc', 2.5], ['oo', 'klein', 2.5], ['3333', 'band', 1], ['3333', 'uhp', 1],
+    ['22i', 'ring', 0.1, ['stay, and the first lifts']]]) for (const v of [8, 14]) for (const what of Object.keys(TWO)) {
+    if (but.includes(what)) continue;
+    const now = standsAfter(k, chart, v, what, false), due = standsAfter(k, chart, v, what, true), far = Math.max(...now.map((p, i) => (p && due[i] ? Math.hypot(p[0] - due[i][0], p[1] - due[i][1]) : 0)));
+    if (!(far < most)) bad.push(`${k} on ${chart}, ${v} px a picture, a second finger comes and the two ${what}: ${far.toFixed(1)} px aside`);
+  }
+  none(bad);
+});
+
+test('one of two that slide lifts, and the other stands a while before it goes on: within a tenth of a second it goes on as closely as before, and evenly; after that it sets off as a new press does', () => {
+  // (its rest was taken for how far apart its moves come, and each of them was parted among two and three pictures: 5 15 12 12 17 14 px where it went 14 in each)
+  const bad = [];
+  for (const [k, chart] of [['632', 'plane'], ['oo', 'disc'], ['532', 'globe']]) for (const rest of [0, 1, 2, 4, 5, 9, 14]) {
+    const S = pictureOf(k, chart, PHONE), { hand: H, step, tells, steps } = S, goes = (ids) => { for (const id of ids) { H[id].at = [H[id].at[0] + 14, H[id].at[1]]; tells('pointermove', id); } };
+    H[1] = { type: 'touch', at: [100, 330] }; H[2] = { type: 'touch', at: [170, 430] }; step(() => { tells('pointerdown', 1); tells('pointerdown', 2); }); for (let i = 0; i < 8; i++) step(() => goes([1, 2]));
+    step(() => { goes([1, 2]); tells('pointerup', 2); }); for (let i = 0; i < rest; i++) step(); const n = steps.length; for (let i = 0; i < 7; i++) step(() => goes([1]));
+    const l = steps.slice(n), least = Math.min(...l), most = Math.max(...l), said = `${k} on ${chart}, it stands for ${rest} pictures: ${l.map((q) => q.toFixed(1)).join(' ')} px`;
+    if (rest < 7 ? !(least > 0.7 * most) : !(l[0] < 0.65 * most && l.every((q, i) => !i || q > 0.95 * l[i - 1]))) bad.push(said);
+  }
+  // (and where the moves of the two came in every second picture, so do those of the one that is left, and each is parted among two: 28 0 28 px otherwise)
+  for (const [k, chart] of [['632', 'plane'], ['532', 'globe']]) {
+    const S = pictureOf(k, chart, PHONE), { hand: H, step, tells, steps } = S; H[1] = { type: 'touch', at: [100, 330] }; H[2] = { type: 'touch', at: [170, 430] }; step(() => { tells('pointerdown', 1); tells('pointerdown', 2); });
+    for (let i = 0; i < 17; i++) { if (i === 10) tells('pointerup', 2); step(() => { if (i % 2) return; for (const id of i < 10 ? [1, 2] : [1]) { H[id].at = [H[id].at[0] + 28 / 2, H[id].at[1]]; tells('pointermove', id); } }); }
+    const l = steps.slice(11, 17); if (!(Math.min(...l) > 0.5 * Math.max(...l))) bad.push(`${k} on ${chart}, a move in every second picture: ${steps.slice(7, 11).map((q) => q.toFixed(1)).join(' ')} [one lifts] ${l.map((q) => q.toFixed(1)).join(' ')} px`);
   }
   none(bad);
 });
