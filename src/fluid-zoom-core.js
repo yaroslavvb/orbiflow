@@ -206,8 +206,10 @@ export function snapHalfSpan(wantHalfR, prevHalfR = 0, octSteps = 6, upperHyst =
 const RESTED = 12;
 /** And what it asks of the window has gone no farther than this meanwhile (a logarithm): on Riemann's sphere, and where a picture turns, the wish is another at every place. */
 const STILL = 0.03;
-/** For less than so many times as fine a window is not laid anew. */
-const WORTH = 1.06;
+/** But a zoom has one rest. For another at the same zoom the wish has to stand, but for so much, and nothing play: the picture was slid, and lies still again (comesToRest). */
+const STANDS = 1e-4;
+/** For less than so many times as fine a window is not laid anew, nor for so little more of the view. */
+const WORTH = 1.06, ENOUGH = 1.01;
 /** Nine places from one end of the view to the other, but for a thirtieth of it at each. (To the very ends a window over a disc beside the controls gained a third less by all this) */
 const ACROSS = Array.from({ length: 9 }, (_, i) => 0.03 + (0.94 * i) / 8);
 /** How wide a window has to be to have all of the view in it: `sideAt(s, t)` tells it of the place that lies so far across the view and so far down, in parts of it (0 where a window is of no use). */
@@ -222,7 +224,7 @@ export const sideOfView = (sideAt) => Math.max(...ACROSS.flatMap((s) => ACROSS.m
  * the view reaches beyond it (after a zoom out it may be a thirtieth too small, and its corners fall to the piece's own ink). It is laid anew for that out of its own ink, as at any other step, on the grid that it has: nothing is seen of it but that what flows in from there on is finer.
  *
  *   snap(want, held)   the window's own steps: the side for a wish, `held` the one that it has now, 0 where it has none (it opens, or was shut, or lies on another chart)
- *   view               the frame that asks: its zoom, its pane (W, H), and whether two fingers have hold of it (`pinched`: a pinch that has only paused is not over). None: no rest is told, and the side goes by the steps alone.
+ *   view               the frame that asks: its zoom, its pane (W, H), its chart, whether two fingers have hold of it (`pinched`: a pinch that has only paused is not over), and whether it plays. None: no rest is told, and the side goes by the steps alone.
  *   need()             the side by which the window has all of the view in it, sharp to its ends (sideOfView): asked at a rest alone. Mostly it is the wish or a little less, for a wish has something to spare, and a side that is no smaller holds the view still. Where it is more, the wish leaves the ends
  *                      of the view out: over a disc that stands aside, beside the open controls say, a link's window has the middle four fifths of the pane, and on Riemann's sphere less. The wider window of a zoom had most of the rest too, and one as fine as a link's gave that up,
  *                      sharp until then, to ink three times as coarse, in one picture. So at a rest it is laid no finer than so that it has them
@@ -232,17 +234,25 @@ export const sideOfView = (sideAt) => Math.max(...ACROSS.flatMap((s) => ACROSS.m
  * applyChildStep of fluid-display-child.js.)
  */
 function createSide(st) {
-  let zoom = 0, W = 0, H = 0, wish = 0, stood = 0;
-  const isSame = (view) => !view.pinched && view.zoom === zoom && view.W === W && view.H === H;
-  /** Has the view of this picture stood for as long as makes a rest? In one picture of each. */
+  let zoom = 0, W = 0, H = 0, chart, wish = 0, stood = 0, hasRested = false;
+  const isSame = (view) => !view.pinched && view.zoom === zoom && view.W === W && view.H === H && view.chart === chart;
+  /**
+   * Has the view of this picture stood for as long as makes a rest? In one picture of each, and of a zoom in one, however the picture goes on from there: under Play the wish goes to and fro on Riemann's sphere, by a fifth each way, and slowly. With a rest at every third of
+   * it the iPad's window over 442 was laid anew three times in each round of Play: as fine as that place asks, a hundredth wider, and as wide again as the round needs. So from there on its own steps hold it, as before, until the picture lies still.
+   */
   function comesToRest(view, want) {
-    if (isSame(view) && Math.abs(Math.log(want / wish)) < STILL) return ++stood === RESTED;
-    ({ zoom, W, H } = view); wish = want; stood = 0;
+    const same = isSame(view), goesOn = hasRested && view.playing;
+    if (same && !goesOn && Math.abs(Math.log(want / wish)) < (hasRested ? STANDS : STILL)) {
+      if (++stood !== RESTED) return false;
+      hasRested = true;
+      return true;
+    }
+    ({ zoom, W, H, chart } = view); wish = want; stood = 0; hasRested &&= same;
     return false;
   }
   function atRest(side, fine, want, need) {
-    const most = Math.max(fine, need);
-    return side > WORTH * most ? most : Math.max(side, Math.min(want, need));
+    const most = Math.max(fine, need), least = Math.min(want, need);
+    return side > WORTH * most ? most : least > ENOUGH * side ? least : side;
   }
   function sideFor(snap, want, held, view = null, need = null) {
     const side = snap(want, held), rests = view && comesToRest(view, want) ? atRest(side, snap(want, 0), want, need ? need() : want) : side;
@@ -250,7 +260,7 @@ function createSide(st) {
     return rests;
   }
   // (rests: does the view stand in this picture, and has stood for as long as makes a rest? Asked before the side, by what is chosen before it)
-  return { sideFor, rests: (view) => !!view && stood >= RESTED - 1 && isSame(view) };
+  return { sideFor, rests: (view) => !!view && (hasRested || stood >= RESTED - 1) && isSame(view) };
 }
 
 /**
