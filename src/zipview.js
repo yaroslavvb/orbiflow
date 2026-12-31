@@ -895,6 +895,8 @@ export function createZipView(els, { isDark = () => false, figurePlace = undefin
     play() { if (!playing()) toggle(); },
     /** The eye as the view opens with it (the Surface's target key, while this view is up). */
     resetView() { if (!open || making || !stage) return; stopSpin(true); hand.firstView(true); stage.R.render(); watchView(); },
+    /** Another part of the pane is open now, as when the picture takes the whole window and the canvas keeps its size: the patch goes to the middle of it, as far off as it asks for. (Until Wed 30 Dec 2026 it stood where it was, 158 px beside the middle, and leapt there as a hand came down) */
+    fit() { stage?.R.resize(); },
     /** Nearer, or farther: the page's keys + and −, while this view is up and no part of it has the keyboard. */
     zoomBy(k) { if (!up()) return; stopSpin(false); zoomPatch(k, 'cut'); },
     /** The page turned to night or to day. */

@@ -7,7 +7,7 @@ import { section, errors, ok, waitFrames, open } from '../harness.mjs';
 const FURNITURE = '#zip-nav, .guest > .guest-keys, .zip-name, #zip-labels, #zip-cap, [id^="shader-progress"], .toast';
 
 section('the whole body of Zip it up is in sight on each of his screens and in Spacesheep\'s frame, at every step: no handle under the strip of keys, and none past the window\'s edge', async () => {
-  const err0 = errors.length, out = [], leaps = [], under = [], said = [];
+  const err0 = errors.length, out = [], leaps = [], under = [], said = [], beside = [];
   for (const id of ['laptop', 'ipad-chrome', 'pixel-10', 'pixel-9', 'laptop-frame', 'ipad-frame']) {
     const { ctx, page: P } = await open({ ...contextOf(pickDevices(id)[0], { colorScheme: 'dark' }), deviceScaleFactor: 1 }, 'k=oo&tab=surface&gk=zip&zip=99', true, true);
     await P.addStyleTag({ content: `:is(${FURNITURE}), :is(${FURNITURE}) * { visibility: hidden !important; }` });
@@ -33,10 +33,17 @@ section('the whole body of Zip it up is in sight on each of his screens and in S
       }
       if (eyes.size !== 1) leaps.push(`${at}: ${[...eyes].map((e) => e.toFixed(3)).join(', ')}`);
     }
+    // the picture takes the whole window, and gives it back: the canvas keeps its size, and what is open of it does not
+    if (id === 'laptop-frame') for (const [on, words] of [[true, 'the whole window'], [false, 'the window with its controls']]) {
+      await P.evaluate((on) => window.orbiflow.setFull(on), on); await waitFrames(P, 3);
+      const { x, middle } = await P.evaluate((on) => { const c = document.getElementById('zipc').getBoundingClientRect(); return { x: window.orbiflow.zip.state().ball.c[0], middle: (on ? c.width : document.querySelector('main.app').getBoundingClientRect().left - c.left) / 2 }; }, on);
+      if (Math.abs(x - middle) > 1) beside.push(`${words}: the ball stands at ${x} for ${middle}`);
+    }
     await ctx.close();
   }
   ok(said.length > 100 && out.length === 0, 'at each step from the first ball on all of the body is 5 px and more from the strip, from the pane\'s top and from both edges of what is open', out.length ? out.slice(0, 6).join('; ') : `(${said.length} pictures, ${Math.min(...said).toFixed(0)} px at the least)`);
   ok(leaps.length === 0, 'and the eye stands still from step to step', leaps.slice(0, 6).join('; '));
   ok(under.length === 0, 'by the picture there is nothing but the ground behind the strip as the zip is done', under.slice(0, 6).join('; '));
+  ok(beside.length === 0, 'and where the picture takes the whole window, and gives it back, the ball stands in the middle of what is open at once', beside.join('; '));
   ok(errors.length === err0, 'no error on the page through it', errors.slice(err0, err0 + 4).join(' | '));
 }, 16);

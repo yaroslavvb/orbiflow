@@ -114,7 +114,7 @@ export function createPageChrome({ page, parts, dom: { $, rootEl, slotMain } }) 
     }
     disc.invalidateSize(); disc.invalidateRect(); stage.invalidateRect(); fluid.invalidateSize();
     fluid.markDirty();
-    page.pane.dirty2 = true; page.pane.dirty3 = true; request();
+    page.pane.dirty2 = true; page.pane.dirty3 = true; request(); parts.guests?.zipNow()?.fit();
     if (!on) parts.layout.fitMain();
     // (an address says it, so that a copied one opens as the picture stands; and a search that asked for it is done with once a hand brings the page back)
     try { if (!on && fullOf('', location.search)) history.replaceState(null, '', location.pathname + withoutFull(location.search) + location.hash); } catch { /* ignore */ }
