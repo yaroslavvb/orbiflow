@@ -14,6 +14,7 @@
 //   ground?(args)         the walls that a place is folded home over, where they are not those of the domain: { walls: [{ w, gInv, flip, vi }], … }. On a flat surface and a
 //                         ball too, which else have none; `vi`, the number of the copy over a wall, stands in the second row of the way back
 //   scale?(), isTimed?()  the part of the screen's own pixels that it is drawn at; whether each frame waits for the card, for measuring
+//   most?(args)           how many pixels a picture may have, where the print has a rule of its own (areaMost)
 //   told?(part)           what its stats have besides
 //   part(gl)              what it keeps on a context, made anew with each:
 //       rows              its uniform buffers, bound from slot 1 on (0 is the ground's walls)
@@ -503,7 +504,7 @@ export function createPixelPrint(overlayCanvas, opts, print) {
       }
       frameCompiles = 0; frameFboAllocs = 0;
       const t0 = nowMs();
-      const raw = W * H * dpr * dpr, most = areaMost();
+      const raw = W * H * dpr * dpr, most = print.most?.(args) ?? areaMost();
       // Keep the canvas swapchain size fixed across governor tier changes so WebKit/Android never reallocates or clears it mid-drag; scale the blur FBO when slow.
       const tier = Number.isFinite(args.tier) ? args.tier : 0;
       // (and so where the page has made the picture softer for a card that is late, `size` of its width: plan-late.js, SOFTER. At rest it is one pass)
@@ -521,9 +522,10 @@ export function createPixelPrint(overlayCanvas, opts, print) {
       const shut = args.shut;
       const canShut = !!(shut && shut.open > 0 && shut.taps > 1 && shut.before);
       const useShut = !!(canShut && blurProgramFor(K));
-      const bwPx = useShut ? Math.max(2, Math.round(wPx * shutSlow)) : wPx;
-      const bhPx = useShut ? Math.max(2, Math.round(hPx * shutSlow)) : hPx;
-      const fbo = useShut ? ensureShutFbo(bwPx, bhPx) : null;
+      // (nor is a film as sharp then that runs in a picture that stands. One that is stopped is whole)
+      const isSoft = !useShut && size < 1 && !!args.runs, share = useShut ? shutSlow : isSoft ? size : 1;
+      const bwPx = Math.max(2, Math.round(wPx * share)), bhPx = Math.max(2, Math.round(hPx * share));
+      const fbo = useShut || isSoft ? ensureShutFbo(bwPx, bhPx) : null;
       const drawW = fbo ? bwPx : wPx, drawH = fbo ? bhPx : hPx;
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbo ? fbo.fbo : null);
       gl.viewport(0, 0, drawW, drawH);
@@ -542,7 +544,13 @@ export function createPixelPrint(overlayCanvas, opts, print) {
       gl.bindVertexArray(vao);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       let shutTaps = 0, shutN1 = 0, shutN2 = 0, blurPasses = 0, blurJitter = false;
-      if (fbo) {
+      if (isSoft) {
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fbo.fbo);
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+        gl.blitFramebuffer(0, 0, bwPx, bhPx, 0, 0, wPx, hPx, gl.COLOR_BUFFER_BIT, gl.LINEAR);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        scheduleWarm(K, bwPx, bhPx);
+      } else if (fbo) {
         const bp = blurProgramFor(K);
         const bu = bp.u;
         shutTurn = (shutTurn + 1) % 1024;
@@ -601,10 +609,10 @@ export function createPixelPrint(overlayCanvas, opts, print) {
       gpuFrameSeq += 1;
       // (for measuring: a pixel read back makes the frame's time the time the graphics card took over it)
       if (print.isTimed?.()) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, onePx);
-      const fullW = Math.max(1, W * dpr);
+      const fullW = Math.max(1, W * dpr), seenW = isSoft ? bwPx : wPx;
       log.frames++; log.count = count; log.culled = culled; log.w = wPx; log.h = hPx; log.kind = K; log.chart = K === 'S' ? view.sphereGeom.chart : view.chart || '';
-      log.scale = +(wPx / fullW).toFixed(3);
-      log.ppt = +(fullW / Math.max(1, wPx)).toFixed(3);
+      log.scale = +(seenW / fullW).toFixed(3);
+      log.ppt = +(fullW / Math.max(1, seenW)).toFixed(3);
       log.ms = nowMs() - t0;
       log.shutTaps = shutTaps; log.shutN1 = shutN1; log.shutN2 = shutN2;
       log.blurActive = shutTaps > 0; log.blurTaps = shutTaps; log.blurPasses = blurPasses; log.blurJitter = blurJitter;

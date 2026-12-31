@@ -47,9 +47,18 @@ function fieldOn(gl) {
   };
 }
 
+/**
+ * How many pixels a picture may have, by the card's class: as many as it is good for, and fewer where each of them reads many fields, for a pixel costs as four fields do, and each field again. The first is about what the Jets have on such a
+ * card (plan-fluid.js, resolveMaxRenderArea), but for a tablet, whose whole screen it is: a net of light and a ring have thin lines, and a picture that is laid out larger than it was drawn has none. By the second an M4 has 7 ms of it
+ * at the most, whatever the assignment (an M5 Max: .35 ms for four megapixels, and .08 for each field; Thu 31 Dec 2026).
+ */
+const MOST = { desktop_high: [12e6, 84e6], tablet_high: [5.7e6, 44e6], desktop_igpu: [1.65e6, 14e6], mobile_mid: [1.6e6, 14e6], mobile_low: [1.2e6, 9e6] };
+export function mostPixels(gpuClass, fields) { const [all, work] = MOST[gpuClass] ?? MOST.mobile_mid; return Math.min(all, work / (4 + fields)); }
+const fieldsOf = (bits) => { let n = 0; for (let b = bits; b; b &= b - 1) n++; return n; };
+
 const WAVES = {
   context: 'fields', css: 'fields-gl', label: 'fields-gl', word: 'waves', title: 'The Waves',
-  sources: FIELD_FS, takes: (set) => !!set.fields, ground: ({ set }) => set.piece, part: fieldOn, told: (part) => part?.told() ?? {},
+  sources: FIELD_FS, takes: (set) => !!set.fields, ground: ({ set }) => set.piece, part: fieldOn, most: ({ gpuClass, set }) => (gpuClass ? mostPixels(gpuClass, fieldsOf(set.used)) : null), told: (part) => part?.told() ?? {},
 };
 /** The Waves' own renderer (pixel-print.js). */
 export const createFieldsGL = (overlayCanvas, opts = {}) => createPixelPrint(overlayCanvas, opts, WAVES);

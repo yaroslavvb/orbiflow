@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { makeModel, parseSignature } from '../src/model.js';
 import { baseFluidDomain } from '../src/fluid-domain.js';
 import { createField } from '../src/field-gl.js';
+import { mostPixels } from '../src/fields-gl.js';
+import { pick } from '../tools/lib/devices.mjs';
 import { EQUATIONS, EQUATION_IDS, buildFields, carryFields, needsOf } from '../src/fields.js';
 import { createProxyMockGl } from './_gl-mock.js';
 
@@ -65,6 +67,15 @@ test('on a card that the steps keep busy a picture takes fewer, and more again o
   assert.ok(mean(slow, (x) => x.sec) < 0.03, `pictures of ${(1000 * mean(slow, (x) => x.sec)).toFixed(0)} ms, where all of the steps took ${(1000 * (0.01 + 0.002 * full)).toFixed(0)}`);
   assert.equal(busy.at(-1).n, full, 'fewer did not help, so all of them again');
   assert.ok(Math.min(...once.map((x) => x.n)) < full && once.at(-1).n >= full - 1, 'a few late ones, and it is as before');
+});
+
+test('a picture has the screen\'s own pixels on his laptop and his iPad, but where a pixel reads very many fields, and two of them to a css px on his phones', () => {
+  const shareOn = (id, gpuClass, fields) => { const { viewport: { width, height }, dpr } = pick(id)[0], raw = width * height * dpr * dpr; return Math.min(1, Math.sqrt(mostPixels(gpuClass, fields) / raw)) * dpr; };
+  for (const fields of [1, 2, 3, 4]) { assert.equal(shareOn('laptop', 'desktop_high', fields), 2); assert.equal(shareOn('ipad-chrome', 'tablet_high', fields), 2); }
+  for (const id of ['pixel-9', 'pixel-10']) for (const fields of [1, 2, 3, 4]) assert.ok(shareOn(id, 'mobile_mid', fields) > 2 && shareOn(id, 'mobile_mid', fields) < 2.3, id);
+  // eight colors under a reversal of time: sixteen fields, and no class more than the time of about seven at all of its pixels
+  assert.ok(shareOn('laptop', 'desktop_high', 16) > 1.45 && shareOn('ipad-chrome', 'tablet_high', 16) > 1.3);
+  for (const c of ['desktop_high', 'tablet_high', 'desktop_igpu', 'mobile_mid', 'mobile_low']) { let was = Infinity; for (let n = 1; n <= 16; n++) { const most = mostPixels(c, n); assert.ok(most <= was && most * (4 + n) <= 84e6); was = most; } }
 });
 
 test('a still has all of its steps at once', () => {

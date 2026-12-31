@@ -103,7 +103,7 @@ section('his note of Sat 5 Dec 2026, 16:31: the page opens in the Jets, the Jets
       if (hash === 'k=3333') { const t = await type(A, '237', '237'); got.push(['typed 237 after it', t.print, 'jets', /(^|&)print=jets(&|$)/.test(t.address), (await listOf(A)).values]); }
       await ac.close();
     }
-    ok(got.every(([hash, p, want, fine, menu]) => p === want && fine && menu === (hash === 'k=5.' ? 'jets scrolls clocks draw' : /3333|237/.test(hash) ? LIST : SEEN)), 'an address that names no print opens in the print the page opens in, the Jets (a hyperbolic surface, a sphere, a frieze, a rosette), with that print ticked and named in the address the page then writes; a surface typed on such a page comes up in the Jets too', `(${got.map(([h, p]) => `${h}: ${p}`).join('; ')})`);
+    ok(got.every(([hash, p, want, fine, menu]) => p === want && fine && menu === (hash === 'k=5.' ? 'jets fields scrolls clocks draw' : /3333|237/.test(hash) ? LIST : SEEN)), 'an address that names no print opens in the print the page opens in, the Jets (a hyperbolic surface, a sphere, a frieze, a rosette), with that print ticked and named in the address the page then writes; a surface typed on such a page comes up in the Jets too', `(${got.map(([h, p]) => `${h}: ${p}`).join('; ')})`);
   }
 
   // -- the Fluid: off the list, and still shown by an address that names it, which puts its name back in the list
