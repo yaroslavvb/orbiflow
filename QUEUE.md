@@ -196,7 +196,8 @@ resting eye sees of the page and of the motion; `REQUESTS.md`, the entry of Fri 
   are drawn sharp on `#c2` (`disc.js` refuses the 2D blur when the page draws over the print).
 - **A print's own change is not exposed**, and neither is what a shape does by itself. The rings of the Ripples, which a link alone opens
   (`FROM_LINKS`, `src/page-print-menu.js`), and the Waves step at 60 Hz, for the shutter that the two share takes the camera's step alone
-  (`src/pixel-print.js`); and so do the way of Unfold and a zip as they play (`REQUESTS.md`, n-1226-134158, "Still sharp"). By the marks on
+  (`src/pixel-print.js`); and so do the way of Unfold and a zip as they play, and a shape under the slider of a Length (`REQUESTS.md`,
+  n-1226-134158, "Still sharp"). By the marks on
   the sheet the way of Unfold goes 0.3 to 3.6 px a picture until it lies flat, and up to 13 px at the pane's edge while its copies come. A fast
   animation of a print at rest has not been measured, and that is where it would show. (The edge of a scroll's fill has its exposure:
   `src/clocks-exposure.js`.)
@@ -303,12 +304,12 @@ done:
 - **The comb's old guess stands for an even exposure.** Since Sun 13 Dec 2026 the gaps between the moments of an
   exposure with a soft end are read by the model of the eye, set by eleven readings of the Jets' own frames
   (`COMB_SEEN` in `ghost-model.js`), and where they are closer than the eye can tell (`GAP_SEEN_PX`, 1.4 px) they
-  count for nothing. An Unfold frame exposed evenly over 16 moments 2.8 px apart still has the whole score of a frame
-  left sharp (1.03) where the frame reads 0.36; with a tent of two it would have 0.16. The guess goes when the
-  Ripples', Unfold's and the Surface's shutters have the soft end (item 17).
-- **A shutter's word is taken on trust.** The ripples', Unfold's and the Surface's shutters do not say their
-  length (an even step is assumed, which is what they are; the fluid's has said its own since Sun 13 Dec 2026);
-  nothing checks a shutter's word against its frames (item 16 would).
+  count for nothing. (The case that showed it is gone: an Unfold frame of 16 even moments 2.8 px apart, which had the whole
+  score of a frame left sharp, 1.03, where the frame read 0.36. Since Sun 27 Dec Unfold's, Zip it up's and the Surface's
+  shutters have the soft end.) The guess goes when the one that the Ripples and the Waves share has it (item 17).
+- **A shutter's word is taken on trust.** The one that the Ripples and the Waves share does not say its length (`blurInfo`,
+  `src/pixel-print.js`; an even step is assumed, which is what it is). The others do, the Surface's, Unfold's and Zip it up's
+  among them (`src/surface-ghost.js`). Nothing checks a shutter's word against its frames (item 16 would).
 - **A motion's first frame is not counted:** under a drag of 20 px a frame its steps, added up, came 10.6 px
   short of the picture's way at 60 Hz.
 - **No eye has been asked.** The 8 jnd where the count begins is set by two reports of one note (13.0 on the
@@ -379,14 +380,26 @@ Offsets in time have a sheet of the fluid's pictures each where their copies do 
   hand-over to the sharp picture or after it. So they are the pane's and not the print's. Under the Clocks the end of
   Play at ×16 on the globe counted a `thickness-pop` in 33 of 40 rounds. Draw's motion check counts from the last
   moving frame on; nothing holds the count while the picture moves.
-- The Ripples, and the Waves with them, have 0.84 of their size at the second quality and 0.72 at the third while they move, and a change of the
-  level takes that in one picture (`shutSlow`, `src/pixel-print.js`): the class of his note of Fri 11 Dec, 17:57. Since Mon 28 Dec 2026 a late
-  card's picture gets softer by small steps before its level is touched (`SOFTER`, `src/plan-late.js`), so a change of the level comes last.
+- **A change of the level takes its pixels in one picture.** The Ripples, and the Waves with them, have 0.84 of their size at the second quality and
+  0.72 at the third while they move (`shutSlow`, `src/pixel-print.js`), and a tablet's Jets have half their pixels at the third
+  (`resolveMaxRenderArea`, `src/plan-fluid.js`): the class of his note of Fri 11 Dec, 17:57. On Apple's cards, and on phones but the weakest, the picture of a card that
+  is late gets softer by small steps first since Mon 28 Dec 2026 (`pastClass` and `SOFTER`, `src/plan-late.js`), and the last of them has as few
+  pixels as that level. So there it is left for what is late by the script or the browser's clock (`sampleSoft`, `src/governor.js`). On an
+  integrated or a small card, and on a PC's, the level is still what changes.
 - The end of a fast drag of the Jets in the half-plane by a **mouse** gives the picture back in two steps: one of them 14 % sharper than the one before (12.8 without a third of a period, 10.8 on the disc). A finger's comes to a stand evenly since Tue 29 Dec 2026 (`slowEvenly`, `src/pattern-gestures.js`); a mouse has a filter of its own, which follows the hand closely on purpose. The last step of the Quotient under a finger is 22 %, of the Clocks 16 and of the Scrolls 15.
 - A cusp's own ink and the globe's are still laid by passes over the whole picture, not by tiles (`src/fluid-gl-ink.js`).
-- The tablet's limit of 3.25 million pixels (`resolveMaxRenderArea`, `src/plan-fluid.js`) should be written in pixels to the CSS pixel. (The Jets'
-  window of finer ink goes by the picture's own since Sun 27 Dec 2026: `winResAtOne`, `src/fluid-child-plan.js`.)
+- **The Jets' window of finer ink goes by the class of the card, and not by the picture's size**: 2,048 texels a side on a strong desk in the plane, 2,560
+  in the hyperbolic plane and 1,280 on a ball (`zoomChildDyeRes`, `hypZoomChild`, `sphereZoomChild`, `src/plan-fluid.js`). So on the whole window its
+  grain is coarser. Opened at three times, a texel has 1.2 px of the laptop's screen on `442` in a window 1,705 px wide and .6 in one of 900, on `3333` 1.3 and
+  .7, and on the stereographic map of `532` 2.1 and 1.2; and there at six times 2.9, which the page calls blurry, and 1.5 (played in Node on Thu 31 Dec
+  2026). Only a hyperbolic view at a zoom of 1 asks for as many as its picture wants, since Sun 27 Dec (`winResAtOne`,
+  `src/fluid-child-plan.js`). It and the tablet's limit of 3.25 million pixels should be written in pixels to the CSS pixel.
 - One drawer for both lists of the phone: `src/views-stand.js` has its own beside `createDrawer` in `src/float-place.js`.
+- **What is left of "an unfolding for every surface"** (item 13, under Done). Typed surfaces that have none yet, for which the gray key says so: nine
+  cross-caps and more, with other ends beside them too, and triangles of mirrors with a corner past 50, of `∗23n` those of 66 to 71, 80, 82 to 90 and 92
+  to 99 (`unfoldWhy`, `src/page-guests.js`). And no record says that the page of the audit,
+  [The State of Unfolding](https://spacesheep.dev/@yaroslavvb/the-state-of-unfolding), was made again since every surface opens by its own figure.
+  Done when these open, and that page shows today's openings or says of what day it is.
 - **The piece of some large closed surfaces is still open**, so far places near the rim have no ink or are read from the wrong place
   (the pass of Thu 24 Dec 2026, Hub #570). Where it needs more than the 96 walls of the card's block: from nine handles on (102), and
   eight with two mirrors or two corners. And where a wall stands more than 14 away, past which a product of motions has no digits left: most
@@ -453,7 +466,7 @@ more pictures with the meter's looks than without them.
 
 ### 25. The Kagome goes up to infinity on Riemann's sphere
 
-The Weave, the mirrors' lines, the dashes and the marks go all the way since Tue 22 Dec 2026 (`REQUESTS.md`, Hub #522): each pixel asks for its point of the plane, `src/flat-law.js` and `src/flat-marks.js`. The Kagome, which only an address opens there, is still laid line by line on every group but 2222. Since Mon 28 Dec 2026 the light that it has on the whole lies past the last of its lines (`underFar`, `src/euclid-far.js`), so at the zooms up to 8 there is no hole. Left: past 8 times the lines are listed about the picture's own middle, and with infinity in sight nothing lies where they end (`paintFar`, `src/euclid-draw.js`): on ∗632 two bands stood there on Thu 24 Dec in a picture where the Weave has nine. And no check reads its light, in rings round infinity, which is to be even on every wallpaper from 0.35 times on, as the check of the others asks.
+The Weave, the mirrors' lines, the dashes and the marks go all the way since Tue 22 Dec 2026 (`REQUESTS.md`, Hub #522): each pixel asks for its point of the plane, `src/flat-law.js` and `src/flat-marks.js`. The Kagome, which only an address opens there, is still laid line by line on every group but 2222, and in motion on a canvas at 1.1 px to the CSS px. Since Mon 28 Dec 2026 the light that it has on the whole lies past the last of its lines (`underFar`, `src/euclid-far.js`), so at the zooms up to 8 there is no hole. Left: past 8 times the lines are listed about the picture's own middle, and with infinity in sight nothing lies where they end (`paintFar`, `src/euclid-draw.js`): on ∗632 two bands stood there on Thu 24 Dec in a picture where the Weave has nine. And no check reads its light, in rings round infinity, which is to be even on every wallpaper from 0.35 times on, as the check of the others asks.
 
 ### 26. The first turn after a switch is not warm on one globe
 
@@ -492,7 +505,8 @@ At rest a heavy drawing is laid by the graphics card since Sun 27 Dec 2026 (`lay
 - **A link has the last things of a long drawing**, as many as fit in some 1,500 letters, and nothing says that something is left out.
 - **No check reads Draw's light round infinity on Riemann's sphere** ring by ring at the zooms 0.35 to 8, as one does for other prints
   (`tools/check/scrolls/the-ball-is-dark-at-no-zoom-turn-or-surface-in-no-print.mjs`), nor whether a copy comes or goes there while the sphere is
-  turned. The cell that lies there has a test, and its light in the picture has none.
+  turned. The cell that lies there has a test, and its light in the picture has none. (At 30,000 times one holds a drawing on `442` to the pixel, through a drag
+  and a pinch: `tools/check/pane/riemanns-sphere-ten-thousand-times-in-and-more.mjs`.)
 
 ### 30. More drawings of a surface
 
@@ -568,6 +582,8 @@ measure and a way to mend it:
 
 - **Klein rests soft on 40 of 88 surfaces**, 1.7 to 4.4 px to a texel (77 before Sun 27 Dec 2026). A window opens there from 1.65 px on, with twelve walls too, and has the texels that the
   chart asks for at a zoom of 1.
+- **On an iPad and on a phone the band rests soft on many surfaces**: 35 of the 81 hyperbolic ones at the iPad's size, 1.7 to 4.0 px of the screen to a texel, and 67 at the Pixel 10's, up to 3.5, where Poincaré's disc is soft on 10 and on 38 (by the page's own rule, asked in Node
+  on Thu 31 Dec 2026). At the laptop's size all 81 are sharp since Sun 27 Dec (`WIN_BAND`, `src/fluid-hyp-window.js`).
 - **The stereographic view of a round surface rests blurry at its sides** (27 of 27: 3.0 px at the sides, 1.07 in
   the middle; on the laptop 2.3 and .66 since Wed 30 Dec 2026, when it began to open 1.5 times as large, and on a phone the page calls it sharp). Its finer window was open at 1 to no gain and took light and detail from the middle; since Fri 25 Dec
   2026 it opens by the middle, as Peirce's does (`sphereChildEnter`, `src/plan-fluid-render.js`).
@@ -585,15 +601,21 @@ measure and a way to mend it:
   and the second in a Mac's, five runs of five (Wed 30 Dec 2026; the browser's check of a ball's copies, sec:cce8f46bc45e, has its iPad views at 1.5 since). A rule that asks by the cube which the ball would have without a window would give one. Done when that link has one picture on every card.
 - **Under a fast hand what comes in at the pane's edge is smeared wrong** in the Swirls, the Scrolls and Draw, whose shutter reads a picture that ends with the pane (seen on Mercator's strip, Wed 30 Dec 2026, held to the true exposure by blocks of 24 px): with a swipe of 40 px a picture the last px of the row stands for all that lay beside it,
   `432` in the Scrolls 36 blocks off, the worst by 182 of 255; turned by two fingers at 9 degrees a picture there are teeth, 43 blocks, 135. Laid with as much room round the pane as one step goes, it would have what comes in. Done when no block at the edge is off by more than 14.
-- **The openings of the ball's maps stand over their budgets** by two or three programs (87 of 99 views on a desktop, a tablet and a phone, counted Wed 30 Dec 2026), and that of `∗532` in the Jets on Peirce's square under the scissors by 440 MB on a desktop. It was so before the maps opened larger.
+- **The openings of the ball's maps ask for two or three programs more than on Mon 28 Dec 2026** (87 of 99 views on a desktop, a tablet and a phone, counted Wed 30 Dec), and that of `∗532` in the Jets on Peirce's square under the scissors has 629 MB allotted on a desktop, where it had 165,
+  514 for 117 on a tablet and 136 for 32 on a phone. It was so before the maps opened larger. Since Thu 31 Dec their budgets have it (`454c26bf2`), so no gate tells of it any more.
 - **On the iPad a zoom past three times is still soft**, 2 to 3 px to a texel: its window has 768 to 1,024 texels. Up to three times the piece's own ink is the better picture there, and is drawn since Sun 27 Dec 2026.
 - **A stopped print on a flat surface opens no finer window when it is zoomed**, so its edges show stairs at four to six times.
 - **A zoom on Peirce's map takes some 50 ms a picture** on the mini's M4 at the laptop's size, in the Jets of `432`.
 - **To read: the light of a moving picture where its check does not look**
   (`tools/check/pane/a-moving-picture-has-the-light-and-the-lines-of-the-one-at-rest.mjs`). On a ball's maps the Commas, the Drops and the
-  Pinwheels lost 9 to 28 parts in a hundred on Sat 19 Dec 2026, and the Rings, the Weave and the Kagome 3 to 5 on Lambert's disc, before the
-  marks there kept their ink in motion (`094856622`, `da27b6925`). The Kagome lost 8 on the band and 4 in Klein's disc, when a canvas painted
-  it in motion; the card does now, and on Poincaré's disc it loses 1.2 where it lost 5. Done when that check has them.
+  Pinwheels lost 9 to 28 parts in a hundred on Sat 19 Dec 2026, and the Ripples, the Rings, the Weave and the Kagome 3 to 5 on Lambert's disc, before the
+  marks there kept their ink in motion (`094856622`, `da27b6925`). And on the plane, and past 16 times, the Swirls and the Scrolls have a canvas at rest and
+  a mesh in motion (`src/clocks-view.js`), as on `∗642`'s disc until Tue 22 Dec, where they were 6 and 4 parts in a hundred brighter as they moved. Done
+  when that check has them.
+- **A link's Kagome on `∗642` loses light in motion**: 5 parts in a hundred on the disc, 8 on the band and 4 in Klein's (Sat 19 Dec 2026). The surface has
+  none, so what stands there is its marks alone (item 72), and a moving picture of them is painted on a canvas at 1.1 px to the CSS px, for a screen of 2
+  (`PAT_PX_PER_CSS_MIN`, `src/disc.js`; so still, played in Node on Thu 31 Dec). Where a surface has a Kagome the card moves it, and `3333`'s loses 1.2 on
+  the disc.
 - **The band's last mirrors.** (The band had two painters, chain-gl at rest and domain-gl in motion, where the marks are
   shown: ∗642's Rings lost 10 of L* across the strip in the frame in which a slide began, its Ripples gained as much. Since
   Tue 22 Dec 2026 the folding one draws both: `REQUESTS.md`, n-1222-125955.) What is left: over its moving picture the marks
@@ -603,10 +625,13 @@ measure and a way to mend it:
 - **The Jets' marks at the rim of Poincaré's disc**: with the marks shown the last twentieth of ∗642's radius loses 3.5 of
   L* in the frame in which the exposure ends (the 2D canvas draws them at rest, chain-gl in motion). Seen Tue 22 Dec 2026.
 - **The Clocks' mesh is smoothed with two samples to a pixel above 5 million pixels** (his laptop's window), four
-  below (`src/clocks-mesh-gl.js`): its outlines are beaded while they move. It is left on the plane, on a ball's maps and past 16 times on a
+  below (`src/clocks-mesh-gl.js`): its outlines are beaded while they move. It is left on the plane, on a ball and past 16 times on a
   hyperbolic surface; up to there each pixel of one is worked out by itself since Tue 22 Dec 2026 (`canFold`, `src/clocks-fold-gl.js`). Four
   samples were not timed on his laptop.
-- **The analytic audit** (`tools/perceptual-audit.mjs --analytic`) goes by thresholds and screens that are not the page's.
+- **The meter.** A zoom of the Jets into the dark water between two streams is told for a picture that vanished (`content-vanished`), for a look of one dark
+  tone is a blank pane to it, however far in (`isBlank`, `src/fidelity.js`; tried on the meter alone, in Node, on Thu 31 Dec 2026). Such looks were a part of
+  the 84 records of that kind in the week before Sat 19 Dec; the figure that is small in its pane, which was half of them, is mended. And the
+  analytic audit (`tools/perceptual-audit.mjs --analytic`) goes by thresholds and screens that are not the page's.
 - Not swept: the wheel's cadence (910 `wheel-jerk-pop` in the week), `chroma-pop` (4,568, the most of any kind),
   `center-pixelated` (2,024), the zoom's pops; any zoom but 1 at rest.
 
@@ -750,6 +775,9 @@ Dec, 12:02, and Tue 22 Dec, 20:23). What the builds did not reach, from their ow
   steps of a frame that are not drawn, and carried once for the frame.
 - **The window's picture of the two inks covers the whole window**, one pass in each frame, at the ink's own size, and on his laptop's balls at 2560 texels a side. The screen shows a part of it. Not tried: the pass held to that part and a margin for the motion's shutter.
   On a card that is none of the largest a ball's window has 1280 texels over the whole screen, and at 4.6 times an edge there has steps of some three pixels.
+- **A jet that catches does not take the other ink away.** What the jets that blow have laid flows through such a nozzle and out behind it, where in Orbiflow
+  Mini it is swallowed, the more so the larger the nozzles are: for the most part at the .8 that both apps open with (`stays`, `mini/prints/jets/stream.js`).
+  Tried in the film's walk for both inks on Mon 28 Dec 2026, and left out: a third of the light went on `432`, two thirds on `∗5•` and three quarters on `∗4•`.
 - **The ink of ∗532 has some spray still**, single grains where threads are pressed together: 89 and 96 in its worst tile for 50 in the build before (the sweep of Mon 28 Dec 2026 over all 368 reversals; no other view has more than it had). The ragged side of the pale curl on his `432` of Sun 27 Dec 2026 is gone since a place shows the mean of
   all that it stands for (`between`, `src/fluid-walk-shaders.js`).
 - **A rosette and a strip are still settling when their solve ends.** On 6• and ∗5• at the laptop's size the picture is 13 and 14 of 255 from the one a period
@@ -786,13 +814,13 @@ forwards or he has said they need not be.
 
 His notes of Fri 18 Dec 2026, 10:02 (*"nice to have Infinite Zoom at some point, especially zooming into the Riemann sphere"*) and Mon 21 Dec, 12:50 (`n-1218-100234`): *"The infinite zoom should be point-dependent, so on the Riemann sphere I should be able to keep zooming in infinitely. But on a flat wallpaper group, it doesn't make sense to zoom beyond a certain point, so establish reasonable limits."* Since Tue 22 Dec every print goes on to infinity there (`flat-law.js`), so the way is open.
 
-What he sees since Sun 27 Dec 2026: one can zoom until one piece of the surface fills the picture's height, wherever the pointer is, and no less than 8 times. At the size of the laptop that is 53 times at 174 px from infinity, 1,000 at 40 px and a million at 1 px; at infinity itself, where a piece never fills anything, it ends at ten thousand million times. In the plane every place is alike, 8. (From Thu 24 Dec until then it ended at 1,000.) What is left, in order (points 1 and 2, that end and the numbers that go so far, are built, and 7 stands in item 17):
+What he sees since Sun 27 Dec 2026: one can zoom until one piece of the surface fills the picture's height, wherever the pointer is, and no less than 8 times. At the size of the laptop that is 53 times at 174 px from infinity, 1,000 at 40 px and a million at 1 px; at infinity itself, where a piece never fills anything, it ends at ten thousand million times. In the plane every place is alike, 8. (From Thu 24 Dec until then it ended at 1,000.) What is left, in order (the first two points, that end and the numbers that go so far, are built; the lines that bend at the pane's edge stand in item 17):
 
 3. **A camera without an end.** Past 10¹⁰ the page's own sixteen digits end, and not the painters'. The [design](docs/reports/endless-zoom/design.md), step 5, has a camera that goes by the record itself, tried in plain Node to 10²⁸⁰. No hand gets there: 10¹⁰ is a hundredth of a pixel beside infinity, as the ball stands at first. So it is worth its 330 lines only on his word.
 4. **The meters' own sweep** at zooms of 1, 8, 100, 10⁴ and 10⁸ (step 6 there), and the zoom's logarithm in the telemetry's row.
 5. **The daily tracker does not know the five words of such an address** (`bz`, `bf`, `bt`, `bm`, `bp`): `tools/jerk-daily/lib/typed-reports.mjs` does not read a link of that kind in a typed note as a view, `lib/return-reading.mjs` asks for `ball=`, which a picture past 8 times no longer has, and `lib/page.mjs` says no size beside such a link. It is device code, so a change of it stops the night's runs until he approves it again.
 6. **The collector keeps no zoom over 10,000** for an episode, and drops the two zooms of a pinch past 100,000 (`collector/src/stats-ingest.js`). The view itself is kept whole, in the address. The cure is a limit of 10¹¹ in both places.
-8. **Older faults that showed on the way:** the Jets' light on `2222` goes from 108 to 82 of 255 between 100 and 180 times, where the size of a cell changes; a cone's turn that is chosen for Play goes about the copy nearest the plane's origin and not the one in the picture, so far in it is a slide (`pickOrbitTarget`, `src/play-way-near.js`); and between 3 and 8 times, with infinity in front, the names of the scissors' features stand up to 667 px from the middle and go out one after another under a drag.
+7. **Older faults that showed on the way:** the Jets' light on `2222` goes from 108 to 82 of 255 between 100 and 180 times, where the size of a cell changes; a cone's turn that is chosen for Play goes about the copy nearest the plane's origin and not the one in the picture, so far in it is a slide (`pickOrbitTarget`, `src/play-way-near.js`); and between 3 and 8 times, with infinity in front, the names of the scissors' features stand up to 667 px from the middle and go out one after another under a drag.
 
 What infinity itself shows is his to say (`DESIGN_PRINCIPLES.md`, "His to decide"): from about 100 times on, with infinity in the middle, the whole picture is one even tone.
 
@@ -832,7 +860,7 @@ From his Pixel 10, 14 to 23 Dec, the Jets on the Pattern (Hub #544):
 - Inside the Spacesheep frame the browser calls the page late eight times as often as on GitHub Pages. A rule of Chrome fits: it tells Android which threads make the picture for the page in the address bar only, or for the one under a finger. To confirm on the phone, with it on its cable.
 - The scrubbers of Unfold and Zip have a tile painted for nearly every picture. What it costs on the phone is not known. (The names on the Surface, whose elements had a new transform with every picture under a finger, are drawn by the stage itself there since Sun 27 Dec 2026: `src/signs-gl.js`.)
 - One number would tell the rest: the usual and the 95th percentile of the time from the frame's start to the page's script.
-- **The first picture after he comes back to the page** stands for 120 to 240 ms (29 Dec 2026, `∗442` in the Jets at 1.75 times with a time reversal, build `91c48f8`, episodes 46982, 46985 and 46994: 7 to 15 refreshes of 120, 11 to 24 lost in the five seconds after it; `∗442` alone lost 88 of 2,421 that way, the opening view of the day after 9 of 6,166). The page's own script has 2 to 3 ms in it, and 50 pass meanwhile: Android is still bringing the app back. And there is nothing in that picture to put off: it asks for as many draws and pixels as the ones after it (32 draws for 33 and 34, played in Node on Thu 31 Dec 2026).
+- **The first picture after he comes back to the page** stands for 120 to 240 ms (29 Dec 2026, `∗442` in the Jets at 1.75 times with a time reversal, build `91c48f8`, episodes 46982, 46985 and 46994: 7 to 15 refreshes of 120, 11 to 24 lost in the five seconds after it; `∗442` alone lost 88 of 2,421 that way, the opening view of the day after 9 of 6,166). The page's own script has 2 to 3 ms in it, and 50 pass meanwhile: Android is still bringing the app back. It asks for as many draws and pixels as the ones after it (32 draws for 33 and 34, played in Node on Thu 31 Dec 2026), and five in six of these draws are a step of the fluid, its ink and the film's. Whether the page could draw its first picture then from what it has, and begin the fluid with the second, nobody has tried.
 
 ### 45. Lost pictures that nobody has explained yet
 
@@ -856,9 +884,11 @@ Each was seen while something else was mended (Hub #544), and none is large in t
 - **A card's name is a guess.** An Intel Arc 140T took 51 to 84 ms for a picture that costs an Arc B390 2, and the page goes by the name until the card has told its time. The Surface, Unfold and Zip have one size at every level, so a small card gets nothing back there.
 - **Waiting reads of the card that are left**, each rare: `src/fidelity-gl.js` (three), `src/chain-gl-probe.js`, `src/canvas-probe.js`, `src/edge-color-band.js`, `src/surface-alias.js` and `src/paint-pick.js` fetch what a fence has let through, and in Chrome 150 to 160 such a fetch still waits.
 - **If a piece of the making of Unfold's first picture throws, the wait lasts until the view is shut** (`comeUp`, `src/unfoldview.js`, in turns by `inTurns`, `src/guesthelp.js`), and Zip it up has the same.
+- **To measure on his phone: the first press of Unfold in a visit.** The sheet of paper's held the page for 236 ms on his Pixel 10 at the 75th percentile (`REQUESTS.md`, Wed 23 Dec 2026). Since the day after, a surface opens by its own figure, and nobody has timed that press on a phone. Played in Node at a phone's size (Thu 31 Dec), the picture of the press takes 7 to 10 ms of an old Intel Mac's processor on `ooo`, `532` and `3333` and 20 to 150 on `22×` and `××`. One half a second later takes 40 to 150 on each, where those beside it take 4 to 8: the first look that the meter has at the figure (`analyzePixelGrid`, `src/fidelity-math.js`). A second press has neither.
 - **`onIdle` in `src/page-stage.js`** ends the Surface's streak in the meter while Unfold plays under a still print.
 - **The way home**: 25 ms a press with the commas chosen; a walk of up to 47,000 tiles on 33∗234567; a search of 4,000 tiles in vain where the middle stands on a border (`tileHere`); Play along the first handle from ten deep in a cusp of o∞ throws.
 - **The first Play in the half-plane after a hand** asks for a wider weave where that was not made ahead at rest (`uprightLine`, `src/play-line.js`; `widerWeave`): 60 to 230 ms of an old Intel Mac's processor on `23∗∞`, 60 to 140 on `33∗∞` and 70 to 100 on `3333`. A swipe under Play costs 0.2 to 0.8 s on `23∗∞` and `33∗∞`.
+- **Play along a long cut waits for the search of the line's period** (`findGeodesicPeriod`, `src/play-line.js`, as it was). On `33∗∞` with a Length of 7, in the disc, it was asked for in 7 of 27 views by lot that had the cut by the middle, as Play was given the angle of it, and twice it took .3 s of the same processor, in a press of .6 and .8 (played in Node on Thu 31 Dec 2026). By itself it takes up to .4 s on such cuts of `222∗∞` and `2222∗∞` too.
 - **A screen of 85 Hz** gets half the pictures it could show: the pacer counts every beat as one it draws in, and draws in every second.
 
 ### 50. What is still made in the first picture that needs it
@@ -875,7 +905,7 @@ Left by the parts of 24 Dec that make everything ahead (Hub #544), each seen in 
 - **A level still moves** at screens of 80 and 85 Hz now and then, on a card that is just in time.
 - **On a clock of 30 Hz the Jets run at half their pace**, and Safari at 55 and 56 Hz still counts a few losses that nobody saw.
 - **With a mark chosen, the scissors on or a slider in hand**, over the Jets, the Fluid or the Clocks, the wedge of mirrors beside a cusp still goes out (`windowOf`, `src/tile-walk.js` and `src/tiler.js`).
-- **With Play on, a long step in the making of a new figure is a late picture.** `oooo` and its like are made in steps of 5 ms on an M5 since Thu 24 Dec 2026 (`adf9ff6f8`). Left: a cross-cap beside handles has one step of 0.25 to 0.38 s of an old Intel Mac's processor (`oox`, `ooox`, `oooox`; `src/skin-cross.js`), `∗∗××` and `23×` one of some 0.1, and a pillow of 18 points one of 0.2.
+- **With Play on, a long step in the making of a new figure is a late picture.** `oooo` and its like are made in steps of 5 ms on an M5 since Thu 24 Dec 2026 (`adf9ff6f8`). Left: a cross-cap beside handles has one step of 0.25 to 0.38 s of an old Intel Mac's processor (`oox`, `ooox`, `oooox`; `src/skin-cross.js`), `∗∗××` and `23×` one of some 0.1, and every pillow is made in one: 0.04 to 0.14 for five to twelve points, 0.2 for eighteen.
 - **`stepInParts`** (`src/fluid-gl-step.js`) adds only its first half to the fluid's own clock.
 - **The check "no ball with necks begins with a fade"** reads the figure three frames after Unfold is shut, while the ink of the way home still settles.
 
@@ -1086,14 +1116,15 @@ Found while every moving layer was joined to the one shutter (`REQUESTS.md`, n-1
 
 ### 66. What the trial of a later start on his laptop left
 
-Nearly all the pictures that the default view lost under Play on his laptop (n-1227-202901) were refreshes that the Mac's own window server missed while the card was at work for the page. To begin each picture some ms later, so that the window server has the card
-first, does not help (measured on Mon 28 Dec 2026: `tools/frame-truth/README.md`). Two other things do: the square that its helper keeps on the screen, and the filter with which Chrome on a Mac shows every picture three refreshes after its frame
-(`src/third-refresh.js`, Hub #624; `?opt=mac.third:0` takes it off). Left:
+Nearly all the pictures that the default view lost under Play on his laptop (n-1227-202901) were refreshes that the Mac's own window server missed while the card was at work for the page. His screen had 120 refreshes a second then. At 60, on Mon 28 Dec 2026, to begin
+each picture some ms later, so that the window server has the card first, did not help, and two other things did: the square that the helper keeps on the screen, and the filter with which Chrome on a Mac shows every picture three refreshes after its frame
+(`tools/frame-truth/README.md`; `src/third-refresh.js`, Hub #624; `?opt=mac.third:0` takes it off). At 120 none of the three has been tried by turns. Left:
 
-- **The switch `?opt=ahead.wait:4`** (`src/ahead.js`) has no use any more, and `test/ahead-wait.test.js` goes with it.
-- **The filter on and off, by turns, on his laptop's own panel at 120 refreshes** has not been measured, and with the Surface in front never. What is known of it is from 60 refreshes. It wants the helper, the window in front and nobody at the laptop.
+- **By turns, on his laptop's own panel at 120 refreshes**: the filter on and off, and a start 2, 4 and 6 ms later (`?opt=ahead.wait:4`, `src/ahead.js`). The script for the later start, which goes through its ways by turns, is in that entry of `REQUESTS.md`. It wants the helper, the
+  window in front and nobody at the laptop.
+- **The filter with the Surface in front** was measured at neither rate.
 
-**Done when** the switch is gone and that has been measured.
+**Done when** both have been measured, and a later start is the rule on a screen of 120 or its switch is gone, with `test/ahead-wait.test.js`.
 
 ### 67. What the structural requests left
 
@@ -1208,7 +1239,7 @@ Met while the generators were made larger (`REQUESTS.md`, n-1228-121802), and ol
 
 **Done when** each is mended, or tried and found right.
 - **On a tube's ring a line of the pen that goes round is kept as two or three** (`roomFor`, `src/ring-copies.js`): past ten units its steps have no digits left. Done when it may go on by copies of its own.
-- **`print=kagome` on `22f` shows no band, on any view**; a link alone brings it. Done when it is the Weave there, as on `ff`.
+- **`print=kagome` on `22f` shows no band, on any view**, and none on the 32 hyperbolic surfaces of the catalogue that have no Length (`∗642`, `237`, `23∞` and their like; `kagomeStaticStatus`, `src/weaving.js`): the marks stand alone there on the bare ground. A link alone brings it. Done when it is the Weave there, as on `ff`.
 - **Past a Length of 6.84 the Jets of `ff` and `f∗` have no colors and no offsets in time**, and past 3.42 no time reversal on `ff`, nor on `f∗` unless its slide leaves time as it is or does just what its mirror does: the fluid's grid does not hold the piece with its funnels (`kernelDomainH`, `src/fluid-domain-kernel.js`), and the page says so. The other prints have their colors at every Length since Wed 30 Dec 2026 (Hub #662). Done when the Jets have them up to the slider's end, 7.
 - **In colors or times the ball in the middle of `22f` flickers under the Length's slider, and two on the waist of `f×` change theirs at 1.4**, on every chart. All sliders of the hyperbolic surfaces were gone through, 873 with their assignments, the surface standing at each of their Lengths, and no other ball does. On `22f` the nozzle of the funnel is told to stand in the one copy at most Lengths and in the other at one in seven, scattered singly between .6 and 4, while its feature's own copy is told as the same both times (`homeward`, `src/jet-copies.js`; the frame that is nearest to the middle, `createAnchorWalk`, `src/jet-anchors-hyp.js`): two images of its line are as near, and rounding takes the one or the other. On `f×` no nozzle has a copy of its own (`homesOf`, `src/jet-anchors.js`: none on a tube), and a wall of the piece passes over the two. Done when a slider drawn in steps of .01 changes the color of no ball on the four tubes.
 - **In three colors a short `ff` is dark from half way out in its funnels** (its piece is three copies there, and the ink ends where their grid does), and has its ink there at a stroke as the slider passes a Length of 2.28, where the walls carry the colors.
@@ -1390,7 +1421,8 @@ The layer of five differential equations (`REQUESTS.md`, p-6d07219c-1230-2130).
 - **A quick drag in the Jets on the iPad: the flow in one picture, its ink in the next** (item 48, 24 Dec): tried to its end and not taken. "Jets print" ran through three times on a real card. But on the mini's quiet M4, old and new by turns at the iPad's size, the heavier of two pictures took 5.7 ms in place of 6.0 on `3333` and 6.2 in place of 6.5 on `433`, both at level 1, and 3.6 in place of 3.9 on the globe at level 2. That is four to eight percent, and the ink would stand one picture later under the finger.
 - **The line that stands for a cut on a mirror polygon's plate grows with the cut** (item 20, 24 Dec): under Plain too such a surface stands
   on the shape that the scissors cut (`51a8e0ee6`; `ownInPlain`, `src/page-body.js`), so nobody sees the plate that had the line. `buildPlatePose`
-  (`src/figure-plate.js`) still lays it as it did, and `test/open-end.test.js` still leaves the finite polygons out.
+  (`src/figure-plate.js`) still lays it as it did, and `test/open-end.test.js` still leaves the finite polygons out. (The flat `∗2222` keeps its plate
+  under Plain. Its line grows as it should, up to a Length of 2.4, and stands from there to the slider's end at 5.)
 - **Orbiflow Mini: the faults that its refactor found** (item 38, 23 Dec, his word: *"yes, feel free to fix all the bugs you find"*): Play that
   left its line, raced and broke, names that did not open, keys that did nothing and cards that stood still, with the smaller ones
   (`360c155f`, `167f4aa4`, `2ba50341`; `REQUESTS.md`, Wed 23 Dec 2026, 07:58). Five things stay as they were:
@@ -1408,9 +1440,9 @@ The layer of five differential equations (`REQUESTS.md`, p-6d07219c-1230-2130).
   ink in it, as far as the copies reach (`5806796f5`, `src/draw-pole.js`; `test/draw-riemann-pole.test.js`, over all 17 wallpapers). What no
   check reads there stands in item 29.
 - **An unfolding for every surface that can have one** (item 13, 16 Dec): 144 of the catalogue's 148 surfaces have it (`673da80fa`, `6679426c4`,
-  `87e932426`), and `1`, `•`, `ff` and `22f`, which cannot, say why. Since 24 Dec each opens by the page's own figure (`src/open-shape.js`), and a
-  Length on the card changes the tile (`formOf`, `src/open-unfold.js`). No record says that the page of the audit,
-  [The State of Unfolding](https://spacesheep.dev/@yaroslavvb/the-state-of-unfolding), was made again since.
+  `87e932426`). `1`, `•`, `ff` and `22f` cannot, and have no key to it, at his note of Fri 11 Dec, 20:38. Since 24 Dec each opens by the page's own
+  figure (`src/open-shape.js`; `o` and `∗∗` by formulas of their own), and a Length on the card changes the tile (`formOf`, `src/open-unfold.js`).
+  The typed ones that have none, and the page of the audit, stand in item 23.
 - **The daily page says where the count of skips changed** (item 21, 14 Dec). From `8d8a255` one run of
   late frames can cost several pictures. On his iPad the same motion could read 2.5 to 4 times higher.
   The trend table gives the parallel run rate from `skipRuns`, comparisons keep the units separate and
