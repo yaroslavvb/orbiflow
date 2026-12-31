@@ -1388,9 +1388,12 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       // (a hand that slides the small pane, or a cut that is brought to its middle, moves the pattern there and no place of the print on the shape: the sharp pictures of a hyperbolic one are seen from places of their own, and stay as they are, in the slide and in the
       // pictures behind it. Until Thu 31 Dec 2026 the shape was soft for as long as the hand went, and for a third of a second more)
       if (!stands) wentAt = nowMs();
-      const isPassing = isLike && as.way === 'pane' && nowMs() - wentAt < SETTLES && !!fine.of(shape.mesh.at(1), false);
+      // (and what he drew goes on by itself, and no word says how far: it is as it was over a program's first draw alone, where the shape has its sharp pictures, for nothing in it moves then. Found Thu 31 Dec 2026, before it was live: a wheel that was set going
+      // again, or brought back, turned in the Pattern and stood still on the shape)
+      const isMute = runsOn(page.print.kind) && !inks(), isSharp = !!shape && !!fine.of(shape.mesh.at(1), false);
+      const isPassing = isLike && isSharp && !isMute && as.way === 'pane' && nowMs() - wentAt < SETTLES;
       // (painted as it was, over a program's first draw: the shape has that picture, but where this is the first that it is given)
-      const isIt = isSame && !isFirst && why === 'as it is';
+      const isIt = isSame && !isFirst && why === 'as it is' && (isSharp || !isMute);
       const stays = isIt || (isSame && flatCoat.renew(why)), stood = !stays && putTile(tile, pitch*Math.hypot(a,b), pitch*Math.hypot(c,d)), had = cell, anew = waits, looksSo = lookOf(as) === look, other = another(as);
       if (!stays && isSame && why === 'chosen' && page.view.m.kind === 'E') flatCoat.again(ONCE_MORE[why]);
       wornAt = nowMs(); wornFrom = from.slice();
@@ -1406,7 +1409,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       if (anew || go || stood || cell !== had || shown !== standing() || besides()?.word !== told?.beside?.word) updateRoll();
       drawnAt++;
       onPaint();
-      if (!other || isIt || (isPassing && why !== 'chosen')) fine.again(); else if (!((isSame || isPassing) && fine.renew(why))) fine.behind();
+      if (!other || isIt || (isPassing && why !== 'chosen')) fine.again(); else if (isMute || !((isSame || isPassing) && fine.renew(why))) fine.behind();
     };
     // (painted once more as it lies, for something in its print is another by now: it and its parts give way to the new ones at once. Where that goes on from picture to picture, as under a slider, the parts go, and come when it is over)
     // (and where the page has gone from dark to light the picture goes with it, and the parts come at once after that)
