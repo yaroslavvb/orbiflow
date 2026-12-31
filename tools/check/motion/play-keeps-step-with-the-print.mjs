@@ -1,15 +1,16 @@
 import { section, ok, openBare, rest, waitFrames } from '../harness.mjs';
 import { stepped } from '../helpers/stepped.mjs';
+import { apart, dialOf, spotOf } from '../helpers/play-dial.mjs';
 
 /**
  * The page on a clock that the check turns, for so many seconds of its own. comes: when each center of the highest order was in the middle, and the light of a patch of twice `half` px there then; most: the most of that light that there is; uneven: how uneven Play's pace is in the last three seconds; leg: the one
- * that it says it is on. every: how many pictures lie between two looks.
+ * that it says it is on. every: how many pictures lie between two looks. press: { after, by(page) }, what a hand does so many seconds on: then it is told from there, with step: how much nearer to the middle, or farther, the nearest center is from one picture to the next in the first five seconds, px.
  */
-const film = async (hash, secs, { every = 6, device = 'laptop', half = 32 } = {}) => {
+const film = async (hash, secs, { every = 6, device = 'laptop', half = 32, press = null } = {}) => {
   const { ctx, page } = await stepped(hash, device);
   try {
-    return await page.evaluate(async ([secs, every, half]) => {
-      const o = window.orbiflow, K = 0.25, comes = [], lights = [], S = o.state().kind === 'S'; let last = [], pace = [];
+    const run = (secs, watched = 0) => page.evaluate(async ([secs, every, half, watched]) => {
+      const o = window.orbiflow, K = 0.25, comes = [], lights = [], S = o.state().kind === 'S'; let last = [], pace = [], step = 0, was = null;
       const light = () => {
         const { w, h, o: ink } = window.__ink.grab(K), a = document.getElementById('stage2').getBoundingClientRect(), b = document.getElementById('c2').getBoundingClientRect(), v = o.paintView();
         const x = Math.round((b.left - a.left + v.cx) * K), y = Math.round((b.top - a.top + v.cy) * K), r = Math.round(half * K); let sum = 0, n = 0;
@@ -21,14 +22,18 @@ const film = async (hash, secs, { every = 6, device = 'laptop', half = 32 } = {}
       for (let f = 0; f < secs * 60; f++) {
         await window.__step.frame();
         pace.push(o.play()?.v ?? 0);
+        const d = f < watched || !(f % every) ? far() : null;
+        if (f < watched) { step = Math.max(step, was === null ? 0 : Math.abs(d - was) * o.paintView().originScale); was = d; }
         if (f % every) continue;
-        const d = far(), here = { t: window.__step.now() / 1000, d, light: f % 6 && d > 0.05 ? null : light() }; if (!(f % 6)) lights.push(here.light); last = [...last.slice(-2), here];
+        const here = { t: window.__step.now() / 1000, d, light: f % 6 && d > 0.05 ? null : light() }; if (!(f % 6)) lights.push(here.light); last = [...last.slice(-2), here];
         const [a, b, c] = last;
-        if (c && b.d < 0.3 && b.d <= a.d && b.d < c.d) comes.push({ t: (a.t * c.d + c.t * a.d) / (a.d + c.d), light: b.light ?? 0 });
+        if (c && b.d < 0.3 && b.d <= a.d && b.d < c.d) comes.push({ t: (a.t * c.d + c.t * a.d) / (a.d + c.d), d: b.d * o.paintView().originScale, light: b.light ?? 0 });
       }
       const most = lights.sort((a, b) => a - b)[Math.floor(0.98 * lights.length)]; pace = pace.slice(-180);
-      return { comes, most, uneven: Math.max(...pace) / Math.min(...pace) - 1, leg: o.play()?.leg ?? null };
-    }, [secs, every, half]);
+      return { comes, most, uneven: Math.max(...pace) / Math.min(...pace) - 1, leg: o.play()?.leg ?? null, step };
+    }, [secs, every, half, watched]);
+    if (press) { await run(press.after); await press.by(page); }
+    return await run(secs, press ? 300 : 0);
   } finally { await ctx.close(); }
 };
 const toldOf = ({ comes, most }) => comes.map(({ t, light }) => `${t.toFixed(2)} s ${(light / most).toFixed(2)}`).join(', '), gapsOf = (comes) => comes.slice(1).map(({ t }, i) => t - comes[i].t);
@@ -61,6 +66,24 @@ section('his note of Sun 27 Dec 2026, 20:27, at speed 4 and where two distances 
     ok(later.length === 9 && !!open, 'and every fourth is in bloom as it comes to the middle', `(the light there as each comes, of the most that there is: ${told})`);
   }
 }, 12);
+
+// His word of Wed 30 Dec 2026, typed, to the question whether a dot that is pressed a little late shall lead the picture over on the disc and the planes too, as in Orbiflow Mini and on a ball: "yes to both". Until then the next centers went by as far beside the middle as the last one had gone by then.
+// Every surface, chart, moment and speed: test/play-onto.test.js. Here his ∗642 in the Jets, with a second dot pressed as the picture stands half way between two centers, by a mouse on the dial.
+section('his word of Wed 30 Dec 2026, "yes to both": a dot of Play\'s dial that is pressed half way between two centers leads the picture over to its way, and from there each next center comes through the middle itself, a period after the last, and in bloom', async () => {
+  let pressed = null;
+  const by = async (P) => {
+    await P.evaluate(() => window.orbiflow.path.open()); await P.evaluate(() => window.__step.frames(2));
+    const goes = await P.evaluate(() => window.orbiflow.play().dirDeg), dots = (await dialOf(P)).filter(({ line }) => line), far = ({ at }) => Math.abs(apart(at, goes) - 120), dot = dots.reduce((best, d) => (far(d) < far(best) ? d : best));
+    await P.mouse.click(...await spotOf(P, dot.at)); await P.evaluate(() => window.__step.frame()); pressed = { goes, dot, t: await P.evaluate(() => window.__step.now() / 1000) };
+  };
+  for (const [what, hash, every, after] of [['∗642 in the Jets', 'k=*642&print=jets&v=0_-1.1874803101_1.5144306439_-0.2689554741&dir=300&play=1', 4.6, 9.4], ['his view, with half a period of delay', 'k=*642&p=k0-k1-k2&c=&print=jets&tc=c2.0.0.1_t2.0.0.1&v=0_-1.1874803101_1.5144306439_-0.2689554741&dir=300&play=1', 3, 7.2]]) {
+    // (the first may come while the picture is still on its way over)
+    const seen = await film(hash, 6 * every, { every: 2, press: { after, by } }), { comes, most, step } = seen, later = comes.slice(1), gaps = gapsOf(comes), told = comes.map(({ t, d, light }) => `${t.toFixed(1)} s ${d.toFixed(1)} px ${(light / most).toFixed(2)}`).join(', ');
+    ok(later.length >= 4 && later.every(({ d }) => d < 6) && comes[0].t - pressed.t < every, `${what}: the next centers come through the middle itself, the first of them within a period`, `(at ${pressed.goes?.toFixed(0)}° the dot at ${pressed.dot?.at.toFixed(0)}° was pressed, at ${pressed.t.toFixed(1)} s; ${told})`);
+    ok(gaps.length >= 4 && gaps.every((g) => Math.abs(g - every) < 0.06) && later.every(({ light }) => light > 0.25 * most), `${what}: ${every} s apart, and each in bloom`, `(${gaps.map((g) => g.toFixed(2)).join(' ')} s)`);
+    ok(step < 12, `${what}: and no picture leaps on the way over`, `(${step.toFixed(1)} px from one to the next at the most)`);
+  }
+}, 14);
 
 // His note of Mon 28 Dec 2026, 13:42: "I just clicked on the list of surfaces for, for one bare sphere. yeah, and it's very slow". By the presses that the page kept he had set speed 4, gone from Spin to a dot of the dial, and spoke five seconds later:
 // Spin turned the ball 240 degrees a second, and the dot 54. Over every ball, chart and device: test/play-legs.test.js. Here the picture itself, in the page as he had it, and the press.

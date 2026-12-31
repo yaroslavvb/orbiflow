@@ -9,14 +9,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPlayRig, pointsOf, kindsOf, bring, far } from './support/play-rig.js';
+import { timesOf } from './support/times-of.js';
 import { precoded } from '../tools/jets-list.mjs';
 import { applyView } from '../src/model.js';
 import { ORIGIN, apply, slide } from '../src/hyp.js';
 import { norm3 } from '../src/gl-math.js';
 import { stepSphere } from '../src/sphere.js';
 import { baseFluidDomain, buildFluidDomain, tcPlaceOf, tcPlanOn, tcSigOf } from '../src/fluid-domain.js';
-import { tcGens, tcLocate, tcRows, tcTurnings } from '../src/tc-kernel.js';
-import { offsetsNear, offsetsWith } from '../src/tc-group.js';
+import { tcLocate } from '../src/tc-kernel.js';
 import { TC_PERIOD, tcClear, tcFresh, tcParse, tcSet } from '../src/tc-store.js';
 import { buildJets, jetLook, setJetLook } from '../src/jets.js';
 import { jetBloom, jetFlash, jetPackets } from '../src/jet-packets.js';
@@ -46,15 +46,6 @@ function withTime(sig, text = '', more = {}) {
   };
   put(text);
   return { ...rig, sig, now, put, plan: () => print.tc };
-}
-
-/** Assignments of time that fit the surface: halves, thirds, quarters and sixths of the period, each with the first generator that can have one, and one that turns time round. */
-function timesOf(m) {
-  const base = baseFluidDomain(m), k = tcGens(base, 0)?.length ?? 0, none = new Array(k).fill(0), out = [], letters = [...none.keys()];
-  for (const n of k ? [2, 3, 4, 6] : []) { const d = letters.map((i) => offsetsWith(tcRows(base), none, n, i, 1)).find((x) => x?.some(Boolean)); if (d) out.push(`t${n}.${d.join('.')}`); }
-  const rev = k && tcTurnings(base).list[1], d = rev && offsetsNear(tcRows(base, 0, rev), none, 2);
-  if (d) out.push(`t2.${letters.map((i) => (rev[i] ? 'r' : '') + d[i]).join('.')}`);
-  return out;
 }
 
 const go = ({ ctrl }, dir, rate = 1) => { ctrl.setPath({ rate, dir }, true); assert.equal(ctrl.goOn(true), true); return ctrl.getPlay(); };
@@ -108,7 +99,8 @@ test('there is a leg to each place like the first in the whole length of a way, 
       seen.dots++; if (q.len > 8) seen.long++; if (Math.abs(first[0].off) > 0.15) seen.past++;
     }
   }
-  assert.ok(seen.dots > 150 && seen.long > 40 && seen.past > 10, JSON.stringify(seen));
+  // (the dial is about the nearest center since the evening of 30 Dec, and by the number alone, as a link has it, a few of its dots lead by none from here: test/play-onto.test.js has them pressed)
+  assert.ok(seen.dots > 140 && seen.long > 40 && seen.past > 10, JSON.stringify(seen));
 });
 
 /** The parts of the period by which the copies round the middle are late, at so many places of a ring, each as `t` or `tr`; and `by` later. */

@@ -14,9 +14,10 @@ import { cuspDepth, encode } from './model.js';
 import { nearCusp, runsTooDeep } from './play-cusp.js';
 import { computePlayDirDeg } from './play-meters.js';
 import { rideLine } from './play-ride.js';
+import { coastOf } from './play-onto.js';
 import { between, handOn, letGoSwipe, takeActiveSwipe } from './play-swipe.js';
 
-export function createPlayResync({ deps, state, view, weaves, cusps, meters, lineNow, lapFrom, startBlend, applyUhpLeadToPlay }) {
+export function createPlayResync({ deps, state, view, weaves, cusps, meters, lineNow, lineOfPress, lapFrom, startBlend, applyUhpLeadToPlay }) {
   const { riemannViewOf, goSpeed } = view, { lineAlong } = weaves, { pickCuspSafeLine, pickDirectedLine } = cusps;
   const { watchMotion, finishMotion, recordDirFlip, swipeDirDegFor } = meters;
 
@@ -83,7 +84,8 @@ export function createPlayResync({ deps, state, view, weaves, cusps, meters, lin
     const { m, isUhp, chartKind, uhpAngle } = now;
     const kept = m.kind === 'H' && !isUhp && why === 'hand' ? lineKept(q, m) : null;
     q.slipped = false;
-    let line = kept ? null : lineNow();
+    let line = kept ? null : (why === 'path' && lineOfPress()) || lineNow();
+    if (why === 'path') state.isPressed = false;
     // (a line chosen anew goes the way the picture was going; one the path has just turned about goes as the
     // path says. In the half-plane the lead heads a closed line upward, and an open
     // descent must come down the cusp even if the picture had been heading up it)
@@ -97,7 +99,9 @@ export function createPlayResync({ deps, state, view, weaves, cusps, meters, lin
     }
     if (!line) return 'taken';
     q.anew = (q.anew || 0) + 1;
+    const coast = line.over && why === 'path' ? coastOf(q, m.kind) : null;
     Object.assign(q, rideLine(line), { anchor: null, plan: null, heads: null });
+    if (coast && q.over) q.over.coast = coast;
     if (!q.customV) q.v = goSpeed(q);
     q.dirDeg = computePlayDirDeg(q, m.kind);
     if (m.kind === 'E' || m.kind === 'S') {

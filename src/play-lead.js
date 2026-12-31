@@ -18,11 +18,14 @@ import { upOf } from './play-own-line.js';
 // The last accepted step belongs to Play alone, however far a hand moved the picture
 // on the same frame. Continue its instantaneous motion while choosing a new approach.
 // For S = exp(A dt), (S − S⁻¹) / (2 dt) is A to second order for a short step.
-export function coasting(q) {
+export function motionNow(q) {
   if (!q.lastS || !(q.lastMs > 0)) return null;
   const Si = inv(q.lastS);
-  const A = q.lastS.map((x, i) => (x - Si[i]) / (2 * q.lastMs));
-  return (t) => expmSO21(A.map(x => x * (t - slideTime(t))));
+  return q.lastS.map((x, i) => (x - Si[i]) / (2 * q.lastMs));
+}
+export function coasting(q) {
+  const A = motionNow(q);
+  return A && ((t) => expmSO21(A.map(x => x * (t - slideTime(t)))));
 }
 
 /** The picture is told in another frame, S from the old one to that: so are the way to the upright line and where it ends. */

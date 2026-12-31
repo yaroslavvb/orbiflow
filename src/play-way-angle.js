@@ -2,6 +2,9 @@
 // the middle, or, where there is none, straight that way through it; on a ball a way from center to center (play-ball.js).
 //
 //   lineAtAngle(m, deg, baseLine)    baseLine: the page's own line, for a frieze, which has one heading and its reverse
+//   lineOfDot(m, deg, c)             on the disc and on a plane: the way of a dot of the dial that is pressed now, from the center c that the dial is about, to which the picture is led over (play-onto.js). null: the angle leads to no next center
+//   lineBack(m, line)                the closed line of a ride or of a stop that a hand has moved aside, led back to the middle; null: it is there, or closes nowhere
+//   dialCenter(m)                    that center; null: the dial is about the middle
 //   horoUp(angle, sense)             the half-plane's horocycles about its own point at infinity: level on the screen
 
 import { isHalfPlane } from './plan-pattern.js';
@@ -12,10 +15,11 @@ import { pickDir } from './play-path.js';
 import { reversed, inSenseOf, lineAt, flowAt, headingAt } from './play-keep.js';
 import { inv, frameAt, apply, dist, mcross, unitLn, ORIGIN } from './hyp.js';
 import { horoStep, pointsIn } from './play-way-near.js';
-import { tiltOf, turnOf } from './play-view.js';
+import { isAngled, tiltOf, turnOf } from './play-view.js';
 import { goingSlide } from './play-state.js';
 import { kinOf, standNow, wayOfAngle } from './play-ball.js';
 import { bandPlayLine } from './band-line.js';
+import { asCentered, centerHere, inTime, ontoLine, ontoMiddle, ontoRow } from './play-onto.js';
 import { rosetteLap, verticalPeriodAtOrigin } from './play-own-line.js';
 
 /** A line runs the way that was asked if it is no more than a degree and a half off, */
@@ -114,5 +118,28 @@ export function createWayAngle({ deps, state, view, weaves, picks }) {
     return closed ? { t: [closed.t[0], closed.t[1]], len: closed.len } : { t: [ux, uy], len: 0 };
   }
 
-  return { lineAtAngle };
+  /**
+   * On the disc and on a plane the dial is about the center that is nearest to the middle; and while Play goes about the nearest of one kind, that by which it keeps the beat on its way, or of the one that was nearest as somebody first asked: or the dots would be others at every press, and every second or so. (Past 16 times the next centers
+   * are far outside the pane. In the half-plane, on the band and on Riemann's sphere an angle is the chart's own, and the plane never comes back on that)
+   */
+  function dialCenter(m) {
+    if (!isAngled(deps, m) || (m.kind === 'E' && (view.onBall() || view.onInverted() || deps.isFrieze(m) || deps.isRosette(m))) || deps.getDisc()?.deep?.()) return null;
+    const q = goingSlide(state), id = q?.kin ?? q?.legs?.id ?? q?.about ?? null, c = centerHere(m, id, deps.orderAt) ?? (id && centerHere(m, null, deps.orderAt));
+    if (q && c && !id) q.about = c.id;
+    return c;
+  }
+
+  function lineOfDot(m, deg, c) {
+    const rad = (deg * Math.PI) / 180 - (m.kind === 'H' ? turnOf(deps) : 0), ux = Math.cos(rad), uy = Math.sin(rad);
+    if (m.kind === 'E') { const row = onPlane(m, deg, ux, uy); return row.len > 0 ? ontoRow(row, c) : null; }
+    const there = asCentered(m, c), line = onDisc(there.m, ux, uy);
+    return line.len > 0 ? ontoLine(line, there, c.id) : null;
+  }
+
+  function lineBack(m, line) {
+    const c = line.len > 0 ? dialCenter(m) : null, over = !c ? null : m.kind === 'H' ? line.F && ontoMiddle(line.F) : line.t && inTime(ontoRow(line, c)).over;
+    return over ? { ...line, over } : null;
+  }
+
+  return { lineAtAngle, lineOfDot, lineBack, dialCenter };
 }

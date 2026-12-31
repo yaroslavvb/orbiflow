@@ -10,6 +10,8 @@ import { liesLevel } from './chart-kinds.js';
 import { turnOf, turnedWay } from './play-view.js';
 import { dot3, scale3 } from './gl-math.js';
 import { apart, headingOf, kinOf, waysHere } from './play-ball.js';
+import { asCentered } from './play-onto.js';
+import { inv } from './hyp.js';
 
 // The angles that are always there: eight of them, and four in the half-plane. (On a ball only those that no larger dot is so near to, in degrees: there is no room for both. As in Orbiflow Mini, mini/ui/dial.js.)
 const CANONICAL_8 = [0, 45, 90, 135, 180, 225, 270, 315];
@@ -45,19 +47,28 @@ function lineStops(dirs, always) {
   return { lineTicks, ticks, tickPoints: ticks.map((deg) => ({ deg, angle: byDeg.has(deg) ? byDeg.get(deg) : deg, line: byDeg.has(deg) })) };
 }
 
-export function createPlayDial({ deps, state, view, weaves, goLine, lineNow }) {
+export function createPlayDial({ deps, state, view, weaves, goLine, lineNow, dialCenter }) {
   const { playViewKey, playPoseSig } = view, { pathDirs, hypLineDirs } = weaves;
-  let dialCache = { key: '', stops: null };
+  let dialCache = { key: '', stops: null }, kept = { key: '', stops: null };
 
   function stopsOf(m) {
     const chartKind = deps.page.view.chartKind;
     if (m.kind === 'S') return ballStops(m);
     if (m.kind === 'H') {
       if (liesLevel(chartKind)) return stripStops();
-      return isHalfPlane(chartKind) ? plainStops(CANONICAL_4.slice()) : withOwn(lineStops(hypLineDirs(m).map((d) => ({ ...d, t: turnedWay(d.t, turnOf(deps)) })), CANONICAL_8));
+      return isHalfPlane(chartKind) ? plainStops(CANONICAL_4.slice()) : withOwn(linesHere(m));
     }
     if (deps.isRosette(m)) return plainStops(view.onBall() ? CANONICAL_8.slice() : []);
     return deps.isFrieze(m) ? stripStops() : withOwn(lineStops(pathDirs(), []));
+  }
+
+  /** The picture as it lies with the center in the middle that the dial is about, or as it does where there is none: the dots are the ways from there, whatever moment they are looked at (play-onto.js). */
+  function centered(m) { const c = dialCenter(m); return c && c.off > 1e-6 ? asCentered(m, c).m : m; }
+  /** The dots of the disc. (As Play goes from center to center that picture is the same: so they are looked for once in a leg or two, and not in every picture) */
+  function linesHere(m) {
+    const own = centered(m), key = `${playViewKey(own)}|${playPoseSig(own)}|${turnOf(deps)}`;
+    if (kept.key !== key) kept = { key, stops: lineStops(hypLineDirs(own).map((d) => ({ ...d, t: turnedWay(d.t, turnOf(deps)) })), CANONICAL_8) };
+    return kept.stops;
   }
 
   /**
@@ -87,7 +98,7 @@ export function createPlayDial({ deps, state, view, weaves, goLine, lineNow }) {
   function pathStop() {
     const { dir, rate } = state.path, q = goingSlide(state), sense = Math.sign(rate), { kind } = deps.page.view.m;
     if (typeof dir !== 'number') return null;
-    const line = q && !q.resync ? q : view.lineStopped(deps.page.view.m) ?? lineNow(), angle = !line ? null : kind === 'S' ? headingOf(line) : onScreen(computePlayDirDeg({ kind: 'go', ...line }, kind));
+    const line = q && !q.resync ? q : view.lineStopped(deps.page.view.m) ?? lineNow(), angle = !line ? null : kind === 'S' ? headingOf(line) : onScreen(computePlayDirDeg({ kind: 'go', ...line, ...(line.over?.to && { F: line.over.to, Fi: inv(line.over.to) }) }, kind));
     return angle === null ? null : { deg: dir, angle: (angle + (sense < 0 ? 540 : 360)) % 360, line: kind !== 'S' ? line.len > 0 : line.legs ? !!line.legs.list : !!line.kin, axis: line.axis && scale3(line.axis, sense) };
   }
 

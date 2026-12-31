@@ -58,25 +58,25 @@ export function createPlayController(deps) {
   const picks = createWayPicks({ deps, view, weaves, getTcBase });
   const { buildOrbifoldWays, pathWays } = createPlayWays({ deps, view, weaves, getTcBase });
   const { wayMatrix, placeMatrix, wayPlace, wayTarget, mirrorWay } = createWayMatrix({ deps, picks, getTcBase, buildOrbifoldWays });
-  const { pathCtx, riemannizeLine, lineNow } = createWayLine({ deps, state, view, weaves, picks, goLine, getTcBase, buildOrbifoldWays });
-  const { pathLineTicks, pathTicks, ownDir, activeDir, pathDial } = createPlayDial({ deps, state, view, weaves, goLine, lineNow });
+  const { pathCtx, riemannizeLine, lineNow, lineOfPress, lineBack, dialCenter } = createWayLine({ deps, state, view, weaves, picks, goLine, getTcBase, buildOrbifoldWays });
+  const { pathLineTicks, pathTicks, ownDir, activeDir, pathDial } = createPlayDial({ deps, state, view, weaves, goLine, lineNow, dialCenter });
   const meters = createPlayMeters({ deps }), { watchMotion, finishMotion, measureMotion } = meters;
   const { ownStep, ride, carryTurn, reframe, carryPlay, leaveView } = createPlayCarry({ deps, state, view });
   const { syncPaneRebase, lapFrom, relap, lapView } = createPlayLaps({ deps });
   const { startBlend, stepBlend } = createPlayBlend({ deps, ownStep, lapFrom });
   const { applyUhpLeadToPlay, stepLead } = createPlayLead({ deps, state, view, ownStep, lapFrom });
-  const { playStep } = createPlayStep({ deps, state, view, ownStep, syncPaneRebase });
+  const { playStep } = createPlayStep({ deps, state, view, ownStep, syncPaneRebase, lapFrom });
   const { lookAhead, stepAround } = createPlayAvoid({ cusps, goLine, lineNow, ownStep, playStep, startBlend, stepBlend, lapFrom });
   const { takeSwipe, steerLine, steerView, judgeSwipe } = createPlaySwipe({ deps, meters, view });
-  const { seeNumbers, resync } = createPlayResync({ deps, state, view, weaves, cusps, meters, lineNow, lapFrom, startBlend, applyUhpLeadToPlay });
+  const { seeNumbers, resync } = createPlayResync({ deps, state, view, weaves, cusps, meters, lineNow, lineOfPress, lapFrom, startBlend, applyUhpLeadToPlay });
   /** Play is on: it goes, or it waits for the pattern to be in sight. */
   const isOn = () => !!state.held || !!goingSlide(state);
   const seen = () => { const m = deps.page.view.m; return !!m && m.kind !== 'B' && deps.isShown2() && !deps.page.layout.decomposing && !(deps.isCovered && deps.isCovered()); };
   const canPlay = () => !deps.isStill() && seen();
   const { syncAnimPause, syncGo, setPrintPaused, togglePrintPaused, isPrintPaused, restAsleep } = createPlayKeys({ deps, isOn, isAimed: () => state.path.dir !== null });
   const { stopPlay, flushPendingStop, clearPlay } = createPlayStop({ deps, state, view, meters, carryPlay, syncGo });
-  const { getPath, setPath, aimAgain, asChosen } = createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flushPendingStop, syncGo });
-  const { goOn, playAt } = createPlayStart({ deps, state, view, cusps, meters, isOn, canPlay, stopPlay, lineNow, lineAsTold, riemannizeLine, applyUhpLeadToPlay, syncGo });
+  const { getPath, setPath, aimAgain, asChosen } = createSetPath({ deps, state, view, pathCtx, seen, lineBack, lapFrom, flushPendingStop, syncGo });
+  const { goOn, playAt } = createPlayStart({ deps, state, view, cusps, meters, isOn, canPlay, stopPlay, lineNow, lineOfPress, lineAsTold, riemannizeLine, applyUhpLeadToPlay, syncGo });
 
   /**
    * The path's `line` as an address tells it (play-told.js): the copy of it that goes that way, or the very line there, `isItself`. (By three numbers alone, as Orbiflow Mini writes them, an angle says enough in the hyperbolic plane and on a ball; and where nobody has chosen a way
@@ -110,6 +110,8 @@ export function createPlayController(deps) {
     q.hadDrag = true;
     if (q.kind !== 'go') { stopPlay(); return; }
     const m = deps.page.view.m;
+    // (a hand that comes as the picture is led over to a way has it where it is: his word of 14 Dec. On a ball: play-carry.js)
+    if (m?.kind !== 'S') q.over = null;
     if (m && m.kind === 'H') {
       // (the hand finds the slide on a line this far from the middle: ride asks, at each step the hand makes)
       if (!q.resync) { q.why = 'hand'; q.farWas = q.F && !q.lead ? lineAt(q.F, q.Fi).d : 0; }

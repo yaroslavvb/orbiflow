@@ -41,6 +41,8 @@ export function between(from, to, f = 0) {
 export function createPlaySwipe({ deps, meters, view }) {
   const { recordDirFlip, swipeDirDegFor } = meters;
   const follow = (q, sw) => { q.steered = true; q.swipeSeq = sw.seq; q.swipeDir = sw.dir.slice(); q.plan = null; };
+  /** Off the way from center to center that a dot had given it (play-onto.js). */
+  const leaveWay = (q) => { if (q.kin) Object.assign(q, { kin: null, about: q.kin }); q.over = null; };
 
   // Steer Play smoothly into a deliberate trackpad swipe or flick (n-1214-155443) across Disc, Klein,
   // Globe/Stereo/Projdisc/Lambert/Peirce, and Flat/Frieze charts, while preserving Mon 7 Dec keeping for zooms,
@@ -54,12 +56,12 @@ export function createPlaySwipe({ deps, meters, view }) {
     if (sw.seq !== q.measuredSwipeSeq) q.activeSwipe = { seq: sw.seq, dir: sw.dir.slice(), kind: sw.kind };
     if (sw.seq === q.handledSwipeSeq) return;
     if (m.kind === 'H') {
-      if (!isUhp && !liesLevel(chartKind) && !q.lead && q.resync && q.why === 'hand') { follow(q, sw); q.slipped = false; }
+      if (!isUhp && !liesLevel(chartKind) && !q.lead && q.resync && q.why === 'hand') { follow(q, sw); leaveWay(q); q.slipped = false; }
     } else if (m.kind === 'S') {
       follow(q, sw);
-      if (q.kin) Object.assign(q, { kin: null, over: null, about: q.kin });     // (it leaves its way from center to center: play-ball.js)
+      leaveWay(q);
     } else if (m.kind === 'E' && !q.spin && !q.axis) {
-      if (!deps.isFrieze(m)) { if (q.t) follow(q, sw); }
+      if (!deps.isFrieze(m)) { if (q.t) { follow(q, sw); leaveWay(q); } }
       else if (Math.abs(sw.dir[0]) >= 0.4) {
         q.t = [sw.dir[0] >= 0 ? 1 : -1, 0];
         q.handledSwipeSeq = sw.seq;

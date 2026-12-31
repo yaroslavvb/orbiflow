@@ -123,6 +123,7 @@ export function createPlayCarry({ deps, state, view }) {
     if (q.X) { const x = apply(S, q.X), r = Math.hypot(x[0], x[1]); if (r > 1e-12 && Number.isFinite(r)) q.X = [x[0], x[1], r]; }
     if (q.p) { const p = unitPt(apply(S, q.p)); if (p.every(Number.isFinite)) q.p = p; }
     if (q.F) { const r = refoot(mul(S, q.F)); if (r) { q.F = r.F; q.Fi = r.Fi; } }
+    if (q.over?.to) { const { to, coast } = q.over; q.over = { ...q.over, to: mul(S, to), coast: coast && mul(S, mul(coast, Si)), own: null, gone: 0 }; }
     if (q.blend) rideAlong(q.blend, S);
     if (q.lap) lapInFrame(q.lap, S);
     q.anchor = null;
@@ -168,7 +169,7 @@ export function createPlayCarry({ deps, state, view }) {
    */
   function pathNow(q, m, { dir, rate }) {
     if ((dir === 'cw' || dir === 'ccw') && q.t && deps.isFrieze(m)) return q.t[0] > 0 === rate > 0 ? 'cw' : 'ccw';
-    if (typeof dir !== 'number' || !isAngled(deps, m) || q.axis || q.lead || q.blend || (q.resync && !q.steered)) return dir;
+    if (typeof dir !== 'number' || !isAngled(deps, m) || q.axis || q.lead || q.blend || q.over || (q.resync && !q.steered)) return dir;
     const way = computePlayDirDeg(q, m.kind), now = way === null ? null : way + (m.kind === 'H' ? (turnOf(deps) * 180) / Math.PI : 0) + (rate < 0 ? 180 : 0);
     q.heads ??= now;
     if (now === null || (q.heads !== false && apart(now, q.heads) <= 0.75)) return dir;

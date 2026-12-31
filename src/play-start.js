@@ -15,7 +15,7 @@ import { tiltOf } from './play-view.js';
 import { straightRim } from './chart-kinds.js';
 import { kinOf } from './play-ball.js';
 
-export function createPlayStart({ deps, state, view, cusps, meters, isOn, canPlay, stopPlay, lineNow, lineAsTold, riemannizeLine, applyUhpLeadToPlay, syncGo }) {
+export function createPlayStart({ deps, state, view, cusps, meters, isOn, canPlay, stopPlay, lineNow, lineOfPress, lineAsTold, riemannizeLine, applyUhpLeadToPlay, syncGo }) {
   const { playViewKey, playPoseSig, riemannViewOf, goSpeed } = view;
 
   function goOn(on = !isOn(), until = Infinity, speed = 0) {
@@ -71,7 +71,8 @@ export function createPlayStart({ deps, state, view, cusps, meters, isOn, canPla
     // (the line Play stopped on is taken up again where the surface, the chart and the picture are what they were)
     const stopped = view.lineStopped(m);
     state.lastStoppedLine = null;
-    const line = stopped || lineOfAddress(m) || lineNow() || (m.kind === 'H' ? { F: I3.slice(), Fi: I3.slice(), len: 0 } : riemannizeLine({ t: [-1, 0], len: 0 }, m));
+    const line = stopped || lineOfAddress(m) || lineOfPress() || lineNow() || (m.kind === 'H' ? { F: I3.slice(), Fi: I3.slice(), len: 0 } : riemannizeLine({ t: [-1, 0], len: 0 }, m));
+    state.isPressed = false;
     if (m.kind === 'H' && !straightRim(deps.page.view.chartKind) && cusped(m.st) && line.F) {
       const depth = cuspDepth(m);
       if (nearCusp(depth) && runsTooDeep(m, line, depth)) return cusps.pickCuspSafeLine(m, line.F) || line;

@@ -599,6 +599,7 @@
     "src/play-meters.js": "motion",
     "src/play-motion.js": "motion",
     "src/play-numbers.js": "motion",
+    "src/play-onto.js": "motion",
     "src/play-own-line.js": "motion",
     "src/play-path.js": "motion",
     "src/play-resync.js": "motion",

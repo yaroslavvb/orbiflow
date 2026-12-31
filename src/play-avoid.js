@@ -17,7 +17,7 @@ export function createPlayAvoid({ cusps, goLine, lineNow, ownStep, playStep, sta
   const { pickCuspSafeLine } = cusps;
 
   function lookAhead(q, { m, chartKind }) {
-    if (!(m.kind === 'H' && !straightRim(chartKind) && !q.blend && q.F && cusped(m.st))) return;
+    if (!(m.kind === 'H' && !straightRim(chartKind) && !q.blend && !q.over && q.F && cusped(m.st))) return;
     const depth = cuspDepth(m);
     if (!nearCusp(depth)) return;
     if (!(depth > PLAY.CUSP_AVOID_DEPTH) && q._probeSkip > 0) { q._probeSkip--; return; }

@@ -8,7 +8,7 @@ import { computePlayDirDeg } from './play-meters.js';
 import { letGoSwipe } from './play-swipe.js';
 import { goingSlide, slideOf } from './play-state.js';
 
-export function createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flushPendingStop, syncGo }) {
+export function createSetPath({ deps, state, view, pathCtx, seen, lineBack, lapFrom, flushPendingStop, syncGo }) {
   const getPath = () => ({ rate: state.path.rate, dir: state.path.dir });
 
   /** A hyperbolic line turned round: the same line, gone along the other way. → { F, Fi } */
@@ -27,6 +27,8 @@ export function createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flush
     const aimed = can.dir && next.dir !== state.path.dir;
     if (next.dir !== state.path.dir) state.chosen = next.dir;                // (a pace hands back the angle that is there)
     state.path = next;
+    // (an address tells an angle too, and that means the line which lies there: a link goes where it went)
+    if (aimed || quiet) state.isPressed = aimed && !quiet;
     // The line of a stop (a hyperbolic surface's) is kept: turned round where the path now goes the other way.
     // Until Wed 9 Dec 2026 any change of the path let it go, and so did every pace but the page's own (goOn): at
     // four times, or after the pace's slider had been touched, 433 set out another way at each press. His note of
@@ -91,10 +93,16 @@ export function createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flush
 
   /**
    * The dot of the dial that Play goes by is pressed again. A ball that a hand has moved aside is led back to its way then (play-ball.js); and one that went straight by a point of the compass takes the way from center to center that lies there by now, whose larger dot was
-   * meant: they have one number. So it does where it had stopped. Any other picture is on its line.
+   * meant: they have one number. So it does where it had stopped. And so is the disc and a plane (play-onto.js). Any other picture is on its line.
    */
   function aimAgain() {
     const q = goingSlide(state), m = deps.page.view.m;
+    if (m?.kind === 'H' || m?.kind === 'E') {
+      const was = q ? !q.resync && !q.over && !q.steered && q : view.lineStopped(m), back = was && lineBack(m, was);
+      if (!back) return;
+      if (q) { Object.assign(q, { over: back.over, plan: null, anchor: null }); view.forgetLegs(q); deps.request(); } else state.lastStoppedLine.line = back;
+      return;
+    }
     if (!q && m?.kind === 'S') { if (!state.stoppedWay?.line.kin) state.stoppedWay = null; state.lastStoppedLine = null; }
     if (!q || q.resync || q.over || m?.kind !== 'S' || (q.kin && Math.abs(q.axis[2]) < 1e-3)) return;
     goAlong(q, m, false, true);

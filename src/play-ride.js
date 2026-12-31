@@ -28,7 +28,7 @@
 //   laps, lap        the whole lengths behind it, and the one it is on: when it ends, and the poses it may end in (play-laps.js)
 //   orbitAng         the angle it has turned, for the dial's hand
 //   anchor           a pose, and how far it is from there: the next one is worked out from it, not from the last (play-step.js)
-//   lastMs, lastS    how long the last frame was, and the step Play made in it
+//   lastMs, lastS    how long the last frame was, and the step Play made in it: a motion; E: [x, y]
 //   plan, preparing, prepared    the steps laid out ahead, whether that is under way, how many were taken from there (play-step.js)
 //   dirDeg           its heading in degrees when it took its line (play-meters.js)
 //
@@ -64,6 +64,9 @@ import { slideOn, slideRound, turnAbout } from './hyp.js';
 import { encode } from './model.js';
 import { computePlayDirDeg } from './play-meters.js';
 
+/** What is left of the way over to a line, told anew: it begins from rest (play-ball.js, play-onto.js). */
+const overOf = (over) => (!over ? null : over.about ? { about: over.about, by: over.by } : over.to ? { to: over.to.slice(), along: over.along, own: over.own, gone: over.gone, until: over.until } : { aside: over.aside.slice(), gone: over.gone, until: over.until });
+
 /** What a slide goes along, as its fields say it: line is what the page's own choice (play-own-line.js) or the path's gives. */
 export const rideLine = (line) => ({
   F: line.F,
@@ -71,7 +74,7 @@ export const rideLine = (line) => ({
   t: line.t,
   axis: line.axis,
   kin: line.kin || null,
-  over: line.over ? { about: line.over.about, by: line.over.by } : null,
+  over: overOf(line.over),
   spin: !!line.spin,
   pan: !!line.pan,
   horo: !!line.horo,
@@ -151,9 +154,9 @@ export const rideSummary = (q, kind) => ({
   orbit: !!q.orbit,
   F: q.kind === 'go' && q.F ? q.F.slice() : null,
   axis: q.axis ? q.axis.slice() : null,
-  // (on a ball: the kind of center that it goes from and to, and how far the ball is still to be led over)
+  // (the kind of center that it goes from and to, and how far the picture is still to be led over)
   kin: q.kin || null,
-  over: q.over ? q.over.by : 0,
+  over: !q.over ? 0 : q.over.about ? q.over.by : q.over.to ? Math.hypot(Math.asinh(q.Fi[5]), q.over.along) : Math.hypot(...q.over.aside),
   t: q.t ? q.t.slice() : null,
   X: q.X ? q.X.slice() : null,
   p: q.p ? q.p.slice() : null,

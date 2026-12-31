@@ -11,6 +11,7 @@
 //   inRing(), ringKappaNow()    a frieze closed to a ring, and how many of its units go to a radian there; onTubeRing(): a tube on its own
 //   playPxPerUnit(m, line)      how many pixels the middle of the picture goes for one unit of a slide along the line
 //   goSpeed(line)               Play's pace along it, in units a second; paceNow(q, dt, free) that of a slide that goes, in this frame
+//   sincePlace(q, p), afterPlace(line, secs)   how long ago a slide left a place, the point p or another, and where one along the line would be as long after its own, at Play's speed (play-legs.js)
 //   tiltOf(deps), turnOf(deps)  how far the half-plane stands turned in the picture's frame, and that frame on the screen, radians
 //   isAngled(deps, m)           may a way of Play lie at any angle in this view? On the band, a strip and their rings there are two, and in the half-plane its up and its level are the chart's own
 //   turnedWay(way, by)          a way, [x, y], turned by so much: from the screen into the frame by -turnOf, and back
@@ -235,5 +236,5 @@ export function createPlayView({ deps, state, getTcBase = () => ({}) }) {
     return m && m.kind === 'E' && deps.isFluidy() && !deps.isRosette(m) ? PLAY.INK_FLAT : 1;
   }
 
-  return { playViewKey, euclidChart, onBall, onInverted, onMap, riemannViewOf, playPoseSig, standsAt, lineStopped, inRing, ringKappaNow, onTubeRing, playPxPerUnit, goSpeed, paceNow, forgetLegs: legs.forget };
+  return { playViewKey, euclidChart, onBall, onInverted, onMap, riemannViewOf, playPoseSig, standsAt, lineStopped, inRing, ringKappaNow, onTubeRing, playPxPerUnit, goSpeed, paceNow, sincePlace: legs.sincePlace, afterPlace: (line, secs) => legs.afterPlace(line, secs, rateNow()), forgetLegs: legs.forget };
 }

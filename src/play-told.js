@@ -40,7 +40,7 @@ function stillUnder(q, m, disc) {
 
 export function wayOf(q, m, disc) {
   if (q.steered && q.swipeDir && !q.pan) return [...q.swipeDir, 0];                       // (it turns into the way of a flick)
-  if (q.lead || q.over || q.resync) return null;
+  if (q.lead || (q.over && m.kind === 'S') || q.resync) return null;
   const still = stillUnder(q, m, disc);
   return still && still.every(Number.isFinite) && Math.hypot(...still) > 1e-9 ? wayAbout(still) : null;
 }

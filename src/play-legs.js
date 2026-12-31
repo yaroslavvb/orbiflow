@@ -5,7 +5,7 @@
 // time to get to it at speed one should be exactly one period … when I have the flower blooming, I want every time I switch, it
 // switches from one to another, and they both bloom in the center of the screen".
 //
-//   createPlayLegs(…) → { paceOf, leastOf, keepStep, forget }
+//   createPlayLegs(…) → { paceOf, leastOf, sincePlace, afterPlace, keepStep, forget }
 //     paceOf(line, rate)   the pace at which the way is gone along here, at so many times speed 1, and that a part of it; 0 where it has no next place. The legs are kept with the line, `legs`:
 //                        list       those of one round, in their order: { way, time }, the way in the slide's own units, the time in seconds at speed 1; null: it has none
 //                        k, left    which of them the picture is on, and how much of its way is left
@@ -13,6 +13,8 @@
 //                        bloom      a time of the print's own clock at which it is so at the end of this leg; NaN: nothing opens there
 //                        tempo      how fast it is gone along at each place of them (play-tempo.js)
 //     leastOf(line)    the pace that a dot of a ball's dial goes at the least where it has no legs, at speed 1 and a zoom of 1; 0: it goes by the pixels alone
+//     sincePlace(q, p) how long ago the slide of a plane or of a hyperbolic surface left a place, or how long until it is at one, less than 0, whichever is nearer: { secs, isIt }, seconds at speed 1, and is that place the point p of the picture? null: it goes from no place to another
+//     afterPlace(line, secs, rate)   where a slide along the line is so long after it left its place: { far, rest }, how far on from there (less than 0: before it), and how long until the next one comes; null: the line leads to none
 //     keepStep(q, …)   the pace of a slide that goes, frame by frame: so that it is at each place as the print is in bloom there
 //     forget(q)        its legs are looked for anew: a hand has moved the picture, it goes along another way, the print is another one
 //   alongLine(m, line)   a picture of its own that goes along a hyperbolic way
@@ -49,7 +51,7 @@ import { PLAY_RISE_MS } from './play.js';
 import { motionOf } from './play-ride.js';
 import { pointsIn, stepsAlong } from './play-way-near.js';
 import { placeOver } from './play-ball.js';
-import { tempoAt, tempoOf } from './play-tempo.js';
+import { tempoAt, tempoOf, wayLeft } from './play-tempo.js';
 
 const TURN = 2 * Math.PI;
 /** A way that passes this near a point, in the surface's units, leads over it, and this near past it; and a point this near the middle, some five pixels, stands in it. */
@@ -95,12 +97,12 @@ function acrossWay({ t: [ux, uy], p: axis }, p) {
 
 /**
  * A picture of its own that goes along a hyperbolic way: its line level through the middle, and there at first the foot of the page's own middle on it. → to(s): the picture once it is `s` on from there. (A picture as wide as a way is long holds
- * thousands of points, and the farther one is, the fewer digits say where: so a way is looked over from place to place.)
+ * thousands of points, and the farther one is, the fewer digits say where: so a way is looked over from place to place.) Where the picture is still led over to the line (play-onto.js) it is looked over from where that is to come to.
  */
-export function alongLine(m, { Fi }) {
+export function alongLine(m, { Fi, over }) {
   const { view, colorPerm } = m.st, o = apply(Fi, ORIGIN), own = refresh({ kind: 'H', st: { ...m.st, view: view.slice(), ...(colorPerm && { colorPerm: colorPerm.slice() }) } }), go = (S) => { shift(own, S); settle(own); };
   tcStandAgain(own.st, tcStanding(m.st));
-  go(mul(tx(-Math.atanh(o[0] / o[2])), Fi));
+  go(mul(tx((over?.along ?? 0) - Math.atanh(o[0] / o[2])), Fi));
   let at = 0;
   return (s) => { while (Math.abs(s - at) > 1e-9) { const by = clamp(s - at, -LOOK, LOOK); go(tx(by)); at += by; } return own; };
 }
@@ -207,9 +209,17 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
   /** After how much of a turn the picture is itself: as the way says it; and the ball's, which is turned about what faces the eye, by the point there. */
   const partOf = (m, { len }) => (m.kind === 'S' && len > TURN - SAME ? TURN / (pointsIn(m, 2, deps.orderAt).find(({ p }) => Math.hypot(p[0], p[1]) < SAME && p[2] > 0)?.order ?? 1) : len);
 
+  /** A plane as it lies once it has been led over to the way (play-onto.js): of the rows of centers the one that is to come through the middle need not be the nearest. (A line of the disc is told by itself, wherever it lies) */
+  function asLed(m, over) {
+    if (!over?.aside) return m;
+    const st = { ...m.st, view: m.st.view.map((v, i) => v + (i === 2 ? over.aside[0] : i === 5 ? over.aside[1] : 0)) };
+    tcStandAgain(st, tcStanding(m.st));
+    return { ...m, st };
+  }
+
   /** The legs of a way from where the picture stands (paceOf's), or null where it has no next place. */
   function legsOf(line) {
-    const m = deps.page.view.m, G = line.pan ? deps.getDisc()?.paintView?.()?.sphereGeom : null;
+    const m = asLed(deps.page.view.m, line.over), G = line.pan ? deps.getDisc()?.paintView?.()?.sphereGeom : null;
     if (!m || m.kind === 'B' || isFlatOnBall(m) || !(line.len > 0) || (line.pan && !G)) return null;
     const { mark, on } = isTurn(line) ? { mark: null, on: [{ d: partOf(m, line) }] } : placesOn(m, line, G), whole = on[on.length - 1].d;
     // (once round, and nothing has come again on the way: no symmetry of the surface has a part in it. And whichever way the globe is turned, half a round brings the point that stood behind: an angle that leads to no nearer one lies along no line. Nor does one on a sheet that leads by no point.
@@ -225,7 +235,7 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
     const past = mark && !(Math.abs(mark.at) < SAME) ? -mark.at : 0, rounds = Math.floor(past / whole), round = list.reduce((sum, x) => sum + x.time, 0);
     let k = 0, left = list[0].way - (past - rounds * whole);
     while (left < SAME && k < list.length - 1) left += list[++k].way;
-    return { list, k, left, every, bloom: blooms[0] && !isTurned ? times[k + 1] + rounds * round : NaN };
+    return { list, k, left, every, id: mark?.id ?? null, bloom: blooms[0] && !isTurned ? times[k + 1] + rounds * round : NaN };
   }
 
   /**
@@ -248,6 +258,27 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
   const kept = (line) => (line.legs ??= Object.assign(legsOf(line) ?? { list: null, least: leastWay(line) / TC_PERIOD }, { mark: deps.tactMark?.() ?? null }));
   /** Where the line is on its leg, with so much of the way of that left: how fast it goes there, and how long it takes for the rest, both at speed 1 (play-tempo.js). The tempo of its legs is worked out once for each speed. */
   const standOf = (L, left, rate) => { if (L.tempo?.rate !== rate) L.tempo = { rate, ...tempoOf(L.list, rate) }; return tempoAt(L.tempo, L.k, left); };
+  /** How far a slide goes until the point p of the picture is in the middle, or beside it: what is left of a way over to its line (play-onto.js) takes some of that. */
+  function wayTo({ F, Fi, t, over }, p) {
+    if (!F) { const [x, y] = over?.aside ?? [0, 0]; return -(p[0] + x) * t[0] - (p[1] + y) * t[1]; }
+    const at = apply(Fi, p), middle = apply(Fi, ORIGIN);
+    return Math.atanh(middle[0] / middle[2]) - Math.atanh(at[0] / at[2]) - (over?.along ?? 0);
+  }
+  function sincePlace(q, p) {
+    const L = q?.legs;
+    if (!L?.list || L.end === undefined || !(q.F || q.t)) return null;
+    const { way, time } = L.list[L.k], left = L.end - q.done, { rest } = standOf(L, left, L.rate), to = wayTo(q, p), isAt = (x) => Math.abs(to - x) < MIDDLE;
+    const isPast = isAt(left - way) || (!isAt(left) && way - left < left);
+    return { secs: isPast ? time - rest : -rest, isIt: isAt(isPast ? left - way : left) };
+  }
+  function afterPlace(line, secs, rate) {
+    const { list } = kept(line), n = list?.length, isAfter = secs >= 0;
+    if (!n) return null;
+    let k = isAfter ? 0 : n - 1, from = isAfter ? 0 : -list[k].way, rest = isAfter ? list[0].time - secs : -secs;
+    for (; rest < 0; rest += list[k].time) { from += list[k].way; k = (k + 1) % n; }
+    for (; rest > list[k].time; from -= list[k].way) { rest -= list[k].time; k = (k + n - 1) % n; }
+    return { far: from + list[k].way - wayLeft(tempoOf(list, rate), k, rest), rest };
+  }
   const paceOf = (line, rate = 1) => { const L = kept(line); return L.list ? standOf(L, L.end === undefined ? L.left : L.end - line.done, rate).pace : 0; };
 
   /**
@@ -321,5 +352,5 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
     return own * L.times;
   }
 
-  return { paceOf, leastOf: (line) => kept(line).least ?? 0, keepStep, forget };
+  return { paceOf, leastOf: (line) => kept(line).least ?? 0, sincePlace, afterPlace, keepStep, forget };
 }
