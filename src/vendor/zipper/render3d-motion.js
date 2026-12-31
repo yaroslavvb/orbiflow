@@ -140,10 +140,13 @@ export function createCameraMotion(pane, { schedule, invalidate, settleLabels })
   const hold = createFigureHold({
     placeOn, off: offOf, pane: () => [pane.cssW, pane.cssH, placeUnit(...clear())],
     stands: () => ({ zoom: Math.exp(cam.zl), aside, kind: '', by: [...cam.q, ...cam.put, ...cam.center, cam.radius, pane.cssW, pane.cssH, pane.openW, pane.content] }),
+    isAtWork: () => input.pinching || isZooming() || isComing(),
   });
-  /** A hand at the place (x, y) of the window takes hold, or looks what it may hold (`take`: hold.take, hold.grip, hold.looks). */
-  function holds(take, x, y) { const { left, top } = canvas.getBoundingClientRect(); heldBy = cam.q.slice(); comes = [0, 0]; take(x - left, y - top); }
-  const looksAt = (x, y) => holds(hold.looks, x, y), gripAt = (x, y) => holds((...at) => hold.grip(...at, isZooming()), x, y);
+  /** The place (x, y) of the window, in the pane. */
+  const inPane = (x, y) => { const { left, top } = canvas.getBoundingClientRect(); return [x - left, y - top]; };
+  /** A hand at the place (x, y) of the window takes hold of it (`take`: hold.take, hold.grip). */
+  function holds(take, x, y) { heldBy = cam.q.slice(); comes = [0, 0]; take(...inPane(x, y)); }
+  const gripAt = (x, y) => holds(hold.grip, x, y), looksAt = (x, y) => hold.looks(...inPane(x, y));
   /** Two fingers, whose middle is at `now` of the window, have hold of what is at (x, y): that comes between them. */
   function gripBetween([x, y], now) { gripAt(x, y); comes = [now.x - x, now.y - y]; }
   /** How far from the picture's middle a place of it is seen at any zoom, as it is turned now, in the measure of its own place. */
@@ -156,7 +159,7 @@ export function createCameraMotion(pane, { schedule, invalidate, settleLabels })
   function keepHold() {
     // (turned by a hand it holds no other place. A pinch turns it and back again between two pictures: turning.js)
     if (qAngle(cam.q, heldBy) > 1e-6 || !(placeUnit(...clear()) > 0)) { hold.drop(); return; }
-    hold.keep(leansBy, input.pinching || isZooming() || isComing()); touchCamera();
+    hold.keep(leansBy); touchCamera();
   }
   /** What stands at (x, y) of the pane: of the surface, and where there is none, between its pieces, the place in the plane of the middle. null: neither, and it comes nearer about its middle. */
   function placeOn(x, y) {

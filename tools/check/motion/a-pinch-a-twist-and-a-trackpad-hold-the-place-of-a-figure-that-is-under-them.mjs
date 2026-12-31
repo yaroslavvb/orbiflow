@@ -6,7 +6,7 @@ import { handsOn, pairAt } from '../helpers/two-fingers.mjs';
 import { twoTaps } from '../helpers/two-taps.mjs';
 import { wholeHand } from '../helpers/whole-hand.mjs';
 
-// ---- On the Pattern and on what Unfold has laid open the place under a hand stays there ("Slide it", "Feels right", 25 Dec 2026). A closed figure on the Surface, and the patch of Zip it up, came nearer about their middle until Thu 31 Dec 2026, but
+// ---- On the Pattern and on what Unfold has laid open the place under a hand stays there ("Slide it", Thu 24 Dec 2026; "Feels right", the day after). A closed figure on the Surface, and the patch of Zip it up, came nearer about their middle until Thu 31 Dec 2026, but
 // under two taps (src/figure-hold.js). By the browser's own touches and wheels, at the sizes of his phone, his iPad and his laptop; what stood under the hand is looked for by the pixels round it.
 /** Each with where the hand is, about there, in parts of the picture's radius. (Not at the outline of a figure: from nearer something else is seen there) */
 const VIEWS = [

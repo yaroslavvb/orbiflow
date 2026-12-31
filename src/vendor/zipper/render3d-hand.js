@@ -66,6 +66,7 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarge
     const v = !pane.still && now - p.t < 80 ? Math.max(-3, Math.min(3, p.vel)) : 0;
     cam.zlVel = v; cam.zlRaw += 0.05 * v;
     cam.wheelAt = now - 200;               // release the elastic limit at once
+    hold.lifts();
   }
   function onPointerDown(e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;

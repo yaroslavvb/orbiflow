@@ -1,16 +1,19 @@
 // _held-figure.js — the two figures in space that a hand brings nearer, each on a clock turned by hand and a card that draws nothing: the closed figure of the Surface (gl3.js), and the patch of Zip it up (vendor/zipper/render3d-*.js) under all the
 // hands that it has on the page, in the page's order; and the hands. For figure-hold.test.js: how far does the place that was under a hand stand from it?
-//   surface(sig, { size, calm })   patch({ size, calm, view })   →
+//   surface(sig, { size, calm, model })   patch({ size, calm, view })   →      (model: one of its other drawings, by its name: surface-shapes.js)
 //     say(type, id, [x, y], more)   an event, px of the window;   frame(), wait(ms), moves()   the next picture, so long within one, is anything of it still to come;   end()
 //     under([x, y])   the place of the figure that is seen there, told by its triangles as they stand on the screen, and not by a line of sight as the page does it;   shows(p)   where it stands in the window
 //     zoom(), aside(), own()   how near, and how far aside for a place that is held, and where a hand has put it, in the measure of a figure's place
 import { createStage3 } from '../src/gl3.js';
 import { createFigureMesh } from '../src/gl3-figure.js';
+import { modelPose } from '../src/gl3-model.js';
 import { meetsFirst } from '../src/gl3-pick.js';
 import { build } from '../src/figure-layout.js';
 import { pose } from '../src/figure.js';
 import { setFramesAhead } from '../src/ahead.js';
 import { cutsOf, makeModel, parseSignature, piecesOf } from '../src/model.js';
+import { madeOf } from '../src/surface-mesh.js';
+import { SHAPES } from '../src/surface-shapes.js';
 import { axesOf } from '../src/turn.js';
 import { createPatchHand } from '../src/zipview-hand.js';
 import { makeCamera } from '../src/vendor/zipper/render3d-camera.js';
@@ -40,11 +43,11 @@ function seenAt(show, { at, stride, corners, n, points }, [x, y]) {
 }
 
 const DECO = { color: () => [0.9, 0.6, 0], name: () => '', order: () => 0, port: () => null, twisting: null, selected: new Set(), loop: null, cutNo: () => '', cutSide: () => -1, guest: false };
-export function surface(sig, { size = [800, 600], calm = false } = {}) {
+export function surface(sig, { size = [800, 600], calm = false, model = '' } = {}) {
   const clock = fakeClock({ now: 1000 }).install(['timers', 'performance', 'frames']), page = swapGlobals({ window: { devicePixelRatio: 1, addEventListener() {}, matchMedia: () => ({ matches: calm, addEventListener() {} }) } });
   const heard = {}, gl = createProxyMockGl(), rect = { left: CORNER[0], top: CORNER[1], width: size[0], height: size[1] };
   const canvas = gl.canvas = { width: 0, height: 0, style: {}, clientWidth: size[0], clientHeight: size[1], getContext: (kind) => (kind === 'webgl2' ? gl : null), addEventListener(type, fn) { (heard[type] ??= []).push(fn); }, setAttribute() {}, setPointerCapture() {}, getBoundingClientRect: () => rect };
-  const S = createStage3(canvas, null, { loop: { request() {} }, pacer: createMotionPacer({ rate: '60hz' }), onTap: () => null }), m = makeModel(parseSignature(sig)), v = { orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) }, P = pose(build(v), v), mesh = createFigureMesh();
+  const S = createStage3(canvas, null, { loop: { request() {} }, pacer: createMotionPacer({ rate: '60hz' }), onTap: () => null }), m = makeModel(parseSignature(sig)), v = { orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) }, P = model ? modelPose(model, madeOf(SHAPES[model])) : pose(build(v), v), mesh = createFigureMesh();
   S.setPose(P, DECO); S.setCuff(false, true); S.frame(P.centre, P.radius, true); mesh.clear(); mesh.lay(P, { ...DECO, openCusps: true }, S.theme, { cuff: 0, coarse: false, printed: null, bare: null, tubeLines: [] });
   let beat = clock.now();
   const F = {

@@ -68,11 +68,14 @@ test('two fingers of which one rests have hold of what was between them as they 
 });
 
 test('the hold itself: a wheel that goes on from one place looks for it once, and after a rest too; it goes no farther than the pane; and after a finger\'s two taps a cursor that has not moved is at no place', () => {
-  let looked = 0, stands = { zoom: 1, aside: NOT_ASIDE, kind: '', by: [0] }; const p = { right: 0.5, up: 0.2, near: 0.3 }, H = createFigureHold({ placeOn: (x) => { looked++; return x > 700 ? null : p; }, off: seen, pane: () => [800, 600, 280], stands: () => stands });
-  const nearer = (zoom, isAtWork = true) => { stands = { ...stands, zoom }; if (H.isOn()) H.keep((aside) => { stands = { ...stands, aside }; }, isAtWork); };
+  let looked = 0, work = false, stands = { zoom: 1, aside: NOT_ASIDE, kind: '', by: [0] }; const p = { right: 0.5, up: 0.2, near: 0.3 }, H = createFigureHold({ placeOn: (x) => { looked++; return x > 700 ? null : p; }, off: seen, pane: () => [800, 600, 280], stands: () => stands, isAtWork: () => work });
+  const nearer = (zoom, goesOn = true) => { stands = { ...stands, zoom }; work = goesOn; if (H.isOn()) H.keep((aside) => { stands = { ...stands, aside }; }); };
   for (let i = 1; i < 9; i++) { H.grip(300, 200); nearer(1 + i / 8, i < 8); } assert.ok(looked === 1 && !H.isOn() && far(stands.aside.lean) > 0.2); const there = asideAt(stands.aside, 2);
   H.grip(300, 200); assert.ok(looked === 1 && H.isOn()); nearer(2.6); nearer(2, false); assert.ok(far(plus(asideAt(stands.aside, 2), there.map((v) => -v))) < 1e-12, 'in and out again is the very view');
   stands = { ...stands, by: [1] }; H.grip(300, 200); assert.equal(looked, 2, 'something else has moved it'); H.grip(310, 200); assert.equal(looked, 3); H.grip(750, 200); assert.ok(looked === 4 && !H.isOn(), 'beside it there is nothing to hold'); H.grip(undefined, undefined); assert.equal(looked, 4);
+  work = true; H.grip(750, 200); assert.equal(looked, 4, 'nor as it grows under a wheel that is under way'); H.drop(); H.grip(750, 200); assert.equal(looked, 5, 'but once another hand has had it'); work = false;
+  // (made smaller than it stood it has taken the place from under the cursor: what is there now is held. And fingers that had come to rest have let go as they lift, though no picture comes any more)
+  stands = { ...stands, zoom: 1, aside: NOT_ASIDE }; H.drop(); looked = 0; H.grip(300, 200); nearer(1.5); nearer(0.7, false); H.grip(300, 200); assert.ok(looked === 2 && H.isOn()); nearer(1.2); H.lifts(); assert.ok(H.isOn()); work = false; H.lifts(); assert.ok(!H.isOn()); H.grip(300, 200); assert.equal(looked, 2, 'and that is there yet'); stands = { ...stands, zoom: 2, aside: NOT_ASIDE };
   // (two fingers: it is looked for as they come down, and not in the first picture of their pinch; anew where something has moved it since)
   H.drop(); looked = 0; H.looks(400, 100); assert.ok(looked === 1 && !H.isOn()); assert.ok(H.take(400, 100) && looked === 1); H.drop(); H.looks(400, 100); stands = { ...stands, by: [2] }; assert.ok(H.take(400, 100) && looked === 3 && H.take(401, 100) && looked === 4); H.drop();
   // (fingers may go on beside the pane)
@@ -111,6 +114,13 @@ test('and as its picture is turned about a place, and where two fingers go along
     });
   }
   assert.equal(n, 84); assert.deepEqual(said.slice(0, 20), [], `${said.length} of ${n}`);
+});
+
+test('and another drawing of a surface, which stands there in its place, is held as its own figure is', () => {
+  for (const [sig, model] of [['ooo', 'pretzel'], ['x', 'boy'], ['o', 'clifford'], ['**', 'catenoid']]) for (const [name, hand] of [['two fingers', NEARER['two fingers']], ['a twist of two fingers', TURNED['a twist of two fingers']]]) {
+    const at = withA(surface, [sig, { model }], (F) => placesOn(F, 5).on)[1];
+    withA(surface, [sig, { model }], (F) => { const p = F.under(at); let most = 0, top = 1; hand(F, at, (where) => { top = Math.max(top, F.zoom()); if (where && F.zoom() >= 1) most = Math.max(most, apart(F.shows(p), where)); }); assert.ok(most < 0.2 && apart(F.shows(p), at) < 0.2 && (name !== 'two fingers' || top > 2.7), `${model}, ${name}: ${most.toFixed(1)} px, ${top.toFixed(2)} times`); });
+  }
 });
 
 test('the patch of Zip it up has the same, under every hand that brings it nearer there', () => {
@@ -171,6 +181,42 @@ test('a finger that turns the figure lets go of the place, and so do Alt, a thir
   }));
   withA(surface, ['ooo'], (F) => { const at = placesOn(F, 5).on[1]; NEARER['a flick of a pinch'](F, at, () => {}); fingers(F, (k) => two(at, 50 * 2 ** k), 24); rests(F); const put = F.aside(), alt = { pointerType: 'mouse', altKey: true }; F.say('pointerdown', 1, at, alt); for (let i = 1; i < 9; i++) { F.say('pointermove', 1, [at[0] + 5 * i, at[1]], alt); F.frame(); } rests(F); F.say('pointerup', 1, [at[0] + 40, at[1]], alt); rests(F); assert.ok(Math.abs(F.own()[0] * F.unit - 40) < 1e-6 && apart(put, F.aside()) < 1e-12, `Alt and a drag: ${F.own()[0] * F.unit} px`); });
   for (const name of ['two fingers', 'a twist of two fingers']) withA(surface, ['ooo'], (F) => { const at = placesOn(F, 5).on[1]; if (name === 'two fingers') fingers(F, (k) => two(at, 50 * 2 ** k), 24); else TURNED[name](F, at, () => {}); rests(F); assert.ok(far(F.aside()) > 0.1); F.S.another(); F.frame(); assert.deepEqual([F.S.view.x, F.S.view.y, F.S.aside()], [0, 0, null], `another surface after ${name}`); });
+});
+
+/** Two taps of a finger, or of a mouse's button; two fingers that make it `by` times as large there; two on a trackpad, whose cursor has come there. Each until nothing moves. */
+const stops = (F) => { rests(F); F.wait(400); };
+const taps = (F, at, kind = 'touch') => { for (const gap of [110, 0]) { F.say('pointerdown', 1, at, { pointerType: kind }); F.wait(45); F.say('pointerup', 1, at, { pointerType: kind }); F.wait(gap); } F.frame(); stops(F); };
+const pinches = (F, at, by, turn = 0) => { fingers(F, (k) => two(at, 80 * by ** k, turn * k), 16, () => {}, { rest: 20 }); stops(F); };
+const pads = (F, at, by) => { F.say('pointermove', 9, at, { pointerType: 'mouse' }); for (let i = 0; i < 14; i++) { F.say('wheel', 0, at, { deltaX: 0, deltaY: -Math.log(by) / 14 / 0.012, deltaMode: 0, ctrlKey: true }); F.frame(); } stops(F); };
+
+test('one hand after another: each has hold of what is under it as it comes, whatever the one before it had hold of', () => {
+  // (as this was built a walk of hands by lot found two that had not: two fingers on the patch after a finger's two taps, and whoever came where the figure had been made smaller, under whose hand the place from before came back)
+  const first = {
+    "a finger's two taps elsewhere": (F, at, other) => taps(F, other), 'a trackpad that made it smaller there': (F, at) => pads(F, at, 0.7), 'two fingers that made it smaller there, and rested': (F, at) => pinches(F, at, 0.7),
+    'two fingers that brought it nearer elsewhere, and a trackpad that let it go back there': (F, at, other) => { pinches(F, other, 2); pads(F, at, 0.75); }, 'the same, by two fingers': (F, at, other) => { pinches(F, other, 2); pinches(F, at, 0.75); },
+  };
+  for (const make of [(o) => surface('ooo', o), patch]) for (const [name, before] of Object.entries(first)) for (const [then, hand] of Object.entries({ 'two fingers': pinches, 'a trackpad': pads })) withA(make, [{}], (F) => {
+    const { on } = placesOn(F, 7), at = on[3]; before(F, at, on[5]); const p = F.under(at), z = F.zoom(); assert.ok(p, name); hand(F, at, 1.6);
+    assert.ok(F.zoom() > 1.4 * z && apart(F.shows(p), at) < 0.5, `${make === patch ? 'the patch' : 'ooo'}, ${name}, then ${then}: ${apart(F.shows(p), at).toFixed(1)} px, from ${z.toFixed(2)} to ${F.zoom().toFixed(2)} times`);
+  });
+});
+
+test('and a walk of hands by lot: each that brings it nearer, or turns its picture, holds its place; one finger takes it no farther aside; and it finds home', () => {
+  const said = [], r = rng(31); let held = 0;
+  for (let w = 0; w < 14; w++) withA(w % 3 ? (o) => surface(FIGURES[(5 * w) % FIGURES.length], o) : patch, [{ size: Object.values(PANES)[w % 3] }], (F) => {
+    let story = '', at = null;
+    for (let n = 0; n < 8; n++) {
+      // (two of three come where the last one was)
+      const { on } = placesOn(F); if (!on.length) break; if (!at || r() < 0.33 || !F.under(at)) at = on[Math.floor(on.length * r())];
+      const lot = Math.floor(8 * r()), k = lot === 6 && !F.S ? 7 : lot, by = 1.2 + 0.5 * r(), p = F.under(at), z = F.zoom(), was = F.aside();
+      if (k < 2) pinches(F, at, by); else if (k === 2) pinches(F, at, 1 / by); else if (k === 3) pads(F, at, by); else if (k === 4) pads(F, at, 1 / by); else if (k === 5) taps(F, at, n % 2 ? 'mouse' : 'touch'); else if (k === 6) pinches(F, at, 1, 0.9);
+      else { F.say('pointerdown', 1, at); for (let i = 1; i < 10; i++) { F.say('pointermove', 1, [at[0] + 8 * i, at[1] + 3 * i]); F.frame(); } F.wait(80); F.say('pointerup', 1, [at[0] + 72, at[1] + 27]); stops(F); if (apart(was, F.aside()) > 1e-9) said.push(`${story}, a turn: ${was} to ${F.aside()}`); }
+      story += ` ${['in', 'in', 'out', 'pad in', 'pad out', 'taps', 'twist', 'turn'][k]} ${F.zoom().toFixed(2)}`;
+      if (F.zoom() > 1.001 * z || k === 6) { held++; if (!(apart(F.shows(p), at) < 0.5)) said.push(`${w}:${story}: ${apart(F.shows(p), at).toFixed(1)} px`); }
+    }
+    if (F.S) F.S.resetView(); else F.say('keydown', 0, [0, 0], { key: '0' }); F.frame(); stops(F); if (F.zoom() !== 1 || far(F.aside())) said.push(`${w}:${story}: not home, ${F.zoom()} times, ${F.aside()}`);
+  });
+  assert.ok(held > 30, `${held} held`); assert.deepEqual(said.slice(0, 12), []);
 });
 
 test('a finger that turns the figure, and a second that comes to pinch it: the place that is between them then stays there, and the rest of the turn is made about it', () => {

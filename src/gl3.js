@@ -895,9 +895,10 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     pane: () => { const { width, height } = getRect(); return [width, height, placeUnit(...paneEnds())]; },
     // (kind: is it on its way to lie open? It is bent on the card alone then, and there is no mesh of it)
     stands: () => ({ zoom, aside, kind: placeShare() < 1, by: [turner.q, place, meshLaid, radius, rectW, rectH, openW, keyRoom, placeShare()] }),
+    isAtWork: () => wheeling || nearer.isOn() || !!run?.turn || pts.size > 1,
   });
   /** The figure's middle goes aside by as much as keeps the place where the hand has it. (One that Unfold holds half open goes aside there as it would closed, and shows a part of that: or it would stand far out of the pane once it is) */
-  function keepHold() { if (screenFixed() || !(placeUnit(...paneEnds()) > 0)) hold.drop(); else hold.keep(leansBy, wheeling || nearer.isOn() || !!run?.turn || pts.size > 1); }
+  function keepHold() { if (screenFixed() || !(placeUnit(...paneEnds()) > 0)) hold.drop(); else hold.keep(leansBy); }
   /** The place of the window, in the pane. */
   const inPane = (x, y) => { const { left, top } = getRect(); return [x - left, y - top]; };
   /** How far along that line of sight from the eye the closed figure is first met. */
@@ -2375,6 +2376,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       } else if (ev.type === 'pointerup' && !pairRun && moved > 5) {
         fling(!p.soft, stampOf(ev), !!p.pen);
       }
+      hold.lifts();
       return;
     }
     if (moved <= 5) { if (downAt && ev.type === 'pointerup') tap(ev, p); }
@@ -2393,7 +2395,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (!run?.goes || !/^(zoom|none)$/.test(does)) run = null;
     if (does === 'none' || screenFixed()) return;
     if (does === 'zoom') {
-      hold.grip(...inPane(ev.clientX, ev.clientY), wheeling);
+      hold.grip(...inPane(ev.clientX, ev.clientY));
       wRemZm += asked.mouse ? wheelZoom(ev) : asked.pinched(ev, dy) ? -dy * 0.012 : Math.max(-0.28, Math.min(0.28, -dy * 0.0025));
     } else {
       hold.drop();                                                           // (two fingers that slide on a trackpad turn it, as one on the glass does)
@@ -2431,7 +2433,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const { dZm, dRo } = gest;
     if ((!dZm && !dRo) || screenFixed()) return;
     const t = performance.now(), s = stampOf(ev);
-    hold.grip(...inPane(ev.clientX, ev.clientY), wheeling);
+    hold.grip(...inPane(ev.clientX, ev.clientY));
     if (dZm) { gest.zoomed(dZm, t, s); wRemZm += dZm; }
     if (dRo) { gest.turned(dRo, t, s); wRemRo -= dRo; }
     run = null;

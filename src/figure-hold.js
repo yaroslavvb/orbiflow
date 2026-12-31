@@ -76,52 +76,59 @@ export function placeOfPinch(was, now, turned = 0) {
  *   off(p)          offMiddle of such a place, as the figure is turned now
  *   pane()          [wide, high, the measure of a figure's own place in it, px]
  *   stands()        { zoom, aside, kind, by }: how near the figure is, how far aside, what kind of body it is seen as, and all else that it stands by, each to be told from another by ===
+ *   isAtWork()      is a hand on it that holds a place, or something of the way of one still to come?
  */
-export function createFigureHold({ placeOn, off, pane, stands }) {
-  // (spot: the place that is held, { p, at, where it was as it was taken, went, how far the hand has gone from there, hold, always: as above, kind: the body's;  on: a hand has it now, and does not only remember it;  left: how all stood as that let go;
-  //  tapped: it was a finger's or a pencil's two taps, and no pointer has moved over the figure since })
+export function createFigureHold({ placeOn, off, pane, stands, isAtWork }) {
+  // (spot: the place that is held, { p, at, where it was as it was taken, went, how far the hand has gone from there, seen, seenAt then, hold, always: as above, kind: the body's;  on: a hand has it now, and does not only remember it;  left: how all stood as that let go;
+  //  tapped: it was a finger's or a pencil's two taps, and nothing has pointed at a place of the figure since })
   // (bare: where a cursor has found nothing to hold;  looked: what two fingers have found between them as they came down, { at, p, left, as above })
   let spot = null, bare = null, looked = null;
   const isBy = (at, x, y) => Math.abs(at[0] - x) < 0.5 && Math.abs(at[1] - y) < 0.5;
   /** Where the hand has the place now. (No farther than the pane goes: fingers may go on beside it, and what they hold stays in sight) */
   const at = () => { const ends = pane(); return both((i) => Math.min(ends[i], Math.max(0, spot.at[i] + spot.went[i]))); };
   const asLeft = () => { const { zoom, aside, by } = stands(); return { zoom, aside, by }; }, isLeftSo = (was) => { const now = asLeft(); return !!was && was.zoom === now.zoom && was.aside === now.aside && was.by.every((v, i) => v === now.by[i]); };
+  /** Where the place p is seen, from where the figure's middle would stand by itself. */
+  const seenAt = (p) => { const { zoom, aside } = stands(), by = asideAt(aside, zoom), far = off(p)(zoom); return both((i) => by[i] + far[i]); };
+  /** Is the place that it remembers still where the hand had it? (A figure made smaller than it stood, or on its way home from another place, has taken it from there) */
+  const isThere = () => { const now = seenAt(spot.p), hand = at(), unit = pane()[2]; return Math.hypot(...both((i) => (now[i] - spot.seen[i]) * unit - (hand[i] - spot.at[i]))) < 0.5; };
   const H = {
     isOn: () => !!spot?.on,
-    drop() { spot = null; },
+    drop() { spot = bare = null; },
+    /** A hand has gone. Once nothing of its way is still to come the place is only remembered. (Told as it lifts, too: from fingers that have come to rest no picture comes any more) */
+    lifts() { if (spot?.on && !isAtWork()) Object.assign(spot, { on: false, left: asLeft() }); },
     /** Two fingers have come down with that place between them. It is looked for now, when nothing moves as yet: a large figure takes some ms the first time, and that would be in the first picture of the pinch */
-    looks(x, y) { looked = { at: [x, y], p: placeOn(x, y), left: asLeft() }; },
+    looks(x, y) { H.points(); bare = null; looked = { at: [x, y], p: placeOn(x, y), left: asLeft() }; },
     /** A hand takes hold of what is seen there. → does it hold anything? */
     take(x, y, { always = false, tapped = false } = {}) {
       const { zoom, aside, kind } = stands(), p = looked?.at[0] === x && looked.at[1] === y && isLeftSo(looked.left) ? looked.p : placeOn(x, y);
       // (a pointer that goes on while its wheel turns takes one place after another, and the way back is that of the first)
-      spot = p && { p, at: [x, y], went: [0, 0], hold: takesHold(aside, zoom, off(p), spot?.on ? spot.hold.from : undefined), always, kind, tapped, on: true, left: null };
+      spot = p && { p, at: [x, y], went: [0, 0], seen: seenAt(p), hold: takesHold(aside, zoom, off(p), spot?.on ? spot.hold.from : undefined), always, kind, tapped, on: true, left: null };
       return !!spot;
     },
     /**
-     * The cursor of a wheel, or of two fingers on a trackpad, brings the figure nearer from there. Where it still is on the place that it had last, that goes on, and in and out again is the very view. (But where a finger has tapped twice the cursor rests
-     * somewhere, and not where he points: until it moves its wheel is at no place of the figure, as a key is.)   isUnderWay: something of its way is still to come; it holds what it held as that began, or nothing, though the figure may have come under it since
+     * The cursor of a wheel, or of two fingers on a trackpad, brings the figure nearer from there. Where it has not moved, and the place that it had last is still there, that goes on, and in and out again is the very view. (But where a finger has tapped twice the cursor rests
+     * somewhere, and not where he points: until it moves its wheel is at no place of the figure, as a key is.) And while something of its way is still to come it holds what it held as that began, or nothing, though the figure may have come under it since
      */
-    grip(x, y, isUnderWay = false) {
-      if (spot?.tapped || (isUnderWay && !spot?.on && bare && isBy(bare, x, y))) return;
+    grip(x, y) {
+      if (spot?.tapped || (!spot?.on && bare && isBy(bare, x, y) && isAtWork())) return;
       if (!Number.isFinite(x + y)) { spot = null; return; }
-      if (spot && (spot.on || isLeftSo(spot.left)) && isBy(at(), x, y)) Object.assign(spot, { on: true, always: false }); else bare = H.take(x, y) ? null : [x, y];
+      if (spot && isBy(at(), x, y) && (spot.on || (isLeftSo(spot.left) && isThere()))) Object.assign(spot, { on: true, always: false }); else bare = H.take(x, y) ? null : [x, y];
     },
-    /** A pointer moves over the figure, and is not down. */
+    /** A pointer moves over the figure, and is not down; or two fingers have come down on it. It is where he points, from now on. */
     points() { if (spot) spot.tapped = false; },
     /** The hand that has it goes on by so much. */
     goes(dx, dy) { if (spot) spot.went = [spot.went[0] + dx, spot.went[1] + dy]; },
     /** How far aside the figure would stand for it at that zoom, as all else stands now. */
     asideFor: (zoom) => heldAt(spot.hold, zoom, off(spot.p), at().map((v, i) => (v - spot.at[i]) / pane()[2]), spot.always),
     /**
-     * A picture: tell(aside) is told how far aside the figure stands for it now;   isAtWork: is a hand on it yet, or something of its way still to come? Else the place is only remembered from now on. (As the figure begins to open under the hand, or has shut, what is
+     * A picture: tell(aside) is told how far aside the figure stands for it now. (As the figure begins to open under the hand, or has shut, what is
      * seen there is another place of it, and that one goes on)
      */
-    keep(tell, isAtWork) {
+    keep(tell) {
       const { always, tapped } = spot;
       tell(H.asideFor(stands().zoom));
       if (spot.kind !== stands().kind && !H.take(...at(), { always, tapped })) return;
-      if (!isAtWork) Object.assign(spot, { on: false, left: asLeft() });
+      H.lifts();
     },
   };
   return H;
