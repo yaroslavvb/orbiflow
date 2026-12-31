@@ -68,9 +68,13 @@ section('a phone', async () => {
     // On the evening of Thu 3 Dec 2026 the "?" went with its paragraph: "I probably don't need the question mark next
     // to the toy". What is left to move it is the line under the field that says why a surface is refused: 23*f is
     // typed, which places a funnel after a mirror.)
-    for (const pg of [T, P]) { await pg.fill('#custom-in', '23*f'); await pg.evaluate(() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }); await pg.waitForFunction(() => { const e = document.getElementById('custom-pop'); return !!e && !e.hidden && e.textContent.trim().length > 0; }); await waitFrames(pg, 2); }
+    // (it is there for as long as the hand is at the field, since Wed 30 Dec 2026, and goes with it)
+    const said = (pg) => pg.evaluate(() => { const e = document.getElementById('custom-pop'); return !e.hidden && e.textContent.trim().length > 0; });
+    for (const pg of [T, P]) { await pg.fill('#custom-in', '23*f'); await pg.waitForFunction(() => { const e = document.getElementById('custom-pop'); return !!e && !e.hidden && e.textContent.trim().length > 0; }); await waitFrames(pg, 2); }
     { const a2p = await top3(), b2p = await top2();
       ok(Math.abs(a2p.c - a1w.c) < 0.6 && Math.abs(b2p.c - b1w.c) < 0.6 && a2p.y === 0 && b2p.y === 0 && (await state(T)).sig === '234567' && (await state(P)).sig === '234567', 'a touch window 620 px wide, the scissors on: the line under the field comes up (23*f is refused) over the page, and the main picture, the surface or the pattern, stays where it is', `(the surface ${Math.round(a2p.c - a1w.c)} px lower, the pattern ${Math.round(b2p.c - b1w.c)}; nothing scrolled)`); }
+    for (const pg of [T, P]) { await pg.evaluate(() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }); await waitFrames(pg, 2); }
+    { const a3p = await top3(), b3p = await top2(); ok(!(await said(T)) && !(await said(P)) && Math.abs(a3p.c - a1w.c) < 0.6 && Math.abs(b3p.c - b1w.c) < 0.6 && (await T.inputValue('#custom-in')).replace('∗', '*') === '23*f', 'and it goes as the field is left, with what was typed left as it is, and the picture stays where it is'); }
     for (const pg of [T, P]) { await pg.evaluate(() => { const b = document.getElementById('ctrl-bar'); b.style.minHeight = (b.getBoundingClientRect().height + 40) + 'px'; }); await waitFrames(pg, 3); }
     const a2 = await top3(), shift = Math.round(a2.c - a1w.c), b2 = await top2(), shift2 = Math.round(b2.c - b1w.c);
     ok(shift > 12 && shift2 > 12 && a2.y === 0 && b2.y === 0 && Math.abs(a2.kept - a2.c) < 0.6 && Math.abs(b2.kept - b2.c) < 0.6, 'the field\'s row is made 40 px taller, with no scroll and no resize: the main picture, the surface or the pattern, knows it now lies lower', `(the surface ${shift} px lower, the pattern ${shift2}; nothing scrolled)`);
