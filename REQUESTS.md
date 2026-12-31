@@ -37648,6 +37648,8 @@ And at about 23:10, while it was being built:
 | a cusp has its mark in every print | `b03055545` | this entry |
 | chosen marks on a ball; a kaleidoscope's zip | `3b3e45219`, `9967ffe84` | a second painter's room, 440 MB asked for once on a tablet; a zip where there was none |
 
+The budgets are set anew by one count of all 529 views on three classes, on this build, with these reasons (`data/budgets.json`): 1,672 cells had stood over theirs on main itself, and what is over from here on is new. Draw on the inverted plane has none, as before: it takes over two minutes to count.
+
 **Checked.** Three new tests, each failing with its own part taken back (the arrows of 80 cusps: 228 fills before, 66 now). A fresh reader found that the first form made the smallest dots leap by up to 3/16, on fourteen slow motions; mended. Both pages in step in Chrome: without cusps the same to the byte, with them 0.02 % of the pixels apart by more than 8 of 255, on the edge of a dot. On the joined tree 78 unit files pass (1,442 tests) and eight browser sections but one, `sec:0bec93e1cc76`, which wavers on main too.
 
 By principle: 0, the class; 8, a picture's cost.
