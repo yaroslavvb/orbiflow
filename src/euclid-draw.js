@@ -16,7 +16,7 @@ import { clipS2Runs, cutAtLimb } from './sphere-draw.js';
 import { appendSphereMark } from './sphere-marks.js';
 import { steppedPath } from './line-steps.js';
 import { apply3, clamp01, mix3, mod, smoothstep } from './gl-math.js';
-import { fillBand, outlinesFirst, roundKeep, roundOutline, noteSpan, paintFigures, COMMA_ROUND_PX, recordMarkStat, bucketInMap, featureCount, conesByFeature, collarPlaces, collarTiers, tierMap, tierBody, paintCollarTiers, ringStep, fillMarks, paintLitApart, marksByLook, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeDisc, shadeLimb, chosenLook, GLOW_WIDE, NONE, shutAt } from './paint-2d.js';
+import { fillBand, outlinesFirst, roundKeep, roundOutline, noteSpan, paintFigures, COMMA_ROUND_PX, recordMarkStat, bucketInMap, featureCount, conesByFeature, collarPlaces, collarTiers, tierMap, tierBody, wayRound, runsBack, paintCollarTiers, ringStep, fillMarks, paintLitApart, marksByLook, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeDisc, shadeLimb, chosenLook, GLOW_WIDE, NONE, shutAt } from './paint-2d.js';
 import { drawNames, createCopyLabelChooser } from './copy-labels.js';
 import { isChosenLine, litEntries } from './scene-by-feature.js';
 import { shutterOn, strokeBy, smearMarks, smearRings, strokeGlows, ringsPath, smearBadges, inkAt, GLOW_LIGHT } from './pane-shutter.js';
@@ -849,7 +849,7 @@ export function createEuclidDrawer(labelTracker) {
         const widthAt = (kk, across) => (own ? own * across() : Math.max(look === 'edge' ? EDGE_FLOOR : wFloor, Math.min(wmax, rib * 2 * kk)));
         const spE = subE2.getPts(poly);
         const smE = spE.length;
-        const radE = subE2.getRad(spE);
+        const radE = subE2.getRad(spE), way = look === 'fill' ? wayRound(spE) : 0;
 
         for (const c of at) {
           if (offChart(p, c.p)) continue;
@@ -923,10 +923,8 @@ export function createEuclidDrawer(labelTracker) {
             scK[j] = _proj[2];
           }
           if (look === 'fill') {
-            const d = tierBody(t);
-            for (let j = 0; j < smE; j++) {
-              if (j === 0) d.moveTo(scX[0], scY[0]); else d.lineTo(scX[j], scY[j]);
-            }
+            const d = tierBody(t), back = runsBack(way, T);
+            for (let j = 0; j < smE; j++) { const i = back ? smE - 1 - j : j; if (j) d.lineTo(scX[i], scY[i]); else d.moveTo(scX[i], scY[i]); }
           } else {
             const lastSeg = open ? smE - 1 : smE;
             let prevEntry = null, prevEnd = -1;

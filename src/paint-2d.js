@@ -329,6 +329,22 @@ export function bucketInMap(map, w, invLn2, bucketStep) {
 
 /** One colour of a collar: its ribbons, its thin dark lines ('edge') and its plain lines, each by width (bucketInMap), and its filled shapes. */
 const newTier = () => ({ buckets: new Map(), lines: new Map(), plains: new Map(), body: null });
+const turnsRound = new WeakMap();
+/**
+ * Which way round a filled outline runs, less than 0 with the clock; and is its copy at T laid from the last point to the first? All that a tier fills is one path, and where two outlines in it that run round opposite ways lie over one another they cancel,
+ * and the ground shows. So all run the same way round. (A stone that a crosscap closes is two mirrored halves, and one that goes past a crown's neck has a part on either side of that: the two overlap by a hair. Until Thu 31 Dec 2026 each such stone had
+ * a black line through its middle in the first pictures, before the card has its painter: 2.7 px on the band of ×××.)
+ */
+export function wayRound(poly) {
+  let way = turnsRound.get(poly);
+  if (way === undefined) {
+    way = 0;
+    for (let i = 0, n = poly.length; i < n; i++) { const p = poly[i], q = poly[i + 1 < n ? i + 1 : 0]; way += (p[0] * q[1] - q[0] * p[1]) / ((p[2] ?? 1) * (q[2] ?? 1)); }
+    turnsRound.set(poly, way);
+  }
+  return way;
+}
+export const runsBack = (way, T) => way < 0 !== T[0] * T[4] - T[1] * T[3] < 0;
 /** Where a strand of this look is laid in a tier: a line of some width into tierMap, a filled shape into tierBody. */
 export const tierMap = (t, look) => (look === 'edge' ? t.lines : look === 'plain' ? t.plains : t.buckets);
 export const tierBody = (t) => t.body || (t.body = new Path2D());

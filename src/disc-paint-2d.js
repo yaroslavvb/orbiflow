@@ -22,7 +22,7 @@ import { createKagomeCells } from './kagome-geom.js';
 import { steppedPath } from './line-steps.js';
 import { calmMotion, density } from './browser.js';
 import { clamp01, mod, parseHexRgb, wrapTurn } from './gl-math.js';
-import { TAU, strokeRim, strokeHole, strokeDeepRim, bothBeyond, strokeChosen, chosenLook, GLOW_WIDE, COMMA_ROUND_PX, roundKeep, noteSpan, paintFigures, FADE_LEVELS, fadeStops, EDGE_FLOOR, edgeInk, rimHalf, glowHalf, gapHalf, bandLeftOut, paintOver, paintPile, paintChosenBands, collarPlaces, recordMarkStat, ringStep, strideOf, marksByLook, fillMarks, paintLitApart, outlinesFirst, bucketInMap, tierMap, tierBody, collarTiers, paintCollarTiers, projectPt2D, shutAt } from './paint-2d.js';
+import { TAU, strokeRim, strokeHole, strokeDeepRim, bothBeyond, strokeChosen, chosenLook, GLOW_WIDE, COMMA_ROUND_PX, roundKeep, noteSpan, paintFigures, FADE_LEVELS, fadeStops, EDGE_FLOOR, edgeInk, rimHalf, glowHalf, gapHalf, bandLeftOut, paintOver, paintPile, paintChosenBands, collarPlaces, recordMarkStat, ringStep, strideOf, marksByLook, fillMarks, paintLitApart, outlinesFirst, bucketInMap, tierMap, tierBody, collarTiers, paintCollarTiers, projectPt2D, wayRound, runsBack, shutAt } from './paint-2d.js';
 import { TAG_NEAR_H, TAG_NEAR_E, TAG_IN, TAG_OUT, drawNames } from './copy-labels.js';
 import { isChosenLine, litEntries } from './scene-by-feature.js';
 import { shutterOn, rowsBy, cameBy, strokeBy, smearMarks, smearRings, strokeGlows, ringsPath, smearBadges, inkAt, GLOW_LIGHT } from './pane-shutter.js';
@@ -146,6 +146,19 @@ export function createDiscPaint2D() {
     if (!(px > 0) || fast) return entry;
     entry.off ??= subdivideH2(rimOf(poly, half), { within: 0 }).off;
     return entry.off * px > FINE_PX ? finerKept(entry, px, (within) => back(subdivideH2(rimOf(poly, half), { within }).pts)) : entry;
+  };
+
+  const pointLists = new Map();
+  /** Which of an outline's n points a copy is laid by, as spanAll works them out: every st-th and the last; of a rim (`half` points of them) and of its way back along the feature's line the same ones of both. */
+  const pointsOf = (n, half, st) => {
+    const key = (n * 8192 + half) * 16 + st;
+    let list = pointLists.get(key);
+    if (list) return list;
+    list = [];
+    for (const [a, b] of half ? [[0, half], [half, n]] : [[0, n]]) { for (let j = a; j < b; j += st) list.push(j); if ((b - a - 1) % st) list.push(b - 1); }
+    if (pointLists.size > 400) pointLists.clear();
+    pointLists.set(key, list);
+    return list;
   };
 
   const funnelSeen = new Float64Array(3);   // (a funnel's [skip, showLevels, rho]: chart.js, funnelView)
@@ -806,6 +819,7 @@ export function createDiscPaint2D() {
         let top = 1;                                                              // (how far the strand goes from its copy's place, with the half of its width)
         if (sight) for (let j = 0; j < m; j++) if (poly[j][2] > top) top = poly[j][2];
         const far = Math.acosh(top) + 2 * rib;
+        const way = look === 'fill' ? wayRound(spE || poly) : 0;
         if (!isEuclid) ensureBuf(m);
         for (const c of at) {
           const T = c.T;
@@ -826,7 +840,8 @@ export function createDiscPaint2D() {
             let fx = 0, fy = 0;
             const T0 = T[0] * scaleE, T1 = T[1] * scaleE, T2 = T[2] * scaleE;
             const T3 = T[3] * scaleE, T4 = T[4] * scaleE, T5 = T[5] * scaleE;
-            for (let j = 0; j < smE; j++) { const q = spE[j], px = cx + T0 * q[0] + T1 * q[1] + T2 * q[2], py = cy - (T3 * q[0] + T4 * q[1] + T5 * q[2]); if (j === 0) { d.moveTo(px, py); fx = px; fy = py; } else d.lineTo(px, py); }
+            const back = look === 'fill' && runsBack(way, T);
+            for (let j = 0; j < smE; j++) { const q = spE[back ? smE - 1 - j : j], px = cx + T0 * q[0] + T1 * q[1] + T2 * q[2], py = cy - (T3 * q[0] + T4 * q[1] + T5 * q[2]); if (j === 0) { d.moveTo(px, py); fx = px; fy = py; } else d.lineTo(px, py); }
             if (!open && look !== 'fill') d.lineTo(fx, fy);
             continue;
           }
@@ -857,15 +872,8 @@ export function createDiscPaint2D() {
             if (seen.xhi - seen.xlo < boxMin && seen.yhi - seen.ylo < boxMin) continue;
             // (the line round a small shape: no thinner than EDGE_MIN on the screen, and fainter instead. See where it is stroked.)
             const d = pathIn(tiers.of(poly, c), look, Math.max(EDGE_FLOOR, Math.min(wmax, rib * 2 * seen.k)));
-            if (dhN) {
-              for (let j = 0; j < dhN; j += st) { if (j === 0) d.moveTo(X2[0], Y2[0]); else d.lineTo(X2[j], Y2[j]); }
-              if ((dhN - 1) % st) d.lineTo(X2[dhN - 1], Y2[dhN - 1]);
-              for (let j = dhN; j < dm; j += st) d.lineTo(X2[j], Y2[j]);
-              if ((dm - dhN - 1) % st) d.lineTo(X2[dm - 1], Y2[dm - 1]);
-            } else {
-              for (let j = 0; j < dm; j += st) { if (j === 0) d.moveTo(X2[0], Y2[0]); else d.lineTo(X2[j], Y2[j]); }
-              if ((dm - 1) % st) d.lineTo(X2[dm - 1], Y2[dm - 1]);
-            }
+            const laid = pointsOf(dm, dhN, st), end = laid.length - 1, back = look === 'fill' && runsBack(way, T);
+            for (let i = 0; i <= end; i++) { const j = laid[back ? end - i : i]; if (i) d.lineTo(X2[j], Y2[j]); else d.moveTo(X2[j], Y2[j]); }
             if (!open && look !== 'fill') d.lineTo(X2[0], Y2[0]);                // (not closePath: see the plane's, above)
             continue;
           }
