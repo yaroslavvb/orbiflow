@@ -1,0 +1,126 @@
+// figure-hold.js — a hand that brings a figure in space nearer, or turns it in its picture, has hold of the place of it that is under the hand: that stays there, and the figure's middle goes aside for it. One hold for the Surface's
+// figure (gl3.js) and for the patch of Zip it up (vendor/zipper/render3d-motion.js), and for every hand: two fingers, a trackpad's pinch, a wheel, Safari's gestures, two taps (two-taps.js). No WebGL and no DOM here.
+//
+// On the Pattern and on what Unfold has laid open a place stays under the hand, and of that he said "Feels right" (Fri 25 Dec 2026). The figure came nearer about its own middle under every hand but two taps, until Thu 31 Dec 2026: the tip
+// that he pinched at ran out of his fingers, by 219 px on an iPad as the figure came twice as near.
+//
+// How far a figure stands aside for that is told in three, in the measure of its own place (place-hand.js, placeUnit), right and down:
+//   stood     the zoom that it had before a hand brought it nearer
+//   lean      what a zoom about a place has made of it since. It goes with the zoom, and at `stood` there is nothing of it: made smaller again the figure stands where it stood
+//   carried   how far two fingers have taken it that turned its picture, or went along as they pinched: as much of that as the zoom has no room for, to take it back. A quarter of a turn about a tip, at the size that it stood in, leaves the
+//             figure beside its place. (Made half as large it comes home from that as well: on a phone it could be lost beside the pane)
+
+/** A figure that no such hand has taken aside. */
+export const NOT_ASIDE = Object.freeze({ stood: 1, lean: Object.freeze([0, 0]), carried: Object.freeze([0, 0]) });
+/** The way back from a figure so many times as large, less one, has room for so many of its radii that two fingers have carried it. (More of them would be a leap) */
+const ROOM = 1;
+/** Two fingers pinch once they have parted, or closed, by so much, in logarithm;  and so far, px, their middle may slip until then: less than a fingertip. */
+export const PINCH_SLACK = 0.045;
+const SLIPS = 24;
+
+const both = (f) => [f(0), f(1)], isNone = ([x, y]) => !x && !y;
+
+/** How far aside the figure stands, seen at that zoom. */
+export function asideAt({ stood, lean, carried }, zoom) {
+  const part = Math.min(1, Math.max(0, (2 * zoom) / stood - 1));
+  return both((i) => lean[i] + part * carried[i]);
+}
+/** It is as near as `zoom`, and was as near as `was`, by no hand that has hold of a place: by a key, or once a hold has been let go of. */
+export function asZoomed(aside, was, zoom) {
+  const { stood, lean } = aside;
+  // (as small as it stood it leans only while it gives way at its end, for a moment: two-taps.js)
+  if (isNone(lean) || !(was > stood)) return aside;
+  const k = Math.max(0, zoom - stood) / (was - stood);
+  return { ...aside, lean: lean.map((v) => v * k) };
+}
+
+/**
+ * A hand takes hold of a place of the figure, which is as near as `zoom` and stands so far aside.
+ * off(z) → [x, y]: how far from the figure's middle that place is seen at the zoom z, as the figure is turned now (offMiddle);   from: the zoom that the way back is reckoned from, where a hand goes on from another place without a rest
+ */
+export function takesHold(aside, zoom, off, from = zoom) {
+  const isNearer = !isNone(aside.lean) && zoom > aside.stood, stood = isNearer ? aside.stood : zoom, first = off(stood), now = off(zoom);
+  return { taken: zoom, from: isNearer ? Math.max(from, zoom) : zoom, stood, first, carried: isNearer ? aside.carried : asideAt(aside, zoom), rest: both((i) => (isNearer ? aside.lean[i] : 0) + now[i] - first[i]) };
+}
+/** How much is left, on the way back to `stood`, of what is to be gone there: at first hardly less, for whoever steps out a little holds a place too. */
+const leftAt = ({ from, stood }, zoom) => (zoom >= from ? 1 : zoom <= stood ? 0 : 1 - ((from - zoom) / (from - stood)) ** 2);
+/**
+ * How far aside it stands for that hold, as near as `zoom` now.   off: as above, as the figure is turned now;   went: how far the hand itself has gone since, in the same measure
+ * It is held to the last digit from the size on that it was taken at, however the picture is turned and wherever the hand goes. Made smaller than that it is on its way to where it stood: so is the place, if it is the one that was held on the way in,
+ * and any other gives way by and by.   always: it is held at every size (two taps, at whose end the picture gives way and comes back)
+ */
+export function heldAt(hold, zoom, off, went = [0, 0], always = false) {
+  const { taken, stood, first, rest } = hold, at = off(stood), by = both((i) => went[i] + first[i] - at[i]), far = Math.hypot(...by);
+  const room = ROOM * (Math.max(zoom, taken) / stood - 1), part = far > room ? room / far : 1, left = zoom < taken && !always ? leftAt(hold, zoom) / leftAt(hold, taken) : 1, near = off(always ? zoom : Math.max(zoom, stood));
+  return { stood, lean: both((i) => left * (rest[i] + part * by[i]) + at[i] - near[i]), carried: both((i) => hold.carried[i] + (1 - part) * by[i]) };
+}
+
+/**
+ * How far from the middle of its figure a place is seen, for `off` above: `right`, `up` and `near` (toward the eye) are how far it is from that middle along the eye's own axes, `far` is how far the eye is from it at a zoom of 1, and wide, high:
+ * how large a length of 1 is seen from 1 away, along and up the picture.
+ */
+export const offMiddle = ({ right, up, near, far, wide, high }) => (zoom) => { const k = 1 / (far / zoom - near); return [k * wide * right, -k * high * up]; };
+
+/**
+ * Two fingers have come from `was` to `now`, { x, y, apart } each, their middle and how far they are apart, and have turned by so much, and begin to pinch by that: how far behind their middle is the place that they have hold of, which comes after it? It is
+ * what was between them as they came down. (One of them may rest, and the middle goes half as far then as the other.) But two that have slid farther than that together have moved no figure by it, and hold what is between them by now
+ */
+export function wayOfPinch(was, now, turned = 0) {
+  const go = [now.x - was.x, now.y - was.y], far = Math.hypot(...go), own = (Math.abs(now.apart - was.apart) + now.apart * Math.abs(turned)) / 2;
+  return far > Math.max(own, SLIPS) ? go.map((v) => (v * own) / far) : go;
+}
+
+/**
+ * The hold that hands have of one figure. Its places are px of the pane.
+ *   placeOn(x, y)   the place of the figure that is seen there, in the figure's own space, for `off`;   null: a hand holds none there, and the figure comes nearer about its middle
+ *   off(p)          offMiddle of such a place, as the figure is turned now
+ *   pane()          [wide, high, the measure of a figure's own place in it, px]
+ *   stands()        { zoom, aside, kind, by }: how near the figure is, how far aside, what kind of body it is seen as, and all else that it stands by, each to be told from another by ===
+ */
+export function createFigureHold({ placeOn, off, pane, stands }) {
+  // (spot: the place that is held, { p, at, where it was as it was taken, went, how far the hand has gone from there, hold, always: as above, kind: the body's;  on: a hand has it now, and does not only remember it;  left: how all stood as that let go;
+  //  tapped: it was a finger's or a pencil's two taps, and no pointer has moved over the figure since })
+  // (bare: where a cursor has found nothing to hold)
+  let spot = null, bare = null;
+  const isBy = (at, x, y) => Math.abs(at[0] - x) < 0.5 && Math.abs(at[1] - y) < 0.5;
+  /** Where the hand has the place now. (No farther than the pane goes: fingers may go on beside it, and what they hold stays in sight) */
+  const at = () => { const ends = pane(); return both((i) => Math.min(ends[i], Math.max(0, spot.at[i] + spot.went[i]))); };
+  const isLeftSo = () => { const { zoom, aside, by } = stands(), was = spot.left; return !!was && was.zoom === zoom && was.aside === aside && was.by.every((v, i) => v === by[i]); };
+  const H = {
+    isOn: () => !!spot?.on,
+    drop() { spot = null; },
+    /** A hand takes hold of what is seen there. → does it hold anything? */
+    take(x, y, { always = false, tapped = false } = {}) {
+      const { zoom, aside, kind } = stands(), p = placeOn(x, y);
+      // (a pointer that goes on while its wheel turns takes one place after another, and the way back is that of the first)
+      spot = p && { p, at: [x, y], went: [0, 0], hold: takesHold(aside, zoom, off(p), spot?.on ? spot.hold.from : undefined), always, kind, tapped, on: true, left: null };
+      return !!spot;
+    },
+    /**
+     * The cursor of a wheel, or of two fingers on a trackpad, brings the figure nearer from there. Where it still is on the place that it had last, that goes on, and in and out again is the very view. (But where a finger has tapped twice the cursor rests
+     * somewhere, and not where he points: until it moves its wheel is at no place of the figure, as a key is.)   isUnderWay: something of its way is still to come; it holds what it held as that began, or nothing, though the figure may have come under it since
+     */
+    grip(x, y, isUnderWay = false) {
+      if (spot?.tapped || (isUnderWay && !spot?.on && bare && isBy(bare, x, y))) return;
+      if (!Number.isFinite(x + y)) { spot = null; return; }
+      if (spot && (spot.on || isLeftSo()) && isBy(at(), x, y)) Object.assign(spot, { on: true, always: false }); else bare = H.take(x, y) ? null : [x, y];
+    },
+    /** A pointer moves over the figure, and is not down. */
+    points() { if (spot) spot.tapped = false; },
+    /** The hand that has it goes on by so much. */
+    goes(dx, dy) { if (spot) spot.went = [spot.went[0] + dx, spot.went[1] + dy]; },
+    /** How far aside the figure would stand for it at that zoom, as all else stands now. */
+    asideFor: (zoom) => heldAt(spot.hold, zoom, off(spot.p), at().map((v, i) => (v - spot.at[i]) / pane()[2]), spot.always),
+    /**
+     * A picture: tell(aside) is told how far aside the figure stands for it now;   isAtWork: is a hand on it yet, or something of its way still to come? Else the place is only remembered from now on. (As the figure begins to open under the hand, or has shut, what is
+     * seen there is another place of it, and that one goes on)
+     */
+    keep(tell, isAtWork) {
+      const { always, tapped } = spot;
+      tell(H.asideFor(stands().zoom));
+      if (spot.kind !== stands().kind && !H.take(...at(), { always, tapped })) return;
+      if (!isAtWork) { const { zoom, aside, by } = stands(); Object.assign(spot, { on: false, left: { zoom, aside, by } }); }
+    },
+  };
+  return H;
+}

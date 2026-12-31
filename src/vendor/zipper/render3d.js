@@ -52,7 +52,8 @@
 //   R.render()                                 draw now
 //   R.project([x,y,z]) -> [cssX, cssY, visible]   css px from the canvas's top left; visible = in front of the eye and inside the canvas
 //   R.hidden([[x,y,z], ...]) -> [bool, ...]    which of these points the surface hides from the eye; null when it is too big to ask
-//   R.getView() -> { q: [x,y,z,w], zoom, put: [x,y], lean: [x,y,stood] where two taps have taken it aside }      R.setView(v)
+//   R.getView() -> { q: [x,y,z,w], zoom, put: [x,y], lean: [x,y,stood] where a hand that holds a place of it has taken it aside }
+//   R.setView(v)                               v.at, [x, y] of the window: a hand is there as it sets the zoom, and that place of the picture stays there
 //   R.putBy(dx, dy) -> [dx, dy]                a hand takes the whole picture along in its pane, css px; how far it went, for a part of it stays in sight
 //   R.resize()
 //   R.clear() -> [wide, high]                  what of the canvas the page leaves clear, css px;  R.onRoom(cb): that has changed, and a picture comes (a setFrame in cb is in it)
@@ -313,7 +314,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
   const { placeLabels, positionLabels, labelsGlide, settleLabels, hideLabels, placeLayer, measureAgain } = createLabels(pane, { schedule, project, inPicture: () => inPicture() });
   const {
     touchCamera, rotateBy, zoomTarget, advance, isAnimating, stopMotion, followMotionPreference,
-    matricesOf, updateMatrices, frameMatrices, setFrame, getView, setView, putBy, resetView, zoomIs, comeNearer, clear,
+    matricesOf, updateMatrices, frameMatrices, setFrame, getView, setView, putBy, resetView, zoomIs, comeNearer, gripAt, gripBetween, hold, clear,
   } = createCameraMotion(pane, { schedule, invalidate, settleLabels });
   const { begin, ready, toCard, drawScene, drawHull } = createPasses(pane, { fast });
   const { planFrame, drawPlanned, keepShot, setShutter, blurInfo } = createExposure(pane, { matricesOf, frameMatrices, isAnimating, drawScene, drawHull, signsAt, schedule, drawNow });
@@ -453,7 +454,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
     drawNow();
   }
 
-  installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarget, zoomIs, comeNearer, resetView, schedule, invalidate });
+  installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarget, zoomIs, comeNearer, gripAt, gripBetween, hold, resetView, schedule, invalidate });
   if (typeof window !== 'undefined') {
     window.addEventListener('resize', resize);
     // (a wheel over the canvas that a listener of the page's takes before it gets here turns the view by setView: a motion)

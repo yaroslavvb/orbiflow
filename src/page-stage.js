@@ -30,7 +30,7 @@ export function createKeyOver({ key, pane, isOpen, middle }) {
 }
 
 export function createPageStage({ page, parts, dom: { $ } }) {
-  let placeSeen = null;                                  // (where a hand had put the figure in its pane by the last picture)
+  let placeSeen = null, asideSeen = null;                // (where a hand had put the figure in its pane by the last picture, and how much farther aside it stood for a place of it that a hand holds)
   return createStage3($('c3'), $('labels3'), {
     onShadersReady: () => { page.pane.dirty3 = true; request(); },
     isUsed: () => !!parts.layout?.shown3(),
@@ -43,7 +43,9 @@ export function createPageStage({ page, parts, dom: { $ } }) {
       if (page.figure.guestEye) page.figure.guestEye();
       if (!veiledNow) parts.guests?.sawStage?.();
       if (page.choice.sel.length === 2 && page.figure.eyeAt) { const e = parts.stage.eye(); if (e[0] * page.figure.eyeAt[0] + e[1] * page.figure.eyeAt[1] + e[2] * page.figure.eyeAt[2] < 0.9945) { page.pane.dirty3 = true; request(); } }
-      const v = parts.stage.view, k = v ? v.az + '|' + v.el + '|' + v.zoom + '|' + v.roll : '', put = v ? parts.stage.place().join('|') : '';
+      const v = parts.stage.view, k = v ? v.az + '|' + v.el + '|' + v.zoom + '|' + v.roll : '', place = v ? parts.stage.place() : [], put = place.join('|'), aside = place.map((at, i) => ([v.x, v.y][i] - at).toFixed(4)).join('|');
+      // (two fingers that go along as they pinch may change that alone, and the address has to know)
+      if (aside !== asideSeen) { const first = asideSeen === null; asideSeen = aside; if (!first) parts.url.touch(); }
       if (put !== placeSeen) { const first = placeSeen === null; placeSeen = put; if (!first) { parts.url.touch(); parts.meters.getSkipLog()?.recordAction('place'); } }
       if (k !== page.figure.eyeSeen) { const first = page.figure.eyeSeen === null; page.figure.eyeSeen = k; if (!first) { parts.url.touch(); if (!parts.stage.turnsItself?.()) parts.meters.getSkipLog()?.recordAction('surface-turn'); } }
     },
