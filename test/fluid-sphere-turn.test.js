@@ -114,7 +114,7 @@ function paperCard(inkNow) {
       if (/^uniform/.test(k)) return (name, ...v) => { set[name] = k.startsWith('uniformMatrix') ? { m: Array.from(v[1]) } : ArrayBuffer.isView(v[0]) ? Array.from(v[0]) : v.length === 1 ? v[0] : v; };
       if (k === 'activeTexture') return (n) => { unit = n; };
       if (k === 'bindTexture') return (_target, tex) => { units[unit] = tex; };
-      if (k === 'texImage2D' || k === 'texSubImage2D') return (...a) => { const [w, h] = k === 'texImage2D' ? [a[3], a[4]] : [a[4], a[5]], numbers = Float32Array.from(a[8]); Object.assign(units[unit], { size: [w, h], fetch: content(w, h, (i, j) => Array.from(numbers.slice(4 * (j * w + i), 4 * (j * w + i) + 4))).fetch }); };
+      if (k === 'texImage2D' || k === 'texSubImage2D') return (...a) => { const [w, h] = k === 'texImage2D' ? [a[3], a[4]] : [a[4], a[5]], numbers = Float32Array.from(a[8] ?? []); Object.assign(units[unit], { size: [w, h], fetch: content(w, h, (i, j) => Array.from(numbers.slice(4 * (j * w + i), 4 * (j * w + i) + 4))).fetch }); };
       // (a stack of pictures: each of its layers is drawn into by a target of its own)
       if (k === 'texParameteri') return (_target, what, how) => { if (units[unit]) units[unit][what] = how; };
       if (k === 'texImage3D') return () => { const t = units[unit]; Object.assign(t, { layers: [], how: { wraps: [t.TEXTURE_WRAP_S, t.TEXTURE_WRAP_T].map((x) => x === 'REPEAT') } }); made.push(t); };

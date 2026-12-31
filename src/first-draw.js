@@ -9,7 +9,7 @@
 
 import { nowMs } from './browser.js';
 import { createGpuFenceTracker } from './gpu-monitor.js';
-import { attachTex2D, createTex2D, setTexParams } from './gl-utils.js';
+import { attachTex2D, createTex2D, layDepth, setTexParams } from './gl-utils.js';
 import { metBefore, theLinks } from './card-programs.js';
 import { theLine } from './card-line.js';
 
@@ -61,12 +61,7 @@ export function drawFirst(gl, vao, { prog, u = {}, types = {} }, { into, blend =
       textures.push(tex);
     });
     if (kinds.length > 1) gl.drawBuffers(kinds.map((_, i) => gl.COLOR_ATTACHMENT0 + i));
-    if (isDeep) {
-      deep = gl.createRenderbuffer();
-      gl.bindRenderbuffer(gl.RENDERBUFFER, deep); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, SIDE, SIDE); gl.bindRenderbuffer(gl.RENDERBUFFER, null);
-      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, deep);
-      gl.enable(gl.DEPTH_TEST);
-    }
+    if (isDeep) { deep = layDepth(gl, SIDE, SIDE); gl.enable(gl.DEPTH_TEST); }
   } else gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   textures.push(createTex2D(gl, SIDE, SIDE, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.NEAREST));
   gl.bindVertexArray(vao);

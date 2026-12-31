@@ -57,7 +57,7 @@ export function installFilm(ctx) {
   function turnNow() {
     const t = turnOn ? turnFor(ctx.currentDomain) : null;
     if (!t) { letTurnGo(); return null; }
-    if (!turnGL) turnGL = createTurnGL({ gl: ctx.gl, program: ctx.turnProgram, createFbo: ctx.createFbo });
+    if (!turnGL) turnGL = createTurnGL({ gl: ctx.gl, program: ctx.turnProgram, free: ctx.freeProgram, createFbo: ctx.createFbo });
     turnGL.setFilms(turnFilms); turnGL.setClock(turnClock, turnGiven); turnGL.setGain(turnGain); turnGL.setNozzle(turnNozzle); turnGL.setJets(turnJets);
     return t;
   }

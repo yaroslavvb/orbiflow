@@ -26,6 +26,7 @@ import { nearMirror } from '../src/nozzle.js';
 import { mouthPlaces, createMouths } from '../src/fluid-mouths-gl.js';
 import { edgesOf } from '../src/fluid-turn-gl.js';
 import { onlyNews } from '../src/fluid-kept-gl.js';
+import { theLine } from '../src/card-line.js';
 import { WALK_GLSL, TURN_NEAR_FS, TURN_HOME_FS, PLACES_WIDE, LISTS, STRETCH, STRETCHES } from '../src/fluid-walk-shaders.js';
 import { TURN_PROGRAMS, TURN_ON, TURN_FREE, turnOnBall, KIND } from '../src/fluid-turn-shaders.js';
 import { HOLD_LUT_H_FS } from '../src/fluid-hold-shaders.js';
@@ -543,13 +544,13 @@ test('a mouth that has just appeared, and one whose width is on its way to anoth
 
 /**
  * The film's engine on a card that draws nothing and writes down what each pass is told: its numbers, and behind each sampler what was drawn there last ({ of, at }: what, and at which clock) or the table that was written there. The flows and the winds
- * are layers of one picture each: for these it is a list, by the layer's number.
+ * are layers of one picture each: for these it is a list, by the layer's number. `takesDepth`: whether the card takes a depth beside the film's ink, `hasSaid()`: whether it has said so yet; `hasFree()`: whether the programs of the first goes are there.
  */
-function account(its, { takesDepth = true, hasFree = () => true } = {}) {
+function account(its, { takesDepth = true, hasSaid = () => true, hasFree = () => true } = {}) {
   let { d, turn } = its;
   const units = [], passes = [], stamp = (of) => ({ of, at: clock }), fmt = {};
   let prog = '', its_ = '', told = {}, unit = 0, drawsInto = {}, clock = 0.004;                              // (so that no moment that is asked for is that of a picture)
-  const deep = { isOn: false, by: 'LESS', isWritten: true }; let store = null;                  // (the test of a depth, as a card has it at first; and the depths that are bound)
+  const deep = { isOn: false, by: 'LESS', isWritten: true }, asked = { times: 0 }; let store = null;                  // (the test of a depth, as a card has it at first; how often it was asked whether a target will do; and the depths that are bound)
   const gl = new Proxy({}, { get(_, k) {
     if (k === 'TEXTURE0') return 0;
     if (/^[A-Z][A-Z0-9_]*$/.test(k)) return k;
@@ -558,7 +559,8 @@ function account(its, { takesDepth = true, hasFree = () => true } = {}) {
     if (/^uniform/.test(k)) return (name, ...v) => { told[name] = ArrayBuffer.isView(v[0]) ? Array.from(v[0]) : ArrayBuffer.isView(v[1]) ? Array.from(v[1]) : v.length > 1 ? v : v[0]; };
     if (k === 'activeTexture') return (n) => { unit = n; };
     if (k === 'bindTexture') return (_target, t) => { units[unit] = t; };
-    if (k === 'texImage2D' || k === 'texSubImage2D') return (...a) => { units[unit].is = Array.from(a.at(-1)); };
+    if (k === 'texImage2D' || k === 'texSubImage2D') return (...a) => { units[unit].is = a.at(-1) && Array.from(a.at(-1)); };
+    if (k === 'isContextLost') return () => false;
     if (k === 'texImage3D') return () => { units[unit].is = []; };
     if (k === 'framebufferTextureLayer') return (_t, _a, tex, _l, n) => { drawsInto.layer = [tex.is, n]; };
     if (k === 'bindFramebuffer') return (_t, f) => { drawsInto = f || {}; };
@@ -569,7 +571,7 @@ function account(its, { takesDepth = true, hasFree = () => true } = {}) {
     if (k === 'enable' || k === 'disable') return (what) => { if (what === 'DEPTH_TEST') deep.isOn = k === 'enable'; };
     if (k === 'depthFunc') return (by) => { deep.by = by; };
     if (k === 'depthMask') return (isWritten) => { deep.isWritten = isWritten; };
-    if (k === 'checkFramebufferStatus') return () => (drawsInto.isDeep && !takesDepth ? 'FRAMEBUFFER_UNSUPPORTED' : 'FRAMEBUFFER_COMPLETE');
+    if (k === 'checkFramebufferStatus') return () => { asked.times++; return drawsInto.isDeep && !takesDepth ? 'FRAMEBUFFER_UNSUPPORTED' : 'FRAMEBUFFER_COMPLETE'; };
     return () => ({});
   } });
   function drawn(to) {
@@ -586,7 +588,7 @@ function account(its, { takesDepth = true, hasFree = () => true } = {}) {
   };
   const program = (name) => (/Free[HS]?$/.test(name) && !hasFree() ? null : { prog: name, u: new Proxy({}, { get: (_, k) => k }) }), film = createTurnGL({ gl, createFbo, program });
   /** A step of the fluid of dt seconds with the jets `set`, and its frame, in which there is so much of the film: what each program was told (of the two layers `blown` and `caught`). `blew`: what carried the ink in it; `hand`: a stroke is drawn in it; `need`: how many texels the screen asks for. */
-  return { ctx, film, passes, deep, gl, createFbo, program,
+  return { ctx, film, passes, deep, asked, gl, createFbo, program,
   /** From here on it is this piece that the film is of. */
   onto(other) { ({ d, turn } = other); },
   go(set, dt, gain, hand = false, isWindowed = false, need = null) {
@@ -596,7 +598,7 @@ function account(its, { takesDepth = true, hasFree = () => true } = {}) {
     film.show(ctx, turn, d, { need, isWindowed, own: ctx.dyeFbo.read, stars: null, shine: 0 });
     // (a picture of the walk is made in two goes, by two programs that are told the same: a row to each)
     const named = Object.fromEntries(passes.map((p) => [p.prog.replace(/^layer/, p.told.uTurned ? 'caught' : 'blown'), p]));
-    if (takesDepth && hasFree()) for (const name of ['grow', 'blown', 'caught']) if (named[name] && !(name === 'grow' && !(named[name].told.uDt > 0))) { const [first, second] = [named[name + 'Free'], named[name]].map(({ told, reads }) => [told, Object.entries(reads).filter(([k]) => /^u(Was|Ink|IA2?|IB|Winds|Near|Away|Places|Laid|Home|Turns|Lut)$/.test(k))]); assert.deepEqual(first, second, `${name}: the two goes`); }
+    if (takesDepth && hasSaid() && hasFree()) for (const name of ['grow', 'blown', 'caught']) if (named[name] && !(name === 'grow' && !(named[name].told.uDt > 0))) { const [first, second] = [named[name + 'Free'], named[name]].map(({ told, reads }) => [told, Object.entries(reads).filter(([k]) => /^u(Was|Ink|IA2?|IB|Winds|Near|Away|Places|Laid|Home|Turns|Lut)$/.test(k))]); assert.deepEqual(first, second, `${name}: the two goes`); }
     return { clock, blew, strokes: !!strokes, ...named };
   },
   /** The frame of now once more, with no step of the fluid between: what is drawn anew for it. */
@@ -1020,6 +1022,18 @@ test('a card that takes no depth beside the film\'s ink has each of its pictures
     assert.deepEqual([made.growFree > 0, made.blownFree, made.caughtFree], takesDepth && !late ? [true, made.blown, made.caught] : [false, undefined, undefined], `${name}: ${JSON.stringify(made)}`);
     has = true; const next = go(); assert.deepEqual([!!next.blownFree, !!next.caughtFree], [takesDepth, takesDepth], `${name}: once it is there`);
   }
+  // (nor in two before the card has said whether it takes a depth. That is a question that waits for all that the card has: it is put as the film begins, for the beginning of a picture, and asked in the middle of none. It was, and on the tests' phone the page stood for it for 0.14 s: Thu 31 Dec 2026)
+  const { early } = theLine, put = [];
+  theLine.early = (question) => put.push(question);
+  try {
+    let its = null, isSaid = false; const s = lay('*442', 't2.0.0.r0'), p = account(s, { hasSaid: () => isSaid });
+    for (let k = 0; k < 420; k++) { its = p.go(s.set, 1 / 60, 1); assert.deepEqual([its.growFree, its.blownFree, its.caughtFree, p.asked.times], [undefined, undefined, undefined, 0], `the step ${k}`); }
+    assert.ok(its.blown && its.caught && its.blown.depths === null && put.length > 0, 'the film is there, and the question is put');
+    for (const question of put.splice(0)) question();
+    isSaid = true;
+    its = p.go(s.set, 1 / 60, 1);
+    assert.ok(its.blownFree && its.caughtFree && p.asked.times > 0 && !put.length, 'and from its answer on the pictures are made in two');
+  } finally { theLine.early = early; }
   tcClear();
 });
 

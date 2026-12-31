@@ -18,7 +18,7 @@ import {
 } from './fluid-shaders-display.js';
 import { FLOW_PLANE_FAST_FS } from './chain-gl-shaders.js';
 import { HOLD_PROGRAMS } from './fluid-hold-shaders.js';
-import { TURN_PROGRAMS, TURN_ON, turnOnBall } from './fluid-turn-shaders.js';
+import { TURN_PROGRAMS, TURN_ON, TURN_FREE, turnOnBall } from './fluid-turn-shaders.js';
 import { FAR_PROGRAMS, FAR_ON, farOnBall } from './fluid-far-shaders.js';
 import { SLIDE_PROGRAMS } from './fluid-slide-shaders.js';
 import { CHART_PROGRAMS } from './fluid-shaders-chart-shut.js';
@@ -115,8 +115,10 @@ const coreList = () => [
 ];
 
 const named = (head, parts) => Object.values(parts).map((name) => `${head}.${name}`);
+/** Those of the film of a time reversal that its pictures can do without (freeProgram), on each kind of piece. */
+const FREE = Object.fromEntries(Object.entries(TURN_FREE).map(([kind, parts]) => [kind, named('turn', parts)])), CAN_WAIT = new Set(Object.values(FREE).flat());
 /** Those of the pressure's far part, on a flat and on a hyperbolic piece; and those of time that runs backwards, on either. */
-const FAR = Object.fromEntries(Object.entries(FAR_ON).map(([kind, parts]) => [kind, named('far', parts)])), FILM = Object.fromEntries(Object.entries(TURN_ON).map(([kind, parts]) => [kind, named('turn', parts)])), SLIDE = Object.keys(SLIDE_PROGRAMS).map((name) => `slide.${name}`);
+const FAR = Object.fromEntries(Object.entries(FAR_ON).map(([kind, parts]) => [kind, named('far', parts)])), FILM = Object.fromEntries(Object.entries(TURN_ON).map(([kind, parts]) => [kind, [...named('turn', parts), ...FREE[kind]]])), SLIDE = Object.keys(SLIDE_PROGRAMS).map((name) => `slide.${name}`);
 
 const typeOf = (d) => (d?.frieze ? 'frieze' : d?.rosette ? 'rosette' : 'wallpaper');
 
@@ -196,7 +198,7 @@ export function installPrograms(ctx) {
   const compile = (key) => compileBatch([specOf(key)])[0];
   const put = (key, p) => { programs[key] = isInk(key) ? bindInkBlock(ctx.gl, p) : p; };
   /** Whether it is still to be made: it may be there from another kind of piece (the film's layer is the ball's too). */
-  const lacks = (key) => !programs[key] && !refused.has(key);     // (the layer not any more: since Thu 31 Dec 2026 each kind has its own, and shares `turn.keep`)
+  const lacks = (key) => !programs[key] && !refused.has(key) && (!CAN_WAIT.has(key) || isMetWith(ctx, specOf(key), null));     // (the layer not any more: since Thu 31 Dec 2026 each kind has its own, and shares `turn.keep`. And of those that a picture can do without only what the card made on an earlier visit, which takes next to nothing)
   /**
    * Whether one may be begun in this frame, which is then the one that is: a running picture begins no two, and none while the card links another in
    * its line, where they would add up to one long stand. A frame is counted as its picture is begun: `ahead`, 1 where a step asks, whose picture is
@@ -689,6 +691,17 @@ export function installPrograms(ctx) {
     /** One of the pressure's far part (fluid-gl-far.js), and one of the film run backwards (fluid-turn-gl.js), whose table on a hyperbolic piece is the hand's: both for a step too. */
     farProgram: (name) => orRefused('far.' + name),
     turnProgram: (name) => orRefused(name === 'table' ? 'hold.table' : 'turn.' + name),
+    /**
+     * One of the film's that a picture can do without, for another makes the same, dearer (fluid-turn-gl.js, inTwoGoes): what there is of it. Where the card has made it before it comes with the first picture (lacks; a ball's film is solved each time, and there it comes meanwhile). A new one holds every picture for as long as the card builds it, on the tests' phone four times for 0.1 to 0.14 s (Thu 31 Dec 2026). So it comes
+     * while none moves, for a solve is under way (`isStill`); and else as what the first picture did not wait for (bringOwed): after a second of pictures, where they rest or play and no hand moves them, to who comes back and where it links beside the card's line or is quick, and to a stranger on a phone once a picture has moved.
+     */
+    freeProgram(name, isStill) {
+      const key = 'turn.' + name;
+      if (programs[key] || refused.has(key)) return programs[key] || null;
+      const { movingTouch, painting, zooming, playing } = ctx.lastRenderArgs ?? {}, isUnderHand = ctx.activeMovingTouch || movingTouch || painting || zooming || (ctx.lastShut && !playing);
+      const isTime = ctx.renderCount >= UNASKED_AFTER && !isUnderHand && !ctx.handNear('else') && (metBefore.isReturning() || wanted.size > 0 || mayComeAhead(specOf(key)));
+      return isStill || isTime ? waitedProgram(key, 1) : null;
+    },
     /** One by which the pictures of a piece go over to the shape that a slider gives it (fluid-slide-gl.js), or null while it is being made. */
     slideProgram: (name) => waitedProgram('slide.' + name, 1),
     /** (Whether one is still to come the loop asks too: a print that sleeps draws no picture, and none would ever be made there before the slider is pulled.) */

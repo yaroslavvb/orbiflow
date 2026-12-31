@@ -54,6 +54,23 @@ test('on a card that links in its line the page never stands for an answer, and 
   }
 });
 
+// (a reader's find, before it was live: the two programs that make the pictures of a time reversal the sooner were begun under the first pictures of a film that is known. This card stood for them four times for 0.1 to 0.14 s, its page once for 0.14 for whether it takes a depth beside a picture, the film came half a second
+//  later, and who came back had the longer of the two made anew under the pictures of every visit: the two tests of that are below. And the first picture of the film was a first draw, for the program had been drawn with ahead with a depth beside it, and that picture had none yet: Thu 31 Dec 2026)
+test('what makes the pictures of a time reversal the sooner holds none of a film that is known: a stranger has it once a picture has moved, who comes back and a card that links beside its line after a second of pictures; where the film is to be solved it comes meanwhile, as the picture stands', async () => {
+  const known = '#k=*642&print=jets&tc=c2.0.0.1_t2.0.0.r1', free = ({ told }, what) => told.filter((x) => x.what === what && x.on === 'fluid-gl' && x.by.includes('freeProgram')), late = (visit) => visit.told.filter((x) => x.at > 0 && x.on === 'fluid-gl' && x.what === 'draw' && !x.isAhead && x.size > 7000).map((x) => `${x.size} signs at ${x.at.toFixed(0)}`);
+  const [[looked], [dragged], [back], [held], [mac], [solved], [ball]] = await Promise.all([
+    opened('--seconds', '4', '--pass', '0.2', '--address', known), opened('--seconds', '5', '--pass', '0.2', '--address', known, '--drag', '1500'), ...[[], ['--drag', '900']].map((acts) => opened('--seconds', '5', '--pass', '0.2', '--back', '--address', known, ...acts)), opened('--seconds', '4', '--device', 'laptop', '--links', 'beside', '--address', known),
+    ...['#k=2222&print=jets&tc=t2.r0.0', '#k=432&print=jets&tc=t2.r0.0'].map((at) => opened('--seconds', '6', '--pass', '0.2', '--address', at)),
+  ]);
+  for (const [name, visit] of Object.entries({ looked, dragged, back, held, mac, solved, ball })) assert.deepEqual([name, visit.errors, asked(visit).filter((x) => !x.startsWith('has it linked')), late(visit)], [name, [], [], []]);
+  assert.deepEqual([asked(looked), free(looked, 'link').length, free(looked, 'draw').length], [[], 0, 0], 'a stranger who only looks');
+  // (nor does the first picture wait for them: 0.48 s of this card)
+  assert.ok(looked.firstAt < 3200 && longest(looked.stands) < 4 * PICTURE && lost(looked.stands) <= 12, `the first picture after ${looked.firstAt.toFixed(0)} ms, ${lost(looked.stands)} pictures lost, the longest stand ${longest(looked.stands).toFixed(0)} ms`);
+  // (its film is there 0.6 s after the first picture. A drag takes 0.51 s, and none is made under it)
+  for (const [name, visit, from] of [['one who has moved the picture', dragged, 2010], ['who comes back', back, 950], ['and has a finger on it by then', held, 1410], ['a Mac', mac, 950]]) assert.ok(free(visit, 'draw').length === 2 && free(visit, 'draw').every((x) => x.isAhead && x.at >= from), `${name}: ${free(visit, 'draw').map((x) => x.at.toFixed(0))}`);
+  for (const visit of [solved, ball]) assert.ok(free(visit, 'draw').length === 2 && free(visit, 'draw').every((x) => x.isAhead), 'and a solve has them on its way');
+});
+
 // (their first pictures come with the painters of the marks beside them, which open a context each, and ask what the card can draw into. Before, the page stood for 3.3, 2.1 and 1.9 s in these three)
 test('nor does it stand as another print opens there: the Fluid, the Ripples, the Quotient', async () => {
   const names = ['fluid', 'waves', 'quotient'], runs = await Promise.all(names.map((name) => opened('--seconds', '2.5', '--address', `#k=3333&print=${name}`)));
