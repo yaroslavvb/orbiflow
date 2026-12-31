@@ -34,7 +34,7 @@ import {
   I3, mul3, apply3, invIso, flipsIso, moveOf, fixOf, gapOf, inSteps, cayleyBall, cayleyBallBy, wordOf, mapBall, relationLatticeBy, latticeAdd, latticeHas, dirichletFaces, dirichletCell,
   standardGensBy, smallerSetsBy, rankBound, describeIso, imageOf, valKey, valMul, valInv, valIsId, flowValue, flowOf, permId, permShift, permCycles, offsetsWith, offsetsFit, twistSums, turningsOf, wordText, reduceWord, gcd, mod,
 } from './tc-group.js';
-import { shapeOfKey, tcGet, tcImages, tcInfo, tcIsPlain, tcText, tcSetInfo, tcLive, tcUid, tcRewrite, tcEffective, tcStep, tcBeats, TC_PERIOD } from './tc-store.js';
+import { shapeOfKey, tcGet, tcImages, tcInfo, tcIsPlain, tcParse, tcText, tcSetInfo, tcLive, tcUid, tcRewrite, tcEffective, tcStep, tcBeats, TC_PERIOD } from './tc-store.js';
 import { TURN_MAX_WALLS } from './tc-turn.js';
 import { wallsTold } from './tc-walls.js';
 import { inksCanCross } from './color-sym.js';
@@ -243,7 +243,7 @@ function relationsOf(grp) {
   // a wall and its partner
   mate.forEach((j, i) => { if (j >= i) add(cat([of[i], of[j]])); });
   // each standard generator is a wall
-  const isOne = (M, X) => (kind === 'H' ? isBesideH(M[2], M[5], X[2] - M[2], X[5] - M[5], 1e-6) && flipsIso(kind, M) === flipsIso(kind, X) : nothing(mul3(invIso(kind, M), X)));
+  const isOne = (M, X) => (kind === 'H' ? isOneH(M, X) : nothing(mul3(invIso(kind, M), X)));
   const at = std.map(({ M }) => F.findIndex((X) => isOne(M, X)));
   at.forEach((i, g) => { const w = of[i]; if (w && !(w.length === 1 && w[0][0] === g && w[0][1] === 1)) add(w.concat([[g, -1]])); });
   // the corners
@@ -251,6 +251,8 @@ function relationsOf(grp) {
   return (grp.rels = { words, whole: whole && walls.whole && of.every(Boolean) && !at.includes(-1) });
 }
 
+/** Whether two motions of the hyperbolic plane that a group has are one. */
+const isOneH = (M, X) => isBesideH(M[2], M[5], X[2] - M[2], X[5] - M[5], 1e-6) && flipsIso('H', M) === flipsIso('H', X);
 /** Whether a product of the motions across the walls F is nothing: another symmetry carries p0 a wall away at the least, and its entries are then that far from nothing's. */
 function nothingOf({ kind, p0, scale }, F) {
   let least = Infinity;
@@ -349,16 +351,30 @@ export function tcStandardText(base, a, std = tcCheck(base, a.set, tcImages(a), 
   return tcText({ ...a, set: 0, generic: false, n: goRound ? a.n : 1, col: std.map((v) => v.p[0]), perms: [], time: std.map((v) => v.t), rev: std.map((v) => (v.r ? 1 : 0)) });
 }
 /**
- * What the plan `tc` does, for Orbiflow Mini, by the standard generators of the piece `base` of the surface as its sliders have it elsewhere, and its cuts (`link`: tcPlan): there they stand in another order, or are other ones. { text, copy }: the assignment and the
- * copy that the view stands on there (tcCopyWord). Asking changes nothing. No text where the one piece cannot be laid over the other.
+ * The motions across the walls of a hyperbolic surface's piece in the order in which they stand round its middle. By these the two apps tell one another an assignment, "w_" before its text and an entry for each wall: Orbiflow Mini has the same cell to the last
+ * wall, but on three in five of the surfaces that somebody may type it lists other generators than this page (mini/time-color.js, byWalls).
+ */
+const roundPiece = (grp) => ownWalls(grp).map((M) => ({ M, at: Math.atan2(M[5], M[2]) })).sort((a, b) => a.at - b.at);
+/**
+ * What the plan `tc` does, for Orbiflow Mini, on the piece `base` of the surface as its sliders have it elsewhere, and its cuts (`link`: tcPlan): there the generators stand in another order, or are other ones. By the walls of that piece, or by its generators
+ * where these are the same in both apps. { text, copy }: the assignment and the copy that the view stands on there (tcCopyWord). Asking changes nothing. No text where the one piece cannot be laid over the other.
  */
 export function tcTextOn(tc, base, link) {
   // (a tube has its one or two generators in one order however long it is. And what has no piece for the fluid, a rosette of many cells, has no slider)
-  const as = !base || (tc.kind === 'H' && !link.frames) ? tc : null, list = link && tcStanding(link.st), own = list?.get(tc.uid), cut = own?.by ? own : null, from = cut?.tc ?? tc;
+  const as = !base || (tc.kind === 'H' && !link.frames) ? tc : null, byWalls = !as && tc.kind === 'H', list = link && tcStanding(link.st), own = list?.get(tc.uid), cut = own?.by ? own : null, from = cut?.tc ?? tc;
   let is = as;
-  try { if (!as) is = carryOver(from, base, tcGroup(base), link, cut); } catch { /* as where it cannot */ }
-  return { text: is ? tcStandardText(base, { ...tcEffective(), step: 0 }, is.std) : '', copy: cut ? (is ? wordOfCopy(from.vals[is.stands]) : '') : tcCopyWord(list, tc) };
+  try { if (!as) { const grp = tcGroup(base); is = carryOver(from, base, grp, link, cut, byWalls ? roundPiece(grp) : grp.std); } } catch { /* as where it cannot */ }
+  const text = is ? tcStandardText(base, { ...tcEffective(), step: 0 }, is.std) : '';
+  return { text: text && byWalls ? 'w_' + text : text, copy: cut ? (is ? wordOfCopy(from.vals[is.stands]) : '') : tcCopyWord(list, tc) };
 }
+/** An assignment that is told so, by the standard generators of `base`: each of them is one of the walls. Null where it is told for other walls. */
+export function tcOfWalls(base, text) {
+  const a = tcParse(text.replace(/^w_/, '')), grp = base && tcGroup(base);
+  if (!a || !grp) return null;
+  const round = roundPiece(grp), at = grp.std.map(({ M }) => round.findIndex(({ M: X }) => isOneH(M, X))), of = (list) => (list.length ? at.map((i) => list[i]) : []);
+  return at.includes(-1) || [a.col, a.time].some((l) => l.length && l.length !== round.length) ? null : { ...a, col: of(a.col), time: of(a.time), rev: of(a.rev) };
+}
+
 /** The generators of the set `set` (0 the standard one), or null. Asking for the standard set does not look for smaller ones. */
 export function tcGens(base, set = 0) {
   const grp = tcGroup(base);
@@ -907,12 +923,12 @@ function asIn({ shape, base: { domPants: y } }, geo, G) {
  * where the new piece is not the last one reshaped (the offsets then stay with the generators' places in the list, as
  * when they were first given).
  */
-function carryOver(prev, base, grp, link, cut) {
+function carryOver(prev, base, grp, link, cut, gens = grp.std) {
   const L = linkOf(prev, base, link, cut);
   if (!L) return null;
   const kind = grp.kind, fix = fixOf(kind), o = prev.p0, depth = tcDepth(prev), { C0, C0inv } = prev.base;
   const std = [];
-  for (const g of grp.std) {
+  for (const g of gens) {
     // (the generator in the last piece's coordinates; and where a slider has reshaped the surface, the symmetry that it was
     // there. Until Fri 25 Dec 2026 that was looked for by the place where the last piece's own point comes to, which goes far
     // when a generator turns about a far point: after one long step of a slider, of a hand that is fast or a page that is slow,

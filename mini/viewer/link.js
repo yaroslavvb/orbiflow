@@ -4,6 +4,7 @@ import { charts, zoomRange } from '../charts.js';
 import { unshifted } from '../fold.js';
 import { landing } from '../landing.js';
 import { inReach, quaternionOf, turnOf } from '../math.js';
+import { byWalls } from '../time-color.js';
 
 export const usual = { tc: '', dir: null, play: 0, paused: 0, marks: 0, rate: 1, nozzle: 0.8 };
 
@@ -104,6 +105,7 @@ export function fullLink(state, pose, here) {
   // What is usual there may change before it does here, over most prints it has the marks on, and some surfaces open
   // with the scissors, whose card takes the picture aside.
   if (state.print.id === 'jets') link.set('nozzle', state.nozzle);
+  if (state.tc.token && state.scene.kind === 'H') link.set('tc', byWalls(state.scene, state.tc));
   link.set('marks', +state.marks);
   link.set('dec', 0);
   if (v) {

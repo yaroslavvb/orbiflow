@@ -18,7 +18,7 @@ import { functionsOf } from '../mini/test/glsl.js';
 import { dice, load, stand } from '../mini/test/kit.js';
 import { scaleAt } from '../src/chart.js';
 import { fillSpan } from '../src/clocks.js';
-import { baseFluidDomain, picToDomMatrix, picToPieceRaw, tcPlanOn, tcSetRetryMs, tcSigOf } from '../src/fluid-domain.js';
+import { baseFluidDomain, picToDomMatrix, picToPieceRaw, tcAsked, tcPlanOn, tcSetRetryMs, tcSigOf, tcTextIn } from '../src/fluid-domain.js';
 import { decode, doCut, encode, makeModel, parseSignature, piecesOf, refresh, viewToken } from '../src/model.js';
 import { STRIP_ZOOM_MIN } from '../src/strip-chart.js';
 import { permShift, valDir, valTime } from '../src/tc-group.js';
@@ -76,7 +76,7 @@ test('M from a surface whose sliders have moved: its colours and its times are o
     tcClear();
     const S = patternUnder(sig, { size: SIZE, chart, slides: true }), opened = S.sliders(), { m } = S;
     if (!opened.length) continue;
-    tcSet({ ...tcParse(law.token), sig: tcSigOf(m) }); planOf(m); hand(S, scene.figure);
+    tcSet({ ...tcAsked(m, law.token), sig: tcSigOf(m) }); planOf(m); hand(S, scene.figure);
     draw(S, opened.filter((_, i) => !i || roll() < 0.6).map(([what, id]) => [what, id, what === 'tw' ? roll() - 0.5 : m.kind === 'E' ? 0.75 + 2.6 * roll() : 0.7 + 3.6 * roll()])); hand(S, scene.figure);
     const name = `${sig}, ${chart}, ${law.token}, slid to ${encode(m)}`, says = [tcText(), viewToken(m)], app = mini(press(S).miniAddress());
     assert.deepEqual([tcText(), viewToken(m)], says, `${name}: the asking changes nothing`);
@@ -98,7 +98,7 @@ test('M from a surface that was cut opens what it opens without the cuts: the sa
     const scene = surface(sig), chart = scene.kind === 'H' ? 'disc' : 'plane', law = lawByLot(scene);
     tcClear();
     const S = patternUnder(sig, { size: SIZE, chart }), { m } = S;
-    tcSet({ ...tcParse(law.token), sig: tcSigOf(m) }); planOf(m); hand(S);
+    tcSet({ ...tcAsked(m, law.token), sig: tcSigOf(m) }); planOf(m); hand(S);
     // (where the middle of Mini's window lies in its cell. And the page has drawn the picture)
     const look = () => { copyThere(S, planOf(m), MIDDLE); const app = mini(press(S).miniAddress()), view = app.eye.view(); return { app, at: homeOf(app.state.scene, view.matrix) }; }, { at } = look();
     for (const n of range(3)) {
@@ -129,4 +129,31 @@ test('and from the address of one, where the assignment stands on the page as it
     assert.ok(isSame(app.state.tc, assign(app.state.scene, tcText())), `${words}: ${app.state.tc.token} for ${tcText()}`);
     if (law) assert.equal(app.state.tc.token, law, words);
   }
+});
+
+test('there and back an assignment is the same at every wall, also on a surface whose generators the two apps list in another way; and one that Mini cannot have is left out', () => {
+  // (typed names, with several kinds of features each: on all but the first four the lists differ)
+  const names = ['*22222', '3333', 'o3', '238', 'o222', '224xx', '2*22x', '237*x', '2222222', 'oo**', '**xx', 'ofii', 'oo7*22', '4*xx', 'xxxx', 'ooo2*2'];
+  let other = 0;
+  for (const sig of names) for (const _ of range(3)) {
+    const { state, fullAddress } = mini(`#k=${sig}&tc=${lawByLot(surface(sig)).token}`), words = new URL(fullAddress()).hash.slice(1), S = full(words), a = tcAsked(S.m, new URLSearchParams(words).get('tc'));
+    tcSet({ ...a, sig: tcSigOf(S.m) });
+    assert.ok(planOf(S.m), `${sig} ${state.tc.token}: the full app takes it`);
+    if (tcText() !== state.tc.token) other++;
+    // (what each wall of the piece does there)
+    const { walls, vals, n, m } = planOf(S.m), { shifts, m: parts } = state.tc;
+    for (const [i, { outward }] of surface(sig).walls.entries()) { const w = walls.find(({ g }) => Math.hypot(g[2] - outward[2], g[5] - outward[5]) < 1e-3 * g[8]), v = vals[w.vi]; assert.ok(valDir(v) === shifts[i][2] && whole(shifts[i][0] - v.p[0] / n) && whole(shifts[i][1] - valTime(v, m, 0)), `${sig} ${state.tc.token} at the wall ${i}: ${JSON.stringify(v)} of ${parts}`); }
+    const back = mini(press(S).miniAddress());
+    assert.ok(back.complaint === '' && isSame(back.state.tc, state.tc), `${sig} ${state.tc.token}: ${back.complaint} ${back.state.tc.token}`);
+  }
+  assert.ok(other > 25, `${other} of ${3 * names.length} are told in other generators there`);
+  // A permutation of the colours that is no shift of them all: the times go alone. One that is a shift goes as that. And offsets that no map of the group has: nothing, and Mini opens with nothing to say.
+  for (const [sig, tc, is] of [['222222', 'p3.102.021.102.021.102_t2.1.0.0.0.0', 't2.1.0.0.0.0'], ['3333', 'p3.120.201.012', 'c3.1.2.0'], ['*642', 'c3.1.0.0', '']]) {
+    const app = mini(press(full(`k=${sig}&print=jets&tc=${tc}`)).miniAddress());
+    assert.deepEqual([app.complaint, app.state.tc.token], ['', is], tc);
+  }
+  // Seven handles have their piece round another middle than Mini's cell: nothing is told of it either way.
+  const m = makeModel('ooooooo');
+  tcClear(); tcSet({ ...tcParse('c2.1.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0'), sig: tcSigOf(m) });
+  assert.ok(planOf(m)); assert.equal(tcTextIn(planOf(m), m).text, ''); assert.equal(tcAsked(m, 'w_c2.' + Array(78).fill(1).join('.')), null);
 });

@@ -8,8 +8,8 @@ import { norm3, transpose3 } from './gl-math.js';
 import { geometry, keyOf, star238cWallSwapsFromMats, applyColorSwap } from './tree.js';
 import { sphereGroup } from './sphere.js';
 import { scrollIsometry } from './scroll-frame.js';
-import { tcPlan, tcApplies, tcTextOn, tcToldFrom, tcViewInto } from './tc-kernel.js';
-import { tcSetInfo, tcInfo, tcUid } from './tc-store.js';
+import { tcPlan, tcApplies, tcOfWalls, tcTextOn, tcToldFrom, tcViewInto } from './tc-kernel.js';
+import { tcSetInfo, tcInfo, tcParse, tcUid } from './tc-store.js';
 import { tcSigOf, domainShapeKey } from './fluid-domain-key.js';
 import { flatDomain, euclidGinv } from './fluid-domain-flat.js';
 import { homeOfPiece, hyperbolicDomain } from './fluid-domain-hyp.js';
@@ -69,6 +69,8 @@ export function tcPlanOn(model, base, waits = false) {
 const standsAsInMini = ({ kind, st, geo }) => kind !== 'H' || !!st.elementary || homeOfPiece(st, geo) === homeOfPiece(st, geo, { compact: false });
 /** What the plan `tc` does, in words for Orbiflow Mini, on its surface in the shape of `model`, and the copy that the view stands on: { text, copy } (tc-kernel.js, tcTextOn). No text where that cannot have it. */
 export const tcTextIn = (tc, model) => (standsAsInMini(model) ? tcTextOn(tc, baseFluidDomain(model), tcLinkOf(model)) : { text: '', copy: '' });
+/** The assignment that an address has for the surface, Orbiflow Mini's own words for one among them (tcOfWalls), or null. */
+export const tcAsked = (model, text) => (text.startsWith('w_') ? (standsAsInMini(model) ? tcOfWalls(baseFluidDomain(model), text) : null) : tcParse(text));
 
 /**
  * The picture carried into the frame of the surface's own piece, not folded into the piece (hyperbolic surfaces):

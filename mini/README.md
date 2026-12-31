@@ -165,7 +165,7 @@ Toward that pole the copies get smaller than a pixel, and too many walls lie on 
 
 **The stones in Pebbles.** Every cone, corner and cusp is the middle of a stone, and so are a few places more on a surface that has lines, or on a bare ball. A stone ends where its middle is three quarters as far as the others. Their distances go into one smooth mean, so a corner between two neighbors is round. A shader measures to a list of stones, those in the cell and all around it that can shape an outline there.
 
-**Time + Color.** Each generator shifts up to eight inks and a clock of up to twelve ticks, and it may reverse time. A walk round each corner of the cell gives a relation, which is a linear equation in the shifts. They are solved modulo every prime power in the size of the palette or the clock.
+**Time + Color.** Each generator shifts up to eight inks and a clock of up to twelve ticks, and it may reverse time. A walk round each corner of the cell gives a relation, which is a linear equation in the shifts. They are solved modulo every prime power in the size of the palette or the clock. On many a surface that one types the full app lists other generators than we do. But its cell has the same walls, so a link from one app to the other tells what each wall does.
 
 **The Jets** blow in a fluid of Navier and Stokes on the surface itself. Its momentum goes straight on, gets the push of the jets, spreads a little and is lost to a drag, and the pressure keeps the fluid from being squeezed. Nothing else shapes a plume. [flow.js](prints/jets/flow.js) does a step of it, and [far.js](prints/jets/far.js) says why the pressure has to reach from cell to cell.
 
