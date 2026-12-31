@@ -78,3 +78,13 @@ section('his longest view of Sat 26 Dec 2026, ∞∞ in the Jets with two colors
     'no texel of its ink is wider than 1.4 px of the screen, and at nineteen moments of a period one after the other the page calls it sharp', long.map((r) => `${say(r)}, sharp at ${Math.round(19 * r.sharp)} of 19`).join(' | '));
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 60);
+
+// (Thu 31 Dec 2026, a line of the queue. Every wallpaper had 1,024 texels a side however many of its cells were one piece: 1.7 to 3.4 px of his laptop's screen to a texel here, "soft" and "blurry". All 214 assignments in his three windows: test/flat-ink.test.js)
+const WALLPAPERS = [['*2222', 't2.0.1.0.0', 1536], ['xx', 't3.1.1', 2048], ['o', 't4.1.0', 2048], ['**', 't4.0.0.1', 2560], ['2222', 't2.r0.1.0', 1024]];
+section('a wallpaper that "Time + Color" makes one piece of two, three or four of its cells rests on a desk with ink for as many texels as the picture shows of it, as a strip does; under a time reversal, whose picture is the film\'s, it has what it had', async () => {
+  const err0 = errors.length, long = [];
+  for (const [sig, tc] of WALLPAPERS) long.push(...(await rest(sig, ['plane'], tc)).map((r) => ({ ...r, sig: `${sig} ${tc}` })));
+  ok(long.length === WALLPAPERS.length && long.every((r, i) => r.kind === 'E' && r.chart === 'plane' && !r.window && r.ink === WALLPAPERS[i][2]) && long.slice(0, 4).every((r) => r.grade === 'sharp' && r.worst < 1.4),
+    'the four rest sharp, with no texel of their ink wider than 1.4 px of the screen', long.map(say).join(' | '));
+  ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
+}, 40);

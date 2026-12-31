@@ -39,3 +39,13 @@ section('The Jets go on in every picture beside a window of finer ink: a ball on
   ['432 with an offset', 'laptop', OF('stereo', 2.5, '432', '&tc=t4.1.0'), LATE], ['432 with a reversal', 'laptop', OF('stereo', 2.5, '432', '&tc=t2.r0.0'), LATE],
   ['3333, its disc', 'laptop', 'k=3333&chart=disc&print=jets&z=2&marks=0', LATE], ['2222, the plane', 'laptop', 'k=2222&chart=plane&print=jets&z=2&marks=0', LATE],
 ], 'every part of the picture changes from each frame to the next by about as much as in the frame before, and the page counts no pop'), 50);
+
+// The same with no window, since Thu 31 Dec 2026: on a phone's card, and on a weak one's, every second step of a ball was put off from level 1 on, at rest too. The Pixel 10 is never above that, so the ink of every ball stood still in one picture of two on his main phone, on all seven
+// maps, and went two steps in the next, beside planes that went on in each.
+const BARE = (sig, chart, more = '') => `k=${sig}&chart=${chart}&print=jets&marks=0${more}`;
+section('On a phone the Jets of a ball go on in every picture in each of its maps, on the Pixel 10 and at the Pixel 9\'s second level, as they do on the plane and on the disc', () => evenOn([
+  ['432, the globe', 'pixel-10', BARE('432', 'globe'), IN_TIME, 1, NONE], ['2∗2, stereographic', 'pixel-10', BARE('2*2', 'stereo'), IN_TIME, 1, NONE], ['∗532, Peirce\'s square', 'pixel-10', BARE('*532', 'peirce'), IN_TIME, 1, NONE],
+  ['∗532, Mercator\'s strip', 'pixel-10', BARE('*532', 'mercator'), IN_TIME, 1, NONE], ['332, Lee\'s triangle', 'pixel-10', BARE('332', 'lee'), IN_TIME, 1, NONE], ['532, Lambert\'s disc', 'pixel-10', BARE('532', 'lambert'), IN_TIME, 1, NONE],
+  ['∗222, the hemisphere', 'pixel-10', BARE('*222', 'projdisc'), IN_TIME, 1, NONE], ['432 with an offset', 'pixel-10', BARE('432', 'globe', '&tc=t4.1.0'), IN_TIME, 1, NONE], ['432, the globe', 'pixel-9', BARE('432', 'globe', '&tier=1'), IN_TIME, 1, NONE],
+  ['2222, the plane', 'pixel-10', BARE('2222', 'plane'), IN_TIME, 1, NONE], ['3333, its disc', 'pixel-10', BARE('3333', 'disc'), IN_TIME, 1, NONE],
+], 'with nobody\'s hand on it every part of the picture changes from each frame to the next by about as much as in the frame before, and the page counts no pop'), 40);

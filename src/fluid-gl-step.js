@@ -28,7 +28,7 @@ const S = {
   surrogateSkipped: false,                               // (told back: the whole grid sat this step out)
   dt: 0, gpuHot: false, lastShut: null, dyeRes: 0,
   // ---- a flat or a hyperbolic piece: the step's view of the device, and the gates of motion
-  devNow: null, isZooming: false, fluidSwipeSurrogate: true, fastTouchDragActive: false, disableTier0Surrogate: false, swipeSurrogateActive: false,
+  devNow: null, isZooming: false, fluidSwipeSurrogate: true, fastTouchDragActive: false, disableTier0Surrogate: false, swipeSurrogateActive: false, putsOff: false,
   // ... the whole grid's pressure turns and advection, and the window's
   pressureItersKnob: undefined, PRESSURE_ITERS: 0, kdIters2D: undefined, kdAdv2D: undefined, currentDomain: null, lastRenderChart: undefined,
   lastCanvasW: 0, lastCanvasH: 0, cuspCount: 0, SIM_RES: 0, DYE_RES: 0, activeZoomChild: false, wallCount2D: 0, BASE_SIM_RES: 0,
@@ -55,7 +55,7 @@ function bindFuseFold(gl, u, foldKey, foldFbo, unit, fuse) {
 
 // ---- how this step is taken
 
-/** How the picture moves, and whether the whole grid may step at half the pace (swipeSurrogateActive). */
+/** How the picture moves, and whether the whole grid sits out every second step for it (putsOff). */
 function readMotion(ctx, stepOpts) {
   const { currentDomain } = ctx;
   // (the step's view of the device: its GL context's, under the class the call names where it names one)
@@ -72,8 +72,8 @@ function readMotion(ctx, stepOpts) {
   S.fastTouchDragActive = ctx.fastTouchDragActive;
   plan.motionGatesNext(S.devNow, S, S);
   ctx.fastTouchDragActive = S.fastTouchDragActive;
-  ctx.lastSwipeSurrogateActive = S.swipeSurrogateActive;
-  if (S.swipeSurrogateActive) ctx.swipeSurrogateFrames++;
+  ctx.lastSwipeSurrogateActive = S.putsOff;
+  if (S.putsOff) ctx.swipeSurrogateFrames++;
 }
 
 /** The step that the whole grid sits out: its time is kept for the next, and the window of finer ink steps alone. */
@@ -411,7 +411,7 @@ function stepTwoDFrame(ctx, dt, stepOpts) {
   S.stepOpts = stepOpts;
   S.mode = ctx.modeOfDomain(ctx.currentDomain);
   readMotion(ctx, stepOpts);
-  if (S.swipeSurrogateActive && !S.forceStep && (ctx.surrogate2DTick++ & 1) === 1) {
+  if (S.putsOff && !S.forceStep && (ctx.surrogate2DTick++ & 1) === 1) {
     sitOut(ctx, dt, stepOpts);
   } else {
     readFrame(ctx, dt, stepOpts);
