@@ -4,17 +4,18 @@
 // On the Pattern and on what Unfold has laid open a place stays under the hand, and of that he said "Feels right" (Fri 25 Dec 2026). The figure came nearer about its own middle under every hand but two taps, until Thu 31 Dec 2026: the tip
 // that he pinched at ran out of his fingers, by 219 px on an iPad as the figure came twice as near.
 //
-// How far a figure stands aside for that is told in three, in the measure of its own place (place-hand.js, placeUnit), right and down:
+// How far a figure stands aside for that is told in four, in the measure of its own place (place-hand.js, placeUnit), right and down:
 //   stood     the zoom that it had before a hand brought it nearer
 //   lean      what a zoom about a place has made of it since. It goes with the zoom, and at `stood` there is nothing of it: made smaller again the figure stands where it stood
-//   carried   how far two fingers have taken it that turned its picture, or went along as they pinched: as much of that as the zoom has no room for, to take it back. A quarter of a turn about a tip, at the size that it stood in, leaves the figure beside its place. (Made half as large it comes home from that as well:
+//   towed     and of that, how far two fingers have taken it that turned its picture, or went along as they pinched: it goes with the way back, and does not grow with the zoom under a key
+//   carried   as much of what such two have taken it as the zoom has no room for, to take it back. A quarter of a turn about a tip, at the size that it stood in, leaves the figure beside its place. (Made half as large it comes home from that as well:
 //             on a phone it could be lost beside the pane)
 
-import { wrapTurn } from './gl-math.js';
+import { smooth, wrapTurn } from './gl-math.js';
 
 const NO_WAY = Object.freeze([0, 0]);
 /** A figure that no such hand has taken aside. */
-export const NOT_ASIDE = Object.freeze({ stood: 1, lean: NO_WAY, carried: NO_WAY });
+export const NOT_ASIDE = Object.freeze({ stood: 1, lean: NO_WAY, towed: NO_WAY, carried: NO_WAY });
 /** The way back from a figure so many times as large, less one, has room for so many of its radii that two fingers have carried it. (More of them would be a leap) */
 const ROOM = 1;
 /** Two fingers pinch once they have parted, or closed, by so much, in logarithm, and turn the picture once they have turned by so much, radians;  and so far, px, their middle may slip until then: less than a fingertip. */
@@ -27,19 +28,22 @@ const both = (f) => [f(0), f(1)], isNone = ([x, y]) => !x && !y;
 /** Is there as much of a way aside as is seen, and as an address tells? (Under a quarter of a px on an iPad. A pinch in and out again leaves less than that) */
 export const isSeen = ([x, y]) => Math.hypot(x, y) > 5e-4;
 
-/** How far aside the figure stands, seen at that zoom. */
+/** How far aside the figure stands, seen at that zoom. (What it has been carried by goes softly, and is gone softly) */
 export function asideAt({ stood, lean, carried }, zoom) {
-  const part = Math.min(1, Math.max(0, (2 * zoom) / stood - 1));
+  const part = smooth((2 * zoom) / stood - 1);
   return both((i) => lean[i] + part * carried[i]);
 }
-/** It is as near as `zoom`, and was as near as `was`, by no hand that has hold of a place: by a key, or once a hold has been let go of. */
+/**
+ * It is as near as `zoom`, and was as near as `was`, by no hand that has hold of a place: by a key, or once a hold has been let go of. A lean goes in proportion, and so that is about the place that was held last, as two taps have had it since Mon 28 Dec 2026;
+ * but not what of it a hand has gone itself. (Four presses of + after a pinch to 1.15 that had gone along by 60 px took the figure 760 px aside on an iPad, and nearly out of its pane)
+ */
 export function asZoomed(aside, was, zoom) {
-  const { stood, lean } = aside;
+  const { stood, lean, towed = NO_WAY } = aside;
   // (as small as it stood it leans only while it gives way at its end, for a moment: two-taps.js. And of a hair of a lean is nothing left: two fingers that had slid over the patch, or been in and out again, left one, and a key made it 30 px)
   if (isNone(lean) || !(was > stood)) return aside;
-  if (!isSeen(lean)) return { ...aside, lean: NO_WAY };
-  const k = Math.max(0, zoom - stood) / (was - stood);
-  return { ...aside, lean: lean.map((v) => v * k) };
+  if (!isSeen(lean)) return { ...aside, lean: NO_WAY, towed: NO_WAY };
+  const k = Math.max(0, zoom - stood) / (was - stood), less = Math.min(1, k);
+  return { ...aside, lean: both((i) => k * (lean[i] - towed[i]) + less * towed[i]), towed: towed.map((v) => less * v) };
 }
 
 /**
@@ -48,10 +52,17 @@ export function asZoomed(aside, was, zoom) {
  */
 export function takesHold(aside, zoom, off, from = zoom) {
   const isNearer = !isNone(aside.lean) && zoom > aside.stood, stood = isNearer ? aside.stood : zoom, first = off(stood), now = off(zoom);
-  return { taken: zoom, from: isNearer ? Math.max(from, zoom) : zoom, stood, first, carried: isNearer ? aside.carried : asideAt(aside, zoom), rest: both((i) => (isNearer ? aside.lean[i] : 0) + now[i] - first[i]) };
+  return { taken: zoom, from: isNearer ? Math.max(from, zoom) : zoom, stood, first, towed: (isNearer && aside.towed) || NO_WAY, carried: isNearer ? aside.carried : asideAt(aside, zoom), rest: both((i) => (isNearer ? aside.lean[i] : 0) + now[i] - first[i]) };
 }
-/** How much is left, on the way back to `stood`, of what is to be gone there: at first hardly less, for whoever steps out a little holds a place too. */
-const leftAt = ({ from, stood }, zoom) => (zoom >= from ? 1 : zoom <= stood ? 0 : 1 - ((from - zoom) / (from - stood)) ** 2);
+/**
+ * How much is left, on the way back to `stood`, of what is to be gone there: at first hardly less, for whoever steps out a little holds a place too, and at the end it comes to rest by and by. (By the square of the way it came home at its fastest: on an iPad the
+ * figure's middle went by 40 px in a picture under a quick pinch, and in the next stood still)
+ */
+function leftAt({ from, stood }, zoom) {
+  if (zoom >= from) return 1;
+  const way = Math.max(0, (zoom - stood) / (from - stood));
+  return way ** 2 * (6 - 8 * way + 3 * way ** 2);
+}
 /**
  * How far aside it stands for that hold, as near as `zoom` now.   off: as above, as the figure is turned now;   went: how far the hand itself has gone since, in the same measure
  * It is held to the last digit from the size on that it was taken at, however the picture is turned and wherever the hand goes. Made smaller than that it is on its way to where it stood: so is the place, if it is the one that was held on the way in,
@@ -60,7 +71,7 @@ const leftAt = ({ from, stood }, zoom) => (zoom >= from ? 1 : zoom <= stood ? 0 
 export function heldAt(hold, zoom, off, went = [0, 0], always = false) {
   const { taken, stood, first, rest } = hold, at = off(stood), by = both((i) => went[i] + first[i] - at[i]), far = Math.hypot(...by);
   const room = ROOM * (Math.max(zoom, taken) / stood - 1), part = far > room ? room / far : 1, left = zoom < taken && !always ? leftAt(hold, zoom) / leftAt(hold, taken) : 1, near = off(always ? zoom : Math.max(zoom, stood));
-  return { stood, lean: both((i) => left * (rest[i] + part * by[i]) + at[i] - near[i]), carried: both((i) => hold.carried[i] + (1 - part) * by[i]) };
+  return { stood, lean: both((i) => left * (rest[i] + part * by[i]) + at[i] - near[i]), towed: both((i) => left * (hold.towed[i] + part * by[i])), carried: both((i) => hold.carried[i] + (1 - part) * by[i]) };
 }
 
 /** The same hold in another frame, where the figure has been given one meanwhile (a step of Zip it up, another drawing that came in its place): `was` and `is` are `off` of its place in the two, as it is turned now. No hand has done that: it goes with the way back */

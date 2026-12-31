@@ -48,7 +48,8 @@ test('made smaller again the figure is where it stood: by the same place without
       for (const z of [stood, 0.9 * stood, 0.5]) if (z <= stood) assert.deepEqual(asideAt(heldAt(hold, z, off), z).map((v) => v + 0), [0, 0]);
     }
   }
-  for (const [part, list] of Object.entries(slips)) assert.ok(list.every((v) => Math.abs(v - part ** 2) < 1e-9), `${part} of the way back: ${list.slice(0, 3)}`);
+  // (a twentieth over the first quarter of the way back, three quarters over the first three)
+  for (const [part, much] of [[0.25, 0.0508], [0.5, 0.3125], [0.75, 0.7383]]) assert.ok(slips[part].length === 300 && slips[part].every((v) => Math.abs(v - much) < 1e-4), `${part} of the way back: ${slips[part].slice(0, 3)}`);
 });
 
 test('what two fingers have carried it along by goes with the way back as far as that has room, and no figure flies; the rest stays, and is gone where it is half as large', () => {
@@ -180,6 +181,16 @@ test('two fingers that slide together take nothing along, however fast, and not 
   });
   // (and after two that have been in and out again)
   for (const make of [(o) => surface('ooo', o), patch]) withA(make, [{}], (F) => { const at = placesOn(F, 5).on[1]; NEARER['two fingers'](F, at, () => {}); for (let i = 0; i < 2; i++) { if (F.S) F.S.zoomBy(1.2); else F.say('keydown', 0, at, { key: '+' }); rests(F); } assert.ok(F.zoom() > 1.3 && far(F.aside()) < 1e-3, `${F.aside()} at ${F.zoom()} times`); });
+});
+
+test('the key + after a pinch goes on about the place that was held, as after two taps, and does not take the way of the hand itself again', () => {
+  // (a pinch to 1.15 times that had gone along by 60 px, and four presses: the figure stood 760 px aside for 210, and nearly out of the pane)
+  for (const make of [(o) => surface('ooo', o), patch]) for (const [go, turn] of [[[60, 0], 0], [[-40, 50], 0], [[0, 0], 0.44]]) { if (make === patch && turn) continue;
+    const [alone, gone] = [[[0, 0], 0], [go, turn]].map(([[x, y], a]) => withA(make, [{ size: PANES['an iPad'] }], (F) => {
+      const at = placesOn(F, 7).on[1]; fingers(F, (k) => two([at[0] + x * k, at[1] + y * k], 80 * 1.15 ** k, a * k), 24); stops(F); const is = [F.aside().map((v) => v * F.unit)]; for (let i = 0; i < 4; i++) { if (F.S) F.S.zoomBy(1.2); else F.say('keydown', 0, at, { key: '+' }); stops(F); } assert.ok(F.zoom() > 2.3); return [...is, F.aside().map((v) => v * F.unit)];
+    })), less = (a, b) => plus(a, b.map((v) => -v)), more = far(less(less(gone[1], alone[1]), less(gone[0], alone[0])));
+    assert.ok(turn ? far(gone[1]) < far(alone[1]) + far(gone[0]) : more < 4, `${make === patch ? 'the patch' : 'ooo'}, along by ${go}, turned by ${turn}: ${gone[1].map(Math.round)} px aside for ${alone[1].map(Math.round)}, and ${gone[0].map(Math.round)} for ${alone[0].map(Math.round)} before the key`);
+  }
 });
 
 test('a flick whose fingers lift one after the other: the last one is down for a moment longer, and goes on, and what the two had between them is held through the run all the same', () => {
