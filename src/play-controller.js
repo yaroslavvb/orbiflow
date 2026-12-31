@@ -50,14 +50,14 @@ import { isSameWay, lengthOf, lineItself, lineTold, wayOf } from './play-told.js
 
 export function createPlayController(deps) {
   const state = createPlayState();
-  const { getTcBase } = createPlayIso(deps.getPageBase);
+  const { getTcBase, getLitBase } = createPlayIso(deps.getPageBase);
   const view = createPlayView({ deps, state, getTcBase }), { goSpeed, paceNow, forgetLegs } = view;
   const weaves = createPlayWeave({ deps });
   const cusps = createPlayCusp(weaves);
   const { goLine, hasWarmLine, prewarmPlay } = createOwnLine({ deps, weaves });
   const picks = createWayPicks({ deps, view, weaves, getTcBase });
   const { buildOrbifoldWays, pathWays } = createPlayWays({ deps, view, weaves, getTcBase });
-  const { wayMatrix, placeMatrix, wayPlace, wayTarget, mirrorWay } = createWayMatrix({ deps, picks, getTcBase, buildOrbifoldWays });
+  const { wayMatrix, placeMatrix, wayPlace, wayTarget, mirrorWay } = createWayMatrix({ deps, view, picks, getLitBase, buildOrbifoldWays });
   const { pathCtx, riemannizeLine, lineNow, lineOfPress, lineBack, leadsPast, dialCenter } = createWayLine({ deps, state, view, weaves, picks, goLine, getTcBase, buildOrbifoldWays });
   const { pathLineTicks, pathTicks, ownDir, activeDir, pathDial } = createPlayDial({ deps, state, view, weaves, goLine, lineNow, lineOfPress, dialCenter });
   const meters = createPlayMeters({ deps }), { watchMotion, finishMotion, measureMotion } = meters;
