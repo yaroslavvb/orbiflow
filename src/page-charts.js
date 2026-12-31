@@ -299,7 +299,7 @@ export function createPageCharts({ page, ask, parts }) {
     parts.meters.fidelity.suppress(450);
     parts.meters.resetFidelityZoom(page.view.patZoom || 1);
     const chart = named(kind), changed = chart !== now();
-    const keepGo = quiet ? null : parts.play.asked();
+    const keepGo = quiet ? null : parts.play.askedHere();
     const stood = { tilt: aimTilt(), sure: !!page.view.m && aims() && aim.top && !aim.loose };
     // (the view that the surface opens in is no choice: gone back to it, the page opens each surface in its own again. Nor is the disc that a print brings which a radial view does not draw: page-print.js)
     if (hyp && !radialRefused(now())) page.choice.chartHis = chart === defaultHypChart(page.view.m) ? null : chart;

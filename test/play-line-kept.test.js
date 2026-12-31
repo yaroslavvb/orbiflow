@@ -166,3 +166,17 @@ test('near a cusp or a funnel Play keeps clear of that, along another line than 
   }
   assert.ok(seen.rides > 34 && seen.other > 28 && seen.bent > 3, JSON.stringify(seen));
 });
+
+test('in another round chart and back Play goes on along the very line, whatever it is: a dot\'s, the page\'s own, one of the list, and after a hand and a swipe', () => {
+  // (of the rides from center to center on the hyperbolic plane two in five went straight on after a look at Klein's disc)
+  const roll = lot(11), seen = { rides: 0, legs: 0 };
+  for (const sig of [...PLANES.filter((_, i) => i % 2 === 0), '*642', '732', '3333']) for (const by of ['dot', 'own', 'name', 'swipe', 'drag']) {
+    const rig = createPlayRig(sig), { m, ctrl } = rig, isH = m.kind === 'H', ways = by === 'own' ? [null] : by === 'name' ? ctrl.pathWays().map((w) => w.id) : ctrl.pathLineTicks(), dir = ways[Math.floor(ways.length * roll())]; if (dir === undefined) continue;
+    if (by === 'dot') press(rig, dir); else { ctrl.setPath({ rate: 1, dir }, true); ctrl.goOn(true); } rig.run(200 + Math.floor(300 * roll()));
+    if (by === 'swipe') { const a = 6 * roll(); rig.flick([Math.cos(a), Math.sin(a)]); rig.run(60); } else if (by === 'drag') { rig.drag({ turn: roll(), far: 0.3, way: 6 * roll() }); rig.run(60); }
+    if (!ctrl.getPlay() || ctrl.getPlay().resync || ctrl.getPlay().blend) continue;
+    const was = along(rig), legs = ctrl.getPlay().kin ? legsOf(rig) : '', what = `${sig}, ${by} ${dir ?? ''}`; if (!was) continue; seen.rides++; if (legs) seen.legs++;
+    for (const chart of isH ? ['klein', 'log', 'disc'] : ['proj', 'plane']) { assert.equal(rig.take(chart), true); rig.run(20); assert.ok(isSame(along(rig), was), `${what}, on the ${chart}: ${along(rig)}, and it went ${was}`); if (legs) assert.equal(legsOf(rig), legs, `${what}, on the ${chart}`); }
+  }
+  assert.ok(seen.rides > 200 && seen.legs > 25, JSON.stringify(seen));
+});

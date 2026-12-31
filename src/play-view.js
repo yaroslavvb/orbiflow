@@ -14,6 +14,7 @@
 //   sincePlace(q, p), afterPlace(line, secs, gone)   how long ago a slide left a place, the point p or another, and where one along the line would be as long after its own, at Play's speed (play-legs.js)
 //   tiltOf(deps), turnOf(deps)  how far the half-plane stands turned in the picture's frame, and that frame on the screen, radians
 //   isAngled(deps, m)           may a way of Play lie at any angle in this view? On the band, a strip and their rings there are two, and in the half-plane its up and its level are the chart's own
+//   isOwnView(m)                the same, and on no ball that lies over a plane, nor on a sheet of a ball: in all the charts of which this is true the surface shows one picture, so that a line goes on from one to the next
 //   turnedWay(way, by)          a way, [x, y], turned by so much: from the screen into the frame by -turnOf, and back
 
 import { isHalfPlane } from './plan-pattern.js';
@@ -145,6 +146,8 @@ export function createPlayView({ deps, state, getTcBase = () => ({}) }) {
     return base;
   };
 
+  const isOwnView = (m) => (m.kind === 'S' ? !onMap() : isAngled(deps, m) && !(m.kind === 'E' && (onBall() || onInverted())));
+
   /** (On the hyperbolic plane it is the page's record of the picture's motion, which only a motion changes: the picture's own numbers are others for the same picture once a stop has settled it on another tile) */
   const standsAt = (m) => (m.kind === 'H' ? deps.page.view.gone.join() : playPoseSig(m));
   const lineStopped = (m) => { const was = state.lastStoppedLine; return was && was.dir === state.path.dir && was.viewKey === playViewKey(m) && was.at === standsAt(m) ? was.line : null; };
@@ -236,5 +239,5 @@ export function createPlayView({ deps, state, getTcBase = () => ({}) }) {
     return m && m.kind === 'E' && deps.isFluidy() && !deps.isRosette(m) ? PLAY.INK_FLAT : 1;
   }
 
-  return { playViewKey, euclidChart, onBall, onInverted, onMap, riemannViewOf, playPoseSig, standsAt, lineStopped, inRing, ringKappaNow, onTubeRing, playPxPerUnit, goSpeed, paceNow, sincePlace: legs.sincePlace, afterPlace: (line, secs, gone) => legs.afterPlace(line, secs, rateNow(), gone), forgetLegs: legs.forget };
+  return { playViewKey, euclidChart, onBall, onInverted, onMap, isOwnView, riemannViewOf, playPoseSig, standsAt, lineStopped, inRing, ringKappaNow, onTubeRing, playPxPerUnit, goSpeed, paceNow, sincePlace: legs.sincePlace, afterPlace: (line, secs, gone) => legs.afterPlace(line, secs, rateNow(), gone), forgetLegs: legs.forget };
 }

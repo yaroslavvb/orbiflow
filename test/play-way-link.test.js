@@ -62,3 +62,19 @@ test('an address stays short: with Play off, and as long as the path leads to th
   for (const address of ['k=*642&print=chain&dir=300&play=1', 'k=442&print=chain&play=1', 'k=*532&print=chain&dir=orbit.5&play=1']) { const [s] = await walk(address, rest(70), says); assert.equal(word(s, 'way'), null, s.address); assert.ok(s.on); }
   const [off] = await walk('k=*642&print=chain&play=1', drag(0.1, 0.16), rest(60), run('o.goOn(false)'), rest(40), says); assert.equal(word(off, 'way'), null, off.address); assert.ok(!off.on && word(off, 'play') === null);
 });
+
+/** What the bar of the browser has; and how far beside Play's line the centers of the surface's first kind lie that are in sight: `off`, the nearest. */
+const BAR = { act: 'run', js: `const q = o.play(), s = o.scene(), flat = o.state().kind === 'E', all = s.corners?.length ? s.corners.filter((c) => c.k === 0) : s.cones.filter((c) => c.f === 0);
+  const off = !q ? null : Math.min(9, ...all.map(({ p }) => (flat ? Math.abs(p[0] * q.t[1] - p[1] * q.t[0]) : Math.asinh(Math.abs(q.F[1] * p[0] + q.F[4] * p[1] - q.F[7] * p[2])))));
+  return JSON.stringify({ address: decodeURIComponent(location.hash.replace(/^#/, '')), on: !!q, off, over: q?.over ?? null, len: q?.len ?? null, leg: q?.leg?.way ?? null, dir: o.path.get().dir });` };
+/** The card is opened, and a mouse goes down on the dial at that angle. */
+const card = [run('o.path.open()'), ...rest(3)], onDial = (deg) => run(`const el = document.getElementById('path-dial'), b = el.getBoundingClientRect(), a = (${deg} * Math.PI) / 180, r = (40 / 112) * b.width, at = { bubbles: true, cancelable: true, clientX: b.left + b.width / 2 + r * Math.cos(a), clientY: b.top + b.height / 2 - r * Math.sin(a), pointerId: 1, pointerType: 'mouse', button: 0 };
+  el.dispatchEvent(new PointerEvent('pointerdown', { ...at, buttons: 1 })); el.dispatchEvent(new PointerEvent('pointerup', { ...at, buttons: 0 }))`);
+
+test('a dot is pressed as the surface stands at home, and then Reload\'s key: Play goes from center to center from there again; and so it does in Klein\'s disc and back', async () => {
+  // (237, the dot at 200: by its number alone Play went straight on from home, out of step, where the page of before the dots about the nearest center went along one line both times)
+  for (const [address, at] of [['k=237&print=chain', 200], ['k=442&print=chain', 45]]) {
+    const isH = !address.includes('442'), [first, home, there, back] = await walk(address, card, onDial(at), rest(230), BAR, { act: 'click', on: '#reset2' }, rest(230), BAR, run(`o.setChart('${isH ? 'klein' : 'proj'}')`), rest(30), BAR, run(`o.setChart('${isH ? 'disc' : 'plane'}')`), rest(30), BAR);
+    for (const [what, x] of [['pressed at home', first], ['after Reload', home], ['in the other chart', there], ['and back', back]]) assert.ok(x.on && x.over === 0 && x.off < 1e-3 && x.leg > 0 && Math.abs(x.leg - first.leg) < 1e-4, `${address}, the dot at ${at}, ${what}: ${JSON.stringify(x)}`);
+  }
+});

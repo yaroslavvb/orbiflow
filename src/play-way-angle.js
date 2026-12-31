@@ -16,7 +16,7 @@ import { pickDir } from './play-path.js';
 import { reversed, inSenseOf, lineAt, flowAt, headingAt } from './play-keep.js';
 import { inv, frameAt, apply, dist, mcross, unitLn, ORIGIN } from './hyp.js';
 import { horoStep, pointsIn } from './play-way-near.js';
-import { isAngled, tiltOf, turnOf } from './play-view.js';
+import { tiltOf, turnOf } from './play-view.js';
 import { goingSlide } from './play-state.js';
 import { kinOf, standNow, wayOfAngle } from './play-ball.js';
 import { bandPlayLine } from './band-line.js';
@@ -124,7 +124,7 @@ export function createWayAngle({ deps, state, view, weaves, picks }) {
    * are far outside the pane. In the half-plane, on the band and on Riemann's sphere an angle is the chart's own, and the plane never comes back on that)
    */
   function dialCenter(m) {
-    if (!isAngled(deps, m) || (m.kind === 'E' && (view.onBall() || view.onInverted() || deps.isFrieze(m) || deps.isRosette(m))) || deps.getDisc()?.deep?.()) return null;
+    if (m.kind === 'S' || !view.isOwnView(m) || (m.kind === 'E' && (deps.isFrieze(m) || deps.isRosette(m))) || deps.getDisc()?.deep?.()) return null;
     const q = goingSlide(state), id = q?.kin ?? q?.legs?.id ?? q?.about ?? null, c = centerHere(m, id, deps.orderAt) ?? (id && centerHere(m, null, deps.orderAt));
     if (q && c && !id) q.about = c.id;
     return c;

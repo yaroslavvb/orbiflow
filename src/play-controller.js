@@ -74,7 +74,7 @@ export function createPlayController(deps) {
   const seen = () => { const m = deps.page.view.m; return !!m && m.kind !== 'B' && deps.isShown2() && !deps.page.layout.decomposing && !(deps.isCovered && deps.isCovered()); };
   const canPlay = () => !deps.isStill() && seen();
   const { syncAnimPause, syncGo, setPrintPaused, togglePrintPaused, isPrintPaused, restAsleep } = createPlayKeys({ deps, isOn, isAimed: () => state.path.dir !== null });
-  const { stopPlay, flushPendingStop, clearPlay, stillPicture } = createPlayStop({ deps, state, view, meters, carryPlay, syncGo });
+  const { stopPlay, flushPendingStop, clearPlay, lineOn, stillPicture } = createPlayStop({ deps, state, view, meters, carryPlay, syncGo });
   const { getPath, setPath, aimAgain, asChosen } = createSetPath({ deps, state, view, pathCtx, seen, lineOfPress, lineBack, leadsPast, lapFrom, flushPendingStop, stillPicture, syncGo });
   const { goOn, playAt } = createPlayStart({ deps, state, view, cusps, meters, isOn, canPlay, stopPlay, stillPicture, lineNow, lineOfPress, lineAsTold, riemannizeLine, applyUhpLeadToPlay, syncGo });
 
@@ -86,6 +86,12 @@ export function createPlayController(deps) {
     const { dir } = state.path;
     if (isItself) return lineItself(m, line, way, { weaves, picks, orderAt: deps.orderAt });
     return typeof dir === 'string' || m.kind === 'E' || (dir === null && m.kind === 'S') ? lineTold(m, line, way, deps.getDisc(), typeof dir === 'number') : line;
+  }
+
+  /** The slide that Play has, where the picture stands as that left it: null too for one that waits, and a hand has moved the picture meanwhile. */
+  function slideThere() {
+    const m = deps.page.view.m, { held } = state, isThere = held?.q && held.gone === deps.page.view.gone && (m?.kind === 'H' || held.q.viewWas?.every((v, i) => v === m.st.view[i]));
+    return goingSlide(state) ?? (isThere ? held.q : null);
   }
 
   /**
@@ -136,6 +142,11 @@ export function createPlayController(deps) {
     const q = slideOf(state) || state.held;
     return q ? { until: q.until, speed: q.customV ? q.v : q.speed || 0 } : null;
   }
+  /** The same, and `on`, the line that it goes along: for another chart of this very picture (takeUp). */
+  function askedHere() {
+    const all = asked(), q = slideThere(), m = deps.page.view.m, on = q && q.at === encode(m) && view.isOwnView(m) ? lineOn(q, m) : null;
+    return all && on ? { ...all, on: { ...on, sig: q.at } } : all;
+  }
 
   /** The slide that goes on, set aside as it stands. */
   function waitNow() {
@@ -166,8 +177,11 @@ export function createPlayController(deps) {
    * address that says play=1. It goes on at once where the pattern is in sight, and waits for it where it is not.
    * Says whether it goes.
    */
-  function takeUp({ until = Infinity, speed = 0 } = {}) {
-    if (deps.isStill() || deps.page.layout.decomposing || !deps.page.view.m) return false;
+  function takeUp({ until = Infinity, speed = 0, on = null } = {}) {
+    const m = deps.page.view.m;
+    if (deps.isStill() || deps.page.layout.decomposing || !m) return false;
+    // (the disc and Klein's are two charts of one picture: where that has not moved, Play goes on along the very line. Until Wed 30 Dec 2026 it looked for one by the path's angle again, as an address does, and in two of five of the hyperbolic plane's rides from center to center found none, or another)
+    if (on && on.sig === encode(m) && view.isOwnView(m)) state.lastStoppedLine = { ...on, viewKey: view.playViewKey(m) };
     if (seen()) return goOn(true, until, speed);
     state.held = { q: null, until, speed };
     syncGo();
@@ -304,6 +318,7 @@ export function createPlayController(deps) {
     isOn,
     isWaiting: () => !!state.held,
     asked,
+    askedHere,
     sightChanged,
     takeUp,
     refreshSpeed: () => {
