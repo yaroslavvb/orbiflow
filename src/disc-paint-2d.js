@@ -482,8 +482,8 @@ export function createDiscPaint2D() {
                 const rx = G.cosA * x - G.sinA * y, ry = G.sinA * x + G.cosA * y, pk = G.S / Math.max(1e-9, z - ry);
                 px = G.cx + pk * rx; py = G.y0 - pk;
               } else if (isBand) {
-                const c = 1 / Math.sqrt(1 + y * y);
-                px = G.cx + G.S * Math.asinh(x * c); py = G.cy - G.S * Math.atan(y);
+                const along = G.S * Math.asinh(x / Math.sqrt(1 + y * y)), up = G.S * Math.atan(y);
+                if (G.upright) { px = G.cx - up; py = G.cy - along; } else { px = G.cx + along; py = G.cy - up; }
               } else if (isKlein) {
                 const invZ = 1 / Math.max(1, z);
                 px = G.cx + G.Rpx * x * invZ; py = G.cy - G.Rpx * y * invZ;
@@ -827,8 +827,9 @@ export function createDiscPaint2D() {
           k = G.S / Math.max(1e-12, den); km = k;
           sx = G.cx + k * rx; sy = G.y0 - k;
         } else if (isBand) {
-          const c = 1 / Math.sqrt(1 + y * y);
-          sx = G.cx + G.S * Math.asinh(x * c); sy = G.cy - G.S * Math.atan(y);
+          // (on a pane that is higher than wide the strip stands upright: chart.js, projectInto. Until Thu 31 Dec 2026 the first pictures on a phone had the Pebbles, the bands and the figures lying across the pane there, and all of it turned as the card's came)
+          const c = 1 / Math.sqrt(1 + y * y), along = G.S * Math.asinh(x * c), up = G.S * Math.atan(y);
+          if (G.upright) { sx = G.cx - up; sy = G.cy - along; } else { sx = G.cx + along; sy = G.cy - up; }
           k = G.S * c; km = k;
         } else if (isKlein) {
           const zz = z > 1 ? z : 1, invZ = 1 / zz;

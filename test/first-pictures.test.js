@@ -49,17 +49,20 @@ function strandsOf(S, print) {
 }
 /** The Voronoi with each ribbon as wide as one ever is: those of a surface with little room are thinner. */
 const broad = (sig) => ({ collar: strandsOf(on(sig), 'chain').map((strand) => strand && Object.assign(strand, { rib: RIB, fine: false })) });
-/** The canvas's first picture of it: `folds`, one that the folding painter is to take over at rest. */
-function first(t, sig, chart, print, { zoom = 1, folds = false, far = 5, marks = false, ...more } = {}) {
-  const S = on(sig, far), P = pane(t, SIDE, SIDE); if (chart === 'inverted') P.D.riemannView = euclidChartGeom(chart, SIDE, SIDE, { zoom, subtype: 'wallpaper' }).riemannView;
+/** The canvas's first picture of it: `folds`, one that the folding painter is to take over at rest. W, H: of a pane of another shape. */
+function first(t, sig, chart, print, { zoom = 1, folds = false, far = 5, marks = false, W = SIDE, H = SIDE, ...more } = {}) {
+  const S = on(sig, far), P = pane(t, W, H); if (chart === 'inverted') P.D.riemannView = euclidChartGeom(chart, W, H, { zoom, subtype: 'wallpaper' }).riemannView;
   const got = draw(P, S, chart, { collar: strandsOf(S, print), print, marks, colors: Array.from({ length: S.n }, (_, i) => INKS[i % INKS.length]), sceneR: far, ...(folds && { folds: 'stands' }), ...more }, zoom);
   const laid = { fills: [...got.fills], strokes: [...got.strokes] };
   P.end();
-  return { S, G: S.m.kind === 'H' ? chartGeom(chart, SIDE, SIDE, 0, zoom) : null, ...laid, made: got.made };
+  return { S, G: S.m.kind === 'H' ? chartGeom(chart, W, H, 0, zoom) : null, ...laid, made: got.made };
 }
 const area = (row) => row.reduce((sum, [x, y], i) => { const [u, v] = row[(i + 1) % row.length]; return sum + x * v - u * y; }, 0) / 2;
 /** Is the place inside of what these rows fill together: does their line go round it, all in all? */
 const covers = (rows, [x, y]) => rows.reduce((turns, row) => {
+const NEAR = 4, boxOf = (row) => row.reduce(([a, b, c, d], [x, y]) => [Math.min(a, x), Math.max(b, x), Math.min(c, y), Math.max(d, y)], [Infinity, -Infinity, Infinity, -Infinity]);
+/** The way from a place to the nearest of the outlines [{ row, box }…], px, where that is no more than NEAR; else Infinity, or more than that. */
+const offOf = (rows, [x, y]) => { let least = Infinity; for (const { row, box } of rows) if (x > box[0] - NEAR && x < box[1] + NEAR && y > box[2] - NEAR && y < box[3] + NEAR) for (let i = 1; i < row.length; i++) { const [p, q] = row[i - 1], dx = row[i][0] - p, dy = row[i][1] - q, l = dx * dx + dy * dy, s = l ? Math.max(0, Math.min(1, ((x - p) * dx + (y - q) * dy) / l)) : 0; least = Math.min(least, Math.hypot(x - p - s * dx, y - q - s * dy)); } return least; };
   for (let i = 0, [ax, ay] = row.at(-1); i < row.length; i++) { const [bx, by] = row[i], side = (bx - ax) * (y - ay) - (x - ax) * (by - ay); if (ay <= y && by > y && side > 0) turns++; else if (ay > y && by <= y && side < 0) turns--; ax = bx; ay = by; }
   return turns;
 }, 0) !== 0;
@@ -105,6 +108,21 @@ test('nothing that comes into the picture is left out of it, also where a ring o
 const card = glsl(DOMAIN_H_FS, {});
 /**
  * The stretches of a picture's bands, each beside the width that it is to have: { wide, asked, at (how far out, 0 to 1) }. asked(p, across): px, at the place p of the plane, where the plane's unit has so many px across the stretch.
+test('on a pane of any shape the first picture has each copy where the chart has it: the band stands upright on one that is higher than wide, as his phones\' are, and until Thu 31 Dec 2026 all that this canvas laid by its own formula lay across it', (t) => {
+  for (const [W, H] of [[443, 771], [1376, 894]]) for (const [sig, charts] of [['4*3', ['band', 'disc', 'klein', 'uhp', 'log']], ['23f', ['band']]]) for (const chart of charts) for (const print of ['chain', 'pebbles', 'pinwheels']) {
+    const S = on(sig), size = print === 'pinwheels' ? sizesFor(S.m, print) : null, figures = size && figuresFor(S.m, size, print), more = figures ? { collar: [], commas: { ...figures, frames: S.frames, size } } : {};
+    const { fills, strokes, G } = first(t, sig, chart, figures ? 'chain' : print, { W, H, ...more, print }), rows = [...fills, ...strokes].filter(({ row }) => row.length > 1).map(({ row }) => ({ row, box: boxOf(row) })), byF = conesByFeature(S.sc, S.n), at = [0, 0, 0]; let asked = 0;
+    const look = (f, lines, copies, frame) => { for (const strand of lines || []) for (const { T, p } of copies) {
+      projectInto(G, p, at); if (at[2] < 20) continue;
+      const places = Array.from(strand, (q) => { projectInto(G, apply(T, frame ? apply(frame, q) : q), at); return [at[0], at[1], at[2]]; }).filter(([x, y, k]) => k > 26 && Math.min(x, y, W - x, H - y) > 8);
+      if (!places.length) continue;
+      asked++; const far = offOf(rows, places[places.length >> 1]); assert.ok(far < 2.5, `${sig}, ${chart}, ${print} on ${W} by ${H}: a copy of the ${f}th feature is ${far < NEAR ? far.toFixed(1) : 'more than ' + NEAR} px from its place`);
+    } };
+    if (figures) figures.polys.forEach((polys, f) => look(f, polys, byF[f] || [], S.frames[f])); else strandsOf(S, print).forEach((got, f) => got && look(f, got.strands ? got : [got], collarPlaces(S.sc, byF, f)));
+    assert.ok(asked > 3, `${sig}, ${chart}, ${print} on ${W} by ${H}: ${asked} copies`);
+  }
+});
+
  * (Of a stretch at the angle φ to the radius, in a chart with one scale along that and another across it, the two change places)
  */
 function bandsOf({ strokes, G, S }, asked) {
