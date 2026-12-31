@@ -68,13 +68,40 @@ test('while the page sleeps both keys say that all stands still; his choice is k
     assert.deepEqual([p.go.pressed, p.anim.pressed], [false, true], `${said(s)}, asleep: Play's key is let go, and the animation's is held`);
     assert.match(p.go.says, /^Let the .* on$/); assert.equal(p.anim.says, 'Resume animation'); assert.equal(p.anim.title, 'Resume animation (Space)');
     assert.deepEqual(p.moves(), { play: s.play, print: !s.held }, `${said(s)}: his choice, which the address says`);
-    // (the prints that go by the clock hold the time of the picture that stands; one he holds is held already)
-    assert.deepEqual(p.log, ['loop off', ...(s.held ? [] : ['hold']), 'idle-sleep']);
+    // (the prints that go by the clock hold the time of the picture that stands; one he holds is held already. The frames end when that has come to rest)
+    assert.deepEqual(p.log, ['idle-sleep', ...(s.held ? [] : ['hold'])]);
     // awake again by a press that is no key's: the keys show what is so
     globalThis.window.emit('wheel');
     assert.deepEqual([p.clock.isSleeping(), p.go.pressed, p.anim.pressed], [false, s.play, s.held], `${said(s)}, awake`);
     assert.deepEqual(p.moves(), { play: s.play, print: !s.held }); assert.equal(p.addressed(), 0);
     p.clock.close();
+  }
+});
+
+test('as the page falls asleep all that moves stands, and the frames end when the picture has come to rest; a hand that comes before that finds the page going on', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  for (const s of STATES) for (const back of [null, 300, 5000]) {
+    const p = page(s), at = `${said(s)}${back ? `, touched ${back} ms later` : ''}`, ride = p.ctrl.getPlay(), step = () => p.ctrl.stepPlay(1000, 1000 / 60);
+    assert.equal(!!ride, s.play, at); assert.equal(p.ctrl.isAsleep(), false, at);
+    if (s.play) assert.equal(step(), true, `${at}: it goes`);
+    t.mock.timers.tick(60);
+    // (a slide that went on while the frames ended left the picture smeared by its way for as long as the page slept: up to Thu 31 Dec 2026)
+    assert.deepEqual([p.clock.isSleeping(), p.ctrl.getPlay(), step(), p.ctrl.isOn(), p.ctrl.isAsleep()], [true, null, false, s.play, true], at);
+    assert.equal(p.log.includes('loop off'), false, `${at}: there are frames yet, for the picture to come to rest in`);
+    p.ctrl.sightChanged();
+    assert.equal(p.ctrl.getPlay(), null, `${at}: and nothing sets out meanwhile`);
+    t.mock.timers.tick(back ?? 1500);
+    assert.equal(p.log.includes('loop off'), back !== 300, at);
+    if (back) {
+      globalThis.window.emit('wheel');
+      t.mock.timers.tick(20);
+      assert.deepEqual([p.clock.isSleeping(), p.ctrl.getPlay(), step(), p.ctrl.isAsleep()], [false, ride, s.play, false], `${at}: the same slide goes on`);
+      assert.equal(p.log.filter((x) => /^loop/.test(x)).at(-1), 'loop on', at); assert.equal(p.addressed(), 0, at);
+      t.mock.timers.tick(40);
+    }
+    p.clock.close();
+    t.mock.timers.tick(5000);
+    assert.equal(p.log.filter((x) => x === 'loop off').length, back === 300 ? 0 : 1, `${at}: once`);
   }
 });
 

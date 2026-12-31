@@ -58,6 +58,9 @@ async function openApp(hash, search = 'idleSleep=600ms') {
   return { ctx, page, errors };
 }
 
+/** The page sleeps, and its frames have ended: they do when what moved has come to rest (page-sleep.js). */
+const untilAsleep = (page) => page.waitForFunction(() => window.orbiflow.idleSleep.get().sleeping === true && window.orbiflow.loop.stats().paused, undefined, { polling: 50, timeout: 8000 });
+
 async function countRafOver(page, ms) {
   return page.evaluate((dur) => new Promise((resolve) => {
     let count = 0;
@@ -96,7 +99,7 @@ test('focused Play + Jets view stops animating after idleSleep timeout, cuts off
     assert.ok(framesRunning > framesBefore, 'Play + Jets advances frames while active');
 
     // Wait for focused 600ms idle-sleep timeout without any user input (poll with timer since rAF is paused!)
-    await page.waitForFunction(() => window.orbiflow.idleSleep.get().sleeping === true, undefined, { polling: 50, timeout: 5000 });
+    await untilAsleep(page);
     const atSleep = await page.evaluate(() => ({
       sleep: window.orbiflow.idleSleep.get(),
       loop: window.orbiflow.loop.stats(),
@@ -168,7 +171,7 @@ test('focused Clocks, Ripples (waves), and Unfold continuous animations pause on
       const phase1 = await page.evaluate(() => window.orbiflow.clocks().classes[0].phase);
       assert.notEqual(phase1, phase0, 'Clocks phase advances before sleep');
 
-      await page.waitForFunction(() => window.orbiflow.idleSleep.get().sleeping === true, undefined, { polling: 50, timeout: 5000 });
+      await untilAsleep(page);
       const phaseAtSleep = await page.evaluate(() => window.orbiflow.clocks().classes[0].phase);
       const rafAsleep = await countRafOver(page, 400);
       const phaseAfterWait = await page.evaluate(() => window.orbiflow.clocks().classes[0].phase);
@@ -196,7 +199,7 @@ test('focused Clocks, Ripples (waves), and Unfold continuous animations pause on
     const { ctx, page, errors } = await openApp('k=444&print=waves', 'idleSleep=500ms&skiplog=off');
     try {
       await page.waitForTimeout(150);
-      await page.waitForFunction(() => window.orbiflow.idleSleep.get().sleeping === true, undefined, { polling: 50, timeout: 5000 });
+      await untilAsleep(page);
       const framesAtSleep = await page.evaluate(() => window.orbiflow.loop.stats().frames);
       const rafAsleep = await countRafOver(page, 350);
       assert.equal(rafAsleep, 0, 'Waves fires zero rAF callbacks while asleep');
@@ -220,7 +223,7 @@ test('focused Clocks, Ripples (waves), and Unfold continuous animations pause on
       await page.waitForFunction(() => window.orbiflow.unfold.state().open === true, undefined, { polling: 50 });
       await page.evaluate(() => { window.orbiflow.unfold.play('pattern'); });
       await page.waitForFunction(() => window.orbiflow.unfold.state().playing === true, undefined, { polling: 50 });
-      await page.waitForFunction(() => window.orbiflow.idleSleep.get().sleeping === true, undefined, { polling: 50, timeout: 5000 });
+      await untilAsleep(page);
       const drawsAtSleep = await page.evaluate(() => window.orbiflow.unfold.state().draws);
       const rafAsleep = await countRafOver(page, 350);
       assert.equal(rafAsleep, 0, 'Unfold fires zero rAF callbacks while asleep');
@@ -240,7 +243,7 @@ test('focused Clocks, Ripples (waves), and Unfold continuous animations pause on
     try {
       await page.waitForFunction(() => window.orbiflow.zip.state().open === true, undefined, { polling: 50 });
       await page.evaluate(() => { window.orbiflow.zip.play(); });
-      await page.waitForFunction(() => window.orbiflow.idleSleep.get().sleeping === true, undefined, { polling: 50, timeout: 5000 });
+      await untilAsleep(page);
       const rafAsleep = await countRafOver(page, 350);
       assert.equal(rafAsleep, 0, 'Zip fires zero rAF callbacks while asleep');
 

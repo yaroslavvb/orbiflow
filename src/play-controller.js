@@ -73,7 +73,7 @@ export function createPlayController(deps) {
   const isOn = () => !!state.held || !!goingSlide(state);
   const seen = () => { const m = deps.page.view.m; return !!m && m.kind !== 'B' && deps.isShown2() && !deps.page.layout.decomposing && !(deps.isCovered && deps.isCovered()); };
   const canPlay = () => !deps.isStill() && seen();
-  const { syncAnimPause, syncGo, setPrintPaused, togglePrintPaused, isPrintPaused, restAsleep } = createPlayKeys({ deps, isOn, isAimed: () => state.path.dir !== null });
+  const { syncAnimPause, syncGo, setPrintPaused, togglePrintPaused, isPrintPaused, isAsleep, restAsleep: restPrint } = createPlayKeys({ deps, isOn, isAimed: () => state.path.dir !== null });
   const { stopPlay, flushPendingStop, clearPlay } = createPlayStop({ deps, state, view, meters, syncGo });
   const { getPath, setPath, aimAgain, asChosen } = createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flushPendingStop, syncGo });
   const { goOn, playAt } = createPlayStart({ deps, state, view, cusps, meters, isOn, canPlay, stopPlay, lineNow, riemannizeLine, applyUhpLeadToPlay, syncGo });
@@ -121,6 +121,7 @@ export function createPlayController(deps) {
 
   /** What is in sight may have changed (the pane in front, the book over it): Play waits while the pattern is not, and goes on when it is. */
   function sightChanged() {
+    if (isAsleep()) return;                                                  // (it sets out when the page wakes)
     if (!seen()) { if (goingSlide(state) && !deps.page.layout.decomposing) waitNow(); return; }
     if (!state.held) return;
     const h = state.held;
@@ -134,6 +135,16 @@ export function createPlayController(deps) {
     watchMotion(q, 'start', isHalfPlane(deps.page.view.chartKind) ? tiltOf(deps) : 0);
     syncGo();
     deps.request();
+  }
+
+  /**
+   * The page falls asleep, or wakes (page-sleep.js). Play waits meanwhile, as it does while the pattern is out of sight, and so the picture comes to rest as after any stop. (Until Thu 31 Dec 2026 its frames ended with a step of Play: what stood for as long
+   * as nobody touched the page was a moving picture, smeared by the way that it went.)
+   */
+  function restAsleep(on) {
+    if (on && goingSlide(state)) waitNow();
+    restPrint(on);
+    sightChanged();
   }
 
   /**
@@ -274,7 +285,7 @@ export function createPlayController(deps) {
 
   return {
     getPlay: () => state.play,
-    pausePattern, togglePrintPaused, setPrintPaused, isPrintPaused, syncAnimPause, restAsleep,
+    pausePattern, togglePrintPaused, setPrintPaused, isPrintPaused, syncAnimPause, restAsleep, isAsleep,
     clearPlay,
     isOn,
     isWaiting: () => !!state.held,

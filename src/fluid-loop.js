@@ -72,6 +72,8 @@ export function createFluidLoop(deps) {
   const perf = deps.perf || defaultPerf;
   const reqFrame = deps.request || defaultRequest;
   const isPrintPaused = deps.isPrintPaused || (() => false);
+  /** The page falls asleep, and has some frames yet for its picture to come to rest in (page-sleep.js): the flow takes no step in them, and neither does a solve. */
+  const isAsleep = deps.isAsleep || (() => false), printStands = () => isPrintPaused() || isAsleep();
   const loop = createLoopState();
   loop.jetsLook = setJetLook('glow');
 
@@ -242,7 +244,7 @@ export function createFluidLoop(deps) {
       cy: disc && typeof disc.cy === 'function' ? disc.cy() : undefined,
       Rpx: disc && typeof disc.Rpx === 'function' ? disc.Rpx() : undefined,
       scaleE: disc ? disc.scaleE : undefined,
-      picToDom, dark: deps.isDark(), jets: styledJets(), kind: m.kind, paused: isPrintPaused(),
+      picToDom, dark: deps.isDark(), jets: styledJets(), kind: m.kind, paused: printStands(),
       riemannView: deps.getRiemannView ? deps.getRiemannView() : null,
       cellScale: deps.getCellScale ? deps.getCellScale() : 1,
       subtype: euclidSubtype(m),
@@ -266,7 +268,7 @@ export function createFluidLoop(deps) {
     const shut = shutter.expose(pic, pace, r.width, r.height, frameMotion);
     lastRenderedShut = !!shut;
     if (!wavesGL.isProgramReady || wavesGL.isProgramReady(loop.fluidDomain.kind)) {
-      if (!isPrintPaused()) feed.run(stepSec);
+      if (!printStands()) feed.run(stepSec);
     }
     // (their picture is as large as the Jets' is at the level: the knob is 1 but at the lowest. And as soft)
     const drawn = wavesGL.render(wavesFrame(r.width, r.height, density() * knob('fluid.drsScale'), shut, pic));
@@ -312,6 +314,7 @@ export function createFluidLoop(deps) {
 
   // The engine's step for this frame: every frame's, or, at half the rate, every other frame's with the time of both.
   function stepFluid(stepSec, stepOpts) {
+    if (isAsleep()) return;
     if (!stepOpts.forceStep || isPrintPaused()) {
       accumDt = 0; stepTick = 0;
       step.run(stepSec, stepOpts);
@@ -360,7 +363,7 @@ export function createFluidLoop(deps) {
     solve.setDue(pace);
     // (the solve of a time reversal begins once its piece has stood a while: not at every step of a slider. A print
     // that is stopped keeps its picture, and solves when it is made anew or runs again.)
-    if (solve.ripe(!sliderActive && !isPrintPaused())) solve.begin();
+    if (!isAsleep() && solve.ripe(!sliderActive && !isPrintPaused())) solve.begin();
     // Reset before the outer cadence gate. A held draw is a measured
     // zero. A paused seed, a shot or a failed step is not a reading.
     stepFluid(stepSec, {
@@ -628,7 +631,7 @@ export function createFluidLoop(deps) {
 
   return {
     gl: fluidGL, isOverlayActive, hasOverlay: () => isOverlayActive(), isActive: () => engineLive(), isWaves,
-    isRunning: () => (isFluidPrint() || isOverlayActive()) && deps.isShown2() && engineLive() &&
+    isRunning: () => !isAsleep() && (isFluidPrint() || isOverlayActive()) && deps.isShown2() && engineLive() &&
       (isWaves() ? (!wavesGL.isProgramReady || !loop.fluidDomain || wavesGL.isProgramReady(loop.fluidDomain.kind)) : (!fluidGL.isShadersReady || fluidGL.isShadersReady())) &&
       ((!isPrintPaused() && (isJetsOn() || fluidGL.isAwake() || (isClocksOverlay() && strokeRound.stats().waiting > 0))) || loop.needsSeed || loop.seedRemaining > 0 || solve.left() > 0 || solve.isDue() || loop.brushPending ||
        paint.isDown() || domain.isRebuilding() || (!isWaves() && (domain.isComing() || !!fluidGL.slidesAwaited?.())) ||

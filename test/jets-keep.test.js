@@ -155,7 +155,7 @@ test('the address is asked for again as the fluid\'s piece comes to a slider\'s 
   // (the page's own fluid, page-fluid.js)
   const other = inJets(t, '222∞', 'c2.1.0.1'), canvas = fakeCanvas({ without: ['width', 'height', 'style', 'getContext', 'addEventListener', 'remove'] }), silent = (own = {}) => new Proxy(own, { get: (o, k) => (k in o ? o[k] : () => {}) }); let asked = 0;
   other.cutRound({ f: 0 }, { f: 1 });
-  const parts = { url: { touch: () => { asked++; } }, printMenu: silent(), disc: silent({ rect: () => ({ width: 800, height: 600 }), paintView: () => ({ W: 800, H: 600, targetPx: 20, originScale: 200 }) }), layout: { patternNeeded: () => true }, play: { isPrintPaused: () => false }, pacer: { getConfig: () => ({ shutter: 0 }) }, theme: { isDark: () => true } };
+  const parts = { url: { touch: () => { asked++; } }, printMenu: silent(), disc: silent({ rect: () => ({ width: 800, height: 600 }), paintView: () => ({ W: 800, H: 600, targetPx: 20, originScale: 200 }) }), layout: { patternNeeded: () => true }, play: { isPrintPaused: () => false, isAsleep: () => false }, pacer: { getConfig: () => ({ shutter: 0 }) }, theme: { isDark: () => true } };
   const fluid = createPageFluid({ page: other.page, ask: { renderChart: () => 'disc' }, parts, dom: { $: (name) => (name === 'c2' ? canvas : null), stage2: null } }), lay = () => { fluid.ensureDomain(true, null, { force: true }); return asked; };
   assert.equal(lay(), 1); assert.ok(fluid.getDomain().tc); assert.equal(lay(), 1, 'the same piece'); setLen(other.m, id, 3, true); refresh(other.m); assert.equal(lay(), 2, 'another shape');
 });

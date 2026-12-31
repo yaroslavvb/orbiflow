@@ -267,19 +267,23 @@ test('createIdleSleepController disables automatic sleep when timeoutMs is 0', (
 // Found while the telemetry's fixes were joined (24 Dec 2026): under the Clocks, which never rest, and under Play the page that slept asked
 // itself every fifth of a second whether the Surface might be made ready (page-boot.js), three times a second whether the catalog's next
 // sheet might be made (famous-warm.js), and twice a second whether the card of Time + Color might (tc-ui.js).
-test('a page that sleeps asks nothing of its loop until it is touched, though what was up never rested', async () => {
+// (And up to Thu 31 Dec 2026 the picture that stood meanwhile was the last moving one, under Play smeared by its way: a sixth of the pixels of ∗642 in the Commas.)
+test('a page that sleeps asks nothing of its loop until it is touched, though what was up never rested, and the picture that stays is at rest', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'page-asleep-')), env = { ...process.env };
   delete env.NODE_TEST_CONTEXT;                              // (the runner would take the build for a test)
   try {
     const build = spawnSync(process.execPath, [path.join(REPO, 'tools', 'build.mjs'), '--out-dir', dir, '--no-minify', '--skip-gen', '--quiet'], { cwd: REPO, encoding: 'utf8', env });
     assert.equal(build.status, 0, build.stderr);
-    const rest = (n) => Array.from({ length: n }, () => ({ act: 'rest' })), mark = (words) => ({ act: 'mark', words }), sleeping = { act: 'run', js: 'return o.idleSleep.get().sleeping' };
-    for (const address of ['#k=532&print=clocks', '#k=*642&print=commas&play=1', '#k=532&print=clocks&play=1']) {
+    const rest = (n) => Array.from({ length: n }, () => ({ act: 'rest' })), mark = (words) => ({ act: 'mark', words }), sleeping = { act: 'run', js: 'return o.idleSleep.get().sleeping' }, smeared = { act: 'run', js: 'return o.motion.get().lastBlur' }, time = { act: 'run', js: 'return { jets: () => o.jets().clock, waves: () => o.waves().t, clocks: () => o.clocks().t }[o.state().print]?.() ?? 0' };
+    // (it falls asleep after 300 of these, and draws on for some 70 more. What had been set to come once a little later has come and gone by the mark)
+    for (const address of ['#k=532&print=clocks', '#k=*642&print=commas&play=1', '#k=532&print=clocks&play=1', '#k=*442&print=jets&play=1', '#k=532&print=waves&play=1']) {
       const walk = { id: 'asleep', device: 'laptop', person: true, address: `?idleSleep=5${address}`, theme: 'dark',
-        steps: [...rest(400), sleeping, mark('asleep'), ...rest(180), mark('touched'), sleeping, { act: 'wheel', x: 0.55, y: 0.45, dx: 20, dy: 10 }, ...rest(90), sleeping] };
+        steps: [...rest(250), smeared, ...rest(70), time, ...rest(160), time, sleeping, smeared, mark('asleep'), ...rest(180), mark('touched'), sleeping, { act: 'wheel', x: 0.55, y: 0.45, dx: 20, dy: 10 }, ...rest(90), sleeping] };
       const { lines, fell } = await playApart({ file: path.join(dir, 'index.html'), walk });
       assert.equal(fell, undefined);
-      assert.deepEqual(lines.filter((l) => l.startsWith('  gives ')), ['  gives true', '  gives true', '  gives false'], address);
+      const [was, then, stands, ...rests] = lines.filter((l) => l.startsWith('  gives ')).map((l) => JSON.parse(l.slice(8)));
+      assert.deepEqual([was, ...rests], [/play=1/.test(address), true, false, true, false], address);
+      assert.ok(/commas/.test(address) || then > 0, `${address}: its time went on, ${then}`); assert.equal(stands, then, `${address}: and the print stands from the moment on in which the page fell asleep`);
       const asleep = lines.indexOf('-- asleep'), touched = lines.indexOf('-- touched'), runs = (part) => part.filter((l) => /^(timeout|interval|task|idle|frame) \d+ runs/.test(l)).length;
       assert.equal(runs(lines.slice(asleep, touched)), 0, `${address}: in three seconds of sleep`);
       assert.ok(runs(lines.slice(touched)) > 90, `${address}: awake again`);
