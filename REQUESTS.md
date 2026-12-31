@@ -37291,3 +37291,34 @@ By principle: 0, a test finds whoever does not ask; 8, first pictures; 10, [`too
 **Not tried**: an iPhone, his iPads, Safari.
 
 **Waiting for his look** · the iPad, on the first visit after the release: [the opening](https://yaroslavvb.github.io/orbiflow/).
+
+## Wed 30 Dec 2026 · after the first visits from iPhones (Hub #667) · A first visit is given no more than its first pictures ask for · from the telemetry, no note of his
+
+**What one saw.** On a system new to the page's programs an M4 had its first picture after two seconds and more. Some 2.5 s later it stood 0.6 s in all, for the programs of motion.
+
+**What it was.** What a first picture waits for went by the kind of surface alone. And the hyperbolic plane's display was built twice: for its shutter, and for a picture too slow to blur.
+
+**Class**, 23 views in the Jets and in the Fluid: the swirl, of no use to any Jets; what gives a flow its symmetries after a pull of the hand; the hand itself, where an offset costs time; the places of a surface without cusps, on one with; all places, on `∗238c`.
+
+**Built.** [`src/fluid-gl-first.js`](src/fluid-gl-first.js) says of each program whether the first picture has a use for it; the others come behind it. A sharp picture of the hyperbolic plane is drawn from its places, standing or going. And `∗238c` pressed early no longer runs on the tables of the surface before it, twice as bright.
+
+| WebKit on a busy M4, seven first visits by turns | before | now |
+| --- | ---: | ---: |
+| the opening: first picture, ms; pictures lost after it | 3202; 44 | 2862; 35 |
+| `3333` | 2207; 39 | 2122; 32 |
+| `∗442` | 2619; 23 | 2507; 23 |
+| `23∞` | 5260; 48 | 4359; 45 |
+| `∗442` inverted, time turned | 2720; 1 | 2467; 6 |
+| motion's long programs, ms: the opening; `3333` | 577; 518 | 403; 377 |
+
+With the order of links (its own entry) the opening lost 10 for 44 and `3333` 21 for 45, five visits each.
+
+**Checked.** Both pages in step under one hand, 26 views in Chrome and seven in WebKit: what moves is the same, but for a pixel or two by one level. As a zoom or a drag settles up to 0.6 % of the pixels differ, a third of them by more: these pictures come from their places now, as those after them do. On a phone's played card 27 of 46 first pictures come 34 to 83 ms sooner, none later.
+
+By principle: 0, the class; 8, first pictures; 10, the meters count alike.
+
+**Known.** On a phone only the swirl is left out, and ten first visits lose two pictures more. A ball waits as before. `∗238c` pressed into a visit waits some 0.14 s.
+
+**Not tried**: his devices, and any iPhone.
+
+**Waiting for his look** · the iPad, first visit after the release: [the opening](https://yaroslavvb.github.io/orbiflow/).
