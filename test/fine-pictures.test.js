@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { isDeepStrictEqual as alike } from 'node:util';
 import { makeModel, parseSignature, refreshView, settle } from '../src/model.js';
 import { printedUnfold } from '../src/printed-unfold.js';
+import { createBodyFigure, printedNow } from '../src/body-figure.js';
+import { giveFigure } from '../src/printed-shapes.js';
 import { liftOf, skinInk, skinParts, skinPrint } from '../src/skin-print.js';
 import { tilesAroundPoint } from '../src/tile-walk.js';
 import { apply, det, inv, mul, rot, tx } from '../src/hyp.js';
@@ -13,9 +15,10 @@ import { createFineCoat } from '../src/fine-coat.js';
 import { PRINTS, isFlow } from '../src/print-kinds.js';
 
 const CELL = { inverse: [1, 0, 0, 1] };
-/** A surface as it stands closed, its mesh in parts, and how many of the screen's pixels a unit of the figure has where it is 1700 px tall (his laptop). */
-function closed(name) {
-  const model = makeModel(parseSignature(name)), shape = printedUnfold(model, CELL), mesh = shape.mesh.at(1), plain = skinPrint(model, 'quotient', { dark: true });
+/** A surface as it stands closed, or as the scissors have it (cut), its mesh in parts, and how many of the screen's pixels a unit of the figure has where it is 1700 px tall (his laptop). */
+function closed(name, cut = false) {
+  const model = makeModel(parseSignature(name)); if (cut) giveFigure(model, createBodyFigure(model));
+  const shape = cut ? printedNow(model, CELL) : printedUnfold(model, CELL), mesh = shape.mesh.at(1), plain = skinPrint(model, 'quotient', { dark: true });
   let r = 0;
   const mid = [0, 1, 2].map((k) => { let lo = Infinity, hi = -Infinity; for (let i = k; i < mesh.pos.length; i += 3) { lo = Math.min(lo, mesh.pos[i]); hi = Math.max(hi, mesh.pos[i]); } return (lo + hi) / 2; });
   for (let i = 0; i < mesh.pos.length; i += 3) r = Math.max(r, Math.hypot(...mid.map((m, k) => mesh.pos[i + k] - m)));
@@ -59,6 +62,19 @@ test('each triangle is read once, where the pattern has it, and inside its pictu
     }
     assert.ok([...was.values()].every((x) => x === 0), `${name}: and none is left out`);
   }
+});
+
+// (the last of a spike, of a cusp and of a crown's point, which no triangle was asked for as the places were chosen. Until Thu 31 Dec 2026 the picture that was nearest to it was made wide enough, whatever else it had: two triangles of the shape that the scissors have of 22∗∞
+// left nearly half of it at 7 px of the laptop's screen to one of its picture)
+test('a triangle that none of the pictures reaches makes that one wider which loses least by it: what is read in the others stays as near as it was chosen', () => {
+  const said = [];
+  for (const name of ['22*i', '2ii', '26i', '22f', 'iiii', '3333', 'ooo']) for (const cut of [false, true]) {
+    const s = closed(name, cut), made = s.made(), { pictures } = placesFor(s), fine = whole(fineParts(s.model, made, pictures)), { pos } = s.mesh, areas = fine.pictures.map(() => 0);
+    for (const { first, count, picture } of fine.parts) for (let i = first; i < first + count; i += 3) { const [a, b, c] = [0, 1, 2].map((k) => { const j = 3 * fine.tri[i + k]; return [pos[j], pos[j + 1], pos[j + 2]]; }), [u, v] = [b, c].map((q) => q.map((x, k) => x - a[k])); areas[picture] += Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]); }
+    const all = areas.reduce((a, b) => a + b), chosen = fine.pictures.map(({ from }) => pictures.find((p) => p.from === from).lens), lost = Math.exp(areas.reduce((sum, a, k) => sum + (a / all) * Math.max(0, Math.log(chosen[k] / fine.pictures[k].lens)), 0));
+    said.push([lost, `${name}${cut ? ' under the scissors' : ''}: ${lost.toFixed(2)} times as far off, over all of it`]);
+  }
+  said.sort(([a], [b]) => b - a); assert.ok(said[0][0] < 1.4, said.slice(0, 6).map(([, words]) => words).join('; '));
 });
 
 test('a surface that is all funnel has them too, though it has no area of its own to count its copies by, nor a hexagon: until Tue 29 Dec 2026 its still prints stayed at 2 to 5 px of the screen to one', () => {
@@ -152,6 +168,52 @@ test('the figure wears them once the page has stood still, all at once, and the 
   assert.ok(coat.state().pictures >= pictures);
   coat.drop();
   assert.deepEqual([coat.state().on, coat.state().pictures, coat.of(mesh, false)], [false, 0, null]);
+});
+
+// (his word, Mon 7 Dec 2026: "I don't want to have these sharp transitions between qualities while I'm looking at the picture". Until Thu 31 Dec 2026 a print that was painted once more as it was sent them away for a third of a second, at every end that was chosen under the scissors)
+test('where the print is painted once more as it was they stay on the figure, and are painted over: at once for what is chosen, at the next rest for what a hand has done, and once for all that the page does by itself', async () => {
+  const { log, coat, mesh } = standing('ooo'), painted = () => log.filter((x) => /^\d/.test(x)).length, over = () => until(() => log.at(-1) === 'told'), took = async (f) => { log.length = 0; const t = Date.now(); f(); await until(painted); const ms = Date.now() - t; await over(); return ms; };
+  // (told by the first of them that is painted: all six took over a second on a machine that had others to serve)
+  coat.behind(); await until(() => coat.state().on);
+  // (none are worn: they come at the next rest, and where something is chosen meanwhile as soon as they can be painted)
+  for (const [why, least] of [['alone', 220], ['chosen', 0]]) { coat.behind(); await rest(60); log.length = 0; assert.equal(coat.renew(why), true); const t = Date.now(); assert.ok(!coat.state().on); await until(painted); const took = Date.now() - t; assert.ok(took >= least && took < 1100, `${why}: ${took} ms`); await until(() => coat.state().on); }
+  const sharp = coat.of(mesh, false), { pictures } = coat.state(), order = Array.from({ length: pictures }, (_, k) => (k === pictures - 1 ? `${k} and back` : `${k}`)), stays = () => assert.ok(coat.state().on && coat.of(mesh, false) === sharp, 'they stay');
+  const ms = {}; for (const why of ['chosen', 'by hand', 'alone']) { ms[why] = await took(() => { assert.equal(coat.renew(why), true, why); stays(); assert.deepEqual(log, [], 'and nothing is told'); }); stays(); assert.deepEqual(log, [...order, 'told'], `${why}: each is painted over, and the figure is told of all at once`); }
+  // (a machine that is at something else is late, and never early)
+  assert.ok(ms.chosen < ms['by hand'] && ms['by hand'] >= 220 && ms.alone >= 1190, JSON.stringify(ms));
+  // (once a second for some seconds: one time behind all of it. And what is chosen meanwhile does not wait for that)
+  log.length = 0; for (let i = 0; i < 4; i++) { assert.ok(coat.renew('alone')); await rest(300); stays(); assert.equal(painted(), 0); }
+  coat.renew('chosen'); coat.renew('alone'); await over(); await rest(200); assert.deepEqual(log, [...order, 'told']);
+  // (from picture to picture under a hand nobody can say what it draws, and the figure is to show that at once: a second one before that is done takes them off. Not a second choice)
+  log.length = 0; assert.deepEqual([coat.renew('chosen'), coat.renew('chosen'), coat.renew('by hand'), coat.renew('by hand')], [true, true, true, false]); stays(); await over();
+  coat.renew('by hand'); coat.behind(); assert.deepEqual([coat.state().on, coat.of(mesh, false)], [false, null], 'and in another print they go at once');
+  await until(() => coat.state().on); coat.drop();
+});
+
+// (a finger chooses an end and turns the shape a tenth of a second later: until a reader tried it, Thu 31 Dec 2026, before it was live, two of the six pictures of ooo had the light by then, and the other four not, for as long as the shape went)
+test('a hand that comes while what is chosen is painted into them finds the one picture, and no figure that is lit up to a seam; and they come at its next rest', async () => {
+  const { it, log, coat } = standing('ooo'); coat.behind(); await until(() => coat.state().on); const { pictures } = coat.state(), all = () => coat.state().on && coat.state().painted === pictures;
+  // (what is painted once more as it was may be half done under a hand: nobody sees which of them are the new ones)
+  for (const [why, on] of [['chosen', false], ['by hand', true]]) {
+    log.length = 0; it.turn = () => { if (coat.state().painted === 2) { it.moves = true; it.turn = null; } }; assert.ok(coat.renew(why)); await until(() => it.moves); await rest(200);
+    assert.deepEqual([coat.state().on, coat.state().painted, log.includes('told')], [on, 2, !on], why); it.moves = false; await until(all);
+  }
+  // (and one that is there before the first of them has the figure as it was, and one that chooses again in the middle all of it as it is chosen last)
+  it.moves = true; log.length = 0; coat.renew('chosen'); await rest(200); assert.deepEqual([coat.state().on, log], [true, []]); it.moves = false; await until(() => log.at(-1) === 'told'); assert.ok(all());
+  it.turn = () => { if (coat.state().painted === 2) { it.moves = true; it.turn = null; coat.renew('chosen'); } }; coat.renew('chosen'); await until(() => it.moves); await rest(200); assert.ok(!coat.state().on); it.moves = false; await until(all); coat.drop();
+});
+
+test('the pattern may be told from another pair of pants by now: the figure has the same corners, and wears what it wore. Not where a slider has changed the surface, though that leaves its corners where they are', async () => {
+  const s = closed('ooo'), made = s.made(), page = { view: { m: s.model }, print: { kind: 'pebbles' } }, log = [], it = { mesh: s.mesh, open: null };
+  const coat = createFineCoat({ stage: { figurePx: () => 850, setFine() {} }, page, busy: () => false, tell: () => log.push('told'), paint: (p, k) => { log.push(k); return true; }, subject: () => ({ model: s.model, mesh: it.mesh, key: it.mesh, side: 2048, made: () => made, open: () => it.open }) });
+  it.open = { mesh: { of: 'the sheet' }, parts: function* parts() { yield; return made; } };
+  coat.behind(); await until(() => coat.state().opens);
+  const sharp = coat.of(s.mesh, false), sheet = coat.of(s.mesh, true), again = { ...s.mesh }; assert.ok(sharp && sheet);
+  assert.equal(coat.of(again, false), sharp); assert.equal(coat.of(again, true), null, 'what opens is told by the places that it has now');
+  log.length = 0; it.mesh = again; it.open = { mesh: { of: 'another sheet' }, parts: function* parts() { yield; return made; } };
+  coat.again(); await until(() => coat.of(again, true)); assert.deepEqual(log, [], 'and nothing is painted for it'); assert.notEqual(coat.of(again, true), sheet);
+  assert.equal(coat.of({ ...s.mesh, pos: s.mesh.pos.slice() }, false), null, 'another figure');
+  s.model._rev++; assert.equal(coat.of({ ...s.mesh }, false), null, 'and the surface after a slider'); coat.drop();
 });
 
 test('the sheet that opens is read off the same pictures', async () => {

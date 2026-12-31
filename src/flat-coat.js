@@ -22,9 +22,9 @@
 //   layPart(g, picture, part)   what is painted, on a canvas as large as the part
 //   createFlatCoat({ stage, busy, subject, paint, tell }) -> {
 //     off()          the one picture is worn again.  true: the sharp one was there
-//     renew(byHand)  the print has been painted once more, and is as it was by all that one can say, as where an end is chosen under the scissors: what is worn stays, and is painted once more too, at the next rest. byHand: did somebody press or turn
-//                    anything since the last one?  false: it is to go after all: none is worn, or a second press came before that was done, as from picture to picture under a slider
-//     again()        see to it at the next rest
+//     renew(why)     the print has been painted once more, and is as it was by all that one can say, but for what is chosen under the scissors: what is worn stays, and is painted once more too. why, and so when: fine-coat.js, ONCE_MORE.
+//                    false: it is to go after all: none is worn, or a hand has it painted from picture to picture
+//     again(ms)      see to it at the next rest, or so many ms from now
 //     seen(shape)    the shape as it is read off the sharp picture;  the same one while there is none
 //     drop(), state()
 //   }
@@ -35,9 +35,8 @@ import { nowMs } from './browser.js';
 import { mul } from './three-planes.js';
 import { recordWith } from './body-figure.js';
 import { SHARP } from './fine-pictures.js';
+import { ONCE_MORE, REST } from './fine-coat.js';
 
-/** How long the page has stood still, ms, before the first part is painted (fine-coat.js, REST); and where it was the page itself that had the print painted once more: under the scissors it makes something ready once a second, and paints its small pane after each (page-copies.js). */
-const REST = 230, ALONE = 1200;
 /** No more parts than this, and no more px in all of the picture that they make: of a card that has the largest pictures, and of another. (The hyperbolic shapes have up to six pictures of 4 million, or eight of 1.3) */
 const PARTS = 12, MOST = Object.freeze({ large: 8e6, small: 5e6 }), LARGE = 1600;
 /** And no side longer than this: every card has room for it. */
@@ -127,19 +126,21 @@ export function layPart(g, picture, { rect: [, , wide, high], to, reads: [m, n] 
 
 export function createFlatCoat({ stage, busy, subject, paint, tell }) {
   // worn: the plan of the picture that is worn, null while it is the one as ever;  plan: of the one that is being painted, or that says there is none to be, with done, how many of its parts are laid. Each with the shape that it was
-  // made for (key) and how large that was shown (scale);  read: the shape as it is read off the one that is worn;  worn.old: the print has been painted anew since, 'by hand' or 'alone'
-  let worn = null, plan = null, done = 0, timer = 0, since = 0, still = REST, read = null;
+  // made for (key) and how large that was shown (scale);  read: the shape as it is read off the one that is worn;  worn.old: the print has been painted anew since, and why;  due: when the timer comes
+  let worn = null, plan = null, done = 0, timer = 0, since = 0, still = REST, read = null, due = 0;
   function wait(ms) {
-    if (timer) return;
+    if (timer && due <= nowMs() + ms) return;
+    clearTimeout(timer); due = nowMs() + ms;
     timer = setTimeout(() => { timer = 0; begin(); }, ms);
     timer.unref?.();
   }
   function again(ms = REST) { since = nowMs(); still = ms; wait(ms); }
   function off() { const was = !!worn; worn = plan = null; return was; }
-  function renew(byHand) {
-    if (!worn || (byHand && worn.old === 'by hand')) return false;
-    worn.old = byHand ? 'by hand' : worn.old ?? 'alone'; plan = null;
-    again(byHand ? REST : ALONE);
+  function renew(why) {
+    if (!worn || (why === 'by hand' && worn.old === why)) return false;
+    if (why !== 'alone' || !worn.old) worn.old = why;
+    plan = null;
+    again(ONCE_MORE[worn.old]);
     return true;
   }
   function begin() {
@@ -159,7 +160,7 @@ export function createFlatCoat({ stage, busy, subject, paint, tell }) {
       done = 0;
       // (brought nearer still, one that has all the px there may be is no other)
       plan = { ...(next && !(worn?.key === it.key && !worn.old && worn.wide === next.wide && worn.high === next.high && worn.parts.length === next.parts.length) && next), key: it.key, scale: it.scale };
-      stage.whenLarger?.(NEARER * stage.figurePx(), again);
+      stage.whenLarger?.(NEARER * stage.figurePx(), () => again());
       return !!plan.parts;
     }
     if (!plan?.parts) return false;
@@ -172,7 +173,7 @@ export function createFlatCoat({ stage, busy, subject, paint, tell }) {
   /** From a place of the one picture to one of the sharp one. */
   const into = ([x, y, x1, y1]) => [1 / (x1 - x), 0, -x / (x1 - x), 0, 1 / (y1 - y), -y / (y1 - y), 0, 0, 1];
   return {
-    off, renew, again: () => again(),
+    off, renew, again,
     seen(shape) {
       if (!worn || !shape || shape.opens) return shape;
       if (read?.of !== shape) read = { of: shape, as: recordWith(shape, { view: mul(into(worn.box), shape.view) }) };
