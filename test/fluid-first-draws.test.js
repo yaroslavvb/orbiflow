@@ -334,28 +334,24 @@ test('who zooms into a plain picture has the whole texts drawn with once the han
   }
 });
 
-test('another chart of a flat surface that is up is drawn at once, by the short text, and nothing waits. Riemann\'s sphere has a window of finer ink from the start, and that comes with the whole one: a hand at the list of the charts has it made before the press, one first draw in a picture, in the Jets and in the Fluid, whose brush is always at hand', async () => {
-  for (const print of ['jets', 'fluid']) for (const isNear of [true, false]) {
-    const v = visit(), seen = watchDisplay(v.gl), name = `${print}${isNear ? ', a hand at the list' : ', pressed at once'}`, window = () => v.loop.stats().zoomActive;
+test('another chart of a flat surface that is up is drawn at once, by the short text, and nothing waits, nor is anything of the display made for a hand at the list of the charts. Riemann\'s sphere has a window of finer ink from the start: that comes some pictures on, with the whole text, one first draw in a picture. In the Jets and in the Fluid, whose brush is always at hand', async () => {
+  for (const print of ['jets', 'fluid']) {
+    const v = visit(), seen = watchDisplay(v.gl), window = () => v.loop.stats().zoomActive;
     try {
       v.at.print = print;
       await v.open('632', 'plane', { load: true });
       v.frames(90); seen.take();
-      if (isNear) {
-        v.at.near = 'views';
-        holds(name, v.frames(40), { still: true, window: true });
-        assert.deepEqual(seen.take().ahead.filter(isWhole), ['flat, whole', 'flat, whole'], name);
-      }
+      v.at.near = 'views';
+      holds(`${print}, a hand at the list`, v.frames(40), { still: true, window: true });
       v.turnTo('proj');
-      holds(`${name}, in the disc`, v.frames(6), { still: true, window: true, links: 2 });
-      assert.deepEqual(seen.take(), { used: ['flat, short'], ahead: [] }, `${name}, in the disc`);
+      holds(`${print}, in the disc`, v.frames(6), { still: true, window: true });
+      assert.deepEqual(seen.take(), { used: ['flat, short'], ahead: [] }, `${print}: a hand at the list, and in the disc`);
       v.turnTo('riemann');
       let n = 0;
-      for (; n < 60 && !window(); n++) holds(`${name}, picture ${n} on Riemann's sphere`, v.frames(1), { still: true, window: true, links: 2 });
-      console.log(name, n);
-      assert.deepEqual([n < (isNear ? 12 : 60), seen.take().ahead.filter(isWhole), v.events.refused], [true, isNear ? [] : ['flat, whole', 'flat, whole'], []], `${name}: the window is open after ${n} pictures`);
+      for (; n < 60 && !window(); n++) holds(`${print}, picture ${n} on Riemann's sphere`, v.frames(1), { still: true, window: true });
+      assert.deepEqual([n < 20, seen.take().ahead.filter(isWhole), v.events.refused], [true, ['flat, whole', 'flat, whole'], []], `${print}: the window is open after ${n} pictures`);
       v.frames(4);
-      assert.deepEqual(seen.take().used, ['flat, whole'], name);
+      assert.deepEqual(seen.take().used, ['flat, whole'], print);
     } finally { v.restore(); }
   }
 });

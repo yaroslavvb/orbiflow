@@ -225,7 +225,7 @@ export function installPrograms(ctx) {
   const owedFor = (key) => (owed.has(shortOf(key)) && !needsWhole(ctx.currentDomain) ? shortOf(key) : key);
   /**
    * Which of the display's programs the first picture of `piece` is given in their short text (fluid-display-plain.js); the whole ones come behind it, and are drawn with when a picture asks for more. None where the card has met the whole ones, nor in a phone's line, where what comes behind the first picture stands in those
-   * after it; nor where the first picture is no plain one, or none of those that follow it will be: zoomed into, of a film, or with a window over it at once, as a figure that wears it may ask for, and Riemann's sphere has.
+   * after it; nor where the first picture is no plain one, or none of those that follow it will be: zoomed into, of a film, or with a window over it at once, as a figure that wears it may ask for, and Riemann's sphere has (so a flat surface has them in the plane alone).
    */
   function shortFor(piece) {
     if (!ctx.sparesFirst() || needsWhole(piece) || turnFor(piece) || ctx.zoomToCome > RELIEF_FROM || ctx.handNear('worn')) return [];
@@ -327,9 +327,7 @@ export function installPrograms(ctx) {
   /** One of them, a step in a frame, behind all that is owed, once a surface has been up for a second: for the next surface, print or level. They come unasked where a link holds no picture; not in a phone's line, nor in a browser that links in the page's own time (Firefox): there whoever has a use for one asks for it. False: there is none to make now. (`isAskedAlone`: nothing unasked.) */
   function bringSpared({ args }, isAskedAlone = false) {
     if (gone() || !spared.size || args?.seeding) return false;
-    const isTime = !isAskedAlone && ctx.hasParallelCompile && theLinks.isBeside() && ctx.rendersSinceDomain >= UNASKED_AFTER && !ctx.handNear('else');
-    // (Riemann's sphere, whose picture has a window at once, may be about to be asked for while a hand is at the list of the charts: forViews has the rest)
-    const isNear = (one) => one === 'displayEP' && ctx.currentDomain?.kind === 'E' && ctx.handNear('views'), key = [...spared].find((one) => (isTime && !onAsking.has(one)) || wanted.has(one) || isNear(one));
+    const isTime = !isAskedAlone && ctx.hasParallelCompile && theLinks.isBeside() && ctx.rendersSinceDomain >= UNASKED_AFTER && !ctx.handNear('else'), key = [...spared].find((one) => (isTime && !onAsking.has(one)) || wanted.has(one));
     // (the display's whole texts are linked by then, so that who asks waits for their first draws alone: those are the longest of all, and a picture stands for each)
     if (!key) {
       const next = isTime ? [...spared].find(isToBegin) : null;
