@@ -16,7 +16,7 @@ import { clipS2Runs, cutAtLimb } from './sphere-draw.js';
 import { appendSphereMark } from './sphere-marks.js';
 import { steppedPath } from './line-steps.js';
 import { apply3, clamp01, mix3, mod, smoothstep } from './gl-math.js';
-import { fillBand, outlinesFirst, roundKeep, roundOutline, noteSpan, paintFigures, COMMA_ROUND_PX, recordMarkStat, bucketAsCard, bucketInMap, featureCount, conesByFeature, collarPlaces, collarTiers, tierMap, tierBody, tierWide, wayRound, runsBack, sideInPiece, paintCollarTiers, ringStep, fillMarks, paintLitApart, marksByLook, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeDisc, shadeLimb, chosenLook, GLOW_WIDE, NONE, shutAt } from './paint-2d.js';
+import { fillBand, outlinesFirst, roundKeep, roundOutline, noteSpan, paintFigures, COMMA_ROUND_PX, recordMarkStat, bucketAsCard, LIT_FINER, bucketInMap, featureCount, conesByFeature, collarPlaces, collarTiers, tierMap, tierBody, tierWide, wayRound, runsBack, sideInPiece, paintCollarTiers, ringStep, fillMarks, paintLitApart, marksByLook, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeDisc, shadeLimb, chosenLook, GLOW_WIDE, NONE, shutAt, NOBODY } from './paint-2d.js';
 import { drawNames, createCopyLabelChooser } from './copy-labels.js';
 import { isChosenLine, litEntries } from './scene-by-feature.js';
 import { shutterOn, strokeBy, smearMarks, smearRings, strokeGlows, ringsPath, smearBadges, inkAt, GLOW_LIGHT } from './pane-shutter.js';
@@ -874,7 +874,8 @@ export function createEuclidDrawer(labelTracker) {
     if (p.isFluid || p.overlayOnly || p.over || !o.collar || !o.collar.length) return;
     const bucketStep = (o.lod || 0) >= 0.25 ? 4 : 6, invLn2 = bucketStep / Math.LN2;
     // (the folding painter is to have the wallpapers' pictures; those of the ring, and of a rosette, are this canvas's for good)
-    const bucketIn = (map, w) => (plane ? bucketAsCard : bucketInMap)(map, w, invLn2, bucketStep);
+    let finer = 1;
+    const bucketIn = (map, w) => (plane ? bucketAsCard : bucketInMap)(map, w, invLn2, bucketStep, finer);
     let side = 0;                                                                 // (how much wider a band is with its dark edge, in parts of its width: paint-2d.js, sideInPiece)
     const emitBucketSeg = (map, prevEntry, prevEnd, a, ax, ay, bx, by, w) => {
       const entry = bucketIn(map, w);
@@ -893,9 +894,10 @@ export function createEuclidDrawer(labelTracker) {
       const got = o.collar[f];
       if (!got) continue;
       const strands = got.strands ? got : [got];
-      const at = collarPlaces(sc, byF, f);
+      const at = collarPlaces(sc, byF, f), isLit = litEntries(o.collar, selC).has(f);
       if (!at.length) continue;
 
+      finer = isLit ? LIT_FINER : 1;
       const tiers = collarTiers(got, strands, colors[f] || '#0072B2', viewFlipE);
 
       for (const poly of strands) {
@@ -1009,7 +1011,7 @@ export function createEuclidDrawer(labelTracker) {
         }
       }
 
-      paintCollarTiers(ctx, tiers.byCol, litEntries(o.collar, selC).has(f), edge, dark, !!got.fine, dark || !plane ? 0 : o.dpr || 1);
+      paintCollarTiers(ctx, tiers.byCol, isLit, edge, dark, !!got.fine, dark || !plane ? 0 : o.dpr || 1, plane ? p.ground : '');
     }
   }
 
@@ -1218,6 +1220,8 @@ export function createEuclidDrawer(labelTracker) {
   // ---- Cone & Corner Marks
   function paintCones(ctx, p) {
     const { o, G, chartId, W, H, cx, cy, Rpx, dark, ground, ink, isFluid, over, colors, selC, conesShown, glDrewCones, markStats } = p;
+    // (where something is chosen the marks are laid once more over the card's, as large as at zoom 1 and over the glow of that one. So they are here: under a mark that a zoom has made larger nobody would see the glow)
+    if (p.mag && (selC.size || p.selK.size)) { paintCones(ctx, { ...p, selC: NOBODY, selK: NOBODY }); paintCones(ctx, { ...p, mag: 0 }); return; }
     const big = o.mark || null;
     const ords = o.orders || null;
     const markFrames = o.frames || (o.commas && o.commas.frames) || null;

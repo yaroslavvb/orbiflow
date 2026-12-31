@@ -26,7 +26,7 @@ import { steppedPath } from './line-steps.js';
 import { calmMotion, density } from './browser.js';
 import { clamp01, mod, parseHexRgb, wrapTurn } from './gl-math.js';
 import { hexOfRgb } from './color-sym.js';
-import { TAU, strokeRim, strokeHole, strokeDeepRim, bothBeyond, strokeChosen, chosenLook, GLOW_WIDE, COMMA_ROUND_PX, roundKeep, noteSpan, paintFigures, FADE_LEVELS, fadeStops, EDGE_FLOOR, edgeInk, rimHalf, glowHalf, gapHalf, bandLeftOut, paintOver, paintPile, paintChosenBands, collarPlaces, recordMarkStat, ringStep, strideOf, marksByLook, fillMarks, paintLitApart, outlinesFirst, bucketAsCard, bucketInMap, tierMap, tierBody, collarTiers, layTiers, paintCollarTiers, projectPt2D, wayRound, runsBack, sideInPiece, shutAt, NONE } from './paint-2d.js';
+import { TAU, strokeRim, strokeHole, strokeDeepRim, bothBeyond, strokeChosen, chosenLook, GLOW_WIDE, COMMA_ROUND_PX, roundKeep, noteSpan, paintFigures, FADE_LEVELS, fadeStops, EDGE_FLOOR, edgeInk, rimHalf, glowHalf, gapHalf, bandLeftOut, paintOver, paintPile, paintChosenBands, collarPlaces, recordMarkStat, ringStep, strideOf, marksByLook, fillMarks, paintLitApart, outlinesFirst, bucketAsCard, LIT_FINER, bucketInMap, tierMap, tierBody, collarTiers, layTiers, paintCollarTiers, projectPt2D, wayRound, runsBack, sideInPiece, shutAt, NONE, NOBODY } from './paint-2d.js';
 import { TAG_NEAR_H, TAG_NEAR_E, TAG_IN, TAG_OUT, drawNames } from './copy-labels.js';
 import { isChosenLine, litEntries } from './scene-by-feature.js';
 import { shutterOn, rowsBy, cameBy, strokeBy, smearMarks, smearRings, strokeGlows, ringsPath, smearBadges, inkAt, GLOW_LIGHT } from './pane-shutter.js';
@@ -808,7 +808,8 @@ export function createDiscPaint2D() {
     const activeN = tileMode ? o.collar.length : n;
     const bucketStep = fastLod ? 4 : 6, invLn2 = bucketStep / Math.LN2;
     // (what lies over a print with a canvas of its own is this one's for good)
-    const bucketIn = (map, w) => (over ? bucketInMap : bucketAsCard)(map, w, invLn2, bucketStep);
+    let finer = 1;
+    const bucketIn = (map, w) => (over ? bucketInMap : bucketAsCard)(map, w, invLn2, bucketStep, finer), under = over || !lit.size ? '' : groundOf(p);
     const pathIn = (t, look, w) => (look === 'fill' ? tierBody(t) : bucketIn(tierMap(t, look), w).d);
     const levelGap = o.levelGap || 0, near = !o.sliding && isNearer(p.zoom, isUhp) ? density() : 0;
     // (the points a, a + s, ... below b of a strand, as the picture shows them at the copy with the frame TT: where
@@ -897,6 +898,7 @@ export function createDiscPaint2D() {
       const baseCol = o.colors[f % Math.max(1, o.colors.length)] || '#0072B2';
       const at = collarPlaces(tileMode ? null : sc, activeByF, f), ups = !tileMode && sc.ideal && sc.ideal.length && strands.some((s) => s && s.cuspE > 0) ? sc.ideal.filter((c) => c.f === f && c.X) : NONE;
       if (!at.length && !ups.length) continue;
+      finer = lit.has(f) ? LIT_FINER : 1;
       const tiers = collarTiers(got, strands, baseCol, viewFlipE), apart = toRim && strands.some(goesToRim) ? collarTiers(got, strands, baseCol, viewFlipE) : null;
       for (const poly of strands) {
         const m = poly ? poly.length : 0, open = !!(poly && poly.open);
@@ -1069,8 +1071,8 @@ export function createDiscPaint2D() {
           }
         }
       }
-      if (apart) { layTiers(tiers.byCol, apart.byCol); toRim.push([apart.byCol, lit.has(f), edge, dark, !!got.fine]); }
-      paintCollarTiers(ctx, tiers.byCol, lit.has(f), edge, dark, !!got.fine, dark || !o.folds ? 0 : dpr);
+      if (apart) { layTiers(tiers.byCol, apart.byCol); toRim.push([apart.byCol, lit.has(f), edge, dark, !!got.fine, 0, under]); }
+      paintCollarTiers(ctx, tiers.byCol, lit.has(f), edge, dark, !!got.fine, dark || !o.folds ? 0 : dpr, under);
     }
   }
 
@@ -1078,6 +1080,8 @@ export function createDiscPaint2D() {
   // (a cut is shown by the cone points it parts, not by a line: those on its carved side are drawn large, in their colour)
   function paintCones(ctx, p) {
     const { o, G, W, H, cx, cy, Rpx, scaleE, chart, uhpAngle, isUhp, isBand, isDisc, dark, ground, ink, isFluid, over, usedGL, isDomainGL, selC, conesShown, glDrewCones, hasRingOrder, markStats, pen = 1 } = p;
+    // (where a zoom has made the marks larger, what is chosen lies over them as it does over the card's: as large as at zoom 1, with its glow. Under such a mark nobody would see that)
+    if (pen !== 1 && !glDrewCones && selC.size) { paintCones(ctx, { ...p, selC: NOBODY }); paintCones(ctx, { ...p, pen: 1, glDrewCones: true }); return; }
     const big = o.mark || null;
     // Each is marked as crystallographers mark a point of its order: a lens for 2, a triangle for 3, a square ...
     // (marks.js; his note of Thu 3 Dec 2026: "use crystallographic symbols like in [Classification of Surfaces] to
@@ -1311,7 +1315,7 @@ export function createDiscPaint2D() {
     const lay = (pen, l) => { if (!flat) { traceHypLine(pen, l.n, p); return; } const [ax, ay, bx, by] = ends(l); pen.moveTo(ax, ay); pen.lineTo(bx, by); };
     if (!lines.length && !stretches.length) return;
     p.generatorStroke = true;
-    strokeBy(ctx, [(pen) => { for (const l of lines) lay(pen, l); for (const [a, b] of stretches) { pen.moveTo(cx + scaleE * a[0], cy - scaleE * a[1]); pen.lineTo(cx + scaleE * b[0], cy - scaleE * b[1]); } }], chosenLook(mirrorPen(false, markMost(p.W, p.H)), o.mirrorInk || mirrorInk(dark, p.isFluid), dark));
+    strokeBy(ctx, [(pen) => { for (const l of lines) lay(pen, l); for (const [a, b] of stretches) { pen.moveTo(cx + scaleE * a[0], cy - scaleE * a[1]); pen.lineTo(cx + scaleE * b[0], cy - scaleE * b[1]); } }], chosenLook(mirrorPen(false, markMost(p.W, p.H)), o.mirrorInk || mirrorInk(dark, p.isFluid), dark, p.pen));
     // (a glide's arrowheads, over its line as the card's strands have them. Those of the folding painter's picture lie in that)
     const its = p.glDrewLines ? [] : lines.filter((l) => flat && !l.mirror);
     if (!its.length) return;
