@@ -15,6 +15,7 @@ import { buildJets, carryJets, JET_INKS, jetNozzles, MAX_JETS, TC_MAX_JETS, TUNE
 import { countOf, shareAt } from '../src/jet-between.js';
 import { tcPillowAnew } from '../src/tc-kernel.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
+import { elsewhere } from './_other-browser.js';
 
 const model = (sig, change) => { const m = makeModel(parseSignature(sig)); change?.(m); return m; };
 const lay = (m) => { const d = buildFluidDomain(m); return { m, d, set: buildJets(m, d) }; };
@@ -228,6 +229,23 @@ test('a strip, a rosette and a wallpaper of one shape are filled like the others
     if (!x.d.frieze && !x.d.rosette) { const { most } = emptinessFlat(x); assert.ok(most < 0.9, `${sig}: the emptiest place is ${most.toFixed(2)} from a jet`); }
     // (in the strip that the fluid runs on, and in sight round a rosette's point)
     for (const { uv } of between(x)) assert.ok(x.d.frieze ? Math.abs(uv[1] - 0.5) * 2 * x.d.stripHalf < 1 : !x.d.rosette || Math.hypot(uv[0] - 0.5, uv[1] - 0.5) * x.d.e1[0] < 2.5, `${sig} at ${uv}`);
+  }
+});
+
+// (of two to eight spots that are images of one another the last digit of a sine chose one until Wed 30 Dec 2026, and another browser took another: src/jet-between.js, ALIKE. The jets of these eight blew another way on the surface there, and a kept flow of theirs was not found)
+test('where no slider moves the surface its nozzles stand at the same spots in every browser, and those of the eight that have equal ones to choose from where a Mac\'s Chrome had them', () => {
+  const at = ({ set }) => set.jets.map((j) => [j.name, ...[...(j.uv ?? j.p), ...(j.ahead ?? []), ...(j.left ?? [])].map((x) => Math.round(1e5 * x))]);
+  let n = 0;
+  for (const sig of SURFACES) {
+    const m = model(sig); if (m.kind === 'H' || (m.kind === 'E' && (!m.euclid || m.st.dim > 0))) continue;
+    const here = at(lay(m));
+    for (let s = 1; s <= 6; s++) assert.ok(elsewhere(6151 * s, () => at(laid(sig))).every(([name, ...xs], i) => name === here[i][0] && xs.every((x, k) => Math.abs(x - here[i][k + 1]) < 2 || Math.abs(Math.abs(x - here[i][k + 1]) - 1e5) < 2)), `${sig}: in another browser, ${s}`);
+    n++;
+  }
+  assert.ok(n > 55, `${n} surfaces`);
+  for (const [sig, ...want] of [['*632', 0.9375, 0.7708], ['*442', 0.6458, 0.2292], ['*333', 0.3542, 0.6458], ['4*2', 0.6458, 0.2708], ['3*3', 0.2708, 0.6458], ['ix', 0.4792, 0.8035], ['i*', 0.4792, 0.3549], ['ii', 0.4792, 0.4868, 0.5208, 0.8035]]) {
+    const got = between(laid(sig)).flatMap(({ uv }) => [...uv]);
+    assert.ok(got.length === want.length && got.every((x, i) => Math.abs(x - want[i]) < 1e-3), `${sig}: ${got.map((x) => x.toFixed(4))}`);
   }
 });
 

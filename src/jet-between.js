@@ -196,20 +196,20 @@ function frameOn({ kind, rosette }, p, k) {
 }
 
 /**
- * Which of the spots that are alike such a place is at, by its number among them, for the first place and the second; the first of them where nothing is said. On a wallpaper or in a strip with mirrors two to eight spots are images of one another and equally empty, and it matters which is taken: from each a nozzle
+ * Which of the spots that are alike the first such place is at, by its number among them; the first of them where nothing is said, and for the places after it. On a wallpaper or in a strip with mirrors two to eight spots are images of one another and equally empty, and it matters which is taken: from each a nozzle
  * blows the same way in the picture (frameOn), and so another way on the surface. Until Wed 30 Dec 2026 the last digit of their gaps had decided, which is another one in each browser, and where it fell otherwise the kept flow was not found (film-key.js). These are the ones that it gave in Chrome on a Mac, and with which those flows were solved.
  */
-const ALIKE = { ix: [2], '*ii': [1], '2*i': [1], '*22i': [1], '*632': [2, 2], '*442': [1, 3], '*333': [3], '4*2': [2], '3*3': [0, 1] };
+const ALIKE = { ix: 2, '*632': 2, '*442': 1, '*333': 3, '4*2': 2 };
 
 /**
  * The places of such a surface with nozzles at the points `taken`: the emptiest of its spots, then the emptiest with that filled, and so on, while the nearest nozzle is farther off than `limit`: { kind, J }. A place keeps half as far from its
  * own images as from the others: the emptiest spot is often on a mirror, or beside one, where the two would blow as one.
  */
 function placesByEmptiness(domain, taken, { nearest, ownGap }, limit) {
-  const spots = spotsOf(domain), alone = spots.map((p) => ownGap(domain, p)), told = ALIKE[domain.euclidKey] || [], out = [];
+  const spots = spotsOf(domain), alone = spots.map((p) => ownGap(domain, p)), out = [];
   let gaps = spots.map(nearest(domain, taken));
   while (out.length < MAX_RIGID) {
-    const free = gaps.map((gap, i) => (alone[i] > 0.5 * gap ? gap : 0)), most = Math.max(...free), alike = spots.flatMap((_, i) => (free[i] >= most * (1 - 1e-7) ? [i] : [])), at = alike[told[out.length] ?? 0];
+    const free = gaps.map((gap, i) => (alone[i] > 0.5 * gap ? gap : 0)), most = Math.max(...free), alike = spots.flatMap((_, i) => (free[i] >= most * (1 - 1e-7) ? [i] : [])), at = alike[out.length ? 0 : ALIKE[domain.euclidKey] ?? 0];
     if (!(free[at] > limit)) break;
     out.push({ kind: 'middle', J: frameOn(domain, spots[at], out.length) });
     const way = nearest(domain, [spots[at]]);
