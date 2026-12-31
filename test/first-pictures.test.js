@@ -312,6 +312,8 @@ test('nor are its dashed lines wider than the card has them where the copies are
     const { pen: [room, pen, lap, apart], arrow } = packMarks(flatMarksOf(S.m, buildFluidDomain(S.m)), G, { cssScale: G.scaleE / zoom, groundSrgb: [0, 0, 0], groundLin: [0, 0, 0] }), unitAt = (x, y) => (x > 0 && x < W && y > 0 && y < H ? screenScaleAt('E', G, x, y, G.scaleE) : 0);
     // (the way of each line of the group, for a dash is told by how many laps along its own its ends are)
     const ways = [...S.sc.lines.filter((l) => l.cross), ...S.sc.glides], view = S.m.st.view, off = ([a, b], l) => { const n = Math.hypot(...l.t), d = [a[0] - l.p[0], a[1] - l.p[1], b[0] - l.p[0], b[1] - l.p[1]]; return Math.max(Math.abs(d[0] * l.t[1] - d[1] * l.t[0]), Math.abs(d[2] * l.t[1] - d[3] * l.t[0])) / n; };
+    // (near by a line is thousands of px long: what is not in the picture, by a piece of 20 px, is not laid)
+    const out = pen + 21, beyond = strokes.filter(({ ink, row }) => ink === INK && (row.every(([x]) => x < -out) || row.every(([x]) => x > W + out) || row.every(([, y]) => y < -out) || row.every(([, y]) => y > H + out))); assert.equal(beyond.length, 0, `${said}: ${beyond.length} dashes beyond the picture`);
     let dashes = 0, whole = 0, heads = 0;
     for (const { row, width, ink } of strokes) if (ink === INK) for (let i = 1; i < row.length; i++) {
       const [a, b] = [row[i - 1], row[i]], long = Math.hypot(b[0] - a[0], b[1] - a[1]), k = unitAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), due = Math.min(pen, room * k), at = [a, b].map(([x, y]) => unprojectEuclid(G, x, y)?.z); if (!(due > 0.3) || !(long > 1) || !at[0] || !at[1]) continue;
