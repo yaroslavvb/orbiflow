@@ -90,6 +90,16 @@ test('so has one in Draw while something of the drawing moves, and under a drawi
     page().setMain('surface');
     await some(160);
     assert.doesNotMatch(await some(24), /\./, `${tell}: what it opens with has things that move`);
+    // (stopped, or asleep, it wears the sharp pictures of that moment. As it goes on again they go, or the shape would stand while its drawing moves)
+    const { motion, idleSleep } = page(), sharp = () => motion.coat().on;
+    for (const [what, stop, go] of [['stopped', () => page().setPrintPaused(true), () => page().setPrintPaused(false)], ['asleep', idleSleep.pause, idleSleep.wake]]) {
+      assert.equal(sharp(), false, `${tell}: as it moves it is read off one picture`);
+      stop(); await some(100);
+      assert.equal(sharp(), true, `${tell}, ${what}: it stands sharp`);
+      go(); await some(6);
+      assert.equal(sharp(), false, `${tell}, ${what} and gone on: it is read off the picture of now again`);
+      assert.doesNotMatch(await some(24), /\./, `${tell}, ${what} and gone on`);
+    }
     // (all of it away, and a stroke in its place, with no beads that run along it)
     page().setMain('pattern'); page().drawDo('clear'); page().drawDo('tool', 'pen');
     await some(30);
@@ -100,6 +110,21 @@ test('so has one in Draw while something of the drawing moves, and under a drawi
     page().setMain('surface');
     await some(200);
     assert.doesNotMatch(await some(40), /#/, `${tell}: nothing moves in it`);
+    // (what is undone goes from the shape at once, as it goes from the Pattern, and not when the sharp pictures are painted the next time)
+    const had = [];
+    page().drawDo('undo');
+    for (let i = 0; i < 90; i++) { await step(); had.push(sharp()); }
+    assert.deepEqual([had[2], had.at(-1)], [false, true], `${tell}: a stroke is undone, and then the shape is sharp again`);
+    // (and beside the scissors, where the small Pattern can be drawn on, the shape has a stroke as it grows, and not when it is done)
+    if (device !== 'pixel-10') {
+      page().setDecompose(true); await some(150);
+      assert.equal(sharp(), true, `${tell}: the shape beside the scissors stands sharp`);
+      const grows = [];
+      await step({ act: 'pointerdown', on: '#c2', type });
+      for (let i = 1; i <= 10; i++) { await step({ act: 'pointerslip', dx: 3 * i, dy: i, type }); grows.push(sharp()); }
+      await step({ act: 'pointerup', dx: 30, dy: 10, type });
+      assert.deepEqual(grows.slice(2), Array(8).fill(false), `${tell}: a stroke as it is drawn`);
+    }
     closePage();
   }
 });
