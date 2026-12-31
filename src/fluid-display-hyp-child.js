@@ -163,7 +163,7 @@ function askHypWindow(ctx, frame, M, hypPlan, parentGridH, lowTierH, hypWasActiv
   if (centerDetail) {
     const reach = discDetailRadius(G, wholeDpr, 1280);
     // (where a zoom rests such a window keeps the pane that it has: as ooo opens on his laptop it goes to .71 of the disc, and cut to its middle in one picture at one and a half times it left a ring of the pane to the piece's own ink, 2.9 px of the screen to a texel for 2.0, so that the middle had 1.5 for 1.7)
-    if (reach < wantHalfR) hypPlan.leaves = true;
+    if (reach < wantHalfR && (hypPlan.winMode || WIN_DISC) === WIN_DISC) hypPlan.leaves = true;
     wantHalfR = Math.min(wantHalfR, reach);
   }
   // At modest zoom on a dense screen the 1536² dye window can spend
