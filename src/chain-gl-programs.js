@@ -26,7 +26,7 @@ import { SHEET_FILL_VS, SHEET_FILL_FS, SHEET_LINE_VS, SHEET_LINE_FS } from './ch
 import { FLAT_SHEET_VS, FLAT_SHEET_FS } from './chain-gl-flat.js';
 import { programsOfScene } from './chain-gl-layers.js';
 import { theLinks } from './card-programs.js';
-import { drawFirst, nameOfTexts, turnsOf } from './first-draw.js';
+import { drawFirst, isInCrowd, nameOfTexts, turnsOf } from './first-draw.js';
 import { isAtHand } from './programs-ahead.js';
 import { QUAD_VS, SRGB_GLSL, compileProgramBatch } from './gl-utils.js';
 import { PIECE, isShutterElsewhere, likelyNext, moversOf, strandsShutter } from './plan-pane.js';
@@ -291,6 +291,7 @@ export function createStrandPrograms({ gl: contextOf, asyncCompile, corners, tak
       let sum = 0, again = 0;
       const isQuick = (it) => !!paintAgain && wanted.includes(keyOf(it)) && turns.isKnown(it.key, under.length ? sum + it.weight : 0, under.length ? again + it.weight : 0);
       for (let it = pick(isQuick); it; it = pick(isQuick)) { under.push(it); if (turns.isMet(it.key)) again += it.weight; else sum += it.weight; }
+      if (!under.length && laterDraws.some(isFirst) && isInCrowd()) return true;
       if (!under.length) under.push(...[pick(isFirst)].filter(Boolean));
       if (under.length) { if (!paintAgain?.(underPicture)) onReady(); return true; }
     }

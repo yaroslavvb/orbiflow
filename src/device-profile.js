@@ -457,6 +457,11 @@ export const DETECTORS_PART = Object.freeze([
   }),
 ]);
 
+/**
+ * Does every browser here have its programs made by Metal's compiler? So it is on a Mac, an iPad and an iPhone, and that one works beside the graphics card's line (card-programs.js): a stranger's first page knows it from its first program on. (Node has a name for its machine too, and no browser's maker.)
+ */
+export const linksBeside = (nav = globalThis.navigator) => /^(?:Mac|iP)/.test(nav?.platform ?? '') && !!nav.vendor;
+
 /** Refine a coarse telemetry device model using viewport/screen dimensions (iPad Pro 12.9/13). */
 export function inferDeviceModelHint({ model = '', w = 0, h = 0, scrMax = 0 } = {}) {
   const vpMax = Math.max(w, h);

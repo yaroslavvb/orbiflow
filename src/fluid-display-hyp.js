@@ -1,6 +1,6 @@
 // fluid-display-hyp.js — a frame of the fluid on a hyperbolic surface: the fine window (fluid-display-hyp-child.js), then
-// the picture, from the places kept for one that stands still (fluid-display-hyp-uv.js), or folded, and exposed over the
-// step it made (fluid-display-hyp-shut.js).
+// the picture: sharp, from the places kept for it (fluid-display-hyp-uv.js), or exposed over the step it made
+// (fluid-display-hyp-shut.js).
 
 import { flag } from './flags.js';
 import { MAX_FLUID_WALLS } from './fluid-shaders-sim.js';
@@ -14,7 +14,7 @@ import { showTurnFilm, isChildActiveNow } from './fluid-display-child.js';
 import { keepStaticUv } from './fluid-display-hyp-uv.js';
 import { shockForceSyncNow, sceneFboOf, beginTwoDBloomScene } from './fluid-display-scene.js';
 import { setMipFilter, prepareLinMip } from './fluid-display-mip.js';
-import { bindCommonDisplayHUniforms, drawHypPicture, prepareDeepSlide } from './fluid-display-hyp-shut.js';
+import { bindCommonDisplayHUniforms, drawHypPicture, planHypPicture, prepareDeepSlide, tellSharp } from './fluid-display-hyp-shut.js';
 import { setFidelityOut } from './fluid-display-metrics.js';
 import { UHP_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
 import { isStripGeom } from './strip-chart.js';
@@ -28,14 +28,14 @@ import { sheetsOf } from './tc-inks.js';
  *   meshMode, meshR, meshYMax, drawVerts      the mesh the picture is drawn on
  *   hypChildOn    the fine window is shown                         mainOutFbo    where the frame is painted (null: the canvas)
  *   hasCusps, showCusps         the piece has inks of its cusps' own, and this frame shows them
- *   canCacheUv, needCuspUv      the places of a picture that stands still can be kept, and with the cusps' beside them
- *   byPlaces      it is drawn from those: it stands, or cannot be drawn otherwise yet
+ *   isSmeared, isSharp, filter  it is exposed by the shutter's passes; it is drawn sharp, and with which filter then (planHypPicture)
+ *   canCacheUv, needCuspUv      the places of a sharp picture can be kept, and with the cusps' beside them
  *   shownDyeFbo, linMipObjH     the ink that is shown, and the small picture of its light, or null
  *   didMip        coarser copies of the one or the other are read
  */
 const hypFrame = {
   M: I3, wallCount: 0, isUhp: false, meshMode: 0, meshR: 0, meshYMax: 0, drawVerts: 0,
-  hypChildOn: false, mainOutFbo: null, hasCusps: false, showCusps: false, canCacheUv: false, needCuspUv: false, byPlaces: false,
+  hypChildOn: false, mainOutFbo: null, hasCusps: false, showCusps: false, isSmeared: false, isSharp: true, filter: 0, canCacheUv: false, needCuspUv: false,
   shownDyeFbo: null, linMipObjH: null, didMip: false,
 };
 
@@ -96,22 +96,23 @@ function mipHypDye(ctx, frame, F) {
   if (F.didMip && F.showCusps) ctx.cuspGL.displayMip(setMipFilter, true);
 }
 
-// The picture, from the places kept for it where it stands still and they are good.
+// The picture, from the places kept for it where it is sharp and they are good.
 function paintHypPicture(ctx, frame, F) {
-  const { wPx, hPx, useBilinear } = frame;
+  const { wPx, hPx } = frame;
   const { gl, uvCache } = ctx;
   prepareDeepSlide(ctx, frame);
   try {
-    if (F.byPlaces && F.canCacheUv && uvCache.valid && uvCache.fbo && uvCache.fbo.isCusp === F.needCuspUv) {
+    if (F.isSharp && F.canCacheUv && uvCache.valid && uvCache.fbo && uvCache.cusps === F.needCuspUv) {
       frame.uhpPeriod = uvCache.uhpPeriod;
       const displayCachedHP = ctx.displayCachedHP, u = displayCachedHP.u;
       gl.useProgram(displayCachedHP.prog);
-      bindCommonDisplayHUniforms(ctx, frame, F, u, wPx, hPx, useBilinear, F.needCuspUv);
+      bindCommonDisplayHUniforms(ctx, frame, F, u, wPx, hPx, F.filter, F.needCuspUv);
       bindHypChildDisplay(ctx, frame, u, F.hypChildOn, 0, 0, false);
       bindInks(gl, u, ctx.currentDomain.colorSym || null, null);
       gl.uniform1i(u.uDisplayUv, uvCache.fbo.attach(5));
       gl.bindVertexArray(ctx.emptyVao);
       gl.drawArrays(gl.TRIANGLES, 0, F.drawVerts);
+      tellSharp(ctx, frame, F);
     } else {
       drawHypPicture(ctx, frame, F);
     }
@@ -179,6 +180,7 @@ export function renderHyperbolicBranch(ctx, frame, out) {
   F.drawVerts = whole ? 3 : (isUhp ? 6 : 30);
   if (F.meshMode === 1) out.box = roundBox(frame, Rpx + 3.0 / curDpr);
 
+  planHypPicture(ctx, frame, F);
   keepStaticUv(ctx, frame, F);
   const hypZoomGLPre = ctx.hypZoomGL;
   const hPreBlend = (hypChildOn && hypZoomGLPre && hypZoomGLPre.isActive())

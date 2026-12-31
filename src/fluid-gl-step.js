@@ -247,9 +247,10 @@ function solveFlow(ctx, stepOpts, tuning) {
   const holdDt = (stepOpts && Number.isFinite(stepOpts.holdDt)) ? stepOpts.holdDt : dt2D;
   if (!S.velOnly && ctx.holdStep?.(holdDt)) { ctx.setPassState(); runSyncVel(ctx); }
   let u;
-  // (a fluid with no swirl added need not know where it turns)
-  if (tuning.curl > 0) {
-    u = prep2D(ctx, ctx.curlP, SIM_RES);
+  // (a fluid with no swirl added need not know where it turns. And one that is put on after such a one, in the first moments of a visit, goes on without its swirl until the program for it is there: fluid-gl-first.js)
+  const swirl = tuning.curl > 0 ? ctx.curlP : null;
+  if (swirl) {
+    u = prep2D(ctx, swirl, SIM_RES);
     gl.uniform1i(u.uVelocity, velFbo.read.attach(0));
     ctx.blitPiece(curlFbo.fbo, SIM_RES);
   }
@@ -258,7 +259,7 @@ function solveFlow(ctx, stepOpts, tuning) {
   gl.uniform1i(u.uVelocity, velFbo.read.attach(0));
   gl.uniform1i(u.uCurl, curlFbo.attach(1));
   bindFuseFold(gl, u, 'uFoldSim', foldSimFbo, 2, fuse);
-  gl.uniform1f(u.uCurlStrength, tuning.curl);
+  gl.uniform1f(u.uCurlStrength, swirl ? tuning.curl : 0);
   const effVelSmooth = tuning.velSmooth > 1e-4
     ? Math.min(0.25, 1 - Math.pow(1 - Math.min(0.25, tuning.velSmooth), dt2D * 60.0))
     : 0;

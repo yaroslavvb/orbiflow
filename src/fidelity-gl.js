@@ -5,7 +5,7 @@ import { compileProgramBatch, stageProgramSpec, stageProgramSpecs, finalizeStage
 import { LOOK_BYTES, PICTURE_COUNT, PICTURE_BYTES } from './jet-motion.js';
 import { BAND_MAX, bandBytes } from './jet-bands.js';
 import { programsAhead } from './programs-ahead.js';
-import { drawFirst, isAtFirstDraw } from './first-draw.js';
+import { drawFirst, isAtFirstDraw, mayDrawFirst, nameOfTexts, turnsOf } from './first-draw.js';
 
 export const CADENCE_BURST_LEN = 12;
 
@@ -165,6 +165,10 @@ export function createFidelityGL({
   let cadenceMeta = [], cadenceEpoch = 0;
   let tcPending = null;
   let tcInk; // undefined until first requested, null if unsupported on this context
+  // (in the page the first draw with either of those two comes in the look that needs it. May it be made now, or was it? And once it was, whoever else has one to make hears that the card is at it)
+  const drawnWith = new Set(), nameOf = (fs) => `${nameOfTexts(QUAD_VS, fs)}look`;
+  const mayLook = (g, fs) => !asyncCompile || drawnWith.has(fs) || mayDrawFirst(turnsOf(g).isMet(nameOf(fs)));
+  function lookedWith(g, fs) { if (asyncCompile && !drawnWith.has(fs)) { drawnWith.add(fs); turnsOf(g).sent(nameOf(fs)); } }
   let dyeScale = null, dyeStand = null, dyeBytes = null;
   const dyeSlots = [], dyePending = [];
   let strip = null;
@@ -207,6 +211,7 @@ export function createFidelityGL({
       try { g.deleteBuffer(s.pbo); } catch {}
     }
     cadencePending.length = cadenceSlots.length = cadenceMeta.length = 0;
+    drawnWith.clear();
     strip = null;
     dyeScale = dyeStand = dyeBytes = null;
     for (const slot of slots) {
@@ -540,7 +545,7 @@ export function createFidelityGL({
       if (sequence || !(tcPoints instanceof Float32Array) || tcPoints.length !== TC_ROWS * BLK_SIZE * 2
         || typeof request.receive !== 'function' || !(wPx > 0 && hPx > 0)) return false;
       if (tcInk === undefined) tcInk = makeTcInk(g);
-      if (!tcInk) return false;
+      if (!tcInk || !mayLook(g, TC_INK_FS)) return false;
     } else if (!sequence && request.pitch > 0 && tcInk === undefined && !tcPending) {
       // A fixed Jets view already measures a pair of patches. Start the
       // optional Time + Color link here so changing an offset needs no
@@ -608,6 +613,7 @@ export function createFidelityGL({
     }
     g.bindFramebuffer(g.FRAMEBUFFER, null);
     g.viewport(0, 0, wPx, hPx); g.bindVertexArray(null); g.useProgram(null);
+    if (sparse) lookedWith(g, TC_INK_FS);
     if (!read || !s.sync) return false;
     if (request.flush && typeof g.flush === 'function') g.flush();
     s.receive = request.receive; s.epoch = getEpoch();
@@ -671,7 +677,7 @@ export function createFidelityGL({
 
   function ensureCadence(g) {
     if (cadenceFailed) return false;
-    if (cadenceProg && cadenceTarget) return true;
+    if (cadenceProg && cadenceTarget) return mayLook(g, CADENCE_FS);
     const prevFbo = safeGetParam(g, g.FRAMEBUFFER_BINDING);
     const prevTex = safeGetParam(g, g.TEXTURE_BINDING_2D);
     try {
@@ -695,7 +701,7 @@ export function createFidelityGL({
       }
       if (!cadenceTarget) cadenceTarget = makeTexFbo(g, CADENCE_BURST_LEN, 1);
       if (!cadenceTarget) { cadenceFailed = true; return false; }
-      return true;
+      return mayLook(g, CADENCE_FS);
     } catch {
       cleanupStagedPrograms(g, cadencePrograms);
       cadencePrograms = null; cadenceFailed = true;
@@ -729,6 +735,7 @@ export function createFidelityGL({
     if (cadLocAspect !== null) g.uniform1f(cadLocAspect, info.curAspect);
     tellMask(g, cadLocDiscMask, cadLocAside, info.curDiscMask, info.middleWent);
     g.drawArrays(g.TRIANGLES, 0, 3);
+    lookedWith(g, CADENCE_FS);
     cadenceMeta.push({
       t: info.capturedAt, dtMs: info.dtMs, moving: info.moving, zooming: info.zooming, paused: info.paused,
       speedPx: info.speedPx, childActive: info.childActive, childBlend: info.childBlend,

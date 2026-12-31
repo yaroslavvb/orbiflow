@@ -56,8 +56,8 @@ export function createPageFluid({ page, ask: { renderChart }, parts, dom: { $, s
     /** And within how much of the picture's disc it reads that: 1, anywhere. */
     getWornWithin: () => parts.loop?.torusPrint?.inkWithin?.() ?? 1,
     isDecomposing: () => page.layout.decomposing,
-    // (is a hand where one press asks for programs that no picture has had need of: fluid-gl-compile.js, mayComeAhead)
-    handNear: (what) => (what === 'sliders' ? page.layout.decomposing : what === 'views' || what === 'figure' ? !!parts.copies?.isNear(what) : what === 'else' ? isElsewhere() : isChoosing()),
+    // (is a hand where one press asks for programs that no picture has had need of: fluid-gl-compile.js, mayComeAhead. And 'worn': is the Surface in sight, whose figure may ask for a finer ink in the first picture of all)
+    handNear: (what) => (what === 'sliders' ? page.layout.decomposing : what === 'worn' ? parts.layout.shown3() : what === 'views' || what === 'figure' || what === 'piece' ? !!parts.copies?.isNear(what) : what === 'else' ? isElsewhere() : isChoosing()),
     getDisc: () => parts.disc,
     getClocksView: () => parts.copies?.clocksView,
     hitAt: (p, unit) => parts.pick.hitAt(p, unit),

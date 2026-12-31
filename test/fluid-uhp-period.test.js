@@ -137,11 +137,18 @@ test('The UV bake and moving Jets display receive the same period and drop it af
     const measured = fluid.getFidelityMetrics().uhpFold;
     assert.equal(measured.periodPx, period);
     assert.equal(measured.left + measured.right + measured.unknown, 0);
-    const moving = { ...args, before: picToDom, open: 1, taps: 4 };
-    assert.equal(fluid.render(moving), true);
-    assert.equal(events.uniformsByTag.get('DISPLAY_H_FAST_FS').uUhpPeriod, period);
-    assert.equal(fluid.render({ ...moving, uhpAngle: angle + 1e-6 }), true);
-    assert.equal(events.uniformsByTag.get('DISPLAY_H_FAST_FS').uUhpPeriod, 0);
+    // (one that goes no way that would be seen is drawn sharp, from places of its own; and the shutter's sharp picture is folded by the display's program)
+    const slow = { ...args, before: picToDom, open: 1, taps: 4 }, bakes = () => events.drawsByTag.get('BAKE_DISPLAY_UV_FS'), was = bakes(), along = mul(rot(-angle), mul(uhpTranslate(0.05), rot(angle)));
+    assert.equal(fluid.render(slow), true);
+    assert.deepEqual([bakes() - was, events.uniformsByTag.get('BAKE_DISPLAY_UV_FS').uUhpPeriod, events.drawsByTag.get('DISPLAY_H_FAST_FS')], [1, period, undefined]);
+    // (and says to the meter that it was exposed at one moment, where the page had asked for four)
+    const { total, effective, passes } = fluid.stats().flowTaps;
+    assert.deepEqual([total, effective, passes, fluid.stats().shut.taps], [1, 1, 1, 4]);
+    assert.equal(fluid.render({ ...slow, before: { kind: 'H', M: mul(M, along) } }), true);
+    assert.equal(events.drawsByTag.get('DISPLAY_H_FAST_FS'), 1);
+    assert.ok(Math.abs(events.uniformsByTag.get('DISPLAY_H_FAST_FS').uUhpPeriod - period) < 1e-6 * period);
+    assert.equal(fluid.render({ ...slow, uhpAngle: angle + 1e-6 }), true);
+    assert.equal(events.uniformsByTag.get('BAKE_DISPLAY_UV_FS').uUhpPeriod, 0);
     const direct = fluid.getFidelityMetrics().uhpFold;
     assert.equal(direct.periodPx, 0);
     assert.ok(direct.left && direct.right, 'a turn can exhaust the direct fold on either edge');

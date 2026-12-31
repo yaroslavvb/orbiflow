@@ -7,6 +7,8 @@
 //   ask(what, question)    asks it now, and keeps account of the wait (`what`: a word of the telemetry's)
 //   early(question)        one that can wait is asked as the next picture begins: nothing of that has been given to the card, and what it had of the last is done. Where no picture comes, a little later. Each function once
 //   isPlaying()            do pictures come one after another, on which something is drawn?
+//   hasBegun()             has there been one?
+//   isResting()            has no loop of the page had a picture for so long that nobody would see one stand? (Also one that is painted on a 2D canvas: the Clocks run there until their painter comes)
 //   isFree()               would one be answered at once? Where nothing has been given to the card since a picture began last, or since it was seen to be through, or no picture has begun for a while (isClear); and where the card is at nothing long (holdWhile)
 //   takeWaits()            the longest that the page stood for since this was asked last, for the telemetry: { what, at, ms }, the first of them first. at: ms after the first picture of the visit; before that, less than nothing
 //
@@ -42,6 +44,8 @@ export function createCardLine({ now = nowMs, later = (fn, ms) => setTimeout(fn,
   return {
     isFree, isClear,
     isPlaying: () => now() - drewAt < STILL_MS,
+    hasBegun: () => !Number.isNaN(firstAt),
+    isResting: () => now() - beganAt > REST_MS / 2,
     ask(what, question) {
       const at = now();
       try { return question(); } finally { note(what, at, now() - at); }
