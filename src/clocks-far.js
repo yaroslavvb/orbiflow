@@ -12,7 +12,7 @@ import { smoothRun, turnTo } from './clocks-outline.js';
 
 const TAU = 2 * Math.PI;
 const ARC = 0.3;    // a way is cut into curves for a canvas every so far round the far point, radians
-const ROW = 1 / 16;  // the mesh lays a stretch of the band in rows so long at the most, by the band's own length
+const ROW = 1 / 16; // the mesh lays a stretch of the band in rows so long at the most, by the band's own length
 const a = [0, 0, 0], b = [0, 0, 0], A = [0, 0], B = [0, 0], mid = [0, 0], end = [0, 0];   // (one way's, from the place a of the ball to the place b, and where the map has them)
 
 /** From how far round on a step of the outline is laid so (a scroll of a few px has a few long steps). */
@@ -128,7 +128,7 @@ function on(C, w, isLine) {
   a[0] = b[0]; a[1] = b[1]; a[2] = b[2];
 }
 
-/** The stretches of the ladder from the rung lo to the rung hi that are laid alike: plain(from, to) and round(from, to), that no longer than so many rungs. */
+/** The stretches of the ladder from the rung lo to the rung hi that are laid alike: plain(from, to), and round(from, to), the latter no longer than so many rungs. */
 function alike(how, lo, hi, rungs, plain, round) {
   for (let k = lo, to; k < hi; k = to) {
     for (to = k + 1; to < hi && how[to] === how[k] && (how[k] !== 1 || to % rungs); ) to++;
