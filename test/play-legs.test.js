@@ -607,10 +607,13 @@ test('the page tells Play of the print in front: the Jets by the flower at the p
     // (the clock is at 7, the round at 6: the pebble of the third corner falls at 2 of it, and at 3 of the clock)
     for (const id of ['k0', 'k1', 'k2']) { const { every, at } = getTact().bloomAt(point(id), null); assert.equal(every, 5); assert.ok([0, 1, 2].some((t0) => Math.abs(at - (1 + t0 + 0.25)) < 1e-9), `${id}: ${at}`); }
     // (the Waves: the whole field goes by one clock, and a copy is as much behind as its value says, whatever stands there. One set as long as a hand is at their sliders, and that is what Play keeps its legs by)
-    kind = 'fields'; jets = { fields: true, period: TC_PERIOD, tc, jets: [], wells: [] };
+    kind = 'fields'; jets = { fields: true, period: TC_PERIOD, beat: TC_PERIOD, tc, piece: { beats: 1 }, jets: [], wells: [] };
     for (const id of ['k0', 'k1', 'k2']) for (const v of tc.vals) assert.deepEqual(getTact().bloomAt(point(id), v), { every: TC_PERIOD, at: (TC_PERIOD * v.t) / tc.m }, `${id}, ${JSON.stringify(v)}`);
     assert.deepEqual([getTact().now, getTact().beats, tactMark() === jets], [7, 1, true]);
-    jets = { ...jets, tc: null }; assert.deepEqual(getTact().bloomAt(point('k0'), null), { every: TC_PERIOD, at: 0 });
+    // (and where a beat hands every color on to the next, the picture is what it was a beat ago with its colors moved on: a copy is due every beat, and behind by its own share of the whole period, in beats)
+    jets = { ...jets, period: 3 * TC_PERIOD, tc: { ...tc, m: 6 }, piece: { beats: 3 } };
+    assert.deepEqual([0, 1, 2, 3, 5].map((t) => getTact().bloomAt(point('k0'), { t })), [0, 3, 0, 3, 3].map((at) => ({ every: TC_PERIOD, at })));
+    jets = { ...jets, period: TC_PERIOD, tc: null, piece: { beats: 1 } }; assert.deepEqual(getTact().bloomAt(point('k0'), null), { every: TC_PERIOD, at: 0 });
     kind = 'chain'; assert.equal(getTact(), null);
     jets = null; kind = 'jets'; assert.equal(getTact().bloomAt(point('k0'), null), null);
   } finally { setJetLook(was); }

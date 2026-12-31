@@ -7,7 +7,7 @@
 import { invIso, mul3, toColMajor3 } from './gl-math.js';
 import { FIELD_FS, FIELD_INKS } from './field-shaders.js';
 import { createField } from './field-gl.js';
-import { evenTone } from './fields.js';
+import { evenTone, manyOf } from './fields.js';
 import { tcLocate, tcViewInto } from './tc-kernel.js';
 import { picToPieceRaw } from './fluid-domain.js';
 import { wavesPixels, wavesSteps } from './plan-waves.js';
@@ -27,7 +27,7 @@ function kindOf({ tc, piece, model }, { M }) {
 }
 
 function fieldOn(gl) {
-  const field = createField(gl), tones = new Float32Array(3 * FIELD_INKS), mat = new Float32Array(9);
+  const field = createField(gl), tones = new Float32Array(3 * FIELD_INKS), beats = new Float32Array(2 * FIELD_INKS), mat = new Float32Array(9);
   return {
     rows: [], bind() {},
     wants: field.wants, take: field.have, isForming: field.isForming, told: field.told, read: field.read,
@@ -38,9 +38,9 @@ function fieldOn(gl) {
       gl.uniform1i(u.uLook, look); gl.uniform1f(u.uWave, wave); gl.uniform2f(u.uPhase, Math.cos(phase), Math.sin(phase));
       gl.uniform3fv(u.uEven, evenTone(set, dark)); gl.uniform1f(u.uPiece, P.size);
       gl.uniform1i(u.uInks, set.K); gl.uniform1i(u.uWays, set.seen); gl.uniform1i(u.uBacks, set.seen / set.sides); gl.uniform1i(u.uUsed, set.used); gl.uniform1i(u.uFrom, kindOf(set, picToDom));
-      for (let i = 0; i < FIELD_INKS; i++) tones.set(inks[i % inks.length].a, 3 * i);
-      gl.uniform3fv(u.uTone, tones);
-      gl.uniform1f(u.uGoldless, set.K > 3 ? 1 : 0); gl.uniform2f(u.uExtra, extra?.[0] ?? 0, extra?.[1] ?? 0);
+      for (let i = 0; i < FIELD_INKS; i++) { tones.set(inks[i % inks.length].a, 3 * i); beats.set([Math.cos((2 * Math.PI * i) / P.beats), -Math.sin((2 * Math.PI * i) / P.beats)], 2 * i); }
+      gl.uniform3fv(u.uTone, tones); gl.uniform2fv(u.uBeats, beats); gl.uniform3i(u.uFamilies, set.families, P.beats, P.step);
+      gl.uniform1f(u.uGoldless, P.of > 3 ? 1 : 0); gl.uniform2f(u.uExtra, extra?.[0] ?? 0, extra?.[1] ?? 0);
       if (P.kind === 'E') { gl.uniform2f(u.uMiddle, P.at[0], P.at[1]); gl.uniform2f(u.uAxes, Math.cos(P.turn), Math.sin(P.turn)); gl.uniform3f(u.uRim, P.rim?.x ?? 0, P.rim?.y ?? 0, P.rim?.r ?? 0); }
       if (P.kind === 'S') { gl.uniform3fv(u.uOwn, P.own); gl.uniformMatrix3fv(u.uIntoPiece, false, toColMajor3(P.In, mat)); }
       return { count: set.K };
@@ -48,12 +48,15 @@ function fieldOn(gl) {
   };
 }
 
-/** How many bits of `used` are set: so many fields a pixel reads. */
-const fieldsOf = (bits) => { let n = 0; for (let b = bits; b; b &= b - 1) n++; return n; };
+/**
+ * How many fields a pixel reads: the bits of `used`. Where a beat moves the colors on the Pool tells the light of each of them for every beat, and from the third on that is as much as a third of a field more: with eight colors over mirrors four
+ * waters were as dear as twelve.
+ */
+const costOf = ({ used, look, piece: { beats } }) => manyOf(used) * (look === 4 ? 1 + 0.35 * Math.max(0, beats - 2) : 1);
 
 const WAVES = {
   context: 'fields', css: 'fields-gl', label: 'fields-gl', word: 'waves', title: 'The Waves',
-  sources: FIELD_FS, takes: (set) => !!set.fields, ground: ({ set }) => set.piece, part: fieldOn, most: ({ dev, set }) => wavesPixels(dev, fieldsOf(set.used)), told: (part) => part?.told() ?? {},
+  sources: FIELD_FS, takes: (set) => !!set.fields, ground: ({ set }) => set.piece, part: fieldOn, most: ({ dev, set }) => wavesPixels(dev, costOf(set)), told: (part) => part?.told() ?? {},
 };
 /** The Waves' own renderer (pixel-print.js). */
 export const createFieldsGL = (overlayCanvas, opts = {}) => createPixelPrint(overlayCanvas, opts, WAVES);

@@ -71,27 +71,33 @@ test('then the first draws that another print or chart would wait for, one at a 
   assert.deepEqual(p.to(16000), ['pane globe draw3 draw2 draw1 pane lee draw1', 0]);
 });
 
-// (the Waves have a drawing context and programs of their own, and are a line of the long list alone: Wed 30 Dec 2026. Made at the first rest of each visit they were eight programs more of every one, and the budget of each view that rests was over)
-test('the Waves\' programs are made once the long list is open, behind all else, as the page rests and under a picture that moves; and never for a visit that does not come that way', (t) => {
+// (the Waves have a drawing context and programs of their own. Made at the first rest of each visit they were eight programs more of every one, and the budget of each view that rests was over, Wed 30 Dec 2026. They came to the short list a day later)
+test('the Waves\' programs are made once the list is open, in either form, behind all else, as the page rests and under a picture that moves; and never for a visit that does not come that way', (t) => {
   const p = page(t);
   Object.assign(p.is, { waves: 2, left: 1 }); p.draw();
   assert.deepEqual(p.to(3000), ['pane globe draw1', 0], 'not at a rest');
-  p.is.list = 'prints'; p.hand('print-menu', 'pointerenter');
-  assert.deepEqual(p.to(4000), ['pane globe draw1', 0], 'nor for the short list');
-  p.is.list = 'prints, all'; p.copies.onWholeList();
-  assert.deepEqual(p.to(5000), ['pane globe draw1 wavesS2 wavesS1', 0], 'as it opens under a finger that held the key');
-  p.disc.kind = 'H'; p.disc.chart = 'disc'; p.is.waves = 1; p.draw();
+  p.hand('print-pick', 'pointerenter');
+  assert.deepEqual(p.to(4000), ['pane globe draw1', 0], 'nor for a hand at the key of the list');
+  p.is.list = 'prints'; p.copies.onList();
+  assert.deepEqual(p.to(5000), ['pane globe draw1 wavesS2 wavesS1', 0], 'as it opens under a press');
+  p.is.list = 'prints, all'; p.disc.kind = 'H'; p.disc.chart = 'disc'; p.is.waves = 1; p.draw();
   assert.match(p.to(8000)[0], / wavesH1$/, 'a surface of another geometry has another program');
   t.mock.restoreAll();
   // (under the running Jets, which never rest)
   const q = page(t);
-  Object.assign(q.is, { moves: true, fluid: true, waves: 2, list: 'prints' });
+  Object.assign(q.is, { moves: true, fluid: true, waves: 2 });
   q.hand('print-pick', 'pointerenter');
   assert.equal(q.runTo(2000), 'pane globe', 'they are two presses from here');
-  q.is.list = 'prints, all';
+  q.is.list = 'prints';
   assert.equal(q.runTo(2500), 'pane globe', 'and nobody looks for them');
   q.hand('print-menu', 'pointerenter');
-  assert.equal(q.runTo(3000), 'pane globe wavesS2 wavesS1', 'as the hand comes into the long list');
+  assert.equal(q.runTo(3000), 'pane globe wavesS2 wavesS1', 'as the hand comes into the list');
+  t.mock.restoreAll();
+  // (and after a drag, by which the pane has a look at its first draws before it again, and finds none: no turn came after that one, and the list stood open with nothing made. A reader's find, Thu 31 Dec 2026)
+  const r = page(t);
+  r.is.left = 1; r.draw(); r.to(3000); r.is.left = 1; r.draw();
+  Object.assign(r.is, { left: 0, waves: 2, list: 'prints' }); r.copies.onList();
+  assert.deepEqual(r.to(6000), ['pane globe draw1 wavesS2 wavesS1', 0]);
   t.mock.restoreAll();
 });
 test('… and not for a surface that has no Waves, nor where the browser has no room for every painter\'s context: there the press opens it', (t) => {
@@ -106,7 +112,7 @@ test('… and not for a surface that has no Waves, nor where the browser has no 
   t.after(() => { if (was) Object.defineProperty(globalThis, 'navigator', was); else delete globalThis.navigator; });
   assert.equal(roomsNow().most < 8, true, 'Chrome on Android keeps eight');
   const q = page(t);
-  q.is.waves = 1; q.is.list = 'prints, all'; q.draw(); q.copies.onWholeList();
+  q.is.waves = 1; q.is.list = 'prints, all'; q.draw(); q.copies.onList();
   assert.deepEqual(q.to(4000), ['pane globe', 0]);
 });
 

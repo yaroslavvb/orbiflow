@@ -6,18 +6,19 @@ import { MENU_IDS, SHORT_IDS, shortIdsWith, menuIdsOn } from '../helpers/print-m
 // under the Clocks: "the extra JETS controls should only appear on long press. On the regular press, I just have the jets,
 // scrolls. Actually, maybe just jets, clocks, weave, and fan." And 12:14 (n-1222-121435): "rename the fan to Quotient." It goes
 // on from Sun 20 Dec, 11:41 ("hide the less-used patterns behind the long press"), whose short list had the Scrolls too, and
-// under them the viscosity, the wells and Turbulence. What a surface of each kind has, by each way of opening the list, is
+// under them the viscosity, the wells and Turbulence. The Waves came to the four on Thu 31 Dec: "Yes, add it to the short list of layers as well". What a surface of each kind has, by each way of opening the list, is
 // asked in test/print-list-forms.test.js; here, what is in sight at each of his screens, and by his hands.
-section('his notes of Tue 22 Dec 2026, 11:56 and 12:14 ("the extra JETS controls should only appear on long press ... just jets, clocks, weave, and fan"; "rename the fan to Quotient"): a press on the key of the prints is the short list, Jets, Clocks, Weave and Quotient with the print in front, and nothing under it; a hold is every print, with what the print has to set', async () => {
+section('his notes of Tue 22 Dec 2026, 11:56 and 12:14 ("the extra JETS controls should only appear on long press ... just jets, clocks, weave, and fan"; "rename the fan to Quotient"): a press on the key of the prints is the short list, Jets, Waves, Clocks, Weave and Quotient with the print in front, and nothing under it; a hold is every print, with what the print has to set', async () => {
   const err0 = errors.length;
   /** What is in sight of the list: its lines and settings, how large a line is, and whether all of it is in the window (or scrolls). */
   const read = (pg) => pg.evaluate(() => {
     const m = document.getElementById('print-menu'), seen = (el) => !!el && el.checkVisibility({ visibilityProperty: true }) && el.getBoundingClientRect().height > 1, b = m.getBoundingClientRect();
-    const lines = [...m.querySelectorAll('.print-opt')].filter(seen), box = lines.map((l) => l.getBoundingClientRect());
+    const lines = [...m.querySelectorAll('.print-opt')].filter(seen), box = lines.map((l) => l.getBoundingClientRect()), rows = Object.values(Object.groupBy(box, (r) => Math.round(r.top))), wide = rows.map((l) => Math.max(...l.map((r) => r.right)) - Math.min(...l.map((r) => r.left)));
     return {
       open: seen(m), ids: lines.map((l) => l.dataset.print).join(), names: lines.map((l) => l.querySelector('.print-name').textContent.trim()).join(), ticked: lines.filter((l) => l.getAttribute('aria-checked') === 'true').map((l) => l.dataset.print).join(),
       ticks: lines.filter((l) => l.getAttribute('aria-checked') === 'true' && (l.querySelector('.print-chk')?.getBoundingClientRect().width || l.querySelector('.print-anim-ico')?.getBoundingClientRect().width)).length,
       sets: ['print-nozzle', 'print-visc', 'print-wells', 'print-cut', 'jet-style', 'print-equation', 'print-fsize', 'print-fshape'].filter((id) => seen(document.getElementById(id === 'jet-style' ? 'jet-style-toggle' : id))).join(), close: m.dataset.tight ?? '', least: Math.min(...box.map((r) => r.height)), tall: Math.round(b.height), scrolls: m.scrollHeight > m.clientHeight + 1,
+      full: rows.some((l) => l.length > 2) || wide.every((w) => w > 0.97 * Math.max(...wide)),        // (where they stand two to a row none has an empty half)
       inside: b.left >= -0.5 && b.right <= innerWidth + 0.5 && b.top >= -0.5 && b.bottom <= innerHeight + 0.5, apart: box.every((r, i) => box.every((q, j) => i === j || r.right <= q.left + 0.5 || q.right <= r.left + 0.5 || r.bottom <= q.top + 0.5 || q.bottom <= r.top + 0.5)),
     };
   });
@@ -38,7 +39,7 @@ section('his notes of Tue 22 Dec 2026, 11:56 and 12:14 ("the extra JETS controls
   const shut = async (pg) => { await pg.keyboard.press('Escape'); await pg.waitForFunction(() => document.getElementById('print-menu').hidden, null, { timeout: 4000 }).catch(() => null); };
   const put = async (pg, print) => { await pg.evaluate((k) => window.orbiflow.setPrint(k), print); await rest(pg); };
 
-  // ---- his view at each of his screens, by a mouse or a finger: the Jets, the Clocks, and two prints the four leave out, the Waves with three sliders of their own
+  // ---- his view at each of his screens, by a mouse or a finger: the Jets, the Clocks, a print that the five leave out, and the Waves with three sliders of their own
   const side = { id: 'a phone on its side', viewport: { width: 875, height: 412 }, dpr: 2.25, touch: true, of: 'pixel-9' }, bad = [], said = [];
   for (const [i, device] of [...pickDevices('all'), side].entries()) {
     const theme = i % 2 ? 'light' : 'dark', { ctx, page: P } = await openBare({ ...contextOf(device), colorScheme: theme }, `k=3333&print=jets&theme=${theme}`);
@@ -47,7 +48,7 @@ section('his notes of Tue 22 Dec 2026, 11:56 and 12:14 ("the extra JETS controls
       if (print !== 'jets') await put(P, print);
       await press(P, device.touch);
       const s = await read(P), want = shortIdsWith(print).join();
-      if (!(s.open && s.ids === want && s.ticked === print && s.ticks === 1 && s.sets === '' && s.inside && s.apart && s.least >= (device.touch ? 40 : 36))) bad.push(`${device.id}, ${theme}, ${print}, pressed: ${JSON.stringify(s)}`);
+      if (!(s.open && s.ids === want && s.ticked === print && s.ticks === 1 && s.sets === '' && s.inside && s.apart && s.full && s.least >= (device.touch ? 40 : 36))) bad.push(`${device.id}, ${theme}, ${print}, pressed: ${JSON.stringify(s)}`);
       await hold(P, device.touch);                                                 // (with the short list up: it grows into the long one)
       // (on a phone its lines stand closer than the short one's where that keeps the key under the finger: print-menu-place.js, tightForm)
       // (and it does not scroll: one that does stays over the picture under a hand on a slider, page-print-menu.js, setPrintTuning. The Jets have the most to set, with their nozzles since Mon 28 Dec 2026)
@@ -58,8 +59,28 @@ section('his notes of Tue 22 Dec 2026, 11:56 and 12:14 ("the extra JETS controls
     }
     await ctx.close();
   }
-  ok(bad.length === 0, 'on 3333 at every screen of his, in his window, in Spacesheep\'s frame and on a phone on its side: a press shows Jets, Clocks, Weave and Quotient, and the Pants or the Waves with them while those are in front, each a line of its own a hand can hit, the one in front ticked, all of it in the window, and no nozzles, no viscosity, no wells, no Turbulence, no cut and no equation under them; the key held with it up makes it the list of every print, with what the print in front has to set, all of it in the window too, and it stays as the finger leaves',
+  ok(bad.length === 0, 'on 3333 at every screen of his, in his window, in Spacesheep\'s frame and on a phone on its side: a press shows Jets, Waves, Clocks, Weave and Quotient, and the Pants with them while those are in front, each a line of its own a hand can hit, the one in front ticked, all of it in the window, and no nozzles, no viscosity, no wells, no Turbulence, no cut and no equation under them; the key held with it up makes it the list of every print, with what the print in front has to set, all of it in the window too, and it stays as the finger leaves',
     bad.length ? `${bad.length}: ${bad.slice(0, 3).join(' | ')}` : `(as tall as ${said.join('; ')})`);
+
+  // ---- no row of the short list has an empty half, on a phone however it is held, on a rosette with its three as on a frieze: the first of an odd number is as wide as the list (a reader's find, Thu 31 Dec 2026: another rule won, and the last stood alone)
+  {
+    const holes = [], seen = [];
+    for (const device of [...pickDevices('pixel-10,pixel-9'), side]) {
+      const { ctx, page: P } = await openBare(contextOf(device), 'k=7.&print=jets');
+      await rest(P);
+      for (const hash of ['k=7.&print=jets', 'k=7.&print=scrolls', 'k=22i&print=clocks', 'k=*642&print=pebbles']) {
+        await P.evaluate((h) => { location.hash = h; }, hash);
+        await P.waitForFunction((h) => { const s = window.orbiflow.state(), q = new URLSearchParams(h); return s.sig.replace(/∞/g, 'i').replace(/∗/g, '*').replace(/•/g, '.') === q.get('k') && s.print === q.get('print') && !s.moving; }, hash, { timeout: 15000 }).catch(() => null);
+        await rest(P); await press(P, true);
+        const s = await read(P);
+        await shut(P);
+        seen.push(s.ids.split(',').length);
+        if (!(s.open && s.full && s.apart)) holes.push(`${device.id}, ${hash}: ${s.ids}`);
+      }
+      await ctx.close();
+    }
+    ok(holes.length === 0 && [3, 4, 5, 6].every((n) => seen.includes(n)), 'on a phone, upright and on its side, no row of the short list has an empty half, with three lines, four, five and six', holes.join(' | ') || seen.join());
+  }
 
   // ---- "Scrolls" and "Swirls", the Clocks' name since Mon 28 Dec 2026 (n-1228-135207), are one word at a glance: wherever both are in a list, the ones that move have their sign, and in the short list without the Scrolls the tick alone
   {
@@ -86,8 +107,8 @@ section('his notes of Tue 22 Dec 2026, 11:56 and 12:14 ("the extra JETS controls
     const { ctx, page: P } = await openBare(contextOf(pickDevices('laptop')[0]), 'k=3333&print=quotient');
     await rest(P);
     const wrong = [], rows = [];
-    for (const [hash, short, pants] of [['k=3333&print=quotient', SHORT_IDS, true], ['k=237&print=quotient', SHORT_IDS, true], ['k=*642&print=weave', SHORT_IDS, false], ['k=532&print=clocks', SHORT_IDS, false], ['k=*632&print=jets', SHORT_IDS, false], ['k=22i&print=jets', SHORT_IDS, false], ['k=532&print=fields', shortIdsWith('fields'), false], ['k=2222&print=draw', shortIdsWith('draw'), true],
-      ['k=5.&print=jets', ['jets', 'clocks'], null], ['k=5.&print=fields', ['jets', 'fields', 'clocks'], null], ['k=(13).&print=scrolls', ['scrolls', 'draw'], null], ['k=oo&print=quotient&tab=surface', SHORT_IDS, true], ['k=oo&print=quotient&tab=surface&coat=plane', [...SHORT_IDS, 'plane'], true]]) {
+    for (const [hash, short, pants] of [['k=3333&print=quotient', SHORT_IDS, true], ['k=237&print=quotient', SHORT_IDS, true], ['k=*642&print=weave', SHORT_IDS, false], ['k=532&print=clocks', SHORT_IDS, false], ['k=*632&print=jets', SHORT_IDS, false], ['k=22i&print=jets', SHORT_IDS, false], ['k=532&print=fields', SHORT_IDS, false], ['k=2222&print=draw', shortIdsWith('draw'), true],
+      ['k=5.&print=jets', ['jets', 'fields', 'clocks'], null], ['k=5.&print=fields', ['jets', 'fields', 'clocks'], null], ['k=(13).&print=scrolls', ['scrolls', 'draw'], null], ['k=oo&print=quotient&tab=surface', SHORT_IDS, true], ['k=oo&print=quotient&tab=surface&coat=plane', [...SHORT_IDS, 'plane'], true]]) {
       await P.evaluate((h) => { location.hash = h; }, hash);
       await P.waitForFunction((h) => { const s = window.orbiflow.state(), q = new URLSearchParams(h); return s.sig.replace(/∞/g, 'i').replace(/∗/g, '*').replace(/•/g, '.') === q.get('k') && !s.moving && s.main === (q.get('tab') || 'pattern'); }, hash, { timeout: 15000 }).catch(() => null);
       await rest(P);
@@ -101,7 +122,7 @@ section('his notes of Tue 22 Dec 2026, 11:56 and 12:14 ("the extra JETS controls
       rows.push(`${hash}: ${s.names}`);
       if (!(s.ids === ids && s.sets === '' && (whole === null ? l.ids.split(',').length > 1 : l.ids === whole) && l.open && !/Fan/.test(s.names + l.names) && (!short.includes('quotient') || /Quotient/.test(s.names)))) wrong.push(`${hash}: pressed ${s.names} (${s.ids})${s.sets ? ' with ' + s.sets : ''}; by the arrow key ${l.ids}`);
     }
-    ok(wrong.length === 0, 'on a hyperbolic surface, a kaleidoscope, a sphere, a wallpaper, a frieze and a rosette, and over the Shape of the Surface, a press is the same four, or those of them the surface has, and the print in front; a rosette that has the Scrolls and Draw alone shows both; an arrow key on the list\'s key opens every print; and the Quotient has one name, on 3333 as on 237',
+    ok(wrong.length === 0, 'on a hyperbolic surface, a kaleidoscope, a sphere, a wallpaper, a frieze and a rosette, and over the Shape of the Surface, a press is the same five, or those of them the surface has, and the print in front; a rosette that has the Scrolls and Draw alone shows both; an arrow key on the list\'s key opens every print; and the Quotient has one name, on 3333 as on 237',
       wrong.length ? wrong.join(' | ') : `(${rows.join('; ')})`);
     await ctx.close();
   }

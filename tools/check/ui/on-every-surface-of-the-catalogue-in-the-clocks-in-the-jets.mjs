@@ -51,9 +51,9 @@ section('Time + Color where there is nothing to set, found on 532 on Sat 12 Dec 
   // ---- every surface of the catalogue, typed into the field with the card open, both halves read
   const ipad = pickDevices('ipad-chrome')[0], has = new Map(precoded().map((sig) => [sig, solved(sig)]));
   const hasStill = new Map(precoded().map((sig) => [sig, has.get(sig) || solved(sig, 'scrolls')]));
-  // (the Waves, since Wed 30 Dec 2026, have both halves on the same piece as the Clocks, and no rounds to couple the two by)
+  // (the Waves, since Wed 30 Dec 2026, have both halves on the same piece as the Clocks, and since the day after the third tab as well: a beat moves their colors on)
   for (const print of ['clocks', 'jets', 'fields', 'scrolls']) {
-    const halves = print === 'scrolls' ? ['color'] : ['color', 'time'], tabs = { scrolls: 'Color', fields: 'ColorTime' }[print] ?? 'ColorTimeCoupled';
+    const halves = print === 'scrolls' ? ['color'] : ['color', 'time'], tabs = print === 'scrolls' ? 'Color' : 'ColorTimeCoupled';
     const { ctx: xc, page: P } = await openBare(contextOf(ipad), 'k=632&marks=0&print=' + print);
     await rest(P);
     const up = await openCard(P, ipad), rows = [], told = { none: [], own: [], cusp: 0, away: [], set: 0 };

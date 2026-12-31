@@ -252,7 +252,7 @@ page.layout.urlDebug = parseToplineParam('', location.hash);
     getFluid: () => parts.fluid, getGovernor: () => parts.meters.governor, getFidelity: () => parts.meters.fidelity, getPageFidelity: () => parts.meters, getSkipLog: () => parts.meters.getSkipLog(),
     getPlayCtrl: () => parts.play, closeViewsNote, hostFoot: () => parts.chrome.hostFoot(),
     sizeFigures, evalKagomeStatus, wovenKind, paneBuild, say, address, touch, request,
-    onSetPrint: (kind, exact) => parts.print.setPrint(kind, exact), onWholeList: () => parts.copies.onWholeList(),
+    onSetPrint: (kind, exact) => parts.print.setPrint(kind, exact), onList: () => parts.copies.onList(),
     toggleTimeColor: () => parts.timeColor.tcDialog.toggle(),
     isTimeColorOpen: () => parts.timeColor.tcDialog.isOpen(),
     getTcKeyOff: (still, ruled) => tcKeyOff(page.view.m, parts.timeColor.tcCardBase(), { still, ruled }),

@@ -12,6 +12,7 @@ import { tcLocate } from '../src/tc-kernel.js';
 import { apply3 } from '../src/gl-math.js';
 import { farOf, fieldPiece, gridOf, homeOf, isSamePiece, placeOf, pointOf, sourcesOf } from '../src/field-piece.js';
 import { startOf, stirOf, stirsOf } from '../src/field-start.js';
+import { tcInk } from '../src/ink-palette.js';
 import { EQUATIONS, EQUATION_IDS, FIELD_LOOK, buildFields, carryFields, crestAt, equationOf, evenTone, needsOf, shapeOf, sizeOf } from '../src/fields.js';
 
 afterEach(() => tcClear());
@@ -30,9 +31,10 @@ function on(sig, law = '') {
 }
 /** Numbers that look like chance, the same at each run. */
 const chance = (seed) => { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
-/** Balls, wallpapers, surfaces of the hyperbolic plane, a cusp, a funnel, a strip and a rosette; each with none and with a law of colors, of offsets, of both, or of a time that turns round. */
+/** Balls, wallpapers, surfaces of the hyperbolic plane, a cusp, a funnel, a strip and a rosette; each with none and with a law of colors, of offsets, of both, or of a time that turns round; and with a beat that moves the colors on. */
 const VIEWS = [
   ['1'], ['x', 'c2.1_t2.1'], ['*', 't2.r0'], ['*532', 'c2.1.1.1'], ['332', 't3.2.1'], ['o', 'c2.1.0'], ['xx', 'c2.1.0'], ['632', 'c2.1.0'], ['333', 'c3.1.1_t3.1.1'], ['*442', 'c2.1.1.1'], ['*442', 't2.r0.r0.r0'], ['22*', 't2.r0.0.0'], ['2222', 'c4.2.0.2'], ['.'], ['*442', 't2.1.0.0'],
+  ['632', 'g0.1_c2'], ['*442', 'g0.1_c2.1.1.1'], ['442', 'g0.2_c4.1.1_t2.r0.r0'], ['oo', 'g0.1_c3'], ['*23i', 'g0.1_c2_t2.1.0.0'],
   ['*642', 't2.0.0.1'], ['*642', 'c2.1.0.0_t2.1.0.0'], ['*237', 'c2.1.1.1'], ['3333', 't3.1.0.0'], ['oo', 'c2.1.0.0.0'], ['23i', 'c2.0.1'], ['*23i', 't2.r0.0.0'], ['ffff'], ['22∞'], ['*∞∞'], ['5•'], ['*3•'], ['*333', 'p3.102.021.210'], ['*442', 'p4.1032.0213.0123'],
 ];
 const names = ([sig, law]) => (law ? `${sig} ${law}` : sig);
@@ -45,8 +47,8 @@ test('a place finds its home, and what the way there costs, as the group of the 
       const r = P.kind === 'E' ? 3 * P.size * rnd() : P.kind === 'H' ? 0.93 * Math.sqrt(rnd()) : 5 * rnd(), a = 2 * Math.PI * rnd(), x = pointOf(P.kind, r * Math.cos(a), r * Math.sin(a)), here = homeOf(P, x, true), there = tcLocate(tc, apply3(P.Out, x));
       if (!there) continue;
       seen++;
-      const { t, p, r: back } = P.kinds[here.vi], its = tc.vals[there.vi];
-      if (Math.abs(t - its.t / tc.m) > 1e-9 || back !== (its.r ? 1 : 0) || p.some((c, k) => c !== its.p[k])) wrong++;
+      const { whole: { t, p }, r: back } = P.kinds[here.vi], its = tc.vals[there.vi];
+      if (Math.abs(t - its.t / tc.m) > 1e-9 || back !== (its.r ? 1 : 0) || p.some((c, k) => P.shown[c] !== its.p[P.shown[k]])) wrong++;
       assert.ok(farOf(P.kind, apply3(here.G, x), here.x) < 1e-5 * (1 + Math.abs(x[2])), `${sig}: the motion that is given brings the place home`);
       const z = placeOf(P.kind, here.x);
       assert.ok(Math.hypot(...z) <= P.reach(Math.atan2(z[1], z[0])) * (1 + 1e-6) + 1e-9, `${sig}: and its home is in the piece`);
@@ -153,7 +155,8 @@ test('every equation has what the card is to be told, on every kind of surface a
     assert.ok(set.dx > 0 && set.dt > 0 && set.wave > 0 && set.forms >= 1 && set.forms < 12000 && set.num.length === 16 && set.num.every(Number.isFinite), `${what}: its numbers`);
     assert.ok(G.w <= 262 && G.h <= 262 && G.own > 60, `${what}: a grid of ${G.w} by ${G.h}`);
     assert.ok(set.K >= 1 && set.K <= 8 && set.inks.length >= set.K && set.shows >= 1 && set.shows <= 16 && set.used > 0, `${what}: its inks and its fields`);
-    assert.equal(set.K === 1 || !tc || tc.n < 2 || set.K === tc.n, true);
+    assert.ok(set.K === 1 || !tc || tc.n < 2 || (set.K === set.piece.colors && tc.n % set.K === 0), `${what}: a field for each color that is there`);
+    assert.equal(set.families % (set.K / set.piece.beats), 0, `${what}: as many fields for each family of colors`);
     if (set.begin.start) { assert.equal(set.begin.start.length, 4 * G.w * G.h * set.tiles * set.ways, `${what}: what it begins with is as large as the state`); assert.ok(set.begin.start.every(Number.isFinite) && (set.begin.pins ?? []).every(Number.isFinite), `${what}: numbers`); }
     else assert.equal(typeof set.states, 'function', `${what}: found by the processor`);
     assert.equal(needsOf(equation).by, set.by, `${what}: and the page knows beforehand how it is worked out`);
@@ -162,12 +165,109 @@ test('every equation has what the card is to be told, on every kind of surface a
 });
 
 test('a law of colors gives each color a field of its own, and the colors that no copy has none', () => {
-  const inks = (sig, law, equation) => { const { model, base, tc } = on(sig, law), { K, used, seen, shows } = buildFields(model, base, tc, { equation, size: 1, shape: null }); return { K, used, seen, shows }; };
+  const setOf = (sig, law, equation) => { const { model, base, tc } = on(sig, law); return buildFields(model, base, tc, { equation, size: 1, shape: null }); }, inks = (...a) => { const { K, used, seen, shows } = setOf(...a); return { K, used, seen, shows }; };
   assert.deepEqual(inks('632', 'c2.1.0', 'pool'), { K: 2, used: 0b11, seen: 1, shows: 2 });
-  assert.deepEqual(inks('2222', 'c4.2.0.2', 'pool'), { K: 4, used: 0b0101, seen: 1, shows: 4 }, 'of four colors that go on by two there are two');
+  // (told as four, a law whose colors go on by two had fields that nobody saw: half the light of the Pool, paler gems, no room for a second side with eight. A reader's find, Thu 31 Dec 2026)
+  assert.deepEqual(inks('2222', 'c4.2.0.2', 'pool'), { K: 2, used: 0b11, seen: 1, shows: 2 }, 'of four colors that go on by two there are two');
+  for (const [sig, many, few, there] of [['2222', 'c4.2.0.2', 'c2.1.0.1', [0, 2]], ['632', 'g0.2_c4', 'g0.1_c2', [0, 2]], ['632', 'g0.4_c8', 'g0.1_c2', [0, 4]], ['632', 'g0.2_c6', 'g0.1_c3', [0, 2, 4]], ['442', 'c8.2.2', 'c4.1.1', [0, 2, 4, 6]], ['442', 'g0.4_c8.2.2', 'g0.2_c4.1.1', [0, 2, 4, 6]]]) for (const equation of EQUATION_IDS) {
+    const a = setOf(sig, many, equation), b = setOf(sig, few, equation), n = +/c(\d)/.exec(many)[1];
+    assert.deepEqual([a.piece.sign, a.starts, a.num, a.tiles, a.used, a.period], [b.piece.sign, b.starts, b.num, b.tiles, b.used, b.period], `${sig}, ${equation}: ${many} is the film of ${few}`);
+    assert.deepEqual(a.inks, there.map((c) => tcInk(n, c)), `${sig} ${many}, ${equation}: in the colors that it has of ${n}`);
+  }
+  assert.deepEqual(inks('*442', 'p4.0123.0213.0123', 'pool'), { K: 4, used: 0b0001, seen: 1, shows: 4 }, 'a law that leaves the first alone is told as it is');
+  const { sides, ways } = setOf('*442', 'c8.0.4.0_t2.1.r0.r0', 'quantum');
+  assert.deepEqual([sides, ways], [2, 4], 'of eight colors there are two: there is room for the other side of a mirror of half a period, and it is no dark line');
   // (where time turns round, the waves of the copies that run backwards are fields of their own too: rings that run in)
   assert.deepEqual(inks('*442', 't2.r0.r0.r0', 'crystal'), { K: 2, used: 0b1111, seen: 2, shows: 4 });
   assert.deepEqual(inks('*', 'c2.1_t2.r0', 'spirals'), { K: 2, used: 0b1001, seen: 2, shows: 4 }, 'the second color runs backwards, and only that');
+});
+
+// His typed word of Thu 31 Dec 2026, 11:16: "Yes, add it to the short list of layers as well, and also add the coupled tab." (The law itself, a beat later every color is the next one, is held on the shaders' own text: fields-law.test.js.)
+test('where a beat moves the colors on those that it carries into one another are one field, each as many beats after the first of them as it takes to come to it', () => {
+  // (the walls have the families' places then, and of each how much later it comes: by the color that the law sends it to, so many beats back)
+  const of = (sig, law) => { const { base, tc } = on(sig, law); return { P: fieldPiece(base, tc), tc }; };
+  for (const [sig, law, n, beats] of [['632', 'g0.1_c2', 1, 2], ['333', 'g0.1_c6', 1, 6], ['442', 'g0.2_c4.1.1', 2, 2], ['632', 'g0.2_c6.1.2', 2, 3], ['632', 'g0.3_c6.1.2', 3, 2], ['2222', 'g0.3_c5', 1, 5], ['632', 'c2.1.0', 2, 1]]) {
+    const { P, tc } = of(sig, law), step = tc.step;
+    assert.deepEqual([P.n, P.beats, P.colors, P.step], [n, beats, tc.n, step], `${sig} ${law}`);
+    P.kinds.forEach(({ t, r, p, late, whole }, vi) => p.forEach((to, family) => {
+      // the color that the family's first goes to is the first of `to`, so many beats on
+      const color = whole.p[family], on = Array.from({ length: beats }, (_, b) => b).find((b) => (to + b * step) % tc.n === color), back = whole.t - on / beats, its = t + (late?.[family] ?? 0);
+      assert.ok(on >= 0 && Math.abs(its - back - Math.round(its - back)) < 1e-12, `${sig} ${law}, the copy ${vi}: the family ${family}`);
+      assert.equal(whole.t, tc.vals[vi].t / tc.m); assert.equal(r, tc.vals[vi].r ? 1 : 0);
+    }));
+  }
+  assert.ok(of('442', 'g0.2_c4.1.1').P.kinds.some((k) => k.late), 'a wall that hands one family on as another may hand it over a beat behind');
+  assert.ok(of('632', 'g0.1_c2').P.kinds.every((k) => !k.late && k.t === 0), 'and a beat alone asks nothing of the walls');
+  // two colors a beat apart: half of the period and one color on is what a beat does, and costs nothing
+  assert.deepEqual(of('632', 'g0.1_c2.1.0_t2.1.0').P.kinds.map(({ t, late }) => [t, late]), [[0, null], [0, null]]);
+  // and a mirror that changes them alone costs half a period: its one field is its own opposite there, and has two sides
+  assert.equal(of('*442', 'g0.1_c2.1.1.1').P.sides, 2); assert.equal(of('*442', 'c2.1.1.1').P.sides, 1);
+});
+test('the period is as many beats as it takes until every color is back, a crest comes with each, and another step is another piece to the card', () => {
+  for (const [law, beats] of [['g0.1_c2', 2], ['g0.1_c3', 3], ['g0.2_c4', 2], ['', 1]]) {
+    const { model, base, tc } = on('632', law), set = buildFields(model, base, tc, FIELD_LOOK);
+    assert.deepEqual([set.period, set.beat, crestAt(set, null)], [6 * beats, 6, { every: 6, at: 0 }], law || 'none');
+  }
+  const { model, base, tc } = on('333', 'g0.1_c3_t3.1.1'), set = buildFields(model, base, tc, FIELD_LOOK);
+  for (const v of tc.vals) assert.ok(Math.abs(crestAt(set, v).at - (6 * ((3 * v.t) / tc.m)) % 6) < 1e-12, 'a third of the period is a beat, and the light is the same then');
+  const [two, three] = ['g0.1_c2', 'g0.1_c3'].map((law) => { const it = on('632', law); return fieldPiece(it.base, it.tc); });
+  assert.ok(!isSamePiece(two, three));
+});
+test('the Pool has two waters where all of the colors are one family, so that one net is up as the other goes, and one for each of several', () => {
+  for (const [sig, law, waters, tiles] of [['632', 'g0.1_c2', 2, 2], ['632', 'g0.1_c5', 2, 2], ['442', 'g0.2_c4.1.1', 1, 2], ['632', 'g0.3_c6.1.2', 1, 3], ['632', 'c2.1.0', 1, 2]]) {
+    const { model, base, tc } = on(sig, law), set = carryFields(null, buildFields(model, base, tc, FIELD_LOOK)), { its, piece: P, begin: { pins }, grid: { w, h }, ways } = set, W = w * set.tiles * ways;
+    assert.deepEqual([its.n / P.n, set.tiles, its === P], [waters, tiles, waters < 2], `${sig} ${law}`);
+    assert.equal(buildFields(model, base, tc, { ...FIELD_LOOK, size: 1.5 }).its, its, 'the same piece to the card at another size');
+    // each water is stirred, and at other places than the other
+    const stirred = Array.from({ length: waters }, (_, k) => { const at = []; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { let m = 0; for (let f = 0; f < P.n; f++) { const o = 4 * (j * W + (k * P.n + f) * w + i); m += Math.hypot(pins[o], pins[o + 1]); } at.push(m); } return at; });
+    for (const at of stirred) assert.ok(Math.max(...at) > 0.2, `${sig} ${law}: a water that nothing stirs`);
+    if (waters > 1) { const [a, b] = stirred, dot = (u, v) => u.reduce((s, x, i) => s + x * v[i], 0); assert.ok(dot(a, b) < 0.5 * Math.sqrt(dot(a, a) * dot(b, b)), `${sig} ${law}: both waters are stirred at the same places`); }
+  }
+});
+
+test('a law that has the film of the last one goes on from it in its own inks', () => {
+  // (from four colors that go on by two the key 2 left blue and amber in the picture, under a law of blue and orange, and a reload had others. A reader's find, Thu 31 Dec 2026)
+  for (const [sig, was, now] of [['632', 'g0.2_c4', 'g0.1_c2'], ['632', 'g0.2_c6', 'g0.1_c3'], ['2222', 'c4.2.0.2', 'c2.1.0.1']]) for (const equation of ['pool', 'crystal', 'spirals']) {
+    const of = (law) => { const { model, base, tc } = on(sig, law); return buildFields(model, base, tc, { equation, size: 1, shape: null }); }, fresh = of(now).inks, one = carryFields(null, of(was)), two = carryFields(one, of(now));
+    assert.equal(two.goesOn, true, `${sig}, ${equation}: the field stands`);
+    assert.deepEqual(two.inks, fresh, `${sig}, ${equation}: ${now} after ${was}`);
+    assert.notDeepEqual(two.inks, one.inks);
+  }
+});
+
+test('a water that has one source alone is stirred at a second place too, wherever a wall turns its waves: else it is nothing for good on straight lines', () => {
+  // (about its one source every wave of the torus is the same on either side, and so its own opposite half a slide away: a bright frame round every tile, with a board of blue and orange cells in it. Seen on stills, Thu 31 Dec 2026)
+  for (const [sig, law, places] of [['o', 'g0.1_c2.1.1', 2], ['o', 'g0.1_c2', 2], ['o', 't2.1.1', 2], ['xx', 'g0.1_c2.1.1', 2], ['ii', 'g0.1_c2.1', 2], ['3•', 'g0.1_c3', 2], ['o', '', 1], ['o', 'c2.1.0', 1]]) {
+    const { model, base, tc } = on(sig, law), { begin: { pins }, grid: { w, h, map }, tiles, ways } = carryFields(null, buildFields(model, base, tc, FIELD_LOOK)), W = w * tiles * ways;
+    for (let tile = 0; tile < tiles; tile++) {
+      // (each place by itself: texels that are stirred and touch one another. One that lies across a wall is there again beside the others)
+      const at = (i, j) => (i < 0 || j < 0 || i >= w || j >= h || map[4 * (j * w + i) + 3] !== 1 ? 0 : Math.hypot(pins[4 * (j * W + tile * w + i)], pins[4 * (j * W + tile * w + i) + 1])), tops = [];
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (at(i, j) > 0.3 && [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].every(([a, b]) => at(i + a, j + b) <= at(i, j)) && !tops.some(([a, b]) => Math.hypot(a - i, b - j) < 4)) tops.push([i, j]);
+      assert.ok(places > 1 ? tops.length > 1 : tops.length < 2, `${sig} ${law}, water ${tile}: ${tops.length} places`);
+    }
+  }
+});
+
+test('the tone of the far copies is that of the colors that are there, and of no other', () => {
+  // (counted with those that nobody sees the far copies were a light ring at the picture's rim. A reader's find, Thu 31 Dec 2026)
+  const { model, base, tc } = on('*442', 'p4.0123.0213.0123'), loud = (set, there) => ({ ...set, inks: set.inks.map((ink, i) => (there.includes(i) ? ink : { ...ink, a: [1, 1, 1] })) });
+  for (const { id: equation } of EQUATIONS) for (const dark of [true, false]) {
+    const set = buildFields(model, base, tc, { equation, size: 1, shape: null });
+    assert.deepEqual(evenTone(loud(set, [0]), dark), evenTone(set, dark), `${equation}: a color that no copy has tells in it`);
+    assert.notDeepEqual(evenTone(loud(set, [1, 2, 3]), dark), evenTone(set, dark), `${equation}: the one that every copy has does not`);
+  }
+});
+
+test('where a beat moves the colors on the slider makes the waves up to 1.4 times as long, elsewhere twice; and the Spirals have a ring of each color to a wave, as near one another on seven handles as on four cusps', () => {
+  // (a law that changes the colors at every wall is a board of cells once a wave is longer than the piece: the stills of *22222 and iiii at the largest size, Thu 31 Dec 2026)
+  const setOf = (sig, law, more) => { const { model, base, tc } = on(sig, law); return buildFields(model, base, tc, { equation: 'pool', size: 1, shape: null, ...more }); };
+  for (const [sig, law, most] of [['632', 'g0.1_c2', Math.SQRT2], ['*442', 'g0.1_c2.1.1.1', Math.SQRT2], ['iiii', 'g0.1_c3', Math.SQRT2], ['632', 'c2.1.0', 2], ['oo', '', 2]]) for (const equation of EQUATION_IDS) {
+    const [half, one, two] = [0.5, 1, 2].map((size) => setOf(sig, law, { equation, size }).wave);
+    assert.ok(Math.abs(two / one - most) < 1e-9 && Math.abs(half / one - 0.5) < 1e-9, `${sig} ${law}, ${equation}: ${(two / one).toFixed(3)} and ${(half / one).toFixed(3)} of its length at 1`);
+  }
+  // (from one ring to the next, in the units of the surface, which is as many pixels on every surface of its geometry at the opening view. Seven handles are two and a half times as large as four cusps)
+  const apart = (sig, law, beats) => setOf(sig, law, { equation: 'spirals' }).wave / beats, small = apart('iiii', 'g0.1_c3', 3), large = apart('ooooooo', 'g0.1_c3', 3);
+  assert.ok(large < 1.25 * small, `${large.toFixed(2)} from ring to ring on seven handles, and ${small.toFixed(2)} on four cusps`);
 });
 
 test('where two walls that do not meet come within a texel or two of one another the water of the Pool runs out, and nowhere else', () => {
@@ -256,7 +356,7 @@ test('the sizes and the numbers of an address are held to the steps of their sli
 
 test('a wave is at its height in a copy as much later as the law says', () => {
   const { model, base, tc } = on('333', 't3.1.1'), set = buildFields(model, base, tc, FIELD_LOOK);
-  assert.deepEqual(crestAt(set, null), { every: set.period, at: 0 });
+  assert.deepEqual(crestAt(set, null), { every: set.beat, at: 0 });
   for (const v of tc.vals) assert.ok(Math.abs(crestAt(set, v).at - (set.period * v.t) / tc.m) < 1e-12);
 });
 

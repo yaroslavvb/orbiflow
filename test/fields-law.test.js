@@ -7,10 +7,10 @@ import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel, parseSignature } from '../src/model.js';
 import { baseFluidDomain, tcPlanOn, tcSigOf } from '../src/fluid-domain.js';
-import { homeOf, placeOf } from '../src/field-piece.js';
+import { KIND_ROW, homeOf, kindRows, placeOf } from '../src/field-piece.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { STEPS_FS } from '../src/field-equations.js';
-import { FIELD_FS } from '../src/field-shaders.js';
+import { FIELD_FS, READ_FS } from '../src/field-shaders.js';
 import { EQUATIONS, buildFields, carryFields } from '../src/fields.js';
 import { shader } from './_glsl-card.js';
 import { beside, glsl } from './_glsl-lines.js';
@@ -27,22 +27,29 @@ function on(sig, law) {
   assert.ok(tc, `${sig} takes ${law}`);
   return { model, base, tc };
 }
-/** The rows of the kinds of copies, as field-gl.js tells them to the card. */
-function kindsOf({ kinds, n }) {
-  const rows = kinds.map(({ t, r, p, f }) => [[Math.cos(TAU * t), -Math.sin(TAU * t), r + 2 * f, n > 1 ? p[0] / n : 0], [0, 1, 2, 3].map((i) => (n > 1 ? p[i] ?? i : i)), [4, 5, 6, 7].map((i) => (n > 1 ? p[i] ?? i : i))]);
-  return Object.assign((at) => rows[at[1]][at[0]], { size: [3, kinds.length] });
+/** The rows of the kinds of copies, as field-gl.js tells them to the card; and what the picture is told of the colors' families (fields-gl.js). */
+function kindsOf(P) {
+  const rows = kindRows(P);
+  return Object.assign(([i, j]) => Array.from(rows.subarray(4 * (j * KIND_ROW + i), 4 * (j * KIND_ROW + i) + 4)), { size: [KIND_ROW, P.N] });
 }
+const beatsOf = ({ families, piece: { beats, step } }) => ({ uFamilies: [families, beats, step], uBeats: Array.from({ length: 8 }, (_, b) => [Math.cos((TAU * b) / beats), -Math.sin((TAU * b) / beats)]) });
 const LAWS = [['632', 't2.1.0'], ['333', 't3.1.1'], ['632', 'c2.1.0'], ['333', 'c3.1.1'], ['*442', 'c2.1.1.1'], ['*442', 't2.r0.r0.r0'], ['333', 'c3.1.1_t3.1.1'], ['22*', 't2.r0.0.0'], ['*', 'c2.1_t2.r0'], ['*442', 'c2.1.1.1_t2.r0.r0.r0'], ['2222', 'c4.2.0.2'], ['*333', 'p3.102.021.210'], ['*442', 'p4.1032.0213.0123_t2.0.1.0'], ['*442', ''],
   // (mirrors that cost half a period: alone, some of them, a single one, so that a center has only mirrors that cost nothing, where time turns round as well, and in the one of three colors that a mirror leaves where it is)
   ['*442', 't2.1.1.1'], ['*442', 't2.1.0.1'], ['*442', 't2.1.0.0'], ['*2222', 't2.1.0.0.0'], ['*442', 't2.1.r0.r1'], ['22*', 't2.1.0.0'], ['*333', 'p3.102.021.210_t2.1.1.1'], ['*632', 't2.1.1.1']];
+/**
+ * And those of "Coupled", where a beat moves every color on (his word of Thu 31 Dec 2026: "also add the coupled tab"): by that alone; with turns that are no more than it; with mirrors that change the colors, by which the one field is its own opposite; with a
+ * time that turns round; and with colors that go on by two or three at a beat, so that there are families of them, which a wall hands over some beats later than its offset says.
+ */
+const STEPS = [['632', 'g0.1_c2'], ['333', 'g0.1_c3.1.1_t3.1.1'], ['333', 'g0.1_c3.1.1'], ['632', 'g0.1_c2_t2.1.0'], ['*442', 'g0.1_c2.1.1.1'], ['*442', 'g0.1_c2.1.0.1_t2.1.0.0'], ['*442', 'g0.1_c2_t2.r0.r0.r0'], ['*442', 'g0.1_c2.1.1.1_t2.r0.0.r1'], ['442', 'g0.1_c4.1.1'], ['442', 'g0.2_c4.1.1'], ['442', 'g0.2_c4.1.1_t4.1.1'],
+  ['442', 'g0.2_c4.1.1_t2.r0.r0'], ['*442', 'g0.2_c4.2.0.2'], ['*442', 'g0.2_c4.2.2.0_t2.r0.0.r0'], ['632', 'g0.2_c6.1.2'], ['632', 'g0.3_c6.1.2'], ['632', 'g0.3_c6.1.2_t2.r0.0'], ['333', 'g0.1_c8'], ['2222', 'g0.3_c5']];
 
 test('over a wall a state is what it is at home, later, in the colors and of the way that it has there', () => {
   // (the stir of the pool stands on every texel beside the piece too, and there by the processor's own reckoning, test/fields.test.js. A pass of the walls over it with only the piece's own left must bring it back)
-  for (const [sig, law] of LAWS.filter(([, l]) => l)) {
+  for (const [sig, law] of [...LAWS, ...STEPS].filter(([, l]) => l)) {
     const { model, base, tc } = on(sig, law), set = carryFields(null, buildFields(model, base, tc, { equation: 'pool', size: 1.6, shape: null })), { w, h, map } = set.grid, W = w * set.tiles * set.ways, stir = set.begin.pins, sh = shader(STEPS_FS.wall);
     const own = (i, j) => map[4 * (j * w + (i % w)) + 3] === 1, near = (i, j) => { let n = 0; for (let b = -1; b <= 2; b++) for (let a = -1; a <= 2; a++) if (own(i + a, j + b)) n++; return n; };
     sh.set({
-      uTiles: [w, set.tiles, set.ways], uBacks: set.ways / set.sides, uNum: Array(4).fill([0, 0, 0, 0]), uKinds: kindsOf(set.piece), uMap: Object.assign(([i, j]) => map.slice(4 * (j * w + i), 4 * (j * w + i) + 4), { size: [w, h] }),
+      uTiles: [w, set.tiles, set.ways], uBacks: set.ways / set.sides, uNum: Array(4).fill([0, 0, 0, 0]), uKinds: kindsOf(set.its ?? set.piece), uMap: Object.assign(([i, j]) => map.slice(4 * (j * w + i), 4 * (j * w + i) + 4), { size: [w, h] }),
       uState: Object.assign(([i, j]) => [stir[4 * (j * W + i)], stir[4 * (j * W + i) + 1], 0, 0], { size: [W, h] }),
     });
     let seen = 0, off = 0, most = 0;
@@ -62,26 +69,64 @@ function anyFields(w, h, tiles, seed) {
   return Object.assign(([u, v]) => { const x = u * tiles, tile = Math.min(tiles - 1, Math.floor(x)), a = x - tile; return [0, 1, 2, 3].map((e) => 0.9 * Math.sin(TAU * (2 * of(tile, e) * a + 2 * of(tile, e + 4) * v + of(tile, e + 8)))); }, { size: [w * tiles, h] });
 }
 
+test('a step of the Crystal is the same in every copy: what its colors do to one another goes by nothing that a wall changes', () => {
+  // (they took turns by the sum of their squares. Where a wall hands one family over some beats later than another those are turned by other angles, and the sum is another one on either side of it: with eight colors that go on by two the edge of
+  // every piece of the torus stood as a row of forks. It goes by as many powers as there are beats now. A reader's find, Thu 31 Dec 2026)
+  const grow = shader(STEPS_FS.grow), times = ([a, b], [c, d]) => [a * c - b * d, a * d + b * c], W = 4, taking = [];
+  for (const [sig, law] of [...LAWS, ...STEPS, ['o', 'g0.2_c6.1.0'], ['o', 'g0.2_c8.1.0'], ['oo', 'g0.2_c6.1.0.0.0']]) {
+    const { model, base, tc } = on(sig, law), { piece: P, tiles: K, ways, sides, num } = buildFields(model, base, tc, { equation: 'crystal', size: 1, shape: null }), all = K * ways, backs = ways / sides;
+    let seed = 5;
+    const chance = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5, some = () => Array.from({ length: all }, () => [chance(), chance()]);
+    /** Those numbers as a copy of the kind has them: each in the tile that it has there, as much later, and of the other way where time runs backwards. */
+    const inCopy = (state, { t, r, p, f, late }) => {
+      const out = [];
+      state.forEach((v, tile) => {
+        const c = tile % K, was = Math.floor(tile / K) % backs, side = Math.floor(tile / K / backs), back = backs > 1 && r ? 1 - was : was, a = TAU * (t + (late?.[c] ?? 0)) * (back ? 1 : -1);
+        out[(p[c] ?? c) + K * (back + backs * (sides > 1 && f ? 1 - side : side))] = times([Math.cos(a), Math.sin(a)], backs < 2 && r ? [v[0], -v[1]] : v);
+      });
+      return out;
+    };
+    /** A step of fields that are alike all about a place: B in the first two numbers of a texel, and what goes ahead of it in the last two of the other picture's. */
+    const stepOf = (B, S) => {
+      const of = (list, isLast) => Object.assign(([i]) => { const v = list[Math.floor(i / W)] ?? [0, 0]; return isLast ? [0, 0, ...v] : [...v, 0, 0]; }, { size: [W * all, W] });
+      grow.set({ uMap: Object.assign(([i, j]) => [i, j, 0, 1], { size: [W, W] }), uState: of(B, false), uOther: of(S, true), uGrid: [0, 0, 0.1, 0], uNum: [0, 1, 2, 3].map((k) => num.slice(4 * k, 4 * k + 4)), uDt: 1, uTiles: [W, K, ways], uBacks: backs });
+      return Array.from({ length: all }, (_, tile) => grow.run({ gl_FragCoord: [tile * W + 1.5, 1.5, 0, 1] }).o.slice(0, 2));
+    };
+    const B = some(), S = some(), then = stepOf(B, S);
+    let off = 0;
+    for (const kind of P.kinds) { const a = stepOf(inCopy(B, kind), inCopy(S, kind)); inCopy(then, kind).forEach((v, tile) => { off = Math.max(off, Math.hypot(a[tile][0] - v[0], a[tile][1] - v[1])); }); }
+    assert.ok(off < 1e-4, `${sig} ${law}: the step of a copy is ${off.toFixed(3)} off the copy of the step`);
+    if (num[3]) taking.push(`${sig} ${law}`);
+  }
+  // (and they do take turns, also there)
+  assert.ok(['632 c2.1.0', '333 c3.1.1_t3.1.1', '442 g0.2_c4.1.1', '632 g0.3_c6.1.2', '632 g0.2_c6.1.2', 'o g0.2_c8.1.0'].every((v) => taking.includes(v)), taking.join(', '));
+});
+
 test('in the picture a copy shows what the piece shows, in its own colors, as much later as it costs, and backwards where its time turns round', () => {
   const sh = shader(FIELD_FS.E);
-  for (const [sig, law] of LAWS) for (const { id, look } of EQUATIONS) {
+  for (const [sig, law] of [...LAWS, ...STEPS]) for (const { id, look } of EQUATIONS) {
     const { model, base, tc } = on(sig, law), set = buildFields(model, base, tc, { equation: id, size: 1, shape: null }), { piece: P, inks, extra, K, seen, sides, used, shows } = set, w = 32, h = 32;
     const tones = (p) => Array.from({ length: 8 }, (_, c) => inks[p ? p[c] ?? c : c]?.a ?? [0, 0, 0]);
     for (const dark of [1, 0]) {
       sh.set({
         uLook: look, uInks: K, uWays: seen, uBacks: seen / sides, uUsed: used, uAcross: shows, uCells: [w, h], uGrid: [0, 0, 1 / w, 0], uWave: 0.3, uPiece: 1, uDark: dark, uDpr: 1, uEven: [0.5, 0.5, 0.5], uGoldless: K > 3 ? 1 : 0, uExtra: [extra?.[0] ?? 0, extra?.[1] ?? 0],
-        uKinds: kindsOf(P), uKindCount: P.N, uField: anyFields(w, h, shows, 1), uSlope: anyFields(w, h, shows, 2),
+        ...beatsOf(set), uKinds: kindsOf(P), uKindCount: P.N, uField: anyFields(w, h, shows, 1), uSlope: anyFields(w, h, shows, 2),
       });
       const shown = (z, kind, phase, p = null) => { sh.set({ uPhase: [Math.cos(phase), Math.sin(phase)], uTone: tones(p) }); return sh.call('shown', z, kind, 1e-4, 1, 1, 1); };
-      let off = 0, lit = 0;
-      P.kinds.forEach(({ t, r, p }, vi) => {
+      let off = 0, lit = 0, late = 0;
+      P.kinds.forEach(({ r, whole: { t, p } }, vi) => {
         for (const [z, s] of [[[0.31, 0.62], 0.13], [[0.74, 0.22], 0.71]]) {
           // (the law: at g x and the moment s what stands at x at the moment s − τ, or where time turns round at τ − s, its colors changed)
-          const there = shown(z, vi, TAU * s), here = shown(z, 0, TAU * (r ? t - s : s - t), P.n > 1 ? p : null);
+          const there = shown(z, vi, TAU * s), here = shown(z, 0, TAU * (r ? t - s : s - t), P.colors > 1 ? p : null);
           for (let i = 0; i < 3; i++) { off = Math.max(off, Math.abs(there[i] - here[i])); lit = Math.max(lit, there[i]); }
+          // (and a beat later every color is so many on)
+          if (P.beats < 2) continue;
+          const next = shown(z, vi, TAU * (s + 1 / P.beats)), now = shown(z, vi, TAU * s, Array.from({ length: K }, (_, c) => (c + P.step) % K));
+          for (let i = 0; i < 3; i++) late = Math.max(late, Math.abs(next[i] - now[i]));
         }
       });
       assert.ok(off < 2e-4 && lit > 0.05, `${id} on ${sig} ${law}, ${dark ? 'dark' : 'light'}: ${off.toExponential(1)} off, of ${lit.toFixed(2)}`);
+      assert.ok(late < 2e-4, `${id} on ${sig} ${law}, ${dark ? 'dark' : 'light'}: a beat later the colors are ${late.toExponential(1)} from the next ones`);
     }
   }
 });
@@ -95,23 +140,47 @@ const pictureOf = (at, W, h) => {
 test('the Quantum as it comes out: its picture goes on over every wall at every moment, whatever that costs, with every wave that it has in sight', () => {
   // (of its four waves on ∗442, with mirrors that change the colors and turn time round, two were not shown, and the picture was cut along the mirrors at every moment but two)
   const sh = shader(FIELD_FS.E);
-  for (const [sig, law] of LAWS) {
+  for (const [sig, law] of [...LAWS, ...STEPS]) {
     const { model, base, tc } = on(sig, law), set = carryFields(null, buildFields(model, base, tc, { equation: 'quantum', size: 1.3, shape: null })), { piece: P, grid: { w, h, x0, y0, dx }, shows, seen, sides, used, K } = set;
     if (P.kind !== 'E') continue;
     const states = set.states(set.grid), tones = Array.from({ length: 8 }, (_, c) => set.inks[c % set.inks.length].a);
     while (!states.run(100));
     const tex = pictureOf(states.picture(), w * shows, h);
-    sh.set({ uLook: set.look, uInks: K, uWays: seen, uBacks: seen / sides, uUsed: used, uAcross: shows, uCells: [w, h], uGrid: [x0, y0, dx, 0], uWave: set.wave, uPiece: P.size, uDark: 1, uDpr: 1, uEven: [0, 0, 0], uGoldless: 0, uExtra: set.extra, uKinds: kindsOf(P), uKindCount: P.N, uField: tex, uSlope: tex, uTone: tones });
-    let cut = 0, within = 0, seenAt = 0;
+    sh.set({ uLook: set.look, uInks: K, uWays: seen, uBacks: seen / sides, uUsed: used, uAcross: shows, uCells: [w, h], uGrid: [x0, y0, dx, 0], uWave: set.wave, uPiece: P.size, uDark: 1, uDpr: 1, uEven: [0, 0, 0], uGoldless: 0, uExtra: set.extra, ...beatsOf(set), uKinds: kindsOf(P), uKindCount: P.N, uField: tex, uSlope: tex, uTone: tones });
+    let cut = 0, within = 0, seenAt = 0, white = 0, all = 0;
     for (const phase of [0.4, 1.9, 3.3, 5.2]) {
       sh.set({ uPhase: [Math.cos(phase), Math.sin(phase)] });
+      // (where one mirror changes the colors and another turns time round a color has four fields: at the full light of each a third of the picture was white, and blue and orange were hardly told apart. A reader's find, Thu 31 Dec 2026)
+      for (let i = 0; i < 90; i++) { const a = 2.399963 * i, r = 0.9 * P.size * Math.sqrt((i + 0.5) / 90), it = homeOf(P, [r * Math.cos(a), r * Math.sin(a), 1]), c = sh.call('shown', placeOf('E', it.x), it.vi, 1e-4, 1, 1, 1); all++; if (Math.min(c[0], c[1], c[2]) > 0.8) white++; }
       const colorAt = (x) => { const it = homeOf(P, x); return sh.call('shown', placeOf('E', it.x), it.vi, 1e-4, 1, 1, 1); }, far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
       for (const { w: [a, b] } of P.walls) for (const along of [-0.21, 0.04, 0.17]) {
         const l = Math.hypot(a, b), at = (d) => [0.5 * a + ((d * a) / l - (along * b) / l) * P.size, 0.5 * b + ((d * b) / l + (along * a) / l) * P.size, 1];
         cut += far(colorAt(at(-0.004)), colorAt(at(0.004))); within += far(colorAt(at(-0.02)), colorAt(at(-0.012))); seenAt++;
       }
     }
-    assert.ok(cut / seenAt < 0.05 + 2.5 * (within / seenAt), `${sig} ${law}: ${(cut / seenAt).toFixed(3)} over the walls, ${(within / seenAt).toFixed(3)} beside them`);
+    // (more colors than two are white by themselves where they meet)
+    assert.ok(K > 2 || white / all < 0.12, `${sig} ${law}: ${(100 * white / all).toFixed(0)} % of the picture is white`);
+    // (no more over a wall than beside it: with a family that comes over it some beats late, and is taken for one that does not, twice as much)
+    assert.ok(cut / seenAt < 0.01 + 1.4 * (within / seenAt), `${sig} ${law}: ${(cut / seenAt).toFixed(3)} over the walls, ${(within / seenAt).toFixed(3)} beside them`);
+  }
+});
+
+test('of a family\'s two waters the second is up as the first goes down, each as strong as the other, whatever lag either has', () => {
+  // (stirred half a beat apart they rose together on many surfaces, for a water answers its stir with a lag of its own: the whole picture of oo went dim with every beat. A reader's find, Thu 31 Dec 2026. Here two waves that stand, but for a tenth
+  // of each, on a flat grid of their own)
+  const w = 20, h = 20, TILES = 2, W = w * TILES, power = shader(READ_FS.power), crest = shader(READ_FS.crest), wave = (i, j, k, turn, much) => { const a = Math.cos(k * i + 0.3) * Math.cos(0.7 * k * j), b = 0.1 * Math.sin(k * i) * Math.cos(0.5 * k * j), c = Math.cos(turn), s = Math.sin(turn); return [much * (c * a - s * b), much * (s * a + c * b), 0, 0]; };
+  const square = (list) => list.reduce(([x, y, p], [a, b]) => [x + (a * a - b * b) / list.length, y + (2 * a * b) / list.length, p + (a * a + b * b) / list.length], [0, 0, 0]);
+  for (const [first, second, much] of [[0, 0, 1], [0.4, 0.37, 3], [2.1, -0.9, 0.2], [-1.2, 1.5, 1], [0.1, 1.67, 0.6]]) {
+    const state = Object.assign(([i, j]) => (i < w ? wave(i, j, 0.62, first, 1) : wave(i - w, j, 0.45, second, much)), { size: [W, h] }), told = { uMap: Object.assign(() => [0, 0, 0, 1], { size: [w, h] }), uState: state, uGrid: [0, 0, 0.1, 0], uTiles: [w, TILES, 1], uBacks: 1, uWaters: 2, uWaves: 1 };
+    power.set(told);
+    const mean = [[0, 0, 0, 0], [0, 0, 0, 0]];
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const r = power.run({ gl_FragCoord: [i + 0.5, j + 0.5, 0, 1] }); [r.o, r.oSquares].forEach((v, k) => { for (let e = 0; e < 4; e++) mean[k][e] += v[e] / (w * h); }); }
+    crest.set({ ...told, uPower: () => mean[0], uSquares: () => mean[1] });
+    // (its crests are flattened by how high they are, and not turned: by the phases of what comes out)
+    const of = (tile) => { const out = []; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) out.push(crest.run({ gl_FragCoord: [i + tile * w + 0.5, j + 0.5, 0, 1] }).o.slice(0, 2)); return square(out); }, [a, b] = [of(0), of(1)], [p, q] = [Math.hypot(a[0], a[1]), Math.hypot(b[0], b[1])];
+    assert.ok(p / a[2] > 0.8 && q / b[2] > 0.8, 'both stand');
+    assert.ok(Math.hypot(a[0] / p + b[0] / q, a[1] / p + b[1] / q) < 0.08, `the first at ${first} and the second at ${second}: together ${Math.hypot(a[0] / p + b[0] / q, a[1] / p + b[1] / q).toFixed(2)} of them swings`);
+    assert.ok(Math.abs(a[2] / b[2] - 1) < 0.15, `as strong as one another: ${(a[2] / b[2]).toFixed(2)}`);
   }
 });
 
