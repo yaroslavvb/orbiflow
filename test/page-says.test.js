@@ -131,6 +131,20 @@ test('a card or a list that is open goes as the picture goes onto the whole scre
     assert.equal(after, false, `${id} on ${device}: one Escape`);
   });
 });
+// (a reader's find of Wed 30 Dec 2026: a link of the picture alone pasted over an open page, and the browser's Back. The picture of before was there again, over the whole window and without the page's keys, and `full=1` had come into its address. "gone back to" is to a page an address like any
+// other. What the key in the corner has asked for is no address: it stays as the catalogue goes on to the next surface)
+test('an address has the picture alone where it says so, and the page with its keys where it does not, whatever the one before it said; and no address gets the word by itself', async () => {
+  const how = ask((o) => [o.state().full, document.querySelector('.ctrl-bar').inert, document.activeElement?.id || '', /(?:^|&)full=1(?:&|$)/.test(o.state().address)]), next = run(`document.body.focus?.(); document.activeElement.blur(); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));`, 40);
+  const [was, alone] = [[false, false, false], [true, true, true]], CASES = [['k=*642&print=pebbles', 'laptop'], ['k=532&print=quotient&dec=1', 'pixel-10'], ['k=3333&print=quotient&tab=surface', 'laptop']];
+  const said = await Promise.all(CASES.map(([address, device]) => walk(address, [how, go('k=442&chart=inverted&print=pebbles&full=1', 12), how, go(address, 12), how, go('k=*532&print=quotient&full', 12), how, go('k=532&print=quotient&full=0', 12), how, go('k=442&print=pebbles&full=1', 12), how, go('532', 12), how,
+    click('#full-btn', 10), how, next, how, go(address, 12), how], device)));
+  CASES.forEach(([address, device], i) => {
+    const got = said[i].map(([full, inert, , word]) => [full, inert, word]);
+    assert.deepEqual(got, [was, alone, was, alone, was, alone, was, alone, alone, was], `${address} on ${device}: as it opens; a link of the picture alone, and back; another, and one that says no; another, and a name; the key, the next surface of the catalogue, and an address`);
+    // (nobody has pressed anything where an address has done it: the keyboard is not taken to the key, where the next Space would press it)
+    for (const k of [2, 4, 6, 9]) assert.notEqual(said[i][k][2], 'full-btn', `${address} on ${device}, ${k}`);
+  });
+});
 test('on the whole screen what has faded away comes back into sight with a step of the Tab key', async () => {
   const seen = ask(() => document.documentElement.dataset.fullSeen);
   assert.deepEqual(await walk('k=3333&print=quotient', [click('#full-btn'), seen, rest(6, 600), seen, key('Tab'), rest(2), seen]), ['1', '0', '1']);

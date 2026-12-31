@@ -198,7 +198,7 @@ function addressTyped({ page, ask, parts }) {
     let h = location.hash.slice(1);
     try { h = decodeURIComponent(h); } catch { /* as it is */ }
     parts.theme.typed(h);
-    parts.chrome.fullAsAsked(location.hash);
+    parts.chrome.fullAsAsked(location.hash, location.search);
     if (h === url.fullAddress()) return;
     const t = toyOf(location.hash);
     if (t !== null) { page.layout.toyAsked = t; layout.setToy(layout.toyDue(), { quiet: true }); }
