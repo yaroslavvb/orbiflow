@@ -2921,7 +2921,7 @@ test('a large packet set reaches the GPU intact, including a deferred swipe step
         for (const p of packets) f.queueSplat(p);
         queued += packets.length;
         assert.equal(f.stats().queueLen, queued);
-        f.step(1 / 60, { tier: 1, motionAlpha: 0.85, swipeFast: true, px60: 24, gpuClass: 'mobile_mid' });
+        f.step(1 / 60, { tier: 2, motionAlpha: 0.85, swipeFast: true, px60: 24, gpuClass: 'mobile_mid' });
         // Delayed copies advance every tick. Only the untimed laws can defer.
         const held = i === 1 && !(dom.tc?.m > 1);
         assert.equal(dye, held ? 0 : queued, sig);
@@ -2957,7 +2957,7 @@ test('Time + Color keeps each 2D solver tick through a fast swipe only for delay
       for (let i = 0; i < 6; i++) {
         const stepClock = { ms: 0, steps: 0, childMs: 0, childSteps: 0 };
         f.setHoldClock((i + 1) / 60);
-        f.step(1 / 60, { tier: 1, motionAlpha: 0.85, swipeFast: true, px60: 24, gpuClass: 'mobile_mid', stepClock });
+        f.step(1 / 60, { tier: 2, motionAlpha: 0.85, swipeFast: true, px60: 24, gpuClass: 'mobile_mid', stepClock });
         assert.equal(f.stats().swipeSurrogateActive, !delayed, name);
         tick.push(stepClock.steps);
         if (delayed) assert.ok(Math.abs(stepClock.ms - 1000 / 60) < 1e-6, name);
@@ -2967,7 +2967,7 @@ test('Time + Color keeps each 2D solver tick through a fast swipe only for delay
   } finally { tcClear(); resetFlags(); env.restore(); }
 });
 
-test('fluid.swipeSurrogate halves 2D PDE work during fast swipes, preserves splats, and restores at rest', () => {
+test('fluid.swipeSurrogate halves 2D PDE work during fast swipes at level 2, preserves splats, and restores at rest; at the levels above a phone\'s grid takes every step of a swipe', () => {
   const env = createMockWebGL2Env({ fboFloatComplete: true });
   try {
     resetFlags();
@@ -2982,7 +2982,7 @@ test('fluid.swipeSurrogate halves 2D PDE work during fast swipes, preserves spla
     // Warm up at rest
     for (let i = 0; i < 4; i++) {
       f.render({ W: 800, H: 600, dpr: 2, chart: 'disc', zoom: 1, picToDom: M0 });
-      f.step(1 / 60, { tier: 1, motionAlpha: 0, swipeFast: false, gpuClass: 'mobile_mid' });
+      f.step(1 / 60, { tier: 2, motionAlpha: 0, swipeFast: false, gpuClass: 'mobile_mid' });
     }
     const baseDraws = env.events.drawArraysCalls;
 
@@ -2990,7 +2990,7 @@ test('fluid.swipeSurrogate halves 2D PDE work during fast swipes, preserves spla
     let queuedOk = 0;
     for (let i = 0; i < 5; i++) {
       f.queueSplat({ x: [0.1 * i, 0, Math.hypot(1, 0.1 * i)], r: 0.08, v: [1, 0], dye: [0.2, 0.6, 0.9] });
-      f.step(1 / 60, { tier: 1, motionAlpha: 0.85, swipeFast: true, px60: 24, gpuClass: 'mobile_mid' });
+      f.step(1 / 60, { tier: 2, motionAlpha: 0.85, swipeFast: true, px60: 24, gpuClass: 'mobile_mid' });
       if (f.stats().swipeSurrogateActive) queuedOk++;
     }
     assert.equal(queuedOk, 5, 'swipeSurrogateActive reports active across fast swipe frames');
@@ -3002,22 +3002,34 @@ test('fluid.swipeSurrogate halves 2D PDE work during fast swipes, preserves spla
     const beforeFull = env.events.drawArraysCalls;
     for (let i = 0; i < 5; i++) {
       f.queueSplat({ x: [0.1 * i, 0, Math.hypot(1, 0.1 * i)], r: 0.08, v: [1, 0], dye: [0.2, 0.6, 0.9] });
-      f.step(1 / 60, { tier: 1, motionAlpha: 0.85, swipeFast: true, px60: 24, gpuClass: 'mobile_mid' });
+      f.step(1 / 60, { tier: 2, motionAlpha: 0.85, swipeFast: true, px60: 24, gpuClass: 'mobile_mid' });
     }
     const fullDraws = env.events.drawArraysCalls - beforeFull;
     assert.ok(swipeDraws < fullDraws * 0.75, `swipeSurrogate must reduce 2D drawArrays calls (${swipeDraws} vs ${fullDraws})`);
 
     // At rest (mAlpha = 0), swipeSurrogate turns off cleanly
     setFlags({ 'fluid.swipeSurrogate': true });
-    f.step(1 / 60, { tier: 1, motionAlpha: 0, swipeFast: false, px60: 0, gpuClass: 'mobile_mid' });
+    f.step(1 / 60, { tier: 2, motionAlpha: 0, swipeFast: false, px60: 0, gpuClass: 'mobile_mid' });
     assert.equal(f.stats().swipeSurrogateActive, false, 'swipeSurrogate deactivates at rest');
+
+    // (until Thu 31 Dec 2026 a phone's grid sat out in a fast swipe from the full level on, while its window of finer ink went on)
+    for (const tier of [0, 1]) {
+      const draws = [];
+      for (let i = 0; i < 6; i++) {
+        const before = env.events.drawArraysCalls;
+        f.step(1 / 60, { tier, motionAlpha: 0.85, swipeFast: true, px60: 24, gpuClass: 'mobile_mid' });
+        draws.push(env.events.drawArraysCalls - before);
+      }
+      assert.equal(f.stats().swipeSurrogateActive, false, `level ${tier}`);
+      assert.ok(draws[0] > 4 && draws.every((n) => n === draws[0]), `level ${tier}: every picture of the swipe has its step (${draws})`);
+    }
   } finally {
     resetFlags();
     env.restore();
   }
 });
 
-test('phone & mobile_mid temporal consistency: tier flips emit 0 quality-switch/render-res pops, slow shutter keeps 1x catmull, multi-cusp uses half cadence, sphere uses swipeSurrogate, and cold child warmup defers during touch', () => {
+test('phone & mobile_mid temporal consistency: tier flips emit 0 quality-switch/render-res pops, slow shutter keeps 1x catmull, multi-cusp uses half cadence, a ball puts off steps of a swipe at level 2 alone, and cold child warmup defers during touch', () => {
   const env = createMockWebGL2Env({ fboFloatComplete: true });
   const prevWin = globalThis.window;
   const prevScreen = globalThis.screen;
@@ -3110,23 +3122,21 @@ test('phone & mobile_mid temporal consistency: tier flips emit 0 quality-switch/
     f.render({ W: 443, H: 443, dpr: 2, chart: 'disc', picToDom: Mc, movingTouch: false, tier: 0 });
     assert.equal(f.stats().cuspCadence, 'half', 'phone multi-cusp orbifold uses round-robin half cadence at Tier 0');
 
-    // 5. Spherical fluid (*432) engages swipeSurrogate on fast phone swipe and keeps zooming unaffected
+    // 5. Spherical fluid (*432) puts off every second step of a fast phone swipe at level 2 alone, and none of a zoom
     const mS = makeModel(parseSignature('*432'));
     const dS = buildFluidDomain(mS);
     f.setDomain(dS, { preserve: false, burst: false });
     const I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
-    f.step(1 / 60, { tier: 0, gpuClass: 'mobile_mid', motionAlpha: 0, swipeFast: false, zooming: false });
-    const drawsStart = env.events.drawArraysCalls;
-    for (let i = 0; i < 4; i++) {
-      f.step(1 / 60, { tier: 0, gpuClass: 'mobile_mid', motionAlpha: 0.5, swipeFast: true, zooming: false });
+    /** What each of four pictures draws for its step. */
+    const drawsOf = (opts) => {
+      f.step(1 / 60, { tier: 0, gpuClass: 'mobile_mid', motionAlpha: 0, swipeFast: false, zooming: false });
+      return Array.from({ length: 4 }, () => { const from = env.events.drawArraysCalls; f.step(1 / 60, { gpuClass: 'mobile_mid', motionAlpha: 0.5, swipeFast: true, ...opts }); return env.events.drawArraysCalls - from; });
+    };
+    for (const tier of [0, 1, 2]) for (const zooming of [false, true]) {
+      const draws = drawsOf({ tier, zooming }), some = draws[0];
+      assert.ok(some > 0);
+      assert.deepEqual(draws, tier === 2 && !zooming ? [some, 0, some, 0] : [some, some, some, some], `level ${tier}, a ${zooming ? 'zoom' : 'swipe'}`);
     }
-    const swipeDrawsS = env.events.drawArraysCalls - drawsStart;
-    const drawsFullStart = env.events.drawArraysCalls;
-    for (let i = 0; i < 4; i++) {
-      f.step(1 / 60, { tier: 0, gpuClass: 'mobile_mid', motionAlpha: 0.5, swipeFast: true, zooming: true });
-    }
-    const zoomDrawsS = env.events.drawArraysCalls - drawsFullStart;
-    assert.ok(swipeDrawsS < zoomDrawsS, `sphere swipeSurrogate cuts drawArrays calls (${swipeDrawsS} vs ${zoomDrawsS})`);
     f.render({ W: 443, H: 443, dpr: 2, chart: 'globe', picToDom: { kind: 'S', view: I }, tier: 0 });
   } finally {
     globalThis.window = prevWin;
@@ -4200,8 +4210,8 @@ test('a zoomed ball takes, pass for pass, the step that it takes without the fin
     assert.deepEqual(under.ink, home.ink, `${at}: and so it does under it`);
     assert.deepEqual(under.dt, home.dt, `${at}: for as long`);
   }
-  // (at a lower level a card puts off every second step of a ball: a phone from level 1 on, where his Pixel 10 begins. The window goes on in every frame there too, and now the ball beside it does)
-  for (const [gpuClass, tier] of [['mobile_mid', 1], ['desktop_igpu', 1], ['mobile_low', 2], ['tablet_high', 2]]) {
+  // (at level 2 a card puts off every second step of a ball. The window goes on in every frame there too, and so does the ball beside it)
+  for (const [gpuClass, tier] of [['mobile_mid', 2], ['desktop_igpu', 2], ['mobile_low', 2], ['tablet_high', 2]]) {
     const under = run(gpuClass, 'stereo', true, tier), home = run(gpuClass, 'stereo', false, tier), at = `${gpuClass} at level ${tier}`;
     assert.ok(home.ink.every((n, i) => n === home.ink[i & 1]) && home.ink[0] * home.ink[1] === 0 && home.dt[0] > 1 / 31, `${at}: without the window it takes the time of two frames in every second one (${home.ink}, of ${home.dt[0]} s)`);
     assert.ok(under.ink.every((n) => n > 0 && n === under.ink[0]) && under.dt.every((dt) => Math.abs(2 * dt - home.dt[0]) < 2e-5), `${at}: under it a step in every frame (${under.ink}, of ${under.dt[0]} s)`);
@@ -6318,7 +6328,7 @@ test('a picture that is softer has fewer pixels in every motion, then a coarser 
         for (let k = 0; k < 2; k++) frame(how[0], how[1], 0, { movingTouch: false, motionAlpha: 0 });         // (at rest, where the grids are given)
         for (let k = 0; k < 2; k++) frame(...how);
         const drawn = env.events.drawArraysCalls;
-        for (let k = 0; k < 2; k++) frame(...how);                    // (two: at level 1 the flow takes a step in every other one)
+        for (let k = 0; k < 2; k++) frame(...how);                    // (two: at level 1 the flow of a tablet's ball takes a step in every other one under a quick hand)
         const s = f.stats();
         return { width: env.createdCanvas.width * s.shutScale, ink: s.dyeRes, flow: s.simRes, taps: Math.max(s.shut?.taps || 0, s.flowTaps?.total || 0), draws: env.events.drawArraysCalls - drawn };
       };

@@ -659,14 +659,16 @@ test('a step keeps the flow and the wind that it makes, and each fifteenth a pic
 });
 
 test('the layers go by the clock, also where the ball\'s steps are held back', () => {
-  // (a phone at the first level takes every second step. Layers made once a step would show the film at 30 pictures a second)
+  // (a phone at level 2 takes every second step. Layers made once a step would show the film at 30 pictures a second)
   const e = engineOn(PHONE);
   try {
-    e.on.tier = 1;
-    assert.ok(e.lay('432', 'c2.1.0_t2.r0.0').solve().ready);
-    let steps = 0, layers = 0;
-    for (let k = 0; k < 60; k++) { const { step, frame } = e.go(); clean([...step, ...frame], 'a phone at level 1'); steps += of(step, 'ballWind').length ? 1 : 0; layers += of(frame, 'layer').length; }
-    assert.deepEqual([steps, layers], [30, 120]);
+    for (const [tier, taken] of [[1, 60], [2, 30]]) {
+      e.on.tier = tier;
+      assert.ok(e.lay('432', 'c2.1.0_t2.r0.0').solve().ready);
+      let steps = 0, layers = 0;
+      for (let k = 0; k < 60; k++) { const { step, frame } = e.go(); clean([...step, ...frame], `a phone at level ${tier}`); steps += of(step, 'ballWind').length ? 1 : 0; layers += of(frame, 'layer').length; }
+      assert.deepEqual([steps, layers], [taken, 120], `level ${tier}`);
+    }
   } finally { e.restore(); }
 });
 

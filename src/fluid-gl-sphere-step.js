@@ -74,9 +74,10 @@ function stepCube(ctx, sg, devS, stepOpts, S) {
       zooming: isZooming,
       playing: S.isPlaying,
       painting: S.isPainting,
-      // (a card at a lower level puts off every second step of a ball, his phone's always; not under a window, which goes on in every frame and leaves the rest of the
+      // (a card at a lower level puts off every second step of a ball; not under a window, which goes on in every frame and leaves the rest of the
       //  picture to the ball. And for a film no step of a long frame is put off: with the next it would be longer than a step carries)
       forceStep: S.forceStep || S.childCoveredS || (S.filmed && S.dt > plan.PAIRED_FRAME_MOST),
+      inPairs: !!stepOpts?.inPairs,
       holdClock: ctx.holdClock,
       holdRate: ctx.holdRate,
       far: ctx.farPart,
