@@ -143,12 +143,12 @@ test('it begins and is whole by what one sees: a picture that is zoomed into by 
 
 // ---- the step before
 
-/** Pictures by the px that the plane goes in each, and the ms after the one before: how many steps long the exposure of each is. `null`: a picture that stands. */
-const steps = (list, { hold = 0 } = {}) => over({ W: 1376, H: 864 }, waves, (p) => {
+/** Pictures by the px that the plane goes in each, and the ms after the one before: how many steps long the exposure of each is. `null`: a picture that stands; `hold`: so many under a hand that rests after them, and `then`: more pictures. */
+const steps = (list, { hold = 0, then = [] } = {}) => over({ W: 1376, H: 864 }, waves, (p) => {
   let x = 0, before = null; const view = { chart: 'plane', cx: 688, cy: 432, Rpx: 400, scaleE: 100 }, domain = { kind: 'E', walls: [], inv: [1, 0, 0, 1], e1: [1, 0], e2: [0, 1] }, pose = (s) => ({ kind: 'E', Vi: [1, 0, -s / 100, 0, 1, 0] }), draw = (shut) => +(p.draw({ domain, view, picToDom: pose(x), shut }).blurSteps ?? 1).toFixed(3);
-  const out = list.map((px) => { const [step, ms = 0] = [px].flat(); p.wait(ms); if (step === null) return draw(null); before = pose(x); x += step; return draw({ open: 2, exposed: 1, taps: 8, shutter: 2, before }); });
+  const go = (px) => { const [step, ms = 0] = [px].flat(); p.wait(ms); if (step === null) return draw(null); before = pose(x); x += step; return draw({ open: 2, exposed: 1, taps: 8, shutter: 2, before }); }, out = list.map(go);
   for (let i = 0; i < hold; i++) { const part = [0.85, 0.6][i]; out.push(draw({ open: 2 * part, exposed: part, taps: 8, shutter: 2, before })); }
-  return out;
+  return [...out, ...then.map(go)];
 });
 
 test('there is none after a rest or a turn-about, little after a short step or in a late picture, and a hand that stops holds what it had', () => {
@@ -160,11 +160,17 @@ test('there is none after a rest or a turn-about, little after a short step or i
   assert.deepEqual(steps([100, 100, -40]), [1, 2, 1], 'nor one that goes back over a part of the way');
   assert.deepEqual(steps([10, 40, 40]), [1, 1.25, 2], 'as long as the step before was');
   assert.deepEqual(steps([40, 120, 40]), [1, 1.333, 2], 'a picture that came two beats late');
-  // (the exposure fades over two pictures: fluid-shutter.js, heldExposure. It is no other step)
-  assert.deepEqual(steps([40, 40, 40], { hold: 2 }).slice(3), [1.7, 1.2], 'a hand that stops');
-  assert.deepEqual(steps([10, 40], { hold: 2 }).slice(2), [1.1, 0.85], 'and one that stops after a first long step');
+  // (the last step fades over two pictures more, in which the picture stands: fluid-shutter.js, heldExposure. With the soft end it was a smear of 1.7 steps and of 1.2, that reached back past the rest)
+  assert.deepEqual(steps([40, 40, 40], { hold: 2 }).slice(2), [2, 0.85, 0.6], 'a hand that stops');
+  assert.deepEqual(steps([40, 40, 40], { hold: 1, then: [40, 40] }).slice(3), [0.85, 1, 2], 'and one that rests for a picture and goes on');
   assert.deepEqual(steps([40, 40, 40]).length, 3);
 });
+
+test('the same picture drawn again is as it was, and the one after it too: a snapshot asks for that', () => over({ W: 900, H: 640 }, waves, (p) => {
+  const motion = flatMotion('plane', { slide: [0.44, 0] }), told = (n) => ({ domain: motion.domain, view: motion.view(n), picToDom: motion.pose(n), shut: { open: 2, exposed: 1, taps: 8, shutter: 2, before: motion.before(n) } });
+  for (const n of [1, 2, 3]) p.draw(told(n)); const has = p.light(300, 200); p.print.redraw();
+  assert.equal(p.light(300, 200), has); near(p.print.stats().blurSteps, 2, 0.02, 'drawn again'); near(p.draw(told(4)).blurSteps, 2, 0.02, 'the one after it');
+}));
 
 test('after a picture under an open shutter in which nothing went there is none either, in any chart', () => {
   for (const [what, motion] of everyChart(44)) over(motion, waves, (p) => {
