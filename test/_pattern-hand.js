@@ -137,16 +137,16 @@ export function opens(S, words, guests = {}) {
 
 /** Anything the page may be asked, answered with nothing. */
 const nothing = () => new Proxy(() => null, { get: (_, k) => (k === Symbol.toPrimitive ? () => '' : nothing()), apply: () => null });
-/** The page's own keeper of its address (page-url.js), asked of the Pattern as S has it: fullAddress() is what the bar would say, miniAddress() what M opens. play: Play's controller, where it goes; planNow: what "Time + Color" has on it */
-export function urlOf({ page, parts: { disc }, m }, play = null, planNow = () => null) {
+/** The page's own keeper of its address (page-url.js), asked of the Pattern as S has it: fullAddress() is what the bar would say, miniAddress() what M opens. play: Play's controller, where it goes; planNow: what "Time + Color" has on it; shows: the print that is up, and at what moment it is stopped */
+export function urlOf({ page, parts: { disc, charts }, m }, play = null, planNow = () => null, { kind = 'jets', paused = null } = {}) {
   const viewOf = () => ({ orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) }), ask = { ...createPageAsk(page, { fluidHasPiece: no, paneSize: disc.rect }), viewOf, marksOn: no, marksDefault: no };
-  Object.assign(page.print, { kind: 'jets', theta: [] }); page.figure.L = build(viewOf());
+  Object.assign(page.print, { kind, theta: [] }); page.figure.L = build(viewOf());
   globalThis.location = new URL('https://yaroslavvb.github.io/orbiflow/');
   const own = {
-    disc, stage: { view: { az: -0.32, el: 0.2, zoom: 1, roll: 0 } }, theme: { word: () => '', FRAMED_ELSEWHERE: false }, chrome: { isFull: no }, about: {}, copies: nothing(),
+    disc, charts, stage: { view: { az: -0.32, el: 0.2, zoom: 1, roll: 0 } }, theme: { word: () => '', FRAMED_ELSEWHERE: false }, chrome: { isFull: no }, about: {}, copies: { ...quiet(), clocksView: { pausedAt: () => paused }, drawUi: quiet() },
     fluid: { getNozzle: () => 0.8, getJetsLook: () => null, wellOverride: () => null, getJetStyle: () => null, getWaveInks: () => null, getWaveTime: () => 0 }, layout: { defaultTabOf: () => 'pattern' }, body: { isScissors: no, copyWord: () => '' },
-    timeColor: { planNow },
-    play: play ? { isOn: () => true, isPrintPaused: no, getPath: play.getPath, wayNow: play.wayNow } : { isOn: no, isPrintPaused: no, getPath: () => ({ rate: 1, dir: null }) },
+    timeColor: { planNow, scrollBase: () => null, clocksPlan: () => null },
+    play: play ? { isOn: () => true, isPrintPaused: no, getPath: play.getPath, wayNow: play.wayNow } : { isOn: no, isPrintPaused: () => paused !== null, getPath: () => ({ rate: 1, dir: null }) },
   };
   return createPageUrl({ page, ask, parts: new Proxy(own, { get: (o, k) => o[k] ?? nothing() }), dom: { framed: false } });
 }

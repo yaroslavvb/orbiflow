@@ -339,13 +339,26 @@ export function tcGenSets(base) {
   return sets;
 }
 
-/** The text of an assignment by the standard generators, whichever set it is said in: the same at every wall. Orbiflow Mini knows no other (mini-link.js). */
-export function tcStandardText(base, a) {
-  const std = a.set ? tcCheck(base, a.set, tcImages(a), a.m).std : null;
+/**
+ * The text of an assignment by the standard generators, whichever set it is said in: the same at every wall. It is for Orbiflow Mini, which knows no others (page-url.js), and no colours that are permuted otherwise than all by so many places: those are
+ * left out. std: what the standard ones do, where that is known already (tcTextOn).
+ */
+export function tcStandardText(base, a, std = tcCheck(base, a.set, tcImages(a), a.m).std) {
   if (!std) return tcText(a);
-  return tcText({ ...a, set: 0, col: std.map((v) => v.p[0]), perms: std.map((v) => v.p), time: std.map((v) => v.t), rev: std.map((v) => (v.r ? 1 : 0)) });
+  const goRound = std.every(({ p }) => p.every((x, c) => x === (c + p[0]) % p.length));
+  return tcText({ ...a, set: 0, generic: false, n: goRound ? a.n : 1, col: std.map((v) => v.p[0]), perms: [], time: std.map((v) => v.t), rev: std.map((v) => (v.r ? 1 : 0)) });
 }
-
+/**
+ * What the plan `tc` does, for Orbiflow Mini, by the standard generators of the piece `base` of the surface as its sliders have it elsewhere, and its cuts (`link`: tcPlan): there they stand in another order, or are other ones. { text, copy }: the assignment and the
+ * copy that the view stands on there (tcCopyWord). Asking changes nothing. No text where the one piece cannot be laid over the other.
+ */
+export function tcTextOn(tc, base, link) {
+  // (a tube has its one or two generators in one order however long it is. And what has no piece for the fluid, a rosette of many cells, has no slider)
+  const as = !base || (tc.kind === 'H' && !link.frames) ? tc : null, list = link && tcStanding(link.st), own = list?.get(tc.uid), cut = own?.by ? own : null, from = cut?.tc ?? tc;
+  let is = as;
+  try { if (!as) is = carryOver(from, base, tcGroup(base), link, cut); } catch { /* as where it cannot */ }
+  return { text: is ? tcStandardText(base, { ...tcEffective(), step: 0 }, is.std) : '', copy: cut ? (is ? wordOfCopy(from.vals[is.stands]) : '') : tcCopyWord(list, tc) };
+}
 /** The generators of the set `set` (0 the standard one), or null. Asking for the standard set does not look for smaller ones. */
 export function tcGens(base, set = 0) {
   const grp = tcGroup(base);
@@ -1679,9 +1692,10 @@ export function tcCopyWord(list, now, shown = true) {
   if (!shown) return '';
   const tc = now ?? list?.get(tcUid())?.tc;
   // (a flat surface and a round one have none: they are told from one tile)
-  const vi = list && tc?.kind === 'H' && standsIn(list, tc), value = vi ? valKey(tc.vals[vi]) : tc || list?.since ? '' : list?.named;
-  return value ? value.replace('|', '_') : '';
+  const vi = list && tc?.kind === 'H' && standsIn(list, tc);
+  return vi ? wordOfCopy(tc.vals[vi]) : tc || list?.since ? '' : (list?.named || '').replace('|', '_');
 }
+const wordOfCopy = (v) => (valIsId(v) ? '' : valKey(v).replace('|', '_'));
 /** And read back ('': the first copy): the view of the state `st` stands there as it is told now, for whichever plan looks by it first. */
 export function tcStandOn(st, word) {
   const list = new Map();
@@ -1724,9 +1738,9 @@ function toldOn({ tc, vi, by }, { was, now, geo }) {
 /**
  * A Cut is made: the picture is the same, and the surface has other pairs of pants from now on. `M`: where those of the state `st`
  * stood in it; `next`: the state now, and `N` where its own stand. What the view stood on is told by one of these, so that the next
- * piece can be laid over the last one whatever the picture does until then (linkOf).
+ * piece can be laid over the last one whatever the picture does until then (linkOf). `isAsked`: nobody cuts, and it is only asked how it would be (mini-shape.js).
  */
-export function tcCutAnew(st, M, next, N) {
+export function tcCutAnew(st, M, next, N, isAsked = false) {
   const list = standings.get(st);
   if (!list) return;
   const told = new Map(), y = next.root;
@@ -1734,7 +1748,7 @@ export function tcCutAnew(st, M, next, N) {
     const { y: was, P, laid } = one.by || { y: one.tc.base.domPants, P: I3, laid: last?.uid === uid ? last.laid : null };
     told.set(uid, { ...one, by: { y, P: mul3(mul3(P, invIso('H', M[was])), N[y]), laid } });
   }
-  if (last) last.laid = null;
+  if (last && !isAsked) last.laid = null;
   standings.set(next, told);
 }
 

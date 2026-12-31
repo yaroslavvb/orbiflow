@@ -1,0 +1,132 @@
+// mini-there.test.js — what goes from the one app to the other comes there as it was, also from a view that the other app has not: a surface whose sliders have moved or that was cut, a name on which the two list other generators, the geodesic strip and the ring of a
+// tube, a print that stands still at a moment of its clock, a rosette of many pieces.
+//
+// Found on Wed 30 Dec 2026 by a reader of the two pages. M gave Orbiflow Mini an assignment by its places in a list that a slider reorders: with a Length drawn out half of the surfaces had their colours on other generators there, or none. (And three in five of the names
+// that somebody may type have another list in Mini, slid or not.) It gave the place of a surface that was cut by its new pairs of pants, of which Mini knows nothing; the zoom of the strip and of the ring as if they were the band; and of stopped Swirls that they stand but
+// not where.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { catalog } from '../mini/catalog.js';
+import { PERIOD } from '../mini/clock.js';
+import { fold, homeOf } from '../mini/fold.js';
+import { through } from '../mini/lens.js';
+import { apply, matDiff, mul, placeOf, range } from '../mini/math.js';
+import clocks from '../mini/prints/clocks.js';
+import { surface } from '../mini/surface.js';
+import { assign } from '../mini/time-color.js';
+import { functionsOf } from '../mini/test/glsl.js';
+import { dice, load, stand } from '../mini/test/kit.js';
+import { scaleAt } from '../src/chart.js';
+import { fillSpan } from '../src/clocks.js';
+import { baseFluidDomain, picToDomMatrix, picToPieceRaw, tcPlanOn, tcSetRetryMs, tcSigOf } from '../src/fluid-domain.js';
+import { decode, doCut, encode, makeModel, parseSignature, piecesOf, refresh, viewToken } from '../src/model.js';
+import { STRIP_ZOOM_MIN } from '../src/strip-chart.js';
+import { permShift, valDir, valTime } from '../src/tc-group.js';
+import { tcLocate, tcPillowAnew, tcViewInto } from '../src/tc-kernel.js';
+import { tcClear, tcGet, tcParse, tcSet, tcText } from '../src/tc-store.js';
+import { along, line, opens, patternUnder, urlOf } from './_pattern-hand.js';
+
+tcSetRetryMs(0);
+const SIZE = [1717, 908], [W, H] = SIZE, MIDDLE = [W / 2, H / 2], roll = dice(3);
+const planOf = (m) => (tcGet().sig ? tcPlanOn(m, baseFluidDomain(m))?.tc ?? null : null);
+/** What M opens from there, and the page's own address. more: how the print stands, words that the page's address has besides. */
+const press = (S) => urlOf(S, null, () => planOf(S.m));
+const mini = (link, [width, height] = SIZE) => stand(link.slice(link.indexOf('#')), { width, height });
+/** The full app at an address, its words without #. */
+function full(words, { size = SIZE, ...more } = {}) {
+  tcClear();
+  const m = decode('#' + words), S = patternUnder(m.sig ?? '', { model: m, size, chart: new URLSearchParams(words).get('chart'), ...more });
+  opens(S, words); S.parts.timeColor = { tcFluidDomain: () => null, tcBase: () => null, planNow: () => null };
+  return S;
+}
+/** Colours and times by lot, by Mini's generators, that some wall of the surface shifts; null where it allows none. */
+function lawByLot(scene) {
+  for (let i = 0; i < 3000; i++) {
+    const [n, m] = [2, 3].map((most) => 1 + Math.floor(1.99 * most * roll())), column = (k) => scene.generators.map(() => Math.floor(k * roll()));
+    try { const tc = assign(scene, { n, m, col: column(n), time: column(m), rev: column(m > 1 ? 2 : 1) }); if (tc.shifts.some(([ink, late, way]) => ink || late || way < 0)) return tc; } catch { /* the surface allows no such */ }
+  }
+  return null;
+}
+const whole = (x) => Math.abs(x - Math.round(x)) < 1e-6;
+/** Do two assignments of Mini do the same at every wall? */
+const isSame = (a, b) => a.shifts.every(([ink, late, way], i) => way === b.shifts[i][2] && whole(ink - b.shifts[i][0]) && whole(late - b.shifts[i][1]));
+/** What the copy of the pattern has that is seen at the px, there and here: [its ink, how late it is, which way its time runs]. */
+function copyThere({ disc, m }, plan, spot) {
+  const T = m.kind === 'H' ? tcViewInto(plan, picToPieceRaw(m, plan.base), m.st) : picToDomMatrix(m, plan.base).Vi, { p } = disc.toPoint(...spot), v = plan.vals[tcLocate(plan, apply(T, p.length === 2 ? [...p, 1] : p)).vi];
+  return [v.p[0] / plan.n, valTime(v, plan.m, 0), valDir(v)];
+}
+function copyHere({ state: { chart, scene, tc }, eye }, spot) {
+  const view = eye.view();
+  return fold(scene, tc, { matrix: mul(view.matrix, scene.G.lift(chart.toModel(through(view, spot), view.ball))), copy: view.copy }).copy;
+}
+
+// ---- a surface whose sliders have moved, and names whose generators the two apps list in another way
+
+/** All sliders of S are drawn so far in steps, as a hand draws them; the plan is made at each of them, as the page makes it. */
+function draw(S, ways, steps = 8) {
+  for (const [what, id, to] of ways) { const [, , was] = S.sliders().find((x) => x[0] === what && x[1] === id); for (let i = 1; i <= steps; i++) { S.slide(what, id, i === steps ? to : was + ((to - was) * i) / steps, i === steps); planOf(S.m); } }
+}
+const hand = (S, level) => { along(S, line(MIDDLE, [W / 2 + 300 * (roll() - 0.5), H / 2 + (level ? 0 : 300 * (roll() - 0.5))], 6), { type: 'mouse', stay: 12 })(); S.frames(6); planOf(S.m); };
+
+test('M from a surface whose sliders have moved: its colours and its times are on the generators that had them, and the middle of the picture is what the page has there once they are taken back', () => {
+  const said = { views: 0, laws: 0 }, off = [];
+  for (const sig of catalog.filter((sig) => sig !== 'ooooooo')) {
+    const scene = surface(sig), law = scene.kind === 'S' || scene.figure === 'rosette' ? null : lawByLot(scene), chart = scene.kind === 'H' ? ['disc', 'log', 'band'][Math.floor(3 * roll())] : scene.figure ? 'plane' : ['plane', 'riemann'][Math.floor(2 * roll())];
+    if (!law) continue;
+    tcClear();
+    const S = patternUnder(sig, { size: SIZE, chart, slides: true }), opened = S.sliders(), { m } = S;
+    if (!opened.length) continue;
+    tcSet({ ...tcParse(law.token), sig: tcSigOf(m) }); planOf(m); hand(S, scene.figure);
+    draw(S, opened.filter((_, i) => !i || roll() < 0.6).map(([what, id]) => [what, id, what === 'tw' ? roll() - 0.5 : m.kind === 'E' ? 0.75 + 2.6 * roll() : 0.7 + 3.6 * roll()])); hand(S, scene.figure);
+    const name = `${sig}, ${chart}, ${law.token}, slid to ${encode(m)}`, says = [tcText(), viewToken(m)], app = mini(press(S).miniAddress());
+    assert.deepEqual([tcText(), viewToken(m)], says, `${name}: the asking changes nothing`);
+    said.views++;
+    if (app.complaint || !isSame(app.state.tc, law)) { off.push(`${name}: ${app.complaint || app.state.tc.token}`); continue; }
+    said.laws++;
+    draw(S, opened, 6);
+    const [ink, late, way] = copyThere(S, planOf(m), MIDDLE), here = copyHere(app, MIDDLE);
+    if (way !== here[2] || !whole(ink - here[0]) || !whole(late - here[1])) off.push(`${name}: the middle has ${here.slice(0, 3)} for ${[ink, late, way]}`);
+  }
+  assert.deepEqual(off, []);
+  assert.ok(said.laws > 40, JSON.stringify(said));
+});
+
+// (a cut moves nothing in the picture, so Mini has to open what it opens without it. Of the curved ones two in three were at another part of the surface, and the pillow lay turned)
+test('M from a surface that was cut opens what it opens without the cuts: the same place of it, and the colours and the times at the same walls', () => {
+  const off = [], said = { cuts: 0, turned: 0 };
+  for (const sig of ['2222', '3333', '2223', '22222', '222222', '33333', '2345', 'oo2', 'oof', 'o22', 'oxx', '222f', '2222x', 'xxx', '4444']) for (const _ of range(2)) {
+    const scene = surface(sig), chart = scene.kind === 'H' ? 'disc' : 'plane', law = lawByLot(scene);
+    tcClear();
+    const S = patternUnder(sig, { size: SIZE, chart }), { m } = S;
+    tcSet({ ...tcParse(law.token), sig: tcSigOf(m) }); planOf(m); hand(S);
+    // (where the middle of Mini's window lies in its cell. And the page has drawn the picture)
+    const look = () => { copyThere(S, planOf(m), MIDDLE); const app = mini(press(S).miniAddress()), view = app.eye.view(); return { app, at: homeOf(app.state.scene, view.matrix) }; }, { at } = look();
+    for (const n of range(3)) {
+      const piece = piecesOf(m).filter(({ ends }) => ends.length > 3)[0], ends = m.kind === 'E' ? range(4).map((f) => ({ f })) : piece?.ends;
+      if (!ends) break;
+      const x = Math.floor(roll() * ends.length), y = (x + 1 + Math.floor(roll() * (ends.length - 1))) % ends.length, was = m.st;
+      if (m.kind === 'E') m.st = { ...m.st, vis: 0 };
+      doCut(m, ends[x], ends[y]);
+      if (m.kind === 'E') m.st.view = tcPillowAnew(was, m.st, baseFluidDomain(m));
+      refresh(m);
+      const { app, at: now } = look(), name = `${encode(m)}, ${law.token}, cut ${n + 1}`;
+      said.cuts++;
+      if (app.complaint) off.push(`${name}: ${app.complaint}`); else if (!(matDiff(now, at) < 1e-3)) off.push(`${name}: another place, ${matDiff(now, at).toFixed(3)}`); else if (!isSame(app.state.tc, law)) { if (law.rev.some(Boolean)) said.turned++; else off.push(`${name}: ${app.state.tc.token}`); }
+    }
+  }
+  assert.deepEqual(off, []);
+  // (a law that turns time round may come told from a tile on which it is turned)
+  assert.ok(said.cuts > 40 && said.turned < 5, JSON.stringify(said));
+});
+
+// (as an address names it, before anybody has touched a slider of the page: the reader's own four)
+test('and from the address of one, where the assignment stands on the page as it did', () => {
+  for (const [words, law] of [['k=*2223&p=k0-k1-c1.c1-k2-k3&c=4.12_0_1_a0&tc=c2.0.1.1.0', 'c2.1.0.1.0'], ['k=*2222&e=3.11&tc=c2.0.0.0.1', null], ['k=23x&p=01a&c=4.12_0_1_x0&tc=c3.2.2', null], ['k=o&e=3.11_0.1&tc=c2.0.1', null]]) {
+    const S = full(words + '&print=jets', { slides: true }), { m } = S, app = mini(press(S).miniAddress());
+    assert.equal(app.complaint, '', words);
+    const home = S.sliders().map(([what, id]) => [what, id, patternUnder(app.state.scene.sig, { slides: true }).sliders().find((x) => x[0] === what && x[1] === id)[2]]);
+    draw(S, home, 40);
+    assert.ok(isSame(app.state.tc, assign(app.state.scene, tcText())), `${words}: ${app.state.tc.token} for ${tcText()}`);
+    if (law) assert.equal(app.state.tc.token, law, words);
+  }
+});

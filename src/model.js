@@ -59,7 +59,7 @@ function normalizeSig(sig) {
 }
 
 /** Are two lists of pairs of pants the same, end for end? */
-function samePants(a, b) {
+export function samePants(a, b) {
   const end = (e) => (e.f !== undefined ? 'f' + e.f : e.k !== undefined ? 'k' + e.k : 'c' + e.c + (e.s !== undefined ? 's' + e.s : '')) + (e.twin ? 't' : '');
   const say = (pp) => pp.map((p) => p.map(end).join(' ')).join('|');
   return a.length === b.length && say(a) === say(b);

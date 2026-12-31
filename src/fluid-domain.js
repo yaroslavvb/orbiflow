@@ -8,11 +8,11 @@ import { norm3, transpose3 } from './gl-math.js';
 import { geometry, keyOf, star238cWallSwapsFromMats, applyColorSwap } from './tree.js';
 import { sphereGroup } from './sphere.js';
 import { scrollIsometry } from './scroll-frame.js';
-import { tcPlan, tcApplies, tcToldFrom, tcViewInto } from './tc-kernel.js';
+import { tcPlan, tcApplies, tcTextOn, tcToldFrom, tcViewInto } from './tc-kernel.js';
 import { tcSetInfo, tcInfo, tcUid } from './tc-store.js';
 import { tcSigOf, domainShapeKey } from './fluid-domain-key.js';
 import { flatDomain, euclidGinv } from './fluid-domain-flat.js';
-import { hyperbolicDomain } from './fluid-domain-hyp.js';
+import { homeOfPiece, hyperbolicDomain } from './fluid-domain-hyp.js';
 import { kernelDomainH } from './fluid-domain-kernel.js';
 import { picToDomMatrix } from './fluid-domain-frame.js';
 import { nowMs } from './browser.js';
@@ -64,6 +64,11 @@ export function tcPlanOn(model, base, waits = false) {
   if (model.st && model.st.colorSym) { tcSetInfo({ sig, problem: 'This surface has a colouring of its own.', index: 1 }); return null; }
   try { return tcPlan(base, sig, tcLinkOf(model), true); } catch { tcSetInfo({ sig, problem: 'The offsets could not be worked out on this surface.', index: 1 }); return null; }
 }
+
+/** Does the piece of a surface stand where Orbiflow Mini has its cell? Of those with more than six handles' area a few have another middle here (fluid-domain-hyp.js, homePants), `ooooooo` among them: no assignment goes from one app to the other there. */
+const standsAsInMini = ({ kind, st, geo }) => kind !== 'H' || !!st.elementary || homeOfPiece(st, geo) === homeOfPiece(st, geo, { compact: false });
+/** What the plan `tc` does, in words for Orbiflow Mini, on its surface in the shape of `model`, and the copy that the view stands on: { text, copy } (tc-kernel.js, tcTextOn). No text where that cannot have it. */
+export const tcTextIn = (tc, model) => (standsAsInMini(model) ? tcTextOn(tc, baseFluidDomain(model), tcLinkOf(model)) : { text: '', copy: '' });
 
 /**
  * The picture carried into the frame of the surface's own piece, not folded into the piece (hyperbolic surfaces):

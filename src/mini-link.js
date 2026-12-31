@@ -35,9 +35,9 @@ export function miniHome(href, elsewhere = false) {
   return elsewhere || /spacesheep\./.test(new URL(href).hostname) ? 'https://spacesheep.dev/@yaroslavvb/orbiflow-mini' : new URL('orbiflow-mini/', href.replace(/[?#].*$/, '')).href;
 }
 
-/** words: this page's address (page-address.js, fullAddress); chart, v, marks: how it stands, whether the address says so or not; tc: the assignment by the usual
- *  generators, where the address has others or a step of Coupled, which Mini does not know; null: without that nothing is on. stands: how the picture stands in
- *  its pane and which way it goes, in words that take the place of the address's (mini-view.js). */
+/** words: this page's address (page-address.js, fullAddress); chart, v, marks: how it stands, whether the address says so or not; tc: the assignment as Mini can have
+ *  it, null for none ('': as the address has it). stands: how the picture stands in its pane and which way it goes, in words that take the place of the address's
+ *  (mini-view.js), and '' for one that is not to be said. */
 export function miniLink(words, { chart = '', v = '', marks = false, tc = '', stands = {} } = {}, home = 'orbiflow-mini/') {
   const said = new URLSearchParams(words), link = new URLSearchParams();
   for (const key of TAKES) if (said.has(key)) link.set(key, said.get(key));
@@ -47,7 +47,7 @@ export function miniLink(words, { chart = '', v = '', marks = false, tc = '', st
   for (const [key, value] of Object.entries(lensOf(said, words, chart))) link.set(key, value);
   if (tc && link.has('tc')) link.set('tc', tc); else if (tc === null) link.delete('tc');
   if (v && !link.has('v')) link.set('v', v);
-  for (const [key, value] of Object.entries(stands)) link.set(key, value);
+  for (const [key, value] of Object.entries(stands)) if (value === '') link.delete(key); else link.set(key, value);
   link.set('marks', marks ? '1' : '0');
   // (Spacesheep keeps a view in its own address bar, but not one with a star in it)
   return `${home}#${String(link).replaceAll('*', '%2A')}`;
