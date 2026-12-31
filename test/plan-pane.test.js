@@ -367,6 +367,17 @@ test('the plane\'s GL rows in turn: planPlane and planStrands against the old GL
   for (const k of ['glChain', 'glWeave+glKagome', 'glCommas', 'glWeave', 'glChain+glCommas']) assert.ok(args.has(k), `the strands handed ${k}`);
 });
 
+test('a picture that waits for the folding pass is none of the strands\', whatever is in it, and the 2D canvas has it: their bands, marks and rim would stand between the two', () => {
+  const rnd = seeded(20261231), answers = { collarGL: true, outlineOnly: true, effTravelE: 3, effTravelPsu: 0.03 };
+  let drew = 0;
+  for (let i = 0; i < 2000; i++) {
+    const v = planeViewOf(planeCell(rnd)), now = plan_.settle(plan_.planStrands(v), answers), waits = plan_.settle(plan_.planStrands({ ...v, waits: true }), answers);
+    assert.deepEqual({ ...waits, strands: now.strands }, now, show(v)); assert.equal(waits.strands, false); drew += now.strands;
+    assert.equal(plan_.settle(plan_.planShutter({ ...v, usedGL: false, motion: null }), { shutterOpens: false }).twoD, true);
+  }
+  assert.ok(drew > 1000, `${drew} that they would have drawn`);
+});
+
 test('only exposed fluid marks without extra overlays use the transparent mesh', () => {
   for (const kind of ['H', 'E']) {
     const mesh = extra => plan_.settle(plan_.planPlane({
@@ -515,7 +526,7 @@ test('planPlane, planStrands and planShutter read the facts they are said to rea
   }
   assert.deepEqual([...read].sort(), ['chainReady', 'chartScale', 'chosen', 'commasGl', 'commasGlRest', 'effMotion', 'exposeGenerators', 'funnels', 'hasAnyCollar',
     'hasAnyCommas', 'hasAnyWeave', 'hasNames', 'hasRingOrder', 'hasSelOverlay', 'isFluid', 'kind', 'marksOff', 'motion', 'motionOpen', 'over', 'preview',
-    'showRungs', 'tags', 'underMesh', 'underPaint', 'useDomainGL', 'usedGL', 'weaveGl', 'woven']);
+    'showRungs', 'tags', 'underMesh', 'underPaint', 'useDomainGL', 'usedGL', 'waits', 'weaveGl', 'woven']);
   assert.deepEqual([...plan_.planPlane.asks], ['folding.pass', 'collarGL', 'folding.ready']);
   assert.deepEqual([...plan_.planStrands.asks], ['collarGL', 'outlineOnly', 'effTravelE', 'effTravelPsu']);
   assert.deepEqual([...plan_.planShutter.asks], ['shutterOpens']);

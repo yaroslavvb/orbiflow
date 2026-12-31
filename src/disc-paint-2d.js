@@ -731,7 +731,7 @@ export function createDiscPaint2D() {
   // A feature's entry is its rim (the chainmail), or a list of strands (prints.js): each a ribbon with a dark
   // edge (the default), a line in the feature's colour ('plain'), a thin dark line ('edge') or a filled shape ('fill').
   function paintCollars(ctx, p) {
-    const { o, G, W, H, cx, cy, Rpx, scaleE, collarWmax, isUhp, isBand, isKlein, isRadial, isDisc, dark, edge, isFluid, usedGL, lod, fastLod, sc, n, byF, collarByF = null, selC, RIB, sight = null } = p;
+    const { o, G, W, H, cx, cy, Rpx, scaleE, collarWmax, isUhp, isBand, isKlein, isRadial, isDisc, dark, edge, isFluid, usedGL, lod, fastLod, sc, n, byF, collarByF = null, selC, RIB, sight = null, bands = null } = p;
     if (usedGL || isFluid || !o.collar || !o.collar.length) return;
     const tileMode = !!(collarByF && o.collar.byTile), lit = litEntries(o.collar, selC);
     const activeByF = tileMode ? collarByF : byF;
@@ -786,6 +786,15 @@ export function createDiscPaint2D() {
     };
     // (a copy that lies beyond the half-plane's or the band's picture)
     const away = () => (isUhp || isBand) && (seen.xhi < -40 || seen.xlo > W + 40 || seen.yhi < -40 || seen.ylo > G.y0 + 40);
+    /**
+     * How many px the plane's unit has across the stretch from the point a to the point b of `pts`, where it has k as an area goes. In Klein's disc and in a radial view a unit has one scale along the radius and another across it (chain-gl-shaders.js,
+     * ACROSS_PX_GLSL): a stretch that takes so much longer a way there than on the plane is so much narrower. (Until Thu 31 Dec 2026 a band had the mean of the two whichever way it ran, and those of oo in the equal-area disc, which run out to its rim
+     * and are as wide on the card as in the middle, came up twice as wide)
+     */
+    const acrossOf = (pts, a, b, k) => {
+      const p = pts[a], q = pts[b], dx = q[0] - p[0], dy = q[1] - p[1], dz = q[2] - p[2], X = X2Buf[b] - X2Buf[a], Y = Y2Buf[b] - Y2Buf[a], px2 = X * X + Y * Y;
+      return px2 > 0.0025 ? k * k * Math.sqrt(Math.max(0, dx * dx + dy * dy - dz * dz) / px2) : k;
+    };
     // (the chainmail itself may have been drawn by chain-gl.js, on its own canvas under this one: then not here)
     const kMinFill = 1.1, boxMin = 0.6, kMinMail = 1.1;
     const pxStepTarget = 2.4 + 1.6 * lod, subThresh = 2.0 + 1.5 * lod;
@@ -819,7 +828,15 @@ export function createDiscPaint2D() {
         let top = 1;                                                              // (how far the strand goes from its copy's place, with the half of its width)
         if (sight) for (let j = 0; j < m; j++) if (poly[j][2] > top) top = poly[j][2];
         const far = Math.acosh(top) + 2 * rib;
-        const way = look === 'fill' ? wayRound(spE || poly) : 0;
+        // (how wide a stretch is from its point a to its point b, where a unit has k px across it; inPiece: canvas-bands.js, wideAt)
+        const w0 = rib * 2, gone = bands ? bands.gone : 0, way = look === 'fill' ? wayRound(spE || poly) : 0;
+        let inPiece = null, meanOf = null, mean = 0;
+        const wideAt = (a, b, k) => {
+          const w = inPiece ? 0.5 * (inPiece[a] + inPiece[b]) * k : 0;
+          if (inPiece && !gone) return w;
+          const own = Math.max(wFloor, Math.min(wmax, w0 * k));
+          return inPiece ? w + gone * (own - w) : own;
+        };
         if (!isEuclid) ensureBuf(m);
         for (const c of at) {
           const T = c.T;
@@ -871,8 +888,16 @@ export function createDiscPaint2D() {
             if (away()) continue;
             if (seen.xhi - seen.xlo < boxMin && seen.yhi - seen.ylo < boxMin) continue;
             // (the line round a small shape: no thinner than EDGE_MIN on the screen, and fainter instead. See where it is stroked.)
-            const d = pathIn(tiers.of(poly, c), look, Math.max(EDGE_FLOOR, Math.min(wmax, rib * 2 * seen.k)));
             const laid = pointsOf(dm, dhN, st), end = laid.length - 1, back = look === 'fill' && runsBack(way, T);
+            let wide = Math.max(EDGE_FLOOR, Math.min(wmax, w0 * seen.k));
+            if (bands && look === 'edge') {
+              // (one width for the whole of a copy's line, by the mean of its places)
+              if (meanOf !== laid) { const own = bands.wideAt(drawPoly, T, w0, poly.wmax || 11, EDGE_FLOOR); mean = 0; for (const j of laid) mean += own[j]; mean /= laid.length; meanOf = laid; }
+              let here = 0;
+              for (let i = 0; i <= end; i++) here += K2[laid[i]];
+              here *= mean / laid.length; wide = here + gone * (wide - here);
+            }
+            const d = pathIn(tiers.of(poly, c), look, wide);
             for (let i = 0; i <= end; i++) { const j = laid[back ? end - i : i]; if (i) d.lineTo(X2[j], Y2[j]); else d.moveTo(X2[j], Y2[j]); }
             if (!open && look !== 'fill') d.lineTo(X2[0], Y2[0]);                // (not closePath: see the plane's, above)
             continue;
@@ -880,7 +905,7 @@ export function createDiscPaint2D() {
           const map = tierMap(tiers.of(poly, c), look);
           ensureBuf(m);
           let counted = open && poly.h && poly.i0 !== undefined;
-          let dm = m, step;
+          let dm = m, step, pts = poly;
           if (!counted && m >= 16) {
             unseen(); span(poly, T, 0, m, 8);
             if (open && (m - 1) % 8) span(poly, T, m - 1, m, 1);
@@ -895,7 +920,7 @@ export function createDiscPaint2D() {
             } else {
               if (seen.kMax * (poly.h || 0.15) > subThresh) {
                 const sub = getSubH2(poly, 0, fastLod, seen.kMax * near);
-                if (sub.pts !== poly) { dm = sub.pts.length; ensureBuf(dm); unseen(); span(sub.pts, T, 0, dm, 1); }
+                if (sub.pts !== poly) { pts = sub.pts; dm = pts.length; ensureBuf(dm); unseen(); span(pts, T, 0, dm, 1); }
                 else { unseen(); span(poly, T, 0, m, 1); }
               } else {
                 unseen(); span(poly, T, 0, m, 1);
@@ -909,9 +934,10 @@ export function createDiscPaint2D() {
             if (step === 1 && seen.kMax * (poly.h || 0.15) > subThresh) {
               const sub = getSubH2(poly, 0, fastLod, seen.kMax * near);
               if (sub.pts !== poly) {
-                dm = sub.pts.length;
+                pts = sub.pts;
+                dm = pts.length;
                 ensureBuf(dm);
-                unseen(); span(sub.pts, T, 0, dm, 1);
+                unseen(); span(pts, T, 0, dm, 1);
                 counted = false;
               }
             }
@@ -922,7 +948,8 @@ export function createDiscPaint2D() {
           // A rim with no room at all is a point: a cone point that lies on another feature's line (on 22*3 both cone
           // points lie on the neck of the crown). It is drawn as what a ring comes to as it closes: a dot as wide as
           // the ribbon. (Left to the strokes of a ring of no length, some copies of it were drawn and some were not.)
-          if (!open && xhi - xlo < 0.2 && yhi - ylo < 0.2) { if (poly.level === undefined) { const d = bucketIn(map, Math.max(0.5, Math.min(wmax, rib * 2 * kmax))).d; d.moveTo(X2[0], Y2[0]); d.lineTo(X2[0] + 0.02, Y2[0]); } continue; }
+          inPiece = bands && bands.wideAt(pts, T, w0, poly.wmax || 11, wFloor);
+          if (!open && xhi - xlo < 0.2 && yhi - ylo < 0.2) { if (poly.level === undefined) { const d = bucketIn(map, Math.max(0.5, wideAt(0, 0, kmax))).d; d.moveTo(X2[0], Y2[0]); d.lineTo(X2[0] + 0.02, Y2[0]); } continue; }
           const last = open ? dm - 1 : dm;
           let prevEntry = null, prevEnd = -1;
           for (let j = 0; j < last;) {
@@ -931,8 +958,7 @@ export function createDiscPaint2D() {
             j2 = Math.min(j2, last);
             const a = j, b2 = j2 % dm, kk = (K2[a] + K2[b2]) * 0.5;
             if (kk * 0.9 >= kMinMail) {
-              const w = Math.max(wFloor, Math.min(wmax, rib * 2 * kk));
-              const entry = bucketIn(map, w);
+              const entry = bucketIn(map, wideAt(a, b2, isKlein || isRadial ? acrossOf(pts, a, b2, kk) : kk));
               if (entry === prevEntry && prevEnd === a) {
                 entry.d.lineTo(X2[b2], Y2[b2]);
               } else {
