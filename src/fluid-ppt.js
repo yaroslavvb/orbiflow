@@ -3,12 +3,12 @@
 
 import { chartGeom, unproject as unprojectHyp, scaleMax, bandPoint } from './chart.js';
 import { straightRim } from './chart-kinds.js';
-import { sphereChartGeom, sphereScaleAt, sheetOf } from './sphere-chart.js';
+import { ballInPane, sphereChartGeom, sphereScaleAt, sheetOf, unprojectSphere } from './sphere-chart.js';
 import {
   euclidChartGeom, euclidSubtype, unprojectEuclid, euclidScaleAt,
 } from './euclid-chart.js';
 import { I3, apply3 } from './gl-math.js';
-import { visibleDisc, HYP_CHILD_FEATHER, screenToWorld } from './fluid-child-plan.js';
+import { visibleDisc, HYP_CHILD_FEATHER, screenToWorld, SPHERE_WIN_OPAQUE } from './fluid-child-plan.js';
 import { toWin, shrinkAt } from './fluid-hyp-window.js';
 import { alongRing, besideWaist } from './ring-chart.js';
 import { ownScale } from './fluid-ring-round.js';
@@ -267,7 +267,7 @@ function gridOf(opts, side = 5) {
   return o;
 }
 
-// The sphere's: over the globe's face or the picture's plane, by its chart. (Lee's triangle and Mercator's strip are read at
+// The sphere's: over what the pane shows of the globe's face or of the picture's plane, by its chart; `at`: where a map with a middle of its own has it, CSS px (disc.js), else in the middle of the pane. (Lee's triangle and Mercator's strip are read at
 // nine places by nine: by a knot of Lee's the ball is spread without bound, and where one of five by five places fell by one
 // the page called the whole picture blurry for it. sphere-sheet.js, `readAt`. A place by a knot counts as ten times the
 // sheet's even scale at the most, which is where Peirce's formula is cut off; and the strip is read no farther than `readTo`:
@@ -276,7 +276,8 @@ function spherePptGrid(chart, opts) {
   const { W, H, zoom, dpr, dyeRes, gridN } = gridOf(opts, (sheetOf(chart) || {}).readAt);
   const samples = [];
   const Gs = sphereChartGeom(chart, W, H, opts.peircePan || null, zoom, opts.fitW || W);
-  const texRad = 2.0 / dyeRes;
+  if (opts.at) [Gs.cx, Gs.cy] = opts.at;
+  const texRad = 2.0 / dyeRes, seen = ballInPane(Gs, W, H);
   const sheet = sheetOf(Gs.chartId), most = sheet && sheet.readAt ? 10 * sheet.evenScale * Gs.S : Infinity;
   const mid = Gs.cy - Gs.S * Gs.oy, far = sheet && sheet.readTo ? sheet.readTo * Gs.S : Infinity, top = Math.max(0, mid - far), foot = Math.min(H, mid + far);
   const scChild = opts.sphereChild && opts.sphereChild.active && opts.sphereChild.halfR > 0 && opts.sphereChild.dyeRes > 0
@@ -311,18 +312,18 @@ function spherePptGrid(chart, opts) {
     return parentPpt + (childStep * dpr - parentPpt) * weight;
   };
 
-  const centerPScr = sheet ? sheet.toBall(-Gs.ox, -Gs.oy) : [0, 0, 1];
+  const centerPScr = sheet ? sheet.toBall(-Gs.ox, -Gs.oy) : (seen && unprojectSphere(Gs, seen.x, seen.y)?.p) || [0, 0, 1];
   const centerPpt = Math.max(texRad * 10 * dpr, evalSpherePt(centerPScr));
   const centerSpacing = spacing?.pop();
   for (let iy = 0; iy < gridN; iy++) {
     for (let ix = 0; ix < gridN; ix++) {
       let sx, sy, p;
       if (Gs.chartId === GLOBE_ID || Gs.chartId === PROJDISC_ID || Gs.chartId === LAMBERT_ID) {
-        const uy = -0.88 + (1.76 * iy) / (gridN - 1), ux = -0.88 + (1.76 * ix) / (gridN - 1);
-        const r2 = ux * ux + uy * uy;
+        // (over the part of the disc that is seen: from about twice as near on nothing but its very middle was asked, and that may stand outside)
+        if (!seen) continue;
+        sx = seen.x + (-0.88 + (1.76 * ix) / (gridN - 1)) * seen.halfX; sy = seen.y - (-0.88 + (1.76 * iy) / (gridN - 1)) * seen.halfY;
+        const ux = (sx - Gs.cx) / Gs.Rpx, uy = (Gs.cy - sy) / Gs.Rpx, r2 = ux * ux + uy * uy;
         if (r2 >= 0.92) continue;
-        sx = Gs.cx + ux * Gs.Rpx; sy = Gs.cy - uy * Gs.Rpx;
-        if (sx < 0 || sx > W || sy < 0 || sy > H) continue;
         if (Gs.chartId === GLOBE_ID) {
           p = [ux, uy, Math.sqrt(1 - r2)];
         } else if (Gs.chartId === PROJDISC_ID) {
@@ -499,6 +500,21 @@ export function windowGain(domain, chart, opts, win, both = false) {
   const shown = (x) => (both ? Math.max(1, x) : x), atWorst = worst(own) / worst(with_), inMean = Math.exp(under.reduce((s, i) => s + Math.log(shown(own[i]) / shown(with_[i])), 0) / under.length);
   const least = both ? Math.min(atWorst, inMean) : atWorst;
   return least < 1 ? least : Math.max(atWorst, inMean);
+}
+
+/** A texel of the ball's cube, `face` of them along a side of a face, is 2 |a| / face of a radian long (cubeStepCss), and a, the largest coordinate of its place, is this in the mean over all the ways that a ball can be turned. */
+const EVEN_FACE = 0.825;
+/** A texel of a ball's window is shorter toward its sides, and so much of that the mean of a picture has: all of it on the maps that keep angles, and less where a map presses the places together that lie far out. (With these the gain below is what is read place by place, over 80 ways to turn a ball in five panes, within 1.3 in 100) */
+const FAR_OUT = Object.freeze({ [GLOBE_ID]: 0.4, [LAMBERT_ID]: 0.6 });
+/**
+ * How many times as fine the ink of a ball's window is as the ball's own under it, in the mean of the picture: under 1 it is the coarser of the two. (At its worst places it is the finer by a tenth more on the globe, and by a fifth to a third on the others.) `face`: how many texels a side a face of the ball's cube has, and `cell`, how long a
+ * cell of the film is that it shows, radians, where time runs backwards (0: none); `halfR`, `dyeRes`: half a side of the window on the stereographic picture about its middle, and its texels; `shape`: the pane's width by its height.
+ *
+ * A texel of the window is 4 halfR / dyeRes of a radian in its middle, and 1 + w² times as short w out from there; and the picture reaches as far as the window is whole. So this goes by the map and by the window's side, and by no place of the ball: no window comes or goes as a hand turns the ball under it.
+ */
+export function ballWindowGain(chartId, { face, cell = 0 }, { halfR, dyeRes }, shape) {
+  const far = SPHERE_WIN_OPAQUE * halfR, along = Math.min(shape, 1 / shape);
+  return ((Math.max((2 * EVEN_FACE) / face, cell) * dyeRes) / (4 * halfR)) * (1 + ((FAR_OUT[chartId] ?? 1) * far * far * (1 + along * along)) / 3);
 }
 
 /**

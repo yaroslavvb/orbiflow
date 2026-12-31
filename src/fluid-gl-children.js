@@ -3,6 +3,7 @@
 
 import * as fluidPlan from './plan-fluid.js';
 import { hypZoomBase } from './plan-fluid-parts.js';
+import { zoomBase } from './plan-fluid-sphere.js';
 import { createSphereFluidGL } from './fluid-sphere-gl.js';
 import { createFluidCuspGL } from './fluid-cusp-gl.js';
 import { createFluidZoomGL } from './fluid-zoom-gl.js';
@@ -74,10 +75,13 @@ export function installChildren(ctx) {
     return (ctx.hypZoomGL = makeWindow(createFluidHypZoomGL, dyeRes, extraOpts, ctx.devGl));
   }
 
+  /** What the ball's window is made with (src/plan-fluid.js, `sphereZoomChild`, of the GL context's class); and how many texels a side its ink has by that, whether it is there or not (fluid-display-sphere.js asks before it is made). */
+  const making = {}, sizes = {};
+  const sphereMaking = () => fluidPlan.sphereZoomChild(ctx.devGl, making, making);
+  const sphereWindowRes = () => { sizes.dyeRes = sphereMaking().childDyeRes; return zoomBase(ctx.devHead, sizes, sizes).DYE_RES; };
   function ensureSphereZoomGL() {
     if (ctx.sphereZoomGL || gone()) return ctx.sphereZoomGL;
-    // (src/plan-fluid.js, `sphereZoomChild`, of the GL context's class)
-    const { tabletHigh, childDyeRes } = fluidPlan.sphereZoomChild(ctx.devGl, {}, {});
+    const { tabletHigh, childDyeRes } = sphereMaking();
     return (ctx.sphereZoomGL = makeWindow(createFluidSphereZoomGL, childDyeRes, tabletHigh ? { simRes: 128 } : null, ctx.devHead));
   }
 
@@ -174,7 +178,7 @@ export function installChildren(ctx) {
   }
 
   Object.assign(ctx, {
-    ensureZoomGL, ensureHypZoomGL, hypWindowSizes, ensureSphereZoomGL, giveBloom, ensureBloomPass, ensureShockPass, ensureSphereGL, ensureCuspGL,
+    ensureZoomGL, ensureHypZoomGL, hypWindowSizes, ensureSphereZoomGL, sphereWindowRes, giveBloom, ensureBloomPass, ensureShockPass, ensureSphereGL, ensureCuspGL,
     invalidateZooms, dropZooms, forgetChildren,
   });
 }

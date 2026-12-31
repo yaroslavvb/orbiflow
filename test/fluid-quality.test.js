@@ -331,8 +331,9 @@ test('computeSphereChildPlan handles projdisc (chartId 3) and lambert (chartId 4
     assert.ok(Math.abs(z4.originScale - 0.5 * z4.Gs.Rpx) < 1e-9, `${name} originScale is 0.5 * Rpx`);
     assert.ok(z2.wantHalfR > z4.wantHalfR && z4.wantHalfR > z8.wantHalfR, `${name} wantHalfR shrinks monotonically with zoom`);
     if (chartId === 4) {
-      const uMax4 = Math.min(0.95, (0.52 * 800) / z4.Gs.Rpx);
-      assert.ok(Math.abs(z4.wantHalfR - uMax4 / Math.sqrt(1 - uMax4 * uMax4)) < 1e-9, 'lambert child halfR converts disc radius via u/sqrt(1-u^2)');
+      // (and it is whole as far as the picture goes, 84 parts in a hundred of the way to its side. Until Thu 31 Dec 2026 it went 4 past the picture, and faded within it)
+      const uMax4 = Math.min(0.95, (0.5 * 800) / z4.Gs.Rpx);
+      assert.ok(Math.abs(z4.wantHalfR - uMax4 / Math.sqrt(1 - uMax4 * uMax4) / 0.84) < 1e-9, 'lambert child halfR converts disc radius via u/sqrt(1-u^2)');
     }
   }
   if (SPHERE_CHARTS.includes('projdisc') && SPHERE_CHARTS.includes('lambert')) {

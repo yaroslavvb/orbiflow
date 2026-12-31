@@ -98,7 +98,7 @@ function stepSphereWindow(ctx, sg, devS, dt, clock, cubeStepped, suppressed, S) 
   const parentVelTex = typeof sg.velTex === 'function' ? sg.velTex() : null;
   if (lastViewS && !lastViewS.synced) {
     syncPendingChild(sphereZoomGL, lastViewS, ctx.currentDomain, {
-      B: lastViewS.B, wantHalfR: lastViewS.wantHalfR, zoom: lastViewS.zoom, parentPpt: lastViewS.parentPpt,
+      B: lastViewS.B, wantHalfR: lastViewS.wantHalfR, zoom: lastViewS.zoom, parentPpt: lastViewS.parentPpt, gain: lastViewS.gain, view: ctx.lastRenderArgs,
       parentVelTex, parentDyeTex, simTime: ctx.simTime, dt,
       forceFadeOut: !!lastViewS.forceFadeOut, suppress: !!lastViewS.suppress, dyeOnly,
     }, ctx.pendingTransitions);

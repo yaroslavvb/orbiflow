@@ -403,6 +403,14 @@ test('sphereZoomGL pole-drift deadband and fast-drag suppression skip redundant 
   resetFlags();
 });
 
+test('a zoom that comes to rest while the window is held, as under a fast Play, leaves it as fine as any other once it is let go', () => {
+  const { gl } = createMockWebGL2(), fmt = { internal: gl.RGBA16F, format: gl.RGBA, type: gl.HALF_FLOAT, filter: gl.LINEAR }, sz = createFluidSphereZoomGL(gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt }), d532 = buildFluidDomain(makeModel(parseSignature('532'))), dyeCube = { tex: { id: 101 } }, velCube = { tex: { id: 102 } };
+  const ask = (zoom, wantHalfR, suppress, n) => { for (let i = 0; i < n; i++) sz.syncWindow(d532, { wantHalfR, zoom, view: { zoom, W: 1200, H: 800 }, parentPpt: 4.5, parentVelTex: velCube, parentDyeTex: dyeCube, dt: 1 / 60, suppress }); return sz.halfR(); };
+  // (its steps hold a side of .4 where .25 is asked)
+  assert.equal(ask(3, 0.4, false, 20), 0.4); assert.equal(ask(4.8, 0.25, true, 40), 0.4, 'nothing of it is seen, and it stays as it is'); assert.equal(ask(4.8, 0.25, false, 20), 0.25);
+  sz.dispose();
+});
+
 test('sphereZoomGL sphereShutFade smoothly suppresses unshuttered child during Play shutter travel and recovers at rest', () => {
   resetFlags();
   const env = createMockWebGL2();
@@ -777,8 +785,8 @@ test('432 on the stereographic view, at home and under its window: the jets and 
   try {
     solveOnPaper(p);
     const pace = sphereChartPace('stereo');
-    // (at home the ball's own picture is as fine as the screen, and it has no window: plan-fluid-render.js, sphereWindow)
-    for (const zoom of [1, 2]) {
+    // (at home the ball's own picture is as fine as the screen, and it has no window; from two and a half times on the window's ink is the finer. Until Thu 31 Dec 2026 it was there at twice: plan-fluid-render.js, sphereChildEnter)
+    for (const zoom of [1, 4]) {
       p.at.zoom = zoom;
       for (let i = 0; i < 30; i++) { p.step(); p.draw(); }                     // (until the window has come)
       const before = p.at.given;

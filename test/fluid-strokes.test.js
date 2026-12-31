@@ -80,7 +80,7 @@ function open(piece, device = LAPTOP, { refuses = null } = {}) {
   globalThis.document = { createElement: () => canvas };
   globalThis.screen = { width: device.W, height: device.H };
   globalThis.window = { innerWidth: device.W, innerHeight: device.H, devicePixelRatio: device.dpr, matchMedia: (q) => ({ matches: /coarse/.test(q) && !!device.coarse }), addEventListener() {}, removeEventListener() {} };
-  const param = gl.getParameter; gl.getParameter = (k) => (k === gl.RENDERER ? device.name : param(k));
+  const param = gl.getParameter; gl.getParameter = (k) => (k === gl.RENDERER ? device.name : k === gl.MAX_TEXTURE_SIZE && device.most ? device.most : param(k));
   const f = createFluidGL(canvas, {});
   f.setVisible(true); f.setTuning({ ...JET_ENGINE, multiscale: false });
   const e = {
@@ -369,6 +369,20 @@ test('under its window a ball is shown at a texel to a pixel where the card has 
       // (no film: the window's own ink)
       e.zoom = 4.625; e.films = false; for (let k = 0; k < 150; k++) { e.step(); e.frame(); }
       assert.deepEqual(seen(), { made: undefined, laid: [1280, false] }, `${name}: without a film`);
+    } finally { e.end(); }
+  }
+});
+
+test('with a reversal the window over a ball opens where it shows the film finer than the ball does: at once on his card, whose window has a finer picture of it than its ink is, and elsewhere where its own texels are the finer', () => {
+  // (until Thu 31 Dec 2026 it opened from 1.48 times on, whatever it had to show: on an iPad 432 run backwards had 5 px of the screen to a texel there, and 3 without it)
+  const M4 = { ...LAPTOP, name: 'Apple M4' }, IPAD = { W: 1376, H: 894, dpr: 2, coarse: true, name: 'Apple GPU', most: 16384 }, said = [];
+  for (const [who, device, zoom, side] of [['his laptop', LAPTOP, 1.6, 2560], ['an M4', M4, 1.6, 0], ['an M4', M4, 3, 1280], ['an iPad', IPAD, 1.6, 0], ['an iPad', IPAD, 3.4, 768]]) {
+    const e = open(['432', 't2.r0.0', 'globe', zoom], device).solve();
+    try {
+      let frame = null; for (let k = 0; k < 60; k++) { e.step(); frame = e.frame(); }
+      const told = frame.find((x) => x.told.uChildDyeRes !== undefined)?.told, face = 768, texel = told && (4 * told.uHalfR) / told.uChildDyeRes; said.push(`${who} at ${zoom}: ${told ? `${told.uChildDyeRes} texels, ${(1e3 * texel).toFixed(2)} thousandths of a radian for ${(1.65e3 / face).toFixed(2)}` : 'none'}`);
+      assert.equal(told?.uChildDyeRes || 0, side, said.join('; ')); assert.ok(e.f.turnStats().shown > 0); if (told) assert.ok(texel < 1.65 / face, said.join('; '));
+      assert.equal(e.f.stats().sphereDyeFaceRes, side && device === IPAD ? 512 : 768, said.join('; '));
     } finally { e.end(); }
   }
 });
