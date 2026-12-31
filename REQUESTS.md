@@ -37261,3 +37261,33 @@ And in the picture itself, in the middle of a pull with the fluid still on its o
 **Not tried.** His devices, Safari, the iPad app.
 
 **Waiting for his look** · the laptop: [`∗532` on Mercator's strip](https://yaroslavvb.github.io/orbiflow/#k=*532&chart=mercator&print=quotient) beside [the same in Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*532&chart=mercator&print=quotient), and [`432` in the Swirls](https://yaroslavvb.github.io/orbiflow/#k=432&chart=mercator&print=clocks); [`332` in the Swirls on Peirce's square](https://yaroslavvb.github.io/orbiflow/#k=332&chart=peirce&print=clocks&z=4), dragged.
+
+## Wed 30 Dec 2026 · after the first visits from iPhones (Hub #667) · On a Mac, an iPad and an iPhone no first draw waits behind a crowd of links any more · from the telemetry, no note of his
+
+**What one saw.** Of ten first visits from iPhones in a week almost each lost 70 to 240 pictures in seven seconds, with one stand of 0.3 to 0.9 s; in episode 47193 0.76 s, 2 ms of it the page's script.
+
+**What it was.** Metal builds what a program draws with at its first draw, by the few hands that link the others, behind all their links. The page gave them thirty at once. A first draw of 18 ms took 210 to 290, and every picture waited.
+
+**Class.** Every first draw on such a card: the Jets', the meter's, the ball's, the strands', the Surface's.
+
+**Built.** One word for all, `mayDrawFirst` ([`src/first-draw.js`](src/first-draw.js)): not behind more than three long links. The links come fewer at a time ([`src/card-programs.js`](src/card-programs.js)): eight for each canvas whose picture is waited for, but the figure's at once; three long ones beside running pictures. What only a slider draws with waits for a hand at the scissors.
+
+| WebKit on an M4, five visits each, before → now | first picture, ms | lost after it |
+| --- | ---: | ---: |
+| the opening | 3340 → 2975 | 42 → 21 |
+| `∗442`, Jets | 2537 → 2036 | 22 → 6 |
+| `∗532`, Jets | 2385 → 2317 | 0 → 1 |
+| `3333`, Quotient | 1477 → 1129 | 91 → 90 |
+| `2222`, Pebbles | 1556 → 1166 | 88 → 85 |
+| the same, the Surface in front | 2597 → 2698 | 23 → 24 |
+| `2222`, Jets, the Surface in front | 3409 → 3355 | 61 → 41 |
+
+**Checked.** What a hand presses in WebKit comes as soon: the Surface, prints, a chart, the scissors, a slide. Chrome's opening comes 0.2 s sooner. On the played phone's card 230 visits are the same.
+
+By principle: 0, a test finds whoever does not ask; 8, first pictures; 10, [`tools/first-draws.mjs`](tools/first-draws.mjs).
+
+**Known.** Prints at rest lose as many as before. Chrome's Pebbles come 0.26 s sooner and lose 8, not 1, while nothing moves.
+
+**Not tried**: an iPhone, his iPads, Safari.
+
+**Waiting for his look** · the iPad, on the first visit after the release: [the opening](https://yaroslavvb.github.io/orbiflow/).
