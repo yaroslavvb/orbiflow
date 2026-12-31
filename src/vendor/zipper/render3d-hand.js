@@ -10,7 +10,7 @@ import { DEG, ZL_MIN, ZL_MAX, SPIN_TAU } from './render3d-camera.js';
 const ARIA_LABEL = 'Fold in 3D. Drag or arrow keys to turn; scroll, pinch, double-tap, + or − to zoom; 0 or Home to reset.';
 
 /** The canvas of one pane (createRenderer's record) made ready for a hand, and listened to. */
-export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarget, zoomIs, comeNearer, looksAt, gripAt, gripBetween, hold, resetView, schedule, invalidate }) {
+export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarget, zoomIs, comeNearer, looksAt, gripAt, comesBy, hold, resetView, schedule, invalidate }) {
   const { canvas, labelLayer, cam, expo, input } = pane, taps = createTaps();
 
   function sensitivity() {
@@ -41,14 +41,7 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarge
     return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)), ang: Math.atan2(b.y - a.y, b.x - a.x), t: performance.now(), vel: 0 };
   }
   /** Two fingers zoom the picture: they hold what was between them as they came down, and once they are known to pinch it goes with them. (Two that slide together move nothing)   id: the one that has moved */
-  function holdBetween(now, prev, id) {
-    const { first } = input;
-    if (first.goes) { hold.goes(now.x - prev.x, now.y - prev.y); return; }
-    // (before this word of theirs has zoomed it: where the last one left it, both of them have been told of)
-    if (first.held !== first.from) { first.held = first.from; gripAt(first.from.x, first.from.y); }
-    const { at, from } = first.pinchOf(id, now); first.from = from;
-    if (at) { first.goes = true; gripBetween(at, now); }
-  }
+  function holdBetween(now, prev, id) { if (input.hands.goes()) hold.goes(now.x - prev.x, now.y - prev.y); else input.hands.moves(id, now); }
   function zoomBy(dl, now) {               // add dl to the log zoom target; elastic beyond the limits
     cam.wheelAt = now; cam.glide = null;
     if (pane.still) {                      // reduced motion: the zoom is set at once, and stops at its limits
@@ -66,7 +59,7 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarge
     input.pinching = false; input.pinch = null;
     if (!p) return;
     // (none after two that have only slid: a browser tells of one after the other, and that they part between the two and close again was taken for their speed. An even slide made the patch 17 % larger as they lifted, until Thu 31 Dec 2026)
-    const v = !pane.still && input.first.goes && now - p.t < 80 ? Math.max(-3, Math.min(3, p.vel)) : 0;
+    const v = !pane.still && input.hands.goes() && now - p.t < 80 ? Math.max(-3, Math.min(3, p.vel)) : 0;
     cam.zlVel = v; cam.zlRaw += 0.05 * v;
     cam.wheelAt = now - 200;               // release the elastic limit at once
     hold.lifts();
@@ -86,7 +79,7 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarge
       canvas.style.cursor = 'grabbing';
     } else {
       input.tap = null; taps.forget(); input.hist.length = 0;
-      input.pinching = true; input.pinch = pinchState(); input.first = { from: input.pinch, held: null, goes: false, pinchOf: createPair(input.pinch) };
+      input.pinching = true; input.pinch = pinchState(); input.hands = createPair(input.pinch, { holds: gripAt, comes: comesBy, letsGo: () => hold.drop() });
       looksAt(input.pinch.x, input.pinch.y);
     }
   }
@@ -126,7 +119,7 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarge
     try { canvas.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
     const now = performance.now();
     if (input.pointers.size === 1) {            // one finger of a pinch lifted: the other goes on turning
-      endPinch(now);
+      endPinch(now); input.pairLeft = now;
       input.hist.length = 0;
       pane.lastAdvance = now; schedule();
     } else if (input.pointers.size === 0) {

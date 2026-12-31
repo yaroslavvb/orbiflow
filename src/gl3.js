@@ -2148,16 +2148,10 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // (homed: the eye has been put home by itself since the last picture;  itself: S.turnsItself)
   let homed = false, itself = false;
   let moved = 0, crossed = false, lastDeadPt = null, pinch0 = 0, downAt = null, run = null, trail = [], caught = false, pinchD = 0, pinchA = null, twistGone = 0, twistOn = false, pinchGone = 0, pinchOn = false, many = false, twin = null, twinGo = null;
-  // (pinchOf: do the two that are down pinch the figure, and what do they hold? figure-hold.js, createPair;  gripped: they do, and have been asked)
-  let pinchOf = null, gripped = false;
+  // (hands: what the two fingers that are down have hold of, figure-hold.js, createPair;  gripped: have a finger and a pencil been asked)
+  let hands = null, gripped = false;
   const pairNow = () => { const [a, b] = [...pts.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y), a: Math.atan2(b.y - a.y, b.x - a.x) }; };
-  /** Do two fingers pinch the figure by now, or turn its picture (id: the one that has moved)? They have hold of what was between them, and that comes between them again. */
-  function gripBetween(id) {
-    const now = pairNow(), { at } = pinchOf(id, now, twistOn);
-    if (!at || !(pinchOn || twistOn)) return;
-    gripped = true;
-    if (hold.take(...inPane(...at))) { wRemAt = [now.x - at[0], now.y - at[1]]; wLeadAt = [0, 0]; }
-  }
+  const handsAt = (now) => createPair(now, { holds: (x, y) => hold.take(...inPane(x, y)), comes(x, y) { wRemAt = [x, y]; wLeadAt = [0, 0]; }, letsGo: () => hold.drop() });
   let madeX = 0, madeY = 0;                                                    // (how far a mouse or a pen has turned the figure since the last frame, px)
   stopMotion = () => { run = null; twinGo = null; nearer.clear(); hold.drop(); wStop(); placeHand.drop(); if (onIdle) onIdle(); };
   // (two taps on one place, as over the Pattern: pattern-gestures.js, tap. takesBack: undoes what the first of them has chosen)
@@ -2207,7 +2201,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (pts.size === 2) {
       many = true;
       const ids = [...pts.keys()], a = pts.get(ids[0]), b = pts.get(ids[1]);
-      const down = pairNow(); pinchD = down.d; pinch0 = pinchD / zoom; pinchA = null; pinchOf = createPair(down); gripped = false;
+      const down = pairNow(); pinchD = down.d; pinch0 = pinchD / zoom; pinchA = null; hands = handsAt(down); gripped = false;
       twistGone = 0; twistOn = false; pinchGone = 0; pinchOn = false; trail = []; twinGo = null;
       if (a.soft && b.soft) {
         hold.looks(...inPane(down.x, down.y));
@@ -2253,7 +2247,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       if (screenFixed()) { pinchD = d; pinch0 = d / zoom; pinchA = null; return; }
       if (a.soft && b.soft) {
         // (what they hold goes with the place between them, a half of the way of each)
-        if (gripped && hold.isOn()) wRemAt = [wRemAt[0] + dx / 2, wRemAt[1] + dy / 2];
+        const goes = hands.goes();
+        if (goes && hold.isOn()) wRemAt = [wRemAt[0] + dx / 2, wRemAt[1] + dy / 2];
         // (how the two fingers stand to one another, clockwise on the screen; not read while they are close together)
         const ang = d > TWIST_APART ? Math.atan2(b.y - a.y, b.x - a.x) : null;
         if (ang !== null && pinchA !== null) {
@@ -2281,7 +2276,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
           const pa = pts.get(twin.ids[0]), pb = pts.get(twin.ids[1]);
           if (pa && pb) twin.tracker.mark(pa.x, pa.y, pb.x, pb.y, performance.now(), ev.pointerId);
         }
-        if (!gripped) gripBetween(ev.pointerId);
+        if (!goes) hands.moves(ev.pointerId, pairNow(), { begun: pinchOn || twistOn, turns: twistOn });
         kick();
       } else {
         // (a finger and a pencil, or a mouse: at once, as those go. They hold what is between them, too)
@@ -2382,7 +2377,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     // (of two fingers one is left: it turns on from where it is, and its speed is measured from here. It was measured from where the other had come down, and a slip of a px at the lift threw the figure by 30 degrees.
     // Of three two are left: they pinch on from where they are)
     if (pts.size === 1) { trail = []; crossed = false; lastDeadPt = null; return; }
-    if (pts.size === 2) { const left = pairNow(); pinchOf = createPair(left); pinchD = left.d; pinch0 = pinchD / zoom; pinchA = null; return; }
+    if (pts.size === 2) { const left = pairNow(); hands = handsAt(left); pinchD = left.d; pinch0 = pinchD / zoom; pinchA = null; return; }
     if (pts.size !== 0) return;
     const pair = twinGo; twinGo = null;
     const pairRun = !!(many && pair && performance.now() - pair.at < TWIN_LIFT);
