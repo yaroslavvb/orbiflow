@@ -182,6 +182,11 @@ test('two fingers that slide together take nothing along, however fast, and not 
     assert.ok(far(F.aside()) * F.unit < (sways ? 14 : 0.01) && Math.abs(F.zoom() - 1) < (sways || 1e-4), `${s}: ${far(F.aside()) * F.unit} px, ${F.zoom()} times`); if (sways) return;
     for (let i = 0; i < 2; i++) { if (F.S) F.S.zoomBy(1.2); else F.say('keydown', 0, [500, 420], { key: '+' }); rests(F); } assert.ok(F.zoom() > 1.4 && far(F.aside()) === 0, `${s}, and then a key: ${F.aside()} at ${F.zoom()} times`);
   });
+  // (and where a hand has brought it nearer and taken it along they leave it so: the patch zooms at each word that a browser tells, out and in again)
+  for (const make of [(o) => surface('ooo', o), patch]) withA(make, [{ size: PANES['an iPad'] }], (F) => {
+    const at = placesOn(F, 7).on[3]; fingers(F, (k) => two([at[0] + 90 * k, at[1]], 70 * 1.5 ** k), 24); stops(F); const was = F.aside(), z = F.zoom(); for (let i = 0; i < 3; i++) { slides(F, [500, 420], { step: 14, d: 120, a: 0.4 }); stops(F); }
+    assert.ok(far(was) > 0.1 && far(plus(F.aside(), was.map((v) => -v))) * F.unit < 0.3 && Math.abs(F.zoom() - z) < 1e-3, `${make === patch ? 'the patch' : 'ooo'}: ${was} to ${F.aside()} at ${F.zoom()} times`);
+  });
   // (and after two that have been in and out again)
   for (const make of [(o) => surface('ooo', o), patch]) withA(make, [{}], (F) => { const at = placesOn(F, 5).on[1]; NEARER['two fingers'](F, at, () => {}); for (let i = 0; i < 2; i++) { if (F.S) F.S.zoomBy(1.2); else F.say('keydown', 0, at, { key: '+' }); rests(F); } assert.ok(F.zoom() > 1.3 && far(F.aside()) < 1e-3, `${F.aside()} at ${F.zoom()} times`); });
 });
