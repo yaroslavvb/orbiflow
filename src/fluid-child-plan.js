@@ -10,6 +10,7 @@ import { mul as hypMul, rot as hypRot, tx as hypTx, ty as hypTy, inv as hypInv, 
 import { DEEP_ENTER_LOG_Z, deepMiddle } from './hyp-deep-zoom.js';
 import { I3, apply3, dot3, norm3, transpose3 } from './gl-math.js';
 import { hypToUhp, poincareToHyp, WIN_UHP, WIN_BAND } from './fluid-hyp-window.js';
+import { sideOfView } from './fluid-zoom-core.js';
 import { UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, GLOBE_ID, STEREO_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 
 // Project a capped disc texture into the actual backing store. At
@@ -192,6 +193,25 @@ function discWindow(g, W, H) {
   if (!(g.zoom >= 1.25 && extX > 0 && extY > 0)) return win;
   const across = (ext) => Math.min(cap, Math.max(0.015, ext / HYP_WIN_OPAQUE));
   return Object.assign(win, { winMode: 0, winCenter: [0, 0], winHalf: [across(extX), across(extY)], feather: HYP_RIM_FEATHER, leaves: true });
+}
+
+/**
+ * The side of a texel by which a window keeps what it has of the pane but for a twentieth of it, asked where a zoom rests (fluid-zoom-core.js, createSide): for one whose plan leaves the ends of the pane out (`leaves`: over a disc that stands aside, over the half-plane, or cut to the
+ * pane's middle). `sideOf` tells that side of a window with such halves, `held` is the one that it has, and `inkAt(x, y)` how many px of the screen a texel of the piece's own ink takes there. A place of the pane counts where that ink is soft, and a quarter coarser than the window's.
+ * For all of them the middle was a tenth coarser, and as fine as a link's the window gave up to a third of the pane to ink twice as coarse, in the one picture of the rest (3333 on the iPad, and ff on the Pixel 10; Thu 31 Dec 2026).
+ */
+const SOFT = 1.65, COARSER = 1.25, FEW = 4;
+export function sideToKeep(g, W, H, { Cinv, feather = HYP_CHILD_FEATHER }, dpr, inkAt, sideOf, held) {
+  const crop = g.chartId === UHP_ID ? { left: 0, right: W, top: 0, bottom: H } : visibleDisc(g, W, H);
+  if (!crop) return 0;
+  // (it is to have a place whole, and what lies within the middle of its fading edge it has now)
+  const whole = 1 - 2 * (0.004 + feather), most = (held * (whole + feather)) / whole;
+  return sideOfView((s, t) => {
+    const x = crop.left + s * (crop.right - crop.left), y = crop.top + t * (crop.bottom - crop.top), ink = inkAt(x, y), q = ink > SOFT && unprojectHyp(g, x, y);
+    if (!q) return 0;
+    const [u, v] = hypToDisc(apply3(Cinv, q.p)), side = sideOf([Math.abs(u) / whole, Math.abs(v) / whole]), own = (2 * side * scaleMax(g, q.p) * dpr) / (1 - u * u - v * v);
+    return side <= most && ink > COARSER * own ? side : 0;
+  }, FEW);
 }
 
 /** The half-plane's picture as its window is measured: the chart itself, and past 16 times, where it has a camera of its own, the same picture in that camera's frame. */
