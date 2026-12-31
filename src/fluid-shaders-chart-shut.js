@@ -171,9 +171,9 @@ uniform vec4 uSheetBox;
 uniform float uSheetZMin;
 uniform float uSheetLinear;
 uniform float uSheetStepLog;      // from one moment to the next: of a zoom its logarithm; and
-uniform mat3 uSheetStep;          // the turn as a matrix, less the point itself, px (turnWay), or by what share the zoom makes larger. (uBallTurn: the turn again, of one such step)
+uniform mat3 uSheetStep;          // the turn as a matrix, less the point itself, px (turnWay), or by what share the zoom makes larger. (uBallTurn: the turn again, of one such step; beside a zoom it is told by that alone)
 uniform vec2 uSheetOff;
-uniform float uSheetMid;          // half of the exposure, in such steps
+uniform float uSheetMid;          // half of the exposure, in such steps; nought where the picture only grew
 // A point of the screen's sphere as the sheet holds it: its light over the plain ground, and the ink's share beside it.
 // zPix is the height of the pixel that asks: the one pass takes a moment's mip by its own pixel's.
 vec4 sheetLight(vec3 s, float zPix) {
@@ -220,7 +220,7 @@ vec4 sheetAt(vec3 s, float zPix) {
   }
   return sheetLight(s, zPix);
 }
-// The sheet follows a rotation or a pure zoom. In the latter case a step
+// The sheet follows a turn, a zoom, and the two at once. In a zoom a step
 // is a log-radius interval. Both compose, even for a two-pass exposure.
 // (what a zoom had not yet brought onto the ball stands far under its edge. a: so many steps)
 const float OFF_THE_BALL = -1e30;
@@ -233,6 +233,13 @@ vec3 turnBy(vec3 e, float a) {
 vec3 advanceSheet(vec3 e, mat3 stepMat) {
   if (uZoomLogDelta != 0.0) return grownAt(e.xy + stepMat[0].x * (e.xy - uZoomAbout));
   return e + stepMat * ballUnit(e, ballUp(e));
+}
+// Two fingers turn the ball and make it larger in one step. A place goes from moment to moment by the zoom alone then, which says how much of the ball there was and how high over its edge the pixel stood; and the spot that it showed is found
+// as it is read, by the turn of all the steps a that it has gone. (Until Thu 31 Dec 2026 such a picture was folded into the piece anew at each of its moments. With a little of both at every step a spot that the turn had taken behind the edge
+// came to the front again.)
+vec3 spotAt(vec3 e, float a) {
+  if (uZoomLogDelta == 0.0 || uBallTurn == vec3(0.0)) return e;
+  return isOff(e) ? e : ballMoved(e, ballUnit(e, ballUp(e)), a);
 }
 // (the point of the screen's sphere a texel of a sheet is: the sheet begins a margin before the picture's corner)
 vec3 sheetTexel(out float room, out float up) {
@@ -288,7 +295,7 @@ export const E_RIEM_SHEET_FS = E_RIEM_SHEET_HEAD + `void main() {
   // (nothing is read at the rim or past it: riemann-sheet.js, sheetZMin)
   if (room <= 0.0) discard;
   // (how much of the plane a pixel takes in goes by how high over the rim its spot stands, and the frame shows this spot where it stood all along the exposure: by the middle of that, or where it came over the rim since)
-  o = sheetStored(sheetLight(pSheet, uZoomLogDelta != 0.0 ? up : max(0.5 * up, ballUp(turnBy(pSheet, -uSheetMid)))));
+  o = sheetStored(sheetLight(pSheet, uSheetMid > 0.0 ? max(0.5 * up, ballUp(ballMoved(pSheet, ballUnit(pSheet, ballUp(pSheet)), -uSheetMid))) : up));
 }`;
 export const E_RIEM_READ_FS = E_RIEM_SHEET_HEAD + `void main() {
   vec3 eScreen;
@@ -314,7 +321,7 @@ export const E_RIEM_READ_FS = E_RIEM_SHEET_HEAD + `void main() {
       if (isOff(pj)) pj = heldOnBall(pj.xy);
       high = max(up, ballUp(pj));
     }
-    if (wJ > 0.0) { acc += wJ * sheetAt(pj, high); wSum += wJ; }
+    if (wJ > 0.0) { acc += wJ * sheetAt(spotAt(pj, float(j) + ph), high); wSum += wJ; }
     pj = next;
   }
   if (zooms && !edgeWent(wAll, wSum, soft, rimCov, rimSoft)) discard;
@@ -322,10 +329,11 @@ export const E_RIEM_READ_FS = E_RIEM_SHEET_HEAD + `void main() {
 }`;
 // The two passes of a long exposure (riemann-sheet.js, sheetSpanWeights). A short exposure at a texel: 2·uSpanN − 1
 // moments of the sheet about the texel's own, a step of the turn apart, weighed uSpanN at the middle and one less for
-// each step away. It is laid where the second pass may read it, higher over the rim than uSheetRim.
+// each step away. It is laid where the second pass may read it, higher over the rim than uSheetRim. (gone: the steps that
+// the place itself has gone already, spotAt)
 const E_RIEM_SPAN_GLSL = `
 uniform int uSpanN;
-vec4 sheetSpan(vec3 mid, float zPix) {
+vec4 sheetSpan(vec3 mid, float gone, float zPix) {
   int n1 = clamp(uSpanN, 1, 16);
   vec3 q = turnBy(mid, -float(n1 - 1));
   vec4 acc = vec4(0.0);
@@ -334,7 +342,7 @@ vec4 sheetSpan(vec3 mid, float zPix) {
     if (i >= 2 * n1 - 1) break;
     float wI = float(n1 - abs(i - (n1 - 1)));
     if (!isOff(q)) {
-      acc += wI * sheetAt(q, zPix);
+      acc += wI * sheetAt(spotAt(q, gone + float(i - (n1 - 1))), zPix);
       wSum += wI;
     }
     q = advanceSheet(q, uSheetStep);
@@ -347,7 +355,7 @@ void main() {
   float room, up;
   vec3 mid = sheetTexel(room, up);
   if (room <= 0.0 || up <= uSheetRim) discard;
-  o = sheetStored(sheetSpan(mid, up));
+  o = sheetStored(sheetSpan(mid, 0.0, up));
 }`;
 // The frame: the short exposures a stride apart along the turn, at the strides 1 to uTaps, each weighed as a step's
 // worth of ones spread over the soft end (uSpanSteps: the strides in a step, and in the soft end; riemann-sheet.js,
@@ -359,7 +367,7 @@ uniform vec4 uSpanBox;
 uniform mat3 uSpanStride;
 uniform vec2 uSpanSteps;
 uniform int uSpanFew;
-vec4 sheetSpanFew(vec3 mid, float zPix, float ph) {
+vec4 sheetSpanFew(vec3 mid, float gone, float zPix, float ph) {
   int k = clamp(uSpanFew, 2, 8);
   float n1 = float(clamp(uSpanN, 1, 16)), apart = 2.0 * n1 / float(k);
   vec4 acc = vec4(0.0);
@@ -370,7 +378,7 @@ vec4 sheetSpanFew(vec3 mid, float zPix, float ph) {
     float wI = 1.0 - abs(x) / n1;
     vec3 q = turnBy(mid, x);
     if (isOff(q)) continue;
-    acc += wI * sheetAt(q, zPix);
+    acc += wI * sheetAt(spotAt(q, gone + x), zPix);
     wSum += wI;
   }
   return acc / max(1e-5, wSum);
@@ -382,12 +390,13 @@ void main() {
   int nodes = clamp(uTaps, 1, 31);
   float ph = uNoJit > 0.5 ? 0.0 : tapPhase() - 0.5;
   bool zooms = uZoomLogDelta != 0.0;
-  vec3 pj = turnBy(eScreen, float(clamp(uSpanN, 1, 16)) + ph);
+  float n1 = float(clamp(uSpanN, 1, 16));
+  vec3 pj = turnBy(eScreen, n1 + ph);
   vec4 acc = vec4(0.0);
   float wSum = 0.0, wAll = 0.0, soft = 0.0;
   for (int j = 1; j < 32; j++) {
     if (j > nodes) break;
-    float fj = float(j);
+    float fj = float(j), gone = fj * n1 + ph;
     float wJ = min(fj, uSpanSteps.y) - min(max(0.0, fj - uSpanSteps.x), uSpanSteps.y);
     vec3 next = advanceSheet(pj, uSpanStride);
     float high = up;
@@ -399,15 +408,16 @@ void main() {
       soft += wJ * softBy(past);
       high = max(up, ballUp(heldOnBall(pj.xy)));
     }
-    vec2 uv = uSheetMap.xy + pj.xy * uSheetMap.zw;
+    vec3 spot = spotAt(pj, gone);
+    vec2 uv = uSheetMap.xy + spot.xy * uSheetMap.zw;
     vec4 d;
-    if (ballUp(pj) >= uSheetZMin && uv.x >= uSpanBox.x && uv.y >= uSpanBox.y && uv.x <= uSpanBox.z && uv.y <= uSpanBox.w) {
+    if (ballUp(spot) >= uSheetZMin && uv.x >= uSpanBox.x && uv.y >= uSpanBox.y && uv.x <= uSpanBox.z && uv.y <= uSpanBox.w) {
       d = textureLod(uSpan, uv, 0.0);
       if (uSheetLinear < 0.5) d.rgb = srgbToLin(d.rgb);
     } else if (uSpanFew > 0) {
-      d = sheetSpanFew(pj, high, fract(tapPhase() + 0.5 * float(j & 1)));
+      d = sheetSpanFew(pj, gone, high, fract(tapPhase() + 0.5 * float(j & 1)));
     } else {
-      d = sheetSpan(pj, high);
+      d = sheetSpan(pj, gone, high);
     }
     acc += wJ * d;
     wSum += wJ;

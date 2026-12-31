@@ -206,7 +206,7 @@ test('by infinity the ink\'s share is the average\'s too: a pixel whose one texe
       const went = (px, zoomLogDelta) => ({ before: { kind: 'E', Vi: P.Vi, riemannView: px ? mul3(axisTurn(0, 1, 0, px / G.Rpx), view) : view, travel: 0, ...(zoomLogDelta && { zoomLogDelta, zoomPx: 40, zoomOffsetX: 0, zoomOffsetY: 0 }) }, open: 2, exposed: 1, taps: 8, shutter: 2, zooming: !!zoomLogDelta });
       const slid = went(24); slid.before.Vi = P.Vi.map((v, i) => (i === 2 ? v + 0.02 : v)); slid.before.travel = 0.02;   // (the plane too: that is the one pass's)
       for (let i = 0; i < 8; i++) { e.f.step(1 / 60); draw(); draw(went(24)); }
-      for (const how of [went(24), went(130), went(0, 0.1), slid]) for (const d of draw(how)) {
+      for (const how of [went(24), went(130), went(0, 0.1), went(24, 0.1), slid]) for (const d of draw(how)) {
         const sheet = nameOf(d) === 'the sheet', of = (uDye) => lightOf(d, H, places, { uDye, share: sheet }), full = of(dye), none = of(() => [0, 0, 0, 0]); seen.add(nameOf(d));
         none.forEach((v, i) => assert.ok(full[i] > 0 && Math.abs(v / full[i] - 1) < 0.02, `${chart}, ${nameOf(d)}, ${places[i]}: ${v} for ${full[i]}`));
       }

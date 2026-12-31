@@ -152,3 +152,26 @@ test('the Jets of a flat pattern on Riemann\'s sphere and on the projective disc
     assert.ok(seen > 4, `${name}: ${seen} places that the edge crossed`);
   }
 });
+
+// (two fingers whose middle goes turn the ball as they make it larger. Its edge goes with the zoom alone: a turn takes a spot over it and never the edge itself. Until Thu 31 Dec 2026 such a step was the one pass's)
+test('and in a step that turns the ball as well, whichever way and however far, there is as much of it as by the zoom alone: a turn takes what is on the ball over its edge, and never the edge', () => {
+  const G = euclidChartGeom('riemann', W, H, {}), near = ballOf(G), c = { id: 0, at: [G.cx, G.cy], R: G.Rpx, P: [G.cx + 60, G.cy - 40] }, ink = () => [0.5, 0.5, 0.5, 1], [n1, n2] = [4, 12], grown = (a) => [[Math.expm1(a), 0, 0], [0, 0, 0], [0, 0, 0]];
+  const told = {
+    ...packNear(near), uSize: [W, H], uInvPxScale: [1, 1], uDpr: 1, uRpx: c.R, uCenter: c.at, uOpen: 1, uSoft: 0, uNoJit: 1, uTurn: 0, uUseMip: 0, uHasLinMip: 0, uFrieze: 0, uRosette: [0, 0, 0], uDark: 1, uOverlay: 0, uLinearLight: 1, uDyeOnly: 0, uFinePx: 1, uScaleE: 40, uEuclidParam: [2, 0, 0, 0], uEuclidChart: 2, uZoomAbout: [c.P[0] - near.at[0], near.at[1] - c.P[1]],
+    uDye: ink, uLinMip: ink, uChildDye: ink, uChildStars: ink, uSheet: ink, uSpan: ink, uDyeRes: 256, uChildRect: [0, 0, 0, 0], uChildDyeRes: 1, uVi0: [1, 0, 0, 0], uVi1: [0, 1, 0, 0], uVi0p: [1, 0, 0, 0], uVi1p: [0, 1, 0, 0], uInv: [1, 0, 0, 1], uSkipSymFold: 1,
+    uSheetMap: [0.5, 0.5, 0, 0], uSheetBox: [0, 0, 1, 1], uSheetZMin: -1e9, uSheetLinear: 1, uSheetMid: 0, uSpanBox: [0, 0, 1, 1], uSpanFew: 0, uSpanN: n1,
+  };
+  let crossed = 0;
+  for (const [name, program, moments, own] of [['the sheet, read once', 'read', N, (zoom) => ({ uTaps: N, uSheetStepLog: zoom / N, uSheetStep: grown(zoom / N) })], ['the sheet, in two passes', 'sum', n1 * n2, (zoom) => ({ uTaps: n2, uSheetStepLog: zoom / (n1 * n2), uSheetStep: grown(zoom / (n1 * n2)), uSpanStride: grown(zoom / n2), uSpanSteps: [n2, 1] })]]) {
+    const sh = shader(CHART_PROGRAMS[program][1]), on = (zoom, turn, x, y) => { sh.set({ ...told, ...own(zoom), uZoomLogDelta: zoom, uBallTurn: turn.map((v) => v / moments) }); return sh.run({ gl_FragCoord: [x, H - y, 0, 1] })?.o?.[3] ?? 0; };
+    // (px at the ball's edge over the step: across, up, about the eye's line, and a slow one)
+    for (const turn of [[0, 40, 0], [0, -40, 0], [40, 0, 0], [-30, 30, 20], [0, 0, 60], [0, 2, 0]]) for (const zoom of [0.08, -0.08, 0.01, -0.01]) for (const d of [-28, -14, -8, -3, -1, 3, 8, 14, 28]) for (const [x, y] of [placeOf(c, d), [2 * c.at[0] - placeOf(c, d)[0], placeOf(c, d)[1]]]) {
+      const alone = on(zoom, [0, 0, 0], x, y), both = on(zoom, turn, x, y); if (alone > 0.1 && alone < 0.9) crossed++;
+      assert.ok(Math.abs(both - alone) < 1e-5, `${name}, a zoom by ${zoom} and a turn of ${turn} px, ${d} px outside of the edge: ${both.toFixed(3)} of the picture, and ${alone.toFixed(3)} by the zoom alone`);
+    }
+    // (and the turn is there: what the ball's middle shows of a step ago is 40 px further on than by the zoom alone)
+    const last = (turn) => { const at = []; on(0.08, turn, c.at[0], c.at[1]); sh.set({ uSheetMap: [0, 0, 1, 1], uSheetBox: [-1e9, -1e9, 1e9, 1e9], uSpanBox: [-1e9, -1e9, 1e9, 1e9], [program === 'sum' ? 'uSpan' : 'uSheet']: (uv) => { at.push(uv); return ink(); } }); sh.run({ gl_FragCoord: [c.at[0], H - c.at[1], 0, 1] }); return at.at(-1); };
+    const [a, b] = [last([0, 40, 0]), last([0, 0, 0])]; assert.ok(Math.abs(a[0] - b[0] - 40) < 3 && Math.abs(a[1] - b[1]) < 1, `${name}: ${a} with the turn, and ${b} without`);
+  }
+  assert.ok(crossed > 60, `${crossed} places that the edge crossed`);
+});
