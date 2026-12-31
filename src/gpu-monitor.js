@@ -1,15 +1,16 @@
 // gpu-monitor.js — Lightweight WebGL2 frame timer, GL counter hooks, & non-blocking fenceSync queue-depth monitor.
 
 import { nowMs } from './browser.js';
+import { theLine } from './card-line.js';
 
 const GPU_QUERY_RING_SIZE = 4;
 const GPU_MS_HISTORY_SIZE = 64;
 const HOOK_STATE_PROP = '__fnGpuMonitorHooks';
 
-/** Track GPU command-queue depth across frames using a bounded ring of WebGL2 fence syncs. */
-export function createGpuFenceTracker(targetGl, { maxInFlight = 12, staleMs = 1000, now = nowMs } = {}) {
+/** Track GPU command-queue depth across frames using a bounded ring of WebGL2 fence syncs. (`end`: how far the page's line to its card went behind each. Who asks something of that card goes by it: card-line.js) */
+export function createGpuFenceTracker(targetGl, { maxInFlight = 12, staleMs = 1000, now = nowMs, line = theLine } = {}) {
   const cap = Math.max(2, Math.round(maxInFlight) || 12);
-  const ring = Array.from({ length: cap }, () => ({ sync: null, submittedAt: 0 }));
+  const ring = Array.from({ length: cap }, () => ({ sync: null, submittedAt: 0, end: 0 }));
   let gl = targetGl || null;
   let head = 0, count = 0, fenceSeq = 0, pollSeq = 0, generation = 0, lastInFlight = 0, lastQueueMs = 0, queueMsMax = 0;
   let oldestFenceSeq = 0;
@@ -33,6 +34,8 @@ export function createGpuFenceTracker(targetGl, { maxInFlight = 12, staleMs = 10
     head = (head + 1) % cap; count -= 1;
   }
 
+  /** The page's line has the card come to all that it is through with here: are there others still? */
+  const tellLine = () => { if (canSync()) retireDone(now()); return count > 0; };
   /** A look between two frames: the number of the last fence that the card is through with. What poll tells is left as it was. */
   function look(tNow = now()) { if (canSync()) retireDone(tNow); return fenceSeq - count; }
 
@@ -56,8 +59,9 @@ export function createGpuFenceTracker(targetGl, { maxInFlight = 12, staleMs = 10
       const slot = ring[head];
       let st;
       try { st = gl.clientWaitSync(slot.sync, 0, 0); } catch { st = gl.WAIT_FAILED; }
-      const retired = st === gl.ALREADY_SIGNALED || st === gl.CONDITION_SATISFIED || st === gl.WAIT_FAILED;
+      const isPassed = st === gl.ALREADY_SIGNALED || st === gl.CONDITION_SATISFIED, retired = isPassed || st === gl.WAIT_FAILED;
       if (!retired && (tNow - slot.submittedAt) <= staleMs) break;
+      if (isPassed) line.cameTo(slot.end);
       retireOldest();
     }
   }
@@ -70,7 +74,8 @@ export function createGpuFenceTracker(targetGl, { maxInFlight = 12, staleMs = 10
     try { if (typeof gl.flush === 'function') gl.flush(); } catch { /* ignore */ }
     if (count >= cap) retireOldest();
     const idx = (head + count) % cap;
-    ring[idx].sync = sync; ring[idx].submittedAt = tNow;
+    ring[idx].sync = sync; ring[idx].submittedAt = tNow; ring[idx].end = line.end();
+    line.isFenced(tellLine);
     count += 1; fenceSeq += 1;
     return true;
   }

@@ -304,12 +304,14 @@ test('the card\'s own copy of a WebGL picture comes some frames later, and leave
 
 // The browser check "a stroke over the ball at the iPad's size makes no texture" (Clocks, Wed 30 Dec 2026): the first look at the ball in its size was let go, so that nothing was asked in the middle of a picture, and the texture was left to
 // the look after it, which came in the hand's stroke.
-test('what a look at a new size needs is made as the next picture begins, and not at the next look, which may come in a hand\'s stroke', (t) => {
+// (and that was asked as the next picture began: the second or the third of the Surface after a press of its tab, where the card had the ones before in its line still. The page stood for them, 7 to 12 ms in each of his three openings that lost pictures on 30 Dec 2026)
+test('what a look at a new size needs is made as a picture begins that finds the card free, or after a second, and not at the next look, which may come in a hand\'s stroke', (t) => {
   const S = screen(t), seen = [];
   globalThis.WebGL2RenderingContext = class { drawArrays() {} };
   t.after(() => { delete globalThis.WebGL2RenderingContext; theLine.cameTo(theLine.end()); });
   const pane = new WebGL2RenderingContext(); theLine.hears(pane);
-  const picture = (inIt = () => {}) => { S.frame(); theLine.pictureBegins(); pane.drawArrays(4, 0, 3); inIt(); theLine.pictureEnds(); };
+  let isBehind = false;                                       // (is the card at the picture before as the next one begins? A fence tells the line: gpu-monitor.js)
+  const picture = (inIt = () => {}) => { S.frame(); if (!isBehind) theLine.cameTo(theLine.end()); theLine.pictureBegins(); pane.drawArrays(4, 0, 3); inIt(); theLine.pictureEnds(); };
   const see = (look) => () => assert.ok(look.look((p) => seen.push(p[0])));
   for (const antialias of [true, false]) {
     const gl = card(S, { antialias }), look = createCardLook(gl); seen.length = 0; gl.gray = 40; gl.errors = ['left by others'];
@@ -325,6 +327,13 @@ test('what a look at a new size needs is made as the next picture begins, and no
     picture(() => { see(look)(); gl.drawingBufferWidth = 1032; gl.drawingBufferHeight = 1376; see(look)(); });
     picture(); assert.deepEqual(gl.sizes.slice(1), antialias ? [[6, 'rgba8', 1032, 1376]] : [], 'the small picture is as large as before');
   }
+  // a card that is behind is asked nothing for a second, and then all the same: without looks the meter sees nothing
+  const late = card(S), its = createCardLook(late), looks = () => [late.sizes.length, late.asked];
+  isBehind = true;
+  picture(see(its)); for (let i = 0; i < 59; i++) picture(see(its)); assert.deepEqual(looks(), [0, 0], 'a second of pictures, and none is looked at');
+  for (let i = 0; i < 2; i++) picture(); assert.deepEqual(looks(), [1, 1]);
+  picture(see(its)); picture(); assert.deepEqual(looks(), [1, 1], 'nor whether the card took the first look');
+  isBehind = false; picture(); assert.deepEqual(looks(), [1, 2], 'until it is through');
   // one that the card refuses is known at the next picture's beginning, and that canvas is looked at the old way from then on
   const no = card(S), refused = createCardLook(no);
   picture(see(refused)); picture(() => { no.errors = ['INVALID_OPERATION']; see(refused)(); }); picture();

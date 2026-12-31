@@ -80,6 +80,82 @@ test('a card that is behind is asked seldom: where a question waited though a pi
   go(900); picture(3); go(35); assert.equal(line.isClear(), true, 'a rest between two is no such time');
 });
 
+/** The same line with a card that is `behind` so many ms: each picture has a fence behind it, which that comes to so long after. */
+function withFences(options) {
+  const it = lineOn(options), { line, go } = it, sent = [];
+  let at = 0;
+  const card = { behind: 0 }, look = () => { while (sent.length && sent[0].till <= at) line.cameTo(sent.shift().end); return sent.length > 0; };
+  return { ...it, card, go(ms) { at += ms; go(ms); }, picture(n, inIt) { it.picture(n, () => { inIt?.(); sent.push({ till: at + card.behind, end: line.end() }); line.isFenced(look); }); } };
+}
+
+test('a question that nobody waits for is asked as a picture begins that finds the card free, by the word of a fence, or after so long; as others can wait it would stand for the pictures before that one', () => {
+  const it = withFences(), { line, go, picture, card } = it, asked = [], ask = (what) => () => asked.push(what);
+  line.whenFree(ask('at once')); assert.deepEqual(asked, ['at once'], 'nothing has been given to the card yet');
+  card.behind = 40;
+  picture(3, () => { line.whenFree(ask('free')); line.whenFree(ask('in time'), 100); line.early(ask('early')); });
+  for (let i = 0; i < 4; i++) { go(17); picture(3); }
+  assert.deepEqual(asked, ['at once', 'early'], 'each picture finds the two before it in the line');
+  go(17); picture(3); go(17); picture(3); assert.deepEqual(asked.slice(2), ['in time'], 'after a tenth of a second');
+  card.behind = 10; for (let i = 0; i < 4; i++) { go(17); picture(3); }
+  assert.deepEqual(asked.slice(3), ['free'], 'and once it is through, once');
+  // (and what is laid over the last fence of a picture by a painter that puts none keeps nobody waiting: the marks over the Jets)
+  const { gl } = it, marks = () => gl.drawArrays(4, 0, 3);
+  card.behind = 40; picture(3, () => line.whenFree(ask('under marks'))); marks();
+  for (let i = 0; i < 4; i++) { go(17); picture(3); marks(); }
+  assert.equal(asked.length, 4); card.behind = 10; for (let i = 0; i < 4; i++) { go(17); picture(3); marks(); }
+  assert.deepEqual(asked.splice(4), ['under marks']);
+  // where no picture comes any more it is asked by itself
+  picture(3, () => line.whenFree(ask('at rest'))); go(33); assert.equal(asked.length, 4); go(45); assert.deepEqual(asked.slice(4), ['at rest']);
+});
+
+test('no rest is a picture that takes the page long, nor a card that a fence says to be at work', () => {
+  const { line, go, picture, card } = withFences(), seen = [];
+  picture(2); go(17);
+  // (until Thu 31 Dec 2026 a rest was counted from the last picture's beginning, and at the end of one that had stood for a tenth of a second the card was taken to be through with it)
+  picture(2, () => { go(100); seen.push(line.isClear()); }); seen.push(line.isClear());
+  go(20); seen.push(line.isClear());
+  assert.deepEqual(seen, [false, false, false]);
+  go(600); assert.equal(line.isClear(), true);
+  card.behind = 400; picture(2); go(300); assert.equal(line.isClear(), false, 'by the clock alone it would have been through long ago');
+  go(101); assert.equal(line.isClear(), true);
+});
+
+test('from a press to the third picture after it nothing is asked that can wait, and then not before the card is free, or a quarter of a second has gone by', () => {
+  for (const [behind, at] of [[0, 4], [30, 4 + 15]]) {
+    const { line, go, picture, card } = withFences(), asked = [];
+    let n = 0;
+    line.everyTime(() => asked.push(['each', n]));
+    const next = (inIt) => { go(17); n++; picture(3, inIt); };
+    for (let i = 0; i < 3; i++) next();
+    asked.length = n = 0; card.behind = behind;
+    line.hush(); line.early(() => asked.push(['early', n])); line.whenFree(() => asked.push(['free', n]), 10);
+    assert.deepEqual([asked, line.isHushed(), line.isClear()], [[], true, false], 'not in the press either');
+    for (let i = 0; i < 24; i++) next(() => { if (n === 2) line.early(() => asked.push(['later', n])); });
+    assert.deepEqual([asked.find(([what]) => what === 'each'), asked.find(([what]) => what === 'early'), asked.find(([what]) => what === 'later')].map(([, k]) => k), [at, at, at], `a card that is ${behind} ms behind`);
+    assert.deepEqual([line.isHushed(), asked.filter(([what]) => what !== 'each').length], [false, 3], 'each once');
+  }
+});
+
+test('while what the press brings waits for its programs all is asked as ever, and its own first three pictures are left alone; a press after which no picture comes keeps nobody waiting', () => {
+  const { line, go, picture } = withFences(), asked = [];
+  let isComing = true, n = 0;
+  line.everyTime(() => asked.push(n));
+  const next = () => { go(17); n++; picture(3); };
+  next(); line.hush(() => isComing);
+  for (let i = 0; i < 5; i++) next();
+  isComing = false;
+  for (let i = 0; i < 5; i++) next();
+  assert.deepEqual(asked, [1, 2, 3, 4, 5, 6, 10, 11]);
+  const late = [];
+  picture(3); line.hush(); line.early(() => late.push('early')); line.whenFree(() => late.push('free'));
+  go(41); assert.deepEqual(late, ['early', 'free']);
+  // (nor is anybody quiet for one that has been waited for so long that another press may have come since)
+  isComing = true; line.hush(() => isComing); for (let i = 0; i < 200; i++) next();
+  isComing = false; asked.length = n = 0; for (let i = 0; i < 3; i++) next(); assert.deepEqual(asked, [1, 2, 3]);
+  // (and the pictures of a hand that comes a second later are no first ones)
+  go(1000); asked.length = 0; n = 0; next(); assert.deepEqual(asked, [1]);
+});
+
 test('what each picture is to ask first is asked first, but not while the card is away; one that throws takes none of the others with it', (t) => {
   t.mock.method(console, 'error', () => {});
   const { line, picture } = lineOn(), asked = [];

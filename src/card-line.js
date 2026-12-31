@@ -6,10 +6,14 @@
 //
 //   ask(what, question)    asks it now, and keeps account of the wait (`what`: a word of the telemetry's)
 //   early(question)        one that can wait is asked as the next picture begins: nothing of that has been given to the card, and what it had of the last is done. Where no picture comes, a little later. Each function once
+//   whenFree(question, within)   one that nobody waits for is asked as a picture begins that finds the card free, by the word of a fence, and not only by the clock: a card that is late has the last pictures in its line still as the next one begins. After `within` ms as any that can wait (none given: never
+//                          under pictures that go on). Where no picture comes, a little later, as early
+//   hush(isComing)         a press brings another picture, and that and the next two have more for the card than any other: what can wait is asked after them, as soon as the card is free again, or a quarter of a second after the third. `isComing()`: it waits for its programs still, and until it is there all is asked as ever
 //   isPlaying()            do pictures come one after another, on which something is drawn?
 //   hasBegun()             has there been one?
 //   isResting()            has no loop of the page had a picture for so long that nobody would see one stand? (Also one that is painted on a 2D canvas: the Clocks run there until their painter comes)
-//   isFree()               would one be answered at once? Where nothing has been given to the card since a picture began last, or since it was seen to be through, or no picture has begun for a while (isClear); and where the card is at nothing long (holdWhile)
+//   isFree()               would one be answered at once? Where nothing has been given to the card since a picture began last, or since it was seen to be through, or no picture has been given to it for a while and no fence says that it is at one (isClear); and where the card is at nothing long (holdWhile). Not while
+//                          a press has everybody quiet (isHushed)
 //   takeWaits()            the longest that the page stood for since this was asked last, for the telemetry: { what, at, ms }, the first of them first. at: ms after the first picture of the visit; before that, less than nothing
 //
 // The page's contexts are opened in one place (rooms.js), which has each heard here (hears): what is drawn on any of them is counted.
@@ -17,32 +21,59 @@
 import { nowMs } from './browser.js';
 import { onPicture } from './ahead.js';
 
-/** So long after the last picture began the card is taken to be through with it, ms: two pictures' time, or twice as long as between the last two, where the card is behind. */
+/** So long after the last picture was given to it the card is taken to be through with that, ms: two pictures' time, or twice as long as between the last two, where the card is behind. */
 const STILL_MS = 34, REST_MS = 500;
 /** And where one that was asked as a picture began has waited all the same, for the rest of the picture before, none is asked there for so many times as long. */
 const PATIENCE = 4;
+/** So many pictures from a press on nobody asks who can wait, and after them until the card is free, but no longer than so many ms (hush). And for one that has waited for its programs so long since the press nobody is quiet any more. */
+const HUSHED = 3, HUSH_MS = 250, COMING_MS = 3000;
 /** A wait that is told of, ms, and how many of them are kept; and of those before the first picture. */
 const TOLD_MS = 4, KEPT = 3, KEPT_BEFORE = 1;
 
 export function createCardLine({ now = nowMs, later = (fn, ms) => setTimeout(fn, ms) } = {}) {
-  const put = new Set(), each = [];
+  const put = new Set(), each = [], patient = new Map(), fences = new Set();      // (patient: by each question that waits until the card is free, until when. fences: who has some in the line, isThrough)
   let longest = [];                             // (the longest waits, the longest first)
-  // (how much has been drawn on the page's contexts, and up to where the card is known to have come)
-  let given = 0, done = 0, beganAt = -Infinity, drewAt = -Infinity, firstAt = NaN, gapMs = 0, patientTill = 0, timer = null, away = () => false;
-  const isClear = () => given === done || now() - beganAt > Math.max(STILL_MS, 2 * gapMs), isFree = () => isClear() && !away();
+  // (how much has been drawn on the page's contexts; up to where the card is taken to have come; up to where a fence has said so; and how much it was as this picture began, and as the last one did in which anything was drawn)
+  let given = 0, done = 0, known = 0, before = 0, last = 0, beganAt = -Infinity, drewAt = -Infinity, firstAt = NaN, gapMs = 0, patientTill = 0, timer = null, away = () => false;
+  let hushed = null;                            // (after a press, `from`: { left, till, isComing }, how many pictures are still to begin, and until when it goes on after those)
+  // (one that takes the page long is no rest: it was given to the card just now. Until Thu 31 Dec 2026 that went by when it had begun, and at the end of a picture that had stood for 0.1 s the meter asked for errors, behind all of its passes)
+  let isAtPicture = false, endedAt = -Infinity;
+  // (nor is it one where a fence says that the card is at work still: a browser whose card is far behind asks for no picture either)
+  const rests = () => !isAtPicture && now() - endedAt > Math.max(STILL_MS, 2 * gapMs) && !isAtWork(), isHushed = () => !!hushed && !hushed.isComing() && now() < hushed.till && !rests();
+  const isClear = () => !isHushed() && (given === done || rests()), isFree = () => isClear() && !away();
+  /** Are there fences that the card has not come to? (They are looked at here, between two pictures of whoever put them there.) */
+  function isAtWork() { for (const look of [...fences]) if (!look()) fences.delete(look); return fences.size > 0; }
+  /**
+   * Has the last of them said that it is through? Not every painter puts one behind what it draws (the marks over the Jets are laid by one that does not), so it is enough that none is left, and that the last one was put in the last picture.
+   */
+  const isThrough = () => known === given || (!isAtWork() && known > last);
+  /** A picture begins some time after a press: what is left of the hush, or null. (None came for a while: that press is long over) */
+  function hushAt(at) {
+    if (at - Math.max(hushed.from, endedAt) > REST_MS) return null;
+    if (hushed.isComing()) return at - hushed.from > COMING_MS ? null : hushed;
+    if (--hushed.left === -1) hushed.till = at + HUSH_MS;
+    return hushed.left < 0 && (at >= hushed.till || isThrough()) ? null : hushed;
+  }
   const run = (fn) => { try { fn(); } catch (err) { console.error(err); } };
-  function answer() { const all = [...put]; put.clear(); all.forEach(run); }
+  /** Those that wait for the next picture, and of those that wait for a free card the ones whose time has come. */
+  function answer(isAtRest = false) {
+    const all = [...put];
+    put.clear();
+    if (patient.size) { const at = now(), isOn = isAtRest || isThrough(); for (const [question, until] of patient) if (isOn || at >= until) { patient.delete(question); all.push(question); } }
+    all.forEach(run);
+  }
   /** No picture may come any more: those that are left are asked as soon as the card is free. */
   function look() {
     timer = null;
-    if (put.size) { if (isFree()) answer(); else wait(); }
+    if (isFree()) answer(rests());
+    if (put.size || patient.size) wait();
   }
   function wait() { timer ??= later(look, STILL_MS + 6); }
   function note(what, at, ms) {
     if (ms >= TOLD_MS) longest = [...longest, { what, at, ms }].sort((a, b) => b.ms - a.ms).slice(0, 2 * KEPT);
   }
   return {
-    isFree, isClear,
+    isFree, isClear, isHushed,
     isPlaying: () => now() - drewAt < STILL_MS,
     hasBegun: () => !Number.isNaN(firstAt),
     isResting: () => now() - beganAt > REST_MS / 2,
@@ -51,6 +82,12 @@ export function createCardLine({ now = nowMs, later = (fn, ms) => setTimeout(fn,
       try { return question(); } finally { note(what, at, now() - at); }
     },
     early(question) { if (isFree()) run(question); else { put.add(question); wait(); } },
+    whenFree(question, within = Infinity) {
+      if (isFree() && (isThrough() || rests())) { run(question); return; }
+      if (!patient.has(question)) patient.set(question, now() + within);
+      wait();
+    },
+    hush(isComing = () => false) { hushed = { from: now(), left: HUSHED, till: Infinity, isComing }; },
     takeWaits() {
       const isBefore = (x) => !(x.at >= firstAt), all = [...longest.filter(isBefore).slice(0, KEPT_BEFORE), ...longest.filter((x) => !isBefore(x)).slice(0, KEPT)];
       longest = [];
@@ -67,7 +104,9 @@ export function createCardLine({ now = nowMs, later = (fn, ms) => setTimeout(fn,
     },
     /** How far the line goes just now; and that the card has come as far as that, which a fence behind it has said. */
     end: () => given,
-    cameTo(n) { done = Math.max(done, n); },
+    cameTo(n) { done = Math.max(done, n); known = Math.max(known, n); },
+    /** Somebody has put a fence there: `look()` says of all that the card has come to how far that was (cameTo), and whether there are others still (gpu-monitor.js). */
+    isFenced(look) { fences.add(look); },
     /** While the card is at something long (`fn`) a question would wait for all of that: nothing is asked before it is through. */
     holdWhile(fn) { away = fn; },
     /** fn() is called as each picture begins, where the card is not away. */
@@ -75,14 +114,16 @@ export function createCardLine({ now = nowMs, later = (fn, ms) => setTimeout(fn,
     /** A picture begins (ahead.js). The card is through with the last one, which it was given a frame ago; or it is behind, and then what is asked now waits for the rest of that. */
     pictureBegins() {
       const at = now();
-      gapMs = at - beganAt < REST_MS ? at - beganAt : 0; beganAt = at; done = given;
-      if (away() || at < patientTill) return;
+      gapMs = at - beganAt < REST_MS ? at - beganAt : 0; beganAt = at; if (given > before) last = before; before = done = given; isAtPicture = true;
+      if (hushed) hushed = hushAt(at);
+      if ((hushed && !hushed.isComing()) || away() || at < patientTill) return;
       each.forEach(run); answer();
       if (now() - at >= TOLD_MS) patientTill = now() + PATIENCE * (now() - at);
     },
     /** And all that any loop gives the card of it is given. The first in which there was anything is the first picture. */
     pictureEnds() {
-      if (given <= done) return;
+      isAtPicture = false; endedAt = now();
+      if (given === before) return;
       drewAt = beganAt;
       if (Number.isNaN(firstAt)) firstAt = beganAt;
     },
