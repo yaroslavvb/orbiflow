@@ -133,8 +133,9 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContex
 /** A motion of the plane, back. */
 const invE = ([a, b, x, c, d, y]) => { const k = a * d - b * c; return [d / k, -b / k, (b * y - d * x) / k, -c / k, a / k, (c * x - a * y) / k, 0, 0, 1]; };
 /** The painter of the figure with a stage and a disc that write down what they are told. */
-function stand(sig, kind, { dec = false, card = 'desktop_high', level = 0 } = {}) {
+function stand(sig, kind, { dec = false, card = 'desktop_high', level = 0, len = 0 } = {}) {
   const m = makeModel(parseSignature(sig)), told = { chart: '', zoom: 1, off: [0, 0], frames: [], kept: 0, level };
+  if (len) setLen(m, cutsOf(m)[0].id, len);
   if (m.kind === 'H') startRadialParams(areaOfState(m.st), true);
   const page = { view: { m, chartKind: 'disc' }, print: { kind, cut: 'own', torusMode: 'paint' }, layout: { decomposing: dec, mainTab: 'surface' }, pane: {} };
   const disc = { cellScale: 1, setChart: (c) => { told.chart = c; }, setZoom: (z) => { told.zoom = z; }, setPart: (finer, off = [0, 0]) => { told.off = off; }, invalidateSize() {} };
@@ -289,6 +290,17 @@ test('the fluid is told of the place for as long as the closed figure stands the
   }
   assert.ok(lengths > 0); const none = stand('oo', 'jets'); assert.equal(none.print.isFinerThere(null), false); assert.equal(at(none), null, 'a piece that cannot be had is not sought again');
   assert.equal(at(stand('oo', 'jets', { card: 'tablet_high' })), null); for (const sig of ['ff', '632', '432']) assert.equal(at(stand(sig, 'jets')), null, sig);
+});
+
+test('the shape that sliders have made under the scissors has a place of its own once they are put away, as where an address opens it; and one that they have left as it was the one that it had', () => {
+  // (for some hours of Wed 30 Dec 2026 it had that of the shape before it: oo had 5.3 px of the laptop's screen to one at a Length of 6.9, where the same link opened with 2.7, and o2 8.9 for 4.4 at 3.8)
+  for (const [sig, times] of [['oo', 3.4], ['o2', 1.9]]) {
+    const s = stand(sig, 'jets'), C0 = s.print.flowPlace(), [{ id, len }] = cutsOf(s.m), draw = () => { s.print.paint(true); s.print.paint(true); }; assert.ok(C0, sig);
+    s.page.layout.decomposing = true; draw(); s.page.layout.decomposing = false; draw(); assert.equal(s.print.flowPlace(), C0, `${sig}: as it was`);
+    s.page.layout.decomposing = true; draw(); for (const part of [0.4, 0.8, 1]) { setLen(s.m, id, len * (1 + (times - 1) * part)); s.print.reset('paint', 1); draw(); } s.page.layout.decomposing = false; draw();
+    const now = s.frame().cell, fresh = stand(sig, 'jets', { len: len * times }).frame().cell; assert.notEqual(s.print.flowPlace(), C0, sig);
+    assert.ok(Math.abs(now.lens / fresh.lens - 1) < 0.06, `${sig}: ${now.lens.toFixed(2)} times nearer, for ${fresh.lens.toFixed(2)} where a link opens it`);
+  }
 });
 
 test('under a slider that is asked once for each piece of the fluid, and not for every picture of the figure, which has another mesh in each', () => {

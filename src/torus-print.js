@@ -207,8 +207,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   // (printed-near.js; null where it lies nearest as it is), asked at the view `askedAt`; same: was the pattern the same in every
   // copy then; laid: how the stage stands for the picture that is drawn next (layOut), and worn: how it stood for the one that the figure wears.
   // spot: and of a flow, for which the picture stands where the figure has the most of it (coat-place.js), what that gave;  spotOf: the mesh that it was sought for, null where none is asked for
-  // place: where on the surface that is (its C0, and `of`, the surface by its pairs of pants), with what was found there last, for which mesh and with which `root` of the pattern; and whether the fluid's piece has finer ink for the figure there than about its own
-  // middle, once it has been asked: flowPlace
+  // place: where on the surface that is (its C0, and `of`, the surface by its pairs of pants), with what was found there last, for which mesh and with which `root` of the pattern; whether the fluid's piece has finer ink for the figure there than about its own
+  // middle, once it has been asked: flowPlace; and whether the fluid has left it since, for the scissors (isLeft)
   let near = null, askedAt = null, same = true, handed = false, laid = null, worn = null, spot = null, spotOf = null, place = null;
   // (in WebKit a picture that runs is worn when the page has its bytes, with the next one)
   const late = createCanvasBytes();
@@ -555,12 +555,15 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   const wantsSpot = () => (flowsAlike() && !page.layout.decomposing && coatPixels(stage.card?.(), begunLate()) > 0 ? shape.mesh.at(1) : null);
   function seekSpot() {
     spot = null; spotOf = wantsSpot();
-    const model = page.view.m, { pants, root } = model.st, mesh = spotOf, had = isPlaced() && place.C0;
+    const model = page.view.m, { pants, root } = model.st, mesh = spotOf;
+    // (under the scissors the fluid is back on the surface's own piece, and the sliders make another shape of the surface. Once they are put away that has a place of its own: by the one of the shape before it oo had 5.3 px of the laptop's
+    //  screen to one at a Length of 6.9, for 2.7)
+    if (!mesh) { if (isPlaced() && flowsAlike()) place.isLeft = true; return; }
     // (what was found for this very mesh is found again: as the scissors go, or another print)
-    if (mesh && isPlaced() && place.mesh === mesh && place.root === root) { spot = place.spot; return; }
-    const plain = mesh && skinPrint(model, 'quotient', { dark: true });
+    if (isPlaced() && place.mesh === mesh && place.root === root) { place.isLeft = false; spot = place.spot; return; }
+    const plain = skinPrint(model, 'quotient', { dark: true }), had = isPlaced() && !place.isLeft && place.C0;
     if (!plain) return;
-    // (once it has been found the place stays, on whatever the sliders make of the surface: the fluid's piece lies about it)
+    // (else the place stays, on whatever is made of the surface: the fluid's piece lies about it)
     spot = coatPlace(model, shape.partsOf ? shape.partsOf(plain) : skinParts(plain, mesh, shape.home), mesh, shape.home, { scale: pxOf(mesh), side: sizeNow(), across: plainSide(), eye: toEye(), own: had ? viewAbout(model, had) : isPainted(shape.id) ? shape.from : null, stays: !!had });
     if (spot) place = { of: pants, root, mesh, spot, C0: had || spot.C0, isFiner: had ? place.isFiner : null };
   }
