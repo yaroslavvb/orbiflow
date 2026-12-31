@@ -50,7 +50,8 @@ export default [
     name: 'Band',
     kind: 'H',
     level: true,
-    zoom: [1, 128],
+    // A link can show a tube as small as the full app has it on two charts of its own.
+    on: ({ cost }) => ({ zoom: [cost > 2 ? 1 : 0.3, 128] }),
     edge: ([, y]) => 1 - Math.abs(y),
     edgeGLSL: '1.-abs(z.y)',
     toModel: (z) => banded(z, 0.9999),
