@@ -160,7 +160,7 @@ export function createPageLayout({ page, ask: { paintingTorus }, parts, dom }) {
     page.layout.decomposing = on;
     if (workEl) workEl.dataset.dec = on ? '1' : '0';
     if (barEl) barEl.dataset.dec = on ? '1' : '0';
-    if (decBtn) { decBtn.setAttribute('aria-pressed', String(on)); syncDecOff(); }
+    if (decBtn) { for (const says of ['aria-pressed', 'aria-expanded']) decBtn.setAttribute(says, String(on)); syncDecOff(); }
     if (!changed) return;
     if (on && workEl) parts.guests.closeGuests();
     parts.print.syncTorus(false, false);

@@ -17,7 +17,7 @@ section('his notes of Tue 22 Dec 2026, 11:56 and 12:14 ("the extra JETS controls
     return {
       open: seen(m), ids: lines.map((l) => l.dataset.print).join(), names: lines.map((l) => l.querySelector('.print-name').textContent.trim()).join(), ticked: lines.filter((l) => l.getAttribute('aria-checked') === 'true').map((l) => l.dataset.print).join(),
       ticks: lines.filter((l) => l.getAttribute('aria-checked') === 'true' && (l.querySelector('.print-chk')?.getBoundingClientRect().width || l.querySelector('.print-anim-ico')?.getBoundingClientRect().width)).length,
-      sets: ['print-nozzle', 'print-visc', 'print-wells', 'print-cut', 'jet-style'].filter((id) => seen(document.getElementById(id))).join(), least: Math.min(...box.map((r) => r.height)), tall: Math.round(b.height), scrolls: m.scrollHeight > m.clientHeight + 1,
+      sets: ['print-nozzle', 'print-visc', 'print-wells', 'print-cut', 'jet-style'].filter((id) => seen(document.getElementById(id === 'jet-style' ? 'jet-style-toggle' : id))).join(), close: m.dataset.tight ?? '', least: Math.min(...box.map((r) => r.height)), tall: Math.round(b.height), scrolls: m.scrollHeight > m.clientHeight + 1,
       inside: b.left >= -0.5 && b.right <= innerWidth + 0.5 && b.top >= -0.5 && b.bottom <= innerHeight + 0.5, apart: box.every((r, i) => box.every((q, j) => i === j || r.right <= q.left + 0.5 || q.right <= r.left + 0.5 || r.bottom <= q.top + 0.5 || q.bottom <= r.top + 0.5)),
     };
   });
@@ -49,9 +49,10 @@ section('his notes of Tue 22 Dec 2026, 11:56 and 12:14 ("the extra JETS controls
       const s = await read(P), want = shortIdsWith(print).join();
       if (!(s.open && s.ids === want && s.ticked === print && s.ticks === 1 && s.sets === '' && s.inside && s.apart && s.least >= (device.touch ? 40 : 36))) bad.push(`${device.id}, ${theme}, ${print}, pressed: ${JSON.stringify(s)}`);
       await hold(P, device.touch);                                                 // (with the short list up: it grows into the long one)
+      // (on a phone its lines stand closer than the short one's where that keeps the key under the finger: print-menu-place.js, tightForm)
       // (and it does not scroll: one that does stays over the picture under a hand on a slider, page-print-menu.js, setPrintTuning. The Jets have the most to set, with their nozzles since Mon 28 Dec 2026)
       const h = await read(P), sets = { jets: 'print-nozzle,print-visc,print-wells,jet-style', clocks: '', pants: 'print-cut' }[print];
-      if (!(h.open && h.ids === MENU_IDS.join() && h.ticked === print && h.ticks === 1 && h.sets === sets && h.inside && !h.scrolls && h.apart && h.tall > s.tall)) bad.push(`${device.id}, ${theme}, ${print}, held: ${JSON.stringify(h)}`);
+      if (!(h.open && h.ids === MENU_IDS.join() && h.ticked === print && h.ticks === 1 && h.sets === sets && h.inside && !h.scrolls && h.apart && h.least >= (device.touch && h.close !== '2' ? 40 : 36) && (h.close || h.tall > s.tall))) bad.push(`${device.id}, ${theme}, ${print}, held: ${JSON.stringify(h)}`);
       if (print === 'jets') said.push(`${device.id} ${s.tall} and ${h.tall} px`);
       await shut(P);
     }

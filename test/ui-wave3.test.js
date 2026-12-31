@@ -52,8 +52,8 @@ test('n-1220-114343: CATALOG_TABS exposes Wallpaper (default), Spherical, and Hy
   assert.match(tpl, /id="famous-tabs" role="tablist"/);
   assert.doesNotMatch(tpl, /class="famous-tab"/, 'the tabs are made by famous.js, a sign each and no word');
   const inputJs = uiSrc();
-  assert.match(inputJs, /\$\('famous-key'\)\.addEventListener\('click', \(\) => famous\.openTabs\(\)\)/);
-  assert.match(inputJs, /holdOpens\(\$\('famous-key'\), \{ open: \(\) => famous\.open\(\) \}\)/);
+  assert.match(inputJs, /const key = \$\('famous-key'\)[^]*?key\.addEventListener\('click', \(\) => \{ if \(famous\.isOpen\(\)\) famous\.close\(\); else famous\.openTabs\(\); says\(\); \}\)/);
+  assert.match(inputJs, /holdOpens\(key, \{ open: \(\) => \{ famous\.open\(\); says\(\); \} \}\)/);
 });
 
 test('n-1220-114343, his word of Mon 21 Dec: the short book is wordless sign discs over the famous groups, and fits', () => {

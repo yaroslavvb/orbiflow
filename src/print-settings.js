@@ -7,8 +7,8 @@
 //   place()                   a row came or went: the list is placed anew
 //   setPrintTuning(on, row)   a hand is on the row's slider: the rest of the list makes way for the picture
 //   isTuning(row)             it has made way for that row
-//   unroll(change, row)       `change` makes a row taller or shorter: the list is placed anew, and `row`, where one is
-//                             given, is brought into sight
+//   unroll(change, row, key)  `change` makes a row taller or shorter: the list is placed anew, and `row`, where one is
+//                             given, is brought into sight; `key`, which was pressed for it, stays under the finger on a phone
 // and gives sync(), which shows what is set now, and stops(), its controls for the arrow keys.
 
 import { MULTISCALE_DEFAULT } from './fluid-quality.js';
@@ -282,7 +282,7 @@ export function createJetStyleRow({ $, page, list, getFluid, getSkipLog, address
 
   jetToggle.addEventListener('click', () => {
     const open = jetPanel.hidden;
-    list.unroll(() => showJetPanel(open), open ? jetStyleEl : null);
+    list.unroll(() => showJetPanel(open), open ? jetStyleEl : null, jetToggle);
   });
   jetKick.addEventListener('click', () => changeJetStyle('kick', true));
   jetReset.addEventListener('click', () => changeJetStyle('reset', true));

@@ -17,7 +17,7 @@ function setup(t) {
     for (const [, key, value] of tag.matchAll(/(max|min|step|value)="([^"]+)"/g)) el[key] = value;
   }
   globalThis.document = new EventTarget();
-  globalThis.getComputedStyle = () => ({ position: 'absolute' });
+  globalThis.getComputedStyle = () => ({ position: 'absolute', getPropertyValue: () => '' });
   t.after(() => { delete globalThis.document; delete globalThis.getComputedStyle; });
   const print = { kind: 'jets' }, page = { view: { m: { kind: 'H' } }, print };
   const events = [], updates = [];

@@ -106,8 +106,11 @@ export function createPageCatalog({ page, parts, dom: { $, still, slotMain: slot
   const slidingStats = () => ({ on: !!bookSlide, n: bookSlides, swept: bookSwept, x: slidBy(slot) });
 
   // Single press opens the 3-tab catalog (Wallpaper, Spherical, Hyperbolic); hold or right-click opens the full 8-category sheet (n-1220-114343).
-  $('famous-key').addEventListener('click', () => famous.openTabs());
-  holdOpens($('famous-key'), { open: () => famous.open() });
+  // (it shuts the book as well, where the key is pressed again under it: float-place.js, ownPlaces)
+  const key = $('famous-key'), says = () => key.setAttribute('aria-expanded', String(famous.isOpen()));
+  key.addEventListener('click', () => { if (famous.isOpen()) famous.close(); else famous.openTabs(); says(); });
+  holdOpens(key, { open: () => { famous.open(); says(); } });
+  $('famous').addEventListener('close', says);
   onHeadSwipe((dir) => { const went = bookGo(dir); if (went) bookSwept++; return went; });
   warmFamous(famous, { page, parts, activeAllPtrs });
   penTapsOnSheet(famous, $('famous'), $('famous-body'));

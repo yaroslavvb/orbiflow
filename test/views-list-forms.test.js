@@ -170,11 +170,12 @@ test('a finger or a Pencil that stays on a line of either list has pressed it: A
   // (Play\'s list and Reload\'s have heard that since Wed 23 Dec 2026, n-1223-105453. A line of the views opened the view\'s card by it until that went, on Mon 28 Dec, and was dead then, as a print\'s had always been)
   const WHAT = ask((o) => [o.state().print, o.state().chart, document.getElementById('print-pick').getAttribute('aria-expanded') === 'true', o.views().open]), on = (L, id) => `${L[1]} ${L[2]}[data-${L === LISTS.prints ? 'print' : 'view'}="${id}"]`;
   const tell = (line, type) => ({ act: 'run', js: `document.querySelector('${line}').dispatchEvent(new PointerEvent('${type}', { bubbles: true, cancelable: true, pointerType: 'touch', pointerId: 7, isPrimary: true }))` });
+  // (nothing is laid out in Node, and a line may have the place of the key there, which is the key's own for 0.6 s after its press: float-place.js, ownPlaces)
   /** It comes down, does `more`, and goes, and no click comes of it. */
   const stays = (line, more) => [{ act: 'pointerdown', on: line }, more, tell(line, 'pointerup'), { act: 'pointercancel' }, ...still];
   const WAYS = [(line) => stays(line, rest(2, 300)), (line) => stays(line, [rest(1, 400), tell(line, 'contextmenu')]), (line) => stays(line, [{ act: 'pointerslip', dy: 14 }, rest(2, 300)])];
   for (const [device, hand] of [['pixel-10', 'touch'], ['ipad-chrome', 'pen'], ['laptop', 'mouse']]) for (const [form, open] of [['short', click], ['long', hold]]) {
-    const [prints, views] = await Promise.all([[LISTS.prints, ['clocks', 'weave', 'jets']], [LISTS.views, ['band', 'log', 'disc']]].map(([L, ids]) => walk('k=3333&print=quotient&marks=0', WAYS.map((way, i) => [open(L[0]), way(on(L, ids[i])), WHAT, cleared]).slice(0, hand === 'mouse' ? 1 : 3), device, hand)));
+    const [prints, views] = await Promise.all([[LISTS.prints, ['clocks', 'weave', 'jets']], [LISTS.views, ['band', 'log', 'disc']]].map(([L, ids]) => walk('k=3333&print=quotient&marks=0', WAYS.map((way, i) => [open(L[0]), rest(2, 400), way(on(L, ids[i])), WHAT, cleared]).slice(0, hand === 'mouse' ? 1 : 3), device, hand)));
     // (a mouse's button that stays down is a press as it comes up, by the browser's click, and here it came up beside the line)
     if (hand === 'mouse') { assert.deepEqual([prints, views], [[['quotient', 'disc', true, false]], [['quotient', 'disc', false, true]]], `a mouse, the ${form} lists`); continue; }
     assert.deepEqual(prints, [['clocks', 'disc', false, false], ['kagome', 'disc', false, false], ['kagome', 'disc', true, false]], `${device}, the ${form} list of prints: one that stays, one that Android tells of, and one that slides`);
