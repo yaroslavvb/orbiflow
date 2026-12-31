@@ -87,13 +87,16 @@ test('from one chart of a ball to another the picture keeps its zoom, and one th
   }
 });
 
+/** Unfold is shut, and the Pattern comes to the front. */
+const inFront = (S) => { S.page.layout.mainTab = 'pattern'; S.parts.openHand.unroll(null); S.parts.print.syncTorus(true, true, true); S.frames(4); };
 // (what lies open of a ball is a globe, whichever map he has the Pattern on. For some hours of Wed 30 Dec 2026 it had the ends of the map: beside the stereographic one a hand brought it 5.2 times as near as it opens, and not 8, and out to a radius of 88 px for 135)
 test('what Unfold has laid open of a ball comes as near and as far under a hand as ever, on whichever map the Pattern is; and that one stands within its own two ends once it is seen again, and goes on from there', () => {
   const at = [640, 460], asked = {};
-  for (const chart of ['globe', ...MAPS]) for (const way of [14, -14]) {
-    const S = openSheet('532', { tile: 0.6, chart }), { page, disc, parts: { camera } } = S;
-    notches(S, way, at); (asked[way] ??= []).push([chart, S.picture().r]);
-    S.toEnd(); S.frames(4);
+  // (and under Plain, where the disc paints nothing for the Surface, and the Pattern itself is not at the end of Unfold)
+  for (const chart of ['globe', ...MAPS]) for (const way of [14, -14]) for (const mode of ['paint', 'plane']) {
+    const S = openSheet('532', { tile: 0.6, chart, mode }), { page, disc, parts: { camera } } = S;
+    notches(S, way, at); (asked[way + mode] ??= []).push([chart, S.picture().r]);
+    S.toEnd(); S.frames(4); if (mode === 'plane') inFront(S);
     const [out, near] = sphereZoomEnds(chart), now = stands({ page, disc }) && page.view.patZoom;
     assert.ok(now >= out && now <= near, `${chart}: ${now}`);
     camera.zoomPattern(way > 0 ? 1 / 1.01 : 1.01); close(page.view.patZoom, now * (way > 0 ? 1 / 1.01 : 1.01), `${chart}, the next step`);
@@ -101,9 +104,12 @@ test('what Unfold has laid open of a ball comes as near and as far under a hand 
   for (const [[, r], ...maps] of Object.values(asked)) for (const [chart, its] of maps) close(its, r, chart);
 });
 test('and another chart taken meanwhile leaves it as near as it is', () => {
-  for (const [from, to] of [['globe', 'stereo'], ['mercator', 'peirce'], ['stereo', 'globe']]) for (const [zoom, way] of [[1, 14], [1, -14], [sphereZoomEnds(from)[1], -2]]) {
-    const S = openSheet('532', { tile: 0.6, chart: from, zoom }); notches(S, way, [640, 460]); S.frames(20);
-    const { r } = S.picture(); S.parts.charts.setChart(to); S.frames(4); close(S.picture().r, r, `${from} to ${to}, from ${zoom} by ${way}`, 1e-6);
+  for (const [from, to] of [['globe', 'stereo'], ['mercator', 'peirce'], ['stereo', 'globe']]) for (const [zoom, way] of [[1, 14], [1, -14], [sphereZoomEnds(from)[1], -2]]) for (const mode of ['paint', 'plane']) {
+    const S = openSheet('532', { tile: 0.6, chart: from, zoom, mode }); notches(S, way, [640, 460]); S.frames(20);
+    const { r } = S.picture(); S.parts.charts.setChart(to); S.frames(4); close(S.picture().r, r, `${from} to ${to}, from ${zoom} by ${way}, ${mode}`, 1e-6);
+    // (and once it is home and shut, and the Pattern is in front, that stands between the ends of its own chart)
+    inFront(S);
+    const [out, near] = sphereZoomEnds(to), now = S.page.view.patZoom; assert.ok(now >= out && now <= near && S.disc.zoom === now, `${from} to ${to}, from ${zoom} by ${way}, ${mode}: ${now} and ${S.disc.zoom}`);
   }
 });
 

@@ -206,7 +206,7 @@ export function createPageCharts({ page, ask, parts }) {
   }
   /**
    * The zoom is brought between the new chart's two ends: on a flat surface, between those of the place that is in its middle now; and the maps of a ball end each at a number of its own (sphere-chart.js, sphereZoomEnds). Of a ball that is done
-   * once the disc is the Pattern's again (page-print.js, syncTorus), for what lies open of it on the Surface is a globe in any of them, and may be nearer than the map comes
+   * once the Pattern is seen (page-print.js, syncTorus), for what lies open of it on the Surface is a globe in any of them, and may be nearer than the map comes
    */
   function keepZoomWithin() {
     const was = page.view.patZoom, now = Math.max(patZoomMin(), Math.min(parts.camera.zoomEnd(), was));
@@ -297,7 +297,7 @@ export function createPageCharts({ page, ask, parts }) {
     if (hyp && !radialRefused(now())) page.choice.chartHis = chart === defaultHypChart(page.view.m) ? null : chart;
     take(chart, changed, stood);
     // (its zoom first: what lies open under a hand stayed as near as the plane had been when the ring was taken, and shrank at the hand's next motion)
-    if (changed) { disc.setViewOffset(0, 0); if (isKind('E') || (isKind('S') && print.torusMode !== 'paint')) keepZoomWithin(); parts.openHand.chartTaken(); }
+    if (changed) { disc.setViewOffset(0, 0); if (isKind('E') || (isKind('S') && (page.layout.mainTab === 'pattern' || print.torusMode === 'tiled'))) keepZoomWithin(); parts.openHand.chartTaken(); }
     parts.views.syncChartUI();
     parts.play.syncGo();
     if (hyp && isKind('H') && parts.guests.unfNow()) parts.guests.unfNow().setChart(page.view.chartKind);

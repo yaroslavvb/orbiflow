@@ -87,9 +87,10 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     lend(mode === 'tiled');
     // (a list of prints that he has opened beside the Pattern stays open as the shape beside it comes: that is made in steps since Thu 24 Dec 2026, and the list went with its last one)
     if (previous && previous !== 'beside' && !(previous === 'coming' && beside) && !(mode && !beside)) parts.printMenu.closePrintMenu(false);
+    // (a hand may have brought what lay open of a ball nearer than the map comes that he has the Pattern on)
+    if (isKind('S') && (mode === 'tiled' || page.layout.mainTab === 'pattern')) parts.charts.keepZoomWithin();
     if (/^(paint|coming)$/.test(previous) && !paintingTorus()) {
       disc.setChart(activeChart(), page.view.uhpAngle);
-      if (isKind('S')) parts.charts.keepZoomWithin();
       disc.takeBack(page.view.patZoom);
     }
     if (mode === 'tiled' && previous !== mode) parts.charts.afterSheet(parts.loop.torusPrint.hand);
