@@ -646,12 +646,23 @@ measure and a way to mend it:
 - **Klein rests soft on 40 of 88 surfaces**, 1.7 to 4.4 px to a texel (77 before Sun 27 Dec 2026). A window opens there from 1.65 px on, with twelve walls too, and has the texels that the
   chart asks for at a zoom of 1.
 - **The stereographic view of a round surface rests blurry at its sides** (27 of 27: 3.0 px at the sides, 1.07 in
-  the middle). Its finer window was open at 1 to no gain and took light and detail from the middle; since Fri 25 Dec
+  the middle; on the laptop 2.3 and .66 since Wed 30 Dec 2026, when it began to open 1.5 times as large, and on a phone the page calls it sharp). Its finer window was open at 1 to no gain and took light and detail from the middle; since Fri 25 Dec
   2026 it opens by the middle, as Peirce's does (`sphereChildEnter`, `src/plan-fluid-render.js`).
 - **Peirce's four branch points** are smears 110 to 170 px wide (5.5 px at the meter's samples, which stand on
-  them, so every Peirce view is graded blurry by 4 of its 25 samples; elsewhere 0.6 to 1.3). The large cube of ink, which Mercator's strip and Lee's triangle have on a desk since Sun 27 Dec 2026, leaves 3.7 px there
+  them, so every Peirce view is graded blurry by 4 of its 25 samples; elsewhere 0.6 to 1.3. Since Wed 30 Dec 2026, when the square began to open 1.2 times as large, 3.5 px, and the smears are a fifth wider). The large cube of ink, which Mercator's strip and Lee's triangle have on a desk since Sun 27 Dec 2026, leaves 3.7 px there
   and takes the card 40 to 70 parts in a hundred longer, so Peirce's square has not got it: his laptop's card has no room for that. A way: a small window at each point. The meter
   should count area and not samples that stand on a point.
+- **On a phone the Jets of `∗532` open thin and dim on the stereographic map and on Peirce's square**, 11 % of white, and turn full where the window of finer ink comes, 1.35 to 1.5 times in, 19 to 20 % (`sphereChildEnter`, `src/plan-fluid-render.js`, says what that window asks for at the opening: twice the pixels at rest). It has 120 copies there.
+  Counted Wed 30 Dec 2026; it was so before the maps opened larger.
+- **And the lines of the Quotient flare there into a dark star** (`2∗2` on Peirce's squares, seen Wed 30 Dec 2026, and on the page of before too; on `∗532` and `432` the lines that pass near are two to four times as wide, and toward the ends of Mercator's strip they widen in the same way). A ball's print is painted
+  once, on the faces of a cube with lines of one width on the ball (`src/sphere-cube-faces.js`), and the map magnifies the ball there without limit (`peirceConformalScale`, `src/sphere-chart.js`): the star is some 40 px across at two pixels to one. Orbiflow Mini measures each edge across itself since that day (`across`,
+  `mini/prints/quotient.js`), at his note of 14:41, *"they funnel out towards the edges"*. Done when a line there is as wide as anywhere.
+- **By a fold of Peirce's squares a swirl has thin dark slits** (the Swirls and the Scrolls of `332` and `×` at 2.5 times the size that the map opens with, seen Wed 30 Dec 2026; on `×` a hairline as it opens). The pieces of a scroll are cut the smaller the nearer to the fold, and where a large one
+  meets two small ones its side, which is straight, leaves a gap to their corners (`cut`, `src/clocks-square.js`): a slit of up to 100 by 10 px at six times. Cut by one grid for all pieces of a scroll, closer towards the fold, they would share their corners, and so would the parts before and behind a front.
+  Done when no slit is seen at 1, 3 and 8 times on `332`, `432`, `2∗2` and `×`, at rest and under Play.
+- **Under a fast hand what comes in at the pane's edge is smeared wrong** in the Swirls, the Scrolls and Draw, whose shutter reads a picture that ends with the pane (seen on Mercator's strip, Wed 30 Dec 2026, held to the true exposure by blocks of 24 px): with a swipe of 40 px a picture the last px of the row stands for all that lay beside it,
+  `432` in the Scrolls 36 blocks off, the worst by 182 of 255; turned by two fingers at 9 degrees a picture there are teeth, 43 blocks, 135. Laid with as much room round the pane as one step goes, it would have what comes in. Done when no block at the edge is off by more than 14.
+- **The openings of the ball's maps stand over their budgets** by two or three programs (87 of 99 views on a desktop, a tablet and a phone, counted Wed 30 Dec 2026), and that of `∗532` in the Jets on Peirce's square under the scissors by 440 MB on a desktop. It was so before the maps opened larger.
 - **A window that a zoom has opened keeps its texels until the zoom has gone 1.8 times further**, so a view that a zoom came to is softer than the same address opened: at three times on the laptop 1.8 px for 1.3.
 - **On the iPad a zoom past three times is still soft**, 2 to 3 px to a texel: its window has 768 to 1,024 texels. Up to three times the piece's own ink is the better picture there, and is drawn since Sun 27 Dec 2026.
 - **A stopped print on a flat surface opens no finer window when it is zoomed**, so its edges show stairs at four to six times.

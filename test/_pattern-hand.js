@@ -15,11 +15,12 @@ import { lookOf } from '../src/page-address.js';
 import { createPagePlay } from '../src/page-play.js';
 import { createPaneBridge } from '../src/page-pane.js';
 import { createPageState } from '../src/page-state.js';
+import { createPageUrl } from '../src/page-url.js';
 import { defaultRiemannView, euclidSubtype, isFrieze } from '../src/euclid-chart.js';
 import { build } from '../src/figure-layout.js';
 import { apply, inv, mul, I3 } from '../src/hyp.js';
 import { transpose3 } from '../src/gl-math.js';
-import { cutsOf, makeModel, parseSignature, setLen, setTw } from '../src/model.js';
+import { cutsOf, makeModel, parseSignature, piecesOf, setLen, setTw } from '../src/model.js';
 import { startRadialParams } from '../src/radial-chart.js';
 import { standSphere } from '../src/sphere.js';
 import { areaOfState } from '../src/tree.js';
@@ -29,6 +30,8 @@ import { fakeCanvas } from './_dom.js';
 export { clock };
 const noop = () => {}, no = () => false, FRAME = 1000 / 60;
 const quiet = (own = {}) => new Proxy(own, { get: (o, k) => (k in o ? o[k] : noop) });
+/** The Pattern's pane, also while the Surface is in front (page.js). */
+const paneOf = (page, parts) => () => (page.layout.mainTab !== 'pattern' && parts.layout.frontPane()) || parts.disc.rect();
 const CHART_OF = { H: () => 'chartKind', S: () => 'sphereChart', E: (m) => ({ rosette: 'rosetteChart', frieze: 'friezeChart' }[euclidSubtype(m)] ?? 'wallpaperChart') };
 /** What takes a motion of the pattern back, by the geometry. */
 export const undoing = { H: inv, S: transpose3, E: ([a, b, x, c, d, y]) => { const k = a * d - b * c; return [d / k, -b / k, (b * y - d * x) / k, -c / k, a / k, (c * x - a * y) / k, 0, 0, 1]; } };
@@ -41,21 +44,20 @@ export function patternUnder(sig, { chart = null, size: [width, height] = [1200,
   page.layout.decomposing = false;
   // (a radial view opens by the size of the surface's tile, and a ball stands by its chart: page-load.js, standInChart)
   if (m.kind === 'H') startRadialParams(areaOfState(m.st), true);
-  const ask = createPageAsk(page, { fluidHasPiece: no });
+  const parts = {}, ask = createPageAsk(page, { fluidHasPiece: no, paneSize: paneOf(page, parts) });
   // (the ball stands as the page opens it in its chart: page-charts.js)
   if (m.kind === 'E') page.view.riemannView = defaultRiemannView(euclidSubtype(m), ask.activeEuclidChart());
   const flat2d = () => new Proxy({ measureText: () => ({ width: 14 }) }, { get: (o, k) => o[k] ?? noop, set: () => true });
   const c2 = fakeCanvas({ ctx2d: flat2d, width: 2 * width, height: 2 * height, className: 'chain-gl', classList: { contains: no }, getBoundingClientRect: rect });
   // (what the picture has done in all: the camera tells every motion of it to what Unfold has laid open)
   let gone = I3.slice(), beat = clock.now;
-  const parts = Object.fromEntries(['url', 'cuts', 'words', 'views', 'timeColor', 'pick', 'printMenu', 'body', 'places', 'fluid', 'guests', 'stage', 'print'].map((k) => [k, quiet()]));
-  Object.assign(parts, {
+  Object.assign(parts, Object.fromEntries(['url', 'cuts', 'words', 'views', 'timeColor', 'pick', 'printMenu', 'body', 'places', 'fluid', 'guests', 'stage', 'print'].map((k) => [k, quiet()])), {
     copies: quiet({ painting: no, drawUi: quiet() }), layout: quiet({ both: no, shown2: () => true }), play: { getPlay: () => null, handOnPlay: noop, playAt: noop, ride: noop, reframe: noop },
     meters: quiet({ governor: quiet(), fidelity: quiet(), syncMon: quiet(), getSkipLog: () => null, getPanDrift: () => null }),
     loop: { camAcc: quiet(), isFluidBare: no, isBareFluidRimCurrent: no, beforePan: noop, torusPrint: quiet({ steady: false }), draw2In: {} },
     openHand: quiet({ on: no, has: no, isTooFar: no, turns: no, moved: (M) => { gone = mul(M, gone); } }),
   });
-  const disc = parts.disc = createPageDisc({ page, parts, dom: { $: () => c2 } });
+  const disc = parts.disc = createPageDisc({ page, ask, parts, dom: { $: () => c2 } });
   fitDisc(disc, m);
   disc.lockY = isFrieze(m) && ask.activeEuclidChart() === 'plane';
   parts.pane = createPaneBridge({ canvas: null, stage2: null, perf: quiet(), spanPanePush: 0, finishGlSync: noop, page, getDisc: () => disc, getTimes: () => null, getLastFrameBlurred: no, marksOn: no, ensureCommas: noop, ensureGeoFresh: noop });
@@ -125,12 +127,28 @@ export function patternUnder(sig, { chart = null, size: [width, height] = [1200,
 /** Has a cut a Twist? (cut-card.js, kindOfCut) */
 const turns = (m, c) => (m.kind === 'E' ? !m.euclid || c.hasTwist : c.mir === undefined && c.cross === undefined && c.arc === undefined && c.halfFunnel === undefined && !c.open && !c.elementary);
 
-/** The page opens a link's words where S stands, by its own load (page-load.js): what that tells the disc, the camera and the charts is the page's own, and the rest of an opening does nothing. */
-export function opens(S, words) {
-  const { page, parts, m } = S, ask = createPageAsk(page, { fluidHasPiece: no }), more = (own = {}) => quiet(own), el = () => quiet({ dataset: {} });
-  Object.assign(parts, { play: more({ ...parts.play }), loop: more({ ...parts.loop }), scene: more({ wv: {} }), figures: more(), cards: more(), surfaceViews: more(), playWarm: more(), about: more({ about: more() }), guests: more({ guestKinds: more() }), timeColor: more({ tcDialog: more() }) });
-  createPageLoad({ page, ask, parts, dom: { $: el } }).load(m, { look: lookOf('#' + words, m, { prints: ['pebbles'], eye0: { az: 0, el: 0, zoom: 1, roll: 0 }, flatChartOf: () => ask.activeEuclidChart(), defaultTabOf: () => 'pattern' }) });
+/** The page opens a link's words where S stands, by its own load (page-load.js): what that tells the disc, the camera and the charts is the page's own, and the rest of an opening does nothing. guests: what Unfold and Zip answer it */
+export function opens(S, words, guests = {}) {
+  const { page, parts, m } = S, paneSize = paneOf(page, parts), ask = createPageAsk(page, { fluidHasPiece: no, paneSize }), more = (own = {}) => quiet(own), el = () => quiet({ dataset: {} });
+  Object.assign(parts, { play: more({ ...parts.play }), loop: more({ ...parts.loop }), scene: more({ wv: {} }), figures: more(), cards: more(), surfaceViews: more(), playWarm: more(), about: more({ about: more() }), guests: more({ guestKinds: more(), ...guests }), timeColor: more({ tcDialog: more() }) });
+  createPageLoad({ page, ask, parts, dom: { $: el } }).load(m, { look: lookOf('#' + words, m, { prints: ['pebbles'], eye0: { az: 0, el: 0, zoom: 1, roll: 0 }, flatChartOf: () => ask.activeEuclidChart(), defaultTabOf: () => 'pattern', paneSize }) });
   S.frames(2);
+}
+
+/** Anything the page may be asked, answered with nothing. */
+const nothing = () => new Proxy(() => null, { get: (_, k) => (k === Symbol.toPrimitive ? () => '' : nothing()), apply: () => null });
+/** The page's own keeper of its address (page-url.js), asked of the Pattern as S has it: fullAddress() is what the bar would say, miniAddress() what M opens. play: Play's controller, where it goes; planNow: what "Time + Color" has on it */
+export function urlOf({ page, parts: { disc }, m }, play = null, planNow = () => null) {
+  const viewOf = () => ({ orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) }), ask = { ...createPageAsk(page, { fluidHasPiece: no, paneSize: disc.rect }), viewOf, marksOn: no, marksDefault: no };
+  Object.assign(page.print, { kind: 'jets', theta: [] }); page.figure.L = build(viewOf());
+  globalThis.location = new URL('https://yaroslavvb.github.io/orbiflow/');
+  const own = {
+    disc, stage: { view: { az: -0.32, el: 0.2, zoom: 1, roll: 0 } }, theme: { word: () => '', FRAMED_ELSEWHERE: false }, chrome: { isFull: no }, about: {}, copies: nothing(),
+    fluid: { getNozzle: () => 0.8, getJetsLook: () => null, wellOverride: () => null, getJetStyle: () => null, getWaveInks: () => null, getWaveTime: () => 0 }, layout: { defaultTabOf: () => 'pattern' }, body: { isScissors: no, copyWord: () => '' },
+    timeColor: { planNow },
+    play: play ? { isOn: () => true, isPrintPaused: no, getPath: play.getPath, wayNow: play.wayNow } : { isOn: no, isPrintPaused: no, getPath: () => ({ rate: 1, dir: null }) },
+  };
+  return createPageUrl({ page, ask, parts: new Proxy(own, { get: (o, k) => o[k] ?? nothing() }), dom: { framed: false } });
 }
 
 export const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);

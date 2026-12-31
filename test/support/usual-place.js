@@ -1,5 +1,6 @@
 // usual-place.js: what the page's meter measures of pictures that stand in their usual place, as one word. The mask of a round picture goes along with it since Sun 27 Dec 2026, and
-// nothing that was measured before may have moved by that: test/meter-aside.test.js holds the word that the code of 0e6cd343 gave, the day before.
+// nothing that was measured before may have moved by that: test/meter-aside.test.js holds the word that the code of 0e6cd343 gave, the day before. (It is another one since Wed 30 Dec 2026, when the stereographic map and
+// Peirce's square took a larger size to open with. Without those two it is ba65036ebe4601e43abf on both sides of that)
 //   word({ math, card, glsl }): the modules src/fidelity-math.js, test/support/meter-card.js and test/_glsl-card.js, of whichever tree
 import crypto from 'node:crypto';
 

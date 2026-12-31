@@ -5,7 +5,7 @@
 import { request } from './loop.js';
 import { createDisc } from './disc.js';
 
-export function createPageDisc({ page, parts, dom: { $ } }) {
+export function createPageDisc({ page, ask, parts, dom: { $ } }) {
   const print = page.print;
   return createDisc($('c2'), {
     asyncCompile: true,
@@ -58,7 +58,7 @@ export function createPageDisc({ page, parts, dom: { $ } }) {
       if (sl) {
         if (typeof sl.recordZoom === 'function') {
           const box = parts.disc.rect();
-          sl.recordZoom(page.view.patZoom, box.width > 0 && Number.isFinite(x) ? x / box.width : null,
+          sl.recordZoom(ask.zoomTold(), box.width > 0 && Number.isFinite(x) ? x / box.width : null,
             box.height > 0 && Number.isFinite(y) ? y / box.height : null, fromTwin, source);
         }
         else sl.recordAction('zoom');

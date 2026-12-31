@@ -37159,3 +37159,105 @@ One thing was looked for beside it: the specks go from the old piece to the new 
 And in the picture itself, in the middle of a pull with the fluid still on its old piece: the picture with the specks, less the same one without them, is light within 2 px of the place that the map gives, for 173 of the 174 specks in sight, on `oo`, `o2`, `ooo`, `22∞∗`, `ff` and `∗2223` under a Length and a Twist. (The one gave no light just then.) They had gone up to 29 px from where they stood. The section looks at three of these cases now.
 
 **Not tried**: his devices.
+
+## Wed 30 Dec 2026, about 08:55, typed · "match full to the mini" · The maps of a ball open as large in the full app as in Orbiflow Mini · Hub #658
+
+> yes they should match, but maybe match full to the mini instead. Mini is meant to be a cleaner slate
+
+(Asked beside the four questions of the evening before: on a ball Mini opened the stereographic map 1.5 times and Peirce's squares 1.2 times as large as the full app. Should those match too?)
+
+**Class.** Every way to a map of a ball that says nothing of a zoom: an address, the views' key, a surface typed or taken from the book, the key that brings a view home, two taps, M and "Full". On every ball, in his windows, both ways up and in Spacesheep's frame. What must not move is a link that says a zoom.
+
+**What was different.** Three maps. The other charts of a ball were alike.
+
+| px to a radian of the ball, in the middle | full app before | now | Mini |
+| --- | ---: | ---: | ---: |
+| stereographic, laptop | 165 | 254 | 254 |
+| Peirce's square, laptop | 161 | 194 | 194 |
+| Mercator's strip, laptop | 216 | 216 | 216 |
+| Mercator's strip, laptop in Spacesheep's frame | 198 | 216 | 216 |
+| the three on the Pixel 10 | 64, 63, 63 | 99, 76, 84 | 104, 79, 89 |
+
+(In an upright window the full app has a pane for its picture and Mini the whole of it. So Mini shows every chart a little larger there: 1.05 times on a phone, 1.4 to 1.6 on an iPad.)
+
+**Built.** The sizes are Mini's now ([`src/sphere-chart.js`](src/sphere-chart.js)). A link goes on telling the zoom of these three by the size of before. One number for each map, `openingZ`, turns it as an address is read and as one is written ([`src/page-address.js`](src/page-address.js)). So an old link opens at the size that it was made at, and Mini reads the same word. M, "Full", the telemetry and a link to what Unfold has laid open tell a zoom so too. Mini has as many lines as it had.
+
+**By px or by the number of the zoom?** By px, as before: marks, names, lines, bands, the width of a brush, how far aside a map goes, and both ends of a zoom. (But Mercator's strip goes a third farther out in a wide window, and a third nearer on a phone.) By the number: the window of finer ink over the Jets, which comes 1.35 to 1.5 times in from the opening; how hard a brush pushes the fluid; the least pace of Play; and the rough measure of a step, by which the meter counts and the blur of the Jets and the Ripples is planned. (That was 3.1 times the true way of the stereographic map's middle, and is 2 times now.) How fast the ink goes is a number of the chart, left alone: in the middle of the stereographic map .93 of the globe's pixels a second, where it was .60.
+
+**Six faults came up**, and are mended: two while this was built, and four by a second reader.
+
+- *A map in one color*, older than this. Until the card's painter is there the canvas lays the first picture. A tile that the edge of the stereographic map cuts twice lay over all of it. In the Quotient 24 of 31 balls would have opened in one blue on the laptop, for a third of a second or longer. At the size of before it was 13 there, and 24 on a phone. Now it is none ([`src/sphere-draw.js`](src/sphere-draw.js)).
+- *Mercator's strip under the scissors*, a fault of this change. A link's zoom was read before their cards had taken their part of the pane, and the strip came 7 to 22 % too large or too small.
+- *A ball that Unfold has laid open*, a fault of this change. That is a globe, whichever map the Pattern is on, and it had the ends of the map. Beside the stereographic one a hand brought it 5.2 times near for 8, and out to a radius of 88 px for 135. The press that took that map made it smaller. It has the globe's ends again.
+- *A link to such a ball* that says how near a hand has brought it, a fault of this change. With the stereographic map at `z=2` it came 1.54 times too near.
+- *A link to any other ball* that says a zoom had its pane measured once more as the page loads, for nothing: a cost of this change. Only the strip's is now.
+- *The Pinwheels in one color*, older than this. A link still opens them. On the stereographic map of every ball, and on its disc (projective or equal-area), their first picture was all blue, and the page counted a pop as the card took over.
+
+**How it was checked.**
+
+- *0 and 1, the class:* `test/mini-same-size.test.js` has no exception left: 150 surfaces, and 130 views of these maps in 12 windows, px on px. In Chrome the pages of before and of now went through sixteen steps of a hand in four windows: each map has its opening size, or as many times that as the hand asked for. In Node it has that from the first frame on, whatever it was opened from.
+- *By eye:* `∗532`, `332`, `2∗2` and `×` on the three maps in both apps, in seven windows. On the laptop and on an iPad on its side the pictures lie on one another.
+- *5, links:* at rest 480 in Node and 145 in Chrome (twelve prints, four screens, four layouts, both grounds, an open ball) are the same picture, to the pixel. (One rests in two ways, and did before.) Under a hand and in Play 288 in Node, the two pages side by side: in 209 every canvas is told the same numbers in every frame. The others part at the ends of Mercator's strip (37), in the Pinwheels' first picture (6), in the Ripples (18: an idle number, and in five a blur of five samples for seven), and in the Jets (18; below).
+- *5, M and "Full":* there and back from six views, the same picture. Ten times there and back in Node, from 312 views, none has grown by a millionth.
+- *Nothing else has moved:* Back, the Surface, the scissors, the whole screen, Unfold, a turned window and Reload leave each map as large as before. In all 164 walks of `tools/page-twin.mjs` the two pages part on these maps and in the Pinwheels alone.
+- *8, costs:* a picture asks for what it asked for at that size before, to the last call. (The Jets on the stereographic map ask for less, for they open without their window.) On Peirce's square that is a quarter to a half fewer corners under Play. On the stereographic map the Scrolls and the Swirls have a tenth to a fifth more, for the curves are longer. The budgets are set.
+- *The browser's checks:* 67 sections that show these maps, on the lab machines. Nine had the old size in them and are brought along. One is new: the three maps in every layout, on three screens, and what the page's record says of their zoom. What else fails there, fails on clean main too or passes the second time.
+- *Faults put back:* 30, one at a time. The checks see 29, five of them in the browser alone. The last no view can reach, and its code is out.
+
+**What he may miss.**
+
+- *An old link to the Jets on a phone* has no window of finer ink between 1.35 and 2.1 on the stereographic map, 1.6 on Peirce's square and 1.8 on Mercator's strip. The streams of `∗532`, with its 120 copies, stand thin and dim without it, as they do when the map opens: 11 % of white at 1.7, where it was 19. `432` and `2∗2` hardly change, nor does the picture on a desk or a tablet. To keep it the stereographic map would have to open with the window. That asks a phone's card for twice the pixels at rest, and a desk's for two thirds more.
+- On an upright phone Mercator's strip shows four fifths of a turn, where it had all of it. Mini does the same. Its ink is as fine on the ball as it was, and so a third coarser on the screen.
+- A globe that is more than 5.2 times near comes back 5.2 times near from the stereographic map, for that ends there.
+
+**Not the same yet.** On Mercator's strip the full app stood the ball upright, and Mini had it as the globe does. That is the next entry, of the same evening.
+
+**Not tried.** His devices, Safari, the iPad app, the whole suites.
+
+**Waiting for his look** · the laptop: [`2∗2` on the stereographic map](https://yaroslavvb.github.io/orbiflow/#k=2*2&chart=stereo) beside [the same in Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=2*2&chart=stereo), and [Peirce's squares of `332`](https://yaroslavvb.github.io/orbiflow/#k=332&chart=peirce); the Pixel 10: [Mercator's strip of `∗532`](https://yaroslavvb.github.io/orbiflow/#k=*532&chart=mercator).
+
+## Wed 30 Dec 2026, 17:42, typed · "I like the mini choice" · p-a87f4f8c-1230-1742 · On Mercator's strip a ball stands as on the globe, as in Orbiflow Mini · Hub #658
+
+> I like the mini choice, make it backport the Mini choice back to full.
+
+(The last thing in which the maps of a ball parted: the full app stood a ball on that strip with its axis upright, and Mini has it as the globe has it. Asked which it should be, he wrote at 17:36: *"For the question, give me the links I can look at side by side."* Six links and a picture of the two apps beside each other, and this was his answer.)
+
+**Class.** Every way to the strip that says nothing of how the ball stands: an address, the views' key, a surface typed or taken from the book, the key that brings a view home, Reload, the end of Unfold, M and "Full"; on every ball. What must not move is a link that says how it stands.
+
+**Built.** The ball stands on the strip as on every other map ([`standOf`, `src/sphere.js`](src/sphere.js)): turned on the globe it is turned there too, and the other way round. Only Lee's triangle, which Mini has not, keeps a stand of its own. How far a map is slid goes by the map as before: the strip, Peirce's square and Lee's triangle are each as they were left.
+
+**What goes with it.**
+
+- The strip is no frieze as it opens. The two ends of an axis stand in the picture now, and `∗532` no longer comes round five times.
+- Play's dial has its two dots there as before. The way of a dot led from center to center of the upright ball, for `532` in steps of 114 px, one a period. Over a ball that leans it leads past them, and goes once round the strip in a period on every ball: 190 px a second on the laptop, for 19. Play with no way chosen goes 100, as it did.
+- An old link from the strip that says how the ball stood opens the picture that it was made of. One that was made there before the ball was ever turned says nothing of it, and opens as the strip does now.
+
+**Two faults came up**, both in the Swirls and the Scrolls, and are mended.
+
+- *A scroll over an end of the strip* was cut into 8,000 to 14,000 pieces, half of them higher up than any picture goes. An upright ball had none there as it opened, and one that leans has a scroll over each end. So the strip took 40 to 85 ms to be laid in these prints, for 5 to 15 on Peirce's square, and each picture in motion up to five times the script. An end is closed by a few large pieces now ([`src/clocks-square.js`](src/clocks-square.js)). And far out, slid to an end on a phone at half the size, they had stopped in a ragged edge above the foot of the pane; that is full now.
+- *Pieces missing at the edge of the picture*, older than this. Zoomed in on Peirce's squares, a scroll beside one of the four folding points lost what stood in the edge of the pane: in 13 of 48 views at four times, 9 of 48 at eight; on the two other maps at eight times. None is missing now ([`src/clocks-layout.js`](src/clocks-layout.js)).
+
+| | before | leaning, at first | now |
+| --- | ---: | ---: | ---: |
+| all scrolls of `∗532` laid on the strip, ms of script | | 62 | 23 |
+| of `432`; `332`; `×` | | 48; 44; 40 | 12; 13; 15 |
+| a picture of the Swirls of `∗532` on the strip under a hand, thousand lines of script: a desk | 449 | 2,290 | 815 |
+| an iPad; a phone | 369; 101 | 2,100; 486 | 709; 101 |
+| the same on Peirce's square: a desk; an iPad | 2,470; 2,290 | | 1,710; 1,560 |
+
+**How it was checked.**
+
+- *0 and 1, the class:* thirty balls on the five maps that both apps have stand alike as they open, to 2 parts in 10¹⁶. `test/mini-same-size.test.js` opens every ball of the catalogue and six more on each map in both apps, in twelve windows, with nothing said of the place, and holds them px on px: the strip is no exception there any more.
+- *By eye:* `∗532`, `432`, `332`, `2∗2` and `×` in the Quotient and two in the Jets, on the laptop's window and a phone's, beside Mini: the same picture.
+- *By a second reader,* who built none of it: 18 walks by lot through the maps in Chrome, 418 steps, half of them on a touch screen, the ball and every slide always where the rule has them; Unfold from the strip with a hand on the open tile; 15 marks pressed; Time + Color, the scissors and Play there. Eleven faults put back: the tests saw nine, and see all now.
+- *5, links:* 480 words of before, 24 balls on five charts: each that says how the ball stands opens as it did, to 1.3 parts in 10⁷. Ten times to Mini and back from 105 views, no place moved by a thousandth of a px.
+- *7, nothing else moved:* thirty views of six balls in the two prints, held still, slid to both ends, near and far, on the laptop's window and a phone's, beside the page before these two mends: the same to the pixel, but for that foot. Peirce's square and Lee's triangle have the same pieces to the last digit (3.4 million numbers).
+- *8, costs:* above. On Peirce's square the two prints ask for a third to a half less script in motion than they did. Of the other prints' views on the strip Draw has a third more lines in sight at rest; the rest ask for what they did. The budgets are set.
+
+**What he may miss.** A fast turn with two fingers on the strip, 9 degrees a picture, leaves teeth at the pane's edge in the Swirls and the Scrolls, as large scrolls stand there now; and one with a slide of 40 px a picture smears what comes in there level, which it did before (`QUEUE.md`).
+
+**Not the same yet.** Under Play the full app slides a flat map of a ball along, and Mini turns the ball under it. Asked, Wed 30 Dec 2026.
+
+**Not tried.** His devices, Safari, the iPad app.
+
+**Waiting for his look** · the laptop: [`∗532` on Mercator's strip](https://yaroslavvb.github.io/orbiflow/#k=*532&chart=mercator&print=quotient) beside [the same in Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*532&chart=mercator&print=quotient), and [`432` in the Swirls](https://yaroslavvb.github.io/orbiflow/#k=432&chart=mercator&print=clocks); [`332` in the Swirls on Peirce's square](https://yaroslavvb.github.io/orbiflow/#k=332&chart=peirce&print=clocks&z=4), dragged.

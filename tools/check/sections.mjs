@@ -364,6 +364,7 @@ export const FILES = [
   'ui/a-zoom-on-riemanns-sphere-ends-by-the-place.mjs',
   'pane/riemanns-sphere-ten-thousand-times-in-and-more.mjs',
   'pane/the-ball-on-lees-triangle-and-mercators-strip.mjs',
+  'pane/a-map-of-a-ball-opens-as-large-as-in-mini-and-a-link-keeps-its-size.mjs',
   'ui/three-yeses-the-front-the-scissors-and-plain.mjs',
   'ui/no-address-is-written-while-a-picture-moves.mjs',
   'unfold/the-press-of-unfold-and-zip-waits-for-nothing.mjs',

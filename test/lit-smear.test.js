@@ -197,7 +197,7 @@ function tailsOf(ops) {
 //  mirror makes. Found by putting those faults in, Mon 28 Dec 2026)
 test('each tail of a lit mark is there in motion, where the average of the sharp pictures has it: of a few marks and of more than forty, which have a painter of their own; on the copies that a mirror makes the way that theirs go; and as the colors come while the picture goes', () => {
   for (const [sig, chart, order, tc, zoom, slide, more = 0] of [['2222', 'plane', 2, 'c2.1.1.0', 1, 0.12], ['2222', 'plane', 2, 'c2.1.1.0', 0.4, 0.12, 40], ['2222', 'plane', 2, 'c2.1.1.0', 0.4, 0.04, 40], ['4*2', 'plane', 4, 'c4.0.1', 0.35, 0.12, 40], ['3*3', 'plane', 3, 'c3.0.1', 0.4, 0.12, 40],
-    ['442', 'plane', 4, 'c2.1.0', 0.3, 0.12, 40], ['3333', 'disc', 3, 'c3.2.2.2', 1, 0.04], ['432', 'peirce', 4, 'c2.1.0', 0.5, 0.05, 40]]) for (const late of [false, true]) {
+    ['442', 'plane', 4, 'c2.1.0', 0.3, 0.12, 40], ['3333', 'disc', 3, 'c3.2.2.2', 1, 0.04], ['432', 'peirce', 4, 'c2.1.0', 0.415, 0.05, 40]]) for (const late of [false, true]) {
     // (`late`: nothing is on as the picture sets out)
     const plan = { now: null }, look = { move: { slide }, ground: BLACK, order, zoom, deps: { planNow: () => plan.now } }, [A, B] = [0, 1].map(() => lit(sig, chart, 'turn', look)), on = planOf(A.m, baseFluidDomain(A.m), tc), is = `${sig} ${chart} under ${tc}, ${slide} a picture${late ? ', put on as it goes' : ''}`;
     if (!late) plan.now = on;

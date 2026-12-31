@@ -16,7 +16,7 @@ import { createPageSleep } from './page-sleep.js';
  * as it is there, for the host and for the others here to ask. `given`: what the page hands with the telemetry.
  */
 export function startPageTelemetry(deps, host, given) {
-  const { page, rootEl, c2El, c3El, p2El, zipcEl, unfcEl, getDisc, getFluid, getStage, getPlayCtrl, getMotionPacer, isShown2, isShown3, fluidy, request } = deps;
+  const { page, rootEl, c2El, c3El, p2El, zipcEl, unfcEl, getDisc, getFluid, getStage, getPlayCtrl, getMotionPacer, isShown2, isShown3, fluidy, request, zoomTold } = deps;
   const { made, meter, governor, guests, sceneMeters, surfaceQuality, paintMode, fluidMotion, activeGpuMetrics, isMoving, syncLateGlDevice, redrawSurface } = host;
   const { app, search, hash, perf, loop, cardsEl, newBuildBtn, beforeLeave, handAt } = given;
   const { fidelity, syncMon, latencyMeter } = meter;
@@ -61,7 +61,7 @@ export function startPageTelemetry(deps, host, given) {
     getSkipMeter: meter.getSkipMeter, resetSkipMeterWindow: meter.resetSkipMeterWindow,
     getPacer: () => getMotionPacer()?.snapshot() || null, getFluidStats: () => getFluid()?.stats?.() || null,
     getFluidMotion: () => fluidMotion(getFluid()),
-    getZoom: () => page.view.patZoom, getWheelKind: () => getDisc()?.wheelKind?.() || '',
+    getZoom: zoomTold, getWheelKind: () => getDisc()?.wheelKind?.() || '',
     getPlaySummary: () => getPlayCtrl()?.playSummary?.() || null, getPaintState: () => getFluid()?.painted?.() || null,
     ...says,
     getDeviceClass: () => governor.snapshot()?.gpuClass || '', getGpuMetrics: activeGpuMetrics, getSurfaceStats: surfaceQuality.getStats,

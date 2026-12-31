@@ -354,14 +354,25 @@ export function createClocksLayout() {
     }
     return spots;
   }
+  /** How far the largest of these cells reaches from its first corner, in the sheet's units. (Without those that the chart tears, `far`: layCells) */
+  function reachOfCells(cells, far) {
+    let most = 0;
+    for (let q = 0; q < cells.length; q += 12) for (let i = 2; i < 8; i++) { const r = Math.abs(cells[q + i] - cells[q + (i & 1)]); if (r > most && r < far) most = r; }
+    return most;
+  }
   /** … each tile's by itself, px: for the mesh, and for a picture at rest. */
-  function tileByTile(c, px, lod, { L, cells, runs }, shown) {
-    const { peirce } = C, n = L.length, far = peirce.S * sheetHand(peirce.chartId).far, into = (tl, from, to, q, e) => { const { a, d, e: x, f: y } = tl.at; for (let i = 0; i < e; i += 2) { to[i] = x + a * from[q + i]; to[i + 1] = y + d * from[q + i + 1]; } };
+  function tileByTile(c, px, lod, LL, shown) {
+    const { L, cells, runs } = LL, { peirce } = C, n = L.length, hand = sheetHand(peirce.chartId), far = peirce.S * hand.far, into = (tl, from, to, q, e) => { const { a, d, e: x, f: y } = tl.at; for (let i = 0; i < e; i += 2) { to[i] = x + a * from[q + i]; to[i + 1] = y + d * from[q + i + 1]; } };
     if (runs.length) for (const tl of shown) { const pts = take(n); into(tl, L, pts, 0, n); if (drawsPaths) layPieces(laidIn(c.vi, px), SCROLLS[lod], pts, null, runs); itemsOf(c.vi, px).push({ lod, px, pts, runs, ...(drawsPaths && { at: null, kept: null }) }); }
     const cellsOn = [], one = new Float64Array(8);
-    for (const tl of cells.length ? tiles : []) for (let q = 0; q < cells.length; q += 12) {
-      into(tl, cells, one, q, 8);
-      if (one[0] > -80 && one[0] < W + 80 && one[1] > -80 && one[1] < H + 80) cellsOn.push(...one, cells[q + 8], cells[q + 9], cells[q + 10], cells[q + 11]);
+    // (by the first corner of each, and the rest of it is asked for where that is near enough: of the thousands that a scroll over an end of Mercator's strip has, few are in sight. One that stands in the picture's edge is laid too: until Wed 30 Dec 2026 a cell was left out
+    //  whose first corner lay 80 px beside the picture, and from twice the size on a scroll by a knot of Peirce's square had pieces missing at the edge)
+    const pad = 80 + peirce.S * (LL.reach ??= reachOfCells(cells, hand.far));
+    for (const { at } of cells.length ? tiles : []) for (let q = 0; q < cells.length; q += 12) {
+      const x = at.e + at.a * cells[q], y = at.f + at.d * cells[q + 1];
+      if (!(x > -pad && x < W + pad && y > -pad && y < H + pad)) continue;
+      into({ at }, cells, one, q, 8);
+      if (Math.max(one[0], one[2], one[4], one[6]) > -80 && Math.min(one[0], one[2], one[4], one[6]) < W + 80 && Math.max(one[1], one[3], one[5], one[7]) > -80 && Math.min(one[1], one[3], one[5], one[7]) < H + 80) cellsOn.push(...one, cells[q + 8], cells[q + 9], cells[q + 10], cells[q + 11]);
     }
     if (!cellsOn.length) return;
     const rungs = drawsPaths ? new Map() : null;
