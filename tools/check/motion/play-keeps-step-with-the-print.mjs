@@ -79,8 +79,9 @@ section('his word of Wed 30 Dec 2026, "yes to both": a dot of Play\'s dial that 
     await P.mouse.click(...await spotOf(P, dot.at)); await P.evaluate(() => window.__step.frame()); pressed = { goes, dot, t: await P.evaluate(() => window.__step.now() / 1000) };
   };
   for (const [what, hash, every, after] of [['∗642 in the Jets', 'k=*642&print=jets&v=0_-1.1874803101_1.5144306439_-0.2689554741&dir=300&play=1', 4.6, 9.4], ['his view, with half a period of delay', 'k=*642&p=k0-k1-k2&c=&print=jets&tc=c2.0.0.1_t2.0.0.1&v=0_-1.1874803101_1.5144306439_-0.2689554741&dir=300&play=1', 3, 7.2]]) {
-    // (the first may come while the picture is still on its way over)
-    const seen = await film(hash, 6 * every, { every: 2, press: { after, by } }), { comes, most, step } = seen, later = comes.slice(1), gaps = gapsOf(comes), told = comes.map(({ t, d, light }) => `${t.toFixed(1)} s ${d.toFixed(1)} px ${(light / most).toFixed(2)}`).join(', ');
+    // (the first may come while the picture is still on its way over. Two dots of the dial lie as far from the way that Play goes, and the last digits say which is pressed: with the one a center goes by 25 px beside the middle on the way, half a second before the first that comes
+    //  through the middle itself, and they are told from that one on)
+    const seen = await film(hash, 6 * every, { every: 2, press: { after, by } }), { comes, most, step } = seen, later = comes.slice(1), gaps = gapsOf(comes[0]?.d < 6 ? comes : later), told = comes.map(({ t, d, light }) => `${t.toFixed(1)} s ${d.toFixed(1)} px ${(light / most).toFixed(2)}`).join(', ');
     ok(later.length >= 4 && later.every(({ d }) => d < 6) && comes[0].t - pressed.t < every, `${what}: the next centers come through the middle itself, the first of them within a period`, `(at ${pressed.goes?.toFixed(0)}° the dot at ${pressed.dot?.at.toFixed(0)}° was pressed, at ${pressed.t.toFixed(1)} s; ${told})`);
     ok(gaps.length >= 4 && gaps.every((g) => Math.abs(g - every) < 0.06) && later.every(({ light }) => light > 0.25 * most), `${what}: ${every} s apart, and each in bloom`, `(${gaps.map((g) => g.toFixed(2)).join(' ')} s)`);
     ok(step < 12, `${what}: and no picture leaps on the way over`, `(${step.toFixed(1)} px from one to the next at the most)`);

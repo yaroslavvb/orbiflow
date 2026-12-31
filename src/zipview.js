@@ -790,7 +790,7 @@ export function createZipView(els, { isDark = () => false, figurePlace = undefin
     open(p, { name: nm = '', at: from0 = null, from = null } = {}) {
       const was = open && !making;
       making?.drop(); making = null; goesOn = false;
-      if (!was) gone = false;
+      if (!was) gone = from0 !== null;                       // (where an address opens on the patch nobody has seen the figure in its print, and it is not painted for the sixth of a second that the patch takes to come)
       stopAuto();
       if (busy) busy.halt();                                 // (a step of the patch before this one: it ends where it is)
       patch = p; name = nm; back = from;
