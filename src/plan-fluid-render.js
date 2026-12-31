@@ -76,6 +76,11 @@ export function sphereLowTier(dev, s) {
  * Whether the sphere gets a fine window (renderSphericalBranch), and the sharpness figure the window is told: on
  * Peirce near 1x the worst point is capped by the centre, so the chart's corners do not open it. `parentGridS` is the
  * parent's grid (computeViewportPptGrid); SPHERE_CHILD_PPT_THRESHOLD is fluid-quality.js's.
+ *
+ * `zoom` is how many times nearer than its opening a map is, and no measure of px. Three maps open larger since Wed 30 Dec 2026 (sphere-chart.js,
+ * openingZ), so a link of before to the stereographic one between 1.35 and 2.1 has its window no more: seen on a phone alone, where the
+ * streams of ∗532 stand thin and dim without it, as at every opening (11 % of white for 19). By px that map would open with its window,
+ * which asks a phone's card for twice the pixels at rest and a desk's for two thirds more.
  */
 export function sphereChildEnter(dev, s, out) {
   const { chart, zoom, parentGridS, lowTierS, sphereFlagOn, SPHERE_CHILD_PPT_THRESHOLD } = s;
