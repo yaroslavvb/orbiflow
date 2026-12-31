@@ -67,28 +67,28 @@ test('createFluidGL lazily activates nested zoom solver on zoomed 3*3 wallpaper 
     f.setVisible(true);
     const d33 = buildFluidDomain(makeModel(parseSignature('3*3')));
     f.setDomain(d33, { preserve: false, burst: false });
-    // (23 since Wed 23 Dec 2026: the ink's folding, which a piece that turns under a hand takes, is one of the first programs)
-    assert.equal(env.events.programsCompiled, 23, '1x wallpaper compiles 0 zoom shaders (remapP precompiled)');
+    // (the ink's folding, which a piece that turns under a hand takes, is one of the first programs since Wed 23 Dec 2026; the one that mended the ink is none since Thu 31 Dec)
+    assert.equal(env.events.programsCompiled, 22, '1x wallpaper compiles 0 zoom shaders (remapP precompiled)');
     assert.equal(f.stats().zoomActive, false);
 
     // 1x render keeps zoom solver inactive and uncompiled
     const idVi = [1, 0, 0, 0, 1, 0, 0, 0, 1];
     assert.equal(f.render({ W: 1200, H: 900, dpr: 2, chart: 'disc', zoom: 1, picToDom: { kind: 'E', Vi: idVi }, dark: true }), true);
-    assert.equal(env.events.programsCompiled, 23);
+    assert.equal(env.events.programsCompiled, 22);
     assert.equal(f.stats().zoomActive, false);
 
     // Zoomed 4.5x render on 3*3 lazily compiles the 9 nested child programs (remapP already precompiled)
     assert.equal(f.render({ W: 1200, H: 900, dpr: 2, chart: 'disc', zoom: 4.5, picToDom: { kind: 'E', Vi: idVi }, dark: true }), true);
-    assert.equal(env.events.programsCompiled, 32, 'zoomed wallpaper lazily compiles 9 zoom programs');
+    assert.equal(env.events.programsCompiled, 31, 'zoomed wallpaper lazily compiles 9 zoom programs');
     assert.equal(f.stats().zoomActive, true);
     assert.ok(f.stats().zoomSpan > 0 && f.stats().zoomSpan < 2.2, `child span ${f.stats().zoomSpan} tightly frames 4.5x view`);
 
-    // Stepping advances the nested PDE child solver (vorticity cascade + pressure + MacCormack dye)
+    // Stepping advances the nested PDE child solver (vorticity cascade + pressure + dye)
     env.events.drawsByTag.clear();
     assert.equal(f.step(1 / 60), true);
     assert.equal(env.events.drawsByTag.get('ZOOM_VORTICITY_CASCADE_FS'), 1);
     assert.equal(env.events.drawsByTag.get('ZOOM_PRESSURE_FS'), 8);
-    assert.equal(env.events.drawsByTag.get('ZOOM_MACCORMACK_DYE_FS'), 1);
+    assert.deepEqual(['ZOOM_ADVECT_DYE_FS', 'ZOOM_MACCORMACK_DYE_FS'].map((tag) => env.events.drawsByTag.get(tag) || 0), [1, 0], 'its ink goes in one pass');
 
     // Zooming back out to 1x fades out the nested child solver smoothly (dwell + crossfade) without popping
     assert.equal(f.render({ W: 1200, H: 900, dpr: 2, chart: 'disc', zoom: 1.0, picToDom: { kind: 'E', Vi: idVi }, dark: true }), true);
@@ -517,7 +517,7 @@ test('one scale: the fluid hands the choice to its window, and a tuning that doe
     assert.equal(env.events.drawsByTag.get('ZOOM_VORTICITY_CASCADE_FS') || 0, 0, 'one scale: the window runs no flow of its own');
     assert.equal(env.events.drawsByTag.get('ZOOM_PRESSURE_FS') || 0, 0);
     assert.equal(env.events.drawsByTag.get('ZOOM_SHIFT_INIT_FS'), 1, 'it reads the parent\'s');
-    assert.equal(env.events.drawsByTag.get('ZOOM_MACCORMACK_DYE_FS'), 1, 'and carries its own ink');
+    assert.equal(env.events.drawsByTag.get('ZOOM_ADVECT_DYE_FS'), 1, 'and carries its own ink');
     assert.ok(env.events.uniformsByTag.get('ZOOM_SHIFT_INIT_FS').uVelBox > 0, 'as the mean over a parent cell: the parent says how many cells it has');
 
     // told while it runs. (The window is made anew, by the next picture: since Wed 23 Dec 2026 one made at one scale has none of

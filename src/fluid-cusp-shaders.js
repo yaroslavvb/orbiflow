@@ -4,7 +4,7 @@
 import { QUAD_VS } from './gl-utils.js';
 import {
   GLSL_HDR, WALL_UBO_GLSL, HYP_MINKOWSKI_GLSL, SPLAT_W_GLSL, NARROW_INK_GLSL, clampVelGLSL,
-  buildCatmull5TapGLSL, worstWallGLSL,
+  buildCatmull5TapGLSL, inkAtGLSL, worstWallGLSL,
 } from './fluid-shaders-common.js';
 
 const CUSP_HYP_GLSL = HYP_MINKOWSKI_GLSL + `
@@ -329,13 +329,13 @@ vec2 cuspTraceUv(vec2 uv, float s, float sSpan, float dir) {
 
 const CUSP_DYE_ADVECT_UNIFORMS = 'uniform sampler2D uVelocity;\nuniform sampler2D uDye;\nuniform vec2 uYRange;\nuniform vec2 uSRange;\nuniform float uDt;\nuniform float uDissip;\nuniform float uTime;\n';
 
-export const CUSP_ADVECT_DYE_FS = buildCuspMirrorFS(false, CUSP_DYE_ADVECT_UNIFORMS,
+export const CUSP_ADVECT_DYE_FS = buildCuspMirrorFS(false, CUSP_DYE_ADVECT_UNIFORMS + 'uniform int uSharp;\n',
   `  vec2 uv = (vec2(ij) + 0.5) / uSize;
   float sSpan = uSRange.y - uSRange.x, s = uSRange.x + uv.y * sSpan;
   vec2 uvPrev = cuspTraceUv(uv, s, sSpan, -1.0);
-  vec4 cur = clamp(uDissip * texture(uDye, uvPrev), vec4(0.0), vec4(1.0));
+  vec4 cur = clamp(uDissip * (uSharp != 0 ? inkAt(uvPrev) : texture(uDye, uvPrev)), vec4(0.0), vec4(1.0));
   o = cur * smoothstep(uSRange.y, uSRange.y - 0.65, s);`,
-  CUSP_WRAP_IDX_GLSL + CUSP_EDDY_GLSL);
+  CUSP_EDDY_GLSL + inkAtGLSL('uSize'));
 
 export const CUSP_MACCORMACK_DYE_FS = buildCuspMirrorFS(false, 'uniform sampler2D uDyeHat;\n' + CUSP_DYE_ADVECT_UNIFORMS,
   `  vec2 uv = (vec2(ij) + 0.5) / uSize;

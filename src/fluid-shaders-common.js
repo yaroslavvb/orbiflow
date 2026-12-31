@@ -294,6 +294,29 @@ export function buildCatmull5TapGLSL({
 /** The five taps held inside the picture, `lo` to `hi` (buildCatmull5TapGLSL's prepCoords). */
 export const CLAMP_TAPS_GLSL = '  tc0 = clamp(tc0, lo, hi); tc3 = clamp(tc3, lo, hi); tc12 = clamp(tc12, lo, hi);';
 
+/**
+ * How ink is read that is carried from cell to cell at every step: by that cubic, held between the four cells about the place (`resCol`, at the end of the lines). A plain reading between the four takes a little off every side, sixty times a second:
+ * by it an edge is ten cells wide after a second and fourteen after two, and by this one four and five ("I want to avoid blur and keep edges sharp", Sat 19 Dec 2026). The hold is a must: a cubic left to itself goes past the ink on both sides of an
+ * edge, a little farther at each step.
+ * Never for the first of two passes of which the second mends what the reading lost (MacCormack): that reckons with a plain one, and by the two together the plumes of the balls got teeth like a comb's.
+ * (The cubic's look in the middle can be made of the four cells, one look less; on a small Intel chip the ball's pass took a third longer so, Thu 31 Dec 2026.)
+ * `sample`: a look at a place of the picture.
+ */
+export function buildHeldCubicGLSL({ uvExpr, resExpr, prepCoords = '', sample }) {
+  return buildCatmull5TapGLSL({ uvExpr, resExpr, prepCoords, sample }) + `
+  vec2 n0 = texPos1 / ${resExpr}, n1 = (texPos1 + 1.0) / ${resExpr};
+  vec4 c0 = ${sample('n0')}, c1 = ${sample('vec2(n1.x, n0.y)')}, c2 = ${sample('vec2(n0.x, n1.y)')}, c3 = ${sample('n1')};
+  resCol = clamp(resCol, min(min(c0, c1), min(c2, c3)), max(max(c0, c1), max(c2, c3)));`;
+}
+/** The ink `uDye` read so at a place of its picture: inkAt(at). `res`: how many cells that has along its two sides; `hold`: lines that keep the outer looks, tc0 and tc3, in a part of it. (Past its sides the picture itself says what there is.) */
+export const inkAtGLSL = (res, hold = '') => `
+vec4 inkAt(vec2 at) {
+  vec2 res = ${res};
+${buildHeldCubicGLSL({ uvExpr: 'at', resExpr: 'res', prepCoords: hold, sample: (c) => `textureLod(uDye, ${c}, 0.0)` })}
+  return resCol;
+}
+`;
+
 /** Shared 8-neighbor seep accumulation block used across 2D, cusp, and spherical dye advection/seep passes. */
 export function buildSeep8TapGLSL({
   outVar = 'cur',

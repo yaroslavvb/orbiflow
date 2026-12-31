@@ -2,7 +2,7 @@
 // the noise of its fine eddies, the soft and the sharp reading of the ink, the splats' loop, the pull towards the piece's own
 // ink, and the eight passes of a step (buildZoomCoreShaders). What a geometry has of its own it hands in as text.
 
-import { GLSL_HDR, clampVelGLSL, buildCatmull5TapGLSL } from './fluid-shaders-common.js';
+import { GLSL_HDR, clampVelGLSL, buildCatmull5TapGLSL, inkAtGLSL } from './fluid-shaders-common.js';
 import { STREAM_GAIN, STREAM_GAIN_CUT } from './fluid-zoom-core.js';
 
 /** Shared 2D gradient noise & 3-octave streamfunction for symmetry-equivariant curl cascades. */
@@ -320,13 +320,14 @@ const onceRound = (m) => (m.uniforms === WIN_UNIFORMS_GLSL ? `
 // besides, and `anchorBody` the anchor's lines, buildDyeAnchorBlock, which stand under `anchorIf` where there is one)
 const SEEP_UNIFORMS = 'uniform float uSeepRate;\nuniform float uSeepCap;\n';
 
+// (alone, it is held to the piece's ink too, uAnchorParent, and reads its own sharp; as the first of two it reads plainly, for the second mends that)
 function buildZoomAdvectDyeFS(m, { glsl, parentSampler, dyeUniforms, anchorIf, anchorBody }) {
-  return `${GLSL_HDR}uniform sampler2D uVelocity;\nuniform sampler2D uDye;\nuniform ${parentSampler};\nuniform vec2 uTexelSize;\nuniform float uDt;\n${m.extent}uniform float uDissip;\nuniform int uAnchorParent;\n${SEEP_UNIFORMS}${dyeUniforms}out vec4 o;\n${glsl}void main() {
+  return `${GLSL_HDR}uniform sampler2D uVelocity;\nuniform sampler2D uDye;\nuniform ${parentSampler};\nuniform vec2 uTexelSize;\nuniform float uDt;\n${m.extent}uniform float uDissip;\nuniform int uAnchorParent;\n${SEEP_UNIFORMS}${dyeUniforms}out vec4 o;\n${glsl}${inkAtGLSL('1.0 / uTexelSize')}void main() {
   vec2 uv = gl_FragCoord.xy * uTexelSize, uvLo = 0.5 * uTexelSize, uvHi = vec2(1.0) - 0.5 * uTexelSize;${onceRound(m)}
 ${m.trace}
   vec2 v0 = texture(uVelocity, uv).xy;
 ${rk2TraceGLSL(m)}
-  vec4 cur = clamp(uDissip * texture(uDye, uvOut), vec4(0.0), vec4(1.0));
+  vec4 cur = clamp(uDissip * (uAnchorParent != 0 ? inkAt(uvOut) : texture(uDye, uvOut)), vec4(0.0), vec4(1.0));
   if (uAnchorParent != 0${anchorIf ? ` && ${anchorIf}` : ''}) {\n${anchorBody('uDye')}${cameIn(m)}\n  }
   o = cur;
 }`;

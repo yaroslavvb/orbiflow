@@ -1479,12 +1479,12 @@ test('spherical chart advection pace normalizes projdisc, lambert, stereo, and p
   solver.destroy();
 });
 
-test('Principle 0 spherical sharpness sweep: ADVECT_DYE_FS clamps 5-tap Catmull-Rom on >256 cubemaps and hiTablet lifts *532/532/*432/*227 to 768 on tier 0', () => {
+test('Principle 0 spherical sharpness sweep: ADVECT_DYE_FS clamps 5-tap Catmull-Rom on cubemaps of every size and hiTablet lifts *532/532/*432/*227 to 768 on tier 0', () => {
   for (const w of [1, 3, 6]) {
     const advSrc = w === 1 ? SPHERE_FLUID_SHADERS.ADVECT_DYE_FS : buildSphereMrtShader('ADVECT_DYE_FS', w);
     assert.ok(advSrc.includes('sampleCubeAdvectClamped(uDye, pPrev)'), `ADVECT_DYE MRT-${w}: uses clamped Catmull-Rom advection`);
-    assert.ok(advSrc.includes('if (res <= 256.0 || uSharp == 0) return hw;'), `ADVECT_DYE MRT-${w}: preserves 256 phone fast path for 08:16 parity`);
-    assert.ok(advSrc.includes('clamp(resCol, cMin, cMax)'), `ADVECT_DYE MRT-${w}: bounds Catmull-Rom to 2x2 texel stencil`);
+    // (how sharp it is, and that it is held between the four cells about the place: ink-carried.test.js. A phone's faces of 256 were read plainly until Thu 31 Dec 2026)
+    assert.ok(advSrc.includes('  if (uSharp == 0) return hw;') && !/256\.0/.test(advSrc), `ADVECT_DYE MRT-${w}: on faces of every size`);
     assert.ok(!advSrc.includes('octEncode'), `ADVECT_DYE MRT-${w}: no octahedral shortcuts`);
   }
 

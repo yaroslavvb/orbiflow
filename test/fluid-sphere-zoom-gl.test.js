@@ -522,14 +522,13 @@ test('sphereZoomGL scales PDE advection dt and jet splats by chart pace while ke
   resetFlags();
 });
 
-test('sphereZoomGL uses continuous uGroupTex curl cascade, crisp parent init, clamped Catmull semilag (>512), and uMsCascade composite', () => {
+test('sphereZoomGL uses continuous uGroupTex curl cascade, crisp parent init, clamped Catmull semilag, and uMsCascade composite', () => {
   const { SPHERE_ZOOM_VORTICITY_CASCADE_FS, SPHERE_ZOOM_SHIFT_INIT_FS, SPHERE_ZOOM_ADVECT_DYE_FS, SPHERE_ZOOM_COMPOSITE_FS } = SPHERE_ZOOM_SHADERS;
   assert.ok(SPHERE_ZOOM_VORTICITY_CASCADE_FS.includes('sSymCurlUnfolded('), 'curl cascade evaluates smooth group-transformed coords without 128x128 NEAREST UV staircasing');
   assert.ok(SPHERE_ZOOM_VORTICITY_CASCADE_FS.includes('uniform sampler2D uGroupTex;'));
   assert.ok(SPHERE_ZOOM_VORTICITY_CASCADE_FS.includes('clamp(14.0 / max(0.02, uHalfR), 16.0, 240.0)'));
   assert.ok(SPHERE_ZOOM_SHIFT_INIT_FS.includes('sampleCubeCrispInit(pWorld, uParentCrisp'));
-  assert.ok(SPHERE_ZOOM_ADVECT_DYE_FS.includes('sampleZoomDyeClamped(uDye, uvOut, uTexelSize)'));
-  assert.ok(SPHERE_ZOOM_ADVECT_DYE_FS.includes('if (sz.x <= 512) return texture(tex, uv);'));
+  assert.ok(SPHERE_ZOOM_ADVECT_DYE_FS.includes('uAnchorParent != 0 ? inkAt(uvOut) : texture(uDye, uvOut)'), 'the window reads its ink sharp on a grid of every size: ink-carried.test.js');
   assert.ok(SPHERE_ZOOM_COMPOSITE_FS.includes('sampleSphereChildCrisp(uChildDye, cUv, uChildDyeRes'));
   assert.ok(SPHERE_ZOOM_COMPOSITE_FS.includes('uMsCascade > 0.5 && ppt > 2.2'));
 

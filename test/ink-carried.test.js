@@ -1,0 +1,154 @@
+// ink-carried.test.js: how sharp the ink of the Jets stays while the flow carries it from cell to cell, sixty times a second, by the texts of the passes that do it, in every state in which the page has it: at rest, under a hand, in a run,
+// under Play, beside a zoom's window and in it, up a cusp, on the figure and on the ball; on a laptop, a tablet and a phone; on every level of the quality.
+//
+// His words: "I want to avoid blur and keep edges sharp" (Sat 19 Dec 2026), "the rendering feels of low quality" (Wed 23 Dec). Until Thu 31 Dec 2026 a cell's new ink was read once, plainly, between four old ones wherever a second pass that takes the blur
+// out again was thought too dear: on the laptop as soon as Play or a drag set in and under every zoom, on the tablets under a quick hand, on the phones always. An edge was ten cells wide then after one second and fourteen after two, where it had been five.
+//
+// The texts run in plain Node (_glsl-card.js), and which of them is drawn with, and what it is told, is asked of the engine itself on a card that draws nothing (_fluid-card.js).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { flatEngine } from './_fluid-card.js';
+import { shader } from './_glsl-card.js';
+import * as STEP from '../src/fluid-shaders-sim.js';
+import { SPHERE_FLUID_SHADERS } from '../src/fluid-sphere-shaders.js';
+import { ZOOM_SHADERS } from '../src/fluid-flat-zoom-shaders.js';
+import { HYP_ZOOM_SHADERS } from '../src/fluid-hyp-zoom-shaders.js';
+import { SPHERE_ZOOM_SHADERS } from '../src/fluid-sphere-zoom-shaders.js';
+import { CUSP_SHADERS } from '../src/fluid-cusp-shaders.js';
+import { buildFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
+import { buildJets, jetPackets } from '../src/jets.js';
+import { JET_LOOKS } from '../src/jet-look.js';
+import { makeModel, parseSignature } from '../src/model.js';
+import { coatInk } from '../src/plan-surface.js';
+import { resetFlags, setFlags } from '../src/flags.js';
+
+const N = 128, clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), mod = (v, n) => v - n * Math.floor(v / n);
+
+// ---- a row of cells, carried
+
+/** A picture whose every row is `a`, read as a card reads one: between two cells, and past its ends as they are, or round (`isRound`). */
+const picture = (a, isRound) => {
+  const at = isRound ? (i) => a[mod(i, N)] : (i) => a[clamp(i, 0, N - 1)];
+  return Object.assign((uv, lod, isTexel) => { if (isTexel) { const v = at(uv[0]); return [v, v, v, v]; } const x = uv[0] * N - 0.5, i = Math.floor(x), v = at(i) + (x - i) * (at(i + 1) - at(i)); return [v, v, v, v]; }, { size: [N, N] });
+};
+const still = (v) => Object.assign(() => v, { size: [N, N] }), NOTHING = { uSeepRate: 0, uSeepCap: 0, uSeepReach: 1, uAnchorRate: 0, uDyeLock: 0, uDissip: 1, uDt: 1 }, h = 0.02;
+const PIECE = { ...NOTHING, uRes: N, uFrieze: 0, uFuseSync: 0, uRosette: [0, 0, 0], uHasFunnel: 0, uColorSym: 0, uSheets: 0, uDomCenter: [0, 0], uDomHalf: [h, h], uInv: [1 / N, 0, 0, 1 / N] };
+const WINDOW = { ...NOTHING, uTexelSize: [1 / N, 1 / N], uParentDye: still([0, 0, 0, 0]), uInvSpan: 1 / N, uHalfR: h, uWinMode: 0, uWinCenter: [0, 0], uWinHalf: [h, h], uWinRound: 0, uInkIn: 0, uHasParentDye: 0, uRes: N, uRes2: [N, N], uSize: [N, N], uSpan: N, uOrigin: [0, 0], uDomainType: 0, uInv: [0, 0, 0, 0], uParentRes: N, uParentCrisp: 0 };
+/** A flow of so many cells a step along the row, as each pass is told one (in the middle of a small piece of the disc and of the ball a length is twice that of the chart). */
+const flat = (d) => still([d, 0, 0, 0]), onDisc = (d) => still([(4 * h * d) / N, 0, 0, 0]);
+/** On the ball's first face the row is its middle one, and the flow turns the ball about its axis. (Past the face's sides there is what its last cells have: no edge comes near) */
+const onBall = (d) => Object.assign(([x, , z]) => { const w = (2 * d) / N; return [w * z, 0, -w * x, 0]; }, { size: [N, N] }), ballInk = (a) => { const row = picture(a); return Object.assign(([x, , z]) => row([0.5 - (0.5 * z) / Math.max(1e-6, x), 0.5]), { size: [N, N] }); };
+/** (the card of _glsl-card.js knows no names that a text defines for itself) */
+const plainFold = (text) => text.replace(/FETCH_FOLD\(\w+, (\w+)\)/g, 'texelFetch(uFoldFace, $1, 0)');
+/**
+ * Every text by which ink is carried in one pass: what it is told besides the ink and the flow, `alone` (is it the whole of the step?) as it is told that, and the text that mends it where it is the first of two.
+ */
+const PASSES = {
+  'the piece, flat': { text: STEP.ADVECT_DYE_FS, mend: STEP.MACCORMACK_DYE_FS, set: { ...PIECE, uMode: 1 }, flow: flat },
+  'the piece, hyperbolic': { text: STEP.ADVECT_DYE_FS, mend: STEP.MACCORMACK_DYE_FS, set: { ...PIECE, uMode: 0 }, flow: onDisc },
+  'the piece that a figure wears': { text: STEP.ADVECT_DYE_MIDWAY_FS, mend: STEP.MACCORMACK_DYE_MIDWAY_FS, set: { ...PIECE, uMode: 0 }, flow: onDisc },
+  'the flat window': { text: ZOOM_SHADERS.ZOOM_ADVECT_DYE_FS, mend: ZOOM_SHADERS.ZOOM_MACCORMACK_DYE_FS, set: WINDOW, flow: flat },
+  'the hyperbolic window': { text: HYP_ZOOM_SHADERS.HYP_ZOOM_ADVECT_DYE_FS, mend: HYP_ZOOM_SHADERS.HYP_ZOOM_MACCORMACK_DYE_FS, set: WINDOW, flow: onDisc },
+  'the ball\'s window': { text: SPHERE_ZOOM_SHADERS.SPHERE_ZOOM_ADVECT_DYE_FS, mend: SPHERE_ZOOM_SHADERS.SPHERE_ZOOM_MACCORMACK_DYE_FS, set: WINDOW, flow: onDisc },
+  'a cusp': { text: CUSP_SHADERS.CUSP_ADVECT_DYE_FS, mend: CUSP_SHADERS.CUSP_MACCORMACK_DYE_FS, set: { ...NOTHING, uSize: [N, N], uIdeal: 0, uFuseSync: 0, uYRange: [0.5, 4], uSRange: [-1, 1], uTime: 0 }, flow: (d) => still([d / N, 0, 0, 0]), isRound: true },
+  'the ball': { text: SPHERE_FLUID_SHADERS.ADVECT_DYE_FS, mend: SPHERE_FLUID_SHADERS.MACCORMACK_DYE_FS, set: { ...NOTHING, uRes: N, uFace: 0, uFuseFold: 0, uReachCS: [1, 0], uIdIdx: 0 }, flow: onBall, ink: ballInk },
+};
+const told = (isAlone) => ({ uSharp: isAlone ? 1 : 0, uAnchorParent: isAlone ? 1 : 0 }), ready = new Map(), program = (text) => { if (!ready.has(text)) ready.set(text, shader(plainFold(text))); return ready.get(text); };
+/** One step of the row `a` by a pass, `d` cells on: alone, or with the pass behind it that mends what it lost. */
+function step(name, a, d, isMended) {
+  const { text, mend, set, flow, isRound, ink = (row) => picture(row, isRound) } = PASSES[name], by = flow(d);
+  const run = (sh, more) => { sh.set({ ...set, uVelocity: by, uDye: ink(a), ...told(!isMended), ...more }); return Float64Array.from({ length: N }, (_, i) => sh.run({ gl_FragCoord: [i + 0.5, N / 2 + 0.5, 0, 1] }).o[0]); };
+  const once = run(program(text)); return isMended ? run(program(mend), { uDyeHat: ink(once) }) : once;
+}
+/** So many cells a step, there for half a second and back for as long: the ink stays about the middle. */
+const PACES = [0.27, 0.42, 0.63], carried = (name, a, d, steps, isMended, each = () => {}) => { for (let k = 0; k < steps; k++) { a = step(name, a, Math.floor(k / 30) % 2 ? -d : d, isMended); each(a, k + 1); } return a; };
+/** From nine tenths of the ink to one tenth, in cells, about the middle of the row. */
+const wide = (a) => { const at = (v) => { for (let i = 24; i < N - 24; i++) if (a[i] >= v && a[i + 1] < v) return i + (a[i] - v) / (a[i] - a[i + 1]); return NaN; }; return at(0.1) - at(0.9); };
+const EDGE = Float64Array.from({ length: N }, (_, i) => clamp(N / 2 - i + 0.5, 0, 1)), widths = new Map();
+/** How wide an edge is after one second, and after two: the middle one of three paces. */
+function edgeOf(name, isMended) {
+  const key = `${name} ${isMended}`;
+  if (!widths.has(key)) { const got = PACES.map((d) => { const w = {}; carried(name, EDGE, d, 120, isMended, (a, k) => { if (k % 60 === 0) w[k] = wide(a); }); return w; }); widths.set(key, [60, 120].map((k) => got.map((w) => w[k]).sort((p, q) => p - q)[1])); }
+  return widths.get(key);
+}
+
+test('an edge of ink is five cells wide at the most after a second in the flow and six after two, by the one pass that carries it: on a piece of any kind, on the one that a figure wears, on a ball, up a cusp and in a zoom\'s window', () => {
+  // (as it was read until Thu 31 Dec 2026: 9.7 and 13.6 in every one of them but on the ball and in its window, where that was so on the small grids of a phone alone)
+  for (const name of Object.keys(PASSES)) {
+    const [one, two] = edgeOf(name, false);
+    assert.ok(one > 1.5 && one <= 5 && two <= 6, `${name}: ${one.toFixed(2)} cells and ${two.toFixed(2)}`);
+  }
+});
+
+test('nothing is added: ink that is carried so stays between what was there, an edge has no lighter line before it and no darker one behind, and a thread of three cells keeps more than half of its height for a second, and its light', () => {
+  const thread = Float64Array.from({ length: N }, (_, i) => clamp(2 - Math.abs(i + 0.5 - N / 2), 0, 1)), sum = (a) => a.reduce((s, v) => s + v, 0), rough = Float64Array.from({ length: N }, (_, i) => (Math.sin(i * i) + 1) / 2);
+  for (const name of Object.keys(PASSES)) for (const d of PACES) {
+    const edge = carried(name, EDGE, d, 60, false).slice(24, N - 24); assert.ok(edge.every((v, i) => v >= -1e-6 && v <= 1 + 1e-6 && (!i || v <= edge[i - 1] + 1e-5)), `${name}, ${d} cells a step: the edge falls all the way`);
+    const now = carried(name, thread, d, 60, false); assert.ok(Math.max(...now) > 0.5 && Math.abs(sum(now) / sum(thread) - 1) < 0.03, `${name}, ${d}: ${Math.max(...now).toFixed(2)} of the thread's height, ${(sum(now) / sum(thread)).toFixed(3)} of its light`);
+    // (one step, from any ink: between the two cells that the place lies between)
+    const next = step(name, rough, d, false); for (let i = 30; i < N - 30; i++) { const x = i - d, p = rough[Math.floor(x)], q = rough[Math.ceil(x)]; assert.ok(next[i] >= Math.min(p, q) - 0.02 && next[i] <= Math.max(p, q) + 0.02, `${name}, ${d}, cell ${i}: ${next[i]} of ${p} and ${q}`); }
+  }
+});
+
+test('ink that comes round a cusp is as sharp where the picture of it ends and begins again as anywhere on its way', () => {
+  // (half of the circle has ink: one of its two edges lies on the seam)
+  const half = Float64Array.from({ length: N }, (_, i) => clamp(Math.min(i - 0.5, N / 2 - i + 0.5), 0, 1)), rolled = (a, by) => Float64Array.from({ length: N }, (_, i) => a[mod(i + by, N)]);
+  for (const d of PACES) { const a = carried('a cusp', rolled(half, N / 2), d, 60, false), seam = wide(rolled(a, N / 2)), other = wide(rolled(a, 0).map((v) => 1 - v)); assert.ok(seam <= 5 && Math.abs(seam - other) < 0.05, `${d} cells a step: ${seam.toFixed(2)} on the seam, ${other.toFixed(2)} across it`); }
+});
+
+// ---- what the page draws with
+
+const ends = (d, text) => d.src.endsWith(text), passOf = (d) => Object.keys(PASSES).find((name) => ends(d, PASSES[name].text));
+/** By which passes the ink went in these draws: '<name>: alone' or '<name>: mended', each once. */
+function waysOf(draws, kind) {
+  const ways = new Set();
+  draws.forEach((d, i) => {
+    const pass = passOf(d); if (!pass) return;
+    // (the one that mends comes behind it, before the ink of another grid is carried)
+    const name = PASSES[pass].text === STEP.ADVECT_DYE_FS ? (kind === 'E' ? 'the piece, flat' : 'the piece, hyperbolic') : pass, behind = draws.slice(i + 1), other = behind.findIndex((x) => ![undefined, pass].includes(passOf(x)));
+    const isMended = behind.slice(0, other < 0 ? undefined : other).some((x) => ends(x, PASSES[name].mend)), isAlone = (d.u.uSharp ?? d.u.uAnchorParent) === 1;
+    assert.equal(isAlone, !isMended, `${name}: it is told ${isAlone ? 'that it is alone, and is mended' : 'that it is mended, and is alone'}`);
+    ways.add(`${name}: ${isMended ? 'mended' : 'alone'}`);
+  });
+  return [...ways].sort();
+}
+/** How a hand, Play and a zoom are told to the engine: what a step of it hears, whether the picture is exposed over a motion, and whether the card is late with it. */
+const STATES = {
+  'at rest': [{}, false], 'under a slow drag': [{ motionAlpha: 0.1, movingTouch: true, px60: 3 }, true], 'under a quick one': [{ motionAlpha: 0.9, movingTouch: true, swipeFast: true, px60: 40 }, true], 'in a run': [{ motionAlpha: 0.6, swipeFast: true, px60: 25 }, true],
+  'under Play': [{ playing: true }, true], 'under a pinch': [{ motionAlpha: 0.5, zooming: true, movingTouch: true }, true], 'under a slider': [{ motionAlpha: 0.3, sliderActive: true }, false], 'on a card that is late': [{}, false, true], 'at rest again': [{}, false],
+};
+const VIEWS = [['*642', 1], ['3333', 3.5], ['23∞', 1], ['oo', 1.3], ['oo', 1, { worn: true }], ['632', 1], ['*442', 5], ['∞∞', 1], ['4•', 1], ['*532', 1], ['432', 5]];
+/** The Jets of `sig` on such a screen: { kind, ways: { state: the ways } }. */
+function waysIn(sig, zoom, { worn } = {}, device, tier) {
+  const m = makeModel(parseSignature(sig)), piece = buildFluidDomain(m), set = buildJets(m, piece), e = flatEngine(device), [W, H] = e.size, picToDom = picToDomMatrix(m, piece), chart = piece.kind === 'S' ? 'globe' : piece.kind === 'E' ? 'plane' : 'disc', got = {};
+  const gpuClass = { desktop: 'desktop_high', tablet: 'tablet_high', phone: 'mobile_mid' }[device], by = worn ? coatInk(gpuClass, device !== 'desktop', tier, 4000) : 0;
+  let t = 0, isLate = false;
+  // (this card is through with each picture at once, but where it is to be late)
+  e.gl.getSyncParameter = () => (isLate ? e.gl.UNSIGNALED : e.gl.SIGNALED); e.gl.clientWaitSync = () => (isLate ? e.gl.TIMEOUT_EXPIRED : e.gl.ALREADY_SIGNALED);
+  resetFlags(); setFlags({ 'fluid.bloom': false });
+  const picture = (more, isOpen) => e.f.render({ W, H, dpr: 2, chart, zoom, dark: true, jets: true, picToDom, tier, gpuClass, worn: by, ...(isOpen ? { before: { ...picToDom, M: picToDom.M && picToDom.M.map((v, i) => v + (i === 2 ? 0.02 : 0)) }, open: 1, taps: 4 } : {}), playing: !!more.playing });
+  try {
+    e.f.setTuning({ ...JET_LOOKS.glow, multiscale: false }); e.f.setDomain(piece, { preserve: false, burst: false, chart });
+    for (const [state, [more, isOpen, late]] of Object.entries(STATES)) {
+      isLate = !!late;
+      for (let i = 0; i < (state === 'at rest' ? 60 : 12); i++) { if (i === 6 || i === 54) e.draws.length = 0; t += 1 / 60; for (const p of jetPackets(set, t, 1 / 60)) e.f.queueSplat(p); e.f.step(1 / 60, { tier, gpuClass, ...more, movingTouch: !!more.movingTouch && device !== 'desktop' }); e.wait(16); picture(more, isOpen); }
+      got[state] = waysOf(e.draws, piece.kind);
+    }
+  } finally { resetFlags(); e.restore(); }
+  return got;
+}
+
+test('it goes one way in every state: what carries the ink at rest carries it under a hand, in a run, under Play, a pinch and a slider, on each of his screens and on every level of the quality; and by that way an edge stays sharp', () => {
+  // (the laptop went from two passes to the plain one as Play or a hand set in, and back as it ended: "I don't want to have these sharp transitions between qualities while I'm looking at the picture", Mon 7 Dec 2026)
+  let asked = 0;
+  for (const [device, tiers] of [['desktop', [0]], ['tablet', [0, 1]], ['phone', [0, 1, 2]]]) for (const tier of tiers) for (const [sig, zoom, more] of VIEWS) {
+    const name = `${device}, level ${tier}, ${sig} at ${zoom}${more ? ', on its figure' : ''}`, ways = waysIn(sig, zoom, more, device, tier), rest = ways['at rest'];
+    assert.ok(rest.length > 0, `${name}: some pass carries the ink`);
+    for (const [state, by] of Object.entries(ways)) for (const way of by) {
+      // (a cusp, and a window that comes in or goes, need not be in every state)
+      const part = way.split(': ')[0], was = rest.find((x) => x.startsWith(`${part}: `)); assert.ok(!was || was === way, `${name}, ${state}: ${way}, and at rest ${was}`);
+      const [one, two] = edgeOf(part, way.endsWith('mended')); assert.ok(one <= 5 && two <= 6, `${name}, ${state}: ${way}, an edge of ${one.toFixed(2)} cells and ${two.toFixed(2)}`); asked++;
+    }
+  }
+  assert.ok(asked > 400, `${asked} ways asked for`);
+});

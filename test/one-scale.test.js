@@ -276,7 +276,7 @@ test('an address says nothing of the scales, and reads nothing of them', () => {
   assert.equal(lookOf('#k=3333&p=01a.a23&c=1.3_0_0&print=jets&multi=0&z=4', m, opts).multi, undefined);
 });
 
-test('one-scale deep zoom (multi=0, zoom=6 on 3333) runs 2560 MacCormack child dye with 0 vorticity cascade, native splats, C^2 cubic B-spline parent dye, and sharp simPpt', () => {
+test('one-scale deep zoom (multi=0, zoom=6 on 3333) runs 2560 child dye with 0 vorticity cascade, native splats, C^2 cubic B-spline parent dye, and sharp simPpt', () => {
   // 1. C^2 Cubic B-Spline parent dye sampling (crisp <= 1e-4) + multi-ring parent dye anchor filter
   const crispGlsl = buildSampleCrispGLSL({ fnName: 'sampleParentDye' });
   assert.ok(crispGlsl.includes('crisp <= 1e-4'), 'crisp <= 1e-4 selects smooth C^2 Cubic B-Spline branch');
@@ -455,7 +455,7 @@ test('one-scale deep zoom (multi=0, zoom=6 on 3333) runs 2560 MacCormack child d
     assert.equal(fid.childActive, true, 'fidelity reports childActive=true');
     assert.ok(fid.childBlend > 0.5, `child window blended in (blend=${fid.childBlend})`);
     assert.equal(drawsByTag.get('HYP_ZOOM_VORTICITY_CASCADE_FS') || 0, 0, 'multiscale=false suppresses child vorticity cascade');
-    assert.ok((drawsByTag.get('HYP_ZOOM_MACCORMACK_DYE_FS') || 0) >= 1, 'multiscale=false runs 2nd-order MacCormack child dye advection at 2560');
+    assert.ok((drawsByTag.get('HYP_ZOOM_ADVECT_DYE_FS') || 0) >= 1 && !drawsByTag.get('HYP_ZOOM_MACCORMACK_DYE_FS'), 'multiscale=false carries the child\'s dye in one pass at 2560');
     assert.ok(splatViewports.length >= 1 && splatViewports.every(([w]) => w >= 2048),
       `multiscale=false lays child dye splats directly at native child dyeRes instead of 512 coarse splat (got ${splatViewports.join(', ')})`);
     assert.ok(fid.ppt <= 1.0, `zoom=6 child dye ppt=${fid.ppt} stays razor-sharp (<= 1.0)`);

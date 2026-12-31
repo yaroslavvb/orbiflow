@@ -209,7 +209,7 @@ test('the window of a flat surface is filled and held by the ink alone: no star 
         const Vi = [...P.Vi]; Vi[2] += 0.02 * i;
         for (const d of J.frame(3, { picToDom: { ...P, Vi } }).draws) {
           if (ends(d, ZOOM_SHADERS.ZOOM_SHIFT_INIT_FS) && !d.u.uIsVel) { filled++; assert.ok(!J.lits.has(read(d, 'uParent')), `${sig}, ${chart}: picture ${i}, filled from the ink with the stars on it`); }
-          if (d.u.uParentDye !== undefined && ends(d, ZOOM_SHADERS.ZOOM_MACCORMACK_DYE_FS)) { held++; assert.ok(!J.lits.has(read(d, 'uParentDye')), `${sig}, ${chart}: held by it`); }
+          if (d.u.uParentDye !== undefined && ends(d, ZOOM_SHADERS.ZOOM_ADVECT_DYE_FS)) { held++; assert.ok(!J.lits.has(read(d, 'uParentDye')), `${sig}, ${chart}: held by it`); }
         }
       }
       assert.ok(filled > 8 && held > 8 && J.lits.size > 0, `${sig}, ${chart}: filled ${filled} times and held ${held}`);

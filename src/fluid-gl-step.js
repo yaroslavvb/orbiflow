@@ -42,7 +42,7 @@ const S = {
   // ... and the cusps that step (cuspsOn), each at its own pace
   cuspsOn: false, cuspPacing: null, anyCuspZoomed: false, cuspDeferUnderHyp: false, multiCuspIters: 0, cuspAdvect: undefined,
   // ---- the sphere (fluid-gl-sphere-step.js)
-  kd: undefined, rawK: 0, simFaceRes: 0, kItersS: undefined, kdAdvS: undefined, dyeFaceRes: 0, kAdvS: undefined,
+  kd: undefined, rawK: 0, simFaceRes: 0, kItersS: undefined, kdAdvS: undefined, kAdvS: undefined,
   childCoveredS: false, filmed: false,                     // (the window of finer ink lies over the ball; a film of the ball is kept)
   tabletTouchS: false, parentAdvS: undefined,
   childItersS: 0, childAdvectS: undefined,
@@ -322,12 +322,13 @@ function advectFlow(ctx, tuning) {
   if (!S.fuse) runSyncVel(ctx);
 }
 
-function runDyeAdvectPass(ctx, prog, dyeReadTex, dyeHatTex, foldUnit, fuse, dt, dissip, seepRate, reachScaled, targetFbo) {
+function runDyeAdvectPass(ctx, prog, dyeReadTex, dyeHatTex, foldUnit, fuse, dt, dissip, seepRate, reachScaled, targetFbo, sharp = false) {
   const gl = ctx.gl;
   const u = prog.u;
   gl.useProgram(prog.prog);
   gl.uniform1i(u.uVelocity, ctx.carrier().attach(0));
   gl.uniform1i(u.uDye, dyeReadTex.attach(1));
+  if (u.uSharp != null) gl.uniform1i(u.uSharp, sharp ? 1 : 0);
   if (dyeHatTex) gl.uniform1i(u.uDyeHat, dyeHatTex.attach(2));
   if (foldUnit >= 0) bindFuseFold(gl, u, 'uFoldDye', ctx.foldDyeFbo, foldUnit, fuse);
   else if (u.uFuseSync != null) gl.uniform1i(u.uFuseSync, fuse ? 1 : 0);
@@ -345,7 +346,7 @@ function runDyeAdvectPass(ctx, prog, dyeReadTex, dyeHatTex, foldUnit, fuse, dt, 
 
 /** The ink, and what a hand has drawn that the film does not have yet; but not where the print stands (fluid-gl-film.js, turnStands). */
 function advectDye(ctx) { carryDye(ctx); ctx.sinceInk += S.dt2D; if (!ctx.turnStands?.()) onStrokes(ctx, false, () => carryDye(ctx)); }
-/** The ink carried along by the flow, or the wind, once (semilag) or there and back with the error taken out (maccormack), and seeping. */
+/** The ink carried along by the flow, or the wind, and seeping: in one pass that reads it sharp (semilag), or there and back with what the plain reading lost put back (maccormack). */
 function carryDye(ctx) {
   const { gl, dyeFbo, dyeTmpFbo, DYE_RES } = ctx, { dt2D, dyeOnly, fuse } = S;
   const dissip = Math.pow(ctx.dyeFade, dt2D * 60.0);
@@ -359,13 +360,14 @@ function carryDye(ctx) {
     ctx, worn?.carry ?? ctx.advectDyeP, dyeFbo.read, null, 2, fuse, dyeOnly ? 0.0 : dt2D,
     semilag ? dissip : 1.0,
     (semilag && fuse) ? seep : 0.0,
-    reachScaled, !semilag && fuse ? dyeTmpFbo.fbo : dyeFbo.write.fbo
+    reachScaled, !semilag && fuse ? dyeTmpFbo.fbo : dyeFbo.write.fbo, semilag
   );
   if (!semilag) {
-    if (fuse) runDyeAdvectPass(ctx, worn?.mend ?? ctx.macCormackDyeP, dyeFbo.read, dyeTmpFbo, 3, true, dt2D, dissip, seep, reachScaled, dyeFbo.write.fbo);
+    const mend = (worn && ctx.lateProgram('ink.mend')) || ctx.macCormackDyeP;
+    if (fuse) runDyeAdvectPass(ctx, mend, dyeFbo.read, dyeTmpFbo, 3, true, dt2D, dissip, seep, reachScaled, dyeFbo.write.fbo);
     else {
       runSyncDye(ctx, dyeFbo.write, dyeTmpFbo);
-      runDyeAdvectPass(ctx, worn?.mend ?? ctx.macCormackDyeP, dyeFbo.read, dyeTmpFbo, -1, false, dt2D, dissip, 0.0, reachScaled, dyeFbo.write.fbo);
+      runDyeAdvectPass(ctx, mend, dyeFbo.read, dyeTmpFbo, -1, false, dt2D, dissip, 0.0, reachScaled, dyeFbo.write.fbo);
     }
   }
   dyeFbo.swap();

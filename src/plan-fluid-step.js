@@ -84,15 +84,15 @@ export function sphereKnobIters(dev, s) {
 }
 
 /**
- * The advection the sphere's dye takes as a rule: the call's where it names one; the cheaper one where a face of the
- * dye grid is 768 or more and neither the call nor a forced knob says otherwise; else the knob's.
+ * The advection the sphere's dye takes as a rule: the call's where it names one, a forced knob's, else the one pass that reads it sharp (parentStep, below). Not of BASE, where that was for faces of 768 cells and more, and a tablet's ball went from the one to the two as its window
+ * faded under a quick finger.
  */
 export function sphereAdvect(dev, s) {
-  const { stepOpts, kdAdvS, dyeAdvectKnob } = s, sg = s;
+  const { stepOpts, kdAdvS, dyeAdvectKnob } = s;
   const advUnforcedS = !(stepOpts && stepOpts.dyeAdvect) && (!kdAdvS || !kdAdvS.isForced);
   const kAdvS = stepOpts && stepOpts.dyeAdvect
     ? stepOpts.dyeAdvect
-    : ((advUnforcedS && (sg.dyeFaceRes || 512) >= 768) ? 'semilag' : dyeAdvectKnob);
+    : (advUnforcedS ? 'semilag' : dyeAdvectKnob);
   return kAdvS;
 }
 
@@ -185,6 +185,10 @@ export function heldChildIters(dev, s) {
  * device, the level, the surface, the chart, the grid's size, the motion and the heat, and last a raise to 16 for a
  * phone's flat rosette), the zoom window's turns (childIters2D), and the advection of the grid's dye and of its
  * window's. A cap that the call or a forced knob overrides goes through capIters; the others do not.
+ *
+ * The advections are not of BASE. There the grid's dye went in two passes at rest, and in motion in the one, which read it plainly then: with 1024 cells and more under every drag and all of Play, under a window always, on a late card, on a phone.
+ * So the sides of the streams were two to three times as wide after two seconds of Play, and narrow again only seconds after it ("I want to avoid blur and keep edges sharp", Sat 19 Dec 2026). The one pass reads sharp now (buildHeldCubicGLSL,
+ * fluid-shaders-common.js), sharper than the two, and carries the grid's dye and its window's in every state on every device: nothing is seen of a motion as it begins, nor as it ends.
  */
 export function parentStep(dev, s, out) {
   const { isPhone, isTouch, gpuClass } = dev;
@@ -236,14 +240,8 @@ export function parentStep(dev, s, out) {
   }
   const activeMotion1024 = ctx.DYE_RES >= 1024 && (!!ctx.lastShut || mAlpha > 0.05 || highMotion);
   if (activeMotion1024) capIters(tabletTouch ? 6 : 10);
-  const forceParentSemilag = highMotion
-    || (activeZoomChild && (ctx.DYE_RES >= 512 || isPhone || tabletTouch) && !(stepOpts && stepOpts.dyeAdvect))
-    || (unforcedAdv2D && (activeMotion1024 || tabletWideUhpShut || gpuHot || (isPhone && ctx.DYE_RES >= 256 && !!ctx.lastShut)));
-  const kAdv = (stepOpts && stepOpts.dyeAdvect) || (forceParentSemilag ? 'semilag' : dyeAdvectKnob);
-  const dyeAdvect = kAdv === 'semilag' ? 'semilag' : 'maccormack';
-  const forceChildSemilag = highMotion || (unforcedAdv2D && (isPhone || tabletTouch) && (!!ctx.lastShut || mAlpha > 0.25));
-  const childBaseAdvect = (stepOpts && stepOpts.dyeAdvect) || (forceChildSemilag ? 'semilag' : dyeAdvectKnob);
-  const childDyeAdvect = childBaseAdvect === 'semilag' ? 'semilag' : 'maccormack';
+  const kAdv = unforcedAdv2D ? 'semilag' : ((stepOpts && stepOpts.dyeAdvect) || dyeAdvectKnob);
+  const dyeAdvect = kAdv === 'semilag' ? 'semilag' : 'maccormack', childDyeAdvect = dyeAdvect;
   out.kIters = kIters;
   out.pressureIters = pressureIters;
   out.highMotion = highMotion;
@@ -373,14 +371,13 @@ export const LEVERS = Object.freeze({
     from: 'src/fluid-gl-step.js:605-608',
     dev: 'none',
     when: 'frame',
-    reads: ['stepOpts', 'stepOpts.dyeAdvect', 'kdAdvS', 'kdAdvS.isForced', 'dyeFaceRes', 'dyeAdvectKnob'],
+    reads: ['stepOpts', 'stepOpts.dyeAdvect', 'kdAdvS', 'kdAdvS.isForced', 'dyeAdvectKnob'],
     edges: {
       stepOpts: [null, {}, { dyeAdvect: 'semilag' }, { dyeAdvect: 'maccormack' }],
       kdAdvS: [undefined, { isForced: false }, { isForced: true }],
-      dyeFaceRes: [undefined, 0, 767, 768, 769],
       dyeAdvectKnob: ['maccormack', 'semilag', undefined],
     },
-    odd: 'the 512 that stands for a face the sphere does not say (608) is under 768, as 511 and 513 are, and so is a face of 0: a sphere with no dye size is never the cheaper advection by its size, so neither the 512 nor `||` against `??` decides anything. The reader: by the grid\'s size, which the device class chose upstream; a device decision at one remove',
+    odd: '',
   },
   sphereChild: {
     from: 'src/fluid-gl-step.js:699-707',

@@ -481,8 +481,8 @@ test('lazy WebGL2 setup, domain baking, simulation step, render, and context los
     assert.equal(env.events.programsCompiled, 0);
     assert.equal(f.stats().format, 'R16F/RG16F/RGBA16F');
 
-    // Set hyperbolic domain (preserve: false) -> lazily batch-compiles 23 active 2D+remap+spark programs, uploads walls, bakes fold LUTs, triggers fallback burst
-    // (22 until Wed 23 Dec 2026: the ink's folding, which a piece that turns under a hand takes, is one of the first since)
+    // Set hyperbolic domain (preserve: false) -> lazily batch-compiles 22 active 2D+remap+spark programs, uploads walls, bakes fold LUTs, triggers fallback burst
+    // (the ink's folding, which a piece that turns under a hand takes, is one of the first since Wed 23 Dec 2026; the program that mended the ink is none since Thu 31 Dec)
     const wall = {
       w: [0.5, 0, Math.hypot(1, 0.5)],
       g: [1, 0, 0, 0, 1, 0, 0, 0, 1],
@@ -491,7 +491,7 @@ test('lazy WebGL2 setup, domain baking, simulation step, render, and context los
     };
     const hDomain = { kind: 'H', walls: [wall], rBox: 0.9, splatRadius: 0.14 };
     f.setDomain(hDomain, { preserve: false });
-    assert.equal(env.events.programsCompiled, 23);
+    assert.equal(env.events.programsCompiled, 22);
     assert.equal(env.events.uniformBlockBindings, 7, 'the walls, the pushes, and the ink by its tiles');
     assert.deepEqual(f.stats().domHalf, [0.9, 0.9]);
     f.setDomain({ ...hDomain, domCenter: [0.01, 0.3], domHalf: [0.27, 0.64] }, { preserve: true, remapM: [1, 0, 0, 0, 1, 0, 0, 0, 1] });
@@ -965,32 +965,32 @@ test('batchSplat, fusePasses, and fastDisplay cut FBO passes and cache static hy
       }
     };
 
-    // Baseline: batchSplat=0, fusePasses=0, roundsTogether=0 -> 37 FBO passes (10 splat + 21 pressure + 6 advect)
+    // Baseline: batchSplat=0, fusePasses=0, roundsTogether=0 -> 35 FBO passes (10 splat + 21 pressure + 4 advect; two more until Thu 31 Dec 2026, when the ink at rest went in two passes)
     setFlags({ 'fluid.batchSplat': false, 'fluid.fusePasses': false, 'fluid.roundsTogether': false });
     queueFourJets();
     let before = env.events.drawArraysCalls;
     f.step(1 / 60);
     const passesUnopt = env.events.drawArraysCalls - before;
-    assert.equal(passesUnopt, 37);
+    assert.equal(passesUnopt, 35);
 
-    // Optimized: batchSplat=1, fusePasses=1 -> 23 FBO passes (2 splat + 18 pressure + 3 advect); and 16 with two of the pressure's 14 rounds to a pass (since Sun 27 Dec 2026)
+    // Optimized: batchSplat=1, fusePasses=1 -> 22 FBO passes (2 splat + 18 pressure + 2 advect); and 15 with two of the pressure's 14 rounds to a pass (since Sun 27 Dec 2026)
     setFlags({ 'fluid.batchSplat': true, 'fluid.fusePasses': true });
     queueFourJets();
     before = env.events.drawArraysCalls;
     f.step(1 / 60);
-    assert.equal(env.events.drawArraysCalls - before, 23);
+    assert.equal(env.events.drawArraysCalls - before, 22);
     setFlags({ 'fluid.roundsTogether': true });
     const rounds = countRounds(env.gl);
     queueFourJets();
     before = env.events.drawArraysCalls;
     f.step(1 / 60);
-    assert.deepEqual([env.events.drawArraysCalls - before, rounds()], [16, 14]);
+    assert.deepEqual([env.events.drawArraysCalls - before, rounds()], [15, 14]);
 
     // 12 jets still batch into 2 passes (all <= 64 copies)
     for (let k = 0; k < 3; k++) queueFourJets();
     before = env.events.drawArraysCalls;
     f.step(1 / 60);
-    assert.deepEqual([env.events.drawArraysCalls - before, rounds()], [16, 14]);
+    assert.deepEqual([env.events.drawArraysCalls - before, rounds()], [15, 14]);
 
     // fastDisplay uses 12-gon chord mesh (30 verts), UHP quad (6 verts), and caches static uvDom right on frame 1 of a fresh domain!
     // Isolate fastDisplay draw count by disabling hypZoom (which now legitimately activates on UHP top at 800x600).
@@ -1182,7 +1182,7 @@ test('fluid-loop deferSliderDomain paces continuous slider rebuilds and snaps im
   }
 });
 
-test('Euclidean 2222 and *632 fuse all 5 sync passes via fold LUTs (37 -> 23 FBO passes, and 16 where a pass makes two rounds of the pressure)', () => {
+test('Euclidean 2222 and *632 fuse all 5 sync passes via fold LUTs (35 -> 22 FBO passes, and 15 where a pass makes two rounds of the pressure)', () => {
   const env = createMockWebGL2Env({ fboFloatComplete: true });
   try {
     resetFlags();
@@ -1199,14 +1199,14 @@ test('Euclidean 2222 and *632 fuse all 5 sync passes via fold LUTs (37 -> 23 FBO
       }
     };
 
-    // Baseline: batchSplat=0, fusePasses=0, roundsTogether=0 -> 37 FBO passes (10 splat + 21 pressure + 6 advect)
+    // Baseline: batchSplat=0, fusePasses=0, roundsTogether=0 -> 35 FBO passes (10 splat + 21 pressure + 4 advect; two more until Thu 31 Dec 2026, when the ink at rest went in two passes)
     setFlags({ 'fluid.batchSplat': false, 'fluid.fusePasses': false, 'fluid.roundsTogether': false });
     queueFourE();
     let before = env.events.drawArraysCalls;
     f.step(1 / 60);
-    assert.equal(env.events.drawArraysCalls - before, 37);
+    assert.equal(env.events.drawArraysCalls - before, 35);
 
-    // Pass 2 optimized: batchSplat=1, fusePasses=1 -> 23 FBO passes (2 splat + 18 pressure + 3 advect), and 16 with two rounds to a pass
+    // Pass 2 optimized: batchSplat=1, fusePasses=1 -> 22 FBO passes (2 splat + 18 pressure + 2 advect), and 15 with two rounds to a pass
     setFlags({ 'fluid.batchSplat': true, 'fluid.fusePasses': true });
     const rounds = countRounds(env.gl);
     for (let s = 0; s < 17; s++) {
@@ -1214,12 +1214,12 @@ test('Euclidean 2222 and *632 fuse all 5 sync passes via fold LUTs (37 -> 23 FBO
       queueFourE();
       before = env.events.drawArraysCalls;
       f.step(1 / 60);
-      assert.deepEqual([env.events.drawArraysCalls - before, rounds()], [s > 1 ? 16 : 23, 14], `2222 step ${s} should always be 23 passes, or 16`);
+      assert.deepEqual([env.events.drawArraysCalls - before, rounds()], [s > 1 ? 15 : 22, 14], `2222 step ${s} should always be 22 passes, or 15`);
     }
     const p2d = picToDomMatrix(m2222, dom2222);
     assert.equal(f.render({ W: 800, H: 600, dpr: 2, chart: 'disc', picToDom: p2d, dark: false }), true);
 
-    // *632 (12-symmetry hexagonal lattice): also fused via fold LUTs -> 23 passes on every frame, for on a slanted lattice a round is a pass of its own
+    // *632 (12-symmetry hexagonal lattice): also fused via fold LUTs -> 22 passes on every frame, for on a slanted lattice a round is a pass of its own
     const m632 = makeModel(parseSignature('*632'));
     const dom632 = buildFluidDomain(m632);
     f.setDomain(dom632, { preserve: false, burst: false });
@@ -1227,7 +1227,7 @@ test('Euclidean 2222 and *632 fuse all 5 sync passes via fold LUTs (37 -> 23 FBO
       queueFourE();
       before = env.events.drawArraysCalls;
       f.step(1 / 60);
-      assert.deepEqual([env.events.drawArraysCalls - before, rounds()], [23, 14], `*632 step ${s} should always be 23 passes`);
+      assert.deepEqual([env.events.drawArraysCalls - before, rounds()], [22, 14], `*632 step ${s} should always be 22 passes`);
     }
   } finally {
     resetFlags();
@@ -1427,14 +1427,13 @@ test('fast-path parity: batched wells (inkOnly), fused seep, sphere dyeRes doubl
     passes = 0;
     f.step(1 / 60);
     const passesWellWithSeep = passes;
-    assert.equal(passesWellWithSeep - passesWellNoSeep, 0, 'fused seep inside macCormackDyeP adds 0 extra FBO passes');
+    assert.equal(passesWellWithSeep - passesWellNoSeep, 0, 'fused seep inside advectDyeP adds 0 extra FBO passes');
 
-    // Semilag + fused seep drops 1 more FBO pass vs MacCormack + fused seep (1 dye pass total)
+    // The two passes of MacCormack, for a call that names them, are 1 FBO pass more
     f.queueSplat({ kind: 'H', copies: [{ q: [0, 0, 1], v: [0, 0] }], color: [1, 0, 0], radius: 0.06, dyeRadius: 0.06, inkOnly: true });
     passes = 0;
-    f.step(1 / 60, { dyeAdvect: 'semilag' });
-    const passesWellSemilagSeep = passes;
-    assert.equal(passesWellWithSeep - passesWellSemilagSeep, 1, 'semilag + fused seep runs in 1 dye pass (-1 vs MacCormack)');
+    f.step(1 / 60, { dyeAdvect: 'maccormack' });
+    assert.equal(passes - passesWellWithSeep, 1, 'the ink goes in 1 pass, and in 2 where the call says so');
 
     // Unfused fallback still runs explicit seepDyeP pass when seep > 0
     setFlags({ 'fluid.fusePasses': false });
@@ -2798,18 +2797,18 @@ test('P0-A3/A4/A5: one-time sRGB FBO probe, parallel idle lazy shader warmup, an
     f.render({ W: 600, H: 450, dpr: 1, chart: 'disc', picToDom: M0, before: M0, open: 1.5, taps: 6 });
     assert.equal(srgbChecks, 1, 'ensureShutFbos reuses cached srgbFboCap with 0 extra checkFramebufferStatus calls');
 
-    // Desktop high Tier 0 keeps full 14 pressure iters & MacCormack even at high motionAlpha (no binary step-pop)
+    // Desktop high Tier 0 keeps full 14 pressure iters even at high motionAlpha (no binary step-pop), and its ink goes in one pass on every level
     const rounds = countRounds(env.gl);
     drawsByTag.clear();
     f.step(1 / 60, { motionAlpha: 0.9, tier: 0, gpuClass: 'desktop_high' });
     assert.deepEqual([rounds(), drawsByTag.get('PRESSURE_FS')], [14, 7], 'desktop_high Tier 0 keeps full 14 pressure iters');
-    assert.equal(drawsByTag.get('MACCORMACK_DYE_FS'), 1, 'desktop_high Tier 0 keeps MacCormack dye');
+    assert.deepEqual(['ADVECT_DYE_FS', 'MACCORMACK_DYE_FS'].map((tag) => drawsByTag.get(tag) || 0), [1, 0], 'desktop_high Tier 0 carries its ink in one pass');
 
-    // Tier 1 / non-desktop_high retains surrogate pressure cap & semilag
+    // Tier 1 / non-desktop_high retains surrogate pressure cap
     drawsByTag.clear();
     f.step(1 / 60, { motionAlpha: 0.9, tier: 1, gpuClass: 'desktop_igpu' });
     assert.deepEqual([rounds(), drawsByTag.get('PRESSURE_FS')], [5, 3], 'Tier 1 retains pressure cap');
-    assert.equal(drawsByTag.get('MACCORMACK_DYE_FS') || 0, 0, 'Tier 1 retains semilag');
+    assert.deepEqual(['ADVECT_DYE_FS', 'MACCORMACK_DYE_FS'].map((tag) => drawsByTag.get(tag) || 0), [1, 0], 'and so does Tier 1');
 
     // Idle warmup begins only the 3 hold programs, deferring the
     // 5 unused flag-off fallbacks (cw-13: splatVelP, splatDyeP, clearP, seepDyeP, displayHP)
@@ -2836,7 +2835,7 @@ test('P0-A3/A4/A5: one-time sRGB FBO probe, parallel idle lazy shader warmup, an
     f.render({ W: 600, H: 450, dpr: 1, chart: 'disc', picToDom: M0 });
     assert.equal(linkStatusCalls, linksBeforeIdle + 10, 'links up to 6 ready cusp + 4 deferred bloom when ready');
     for (let i = 0; i < 10; i++) f.render({ W: 600, H: 450, dpr: 1, chart: 'disc', picToDom: M0 });
-    assert.equal(linkStatusCalls, linksBeforeIdle + 17, 'finishes all 13 active cusp + 4 bloom, and takes nothing that nobody asked for');
+    assert.equal(linkStatusCalls, linksBeforeIdle + 16, 'finishes all 12 active cusp + 4 bloom, and takes nothing that nobody asked for');
 
     // Turning off fusePasses/batchSplat/fastShutter afterwards compiles the deferred fallback programs on first demand
     const progsAfterWarm = env.events.programsCompiled;

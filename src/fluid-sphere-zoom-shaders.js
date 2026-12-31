@@ -4,7 +4,7 @@
 // that lays the window over the ball's picture.
 
 import { QUAD_VS } from './gl-utils.js';
-import { GLSL_HDR, clampVelGLSL, buildCatmull5TapGLSL, CLAMP_TAPS_GLSL, WINDOW_FILM_GLSL } from './fluid-shaders-common.js';
+import { GLSL_HDR, clampVelGLSL, buildCatmull5TapGLSL, WINDOW_FILM_GLSL } from './fluid-shaders-common.js';
 import { TURN_BLOWN_S_GLSL } from './fluid-turn-shaders.js';
 import { SHADE_FLUID_GLSL, fineEddiesGLSL, sampleWindowInkGLSL } from './fluid-shaders-shade.js';
 import { PEIRCE_GLSL, SHEET_GLSL } from './sphere-chart.js';
@@ -242,28 +242,9 @@ ${buildZoomVelBoxGLSL('vec3', 'v3', 'textureLod(uParentVel, normalize(pWorld + (
   o = uHasParentDye != 0 ? sampleCubeCrispInit(pWorld, uParentCrisp, float(textureSize(uParentDye, 0).x)) : vec4(0.0);
 }`;
 
-// The window's ink read sharp, and held to the four texels about the place.
-const SAMPLE_ZOOM_ADVECT_CLAMPED_GLSL = `
-vec4 sampleZoomDyeClamped(sampler2D tex, vec2 uv, vec2 ts) {
-  ivec2 sz = textureSize(tex, 0);
-  if (sz.x <= 512) return texture(tex, uv);
-  vec2 res = 1.0 / max(vec2(1e-6), ts);
-  vec2 lo = 0.5 * ts, hi = vec2(1.0) - 0.5 * ts;
-  vec2 uvc = clamp(uv, lo, hi);
-` + buildCatmull5TapGLSL({
-  uvExpr: 'uvc',
-  resExpr: 'res',
-  prepCoords: CLAMP_TAPS_GLSL,
-}) + `
-  ivec2 b0 = clamp(ivec2(floor(uvc * vec2(sz) - 0.5)), ivec2(0), max(ivec2(0), sz - 2));
-  vec4 s00 = texelFetch(tex, b0, 0), s10 = texelFetch(tex, b0 + ivec2(1, 0), 0);
-  vec4 s01 = texelFetch(tex, b0 + ivec2(0, 1), 0), s11 = texelFetch(tex, b0 + ivec2(1, 1), 0);
-  return clamp(resCol, min(min(s00, s10), min(s01, s11)), max(max(s00, s10), max(s01, s11)));
-}
-`;
 const {
   curl: SPHERE_ZOOM_CURL_FS, vorticity: SPHERE_ZOOM_VORTICITY_CASCADE_FS, div: SPHERE_ZOOM_DIV_FS, pressure: SPHERE_ZOOM_PRESSURE_FS,
-  gradSub: SPHERE_ZOOM_GRAD_SUB_FS, advectVel: SPHERE_ZOOM_ADVECT_VEL_FS, advectDye: _SPHERE_ZOOM_ADVECT_DYE_BASE_FS, macCormackDye: SPHERE_ZOOM_MACCORMACK_DYE_FS,
+  gradSub: SPHERE_ZOOM_GRAD_SUB_FS, advectVel: SPHERE_ZOOM_ADVECT_VEL_FS, advectDye: SPHERE_ZOOM_ADVECT_DYE_FS, macCormackDye: SPHERE_ZOOM_MACCORMACK_DYE_FS,
 } = buildZoomCoreShaders({
   commonGlsl: SPHERE_COMMON_GLSL, extraVorticityGlsl: OCT_ENCODE_DECODE_GLSL + SPHERE_SYM_CURL_GLSL, lamFn: 'lamSUv', sizeUniform: 'int uRes', damped: true,
   parentSampler: 'samplerCube uParentDye',
@@ -279,10 +260,6 @@ const {
     smoothTex, blurRadius: 'max(10.0 * uTexelSize, vec2(min(0.085, 0.0028 / max(0.02, uHalfR))))', edgeWidth: '0.025', edgeMix: '0.25',
   }),
 });
-// (the ball's window reads the ink it carries sharp, and held to the four texels about the place)
-const SPHERE_ZOOM_ADVECT_DYE_FS = _SPHERE_ZOOM_ADVECT_DYE_BASE_FS
-  .replace('out vec4 o;\n', 'out vec4 o;\n' + SAMPLE_ZOOM_ADVECT_CLAMPED_GLSL)
-  .replace('texture(uDye, uvOut)', 'sampleZoomDyeClamped(uDye, uvOut, uTexelSize)');
 
 // The window laid over the ball's picture: the point of the ball under a pixel, where it lies in the window, and the light on its ink.
 export const SPHERE_ZOOM_COMPOSITE_FS = GLSL_HDR + `

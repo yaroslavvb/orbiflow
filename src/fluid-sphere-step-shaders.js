@@ -1,7 +1,7 @@
 // fluid-sphere-step-shaders.js — The passes of the fluid on the ball, each as buildFaceShader (fluid-sphere-cube.js) takes it: the
 // tables that bring a place home, the splats, the same flow and ink in every copy, the flow's step, and the ink's.
 
-import { SPLAT_W_GLSL, NARROW_INK_GLSL, buildCatmull5TapGLSL, buildSeep8TapGLSL, blendInkIntoCurGLSL } from './fluid-shaders-common.js';
+import { SPLAT_W_GLSL, NARROW_INK_GLSL, buildHeldCubicGLSL, buildSeep8TapGLSL, blendInkIntoCurGLSL } from './fluid-shaders-common.js';
 import { CUBE_FACE_DIR_GLSL, DOMINANT_CUBE_FACE_UV_GLSL, GROUP_GLSL } from './fluid-sphere-cube.js';
 
 // The last lines of a pass of the flow: held to 28, and to none where it is not a number.
@@ -454,7 +454,7 @@ export const ADVECT_VEL_SPEC = {
 ` + clampVel3GLSL('outV'),
 };
 
-// The ink carried back along the flow for a step, in one pass, read sharp where a face has the texels for it.
+// The ink carried back along the flow for a step, in one pass, read sharp (buildHeldCubicGLSL).
 export const ADVECT_DYE_SPEC = {
   usesFold: true,
   uniforms: `uniform samplerCube uVelocity;\nuniform samplerCube uDye;\n${SPHERE_FOLD_UNIFORMS}
@@ -463,27 +463,20 @@ uniform int uSharp;                      // (0: read as the way back is, by MACC
   helpers: GROUP_GLSL + '\n' + CUBE_FACE_DIR_GLSL + DOMINANT_CUBE_FACE_UV_GLSL + `
 vec4 sampleCubeAdvectClamped(samplerCube tex, vec3 p) {
   vec4 hw = textureLod(tex, p, 0.0);
+  if (uSharp == 0) return hw;
   float res = float(textureSize(tex, 0).x);
-  if (res <= 256.0 || uSharp == 0) return hw;
   int face; vec2 uv;
   dominantCubeFaceUv(p, face, uv);
+  // (a side's cells are not those of the next one)
   float faceEdge = 1.0 - max(abs(uv.x * 2.0 - 1.0), abs(uv.y * 2.0 - 1.0));
   float edgeClean = smoothstep(0.0, 3.5 / res, faceEdge);
   if (edgeClean <= 0.001) return hw;
-` + buildCatmull5TapGLSL({
+` + buildHeldCubicGLSL({
   uvExpr: 'uv',
   resExpr: 'res',
   sample: (c) => `textureLod(tex, cubeFaceDir(face, ${c}), 0.0)`,
 }) + `
-  vec2 f0 = floor(uv * res - 0.5) + 0.5;
-  vec2 loUv = f0 / res, hiUv = (f0 + 1.0) / res;
-  vec4 s00 = textureLod(tex, cubeFaceDir(face, loUv), 0.0);
-  vec4 s10 = textureLod(tex, cubeFaceDir(face, vec2(hiUv.x, loUv.y)), 0.0);
-  vec4 s01 = textureLod(tex, cubeFaceDir(face, vec2(loUv.x, hiUv.y)), 0.0);
-  vec4 s11 = textureLod(tex, cubeFaceDir(face, hiUv), 0.0);
-  vec4 cMin = min(min(s00, s10), min(s01, s11));
-  vec4 cMax = max(max(s00, s10), max(s01, s11));
-  return mix(hw, clamp(resCol, cMin, cMax), edgeClean);
+  return mix(hw, resCol, edgeClean);
 }`,
   evalBody: `  vec3 p = cubeUnitPre(face, st, invLen);
 ` + foldDyeSetupGLSL('uFuseFold') + `

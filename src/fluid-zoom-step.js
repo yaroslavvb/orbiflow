@@ -11,15 +11,15 @@ import { atOneScale } from './fluid-shaders-common.js';
 /**
  * A window's passes in the order of their sources: the name of each on the window's record, and what it draws into
  * (fluid-gl-warm.js). `flow`: one of the six that step a flow of the window's own. At one scale, the only one his page has had
- * since Thu 10 Dec 2026, the flow is the piece's: those six were linked at every start and drew nothing.
+ * since Thu 10 Dec 2026, the flow is the piece's: those six were linked at every start and drew nothing. So with `mends`, the second pass of the ink: since Thu 31 Dec 2026 one pass that reads it sharp carries it (parentStep, plan-fluid-step.js).
  */
 const PASSES = [
   { name: 'shiftInitP', into: 'vel dye' },
   { name: 'curlP', into: 'scalar', flow: true }, { name: 'vorticityP', into: 'vel', flow: true }, { name: 'divP', into: 'scalar', flow: true },
   { name: 'pressureP', into: 'scalar', flow: true }, { name: 'gradSubP', into: 'vel', flow: true }, { name: 'advectVelP', into: 'vel', flow: true },
-  { name: 'advectDyeP', into: 'dye' }, { name: 'macCormackDyeP', into: 'dye' },
+  { name: 'advectDyeP', into: 'dye' }, { name: 'macCormackDyeP', into: 'dye', mends: true },
 ];
-export const zoomPasses = (sources, multiscale) => PASSES.map((p, i) => ({ ...p, fs: multiscale ? sources[i] : atOneScale(sources[i]) })).filter((p) => multiscale || !p.flow);
+export const zoomPasses = (sources, multiscale) => PASSES.map((p, i) => ({ ...p, fs: multiscale ? sources[i] : atOneScale(sources[i]) })).filter((p) => multiscale || !(p.flow || p.mends));
 
 /**
  * What the pass that fills a window anew is told alike in the three windows: how sharp it reads the piece's ink
@@ -217,7 +217,7 @@ function bindInkHold(gl, u, lock, rate, soak, soakCap) {
   setUniform1fIf(gl, u.uSeepCap, soak > 0 ? soakCap : 0);
 }
 
-/** The ink, carried back along the flow in one pass, or by MacCormack in two: there by the first, and mended by the way on in the second. */
+/** The ink, carried back along the flow in one pass that reads it sharp; or, in a window that has the program for it, by MacCormack in two: there by the first, and mended by the way on in the second. */
 function runInkPasses(s) {
   const { gl, rt, dyeW, dyeH, dt, dyeOnly, seepRate, seepCap } = s;
   const { advectDyeP, macCormackDyeP } = s.progs;
@@ -225,7 +225,7 @@ function runInkPasses(s) {
   const by = s.projectedVel || vel.read;
   const soak = seepRate > 0 && seepCap > 0 ? 1 - Math.pow(1 - seepRate, dt * 60) : 0;
 
-  if (dyeOnly || s.dyeAdvect === 'semilag') {
+  if (dyeOnly || s.dyeAdvect === 'semilag' || !macCormackDyeP) {
     beginInkPass(s, advectDyeP, by, dye, null, dyeOnly ? 0.0 : dt, s.dyeDissip);
     gl.uniform1i(advectDyeP.u.uAnchorParent, dyeOnly ? 0 : 1);
     bindInkHold(gl, advectDyeP.u, s.dyeLock, s.anchorRate, soak, seepCap);
