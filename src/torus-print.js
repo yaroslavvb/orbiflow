@@ -1441,8 +1441,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   }
   return {
     reset, paint, paintsApart, unfold, changes, chart, through, painterCame, warms,
-    /** The Pattern is about to be painted once more as it stands. */
-    comesAgain: () => { comes = true; },
+    /** Is the Pattern about to be painted once more as it stands, and for nothing else? */
+    comesAgain: (is) => { comes = is; },
     inkAsked,
     flowPlace, isFinerThere,
     /**

@@ -192,6 +192,13 @@ test('what is another print comes sharp a quarter of a second later, also where 
   }
 });
 
+test('painted once more over a program\'s first draw, as it stands, nothing is painted for the shape; and where a program that the picture had waited for comes before that, the sharp one is painted over, once', (t) => {
+  // (until its painter's programs are there the 2D canvas paints the Pattern in its place, and the shape's parts with it: what that has laid is not to stay)
+  const go = clockOf(t), s = stand('*2222', { len: 5, dec: true, size: [334, 307] }), { print, told } = s; go(60); assert.ok(s.coat().on); const { parts } = s.coat();
+  const painted = () => told.apart.filter(({ plain, finer }) => plain && finer > 1).length, after = (...words) => { const n = painted(), { tiles } = told; for (const is of words) print.comesAgain(is); print.paint(true); go(150); assert.ok(s.coat().on); assert.equal(told.tiles, tiles, 'and the one picture is never worn'); return painted() - n; };
+  assert.deepEqual([after(true), after(true, true), after(true, false), after()], [0, 0, parts, parts]);
+});
+
 test('under the scissors the pattern slides in the small pane, and the shape reads what was painted for it, wherever that lies', (t) => {
   const go = clockOf(t); let stays = 0;
   for (const k of ['*2222', '2222', 'xx', '*x', 'o', '632', 'ii', '*ii', '22i', '5.']) {
