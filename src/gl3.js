@@ -806,7 +806,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   let cam = null;
   // The pose and backing actually drawn. The flat and partially opened
   // meshes have different derivatives from the closed torus.
-  S.torusSampling = () => cam && S.pose?.model === 'torus' && tileWidth && tileHeight &&
+  S.torusSampling = () => cam && S.pose?.model === 'torus' && tileWidth && tileHeight && !wear?.on &&
     (!torusUnfold || (torusUnfold.t === 1 && !torusUnfold.scrolls)) ? { vp: cam.VP, width: tileWidth, height: tileHeight } : null;
   /** And of a printed figure, closed, that wears a picture: its corners as they stand, and the frame that says where each is read (fidelity-printed.js). null where it wears none. */
   S.printSampling = () => {

@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { precoded } from '../tools/jets-list.mjs';
+import { pick } from '../tools/lib/devices.mjs';
 import { applyView, cutsOf, featuresOf, makeModel, piecesOf, setLen, viewToken } from '../src/model.js';
 import { modelOfEuclid } from '../src/euclid-model.js';
 import { build } from '../src/figure-layout.js';
@@ -54,11 +55,11 @@ function shown(k, plain = false, change = null) {
 }
 const deco = (feats, ...on) => { const by = new Map(feats.map((x) => [x.key, x])); return { selected: new Set(on), port: (key) => { const x = by.get(key); return x ? { name: x.name, color: [0, 1, 1], order: x.order } : null; }, name: (f) => feats[f]?.name ?? '', color: () => [0, 1, 1], order: (f) => feats[f]?.order ?? 0, cutNo: () => '' }; };
 
-const FOV = 0.5, W = 900, H = 900, sub = (a, b) => a.map((v, i) => v - b[i]), off = (a, b) => Math.hypot(...sub(a, b));
-/** The stage's eye on a figure, in a square pane (gl3.js, matrices). */
-function eyeOn({ centre = [0, 0, 0], radius = 1.6 }, az = HOME_EYE.az, el = HOME_EYE.el) {
+const FOV = 0.5, PANE = [900, 900], sub = (a, b) => a.map((v, i) => v - b[i]), off = (a, b) => Math.hypot(...sub(a, b));
+/** The stage's eye on a figure, in a pane (gl3.js, matrices): the figure is as large in one as it is high. */
+function eyeOn({ centre = [0, 0, 0], radius = 1.6 }, az = HOME_EYE.az, el = HOME_EYE.el, [W, H] = PANE) {
   const { r, u, e } = axesOf(viewOf(az, el, 0)), dist = (radius / Math.sin(FOV / 2)) * 1.02, eye = centre.map((v, i) => v + e[i] * dist), k = 1 / Math.tan(FOV / 2), near = Math.max(0.05, dist - 3.5 * radius), far = dist + 3.5 * radius;
-  const P = [k, 0, 0, 0, 0, k, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, (2 * far * near) / (near - far), 0], V = [r[0], u[0], e[0], 0, r[1], u[1], e[1], 0, r[2], u[2], e[2], 0, ...[r, u, e].map((a) => -(a[0] * eye[0] + a[1] * eye[1] + a[2] * eye[2])), 1];
+  const P = [(k * H) / W, 0, 0, 0, 0, k, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, (2 * far * near) / (near - far), 0], V = [r[0], u[0], e[0], 0, r[1], u[1], e[1], 0, r[2], u[2], e[2], 0, ...[r, u, e].map((a) => -(a[0] * eye[0] + a[1] * eye[1] + a[2] * eye[2])), 1];
   const VP = Float32Array.from({ length: 16 }, (_, i) => [0, 1, 2, 3].reduce((s, q) => s + P[4 * q + (i % 4)] * V[4 * Math.floor(i / 4) + q], 0));
   const project = (p) => { const [x, y, , w] = [0, 1, 2, 3].map((j) => VP[j] * p[0] + VP[4 + j] * p[1] + VP[8 + j] * p[2] + VP[12 + j]); return w > 1e-6 ? { x: (x / w / 2 + 0.5) * W, y: (0.5 - y / w / 2) * H, w } : null; };
   return { cam: { eye, r, u, e, f: e.map((v) => -v), VP, P, dist, tg: centre }, project, rectW: W, rectH: H, fov: FOV };
@@ -76,7 +77,7 @@ const DOC = { document: { createElement: () => ({ style: {}, className: '', text
 /** The names on it, for an eye: what a tap on each means, by its key, and the corners' own places. */
 function namesOn({ S, N, feats }, at, ...on) {
   const names = createFigureNames({ style: {}, appendChild() {} }, FOV), D = deco(feats, ...on);
-  names.look(at.cam, W, H); names.tell(N, D, S.radius, N.shade?.() ?? null); names.place(false);
+  names.look(at.cam, at.rectW, at.rectH); names.tell(N, D, S.radius, N.shade?.() ?? null); names.place(false);
   return { boxes: names.boxes(() => ({ left: 0, top: 0 })), corners: names.corners(N, D).flat() };
 }
 /** What a tap means, as the page's chosen ends have it (page-stage.js, endOf). */
@@ -101,6 +102,19 @@ test('every end that the row offers has its name on the shape, in a print and un
       if (figureOf(shape.m)) continue;                                        // (a shape that is cut)
       for (const [az, el] of EYES) for (const b of namesOn(shape, eyeOn(shape.S, az, el)).boxes) { seen.set(meant(b.end), b); }
       for (const x of shape.feats) if (!seen.has(keyOf(x.end))) dead.push(`${k}${plain ? ' plain' : ''} ${x.name}`);
+    }
+    assert.deepEqual(dead, []);
+  } finally { page.restore(); }
+});
+
+test('and each is seen as the shape opens, in a pane as high as that of any of his screens', () => {
+  // (a name stands so many px beyond its end, and in a high pane that is nearer to it: the ∞ of 2∗∞ and of ∗22∞ stood behind the sheet there, on his laptop alone. Thu 31 Dec 2026)
+  const page = swapGlobals(DOC), dead = [];
+  try {
+    for (const { id, viewport: { height } } of pick('all')) for (const k of CLASS) {
+      const shape = shown(k); if (figureOf(shape.m)) continue;
+      const seen = new Set(namesOn(shape, eyeOn(shape.S, HOME_EYE.az, HOME_EYE.el, [Math.min(1345, 1.25 * height), height])).boxes.map((b) => meant(b.end)));
+      for (const x of shape.feats) if (!seen.has(keyOf(x.end)) && x.kind !== 'corner') dead.push(`${k}: ${x.name}, ${id}`);
     }
     assert.deepEqual(dead, []);
   } finally { page.restore(); }

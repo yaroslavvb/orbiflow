@@ -83,6 +83,18 @@ test('a guest, another print, a missing sample and the unpainted donut never inh
   assert.equal(draw().grade, 'sharp');
 });
 
+// Under his ask of Sat 26 Dec 2026, "go through requests and keep improving the main orbiflow app": the donut's stones had ragged ends at a Length of 5, and the top line called them sharp
+test('a still print on the donut is counted by the picture that it is read off, and one that is a rule by none', () => {
+  const { stage, print, draw } = surface(), flow = draw().ppt;
+  // (at a quarter of the places: to a twentieth)
+  for (const kind of ['pebbles', 'weave', 'chain']) { print.kind = kind; assert.ok(Math.abs(draw().ppt / flow - 1) < 0.05 && flow > 3, `${kind}: ${draw().ppt} and ${flow}`); }
+  // (as the sharp picture of a rest says of itself: so many px along the long circle, and fewer round the short one)
+  const { vp } = stage.torusSampling(); stage.torusSampling = () => ({ vp, width: 1559, height: 4887 });
+  assert.ok(draw().ppt < 1.6, `${draw().ppt}`);
+  print.kind = 'quotient'; stage.torusSampling = () => null;
+  assert.equal(draw().ppt, 1);
+});
+
 test('torus magnification scales with actual texture dimensions at all screen sizes and updates when the same matrix moves', () => {
   const read = createTorusMeter();
   for (const dev of pick('pages')) {

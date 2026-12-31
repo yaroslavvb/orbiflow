@@ -131,7 +131,9 @@ test('a hand slides the pane of a strip beside the Surface: what it shows is exp
   const [[lines], [rested]] = await walk('laptop', 'k=*%E2%88%9E%E2%88%9E&print=pebbles', [hand('pointerdown'), going, says, hand('pointerup', 30), next(120), says]), drawn = lines.filter((l) => l.moved.some(Boolean)), last = rested.filter((l) => l.names.length).at(-1);
   // (a line has two pictures here, the hand's step being one of its own)
   assert.ok(drawn.length >= 4, JSON.stringify(lines)); for (const l of drawn) assert.ok(l.moved.every((m, i) => m === (i % 2 === 1)) && l.worn.length === l.moved.length / 2 && l.worn.every((n, i) => n === 2 * i + 1), JSON.stringify(l));
-  assert.deepEqual([last.moved, last.rest, last.worn], [[false, false], [true, true], [1]], JSON.stringify(last));
+  // (behind the last that it is given its sharp one is painted, a part in a frame, and the pane has its own picture back after each: flat-coat.js)
+  const given = rested.filter((l) => l.worn.length).at(-1);
+  assert.deepEqual([last.moved, last.rest, given.rest, given.worn], [[false, false], [true, true], [true, true], [1]], JSON.stringify([last, given]));
 });
 
 test('a pull that is over on a phone: the shape is given its picture once more when the page has come to rest, as without the scissors, and then no more is drawn', async () => {

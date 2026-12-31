@@ -1104,7 +1104,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     // them alone, and the target of a cut of oo, pressed between two, brought a place four units from the cut to the middle)
     page.pane.scStale = true;
     // (and the canvas that they were laid on is given back with the last of them: 17 MB)
-    if (back) { drawApart(false); fineTile.canvas.width = fineTile.canvas.height = 1; }
+    // (and it is no more the shape's own that is painted: until Thu 31 Dec 2026, before it was live, the small pane beside ×× in the Weave was left in the one colour that the shape has)
+    if (back) { forShape = false; drawApart(false); fineTile.canvas.width = fineTile.canvas.height = 1; }
     return done;
   }
   // ---- at rest: the parts of what lies open that the pane shows, painted finer (open-picture.js, finerParts)
@@ -1113,7 +1114,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   // parts: those that are worn: { list, cell: of the picture that they are parts of, size: that one's side, px, pen: how wide its lines are, folded: did the folding painter draw it, tile: where the way of Unfold stood when that was so last, old: something in the print
   // has changed since, goes: since when they go, ms, by and by, for a hand has gone too far from them };  coming: those that are being painted, and for which picture;  held: a new picture, that waits for its parts, as long as the one before it is worn with its own: { as, wear }. (As a hand rests among
   // the copies of a hyperbolic surface the pattern is painted from where it stands now, and for a quarter of a second all of it was soft.)  settled: what lies open has come to rest, and nothing has moved since
-  let parts = null, coming = null, held = null, settled = false, askAt = 0, partsTimer = 0, askedOf = [], restAt = -Infinity, changedAt = -Infinity, slidAt = -Infinity, wornSize = 0;
+  let parts = null, coming = null, held = null, settled = false, askAt = 0, partsTimer = 0, askedOf = [], restAt = -Infinity, changedAt = -Infinity, slidAt = -Infinity, wornSize = 0, wornAt = -Infinity, wornFrom = I3;
   function noParts() { if (parts || coming) stage.setPart?.(0, null); parts = coming = held = null; askedOf = []; }
   /** Those that are being painted are not wanted any more, and the card has their room back at once: 96 MB of ooo, half made as a finger came down, stayed there after Unfold was shut. (Found Fri 25 Dec 2026) */
   function breakOff() { if (coming?.done) stage.setPart?.(0, null, 1); coming = null; askedOf = []; }
@@ -1241,7 +1242,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     return { ...part, from: mul([1, 0, -x / unit, 0, 1, y / unit, 0, 0, 1], from) };
   }
   // (the card lost all that it had, as in a tab that has long been out of sight, and has none of them any more. Until Fri 25 Dec 2026 nobody said so here: they were taken to be worn still, and what they had been painted for stayed soft)
-  stage?.whenAnew?.(() => { if (parts || coming) { noParts(); updateRoll(); } if (flatCoat.off()) updateRoll(); fine.behind(); });
+  stage?.whenAnew?.(() => { if (parts || coming) { noParts(); updateRoll(); } if (flatCoat.off()) { updateRoll(); flatCoat.again(); } fine.behind(); });
   /** Is the stage in sight, as the scissors' small pane? Then it shows what it stands for after each of them. */
   const inSight = () => page.layout.decomposing && isPaneSeen();
   // (they are painted once the pieces of a cut stand, too: each takes some milliseconds of a frame)
@@ -1271,10 +1272,10 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     return !!stage.wearLaid?.(plan);
   }
   const flatCoat = createFlatCoat({ stage, busy: () => busy() || !!stage.parting?.(), subject: flatSheet, paint: paintFlat, tell: updateRoll });
-  /** The stage is handed a picture, all in one; null: none. The one that was laid in parts goes (was it there?), and comes again at the next rest. */
+  /** The stage is handed a picture, all in one; null: none. The one that was laid in parts goes (was it there?), and on a shape of the plane comes again at the next rest. */
   function putTile(...picture) {
     const stood = flatCoat.off();
-    if (!picture[0]) flatCoat.drop();
+    if (!picture[0]) flatCoat.drop(); else if (page.view.m.kind === 'E' && !runsOn(page.print.kind)) flatCoat.again();
     stage.setTorusTile?.(...picture);
     return stood;
   }
@@ -1361,7 +1362,10 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       if (turned) stage.recolour?.(RECOLOURS.ms); else if (lookOf(as) !== look || !samePlaces(worn, as)) stage.recolour?.(0);
       plainly = false; held = null;
       if (scrolls) drawnOnce[scrolls.set.kind]++;
-      const stood = putTile(tile, pitch*Math.hypot(a,b), pitch*Math.hypot(c,d)), had = cell, anew = waits, looksSo = lookOf(as) === look, other = another(as);
+      // (the sharp picture of a flat shape that rests stays on it where this one is as the last was. Under the scissors an end that is chosen has the small pane painted, and with it the shape's own: at every press it would go, and come a third of a second later)
+      const from = as.from ?? page.view.m.st.view, isSame = isShut() && !waits && samePlaces(worn, as) && readsAs(worn.cell, as.cell) && sameView(from, wornFrom) && lookOf(as) === look && size === wornSize && flatCoat.renew((page.hand?.lastInputAt ?? 0) > wornAt);
+      const stood = !isSame && putTile(tile, pitch*Math.hypot(a,b), pitch*Math.hypot(c,d)), had = cell, anew = waits, looksSo = lookOf(as) === look, other = another(as);
+      wornAt = nowMs(); wornFrom = from.slice();
       waits = false;
       worn = as; cell = as.cell; wornSize = size;
       // (under a hand old ones stay too: nobody changes the print then, and the page has it painted again of itself, as where it is slow)

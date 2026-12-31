@@ -13,7 +13,8 @@ function project(vp, pos, i, xy, k) {
   return Math.abs(xy[k]) <= 1 && Math.abs(xy[k + 1]) <= 1;
 }
 
-export function createTorusMeter() {
+/** every: so many rows and columns of the grid from one place that is asked to the next. */
+export function createTorusMeter(every = 4) {
   const prev = new Float64Array(16), xy = new Float64Array(6);
   let lastW, lastH, lastWidth, lastHeight, reading;
   return (sample, W, H) => {
@@ -30,9 +31,9 @@ export function createTorusMeter() {
 
     const { pos, tri, grids } = meshOf(TORUS), [, rows, cols] = grids[0];
     let peak = 0, weight = 0, sum = 0;
-    // Sample every fourth row and column. Take one actual triangle at
+    // Sample some of the rows and columns. Take one actual triangle at
     // each site, facing the eye and wholly inside the viewport.
-    for (let j = 0; j < rows; j += 4) for (let i = 0; i < cols; i += 4) {
+    for (let j = 0; j < rows; j += every) for (let i = 0; i < cols; i += every) {
       const k = 6 * (j * cols + i);
       if (!project(vp, pos, 3 * tri[k], xy, 0)
         || !project(vp, pos, 3 * tri[k + 1], xy, 2)

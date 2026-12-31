@@ -58,7 +58,7 @@ function stand(sig, { kind = 'pebbles', dec = false, len = null, tw = null, size
   };
   let print = null;
   // (as page-loop.js has it: the Pattern once more, as the stage is laid for it, seen from where it is to be seen)
-  const drawApart = (plain) => { print.through(() => { told.apart.push({ plain, view: m.st.view, zoom: now.zoom, finer: now.finer, scaleE: disc.scaleE, pen: print.px() }); }, (draw) => draw()); return true; };
+  const drawApart = (plain) => { print.through(() => { told.apart.push({ plain, view: m.st.view, zoom: now.zoom, finer: now.finer, scaleE: disc.scaleE, pen: print.px(), strands: print.inStrands() }); }, (draw) => draw()); return true; };
   print = createTorusPrint({ stage, stage2: { querySelectorAll: () => [layer], querySelector: () => null, getBoundingClientRect: () => box, parentElement: slot }, disc, page, isDark: () => true, drawApart, busy: () => told.busy });
   if (dec) giveFigure(m, createBodyFigure(m));
   print.reset('paint', 1); print.paint(true);
@@ -73,6 +73,23 @@ function readsOf({ m, frame }) {
   return (i) => { const p = [uv[2 * i], uv[2 * i + 1], 1], at = apply(s.view, p); return { at, place: f?.shape ? apply(s.home, p) : inRepeat(at), n: uv.length / 2 }; };
 }
 
+/** What was painted at each place of the sharp picture that it wears, `drawn` its parts, is what the shape reads there. */
+function isTrue(s, drawn, name) {
+  const { worn, parts } = s.told, read = readsOf(s), { n } = read(0);
+  for (let i = 0; i < n; i += Math.max(1, Math.floor(n / 60))) {
+    // (a repeat begins again beside itself: a donut's, and that of ∗∗)
+    const { at: [u, v], place } = read(i), wraps = worn.box.join() === '0,0,1,1', [X, Y] = [[u, worn.wide], [v, worn.high]].map(([x, px]) => (wraps ? x - Math.floor(x) : x) * px);
+    assert.ok(X >= -1e-3 && Y >= -1e-3 && X <= worn.wide + 1e-3 && Y <= worn.high + 1e-3, `${name}: read at ${X.toFixed(1)}, ${Y.toFixed(1)} of ${worn.wide} by ${worn.high}`);
+    const j = parts.findIndex((p) => X >= p.x - 1e-3 && X <= p.x + p.wide + 1e-3 && Y >= p.y - 1e-3 && Y <= p.y + p.high + 1e-3), p = parts[j], d = drawn[j];
+    // (the place of the pattern on the stage as that part was painted, css px; from there onto the canvas that takes it, and from that one into the part)
+    const q = apply(d.view, place), css = [d.scaleE * q[0], -d.scaleE * q[1]], { size } = p.laid[0], px = css.map((o) => size / 2 + (size / s.least) * o);
+    const many = p.laid.length, [a, b, c, e, x, y] = p.laid.reduce((sum, { to }) => sum.map((w, o) => w + to[o] / many), [0, 0, 0, 0, 0, 0]), on = [a * px[0] + c * px[1] + x + p.x, b * px[0] + e * px[1] + y + p.y];
+    const off = [[on[0] - X, worn.wide], [on[1] - Y, worn.high]].map(([o, px]) => (wraps ? o - px * Math.round(o / px) : o));
+    assert.ok(Math.hypot(...off) < 0.02, `${name}: painted ${off.map((o) => o.toFixed(2))} px from where it is read, part ${j}`);
+    assert.ok(wraps || px.every((o) => o > 1 && o < size - 1), `${name}: beyond what was painted, ${px.map((o) => o.toFixed(0))} of ${size}`);
+  }
+}
+
 test('what is painted at each place of the sharp picture is what the shape reads there, at every Length and Twist, with the scissors and without', (t) => {
   const go = clockOf(t);
   let looked = 0;
@@ -83,24 +100,12 @@ test('what is painted at each place of the sharp picture is what the shape reads
     go(60);
     if (!s.coat().on) { assert.ok(s.coat().was === null, `${name}: ${JSON.stringify(s.coat())}`); continue; }
     looked++;
-    const { worn, parts } = s.told, drawn = s.told.apart.slice(painted).filter(({ plain }) => plain), read = readsOf(s);
+    const { worn, parts } = s.told, drawn = s.told.apart.slice(painted).filter(({ plain }) => plain);
     assert.equal(s.told.tiles, before, `${name}: the one picture stays the page's own`);
     assert.equal(parts.length, worn.parts.length, name); assert.equal(drawn.length, parts.length, `${name}: each is painted once`);
     // (they lie side by side, and leave nothing out)
     assert.equal(parts.reduce((sum, p) => sum + p.wide * p.high, 0), worn.wide * worn.high, name);
-    const { n } = read(0);
-    for (let i = 0; i < n; i += Math.max(1, Math.floor(n / 60))) {
-      // (a repeat begins again beside itself: a donut's, and that of ∗∗)
-      const { at: [u, v], place } = read(i), wraps = worn.box.join() === '0,0,1,1', [X, Y] = [[u, worn.wide], [v, worn.high]].map(([x, px]) => (wraps ? x - Math.floor(x) : x) * px);
-      assert.ok(X >= -1e-3 && Y >= -1e-3 && X <= worn.wide + 1e-3 && Y <= worn.high + 1e-3, `${name}: read at ${X.toFixed(1)}, ${Y.toFixed(1)} of ${worn.wide} by ${worn.high}`);
-      const j = parts.findIndex((p) => X >= p.x - 1e-3 && X <= p.x + p.wide + 1e-3 && Y >= p.y - 1e-3 && Y <= p.y + p.high + 1e-3), p = parts[j], d = drawn[j];
-      // (the place of the pattern on the stage as that part was painted, css px; from there onto the canvas that takes it, and from that one into the part)
-      const q = apply(d.view, place), css = [d.scaleE * q[0], -d.scaleE * q[1]], { size } = p.laid[0], px = css.map((o) => size / 2 + (size / s.least) * o);
-      const many = p.laid.length, [a, b, c, e, x, y] = p.laid.reduce((sum, { to }) => sum.map((w, o) => w + to[o] / many), [0, 0, 0, 0, 0, 0]), on = [a * px[0] + c * px[1] + x + p.x, b * px[0] + e * px[1] + y + p.y];
-      const off = [[on[0] - X, worn.wide], [on[1] - Y, worn.high]].map(([o, px]) => (wraps ? o - px * Math.round(o / px) : o));
-      assert.ok(Math.hypot(...off) < 0.02, `${name}: painted ${off.map((o) => o.toFixed(2))} px from where it is read, part ${j}`);
-      assert.ok(wraps || px.every((o) => o > 1 && o < size - 1), `${name}: beyond what was painted, ${px.map((o) => o.toFixed(0))} of ${size}`);
-    }
+    isTrue(s, drawn, name);
     // (each px is the mean of what it covers: the shares of the pictures laid over one another are as large)
     for (const { laid } of parts) laid.forEach(({ alpha }, i) => assert.ok(Math.abs(alpha - 1 / (i + 1)) < 1e-12));
     // (and a line is as wide on the shape as it was)
@@ -140,9 +145,44 @@ test('it comes a moment after the last move, a part in each turn of the page, an
   // (nothing goes on: at rest no picture is asked for any more)
   const n = told.apart.length, f = told.frames.length; go(200); assert.equal(told.apart.length, n); assert.equal(told.frames.length, f);
   // (a page that is at something else waits, and a hand that comes down between two parts breaks it off)
-  s.print.paint(true); told.busy = true; go(60); assert.ok(!s.coat().on); told.busy = false; go(60); assert.ok(s.coat().on);
-  s.print.paint(true); for (let i = 0; parts() !== 3 && i < 60; i++) { if (!i) told.parts = []; go(1); } told.busy = true; const half = told.apart.length; go(40); assert.equal(told.apart.length, half); assert.ok(!s.coat().on && !told.worn);
+  const longer = () => { setLen(s.m, 'len', s.m.st.len + 0.1); s.print.reset('paint', 1, true); s.print.paint(true); };
+  longer(); told.busy = true; go(60); assert.ok(!s.coat().on); told.busy = false; go(60); assert.ok(s.coat().on);
+  longer(); for (let i = 0; parts() !== 3 && i < 60; i++) { if (!i) told.parts = []; go(1); } told.busy = true; const half = told.apart.length; go(40); assert.equal(told.apart.length, half); assert.ok(!s.coat().on && !told.worn);
   told.busy = false; go(60); assert.ok(s.coat().on);
+});
+
+test('under the scissors a press that chooses an end leaves the sharp picture on the shape, and the small pane its own colours: the print is painted once more as it was', (t) => {
+  // (the small pane shows what is chosen, and is painted for it; and once a second by itself, for as long as the page makes ready what a press may bring)
+  const go = clockOf(t), s = stand('*2222', { len: 5, dec: true, size: [334, 307], kind: 'weave' }), { told } = s, press = () => { go(1); s.page.hand = { lastInputAt: performance.now() }; go(1); s.print.paint(true); }, on = () => s.coat().on && !!told.worn;
+  go(60); assert.ok(on()); const each = s.coat().parts;
+  let { tiles } = told, n = told.apart.length;
+  press(); assert.ok(on() && told.tiles === tiles, 'it stays'); for (let i = 0; i < 40; i++) { go(1); assert.ok(on()); }
+  assert.equal(told.tiles, tiles); assert.equal(told.apart.slice(n).filter(({ plain, finer }) => plain && finer > 1).length, each, 'and is painted once more');
+  n = told.apart.length; go(200); assert.equal(told.apart.length, n, 'once');
+  // (as from picture to picture under a hand: nobody can say what it draws, and the shape is to show it at once)
+  press(); press(); assert.ok(!on() && told.tiles === tiles + 1, 'a second press before that is done takes it off'); go(60); assert.ok(on());
+  ({ tiles } = told); n = told.apart.length;
+  for (let i = 0; i < 6; i++) { s.print.paint(true); for (let j = 0; j < 50; j++) { go(1); assert.ok(on()); } }
+  assert.equal(told.apart.slice(n).filter(({ finer }) => finer > 1).length, 0, 'the page alone, once a second: it stays, and nothing is painted for it'); go(60); assert.ok(on()); assert.ok(told.apart.length > n);
+  // (and in another print it goes at once)
+  s.page.print.kind = 'pebbles'; s.print.reset('paint', 1, true); s.print.paint(true); assert.ok(!on()); go(60); assert.ok(on());
+  // (each time the small pane has its picture back, a strand in the colours that the Pattern has)
+  const xx = stand('xx', { dec: true, size: [334, 307], kind: 'weave' }); go(60); assert.ok(xx.coat().on);
+  const [apart, back] = [true, false].map((is) => xx.told.apart.filter(({ plain }) => plain === is)); assert.ok(apart.length > 1 && apart.every(({ strands, pen }) => strands && pen)); assert.ok(back.length > 1 && back.every(({ strands, pen }) => !strands && !pen), `${back.map(({ strands }) => strands)}`);
+});
+
+test('under the scissors the pattern slides in the small pane, and the shape reads what was painted for it, wherever that lies', (t) => {
+  const go = clockOf(t); let stays = 0;
+  for (const k of ['*2222', '2222', 'xx', '*x', 'o', '632', 'ii', '*ii', '22i', '5.']) {
+    const s = stand(k, { len: LONG.includes(k) ? 4 : null, dec: true, size: [334, 307] }); let n = 0; const sharp = () => s.told.apart.slice(n).filter(({ plain, finer }) => plain && finer > 1);
+    go(60); assert.ok(s.coat().on, k); let drawn = sharp(); if (drawn.length !== s.told.parts.length) continue;
+    for (const [x, y] of [[0.1, 0.05], [0.35, -0.2], [-0.4, 0.3]]) {
+      s.m.st.view = [1, 0, x, 0, 1, y, 0, 0, 1]; n = s.told.apart.length; s.print.paint(true);
+      if (s.told.worn) { stays++; isTrue(s, drawn, `${k} slid by ${x}, ${y}`); }
+      go(90); assert.ok(s.coat().on, k); if (sharp().length) drawn = sharp(); isTrue(s, drawn, `${k} at rest at ${x}, ${y}`);
+    }
+  }
+  assert.ok(stays > 5, `${stays}`);
 });
 
 test('the shape opens from the picture that it has, a print that runs and one that is a rule have none, and one that is sharp as it is is left as it is', (t) => {
