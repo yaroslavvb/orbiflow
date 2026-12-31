@@ -6,12 +6,12 @@
 // through itself (open-crossing.js); until that has been found it is the closed figure's, and is gone as soon as the sheets that crossed there have parted.
 //
 //   createRails(rims, seams)   rims: [{ points (of a mesh), closed }], seams: [{ points: [[x, y, z]], closed, much }] (where they are now; much: how thick, of 1, which it is without)
-//        -> { lines, verts, tri, lay(mesh, rail, seam, color, over, whole, beside), pales }, or null where there is neither. lines: the rims, and then the seams; verts: laid out as the figure's own (gl3.js, STRIDE), for its own program;
+//        -> { lines, verts, tri, lay(mesh, rail, seam, color, over, whole, outs), pales }, or null where there is neither. lines: the rims, and then the seams; verts: laid out as the figure's own (gl3.js, STRIDE), for its own program;
 //                                 pales: is less than all of it to be seen somewhere, as it was laid last?
 //                                 over: how much of the bare figure, which has its own, is to stand over them (0: it has gone)
 //                                 whole: they run on to their ends in one colour, as a flat surface's do under Plain, and do not fade there with the sheet
-//                                 beside: how far off its edge each rail is, for the strands of a weave that run along it (strand-rails.js, strandsOnRims), or null
-//   createRailPass(gl)         -> draw(rails, mesh, t, rail, seam, color, over, whole, beside): the buffers on the card; the program is the caller's
+//                                 outs: how far off its edge each rail goes, for the strands of a weave that run along it (strand-rails.js, outOfOpen), or null
+//   createRailPass(gl)         -> draw(rails, mesh, t, rail, seam, color, over, whole, beside): the buffers on the card; the program is the caller's. beside: for which strands they go off it (strandsOnRims), or null
 
 import { outOfOpen } from './strand-rails.js';
 
@@ -38,8 +38,8 @@ export function createRails(rims, seams = []) {
   for (let i = 0; i < verts.length; i += WIDE) { verts[i + 10] = 1; verts[i + 11] = SOLID; }
 
   /** Thickness and colour as they are now, in the units of the mesh. */
-  function lay(mesh, rail, seam, color, over = 0, whole = false, beside = null) {
-    const { pos: P, norm: N } = mesh, p = [0, 0, 0], a = [0, 0, 0], b = [0, 0, 0], outs = beside && outOfOpen(lines, mesh, beside);
+  function lay({ pos: P, norm: N }, rail, seam, color, over = 0, whole = false, outs = null) {
+    const p = [0, 0, 0], a = [0, 0, 0], b = [0, 0, 0];
     let o = 0;
     rails.pales = false;
     for (const [at, line] of lines.entries()) {
@@ -76,7 +76,8 @@ export function createRails(rims, seams = []) {
 
 export function createRailPass(gl) {
   const vao = gl.createVertexArray(), points = gl.createBuffer(), faces = gl.createBuffer();
-  let last = null, laid = '';
+  // (out: which way out of the sheet each point goes, and of which state of it that was asked: under a zoom the thickness alone is another in every picture)
+  let last = null, laid = '', out = { of: '', outs: null };
   gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, points);
   [3, 3, 4, 2].reduce((from, wide, slot) => { gl.enableVertexAttribArray(slot); gl.vertexAttribPointer(slot, wide, gl.FLOAT, false, 4 * WIDE, 4 * from); return from + wide; }, 0);
@@ -87,7 +88,9 @@ export function createRailPass(gl) {
     const now = [t, rail, seam, over, whole, beside?.word, ...color].join();
     gl.bindVertexArray(vao);
     if (last !== rails || laid !== now) {
-      rails.lay(mesh, rail, seam, color, over, whole, beside);
+      const of = `${t}|${beside?.word}`;
+      if (last !== rails || out.of !== of) out = { of, outs: beside && outOfOpen(rails.lines, mesh, beside) };
+      rails.lay(mesh, rail, seam, color, over, whole, out.outs);
       gl.bindBuffer(gl.ARRAY_BUFFER, points);
       gl.bufferData(gl.ARRAY_BUFFER, rails.verts, gl.DYNAMIC_DRAW);
       if (last !== rails) gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, rails.tri, gl.STATIC_DRAW);
