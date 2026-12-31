@@ -137,24 +137,24 @@ test('the scroll that is told as the nearest to a place inside of one is that on
   }
 });
 
-/** What Draw lays, by the canvas or by the chip, of what `lay(ink, PM)` draws on such a map whose copy stands as PM has it: the round dots, [x, y, r]. */
+/** What Draw lays, by the canvas or by the chip, of what `lay(ink, PM)` draws on such a map whose copy stands as PM has it: the round dots, those that a stroke is made of among them, [x, y, r]. */
 function dotsOf(map, PM, zoom, byChip, lay) {
   const G = sphereChartGeom(map, W, H, [0, 0], zoom), disc = { kind: 'S', zoom, sphereChart: map, sphereGeom: () => G }, ink = createDrawInk(), dots = [], tris = [];
-  const own = { fill: (path) => { for (const row of path.rows) if (row.round) { const xs = row.map((p) => p[0]), ys = row.map((p) => p[1]), [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]; dots.push([(x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2]); } else tris.push(row); }, stroke: noop };
+  const own = { fill: (path) => { for (const row of path.rows) if (row.round) { const xs = row.map((p) => p[0]), ys = row.map((p) => p[1]), [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]; dots.push([(x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2]); } else tris.push(row); }, stroke(path) { for (const [x, y] of path.rows.flat()) dots.push([x, y, 0.5 * this.lineWidth]); }, lineWidth: 1 };
   const sink = byChip ? { group: () => ({ cap: (x, y, u, v, r) => dots.push([u, v, r]), line: noop, tri: (...a) => tris.push([[a[0], a[1]], [a[2], a[3]], [a[4], a[5]]]) }), flush: noop } : null;
   ink.begin({ W, H, C: carrier(disc, 'S'), kind: 'S' }, 0.1, 0.5, sink);
   lay(ink, PM); ink.flush(own);
   return { G, dots, tris };
 }
-test('a ball of a drawing goes over the far point with nothing of it on the picture: it does not lie over the window on the stereographic map, and on the equal-area disc it gets small by the rim', (t) => {
+test('a ball of a drawing goes over the far point with nothing of it on the picture, and so does a wide stroke: it does not lie over the window on the stereographic map, and on the equal-area disc it gets small by the rim', (t) => {
   const page = swapGlobals({ Path2D: Path }); t.after(() => page.restore());
-  const q = unit([0.3, -0.5, 0.7]), side = unit(cross(q, [0, 0, 1])), r = 0.06, wayTo = (a) => q.map((v, i) => Math.cos(a) * v + Math.sin(a) * side[i]);
+  const q = unit([0.3, -0.5, 0.7]), side = unit(cross(q, [0, 0, 1])), r = 0.06, wayTo = (a) => q.map((v, i) => Math.cos(a) * v + Math.sin(a) * side[i]), stroke = Array.from({ length: 9 }, (_, i) => wayTo(0.03 * (i - 4))).flat();
   for (const byChip of [false, true]) for (const zoom of [0.35, 1, 3]) {
     let last = null;
     for (let k = -60; k <= 60; k++) {
-      // (its middle a fifth of a degree nearer, or farther, with every picture; laid as one that stands, and as one that flies, among the balls of several copies)
+      // (its middle a fifth of a degree nearer, or farther, with every picture; laid as one that stands, as one that flies, among the balls of several copies, and as the end of a wide stroke)
       const a = k * 0.2 * Math.PI / 180, PM = withFar(wayTo(a)), flown = (ink) => ink.dots([{ PM }], q, wayTo(0.01), 0.01, r, '#fff', 1, [1]);
-      for (const lay of [(ink) => ink.dot(PM, q, null, r, '#fff', 1), flown]) for (const [x, y, px] of dotsOf('stereo', PM, zoom, byChip, lay).dots) assert.ok(Math.hypot(Math.max(0, Math.abs(x - W / 2) - W / 2), Math.max(0, Math.abs(y - H / 2) - H / 2)) > px, `stereo at ${zoom}, ${(0.2 * k).toFixed(1)} degrees from the far point: a ball ${px.toFixed(0)} px large at ${x.toFixed(0)}, ${y.toFixed(0)}`);
+      for (const lay of [(ink) => ink.dot(PM, q, null, r, '#fff', 1), flown, (ink) => ink.line(PM, 300, stroke, 0.1, '#fff', 1)]) for (const [x, y, px] of dotsOf('stereo', PM, zoom, byChip, lay).dots) assert.ok(Math.hypot(Math.max(0, Math.abs(x - W / 2) - W / 2), Math.max(0, Math.abs(y - H / 2) - H / 2)) > px, `stereo at ${zoom}, ${(0.2 * k).toFixed(1)} degrees from the far point: ${px.toFixed(0)} px of ink at ${x.toFixed(0)}, ${y.toFixed(0)}`);
       const { G, dots } = dotsOf('lambert', PM, zoom, byChip, (ink) => ink.dot(PM, q, null, r, '#fff', 1)), px = dots[0]?.[2];
       assert.ok(px >= 0 && px <= Math.max(0.61, 1.01 * G.Rpx * Math.sin(Math.abs(a) / 2)) && Math.abs(px - (last ?? px)) < 0.02 * G.Rpx, `the disc at ${zoom}, ${(0.2 * k).toFixed(1)} degrees: ${px} px, and ${last} before`);
       last = px;
