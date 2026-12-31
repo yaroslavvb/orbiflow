@@ -505,10 +505,11 @@ export function createDrawInk() {
     was.lists = sink.since(lay); was.prims += prims; was.balls += balls;
     laid.set(it, was);
   }
-  /** Does the way from the point a of the piece to b go round by the far point of a ball on such a map? Its middle stands a quarter of its chord or more beside that then, and the chord may lie across the window. */
+  /** Does the way from the point a of the piece to b go round by the far point of a ball on such a map? Its middle, nearer to that than to the eye, stands a twentieth of its chord or more beside that then; and the chord may lie across the window. */
   function goesRound(PM, a, b) {
-    nRun = 0; place(PM, a); place(PM, midPoint(P.kind, a, b)); place(PM, b);
-    return !(OK[0] && OK[1] && OK[2]) || Math.hypot(2 * X[1] - X[0] - X[2], 2 * Y[1] - Y[0] - Y[2]) > 0.5 * Math.hypot(X[2] - X[0], Y[2] - Y[0]);
+    const m = midPoint(P.kind, a, b); C.space(PM, m, q3); if (q3[2] > 0) return false;
+    nRun = 0; place(PM, a); place(PM, m); place(PM, b);
+    return !(OK[0] && OK[1] && OK[2]) || Math.hypot(2 * X[1] - X[0] - X[2], 2 * Y[1] - Y[0] - Y[2]) > 0.1 * Math.hypot(X[2] - X[0], Y[2] - Y[0]);
   }
   /**
    * A wedge by that point: in parts along the spoke, but for those that the map tears there, as it tears a line. The one that holds the point is among these: on the map it is all that lies outside of it, far beside the picture.
