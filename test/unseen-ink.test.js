@@ -73,7 +73,7 @@ function open([sig, text, chart, zoom], device = LAPTOP, { refuses = null } = {}
   let now = 1000; Object.defineProperty(performance, 'now', { value: () => now, configurable: true, writable: true });                 // (the time is the test's own: on a busy machine a pause between two frames is a rest)
   const { gl, draws } = recordingGL(), was = Object.fromEntries(['document', 'window', 'screen'].map((k) => [k, globalThis[k]])), card = passesOn(gl, draws);
   if (refuses) { const status = gl.getProgramParameter; gl.getProgramParameter = (p, k) => (k === gl.LINK_STATUS && p.fs === refuses ? false : status(p, k)); }
-  const canvas = { width: 0, height: 0, style: {}, setAttribute() {}, getAttribute: () => null, addEventListener() {}, getContext: () => gl, parentElement: { insertBefore() {} } };
+  const heard = {}, canvas = { width: 0, height: 0, style: {}, setAttribute() {}, getAttribute: () => null, addEventListener(what, fn) { (heard[what] ??= []).push(fn); }, getContext: () => gl, parentElement: { insertBefore() {} } };
   globalThis.document = { createElement: () => canvas }; globalThis.screen = { width: device.W, height: device.H };
   globalThis.window = { innerWidth: device.W, innerHeight: device.H, devicePixelRatio: device.dpr, matchMedia: (q) => ({ matches: /coarse/.test(q) && !!device.coarse }), addEventListener() {}, removeEventListener() {} };
   const param = gl.getParameter, own = new Map([[gl.RENDERER, device.name], [gl.MAX_DRAW_BUFFERS, 8], [gl.MAX_COLOR_ATTACHMENTS, 8]]); gl.getParameter = (k) => own.get(k) ?? param(k);
@@ -118,6 +118,8 @@ function open([sig, text, chart, zoom], device = LAPTOP, { refuses = null } = {}
     },
     /** One dab of a hand. */
     dab(x = 0.1) { const at = (s) => (e.d.kind === 'S' ? { p: [Math.sin(s), 0.3, Math.cos(s)] } : e.d.kind === 'E' ? { p: [s, 0.1, 1] } : { p: [s, 0.1, Math.hypot(1, s, 0.1)] }); for (const p of strokeSplats(e.m, e.d, at(x), at(x + 0.02), [0.5, 0.25, 0.125], { chart: e.chart, zoom: e.zoom, maxSteps: 1 })) f.queueSplat(p); },
+    /** The browser takes the drawing context away. */
+    lose() { for (const fn of heard.webglcontextlost) fn({ preventDefault() {} }); },
     isWindowed: () => !!f.getFidelityMetrics().childActive,
     end() { f.dispose?.(); delete performance.now; tcClear(); resetFlags(); for (const [k, v] of Object.entries(was)) if (v === undefined) delete globalThis[k]; else globalThis[k] = v; },
   };
@@ -314,6 +316,19 @@ test('where the card has no room for the finer pictures of a film that it is to 
       assert.ok(e.isWindowed() && into.length >= 2 && into.every((x) => x.told.uForceInit === 1) && into.some((x) => x.reads.uParent.by === 'film show'), `${at}: the window is filled from it, ${JSON.stringify(tally(frame))}`);
       const after = tally([...e.step(), ...e.frame()]);
       assert.ok(after['own carried'] > 0 && after['window carried'] > 0, `${at}: and both go on, ${JSON.stringify(after)}`);
+    } finally { e.end(); }
+  }
+});
+
+test('a drawing context that the browser takes away takes the ink with it, and all that had rested: whatever is asked for before it comes back finds nothing there to make new', () => {
+  // (a ball has no cube any more by then. Until this was so, another surface that was typed meanwhile threw, and never came; and so did the print itself, put on again after it had made way for one under which the context went. Found by the second reader, Thu 31 Dec 2026)
+  for (const view of [['432', 't2.r0.0', 'globe', 3], ['*442', 'c2.1.0.0_t2.r0.0.0', 'inverted', 1.75], ['*642', 'c2.0.0.1_t2.0.0.r1', 'disc', 3]]) for (const [then, go] of [['its print makes way for another', (e) => { e.on = e.films = false; e.gain = 0; e.tell(); }], ['another surface', (e) => { e.films = false; e.put('', null, false, '2222'); e.tell(); }], ['another assignment', (e) => { e.films = false; e.put(''); e.tell(); }]]) {
+    const e = open(view).solve(), at = `${nameOf(view, LAPTOP)}: ${then}`;
+    try {
+      assert.deepEqual(tally([...e.step(), ...e.frame()].filter(isOwn)), {}, `${at}: it has rested`);
+      e.lose();
+      assert.doesNotThrow(() => go(e), at);
+      assert.deepEqual(e.card.take(), [], `${at}: and nothing is drawn on a context that is gone`);
     } finally { e.end(); }
   }
 });
