@@ -9,6 +9,10 @@ import { recordingGL } from './_fluid-card.js';
 import { uniformNamesOf, wholeText } from './_gl-mock.js';
 import { streams } from './_film.js';
 import { createFluidGL, FLUID_SHADERS } from '../src/fluid-gl.js';
+import { createFluidZoomGL } from '../src/fluid-zoom-gl.js';
+import { createFluidHypZoomGL } from '../src/fluid-hyp-zoom-gl.js';
+import { createFluidSphereZoomGL } from '../src/fluid-sphere-zoom-gl.js';
+import { createFbo } from '../src/gl-utils.js';
 import { INK_E_FS, INK_H_FS } from '../src/fluid-gl-ink.js';
 import { SPARK_LIT_FS } from '../src/fluid-shaders-sparks.js';
 import { TURN_PROGRAMS } from '../src/fluid-turn-shaders.js';
@@ -17,7 +21,7 @@ import { zoomPasses } from '../src/fluid-zoom-step.js';
 import { ZOOM_INK, ZOOM_PASSES, ZOOM_TURN_SHOW_FS } from '../src/fluid-flat-zoom-shaders.js';
 import { HYP_ZOOM_INK, HYP_ZOOM_PASSES, HYP_ZOOM_TURN_SHOW_FS } from '../src/fluid-hyp-zoom-shaders.js';
 import { SPHERE_ZOOM_PASSES, SPHERE_ZOOM_SPLAT_DYE_FS, SPHERE_ZOOM_TURN_SHOW_FS } from '../src/fluid-sphere-zoom-shaders.js';
-import { cutsOf, makeModel, refresh, setLen } from '../src/model.js';
+import { makeModel, refresh, setLen } from '../src/model.js';
 import { buildFluidDomain, picToDomMatrix, strokeSplats, tcSigOf } from '../src/fluid-domain.js';
 import { buildJets, jetPackets, JET_ENGINE } from '../src/jets.js';
 import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
@@ -169,7 +173,7 @@ test('while all of the film is there no pass fills, lays or carries an ink that 
 /** From the code (fluid-gl-film.js, fluid-turn-gl.js, fluid-turn-solve.js, fluid-gl-domain.js): what is done, before the next step or the next frame, and the kinds of piece that have it. */
 const WAYS = [
   ['another assignment, with a reversal', 'EHS', (e) => e.put(OTHER[e.sig][0])], ['another assignment, without one', 'EHS', (e) => e.put(OTHER[e.sig][1])], ['no assignment', 'EHS', (e) => e.put('')],
-  ['a Length', 'H', (e) => e.put(e.text, (m) => { for (const { id, len } of cutsOf(m).slice(0, 1)) setLen(m, id, 1.04 * len); })],
+  ['a Length', 'H', (e) => { const { key } = e.d, put = e.put(e.text, (m) => { const [[id, { len }]] = Object.entries(m.st.cuts); setLen(m, +id, 1.04 * len); }); assert.notEqual(e.d.key, key, 'the piece is another'); return put; }],
   ['its print makes way for another', 'EHS', (e) => { e.on = e.films = false; e.gain = 0; e.tell(); return e.card.take(); }],
   ['a solve begins', 'EHS', (e) => { e.films = false; }], ['the clock of a stopped print goes back', 'EHS', (e) => { e.clock -= 1; }], ['a hole in the clock', 'EHS', (e) => { e.clock += 1.2; }],
   // (and the page asks something of the film before the next step, by which the film is told so)
@@ -309,5 +313,35 @@ test('where the card has no room for the finer pictures of a film that it is to 
       const after = tally([...e.step(), ...e.frame()]);
       assert.ok(after['own carried'] > 0 && after['window carried'] > 0, `${at}: and both go on, ${JSON.stringify(after)}`);
     } finally { e.end(); }
+  }
+});
+
+test('each of the three windows, made for a film alone, shows it with what it has and lays nothing; as the film goes it is shut, for it has nothing to lay its own ink with, and once that is made it opens as any other does', () => {
+  const at = { dt: 0.1, simTime: 1 }, middle = [1, 0, 0, 0, 1, 0, 0, 0, 1], packet = { E: { kind: 'E', uv: [0.5, 0.5], v: [1, 0], radius: 0.04 }, H: { kind: 'H', copies: [{ q: [0, 0, 1], v: [1, 0, 0] }], radius: 0.04 }, S: { kind: 'S', splats: [{ p: [0, 0, 1], v: [1, 0, 0] }], radius: 0.04 } };
+  for (const [make, sig, where] of [
+    [createFluidZoomGL, '442', { camX: 0, camY: 0, wantSpan: 0.3, zoom: 9 }], [createFluidHypZoomGL, '*642', { M: middle, C: middle, Cinv: middle, wantHalfR: 0.2, zoom: 6, parentPpt: 9, unitPx: 900, wantRes: 1024 }], [createFluidSphereZoomGL, '432', { B: middle, wantHalfR: 0.3, zoom: 4, parentPpt: 4 }],
+  ]) {
+    const { gl, draws } = recordingGL(), card = passesOn(gl, draws), format = { internal: gl.RGBA16F, format: gl.RGBA, type: gl.HALF_FLOAT, filter: gl.LINEAR }, picture = () => createFbo(gl, 64, 64, format.internal, format.format, format.type), d = buildFluidDomain(makeModel(sig));
+    // (a card that links in its line, and nothing of the window is made ahead of any need)
+    const z = make(gl, { velFmt: format, dyeFmt: format, scalarFmt: format, multiscale: false, staggered: true, mayComeAhead: () => false }), piece = { parentVelTex: picture(), parentDyeTex: picture(), parentDyeRes: 64, simTime: 1 }, frame = () => z.syncWindow(d, { ...where, ...at, ...piece }), until = (done, step) => { let n = 0; while (!done() && n < 60) { step(); n++; } assert.ok(done(), `${sig}: after ${n} steps`); return n; };
+    z.setTuning({ multiscale: false });
+    let isMade = false; until(() => isMade, () => { isMade = !z.warmForFilm(); });
+    assert.deepEqual([z.isReady(), z.isWhole(), z.takesFilm()], [false, false, true], `${sig}: it is no window for an ink of its own`);
+    z.setUnseen(true); until(() => z.isActive() && z.blendWeight() > 0.99, frame); card.take();
+    const layers = { blown: picture(), caught: picture(), sides: [64, 64], cells: [64, 64], gain: 1, much: [1, 1], page: { cols: new Float32Array(9), half: [0.6, 0.5] }, tellPartner() {} }; card.take();
+    assert.deepEqual([z.applySplatBatch([packet[d.kind]]), z.step({ dt: 1 / 60, ...piece, velFade: 1, dyeFade: 1, curlStrength: 0, viscosity: 0, jetRadius: 0.04 })], [false, true], `${sig}: it counts its step, and lays nothing`);
+    assert.equal(z.showFilm(layers, 1), true, `${sig}: and shows the film`);
+    // (into the frame of the hyperbolic one its two inks are brought by the program that fills it)
+    const passes = card.take(), brings = passes.filter((x) => [layers.blown.tex, layers.caught.tex].includes(x.reads.uParent?.tex));
+    assert.deepEqual([namesOf(passes.filter((x) => !brings.includes(x))), brings.length], [['film window'], d.kind === 'H' ? 2 : 0], sig);
+    // (the piece goes, which a ball never does, and then the film)
+    z.filmIntoInk?.(piece); z.setUnseen(false); z.renewInk(piece);
+    assert.deepEqual([z.isReady(), z.isActive(), z.isUnseen(), namesOf(card.take())], [false, false, false, []], `${sig}: it is shut`);
+    until(z.isWhole, () => z.warmStep(1, true)); card.take();
+    z.syncWindow(d, { ...where, ...piece, dt: 1 / 60, simTime: 1 });
+    const opens = card.take().filter((x) => x.name === 'window filled');
+    assert.ok(z.isActive() && z.blendWeight() < 0.5 && opens.length === 2 && opens.every((x) => x.told.uForceInit === 1), `${sig}: it opens anew, ${z.blendWeight()} of it, ${opens.length} fillings`);
+    z.step({ dt: 1 / 60, ...piece, velFade: 1, dyeFade: 1, curlStrength: 0, viscosity: 0, jetRadius: 0.04 });
+    assert.ok(card.take().some((x) => x.name === 'window carried'), `${sig}: and carries its own ink`);
   }
 });
