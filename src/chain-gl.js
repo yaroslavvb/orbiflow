@@ -77,7 +77,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
   // Peirce's square, or on another of the ball's sheets, showed the canvas's picture, of wider bands, until its programs came.
   // (And what the flick of a hyperbolic picture is read from: prepareFlick.)
   let warmAsked = null, flickAsked = false;
-  const onShadersReady = () => { if (warmAsked) warmSpherePass(warmAsked); prepareFlick(); if (tellReady) tellReady(); };
+  // (again: no program has come that the picture at hand waits for. It is to be painted once more as it stands: chain-gl-programs.js, onReady)
+  const onShadersReady = (again = false) => { if (warmAsked) warmSpherePass(warmAsked); prepareFlick(); if (tellReady) tellReady(again); };
   // Opening the context waits for whatever the card is at, 5 to 380 ms. An owner that is told when a picture wants it opens
   // it between two (open): the picture is painted on the canvas until then, as it is while the programs compile.
   const tellWanted = opts && typeof opts.onWanted === 'function' ? opts.onWanted : null;
@@ -879,7 +880,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       else if (name === 'meshCopy') meshCopy = program;
       else if (name === 'gather') gather = program;
     },
-    onReady() { ready = true; onShadersReady(); },
+    onReady(again) { ready = true; onShadersReady(again); },
   });
   // (a layer takes its program off layerCtx: one that is not there yet ends the picture that comes to draw with it)
   for (const name of STRAND_PROGRAMS) Object.defineProperty(layerCtx, `${name}P`, { get: () => programs.of(name) });
