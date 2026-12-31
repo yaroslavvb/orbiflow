@@ -2,7 +2,7 @@
 //
 // The Swirls and the page's loop are two that ask the browser for frames, each for itself, and which of them comes first in a frame is settled by who asked first. A closed shape works the Swirls out for itself from the time that it is told. Where
 // the loop's turn came first it had told it already, the Swirls' own turn had nothing new to tell, and nobody asked for the next picture: until Thu 31 Dec 2026 such a shape had 30 pictures a second on his Pixel 10 and on every screen of 120 Hz,
-// for as long as it stood there, and 60 on his laptop. (SHAPE_PAGE: another page, to see this fail)
+// for as long as it stood there, and 60 on a screen of 60 Hz with a mouse. (SHAPE_PAGE: another page, to see this fail)
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -45,7 +45,7 @@ async function step(act = null) {
 }
 async function some(n) { let had = ''; for (let i = 0; i < n; i++) had += (await step()) ? '#' : '.'; return had; }
 
-test('a closed shape in the Swirls has a picture in every sixtieth of a second, on every screen, at rest and after a hand', async () => {
+test('a closed shape in the Swirls has a picture in every sixtieth of a second on every screen, from its first one on, at rest and after a hand', async () => {
   const html = withoutName(builtPage()), wrong = [];
   // (one of each kind that works them out for itself: a ball, a shape with a cusp, and a flat pillow)
   for (const word of ['*532', '23i', '2222']) {
@@ -54,8 +54,7 @@ test('a closed shape in the Swirls has a picture in every sixtieth of a second, 
       const place = placeOf({ device, address: `#k=${word}&print=clocks&tab=surface`, theme: 'dark' }), type = place.touches ? 'touch' : 'mouse';
       log.lines.length = log.looked.length = 0;
       await openPage(html, { ...place, screen: { ...place.screen, beats: hz / 60 } }); emptyHand();
-      await some(200);
-      const rest = await some(24), eye = () => JSON.stringify(world.window.orbiflow.stage.camera?.() ?? null), was = eye();
+      const opens = (await some(200)).replace(/^\.+/, ''), rest = await some(24), eye = () => JSON.stringify(world.window.orbiflow.stage.camera?.() ?? null), was = eye();
       await step({ act: 'down', x: 0.45, y: 0.5, type });
       for (let i = 1; i <= 12; i++) await step({ act: 'move', x: 0.45 + 0.012 * i, y: 0.5 + 0.004 * i, type });
       for (let i = 0; i < 8; i++) await step();               // (it stands before it lets go: nothing is thrown)
@@ -63,9 +62,14 @@ test('a closed shape in the Swirls has a picture in every sixtieth of a second, 
       assert.notEqual(eye(), was, `${word} on ${device}: the hand has turned the shape`);
       await some(90);
       const later = await some(24);
-      for (const [when, had] of [['at rest', rest], ['after a hand', later]]) if (had.includes('.')) wrong.push(`${word}, ${device} at ${hz} Hz, ${when}: ${had}`);
+      for (const [when, had] of [['from its first picture on', opens], ['at rest', rest], ['after a hand', later]]) if (had.includes('.')) wrong.push(`${word}, ${device} at ${hz} Hz, ${when}: ${had}`);
       closePage();
     }
   }
   assert.deepEqual(wrong, [], 'steps of a sixtieth in which the shape had no picture');
+  // (and one that stands asks for none)
+  const { screen, ...place } = placeOf({ device: 'pixel-10', address: '#k=23i&print=clocks&tab=surface&paused=1', theme: 'dark' });
+  await openPage(html, { ...place, screen: { ...screen, beats: 2 } }); emptyHand();
+  await some(200);
+  assert.doesNotMatch(await some(24), /#/, 'a print that has been stopped is drawn no more');
 });

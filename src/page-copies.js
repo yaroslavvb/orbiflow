@@ -70,20 +70,20 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
     isShown: () => parts.layout.patternNeeded() && !fluid.isAwaited(), pictureDue, requestFrame, cancelFrame,
     paneAnimating: () => disc.moving() || !!page.hand.glide || !!parts.play.getPlay(),
     onIdle: () => parts.meters.endStreak('pattern'), onStood: () => { if (paintingTorus()) parts.loop.torusPrint.paint(); },
+    // (what a view draws goes on by itself: the Surface that wears it is due for its next picture, whoever had drawn this one. A closed shape works the Swirls out for itself from the time that it is told, and where the stage's own turn came
+    // before the view's in a frame it had been told already: nothing was new to it, nobody asked for the next picture, and until Thu 31 Dec 2026 it had one in every second frame for as long as it stood there, on his phone and on every screen of
+    // 120 Hz. Which of the two turns is the first is settled by who asked first)
+    onGoingOn: () => { if (paintingTorus()) parts.stage.request?.(); },
     getModel: () => page.view.m, getBase: parts.timeColor.scrollBase, getPlan: parts.timeColor.clocksPlan, getDisc: () => disc,
     rawToPiece: picToPieceRaw, foldedToPiece: scrollToPiece,
     dark: parts.theme.isDark, asSeen: (draw) => !fluid.isAwaited() && parts.loop.asSeen(draw), isForPress: () => isForPress(),
     isRuled: () => !!parts.loop.isPrintRuled?.(),
   };
   let drawnAt = 0, ownAt = -Infinity;                                           // (when the pattern was last drawn, by the pane or by a view alone; and when by a view alone)
-  /**
-   * A frame that a view draws while the pattern stands is the pattern's to the meters; the Surface that wears the print is painted anew by it, and is due for its next picture. (A closed shape that works the Swirls out for itself has been told the
-   * time by the stage's own turn already where that comes before the view's in a beat, and is told nothing new here. Until Thu 31 Dec 2026 nobody asked for the next picture then, and it had one in every second frame, for as long as it stood
-   * there: which of the two turns is the first is settled by who asked first as the page opened, or as a hand let go)
-   */
+  /** A frame that a view draws while the pattern stands is the pattern's to the meters; the Surface that wears the print is painted anew by it. */
   const ownFrame = (view) => (t) => {
     drawnAt = ownAt = performance.now();
-    if (paintingTorus()) { parts.loop.torusPrint.paint(); parts.stage.request?.(); return; }
+    if (paintingTorus()) { parts.loop.torusPrint.paint(); return; }
     parts.loop.noteOwnFrame();
     parts.meters.recordFrame('pattern', t);
     const gm = view().getGpuMetrics?.() || null;                                // (Draw measures none)

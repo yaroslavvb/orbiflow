@@ -490,6 +490,7 @@ export function createDrawView(deps) {
         else endOwnMotion();
       }
     } else endOwnMotion();
+    if (held === null && deps.isShown?.() !== false) deps.onGoingOn?.();
     goOn();
     if (!raf) endOwnMotion();
   };
