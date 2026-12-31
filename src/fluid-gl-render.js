@@ -30,12 +30,12 @@ export function finishTwoDRender(ctx, frame, out) {
   // the first picture did not wait for goes first: it rests, or plays.)
   const movingHand = ctx.activeMovingTouch || frame.movingTouch || frame.painting;
   if (!resized2D && !zooming && !shut && !movingHand) {
-    if (!ctx.bringOwed(frame) && !ctx.stageOnePending() && ctx.renderCount >= 6) ctx.warmLazyProgramsStep();
+    if (!ctx.bringOwed(frame) && !ctx.bringSpared(frame) && !ctx.stageOnePending() && ctx.renderCount >= 6) ctx.warmLazyProgramsStep();
     // (the shutter's two pictures, at the size that a drag draws at: larger ones will not do, and the first drag made them anew)
     if (ctx.renderCount >= 1) ctx.ensureShutFbos(Math.max(64, wPx), Math.max(64, hPx));
   } else if (!movingHand && ctx.renderCount >= 3 && !(frame.playing && ctx.bringOwed(frame))) ctx.stageOnePending();
   // (the Fluid has its brush at hand all the time, and none of these steps: what its sliders ask for comes there too)
-  else if (frame.painting && !frame.movingTouch && !ctx.activeMovingTouch && !resized2D && !zooming && !shut && ctx.renderCount >= 6) ctx.bringSlides();
+  else if (frame.painting && !frame.movingTouch && !ctx.activeMovingTouch && !resized2D && !zooming && !shut && ctx.renderCount >= 6 && !ctx.bringSlides()) ctx.bringByHand();
   const filterName = useBilinear ? 'bilinear' : 'catmull';
   const effBloom = out.bloomActive ? bloomLevels : 0;
   const hypZoomGL = ctx.hypZoomGL;

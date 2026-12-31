@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deviceView } from '../src/device-profile.js';
 import { syncHyperbolicChild } from '../src/fluid-display-hyp-child.js';
-import { drawHypPicture, prepareDeepSlide } from '../src/fluid-display-hyp-shut.js';
+import { drawHypPicture, planHypPicture, prepareDeepSlide } from '../src/fluid-display-hyp-shut.js';
 import '../src/fluid-hyp-zoom-gl.js';   // (the window's flag)
 import { stepHypWindow } from '../src/fluid-gl-child-step.js';
 import { I3 } from '../src/gl-math.js';
@@ -45,7 +45,7 @@ function slide({ deep, taps, mAlphaR, frames = 20, flow = false, px = 0, shut = 
   for (let i = 0; i < frames; i++) {
     ctx.lastShut = { taps, open: 2 };
     stepHypWindow(ctx, null, { devNow, childDt: 1 / 60, tierNow: 0, mAlpha: mAlphaR, playOrPaint: false, velOnly: false, cuspsOn: false, cuspCount: 0, forceStep: false, dyeOnly: false, kIters: 10, childIters: 10, parts: 1 });
-    prepareDeepSlide(ctx, frame); drawHypPicture(ctx, frame, F); ctx.renderCount++; shown.push(ctx.lastHypEffBlend);
+    planHypPicture(ctx, frame, F); prepareDeepSlide(ctx, frame); drawHypPicture(ctx, frame, F); ctx.renderCount++; shown.push(ctx.lastHypEffBlend);
   }
   return { shown, stood: frames - steps, passes: ctx.lastFlowTaps, poses, asked };
 }
@@ -210,7 +210,8 @@ test('past 16 times a slide beside a zoom is exposed along the way of both, as t
       ensureShutFbos: () => true, shutSharpFbo: { ...attach, fbo: 1 }, shutTmpFbo: { ...attach, fbo: 2 }, flowTapsBuf: new Float32Array(96), flowLightBuf: new Float32Array(24), syncViewport() {}, domainSeq: 1, lastHypFlow: {}, multiscale: false, simTime: 0,
       readKnob: () => undefined, curShutScale: 1, renderCount: 0, inradiusCosh: 1, MAX_FOLD_STEPS: 8, passCount: 0, setVp() {}, setLastWritten() {}, carrier: () => attach, dyeFbo: { read: attach }, lastFlowTaps: null, cuspState: null, cuspGL: null, veil: { on: () => false },
     };
-    drawHypPicture(ctx, frame, { M, hypChildOn: false, shownDyeFbo: attach, linMipObjH: null, didMip: false, showCusps: false, wallCount: 0, drawVerts: 3, meshMode: 0, meshR: 0, meshYMax: H, mainOutFbo: null });
+    const F = { M, hypChildOn: false, shownDyeFbo: attach, linMipObjH: null, didMip: false, showCusps: false, wallCount: 0, drawVerts: 3, meshMode: 0, meshR: 0, meshYMax: H, mainOutFbo: null };
+    planHypPicture(ctx, frame, F); drawHypPicture(ctx, frame, F);
     return ctx.lastFlowTaps;
   };
   for (const chart of ['disc', 'klein', 'uhp', 'band']) for (const away of [0, 0.7, 'rim']) for (const z of [17, 90, 1000]) for (const zoom of [0.04, -0.03, 0.001]) {

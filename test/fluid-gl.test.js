@@ -694,9 +694,9 @@ test('classifies phone vs iPad/tablet vs desktop resolutions cleanly', () => {
   }
 });
 
-test('a late layout still prepares both H shutter outputs before the first gesture', async () => {
+test('a late layout still prepares the H shutter\'s outputs before the first gesture', async () => {
   // (the light of the two passes, and the picture that is shown. Since Wed 23 Dec 2026 in small pictures of their formats, and
-  //  not on the canvas: a picture that is held there while these are made would go)
+  //  not on the canvas: a picture that is held there while these are made would go. The display paints the first of the two alone since Wed 30 Dec 2026: what is drawn sharp is drawn from its places, fluid-display-hyp-uv.js)
   for (const [sig, w, h] of [['3333', 0, 0], ['*642', 44, 44], ['23i', 1524, 929]]) {
     const env = createMockWebGL2Env();
     try {
@@ -711,7 +711,7 @@ test('a late layout still prepares both H shutter outputs before the first gestu
       Object.assign(overlayCanvas, { width: w, height: h });
       await shaderCompile.whenIdle();
       const outputs = () => watch.take().flatMap(({ prog, into, clipped }) => (prog.uniforms.includes('uOpaqueRim') ? [['display', into, clipped]] : prog.uniforms.includes('uRadiusStep') ? [['flow', into, clipped]] : []));
-      assert.deepEqual(outputs(), [['display', String(gl.SRGB8_ALPHA8), true], ['display', String(gl.RGBA8), true], ['flow', String(gl.SRGB8_ALPHA8), true], ['flow', String(gl.RGBA8), true]], sig);
+      assert.deepEqual(outputs(), [['display', String(gl.SRGB8_ALPHA8), true], ['flow', String(gl.SRGB8_ALPHA8), true], ['flow', String(gl.RGBA8), true]], sig);
       const opts = { W: 1524, H: 929, dpr: 2, chart: 'disc', picToDom: picToDomMatrix(m, dom) };
       assert.ok(f.render(opts));
       assert.ok(f.render(opts));
@@ -1008,10 +1008,10 @@ test('batchSplat, fusePasses, and fastDisplay cut FBO passes and cache static hy
 
     drawVerts.length = 0;
     f.render({ W: 800, H: 600, dpr: 2, chart: 'uhp', picToDom: p2d, dark: false });
-    assert.deepEqual(drawVerts, [3, 3, 6]); // frame 1 of UHP upgrades dyeRes 512 -> 1024 (2 remap draws) + UHP quad
+    assert.deepEqual(drawVerts, [3, 3, 6, 6]); // frame 1 of UHP upgrades dyeRes 512 -> 1024 (2 remap draws) + bake UHP displayUvFbo + cached UHP quad
     drawVerts.length = 0;
     f.render({ W: 800, H: 600, dpr: 2, chart: 'uhp', picToDom: p2d, dark: false });
-    assert.deepEqual(drawVerts, [6, 6]); // frame 2: bake UHP displayUvFbo + cached UHP quad
+    assert.deepEqual(drawVerts, [6]); // frame 2: cached UHP quad only
     drawVerts.length = 0;
     f.render({ W: 800, H: 600, dpr: 2, chart: 'uhp', picToDom: p2d, dark: false });
     assert.deepEqual(drawVerts, [6]); // frame 3: cached UHP bounding quad only

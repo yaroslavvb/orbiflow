@@ -6,6 +6,7 @@
 
 import { drawFirst, nameOfTexts, turnsOf } from './first-draw.js';
 import { bindInkBlock } from './fluid-gl-ink.js';
+import { keepsPlaces } from './fluid-gl-first.js';
 
 const bytes = (gl, internal = gl.RGBA8) => ({ internal, format: gl.RGBA, type: gl.UNSIGNED_BYTE });
 const OVER = ['ONE', 'ONE_MINUS_SRC_ALPHA'];
@@ -23,10 +24,12 @@ const WAYS = {
   // the sparks' layer, faded and drawn in
   fade: ({ dyeFmt }) => ({ into: dyeFmt, blend: ['ZERO', 'CONSTANT_COLOR'] }),
   points: ({ gl, dyeFmt }) => ({ into: dyeFmt, blend: ['ONE', 'ONE'], max: gl.MAX !== undefined }),
-  // the places kept for a picture that stands; and with the cusps' beside them, on a piece that has any and while they are shown
-  uv: ({ displayUvFmt }) => ({ into: displayUvFmt || undefined }),
+  // the places kept for a sharp picture; and with the cusps' beside them, on a piece that has any. Such a one asks for the plain kind at the lowest level alone, where its cusps are shown no more (`rare`, fluid-gl-compile.js); a card in its line makes it with the first picture all the same
+  uv: (ctx, piece) => ({ into: piece?.cusps?.length && ctx.displayUvCuspFmt && ctx.sparesFirst?.() ? undefined : ctx.displayUvFmt || undefined }),
   uvCusps: ({ displayUvCuspFmt }, piece) => ({ into: (piece?.cusps?.length && displayUvCuspFmt) || undefined }),
   partner: ({ displayUvFmt, lutFmt }) => ({ into: displayUvFmt || lutFmt }),
+  // a sharp picture of the hyperbolic plane that is folded straight into the one that is shown: of a piece whose places are not kept
+  straight: (ctx, piece) => ({ into: keepsPlaces(ctx, piece) ? undefined : bytes(ctx.gl) }),
   // the faces of the ball's cubes, one, three or six to a pass (the film's: the ball's own programs say it with their batch)
   faces1: ({ dyeFmt }) => ({ into: dyeFmt }), faces3: ({ dyeFmt }) => ({ into: Array(3).fill(dyeFmt) }), faces6: ({ dyeFmt }) => ({ into: Array(6).fill(dyeFmt) }),
   scalars1: ({ scalarFmt }) => ({ into: scalarFmt }), scalars3: ({ scalarFmt }) => ({ into: Array(3).fill(scalarFmt) }), scalars6: ({ scalarFmt }) => ({ into: Array(6).fill(scalarFmt) }),
@@ -43,15 +46,16 @@ const WAYS = {
 /**
  * The first draws of a batch of programs, for compileBatchAsync (its `firstDraws`). specs: what the batch was begun with. piece:
  * the piece of surface they are for. running: a picture moves meanwhile (first-draw.js, turnsOf). ways: 'into', or a part of it, or 'moved' (fluid-gl-compile.js, SPECS).
+ * Those that were made stand on the program (`drawn`), and with `ways` of 'rare' only what is left of them is given.
  */
 export const firstDrawsOf = (ctx, specs, { piece = null, running = false, ways = 'into' } = {}) => (idx, made) => {
   const [vs, fs, opts] = specs[idx], out = [];
   for (const name of opts?.[ways] ? opts[ways].split(' ') : []) {
     const way = WAYS[name](ctx, piece, made);
-    if (way.into === undefined) continue;
+    if (way.into === undefined || (ways === 'rare' && made.drawn?.has(name))) continue;
     out.push({
       weight: vs.length + fs.length, running, key: nameOfTexts(vs, fs) + name + (way.into ? '' : ' bare'),
-      draw() { way.before?.(); drawFirst(ctx.gl, ctx.emptyVao, made, way); },
+      draw() { way.before?.(); drawFirst(ctx.gl, ctx.emptyVao, made, way); (made.drawn ??= new Set()).add(name); },
     });
   }
   return out;

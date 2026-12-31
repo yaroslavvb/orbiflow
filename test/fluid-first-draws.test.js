@@ -21,6 +21,7 @@ import { buildSphereMrtShader } from '../src/fluid-sphere-shaders.js';
 import { LUT_SPECS } from '../src/sphere-chart.js';
 import { PEIRCE_ID, LEE_ID } from '../src/chart-ids.js';
 import { shaderCompile } from '../src/shader-compile.js';
+import { firstDrawsOf } from '../src/fluid-gl-warm.js';
 import { cutsOf, doCut, makeModel, parseSignature, refresh, setLen, setTw } from '../src/model.js';
 import { chartGeom } from '../src/chart.js';
 import { tcSigOf } from '../src/fluid-domain.js';
@@ -68,9 +69,9 @@ const FILM = Object.fromEntries(Object.entries(TURN_PROGRAMS).map(([name, [, fs]
 
 /**
  * The page's loop on a stand-in card, in the page's way (asyncCompile). khr: whether the card says when a program is linked; card: its name; refuses: it links
- * none, or none whose name this matches; phone: it is a phone's. While `at.slow` it is at each program that is begun, and is through with none.
+ * none, or none whose name this matches; floats: it draws into pictures of 32-bit floats; phone: it is a phone's. While `at.slow` it is at each program that is begun, and is through with none.
  */
-function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false } = {}) {
+function visit({ khr = true, card = 'Apple M4', refuses = false, floats = true, phone = false } = {}) {
   if (phone) globalThis.screen = { width: 412, height: 915 };
   let frame = 0, inFrame = false, onto = null, corners = null, painted = 0;
   // (what the page has up: its print, whether the pattern is in sight, or a figure of the Surface waits for it, and what the loop has told it of the picture that stood before)
@@ -89,7 +90,12 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false }
   });
   const query = gl.getProgramParameter, asked = { links: 0, targets: 0, made: 0 }, status = gl.checkFramebufferStatus, make = gl.createFramebuffer;
   gl.getProgramParameter = (p, key) => { if (key === 0x91B1) return !p.isSlow || !at.slow; if (key === gl.LINK_STATUS) { asked.links++; if (refuses === true || (refuses && refuses.test(p.tag))) return false; } return query(p, key); };
-  gl.checkFramebufferStatus = (...a) => { asked.targets++; return status(...a); };
+  gl.checkFramebufferStatus = (...a) => { asked.targets++; return floats || ![gl.RG32F, gl.RGBA32F].includes(kinds.get(laidOn.get(onto))) ? status(...a) : gl.FRAMEBUFFER_UNSUPPORTED; };
+  const kinds = new Map(), laidOn = new Map(), bind = gl.bindTexture, fill = gl.texImage2D, lay = gl.framebufferTexture2D;
+  let filled = null;
+  gl.bindTexture = (target, tex) => { filled = tex; bind(target, tex); };
+  gl.texImage2D = (...a) => { kinds.set(filled, a[2]); fill(...a); };
+  gl.framebufferTexture2D = (...a) => { if (a[1] === gl.COLOR_ATTACHMENT0) laidOn.set(onto, a[3]); lay(...a); };
   gl.createFramebuffer = (...a) => { asked.made++; return make(...a); };
   const link = gl.linkProgram, linked = [];
   gl.linkProgram = (p) => { p.isSlow = at.slow; linked.push(p.tag); return link(p); };
@@ -149,7 +155,7 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false }
     /** The same piece in another chart. */
     turnTo(chart) { at.chart = chart; at.riemann = chart === 'riemann' ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : null; },
     /** n frames, and what each asked of the card: draws on the canvas, programs begun, links and targets asked after, targets made, first draws, and passes astray (watchViewports). `move`: the hand's step in each. */
-    frames(n, { move = false, playing = false, zoom = null } = {}) {
+    frames(n, { move = false, playing = false, painting = false, zoom = null } = {}) {
       const out = [];
       watch.take();
       for (let i = 0; i < n; i++) {
@@ -161,7 +167,7 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false }
           if (at.riemann) at.riemann = mul3(STEP.S, at.riemann);
           else { at.model.st.view = mul3(STEP[at.model.kind], at.model.st.view); refresh(at.model); }
         }
-        const drew = loop.stepAndRender(1 / 60, pace, move ? { movingTouch: !playing, playing } : null);
+        const drew = loop.stepAndRender(1 / 60, pace, move ? { movingTouch: !playing, playing } : painting ? { painting } : null);
         inFrame = false;
         out.push({ drew, painted, begun: events.programsCompiled - was, links: asked.links, targets: asked.targets, made: asked.made, byTable, linked: linked.splice(0), first: watch.take(), astray: astray.splice(0) });
       }
@@ -224,6 +230,210 @@ for (const khr of [true, false]) {
     }
   });
 }
+
+/** What the pictures are drawn with from here on, each program with the kind of picture it paints; but not what is drawn ahead of them, in a corner of one pixel. */
+function watchUse(gl) {
+  const used = new Set(), formats = new Map(), targets = new Map(), over = (name, tell) => { const was = gl[name]; gl[name] = (...a) => { tell(...a); return was(...a); }; };
+  let prog = null, tex = null, fbo = null, clipped = false, isOne = false;
+  over('useProgram', (p) => { prog = p; }); over('bindTexture', (_target, t) => { tex = t; }); over('texImage2D', (_target, _level, internal) => { formats.set(tex, internal); });
+  over('bindFramebuffer', (_target, f) => { fbo = f; }); over('framebufferTexture2D', (_target, at, _kind, t) => { if (at === gl.COLOR_ATTACHMENT0) targets.set(fbo, t); });
+  over('scissor', (_x, _y, w, h) => { isOne = w === 1 && h === 1; });
+  over('enable', (what) => { if (what === gl.SCISSOR_TEST) clipped = true; }); over('disable', (what) => { if (what === gl.SCISSOR_TEST) clipped = false; });
+  over('drawArrays', () => { if (!(clipped && isOne)) used.add(whatOf(prog, fbo ? formats.get(targets.get(fbo)) : 'canvas')); });
+  return used;
+}
+/** A program and a kind of picture in words: by its text's name, or by what it is told first. */
+const whatOf = (prog, into) => `${prog.tag === 'unknown' ? prog.uniforms.slice(0, 4).join(' ') : prog.tag} into ${into}`;
+
+// (Wed 30 Dec 2026: ten first visits from iPhones in seven days, each with a second and more before its first picture. The list went by the kind of the piece alone. Before that day this said, of the Jets of ∗642 with an offset: CURL_FS, SYNC_VEL_FS, the hand's table in two kinds of picture and its pull;
+//  of 23∞ the places of a surface without cusps; of ∗238c, which keeps no places, the two dearest programs of all)
+test('the first picture waits for nothing that it is not drawn with: what is drawn with ahead of it is at work in that very picture, or within the second after it, in the Jets and in the Fluid, on every kind of piece and chart, whatever the assignment', async () => {
+  const views = [...PICTURES.filter(([sig]) => makeModel(parseSignature(sig)).kind !== 'S'), ['*642', 'disc', { tc: 't2.0.0.1' }], ['3333', 'disc', { tc: 't3.1.0.0' }], ['3333', 'disc', { tc: 'c3.1.1.1' }], ['632', 'plane', { tc: 't6.1.2' }], ['*238c', 'disc'], ['222f', 'disc'], ['ff', 'ring'], ['*642', 'disc', { tc: 't2.r0.r0.r0' }], ['*442', 'plane', { tc: 'c2.1.0.0_t2.r0.0.0' }]], said = [];
+  for (const print of ['jets', 'fluid']) for (const [sig, chart, opts] of views) {
+    const v = visit(), used = watchUse(v.gl), isTurned = /r0/.test(opts?.tc) && print === 'jets';
+    v.gl.LINEAR_MIPMAP_LINEAR = 0x2703;                                             // (the light of the ink has coarser copies: fluid-display-mip.js)
+    try {
+      v.at.print = print;
+      await v.open(sig, chart, { ...opts, load: true });
+      const ahead = v.ahead().map(({ prog, into }) => whatOf(prog, into));
+      v.frames(1);
+      const now = ahead.filter((what) => !used.has(what));
+      v.frames(40);
+      // (what only a motion is drawn with, or what brings the fluid over to another piece or grid, is ahead of it on a card like this one, that is known to link beside its line: ofMotion. Of a time reversal the first step asks for the whole film, and the solve waits for it. And a cusp's own fluid is pushed by jets alone, and in the Fluid the sparks fly from under a finger, which may be down as the picture comes)
+      const never = ahead.filter((what) => !used.has(what) && !/^(FLOW_|chart |REMAP_FS|SYNC_DYE_FS|DISPLAY_(E|H_FAST)_FS into 35907)/.test(what) && !(isTurned && /^film |uFoldSim uHasFoldSim/.test(what)) && !(print === 'fluid' && /uYRange|^uState |uSpark| $/.test(what.split(' into ')[0] + (/^ into/.test(what) ? ' ' : ''))));
+      said.push([`${sig} in ${chart} ${opts?.tc || ''}, ${print}`, never, ahead.length > 15 && now.length < ahead.length && v.loop.stats().sparks.on]);
+    } finally { v.restore(); }
+  }
+  assert.deepEqual(said, said.map(([name]) => [name, [], true]));
+});
+
+test('the hand on the flow has its programs behind the first picture, keeps the flow from the first step on all the same, and pulls when the part of the period has gone by, no later', async () => {
+  for (const [sig, chart, tc] of [['*642', 'disc', 't2.0.0.1'], ['3333', 'disc', 't3.1.0.0'], ['*642', 'disc', 'c2.0.0.1_t2.0.0.1'], ['632', 'plane', 't6.1.2'], ['3333', 'disc', 'c3.1.1.1']]) {
+    const v = visit(), name = `${sig} under ${tc}`, hand = () => v.loop.holdStats();
+    try {
+      await v.open(sig, chart, { tc, load: true });
+      const isTime = /t\d/.test(tc), early = v.ahead().map(({ prog, into }) => whatOf(prog, into)).filter((what) => /^(SYNC_VEL_FS|uFoldSim uHasFoldSim|uVelocity uFoldSim uLut0)/.test(what));
+      if (isTime) assert.deepEqual(early, [], `${name}: nothing of it is waited for`);
+      // (with a hand at a list nothing comes unasked: each is asked for by a step)
+      v.at.near = 'else';
+      const { list, part } = v.loop.getDomain().tc.hold, soonest = part * Math.min(...list.map(({ parts }) => parts));
+      v.frames(1);
+      assert.equal(hand().kept, isTime ? 1 : 0, `${name}: a picture of the flow is kept in the first step`);
+      for (let i = 0; i < 600 && !hand().pulls; i++) holds(`${name}, picture ${i}`, v.frames(1), { still: true, window: true });
+      // (a step, and what a picture may be behind its beat)
+      assert.ok(hand().pulls > 0 && hand().clock <= soonest + (isTime ? 0.06 : 0.2), `${name}: it pulls at ${hand().clock.toFixed(3)} s, and may at ${soonest.toFixed(3)}`);
+    } finally { v.restore(); }
+  }
+});
+
+// (each such picture was folded by displayHFastP straight into the one that is shown until Wed 30 Dec 2026, for which alone an M4 that was new to it built that program a second time, in 0.14 s)
+test('a sharp picture of the hyperbolic plane is drawn from its places, also where it goes: at a step too short to be seen, and as it comes to rest; and the meter is told of one moment. A piece whose places are not kept is folded straight', async () => {
+  const straight = 'DISPLAY_H_FAST_FS into 32856', shutter = 'DISPLAY_H_FAST_FS into 35907', places = /^BAKE_DISPLAY_UV_FS into /;
+  for (const [sig, chart, opts] of [['*642', 'disc'], ['732', 'klein'], ['3333', 'band'], ['23∞', 'uhp'], ['*23∞', 'disc'], ['222f', 'disc'], ['ff', 'ring'], ['*642', 'disc', { tc: 'c2.0.0.1_t2.0.0.1' }], ['*238c', 'disc']]) {
+    const isStraight = sig === '*238c', name = `${sig} in ${chart} ${opts?.tc || ''}`, is = STEP.H;
+    const v = visit(), used = watchUse(v.gl), taps = () => v.loop.stats().flowTaps;
+    try {
+      await v.open(sig, chart, { ...opts, load: true });
+      v.frames(3);
+      STEP.H = [Math.cosh(1e-4), 0, Math.sinh(1e-4), 0, 1, 0, Math.sinh(1e-4), 0, Math.cosh(1e-4)];
+      used.clear(); v.frames(4, { move: true });
+      assert.deepEqual([[...used].some((what) => places.test(what)), used.has(straight), used.has(shutter), taps()?.effective ?? 1], [!isStraight, isStraight, false, 1], `${name}, a step of a tenth of a pixel`);
+      STEP.H = is;
+      used.clear(); v.frames(4, { move: true });
+      assert.deepEqual([used.has(shutter), used.has(straight), taps().effective > 1], [true, false, true], `${name}: under a hand it is exposed`);
+      used.clear(); v.frames(2);
+      assert.deepEqual([used.has(straight), taps() ?? null], [isStraight, null], `${name}, as it comes to rest`);
+    } finally { STEP.H = is; v.restore(); }
+  }
+});
+
+test('a card that cannot draw into pictures of 32-bit floats keeps no places: there a sharp picture is folded straight, as it was, and has its program before it comes', async () => {
+  for (const [sig, chart, opts] of [['*642', 'disc'], ['23∞', 'uhp'], ['*642', 'disc', { tc: 't2.0.0.1' }]]) {
+    const v = visit({ floats: false }), used = watchUse(v.gl), name = `${sig} in ${chart} ${opts?.tc || ''}`, straight = 'DISPLAY_H_FAST_FS into 32856', places = /^(BAKE_DISPLAY_UV_FS|DISPLAY_CACHED_H_FS) into /;
+    try {
+      await v.open(sig, chart, { ...opts, load: true });
+      const ahead = v.ahead().map(({ prog, into }) => whatOf(prog, into));
+      holds(name, v.frames(6), { still: true, window: true });
+      holds(name + ' under a hand', v.frames(6, { move: true }), { window: true });
+      holds(name + ' at rest again', v.frames(6), { still: true, window: true });
+      assert.deepEqual([ahead.includes(straight), used.has(straight), [...ahead, ...used].filter((what) => places.test(what))], [true, true, []], name);
+    } finally { v.restore(); }
+  }
+});
+
+test('another surface, or another print, that has a use for what no first picture before it had finds that made, and drawn with: ∗238c after ∗642, a surface without cusps after one with, the Fluid\'s swirl after the Jets', async () => {
+  for (const [first, ...then] of [[['*642', 'disc'], ['*238c', 'disc'], ['3333', 'disc']], [['*238c', 'disc'], ['*642', 'disc'], ['23∞', 'disc']], [['23∞', 'disc'], ['3333', 'disc'], ['*238c', 'disc']], [['632', 'plane'], ['*238c', 'disc'], ['*642', 'disc']], [['23∞', 'uhp'], ['632', 'plane'], ['3333', 'disc']]]) {
+    const v = visit();
+    try {
+      await v.open(...first, { load: true });
+      holds(`${first[0]} first`, v.frames(3), { still: true });
+      for (const [sig, chart] of then) {
+        await v.open(sig, chart);
+        holds(`${sig} after ${first[0]}`, v.frames(6), { still: true, window: true });
+        holds(`${sig} after ${first[0]} under a hand`, v.frames(6, { move: true }), { window: true });
+      }
+    } finally { v.restore(); }
+  }
+  for (const [sig, chart] of [['*642', 'disc'], ['442', 'plane']]) for (const [from, to] of [['jets', 'fluid'], ['fluid', 'jets']]) {
+    const v = visit(), used = watchUse(v.gl), name = `${sig}, ${from} to ${to}`;
+    try {
+      v.at.print = from;
+      await v.open(sig, chart, { load: true });
+      v.frames(4);
+      v.put({ print: to });
+      holds(name + ', at once', v.frames(2), { still: true, window: true });
+      await shaderCompile.whenIdle();
+      const after = []; for (let i = 0; i < 12; i++) { after.push(...v.frames(4)); await shaderCompile.whenIdle(); }
+      holds(name, after, { still: true, window: true });
+      assert.equal([...used].some((what) => what.startsWith('CURL_FS')), true, `${name}: its swirl`);
+    } finally { v.restore(); }
+  }
+});
+
+// (Wed 30 Dec 2026, found by a reader before it went out. The programs were all there, so the engine called itself ready, and stepped the piece on the walls and the grids of the one before: what the far part of the pressure keeps of its piece was wrong for as long as that was up)
+test('a piece that waits for first draws alone is not stepped before it is laid out, and what stood before stands until then: ∗238c after another', async () => {
+  for (const [first, then] of [['*642', '*238c'], ['23∞', '*238c'], ['3333', '*238c']]) {
+    const v = visit(), name = `${then} after ${first}`, steps = () => v.loop.stats().stepCount;
+    try {
+      await v.open(first, 'disc', { load: true });
+      v.frames(3);
+      const was = steps();
+      v.put({ sig: then, chart: 'disc' });
+      assert.deepEqual([v.frames(4).map(({ drew, painted }) => [drew, painted]), steps() - was], [Array(4).fill([false, 0]), 0], `${name}: no step and no picture`);
+      assert.equal(v.loop.gl.isShadersReady(), false, `${name}: it is not ready`);
+      await shaderCompile.whenIdle();
+      holds(name, v.frames(6), { still: true, window: true });
+      assert.ok(steps() > was, `${name}: it runs then`);
+    } finally { v.restore(); }
+  }
+});
+
+// (for an evening, Wed 30 Dec 2026, the Jets stood until the swirl was made, and the splats that the Fluid begins with were let go of when it was laid out then: another picture than at a later press, half as bright again)
+test('the Fluid pressed out of the Jets is there in the next picture, with all the ink that it begins with, and has its swirl some pictures on', async () => {
+  for (const [sig, chart] of [['*642', 'disc'], ['23∞', 'uhp'], ['442', 'plane']]) {
+    const v = visit(), used = watchUse(v.gl), name = `${sig} in ${chart}`, isTurned = () => [...used].some((what) => what.startsWith('CURL_FS')), laid = [];
+    try {
+      await v.open(sig, chart, { load: true });
+      v.frames(3);
+      const early = v.ahead().some(({ prog }) => prog.tag === 'CURL_FS');
+      for (const at of ['at once', 'a second time']) {
+        used.clear();
+        v.put({ print: 'fluid' });
+        const [one] = v.frames(1);
+        holds(`${name}, ${at}`, [one], { still: true, window: true });
+        assert.ok(!one.linked.includes('CURL_FS'), `${name}, ${at}: that picture does not stand behind its link`);
+        laid.push([isTurned(), v.loop.stats().ink.listed]);
+        for (let i = 0; i < 12; i++) { v.frames(6); await shaderCompile.whenIdle(); }
+        assert.ok(isTurned(), `${name}, ${at}: its swirl`);
+        v.put({ print: 'jets' });
+        v.frames(6);
+      }
+      const [, [, ink]] = laid;
+      assert.ok(ink > 0, name);
+      assert.deepEqual([early, laid], [false, [[false, ink], [true, ink]]], name);
+    } finally { v.restore(); }
+  }
+});
+
+test('a surface without cusps after one with is there in the next picture: its places go where the others went, until the program that finds them has been drawn with into a picture of their own kind', async () => {
+  for (const [sig, chart] of [['23∞', 'disc'], ['*23∞', 'uhp']]) {
+    const v = visit(), used = watchUse(v.gl), name = `3333 after ${sig} in ${chart}`, into = () => ['RGBA32F', 'RG32F'].filter((kind) => used.has(`BAKE_DISPLAY_UV_FS into ${v.gl[kind]}`));
+    try {
+      await v.open(sig, chart, { load: true });
+      v.frames(3);
+      used.clear();
+      v.put({ sig: '3333', chart });
+      const [one] = v.frames(1);
+      holds(name, [one], { still: true, window: true });
+      assert.deepEqual([into(), one.first.filter(({ prog }) => prog.tag === 'BAKE_DISPLAY_UV_FS')], [['RGBA32F'], []], name);
+      for (let i = 0; i < 30; i++) { holds(name, v.frames(4), { still: true, window: true }); await shaderCompile.whenIdle(); }
+      used.clear();
+      v.frames(1, { move: true }); v.frames(2);
+      assert.deepEqual(into(), ['RG32F'], `${name}, later`);
+    } finally { v.restore(); }
+  }
+});
+
+test('on a card in its line, where all that comes behind the first picture would hold the ones after it, the places of a piece with cusps have both their kinds with it', () => {
+  const draws = (sparesFirst, piece) => firstDrawsOf({ gl: {}, displayUvFmt: 'plain', displayUvCuspFmt: 'wide', sparesFirst: () => sparesFirst }, [['', '', { into: 'uv uvCusps' }]], { piece })(0, null).length;
+  assert.deepEqual([[true, { cusps: [1] }], [false, { cusps: [1] }], [true, { cusps: [] }], [false, null]].map((of) => draws(...of)), [1, 2, 1, 1]);
+});
+
+// (its brush is at hand all the time, so it has none of the steps by which the others get what is left: fluid-gl-render.js, finishTwoDRender)
+test('the Fluid has what gives a flow its symmetries again after a slider once the scissors are on, and not before', async () => {
+  for (const [sig, chart] of [['*642', 'disc'], ['23∞', 'uhp'], ['632', 'plane']]) {
+    const v = visit(), name = `${sig} in ${chart}`, isOfIt = ({ prog }) => prog.tag === 'SYNC_VEL_FS';
+    try {
+      v.at.print = 'fluid';
+      await v.open(sig, chart, { load: true });
+      const early = v.ahead().some(isOfIt) || v.frames(90, { painting: true }).some(({ first }) => first.some(isOfIt));
+      v.at.near = 'sliders';
+      const rows = v.frames(60, { painting: true });
+      assert.deepEqual([early, rows.some(({ first }) => first.some(isOfIt))], [false, true], name);
+      holds(name, rows, { still: true, window: true });
+    } finally { v.restore(); }
+  }
+});
 
 // (Mon 28 Dec 2026, QUEUE.md, item 50. A first draw takes as long as what the card has to build for it. Of the 1.6 s of the four programs that a visit opens with on the hyperbolic plane, on an M4 that had never
 // seen them, one second went into the moments of an exposure that another program makes, the eddies of a second scale that the page does not have, and a way to read light of which the card has no need)
