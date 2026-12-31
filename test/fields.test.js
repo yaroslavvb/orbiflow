@@ -96,12 +96,14 @@ test('every texel beside one of the piece knows its home, in a sharp corner too'
 });
 
 test('a center that costs nothing sends its waves itself, one whose turn costs time alone is a spiral, and about any other each copy has a place of its own', () => {
-  const of = (sig, law) => { const { model, base, tc } = on(sig, law), P = fieldPiece(base, tc), sources = sourcesOf(model, base, P); return { P, sources, stirs: stirsOf(P, sources, { wave: 0.4 * P.size, colorOf: () => 0 }) }; };
-  for (const [sig, law] of VIEWS) {
+  let bySide = false;
+  const of = (sig, law) => { const { model, base, tc } = on(sig, law), P = fieldPiece(base, tc), sources = sourcesOf(model, base, P); return { P, sources, stirs: stirsOf(P, sources, { wave: 0.4 * P.size, colorOf: () => 0, bySide }) }; };
+  // (`bySide`: for the Pool, where copies that are turned over are another's too)
+  for (const [sig, law] of VIEWS) for (bySide of [true, false]) {
     const { P, sources, stirs } = of(sig, law);
     assert.equal(stirs.length, sources.length);
     sources.forEach((s, i) => {
-      const [first, ...others] = s.around, isMixed = others.some((k) => k.f !== first.f || k.r !== first.r || k.p.some((x, c) => x !== first.p[c])), far = farOf(P.kind, s.x, stirs[i].x), z = placeOf(P.kind, stirs[i].x);
+      const [first, ...others] = s.around, isMixed = others.some((k) => (bySide && k.f !== first.f) || k.r !== first.r || k.p.some((x, c) => x !== first.p[c])), far = farOf(P.kind, s.x, stirs[i].x), z = placeOf(P.kind, stirs[i].x);
       if (!isMixed && !s.isCore) assert.ok(far < 1e-6 && !stirs[i].arms, `${names([sig, law])}: ${s.kind} ${s.order} sends rings`);
       else if (!isMixed && !s.tip) assert.ok(stirs[i].arms !== 0 || far > 0, `${names([sig, law])}: ${s.kind} ${s.order} turns`);
       else if (!s.tip) assert.ok(far > 1e-3 * P.size && far < 0.5 * P.size, `${names([sig, law])}: about ${s.kind} ${s.order} the place lies beside it (${far})`);

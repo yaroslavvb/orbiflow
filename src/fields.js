@@ -99,10 +99,9 @@ export const EQUATIONS = [
       // (22 texels to a wave at the piece's farthest corner; and down to 16 where that is too much work, on a surface of many handles: in the middle of its piece they are two and three times as many. On a small piece, a wallpaper's, up to 44: the
       // light goes by how the water bends, and with fewer a line had a fine step where it crosses a wall, by which the tiles could be read from near)
       const fine = texelFor(P, wave, 22, unit.most), dx = Math.max(texelFor(P, wave, 44, unit.most), fine * clamp(Math.cbrt(work(fine) / WATER), 0.5, 1.4)), way = wayOf(dx), held = (LEVEL * TAU * way / wave) ** 2, turn = Math.acos(1 - 0.5 * ((TAU * way / wave) ** 2 + held)), lost = Math.exp(-way / (3.5 * wave)), wide = 0.22 * wave;
-      const stirs = stirsOf(P, sources, { wave, colorOf: () => 0 }), kinds = stirs.length;
+      const stirs = stirsOf(P, sources, { wave, colorOf: () => 0, bySide: true }), kinds = stirs.length;
       // (each source a part of the period after the one before, so that the light never goes out everywhere at once; without a law of colors each has a color of its own, and a color that has none the first's, later)
-      // (and where the surface has two sides each color has the next center as well: one about which eight mirrors meet has nearly the same waves on both, and those of its color alone were nothing along a mirror that costs half a period)
-      const many = Math.max(K, kinds), list = P.n > 1 ? stirs.map((s) => ({ ...s, late: (s.f % 3) / 3 })) : Array.from({ length: many * P.sides }, (_, i) => { const color = (i + Math.floor(i / many)) % K; return { ...stirs[i % kinds], color, late: (color % 3) / 3 }; });
+      const list = P.n > 1 ? stirs.map((s) => ({ ...s, late: (s.f % 3) / 3 })) : Array.from({ length: Math.max(K, kinds) }, (_, i) => ({ ...stirs[i % kinds], color: i % K, late: (i % 3) / 3 }));
       return {
         wave, dx, dt: 1, ways, sides, tiles: K, extra: [shape, 0], forms: Math.ceil((17.5 * wave) / way), lives: 0, rounds: TAU / turn,
         num: numbersOf([[lost * Math.cos(turn), -lost * Math.sin(turn), lost * lost * Math.cos(2 * turn), -lost * lost * Math.sin(2 * turn)], [(way / dx) ** 2, 0.00625, (1.42 * way * way) / (wide * wide), 0.25], [held]]),
@@ -246,7 +245,7 @@ export const crestAt = (set, value) => ({ every: set.period, at: set.period * ((
 
 const toLight = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), fromLight = (v) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055), meanOf = (list) => fromLight(list.reduce((s, v) => s + toLight(Math.min(1, v)), 0) / list.length);
 /** How strong each color's light is in the mean, by the look: 0 the Rings, 2 the Storm's colors, 3 the Quantum's inks, 4 the Nets (field-look.js, mixed), and by the theme: with one field to a color, and with more. As the mean of their pictures has it, over a piece and a period. */
-const MUCH = { dark: { 0: [0.21, 0.35], 2: [0.27, 0.27], 3: [0.26, 0.26], 4: [0.21, 0.265] }, light: { 0: [0.12, 0.24], 2: [0.16, 0.16], 3: [0.105, 0.105], 4: [0.095, 0.15] } };
+const MUCH = { dark: { 0: [0.21, 0.35], 2: [0.27, 0.27], 3: [0.26, 0.26], 4: [0.21, 0.265] }, light: { 0: [0.12, 0.21], 2: [0.16, 0.2], 3: [0.105, 0.2], 4: [0.095, 0.16] } };
 const BACK = { dark: [0.030, 0.035, 0.050], light: [0.975, 0.970, 0.955] };
 /** The picture of a set in the mean, over all of a period and all of its inks: what a place shows where the copies are smaller than its pixels. */
 export function evenTone({ look, inks, K, extra, seen = 1 }, dark) {

@@ -113,6 +113,8 @@ section('his note of Sat 12 Dec 2026, 19:50, in Unfold on the laptop ("the slide
     for (const id of ['equation-range', 'fshape-range']) {
       const at = await middle(P, '#' + id);
       await P.mouse.move(at.x, at.y);
+      // (the list has given way to the slider before this one, and is whole again a moment after its last stroke: until then the fingers are over the picture)
+      await P.waitForFunction(([id, x, y]) => document.elementFromPoint(x, y)?.id === id, [id, at.x, at.y], { timeout: 4000 }).catch(() => null);
       for (const [end, dx] of [['hi', -100], ['lo', 100]]) {
         await wheel(P, dx, 0, 6); await P.waitForTimeout(260);
         const r = await val(P, id), look = await P.evaluate(() => window.orbiflow.fieldLook());

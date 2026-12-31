@@ -29,8 +29,13 @@ async function lawOn(page, which) {
     const at = async (t) => {
       f.fields().seek(((t % T) + T) % T); await frame();
       const { w, data } = f.shot(), k = w / box.width, h = data.length / 4 / w;
-      // (a place by the nine pixels about it)
-      return ([x, y]) => { const c = [0, 0, 0], i0 = Math.round(x * k), j0 = Math.round(y * k); if (i0 < 2 || j0 < 2 || i0 > w - 3 || j0 > h - 3) return null; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (let e = 0; e < 3; e++) c[e] += data[4 * ((j0 + j) * w + i0 + i) + e] / 9; return c; };
+      // (a place by a square of three pixels a side about the place itself, and not about the pixel that is nearest to it: the lines of the Pool's light are a pixel or two wide, and half a pixel off is another picture)
+      return ([x, y]) => {
+        const c = [0, 0, 0], u = x * k - 0.5, v = y * k - 0.5, i0 = Math.floor(u), j0 = Math.floor(v), f = u - i0, g = v - j0;
+        if (i0 < 3 || j0 < 3 || i0 > w - 5 || j0 > h - 5) return null;
+        for (let j = -1; j <= 2; j++) for (let i = -1; i <= 2; i++) { const much = ((i < 0 ? 1 - f : i > 1 ? f : 1) * (j < 0 ? 1 - g : j > 1 ? g : 1)) / 9; for (let e = 0; e < 3; e++) c[e] += much * data[4 * ((j0 + j) * w + i0 + i) + e]; }
+        return c;
+      };
     };
     const BACK = [0.030, 0.035, 0.050], exchanged = (c) => {
       const s = c.map((v, e) => -Math.log(Math.max(0.004, (1 - v / 255) / (1 - BACK[e]))) / 1.5), [a, b] = inks, dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2], aa = dot(a, a), bb = dot(b, b), ab = dot(a, b), as = dot(a, s), bs = dot(b, s), D = aa * bb - ab * ab;
@@ -62,7 +67,7 @@ section('the Waves (his ask of Wed 30 Dec 2026, "differential equations that obe
     ]) {
       const { ctx, page } = await openBare(laptop, `${hash}&print=fields&eq=${eq}&marks=0&paused=1`), came = await formed(page), r = came ? await lawOn(page, which) : null, failed = await page.evaluate(() => window.orbiflow.fields().gl.failed);
       // (a Storm lives on, and here it stands: its film is told by the clock as long as it does)
-      ok(r && !failed && r.n > 1000 && r.kept < 9 && r.kept < 0.4 * r.still, `${eq}: ${what}`, r ? `(${r.kept.toFixed(1)} of 255 off, and ${r.still.toFixed(1)} from the same moment and colors, at ${r.n.toFixed(0)} places)` : `(${came ? 'the page gave no map of the generator' : 'it did not form'}${failed ? `; ${failed}` : ''})`);
+      ok(r && !failed && r.n > 1000 && r.kept < 3 && r.kept < 0.1 * r.still, `${eq}: ${what}`, r ? `(${r.kept.toFixed(1)} of 255 off, and ${r.still.toFixed(1)} from the same moment and colors, at ${r.n.toFixed(0)} places)` : `(${came ? 'the page gave no map of the generator' : 'it did not form'}${failed ? `; ${failed}` : ''})`);
       await ctx.close();
     }
   }
