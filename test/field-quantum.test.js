@@ -191,6 +191,18 @@ test('while they form, the picture shows what has been gathered so far, one in s
   for (const part of [0, 0.25, 0.5]) { while (Q.steps < part * Q.of) Q.run(0); assert.equal(Q.picture(), Q.at); for (const h of [1, 2]) assert.ok(Math.abs(energyOf(S, h).size - 1) < 0.06, `after ${Q.steps} of ${Q.of} steps`); }
 });
 
+test('states that go on from others, under a slider, are as good as ones that begin anew, after a small step and after a leap', () => {
+  for (const [sig, law] of [['632', ''], ['3333', 't3.1.1.1'], ['*442', 'c2.1.1.1']]) {
+    const { P, sources } = pieceOf(sig, law), K = law.startsWith('c') ? P.n : 1;
+    const make = (part, from = null) => { const wave = part * P.size, G = gridOf(P, quantumGrid(P, { wave, tiles: K })), Q = createStates(P, G, sources, { wave, tiles: K, from }); Q.run(1e6); Q.picture(); return { P, G, Q, K, k: (h) => ((h === 1 ? 1 : SECOND) * TAU) / wave }; };
+    const was = make(0.45), from = { at: was.Q.at, grid: was.G };
+    for (const [part, most] of [[0.47, 0.13], [0.225, 0.22], [0.8, 0.4]]) for (const h of [1, 2]) for (let c = 0; c < K; c++) {
+      const { beat, off } = energyOf(make(part, from), h, c);
+      assert.ok(off < most && Math.abs(beat - 1) < 0.09, `${sig} ${law}, from waves of 0.45 to ${part}, state ${h}: ${off.toFixed(3)} off one energy, ${beat.toFixed(3)} times the wave number asked for`);
+    }
+  }
+});
+
 test('up a cusp the waves stand in rings: alike all round it, brighter the higher, and as far from one another as each state asks', () => {
   for (const sig of ['23i', 'iii']) {
     const S = statesOf(sig), { P, sources } = S;

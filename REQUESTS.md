@@ -37322,3 +37322,40 @@ By principle: 0, the class; 8, first pictures; 10, the meters count alike.
 **Not tried**: his devices, and any iPhone.
 
 **Waiting for his look** · the iPad, first visit after the release: [the opening](https://yaroslavvb.github.io/orbiflow/).
+
+## Wed 30 Dec 2026, about 21:30, typed · "Come up with and implement another layer" · p-6d07219c-1230-2130 · The Waves: five differential equations whose films keep to the colors and the times of the symmetries · Hub #676
+
+> Come up with and implement another layer, maybe motivated by some animations in https://yaroslavvb.github.io/animated-groups-fable/, come up with an interesting one with some extra choices of layers using other differential equations. Differential equations that obey the color and time symmetries . Edit as another layer in addition to Jets. Maybe have Landa-Ginzburg or something. I basically want to play around with novel animations after specifying orbifolds/symmetries
+
+And at about 23:10, while it was being built:
+
+> also, I want to prioritize things which avoid getting hard tile bounds. So, for instance, the color symmetry: there is a swap of colors, so I don't actually need to see visually recognizable tiles, I want to avoid the visible boundary that defines fundamental domain
+
+**Class.** The first: every surface that has a fluid, under every assignment of "Time + Color" that it takes, in every chart, on the Surface and in Unfold; and every equation of a list that can grow. The second: every wall that changes something, a mirror above all, at every moment of the film, in every equation.
+
+**Built.** "Waves" stands under the Jets in the long list of layers (hold the Layers key). With it come three sliders: the equation, the size of its waves, and one number of its own. An address says them (`eq=`, `size=`, `shape=`).
+
+| | the equation | what is seen | its own slider |
+| --- | --- | --- | --- |
+| **Pool** | the wave equation, damped, stirred for ever at the centers | nets of colored light, as on the floor of a pool | Depth |
+| **Quantum** | Schrödinger: two standing waves of the surface, one that turns once in the period and one twice | a lace of five hues that goes round, or of the assignment's colors | Beat |
+| **Crystal** | Swift–Hohenberg, complex, a field for each color | enamel gems in gold, another ornament at every moment, and another crystal for every number | Another |
+| **Spirals** | Ginzburg–Landau | rings of light out of every center, and spirals where a turn costs time | Winding |
+| **Storm** | Ginzburg–Landau past where any wave is stable | weather in gold and blue, or in the assignment's colors; it never rests | Wildness |
+
+**How an equation keeps the law.** Each of them is one that a turn of the phase leaves as it is. So an offset of time is a turn, a reversal is the field turned over, and a color is a field of its own that a symmetry hands over to another. The field is worked out once, on the surface's own piece, whatever the assignment costs; every copy is told from it. It forms in 0.2 to 2 s, and from then on, but for the Storm, its film costs no more than one picture ([`src/fields.js`](src/fields.js)).
+
+**No tile is drawn.** The first pictures broke his second rule at every turn: a place had one color, so each copy was a tile. With a color in one wave's phase a mirror that swaps two of them is a dark line; and with a wave that is turned over where time turns round, every crest comes to such a mirror at once, and it blinks. So each color goes over the whole surface and passes through the others, and so do the waves of the copies that run backwards. Where a mirror swaps two colors they mix. A jigsaw of colors that he saw the first picture of was taken out again for this, and six inks that met in hairlines.
+
+**How it was checked.**
+
+- *The law, on the picture itself:* what a generator carries a place to shows what that place showed as much earlier as it costs, in the other color where it changes them, and backwards where time turns round. In each equation 1 to 4 of 255 off, where the same moment and colors are 19 to 81 off. And in every look, on the shaders' own text, under eleven kinds of assignment, by day and by night.
+- *Every surface of the catalog* on the mini's own card, each plain and under two assignments, all five equations: 2,150 fields. Each comes to stand and holds at its walls, and none is nothing, or of one phase, along a mirror that changes something.
+- *By eye:* some 200 views on the sheets of that night, seven charts, the globe, strips, rosettes, tubes, cusps and funnels, twelve times near, the Surface, a hand on the sliders, and films of six moments.
+- *What it costs:* 60 pictures a second in each equation at 2694 by 1559 on the mini.
+
+**What he may miss.** The Storm lives on by its own clock, so that an offset is told of the light it shows now, and a picture half a period on has gone on besides. A link of it opens as it has just formed. After the Crystal's size is slid the crystal is the one that grew out of the last, and a reload may bring another. Deep in a cusp the Pool's waves run out, where the grid has too few places for them.
+
+**Not tried.** His devices, Safari.
+
+**Waiting for his look** · the laptop: [the Pool on a surface of two handles](https://yaroslavvb.github.io/orbiflow/#k=oo&print=fields&tab=surface); [the Crystal on `∗442`, whose every mirror swaps the two colors](https://yaroslavvb.github.io/orbiflow/#k=*442&print=fields&eq=crystal&tc=c2.1.1.1); [the Quantum on `23∞`](https://yaroslavvb.github.io/orbiflow/#k=23i&print=fields&eq=quantum); [the Pool on `632` in two colors](https://yaroslavvb.github.io/orbiflow/#k=632&print=fields&tc=c2.1.0); [the Spirals on `333`, three colors and three times](https://yaroslavvb.github.io/orbiflow/#k=333&print=fields&eq=spirals&tc=c3.1.1_t3.1.1).

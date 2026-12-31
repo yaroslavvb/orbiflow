@@ -31,7 +31,7 @@ function kindsOf({ kinds, n }) {
   const rows = kinds.map(({ t, r, p }) => [[Math.cos(TAU * t), -Math.sin(TAU * t), r, n > 1 ? p[0] / n : 0], [0, 1, 2, 3].map((i) => (n > 1 ? p[i] ?? i : i)), [4, 5, 6, 7].map((i) => (n > 1 ? p[i] ?? i : i))]);
   return Object.assign((at) => rows[at[1]][at[0]], { size: [3, kinds.length] });
 }
-const LAWS = [['632', 't2.1.0'], ['333', 't3.1.1'], ['632', 'c2.1.0'], ['333', 'c3.1.1'], ['*442', 'c2.1.1.1'], ['*442', 't2.r0.r0.r0'], ['333', 'c3.1.1_t3.1.1'], ['22*', 't2.r0.0.0'], ['*', 'c2.1_t2.r0'], ['*442', 'c2.1.1.1_t2.r0.r0.r0'], ['2222', 'c4.2.0.2'], ['*442', '']];
+const LAWS = [['632', 't2.1.0'], ['333', 't3.1.1'], ['632', 'c2.1.0'], ['333', 'c3.1.1'], ['*442', 'c2.1.1.1'], ['*442', 't2.r0.r0.r0'], ['333', 'c3.1.1_t3.1.1'], ['22*', 't2.r0.0.0'], ['*', 'c2.1_t2.r0'], ['*442', 'c2.1.1.1_t2.r0.r0.r0'], ['2222', 'c4.2.0.2'], ['*333', 'p3.102.021.210'], ['*442', 'p4.1032.0213.0123_t2.0.1.0'], ['*442', '']];
 
 test('over a wall a state is what it is at home, later, in the colors and of the way that it has there', () => {
   // (the stir of the pool stands on every texel beside the piece too, and there by the processor's own reckoning, test/fields.test.js. A pass of the walls over it with only the piece's own left must bring it back)

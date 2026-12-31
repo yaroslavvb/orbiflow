@@ -118,7 +118,7 @@ const kindsAbout = (P, s) => [...new Set(circleAbout(P, s.x, 5e-4 * (P.kind === 
 
 /**
  * own[k]: is the texel worked out? unit[k]: how long the chart's unit is there. homeAt(k): { u, v, vi }, where it is at home, in texels from the first one's middle, and the kind of its copy; null off the plane. spans: the
- * ground line by line, from and to. horns. isCut: whether a funnel is cut short, by a mirror that every wave comes back from.
+ * ground line by line, from and to. horns. isOpenAt(a, b): has the piece no end that way out of its middle? A funnel is cut short there, by a mirror that every wave comes back from.
  * eyes: texels very near to a center, { k, about (the kinds of the copies that lie about it), rim }. The piece is a wedge there, a texel wide or less, and one reads itself from the other side of it, turned: so the film grew, by a fifth
  * a step at a cone of 5. What a state has there besides the part that the center does not turn is therefore told from a circle about it, `rim`, as a still field is told from its rim (Poisson): places as homeAt has them, each
  * for as much as `w`.
@@ -126,8 +126,12 @@ const kindsAbout = (P, s) => [...new Set(circleAbout(P, s.x, 5e-4 * (P.kind === 
 function groundOf(P, G, sources, wave) {
   const { w: W, h: H, x0, y0, dx, map } = G, n = W * H, { kind, strip, rim, mul, N } = P, own = new Uint8Array(n), unit = new Float64Array(n).fill(1), homes = new Map();
   const horns = kind === 'H' ? hornsOf(P, sources, wave, dx) : [], tips = horns.flatMap((h) => h.tips);
-  // (a funnel is followed until the second state's waves have five texels and a half)
-  const end = kind === 'S' ? 4 : kind === 'H' && P.hasIdeal ? Math.min(0.97, Math.sqrt(1 - 2 / Math.max(2.2, (1.15 * wave) / (TAU * SECOND * dx)))) : Infinity;
+  // (a funnel is followed until the second state's waves have five texels and a half; and all of a ball as far as the piece is told)
+  const far = kind === 'S' ? 4 : 0.97, end = kind === 'S' ? far : Math.min(far, Math.sqrt(1 - 2 / Math.max(2.2, (1.15 * wave) / (TAU * SECOND * dx)))), ways = P.ways.length;
+  // (and four texels to either side, for a wall that ends beside a funnel runs nearly that way)
+  const aside = Math.ceil((4 * dx * ways) / (TAU * far)), open = new Uint8Array(ways);
+  if (kind !== 'E') P.ways.forEach((r, i) => { if (r > far - 1e-6) for (let d = -aside; d <= aside; d++) open[mod(i + d, ways)] = 1; });
+  const isOpenAt = (a, b) => open[Math.floor(mod(Math.atan2(b, a) / TAU, 1) * ways) % ways] === 1;
   const placeIn = (k) => { const i = k % W; return [x0 + (i + 0.5) * dx, y0 + ((k - i) / W + 0.5) * dx]; };
   function findHome(k) {
     let [a, b] = placeIn(k), vi = 0;
@@ -141,7 +145,7 @@ function groundOf(P, G, sources, wave) {
       [a, b] = placeOf(kind, h.x); vi = h.vi;
     }
     const r = Math.hypot(a, b);
-    if (r > end) { const f = (2 * end - r) / r; a *= f; b *= f; }
+    if (r > end && isOpenAt(a, b)) { const f = (2 * end - r) / r; a *= f; b *= f; }
     if (tips.length) {
       const x = pointOf(kind, a, b), t = x && tips.find((q) => heightAt(q.tip, x) > q.top);
       if (t) { const h = homeOf(P, lifted(t.tip, x, (t.top / heightAt(t.tip, x)) ** 2)); [a, b] = placeOf(kind, h.x); vi = mul[vi * N + h.vi]; }
@@ -149,14 +153,13 @@ function groundOf(P, G, sources, wave) {
     return { u: (a - x0) / dx - 0.5, v: (b - y0) / dx - 0.5, vi };
   }
   const homeAt = (k) => { let h = homes.get(k); if (h === undefined) homes.set(k, h = findHome(k)); return h; };
-  let isCut = false;
   for (let j = 0, k = 0; j < H; j++) for (let i = 0; i < W; i++, k++) {
     const a = x0 + (i + 0.5) * dx, b = y0 + (j + 0.5) * dx, r2 = a * a + b * b;
     if (kind !== 'E') unit[k] = unitAt(kind, kind === 'H' ? Math.min(r2, 0.9995) : r2);
     if (!(map[4 * k + 3] > 0.5) || !i || !j || i > W - 2 || j > H - 2) continue;
     const x = tips.length ? pointOf(kind, a, b) : null;
     if (x && tips.some((q) => heightAt(q.tip, x) > q.top)) continue;
-    if (r2 > end * end) { isCut = true; continue; }
+    if (r2 > end * end && isOpenAt(a, b)) continue;
     own[k] = 1;
   }
   const round = [-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1], near = [];
@@ -179,7 +182,7 @@ function groundOf(P, G, sources, wave) {
   });
   const spans = [];
   for (let j = 1; j < H - 1; j++) for (let i = 1, from = -1; i < W; i++) { const k = j * W + i, is = i < W - 1 && own[k]; if (is && from < 0) from = k; else if (!is && from >= 0) { spans.push(from, k); from = -1; } }
-  return { P, G, W, H, n, dx, own, unit, homeAt, placeIn, horns, eyes, isCut, spans: Int32Array.from(spans), round };
+  return { P, G, W, H, n, dx, own, unit, homeAt, placeIn, isOpenAt, horns, eyes, spans: Int32Array.from(spans), round };
 }
 
 const cubic = (t) => [(-t * (t - 1) * (t - 2)) / 6, ((t + 1) * (t - 1) * (t - 2)) / 2, (-(t + 1) * t * (t - 2)) / 2, ((t + 1) * t * (t - 1)) / 6];
@@ -313,11 +316,11 @@ function stateOf(D, beside, h, k, band, K, start) {
  *   ground       1 for each texel of G that is worked out, 0 for one that is told
  */
 export function createStates(P, G, sources, { wave, seed = 1, tiles: K = 1, from = null }) {
-  const D = groundOf(P, G, sources, wave), { W, H, n, dx, own, unit, spans, placeIn, horns, isCut } = D, { kind, kinds } = P, beside = besideOf(D), band = bandOf(P, wave), k1 = TAU / wave;
+  const D = groundOf(P, G, sources, wave), { W, H, n, dx, own, unit, spans, placeIn, isOpenAt, horns } = D, { kind, kinds } = P, beside = besideOf(D), band = bandOf(P, wave), k1 = TAU / wave;
   // the colors that the law puts in one another's places
   const orbits = [];
   for (let c = 0; c < K; c++) if (!orbits.some((o) => o.includes(c))) orbits.push(K > 1 ? [...new Set(kinds.map(({ p }) => p[c]))] : [0]);
-  const states = [1, SECOND].map((f, i) => stateOf(D, beside, i + 1, f * k1, band, K, (a, b) => (from ? goesOnFrom(D, from, K, i, a, b) : orbits.forEach((o, z) => startOf(D, sources, wave, 64 * seed + 2 * z + i, a, b, Math.min(...o) * n, K)))));
+  const states = [1, SECOND].map((f, i) => stateOf(D, beside, i + 1, f * k1, band, K, (a, b) => { if (from) goesOnFrom(D, from, K, i, a, b); orbits.forEach((o, z) => startOf(D, sources, wave, 64 * seed + 2 * z + i, a, b, Math.min(...o) * n, K)); }));
   const at = new Float32Array(4 * K * n), x = new Float64Array(K * n), y = new Float64Array(K * n), [one, two] = states;
   const me = {
     at, steps: 0, of: one.steps + two.steps, ground: own,
@@ -406,26 +409,26 @@ export function createStates(P, G, sources, { wave, seed = 1, tiles: K = 1, from
       }
     }
   }
-  /** Into the picture: the soft reading of the display takes a sixth of (k dx)² off a wave, and that is given to it beforehand. Where a wave has too few texels to be told it is let go out: up a horn, and toward the end of a funnel. */
+  /** Into the picture: the soft reading of the display takes a sixth of (k dx)² off a wave, and that is given to it beforehand. Where a wave has too few texels to be told it is let go out, up a horn, and sooner toward the end of a funnel, where it would stop short. */
   function write(k, z) {
     for (let j = 0; j < n; j++) {
-      const m = k * unit[j] * dx, f = (1 + Math.min(1, m) ** 2 / 6) * fades(m) * edge[j], i = j % W, o = 4 * ((j - i) * K + i) + 2 * z;
+      const m = k * unit[j] * dx, f = (1 + Math.min(1, m) ** 2 / 6) * edge[j] * (goesOn[j] ? 1 - smoothstep(...(goesOn[j] === 1 ? [1.05, 1.95] : [0.55, 1.1]), m) : 1), i = j % W, o = 4 * ((j - i) * K + i) + 2 * z;
       for (let c = 0; c < K; c++) { at[o + 4 * c * W] = f * x[c * n + j]; at[o + 4 * c * W + 1] = f * y[c * n + j]; }
     }
   }
-  // (at the grid's own end a horn and a funnel go out as well, for the card reads on what stands there)
-  const isOpen = kind === 'H' && P.hasIdeal, [some, few] = isCut ? [0.55, 1.1] : [1.05, 1.95], fades = isOpen ? (m) => 1 - smoothstep(some, few, m) : () => 1, edge = new Float32Array(n).fill(1);
+  // where the piece goes on for ever: 1 up a horn, 2 out a funnel (beside its walls too). At the grid's own end either goes out as well, for the card reads on what stands there
+  const goesOn = new Uint8Array(n), edge = new Float32Array(n).fill(1);
   // what is told anew of a horn's texels: how high each lies, the end of the ground as the measure
   for (const { along, tips } of horns) {
     for (const q of along) { const [a, b] = placeOf(kind, q.x); q.u = (a - G.x0) / dx - 0.5; q.v = (b - G.y0) / dx - 0.5; }
     for (const t of tips) t.list = [];
   }
   const tips = horns.flatMap((h) => h.tips);
-  if (isOpen) for (let j = 0; j < n; j++) {
-    const [a, b] = placeIn(j), x = tips.length && a * a + b * b < 0.9999 ? pointOf(kind, a, b) : null, i = j % W, l = (j - i) / W, e = Math.min(i, l, W - 1 - i, H - 1 - l);
-    let isEnd = G.map[4 * j + 3] > 0.5;
-    if (x) for (const t of tips) { const high = heightAt(t.tip, x) / t.top; if (high > 1 || (high > 1 / OVER && (own[j] || beside.spot[j] >= 0))) t.list.push({ k: j, y: high }); if (high > 1) isEnd = true; }
-    if (e < 4 && isEnd) edge[j] = [0, 0, 0.2, 0.7][e];
+  if (kind === 'H' && P.hasIdeal) for (let j = 0; j < n; j++) {
+    const [a, b] = placeIn(j), i = j % W, l = (j - i) / W, e = Math.min(i, l, W - 1 - i, H - 1 - l), x = tips.length && a * a + b * b < 0.9999 ? pointOf(kind, a, b) : null, h = beside.spot[j] >= 0 ? beside.home[beside.spot[j]] : null;
+    if (h ? isOpenAt(G.x0 + (h.u + 0.5) * dx, G.y0 + (h.v + 0.5) * dx) : isOpenAt(a, b)) goesOn[j] = 2;
+    if (x) for (const t of tips) { const high = heightAt(t.tip, x) / t.top; if (high > 1 || (high > 1 / OVER && (own[j] || h))) t.list.push({ k: j, y: high }); if (high > 1) goesOn[j] = 1; }
+    if (e < 4 && (goesOn[j] || G.map[4 * j + 3] > 0.5)) edge[j] = [0, 0, 0.2, 0.7][e];
   }
   return me;
 }
@@ -436,7 +439,8 @@ export function createStates(P, G, sources, { wave, seed = 1, tiles: K = 1, from
  */
 /**
  * Under a slider the waves begin as what stood at the same places of the chart, `from`: { at, grid }, the picture that was read of the last ones, on their grid. That is a state of the surface as it was, and nearly one of the surface as it is: what is
- * gathered of it is that from the first step on, and is right by the last. (From the spots of a beginning the picture fell to pieces at the first step of a hand, and was whole again after the last.)
+ * gathered of it is that from the first step on, and is right by the last. (From the spots of a beginning alone the picture fell to pieces at the first step of a hand, and was whole again after the last. They are there besides, and seen where the waves are
+ * all at once twice as long or half: of the last states nothing is left in the band then, and what leaked past it had waves by two thirds too long.)
  */
 function goesOnFrom({ n, spans, placeIn }, { at, grid: { x0, y0, dx, w, h } }, K, state, a, b) {
   for (let q = 0; q < spans.length; q += 2) for (let k = spans[q]; k < spans[q + 1]; k++) {
