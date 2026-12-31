@@ -52,8 +52,8 @@ import { makeUnfold, printedUnfold, turnIn } from './printed-unfold.js';
 const OPENS = 900;
 /** A tap means an end that lies so near, in the pattern; farther from all of them it means none. */
 const NEAR_END = 1.15;
-/** A loop is in sight where so much of it faces the eye (body-cut.js, facing), and so many times as much as of the one over the other side: a hand's choice is not to change sides for less. */
-const SEEN = { least: 0.1, times: 3 };
+/** A loop is in sight where so much of it faces the eye (body-cut.js, facing). One round a tube that is looked at from the side has twice as much. */
+const SEEN = 0.15;
 
 export const printedNow = (model, cell, hand = null) => figureOf(model)?.record(model, cell) ?? printedUnfold(model, cell, hand);
 /**
@@ -318,10 +318,10 @@ function* making(model, pause) {
    */
   function isOver(now, ends, eye) {
     const first = loopAbout(now, ends), seen = first ? facing(first, eye) : 0;
-    // (nor is the other looked for where there is one way alone, or where it could not be seen so much better)
-    if (!first?.way || SEEN.times * seen > 1) return false;
+    // (where one sees it, or where there is no other, the page goes on as it did)
+    if (!first?.way || seen >= SEEN) return false;
     const other = loopAbout(now, ends, true);
-    return !!other && facing(other, eye) > Math.max(SEEN.least, SEEN.times * seen);
+    return !!other && facing(other, eye) > Math.max(SEEN, 2 * seen);
   }
   /** Those dashes where the pieces stand now. */
   function dashes() {
