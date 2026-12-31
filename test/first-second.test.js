@@ -83,12 +83,14 @@ test('nor does it stand as another print opens there: the Fluid, the Ripples, th
 const FOUND = '#k=*442&chart=inverted&print=jets&tc=c2.1.0.0_t2.r0.0.0&v=-2_0_0&ball=0.999999_0.0000028_-0.0013702_0.0001575&z=1.751&pan=-0.2133567_-0.0049849&at=k2';
 // (his ask of Wed 23 Dec 2026, "Look at the fn-telemetry to see problems with rendering speed, drops in frames, hitches". What is seen in the window of that view is the film's, and the four programs of the window's own ink were made too, and waited for: his phone stood for them for half a second after each release that had
 //  changed them, and lost 58 pictures in four seconds here, for 13 without: Thu 31 Dec 2026)
-test('a window over his view of ∗442, whose film is known, comes with the one program that shows the film; what its own ink is laid and carried by a card that links beside its line has linked, and none has drawn with it', async () => {
-  const ofWindow = ({ told }, what) => told.filter((x) => x.on === 'fluid-gl' && x.what === what && x.by.some((name) => /(^|\.)(warmStep|warmForFilm|showFilm)$/.test(name))).length;
+test('a window over his view of ∗442, whose film is known, comes with the one program that shows the film; what its own ink is laid and carried by a card that links beside its line has linked, and none has drawn with it until the assignment is about to change', async () => {
+  const ofWindow = ({ told }, what, to = Infinity) => told.filter((x) => x.at < to && x.on === 'fluid-gl' && x.what === what && x.by.some((name) => /(^|\.)(warmStep|warmForFilm|showFilm)$/.test(name))).length;
   const near = '#k=2222&print=jets&tc=c2.0.0.1_t2.0.0.r0&z=9', disc = '#k=*642&print=jets&tc=c2.0.0.1_t2.0.0.r1&z=3', phone = ['--seconds', '4', '--pass', '0.2', '--address'], mac = ['--seconds', '6', '--device', 'laptop', '--links', 'beside', '--address'];
-  const all = (await Promise.all([[...phone, FOUND], [...phone, near], [...phone, disc], [...mac, FOUND]].map((at) => opened(...at)))).map(([visit]) => visit), [his] = all;
+  const all = (await Promise.all([[...phone, FOUND], [...phone, near], [...phone, disc], [...mac, FOUND], [...phone, FOUND, '--press', '#print-tc@2500']].map((at) => opened(...at)))).map(([visit]) => visit), [his, , , , card] = all;
   // (in the disc the film's inks are brought over to the window's own frame, by the program that fills it too, which draws into two kinds of picture)
-  assert.deepEqual(all.map((x) => [ofWindow(x, 'link'), ofWindow(x, 'draw')]), [[1, 1], [1, 1], [2, 3], [5, 1]], 'on the phone, there on the plane and in the disc, and on a Mac');
+  assert.deepEqual(all.slice(0, 4).map((x) => [ofWindow(x, 'link'), ofWindow(x, 'draw')]), [[1, 1], [1, 1], [2, 3], [5, 1]], 'on the phone, there on the plane and in the disc, and on a Mac');
+  // (the card of "Time + Color" is opened, by which the film may go: the others come, one in a picture)
+  assert.deepEqual([[2500], [Infinity]].map(([to]) => [ofWindow(card, 'link', to), ofWindow(card, 'draw', to)]), [[1, 1], [5, 6]], 'the assignment\'s card is opened');
   assert.ok(lost(his.stands) <= 24, `${lost(his.stands)} pictures lost`);
   assert.deepEqual(all.map((x) => [x.errors, asked(x)]), all.map(() => [[], []]));
 });

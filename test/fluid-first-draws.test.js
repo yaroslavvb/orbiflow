@@ -1056,7 +1056,8 @@ test('a zoom\'s window that opens over a whole film is made with what shows that
       assert.ok(shows() - was > 40, `${name}: the film is shown in it (${shows() - was} times)`);
       holds(name, opens, { window: true, still: true, links: 2 });
       if (isNear) {
-        at.near = 'sliders';
+        // (or the assignment's card is open)
+        at.near = chart === 'plane' ? 'piece' : 'sliders';
         const near = v.frames(60), rest = Object.keys(WINDOW[chart]).filter((x) => !brings.includes(x) && x !== 'the film in it').sort();
         assert.deepEqual(ofWindow(near), rest, `${name}: the others`);
         holds(name, near, { window: true, still: true, links: 2 });
