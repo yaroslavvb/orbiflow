@@ -460,6 +460,14 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
 - **The budgets' own sample is worth a run after a mend too.** A second reader's mend of a rim had the ball of the inverted plane looked at in 6,300 places a picture, at twice `main`'s calls. No test told it and no picture showed it (the same day).
 - **What a check's browser sends is not what a hand sends** (Wed 30 Dec 2026). The harness makes a trackpad's slide of every wheel that a check drives (`tools/check.mjs`), so a pinch that is sent there is none: `window.__fnWheelAsIs = true` lets the wheel come as it is. And in Chrome a finger's tap leaves a key lit for a sixth of a second: Space that comes up within
   that time presses the lit key once more, though the page has taken it as it went down. That was a fault of the page as well, found by the section itself (`tools/check/ui/after-a-click-the-keyboard-goes-on.mjs`): so press Space right after the tap as well as when the key has gone out.
+- **A test that works a chart out by hand can make the mistake of the code that it holds** (Wed 30 Dec 2026). The window of finer ink over a ball's picture lay beside its place for an hour, with a line across `532`, and its test passed: both took the globe to be seen from far off, where that
+  picture is a stereographic one. The eye found it. The test runs the window's own shader now (`test/coat-place.test.js`).
+- **The two sides of a seam can have one color and not one sharpness** (the same day). When all the counts were through, `f×` had a line where fine ink met coarse. The steepest edge within 14 px on either side told it: at 38 % of the places one side had under three fifths of the other's, and at none before. And `22∞` had a line
+  across a stream, alone of nineteen flat shapes with a seam. Where three dozen shapes have such a window, look at all of them.
+- **A pass that leaves out what one reader does not see has other readers** (the same day). The ink was carried over the piece alone, for no closed shape reads the cells beside it. The Pattern does: its small copies are the mean of many cells, and those of `237` were darker along their sides by up to 88 of 255. Before a pass is cut
+  short, ask who else reads what it writes.
+- **A late card is a case of its own** (the same day). One change was right on the highest level of the quality alone. On the lower ones two shapes lost their window of finer ink, `3333` had edges a third to a half wider, and the top line counted pixels that the engine no longer drew. No test had a level but the first: a rule that goes
+  by the level is asked on all four (`test/plan-surface.test.js`).
 
 **"Main fails it too" is no answer until the numbers stand side by side.** (Wed 30 Dec 2026.) A change of the sliders went live with a check of the specks failing. It failed on `main` as well, on the same machine and in the same words, and so it was booked as main's. The numbers in its brackets
 were not read. Main's said "0 measures": the page of a slow machine had gone down to its lowest quality in the middle of the section, where there are no specks, so nothing was counted. The new page's said .13 of a unit where .005 may be. It was the check's ruler that was of before, and the page was right; but that
@@ -1411,6 +1419,8 @@ Principle 1 says what a new print must pass. These bit each time one was added.
   that spoke of records (Mon 14 Dec 2026). Nothing would have refused the push, which was a fast-forward. It was seen in the
   commit's list of files. Make such a commit from the commits it stands for, and read `git show --stat` of every commit of a
   series that was laid again before it goes out.
+- **Work that is cut into commits afterwards has each of them loaded once.** Three of Wed 30 Dec 2026 do not load, `b567a1a3c`, `0967ce26f` and `114368b0b`: a line of a comment stood in the code of `src/torus-print.js`, until `e03622c78`. `node --check` on what a commit changes takes a second. A `git bisect` is to skip the three;
+  `tools/main-check.mjs` goes round a commit that does not build.
 - **A lock on one board is not seen from another.** The refactor's board gave the landing its lock at 13:27, and `main`
   moved under it twice, by twelve commits and by seven, from sessions that do not use that board; each cost the whole gate
   again. The notice in the hub's Discussion, which every session reads before it takes a request, went up an hour and a half

@@ -95,10 +95,11 @@ export function createPageBoot({ page, parts, dom: { $, search, rootEl, framed, 
     if (pageBooted) return;
     pageBooted = true;
     const { hash } = location;                                                  // (the surface that opens writes an address of its own)
+    // (the whole window first, where the address asks for it: the strip of Mercator tells its zoom by the shape of the pane. For some hours of Wed 30 Dec 2026 the page read the address before, and on an iPad held upright the strip came a quarter nearer at every reload)
+    parts.chrome.fullAsAsked(hash, search);
     openFirst();
     if (isJetLab()) mountJetLab();
     parts.meters.sizeLatencyCanvas(); parts.layout.fitMain(); parts.theme.theme();
-    parts.chrome.fullAsAsked(hash, search);
     if (!stage.ok) { $('hint3').hidden = false; $('hint3').textContent = 'This browser has no WebGL2: the surface cannot be drawn here.'; }
     if (parts.layout.shown3()) stage.askAhead?.();
     if (typeof window !== 'undefined' && stage.warm) warmStageLater();
