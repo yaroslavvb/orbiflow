@@ -391,17 +391,18 @@ export function createFluidSphereZoomGL(
       }
 
       const nextB = Array.isArray(B) && B.length === 9 ? B.slice() : I3.slice();
-      // (a window that is held as it is hears nothing of a rest, for it would let the one picture pass in which that gives it its side)
-      const held = sameDomain ? curHalfR : 0, isWorn = !!view?.wornWithin, nextHalfR = isWorn ? bySteps(wantHalfR, held) : sideFor(snapSphereSpan, wantHalfR, held, suppress ? null : view);
+      const poleDrift = Math.acos(Math.max(-1, Math.min(1, curB[2] * nextB[2] + curB[5] * nextB[5] + curB[8] * nextB[8]))), drifts = poleDrift > 0.15 * curHalfR;
+      // (a window that is held as it is hears nothing of a rest, for it would let the one picture pass in which that gives it its side. And one over a pane that is laid anew because its middle has gone aside has just what is asked there, and no side of the steps: on a sheet the wish is another at every place)
+      const isWorn = !!view?.wornWithin, held = sameDomain && (isWorn || !drifts) ? curHalfR : 0, nextHalfR = isWorn ? bySteps(wantHalfR, held) : sideFor(snapSphereSpan, wantHalfR, held, suppress ? null : view);
       if (st.domainKey !== domain.key) { home.bake(rt, domain); walls = wallsOf(domain); }
 
       const coldInit = !sameDomain || !(curHalfR > 0);
-      const octaveChanged = sameDomain && Math.abs(nextHalfR - curHalfR) > 1e-6;
-      const poleDrift = Math.acos(Math.max(-1, Math.min(1, curB[2] * nextB[2] + curB[5] * nextB[5] + curB[8] * nextB[8])));
+      // (`octaveChanged`: a step that the meter is told of. A side that is a little another because the window lies at another place of a sheet is none)
+      const resized = sameDomain && Math.abs(nextHalfR - curHalfR) > 1e-6, octaveChanged = resized && Math.abs(Math.log(nextHalfR / curHalfR)) > 0.05;
       // (as a hand turns the ball the window stays where it is until the middle asked for stands .15 of its half aside. Until Thu 31 Dec 2026 it stayed so once the hand had gone, and a strip along one side of the picture, up to a sixth of it, was the ball's own ink. When
       //  the frame asked for has stood for STOOD pictures the window is laid just there, once, out of its own ink as at any other step)
       stood = !isWorn && asked.every((x, i) => Math.abs(x - nextB[i]) < 1e-6) ? stood + 1 : 0; asked = nextB;
-      const moved = coldInit || octaveChanged || (stood === STOOD ? curB.some((x, i) => Math.abs(x - nextB[i]) > 0.01 * curHalfR) : poleDrift > 0.15 * curHalfR);
+      const moved = coldInit || resized || (stood === STOOD ? curB.some((x, i) => Math.abs(x - nextB[i]) > 0.01 * curHalfR) : drifts);
 
       if (!sameDomain) st.pendingTransition = { kind: 'init', prevSpan: st.valid ? 2 * curHalfR : 0, newSpan: 2 * nextHalfR, abrupt: false };
       else if (octaveChanged && !suppress) st.pendingTransition = { kind: 'octave', prevSpan: 2 * curHalfR, newSpan: 2 * nextHalfR, abrupt: false };
