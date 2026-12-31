@@ -324,7 +324,7 @@ export function createClocksLayout() {
   function layOnSquare(c, ci, P, px, lod) {
     const { peirce } = C, M = SCROLLS[lod], src = set.bodies[lod], hand = sheetHand(peirce.chartId), keyL = ci + '|' + lod;
     let LL = lifts.of.get(keyL);
-    if (!LL) { lifts.of.set(keyL, (LL = liftInSquare(C, P, M, src))); LL.runs = runsOf(M, LL.L, null, hand.far, LL.near); LL.box = boxOf(LL.L); LL.spots = null; }
+    if (!LL) { lifts.of.set(keyL, (LL = liftInSquare(C, P, M, src))); LL.runs = runsOf(M, LL.L, null, Infinity, LL.near); LL.box = boxOf(LL.L); LL.spots = null; }
     const { runs, box, cells } = LL, shown = tiles.filter((tl) => inSight(tl.at, box, 0));
     if (runs.length) for (let i = 0; i < shown.length; i++) noteDrawn(px);
     if (!drawsPaths || rests) { tileByTile(c, px, lod, LL, shown); return; }
