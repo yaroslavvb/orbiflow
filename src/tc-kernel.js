@@ -1769,6 +1769,19 @@ export function tcCutAnew(st, M, next, N, isAsked = false) {
 }
 
 /**
+ * What the view of the surface (`link`: tcPlan) stands on under the assignment that is on, told in the shape that its sliders have it in now: as the next plan would tell it, for who only asks how the surface would be and makes none (mini-shape.js). `pieceLike`: the piece
+ * of that shape that is as another one. A Cut that is put away afterwards has the last piece in its own shape before it so. What cannot be followed there is told no more.
+ */
+export function tcReshaped(link, pieceLike) {
+  const own = standings.get(link.st)?.get(tcUid()), next = new Map();
+  if (own && !own.by && link.frames) {
+    const { tc } = own, base = pieceLike(tc.base), grp = tcGroup(base), is = grp && carryOver(tc, base, grp, link, null);
+    if (is) next.set(tc.uid, { ...own, tc: { ...tc, base, p0: Array.from(grp.p0), scale: grp.scale, walls: valuedWalls(grp, base, wallWords(grp), is.std, tc, tc.m), depth: 0, shape: link.shape } });
+  }
+  standings.set(link.st, next);
+}
+
+/**
  * The same of 2222 (tcToldFrom). `was` and `now`: its states before the Cut and after it, and the picture is the same; `base`: its
  * own piece now. Returns the view of `now`: told from another tile, where the point that this piece lies round would else be on
  * another copy than the last piece's own. (Which copy a flat surface stands on is said by its view and by nothing else.)

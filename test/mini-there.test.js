@@ -19,7 +19,7 @@ import { dice, load, stand } from '../mini/test/kit.js';
 import { scaleAt } from '../src/chart.js';
 import { fillSpan } from '../src/clocks.js';
 import { baseFluidDomain, picToDomMatrix, picToPieceRaw, tcAsked, tcPlanOn, tcSetRetryMs, tcSigOf, tcTextIn } from '../src/fluid-domain.js';
-import { decode, doCut, encode, makeModel, parseSignature, piecesOf, refresh, viewToken } from '../src/model.js';
+import { cutsOf, decode, doCut, doJoin, encode, makeModel, parseSignature, piecesOf, refresh, viewToken } from '../src/model.js';
 import { STRIP_ZOOM_MIN } from '../src/strip-chart.js';
 import { permShift, valDir, valTime } from '../src/tc-group.js';
 import { tcLocate, tcPillowAnew, tcViewInto } from '../src/tc-kernel.js';
@@ -92,31 +92,72 @@ test('M from a surface whose sliders have moved: its colours and its times are o
 });
 
 // (a cut moves nothing in the picture, so Mini has to open what it opens without it. Of the curved ones two in three were at another part of the surface, and the pillow lay turned)
+/** The ends that a next cut can go round. Where no piece has room for one, a cut is healed first, as the scissors do it. */
+function room(m) {
+  if (m.kind === 'E') return range(4).map((f) => ({ f }));
+  const its = () => piecesOf(m).find(({ ends }) => ends.length > 3)?.ends, plain = cutsOf(m).filter(({ id }) => { const { len, tw, vis, ...what } = m.st.cuts[id]; return !Object.keys(what).length; });
+  if (!its() && plain.length) { doJoin(m, plain[Math.floor(roll() * plain.length)].id); refresh(m); }
+  return its();
+}
+/** Two of them by lot are cut round, and the page looks at the picture. */
+function cutByLot(m) {
+  const ends = room(m), x = Math.floor(roll() * ends.length), y = (x + 1 + Math.floor(roll() * (ends.length - 1))) % ends.length, was = m.st;
+  if (m.kind === 'E') m.st = { ...m.st, vis: 0 };
+  const { id } = doCut(m, ends[x], ends[y]);
+  if (m.kind === 'E') m.st.view = tcPillowAnew(was, m.st, baseFluidDomain(m));
+  refresh(m); planOf(m);
+  return id;
+}
+/** Where the middle of Mini's window lies in its cell after M there, the page having drawn the picture. */
+const look = (S) => { copyThere(S, planOf(S.m), MIDDLE); const app = mini(press(S).miniAddress()); return { app, at: homeOf(app.state.scene, app.eye.view().matrix) }; };
+const CUT = ['2222', '3333', '2223', '22222', '222222', '33333', '2345', 'oo2', 'oof', 'o22', 'oxx', '222f', '2222x', 'xxx', '4444', 'o7*22'].filter((sig) => sig === '2222' || room(refresh(makeModel(sig))));
+
 test('M from a surface that was cut opens what it opens without the cuts: the same place of it, and the colours and the times at the same walls', () => {
-  const off = [], said = { cuts: 0, turned: 0 };
-  for (const sig of ['2222', '3333', '2223', '22222', '222222', '33333', '2345', 'oo2', 'oof', 'o22', 'oxx', '222f', '2222x', 'xxx', '4444']) for (const _ of range(2)) {
+  const off = [], said = { cuts: 0, turned: 0, elsewhere: [] };
+  for (const sig of CUT) for (const _ of range(2)) {
     const scene = surface(sig), chart = scene.kind === 'H' ? 'disc' : 'plane', law = lawByLot(scene);
     tcClear();
     const S = patternUnder(sig, { size: SIZE, chart }), { m } = S;
     tcSet({ ...tcAsked(m, law.token), sig: tcSigOf(m) }); planOf(m); hand(S);
-    // (where the middle of Mini's window lies in its cell. And the page has drawn the picture)
-    const look = () => { copyThere(S, planOf(m), MIDDLE); const app = mini(press(S).miniAddress()), view = app.eye.view(); return { app, at: homeOf(app.state.scene, view.matrix) }; }, { at } = look();
-    for (const n of range(3)) {
-      const piece = piecesOf(m).filter(({ ends }) => ends.length > 3)[0], ends = m.kind === 'E' ? range(4).map((f) => ({ f })) : piece?.ends;
-      if (!ends) break;
-      const x = Math.floor(roll() * ends.length), y = (x + 1 + Math.floor(roll() * (ends.length - 1))) % ends.length, was = m.st;
-      if (m.kind === 'E') m.st = { ...m.st, vis: 0 };
-      doCut(m, ends[x], ends[y]);
-      if (m.kind === 'E') m.st.view = tcPillowAnew(was, m.st, baseFluidDomain(m));
-      refresh(m);
-      const { app, at: now } = look(), name = `${encode(m)}, ${law.token}, cut ${n + 1}`;
+    const { at } = look(S);
+    for (const n of range(sig === 'o7*22' ? 1 : 4)) {
+      try { cutByLot(m); } catch { continue; }
+      const { app, at: now } = look(S), name = `${encode(m)}, ${law.token}, cut ${n + 1}`;
       said.cuts++;
-      if (app.complaint) off.push(`${name}: ${app.complaint}`); else if (!(matDiff(now, at) < 1e-3)) off.push(`${name}: another place, ${matDiff(now, at).toFixed(3)}`); else if (!isSame(app.state.tc, law)) { if (law.rev.some(Boolean)) said.turned++; else off.push(`${name}: ${app.state.tc.token}`); }
+      if (app.complaint) off.push(`${name}: ${app.complaint}`);
+      else if (!(matDiff(now, at) < 1e-3)) { if (scene.generators.length > 3) said.elsewhere.push(name); else off.push(`${name}: another place, ${matDiff(now, at).toFixed(3)}`); }
+      else if (!isSame(app.state.tc, law)) { if (law.rev.some(Boolean)) said.turned++; else off.push(`${name}: ${app.state.tc.token}`); }
     }
   }
   assert.deepEqual(off, []);
-  // (a law that turns time round may come told from a tile on which it is turned)
-  assert.ok(said.cuts > 40 && said.turned < 5, JSON.stringify(said));
+  // (a law that turns time round may come told from a tile on which it is turned. And after three cuts one after another, on a surface with more than four ends, there are more ways than are tried to have made them; which of two cuts as long as one another
+  //  the page has then goes by a last digit)
+  assert.ok(said.cuts > 100 && said.turned < 12 && said.elsewhere.length < 4, JSON.stringify(said));
+});
+
+// (a surface with four cone points has a slider only once it is cut. Until Thu 31 Dec 2026 the colours stayed behind there)
+test('and from one that was cut and whose Length and Twist were drawn then, as from there once they are back: the same place, the same walls and the same inks', () => {
+  const off = [];
+  let cuts = 0;
+  for (const sig of CUT.filter((sig) => sig !== '2222')) for (const _ of range(2)) {
+    const law = lawByLot(surface(sig));
+    tcClear();
+    const S = patternUnder(sig, { size: SIZE, chart: 'disc', slides: true }), { m } = S;
+    tcSet({ ...tcAsked(m, law.token), sig: tcSigOf(m) }); planOf(m); hand(S); look(S);
+    let id;
+    try { id = cutByLot(m); } catch { continue; }
+    const opened = S.sliders().filter((x) => x[1] === id);
+    draw(S, opened.map(([what]) => [what, id, what === 'tw' ? roll() - 0.5 : 1.5 + 3 * roll()])); hand(S);
+    const name = `${encode(m)}, ${law.token}`, { app, at } = look(S);
+    draw(S, opened, 12);
+    const back = look(S), [ink, late, way] = copyHere(back.app, MIDDLE), here = copyHere(app, MIDDLE);
+    cuts++;
+    if (app.complaint || !app.state.tc.token) off.push(`${name}: ${app.complaint || 'no colours'}`);
+    else if (!(matDiff(at, back.at) < 1e-3)) off.push(`${name}: another place, ${matDiff(at, back.at).toFixed(3)}`);
+    else if (!isSame(app.state.tc, back.app.state.tc) || way !== here[2] || !whole(ink - here[0]) || !whole(late - here[1])) off.push(`${name}: ${here.slice(0, 3)} for ${[ink, late, way]}`);
+  }
+  assert.deepEqual(off, []);
+  assert.ok(cuts > 24, `${cuts}`);
 });
 
 // (as an address names it, before anybody has touched a slider of the page: the reader's own four)

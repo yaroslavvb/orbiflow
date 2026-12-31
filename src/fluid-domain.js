@@ -8,7 +8,7 @@ import { norm3, transpose3 } from './gl-math.js';
 import { geometry, keyOf, star238cWallSwapsFromMats, applyColorSwap } from './tree.js';
 import { sphereGroup } from './sphere.js';
 import { scrollIsometry } from './scroll-frame.js';
-import { tcPlan, tcApplies, tcOfWalls, tcTextOn, tcToldFrom, tcViewInto } from './tc-kernel.js';
+import { tcPlan, tcApplies, tcOfWalls, tcReshaped, tcTextOn, tcToldFrom, tcViewInto } from './tc-kernel.js';
 import { tcSetInfo, tcInfo, tcParse, tcUid } from './tc-store.js';
 import { tcSigOf, domainShapeKey } from './fluid-domain-key.js';
 import { flatDomain, euclidGinv } from './fluid-domain-flat.js';
@@ -69,6 +69,11 @@ export function tcPlanOn(model, base, waits = false) {
 const standsAsInMini = ({ kind, st, geo }) => kind !== 'H' || !!st.elementary || homeOfPiece(st, geo) === homeOfPiece(st, geo, { compact: false });
 /** What the plan `tc` does, in words for Orbiflow Mini, on its surface in the shape of `model`, and the copy that the view stands on: { text, copy } (tc-kernel.js, tcTextOn). No text where that cannot have it. */
 export const tcTextIn = (tc, model) => (standsAsInMini(model) ? tcTextOn(tc, baseFluidDomain(model), tcLinkOf(model)) : { text: '', copy: '' });
+/** What the view of `model` stands on is told by the surface as its sliders have it now (tc-kernel.js, tcReshaped). */
+export function tcToldReshaped(model) {
+  const own = baseFluidDomain(model);
+  tcReshaped(tcLinkOf(model), ({ frame }) => (frame ? scrollLayoutDomain(model, frame, own) : own));
+}
 /** The assignment that an address has for the surface, Orbiflow Mini's own words for one among them (tcOfWalls), or null. */
 export const tcAsked = (model, text) => (text.startsWith('w_') ? (standsAsInMini(model) ? tcOfWalls(baseFluidDomain(model), text) : null) : tcParse(text));
 
@@ -132,7 +137,7 @@ export function scrollLayoutDomain(model, frame = null, original = null) {
   const base = buildBaseDomain(model, true, frame);
   if (base && frame && model.kind === 'H') {
     base.original = original || baseFluidDomain(model);
-    if (base.original) base.change = scrollIsometry(frame);
+    if (base.original) Object.assign(base, { change: scrollIsometry(frame), frame });
   }
   if (base) base.tcSig = tcSigOf(model);
   return base;
