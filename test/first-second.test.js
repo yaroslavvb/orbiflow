@@ -175,6 +175,17 @@ test('what only a slider under the scissors draws with is drawn with on such a c
   assert.ok(at.length >= 2 && at.every((x) => x >= 3300 && x < 4800), `after the scissors, pressed at 3300: ${at}`);
 });
 
+// (a reader's find of Thu 31 Dec 2026: a phone had them all the same, a second after its first picture where somebody comes back after a release that changed one of their texts, and after his first drag where a stranger had come. Of the 16 pictures that his view of ∗442 lost at such an opening here all were for them)
+test('nor is it on a card that links in its line, a phone\'s: not at the opening for who comes back after a release, nor after a drag. There too it comes once the scissors are on, one program in a picture', async () => {
+  const phone = ['--pass', '0.2', '--back', '--address'], views = ['#k=*642&print=jets', '#k=*442&print=jets', FOUND], ofIt = ({ told }, what, from = 0, to = Infinity) => told.filter((x) => x.what === what && isCarrier(x) && x.at >= from && x.at < to);
+  const [cut, ...visits] = (await Promise.all([[...phone, '#k=2222&print=jets', '--seconds', '7', '--press', '#tab-surface@2500', '--press', '#dec@3500'], ...views.flatMap((at) => [[], ['--drag', '1500']].map((acts) => [...phone, at, '--seconds', '5', ...acts]))].map((args) => opened(...args)))).map(([visit]) => visit);
+  assert.deepEqual(visits.map((x) => [x.errors, ofIt(x, 'link').length, ofIt(x, 'draw').length]), visits.map(() => [[], 0, 0]), 'who looks, and who drags');
+  assert.deepEqual([cut.errors, ofIt(cut, 'draw', 0, 2500).length], [[], 0]);
+  const drawn = ofIt(cut, 'draw', 2500);
+  assert.ok(drawn.length >= 2 && drawn.every((x) => x.isAhead), `on the Surface with the scissors: ${drawn.map((x) => `${x.size} at ${x.at.toFixed(0)}${x.isAhead ? '' : ' in a picture'}`)}`);
+  assert.equal(new Set(drawn.map((x) => x.picture)).size, drawn.length, 'one in a picture');
+});
+
 // (the figure of a hyperbolic surface wears the flow from about a place of its own, and the piece goes there as it comes into sight: it was all made in the picture of that moment, 262 ms of this card, and the page stood for 333 where it had stood for 183 at the most)
 test('and the piece that goes to a place of its own as the Surface is pressed under the Jets waits for them: they come one in a picture, and no picture stands for what the fluid makes', async () => {
   const views = ['oo', '3333'], runs = await Promise.all(views.map((k) => opened('--device', 'laptop', '--links', 'beside', '--seconds', '6', '--address', `#k=${k}&print=jets`, '--press', '#tab-surface@2500')));
