@@ -332,8 +332,8 @@ export function bucketInMap(map, w, invLn2, bucketStep) {
   return entry;
 }
 
-/** One colour of a collar: its ribbons, its thin dark lines ('edge') and its plain lines, each by width (bucketInMap), and its filled shapes. */
-const newTier = () => ({ buckets: new Map(), lines: new Map(), plains: new Map(), body: null });
+/** One colour of a collar: its ribbons, its thin dark lines ('edge') and its plain lines, each by width (bucketInMap), its filled shapes, and the outlines of ribbons that grow along their way (tierWide). */
+const newTier = () => ({ buckets: new Map(), lines: new Map(), plains: new Map(), body: null, wide: null });
 const turnsRound = new WeakMap();
 /**
  * Which way round a filled outline runs, less than 0 with the clock; and is its copy at T laid from the last point to the first? All that a tier fills is one path, and where two outlines in it that run round opposite ways lie over one another they cancel,
@@ -353,6 +353,8 @@ export const runsBack = (way, T) => way < 0 !== T[0] * T[4] - T[1] * T[3] < 0;
 /** Where a strand of this look is laid in a tier: a line of some width into tierMap, a filled shape into tierBody. */
 export const tierMap = (t, look) => (look === 'edge' ? t.lines : look === 'plain' ? t.plains : t.buckets);
 export const tierBody = (t) => t.body || (t.body = new Path2D());
+/** The ribbons themselves and the same with their dark edge, filled. */
+export const tierWide = (t) => t.wide || (t.wide = { edge: new Path2D(), body: new Path2D() });
 
 /**
  * The tiers of a feature's collar, one to each colour it is painted in (byCol, in the order the colours came). A collar
@@ -390,13 +392,15 @@ export function paintCollarTiers(ctx, byCol, sel, edge, dark, fine) {
       for (const bp of t.buckets.values()) { ctx.lineWidth = bp.w + Math.max(4, bp.w * 0.9); ctx.stroke(bp.d); }
       for (const bp of t.lines.values()) { ctx.lineWidth = bp.w + 5; ctx.stroke(bp.d); }
       for (const bp of t.plains.values()) { ctx.lineWidth = bp.w + 4; ctx.stroke(bp.d); }
+      if (t.wide) { ctx.lineWidth = 8; ctx.stroke(t.wide.edge); }
     }
   }
   let curAlpha = 1;
   const setAlpha = (a) => { if (a !== curAlpha) { curAlpha = a; ctx.globalAlpha = a; } };
   for (const [col, { body }] of byCol) if (body) { ctx.fillStyle = col; ctx.fill(body); }
-  for (const [col, { buckets, lines, plains }] of byCol) {
+  for (const [col, { buckets, lines, plains, wide }] of byCol) {
     ctx.strokeStyle = edgeInk(col, edge);
+    if (wide) { ctx.fillStyle = ctx.strokeStyle; ctx.fill(wide.edge); }
     for (const bp of buckets.values()) {
       const w = Math.max(0.5, bp.w);
       setAlpha(fine ? Math.min(1, bp.w / 0.5) : 1);
@@ -409,6 +413,7 @@ export function paintCollarTiers(ctx, byCol, sel, edge, dark, fine) {
       ctx.stroke(bp.d);
     }
     ctx.strokeStyle = col;
+    if (wide) { setAlpha(1); ctx.fillStyle = col; ctx.fill(wide.body); }
     for (const bp of buckets.values()) {
       setAlpha(fine ? Math.min(1, bp.w / 0.5) : 1);
       ctx.lineWidth = Math.max(0.5, bp.w);

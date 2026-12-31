@@ -64,7 +64,7 @@ test('riemannConeRadius and riemannLineRadius extend wallpaper reach beyond eucl
   assert.equal(riemannLineRadius(Gproj), euclidViewRadius(Gproj));
 });
 
-test('scene honors separate coneR and lineR across all 17 Euclidean wallpapers while keeping rims near R', () => {
+test('scene honors separate coneR and lineR across all 17 Euclidean wallpapers, and the bands along lines go as far as the cone points', () => {
   const sigs = [...EUCLID_WALLPAPERS.filter((k) => k !== '2222'), '2222'];
   for (const sig of sigs) {
     const m = makeModel(sig);
@@ -88,8 +88,9 @@ test('scene honors separate coneR and lineR across all 17 Euclidean wallpapers w
       assert.ok(allLines.some((l) => l.step > 0), `${sig}: periodic lines annotate step`);
     }
     if (ext.rims && ext.rims.length) {
+      // (until Thu 31 Dec 2026 they ended near R: the first picture of ∗× on the inverted plane at eight times was a plain disc in the middle half of the pane)
       const maxRim = ext.rims.reduce((mx, x) => Math.max(mx, Math.hypot(x.p[0], x.p[1])), 0);
-      assert.ok(maxRim < coneR, `${sig}: rims remain bounded near R rather than coneR`);
+      assert.ok(maxRim > coneR && maxRim < coneR + 4, `${sig}: rims go as far as coneR, and no farther than a cell past it (${maxRim.toFixed(1)})`);
     }
   }
 });
