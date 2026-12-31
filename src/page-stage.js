@@ -10,9 +10,27 @@ const endOf = (e) => (e.f !== undefined ? { f: e.f } : e.k !== undefined && e.ki
 
 export function createPageStage({ page, parts, dom: { $ } }) {
   let placeSeen = null;                                  // (where a hand had put the figure in its pane by the last picture)
+  /** The key to Unfold and Zip it up over the figure as it has it where nobody has seen it yet, in a wide pane and in any other, [wide, high, from the top], px (page.css, .guest-keys). */
+  const USUAL = { wide: [136, 48, 8], other: [124, 42, 8] };
+  let keyAt = null;
+  /**
+   * Where that key stands in the figure's pane, [left, top, right, bottom], px: the figure keeps clear of it (key-room.js). While one of the two is open the key is on its strip, and what is told is where it stood, and will stand again. null:
+   * there is none: under the scissors, with the picture alone on the screen, and on a surface that has neither.
+   */
+  function keyOver() {
+    const key = $('unf-open'), pane = $('c3').getBoundingClientRect();
+    if (parts.guests?.unfNow() || parts.guests?.zipNow()) {
+      if (!keyAt) { const [w, h, top] = USUAL[pane.width > 900 ? 'wide' : 'other'], mid = ((parts.stage.camera().openAspect * pane.height) || pane.width) / 2; keyAt = [mid - w / 2, top, mid + w / 2, top + h]; }
+      return keyAt;
+    }
+    if (!key || key.hidden || !key.getClientRects().length) return (keyAt = null);
+    const at = key.getBoundingClientRect();
+    return (keyAt = [at.left - pane.left, at.top - pane.top, at.right - pane.left, at.bottom - pane.top].map((v) => Math.round(v)));
+  }
   return createStage3($('c3'), $('labels3'), {
     onShadersReady: () => { page.pane.dirty3 = true; request(); },
     isUsed: () => !!parts.layout?.shown3(),
+    keyOver,
     sideKeysShift: () => !!parts.catalog,
     onTap: (end) => (page.layout.decomposing ? parts.cuts.choose(end ? parts.cuts.promote(endOf(end)) : null) : null),   // (→ what takes the choice back, as over the Pattern: page-disc.js)
     onChange: () => {

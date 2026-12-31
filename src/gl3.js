@@ -15,6 +15,7 @@
 //   S.setFine(k, canvas)      one of the sharp pictures that a figure at rest is read off (fine-coat.js); null gives back the k-th and all after it
 //   S.setPart(k, canvas, places)   the k-th of the finer parts of the picture that what lies open wears, and where they are to lie on the card (open-picture.js, finerParts, packed); null gives them all back, and with a word for the last those that are not all there yet;  S.wearParts()  all are there, and are worn: where they lie is told with the journey
 //   S.figurePx()              how many pixels of the canvas the figure's own radius has, as the eye stands
+//   S.keyRoom()               how much lower, px, and how much smaller it stands at home for the key over it (key-room.js); keyOver, of what it is made with, says where that key is
 //   S.whenLarger(px, fn)      fn is called once, when the figure is drawn with more of them than that
 //   S.whenAnew(fn)            fn is called when the card, which had lost all that it had of this stage, is there again: with none of the pictures of setFine and setPart
 //   S.side()                  the shorter side of the stage, CSS px
@@ -75,6 +76,8 @@ import { createPlainPass, PLAIN_FRAGMENT, PLAIN_VERTEX } from './open-plain.js';
 import { wheelUnit, wheelZoom } from './wheel-kind.js';
 import { createWheelReader } from './wheel-route.js';
 import { asksForPlace, createPlaceHand, placePx, placeUnit } from './place-hand.js';
+import { ALL_ROOM, GAP, roomUnderKey } from './key-room.js';
+import { leftAt as leftOfEnd } from './rim.js';
 import { createApproach, createTaps, GIVES } from './two-taps.js';
 import { classifyGpu, readGlRenderer, detectGovernorDevice } from './governor.js';
 import { GLSL_HEAD, QUAD_VS, createGlBuffer, sizeCanvas } from './gl-utils.js';
@@ -195,7 +198,7 @@ export const EYE0 = { az: HOME_EYE.az, el: HOME_EYE.el, zoom: 1 };
 /** The angle (radians) between two views. */
 const angleBetween = (p, q) => 2 * Math.acos(p && q ? Math.min(1, Math.abs(p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3] * q[3])) : 1);
 
-export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = () => {}, onFrame = null, onIdle = null, onStill = null, pacer = null, loop = null, perf: perfHooks = defaultPerf, isWheelZoomKey = () => false, sideKeysShift = () => false, onShadersReady = null, isUsed = () => true } = {}) {
+export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = () => {}, onFrame = null, onIdle = null, onStill = null, pacer = null, loop = null, perf: perfHooks = defaultPerf, isWheelZoomKey = () => false, sideKeysShift = () => false, keyOver = () => null, onShadersReady = null, isUsed = () => true } = {}) {
   const isDomCanvas = typeof HTMLCanvasElement !== 'undefined' && canvas instanceof HTMLCanvasElement;
   const gl = canvas && typeof canvas.getContext === 'function' ? openContext(canvas, 'surface', { antialias: true, alpha: true, premultipliedAlpha: true }, { isUsed, isDear: true, lost: contextLost, back: contextBack }) : null;
   // What has to be asked of the graphics card is asked here, before anything is being made (openContext, by askAhead of gl-utils.js); and the name it
@@ -278,7 +281,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.resetGpuMonitor = () => {};
   S.setTheme = (t) => { Object.assign(S.theme, t); };
   S.setTorusTile = S.setSkin = S.setFine = S.setPart = S.wearParts = S.recolour = S.keepLast = S.dropLast = S.setUpright = () => {};
-  S.figurePx = S.side = () => 0; S.whenLarger = S.whenAnew = () => {};
+  S.figurePx = S.side = () => 0; S.keyRoom = () => ALL_ROOM; S.whenLarger = S.whenAnew = () => {};
   S.card = () => '';
   // (nor had it cuffs to set: there a press of the scissors threw, before the pattern was drawn anew and the address
   //  written, and so did an address with the scissors on, as the page opened: found on Sat 12 Dec 2026)
@@ -516,9 +519,12 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const GOES_OVER_MS = 320, MOVES_MS = 420, MOVES_WITHIN_MS = 1200;
   let kept = null, moves = null, stands = null;
   /** So much higher than the pane's middle, of half its height, an opened figure stands, clear of the strip of keys. */
-  const lift = () => (printed() ? clearOf(torusUnfold, rectW, rectH, openW).up : 0);
+  const lift = () => (printed() ? clearOf(torusUnfold, rectW, rectH, openW).up : 0) - (2 * keyRoom.down * placeShare()) / Math.max(1, rectH);
   /** How much of its own place a figure has: a printed one that opens goes from there to the middle, for what lies open there is the Pattern, which has a place of its own. */
   const placeShare = () => { const t = printed() ? torusUnfold.t : 1; return t * t * (3 - 2 * t); };
+  /** The room that a closed figure has under the key over it (key-room.js), and what that went by; and how much of its size is left for that. It goes with the figure's own place as that opens. */
+  let keyRoom = ALL_ROOM, keyRoomBy = '', overKey = null;
+  const sizeLeft = () => 1 - (1 - keyRoom.size) * placeShare();
   const figureR = () => (S.figurePx() * rectH) / Math.max(1, canvas.height);
   /** Where its middle would stand with none, and how far a hand has taken it from there, px of the pane. */
   const bareMiddle = () => [(rectW * (1 + shiftX)) / 2, (rectH * (1 - lift())) / 2], paneEnds = () => [openW > 2 ? openW : rectW, rectH];
@@ -634,8 +640,9 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   let finer = null;
   S.setPart = (k, picture, places) => { if (picture) { if (ensureGl()) (finer ??= createFinerTiles(gl)).put(k, picture, places); } else finer?.drop(!places); };
   S.wearParts = () => finer?.wear();
-  S.figurePx = () => { ensureSize(); return (canvas.height / 2) * zoom * Math.cos(FOV / 2) / 1.02 / Math.max(1, 1 / Math.min(1, openW > 2 && rectH > 2 ? openW / rectH : canvas.width / Math.max(1, canvas.height))); };
+  S.figurePx = () => { ensureSize(); return (canvas.height / 2) * zoom * sizeLeft() * Math.cos(FOV / 2) / 1.02 / Math.max(1, 1 / Math.min(1, openW > 2 && rectH > 2 ? openW / rectH : canvas.width / Math.max(1, canvas.height))); };
   S.side = () => { ensureSize(); return Math.min(rectW, rectH); };
+  S.keyRoom = () => ({ ...keyRoom });
   let larger = null;
   S.whenLarger = (px, fn) => { larger = { px, fn }; };
   const anew = [];
@@ -723,6 +730,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     }
     const ob = openCanvasBounds(canvas, rectW, rectH);
     openW = ob.openW || rectW; shiftX = ob.shiftX || 0;
+    overKey = keyOver();
   }
   function ensureSize() {
     if (sizeDirty || rectDirty || rectW <= 2 || rectH <= 2) syncRect();
@@ -752,7 +760,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       const fullAspect = canvas.width / Math.max(1, canvas.height);
       const openAspect = openW > 2 && rectH > 2 ? openW / rectH : fullAspect;
       const fit = Math.max(1, 1 / Math.min(1, openAspect));
-      dist = ((radius * fit) / Math.sin(FOV / 2)) * 1.02 / zoom;
+      dist = ((radius * fit) / Math.sin(FOV / 2)) * 1.02 / (zoom * sizeLeft());
       const boundR = Math.max(radius, goal.r);
       const near = Math.max(0.05, dist - boundR * 3.5), farP = dist + boundR * 3.5, ft = 1 / Math.tan(FOV / 2);
       P = slot.P;
@@ -1509,6 +1517,55 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     { const d = goal.r - radius; if (Math.abs(d) > 1e-4) { radius += d * k; moving = true; } else radius = goal.r; }
     return moving;
   }
+  /** The eye of home on the figure, with all of the pane's room: for the key over it. */
+  const _camHome = mkCamSlot(), homeEye = () => EYE0;
+  function eyeAtHome() {
+    const ft = 1 / Math.tan(FOV / 2), P = _camHome.P;
+    P.set(cam.P); P[0] = (ft * rectH) / rectW; P[5] = ft; P[8] = P[9] = 0;
+    return matrices(viewOf(homeEye().az, homeEye().el), ((goal.r * Math.max(1, rectH / (openW > 2 ? openW : rectW))) / Math.sin(FOV / 2)) * 1.02, goal.c, P, _camHome);
+  }
+  /**
+   * The room under the key is found once for a figure in a pane, as its mesh is laid: true where it is another one now. (Not while the figure has no closed mesh: the donut and the strip have none as they open; nor under Unfold's sheet of
+   * paper, which has a frame of its own. What it stood in before is kept then)
+   */
+  function findKeyRoom() {
+    if (S.deco?.guest || (printed() && !closedPrint(torusUnfold))) return false;
+    const by = overKey && S.pose && (fig.pn > 0 || cachedBallDraws.length) && !cuffTo ? [meshLaid, rectW, rectH, openW, goal.r, goal.c, overKey, homeEye().az, homeEye().el].join() : '';
+    if (by === keyRoomBy) return false;
+    keyRoomBy = by;
+    const was = keyRoom;
+    keyRoom = by ? roomNow() : ALL_ROOM;
+    return keyRoom.size !== was.size || keyRoom.down !== was.down;
+  }
+  function roomNow() {
+    const eye = eyeAtHome(), m = eye.VP, { pverts, pidx, pi, pn } = fig, stride = STRIDE / 4, half = [rectW / 2, rectH / 2], at = new Float32Array(2 * pn), near = overKey[3] + GAP - half[1];
+    // (px from the figure's middle. It is asked of all the points of a mesh, some tens of thousands, in the figure's first picture)
+    for (let i = 0, o = 0; i < pn; i++, o += stride) {
+      const x = pverts[o], y = pverts[o + 1], z = pverts[o + 2], w = m[3] * x + m[7] * y + m[11] * z + m[15];
+      at[2 * i] = ((m[0] * x + m[4] * y + m[8] * z + m[12]) / w) * half[0]; at[2 * i + 1] = -((m[1] * x + m[5] * y + m[9] * z + m[13]) / w) * half[1];
+    }
+    /** Where a ball about a place of the stage's world stands, and how large it is seen. */
+    const round = ({ c: [x, y, z], R, r = R }) => {
+      const w = m[3] * x + m[7] * y + m[11] * z + m[15];
+      return [((m[0] * x + m[4] * y + m[8] * z + m[12]) / w) * half[0], -((m[1] * x + m[5] * y + m[9] * z + m[13]) / w) * half[1], (r * eye.P[5] * half[1]) / Math.sqrt(Math.max(1e-6, w * w - r * r))];
+    };
+    // (an end that runs on for ever fades, and what is as good as gone is under no key. A printed figure says itself where: rim.js, openEndsOf. Else by the kind of the point, gl3-shaders.js, patchFragment: 3 a colour of its own, 7 a
+    // cusp's horn, 4 a drawing's sheet)
+    const { ends } = (printed() && torusUnfold.shape) || {};
+    const gone = (i) => { const o = stride * i, kind = pverts[o + 11]; return (ends?.length ? leftOfEnd(ends, pverts.subarray(o, o + 3)) : kind === 4 ? pverts[o + 10] : kind === 3 || kind === 7 ? pverts[o + 9] : 1) < 0.1; };
+    /** Each triangle, or each that has a point higher than `to`, which is there to be seen. */
+    const triangles = (tell, to = Infinity) => { for (let k = 0; k + 2 < pi; k += 3) { const a = pidx[k], b = pidx[k + 1], c = pidx[k + 2]; if ((at[2 * a + 1] < to || at[2 * b + 1] < to || at[2 * c + 1] < to) && !gone(a) && !gone(b) && !gone(c)) tell(a, b, c); } };
+    const line = (a, b, tell) => tell(at[2 * a], at[2 * a + 1], at[2 * b], at[2 * b + 1]);
+    names.look(eye, rectW, rectH, null);
+    names.tell(S.pose.named || S.pose, S.deco, goal.r, S.pose.named?.shade?.() ?? shade);
+    return roomUnderKey({
+      key: overKey, mid: [(rectW * (1 + shiftX)) / 2, half[1]], high: rectH,
+      edges: (tell) => triangles((a, b, c) => { line(a, b, tell); line(b, c, tell); line(c, a, tell); }, near),
+      lowest: () => { let low = -Infinity; triangles((...abc) => { for (const i of abc) if (at[2 * i + 1] > low) low = at[2 * i + 1]; }); return low; },
+      rounds: [...cachedBallDraws.map(round), ...cachedBeads.map(round)],
+      signs: names.standing().map(([x, y, w, h]) => [x - half[0], y - half[1], w, h]),
+    });
+  }
   /** A frame with no figure drawn in it: the next to have one is sharp, with no smear from where the eye was. */
   function noFigure() {
     last = ref = null; smeared = coarse = false; probe = null;
@@ -1812,6 +1869,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       if (cutOn.step !== was) tileDirty = meshDirty = true;
     }
     const hadMesh = freshMesh(at, pace);
+    if (findKeyRoom()) { viewSet = true; cam = matrices(); }
     if ((hadMesh || openedOn) && at > shapedAt) { shapedBefore = shapedAt; shapedAt = at; }
     openedOn = false;
     const tTell0 = performance.now();
@@ -1966,7 +2024,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
    * room left round the frame. dist = radius * fit * margin / sin(fov / 2) / zoom, fit = max(1, height / width).
    * jumps: another number than before says that the view was set, and not turned.
    */
-  S.camera = () => ({ q: turner.q.slice(), target: target.slice(), radius, zoom, fov: FOV, margin: 1.02, openAspect: (openW > 2 ? openW : rectW) / Math.max(1, rectH), shiftX, jumps, place: [place[0] + lean[0], place[1] + lean[1]] });
+  S.camera = () => ({ q: turner.q.slice(), target: target.slice(), radius, zoom: zoom * sizeLeft(), fov: FOV, margin: 1.02, openAspect: (openW > 2 ? openW : rectW) / Math.max(1, rectH), shiftX, jumps, place: [place[0] + lean[0], place[1] + lean[1] + (keyRoom.down * placeShare()) / placeUnit(...paneEnds())] });
   S.resetView = () => { idleSurface(); S.view = EYE0; request(); };
   S.zoomBy = (factor) => {
     if (!Number.isFinite(factor) || !(factor > 0) || screenFixed()) return;

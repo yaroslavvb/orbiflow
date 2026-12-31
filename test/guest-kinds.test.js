@@ -70,11 +70,11 @@ function el(id) {
 /** A page of two guests that come and go, with the module wired to it. */
 function page({ unf = true, zip = true, why = '' } = {}) {
   const key = el('unf-open'), swaps = { unf: el('unf-kind'), zip: el('zip-kind') };
-  const st = { up: '', can: { unf, zip }, why, events: [], changed: 0, opened: [] };
+  const st = { up: '', can: { unf, zip }, why, events: [], changed: 0, moved: 0, opened: [] };
   const kinds = createGuestKinds({
     key, swaps, can: (k) => st.can[k], why: (k) => (k === 'unf' ? st.why : ''), isOpen: () => st.up,
     open: (k) => { if (!st.can[k]) return false; st.up = k; st.opened.push(k); return true; }, close: () => { st.up = ''; },
-    record: (op, detail) => st.events.push([op, detail]), changed: () => { st.changed++; },
+    record: (op, detail) => st.events.push([op, detail]), changed: () => { st.changed++; }, moved: () => { st.moved++; },
   });
   kinds.sync();
   return { key, swaps, st, kinds };
@@ -127,6 +127,14 @@ test('the switch changes the guest, and that is his choice from there on: throug
   assert.equal(key.getAttribute('title'), 'Close Unfold');
   assert.deepEqual(st.events, [['guest-kind', { to: 'zip' }], ['guest-kind', { to: 'unf' }]]);
   assert.deepEqual(st.opened, ['unf', 'zip', 'zip', 'zip', 'unf']);
+});
+
+test('the stage is told whenever the key over the figure comes, goes or has another word, and at no other time: the figure keeps clear of it (key-room.js)', () => {
+  const { st, kinds } = page(), then = (act) => { const was = st.moved; act(); kinds.sync(); return st.moved - was; };
+  assert.equal(st.moved, 1, 'as the page opens');
+  assert.deepEqual([then(() => {}), then(() => kinds.press()), then(() => kinds.press())], [0, 1, 1], 'it goes as Unfold comes, and is back with the closed figure');
+  assert.equal(then(() => { st.can = { unf: false, zip: true }; }), 1, 'a wider word');
+  assert.deepEqual([then(() => { st.can = { unf: false, zip: false }; }), then(() => {})], [1, 0], 'a surface that has neither');
 });
 
 test('a gray key says why and opens nothing; a switch that is not there does nothing', () => {
