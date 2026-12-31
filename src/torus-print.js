@@ -507,6 +507,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (frame) standShape();
     updateRoll();
     layAnew();
+    // (the donut and the strip of ∗∗ wear one picture closed and open, and none comes as they are shut: opened by a link, or before they had come to rest, they stayed soft after it for good)
+    if (isShut()) flatAgain();
   }
   /**
    * The shape as the pattern stands now: its way ends at the pattern's own view, and a print that is a rule is told in the
@@ -1272,10 +1274,12 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     return !!stage.wearLaid?.(plan);
   }
   const flatCoat = createFlatCoat({ stage, busy: () => busy() || !!stage.parting?.(), subject: flatSheet, paint: paintFlat, tell: updateRoll });
+  /** See to a sharp one at the next rest. */
+  const flatAgain = () => { if (page.view.m.kind === 'E' && !runsOn(page.print.kind)) flatCoat.again(); };
   /** The stage is handed a picture, all in one; null: none. The one that was laid in parts goes (was it there?), and on a shape of the plane comes again at the next rest. */
   function putTile(...picture) {
     const stood = flatCoat.off();
-    if (!picture[0]) flatCoat.drop(); else if (page.view.m.kind === 'E' && !runsOn(page.print.kind)) flatCoat.again();
+    if (!picture[0]) flatCoat.drop(); else flatAgain();
     stage.setTorusTile?.(...picture);
     return stood;
   }

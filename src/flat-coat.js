@@ -97,9 +97,12 @@ export function planOf({ mesh, view, lie, scale, size, whole = false }) {
   const sides = [box[2] - box[0], box[3] - box[1]], had = [0, 1].map((c) => size * Math.hypot(lie[c], lie[2 + c])), was = Math.max(px[0] / had[0], px[1] / had[1]);
   if (!(was > WORTH * SHARP)) return null;
   // (as many px either way as the shape shows there; and where that is more than there may be, as much fewer both ways)
-  const asks = [0, 1].map((c) => (px[c] * sides[c]) / SHARP), less = Math.min(1, Math.sqrt(most / (asks[0] * asks[1])), LONGEST / Math.max(...asks)), [wide, high] = asks.map((v) => Math.max(16, Math.round(v * less)));
-  const A = [lie[0] * sides[0], lie[2] * sides[0]], B = [lie[1] * sides[1], lie[3] * sides[1]], need = Math.max(wide / Math.hypot(...A), high / Math.hypot(...B)) / size, { m, n, k } = partsFor(A, B, need);
+  const asks = [0, 1].map((c) => (px[c] * sides[c]) / SHARP), less = Math.min(1, Math.sqrt(most / (asks[0] * asks[1])), LONGEST / Math.max(...asks)), wants = asks.map((v) => v * less);
+  const A = [lie[0] * sides[0], lie[2] * sides[0]], B = [lie[1] * sides[1], lie[3] * sides[1]], need = Math.max(wants[0] / Math.hypot(...A), wants[1] / Math.hypot(...B)) / size, { m, n, k } = partsFor(A, B, need);
   const turn = Math.atan2(A[1], A[0]), c = Math.cos(turn), s = Math.sin(turn), f = k * size, parts = [];
+  // (and no more than are painted, `own`: the twelve parts of a donut of 5 have 1900 px round its long circle, where the shape shows 5000. Laid 5000 px high all the same, until Thu 31 Dec 2026, before it was live, they took 43 MB of the card for what
+  // fits into 17, and the page's top line called the shape sharp by them. What the one way leaves the other may have)
+  const own = [A, B].map((v) => f * Math.hypot(...v)), has = wants.map((v, c) => Math.min(v, own[c])), [wide, high] = has.map((v, c) => Math.max(16, Math.round(own[1 - c] < wants[1 - c] ? Math.min(asks[c], own[c], most / has[1 - c], LONGEST) : v)));
   // (from a px of the new picture to one of what is painted: along its rows, and down)
   const along = (d, by) => { const x = (d[0] * f) / by, y = (d[1] * f) / by; return [c * x + s * y, c * y - s * x]; }, X = along(A, wide), Y = along(B, high), det = X[0] * Y[1] - X[1] * Y[0], reads = [X, Y].map((v) => Math.ceil(Math.hypot(...v) / 2));
   for (let j = 0; j < n; j++) for (let i = 0; i < m; i++) {
@@ -109,8 +112,7 @@ export function planOf({ mesh, view, lie, scale, size, whole = false }) {
     parts.push({ at: [0.5 + lie[0] * mid[0] + lie[1] * mid[1], 0.5 + lie[2] * mid[0] + lie[3] * mid[1]], k, turn, rect: [x, y, x1 - x, y1 - y], reads,
       to: [...back, (x1 - x) / 2 - back[0] * half - back[2] * half, (y1 - y) / 2 - back[1] * half - back[3] * half] });
   }
-  const has = [Math.min(wide / sides[0], f * Math.hypot(lie[0], lie[2])), Math.min(high / sides[1], f * Math.hypot(lie[1], lie[3]))];
-  return { box, wide, high, parts, was, soft: Math.max(px[0] / has[0], px[1] / has[1]) };
+  return { box, wide, high, parts, was, soft: Math.max((px[0] * sides[0]) / wide, (px[1] * sides[1]) / high) };
 }
 
 export function layPart(g, picture, { rect: [, , wide, high], to, reads: [m, n] }) {
